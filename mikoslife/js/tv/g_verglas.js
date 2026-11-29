@@ -251,10 +251,10 @@ export function verglas(K) { const { c, LW, LH, clamp, lerp, R, SFX, float } = K
   function drop(x, z) { for (const d of DROP) if (!d.on) { d.on = true; d.x = clamp(x, -7.4, 7.4); d.z = clamp(z, -30, 28.6); d.a = R(0, 3); return; } }
   const say = s => { st.msg = s; st.msgT = 3.2; };
   function finish(win, why) { if (st.over) return; st.over = win ? 1 : 2; st.overK = why; st.end = win ? 4.2 : 2.4; st.title = win ? 'Dawn' : why === 'cold' ? 'The stoves went out' : 'Too many falls'; sfx.loop('vwind', null); sfx.loop('vgen', null); sfx.music.stop();
-    if (win) { const warm = homes.filter(h => !h.lost).length, b = warm * 100; st.score += b; float(LW / 2, 92, warm + ' HOMES WARM  +' + b); SFX.level(); sfx.chord([57, 64, 69, 73, 76], 3.5, .03, 0, 'sine', .6); } }
+    if (win) { const warm = homes.filter(h => !h.lost).length, b = warm * 100; st.score += b; float(LW / 2, 92, warm + ' HOMES WARM  +' + b); SFX.level(); sfx.chordR('vbow', [45, 52, 57], { v: .035, fb: () => sfx.chord([57, 64, 69, 73, 76], 3.5, .03, 0, 'sine', .6) }); } }
   function press(k) { if (k !== 'Space' || st.over) return;
     if (st.carry) { let best = null, bd = 2.1; for (const h of homes) { if (h.lost) continue; const d = Math.hypot(st.x - h.fx, st.z - h.z); if (d < bd) { bd = d; best = h; } }
-      if (best && best.warm < .97) { best.warm = 1; st.carry = false; st.del++; st.score += 10; float(LW / 2, 84, best.name + '  +10'); sfx.chord([64, 67, 71], .9, .035, 0, 'sine', .02); sfx.play('verglas/thud', { vol: .3, rate: 1.1, fb: () => sfx.tone(180, .12, 'triangle', .06) }); return; }
+      if (best && best.warm < .97) { best.warm = 1; st.carry = false; st.del++; st.score += 10; float(LW / 2, 84, best.name + '  +10'); sfx.chordR('vibes', [64, 67, 71], { v: .03, fb: () => sfx.chord([64, 67, 71], .9, .035, 0, 'sine', .02) }); sfx.play('verglas/thud', { vol: .3, rate: 1.1, fb: () => sfx.tone(180, .12, 'triangle', .06) }); return; }
       st.carry = false; drop(st.x + Math.sin(st.a) * .7, st.z + Math.cos(st.a) * .7); sfx.play('verglas/thud', { vol: .4, fb: () => sfx.tone(120, .14, 'triangle', .07) }); return; }
     for (const d of DROP) if (d.on && Math.hypot(st.x - d.x, st.z - d.z) < 1.3) { d.on = false; st.carry = true; sfx.play('verglas/thud', { vol: .22, rate: 1.35, fb: () => { sfx.tone(150, .1, 'triangle', .07); sfx.tone(220, .08, 'triangle', .05, .07); } }); return; }
     if (Math.hypot(st.x, st.z - 2.2) < 2.5) { st.carry = true; sfx.play('verglas/chop', { vol: .4, rate: K.R(.95, 1.1), fb: () => { sfx.tone(140, .1, 'triangle', .07); sfx.tone(210, .08, 'triangle', .05, .07); sfx.noise(.12, 600, .04); } }); return; }
@@ -263,14 +263,14 @@ export function verglas(K) { const { c, LW, LH, clamp, lerp, R, SFX, float } = K
       if (r < .62) { x = st.x + st.vx * .9 + R(-2.2, 2.2); z = st.z + st.vz * .9 + R(-2.4, 1.6); }
       else if (r < .85) { const s = Math.random() < .5 ? -1 : 1; x = s * R(5.4, 7.4); z = R(-30, 28); }
       else { const w = COL[4 + ((Math.random() * (COL.length - 4)) | 0)]; x = w.x + R(-1.2, 1.2); z = w.z + R(-1.2, 1.2); }
-      h.x = clamp(x, -7.5, 7.5); h.z = clamp(z, -30.5, 29); h.st = 1; h.t = 0; h.T = R(1.25, 1.6) - st.clock * .25; h.sh.visible = true; sfx.noise(.25, R(900, 1500), .02, 0, 'bandpass', 3); return; } }
+      h.x = clamp(x, -7.5, 7.5); h.z = clamp(z, -30.5, 29); h.st = 1; h.t = 0; h.T = R(1.25, 1.6) - st.clock * .25; h.sh.visible = true; sfx.play('shared/crack', { vol: .1, rate: R(1.3, 1.7), fb: () => sfx.noise(.25, R(900, 1500), .02, 0, 'bandpass', 3) }); return; } }/* (ice cracking: BigSoundBank, CC0) */
   function shatter(x, z) { K.shake = Math.max(K.shake, .12); const d = Math.hypot(st.x - x, st.z - z);
     sfx.play('verglas/shatter', { vol: .55 * clamp(1.3 - d / 14, .25, 1), rate: R(.9, 1.12), pan: clamp((x - st.x) / 8, -.7, .7), fb: () => { sfx.noise(.35, 3200, .09, 0, 'highpass', .7); for (let i = 0; i < 4; i++) sfx.tone(R(2400, 4800), R(.1, .3), 'sine', .02, i * .03); } });
     let n = 16; for (const p of SH) if (p.l <= 0 && n-- > 0) { const a = R(0, 6.28), v = R(1, 3.4); p.l = R(.5, 1.1); p.x = x; p.y = .2; p.z = z; p.vx = Math.cos(a) * v; p.vz = Math.sin(a) * v; p.vy = R(1.5, 4); p.r = R(.5, 1.4); }
     if (Math.hypot(st.x - x, st.z - z) < .95) hurt('Ice from the cornice'); }
 
   const game = { get overTitle() { return st.title; }, set overTitle(v) { st.title = v; }, get score() { return st.score; }, set score(v) { st.score = v; }, get lives() { return st.lives; }, set lives(v) { },
-    init() { if (!S) build(); reset(); st.score = 0; sfx.preload(['verglas/music', 'verglas/shatter', 'verglas/chop', 'verglas/thud', 'verglas/gen', 'shared/wind', 'shared/ice']);/* (CC0: a snowfall piano, the wind, ice and wood) */
+    init() { if (!S) build(); reset(); st.score = 0; sfx.preload(['verglas/music', 'verglas/shatter', 'verglas/chop', 'verglas/thud', 'verglas/gen', 'shared/wind', 'shared/ice', 'shared/crack', 'shared/thunder', 'shared/truck', 'verglas/skid', 'verglas/tink', 'verglas/arc', 'vbow', 'vibes']);/* (CC0: a snowfall piano, the wind, ice and wood) */
       sfx.music.play('verglas/music', { vol: .6, fb: SONG }); sfx.loop('shared/wind', { id: 'vwind', vol: .32, xf: 1.2, fb: { noise: true, filter: 420, vol: .022 } }); },
     press,
     step(dt) { st.t += dt; st.ban -= dt; st.msgT -= dt; st.inv = Math.max(0, st.inv - dt); st.hurtT = Math.max(0, st.hurtT - dt); B.gU.uT.value += dt;
@@ -281,21 +281,21 @@ export function verglas(K) { const { c, LW, LH, clamp, lerp, R, SFX, float } = K
       if (st.over) { if ((st.end -= dt) <= 0) return K.end(); if (st.over === 1) st.dawn = Math.min(1, st.dawn + dt * .5); return; }
       st.clock = Math.min(1, st.t / NIGHT); if (st.clock >= 1) return finish(true, 'dawn');
       // homes cool (colder towards dawn)
-      const cold = .85 + st.clock * .55; for (const h of homes) { if (h.lost) continue; h.warm -= h.rate * cold * dt; if (h.warm <= 0) { h.warm = 0; h.lost = true; st.lost++; say('The ' + h.name + ' family left for the shelter'); sfx.chord([50, 53, 57], 1.6, .03, 0, 'triangle', .1); if (st.lost >= 4) return finish(false, 'cold'); } }
+      const cold = .85 + st.clock * .55; for (const h of homes) { if (h.lost) continue; h.warm -= h.rate * cold * dt; if (h.warm <= 0) { h.warm = 0; h.lost = true; st.lost++; say('The ' + h.name + ' family left for the shelter'); sfx.chordR('vbow', [50, 53, 57], { v: .03, fb: () => sfx.chord([50, 53, 57], 1.6, .03, 0, 'triangle', .1) }); if (st.lost >= 4) return finish(false, 'cold'); } }
       // Miko on the ice: she pushes, she slides
       let ix = K.hx(), iz = K.hy(); const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; } const hurtK = st.hurtT > 0 ? 0 : 1;
       let slick = 1; for (const [x, z, a, b] of B.black) { const u = (st.x - x) / a, v = (st.z - z) / b; if (u * u + v * v < 1) slick = .25; }
       const acc = (st.carry ? 7.5 : 9.5) * (slick < 1 ? .55 : 1) * hurtK; st.vx += ix * acc * dt; st.vz += iz * acc * dt;
       const fr = Math.exp(-(il ? 1.1 : 1.6) * slick * dt); st.vx *= fr; st.vz *= fr; const sp = Math.hypot(st.vx, st.vz), top = st.carry ? 3.9 : 4.8; if (sp > top) { st.vx *= top / sp; st.vz *= top / sp; }
-      if (il && sp > 2.2 && (st.vx * ix + st.vz * iz) / sp < -.3) { st.skid += dt; if (st.skid > .12) { st.skid = 0; sfx.noise(.18, 700, .03, 0, 'bandpass', 1.5); } }
+      if (il && sp > 2.2 && (st.vx * ix + st.vz * iz) / sp < -.3) { st.skid += dt; if (st.skid > .12) { st.skid = 0; sfx.play('verglas/skid', { vol: .14, rate: R(.8, 1), gap: .6, fb: () => sfx.noise(.18, 700, .03, 0, 'bandpass', 1.5) }); } }
       st.x += st.vx * dt; st.z += st.vz * dt;
       if (Math.abs(st.x) > 7.55) { st.x = Math.sign(st.x) * 7.55; st.vx *= -.35; } if (st.z < -30.8) { st.z = -30.8; st.vz *= -.35; } if (st.z > 28.8) { st.z = 28.8; st.vz *= -.35; }
       for (const o of COL) { const dx = st.x - o.x, dz = st.z - o.z, d = Math.hypot(dx, dz), r = o.r + .35; if (d < r && d > 1e-4) { st.x = o.x + dx / d * r; st.z = o.z + dz / d * r; const vn = (st.vx * dx + st.vz * dz) / d; if (vn < 0) { st.vx -= dx / d * vn * 1.3; st.vz -= dz / d * vn * 1.3; } } }
       if (sp > .25 && il) { const ta = Math.atan2(st.vx + ix * .5, st.vz + iz * .5); let da = ta - st.a; da = Math.atan2(Math.sin(da), Math.cos(da)); st.a += da * Math.min(1, dt * 9); }
-      st.step += sp * dt * (il ? 2.2 : .4); if (st.step > 1) { st.step = 0; sfx.play('shared/ice', { vol: .13, rate: R(.95, 1.1), gap: .24, fb: () => sfx.step(.012, true) }); if (Math.random() < .3) sfx.tone(R(2600, 3600), .05, 'sine', .006); }
+      st.step += sp * dt * (il ? 2.2 : .4); if (st.step > 1) { st.step = 0; sfx.play('shared/ice', { vol: .13, rate: R(.95, 1.1), gap: .24, fb: () => sfx.step(.012, true) }); if (Math.random() < .3) sfx.play('verglas/tink', { vol: .05, rate: R(1.1, 1.5), fb: () => sfx.tone(R(2600, 3600), .05, 'sine', .006) }); }
       // breath, clinks, the brazier, the generator's hum when near
       if ((st.puff -= dt) <= 0) { st.puff = R(.9, 1.3); for (const p of PUFF) if (p.l <= 0) { p.l = 1.3; p.x = st.x + Math.sin(st.a) * .95; p.y = .8; p.z = st.z + Math.cos(st.a) * .95; break; } }
-      if ((st.clink -= dt) <= 0) { st.clink = R(.25, 1.4); const n = 1 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) sfx.tone(R(2200, 4200), R(.2, .5), 'sine', .009, i * R(.04, .12)); }
+      if ((st.clink -= dt) <= 0) { st.clink = R(.25, 1.4); const n = 1 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) { const at = i * R(.04, .12); sfx.play('verglas/tink', { vol: .06, rate: R(.9, 1.6), pan: R(-.6, .6), at, fb: () => sfx.tone(R(2200, 4200), R(.2, .5), 'sine', .009, at) }); } }/* (ice in a glass: BigSoundBank, CC0) */
       for (const p of EM) if (p.l > 0) { p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx += R(-1, 1) * dt; } else if (Math.random() < dt * 9) { p.l = R(.8, 1.6); p.x = 1.9 + R(-.2, .2); p.y = 1.1; p.z = 3.6 + R(-.2, .2); p.vx = R(-.2, .2); p.vy = R(.8, 1.6); p.vz = R(-.2, .2); }
       const gd = Math.hypot(st.x - 6.5, st.z - 4); if (gd < 7 && !st.gen) { st.gen = true; sfx.loop('verglas/gen', { id: 'vgen', vol: .22, xf: .4, fb: { note: 31, type: 'sawtooth', vol: .014, filter: 240 } }); } else if (gd > 8.5 && st.gen) { st.gen = false; sfx.loop('vgen', null); }
       // ice from the cornices: faster towards dawn
@@ -303,16 +303,16 @@ export function verglas(K) { const { c, LW, LH, clamp, lerp, R, SFX, float } = K
       for (const h of HZ) { if (h.st === 1) { h.t += dt; if (h.t >= h.T) { h.st = 2; h.y = 11; h.vy = -4; h.ice.visible = true; } }
         else if (h.st === 2) { h.vy -= 26 * dt; h.y += h.vy * dt; if (h.y <= .2) { h.st = 0; h.ice.visible = false; h.sh.visible = false; shatter(h.x, h.z); } } }
       // the wires snap one by one; a snapped one lies sparking, on and off
-      for (const w of WI) { if (!w.down) { if (st.clock >= w.at) { w.down = true; w.ph = 0; w.over.visible = false; w.ground.visible = true; st.flash = 1.2; K.shake = .3; sfx.noise(.5, 2000, .1); sfx.tone(60, .9, 'sawtooth', .05, 0, 40); say('A line came down'); } continue; }
+      for (const w of WI) { if (!w.down) { if (st.clock >= w.at) { w.down = true; w.ph = 0; w.over.visible = false; w.ground.visible = true; st.flash = 1.2; K.shake = .3; sfx.play('verglas/arc', { vol: .45, fb: () => { sfx.noise(.5, 2000, .1); sfx.tone(60, .9, 'sawtooth', .05, 0, 40); } }); say('A line came down'); }/* (welding arcs: BigSoundBank, CC0) */ continue; }
         w.ph = (w.ph + dt) % 3.2; const on = w.ph < 1.3, warn = w.ph > 2.8; const e = w.pts[w.pts.length - 1];
-        if (on || warn) { w.cr -= dt; if (w.cr <= 0) { w.cr = on ? R(.03, .09) : R(.1, .2); sfx.noise(.06, R(3000, 6000), on ? .04 : .015, 0, 'highpass', .8);
+        if (on || warn) { w.cr -= dt; if (w.cr <= 0) { w.cr = on ? R(.03, .09) : R(.1, .2); sfx.play('verglas/arc', { vol: on ? .14 : .05, rate: R(.9, 1.3), gap: .9, fb: () => sfx.noise(.06, R(3000, 6000), on ? .04 : .015, 0, 'highpass', .8) });
             let n = on ? 4 : 1; for (const p of SP) if (p.l <= 0 && n-- > 0) { p.l = R(.2, .6); p.x = e[0]; p.y = .1; p.z = e[1]; const a = R(0, 6.28), v = R(1, 4); p.vx = Math.cos(a) * v; p.vz = Math.sin(a) * v; p.vy = R(1, 3.5); } } }
         if (on) for (let k = 0; k < w.pts.length - 1; k++) { const [ax, az] = w.pts[k], [bx, bz] = w.pts[k + 1], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez, u = clamp(((st.x - ax) * ex + (st.z - az) * ez) / L2, 0, 1);
           if (Math.hypot(st.x - ax - ex * u, st.z - az - ez * u) < .55) { hurt('A live wire'); break; } } }
       // the sky flashes blue-green: transformers blowing out across the city
-      st.flash = Math.max(0, st.flash - dt * 1.6); if ((st.flashT -= dt) <= 0) { st.flashT = R(9, 18); st.flash = 1; sfx.noise(1.6, 110, .07, .4, 'lowpass', .7); }
+      st.flash = Math.max(0, st.flash - dt * 1.6); if ((st.flashT -= dt) <= 0) { st.flashT = R(9, 18); st.flash = 1; sfx.play('shared/thunder', { vol: .45, rate: R(.85, 1.05), at: .4, fb: () => sfx.noise(1.6, 110, .07, .4, 'lowpass', .7) }); }/* (thunder: BigSoundBank, CC0) */
       // army trucks on Notre-Dame
-      if (st.truck < 0) { if ((st.truckT -= dt) <= 0) { st.truck = 0; sfx.noise(5, 90, .05, 0, 'lowpass', 1); sfx.tone(48, 5, 'sawtooth', .03, 0, 44); } } else { st.truck += dt; if (st.truck > 10) { st.truck = -1; st.truckT = R(22, 32); } }
+      if (st.truck < 0) { if ((st.truckT -= dt) <= 0) { st.truck = 0; const h = sfx.play('shared/truck', { vol: .3, rate: .85, fb: () => { sfx.noise(5, 90, .05, 0, 'lowpass', 1); sfx.tone(48, 5, 'sawtooth', .03, 0, 44); } }); if (h) setTimeout(() => h.stop(1.5), 3800); } } else { st.truck += dt; if (st.truck > 10) { st.truck = -1; st.truckT = R(22, 32); } }
       // the bundles Miko drops; the warnings for homes nearly out
       if (st.ban <= 0 && Math.random() < dt * .1) { const h = homes.find(x => !x.lost && x.warm < .18); if (h && st.msgT < 0) say('The ' + h.name + ' stove is nearly out'); } },
     draw() { if (!S) return; drawScene(); hud(); },

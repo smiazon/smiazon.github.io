@@ -119,6 +119,8 @@ function ensureStatic() {
   const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
   const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.6;
   R.staticG = c.createGain(); R.staticG.gain.value = 0; src.connect(bp); bp.connect(R.staticG); R.staticG.connect(R.outG = c.createGain()); R.outG.gain.value = R.muted ? 0 : 1; R.outG.connect(c.destination); src.start();
+  /* a real tuner sweeping between stations (audio/free/sfx/radiostatic.m4a, BigSoundBank, CC0) takes over once it's decoded */
+  if (hasMedia('audio/free/sfx/radiostatic.m4a')) fetch('audio/free/sfx/radiostatic.m4a').then(r => r.ok ? r.arrayBuffer() : null).then(a => a && c.decodeAudioData(a)).then(b => { if (!b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; s.loopEnd = Math.min(b.duration, 5.5);/* (cut to loop at 5.5 s) */ g.gain.value = 0.45; s.connect(g); g.connect(R.staticG); s.start(0, Math.random() * b.duration); try { src.stop(); } catch (e) {} }).catch(() => {});
 }
 function staticTo(v, t = 0.25) { ensureStatic(); const g = R.staticG.gain, now = R.ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(v * R.vol, now + t); }
 const liveOffset = dur => ((Date.now() / 1000) % (dur || LOOP_S));

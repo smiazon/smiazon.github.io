@@ -3,12 +3,14 @@
 //  the instrument: at the keyboard A S D F G H J K L ; are the white keys up from middle C and W E T Y U O P the black ones between
 //  (they go down as they're held); at the kit Space is the kick, J the snare, H and U the hi-hat shut and open, F G K the toms, Y the
 //  crash, L the ride (the heads flash, the cymbals rock). X again, Escape, or walking off (the arrows; at the kit W A S D too) leaves.
-//  All of it synthesized on the spot, into the game's own sfx bus, so the sound switch and the master volume hold.
+//  Both are recordings when this copy has them (audio/free/sfx: an upright piano sampled every fifth, VSCO 2 CE, the notes between pitched
+//  from the nearest; a jazz kit, Virtuosity Drums, shared with the Fanal in audio/tv/shared; all CC0), synthesized on the spot otherwise, into the game's own sfx bus, so the sound
+//  switch and the master volume hold.
 // ============================================================================
 import { S, THREE, damp } from './core.js';
 import { APT } from './world.js';
 import { dog } from './actors.js';
-import { AU } from './audio.js';
+import { AU, recBuf } from './audio.js';
 import { FURN } from './homefurn.js';
 
 export const PLAY = { on: null, t: 0 };
@@ -24,7 +26,12 @@ function out() { const c = AU.ctx; if (!c || !AU.on) return null;
   return bus; }
 // the keys: a soft electric piano (a triangle with two partials over it, the brightness falling as it rings), held while the key is
 const held = {};
-function noteOn(code, midi) { noteOff(code); const o = out(); if (!o) return; const c = AU.ctx, t = c.currentTime, f = 440 * Math.pow(2, (midi - 69) / 12), g = c.createGain(), lp = c.createBiquadFilter();
+const PIANO = [['c3', 48], ['g3', 55], ['c4', 60], ['g4', 67], ['c5', 72], ['g5', 79], ['c6', 84]];
+function sampled(code, midi, o) { let best = null; for (const p of PIANO) if (!best || Math.abs(p[1] - midi) < Math.abs(best[1] - midi)) best = p;
+  const b = recBuf('piano_' + best[0]); if (!b) { for (const p of PIANO) recBuf('piano_' + p[0]); return false; }/* (all of them start loading at the first key) */
+  const c = AU.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = Math.pow(2, (midi - best[1]) / 12); g.gain.value = 0.42; s.connect(g); g.connect(o); s.start(t);
+  held[code] = { g, os: [s] }; return true; }
+function noteOn(code, midi) { noteOff(code); const o = out(); if (!o) return; if (sampled(code, midi, o)) return; const c = AU.ctx, t = c.currentTime, f = 440 * Math.pow(2, (midi - 69) / 12), g = c.createGain(), lp = c.createBiquadFilter();
   lp.type = 'lowpass'; lp.frequency.setValueAtTime(Math.min(9000, f * 9), t); lp.frequency.exponentialRampToValueAtTime(f * 3, t + 0.9);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.006); g.gain.exponentialRampToValueAtTime(0.11, t + 0.5); g.gain.exponentialRampToValueAtTime(0.02, t + 3.2);
   const os = [['triangle', 1, 1], ['sine', 2, 0.35], ['sine', 3.01, 0.12]].map(([ty, m, a]) => { const x = c.createOscillator(), xg = c.createGain(); x.type = ty; x.frequency.value = f * m; xg.gain.value = a; x.connect(xg); xg.connect(lp); x.start(t); x.stop(t + 3.4); return x; });
@@ -37,7 +44,12 @@ const tone = (c, t, type, f0, f1, d, a, o) => { const x = c.createOscillator(); 
 const hiss = (c, t, type, f, q, d, a, o) => { if (!AU.noise) return null; const n = c.createBufferSource(), fl = c.createBiquadFilter(), g = env(c, t, a, d, o); n.buffer = AU.noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q; n.connect(fl); fl.connect(g); n.start(t, Math.random() * 2); n.stop(t + d + 0.03); return g; };
 const metal = (c, t, f0, d, a, hp, o) => { const g = env(c, t, a, d, o), h = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = hp; h.connect(g); for (const r of [2, 3, 4.16, 5.43, 6.79, 8.21]) { const x = c.createOscillator(); x.type = 'square'; x.frequency.value = f0 * r; x.connect(h); x.start(t); x.stop(t + d + 0.03); } return g; };
 let openHat = [];
-function drum(n) { const D = FURN.drums; if (D) D.hit(n === 'open' ? 'hat' : n, n === 'hat' ? 0.45 : 1); const o = out(); if (!o) return; const c = AU.ctx, t = c.currentTime;
+const KIT = { kick: ['kick', 1, 0.8], snare: ['snare', 1, 0.6], hat: ['hat', 1, 0.4], open: ['open', 1, 0.4], tom1: ['htom', 1, 0.6], tom2: ['ltom', 1, 0.6], tom3: ['ltom', 0.8, 0.65], crash: ['crash', 1, 0.45], ride: ['ride', 1, 0.45] };/* (the floor tom: the low one pitched down) */
+function kit(n, o) { const [k, rate, v] = KIT[n], b = recBuf('kit_' + k); if (!b) { for (const q in KIT) recBuf('kit_' + KIT[q][0]); return false; }
+  const c = AU.ctx, t = c.currentTime;
+  if (n === 'hat' || n === 'open') { for (const g of openHat) try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); } catch (e) {} openHat = []; }/* (shut: the open one stops ringing) */
+  const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() - 0.5) * 0.02); g.gain.value = v * (0.9 + Math.random() * 0.1); s.connect(g); g.connect(o); s.start(t); if (n === 'open') openHat = [g]; return true; }
+function drum(n) { const D = FURN.drums; if (D) D.hit(n === 'open' ? 'hat' : n, n === 'hat' ? 0.45 : 1); const o = out(); if (!o) return; if (kit(n, o)) return; const c = AU.ctx, t = c.currentTime;
   if (n === 'kick') { tone(c, t, 'sine', 150, 42, 0.34, 0.9, o); hiss(c, t, 'lowpass', 900, 0.5, 0.03, 0.25, o); }
   else if (n === 'snare') { tone(c, t, 'triangle', 210, 150, 0.13, 0.4, o); hiss(c, t, 'highpass', 1400, 0.6, 0.2, 0.4, o); }
   else if (n === 'hat' || n === 'open') { for (const g of openHat) try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03); } catch (e) {}/* (shut: the open one stops ringing) */
@@ -49,7 +61,7 @@ function drum(n) { const D = FURN.drums; if (D) D.hit(n === 'open' ? 'hat' : n, 
 // ---------------------------------------------------------------- in and out
 const _p = new THREE.Vector3(), _t = new THREE.Vector3();
 export function startPlay(kind) { const I = FURN[kind]; if (!I || !APT.group) return; const g = APT.group, p = g.localToWorld(_p.set(I.seat[0], APT.fy + I.y, I.seat[1])); dog.pos.copy(p); dog.vy = 0; dog.speed = 0;
-  const q = g.localToWorld(_t.set(I.look[0], 0, I.look[kind === 'piano' ? 2 : 1])); dog.yaw = Math.atan2(q.x - p.x, q.z - p.z); dog.sitReq = true; PLAY.on = kind; PLAY.t = 0; S.camOverride = playCam; }
+  const q = g.localToWorld(_t.set(I.look[0], 0, I.look[kind === 'piano' ? 2 : 1])); dog.yaw = Math.atan2(q.x - p.x, q.z - p.z); dog.sitReq = true; if (kind === 'piano') for (const p of PIANO) recBuf('piano_' + p[0]); else for (const q in KIT) recBuf('kit_' + KIT[q][0]);/* (decoded while she sits down) */ PLAY.on = kind; PLAY.t = 0; S.camOverride = playCam; }
 export function stopPlay() { if (!PLAY.on) return; for (const k in held) noteOff(k); if (FURN.piano) for (let i = 0; i < 10; i++) { FURN.piano.press(false, i, false); FURN.piano.press(true, i, false); } PLAY.on = null; if (S.camOverride === playCam) S.camOverride = null; }
 // the camera: over Miko's shoulder at the keys, close enough to see them go down; behind and above the throne at the kit
 function playCam(cam, dt) { const g = APT.group, FY = APT.fy, k = 1 - Math.exp(-dt * 4);

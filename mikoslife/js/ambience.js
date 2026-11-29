@@ -43,16 +43,19 @@ const EXT = /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
 const beds = {};            // id -> { el, g, quiet }
 const shots = {};           // one-shot id -> url
 let found = false, probeT = 0, W = null, hornT = 40, LOUD = 0.3;
+const SYN = { water: 0, traffic: 0, highway: 0, crowd: 0, crickets: 1 };
 
 // what's in audio/ambience/ and audio/oneshots/ (data/media.json, media.js): only files that are here are asked for
 async function listDir(dir) { return listMedia(dir).filter(f => EXT.test(f)); }
 async function discover() {
   found = true;
-  const files = await listDir('audio/ambience');
-  for (const f of files) { const id = f.replace(EXT, '').toLowerCase(); if (!SOUND_BEDS.includes(id) || beds[id]) continue;
-    const el = new Audio('audio/ambience/' + encodeURIComponent(f)); el.loop = true; el.preload = 'metadata'; el.crossOrigin = 'anonymous';
+  /* the owner's own beds first, then the free ones that ship with the game (audio/free/ambience, CC0 / CC BY: audio/free/CREDITS.md) */
+  const files = [...(await listDir('audio/ambience')).map(f => ['audio/ambience/', f]), ...(await listDir('audio/free/ambience')).map(f => ['audio/free/ambience/', f])];
+  for (const [dir, f] of files) { const id = f.replace(EXT, '').toLowerCase(); if (!SOUND_BEDS.includes(id) || beds[id]) continue;
+    const el = new Audio(dir + encodeURIComponent(f)); el.loop = true; el.preload = 'metadata'; el.crossOrigin = 'anonymous';
     const src = AU.ctx.createMediaElementSource(el), g = AU.ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(AU.amb);
     beds[id] = { el, g, quiet: 99 }; }
+  AU.bedRec = beds;/* (audio.js: the always-on synth hum gives way to a recorded city bed) */
   for (const f of await listDir('audio/oneshots')) shots[f.replace(EXT, '').toLowerCase()] = 'audio/oneshots/' + encodeURIComponent(f);
   const ids = Object.keys(beds); console.info('[ambience] recorded beds:', ids.length ? ids.join(', ') : 'none yet (using synthesized layers)', Object.keys(shots).length ? '· one-shots: ' + Object.keys(shots).join(', ') : '');
 }
@@ -65,7 +68,7 @@ function oneShot(id, fallback, x, z, vol = 0.8) {
 export function updateAmbience(dt, x, z, y) {
   if (!AU.ctx) return;
   if (!found) discover();
-  probeT -= dt;
+  probeT -= dt; const mainCrickets = AU.crickets;
   if (probeT <= 0 || !W) {
     probeT = 0.25; W = soundProbe(x, z, y); LOUD = loudAt(x, z, W);
     // synthesized fallback layers follow the same map, muted wherever a recording covers that sound
@@ -74,8 +77,12 @@ export function updateAmbience(dt, x, z, y) {
     AU.traffic = v('traffic') * 0.6 * (0.35 + 1.4 * LOUD); AU.loud = LOUD;
     AU.highway = v('highway');
     AU.crowd = Math.min(1, v('cobble', 'plaza', 'cafe'));
-    AU.crickets = has('park') ? 0 : (AU.crickets > 0 ? Math.max(AU.crickets, W.park * 0.5) : 0);
+    SYN.crickets = has('park') ? 0 : 1;
+    SYN.water = AU.water; SYN.traffic = AU.traffic; SYN.highway = AU.highway; SYN.crowd = AU.crowd;
   }
+  /* main.js sets these every frame from its own districts; here, every frame after it, the synthesized layers are put back to the map's,
+     so a sound with a recording is never doubled by its synth (the recorded bed wins) */
+  AU.water = SYN.water; AU.traffic = SYN.traffic; AU.highway = SYN.highway; AU.crowd = SYN.crowd; AU.crickets = SYN.crickets ? mainCrickets : 0;
   // recorded beds: crossfade toward the map weights; keep the total sensible where several overlap
   const t = AU.ctx.currentTime; let tot = 0;
   for (const id in beds) tot += W[id] * BED_INFO[id].gain;

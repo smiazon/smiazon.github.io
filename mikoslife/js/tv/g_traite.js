@@ -180,16 +180,16 @@ export function traite(K) { const { c, LW, LH, R, clamp, lerp, glow, disc, SFX, 
   const P0 = { x: 0, y: 0 }, P1 = { x: 0, y: 0 };
   function hint(i) { for (let k = 1; k < path.length - 1; k++) if (path[k].v === i) { const nx = path[k + 1].x; return Math.abs(nx - PEOPLE[i].x) < 30 ? 'Your master was here, then went down to the water.' : 'Your master was here, then went ' + (nx > PEOPLE[i].x ? 'upriver.' : 'downriver.'); } return 'I have not seen your master.'; }
   function finish(win) { fin = true; finT = 0; finWin = win; lore = (win ? WIN_LORE : LOSE_LORE)[(Math.random() * 3) | 0]; K.sfx.music.stop(); beds(null);
-    if (win) { SFX.bark(); SFX.gold(); K.sfx.chord([62, 66, 69, 74], 2.4, .03, .2, 'sine', .2); } else { K.sfx.chord([50, 53, 57], 2.6, .03, 0, 'sine', .4); } }
+    if (win) { SFX.bark(); SFX.gold(); K.sfx.chordR('harp', [62, 66, 69, 74], { v: .035, at: .2, arp: .07, fb: () => K.sfx.chord([62, 66, 69, 74], 2.4, .03, .2, 'sine', .2) }); } else K.sfx.chordR('harp', [50, 53, 57], { v: .04, arp: .1, fb: () => K.sfx.chord([50, 53, 57], 2.6, .03, 0, 'sine', .4) }); }/* (a folk harp: VCSL, CC0) */
   // the recordings (CC0): the woods, the river, the campfires, a tavern tune for the camp; the synth stands in for any that isn't here
   function beds(on) { K.sfx.loop('traite/river', on ? { id: 'river', vol: .26, xf: 3, fb: { noise: true, filter: 420, vol: .02 } } : null); if (!on) K.sfx.loop('river', null);
     K.sfx.loop('traite/forest', on ? { vol: .4, xf: 3 } : null); if (!on) K.sfx.loop('traite/fire', null); }
   function reset() { mx = 130; my = 182; mvx = 0; mfl = false; ph = 0; cam = 0; time = TIME; sniff = 0; sniffCd = 0; talkI = -1; talked = 0; found = 0; fin = false; finT = 0; ban = 3; loon = 6; crack = 0; music = false; item = ''; it3 = 0;
     for (const s of SMOKE) s.l = 0; for (const w of WISP) w.l = 0; for (const p of PEOPLE) p.met = false; plan(); }
   const g = { overTitle: '', get score() { return score; },
-    init() { if (!gnd || q !== Math.min(3, Math.max(2, K.SC))) build(); reset(); score = 0; K.sfx.preload(['traite/forest', 'traite/river', 'traite/fire']); },
+    init() { if (!gnd || q !== Math.min(3, Math.max(2, K.SC))) build(); reset(); score = 0; K.sfx.preload(['traite/forest', 'traite/river', 'traite/fire', 'traite/step', 'traite/loon', 'traite/clock', 'shared/sniff', 'harp', 'psalt']); },
     exit() { beds(null); K.sfx.music.stop(); free(); },
-    press(k) { if (fin) return; if (k === 'Space' && sniffCd <= 0) { sniff = 2.6; sniffCd = 3.4; K.sfx.noise(.18, 2200, .03, 0, 'bandpass', 2); K.sfx.noise(.18, 2600, .03, .22, 'bandpass', 2); K.sfx.noise(.25, 2000, .03, .44, 'bandpass', 2);
+    press(k) { if (fin) return; if (k === 'Space' && sniffCd <= 0) { sniff = 2.6; sniffCd = 3.4; K.sfx.play('shared/sniff', { vol: .25, fb: () => { K.sfx.noise(.18, 2200, .03, 0, 'bandpass', 2); K.sfx.noise(.18, 2600, .03, .22, 'bandpass', 2); K.sfx.noise(.25, 2000, .03, .44, 'bandpass', 2); } });
         let best = 0, bd = 1e9; for (let s = 0; s <= tot; s += 8) { at(s, P0); const d = Math.hypot(P0.x - mx, (P0.y - my) * 2); if (d < bd) { bd = d; best = s; } }
         let n = 0; for (const w of WISP) { if (n > 70) break; const s = best - 160 + n * 5.2; if (s < 0 || s > tot) { n++; continue; } w.l = 2.6; w.s = s; w.o = (Math.random() - .5) * 4; w.sp = 10 + Math.random() * 8; n++; } } },
     step(dt) { if (!gnd) build(); const T = time / TIME; ban -= dt;
@@ -197,18 +197,18 @@ export function traite(K) { const { c, LW, LH, R, clamp, lerp, glow, disc, SFX, 
       if (fin) { finT += dt; if (finWin) { const k = Math.min(1, finT / .7); mx = lerp(mx, CAN[owner] + 6, k * .2); my = lerp(my, SH + 1, k * .2); } if (!finWin && finT > .9 && finT - dt <= .9) SFX.bark(); if (finT > 4.2) { this.overTitle = finWin ? 'Aboard at dusk' : 'Left on the shore'; K.end(); } stepFx(dt); return; }
       time -= dt; if (time <= 0) { time = 0; finish(false); return; }
       const ax = K.hx(), ay = K.hy(); mvx = lerp(mvx, ax * 78, Math.min(1, dt * 10)); mx = clamp(mx + mvx * dt, 60, W - 60); my = clamp(my + ay * 46 * dt, Y0, Y1); if (ax) mfl = ax < 0; ph += (Math.abs(mvx) + Math.abs(ay) * 30) * dt * .16;
-      if ((Math.abs(mvx) > 20 || ay) && ((ph * 1.6) | 0) !== it3) { it3 = (ph * 1.6) | 0; K.sfx.step(.012, true); }
+      if ((Math.abs(mvx) > 20 || ay) && ((ph * 1.6) | 0) !== it3) { it3 = (ph * 1.6) | 0; K.sfx.play('traite/step', { vol: .14, rate: K.R(1.05, 1.25), fb: () => K.sfx.step(.012, true) }); }/* (steps on twigs: BigSoundBank, CC0) */
       cam = lerp(cam, clamp(mx - LW * .45 + (mfl ? -40 : 40), 0, W - LW), Math.min(1, dt * 3)); sniff = Math.max(0, sniff - dt); sniffCd -= dt;
       // talk: the nearest person within reach
       let ti = -1, td = 1e9; for (let i = 0; i < PEOPLE.length; i++) { const p = PEOPLE[i], d = Math.hypot(p.x - mx, (p.y - my) * 1.6); if (d < 38 && d < td) { td = d; ti = i; } }
       for (let i = 0; i < 4; i++) { const d = Math.hypot(CAN[i] + 10 - mx, (SH + 8 - my) * 1.6); if (d < 36 && d < td) { td = d; ti = 10 + i; } }
-      if (ti !== talkI) { talkI = ti; if (ti >= 0 && ti < 10) { const p = PEOPLE[ti]; if (!p.met) { p.met = true; talked++; score += 20; } K.sfx.pluck(74, .25, .03); K.sfx.pluck(79, .35, .025, .08); } else if (ti >= 10 && ti - 10 !== owner) K.sfx.pluck(62, .3, .03); }
+      if (ti !== talkI) { talkI = ti; if (ti >= 0 && ti < 10) { const p = PEOPLE[ti]; if (!p.met) { p.met = true; talked++; score += 20; } K.sfx.chordR('psalt', [74, 79], { v: .03, arp: .08, fb: () => { K.sfx.pluck(74, .25, .03); K.sfx.pluck(79, .35, .025, .08); } }); } else if (ti >= 10 && ti - 10 !== owner) K.sfx.note('psalt', 62, { v: .03, fb: () => K.sfx.pluck(62, .3, .03) }); }/* (a plucked psaltery: VCSL, CC0) */
       if (ti - 10 === owner) { score += Math.ceil(time) * 10 + 500; finish(true); return; }
       for (let i = 1; i < path.length - 1; i++) { const w = path[i]; if (!w.got && Math.hypot(w.x - mx, (w.y - my) * 1.6) < 16) { w.got = true; found++; score += 100; SFX.bone(); burst(w.x - cam, w.y - 10, '#f4dca0', 10, 50); float(w.x - cam, w.y - 22, w.item); } }
-      if ((loon -= dt) < 0) { loon = R(9, 16); const v = .018; K.sfx.tone(620, .5, 'sine', v, 0, 880, .12); K.sfx.tone(880, .9, 'sine', v, .5, 700, .2); K.sfx.tone(700, .7, 'sine', v * .7, 1.45, 940, .2); }
+      if ((loon -= dt) < 0) { loon = R(9, 16); const v = .018; K.sfx.play('traite/loon', { vol: .18, pan: R(-.6, .6), fb: () => { K.sfx.tone(620, .5, 'sine', v, 0, 880, .12); K.sfx.tone(880, .9, 'sine', v, .5, 700, .2); K.sfx.tone(700, .7, 'sine', v * .7, 1.45, 940, .2); } }); }/* (common loons on Yellowstone Lake: NPS, public domain) */
       { let nd = 1e9; for (const [fx] of FIRES) nd = Math.min(nd, Math.abs(fx - mx)); K.sfx.loop('traite/fire', nd < 170 ? { vol: .55 * (1 - nd / 170), xf: .8 } : null); }
       if (!K.sfx.has('traite/fire') && (crack -= dt) < 0) { crack = R(.08, .4); let nd = 1e9; for (const [fx] of FIRES) nd = Math.min(nd, Math.abs(fx - mx)); if (nd < 160) K.sfx.noise(.03, 3000 + Math.random() * 2000, .02 * (1 - nd / 160), 0, 'highpass', 1); }
-      if (T < .2 && (tick -= dt) < 0) { tick = 3; K.sfx.pluck(55, .9, .03, 0, 'sine'); K.sfx.pluck(62, .9, .02, .05, 'sine'); }
+      if (T < .2 && (tick -= dt) < 0) { tick = 3; K.sfx.play('traite/clock', { vol: .25, fb: () => { K.sfx.pluck(55, .9, .03, 0, 'sine'); K.sfx.pluck(62, .9, .02, .05, 'sine'); } }); K.sfx.play('traite/clock', { vol: .18, rate: .9, at: .5 }); }/* (a mechanical metronome: BigSoundBank, CC0) */
       stepFx(dt); },
     draw() { if (!gnd) build(); scene(time / TIME, cam); hudDraw(); },
     attract(dt) { this._attract0(dt); },

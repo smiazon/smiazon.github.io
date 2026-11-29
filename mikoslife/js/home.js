@@ -12,7 +12,7 @@ import { has as hasMedia } from './media.js';
 import { S, THREE, camera, renderer, addLight, TERR, clamp, damp, NOFILT } from './core.js';
 import { APT } from './world.js';
 import { dog, spawn } from './actors.js';
-import { AU } from './audio.js';
+import { AU, recPlay } from './audio.js';
 import { createConsole } from './tvconsole.js';
 import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } from './wallmap.js';
 import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
@@ -83,11 +83,12 @@ addEventListener('wheel', e => { if (!H.flow) return; e.preventDefault(); const 
   if (Math.abs(WH.acc) >= 140 && now - WH.last > 180) { flip(Math.sign(WH.acc)); WH.acc = 0; WH.last = now; } }, { passive: false });
 
 // ---------------------------------------------------------------- little sounds
-function blip(f, d, g) { const c = AU.ctx; if (!c || !AU.on) return; const t = c.currentTime, o = c.createOscillator(), gg = c.createGain(); o.type = 'triangle'; o.frequency.value = f; gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(gg); gg.connect(AU.master || c.destination); o.start(t); o.stop(t + d + 0.02); }
+/* the flat's sounds are recordings when this copy has them (audio/free/sfx: an old switch, a swirl of water, a whoosh, a bite; CC0), made here otherwise */
+function blip(f, d, g) { const c = AU.ctx; if (!c || !AU.on) return; if (recPlay('click', { vol: g * 1.6, rate: f > 1500 ? 1.2 : f < 400 ? 0.85 : 1, vary: 0.04 })) return; const t = c.currentTime, o = c.createOscillator(), gg = c.createGain(); o.type = 'triangle'; o.frequency.value = f; gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(gg); gg.connect(AU.master || c.destination); o.start(t); o.stop(t + d + 0.02); }
 function noise(d, f, q, g, type = 'bandpass', t0 = 0) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; const t = c.currentTime + t0, n = c.createBufferSource(); n.buffer = AU.noise; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const gg = c.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(g, t + 0.01); gg.gain.exponentialRampToValueAtTime(0.0001, t + d); n.connect(fl); fl.connect(gg); gg.connect(AU.master || c.destination); n.start(t, Math.random() * 2); n.stop(t + d + 0.05); }
 const staticSound = () => { noise(0.42, 3500, 0.4, 0.12, 'highpass'); noise(0.3, 900, 0.8, 0.05); blip(2400, 0.03, 0.04); };
 const lap = () => { for (let i = 0; i < 9; i++) { noise(0.06, 1100 + Math.random() * 500, 3, 0.12, 'bandpass', i * 0.22); noise(0.04, 2600, 2, 0.05, 'bandpass', i * 0.22 + 0.05); } };
-const crunch = () => { for (let i = 0; i < 10; i++) noise(0.05, 1800 + Math.random() * 1600, 1.2, 0.16, 'bandpass', i * 0.19 + Math.random() * 0.06); };
+const crunch = () => { if (recPlay('kibble', { vol: 0.16 })) { recPlay('kibble', { vol: 0.13, at: 0.95 }); recPlay('kibble', { vol: 0.12, at: 1.9 }); return; } for (let i = 0; i < 10; i++) noise(0.05, 1800 + Math.random() * 1600, 1.2, 0.16, 'bandpass', i * 0.19 + Math.random() * 0.06); };
 
 // ---------------------------------------------------------------- the TV: screen, LED glow on the wall behind, its light
 let screen, hudPlane, hud2, glowM, glowL, scrM, offM, stC, stX, stT, gameC, gameT, con, avgC, avgX;
@@ -176,13 +177,13 @@ let rip = null;
 function tubRipples(dt, L) { const T = APT.tub; if (!T || !APT.group) return; const inT = !!L && S.indoor && L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < T[3] && L.y < T[5] + 0.08;
   if (!rip) { if (!inT) return; rip = { r: [], t: 0, in: false }; const geo = new THREE.RingGeometry(0.86, 1, 28).rotateX(-PI2);
     for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; m.renderOrder = 3; APT.group.add(m); rip.r.push({ m, a: 9 }); } }
-  if (inT && !rip.in) { rip.t = 0; noise(0.3, 1300, 0.7, 0.07); noise(0.18, 600, 0.9, 0.05, 'bandpass', 0.06);/* in she goes: a little splash of drops off the water */
+  if (inT && !rip.in) { rip.t = 0; if (!recPlay('tub', { vol: 0.14 })) { noise(0.3, 1300, 0.7, 0.07); noise(0.18, 600, 0.9, 0.05, 'bandpass', 0.06); }/* in she goes: a little splash of drops off the water */
     for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 0.8; spawn({ type: 'splashp', x: dog.pos.x, y: APT.fy + T[5] + 0.01, z: dog.pos.z, vx: Math.cos(a) * r, vy: 0.9 + Math.random() * 0.9, vz: Math.sin(a) * r, life: 0.45, t: 0, g: APT.fy + T[5] }); } }
   rip.in = inT;
   if (inT) { rip.t -= dt * (dog.speed > 0.1 ? 3.5 : 1); if (rip.t <= 0) { rip.t = 1.5; const q = rip.r.reduce((a, b) => b.a > a.a ? b : a); q.a = 0; q.m.position.set(clamp(L.u, T[0] + 0.06, T[1] - 0.06), APT.fy + T[5] + 0.004, clamp(L.v, T[2] + 0.06, T[3] - 0.06)); } }
   for (const q of rip.r) { if (q.a > 1.4) { q.m.visible = false; continue; } q.a += dt; const k = q.a / 1.4, s = 0.07 + 0.2 * k; q.m.scale.set(s, 1, s); q.m.material.opacity = 0.55 * (1 - k); q.m.visible = true; } }
 // a soft door: a low hush and a muffled knock (main.js plays it as the screen dips to black on the way in or out)
-export function doorSound() { noise(0.9, 380, 0.7, 0.08, 'lowpass'); noise(0.12, 160, 1.2, 0.12, 'lowpass', 0.05); blip(220, 0.18, 0.025); }
+export function doorSound() { if (recPlay('door', { vol: 0.13, vary: 0.06 })) return; noise(0.9, 380, 0.7, 0.08, 'lowpass'); noise(0.12, 160, 1.2, 0.12, 'lowpass', 0.05); blip(220, 0.18, 0.025); }
 
 // ---------------------------------------------------------------- where Miko is, in the flat's own frame
 function local() { if (!APT.toLocal) return null; const [u, v] = APT.toLocal(dog.pos.x, dog.pos.z); return { u, v, y: dog.pos.y - APT.fy }; }

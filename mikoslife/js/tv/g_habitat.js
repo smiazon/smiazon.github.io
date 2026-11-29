@@ -165,13 +165,13 @@ export function habitat(K) { const { c, LW, LH, clamp, lerp, R } = K;
   function predict() { const key = st.lv + ':' + st.cx + ':' + st.cz + ':' + st.rot + ':' + cur().s.boxes.length; if (key === st.predKey) return st.pred; st.predKey = key; const s = cur().s;
     const before = s.solve().ok, b = s.place(st.cx, st.cz, st.rot); if (!b) return (st.pred = { y: -1 }); const r = s.solve(), i = s.boxes.length - 1; s.undo();
     return (st.pred = { y: b.y, sun: r.sun[i], garden: !!r.garden[i], lose: r.ok < before + (r.happy[i] ? 1 : 0) }); }
-  function placeBox(self) { const s = cur(); if (s.s.boxes.length >= s.L.N) { K.sfx.tone(220, .12, 'triangle', .04); return; }
-    const b = s.s.place(st.cx, st.cz, st.rot); if (!b) { K.sfx.tone(180, .16, 'triangle', .05, 0, 140); K.shake = .1; return; }
+  function placeBox(self) { const s = cur(); if (s.s.boxes.length >= s.L.N) { K.sfx.note('marimba', 57, { v: .04, fb: () => K.sfx.tone(220, .12, 'triangle', .04) }); return; }
+    const b = s.s.place(st.cx, st.cz, st.rot); if (!b) { K.sfx.play('shared/marimba_f1', { vol: .14, fb: () => K.sfx.tone(180, .16, 'triangle', .05, 0, 140) }); K.shake = .1; return; }
     const a = ANIM[gi(st.lv, b.i)]; a.drop = 1; a.k = 0; a.w = 0; st.predKey = ''; const before = s.res ? s.res.ok : 0, r = syncSite(st.lv);
-    K.sfx.play('habitat/place', { vol: .55, rate: R(.75, .95), at: .3, fb: () => { K.sfx.noise(.25, 300, .12, .3, 'lowpass'); K.sfx.kick(.3, .18); } }); if (r.ok > before) [0, 4, 7, 11].slice(0, 1 + Math.min(3, r.ok - before)).forEach((n, k) => K.sfx.pluck(72 + n + (r.ok % 3) * 2, .9, .04, .45 + k * .09, 'sine'));
-    if (r.won) { st.phase = 'done'; st.pt = 0; self.score += s.L.N * 100 + Math.round((1 - st.p) * s.L.day) * 3; K.sfx.chord([60, 64, 67, 72], 2.4, .03, .5, 'sine', .3); [72, 76, 79, 84, 88].forEach((n, k) => K.sfx.pluck(n, .8, .035, .7 + k * .12, 'sine')); }
-    else if (s.s.boxes.length === s.L.N) K.sfx.tone(330, .3, 'sine', .03, .5, 300); }
-  function undoBox() { const s = cur(); if (!s.s.boxes.length) return; s.s.undo(); st.predKey = ''; syncSite(st.lv); K.sfx.tone(520, .1, 'sine', .04, 0, 380); }
+    K.sfx.play('habitat/place', { vol: .55, rate: R(.75, .95), at: .3, fb: () => { K.sfx.noise(.25, 300, .12, .3, 'lowpass'); K.sfx.kick(.3, .18); } }); if (r.ok > before) [0, 4, 7, 11].slice(0, 1 + Math.min(3, r.ok - before)).forEach((n, k) => K.sfx.note('kalimba', 72 + n + (r.ok % 3) * 2 - 12, { v: .045, at: .45 + k * .09, fb: () => K.sfx.pluck(72 + n + (r.ok % 3) * 2, .9, .04, .45 + k * .09, 'sine') }));
+    if (r.won) { st.phase = 'done'; st.pt = 0; self.score += s.L.N * 100 + Math.round((1 - st.p) * s.L.day) * 3; K.sfx.chordR('vibes', [60, 64, 67, 72], { v: .03, at: .5, fb: () => K.sfx.chord([60, 64, 67, 72], 2.4, .03, .5, 'sine', .3) }); K.sfx.chordR('glock', [72, 76, 79, 84, 88], { v: .03, at: .7, arp: .12, fb: () => [72, 76, 79, 84, 88].forEach((n, k) => K.sfx.pluck(n, .8, .035, .7 + k * .12, 'sine')) }); }
+    else if (s.s.boxes.length === s.L.N) K.sfx.note('marimba', 64, { v: .035, at: .5, fb: () => K.sfx.tone(330, .3, 'sine', .03, .5, 300) }); }
+  function undoBox() { const s = cur(); if (!s.s.boxes.length) return; s.s.undo(); st.predKey = ''; syncSite(st.lv); K.sfx.play('shared/wood', { vol: .18, rate: .8, fb: () => K.sfx.tone(520, .1, 'sine', .04, 0, 380) }); }
   function nextSite(self) { st.lv++; if (st.lv >= sites.length) { st.phase = 'end'; st.pt = 0; self.overTitle = 'Habitat 67'; return; }
     st.phase = 'card'; st.pt = 0; st.p = 0; st.cx = 0; st.cz = 0; st.rot = 0; st.predKey = ''; syncSite(st.lv); }
   // ---------------------------------------------------------------- camera
@@ -207,17 +207,17 @@ export function habitat(K) { const { c, LW, LH, clamp, lerp, R } = K;
     dog.position.set(st.dogX, 0, s.oz - 1.6); dog.rotation.y = Math.abs(mv) > .001 ? Math.PI / 2 * Math.sign(mv) : lerp(dog.rotation.y, -.7, Math.min(1, dt * 3)); dog.gait(st.dogT, Math.abs(mv) > .001 ? 1 : 0);
     S.draw(K); }
   return { overTitle: '',
-    init() { if (!ready) build(); K.sfx.preload(['habitat/music', 'habitat/place']);/* (CC0: a calm loop, concrete set down) */ for (const s of sites) s.s.clear(); hideAll(); for (let i = 0; i < sites.length; i++) syncSite(i);
+    init() { if (!ready) build(); K.sfx.preload(['habitat/music', 'habitat/place', 'habitat/ratchet', 'shared/claves', 'shared/wood', 'shared/marimba_f1', 'marimba', 'kalimba', 'vibes', 'harp', 'glock']);/* (CC0: a calm loop, concrete set down) */ for (const s of sites) s.s.clear(); hideAll(); for (let i = 0; i < sites.length; i++) syncSite(i);
       Object.assign(st, { show: false, won: false, lv: 0, cx: 0, cz: 0, rot: 0, p: 0, phase: 'card', pt: 0, pred: null, predKey: '', dogX: sites[0].ox - 6, end: 0, ok: 0 }); this.score = 0; this.overTitle = '';
       camFor(0, camP, camL, 0); camP.x -= 10; camP.y += 4; skyKey = -1; },
     press(k) { if (st.phase === 'card' && st.pt > .6 && (k === 'Space')) { st.phase = 'play'; return; }
       if (st.phase !== 'play') return; const s = cur();
       if (k === 'ArrowLeft' || k === 'KeyA') st.cx--; else if (k === 'ArrowRight' || k === 'KeyD') st.cx++; else if (k === 'ArrowUp' || k === 'KeyW') st.cz++; else if (k === 'ArrowDown' || k === 'KeyS') st.cz--;
-      else if (k === 'KeyR') { st.rot ^= 1; K.sfx.tone(700, .05, 'sine', .03); } else if (k === 'Space') return placeBox(this); else if (k === 'KeyZ' || k === 'KeyU') return undoBox(); else return;
-      const ox = st.cx, oz = st.cz; clampCur(); if (k !== 'KeyR') K.sfx.tone(ox === st.cx && oz === st.cz ? 1300 : 900, .03, 'sine', .02); if (s) { /* moved */ } },
+      else if (k === 'KeyR') { st.rot ^= 1; K.sfx.play('habitat/ratchet', { vol: .2, fb: () => K.sfx.tone(700, .05, 'sine', .03) }); } else if (k === 'Space') return placeBox(this); else if (k === 'KeyZ' || k === 'KeyU') return undoBox(); else return;
+      const ox = st.cx, oz = st.cz; clampCur(); if (k !== 'KeyR') K.sfx.play('shared/claves', { vol: .1, rate: ox === st.cx && oz === st.cz ? 1.4 : 1, fb: () => K.sfx.tone(ox === st.cx && oz === st.cz ? 1300 : 900, .03, 'sine', .02) }); if (s) { /* moved */ } },
     step(dt) { K.sfx.music.play('habitat/music', { vol: .6, fb: SONG }); st.pt += dt; const s = cur();
       if (st.phase === 'card') { if (st.pt > 5.5) st.phase = 'play'; }
-      else if (st.phase === 'play') { st.p += dt / s.L.day; if (st.p >= 1) { st.p = 1; st.phase = 'lost'; st.pt = 0; this.overTitle = 'Nightfall'; K.sfx.chord([45, 52, 57, 60], 3, .03, 0, 'sine', .4); } }
+      else if (st.phase === 'play') { st.p += dt / s.L.day; if (st.p >= 1) { st.p = 1; st.phase = 'lost'; st.pt = 0; this.overTitle = 'Nightfall'; K.sfx.chordR('harp', [45, 52, 57, 60], { v: .035, arp: .06, fb: () => K.sfx.chord([45, 52, 57, 60], 3, .03, 0, 'sine', .4) }); } }
       else if (st.phase === 'done') { st.p = Math.min(1, st.p + dt * .02); if (st.pt > 2.6) nextSite(this); }
       else if (st.phase === 'lost') { if (st.pt > 3.6) { st.phase = 'over'; st.line = 'The crane rests until morning'; K.end(); } }
       else if (st.phase === 'end') { st.p = Math.min(.985, st.p + dt * .09); if (st.pt > 7.5) { st.phase = 'over'; st.won = true; st.line = 'Habitat 67, still lived in'; K.end(); } } },

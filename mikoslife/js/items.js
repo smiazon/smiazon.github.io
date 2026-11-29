@@ -3,7 +3,7 @@
 //  in the menu) and the portable telescope earned with 5 places (L: look through it at 5×, scroll to zoom out, mouse to aim).
 // ============================================================================
 import { S, renderer } from './core.js';
-import { AU } from './audio.js';
+import { AU, recPlay } from './audio.js';
 import { addPhoto, STATS, ALBUM } from './progress.js';
 import { streetAt } from './world.js';
 
@@ -54,7 +54,7 @@ paintChips(); addEventListener('miko-telescope', () => paintChips(true));
 // ---------------------------------------------------------------- the camera
 export function toggleCamera(v) { I.cam = v === undefined ? !I.cam : v; S.camPOV = I.cam; if (I.cam) S.camFov = 62; if (I.cam && S.scope) toggleScope(false);/* the camera sees what Miko sees: first person */ vf.classList.toggle('on', I.cam); vf.querySelector('.cnt').textContent = `${ALBUM.length} / 30`; return I.cam; }
 function shutter() {/* a click, the mirror slap, a little film-advance whirr */
-  const ctx = AU.ctx; if (!ctx || !AU.on) return; const t = ctx.currentTime, out = ctx.createGain(); out.gain.value = 0.5; out.connect(AU.master || ctx.destination);
+  const ctx = AU.ctx; if (!ctx || !AU.on) return; if (recPlay('camshutter', { vol: 0.3, vary: 0.02 })) return;/* (a real one, a Nikon D70s: audio/free/sfx, CC0) */ const t = ctx.currentTime, out = ctx.createGain(); out.gain.value = 0.5; out.connect(AU.master || ctx.destination);
   const noise = (t0, d, f, q, g) => { const n = ctx.createBufferSource(); n.buffer = AU.noise; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; const gg = ctx.createGain(); gg.gain.setValueAtTime(g, t + t0); gg.gain.exponentialRampToValueAtTime(0.001, t + t0 + d); n.connect(bp); bp.connect(gg); gg.connect(out); n.start(t + t0); n.stop(t + t0 + d + 0.02); };
   if (!AU.noise) return; noise(0, 0.03, 3200, 1.2, 0.9); noise(0.06, 0.05, 1400, 0.9, 0.7); noise(0.14, 0.32, 5200, 3, 0.12); }
 function snap() {

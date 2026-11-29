@@ -12,7 +12,7 @@
 import { has as hasMedia } from './media.js';
 import { THREE, scene, camera, PI, TAU, clamp, lerp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, blobTex, PSys, addObb, TERR, addLight, VIBE, skinParts, Q } from './core.js';
 import { heightAt, maskAt, M, NO_BARRIER } from './world.js';
-import { AU } from './audio.js';
+import { AU, recBuf } from './audio.js';
 import { Body, PEOPLE, seeded, PropSet, bake, M4 } from './people.js';
 import { Performer, seatAt } from './performers.js';
 import { truckParts, truckSide, TRADES, TRUCK } from './foodtruck.js';
@@ -969,7 +969,9 @@ function analyse(dt) {/* the kick (low-band flux over an adaptive threshold) and
 }
 function boom(x, y, z, k = 1) {/* a firework's report, out where it bursts */
   const ctx = AU.ctx; if (!ctx || !FA.bus || !AU.noise) return; const n = ctx.currentTime;
-  const s = ctx.createBufferSource(); s.buffer = AU.noise; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; const g = ctx.createGain(); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(1.4 * k, n + 0.01); g.gain.exponentialRampToValueAtTime(0.001, n + 1.6);
+  const s = ctx.createBufferSource(), rb = recBuf(k < 1 ? 'confetti' : 'fwreport');/* (real ones when this copy has them: a town's fireworks, Christmas crackers for the cannons; audio/free/sfx, CC0) */
+  if (rb) { s.buffer = rb; s.playbackRate.value = 0.94 + Math.random() * 0.12; const g = ctx.createGain(); g.gain.value = (k < 1 ? 0.9 : 0.75) * k; const p = ctx.createPanner(); p.distanceModel = 'inverse'; p.refDistance = 20; p.rolloffFactor = 0.6; p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; s.connect(g); g.connect(p); p.connect(FA.bus); if (FA.rev) g.connect(FA.rev); s.start(n); return; }
+  s.buffer = AU.noise; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; const g = ctx.createGain(); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(1.4 * k, n + 0.01); g.gain.exponentialRampToValueAtTime(0.001, n + 1.6);
   const p = ctx.createPanner(); p.distanceModel = 'inverse'; p.refDistance = 20; p.rolloffFactor = 0.6; p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; s.connect(f); f.connect(g); g.connect(p); p.connect(FA.bus); if (FA.rev) g.connect(FA.rev); s.start(n, Math.random() * 2, 1.8);
 }
 

@@ -149,11 +149,11 @@ export function mini(K) { const { c, LW, LH, clamp } = K;
 
   function label(s) { st.lab = s; st.labT = 1.4; }
   return { noScore: true, score: 0, lives: -1, get _dbg() { return { st, dog, S }; },/* (for tests) */
-    init() { if (!S) build(); this.score = 0; st.cy = 20; },
+    init() { if (!S) build(); this.score = 0; st.cy = 20; K.sfx.preload(['shared/shoe']); },
     press(code) { if (code === 'KeyT') { setTime(TN[(TN.indexOf(TN.find(k => TIMES[k] === T)) + 1) % TN.length]); label(T.name); K.SFX.move(); }
       else if (code === 'KeyM') { st.music = !st.music; label(st.music ? 'Music on' : 'Music off'); K.SFX.move(); } },
     step(dt) { walk(dt, true); if (st.music) K.sfx.music.play(SONG); else K.sfx.music.stop(); st.labT -= dt;
-      const stepNow = (st.ph * 2 | 0); if (stepNow !== st.lastStep) { st.lastStep = stepNow; if (Math.abs(st.spd) > 1) K.sfx.step(0.018, true); } },
+      const stepNow = (st.ph * 2 | 0); if (stepNow !== st.lastStep) { st.lastStep = stepNow; if (Math.abs(st.spd) > 1) K.sfx.play('shared/shoe', { vol: .1, rate: K.R(.95, 1.08), fb: () => K.sfx.step(0.018, true) }); } },/* (steps on concrete: BigSoundBank, CC0; the music is the sequencer's, on real instruments once they're decoded) */
     draw() { S.draw(K);
       if (st.street) { c.font = 'italic 400 9px Fraunces, Georgia, serif'; const w = c.measureText(st.street).width + 18; c.beginPath(); c.roundRect(12, LH - 30, w, 17, 8.5); c.fillStyle = 'rgba(10,12,28,.62)'; c.fill(); c.strokeStyle = 'rgba(243,234,216,.16)'; c.lineWidth = .5; c.stroke(); K.serif(st.street, 21, LH - 18.5, 9, K.CREAM); }
       if (st.labT > 0) { c.globalAlpha = clamp(st.labT * 2, 0, 1); K.serif(st.lab, LW / 2, 34, 14, K.CREAM, 1); c.globalAlpha = 1; } },

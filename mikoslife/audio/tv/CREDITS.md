@@ -1,10 +1,16 @@
 # Fanal game sounds: credits
 
-Recordings used by the Fanal console's games (js/tv/sfx.js plays them). Every one was downloaded from OpenGameArt.org on 2026-11-28,
-from an item whose page listed **CC0** (public domain dedication, https://creativecommons.org/publicdomain/zero/1.0/) as its only licence.
-CC0 asks for no credit; it is given here anyway. Files were cut, trimmed of silence, level-matched and re-encoded to AAC (.m4a, 44.1 kHz,
-mono for effects, stereo for music and beds). The packs' own licence notes said the same: Kenney's packs "License: (Creative Commons Zero,
-CC0)", Juhani Junkala's "released under CC0", the snow steps' readme "Permission was given to extract the sounds and release them under cc0".
+Recordings used by the Fanal console's games (js/tv/sfx.js plays them). Every file has the synth sound it replaces as its fallback.
+Sources: OpenGameArt.org (downloaded 2026-11-28, items whose page listed **CC0** as the only licence); BigSoundBank.com (Joseph Sardin, CC0,
+"Free and royalty-free"); Versilian Studios' VCSL, VSCO 2 Community Edition and, with Karoryfer Samples, Virtuosity Drums (CC0-1.0 GitHub
+repositories); Wikimedia Commons (licence from each file page). Those last three groups were downloaded 2026-11-29. CC0
+(https://creativecommons.org/publicdomain/zero/1.0/) asks for no credit; it is given here anyway. Files were cut, trimmed of silence,
+level-matched and re-encoded to AAC (.m4a, 44.1 kHz, mono for effects, stereo for music and beds); a sampled instrument is one file a note
+(e.g. shared/harp_c4), the notes between played from the nearest at another rate.
+
+**Not CC0:** metro/depart.m4a is cut from Calvin411's MR-73 recording, **CC BY-SA 4.0** (https://creativecommons.org/licenses/by-sa/4.0/):
+credit Calvin411, and the cut file stays CC BY-SA 4.0. deadwinter/song.m4a (Isidore Soucy, c. 1927) and traite/loon_*.m4a (US National Park
+Service) are **public domain**.
 
 **Note on Spy Loop (souterrain/music.m4a):** its page lists CC0, but a comment there says it is a re-upload of a CC BY 3.0 / 4.0 song by
 Nicole Marie T (https://opengameart.org/content/spy-16bit-8bit-chiptune-retro-style-song-for-your-games, which could not be opened to check).
@@ -88,5 +94,125 @@ To be safe it is credited to her as well: music by Nicole Marie T (CC BY), uploa
 | verglas/shatter_2.m4a | Verglas 98 | [Ice breaking/shattering](https://opengameart.org/content/ice-breakingshattering) | IgnasD | LedasLuzta2.ogg | CC0 |
 | verglas/shatter_3.m4a | Verglas 98 | [Ice breaking/shattering](https://opengameart.org/content/ice-breakingshattering) | IgnasD | LedasLuzta4.ogg | CC0 |
 | verglas/thud.m4a | Verglas 98 | [tree chop fall thud](https://opengameart.org/content/tree-chop-fall-thud) | kheetor | chop-tree-fall.ogg | CC0 |
+
+| bells/foghorn.m4a | Les Cloches de Bonsecours | [Original foghorn at East Brother Island Lighthouse](https://commons.wikimedia.org/wiki/File:Original_foghorn_at_East_Brother_Island_Lighthouse.ogg) | Elwood P. Dowd | Original_foghorn_at_East_Brother_Island_Lighthouse.ogg | CC0 |
+| bells/organ_a3.m4a | Les Cloches de Bonsecours | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Rode_Man3Open_A3.wav | CC0 |
+| bells/organ_c3.m4a | Les Cloches de Bonsecours | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Rode_Man3Open_C3.wav | CC0 |
+| bells/organ_c4.m4a | Les Cloches de Bonsecours | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Rode_Man3Open_C4.wav | CC0 |
+| bells/organ_ds3.m4a | Les Cloches de Bonsecours | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Rode_Man3Open_D#3.wav | CC0 |
+| bells/organ_fs3.m4a | Les Cloches de Bonsecours | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Rode_Man3Open_F#3.wav | CC0 |
+| bells/tick.m4a | Les Cloches de Bonsecours | [Drumsticks #2](https://bigsoundbank.com/drumsticks-2-s1489.html) | Joseph Sardin (BigSoundBank) | 1489.flac | CC0 |
+| bigo/chain.m4a | The Big O | [Heavy chain](https://bigsoundbank.com/heavy-chain-s0359.html) | Joseph Sardin (BigSoundBank) | 0359.ogg | CC0 |
+| bigo/cymbal.m4a | The Big O | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | cymbal_crash1_mf1.wav | CC0 |
+| deadwinter/pizz_a3.m4a | Dead of Winter | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios | LLVln_Pizz_A3_f_RR1.wav | CC0 |
+| deadwinter/pizz_a4.m4a | Dead of Winter | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios | LLVln_Pizz_A4_f_RR1.wav | CC0 |
+| deadwinter/pizz_a5.m4a | Dead of Winter | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios | LLVln_Pizz_A5_f_RR1.wav | CC0 |
+| deadwinter/song.m4a | Dead of Winter | [Quadrille "Laurier" 6ème partie (c.1927)](https://commons.wikimedia.org/wiki/File:Quadrille_%E2%80%9CLaurier%E2%80%9D_6%C3%A8me_Partie_-_(c.1927).ogg) | Isidore Soucy (fiddle), traditional | Quadrille_“Laurier”_6ème_Partie_-_(c.1927).ogg | **Public domain** |
+| expo/clack_1.m4a | Expo 67 | [Freight train passes Phelan, startles Canadian geese](https://commons.wikimedia.org/wiki/File:Freight_train_passes_Phelan,_startles_Canadian_geese.flac) | Extemporalist | Freight_train_passes_Phelan,_startles_Canadian_geese.flac | CC0 |
+| expo/clack_2.m4a | Expo 67 | [Freight train passes Phelan, startles Canadian geese](https://commons.wikimedia.org/wiki/File:Freight_train_passes_Phelan,_startles_Canadian_geese.flac) | Extemporalist | Freight_train_passes_Phelan,_startles_Canadian_geese.flac | CC0 |
+| expo/clack_3.m4a | Expo 67 | [Freight train passes Phelan, startles Canadian geese](https://commons.wikimedia.org/wiki/File:Freight_train_passes_Phelan,_startles_Canadian_geese.flac) | Extemporalist | Freight_train_passes_Phelan,_startles_Canadian_geese.flac | CC0 |
+| expo/clack_4.m4a | Expo 67 | [Freight train passes Phelan, startles Canadian geese](https://commons.wikimedia.org/wiki/File:Freight_train_passes_Phelan,_startles_Canadian_geese.flac) | Extemporalist | Freight_train_passes_Phelan,_startles_Canadian_geese.flac | CC0 |
+| expo/clack_5.m4a | Expo 67 | [Freight train passes Phelan, startles Canadian geese](https://commons.wikimedia.org/wiki/File:Freight_train_passes_Phelan,_startles_Canadian_geese.flac) | Extemporalist | Freight_train_passes_Phelan,_startles_Canadian_geese.flac | CC0 |
+| expo/screech.m4a | Expo 67 | [Metro: Stopping and starting #2](https://bigsoundbank.com/metro-stopping-and-starting-2-s3041.html) | Joseph Sardin (BigSoundBank) | 3041.flac | CC0 |
+| habitat/ratchet.m4a | Habitat 67 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Ratchet1_Crank_rr1_Mid.wav | CC0 |
+| metro/depart.m4a | Métro | [MR-73 depart Metro de Montreal.ogg](https://commons.wikimedia.org/wiki/File:MR-73_depart_Metro_de_Montreal.ogg) | Calvin411 | MR-73_depart_Metro_de_Montreal.ogg | **CC BY-SA 4.0** |
+| metro/hum.m4a | Métro | [Old metro, interior](https://bigsoundbank.com/old-metro-interior-s3040.html) | Joseph Sardin (BigSoundBank) | 3040.ogg | CC0 |
+| ruelle/beep.m4a | La Ruelle | [Reverse beeping #9](https://bigsoundbank.com/reverse-beeping-9-s2984.html) | Joseph Sardin (BigSoundBank) | 2984.flac | CC0 |
+| ruelle/meow.m4a | La Ruelle | [Meow Cat #2](https://bigsoundbank.com/meow-cat-2-s1890.html) | Joseph Sardin (BigSoundBank) | 1890.flac | CC0 |
+| shared/bark.m4a | the console blips, the studio intros and several games | [Barking of a Spitz](https://bigsoundbank.com/barking-of-a-spitz-s0682.html) | Joseph Sardin (BigSoundBank) | 0682.ogg | CC0 |
+| shared/bdrum.m4a | Expo 67, Les Cloches de Bonsecours | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | BDrumNew_hit_v3_rr1_Sum.wav | CC0 |
+| shared/cajon.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Cajon_hit2_pp_rr1.wav | CC0 |
+| shared/chime_d5.m4a | Silo No. 5, Dead of Winter | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | sus_D5_r01_main.wav | CC0 |
+| shared/chime_e5.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | sus_E5_r01_main.wav | CC0 |
+| shared/claves.m4a | Habitat 67 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Claves1_Hit_v2_rr1_Mid.wav | CC0 |
+| shared/crack.m4a | La Ruelle, Verglas 98 | [Cracking ice #1](https://bigsoundbank.com/cracking-ice-1-s2205.html) | Joseph Sardin (BigSoundBank) | 2205.flac | CC0 |
+| shared/flex.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | flexatone_slap1.wav | CC0 |
+| shared/glock_c5.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | glock_medium_C5_01.wav | CC0 |
+| shared/glock_c6.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | glock_medium_C6_01.wav | CC0 |
+| shared/glock_g5.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | glock_medium_G5_01.wav | CC0 |
+| shared/glock_g6.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | glock_medium_G6_01.wav | CC0 |
+| shared/gold.m4a | the console blips, the studio intros and several games | [Coin in cup #1](https://bigsoundbank.com/coin-in-cup-1-s0339.html) | Joseph Sardin (BigSoundBank) | 0339.ogg | CC0 |
+| shared/harp_c4.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | EWHarp_Normal_C4_v2_RR1.wav | CC0 |
+| shared/harp_e4.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | EWHarp_Normal_E4_v2_RR1.wav | CC0 |
+| shared/harp_fs3.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | EWHarp_Normal_F#3_v2_RR1.wav | CC0 |
+| shared/hoof_1.m4a | Calèche | [Horse Walking on a Path](https://bigsoundbank.com/horse-walking-on-a-path-s1854.html) | Joseph Sardin (BigSoundBank) | 1854.flac | CC0 |
+| shared/hoof_2.m4a | Calèche | [Horse Walking on a Path](https://bigsoundbank.com/horse-walking-on-a-path-s1854.html) | Joseph Sardin (BigSoundBank) | 1854.flac | CC0 |
+| shared/hoof_3.m4a | Calèche | [Horse Walking on a Path](https://bigsoundbank.com/horse-walking-on-a-path-s1854.html) | Joseph Sardin (BigSoundBank) | 1854.flac | CC0 |
+| shared/hoof_4.m4a | Calèche | [Horse Walking on a Path](https://bigsoundbank.com/horse-walking-on-a-path-s1854.html) | Joseph Sardin (BigSoundBank) | 1854.flac | CC0 |
+| shared/kalimba_a4.m4a | the synth songs, Bagel Oven, Habitat 67, jump | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Mbira6_Normal_MainSpirit_A4_k1_vl3_rr2.wav | CC0 |
+| shared/kalimba_b4.m4a | the synth songs, Bagel Oven, Habitat 67, jump | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Mbira6_Normal_MainSpirit_B4_k15_vl3_rr2.wav | CC0 |
+| shared/kalimba_cs4.m4a | the synth songs, Bagel Oven, Habitat 67, jump | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Mbira6_Normal_MainSpirit_C#4_k2_vl3_rr2.wav | CC0 |
+| shared/kalimba_ds4.m4a | the synth songs, Bagel Oven, Habitat 67, jump | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Mbira6_Normal_MainSpirit_D#4_k13_vl3_rr2.wav | CC0 |
+| shared/kalimba_fs4.m4a | the synth songs, Bagel Oven, Habitat 67, jump | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Mbira6_Normal_MainSpirit_F#4_k14_vl3_rr2.wav | CC0 |
+| shared/kalimba_gs3.m4a | the synth songs, Bagel Oven, Habitat 67, jump | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Mbira6_Normal_MainSpirit_G#3_k11_vl3_rr2.wav | CC0 |
+| shared/kit_crash.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_crash_crash_vl2_rr1.flac | CC0 |
+| shared/kit_hat.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_hh_closed_vl3_rr3.flac | CC0 |
+| shared/kit_htom.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_htom_center_vl10.flac | CC0 |
+| shared/kit_kick.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_kick_snoff_vl3_rr3.flac | CC0 |
+| shared/kit_ltom.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_ltom_center_vl10.flac | CC0 |
+| shared/kit_open.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_hh_open_vl3_rr3.flac | CC0 |
+| shared/kit_ride.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_ride_ride_vl3_rr3.flac | CC0 |
+| shared/kit_snare.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_snare_center_vl24.flac | CC0 |
+| shared/marimba_b4.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_B4_loud_01.wav | CC0 |
+| shared/marimba_c4.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_C4_loud_01.wav | CC0 |
+| shared/marimba_c6.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_C6_loud_01.wav | CC0 |
+| shared/marimba_f1.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_F1_loud_01.wav | CC0 |
+| shared/marimba_f3.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_F3_loud_01.wav | CC0 |
+| shared/marimba_f5.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_F5_loud_01.wav | CC0 |
+| shared/marimba_g4.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_G4_loud_01.wav | CC0 |
+| shared/piano_c4.m4a | the console blips, the studio intros and several games | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios | UR1_C4_mf_RR1.wav | CC0 |
+| shared/plop.m4a | the console blips, the studio intros and several games | [Splash, small #4](https://bigsoundbank.com/splash-small-4-s1532.html) | Joseph Sardin (BigSoundBank) | 1532.flac | CC0 |
+| shared/punch.m4a | the console blips, the studio intros and several games | [Punch #5](https://bigsoundbank.com/punch-5-s2460.html) | Joseph Sardin (BigSoundBank) | 2460.flac | CC0 |
+| shared/reel.m4a | the console blips, the studio intros and several games | [Fishing reel, fast](https://bigsoundbank.com/fishing-reel-fast-s1435.html) | Joseph Sardin (BigSoundBank) | 1435.flac | CC0 |
+| shared/shoe_1.m4a | Mini (footsteps) | [Fast Steps on Concrete](https://bigsoundbank.com/fast-steps-on-concrete-s1318.html) | Joseph Sardin (BigSoundBank) | 1318.flac | CC0 |
+| shared/shoe_2.m4a | Mini (footsteps) | [Fast Steps on Concrete](https://bigsoundbank.com/fast-steps-on-concrete-s1318.html) | Joseph Sardin (BigSoundBank) | 1318.flac | CC0 |
+| shared/shoe_3.m4a | Mini (footsteps) | [Fast Steps on Concrete](https://bigsoundbank.com/fast-steps-on-concrete-s1318.html) | Joseph Sardin (BigSoundBank) | 1318.flac | CC0 |
+| shared/shoe_4.m4a | Mini (footsteps) | [Fast Steps on Concrete](https://bigsoundbank.com/fast-steps-on-concrete-s1318.html) | Joseph Sardin (BigSoundBank) | 1318.flac | CC0 |
+| shared/snap_1.m4a | the console blips, the studio intros and several games | [Broken twigs #1](https://bigsoundbank.com/broken-twigs-1-s1299.html) | Joseph Sardin (BigSoundBank) | 1299.flac | CC0 |
+| shared/snap_2.m4a | the console blips, the studio intros and several games | [Broken twigs #1](https://bigsoundbank.com/broken-twigs-1-s1299.html) | Joseph Sardin (BigSoundBank) | 1299.flac | CC0 |
+| shared/snap_3.m4a | the console blips, the studio intros and several games | [Broken twigs #1](https://bigsoundbank.com/broken-twigs-1-s1299.html) | Joseph Sardin (BigSoundBank) | 1299.flac | CC0 |
+| shared/sniff_1.m4a | Dead of Winter, 1611 | [Dogs Breathing](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547.flac | CC0 |
+| shared/sniff_2.m4a | Dead of Winter, 1611 | [Dogs Breathing](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547.flac | CC0 |
+| shared/sniff_3.m4a | Dead of Winter, 1611 | [Dogs Breathing](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547.flac | CC0 |
+| shared/tbell_c4.m4a | The Big O, a studio intro | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | chimes_C4_ff_rr2.wav | CC0 |
+| shared/tbell_e4.m4a | The Big O, a studio intro | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | chimes_E4_ff_rr2.wav | CC0 |
+| shared/thunder.m4a | Verglas 98 | [Thunder #2](https://bigsoundbank.com/thunder-2-s3113.html) | Joseph Sardin (BigSoundBank) | 3113.flac | CC0 |
+| shared/truck.m4a | La Ruelle, Verglas 98 | [Truck Engine #2](https://bigsoundbank.com/truck-engine-2-s1443.html) | Joseph Sardin (BigSoundBank) | 1443.flac | CC0 |
+| shared/vbow_a2.m4a | Dead of Winter, Verglas 98 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Vibes_bowed_A2_rr1_Main.wav | CC0 |
+| shared/vbow_e3.m4a | Dead of Winter, Verglas 98 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Vibes_bowed_E3_rr1_Main.wav | CC0 |
+| shared/vibes_a4.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Vibes_soft_A4_v1_rr1_Main.wav | CC0 |
+| shared/vibes_c5.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Vibes_soft_C5_v1_rr1_Main.wav | CC0 |
+| shared/vibes_e5.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Vibes_soft_E5_v1_rr1_Main.wav | CC0 |
+| shared/vibes_g3.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Vibes_soft_G3_v1_rr1_Main.wav | CC0 |
+| shared/wood.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | wood_click_mp.wav | CC0 |
+| silo/blower.m4a | Silo No. 5 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Rode_Blower.wav | CC0 |
+| silo/bowed.m4a | Silo No. 5 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | susCymb1_bow_7.wav | CC0 |
+| silo/glass.m4a | Silo No. 5 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | glass1_D#4_Slow_1_Main.wav | CC0 |
+| silo/match_1.m4a | Silo No. 5 | [Match #1](https://bigsoundbank.com/match-s0004.html) | Joseph Sardin (BigSoundBank) | 0004.ogg | CC0 |
+| silo/match_2.m4a | Silo No. 5 | [Match #1](https://bigsoundbank.com/match-s0004.html) | Joseph Sardin (BigSoundBank) | 0004.ogg | CC0 |
+| silo/whisper_1.m4a | Silo No. 5 | [Whisper #1](https://bigsoundbank.com/whisper-1-s3255.html) | Joseph Sardin (BigSoundBank) | 3255.flac | CC0 |
+| silo/whisper_2.m4a | Silo No. 5 | [Whisper #1](https://bigsoundbank.com/whisper-1-s3255.html) | Joseph Sardin (BigSoundBank) | 3255.flac | CC0 |
+| silo/whisper_3.m4a | Silo No. 5 | [Whisper #1](https://bigsoundbank.com/whisper-1-s3255.html) | Joseph Sardin (BigSoundBank) | 3255.flac | CC0 |
+| silo/whoosh.m4a | Silo No. 5 | [Whoosh #4](https://bigsoundbank.com/whoosh-4-s1796.html) | Joseph Sardin (BigSoundBank) | 1796.flac | CC0 |
+| souterrain/air.m4a | Souterrain | [Ventilation #2](https://bigsoundbank.com/ventilation-2-s0174.html) | Joseph Sardin (BigSoundBank) | 0174.ogg | CC0 |
+| souterrain/brake.m4a | Souterrain | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | BrakeDrum1_Bowed_rr2_Mid.wav | CC0 |
+| souterrain/rumble.m4a | Souterrain | [Subway underpass #2](https://bigsoundbank.com/subway-underpass-2-s3596.html) | Joseph Sardin (BigSoundBank) | 3596.flac | CC0 |
+| traite/clock.m4a | 1611 | [Mechanical metronome](https://bigsoundbank.com/metronome-a-120bpm-s0468.html) | Joseph Sardin (BigSoundBank) | 0468.ogg | CC0 |
+| traite/loon_1.m4a | 1611 | [Yellowstone sound library - Common Loon - 001](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Common_Loon_-_001.mp3) | NPS & MSU Acoustic Atlas / Jennifer Jerrett | Yellowstone_sound_library_-_Common_Loon_-_001.mp3 | **Public domain** (US Government) |
+| traite/loon_2.m4a | 1611 | [Yellowstone sound library - Common Loon - 001](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Common_Loon_-_001.mp3) | NPS & MSU Acoustic Atlas / Jennifer Jerrett | Yellowstone_sound_library_-_Common_Loon_-_001.mp3 | **Public domain** (US Government) |
+| traite/loon_3.m4a | 1611 | [Yellowstone sound library - Common Loon - 001](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Common_Loon_-_001.mp3) | NPS & MSU Acoustic Atlas / Jennifer Jerrett | Yellowstone_sound_library_-_Common_Loon_-_001.mp3 | **Public domain** (US Government) |
+| traite/psalt_c4.m4a | 1611 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | BowedPsaltery_C4_Main_Pluck_rr1.wav | CC0 |
+| traite/psalt_c5.m4a | 1611 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | BowedPsaltery_C5_Main_Pluck_rr1.wav | CC0 |
+| traite/psalt_d4.m4a | 1611 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | BowedPsaltery_D4_Main_Pluck_rr1.wav | CC0 |
+| traite/psalt_d5.m4a | 1611 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | BowedPsaltery_D5_Main_Pluck_rr1.wav | CC0 |
+| traite/psalt_fs4.m4a | 1611 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | BowedPsaltery_F#4_Main_Pluck_rr1.wav | CC0 |
+| traite/step_1.m4a | 1611 | [Steps on the Twigs](https://bigsoundbank.com/steps-on-the-twigs-s1301.html) | Joseph Sardin (BigSoundBank) | 1301.flac | CC0 |
+| traite/step_2.m4a | 1611 | [Steps on the Twigs](https://bigsoundbank.com/steps-on-the-twigs-s1301.html) | Joseph Sardin (BigSoundBank) | 1301.flac | CC0 |
+| traite/step_3.m4a | 1611 | [Steps on the Twigs](https://bigsoundbank.com/steps-on-the-twigs-s1301.html) | Joseph Sardin (BigSoundBank) | 1301.flac | CC0 |
+| traite/step_4.m4a | 1611 | [Steps on the Twigs](https://bigsoundbank.com/steps-on-the-twigs-s1301.html) | Joseph Sardin (BigSoundBank) | 1301.flac | CC0 |
+| verglas/arc_1.m4a | Verglas 98 | [Short welds](https://bigsoundbank.com/short-welds-s0952.html) | Joseph Sardin (BigSoundBank) | 0952.ogg | CC0 |
+| verglas/arc_2.m4a | Verglas 98 | [Short welds](https://bigsoundbank.com/short-welds-s0952.html) | Joseph Sardin (BigSoundBank) | 0952.ogg | CC0 |
+| verglas/skid.m4a | Verglas 98 | [Screeching Tires #1](https://bigsoundbank.com/screeching-tires-1-s2368.html) | Joseph Sardin (BigSoundBank) | 2368.flac | CC0 |
+| verglas/tink.m4a | Verglas 98 | [Ice cubes in a glass #5](https://bigsoundbank.com/ice-cubes-in-a-glass-5-s2127.html) | Joseph Sardin (BigSoundBank) | 2127.flac | CC0 |
 
 Downloaded but not used: Dark Ambiences (Ogrebane), Crowd Shouting/Speaking Ambience (StarNinjas), Slow Stride (isaiah658), all CC0.

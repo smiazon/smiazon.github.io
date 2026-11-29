@@ -29,6 +29,8 @@ export const Q = {
   sparks: low ? 0.35 : 1,        // fireworks
   drones: !low,                  // the drone show
   freeImages: low,               // let loaded images go once on the GPU
+  weld: low,                     // core.js Batch: props, glows and paint share corner vertices (flat shaded: the same picture, a third the vertices)
+  texCap: low ? 2048 : 0,        // core.js: any image or canvas texture drawn down to this on its long side as it goes to the GPU (1024 blurred the paths' ground map)
 };
 try { window.__mikoQ = Q; } catch (e) { }
 document.documentElement.classList.toggle('q-low', low);

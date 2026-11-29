@@ -15,7 +15,9 @@
 //     a loop that is wanted comes back by itself when the sound does (the TV unmuted)
 //   - music.play('<game>/music', { vol, fb: SONG }) plays a recording as the game's music (fb, the synth song, when it's missing);
 //     a long one streams from an <audio> element instead of being decoded; music.stop() fades it and it resumes where it was
-//   - preload([names]) decodes ahead (a game's init()); decoding is lazy otherwise. Buffers are cached; a game's are let go on stopAll().
+//   - note(inst, midi, { v, at, rate, pan, fb }) / chordR(inst, [midi], { v, at, arp, fb }) play a sampled instrument (INST: glock, chime, vibes, marimba, harp, kalimba,
+//     piano, tbell, vbow, organ, pizz, psalt), the nearest sample at another rate; v is the level a synth pluck would have; the stings and the synth songs use them too
+//   - preload([names]) decodes ahead (a game's init()); decoding is lazy otherwise. An instrument's name preloads all its notes. Buffers are cached; a game's are let go on stopAll().
 // ============================================================================
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 // the recordings: name → number of takes (name_1.m4a … name_n.m4a), 1 for a single name.m4a
@@ -31,13 +33,31 @@ const LIB = {
   'ruelle/music': 1, 'ruelle/jump': 1,
   'verglas/music': 1, 'verglas/shatter': 3, 'verglas/chop': 1, 'verglas/thud': 1, 'verglas/gen': 1,
   'deadwinter/music': 1, 'deadwinter/page': 3,
+  // real recordings in place of the blips (BigSoundBank, Versilian Studios' VCSL / VSCO 2 CE / Virtuosity Drums, Wikimedia Commons: audio/tv/CREDITS.md)
+  'shared/wood': 1, 'shared/cajon': 1, 'shared/flex': 1, 'shared/gold': 1, 'shared/punch': 1, 'shared/bark': 1, 'shared/plop': 1, 'shared/reel': 1, 'shared/snap': 3, 'shared/claves': 1, 'shared/bdrum': 1,
+  'shared/crack': 1, 'shared/thunder': 1, 'shared/truck': 1, 'shared/sniff': 3, 'shared/shoe': 4, 'shared/hoof': 4,
+  'shared/kit_kick': 1, 'shared/kit_snare': 1, 'shared/kit_hat': 1, 'shared/kit_open': 1, 'shared/kit_crash': 1, 'shared/kit_ride': 1, 'shared/kit_htom': 1, 'shared/kit_ltom': 1,
+  'metro/hum': 1, 'metro/depart': 1, 'silo/blower': 1, 'silo/match': 2, 'silo/whisper': 3, 'silo/whoosh': 1, 'silo/bowed': 1, 'silo/glass': 1,
+  'souterrain/air': 1, 'souterrain/brake': 1, 'souterrain/rumble': 1, 'habitat/ratchet': 1, 'expo/screech': 1, 'expo/clack': 5, 'bigo/cymbal': 1, 'bigo/chain': 1,
+  'bells/tick': 1, 'bells/foghorn': 1, 'deadwinter/song': 1, 'ruelle/beep': 1, 'ruelle/meow': 1, 'traite/clock': 1, 'traite/loon': 3, 'traite/step': 4,
+  'verglas/skid': 1, 'verglas/tink': 1, 'verglas/arc': 2,
 };
+// the sampled instruments: one file a note (<dir>/<inst>_<note>.m4a), the notes between played from the nearest by playbackRate; k: its level against the synth's v
+const INST = {
+  glock: { dir: 'shared', k: 1.6, n: { c5: 72, g5: 79, c6: 84, g6: 91 } }, chime: { dir: 'shared', k: 1.8, n: { d5: 74, e5: 76 } },
+  vibes: { dir: 'shared', k: 2, n: { g3: 55, a4: 69, c5: 72, e5: 76 } }, marimba: { dir: 'shared', k: 2, n: { f1: 29, f3: 53, c4: 60, g4: 67, b4: 71, f5: 77, c6: 84 } },
+  harp: { dir: 'shared', k: 2, n: { fs3: 54, c4: 60, e4: 64 } }, kalimba: { dir: 'shared', k: 1.8, n: { gs3: 56, cs4: 61, ds4: 63, fs4: 66, a4: 69, b4: 71 } },
+  piano: { dir: 'shared', k: 1.8, n: { c4: 60 } }, tbell: { dir: 'shared', k: 1.4, n: { c4: 60, e4: 64 } }, vbow: { dir: 'shared', k: 2, n: { a2: 45, e3: 52 } },
+  organ: { dir: 'bells', k: 1.6, n: { c3: 48, ds3: 51, fs3: 54, a3: 57, c4: 60 } }, pizz: { dir: 'deadwinter', k: 2, n: { a3: 57, a4: 69, a5: 81 } },
+  psalt: { dir: 'traite', k: 2, n: { c4: 60, d4: 62, fs4: 66, c5: 72, d5: 74 } } };
+const INAMES = {}; for (const i in INST) { INAMES[i] = []; for (const k in INST[i].n) { const nm = `${INST[i].dir}/${i}_${k}`; LIB[nm] = 1; INAMES[i].push([nm, INST[i].n[k]]); } }
 // what loops: its exact length in samples at 44.1 kHz (the AAC file is padded to a whole frame, so a pass ends here, not at the padding)
 const LEN = { 'shared/wind': 262805, 'silo/drone': 363117, 'silo/breath': 275796, 'souterrain/music': 1116360, 'souterrain/hum': 250149, 'habitat/music': 2048517,
-  'expo/music': 2474182, 'expo/engine': 220500, 'traite/forest': 1972857, 'traite/river': 1764000, 'traite/fire': 158336, 'ruelle/music': 1814401, 'verglas/music': 2182950, 'verglas/gen': 199570 };
+  'expo/music': 2474182, 'expo/engine': 220500, 'traite/forest': 1972857, 'traite/river': 1764000, 'traite/fire': 158336, 'ruelle/music': 1814401, 'verglas/music': 2182950, 'verglas/gen': 199570,
+  'metro/hum': 1058400, 'souterrain/air': 882000, 'silo/blower': 882000, 'shared/truck': 882000 };
 const span = (name, b) => LEN[name] ? Math.min(b.duration, LEN[name] / 44100) : b.duration;
 // long music streams from an <audio> element (a few MB of PCM each if decoded)
-const STREAM = new Set(['silo/music', 'bigo/music', 'traite/music', 'deadwinter/music', 'bells/bed']);
+const STREAM = new Set(['silo/music', 'bigo/music', 'traite/music', 'deadwinter/music', 'bells/bed', 'deadwinter/song']);
 const ROOT = new URL('../../', import.meta.url);
 const files = name => { const n = LIB[name] || 0; return n === 1 ? [name + '.m4a'] : Array.from({ length: n }, (_, i) => `${name}_${i + 1}.m4a`); };
 // which files this copy has (data/media.json, as media.js reads it; the page may be the flat or the bench in tv/)
@@ -77,7 +97,24 @@ export function createSynth(audio, cfg) {
     redfawn: () => { kick(0, .3); noise(.5, 5200, .06, .02, 'highpass', .6); tone(98, .7, 'sawtooth', .04, 0, 92); tone(147, .6, 'square', .02, .02, 140); chord([43, 50, 55], 1.6, .03, .6, 'triangle', .02); },
     miko8: () => [72, 76, 79, 84, 79, 84, 88].forEach((n, i) => pluck(n, i === 6 ? .5 : .09, .05, i * .085, 'square')),
   };
-  const sting = name => { if (STING[name]) STING[name](); };
+  /* the same marks on one real instrument a studio (harp, glockenspiel, vibraphone, kalimba, tubular bells, hand chimes, upright piano) once it's decoded */
+  const SI = { tuque: 'harp', mikomori: 'glock', pigeon: 'vibes', truffe: 'kalimba', moonbark: 'tbell', redfawn: 'chime', miko8: 'piano' };
+  const RSTING = {
+    tuque: () => { chordR('harp', [55, 62, 67, 71], { v: .03, arp: .04, at: .12 }); note('harp', 79, { v: .05, at: .5 }); note('harp', 83, { v: .045, at: .62 }); },
+    mikomori: () => [74, 76, 79, 81, 86, 83].forEach((n, i) => note('glock', n, { v: .03, at: .35 + i * .19 })),
+    pigeon: () => { chordR('vibes', [72, 76, 79], { v: .035, at: 1.05 }); note('vibes', 76, { v: .03, at: 0 }); note('vibes', 72, { v: .03, at: .24 }); },
+    truffe: () => { [67, 74].forEach((n, i) => note('kalimba', n, { v: .06, at: .95 + i * .13 })); note('kalimba', 62, { v: .04, at: .3 }); },
+    moonbark: () => { note('tbell', 50, { v: .04 }); note('tbell', 57, { v: .03, at: .7 }); note('tbell', 62, { v: .025, at: 1.6 }); },
+    redfawn: () => { chordR('chime', [74, 79, 83], { v: .03, arp: .08, at: .1 }); note('chime', 86, { v: .03, at: .7 }); },
+    miko8: () => [72, 76, 79, 84, 79, 84, 88].forEach((n, i) => note('piano', n, { v: .045, at: i * .085 })) };
+  const sting = name => { const i = SI[name]; if (i && instReady(i)) { RSTING[name](); return; } if (i) instLoad(i); if (STING[name]) STING[name](); };
+  // a sampled note: the nearest sample of inst, its rate moved to midi n (o.v: the level a synth pluck would have, o.at, o.rate, o.pan); null (and o.fb()) when not decoded
+  const near = (i, n) => { let b = null; for (const q of INAMES[i] || []) if (!b || Math.abs(q[1] - n) < Math.abs(b[1] - n)) b = q; return b; };
+  function note(i, n, o = {}) { const q = near(i, n); if (!q) { if (o.fb) o.fb(); return null; } return play(q[0], { vol: (o.v ?? .05) * INST[i].k, rate: Math.pow(2, (n - q[1]) / 12) * (o.rate || 1), at: o.at, pan: o.pan, fb: o.fb }); }
+  const instReady = i => (INAMES[i] || []).every(q => ready(q[0]) || missing(q[0])) && (INAMES[i] || []).some(q => ready(q[0]));
+  function instLoad(i) { manifest(); for (const q of INAMES[i] || []) if (!SB[q[0]]) load(q[0]); }
+  // a chord (arp: seconds between the notes): the whole of it sampled, or o.fb() once (the synth chord) while the instrument loads
+  function chordR(i, ns, o = {}) { if (!instReady(i)) { instLoad(i); if (o.fb) o.fb(); return; } ns.forEach((n, k) => note(i, n, { v: o.v, at: (o.at || 0) + k * (o.arp || 0), rate: o.rate, pan: o.pan })); }
   // the sounds most games want
   const step = (v = .03, soft = false) => noise(.05, soft ? 500 : 900 + Math.random() * 500, v, 0, 'bandpass', 1.1);
   const hit = (v = .08) => { tone(200, .22, 'sawtooth', v, 0, 70); noise(.18, 900, v, 0); };
@@ -96,7 +133,7 @@ export function createSynth(audio, cfg) {
     // a synth song, or a recording by name (o.fb the synth song to play when the recording isn't here, o.vol its level)
     play(song, o) { if (typeof song === 'string') { if (M.rec === song) return; M.rec = song; if (M.song) hush(); M.song = null; const fb = o && o.fb;
         loop(song, { id: 'music', vol: o && o.vol != null ? o.vol : 1, fade: o && o.fade || .8, miss: () => { if (M.rec === song && fb) { M.song = fb; M.step = 0; M.next = 0; } } }); return; }
-      if (M.song === song) return; if (M.rec) { M.rec = null; unloop('music', .6); } M.song = song; M.step = 0; M.next = 0; },
+      if (M.song === song) return; if (M.rec) { M.rec = null; unloop('music', .6); } M.song = song; M.step = 0; M.next = 0; if (song.rec !== false) seqLoad(); },
     stop(f) { M.song = null; hush(); if (M.rec) { M.rec = null; unloop('music', f || .7); } },
     get on() { return !!(M.song || M.rec); } };
   // ---------------------------------------------------------------- recordings
@@ -109,7 +146,7 @@ export function createSynth(audio, cfg) {
       s.bufs = bufs; s.st = bufs.length ? 2 : 3; return s.st === 2 ? bufs : null; })(); return s.p; }
   const ready = name => SB[name] && SB[name].st === 2;
   const missing = name => !LIB[name] || (SB[name] && SB[name].st === 3) || (MAN && !files(name).some(here));
-  function preload(names) { manifest(); for (const n of names) if (LIB[n] && !STREAM.has(n)) load(n); }
+  function preload(names) { manifest(); for (const n of names) { if (INST[n]) instLoad(n); else if (LIB[n] && !STREAM.has(n)) load(n); } }/* (an instrument's name loads all its notes) */
   function take(name) { const b = SB[name].bufs; if (b.length < 2) return b[0]; let i = (Math.random() * b.length) | 0; if (i === last[name]) i = (i + 1) % b.length; last[name] = i; return b[i]; }
   // all recordings go through one gain into the synth's bus (so the limiter, the TV's speakers and its mute hold for them too)
   function sOut(a) { const b = out(a); if (sg && sg.context === a && sgBus === b) return sg; try { if (sg && sg.context === a) sg.disconnect(); else { sg = a.createGain(); sg.gain.value = .55; } sg.connect(b); sgBus = b; } catch (e) { /* gone */ } return sg; }
@@ -159,18 +196,30 @@ export function createSynth(audio, cfg) {
       if (!L.h) { if (STREAM.has(L.name) ? MOK && !missing(L.name) : ready(L.name)) startLoop(L, a); continue; }
       if (L.h.b) xfFill(L); } }
   function release() { for (const id in LP) unloop(id, .4); for (const n in EL) setTimeout(() => dropEl(n), 1200); for (const n in SB) if (!n.startsWith('shared/') && SB[n].st !== 1) delete SB[n]; for (const n in RES) delete RES[n]; }
+  /* a synth song played on real instruments once they're decoded (s.rec false keeps it synthesized): the drums from the Virtuosity kit, the bass on
+     marimba, the arpeggio and the lead on kalimba, the pad struck on vibraphone */
+  const KIT = ['shared/kit_kick', 'shared/kit_snare', 'shared/kit_hat'];
+  function seqLoad() { manifest(); for (const n of KIT) if (!SB[n]) load(n); for (const i of ['marimba', 'kalimba', 'vibes']) instLoad(i); }
+  const seqReady = () => KIT.every(ready) && instReady('marimba') && instReady('kalimba') && instReady('vibes');
   function tick() { tickRec(); const a = live(), s = M.song; if (!a || !s) { if (!a && M.g) M.next = 0; return; }
     if (!M.g || M.gOut !== bus || M.g.context !== a) { M.g = a.createGain(); const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = s.lp || 4200; M.g.connect(lp); lp.connect(out(a)); M.gOut = bus; }
     M.g.gain.setTargetAtTime(s.vol || .7, a.currentTime, .2); if (M.next < a.currentTime) M.next = a.currentTime + .05;
     const st = 60 / (s.bpm || 96) / 4, on = (p, i) => p && p[i % p.length] === 'x', G = M.g;
+    const RS = s.rec !== false && seqReady(), sv = (s.vol || .7) / .7;
     while (M.next < a.currentTime + .18) { const i = M.step % 16, bar = (M.step / 16 | 0) % s.chords.length, ch = s.chords[bar], at = M.next - a.currentTime + (i % 2 ? st * (s.swing || 0) : 0);
+      if (RS) { if (s.pad && i === 0) ch.slice(1).forEach(n => note('vibes', n, { v: s.pad * .7 * sv, at }));
+        if (on(s.bass, i)) note('marimba', ch[0] - 12 * (s.bassOct || 0), { v: (s.bassV || .12) * .55 * sv, at });
+        if (on(s.arp, i)) note('kalimba', ch[1 + (i / 2 | 0) % (ch.length - 1)] + 12, { v: (s.arpV || .03) * sv, at });
+        if (s.lead && s.lead[i] >= 0) note('kalimba', ch[1 + s.lead[i] % (ch.length - 1)] + 24, { v: (s.leadV || .045) * sv, at });
+        if (s.drums) { if (on(s.drums.k, i)) play('shared/kit_kick', { vol: .38 * sv, at }); if (on(s.drums.s, i)) play('shared/kit_snare', { vol: .22 * sv, at }); if (on(s.drums.h, i)) play('shared/kit_hat', { vol: .12 * sv, at, rate: 1 + (Math.random() - .5) * .04 }); }
+        M.next += st; M.step++; continue; }
       if (s.pad && i === 0) chord(ch.slice(1).map(n => n), st * 16, s.pad, at, 'sawtooth', st * 4, G);
       if (on(s.bass, i)) pluck(ch[0] - 12 * (s.bassOct || 0), st * 3, s.bassV || .12, at, 'triangle', G);
       if (on(s.arp, i)) pluck(ch[1 + (i / 2 | 0) % (ch.length - 1)] + 12, st * 1.8, s.arpV || .03, at, s.arpType || 'square', G);
       if (s.lead && s.lead[i] >= 0) pluck(ch[1 + s.lead[i] % (ch.length - 1)] + 24, st * 2.6, s.leadV || .045, at, 'triangle', G);
       if (s.drums) { if (on(s.drums.k, i)) kick(at, .22, G); if (on(s.drums.s, i)) snare(at, .08, G); if (on(s.drums.h, i)) hat(at, .025, false, G); }
       M.next += st; M.step++; } }
-  const api = { hz, tone, noise, kick, snare, hat, pluck, chord, sting, step, hit, coin, drone, music, tick, play, loop, preload, log,
+  const api = { note, chordR, instReady, stingLoad: n => { if (SI[n]) instLoad(SI[n]); }, hz, tone, noise, kick, snare, hat, pluck, chord, sting, step, hit, coin, drone, music, tick, play, loop, preload, log,
     has: name => !missing(name), get loops() { return Object.keys(LP).map(id => id + ':' + LP[id].name + (LP[id].h ? ' on' : LP[id].gone ? ' missing' : ' waiting')); }, stopAll() { music.stop(); for (const k in DR) drone(k, null); release(); } };
   try { window.__fanalSfx = api; } catch (e) { /* no page */ }/* (for tests: log holds the last recordings asked for) */
   return api;

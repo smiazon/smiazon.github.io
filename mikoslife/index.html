@@ -248,7 +248,10 @@ body #petcard .seal{border-radius:2px}body #petcard .k{font:600 11px var(--mk-sa
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="loading"><video id="introVid" src="assets/intro.mp4" poster="assets/intro.jpg" muted autoplay playsinline loop preload="auto" disablepictureinpicture disableremoteplayback oncanplay="this.dataset.ok='1'" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='assets/intro.webm';}else{this.dataset.ok='0';this.style.display='none'}"></video><div class="lb t"></div><div class="lb b"></div>
+<div id="loading"><video id="introVid" poster="assets/intro.jpg" muted autoplay playsinline loop preload="auto" disablepictureinpicture disableremoteplayback oncanplay="this.dataset.ok='1'" onerror="if(!this.dataset.fb&&!this.dataset.low){this.dataset.fb=1;this.src='assets/intro.webm';}else{this.dataset.ok='0';this.style.display='none'}"></video><script>{/* phones (the same test as js/quality.js, which loads later): the small film, 960×540 at 30 fps (5 MB, not 54); without it, the poster */
+const v=document.getElementById('introVid'),u=navigator.userAgent||'',q=(new URLSearchParams(location.search).get('quality')||'').toLowerCase(),m=s=>{try{return matchMedia(s).matches}catch(e){return false}};
+const low=q==='low'?true:q==='high'?false:(/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&(navigator.maxTouchPoints||0)>1)||(m('(pointer: coarse)')&&Math.min(screen.width||9999,screen.height||9999)<=900)||((+navigator.deviceMemory||0)&&navigator.deviceMemory<=4));
+if(low)v.dataset.low='1';v.src=low?'assets/intro_m.mp4':'assets/intro.mp4';}</script><div class="lb t"></div><div class="lb b"></div>
   <div class="ttl">
     <svg class="hound" id="houndSvg" viewBox="0 0 150 84" aria-hidden="true"><path pathLength="1" d="M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18"/></svg>
     <canvas class="houndc" id="houndCv" aria-hidden="true"></canvas>

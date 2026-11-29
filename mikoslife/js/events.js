@@ -12,7 +12,7 @@ import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER
 import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from './festival.js';
 import { markEvent } from './progress.js';
 import { MODEL_LIST } from './models.js';
-import { AU, muffle } from './audio.js';
+import { AU, muffle, recBuf } from './audio.js';
 import { dog, say, events as AEV } from './actors.js';
 import { Body, PEOPLE, seeded, boneAt, LEASH } from './people.js';
 import { Performer, seatAt } from './performers.js';
@@ -678,8 +678,9 @@ function pigMesh() { const g = new THREE.Group(), rig = new THREE.Group(), body 
   const zs = []; { const tx = cvTex(64, 64, (c, w, h) => { c.fillStyle = '#fff6fa'; c.font = '700 48px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('z', w / 2, h / 2); });
     for (let i = 0; i < 3; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false })); s.scale.setScalar(0.1); g.add(s); zs.push(s); } }/* the zzz over her while she sleeps */
   g.userData = { body, head, eyes, ears, legs, tail, wings, zs }; return g; }
-/* a little oink, made on the spot: a quick nasal saw, pitched down */
-function oink(x, z, n = 2) { const c = AU.ctx; if (!c || !AU.sfx) return; const d = Math.hypot(x - dog.pos.x, z - dog.pos.z); if (d > 25) return; const vol = 0.2 / (1 + d * 0.3), t0 = c.currentTime + 0.02, p = 1 + (Math.random() - 0.5) * 0.15;
+/* a little oink: a real farm pig's grunt (audio/free/sfx, erdie, CC BY 3.0) when this copy has it, or made on the spot: a quick nasal saw, pitched down */
+function oink(x, z, n = 2) { const c = AU.ctx; if (!c || !AU.sfx || !AU.on) return; const d = Math.hypot(x - dog.pos.x, z - dog.pos.z); if (d > 25) return; const vol = 0.2 / (1 + d * 0.3), t0 = c.currentTime + 0.02, p = 1 + (Math.random() - 0.5) * 0.15;
+  if (recBuf('oink')) { for (let i = 0; i < Math.min(n, 2); i++) { const s = c.createBufferSource(), gn = c.createGain(); s.buffer = recBuf('oink'); s.playbackRate.value = p * (1 + (Math.random() - 0.5) * 0.08); gn.gain.value = vol * 1.1; s.connect(gn); gn.connect(AU.sfx); s.start(t0 + i * 0.42); } return; }
   for (let i = 0; i < n; i++) { const t = t0 + i * 0.16, o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), gn = c.createGain(); o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(240 * p, t); o.frequency.exponentialRampToValueAtTime(150 * p, t + 0.11); o2.frequency.setValueAtTime(121 * p, t); o2.frequency.exponentialRampToValueAtTime(76 * p, t + 0.11);
     f.type = 'bandpass'; f.frequency.value = 1050; f.Q.value = 3; gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(vol, t + 0.012); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.13); o.connect(f); o2.connect(f); f.connect(gn); gn.connect(AU.sfx); o.start(t); o2.start(t); o.stop(t + 0.15); o2.stop(t + 0.15); } }
 let petEl = null;

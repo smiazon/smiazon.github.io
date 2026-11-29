@@ -80,7 +80,7 @@ function playShots(onDone,{overlay=true}={}){const shots=introShots();let ov=nul
   setStyle(shots[0].f??INTRO_STYLE);place(0,0);S.preFrame=dt=>{if(done)return;el+=dt;let t=el/shots[k].d;if(t>=1){k++;el=0;t=0;if(k>=shots.length)return end();setStyle(shots[k].f??INTRO_STYLE);}place(k,t);if(ov&&k===1)ov.classList.add('notitle');};
   return end;}
 function fadeMusic(){const m=$('introMusic');if(!m)return;const v0=m.volume;let t=0;const iv=setInterval(()=>{t+=0.1;m.volume=Math.max(0,v0*(1-t/9));if(t>=9){clearInterval(iv);m.pause();}},100);}
-function enterGame(){const ld=$('loading');ld.style.opacity=0;setTimeout(()=>{ld.style.display='none';const v=$('introVid');if(v)v.pause();},2500);wear(UNLOCK.has(S.pal)?S.pal:START_GLASSES,true);start();fadeMusic();}
+function enterGame(){const ld=$('loading');ld.style.opacity=0;setTimeout(()=>{ld.style.display='none';const v=$('introVid');if(v){v.pause();if(Q.low){v.removeAttribute('src');v.load();}/* (low: the film's buffers go too) */}},2500);wear(UNLOCK.has(S.pal)?S.pal:START_GLASSES,true);start();fadeMusic();}
 /* (the live fly-over intro is gone: the menu shows over the film while the city loads) */
 async function recordIntro(){const ld=$('loading');ld.style.display='none';const m=$('introMusic');if(m)m.pause();
   S.resMul=1;S.forceW=1280;S.forceH=720;resize();document.body.classList.add('cinematic');setStyle(INTRO_STYLE);S.fly=true;window.__mikoFly=true;
@@ -104,7 +104,14 @@ window.__mikoSave=saveNow;
 /* the GPU's context can be lost (the graphics process restarting under memory pressure, a sleep and wake): three.js then re-uploads every
    buffer from memory, and the town's static meshes let their arrays go after the first upload (heap-budget), so the city would come back
    invisible. Instead: save where Miko is and reload, which brings the menu back with Continue. */
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();try{saveNow();}catch(er){}try{window.__mikoExploreSave&&window.__mikoExploreSave();}catch(er){}setTimeout(()=>location.reload(),400);},false);
+const onGLLost=e=>{if(e)e.preventDefault();try{saveNow();}catch(er){}try{window.__mikoExploreSave&&window.__mikoExploreSave();}catch(er){}
+  /* a phone that lost the GPU while loading, or twice in two minutes, would only lose it again: no reload loop, a word and a button instead */
+  let last=0;try{last=+sessionStorage.getItem('mikoLost')||0;sessionStorage.setItem('mikoLost',String(Date.now()));}catch(er){}
+  if(!document.body.classList.contains('mkloaded')||Date.now()-last<120000){const d=document.createElement('div');d.id='gpulost';
+    d.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#05060d;color:var(--mk-cream,#f3ead8);font:500 17px var(--mk-sans,sans-serif);text-align:center;padding:16px';
+    d.innerHTML='<div>Out of memory</div><button style="font:inherit;color:inherit;background:none;border:1px solid currentColor;border-radius:999px;padding:10px 22px">Try again</button>';
+    d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d);return;}
+  setTimeout(()=>location.reload(),400);};canvas.addEventListener('webglcontextlost',onGLLost,false);if(S.glLost)onGLLost();/* (lost while the town was still building: core.js noted it) */
 // a new game without reloading: the save and every module's progress back to the first night
 function newGameReset(){wipeProgress();resetProgress();resetGlasses();resetRadio();resetPet();resetExplore();for(const o of A.orbs){o.got=false;o.t=0;}S.pal=START_GLASSES;try{glassesRefresh();}catch(e){}try{radioRefresh();}catch(e){}}
 // the main menu from inside the game (ESC menu → Main menu): Continue returns, New game starts over at home right here

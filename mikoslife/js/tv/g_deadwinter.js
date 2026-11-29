@@ -65,22 +65,22 @@ export function deadwinter(K) { const { c, LW, LH, clamp, lerp, R, SFX, hash, gl
     if (st.found.length >= 3) o.push({ s: 'You took the lights.', acc: true }); o.push({ s: 'Goodbye.', bye: true }); return o; }
   function choose() { const T = st.talk, p = T.p, ch = choices(p)[T.sel]; if (!ch) return; SFX.move();
     if (ch.bye) { st.talk = null; st.mode = 'walk'; return; }
-    if (ch.acc) { if (p.guilty) { st.solved = true; T.lines.push([p.name, 'All right. I borrowed them.'], [p.name, 'The refuge down the street has one window on Saint-Paul. It was dark.'], [p.name, 'The kids there wanted a Christmas. I was going to bring them back.'], ['', '~Not a thief, then. A neighbour.']); T.after = 'reveal'; sfx.chord([57, 60, 64, 69], 2.4, .03, 0, 'sine', .3); }
+    if (ch.acc) { if (p.guilty) { st.solved = true; T.lines.push([p.name, 'All right. I borrowed them.'], [p.name, 'The refuge down the street has one window on Saint-Paul. It was dark.'], [p.name, 'The kids there wanted a Christmas. I was going to bring them back.'], ['', '~Not a thief, then. A neighbour.']); T.after = 'reveal'; sfx.chordR('vbow', [45, 48, 52, 57], { v: .03, fb: () => sfx.chord([57, 60, 64, 69], 2.4, .03, 0, 'sine', .3) }); }/* (a bowed vibraphone: VCSL, CC0) */
       else { T.lines.push([p.name, p.wrong[0]], ['', p.wrong[1]]); st.lives--; K.shake = .3; SFX.hit(); if (st.lives <= 0) T.after = 'lose'; } st.nt = 0; return; }
     st.asked[p.id + ch.i] = 1; for (const a of p.q[ch.i].a) T.lines.push(a[0] === '~' ? ['', a] : [p.name, a]); st.nt = 0; }
   function advance() { const T = st.talk; if (T && T.lines.length) { const full = T.lines[0][1].length; if (st.nt * 50 < full) { st.nt = 99; return; } T.lines.shift(); st.nt = 0; SFX.move();
       if (!T.lines.length && T.after) { const a = T.after; st.talk = null; if (a === 'reveal') { st.mode = 'reveal'; st.rev = 0; sfx.music.stop(); } else lose(); } } }
   function lose() { st.mode = 'end'; st.end = 3.5; st.score = st.found.length * 50; st.title = 'Case cold'; st.narr = ['The trail went cold. Somewhere east, a window glowed anyway.']; sfx.music.stop(); }
-  function sniff() { st.sniff = 2.2; SFX.bark(); sfx.noise(.12, 1800, .05, 0, 'bandpass', 2); sfx.noise(.12, 1800, .05, .16, 'bandpass', 2);
+  function sniff() { st.sniff = 2.2; SFX.bark(); sfx.play('shared/sniff', { vol: .3, at: .15, fb: () => { sfx.noise(.12, 1800, .05, 0, 'bandpass', 2); sfx.noise(.12, 1800, .05, .16, 'bandpass', 2); } });/* (two dogs breathing, close: BigSoundBank, CC0) */
     for (const cl of CLUES) { if (st.found.includes(cl.id)) continue; const d = cl.x - st.x;
-      if (Math.abs(d) < 42) { st.found.push(cl.id); st.card = cl; st.mode = 'card'; st.nt = 0; SFX.gold(); page(.3); return; }
+      if (Math.abs(d) < 42) { st.found.push(cl.id); st.card = cl; st.mode = 'card'; st.nt = 0; sfx.play('shared/chime_d5', { vol: .2, fb: SFX.gold }); page(.3); return; }
       if (Math.abs(d) < 300) { let n = 10; for (const w of WISP) if (w.l <= 0 && n-- > 0) { w.l = R(.8, 1.6); w.x = st.x + R(-4, 4); w.y = FY - 8 + R(-4, 4); w.vx = Math.sign(d) * R(30, 70); w.vy = R(-12, 4); } } }
     if (PR.some(p => Math.abs(p[0] - st.x) < 40) && !st.seen.prints) { st.seen.prints = 1; say('Boot prints, small. And beside them, paws.'); } }
 
   // the recordings (CC0): a noir sax loop, steps in fresh snow, the wind, the pages of the case
   const page = (v, r) => sfx.play('deadwinter/page', { vol: v, rate: r || R(.95, 1.08) });
   const game = { get score() { return st.score; }, set score(v) { st.score = v; }, get lives() { return st.lives; }, set lives(v) { }, get overTitle() { return st.title; }, set overTitle(v) { st.title = v; },
-    init() { setup(); reset(); sfx.preload(['deadwinter/music', 'deadwinter/page', 'shared/snow', 'shared/wind']); sfx.loop('shared/wind', { id: 'dwwind', vol: .22, xf: 1.2, fb: { noise: true, filter: 300, vol: .02 } }); },
+    init() { setup(); reset(); sfx.preload(['deadwinter/music', 'deadwinter/page', 'shared/snow', 'shared/wind', 'shared/sniff', 'shared/chime_d5', 'vbow', 'vibes', 'pizz']); sfx.loop('shared/wind', { id: 'dwwind', vol: .22, xf: 1.2, fb: { noise: true, filter: 300, vol: .02 } }); },
     press(k) { const up = k === 'ArrowUp' || k === 'KeyW', dn = k === 'ArrowDown' || k === 'KeyS', go = k === 'Space';
       if (st.mode === 'intro') { if (go) { const full = st.narr[0].length; if (st.nt * 50 < full) st.nt = 99; else { st.narr.shift(); st.nt = 0; page(.28); if (!st.narr.length) st.mode = 'walk'; } } return; }
       if (st.mode === 'card') { if (go && st.nt > .4) { page(.22, 1.15); st.card = null; st.mode = 'walk'; if (st.found.length === 3) say('Three clues. Time to name a name.'); } return; }
@@ -91,11 +91,11 @@ export function deadwinter(K) { const { c, LW, LH, clamp, lerp, R, SFX, hash, gl
       if (st.mode === 'walk') { const ax = K.hx(); if (ax) st.flip = ax < 0; st.v += (ax * 62 - st.v) * Math.min(1, dt * 8); st.x = clamp(st.x + st.v * dt, 24, st.solved ? WX - 40 : 1446); st.ph += Math.abs(st.v) * dt * .2;
         if (Math.abs(st.v) > 8) { st.step += Math.abs(st.v) * dt; if (st.step > 11) { st.step = 0; sfx.play('shared/snow', { vol: .12, rate: R(.9, 1.1), gap: .2, fb: () => sfx.noise(.07, 500 + Math.random() * 300, .02, 0, 'lowpass', .8) }); for (const p of MP) if (p.l <= 0) { p.x = st.x + (st.flip ? 4 : -4); p.l = 14; p.k = (p.k + 1) & 1; break; } } }
         for (const [x, s] of SPOTS) if (!st.seen[x] && Math.abs(st.x - x) < 40) { st.seen[x] = 1; say(s); }
-        if (Math.abs(st.x - 690) < 140) { if ((st.fid -= dt) <= 0) { const M = [76, 76, 76, 72, 74, 76, 79, 77, 74, 72], i = (st.t * 2.2 | 0) % M.length; st.fid = .46; sfx.pluck(M[i], .5, .02 * (1 - Math.abs(st.x - 690) / 140), 0, 'sawtooth'); } } }
+        if (Math.abs(st.x - 690) < 140) { if ((st.fid -= dt) <= 0) { const M = [76, 76, 76, 72, 74, 76, 79, 77, 74, 72], i = (st.t * 2.2 | 0) % M.length; st.fid = .46; const v = .02 * (1 - Math.abs(st.x - 690) / 140); sfx.note('pizz', M[i], { v: v * 1.3, fb: () => sfx.pluck(M[i], .5, v, 0, 'sawtooth') }); }/* (a solo violin, plucked: VSCO 2 CE, CC0) */ } }
       else st.v = 0;
       for (const p of MP) p.l -= dt;
       if (st.mode === 'reveal') { st.rev += dt; const tgt = st.rev < 3 ? 1380 : 1462; st.x = lerp(st.x, tgt, Math.min(1, dt * .8)); st.flip = false; st.ph += dt * 3;
-        if (st.rev > 4.2 && st.lit === 0) { st.lit = .001; sfx.chord([60, 64, 67, 72], 3, .035, 0, 'sine', .2); sfx.music.play(WARM); }
+        if (st.rev > 4.2 && st.lit === 0) { st.lit = .001; sfx.chordR('vibes', [60, 64, 67, 72], { v: .035, fb: () => sfx.chord([60, 64, 67, 72], 3, .035, 0, 'sine', .2) }); sfx.music.play('deadwinter/song', { vol: .45, fb: WARM }); }/* (the ending: Isidore Soucy's fiddle, Quadrille "Laurier", c. 1927, public domain) */
         if (st.lit > 0) st.lit = Math.min(1, st.lit + dt * .18); if (st.rev > 6.5) st.sat = Math.min(1, st.sat + dt * .3);
         if (st.rev > 6 && !st.rnarr) { st.rnarr = 1; st.narr = ['M. Dufresne came out in his slippers. "Keep them," he said. "I have boxes more in the back."', 'Christmas Eve on Saint-Paul. The lights came back on.', 'Some of them had only gone where they were needed.']; st.nt = 0; }
         if (st.narr.length && st.rev > 6) { if (st.nt * 50 > st.narr[0].length + 110) { st.narr.shift(); st.nt = 0; } }

@@ -100,6 +100,14 @@ export const TORUS=new THREE.TorusGeometry(1,0.06,6,24);
 export const canvas=document.getElementById('c');
 export const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
 renderer.outputColorSpace=THREE.LinearSRGBColorSpace;renderer.setPixelRatio(1);
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();S.glLost=(S.glLost||0)+1;},false);/* (from the start: a GPU lost while the town builds is caught by main.js once it is up) */
+/* low (phones): every image or canvas texture goes to the GPU at most Q.texCap on its long side (three.js draws it down as it uploads, redraws
+   included). The big painted atlases (2048×4096) were 32 MB each there, and a phone's tab is killed long before a desktop's */
+if(Q.texCap){renderer.capabilities.maxTextureSize=Math.min(renderer.capabilities.maxTextureSize,Q.texCap);const cw=console.warn;console.warn=function(m){if(typeof m==='string'&&(m.startsWith('THREE.WebGLRenderer: Texture has been resized')||m.startsWith('THREE.WebGLRenderer: Image in DataTexture is too big')))return;/* (data textures can't be drawn down: they go up as they are, as before) */return cw.apply(console,arguments);};}
+/* the light map's samplers (uLPMap 14, uLPMap2 15) are set by hand in syncCurve, once a frame: a program linked during a frame drew that frame
+   with both at unit 0, beside the façades' texture arrays or the target being drawn into (WebGL refuses the draw: "two textures of different
+   types", "feedback loop"). Now set the first time each program is used */
+{const gl=renderer.getContext(),up=gl.useProgram.bind(gl),seen=new WeakSet();gl.useProgram=function(p){up(p);if(p&&!seen.has(p)){seen.add(p);const a=gl.getUniformLocation(p,'uLPMap');if(a){gl.uniform1i(a,14);const b=gl.getUniformLocation(p,'uLPMap2');if(b)gl.uniform1i(b,S.lpOld?13:15);}}};}
 export const scene=new THREE.Scene();
 /* each render brings every matrix in the scene up to date; a hidden top-level set (NPCs out of range, the flat while you are
    outside, spare models) is left until it is shown again, when its matrices are refreshed before it is drawn */
@@ -1400,6 +1408,20 @@ function tpl(geo){
   t={pos:pa.array,uv:geo.attributes.uv?geo.attributes.uv.array:null,nor:geo.attributes.normal?geo.attributes.normal.array:null,idx,n,cx:(bb.min.x+bb.max.x)/2,cy:(bb.min.y+bb.max.y)/2,cz:(bb.min.z+bb.max.z)/2,sx:bb.max.x-bb.min.x,sy:bb.max.y-bb.min.y,sz:bb.max.z-bb.min.z};
   TPL.set(geo,t);return t;
 }
+/* low (Q.weld): the same template with its corners shared (a box 8 vertices, not 24). Only for batches with no uv and no normals, whose
+   materials shade flat or not at all, and whose colour and sway are read at the vertex's own position: the same triangles, the same picture,
+   a third of the vertices on the GPU (the props' fine and mid tiers were 1.1 GB of a phone's memory) */
+const TPLW=new WeakMap(),Q16=v=>Math.min(65535,Math.round(v*8192)),NOQ=v=>v;
+/* low: a built chunk in fewer bytes. Under 65,536 vertices its index is 16-bit; a flat-shaded prop chunk whose colours all sit in 0-1 keeps
+   them as four bytes (rgb and an opaque alpha, the 4-byte step a GPU wants) instead of twelve. Glows, signs and anything brighter keep floats */
+function lean(A,material){if(A.idx instanceof Uint32Array&&A.pos.length/3<65536)A.idx=Uint16Array.from(A.idx);
+  const C=A.col,n=C.length/3,K=C instanceof Uint16Array?1/8192:1,f32=()=>{if(K!==1)A.col=Float32Array.from(C,v=>v*K);};
+  if(A.uv||A.nor||!material||!material.isMeshLambertMaterial||!material.flatShading)return f32();for(let i=0;i<C.length;i++)if(C[i]*K>1.002||C[i]<0)return f32();
+  const c=new Uint8Array(n*4),k=255*K;for(let i=0;i<n;i++){c[i*4]=Math.round(C[i*3]*k);c[i*4+1]=Math.round(C[i*3+1]*k);c[i*4+2]=Math.round(C[i*3+2]*k);c[i*4+3]=255;}A.col=c;
+  if(A.sw.every(v=>v===0)){A.sw=null;(material.defaultAttributeValues||(material.defaultAttributeValues={})).sway=[0];}/* (nothing in it sways: no sway array, the shader reads a steady 0) */}
+function tplW(geo){let w=TPLW.get(geo);if(w)return w;const t=tpl(geo),P=t.pos,n=t.n,map=new Map(),re=new Uint32Array(n),pos=[];let k=0;
+  for(let i=0;i<n;i++){const key=P[i*3]+','+P[i*3+1]+','+P[i*3+2];let j=map.get(key);if(j===undefined){j=k++;map.set(key,j);pos.push(P[i*3],P[i*3+1],P[i*3+2]);}re[i]=j;}
+  w=k===n?{...t,uv:null,nor:null}:{...t,pos:new Float32Array(pos),uv:null,nor:null,n:k,idx:Uint32Array.from(t.idx,i=>re[i])};TPLW.set(geo,w);return w;}
 const CHUNK=96;
 // terrain hook: every primitive is lifted onto the ground at its centre (or an explicit anchor height)
 export const TERR={fn:null,anchor:null};
@@ -1412,14 +1434,15 @@ export const IMP_TILES=[],IMPU={uImpCam:{value:new THREE.Vector3(0,-1e6,0)},uImp
 /* a chunk's vertices fill blocks of doubling size; a full block is sealed and kept, and build() joins them once into exact arrays
    (growing one array by copying it cost a copy and twice the zero-filling of ~2 GB of street props at load) */
 class ChunkBuf{
-  constructor(o){this.o=o;this.n=0;this.ni=0;this.done=[];this.blk(2048,4096);}
-  blk(cv,ci){this.cap=cv;this.icap=ci;this.b0=this.n;this.i0=this.ni;this.pos=new Float32Array(cv*3);this.col=new Float32Array(cv*3);this.sw=new Float32Array(cv);
-    this.uv=this.o.uv?new Float32Array(cv*2):null;this.nor=this.o.normal?new Float32Array(cv*3):null;this.idx=new Uint32Array(ci);}
-  grow(nv,ni){if(this.n-this.b0+nv<=this.cap&&this.ni-this.i0+ni<=this.icap)return;this.seal();this.blk(Math.max(this.cap*2,nv),Math.max(this.icap*2,ni));}
-  seal(){const v=this.n-this.b0,i=this.ni-this.i0;if(v||i)this.done.push({pos:this.pos,col:this.col,sw:this.sw,uv:this.uv,nor:this.nor,idx:this.idx,v,i});}
+  constructor(o){this.o=o;this.n=0;this.ni=0;this.done=[];this.c16=!!(Q.weld&&!o.uv&&!o.normal&&!o.single);this.blk(2048,4096);}/* (c16, low: colours gathered as 16-bit, 1/8192 steps up to 8, half the bytes while the town builds) */
+  blk(cv,ci){this.cap=cv;this.icap=ci;this.b0=this.n;this.i0=this.ni;this.pos=new Float32Array(cv*3);this.col=this.c16?new Uint16Array(cv*3):new Float32Array(cv*3);this.sw=new Float32Array(cv);
+    this.uv=this.o.uv?new Float32Array(cv*2):null;this.nor=this.o.normal?new Float32Array(cv*3):null;this.i16=this.c16&&cv<=65536;this.idx=this.i16?new Uint16Array(ci):new Uint32Array(ci);}/* (i16: a block's indices counted from its own first vertex, 16-bit) */
+  grow(nv,ni){const vo=this.n-this.b0+nv>this.cap,io=this.ni-this.i0+ni>this.icap;if(!vo&&!io)return;this.seal();
+    this.blk(vo?Math.max(this.c16?Math.min(this.cap*2,65536):this.cap*2,nv):Math.max(this.cap,nv),io?Math.max(this.icap*2,ni):Math.max(this.icap,ni));}/* (only the side that ran out doubles: welded boxes (8 corners, 36 indices) filled the index block while their vertex blocks sat half empty, ~0.7 GB of a phone's load) */
+  seal(){const v=this.n-this.b0,i=this.ni-this.i0;if(v||i)this.done.push({pos:this.pos,col:this.col,sw:this.sw,uv:this.uv,nor:this.nor,idx:this.idx,v,i,b0:this.i16?this.b0:0});}
   /* the chunk's exact arrays (what slice(0,n) of one big array gave) */
-  pack(drop){this.seal();const B=this.done,n=this.n,ni=this.ni;const one=(k,w,T,cnt)=>{if(!B.length||!B[0][k])return null;const out=new T(cnt*w);let o=0;for(const b of B){out.set(b[k].subarray(0,(k==='idx'?b.i:b.v)*w),o);o+=(k==='idx'?b.i:b.v)*w;}return out;};
-    const R={pos:one('pos',3,Float32Array,n),col:one('col',3,Float32Array,n),sw:one('sw',1,Float32Array,n),uv:one('uv',2,Float32Array,n),nor:one('nor',3,Float32Array,n),idx:one('idx',1,Uint32Array,ni)};
+  pack(drop){this.seal();const B=this.done,n=this.n,ni=this.ni;const one=(k,w,T,cnt)=>{if(!B.length||!B[0][k])return null;const out=new T(cnt*w);let o=0;for(const b of B){const L=(k==='idx'?b.i:b.v)*w;if(k==='idx'&&b.b0){const s=b.idx,d=b.b0;for(let j=0;j<L;j++)out[o+j]=s[j]+d;}else out.set(b[k].subarray(0,L),o);o+=L;}return out;};
+    const R={pos:one('pos',3,Float32Array,n),col:one('col',3,this.c16?Uint16Array:Float32Array,n),sw:one('sw',1,Float32Array,n),uv:one('uv',2,Float32Array,n),nor:one('nor',3,Float32Array,n),idx:one('idx',1,Uint32Array,ni)};
     if(drop){this.done=[];this.pos=this.col=this.sw=this.uv=this.nor=this.idx=null;}/* (built: the blocks go now, not when the whole batch is done) */return R;}
   packed(){const A=this.pack();this.done=[{...A,v:this.n,i:this.ni}];this.blk(2048,4096);return A;}/* (the joined arrays stand in for the blocks: geometry() may be asked again) */
 }
@@ -1450,7 +1473,7 @@ export class Batch{
   constructor(o={}){this.o=o;this.chunks=new Map();}
   add(geo,m,color=0xffffff,k=1,sway=0){
     if(geo===CYLB){const e=m.elements,r=Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[8],e[9],e[10]));if(r<0.035)geo=CYL4;else if(r<0.09)geo=CYL6O;}
-    const t=tpl(geo),e=m.elements;if(BDBG&&e[12]>BDBG[0]&&e[12]<BDBG[1]&&e[14]>BDBG[2]&&e[14]<BDBG[3]){(globalThis.__BDBG||(globalThis.__BDBG=[])).push([+e[12].toFixed(1),+e[13].toFixed(1),+e[14].toFixed(1),(new Error().stack.split('\n')[2]||'').trim().slice(0,90)]);}/* ?bdbg=x0,x1,z0,z1: who adds what where */
+    const t=(Q.weld&&!this.o.uv&&!this.o.normal&&!this.o.single)?tplW(geo):tpl(geo),e=m.elements;if(BDBG&&e[12]>BDBG[0]&&e[12]<BDBG[1]&&e[14]>BDBG[2]&&e[14]<BDBG[3]){(globalThis.__BDBG||(globalThis.__BDBG=[])).push([+e[12].toFixed(1),+e[13].toFixed(1),+e[14].toFixed(1),(new Error().stack.split('\n')[2]||'').trim().slice(0,90)]);}/* ?bdbg=x0,x1,z0,z1: who adds what where */
     /* fine detail (bars, mullions, brackets, posts: under a pixel or two past ~130 m) goes to a sibling batch with a shorter draw distance */
     if(this.o.fine){const a=Math.sqrt(e[0]*e[0]+e[1]*e[1]+e[2]*e[2])*t.sx,b=Math.sqrt(e[4]*e[4]+e[5]*e[5]+e[6]*e[6])*t.sy,c=Math.sqrt(e[8]*e[8]+e[9]*e[9]+e[10]*e[10])*t.sz;const mx=Math.max(a,b,c),mid=a+b+c-mx-Math.min(a,b,c);
       if(mid<0.16||mx<0.5){this.nFine=(this.nFine||0)+1;this.o.fine.add(geo,m,color,k,sway);return;}
@@ -1463,19 +1486,19 @@ export class Batch{
     c.grow(t.n,t.idx.length);
     const base=c.n,lo=base-c.b0,P=t.pos,n=t.n,pos=c.pos,col=c.col,sw=c.sw;const cf=typeof color==='function',sf=typeof sway==='function';
     const e0=e[0],e1=e[1],e2=e[2],e4=e[4],e5=e[5],e6=e[6],e8=e[8],e9=e[9],e10=e[10],e12=e[12],e13=e[13],e14=e[14];
-    let cr,cg,cb;if(!cf){_c.set(color);cr=_c.r*k;cg=_c.g*k;cb=_c.b*k;}
+    const q=c.c16?Q16:NOQ;let cr,cg,cb;if(!cf){_c.set(color);cr=q(_c.r*k);cg=q(_c.g*k);cb=q(_c.b*k);}
     if(cf||sf){/* colour or sway from a function: called vertex by vertex, in order, as ever */
       for(let i=0;i<n;i++){const x=P[i*3],y=P[i*3+1],z=P[i*3+2];
         const X=e0*x+e4*y+e8*z+e12,Y=e1*x+e5*y+e9*z+e13+oy,Z=e2*x+e6*y+e10*z+e14;
         const o=(lo+i)*3;pos[o]=X;pos[o+1]=Y;pos[o+2]=Z;
-        if(cf){_c.copy(color(X,Y,Z));col[o]=_c.r*k;col[o+1]=_c.g*k;col[o+2]=_c.b*k;}else{col[o]=cr;col[o+1]=cg;col[o+2]=cb;}
+        if(cf){_c.copy(color(X,Y,Z));col[o]=q(_c.r*k);col[o+1]=q(_c.g*k);col[o+2]=q(_c.b*k);}else{col[o]=cr;col[o+1]=cg;col[o+2]=cb;}
         sw[lo+i]=sf?sway(X,Y,Z):sway;}}
     else{/* the common case: plain colour and sway, tight loops */
       for(let i=0,o=lo*3;i<n*3;i+=3,o+=3){const x=P[i],y=P[i+1],z=P[i+2];pos[o]=e0*x+e4*y+e8*z+e12;pos[o+1]=e1*x+e5*y+e9*z+e13+oy;pos[o+2]=e2*x+e6*y+e10*z+e14;}
       for(let o=lo*3,oe=(lo+n)*3;o<oe;o+=3){col[o]=cr;col[o+1]=cg;col[o+2]=cb;}sw.fill(sway,lo,lo+n);}
     if(c.uv){const u=t.uv;if(u){if(u.length>=n*2)c.uv.set(u.subarray(0,n*2),lo*2);else for(let i=0;i<n*2;i++)c.uv[lo*2+i]=u[i];}}/* (no uv: the fresh block is zero already) */
     if(c.nor){const N=t.nor,cn=c.nor;if(N){_nm.getNormalMatrix(m);const ne=_nm.elements;for(let i=0;i<n;i++){const o=(lo+i)*3;const nx=N[i*3],ny=N[i*3+1],nz=N[i*3+2];let a=ne[0]*nx+ne[3]*ny+ne[6]*nz,b=ne[1]*nx+ne[4]*ny+ne[7]*nz,d=ne[2]*nx+ne[5]*ny+ne[8]*nz;const l=Math.sqrt(a*a+b*b+d*d)||1;cn[o]=a/l;/* (sqrt, not hypot: this runs for every vertex of the town at load) */cn[o+1]=b/l;cn[o+2]=d/l;}}else for(let i=0;i<n;i++)cn[(lo+i)*3+1]=1;}
-    const I=t.idx,ID=c.idx,li=c.ni-c.i0;for(let i=0;i<I.length;i++)ID[li+i]=I[i]+base;c.ni+=I.length;c.n+=n;
+    const I=t.idx,ID=c.idx,li=c.ni-c.i0,ib=c.i16?lo:base;for(let i=0;i<I.length;i++)ID[li+i]=I[i]+ib;c.ni+=I.length;c.n+=n;
   }
   build(material,{order,cull=0,name,freeAll=false}={}){
     const out=[];
@@ -1491,13 +1514,14 @@ export class Batch{
     for(const G of groups.values()){if(G.length===1){emit(G[0].pack(true));continue;}const P=G.map(c=>c.pack(true));const n=G.reduce((s,c)=>s+c.n,0),ni=G.reduce((s,c)=>s+c.ni,0);
       const cat=(k,w,T,cnt)=>{if(!P[0][k])return null;const o=new T(cnt*w);let at=0;for(let i=0;i<P.length;i++){o.set(P[i][k],at);at+=G[i].n*w;}return o;};
       const idx=new Uint32Array(ni);let at=0,base=0;for(let i=0;i<P.length;i++){const I=P[i].idx;for(let j=0;j<I.length;j++)idx[at+j]=I[j]+base;at+=I.length;base+=G[i].n;}
-      emit({pos:cat('pos',3,Float32Array,n),col:cat('col',3,Float32Array,n),sw:cat('sw',1,Float32Array,n),uv:cat('uv',2,Float32Array,n),nor:cat('nor',3,Float32Array,n),idx});P.length=0;}
+      emit({pos:cat('pos',3,Float32Array,n),col:cat('col',3,P[0].col.constructor,n),sw:cat('sw',1,Float32Array,n),uv:cat('uv',2,Float32Array,n),nor:cat('nor',3,Float32Array,n),idx});P.length=0;}
     this.chunks.clear();uploadEarly(pend);return out;
     function mk(A){
       const g=new THREE.BufferGeometry();
+      if(Q.weld)lean(A,material);/* (low: 8-bit colours and 16-bit indices where nothing is lost) */
       g.setAttribute('position',new THREE.BufferAttribute(A.pos,3));
-      g.setAttribute('color',new THREE.BufferAttribute(A.col,3));
-      g.setAttribute('sway',new THREE.BufferAttribute(A.sw,1));
+      g.setAttribute('color',A.col.BYTES_PER_ELEMENT===1?new THREE.BufferAttribute(A.col,4,true):new THREE.BufferAttribute(A.col,3));
+      if(A.sw)g.setAttribute('sway',new THREE.BufferAttribute(A.sw,1));
       if(A.uv)g.setAttribute('uv',new THREE.BufferAttribute(A.uv,2));
       if(A.nor)g.setAttribute('normal',new THREE.BufferAttribute(A.nor,3));
       g.setIndex(new THREE.BufferAttribute(A.idx,1));fastSphere(g);
@@ -1593,7 +1617,8 @@ export function atlasSigns(){const L=scene.children.filter(o=>o.isMesh&&o.userDa
   let pg=null,x=0,y=0,sh=0;const page=()=>{const c=document.createElement('canvas');c.width=AW;c.height=AH;pg={c,g:c.getContext('2d')};pages.push(pg);x=0;y=0;sh=0;};
   for(const t of texs){const im=t.image,w=im.width,h=im.height;if(w+2*G>AW||h+2*G>AH)continue;if(!pg)page();if(x+w+2*G>AW){x=0;y+=sh;sh=0;}if(y+h+2*G>AH){page();}
     const g=pg.g,X=x+G,Y=y+G;g.drawImage(im,X,Y);/* the gutter: edge pixels pulled outward, so a far mip level blends the sign with itself */
-    g.drawImage(im,0,0,w,1,X,Y-G,w,G);g.drawImage(im,0,h-1,w,1,X,Y+h,w,G);g.drawImage(pg.c,X,Y-G,1,h+2*G,X-G,Y-G,G,h+2*G);g.drawImage(pg.c,X+w-1,Y-G,1,h+2*G,X+w,Y-G,G,h+2*G);
+    g.drawImage(im,0,0,w,1,X,Y-G,w,G);g.drawImage(im,0,h-1,w,1,X,Y+h,w,G);g.drawImage(im,0,0,1,h,X-G,Y,G,h);g.drawImage(im,w-1,0,1,h,X+w,Y,G,h);
+    g.drawImage(im,0,0,1,1,X-G,Y-G,G,G);g.drawImage(im,w-1,0,1,1,X+w,Y-G,G,G);g.drawImage(im,0,h-1,1,1,X-G,Y+h,G,G);g.drawImage(im,w-1,h-1,1,1,X+w,Y+h,G,G);/* (sides and corners from the sign itself: drawing the page onto itself copied the whole 16 MB page twice a sign, ~1.8 GB of passing copies in Safari's GPU process) */
     rect.set(t,{p:pages.length-1,X,Y,w,h});x+=w+2*G;sh=Math.max(sh,h+2*G);}
   const T=pages.map(q=>{const t=new THREE.CanvasTexture(q.c);const t0=texs[0];t.colorSpace=t0.colorSpace;t.anisotropy=Math.max(...texs.map(q=>q.anisotropy||1));return t;});
   const by=new Map();let n=0;for(const o of L){const m=o.material,r=rect.get(m.map);if(!r)continue;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const c=g.boundingSphere.center;

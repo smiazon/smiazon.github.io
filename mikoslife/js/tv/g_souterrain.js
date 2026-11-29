@@ -359,21 +359,21 @@ export function souterrain(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X
       // what the torch sees
       const ya = g.yaw + g.look, fx = Math.sin(ya), fz = Math.cos(ya), dx = P.x - g.x, dz = P.z - g.z, d = Math.hypot(dx, dz) || .001, cs = (dx * fx + dz * fz) / d;
       const rng = RANGE * (1 + P.lit * .45), cw = COS - P.lit * .08; let see = d < rng && cs > cw && !blocked(g.x, g.z, P.x, P.z);
-      if (d < 1.0) see = true; if (loud && d < 5.5 && g.inv <= 0 && !see) { g.inv = 2.2; g.ix = P.x; g.iz = P.z; X.tone(700, .06, 'triangle', .04); }
+      if (d < 1.0) see = true; if (loud && d < 5.5 && g.inv <= 0 && !see) { g.inv = 2.2; g.ix = P.x; g.iz = P.z; X.play('souterrain/brake', { vol: .3, gap: 1.5, fb: () => X.tone(700, .06, 'triangle', .04) }); }
       g.seen = see ? g.seen + dt * lerp(4.5, 1.6, d / rng) * (1 + P.lit * .5) : Math.max(0, g.seen - dt * .6); warn = Math.max(warn, g.seen); if (g.seen >= 1) caught(self, gi); });
     st.warn = warn; }
   const turn = (a, b, k) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return a + clamp(d, -k, k); };
 
   const game = { overTitle: '', score: 0,
     init() { if (!S) build(); Object.assign(st, { ph: 'play', pt: 0, t: 0, lt: 0, black: 1, caught: 0, seenLore: {}, hum: 0, train: 6, ended: 0, warn: 0 }); this.score = 0; this.overTitle = ''; setLevel(0);
-      X.preload(['souterrain/music', 'souterrain/step', 'souterrain/alarm', 'souterrain/hum']);/* (CC0 recordings: the spy loop, steps on tile, the alarm, the machines' hum) */
-      X.drone('sout_air', { noise: true, filter: 260, vol: .022 }); X.loop('souterrain/hum', { id: 'sout_hum', vol: .16, xf: 1.5, fb: { note: 35, type: 'sine', vol: .012, filter: 300 } }); },
+      X.preload(['souterrain/music', 'souterrain/step', 'souterrain/alarm', 'souterrain/hum', 'souterrain/air', 'souterrain/brake', 'souterrain/rumble', 'vibes', 'glock']);/* (CC0 recordings: the spy loop, steps on tile, the alarm, the machines' hum) */
+      X.loop('souterrain/air', { id: 'sout_air', vol: .3, fb: { noise: true, filter: 260, vol: .022 } });/* (real air: a ventilation fan, BigSoundBank, CC0) */ X.loop('souterrain/hum', { id: 'sout_hum', vol: .16, xf: 1.5, fb: { note: 35, type: 'sine', vol: .012, filter: 300 } }); },
     step(dt) { B.time = (B.time || 0) + dt; st.ban = Math.max(0, st.ban - dt); if (st.ph !== 'win') X.music.play('souterrain/music', { vol: .55 });
       if (st.ph === 'next') { st.pt += dt; st.black = Math.min(1, st.pt / .6); if (st.pt > .7 && st.lv === st.to - 1) { setLevel(st.to); } if (st.pt > .7) { st.black = Math.max(0, 1 - (st.pt - .7) / .6); if (st.pt > 1.3) st.ph = 'play'; } st.t += dt; return; }
       if (st.ph === 'caught') { st.pt += dt; st.t += dt; const g = G[st.who]; g.seen = 1; if (st.pt > 1.4) st.black = Math.min(1, (st.pt - 1.4) / .4); if (st.pt > 1.9) { resetLevel(); st.ph = 'back'; st.pt = 0; } return; }
       if (st.ph === 'back') { st.pt += dt; st.t += dt; st.black = Math.max(0, 1 - st.pt / .5); if (st.pt > .5) st.ph = 'play'; return; }
       if (st.ph === 'win') { st.pt += dt; st.black = st.pt < .6 ? st.pt / .6 : Math.max(0, 1 - (st.pt - .7) / .8); if (st.pt > .65 && !B.arm.visible) { setOutside('arm'); P.x = 0; P.z = 3.6; P.yaw = Math.PI; }
-        if (B.arm.visible) { P.z = Math.max(-1.6, P.z - dt * 1.6); P.ph += dt * 8; } if (st.pt > 10 && !st.ended) { st.ended = 1; X.drone('sout_air', null); K.end(); } return; }
+        if (B.arm.visible) { P.z = Math.max(-1.6, P.z - dt * 1.6); P.ph += dt * 8; } if (st.pt > 10 && !st.ended) { st.ended = 1; X.loop('sout_air', null); K.end(); } return; }
       st.t += dt; st.lt += dt; st.black = Math.max(0, st.black - dt * 2);
       // Miko: arrows walk, Shift runs (loud)
       const hx = K.hx(), hy = K.hy(); P.run = K.H('ShiftLeft') || K.H('ShiftRight'); const sp = P.run ? 4.3 : 2.5, l = Math.hypot(hx, hy) || 1, k = 1 - Math.exp(-dt * 10);
@@ -383,15 +383,15 @@ export function souterrain(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X
       // the lore lines
       let lo = -1; LORE[st.lv].forEach((q, i) => { if (Math.hypot(P.x - q.x, P.z - q.z) < 2.4) lo = i; }); if (lo >= 0) st.lore = lo; st.loreA = lo >= 0 ? Math.min(1, st.loreA + dt * 3) : Math.max(0, st.loreA - dt * 2);
       // sounds: the escalator, the trains below, the polisher
-      if ((st.train -= dt) < 0) { st.train = R(14, 26); X.noise(3.5, 90, .07, 0, 'lowpass', .7, 160); X.tone(48, 3.5, 'sawtooth', .02, 0, 40, 1); K.shake = .08; }
-      const D = LV[st.lv]; if (P.x > D.L - .6 && Math.abs(P.z - D.exit) < 1.4) { if (st.lv < 2) { st.ph = 'next'; st.pt = 0; st.to = st.lv + 1; X.tone(660, .1, 'triangle', .04); X.tone(880, .14, 'triangle', .04, .1); } else win(this); } },
+      if ((st.train -= dt) < 0) { st.train = R(14, 26); X.play('souterrain/rumble', { vol: .45, rate: R(.85, 1), fb: () => { X.noise(3.5, 90, .07, 0, 'lowpass', .7, 160); X.tone(48, 3.5, 'sawtooth', .02, 0, 40, 1); } }); K.shake = .08; }
+      const D = LV[st.lv]; if (P.x > D.L - .6 && Math.abs(P.z - D.exit) < 1.4) { if (st.lv < 2) { st.ph = 'next'; st.pt = 0; st.to = st.lv + 1; X.chordR('vibes', [76, 81], { v: .04, arp: .1, fb: () => { X.tone(660, .1, 'triangle', .04); X.tone(880, .14, 'triangle', .04, .1); } }); } else win(this); } },
     draw() { if (!S) return; drawScene(); overlay(this); },
     attract(dt) { this._attract0(dt); },
     _attract0(dt) { if (!S) build(); if (!B.gui.visible) setOutside('gui'); B.time = (B.time || 0) + dt; const t = B.time; P.x = -1.9; P.z = -2.4; P.yaw = Math.PI * 1.2; P.vx = P.vz = 0;
       S.cam.position.set(Math.sin(t * .06) * 2.5 - 1, 1.9 + Math.sin(t * .1) * .3, -13 + Math.cos(t * .06) * 2); _v.set(3.4, 2.6, 0); S.cam.lookAt(_v); drawScene(true); },
-    exit() { X.drone('sout_air', null); X.loop('sout_hum', null); X.drone('sout_esc', null); X.music.stop(); if (S) { S.free(); S = null; B = null; G.length = 0; } },
+    exit() { X.loop('sout_air', null); X.loop('sout_hum', null); X.drone('sout_esc', null); X.music.stop(); if (S) { S.free(); S = null; B = null; G.length = 0; } },
   };
-  function win(self) { st.ph = 'win'; st.pt = 0; self.overTitle = "Place d'Armes"; self.score = Math.max(100, 3000 - Math.round(st.t * 10)); X.music.stop(); X.loop('sout_hum', null); X.drone('sout_esc', null); [523, 659, 784, 1047].forEach((f, i) => X.tone(f, .5, 'triangle', .035, i * .14)); }
+  function win(self) { st.ph = 'win'; st.pt = 0; self.overTitle = "Place d'Armes"; self.score = Math.max(100, 3000 - Math.round(st.t * 10)); X.music.stop(); X.loop('sout_hum', null); X.drone('sout_esc', null); X.chordR('glock', [72, 76, 79, 84], { v: .035, arp: .14, fb: () => [523, 659, 784, 1047].forEach((f, i) => X.tone(f, .5, 'triangle', .035, i * .14)) }); }
 
   function drawScene(attract) { const t = B.time || 0, cv = K.c.canvas, hd = !!K.hd, cap = hd ? 2560 * 1440 : 1280 * 720, kk = Math.min(1, Math.sqrt(cap / (cv.width * cv.height))), ph = Math.max(36, Math.round(cv.height * kk)), scale = ph / (2 * Math.tan(S.cam.fov * Math.PI / 360));
     const m = B.miko, v = Math.hypot(P.vx, P.vz), out = B.gui.visible || B.arm.visible; m.position.set(P.x, 0, P.z); m.rotation.y = P.yaw; const gk = out && st.ph === 'win' ? 1 : clamp(v / 2.5, 0, 1); m.gait(P.ph, gk); m.position.y = Math.abs(Math.sin(P.ph)) * .03 * gk;

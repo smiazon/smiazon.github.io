@@ -175,7 +175,7 @@ export function expo(K) { const { c, LW, LH, clamp, lerp, R, RI } = K;
   function shell() { const x = R(-260, -110), y = R(70, 120), z = R(40, 220), hue = R(0, 1), n = RI(40) + 60, two = Math.random() < .4; let k = 0;
     for (const p of fwP) { if (p.l > 0) continue; const a = R(0, 6.2832), u = R(-1, 1), sp = R(13, 18) * (two && k % 2 ? .6 : 1), sq = Math.sqrt(1 - u * u); p.x = x; p.y = y; p.z = z; p.vx = Math.cos(a) * sq * sp; p.vy = u * sp; p.vz = Math.sin(a) * sq * sp;
       col.setHSL(two && k % 2 ? (hue + .5) % 1 : hue, .85, .62); p.r = col.r; p.g = col.g; p.b = col.b; p.l = p.L = R(1.6, 2.6); if (++k >= n) break; }
-    K.sfx.noise(.6, 300, .1, .05, 'lowpass'); K.sfx.kick(.02, .1); }
+    K.sfx.play('shared/bdrum', { vol: .28, rate: R(.75, .95), fb: () => { K.sfx.noise(.6, 300, .1, .05, 'lowpass'); K.sfx.kick(.02, .1); } }); }/* (a concert bass drum, far: VCSL, CC0) */
   function stepFw(dt) { const pa = fw.geometry.attributes.position.array, ca = fw.geometry.attributes.color.array; let i = 0;
     for (const p of fwP) { if (p.l > 0) { p.l -= dt; p.vy -= 7 * dt; p.vx *= 1 - dt * .9; p.vy *= 1 - dt * .9; p.vz *= 1 - dt * .9; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
       const k = p.l > 0 ? Math.min(1, p.l / p.L * 1.6) * (.7 + .3 * Math.sin(p.l * 30)) : 0; pa[i * 3] = p.x; pa[i * 3 + 1] = p.y; pa[i * 3 + 2] = p.z; ca[i * 3] = p.r * k * 2; ca[i * 3 + 1] = p.g * k * 2; ca[i * 3 + 2] = p.b * k * 2; i++; }
@@ -186,7 +186,7 @@ export function expo(K) { const { c, LW, LH, clamp, lerp, R, RI } = K;
   const lanePos = (s, side, out, h = 2.2) => { T.at(s, o2); return out.set(o2.x + o2.nx * side * 2.6, o2.y + h, o2.z + o2.nz * side * 2.6); };
   function safeAhead() { let m = 99; for (let d = 0; d < 70; d += DS) { const vs = T.VS[T.idx(st.s + d)]; if (vs < m) m = vs; } return m; }
   return { overTitle: '',
-    init() { if (!ready) build(); K.sfx.preload(['expo/music', 'expo/whoosh', 'expo/stamp', 'expo/engine', 'expo/crash', 'shared/coin']);/* (CC0: an upbeat loop, the pavilions going by, stamps, tickets, the motor, the crash) */ Object.assign(st, { s: 30, v: 12, lean: 0, stress: 0, time: 0, phase: 'play', pt: 0, got: STAMPS.map(() => false), lap: 0, clack: 0, labT: 0, crashR: 0, fwT: 0, screech: 0, showT: 0 }); st.crashV = null;
+    init() { if (!ready) build(); K.sfx.preload(['expo/music', 'expo/whoosh', 'expo/stamp', 'expo/engine', 'expo/crash', 'shared/coin', 'shared/bdrum', 'expo/screech', 'expo/clack', 'shared/flex', 'shared/wood', 'vibes']);/* (CC0: an upbeat loop, the pavilions going by, stamps, tickets, the motor, the crash) */ Object.assign(st, { s: 30, v: 12, lean: 0, stress: 0, time: 0, phase: 'play', pt: 0, got: STAMPS.map(() => false), lap: 0, clack: 0, labT: 0, crashR: 0, fwT: 0, screech: 0, showT: 0 }); st.crashV = null;
       for (const tk of ticks) tk.on = true; for (const p of fwP) p.l = 0; this.score = 0; this.overTitle = ''; skyKey = -1; placeCars(); T.at(st.s - 22, o1); st.camP.set(o1.x, o1.y + 8, o1.z); st.camL.set(cars[0].position.x, cars[0].position.y, cars[0].position.z); },
     press(k) { /* held keys are read in step */ },
     step(dt) { K.sfx.music.play('expo/music', { vol: .5, fb: SONG }); st.pt += dt; st.labT -= dt;
@@ -195,18 +195,18 @@ export function expo(K) { const { c, LW, LH, clamp, lerp, R, RI } = K;
         const up = K.H('ArrowUp') || K.H('KeyW'), dn = K.H('ArrowDown') || K.H('KeyS'), lx = -K.hx();
         st.v += (up ? 7 : 0) * dt - (dn ? 14 : 0) * dt - (st.v - 11) * .04 * dt; st.v = clamp(st.v, 5, 36); st.lean = lerp(st.lean, lx, Math.min(1, dt * 9));
         const ps = st.s; st.s += st.v * dt; const i = T.idx(st.s), turn = T.TURN[i], into = turn !== 0 && Math.sign(st.lean) === turn ? Math.abs(st.lean) : 0, vs = T.VS[i] * (1 + .22 * into);
-        if (st.v > vs) { st.stress += (st.v / vs - 1) * dt * 3.2; if ((st.screech -= dt) < 0) { st.screech = .12; K.sfx.tone(1900 + R(0, 500), .12, 'sawtooth', .012 + st.stress * .02); } } else st.stress = Math.max(0, st.stress - dt * .7);
+        if (st.v > vs) { st.stress += (st.v / vs - 1) * dt * 3.2; if ((st.screech -= dt) < 0) { st.screech = .12; K.sfx.play('expo/screech', { vol: .1 + st.stress * .3, rate: R(.95, 1.15), gap: .9, fb: () => K.sfx.tone(1900 + R(0, 500), .12, 'sawtooth', .012 + st.stress * .02) }); }/* (a métro's brakes: BigSoundBank, CC0) */ } else st.stress = Math.max(0, st.stress - dt * .7);
         if (st.stress >= 1) { st.phase = 'crash'; st.pt = 0; this.overTitle = 'Derailed'; K.shake = .6; K.sfx.play('expo/crash', { vol: .7, fb: () => { K.sfx.hit(.12); K.sfx.noise(1.2, 500, .14, 0, 'lowpass'); } }); T.at(st.s, o1); st.crashV = new THREE.Vector3(o1.tx * st.v - o1.nx * turn * st.v * .5, 6, o1.tz * st.v - o1.nz * turn * st.v * .5); return; }
-        if ((st.clack += st.v * dt) > 18) { st.clack = 0; K.sfx.noise(.04, 1800, .03, 0, 'bandpass', 2); K.sfx.noise(.04, 1600, .025, .07, 'bandpass', 2); }
+        if ((st.clack += st.v * dt) > 18) { st.clack = 0; K.sfx.play('expo/clack', { vol: .3, rate: R(1, 1.25), fb: () => { K.sfx.noise(.04, 1800, .03, 0, 'bandpass', 2); K.sfx.noise(.04, 1600, .025, .07, 'bandpass', 2); } }); }/* (a freight train's wheels on the joints: Extemporalist, CC0) */
         // stamps and tickets: Miko's paw reaches the side she leans to
         const reach = side => side === 0 ? Math.abs(st.lean) < .45 : st.lean * side > .55;
         const sL = ((st.s % T.L) + T.L) % T.L, pL = ((ps % T.L) + T.L) % T.L, crossed = x => (pL <= x && sL > x) || (pL > sL && (x >= pL || x < sL));
         STAMPS.forEach((sp, j) => { if (st.got[j] || !crossed(sp.s)) return; K.sfx.play('expo/whoosh', { vol: .3, rate: R(.9, 1.15), pan: sp.side * -.5 }); if (reach(sp.side)) { st.got[j] = true; this.score += 250; st.label = sp.at; st.labT = 1.6; K.sfx.play('expo/stamp', { vol: .32, fb: () => { K.sfx.chord([72, 76, 79], .5, .04, 0, 'triangle', .01); K.sfx.pluck(84, .6, .05, .12, 'sine'); } }); K.burst(LW / 2, LH * .5, sp.col, 18, 120); }
-          else { st.label = 'Missed'; st.labT = 1; K.sfx.tone(300, .2, 'triangle', .04, 0, 200); } });
+          else { st.label = 'Missed'; st.labT = 1; K.sfx.play('shared/flex', { vol: .22, rate: .8, fb: () => K.sfx.tone(300, .2, 'triangle', .04, 0, 200) }); } });
         for (const tk of ticks) if (tk.on && crossed(tk.s) && reach(tk.side)) { tk.on = false; this.score += 10; K.sfx.play('shared/coin', { vol: .2, fb: () => K.sfx.coin(.025) }); }
         // the station: a lap; all seven stamps and it's home
-        if (Math.floor(st.s / T.L) > st.lap) { st.lap++; for (const tk of ticks) tk.on = true; if (st.got.every(x => x)) { st.phase = 'home'; st.pt = 0; this.overTitle = 'Terre des Hommes'; this.score += Math.round((TIME - st.time) * 10); K.sfx.chord([60, 64, 67, 72], 2, .04, 0, 'triangle', .02); }
-          else { st.label = 'Again'; st.labT = 1.6; K.sfx.tone(520, .2, 'triangle', .04); } }
+        if (Math.floor(st.s / T.L) > st.lap) { st.lap++; for (const tk of ticks) tk.on = true; if (st.got.every(x => x)) { st.phase = 'home'; st.pt = 0; this.overTitle = 'Terre des Hommes'; this.score += Math.round((TIME - st.time) * 10); K.sfx.chordR('vibes', [60, 64, 67, 72], { v: .04, fb: () => K.sfx.chord([60, 64, 67, 72], 2, .04, 0, 'triangle', .02) }); }
+          else { st.label = 'Again'; st.labT = 1.6; K.sfx.play('shared/wood', { vol: .2, fb: () => K.sfx.tone(520, .2, 'triangle', .04) }); } }
         if (st.time >= TIME) { st.phase = 'late'; st.pt = 0; this.overTitle = 'Too late'; } }
       else if (st.phase === 'home') { st.v = Math.max(0, st.v - dt * 9); st.s += st.v * dt; if ((st.fwT -= dt) < 0) { st.fwT = R(.25, .6); shell(); } if (st.pt > 9) { st.phase = 'over'; K.end(); } }
       else if (st.phase === 'late') { st.v = Math.max(5, st.v - dt * 6); st.s += st.v * dt; if ((st.fwT -= dt) < 0) { st.fwT = R(.3, .8); shell(); } if (st.pt > 6) { st.phase = 'over'; K.end(); } }

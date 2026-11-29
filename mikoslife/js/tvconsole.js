@@ -40,17 +40,20 @@ export function createConsole(canvas, audio, host = {}) {
       const t0 = a.currentTime + at, n = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(); n.buffer = nb; fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = .8;
       g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + d); n.connect(fl); fl.connect(g); g.connect(out); n.start(t0, Math.random()); n.stop(t0 + d + .03); } catch (e) { /* no audio */ } }
   let REC = null;/* (the synth, once it's made: the console's clicks are recordings when this copy has them, the blips otherwise) */
-  const rec = (n, v, fb) => { if (REC) REC.play(n, { vol: v, fb }); else fb(); };
+  const rec = (n, v, fb, o) => { if (REC) REC.play(n, Object.assign({ vol: v, fb }, o)); else fb(); };
+  /* the blips are real when this copy has them: a woodblock, a kalimba, a cajon, a glockenspiel, a coin in a cup, a punch, a Spitz, a flexatone, a stone in water,
+     a fishing reel, twigs, hand chimes, a marimba falling, a vibraphone for the boot (CC0, audio/tv/CREDITS.md) */
+  const notes = (i, ns, v, gap, fb) => { if (REC && REC.instReady(i)) ns.forEach((n, k) => REC.note(i, n, { v, at: k * gap })); else { if (REC) REC.preload([i]); fb(); } };
   const SFX = {
     move: () => rec('shared/ui_move', .3, () => tone(880, .03, 'triangle', .05)), ok: () => rec('shared/ui_ok', .3, () => { tone(660, .06, 'triangle', .07); tone(990, .1, 'triangle', .07, .06); }),
     back: () => rec('shared/ui_back', .3, () => tone(440, .07, 'triangle', .06, 0, 300)),
-    boot: () => { tone(784, .5, 'sine', .05, .55); tone(1175, .6, 'sine', .05, 1.0); tone(1568, .9, 'sine', .045, 1.45); },
-    jump: () => tone(420, .12, 'square', .04, 0, 760), jump2: () => tone(620, .12, 'square', .04, 0, 1100), land: () => hiss(.06, 500, .04),
-    bone: () => { tone(1320, .05, 'square', .04); tone(1760, .07, 'square', .04, .05); }, gold: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, .09, 'square', .05, i * .06)),
-    hit: () => { tone(200, .22, 'sawtooth', .07, 0, 70); hiss(.18, 900, .09); }, level: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .12, 'triangle', .07, i * .09)),
-    over: () => [523, 415, 349, 262, 196].forEach((f, i) => tone(f, i > 3 ? .4 : .14, 'triangle', .08, i * .14)), bark: () => { tone(330, .07, 'square', .08, 0, 180); tone(300, .09, 'square', .08, .1, 150); },
-    stun: () => tone(900, .2, 'triangle', .05, 0, 300), plop: () => { tone(300, .1, 'sine', .08, 0, 120); hiss(.12, 1400, .04); }, reel: () => tone(1500, .015, 'square', .02),
-    snap: () => { tone(900, .08, 'sawtooth', .07, 0, 200); hiss(.2, 2500, .08); }, heart: () => { tone(784, .1, 'triangle', .07); tone(1175, .16, 'triangle', .07, .1); },
+    boot: () => { if (REC && REC.instReady('vibes')) [67, 74, 79].forEach((n, i) => REC.note('vibes', n, { v: .045, at: .55 + i * .45 })); else { if (REC) REC.preload(['vibes', 'marimba', 'glock']); tone(784, .5, 'sine', .05, .55); tone(1175, .6, 'sine', .05, 1.0); tone(1568, .9, 'sine', .045, 1.45); } },
+    jump: () => rec('shared/wood', .22, () => tone(420, .12, 'square', .04, 0, 760), { rate: 1.2 }), jump2: () => rec('shared/kalimba_b4', .2, () => tone(620, .12, 'square', .04, 0, 1100)), land: () => rec('shared/cajon', .3, () => hiss(.06, 500, .04)),
+    bone: () => rec('shared/glock_g6', .14, () => { tone(1320, .05, 'square', .04); tone(1760, .07, 'square', .04, .05); }), gold: () => rec('shared/gold', .3, () => [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, .09, 'square', .05, i * .06))),
+    hit: () => rec('shared/punch', .35, () => { tone(200, .22, 'sawtooth', .07, 0, 70); hiss(.18, 900, .09); }), level: () => notes('glock', [72, 76, 79, 84], .06, .09, () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .12, 'triangle', .07, i * .09))),
+    over: () => notes('marimba', [72, 68, 65, 60, 55], .07, .14, () => [523, 415, 349, 262, 196].forEach((f, i) => tone(f, i > 3 ? .4 : .14, 'triangle', .08, i * .14))), bark: () => rec('shared/bark', .3, () => { tone(330, .07, 'square', .08, 0, 180); tone(300, .09, 'square', .08, .1, 150); }),
+    stun: () => rec('shared/flex', .3, () => tone(900, .2, 'triangle', .05, 0, 300)), plop: () => rec('shared/plop', .35, () => { tone(300, .1, 'sine', .08, 0, 120); hiss(.12, 1400, .04); }), reel: () => rec('shared/reel', .12, () => tone(1500, .015, 'square', .02), { rate: .9 + Math.random() * .2 }),
+    snap: () => rec('shared/snap', .3, () => { tone(900, .08, 'sawtooth', .07, 0, 200); hiss(.2, 2500, .08); }), heart: () => rec('shared/chime_e5', .22, () => { tone(784, .1, 'triangle', .07); tone(1175, .16, 'triangle', .07, .1); }),
   };
 
   // ---------------------------------------------------------------- juice: particles, floating numbers, shake (all pooled)
@@ -301,7 +304,7 @@ export function createConsole(canvas, audio, host = {}) {
   // ---------------------------------------------------------------- the catalogue: the 3D games (js/tv: their code loads the first time one is opened, the Mini among
   // them), the three above, the classics. host: what the console can reach outside itself (home.js: the TV's channels; the harness: no town)
   run.studio = 'moonbark'; alley.studio = 'miko8'; quay.studio = 'mikomori'; for (const e of [run, alley, quay]) e.look = 'flat2d';
-  const synth = createSynth(audio, cfg); REC = synth; synth.preload(['shared/ui_move', 'shared/ui_ok', 'shared/ui_back', 'shared/best']);
+  const synth = createSynth(audio, cfg); REC = synth; synth.preload(['shared/ui_move', 'shared/ui_ok', 'shared/ui_back', 'shared/best', 'vibes', 'shared/wood', 'shared/kalimba_b4', 'shared/cajon', 'shared/glock_g6', 'shared/gold', 'shared/punch', 'shared/bark', 'shared/flex', 'shared/plop', 'shared/reel', 'shared/snap', 'shared/chime_e5']);
   const KIT = { c, LW, LH, R, RI, clamp, lerp, hash, rect, disc, txt, serif, caps, glow, SFX, tone, hiss, spark, burst, drawParts, float, H, hx, hy, blink, miko, bone, heart, off, hud, banner, hs, cfg,
     GOLD, CREAM, MUTED, FAINT, INK, sfx: synth, get t() { return t; }, get shake() { return shake; }, set shake(v) { shake = v; }, end: () => end(), get dt() { return lastDt; }, get hd() { return SC > 2.6; }, get SC() { return SC; } };
   const LIST = [...catalog(KIT, 'ps1'), run, alley, quay, ...catalog(KIT, 'classic')].filter(e => !(e.town && host.noTown)), BYID = {}; for (const e of LIST) BYID[e.id] = e;
@@ -466,7 +469,7 @@ export function createConsole(canvas, audio, host = {}) {
     else if (zone === 1) { if (LFT) sel[ti] = Math.max(0, sel[ti] - 1); else if (RGT) sel[ti] = Math.min(n - 1, sel[ti] + 1); else if (UP) zone = 0; else if (DN) { zone = 2; pi = 0; } else if (isGo(code)) launch(L[sel[ti]]); else if (code === 'Backspace') { state = 'standby'; SFX.back(); return; } }
     else { const two = !L[sel[ti]].set && !L[sel[ti]].media; if (LFT) pi = 0; else if (RGT && two) pi = 1; else if (UP || code === 'Backspace') zone = 1; else if (isGo(code)) { if (pi === 1 && two) { more = true; SFX.ok(); } else launch(L[sel[ti]]); } }
     if (ti !== t0) { scroll = 0; pos[ti] = sel[ti]; }
-    if (ti !== t0 || sel[ti] !== s0 || zone !== z0 || pi !== p0) SFX.move(); }
+    if (ti !== t0 || sel[ti] !== s0 || zone !== z0 || pi !== p0) { SFX.move(); const f = items(ti)[sel[ti]]; if (f && f.studio && STUDIOS[f.studio]) synth.stingLoad(STUDIOS[f.studio].sting); } }/* (the focused game's studio instrument decoded before its intro) */
 
   return {
     names: LIST.map(e => e.name), ids: LIST.map(e => e.id), list: LIST, kit: KIT,

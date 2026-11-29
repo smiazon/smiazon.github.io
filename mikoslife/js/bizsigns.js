@@ -48,7 +48,7 @@ const FT={
 };
 let cssState=0;const FSTATE=new Map();/* the stylesheet: 0 not asked, 1 loading, 2 in (or given up on); a font id: 1 asked, 2 ready (or given up on: the fallback is drawn) */
 function fontReady(id){const f=FT[id]||FT.sans;
-  if(cssState<2){if(!cssState){cssState=1;const done=()=>{cssState=2;};try{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+GF+'&display=block';l.onload=done;l.onerror=done;document.head.appendChild(l);}catch(e){done();}setTimeout(done,6000);}return false;}
+  if(cssState<2){if(!cssState){cssState=1;const done=()=>{cssState=2;};try{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+GF.split('|').join('&family=')+'&display=block';/* (css2 takes one family= per font: the old '|' list was refused, 400) */l.onload=done;l.onerror=done;document.head.appendChild(l);}catch(e){done();}setTimeout(done,6000);}return false;}
   const s=FSTATE.get(id);if(s===2)return true;
   if(!s){FSTATE.set(id,1);const css=f[0].replace('%','40'),ok=()=>FSTATE.set(id,2);document.fonts.load(css).then(ok,ok);setTimeout(ok,6000);}
   return false;}

@@ -92,18 +92,20 @@ export function bells(K) { const { c, LW, LH, clamp, lerp, glow, disc, SFX, burs
   const BELL0 = 75;
   function bell(m, v = .05, at = 0) { K.sfx.play(v < .02 ? 'bells/bell_hi' : m % 2 ? 'bells/bell_2' : 'bells/bell_1', { vol: v * 8, rate: Math.pow(2, (m - BELL0) / 12), at, fb: () => partials(m, v, at) }); }
   function partials(m, v, at) { const f = K.sfx.hz(m); for (const [p, a, d] of [[.5, .5, 2.4], [1, 1, 1.8], [1.2, .45, 1.2], [1.5, .3, 1], [2, .55, .9], [2.74, .2, .5], [4.1, .1, .3]]) K.sfx.tone(f * p, d, 'sine', v * a, at, 0, .003); }
-  function organ(ch, d) { for (const n of ch.slice(1)) { K.sfx.tone(K.sfx.hz(n), d, 'triangle', .012, 0, 0, .3); K.sfx.tone(K.sfx.hz(n) * 2.002, d, 'sine', .005, 0, 0, .3); } K.sfx.tone(K.sfx.hz(ch[0]), d, 'sine', .03, 0, 0, .2); }
+  /* the chords on a real pipe organ (VCSL, CC0) once it's decoded, the notes held d s */
+  function organ(ch, d) { if (K.sfx.instReady('organ')) { for (const n of ch) { const h = K.sfx.note('organ', n, { v: n === ch[0] ? .025 : .012 }); if (h && d < 2.6) setTimeout(() => h.stop(.3), d * 1000); } return; }
+    for (const n of ch.slice(1)) { K.sfx.tone(K.sfx.hz(n), d, 'triangle', .012, 0, 0, .3); K.sfx.tone(K.sfx.hz(n) * 2.002, d, 'sine', .005, 0, 0, .3); } K.sfx.tone(K.sfx.hz(ch[0]), d, 'sine', .03, 0, 0, .2); }
 
   // ---------------------------------------------------------------- the run: 'lead' (count-in), 'song', 'port' (the ship docks, a model is hung), 'out' (the end)
   function startSong(i) { K.sfx.music.stop(2.2); si = i; const s = SONGS[i]; for (const n of NOTES[i]) n.j = 0; st = -4 * 60 / s.bpm - .3; fog = i ? .55 : .5; mode = 'song'; modeT = 0; lastBeat = -99; ban = 2.6; horn = 3; }
   function judge(n, d) { const a = Math.abs(d); n.j = a < .06 ? 1 : 2; if (n.j === 1) { nP++; score += 100 + combo * 2; fog -= .04; } else { nG++; score += 50 + combo; fog -= .022; } combo++; maxc = Math.max(maxc, combo); fog = Math.max(0, fog);
     jud = n.j === 1 ? 'Perfect' : d < 0 ? 'Early' : 'Late'; judT = .5; judL = n.l; }
-  function miss(n) { n.j = 3; nM++; combo = 0; fog = Math.min(1, fog + .07); jud = 'Miss'; judT = .5; judL = n.l; K.sfx.noise(.1, 380, .03, 0, 'lowpass'); }
+  function miss(n) { n.j = 3; nM++; combo = 0; fog = Math.min(1, fog + .07); jud = 'Miss'; judT = .5; judL = n.l; K.sfx.play('shared/bdrum', { vol: .22, rate: 1.2, fb: () => K.sfx.noise(.1, 380, .03, 0, 'lowpass') }); }
   function ringFx(l, col) { SV[l] += (l % 2 ? -1 : 1) * 2.6; FLASH[l] = .25; for (const r of RING) if (r.l <= 0) { r.l = 1; r.x = LANES[l]; r.y = HIT + 14; r.col = col; break; } }
   function grade() { const a = nT ? (nP + nG * .6) / nT : 0; return a >= .95 ? 'S' : a >= .85 ? 'A' : a >= .7 ? 'B' : a >= .5 ? 'C' : 'D'; }
   const g = { overTitle: '', get score() { return score; },
     init() { if (!bg || q !== Math.min(3, Math.max(2, K.SC))) build(); if (!NOTES) chart(); score = 0; combo = 0; maxc = 0; nP = nG = nM = 0; nT = 0; for (const L of NOTES) nT += L.length; saved = 0; jud = ''; judT = 0; lore = ''; endWin = false;
-      for (const r of RING) r.l = 0; for (let i = 0; i < 4; i++) SW[i] = SV[i] = FLASH[i] = 0; K.sfx.preload(['bells/bell_1', 'bells/bell_2', 'bells/bell_hi', 'traite/river']); startSong(0); K.sfx.loop('traite/river', { id: 'sea', vol: .16, xf: 3, fb: { noise: true, filter: 380, vol: .018 } }); },
+      for (const r of RING) r.l = 0; for (let i = 0; i < 4; i++) SW[i] = SV[i] = FLASH[i] = 0; K.sfx.preload(['bells/bell_1', 'bells/bell_2', 'bells/bell_hi', 'traite/river', 'organ', 'bells/tick', 'bells/foghorn', 'shared/bdrum']); startSong(0); K.sfx.loop('traite/river', { id: 'sea', vol: .16, xf: 3, fb: { noise: true, filter: 380, vol: .018 } }); },
     exit() { K.sfx.loop('sea', null); K.sfx.music.stop(); free(); },
     press(k) { const l = k === 'KeyD' || k === 'ArrowLeft' ? 0 : k === 'KeyF' || k === 'ArrowDown' ? 1 : k === 'KeyJ' || k === 'ArrowUp' ? 2 : k === 'KeyK' || k === 'ArrowRight' ? 3 : -1; if (l < 0 || mode === 'out') return;
       const s = SONGS[si]; bell(s.bells[l], .045); ringFx(l, COLS[l]); if (mode !== 'song') return;
@@ -114,10 +116,10 @@ export function bells(K) { const { c, LW, LH, clamp, lerp, glow, disc, SFX, burs
       for (const b of GULL) { b.x += b.v * dt; b.p += dt * 5; if (b.x > LW + 20) { b.x = -20; b.y = 20 + Math.random() * 50; } }
       const s = SONGS[si];
       if (mode === 'song') { st += dt; const beat = Math.floor(st / (60 / s.bpm));
-        if (beat !== lastBeat) { lastBeat = beat; if (beat < 0) K.sfx.tone(1800, .03, 'triangle', .02); else if (st < s.len - 1) { if (beat % 4 === 0) { const ch = s.chords[(beat / 4 | 0) % s.chords.length]; organ(ch, 4 * 60 / s.bpm); bell(ch[0] + 12, .012); } } }
+        if (beat !== lastBeat) { lastBeat = beat; if (beat < 0) K.sfx.play('bells/tick', { vol: .18, fb: () => K.sfx.tone(1800, .03, 'triangle', .02) }); else if (st < s.len - 1) { if (beat % 4 === 0) { const ch = s.chords[(beat / 4 | 0) % s.chords.length]; organ(ch, 4 * 60 / s.bpm); bell(ch[0] + 12, .012); } } }
         for (const n of NOTES[si]) { if (n.j) continue; if (st - n.t > .16) miss(n); else break; }
-        if (fog >= 1) { mode = 'out'; modeT = 0; endWin = false; lore = LOSE_LORE[(Math.random() * LOSE_LORE.length) | 0]; K.sfx.tone(73, 2.4, 'sawtooth', .03, 0, 70, .3); K.sfx.tone(110, 2.4, 'sawtooth', .015, 0, 104, .3); g._t = 'Lost in the fog'; }
-        if ((horn -= dt) < 0) { horn = 9 + Math.random() * 6; if (fog > .45) { K.sfx.tone(82, 1.6, 'sawtooth', .012 * fog, 0, 80, .25); K.sfx.tone(123, 1.6, 'sawtooth', .006 * fog, 0, 120, .25); } }
+        if (fog >= 1) { mode = 'out'; modeT = 0; endWin = false; lore = LOSE_LORE[(Math.random() * LOSE_LORE.length) | 0]; K.sfx.play('bells/foghorn', { vol: .4, rate: .9, fb: () => { K.sfx.tone(73, 2.4, 'sawtooth', .03, 0, 70, .3); K.sfx.tone(110, 2.4, 'sawtooth', .015, 0, 104, .3); } }); g._t = 'Lost in the fog'; }
+        if ((horn -= dt) < 0) { horn = 9 + Math.random() * 6; if (fog > .45) K.sfx.play('bells/foghorn', { vol: .3 * fog, pan: Math.random() - .5, fb: () => { K.sfx.tone(82, 1.6, 'sawtooth', .012 * fog, 0, 80, .25); K.sfx.tone(123, 1.6, 'sawtooth', .006 * fog, 0, 120, .25); } }); }/* (a real diaphone foghorn: East Brother Island, Elwood P. Dowd, CC0) */
         if (st > s.len + .8) { mode = 'port'; modeT = 0; saved++; score += Math.round((1 - fog) * 500); SFX.level(); lore = si < 2 ? LORE[si] : WIN_LORE[(Math.random() * WIN_LORE.length) | 0]; [0, 1, 2, 3, 2, 3].forEach((l, i) => bell(s.bells[l], .03, i * .18)); } }
       else if (mode === 'port') { fog = Math.max(0, fog - dt * .3); if (modeT > .3) K.sfx.music.play('bells/bed', { vol: .4 });/* (a calm bed while the ship docks, fading out over the next count-in: never under a chart) */ if (modeT > 4.2) { if (si < 2) startSong(si + 1); else { mode = 'out'; modeT = 0; endWin = true; g._t = 'Grade ' + grade(); } } }
       else if (mode === 'out') { if (modeT > (endWin ? 1.2 : 2.6)) { this.overTitle = g._t; K.sfx.loop('sea', null); K.end(); } } },

@@ -33,6 +33,8 @@ export function initAudio(){
   setInterval(ambientOneShots,1500);// no music: just the city at night
   /* the rain: a real street recording when there is one (audio/loops/rain.mp3), the synth hiss otherwise */
   if(hasMedia('audio/loops/rain.mp3')){const el=new Audio('audio/loops/rain.mp3');el.loop=true;el.preload='none';const g=ctx.createGain();g.gain.value=0;ctx.createMediaElementSource(el).connect(g);g.connect(AU.amb);AU.rainRec={el,g,ok:true,quiet:0};el.addEventListener('error',()=>{AU.rainRec.ok=false;});}
+  /* the wind: a recording of wind in trees (audio/free/ambience/wind.m4a, CC0) in place of the band of noise, the same way */
+  if(hasMedia('audio/free/ambience/wind.m4a')){const el=new Audio('audio/free/ambience/wind.m4a');el.loop=true;el.preload='none';const g=ctx.createGain();g.gain.value=0;ctx.createMediaElementSource(el).connect(g);g.connect(AU.amb);AU.windRec={el,g,ok:true,quiet:0};el.addEventListener('error',()=>{AU.windRec.ok=false;});}
   loadSfxFiles();
 }
 
@@ -88,24 +90,39 @@ function djembe(t,v){const o=AU.ctx.createOscillator();const f=pick([90,110,180,
 // --------------------------------------------------------------- your own recordings
 // Drop audio/oneshots/<name>.mp3 (or .wav/.ogg/.m4a) and it replaces the built-in synth sound of the same name.
 // Several takes play at random: step_1.mp3, step_2.mp3 ... (see sfx.html for every name)
-export const SFX_FILES={};const SFX_BUF={};const SFX_PEND={};const SFX_EXT=/\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
+// audio/free/sfx holds the free recordings that ship with the game (CC0 / CC BY, credits in audio/free/CREDITS.md): the same, by name; where the
+// owner has their own takes of a name those win, except the few old made-in-code takes (MADE), which the free ones replace.
+export const SFX_FILES={};const SFX_BUF={};const SFX_PEND={};const SFX_EXT=/\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;AU.sfxBuf=SFX_BUF;/* (for tests: what is decoded) */
 /* the list comes from data/media.json (media.js): no directory listing, so it works on any static host. Each sound is fetched and
    decoded the first time it plays (decoded, the ~100 takes were ~97 MB held from the start); Miko's own sounds are warmed at once.
    On low quality: at most three takes a sound, kept mono. */
 const SFX_WARM=['bark','sniff','step','jump'];
 /* the chatter takes with children's voices (the highest pitched, the 'mama' one among them): set apart under their own name and never played */
-const KIDS=/^chatter_[12]\./i;
+const KIDS=/^chatter_[12]\./i,MADE=/^(drip|clack|scan|crunch)_\d+\.ogg$/i,FREE='audio/free/sfx/';
 let sfxLists=0;
 export async function loadSfxFiles(){if(!AU.ctx)return;if(sfxLists++)await refreshMedia();/* (again: the sound board saved new takes) */const files=listMedia('audio/oneshots').filter(f=>SFX_EXT.test(f));
   for(const k in SFX_FILES)delete SFX_FILES[k];for(const k in SFX_BUF)delete SFX_BUF[k];for(const k in SFX_PEND)delete SFX_PEND[k];
-  for(const f of files){const name=f.replace(SFX_EXT,'').toLowerCase().replace(/[_-]\d+$/,'');const name2=name==='ship_horn'?'shiphorn':KIDS.test(f)?'kids':name;(SFX_FILES[name2]=SFX_FILES[name2]||[]).push(f);}
+  const nm=f=>f.replace(SFX_EXT,'').toLowerCase().replace(/[_-]\d+$/,''),own={};
+  for(const f of files){const name=nm(f);const name2=name==='ship_horn'?'shiphorn':KIDS.test(f)?'kids':name;(SFX_FILES[name2]=SFX_FILES[name2]||[]).push('audio/oneshots/'+encodeURIComponent(f));if(!MADE.test(f))own[name2]=1;}
+  const free={};for(const f of listMedia(FREE).filter(f=>SFX_EXT.test(f)))(free[nm(f)]=free[nm(f)]||[]).push(FREE+encodeURIComponent(f));
+  for(const k in free)if(!own[k])SFX_FILES[k]=free[k];
+  for(const f of listMedia('audio/tv/shared'))if(/^kit_\w+\.m4a$/.test(f)&&!SFX_FILES[nm(f)])SFX_FILES[nm(f)]=['audio/tv/shared/'+f];/* (the flat's drum kit: the Fanal's kit samples, Virtuosity Drums, CC0) */
+  if(!own.crunch&&!free.crunch&&hasMedia('audio/tv/shared/snow_1.m4a'))SFX_FILES.crunch=[1,2,3,4].map(i=>'audio/tv/shared/snow_'+i+'.m4a').filter(hasMedia);/* (a paw in the snow: the Fanal's snow steps, Corsica_S, CC0) */
   if(Q.low)for(const k in SFX_FILES)SFX_FILES[k]=SFX_FILES[k].slice(0,3);
   if(files.length)console.info('[sfx] your recordings:',Object.keys(SFX_FILES).join(', '));
   for(const k of SFX_WARM)if(SFX_FILES[k])sfxLoad(k);return SFX_FILES;}
 function toMono(b){if(b.numberOfChannels<2)return b;const m=AU.ctx.createBuffer(1,b.length,b.sampleRate),o=m.getChannelData(0),n=b.numberOfChannels;for(let c=0;c<n;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)o[i]+=d[i]/n;}return m;}
 function sfxLoad(type){if(SFX_PEND[type])return SFX_PEND[type];const L=SFX_FILES[type]||[];
-  return SFX_PEND[type]=Promise.all(L.map(async f=>{try{const r=await fetch('audio/oneshots/'+encodeURIComponent(f));if(!r.ok)return null;let b=await AU.ctx.decodeAudioData(await r.arrayBuffer());if(Q.low)b=toMono(b);return b;}catch(e){console.info('[sfx] could not decode',f);return null;}}))
+  return SFX_PEND[type]=Promise.all(L.map(async f=>{try{const r=await fetch(f);if(!r.ok)return null;let b=await AU.ctx.decodeAudioData(await r.arrayBuffer());if(Q.low)b=toMono(b);return b;}catch(e){console.info('[sfx] could not decode',f);return null;}}))
     .then(B=>{B=B.filter(Boolean);if(B.length)SFX_BUF[type]=B;else delete SFX_FILES[type];return B.length;});}
+/* for the modules with sounds of their own (the flat, the radio, the pig, the festival...): a take of a recording, decoded, or null (and it starts
+   loading, so the next time it's there); the caller makes its synth sound instead when null */
+export function recBuf(type){if(AU.synthOnly||!AU.ctx||!SFX_FILES[type])return null;if(!SFX_BUF[type]){sfxLoad(type);return null;}return bag(type);}
+/* ...or played straight into the sfx bus (vol, rate, at: seconds from now, wet: to the reverb, dest): true when it played */
+export function recPlay(type,o={}){if(!AU.synthOnly&&AU.ctx&&SFX_FILES[type]&&!SFX_BUF[type]){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&performance.now()-t1<600)recPlay(type,o);});return true;}/* (first time: as sfx()) */
+  const b=recBuf(type);if(!b||!AU.on)return !!b;const c=AU.ctx,t=c.currentTime+(o.at||0),s=c.createBufferSource(),g=c.createGain();s.buffer=b;s.playbackRate.value=(o.rate||1)*(1+(Math.random()*2-1)*(o.vary??0.03));g.gain.value=(o.vol??1)*AU.vol.sfx;
+  s.connect(g);g.connect(o.dest||AU.sfx);if(o.wet&&AU.rev){const w=c.createGain();w.gain.value=o.wet;g.connect(w);w.connect(AU.rev);}s.start(t);return true;}
+try{window.__mikoRec=recPlay;}catch(e){}/* (wallmap.js has no import of this module) */
 
 /* a quiet moment (paying respect, looking closely at a painting): the world's sound goes muffled and low, like music through a club-bathroom wall, then opens back up */
 export function muffle(on){const c=AU.ctx;if(!c||!AU.lp||!AU.master)return;const t=c.currentTime;AU.lp.frequency.cancelScheduledValues(t);AU.lp.frequency.setValueAtTime(AU.lp.frequency.value,t);AU.lp.frequency.setTargetAtTime(on?480:20000,t,on?0.45:0.35);
@@ -115,19 +132,20 @@ let playerPos={x:0,z:0};
 export function setListener(p){playerPos=p;AU.listener=p;}
 /* the real recordings (audio/oneshots, cut from field recordings) arrive normalised: each one's level in the mix, how much its pitch wanders
    from take to take (so a bark is never the same bark twice), and how much of it goes to the reverb (far things are wetter) */
-const FILE_GAIN={bark:0.42,sniff:0.22,pant:0.2,gull:0.14,flap:0.26,coo:0.14,bell:0.4,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.24,meow:0.22,fwboom:0.7,trainhorn:0.4,shiphorn:0.42,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22};
-const FILE_RATE={chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01};
-const FILE_WET={chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12};
+const FILE_GAIN={bark:0.42,sniff:0.22,pant:0.2,gull:0.14,flap:0.26,coo:0.14,bell:0.4,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.24,meow:0.22,fwboom:0.7,trainhorn:0.4,shiphorn:0.42,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22,
+  /* the free ones (audio/free/sfx), near the synth's own level */splash:0.5,step_soil:0.5,crunch:0.8,discover:0.16,unlock:0.15,stamp:0.35,arrive:0.1,clink:0.08,wish:0.14,mr73:0.3,scan:0.8,squeak:0.1,chitter:0.12,siren:0.06,crackle:0.12,chimes:0.08,rustle:0.08,buzz:0.035,boat:0.12,clack:0.8,thunder:0.45};
+const FILE_RATE={chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01,splash:0.08,step_soil:0.06,crunch:0.06,clink:0.08,squeak:0.06,chitter:0.06,crackle:0.05,rustle:0.06,boat:0.04,clack:0.05,thunder:0.1,drip:0.1,discover:0,unlock:0,arrive:0,wish:0,mr73:0};
+const FILE_WET={chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12,discover:0.3,unlock:0.3,arrive:0.3,wish:0.35,clink:0.2,chimes:0.3,siren:0.3,boat:0.2,thunder:0.3,mr73:0.1};
 /* some sounds are rare by nature: a tourist's shutter at most every ~15 s however many cameras are about, a car horn every ~8 s */
 const COOL={kids:75,shutter:15,horn:8,carpass:5,meow:20,owl:12},NEXT={};
 /* takes come out of a shuffled bag: every recording plays once before any plays again, and never the same one twice running */
 const BAGS={};function bag(type){const L=SFX_BUF[type];if(L.length<2)return L[0];let b=BAGS[type];if(!b||!b.q.length){const q=L.map((_,i)=>i);for(let i=q.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[q[i],q[j]]=[q[j],q[i]];}if(b&&q[q.length-1]===b.last)[q[0],q[q.length-1]]=[q[q.length-1],q[0]];b=BAGS[type]={q,last:-1};}const i=b.q.pop();b.last=i;return L[i];}
-const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer','pant']),BUSY={};/* (long takes never pile on top of themselves) */
+const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer','pant','siren','boat','chimes']),BUSY={};/* (long takes never pile on top of themselves) */
 // quieted at the user's request: Miko's paw steps (and their snow / puddle versions) and the rain
 const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
 export function sfx(type,x,z,extra){
   const ctx=AU.ctx;if(!ctx||!AU.on)return;
-  if(SFX_FILES[type]&&!SFX_BUF[type]&&!AU.synthOnly){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&performance.now()-t1<600)sfx(type,x,z,extra);});return;}/* (first time: fetched and decoded, then played if that took under 0.6 s) */
+  if(SFX_FILES[type]&&!SFX_BUF[type]&&!AU.synthOnly){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&(type==='thunder'||performance.now()-t1<600))sfx(type,x,z,extra);});return;}/* (first time: fetched and decoded, then played if that took under 0.6 s; thunder may come late) */
   if(AU.indoor&&x!==undefined&&Math.hypot(x-playerPos.x,z-playerPos.z)>4)return;/* in the flat: nothing from outside (Miko's own sounds still play) */
   const t0=ctx.currentTime;let vol=1,pan=0;
   if(x!==undefined){const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);const range=type==='trainhorn'?240:type==='clack'?120:type==='jet'?700:type==='gull'||type==='horn'?60:type==='bell'?(extra&&extra.range)||260:26;vol=clamp(1-d/range,0,1);if(extra&&extra.range)vol=Math.min(1,Math.pow(vol,1.7)*1.4);/* (the hour from the basilica: heard far, much softer far off) */if(vol<=0)return;const fwd=new V3();camera.getWorldDirection(fwd);pan=clamp((dx*-fwd.z+dz*fwd.x)/(d+0.1),-1,1)*0.8;}
@@ -136,9 +154,9 @@ export function sfx(type,x,z,extra){
   const nz=(dur,ft,f,v,q=1,delay=0)=>{const s=ctx.createBufferSource();s.buffer=AU.noise;const fl=ctx.createBiquadFilter();fl.type=ft;fl.frequency.value=f;fl.Q.value=q;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+delay);g.gain.exponentialRampToValueAtTime(v,t0+delay+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);s.connect(fl);fl.connect(g);g.connect(out);s.start(t0+delay,Math.random()*2);s.stop(t0+delay+dur+0.05);};
   const pawRec=(ft,f,rate,g,gain=0)=>{const L=!AU.synthOnly&&SFX_BUF.step;if(!L){nz(0.035,'highpass',rnd(1800,3000),0.3*g);return;}const s=ctx.createBufferSource();s.buffer=bag('step');s.playbackRate.value=rate*(1+(Math.random()*2-1)*0.04);
     const fl=ctx.createBiquadFilter();fl.type=ft;fl.frequency.value=f;fl.gain.value=gain;const gg=ctx.createGain();gg.gain.value=g;s.connect(fl);fl.connect(gg);gg.connect(out);s.start(t0);};
-  if(type==='thunder'){const k=extra||1;nz(2.6,'lowpass',150,0.8*k,0.7,0);nz(1.4,'lowpass',380,0.35*k,0.8,0.04);nz(3.6,'lowpass',85,0.65*k,0.5,0.35);nz(2.2,'lowpass',120,0.4*k,0.6,1.2);return;}/* a storm's thunder: low rolls of noise, a crack in front */
+  if(type==='thunder'&&!(SFX_BUF.thunder&&!AU.synthOnly)){const k=extra||1;nz(2.6,'lowpass',150,0.8*k,0.7,0);nz(1.4,'lowpass',380,0.35*k,0.8,0.04);nz(3.6,'lowpass',85,0.65*k,0.5,0.35);nz(2.2,'lowpass',120,0.4*k,0.6,1.2);return;}/* a storm's thunder: low rolls of noise, a crack in front */
   if(SFX_BUF[type]&&!AU.synthOnly){if(BUSY[type]>t0)return;if(COOL[type]){if((NEXT[type]||0)>t0)return;NEXT[type]=t0+COOL[type]*(0.7+Math.random()*0.6);}const s=ctx.createBufferSource();s.buffer=bag(type);const r=FILE_RATE[type]||0.02;s.playbackRate.value=1+(Math.random()*2-1)*r;
-    out.gain.value*=FILE_GAIN[type]??1;if(type==='fwboom')out.gain.value*=clamp(1.3-(extra||1500)/3200,0.25,1);if(FILE_WET[type]){const w=ctx.createGain();w.gain.value=FILE_WET[type];out.connect(w);w.connect(AU.rev);}
+    out.gain.value*=FILE_GAIN[type]??1;if(type==='fwboom')out.gain.value*=clamp(1.3-(extra||1500)/3200,0.25,1);if(type==='thunder')out.gain.value*=extra||1;/* (a far bolt: softer, as the synth) */if(FILE_WET[type]){const w=ctx.createGain();w.gain.value=FILE_WET[type];out.connect(w);w.connect(AU.rev);}
     if(ONE_AT_A_TIME.has(type))BUSY[type]=t0+s.buffer.duration/s.playbackRate.value;s.connect(out);s.start();return;}
   switch(type){
     case 'bark':{out.connect(AU.rev);const n=Math.random()<0.5?2:1;for(let i=0;i<n;i++){const dl=i*0.17,f=rnd(820,980);osc('sawtooth',f,f*0.55,0.13,0.18,dl);osc('triangle',f*1.5,f*0.8,0.1,0.12,dl);nz(0.06,'bandpass',1800,0.25,2,dl);}break;}
@@ -240,7 +258,8 @@ function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone;
 export function updateAudioMix(dt){
   if(!AU.ctx)return;const L=AU.L,k=Math.min(1,dt*1.5),set=(g,v)=>{g.gain.value+=(v-g.gain.value)*k;};
   const a=AU.vol.amb,RR=AU.rainRec,rec=RR&&RR.ok;set(L.rain,rec?0:0.05*AU.rainAmt*a);
-  if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){RR.el.play().then(()=>{if(isFinite(RR.el.duration))RR.el.currentTime=Math.random()*(RR.el.duration-20);}).catch(()=>{});}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}set(L.hum,0.22*a);set(L.water,AU.water*0.6*a);set(L.traffic,AU.traffic*0.5*a);set(L.wind,AU.wind*0.12*a);set(L.crickets,AU.crickets*0.5*a);set(L.crowd,AU.crowd*0.18*a);set(L.highway,AU.highway*0.25*a);
+  if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){RR.el.play().then(()=>{if(isFinite(RR.el.duration))RR.el.currentTime=Math.random()*(RR.el.duration-20);}).catch(()=>{});}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}const WR=AU.windRec,wrec=WR&&WR.ok;if(wrec){const v=AU.on?Math.min(1,AU.wind||0)*0.55*a:0;set(WR.g,v);if(v>0.005){WR.quiet=0;if(WR.el.paused){WR.el.play().then(()=>{if(isFinite(WR.el.duration))WR.el.currentTime=Math.random()*Math.max(0,WR.el.duration-10);}).catch(()=>{});}}else if((WR.quiet+=dt)>6&&!WR.el.paused)WR.el.pause();}
+  set(L.hum,AU.bedRec&&AU.bedRec.city?0:0.22*a);/* (the hum gives way to a recorded city bed) */set(L.water,AU.water*0.6*a);set(L.traffic,AU.traffic*0.5*a);set(L.wind,wrec?0:AU.wind*0.12*a);set(L.crickets,AU.crickets*0.5*a);set(L.crowd,AU.crowd*0.18*a);set(L.highway,AU.highway*0.25*a);
   const mus=AU.vol.music,ok=AU.indoor?0:1;set(AU.outside,ok);set(AU.music,mus);set(AU.jz,(AU.jazzZone+AU.jazzBoost)*0.8*ok);set(AU.clubG,AU.club*ok);set(AU.drumG,AU.drums*0.8*ok);
 }
 
@@ -250,5 +269,7 @@ let TR=null;export function trainRumble(v,pan){const ctx=AU.ctx;if(!ctx)return;i
     const src2=ctx.createBufferSource();src2.buffer=AU.noise;src2.loop=true;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=700;bp.Q.value=0.6;const g2=ctx.createGain();g2.gain.value=0.12;
     const eng=ctx.createOscillator();eng.type='sawtooth';eng.frequency.value=38;const eg=ctx.createGain();eg.gain.value=0.25;const el=ctx.createBiquadFilter();el.type='lowpass';el.frequency.value=160;
     const g=ctx.createGain();g.gain.value=0;const pn=ctx.createStereoPanner();src.connect(lp);lp.connect(g);src2.connect(bp);bp.connect(g2);g2.connect(g);eng.connect(el);el.connect(eg);eg.connect(g);g.connect(pn);pn.connect(AU.sfx);
-    src.start();src2.start();eng.start();TR={g,pn,eng};}
-  const t=ctx.currentTime;TR.g.gain.setTargetAtTime(AU.on&&!AU.indoor?v*0.9:0,t,0.15);TR.pn.pan.setTargetAtTime(pan,t,0.15);TR.eng.frequency.setTargetAtTime(34+v*10,t,0.3);}
+    src.start();src2.start();eng.start();TR={g,pn,eng,syn:[src,src2,eng]};}
+  /* a recording of an old rubber-tyred métro, inside (audio/free/sfx/rumble, CC0) takes over from the synth once it's decoded */
+  if(TR.syn&&v>0.001){const b=recBuf('rumble');if(b){const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=Math.min(b.duration,20);/* (cut to loop at 20 s: the AAC pad after it is skipped) */const rg=ctx.createGain();rg.gain.value=0.5;s.connect(rg);rg.connect(TR.g);s.start(0,Math.random()*b.duration);for(const x of TR.syn)try{x.stop();}catch(e){}TR.syn=null;TR.rec=s;}}
+  const t=ctx.currentTime;TR.g.gain.setTargetAtTime(AU.on&&!AU.indoor?v*0.9:0,t,0.15);TR.pn.pan.setTargetAtTime(pan,t,0.15);if(TR.rec)TR.rec.playbackRate.setTargetAtTime(0.85+v*0.25,t,0.3);else TR.eng.frequency.setTargetAtTime(34+v*10,t,0.3);}

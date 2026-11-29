@@ -404,15 +404,15 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
     P.x = clamp(P.x, st.f === 3 && Math.abs(P.z) < 1.2 ? .1 : .4, RX - .4); P.z = clamp(P.z, -RZ + .45, RZ - .45); }
   function nearCover() { for (const b of B.floors[st.f].OB) if (b.cover && b.h > .5 && P.x > b.x0 - .9 && P.x < b.x1 + .9 && P.z > b.z0 - .9 && P.z < b.z1 + .9) return true; return false; }
   // the recordings (CC0, audio/tv/silo and shared): the bins' air, the horror bed, her breath, a heart, doors, metal steps, creaks and thuds
-  const REC = ['silo/drone', 'silo/breath', 'silo/heart_slow', 'silo/heart_fast', 'silo/stinger', 'silo/door_open', 'silo/door_close', 'silo/step', 'silo/creak', 'silo/thud', 'shared/switch', 'shared/wind'];
+  const REC = ['silo/drone', 'silo/breath', 'silo/heart_slow', 'silo/heart_fast', 'silo/stinger', 'silo/door_open', 'silo/door_close', 'silo/step', 'silo/creak', 'silo/thud', 'shared/switch', 'shared/wind', 'silo/blower', 'silo/match', 'silo/whisper', 'silo/whoosh', 'silo/bowed', 'silo/glass', 'shared/chime_d5'];/* (and the real hum, match, whispers, chime, glass, bowed cymbal: BigSoundBank, VCSL, CC0) */
   const quiet = () => { X.music.stop(); X.loop('silo/drone', null); X.loop('silo/breath', null); };
-  function lose(self) { if (st.ph !== 'play') return; st.ph = 'lose'; st.pt = 0; self.overTitle = 'Caught'; X.play('silo/stinger', { vol: 1, rate: .85, fb: () => { X.noise(2.4, 2400, .1, 0, 'bandpass', .5, 300); X.tone(220, 2.4, 'sine', .06, 0, 40); } }); quiet(); X.drone('silo_wind', null); X.drone('silo_hum', null); X.drone('silo_her', null); }
-  function win(self) { st.ph = 'win'; st.pt = 0; self.overTitle = 'Outside'; const bonus = 1000 + Math.max(0, 600 - Math.round(st.t)) * 2; self.score += bonus; X.play('silo/door_open', { vol: .7, rate: .7, fb: () => { X.noise(1.2, 500, .08, 0, 'lowpass'); X.kick(0, .2); } }); quiet(); X.drone('silo_hum', null); X.drone('silo_her', null); X.loop('shared/wind', { vol: .45, xf: 1.2, fb: { noise: true, filter: 900, vol: .03 } }); }
+  function lose(self) { if (st.ph !== 'play') return; st.ph = 'lose'; st.pt = 0; self.overTitle = 'Caught'; X.play('silo/stinger', { vol: 1, rate: .85, fb: () => { X.noise(2.4, 2400, .1, 0, 'bandpass', .5, 300); X.tone(220, 2.4, 'sine', .06, 0, 40); } }); quiet(); X.drone('silo_wind', null); X.loop('silo_hum', null); X.drone('silo_her', null); }
+  function win(self) { st.ph = 'win'; st.pt = 0; self.overTitle = 'Outside'; const bonus = 1000 + Math.max(0, 600 - Math.round(st.t)) * 2; self.score += bonus; X.play('silo/door_open', { vol: .7, rate: .7, fb: () => { X.noise(1.2, 500, .08, 0, 'lowpass'); X.kick(0, .2); } }); quiet(); X.loop('silo_hum', null); X.drone('silo_her', null); X.loop('shared/wind', { vol: .45, xf: 1.2, fb: { noise: true, filter: 900, vol: .03 } }); }
 
   const game = { overTitle: '', score: 0,
     init() { if (!S) build(); Object.assign(st, { ended: 0, ph: 'play', pt: 0, t: 0, black: 1, white: 0, found: [], hint: 0, beat: 0, creak: 3, thud: 8, whis: 0, endT: 0, pass: 0 }); this.score = 0; this.overTitle = '';
       P.has = false; P.torch = false; P.stam = 1; startFloor(0); st.ban = 0; st.wake = 0; B.miko.visible = true;
-      X.preload(REC); X.loop('shared/wind', null); X.loop('silo/drone', { vol: .5, xf: 2, fb: { noise: true, filter: 380, vol: .028 } }); X.drone('silo_hum', { note: 31, type: 'sine', vol: .022, filter: 220 }); },
+      X.preload(REC); X.loop('shared/wind', null); X.loop('silo/drone', { vol: .5, xf: 2, fb: { noise: true, filter: 380, vol: .028 } }); X.loop('silo/blower', { id: 'silo_hum', vol: .3, fb: { note: 31, type: 'sine', vol: .022, filter: 220 } }); },
     press(k) { if (st.ph !== 'play') return; if (k === 'Space' && P.has) { P.torch = !P.torch; X.play('shared/switch', { vol: .3, rate: P.torch ? 1 : .85, fb: () => { X.tone(1900, .02, 'square', .025); X.tone(1200, .03, 'square', .02, .03); } }); }
       if (k === 'Space' && st.read >= 0) st.readA = Math.min(st.readA, .99); },
     step(dt) { st.t += dt; st.ft += dt; st.ban = Math.max(0, st.ban - dt); st.hint = Math.max(0, st.hint - dt); B.time = (B.time || 0) + dt;
@@ -435,13 +435,13 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
       P.cover = nearCover(); P.hidden = P.still > .8 && (!P.torch || P.cover);
       P.noise = P.hidden ? 0 : P.run ? 13 : Math.abs(P.spd) > .3 ? (P.cover ? 3.4 : 4.6) : 0; P.warm = P.torch ? (P.cover ? 3 : 6.5) : 0;
       // the torch on the floor, the notes, the way down, the door
-      if (!P.has && Math.hypot(P.x - 3.6, P.z - .5) < .9) { P.has = true; P.torch = true; st.hint = 5; X.tone(1500, .03, 'square', .03); X.noise(.2, 1200, .03); }
-      st.read = -1; for (const i of B.floors[st.f].notes) { const n = NOTES[i]; if (Math.hypot(P.x - n.x, P.z - n.z) < 1.0) { st.read = i; if (!st.found.includes(i)) { st.found.push(i); this.score += 100; X.noise(.3, 3200, .04, 0, 'highpass'); X.noise(.2, 2400, .03, .12, 'highpass'); } } }
+      if (!P.has && Math.hypot(P.x - 3.6, P.z - .5) < .9) { P.has = true; P.torch = true; st.hint = 5; X.play('silo/match', { vol: .35, fb: () => { X.tone(1500, .03, 'square', .03); X.noise(.2, 1200, .03); } }); }
+      st.read = -1; for (const i of B.floors[st.f].notes) { const n = NOTES[i]; if (Math.hypot(P.x - n.x, P.z - n.z) < 1.0) { st.read = i; if (!st.found.includes(i)) { st.found.push(i); this.score += 100; X.play('shared/chime_d5', { vol: .2, fb: () => { X.noise(.3, 3200, .04, 0, 'highpass'); X.noise(.2, 2400, .03, .12, 'highpass'); } }); } } }
       st.readA = st.read >= 0 ? Math.min(1, st.readA + dt * 4) : Math.max(0, st.readA - dt * 4);
       const F = FLOORS[st.f]; if (F.hatch && Math.hypot(P.x - F.hatch[0], P.z - F.hatch[1]) < .75) { st.ph = 'down'; st.pt = 0; st.next = st.f + 1; X.play('silo/door_open', { vol: .45, rate: .6, fb: () => { X.noise(.9, 200, .05, 0, 'lowpass'); X.tone(90, .8, 'sawtooth', .012, .2, 60, .2); } }); return; }
       if (st.f === 3 && P.x < .45 && Math.abs(P.z) < 1.2) return win(this);
       // the glimpse, on the gallery: she rises from bin 17, crosses to the windows and is gone
-      if (st.f === 0) { if (!st.glimpse && P.x > 13) { st.glimpse = 1; E.on = true; E.ghost = true; E.x = 22; E.z = 3.3; E.a = 0; E.vx = E.vz = 0; B.dust.visible = true; X.noise(2.2, 900, .05, 0, 'bandpass', 2, 3000); X.play('silo/stinger', { vol: .45 }); }
+      if (st.f === 0) { if (!st.glimpse && P.x > 13) { st.glimpse = 1; E.on = true; E.ghost = true; E.x = 22; E.z = 3.3; E.a = 0; E.vx = E.vz = 0; B.dust.visible = true; X.play('silo/glass', { vol: .35, rate: .9, fb: () => X.noise(2.2, 900, .05, 0, 'bandpass', 2, 3000) }); X.play('silo/stinger', { vol: .45 }); }
         if (E.ghost && E.on) { const t = st.ft; E.gt = (E.gt || 0) + dt; const k = E.gt; E.a = k < 1.5 ? k / 1.5 : k < 5 ? 1 : Math.max(0, 1 - (k - 5) / 1.5); const tx = 26, tz = -5.6, dx = tx - E.x, dz = tz - E.z, d = Math.hypot(dx, dz) || 1;
           E.vx = lerp(E.vx, k > 1 ? dx / d * 1.3 : 0, dt * 2); E.vz = lerp(E.vz, k > 1 ? dz / d * 1.3 : 0, dt * 2); E.x += E.vx * dt; E.z += E.vz * dt; if (k > 6.6) { E.on = false; B.dust.visible = false; } } }
       else if (E.on) stepHer(dt, this);
@@ -451,8 +451,8 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
       if ((st.thud -= dt) < 0) { st.thud = R(9, 20); X.play('silo/thud', { vol: .26, rate: R(.45, .6), pan: R(-.6, .6), fb: () => { X.kick(0, .1); X.noise(.5, 140, .05, 0, 'lowpass'); } }); }
       const d = E.on ? Math.hypot(E.x - P.x, E.z - P.z) : 99; st.prox = E.on ? clamp(1 - (d - 1) / 9, 0, 1) * (E.a || 1) : 0;
       if (st.prox > .05 && (st.beat -= dt) < 0) { st.beat = lerp(1.2, .38, st.prox); X.play(st.prox > .55 ? 'silo/heart_fast' : 'silo/heart_slow', { vol: .2 + st.prox * .5, fb: () => { X.tone(58, .14, 'sine', .05 + st.prox * .12); X.tone(52, .12, 'sine', .04 + st.prox * .1, .17); } }); }
-      if (st.prox > .35 && (st.whis -= dt) < 0) { st.whis = R(.4, 1.2); X.noise(R(.5, 1.1), R(1600, 3400), .008 + st.prox * .02, 0, 'bandpass', 5, R(700, 1400)); }
-      if (E.on && P.hidden && d < 1.1 && !st.pass) { st.pass = 1; X.noise(1.4, 1800, .05, 0, 'bandpass', 1, 400); } if (d > 2) st.pass = 0;
+      if (st.prox > .35 && (st.whis -= dt) < 0) { st.whis = R(.4, 1.2); X.play('silo/whisper', { vol: .05 + st.prox * .2, rate: R(.85, 1), pan: R(-.7, .7), gap: 1.3, fb: () => X.noise(R(.5, 1.1), R(1600, 3400), .008 + st.prox * .02, 0, 'bandpass', 5, R(700, 1400)) }); }
+      if (E.on && P.hidden && d < 1.1 && !st.pass) { st.pass = 1; X.play('silo/whoosh', { vol: .3, rate: .6, fb: () => X.noise(1.4, 1800, .05, 0, 'bandpass', 1, 400) }); } if (d > 2) st.pass = 0;
       // the machines feel her: the belts creep, the needles climb
       for (const b of B.belts) b.material.map.offset.x -= dt * st.prox * .8;
       B.needles.forEach((n, i) => { const dd = E.on ? Math.hypot(E.x - (10 + i * 8), E.z - 1.6) : 99, k = clamp(1 - dd / 7, 0, 1); n.userData.v = lerp(n.userData.v || 0, k, dt * 3); n.rotation.z = -(-2.36 + .1 + n.userData.v * 4.2 + Math.sin(B.time * 9 + i) * n.userData.v * .12); });
@@ -462,12 +462,12 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
     _attract0(dt) { if (!S) { build(); } if (B.out && !B.out.visible) setOutside(); B.time = (B.time || 0) + dt; const t = B.time;
       B.miko.visible = true; P.x = 6; P.z = -2.2; P.yaw = Math.PI; P.spd = 0; P.torch = false; P.has = false;
       S.cam.position.set(14 + Math.sin(t * .05) * 16, 5 + Math.sin(t * .07) * 2, 24 + Math.cos(t * .05) * 4); _v.set(3, 24, -14); S.cam.lookAt(_v); drawScene(true); },
-    exit() { X.drone('silo_wind', null); X.drone('silo_hum', null); X.drone('silo_her', null); quiet(); X.loop('shared/wind', null); if (S) { S.free(); S = null; B = null; } },
+    exit() { X.drone('silo_wind', null); X.loop('silo_hum', null); X.drone('silo_her', null); quiet(); X.loop('shared/wind', null); if (S) { S.free(); S = null; B = null; } },
   };
 
   function stepHer(dt, self) { const C = E.cfg; E.a = Math.min(1, E.a + dt * .5); const d = Math.hypot(E.x - P.x, E.z - P.z);
     const hear = (P.noise > d) || (P.warm > d && !P.hidden);
-    if (hear) { if (E.mode !== 'hunt') { X.noise(1.0, 600, .05, 0, 'bandpass', 2, 3600); X.tone(110, 1.0, 'sawtooth', .015, 0, 220, .3); } E.mode = 'hunt'; E.tx = P.x; E.tz = P.z; E.lost = 0; }
+    if (hear) { if (E.mode !== 'hunt') X.play('silo/bowed', { vol: .4, fb: () => { X.noise(1.0, 600, .05, 0, 'bandpass', 2, 3600); X.tone(110, 1.0, 'sawtooth', .015, 0, 220, .3); } }); E.mode = 'hunt'; E.tx = P.x; E.tz = P.z; E.lost = 0; }
     else if (E.mode === 'hunt') { E.lost += dt; if (Math.hypot(E.x - E.tx, E.z - E.tz) < .5 || E.lost > 4) { E.mode = 'search'; E.wait = 2.6; } }
     else if (E.mode === 'search') { E.wait -= dt; if (E.wait < 0) { E.mode = 'drift'; let bi = 0, bd = 1e9; C.path.forEach((q, i) => { const dd = Math.hypot(q[0] - E.x, q[1] - E.z); if (dd < bd) { bd = dd; bi = i; } }); E.wi = bi; } }
     let tx, tz, sp; if (E.mode === 'drift') { const q = C.path[E.wi]; tx = q[0]; tz = q[1]; sp = C.ds; if (Math.hypot(tx - E.x, tz - E.z) < .6) E.wi = (E.wi + 1) % C.path.length; }

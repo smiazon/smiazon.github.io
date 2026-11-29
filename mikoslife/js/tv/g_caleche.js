@@ -133,7 +133,7 @@ export function caleche(K) { const { c, LW, LH, clamp, lerp, R, RI, SFX, float }
   function newFare(pick) { const [x, z] = spot(); st.tx = x; st.tz = z; st.state = pick ? 0 : 1; pin.position.set(x, 0, z); ring.position.set(x, .08, z); const col = pick ? 0xffd27a : 0x6ad8c8; pinM.uniforms.uColor.value.set(col); ring.material.uniforms.uColor.value.set(col); fare.visible = pick; fare.position.set(x + 1.2, 0, z);
     fares.forEach((m, i) => m.visible = i === st.lv % fares.length); }
   return { overTitle: '',
-    init() { if (!S) build(); Object.assign(st, { x: P * 3, z: 2, a: 0, v: 0, time: 45, lv: 0, bump: 0, ban: 2.6 }); this.score = 0; newFare(true); st.cam.set(st.x, 6, st.z - 10); },
+    init() { if (!S) build(); Object.assign(st, { x: P * 3, z: 2, a: 0, v: 0, time: 45, lv: 0, bump: 0, ban: 2.6 }); this.score = 0; newFare(true); st.cam.set(st.x, 6, st.z - 10); K.sfx.preload(['shared/hoof']); },
     step(dt) { st.ban -= dt; st.bump = Math.max(0, st.bump - dt); if ((st.time -= dt) <= 0) { st.time = 0; this.overTitle = 'Out of time'; return K.end(); }
       const ay = -K.hy(), ax = K.hx(), top = 13; st.v += (ay > 0 ? 7 : ay < 0 ? -12 : -2.2 * Math.sign(st.v)) * dt; st.v = clamp(st.v, -3, top); if (!ay && Math.abs(st.v) < .2) st.v = 0;
       st.a -= ax * dt * clamp(Math.abs(st.v) / 4, 0, 1) * 1.9 * Math.sign(st.v || 1);
@@ -141,7 +141,7 @@ export function caleche(K) { const { c, LW, LH, clamp, lerp, R, RI, SFX, float }
       if (blockAt(nx, nz) || blockAt(fx, fz) || nx < -3 || nz < -3 || nx > WMAX + 3 || nz > WMAX + 3 || fx < -3.5 || fz < -3.5 || fx > WMAX + 3.5 || fz > WMAX + 3.5) {
         if (Math.abs(st.v) > 4 && st.bump <= 0) { st.bump = .6; K.shake = .3; SFX.hit(); st.time = Math.max(0, st.time - 2); float(LW / 2, 70, '-2 S', '#e8455a'); } st.v *= -.25; }
       else { st.x = nx; st.z = nz; }
-      st.ph += st.v * dt * 1.6; if (Math.abs(st.v) > 1 && (st.hoof -= dt * Math.abs(st.v) / 6) < 0) { st.hoof = .5; K.tone(st.ph & 1 ? 520 : 600, .03, 'triangle', .025); }
+      st.ph += st.v * dt * 1.6; if (Math.abs(st.v) > 1 && (st.hoof -= dt * Math.abs(st.v) / 6) < 0) { st.hoof = .5; K.sfx.play('shared/hoof', { vol: .22, rate: (st.ph & 1 ? .95 : 1.05) * K.R(.97, 1.03), fb: () => K.tone(st.ph & 1 ? 520 : 600, .03, 'triangle', .025) }); }/* (a horse walking: BigSoundBank, CC0) */
       if (Math.hypot(st.x + Math.sin(st.a) * 1.5 - st.tx, st.z + Math.cos(st.a) * 1.5 - st.tz) < 3.2 && Math.abs(st.v) < 9) {
         if (st.state === 0) { SFX.bone(); newFare(false); float(LW / 2, 60, 'ALL ABOARD', '#ffd27a'); }
         else { st.lv++; const p = 50 + Math.round(st.time); this.score += p; st.time = Math.min(99, st.time + Math.max(10, 22 - st.lv)); SFX.gold(); float(LW / 2, 60, '+' + p); if (st.lv % 4 === 0) { st.ban = 2.6; SFX.level(); } newFare(true); } } },

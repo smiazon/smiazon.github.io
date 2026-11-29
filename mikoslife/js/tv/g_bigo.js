@@ -184,11 +184,11 @@ export function bigo(K) { const { c, LW, LH, clamp, lerp, R, RI } = K;
     snow.geometry.attributes.position.needsUpdate = true; }
   function placeCracks() { let k = 0; for (const cr of CR) { if (cr.s < st.s - 10 || cr.s > st.s + 110 || k >= cracks.length) continue; const g = cracks[k++]; g.visible = true; g.rotation.y = -cr.s / RC; g.children[1].material.uniforms.uColor.value.set(cr.hit ? 0xff6a5a : 0x4ab8ff); }
     for (; k < cracks.length; k++) cracks[k].visible = false; }
-  function stumble(self, why) { st.lives--; self.lives = st.lives; st.chain = 0; st.mult = 1; K.shake = .45; K.sfx.hit(.1); K.sfx.play('bigo/scrape', { vol: .5, rate: .8, fb: () => K.sfx.noise(.4, 3000, .08, 0, 'highpass') }); st.lab = why; st.labT = 1.2; K.burst(LW / 2, LH * .66, '#cfe8ff', 16, 90);
+  function stumble(self, why) { st.lives--; self.lives = st.lives; st.chain = 0; st.mult = 1; K.shake = .45; K.sfx.play('bigo/cymbal', { vol: .3, rate: R(.9, 1.05), fb: () => K.sfx.hit(.1) }); K.sfx.play('bigo/scrape', { vol: .5, rate: .8, fb: () => K.sfx.noise(.4, 3000, .08, 0, 'highpass') }); st.lab = why; st.labT = 1.2; K.burst(LW / 2, LH * .66, '#cfe8ff', 16, 90);
     if (st.lives <= 0) { st.phase = 'fall'; st.pt = 0; self.overTitle = 'Down on the ice'; } }
   return { overTitle: '',
     init() { if (!ready) build(); seed = 1 + RI(99999); makePath(); makeCracks(); Object.assign(st, { s: 0, x: 0, h: 0, air: 0, lives: 3, chain: 0, mult: 1, time: 0, phase: 'play', pt: 0, bead: 0, labT: 0, off: 0, lit: 0, lore: 0, loreT: 0, roll: 0, bump: 0 }); st.hist.length = 0;
-      K.sfx.preload(['bigo/swish', 'bigo/scrape', 'shared/coin']);/* (CC0: skate swishes and scrapes; the synthwave streams) */ this.score = 0; this.lives = 3; this.overTitle = ''; ring(-8, 0, 3.6, st.cam); ring(14, 0, .6, st.look); towerLights(0); },
+      K.sfx.preload(['bigo/swish', 'bigo/scrape', 'shared/coin', 'bigo/cymbal', 'bigo/chain', 'tbell']);/* (CC0: skate swishes and scrapes; the synthwave streams) */ this.score = 0; this.lives = 3; this.overTitle = ''; ring(-8, 0, 3.6, st.cam); ring(14, 0, .6, st.look); towerLights(0); },
     press(k) { if (st.phase === 'play' && k === 'Space' && st.air <= 0) { st.air = .6; K.sfx.play('bigo/swish', { vol: .4, rate: .75, fb: () => K.sfx.tone(520, .12, 'sine', .04, 0, 900) }); } },
     step(dt) { K.sfx.music.play('bigo/music', { vol: .7, fb: SONG }); const rec = K.sfx.has('bigo/music'); st.pt += dt; st.labT -= dt; st.loreT += dt;
       if (st.phase === 'play') { st.time += dt; const hx = K.hx(); st.h = clamp(st.h + (-hx) * 2.4 * dt, -.85, .85); if (!hx) st.h *= 1 - dt * 1.6;
@@ -200,11 +200,11 @@ export function bigo(K) { const { c, LW, LH, clamp, lerp, R, RI } = K;
             if (on) { st.chain++; st.mult = Math.min(8, 1 + (st.chain / 6 | 0)); const p = 10 * st.mult * (cv ? 2 : 1); this.score += p; const note = () => K.sfx.pluck(ch[1 + st.chain % 4] + 12 + (cv ? 12 : 0), .35, .035, 0, 'triangle');
               if (rec) K.sfx.play('bigo/swish', { vol: cv ? .26 : .14, rate: cv ? .8 : R(1, 1.2), pan: R(-.3, .3), fb: note }); else note();/* (the beads are notes of the synth song; under the recording, strides) */ if (cv) { st.lab = 'Carve'; st.labT = .5; }
               if (st.chain % 6 === 0 && st.mult > 1) { st.lab = 'x' + st.mult; st.labT = .9; if (rec) K.sfx.play('shared/coin', { vol: .14, rate: .8 }); else K.sfx.chord([ch[1] + 24, ch[2] + 24, ch[3] + 24], .6, .02, 0, 'sine', .01); } }
-            else if (st.chain > 0) { st.chain = 0; st.mult = 1; K.sfx.tone(200, .15, 'sine', .03, 0, 150); }
+            else if (st.chain > 0) { st.chain = 0; st.mult = 1; K.sfx.play('bigo/chain', { vol: .25, rate: R(.95, 1.1), fb: () => K.sfx.tone(200, .15, 'sine', .03, 0, 150) }); }/* (a heavy chain let fall: BigSoundBank, CC0) */
             st.bead++; }
         for (const cr of CR) if (!cr.hit && ps < cr.s && st.s >= cr.s) { if (st.air > 0) { this.score += 30 * st.mult; st.lab = 'Over'; st.labT = .7; K.sfx.play('shared/coin', { vol: .2, fb: () => K.sfx.coin(.03) }); } else { cr.hit = true; stumble(this, 'Crack'); } }
-        const lit = clamp(this.score / TARGET, 0, 1); if (lit > st.lit + .001) { const was = Math.floor(st.lit * NB), now = Math.floor(lit * NB); if (now > was) K.sfx.tone(880 + now * 30, .12, 'sine', .02); } st.lit = lit;
-        if (st.lit >= 1) { st.phase = 'win'; st.pt = 0; this.overTitle = 'The tower is lit'; K.sfx.chord([57, 64, 69, 72, 76], 3, .035, 0, 'sine', .3); }
+        const lit = clamp(this.score / TARGET, 0, 1); if (lit > st.lit + .001) { const was = Math.floor(st.lit * NB), now = Math.floor(lit * NB); if (now > was) K.sfx.note('tbell', [60, 62, 64, 65, 67, 69, 71, 72][now % 8], { v: .02, fb: () => K.sfx.tone(880 + now * 30, .12, 'sine', .02) }); } st.lit = lit;
+        if (st.lit >= 1) { st.phase = 'win'; st.pt = 0; this.overTitle = 'The tower is lit'; K.sfx.chordR('tbell', [57, 64, 69, 72], { v: .03, arp: .05, fb: () => K.sfx.chord([57, 64, 69, 72, 76], 3, .035, 0, 'sine', .3) }); }
         else if (st.time >= TIME) { st.phase = 'late'; st.pt = 0; this.overTitle = 'The Big Owe'; }
         if (st.loreT > 22) { st.loreT = 0; st.lore = (st.lore + 1) % LORE.length; } }
       else if (st.phase === 'win' || st.phase === 'late' || st.phase === 'fall') { st.s += V * Math.max(0, 1 - st.pt * .4) * dt; if (st.pt > (st.phase === 'win' ? 8 : 5)) { st.phase = 'over'; K.end(); } } },

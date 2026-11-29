@@ -144,7 +144,7 @@ export function furnish() {
       for (const a of [-1, 1]) for (const b of [-1, 1]) rod(woodL, u + a * 0.16, 0.19, v + b * 0.16, u + a * 0.19, 0, v + b * 0.19, 0.014, WAL);
       for (let k = 0; k < 3; k++) { const b = k * TAU / 3 + 0.5; rod(woodL, lu + Math.sin(b) * 0.075, 0.555, v + Math.cos(b) * 0.075, lu + Math.sin(b) * 0.012, 0.8, v + Math.cos(b) * 0.012, 0.007, OAK); }
       add(lit, DRUM, lu, 0.84, v, 0.085, 0.13, 0.085, 0xfff2dc); add(lit, CY, lu, 0.776, v, 0.08, 0.003, 0.08, 0xffc070); add(glw, SP, lu, 0.81, v, 0.022, 0.032, 0.022, 0xffe0a8);
-      lamp(lu, 0.84, v, 0xffa860, 0.55, 3.2);
+      lamp(lu, 0.84, v, 0xffa860, 0.55, 3.2).k = 2.3;/* (brighter than the flat's other lamps, core.js APTL: a reading pool on the bed) */
       if (books) { for (let k = 0; k < 2; k++) add(parts, BX, u + 0.1, 0.565 + k * 0.03, v - 0.09, 0.15, 0.028, 0.2 - k * 0.03, [0xc84a3a, 0x2a4a6a][k], k * 0.2); } else { add(parts, CY, u + 0.12, 0.6, v + 0.1, 0.03, 0.09, 0.03, 0xdde8ec); add(parts, rbox(0.075, 0.01, 0.15, 0.004), u + 0.11, 0.56, v - 0.1, 1, 1, 1, 0xc4c6cc, 0.3); }
       col(u, v, 0.22, 0.23, 1.6); };
     stand(8.08, true); stand(5.99, false);

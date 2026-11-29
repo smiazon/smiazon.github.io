@@ -9,7 +9,7 @@
 //  The episodes in assets/tv and the posters in assets/home are the user's own, for personal/local use only.
 // ============================================================================
 import { has as hasMedia } from './media.js';
-import { S, THREE, camera, renderer, addLight, TERR, clamp, damp } from './core.js';
+import { S, THREE, camera, renderer, addLight, TERR, clamp, damp, NOFILT } from './core.js';
 import { APT } from './world.js';
 import { dog, spawn } from './actors.js';
 import { AU } from './audio.js';
@@ -105,7 +105,7 @@ function build() {
   con = createConsole(gameC, snd, { channels: () => CH.map((c, i) => ({ i, name: c.name })).filter(x => !CH[x.i].con), tune: i => tune(i) });/* (its Media tab: the set's other channels) */
   scrM = new THREE.MeshBasicMaterial({ map: stT, toneMapped: false });
   screen = new THREE.Mesh(new THREE.PlaneGeometry(tv.w, tv.h), offM); screen.position.set(tv.u, FY + tv.y, tv.v); screen.rotation.y = PI2; g.add(screen);
-  hudPlane = new THREE.Mesh(new THREE.PlaneGeometry(tv.w, tv.h), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false })); hudPlane.position.set(tv.u + 0.002, FY + tv.y, tv.v); hudPlane.rotation.y = PI2; hudPlane.visible = false; g.add(hudPlane);/* the mini game's sharp menu text, over its pixel picture */
+  hudPlane = new THREE.Mesh(new THREE.PlaneGeometry(tv.w, tv.h), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false })); hudPlane.position.set(tv.u + 0.002, FY + tv.y, tv.v); hudPlane.rotation.y = PI2; hudPlane.visible = false; g.add(hudPlane); NOFILT.add(screen); NOFILT.add(hudPlane);/* (never through the glasses: core.js) *//* the mini game's sharp menu text, over its pixel picture */
   // the LED strip behind the TV washing the wall: a soft additive glow on the wall, coloured by the picture
   const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gx = gc.getContext('2d'); const gr = gx.createRadialGradient(64, 64, 8, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
   // the LED strip behind the set, like a Hue sync strip: zones round the left, top and right edges, each lit by the colour at that
@@ -265,7 +265,7 @@ export function updateHome(dt) {
      cushion 0.095, the bed's mattress 0.51 by the pillows and the duvet 0.555 past them, the chaise's blanket 0.55, the sofa's seat 0.52 */
   { const top = !indoor || !L ? null : inDogBed(L) ? 0.095 : onBed(L) ? (L.u < 0.95 ? 0.51 : 0.555) : onChaise(L) ? 0.55 : onCouch(L) ? 0.52 : null; dog.softY = top === null ? 0 : clamp(top - L.y, -0.1, 0.1); }
   if (FURN.screen2 && screen) { FURN.screen2.material = screen.material;/* the bedroom TV shows what the living room's does */
-    if (!hud2) { const sc = FURN.screen2; hud2 = new THREE.Mesh(sc.geometry, hudPlane.material); hud2.position.copy(sc.position); hud2.quaternion.copy(sc.quaternion); hud2.translateZ(0.002); hud2.visible = false; sc.parent.add(hud2); } }
+    if (!hud2) { const sc = FURN.screen2; hud2 = new THREE.Mesh(sc.geometry, hudPlane.material); hud2.position.copy(sc.position); hud2.quaternion.copy(sc.quaternion); hud2.translateZ(0.002); hud2.visible = false; sc.parent.add(hud2); NOFILT.add(sc); NOFILT.add(hud2); } }
   // prompts
   updateWallMap(dt, indoor);
   const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !wallMapOpen() ? hot(L) : null; prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }

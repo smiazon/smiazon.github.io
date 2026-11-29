@@ -41,7 +41,7 @@ vec3 lpIrr(vec3 wp,vec3 wn,vec3 wv){vec2 uv=(wp.xz+wn.xz*0.35-uLPBox.xy)*uLPBox.
   return e*uLPK.x;}
 #endif
 `;
-THREE.ShaderChunk.lights_pars_begin = LP_GLSL + THREE.ShaderChunk.lights_pars_begin;
+THREE.ShaderChunk.lights_pars_begin = LP_GLSL + THREE.ShaderChunk.lights_pars_begin.replace('pow( lightDistance, decayExponent )', 'pow( decayExponent > 1.9 ? max( lightDistance, 0.6 ) : lightDistance, decayExponent )');/* (the flat's hard lamps, core.js APTL: full strength out to 60 cm, a bulb's glow, not a white-hot spot on the counter it sits on) */
 THREE.ShaderChunk.lights_fragment_end = THREE.ShaderChunk.lights_fragment_end + `
 #ifdef MIKO_LP
 {mat3 lpR=transpose(mat3(viewMatrix));vec3 lpW=cameraPosition+lpR*geometryPosition;if(uLPK.x>0.0)reflectedLight.directDiffuse+=BRDF_Lambert(material.diffuseColor)*lpIrr(lpW,normalize(lpR*geometryNormal),normalize(lpR*geometryViewDir));}
@@ -1115,7 +1115,38 @@ export function setStyle(i){i=((i%STYLES.length)+STYLES.length)%STYLES.length;co
 export const setPalette=setStyle;
 export const FIG={roots:()=>[]};
 const postQuad=new THREE.Mesh(triGeo,compMat);postQuad.frustumCulled=false;postScene.add(postQuad);
-export const view={W:4,H:4,oW:4,oH:4};
+/* the TV screens are never filtered (2026-11-29, the owner: "the tv should remain always the same with no filter"). A screen (home.js adds
+   it to NOFILT, layer 4) is drawn once more, alone and at the window's full size, then laid over the finished picture through the Human
+   vision grade only (its tone, grade and vignette; the door's fade and the film grain still reach it), whatever pair is on: the
+   duotones, the Lab, dog vision, the seasons. Whatever stands in front of the set (Miko, a plant) still hides it: each pixel is checked
+   against the scene's own depth. A pixel look (STYLE_PIX) is drawn small into pxRT and enlarged square on the GPU, so the set over it is sharp */
+export const NOFILT=new Set();const NF_LAYER=4;
+const nfRT=new THREE.WebGLRenderTarget(4,4,{...rtOpt,depthBuffer:true});nfRT.depthTexture=new THREE.DepthTexture(4,4);nfRT.depthTexture.type=THREE.UnsignedIntType;
+const pxRT=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,generateMipmaps:false});
+const pxMat=new THREE.ShaderMaterial({uniforms:{t:{value:pxRT.texture}},vertexShader:VQ,depthTest:false,depthWrite:false,fragmentShader:`uniform sampler2D t;varying vec2 vUv;void main(){gl_FragColor=vec4(texture2D(t,vUv).rgb,1.0);}`});
+const nfMat=new THREE.ShaderMaterial({uniforms:{tV:{value:nfRT.texture},tVD:{value:nfRT.depthTexture},tD:{value:null},tB:{value:null},bloom:compMat.uniforms.bloom,flash:compMat.uniforms.flash,fade:compMat.uniforms.fade,grain:compMat.uniforms.grain,uTime,cnear:compMat.uniforms.cnear,cfar:compMat.uniforms.cfar},
+  vertexShader:VQ,depthTest:false,depthWrite:false,transparent:true,
+  fragmentShader:`uniform sampler2D tV,tVD,tD,tB;uniform float bloom,flash,fade,grain,uTime,cnear,cfar;varying vec2 vUv;
+  float lz(float d){return cnear*cfar/(cfar-d*(cfar-cnear));}
+  vec3 grade(vec3 c){float l=dot(c,vec3(0.299,0.587,0.114));
+    c=mix(c,c*vec3(0.86,0.96,1.1),(1.0-l)*0.45); c=mix(c,c*vec3(1.16,1.0,0.76),smoothstep(0.35,1.0,l)*0.6); c+=vec3(0.010,0.012,0.016);
+    c=mix(vec3(l),c,mix(0.62,1.05,smoothstep(0.3,0.9,l))); c=clamp((c-0.035)*1.1,0.0,1.0); return pow(c,vec3(1.08));}
+  void main(){vec4 v=texture2D(tV,vUv);if(v.a<0.004)discard;float zv=lz(texture2D(tVD,vUv).r),zs=lz(texture2D(tD,vUv).r);if(zs<zv-0.06-zv*0.02)discard;/* (something in front of the set) */
+    vec3 c=1.0-exp(-v.rgb*1.5);vec2 q=vUv-0.5;vec3 col=grade(c)*(1.0-dot(q,q)*0.9);/* (Human vision's own sums, compMat mode 38, less its bloom: that is read from the
+      filtered picture, at the look's own size, so it would differ from pair to pair) */
+    col+=flash;col*=1.0-fade;
+    if(grain>0.0){vec2 gc=floor(gl_FragCoord.xy*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;float lu=dot(col,vec3(0.299,0.587,0.114));col+=gn*grain*(0.07+0.1*(1.0-lu));}
+    gl_FragColor=vec4(col,min(v.a,1.0));}`});
+const _nfB=new THREE.Box3(),_nfV=new THREE.Vector3(),_nfF=new THREE.Frustum(),_nfM=new THREE.Matrix4();
+function nfLive(){if(!NOFILT.size||!S.indoor)return false;_nfF.setFromProjectionMatrix(_nfM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for(const m of NOFILT){let o=m,on=true;for(;o;o=o.parent)if(!o.visible){on=false;break;}if(!on)continue;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();_nfB.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);if(VIBE.curve||_nfF.intersectsBox(_nfB))return true;}return false;}
+function nfPass(){const cc=renderer.getClearColor(_nfC),ca=renderer.getClearAlpha(),fg=scene.fog,bg=scene.background,ov=scene.overrideMaterial;
+  for(const m of NOFILT)m.layers.enable(NF_LAYER);renderer.setClearColor(0x000000,0);scene.fog=null;scene.background=null;scene.overrideMaterial=null;camera.layers.set(NF_LAYER);
+  scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(nfRT);renderer.clear();renderer.render(scene,camera);scene.matrixWorldAutoUpdate=true;
+  camera.layers.set(0);scene.fog=fg;scene.background=bg;scene.overrideMaterial=ov;renderer.setClearColor(cc,ca);
+  nfMat.uniforms.tD.value=sceneRT.depthTexture;nfMat.uniforms.tB.value=blA.texture;postQuad.material=nfMat;renderer.setRenderTarget(null);const ac=renderer.autoClear;renderer.autoClear=false;renderer.render(postScene,postCam);renderer.autoClear=ac;}/* (over the picture: no clear) */
+const _nfC=new THREE.Color();
+export const view={W:4,H:4,oW:4,oH:4,pW:4,pH:4};
 /* the picture: the screen itself is drawn at its own pixels (up to 2 a CSS pixel), sharp, and the town under it at RES.scale of that, set on the
    fly by main.js (autoRes) to hold the frame rate the player picked (Settings → Picture). The compositor brings the town up to the screen with a
    sharpening filter (sS), so the type and the edges stay crisp at any scale. A pair with a pixel look of its own (STYLE_PIX) keeps it: drawn
@@ -1128,10 +1159,11 @@ export function resize(){
   const e=ERAS[S.era];let sh=0;
   if(STYLE_PIX||S.forceW||S.legacyRes){const pix=STYLE_PIX||e.pix*(S.resMul||1);/* (a pair's own pixel look holds its size: it is light enough at any frame rate) */
     view.W=Math.max(8,Math.floor(innerWidth/pix));view.H=Math.max(8,Math.floor(innerHeight/pix));
-    if(S.forceW){view.W=S.forceW;view.H=S.forceH;}/* fixed size while filming the intro (and benchmarks) */view.oW=S.forceOW||view.W;view.oH=S.forceOH||view.H;if(S.forceW&&S.forceSharp)sh=RES.sharp*(view.oW>view.W*1.03?1:0.5);}
+    if(S.forceW){view.W=S.forceW;view.H=S.forceH;}/* fixed size while filming the intro (and benchmarks) */view.oW=S.forceOW||view.W;view.oH=S.forceOH||view.H;view.pW=view.oW;view.pH=view.oH;
+    if(STYLE_PIX&&!S.forceW&&!S.legacyRes){const d=Math.min(devicePixelRatio||1,RES.dpr);view.oW=Math.max(8,Math.round(innerWidth*d));view.oH=Math.max(8,Math.round(innerHeight*d));}/* (the window full size: the look enlarged square on the GPU, pxRT, so a TV over it stays sharp) */if(S.forceW&&S.forceSharp)sh=RES.sharp*(view.oW>view.W*1.03?1:0.5);}
   else{const d=Math.min(devicePixelRatio||1,RES.dpr);view.oW=Math.max(8,Math.round(innerWidth*d));view.oH=Math.max(8,Math.round(innerHeight*d));
-    view.W=Math.max(8,Math.round(view.oW*RES.scale));view.H=Math.max(8,Math.round(view.oH*RES.scale));sh=RES.sharp*(RES.scale<0.97?1:0.5);}
-  canvas.style.imageRendering=view.oW===view.W&&(STYLE_PIX||S.legacyRes)?'pixelated':'auto';compMat.uniforms.sharp.value=sh;
+    view.W=Math.max(8,Math.round(view.oW*RES.scale));view.H=Math.max(8,Math.round(view.oH*RES.scale));sh=RES.sharp*(RES.scale<0.97?1:0.5);view.pW=view.oW;view.pH=view.oH;}
+  canvas.style.imageRendering=view.oW===view.W&&(STYLE_PIX||S.legacyRes)?'pixelated':'auto';pxRT.setSize(view.pW,view.pH);nfRT.setSize(view.oW,view.oH);compMat.uniforms.sharp.value=sh;
   renderer.setSize(view.oW,view.oH,false);sceneRT.setSize(view.W,view.H);wetRT.setSize(view.W,view.H);maskRT.setSize(view.W,view.H);
   const bw=Math.max(2,view.W>>2),bh=Math.max(2,view.H>>2);blA.setSize(bw,bh);blB.setSize(bw,bh);
   camera.aspect=view.W/view.H;camera.updateProjectionMatrix();
@@ -1276,7 +1308,9 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
     blurMat.uniforms.t.value=blB.texture;blurMat.uniforms.dir.value.set(0,(1+i)/bh);renderer.setRenderTarget(blA);renderer.render(postScene,postCam);
   }
   postQuad.material=compMat.uniforms.mode.value>199.5?ogMat:compMat.uniforms.mode.value>119.5?labMat2:compMat.uniforms.mode.value>99.5?labMat:compMat;/* (a Lab look: its own compositor) */compMat.uniforms.tS.value=src.texture;compMat.uniforms.tB.value=blA.texture;compMat.uniforms.tD.value=sceneRT.depthTexture;compMat.uniforms.tM.value=maskRT.texture;compMat.uniforms.tMD.value=maskRT.depthTexture;compMat.uniforms.px.value.set(1/sceneRT.width,1/sceneRT.height);compMat.uniforms.cnear.value=camera.near;compMat.uniforms.cfar.value=camera.far;
-  renderer.setRenderTarget(null);renderer.render(postScene,postCam);
+  const px=view.oW!==view.pW;renderer.setRenderTarget(px?pxRT:null);renderer.render(postScene,postCam);
+  if(px){postQuad.material=pxMat;renderer.setRenderTarget(null);renderer.render(postScene,postCam);}/* (a pixel look, enlarged square) */
+  if(nfLive())nfPass();
 }
 
 // ---------------------------------------------------------------- the curved world's water (TINY PLANET, its inside-out flip, SNOW GLOBE)
@@ -2131,6 +2165,12 @@ const VP={
 function applyVibe(k){const p=VP[k]||VP.night;hemi.color.set(p.hs);hemi.groundColor.set(p.hg);HEMI0=p.hi*PI;AMBC=p.ac;AMB0=p.ai*PI;moonL.color.set(p.sc);MOON0=p.si*PI;moonL.position.set(...p.sp);
   FOG_COL.setRGB(...p.fog);if(scene.fog)scene.fog.color.copy(FOG_COL);SKY_U.value=p.sky;Object.assign(VIBE,{day:p.day||0,fogMul:p.fm,water:p.water,meteors:p.meteors||1,motes:p.motes||null,snow:p.snow||0,stopMo:p.stopMo||0,fps:p.fps||0,snap:p.snap||0,freeze:p.freeze||0,rain:p.rain||0,lanterns:p.lanterns||0,blackout:p.blackout||0,echo:p.echo||0,lightning:p.lightning||0,kick:p.kick||0,paws:p.paws||0,wx:p.wx||null,clouds:p.clouds||0,flickOn:p.flickOn?performance.now():0});SUN_U.value.set(...p.sp).normalize();indoorK=-1;}/* indoors the sky and the moon don't reach: the flat is lit by its own lamps */
 export const LIGHTS=[];const LG=48,lgrid=new Map();
+/* the flat at night (2026-11-29): each lamp hard and bright where it lands (a steeper falloff, a shorter reach, more light), the room between
+   them dark and warm (the sky's share and the fills low), so the flat reads as pools of lamplight, not one even colour. A light marked L.fill
+   is a soft room fill (kept low, its gentle falloff: Miko and the way through stay readable); L.k, L.dk: a lamp's own strength and falloff. Applied as
+   the lights are used, so it can be tuned live */
+export const APTL={lamp:1.3,fill:0.25,dk:2.2,rng:0.8,hemi:0.08,amb:0.27,lpw:24};
+const lI=L=>L.apt?L.i*(L.k??(L.fill?APTL.fill:APTL.lamp)):L.i,lR=L=>L.apt&&!L.fill?L.r*APTL.rng:L.r,lK=L=>L.dk||(L.apt&&!L.fill?APTL.dk:1.4);
 /* L.p, the light's rank in the pool: 2 street lamps, 1 most lights, 0 decorative (the caller sets it on the returned light) */
 export function addLight(x,y,z,color,intensity,range,flick=-1){y+=ofs(x,z);const L={x,y,z,color:new THREE.Color(color),i:intensity,r:range,f:flick,d:0,p:1,s:0};LIGHTS.push(L);const k=Math.floor(x/LG)*65536+Math.floor(z/LG);let a=lgrid.get(k);if(!a){a=[];lgrid.set(k,a);}a.push(L);return L;}
 /* the nearest few lamps are real point lights (their hot spot on the wall right by them, Miko lit as she passes); every other lamp is in the
@@ -2140,14 +2180,14 @@ export function setPoolN(n){POOL_N=Math.max(0,Math.min(POOL_MAX,n));pool.forEach
 export const extraLight=new THREE.PointLight(0xcfe4ff,0,30,1.5);scene.add(extraLight);
 const cand=[],poolL=[];
 export function updateLightPool(fx,fz){LP.fx=fx;LP.fz=fz;
-  {const k=S.indoor?1:0;if(indoorK!==k){indoorK=k;hemi.intensity=HEMI0*(k?0.17:1);amb.intensity=AMB0*(k?0.42:1);amb.color.set(k?0x2c1e1e:AMBC);moonL.intensity=MOON0*(k?0.03:1);}}
+  {const k=S.indoor?1+APTL.hemi*7+APTL.amb*13:0;if(indoorK!==k){indoorK=k;hemi.intensity=HEMI0*(k?APTL.hemi:1);amb.intensity=AMB0*(k?APTL.amb:1);amb.color.set(k?0x2c1e1e:AMBC);moonL.intensity=MOON0*(k?0.03:1);}}
   cand.length=0;const gx=Math.floor(fx/LG),gz=Math.floor(fz/LG);
   for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++){const a=lgrid.get(i*65536+j);if(a)for(const L of a){if(L.apt&&!S.indoor)continue;/* the flat's lamps light only the flat (the street's still spill in at the windows) */const dx=L.x-fx,dz=L.z-fz;L.d=dx*dx+dz*dz;cand.push(L);}}
   /* ranked by what they give the view, not by distance alone: a street lamp beats a shop glow or a string of bulbs at the same distance */
-  for(const L of cand)L.s=(L.p+1)*L.i/(L.d+64);cand.sort((a,b)=>b.s-a.s);
+  for(const L of cand)L.s=(L.p+1)*lI(L)/(L.d+(S.indoor?4:64));/* (in the flat, the lamps of the room she's in) */cand.sort((a,b)=>b.s-a.s);
   const sc=cand[POOL_N]?cand[POOL_N].s:0;for(const L of poolL)L.pw=0;poolL.length=0;
   for(let i=0;i<POOL_N;i++){const L=cand[i],pl=pool[i];if(!L){pl.intensity=0;continue;}const fade=sc>0?clamp((L.s-sc)/(sc*0.35),0,1):1;/* the last ranks fade as they near the cut, so none pops */L.pw=fade;poolL.push(L);/* (what the point light gives, the map leaves out) */
-    pl.position.set(L.x,L.y,L.z);pl.color.copy(L.color);pl.distance=L.r;pl.intensity=(VIBE.blackout||VIBE.echo)?0:L.i*fade*(L.f>=0?flickArr[L.f]:1);}/* (FLASHLIGHT and ECHO: every lamp in town is out) */
+    pl.position.set(L.x,L.y,L.z);pl.color.copy(L.color);pl.distance=lR(L);pl.decay=lK(L);pl.intensity=(VIBE.blackout||VIBE.echo)?0:lI(L)*fade*(L.f>=0?flickArr[L.f]:1);}/* (FLASHLIGHT and ECHO: every lamp in town is out) */
   const n=cand[0];if(n)uRim.value.copy(n.color).multiplyScalar(0.35*clamp(1.4-Math.sqrt(n.d)/10,0.3,1)).add(_c.setRGB(0.08,0.1,0.18));
   return cand[0];
 }
@@ -2161,26 +2201,27 @@ export const LP={on:1,bounce:0.06,cx:0,cz:0,ver:0,n:0,k:new THREE.Vector4(),box:
 const lpOpt={type:THREE.HalfFloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,generateMipmaps:false};
 const lpRT1=new THREE.WebGLRenderTarget(LPS,LPS,lpOpt),lpRT2=new THREE.WebGLRenderTarget(LPS,LPS,lpOpt);LP.rt=[lpRT1,lpRT2];
 const lpGeo=new THREE.InstancedBufferGeometry();lpGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));lpGeo.setIndex([0,1,2,0,2,3]);
-const lpA=new Float32Array(LPN*4),lpC=new Float32Array(LPN*4),lpH=new Float32Array(LPN);/* x, z, range, height (world) | r,g,b ×intensity×weight, flicker | height over the ground */
-const lpAA=new THREE.InstancedBufferAttribute(lpA,4).setUsage(THREE.DynamicDrawUsage),lpCA=new THREE.InstancedBufferAttribute(lpC,4).setUsage(THREE.DynamicDrawUsage),lpHA=new THREE.InstancedBufferAttribute(lpH,1).setUsage(THREE.DynamicDrawUsage);
+const lpA=new Float32Array(LPN*4),lpC=new Float32Array(LPN*4),lpH=new Float32Array(LPN*2);/* x, z, range, height (world) | r,g,b ×intensity×weight, flicker | height over the ground */
+const lpAA=new THREE.InstancedBufferAttribute(lpA,4).setUsage(THREE.DynamicDrawUsage),lpCA=new THREE.InstancedBufferAttribute(lpC,4).setUsage(THREE.DynamicDrawUsage),lpHA=new THREE.InstancedBufferAttribute(lpH,2).setUsage(THREE.DynamicDrawUsage);
 lpGeo.setAttribute('lA',lpAA);lpGeo.setAttribute('lC',lpCA);lpGeo.setAttribute('lH',lpHA);lpGeo.instanceCount=0;
 const lpMat=new THREE.ShaderMaterial({uniforms:{box:{value:new THREE.Vector4()},flick:{value:flickArr},pass:{value:0}},depthTest:false,depthWrite:false,transparent:true,
   blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneFactor,
-  vertexShader:`attribute vec4 lA;attribute vec4 lC;attribute float lH;uniform vec4 box;uniform float flick[16];varying vec2 vRel;varying vec4 vC;varying vec2 vRH;varying float vY;
-  void main(){vec2 w=lA.xy+position.xy*lA.z;vRel=position.xy*lA.z;float f=lC.w<0.0?1.0:flick[int(lC.w)];vC=vec4(lC.rgb*f,1.0);vRH=vec2(lA.z,max(lH,0.3));vY=lA.w;gl_Position=vec4((w-box.xy)*box.z*2.0,0.0,1.0);}`,
-  fragmentShader:`uniform float pass;varying vec2 vRel;varying vec4 vC;varying vec2 vRH;varying float vY;
-  void main(){float D=sqrt(dot(vRel,vRel)+vRH.y*vRH.y),x=D/vRH.x,win=clamp(1.0-x*x*x*x,0.0,1.0);win*=win;vec3 e=vC.rgb*win/max(pow(D,1.4),0.01);
+  vertexShader:`attribute vec4 lA;attribute vec4 lC;attribute vec2 lH;uniform vec4 box;uniform float flick[16];varying vec2 vRel;varying vec4 vC;varying vec2 vRH;varying float vY,vK;
+  void main(){vec2 w=lA.xy+position.xy*lA.z;vRel=position.xy*lA.z;float f=lC.w<0.0?1.0:flick[int(lC.w)];vC=vec4(lC.rgb*f,1.0);vRH=vec2(lA.z,max(lH.x,0.3));vY=lA.w;vK=lH.y;gl_Position=vec4((w-box.xy)*box.z*2.0,0.0,1.0);}`,
+  fragmentShader:`uniform float pass;varying vec2 vRel;varying vec4 vC;varying vec2 vRH;varying float vY,vK;
+  void main(){float D=sqrt(dot(vRel,vRel)+vRH.y*vRH.y),x=D/vRH.x,win=clamp(1.0-x*x*x*x,0.0,1.0);win*=win;vec3 e=vC.rgb*win/max(pow(D,vK),0.01);
     if(pass<0.5){vec3 g=e*vRH.y/D;float l=dot(g,vec3(0.3,0.5,0.2));if(l<1e-6)discard;gl_FragColor=vec4(g,l*vY);}
-    else{float d=max(length(vRel),0.5),x2=d/vRH.x,w2=clamp(1.0-x2*x2*x2*x2,0.0,1.0);float l=dot(vC.rgb,vec3(0.3,0.5,0.2))*w2*w2/pow(d,1.4);if(l<1e-6)discard;vec2 q=-vRel/d;
+    else{float d=max(length(vRel),vK>1.9?0.75:0.5),x2=d/vRH.x,w2=clamp(1.0-x2*x2*x2*x2,0.0,1.0);float l=dot(vC.rgb,vec3(0.3,0.5,0.2))*w2*w2/pow(d,vK);if(l<1e-6)discard;vec2 q=-vRel/d;
       gl_FragColor=vec4(max(q.x,0.0),max(-q.x,0.0),max(q.y,0.0),max(-q.y,0.0))*l;}}`});
 const lpMesh=new THREE.Mesh(lpGeo,lpMat);lpMesh.frustumCulled=false;const lpScene=new THREE.Scene();lpScene.add(lpMesh);lpScene.matrixAutoUpdate=false;const lpCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-function lpBuild(fx,fz){const cx=Math.round(fx/8)*8,cz=Math.round(fz/8)*8,h=LPW/2;if(cx!==LP.cx||cz!==LP.cz){LP.cx=cx;LP.cz=cz;LP.ver++;}
+/* indoors the map covers the flat alone (APTL.lpw metres, ~5 cm a texel, not 50): a lamp's pool keeps its hard edge instead of a half-metre blur */
+function lpBuild(fx,fz){const ind=S.indoor&&APTU.aptOn.value>0,lw=ind?APTL.lpw:LPW,cx=ind?APTU.aptC.value.x:Math.round(fx/8)*8,cz=ind?APTU.aptC.value.z:Math.round(fz/8)*8,h=lw/2;if(cx!==LP.cx||cz!==LP.cz||lw!==LP.w){LP.cx=cx;LP.cz=cz;LP.w=lw;LP.ver++;}
   let n=0;const off=VIBE.blackout||VIBE.echo;if(!off){const g0=Math.floor((cx-h)/LG),g1=Math.floor((cx+h)/LG),k0=Math.floor((cz-h)/LG),k1=Math.floor((cz+h)/LG);
-  for(let i=g0;i<=g1;i++)for(let j=k0;j<=k1;j++){const a=lgrid.get(i*65536+j);if(!a)continue;for(const L of a){if(n>=LPN)break;if(L.apt&&!S.indoor)continue;const w=1-(L.pw||0);if(w<0.01||!(L.i>0))continue;
+  for(let i=g0;i<=g1;i++)for(let j=k0;j<=k1;j++){const a=lgrid.get(i*65536+j);if(!a)continue;for(const L of a){if(n>=LPN)break;if(L.apt&&!S.indoor)continue;const w=1-(L.pw||0);if(w<0.01||!(lI(L)>0))continue;
     if(Math.abs(L.x-cx)>h+L.r||Math.abs(L.z-cz)>h+L.r)continue;if(L.gh===undefined)L.gh=Math.min(12,Math.max(0.3,L.y-(L.apt?APTU.aptC.value.y-1.4:TERR.fn?TERR.fn(L.x,L.z):0)));/* (over the flat's floor, or the street) */
-    const o=n*4;lpA[o]=L.x;lpA[o+1]=L.z;lpA[o+2]=L.r;lpA[o+3]=L.y;const k=L.i*w;lpC[o]=L.color.r*k;lpC[o+1]=L.color.g*k;lpC[o+2]=L.color.b*k;lpC[o+3]=L.f;lpH[n]=L.gh;n++;}}}
+    const o=n*4;lpA[o]=L.x;lpA[o+1]=L.z;lpA[o+2]=lR(L);lpA[o+3]=L.y;const k=lI(L)*w;lpC[o]=L.color.r*k;lpC[o+1]=L.color.g*k;lpC[o+2]=L.color.b*k;lpC[o+3]=L.f;lpH[n*2]=L.gh;lpH[n*2+1]=lK(L);n++;}}}
   LP.n=n;lpGeo.instanceCount=n;for(const at of [lpAA,lpCA,lpHA]){at.clearUpdateRanges();at.addUpdateRange(0,Math.max(1,n*at.itemSize));at.needsUpdate=true;}
-  lpMat.uniforms.box.value.set(cx,cz,1/LPW,0);LP.box.set(cx,cz,1/LPW,1/LPS);}
+  lpMat.uniforms.box.value.set(cx,cz,1/lw,0);LP.box.set(cx,cz,1/lw,1/LPS);}
 const _lpCC=new THREE.Color();
 function lpRender(){const on=LP.on&&!S.legacyLP;const k1=on&&!(VIBE.blackout||VIBE.echo)?1:0,wet=Math.round(WET_U.value*20)/20;
   if(LP.k.x!==k1||LP.k.y!==LP.bounce||LP.k.w!==wet){LP.k.set(k1,LP.bounce,0,wet);LP.ver++;}if(!k1)return;

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Miko Sound Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=VT323&display=swap" rel="stylesheet">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<style>
+:root{--bg:#14111c;--card:#f7f6f2;--ink:#0c0c0c;--gold:#e0b448;--mute:#6b675f;--ok:#2e8b57;--synth:#7a5af0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#f7f6f2;font-family:'VT323',monospace;font-size:19px}
+canvas#c{display:none}
+header{max-width:1180px;margin:0 auto;padding:28px 20px 6px}
+h1{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:500;font-size:46px;margin:0;letter-spacing:.02em}
+.sub{opacity:.75;margin:4px 0 14px}
+.how{background:#211c2c;border:2px solid #3a3346;border-radius:14px;padding:12px 16px;line-height:1.35}
+.how code{background:#0c0a12;color:var(--gold);padding:0 6px;border-radius:5px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-bottom:1px solid #2a2434}
+.bar input{flex:1;min-width:200px;font:inherit;padding:6px 12px;border-radius:10px;border:2px solid #f7f6f2;background:#0c0a12;color:#fff}
+button{font:inherit;cursor:pointer;color:var(--ink);background:var(--card);border:3px solid var(--ink);border-radius:10px;padding:3px 12px;box-shadow:0 3px 0 var(--ink)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+button:disabled{opacity:.35;cursor:default}
+.bar button{border-color:#f7f6f2;box-shadow:none}
+.stat{opacity:.8}
+main{max-width:1180px;margin:0 auto;padding:6px 20px 60px}
+h2{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:500;font-size:30px;margin:26px 0 10px;display:flex;align-items:center;gap:12px}
+h2 button{font-family:'VT323',monospace;font-style:normal;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.card{background:var(--card);color:var(--ink);border:4px solid var(--ink);border-radius:16px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;position:relative}
+.card.playing{box-shadow:0 0 0 4px var(--gold)}
+.card .top{display:flex;align-items:center;gap:8px}
+.card .lb{flex:1;font-size:23px;line-height:1}
+.badge{font-size:15px;border-radius:7px;padding:0 6px;color:#fff;white-space:nowrap}
+.badge.synth{background:var(--synth)}.badge.file{background:var(--ok)}.badge.none{background:#999}
+.card .what{font-size:17px}
+.card .when{font-size:16px;color:var(--mute)}
+.card .fn{font-size:16px;display:flex;align-items:center;gap:6px;margin-top:2px}
+.card .fn code{background:#ebe7dd;border-radius:6px;padding:0 6px;cursor:pointer}
+.card .fn code:hover{background:var(--gold)}
+.card .btns{display:flex;gap:8px;margin-top:6px}
+.card .btns button{flex:1;font-size:18px}
+.card.unused{opacity:.6}
+.lib{margin-top:6px;border-top:2px dashed #cfc9bc;padding-top:6px}
+.lib summary{cursor:pointer;font-size:17px;color:#2e5aa8;list-style:none}
+.lib summary::-webkit-details-marker{display:none}
+.lib .rows{max-height:210px;overflow:auto;margin-top:4px;display:flex;flex-direction:column;gap:3px}
+.lib .row{display:flex;align-items:center;gap:6px;font-size:15px}
+.lib .row span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib .row.cur span{color:var(--ok);font-weight:bold}
+.lib button{font-size:14px;padding:0 7px;border-width:2px;box-shadow:0 2px 0 var(--ink)}
+.lib .all{margin:2px 0 4px;width:100%}
+.reset{font-size:14px;padding:0 7px;border-width:2px;box-shadow:0 2px 0 var(--ink)}
+.copied{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--gold);color:var(--ink);padding:4px 14px;border-radius:10px;border:3px solid var(--ink);opacity:0;transition:opacity .2s}
+.copied.on{opacity:1}
+audio{width:100%;height:32px;margin-top:4px}
+.gate{position:fixed;inset:0;z-index:9;background:rgba(10,8,16,.92);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:16px}
+.gate button{font-size:26px;padding:8px 26px}
+@media (max-width:520px){h1{font-size:34px}}
+</style>
+</head>
+<body>
+<canvas id="c" width="1" height="1"></canvas>
+<div class="gate" id="gate"><h1>Miko Sound Board</h1><div>Every sound in the game, in one place.</div><button id="go">▶ turn sound on</button></div>
+<header>
+  <h1>Miko Sound Board</h1>
+  <div class="sub">Every sound in the game: what it is, when it plays, and how to swap it for your own recording.</div>
+  <div class="how">
+    <b>To replace a sound:</b> drop an audio file named after it into <code>audio/oneshots/</code> (for example <code>bark.mp3</code>), then press <b>Rescan</b> here or reload the game.
+    mp3, wav, ogg and m4a all work. For variety, add several takes, like <code>step_1.mp3</code>, <code>step_2.mp3</code> and <code>step_3.mp3</code>, and the game picks one at random each time.
+    Delete the file to go back to the built-in sound. Click any file name to copy it.<br>
+    <b>Or pick a real recording:</b> open <b>🎧 real sounds</b> on a card, listen, and press <b>use</b>. It's copied into <code>audio/oneshots/</code> for you (free CC0 sounds from Kenney, in <code>audio/library/</code>).
+  </div>
+</header>
+<div class="bar">
+  <input id="q" type="search" placeholder="search: bark, train, water…">
+  <button id="rescan">⟳ Rescan files</button>
+  <label>volume <input id="vol" type="range" min="0" max="1.5" step="0.05" value="1"></label>
+  <span class="stat" id="stat"></span>
+</div>
+<main id="main"></main>
+<div class="copied" id="copied">copied</div>
+
+<script type="module">
+import { AU, initAudio, sfx, loadSfxFiles, SFX_FILES } from './js/audio.js';
+import { SFX_GROUPS } from './js/sfxinfo.js';
+
+// the location ambience beds (audio/ambience/) and the music files, listed for completeness
+const BEDS = [['city','City night hum'],['highway','Highway / expressway'],['traffic','Street traffic'],['cobble','Cobblestones: steps & chatter'],['plaza','Squares: crowd & buskers'],
+  ['cafe','Café terraces'],['park','Parks: birds, crickets, leaves'],['water','River lapping on the quays'],['open','Open river & wind'],['canal','Lachine Canal & locks'],
+  ['marina','Marina: rigging & hulls'],['port','Cruise terminal'],['fair','Old Port fair & Ferris wheel'],['underpass','Under the overpass']];
+const MUSIC = [['intro','Intro film music','audio/intro.mp3','Plays over the title and loading bar'],['station1','Radio station 1 · 88.1','audio/station1.mp3','Radio, unlocked after 5 places'],
+  ['station2',"Radio station 2 · Mark's Radio Show",'audio/station2.mp3','Radio, unlocked after 10 places'],['station3','Radio station 3 · 101.9','audio/station3.mp3','Radio, unlocked after 15 places']];
+const EXT = /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
+let CANDS = {}; let lplayer = null;
+async function useFiles(name, files) { const r = await fetch(files.length ? '/__sfx_use' : '/__sfx_clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, files }) });
+  if (!r.ok) { alert('Could not save. Is the game running with python3 serve.py?'); return; } const open = [...document.querySelectorAll('details.lib[open]')].map(d => d.closest('.card').dataset.name);
+  await render(); for (const n of open) { const d = document.querySelector(`.card[data-name="${n}"] details.lib`); if (d) d.open = true; }
+  const c = document.querySelector(`.card[data-name="${name}"]`); if (c) { flash(c); if (files.length) play(name); } }
+const $ = s => document.querySelector(s);
+const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function listDir(d) { try { const r = await fetch(d + '/'); if (!r.ok) return []; return [...(await r.text()).matchAll(/href="([^"?#]+)"/g)].map(m => decodeURIComponent(m[1])).filter(f => EXT.test(f)); } catch (e) { return []; } }
+async function exists(u) { try { const r = await fetch(u, { method: 'HEAD' }); return r.ok; } catch (e) { return false; } }
+
+function flash(card) { card.classList.add('playing'); setTimeout(() => card.classList.remove('playing'), 700); }
+function play(name, synth) { AU.synthOnly = !!synth; sfx(name); AU.synthOnly = false; }
+function copy(t) { navigator.clipboard?.writeText(t).catch(() => {}); const c = $('#copied'); c.textContent = 'copied ' + t; c.classList.add('on'); setTimeout(() => c.classList.remove('on'), 1100); }
+
+async function render() {
+  const [amb, cands] = await Promise.all([listDir('audio/ambience'), fetch('audio/library/candidates.json').then(r => r.ok ? r.json() : {}).catch(() => ({})), loadSfxFiles()]);
+  CANDS = cands;
+  const ambHave = {}; for (const f of amb) ambHave[f.replace(EXT, '').toLowerCase()] = f;
+  const music = await Promise.all(MUSIC.map(async m => [...m, await exists(m[2])]));
+  let html = '', total = 0, mine = 0;
+  for (const g of SFX_GROUPS) {
+    html += `<h2>${g.title} <button data-all="${g.title}">▶ play all</button></h2><div class="grid" data-g="${g.title}">`;
+    for (const [name, label, what, when] of g.items) {
+      total++; const f = SFX_FILES[name]; if (f) mine++;
+      html += `<div class="card ${/unused/.test(label) ? 'unused' : ''}" data-name="${name}" data-search="${esc((name + ' ' + label + ' ' + what + ' ' + when).toLowerCase())}">
+        <div class="top"><span class="lb">${esc(label)}</span>${f ? `<span class="badge file">your file${f.length > 1 ? ' ×' + f.length : ''}</span>` : '<span class="badge synth">built-in</span>'}</div>
+        <div class="what">${esc(what)}</div><div class="when">${esc(when)}</div>
+        <div class="fn">file: <code data-copy="${name}.mp3">${name}.mp3</code>${f ? ` ← ${f.map(esc).join(', ')}` : ''}</div>
+        <div class="btns"><button data-play="${name}" data-synth="1">▶ built-in</button><button data-play="${name}" ${f ? '' : 'disabled'}>▶ your file</button></div>
+        ${f ? `<div><button class="reset" data-reset="${name}">↺ back to built-in</button></div>` : ''}
+        ${(cands[name] || []).length ? `<details class="lib"><summary>🎧 real sounds (${cands[name].length}) ▾</summary>
+          ${/^(step|crunch|clop|clink|creak|clack|jump)$/.test(name) ? `<button class="all" data-useall="${name}">use a mix of 5 as takes</button>` : ''}
+          <div class="rows">${cands[name].map(c => { const nm = c.split('/').pop();
+            return `<div class="row"><button data-lplay="${esc(c)}">▶</button><span title="${esc(c)}">${esc(nm.replace(/\.ogg$/, ''))}</span><button data-use="${name}" data-src="${esc(c)}">use</button></div>`; }).join('')}</div></details>` : ''}</div>`;
+    }
+    html += '</div>';
+  }
+  html += `<h2>Location ambience</h2><div class="how" style="margin-bottom:10px">Long background beds that crossfade by where Miko stands. Drop files into <code>audio/ambience/</code> named as below (details in audio/ambience/README.md). See where each plays in the game: map (M), then B.</div><div class="grid">`;
+  for (const [id, label] of BEDS) { const f = ambHave[id];
+    html += `<div class="card" data-search="${esc((id + ' ' + label).toLowerCase())}"><div class="top"><span class="lb">${esc(label)}</span>${f ? '<span class="badge file">your file</span>' : '<span class="badge synth">built-in</span>'}</div>
+      <div class="fn">file: <code data-copy="${id}.mp3">${id}.mp3</code>${f ? ' ← ' + esc(f) : ''}</div>${f ? `<audio controls preload="none" src="audio/ambience/${encodeURIComponent(f)}"></audio>` : '<div class="when">no file yet, the game makes this sound itself</div>'}</div>`; }
+  html += `</div><h2>Music</h2><div class="grid">`;
+  for (const [id, label, url, when, ok] of music)
+    html += `<div class="card" data-search="${esc((id + ' ' + label).toLowerCase())}"><div class="top"><span class="lb">${esc(label)}</span>${ok ? '<span class="badge file">file</span>' : '<span class="badge none">missing</span>'}</div>
+      <div class="when">${esc(when)}</div><div class="fn">file: <code data-copy="${url}">${url}</code></div>${ok ? `<audio controls preload="none" src="${url}"></audio>` : ''}</div>`;
+  html += '</div>';
+  $('#main').innerHTML = html;
+  $('#stat').textContent = `${total} effects · ${mine} replaced with your files`;
+  filter();
+}
+function filter() { const q = $('#q').value.trim().toLowerCase();
+  document.querySelectorAll('.card').forEach(c => c.style.display = !q || c.dataset.search.includes(q) ? '' : 'none'); }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-play]'); if (b) { play(b.dataset.play, b.dataset.synth); flash(b.closest('.card')); return; }
+  const c = e.target.closest('[data-copy]'); if (c) { copy(c.dataset.copy); return; }
+  const lp = e.target.closest('[data-lplay]'); if (lp) { if (lplayer) lplayer.pause(); lplayer = new Audio('audio/library/' + lp.dataset.lplay); lplayer.volume = Math.min(1, AU.vol.sfx); lplayer.play(); return; }
+  const u = e.target.closest('[data-use]'); if (u) { useFiles(u.dataset.use, [u.dataset.src]); return; }
+  const ua = e.target.closest('[data-useall]'); if (ua) { const L = CANDS[ua.dataset.useall] || []; useFiles(ua.dataset.useall, L.slice(0, 5)); return; }
+  const rs = e.target.closest('[data-reset]'); if (rs) { useFiles(rs.dataset.reset, []); return; }
+  const a = e.target.closest('[data-all]'); if (a) { const cards = [...document.querySelectorAll(`.grid[data-g="${a.dataset.all}"] .card`)].filter(c => c.style.display !== 'none');
+    cards.forEach((c, i) => setTimeout(() => { play(c.dataset.name); flash(c); }, i * 1400)); }
+});
+$('#q').addEventListener('input', filter);
+$('#rescan').addEventListener('click', render);
+$('#vol').addEventListener('input', e => { AU.vol.sfx = +e.target.value; });
+$('#go').addEventListener('click', () => { AU.on = true; initAudio(); AU.ctx.resume(); $('#gate').remove(); render(); });
+</script>
+</body>
+</html>

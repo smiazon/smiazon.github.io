@@ -1,0 +1,4257 @@
+{
+"2pierrots": {
+"dh": "71cc963b2b8ecc71",
+"w": 180,
+"h": 180,
+"asp": 1.0,
+"dark": 0.0,
+"light": 0.305,
+"fill": 0.783,
+"hues": [
+[
+6,
+0.387,
+"#003d75",
+"#1c87ea"
+],
+[
+11,
+0.21,
+"#c53035",
+"#ea3a3f"
+]
+],
+"grey": 0.0,
+"file": "2pierrots.png",
+"look": "cut"
+},
+"3-brasseurs": {
+"dh": "b2aa69cc0f718eb2",
+"w": 256,
+"h": 114,
+"asp": 2.246,
+"dark": 0.508,
+"light": 0.106,
+"fill": 0.523,
+"hues": [
+[
+0,
+0.261,
+"#d61506",
+"#ea2a1c"
+]
+],
+"grey": 0.126,
+"file": "3-brasseurs.png",
+"look": "cut"
+},
+"48-rue-notre-dame-est": {
+"dh": "4109314dccccee31",
+"w": 254,
+"h": 124,
+"asp": 2.048,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.424,
+"hues": [
+[
+0,
+1.0,
+"#b6522b",
+"#ea6938"
+]
+],
+"grey": 0,
+"file": "48-rue-notre-dame-est.svg",
+"look": "mono"
+},
+"49th-parallel": {
+"dh": "b96868b95246a59a",
+"w": 108,
+"h": 58,
+"asp": 1.862,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.139,
+"hues": [],
+"grey": 0,
+"file": "49th-parallel.png",
+"look": "tube"
+},
+"accueil-bonneau": {
+"dh": "4dcd0dcc2bcce833",
+"w": 83,
+"h": 148,
+"asp": 0.561,
+"dark": 0.0,
+"light": 0.533,
+"fill": 0.438,
+"hues": [
+[
+11,
+0.466,
+"#d93e5e",
+"#ea4366"
+]
+],
+"grey": 0,
+"file": "accueil-bonneau.png",
+"look": "cut"
+},
+"agua-farina": {
+"dh": "a76444c33e784440",
+"w": 256,
+"h": 93,
+"asp": 2.753,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.113,
+"hues": [],
+"grey": 0,
+"file": "agua-farina.png",
+"look": "mono"
+},
+"alliance-francaise": {
+"dh": "1501019295999987",
+"w": 256,
+"h": 61,
+"asp": 4.197,
+"dark": 0.0,
+"light": 0.532,
+"fill": 1.0,
+"hues": [
+[
+11,
+0.385,
+"#df2845",
+"#ea2a48"
+]
+],
+"grey": 0.083,
+"file": "alliance-francaise.png",
+"look": "cut"
+},
+"alliance-prevel-inc": {
+"dh": "42d55556544a5e4b",
+"w": 256,
+"h": 69,
+"asp": 3.71,
+"dark": 0.641,
+"light": 0.0,
+"fill": 0.285,
+"hues": [
+[
+0,
+0.359,
+"#ef3124",
+"#ef3124"
+]
+],
+"grey": 0,
+"file": "alliance-prevel-inc.svg",
+"look": "cut"
+},
+"arahova-souvlaki": {
+"dh": "78e9696b6971a263",
+"w": 256,
+"h": 75,
+"asp": 3.413,
+"dark": 0.362,
+"light": 0.0,
+"fill": 0.372,
+"hues": [
+[
+6,
+0.638,
+"#0dbff1",
+"#1dc2f1"
+]
+],
+"grey": 0,
+"file": "arahova-souvlaki.png",
+"look": "tube"
+},
+"artisans-canada": {
+"dh": "0813a7a4a0b4b484",
+"w": 256,
+"h": 69,
+"asp": 3.71,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.115,
+"hues": [
+[
+4,
+0.944,
+"#19492f",
+"#52ea97"
+]
+],
+"grey": 0,
+"file": "artisans-canada.png",
+"look": "mono"
+},
+"astucemedia": {
+"dh": "c2d5d5124a455261",
+"w": 256,
+"h": 46,
+"asp": 5.565,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.076,
+"hues": [],
+"grey": 0,
+"file": "astucemedia.png",
+"look": "mono"
+},
+"atelier-mixologie": {
+"dh": "f0cc96b2b296ccf0",
+"w": 255,
+"h": 256,
+"asp": 0.996,
+"dark": 0.725,
+"light": 0.002,
+"fill": 0.779,
+"hues": [
+[
+1,
+0.233,
+"#7b734d",
+"#ead992"
+]
+],
+"grey": 0.039,
+"file": "atelier-mixologie.png",
+"look": "cut"
+},
+"auberge-du-vieux-port": {
+"dh": "e0e4608fadba2ac4",
+"w": 256,
+"h": 56,
+"asp": 4.571,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.295,
+"hues": [],
+"grey": 0,
+"file": "auberge-du-vieux-port.svg",
+"look": "mono"
+},
+"avant-scene": {
+"dh": "5a9ab59aaa5576aa",
+"w": 256,
+"h": 32,
+"asp": 8.0,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.155,
+"hues": [],
+"grey": 0,
+"file": "avant-scene.svg",
+"look": "tube"
+},
+"banque-laurentienne": {
+"dh": "961951595c531190",
+"w": 246,
+"h": 74,
+"asp": 3.324,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.413,
+"hues": [
+[
+7,
+0.695,
+"#12406f",
+"#2688ea"
+],
+[
+1,
+0.16,
+"#dba720",
+"#eab222"
+],
+[
+6,
+0.14,
+"#19446c",
+"#3794ea"
+]
+],
+"grey": 0,
+"file": "banque-laurentienne.svg",
+"look": "cut"
+},
+"banque-nationale": {
+"dh": "2a34b48c99b4b69b",
+"w": 256,
+"h": 67,
+"asp": 3.821,
+"dark": 0.447,
+"light": 0.0,
+"fill": 0.387,
+"hues": [
+[
+11,
+0.553,
+"#de161d",
+"#ea1c23"
+]
+],
+"grey": 0,
+"file": "banque-nationale.svg",
+"look": "mono"
+},
+"banque-scotia": {
+"dh": "ecc0b1e8e872dcc0",
+"w": 57,
+"h": 63,
+"asp": 0.905,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.515,
+"hues": [
+[
+11,
+1.0,
+"#eb111f",
+"#eb1c29"
+]
+],
+"grey": 0,
+"file": "banque-scotia.png",
+"look": "mono"
+},
+"bar-a-beurre": {
+"dh": "4592d465800db68b",
+"w": 100,
+"h": 46,
+"asp": 2.174,
+"dark": 0.31,
+"light": 0.069,
+"fill": 0.242,
+"hues": [
+[
+11,
+0.595,
+"#947a81",
+"#f4f2ec"
+]
+],
+"grey": 0.025,
+"file": "bar-a-beurre.png",
+"look": "mono"
+},
+"bdc-banque-de-developpement-du-canada": {
+"dh": "33b2bad8d8dcd4d0",
+"w": 55,
+"h": 57,
+"asp": 0.965,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.539,
+"hues": [
+[
+11,
+0.545,
+"#aa162a",
+"#ea1f3a"
+],
+[
+0,
+0.455,
+"#d62c25",
+"#ea3028"
+]
+],
+"grey": 0,
+"file": "bdc-banque-de-developpement-du-canada.png",
+"look": "cut"
+},
+"belgard-barberclub": {
+"dh": "10512a6b63695d86",
+"w": 256,
+"h": 157,
+"asp": 1.631,
+"dark": 0.0,
+"light": 0.738,
+"fill": 0.149,
+"hues": [
+[
+1,
+0.242,
+"#9a8e5c",
+"#ead98c"
+]
+],
+"grey": 0.02,
+"file": "belgard-barberclub.png",
+"look": "cut"
+},
+"belocum-remplacement-sur-demande": {
+"dh": "d4d9d956d4d7d6d3",
+"w": 72,
+"h": 48,
+"asp": 1.5,
+"dark": 0.0,
+"light": 0.648,
+"fill": 0.625,
+"hues": [
+[
+7,
+0.275,
+"#303350",
+"#8b96ea"
+]
+],
+"grey": 0.077,
+"file": "belocum-remplacement-sur-demande.png",
+"look": "cut"
+},
+"ben-jerry-s": {
+"dh": "71cc2723734d8623",
+"w": 255,
+"h": 73,
+"asp": 3.493,
+"dark": 0.335,
+"light": 0.263,
+"fill": 0.647,
+"hues": [
+[
+1,
+0.216,
+"#7d5d17",
+"#eaad2b"
+]
+],
+"grey": 0.186,
+"file": "ben-jerry-s.svg",
+"look": "cut"
+},
+"benny-co": {
+"dh": "6996968ecc525b29",
+"w": 255,
+"h": 255,
+"asp": 1.0,
+"dark": 0.321,
+"light": 0.036,
+"fill": 0.98,
+"hues": [
+[
+11,
+0.281,
+"#cb1016",
+"#ea1c22"
+],
+[
+0,
+0.22,
+"#b8241b",
+"#ea2e22"
+],
+[
+1,
+0.117,
+"#e4a622",
+"#eaab23"
+]
+],
+"grey": 0.026,
+"file": "benny-co.png",
+"look": "cut"
+},
+"bijoux-red-tag-jewelry": {
+"dh": "22ceac6e1ad46a1a",
+"w": 256,
+"h": 138,
+"asp": 1.855,
+"dark": 0.869,
+"light": 0.0,
+"fill": 0.212,
+"hues": [
+[
+11,
+0.08,
+"#aa2023",
+"#ea2c30"
+]
+],
+"grey": 0,
+"file": "bijoux-red-tag-jewelry.png",
+"look": "cut"
+},
+"bistro-brasserie-les-soeurs-grises": {
+"dh": "4d4c8e0f161ec84b",
+"w": 110,
+"h": 198,
+"asp": 0.556,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.273,
+"hues": [],
+"grey": 0,
+"file": "bistro-brasserie-les-soeurs-grises.svg",
+"look": "mono"
+},
+"bol-de-vie": {
+"dh": "9617697969691786",
+"w": 256,
+"h": 206,
+"asp": 1.243,
+"dark": 0.0,
+"light": 0.445,
+"fill": 0.667,
+"hues": [
+[
+1,
+0.305,
+"#c7a263",
+"#eabe74"
+],
+[
+0,
+0.178,
+"#806b59",
+"#eac4a2"
+]
+],
+"grey": 0.054,
+"file": "bol-de-vie.png",
+"look": "cut"
+},
+"bonaldo": {
+"dh": "aa898d9d8d8d9492",
+"w": 256,
+"h": 42,
+"asp": 6.095,
+"dark": 0.0,
+"light": 0.678,
+"fill": 0.329,
+"hues": [],
+"grey": 0.322,
+"file": "bonaldo.svg",
+"look": "tube"
+},
+"boqueria": {
+"dh": "0e8e06d93232b5a2",
+"w": 256,
+"h": 118,
+"asp": 2.169,
+"dark": 0.0,
+"light": 0.557,
+"fill": 0.193,
+"hues": [
+[
+2,
+0.442,
+"#789b4c",
+"#b5ea72"
+]
+],
+"grey": 0,
+"file": "boqueria.png",
+"look": "cut"
+},
+"bord-elle-boutique-bar-and-eatery": {
+"dh": "0e968e96964db4d4",
+"w": 246,
+"h": 179,
+"asp": 1.374,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.126,
+"hues": [
+[
+1,
+1.0,
+"#e6d17e",
+"#ead580"
+]
+],
+"grey": 0,
+"file": "bord-elle-boutique-bar-and-eatery.png",
+"look": "mono"
+},
+"boutique-anne-de-shalla": {
+"dh": "aae353aa2455d535",
+"w": 256,
+"h": 107,
+"asp": 2.393,
+"dark": 0.465,
+"light": 0.041,
+"fill": 0.296,
+"hues": [],
+"grey": 0.494,
+"file": "boutique-anne-de-shalla.png",
+"look": "mono"
+},
+"boutique-bonjour-montreal": {
+"dh": "2024128459b5b64b",
+"w": 245,
+"h": 66,
+"asp": 3.712,
+"dark": 0.0,
+"light": 0.16,
+"fill": 0.17,
+"hues": [
+[
+6,
+0.837,
+"#527e86",
+"#8fddea"
+]
+],
+"grey": 0,
+"file": "boutique-bonjour-montreal.png",
+"look": "mono"
+},
+"boutique-salmo-nature": {
+"dh": "174971e0e8314d0f",
+"w": 256,
+"h": 135,
+"asp": 1.896,
+"dark": 0.055,
+"light": 0.0,
+"fill": 0.781,
+"hues": [
+[
+1,
+0.902,
+"#cabd8f",
+"#eadba6"
+]
+],
+"grey": 0,
+"file": "boutique-salmo-nature.png",
+"look": "plate"
+},
+"brasserie-701": {
+"dh": "f0cc33692b33ccf0",
+"w": 256,
+"h": 254,
+"asp": 1.008,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.174,
+"hues": [],
+"grey": 0,
+"file": "brasserie-701.svg",
+"look": "tube"
+},
+"brit-chips": {
+"dh": "c46959c765f086e2",
+"w": 231,
+"h": 256,
+"asp": 0.902,
+"dark": 0.224,
+"light": 0.104,
+"fill": 0.686,
+"hues": [
+[
+6,
+0.314,
+"#577386",
+"#99c9ea"
+],
+[
+11,
+0.17,
+"#9d2b35",
+"#ea404f"
+],
+[
+7,
+0.1,
+"#3d4879",
+"#788cea"
+]
+],
+"grey": 0.023,
+"file": "brit-chips.png",
+"look": "cut"
+},
+"browsbae": {
+"dh": "b2233b25a8ad5dd0",
+"w": 256,
+"h": 119,
+"asp": 2.151,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.177,
+"hues": [
+[
+0,
+0.996,
+"#775e4f",
+"#eabb9d"
+]
+],
+"grey": 0,
+"file": "browsbae.png",
+"look": "mono"
+},
+"bureau-en-gros": {
+"dh": "909c12456564cd91",
+"w": 256,
+"h": 47,
+"asp": 5.447,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.182,
+"hues": [
+[
+0,
+0.869,
+"#ce0000",
+"#ea1c1c"
+]
+],
+"grey": 0.131,
+"file": "bureau-en-gros.svg",
+"look": "mono"
+},
+"ca-roule-montreal-on-wheels": {
+"dh": "98d0bcba3a2b242c",
+"w": 256,
+"h": 90,
+"asp": 2.844,
+"dark": 0.296,
+"light": 0.0,
+"fill": 0.354,
+"hues": [
+[
+11,
+0.704,
+"#d81d28",
+"#ea1f2b"
+]
+],
+"grey": 0,
+"file": "ca-roule-montreal-on-wheels.png",
+"look": "mono"
+},
+"cacao-70": {
+"dh": "8e8e33333317694d",
+"w": 93,
+"h": 111,
+"asp": 0.838,
+"dark": 0.0,
+"light": 0.508,
+"fill": 0.667,
+"hues": [
+[
+0,
+0.492,
+"#f79b71",
+"#f79b71"
+]
+],
+"grey": 0,
+"file": "cacao-70.png",
+"look": "cut"
+},
+"cafe-bistro-van-houtte": {
+"dh": "89e96f4e4e6f6e6c",
+"w": 256,
+"h": 32,
+"asp": 8.0,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.41,
+"hues": [],
+"grey": 0,
+"file": "cafe-bistro-van-houtte.png",
+"look": "tube"
+},
+"cafe-depot": {
+"dh": "33f4f0d292d4f833",
+"w": 150,
+"h": 150,
+"asp": 1.0,
+"dark": 0.658,
+"light": 0.17,
+"fill": 0.786,
+"hues": [],
+"grey": 0.163,
+"file": "cafe-depot.png",
+"look": "neg"
+},
+"cafe-van-houtte": {
+"dh": "134dcc8c8c9b4b2f",
+"w": 225,
+"h": 225,
+"asp": 1.0,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.289,
+"hues": [],
+"grey": 0,
+"file": "cafe-van-houtte.png",
+"look": "mono"
+},
+"cafe-vienne": {
+"dh": "7059496d942525d8",
+"w": 192,
+"h": 147,
+"asp": 1.306,
+"dark": 0.0,
+"light": 0.117,
+"fill": 0.724,
+"hues": [
+[
+11,
+0.883,
+"#a02133",
+"#ea304b"
+]
+],
+"grey": 0,
+"file": "cafe-vienne.png",
+"look": "mono"
+},
+"camtec-photo": {
+"dh": "468b9b6b3b1b8dc4",
+"w": 256,
+"h": 235,
+"asp": 1.089,
+"dark": 0.248,
+"light": 0.573,
+"fill": 1.0,
+"hues": [],
+"grey": 0.179,
+"file": "camtec-photo.png",
+"look": "plate"
+},
+"canadian-maple-delights": {
+"dh": "4c0e0ec65732b28e",
+"w": 256,
+"h": 143,
+"asp": 1.79,
+"dark": 0.0,
+"light": 0.714,
+"fill": 0.158,
+"hues": [
+[
+1,
+0.286,
+"#feae39",
+"#feae39"
+]
+],
+"grey": 0,
+"file": "canadian-maple-delights.png",
+"look": "cut"
+},
+"centre-d-histoire-de-montreal": {
+"dh": "9696aaccf46921b2",
+"w": 254,
+"h": 183,
+"asp": 1.388,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.284,
+"hues": [
+[
+0,
+1.0,
+"#e00000",
+"#ea1c1c"
+]
+],
+"grey": 0,
+"file": "centre-d-histoire-de-montreal.svg",
+"look": "tube"
+},
+"centre-de-service-desjardins-caisse-de-la-cultur": {
+"dh": "211246e4ea5a1230",
+"w": 253,
+"h": 55,
+"asp": 4.6,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.234,
+"hues": [
+[
+5,
+1.0,
+"#00894f",
+"#1cea93"
+]
+],
+"grey": 0,
+"file": "centre-de-service-desjardins-caisse-de-la-cultur.svg",
+"look": "mono"
+},
+"centre-des-sciences-de-montreal-star-wars-identi": {
+"dh": "f0b41263638296f0",
+"w": 256,
+"h": 256,
+"asp": 1.0,
+"dark": 0.0,
+"light": 0.075,
+"fill": 0.785,
+"hues": [
+[
+11,
+0.925,
+"#da0e27",
+"#ea1c35"
+]
+],
+"grey": 0,
+"file": "centre-des-sciences-de-montreal-star-wars-identi.svg",
+"look": "mono"
+},
+"century-21": {
+"dh": "5454aa6a66a6ec6c",
+"w": 256,
+"h": 30,
+"asp": 8.533,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.437,
+"hues": [
+[
+1,
+0.976,
+"#aca184",
+"#eadbb4"
+]
+],
+"grey": 0.024,
+"file": "century-21.png",
+"look": "tube"
+},
+"chateau-ramezay": {
+"dh": "b829292d2aa5a51a",
+"w": 176,
+"h": 78,
+"asp": 2.256,
+"dark": 0.036,
+"light": 0.063,
+"fill": 0.385,
+"hues": [
+[
+11,
+0.138,
+"#ef7579",
+"#ef7579"
+]
+],
+"grey": 0.744,
+"file": "chateau-ramezay.png",
+"look": "cut"
+},
+"chez-eric": {
+"dh": "f0f4e4aa12cdecf0",
+"w": 193,
+"h": 88,
+"asp": 2.193,
+"dark": 0.724,
+"light": 0.114,
+"fill": 0.784,
+"hues": [],
+"grey": 0.13,
+"file": "chez-eric.png",
+"look": "neg"
+},
+"chez-suzzette-crepes": {
+"dh": "0d4dccd44d1b86cc",
+"w": 150,
+"h": 120,
+"asp": 1.25,
+"dark": 0.015,
+"light": 0.279,
+"fill": 0.61,
+"hues": [
+[
+5,
+0.244,
+"#2f7c59",
+"#59eaa8"
+],
+[
+1,
+0.24,
+"#e4c24e",
+"#eac751"
+],
+[
+4,
+0.074,
+"#357d52",
+"#63ea9a"
+]
+],
+"grey": 0.081,
+"file": "chez-suzzette-crepes.png",
+"look": "cut"
+},
+"cibc-branch-abm-montreal": {
+"dh": "aa2a566565562aaa",
+"w": 256,
+"h": 65,
+"asp": 3.938,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.468,
+"hues": [
+[
+11,
+1.0,
+"#bc1e3e",
+"#ea264e"
+]
+],
+"grey": 0,
+"file": "cibc-branch-abm-montreal.svg",
+"look": "mono"
+},
+"cibc": {
+"dh": "61eccc8e8eccec61",
+"w": 167,
+"h": 149,
+"asp": 1.121,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.528,
+"hues": [
+[
+11,
+1.0,
+"#a91e40",
+"#ea2a58"
+]
+],
+"grey": 0,
+"file": "cibc.png",
+"look": "mono"
+},
+"cima": {
+"dh": "6c6cac8e8fa7d7d2",
+"w": 146,
+"h": 34,
+"asp": 4.294,
+"dark": 0.0,
+"light": 0.727,
+"fill": 0.419,
+"hues": [
+[
+2,
+0.273,
+"#99ca45",
+"#b1ea4f"
+]
+],
+"grey": 0,
+"file": "cima.png",
+"look": "cut"
+},
+"cime-environnements-d-affaires": {
+"dh": "b34c989154af9690",
+"w": 175,
+"h": 117,
+"asp": 1.496,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.184,
+"hues": [],
+"grey": 0,
+"file": "cime-environnements-d-affaires.png",
+"look": "mono"
+},
+"cinesite-studio": {
+"dh": "20c6263222a0c324",
+"w": 256,
+"h": 64,
+"asp": 4.0,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.514,
+"hues": [],
+"grey": 0,
+"file": "cinesite-studio.svg",
+"look": "mono"
+},
+"clinique-dentaire-du-vieux-montreal": {
+"dh": "49b62fcc84b3cc49",
+"w": 256,
+"h": 194,
+"asp": 1.32,
+"dark": 0.218,
+"light": 0.305,
+"fill": 0.617,
+"hues": [],
+"grey": 0.476,
+"file": "clinique-dentaire-du-vieux-montreal.png",
+"look": "cut"
+},
+"clusier": {
+"dh": "33964d96334dca8a",
+"w": 220,
+"h": 136,
+"asp": 1.618,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.136,
+"hues": [],
+"grey": 0,
+"file": "clusier.svg",
+"look": "mono"
+},
+"comptoir-400": {
+"dh": "943535343435b7b7",
+"w": 256,
+"h": 41,
+"asp": 6.244,
+"dark": 0.171,
+"light": 0.646,
+"fill": 0.529,
+"hues": [],
+"grey": 0.184,
+"file": "comptoir-400.png",
+"look": "cut"
+},
+"cookie-stefanie": {
+"dh": "f04d1c566bb4cccc",
+"w": 256,
+"h": 64,
+"asp": 4.0,
+"dark": 0.518,
+"light": 0.141,
+"fill": 0.204,
+"hues": [],
+"grey": 0.318,
+"file": "cookie-stefanie.png",
+"look": "cut"
+},
+"couche-tard": {
+"dh": "2d2da7f6d6945544",
+"w": 254,
+"h": 32,
+"asp": 7.938,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.435,
+"hues": [
+[
+6,
+1.0,
+"#0062a2",
+"#1c99ea"
+]
+],
+"grey": 0,
+"file": "couche-tard.svg",
+"look": "tube"
+},
+"ctrlweb": {
+"dh": "44dbeb63726063d8",
+"w": 256,
+"h": 57,
+"asp": 4.491,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.242,
+"hues": [
+[
+0,
+0.589,
+"#f2672f",
+"#f2672f"
+],
+[
+6,
+0.411,
+"#314049",
+"#9dd0ea"
+]
+],
+"grey": 0,
+"file": "ctrlweb.png",
+"look": "cut"
+},
+"dandy": {
+"dh": "acb4344d0da71b0a",
+"w": 256,
+"h": 137,
+"asp": 1.869,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.099,
+"hues": [],
+"grey": 0,
+"file": "dandy.png",
+"look": "tube"
+},
+"darling-foundry": {
+"dh": "0000242400002424",
+"w": 156,
+"h": 256,
+"asp": 0.609,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.816,
+"hues": [],
+"grey": 0,
+"file": "darling-foundry.png",
+"look": "mono"
+},
+"design-zola": {
+"dh": "70ecd4b6aacd8db7",
+"w": 84,
+"h": 165,
+"asp": 0.509,
+"dark": 0.578,
+"light": 0.164,
+"fill": 0.444,
+"hues": [],
+"grey": 0.258,
+"file": "design-zola.png",
+"look": "cut"
+},
+"divine-et-sybele": {
+"dh": "95d8c9ab3449b62e",
+"w": 215,
+"h": 52,
+"asp": 4.135,
+"dark": 0.064,
+"light": 0.121,
+"fill": 0.284,
+"hues": [],
+"grey": 0.815,
+"file": "divine-et-sybele.png",
+"look": "mono"
+},
+"domino-s-pizza": {
+"dh": "40a0c88bf1d4c0d9",
+"w": 256,
+"h": 54,
+"asp": 4.741,
+"dark": 0.0,
+"light": 0.044,
+"fill": 0.359,
+"hues": [
+[
+6,
+0.83,
+"#0794e5",
+"#1c9fea"
+],
+[
+0,
+0.122,
+"#ff2a2a",
+"#ff2a2a"
+]
+],
+"grey": 0,
+"file": "domino-s-pizza.svg",
+"look": "cut"
+},
+"dq": {
+"dh": "873111abaa33cb76",
+"w": 256,
+"h": 167,
+"asp": 1.533,
+"dark": 0.0,
+"light": 0.333,
+"fill": 0.708,
+"hues": [
+[
+11,
+0.506,
+"#ee4b4f",
+"#ee4b4f"
+],
+[
+6,
+0.069,
+"#1382c5",
+"#1c9dea"
+],
+[
+1,
+0.066,
+"#f9af5d",
+"#f9af5d"
+]
+],
+"grey": 0,
+"file": "dq.png",
+"look": "cut"
+},
+"eggspectation": {
+"dh": "7594219a4b0b3675",
+"w": 136,
+"h": 111,
+"asp": 1.225,
+"dark": 0.036,
+"light": 0.395,
+"fill": 0.305,
+"hues": [],
+"grey": 0.569,
+"file": "eggspectation.png",
+"look": "tube"
+},
+"elysees": {
+"dh": "721d0d4d4d6d426a",
+"w": 178,
+"h": 78,
+"asp": 2.282,
+"dark": 0.521,
+"light": 0.027,
+"fill": 0.375,
+"hues": [],
+"grey": 0.451,
+"file": "elysees.png",
+"look": "tube"
+},
+"embassy-suites": {
+"dh": "4c484a4c54250760",
+"w": 256,
+"h": 165,
+"asp": 1.552,
+"dark": 0.105,
+"light": 0.099,
+"fill": 0.151,
+"hues": [
+[
+5,
+0.796,
+"#26ae9e",
+"#34ead4"
+]
+],
+"grey": 0,
+"file": "embassy-suites.png",
+"look": "tube"
+},
+"encheres-champagne": {
+"dh": "16337763a3cb1b17",
+"w": 64,
+"h": 64,
+"asp": 1.0,
+"dark": 0.0,
+"light": 0.318,
+"fill": 0.796,
+"hues": [
+[
+0,
+0.682,
+"#ef8555",
+"#ef8555"
+]
+],
+"grey": 0,
+"file": "encheres-champagne.png",
+"look": "mono"
+},
+"epik-collection-groupe-hotelier": {
+"dh": "9000721205719092",
+"w": 217,
+"h": 66,
+"asp": 3.288,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.095,
+"hues": [],
+"grey": 0,
+"file": "epik-collection-groupe-hotelier.png",
+"look": "mono"
+},
+"espace-massivart": {
+"dh": "abd42e528786869e",
+"w": 256,
+"h": 97,
+"asp": 2.639,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.374,
+"hues": [],
+"grey": 0,
+"file": "espace-massivart.png",
+"look": "mono"
+},
+"familiprix": {
+"dh": "c8494865696dc4c4",
+"w": 243,
+"h": 50,
+"asp": 4.86,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.255,
+"hues": [
+[
+7,
+0.657,
+"#002856",
+"#1c7cea"
+],
+[
+3,
+0.237,
+"#6bb955",
+"#87ea6c"
+],
+[
+11,
+0.106,
+"#dd242c",
+"#ea262f"
+]
+],
+"grey": 0,
+"file": "familiprix.svg",
+"look": "cut"
+},
+"fannys-of-westmount": {
+"dh": "8c4df3f3e3cbcab4",
+"w": 256,
+"h": 93,
+"asp": 2.753,
+"dark": 0.137,
+"light": 0.657,
+"fill": 0.325,
+"hues": [],
+"grey": 0.142,
+"file": "fannys-of-westmount.png",
+"look": "cut"
+},
+"flyjin-cafe": {
+"dh": "a7675f3b2b1d1118",
+"w": 134,
+"h": 144,
+"asp": 0.931,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.121,
+"hues": [
+[
+1,
+1.0,
+"#e3ba4e",
+"#eac051"
+]
+],
+"grey": 0,
+"file": "flyjin-cafe.png",
+"look": "mono"
+},
+"g-star-canada-inc": {
+"dh": "f2c0013020a0c0f0",
+"w": 119,
+"h": 101,
+"asp": 1.178,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.683,
+"hues": [],
+"grey": 0,
+"file": "g-star-canada-inc.png",
+"look": "tube"
+},
+"galerie-d-art-inuit-images-boreales": {
+"dh": "e0b2ca8f3c576135",
+"w": 256,
+"h": 243,
+"asp": 1.053,
+"dark": 0.725,
+"light": 0.167,
+"fill": 0.913,
+"hues": [],
+"grey": 0.108,
+"file": "galerie-d-art-inuit-images-boreales.png",
+"look": "neg"
+},
+"galerie-matthew-namour": {
+"dh": "202364a4a5dd3204",
+"w": 256,
+"h": 43,
+"asp": 5.953,
+"dark": 0.418,
+"light": 0.069,
+"fill": 0.226,
+"hues": [
+[
+11,
+0.107,
+"#b63a49",
+"#ea4b5e"
+]
+],
+"grey": 0.406,
+"file": "galerie-matthew-namour.png",
+"look": "cut"
+},
+"galerie-nuances": {
+"dh": "5295999699919194",
+"w": 256,
+"h": 70,
+"asp": 3.657,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.225,
+"hues": [
+[
+11,
+0.583,
+"#ab0e13",
+"#ea1c22"
+],
+[
+0,
+0.114,
+"#830202",
+"#ea1c1c"
+]
+],
+"grey": 0.303,
+"file": "galerie-nuances.png",
+"look": "cut"
+},
+"gazette-bistro-bar": {
+"dh": "24341993160b253b",
+"w": 256,
+"h": 78,
+"asp": 3.282,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.19,
+"hues": [
+[
+11,
+0.7,
+"#522939",
+"#ea76a4"
+],
+[
+0,
+0.3,
+"#944038",
+"#ea6659"
+]
+],
+"grey": 0,
+"file": "gazette-bistro-bar.png",
+"look": "cut"
+},
+"graziella": {
+"dh": "60c8a5266e38e024",
+"w": 252,
+"h": 256,
+"asp": 0.984,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.076,
+"hues": [
+[
+11,
+1.0,
+"#b5292d",
+"#ea353b"
+]
+],
+"grey": 0,
+"file": "graziella.png",
+"look": "tube"
+},
+"grillades-torino-commerce-mondial": {
+"dh": "65a62b5761d65324",
+"w": 256,
+"h": 193,
+"asp": 1.326,
+"dark": 0.0,
+"light": 0.48,
+"fill": 0.231,
+"hues": [
+[
+1,
+0.52,
+"#fbb630",
+"#fbb630"
+]
+],
+"grey": 0,
+"file": "grillades-torino-commerce-mondial.svg",
+"look": "mono"
+},
+"groupe-pixcom-inc": {
+"dh": "d1c868636378c8c1",
+"w": 256,
+"h": 63,
+"asp": 4.063,
+"dark": 0.674,
+"light": 0.0,
+"fill": 0.311,
+"hues": [
+[
+1,
+0.326,
+"#ca9a34",
+"#eab33d"
+]
+],
+"grey": 0,
+"file": "groupe-pixcom-inc.svg",
+"look": "cut"
+},
+"groupe-regis-cote-inc": {
+"dh": "4a1d96c925144259",
+"w": 122,
+"h": 172,
+"asp": 0.709,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.208,
+"hues": [],
+"grey": 0,
+"file": "groupe-regis-cote-inc.svg",
+"look": "mono"
+},
+"ha": {
+"dh": "07cd8ceccccec8cc",
+"w": 191,
+"h": 256,
+"asp": 0.746,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.296,
+"hues": [
+[
+5,
+1.0,
+"#47e4b3",
+"#49eab8"
+]
+],
+"grey": 0,
+"file": "ha.png",
+"look": "tube"
+},
+"hang-bar": {
+"dh": "444549535653678e",
+"w": 256,
+"h": 126,
+"asp": 2.032,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.161,
+"hues": [],
+"grey": 0,
+"file": "hang-bar.png",
+"look": "mono"
+},
+"hbgc-ingenieurs": {
+"dh": "9295dda996922b36",
+"w": 182,
+"h": 80,
+"asp": 2.275,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.467,
+"hues": [
+[
+1,
+0.889,
+"#d8ad05",
+"#eac11c"
+],
+[
+6,
+0.111,
+"#005281",
+"#1ca0ea"
+]
+],
+"grey": 0,
+"file": "hbgc-ingenieurs.png",
+"look": "cut"
+},
+"heritage": {
+"dh": "5060a1a8aba1665a",
+"w": 256,
+"h": 66,
+"asp": 3.879,
+"dark": 0.221,
+"light": 0.416,
+"fill": 0.328,
+"hues": [],
+"grey": 0.363,
+"file": "heritage.png",
+"look": "cut"
+},
+"impark": {
+"dh": "522aa46979216966",
+"w": 256,
+"h": 79,
+"asp": 3.241,
+"dark": 0.662,
+"light": 0.0,
+"fill": 0.379,
+"hues": [
+[
+11,
+0.338,
+"#e61936",
+"#ea1c39"
+]
+],
+"grey": 0,
+"file": "impark.png",
+"look": "cut"
+},
+"imprimerie-reprocom": {
+"dh": "80706463b0703130",
+"w": 256,
+"h": 105,
+"asp": 2.438,
+"dark": 0.237,
+"light": 0.323,
+"fill": 0.234,
+"hues": [
+[
+6,
+0.272,
+"#46a6ef",
+"#46a6ef"
+],
+[
+7,
+0.168,
+"#206bc5",
+"#267fea"
+]
+],
+"grey": 0,
+"file": "imprimerie-reprocom.png",
+"look": "cut"
+},
+"jaf-pret-a-porter": {
+"dh": "b363733ce9d35690",
+"w": 256,
+"h": 133,
+"asp": 1.925,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.224,
+"hues": [],
+"grey": 0,
+"file": "jaf-pret-a-porter.png",
+"look": "tube"
+},
+"jardin-nelson": {
+"dh": "0696939b4dd352c2",
+"w": 256,
+"h": 122,
+"asp": 2.098,
+"dark": 0.0,
+"light": 0.231,
+"fill": 0.194,
+"hues": [
+[
+1,
+0.216,
+"#b9a858",
+"#ead46f"
+],
+[
+3,
+0.204,
+"#83a972",
+"#b6ea9f"
+],
+[
+2,
+0.191,
+"#9dac6d",
+"#d6ea94"
+],
+[
+4,
+0.134,
+"#75a980",
+"#a3eab2"
+]
+],
+"grey": 0.023,
+"file": "jardin-nelson.png",
+"look": "cut"
+},
+"john-michaels": {
+"dh": "6e6ea3a3abab21b1",
+"w": 256,
+"h": 41,
+"asp": 6.244,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.262,
+"hues": [],
+"grey": 0,
+"file": "john-michaels.png",
+"look": "tube"
+},
+"jusst": {
+"dh": "d090909a2b28b494",
+"w": 256,
+"h": 89,
+"asp": 2.876,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.264,
+"hues": [],
+"grey": 0,
+"file": "jusst.png",
+"look": "tube"
+},
+"krb-avocats": {
+"dh": "96495cddc84c35b2",
+"w": 256,
+"h": 160,
+"asp": 1.6,
+"dark": 0.0,
+"light": 0.917,
+"fill": 0.234,
+"hues": [
+[
+11,
+0.083,
+"#d9232a",
+"#ea262d"
+]
+],
+"grey": 0,
+"file": "krb-avocats.svg",
+"look": "cut"
+},
+"kung-fu-tea": {
+"dh": "f18c2e30302a99f6",
+"w": 256,
+"h": 232,
+"asp": 1.103,
+"dark": 0.691,
+"light": 0.079,
+"fill": 0.797,
+"hues": [
+[
+11,
+0.171,
+"#ca0a39",
+"#ea1c4f"
+]
+],
+"grey": 0.06,
+"file": "kung-fu-tea.png",
+"look": "cut"
+},
+"kyo-bar-japonais": {
+"dh": "b4a1a56d6bbb9834",
+"w": 256,
+"h": 186,
+"asp": 1.376,
+"dark": 0.0,
+"light": 0.874,
+"fill": 0.278,
+"hues": [
+[
+11,
+0.125,
+"#cb323a",
+"#ea3a43"
+]
+],
+"grey": 0,
+"file": "kyo-bar-japonais.png",
+"look": "cut"
+},
+"l-amour-du-pain": {
+"dh": "b39553138f4c381b",
+"w": 241,
+"h": 256,
+"asp": 0.941,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.289,
+"hues": [],
+"grey": 0,
+"file": "l-amour-du-pain.png",
+"look": "mono"
+},
+"l-empreinte-cooperative": {
+"dh": "b2b2aa2d565e23d4",
+"w": 256,
+"h": 140,
+"asp": 1.829,
+"dark": 0.282,
+"light": 0.123,
+"fill": 0.147,
+"hues": [
+[
+6,
+0.489,
+"#3f585b",
+"#a2e4ea"
+]
+],
+"grey": 0.1,
+"file": "l-empreinte-cooperative.png",
+"look": "cut"
+},
+"l-orbite": {
+"dh": "62cd0f232b178e61",
+"w": 120,
+"h": 120,
+"asp": 1.0,
+"dark": 0.67,
+"light": 0.0,
+"fill": 1.0,
+"hues": [
+[
+11,
+0.162,
+"#db2b44",
+"#ea2e49"
+],
+[
+1,
+0.065,
+"#e2be06",
+"#eac81c"
+]
+],
+"grey": 0,
+"file": "l-orbite.png",
+"look": "cut"
+},
+"l-usine-de-spaghetti-du-vieux-montreal": {
+"dh": "8a59e12dd80a2da8",
+"w": 256,
+"h": 91,
+"asp": 2.813,
+"dark": 0.181,
+"light": 0.0,
+"fill": 0.51,
+"hues": [
+[
+1,
+0.819,
+"#a29717",
+"#eada22"
+]
+],
+"grey": 0,
+"file": "l-usine-de-spaghetti-du-vieux-montreal.png",
+"look": "mono"
+},
+"la-catrina": {
+"dh": "176969696557436d",
+"w": 154,
+"h": 256,
+"asp": 0.602,
+"dark": 0.001,
+"light": 0.05,
+"fill": 0.749,
+"hues": [
+[
+7,
+0.414,
+"#5a82b2",
+"#77abea"
+],
+[
+6,
+0.227,
+"#8eb1ce",
+"#a2c9ea"
+],
+[
+11,
+0.106,
+"#f07eb4",
+"#f07eb4"
+],
+[
+10,
+0.065,
+"#e591c1",
+"#ea94c6"
+]
+],
+"grey": 0.007,
+"file": "la-catrina.png",
+"look": "cut"
+},
+"la-cave-a-manger": {
+"dh": "aaa5b19a130b0f27",
+"w": 256,
+"h": 65,
+"asp": 3.938,
+"dark": 0.0,
+"light": 0.872,
+"fill": 0.253,
+"hues": [
+[
+7,
+0.128,
+"#475892",
+"#728eea"
+]
+],
+"grey": 0,
+"file": "la-cave-a-manger.png",
+"look": "cut"
+},
+"la-champagnerie": {
+"dh": "512de6c84d826879",
+"w": 255,
+"h": 67,
+"asp": 3.806,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.3,
+"hues": [],
+"grey": 0,
+"file": "la-champagnerie.svg",
+"look": "tube"
+},
+"la-cremiere": {
+"dh": "10b2744db6d54d68",
+"w": 256,
+"h": 93,
+"asp": 2.753,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.17,
+"hues": [],
+"grey": 0,
+"file": "la-cremiere.svg",
+"look": "mono"
+},
+"la-maison-de-l-architecture-et-du-design": {
+"dh": "6059fbb135342e25",
+"w": 256,
+"h": 97,
+"asp": 2.639,
+"dark": 0.0,
+"light": 0.046,
+"fill": 0.152,
+"hues": [
+[
+1,
+0.522,
+"#d1bea0",
+"#ead6b4"
+],
+[
+0,
+0.432,
+"#c9451e",
+"#ea5023"
+]
+],
+"grey": 0,
+"file": "la-maison-de-l-architecture-et-du-design.png",
+"look": "cut"
+},
+"la-sauvagine": {
+"dh": "d291d155cbf31252",
+"w": 255,
+"h": 50,
+"asp": 5.1,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.121,
+"hues": [],
+"grey": 0,
+"file": "la-sauvagine.png",
+"look": "mono"
+},
+"la-voute": {
+"dh": "160121a080618e96",
+"w": 256,
+"h": 71,
+"asp": 3.606,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.045,
+"hues": [
+[
+2,
+0.709,
+"#d1fe00",
+"#d6fe1e"
+],
+[
+0,
+0.291,
+"#a5714d",
+"#eaa16e"
+]
+],
+"grey": 0,
+"file": "la-voute.png",
+"look": "cut"
+},
+"lambert-design-inc": {
+"dh": "202d3a3a320c2c22",
+"w": 256,
+"h": 56,
+"asp": 4.571,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.018,
+"hues": [],
+"grey": 0,
+"file": "lambert-design-inc.png",
+"look": "mono"
+},
+"le-409-brasserie-indienne": {
+"dh": "e88e0f0f0f0f8ee8",
+"w": 256,
+"h": 256,
+"asp": 1.0,
+"dark": 0.137,
+"light": 0.484,
+"fill": 0.671,
+"hues": [],
+"grey": 0.379,
+"file": "le-409-brasserie-indienne.png",
+"look": "plate"
+},
+"le-creuset": {
+"dh": "0d36545c0145e820",
+"w": 254,
+"h": 55,
+"asp": 4.618,
+"dark": 0.112,
+"light": 0.521,
+"fill": 0.644,
+"hues": [],
+"grey": 0.354,
+"file": "le-creuset.svg",
+"look": "plate"
+},
+"le-passe-compose": {
+"dh": "b2b22b2a68dcf071",
+"w": 254,
+"h": 243,
+"asp": 1.045,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.182,
+"hues": [],
+"grey": 0,
+"file": "le-passe-compose.svg",
+"look": "mono"
+},
+"le-petit-navire": {
+"dh": "71cc8ea2b286cc71",
+"w": 227,
+"h": 220,
+"asp": 1.032,
+"dark": 0.004,
+"light": 0.342,
+"fill": 0.579,
+"hues": [
+[
+0,
+0.507,
+"#f90000",
+"#f91d1d"
+]
+],
+"grey": 0.094,
+"file": "le-petit-navire.png",
+"look": "mono"
+},
+"leica-boutique-mtl": {
+"dh": "f0ccb62d3d4fc4f0",
+"w": 256,
+"h": 256,
+"asp": 1.0,
+"dark": 0.0,
+"light": 0.127,
+"fill": 0.782,
+"hues": [
+[
+0,
+0.781,
+"#ba3939",
+"#ea4747"
+],
+[
+11,
+0.092,
+"#bb393a",
+"#ea4849"
+]
+],
+"grey": 0,
+"file": "leica-boutique-mtl.png",
+"look": "cut"
+},
+"leonidas": {
+"dh": "b2b2308acad09269",
+"w": 69,
+"h": 60,
+"asp": 1.15,
+"dark": 0.008,
+"light": 0.28,
+"fill": 0.208,
+"hues": [
+[
+7,
+0.667,
+"#3e507e",
+"#7494ea"
+]
+],
+"grey": 0.008,
+"file": "leonidas.png",
+"look": "mono"
+},
+"les-moulins-la-fayette": {
+"dh": "1747593173846917",
+"w": 256,
+"h": 256,
+"asp": 1.0,
+"dark": 0.061,
+"light": 0.847,
+"fill": 0.785,
+"hues": [],
+"grey": 0.092,
+"file": "les-moulins-la-fayette.svg",
+"look": "plate"
+},
+"lhotel": {
+"dh": "591a969e872b16d4",
+"w": 150,
+"h": 121,
+"asp": 1.24,
+"dark": 0.0,
+"light": 0.324,
+"fill": 0.27,
+"hues": [
+[
+0,
+0.676,
+"#f29055",
+"#f29055"
+]
+],
+"grey": 0,
+"file": "lhotel.png",
+"look": "mono"
+},
+"loam": {
+"dh": "2b488cd4cc0f97a5",
+"w": 67,
+"h": 130,
+"asp": 0.515,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.042,
+"hues": [
+[
+1,
+1.0,
+"#f7d98e",
+"#f7d98e"
+]
+],
+"grey": 0,
+"file": "loam.png",
+"look": "mono"
+},
+"lola-bar": {
+"dh": "11d3d968782c2612",
+"w": 131,
+"h": 180,
+"asp": 0.728,
+"dark": 0.028,
+"light": 0.909,
+"fill": 1.0,
+"hues": [],
+"grey": 0.056,
+"file": "lola-bar.png",
+"look": "mono"
+},
+"mademoiselle-earth": {
+"dh": "171609f6564d4dc8",
+"w": 256,
+"h": 33,
+"asp": 7.758,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.068,
+"hues": [],
+"grey": 0,
+"file": "mademoiselle-earth.png",
+"look": "tube"
+},
+"magasin-general": {
+"dh": "512d8a51d1ec9349",
+"w": 177,
+"h": 79,
+"asp": 2.241,
+"dark": 0.299,
+"light": 0.512,
+"fill": 0.993,
+"hues": [],
+"grey": 0.189,
+"file": "magasin-general.png",
+"look": "plate"
+},
+"maggie-oakes": {
+"dh": "4a4a2c2e0c0c4cce",
+"w": 256,
+"h": 15,
+"asp": 17.067,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.273,
+"hues": [],
+"grey": 0,
+"file": "maggie-oakes.png",
+"look": "tube"
+},
+"maison-saint-paul": {
+"dh": "98163679c5c6c833",
+"w": 176,
+"h": 102,
+"asp": 1.725,
+"dark": 0.0,
+"light": 0.025,
+"fill": 0.164,
+"hues": [
+[
+11,
+0.644,
+"#fea5b3",
+"#fea5b3"
+],
+[
+1,
+0.331,
+"#f9e5b1",
+"#f9e5b1"
+]
+],
+"grey": 0,
+"file": "maison-saint-paul.png",
+"look": "cut"
+},
+"maison-saint-vincent": {
+"dh": "96968ccc2ab2b296",
+"w": 86,
+"h": 74,
+"asp": 1.162,
+"dark": 0.902,
+"light": 0.02,
+"fill": 0.699,
+"hues": [],
+"grey": 0.078,
+"file": "maison-saint-vincent.png",
+"look": "neg"
+},
+"marche-saint-laurent": {
+"dh": "31320bd8d8c0e058",
+"w": 256,
+"h": 152,
+"asp": 1.684,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.634,
+"hues": [
+[
+0,
+1.0,
+"#e41e1c",
+"#ea1f1c"
+]
+],
+"grey": 0,
+"file": "marche-saint-laurent.png",
+"look": "mono"
+},
+"marie-sophie-dion": {
+"dh": "123010d41b3b6171",
+"w": 178,
+"h": 59,
+"asp": 3.017,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.039,
+"hues": [],
+"grey": 0,
+"file": "marie-sophie-dion.png",
+"look": "mono"
+},
+"mccafe": {
+"dh": "cbdb92a5965c5656",
+"w": 256,
+"h": 95,
+"asp": 2.695,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.313,
+"hues": [
+[
+0,
+1.0,
+"#461e00",
+"#ea741c"
+]
+],
+"grey": 0,
+"file": "mccafe.svg",
+"look": "mono"
+},
+"mcdonald-s": {
+"dh": "d4962b6969964aa9",
+"w": 256,
+"h": 357,
+"asp": 0.717,
+"dark": 0.055,
+"light": 0.0,
+"fill": 0.756,
+"hues": [
+[
+11,
+0.777,
+"#da0006",
+"#ea1c22"
+],
+[
+1,
+0.121,
+"#feb90c",
+"#febe1e"
+]
+],
+"grey": 0,
+"file": "mcdonald-s.svg",
+"look": "cut"
+},
+"mediterranean-shipping-company": {
+"dh": "e4d49696ecc8e2ec",
+"w": 244,
+"h": 214,
+"asp": 1.14,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.549,
+"hues": [],
+"grey": 0,
+"file": "mediterranean-shipping-company.svg",
+"look": "tube"
+},
+"melisse": {
+"dh": "d36d6d4d4d4d4d6d",
+"w": 94,
+"h": 48,
+"asp": 1.958,
+"dark": 0.0,
+"light": 0.954,
+"fill": 0.484,
+"hues": [],
+"grey": 0.046,
+"file": "melisse.png",
+"look": "tube"
+},
+"mimi-august": {
+"dh": "2333cc8e8b89a424",
+"w": 255,
+"h": 39,
+"asp": 6.538,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.188,
+"hues": [],
+"grey": 0,
+"file": "mimi-august.png",
+"look": "mono"
+},
+"monarque": {
+"dh": "33968e2bb296aacc",
+"w": 254,
+"h": 176,
+"asp": 1.443,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.374,
+"hues": [],
+"grey": 0,
+"file": "monarque.svg",
+"look": "tube"
+},
+"montreal-kebab": {
+"dh": "9669cc6b6bd4b033",
+"w": 254,
+"h": 166,
+"asp": 1.53,
+"dark": 0.311,
+"light": 0.044,
+"fill": 0.597,
+"hues": [
+[
+1,
+0.384,
+"#dd8c1a",
+"#ea941c"
+],
+[
+0,
+0.176,
+"#984d0e",
+"#ea791c"
+]
+],
+"grey": 0.046,
+"file": "montreal-kebab.png",
+"look": "cut"
+},
+"montreal-nightlife": {
+"dh": "9999dd4fb7b7939b",
+"w": 206,
+"h": 133,
+"asp": 1.549,
+"dark": 0.0,
+"light": 0.574,
+"fill": 0.211,
+"hues": [
+[
+9,
+0.155,
+"#632778",
+"#c24cea"
+],
+[
+6,
+0.126,
+"#0a85c8",
+"#1ca1ea"
+]
+],
+"grey": 0.06,
+"file": "montreal-nightlife.png",
+"look": "cut"
+},
+"mr-puffs": {
+"dh": "0000341592354163",
+"w": 256,
+"h": 101,
+"asp": 2.535,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.44,
+"hues": [
+[
+0,
+1.0,
+"#fe5100",
+"#fe661e"
+]
+],
+"grey": 0,
+"file": "mr-puffs.png",
+"look": "mono"
+},
+"muffin-plus": {
+"dh": "2b71e446672b92c0",
+"w": 251,
+"h": 256,
+"asp": 0.98,
+"dark": 0.068,
+"light": 0.264,
+"fill": 0.202,
+"hues": [
+[
+1,
+0.356,
+"#d6bd19",
+"#eace1c"
+],
+[
+11,
+0.149,
+"#3e2c2d",
+"#eaa7ac"
+]
+],
+"grey": 0.111,
+"file": "muffin-plus.png",
+"look": "cut"
+},
+"musee-de-l-illusion-montreal": {
+"dh": "b26aa2a02063adb4",
+"w": 222,
+"h": 70,
+"asp": 3.171,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.254,
+"hues": [],
+"grey": 0,
+"file": "musee-de-l-illusion-montreal.png",
+"look": "tube"
+},
+"musee-de-la-mode": {
+"dh": "cbcb2323a5052424",
+"w": 48,
+"h": 48,
+"asp": 1.0,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.66,
+"hues": [
+[
+0,
+0.267,
+"#b3593a",
+"#ea754c"
+],
+[
+8,
+0.257,
+"#7874ad",
+"#a39eea"
+],
+[
+2,
+0.254,
+"#76934b",
+"#bcea78"
+],
+[
+1,
+0.222,
+"#b7b14d",
+"#eae363"
+]
+],
+"grey": 0,
+"file": "musee-de-la-mode.png",
+"look": "cut"
+},
+"musee-marguerite-bourgeoys": {
+"dh": "010d6152d6d2f5c5",
+"w": 233,
+"h": 81,
+"asp": 2.877,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.13,
+"hues": [],
+"grey": 0,
+"file": "musee-marguerite-bourgeoys.png",
+"look": "mono"
+},
+"n-j-douek-sons-inc": {
+"dh": "48a2afa9a9a26869",
+"w": 256,
+"h": 69,
+"asp": 3.71,
+"dark": 0.598,
+"light": 0.0,
+"fill": 0.181,
+"hues": [
+[
+3,
+0.402,
+"#47ad43",
+"#5fea5a"
+]
+],
+"grey": 0,
+"file": "n-j-douek-sons-inc.png",
+"look": "cut"
+},
+"nevski": {
+"dh": "b68096124d4d16c6",
+"w": 192,
+"h": 192,
+"asp": 1.0,
+"dark": 0.798,
+"light": 0.147,
+"fill": 1.0,
+"hues": [],
+"grey": 0.032,
+"file": "nevski.png",
+"look": "neg"
+},
+"nubra-canada": {
+"dh": "f0c48a4b35bac4f0",
+"w": 96,
+"h": 96,
+"asp": 1.0,
+"dark": 0.0,
+"light": 0.023,
+"fill": 0.785,
+"hues": [
+[
+8,
+0.954,
+"#52478a",
+"#8b79ea"
+]
+],
+"grey": 0.001,
+"file": "nubra-canada.png",
+"look": "mono"
+},
+"oncle-lee-kao": {
+"dh": "962371317179070e",
+"w": 256,
+"h": 255,
+"asp": 1.004,
+"dark": 0.14,
+"light": 0.757,
+"fill": 0.782,
+"hues": [],
+"grey": 0.102,
+"file": "oncle-lee-kao.png",
+"look": "plate"
+},
+"ongles-lyly-studio-nails-spa-old-port-montreal": {
+"dh": "c8d0744b4b4da5a5",
+"w": 256,
+"h": 149,
+"asp": 1.718,
+"dark": 0.471,
+"light": 0.203,
+"fill": 0.338,
+"hues": [],
+"grey": 0.326,
+"file": "ongles-lyly-studio-nails-spa-old-port-montreal.png",
+"look": "cut"
+},
+"oraclepoll-recherche-ltee": {
+"dh": "0c0d0f8b5c763692",
+"w": 256,
+"h": 145,
+"asp": 1.766,
+"dark": 0.0,
+"light": 0.477,
+"fill": 0.172,
+"hues": [
+[
+0,
+0.523,
+"#f03c25",
+"#f03c25"
+]
+],
+"grey": 0,
+"file": "oraclepoll-recherche-ltee.png",
+"look": "mono"
+},
+"orvis": {
+"dh": "b03a303767644ad0",
+"w": 141,
+"h": 138,
+"asp": 1.022,
+"dark": 0.0,
+"light": 0.654,
+"fill": 0.26,
+"hues": [
+[
+6,
+0.321,
+"#739d9d",
+"#abeaea"
+]
+],
+"grey": 0.025,
+"file": "orvis.png",
+"look": "cut"
+},
+"pangea": {
+"dh": "484c5ed2f29aa626",
+"w": 256,
+"h": 162,
+"asp": 1.58,
+"dark": 0.009,
+"light": 0.558,
+"fill": 0.139,
+"hues": [
+[
+11,
+0.182,
+"#e388ab",
+"#ea8db0"
+],
+[
+2,
+0.107,
+"#434637",
+"#deeab6"
+],
+[
+1,
+0.097,
+"#e4a653",
+"#eaab56"
+]
+],
+"grey": 0.048,
+"file": "pangea.png",
+"look": "cut"
+},
+"paparmane": {
+"dh": "f0cc88650b8accf0",
+"w": 256,
+"h": 256,
+"asp": 1.0,
+"dark": 0.897,
+"light": 0.02,
+"fill": 0.785,
+"hues": [],
+"grey": 0.035,
+"file": "paparmane.png",
+"look": "neg"
+},
+"paquebot": {
+"dh": "70b46964925b2bb7",
+"w": 256,
+"h": 115,
+"asp": 2.226,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.286,
+"hues": [],
+"grey": 0,
+"file": "paquebot.png",
+"look": "tube"
+},
+"peterwhart-gallery": {
+"dh": "284474a79f1c0603",
+"w": 256,
+"h": 94,
+"asp": 2.723,
+"dark": 0.869,
+"light": 0.0,
+"fill": 0.066,
+"hues": [
+[
+11,
+0.099,
+"#f31b24",
+"#f31d25"
+]
+],
+"grey": 0.032,
+"file": "peterwhart-gallery.png",
+"look": "cut"
+},
+"pincette": {
+"dh": "363131765281b313",
+"w": 256,
+"h": 102,
+"asp": 2.51,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.188,
+"hues": [],
+"grey": 0,
+"file": "pincette.png",
+"look": "mono"
+},
+"pinklablonde-club": {
+"dh": "8a1495b5a9a9da62",
+"w": 190,
+"h": 34,
+"asp": 5.588,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.097,
+"hues": [],
+"grey": 0,
+"file": "pinklablonde-club.png",
+"look": "tube"
+},
+"pizzaiolle": {
+"dh": "194a77a9aa325533",
+"w": 256,
+"h": 256,
+"asp": 1.0,
+"dark": 0.0,
+"light": 0.98,
+"fill": 0.175,
+"hues": [],
+"grey": 0,
+"file": "pizzaiolle.png",
+"look": "mono"
+},
+"pizzeria-moretti-william": {
+"dh": "8c8ccee666262626",
+"w": 179,
+"h": 156,
+"asp": 1.147,
+"dark": 0.83,
+"light": 0.0,
+"fill": 0.703,
+"hues": [
+[
+1,
+0.17,
+"#7e6f4c",
+"#eacf8d"
+]
+],
+"grey": 0,
+"file": "pizzeria-moretti-william.png",
+"look": "cut"
+},
+"pointe-a-calliere": {
+"dh": "00103267435c1600",
+"w": 255,
+"h": 46,
+"asp": 5.543,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.113,
+"hues": [],
+"grey": 0,
+"file": "pointe-a-calliere.svg",
+"look": "mono"
+},
+"polyclinique-centre-ville-orl": {
+"dh": "3e6d8ccc4e2c7f32",
+"w": 98,
+"h": 86,
+"asp": 1.14,
+"dark": 0.0,
+"light": 0.599,
+"fill": 0.735,
+"hues": [
+[
+2,
+0.401,
+"#8aaa46",
+"#beea60"
+]
+],
+"grey": 0.0,
+"file": "polyclinique-centre-ville-orl.png",
+"look": "cut"
+},
+"prisma-construction": {
+"dh": "eb56eea488431aa4",
+"w": 256,
+"h": 76,
+"asp": 3.368,
+"dark": 0.0,
+"light": 0.161,
+"fill": 1.0,
+"hues": [
+[
+7,
+0.768,
+"#3c5ea3",
+"#5687ea"
+]
+],
+"grey": 0.034,
+"file": "prisma-construction.png",
+"look": "mono"
+},
+"pub-brewskey-taproom": {
+"dh": "3193961f5d4e4b3b",
+"w": 255,
+"h": 163,
+"asp": 1.564,
+"dark": 0.0,
+"light": 0.929,
+"fill": 0.213,
+"hues": [],
+"grey": 0.071,
+"file": "pub-brewskey-taproom.png",
+"look": "mono"
+},
+"pub-brewskey": {
+"dh": "303435bd0e069799",
+"w": 255,
+"h": 167,
+"asp": 1.527,
+"dark": 0.0,
+"light": 0.887,
+"fill": 0.284,
+"hues": [],
+"grey": 0.113,
+"file": "pub-brewskey.png",
+"look": "mono"
+},
+"pub-jelly": {
+"dh": "25b5b2b4b6b513da",
+"w": 164,
+"h": 22,
+"asp": 7.455,
+"dark": 0.0,
+"light": 0.224,
+"fill": 0.272,
+"hues": [],
+"grey": 0.776,
+"file": "pub-jelly.png",
+"look": "mono"
+},
+"pub-saint-paul": {
+"dh": "2b2d6cc8f0ec2b96",
+"w": 251,
+"h": 256,
+"asp": 0.98,
+"dark": 0.0,
+"light": 0.313,
+"fill": 0.564,
+"hues": [
+[
+11,
+0.68,
+"#ec444b",
+"#ec444b"
+]
+],
+"grey": 0,
+"file": "pub-saint-paul.png",
+"look": "mono"
+},
+"pub-victoria": {
+"dh": "4d4dccd242622196",
+"w": 256,
+"h": 87,
+"asp": 2.943,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.108,
+"hues": [],
+"grey": 0,
+"file": "pub-victoria.png",
+"look": "mono"
+},
+"qdc-burger": {
+"dh": "b26971b5f969f5f5",
+"w": 256,
+"h": 136,
+"asp": 1.882,
+"dark": 0.698,
+"light": 0.0,
+"fill": 0.381,
+"hues": [
+[
+0,
+0.302,
+"#f88543",
+"#f88543"
+]
+],
+"grey": 0,
+"file": "qdc-burger.png",
+"look": "cut"
+},
+"queues-de-castor-vieux-montreal": {
+"dh": "73ccada565c98e16",
+"w": 254,
+"h": 74,
+"asp": 3.432,
+"dark": 0.0,
+"light": 0.312,
+"fill": 0.651,
+"hues": [
+[
+11,
+0.44,
+"#b81e3d",
+"#ea264e"
+],
+[
+0,
+0.191,
+"#6d5049",
+"#eaab9e"
+]
+],
+"grey": 0.058,
+"file": "queues-de-castor-vieux-montreal.svg",
+"look": "cut"
+},
+"re-max": {
+"dh": "4321b1f1452d4dca",
+"w": 256,
+"h": 47,
+"asp": 5.447,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.484,
+"hues": [
+[
+11,
+0.897,
+"#de1c2e",
+"#ea1d30"
+],
+[
+7,
+0.103,
+"#003da6",
+"#1c68ea"
+]
+],
+"grey": 0,
+"file": "re-max.svg",
+"look": "cut"
+},
+"restaurant-jacques-cartier": {
+"dh": "084c0b23b92f0f48",
+"w": 255,
+"h": 219,
+"asp": 1.164,
+"dark": 0.0,
+"light": 0.961,
+"fill": 0.087,
+"hues": [],
+"grey": 0.039,
+"file": "restaurant-jacques-cartier.png",
+"look": "mono"
+},
+"restaurant-sauvage": {
+"dh": "525a1092da662c16",
+"w": 256,
+"h": 133,
+"asp": 1.925,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.176,
+"hues": [
+[
+7,
+1.0,
+"#363b44",
+"#bacbea"
+]
+],
+"grey": 0,
+"file": "restaurant-sauvage.svg",
+"look": "tube"
+},
+"restaurant-speakeasy": {
+"dh": "963351716d6d178e",
+"w": 256,
+"h": 254,
+"asp": 1.008,
+"dark": 0.133,
+"light": 0.759,
+"fill": 0.781,
+"hues": [],
+"grey": 0.108,
+"file": "restaurant-speakeasy.png",
+"look": "plate"
+},
+"restaurants-giorgio": {
+"dh": "c6cea6ac2ed6d222",
+"w": 174,
+"h": 86,
+"asp": 2.023,
+"dark": 0.0,
+"light": 0.911,
+"fill": 0.336,
+"hues": [
+[
+11,
+0.089,
+"#a40b33",
+"#ea1c51"
+]
+],
+"grey": 0,
+"file": "restaurants-giorgio.png",
+"look": "cut"
+},
+"rodeo-montreal": {
+"dh": "d966f435c7dd55b3",
+"w": 256,
+"h": 85,
+"asp": 3.012,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.267,
+"hues": [],
+"grey": 0,
+"file": "rodeo-montreal.png",
+"look": "tube"
+},
+"romies": {
+"dh": "30c84acdc563d8e1",
+"w": 256,
+"h": 124,
+"asp": 2.065,
+"dark": 0.0,
+"light": 0.558,
+"fill": 0.176,
+"hues": [
+[
+11,
+0.236,
+"#4a0001",
+"#ea1c1e"
+],
+[
+0,
+0.205,
+"#662c2a",
+"#ea6561"
+]
+],
+"grey": 0,
+"file": "romies.png",
+"look": "cut"
+},
+"rosetti": {
+"dh": "4c5414c9b4b5bb5a",
+"w": 210,
+"h": 110,
+"asp": 1.909,
+"dark": 0.0,
+"light": 0.074,
+"fill": 0.292,
+"hues": [
+[
+1,
+0.149,
+"#cb9d67",
+"#eab576"
+],
+[
+0,
+0.146,
+"#9b6431",
+"#ea974a"
+]
+],
+"grey": 0.631,
+"file": "rosetti.png",
+"look": "cut"
+},
+"royal-bank-tower": {
+"dh": "3f4c4e219d292b0b",
+"w": 177,
+"h": 256,
+"asp": 0.691,
+"dark": 0.159,
+"light": 0.073,
+"fill": 1.0,
+"hues": [
+[
+7,
+0.569,
+"#3046ba",
+"#3d58ea"
+],
+[
+1,
+0.116,
+"#e0c08d",
+"#eac994"
+]
+],
+"grey": 0.032,
+"file": "royal-bank-tower.png",
+"look": "cut"
+},
+"sabrosa": {
+"dh": "09090029312f2a2d",
+"w": 256,
+"h": 87,
+"asp": 2.943,
+"dark": 0.0,
+"light": 0.036,
+"fill": 0.256,
+"hues": [
+[
+0,
+0.964,
+"#f8732a",
+"#f8732a"
+]
+],
+"grey": 0,
+"file": "sabrosa.png",
+"look": "mono"
+},
+"salon-le-tube": {
+"dh": "698c966b2b86cc69",
+"w": 244,
+"h": 221,
+"asp": 1.104,
+"dark": 0.0,
+"light": 0.298,
+"fill": 0.742,
+"hues": [
+[
+11,
+0.4,
+"#c02634",
+"#ea2e40"
+]
+],
+"grey": 0.303,
+"file": "salon-le-tube.png",
+"look": "cut"
+},
+"salumi-vino": {
+"dh": "88943229363e9a94",
+"w": 256,
+"h": 167,
+"asp": 1.533,
+"dark": 0.0,
+"light": 0.609,
+"fill": 0.133,
+"hues": [
+[
+0,
+0.391,
+"#880000",
+"#ea1c1c"
+]
+],
+"grey": 0,
+"file": "salumi-vino.png",
+"look": "cut"
+},
+"saq": {
+"dh": "8853555556574892",
+"w": 179,
+"h": 72,
+"asp": 2.486,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.333,
+"hues": [
+[
+11,
+0.895,
+"#7e003f",
+"#ea1c83"
+],
+[
+10,
+0.105,
+"#7f0040",
+"#ea1c84"
+]
+],
+"grey": 0,
+"file": "saq.png",
+"look": "cut"
+},
+"scotiabank-atm": {
+"dh": "5a5a84062e2d6168",
+"w": 254,
+"h": 37,
+"asp": 6.865,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.326,
+"hues": [
+[
+11,
+1.0,
+"#f1111a",
+"#f11c25"
+]
+],
+"grey": 0,
+"file": "scotiabank-atm.svg",
+"look": "mono"
+},
+"seasalt": {
+"dh": "f0eae6e6c686d252",
+"w": 254,
+"h": 254,
+"asp": 1.0,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.768,
+"hues": [
+[
+7,
+0.801,
+"#354270",
+"#6e8aea"
+],
+[
+0,
+0.06,
+"#dbb6b1",
+"#eac3bd"
+]
+],
+"grey": 0.076,
+"file": "seasalt.png",
+"look": "cut"
+},
+"serrupro": {
+"dh": "2d6c8ced6deeee01",
+"w": 256,
+"h": 39,
+"asp": 6.564,
+"dark": 0.281,
+"light": 0.357,
+"fill": 0.698,
+"hues": [
+[
+1,
+0.274,
+"#81793f",
+"#eadb72"
+]
+],
+"grey": 0.087,
+"file": "serrupro.png",
+"look": "cut"
+},
+"sesame-bistro-asiatique": {
+"dh": "d0d14bdbb2c83323",
+"w": 256,
+"h": 82,
+"asp": 3.122,
+"dark": 0.0,
+"light": 0.633,
+"fill": 0.142,
+"hues": [
+[
+1,
+0.367,
+"#fffada",
+"#f4f2ec"
+]
+],
+"grey": 0,
+"file": "sesame-bistro-asiatique.svg",
+"look": "cut"
+},
+"sharx-pool-bar-quilles": {
+"dh": "a849aaaaaaa2999a",
+"w": 256,
+"h": 60,
+"asp": 4.267,
+"dark": 0.0,
+"light": 0.668,
+"fill": 0.346,
+"hues": [
+[
+6,
+0.202,
+"#79aedc",
+"#81b9ea"
+],
+[
+8,
+0.088,
+"#b7b7d7",
+"#f4f2ec"
+]
+],
+"grey": 0.043,
+"file": "sharx-pool-bar-quilles.png",
+"look": "cut"
+},
+"sir-george-etienne-cartier-nhs": {
+"dh": "9623171743462f96",
+"w": 256,
+"h": 192,
+"asp": 1.333,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.402,
+"hues": [],
+"grey": 0,
+"file": "sir-george-etienne-cartier-nhs.svg",
+"look": "tube"
+},
+"ski-bromont-bromont-quebec": {
+"dh": "b233f0ccc8aa6d65",
+"w": 140,
+"h": 86,
+"asp": 1.628,
+"dark": 0.0,
+"light": 0.008,
+"fill": 0.453,
+"hues": [
+[
+7,
+0.964,
+"#172d49",
+"#4a91ea"
+]
+],
+"grey": 0.027,
+"file": "ski-bromont-bromont-quebec.png",
+"look": "tube"
+},
+"skn-md": {
+"dh": "a634199be93533b3",
+"w": 256,
+"h": 226,
+"asp": 1.133,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.341,
+"hues": [
+[
+1,
+0.529,
+"#4d463d",
+"#ead3b8"
+],
+[
+0,
+0.471,
+"#4f453d",
+"#eacdb7"
+]
+],
+"grey": 0,
+"file": "skn-md.png",
+"look": "cut"
+},
+"sogelco-international-inc": {
+"dh": "393cb492c3d1f0f4",
+"w": 256,
+"h": 128,
+"asp": 2.0,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.222,
+"hues": [
+[
+6,
+0.533,
+"#1396c0",
+"#1cb8ea"
+],
+[
+11,
+0.467,
+"#e11e35",
+"#ea1f37"
+]
+],
+"grey": 0,
+"file": "sogelco-international-inc.png",
+"look": "cut"
+},
+"solmar": {
+"dh": "8890b59155b5c800",
+"w": 174,
+"h": 55,
+"asp": 3.164,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.286,
+"hues": [
+[
+6,
+0.435,
+"#1b6b90",
+"#2badea"
+],
+[
+1,
+0.247,
+"#c9b046",
+"#eacc51"
+],
+[
+2,
+0.128,
+"#89915e",
+"#dcea98"
+],
+[
+5,
+0.092,
+"#577d74",
+"#a3ead9"
+]
+],
+"grey": 0.002,
+"file": "solmar.png",
+"look": "cut"
+},
+"sonolux": {
+"dh": "9796879f0f079697",
+"w": 82,
+"h": 76,
+"asp": 1.079,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.453,
+"hues": [],
+"grey": 0,
+"file": "sonolux.png",
+"look": "tube"
+},
+"sos-labyrinthe": {
+"dh": "0219641c16121006",
+"w": 180,
+"h": 180,
+"asp": 1.0,
+"dark": 0.142,
+"light": 0.089,
+"fill": 1.0,
+"hues": [
+[
+6,
+0.229,
+"#1b7db9",
+"#229fea"
+],
+[
+7,
+0.194,
+"#0c2c60",
+"#1d6bea"
+],
+[
+0,
+0.158,
+"#c86d1f",
+"#ea8024"
+],
+[
+1,
+0.14,
+"#c38335",
+"#ea9d40"
+]
+],
+"grey": 0.031,
+"file": "sos-labyrinthe.png",
+"look": "cut"
+},
+"souvenir-du-quebec-2": {
+"dh": "13b0ec7961e399b3",
+"w": 256,
+"h": 232,
+"asp": 1.103,
+"dark": 0.264,
+"light": 0.077,
+"fill": 0.491,
+"hues": [
+[
+6,
+0.21,
+"#1065a7",
+"#1c8fea"
+],
+[
+1,
+0.143,
+"#a58b50",
+"#eac672"
+]
+],
+"grey": 0.301,
+"file": "souvenir-du-quebec-2.png",
+"look": "cut"
+},
+"spearhead-tattoo": {
+"dh": "f0c8cc2f0e8cc8f0",
+"w": 100,
+"h": 100,
+"asp": 1.0,
+"dark": 0.876,
+"light": 0.0,
+"fill": 0.784,
+"hues": [
+[
+1,
+0.124,
+"#7b5e2e",
+"#eab458"
+]
+],
+"grey": 0,
+"file": "spearhead-tattoo.png",
+"look": "cut"
+},
+"sqdc": {
+"dh": "8a3555dd526225d2",
+"w": 256,
+"h": 145,
+"asp": 1.766,
+"dark": 0.0,
+"light": 0.302,
+"fill": 0.557,
+"hues": [
+[
+5,
+0.541,
+"#1a754b",
+"#35ea95"
+],
+[
+4,
+0.157,
+"#197545",
+"#32ea8a"
+]
+],
+"grey": 0,
+"file": "sqdc.png",
+"look": "cut"
+},
+"stellina": {
+"dh": "b2b1b1954d639359",
+"w": 256,
+"h": 53,
+"asp": 4.83,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.468,
+"hues": [],
+"grey": 0,
+"file": "stellina.png",
+"look": "tube"
+},
+"stelvio-inc": {
+"dh": "8f1e33030ecc2b9c",
+"w": 212,
+"h": 256,
+"asp": 0.828,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.284,
+"hues": [],
+"grey": 0,
+"file": "stelvio-inc.png",
+"look": "mono"
+},
+"stillife": {
+"dh": "87876d6727ac3171",
+"w": 256,
+"h": 41,
+"asp": 6.244,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.39,
+"hues": [],
+"grey": 0,
+"file": "stillife.svg",
+"look": "mono"
+},
+"structure-torrefacteur": {
+"dh": "a5b3b3ba9ba22b2a",
+"w": 256,
+"h": 40,
+"asp": 6.4,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.392,
+"hues": [
+[
+7,
+1.0,
+"#001545",
+"#1c5bea"
+]
+],
+"grey": 0,
+"file": "structure-torrefacteur.png",
+"look": "mono"
+},
+"succursale-principale-de-montreal": {
+"dh": "0c2cdbfbbbbb4c2c",
+"w": 86,
+"h": 34,
+"asp": 2.529,
+"dark": 0.0,
+"light": 0.251,
+"fill": 0.452,
+"hues": [
+[
+11,
+0.497,
+"#ea252e",
+"#ea252e"
+],
+[
+6,
+0.22,
+"#55a5d5",
+"#5eb6ea"
+]
+],
+"grey": 0,
+"file": "succursale-principale-de-montreal.png",
+"look": "cut"
+},
+"suite-105-par-glam": {
+"dh": "99c5e68666664599",
+"w": 124,
+"h": 59,
+"asp": 2.102,
+"dark": 0.451,
+"light": 0.314,
+"fill": 0.587,
+"hues": [
+[
+1,
+0.136,
+"#504b40",
+"#eadcbb"
+]
+],
+"grey": 0.099,
+"file": "suite-105-par-glam.png",
+"look": "cut"
+},
+"symplify": {
+"dh": "01aad44d3216d4a0",
+"w": 255,
+"h": 186,
+"asp": 1.371,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.083,
+"hues": [],
+"grey": 0,
+"file": "symplify.svg",
+"look": "mono"
+},
+"taverne-gaspar": {
+"dh": "3b6d56562215e8cc",
+"w": 256,
+"h": 84,
+"asp": 3.048,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.117,
+"hues": [],
+"grey": 0,
+"file": "taverne-gaspar.svg",
+"look": "mono"
+},
+"thai-express": {
+"dh": "8e4d152baa4d4d33",
+"w": 113,
+"h": 84,
+"asp": 1.345,
+"dark": 0.0,
+"light": 0.203,
+"fill": 0.577,
+"hues": [
+[
+11,
+0.797,
+"#fad4e1",
+"#f4f2ec"
+]
+],
+"grey": 0,
+"file": "thai-express.png",
+"look": "mono"
+},
+"the-farsides": {
+"dh": "4db2327652529258",
+"w": 256,
+"h": 89,
+"asp": 2.876,
+"dark": 0.0,
+"light": 0.061,
+"fill": 0.631,
+"hues": [
+[
+5,
+0.934,
+"#12aea7",
+"#1ceae1"
+]
+],
+"grey": 0,
+"file": "the-farsides.png",
+"look": "mono"
+},
+"the-keg": {
+"dh": "8eb2aaaaaaaa8ab6",
+"w": 256,
+"h": 221,
+"asp": 1.158,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.339,
+"hues": [],
+"grey": 0,
+"file": "the-keg.png",
+"look": "mono"
+},
+"the-ten-spot": {
+"dh": "9a4b41494b464a6a",
+"w": 231,
+"h": 47,
+"asp": 4.915,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.46,
+"hues": [
+[
+1,
+1.0,
+"#fb9e2b",
+"#fb9e2b"
+]
+],
+"grey": 0,
+"file": "the-ten-spot.png",
+"look": "mono"
+},
+"tourisme-montreal": {
+"dh": "a4246aed5a5ada5a",
+"w": 256,
+"h": 174,
+"asp": 1.471,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.241,
+"hues": [],
+"grey": 0,
+"file": "tourisme-montreal.svg",
+"look": "tube"
+},
+"trattoria-gio": {
+"dh": "c888a4a22c6c542b",
+"w": 256,
+"h": 136,
+"asp": 1.882,
+"dark": 1.0,
+"light": 0.0,
+"fill": 0.181,
+"hues": [],
+"grey": 0,
+"file": "trattoria-gio.png",
+"look": "tube"
+},
+"triede": {
+"dh": "4d4d4dcc1533d3d5",
+"w": 195,
+"h": 96,
+"asp": 2.031,
+"dark": 0.0,
+"light": 0.142,
+"fill": 0.416,
+"hues": [
+[
+0,
+0.505,
+"#f61818",
+"#f61d1d"
+],
+[
+11,
+0.353,
+"#ef3c3e",
+"#ef3c3e"
+]
+],
+"grey": 0,
+"file": "triede.png",
+"look": "cut"
+},
+"tv5-quebec-canada": {
+"dh": "55654d494c4c4949",
+"w": 256,
+"h": 82,
+"asp": 3.122,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.489,
+"hues": [
+[
+7,
+1.0,
+"#7c87f7",
+"#7c87f7"
+]
+],
+"grey": 0,
+"file": "tv5-quebec-canada.svg",
+"look": "mono"
+},
+"u67": {
+"dh": "c4d4e82b2ba8aa23",
+"w": 152,
+"h": 241,
+"asp": 0.631,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.122,
+"hues": [
+[
+2,
+1.0,
+"#91d148",
+"#a3ea51"
+]
+],
+"grey": 0,
+"file": "u67.png",
+"look": "tube"
+},
+"uniprix-samar-el-gharib-pharmacienne-inc-pharmac": {
+"dh": "68ecf1fb4ad80aa4",
+"w": 256,
+"h": 58,
+"asp": 4.414,
+"dark": 0.0,
+"light": 0.275,
+"fill": 0.68,
+"hues": [
+[
+7,
+0.561,
+"#2d549f",
+"#437cea"
+],
+[
+1,
+0.082,
+"#ffe319",
+"#ffe31e"
+],
+[
+0,
+0.082,
+"#f07f45",
+"#f07f45"
+]
+],
+"grey": 0,
+"file": "uniprix-samar-el-gharib-pharmacienne-inc-pharmac.svg",
+"look": "cut"
+},
+"uville-hotel-montreal": {
+"dh": "212805555555555d",
+"w": 142,
+"h": 24,
+"asp": 5.917,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.146,
+"hues": [
+[
+2,
+1.0,
+"#365216",
+"#9aea41"
+]
+],
+"grey": 0,
+"file": "uville-hotel-montreal.png",
+"look": "mono"
+},
+"vacance-dragon": {
+"dh": "ad5c2cda3449d724",
+"w": 256,
+"h": 117,
+"asp": 2.188,
+"dark": 0.147,
+"light": 0.853,
+"fill": 0.317,
+"hues": [],
+"grey": 0,
+"file": "vacance-dragon.svg",
+"look": "cut"
+},
+"valentine": {
+"dh": "9314beb8c7175e39",
+"w": 256,
+"h": 106,
+"asp": 2.415,
+"dark": 0.0,
+"light": 0.664,
+"fill": 0.653,
+"hues": [
+[
+11,
+0.31,
+"#e44967",
+"#ea4b69"
+]
+],
+"grey": 0,
+"file": "valentine.png",
+"look": "cut"
+},
+"vallier": {
+"dh": "0c0c51aa2a0d2307",
+"w": 254,
+"h": 154,
+"asp": 1.649,
+"dark": 0.0,
+"light": 0.939,
+"fill": 0.121,
+"hues": [
+[
+1,
+0.061,
+"#cba579",
+"#eabf8c"
+]
+],
+"grey": 0,
+"file": "vallier.svg",
+"look": "cut"
+},
+"vieux-port-steakhouse": {
+"dh": "cd4d4525a393b296",
+"w": 255,
+"h": 256,
+"asp": 0.996,
+"dark": 0.0,
+"light": 0.333,
+"fill": 0.194,
+"hues": [
+[
+1,
+0.667,
+"#fdefd7",
+"#f4f2ec"
+]
+],
+"grey": 0,
+"file": "vieux-port-steakhouse.png",
+"look": "mono"
+},
+"wachiya": {
+"dh": "41646462e25c19ce",
+"w": 120,
+"h": 109,
+"asp": 1.101,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.236,
+"hues": [
+[
+5,
+1.0,
+"#116b57",
+"#27eabe"
+]
+],
+"grey": 0,
+"file": "wachiya.png",
+"look": "mono"
+},
+"westin": {
+"dh": "00888692a2208800",
+"w": 256,
+"h": 81,
+"asp": 3.16,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.265,
+"hues": [
+[
+1,
+1.0,
+"#837762",
+"#ead4b0"
+]
+],
+"grey": 0,
+"file": "westin.svg",
+"look": "mono"
+},
+"wilson-lafleur": {
+"dh": "525a3a3a0f462a51",
+"w": 210,
+"h": 188,
+"asp": 1.117,
+"dark": 0.0,
+"light": 0.126,
+"fill": 1.0,
+"hues": [
+[
+7,
+0.72,
+"#084c9a",
+"#1c7dea"
+],
+[
+6,
+0.154,
+"#4880ad",
+"#62adea"
+]
+],
+"grey": 0,
+"file": "wilson-lafleur.png",
+"look": "cut"
+},
+"workjam-inc": {
+"dh": "0a32343353184c58",
+"w": 206,
+"h": 84,
+"asp": 2.452,
+"dark": 0.0,
+"light": 0.0,
+"fill": 0.227,
+"hues": [
+[
+7,
+0.897,
+"#2b3991",
+"#455cea"
+]
+],
+"grey": 0,
+"file": "workjam-inc.svg",
+"look": "mono"
+},
+"yubari": {
+"dh": "59dddd4957d9199a",
+"w": 256,
+"h": 48,
+"asp": 5.333,
+"dark": 0.0,
+"light": 1.0,
+"fill": 0.238,
+"hues": [],
+"grey": 0,
+"file": "yubari.png",
+"look": "mono"
+},
+"yulex-avocats-et-strateges-s": {
+"dh": "24101465e69486e7",
+"w": 255,
+"h": 33,
+"asp": 7.727,
+"dark": 0.819,
+"light": 0.0,
+"fill": 0.234,
+"hues": [],
+"grey": 0.181,
+"file": "yulex-avocats-et-strateges-s.svg",
+"look": "mono"
+},
+"yumi-burger": {
+"dh": "9a9295919694a327",
+"w": 256,
+"h": 61,
+"asp": 4.197,
+"dark": 0.0,
+"light": 0.702,
+"fill": 0.252,
+"hues": [
+[
+0,
+0.266,
+"#e64c4c",
+"#ea4d4d"
+]
+],
+"grey": 0,
+"file": "yumi-burger.png",
+"look": "cut"
+}
+}

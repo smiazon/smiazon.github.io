@@ -1,0 +1,254 @@
+// ============================================================================
+//  MIKO — audio: generative late-night jazz + district soundscapes + sfx
+// ============================================================================
+import {camera,clamp,V3,Q} from './core.js';
+import {has as hasMedia,list as listMedia,refreshMedia} from './media.js';
+export const AU={ctx:null,on:(()=>{try{return localStorage.getItem('miko.sound')!=='0';}catch(e){return true;}})(),vol:{music:0,amb:0.9,sfx:1},zone:'old',jazzBoost:0,club:0,drums:0,water:0,traffic:0,wind:0,crickets:0,crowd:0,highway:0};
+const rnd=(a,b)=>a+(b-a)*Math.random();const RI=(a,b)=>Math.floor(rnd(a,b+1));const pick=a=>a[Math.floor(Math.random()*a.length)];
+const midi=n=>440*Math.pow(2,(n-69)/12);
+
+export function initAudio(){
+  if(AU.ctx)return;const ctx=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=ctx;
+  const master=ctx.createGain();master.gain.value=AU.on?0.9:0;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=20000;lp.Q.value=0.8;master.connect(lp);lp.connect(comp);comp.connect(ctx.destination);AU.master=master;AU.lp=lp;/* (the muffle: see muffle()) */
+  AU.music=ctx.createGain();AU.music.connect(master);AU.outside=ctx.createGain();AU.outside.connect(master);AU.amb=ctx.createGain();AU.amb.connect(AU.outside);/* (outside: the city's beds and the stages, silenced in the flat) */AU.sfx=ctx.createGain();AU.sfx.connect(master);window.__mikoAudioCtx=ctx;window.__mikoAudioOut=AU.sfx;/* (for small UI sounds in modules that don't import audio: they still go through the master, so mute holds) */
+  // reverb
+  const rev=ctx.createConvolver();const len=ctx.sampleRate*2.8,ib=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){const d=ib.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);}rev.buffer=ib;const revG=ctx.createGain();revG.gain.value=0.35;rev.connect(revG);revG.connect(master);AU.rev=rev;
+  // noise buffers
+  const mk=(sec,fn)=>{const b=ctx.createBuffer(1,ctx.sampleRate*sec,ctx.sampleRate);const d=b.getChannelData(0);fn(d,ctx.sampleRate);return b;};
+  AU.noise=mk(3,d=>{for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;});
+  AU.brown=mk(4,d=>{let l=0;for(let i=0;i<d.length;i++){l=(l+0.02*(Math.random()*2-1))/1.02;d[i]=l*3.5;}});
+  AU.cricketB=mk(3,(d,sr)=>{for(let c=0;c<14;c++){const t0=Math.random()*2.6,f=rnd(4200,5200);for(let k=0;k<4;k++){const s=Math.floor((t0+k*0.06)*sr);for(let i=0;i<0.03*sr&&s+i<d.length;i++){d[s+i]+=Math.sin(2*Math.PI*f*i/sr)*Math.sin(Math.PI*i/(0.03*sr))*0.25;}}}});
+  AU.crowdB=mk(4,(d,sr)=>{let env=0;for(let i=0;i<d.length;i++){if(i%800===0)env=0.4+Math.random()*0.6;d[i]=(Math.random()*2-1)*env;}});
+  const loop=(buf,filters,dest)=>{const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;let n=s;for(const f of filters){n.connect(f);n=f;}const g=ctx.createGain();g.gain.value=0;n.connect(g);g.connect(dest);s.start(0,Math.random()*2);return g;};
+  const F=(type,f,q=0.7)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b;};
+  AU.L={rain:loop(AU.noise,[F('highpass',500),F('lowpass',7000)],AU.amb),hum:loop(AU.brown,[F('lowpass',200)],AU.amb),water:loop(AU.brown,[F('lowpass',420),F('highpass',80)],AU.amb),
+    traffic:loop(AU.brown,[F('lowpass',650),F('highpass',60)],AU.amb),wind:loop(AU.noise,[F('bandpass',500,0.8)],AU.amb),crickets:loop(AU.cricketB,[],AU.amb),crowd:loop(AU.crowdB,[F('bandpass',700,0.6),F('lowpass',1800)],AU.amb),
+    highway:loop(AU.noise,[F('bandpass',900,0.5),F('lowpass',2400)],AU.amb),train:loop(AU.brown,[F('lowpass',140)],AU.amb)};
+  const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=120;const bp=F('bandpass',240,4);const bz=ctx.createGain();bz.gain.value=0;o.connect(bp);bp.connect(bz);bz.connect(AU.amb);o.start();AU.L.buzz=bz;
+  // jazz bus
+  AU.jz=ctx.createGain();AU.jz.gain.value=0.75;AU.jz.connect(AU.music);const jzRev=ctx.createGain();jzRev.gain.value=0.35;AU.jz.connect(jzRev);jzRev.connect(rev);
+  AU.trem=ctx.createGain();AU.trem.connect(AU.jz);const lfo=ctx.createOscillator();lfo.frequency.value=4.2;const lg=ctx.createGain();lg.gain.value=0.18;lfo.connect(lg);lg.connect(AU.trem.gain);lfo.start();AU.trem.gain.value=0.82;
+  AU.clubG=ctx.createGain();AU.clubG.gain.value=0;const clf=F('lowpass',260);AU.clubG.connect(clf);clf.connect(AU.music);
+  AU.drumG=ctx.createGain();AU.drumG.gain.value=0;AU.drumG.connect(AU.music);AU.drumG.connect(rev);
+  setInterval(ambientOneShots,1500);// no music: just the city at night
+  /* the rain: a real street recording when there is one (audio/loops/rain.mp3), the synth hiss otherwise */
+  if(hasMedia('audio/loops/rain.mp3')){const el=new Audio('audio/loops/rain.mp3');el.loop=true;el.preload='none';const g=ctx.createGain();g.gain.value=0;ctx.createMediaElementSource(el).connect(g);g.connect(AU.amb);AU.rainRec={el,g,ok:true,quiet:0};el.addEventListener('error',()=>{AU.rainRec.ok=false;});}
+  loadSfxFiles();
+}
+
+// --------------------------------------------------------------- jazz generator
+const PROGS=[
+  // ii-V-I-VI in F (Autumn-y), bars of [root, chord tones (rel), scale]
+  [[55,[0,3,7,10,14]],[48,[0,4,7,10,13]],[53,[0,4,7,11,14]],[50,[0,4,7,10,13]],[55,[0,3,7,10,14]],[48,[0,4,7,10,13]],[57,[0,3,7,10,14]],[50,[0,4,7,10,13]]],
+  // minor blues-ish in C
+  [[48,[0,3,7,10,14]],[53,[0,3,7,10,14]],[48,[0,3,7,10,14]],[48,[0,3,7,10,14]],[53,[0,3,7,10,14]],[53,[0,3,7,10,14]],[55,[0,4,7,10,13]],[55,[0,4,7,10,13]]],
+  // Bb rhythm-changes-ish A section
+  [[46,[0,4,7,11,14]],[55,[0,3,7,10,14]],[48,[0,3,7,10,14]],[53,[0,4,7,10,13]],[50,[0,3,7,10,14]],[55,[0,4,7,10,13]],[48,[0,3,7,10,14]],[53,[0,4,7,10,13]]],
+];
+const J={bpm:104,bar:0,step:0,barStart:0,prog:PROGS[0],sect:0,lastBass:43,lastMel:67,melOn:false};
+function startJazz(){J.barStart=AU.ctx.currentTime+0.2;setInterval(schedule,25);}
+function schedule(){const ctx=AU.ctx;const beat=60/J.bpm;
+  while(true){const st=J.step;const t=J.barStart+Math.floor(st/2)*beat+(st%2?beat*0.66:0);if(t>ctx.currentTime+0.15)break;playStep(st,t,beat);J.step++;if(J.step>=8){J.step=0;J.barStart+=beat*4;J.bar++;if(J.bar%8===0){J.sect++;if(J.sect%3===0)J.prog=pick(PROGS);J.melOn=J.sect%2===1||Math.random()<0.3;J.bpm=rnd(96,118);}}}}
+function chordAt(bar){return J.prog[bar%8];}
+function playStep(st,t,beat){
+  if(!AU.on)return;const [root,tones]=chordAt(J.bar);const next=chordAt(J.bar+1)[0];
+  // ride cymbal: ding, ding-ga-ding
+  if([0,2,3,4,6,7].includes(st))ride(t,st%2?0.05:0.085);
+  if(st===2||st===6)hat(t);
+  if(st%2===0&&Math.random()<0.25)kick(t,0.08);
+  if(st%2===1&&Math.random()<0.12)snare(t,0.03);
+  if(Math.random()<0.015)snare(t,0.09);
+  // walking bass on each beat
+  if(st%2===0){const b=st/2;let n;if(b===0)n=root-12;else if(b===3)n=next-12+(Math.random()<0.5?1:-1);else n=root-12+pick(tones.slice(0,4));while(n<34)n+=12;while(n>52)n-=12;if(Math.abs(n-J.lastBass)>7)n+=n>J.lastBass?-12:12;if(n<34)n+=12;J.lastBass=n;bass(t,midi(n),beat*0.95);}
+  // rhodes comping
+  const cp={0:0.3,1:0.05,3:0.45,5:0.3,7:0.35}[st]||0;if(Math.random()<cp){const vs=[tones[1],tones[2],tones[3],tones[4]||tones[1]+12].map(x=>root+12+x);rhodes(t,vs.map(midi),beat*rnd(0.5,1.6));}
+  // sax / muted trumpet lines
+  if(J.melOn&&Math.random()<(st%2?0.42:0.55)){const scale=tones.concat(tones.map(x=>x+12));let best=null,bd=99;for(let k=0;k<5;k++){const c=root+12+pick(scale);const d=Math.abs(c-J.lastMel);if(d<bd&&d>0){bd=d;best=c;}}if(best){while(best>81)best-=12;while(best<60)best+=12;J.lastMel=best;sax(t,midi(best),beat*rnd(0.4,1.3));}}
+  // village club thump / tam-tam drums (independent textures)
+  if(AU.club>0.01&&(st===0||st===2||st===4||st===6))clubKick(t);
+  if(AU.drums>0.01){if(Math.random()<0.7)djembe(t,st%2?0.5:1);}
+}
+function envGain(t,a,d,v,dest){const g=AU.ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+d);g.connect(dest);return g;}
+function nzHit(t,dur,type,f,v,dest,q=1){const ctx=AU.ctx;const s=ctx.createBufferSource();s.buffer=AU.noise;const fl=ctx.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;const g=envGain(t,0.003,dur,v,dest);s.connect(fl);fl.connect(g);s.start(t,Math.random()*2);s.stop(t+dur+0.05);}
+function ride(t,v){nzHit(t,0.35,'highpass',7000,v,AU.jz);const o=AU.ctx.createOscillator();o.type='square';o.frequency.value=5170;const g=envGain(t,0.002,0.25,v*0.06,AU.jz);o.connect(g);o.start(t);o.stop(t+0.3);}
+function hat(t){nzHit(t,0.05,'highpass',8500,0.05,AU.jz);}
+function snare(t,v){nzHit(t,0.12,'bandpass',1900,v,AU.jz,0.8);}
+function kick(t,v){const o=AU.ctx.createOscillator();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(48,t+0.12);const g=envGain(t,0.003,0.25,v,AU.jz);o.connect(g);o.start(t);o.stop(t+0.3);}
+function bass(t,f,dur){const ctx=AU.ctx;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.32,t+0.012);g.gain.exponentialRampToValueAtTime(0.12,t+0.25);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;lp.connect(g);g.connect(AU.jz);
+  for(const [type,m,v] of [['triangle',1,1],['sine',0.5,0.6]]){const o=ctx.createOscillator();o.type=type;o.frequency.value=f*m;const og=ctx.createGain();og.gain.value=v;o.connect(og);og.connect(lp);o.start(t);o.stop(t+dur+0.05);}}
+function rhodes(t,fs,dur){const ctx=AU.ctx;for(const f of fs){const car=ctx.createOscillator();car.frequency.value=f;const mod=ctx.createOscillator();mod.frequency.value=f;const mg=ctx.createGain();mg.gain.setValueAtTime(f*1.8,t);mg.gain.exponentialRampToValueAtTime(f*0.15,t+0.9);mod.connect(mg);mg.connect(car.frequency);
+  const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.055,t+0.006);g.gain.exponentialRampToValueAtTime(0.02,t+0.4);g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.8);car.connect(g);g.connect(AU.trem);car.start(t);mod.start(t);car.stop(t+dur+0.9);mod.stop(t+dur+0.9);}}
+function sax(t,f,dur){const ctx=AU.ctx;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(900,t);lp.frequency.linearRampToValueAtTime(1900,t+0.08);lp.Q.value=1.2;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(0.07,t+0.04);g.gain.setValueAtTime(0.06,t+dur*0.8);g.gain.linearRampToValueAtTime(0.0001,t+dur+0.08);lp.connect(g);g.connect(AU.jz);
+  const vib=ctx.createOscillator();vib.frequency.value=5.2;const vg=ctx.createGain();vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(f*0.006,t+dur);vib.connect(vg);
+  for(const [type,m,v] of [['sawtooth',1,0.6],['square',1.002,0.25]]){const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f*0.985,t);o.frequency.exponentialRampToValueAtTime(f*m,t+0.05);vg.connect(o.frequency);const og=ctx.createGain();og.gain.value=v;o.connect(og);og.connect(lp);o.start(t);o.stop(t+dur+0.12);}
+  vib.start(t);vib.stop(t+dur+0.12);nzHit(t,0.05,'bandpass',2500,0.012,AU.jz);}
+function clubKick(t){const o=AU.ctx.createOscillator();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(45,t+0.1);const g=envGain(t,0.003,0.2,0.5,AU.clubG);o.connect(g);o.start(t);o.stop(t+0.25);}
+function djembe(t,v){const o=AU.ctx.createOscillator();const f=pick([90,110,180,240]);o.frequency.setValueAtTime(f*1.4,t);o.frequency.exponentialRampToValueAtTime(f,t+0.05);const g=envGain(t,0.002,0.18,0.35*v,AU.drumG);o.connect(g);o.start(t);o.stop(t+0.25);nzHit(t,0.04,'bandpass',f*6,0.15*v,AU.drumG);}
+
+// --------------------------------------------------------------- your own recordings
+// Drop audio/oneshots/<name>.mp3 (or .wav/.ogg/.m4a) and it replaces the built-in synth sound of the same name.
+// Several takes play at random: step_1.mp3, step_2.mp3 ... (see sfx.html for every name)
+export const SFX_FILES={};const SFX_BUF={};const SFX_PEND={};const SFX_EXT=/\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
+/* the list comes from data/media.json (media.js): no directory listing, so it works on any static host. Each sound is fetched and
+   decoded the first time it plays (decoded, the ~100 takes were ~97 MB held from the start); Miko's own sounds are warmed at once.
+   On low quality: at most three takes a sound, kept mono. */
+const SFX_WARM=['bark','sniff','step','jump'];
+/* the chatter takes with children's voices (the highest pitched, the 'mama' one among them): set apart under their own name and never played */
+const KIDS=/^chatter_[12]\./i;
+let sfxLists=0;
+export async function loadSfxFiles(){if(!AU.ctx)return;if(sfxLists++)await refreshMedia();/* (again: the sound board saved new takes) */const files=listMedia('audio/oneshots').filter(f=>SFX_EXT.test(f));
+  for(const k in SFX_FILES)delete SFX_FILES[k];for(const k in SFX_BUF)delete SFX_BUF[k];for(const k in SFX_PEND)delete SFX_PEND[k];
+  for(const f of files){const name=f.replace(SFX_EXT,'').toLowerCase().replace(/[_-]\d+$/,'');const name2=name==='ship_horn'?'shiphorn':KIDS.test(f)?'kids':name;(SFX_FILES[name2]=SFX_FILES[name2]||[]).push(f);}
+  if(Q.low)for(const k in SFX_FILES)SFX_FILES[k]=SFX_FILES[k].slice(0,3);
+  if(files.length)console.info('[sfx] your recordings:',Object.keys(SFX_FILES).join(', '));
+  for(const k of SFX_WARM)if(SFX_FILES[k])sfxLoad(k);return SFX_FILES;}
+function toMono(b){if(b.numberOfChannels<2)return b;const m=AU.ctx.createBuffer(1,b.length,b.sampleRate),o=m.getChannelData(0),n=b.numberOfChannels;for(let c=0;c<n;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)o[i]+=d[i]/n;}return m;}
+function sfxLoad(type){if(SFX_PEND[type])return SFX_PEND[type];const L=SFX_FILES[type]||[];
+  return SFX_PEND[type]=Promise.all(L.map(async f=>{try{const r=await fetch('audio/oneshots/'+encodeURIComponent(f));if(!r.ok)return null;let b=await AU.ctx.decodeAudioData(await r.arrayBuffer());if(Q.low)b=toMono(b);return b;}catch(e){console.info('[sfx] could not decode',f);return null;}}))
+    .then(B=>{B=B.filter(Boolean);if(B.length)SFX_BUF[type]=B;else delete SFX_FILES[type];return B.length;});}
+
+/* a quiet moment (paying respect, looking closely at a painting): the world's sound goes muffled and low, like music through a club-bathroom wall, then opens back up */
+export function muffle(on){const c=AU.ctx;if(!c||!AU.lp||!AU.master)return;const t=c.currentTime;AU.lp.frequency.cancelScheduledValues(t);AU.lp.frequency.setValueAtTime(AU.lp.frequency.value,t);AU.lp.frequency.setTargetAtTime(on?480:20000,t,on?0.45:0.35);
+  AU.master.gain.cancelScheduledValues(t);AU.master.gain.setValueAtTime(AU.master.gain.value,t);AU.master.gain.setTargetAtTime(AU.on?(on?0.9*0.42:0.9):0,t,on?0.6:0.45);}
+// --------------------------------------------------------------- spatial sfx
+let playerPos={x:0,z:0};
+export function setListener(p){playerPos=p;AU.listener=p;}
+/* the real recordings (audio/oneshots, cut from field recordings) arrive normalised: each one's level in the mix, how much its pitch wanders
+   from take to take (so a bark is never the same bark twice), and how much of it goes to the reverb (far things are wetter) */
+const FILE_GAIN={bark:0.42,sniff:0.22,pant:0.2,gull:0.14,flap:0.26,coo:0.14,bell:0.4,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.24,meow:0.22,fwboom:0.7,trainhorn:0.4,shiphorn:0.42,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22};
+const FILE_RATE={chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01};
+const FILE_WET={chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12};
+/* some sounds are rare by nature: a tourist's shutter at most every ~15 s however many cameras are about, a car horn every ~8 s */
+const COOL={kids:75,shutter:15,horn:8,carpass:5,meow:20,owl:12},NEXT={};
+/* takes come out of a shuffled bag: every recording plays once before any plays again, and never the same one twice running */
+const BAGS={};function bag(type){const L=SFX_BUF[type];if(L.length<2)return L[0];let b=BAGS[type];if(!b||!b.q.length){const q=L.map((_,i)=>i);for(let i=q.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[q[i],q[j]]=[q[j],q[i]];}if(b&&q[q.length-1]===b.last)[q[0],q[q.length-1]]=[q[q.length-1],q[0]];b=BAGS[type]={q,last:-1};}const i=b.q.pop();b.last=i;return L[i];}
+const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer','pant']),BUSY={};/* (long takes never pile on top of themselves) */
+// quieted at the user's request: Miko's paw steps (and their snow / puddle versions) and the rain
+const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
+export function sfx(type,x,z,extra){
+  const ctx=AU.ctx;if(!ctx||!AU.on)return;
+  if(SFX_FILES[type]&&!SFX_BUF[type]&&!AU.synthOnly){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&performance.now()-t1<600)sfx(type,x,z,extra);});return;}/* (first time: fetched and decoded, then played if that took under 0.6 s) */
+  if(AU.indoor&&x!==undefined&&Math.hypot(x-playerPos.x,z-playerPos.z)>4)return;/* in the flat: nothing from outside (Miko's own sounds still play) */
+  const t0=ctx.currentTime;let vol=1,pan=0;
+  if(x!==undefined){const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);const range=type==='trainhorn'?240:type==='clack'?120:type==='jet'?700:type==='gull'||type==='horn'?60:type==='bell'?(extra&&extra.range)||260:26;vol=clamp(1-d/range,0,1);if(extra&&extra.range)vol=Math.min(1,Math.pow(vol,1.7)*1.4);/* (the hour from the basilica: heard far, much softer far off) */if(vol<=0)return;const fwd=new V3();camera.getWorldDirection(fwd);pan=clamp((dx*-fwd.z+dz*fwd.x)/(d+0.1),-1,1)*0.8;}
+  const out=ctx.createGain();out.gain.value=vol*AU.vol.sfx*(SOFT[type]||1);const p=ctx.createStereoPanner();p.pan.value=pan;out.connect(p);p.connect(AU.sfx);
+  const osc=(type,f0,f1,dur,v,delay=0,dest=out)=>{const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t0+delay);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t0+delay+dur);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+delay);g.gain.exponentialRampToValueAtTime(v,t0+delay+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);o.connect(g);g.connect(dest);o.start(t0+delay);o.stop(t0+delay+dur+0.05);};
+  const nz=(dur,ft,f,v,q=1,delay=0)=>{const s=ctx.createBufferSource();s.buffer=AU.noise;const fl=ctx.createBiquadFilter();fl.type=ft;fl.frequency.value=f;fl.Q.value=q;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+delay);g.gain.exponentialRampToValueAtTime(v,t0+delay+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);s.connect(fl);fl.connect(g);g.connect(out);s.start(t0+delay,Math.random()*2);s.stop(t0+delay+dur+0.05);};
+  const pawRec=(ft,f,rate,g,gain=0)=>{const L=!AU.synthOnly&&SFX_BUF.step;if(!L){nz(0.035,'highpass',rnd(1800,3000),0.3*g);return;}const s=ctx.createBufferSource();s.buffer=bag('step');s.playbackRate.value=rate*(1+(Math.random()*2-1)*0.04);
+    const fl=ctx.createBiquadFilter();fl.type=ft;fl.frequency.value=f;fl.gain.value=gain;const gg=ctx.createGain();gg.gain.value=g;s.connect(fl);fl.connect(gg);gg.connect(out);s.start(t0);};
+  if(type==='thunder'){const k=extra||1;nz(2.6,'lowpass',150,0.8*k,0.7,0);nz(1.4,'lowpass',380,0.35*k,0.8,0.04);nz(3.6,'lowpass',85,0.65*k,0.5,0.35);nz(2.2,'lowpass',120,0.4*k,0.6,1.2);return;}/* a storm's thunder: low rolls of noise, a crack in front */
+  if(SFX_BUF[type]&&!AU.synthOnly){if(BUSY[type]>t0)return;if(COOL[type]){if((NEXT[type]||0)>t0)return;NEXT[type]=t0+COOL[type]*(0.7+Math.random()*0.6);}const s=ctx.createBufferSource();s.buffer=bag(type);const r=FILE_RATE[type]||0.02;s.playbackRate.value=1+(Math.random()*2-1)*r;
+    out.gain.value*=FILE_GAIN[type]??1;if(type==='fwboom')out.gain.value*=clamp(1.3-(extra||1500)/3200,0.25,1);if(FILE_WET[type]){const w=ctx.createGain();w.gain.value=FILE_WET[type];out.connect(w);w.connect(AU.rev);}
+    if(ONE_AT_A_TIME.has(type))BUSY[type]=t0+s.buffer.duration/s.playbackRate.value;s.connect(out);s.start();return;}
+  switch(type){
+    case 'bark':{out.connect(AU.rev);const n=Math.random()<0.5?2:1;for(let i=0;i<n;i++){const dl=i*0.17,f=rnd(820,980);osc('sawtooth',f,f*0.55,0.13,0.18,dl);osc('triangle',f*1.5,f*0.8,0.1,0.12,dl);nz(0.06,'bandpass',1800,0.25,2,dl);}break;}
+    case 'squeak':osc('sine',rnd(2800,3400),rnd(3800,4400),0.05,0.06);osc('sine',4200,2900,0.07,0.05,0.06);break;
+    case 'chitter':for(let i=0;i<6;i++)nz(0.03,'bandpass',rnd(2200,3200),0.12,6,i*0.045);break;
+    case 'step':nz(0.035,'highpass',rnd(1800,3000),0.035);break;
+    /* paw steps by ground (actors.js pawSound): the step recording coloured for the surface, with a layer of its own texture on top */
+    case 'step_stone':pawRec('highshelf',2400,1.06,1.1,6);nz(0.018,'bandpass',rnd(2600,3600),0.3,5);break;/* cobbles and pavers: a little clack */
+    case 'step_wood':pawRec('lowpass',1500,0.86,1.1);osc('sine',rnd(150,190),85,0.09,0.5);nz(0.03,'bandpass',rnd(500,700),0.2,2);break;/* boards: a hollow knock */
+    case 'step_grass':pawRec('lowpass',800,0.92,0.45);nz(0.1,'highpass',rnd(3500,5200),0.25);nz(0.08,'bandpass',rnd(1300,2100),0.18,0.8,0.01);break;/* a soft swish */
+    case 'step_soil':pawRec('lowpass',1200,0.9,0.55);nz(0.06,'bandpass',rnd(1500,2400),0.35,1.2);nz(0.045,'lowpass',520,0.25,1,0.012);break;/* gravel and dust: a small crunch */
+    case 'step_soft':pawRec('lowpass',600,0.9,0.6);osc('sine',120,70,0.06,0.25);break;/* playground rubber: a dull pat */
+    case 'splash':nz(0.08,'bandpass',rnd(900,1500),0.06,1.5);break;
+    case 'discover':{/* a place found: a soft rising shimmer (original, Zelda-ish) */out.connect(AU.rev);
+      [523.25,659.25,783.99,987.77,1318.51].forEach((f,i)=>{osc('triangle',f,f,0.9,0.055/(1+i*0.25),i*0.1);osc('sine',f*2,f*2,0.7,0.018,i*0.1+0.02);});
+      for(let i=0;i<6;i++)osc('sine',2093+i*331,2093+i*331,0.25,0.008,0.5+i*0.06);
+      [261.63,392,523.25,659.25].forEach((f,i)=>{osc('sine',f,f*1.003,2.4,0.035,0.18+i*0.04);osc('triangle',f/2,f/2,2.0,0.012,0.2);});break;}/* + a warm chord swelling underneath */
+    case 'unlock':{/* an item earned: a bright little fanfare that resolves on a held chord (original) */out.connect(AU.rev);
+      [587.33,739.99,880,1174.66].forEach((f,i)=>{osc('triangle',f,f*0.998,0.22,0.06,i*0.13);osc('square',f,f,0.12,0.012,i*0.13);});
+      [880,1108.73,1479.98].forEach(f=>{osc('triangle',f,f*1.002,1.6,0.045,0.56);osc('sine',f*2,f*2,1.2,0.012,0.6);});break;}
+    case 'love':{/* soft & bubbly but felt: a round semi-high thump with a little body, then rising bubble blips */const lg=AU.ctx.createGain();lg.gain.value=0.2;out.connect(lg);lg.connect(AU.rev);
+      osc('sine',560,300,0.2,0.2);osc('sine',190,110,0.22,0.16);osc('triangle',280,160,0.14,0.06);osc('sine',880,1240,0.08,0.07,0.09);osc('sine',1180,1620,0.07,0.055,0.17);osc('sine',1500,1980,0.06,0.04,0.24);break;}
+    case 'arrive':out.connect(AU.rev);osc('sine',784,783,0.9,0.05);osc('sine',1174.7,1174,1.2,0.04,0.11);break;/* the waypoint reached: two soft notes */
+    case 'chime':out.connect(AU.rev);[880,1318.5,1760,2637].forEach((f,i)=>osc('sine',f,f*0.999,2.2,0.12/(i+1),i*0.07));break;
+    case 'flap':for(let i=0;i<7;i++)nz(0.05,'lowpass',900,0.18,1,i*0.07);break;
+    case 'hiss':nz(0.7,'highpass',3500,0.12);break;
+    case 'buzz':osc('sawtooth',120,119,extra||0.22,0.02);osc('square',240,240,(extra||0.22)*0.8,0.006);nz(extra||0.22,'bandpass',2400,0.015,4);break;/* a tired lamp's ballast (wow.js) */
+    case 'sniff':nz(0.08,'bandpass',1400,0.08,3);nz(0.08,'bandpass',1500,0.07,3,0.13);break;
+    case 'scan':out.connect(AU.rev);osc('square',1200,1200,0.06,0.04);osc('square',1600,1600,0.06,0.04,0.1);osc('square',2000,2000,0.12,0.04,0.2);break;
+    case 'jump':nz(0.05,'lowpass',600,0.08);break;
+    case 'gull':{out.connect(AU.rev);for(let i=0;i<3;i++){const dl=i*0.28;osc('sawtooth',rnd(1300,1600),rnd(700,900),0.22,0.05,dl);osc('sine',rnd(2600,3000),rnd(1400,1800),0.2,0.04,dl);}break;}
+    case 'horn':osc('square',rnd(380,420),400,0.35,0.05);osc('square',rnd(480,520),500,0.35,0.04);break;
+    case 'siren':{const o=ctx.createOscillator();o.type='sine';const lf=ctx.createOscillator();lf.frequency.value=0.6;const lg=ctx.createGain();lg.gain.value=350;lf.connect(lg);lg.connect(o.frequency);o.frequency.value=1000;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.linearRampToValueAtTime(0.03,t0+1);g.gain.linearRampToValueAtTime(0.0001,t0+5);const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1600;o.connect(lp);lp.connect(g);g.connect(out);o.start(t0);lf.start(t0);o.stop(t0+5.1);lf.stop(t0+5.1);break;}
+    case 'bell':{out.connect(AU.rev);const f=pick([196,174.6,220]);[1,2.76,5.4,8.9].forEach((m,i)=>osc('sine',f*m,f*m*0.998,4.5/(1+i*0.5),0.12/(i+1)));break;}
+    case 'boat':{out.connect(AU.rev);for(const f of [110,165])osc('sawtooth',f,f*0.99,2.4,0.06);break;}
+    case 'bikebell':osc('sine',2400,2395,0.6,0.05);osc('sine',3300,3290,0.5,0.03);osc('sine',2400,2395,0.6,0.05,0.18);break;
+    case 'owl':osc('sine',390,360,0.35,0.05);osc('sine',380,340,0.6,0.05,0.5);break;
+    case 'chimes':out.connect(AU.rev);for(let i=0;i<5;i++){const f=pick([1318,1480,1760,1976,2217]);osc('sine',f,f,1.6,0.03,i*rnd(0.1,0.3));}break;
+    case 'cheer':nz(2.4,'bandpass',900,0.08,0.5);break;
+    case 'jet':{const d=extra||200;const s=ctx.createBufferSource();s.buffer=AU.brown;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=clamp(2000-d*2,300,2000);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.linearRampToValueAtTime(0.5,t0+0.8);g.gain.linearRampToValueAtTime(0.0001,t0+2.6);s.connect(lp);lp.connect(g);g.connect(out);s.start(t0,Math.random());s.stop(t0+2.7);nz(2.4,'bandpass',3000,0.02,0.5);break;}
+    case 'shutter':nz(0.02,'highpass',3000,0.08);nz(0.03,'highpass',2500,0.06,1,0.07);break;
+    case 'clop':nz(0.04,'bandpass',rnd(700,1000),0.12,4);nz(0.04,'bandpass',rnd(700,1000),0.09,4,0.12);break;
+    case 'mr73':{// the iconic three rising notes of the MR-73 métro
+      out.connect(AU.rev);const notes=[311,349,392];notes.forEach((f,i)=>{const d=i*0.62;osc('square',f*0.98,f,0.6,0.035,d);osc('sine',f*2,f*2,0.6,0.02,d);});
+      const s=ctx.createBufferSource();s.buffer=AU.brown;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.linearRampToValueAtTime(0.5,t0+1.2);g.gain.linearRampToValueAtTime(0.0001,t0+3.4);s.connect(lp);lp.connect(g);g.connect(out);s.start(t0);s.stop(t0+3.5);
+      [659,523,392].forEach((f,i)=>osc('sine',f,f,0.5,0.05,2.4+i*0.18));break;}
+    case 'lap':nz(rnd(0.8,1.4),'lowpass',rnd(320,520),0.16,0.8);break;
+    case 'creak':osc('sawtooth',rnd(90,130),rnd(70,95),rnd(0.5,0.9),0.035);break;
+    // North American diesel horn: a five-chime chord, long–long–short–long (grade-crossing pattern)
+    case 'trainhorn':{out.connect(AU.rev);const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;lp.connect(out);let tt=0;
+      for(const dur of [1.3,1.3,0.45,2.1]){for(const f of [255,311,370,440,523]){const o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f*0.985,t0+tt);o.frequency.linearRampToValueAtTime(f,t0+tt+0.12);
+          const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+tt);g.gain.linearRampToValueAtTime(0.075,t0+tt+0.08);g.gain.setValueAtTime(0.075,t0+tt+dur-0.12);g.gain.linearRampToValueAtTime(0.0001,t0+tt+dur);o.connect(g);g.connect(lp);o.start(t0+tt);o.stop(t0+tt+dur+0.05);}
+        tt+=dur+0.22;}break;}
+    // steel wheels over a rail joint: a sharp double clack with a low thud
+    case 'clack':nz(0.05,'bandpass',rnd(1400,1900),0.32,3);nz(0.05,'bandpass',rnd(1400,1900),0.26,3,0.11);nz(0.12,'lowpass',220,0.45,1);nz(0.1,'lowpass',220,0.35,1,0.11);break;
+    case 'shiphorn':out.connect(AU.rev);osc('sawtooth',73,72,3.2,0.05);osc('sawtooth',110,109,3.2,0.03);break;
+    case 'clink':out.connect(AU.rev);for(let i=0;i<RI(1,3);i++)osc('sine',rnd(2600,4200),rnd(2600,4200),0.25,0.03,i*rnd(0.08,0.3));break;
+    case 'murmur':nz(rnd(1.4,2.4),'bandpass',rnd(500,800),0.09,0.7);break;
+    case 'crackle':for(let i=0;i<RI(6,14);i++)nz(0.012,'highpass',rnd(1500,4000),rnd(0.04,0.12),1,rnd(0,1.2));break;
+    case 'drip':osc('sine',rnd(1400,2400),rnd(700,1100),0.09,0.05);break;
+    case 'crunch':nz(0.06,'bandpass',rnd(1800,2600),0.06,1.2);nz(0.05,'lowpass',700,0.04,1,0.02);break;
+    case 'bird':out.connect(AU.rev);for(let i=0;i<RI(2,5);i++){const f=rnd(2600,4200);osc('sine',f,f*rnd(1.1,1.4),0.09,0.035,i*0.13);}break;
+    case 'rustle':nz(rnd(0.6,1.2),'bandpass',rnd(2500,4000),0.05,0.9);break;
+    case 'accordion':{out.connect(AU.rev);const sc=[0,2,4,5,7,9,11,12],root=pick([196,220,174.6]);let t=0;for(let i=0;i<RI(5,9);i++){const f=root*Math.pow(2,pick(sc)/12);const d=pick([0.25,0.25,0.5,0.75]);osc('sawtooth',f,f,d*0.95,0.018,t);osc('square',f*1.004,f*1.004,d*0.95,0.01,t);t+=d;}break;}
+    case 'fwboom':{out.connect(AU.rev);const dv=clamp(1.3-(extra||1500)/3200,0.25,1);out.gain.value*=dv;osc('sine',70,38,1.4,0.35);nz(1.8,'lowpass',160,0.5,0.8);nz(0.5,'lowpass',420,0.2,1,0.05);
+      if(Math.random()<0.6)for(let i=0;i<RI(8,18);i++)nz(0.02,'highpass',rnd(2000,5000),0.05*dv,1,0.4+Math.random()*1.4);break;}
+    case 'stamp':{/* a rubber stamp coming down on paper: the thump of the handle, the slap of the paper, a little rock of the stamp */osc('sine',150,62,0.16,0.32);nz(0.06,'lowpass',700,0.32,0.9);nz(0.025,'bandpass',2600,0.14,1.2,0.005);nz(0.03,'bandpass',1800,0.05,1.5,0.09);break;}
+    case 'wish':out.connect(AU.rev);[1046.5,1318.5,1568,2093,2637].forEach((f,i)=>{osc('sine',f,f,2.4,0.05,i*0.16);osc('sine',f*2.01,f*2.01,1.2,0.012,i*0.16);});break;
+    case 'win':out.connect(AU.rev);[587.33,739.99,880,1174.66,1479.98].forEach((f,i)=>osc('triangle',f,f,3,0.1,i*0.18));break;
+  }
+}
+// ambient one-shots by district
+let nextBell=0;
+function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone;const r=Math.random();const px=playerPos.x+rnd(-30,30),pz=playerPos.z+rnd(-30,30);
+  const N=AU.near||{};const at=(d=12)=>[playerPos.x+rnd(-d,d),playerPos.z+rnd(-d,d)];const ring=(r0,r1)=>{const a=Math.random()*6.283,r=rnd(r0,r1);return [playerPos.x+Math.cos(a)*r,playerPos.z+Math.sin(a)*r];};
+  if(N.water>0.2){if(Math.random()<0.55*N.water)sfx('lap',...at(10));if(Math.random()<0.12)sfx('creak',...at(14));if(Math.random()<0.02)sfx('shiphorn',playerPos.x+rnd(-200,200),playerPos.z-rnd(150,300));}
+  if(N.cafe>0){if(Math.random()<0.35*Math.min(1,N.cafe))sfx('clink',...at(10));if(Math.random()<0.3*Math.min(1,N.cafe))sfx('murmur',...at(14));}
+  /* voices by how busy the street is (AU.busy, from the walkers' street weights): the busiest have people passing all the time, groups
+     talking; middling streets someone passing now and then; the quiet ones only a far-off murmur once in a while,
+     no children's voices anywhere. Always somewhere round Miko, never on top of him */
+  {const b=AU.busy??0.3;
+    if(b>0.6){if(Math.random()<0.25+0.4*b)sfx('chatter',...ring(8,20));if(Math.random()<0.3*b)sfx('murmur',...ring(10,24));}
+    else if(b>0.25){if(Math.random()<0.1+0.35*b)sfx(Math.random()<0.6?'chatter':'murmur',...ring(10,24));}
+    else if(Math.random()<0.05)sfx('murmur',...ring(18,26));}
+  if(N.square&&Math.random()<0.18){const bp=AU.busker;if(!bp||Math.hypot(bp[0]-playerPos.x,bp[1]-playerPos.z)>45)AU.busker=at(18);sfx('accordion',...AU.busker);}/* (the busker stays put: one spot per square) */
+  if(N.park&&(AU.snowAmt||0)<0.5){if(Math.random()<0.25)sfx('bird',...at(16));if(Math.random()<0.2)sfx('rustle',...at(10));}
+  if(N.homes&&Math.random()<0.08)sfx('crackle',...at(8));
+  if(N.square&&Math.random()<0.12)sfx('coo',...at(10));if(N.homes&&Math.random()<0.015)sfx('meow',...at(14));
+  {const ld=AU.loud??0.3;if(!N.park&&Math.random()<0.01+0.14*ld*ld)sfx('carpass',...ring(14,30));if(ld>0.7&&Math.random()<0.05)sfx('horn',...ring(25,60));}/* (traffic follows the survey: constant by McGill and Saint-Antoine, rare in the little streets) */
+  if((AU.rainAmt||0)>0.3)for(let i=0;i<RI(1,4);i++)if(Math.random()<AU.rainAmt)setTimeout(()=>sfx('drip',...at(6)),Math.random()*1400);
+  if(z==='old'){if(r<0.35)sfx('gull',px,pz);else if(r<0.4)sfx('boat',px,pz+40);}
+  if(z==='down'){if(r<0.2)sfx('horn',px,pz);else if(r<0.25)sfx('siren');}
+  if(z==='plat'||z==='east'){if(r<0.18)sfx('bikebell',px,pz);}
+  if(z==='mount'){if(r<0.15)sfx('owl',px,pz);}
+  if(z==='china'){if(r<0.25)sfx('chimes',px,pz);}
+  if(z==='canal'||z==='multi'){if(r<0.15)sfx('gull',px,pz);}
+  if(AU.nearChurch&&performance.now()>nextBell&&!(AU.tollUntil>performance.now())){nextBell=performance.now()+rnd(20000,40000);const nc=AU.nearChurch;for(let i=0;i<4;i++)setTimeout(()=>sfx('bell',nc.x,nc.z),i*1400);}
+}
+export function updateAudioMix(dt){
+  if(!AU.ctx)return;const L=AU.L,k=Math.min(1,dt*1.5),set=(g,v)=>{g.gain.value+=(v-g.gain.value)*k;};
+  const a=AU.vol.amb,RR=AU.rainRec,rec=RR&&RR.ok;set(L.rain,rec?0:0.05*AU.rainAmt*a);
+  if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){RR.el.play().then(()=>{if(isFinite(RR.el.duration))RR.el.currentTime=Math.random()*(RR.el.duration-20);}).catch(()=>{});}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}set(L.hum,0.22*a);set(L.water,AU.water*0.6*a);set(L.traffic,AU.traffic*0.5*a);set(L.wind,AU.wind*0.12*a);set(L.crickets,AU.crickets*0.5*a);set(L.crowd,AU.crowd*0.18*a);set(L.highway,AU.highway*0.25*a);
+  const mus=AU.vol.music,ok=AU.indoor?0:1;set(AU.outside,ok);set(AU.music,mus);set(AU.jz,(AU.jazzZone+AU.jazzBoost)*0.8*ok);set(AU.clubG,AU.club*ok);set(AU.drumG,AU.drums*0.8*ok);
+}
+
+// passing trains: one looped low diesel rumble + wheel roar, its level and pan set every frame by trains.js
+let TR=null;export function trainRumble(v,pan){const ctx=AU.ctx;if(!ctx)return;if((AU.metroRum||0)>v){v=AU.metroRum;pan=AU.metroPan||0;}/* (a métro under the street, wow.js) */
+  if(!TR){const src=ctx.createBufferSource();src.buffer=AU.brown;src.loop=true;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;
+    const src2=ctx.createBufferSource();src2.buffer=AU.noise;src2.loop=true;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=700;bp.Q.value=0.6;const g2=ctx.createGain();g2.gain.value=0.12;
+    const eng=ctx.createOscillator();eng.type='sawtooth';eng.frequency.value=38;const eg=ctx.createGain();eg.gain.value=0.25;const el=ctx.createBiquadFilter();el.type='lowpass';el.frequency.value=160;
+    const g=ctx.createGain();g.gain.value=0;const pn=ctx.createStereoPanner();src.connect(lp);lp.connect(g);src2.connect(bp);bp.connect(g2);g2.connect(g);eng.connect(el);el.connect(eg);eg.connect(g);g.connect(pn);pn.connect(AU.sfx);
+    src.start();src2.start();eng.start();TR={g,pn,eng};}
+  const t=ctx.currentTime;TR.g.gain.setTargetAtTime(AU.on&&!AU.indoor?v*0.9:0,t,0.15);TR.pn.pan.setTargetAtTime(pan,t,0.15);TR.eng.frequency.setTargetAtTime(34+v*10,t,0.3);}

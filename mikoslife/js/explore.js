@@ -1,0 +1,121 @@
+// Exploration: the 15 iconic places of Miko's Montréal. Each one earns its own pair of glasses (with that place's look);
+// 5 places earn the portable telescope, 7 the second radio station, all 15 the third station, flight — and the end credits.
+// The map starts under fog and opens up where Miko has walked (soft-edged, remembered between visits).
+import {S} from './core.js';
+import {inPlay,maskAt,M,X0,Z0,MW,MH} from './world.js';
+import {unlockGlasses,glassesTitle,wear,pairIx,grantQuiet} from './glasses.js';
+import {unlockStation,stationName} from './radio.js';
+import {sfx} from './audio.js';
+import {markFound,achieve,STATS} from './progress.js';
+
+// name · line under it · teaser (on the map before it's found) · where Miko stands (x, z) and which way he looks (the spot tool's
+// compass degrees) · g: the glasses found there (STYLES index, by name; 2026-11-28: nine of the fifteen give a pair, the rest their postcard) · cam: the end credits' shot of it, moved clear of what
+// stood in the way (turned by da, this far back, rising h0 → h1 m) — measured, not guessed
+export const PLACES=[
+  {id:'fiveroses',name:'Farine Five Roses',sub:'the red sign over the canal',teaser:'red letters high in the sky',x:259.7,z:1267.2,deg:125,g:pairIx('CUT-OUTS / POSTER'),cam:{da:0,back:14,h0:14,h1:22}},
+  {id:'source',name:'Source',sub:"Jaume Plensa's giant head of letters · Rue Wellington",teaser:'a face as big as a house',x:77.5,z:925.0,deg:142,g:pairIx('LIGNE CLAIRE / WOODBLOCK'),cam:{da:1,back:14,h0:14,h1:22}},
+  {id:'gallery',name:'Art Gallery',sub:'Place du Sable-Gris · Rue Queen',teaser:'a gallery on a small square',x:2.6,z:761.9,deg:68,g:pairIx('STARRY NIGHT'),cam:{da:0,back:14,h0:30,h1:40}},
+  {id:'secret',name:'Secret Vibe Spot',sub:'Quai de la Pointe-du-Moulin',teaser:'somewhere quiet, by the water',x:540.9,z:558.6,deg:212,g:null},
+  {id:'bonjour',name:'The BONJOUR Sign',sub:'the Old Port says hello',teaser:'a word taller than Miko',x:299,z:218.4,deg:77,g:null},
+  {id:'gibbys',name:"Gibby's",sub:"the steakhouse in the old stables · Place d'Youville",teaser:'old stone and candlelight',x:115.9,z:359.9,deg:25,g:null,cam:{da:0,back:9,h0:14,h1:22}},
+  {id:'flyjin',name:'Flyjin',sub:'the neon down Impasse Evans',teaser:'a glow at the end of an alley',x:36.8,z:346.4,deg:318,g:null,cam:{da:0,back:22,h0:30,h1:40}},
+  {id:'metro',name:'The Métropolitain',sub:'the Guimard entrance · Square-Victoria',teaser:'green iron and an orange glow',x:-397.7,z:337.3,deg:320,g:null,cam:{da:0,back:9,h0:14,h1:22}},
+  {id:'armes',name:"Place d'Armes",sub:'by Rue Saint-Pierre',teaser:'an old square of stone',x:-286.9,z:161.7,deg:289,g:pairIx('NUIT CLAIRE'),cam:{da:1,back:22,h0:22,h1:30}},
+  {id:'notredame',name:'Notre-Dame Basilica',sub:"twin towers over Place d'Armes",teaser:'two towers and a rose window',x:-44.4,z:-26.0,deg:119,g:pairIx('MINUIT SEPIA'),cam:{da:0,back:14,h0:14,h1:22}},
+  {id:'roue',name:'La Grande Roue',sub:'the great Ferris wheel',teaser:'a great wheel of lights',x:580.4,z:-429.7,deg:96,g:pairIx('SUNSET / SUNRISE')},
+  {id:'horloge',name:'The Clock Tower',sub:"Tour de l'Horloge · the sailors' memorial",teaser:'a clock at the end of a pier',x:834.6,z:-836.6,deg:356,g:pairIx('SEASONS')},
+  {id:'brewskey',name:'Brewskey',sub:'the brewpub on Rue Saint-Paul Est',teaser:'a pint behind old stone',x:375.4,z:-489.4,deg:184,g:pairIx('GOLDEN HOUR'),cam:{da:1,back:9,h0:14,h1:22}},
+  {id:'pjc',name:'Place Jacques-Cartier',sub:'painters, flowers & the column',teaser:'a sloping square with a column',x:301.0,z:-349.7,deg:109,g:null,cam:{da:0,back:14,h0:14,h1:22}},
+  {id:'champ',name:'Champ-de-Mars',sub:'the lawn by the old city walls',teaser:'a lawn under the old walls',x:78.6,z:-402.3,deg:187,g:pairIx('TOTAL ECLIPSE')},
+];
+for(const p of PLACES)p.yaw=(180-p.deg)*Math.PI/180;/* the spot tool's compass back to Miko's heading */
+const R_FIND=44,R_SEE=38,CELL=8,R_HINT=130;/* (the find radius used to be 30) */
+const ST={found:[],seen:null,won:false};
+let fog=null,fg=null,fw=0,fh=0,ready=false,card=null,cardT=null,fx=null,hint=null,hintOn=false;
+
+function load(){try{const s=JSON.parse(localStorage.getItem('miko.explore.v2')||'{}');ST.found=Array.isArray(s.found)?s.found.filter(id=>PLACES.some(p=>p.id===id)):[];ST.won=!!s.won;
+    const seen=s.seen||JSON.parse(localStorage.getItem('miko.explore')||'{}').seen;/* the fog Miko already walked off stays off */if(seen){const b=atob(seen);ST.seen=new Uint8Array(b.length);for(let i=0;i<b.length;i++)ST.seen[i]=b.charCodeAt(i);}}catch(e){}}
+load();/* (read at once: the menus show the count before the city is built) */
+/* an old save's places already found: their pairs (the ten's map) come with them */
+for(const id of ST.found){const p=PLACES.find(q=>q.id===id);if(p&&p.g!=null)grantQuiet(p.g);}
+// a new game: no places found, the whole map under fog again
+export function resetExplore(){ST.found=[];ST.won=false;if(ST.seen)ST.seen.fill(0);if(fg&&fog){fg.fillStyle='#120e1c';fg.fillRect(0,0,fog.width,fog.height);}}
+let saveT=0;function save(){try{let b='';for(let i=0;i<ST.seen.length;i++)b+=String.fromCharCode(ST.seen[i]);localStorage.setItem('miko.explore.v2',JSON.stringify({found:ST.found,won:ST.won,seen:btoa(b)}));}catch(e){}}
+
+/* the carnet chip (top-left, first of the corner chips): the fifteen, as gilt diamonds — the one thing the night is about. Click: the map */
+let chip=null,objT=0,objShown=false,objEl=null;
+function paintChip(){if(!chip){const hs=document.getElementById('hudstack');if(!hs)return;chip=document.createElement('div');chip.id='carnetchip';chip.className='mk-chip';chip.title='the iconic places Miko has found · M for the map';chip.onclick=()=>dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM',key:'m'}));hs.prepend(chip);}
+  const n=DEV().places?PLACES.length:ST.found.length;chip.innerHTML=`<b>${n} / ${PLACES.length}</b><span class="d">${PLACES.map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</span>`;}
+addEventListener('miko-found',()=>paintChip());
+/* the first night's note: what the walk is for, said once, on paper */
+export function showObjective(){objShown=false;objective();}
+function objective(){if(objShown)return;objShown=true;objEl=document.createElement('div');objEl.id='objective';
+  objEl.innerHTML=`<div class="k">Tonight</div><div class="n">Find the 15 places</div>`;
+  document.body.appendChild(objEl);requestAnimationFrame(()=>requestAnimationFrame(()=>objEl.classList.add('on')));const off=()=>{objEl.classList.remove('on');setTimeout(()=>objEl&&objEl.remove(),900);};setTimeout(off,11000);}
+export function initExplore(){
+  load();setTimeout(paintChip,0);
+  for(const p of PLACES){let {x,z}=p;
+    // keep each spot on open, walkable ground inside the play area
+    if(!inPlay(x,z)||maskAt(x,z)===M.WATER||maskAt(x,z)===M.BLD){let best=null;for(let r=2;r<80&&!best;r+=2)for(let a=0;a<6.283&&!best;a+=0.4){const qx=x+Math.cos(a)*r,qz=z+Math.sin(a)*r;const c=maskAt(qx,qz);if(inPlay(qx,qz)&&c!==M.WATER&&c!==M.BLD)best=[qx,qz];}if(best)[x,z]=best;}
+    p.x=x;p.z=z;const h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5);p.hx=x+((h%1)-0.5)*60;p.hz=z+(((h*7)%1)-0.5)*60;/* the map's '?' sits near, not on, the spot */}
+  fw=Math.ceil(MW/CELL);fh=Math.ceil(MH/CELL);if(!ST.seen||ST.seen.length!==fw*fh)ST.seen=new Uint8Array(fw*fh);
+  fog=document.createElement('canvas');fog.width=Math.ceil(MW/4);fog.height=Math.ceil(MH/4);fg=fog.getContext('2d');fg.fillStyle='#120e1c';fg.fillRect(0,0,fog.width,fog.height);
+  for(let j=0;j<fh;j++)for(let i=0;i<fw;i++)if(ST.seen[j*fw+i])punch(X0+i*CELL+CELL/2,Z0+j*CELL+CELL/2,R_SEE*0.55);
+  for(const id of ST.found){const p=PLACES.find(q=>q.id===id);if(p)punch(p.x,p.z,110);}
+  fx=document.createElement('div');fx.id='dfx';fx.innerHTML='<svg class="frame" preserveAspectRatio="none"><rect x="0" y="0" width="100%" height="100%" pathLength="1000" style="--per:1000"/><rect pathLength="1000" style="--per:1000;x:7px;y:7px;width:calc(100% - 14px);height:calc(100% - 14px)"/></svg>'+['tl','tr','bl','br'].map(c=>`<div class="cn ${c}"><svg viewBox=\"0 0 220 220\"><g fill=\"none\" stroke-linecap=\"round\"><path class=\"ln\" d=\"M8 210 L8 40 Q8 8 40 8 L210 8\" stroke-width=\"3\"/><path class=\"ln\" d=\"M22 196 L22 52 Q22 22 52 22 L196 22\" stroke-width=\"1.4\"/><path class=\"ln\" d=\"M8 8 L62 62\" stroke-width=\"1.4\"/><path class=\"ln\" d=\"M36 36 m-20 0 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0\" stroke-width=\"1.2\"/><path class=\"ln\" d=\"M70 22 L70 34 M100 22 L100 30 M130 22 L130 34 M22 70 L34 70 M22 100 L30 100 M22 130 L34 130\" stroke-width=\"1.4\"/><path class=\"ln\" d=\"M36 4 L36 0 M4 36 L0 36 M62 62 L74 74 M74 78 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0\" stroke-width=\"1.2\"/></g></svg></div>`).join('');document.body.appendChild(fx);
+  hint=document.createElement('div');hint.id='dhint';document.body.appendChild(hint);
+  card=document.createElement('div');card.id='discover';card.innerHTML='<div class="stamp"><b>TROUVÉ</b><em></em><small>MTL</small></div><div class="k"></div><div class="n"></div><div class="s"></div><div class="u"></div>';document.body.appendChild(card);
+  ready=true;if(ST.won||DEV().fly||DEV().places)S.canFly=true;}
+// open the fog: a soft round hole
+function punch(x,z,r){const cx=(x-X0)/4,cz=(z-Z0)/4,rr=r/4;const g=fg.createRadialGradient(cx,cz,rr*0.25,cx,cz,rr);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');fg.globalCompositeOperation='destination-out';fg.fillStyle=g;fg.beginPath();fg.arc(cx,cz,rr,0,6.283);fg.fill();fg.globalCompositeOperation='source-over';}
+
+const DEV=()=>window.__mikoDev||{};
+export function updateExplore(dt,pos){/* (the goal note is put up by the opening of a new game, js/onboard.js, when the wall map closes) */if(!ready||S.cine)return;if(S.indoor||DEV().places){if(hintOn){hintOn=false;hint.classList.remove('on');}return;}
+  const i0=Math.floor((pos.x-X0)/CELL),j0=Math.floor((pos.z-Z0)/CELL),rc=Math.ceil(R_SEE/CELL);let changed=false;
+  for(let j=j0-rc;j<=j0+rc;j++)for(let i=i0-rc;i<=i0+rc;i++){if(i<0||j<0||i>=fw||j>=fh)continue;const k=j*fw+i;if(ST.seen[k])continue;const cx=X0+i*CELL+CELL/2,cz=Z0+j*CELL+CELL/2;if(Math.hypot(cx-pos.x,cz-pos.z)>R_SEE)continue;ST.seen[k]=1;punch(cx,cz,R_SEE*0.55);changed=true;}
+  saveT-=dt;if(changed&&saveT<=0){saveT=4;save();}
+  {let nd=1e9;for(const p of PLACES)if(!ST.found.includes(p.id))nd=Math.min(nd,Math.hypot(p.x-pos.x,p.z-pos.z));const on=nd<R_HINT&&nd>R_FIND;if(on!==hintOn){hintOn=on;hint.textContent='Something is near';hint.classList.toggle('on',on);}}
+  for(const p of PLACES){if(ST.found.includes(p.id))continue;if(Math.abs(p.x-pos.x)<R_FIND&&Math.abs(p.z-pos.z)<R_FIND&&Math.hypot(p.x-pos.x,p.z-pos.z)<R_FIND&&openPath(pos.x,pos.z,p.x,p.z))discover(p);}}
+/* found along the streets, never through a building: nothing built between Miko and the spot */
+function openPath(ax,az,bx,bz){const L=Math.hypot(bx-ax,bz-az),n=Math.ceil(L/1.5);for(let i=1;i<n;i++){const f=i/n;if(maskAt(ax+(bx-ax)*f,az+(bz-az)*f)===M.BLD)return false;}return true;}
+
+function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,110);markFound(p.id);
+  const lines=[],ach=[];if(unlockGlasses(p.g)){lines.push(`<b>${glassesTitle(p.g)}</b> glasses <kbd>I</kbd>`);}
+  if(n===5&&!STATS.telescope){STATS.telescope=true;lines.push('Telescope <kbd>L</kbd>');dispatchEvent(new Event('miko-telescope'));ach.push('scope');}
+  if(n===7&&unlockStation(1)){lines.push(`Radio <b>${stationName(1)}</b>`);ach.push('radio');}
+  if(n===1)ach.push('first');
+  {let nx=null,nd=1e9;for(const q of PLACES)if(!ST.found.includes(q.id)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<nd){nd=d;nx=q;}}if(nx)lines.push(`Next <i>${nx.teaser}</i>`);}/* the story pulls Miko on */
+  if(n>=PLACES.length&&!ST.won){ST.won=true;S.canFly=true;if(unlockStation(3))lines.push(`Radio <b>${stationName(3)}</b>`);lines.push('Flight <kbd>V</kbd>');ach.push('heart');}
+  save();dispatchEvent(new Event('miko-found'));setTimeout(()=>ach.forEach(a=>achieve(a)),50);/* (after the card is up: the banner waits for it) */showCard(n>=PLACES.length?'Every place':'',p.name,p.sub,lines);/* (the stamp carries the number) */
+  sfx('discover');if(lines.length)setTimeout(()=>sfx('unlock'),3000);/* (after the stamp, as the new things appear on the card) */
+  if(n>=PLACES.length)setTimeout(()=>dispatchEvent(new Event('miko-win')),7600);
+  if(n===1&&p.g)setTimeout(()=>{try{wear(p.g);}catch(e){}},7600);/* the very first find: its glasses go on by themselves once the card has gone, so the player sees what glasses do (I takes them off) *//* the card, then the end credits */}
+
+function showCard(k,n,s,lines){card.querySelector('.stamp em').textContent=String(ST.found.length);card.querySelector('.k').textContent=k;card.querySelector('.n').textContent=n;card.querySelector('.s').textContent=s;card.querySelector('.u').innerHTML=lines.map(l=>`<div>${l}</div>`).join('');
+  /* three beats: the border traces round the screen, the postcard comes up (0.9 s), the stamp lands on it (2.1 s) and the card jolts */
+  card.classList.remove('on','thud');fx.classList.remove('on');void card.offsetWidth;card.classList.add('on');fx.classList.add('on');document.body.classList.add('discovering');clearTimeout(cardT);clearTimeout(stampT);clearTimeout(thudT);
+  stampT=setTimeout(()=>sfx('stamp'),2380);thudT=setTimeout(()=>{card.classList.remove('on');card.classList.add('thud');},2500);
+  cardT=setTimeout(()=>{card.classList.remove('on','thud');fx.classList.remove('on');document.body.classList.remove('discovering');},7400);}
+let stampT=0,thudT=0;
+
+// map layer: fog over the city, then the places — found ones by name, the rest as glimmering question marks with a teaser
+export function drawExploreMap(g,t){if(!ready)return;
+  const D=DEV();if(!D.places&&!D.nofog){g.save();g.globalAlpha=0.93;g.imageSmoothingEnabled=true;g.drawImage(fog,0,0,MW,MH);g.restore();}
+  for(const p of PLACES){const found=D.places||ST.found.includes(p.id);
+    if(found){const px=p.x-X0,pz=p.z-Z0;g.fillStyle='#ffd98a';g.strokeStyle='#2a1a08';g.lineWidth=3;g.beginPath();for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,r=k%2?12:30;g.lineTo(px+Math.cos(a)*r,pz+Math.sin(a)*r);}g.closePath();g.stroke();g.fill();
+      g.font='italic 500 40px Fraunces,Georgia,serif';g.textAlign='center';g.lineWidth=10;g.lineJoin='round';g.strokeStyle='rgba(10,8,18,.85)';g.strokeText(p.name,px,pz-44);g.fillStyle='#ffe9b8';g.fillText(p.name,px,pz-44);}
+    else{const px=p.hx-X0,pz=p.hz-Z0,pulse=0.5+0.5*Math.sin(t*2.2+p.x*0.01);g.strokeStyle=`rgba(255,217,138,${0.2+0.3*pulse})`;g.lineWidth=3;g.beginPath();g.arc(px,pz,34+pulse*10,0,6.283);g.stroke();
+      g.font='italic 400 52px Fraunces,Georgia,serif';g.textAlign='center';g.fillStyle=`rgba(255,225,160,${0.5+0.4*pulse})`;g.fillText('?',px,pz+18);}}}/* (the teasers live in the carnet beside the map, not on it) */
+/* the carnet beside the map: found places by name, in the order Miko found them, then the rest as whispers */
+export function carnetList(){const D=DEV().places,f=id=>D||ST.found.includes(id);const order=[...ST.found.map(id=>PLACES.find(p=>p.id===id)).filter(Boolean),...PLACES.filter(p=>!f(p.id))];
+  if(D)return PLACES.map(p=>({id:p.id,name:p.name,teaser:p.teaser,found:true,x:p.x,z:p.z}));return order.map(p=>({id:p.id,name:p.name,teaser:p.teaser,found:f(p.id),x:f(p.id)?p.x:p.hx,z:f(p.id)?p.z:p.hz}));}
+export const foundIds=()=>DEV().places?PLACES.map(p=>p.id):ST.found.slice();/* in the order Miko found them (the map at home strings them together) */
+export const exploreProgress=()=>DEV().places?{found:PLACES.length,total:PLACES.length,won:true}:{found:ST.found.length,total:PLACES.length,won:ST.won};
+export const exploreWon=()=>ST.won;
+/* the nearest place not found yet (its true spot): what Miko's nose follows when she sniffs */
+export function nearestUnfound(x,z){let best=null,bd=1e9;for(const p of PLACES){if(ST.found.includes(p.id))continue;const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p;}}return best?{id:best.id,x:best.x,z:best.z,d:bd}:null;}
+export const isFound=id=>ST.found.includes(id);
+export const foundOrder=()=>ST.found.slice();
+void wear;
+/* the ninja's map: the nearest place not found yet shows through the fog (its '?' sits right on it), and he tells you which way */
+export function revealNearest(x,z){let best=null,bd=1e9;for(const p of PLACES){if(ST.found.includes(p.id))continue;const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p;}}if(!best)return null;if(fg)punch(best.x,best.z,70);best.hx=best.x;best.hz=best.z;return {p:best,d:bd};}

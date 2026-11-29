@@ -1,0 +1,2024 @@
+{
+"_source": "Mapillary street photos 2023-2025 (CC BY-SA 4.0), every building in the playable area reviewed",
+"b": {
+"339916133": {
+"f": "redbrick",
+"gf": "shop"
+},
+"1491860466": {
+"f": "glass",
+"gf": "glass",
+"h": 18
+},
+"340615622": {
+"f": "greyB",
+"gf": "shop",
+"fire": 1
+},
+"340616803": {
+"f": "ochre",
+"gf": "glass",
+"h": 22
+},
+"340615862": {
+"f": "office",
+"gf": "glass"
+},
+"340068790": {
+"f": "concrete",
+"gf": "glass"
+},
+"339916135": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339916140": {
+"f": "ochre",
+"gf": "shop"
+},
+"339916138": {
+"f": "greyB",
+"gf": "shop"
+},
+"339916137": {
+"f": "grey",
+"gf": "shop",
+"roof": "mansard"
+},
+"339916131": {
+"f": "grey",
+"gf": "shop",
+"roof": "mansard"
+},
+"339916130": {
+"f": "grey",
+"gf": "shop",
+"roof": "mansard"
+},
+"339916124": {
+"f": "grey",
+"gf": "shop",
+"roof": "mansard"
+},
+"339916122": {
+"f": "grey",
+"gf": "office"
+},
+"339916120": {
+"f": "ochre",
+"gf": "shop"
+},
+"85228996": {
+"f": "neoclassic",
+"gf": "glass"
+},
+"-19760488": {
+"f": "neoclassic",
+"gf": "glass"
+},
+"339814183": {
+"f": "neoclassic",
+"gf": "stoop",
+"roof": "flat"
+},
+"339813985": {
+"f": "greyB",
+"gf": "office"
+},
+"340069045": {
+"f": "glass",
+"gf": "glass"
+},
+"1021282966": {
+"f": "glass",
+"gf": "garage"
+},
+"340069044": {
+"f": "redbrick",
+"gf": "res"
+},
+"340069043": {
+"f": "redbrick",
+"gf": "glass"
+},
+"47175244": {
+"f": "redbrick",
+"gf": "stoop"
+},
+"340068506": {
+"f": "redbrick",
+"gf": "res"
+},
+"499597178": {
+"f": "redbrick",
+"gf": "office",
+"h": 20
+},
+"340068509": {
+"f": "glass2",
+"gf": "glass",
+"h": 20
+},
+"339919382": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339919383": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339919384": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339719716": {
+"f": "greyB",
+"gf": "shop"
+},
+"304515645": {
+"f": "redbrick",
+"gf": "res"
+},
+"304515644": {
+"f": "redbrick",
+"gf": "res"
+},
+"304515642": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339720070": {
+"f": "redbrick",
+"gf": "shop"
+},
+"304515643": {
+"f": "redbrick",
+"gf": "shop"
+},
+"304515641": {
+"f": "redbrick",
+"gf": "shop"
+},
+"87415541": {
+"f": "redbrick",
+"gf": "office"
+},
+"339814185": {
+"f": "grey",
+"gf": "stoop"
+},
+"339814184": {
+"f": "grey",
+"gf": "stoop"
+},
+"339699864": {
+"f": "glass",
+"gf": "glass"
+},
+"339813687": {
+"f": "neoclassic",
+"gf": "office",
+"roof": "mansard"
+},
+"1167581335": {
+"f": "concrete",
+"gf": "shop",
+"h": 7
+},
+"92357259": {
+"f": "concrete",
+"gf": "shop"
+},
+"340619836": {
+"f": "loft",
+"gf": "office"
+},
+"1083559150": {
+"f": "concrete",
+"gf": "glass",
+"h": 48
+},
+"766574909": {
+"f": "concrete",
+"gf": "glass"
+},
+"650010119": {
+"f": "redbrick",
+"gf": "glass",
+"h": 38
+},
+"340066205": {
+"f": "grey",
+"gf": "stoop"
+},
+"339919772": {
+"f": "redbrick",
+"gf": "glass"
+},
+"339919771": {
+"f": "redbrick",
+"gf": "res"
+},
+"339838462": {
+"f": "redbrick",
+"gf": "glass",
+"h": 22
+},
+"-13726508": {
+"f": "redbrick",
+"gf": "glass"
+},
+"378269133": {
+"f": "concrete",
+"gf": "glass"
+},
+"455546170": {
+"f": "concrete",
+"gf": "glass",
+"h": 40
+},
+"402069143": {
+"f": "redbrick",
+"gf": "glass",
+"h": 27
+},
+"117751913": {
+"f": "redbrick",
+"gf": "glass",
+"h": 26
+},
+"117751916": {
+"f": "redbrick",
+"gf": "glass",
+"h": 24
+},
+"340066204": {
+"f": "grey",
+"gf": "res"
+},
+"340066206": {
+"f": "rubble",
+"gf": "stoop"
+},
+"340066200": {
+"f": "redbrick",
+"gf": "dock"
+},
+"339921466": {
+"f": "redbrick",
+"gf": "glass",
+"h": 30
+},
+"339921465": {
+"f": "redbrick",
+"gf": "stoop"
+},
+"339921461": {
+"f": "redbrick",
+"gf": "res"
+},
+"47175242": {
+"f": "office",
+"gf": "glass"
+},
+"340619506": {
+"f": "redbrick",
+"gf": "res"
+},
+"47175693": {
+"f": "redbrick",
+"gf": "office"
+},
+"47175695": {
+"f": "redbrick",
+"gf": "office"
+},
+"117751912": {
+"f": "glass2",
+"gf": "glass",
+"h": 40
+},
+"117751915": {
+"f": "glass2",
+"gf": "garage",
+"h": 24
+},
+"117751918": {
+"f": "loft",
+"gf": "dock"
+},
+"117751917": {
+"f": "multicolor",
+"gf": "res",
+"mural": 1
+},
+"117751910": {
+"f": "loft",
+"gf": "dock"
+},
+"-18528860": {
+"f": "loft",
+"gf": "dock"
+},
+"41651772": {
+"f": "brick",
+"gf": "res"
+},
+"1018316955": {
+"f": "ware",
+"gf": "dock"
+},
+"41651768": {
+"f": "redbrick",
+"gf": "glass"
+},
+"339921462": {
+"f": "redbrick",
+"gf": "glass"
+},
+"340062857": {
+"f": "redbrick",
+"gf": "res"
+},
+"766574910": {
+"f": "concrete",
+"gf": "glass",
+"h": 40
+},
+"340064048": {
+"f": "concrete",
+"gf": "garage"
+},
+"340064052": {
+"f": "concrete",
+"gf": "glass",
+"h": 30
+},
+"340064049": {
+"f": "loft",
+"gf": "res"
+},
+"340064053": {
+"f": "concrete",
+"gf": "glass",
+"h": 55
+},
+"41651773": {
+"f": "redbrick",
+"gf": "res"
+},
+"340061160": {
+"f": "grey",
+"gf": "office"
+},
+"340061161": {
+"f": "grey",
+"gf": "office"
+},
+"1024303899": {
+"f": "concrete",
+"gf": "glass"
+},
+"1024303898": {
+"f": "redbrick",
+"gf": "glass"
+},
+"41651767": {
+"f": "office",
+"gf": "glass"
+},
+"402068333": {
+"f": "ochre",
+"gf": "office"
+},
+"340061162": {
+"f": "brick",
+"gf": "glass"
+},
+"340062480": {
+"f": "brick",
+"gf": "res"
+},
+"340062479": {
+"f": "redbrick",
+"gf": "res"
+},
+"340062471": {
+"f": "glass2",
+"gf": "glass",
+"h": 20
+},
+"340062478": {
+"f": "brick",
+"gf": "res"
+},
+"340062473": {
+"f": "concrete",
+"gf": "office"
+},
+"117748456": {
+"f": "glass2",
+"gf": "glass"
+},
+"1393527652": {
+"f": "redbrick",
+"gf": "office"
+},
+"340062477": {
+"f": "glass2",
+"gf": "res"
+},
+"794574909": {
+"f": "grey",
+"gf": "office"
+},
+"161206731": {
+"f": "grey",
+"gf": "office"
+},
+"341120236": {
+"f": "brick",
+"gf": "office",
+"roof": "flat"
+},
+"341117865": {
+"f": "grey",
+"gf": "res"
+},
+"341118247": {
+"f": "redbrick",
+"gf": "stoop",
+"roof": "mansard"
+},
+"341118396": {
+"f": "redbrick",
+"gf": "stoop",
+"roof": "mansard"
+},
+"341118506": {
+"f": "redbrick",
+"gf": "stoop",
+"roof": "mansard"
+},
+"341116132": {
+"f": "redbrick",
+"gf": "res"
+},
+"339924171": {
+"f": "concrete",
+"gf": "shop",
+"roof": "flat"
+},
+"1268191776": {
+"f": "brick",
+"gf": "office",
+"roof": "flat"
+},
+"341117215": {
+"f": "brick",
+"gf": "res",
+"roof": "flat"
+},
+"341117057": {
+"f": "brick",
+"gf": "res"
+},
+"341117033": {
+"f": "concrete",
+"gf": "res"
+},
+"341116329": {
+"f": "redbrick",
+"gf": "stoop",
+"roof": "mansard"
+},
+"341114673": {
+"f": "redbrick",
+"gf": "office",
+"roof": "flat"
+},
+"341115198": {
+"f": "grey",
+"gf": "stoop",
+"roof": "mansard"
+},
+"341115039": {
+"f": "grey",
+"gf": "stoop",
+"roof": "mansard"
+},
+"341114944": {
+"f": "grey",
+"gf": "stoop"
+},
+"341114074": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"341114273": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"341113846": {
+"f": "grey",
+"gf": "res",
+"roof": "flat"
+},
+"341113972": {
+"f": "grey",
+"gf": "res",
+"roof": "flat"
+},
+"339924174": {
+"f": "grey",
+"gf": "res",
+"roof": "flat"
+},
+"339924175": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339924176": {
+"f": "concrete",
+"gf": "res",
+"roof": "flat"
+},
+"340013662": {
+"f": "redbrick",
+"gf": "res"
+},
+"341112494": {
+"f": "redbrick",
+"gf": "res",
+"roof": "flat"
+},
+"341112682": {
+"f": "redbrick",
+"gf": "res",
+"roof": "flat"
+},
+"161205414": {
+"f": "ochre",
+"gf": "glass"
+},
+"161205408": {
+"f": "ochre",
+"gf": "glass"
+},
+"161205416": {
+"f": "redbrick",
+"gf": "shop"
+},
+"161204910": {
+"f": "grey",
+"gf": "office",
+"roof": "flat"
+},
+"341114511": {
+"f": "ochre",
+"gf": "glass",
+"roof": "flat"
+},
+"339924172": {
+"f": "redbrick",
+"gf": "res",
+"roof": "flat",
+"fire": 1
+},
+"339924173": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"339924181": {
+"f": "rubble",
+"gf": "res"
+},
+"339924180": {
+"f": "rubble",
+"gf": "res",
+"roof": "gable"
+},
+"339924177": {
+"f": "grey",
+"gf": "office",
+"roof": "flat"
+},
+"341110717": {
+"f": "redbrick",
+"gf": "res",
+"roof": "flat"
+},
+"87394923": {
+"f": "grey",
+"gf": "office",
+"roof": "flat"
+},
+"87394920": {
+"f": "grey",
+"gf": "office"
+},
+"396607776": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"396607775": {
+"f": "grey",
+"gf": "shop"
+},
+"1244238354": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"1244238353": {
+"f": "grey",
+"gf": "shop"
+},
+"1244238346": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"87389036": {
+"f": "greyB",
+"gf": "office"
+},
+"46866827": {
+"f": "ware",
+"gf": "shop",
+"roof": "flat"
+},
+"1244238365": {
+"f": "redbrick",
+"gf": "shop",
+"roof": "flat"
+},
+"1244238364": {
+"f": "redbrick",
+"gf": "shop",
+"roof": "flat"
+},
+"1244238363": {
+"f": "redbrick",
+"gf": "res"
+},
+"1244238362": {
+"f": "redbrick",
+"gf": "res"
+},
+"1244238361": {
+"f": "redbrick",
+"gf": "res"
+},
+"1244238360": {
+"f": "redbrick",
+"gf": "res"
+},
+"1244238359": {
+"f": "painted",
+"gf": "office",
+"roof": "flat"
+},
+"1244238349": {
+"f": "rubble",
+"gf": "res"
+},
+"87389029": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"1180387341": {
+"f": "multicolor",
+"gf": "office",
+"h": 20,
+"mural": 1
+},
+"1180387340": {
+"f": "multicolor",
+"gf": "office",
+"h": 14,
+"mural": 1
+},
+"20919180": {
+"f": "neoclassic",
+"gf": "office",
+"roof": "mansard"
+},
+"87415550": {
+"f": "rubble",
+"gf": "res",
+"roof": "gable"
+},
+"190374671": {
+"f": "grey",
+"gf": "res",
+"roof": "mansard"
+},
+"190374676": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"87389039": {
+"f": "greyB",
+"gf": "shop",
+"roof": "flat"
+},
+"1387776863": {
+"f": "ware",
+"gf": "shop",
+"roof": "flat",
+"h": 3
+},
+"20919179": {
+"f": "neoclassic",
+"gf": "office"
+},
+"190374669": {
+"f": "grey",
+"gf": "office"
+},
+"190374672": {
+"f": "grey",
+"gf": "res",
+"roof": "mansard"
+},
+"190498514": {
+"f": "rubble",
+"gf": "office"
+},
+"190374674": {
+"f": "greyB",
+"gf": "shop",
+"roof": "flat"
+},
+"190374670": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"190375058": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"393077186": {
+"f": "grey",
+"gf": "shop"
+},
+"190375057": {
+"f": "grey",
+"gf": "shop",
+"roof": "mansard"
+},
+"91423630": {
+"f": "rubble",
+"gf": "res",
+"roof": "gable"
+},
+"91423623": {
+"f": "rubble",
+"gf": "shop",
+"roof": "gable"
+},
+"20919177": {
+"f": "glass2",
+"gf": "glass"
+},
+"92071713": {
+"f": "redbrick",
+"gf": "shop"
+},
+"188991337": {
+"f": "redbrick",
+"gf": "shop"
+},
+"190106260": {
+"f": "redbrick",
+"gf": "office"
+},
+"190106273": {
+"f": "redbrick",
+"gf": "shop"
+},
+"610570818": {
+"f": "redbrick",
+"gf": "shop"
+},
+"92071740": {
+"f": "ochre",
+"gf": "shop",
+"roof": "flat"
+},
+"91423626": {
+"f": "ochre",
+"gf": "shop",
+"roof": "flat"
+},
+"339884444": {
+"f": "redbrick",
+"gf": "office"
+},
+"188991333": {
+"f": "brick",
+"gf": "shop"
+},
+"339884442": {
+"f": "brick",
+"gf": "res"
+},
+"339884443": {
+"f": "brick",
+"gf": "res"
+},
+"188991338": {
+"f": "redbrick",
+"gf": "shop"
+},
+"626555158": {
+"f": "grey",
+"gf": "office"
+},
+"339882467": {
+"f": "grey",
+"gf": "shop"
+},
+"626555167": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339888390": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"102127873": {
+"f": "ochre",
+"gf": "shop"
+},
+"339885417": {
+"f": "redbrick",
+"gf": "office"
+},
+"339886287": {
+"f": "redbrick",
+"gf": "office"
+},
+"339886288": {
+"f": "greyB",
+"gf": "shop"
+},
+"188991328": {
+"f": "grey",
+"gf": "shop"
+},
+"188991330": {
+"f": "grey",
+"gf": "shop"
+},
+"339882180": {
+"f": "greyB",
+"gf": "shop"
+},
+"126410865": {
+"f": "neoclassic",
+"gf": "office"
+},
+"126410862": {
+"f": "grey",
+"gf": "office"
+},
+"182859305": {
+"f": "ochre",
+"gf": "shop"
+},
+"339884214": {
+"f": "ochre",
+"gf": "shop",
+"h": 30
+},
+"339884213": {
+"f": "ochre",
+"gf": "shop",
+"h": 30
+},
+"182859307": {
+"f": "office",
+"gf": "shop",
+"roof": "flat"
+},
+"161201916": {
+"f": "grey",
+"gf": "shop",
+"roof": "mansard"
+},
+"161202161": {
+"f": "grey",
+"gf": "office"
+},
+"339880117": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339880177": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339880121": {
+"f": "grey",
+"gf": "shop"
+},
+"339880118": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"161202894": {
+"f": "glass",
+"gf": "glass"
+},
+"141608766": {
+"f": "neoclassic",
+"gf": "office"
+},
+"340058298": {
+"f": "neoclassic",
+"gf": "office"
+},
+"126410859": {
+"f": "ochre",
+"gf": "office"
+},
+"102127876": {
+"f": "glass2",
+"gf": "glass"
+},
+"102127874": {
+"f": "rubble",
+"gf": "res"
+},
+"4320792": {
+"f": "greyB",
+"gf": "stoop"
+},
+"339877652": {
+"f": "greyB",
+"gf": "res"
+},
+"339877593": {
+"f": "grey",
+"gf": "shop"
+},
+"339877243": {
+"f": "redbrick",
+"gf": "shop",
+"roof": "mansard"
+},
+"339879646": {
+"f": "grey",
+"gf": "shop"
+},
+"339878563": {
+"f": "grey",
+"gf": "shop"
+},
+"339879647": {
+"f": "grey",
+"gf": "shop"
+},
+"339879648": {
+"f": "grey",
+"gf": "shop"
+},
+"339879298": {
+"f": "grey",
+"gf": "res"
+},
+"339879645": {
+"f": "painted",
+"gf": "res"
+},
+"340058296": {
+"f": "grey",
+"gf": "shop"
+},
+"340058299": {
+"f": "neoclassic",
+"gf": "office"
+},
+"340057021": {
+"f": "grey",
+"gf": "shop"
+},
+"340057022": {
+"f": "office",
+"gf": "shop"
+},
+"340057023": {
+"f": "office",
+"gf": "shop",
+"roof": "flat"
+},
+"340057028": {
+"f": "greyB",
+"gf": "shop"
+},
+"340057030": {
+"f": "grey",
+"gf": "shop"
+},
+"340057029": {
+"f": "greyB",
+"gf": "shop"
+},
+"340057032": {
+"f": "ochre",
+"gf": "shop"
+},
+"340057031": {
+"f": "greyB",
+"gf": "shop"
+},
+"339898458": {
+"f": "neoclassic",
+"gf": "stoop"
+},
+"102127872": {
+"f": "grey",
+"gf": "shop",
+"roof": "mansard"
+},
+"1082007381": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339876876": {
+"f": "redbrick",
+"gf": "shop",
+"fire": 1
+},
+"339876875": {
+"f": "grey",
+"gf": "shop"
+},
+"339876874": {
+"f": "grey",
+"gf": "shop"
+},
+"339878567": {
+"f": "grey",
+"gf": "shop",
+"roof": "mansard"
+},
+"339878566": {
+"f": "grey",
+"gf": "shop"
+},
+"339878568": {
+"f": "redbrick",
+"gf": "res"
+},
+"339878565": {
+"f": "grey",
+"gf": "shop"
+},
+"339878564": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339879303": {
+"f": "grey",
+"gf": "shop"
+},
+"339879301": {
+"f": "grey",
+"gf": "shop"
+},
+"339879300": {
+"f": "grey",
+"gf": "shop"
+},
+"339853972": {
+"f": "office",
+"gf": "glass"
+},
+"340058292": {
+"f": "brick",
+"gf": "office",
+"fire": 1
+},
+"340058294": {
+"f": "brick",
+"gf": "office",
+"fire": 1
+},
+"340058293": {
+"f": "neoclassic",
+"gf": "office"
+},
+"340058295": {
+"f": "brick",
+"gf": "office",
+"fire": 1
+},
+"340057019": {
+"f": "ochre",
+"gf": "shop",
+"fire": 1
+},
+"339910666": {
+"f": "redbrick",
+"gf": "shop"
+},
+"340057020": {
+"f": "ochre",
+"gf": "shop",
+"roof": "mansard"
+},
+"340057024": {
+"f": "redbrick",
+"gf": "shop"
+},
+"340057026": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"339898461": {
+"f": "neoclassic",
+"gf": "office"
+},
+"1122507759": {
+"f": "glass2",
+"gf": "glass",
+"h": 12
+},
+"339896149": {
+"f": "ochre",
+"gf": "shop"
+},
+"339893934": {
+"f": "grey",
+"gf": "office"
+},
+"339893930": {
+"f": "redbrick",
+"gf": "res"
+},
+"1082007382": {
+"f": "grey",
+"gf": "shop"
+},
+"339893931": {
+"f": "grey",
+"gf": "office"
+},
+"1082007383": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"339876528": {
+"f": "painted",
+"gf": "res"
+},
+"339876527": {
+"f": "grey",
+"gf": "shop",
+"roof": "flat"
+},
+"339876529": {
+"f": "redbrick",
+"gf": "res",
+"fire": 1
+},
+"339876530": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339874390": {
+"f": "greyB",
+"gf": "shop"
+},
+"339875691": {
+"f": "grey",
+"gf": "shop"
+},
+"339875836": {
+"f": "grey",
+"gf": "shop"
+},
+"339875573": {
+"f": "grey",
+"gf": "shop"
+},
+"87411690": {
+"f": "grey",
+"gf": "office"
+},
+"104674805": {
+"f": "redbrick",
+"gf": "office"
+},
+"104674799": {
+"f": "neoclassic",
+"gf": "office"
+},
+"104674798": {
+"f": "brick",
+"gf": "office"
+},
+"104674802": {
+"f": "ochre",
+"gf": "office"
+},
+"339903140": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339903139": {
+"f": "ochre",
+"gf": "shop"
+},
+"339899881": {
+"f": "ochre",
+"gf": "office"
+},
+"339899883": {
+"f": "concrete",
+"gf": "glass"
+},
+"339900339": {
+"f": "ochre",
+"gf": "office"
+},
+"339892576": {
+"f": "redbrick",
+"gf": "office"
+},
+"339892578": {
+"f": "ochre",
+"gf": "office"
+},
+"339892579": {
+"f": "rubble",
+"gf": "res"
+},
+"339896151": {
+"f": "painted",
+"gf": "res"
+},
+"339896150": {
+"f": "rubble",
+"gf": "res",
+"roof": "gable"
+},
+"339867951": {
+"f": "redbrick",
+"gf": "office",
+"fire": 1
+},
+"339864989": {
+"f": "painted",
+"gf": "res"
+},
+"339869028": {
+"f": "grey",
+"gf": "shop"
+},
+"339863898": {
+"f": "brick",
+"gf": "shop",
+"fire": 1
+},
+"339868884": {
+"f": "rubble",
+"gf": "res"
+},
+"339867952": {
+"f": "grey",
+"gf": "shop",
+"fire": 1
+},
+"339868885": {
+"f": "grey",
+"gf": "shop"
+},
+"339869027": {
+"f": "grey",
+"gf": "shop"
+},
+"339876525": {
+"f": "grey",
+"gf": "shop"
+},
+"339876526": {
+"f": "painted",
+"gf": "res"
+},
+"339870339": {
+"f": "grey",
+"gf": "shop"
+},
+"339870367": {
+"f": "grey",
+"gf": "shop"
+},
+"339873960": {
+"f": "grey",
+"gf": "shop"
+},
+"339870490": {
+"f": "grey",
+"gf": "shop"
+},
+"339874387": {
+"f": "grey",
+"gf": "shop",
+"fire": 1
+},
+"87411688": {
+"f": "grey",
+"gf": "res"
+},
+"87411683": {
+"f": "office",
+"gf": "glass"
+},
+"339907895": {
+"f": "grey",
+"gf": "shop"
+},
+"339907894": {
+"f": "ochre",
+"gf": "office"
+},
+"339907896": {
+"f": "greyB",
+"gf": "office"
+},
+"339907893": {
+"f": "brick",
+"gf": "office"
+},
+"339903136": {
+"f": "greyB",
+"gf": "office"
+},
+"339900341": {
+"f": "grey",
+"gf": "office"
+},
+"339704012": {
+"f": "ochre",
+"gf": "office",
+"roof": "flat"
+},
+"339863735": {
+"f": "redbrick",
+"gf": "res",
+"fire": 1
+},
+"339863743": {
+"f": "grey",
+"gf": "res",
+"fire": 1
+},
+"339864988": {
+"f": "ochre",
+"gf": "office"
+},
+"339863997": {
+"f": "rubble",
+"gf": "res"
+},
+"339864020": {
+"f": "ochre",
+"gf": "office"
+},
+"339863987": {
+"f": "rubble",
+"gf": "res"
+},
+"339869984": {
+"f": "grey",
+"gf": "res"
+},
+"339870137": {
+"f": "grey",
+"gf": "shop",
+"roof": "mansard"
+},
+"339870338": {
+"f": "grey",
+"gf": "shop",
+"fire": 1
+},
+"339870474": {
+"f": "grey",
+"gf": "shop"
+},
+"339871602": {
+"f": "brick",
+"gf": "res",
+"h": 15
+},
+"339871601": {
+"f": "office",
+"gf": "office"
+},
+"339873280": {
+"f": "office",
+"gf": "office"
+},
+"339872966": {
+"f": "ochre",
+"gf": "office"
+},
+"104674800": {
+"f": "neoclassic",
+"gf": "office"
+},
+"104674801": {
+"f": "neoclassic",
+"gf": "glass"
+},
+"339911241": {
+"f": "glass2",
+"gf": "glass",
+"h": 42
+},
+"339852217": {
+"f": "office",
+"gf": "glass"
+},
+"339911242": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339913387": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339913385": {
+"f": "grey",
+"gf": "shop"
+},
+"339913392": {
+"f": "grey",
+"gf": "shop"
+},
+"339913388": {
+"f": "grey",
+"gf": "glass"
+},
+"339913390": {
+"f": "brick",
+"gf": "shop"
+},
+"339908803": {
+"f": "grey",
+"gf": "shop"
+},
+"339908802": {
+"f": "grey",
+"gf": "shop"
+},
+"339907898": {
+"f": "greyB",
+"gf": "shop"
+},
+"339908800": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339907899": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339907897": {
+"f": "grey",
+"gf": "shop"
+},
+"339907900": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339854151": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339854170": {
+"f": "grey",
+"gf": "office"
+},
+"339854875": {
+"f": "grey",
+"gf": "office",
+"roof": "flat"
+},
+"339850343": {
+"f": "greyB",
+"gf": "res",
+"roof": "flat"
+},
+"339854877": {
+"f": "greyB",
+"gf": "res"
+},
+"339859350": {
+"f": "greyB",
+"gf": "res"
+},
+"339863308": {
+"f": "greyB",
+"gf": "office"
+},
+"339863191": {
+"f": "grey",
+"gf": "office"
+},
+"339861712": {
+"f": "greyB",
+"gf": "office"
+},
+"339861556": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339861505": {
+"f": "ochre",
+"gf": "shop",
+"roof": "flat"
+},
+"188992664": {
+"f": "rubble",
+"gf": "res",
+"roof": "gable"
+},
+"339873328": {
+"f": "rubble",
+"gf": "res"
+},
+"339873329": {
+"f": "grey",
+"gf": "res"
+},
+"339872704": {
+"f": "grey",
+"gf": "res"
+},
+"1411142485": {
+"f": "glass",
+"gf": "glass"
+},
+"38911515": {
+"f": "glass",
+"gf": "glass"
+},
+"112881746": {
+"f": "glass",
+"gf": "glass"
+},
+"1177289215": {
+"f": "office",
+"gf": "glass",
+"h": 52
+},
+"112881755": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339908804": {
+"f": "grey",
+"gf": "shop"
+},
+"339852096": {
+"f": "grey",
+"gf": "shop"
+},
+"339858168": {
+"f": "office",
+"gf": "glass"
+},
+"339858082": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339858042": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339857984": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339857038": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339856639": {
+"f": "grey",
+"gf": "office"
+},
+"339856638": {
+"f": "greyB",
+"gf": "shop"
+},
+"339856557": {
+"f": "grey",
+"gf": "office"
+},
+"339859779": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339859693": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339859686": {
+"f": "glass2",
+"gf": "office"
+},
+"339859634": {
+"f": "grey",
+"gf": "stoop",
+"fire": 1
+},
+"339859513": {
+"f": "ochre",
+"gf": "shop"
+},
+"339859645": {
+"f": "grey",
+"gf": "stoop"
+},
+"339859411": {
+"f": "greyB",
+"gf": "res"
+},
+"339860714": {
+"f": "redbrick",
+"gf": "res"
+},
+"339860713": {
+"f": "grey",
+"gf": "shop"
+},
+"339861254": {
+"f": "grey",
+"gf": "shop"
+},
+"339860938": {
+"f": "grey",
+"gf": "shop"
+},
+"339861204": {
+"f": "grey",
+"gf": "shop"
+},
+"339862109": {
+"f": "grey",
+"gf": "shop"
+},
+"339860959": {
+"f": "redbrick",
+"gf": "shop",
+"roof": "mansard"
+},
+"339861709": {
+"f": "redbrick",
+"gf": "shop"
+},
+"87415545": {
+"f": "redbrick",
+"gf": "office"
+},
+"188992658": {
+"f": "rubble",
+"gf": "res",
+"roof": "gable"
+},
+"188992661": {
+"f": "grey",
+"gf": "res"
+},
+"583513481": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"340059839": {
+"f": "glass",
+"gf": "glass"
+},
+"340059837": {
+"f": "ochre",
+"gf": "shop"
+},
+"340059841": {
+"f": "greyB",
+"gf": "garage"
+},
+"112881751": {
+"f": "glass",
+"gf": "glass"
+},
+"339698213": {
+"f": "glass",
+"gf": "shop"
+},
+"339919153": {
+"f": "grey",
+"gf": "shop"
+},
+"339919152": {
+"f": "grey",
+"gf": "shop"
+},
+"339919154": {
+"f": "grey",
+"gf": "shop"
+},
+"339919155": {
+"f": "grey",
+"gf": "shop"
+},
+"339919158": {
+"f": "grey",
+"gf": "shop"
+},
+"1061406075": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339858286": {
+"f": "redbrick",
+"gf": "shop"
+},
+"339858794": {
+"f": "redbrick",
+"gf": "shop"
+},
+"477967679": {
+"f": "ochre",
+"gf": "shop"
+},
+"339698052": {
+"f": "ochre",
+"gf": "office"
+},
+"339861317": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339861253": {
+"f": "ochre",
+"gf": "office"
+},
+"339832834": {
+"f": "grey",
+"gf": "office"
+},
+"188992663": {
+"f": "greyB",
+"gf": "res"
+},
+"188992660": {
+"f": "grey",
+"gf": "res"
+},
+"188992667": {
+"f": "grey",
+"gf": "res",
+"roof": "mansard"
+},
+"188992665": {
+"f": "grey",
+"gf": "shop"
+},
+"146957168": {
+"f": "concrete",
+"gf": "glass"
+},
+"47175247": {
+"f": "concrete",
+"gf": "res"
+},
+"341118811": {
+"f": "redbrick",
+"gf": "res"
+},
+"396654637": {
+"f": "grey",
+"gf": "office",
+"roof": "flat"
+},
+"1097403709": {
+"f": "ware",
+"gf": "glass"
+},
+"20919178": {
+"f": "neoclassic",
+"gf": "office"
+},
+"1387305240": {
+"f": "painted",
+"gf": "shop"
+},
+"87389042": {
+"f": "rubble",
+"gf": "office"
+},
+"190498524": {
+"f": "greyB",
+"gf": "res",
+"roof": "gable"
+},
+"190498522": {
+"f": "painted",
+"gf": "res",
+"roof": "gable"
+},
+"-2567054": {
+"f": "neoclassic",
+"gf": "office"
+},
+"91423625": {
+"f": "grey",
+"gf": "shop"
+},
+"626555174": {
+"f": "office",
+"gf": "office"
+},
+"626555175": {
+"f": "rubble",
+"gf": "shop",
+"roof": "mansard"
+},
+"626555173": {
+"f": "rubble",
+"gf": "res"
+},
+"626555172": {
+"f": "rubble",
+"gf": "res",
+"roof": "gable"
+},
+"626555171": {
+"f": "rubble",
+"gf": "res",
+"roof": "gable"
+},
+"626555169": {
+"f": "rubble",
+"gf": "res",
+"roof": "gable"
+},
+"188991334": {
+"f": "ochre",
+"gf": "shop"
+},
+"339882468": {
+"f": "grey",
+"gf": "shop"
+},
+"626555162": {
+"f": "grey",
+"gf": "shop"
+},
+"626555165": {
+"f": "greyB",
+"gf": "res"
+},
+"339883674": {
+"f": "grey",
+"gf": "shop"
+},
+"339883676": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339883677": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339883679": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339883680": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339880119": {
+"f": "ochre",
+"gf": "office"
+},
+"339898462": {
+"f": "redbrick",
+"gf": "shop",
+"roof": "mansard"
+},
+"340058291": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339910668": {
+"f": "neoclassic",
+"gf": "shop"
+},
+"339900340": {
+"f": "office",
+"gf": "office"
+},
+"339873678": {
+"f": "redbrick",
+"gf": "office"
+},
+"339872703": {
+"f": "brick",
+"gf": "office"
+},
+"339873282": {
+"f": "rubble",
+"gf": "glass",
+"roof": "flat"
+},
+"339854150": {
+"f": "neoclassic",
+"gf": "office"
+},
+"339861513": {
+"f": "ochre",
+"gf": "shop"
+},
+"339859909": {
+"f": "greyB",
+"gf": "shop",
+"fire": 1
+},
+"339860063": {
+"f": "ochre",
+"gf": "shop"
+},
+"339860109": {
+"f": "grey",
+"gf": "shop"
+},
+"339859879": {
+"f": "ochre",
+"gf": "office"
+},
+"339861014": {
+"f": "grey",
+"gf": "glass"
+},
+"311034110": {
+"f": "glass2",
+"gf": "shop"
+},
+"47175255": {
+"f": "concrete",
+"gf": "res"
+},
+"1393637302": {
+"f": "office",
+"gf": "shop"
+},
+"1393637301": {
+"f": "glass2",
+"gf": "res"
+},
+"1391560364": {
+"f": "ware",
+"gf": "dock"
+},
+"1373481335": {
+"f": "ware",
+"gf": "dock"
+},
+"47175234": {
+"f": "concrete",
+"gf": "office",
+"roof": "flat"
+},
+"1267120665": {
+"f": "redbrick",
+"gf": "office",
+"roof": "flat"
+},
+"348276623": {
+"f": "redbrick",
+"gf": "office",
+"roof": "flat"
+},
+"1160410483": {
+"f": "concrete",
+"gf": "office",
+"roof": "flat"
+}
+}
+}

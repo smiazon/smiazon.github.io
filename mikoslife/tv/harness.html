@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Fanal's test bench: the console and one game, nothing else (no town, no flat), for writing and trying a game in a light tab.
+     http://localhost:8765/tv/harness.html?game=<id>   the game, on a TV-sized picture (768×432, as in the room)
+     &hd=1     the whole window at its device resolution, as X does in the flat
+     &intro=0  straight to the title (no studio intro)      &mute=1  no sound
+     No game: the console's home. Keys as on the TV: arrows, Enter, Space, P pause, Backspace or C back, Esc back.
+     Games that need the town's map (the Mini) are left out here. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fanal bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Josefin+Sans:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800&family=Fredoka:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>html,body{margin:0;height:100%;background:#05060c;overflow:hidden}body{display:flex;align-items:center;justify-content:center}
+canvas{display:block;border-radius:6px;box-shadow:0 0 60px rgba(120,150,255,.08)}body.hd canvas{border-radius:0;box-shadow:none}
+#err{position:fixed;left:16px;bottom:12px;font:12px/1.4 Inter,Arial,sans-serif;color:#e8455a}</style></head>
+<body><canvas id="c" width="768" height="432"></canvas><div id="err"></div>
+<script type="module">
+import * as THREE from 'three';
+import { createConsole } from '../js/tvconsole.js';
+THREE.ColorManagement.enabled = false;/* (as the game itself runs: core.js) */
+const q = new URLSearchParams(location.search), id = q.get('game'), HD = q.get('hd') === '1', mute = q.get('mute') === '1';
+const canvas = document.getElementById('c'); document.body.classList.toggle('hd', HD);
+// the TV's audio path, standing in: one gain to the page's output, silent until a key (the browser's rule) and with &mute=1
+let ctx = null, out = null, noise = null;
+function wake() { if (ctx || mute) return; try { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination);
+    noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; ctx.resume(); } catch (e) { ctx = null; } }
+const audio = { get ctx() { return ctx; }, get out() { return ctx ? out : null; }, get noise() { return noise; } };
+const con = createConsole(canvas, audio, { noTown: true }); window.__fanal = con;/* (for tests) */
+// the size: the TV's picture, or the window at its own pixels (the same rule as home.js's full screen)
+function size() { const dpr = devicePixelRatio || 1;
+  if (HD) { const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16; canvas.style.width = Math.round(w) + 'px'; canvas.style.height = Math.round(h) + 'px'; con.resize(Math.max(2, Math.min(14, Math.round(w * dpr) / 384))); }
+  else { const k = Math.min(1, (innerWidth - 24) / 768, (innerHeight - 24) / 432); canvas.style.width = Math.round(768 * k) + 'px'; canvas.style.height = Math.round(432 * k) + 'px'; con.resize(2); } }
+size(); addEventListener('resize', size);
+addEventListener('keydown', e => { wake(); const k = e.code; if (k === 'Escape' || k === 'KeyC') { if (!e.repeat) con.back(); e.preventDefault(); return; }
+  if (con.key(k, true)) e.preventDefault(); });
+addEventListener('keyup', e => con.key(e.code, false));
+if (id) { if (!con.ids.includes(id)) document.getElementById('err').textContent = 'No game "' + id + '" here. ' + con.ids.join(' '); else con.open(id, { intro: q.get('intro') !== '0' }); }
+let last = performance.now();
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; con.update(dt, document.visibilityState === 'visible'); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+addEventListener('error', e => { document.getElementById('err').textContent = e.message; });
+</script></body></html>

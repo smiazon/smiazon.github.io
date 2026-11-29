@@ -1,0 +1,77 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-09-30T01:23:35Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 9654197681,
+  "lat": 45.4974516,
+  "lon": -73.5524220,
+  "tags": {
+    "direction": "270",
+    "image": "https://web.archive.org/web/20220409165836/https://westnordost.de/p/87822.jpg",
+    "information": "board",
+    "name": "Un Monde de Silos",
+    "tourism": "information"
+  }
+},
+{
+  "type": "node",
+  "id": 12880750049,
+  "lat": 45.4991178,
+  "lon": -73.5498923,
+  "tags": {
+    "man_made": "silo"
+  }
+},
+{
+  "type": "node",
+  "id": 13748977560,
+  "lat": 45.4953286,
+  "lon": -73.5515383,
+  "tags": {
+    "historic": "memorial",
+    "name": "Roue"
+  }
+},
+{
+  "type": "way",
+  "id": 47175253,
+  "center": {
+    "lat": 45.4982313,
+    "lon": -73.5501511
+  },
+  "tags": {
+    "building:part": "industrial",
+    "canvec:CODE": "2010252",
+    "name": "Silos 5",
+    "wikidata": "Q40142413"
+  }
+},
+{
+  "type": "way",
+  "id": 1097403710,
+  "center": {
+    "lat": 45.5084762,
+    "lon": -73.5486654
+  },
+  "tags": {
+    "attraction": "big_wheel",
+    "fee": "yes",
+    "height": "60",
+    "name": "La Grande Roue de Montréal",
+    "toilets:wheelchair": "yes",
+    "tourism": "attraction",
+    "website": "https://www.lagranderouedemontreal.com/",
+    "wheelchair": "yes",
+    "wikidata": "Q36693848"
+  }
+}
+
+  ]
+}

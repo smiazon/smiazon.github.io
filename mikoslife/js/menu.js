@@ -1,0 +1,382 @@
+// ============================================================================
+//  The menu (ESC): a slim side panel over the paused town — resume, the map, places found, the six achievements and their
+//  badges, the collectibles shelf, the photo album, settings, the keys, the main menu. Every section is a "view" exported
+//  from here so the main menu (js/mainmenu.js) shows the very same pages in its own, wider card.
+//  And the end credits that play when the 15th place is found: a recap through every pair of glasses, Miko's numbers,
+//  his photos, the credits roll, a personal message, then "explore more" or "exit to menu".
+// ============================================================================
+import { has as hasMedia } from './media.js';
+import { S, setStyle, compMat, STYLES, RES, setRes } from './core.js';
+import { AU } from './audio.js';
+import { setRadioMute } from './radio.js';
+import { heightAt } from './world.js';
+import { PLACES, exploreProgress, isFound } from './explore.js';
+import { glassesTitle, wear } from './glasses.js';
+import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
+
+// the message at the very end — edit freely
+export const CREDITS_MESSAGE = [
+  'Hey you.',
+  '',
+  'Thank you for walking every street of this little city with me,',
+  'for the barks, the sniffs, the detours,',
+  'and the nights we just sat by the water.',
+  '',
+  'Montréal is a lot of stone and light,',
+  'but it was never really about the buildings.',
+  'It was about who was walking next to me.',
+  '',
+  "Wherever you go next, I'll be right beside you, tail going.",
+  '',
+  'Love,',
+  'Miko',
+];
+// the credits, once: the end roll and the Credits page both read this
+export const CREDITS_ROLL = () => [
+  ['Starring', ['Miko, an Italian greyhound, as himself']],
+  ['Iconic places', PLACES.map(p => p.name)],
+  ['On stage tonight', ['Coldplay · Scène Dupré', 'King Krule · Place d\'Armes', 'John Mayer · Rue Saint-Amable', 'Domo · the DIY stage on Rue Bonsecours']],
+  ['THE CITY', ['map © OpenStreetMap contributors (ODbL)', 'terrain, shorelines, streets, sidewalks, rail, 3D buildings, heights & tree canopy © Ville de Montréal (CC BY 4.0)', 'aerial photos © Gouvernement du Québec, MRNF Orthomosaïque 2018 (CC BY 4.0)', 'street photos & detections © Mapillary contributors (CC BY-SA 4.0)', 'shops & cafés: Ville de Montréal commercial survey 2025 (CC BY 4.0), Overture Maps Foundation (CDLA Permissive 2.0), Foursquare OS Places (Apache 2.0)', 'public trees, hydrants, parking signs, heritage buildings & murals © Ville de Montréal (CC BY 4.0)', 'BIXI stations © BIXI Montréal open data', 'mural on the Mission Old Brewery by Artducommun (2007), photo © Ville de Montréal, murales (CC BY 4.0)']],
+  ['MODELS & SOUND', ['tree & prop models: Poly Haven & Quaternius (CC0)', 'cars, boats & sound effects by Kenney (CC0)', '“Bicycle” by jeremy, “Parasol”, “Bass Guitar” & “Bass Speakers” by Zsky', '“Full Drum Kit” by Batoski · “Electric guitar”, “Piano” & “Guitar Amp” by Poly by Google', '“Floor Monitor” by Peter Simcoe (poly.pizza, CC BY 3.0)', 'people, pigeons, a Shiba, a rat & a raccoon by Quaternius (CC0)', '“Seagull”, “Flying seagull”, “Squirrel” & “Duck” by Poly by Google (poly.pizza, CC BY 3.0)']],
+  ['WALLS & POSTERS', ['“Galga” mural by Ducen, València 2018 · photo Joanbanjo (Wikimedia Commons, CC BY-SA 4.0)', 'gig posters on the Rue Bonsecours wall, via Wikimedia Commons: Bistro de Paris punk night (CC BY-SA) · Vision Éternel & Kailash flyers by Alexander Julien (CC BY 2.0) · Big Black at the Jockey Club by Steve Albini (public domain) · ABC No Rio, Hüsker Dü at Goofy’s (CC BY-SA 4.0) · Radiohead silkscreen by Bainbridgeone (CC BY-SA 4.0) · Arctic Monkeys by Todd Slater (CC BY-SA 3.0) · Federal Music Project by Anthony Velonis, WPA (public domain) · Jardin Guilbault, Montréal 1863 (BAnQ, public domain)']],
+  ['FIELD RECORDINGS', ['city, river, harbour, bells, horses, birds & Miko’s bark: BBC Sound Effects (bbc.co.uk, RemArc licence)', '“Parisian” Kevin MacLeod (incompetech.com), CC BY 4.0', 'Great Horned Owl XC450919 by Michael & Katie LaTour (xeno-canto, CC BY-SA 4.0)', 'Siamese cat meow by freemaster2 (Wikimedia Commons, CC0)']],
+  ['MADE WITH', ['three.js · a lot of walking · a lot of love']],
+];
+
+const M = { open: false, view: null, fly: null, onOpen: null };
+S.menuOpen = false;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtDate = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDur = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h} h ${m} min` : `${m} min`; };
+const LS = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const playing = () => document.body.classList.contains('playing');
+
+// ---------------------------------------------------------------- settings: the same switches as the keys (N R G U H), as rows
+/* weather and grain are read from storage on the first frame (main.js); if the menu gets there first, it does the same read */
+function wxReady() { if (S.weather !== undefined) return; try { S.weather = 'clear'; S.grain = localStorage.getItem('miko.grain') === '1'; } catch (e) { S.weather = 'clear'; } compMat.uniforms.grain.value = S.grain ? 1 : 0; S.rainAmt = 0; }
+const intro = () => document.getElementById('introMusic');
+/* before the game starts, "sound" is the intro film's music; after, the whole mix. Turning it on in the main menu carries into the game */
+const soundOn = () => { const im = intro(); return playing() || !im ? !!AU.on : !im.muted; };
+function setSound(on) { AU.on = on; if (AU.master) AU.master.gain.value = on ? 0.9 : 0; setRadioMute(!on);
+  const im = intro(); if (im) { im.muted = !on; if (on && im.paused && !playing()) im.play().catch(() => {}); } LS('miko.introSound', on ? '1' : '0'); LS('miko.sound', on ? '1' : '0'); }
+export const SETTINGS = [
+  { id: 'sound', name: 'Sound', key: 'N', vals: [false, true], lab: v => v ? 'On' : 'Off', get: soundOn, set: setSound },
+  { id: 'grain', name: 'Film grain', key: 'G', vals: [false, true], lab: v => v ? 'On' : 'Off', get: () => { wxReady(); return !!S.grain; }, set: v => { wxReady(); S.grain = v; compMat.uniforms.grain.value = v ? 1 : 0; LS('miko.grain', v ? '1' : '0'); } },
+  { id: 'fpv', name: 'Camera', key: 'U', vals: [false, true], lab: v => v ? "Miko's eyes" : 'Behind Miko', get: () => !!S.fpv, set: v => { S.fpv = v; LS('miko.fpv', v ? '1' : '0'); } },
+  { id: 'picture', name: 'Picture', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Quality' : v === 'fps' ? 'Max fps' : 'Balanced', get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
+  { id: 'hud', name: 'HUD', key: 'H', vals: [true, false], lab: v => v ? 'Shown' : 'Hidden', get: () => S.hud !== false, set: v => { S.hud = v; document.body.classList.toggle('nohud', !v); } },
+];
+export function stepSetting(id, d = 1) { const s = SETTINGS.find(q => q.id === id); if (!s) return; const n = s.vals.length, i = Math.max(0, s.vals.indexOf(s.get())); s.set(s.vals[(i + d + n) % n]); }
+function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { const s = SETTINGS.find(q => q.id === b.dataset.set), v = s.get();
+  b.querySelector('.val b').textContent = s.lab(v); const sw = b.querySelector('.sw'); if (sw) sw.classList.toggle('on', !!v); b.setAttribute('aria-label', `${s.name}: ${s.lab(v)}`); }); }
+
+// ---------------------------------------------------------------- the views (each one: a title, a line under it, a body)
+/* Controls: every key as it is, by where it works (2026-11-28 audit). One key, one meaning where it can: X does the thing in front
+   of Miko, Enter confirms in a list, Esc backs out of anything (and opens this menu when there's nothing to back out of) */
+const KEYS = [
+  ['On foot', [['W A S D · ↑ ↓ ← →', 'walk'], ['SHIFT', 'run'], ['C', 'sneak'], ['SPACE', 'jump'], ['X', 'sit · use'], ['E', 'bark'], ['F', 'sniff'], ['T', 'metro · water taxi'], ['B', 'home'], ['+ · −', 'camera nearer · further'], ['U', "Miko's eyes"], ['O', 'camera'], ['T', 'photo, camera up'], ['L', 'telescope']]],
+  ['Glasses and radio', [['I', 'glasses case'], ['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['Q', 'radio'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
+  ['At home', [['X', 'use'], ['C', 'watch TV'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Fanal'], ['P', 'pause a game']]],
+  ['Map', [['M', 'map'], ['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
+  ['Anywhere', [['ESC', 'back · menu'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['V', 'fly', () => S.canFly || S.dev]]],
+];
+const chips = k => k.split(' · ').map(x => `<span>${x.split(' + ').map(y => `<kbd>${y}</kbd>`).join('')}</span>`).join('');/* (' · ' between choices, ' + ' held together) */
+const gifts = () => (STATS.gifts || []).map(g => ({ smoke: 'a smoke bomb', crane: 'a paper crane', flies: 'a jar of fireflies', map: 'a secret map', spark: 'a shuriken sparkler', fortune: 'a fortune scroll', boom: 'pocket fireworks' }[g] || g));
+const achN = () => ACH.filter(a => achieved(a.id)).length;
+export const VIEWS = {
+  places: { title: 'Places', sub: () => '',
+    html: () => `<div class="plist">${PLACES.map((p, i) => { const f = isFound(p.id);
+      return `<div class="pl ${f ? 'f' : ''}"><div>${f ? `<div class="nm">${esc(p.name)}</div><div class="ds">${esc(p.sub)}</div>${glassesTitle(p.g) ? `<div class="gl">${esc(glassesTitle(p.g))}</div>` : ''}` : `<div class="ds"><i>${esc(p.teaser)}</i></div>`}</div></div>`; }).join('')}</div>` },
+  ach: { title: 'Achievements', sub: () => '',
+    html: () => { const pr = exploreProgress(), st = [[`${pr.found}<small>/${pr.total}</small>`, 'places'], [`${achN()}<small>/${ACH.length}</small>`, 'pins'], [(STATS.dist / 1000).toFixed(1) + '<small>km</small>', 'walked'], [fmtDur(STATS.time || 0).replace(/ (h|min)/g, '<small>$1</small>'), 'time'], [`${STATS.barks || 0}`, 'barks'], [`${ALBUM.length}`, 'photos']];
+      return `<div class="stats">${st.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('')}</div><div class="achs">${ACH.map(a => `<div class="ach ${achieved(a.id) ? 'on' : ''}" data-a="${a.id}"><canvas width="176" height="176"></canvas><div class="nm">${esc(a.name)}</div><div class="ds">${esc(a.desc)}</div><div class="dt">${achieved(a.id) ? fmtDate(STATS.ach[a.id]) : ''}</div></div>`).join('')}</div>`; },
+    init: body => body.querySelectorAll('.ach').forEach(d => { const a = ACH.find(q => q.id === d.dataset.a); drawBadge(d.querySelector('canvas'), a, achieved(a.id)); }) },
+  col: { title: 'Collectibles', sub: () => 'six little treasures hidden around town · coming soon',
+    html: () => `<div class="cols">${COLLECTIBLES.map(c => `<div class="colb ${collected(c.id) ? 'on' : ''}">${collected(c.id) ? `<b>★</b><span>${esc(c.name)}</span>` : `<b>?</b><span>${esc(c.hint)}</span>`}</div>`).join('')}</div>`
+      + `<h3>Gifts from the ninja</h3><div class="note">${gifts().length ? gifts().map(esc).join(' · ') : 'someone in a dark alley off Rue des Récollets has something for Miko…'}</div>` },
+  album: { title: 'Photo album', sub: () => '',
+    html: () => ALBUM.length ? `<div class="album">${ALBUM.map((p, i) => `<figure data-nav data-i="${i}" tabindex="-1"><img src="${p.img}" alt=""><figcaption>${p.where ? esc(p.where) + ' · ' : ''}${fmtDate(p.t)}</figcaption></figure>`).join('')}</div>` : `<div class="empty">No photos yet</div>`,
+    init: body => { body.querySelectorAll('figure').forEach(f => f.onclick = () => openPhoto(+f.dataset.i, () => refill(body))); } },
+  settings: { title: 'Settings', sub: () => '',
+    html: () => `<div class="sets">${SETTINGS.map(s => `<button class="set" data-nav data-set="${s.id}"><span class="nm">${s.name}</span><span class="val">${s.vals.length === 2 ? '<span class="sw"></span>' : '<i class="ar">‹</i>'}<b></b>${s.vals.length === 2 ? '' : '<i class="ar">›</i>'}</span></button>`).join('')}</div>`,
+    init: body => { body.querySelectorAll('.set').forEach(b => b.onclick = () => { stepSetting(b.dataset.set, 1); paintSettings(body); }); paintSettings(body); },
+    side: (body, item, d) => { if (item && item.dataset.set) { stepSetting(item.dataset.set, d); paintSettings(body); return true; } return false; } },
+  keys: { title: 'Controls', sub: () => '',
+    html: () => KEYS.map(([h, L]) => `<h3>${h}</h3><div class="keys">${L.filter(r => !r[2] || r[2]()).map(([k, v]) => `<b>${chips(k)}</b><span>${v}</span>`).join('')}</div>`).join('') },
+  credits: { title: 'Credits', sub: () => '',
+    html: () => `<div class="cred">${CREDITS_ROLL().map(([h, l]) => `<h3>${esc(h)}</h3>${l.map(x => `<p>${esc(x)}</p>`).join('')}`).join('')}<h3>Thank you</h3></div>` },
+};
+/* fill a container with a view; the container remembers which, so the album can redraw itself after a delete */
+export function fillView(name, body) { const v = VIEWS[name]; if (!v) return null; body.dataset.view = name; body.classList.add('mkv'); body.innerHTML = v.html(); if (v.init) v.init(body); body.scrollTop = 0; return v; }
+function refill(body) { if (body.dataset.view) fillView(body.dataset.view, body); }
+/* ←/→ inside a view: settings change their value; anything else says no and the caller decides (back / switch tab) */
+export const viewSide = (body, item, d) => { const v = VIEWS[body.dataset.view]; return !!(v && v.side && v.side(body, item, d)); };
+
+// ---------------------------------------------------------------- keyboard: one tiny "selection over [data-nav] items" helper, shared
+/* (not scrollIntoView: on a panel still sliding in from off-screen it would scroll the page itself sideways) */
+function reveal(b) { for (let p = b.parentElement; p && p !== document.body; p = p.parentElement) { if (p.scrollHeight <= p.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(p).overflowY)) continue;
+  const r = b.getBoundingClientRect(), q = p.getBoundingClientRect(); if (r.top < q.top) p.scrollTop -= q.top - r.top + 8; else if (r.bottom > q.bottom) p.scrollTop += r.bottom - q.bottom + 8; return; } }
+export function makeNav(rootFn) {
+  const N = { i: 0 };
+  N.items = () => { const r = rootFn(); return r ? [...r.querySelectorAll('[data-nav]')].filter(b => !b.hidden && b.offsetParent !== null) : []; };
+  N.paint = scroll => { const it = N.items(); N.i = Math.max(0, Math.min(it.length - 1, N.i)); it.forEach((b, k) => b.classList.toggle('sel', k === N.i)); if (scroll && it[N.i]) reveal(it[N.i]); };
+  N.move = d => { const n = N.items().length; if (!n) return false; N.i = (N.i + d + n) % n; N.paint(true); return true; };
+  N.cur = () => N.items()[N.i];
+  N.hover = root => root.addEventListener('mousemove', e => { const b = e.target.closest && e.target.closest('[data-nav]'); if (!b) return; const k = N.items().indexOf(b); if (k >= 0 && k !== N.i) { N.i = k; N.paint(); } });
+  return N;
+}
+
+// ---------------------------------------------------------------- the photo lightbox (its own layer: both menus open it)
+const lb = document.createElement('div'); lb.id = 'mkphoto'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-label', 'Photo');
+lb.innerHTML = `<img alt=""><div class="cap"></div><div class="lbb"><button class="prev mk-btn" aria-label="previous photo">←</button><a class="dl mk-btn" download="miko-photo.jpg">Save</a><button class="del mk-btn">Delete</button><button class="cl mk-btn">Close</button><button class="next mk-btn" aria-label="next photo">→</button></div>`;
+document.body.appendChild(lb);
+const LB = { i: -1, after: null, armed: false };
+export function openPhoto(i, after) { const p = ALBUM[i]; if (!p) return closePhoto(); LB.i = i; if (after) LB.after = after; LB.armed = false; lb.querySelector('img').src = p.img; lb.querySelector('.dl').href = p.img;
+  lb.querySelector('.cap').textContent = `${p.where ? p.where + ' · ' : ''}${fmtDate(p.t)} · ${i + 1} / ${ALBUM.length}`; lb.querySelector('.del').textContent = 'Delete'; lb.classList.add('on'); }
+export function closePhoto() { lb.classList.remove('on'); LB.i = -1; }
+export const photoOpen = () => lb.classList.contains('on');
+export function photoKey(e) {/* the lightbox's keys, whichever menu is underneath */
+  if (e.code === 'Escape' || e.code === 'Backspace') closePhoto(); else if (e.code === 'ArrowLeft' || e.code === 'KeyA') openPhoto(Math.max(0, LB.i - 1)); else if (e.code === 'ArrowRight' || e.code === 'KeyD') openPhoto(Math.min(ALBUM.length - 1, LB.i + 1)); }
+lb.querySelector('.cl').onclick = closePhoto;
+lb.querySelector('.prev').onclick = () => openPhoto(Math.max(0, LB.i - 1));
+lb.querySelector('.next').onclick = () => openPhoto(Math.min(ALBUM.length - 1, LB.i + 1));
+lb.querySelector('.del').onclick = () => { if (LB.i < 0) return; if (!LB.armed) { LB.armed = true; lb.querySelector('.del').textContent = 'Confirm delete'; return; }/* (a photo is gone for good: one more click) */
+  deletePhoto(LB.i); closePhoto(); if (LB.after) LB.after(); };
+lb.addEventListener('click', e => { if (e.target === lb) closePhoto(); });
+
+// ---------------------------------------------------------------- the side panel
+const ROOT = [['resume', 'Resume'], ['map', 'Map', 'M'], ['-'], ['places', 'Places'], ['ach', 'Achievements'], ['album', 'Album'], ['-'], ['settings', 'Settings'], ['keys', 'Controls'], ['credits', 'Credits'], ['-'], ['title', 'Main menu']];
+const el = document.createElement('div'); el.id = 'menu';
+el.innerHTML = `<div class="scrim"></div><aside class="side" role="dialog" aria-modal="true" aria-label="Menu">
+  <header class="hd"><div class="logo">Miko's Life</div><div class="pr"></div></header>
+  <div class="vw root"><nav>${ROOT.map(([t, n, k]) => t === '-' ? '<i class="sep"></i>' : `<button class="mk-item" data-nav data-t="${t}"><span>${n}</span>${k ? `<kbd>${k}</kbd>` : '<small></small>'}</button>`).join('')}</nav></div>
+  <div class="vw sub"><div class="sh"><button class="back" aria-label="back">←</button><h2></h2></div><div class="ssub"></div><div class="body"></div></div>
+</aside>`;
+document.body.appendChild(el);
+const $ = s => el.querySelector(s), body = $('.vw.sub .body');
+const RN = makeNav(() => $('.vw.root')), SN = makeNav(() => body);
+RN.hover($('.vw.root')); SN.hover(body);
+
+const css = document.createElement('style'); css.textContent = `
+#menu{position:fixed;inset:0;z-index:50;pointer-events:none;color:var(--mk-cream);font-family:var(--mk-sans)}
+#menu .scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,6,10,.7) 0,rgba(5,6,10,.35) 420px,rgba(5,6,10,.18));opacity:0;transition:opacity .3s}
+#menu.open{pointer-events:auto}#menu.open .scrim{opacity:1}
+#menu .side{position:absolute;left:0;top:0;bottom:0;width:min(372px,100vw);box-sizing:border-box;display:flex;flex-direction:column;background:var(--mk-ink-solid);backdrop-filter:var(--mk-blur);-webkit-backdrop-filter:var(--mk-blur);border-right:1px solid var(--mk-hair);box-shadow:24px 0 60px rgba(0,0,0,.35);transform:translateX(-102%);transition:transform .32s var(--mk-ease)}
+#menu.open .side{transform:none}
+#menu .hd{padding:22px 22px 16px;border-bottom:1px solid var(--mk-hair);flex:0 0 auto}
+#menu .hd .k{font:600 10px var(--mk-sans);letter-spacing:.26em;text-transform:uppercase;color:var(--mk-gold)}
+#menu .logo{font:italic 400 30px/1 var(--mk-serif);letter-spacing:0;margin-top:8px}
+#menu .pr{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+#menu .pr div{font:600 10px var(--mk-sans);letter-spacing:.16em;text-transform:uppercase;color:var(--mk-muted)}
+#menu .pr b{display:block;font:700 15px var(--mk-sans);letter-spacing:-.01em;color:var(--mk-cream);text-transform:none;margin-bottom:6px;font-variant-numeric:tabular-nums}
+#menu .pr i{display:block;height:2px;background:var(--mk-hair);margin-bottom:6px}#menu .pr i u{display:block;height:100%;background:var(--mk-gold);text-decoration:none}
+#menu .vw{flex:1 1 auto;min-height:0}
+#menu .vw.root{overflow:auto;padding:8px 0}
+#menu .vw.sub{display:none;flex-direction:column}
+#menu.insub .vw.root{display:none}#menu.insub .vw.sub{display:flex}
+#menu nav{display:flex;flex-direction:column}
+#menu nav .mk-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:11px 20px}
+#menu nav .mk-item small{font:500 11px var(--mk-mono);color:var(--mk-muted);font-variant-numeric:tabular-nums}
+#menu nav .mk-item.sel small{color:var(--mk-gold)}
+#menu nav .sep{display:block;height:1px;background:var(--mk-hair);margin:6px 22px}
+#menu nav [data-t=credits]{display:none}#menu.won nav [data-t=credits]{display:flex}
+#menu .sh{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:16px 22px 6px}
+#menu .back{flex:0 0 auto;width:30px;height:30px;padding:0;font:500 15px/1 var(--mk-sans);color:var(--mk-cream);background:transparent;border:1px solid var(--mk-hair-2);border-radius:var(--mk-radius-btn);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+#menu .back:hover,#menu .back:focus-visible{color:var(--mk-gold);border-color:var(--mk-hair-gold);background:var(--mk-wash);outline:none}
+#menu .sh h2{margin:0;font:700 19px/1.1 var(--mk-sans);letter-spacing:-.02em}
+#menu .ssub{flex:0 0 auto;padding:2px 22px 14px;font:400 12px/1.45 var(--mk-sans);color:var(--mk-muted);border-bottom:1px solid var(--mk-hair)}
+#menu .body{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 22px 22px}
+#menu .foot{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:4px 14px;padding:12px 22px;border-top:1px solid var(--mk-hair);font:500 11px var(--mk-sans);color:var(--mk-muted)}
+#menu .foot kbd{margin:0 .2em 0 0}
+/* ---- view bodies (side panel and main menu alike: grids are auto-fill, so they fit 330 px or 700 px) */
+.mkv{font:400 13px/1.45 var(--mk-sans);color:var(--mk-cream)}
+.mkv h3{margin:22px 0 8px;font:600 10px var(--mk-sans);letter-spacing:.22em;text-transform:uppercase;color:var(--mk-gold)}
+.mkv h3:first-child{margin-top:0}
+.mkv .note,.mkv .empty{color:var(--mk-muted);font-size:12px;margin-top:12px}.mkv .empty{font-size:14px;margin-top:0}
+.mkv .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px}
+.mkv .pl{display:grid;grid-template-columns:26px 1fr;gap:8px;padding:10px 12px;border:1px solid var(--mk-hair);border-radius:var(--mk-radius-btn);background:var(--mk-raise)}
+.mkv .pl.f{border-left:2px solid var(--mk-gold)}
+.mkv .pl .no{font:600 11px/1.6 var(--mk-mono);color:var(--mk-faint)}.mkv .pl.f .no{color:var(--mk-gold)}
+.mkv .pl .nm{font:600 14px/1.3 var(--mk-sans);letter-spacing:-.01em}.mkv .pl:not(.f) .nm{color:var(--mk-faint)}
+.mkv .pl .ds{font-size:12px;color:var(--mk-muted);margin-top:2px}
+.mkv .pl .gl{font:600 10px var(--mk-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mk-gold);margin-top:7px}.mkv .pl:not(.f) .gl{color:var(--mk-faint)}
+/* (flex, not grid: the last row stretches, so there's never an empty grey cell) */
+.mkv .stats{display:flex;flex-wrap:wrap;border-top:1px solid var(--mk-hair);border-left:1px solid var(--mk-hair);border-radius:var(--mk-radius-btn);margin-bottom:14px;overflow:hidden}
+.mkv .stats div{flex:1 1 88px;background:rgb(15,16,20);padding:10px 12px;border-right:1px solid var(--mk-hair);border-bottom:1px solid var(--mk-hair)}
+.mkv .stats b{display:block;font:700 18px/1.1 var(--mk-sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}.mkv .stats b small{font-size:11px;font-weight:600;color:var(--mk-muted);margin-left:2px}
+.mkv .stats span{display:block;margin-top:4px;font:600 9px var(--mk-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--mk-muted)}
+.mkv .achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:6px}
+.mkv .ach{padding:14px 10px 12px;text-align:center;border:1px solid var(--mk-hair);border-radius:var(--mk-radius-btn);background:var(--mk-raise)}
+.mkv .ach.on{border-color:var(--mk-hair-gold);background:var(--mk-wash)}
+.mkv .ach canvas{display:block;width:84px;height:84px;margin:0 auto 10px;transition:transform .3s}.mkv .ach:not(.on) canvas{opacity:.55}.mkv .ach.on:hover canvas{transform:rotate(-6deg) scale(1.06)}
+.mkv .ach .nm{font:600 13px/1.25 var(--mk-sans)}.mkv .ach:not(.on) .nm{color:var(--mk-muted)}
+.mkv .ach .ds{font-size:11px;line-height:1.4;color:var(--mk-muted);margin-top:4px;min-height:31px}
+.mkv .ach .dt{font:600 9px var(--mk-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--mk-gold);margin-top:8px}.mkv .ach:not(.on) .dt{color:var(--mk-faint)}
+.mkv .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.mkv .colb{aspect-ratio:1;box-sizing:border-box;border:1px dashed var(--mk-hair-2);border-radius:var(--mk-radius-btn);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px}
+.mkv .colb.on{border:1px solid var(--mk-hair-gold);background:var(--mk-wash)}
+.mkv .colb b{font:300 30px/1 var(--mk-sans);color:var(--mk-faint)}.mkv .colb.on b{color:var(--mk-gold)}
+.mkv .colb span{font-size:11px;line-height:1.3;color:var(--mk-muted);margin-top:6px}
+.mkv .album{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:6px}
+.mkv .album figure{margin:0;cursor:pointer;border:1px solid var(--mk-hair);border-radius:var(--mk-radius-btn);overflow:hidden;background:#000;transition:border-color .15s}
+.mkv .album figure:hover,.mkv .album figure.sel{border-color:var(--mk-gold);outline:1px solid var(--mk-gold);outline-offset:-1px}
+.mkv .album img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
+.mkv .album figcaption{font:500 10px/1.3 var(--mk-sans);color:var(--mk-muted);padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgb(15,16,20)}
+.mkv .keys{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;align-items:center}
+.mkv .keys b{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;font-weight:400}.mkv .keys b kbd{margin:0}
+.mkv .keys b i{font:500 10px var(--mk-sans);color:var(--mk-muted);margin-left:4px;font-style:normal;align-self:center}
+.mkv .keys>span{font-size:13px}
+.mkv .sets{display:flex;flex-direction:column;gap:6px}
+.mkv .set{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--mk-hair);border-left:2px solid var(--mk-hair);border-radius:var(--mk-radius-btn);background:var(--mk-raise);color:var(--mk-cream);cursor:pointer;text-align:left;font:500 14px var(--mk-sans);transition:border-color .15s,background .15s}
+.mkv .set .nm{flex:1}.mkv .set kbd{margin:0;opacity:.7}
+.mkv .set .val{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-width:150px;font:600 12px var(--mk-sans)}
+.mkv .set .ar{font-style:normal;color:var(--mk-faint)}
+.mkv .set .sw{position:relative;width:28px;height:14px;border:1px solid var(--mk-hair-2);border-radius:var(--mk-radius-btn);background:rgba(255,255,255,.05);transition:background .15s,border-color .15s}
+.mkv .set .sw::after{content:'';position:absolute;left:2px;top:2px;width:10px;height:10px;background:var(--mk-muted);transition:left .15s,background .15s}
+.mkv .set .sw.on{background:var(--mk-gold);border-color:var(--mk-gold)}.mkv .set .sw.on::after{left:16px;background:var(--mk-acc-ink)}
+.mkv .set:hover,.mkv .set.sel,.mkv .set:focus-visible{border-color:var(--mk-hair-gold);border-left-color:var(--mk-gold);background:var(--mk-wash);outline:none}
+.mkv .set.sel .ar{color:var(--mk-gold)}
+.mkv .cred p{margin:2px 0;font-size:13px;color:var(--mk-cream)}
+.mkv .cred h3{margin-top:20px}
+#mkphoto{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;box-sizing:border-box;background:rgba(5,6,10,.93);font-family:var(--mk-sans)}
+#mkphoto.on{display:flex}
+#mkphoto img{max-width:100%;max-height:calc(100vh - 150px);border:1px solid var(--mk-hair-2);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#mkphoto .cap{font:600 10px var(--mk-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--mk-muted);text-align:center}
+#mkphoto .lbb{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+#menuchip{order:0;display:flex;align-items:center;gap:6px;opacity:.9}
+#menuchip kbd{margin:0}
+body.nohud #menuchip,body:not(.playing) #menuchip{visibility:hidden}
+@media (max-width:420px){#menu .hd{padding:18px 16px 14px}#menu nav .mk-item{padding:11px 16px}#menu .sh,#menu .ssub,#menu .body,#menu .foot{padding-left:16px;padding-right:16px}}
+`; document.head.appendChild(css);
+/* (no ESC chip in the corner: Controls lists the key, and every game opens its menu with it) */
+
+function paintRoot() {
+  const pr = exploreProgress(), a = achN(), pct = (x, n) => `<i><u style="width:${n ? Math.round(x / n * 100) : 0}%"></u></i>`;
+  $('.pr').innerHTML = `<div><b>${pr.found} / ${pr.total}</b>${pct(pr.found, pr.total)}places</div><div><b>${a} / ${ACH.length}</b>${pct(a, ACH.length)}achievements</div>`; el.classList.toggle('won', pr.won);
+  const meta = { places: `${pr.found}/${pr.total}`, ach: `${a}/${ACH.length}`, album: `${ALBUM.length}`, col: `${COLLECTIBLES.filter(c => collected(c.id)).length}/${COLLECTIBLES.length}` };
+  el.querySelectorAll('nav .mk-item').forEach(b => { const s = b.querySelector('small'); if (s) s.textContent = ''; void meta; });
+  RN.paint(true);
+}
+function openView(t) { M.view = t; const v = fillView(t, body); $('.sh h2').textContent = v.title; $('.ssub').textContent = v.sub(); el.classList.add('insub'); SN.i = 0; SN.paint(); }
+function back() { M.view = null; el.classList.remove('insub'); paintRoot(); }
+function act(t) {
+  if (t === 'resume') return toggleMenu(false);
+  if (t === 'title') { toggleMenu(false); if (window.__mikoMenu) window.__mikoMenu(); return; }
+  if (t === 'credits') { toggleMenu(false); return playCredits(); }
+  if (t === 'map') { toggleMenu(false);/* main.js owns the map: hand it the M key (and its release, so no key stays "held") */
+    const k = { code: 'KeyM', key: 'm', bubbles: true }; dispatchEvent(new KeyboardEvent('keydown', k)); dispatchEvent(new KeyboardEvent('keyup', k)); return; }
+  if (VIEWS[t]) openView(t);
+}
+el.querySelectorAll('nav .mk-item').forEach(b => b.onclick = () => { RN.i = RN.items().indexOf(b); act(b.dataset.t); });
+$('.back').onclick = back;
+$('.scrim').onclick = () => toggleMenu(false);
+
+export function toggleMenu(v) { M.open = v === undefined ? !M.open : v; S.menuOpen = M.open; el.classList.toggle('open', M.open); document.body.classList.toggle('pausemenu', M.open); closePhoto();
+  if (M.open) { M.view = null; el.classList.remove('insub'); RN.i = 0; paintRoot(); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} if (M.onOpen) M.onOpen(); } return M.open; }
+export const menuOpen = () => M.open;
+/* while the menu is up, the keys are its own: ↑↓ choose, ↵ open, ←→ change a setting (or go back), ESC back / close */
+addEventListener('keydown', e => { if (!M.open) return; e.stopImmediatePropagation();
+  if (photoOpen()) { photoKey(e); e.preventDefault(); return; }
+  const c = e.code, sub = !!M.view, N = sub ? SN : RN;
+  if (c === 'Escape' || c === 'Backspace') { if (sub) back(); else toggleMenu(false); }
+  else if (c === 'ArrowDown' || c === 'KeyS') { if (!N.move(1) && sub) body.scrollBy(0, 70); }
+  else if (c === 'ArrowUp' || c === 'KeyW') { if (!N.move(-1) && sub) body.scrollBy(0, -70); }
+  else if (c === 'ArrowLeft' || c === 'KeyA') { if (sub && !viewSide(body, SN.cur(), -1)) back(); }
+  else if (c === 'ArrowRight' || c === 'KeyD') { if (sub) viewSide(body, SN.cur(), 1); else { const b = RN.cur(); if (b && VIEWS[b.dataset.t]) act(b.dataset.t); } }
+  else if (c === 'Enter' || c === 'Space') { const b = N.cur(); if (b) b.click(); }
+  else if (c === 'KeyM') act('map');/* (the row shows the key, so the key works here too) */
+  else return;
+  e.preventDefault(); }, true);
+
+// ---------------------------------------------------------------- the end credits
+const C = { on: false, skip: false };
+const cr = document.createElement('div'); cr.id = 'credits'; document.body.appendChild(cr);
+const css2 = document.createElement('style'); css2.textContent = `
+body.incredits>*:not(#c):not(#credits):not(#achtoast):not(audio):not(script){opacity:0!important;pointer-events:none!important}
+#credits{position:fixed;inset:0;z-index:48;pointer-events:none;display:none;color:var(--mk-cream);font-family:var(--mk-sans)}
+#credits.on{display:block}
+#credits .lb{position:absolute;left:0;right:0;height:10vh;background:#000}#credits .lb.t{top:0}#credits .lb.b{bottom:0}
+#credits .veil{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1.6s}
+#credits .cap{position:absolute;left:max(16px,7vw);right:16px;bottom:14vh;opacity:0;transition:opacity 1s,transform 1.2s;transform:translateY(12px);text-shadow:0 2px 20px rgba(0,0,0,.8)}
+#credits .cap.on{opacity:1;transform:none}#credits .cap .k{font:600 11px var(--mk-mono);letter-spacing:.2em;color:var(--mk-gold);margin-bottom:8px}#credits .cap .n{font:800 min(7vw,56px)/1 var(--mk-sans);letter-spacing:-.035em;text-transform:uppercase}#credits .cap .s{font:400 16px/1.4 var(--mk-sans);color:var(--mk-muted);margin-top:8px}#credits .cap .g{font:600 11px var(--mk-sans);color:var(--mk-gold);margin-top:10px;letter-spacing:.16em;text-transform:uppercase}
+#credits .stats{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;opacity:0;transition:opacity 1.4s;padding:0 16px}
+#credits .stats.on{opacity:1}#credits .stats h3{font:600 12px var(--mk-sans);letter-spacing:.3em;color:var(--mk-gold);margin:0 0 8px}
+#credits .stats .row{display:flex;gap:min(5vw,56px);flex-wrap:wrap;justify-content:center}#credits .stats .it{text-align:center;opacity:0;transform:translateY(14px);transition:all .9s}#credits .stats .it.on{opacity:1;transform:none}
+#credits .stats .it b{display:block;font:800 min(8vw,64px)/1 var(--mk-sans);letter-spacing:-.04em;font-variant-numeric:tabular-nums}#credits .stats .it span{display:block;margin-top:8px;font:600 10px var(--mk-sans);letter-spacing:.2em;text-transform:uppercase;color:var(--mk-muted)}
+#credits .photos{position:absolute;inset:0}#credits .photos img{position:absolute;width:min(26vw,300px);border:8px solid #f4f2ec;border-bottom-width:30px;box-shadow:0 10px 40px rgba(0,0,0,.6);opacity:0;transform:translate(-50%,-50%) scale(1.6) rotate(var(--r));transition:opacity .8s,transform 1s cubic-bezier(.2,1,.3,1)}
+#credits .photos img.on{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(var(--r))}
+#credits .roll{position:absolute;left:0;right:0;top:100%;text-align:center;text-shadow:0 2px 14px rgba(0,0,0,.9);padding:0 16px}#credits .roll .h{font:800 min(9vw,72px)/1 var(--mk-sans);letter-spacing:-.04em;text-transform:uppercase;margin-bottom:12px}
+#credits .roll .t{font:600 11px var(--mk-sans);letter-spacing:.28em;color:var(--mk-gold);margin-top:46px;margin-bottom:8px}#credits .roll .l{font:400 17px/1.5 var(--mk-sans);margin:2px auto;max-width:720px;opacity:.92}
+#credits .msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:500 min(4vw,22px)/1.6 var(--mk-sans);letter-spacing:-.005em;text-align:center;padding:0 8vw 20vh}
+#credits .msg div{opacity:0;transition:opacity 1.4s}#credits .msg div.on{opacity:1}
+#credits .end{position:absolute;left:0;right:0;bottom:13vh;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;opacity:0;transition:opacity 1.2s;pointer-events:none;padding:0 16px}
+#credits .end.on{opacity:1;pointer-events:auto}#credits .end button{background:var(--mk-ink);backdrop-filter:var(--mk-blur);-webkit-backdrop-filter:var(--mk-blur);padding:13px 22px}
+#credits .end button.more{color:var(--mk-acc-ink);background:var(--mk-gold);border-color:var(--mk-gold)}#credits .end button.more:hover,#credits .end button.more:focus-visible{background:#ffe0a0;color:var(--mk-acc-ink)}
+#credits .skip{position:absolute;right:max(16px,3vw);bottom:3vh;font:500 11px var(--mk-sans);color:var(--mk-cream);opacity:.6;letter-spacing:.06em;z-index:1}
+`; document.head.appendChild(css2);
+
+export function initMenu({ fly }) { M.fly = fly; addEventListener('miko-win', () => playCredits()); }
+const wait = ms => new Promise(r => { const t0 = performance.now(); const f = () => { if (C.skip || performance.now() - t0 >= ms) r(); else setTimeout(f, 60); }; f(); });
+function camTo(px, py, pz, tx, ty, tz) { const f = M.fly; if (!f) return; f.pos.set(px, py, pz); const dx = tx - px, dy = ty - py, dz = tz - pz; f.yaw = Math.atan2(-dx, -dz); f.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }
+const ease = t => t * t * (3 - 2 * t);
+/* the end credits' own song (the user's file, personal use only): fades in as they begin and plays once through, the town's sound and the radio
+   dipped beneath it, then fades away when you choose to keep going or leave */
+let creditSong = null;
+function songFade(a, to, ms, then) { const v0 = a.volume, t0 = performance.now(); const f = () => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = v0 + (to - v0) * k; if (k < 1) requestAnimationFrame(f); else if (then) then(); }; f(); }
+function creditsMusic(on) {
+  if (on) { if (!hasMedia('audio/outro/credits.mp3')) return;/* (no song on this copy: the credits roll in silence) */ if (!creditSong) { creditSong = new Audio('audio/outro/credits.mp3'); creditSong.loop = false; }/* (once through, no repeat) */ creditSong.currentTime = 0; creditSong.volume = 0; creditSong.muted = !AU.on;
+    creditSong.play().catch(() => {}); songFade(creditSong, 0.9, 2500); setRadioMute(true); if (AU.master && AU.ctx) AU.master.gain.setTargetAtTime(AU.on ? 0.9 * 0.12 : 0, AU.ctx.currentTime, 1.0); }
+  else if (creditSong) { const a = creditSong; songFade(a, 0, 1800, () => a.pause()); setRadioMute(!AU.on); if (AU.master && AU.ctx) AU.master.gain.setTargetAtTime(AU.on ? 0.9 : 0, AU.ctx.currentTime, 1.2); } }
+export async function playCredits(o = {}) {
+  if (C.on || !M.fly) return; C.on = true; C.skip = false; const keepPal = S.pal;
+  try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  S.cine = true; S.fly = true; window.__mikoFly = true; document.body.classList.add('incredits'); creditsMusic(true);
+  cr.innerHTML = `<div class="veil"></div><div class="photos"></div><div class="stats"></div><div class="roll"></div><div class="msg"></div><div class="cap"><div class="k"></div><div class="n"></div><div class="s"></div><div class="g"></div></div><div class="lb t"></div><div class="lb b"></div><div class="end"><button class="more mk-btn">Explore more</button><button class="exit mk-btn">Exit to menu</button></div><div class="skip"><kbd>ESC</kbd> skip</div>`;
+  cr.classList.add('on'); const $ = s => cr.querySelector(s), veil = $('.veil');
+  const onKey = e => { if (e.code === 'Escape') { C.skip = true; e.stopImmediatePropagation(); } else if (!$('.end').classList.contains('on')) e.stopImmediatePropagation(); };
+  addEventListener('keydown', onKey, true);
+  let shot = null, shotT = 0; S.preFrame = dt => { shotT += dt; if (shot) shot(shotT); };
+  const setShot = (f) => { shot = f; shotT = 0; };
+  // 1 · the recap: every place, in the order Miko found them, each through the glasses he found there
+  const order = STATS.found.map(f => PLACES.find(p => p.id === f.id)).filter(Boolean); const list = order.length ? order : PLACES;
+  veil.style.opacity = 1; await wait(1200);
+  for (let i = 0; i < list.length && !C.skip; i++) { const p = list[i], cm = p.cam || {}, yw = p.yaw + (cm.da || 0), fx = Math.sin(yw), fz = Math.cos(yw), sx = fz, sz = -fx, bk = cm.back ?? 12, h0 = cm.h0 ?? 6, h1 = cm.h1 ?? 12, fd = STATS.found.find(q => q.id === p.id);/* (cam: each place's shot, moved clear of whatever stood in front of it — see explore.js) */
+    const tx = p.x + fx * 26, tz = p.z + fz * 26, ty = heightAt(tx, tz) + 7, g0 = heightAt(p.x, p.z);
+    setStyle(STYLES[p.g] && !STYLES[p.g].off ? p.g : 2); setShot(t => { const e = ease(Math.min(1, t / 4.6)); camTo(p.x - fx * bk + sx * 7 * (1 - e) - sx * 5 * e, g0 + lerp(h0, h1, e), p.z - fz * bk + sz * 7 * (1 - e) - sz * 5 * e, tx, ty, tz); });
+    $('.cap .k').textContent = `${String(i + 1).padStart(2, '0')} / ${String(list.length).padStart(2, '0')}`; $('.cap .n').textContent = p.name; $('.cap .s').textContent = p.sub; $('.cap .g').textContent = [glassesTitle(p.g), fd ? fmtDate(fd.t) : ''].filter(Boolean).join(' · ');
+    veil.style.opacity = 0; await wait(500); $('.cap').classList.add('on'); await wait(3600); $('.cap').classList.remove('on'); veil.style.opacity = 1; await wait(900); }
+  $('.cap').classList.remove('on');
+  // 2 · Miko's numbers, over the whole city from up high
+  setStyle(0); { const cx = 150, cz = 200; setShot(t => { const a = 0.6 + t * 0.03; camTo(cx + Math.cos(a) * 900, 420, cz + Math.sin(a) * 900, cx, 0, cz); }); }
+  const items = [[`${exploreProgress().found}`, 'places'], [`${new Set(STATS.found.map(f => PLACES.find(p => p.id === f.id)?.g).filter(g => g != null)).size}`, 'glasses'], [(STATS.dist / 1000).toFixed(1), 'km'], [fmtDur(STATS.time), 'time'], [`${STATS.barks}`, 'barks'], [`${STATS.photos}`, 'photos'], [`${STATS.events.length}`, 'shows'], [`${ACH.filter(a => achieved(a.id)).length} / ${ACH.length}`, 'achievements']];
+  $('.stats').innerHTML = `<h3>MIKO'S MONTRÉAL</h3><div class="row">${items.slice(0, 4).map(([b, s]) => `<div class="it"><b>${b}</b><span>${s}</span></div>`).join('')}</div><div class="row">${items.slice(4).map(([b, s]) => `<div class="it"><b>${b}</b><span>${s}</span></div>`).join('')}</div>`;
+  if (!C.skip) { veil.style.opacity = 0.35; $('.stats').classList.add('on'); const its = cr.querySelectorAll('.stats .it'); for (const it of its) { await wait(380); it.classList.add('on'); } await wait(4200); $('.stats').classList.remove('on'); await wait(1200); }
+  // 3 · his photos
+  if (!C.skip && ALBUM.length) { const ph = $('.photos'), n = Math.min(12, ALBUM.length); for (let i = 0; i < n && !C.skip; i++) { const im = document.createElement('img'); im.src = ALBUM[n - 1 - i].img; im.style.left = `${18 + (i % 4) * 21 + ((i * 13) % 7 - 3)}%`; im.style.top = `${30 + Math.floor(i / 4) * 22 + ((i * 7) % 5 - 2)}%`; im.style.setProperty('--r', `${((i * 37) % 13 - 6)}deg`); ph.appendChild(im); void im.offsetWidth; im.classList.add('on'); await wait(650); }
+    await wait(3200); ph.style.transition = 'opacity 1.2s'; ph.style.opacity = 0; await wait(1300); }
+  // 4 · the credits roll, over a slow drift above the Old Port
+  setStyle(6); setShot(t => { const a = -0.9 + t * 0.012; camTo(380 + Math.cos(a) * 520, 160, -150 + Math.sin(a) * 520, 260, 20, -250); });
+  try { const R = await import('./rocket.js'); if (R.launchRocket) R.launchRocket(); } catch (e) {}/* a Saturn V goes up during the credits, if it's around */
+  const roll = $('.roll'); const L = (h, arr) => `<div class="t">${h}</div>` + arr.map(x => `<div class="l">${x}</div>`).join('');
+  roll.innerHTML = `<div class="h">Miko's Life</div><div class="l">one night in Old Montréal</div>` + CREDITS_ROLL().map(([h, l]) => L(h, l)).join('') + `<div class="t">THANK YOU FOR WALKING WITH MIKO</div><div style="height:30vh"></div>`;
+  if (!C.skip) { veil.style.opacity = 0.25; const H = roll.offsetHeight + window.innerHeight, dur = Math.max(32000, H * 26); const t0 = performance.now();
+    await new Promise(r => { const f = () => { const k = (performance.now() - t0) / dur; roll.style.transform = `translateY(${-k * H}px)`; if (k >= 1 || C.skip) r(); else requestAnimationFrame(f); }; f(); }); }
+  roll.style.display = 'none';
+  // 5 · the message
+  C.skip = false; veil.style.opacity = 0.8; const msg = $('.msg'); msg.innerHTML = CREDITS_MESSAGE.map(l => `<div>${l || '&nbsp;'}</div>`).join(''); await wait(1600);
+  for (const d of msg.children) { d.classList.add('on'); if (d.textContent.trim()) await wait(1300); } await wait(1800);
+  // 6 · and then: keep going, or the menu
+  $('.end').classList.add('on'); $('.skip').style.display = 'none'; try { $('.more').focus({ preventScroll: true }); } catch (e) {}
+  const choice = await new Promise(r => { $('.more').onclick = () => r('more'); $('.exit').onclick = () => r('menu'); });
+  removeEventListener('keydown', onKey, true); creditsMusic(false);
+  veil.style.opacity = 1; await new Promise(r => setTimeout(r, 900));
+  S.preFrame = null; S.fly = false; S.cine = false; window.__mikoFly = false; document.body.classList.remove('incredits'); cr.classList.remove('on'); cr.innerHTML = ''; wear(keepPal, true); C.on = false;
+  if (choice === 'menu') toggleMenu(true);
+  else if (S.canFly || o.sim) flyNotice();/* back in the game after beating it: the reward */
+}
+/* "you can fly now", centred over the town for a few seconds once you resume */
+function flyNotice() { const n = document.createElement('div');
+  n.style.cssText = "position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:47;width:max-content;max-width:calc(100vw - 32px);text-align:center;pointer-events:none;color:var(--mk-cream);font-family:var(--mk-sans);text-shadow:0 2px 24px rgba(0,0,0,.85);opacity:0;transition:opacity 1.4s";
+  n.innerHTML = `<div style="font:600 10px var(--mk-caps);letter-spacing:.32em;text-transform:uppercase;color:var(--mk-gold)">Every place found</div><div style="font:italic 300 min(9vw,68px)/1 var(--mk-serif);margin-top:14px">Miko can fly now</div><div style="font:600 10px var(--mk-caps);letter-spacing:.2em;text-transform:uppercase;margin-top:18px"><kbd>V</kbd> take off · <kbd>SPACE</kbd> up · <kbd>C</kbd> down</div>`;
+  document.body.appendChild(n); setTimeout(() => n.style.opacity = 1, 400); setTimeout(() => n.style.opacity = 0, 6400); setTimeout(() => n.remove(), 8000); }
+const lerp = (a, b, t) => a + (b - a) * t;

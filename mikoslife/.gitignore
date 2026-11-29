@@ -1,0 +1,56 @@
+# --- secrets: never in git
+.env*
+*.rtf
+
+# --- build inputs and work files (raw downloads, Python env, photo pulls, review renders, backups)
+data/raw/
+data/.venv/
+data/__pycache__/
+data/mly/
+data/backup_small/
+data/oldport_osm.json
+data/review/*
+!data/review/bparams.json
+/review/
+glasses_triage/
+untitled folder/
+luce_v1_backup.html
+.DS_Store
+
+# --- personal-use and licensed media: kept on the owner's Mac only (the game falls back to its synth sounds and painted art without them)
+# music, radio stations, end-credits song, intro song
+audio/intro.mp3
+audio/station*.mp3
+marks radio station.mp3
+audio/festival/
+audio/beatles/
+audio/diy/
+audio/mayer/
+audio/krule/
+audio/dj/
+audio/monkeys/
+audio/circus/
+audio/hoops/
+audio/soccer/
+audio/outro/
+# BBC Sound Effects (RemArc licence: personal use)
+audio/real/bbc_*
+audio/ambience/*.mp3
+audio/loops/rain.mp3
+audio/oneshots/*.m4a
+!audio/oneshots/meow*.m4a
+!audio/oneshots/accordion*.m4a
+!audio/oneshots/owl*.m4a
+# TV clips, home photos, business logos (trademarks), the festival backdrop, the Picasso paintings
+assets/tv/
+assets/home/
+assets/logos/
+assets/festival/backdrop_mx.jpg
+assets/art/guernica.jpg
+assets/art/demoiselles.jpg
+assets/art/guitarist.jpg
+assets/art/weeping.jpg
+assets/art/mirror.jpg
+assets/art/dream.jpg
+assets/art/doramaar.jpg
+assets/art/bluenude.jpg

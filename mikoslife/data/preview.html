@@ -1,0 +1,10 @@
+<!doctype html><body style="margin:0;background:#111"><canvas id=c></canvas><script>
+fetch('oldport.json').then(r=>r.json()).then(d=>{const [X0,X1,Z0,Z1]=d.bounds;const S=Math.min(innerWidth/(X1-X0),innerHeight/(Z1-Z0));const c=document.getElementById('c');c.width=(X1-X0)*S;c.height=(Z1-Z0)*S;const g=c.getContext('2d');g.fillStyle='#1e1e24';g.fillRect(0,0,c.width,c.height);
+const T=p=>[(p[0]-X0)*S,(p[1]-Z0)*S];const poly=(p,f)=>{g.beginPath();p.forEach((q,i)=>{const [x,y]=T(q);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fillStyle=f;g.fill();};
+const col={water:'#285aa0',pier:'#786e64',park:'#286e3c',grass:'#327846',flower:'#5a823c',plaza:'#968c82',island:'#46463c',parking:'#3c3c46'};
+d.areas.filter(a=>a.k==='water').forEach(a=>poly(a.p,col.water));d.areas.filter(a=>a.k!=='water').forEach(a=>poly(a.p,col[a.k]||'#555'));
+d.roads.forEach(r=>{g.strokeStyle=r.s==1?'#e0cfa0':r.k==='pier'?'#a07850':'#80808c';g.lineWidth=Math.max(1,r.w*S);g.beginPath();r.p.forEach((q,i)=>{const [x,y]=T(q);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();});
+d.buildings.forEach(b=>{poly(b.p,b.h?'#dc785a':'#c84646');});
+g.fillStyle='#fff';g.font='12px sans-serif';d.buildings.filter(b=>b.n&&b.h>15).forEach(b=>{const [x,y]=T(b.p[0]);g.fillText(b.n.slice(0,22),x,y);});
+g.fillStyle='#7f7';d.points.tree.forEach(p=>{const [x,y]=T(p);g.fillRect(x,y,1,1);});});
+</script>

@@ -1,0 +1,4470 @@
+{
+"La Popessa": {
+"t": "LA POPESSA",
+"f": "sans",
+"c": "#ff8a8a",
+"bk": "window",
+"pj": "none",
+"src": "photo:486949654322973"
+},
+"Restaurant Guan": {
+"t": "Guan",
+"t2": "RESTAURANT",
+"f": "serif",
+"c": "#fff0d8",
+"bk": "awning",
+"bc": "#1e3a2a",
+"pj": "none",
+"src": "photo:1986503701763276"
+},
+"Terrasses Bonsecours": {
+"t": "Terrasses Bonsecours",
+"f": "serifi",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#2a2e34",
+"pj": "none",
+"src": "photo:1259113901740408"
+},
+"4 origines": {
+"t": "4 origines",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"bk": "box",
+"bc": "#141416",
+"i": "flower",
+"pj": "none",
+"src": "photo:6834692816654237"
+},
+"Dulce": {
+"t": "Dulce",
+"f": "script",
+"c": "#ff9ab0",
+"bk": "awning",
+"bc": "#6a0a1a",
+"pj": "none",
+"src": "photo:1913199989173993"
+},
+"Paradiso": {
+"t": "Paradiso",
+"f": "serifi",
+"c": "#fff0d8",
+"bk": "awning",
+"bc": "#6a0a1a",
+"pj": "disc",
+"i": "sun",
+"c2": "#ffd27a",
+"src": "photo:1092863649059664"
+},
+"Le Grande Terrasse": {
+"t": "La Grande Terrasse",
+"f": "serif",
+"c": "#fff0d8",
+"bk": "box",
+"bc": "#5a0a10",
+"pj": "none",
+"src": "photo:935775768424897"
+},
+"Galerie Boa": {
+"t": "BOA",
+"t2": "ART GALLERY",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "window",
+"pj": "none",
+"src": "photo:1013443280455624"
+},
+"Yumi Burger": {
+"t": "YUMI   BURGER",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#ff3a2a",
+"i": "burger",
+"bk": "awning",
+"bc": "#141416",
+"pj": "blade",
+"src": "photo:1173321197215376"
+},
+"Le Deli du Vieux Port": {
+"t": "Le Deli du Vieux Port",
+"t2": "RESTAURANT",
+"f": "serif",
+"c": "#fff0d8",
+"bk": "awning",
+"bc": "#6a0a10",
+"pj": "none",
+"src": "photo:453276730998114"
+},
+"Le Sénateur": {
+"t": "le Vieux Sénateur",
+"t2": "RESTAURANT",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#6a0a10",
+"pj": "disc",
+"i": "crown",
+"c2": "#ffd27a",
+"src": "photo:1198470421572449"
+},
+"Pub BreWskey": {
+"t": "BreWskey",
+"t2": "BRASSERIE ARTISANALE",
+"f": "roman",
+"c": "#f4f4ff",
+"c2": "#ffd27a",
+"i": "beer",
+"bk": "awning",
+"bc": "#1a2a4a",
+"pj": "none",
+"fx": "flicker",
+"src": "photo:1771283203279006"
+},
+"Souvenirs Place Jacques Cartie": {
+"t": "SOUVENIRS\nPLACE JACQUES CARTIER",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#ff3a2a",
+"bk": "awning",
+"bc": "#14303a",
+"i": "fleur",
+"pj": "blade",
+"src": "photo:1372440330827739"
+},
+"Souvenirs Place Jacques Cartier": {
+"t": "SOUVENIRS\nPLACE JACQUES CARTIER",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#3ad06a",
+"bk": "awning",
+"bc": "#14303a",
+"i": "leaf",
+"pj": "blade",
+"fx": "chase",
+"src": "photo:583784587408668"
+},
+"Galerie du Souvenirs": {
+"t": "SOUVENIRS",
+"t2": "GALERIE",
+"f": "sansb",
+"c": "#ffb030",
+"c2": "#3a8cff",
+"bk": "window",
+"i": "star",
+"pj": "none",
+"src": "photo:531937172896762"
+},
+"Archidata": {
+"t": "archidata",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#26292e",
+"pj": "none",
+"src": "photo:1722207578603246"
+},
+"Nettoyeur Qualite Plus": {
+"t": "Cordonnerie\nNettoyeur",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a14",
+"i": "hanger",
+"ip": "r",
+"pj": "none",
+"src": "photo:540965295551245"
+},
+"Le Quartier": {
+"t": "Le Quartier",
+"f": "frak",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a14",
+"pj": "none",
+"src": "photo:1297957751562194"
+},
+"Boutique du Musée Pointe-à-Callière": {
+"t": "Boutique du Musée",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "window",
+"pj": "none",
+"src": "photo:520966867353771"
+},
+"Centre D'histoire De Montreal": {
+"t": "Centre d'histoire\nde Montréal",
+"f": "roman",
+"c": "#ffd27a",
+"c2": "#ffd27a",
+"bk": "none",
+"i": "bank",
+"pj": "none",
+"src": "photo:998349922018117"
+},
+"Le Verre de l'Ange": {
+"t": "Le Verre de l'Ange",
+"f": "serifi",
+"c": "#fff0d8",
+"bk": "awning",
+"bc": "#6a5014",
+"i": "wine",
+"c2": "#ffd27a",
+"pj": "none",
+"src": "photo:1311886036854170"
+},
+"Crémerie Saint Paul": {
+"t": "Crémerie\nSaint Paul",
+"f": "serif",
+"c": "#fff0d8",
+"c2": "#3ad06a",
+"bk": "box",
+"bc": "#0e1e14",
+"i": "cone",
+"pj": "disc",
+"src": "photo:1079684683189841"
+},
+"Boutique Nanuk": {
+"t": "NANUK",
+"t2": "BOUTIQUE",
+"f": "brush",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#141414",
+"pj": "none",
+"src": "photo:842852928060958"
+},
+"Dépanneur du fiacre": {
+"t": "DÉPANNEUR",
+"t2": "du Fiacre",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "box",
+"bc": "#0e1a28",
+"i": "cart",
+"pj": "none",
+"fx": "buzz",
+"src": "photo:2243666046104952"
+},
+"Dépanneur du Fiacre": {
+"t": "Dépanneur\ndu Fiacre",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#3a8cff",
+"bk": "frame",
+"pj": "blade",
+"fx": "buzz",
+"src": "photo:492618597277938"
+},
+"Le Restaurant Asiatique Sei Yuan": {
+"t": "SEI YUAN",
+"t2": "RESTAURANT",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "box",
+"bc": "#0e1a28",
+"i": "lantern",
+"c2": "#ff3a2a",
+"pj": "none",
+"src": "photo:1456418042170732"
+},
+"Clawklaws": {
+"t": "CLAWKLAWS",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#3a8cff",
+"bk": "none",
+"pj": "blade",
+"fx": "chase",
+"src": "photo:1300137828214711"
+},
+"Pangea": {
+"t": "Pangea",
+"f": "serif",
+"c": "#f4f0e0",
+"c2": "#ff7ab0",
+"bk": "box",
+"bc": "#3a342a",
+"i": "flower",
+"pj": "none",
+"src": "photo:1470805237535670"
+},
+"Auberge du Vieux-Port": {
+"t": "AUBERGE du VIEUX-PORT",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "none",
+"pj": "none",
+"src": "photo:2224058671289670"
+},
+"L'Empreinte Coopérative": {
+"t": "L'Empreinte",
+"t2": "COOPÉRATIVE",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#ff3a3a",
+"bk": "box",
+"bc": "#5a0a10",
+"i": "leaf2",
+"pj": "blade",
+"src": "photo:1236972320802925"
+},
+"LÉmpreinte Coopérative": {
+"t": "L'Empreinte",
+"t2": "50 ans",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "window",
+"pj": "none",
+"src": "photo:375551335557666"
+},
+"Canadian Maple Delights": {
+"t": "Maple Delights",
+"f": "script",
+"c": "#ffd27a",
+"c2": "#3a8cff",
+"bk": "none",
+"i": "leaf",
+"pj": "disc",
+"src": "photo:486575860446810"
+},
+"Pincette": {
+"t": "Pincette",
+"f": "script",
+"c": "#ff4a2a",
+"c2": "#ff4a2a",
+"bk": "awning",
+"bc": "#5a4a30",
+"i": "fish",
+"pj": "none",
+"src": "photo:2224058671289670"
+},
+"Indiport": {
+"t": "INDIPORT",
+"f": "roman",
+"c": "#f4e2b0",
+"bk": "brass",
+"pj": "none",
+"src": "photo:424638893990575"
+},
+"Amimoc": {
+"t": "Amimoc",
+"f": "serif",
+"c": "#fff0d8",
+"bk": "awning",
+"bc": "#4a0a14",
+"pj": "none",
+"src": "photo:424638893990575"
+},
+"QDC Burger": {
+"t": "QDC Burger",
+"f": "sans",
+"c": "#3aff7a",
+"c2": "#ff3a2a",
+"bk": "none",
+"i": "star",
+"pj": "none",
+"src": "photo:2230807847273349"
+},
+"Boutique Aladdin": {
+"t": "Boutique Aladdin",
+"t2": "CADEAUX TABAGIE",
+"f": "sansb",
+"c": "#ff3a3a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:1674605896423034"
+},
+"Artisans Canada": {
+"t": "ARTISANS",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#141414",
+"i": "leaf",
+"c2": "#ff3a3a",
+"pj": "blade",
+"src": "photo:1290693621904639"
+},
+"Pub Saint-Paul": {
+"t": "Pub St-Paul",
+"f": "slab",
+"c": "#ff3a3a",
+"c2": "#f4f4ff",
+"bk": "box",
+"bc": "#4a0a0a",
+"i": "guitar",
+"pj": "blade",
+"fx": "flicker",
+"src": "photo:1290693621904639"
+},
+"Amber Tresor": {
+"t": "Amber",
+"t2": "Trésor",
+"f": "script",
+"c": "#d8f04a",
+"c2": "#3a8cff",
+"bk": "box",
+"bc": "#3a4410",
+"i": "diamond",
+"pj": "blade",
+"src": "photo:1516374728974021"
+},
+"Montreal Kebab": {
+"t": "MONTREAL KEBAB",
+"f": "slab",
+"c": "#ff8a1a",
+"c2": "#ff8a1a",
+"bk": "none",
+"i": "sun",
+"pj": "disc",
+"src": "photo:3622513014633062"
+},
+"Boutique Ali Baba": {
+"t": "Ali Baba",
+"f": "script",
+"c": "#ffd27a",
+"bk": "box",
+"bc": "#141414",
+"i": "lantern",
+"pj": "none",
+"src": "photo:532431562589808"
+},
+"Montreal Poutine": {
+"t": "MONTREAL POUTINE",
+"f": "sans",
+"c": "#3aff8a",
+"bk": "window",
+"i": "fries",
+"c2": "#ffd23f",
+"pj": "blade",
+"fx": "buzz",
+"src": "photo:1191845622238298"
+},
+"La Sauvagine": {
+"t": "La Sauvagine",
+"f": "script",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#6a0a14",
+"pj": "none",
+"src": "photo:1134943551324689"
+},
+"Café-Terrasse/Bar laitier Chez Catherine": {
+"t": "Chez Catherine",
+"f": "serifi",
+"c": "#ffd27a",
+"bk": "awning",
+"bc": "#0e2a1e",
+"i": "cone",
+"c2": "#ff7ab0",
+"pj": "none",
+"src": "photo:1086930619948415"
+},
+"Ca Roule Montreal on Wheels": {
+"t": "ÇA ROULE",
+"t2": "MONTRÉAL",
+"f": "sansb",
+"c": "#ff3a2a",
+"c2": "#ff3a2a",
+"bk": "box",
+"bc": "#2a2a2e",
+"i": "bike",
+"pj": "none",
+"src": "photo:1278797163955150"
+},
+"La crème  de la crème": {
+"t": "La crème de la crème",
+"f": "script",
+"c": "#ffd23f",
+"bk": "awning",
+"bc": "#3a3008",
+"i": "cone",
+"pj": "none",
+"src": "photo:378895918562081"
+},
+"Souvenirs Neil": {
+"t": "SOUVENIRS ✦ QUÉBEC",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"bk": "box",
+"bc": "#0a1a4a",
+"i": "fleur",
+"pj": "none",
+"src": "photo:1008183274044375"
+},
+"Heritage": {
+"t": "Héritage",
+"f": "script",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#0e3a1e",
+"i": "leaf",
+"c2": "#ff3a3a",
+"pj": "none",
+"src": "photo:3400315223606002"
+},
+"Capisco": {
+"t": "capisco",
+"t2": "OUVERTURE PROCHAINE",
+"f": "round",
+"c": "#d0f04a",
+"bk": "awning",
+"bc": "#101a3a",
+"pj": "blade",
+"src": "photo:980847547072797"
+},
+"Kyo Bar Japonais": {
+"t": "Kyo",
+"t2": "BAR JAPONAIS",
+"f": "brush",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#141416",
+"pj": "blade",
+"src": "photo:4069647006591455"
+},
+"Suite 701": {
+"t": "701",
+"f": "didone",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#141416",
+"pj": "none",
+"src": "photo:8136923626417105"
+},
+"Hôtel Place d'Armes": {
+"t": "HÔTEL PLACE D'ARMES",
+"f": "roman",
+"c": "#f4f4ff",
+"c2": "#f4e2b0",
+"bk": "box",
+"bc": "#141416",
+"pj": "disc",
+"src": "photo:1473944813319644"
+},
+"Tbsp": {
+"t": "Tbsp.",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#141416",
+"pj": "none",
+"src": "photo:1711432252728897"
+},
+"Café du Parquet": {
+"t": "Café du Parquet",
+"f": "script",
+"c": "#ff3a2a",
+"c2": "#ff3a2a",
+"bk": "window",
+"i": "cup",
+"pj": "none",
+"src": "photo:516533737862366"
+},
+"Gravel Honda Centre-Ville": {
+"t": "HONDA",
+"f": "sansb",
+"c": "#ff2a2a",
+"bk": "none",
+"pj": "none",
+"src": "photo:4205438673025727"
+},
+"Quesada": {
+"t": "Quesada",
+"f": "sansb",
+"c": "#f4f4ff",
+"c2": "#ff2a3a",
+"bk": "box",
+"bc": "#6a0a1a",
+"i": "chili",
+"pj": "blade",
+"src": "photo:1032316242007609"
+},
+"Gingko": {
+"t": "GINGKO",
+"f": "thin",
+"c": "#f4f4ff",
+"c2": "#7ad06a",
+"bk": "window",
+"i": "leaf2",
+"pj": "none",
+"src": "photo:1547079865921369"
+},
+"Salle Pierre-Mercure": {
+"t": "PIERRE-MERCURE",
+"t2": "SALLE",
+"f": "cond",
+"c": "#f4f4ff",
+"c2": "#ffd27a",
+"bk": "frame",
+"pj": "none",
+"fx": "chase",
+"src": "photo:1075595114157182"
+},
+"SUCCURSALE PRINCIPALE DE MONTRÉAL": {
+"t": "BMO",
+"t2": "Banque de Montréal",
+"f": "black",
+"c": "#3aa0ff",
+"c2": "#ff2a3a",
+"i": "bmo",
+"bk": "window",
+"pj": "none",
+"src": "photo:525779780088291"
+},
+"Vua Sandwichs": {
+"t": "vua",
+"f": "sans",
+"c": "#ff3a2a",
+"bk": "box",
+"bc": "#3a3020",
+"pj": "none",
+"src": "photo:1118010119831054"
+},
+"Brasseurs du Monde": {
+"t": "BRASSEURS DU\nMONDE",
+"f": "slab",
+"c": "#ffc030",
+"c2": "#ffc030",
+"bk": "box",
+"bc": "#141414",
+"i": "beer",
+"pj": "none",
+"fx": "flicker",
+"src": "photo:783099440692335"
+},
+"S.O.Qun": {
+"t": "S.O.Qun",
+"f": "brush",
+"c": "#ffd23f",
+"c2": "#ff2a2a",
+"bk": "awning",
+"bc": "#6a0a14",
+"i": "lantern",
+"pj": "none",
+"src": "photo:1058854309245233"
+},
+"Galerie MX": {
+"t": "MX",
+"f": "sansb",
+"c": "#ff7ab0",
+"bk": "none",
+"pj": "blade",
+"src": "photo:884702440276896"
+},
+"Souvenirs du Canada": {
+"t": "Feuille d'Érable\nRouge",
+"t2": "Souvenirs du Canada",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#ffd23f",
+"bk": "box",
+"bc": "#6a0a14",
+"i": "leaf",
+"pj": "none",
+"src": "photo:1048823060883156"
+},
+"Pharmacie Y. Chen - 為民西藥房": {
+"t": "Y. Chen",
+"t2": "Pharmacien",
+"f": "helv",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"bk": "box",
+"bc": "#2a4a10",
+"i": "cross",
+"pj": "none",
+"src": "photo:1267262597627970"
+},
+"coiffure Hong Hong": {
+"t": "Coiffure Hong Hong",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#2a1a4a",
+"i": "scissors",
+"pj": "none",
+"src": "photo:1267262597627970"
+},
+"Aux Herbes D'Orient": {
+"t": "AUX HERBES D'ORIENT",
+"f": "sansb",
+"c": "#ff3a2a",
+"bk": "box",
+"bc": "#3a3428",
+"i": "leaf2",
+"c2": "#3ad06a",
+"pj": "none",
+"src": "photo:1285339855967864"
+},
+"Taverne Midway": {
+"t": "MIDWAY",
+"f": "sansb",
+"c": "#ffb050",
+"bk": "box",
+"bc": "#0e0c0a",
+"pj": "none",
+"fx": "flicker",
+"src": "photo:1118336633012502"
+},
+"Ming Tao Xuan": {
+"t": "Ming Tao Xuan",
+"f": "satisfy",
+"c": "#7ae8d0",
+"bk": "window",
+"pj": "none",
+"src": "photo:479530471783835"
+},
+"Tiramisu": {
+"t": "Tiramisu",
+"f": "script",
+"c": "#7ad06a",
+"c2": "#7ad06a",
+"i": "leaf2",
+"bk": "none",
+"pj": "disc",
+"src": "photo:1345274763886496"
+},
+"Emmanuel": {
+"t": "Emmanuel",
+"f": "serifi",
+"c": "#ffd27a",
+"c2": "#ffd27a",
+"i": "bottle",
+"bk": "window",
+"pj": "disc",
+"src": "photo:1081872210005725"
+},
+"Inevitable": {
+"t": "Inevitable",
+"f": "serifi",
+"c": "#fff0d8",
+"bk": "awning",
+"bc": "#5a0a14",
+"pj": "none",
+"src": "photo:970368011883281"
+},
+"Paquebot": {
+"t": "PAQUEBOT",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "anchor",
+"bk": "box",
+"bc": "#1a1210",
+"pj": "disc",
+"src": "photo:24567906152821962"
+},
+"Mini marché Themis": {
+"t": "Mini marché Themis",
+"f": "sansb",
+"c": "#ff3a2a",
+"c2": "#ff3a2a",
+"i": "cart",
+"bk": "awning",
+"bc": "#5a0a14",
+"pj": "none",
+"fx": "buzz",
+"src": "photo:435175262550168"
+},
+"Mediterranean Shipping Company": {
+"t": "MEDITERRANEAN\nSHIPPING COMPANY",
+"f": "roman",
+"c": "#f4e2b0",
+"bk": "brass",
+"pj": "none",
+"src": "photo:842068608136613"
+},
+"Zéro1": {
+"t": "HÔTEL",
+"t2": "ZÉRO1",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#141418",
+"pj": "none",
+"src": "photo:1555759508637115"
+},
+"Yeh!": {
+"t": "yeh!",
+"f": "round",
+"c": "#ff3a8a",
+"c2": "#7ad06a",
+"i": "leaf2",
+"bk": "box",
+"bc": "#1e1e22",
+"pj": "none",
+"src": "photo:1044436094142402"
+},
+"Hotel Villa": {
+"t": "Hotel Villa",
+"f": "serifi",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a10",
+"pj": "blade",
+"src": "photo:1322645482445162"
+},
+"De Lavoy": {
+"t": "DE LAVOY",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "brass",
+"bc": "#1e3022",
+"pj": "blade",
+"src": "photo:902005844711136"
+},
+"Tourisme Montreal": {
+"t": "Tourisme\nMontréal",
+"f": "helv",
+"c": "#3ab0ff",
+"bk": "none",
+"pj": "blade",
+"src": "photo:484271928094025"
+},
+"Galerie Le Chariot": {
+"t": "GALERIE LE CHARIOT",
+"t2": "ART INUIT",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "box",
+"bc": "#0e1630",
+"pj": "none",
+"src": "photo:870654278539782"
+},
+"Trattoria Gio": {
+"t": "Trattoria Gio",
+"f": "vibes",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:499688425773735"
+},
+"John Michaels": {
+"t": "John Michaels",
+"f": "serifi",
+"c": "#fff0d8",
+"bk": "awning",
+"bc": "#3a2a1a",
+"pj": "none",
+"src": "photo:2275181309540877"
+},
+"Mr. Puffs": {
+"t": "Mr. PUFFS",
+"f": "black",
+"c": "#ff2a3a",
+"c2": "#ff2a3a",
+"i": "donut",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "disc",
+"src": "photo:908742017251897"
+},
+"Le Cube 2": {
+"t": "LE CUBE",
+"f": "sans",
+"c": "#ffd27a",
+"c2": "#ffd27a",
+"i": "diamond",
+"bk": "none",
+"pj": "disc",
+"src": "photo:908742017251897"
+},
+"Maison Saint-Vincent": {
+"t": "Saint-Vincent",
+"t2": "MAISON",
+"f": "satisfy",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#141418",
+"pj": "none",
+"src": "photo:2307266539623675"
+},
+"Zibo Griffintown": {
+"t": "ZIBO!",
+"f": "sansb",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#141012",
+"pj": "none",
+"src": "photo:1818298452233449"
+},
+"Palma": {
+"t": "PALMA",
+"f": "dserif",
+"c": "#ffd27a",
+"bk": "box",
+"bc": "#0c0c0e",
+"pj": "disc",
+"src": "photo:24105479295723897"
+},
+"Klar Vision": {
+"t": "KLAR\nVISION",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#1a1a1e",
+"pj": "none",
+"src": "photo:1261176538660886"
+},
+"Blunt Coiffure": {
+"t": "Blunt",
+"f": "didone",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#0e0e10",
+"pj": "none",
+"src": "photo:938593754750619"
+},
+"Shun Lee Alimentation & Thé": {
+"t": "ALIMENTATION & THÉ",
+"f": "black",
+"c": "#ff2a2a",
+"c2": "#3ad06a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:1126951182275627"
+},
+"Restaurant Fung Shing": {
+"t": "FUNG SHING",
+"t2": "RESTAURANT",
+"f": "serif",
+"c": "#ffd23f",
+"c2": "#ff2a2a",
+"i": "lantern",
+"bk": "box",
+"bc": "#3a2a06",
+"pj": "none",
+"src": "photo:1636362990631214"
+},
+"Mỹ Cảnh": {
+"t": "Mỹ Cảnh",
+"t2": "RESTAURANT",
+"f": "script",
+"c": "#ff3a3a",
+"c2": "#3a8cff",
+"i": "noodle",
+"bk": "box",
+"bc": "#1a1a22",
+"pj": "none",
+"src": "photo:1155659419708712"
+},
+"HL33": {
+"t": "HL33",
+"f": "sansb",
+"c": "#ff2a2a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:791301323373775"
+},
+"Bureau de change": {
+"t": "BUREAU\nDE CHANGE",
+"f": "sansb",
+"c": "#ff2a2a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"fx": "buzz",
+"src": "photo:629223639945932"
+},
+"Herbes de Chine Kim Huê": {
+"t": "HERBES DE CHINE",
+"t2": "KIM HUÊ",
+"f": "serif",
+"c": "#3ad06a",
+"c2": "#ff2a2a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:2025396877864239"
+},
+"Maixiang Dumpling": {
+"t": "Maixiang",
+"f": "round",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:1188365849782806"
+},
+"Stylo Victoria": {
+"t": "Stylo Victoria",
+"f": "serifi",
+"c": "#3a8cff",
+"bk": "box",
+"bc": "#1a1a22",
+"pj": "none",
+"src": "photo:2159528294523458"
+},
+"Phố Cristal": {
+"t": "PHO CRISTAL",
+"f": "black",
+"c": "#ff2a2a",
+"c2": "#ff2a2a",
+"i": "noodle",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:1067177842239310"
+},
+"Salon Li": {
+"t": "Salon Li",
+"f": "round",
+"c": "#3a8cff",
+"bk": "box",
+"bc": "#3a3c42",
+"pj": "none",
+"src": "photo:3775460509376446"
+},
+"Sugar Marmalade": {
+"t": "marmelade de sucre",
+"t2": "DESSERT · BOISSON · CASSE-CROÛTE",
+"f": "quick",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#1e1e22",
+"pj": "none",
+"src": "photo:522131070597523"
+},
+"Salon de Coiffure Hùng": {
+"t": "Salon\nde Coiffure",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "scissors",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:9945835238849344"
+},
+"Phở Bănc New York": {
+"t": "PHỞ BĂNC\nNEW YORK",
+"f": "brush",
+"c": "#ff2a2a",
+"c2": "#ff2a2a",
+"i": "noodle",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "blade",
+"src": "photo:24469930462627346"
+},
+"Sumo Ramen": {
+"t": "Sumo\nRamen",
+"f": "dserif",
+"c": "#f4f4ff",
+"c2": "#ffd27a",
+"i": "noodle",
+"ip": "r",
+"bk": "box",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:672686995178204"
+},
+"Nabe": {
+"t": "nabe",
+"f": "quick",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:619807504296176"
+},
+"Herbes de Chine Van Show": {
+"t": "Herbes de Chine\nVAN SHOW",
+"f": "serif",
+"c": "#ff2a2a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:783256487439442"
+},
+"Wah Fung Ltée": {
+"t": "WAH FUNG LTEE",
+"f": "sansb",
+"c": "#ff2a2a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:811826681251973"
+},
+"Kalbi BBQ": {
+"t": "KALBI",
+"f": "brush",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:808717378163199"
+},
+"Qing Hua Dumpling": {
+"t": "Qing Hua Dumpling",
+"t2": "Ravioli Chinois",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:2277442519363807"
+},
+"Delicieux Mei Mei": {
+"t": "DÉLICIEUX",
+"t2": "Resto · Rôtisserie BBQ",
+"f": "black",
+"c": "#ffd23f",
+"c2": "#ff3a2a",
+"i": "chef",
+"bk": "box",
+"bc": "#3a2a06",
+"pj": "none",
+"src": "photo:1260126112267019"
+},
+"Restaurant Mon Nan": {
+"t": "MON NAN",
+"t2": "RESTAURANT",
+"f": "black",
+"c": "#ff2a2a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:479242151355538"
+},
+"Angel Nails Spa": {
+"t": "ONGLES",
+"t2": "Angel Nails Spa",
+"f": "sansb",
+"c": "#f4f4ff",
+"c2": "#ff3a6a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:1116651957225816"
+},
+"Dragon Saigon": {
+"t": "DRAGON",
+"t2": "SÀI GÒN",
+"f": "sans",
+"c": "#ff2a2a",
+"c2": "#ff2a2a",
+"i": "diamond",
+"bk": "window",
+"pj": "none",
+"src": "photo:366115232867987"
+},
+"Voyages Orient Tours": {
+"t": "Voyages\nOrient Tours",
+"f": "sansb",
+"c": "#3a8cff",
+"c2": "#ff7ab0",
+"i": "plane",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:1000625231712494"
+},
+"Poincaré": {
+"t": "Poincaré",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:1676190596389579"
+},
+"Banh Mi Hoàng Oang": {
+"t": "HOANG\nOANH",
+"t2": "BANH MI",
+"f": "sans",
+"st": "tube",
+"c": "#3a6aff",
+"c2": "#ff2a2a",
+"bk": "window",
+"pj": "none",
+"fx": "buzz",
+"src": "photo:791301323373775"
+},
+"Épicerie Heng Heng Chanchaya": {
+"t": "Épicerie HENG HENG",
+"f": "serif",
+"c": "#3a8cff",
+"c2": "#ff2a2a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:629223639945932"
+},
+"Épicerie A Lam Kee": {
+"t": "ÉPICERIE A LAM KEE",
+"f": "sansb",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:1067177842239310"
+},
+"Hui Tack Wing": {
+"t": "HUI TACK WING",
+"t2": "Thé et Ginseng",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "teapot",
+"bk": "box",
+"bc": "#5a0a10",
+"pj": "none",
+"src": "photo:1944061336136829"
+},
+"Coco": {
+"t": "COCO",
+"t2": "Pâtisserie",
+"f": "copper",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:1544665472750373"
+},
+"Pho Bac": {
+"t": "Pho Bac",
+"f": "sansb",
+"c": "#ff2a2a",
+"bk": "box",
+"bc": "#3a0a0a",
+"pj": "none",
+"src": "photo:2277442519363807"
+},
+"Oh! Dumplings": {
+"t": "Oh!",
+"t2": "restaurant",
+"f": "brush",
+"c": "#f4f4ff",
+"bk": "none",
+"pj": "blade",
+"src": "photo:1209948490239455"
+},
+"Little Sheep": {
+"t": "Agneau Heureux",
+"t2": "La Fondue Chinoise",
+"f": "serifi",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#1a1410",
+"pj": "none",
+"src": "photo:1621740135064881"
+},
+"Chez Chili": {
+"t": "Chez Chili",
+"f": "script",
+"c": "#ff2a2a",
+"c2": "#ff2a2a",
+"i": "chili",
+"bk": "box",
+"bc": "#2a1a10",
+"pj": "none",
+"src": "photo:2438999956430939"
+},
+"Shuyi": {
+"t": "SHUYI",
+"t2": "THÉ AUX PERLES",
+"f": "sans",
+"c": "#fff0d8",
+"c2": "#ff2a2a",
+"i": "boba",
+"bk": "box",
+"bc": "#2a261e",
+"pj": "none",
+"src": "photo:1603057233651840"
+},
+"Vêtements Asiatiques": {
+"t": "Vêtements Asiatiques",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#1a2a4a",
+"pj": "none",
+"src": "photo:1721687191971539"
+},
+"Boutique Cadeau": {
+"t": "Boutique Cadeau",
+"f": "serifi",
+"c": "#fff0d8",
+"bk": "awning",
+"bc": "#5a1418",
+"pj": "none",
+"src": "photo:1799854513875961"
+},
+"Q": {
+"t": "Q",
+"f": "black",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#141416",
+"pj": "none",
+"src": "photo:1721687191971539"
+},
+"Boutique 101": {
+"t": "Boutique 101",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a14",
+"pj": "blade",
+"src": "photo:1244729483571052"
+},
+"#Teashop": {
+"t": "#Teashop",
+"f": "round",
+"c": "#ffd23f",
+"c2": "#ffd23f",
+"i": "boba",
+"bk": "awning",
+"bc": "#5a4a10",
+"pj": "none",
+"src": "photo:1053841059689750"
+},
+"Dragon's Beard Candy": {
+"t": "Barbe de Dragon",
+"t2": "Dragon Beard Candy",
+"f": "serif",
+"c": "#fff0d8",
+"bk": "awning",
+"bc": "#4a1018",
+"pj": "none",
+"src": "photo:1053841059689750"
+},
+"Sammi & Soupe Dumpling": {
+"t": "SAMMI & SOUPE\nDUMPLING",
+"f": "sansb",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a10",
+"pj": "blade",
+"src": "photo:1009804657524207"
+},
+"Restaurant Keung Kee": {
+"t": "KEUNG KEE",
+"f": "serif",
+"c": "#ffd27a",
+"bk": "window",
+"pj": "none",
+"src": "photo:369737189469897"
+},
+"Restaurant Ethan": {
+"t": "Restaurant\nEthan",
+"f": "dserif",
+"c": "#ff2a2a",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:979220483946037"
+},
+"Miss Kiko": {
+"t": "Miss KiKo",
+"f": "satisfy",
+"c": "#ff9a3a",
+"bk": "box",
+"bc": "#2a261e",
+"pj": "none",
+"src": "photo:1202351681115616"
+},
+"Wong Kong Har": {
+"t": "WONG KONG HAR",
+"f": "serif",
+"c": "#ff2a2a",
+"bk": "box",
+"bc": "#2a261e",
+"pj": "none",
+"src": "photo:918946913334396"
+},
+"Fosetter": {
+"t": "FOSETTER",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "leaf",
+"bk": "awning",
+"bc": "#5a0a18",
+"pj": "none",
+"src": "photo:430267076654564"
+},
+"Cadeaux Dong Heng": {
+"t": "DONG HENG",
+"t2": "Cadeaux",
+"f": "serif",
+"c": "#fff0d8",
+"bk": "box",
+"bc": "#2a2a2e",
+"pj": "none",
+"src": "photo:25876783731968235"
+},
+"Restaurant Cuisine Cantonaise": {
+"t": "Restaurant Cuisine\nCantonaise",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#ffd23f",
+"bk": "box",
+"bc": "#5a0a10",
+"pj": "none",
+"src": "photo:1004386544708005"
+},
+"M. Poffle": {
+"t": "M.POISSON",
+"t2": "MR.FISH",
+"f": "sansb",
+"c": "#fff0d8",
+"c2": "#3ad06a",
+"i": "fish",
+"bk": "box",
+"bc": "#2a261e",
+"pj": "none",
+"src": "photo:1167819214277970"
+},
+"Restaurant Beijing": {
+"t": "BEIJING",
+"t2": "Restaurant",
+"f": "brush",
+"c": "#ff2a2a",
+"c2": "#ff2a2a",
+"i": "lantern",
+"bk": "box",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:1186884382656611"
+},
+"Galerie de Chine": {
+"t": "GALERIE DE CHINE",
+"t2": "PEINTURE CHINOISE · ENCADREMENT",
+"f": "dserif",
+"c": "#f4f4ff",
+"c2": "#3a8cff",
+"bk": "box",
+"bc": "#0e1630",
+"pj": "blade",
+"src": "photo:1048316906638682"
+},
+"Café-Beans": {
+"t": "Café-Beans",
+"f": "serifi",
+"c": "#ffd27a",
+"bk": "brass",
+"pj": "blade",
+"src": "photo:2381620525522779"
+},
+"L2 Lounge": {
+"t": "L2",
+"f": "black",
+"c": "#f4f4ff",
+"bk": "window",
+"bc": "#5a0a10",
+"pj": "blade",
+"src": "photo:490109500146809"
+},
+"Bubble Tea": {
+"t": "Bubble Tea",
+"f": "script",
+"c": "#ff2a3a",
+"c2": "#3a6aff",
+"bk": "window",
+"pj": "none",
+"fx": "buzz",
+"src": "photo:824227656337880"
+},
+"Kagayaki": {
+"t": "Kagayaki",
+"f": "brush",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:1244729483571052"
+},
+"Bao Bao Dim Sum": {
+"t": "bao bao",
+"t2": "dim sum",
+"f": "quick",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:1244729483571052"
+},
+"Pâtisserie Harmonie": {
+"t": "Pâtisserie\nHarmonie",
+"f": "serifi",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:1159779775323016"
+},
+"Le 215": {
+"t": "le 215",
+"f": "satisfy",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#10181a",
+"pj": "none",
+"src": "photo:2266259323747490"
+},
+"Hôtel Chrome": {
+"t": "CHROME",
+"t2": "HÔTEL MONTRÉAL CENTRE-VILLE",
+"f": "futura",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#2a2c30",
+"pj": "none",
+"src": "photo:1529007247727052"
+},
+"Librairie Zone Libre": {
+"t": "Librairie",
+"t2": "ZONE LIBRE",
+"f": "helv",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#2a2c30",
+"pj": "none",
+"src": "photo:8523764647705712"
+},
+"Mano Figa": {
+"t": "MANO FIGA",
+"f": "black",
+"c": "#ffd23f",
+"c2": "#ff2a2a",
+"bk": "none",
+"bc": "#4a3a06",
+"pj": "blade",
+"src": "photo:1076842473431783"
+},
+"Belgard Barberclub": {
+"t": "BELGARD",
+"f": "roman",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#2a1a3a",
+"pj": "blade",
+"src": "photo:531177482869293"
+},
+"Pub Jelly": {
+"t": "PUB JELLY",
+"f": "sans",
+"c": "#7ad0a0",
+"c2": "#7ad0a0",
+"i": "cross",
+"bk": "box",
+"bc": "#0e2a1c",
+"pj": "none",
+"src": "photo:1082280153491772"
+},
+"GaZette Bistro | Bar": {
+"t": "gaZette",
+"f": "serif",
+"c": "#fff0d8",
+"bk": "box",
+"bc": "#1a1c20",
+"src": "photo:982865553859570"
+},
+"Confessionnal": {
+"t": "CONFESSIONNAL",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "box",
+"bc": "#0e2a1c",
+"fx": "flicker",
+"src": "photo:1214911036210603"
+},
+"Brit & Chips": {
+"t": "BRIT & CHIPS",
+"f": "serif",
+"c": "#fff0d8",
+"bk": "box",
+"bc": "#0e2a1c",
+"i": "fish",
+"c2": "#ffd27a",
+"src": "photo:794579742864108"
+},
+"Bella": {
+"t": "Bella",
+"f": "script",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#2a2e30",
+"src": "photo:7603652933070483"
+},
+"L'Amour du Pain": {
+"t": "L'Amour\ndu Pain",
+"f": "script",
+"c": "#f4f4ff",
+"c2": "#7ad06a",
+"i": "bread",
+"bk": "window",
+"src": "photo:562528943127797"
+},
+"Bello": {
+"t": "Bello",
+"t2": "DELI ITALIEN",
+"f": "script",
+"c": "#f4f4ff",
+"bk": "window",
+"src": "photo:1579180476138933"
+},
+"U67mtl": {
+"t": "U67",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "window",
+"src": "photo:569613832226412"
+},
+"U67": {
+"t": "U67",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "window",
+"i": "sun",
+"c2": "#fff0d8",
+"fx": "buzz",
+"src": "photo:1601716844055639"
+},
+"Galerie Angelina": {
+"t": "Galerie\nAngelina",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "window",
+"src": "photo:623701217260162"
+},
+"Restaurants Giorgio": {
+"t": "Giorgio",
+"f": "script",
+"c": "#ff5a2a",
+"bk": "awning",
+"bc": "#7a1a10",
+"src": "photo:1094494279525911"
+},
+"Galerie D'Art Inuit Images Bor": {
+"t": "IMAGES BORÉALES",
+"f": "roman",
+"c": "#ffd27a",
+"c2": "#f4f4ff",
+"i": "paw",
+"bk": "box",
+"bc": "#16181c",
+"pj": "disc",
+"src": "photo:1916908295393876"
+},
+"Galerie D'Art Inuit Images Boréales": {
+"t": "IMAGES BORÉALES",
+"f": "roman",
+"c": "#ffd27a",
+"c2": "#f4f4ff",
+"i": "paw",
+"bk": "box",
+"bc": "#16181c",
+"pj": "disc",
+"src": "photo:1835750800255097"
+},
+"Bonaldo": {
+"t": "BONALDO",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "window",
+"src": "photo:4002921676638165"
+},
+"Chez Suzzette Crepes": {
+"t": "Chez Suzette",
+"t2": "CRÊPERIE",
+"f": "script",
+"c": "#fff0d8",
+"c2": "#ffd27a",
+"i": "fleur",
+"bk": "awning",
+"bc": "#1e4a2e",
+"pj": "disc",
+"src": "photo:7999720303404146"
+},
+"Lola Bar": {
+"t": "Lola",
+"f": "script",
+"c": "#ff3a6a",
+"c2": "#f4f4ff",
+"i": "cocktail",
+"bk": "none",
+"pj": "disc",
+"fx": "flicker",
+"src": "photo:3863849177164488"
+},
+"LHOTEL": {
+"t": "LHOTEL",
+"f": "roman",
+"c": "#ff9a6a",
+"c2": "#ffd27a",
+"bk": "awning",
+"bc": "#7a3a28",
+"pj": "none",
+"src": "photo:1613648042695055"
+},
+"Cookie Stéfanie": {
+"t": "cookie stéfanie",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "window",
+"i": "heart",
+"c2": "#ff7ab0",
+"src": "photo:1209113347048689"
+},
+"CHEZ MARIE café et lunch": {
+"t": "CHEZ MARIE",
+"t2": "PLATS POUR EMPORTER",
+"f": "sansb",
+"c": "#ff2a3a",
+"bk": "window",
+"i": "cup",
+"c2": "#f4f4ff",
+"fx": "buzz",
+"src": "photo:1209113347048689"
+},
+"Bord'elle Boutique Bar and Eatery": {
+"t": "BORD'ELLE",
+"f": "didone",
+"c": "#ffd27a",
+"c2": "#ffd27a",
+"i": "crown",
+"bk": "window",
+"src": "photo:1104743667987355"
+},
+"Bord'elle Boutique Bar and Eat": {
+"t": "BORD'ELLE",
+"f": "didone",
+"c": "#ffd27a",
+"c2": "#ffd27a",
+"i": "crown",
+"bk": "window",
+"src": "photo:960825189420260"
+},
+"Sesame * Bistro asiatique": {
+"t": "SESAME",
+"f": "sans",
+"c": "#ff3a2a",
+"bk": "awning",
+"bc": "#141414",
+"src": "photo:1035390571718821"
+},
+"Monarque": {
+"t": "MONARQUE",
+"f": "roman",
+"c": "#fff0d8",
+"bk": "none",
+"pj": "none",
+"src": "photo:853414290319420"
+},
+"Structure torréfacteur": {
+"t": "STRUCTURE",
+"f": "thin",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "diamond",
+"bk": "window",
+"src": "photo:1233386958530081"
+},
+"Rosetti": {
+"t": "Rosetti",
+"t2": "boulangerie italienne",
+"f": "dserif",
+"c": "#fff0d8",
+"c2": "#ffb020",
+"i": "sun",
+"bk": "box",
+"bc": "#101010",
+"pj": "blade",
+"src": "photo:488425453593645"
+},
+"Nhâu Bar": {
+"t": "Nhâu Bar",
+"f": "brush",
+"c": "#ff3a3a",
+"bk": "awning",
+"bc": "#5a0a10",
+"fx": "flicker",
+"src": "photo:1089157670080688"
+},
+"Dépanneur du Vieux-Port": {
+"t": "DÉPANNEUR",
+"t2": "DU VIEUX-PORT",
+"f": "sansb",
+"c": "#ff3a3a",
+"bk": "awning",
+"bc": "#5a0a10",
+"fx": "buzz",
+"src": "photo:2515610165472862"
+},
+"Ongles McGill": {
+"t": "ONGLES McGILL",
+"t2": "MANUCURE · PÉDICURE",
+"f": "sansb",
+"c": "#ff3a5a",
+"c2": "#ff3a5a",
+"i": "lips",
+"bk": "window",
+"fx": "buzz",
+"src": "photo:1409089341218286"
+},
+"Loam": {
+"t": "LOAM",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "none",
+"pj": "none",
+"src": "photo:1291105975233339"
+},
+"Depanneur Bonsecour": {
+"t": "DÉPANNEUR",
+"t2": "BIÈRE · LOTO",
+"f": "cond",
+"c": "#ffd23f",
+"bk": "window",
+"fx": "buzz",
+"src": "photo:1075846967273121"
+},
+"Pierre du Calvet": {
+"t": "AUBERGE",
+"t2": "PIERRE DU CALVET",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "wood",
+"bc": "#4a0e10",
+"src": "photo:3248941108570693"
+},
+"Dandy": {
+"t": "Dandy",
+"f": "script",
+"c": "#ff3a3a",
+"bk": "window",
+"src": "photo:1083007609838436"
+},
+"Cosentino": {
+"t": "COSENTINO",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#141414",
+"pj": "none",
+"src": "photo:1022117459712802"
+},
+"Serrupro": {
+"t": "SERRUPRO",
+"f": "slab",
+"c": "#ffb020",
+"c2": "#3ab0ff",
+"i": "key",
+"bk": "box",
+"bc": "#101010",
+"src": "photo:1290202152425072"
+},
+"224 St-Jacques": {
+"t": "224",
+"t2": "ST-JACQUES",
+"f": "sansb",
+"c": "#ff2a3a",
+"bk": "box",
+"bc": "#101010",
+"src": "photo:1723975968162871"
+},
+"3 Amigos": {
+"t": "3 AMIGOS",
+"f": "bungee",
+"c": "#ff7a1a",
+"c2": "#3ad06a",
+"i": "chili",
+"bk": "raceway",
+"src": "photo:576028464872689"
+},
+"Inf sencrl llp": {
+"t": "INF",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "brass",
+"pj": "none",
+"src": "photo:535439412527180"
+},
+"Sushi land old montreal": {
+"t": "ICHI-BAN\nSUSHI",
+"f": "brush",
+"c": "#ff3a2a",
+"c2": "#ffd23f",
+"i": "sushi",
+"bk": "window",
+"src": "photo:900456404921488"
+},
+"Benny & Co.": {
+"t": "BENNY&CO.",
+"f": "cond",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#101010",
+"src": "photo:1803568740049760"
+},
+"Gillespie Gascon CPA Inc.": {
+"t": "Gillespie Gascon CPA",
+"f": "helv",
+"c": "#f4f4ff",
+"bk": "window",
+"pj": "none",
+"src": "photo:518280797685157"
+},
+"Groupe Yvon Michel": {
+"t": "GYM",
+"t2": "GROUPE YVON MICHEL",
+"f": "sansb",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "star",
+"bk": "awning",
+"bc": "#0a1a4a",
+"src": "photo:1096705738757430"
+},
+"Dispensa Épicerie Italienne": {
+"t": "DISPENSA",
+"t2": "CAFÉ · PANINI · ÉPICERIE",
+"f": "sansb",
+"c": "#ff3a2a",
+"bk": "window",
+"src": "photo:1074813743773447"
+},
+"Cima+": {
+"t": "CIMA+",
+"f": "sansb",
+"c": "#f4f4ff",
+"c2": "#3ad06a",
+"bk": "box",
+"bc": "#202428",
+"pj": "none",
+"src": "photo:1304854997587628"
+},
+"Votta": {
+"t": "VOTTA",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "none",
+"pj": "blade",
+"bc": "#3a3836",
+"src": "photo:795074332644934"
+},
+"Mademoiselle Pret A Manger": {
+"t": "Miss Prêt à Manger",
+"t2": "LUNCH · TRAITEUR · ÉPICERIE GOURMET",
+"f": "vibes",
+"c": "#fff0d8",
+"bk": "box",
+"bc": "#16181a",
+"src": "photo:838193871854816"
+},
+"Miss Prêt à Manger": {
+"t": "Miss Prêt à Manger",
+"t2": "LUNCH · TRAITEUR · ÉPICERIE GOURMET",
+"f": "vibes",
+"c": "#fff0d8",
+"bk": "box",
+"bc": "#16181a",
+"src": "photo:561053149762754"
+},
+"Monsieur Restaurant+Bar": {
+"t": "MONSIEUR",
+"f": "roman",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#101010",
+"src": "photo:1596971044223082"
+},
+"MUST": {
+"t": "MUST",
+"f": "cond",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#1a1a1c",
+"src": "photo:7675656482537130"
+},
+"Elena Pizzeria": {
+"t": "Elena",
+"t2": "PIZZA · PANINI · CAFÉ",
+"f": "script",
+"c": "#f4f4ff",
+"c2": "#ff3a3a",
+"i": "cup",
+"bk": "box",
+"bc": "#101010",
+"pj": "disc",
+"src": "photo:1234996457763595"
+},
+"Épicerie la Cité": {
+"t": "Épicerie La Cité",
+"t2": "DÉPANNEUR",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#ff2a3a",
+"i": "cup",
+"bk": "window",
+"fx": "buzz",
+"src": "photo:859970962972438"
+},
+"Hôtel le Dauphin": {
+"t": "HÔTEL LE DAUPHIN",
+"f": "roman",
+"c": "#fff0d8",
+"bk": "none",
+"pj": "disc",
+"src": "photo:861251025785198"
+},
+"Le Centre D'etudes Des Religions Et Croyances De La Chine": {
+"t": "CENTRE D'ÉTUDES",
+"t2": "DES RELIGIONS ET CROYANCES DE LA CHINE",
+"f": "serif",
+"c": "#ffd27a",
+"c2": "#ffd27a",
+"i": "lantern",
+"bk": "box",
+"bc": "#5a0a10",
+"src": "photo:1071815724129676"
+},
+"Café Cléopatre": {
+"t": "Café Cléopâtre",
+"t2": "SPECTACLES CONTINUELS",
+"f": "script",
+"c": "#f4f4ff",
+"c2": "#ffd27a",
+"bk": "frame",
+"fx": "chase",
+"src": "photo:1118336633012502"
+},
+"Deer Garden": {
+"t": "DEER GARDEN",
+"t2": "RESTAURANT",
+"f": "sansb",
+"c": "#f4f4ff",
+"c2": "#ff2a3a",
+"bk": "box",
+"bc": "#2a2c30",
+"src": "photo:519135117674177"
+},
+"Davidson electronique": {
+"t": "pal · ntsc · 110V/220V",
+"f": "sans",
+"c": "#3aff6a",
+"bk": "box",
+"bc": "#0a0e0a",
+"src": "photo:1116428430447521"
+},
+"Menthe et Couscous": {
+"t": "Menthe et\nCouscous",
+"f": "brush",
+"c": "#ff3a3a",
+"bk": "awning",
+"bc": "#6a1a22",
+"src": "photo:593723756411220"
+},
+"Camellia Sinensis": {
+"t": "CAMELLIA SINENSIS",
+"f": "roman",
+"c": "#f4f0e0",
+"bk": "none",
+"pj": "none",
+"src": "photo:1137441297979694"
+},
+"Pause Friperie": {
+"t": "FRIPERIE",
+"f": "cond",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#101014",
+"i": "hanger",
+"pj": "blade",
+"src": "photo:2334093806935982"
+},
+"allô!moncoco": {
+"t": "allô!moncoco",
+"f": "serif",
+"c": "#ffb040",
+"c2": "#f4f4ff",
+"i": "egg",
+"bk": "box",
+"bc": "#16171c",
+"t2": "déjeuner moderne",
+"src": "photo:1073049354112953"
+},
+"Henri Henri": {
+"t": "HENRI - HENRI",
+"t2": "LTÉE",
+"f": "serif",
+"c": "#ffd27a",
+"bk": "box",
+"bc": "#2a2018",
+"src": "photo:1278799329970110"
+},
+"Ô Dépanneur": {
+"t": "Dépanneur",
+"f": "sansb",
+"c": "#f4f4ff",
+"c2": "#ffb020",
+"i": "sun",
+"bk": "box",
+"bc": "#0e0e10",
+"fx": "buzz",
+"src": "photo:563688609487521"
+},
+"Spicebros": {
+"t": "SPICEBROS",
+"f": "sansb",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#0e0e10",
+"src": "photo:563688609487521"
+},
+"Ong Ca Can": {
+"t": "ông cà cần",
+"t2": "Cuisine du Vietnam",
+"f": "brush",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#1e1a18",
+"src": "photo:886338023504297"
+},
+"Pantalons Superieur": {
+"t": "PANTALONS SUPERIEUR",
+"t2": "LES JEANS LEVI'S",
+"f": "cond",
+"c": "#ffd27a",
+"c2": "#f4f4ff",
+"i": "tag",
+"ip": "r",
+"bk": "box",
+"bc": "#0e1e3a",
+"src": "photo:1242246257091830"
+},
+"Restaurant Bast": {
+"t": "RESTAURANT BAST",
+"t2": "SHAWARMA · TACOS · PIZZA · BURGER",
+"f": "sansb",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a10",
+"i": "fork",
+"src": "photo:1919960835165738"
+},
+"Colibri": {
+"t": "COLIBRi",
+"t2": "tattoo & piercing",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#101012",
+"i": "bird",
+"pj": "none",
+"src": "photo:1579723479322189"
+},
+"Soupe Soupe": {
+"t": "SOUPE\nsoupe",
+"f": "sansb",
+"c": "#ff7a1a",
+"bk": "none",
+"pj": "disc",
+"i": "noodle",
+"c2": "#ff7a1a",
+"src": "photo:406965349126948"
+},
+"Resto Cali": {
+"t": "Resto Cali",
+"t2": "Soupe tonkinoise, Grillades & Bánh mì",
+"f": "script",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a10",
+"pj": "blade",
+"src": "photo:1082496119888821"
+},
+"Le Sainte-Élisabeth": {
+"t": "Ste-Élisabeth",
+"f": "frak",
+"c": "#f4f0e0",
+"bk": "none",
+"pj": "blade",
+"fx": "flicker",
+"src": "photo:1816311008899172"
+},
+"Billy K's": {
+"t": "Billy K's",
+"t2": "BURGERS & FRIES",
+"f": "sansb",
+"c": "#ff2a3a",
+"c2": "#ff2a3a",
+"i": "burger",
+"bk": "box",
+"bc": "#0e0e10",
+"pj": "blade",
+"src": "photo:1932969387202121"
+},
+"Dépanneur Boni-Prix": {
+"t": "DÉPANNEUR",
+"t2": "Boni prix",
+"f": "sansb",
+"st": "tube",
+"c": "#ff2a3a",
+"c2": "#ff2a3a",
+"i": "cart",
+"bk": "box",
+"bc": "#1a1a1e",
+"fx": "buzz",
+"src": "photo:437784782277619"
+},
+"Volume": {
+"t": "VOLUME",
+"t2": "ACHAT · VENTE · ÉCHANGE",
+"f": "cond",
+"c": "#f4fff0",
+"c2": "#ff2a3a",
+"bk": "box",
+"bc": "#0e0e10",
+"i": "music",
+"src": "photo:1216090262837612"
+},
+"Wan jian": {
+"t": "WAI JIAN",
+"t2": "萬健藥材行",
+"f": "serif",
+"c": "#ff2a2a",
+"bk": "none",
+"i": "lantern",
+"c2": "#ffd23f",
+"src": "photo:3466920620276732"
+},
+"Keleny Inc.": {
+"t": "KELENY",
+"t2": "INTERPRÉTATION",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#2a3a4a",
+"pj": "none",
+"src": "photo:884417760463540"
+},
+"Polyclinique Centre-Ville ORL ": {
+"t": "Polyclinique Centre-Ville",
+"t2": "ORL",
+"f": "sans",
+"c": "#7ad06a",
+"c2": "#7ad06a",
+"i": "heartbeat",
+"bk": "box",
+"bc": "#1a2a1a",
+"src": "photo:1791340854733763"
+},
+"Dépanneur B&D": {
+"t": "Marché B&D",
+"f": "serif",
+"c": "#f4f0e0",
+"bk": "box",
+"bc": "#141416",
+"i": "cart",
+"fx": "buzz",
+"src": "photo:399890973184689"
+},
+"Celebrities hotel": {
+"t": "CELEBRITIES",
+"f": "didone",
+"c": "#f4f0e0",
+"bk": "box",
+"bc": "#1a1a1c",
+"src": "photo:1207514013693920"
+},
+"Clinique AC": {
+"t": "Clinique AC",
+"t2": "Acupuncture · Massothérapie · Naturopathie",
+"f": "dserif",
+"c": "#f4f4ff",
+"c2": "#3ad06a",
+"bk": "box",
+"bc": "#0a3a24",
+"i": "lotus",
+"src": "photo:1069167714676045"
+},
+"Noodle Factory": {
+"t": "Noodle Factory",
+"t2": "永豐盛",
+"f": "serif",
+"c": "#ffd23f",
+"c2": "#ffd23f",
+"i": "noodle",
+"bk": "box",
+"bc": "#5a0a10",
+"pj": "blade",
+"src": "photo:863304372610976"
+},
+"Jade Tours": {
+"t": "AGENCE DE VOYAGES JADE",
+"t2": "翡翠旅游",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "lantern",
+"bk": "box",
+"bc": "#0a3a1a",
+"pj": "blade",
+"src": "photo:825965859189037"
+},
+"Studio D'art Andong": {
+"t": "STUDIO D'ART ANDONG",
+"t2": "東畫廊",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a14",
+"i": "palette",
+"src": "photo:504323251964749"
+},
+"Kenseng": {
+"t": "Ken Sing",
+"t2": "Herbes de Chine 普健",
+"f": "serifi",
+"c": "#ff3a2a",
+"c2": "#ffd23f",
+"bk": "box",
+"bc": "#1a0e0a",
+"i": "leaf2",
+"src": "photo:3821290621527493"
+},
+"Nouilles de Lan Zhou": {
+"t": "Nouilles de Lanzhou",
+"f": "sansb",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a10",
+"i": "noodle",
+"c2": "#ffd23f",
+"src": "photo:619807504296176"
+},
+"Marché G&D": {
+"t": "MARCHÉ G&D",
+"t2": "家樂福超市",
+"f": "serif",
+"c": "#ff9ab0",
+"bk": "none",
+"i": "cart",
+"pj": "blade",
+"src": "photo:672686995178204"
+},
+"C&C Cosmétiques Coréen": {
+"t": "C&C",
+"t2": "Cosmétiques Coréen",
+"f": "serif",
+"c": "#ff7ab0",
+"c2": "#ff7ab0",
+"bk": "frame",
+"pj": "blade",
+"src": "photo:832505411784948"
+},
+"Le Lotus Bleu": {
+"t": "LOTUS BLEU",
+"f": "serif",
+"c": "#3a8cff",
+"c2": "#ff3a3a",
+"i": "lotus",
+"bk": "box",
+"bc": "#1a1a20",
+"pj": "none",
+"src": "photo:2028116914596856"
+},
+"Nanami Cosmétiques Japonaise": {
+"t": "Nanami",
+"t2": "COSMÉTIQUES JAPONAISE",
+"f": "vibes",
+"c": "#f4f4ff",
+"c2": "#ff9ad0",
+"i": "flower",
+"bk": "box",
+"bc": "#0e0e10",
+"src": "photo:1485304385933932"
+},
+"Twigg Musique": {
+"t": "Twigg",
+"f": "tube",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "music",
+"bk": "awning",
+"bc": "#141a3a",
+"src": "photo:937035231572004"
+},
+"Espace Verre": {
+"t": "ESPACE VERRE",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "none",
+"src": "photo:1265241631575012"
+},
+"Souvenir du Quebec": {
+"t": "Souvenir du Québec",
+"f": "serif",
+"c": "#ffd27a",
+"c2": "#ff2a2a",
+"i": "leaf",
+"bk": "window",
+"pj": "blade",
+"src": "photo:1297957751562194"
+},
+"Bar a Beurre": {
+"t": "bar à beurre",
+"t2": "pâtisserie café ...",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "window",
+"i": "croissant",
+"c2": "#ffd27a",
+"src": "photo:551968344249254"
+},
+"Salumi Vino": {
+"t": "SALUMI\nVINO",
+"t2": "RISTORANTE · BAR À VIN",
+"f": "roman",
+"c": "#f4f4ff",
+"c2": "#ff3a3a",
+"i": "wine",
+"bk": "box",
+"bc": "#141416",
+"pj": "none",
+"src": "photo:531043929790996"
+},
+"Griffin Style": {
+"t": "GRIFF IN STYLE",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#ff2a2a",
+"bk": "box",
+"bc": "#141416",
+"i": "scissors",
+"pj": "blade",
+"src": "photo:1059232658705056"
+},
+"Allons Vert": {
+"t": "allons vert",
+"t2": "magasin santé",
+"f": "quick",
+"c": "#f4f4ff",
+"c2": "#3ad06a",
+"i": "leaf2",
+"bk": "box",
+"bc": "#141416",
+"pj": "blade",
+"src": "photo:594210707056066"
+},
+"Trek": {
+"t": "TREK",
+"t2": "VÉLOS · SERVICE · ÉQUIPEMENTS",
+"f": "black",
+"c": "#f4f4ff",
+"c2": "#ff3a2a",
+"i": "bike",
+"bk": "box",
+"bc": "#121214",
+"pj": "blade",
+"src": "photo:2250547938734810"
+},
+"Animalerie Pableen": {
+"t": "PABLEEN",
+"f": "roman",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "paw",
+"bk": "box",
+"bc": "#141416",
+"src": "photo:1188052475635321"
+},
+"Le Central West Shefford": {
+"t": "LE CENTRAL",
+"f": "slab",
+"c": "#ff5a2a",
+"bk": "none",
+"pj": "none",
+"src": "photo:1064841592025742"
+},
+"Avant-Scène": {
+"t": "avantscene",
+"f": "quick",
+"c": "#f4f4ff",
+"bk": "none",
+"pj": "none",
+"src": "photo:2022887718141352"
+},
+"Steak Frites": {
+"t": "steak frites",
+"f": "serif",
+"c": "#f4f0e0",
+"bk": "awning",
+"bc": "#1e1a18",
+"i": "fork",
+"c2": "#ffd27a",
+"src": "photo:760487496321791"
+},
+"Vieux-Port Steakhouse": {
+"t": "VIEUX-PORT",
+"t2": "STEAKHOUSE",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "awning",
+"bc": "#4a0a10",
+"i": "fork",
+"c2": "#ffd27a",
+"src": "photo:1173229063994896"
+},
+"Sandwicherie Sue": {
+"t": "Sandwicherie & Épicerie asiatique",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "window",
+"src": "photo:732834285809803"
+},
+"India Rosa": {
+"t": "India Rosa",
+"f": "script",
+"c": "#f4f4ff",
+"c2": "#ff7ab0",
+"i": "lotus",
+"bk": "box",
+"bc": "#121214",
+"pj": "disc",
+"src": "photo:3954731641411168"
+},
+"Salon Le Tube": {
+"t": "le tube",
+"f": "round",
+"c": "#f4f4ff",
+"c2": "#ff2a2a",
+"bk": "none",
+"pj": "disc",
+"src": "photo:565777939296933"
+},
+"Umami": {
+"t": "umami",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "window",
+"pj": "none",
+"src": "photo:8472672009484522"
+},
+"Avril": {
+"t": "avril",
+"t2": "supermarché santé",
+"f": "quick",
+"c": "#f4f4ff",
+"c2": "#d8e02a",
+"i": "leaf2",
+"bk": "window",
+"src": "photo:1044075374481531"
+},
+"Café Léo": {
+"t": "café léo",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "window",
+"i": "cup",
+"c2": "#f4f4ff",
+"src": "photo:527843250094031"
+},
+"Ugo Pizzeria": {
+"t": "U",
+"t2": "UGO PIZZERIA",
+"f": "black",
+"c": "#ff2a2a",
+"bk": "none",
+"i": "pizza",
+"c2": "#ff2a2a",
+"pj": "blade",
+"sz": 1.3,
+"src": "photo:1070022021568151"
+},
+"Mademoiselle Earth": {
+"t": "Mlle Earth",
+"t2": "Boutique & Galerie",
+"f": "serifi",
+"c": "#ffd27a",
+"bk": "box",
+"bc": "#141416",
+"i": "flower",
+"c2": "#ffd27a",
+"src": "photo:517704344437075"
+},
+"PETERwHART Gallery": {
+"t": "PETER W. HART",
+"t2": "畫廊",
+"f": "roman",
+"c": "#f4f4ff",
+"c2": "#fff0d8",
+"bk": "window",
+"i": "frame",
+"src": "photo:1209705456998486"
+},
+"Galerie Peter W. Hart": {
+"t": "PETER W. HART",
+"t2": "GALERIE",
+"f": "roman",
+"c": "#f4f4ff",
+"c2": "#fff0d8",
+"bk": "frame",
+"i": "frame",
+"pj": "blade",
+"src": "photo:448776624419824"
+},
+"La Guilde Graphique": {
+"t": "LA GUILDE GRAPHIQUE",
+"t2": "GRAVURES ORIGINALES",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "window",
+"i": "frame",
+"c2": "#ffd27a",
+"src": "photo:1388066028833710"
+},
+"La Maison du Patriote": {
+"t": "La Maison du Patriote",
+"f": "serif",
+"c": "#f4f4ff",
+"c2": "#3a8cff",
+"i": "fleur",
+"bk": "window",
+"pj": "blade",
+"src": "photo:2944381585701510"
+},
+"Crêperie Saint-Paul": {
+"t": "Crêperie\nSaint-Paul",
+"f": "serifi",
+"c": "#ffd27a",
+"bk": "none",
+"pj": "disc",
+"i": "egg",
+"c2": "#ffd27a",
+"src": "photo:1592539881617310"
+},
+"ADM": {
+"t": "ADM",
+"f": "black",
+"c": "#5a7aff",
+"bk": "none",
+"pj": "none",
+"sz": 1.3,
+"src": "photo:1736547620309059"
+},
+"Hôtel Saint-Laurent Montréal": {
+"t": "SAINT-LAURENT",
+"t2": "HÔTEL · MONTRÉAL",
+"f": "deco",
+"c": "#ffd27a",
+"bk": "box",
+"bc": "#141416",
+"pj": "none",
+"src": "photo:1255312152383151"
+},
+"Hôtel Faubourg Montréal": {
+"t": "HÔTEL\nFAUBOURG",
+"t2": "MONTRÉAL",
+"f": "thin",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"bk": "frame",
+"bc": "#101012",
+"src": "photo:1307927247246191"
+},
+"Dépanneur Berri": {
+"t": "Dépanneur\nBERRI",
+"f": "serif",
+"c": "#3a8cff",
+"bk": "box",
+"bc": "#14161e",
+"fx": "buzz",
+"src": "photo:499168536448476"
+},
+"Bistro-Brasserie Les Soeurs Grises": {
+"t": "Les Sœurs Grises",
+"t2": "BISTRO-BRASSERIE",
+"f": "serif",
+"c": "#fff0d8",
+"c2": "#f4f4ff",
+"i": "bell",
+"bk": "none",
+"pj": "disc",
+"src": "photo:1411070156666767"
+},
+"Bistro-Brasserie Les Soeurs Gr": {
+"t": "Sœurs Grises",
+"f": "serif",
+"c": "#fff0d8",
+"c2": "#f4f4ff",
+"i": "bell",
+"bk": "none",
+"pj": "disc",
+"src": "photo:1380332700213747"
+},
+"Tv5 Quebec Canada": {
+"t": "TV5",
+"f": "black",
+"c": "#f4f4ff",
+"bk": "none",
+"pj": "none",
+"src": "photo:527854353193410"
+},
+"Mito Sushi": {
+"t": "MITO",
+"t2": "SUSHIS",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#ff3a3a",
+"i": "sushi",
+"bk": "window",
+"src": "photo:1600245877573317"
+},
+"Pizza Welly's": {
+"t": "Pizza Welly's",
+"f": "script",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"bk": "none",
+"i": "pizza",
+"pj": "disc",
+"src": "photo:1225632312099937"
+},
+"Solmar": {
+"t": "Solmar",
+"f": "serif",
+"c": "#ffd27a",
+"c2": "#ffd27a",
+"bk": "box",
+"bc": "#1a1612",
+"i": "lantern",
+"pj": "disc",
+"src": "photo:1067847144845253"
+},
+"Xavier Artisan": {
+"t": "XA",
+"f": "black",
+"c": "#f4f4ff",
+"bk": "window",
+"pj": "none",
+"src": "photo:1690333285156394"
+},
+"UpCuts": {
+"t": "UPCUTS",
+"t2": "BARBERSHOP",
+"f": "sansb",
+"c": "#f4f4ff",
+"c2": "#ffd27a",
+"bk": "box",
+"bc": "#101012",
+"i": "scissors",
+"pj": "none",
+"src": "photo:794587392700966"
+},
+"Khao San": {
+"t": "khao san",
+"f": "script",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#0a1a5a",
+"pj": "none",
+"src": "photo:421374910887402"
+},
+"Arriba Burrito": {
+"t": "ARRIBA BURRITO",
+"t2": "RESTAURANT MEXICAIN",
+"f": "bungee",
+"c": "#ff3a6a",
+"c2": "#ffd23f",
+"bk": "box",
+"bc": "#101010",
+"i": "chili",
+"pj": "blade",
+"src": "photo:928938652338676"
+},
+"Cinesite studio": {
+"t": "CINESITE",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "none",
+"pj": "none",
+"src": "photo:1318234872495865"
+},
+"Yoyo Yogurt Glace&Boba tea": {
+"t": "yoyo",
+"f": "script",
+"c": "#ff5a9a",
+"bk": "window",
+"i": "cone",
+"pj": "none",
+"src": "photo:1142247786897161"
+},
+"Restaurant Jacques-Cartier": {
+"t": "Le Jacques-Cartier",
+"f": "script",
+"c": "#f4f4ff",
+"bk": "awning",
+"bc": "#0e3a22",
+"pj": "none",
+"src": "photo:529920959383204"
+},
+"La Maison VIP": {
+"t": "La Maison VIP",
+"f": "serif",
+"c": "#ff2a2a",
+"c2": "#ffd27a",
+"bk": "box",
+"bc": "#5a0a10",
+"i": "lantern",
+"src": "photo:977921077477858"
+},
+"Restaurant Vip": {
+"t": "VIP",
+"t2": "RESTAURANT",
+"f": "roman",
+"c": "#ffd27a",
+"c2": "#ff2a2a",
+"bk": "box",
+"bc": "#5a0a10",
+"i": "lantern",
+"ip": "r",
+"src": "photo:1062073731788406"
+},
+"Atelier Mixologie": {
+"t": "Atelier Mixologie",
+"f": "cond",
+"c": "#ff2a3a",
+"bk": "window",
+"pj": "blade",
+"fx": "flicker",
+"src": "photo:1267230097928896"
+},
+"Dépanneur Manhattan": {
+"t": "DÉPANNEUR",
+"f": "cond",
+"c": "#ffb040",
+"c2": "#ff2a2a",
+"bk": "window",
+"pj": "none",
+"fx": "buzz",
+"src": "photo:2842507289234291"
+},
+"Chia": {
+"t": "CHIA",
+"f": "sans",
+"c": "#f4f4ff",
+"bk": "window",
+"pj": "none",
+"src": "photo:1105211351130006"
+},
+"Restaurant Sauvage": {
+"t": "Sauvage",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "none",
+"bc": "#16171c",
+"pj": "blade",
+"src": "photo:1051573339767581"
+},
+"KRB Avocats": {
+"t": "KRB",
+"t2": "AVOCATS",
+"f": "roman",
+"c": "#f4e2b0",
+"bk": "none",
+"pj": "none",
+"src": "photo:909098767801262"
+},
+"Prévost notaires inc.": {
+"t": "Prévost",
+"t2": "NOTAIRES",
+"f": "roman",
+"c": "#ffd27a",
+"bk": "brass",
+"pj": "none",
+"src": "photo:1613648042695055"
+},
+"Averna Technologies Inc": {
+"t": "Averna",
+"f": "sans",
+"c": "#f4f4ff",
+"c2": "#f4f4ff",
+"i": "arrow",
+"bk": "none",
+"pj": "none",
+"src": "photo:1143086500777347"
+},
+"Shab": {
+"t": "SHAB",
+"f": "black",
+"c": "#ff2a3a",
+"bk": "window",
+"pj": "blade",
+"bc": "#141418",
+"src": "photo:863346715974753"
+},
+"Tiradito": {
+"t": "TIRA\nDITO",
+"f": "sansb",
+"c": "#f4f4ff",
+"bk": "none",
+"pj": "blade",
+"bc": "#101014",
+"src": "photo:4138224363099700"
+},
+"La boite à son Le Libraire Fra": {
+"t": "LE\nLIBRAIRE",
+"t2": "Français",
+"f": "roman",
+"c": "#f4f4ff",
+"bk": "window",
+"pj": "none",
+"i": "book",
+"c2": "#ffd27a",
+"src": "photo:1015556936921912"
+},
+"Restaurant Basta": {
+"t": "BASTA",
+"t2": "TACOS · PIZZA · BURGER",
+"f": "black",
+"c": "#f4f4ff",
+"c2": "#ffd27a",
+"bk": "box",
+"bc": "#5a0a10",
+"i": "pizza",
+"pj": "none",
+"src": "photo:2301407476901723"
+},
+"Auberge 259": {
+"t": "259",
+"t2": "AUBERGE",
+"f": "sansb",
+"c": "#ff3a2a",
+"c2": "#f4f4ff",
+"bk": "box",
+"bc": "#5a0a10",
+"pj": "none",
+"src": "photo:864028569239157"
+},
+"Digital World": {
+"t": "Digital World",
+"t2": "II",
+"f": "serif",
+"c": "#7ae8ff",
+"c2": "#3aff7a",
+"bk": "box",
+"bc": "#0a1a30",
+"pj": "none",
+"src": "photo:881866073761726"
+},
+"蘭州拉麵": {
+"t": "蘭州拉麵",
+"t2": "Nouilles de Lanzhou",
+"f": "sansb",
+"c": "#f4f4ff",
+"c2": "#ffd27a",
+"bk": "box",
+"bc": "#5a0a10",
+"i": "noodle",
+"pj": "none",
+"src": "photo:24469930462627346"
+},
+"Boutique 1112 St. Laurent": {
+"t": "1112",
+"t2": "VÊTEMENTS · ACCESSOIRES · SACS",
+"f": "sansb",
+"c": "#ff3a3a",
+"c2": "#f4f4ff",
+"bk": "frame",
+"i": "hanger",
+"pj": "none",
+"src": "photo:520424887516769"
+},
+"Massage Santé": {
+"t": "MASSAGE",
+"f": "sansb",
+"c": "#3ad06a",
+"c2": "#3ad06a",
+"bk": "none",
+"i": "lotus",
+"pj": "blade",
+"src": "photo:1946362646129557"
+},
+"Ozen": {
+"t": "OZEN",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#101012",
+"pj": "none",
+"src": "photo:719275514016632"
+},
+"Hôtel Griffintown": {
+"t": "HÔTEL",
+"t2": "GRIFFINTOWN",
+"f": "thin",
+"c": "#f4f4ff",
+"bk": "none",
+"pj": "blade",
+"src": "photo:792644409780016"
+},
+"The Ten Spot": {
+"t": "THE\nTEN SPOT",
+"f": "sansb",
+"c": "#f4f4ff",
+"bk": "box",
+"bc": "#2a1a10",
+"pj": "blade",
+"src": "photo:1318540582855019"
+},
+"Design Zola": {
+"t": "Zola",
+"f": "serif",
+"c": "#fff0d8",
+"c2": "#ffd27a",
+"bk": "frame",
+"i": "sprig",
+"pj": "none",
+"src": "photo:1065928364973262"
+},
+"Chez Psycho": {
+"t": "Chez Psycho",
+"t2": "Espresso",
+"f": "serifi",
+"c": "#ff3a2a",
+"c2": "#f4f4ff",
+"bk": "none",
+"bc": "#101010",
+"i": "cup",
+"pj": "blade",
+"src": "photo:1078964703843770"
+},
+"Mon Shack au Québec": {
+"t": "Mon Shack",
+"t2": "au Québec",
+"f": "rye",
+"c": "#ff3a2a",
+"c2": "#ffd27a",
+"bk": "none",
+"i": "shield",
+"pj": "disc",
+"src": "photo:3622513014633062"
+},
+"Biblio-libre@Maison du père - ": {
+"t": "Maison du Père",
+"f": "serif",
+"c": "#f4f4ff",
+"bk": "none",
+"pj": "none",
+"src": "photo:871579251775151"
+},
+"Montreal Nightlife": {
+"skip": "stairs, no sign"
+},
+"Wonder Holidays": {
+"skip": "glass atrium, no sign"
+},
+"Terra Verde": {
+"skip": "blank concrete front"
+},
+"LeBlanc Marie-José": {
+"skip": "no sign"
+},
+"Maison de l'architecture du Québec - MAQ": {
+"skip": "traffic signs only"
+},
+"Le Fourquet Fourchette": {
+"skip": "museum posters, no sign"
+},
+"Coop ÉTS": {
+"skip": "no sign"
+},
+"Le 100 Génies": {
+"skip": "dark glass"
+},
+"Coton de Soi": {
+"skip": "no sign"
+},
+"Autodesk": {
+"skip": "blank wall"
+},
+"La Piscine": {
+"skip": "blank wall"
+},
+"Cirque Eloize": {
+"skip": "dark arch, no sign"
+},
+"Object Research Systems (ORS I": {
+"skip": "doors, no sign"
+},
+"Hydro-Québec": {
+"skip": "no sign visible"
+},
+"Thali d’Or": {
+"skip": "no sign"
+},
+"Scena": {
+"skip": "scaffold, no sign"
+},
+"La Cabane": {
+"skip": "shows Bateau-Mouche kiosk"
+},
+"Restaurant Cube": {
+"skip": "tiny plaque"
+},
+"Accueil Bonneau Inc": {
+"skip": "tiny plaque"
+},
+"Accueil Bonneau": {
+"skip": "blurry"
+},
+"Le St Mathieu Hotel": {
+"skip": "no sign"
+},
+"Biblio-libre@accueil Bonneau": {
+"skip": "no sign"
+},
+"Le Palais De Marrakech": {
+"skip": "shows Galerie Boa"
+},
+"Souvenir du Québec": {
+"skip": "no sign"
+},
+"Imperial Tattoo": {
+"skip": "barber pole only, no sign"
+},
+"Délices & Rhums": {
+"skip": "shows Yumi Burger"
+},
+"Hamada": {
+"skip": "shows Yumi Burger"
+},
+"Le Cabaret du Roy": {
+"skip": "dark, behind tree"
+},
+"Pub BreWskey Taproom": {
+"skip": "too dark"
+},
+"Café Des Arts": {
+"skip": "tiny plaque"
+},
+"La Cave à Manger": {
+"skip": "umbrellas cover it"
+},
+"Nature and Discovery": {
+"skip": "no sign"
+},
+"Bijou Bijoux Montréal": {
+"skip": "no sign"
+},
+"MTL DECOR": {
+"skip": "doors only"
+},
+"Expo World Press Photo Montréal": {
+"skip": "doors only"
+},
+"Slice + Soda": {
+"skip": "shows souvenir shop"
+},
+"L'Usine de Spaghetti du Vieux-": {
+"skip": "shows Nelson"
+},
+"L'Usine de Spaghetti du Vieux-Montréal": {
+"skip": "no legible sign"
+},
+"L'Autre Version": {
+"skip": "shows another restaurant"
+},
+"Restaurant Modena": {
+"skip": "truck in front"
+},
+"Pros Renovation": {
+"skip": "no sign"
+},
+"Sexy Sausage": {
+"skip": "no sign"
+},
+"Hotel Rasco": {
+"skip": "no sign"
+},
+"Véranda": {
+"skip": "tree, no sign"
+},
+"Le Dépanneur": {
+"skip": "shows Le Quartier"
+},
+"Centre De La Petite Enfance Le Petit": {
+"skip": "no sign"
+},
+"Édifice Chaussegros-de-Léry": {
+"skip": "no sign"
+},
+"Maison des Marins": {
+"skip": "display windows only"
+},
+"Montreal Museum of Archaeology and History": {
+"skip": "tiny plaque"
+},
+"Station de pompage Youville": {
+"skip": "no sign"
+},
+"Bistro L'Arrivage": {
+"skip": "blank wall"
+},
+"JAF Prêt à Porter": {
+"skip": "car in front"
+},
+"Sabrosa": {
+"skip": "no sign"
+},
+"Downtown Montreal City !!": {
+"skip": "no sign"
+},
+"La Marée": {
+"skip": "no sign"
+},
+"Boutique de souvenirs": {
+"skip": "plain black awnings"
+},
+"Fraternité QLL - Queue Leu-Leu": {
+"skip": "no sign"
+},
+"Boutique Nanak": {
+"skip": "shows Nanuk"
+},
+"Comptoir 400": {
+"skip": "tiny plaque"
+},
+"Moozoo": {
+"skip": "shows Clawklaws"
+},
+"Posuba": {
+"skip": "shows Pangea"
+},
+"Géa Café": {
+"skip": "no own sign"
+},
+"Caspar": {
+"skip": "umbrella, no sign"
+},
+"Taverne Gaspar": {
+"skip": "no legible sign"
+},
+"Artisans du Meuble Quebecois": {
+"skip": "umbrellas, no sign"
+},
+"2Pierrots": {
+"skip": "umbrellas, no sign"
+},
+"La Crémière": {
+"skip": "no legible sign"
+},
+"Crêperie St-Paul": {
+"skip": "shows another restaurant"
+},
+"Pinacle Wagyu": {
+"skip": "shows Montreal Poutine"
+},
+"Al Pizzetta": {
+"skip": "terrace, no sign"
+},
+"Chat-colate": {
+"skip": "shows Chez Catherine"
+},
+"Cibo & Vino": {
+"skip": "umbrellas cover it"
+},
+"Le 21": {
+"skip": "no sign"
+},
+"Fanabox": {
+"skip": "shows Ferrari posters only"
+},
+"Wachiya": {
+"skip": "plain awnings, no sign"
+},
+"Galerie D'Art Ambiance": {
+"skip": "no sign"
+},
+"Mezcla": {
+"skip": "shows Capisco"
+},
+"Brasserie 701": {
+"skip": "tiny logo only"
+},
+"Rosewood": {
+"skip": "shows the hotel spa"
+},
+"Bol de vie": {
+"skip": "no own sign"
+},
+"Marche Saint Laurent": {
+"skip": "no legible sign"
+},
+"Restaurant les Continents": {
+"skip": "blurry close-up"
+},
+"Sarah B. Bar Absinthe": {
+"skip": "shows InterContinental canopy"
+},
+"Sogelco International Inc": {
+"skip": "metro sign only"
+},
+"Quattro Piatti": {
+"skip": "metro sign only"
+},
+"Ongles Square Victoria": {
+"skip": "shows Centre de commerce mondial"
+},
+"Green Traiteur & Café Centre du Commerce Mondial": {
+"skip": "no sign"
+},
+"Angelika Pharmacy": {
+"skip": "no sign"
+},
+"Bijouterie Alexandre et Fils": {
+"skip": "shows another shop's sign"
+},
+"Coiffure Arcadi": {
+"skip": "shows another shop's sign"
+},
+"Safework Inc": {
+"skip": "plaque only"
+},
+"Grillades Torino Commerce Mondial": {
+"skip": "no sign"
+},
+"Pascal Tomates Italiennes": {
+"skip": "boarded up"
+},
+"Les Turbulents": {
+"skip": "blurry"
+},
+"Café SAT": {
+"skip": "truck"
+},
+"SAT FoodLab": {
+"skip": "too dark"
+},
+"MUTEK": {
+"skip": "dark, SAT logo only"
+},
+"Buvette SAT": {
+"skip": "too dark"
+},
+"Pavillon - Restaurant": {
+"skip": "too dark"
+},
+"Permanent Representation of Tü": {
+"skip": "blank wall"
+},
+"Sdsa": {
+"skip": "trees"
+},
+"Living Room": {
+"skip": "posters only"
+},
+"Careit Canada DCR SENC": {
+"skip": "trees"
+},
+"Centre Commercial Rivière-du-loup": {
+"skip": "trees"
+},
+"Mini Marché Bonaventure": {
+"skip": "no legible sign"
+},
+"Le Local": {
+"skip": "no sign"
+},
+"Oqam": {
+"skip": "no sign"
+},
+"Unique Stays": {
+"skip": "shows Hotel Le Relais Lyonnais"
+},
+"Touch": {
+"skip": "van in front"
+},
+"NumberTeashop": {
+"skip": "no sign"
+},
+"Tong Seng": {
+"skip": "shows Centre bancaire"
+},
+"Cadence Café": {
+"skip": "shows Mike Service"
+},
+"Sinomono": {
+"skip": "no legible sign"
+},
+"Chez Chine": {
+"skip": "no sign"
+},
+"Wing Noodles Ltd. | Nouilles Wing Ltée.": {
+"skip": "blank wall"
+},
+"Wing's Noodles": {
+"skip": "blank wall"
+},
+"Avril Supermarché Santé": {
+"skip": "blurry"
+},
+"Boulangerie Ange": {
+"skip": "shows Humaniti sign"
+},
+"Hiba Bar": {
+"skip": "rental banner only"
+},
+"Restaurant h3": {
+"skip": "no sign"
+},
+"Humaniti Hotel Montreal": {
+"skip": "no sign"
+},
+"CPE Le petit palais": {
+"skip": "blurred, no sign"
+},
+"Comission scolaire de Montréal": {
+"skip": "boarded front, posters"
+},
+"Café Bloc": {
+"skip": "van in the way"
+},
+"Art Actuel 2-22": {
+"skip": "glass front, no sign seen"
+},
+"Artexte": {
+"skip": "glass front, no sign seen"
+},
+"Billeterie La Vitrine": {
+"skip": "no sign seen"
+},
+"Emmanuelle Lounge": {
+"skip": "glass front, no sign"
+},
+"Mosa Massage": {
+"skip": "shows another massage sign"
+},
+"Arahova Souvlaki": {
+"skip": "van in the way"
+},
+"Café Veritas": {
+"skip": "no legible sign"
+},
+"Valois avocate": {
+"skip": "blank front"
+},
+"Acces Canada G. & G. Inc.": {
+"skip": "cyclist in the way"
+},
+"Mendax Microsystems": {
+"skip": "cyclist in the way"
+},
+"Grab & Go Plus (Formerly Metro Cellular)": {
+"skip": "blank front"
+},
+"Misu": {
+"skip": "no sign seen"
+},
+"Ste-Anne-de-Bellevue": {
+"skip": "tree in the way, no sign"
+},
+"Sandalwood Management Canada Ulc": {
+"skip": "office door, no sign"
+},
+"Estrella Restaurant": {
+"skip": "shows Couche-Tard"
+},
+"Z Tapas Lounge": {
+"skip": "shows Couche-Tard"
+},
+"Dr. K Drinks": {
+"skip": "shows Couche-Tard"
+},
+"Studio Hydro-Québec": {
+"skip": "blank wall"
+},
+"Marche Vieux Montreal": {
+"skip": "tree, no sign"
+},
+"Maison Vieux-Montréal": {
+"skip": "no legible sign"
+},
+"Paparmane": {
+"skip": "blank hanging board"
+},
+"Elbc": {
+"skip": "iron gate only"
+},
+"Hectare Café": {
+"skip": "stone wall only"
+},
+"Pilote": {
+"skip": "no sign"
+},
+"Restaurant des Gouverneurs": {
+"skip": "shows Trattoria Gio"
+},
+"Harlow": {
+"skip": "shows Mr. Puffs"
+},
+"Le Muscadin": {
+"skip": "van in the way"
+},
+"Küto - Comptoir à tartares": {
+"skip": "shows KaleMart24 hoarding"
+},
+"Hôtel ALT Montréal/Griffintown": {
+"skip": "dark, no sign"
+},
+"Nettoyeur Chatel": {
+"skip": "shows Structube and Palma"
+},
+"idéemarque": {
+"skip": "dark, no sign"
+},
+"Matelas Bonheur": {
+"skip": "no sign"
+},
+"Pizzeria Moretti": {
+"skip": "dark, no sign"
+},
+"Centre dentaire Griffin": {
+"skip": "no legible sign"
+},
+"Maison de la Course": {
+"skip": "shows Blunt Coiffure"
+},
+"Commerce Ming Wah Hong Inc": {
+"skip": "mural, no sign"
+},
+"Bar Leonor": {
+"skip": "dark, no sign"
+},
+"Le Mal Nécessaire": {
+"skip": "dark, shows the grocer's sign"
+},
+"La Capitale Tacos": {
+"skip": "shows a Hunan restaurant's sign"
+},
+"Commerce A Plus Inc": {
+"skip": "no sign"
+},
+"川湘情Restaurant Chuan Xiang Qing": {
+"skip": "shows Chung Chun and Chicken Plus"
+},
+"K Souvenir": {
+"skip": "shows Zhang Liang"
+},
+"Chez Bong": {
+"skip": "shows Délicieux and Qing Hua"
+},
+"Nice & Mode": {
+"skip": "blank board"
+},
+"Restaurant Tong Por": {
+"skip": "no sign seen"
+},
+"NWHR": {
+"skip": "shows La Toxica"
+},
+"Macao": {
+"skip": "shows La Toxica"
+},
+"Phố Saigon Việt-Nam": {
+"skip": "no sign seen"
+},
+"Boutique New Era": {
+"skip": "no sign seen"
+},
+"Mes Favoris": {
+"skip": "no sign seen"
+},
+"Tam Tams": {
+"skip": "shows Banh Mi Hoàng Oang and Poincaré"
+},
+"J Lounge": {
+"skip": "shows A Lam Kee and Hui Tack Wing"
+},
+"Barrio Chino": {
+"skip": "shows a Hunan restaurant's sign"
+},
+"Quoc Te": {
+"skip": "shows Coco"
+},
+"Machiya Ramen": {
+"skip": "shows Sugar Marmalade"
+},
+"Vacance de Festival Universel": {
+"skip": "shows Sugar Marmalade"
+},
+"Hl33": {
+"skip": "blank board"
+},
+"Fruits de mer Prosperity": {
+"skip": "shows Little Sheep"
+},
+"JC Spa": {
+"skip": "shows a tea shop and Sammi"
+},
+"My Chin": {
+"skip": "shows Sammi & Soupe Dumpling"
+},
+"Dagu Rice Noodles": {
+"skip": "shows Restaurant Ethan"
+},
+"Mon Shing": {
+"skip": "shows Restaurant Cuisine Cantonaise"
+},
+"Restaurant la belle épicée": {
+"skip": "shows M. Poffle (M. Poisson)"
+},
+"Boutique Angkor": {
+"skip": "shows L2 Lounge and Bubble Tea"
+},
+"Spa Eminence": {
+"skip": "shows Centre du Cadeau Oriental"
+},
+"Me Thanh Tuyen Nguyen": {
+"skip": "shows Boutique 101"
+},
+"Enfu Bookstore": {
+"skip": "traffic, blank wall"
+},
+"Dobe & Andy": {
+"skip": "van in the way"
+},
+"Shang Long Coiffure": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Sa Sa Salon": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Esthetique La Chance": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Restaurant Chinatown Kim Fung": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Image TOUCH by Benny": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Il Pranzetto": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Hui & Cheng Herbes de Chine": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Sir George-Étienne Cartier NHS": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Le Petit Dep - Café & Buvette": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"MishMâche": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Oncle Lee Kăo": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Ikanos": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Mimi & August": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Ongles LyLy Studio Nails & Spa Old Port Montreal": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Graziella": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Restaurant Speakeasy": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"YOOZ Technologies": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Cafécito": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Monopole": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"CACTUS Montréal": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Optique Village": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Ô dépanneur": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Mirego": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Chom Chom": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Mano Cornuto": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Kava": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Hà": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Marie-Sophie Dion": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Suite 105 par Glam": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"Divine et Sybèle": {
+"skip": "no sign seen (dark, trees or traffic)"
+},
+"N J Douek & Sons Inc": {
+"skip": "shows Holder"
+},
+"Boutique Resold": {
+"skip": "shows Holder"
+},
+"McGill St Laurent": {
+"skip": "shows Holder"
+},
+"Eudermia": {
+"skip": "shows Holder"
+},
+"Cone": {
+"skip": "shows Holder"
+},
+"Le 409 brasserie indienne": {
+"skip": "shows Holder"
+},
+"Mémo": {
+"skip": "corner, no sign visible"
+},
+"N O S Architectes Inc.": {
+"skip": "no sign"
+},
+"SKN MD": {
+"skip": "trees, no sign"
+},
+"Association Professionnelle Des Cadres De Premier Niveau D'hydro Québec": {
+"skip": "no sign"
+},
+"Beauregard Avocats S.e.n.c.r.l.": {
+"skip": "no sign"
+},
+"Reset": {
+"skip": "night photo, no sign"
+},
+"Prisma construction": {
+"skip": "night photo, no sign"
+},
+"Boutique Salmo Nature": {
+"skip": "night photo, no sign"
+},
+"La fondation Daniel Langlois": {
+"skip": "blank stone wall"
+},
+"Pinklablonde Club": {
+"skip": "no sign visible"
+},
+"L’Atelier d’Argentine": {
+"skip": "no sign visible"
+},
+"Societe Du Vieux Port De Montreal Inc.": {
+"skip": "no sign"
+},
+"Pizzaiolle": {
+"skip": "shows Pub Jelly"
+},
+"Romies": {
+"skip": "office lobby, no sign"
+},
+"Vallier": {
+"skip": "truck in front"
+},
+"ARTISANS café": {
+"skip": "only a tiny hanging plaque"
+},
+"Groupe Hypothecaire Orbis Inc.": {
+"skip": "no sign"
+},
+"D.d.art": {
+"skip": "no sign"
+},
+"NUBRA Canada": {
+"skip": "no sign"
+},
+"Uville Hotel Montreal": {
+"skip": "no sign"
+},
+"Tokyo Sushi Bar": {
+"skip": "back wall with bins"
+},
+"Soute-Moutons": {
+"skip": "garage door"
+},
+"Mogli": {
+"skip": "shows Galerie Angelina"
+},
+"Benedetta Garden": {
+"skip": "no sign"
+},
+"Snowaii": {
+"skip": "no sign"
+},
+"Aviron": {
+"skip": "shows an épicerie (window lettering)"
+},
+"Galerie Matthew Namour": {
+"skip": "dark, trees"
+},
+"Bureaux d'avocats": {
+"skip": "dark, no sign"
+},
+"Habitation du Vieux Montreal": {
+"skip": "dark, no sign"
+},
+"BeLocum - Remplacement sur demande": {
+"skip": "shows Bonaldo"
+},
+"Le nomade": {
+"skip": "van in front"
+},
+"Wilson & Lafleur": {
+"skip": "no sign"
+},
+"Le Grotto Speakeasy": {
+"skip": "red frames, no sign"
+},
+"Le Studio Milan Pole Dance": {
+"skip": "no sign"
+},
+"D'Truth": {
+"skip": "shrubs, no sign"
+},
+"Vacance Dragon": {
+"skip": "no sign visible"
+},
+"Lapop": {
+"skip": "shows Thermaline Tattoo"
+},
+"Cocktail Bar Inventions": {
+"skip": "no sign"
+},
+"Stelvio Inc": {
+"skip": "no sign"
+},
+"Café L'express Matin": {
+"skip": "truck in front"
+},
+"Le Cès": {
+"skip": "no sign"
+},
+"Bubble Tea Shop": {
+"skip": "no sign"
+},
+"Sonder Penny Lane": {
+"skip": "no sign"
+},
+"Stellina": {
+"skip": "no sign"
+},
+"Francesco's Discoteca": {
+"skip": "blank wall"
+},
+"Barami Furniture": {
+"skip": "blank wall"
+},
+"Clinique Dentaire du Vieux-Montreal": {
+"skip": "shows a café's window lettering"
+},
+"Clinique Dentaire du Vieux-Mon": {
+"skip": "shows a café's window lettering"
+},
+"Espace Mila": {
+"skip": "night, no sign"
+},
+"Astell Caza de Sua": {
+"skip": "night, no sign"
+},
+"Oligo": {
+"skip": "night, no sign"
+},
+"Spearhead Tattoo": {
+"skip": "night, no sign"
+},
+"Beaute Pure": {
+"skip": "night, no sign"
+},
+"La Nouvelle Reserve McGill": {
+"skip": "night, no sign"
+},
+"Clusier": {
+"skip": "night, no sign"
+},
+"La Maison De L'architecture Et Du Design": {
+"skip": "night, no sign"
+},
+"Aspect Inc.": {
+"skip": "oblique, no sign"
+},
+"Cime Environnements d'Affaires": {
+"skip": "oblique, no sign"
+},
+"Hanna & Jenna": {
+"skip": "trees, dark"
+},
+"Navigation Des Etats Independants": {
+"skip": "shows Rosetti"
+},
+"De Man Design Mobilier": {
+"skip": "shows Ongles McGill"
+},
+"Dermatalogica": {
+"skip": "dark"
+},
+"Chateau Vieux-Montreal": {
+"skip": "no sign"
+},
+"Les Partenaires Jacobsen Inc.": {
+"skip": "tree, no sign"
+},
+"Anticafé": {
+"skip": "shows Loam"
+},
+"L'Orbite": {
+"skip": "no sign"
+},
+"Galerie Kezia": {
+"skip": "no sign"
+},
+"Genwood Industries Ltd.": {
+"skip": "shows Cosentino"
+},
+"Oraclepoll Recherche  Ltée": {
+"skip": "shows Cosentino"
+},
+"Fannys of westmount": {
+"skip": "shows RE/MAX"
+},
+"Artitis": {
+"skip": "shows Serrupro"
+},
+"Consilium": {
+"skip": "tiny lettering"
+},
+"Prévost notaires inc": {
+"skip": "shows INF plaque"
+},
+"Les Moulins La Fayette": {
+"skip": "shows Westin hanging sign"
+},
+"Ltml S.a.": {
+"skip": "no sign"
+},
+"Artopex": {
+"skip": "shows Gillespie Gascon CPA"
+},
+"SonoLux": {
+"skip": "scaffold, no sign"
+},
+"Lambert Design Inc.": {
+"skip": "no sign"
+},
+"CtrlWeb": {
+"skip": "no sign"
+},
+"Ricalsso - barbiers": {
+"skip": "no sign"
+},
+"Épicerie Marinelli": {
+"skip": "shows GYM"
+},
+"Tx Sport Massage Et Multi-therapies": {
+"skip": "truck in front"
+},
+"Groupe Regis Cote Inc.": {
+"skip": "no sign"
+},
+"Browsbae": {
+"skip": "no sign"
+},
+"Espace MassivArt": {
+"skip": "no sign"
+},
+"Ludo Café ️": {
+"skip": "no sign"
+},
+"Otoplus": {
+"skip": "no sign"
+},
+"Jusst": {
+"skip": "no sign"
+},
+"Rodeus Technologies Ethic IT": {
+"skip": "no sign"
+},
+"WorkJam, Inc.": {
+"skip": "shows Cima+"
+},
+"Café Saint-Henri Station du Square-Victoria—OACI": {
+"skip": "shows Tour Air Canada"
+},
+"Fiorellino": {
+"skip": "no sign"
+},
+"I Sushi...comptoir..traiteur": {
+"skip": "blurry"
+},
+"Freiheit Legal Inc.": {
+"skip": "blurry"
+},
+"Benianino et Compagnie": {
+"skip": "blurry"
+},
+"Différance": {
+"skip": "blurry"
+},
+"Morso Pizzeria": {
+"skip": "blurry"
+},
+"Café Di Bernardo": {
+"skip": "blurry"
+},
+"Atelier Asie": {
+"skip": "blurry"
+},
+"Officina": {
+"skip": "blurry"
+},
+"Le Bistro Traiteur": {
+"skip": "no sign"
+},
+"Bar Le Mal Nécessaire": {
+"skip": "no sign"
+},
+"Nama Omakase + Sushi Restaurant": {
+"skip": "coming-soon poster"
+},
+"Neo Tokyo": {
+"skip": "no sign"
+},
+"Hunter Marine Foods Inc": {
+"skip": "no sign"
+},
+"Saguy Elbaz": {
+"skip": "tiny sign"
+},
+"Depanneur Mosaique": {
+"skip": "no sign"
+},
+"Café Capucine": {
+"skip": "shows Votta"
+},
+"Surmesur": {
+"skip": "no sign"
+},
+"Club Pelicano": {
+"skip": "dark, car"
+},
+"Notkins": {
+"skip": "no sign"
+},
+"Belon": {
+"skip": "no sign"
+},
+"Allo Velo": {
+"skip": "no sign"
+},
+"Clinique médicale En Route": {
+"skip": "no sign"
+},
+"La Bête à Pain": {
+"skip": "shows Ligne Roset / Togo"
+},
+"Celadon": {
+"skip": "shows RE/MAX"
+},
+"Centre-Ville Volkswagen": {
+"skip": "no sign"
+},
+"The Farsides": {
+"skip": "hoarding"
+},
+"Rodeo Montreal": {
+"skip": "hoarding"
+},
+"Pub Victoria": {
+"skip": "hoarding"
+},
+"Boulangerie Ange Montréal humaniti": {
+"skip": "shows Hôtel le Dauphin"
+},
+"La Finca": {
+"skip": "dark"
+},
+"La Societe Morale Du Canada Shin Yat": {
+"skip": "shutter, no sign"
+},
+"Humanity & Inclusion": {
+"skip": "mural hoarding"
+},
+"Faisan Comptoir Buvette": {
+"skip": "no sign"
+},
+"Restaurant Niu Kee": {
+"skip": "shows Maman Lee (not on list)"
+},
+"Golden Thali": {
+"skip": "shows Maman Lee (not on list)"
+},
+"Guiltfree Bliss": {
+"skip": "no sign, building entrance"
+},
+"Le 1248": {
+"skip": "blank brick wall"
+},
+"Homer": {
+"skip": "shows R VAPE sign, not Homer"
+},
+"Banh Mi 79": {
+"skip": "dark facade, no legible sign"
+},
+"Les Pokes Boys": {
+"skip": "shows Ong Ca Can awning"
+},
+"Ste-Catherine & Burger": {
+"skip": "no sign visible"
+},
+"MVP": {
+"skip": "oblique view, no legible sign"
+},
+"El Pizzeria": {
+"skip": "back wall, no shopfront"
+},
+"Alma Café": {
+"skip": "mural wall, no sign"
+},
+"Centre de design de l'UQAM": {
+"skip": "blank curved wall"
+},
+"Shawarmaz": {
+"skip": "empty unit, for-lease sign"
+},
+"Sandwicherie Viet": {
+"skip": "blinds, no sign"
+},
+"Mela immobilier": {
+"skip": "no sign visible"
+},
+"Ellephant": {
+"skip": "no legible sign"
+},
+"Quesada Burritos & Tacos": {
+"skip": "glass wall, no sign"
+},
+"CHOP MTL Barbershop": {
+"skip": "brick wall, no sign"
+},
+"Groupe Pixcom Inc.": {
+"skip": "office entrance, tiny plaque"
+},
+"Hygie Hotel": {
+"skip": "no sign visible"
+},
+"Studio De Verre": {
+"skip": "no legible sign"
+},
+"Beem": {
+"skip": "no sign visible"
+},
+"Alepin Gauthier avocat": {
+"skip": "no sign visible"
+},
+"Lift Hotel": {
+"skip": "residential door, no sign"
+},
+"Benamor Avocats": {
+"skip": "blank dark shopfront"
+},
+"Pavillon Berri": {
+"skip": "street view, no sign"
+},
+"Restaurant Il Cavliere": {
+"skip": "street view, no sign"
+},
+"Hôtel Le Roberval": {
+"skip": "bus blocks view"
+},
+"Marché Express": {
+"skip": "shows Restaurant Pizzeria Sipan"
+},
+"Clinique podiatrique Berri": {
+"skip": "no sign visible"
+},
+"Centre Culturel Marocain à Mon": {
+"skip": "no sign visible"
+},
+"Hôtel Viger": {
+"skip": "under construction"
+},
+"La conciergerie": {
+"skip": "house door, no sign"
+},
+"Maison Brunet": {
+"skip": "house door, no sign"
+},
+"Jack's Musique": {
+"skip": "scaffolding"
+},
+"La Vape Shop": {
+"skip": "sign illegible in shade"
+},
+"Maison du quartier chinois": {
+"skip": "shows Studio D'art Andong"
+},
+"Montreal Chinese Restaurant Purchasing": {
+"skip": "shows Ken Sing Herbes de Chine"
+},
+"Fuwa Fuwa": {
+"skip": "new building, no sign"
+},
+"Cadeaux et souvenirs": {
+"skip": "too dark"
+},
+"G & D Supermarket": {
+"skip": "shows Nouilles de Lanzhou"
+},
+"Chinatown Lunch Club": {
+"skip": "mural wall, shows C&C"
+},
+"Salon G": {
+"skip": "no sign visible"
+},
+"Mdex Campus": {
+"skip": "no sign visible"
+},
+"Moneme": {
+"skip": "no sign visible"
+},
+"Hotel Monville": {
+"skip": "glass curtain wall, no sign"
+},
+"Restaurant Au Four": {
+"skip": "shows Souvenir du Québec"
+},
+"Philippe Athlan Coiffeur": {
+"skip": "no sign visible"
+},
+"Bacho Pita": {
+"skip": "shows Maison Fayard"
+},
+"Café de Mercanti": {
+"skip": "shows Maison Fayard"
+},
+"Muru Crepe": {
+"skip": "sign illegible"
+},
+"Rodeo FX": {
+"skip": "office, no sign"
+},
+"Mélisse": {
+"skip": "blocked by cyclist"
+},
+"Onigiri shop": {
+"skip": "shows Décapsuleur"
+},
+"Fuzz épilation": {
+"skip": "shows Trek"
+},
+"Ichiraku Kawaki": {
+"skip": "no legible sign"
+},
+"Mignonette": {
+"skip": "tree in the way"
+},
+"Cantine Emilia": {
+"skip": "tree in the way"
+},
+"Ho Lee Chix": {
+"skip": "glass wall, no sign"
+},
+"Le Gras Dur": {
+"skip": "glass wall, no sign"
+},
+"Cachitos": {
+"skip": "no sign visible"
+},
+"Pinxto": {
+"skip": "too dark"
+},
+"Centre des mémoires montréalaises": {
+"skip": "no legible sign"
+},
+"KAMÉ": {
+"skip": "too dark"
+},
+"Bab-Kech": {
+"skip": "shows Le Central"
+},
+"Vino Disco": {
+"skip": "no sign visible"
+},
+"Heirloom": {
+"skip": "no sign visible"
+},
+"Ramen Misoya": {
+"skip": "reflective glass, no sign"
+},
+"Bonita’s Taco & Deli": {
+"skip": "reflective glass, no sign"
+},
+"Bureau de vente - Lofts Galler": {
+"skip": "no sign visible"
+},
+"Baristello Griffintown": {
+"skip": "tree in the way"
+},
+"CPE Le Centre Des Petit": {
+"skip": "no sign visible"
+},
+"Chez Brandy": {
+"skip": "shows The Keg"
+},
+"Pizzeria Moretti William": {
+"skip": "no legible sign"
+},
+"Le Passe Compose": {
+"skip": "blocked by cyclist"
+},
+"Alliance Prevel Inc": {
+"skip": "no sign visible"
+},
+"Cielo": {
+"skip": "no sign visible"
+},
+"zone accro": {
+"skip": "shows a different shop"
+},
+"Nobles": {
+"skip": "no legible sign"
+},
+"Café Viger": {
+"skip": "shows Pavillon Viger plaque"
+},
+"Le Bremner": {
+"skip": "no sign visible"
+},
+"Auberge Alt Hostel": {
+"skip": "no sign visible"
+},
+"Baxo": {
+"skip": "tree, no sign"
+},
+"Maison Saint Paul": {
+"skip": "no sign visible"
+},
+"Prometour Inc": {
+"skip": "tree, no sign"
+},
+"Restaurant la Boucherie Inc": {
+"skip": "tree, no sign"
+},
+"La Champagnerie": {
+"skip": "too dark"
+},
+"Durga Souvenirs": {
+"skip": "tree, no legible sign"
+},
+"Enchères Champagne": {
+"skip": "no sign visible"
+},
+"Galerie Michel-Ange": {
+"skip": "no sign visible"
+},
+"Elysées": {
+"skip": "shows Domino's"
+},
+"Robin Square": {
+"skip": "shows Domino's"
+},
+"Le Balcon Café-Théâtre": {
+"skip": "no sign visible"
+},
+"Artisans Quebecoise": {
+"skip": "crowd, no legible sign"
+},
+"Souvenirs Montréal": {
+"skip": "no legible sign"
+},
+"PHO Oh Yeah": {
+"skip": "graffiti wall"
+},
+"Beau et bien": {
+"skip": "graffiti wall"
+},
+"Restaurant Amigo": {
+"skip": "no legible sign"
+},
+"Épicerie Kien Vinh": {
+"skip": "blank wall"
+},
+"Pharmacie Brigitte Tarteaut": {
+"skip": "construction hoarding"
+},
+"Les grillades du Cèdre": {
+"skip": "no sign visible"
+},
+"Merch Montreal - Custom T-Shirt, Hoodie Printing and Embroidery": {
+"skip": "no sign visible"
+},
+"蒙特利尔唐人街": {
+"skip": "pavilion, no sign"
+},
+"Basílica De Santana Québec": {
+"skip": "no sign visible"
+},
+"La Maison Smith": {
+"skip": "service door, no sign"
+},
+"Jellyfish": {
+"skip": "glass wall, no sign"
+},
+"Le Couvent": {
+"skip": "shows Soeurs Grises medallion"
+},
+"La Méditerranée": {
+"skip": "too dark"
+},
+"Blome": {
+"skip": "too dark"
+},
+"La Méd Resto Café": {
+"skip": "too dark, shows Clinique"
+},
+"Parfums de Perse": {
+"skip": "shows Clinique lettering"
+},
+"La miche dorée": {
+"skip": "shows a different shop"
+},
+"Poulet Rouge": {
+"skip": "no sign visible"
+},
+"Alliance francaise": {
+"skip": "no sign visible"
+},
+"Ca Lem Crèmerie": {
+"skip": "no sign visible"
+}
+}

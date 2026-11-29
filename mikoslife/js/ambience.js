@@ -1,0 +1,112 @@
+// ============================================================================
+//  Location ambience: long recorded beds (your audio files) crossfaded by where
+//  Miko stands, using the sound map from world.js (soundProbe). Drop files into
+//  audio/ambience/ named after a bed (e.g. park.mp3) — they're found on load.
+//  Beds without a file fall back to the built-in synthesized layers.
+// ============================================================================
+import { list as listMedia } from './media.js';
+import { AU, sfx } from './audio.js';
+import { soundProbe, SOUND_BEDS, nearestSeg } from './world.js';
+
+/* the loudness of the old town, after the acoustic survey the owner gave (Old Port & Cité du Multimédia sound map):
+   arterial traffic on McGill, Saint-Antoine and Berri is the loudest (72–82 dBA), Rue de la Commune and Saint-Paul are busy corridors,
+   Notre-Dame, Saint-Jacques and the Cité du Multimédia are moderate, the little streets and courtyards between are quiet, and the
+   riverfront and the Clock Tower pier are calm. 0 = calm … 1 = extreme */
+const LOUD_ROADS = [[/^(Rue McGill|Rue Saint-Antoine|Rue Berri|Boulevard Ville-Marie|Autoroute)/, 1, 85], [/^(Rue de la Commune|Rue Saint-Paul|Place Jacques-Cartier|Rue Bonsecours)/, 0.72, 50], [/^(Rue Notre-Dame|Rue Saint-Jacques|Rue Wellington|Rue Peel|Rue de la Montagne|Rue Duke)/, 0.5, 40]];
+function segD(g, x, z) { const dx = g.bx - g.ax, dz = g.bz - g.az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / L2)); return Math.hypot(x - g.ax - dx * u, z - g.az - dz * u); }
+export function loudAt(x, z, W) {
+  let L = 0.22;/* a quiet street of the old town */
+  for (const [re, lv, R] of LOUD_ROADS) { const g = nearestSeg(x, z, r => !!r.n && re.test(r.n)); if (!g) continue; const d = segD(g, x, z); if (d < R) L = Math.max(L, lv * (1 - Math.max(0, d - 8) / (R - 8))); }
+  if (W) L *= 1 - 0.75 * Math.min(1, (W.water || 0) + (W.open || 0) * 1.2);/* by the river: calm */
+  return Math.max(0, Math.min(1, L)); }
+/* how each bed follows that loudness: traffic and the city hum swell by the arterials, voices and hooves along the busy corridors;
+   water, wind and the park keep their own level */
+const LOUD_BED = { city: [0.45, 1.1], traffic: [0.3, 1.5], highway: [0.4, 1.3], cobble: [0.55, 1.2], plaza: [0.7, 1.15], cafe: [0.6, 1.1] };
+
+export const BED_INFO = {
+  city:      { label: 'City night hum',            col: '#5a5a7a', gain: 0.30 },
+  highway:   { label: 'Highway / expressway',      col: '#ff5a3a', gain: 0.70 },
+  traffic:   { label: 'Street traffic',            col: '#ffa040', gain: 0.55 },
+  cobble:    { label: 'Cobblestones: steps & chatter', col: '#e8c070', gain: 0.75 },
+  plaza:     { label: 'Squares: crowd & buskers',  col: '#ffe45a', gain: 0.75 },
+  cafe:      { label: 'Café terraces',             col: '#ff7ac0', gain: 0.55 },
+  park:      { label: 'Parks: birds, crickets, leaves', col: '#4fd070', gain: 0.75 },
+  water:     { label: 'River lapping on the quays', col: '#3a86ff', gain: 0.80 },
+  open:      { label: 'Open river & wind',         col: '#8ad2ff', gain: 0.70 },
+  canal:     { label: 'Lachine Canal & locks',     col: '#22c2b0', gain: 0.75 },
+  marina:    { label: 'Marina: rigging & hulls',   col: '#a07aff', gain: 0.75 },
+  port:      { label: 'Cruise terminal',           col: '#f4f4f4', gain: 0.70 },
+  fair:      { label: 'Old Port fair & Ferris wheel', col: '#ff3cf0', gain: 0.65 },
+  underpass: { label: 'Under the overpass',        col: '#9a9a9a', gain: 0.80 },
+};
+const EXT = /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
+const beds = {};            // id -> { el, g, quiet }
+const shots = {};           // one-shot id -> url
+let found = false, probeT = 0, W = null, hornT = 40, LOUD = 0.3;
+
+// what's in audio/ambience/ and audio/oneshots/ (data/media.json, media.js): only files that are here are asked for
+async function listDir(dir) { return listMedia(dir).filter(f => EXT.test(f)); }
+async function discover() {
+  found = true;
+  const files = await listDir('audio/ambience');
+  for (const f of files) { const id = f.replace(EXT, '').toLowerCase(); if (!SOUND_BEDS.includes(id) || beds[id]) continue;
+    const el = new Audio('audio/ambience/' + encodeURIComponent(f)); el.loop = true; el.preload = 'metadata'; el.crossOrigin = 'anonymous';
+    const src = AU.ctx.createMediaElementSource(el), g = AU.ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(AU.amb);
+    beds[id] = { el, g, quiet: 99 }; }
+  for (const f of await listDir('audio/oneshots')) shots[f.replace(EXT, '').toLowerCase()] = 'audio/oneshots/' + encodeURIComponent(f);
+  const ids = Object.keys(beds); console.info('[ambience] recorded beds:', ids.length ? ids.join(', ') : 'none yet (using synthesized layers)', Object.keys(shots).length ? '· one-shots: ' + Object.keys(shots).join(', ') : '');
+}
+function oneShot(id, fallback, x, z, vol = 0.8) {
+  if (!AU.on) return;
+  if (shots[id]) { const a = new Audio(shots[id]); a.volume = vol; a.play().catch(() => {}); return; }
+  sfx(fallback, x, z);
+}
+
+export function updateAmbience(dt, x, z, y) {
+  if (!AU.ctx) return;
+  if (!found) discover();
+  probeT -= dt;
+  if (probeT <= 0 || !W) {
+    probeT = 0.25; W = soundProbe(x, z, y); LOUD = loudAt(x, z, W);
+    // synthesized fallback layers follow the same map, muted wherever a recording covers that sound
+    const has = id => !!beds[id], v = (...ids) => Math.max(0, ...ids.filter(i => !has(i)).map(i => W[i]));
+    AU.water = v('water', 'open', 'canal', 'marina');
+    AU.traffic = v('traffic') * 0.6 * (0.35 + 1.4 * LOUD); AU.loud = LOUD;
+    AU.highway = v('highway');
+    AU.crowd = Math.min(1, v('cobble', 'plaza', 'cafe'));
+    AU.crickets = has('park') ? 0 : (AU.crickets > 0 ? Math.max(AU.crickets, W.park * 0.5) : 0);
+  }
+  // recorded beds: crossfade toward the map weights; keep the total sensible where several overlap
+  const t = AU.ctx.currentTime; let tot = 0;
+  for (const id in beds) tot += W[id] * BED_INFO[id].gain;
+  const norm = tot > 1.3 ? 1.3 / tot : 1;
+  for (const id in beds) {
+    const lb = LOUD_BED[id], b = beds[id], target = AU.on ? W[id] * BED_INFO[id].gain * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) : 0;
+    b.g.gain.setTargetAtTime(target, t, 0.8);
+    if (target > 0.004) { b.quiet = 0; if (b.el.paused) { if (isFinite(b.el.duration) && b.el.duration > 30) b.el.currentTime = Math.random() * (b.el.duration - 20); b.el.play().catch(() => {}); } }
+    else if ((b.quiet += dt) > 8 && !b.el.paused) b.el.pause();      // silent for a while: stop streaming it
+  }
+  // the cruise ship sounds its horn now and then when you're near the terminal
+  hornT -= dt; if (W.port > 0.25 && hornT <= 0 && !AU.indoor) { hornT = 70 + Math.random() * 80; oneShot('ship_horn', 'shiphorn', x, z, 0.9 * W.port + 0.1); }
+}
+
+// the sound map for the M map: dominant bed per 10 m cell, built in slices so the game never stalls
+let SM = null, smBusy = false;
+export function soundMapCanvas(MW, MH, X0, Z0, onDone) {
+  if (SM) return SM; if (smBusy) return null; smBusy = true;
+  const C = 10, w = Math.ceil(MW / C), h = Math.ceil(MH / C), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), img = g.createImageData(w, h), d = img.data;
+  const rgb = {}; for (const id in BED_INFO) { const c = BED_INFO[id].col; rgb[id] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  let j = 0;
+  const slice = () => {
+    const end = Math.min(h, j + 12);
+    for (; j < end; j++) for (let i = 0; i < w; i++) {
+      const Wc = soundProbe(X0 + i * C + C / 2, Z0 + j * C + C / 2);
+      let best = 'city', bv = 0.22; for (const id of SOUND_BEDS) { if (id === 'city' || id === 'underpass') continue; if (Wc[id] > bv) { bv = Wc[id]; best = id; } }
+      const o = (j * w + i) * 4, c = rgb[best]; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = best === 'city' ? 40 : Math.round(90 + 140 * Math.min(1, bv));
+    }
+    g.putImageData(img, 0, 0);
+    if (j < h) setTimeout(slice, 0); else { SM = cv; smBusy = false; onDone && onDone(cv); }
+  };
+  slice(); return null;
+}

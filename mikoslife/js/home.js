@@ -1,0 +1,305 @@
+// ============================================================================
+//  Home, interactive: X to use things in the flat (the TV, Miko's water and food, the record shelf). Either TV (the living room's, or
+//  the bedroom's, which shows the same picture) is watched up close with C: then the arrows flip the channels (static between) and
+//  turn the sound up and down, F fills the whole window with the picture (F or Esc back to the room), and C, Esc or walking off
+//  (W A S D) leaves. One channel is the Fanal game console (tvconsole.js): Enter starts it, and inside it the keys are its own, C or
+//  Esc stepping out one level at a time. The record shelf is looked at the same way (X, the arrows, X or walking off). The LED glow
+//  behind the TV follows the picture, and Miko curls up on the chaise when he keeps still there. The keyboard and the drum kit are played
+//  (homeplay.js: X sits her at them), and the tub's water rings round her when she's in it.
+//  The episodes in assets/tv and the posters in assets/home are the user's own, for personal/local use only.
+// ============================================================================
+import { has as hasMedia } from './media.js';
+import { S, THREE, camera, renderer, addLight, TERR, clamp, damp } from './core.js';
+import { APT } from './world.js';
+import { dog, spawn } from './actors.js';
+import { AU } from './audio.js';
+import { createConsole } from './tvconsole.js';
+import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } from './wallmap.js';
+import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
+import { PLAY, PLAY_HINT, startPlay, playKey, updatePlay } from './homeplay.js';/* the keyboard and the drum kit, played */
+
+const CH = [
+  { src: 'assets/tv/ch1.mp4', name: 'SPONGEBOB · THE SECRET BOX' },
+  { src: 'assets/tv/ch2.mp4', name: 'SPONGEBOB · BAND GEEKS' },
+  { src: 'assets/tv/ch3.mp4', name: 'BOJACK · FREE CHURRO' },
+  { src: 'assets/tv/ch4.mp4', name: 'BOJACK · THE SHOWSTOPPER' },
+  { con: true, name: 'FANAL' },/* the game console: its own games, the classics, the 3D games and the Mini are all in it */
+  { src: 'assets/tv/ch5.mp4', name: 'WORLD CUP 2026 · COLOMBIA vs PORTUGAL' },/* (the user's own recording, personal use only) */
+];
+for (let i = CH.length - 1; i >= 0; i--) if (CH[i].src && !hasMedia(CH[i].src)) CH.splice(i, 1);/* (a clip not on this copy: its channel isn't there) */
+const H = { ready: false, on: false, ch: 0, staticT: 0, focus: 0, flow: false, zones: null, frame: 0, tv: 1, d2: 1.42, vol: 1, full: false, hd: false, fullEl: null, fullKey: '', hintT: 0 };const _c = new THREE.Color();
+S.tvFocus = false; S.homeUI = false; S.recFocus = false;
+
+// ---------------------------------------------------------------- HUD bits: the X prompt, the TV hint, the toast
+const css = document.createElement('style'); css.textContent = `
+#homeprompt{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);font:500 13px/1 var(--mk-sans);color:var(--mk-cream);background:var(--mk-ink);backdrop-filter:var(--mk-blur);-webkit-backdrop-filter:var(--mk-blur);border:1px solid var(--mk-hair);border-radius:var(--mk-radius-btn);padding:8px 12px;letter-spacing:.02em;white-space:nowrap;max-width:calc(100vw - 32px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;z-index:6;pointer-events:none;opacity:0;transition:opacity .2s}
+#homeprompt.on{opacity:.95}#homeprompt b{color:var(--mk-gold);font-weight:600}
+#tvhint{position:fixed;left:0;right:0;bottom:64px;text-align:center;font:300 13px 'Helvetica Neue',Arial,sans-serif;color:rgba(255,255,255,.75);letter-spacing:.18em;text-transform:lowercase;z-index:6;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:0 0 4px #000}
+#tvhint.on{opacity:1}
+body.tvfocus #hud,body.tvfocus #street,body.tvfocus #itemchips,body.tvfocus #specschip,body.tvfocus #homeprompt{visibility:hidden}
+#tvfull{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#000}
+#tvfull.on{display:flex}
+#tvfull .pic{position:relative;overflow:hidden;border-radius:5px;background:#000;box-shadow:0 0 90px rgba(120,150,255,.07)}
+#tvfull .pic>canvas,#tvfull .pic>video{display:block;width:100%;height:100%;object-fit:fill}
+#tvfull .pic>canvas.px{image-rendering:pixelated}
+#tvfull .glass{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 64%,rgba(0,0,0,.26) 100%),repeating-linear-gradient(0deg,rgba(0,0,0,.045) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 70px rgba(0,0,0,.3)}
+body.tvfull #tvhint,body.tvfull #mode{z-index:9}body.tvfull #tc{z-index:9}
+body.tvfull #tvhint.on.rest{opacity:0}
+body.tvhd #tvfull .pic{border-radius:0;box-shadow:none}body.tvhd #tvfull .glass{display:none}
+#coverflow{position:fixed;inset:0;z-index:5;display:none;pointer-events:none;background:linear-gradient(transparent 38%,rgba(5,6,13,.55) 62%,rgba(5,6,13,.82));font-family:var(--mk-sans);color:var(--mk-cream);user-select:none}
+#coverflow.on{display:block}
+#coverflow .stage{position:absolute;left:0;right:0;top:50%;height:30%;perspective:900px;perspective-origin:50% 45%}
+#coverflow .sleeve{position:absolute;left:50%;top:50%;pointer-events:auto;width:min(19vh,190px);height:min(19vh,190px);margin:calc(min(19vh,190px)/-2) 0 0 calc(min(19vh,190px)/-2);transition:transform .45s cubic-bezier(.2,.8,.2,1),filter .45s;-webkit-box-reflect:below 2px linear-gradient(transparent 55%,rgba(255,255,255,.28));cursor:pointer}
+#coverflow .sleeve .face{position:absolute;inset:0;border-radius:2px;background:linear-gradient(135deg,#e9e6df,#cfcac0);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset}
+#coverflow .sleeve .face::before{content:'';position:absolute;left:50%;top:50%;width:62%;height:62%;transform:translate(-50%,-50%);border-radius:50%;border:1px dashed rgba(0,0,0,.18)}
+#coverflow .sleeve .face::after{content:'empty';position:absolute;left:0;right:0;bottom:9%;text-align:center;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:rgba(0,0,0,.32)}
+#coverflow .title{position:absolute;left:0;right:0;top:80%;text-align:center}
+#coverflow .title b{display:block;font-size:17px;font-weight:600;letter-spacing:.01em}
+#coverflow .title span{display:block;margin-top:6px;font:600 10px/1 var(--mk-caps);letter-spacing:.24em;text-transform:uppercase;color:var(--mk-muted)}
+`; document.head.appendChild(css);
+const prompt = document.createElement('div'); prompt.id = 'homeprompt'; document.body.appendChild(prompt);
+const hint = document.createElement('div'); hint.id = 'tvhint'; document.body.appendChild(hint);
+const toast = t => { const m = document.getElementById('mode'); if (!m || !t.trim()) return; m.textContent = t; m.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => m.style.opacity = 0, 2000); };
+
+const full = document.createElement('div'); full.id = 'tvfull'; full.innerHTML = '<div class="pic"><div class="glass"></div></div>'; document.body.appendChild(full);
+// ---------------------------------------------------------------- the record shelf: a Cover Flow of (for now) empty sleeves, over the camera's close look at the shelf
+const flow = document.createElement('div'); flow.id = 'coverflow';
+flow.innerHTML = `<div class="stage"></div><div class="title"><b>No records yet</b><span></span></div>`;
+document.body.appendChild(flow);
+const NS = 9, sleeves = []; let fi = 4;
+for (let i = 0; i < NS; i++) { const s = document.createElement('div'); s.className = 'sleeve'; s.innerHTML = '<div class="face"></div>'; s.onclick = () => flip(i - fi); flow.querySelector('.stage').appendChild(s); sleeves.push(s); }
+function layoutFlow() {
+  sleeves.forEach((s, i) => { const d = i - fi, a = Math.sign(d); s.style.transform = d === 0 ? 'translateZ(140px)' : `translateX(${a * 34 + d * 9}%) translateX(${a * 14}vh) rotateY(${-a * 72}deg)`; s.style.zIndex = 100 - Math.abs(d); s.style.filter = `brightness(${d === 0 ? 1 : 0.55})`; });
+  flow.querySelector('.title span').textContent = `${fi + 1} / ${NS}`; }
+function flip(n) { const f2 = clamp(fi + n, 0, NS - 1); if (f2 === fi) return; fi = f2; layoutFlow(); blip(1800, 0.03, 0.05); }
+function openFlow(v) { if (H.flow === v) return; H.flow = v; S.homeUI = v; S.recFocus = v; flow.classList.toggle('on', v); document.body.classList.toggle('tvfocus', v); if (v) { layoutFlow(); S.camOverride = recCam; blip(900, 0.05, 0.03); } else if (S.camOverride === recCam) S.camOverride = null; }
+function recCam(cam, dt) { const r = APT.records, FY = APT.fy, k = 1 - Math.exp(-dt * 5); APT.group.localToWorld(_p.set(r[0] - 0.04, FY + 1.5, r[1] - 1.55)); APT.group.localToWorld(_t.set(r[0], FY + 0.58, r[1]));
+  cam.position.lerp(_p, k); cam.lookAt(_t); cam.fov = damp(cam.fov, 44, 5, dt); cam.updateProjectionMatrix(); }
+// the scroll has weight: deltas pile up and a sleeve only turns once enough has gathered, with a short pause between turns, so a
+// trackpad's stream of small events doesn't send the whole stack flying
+const WH = { acc: 0, last: 0, idle: 0 };
+addEventListener('wheel', e => { if (!H.flow) return; e.preventDefault(); const now = performance.now(), d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 40 : 1);
+  if (now - WH.idle > 220) WH.acc = 0; WH.idle = now; WH.acc += d;
+  if (Math.abs(WH.acc) >= 140 && now - WH.last > 180) { flip(Math.sign(WH.acc)); WH.acc = 0; WH.last = now; } }, { passive: false });
+
+// ---------------------------------------------------------------- little sounds
+function blip(f, d, g) { const c = AU.ctx; if (!c || !AU.on) return; const t = c.currentTime, o = c.createOscillator(), gg = c.createGain(); o.type = 'triangle'; o.frequency.value = f; gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(gg); gg.connect(AU.master || c.destination); o.start(t); o.stop(t + d + 0.02); }
+function noise(d, f, q, g, type = 'bandpass', t0 = 0) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; const t = c.currentTime + t0, n = c.createBufferSource(); n.buffer = AU.noise; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const gg = c.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(g, t + 0.01); gg.gain.exponentialRampToValueAtTime(0.0001, t + d); n.connect(fl); fl.connect(gg); gg.connect(AU.master || c.destination); n.start(t, Math.random() * 2); n.stop(t + d + 0.05); }
+const staticSound = () => { noise(0.42, 3500, 0.4, 0.12, 'highpass'); noise(0.3, 900, 0.8, 0.05); blip(2400, 0.03, 0.04); };
+const lap = () => { for (let i = 0; i < 9; i++) { noise(0.06, 1100 + Math.random() * 500, 3, 0.12, 'bandpass', i * 0.22); noise(0.04, 2600, 2, 0.05, 'bandpass', i * 0.22 + 0.05); } };
+const crunch = () => { for (let i = 0; i < 10; i++) noise(0.05, 1800 + Math.random() * 1600, 1.2, 0.16, 'bandpass', i * 0.19 + Math.random() * 0.06); };
+
+// ---------------------------------------------------------------- the TV: screen, LED glow on the wall behind, its light
+let screen, hudPlane, hud2, glowM, glowL, scrM, offM, stC, stX, stT, gameC, gameT, con, avgC, avgX;
+const vids = [];
+// strip zones: where each glow sits round the TV (dv along the wall, dy up), and the picture region it reads (x0..x1, y0..y1 of 16×9)
+const ZONES = [
+  { dv: 0.66, dy: -0.05, w: 0.75, h: 1.0, r: [0, 3, 2, 8], k: 1 }, { dv: 0.42, dy: 0.42, w: 0.8, h: 0.62, r: [0, 6, 0, 2], k: 2 }, { dv: 0, dy: 0.46, w: 0.8, h: 0.62, r: [5, 11, 0, 2], k: 3 },
+  { dv: -0.42, dy: 0.42, w: 0.8, h: 0.62, r: [10, 16, 0, 2], k: 4 }, { dv: -0.66, dy: -0.05, w: 0.75, h: 1.0, r: [13, 16, 2, 8], k: 5 }];
+function build() {
+  const g = APT.group, tv = APT.tv, FY = APT.fy; if (!g || !tv) return; buildWallMap();/* the map on the wall above the dining table */
+  offM = new THREE.MeshBasicMaterial({ color: 0x07080b });
+  stC = document.createElement('canvas'); stC.width = 160; stC.height = 90; stX = stC.getContext('2d'); stT = new THREE.CanvasTexture(stC); stT.colorSpace = THREE.SRGBColorSpace;
+  gameC = document.createElement('canvas'); gameC.width = 768; gameC.height = 432; gameT = new THREE.CanvasTexture(gameC); gameT.colorSpace = THREE.SRGBColorSpace; gameT.generateMipmaps = false; gameT.minFilter = THREE.LinearFilter;/* the console's picture: 384×216, twice over */
+  const snd = { get ctx() { return AU.ctx; }, get out() { return AU.on ? tvOut() : null; }, get noise() { return AU.noise; } };/* (silent with the sound off) */
+  con = createConsole(gameC, snd, { channels: () => CH.map((c, i) => ({ i, name: c.name })).filter(x => !CH[x.i].con), tune: i => tune(i) });/* (its Media tab: the set's other channels) */
+  scrM = new THREE.MeshBasicMaterial({ map: stT, toneMapped: false });
+  screen = new THREE.Mesh(new THREE.PlaneGeometry(tv.w, tv.h), offM); screen.position.set(tv.u, FY + tv.y, tv.v); screen.rotation.y = PI2; g.add(screen);
+  hudPlane = new THREE.Mesh(new THREE.PlaneGeometry(tv.w, tv.h), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false })); hudPlane.position.set(tv.u + 0.002, FY + tv.y, tv.v); hudPlane.rotation.y = PI2; hudPlane.visible = false; g.add(hudPlane);/* the mini game's sharp menu text, over its pixel picture */
+  // the LED strip behind the TV washing the wall: a soft additive glow on the wall, coloured by the picture
+  const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gx = gc.getContext('2d'); const gr = gx.createRadialGradient(64, 64, 8, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
+  // the LED strip behind the set, like a Hue sync strip: zones round the left, top and right edges, each lit by the colour at that
+  // edge of the picture (its left is +v, as you face the screen), washing the wall just outside the TV
+  const gt = new THREE.CanvasTexture(gc); glowM = [];
+  for (const z of ZONES) { const m = new THREE.MeshBasicMaterial({ map: gt, color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }); glowM.push(m);
+    const gm = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.h), m); gm.position.set(3.645 + z.k * 0.0004, FY + tv.y + z.dy, tv.v + z.dv); gm.rotation.y = PI2; gm.renderOrder = 2; g.add(gm); }
+  const p = g.localToWorld(new THREE.Vector3(tv.u + 0.5, FY + tv.y, tv.v)); TERR.anchor = 0; glowL = addLight(p.x, p.y, p.z, 0x000000, 0, 4.5); glowL.apt = true; TERR.anchor = null;
+  avgC = document.createElement('canvas'); avgC.width = 16; avgC.height = 9; avgX = avgC.getContext('2d', { willReadFrequently: true });
+  window.__mikoTV = { H, CH, con, canvas: gameC };/* (for tests) */
+  H.ready = true; }
+const PI2 = Math.PI / 2;
+
+function vid(i) {
+  if (vids[i]) return vids[i]; const el = document.createElement('video'); el.src = CH[i].src; el.loop = true; el.playsInline = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+  const tex = new THREE.VideoTexture(el); tex.colorSpace = THREE.SRGBColorSpace; const o = { el, tex, gain: null };
+  el.addEventListener('loadedmetadata', () => { try { el.currentTime = (Date.now() / 1000 + i * 977) % (el.duration || 600); } catch (e) {} });/* every channel is "live": it's been playing all along */
+  return vids[i] = o; }
+// the set's sound comes out of its own speakers: the soundbar's left and right ends (the picture's left is +v), the bass from the
+// subwoofer on the floor; each a panner at its real place in the room, so it moves as Miko and the camera do
+let spk = null;
+function tvOut() { const c = AU.ctx; if (!c || !APT.group || !APT.soundbar) return null; if (spk) return spk;
+  const input = c.createGain(); input.gain.value = H.vol; input.channelCount = 2; input.channelCountMode = 'explicit'; input.channelInterpretation = 'speakers';
+  const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 120; lp.Q.value = 0.8;
+  const split = c.createChannelSplitter(2); input.connect(hp); hp.connect(split); input.connect(lp); const out = AU.master || c.destination;
+  const mk = (u, y, v, ref) => { const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1; const w = APT.group.localToWorld(new THREE.Vector3(u, APT.fy + y, v)); p.positionX.value = w.x; p.positionY.value = w.y; p.positionZ.value = w.z; p.connect(out); return p; };
+  const sb = APT.soundbar, L = mk(sb.u + 0.05, sb.y, sb.v + 0.36, 1.6), R = mk(sb.u + 0.05, sb.y, sb.v - 0.36, 1.6); split.connect(L, 0); split.connect(R, 1);
+  const sub = mk(APT.sub[0] + 0.17, 0.2, APT.sub[1], 2.5), sg = c.createGain(); sg.gain.value = 1.7; lp.connect(sg); sg.connect(sub);
+  return spk = input; }
+function route(o) { const c = AU.ctx; if (o.gain || !c) return; const dst = tvOut(); if (!dst) return; try { const s = c.createMediaElementSource(o.el); o.gain = c.createGain(); o.gain.gain.value = 0; s.connect(o.gain); o.gain.connect(dst); } catch (e) {} }
+function stopAll() { for (const o of vids) if (o && !o.el.paused) o.el.pause(); }
+// the channel on screen and its two neighbours keep playing (silently) while the set is on, so flipping either way is instant —
+// seeking into the long 1080p episodes takes seconds; the others pause where they are and pick up from there
+function warm() { const live = new Set([H.ch, (H.ch + 1) % CH.length, (H.ch + CH.length - 1) % CH.length]);
+  for (let i = 0; i < CH.length; i++) { if (CH[i].con) continue; if (live.has(i) && H.on && S.indoor) { const o = vid(i); route(o); if (o.el.paused) o.el.play().catch(() => {}); } else if (vids[i] && !vids[i].el.paused) vids[i].el.pause(); } }
+function tune(i, quiet) {
+  H.ch = (i + CH.length) % CH.length; H.staticT = 0.55; H.waitT = 0; if (!quiet) staticSound(); warm();
+  const c = CH[H.ch]; toast(`${H.ch + 1} · ${c.name}`); }
+function volume(d) { const v = clamp(Math.round(H.vol * 10 + d), 0, 10); H.vol = v / 10; if (spk) spk.gain.value = H.vol; toast(`Volume ${v}`); blip(1200, 0.03, 0.03 * H.vol); }
+function power(v) { H.on = v; if (v) { tune(H.ch); } else { stopAll(); screen.material = offM; blip(180, 0.12, 0.08); if (S.tvFocus) setFocus(false); if (con) con.sleep(); } }
+
+// ---------------------------------------------------------------- focus: the camera goes to the TV, close
+function setFocus(v, which) { if (v && which) H.tv = which === 2 && FURN.screen2 ? 2 : 1; S.tvFocus = v; document.body.classList.toggle('tvfocus', v); S.camOverride = v ? focusCam : null; if (!v) setFull(false);
+  if (v && H.tv === 2) { const L = local(), camU = 3.4 - 1.42 * 0.955; H.d2 = L && onBed(L) && L.u > camU - 0.45 ? clamp((3.4 - L.u - 0.4) / 0.955, 0.95, 1.42) : 1.42; } }/* (the bedroom set: the camera sits over the bed, and comes in past Miko if she is at its foot) */
+const _p = new THREE.Vector3(), _t = new THREE.Vector3();
+function focusCam(cam, dt) { const tv = APT.tv, FY = APT.fy;
+  if (H.tv === 2 && FURN.screen2) { const sc = FURN.screen2; sc.updateWorldMatrix(true, false); sc.localToWorld(_p.set(0, 0, H.d2)); sc.localToWorld(_t.set(0, 0, 0)); }
+  else { APT.group.localToWorld(_p.set(tv.u + 1.55, FY + tv.y + 0.03, tv.v)); APT.group.localToWorld(_t.set(tv.u, FY + tv.y, tv.v)); }
+  const k = 1 - Math.exp(-dt * 5); cam.position.lerp(_p, k); cam.lookAt(_t); cam.fov = damp(cam.fov, 44, 5, dt); cam.updateProjectionMatrix(); }
+
+// ---------------------------------------------------------------- full screen (F while watching): the picture itself fills the window, letterboxed, under a faint glass;
+// HD (X, on any channel): the same, at the window's full device resolution, with no glass, scanlines or vignette at all
+// the console's canvas is redrawn at the window's own size (sharp, its 3D games rendered at that size too), a channel is its own <video>,
+// static its small canvas
+const pic = full.firstChild;
+function setFull(v, hd = false) { hd = v && hd; if (H.full === v && H.hd === hd) return; H.full = v; H.hd = hd; document.body.classList.toggle('tvfull', v); document.body.classList.toggle('tvhd', hd); full.classList.toggle('on', v); H.hintT = 4; H.fullKey = '';
+  if (!v) { if (H.fullEl) H.fullEl.remove(); H.fullEl = null; if (con) con.resize(2); } blip(v ? (hd ? 1320 : 1100) : 700, 0.05, 0.03); }
+function fullFrame(el, aspect, px) { if (el !== H.fullEl) { if (H.fullEl) H.fullEl.remove(); H.fullEl = el; pic.insertBefore(el, pic.firstChild); } el.classList.toggle('px', !!px);
+  const W = innerWidth, Hh = innerHeight, w = Math.min(W, Hh * aspect), h = w / aspect, dpr = devicePixelRatio || 1, key = (w | 0) + 'x' + (h | 0) + (el === gameC ? 'c' : '') + (H.hd ? 'hd' + dpr : '');
+  if (key !== H.fullKey) { H.fullKey = key; pic.style.width = Math.round(w) + 'px'; pic.style.height = Math.round(h) + 'px'; if (el === gameC) con.resize(H.hd ? Math.max(2, Math.min(14, Math.round(w * dpr) / 384)) : Math.min(6, Math.max(2, w * dpr / 384))); } }
+
+// ---------------------------------------------------------------- the aquarium, up close: the camera at the glass, a little above the water line
+function setTank(v) { H.tank = v; S.homeUI = v; document.body.classList.toggle('tvfocus', v); S.camOverride = v ? tankCam : null; hint.classList.toggle('on', v); if (v) { hint.textContent = 'x leave'; blip(900, 0.05, 0.03); } }
+function tankCam(cam, dt) { const t = FURN.tank, FY = APT.fy, k = 1 - Math.exp(-dt * 4); APT.group.localToWorld(_p.set(t[0] + Math.sin(performance.now() / 6000) * 0.03, FY + t[2] + 0.02, t[1] + 0.42)); APT.group.localToWorld(_t.set(t[0], FY + t[2] - 0.01, t[1]));
+  cam.position.lerp(_p, k); cam.lookAt(_t); cam.fov = damp(cam.fov, 38, 4, dt); cam.updateProjectionMatrix(); }
+// the tub: rings on the water round Miko while she's in it (APT.tub: its inside, its floor, the water line), a soft splash getting in
+let rip = null;
+function tubRipples(dt, L) { const T = APT.tub; if (!T || !APT.group) return; const inT = !!L && S.indoor && L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < T[3] && L.y < T[5] + 0.08;
+  if (!rip) { if (!inT) return; rip = { r: [], t: 0, in: false }; const geo = new THREE.RingGeometry(0.86, 1, 28).rotateX(-PI2);
+    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; m.renderOrder = 3; APT.group.add(m); rip.r.push({ m, a: 9 }); } }
+  if (inT && !rip.in) { rip.t = 0; noise(0.3, 1300, 0.7, 0.07); noise(0.18, 600, 0.9, 0.05, 'bandpass', 0.06);/* in she goes: a little splash of drops off the water */
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 0.8; spawn({ type: 'splashp', x: dog.pos.x, y: APT.fy + T[5] + 0.01, z: dog.pos.z, vx: Math.cos(a) * r, vy: 0.9 + Math.random() * 0.9, vz: Math.sin(a) * r, life: 0.45, t: 0, g: APT.fy + T[5] }); } }
+  rip.in = inT;
+  if (inT) { rip.t -= dt * (dog.speed > 0.1 ? 3.5 : 1); if (rip.t <= 0) { rip.t = 1.5; const q = rip.r.reduce((a, b) => b.a > a.a ? b : a); q.a = 0; q.m.position.set(clamp(L.u, T[0] + 0.06, T[1] - 0.06), APT.fy + T[5] + 0.004, clamp(L.v, T[2] + 0.06, T[3] - 0.06)); } }
+  for (const q of rip.r) { if (q.a > 1.4) { q.m.visible = false; continue; } q.a += dt; const k = q.a / 1.4, s = 0.07 + 0.2 * k; q.m.scale.set(s, 1, s); q.m.material.opacity = 0.55 * (1 - k); q.m.visible = true; } }
+// a soft door: a low hush and a muffled knock (main.js plays it as the screen dips to black on the way in or out)
+export function doorSound() { noise(0.9, 380, 0.7, 0.08, 'lowpass'); noise(0.12, 160, 1.2, 0.12, 'lowpass', 0.05); blip(220, 0.18, 0.025); }
+
+// ---------------------------------------------------------------- where Miko is, in the flat's own frame
+function local() { if (!APT.toLocal) return null; const [u, v] = APT.toLocal(dog.pos.x, dog.pos.z); return { u, v, y: dog.pos.y - APT.fy }; }
+const inLiving = L => L && L.u > 3.6 && L.u < 7.1 && L.v > 4.3 && L.v < 10;
+const onChaise = L => { const c = APT.chaise; return L && L.u > c[0] && L.u < c[1] && L.v > c[2] && L.v < c[3] && L.y > 0.3; };
+const onCouch = L => { const c = APT.couch; return L && L.u > c[0] && L.u < c[1] && L.v > c[2] && L.v < c[3] && L.y > 0.3; };
+function hot(L) {
+  if (!L) return null; const d = (u, v) => Math.hypot(L.u - u, L.v - v); let best = null, bd = 9;
+  const tryH = (k, dd, r, label) => { if (dd < r && dd < bd) { bd = dd; best = { k, label }; } };
+  tryH('water', d(...APT.water), 0.62, 'X drink water'); tryH('food', d(...APT.food), 0.62, 'X eat');
+  tryH('records', d(APT.records[0], APT.records[1] - 0.45), 0.85, 'X pick a record');
+  { const sp = wallMapSpot(); if (sp) tryH('map', d(sp[0], sp[1]), 1.05, 'X look at the map'); }
+  const tvd = Math.hypot(L.u - (APT.tv.u + 0.75), (L.v - APT.tv.v) * 0.6); tryH('tv', onCouch(L) ? 0.5 : tvd, 1.25, H.on ? 'X turn off the TV' : 'X turn on the TV');
+  if (FURN.built) { if (inBedroom(L)) tryH('tv', onBed(L) ? 0.4 : d(...FURN.tv2), 1.1, H.on ? 'X turn off the TV' : 'X turn on the TV');/* the bedroom set: from the bed, or up close */
+    if (!inDogBed(L) && L.y < 0.3) tryH('dogbed', d(FURN.dog[0], FURN.dog[1]) * 0.5, 0.375, 'X curl up in your bed');/* (same 0.75 m reach, but it wins over the wall map right beside it) */
+    if (onBed(L) && !H.bedNap) tryH('bed', 0.35, 0.6, 'X get into bed');/* from on top of it: in, curled up; once in, X is the TV again */
+    if (FURN.tank) tryH('tank', d(FURN.tank[0], FURN.tank[1] + 0.3), 0.95, 'X look at the fish');
+    if (FURN.piano) { const s = FURN.piano.seat; tryH('piano', L.y > 0.4 ? d(s[0], s[1]) * 0.5 : Math.hypot(L.u - (s[0] - 0.4), (L.v - s[1]) * 0.7), 0.7, 'X play piano'); }/* from in front of the bench, or on it */
+    if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums'); } }
+  return best; }
+function face(u, v) { const L = local(); if (!L) return; const p = APT.group.localToWorld(new THREE.Vector3(u, 0, v)); dog.yaw = Math.atan2(p.x - dog.pos.x, p.z - dog.pos.z); }
+function use(h) {
+  if (h.k === 'tv') { power(!H.on); return; }
+  if (h.k === 'water') { face(...APT.water); dog.eatT = 2.6; dog.eatKind = 'water'; lap(); toast(' '); return; }
+  if (h.k === 'food') { face(...APT.food); dog.eatT = 3.0; dog.eatKind = 'food'; crunch(); toast(' '); return; }
+  if (h.k === 'tank') { setTank(true); return; }
+  if (h.k === 'piano' || h.k === 'drums') { startPlay(h.k); blip(900, 0.05, 0.03); return; }
+  if (h.k === 'bed') { const b = FURN.bed, p = APT.group.localToWorld(new THREE.Vector3(b[0] + 0.55, APT.fy + 0.6, (b[2] + b[3]) / 2)); dog.pos.set(p.x, p.y, p.z); dog.vy = 0; dog.speed = 0; face(b[1], (b[2] + b[3]) / 2); H.bedNap = true; return; }/* in, by the pillows, facing the TV */
+  if (h.k === 'records') openFlow(true);
+  if (h.k === 'map') openWallMap();
+  if (h.k === 'dogbed') { const [u, v] = FURN.dog, p = APT.group.localToWorld(new THREE.Vector3(u, APT.fy + 0.12, v)); dog.pos.set(p.x, p.y, p.z); dog.vy = 0; dog.speed = 0; face(u - 1, v + 0.1); H.nap = true; } }/* in, turned round to face the room (the bed's against the map wall now), and down at once */
+
+// ---------------------------------------------------------------- keys (capture phase, before the game's own handlers)
+addEventListener('keydown', e => {
+  if (!S.indoor || !document.body.classList.contains('playing') || (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) return;
+  const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (H.tank) { if (e.code === 'KeyX' || e.code === 'Escape') { if (!e.repeat) setTank(false); eat(); } return; }/* (the rest of the keys still walk nothing: she's watching) */
+  if (PLAY.on) { if (playKey(e, true)) eat(); return; }/* at the keyboard or the kit: the keys are the instrument */
+  const k = e.code, MOVE = /^Key[WASD]$/.test(k), ARROW = /^Arrow/.test(k), GO = k === 'Space' || k === 'Enter';
+  if (H.flow) {/* at the records: the arrows turn the sleeves; X, C, Esc or walking off (the key still walks her) leaves */
+    if (MOVE) { openFlow(false); return; }
+    if (k === 'ArrowRight' || k === 'ArrowLeft') flip(k === 'ArrowRight' ? 1 : -1); else if (k === 'KeyX' || k === 'KeyC' || k === 'Escape') { if (!e.repeat) openFlow(false); } else if (!ARROW && !GO) return;
+    eat(); return; }
+  if (!H.ready) return;
+  if (S.tvFocus) { const c = CH[H.ch], live = H.staticT <= 0, OUT = k === 'KeyC' || k === 'Escape';
+    if (k === 'KeyF') { if (!e.repeat) setFull(!(H.full && !H.hd)); eat(); return; }
+    if (k === 'KeyX') { if (!e.repeat) setFull(!(H.full && H.hd), true); eat(); return; }/* whatever's on, full and sharp, no filters: a channel, the static, the console */
+    if (k === 'Escape' && H.full) { setFull(false); eat(); return; }
+    if (c.con && live) {/* the console: inside it the keys are its own, C or Esc stepping out a level at a time */
+      if (OUT) { if (!e.repeat && !con.back()) setFocus(false); eat(); return; }
+      if (con.key(k, true)) { eat(); return; }
+      if (con.level > 0) return; }
+    else if (OUT) { if (!e.repeat) setFocus(false); eat(); return; }
+    if (k === 'ArrowLeft' || k === 'ArrowRight') { if (!e.repeat) tune(H.ch + (k === 'ArrowRight' ? 1 : -1)); eat(); return; }
+    if (k === 'ArrowUp' || k === 'ArrowDown') { volume(k === 'ArrowUp' ? 1 : -1); eat(); return; }
+    if (MOVE) { setFocus(false); return; }/* she gets up: the same key walks her off */
+    if (GO) eat(); return; }
+  if (k === 'KeyC' && H.on && !e.repeat) { const L = local(), w = inLiving(L) ? 1 : FURN.built && inBedroom(L) ? 2 : 0; if (w) { setFocus(true, w); eat(); return; } }
+  if (k === 'KeyX' && !e.repeat && !document.body.classList.contains('ob-near')) { const h = hot(local()); if (h) { use(h); eat(); } }/* (by the opening's glasses, X is theirs) */
+}, true);
+addEventListener('keyup', e => { if (PLAY.on) playKey(e, false); if (!H.ready) return; con.key(e.code, false); }, true);
+
+// ---------------------------------------------------------------- every frame
+export function updateHome(dt) {
+  if (!H.ready) { if (APT.group && APT.tv) build(); else return; }
+  const indoor = S.indoor, L = indoor ? local() : null;
+  // Miko on the chaise, still: curls up
+  if (indoor) { furnish(); for (const f of FURN.anim) f(dt); }/* the fish, the plants, the bubbles, the plasma ball */
+  if (H.nap && (dog.speed > 0.15 || !inDogBed(L))) H.nap = false;
+  if (H.bedNap && (dog.speed > 0.15 || !onBed(L))) H.bedNap = false;
+  updatePlay(dt, L, indoor); tubRipples(dt, L);
+  if (H.tank && (!indoor || (L && Math.hypot(L.u - FURN.tank[0], L.v - FURN.tank[1]) > 1.8))) setTank(false);/* she wandered off */
+  // lying flat (lieWant) on the sofa, the chaise or on top of the bed once she's been still a moment; curled up (curlWant, which wins) in
+  // her pink bed or once she's got into bed (X); miko.js reads both
+  const still = (dog.idleT > 1.5) && !S.tvFocus;
+  dog.curlWant = !!(indoor && ((inDogBed(L) && (dog.idleT > 1.8 || H.nap)) || (H.bedNap && onBed(L))));/* (her pink bed: still for 1.8 s and she curls up in it; any step gets her up) */
+  { const T = APT.tub; dog.tubWant = !!(indoor && T && L && L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < (T[6] || T[3]) && L.y < T[4] + 0.1 && dog.idleT > 0.3); }/* (down in the tub, still: she sits in the water, head and shoulders out) */
+  dog.lieWant = !!(indoor && !dog.curlWant && still && (onChaise(L) || onCouch(L) || onBed(L)));
+  /* softY: where the cushion's top really is over the collider she stands on (miko.js sinks her into it lying or curled): the pink bed's
+     cushion 0.095, the bed's mattress 0.51 by the pillows and the duvet 0.555 past them, the chaise's blanket 0.55, the sofa's seat 0.52 */
+  { const top = !indoor || !L ? null : inDogBed(L) ? 0.095 : onBed(L) ? (L.u < 0.95 ? 0.51 : 0.555) : onChaise(L) ? 0.55 : onCouch(L) ? 0.52 : null; dog.softY = top === null ? 0 : clamp(top - L.y, -0.1, 0.1); }
+  if (FURN.screen2 && screen) { FURN.screen2.material = screen.material;/* the bedroom TV shows what the living room's does */
+    if (!hud2) { const sc = FURN.screen2; hud2 = new THREE.Mesh(sc.geometry, hudPlane.material); hud2.position.copy(sc.position); hud2.quaternion.copy(sc.quaternion); hud2.translateZ(0.002); hud2.visible = false; sc.parent.add(hud2); } }
+  // prompts
+  updateWallMap(dt, indoor);
+  const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !wallMapOpen() ? hot(L) : null; prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }
+  const c = CH[H.ch], near = S.tvFocus || inLiving(L) || (FURN.built && inBedroom(L)), showHint = indoor && !H.tank && !PLAY.on && (H.flow || (H.on && near));
+  if (PLAY.on) { hint.classList.add('on'); if (hint.textContent !== PLAY_HINT[PLAY.on]) hint.textContent = PLAY_HINT[PLAY.on]; } else if (!H.tank) hint.classList.toggle('on', showHint);
+  if (showHint) { const lv = c.con && H.staticT <= 0 ? (con.ext ? 2 : con.level) : -1;
+    const t = H.flow ? '← → record · esc back' : !S.tvFocus ? (c.con ? 'c play' : 'c watch') : H.full ? (lv < 1 ? `← → channel · ${H.hd ? 'x' : 'f'} room` : `${H.hd ? 'x' : 'f'} room · esc back`)
+      : lv < 0 ? `← → channel · x full · esc back` : lv === 0 ? `enter play · x full · esc back` : lv === 1 ? `arrows · enter · x full · esc back` : con.ext ? `arrows · x full · esc back` : `${con.playing ? 'p pause · ' : ''}x full · esc back`;/* (Esc backs out everywhere; C still does too) *//* (f, full under glass, and ↑ ↓, volume, still work: Controls has them) */
+    if (hint.textContent !== t) { hint.textContent = t; H.hintT = 4; } }
+  hint.classList.toggle('rest', (H.full || S.tvFocus || H.flow) && (H.hintT -= dt) < 0);/* watching (and at the records): the hint steps aside after a moment, and comes back when it changes */
+  if (!indoor && (S.tvFocus || H.flow)) { setFocus(false); openFlow(false); } if (!indoor) con.sleep();/* (a game left running is let go once she's out) */
+  // the set
+  let col = null, fEl = null, fAsp = 16 / 9; hudPlane.visible = false; if (hud2) hud2.visible = false;
+  if (!H.on) { for (const o of vids) if (o && o.gain) o.gain.gain.value = 0; for (const m of glowM) m.color.setRGB(0, 0, 0); glowL.i = 0; if (H.full) setFull(false); return; }
+  if (!indoor) { if (H.warmIn) { stopAll(); H.warmIn = false; } } else if (!H.warmIn || (H.wk = (H.wk || 0) + 1) % 60 === 0) { warm(); H.warmIn = true; }
+  const ov = !c.con ? vids[H.ch] : null, loading = !!ov && (ov.el.readyState < 3 || ov.el.seeking) && (H.waitT = (H.waitT || 0) + dt) < 12;/* static until the picture is really there */
+  if (H.staticT > 0 || loading) { H.staticT -= dt; const im = stX.createImageData(160, 90), d = im.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } stX.putImageData(im, 0, 0);
+    stX.fillStyle = '#3aff6a'; stX.font = 'bold 14px monospace'; stX.fillText(`CH ${H.ch + 1}`, 118, 18); stT.needsUpdate = true; scrM.map = stT; screen.material = scrM; col = ZONES.map(() => [0.25, 0.25, 0.27]); fEl = stC; }
+  else if (c.con) { if (con.update(dt, S.tvFocus) && !H.full) gameT.needsUpdate = true; scrM.map = gameT; screen.material = scrM; if ((H.frame++ & 7) === 0) col = avg(gameC); fEl = gameC; }/* (full screen: its canvas is the window's, the set in the room keeps its last picture) */
+  else { const o = vids[H.ch]; if (o && o.el.readyState >= 2) { scrM.map = o.tex; screen.material = scrM; if ((H.frame++ & 5) === 0) col = avg(o.el); fEl = o.el; if (o.el.videoWidth) fAsp = o.el.videoWidth / o.el.videoHeight; } }
+  if (H.full && fEl) fullFrame(fEl, fAsp, fEl === stC);
+  // the picture's sound: from the TV, softer across the flat, silent outside it
+  for (let i = 0; i < vids.length; i++) { const o = vids[i]; if (!o) continue; const want = indoor && AU.on && i === H.ch && H.staticT <= 0 && !c.con ? 0.85 : 0;
+    if (o.gain) o.gain.gain.value = damp(o.gain.gain.value, want, 6, dt); else o.el.volume = clamp(want * H.vol, 0, 1); }
+  // LED glow follows the picture
+  if (col) H.zones = col; const zk = 1 - Math.exp(-dt * 6);
+  if (H.zones) H.zones.forEach((z, i) => glowM[i] && glowM[i].color.lerp(_c.setRGB(z[0], z[1], z[2]), zk));
+  glowL.color.setRGB(0, 0, 0); for (const m of glowM) glowL.color.add(m.color); glowL.color.multiplyScalar(0.45); glowL.i = 0.35 + 0.35 * Math.max(glowL.color.r, glowL.color.g, glowL.color.b);
+}
+const _h = {};
+function avg(src) { try {
+    avgX.drawImage(src, 0, 0, 16, 9); const d = avgX.getImageData(0, 0, 16, 9).data;
+    return ZONES.map(z => { let r = 0, g = 0, b = 0, n = 0; for (let y = z.r[2]; y < z.r[3]; y++) for (let x = z.r[0]; x < z.r[1]; x++) { const i = (y * 16 + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return hue(r / n / 255, g / n / 255, b / n / 255); });
+  } catch (e) { return null; } }
+// what a smart strip does with a colour: keep its hue, push the saturation, keep it soft — darker scenes glow less
+function hue(r, g, b) { _c.setRGB(r, g, b); _c.getHSL(_h); const lum = 0.3 * r + 0.59 * g + 0.11 * b; _c.setHSL(_h.h, Math.min(1, _h.s * 1.7 + 0.2), 0.5);
+  const k = 0.12 + 0.55 * Math.min(1, lum * 1.6); return [_c.r * k, _c.g * k, _c.b * k]; }

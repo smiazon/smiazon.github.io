@@ -1,0 +1,7 @@
+[out:json][timeout:120];
+( nwr["shop"](45.4960,-73.5640,45.5150,-73.5390);
+  nwr["amenity"~"^(restaurant|cafe|bar|pub|fast_food|ice_cream|bank|pharmacy|nightclub|theatre|cinema|marketplace|bureau_de_change|biergarten|arts_centre)$"](45.4960,-73.5640,45.5150,-73.5390);
+  nwr["tourism"~"^(gallery|museum|hotel|hostel|guest_house|artwork_shop)$"](45.4960,-73.5640,45.5150,-73.5390);
+  nwr["craft"](45.4960,-73.5640,45.5150,-73.5390);
+  nwr["office"]["name"](45.4960,-73.5640,45.5150,-73.5390); );
+out tags center;

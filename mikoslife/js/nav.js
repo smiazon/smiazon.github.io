@@ -1,0 +1,266 @@
+// ============================================================================
+//  Way-finding, GTA style: an objective (a cyan dot other code sets: the tutorial points at the flat's door, the coffee table…) and the
+//  player's own waypoint (violet, set on the big map), each with a small marker floating over the real spot, and a route to the one that
+//  leads (the waypoint if there is one, else the objective) along the streets: A* over a 2 m grid read from the walk mask, sidewalks and
+//  paths cheap, lawns a little dearer, roadway dear (so she crosses, not walks down the middle). Indoors the same on the flat's own floor:
+//  a 10 cm grid rasterised from its colliders, which also draws the floor plan the mini map and the map show at home.
+//  The route is found once and followed: every half second Miko's place on it is found again, and only when she wanders off it (or the
+//  target moves) is it searched anew.
+// ============================================================================
+import { S, THREE, scene, camera, glowTex, colliders, world as coreWorld, solidAt } from './core.js';
+import { maskAt, M, APT, heightAt } from './world.js';
+import * as Wm from './world.js';
+import { sfx } from './audio.js';
+import { FURN } from './homefurn.js';
+
+const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const NAV = { obj: null, wp: null, route: null, rIn: false, rKey: '', rT: 0, rAge: 9, near: 0, cur: null };
+export const OBJ_COL = '#5ff2ff', WP_COL = '#c08cff';/* cyan: the game's; violet: the player's own */
+const dog = () => window.__miko && window.__miko.A && window.__miko.A.dog;
+
+// ---------------------------------------------------------------- the flat's frame (u across, v deep; world.js buildApartment)
+const RT = () => { const r = APT.entryYaw || 0; return [Math.cos(r), Math.sin(r)]; };
+/* a spot in the flat (its own u, v metres) as a world point, on its floor */
+export function flatXZ(u, v) { const [c, s] = RT(); return { x: APT.ox + u * c + v * s, z: APT.oz - u * s + v * c, y: APT.fy, indoor: true }; }
+export const flatUV = (x, z) => APT.toLocal ? APT.toLocal(x, z) : [0, 0];
+/* named spots in the flat, for the tutorial: flatSpot('door'), flatSpot('coffeeTable')… (read live: furniture is placed the first time home) */
+export function flatSpots() {
+  const F = FURN, b = F.bed, sp = {
+    door: [2.88, -0.35], coffeeTable: [5.35, 7.85], tv: [3.95, 7.7], sofa: [6.5, 8.3], records: [4.95, 9.55], kitchen: [6.4, 2.6], fishTank: [7.28, 4.06],
+    bath: [8.7, 3.3], shower: [1.1, 2.2], balcony: [1.8, 9.3], bedroom: [1.9, 6.4], studio: [8.8, 7.8], water: APT.water, food: APT.food,
+    bed: b ? [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2] : [1.3, 7.0], dogBed: F.dog ? [F.dog[0], F.dog[1]] : [9.98, 7.92],
+    piano: F.piano ? F.piano.seat : [9.8, 7.0], drums: F.drums ? F.drums.seat : [9.6, 9.3], wallMap: [10.2, 7.6] };
+  return sp;
+}
+export function flatSpot(name) { const p = flatSpots()[name]; if (!p) return null; const w = flatXZ(p[0], p[1]); w.label = ''; return w; }
+/* inside the flat's walls? (the landing past the front door counts as outside) */
+export function inFlat(x, z) { if (!APT.toLocal) return false; const [u, v] = APT.toLocal(x, z); return u > -0.2 && u < 10.9 && v > -0.1 && v < 10.5; }
+
+// ---------------------------------------------------------------- the API
+/* setObjective({x, z, y?, label?, indoor?}) or setObjective({u, v, label?}) for a spot in the flat (its own metres), or
+   setObjective('door' | 'coffeeTable' | …) for one of flatSpots(); clearObjective() */
+export function setObjective(o) {
+  if (typeof o === 'string') o = flatSpot(o); if (!o) return clearObjective();
+  if (o.u !== undefined) { const w = flatXZ(o.u, o.v); o = Object.assign({}, o, { x: w.x, z: w.z, y: o.y ?? w.y, indoor: true }); }
+  NAV.obj = { x: +o.x, z: +o.z, y: o.y, label: o.label || '', indoor: o.indoor ?? inFlat(o.x, o.z) }; NAV.rKey = ''; mk.obj.show(NAV.obj); return NAV.obj;
+}
+export function clearObjective() { NAV.obj = null; NAV.rKey = ''; mk.obj.hide(); }
+export function setWaypoint(o) { if (!o) return clearWaypoint(); NAV.wp = { x: +o.x, z: +o.z, y: o.y, indoor: o.indoor ?? (S.indoor && inFlat(o.x, o.z)) }; NAV.rKey = ''; mk.wp.show(NAV.wp); return NAV.wp; }
+export function clearWaypoint() { NAV.wp = null; NAV.rKey = ''; mk.wp.hide(); }
+/* the map's click / Enter: a waypoint there, or (on the one already there) none */
+export function toggleWaypointAt(x, z, indoor, near) { const w = NAV.wp; if (w && !!w.indoor === !!indoor && Math.hypot(w.x - x, w.z - z) < near) { clearWaypoint(); return false; } setWaypoint({ x, z, indoor }); return true; }
+export const navTarget = () => NAV.wp || NAV.obj;
+
+// ---------------------------------------------------------------- the town's walk grid (2 m cells), read a few rows a frame after start
+const CS = 2; const G = { w: 0, h: 0, x0: 0, z0: 0, cost: null, row: 0, ready: false };
+function costAt(x, z) { const m = maskAt(x, z); if (m === M.WATER || m === M.BLD || m === M.TRENCH) return 0; if (!coreWorld.walkable(x, z)) return 0;
+  return m === M.WALK || m === M.BRIDGE ? 10 : m === M.PARK ? 12 : m === M.ROAD ? 26 : 14; }
+function gridStep(rows) {
+  if (G.ready) return; if (!G.cost) { G.x0 = Wm.X0; G.z0 = Wm.Z0; G.w = Math.ceil(Wm.MW / CS); G.h = Math.ceil(Wm.MH / CS); G.cost = new Uint8Array(G.w * G.h); G.q = new Uint8Array(G.w * G.h); }/* q: which quarters of a cell are open (bits, SUB order) */
+  const end = Math.min(G.h, G.row + rows);
+  for (let j = G.row; j < end; j++) for (let i = 0; i < G.w; i++) { const x = G.x0 + i * CS, z = G.z0 + j * CS; let best = 0;
+    let qb = 0; SUB.forEach(([ox, oz], b) => { const c = costAt(x + ox, z + oz); if (c) qb |= 1 << b; if (c && (!best || c < best)) best = c; });/* (a cell any quarter of which she can walk) */
+    G.cost[j * G.w + i] = best; G.q[j * G.w + i] = qb; }
+  G.row = end; if (G.row >= G.h) G.ready = true;
+}
+const SUB = [[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]];
+/* then the solid things the mask doesn't know (city buildings over a lawn, fences, kiosks): 32-cell blocks nearest Miko first, a couple of
+   milliseconds a frame; a quarter of a cell is shut when something at her height stands within 25 cm of it */
+const BK = 32; let BQ = null; const BD = [];/* BD: blocks round the flat, put off while she's in it (its building's walls stand aside for her then) */
+function solidStep(budget) {
+  const d = dog(); if (!d) return; if (!BQ) { const bw = Math.ceil(G.w / BK), bh = Math.ceil(G.h / BK), ci = (d.pos.x - G.x0) / CS / BK, cj = (d.pos.z - G.z0) / CS / BK; BQ = [];
+    for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) BQ.push([i, j, (i + 0.5 - ci) ** 2 + (j + 0.5 - cj) ** 2]); BQ.sort((a, b) => b[2] - a[2]); }
+  if (!S.indoor && BD.length) BQ.push(...BD.splice(0));
+  const t0 = performance.now(); let n = 0;
+  while (BQ.length && performance.now() - t0 < budget) { const bk = BQ.pop(), [bi, bj] = bk; n++;
+    if (S.indoor && Math.hypot(G.x0 + (bi + 0.5) * BK * CS - APT.ox, G.z0 + (bj + 0.5) * BK * CS - APT.oz) < 110) { BD.push(bk); continue; }
+    for (let j = bj * BK; j < Math.min(G.h, bj * BK + BK); j++) for (let i = bi * BK; i < Math.min(G.w, bi * BK + BK); i++) { const k = j * G.w + i; if (!G.cost[k]) continue; const x = G.x0 + i * CS, z = G.z0 + j * CS; let open = 0;
+      let qb = 0; SUB.forEach(([ox, oz], b) => { const qx = x + ox, qz = z + oz; if (costAt(qx, qz) && !solidAt(qx, qz, heightAt(qx, qz) + 0.45, 0.25)) { open++; qb |= 1 << b; } }); G.q[k] = qb;
+      if (!open) G.cost[k] = 0; else if (open < 3) G.cost[k] = Math.min(60, G.cost[k] + 6);/* (half shut: squeeze by, but rather not) */ } }
+  if (!BQ.length && !BD.length) { G.solid = true; NAV.rKey = ''; }/* all read: the route found again on the full grid */
+  else if (n) G.solidN = (G.solidN || 0) + n;
+}
+
+// ---------------------------------------------------------------- A* on a cost grid (8 neighbours, octile, a little greedy: weight 1.25)
+function astar(cost, W, H, s, t, cmin, maxN, edge = 0) {
+  const N = W * H; if (!astar.g || astar.g.length < N) { astar.g = new Float32Array(N); astar.p = new Int32Array(N); astar.st = new Uint32Array(N); astar.cl = new Uint32Array(N); astar.stamp = 0; }
+  const g = astar.g, par = astar.p, st = astar.st, cl = astar.cl, sp = ++astar.stamp;
+  let hk = new Float32Array(4096), hv = new Int32Array(4096), hn = 0;
+  const push = (k, v) => { if (hn >= hk.length) { const a = new Float32Array(hk.length * 2); a.set(hk); hk = a; const b = new Int32Array(hv.length * 2); b.set(hv); hv = b; } let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
+  const pop = () => { const v = hv[0], k = hk[--hn], x = hv[hn]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hn) break; if (c + 1 < hn && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = x; return v; };
+  const tx = t % W, tz = (t / W) | 0, hW = cmin * 1.25;
+  const h = n => { const dx = Math.abs(n % W - tx), dz = Math.abs(((n / W) | 0) - tz); return hW * (Math.max(dx, dz) + 0.4142 * Math.min(dx, dz)); };
+  g[s] = 0; st[s] = sp; par[s] = -1; push(h(s), s); let n = 0;
+  while (hn) { const c = pop(); if (cl[c] === sp) continue; cl[c] = sp; if (c === t) break; if (++n > maxN) return null;
+    const cx = c % W, cz = (c / W) | 0, gc = g[c];
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const nx = cx + dx, nz = cz + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
+      const q = nz * W + nx, cq = cost[q]; if (!cq || cl[q] === sp) continue; if (dx && dz && (!cost[cz * W + nx] || !cost[nz * W + cx])) continue;/* (no cutting a corner) */
+      let ce = cq; if (edge && (!cost[q - 1] || !cost[q + 1] || !cost[q - W] || !cost[q + W])) ce += edge;/* (hugging a wall: dearer, so the line keeps to the middle of the walk) */
+      const ng = gc + (dx && dz ? 1.4142 : 1) * (ce + cost[c]) * 0.5; if (st[q] === sp && g[q] <= ng) continue; st[q] = sp; g[q] = ng; par[q] = c; push(ng + h(q), q); } }
+  if (cl[t] !== sp) return null; const out = []; for (let c = t; c >= 0; c = par[c]) out.push(c); return out.reverse();
+}
+/* the nearest open cell (a waypoint dropped on a roof, Miko on a bench) */
+function snap(cost, W, H, i, j, R) { i = clamp(i, 0, W - 1); j = clamp(j, 0, H - 1); if (cost[j * W + i]) return j * W + i;
+  for (let r = 1; r <= R; r++) for (let a = -r; a <= r; a++) for (const [x, z] of [[i + a, j - r], [i + a, j + r], [i - r, j + a], [i + r, j + a]]) if (x >= 0 && z >= 0 && x < W && z < H && cost[z * W + x]) return z * W + x; return -1; }
+/* string-pulling: from each kept cell, straight on to the farthest cell ahead it can see over ground no dearer than what the path itself
+   crossed between them (so a line never cuts across a roadway the path didn't, nor through a wall) */
+function pull(cost, W, p, look, Qb) { if (p.length < 3) return p; const out = [p[0]]; let i = 0;
+  const los = (a, b, cmax, road) => { const ax = a % W + 0.5, az = ((a / W) | 0) + 0.5, bx = b % W + 0.5, bz = ((b / W) | 0) + 0.5, n = Math.ceil(Math.hypot(bx - ax, bz - az) * 4); let rd = 0, lastK = -1;
+    for (let k = 1; k < n; k++) { const fx = ax + (bx - ax) * k / n, fz = az + (bz - az) * k / n, ix = fx | 0, iz = fz | 0, ck = iz * W + ix, c = cost[ck]; if (!c || c > cmax) return false;
+      if (Qb && !(Qb[ck] >> (((fx - ix) >= 0.5 ? 1 : 0) + ((fz - iz) >= 0.5 ? 2 : 0)) & 1)) return false;/* (a shut quarter of the cell) */
+      if (ck !== lastK) { lastK = ck; if (c > 14 && ++rd > road + 1) return false; } } return true; };
+  while (i < p.length - 1) { let best = i + 1, cmax = cost[p[i]], road = 0; for (let j = i + 1; j < Math.min(p.length, i + look); j++) { const cj = cost[p[j]]; cmax = Math.max(cmax, cj); if (cj > 14) road++; if (los(p[i], p[j], cmax, road)) best = j; } out.push(p[best]); i = best; }
+  return out; }
+/* a cell's point: the middle of its open quarters (a cell half in a wall puts its point on the open side) */
+function cellPt(c) { const W = G.w, x = G.x0 + (c % W) * CS, z = G.z0 + ((c / W) | 0) * CS, qb = G.q[c]; let sx = 0, sz = 0, n = 0; SUB.forEach(([ox, oz], b) => { if (qb >> b & 1) { sx += ox; sz += oz; n++; } }); return n ? [x + sx / n, z + sz / n] : [x + 1, z + 1]; }
+/* fewer points (Douglas-Peucker), then a softer line (one round of Chaikin) */
+function simplify(P, eps) { if (P.length < 3) return P; const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const stk = [[0, P.length - 1]];
+  while (stk.length) { const [a, b] = stk.pop(); const [ax, az] = P[a], [bx, bz] = P[b], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1; let md = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs((P[i][0] - ax) * dz - (P[i][1] - az) * dx) / L; if (d > md) { md = d; mi = i; } } if (md > eps) { keep[mi] = 1; stk.push([a, mi], [mi, b]); } }
+  return P.filter((_, i) => keep[i]); }
+function chaikin(P) { if (P.length < 3) return P; const o = [P[0]]; for (let i = 0; i + 1 < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1]; if (i) o.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25]); if (i + 2 < P.length) o.push([ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]); } o.push(P[P.length - 1]); return o; }
+
+function townRoute(sx, sz, tx, tz) {
+  if (!G.ready) return [[sx, sz], [tx, tz]];/* (the grid still being read: a straight line meanwhile) */
+  const W = G.w, H = G.h, s = snap(G.cost, W, H, Math.floor((sx - G.x0) / CS), Math.floor((sz - G.z0) / CS), 8), t = snap(G.cost, W, H, Math.floor((tx - G.x0) / CS), Math.floor((tz - G.z0) / CS), 25);
+  if (s < 0 || t < 0) return [[sx, sz], [tx, tz]]; const p = astar(G.cost, W, H, s, t, 10, 600000, 8); if (!p) return [[sx, sz], [tx, tz]];
+  const P = pull(G.cost, W, p, 80, G.q).map(cellPt); P[0] = [sx, sz]; P.push([tx, tz]); return P;/* (no corner rounding: a rounded corner would cut into the building it goes round) */
+}
+
+// ---------------------------------------------------------------- the flat: its plan and its floor grid, from its colliders
+const PU0 = -0.45, PV0 = -1.35, PU1 = 11.05, PV1 = 10.75, PC = 0.1, PW = Math.round((PU1 - PU0) / PC), PH = Math.round((PV1 - PV0) / PC);
+export const PLAN = { c: null, big: null, n: -1, cost: null, boxes: [], PU0, PV0, PU1, PV1, PX: 48 };
+function flatBoxes() {
+  const FY = APT.fy, [cR, sR] = RT(), out = [];
+  for (const c of colliders) { if (c.poly || c.aptHole) continue; const [cu, cv] = APT.toLocal(c.cx, c.cz); if (cu < PU0 - 1 || cu > PU1 + 1 || cv < PV0 - 1 || cv > PV1 + 1) continue;
+    if (Math.abs(c.bottom - FY) > 0.7 && !(c.bottom < FY && c.top > FY + 0.2)) continue;/* (the floors above and below: not ours) */
+    if (c.top < FY + 0.05 || c.bottom > FY + 2.6) continue;/* the floor slab itself, the ceiling's lights */
+    if (c.hx > 7 || c.hz > 7) continue;
+    const pts = []; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const lx = a * c.hx, lz = b * c.hz, dx = lx * c.co + lz * c.si, dz = -lx * c.si + lz * c.co; pts.push(APT.toLocal(c.cx + dx, c.cz + dz)); }
+    const ht = c.top - FY; out.push({ pts, wall: ht > 2.0 && c.bottom <= FY + 0.2 && Math.min(c.hx, c.hz) < 0.2, ht, low: ht < 0.26 });/* (a wall is tall and thin: the fridge is furniture) */ }
+  return out;
+}
+function buildPlan() {
+  if (!APT.toLocal) return false; PLAN.n = colliders.length; const B = PLAN.boxes = flatBoxes();
+  // the floor grid: open where the slab is (or the landing past the door), shut under anything Miko can't walk through
+  const cost = new Uint8Array(PW * PH), onFloor = (u, v) => (u > -0.1 && u < 10.85 && v > -0.12 && v < 10.42) || (u > 1.98 && u < 3.78 && v > -1.3 && v <= 0.2);
+  for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) { const u = PU0 + (i + 0.5) * PC, v = PV0 + (j + 0.5) * PC; cost[j * PW + i] = onFloor(u, v) ? 1 : 0; }
+  const fill = (b, pad, val) => { const P = b.pts; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const [u, v] of P) { u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    for (let j = Math.max(0, Math.floor((v0 - pad - PV0) / PC)); j <= Math.min(PH - 1, Math.floor((v1 + pad - PV0) / PC)); j++) for (let i = Math.max(0, Math.floor((u0 - pad - PU0) / PC)); i <= Math.min(PW - 1, Math.floor((u1 + pad - PU0) / PC)); i++) {
+      const u = PU0 + (i + 0.5) * PC, v = PV0 + (j + 0.5) * PC; if (inQuad(P, u, v, pad)) { const k = j * PW + i; if (val === 0) cost[k] = 0; else if (cost[k]) cost[k] = Math.max(cost[k], val); } } };
+  for (const b of B) if (!b.low) fill(b, 0.32, 3);/* a soft margin: the route keeps off the furniture */
+  for (const b of B) if (!b.low) fill(b, 0.16, 0);
+  PLAN.cost = cost; drawPlan(); return true;
+}
+function inQuad(P, u, v, pad) { let inside = true; for (let k = 0; k < 4; k++) { const [au, av] = P[k], [bu, bv] = P[(k + 1) % 4], eu = bu - au, ev = bv - av, L = Math.hypot(eu, ev) || 1; if (((u - au) * ev - (v - av) * eu) / L > pad) { inside = false; break; } } if (inside) return true;
+  inside = true; for (let k = 0; k < 4; k++) { const [au, av] = P[k], [bu, bv] = P[(k + 1) % 4], eu = bu - au, ev = bv - av, L = Math.hypot(eu, ev) || 1; if (((u - au) * ev - (v - av) * eu) / L < -pad) { inside = false; break; } } return inside; }/* (either winding) */
+// room names, in the flat's own metres
+const ROOMS = [['Entry', 2.95, 1.05], ['Bath', 1.1, 2.6], ['Kitchen', 6.3, 2.35], ['Bath', 8.75, 3.85], ['Bedroom', 1.85, 5.6], ['Living', 5.15, 6.2], ['Studio', 8.85, 6.65], ['Balcony', 1.75, 9.45]];
+const THINGS = [['bed', 'Bed'], ['sofa', 'Sofa'], ['coffeeTable', 'Table'], ['tv', 'TV'], ['fishTank', 'Tank'], ['piano', 'Piano'], ['drums', 'Drums'], ['records', 'Records']];
+export const planRooms = () => ROOMS;
+function drawPlan() {
+  const PX = PLAN.PX, w = Math.round((PU1 - PU0) * PX), h = Math.round((PV1 - PV0) * PX);
+  const c = PLAN.c || (PLAN.c = document.createElement('canvas')); c.width = w; c.height = h; const g = c.getContext('2d');
+  const P = (u, v) => [(u - PU0) * PX, (v - PV0) * PX];
+  g.fillStyle = '#0d1018'; g.fillRect(0, 0, w, h);
+  // the floor: warm boards in the rooms, the landing a little darker
+  g.fillStyle = '#2c2833'; { const [a, b] = P(-0.13, -0.16), [d, e] = P(10.87, 10.44); g.fillRect(a, b, d - a, e - b); }
+  g.fillStyle = '#1f1c26'; { const [a, b] = P(1.98, -1.3), [d, e] = P(3.78, -0.1); g.fillRect(a, b, d - a, e - b); }
+  const quad = b => { g.beginPath(); b.pts.forEach(([u, v], i) => { const [x, y] = P(u, v); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
+  // furniture: soft gold outlines; low things (rugs, steps) fainter
+  g.lineJoin = 'round';
+  for (const b of PLAN.boxes) { if (b.wall) continue; quad(b); g.fillStyle = b.low ? 'rgba(232,182,100,.07)' : 'rgba(232,182,100,.16)'; g.fill(); g.strokeStyle = b.low ? 'rgba(232,182,100,.25)' : 'rgba(240,200,130,.7)'; g.lineWidth = Math.max(1, PX * 0.025); g.stroke(); }
+  // walls: cream, solid
+  g.fillStyle = '#e9dfca'; for (const b of PLAN.boxes) if (b.wall) { quad(b); g.fill(); }
+  PLAN.big = null;
+}
+/* the map's version: the plan bigger, with room and furniture names (upright, the map isn't turned) */
+export function planBig() {
+  if (!PLAN.c) return null; if (PLAN.big) return PLAN.big; const k = 2, c = PLAN.big = document.createElement('canvas'); c.width = PLAN.c.width * k; c.height = PLAN.c.height * k; const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true; g.drawImage(PLAN.c, 0, 0, c.width, c.height); const PX = PLAN.PX * k, P = (u, v) => [(u - PU0) * PX, (v - PV0) * PX];
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `600 ${Math.round(PX * 0.2)}px Josefin Sans, sans-serif`; g.fillStyle = 'rgba(247,242,230,.82)'; for (const [n, u, v] of ROOMS) { const [x, y] = P(u, v); g.fillText(n.toUpperCase(), x, y); }
+  g.font = `italic 400 ${Math.round(PX * 0.19)}px Fraunces, Georgia, serif`; g.fillStyle = 'rgba(240,200,130,.85)'; const SP = flatSpots();
+  for (const [k2, n] of THINGS) { const p = SP[k2]; if (!p) continue; const [x, y] = P(p[0], p[1]); g.fillText(n, x, y + PX * 0.28); }
+  return c;
+}
+function flatRoute(su, sv, tu, tv) {
+  if (!PLAN.cost) return null; const W = PW, H = PH, s = snap(PLAN.cost, W, H, Math.floor((su - PU0) / PC), Math.floor((sv - PV0) / PC), 6), t = snap(PLAN.cost, W, H, Math.floor((tu - PU0) / PC), Math.floor((tv - PV0) / PC), 12);
+  if (s < 0 || t < 0) return null; const p = astar(PLAN.cost, W, H, s, t, 1, 60000); if (!p) return null;
+  const P = p.map(c => [PU0 + (c % W + 0.5) * PC, PV0 + (((c / W) | 0) + 0.5) * PC]); P[0] = [su, sv]; P.push([tu, tv]);
+  return chaikin(chaikin(simplify(P, 0.08))).map(([u, v]) => { const w = flatXZ(u, v); return [w.x, w.z]; });
+}
+export function planReady() { if (!APT.toLocal) return false; const now = performance.now(); if (PLAN.n !== colliders.length && (!PLAN.c || now > (PLAN.t || 0))) { PLAN.t = now + 3000; buildPlan(); } return !!PLAN.c; }/* (built again when colliders come: the furniture arrives the first time home) */
+
+// ---------------------------------------------------------------- the 3D markers: a small glowing diamond over the spot, bobbing, seen faintly through walls
+function marker(col) {
+  const grp = new THREE.Group(); grp.visible = false; grp.name = 'navmarker'; const C = new THREE.Color(col);
+  const geo = new THREE.OctahedronGeometry(0.5, 0); geo.scale(0.75, 1.25, 0.75);
+  const solid = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: C, transparent: true, opacity: 0.95, fog: false }));
+  const ghost = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: C, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false, fog: false })); ghost.renderOrder = 20;
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false })); glow.scale.setScalar(2.4); glow.renderOrder = 21;/* (the halo shows through walls too: where it is, even behind a building) */
+  for (const m of [solid, ghost, glow]) { m.frustumCulled = false; grp.add(m); }
+  scene.add(grp); let tgt = null;
+  return { grp, show(t) { tgt = t; }, hide() { tgt = null; grp.visible = false; },
+    tick(T, ph) { if (!tgt) return; const on = !S.cine && !!tgt.indoor === !!S.indoor; grp.visible = on; if (!on) return;
+      const y0 = tgt.y ?? (tgt.indoor ? APT.fy : heightAt(tgt.x, tgt.z)), d = Math.hypot(camera.position.x - tgt.x, camera.position.y - y0, camera.position.z - tgt.z);
+      const s = clamp(d * (tgt.indoor ? 0.032 : 0.062), tgt.indoor ? 0.16 : 0.4, 22), lift = tgt.indoor ? 0.95 : 1.6 + s * 0.9;
+      grp.position.set(tgt.x, y0 + lift + Math.sin(T * 2.1 + ph) * 0.12 * s, tgt.z); grp.scale.setScalar(s); solid.rotation.y = ghost.rotation.y = T * 0.9 + ph; glow.material.opacity = 0.34 + 0.12 * Math.sin(T * 3 + ph); } };
+}
+const mk = { obj: marker(OBJ_COL), wp: marker(WP_COL) };
+
+// ---------------------------------------------------------------- each frame: read the grid, follow the route, arrive
+let started = false;
+export function updateNav(dt, T) {
+  if (!started) { started = true; } if (!S.cine) { if (!G.ready) gridStep(S.indoor ? 14 : 8); else if (!G.solid) solidStep(S.indoor ? 4 : 2); }
+  mk.obj.tick(T, 0); mk.wp.tick(T, 1.7);
+  const d = dog(); if (!d) return; const tg = navTarget(); if (!tg) { NAV.route = null; return; }
+  NAV.rT -= dt; NAV.rAge += dt; if (NAV.rT > 0) return; NAV.rT = 0.5;
+  const px = d.pos.x, pz = d.pos.z, inn = !!S.indoor;
+  // arrived: the waypoint goes (a soft sound); an objective stays until its owner clears it
+  const dd = Math.hypot(tg.x - px, tg.z - pz), arr = tg.indoor ? 0.7 : 6; NAV.near = dd;
+  if (!!tg.indoor === inn && dd < arr) { if (tg === NAV.wp) { clearWaypoint(); try { sfx('arrive'); } catch (e) {} NAV.route = null; return; } NAV.route = null; return; }
+  const key = (tg === NAV.wp ? 'w' : 'o') + (inn ? 'i' : 't') + tg.x.toFixed(1) + ',' + tg.z.toFixed(1);
+  if (key === NAV.rKey && NAV.route && NAV.rAge < (G.solid || inn ? 30 : 4)) {/* (while the grid is still being read: found again every few seconds) */ const off = onRoute(px, pz); if (off < (inn ? 0.9 : 9)) return; if (NAV.rAge < 1) return; }/* still on it */
+  NAV.rKey = key; NAV.rAge = 0; NAV.rIn = inn;
+  if (inn) { if (!planReady()) { NAV.route = null; return; } const [su, sv] = flatUV(px, pz); let tu, tv; if (tg.indoor) [tu, tv] = flatUV(tg.x, tg.z); else[tu, tv] = [2.88, -1.0];/* outside: out the front door first */ NAV.route = flatRoute(su, sv, tu, tv); }
+  else { let tx = tg.x, tz = tg.z; if (tg.indoor && APT.door) [tx, tz] = APT.door;/* home: to the street door */ NAV.route = townRoute(px, pz, tx, tz); }
+  NAV.seg = 0;
+}
+/* how far Miko is off the route, and where on it she is (NAV.seg, NAV.cur: the point on it) */
+function onRoute(px, pz) { const R = NAV.route; if (!R || R.length < 2) return 1e9; let bd = 1e9, bs = 0, bx = px, bz = pz;
+  for (let i = Math.max(0, (NAV.seg || 0) - 3); i + 1 < R.length; i++) { const [ax, az] = R[i], [cx, cz] = R[i + 1], ex = cx - ax, ez = cz - az, L2 = ex * ex + ez * ez || 1, t = clamp(((px - ax) * ex + (pz - az) * ez) / L2, 0, 1), qx = ax + ex * t, qz = az + ez * t, dd = Math.hypot(px - qx, pz - qz);
+    if (dd < bd) { bd = dd; bs = i; bx = qx; bz = qz; } if (bd < 1 && i > bs + 30) break; }
+  NAV.seg = bs; NAV.cur = [bx, bz]; return bd; }
+/* the route ahead of Miko, from her own spot (for drawing) */
+export function routeAhead() { const R = NAV.route, d = dog(); if (!R || !d || NAV.rIn !== !!S.indoor) return null; onRoute(d.pos.x, d.pos.z); const o = [[d.pos.x, d.pos.z]]; if (NAV.cur) o.push(NAV.cur); for (let i = (NAV.seg || 0) + 1; i < R.length; i++) o.push(R[i]); return o; }
+export const routeColor = () => NAV.wp ? WP_COL : OBJ_COL;
+
+// ---------------------------------------------------------------- drawing helpers for main.js's maps (in whatever transform the map is in)
+/* the route as a glowing line with chevrons every `gap` units pointing the way; w: line width in the context's units */
+export function drawRoute(g, pts, w, gap, P = (x, z) => [x, z]) {
+  if (!pts || pts.length < 2) return; const col = routeColor(), Q = pts.map(([x, z]) => P(x, z));
+  g.save(); g.lineJoin = g.lineCap = 'round'; g.beginPath(); Q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.strokeStyle = 'rgba(8,10,20,.75)'; g.lineWidth = w * 1.9; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke();
+  // chevrons
+  g.strokeStyle = 'rgba(10,12,24,.9)'; g.lineWidth = w * 0.42; let acc = gap * 0.6;
+  for (let i = 0; i + 1 < Q.length; i++) { const [ax, ay] = Q[i], [bx, by] = Q[i + 1], L = Math.hypot(bx - ax, by - ay); if (!L) continue; const ux = (bx - ax) / L, uy = (by - ay) / L;
+    while (acc < L) { const x = ax + ux * acc, y = ay + uy * acc, s = w * 0.62; g.beginPath(); g.moveTo(x - ux * s - uy * s, y - uy * s + ux * s); g.lineTo(x + ux * s * 0.6, y + uy * s * 0.6); g.lineTo(x - ux * s + uy * s, y - uy * s - ux * s); g.stroke(); acc += gap; }
+    acc -= L; }
+  g.restore();
+}
+/* a target's dot: cyan disc (objective) or violet pin-diamond (waypoint), radius r */
+export function drawDot(g, x, y, r, kind, T = 0) {
+  const col = kind === 'wp' ? WP_COL : OBJ_COL; g.save(); g.translate(x, y);
+  const pulse = 1 + 0.25 * (0.5 + 0.5 * Math.sin(T * 3)); g.globalAlpha = 0.35; g.fillStyle = col; g.beginPath(); g.arc(0, 0, r * 1.7 * pulse, 0, TAU); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = col; g.strokeStyle = 'rgba(8,10,20,.95)'; g.lineWidth = r * 0.35; g.beginPath();
+  if (kind === 'wp') { g.moveTo(0, -r * 1.25); g.lineTo(r, 0); g.lineTo(0, r * 1.25); g.lineTo(-r, 0); g.closePath(); } else g.arc(0, 0, r, 0, TAU);
+  g.stroke(); g.fill(); g.restore();
+}
+/* off the mini map: the dot held on its rim with a little arrow pointing out toward it */
+export function drawEdge(g, cx, cy, R, ang, r, kind) {
+  const col = kind === 'wp' ? WP_COL : OBJ_COL, x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R; g.save(); g.translate(x, y); g.rotate(ang);
+  g.fillStyle = col; g.strokeStyle = 'rgba(8,10,20,.95)'; g.lineWidth = r * 0.3; g.beginPath(); g.moveTo(r * 1.9, 0); g.lineTo(r * 0.5, -r * 1.1); g.lineTo(r * 0.5, r * 1.1); g.closePath(); g.stroke(); g.fill(); g.restore();
+  drawDot(g, x, y, r * 0.8, kind);
+}
+window.__mikoNav = { setObjective, clearObjective, setWaypoint, clearWaypoint, flatXZ, flatSpot, flatSpots, NAV, G, PLAN };

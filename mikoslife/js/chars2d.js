@@ -6,7 +6,7 @@
 //  (hair, hats, noses, ears), riding the neck, so any head goes on any body. One instanced draw for the town: cylindrical
 //  billboards, feet on the ground, lit by the scene (lamps, the light map, fog). Glasses restyle them by uniforms (FLATU).
 // ============================================================================
-import {THREE,scene,camera} from './core.js';
+import {THREE,scene,camera,FLATU} from './core.js';
 import {Q} from './quality.js';
 
 const PI=Math.PI,TAU=PI*2,sn=Math.sin,cs=Math.cos,cl=(v,a,b)=>v<a?a:v>b?b:v;
@@ -492,7 +492,7 @@ function humanKit(name){const ks=HUMANH[name]/1.79;return {name,flat:1,human:1,s
 // ================================================================ the set: one instanced draw for every figure in town
 /* per instance: where (x, y, z, scale), the lean and build (tilt, width, the head's roll, flags), the body's cell and quad, the head's
    cell, quad and anchor, and the palette (six body colours, three for the head) */
-export const FLATU={uMode:{value:new THREE.Vector4(0,1,0,0)},uInk:{value:new THREE.Color(0x1c1418)},uRim:{value:new THREE.Vector4(1,0.92,0.8,0.45)},uShd:{value:new THREE.Vector3(0.7,0.68,0.82)}};
+export {FLATU};/* (2026-11-30: kept in core.js, where each pair sets them) */
 /* uMode: x fill (0 their colours, 1 all white, 2 all black), y how much the scene lights them (1, or 0 flat), w the rim over the ink too (1); uInk
    the outline; uRim: colour and strength of the rim light the scene's lamps cast round their edges; uShd: the shade's tint */
 const VS_PARS=`attribute vec4 iP,iX,iB,iBq,iH,iHq,iHa;attribute vec3 iC0,iC1,iC2;varying vec2 vUv;varying float vQ,vFl,vRimU;varying vec3 vC0,vC1,vC2;`;

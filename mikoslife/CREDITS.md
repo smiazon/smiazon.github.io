@@ -1,5 +1,10 @@
 # Credits
 
+## Paintings
+
+The Starry night glasses paint the sky with Vincent van Gogh's *Wheat Field with Cypresses* (1889, The Metropolitan Museum of Art,
+New York), from Wikimedia Commons (1920 x 1504), public domain: `assets/art/wheat_cypresses.jpg`.
+
 ## Business logos (assets/logos) — personal use only, never publish
 
 The neon shop signs in the Old Port, on the piers and in the Cité Multimédia draw each business's real logo.

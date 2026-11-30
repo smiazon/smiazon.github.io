@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Inter (UI) · JetBrains Mono (keys, numbers, terminal bits) · Fredoka (the radio only) · Cormorant + VT323 stay for the canvas-drawn maps -->
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Josefin+Sans:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300;1,500&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Josefin+Sans:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300;1,500&family=VT323&family=Silkscreen&family=Caveat+Brush&family=Zen+Old+Mincho:wght@400;700&family=Nunito:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ---- Miko UI system: clean and sharp, one look over all the worlds ----
    flat dark glass, 1px hairlines, 2–4 px corners, one accent (amber), Inter for words, JetBrains Mono for keys and numbers.
@@ -1003,6 +1003,111 @@ html.touch #tc .side{top:calc(var(--sa-t) + 2px)!important;left:var(--sa-l)!impo
 html.touch #hudstack{display:none!important}/* (the chips are keyboard reminders: the side buttons are their touch twins) */
 @media (orientation:portrait){html.touch{--slot-b:calc(env(safe-area-inset-bottom) + 200px)}html.touch #obline,html.touch #scent{max-width:calc(100vw - 32px)!important}
   html.touch #area{top:calc(var(--sa-t) + var(--mm) + 16px)!important}html.touch #tc .ghost{left:calc(env(safe-area-inset-left) + 18px)!important}/* (clear of Run) */html.touch #toast{top:calc(var(--sa-t) + var(--mm) + 64px)!important}}
+</style>
+<style id="skins">
+/* =====================================================================================================================
+   SKINS (2026-11-30): each pair of glasses dresses the UI in its own world: people's words, the prompt, the chips and the
+   status line, the place names, the case. glasses.js puts the pair on <html data-skin> (and html.skday by day for the
+   pairs the clock turns). No glasses (dog) and the Lab keep the Carnet de nuit. Last on the page, so it wins; positions
+   stay the layout's (one bottom slot, the top-right column), except the bar looks, which sit just above the slot.
+   ===================================================================================================================== */
+.talk .who{display:none}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]){--sk-tfont:500 14px/1.4 var(--sk-font);--sk-pfont:var(--sk-tfont);--sk-up:none;--sk-ls:.02em;--sk-rad:0;--sk-line:1px solid var(--sk-edge);--sk-shadow:var(--mk-shadow)}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) .talk{background:var(--sk-tbg,var(--sk-bg))!important;color:var(--sk-tfg,var(--sk-fg))!important;border:var(--sk-tline,var(--sk-line))!important;border-radius:var(--sk-trad,var(--sk-rad))!important;font:var(--sk-tfont)!important;box-shadow:var(--sk-shadow)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) .talk::before{background:var(--sk-tbg,var(--sk-bg))!important;border-color:var(--sk-tedge,var(--sk-edge))!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) :is(.mk-prompt,#prompt,#homeprompt,#rideprompt){background:var(--sk-bg)!important;color:var(--sk-fg)!important;border:var(--sk-line)!important;outline:0!important;border-radius:var(--sk-rad)!important;font:var(--sk-pfont)!important;text-transform:var(--sk-up)!important;letter-spacing:var(--sk-ls)!important;box-shadow:var(--sk-shadow)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) :is(.mk-prompt,#prompt,#homeprompt,#rideprompt) b{border-color:var(--sk-acc)!important;color:var(--sk-acc)!important;font-family:var(--sk-caps)!important;border-radius:var(--sk-krad,var(--sk-rad))!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) kbd{border-color:var(--sk-acc)!important;color:var(--sk-fg)!important;font-family:var(--sk-caps)!important;border-radius:var(--sk-krad,var(--sk-rad))!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) :is(.mk-chip,#menuchip,#mode){font-family:var(--sk-caps)!important;background:var(--sk-bg)!important;color:var(--sk-fg)!important;border:var(--sk-line)!important;border-radius:var(--sk-rad)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #carnetchip b{color:var(--sk-acc)!important;font-family:var(--sk-head)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #carnetchip .d i.on{background:var(--sk-acc)!important;border-color:var(--sk-acc)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) :is(#toast,#area .n,#msg){font-family:var(--sk-head)!important;color:var(--sk-name,var(--mk-cream))!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #area .j{font-family:var(--sk-caps)!important;color:var(--sk-acc)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #area .j::before,html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #area .j::after{background:var(--sk-acc)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs{background:var(--sk-case,var(--sk-bg))!important;color:var(--sk-fg)!important;border:var(--sk-line)!important;border-top:2px solid var(--sk-acc)!important;outline-color:transparent!important;border-radius:var(--sk-rad)!important;box-shadow:var(--sk-shadow)!important;font-family:var(--sk-font)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs :is(.pr,.x){border-color:var(--sk-edge)!important;color:var(--sk-fg)!important;border-radius:var(--sk-krad,var(--sk-rad))!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs .pr b{font-family:var(--sk-head)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs :is(.pr small,.tb.on){color:var(--sk-acc)!important;font-family:var(--sk-caps)!important;border-color:var(--sk-acc)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs .pr.worn{border-color:var(--sk-acc)!important;box-shadow:inset 0 0 0 1px var(--sk-acc)!important;color:var(--sk-acc)!important}
+html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs .hint{font-family:var(--sk-caps)!important;color:var(--sk-fg)!important}
+#specs .hint .fly{margin-top:6px;opacity:.9}
+
+/* NUIT CLAIRE · by night navy and sodium orange; by day the print: white rounded bubbles with a black line, plain sans, on its own colours */
+html[data-skin=nuit]{--sk-trad:20px;--sk-font:'Nunito','Inter',system-ui,sans-serif;--sk-head:'Nunito','Inter',sans-serif;--sk-caps:'Nunito','Inter',sans-serif;--sk-bg:rgba(10,16,44,.9);--sk-fg:#ffe2c0;--sk-acc:#ff9a3a;--sk-edge:rgba(255,154,58,.55);--sk-rad:14px;--sk-krad:8px;--sk-name:#ffd2a0;--sk-tfont:600 16px/1.3 var(--sk-font)}
+html[data-skin=nuit].skday{--sk-bg:#fffdf9;--sk-fg:#111;--sk-acc:#111;--sk-edge:#111;--sk-line:2px solid #111;--sk-shadow:none;--sk-name:#fffdf9;--sk-tline:2px solid #111}
+html[data-skin=nuit] .talk{text-align:center!important;padding:9px 18px 10px!important;max-width:min(380px,72vw)!important;border-radius:20px!important}
+html[data-skin=nuit] .talk::before{width:12px!important;height:12px!important;bottom:-8px!important;border-width:0 2px 2px 0!important}
+html[data-skin=nuit].skday :is(#toast,#area .n){text-shadow:0 0 2px #111,0 0 2px #111,0 2px 0 #111!important}
+html[data-skin=nuit].skday #specs .pr canvas{border:2px solid #111;border-radius:6px}
+
+/* GOLDEN HOUR · honey light, a warm italic serif, amber glass */
+html[data-skin=golden]{--sk-font:'Cormorant Garamond',Georgia,serif;--sk-head:'Cormorant Garamond',Georgia,serif;--sk-caps:'Josefin Sans',sans-serif;--sk-bg:linear-gradient(180deg,rgba(74,34,18,.88),rgba(38,16,10,.92));--sk-case:linear-gradient(180deg,rgba(84,40,20,.94),rgba(34,14,10,.96));--sk-fg:#ffe6c2;--sk-acc:#ffb45a;--sk-edge:rgba(255,180,90,.45);--sk-rad:18px;--sk-krad:11px;--sk-name:#ffd59a;--sk-tfont:italic 500 18px/1.3 var(--sk-font);--sk-pfont:italic 500 17px/1 var(--sk-font);--sk-shadow:0 10px 40px rgba(120,50,10,.45)}
+html[data-skin=golden] .talk::before{display:none}
+
+/* TOTAL ECLIPSE · black, a gold corona round every box; SPACE · violet night, stars */
+html[data-skin=eclipse],html[data-skin=space]{--sk-font:'Josefin Sans',sans-serif;--sk-head:'Josefin Sans',sans-serif;--sk-caps:'Josefin Sans',sans-serif;--sk-bg:rgba(2,2,6,.94);--sk-fg:#f4ead8;--sk-acc:#ffb060;--sk-edge:rgba(255,176,96,.4);--sk-rad:999px;--sk-krad:999px;--sk-up:uppercase;--sk-ls:.18em;--sk-tfont:400 13px/1.5 var(--sk-font);--sk-pfont:600 12px/1 var(--sk-font);--sk-shadow:0 0 0 1px rgba(255,176,96,.35),0 0 26px rgba(255,140,60,.35);--sk-name:#ffd9a8}
+html[data-skin=eclipse] #specs,html[data-skin=space] #specs{border-radius:22px!important}
+html[data-skin=eclipse] .talk,html[data-skin=space] .talk{border-radius:22px!important;letter-spacing:.06em!important}
+html[data-skin=space]{--sk-bg:radial-gradient(circle at 20% 30%,rgba(255,255,255,.5) 0 1px,transparent 1.5px) 0 0/37px 29px,radial-gradient(circle at 70% 60%,rgba(255,255,255,.35) 0 1px,transparent 1.5px) 0 0/53px 41px,rgba(14,8,38,.94);--sk-acc:#b8a0ff;--sk-edge:rgba(184,160,255,.45);--sk-shadow:0 0 0 1px rgba(184,160,255,.3),0 0 30px rgba(120,90,255,.35);--sk-name:#d8ccff}
+
+/* SEASONS · the season's own paper: snow white and navy, spring sage, a summer night's teal and gold, autumn rust */
+html:is([data-skin=winter],[data-skin=spring],[data-skin=summer],[data-skin=fall]){--sk-font:'Fraunces',Georgia,serif;--sk-head:'Fraunces',Georgia,serif;--sk-caps:'Josefin Sans',sans-serif;--sk-rad:10px;--sk-krad:6px;--sk-tfont:italic 400 16px/1.35 var(--sk-font)}
+html[data-skin=winter]{--sk-bg:rgba(240,245,252,.94);--sk-fg:#1c2a44;--sk-acc:#3a6ab0;--sk-edge:rgba(58,106,176,.4);--sk-name:#f4f8ff;--sk-shadow:0 10px 30px rgba(20,40,80,.25)}
+html[data-skin=spring]{--sk-bg:rgba(226,238,222,.94);--sk-fg:#24402c;--sk-acc:#c8507a;--sk-edge:rgba(36,64,44,.3);--sk-name:#f2f8ee}
+html[data-skin=summer]{--sk-bg:rgba(10,30,34,.92);--sk-fg:#f4e8c8;--sk-acc:#f0c050;--sk-edge:rgba(240,192,80,.4);--sk-name:#ffe8a8}
+html[data-skin=fall]{--sk-bg:rgba(58,26,12,.92);--sk-fg:#ffe2c4;--sk-acc:#f08a3a;--sk-edge:rgba(240,138,58,.45);--sk-name:#ffd2a8}
+
+/* STARRY NIGHT · painterly: a brush hand, deep blue swirled with ultramarine, chrome yellow; LANTERN NIGHT · the same, warmer */
+html:is([data-skin=starry],[data-skin=lantern]){--sk-font:'Caveat Brush','Fraunces',cursive;--sk-head:'Caveat Brush','Fraunces',cursive;--sk-caps:'Caveat Brush','Josefin Sans',cursive;--sk-bg:radial-gradient(ellipse at 18% 30%,rgba(90,140,230,.55),transparent 45%),radial-gradient(ellipse at 82% 70%,rgba(60,110,210,.5),transparent 50%),repeating-radial-gradient(circle at 30% 120%,rgba(255,255,255,.05) 0 3px,transparent 3px 9px),rgba(16,30,90,.94);--sk-fg:#f6ecc0;--sk-acc:#f4d040;--sk-edge:rgba(244,208,64,.55);--sk-rad:16px 22px 14px 26px;--sk-krad:9px 12px 8px 11px;--sk-tfont:400 19px/1.25 var(--sk-font);--sk-pfont:400 19px/1 var(--sk-font);--sk-ls:.01em;--sk-name:#ffe27a}
+html[data-skin=lantern]{--sk-acc:#ff9a4a;--sk-edge:rgba(255,154,74,.55);--sk-bg:radial-gradient(ellipse at 20% 30%,rgba(255,150,80,.25),transparent 50%),rgba(40,20,30,.94)}
+html:is([data-skin=starry],[data-skin=lantern]) #specs .pr b{font-size:15px!important}
+
+/* CUT-OUTS · Matisse's paper: cobalt, lemon, coral, cut a little crooked, a hard shadow under each sheet */
+html[data-skin=cutouts]{--sk-font:'Fredoka','Inter',sans-serif;--sk-head:'Fredoka','Inter',sans-serif;--sk-caps:'Fredoka','Inter',sans-serif;--sk-bg:#2a50c0;--sk-case:#f4f0e4;--sk-fg:#fffaf0;--sk-acc:#f8d23a;--sk-edge:#111;--sk-line:0 solid transparent;--sk-shadow:5px 5px 0 rgba(10,10,20,.85);--sk-tbg:#f05a3a;--sk-tfont:600 16px/1.3 var(--sk-font);--sk-pfont:600 16px/1 var(--sk-font);--sk-name:#f8d23a}
+html[data-skin=cutouts] .talk{transform-origin:50% 100%;rotate:-1.5deg}
+html[data-skin=cutouts] :is(.mk-prompt,#prompt,#homeprompt,#rideprompt){rotate:1deg}
+html[data-skin=cutouts] #specs{color:#1a2a6a!important}html[data-skin=cutouts] #specs :is(.pr,.x,.hint){color:#1a2a6a!important}
+html[data-skin=cutouts] #specs .pr.worn{background:#f8d23a!important;color:#1a2a6a!important;box-shadow:3px 3px 0 #111!important}
+html[data-skin=cutouts] :is(#toast,#area .n){text-shadow:3px 3px 0 #2a50c0!important}
+
+/* PIXEL · a game in fine pixels: a pixel face, square boxes with a stepped border, teal and lantern orange */
+html[data-skin=pixel]{--sk-font:'Silkscreen','VT323',monospace;--sk-head:'Silkscreen','VT323',monospace;--sk-caps:'Silkscreen','VT323',monospace;--sk-bg:#0e2430;--sk-fg:#e8f4f0;--sk-acc:#ff8a3a;--sk-edge:#e8f4f0;--sk-line:0 solid transparent;--sk-shadow:0 -3px 0 #e8f4f0,0 3px 0 #e8f4f0,-3px 0 0 #e8f4f0,3px 0 0 #e8f4f0,0 0 0 6px #0e2430;--sk-tfont:400 13px/1.6 var(--sk-font);--sk-pfont:400 13px/1 var(--sk-font);--sk-up:uppercase;--sk-ls:.04em;--sk-name:#ffe0b0}
+html[data-skin=pixel] .talk::before{border-radius:0!important;background:#e8f4f0!important;width:6px!important;height:6px!important;rotate:0deg;transform:none!important;bottom:-9px!important;margin-left:-3px!important;clip-path:none!important}
+html[data-skin=pixel] :is(#toast,#area .n){font-size:min(5vw,30px)!important;text-shadow:3px 3px 0 #0e2430!important;font-style:normal!important}
+html[data-skin=pixel] #specs .pr canvas{image-rendering:pixelated}
+
+/* LIGNE CLAIRE / WOODBLOCK · by day a plain dark bar along the bottom with the speaker's name over the line; by night the print: cream paper,
+   indigo ink, a red seal for the key */
+html[data-skin=ligne]{--sk-font:'Inter',system-ui,sans-serif;--sk-head:'Inter',system-ui,sans-serif;--sk-caps:'Inter',system-ui,sans-serif;--sk-bg:rgba(0,0,0,.84);--sk-fg:#fff;--sk-acc:#fff;--sk-edge:rgba(255,255,255,.2);--sk-rad:6px;--sk-krad:4px;--sk-tfont:400 clamp(16px,1.6vw,22px)/1.35 var(--sk-font);--sk-pfont:500 15px/1 var(--sk-font);--sk-name:#fff}
+html[data-skin=ligne]:not(.skday){--sk-font:'Zen Old Mincho','Fraunces',serif;--sk-head:'Zen Old Mincho','Fraunces',serif;--sk-bg:#efe4c8;--sk-case:#efe4c8;--sk-fg:#1a2240;--sk-acc:#c0392b;--sk-edge:#1a2240;--sk-line:2px solid #1a2240;--sk-rad:0;--sk-krad:0;--sk-shadow:4px 4px 0 rgba(26,34,64,.35);--sk-name:#efe4c8}
+html[data-skin=ligne] .talk{left:50%!important;top:auto!important;bottom:calc(var(--slot-lift,var(--slot-b)) + 64px)!important;transform:translateX(-50%)!important;width:min(1100px,calc(100vw - 2 * var(--sa-l)))!important;max-width:none!important;box-sizing:border-box;text-align:left!important;padding:16px 28px 18px!important}
+html[data-skin=ligne] .talk::before{display:none!important}
+html[data-skin=ligne] .talk .who{display:block;font:500 clamp(13px,1.1vw,16px)/1.2 var(--sk-font);opacity:.85;margin-bottom:8px}
+html[data-skin=ligne]:not(.skday) :is(.mk-prompt,#prompt,#homeprompt,#rideprompt) b{background:#c0392b!important;color:#efe4c8!important;border-color:#c0392b!important}
+html[data-skin=ligne]:not(.skday) :is(#toast,#area .n){color:#1a2240!important;text-shadow:0 0 6px rgba(239,228,200,.9)!important}
+
+/* MINUIT · blocky uppercase pixel letters in black boxes, the words left to right, the case a list of choices */
+html[data-skin=minuit]{--sk-font:'VT323',monospace;--sk-head:'VT323',monospace;--sk-caps:'VT323',monospace;--sk-bg:#000;--sk-fg:#f4f0f0;--sk-acc:#ff5a9a;--sk-edge:#000;--sk-line:0 solid transparent;--sk-shadow:none;--sk-up:uppercase;--sk-ls:.06em;--sk-tfont:400 clamp(20px,1.9vw,28px)/1.45 var(--sk-font);--sk-pfont:400 22px/1 var(--sk-font);--sk-name:#fff}
+html[data-skin=minuit].skday{--sk-acc:#2ab0c0}
+html[data-skin=minuit] .talk{left:max(var(--sa-l),calc(50vw - 560px))!important;top:auto!important;bottom:calc(var(--slot-lift,var(--slot-b)) + 64px)!important;transform:none!important;width:min(640px,calc(100vw - 2 * var(--sa-l)))!important;max-width:none!important;box-sizing:border-box;text-align:left!important;text-transform:uppercase;padding:22px 30px 26px!important}
+html[data-skin=minuit] .talk::before{display:none!important}
+html[data-skin=minuit] .talk .who{display:block;color:var(--sk-acc);margin-bottom:6px}
+html[data-skin=minuit] .talk .who::before{content:'- '}
+html[data-skin=minuit] :is(#toast,#area .n){text-transform:uppercase;font-style:normal!important;text-shadow:2px 0 0 rgba(255,40,120,.6),-2px 0 0 rgba(40,220,255,.5)!important}
+html[data-skin=minuit] #specs{width:min(420px,calc(100vw - 24px))!important;padding:18px 22px 14px!important}
+html[data-skin=minuit] #specs .row{flex-direction:column!important;align-items:stretch!important;gap:2px!important}
+html[data-skin=minuit] #specs .pr{width:auto!important;flex-direction:row!important;align-items:baseline!important;gap:10px!important;border:0!important;padding:4px 8px!important;text-align:left!important;text-transform:uppercase}
+html[data-skin=minuit] #specs .pr canvas{display:none!important}
+html[data-skin=minuit] #specs .pr .k{position:static!important;background:none!important;color:var(--sk-acc)!important;font:400 20px/1 var(--sk-font)!important}
+html[data-skin=minuit] #specs .pr b{font:400 22px/1.1 var(--sk-font)!important;font-style:normal!important;overflow:visible!important;text-overflow:clip!important;flex:1 1 auto}
+html[data-skin=minuit] #specs .pr b::before{content:'- '}
+html[data-skin=minuit] #specs .pr small{font:400 18px/1 var(--sk-font)!important;margin-left:auto}
+html[data-skin=minuit] #specs .pr.worn,html[data-skin=minuit] #specs .pr:hover{background:#1c1c1c!important;box-shadow:none!important}
+
+/* HUMAN VISION · plain and clear: frosted glass, a clean sans, nothing else */
+html[data-skin=human]{--sk-font:'Inter',system-ui,sans-serif;--sk-head:'Inter',system-ui,sans-serif;--sk-caps:'Inter',system-ui,sans-serif;--sk-bg:rgba(250,252,255,.72);--sk-fg:#10161e;--sk-acc:#2a6ad0;--sk-edge:rgba(16,22,30,.12);--sk-rad:12px;--sk-krad:7px;--sk-tfont:500 15px/1.4 var(--sk-font);--sk-pfont:500 15px/1 var(--sk-font);--sk-shadow:0 8px 30px rgba(0,0,0,.18);--sk-name:#fff}
+html[data-skin=human] :is(.talk,.mk-prompt,#prompt,#homeprompt,#rideprompt,#specs,.mk-chip,#mode){backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+html[data-skin=human] :is(#toast,#area .n){font-style:normal!important;font-weight:300!important}
 </style>
 </body>
 </html>

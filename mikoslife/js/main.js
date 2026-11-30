@@ -134,8 +134,9 @@ const SKYKEEP={2:0.5,4:0.6,5:1,9:0.45,10:0.5,13:1,14:1,15:0.5,16:0.4};/* skies t
 const CROWD=[[0,0.35],[3,0.16],[6,0.25],[9,0.85],[13,1],[18,1],[21,0.8],[24,0.35]];const crowdAt=h=>{for(let i=1;i<CROWD.length;i++)if(h<=CROWD[i][0]){const [a,ka]=CROWD[i-1],[b,kb]=CROWD[i];return ka+(kb-ka)*(h-a)/(b-a);}return 0.35;};let bizH=-1;
 /* each morning at sunrise the Seasons pair moves on to the next season by itself (winter, spring, summer, fall) */
 CLK.dawn.push(()=>{const nm=advanceSeason();if(nm&&started)showMode(nm);});
-/* STARRY NIGHT's sky is the painting itself (loaded the first time those glasses go on) */
-const STARRY={value:null};let starryLoading=false;function needStarry(){if(STARRY.value||starryLoading)return;starryLoading=true;new THREE.TextureLoader().load('assets/art/starry_sky.jpg',t=>{t.wrapS=THREE.RepeatWrapping;t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();STARRY.value=t;});}
+/* STARRY NIGHT's sky is the painting itself (loaded the first time those glasses go on). 2026-11-30, the owner's choice: Van Gogh's Wheat Field with
+   Cypresses (1889, the Met, public domain) in place of the Starry Night crop */
+const STARRY={value:null};let starryLoading=false;function needStarry(){if(STARRY.value||starryLoading)return;starryLoading=true;new THREE.TextureLoader().load('assets/art/wheat_cypresses.jpg',t=>{t.wrapS=THREE.MirroredRepeatWrapping;t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();STARRY.value=t;});}
 const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMaterial({uniforms:{uTime,fogC:{value:FOG},uClear:skyClear,uSky:SKY_U,tStarry:STARRY,uSunD:SUN_U,uMoonAz:SKYU.uMoonAz,uReal:SKYU.uReal,uTod:SKYT.uTod,uSunT:SKYT.uSunT},side:THREE.BackSide,depthWrite:false,depthTest:true,
   vertexShader:`varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.0);gl_Position=p.xyww;}`,
   fragmentShader:`uniform float uTime;uniform vec3 fogC;uniform float uClear,uSky,uMoonAz,uReal;uniform sampler2D tStarry;uniform vec3 uSunD,uSunT;uniform vec4 uTod;varying vec3 vDir;
@@ -218,14 +219,14 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMa
     vec3 dc=mix(vec3(1.0,0.38,0.08),vec3(1.0,0.95,0.82),smoothstep(rs*4.2,rs*1.3,dr))*disk*sw*dop*2.0;
     float ring=exp(-pow((r-rs*1.06)/(rs*0.035),2.0)),arch=exp(-pow((r-rs*1.3)/(rs*0.16),2.0))*smoothstep(-rs*0.5,rs*1.2,q.y),glow=exp(-pow(max(r-rs,0.0)/(rs*1.8),2.0));
     return c0*(1.0-sh)+dc*(q.y<0.0?1.0:1.0-sh)+vec3(1.0,0.8,0.55)*(ring*1.8+arch*1.1)+vec3(1.0,0.55,0.3)*glow*0.22*(1.0-sh);}
-  /* (starry_sky.jpg: the painting's sky cut so its two ends join stroke to stroke; it goes twice round the horizon, up to the zenith) */
-  vec3 starrySky(vec3 d,float h){float az=atan(d.x,-d.z),el=asin(clamp(h,0.0,1.0));vec2 uv=vec2((az+3.14159)/3.14159,max(el/1.5708,0.002));
-    /* the detail level from the direction itself (smooth everywhere), never from the wrapping coordinates: no seam lines; softer toward the
-       zenith, where the painting gathers to a point */
-    float lod=log2(max(length(fwidth(d))*400.0,1e-4));vec3 c=textureLod(tStarry,uv,lod+smoothstep(0.58,0.8,uv.y)*4.0).rgb;
-    /* overhead (only seen flying): the strokes soften as they climb, and the very top is the painting seen flat like a ceiling, just as soft —
-       it never pinches to a point, and the two meet out of focus, so there is no edge and nothing doubled */
-    if(uv.y>0.6){vec2 cp=d.xz/(h+0.35)*0.42;vec3 cc=textureLod(tStarry,vec2(0.37+cp.x,clamp(0.76+cp.y,0.5,0.995)),lod+4.0).rgb;c=mix(c,cc,smoothstep(0.63,0.82,uv.y));}
+  /* (wheat_cypresses.jpg, 2026-11-30: the painting round the whole sky, twice, mirrored at each join so the strokes meet; its hills and the cypress
+     stand on the horizon, its clouds climb to the zenith; the strokes drift and swirl slowly) */
+  vec3 starrySky(vec3 d,float h){float az=atan(d.x,-d.z),el=asin(clamp(h,0.0,1.0));float u=(az+3.14159)/3.14159,v=0.27+0.72*pow(el/1.5708,0.8);
+    vec2 uv=vec2(u,v);float t=uTime*0.05;uv+=vec2(sin(uv.y*23.0+t*2.1+sin(uv.x*9.0)),cos(uv.x*19.0-t*1.7+sin(uv.y*13.0)))*0.0032*smoothstep(0.42,0.6,v);/* (the clouds turn a little, never the trees) */
+    float lod=log2(max(length(fwidth(d))*400.0,1e-4));vec3 c=textureLod(tStarry,vec2(uv.x,min(uv.y,0.995)),lod+smoothstep(0.82,0.97,v)*3.0).rgb;
+    /* overhead (only seen flying): the painting's top seen flat like a ceiling, soft, so it never pinches to a point */
+    if(v>0.85){vec2 cp=d.xz/(h+0.35)*0.42;vec3 cc=textureLod(tStarry,vec2(0.3+cp.x,clamp(0.9+cp.y*0.3,0.6,0.995)),lod+4.0).rgb;c=mix(c,cc,smoothstep(0.88,0.98,v));}
+    float l=dot(c,vec3(0.3,0.55,0.15));c=mix(c,mix(vec3(0.03,0.06,0.2),vec3(0.55,0.7,1.0),l)*(0.55+0.45*l)+vec3(0.35,0.3,0.05)*smoothstep(0.8,0.95,l),(1.0-uTod.x)*0.7);/* (by night the painting goes to ultramarine, its whites still glinting: the starry hour of it) */
     return c;}
   vec3 ownSky(vec3 d,float sk){float h=d.y;vec3 d0=d;if(sk>1.5&&sk<2.5)d=bhLens(d);
     if(sk>8.5&&sk<9.5){return mix(fogC,starrySky(d,h),smoothstep(-0.03,0.08,h));}
@@ -329,7 +330,7 @@ function updateVibeFX(dt,T){const u=compMat.uniforms,d=A.dog,p=d.pos;if(u.waterY
   if(VIBE.paws&&!S.indoor){PAWS.dist+=Math.hypot(p.x-PAWS.lx,p.z-PAWS.lz);if(PAWS.dist>0.33&&d.grounded){PAWS.dist=0;PAWS.side=-PAWS.side;const fx=Math.sin(d.yaw),fz=Math.cos(d.yaw);u.paws.value[PAWS.i%16].set(p.x+fz*0.07*PAWS.side,p.y,p.z-fx*0.07*PAWS.side,T);PAWS.i++;}}
   PAWS.lx=p.x;PAWS.lz=p.z;
   torch.intensity=VIBE.blackout&&!S.indoor?55:0;if(VIBE.blackout){const fx=Math.sin(d.yaw),fz=Math.cos(d.yaw);torch.position.set(p.x+fx*0.25,p.y+0.6,p.z+fz*0.25);torch.target.position.set(p.x+fx*8,p.y-0.6,p.z+fz*8);torch.target.updateMatrixWorld();u.torchP.value.copy(torch.position);u.torchD.value.set(fx*7.75,-1.2,fz*7.75).normalize();}
-  if(VIBE.clouds||VIBE.key==='sunrise'){const g=heightAt(p.x,p.z);let tg=g+(VIBE.clouds?0.35:0);if(VIBE.clouds&&Wm.zoneAt(p.x,p.z)==='port')tg=g+5.5;/* (down toward the river the cloud swallows you) */CLOUDY=damp(CLOUDY||tg,tg,1.2,dt);u.cloudY.value=CLOUDY;}
+  if(VIBE.clouds||VIBE.key==='sunrise'||VIBE.key==='sun'){const g=heightAt(p.x,p.z);let tg=g+(VIBE.clouds?0.35:0);if(VIBE.clouds&&Wm.zoneAt(p.x,p.z)==='port')tg=g+5.5;/* (down toward the river the cloud swallows you) */CLOUDY=damp(CLOUDY||tg,tg,1.2,dt);u.cloudY.value=CLOUDY;}
   if((VIBE.lightning||S.storm)&&!S.indoor&&!VIBE.freeze){boltT-=dt;if(boltT<0){boltT=R(6,18);const k=R(0.6,1);u.flash.value=0.5*k;setTimeout(()=>{u.flash.value=Math.max(u.flash.value,0.32*k);},160);setTimeout(()=>sfx('thunder',undefined,undefined,k),R(500,3000));}}}/* (a storm: lightning, the thunder a moment after) */
 function updateAir(dt,T){const k=S.indoor?null:VIBE.motes;if(k!==airKind){airKind=k;airM.length=0;}airSys.begin();
   if(k){const N=k==='petals'?260:k==='bubbles'?180:k==='dust'?220:k==='fairy'?760:k==='flakes'?1300:k==='beads'?3400:k==='spores'?380:k==='leaves'?420:k==='flies'?260:200,cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;
@@ -407,7 +408,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
 
   if(e.code==='KeyB'){if(ui.map)toggleSoundMap();else if(started&&!ui.custom&&!busy&&!(S.indoor&&introDoor(1)))dipTo(toggleApartment);}/* (not out of the flat while the opening holds the door) *//* B: home (through the same dip to black) (or the sound map while the map is open) */
   if(e.code==='Backquote'||e.code==='F2'){toggleDev();}
-  if(e.code==='KeyV'){if(S.canFly&&!S.indoor){if(S.mikoFly&&!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))showMode('No landing here');/* (over the river, or out past the edge of town) */else{S.mikoFly=!S.mikoFly;A.dog.vy=S.mikoFly?3:0;showMode(S.mikoFly?'Flying':'Walking');}}else if(S.dev)toggleFly();}/* (V is nothing until flying is hers) */
+  if(e.code==='KeyV'){if((S.canFly||S.mikoFly)&&!S.indoor){if(S.mikoFly&&!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))showMode('No landing here');/* (over the river, or out past the edge of town) */else{S.mikoFly=!S.mikoFly;A.dog.vy=S.mikoFly?3:0;showMode(S.mikoFly?'Flying':'Walking');}}else if(S.dev)toggleFly();}/* (V is nothing until flying is hers) */
   if(anyUI()||busy&&/^Key[PUXEFT]$/.test(e.code))return;
   if(e.code==='KeyP'){const nm=e.shiftKey?flipGlasses():wear(nextGlasses(1));showMode(nm||'');}
   if(e.code==='KeyR'&&S.dev){const i=WXS.indexOf(WX.force);WX.force=i+1<WXS.length?WXS[i+1]:null;showMode(WX.force?WXN[WX.force]:'Weather on its own');}/* (dev only: the weather is the sky's own) */
@@ -632,7 +633,7 @@ await brk('map, metro, taxi');
 // ---------------------------------------------------------------- dev tools
 // dev switches: layered over the save, so turning one off puts everything back the way it was
 const DEV_SW=[['glasses','all glasses'],['radio','all radio stations'],['places','all places found'],['nofog','no fog on the map'],['fly','flight (V)'],['talk','everyone talks']];
-function applyDev(){const D=window.__mikoDev;try{localStorage.setItem('miko.dev',JSON.stringify(D));}catch(e){}S.canFly=!!(D.fly||D.places||exploreWon());if(!S.canFly&&S.mikoFly){S.mikoFly=false;if(!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))teleport(A.dog.pos.x,A.dog.pos.z);}glassesRefresh();radioRefresh();if(ui.map){$('maptitle').textContent=`MONTRÉAL · ${exploreProgress().found} / ${exploreProgress().total} places`;drawMapOverlay();}}
+function applyDev(){const D=window.__mikoDev;try{localStorage.setItem('miko.dev',JSON.stringify(D));}catch(e){}S.canFly=!!(D.fly||D.places||(STYLES[S.pal]&&/^HUMAN VISION/.test(STYLES[S.pal].name)));/* (flying: Human vision on, 2026-11-30) */if(!S.canFly&&S.mikoFly){S.mikoFly=false;if(!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))teleport(A.dog.pos.x,A.dog.pos.z);}glassesRefresh();radioRefresh();if(ui.map){$('maptitle').textContent=`MONTRÉAL · ${exploreProgress().found} / ${exploreProgress().total} places`;drawMapOverlay();}}
 /* dev: the season (the WINTER pair's looks laid over whatever is worn) and the weather, at once; neither is saved */
 const SEASONS=[['No season',-1],['Fall',3],['Winter',0],['Spring',1],['Summer',2]],WXS=['clear','cloudy','rain','storm','snow'],WXN={clear:'Clear night',cloudy:'Cloudy',rain:'Rain',storm:'Storm',snow:'Snow'};let seasonI=0,seasonAlt;
 function setSeason(i){const w=STYLES.findIndex(s=>s.vibe==='snow'&&s.altSet&&!s.off);if(w<0)return;if(seasonAlt===undefined)seasonAlt=ALT[w]||0;seasonI=i%SEASONS.length;const a=SEASONS[seasonI][1];
@@ -723,10 +724,13 @@ function doorStep(dt){const P=Wm.APT;let g=0,past=0;
 function leaveHome(){const P=Wm.APT;P.group.visible=false;S.indoor=false;APTU.aptOn.value=0;const dy=P.doorYaw||0,[x0,z0]=P.door,x=x0+Math.sin(dy)*1.4,z=z0+Math.cos(dy)*1.4;A.dog.pos.set(x,heightAt(x,z)+0.05,z);A.dog.yaw=dy+Math.PI/2;A.dog.vy=0;camYaw=A.dog.yaw+Math.PI;camPitch=0.28;camDist=Math.max(aptDist||2.8,2.8);lastMouse=0;camInit=false;/* (out on the sidewalk, turned to walk along it: the camera behind her has the street, not the building, so it starts in third person) */lastZone='';showMode(' ');}
 // speech bubbles that follow the speaker: big, warm, easy to read
 const talkEls=[];const _tv=new V3();
+/* (2026-11-30) a speaker's first name, for the looks whose words come in a bar with a name over them (Ligne claire, Minuit: index.html skins) */
+const WHO=['Mathieu','Sophie','Karim','Élise','Jean-Guy','Amélie','Olivier','Nadia','Luc','Fatima','Gabriel','Chloé','Marc','Isabelle','Samir','Léa','Pierre','Mei','Diane','Hugo','Rosalie','Yannick','Anaïs','Tomás'],whoOf=new WeakMap();let whoN=0;
+const who=p=>{let n=whoOf.get(p);if(!n){n=p.name||WHO[(whoN++*7+3)%WHO.length];whoOf.set(p,n);}return n;};
 function updateTalk(dt){const L=A.talk;while(talkEls.length<L.length){const d=document.createElement('div');d.className='talk';document.body.appendChild(d);talkEls.push(d);}
   const wait=document.body.classList.contains('discovering');/* hold the bubble until a discovery card has faded */
   for(let i=L.length-1;i>=0;i--){const q=L[i].p.pos;if(Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z)>6){L.splice(i,1);continue;}if(!wait)L[i].t+=dt;if(L[i].t>L[i].life)L.splice(i,1);}
-  talkEls.forEach((d,i)=>{const it=L[i];if(!it||S.cine||S.indoor||wait){d.style.opacity=0;return;}if(d.dataset.txt!==it.txt){d.textContent=it.txt;d.dataset.txt=it.txt;}
+  talkEls.forEach((d,i)=>{const it=L[i];if(!it||S.cine||S.indoor||wait){d.style.opacity=0;return;}if(d.dataset.txt!==it.txt){d.innerHTML='<b class="who"></b><span class="say"></span>';d.firstChild.textContent=who(it.p);d.lastChild.textContent=it.txt;d.dataset.txt=it.txt;}
     const p=it.p.pos;_tv.set(p.x,p.y+1.95*(it.p.h||1)+0.35,p.z);const far=_tv.distanceTo(camera.position);_tv.project(camera);
     if(_tv.z>1||far>45){d.style.opacity=0;return;}const x=(_tv.x*0.5+0.5)*innerWidth,y=(-_tv.y*0.5+0.5)*innerHeight;
     const hw=(d.offsetWidth||300)/2+12;d.style.left=Math.max(hw,Math.min(innerWidth-hw,x))+'px';d.style.top=Math.max(80,y)+'px';const a=Math.min(1,it.t/0.35,(it.life-it.t)/0.6);d.style.opacity=a;d.style.transform=`translate(-50%,-100%) scale(${0.92+0.08*Math.min(1,it.t/0.35)})`;});}
@@ -742,6 +746,7 @@ function updateCount(){return;/* the lost-lights counter is retired */const n=A.
 const areaEl=$('area');let lastZone='',zoneCand='',zoneT=0,areaT=null;const seenLM=new Set();
 function currentZone(){if(S.indoor)return 'home';if(terrainRaw(A.dog.pos.x,A.dog.pos.z)>6)return 'mount';return zoneAt(A.dog.pos.x,A.dog.pos.z);}
 function updateZone(dt){const z=currentZone();if(z!==zoneCand){zoneCand=z;zoneT=0;}zoneT+=dt;
+  if(zoneT>1&&z!==TODS.zone)TODS.zone=z;/* (Nuit claire's colours by day follow the district) */
   if(zoneT>1&&z!==lastZone&&started){lastZone=z;const n=z==='home'?['Home','DOMO · 650 Wellington']:(ZONE_NAMES[z]||['','']);areaEl.querySelector('.n').textContent=n[0];areaEl.querySelector('.j').textContent='';areaEl.style.opacity=1;document.body.classList.add('areaon');clearTimeout(areaT);areaT=setTimeout(()=>{areaEl.style.opacity=0;document.body.classList.remove('areaon');},3500);}/* (the street plaque steps aside while the district's name is up: one name at a time) */
   for(const L of LANDMARKS){if(L.station||seenLM.has(L.name))continue;if(Math.hypot(L.x-A.dog.pos.x,L.z-A.dog.pos.z)<45){seenLM.add(L.name);if(started)toast(`<i>${en(L.name)}</i>`,3200);}}}
 

@@ -170,12 +170,12 @@ export const PALETTES=[
 export const STYLES=[
   {name:'MIKO · painted night (main)',mode:5,pal:0,mix:0.18,fig:0.55,off:1},
   {name:'FROZEN TIME · everything stops but Miko',mode:27,pal:0,mix:0,fig:0,vibe:'frozen',off:1},
-  {name:'NUIT CLAIRE · navy & sodium orange, soft',mode:5,pal:0,mix:0.3,fig:0.35},
+  {name:'NUIT CLAIRE · navy & sodium orange, soft',mode:5,pal:0,mix:0.3,fig:0.35,tod:'nuit'},/* (2026-11-30: by day the two-tone print, everyone white with a black line, its colours by the hour and the district; by night navy and sodium orange as before: applyTOD) */
   {name:'ONE BIT · ink & paper, dithered',mode:15,pal:0,mix:0,fig:0,vibe:'moon',pix:2,alts:5,off:1},
   {name:'BIOLUMINESCENT · the night glows back',mode:28,pal:0,mix:0,fig:0,vibe:'bio',off:1},
   {name:'COSMOS · fairy dust, star lights, a black hole',mode:16,pal:0,mix:0,fig:0,vibe:'cosmos',alts:2,altSet:[null,{mode:29,vibe:'alien'}],off:1},
-  {name:'GOLDEN HOUR · the honey hour before the sun goes',mode:17,pal:0,mix:0,fig:0,vibe:'golden'},/* (its eclipse is a pair of its own now) */
-  {name:'SUNSET / SUNRISE · the sun on the rim of the world, going down or coming up',mode:17,pal:0,mix:0,fig:0,vibe:'sunset',alts:2,altSet:[null,{mode:31,vibe:'sunrise'}]},/* (was MORNING RISE: the sunrise stays its other look; the sunset is Golden hour's shader with the sun right down on the horizon) */
+  {name:'GOLDEN HOUR · sunrise, the golden hour, sunset, a warm night',mode:17,pal:0,mix:0,fig:0,vibe:'sun',tod:'sun'},/* (2026-11-30: Sunset / Sunrise folded in: its world follows the sun, VP sun is rebuilt each frame from sunrise, golden, sunset and warm night: applyTOD) */
+  {name:'SUNSET / SUNRISE · the sun on the rim of the world, going down or coming up',mode:17,pal:0,mix:0,fig:0,vibe:'sunset',alts:2,altSet:[null,{mode:31,vibe:'sunrise'}],off:1},/* (2026-11-30: one with Golden hour) *//* (was MORNING RISE: the sunrise stays its other look; the sunset is Golden hour's shader with the sun right down on the horizon) */
   {name:'SUNKEN · the old town under the sea',mode:19,pal:0,mix:0,fig:0,vibe:'sunken',alts:2,altSet:[null,{mode:32,vibe:'clouds'}],off:1},
   {name:'BLOSSOM · a pastel toy town in stop-motion',mode:20,pal:0,mix:0,fig:0,vibe:'blossom',off:1},
   {name:'SEASONS · winter, spring, summer, fall',mode:21,pal:0,mix:0,fig:0,vibe:'snow',alts:4,altSet:[null,{mode:34,vibe:'spring'},{mode:39,vibe:'summer'},{mode:33,vibe:'autumn'}]},/* (was WINTER; the only pair whose looks bring their own weather: snow, spring showers, falling leaves) */
@@ -248,18 +248,25 @@ export const STYLES=[
   {name:'SOURCE · og',mode:202,pal:9,mix:0.6,fig:0.75,og:1},
   /* the new pairs (2026-11-28), after the found ones the owner kept: the case shows them in glasses.js ORDER, not in this list's */
   {name:'TOTAL ECLIPSE · noon gone dark, a sunset all round the horizon',mode:30,pal:0,mix:0,fig:0,vibe:'eclipse',alts:2,altSet:[null,{mode:16,vibe:'cosmos'}]},/* (its other look, Space: Cosmos's fairy dust, star lights and black hole) */
-  {name:'CUT-OUTS / POSTER · painted paper, or a gouache travel poster',mode:112,pal:0,mix:0,fig:0,vibe:'paper',alts:2,altSet:[null,{mode:127,vibe:'moon'}]},
-  {name:'LIGNE CLAIRE / WOODBLOCK · the clean line, or an ukiyo-e print',mode:129,pal:0,mix:0,fig:0,vibe:'moon',alts:2,altSet:[null,{mode:103,vibe:'paper'}]},
-  {name:'MINUIT SEPIA · a 1900s postcard of the town at midnight',mode:36,pal:0,mix:0,fig:0,vibe:'sepia',pix:3},/* (drawn small and enlarged square: the crushed, low-fi print the owner liked, not HD) */
+  {name:'CUT-OUTS / PIXEL · painted paper cut sharp, or the town in fine pixels',mode:112,pal:0,mix:0,fig:0,vibe:'paper',alts:2,altSet:[null,{mode:40,vibe:'pixel',pix:3}]},/* (2026-11-30: Poster is gone; Pixel: drawn a little small and enlarged square, lanterns of colour, the figures still flat) */
+  {name:'LIGNE CLAIRE / WOODBLOCK · the clean line by day, an ukiyo-e print by night',mode:140,pal:0,mix:0,fig:0,vibe:'clean',tod:'lw'},/* (2026-11-30: one pair, the two stitched by the clock in labMat2, mode 140) */
+  {name:'MINUIT · a vintage print in a colour gradient, shadowy figures',mode:36,pal:0,mix:0,fig:0,vibe:'minuit',mask:1,tod:'minuit'},/* (2026-11-30, was MINUIT SEPIA: a soft halftone in a running gradient; by night black figures rimmed white by the lamps, by day white ones darkened at the sides) */
   {name:'HUMAN VISION · the town as people see it',mode:38,pal:0,mix:0,fig:0},
 ];
+/* the 2D figures' look (chars2d.js reads these): x fill (0 their colours, 1 all white, 2 all black), y how much the scene lights them, w the rim over
+   the ink too; uInk the outline; uRim the lamps' rim light (colour, strength; a negative colour darkens); uShd the shade's tint. Each pair sets its own
+   (setStyle), some by the hour (lookTOD) */
+export const FLATU={uMode:{value:new THREE.Vector4(0,1,0,0)},uInk:{value:new THREE.Color(0x1c1418)},uRim:{value:new THREE.Vector4(1,0.92,0.8,0.45)},uShd:{value:new THREE.Vector3(0.7,0.68,0.82)}};
+const FLAT0=()=>{const F=FLATU;F.uMode.value.set(0,1,0,0);F.uInk.value.setHex(0x1c1418);F.uRim.value.set(1,0.92,0.8,0.45);F.uShd.value.set(0.7,0.68,0.82);};
 const maskRT=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true});maskRT.depthTexture=new THREE.DepthTexture(4,4);maskRT.depthTexture.type=THREE.UnsignedIntType;
 const maskMat=new THREE.MeshBasicMaterial({color:0xffffff,fog:false});
 export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{value:0},tS:{value:null},tB:{value:null},tD:{value:null},tM:{value:null},tMD:{value:null},px:{value:new THREE.Vector2(1,1)},cnear:{value:0.05},cfar:{value:4000},uTime,alt:{value:0},echoP:{value:Array.from({length:10},()=>new THREE.Vector4(0,0,0,-99))},echoS:{value:new Array(10).fill(0)},paws:{value:Array.from({length:16},()=>new THREE.Vector4(0,0,0,-99))},torchP:{value:new THREE.Vector3()},torchD:{value:new THREE.Vector3(0,0,1)},cloudY:{value:0},waterY:{value:-7},dith:{value:1},lev:{value:32},bloom:{value:1},flash:{value:0},fade:{value:0},
-    cDark:{value:new THREE.Vector3(...PALETTES[0].dark)},cLight:{value:new THREE.Vector3(...PALETTES[0].light)},mode:{value:2},dmix:{value:0.45},figA:{value:0.8},tanH:{value:0.6},camRot:{value:new THREE.Matrix3()},camPos:{value:new THREE.Vector3()},tGlyph:{value:null},sunW:{value:new THREE.Vector3(0,1,0)},sunUV:{value:new THREE.Vector2(0.5,0.5)},sunOn:{value:0},tGnd:{value:null},gndB:{value:new THREE.Vector4(0,0,0,0)},todT:{value:new THREE.Vector3(1,1,1)},todL:{value:new THREE.Vector3()},todS:{value:1}},vertexShader:VQ,depthTest:false,depthWrite:false,
+    cDark:{value:new THREE.Vector3(...PALETTES[0].dark)},cLight:{value:new THREE.Vector3(...PALETTES[0].light)},mode:{value:2},dmix:{value:0.45},figA:{value:0.8},tanH:{value:0.6},camRot:{value:new THREE.Matrix3()},camPos:{value:new THREE.Vector3()},tGlyph:{value:null},sunW:{value:new THREE.Vector3(0,1,0)},sunUV:{value:new THREE.Vector2(0.5,0.5)},sunOn:{value:0},tGnd:{value:null},gndB:{value:new THREE.Vector4(0,0,0,0)},todT:{value:new THREE.Vector3(1,1,1)},todL:{value:new THREE.Vector3()},todS:{value:1},lk:{value:new THREE.Vector4()}},vertexShader:VQ,depthTest:false,depthWrite:false,
   fragmentShader:`uniform sampler2D tS,tB,tD,tM,tMD;uniform vec2 px;uniform float alt,grain,cnear,cfar,uTime,dith,lev,bloom,flash,fade,mode,dmix,figA;uniform vec3 cDark,cLight;varying vec2 vUv;
   /* the hour on every look (applyTOD): its night, blue-hour, golden-hour and day variant blended into a tint, a lift and a saturation */
-  uniform vec3 todT,todL;uniform float todS;vec3 todG(vec3 c){float l=dot(c,vec3(0.299,0.587,0.114));return max(mix(vec3(l),c,todS)*todT+todL,0.0);}
+  uniform vec3 todT,todL;uniform float todS;
+  /* (2026-11-30) a look's own clock: x its day share, y Golden hour's morning, z spare, w spare (applyTOD lookTOD) */
+  uniform vec4 lk;vec3 todG(vec3 c){float l=dot(c,vec3(0.299,0.587,0.114));return max(mix(vec3(l),c,todS)*todT+todL,0.0);}
   vec3 hsv(float h,float sa,float v){vec3 k=clamp(abs(mod(h*6.0+vec3(0.,4.,2.),6.0)-3.0)-1.0,0.,1.);return v*mix(vec3(1.),k,sa);}
   float h21(vec2 p){p=fract(p*vec2(443.897,441.423));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
   float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -372,10 +379,13 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         col=g*vig+texture2D(tB,vUv).rgb*bloom*0.45*vec3(0.8,0.85,1.2);}
       else if(mode<17.5){ // GOLDEN HOUR: a low honey sun, violet shade, beams the buildings and trees cut, a warm rim on whatever faces the sun, almost no glow
         vec3 g=grade(tone(vUv,1.2));float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.92,0.78,0.98),g*vec3(1.16,1.0,0.74),smoothstep(0.12,0.7,l));
-        float lo=1.0-smoothstep(0.06,0.18,sunW.y);g=mix(g,g*vec3(1.06,0.84,0.98)+vec3(0.025,0.0,0.04)*(1.0-l),lo*0.65);/* SUNSET: the sun on the rim: redder light, the shade gone violet */
-        if(!sky){vec3 wn=camRot*vnrm(vUv);float ndl=max(dot(wn,sunW),0.0);g+=mix(vec3(1.0,0.62,0.26),vec3(1.0,0.42,0.22),lo)*ndl*ndl*0.12*sunVis(vUv,d0)*far;}g=shoulder(g);/* (keep the sun-struck walls from burning out: their stones still show) */
-        g=mix(g,mix(vec3(1.0,0.7,0.38),vec3(0.95,0.5,0.46),lo),(1.0-exp(-d0*0.0045))*0.42);
-        float shaft=0.0;if(sunOn>0.5){vec2 tc=vUv,dl=(vUv-sunUV)/28.0;float il=1.0;for(int i=0;i<28;i++){tc-=dl;shaft+=step(cfar*0.5,lin(clamp(tc,0.0,1.0)))*il;il*=0.94;}shaft*=0.03*smoothstep(1.3,0.15,length((vUv-sunUV)*vec2(px.y/px.x,1.0)));}
+        float lo=(1.0-smoothstep(0.06,0.18,sunW.y))*(1.0-lk.y)*lk.x;g=mix(g,g*vec3(1.06,0.84,0.98)+vec3(0.025,0.0,0.04)*(1.0-l),lo*0.65);/* SUNSET: the sun on the rim: redder light, the shade gone violet (in the evening) */
+        /* (2026-11-30, one pair with Sunset / Sunrise) SUNRISE in the morning (lk.y): cool blue shade, a low mist on the ground; after dark a warm night (lk.x low) */
+        if(lk.y>0.01){g=mix(g,g*vec3(0.88,0.9,1.08),lk.y*(1.0-smoothstep(0.12,0.75,l)));if(!sky){vec3 wp=camPos+camRot*vpos(vUv);g=mix(g,vec3(1.0,0.88,0.84),(1.0-smoothstep(0.3,4.5,wp.y-cloudY))*(1.0-exp(-d0*0.02))*0.38*lk.y);}}
+        g=mix(g,g*vec3(1.12,0.96,0.78)+vec3(0.02,0.008,0.0),(1.0-lk.x)*0.6);
+        if(!sky){vec3 wn=camRot*vnrm(vUv);float ndl=max(dot(wn,sunW),0.0);g+=mix(mix(vec3(1.0,0.62,0.26),vec3(1.0,0.66,0.42),lk.y),vec3(1.0,0.42,0.22),lo)*ndl*ndl*0.12*sunVis(vUv,d0)*far*lk.x;}g=shoulder(g);/* (keep the sun-struck walls from burning out: their stones still show) */
+        g=mix(g,mix(mix(vec3(1.0,0.7,0.38),vec3(1.0,0.84,0.76),lk.y),vec3(0.95,0.5,0.46),lo),(1.0-exp(-d0*0.0045))*mix(0.16,0.42,lk.x));
+        float shaft=0.0;if(sunOn>0.5&&lk.x>0.4){vec2 tc=vUv,dl=(vUv-sunUV)/28.0;float il=1.0;for(int i=0;i<28;i++){tc-=dl;shaft+=step(cfar*0.5,lin(clamp(tc,0.0,1.0)))*il;il*=0.94;}shaft*=0.03*smoothstep(1.3,0.15,length((vUv-sunUV)*vec2(px.y/px.x,1.0)));}
         col=(g+vec3(1.0,0.72,0.36)*shaft+texture2D(tB,vUv).rgb*bloom*(sky?0.22:0.06))*vig;}
       else if(mode<19.5){ // SUNKEN: the water sways, caustic light dances on everything that faces up, shafts from the surface, deep teal far away
         vec2 uv=vUv+vec2(sin(vUv.y*24.0+uTime*1.3),cos(vUv.x*20.0+uTime*1.1))*px*1.6;vec3 g=tone(uv,1.5)*vec3(0.55,0.95,1.0);float du=lin(uv),fk=1.0-exp(-du*0.03);
@@ -479,25 +489,43 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         dc+=vec3(0.016,0.018,0.024)*(1.0-smoothstep(0.0,0.3,l));dc=pow(max(dc,0.0),vec3(0.93));/* the dark lifted a little: more rods */
         dc+=(vn(fc*0.6+vec2(uTime*31.0,uTime*17.0))-0.5)*0.028*(1.0-smoothstep(0.03,0.32,l));/* and their soft grain */
         col=dc*mix(1.0,vig,0.45);}
-      else if(mode<36.5){ // MINUIT SEPIA: the town at midnight on a 1900s postcard, crushed: drawn small and shown in square pixels (STYLE_PIX), the tones in a few hard steps, blacks lifted to the paper's brown, highlights burnt out, heavy grain and dust, lamps halating like gas, a dark oval round the picture
-        vec2 dq=vUv-0.5;float ed=dot(dq,dq);vec3 g=tone(vUv,1.6);
-        if(ed>0.08){vec2 o=px*smoothstep(0.08,0.25,ed);g=(g*2.0+tone(vUv+o,1.6)+tone(vUv-o,1.6))/4.0;}/* (the old lens: soft toward the corners) */
-        float l=pow(smoothstep(0.0,0.5,dot(g,vec3(0.299,0.587,0.114))),0.72);/* (the highlights clip early: a cheap print) */
-        float ft=floor(uTime*12.0);vec2 go=floor(fc)+fract(ft*vec2(0.0123,0.0071))*vec2(97.0,61.0);l+=(fract(sin(dot(go,vec2(12.9898,78.233)))*43758.5453)-0.5)*0.17;/* grain, twelve frames a second, before the steps: it breaks them up like a coarse emulsion */
-        l=floor(clamp(l,0.0,1.0)*6.0+0.5)/6.0;l=0.11+0.85*l;/* crushed into seven steps, the blacks lifted */
-        vec3 sp=l<0.5?mix(vec3(0.07,0.05,0.035),vec3(0.45,0.32,0.2),(l-0.11)/0.39):mix(vec3(0.45,0.32,0.2),vec3(0.95,0.86,0.68),(l-0.5)/0.46);
-        sp+=vec3(1.0,0.78,0.5)*smoothstep(0.08,0.6,dot(texture2D(tB,vUv).rgb,vec3(0.333))*bloom)*0.35;/* the lamps bloom like gas */
-        sp=mix(sp,vec3(0.08,0.055,0.035),step(0.9965,h21(floor(fc*0.5)+ft*3.7))*0.7);sp=mix(sp,vec3(0.93,0.85,0.68),step(0.9975,h21(floor(fc*0.5)+ft*5.1+9.0))*0.5);/* dust, dark and light */
-        {float sx=h21(vec2(ft,3.0))/px.x;sp+=vec3(0.07,0.06,0.045)*step(0.9,h21(vec2(ft,5.0)))*(1.0-smoothstep(0.2,0.7,abs(fc.x-sx)));}/* now and then a scratch */
-        float vo=smoothstep(0.32,0.78,length(dq*vec2(1.0,1.2))*1.45);sp*=1.0-vo*0.6;sp*=0.97+0.03*h21(vec2(ft,1.0));/* the oval, the flicker */
-        col=sp;}
+      else if(mode<36.5){ // MINUIT (2026-11-30, was the sepia postcard): a vintage print laid in a running colour gradient, indigo through magenta and rose to peach by
+        /* night, teal through coral to cream by day; a soft halftone screen in it, the colour planes slipping apart toward the edges, no static. Its people
+           are shadows: by night black, rimmed white where the lamps catch them (the light just beside them sets the rim); by day white, their sides
+           darkened by the light. Miko too: the figure mask draws her the same */
+        vec2 dq=vUv-0.5;float ed=dot(dq,dq),ca=smoothstep(0.03,0.28,ed)*2.4;vec3 g=tone(vUv,1.5);
+        if(ca>0.05){g.r=tone(vUv+dq*px*ca*3.0,1.5).r;g.b=tone(vUv-dq*px*ca*3.0,1.5).b;}/* (the planes part toward the corners) */
+        vec3 W3=vec3(0.299,0.587,0.114);float l=dot(g,W3),dw=lk.x;
+        float t=clamp(pow(l,0.8)*1.12+(vUv.y-0.5)*0.14+0.05*sin(uTime*0.12+vUv.x*2.0),0.0,1.0);/* (the gradient runs slowly across the picture) */
+        vec3 nA=vec3(0.03,0.02,0.09),nB=vec3(0.24,0.06,0.38),nC=vec3(0.78,0.16,0.48),nD=vec3(1.0,0.5,0.52),nE=vec3(1.0,0.9,0.8);
+        vec3 dA=vec3(0.06,0.12,0.24),dB=vec3(0.1,0.42,0.52),dC=vec3(0.95,0.46,0.4),dD=vec3(1.0,0.78,0.56),dE=vec3(1.0,0.97,0.9);
+        nB=mix(nB,vec3(0.05,0.2,0.34),(1.0-vUv.x)*0.55);dB=mix(dB,vec3(0.3,0.16,0.4),vUv.x*0.4);/* (the gradient leans teal to the left, magenta to the right: a chromatic bar across the picture) */
+        vec3 A=mix(nA,dA,dw),B=mix(nB,dB,dw),C=mix(nC,dC,dw),D=mix(nD,dD,dw),E=mix(nE,dE,dw);
+        vec3 r=t<0.25?mix(A,B,t*4.0):t<0.5?mix(B,C,t*4.0-1.0):t<0.75?mix(C,D,t*4.0-2.0):mix(D,E,t*4.0-3.0);
+        float mx=max(g.r,max(g.g,g.b)),st=(mx-min(g.r,min(g.g,g.b)))/max(mx,1e-3);r=mix(r,g*1.1,smoothstep(0.35,0.8,st)*smoothstep(0.1,0.4,mx)*0.45);/* (a sign or a lamp keeps some of its own colour) */
+        vec2 hp=mat2(0.7071,-0.7071,0.7071,0.7071)*fc/3.4;vec2 hf=fract(hp)-0.5;float hd=1.0-smoothstep(0.0,0.2,length(hf)-sqrt(clamp(1.0-t,0.0,1.0))*0.5);
+        r*=mix(1.0,0.72+0.28*(1.0-hd),0.7*(1.0-smoothstep(0.85,1.0,t)));/* a soft halftone: the dots darken the shade a little, never harsh */
+        r+=mix(nC,dD,dw)*smoothstep(0.05,0.6,dot(texture2D(tB,vUv).rgb,vec3(0.333))*bloom)*0.4;
+        r*=1.0-smoothstep(0.35,0.95,length(dq*vec2(1.0,1.25))*1.3)*0.45;r*=0.985+0.015*sin(fc.y*3.14159);/* the old screen's corners and its faint lines */
+        float f0=fig(vUv);if(f0>0.5){float rim=0.0,eg=0.0,dm=smoothstep(0.35,0.65,dw);for(int i=0;i<8;i++){float an=float(i)*0.7854;vec2 o=vec2(cos(an),sin(an))*px*mix(2.4,3.6,dm);if(fig(vUv+o)<0.5){eg=1.0;rim=max(rim,dot(tone(vUv+o*2.0,1.5),W3)+dot(texture2D(tB,vUv+o*2.0).rgb,W3)*bloom*1.5);}}
+          rim+=dot(texture2D(tB,vUv).rgb,W3)*bloom*2.5;/* (a lamp near the figure lights its edge however dark the street behind it) */
+          float rk=eg*max(0.4,smoothstep(0.03,0.32,rim));
+          r=mix(mix(vec3(0.012,0.01,0.02),vec3(1.0,0.98,0.95),rk),mix(vec3(0.96,0.95,0.93),vec3(0.08,0.05,0.1),eg*max(0.45,smoothstep(0.1,0.55,rim))*0.9),dm);}/* (by night black, rimmed white by the light beside it; by day white, its sides darkened by the light: the same rim, inverted) */
+        col=r;}
       else if(mode>37.5&&mode<38.5){ // HUMAN VISION: the game's own original look (what no glasses used to be: the night grade), only sharper and cleaner: no dither banding, a light unsharp mask for an HD crispness
         vec3 nb=(tone(vUv+vec2(px.x,0.0),1.5)+tone(vUv-vec2(px.x,0.0),1.5)+tone(vUv+vec2(0.0,px.y),1.5)+tone(vUv-vec2(0.0,px.y),1.5))*0.25;
         vec3 sh=clamp(c+(c-nb)*0.6,0.0,1.0);col=grade(sh)*vig;}
-      else if(mode>38.5){ // SUMMER: a warm July night: the leaves deep and lush, the air soft, the lights honey (fireflies float over it: VP summer)
+      else if(mode>38.5&&mode<39.5){ // SUMMER: a warm July night: the leaves deep and lush, the air soft, the lights honey (fireflies float over it: VP summer)
         vec3 cs=texture2D(tS,vUv).rgb;vec3 g=grade(tone(vUv,1.5));float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.86,0.97,1.08),g*vec3(1.14,1.02,0.84),smoothstep(0.15,0.7,l));
         if(!sky){float green=smoothstep(1.03,1.22,cs.g/(max(cs.r,cs.b)+0.002))*step(0.003,cs.g);g=mix(g,g*vec3(0.8,1.25,0.78),green*0.6);g=mix(g,vec3(0.16,0.13,0.11),(1.0-exp(-d0*0.003))*0.25);}
         col=(shoulder(g)+texture2D(tB,vUv).rgb*bloom*vec3(1.0,0.85,0.55)*0.45)*vig;}
+      else if(mode>39.5&&mode<40.5){ // PIXEL (2026-11-30): the town drawn small and enlarged square (STYLE_PIX), just enough to feel like another game and keep every
+        /* detail: teal in the shade, warm where the lamps and lanterns burn, a hard one-pixel line where shapes part, the tones in fine steps with an
+           ordered dither between them; the figures stay flat */
+        vec3 g=grade(tone(vUv,mix(2.1,1.45,smoothstep(0.1,0.45,dot(sS(vUv),vec3(0.33))))));float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.74,0.94,1.06),g*vec3(1.14,1.0,0.84),smoothstep(0.12,0.62,l));g+=vec3(0.015,0.04,0.055)*(1.0-smoothstep(0.0,0.3,l));/* (the night lifted to a readable teal) */
+        g=max(mix(vec3(l),g,1.3),0.0);if(!sky)g*=1.0-0.42*smoothstep(0.03,0.08,dedge(vUv,1.0))*(0.35+0.65*far);
+        g+=texture2D(tB,vUv).rgb*bloom*vec3(1.0,0.62,0.36)*0.4;float bd=b4(fc)-0.5;g=floor(clamp(g,0.0,1.0)*9.0+0.5+bd*0.55)/9.0;
+        col=g*mix(1.0,vig,0.6);}
       else { // CYBERPUNK: Chongqing at night: towers wear video walls, each its own show and colours, red neon on their crowns; the low town glows gold and red; wet streets and the river mirror it all; no outlines
         vec3 cs=texture2D(tS,vUv).rgb,bl=texture2D(tB,vUv).rgb*bloom,g=grade(c),vp=vpos(vUv),vd=normalize(camRot*vp);float l=dot(g,vec3(0.299,0.587,0.114)),t=uTime;
         if(sky)col=mix(vec3(0.008,0.012,0.035),vec3(0.2,0.06,0.16),exp(-max(vd.y,0.0)*6.0))+vec3(0.16,0.07,0.04)*exp(-max(vd.y,0.0)*22.0)+cs*vec3(0.55,0.6,0.85)*0.7+bl*vec3(1.0,0.6,0.5)*0.3;/* a navy night, the city's warm glow along the horizon */
@@ -625,7 +653,8 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       float L0=max(dot(c,vec3(0.299,0.587,0.114)),1e-4);float Lq=(floor(L0*7.0)+smoothstep(0.35,0.65,fract(L0*7.0)))/7.0;c*=mix(1.0,Lq/L0,0.55);
       col=grade(mix(c,vec3(0.06,0.055,0.075),ink*0.78))*vig;
       vec2 fc=gl_FragCoord.xy;col*=0.94+0.05*vn(fc*0.35)+0.03*vn(fc*1.7+13.0)-0.025*smoothstep(0.7,1.0,vn(vec2(fc.x*0.08,fc.y*1.1)));
-      if(mode>4.5){float l=dot(c,vec3(0.299,0.587,0.114));l=smoothstep(0.025,0.36,l);l=l*l*(3.0-2.0*l)*vig;float n=h21(floor(gl_FragCoord.xy))*0.8+h21(floor(gl_FragCoord.xy*0.5))*0.2;
+      if(mode>4.5){float l=dot(c,vec3(0.299,0.587,0.114));l=smoothstep(mix(0.025,0.07,lk.x),mix(0.36,0.62,lk.x),l);l=l*l*(3.0-2.0*l)*mix(vig,1.0,lk.x);
+        vec2 g2=gl_FragCoord.xy;float n=mix(h21(floor(g2))*0.8+h21(floor(g2*0.5))*0.2,h21(floor(g2))*0.5+vn(g2*0.42)*0.32+vn(g2*0.09+5.0)*0.18,lk.x);/* (by day the speckle gathers in clumps, like a print's) */
         vec3 duo=mix(cDark,cLight,step(n,l));col=mix(col,col*mix(cDark,cLight,0.5)*1.6,0.12);col=mix(col,duo,dmix);}}
     else { // duotone dither, blended with the real colours by dmix
       float l=dot(c,vec3(0.299,0.587,0.114));l=smoothstep(0.025,0.36,l);l=l*l*(3.0-2.0*l);l*=vig;
@@ -635,10 +664,11 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       col=mix(real,duo,dmix);
 }
     /* vivid light keeps its own colour through the paint (aurora, neon, fireworks, the wheel) */
-    if(mode>0.5&&mode<2.5||(mode>4.5&&mode<5.5)){float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,1e-3);col=mix(col,c*vig*1.15,smoothstep(0.45,0.8,sat)*smoothstep(0.04,0.2,mx)*0.75);}
-    if(figA>0.01&&mode<12.5&&max(max(texture2D(tM,vUv).r,max(texture2D(tM,vUv+vec2(px.x,0.)).r,texture2D(tM,vUv-vec2(px.x,0.)).r)),max(texture2D(tM,vUv+vec2(0.,px.y)).r,texture2D(tM,vUv-vec2(0.,px.y)).r))>0.5){/* (no figure in the five texels: nothing to outline, the 27 reads skipped) */float f0=fig(vUv);float e=max(max(fig(vUv+vec2(px.x,0.)),fig(vUv-vec2(px.x,0.))),max(fig(vUv+vec2(0.,px.y)),fig(vUv-vec2(0.,px.y))));
-      float inner=min(min(fig(vUv+vec2(px.x,0.)),fig(vUv-vec2(px.x,0.))),min(fig(vUv+vec2(0.,px.y)),fig(vUv-vec2(0.,px.y))));float edge=max(e-f0,0.0)+f0*(1.0-inner);
+    if(mode>0.5&&mode<2.5||(mode>4.5&&mode<5.5)){float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,1e-3);col=mix(col,c*vig*1.15,smoothstep(0.45,0.8,sat)*smoothstep(0.04,0.2,mx)*0.75*(1.0-lk.x*0.9));}/* (Nuit claire's print by day keeps to its two colours) */
+    if(figA>0.01&&mode<12.5&&max(max(texture2D(tM,vUv).r,max(texture2D(tM,vUv+vec2(px.x,0.)).r,texture2D(tM,vUv-vec2(px.x,0.)).r)),max(texture2D(tM,vUv+vec2(0.,px.y)).r,texture2D(tM,vUv-vec2(0.,px.y)).r))>0.5){/* (no figure in the five texels: nothing to outline, the 27 reads skipped) */vec2 o1=px*(1.0+lk.x);/* (by day Nuit claire's line is two pixels) */float f0=fig(vUv);float e=max(max(fig(vUv+vec2(o1.x,0.)),fig(vUv-vec2(o1.x,0.))),max(fig(vUv+vec2(0.,o1.y)),fig(vUv-vec2(0.,o1.y))));
+      float inner=min(min(fig(vUv+vec2(o1.x,0.)),fig(vUv-vec2(o1.x,0.))),min(fig(vUv+vec2(0.,o1.y)),fig(vUv-vec2(0.,o1.y))));float edge=max(e-f0,0.0)+f0*(1.0-inner);
       vec3 own=grade(c);float shade=smoothstep(0.0,0.5,dot(c,vec3(0.33)));vec3 white=vec3(0.97,0.97,0.95)*mix(0.84,1.0,shade);
+      white=mix(white,vec3(0.03),(1.0-smoothstep(0.1,0.32,dot(c,vec3(0.333))))*lk.x);/* (Nuit claire's print by day: a figure's own dark lines, its eyes and Miko's nose, stay black ink) */
       col=mix(col,mix(own*1.15,white,figA),f0);col=mix(col,vec3(0.05),min(edge,1.0)*min(1.0,figA*1.6));}
     col=todG(col);col+=flash; col*=1.0-fade;
     if(grain>0.0){vec2 gc=floor(gl_FragCoord.xy*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;float lu=dot(col,vec3(0.299,0.587,0.114));col+=gn*grain*(0.07+0.1*(1.0-lu));col*=1.0-grain*0.06*dot(vUv-0.5,vUv-0.5)*4.0;}/* film grain */
@@ -788,11 +818,14 @@ export const labMat=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexSh
         col=g;}
       col=(col+b*bloom*0.5*vec3(0.8,1.0,0.9))*vig;}
     else if(m<12.5){ // CUT-OUTS: Matisse with scissors: flat sheets of painted paper, cobalt, coral, lemon, leaf green, cut by hand, each casting a little shadow on the one behind
-      vec2 cut=(vec2(vn(fc*0.05),vn(fc*0.05+9.0))-0.5)*px*5.0;vec3 cf=(tone(vUv+cut,1.6)*2.0+tone(vUv+cut+px*vec2(3.0,0.0),1.6)+tone(vUv+cut-px*vec2(3.0,0.0),1.6)+tone(vUv+cut+px*vec2(0.0,3.0),1.6)+tone(vUv+cut-px*vec2(0.0,3.0),1.6))/6.0;/* (smoothed: the sheets are cut whole, not crumbs) */float l=lum(cf),h=hueOf(cf),s=satOf(cf),dd=lin(vUv+cut);
+      /* (2026-11-30, sharper: the owner found it smeared. The scissors' wobble is a pixel and a half, not five; the colour is read from a tight cross, so
+         the sheets keep crisp edges; each sheet has a paper-white cut edge and a hard shadow on the one behind) */
+      vec2 cut=(vec2(vn(fc*0.06),vn(fc*0.06+9.0))-0.5)*px*1.6;vec3 cf=(tone(vUv+cut,1.6)*4.0+tone(vUv+cut+px*vec2(1.0,0.0),1.6)+tone(vUv+cut-px*vec2(1.0,0.0),1.6)+tone(vUv+cut+px*vec2(0.0,1.0),1.6)+tone(vUv+cut-px*vec2(0.0,1.0),1.6))/8.0;float l=lum(cf),h=hueOf(cf),s=satOf(cf),dd=lin(vUv+cut);
       vec3 BLU=vec3(0.12,0.27,0.72),COR=vec3(0.93,0.33,0.27),LEM=vec3(0.98,0.84,0.22),LEAF=vec3(0.18,0.58,0.36),PNK=vec3(0.96,0.6,0.68),BLK=vec3(0.07,0.07,0.08),WHT=vec3(0.97,0.95,0.9),ORG=vec3(0.97,0.55,0.18),pc;
       if(dd>cfar*0.5){vec2 sp=vec2(atan(vd.x,-vd.z)*3.0,vd.y*5.0);float shp=step(0.7,vn(sp*1.3+vec2(uTime*0.02,0.0))*0.75+vn(sp*2.6+3.0)*0.25);pc=mix(WHT,BLU,shp);pc=mix(pc,LEM,step(0.84,vn(sp*4.0+7.0))*(1.0-shp));}
       else{if(isGreen(texture2D(tS,vUv+cut).rgb)>0.5)pc=LEAF;else if(l<0.1)pc=BLK;else if(s<0.22)pc=l<0.26?BLU:WHT;else if(h<0.06||h>0.92)pc=COR;else if(h<0.12)pc=ORG;else if(h<0.2)pc=LEM;else if(h<0.45)pc=LEAF;else if(h<0.75)pc=BLU;else pc=PNK;
-        if(wp.y<waterY+0.4)pc=BLU;pc=mix(pc,WHT,smoothstep(90.0,450.0,dd)*0.55);pc*=1.0-step(lin(vUv+cut+vec2(-3.0,3.0)*px)+0.8,dd)*0.2;}/* (a nearer sheet's shadow) */
+        if(wp.y<waterY+0.4)pc=BLU;pc=mix(pc,WHT,smoothstep(120.0,520.0,dd)*0.45);pc*=1.0-step(lin(vUv+cut+vec2(-2.0,2.0)*px)+0.6,dd)*0.28;/* (a nearer sheet's shadow) */
+        pc=mix(pc,WHT,step(dd+0.6+dd*0.02,lin(vUv+cut+vec2(1.0,-1.0)*px))*(1.0-smoothstep(60.0,200.0,dd))*0.85);}/* (the cut edge catches the light) */
       col=pc*(0.95+0.07*vn(vec2(fc.x*0.02+fc.y*0.08,fc.y*0.02)));}
     else if(m<13.5){ // MONDRIAN: every wall and floor ruled into Mondrian's grid: thick black lines, white, and now and then red, yellow, blue
       vec3 RED=vec3(0.86,0.13,0.1),YEL=vec3(0.98,0.82,0.12),BLU=vec3(0.1,0.22,0.6),WHT=vec3(0.95,0.94,0.9),BLK=vec3(0.06);
@@ -874,7 +907,27 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
     vec2 fc=gl_FragCoord.xy;vec3 cs=texture2D(tS,vUv).rgb,b=texture2D(tB,vUv).rgb;vec3 c=1.0-exp(-(cs+b*bloom*1.25)*1.5);
     vec2 q=vUv-0.5;float vig=1.0-dot(q,q)*0.9,asp=px.y/px.x;float d0=lin(vUv);bool sky=d0>cfar*0.5;float far=1.0-smoothstep(150.0,520.0,d0);
     vec3 P0=vpos(vUv),vd=normalize(camRot*P0),wp=camPos+camRot*P0;float m=mode-120.0;vec3 col=c;float bl=lum(b)*bloom;
-    if(m<0.5){ // SUMI-E: ink washed on rice paper: three wet tones that dry with a darker rim, a loaded brush for the contours, mist taking the distance, the artist's red seal
+    if(m>19.5){ // LIGNE CLAIRE / WOODBLOCK (2026-11-30): one pair, stitched by the clock (lk.x the day). By day the clean line: one even black line round every
+      /* form, flat colour in three steps, a flat blue sky with white clouds rimmed in ink. By night an ukiyo-e print: indigo and prussian blue, the lit
+         windows and lamps in ochre and vermilion, a graded sky, Hokusai's scales on the water, the wood grain through it. Through the dusk the two cross */
+      float dw=lk.x;vec3 LC=vec3(0.0),WB=vec3(0.0);vec3 INKC=vec3(0.04,0.04,0.055);float eg=sky?0.0:max(smoothstep(0.035,0.06,dedge(vUv,1.0)),smoothstep(0.25,0.4,nedge(vUv,1.0)))*(0.4+0.6*far);
+      if(dw>0.01){vec3 a=soft(vUv,1.5,1.9);float l=lum(a);vec3 ch=max(mix(vec3(1.0),a/max(l,0.03),1.2),vec3(0.0));float ql=l<0.07?0.14:l<0.25?0.3:l<0.55?0.56:0.86;vec3 pc=clamp(ch*ql,0.0,1.0);
+        if(sky){float h=max(vd.y,0.0);pc=mix(vec3(0.72,0.86,0.96),vec3(0.3,0.55,0.86),smoothstep(0.0,0.45,h));vec2 cp=vec2(atan(vd.x,-vd.z)*2.2+uTime*0.004,h*7.0);float cl=fbm(cp)*0.75+fbm(cp*2.3+4.0)*0.25-h*0.5;
+          float cw=smoothstep(0.5,0.52,cl),ci=smoothstep(0.47,0.5,cl)*(1.0-cw);pc=mix(pc,vec3(0.99,0.99,0.97),cw);pc=mix(pc,INKC,ci*0.85*smoothstep(0.02,0.08,h));pc=mix(pc,vec3(1.0,0.97,0.86),step(0.8,lum(cs))*0.8);}/* (flat clouds, inked; the sun left as paper) */
+        else pc=mix(pc,INKC,eg);
+        LC=pc*(0.985+0.015*vn(fc*0.4));}
+      if(dw<0.99){vec3 PAPER=vec3(0.93,0.88,0.76),PRU=vec3(0.12,0.27,0.46),IND=vec3(0.07,0.1,0.22),NAVY=vec3(0.035,0.045,0.1),VER=vec3(0.82,0.3,0.18),OCH=vec3(0.9,0.68,0.34),GRN=vec3(0.16,0.3,0.26),PAL=vec3(0.42,0.52,0.62);
+        float wg=vn(vec2(fc.x*0.015,fc.y*0.4))*0.6+vn(vec2(fc.x*0.05,fc.y*1.2))*0.4;vec3 pc;
+        if(sky){float h=vd.y;pc=mix(PRU*0.9,IND,smoothstep(0.0,0.2,h));pc=mix(pc,NAVY,smoothstep(0.2,0.7,h));vec2 cp=vec2(atan(vd.x,-vd.z)*1.6,h*9.0);float cb=vn(cp+vec2(uTime*0.01,0.0))*0.7+vn(cp*2.0)*0.3;
+          pc=mix(pc,mix(PRU,PAL,0.35),step(0.62,cb)*smoothstep(0.03,0.1,h)*(1.0-smoothstep(0.4,0.55,h))*0.8);pc=mix(pc,PAPER,smoothstep(0.45,0.7,lum(cs)));}/* (bands of cloud; the moon and the brightest stars left as paper) */
+        else{vec3 wn=camRot*vnrm(vUv);vec3 cf=tone(vUv,3.4);float l=lum(cf),h=hueOf(cf),s=satOf(cf),bq=lum(b)*bloom;
+          if(isGreen(cs)>0.5)pc=l<0.25?GRN*0.6:GRN;else if(s<0.25)pc=l<0.2?NAVY:l<0.42?IND:l<0.7?PRU:PAL;else if(h<0.07||h>0.92)pc=l<0.35?VER*0.6:VER;else if(h<0.18)pc=l<0.4?OCH*0.62:OCH;else if(h<0.7)pc=l<0.35?IND:PRU;else pc=IND;
+          pc=mix(pc,OCH,smoothstep(0.35,0.7,bq)*0.8);pc=mix(pc,PAPER,smoothstep(0.75,1.2,bq+l*0.4)*0.85);/* (lamps and lit windows print in ochre, the brightest as bare paper) */
+          if(isWater(wp,wn)>0.5){vec2 w=wp.xz*vec2(0.5,0.75)+vec2(uTime*0.12,0.0);vec2 cq=fract(w)-vec2(0.5,0.0);float r=length(cq);float sc=smoothstep(0.07,0.0,abs(fract(r*3.2)-0.5)-0.14)*step(r,0.98);pc=mix(mix(IND,NAVY,0.5),PAL,sc*0.7*(1.0-smoothstep(25.0,90.0,d0)));}
+          pc*=0.92+0.12*wg;pc=mix(pc,INKC,eg*0.9);pc=mix(pc,mix(IND,PRU,0.3),(1.0-exp(-d0*0.004))*0.55);}
+        WB=pc*(0.96+0.06*vn(fc*0.6));}
+      col=mix(WB,LC,dw);}
+    else if(m<0.5){ // SUMI-E: ink washed on rice paper: three wet tones that dry with a darker rim, a loaded brush for the contours, mist taking the distance, the artist's red seal
       vec3 PAP=vec3(0.93,0.9,0.83)*(0.96+0.04*fbm(fc*vec2(0.01,0.05))),INK=vec3(0.07,0.07,0.085);PAP*=1.0-smoothstep(0.78,0.84,vn(rot(fc,0.5)*vec2(0.03,0.6)))*0.05;
       vec2 wob=(vec2(vn(fc*0.018),vn(fc*0.018+5.0))-0.5)*px*12.0;float l=pow(lum(soft(vUv+wob,4.0,2.6)),0.55);
       float mist=sky?1.0:1.0-exp(-d0*0.007);mist=max(mist,smoothstep(0.45,0.72,fbm(fc*vec2(0.003,0.016)+vec2(uTime*0.006,0.0)))*smoothstep(12.0,50.0,d0)*0.85);
@@ -1132,7 +1185,8 @@ let gndBusy=false;function cyGround(){if(gndBusy)return;gndBusy=true;import('./w
   const tx=new THREE.DataTexture(a,N,N,THREE.RedFormat,THREE.UnsignedByteType);tx.magFilter=tx.minFilter=THREE.LinearFilter;tx.needsUpdate=true;const u=compMat.uniforms;u.tGnd.value=tx;u.gndB.value.set(x0,z0,1/sx,1/sz);}).catch(e=>{gndBusy=false;console.warn('[cyber] ground',e);});}
 let STYLE_PIX=0;export const curStylePix=()=>STYLE_PIX;export const ALT={};/* each pair's second look (pressing it again flips it), by index */
 export function setStyle(i){i=((i%STYLES.length)+STYLES.length)%STYLES.length;const st0=STYLES[i],alt=ALT[i]||0,ov=alt&&st0.altSet&&st0.altSet[alt],st=ov?Object.assign({},st0,ov):st0;compMat.uniforms.alt.value=alt;/* (a pair's other looks override its mode, world, curve…) */
-  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX){STYLE_PIX=st.pix||0;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;return st.name;}
+  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX){STYLE_PIX=st.pix||0;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;
+  TODS.look=st.tod||'';FLAT0();u.lk.value.set(0,0,0,0);if(TODS.look)lookTOD(LAST_T);/* (the looks that turn with the hour: their state at once, not at the next frame) */return st.name;}
 export const setPalette=setStyle;
 export const FIG={roots:()=>[]};
 const postQuad=new THREE.Mesh(triGeo,compMat);postQuad.frustumCulled=false;postScene.add(postQuad);
@@ -2181,6 +2235,13 @@ const VP={
   golden:{hs:0xffd0a0,hg:0x6a4a3a,hi:0.9,ac:0x8a6a5a,ai:0.4,sc:0xffa858,si:1.5,sp:[-95,24,20],fog:[0.95,0.62,0.42],fm:0.55,sky:3,water:0x3a4a6a,day:1,motes:'dust'},
   sunset:{hs:0xf0a8a0,hg:0x4a2a3a,hi:0.8,ac:0x6a4a62,ai:0.42,sc:0xff7a40,si:1.35,sp:[-120,5,30],fog:[0.9,0.46,0.4],fm:0.6,sky:3,water:0x3a3a62,day:1,motes:'dust'},/* SUNSET: the sun right on the rim, long red light, violet shade */
   summer:{hs:0x8a8aa8,hg:0x262a1e,hi:0.9,ac:0x3a4036,ai:0.48,sc:0xffdcb0,si:0.6,sp:[-60,40,70],fog:[0.11,0.12,0.13],fm:0.8,sky:0,water:0x0a1420,motes:'flies'},/* SUMMER: a warm July night, the air soft, fireflies in the grass */
+  /* (2026-11-30) GOLDEN HOUR's sun: rebuilt every frame from sunrise, golden, sunset and its warm night (lookTOD); its sky is the hour's */
+  sun:{hs:0xffd0a0,hg:0x6a4a3a,hi:0.9,ac:0x8a6a5a,ai:0.4,sc:0xffa858,si:1.5,sp:[40,80,60],fog:[0.95,0.62,0.42],fm:0.55,sky:0,water:0x3a4a6a,day:1,motes:'dust'},
+  warmday:{hs:0xffe6c8,hg:0x8a7058,hi:1.3,ac:0xb09a88,ai:0.6,sc:0xfff0d4,si:1.85,sp:[60,110,40],fog:[0.9,0.78,0.62],fm:0.36,sky:0,water:0x2a4a62,day:1},/* (its high noon: a warm day) */
+  warmnight:{hs:0x9a7a6e,hg:0x2c1e14,hi:0.95,ac:0x4a3428,ai:0.55,sc:0xffc890,si:0.45,sp:[40,80,60],fog:[0.15,0.09,0.07],fm:0.9,sky:0,water:0x160e10},
+  clean:{hs:0xd8ecff,hg:0x8a8070,hi:1.15,ac:0xa4a4ac,ai:0.56,sc:0xfff4e4,si:1.7,sp:[60,110,40],fog:[0.74,0.84,0.95],fm:0.3,sky:0,water:0x2a6a8a,day:1},/* LIGNE CLAIRE / WOODBLOCK: a clean daylight; the night is the hour's */
+  pixel:{hs:0x5a7a9a,hg:0x141c24,hi:0.82,ac:0x2a3a4a,ai:0.42,sc:0x9ab8d0,si:0.45,sp:[40,80,60],fog:[0.06,0.1,0.13],fm:1.1,sky:0,water:0x081418},/* PIXEL: a teal night for the lanterns to glow in */
+  minuit:{hs:0x8a5aa0,hg:0x1a1030,hi:0.82,ac:0x3a2450,ai:0.45,sc:0xc8a8ff,si:0.5,sp:[40,80,60],fog:[0.16,0.07,0.19],fm:1.0,sky:0,water:0x120a20},/* MINUIT: a violet night */
   sepia:{hs:0x8a7a68,hg:0x201810,hi:0.85,ac:0x3a3026,ai:0.45,sc:0xd8c8a8,si:0.5,sp:[40,80,60],fog:[0.11,0.09,0.07],fm:1.1,sky:0,water:0x0a0806},/* MINUIT SEPIA: the old postcard's night */
   synth:{hs:0xb060ff,hg:0x200a30,hi:0.85,ac:0x401a5a,ai:0.42,sc:0xff4ab0,si:0.9,sp:[0,60,-120],fog:[0.2,0.04,0.26],fm:0.9,sky:4,water:0x1a0830,day:1,snap:110},
   sunken:{hs:0x6ad8d0,hg:0x0a2a30,hi:0.95,ac:0x1a4a50,ai:0.5,sc:0x9af0e8,si:1.0,sp:[5,150,5],fog:[0.03,0.22,0.26],fm:2.0,sky:5,water:0x0a3a40,day:1,motes:'bubbles'},
@@ -2222,20 +2283,22 @@ function applyVibe(k){const p=VP[k]||VP.night;hemi.color.set(p.hs);hemi.groundCo
 const TODK={blue:{hs:0x5468a8,hg:0x1a2030,hi:0.78,ac:0x2c3a66,ai:0.42,sc:0x8a9ad8,si:0.32,fog:[0.13,0.17,0.3],fm:0.8,water:0x101a34},
   golden:{hs:0xffc690,hg:0x5a4038,hi:0.92,ac:0x7a5a52,ai:0.42,sc:0xffa458,si:1.35,fog:[0.86,0.58,0.42],fm:0.55,water:0x34445e},
   day:{hs:0xc4dcff,hg:0x7a7462,hi:1.35,ac:0x9a9ea4,ai:0.62,sc:0xfff0dc,si:1.85,fog:[0.64,0.74,0.86],fm:0.36,water:0x24465e}};
-const NATIVE={golden:'g',sunset:'g',sunrise:'g',clouds:'g',dusk:'g',synth:'g',tiny:'d',paper:'d',blossom:'d',snow:'d',film:'d',dawn:'d',alien:'d',spring:'d',seurat:'d',ir:'d',wash:'d',sunken:'d',autumn:'d'};
+const NATIVE={clean:'d',golden:'g',sunset:'g',sunrise:'g',clouds:'g',dusk:'g',synth:'g',tiny:'d',paper:'d',blossom:'d',snow:'d',film:'d',dawn:'d',alien:'d',spring:'d',seurat:'d',ir:'d',wash:'d',sunken:'d',autumn:'d'};
 const KEEP={eclipse:1,blackout:1,echo:1,sunken:0.8,cosmos:0.5,starry:0.35,neon:0.5,synth:0.5,alien:0.5,aurora:0.4,cyber:0.35};
 /* the grade on the picture itself, per hour, for the looks made for the night and for those made for the day: [tint, lift, saturation] */
 const TODG={n:{n:[[1,1,1],[0,0,0],1],b:[[0.9,0.95,1.1],[0,0.004,0.014],0.94],g:[[1.1,0.98,0.84],[0.012,0.004,0],1.08],d:[[1.03,1.01,0.98],[0,0,0],1.02]},
   d:{n:[[0.8,0.88,1.12],[0,0.002,0.012],0.78],b:[[0.88,0.92,1.1],[0,0.004,0.014],0.9],g:[[1.08,0.98,0.88],[0.008,0.002,0],1.06],d:[[1,1,1],[0,0,0],1]}};
 /* Nuit claire's (and every pal-0 duotone's) navy and sodium orange, per hour: day a pale teal and warm cream, the golden hour plum and amber, the blue hour ink and lilac */
 const PALT={n:PALETTES[0],b:{dark:[0.05,0.09,0.4],light:[0.86,0.66,0.66]},g:{dark:[0.3,0.11,0.36],light:[1.0,0.64,0.26]},d:{dark:[0.16,0.3,0.54],light:[1.0,0.88,0.66]}};
-export const TODS={on:1,k:0,key:'',pal:0};/* on: 0 freezes the look at its own hour (tests); k: the look's own share now */
+export const TODS={on:1,k:0,key:'',pal:0,look:'',zone:''};/* look: the pair's own clock (STYLES tod); zone: Miko's district (main.js), Nuit claire's colours by day follow it *//* on: 0 freezes the look at its own hour (tests); k: the look's own share now */
 const _tc={},_ta=new THREE.Color(),_tb=new THREE.Color(),_tg=new THREE.Color(),_tv=new THREE.Vector3(),_tm=new THREE.Vector3();
 const tcol=(o,f,x)=>{const id=o._id||(o._id=Math.random());const k=id+f;let c=_tc[k];if(!c){c=_tc[k]=Array.isArray(x)?new THREE.Color(...x):new THREE.Color(x);}return c;};
 const lum=c=>Math.max(0.02,c.r*0.3+c.g*0.59+c.b*0.11);
 let MOONW=new THREE.Vector3(40,80,60);
-export function applyTOD(T){const p=VP[VIBE.key]||VP.night,N=VP.night,nat=NATIVE[VIBE.key]||'n',keep=KEEP[VIBE.key]||0;
+let LAST_T=null;
+export function applyTOD(T){LAST_T=T;if(VIBE.key==='sun')sunVP(T);const p=VP[VIBE.key]||VP.night,N=VP.night,nat=NATIVE[VIBE.key]||'n',keep=KEEP[VIBE.key]||0;
   let k=TODS.on?(nat==='n'?T.n+0.1*T.b:nat==='g'?T.g+0.35*T.d+0.2*T.b:T.d+0.4*T.g):1;k=Math.min(1,Math.max(k,keep));TODS.k=k;
+  if(VIBE.key==='sun'){k=1;TODS.k=0;}/* (Golden hour's light is its own at every hour, already the hour's; its sky is the hour's) */
   const W=[[N,T.n],[TODK.blue,T.b],[TODK.golden,T.g],[TODK.day,T.d]];
   const mixC=(f,out)=>{out.setRGB(0,0,0);for(const [o,w] of W)if(w>0){const c=tcol(o,f,o[f]);out.r+=c.r*w;out.g+=c.g*w;out.b+=c.b*w;}const pc=tcol(p,f,p[f]),l=lum(pc);
     out.r*=Math.pow(Math.min(1.8,Math.max(0.4,pc.r/l)),0.35);out.g*=Math.pow(Math.min(1.8,Math.max(0.4,pc.g/l)),0.35);out.b*=Math.pow(Math.min(1.8,Math.max(0.4,pc.b/l)),0.35);return out.lerp(pc,k);};
@@ -2249,10 +2312,35 @@ export function applyTOD(T){const p=VP[VIBE.key]||VP.night,N=VP.night,nat=NATIVE
   S.dayK=T.dayK;VIBE.day=keep>=1?(p.day||0):T.dayK>0.45?1:0;
   /* the picture's grade, and Nuit claire's two colours */
   {const G=TODG[nat==='n'?'n':'d'],u=compMat.uniforms;_tv.set(0,0,0);_tm.set(0,0,0);let sa=0;for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){const g=G[h];_tv.x+=g[0][0]*w;_tv.y+=g[0][1]*w;_tv.z+=g[0][2]*w;_tm.x+=g[1][0]*w;_tm.y+=g[1][1]*w;_tm.z+=g[1][2]*w;sa+=g[2]*w;}
-    const q=TODS.on?Math.min(keep,0.6):1;/* (even a world that keeps its light takes some of the hour in its picture) */u.todT.value.set(1,1,1).lerp(_tv,1-q);u.todL.value.copy(_tm).multiplyScalar(1-q);u.todS.value=1+(sa-1)*(1-q);
-    if(TODS.pal===0&&TODS.on){u.cDark.value.set(0,0,0);u.cLight.value.set(0,0,0);for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){u.cDark.value.x+=PALT[h].dark[0]*w;u.cDark.value.y+=PALT[h].dark[1]*w;u.cDark.value.z+=PALT[h].dark[2]*w;u.cLight.value.x+=PALT[h].light[0]*w;u.cLight.value.y+=PALT[h].light[1]*w;u.cLight.value.z+=PALT[h].light[2]*w;}}}
+    const q=TODS.on?Math.max(Math.min(keep,0.6),TODS.look==='lw'||TODS.look==='minuit'?0.7:0):1;/* (even a world that keeps its light takes some of the hour in its picture; the looks that draw their own night take little) */u.todT.value.set(1,1,1).lerp(_tv,1-q);u.todL.value.copy(_tm).multiplyScalar(1-q);u.todS.value=1+(sa-1)*(1-q);
+    if(TODS.pal===0&&TODS.on){u.cDark.value.set(0,0,0);u.cLight.value.set(0,0,0);const nc=TODS.look==='nuit'?ncDay(T):null;for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){const P=nc&&h!=='n'?(h==='d'?nc:{dark:PALT[h].dark,light:nc.light2[h]}):PALT[h];u.cDark.value.x+=P.dark[0]*w;u.cDark.value.y+=P.dark[1]*w;u.cDark.value.z+=P.dark[2]*w;u.cLight.value.x+=P.light[0]*w;u.cLight.value.y+=P.light[1]*w;u.cLight.value.z+=P.light[2]*w;}}}
   /* the windows: rooms lit at night, dark by day */
-  GFU.winN.value=T.winK;LAMP.k=T.lampK;}
+  GFU.winN.value=T.winK;LAMP.k=T.lampK;if(TODS.look)lookTOD(T);}
+/* (2026-11-30) THE LOOKS THAT TURN WITH THE HOUR. GOLDEN HOUR (VP sun): the sunrise in the morning, the golden hour, the sunset, and a warm night of
+   its own, blended by where the sun stands. NUIT CLAIRE: by day a two-tone print (one ink and the paper, dithered; everyone white with a black
+   line), its ink by the district and the hour, a hint of orange in the paper; by night navy and sodium orange as it always was. LIGNE CLAIRE /
+   WOODBLOCK: the clean line by day, the print by night (labMat2 mode 140). MINUIT: its figures black and rimmed white by night, white and
+   darkened at the sides by day (the compositor, mode 36). lk.x: the look's day share */
+const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+function sunVP(T){const P=VP.sun,wN=Math.min(1,T.n+T.b),dd=1-wN,mo=1-sm(11.5,13.5,T.h),lo=1-sm(3,22,T.el),hi=sm(22,42,T.el);
+  const W=[[VP.sunrise,dd*mo*lo],[VP.golden,dd*(1-lo)*(1-hi)],[VP.warmday,dd*(1-lo)*hi],[VP.sunset,dd*(1-mo)*lo],[VP.warmnight,wN]];
+  for(const f of ['hs','hg','ac','sc','water','fog']){const o=tcol(P,f,P[f]);o.setRGB(0,0,0);for(const [v,w] of W)if(w>0){const c=tcol(v,f,v[f]);o.r+=c.r*w;o.g+=c.g*w;o.b+=c.b*w;}}
+  for(const f of ['hi','ai','si','fm']){let v=0;for(const [o,w] of W)v+=o[f]*w;P[f]=v;}P._mo=dd*mo*lo;P._dw=dd;}
+/* Nuit claire by day: an ink for each district (plum, prussian, pine, brick, violet, umber, teal), drifting with the hour (cooler in the morning,
+   plum at noon, brick toward evening), on a paper that warms to orange as the day goes */
+const NC_INK=[[0.47,0.12,0.36],[0.3,0.13,0.48],[0.12,0.22,0.52],[0.05,0.33,0.42],[0.1,0.34,0.22],[0.45,0.27,0.06],[0.58,0.16,0.1]];/* (round the colour wheel: plum, violet, prussian, teal, pine, umber, brick; neighbours blend without going grey) */
+const NCS={d:new THREE.Vector3(0.45,0.13,0.36),zone:null,out:{dark:[0,0,0],light:[0,0,0],light2:{b:[0,0,0],g:[0,0,0]}}};
+function ncDay(T){let ix=0;const z=TODS.zone||'';for(let i=0;i<z.length;i++)ix=(ix*31+z.charCodeAt(i))>>>0;const h=T.h,f=((h+18)%24)/3.5,n=NC_INK.length;/* (the hour walks the ink round the wheel, a step every three and a half hours, from the district's own) */
+  const i0=(ix+Math.floor(f))%n,a=NC_INK[i0],b2=NC_INK[(i0+1)%n],k=sm(0.6,1,f-Math.floor(f));const tgt=_tg.setRGB(a[0]+(b2[0]-a[0])*k,a[1]+(b2[1]-a[1])*k,a[2]+(b2[2]-a[2])*k);
+  const e=NCS.zone===z?0.02:1;NCS.zone=z;NCS.d.x+=(tgt.r-NCS.d.x)*e;NCS.d.y+=(tgt.g-NCS.d.y)*e;NCS.d.z+=(tgt.b-NCS.d.z)*e;/* (a new district's ink seeps in) */
+  const o=NCS.out,w=sm(9,18.5,h);o.dark[0]=NCS.d.x;o.dark[1]=NCS.d.y;o.dark[2]=NCS.d.z;o.light[0]=0.99;o.light[1]=0.86-0.08*w;o.light[2]=0.72-0.2*w;
+  o.light2.g[0]=1;o.light2.g[1]=0.68;o.light2.g[2]=0.34;o.light2.b[0]=0.88;o.light2.b[1]=0.66;o.light2.b[2]=0.6;return o;}
+function lookTOD(T){if(!T)return;const L=TODS.look,u=compMat.uniforms,F=FLATU;let dw=Math.min(1,Math.max(0,T.d+0.7*T.g+0.2*T.b));if(!TODS.on)dw=L==='lw'?1:L==='sun'?0.8:0;/* (frozen: each at its own hour) */
+  if(L==='nuit'){u.dmix.value=0.3+0.7*dw;u.figA.value=0.35+0.65*dw;u.lk.value.set(dw,0,0,0);
+    if(dw>0.5){F.uMode.value.set(1,0.3,0,0);F.uInk.value.setRGB(0.01,0.01,0.012);F.uRim.value.w=0;}else FLAT0();}/* (by day the figures white and flat with a black line, as Miko: the mask paints her the same) */
+  else if(L==='sun'){u.lk.value.set(dw,VP.sun._mo||0,0,0);}
+  else if(L==='lw'){u.lk.value.set(dw,0,0,0);if(dw>0.5){F.uMode.value.set(0,1,0,0);F.uInk.value.setRGB(0.02,0.02,0.025);}else{F.uMode.value.set(0,0.65,0,0);F.uInk.value.setRGB(0.07,0.05,0.09);F.uShd.value.set(0.5,0.56,0.8);}}
+  else if(L==='minuit'){u.lk.value.set(dw,0,0,0);if(dw>0.5){F.uMode.value.set(1,0.25,0,1);F.uRim.value.set(-1.2,-1.2,-1.1,1.4);}else{F.uMode.value.set(2,0,0,1);F.uRim.value.set(1,1,1,1.6);}}}
 /* the lamps' switch: a street lamp comes on at its own moment of the dusk (L.th, from where it stands), a shop's light and a sign's stay on low by day */
 export const LAMP={k:1};
 const lampOf=L=>{if(L.apt||LAMP.k>=0.999)return 1;if(L.th===undefined){const h=Math.sin(L.x*12.9898+L.z*78.233)*43758.5453;L.th=(h-Math.floor(h))*0.35;}

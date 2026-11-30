@@ -196,10 +196,14 @@ const LEG6=new THREE.CylinderGeometry(1,1,1,6).translate(0,0.5,0),BOXB=new THREE
 export function paintersGear(list,heightAt,mk){const P=[],cv=[],W=0x9a6a3e,E=new THREE.Euler(),Q=new THREE.Quaternion(),O=new V3();
   list.forEach((q,i)=>{const gy=heightAt(q.x,q.z),fx=Math.sin(q.face),fz=Math.cos(q.face),c=Math.cos(q.face),s=Math.sin(q.face);
     if(i<5){const ex=q.x+fx*0.9,ez=q.z+fz*0.9,ey=heightAt(ex,ez);
-      for(const [lx,lz] of [[-0.3,-0.2],[0.3,-0.2],[0,0.3]]){const x=ex+c*lx+s*lz,z=ez-s*lx+c*lz;P.push([LEG6,mat(x,heightAt(x,z),z,0.12,0,0,0.036,1.66,0.036),W]);}
-      const B=mat(ex,ey+0.972,ez,-0.15,q.face,0,1,1,1),F=(lx,ly,lz,sx,sy,sz,col,g=BOX)=>P.push([g,B.clone().multiply(M4(lx,ly,lz,0,0,0,sx,sy,sz)),col]);
-      F(0,0,0,0.8,0.656,0.054,0xf4efe4,BOXB);F(0,-0.015,-0.05,0.86,0.03,0.09,W);F(0,0.67,0.0,0.3,0.035,0.07,W);F(0,0.3,0.045,0.06,0.9,0.025,W);F(0,-0.45,0.06,0.62,0.03,0.025,W);/* tray, top clamp, the mast and a crossbar behind */
-      Q.setFromEuler(E.set(-0.15,q.face,0,'YXZ'));O.set(0,0.025,-0.047).applyQuaternion(Q);cv.push([ex+O.x,ey+0.972+O.y,ez+O.z,q.face,0.76,0.61,-0.15,i,-1]);
+      /* in the easel's own frame (yaw q.face, YXZ like world.js's stand-in under it): the front legs lean back away from the painter, the back
+         leg leans in to meet them, the canvas stands on the tray with its back on the front legs at their lean, painted side to the painter
+         (the legs used to tilt about the world x, all three the same way, and the canvas toward him, its picture 2 cm off the board) */
+      const ln=0.13,zAt=y=>-0.2+y*Math.tan(ln),at=(lx,lz)=>[ex+c*lx+s*lz,ez-s*lx+c*lz];
+      for(const sx of [-1,1]){const [x,z]=at(sx*0.3,-0.2);P.push([LEG6,mat(x,heightAt(x,z),z,ln,q.face,0,0.036,1.66,0.036),W]);}{const [x,z]=at(0,0.42);P.push([LEG6,mat(x,heightAt(x,z),z,-0.27,q.face,0,0.036,1.6,0.036),W]);}
+      const [bx,bz]=at(0,zAt(1.0)-0.036-0.027),B=mat(bx,ey+1.0,bz,ln,q.face,0,1,1,1),F=(lx,ly,lz,sx,sy,sz,col,g=BOX)=>P.push([g,B.clone().multiply(M4(lx,ly,lz,0,0,0,sx,sy,sz)),col]);
+      F(0,0,0,0.8,0.656,0.054,0xf4efe4,BOXB);F(0,-0.015,0,0.86,0.03,0.16,W);F(0,0.67,0.0,0.3,0.035,0.07,W);F(0,0.3,0.045,0.06,0.9,0.025,W);F(0,-0.45,0.06,0.62,0.03,0.025,W);/* tray (deep enough to reach the legs), top clamp, the mast and a crossbar behind */
+      Q.setFromEuler(E.set(ln,q.face,0,'YXZ'));O.set(0,0.025,-0.029).applyQuaternion(Q);cv.push([bx+O.x,ey+1.0+O.y,bz+O.z,q.face,0.76,0.61,ln,i,-1]);
       stoolParts(P,q.x,gy,q.z,0.52);mk({x:q.x,y:gy+0.52,z:q.z,gy,yaw:q.face,clip:'paint',inst:'paint',beret:i%2===0,look:{top:[0xe8e0d0,0xb8c4d0,0xd8c8a8,0x8a9a7a,0xc8a078][i]},sway:0.25});}
     else{const tx=q.x+fx*0.9,tz=q.z+fz*0.9,ty=heightAt(tx,tz)+0.72,bx=tx-fx*0.12,bz=tz-fz*0.12;stoolParts(P,q.x,gy,q.z,0.5,0.2,0x2a2a30);
       const B=mat(bx,ty,bz,-0.38,q.face,0,1,1,1),F=(lx,ly,lz,sx,sy,sz,col,g=BOX)=>P.push([g,B.clone().multiply(M4(lx,ly,lz,0,0,0,sx,sy,sz)),col]);F(0,0,0,0.44,0.54,0.025,0x3a2a1c,BOXB);F(0,0.0,-0.03,0.5,0.025,0.05,0x3a2a1c);

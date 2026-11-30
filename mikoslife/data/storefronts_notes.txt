@@ -1,0 +1,301 @@
+# key kind fr pi dc aw [tokens]   (aw: - | style:col[/col2]; tokens: dp= ex= mu= tr= rs= pl=)
+30 shop #6a8a9a #6a8a9a blk dome:#e8e8e4
+177 modern #1a1a1a - blk - ex=menu
+178 stone #2a2a2a #b0a898 blk -
+52 stone #3a4a48 #b4ae9e blk flat:#b8202a ex=menu
+53 stone #4a5a5a #b4ae9e blk flat:#a82028
+54 stone #5a6a6a #b4ae9e #5a6a6a -
+80 shop #e8e4dc #e8e4dc oak -
+81 shop #5a2a1a #b4ae9e oak classic:#5a2a20
+82 shop #6a1e1e #b4ae9e #6a1e1e - dp=crafts
+83 shop #6a1e1e #b4ae9e #6a1e1e - dp=crafts
+115 stone #3a3a3a #b4ae9e brn -
+116 stone #e8e4dc #b4ae9e #e8e4dc - ex=lanterns
+117 stone #e8e4dc #b4ae9e #e8e4dc - ex=lanterns
+118 stone #2a2a2a #b4ae9e brn dome:#e0a020
+124 stone #2a2420 #b0a898 blk - ex=menu
+348 shop #1e2a3a #1e2a3a #1e2a3a flat:#1e2a5a ex=planters
+352 stone #2a2a2a #b0a898 #2a2a2a - dp=gallery ex=menu
+353 shop #1a1a1a #2a2a2a #1a1a1a flat:#1a1a1a ex=planters dp=tables
+354 modern #1a1a1a - blk flat:#1c1c1c ex=planters
+355 shop #222222 #2a2a2a blk classic:#1a1a1a
+356 shop #2a4a7a #2a4a7a #2a4a7a flat:#5a4636
+1053 shop #1e3a2a #1e3a2a #1e3a2a - dp=plants
+105 modern #2a2420 - blk - dp=gallery
+184 stone #3a3a3a #b4ae9e blk - dp=wine
+102 modern #3a3e44 #3a3e44 #3a3e44 - dp=crafts
+103 stone #2a2a2a #b8b4ac blk - dp=gallery
+106 modern #2a2c30 - blk - dp=gallery
+107 modern #2a2c30 - blk - dp=gallery
+108 modern #2a2c30 - blk - dp=gallery
+111 stone #e8e4dc #a04a32 #3a2a1a - dp=gallery
+112 stone #e8e4dc #a04a32 #3a2a1a - dp=gallery
+579 shop #e8e4dc #a04a32 #e8e4dc dome:#8a8a8a
+580 arcade #2a2a22 #8a8070 #2a2a22 - ex=lanterns dp=bakery
+581 stone #e8e4dc #c8c0b0 #e8e4dc dome:#6a2a2a
+582 arcade #5a5a58 #6a6a68 #5a5a58 - ex=lanterns
+583 modern #3a4a3a - #3a4a3a - dp=racks
+584 stone #3a2a1a #c8bca0 #3a2a1a - dp=desk
+585 stone #1a1a1a #c8bca0 blk - dp=gallery
+586 shop #e8e4dc #8a3a2a #e8e4dc -
+591 shop #e8e4dc #8a3a2a oak - ex=menu
+592 shop #e8e4dc #8a3a2a #6a4a2a - ex=menu
+1097 stone #6a1e1e #b4ae9e #6a1e1e -
+1098 stone #5a1a1a #b4ae9e #5a1a1a - ex=menu
+31 modern #c8ccd0 #a8acb0 #5a5c60 - dp=crafts
+40 modern #3a4a5a - #3a4a5a flat:#1a4a8a ex=planters
+41 modern #3a4a5a - #3a4a5a flat:#2a3a6a
+43 modern #e8e8e8 #1a5ab0 #1a5ab0 flat:#1a5ab0
+681 stone #2a2a2a #b4ae9e blk - dp=cafe
+682 shop #2a2a2a #b4ae9e blk - dp=bistro ex=planters
+686 shop #7a1e24 #7a1e24 oak - ex=lanterns
+854 modern #3a3e44 - #3a3e44 - dp=lobby
+855 arcade #1a1e20 #8a8478 blk - dp=gallery
+856 modern #3a3a3a #9a3a2a blk -
+858 stone #3a3a3a #b4ae9e blk -
+1028 shop #2a2e30 #2a2e30 #2a2e30 - dp=gallery
+1029 seg #1a1a1a #b8b0a0 blk - dp=crafts
+1030 seg #1a1a1a #c8c0b0 blk - dp=gallery
+101 modern #2a2c30 - blk - dp=desk
+44 stone #2a2a2a #d8ccb0 blk - ex=planters
+46 stone #2a2a2a #d0c4a8 blk - ex=planters
+47 stone #3a3020 #d0c4a0 blk - ex=planters
+109 stone #2a2a2a #e0dcd0 blk - dp=racks
+540 modern #1a1a1a - blk - dp=salon
+541 modern #3a3e44 - blk - dp=salon
+542 x
+543 x
+544 stone #1a1a1a #c8b89a blk -
+545 stone #1a1a1a #c8b89a blk flat:#c8b8a0
+546 stone #1a1a1a #c8b89a blk -
+547 stone #1a1a1a #c8b89a blk - ex=planters
+548 stone #1a1a1a #c8b89a blk flat:#c8b8a0
+553 modern #2a2a2a #d0c4b0 blk - dp=salon
+554 stone #1e2a24 #c8b89a #1e2a24 - dp=desk
+555 stone #1e2a24 #c8b89a #1e2a24 - dp=desk
+570 stone #2a2c30 #c8c0b0 blk classic:#1a1a1a ex=menu
+575 modern #3a4048 - #3a4048 canopy:#5a6a70
+576 shop #2a2a2a #8a3a2a blk -
+577 shop #2a5a3a #2a5a3a #2a5a3a - ex=planters+menu
+578 shop #2a5a3a #2a5a3a #2a5a3a - ex=planters
+3 seg #2a2a2a #a8a49a blk -
+97 modern #2a2c30 #9a9894 blk - dp=desk
+98 modern #2a2c30 #9a9894 blk -
+99 modern #2a2c30 #9a9894 blk - dp=shelves
+100 modern #2a2c30 #9a9894 blk - dp=crafts
+182 modern #1a1a1a #b8a890 blk - dp=cafe
+183 seg #2a2a2a #a8a090 blk -
+347 x
+349 shutters #3a6a6a #9a9690 #3a6a6a -
+350 x
+351 modern #1a1a1a #a8a49c blk -
+679 modern #3a3e44 #a09c94 blk - dp=lobby
+683 stone #1a1a1a #a8a49c blk - dp=cafe
+684 recess #3a3028 #6a5a48 #3a3028 - dp=shelves
+922 modern #2a2c30 #8a8884 blk -
+923 arcade #2a3a3a #8a8478 #2a3a3a - ex=menu
+924 arcade #3a4a4a #8a8478 #3a4a4a - ex=menu dp=cafe
+925 arcade #2a2e2e #7a7468 #2a2e2e - dp=crafts
+926 arcade #2a2e2e #7a7468 #2a2e2e - dp=salon
+927 arcade #2a2e2e #7a7468 #2a2e2e -
+928 arcade #2a2e2e #7a7468 #2a2e2e - ex=menu
+929 modern #1a1a1a #7a7468 blk - dp=wine
+930 shop #1a1a1a #1a1a1a blk - ex=menu
+1032 modern #1a1a1a #8a5a3a blk - dp=bar
+1033 modern #1a1a1a #8a5a3a blk - dp=desk
+1034 modern #1a1a1a #8a5a3a blk -
+1035 modern #1a1a1a #8a5a3a blk -
+1036 modern #1a1a1a #8a5a3a blk -
+1037 modern #1a1a1a #8a5a3a blk - dp=bar
+179 stone #1a1a1a #b0a080 blk - ex=lanterns
+180 stone #2a2a2a #8a8070 blk - dp=lobby ex=lanterns
+181 seg #1a1a1a #8a8070 blk -
+199 modern #2a2c30 #b0aca4 blk - dp=jewel
+200 modern #2a2c30 #b0aca4 blk - dp=salon
+201 modern #1a1a1a #a8a49c blk - dp=cafe
+202 x
+203 stone #3a3e44 #b0aca4 #3a3e44 - mu=2
+239 stone #3a3e44 #b8b4a8 oak -
+307 modern #1a1a1a #c8b89a blk flat:#8a1e2a dp=shelves
+308 stone #1a1a1a #8a5040 blk - dp=desk
+624 stone #1a1a1a #8a7060 blk - dp=bar ex=lanterns
+625 shop #b01e2a #b01e2a #b01e2a - dp=bar
+626 shop #b01e2a #b01e2a #b01e2a -
+627 shop #b01e2a #b01e2a #b01e2a - dp=salon
+639 seg #2a2a2a #b8b0a0 blk dome:#d86a4a dp=lobby
+641 stone #2a2a2a #a8a49c blk -
+642 stone #1a1a1a #a8a49c blk - ex=menu dp=cafe
+643 stone #1a1a1a #a8a49c blk - ex=menu+planters dp=cafe
+644 stone #3a3e44 #a8a49c #3a3e44 - dp=shelves
+645 stone #2a2a2a #a8a49c blk - ex=lanterns
+646 stone #2a2a2a #a8a49c blk - ex=lanterns
+647 stone #2a2a2a #a8a49c blk - dp=cafe
+648 stone #2a2a2a #a8a49c oak - dp=desk
+649 stone #1a1a1a #a8a49c blk flat:#1a1a1a ex=planters
+650 stone #1a1a1a #a8a49c #5a1a1a - ex=planters
+651 stone #5a1a1a #a8a49c #5a1a1a - ex=planters dp=lobby
+652 stone #1a1a1a #a8a49c blk - ex=planters+menu
+653 modern #2a2a2a #b8b4ac blk - dp=bar
+654 modern #2a2a2a #b8b4ac blk -
+655 seg #3a2a1a #b8b4ac oak -
+656 seg #3a2a1a #b8b4ac oak -
+687 seg #1a1a1a #c8b494 blk - ex=lanterns
+688 seg #1a1a1a #c8b494 blk -
+689 modern #1a1a1a #c0b8a8 blk - dp=desk
+690 modern #1a1a1a #c0b8a8 blk flat:#1a1a1a
+691 modern #1a1a1a #c0b8a8 blk flat:#1a1a1a dp=desk
+692 modern #1a1a1a #c0b8a8 blk flat:#1a1a1a
+693 modern #1a1a1a #c0b8a8 blk - dp=desk
+694 modern #1a1a1a #c0b8a8 blk - dp=salon
+695 modern #1a1a1a #c0b8a8 blk -
+696 modern #1a1a1a #c0b8a8 blk - dp=gallery
+697 modern #1a1a1a #c0b8a8 blk -
+698 stone #3a2a1a #a8a49c oak -
+700 stone #3a2a1a #c8c4bc oak - ex=lanterns
+701 modern #3a3e44 #b8b0a0 blk - dp=desk
+702 stone #5a2a1a #c8bca8 oak - dp=desk
+703 stone #5a2a1a #c8bca8 oak - dp=desk
+704 stone #5a2a1a #c8bca8 oak - dp=desk
+705 stone #3a4a44 #c0b8a8 #3a4a44 -
+706 stone #3a2a1a #8a8070 #6a4a2a - dp=cafe
+707 seg #2a2a2a #a09a8c blk - dp=desk
+708 seg #2a2a2a #a09a8c blk - dp=bakery
+709 modern #2a2a2a #b8b0a0 blk -
+710 stone #2a3a2a #b8b0a0 #2a3a2a - dp=desk
+711 stone #2a3a2a #b8b0a0 #2a3a2a - dp=desk
+712 stone #2a2a2a #b8b0a0 blk - mu=3 dp=desk
+713 stone #2a2a2a #b8b0a0 blk - mu=3 dp=desk
+714 stone #2a2a2a #b0aca4 blk - dp=lobby ex=lanterns
+715 stone #2a2a2a #b0aca4 blk - dp=gallery
+1014 stone #2a2a2a #8a8478 blk - ex=planters dp=gallery
+48 stone #3a3e44 #a8a090 blk - dp=desk
+56 stone #2a2a2a #a8a49a blk - dp=crafts
+57 stone #2a2a2a #a8a49a blk - dp=salon
+58 shop #1a1a1a #a8a090 blk flat:#1a1a1a ex=planters
+59 shop #1a1a1a #a8a090 blk classic:#1a1a1a ex=menu
+60 shop #6a1a1a #a8a090 #6a1a1a flat:#c8202a ex=menu
+61 shop #3a1a1a #a8a090 blk flat:#c8202a ex=planters
+62 shop #3a1a1a #a8a090 blk flat:#c8202a ex=planters
+63 shop #8a4a6a #8a4a6a #8a4a6a flat:#e0b020 dp=gallery ex=menu
+67 stone #e8e4d4 #c0bcb0 #e8e4d4 - ex=lanterns dp=cafe
+68 shop #2a2a2a #8a7a60 blk flat:#e8c040 ex=planters
+69 shop #1a1a1a #9a9690 blk flat:#2a5a9a dp=bar ex=planters
+70 stone #2a2a2a #9a9690 blk flat:#2a5a9a dp=crafts
+71 stone #4a5a50 #9a9690 #4a5a50 - dp=jewel
+72 stone #e0dcc8 #c8c4b4 #e0dcc8 - dp=crafts
+73 stone #e0dcc8 #c8c4b4 #e0dcc8 - dp=gallery
+74 stone #e0dcc8 #c8c4b4 #e0dcc8 - dp=racks
+75 stone #e0dcc8 #c8c4b4 #e0dcc8 - dp=crafts
+76 stone #3a2a1a #8a8478 blk - dp=gallery
+84 shop #1e2a4a #1e2a4a #1e2a4a flat:#1e4a8a ex=planters+lanterns
+85 shop #1e2a4a #1e2a4a #1e2a4a - ex=lanterns
+86 shop #1e2a3a #1e2a3a #1e2a3a - ex=planters+lanterns
+87 shop #2a3a2a #8a8478 #2a3a2a - ex=planters
+88 stone #2a2a2a #a8a49a blk -
+89 stone #2a2a2a #a8a49a blk -
+90 stone #3a3a3a #b0aca0 blk - dp=lobby
+91 stone #3a3a3a #b0aca0 blk -
+92 stone #2a2a2a #b0aca0 blk - dp=crafts
+114 stone #2a2a2a #8a8478 blk flat:#1e3a7a
+119 shop #1e3a2a #1e3a2a #1e3a2a - ex=menu dp=cafe
+120 stone #1a1a1a #a8a090 blk classic:#1a1a1a dp=crafts
+121 stone #3a2014 #a8a090 oak classic:#1a1a1a dp=bar
+122 stone #1a1a1a #a8a090 blk classic:#1a1a1a ex=menu dp=racks
+123 stone #1a1a1a #a8a090 blk classic:#1a1a1a ex=menu dp=racks
+136 arcade #1a1a1a #4a4440 blk - ex=planters+menu dp=shelves
+137 seg #1a1a1a #4a4440 blk - ex=planters dp=crafts
+138 seg #1a1a1a #4a4440 blk - dp=crafts
+139 seg #1a1a1a #4a4440 blk - ex=planters+menu dp=shelves
+140 seg #1a1a1a #4a4440 blk - ex=planters dp=crafts
+141 stone #1a1a1a #6a645a blk dome:#c05a4a ex=planters
+142 stone #1a1a1a #6a645a blk dome:#b04a3a ex=planters dp=crafts
+143 stone #1a1a1a #d8d4c8 blk dome:#8a2a2a dp=crafts
+144 shop #d8e0e8 #d8e0e8 #d8e0e8 - ex=planters
+145 shop #e8e8e4 #e8e8e4 #e8e8e4 - ex=menu+planters
+146 shop #e8e8e4 #8a8478 #e8e8e4 - ex=planters dp=bar
+147 shop #1a1a1a #6a645a blk - dp=crafts
+148 stone #2a2a2a #a8a49a blk - dp=crafts
+149 stone #2a1a14 #a8a49a #2a1a14 - dp=bar
+150 shop #3a2a1a #8a7a60 oak - ex=menu dp=cafe
+151 shop #2a2a2a #8a8478 blk - dp=jewel
+152 stone #2a2a2a #b0aca0 blk - ex=planters
+153 stone #3a3a3a #8a5a3a #2a6a8a -
+154 shop #8a1e1e #8a3a2a #8a1e1e - ex=menu dp=cafe
+155 shop #2a2420 #2a2420 #2a2420 - ex=planters dp=crafts
+156 shop #2a2420 #2a2420 #2a2420 -
+157 shop #1e2a24 #1e2a24 #1e2a24 - ex=planters
+159 stone #1a3a3a #9a9690 #1a3a3a classic:#1a4a4a ex=planters
+160 stone #6a2a1a #e0dcd0 oak classic:#b01e2a
+167 shop #e8c8c8 #e8c8c8 #e8c8c8 flat:#e0b020/#f0ece0 dp=cafe
+168 shop #1a1a1a #4a4440 blk - dp=crafts
+169 shop #1a1a1a #4a4440 blk - dp=crafts
+170 shop #2a2a2a #6a6458 blk dome:#1e5a2e/#b01e2a dp=crafts
+171 stone #2a2a2a #8a8478 blk - dp=racks
+172 stone #3a3a3a #d8ccb0 blk flat:#6a5a4a
+173 shop #2a2a2a #9a4a32 blk - dp=gallery
+174 shop #1e2a4a #8a4a32 #1e2a4a classic:#1e2a6a
+175 shop #1e2a4a #8a4a32 #1e2a4a classic:#1e2a6a ex=lanterns
+613 stone #2a2a2a #b0aca0 blk - dp=gallery ex=menu
+614 arcade #1a1a1a #4a4440 blk - dp=gallery
+615 arcade #1a1a1a #4a4440 blk - dp=shelves
+622 shop #2a3a2a #6a5a48 #2a3a2a classic:#1e5a3a/#e8e0cc ex=planters
+685 stone #7a2a1e #a8a49a #7a2a1e - dp=gallery
+853 modern #2a2a2a #8a3a2a blk - dp=desk
+971 modern #1a1a1a #4a4440 blk - ex=planters dp=bar
+972 modern #1a1a1a #6a645a blk - ex=planters
+973 modern #1a1a1a #6a645a blk - ex=planters
+974 shop #3a1a14 #6a645a #3a1a14 flat:#8a1e1e ex=planters
+1016 stone #2a2a2a #8a8478 blk - ex=menu
+1017 stone #2a2a2a #8a8478 blk - ex=planters
+1018 stone #2a2a2a #7a7468 blk - ex=planters dp=racks
+1019 stone #2a2a2a #7a7468 blk - dp=gallery
+1020 stone #2a2a2a #7a7468 blk - dp=gallery ex=planters
+1021 stone #2a2a2a #7a7468 blk - ex=planters dp=lobby
+1022 stone #2a2a2a #7a7468 blk - ex=planters
+1023 stone #e0dcd0 #8a8478 #e0dcd0 - ex=planters
+1024 stone #2a2a2a #8a8478 blk - ex=planters dp=desk
+1025 stone #2a2a2a #8a8478 blk - ex=planters
+1026 stone #2a2a2a #7a7468 blk - dp=bar
+1027 shop #2a2a2a #6a2a2a blk - dp=crafts
+1040 stone #3a3a3a #6a645a blk - dp=crafts
+1041 stone #1e2a3a #9a9690 #1e2a3a classic:#1a1a1a dp=crafts
+1042 stone #1e2a3a #9a9690 #1e2a3a - dp=cafe
+1043 shop #2a2a2a #6a645a blk - ex=menu
+1044 shop #2a2a2a #6a645a blk - dp=crafts
+1087 modern #1a1a1a #8a3a2a blk - dp=desk
+110 seg #3a5a8a #c8a878 #3a5a8a - dp=gallery
+344 stone #8a8a3a #b0aca0 #8a8a3a - dp=lobby
+345 stone #8a8a3a #b0aca0 #8a8a3a -
+346 stone #2a2a2a #c8b494 blk - dp=cafe
+362 stone #2a4a3a #b0aca0 #2a4a3a -
+158 stone #1e3a2a #c8c0b0 blk flat:#1e6a4a ex=planters dp=bar
+50 stone #2a2a2a #8a8478 blk - dp=lobby ex=lanterns
+51 stone #e8e4dc #a8a49a #e8e4dc - dp=books
+55 stone #1a1a1a #c0bcb0 blk flat:#b01e2a
+64 seg #1a1a1a #6a645a blk - dp=bar ex=lanterns
+65 stone #1a1a1a #6a645a blk - dp=racks
+66 shop #3a2a1a #3a2a1a #3a2a1a - dp=bar ex=lanterns
+125 shop #8a1e1e #7a4a32 #8a1e1e - dp=shelves
+126 shop #8a1e1e #7a4a32 #8a1e1e - dp=shelves
+127 arcade #1a1a1a #4a4440 blk - ex=planters
+128 shop #1a1a1a #4a4440 blk - ex=menu
+129 shop #1a1a1a #4a4440 blk - dp=desk
+130 seg #b01e2a #8a8478 #b01e2a -
+131 stone #e8e4dc #6a645a blk -
+132 stone #e8e4dc #6a645a #e8e4dc - dp=cafe
+133 seg #1a1a1a #6a645a blk - dp=lobby
+134 seg #1a1a1a #8a8478 blk - ex=planters
+135 stone #1e3a2a #8a8478 blk flat:#2a3a2a dp=bar
+161 shop #3a1a14 #6a4a32 #3a1a14 - ex=planters
+162 shop #3a1a1a #6a645a blk flat:#a01e2a ex=planters dp=cafe
+163 shop #3a1a1a #6a645a blk flat:#a01e2a ex=planters
+164 stone #9a1e1e #a8a49a #9a1e1e flat:#b01e2a
+165 seg #1e2a3a #a8a49a #1e2a3a dome:#1e5a3a
+166 stone #5a3a1e #a8a49a oak dome:#1e5a3a
+316 stone #2a2a2a #c0a090 blk - dp=desk
+552 stone #2a2a2a #c0a090 blk - dp=desk
+561 x
+566 x
+607 modern #3a3e44 #6a645a blk - dp=desk
+608 modern #2a2c30 #6a645a blk - dp=gallery
+609 modern #2a2c30 #6a645a blk - dp=gallery

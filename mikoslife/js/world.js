@@ -15,6 +15,7 @@ import {THREE,PI,TAU,R,RI,rand,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
   heapGate,freeAfterUpload,MOV,mkCanvas,toTex,noiseFill,glowText,TERR,glowTex as glowTexW,matMural as MATMURAL,WINGLSL,solidAt,APTU,queryCols,colliders,withSway,CULLED,fastNormals,hyp,LODS,GFU,GFGLSL,buildGroundMask,gfDim,pushOut,IMP_TILES,IMPU,HIZU} from './core.js';
 import {buildHorizon} from './horizon.js';
 import {Q as QUAL,loadTex} from './quality.js';import {has as hasMedia} from './media.js';
+import {setFrontData,frontSpec,KMAP,hx as hexN,paintDisplay,hashS} from './storefronts.js';
 import {mergeStatic,WET_U,GROUND_ID,APTP,uWind} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
 import {RICH_CELLS,RICH_COLS,RICH_PER,RICH_PAGES,paintRichPage,richKind,bizFam,initBiz,softFigure} from './interiors.js';
 import {mergeReal,REAL,realBiz} from './realdata.js';
@@ -263,6 +264,7 @@ export async function buildWorld(progress){
     D.buildings=D.buildings.filter(b=>{const P=b.p;let cx=0,cz=0;for(const q of P){cx+=q[0];cz+=q[1];}cx/=P.length;cz/=P.length;
       if(PP.some(Q=>pip(Q,cx,cz))){nd++;return false;}return true;});console.info('[rail] building outlines removed from the viaducts',nd);}
   try{OVR=(await (await fetch('data/overrides.json')).json()).b||{};}catch(e){OVR={};}
+  try{setFrontData(await (await fetch('data/storefronts.json')).json());}catch(e){setFrontData(null);}/* the Old Port's and Old Montréal's own shopfronts (storefronts.js) */
   try{BREC=await (await fetch('data/review/bparams.json')).json();}catch(e){BREC=[];}/* one record per building, from the street-photo review */
   {const PB=D.points.biz||(D.points.biz=[]);let ns=0;for(const r of BREC){const t=r&&r.sign;if(!t||/location|projet|à louer|a louer|for (rent|lease)|sale/i.test(t))continue;const k=t.toLowerCase().slice(0,5);
     if(PB.some(q=>q[2]&&(q[0]-r.cx)**2+(q[1]-r.cz)**2<40*40&&q[2].toLowerCase().includes(k)))continue;PB.push([r.cx,r.cz,t.length>3&&t===t.toUpperCase()?t[0]+t.slice(1).toLowerCase():t,'office']);ns++;}if(ns)console.info('[recs] signs read from the photos',ns);}/* a name painted on the facade (phase 3 photo read) that no business list had */
@@ -552,7 +554,7 @@ export async function buildWorld(progress){
   await breathe();dressSites();await breathe();clearTrackTrees();signTrees();cleanTrees();treeLights();/* the trees are final here: their light strings go into the batches built below */
   await breathe();{const gm=buildGroundMask(FACADES,terrainAt,OFS,bz=>bz.cat==='vacant'?0:(BIZ_SPAN[bz.cat]||5)/2+0.8);AUDIT.GF=gm;}/* street storeys dark but for the businesses (core.js GFU) */
   await breathe();facAll.build(FACM,{cull:2200});
-  await breathe();posterFlush();glassFlush();shopB.build(shopMat,{cull:320});await breathe();if(INTM)intB.build(INTM,{cull:320});ROOMOFF.clear();props.build(matPropsW,{cull:240});await breathe();propsMid.build(matPropsW,{cull:130,freeAll:true});await breathe();propsFine.build(matPropsW,{cull:90,freeAll:true});await breathe();/* (a 16 cm post is half a pixel at 130 m in this art style) */AUDIT.FINE=[props.nFine||0,props.nBig||0];AUDIT.FINE_T=performance.now();glow.build(matGlowW,{cull:500});signB.build(matSign,{cull:600});nameB.build(matNames,{cull:260});
+  await breathe();posterFlush();glassFlush();shopB.build(shopMat,{cull:320});await breathe();if(INTM){DSP.done=true;for(const p of DSP.pages)p.t.needsUpdate=true;intB.build(INTM,{cull:320});}ROOMOFF.clear();props.build(matPropsW,{cull:240});await breathe();propsMid.build(matPropsW,{cull:130,freeAll:true});await breathe();propsFine.build(matPropsW,{cull:90,freeAll:true});await breathe();/* (a 16 cm post is half a pixel at 130 m in this art style) */AUDIT.FINE=[props.nFine||0,props.nBig||0];AUDIT.FINE_T=performance.now();glow.build(matGlowW,{cull:500});signB.build(matSign,{cull:600});nameB.build(matNames,{cull:260});
   await breathe();bulbs.build(matGlow,{cull:380});paint.build(matPaint,{cull:220});puddleB.build(matPuddle,{order:1,cull:160});beams.build(matBeam,{order:3,cull:300});holoB.build(matHolo,{order:4,cull:420});
   await breathe();chalkB.build(matChalk,{order:1,cull:180});muralB.build(MATMURAL,{cull:500});farProps.build(matProps,{cull:5000});farGlow.build(matGlow,{cull:5000});{const fm=matSign.clone();fm.uniforms=matSign.uniforms;fm.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>','').replace('(1.0-fogFactor)','1.0');};fm.customProgramCacheKey=()=>'farSignNoFog';farSign.build(fm,{cull:5000});}// distant landmark letters read through the haze
   await breathe();for(let i=0;i<wirePts.length;i+=3)wirePts[i+1]+=OFS(wirePts[i],wirePts[i+2]);
@@ -923,7 +925,7 @@ export const BIZSIGNS=[];const BLADES=[];
 const SIGN_KEEP=[];/* walls a hand-built sign already hangs on (Fly Jin): no business board goes over it */
 let SGF=null;function signFront(x,z){if(!SGF){SGF=new Map();for(const r of SIGNPLAN){const k=Math.floor(r.x/16)*65536+Math.floor(r.z/16);let a=SGF.get(k);if(!a)SGF.set(k,a=[]);a.push(r);}}
   const gx=Math.floor(x/16),gz=Math.floor(z/16);for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++)for(const r of SGF.get(i*65536+j)||[]){const dx=x-r.x,dz=z-r.z,u=dx*r.tx+dz*r.tz,v=dx*r.nx+dz*r.nz;
-    const hw=Math.max(r.sw/2,Math.min(r.w/2+0.5,SZ_CAP[r.sz]/2))+0.6;/* (as wide as the board can end up once it is centred over the business's own bays) */if(Math.abs(u)<hw&&v>-0.2&&v<5.5)return {r,u,hw};
+    const hw=Math.max(r.sw/2,Math.min(r.w/2+0.5,SZ_CAP[r.sz]*(r.K||1)/2))+0.6;/* (as wide as the board can end up once it is centred over the business's own bays) */if(Math.abs(u)<hw&&v>-0.2&&v<5.5)return {r,u,hw};
     /* close to the wall, the whole of its stretch (the board is centred over its door bay once the bays are drawn, which can be anywhere in it) */const ua=u+r.s,lo=r.lo-0.9,hi=r.hi+0.9;if(v>-0.2&&v<3&&ua>lo&&ua<hi)return {r,u,hw:Math.max(hw,Math.abs(u)+0.01,u>=0?hi-r.s:r.s-lo)};}return null;}/* a spot standing in front of a business's sign (kerbside poles and bins keep out) */
 /* a pole's spot stepped along the kerb past the end of the sign it would stand in front of, or null (signs win: it is left out) */
 function offSign(x,z){const sf=signFront(x,z);if(!sf)return [x,z];const {r,u,hw}=sf;for(const tu of u>=0?[hw+0.1,-hw-0.1]:[-hw-0.1,hw+0.1]){const xx=x+r.tx*(tu-u),zz=z+r.tz*(tu-u),m=maskAt(xx,zz);
@@ -934,7 +936,7 @@ const SIGNPLAN=[];
 function signPlan(F,biz){const len=F.len,ax=F.ax,az=F.az;biz.forEach((bz,bi)=>{if(!bz.name||bz.cat==='vacant'||CUSTOM_SIGN.has(bz.name)||/^five guys$/i.test(bz.name))return;
   const {lo,hi,w,s}=bizRange(F,biz,bi);/* (the stretch storefronts() gives it) */
   const x=ax+F.tx*s,z=az+F.tz*s;if(hyp(x+194.85,z-431.1)<9)return;/* the hand-built Five Guys (events.js) */
-  const sz=bizSize(bz),sw=clamp(w*0.9,1.3,SZ_CAP[sz]),h=clamp(sw/6,0.42,0.72);bz._sg=1;const q={F,s,w,lo,hi,sz,bz,x,z,nx:F.nx,nz:F.nz,tx:F.nz,tz:-F.nx,sw,h};SIGNPLAN.push(q);
+  const sz=bizSize(bz),K=pip(OLDTOWN,x,z)?1.3:1,sw=clamp(w*0.9,1.3,SZ_CAP[sz]*K),h=clamp(sw/6,0.42*K,0.72*K);bz._sg=1;const q={F,s,w,lo,hi,sz,bz,x,z,nx:F.nx,nz:F.nz,tx:F.nz,tz:-F.nx,sw,h,K};/* (K: the Old Port's and Old Montréal's signs a size up, the vintage neon) */SIGNPLAN.push(q);
   {const k=Math.floor(x/8)*65536+Math.floor(z/8);let a=BIZLOOK.get(k);if(!a)BIZLOOK.set(k,a=[]);a.push(q);}
   signSpot(x+F.nx*0.3,(F.gy||0)+3.9,z+F.nz*0.3,sw/2,0.55,true);});}/* (the fascia band over its shopfront, and a little above it) */
 /* the business whose stretch of wall a point on a wall facing (nx,nz) is in: its plan, with u along its facade */
@@ -968,26 +970,26 @@ function bayGroup(q){const F=q.F;let out=[];const gx=Math.floor(q.x/8),gz=Math.f
   for(;;){const W=L[i1].u1-L[i0].u0,cl=i0>0&&adj(L[i0-1],L[i0]),cr=i1<L.length-1&&adj(L[i1],L[i1+1]);const wl=cl?L[i0-1].u1-L[i0-1].u0:0,wr=cr?L[i1+1].u1-L[i1+1].u0:0;
     if(cl&&cr&&W+wl+wr<=want+0.4){i0--;i1++;continue;}if(W<2.4&&(cl||cr)){if(cl&&(!cr||wl<=wr))i0--;else i1++;continue;}break;}
   const g=L.slice(i0,i1+1);return {u0:L[i0].u0,u1:L[i1].u1,fb:Math.max(...g.map(b=>b.fb)),ft:Math.min(...g.map(b=>b.ft)),n:g.length,bays:g.map(b=>b.b)};}
-function finishSigns(){let nb=0,nbay=0,nwin=0,ntaken=0;const HT=[0.6,0.66,0.78,1.25];/* (as tall as the wall under the first windows allows, up to these: the lettering reads from across the street) */for(const q of SIGNPLAN){const {F,bz,sz}=q;let {s,w,sw,h}=q;const P=(u,o,y)=>[F.ax+F.tx*u+F.nx*o,y,F.az+F.tz*u+F.nz*o];const y0=F.gy??OFS(q.x,q.z);
+function finishSigns(){let nb=0,nbay=0,nwin=0,ntaken=0;const HT=[0.6,0.66,0.78,1.25];/* (as tall as the wall under the first windows allows, up to these: the lettering reads from across the street) */for(const q of SIGNPLAN){const {F,bz,sz}=q,K=q.K||1;let {s,w,sw,h}=q;const P=(u,o,y)=>[F.ax+F.tx*u+F.nx*o,y,F.az+F.tz*u+F.nz*o];const y0=F.gy??OFS(q.x,q.z);
     /* where: centred over the business's own bays (the door bay and pairs either side), on their fascia band, as wide as they are */
-    const G=bayGroup(q);if(G){s=(G.u0+G.u1)/2;sw=Math.max(1.2,Math.min(G.u1-G.u0-0.3,SZ_CAP[sz]));w=G.u1-G.u0;nbay++;}
+    const G=bayGroup(q);if(G){s=(G.u0+G.u1)/2;sw=Math.max(1.2,Math.min(G.u1-G.u0-0.3,SZ_CAP[sz]*K));w=G.u1-G.u0;nbay++;}
     const x0=F.ax+F.tx*s,z0=F.az+F.tz*s;
     const co=coverOff(x0,z0,y0+4.4,F.nx,F.nz),cf=F.b.city&&co===null?cityFront(x0,z0,F.nx,F.nz):-9,off=(co!==null?co:cf>-9?Math.max(0,cf):0)+(G?0.42:co!==null?0.32:0.08);/* (out past the shopfront's fascia and its cornice, or a dressed front's string course) */
     const HH=F.b.city?(F.Hr>0?F.Hr:12):F.H;/* (a city-model wall: its real eave, not the shell's placeholder height) */
     if(!G&&q.taken){ntaken++;continue;}/* (no front of its own, only the next shop's: no board straddling it) */
     if(!G&&co===null&&!F._sf)continue;/* no shopfront drawn on this wall (a business inside a big block, behind its fence): no sign floating on it */
-    let bot;if(G){bot=G.fb-y0+0.09;/* (the board's foot on the transom head: the fascia over the openings) */const top=Math.min(winAbove(x0,z0,F.nx,F.nz,sw/2+0.15,G.fb+0.45)-0.14,y0+(HH||99)-0.45);h=Math.min(HT[sz],top-(y0+bot)-0.07,Math.max(0.38,sw/2.6));if(h<0.3){h=Math.min(0.36,G.ft-G.fb-0.16);if(h<0.26||y0+bot+h+0.07>top+0.14){nwin++;continue;}}}
-    else{bot=co!==null?4.3:4.0;h=Math.min(h,HT[sz]);const hit=()=>winHit(x0,z0,F.nx,F.nz,sw/2+0.1,y0+bot-0.07,y0+bot+h+0.07);
+    let bot;if(G){bot=G.fb-y0+0.09;/* (the board's foot on the transom head: the fascia over the openings) */const top=Math.min(winAbove(x0,z0,F.nx,F.nz,sw/2+0.15,G.fb+0.45)-0.14,y0+(HH||99)-0.45);h=Math.min(HT[sz]*K,top-(y0+bot)-0.07,Math.max(0.38*K,sw/2.6));if(h<0.3){h=Math.min(0.36,G.ft-G.fb-0.16);if(h<0.26||y0+bot+h+0.07>top+0.14){nwin++;continue;}}}
+    else{bot=co!==null?4.3:4.0;h=Math.min(h,HT[sz]*K);const hit=()=>winHit(x0,z0,F.nx,F.nz,sw/2+0.1,y0+bot-0.07,y0+bot+h+0.07);
       if(hit()){const wb=winAbove(x0,z0,F.nx,F.nz,sw/2+0.15,y0+3.5)-0.14;h=Math.min(h,Math.max(0.36,wb-0.07-(y0+3.2)));bot=Math.min(bot,wb-0.07-h-y0);if(bot<3.2||hit()){nwin++;continue;}}}/* (no bays found: the old height, lowered under the first windows, or left out) */
     if(HH&&HH<bot+h+0.4)continue;/* (a one-storey shed shorter than the board) */
     if(SIGN_KEEP.some(k=>{const dx=x0-k.x,dz=z0-k.z;return Math.abs(dx*F.nx+dz*F.nz)<2.5&&Math.abs(dx*F.nz-dz*F.nx)<k.hw+sw/2;}))continue;
-    const r={x:x0+F.nx*off,z:z0+F.nz*off,nx:F.nx,nz:F.nz,tx:F.nz,tz:-F.nx,off:0,y0,bot,h,sw,name:bz.name,cat:bz.cat,blade:false,big:sz>=3,nb:G?G.n:0,sz};
+    const r={x:x0+F.nx*off,z:z0+F.nz*off,nx:F.nx,nz:F.nz,tx:F.nz,tz:-F.nx,off:0,y0,bot,h,sw,name:bz.name,cat:bz.cat,blade:false,big:sz>=3,nb:G?G.n:0,sz,vin:K>1};
     {/* boards of neighbouring facades never overlap (each facade spaces its own shops only): this one shrinks to the free side, or is left out */
       let a0=-sw/2,a1=sw/2;for(const q of BIZSIGNS){if(Math.abs(q.x-r.x)>14||Math.abs(q.z-r.z)>14||q.nx*r.nx+q.nz*r.nz<0.8)continue;const dx=q.x-r.x,dz=q.z-r.z,v=dx*r.nx+dz*r.nz;if(Math.abs(v)>1.2||Math.abs((q.y0+q.bot+q.h/2)-(y0+bot+h/2))>(q.h+h)/2+0.2)continue;
         const u=dx*r.tx+dz*r.tz,q0=u-q.sw/2-0.2,q1=u+q.sw/2+0.2;if(q1<=a0||q0>=a1)continue;if(u>0)a1=Math.min(a1,q0);else a0=Math.max(a0,q1);}
       if(a1-a0<1.2)continue;if(a1-a0<sw-0.01){const c=(a0+a1)/2;r.x+=r.tx*c;r.z+=r.tz*c;r.sw=a1-a0;r.h=Math.min(r.h,Math.max(0.36,r.sw/2.6));}}
     // the blade: on the pier at one end of the business's front (between the bays, so between the windows above), where the street is wide enough
-    const bh=clamp(HH?HH-bot-h-1.2:2,1.2,sz>=3?2.8:2.2),by=bot+h+0.35+bh/2;
+    const bh=clamp(HH?HH-bot-h-1.2:2,1.2,sz>=3||K>1?2.8:2.2),by=bot+h+0.35+bh/2;/* (the area's blades taller: letters stacked down them) */
     for(const be of [clamp(s+w/2-(G?0.15:0.35),0.4,F.len-0.4),clamp(s-w/2+(G?0.15:0.35),0.4,F.len-0.4)]){const [bx,,bz2]=P(be,off,0);
       if(!((HH||0)>=bot+h+bh+1.2)||BLADES.some(b=>hyp(b[0]-bx,b[1]-bz2)<8))break;const P2=(u,o)=>{const p=P(u,o+off,0);return [p[0],p[2]];};
       if(winHit(bx,bz2,F.nx,F.nz,0.12,y0+by-bh/2,y0+by+bh/2))continue;/* (a window behind it: the other end) */
@@ -4412,6 +4414,18 @@ function intTemplates(){if(INTT)return INTT;const S=INT_CELL,C=document.createEl
   /* pages 1+: the street-level shop rooms (interiors.js), 2048² each, their cells following the old ones in INT_KIND */
   for(let p=0;p<RICH_PAGES;p++){INTX.push(gfDim(aptCut(new THREE.MeshBasicMaterial({map:tx(paintRichPage(p)),vertexColors:true}))));intPB.push(new Batch({uv:true,chunk:192}));for(let j=0;j<RICH_PER&&p*RICH_PER+j<RICH_CELLS.length;j++)cellGeo(j,RICH_COLS,p+1);}
   return INTT={T,F,AS};}
+/* the windows of the area's own fronts: a display painted for each business (storefronts.js paintDisplay) into an atlas of its own, 256 cells
+   of 128 px to a 2048 page (two pages for the Old Port and Old Montréal), each page a batch and a material like the shop-room pages: two draws */
+const DSP={pages:[],cells:new Map(),geo:new Map(),n:0,done:false};
+function dispCell(name,sp){let c=DSP.cells.get(name);if(c!==undefined)return c;if(DSP.done)return -1;intTemplates();c=DSP.n++;const pg=c>>8,j=c&255;
+  if(!DSP.pages[pg]){const C=document.createElement('canvas');C.width=C.height=2048;const t=new THREE.CanvasTexture(C);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+    t.onUpdate=()=>{if(!DSP.done)return;t.onUpdate=null;C.width=C.height=1;};/* (its pixels let go once the GPU has them, after the last front is painted) */
+    INTX.push(gfDim(aptCut(new THREE.MeshBasicMaterial({map:t,vertexColors:true}))));intPB.push(new Batch({uv:true,chunk:192}));DSP.pages[pg]={C,g:C.getContext('2d'),pi:intPB.length,t};}
+  const Pg=DSP.pages[pg],g=Pg.g;g.save();g.translate((j&15)*128,(j>>4)*128);g.beginPath();g.rect(0,0,128,128);g.clip();paintDisplay(g,128,sp,hashS(name));g.restore();Pg.t.needsUpdate=true;DSP.cells.set(name,c);return c;}
+function dispAdd(c,x,y,z,ry,w,h,k){const I=intTemplates(),Pg=DSP.pages[c>>8];if(!Pg)return;let best=0,bd=1e9;const a=w/h;I.AS.forEach((s,j)=>{const d=Math.abs(Math.log(a/s));if(d<bd){bd=d;best=j;}});
+  const key=c*4+best;let gm=DSP.geo.get(key);if(!gm){const j=c&255,cu=(j&15)/16,cv=1-((j>>4)+1)/16,s=I.AS[best],e=0.004;let uw=1,vh=1;if(s>=1)vh=1/s;else uw=s;const u0=(1-uw)*0.5,v0=(1-vh)*0.45;
+    gm=new THREE.PlaneGeometry(1,1);gm.userData.pg=Pg.pi;const uv=gm.attributes.uv;for(let q=0;q<uv.count;q++)uv.setXY(q,cu+(e+(u0+uv.getX(q)*uw)*(1-2*e))/16,cv+(e+(v0+uv.getY(q)*vh)*(1-2*e))/16);DSP.geo.set(key,gm);}
+  intB.add(gm,mat(x,y+h/2,z,0,ry,0,w,h,1),new THREE.Color(k,k,k));}
 // a pane of glass with a room behind it: w×h, base at y; k is its brightness. Which room, which way round and which slice of it
 // come from the pane's position, so the same building always shows the same rooms
 /* lights off in most flats upstairs: three in ten (a 6 m stretch of a floor) have someone home, most of their panes lit, the rest nearly all
@@ -4423,12 +4437,13 @@ const OFFC=(k)=>new THREE.Color(k*0.12,k*0.135,k*0.18);
 function interior(x,y,z,ry,w,h,kind,k=1){const I=intTemplates();const hs=Math.abs(Math.sin(x*12.9898+z*78.233+y*37.719)*43758.5453)%1,h2=(hs*7.31)%1,h3=(hs*13.17)%1;
   const low=(TERR.anchor!=null?TERR.anchor+y-terrainAt(x,z):y)<3.0;/* street level: nobody stands at the ground-floor windows (upper floors only) */if(!low)winReg(x,z,(TERR.anchor!=null?TERR.anchor:terrainAt(x,z))+y,h,w,ry);/* (the business signs keep under them) */if(low&&/_p$/.test(kind))kind=kind.replace(/_p$/,'');
   if(!BIZI){BIZI=true;initBiz(D.points.biz,zoneAt);}/* street level is shops, not flats: the trade round the pane picks the room (interiors.js) */
+  if(kind.charCodeAt(0)===66&&kind.charCodeAt(1)===58){dispAdd(+kind.slice(2),x,y,z,ry,w,h,k);return;}
   const V=INT_VAR[kind],rk=richKind(kind,x,z,ry,low,hs);const cell=rk||(V?(V[1]&&hs<0.05&&!low?V[1]:V[0][Math.floor(h2*V[0].length)]):kind);const i=INT_KIND[cell]??INT_KIND.glass;
   let best=0,bd=1e9;const a=w/h;I.AS.forEach((s,j)=>{const d=Math.abs(Math.log(a/s));if(d<bd){bd=d;best=j;}});
   const fl=/^shutter|^papered/.test(INT_CELLS[i])?0:(h3<0.5?0:1);/* the shutter's graffiti tag is lettering: never shown mirrored */const ya=(TERR.anchor!=null?TERR.anchor:terrainAt(x,z))+y,off=!low&&roomOff(x,z,ya);if(!low){const key=Math.round(x*4)+','+Math.round(z*4);let L=ROOMOFF.get(key);if(!L)ROOMOFF.set(key,L=[]);L.push(ya+h,off);}
   intB.add(I.T[i][best][fl][Math.floor(((h3*2)%1)*3)],mat(x,y+h/2,z,0,ry,0,w,h,1),off?OFFC(k):new THREE.Color(k,k,k));}
 // the glazed head of an arched opening (a half disc of radius R sitting on y)
-function interiorFan(x,y,z,ry,R,kind,k=1){const I=intTemplates();const V=INT_VAR[kind],low=(TERR.anchor!=null?TERR.anchor+y-terrainAt(x,z):y)<4.2;const cell=richKind(kind,x,z,ry,low,0.9)||(V?V[0][0]:kind);/* (0.9: a curtained or shut pane keeps its own head) */
+function interiorFan(x,y,z,ry,R,kind,k=1){const I=intTemplates();if(kind.charCodeAt(0)===66&&kind.charCodeAt(1)===58)kind='entry';const V=INT_VAR[kind],low=(TERR.anchor!=null?TERR.anchor+y-terrainAt(x,z):y)<4.2;const cell=richKind(kind,x,z,ry,low,0.9)||(V?V[0][0]:kind);/* (0.9: a curtained or shut pane keeps its own head) */
   let off=false;if(!low){const ya=(TERR.anchor!=null?TERR.anchor:terrainAt(x,z))+y,L=ROOMOFF.get(Math.round(x*4)+','+Math.round(z*4));let bd=1.2;off=roomOff(x,z,ya);if(L)for(let j=0;j<L.length;j+=2){const d=Math.abs(L[j]-ya);if(d<bd){bd=d;off=L[j+1];}}}
   intB.add(I.F[INT_KIND[cell]??INT_KIND.glass],mat(x,y,z,0,ry,0,R,R,1),off?OFFC(k):new THREE.Color(k,k,k));}
 // a solid arch: a half ring of stone (inner radius R, thickness t, depth d), springing at y, with its keystone
@@ -4440,34 +4455,48 @@ function archAt(P,ry,u,off,y,R,t,d,col,ky=1,key=true){const [x,z]=P(u,off);props
 /* clear distance straight out from a facade to the next building (1 m mask), capped at 6 m */
 function awnClear(P,u){for(let f=0.6;f<=6;f+=0.3){const [x,z]=P(u,f);if(maskAt(x,z)===M.BLD)return f;}return 6;}
 const DOMEG=new THREE.CylinderGeometry(1,1,1,12,1,true,0,PI/2).rotateZ(PI/2);/* a dome awning: a quarter cylinder along the wall, over and out */
+/* by a business's door, on the walk against the wall (the 2.4 m walkway stays open): planters, a chalk menu board, a lantern either side (storefronts.js ex) */
+function frontExtras(P,ry,SF,name,du,dw,u0,u1,KY,BN){if(!SF.ex||!SF.ex.length)return;const okAt=(x,z)=>{const m=maskAt(x,z);return m!==M.ROAD&&m!==M.WATER&&m!==M.BLD;};
+  const at=(u,off,y,w,h,d,col)=>{const [x,z]=P(u,off);props.add(BOXB,mat(x,y*KY,z,0,ry,0,w,h*KY,d),col);};
+  if(SF.ex.includes('planters'))for(const q of [-1,1]){const u=du+q*(dw/2+0.42);if(u<u0-0.2||u>u1+0.2)continue;const [x,z]=P(u,0.42);if(okAt(x,z))place(hashS(name+q)<0.5?'planter_flowers':'potted_plant',x,0,z,ry);}
+  if(SF.ex.includes('menu')){const sd2=hashS(name+'m')<0.5?-1:1,u=du+sd2*(dw/2+0.85);const [x,z]=P(u,0.55);if(okAt(x,z)){const MB=0x1c1e1a,FC=hexN(SF.fr);for(const q of [-1,1]){const [bx,bz2]=P(u,0.55+q*0.1);props.add(BOXB,mat(bx,0,bz2,q*0.21,ry,0,0.52,0.86,0.025),q>0?MB:FC);}
+    for(let i=0;i<4;i++){const [cx,cz]=P(u-0.12+((i*37)%3)*0.03,0.66);props.add(BOXB,mat(cx,0.66-i*0.12,cz,0.21,ry,0,0.18+((i*13)%5)*0.04,0.018,0.01),0xd8d4c8);}}}
+  if(SF.ex.includes('lanterns'))for(const q of [-1,1]){const u=du+q*(dw/2+0.6);if(u<u0||u>u1)continue;const [x,z]=P(u,0);sthWallLantern(x,z,BN[0],BN[1],2.55*KY,false);}}
 function streetBay(P,ry,u0,u1,kind,o){const KY=o.KY||1,bw=u1-u0,uc=(u0+u1)/2,FR=o.FR,ST=o.ST,H=o.H||4.6,sd=o.seed||0;if(/^(shop|castIron|stoneSeg|bistro)/.test(kind)&&o.lit!==false)shopReg(...P(uc,0));
   /* a bay in a signed business's own stretch: one door, in the bay over its centre, centred in it; the way in its trade has; no awning or goosenecks over its fascia (the sign goes there) */
-  const [bcx,bcz]=P(uc,0),[bnx,bnz]=P(uc,1),[btx,btz]=P(uc+1,0),BN=[bnx-bcx,bnz-bcz],BQ=/^(shop|castIron|stoneSeg|bistro|door)/.test(kind)?bizAt(bcx,bcz,BN[0],BN[1]):null;
-  if(BQ&&kind!=='door'){const F=BQ.F,ut=(F.ax+F.tx*BQ.s-bcx)*(btx-bcx)+(F.az+F.tz*BQ.s-bcz)*(btz-bcz);o={...o,ent:entKind(BQ.bz),door:Math.abs(ut)<bw/2+0.01,doorMid:true,noAwning:true,lit:true,k2:BQ.sz>=3?1.3:BQ.sz===2?1.1:1};if(kind==='shopBow')kind='shop';}
+  const [bcx,bcz]=P(uc,0),[bnx,bnz]=P(uc,1),[btx,btz]=P(uc+1,0),BN=[bnx-bcx,bnz-bcz],BQ=/^(shop|castIron|stoneSeg|bistro|door|window)/.test(kind)?bizAt(bcx,bcz,BN[0],BN[1]):null;
+  if(BQ&&kind!=='door'&&kind!=='window'){const F=BQ.F,ut=(F.ax+F.tx*BQ.s-bcx)*(btx-bcx)+(F.az+F.tz*BQ.s-bcz)*(btz-bcz);o={...o,ent:entKind(BQ.bz),door:Math.abs(ut)<bw/2+0.01,doorMid:true,noAwning:true,lit:true,k2:BQ.sz>=3?1.3:BQ.sz===2?1.1:1};if(kind==='shopBow')kind='shop';
+    /* its own front (storefronts.js: read off its street photo in the Old Port and Old Montréal, drawn from its name elsewhere): the make and paint, riser, panes, door, awning, its display, things by its door */
+    const SP=BQ.sf||(BQ.sf=frontSpec(BQ.bz.name,BQ.bz.cat,BQ.bz.fam));if(SP&&/^(shop|castIron|stoneSeg|bistro)/.test(kind)){const K2=KMAP[SP.k]||kind;kind=SP.src!=='gen'?K2:kind==='shopModern'?(K2==='shopRecessed'?K2:kind):K2==='shopModern'?kind:K2;/* (elsewhere the building's era stays: a modern front keeps modern glass) */o.FR=hexN(SP.fr);o.PIER=hexN(SP.pi||SP.fr);o.PLINTH=hexN(SP.pl||'#5e5a52');o.SF=SP;o.SFN=BQ.bz.name;BQ.sfOn=(BQ.sfOn||0)+1;}}
+  else if(BQ){/* a business behind an old house's windows and door: its display in the windows, its awnings over them, its door, things by it */const SP=BQ.sf||(BQ.sf=frontSpec(BQ.bz.name,BQ.bz.cat,BQ.bz.fam));if(SP){o={...o,SF:SP,SFN:BQ.bz.name};if(SP.dc&&kind==='door')o.DOOR=hexN(SP.dc);BQ.sfOn=(BQ.sfOn||0)+1;}}
   const bay=(fb,ft,door,ex)=>bayReg({x0:bcx-(btx-bcx)*bw/2,z0:bcz-(btz-bcz)*bw/2,x1:bcx+(btx-bcx)*bw/2,z1:bcz+(btz-bcz)*bw/2,nx:BN[0],nz:BN[1],fb:(TERR.anchor!=null?TERR.anchor:terrainAt(bcx,bcz))+fb*KY,ft:(TERR.anchor!=null?TERR.anchor:terrainAt(bcx,bcz))+ft*KY,door,biz:BQ&&BQ.bz,...ex});/* (ex, a signed shopfront's openings for its entrance neon (bizsigns.js): yb its ground, g0/gt the glass's foot and head over it, gw the glass's width, dw/dx/dz the door) */
   const at=(u,off,y,w,h,d,col)=>{const [x,z]=P(u,off);props.add(BOXB,mat(x,y*KY,z,0,ry,0,w,h*KY,d),col);};
   const gi=(u,off,y,w,h,kd,k)=>{const [x,z]=P(u,off);interior(x,y*KY,z,ry,w,h*KY,kd,k);};
   const dark=c=>new THREE.Color(c).multiplyScalar(0.62).getHex(),light=c=>new THREE.Color(c).lerp(new THREE.Color(0xe8dcc0),0.3).getHex();
   const lit=!!o.lit,k=(lit?0.85+((sd*13.7)%1)*0.25:0.75+((sd*7.3)%1)*0.2)*(o.k2||1);
   const fr1=x=>((x%1)+1)%1,fam=o.int&&INT_FAM[o.int],fs=fr1(sd*7.1+(o.bi||0)*3.3);
-  const ik=fam?fam[Math.floor(fs*fam.length)]:o.int||(lit?'ctx'/* whatever trades there (interiors.js) */:['closed','blinds','closed','shutter','curtains','papered','reno'][Math.floor(fr1(sd*17.3)*7)]);/* (a family's rooms bay by bay; an unlit shop is never bare black glass: a closed shop, blinds, a shutter, papered over) */
+  let ik=fam?fam[Math.floor(fs*fam.length)]:o.int||(lit?'ctx'/* whatever trades there (interiors.js) */:['closed','blinds','closed','shutter','curtains','papered','reno'][Math.floor(fr1(sd*17.3)*7)]);/* (a family's rooms bay by bay; an unlit shop is never bare black glass: a closed shop, blinds, a shutter, papered over) */
+  if(o.SF&&o.SF.src!=='gen'&&!QUAL.low){const c=dispCell(o.SFN,o.SF);if(c>=0)ik='B:'+c;}/* (the area's own fronts: the display painted for that business) */
   /* the newer shopfront kinds are built on the three base fronts, then dressed: a recessed entry, a bow window, folding shutters, a cast-iron
      arcade, a segmental stone head, café curtains */const SUB=['shopRecessed','shopBow','shopShutters','castIronArcade','stoneSegmental','bistroCurtain'].includes(kind)?kind:null;if(SUB)kind=SUB==='stoneSegmental'?'shopStone':'shop';
   if(kind!=='shopModern')at(uc,0.06,0,bw+0.01,0.34,0.1,o.PLINTH||0x5e5a52);// a stone plinth (its back just proud of the wall, not through it)
   if(kind==='shop'||kind==='shopStone'||kind==='shopModern'){const modern=kind==='shopModern',PIER=o.PIER||FR;const pw=modern?0.14:kind==='shopStone'?0.5:SUB==='castIronArcade'?0.2:0.3;
     for(const pu of o.last?[u0,u1]:[u0]){at(pu,0.12,0,pw,H-0.45,0.22,PIER);if(!modern){at(pu,0.15,0,pw+0.1,0.44,0.28,dark(PIER));at(pu,0.17,H-0.72,pw+0.12,0.24,0.3,PIER);if(kind==='shop')for(const yy of [1.5,2.7])at(pu,0.2,yy,pw*0.7,0.05,0.04,light(PIER));else at(pu,0.15,0.44,pw+0.04,0.08,0.26,light(PIER));}}
-    const L0=u0+pw/2,L1=u1-pw/2,gw=L1-L0,gc=(L0+L1)/2;const riser=modern?0.12:0.62,fasc=modern?0:0.55,trans=modern?0:0.48,top=H-0.55-fasc;
+    const SF=o.SF,LOWQ=QUAL.low;const L0=u0+pw/2,L1=u1-pw/2,gw=L1-L0,gc=(L0+L1)/2;const riser=modern?0.12:SF&&SF.rs==='glass'?0.32:0.62,fasc=modern?0:0.55,trans=modern||(SF&&SF.tr===0)?0:0.48,top=H-0.55-fasc;
     // stall riser of raised wooden panels (a slim kick plate on a modern front)
-    at(gc,0.1,0,gw,riser,0.08,modern?0x2a2c30:FR);if(!modern){const np=Math.max(1,Math.round(gw/1.0));for(let i=0;i<np;i++)at(L0+(i+0.5)*gw/np,0.145,0.12,gw/np-0.2,riser-0.24,0.02,dark(FR));at(gc,0.16,riser,gw+0.02,0.06,0.2,light(FR));}
+    const RS=SF?SF.rs:'panel',RC=SF&&RS!=='panel'&&RS!=='glass'?o.PLINTH:FR;at(gc,0.1,0,gw,riser,0.08,modern?0x2a2c30:RC);
+    if(!modern){if(RS==='tile'&&!LOWQ){const t2=dark(RC),nt=Math.max(4,Math.round(gw/0.16));for(let i=0;i<nt;i++)for(let j=0;j<2;j++)if((i+j)%2)at(L0+(i+0.5)*gw/nt,0.142,0.1+j*(riser-0.2)/2,gw/nt-0.01,(riser-0.2)/2-0.01,0.01,t2);}/* (glazed tiles, a chequer) */
+      else if(RS==='stone')at(gc,0.14,riser-0.12,gw+0.04,0.12,0.14,light(RC));/* (a stone sill) */
+      else{const np=Math.max(1,Math.round(gw/1.0));for(let i=0;i<np;i++)at(L0+(i+0.5)*gw/np,0.145,0.12,gw/np-0.2,riser-0.24,0.02,dark(FR));}at(gc,0.16,riser,gw+0.02,0.06,0.2,light(RC));}
     // the door (recessed, glazed, a kick plate and a brass handle), the display glass between mullions, a transom of small panes
     /* (a signed business's door is centred in its bay, display glass either side, and as wide as its trade wants: automatic doors, double doors, a single one) */
     const EN=o.ent||'',dl=!!o.doorLeft,mid=!!(o.doorMid&&o.door);const dw=o.door?Math.min({boutique:1.0,bar:1.0,resto:1.6,cafe:1.5,fast:1.7,bank:1.6,hotel:1.7,grocery:2.3}[EN]||1.15,gw*(EN==='grocery'?0.72:/^(resto|cafe|fast|bank|hotel)$/.test(EN)?0.56:0.42)):0;
     const du=mid?gc:dl?L0+dw/2:L1-dw/2,g0=riser+0.06,gh=top-trans-g0;bay(top,top+(fasc||0.14),!!o.door,BQ?{yb:TERR.anchor!=null?TERR.anchor:terrainAt(bcx,bcz),g0:g0*KY,gt:(top-trans)*KY,gw,dw,dx:P(du,0)[0],dz:P(du,0)[1]}:null);
     const SEG=!o.door?[[L0,L1]]:mid?[[L0,gc-dw/2],[gc+dw/2,L1]]:dl?[[L0+dw,L1]]:[[L0,L1-dw]];let a0=SEG[0][0],a1=SEG[0][1];for(const g of SEG)if(g[1]-g[0]>a1-a0){a0=g[0];a1=g[1];}
-    for(const [b0,b1] of SEG)if(b1-b0>0.4){gi((b0+b1)/2,0.04,g0,b1-b0,gh,ik,k);/* the end bay shows the shop's own room too (it had a bare plinth display, the same in every shop) */const n=Math.max(1,Math.round((b1-b0)/(modern?1.7:1.1)));for(let i=1;i<n;i++)at(b0+i*(b1-b0)/n,0.12,g0,modern?0.05:0.07,gh,0.07,modern?0x2a2c30:FR);
+    for(const [b0,b1] of SEG)if(b1-b0>0.4){gi((b0+b1)/2,0.04,g0,b1-b0,gh,ik,k);/* the end bay shows the shop's own room too (it had a bare plinth display, the same in every shop) */const n=SF?Math.max(1,Math.min(SF.mu|0||1,Math.floor((b1-b0)/0.4))):Math.max(1,Math.round((b1-b0)/(modern?1.7:1.1)));for(let i=1;i<n;i++)at(b0+i*(b1-b0)/n,0.12,g0,modern?0.05:0.07,gh,0.07,modern?0x2a2c30:FR);
       at((b0+b1)/2,0.12,g0+gh-0.06,b1-b0,0.07,0.08,modern?0x2a2c30:FR);for(const e of [b0,b1])at(e,0.12,g0,0.08,gh,0.08,modern?0x2a2c30:FR);}
     if(trans>0){gi(gc,0.04,top-trans+0.05,gw-0.06,trans-0.1,ik,k*0.75);at(gc,0.12,top-trans,gw,0.06,0.08,FR);for(let x=L0+0.36;x<L1-0.12;x+=0.36)at(x,0.12,top-trans,0.03,trans,0.05,FR);at(gc,0.12,top-0.04,gw,0.05,0.08,FR);}
-    if(o.door){const dh=top-trans,MF=modern?0x2a2c30:FR;at(du,0.015,0,dw,dh,0.03,0x15120e);
+    if(o.door){const dh=top-trans,MF=SF&&SF.dc?hexN(SF.dc):modern?0x2a2c30:FR;at(du,0.015,0,dw,dh,0.03,0x15120e);
       if(EN==='grocery'){/* automatic sliding doors: a steel frame, two full-height glass leaves, a mat in front */const SF=0x3a3e44;for(const q of [-1,1])at(du+q*(dw/2-0.04),0.1,0,0.08,dh,0.1,SF);at(du,0.1,dh-0.1,dw,0.1,0.1,SF);for(const q of [-1,1])gi(du+q*dw/4,0.06,0.05,dw/2-0.1,dh-0.2,'entry',k*1.15);at(du,0.11,0,0.04,dh-0.1,0.06,SF);at(du,0.9,0,dw+0.6,0.015,1.2,0x1a1a1c);}
       else if(/^(resto|cafe|fast|hotel|bank)$/.test(EN)){/* glazed double doors: two leaves, a pull on each by the meeting stile */const LF=EN==='fast'?0x2a2c30:EN==='hotel'?0x8a6a2a:EN==='bank'?0x4a3a26:MF,gt=EN==='fast'?0.12:0.95;
         for(const q of [-1,1]){const lc=du+q*dw/4;at(lc,0.05,0.04,dw/2-0.05,dh-0.08,0.05,LF);gi(lc,0.08,gt,dw/2-0.2,dh-gt-0.22,'entry',k);if(gt>0.5)at(lc,0.085,0.14,dw/2-0.2,0.66,0.02,dark(LF));at(du+q*0.09,0.12,1.0,0.035,EN==='fast'?0.5:0.16,0.05,EN==='fast'?0xb8bcc0:0xc8a050);}}
@@ -4477,7 +4506,7 @@ function streetBay(P,ry,u0,u1,kind,o){const KY=o.KY||1,bw=u1-u0,uc=(u0+u1)/2,FR=
       if(EN==='bank'){/* a heavy stone surround: pilasters and a lintel */const SC=o.ST||0xb4ae9e;for(const q of [-1,1]){at(du+q*(dw/2+0.13),0.06,0,0.24,dh+0.18,0.32,SC);at(du+q*(dw/2+0.13),0.08,0,0.32,0.3,0.36,dark(SC));}at(du,0.06,dh,dw+0.56,0.24,0.34,SC);at(du,0.08,dh+0.2,dw+0.7,0.07,0.4,light(SC));}
       else if(EN==='hotel'){/* a marquise: a glass canopy on brass rods, lit under its edge */const cw=dw+1.1,dp=1.5,cy=dh+0.12;at(du,0.05+dp/2,cy,cw,0.05,dp,0x7e949c);at(du,0.05+dp,cy-0.06,cw+0.04,0.12,0.06,0xa07a2a);
         for(const q of [-1,1]){const [x,z]=P(du+q*(cw/2-0.15),0.05+dp/2);props.add(BOXB,mat(x,(cy+0.4)*KY,z,-0.5,ry,0,0.025,0.025,hyp(dp,0.8)),0xa07a2a);}for(let i=0;i<5;i++){const [x,z]=P(du-cw/2+0.3+i*(cw-0.6)/4,0.05+dp-0.1);glow.add(SPH0,mat(x,(cy-0.04)*KY,z,0,0,0,0.04,0.04,0.04),0xffe0a0,2.4);}}
-      else if(EN==='resto'||EN==='cafe'){/* a little fabric canopy over the door */const C3=[0x6a1a22,0x1e4a2e,0x1a2a4a,0x2a2a2a][Math.floor(fr1(sd*71.3)*4)],cw=dw+0.4,dep=0.75,th=0.42,y0=dh+0.32;const [x,z]=P(du,0.12+dep/2*Math.cos(th));props.add(BOXB,mat(x,(y0-dep/2*Math.sin(th))*KY,z,th,ry,0,cw,0.04,dep),C3);at(du,0.12+dep*Math.cos(th),y0-dep*Math.sin(th)-0.2,cw,0.2,0.03,C3);}
+      else if((EN==='resto'||EN==='cafe')&&!(SF&&SF.aw)){/* a little fabric canopy over the door */const C3=[0x6a1a22,0x1e4a2e,0x1a2a4a,0x2a2a2a][Math.floor(fr1(sd*71.3)*4)],cw=dw+0.4,dep=0.75,th=0.42,y0=dh+0.32;const [x,z]=P(du,0.12+dep/2*Math.cos(th));props.add(BOXB,mat(x,(y0-dep/2*Math.sin(th))*KY,z,th,ry,0,cw,0.04,dep),C3);at(du,0.12+dep*Math.cos(th),y0-dep*Math.sin(th)-0.2,cw,0.2,0.03,C3);}
       else if(EN==='grocery'||EN==='fast'){/* a flat steel canopy, a light strip under it */const cw=dw+(EN==='grocery'?1.0:0.6),dp=EN==='grocery'?1.1:0.8,cy=dh+0.1;at(du,0.05+dp/2,cy,cw,0.12,dp,0x2a2c30);const [x,z]=P(du,0.05+dp/2);glow.add(BOXB,mat(x,(cy-0.01)*KY,z,0,ry,0,cw-0.2,0.01,dp-0.2),0xf0f4ff,1.6);}
       else if(EN==='bar'){/* a lamp over the door */const [x,z]=P(du,0.32);at(du,0.02,dh+0.12,0.14,0.22,0.04,0x141416);at(du,0.18,dh+0.26,0.03,0.03,0.32,0x141416);glow.add(SPH0,mat(x,(dh+0.16)*KY,z,0,0,0,0.08,0.11,0.08),0xffb060,2.6);addHalo(x,(dh+0.1)*KY,z,0.9,'#ffb060',0.4);}}
     // fascia: a moulded sign board, with slim gooseneck lamps over it on a lit shop
@@ -4492,6 +4521,13 @@ function streetBay(P,ry,u0,u1,kind,o){const KY=o.KY||1,bw=u1-u0,uc=(u0+u1)/2,FR=
       else if(AWS===2){const aw=gw+pw-0.1,dep=Math.min(1.1,awC*0.22),y0=top+fasc+0.05;at(gc,0.05+dep/2,y0,aw,0.03,dep,0x7e949c);for(const q of [-1,1]){const [x,z]=P(gc+q*(aw/2-0.2),0.05+dep/2);props.add(BOXB,mat(x,(y0+0.32)*KY,z,-0.6,ry,0,0.025,0.025,hyp(dep,0.64)),0x2a2c30);}at(gc,0.06,y0-0.02,aw,0.06,0.08,0x2a2c30);}
       else{const aw=gw+pw-0.1,y0=top+fasc-0.08,th=AWS===0?0.22:0.42,dep=Math.min(1.25,awC*0.25),ns=C2.length>1?Math.max(3,Math.round(aw/0.32)):1;for(let i=0;i<ns;i++){const su=gc-aw/2+(i+0.5)*aw/ns;const [x,z]=P(su,0.18+dep/2*Math.cos(th));props.add(BOXB,mat(x,(y0-dep/2*Math.sin(th))*KY,z,th,ry,0,aw/ns+0.005,0.04,dep),C2[i%C2.length]);}
       const vo=0.18+dep*Math.cos(th),vy=y0-dep*Math.sin(th);if(AWS===3)for(let i=0;i<ns;i++){const su=gc-aw/2+(i+0.5)*aw/ns;at(su,vo,vy-0.26,aw/ns+0.005,0.26,0.03,C2[i%C2.length]);}for(const q of [-1,1])at(gc+q*(aw/2-0.02),0.18+dep*0.5,y0-dep*0.5*Math.sin(th)-0.02,0.025,0.025,dep,0x2a2a2e);}}
+    /* its own awning (storefronts.js), under the fascia so the sign over it stays clear: flat, classic with its valance, a dome, a glass canopy; striped when it has two colours */
+    if(SF&&SF.aw){const awC2=awnClear(P,gc);if(awC2>=2.6){const AW=SF.aw,st=AW[0],C2=AW.slice(1).map(hexN),aw=gw+pw-0.1,y0=top-0.02,dep=Math.min(st==='flat'?1.1:0.9,awC2*0.25);
+      if(st==='canopy'){at(gc,0.05+dep/2,y0,aw,0.03,dep,C2[0]||0x7e949c);for(const q of [-1,1]){const [x,z]=P(gc+q*(aw/2-0.2),0.05+dep/2);props.add(BOXB,mat(x,(y0+0.3)*KY,z,-0.6,ry,0,0.025,0.025,hyp(dep,0.6)),0x2a2c30);}}
+      else if(st==='dome'){const [x,z]=P(gc,0.05);props.add(DOMEG,mat(x,(y0-dep)*KY,z,0,ry,0,aw,dep*KY,dep),C2[0]);}
+      else{const th=st==='flat'?0.3:0.42,ns=C2.length>1?Math.max(3,Math.round(aw/0.32)):1;for(let i=0;i<ns;i++){const su=gc-aw/2+(i+0.5)*aw/ns;const [x,z]=P(su,0.18+dep/2*Math.cos(th));props.add(BOXB,mat(x,(y0-dep/2*Math.sin(th))*KY,z,th,ry,0,aw/ns+0.005,0.04,dep),C2[i%C2.length]);}
+        const vo=0.18+dep*Math.cos(th),vy=y0-dep*Math.sin(th);if(st==='classic')for(let i=0;i<ns;i++){const su=gc-aw/2+(i+0.5)*aw/ns;at(su,vo,vy-0.24,aw/ns+0.005,0.24,0.03,C2[i%C2.length]);}for(const q of [-1,1])at(gc+q*(aw/2-0.02),0.18+dep*0.5,y0-dep*0.5*Math.sin(th)-0.02,0.025,0.025,dep,0x2a2a2e);}}}
+    if(SF&&o.door&&mid&&!LOWQ)frontExtras(P,ry,SF,o.SFN,du,dw,u0,u1,KY,BN);
     // the dressing of the newer kinds
     if(SUB==='shopRecessed'){for(const e of [L0,L1])at(e,0.25,0,0.12,top,0.5,dark(FR));at(gc,0.3,top-0.12,gw,0.12,0.6,dark(FR));at(gc,0.5,0,gw,0.02,0.9,0x6e6a62);}/* deep reveals and a soffit: the glass reads set back */
     else if(SUB==='shopBow'&&gw>1.6&&!mid){const bwid=Math.min(gw*0.7,2.6),by=g0,bh=gh*0.86,bc=dl?gc+dw/2:gc-dw/2;at(bc,0.32,0,bwid,by,0.62,FR);at(bc,0.32,by+bh,bwid+0.1,0.14,0.66,light(FR));
@@ -4508,7 +4544,8 @@ function streetBay(P,ry,u0,u1,kind,o){const KY=o.KY||1,bw=u1-u0,uc=(u0+u1)/2,FR=
     return;}
   if(kind==='blank'){/* a blank bay: pilaster strips, or a hoarding with posters when the photo shows one */if(/poster|graffiti|hoarding|mural|\btag/i.test(o.notes||'')){const ga=TERR.anchor;if(/hoarding/i.test(o.notes||'')){at(uc,0.03,0.05,bw-0.1,2.4,0.04,0x8a6a48);posterRun((u,f)=>P(u,f+0.04),ry,u0,u1,ga,sd,KY);}else posterRun(P,ry,u0,u1,ga,sd,KY);}/* printed posters on plywood or on the wall, with a tag or two */else for(const q of [-1,1])at(uc+q*(bw/2-0.12),0.06,0.34,0.24,H-0.9,0.08,o.ST||0x9a968e);return;}
   if(kind==='window'){const WIN=o.win||'rect',arc=WIN==='arched'||WIN==='segmental';const ww=o.ww||(WIN==='grid'?Math.min(2.6,bw*0.72):WIN==='paired'?Math.min(1.9,bw*0.62):WIN==='tall'?Math.min(1.05,bw*0.38):Math.min(1.25,bw*0.45));const wy=o.wy||1.0,wh=o.wh||Math.min(2.3,H-1.9);
-    const R=arc?(WIN==='segmental'?0:ww/2):0,wr=wh-R;const kd=o.int||(lit?pick(['apt','lobby','officeLit','apt']):pick(['curtains','blinds','glass','curtains']));
+    const R=arc?(WIN==='segmental'?0:ww/2):0,wr=wh-R;let kd=o.int||(lit?pick(['apt','lobby','officeLit','apt']):pick(['curtains','blinds','glass','curtains']));
+    const SFw=o.SF&&!QUAL.low?o.SF:null;if(SFw&&SFw.src!=='gen'){const c=dispCell(o.SFN,SFw);if(c>=0){kd='B:'+c;}}/* (a business's window: its own display, lit) */
     at(uc,0.025,wy-0.02,ww+0.12,wr+0.04,0.03,0x1c1915);gi(uc,0.05,wy+0.04,ww-0.08,wr-0.06,kd,k);if(R>0){const [x,z]=P(uc,0.05);interiorFan(x,(wy+wr)*KY,z,ry,R-0.05,kd,k);}
     at(uc,0.08,wy,ww,0.07,0.05,FR);if(R===0)at(uc,0.08,wy+wh-0.07,ww,0.07,0.05,FR);for(const q of [-1,1])at(uc+q*(ww/2-0.035),0.08,wy,0.07,wr,0.05,FR);
     if(WIN==='grid'){const nc=Math.max(2,Math.round(ww/0.5)),nr=Math.max(2,Math.round(wr/0.55));for(let i=1;i<nc;i++)at(uc-ww/2+i*ww/nc,0.09,wy,0.03,wr,0.03,FR);for(let i=1;i<nr;i++)at(uc,0.09,wy+i*wr/nr,ww,0.03,0.03,FR);}
@@ -4519,6 +4556,9 @@ function streetBay(P,ry,u0,u1,kind,o){const KY=o.KY||1,bw=u1-u0,uc=(u0+u1)/2,FR=
     at(uc,0.12,wy-0.16,ww+0.42,0.12,0.22,ST);for(const q of [-1,1])at(uc+q*(ww/2+0.16),0.1,wy-0.32,0.12,0.16,0.14,dark(ST));for(const q of [-1,1])at(uc+q*(ww/2+0.09),0.07,wy,0.18,wr,0.12,ST);
     if(R>0)archAt(P,ry,uc,0.085,(wy+wr)*KY,R+0.02,0.22,0.14,ST,KY);else{at(uc,0.09,wy+wh,ww+0.46,0.26,0.16,ST);at(uc,0.13,wy+wh-0.05,0.26,0.38,0.18,light(ST));}
     if(o.grille){for(let x=uc-ww/2+0.1;x<uc+ww/2-0.05;x+=0.13)at(x,0.16,wy,0.02,wr*0.55,0.02,0x141416);at(uc,0.16,wy+wr*0.55,ww,0.03,0.03,0x141416);at(uc,0.16,wy+0.12,ww,0.03,0.03,0x141416);}
+    if(SFw&&SFw.aw&&awnClear(P,uc)>=2.6){/* its awning over the window, under the sign */const AW=SFw.aw,st=AW[0],C2=AW.slice(1).map(hexN),aw=ww+0.5,y0=wy+wh+0.3,dep=0.75;
+      if(st==='dome'){const [x,z]=P(uc,0.05);props.add(DOMEG,mat(x,(y0-dep)*KY,z,0,ry,0,aw,dep*KY,dep),C2[0]);}else if(st==='canopy')at(uc,0.05+dep/2,y0,aw,0.03,dep,C2[0]||0x7e949c);
+      else{const th=0.42,ns=C2.length>1?Math.max(3,Math.round(aw/0.3)):1;for(let i=0;i<ns;i++){const su=uc-aw/2+(i+0.5)*aw/ns;const [x,z]=P(su,0.12+dep/2*Math.cos(th));props.add(BOXB,mat(x,(y0-dep/2*Math.sin(th))*KY,z,th,ry,0,aw/ns+0.005,0.04,dep),C2[i%C2.length]);if(st==='classic')at(su,0.12+dep*Math.cos(th),y0-dep*Math.sin(th)-0.2,aw/ns+0.005,0.2,0.03,C2[i%C2.length]);}}}
     return;}
   if(kind==='door'){const dw=o.dw||Math.min(1.7,bw-0.9),dh=o.dh||Math.min(2.85,H-1.45),DC=o.DOOR||0x3a2414;if(!o.arch)bay(dh+0.62,dh+0.92,true);
     at(uc,0.02,0,dw+0.16,dh+0.08,0.03,0x15120e);
@@ -4537,6 +4577,7 @@ function streetBay(P,ry,u0,u1,kind,o){const KY=o.KY||1,bw=u1-u0,uc=(u0+u1)/2,FR=
       at(uc,0.12,dh+0.62,dw+0.96,0.3,0.2,ST);at(uc,0.18,dh+0.92,dw+1.16,0.12,0.32,light(ST));}
     at(uc,0.32,0,dw+0.7,0.15,0.5,0x8a867e);at(uc,0.26,0.15,dw+0.44,0.13,0.36,0x949088);// two stone steps
     if(o.n&&o.lanterns)for(const q of [-1,1])sthWallLantern(...P(uc+q*(dw/2+0.75),0),o.n[0],o.n[1],2.7*KY);
+    if(o.SF&&!QUAL.low)frontExtras(P,ry,{...o.SF,ex:(o.SF.ex||[]).filter(e=>e!=='lanterns'||!o.lanterns)},o.SFN,uc,dw+0.5,u0,u1,KY,BN);
     return;}
   if(kind==='arch'){const aw=Math.min(bw-0.7,2.6),R=aw/2,ys=Math.max(1.6,Math.min(H-1.25-R,2.5));
     for(const q of [-1,1]){const pu=uc+q*(R+0.17);at(pu,0.08,0,0.34,ys,0.16,ST);at(pu,0.11,ys-0.2,0.48,0.2,0.22,light(ST));}
@@ -4595,7 +4636,7 @@ function dressVic(ax,az,tx,tz,nx,nz,L,H0,seed,W,stat,o={}){const ry=Math.atan2(n
       const kS=KS[Math.floor(vr(29.3)*KS.length)],CIP=[0x1c2c24,0x4a1a14,0x5a4630][Math.floor(vr(31.7)*3)],VW=[0xd8ccb0,0x1e4a2e,0x5a1a22,0x1a2a4a,0xa07a2a][Math.floor(vr(43.9)*5)];
       const pal=kS==='castIronArcade'?{FR:CIP,PIER:CIP}:/^(shopBow|shopShutters|bistroCurtain)$/.test(kS)||(kS==='shopRecessed'&&GR!=='shop_modern')?{FR:VW}:{};
       PCS.forEach((p,pi)=>streetBay(P,ry,p.a,p.b,kS,{...SB,...pal,door:door&&p.a<=uc&&uc<p.b,doorLeft:((seed*5.1+b)%1)<0.5,bi:b,last:SB.last&&pi===PCS.length-1}));/* (a wide bay with two businesses in it is two shopfronts) */
-      awnBay(uc);}
+      if(!PCS.some(p=>p.q&&p.q.sf&&p.q.sf.aw))awnBay(uc);}
     else if(door&&GR!=='garage'&&(GR!=='blank'||L>6))streetBay(P,ry,u0,u1,'door',{...SB,arch:WIN==='arched'||GR==='arcade',lanterns:!o.plain});/* a long blank front still has its way in */
     else if(GR==='arcade')streetBay(P,ry,u0,u1,'arch',SB);
     else if(GR==='garage')streetBay(P,ry,u0,u1,door||b%3===1?'garage':'window',{...SB,old:matK!=='conc'});

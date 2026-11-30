@@ -1297,7 +1297,7 @@ function buildFarImpostors(all,bm0){let n=0;for(const [t] of all)n+=t.length;if(
 `).replace('#include <normal_fragment_begin>','float faceDirection=1.0;vec3 normal=normalize((viewMatrix*vec4(iN,0.0)).xyz);vec3 nonPerturbedNormal=normal;')
       .replace('#include <color_fragment>','diffuseColor.rgb*=iN.y>0.5?(vTall>0.5?vec3(0.62,0.64,0.7):vec3(0.5,0.52,0.56)):vec3(vTone,vTone*1.02,vTone*1.1);')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n if(abs(iN.y)<0.5)totalEmissiveRadiance+=winLight(ip,iN)*0.95;');};
-  const mesh=new THREE.Mesh(g,im);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.name='farImpostors';mesh.userData.noTiny=true;scene.add(mesh);}
+  const mesh=new THREE.Mesh(g,im);mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.name='farImpostors';mesh.userData.noTiny=true;scene.add(mesh);IMPU.mesh=mesh;}/* (core.js updateCull: not drawn at all while S.impOn is off) */
 async function buildFarCity(){
   let J,buf;try{J=await (await fetch('data/city3d/farcity.json')).json();buf=await (await fetch('data/city3d/farcity.bin')).arrayBuffer();}catch(e){return;}
   const Hh=new Int16Array(buf,J.hOff,J.w*J.h),Cl=new Uint8Array(buf,J.cOff,J.w*J.h);const C=J.cell;

@@ -1269,6 +1269,15 @@ export function setStyle(i){i=((i%STYLES.length)+STYLES.length)%STYLES.length;co
 export const setPalette=setStyle;
 export const FIG={roots:()=>[]};
 const postQuad=new THREE.Mesh(triGeo,compMat);postQuad.frustumCulled=false;postScene.add(postQuad);
+/* the compositor specialised to the look worn: the same shader with `mode` a constant, so the compiler keeps that look's branch alone (the
+   general one carries forty: Minuit drew ~1.7 ms less of GPU at 2160×1350, the others 0.1-0.6 ms; the picture is the same sums). Linked off
+   the main thread the first time a look is worn (renderer.compileAsync), checked, then used; until then (or if it ever failed) the general
+   shader draws, as before. S.noCompVar turns it off */
+const CVAR=new Map(),cvScene=new THREE.Scene(),cvQuad=new THREE.Mesh(triGeo,compMat);cvQuad.frustumCulled=false;cvScene.add(cvQuad);
+function compVar(base){const md=compMat.uniforms.mode.value;if(S.noCompVar||!renderer.compileAsync)return base;const k=base.id+'|'+md;const v=CVAR.get(k);if(v!==undefined)return v||base;
+  CVAR.set(k,null);const fs=base.fragmentShader;if(fs.indexOf('fade,mode,dmix')<0)return base;
+  const m=new THREE.ShaderMaterial({uniforms:base.uniforms,vertexShader:base.vertexShader,fragmentShader:'const float mode='+(+md).toFixed(1)+';\n'+fs.replace('fade,mode,dmix','fade,dmix'),depthTest:false,depthWrite:false});
+  cvQuad.material=m;renderer.compileAsync(cvScene,postCam).then(()=>{const p=renderer.properties.get(m).currentProgram,gl=renderer.getContext();if(p&&p.program&&gl.getProgramParameter(p.program,gl.LINK_STATUS))CVAR.set(k,m);else m.dispose();}).catch(()=>m.dispose());cvQuad.material=compMat;return base;}
 /* the TV screens are never filtered (2026-11-29, the owner: "the tv should remain always the same with no filter"). A screen (home.js adds
    it to NOFILT, layer 4) is drawn once more, alone and at the window's full size, then laid over the finished picture through the Human
    vision grade only (its tone, grade and vignette; the door's fade and the film grain still reach it), whatever pair is on: the
@@ -1443,6 +1452,10 @@ function ptObj(o){const s=PT.s;if(o.isSprite){s.center.setFromMatrixPosition(o.m
 /* three's own test, per object, while the main pass draws (children of sets, figures, anything the static walk doesn't take) */
 {const fio=THREE.Frustum.prototype.intersectsObject,fis=THREE.Frustum.prototype.intersectsSprite;
   THREE.Frustum.prototype.intersectsObject=function(o){return fio.call(this,o)&&!(PT.live&&ptObj(o));};THREE.Frustum.prototype.intersectsSprite=function(o){return fis.call(this,o)&&!(PT.live&&ptObj(o));};}
+/* the lights seen from the mask pass too (layer 1): three.js counts a pass's lights, and a pass with none bumped the light state, so on the next
+   frame every lit material re-derived its program key (~140 a frame, ~1.1 ms of CPU under the looks that draw the mask). Nothing in that pass
+   is lit (maskMat), so the picture is the same. Rescanned every 2 s (a light added later) */
+const MLT={t:0};function maskLights(){const n=performance.now();if(n<MLT.t)return;MLT.t=n+2000;for(const o of scene.children)if(o.isLight)o.layers.enable(1);}
 function staticRestore(){for(const o of SC.hid)o.visible=true;for(const o of SC.pass)o.frustumCulled=true;SC.hid.length=0;SC.pass.length=0;}
 export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-lastRF<1000/VIBE.fps-2)return;lastRF=now;}/* (SILENT FILM: the picture itself holds each frame) */lpRender();syncCurve();lpBind();updateCurveFit();occPoll();HIZU.uHiZI.value.x=OC.ok&&HIZU.uHiZ.value?1:0;HIZU.uHiZI.value.w=OC.slack+(OC.mv||0)*30;camera.updateMatrixWorld();HIZU.uInvVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert();
   tinyCull();portalSet();staticCull();emptyCull();renderer.setRenderTarget(sceneRT);PT.live=PT.on;renderer.render(scene,camera);PT.live=false;portalRestore();occCapture();
@@ -1451,7 +1464,7 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   {const u=compMat.uniforms;u.tanH.value=Math.tan(camera.fov*Math.PI/360);u.camRot.value.setFromMatrix4(camera.matrixWorld);u.camPos.value.copy(camera.position);
     u.sunW.value.copy(moonL.position).normalize();_sunP.copy(camera.position).addScaledVector(u.sunW.value,1000).project(camera);u.sunUV.value.set(_sunP.x*0.5+0.5,_sunP.y*0.5+0.5);camera.getWorldDirection(_sunF);u.sunOn.value=_sunF.dot(u.sunW.value)>0.05&&Math.abs(_sunP.x)<1.6&&Math.abs(_sunP.y)<1.6?1:0;
     {const fd=_sunF.dot(u.sunW.value);u.gold.value.y=u.sunUV.value.x;u.gold.value.z=Math.min(u.sunUV.value.y,1.4);u.gold.value.w=fd>0?Math.min(1,fd*1.6):0;if(fd<=0)u.gold.value.y=u.gold.value.z=-9;}}/* (the golden hour's haze: from the sun's side, only when the view faces it) */
-  if(compMat.uniforms.figA.value>0.01||VIBE.mask){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});
+  if(compMat.uniforms.figA.value>0.01||VIBE.mask){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();
   const cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha(),fg=scene.fog,bg=scene.background;renderer.setClearColor(0x000000,1);scene.overrideMaterial=maskMat;scene.fog=null;scene.background=null;camera.layers.set(1);
   scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(maskRT);renderer.clear();renderer.render(scene,camera);scene.matrixWorldAutoUpdate=true;
   camera.layers.set(0);scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
@@ -1464,7 +1477,7 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
     blurMat.uniforms.t.value=blA.texture;blurMat.uniforms.dir.value.set((1+i)/bw,0);renderer.setRenderTarget(blB);renderer.render(postScene,postCam);
     blurMat.uniforms.t.value=blB.texture;blurMat.uniforms.dir.value.set(0,(1+i)/bh);renderer.setRenderTarget(blA);renderer.render(postScene,postCam);
   }
-  postQuad.material=compMat.uniforms.mode.value>199.5?ogMat:compMat.uniforms.mode.value>119.5?labMat2:compMat.uniforms.mode.value>99.5?labMat:compMat;/* (a Lab look: its own compositor) */compMat.uniforms.tS.value=src.texture;compMat.uniforms.tB.value=blA.texture;compMat.uniforms.tD.value=sceneRT.depthTexture;compMat.uniforms.tM.value=maskRT.texture;compMat.uniforms.tMD.value=maskRT.depthTexture;compMat.uniforms.px.value.set(1/sceneRT.width,1/sceneRT.height);compMat.uniforms.cnear.value=camera.near;compMat.uniforms.cfar.value=camera.far;
+  postQuad.material=compVar(compMat.uniforms.mode.value>199.5?ogMat:compMat.uniforms.mode.value>119.5?labMat2:compMat.uniforms.mode.value>99.5?labMat:compMat);/* (a Lab look: its own compositor) */compMat.uniforms.tS.value=src.texture;compMat.uniforms.tB.value=blA.texture;compMat.uniforms.tD.value=sceneRT.depthTexture;compMat.uniforms.tM.value=maskRT.texture;compMat.uniforms.tMD.value=maskRT.depthTexture;compMat.uniforms.px.value.set(1/sceneRT.width,1/sceneRT.height);compMat.uniforms.cnear.value=camera.near;compMat.uniforms.cfar.value=camera.far;
   const px=view.oW!==view.pW;renderer.setRenderTarget(px?pxRT:null);renderer.render(postScene,postCam);
   if(px){postQuad.material=pxMat;renderer.setRenderTarget(null);renderer.render(postScene,postCam);}/* (a pixel look, enlarged square) */
   if(nfLive())nfPass();
@@ -1817,7 +1830,7 @@ export function updateCull(force){
   _cp.copy(camera.position);const mul=S.viewMul;
   const mulS=Math.min(mul,1.35);/* small street detail stops at a sensible range; buildings & skyline keep the full view distance */
   for(const m of CULLED){const s=m.geometry.boundingSphere,c=m.userData.cull;m.visible=_cp.distanceTo(s.center)-s.radius<c*(c<=240?1:c<=600?mulS:mul);}/* (street detail at its own range whatever the view distance: past it a sill is under a pixel) */
-  IMPU.uImpCam.value.copy(_cp);IMPU.uImpD.value=VIBE.curve||!S.impOn?1e9:450;for(const m of IMP_TILES){const b=m.userData.impBox,dx=Math.max(b[0]-_cp.x,0,_cp.x-b[2]),dz=Math.max(b[1]-_cp.z,0,_cp.z-b[3]);m.visible=Math.hypot(dx,dz)<=IMPU.uImpD.value;}
+  IMPU.uImpCam.value.copy(_cp);IMPU.uImpD.value=VIBE.curve||!S.impOn?1e9:450;if(IMPU.mesh)IMPU.mesh.visible=IMPU.uImpD.value<1e8;/* (off, every quad of it went off the screen in its vertex shader: 266 000 vertices a frame, ~0.5 ms of GPU, for nothing) */for(const m of IMP_TILES){const b=m.userData.impBox,dx=Math.max(b[0]-_cp.x,0,_cp.x-b[2]),dz=Math.max(b[1]-_cp.z,0,_cp.z-b[3]);m.visible=Math.hypot(dx,dz)<=IMPU.uImpD.value;}
   for(const m of LODS){const s=m.geometry.boundingSphere,u=m.userData,d=_cp.distanceTo(s.center)-(u.lodR??s.radius);/* (lodR: a big merged tile measures from nearer its middle) */let k=0;if(!VIBE.curve)while(k<u.lodD.length&&d>u.lodD[k]+(k<u.lodI?-40:40))k++;/* (40 m of hysteresis; a curved world lifts the far ground into view: full detail) */
     if(k!==u.lodI){u.lodI=k;m.geometry.index=u.lods[k];}}
 }

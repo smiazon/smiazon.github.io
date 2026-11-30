@@ -106,7 +106,9 @@ const poolTex = (() => { const c = document.createElement('canvas'); c.width = c
 
 function makeTrain(nCoaches) {
   const cars = [];
-  const add = (kit, flip) => { const g = new THREE.Group(); g.add(new THREE.Mesh(kit.body, bodyM)); g.add(new THREE.Mesh(kit.glow, glowM)); if (flip) g.children.forEach(m => m.rotation.y = PI); scene.add(g); g.visible = false; cars.push({ g, len: kit.len }); return g; };
+  /* (each car's body and windows are drawn by the shared instanced sets, INST: two draws per kind for every train in view, not two per car;
+     the group carries the car's place and its lights) */
+  const add = (kit, flip) => { const g = new THREE.Group(); scene.add(g); g.visible = false; cars.push({ g, len: kit.len, kit }); return g; };
   const loco = add(KIT.loco, false);
   for (let i = 0; i < nCoaches; i++) add(KIT.coach, false);
   // headlight pair + ditch lights + the beam pool ahead on the ballast
@@ -121,9 +123,17 @@ function makeTrain(nCoaches) {
   return { cars, s: 0, dir: 1, speed: 16, active: false, honked: false, clk: 0, total: cars.reduce((a, c) => a + c.len + 0.8, 0) };
 }
 
+/* every car of every train as instances of its kit's body and windows (8 trains × 7 cars were 112 meshes; seen a kilometre off from the Old
+   Port they were ~40 draw calls a frame): the same meshes and materials, placed each frame from the cars' groups */
+let INST = null;
+function instSets() { const mk = (geo, m, n) => { const im = new THREE.InstancedMesh(geo, m, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.matrixAutoUpdate = false; scene.add(im); return im; };
+  INST = new Map(); for (const k of [KIT.loco, KIT.coach]) { const n = k === KIT.loco ? 8 : 48; INST.set(k, [mk(k.body, bodyM, n), mk(k.glow, glowM, n)]); } }
+function instPlace() { const n = new Map(); for (const k of INST.keys()) n.set(k, 0);
+  for (const t of trains) { if (!t.active) continue; for (const c of t.cars) { if (!c.g.visible) continue; c.g.updateMatrix(); const s = INST.get(c.kit), i = n.get(c.kit); if (i >= s[0].instanceMatrix.count) continue; s[0].setMatrixAt(i, c.g.matrix); s[1].setMatrixAt(i, c.g.matrix); n.set(c.kit, i + 1); } }
+  for (const [k, s] of INST) { const i = n.get(k); for (const m of s) { if (i || m.count) m.instanceMatrix.needsUpdate = true; m.count = i; } } }
 const _a = new V3(), _b = new V3(), _c = new V3();
 export function updateTrains(dt) {
-  if (!route) { if (!TRAINLINES.length) return; route = buildRoute(); if (!route || route.L < 150) { route = null; TRAINLINES.length = 0; return; } KIT = { loco: locoKit(), coach: coachKit() }; trains = Array.from({ length: 8 }, () => makeTrain(6)); console.info('[trains] route', Math.round(route.L), 'm', route.pts[0].map(Math.round).join(','), '→', route.pts[route.pts.length - 1].map(Math.round).join(',')); }
+  if (!route) { if (!TRAINLINES.length) return; route = buildRoute(); if (!route || route.L < 150) { route = null; TRAINLINES.length = 0; return; } KIT = { loco: locoKit(), coach: coachKit() }; trains = Array.from({ length: 8 }, () => makeTrain(6)); instSets(); console.info('[trains] route', Math.round(route.L), 'm', route.pts[0].map(Math.round).join(','), '→', route.pts[route.pts.length - 1].map(Math.round).join(',')); }
   clock += dt;
   if (clock > 30) { const t = trains.find(q => !q.active); if (t) { clock = 0; dirFlip = -dirFlip; t.dir = dirFlip; t.active = true; t.speed = 14 + Math.random() * 5; t.s = t.dir > 0 ? -12 : route.L + 12; t.honked = false; t.clk = 0; } }
   let loud = 0, lpan = 0;
@@ -154,6 +164,7 @@ export function updateTrains(dt) {
     const tailS = t.s - t.dir * t.total;
     if ((t.dir > 0 && tailS > route.L + 5) || (t.dir < 0 && tailS < -5)) { t.active = false; t.cars.forEach(c => c.g.visible = false); }
   }
+  instPlace();
   if (PT_SND.v > loud) { loud = PT_SND.v; lpan = PT_SND.pan; }/* (the Old Port train shares the one rumble loop) */
   trainRumble(loud, lpan);
 }

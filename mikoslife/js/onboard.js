@@ -6,8 +6,8 @@
 //  subwoofer by the TV: X picks it up too, and then open it, play, off, close, a step at a time (any other way of doing it moves on too). Then the door lets her out, and that's the opening done (saved: Continue never sees it again).
 //  Only a new game runs it; a save from before it existed (miko.intro unset) never does.
 // ============================================================================
-import { THREE, S, glowTex } from './core.js';
-import { dog } from './actors.js';
+import { THREE, S, glowTex, STYLES, ALT, setStyle, canvas } from './core.js';
+import { dog, rain as RAINM, rainL as RAINLM } from './actors.js';
 import { APT } from './world.js';
 import { FURN } from './homefurn.js';
 import { setWallMapTarget } from './wallmap.js';
@@ -151,6 +151,28 @@ export function startIntro() {
   { const [cx, cz] = toWorld(8.6, 7.6); dog.yaw = Math.atan2(cx - x, cz - z);/* the camera stands in the room looking back at her, the map wall behind */ try { window.__miko.setCam(dog.yaw, 0.42, 2.3); } catch (e) {} }
   OB.start = { x, z };
   const n = nearestUnfound(x, z); if (n) setWallMapTarget(n.id);/* (the wall map still rings the nearest place) */
+  dog.idleT = 2;/* (curled up from the first frame) */seasonsOpen();
+}
+/* THE SEASONS (2026-11-30, the owner's opening): Miko asleep in her pink bed, the camera still, while the seasons go by over her: heavy snow,
+   rain, summer, spring, an orange fall, a few seconds each, one dissolving into the next (the last picture laid over the new one and let go,
+   the town's own frames under it), then the opening goes on as before. The Seasons pair's four looks; the snow and the rain fall in the room
+   itself, a dream. Nothing is saved: the pair's own season and the weather are put back after */
+const MONT = [{ a: 0, wx: 'snow' }, { a: 1, wx: 'storm' }, { a: 2, wx: 'clear' }, { a: 1, wx: 'clear' }, { a: 3, wx: 'clear' }], MSEC = 3.6, MFADE = 1.4;
+export const MONTAGE = { on: false, skip: false };
+function seasonsOpen() {
+  const i = STYLES.findIndex(s => s.vibe === 'snow' && s.altSet && !s.off), WX = window.__mikoWX; if (i < 0 || !WX) return;
+  const cv = document.createElement('canvas'); cv.id = 'seasonfade'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;opacity:0'; document.body.appendChild(cv);
+  const gc = cv.getContext('2d'), src = canvas, a0 = ALT[i] || 0, pal0 = S.pal, prev = S.onFrame;
+  S.montage = true; RAINM.uniforms.boost.value = 5; RAINLM.uniforms.boost.value = 2.6; RAINM.uniforms.boxK.value = RAINLM.uniforms.boxK.value = 0.22;/* (all of it in the few metres round the camera: thick in the room) */ OB.hold = true; MONTAGE.on = true; let k = -1, t = MSEC - 2.4,/* (a moment of her asleep first, the camera settled, before the first season) */ last = performance.now();
+  /* the picture just drawn (still in the canvas: this runs straight after the frame), held over the next and let go */
+  const hold = () => { try { if (cv.width !== src.width || cv.height !== src.height) { cv.width = src.width; cv.height = src.height; } gc.drawImage(src, 0, 0); } catch (e) {}
+    cv.style.transition = 'none'; cv.style.opacity = '1'; void cv.offsetWidth; cv.style.transition = `opacity ${MFADE}s ease-in-out`; cv.style.opacity = '0'; };
+  const end = () => { S.onFrame = prev; ALT[i] = a0; setStyle(pal0); WX.force = null; S.rainAmt = 0; S.rainOnly = 0; S.montage = false; RAINM.uniforms.boost.value = RAINLM.uniforms.boost.value = 1; RAINM.uniforms.boxK.value = RAINLM.uniforms.boxK.value = 1; OB.hold = false; MONTAGE.on = false; setTimeout(() => cv.remove(), MFADE * 1000 + 100); };
+  S.onFrame = () => { if (prev) prev(); const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt;
+    if (MONTAGE.skip) { MONTAGE.skip = false; k = MONT.length - 1; t = MSEC; }
+    if (t < MSEC) return; t = 0; k++; hold();
+    if (k >= MONT.length) { end(); return; }
+    const m = MONT[k]; ALT[i] = m.a; setStyle(i); WX.force = m.wx; S.rainAmt = m.wx === 'snow' ? 1 : 0; S.rainOnly = m.wx === 'storm' ? 1 : 0; dog.idleT = Math.max(dog.idleT || 0, 2); };
 }
 /* Continue: an opening left half way picks up where it was (at home); a save from before the opening existed never sees it */
 export function resumeIntro(sv) {
@@ -183,7 +205,7 @@ function pickup() {
 }
 
 export function updateIntro(dt) {
-  if (!OB.on) return; const paused = B.contains('pausemenu') || B.contains('menuon'); if (paused) return;
+  if (!OB.on || OB.hold) return; const paused = B.contains('pausemenu') || B.contains('menuon'); if (paused) return;
   OB.t += dt; OB.st += dt;
   // the pair on the table: a slow glint (bright once she's looking for it); picked up, it lifts and is gone
   if (OB.g) { const u = OB.g.userData, g = u.glint;

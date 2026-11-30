@@ -1286,6 +1286,7 @@ function buildFarImpostors(all,bm0){let n=0;for(const [t] of all)n+=t.length;if(
         float m=max(max(texelFetch(uHiZ,a,L).r,texelFetch(uHiZ,ivec2(b.x,a.y),L).r),max(texelFetch(uHiZ,ivec2(a.x,b.y),L).r,texelFetch(uHiZ,b,L).r));if(m<wn-uHiZI.w)keep=false;}}
       vec2 nd=keep?mix(mn,mx,position.xy*0.5+0.5):vec2(2.0);vec4 np=uInvVP*vec4(nd,-1.0,1.0);vec3 transformed=np.xyz/np.w;vIC=bc;vIE=he;vIP=transformed;vTone=iB.z;vTall=step(60.0,iB.y);`)
       .replace('#include <project_vertex>','#include <project_vertex>\n gl_Position=keep?vec4(nd,zn,1.0):vec4(2.0,2.0,2.0,1.0);');
+    sh.uniforms.winN=GFU.winN;/* (the windows' night: core.js applyTOD) */
     sh.fragmentShader='uniform mat4 projectionMatrix;varying vec3 vIC;varying vec3 vIE;varying vec3 vIP;varying float vTone;varying float vTall;\n'+WINGLSL+sh.fragmentShader.replace('void main() {',`void main() {
       vec3 iRo=cameraPosition,iRd=normalize(vIP-cameraPosition),iInv=1.0/iRd,it0=(vIC-vIE-iRo)*iInv,it1=(vIC+vIE-iRo)*iInv,imn=min(it0,it1),imx=max(it0,it1);
       float itn=max(max(imn.x,imn.y),imn.z),itf=min(min(imx.x,imx.y),imx.z);if(itn>itf||itf<0.0)discard;
@@ -1330,7 +1331,7 @@ async function buildFarCity(){
     if(h>80&&(n%2===0)){addHalo(x+w/2,b+h+1.5,z+d/2,5,'#ff2a20',0.55,-1,1+(n%3),true);}}
   const bm=farFog(new THREE.MeshLambertMaterial({vertexColors:true}),0.00000005);
   const obc=bm.onBeforeCompile;bm.onBeforeCompile=sh=>{obc(sh);sh.vertexShader='varying vec3 vWp;varying vec3 vNw;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.0)).xyz;vNw=normal;');
-    sh.fragmentShader='varying vec3 vWp;varying vec3 vNw;\n'+WINGLSL+sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    sh.uniforms.winN=GFU.winN;sh.fragmentShader='varying vec3 vWp;varying vec3 vNw;\n'+WINGLSL+sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
       if(abs(vNw.y)<0.5)totalEmissiveRadiance+=winLight(vWp,vNw)*0.95;`);};
   const box=new THREE.BoxGeometry(1,1,1).translate(0,0.5,0);const impAll=[];
   for(const t of tiles.values()){const bp=box.attributes.position.array,bn=box.attributes.normal.array,ix=box.index.array,NV=t.length*ix.length;
@@ -1853,7 +1854,7 @@ function buildSource(){const P0=(D.points.art||[]).find(p=>p[2]==='Source');cons
 function buildPVM(gy,J,C){let [x,z]=geo(45.5014,-73.5690);let Y0=40;try{const v=gy(Math.round((x-J.x0)/C),Math.round((z-J.z0)/C));if(isFinite(v))Y0=v;}catch(e){}if(x>X0+40&&x<X1&&z>Z0&&z<Z1)Y0=terrainAt(x,z);
   const H=188,arm=48,wd=30,g=new THREE.Group();g.position.set(x,Y0,z);g.rotation.y=0.6;scene.add(g);
   const m=new THREE.MeshLambertMaterial({color:0x6a7380,emissive:0x0a0c10});m.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vWp;varying vec3 vNw;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.0)).xyz;vNw=normalize(mat3(modelMatrix)*normal);');
-    sh.fragmentShader='varying vec3 vWp;varying vec3 vNw;\n'+WINGLSL+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(abs(vNw.y)<0.5&&vWp.y>'+(Y0+6).toFixed(1)+'&&vWp.y<'+(Y0+H-8).toFixed(1)+')totalEmissiveRadiance+=winLight(vWp,vNw)*1.1;');};
+    sh.uniforms.winN=GFU.winN;sh.fragmentShader='varying vec3 vWp;varying vec3 vNw;\n'+WINGLSL+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(abs(vNw.y)<0.5&&vWp.y>'+(Y0+6).toFixed(1)+'&&vWp.y<'+(Y0+H-8).toFixed(1)+')totalEmissiveRadiance+=winLight(vWp,vNw)*1.1;');};
   m.fog=false;
   // the cross: two long slabs crossing, each arm with chamfered ends
   for(const r of [0,PI/2]){const b=new THREE.Mesh(new THREE.BoxGeometry(arm*2,H,wd),m);b.position.y=H/2;b.rotation.y=r;g.add(b);}

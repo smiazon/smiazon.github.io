@@ -31,7 +31,7 @@ import {initMenu,toggleMenu,menuOpen} from './menu.js';
 import {tickStats,countBark} from './progress.js';
 import {updateHome,doorSound} from './home.js';
 import {updateRides} from './rides.js';
-import {readSave,writeSave,wipeProgress} from './save.js';
+import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock} from './daytime.js';import {applyTOD,TODS,LAMP} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
 import {openMenu,setLoad,setLoaded,closeMenu,menuOpen as mainMenuOpen} from './mainmenu.js';
 import {resetProgress} from './progress.js';import {resetGlasses} from './glasses.js';import {resetRadio} from './radio.js';import {resetPet} from './events.js';import {resetExplore} from './explore.js';
 FIG.roots=()=>A.actorRoots().concat(faunaRoots());
@@ -93,13 +93,13 @@ async function recordIntro(){const ld=$('loading');ld.style.display='none';const
   await new Promise(r=>playShots(r,{overlay:false}));S.onFrame=null;S.fixedDt=0;
   while(pending>0)await wait(200);
   const res=await fetch('/__intro_done',{method:'POST',body:'x'});const txt=await res.text();console.info('[record]',n,'frames,',fail,'failed ·',txt);window.__introSaved=res.status;}
-function restoreSave(sv){if(!sv||!sv.pos)return;const [x,y,z]=sv.pos;if(![x,y,z].every(Number.isFinite))return;
+function restoreSave(sv){{const c=sv&&sv.clock;if(c&&isFinite(c[0]))setClock(c[0],c[1]);else setClock(OLD_HOUR,0);}/* (a save from before the clock: the old nine at night) */if(!sv||!sv.pos)return;const [x,y,z]=sv.pos;if(![x,y,z].every(Number.isFinite))return;
   setTimeout(()=>{if(sv.indoor){A.dog.pos.set(x,y+0.05,z);}else{leaveHome();A.dog.pos.set(x,y+0.4,z);}A.dog.yaw=sv.yaw||0;A.dog.vy=0;camYaw=A.dog.yaw+Math.PI;camInit=false;lastZone='';
     showMode(sv.indoor?'Home':(sv.street||'Vieux-Montréal'));},60);}
 // the save: every 5 s while playing, and when the page goes away
 function saveNow(){if(!started||S.cine||S.fly)return;const p=A.dog.pos;if(![p.x,p.y,p.z].every(Number.isFinite))return;let street='';try{street=S.indoor?'':(Wm.streetAt(p.x,p.z)||'');}catch(e){}
   const r=A.dog.ride?(window.__rideFrom||null):null;/* (on the wheel: saved where Miko got on) */let pos=[p.x,p.y,p.z];if(S.indoor&&Wm.APT.toLocal&&Wm.APT.entry){const [lu,lv]=Wm.APT.toLocal(p.x,p.z);if(lv<0.3)pos=[Wm.APT.entry[0],Wm.APT.fy,Wm.APT.entry[1]];}/* (never saved in the doorway: a Continue starts just inside) */
-  writeSave({pos:r||pos,yaw:A.dog.yaw,indoor:!!S.indoor,street,play:Math.round(PLAY)});}
+  writeSave({pos:r||pos,yaw:A.dog.yaw,indoor:!!S.indoor,street,play:Math.round(PLAY),clock:[+CLK.h.toFixed(3),CLK.day]});}/* (the hour and the days gone: daytime.js) */
 window.__mikoSave=saveNow;
 /* the GPU's context can be lost (the graphics process restarting under memory pressure, a sleep and wake): three.js then re-uploads every
    buffer from memory, and the town's static meshes let their arrays go after the first upload (heap-budget), so the city would come back
@@ -113,7 +113,7 @@ const onGLLost=e=>{if(e)e.preventDefault();try{saveNow();}catch(er){}try{window.
     d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d);return;}
   setTimeout(()=>location.reload(),400);};canvas.addEventListener('webglcontextlost',onGLLost,false);if(S.glLost)onGLLost();/* (lost while the town was still building: core.js noted it) */
 // a new game without reloading: the save and every module's progress back to the first night
-function newGameReset(){wipeProgress();resetProgress();resetGlasses();resetRadio();resetPet();resetExplore();for(const o of A.orbs){o.got=false;o.t=0;}S.pal=START_GLASSES;try{glassesRefresh();}catch(e){}try{radioRefresh();}catch(e){}}
+function newGameReset(){wipeProgress();setClock(START_HOUR,0);resetProgress();resetGlasses();resetRadio();resetPet();resetExplore();for(const o of A.orbs){o.got=false;o.t=0;}S.pal=START_GLASSES;try{glassesRefresh();}catch(e){}try{radioRefresh();}catch(e){}}
 // the main menu from inside the game (ESC menu → Main menu): Continue returns, New game starts over at home right here
 window.__mikoMenu=()=>{saveNow();openMenu({mode:'game',onCont:()=>{},onNew:()=>{newGameReset();PLAY=0;wear(START_GLASSES,true);if(S.fly)toggleFly();goHome();showMode('Home');setTimeout(startIntro,200);saveNow();}});};
 setInterval(()=>{if(started&&!S.cine){if(document.visibilityState==='visible')PLAY+=5;/* (time played counts only while the game is on screen) */saveNow();}},5000);
@@ -128,11 +128,17 @@ await brk('post-load');
 // ---------------------------------------------------------------- sky, moon, flying cars
 const FOG=scene.fog.color;
 const skyClear={value:1};
+const SKYT={uTod:{value:new THREE.Vector4(0,0,0,1)},uSunT:{value:new THREE.Vector3(0,1,0)}};/* the hour's sky: x the day's share, y golden, z blue, w the look's own sky (tick) */
+const SKYKEEP={2:0.5,4:0.6,5:1,9:0.45,10:0.5,13:1,14:1,15:0.5,16:0.4};/* skies that stay the look's own at any hour, in part (the painting, the cosmos) or wholly (the eclipse, under the sea) */
+/* the street's crowd by the hour (actors.js respawn): the small hours nearly empty, busy from mid-morning to the evening */
+const CROWD=[[0,0.35],[3,0.16],[6,0.25],[9,0.85],[13,1],[18,1],[21,0.8],[24,0.35]];const crowdAt=h=>{for(let i=1;i<CROWD.length;i++)if(h<=CROWD[i][0]){const [a,ka]=CROWD[i-1],[b,kb]=CROWD[i];return ka+(kb-ka)*(h-a)/(b-a);}return 0.35;};let bizH=-1;
+/* each morning at sunrise the Seasons pair moves on to the next season by itself (winter, spring, summer, fall) */
+CLK.dawn.push(()=>{const nm=advanceSeason();if(nm&&started)showMode(nm);});
 /* STARRY NIGHT's sky is the painting itself (loaded the first time those glasses go on) */
 const STARRY={value:null};let starryLoading=false;function needStarry(){if(STARRY.value||starryLoading)return;starryLoading=true;new THREE.TextureLoader().load('assets/art/starry_sky.jpg',t=>{t.wrapS=THREE.RepeatWrapping;t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();STARRY.value=t;});}
-const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMaterial({uniforms:{uTime,fogC:{value:FOG},uClear:skyClear,uSky:SKY_U,tStarry:STARRY,uSunD:SUN_U,uMoonAz:SKYU.uMoonAz,uReal:SKYU.uReal},side:THREE.BackSide,depthWrite:false,depthTest:true,
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMaterial({uniforms:{uTime,fogC:{value:FOG},uClear:skyClear,uSky:SKY_U,tStarry:STARRY,uSunD:SUN_U,uMoonAz:SKYU.uMoonAz,uReal:SKYU.uReal,uTod:SKYT.uTod,uSunT:SKYT.uSunT},side:THREE.BackSide,depthWrite:false,depthTest:true,
   vertexShader:`varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.0);gl_Position=p.xyww;}`,
-  fragmentShader:`uniform float uTime;uniform vec3 fogC;uniform float uClear,uSky,uMoonAz,uReal;uniform sampler2D tStarry;uniform vec3 uSunD;varying vec3 vDir;
+  fragmentShader:`uniform float uTime;uniform vec3 fogC;uniform float uClear,uSky,uMoonAz,uReal;uniform sampler2D tStarry;uniform vec3 uSunD,uSunT;uniform vec4 uTod;varying vec3 vDir;
   float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -221,15 +227,15 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMa
        it never pinches to a point, and the two meet out of focus, so there is no edge and nothing doubled */
     if(uv.y>0.6){vec2 cp=d.xz/(h+0.35)*0.42;vec3 cc=textureLod(tStarry,vec2(0.37+cp.x,clamp(0.76+cp.y,0.5,0.995)),lod+4.0).rgb;c=mix(c,cc,smoothstep(0.63,0.82,uv.y));}
     return c;}
-  void main(){vec3 d=normalize(vDir);float h=d.y;vec3 d0=d;if(uSky>1.5&&uSky<2.5)d=bhLens(d);
-    if(uSky>8.5&&uSky<9.5){gl_FragColor=vec4(mix(fogC,starrySky(d,h),smoothstep(-0.03,0.08,h)),1.0);return;}
-    if(uSky>2.5&&(uSky<8.5||uSky>9.5)){gl_FragColor=vec4(mix(fogC,skyPreset(d,h,uSky),smoothstep(-0.03,0.1,h)),1.0);return;}
-    if(uSky>0.5&&uSky<1.5){/* the TINY PLANET day: flat teal, paler at the horizon, cut-paper clouds with a pale shadow underneath */
+  vec3 ownSky(vec3 d,float sk){float h=d.y;vec3 d0=d;if(sk>1.5&&sk<2.5)d=bhLens(d);
+    if(sk>8.5&&sk<9.5){return mix(fogC,starrySky(d,h),smoothstep(-0.03,0.08,h));}
+    if(sk>2.5&&(sk<8.5||sk>9.5)){return mix(fogC,skyPreset(d,h,sk),smoothstep(-0.03,0.1,h));}
+    if(sk>0.5&&sk<1.5){/* the TINY PLANET day: flat teal, paler at the horizon, cut-paper clouds with a pale shadow underneath */
       vec3 c=mix(vec3(0.66,0.9,0.86),vec3(0.33,0.74,0.73),smoothstep(0.0,0.45,h));
       vec2 cp=d.xz/(h+0.25)*1.3+vec2(uTime*0.004,0.0);float n=n2(cp)*0.6+n2(cp*2.2)*0.28+n2(cp*5.0)*0.12;float m=smoothstep(0.03,0.2,h)*(1.0-smoothstep(0.6,0.95,h));
       float cl=step(0.62,n)*m,sh=step(0.62,n2(cp+vec2(0.0,0.06))*0.6+n2((cp+vec2(0.0,0.06))*2.2)*0.28+n2((cp+vec2(0.0,0.06))*5.0)*0.12)*m;
       c=mix(c,vec3(0.78,0.93,0.9),sh*(1.0-cl)*0.8);c=mix(c,vec3(0.97,0.99,0.97),cl);
-      gl_FragColor=vec4(mix(fogC,c,smoothstep(-0.03,0.1,h)),1.0);return;}
+      return mix(fogC,c,smoothstep(-0.03,0.1,h));}
     vec3 zen=vec3(0.012,0.016,0.03),mid=vec3(0.045,0.052,0.078),hor=vec3(0.15,0.16,0.185);
     vec3 c=mix(hor,mid,smoothstep(0.0,0.2,h));c=mix(c,zen,smoothstep(0.18,0.75,h));
     float up=smoothstep(0.02,0.3,h);
@@ -277,8 +283,25 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMa
     float cl=smoothstep(mix(0.4,0.7,uClear),mix(0.75,0.92,uClear),n)*smoothstep(0.03,0.22,h)*(1.0-smoothstep(0.55,0.95,h)*uClear);
     c+=sky*up*mix(0.3,1.0,uClear)*(1.0-cl);c+=aur*smoothstep(0.0,0.08,h)*mix(0.35,1.0,uClear)*(1.0-cl*0.8);
     c=mix(c,vec3(0.16,0.17,0.195),cl*0.7);
-    if(uSky>1.5&&uSky<2.5){c+=cosmos(d,h);c=bhDraw(d0,c);}
-    c=mix(fogC,c,smoothstep(-0.03,0.14,h));gl_FragColor=vec4(c,1.0);}`}));
+    if(sk>1.5&&sk<2.5){c+=cosmos(d,h);c=bhDraw(d0,c);}
+    c=mix(fogC,c,smoothstep(-0.03,0.14,h));return c;}
+  /* THE HOUR (2026-11-30): the day's own sky, from the clock's sun (uSunT): blue overhead, pale at the rim, the sun's disc and glow; the golden
+     hour warm toward the sun with a pink band, the blue hour deep blue with a last pale rim; clouds lit to match, greyer in bad weather */
+  vec3 daySky(vec3 d,float h){vec3 sd=uSunT;float sun=max(dot(d,sd),0.0),az=dot(normalize(vec3(d.x,0.0,d.z)+1e-5),normalize(vec3(sd.x,0.0,sd.z)+1e-5))*0.5+0.5;
+    vec3 c=mix(vec3(0.66,0.78,0.9),vec3(0.2,0.4,0.76),smoothstep(0.0,0.5,h));
+    vec3 g=mix(mix(vec3(0.98,0.52,0.28),vec3(1.0,0.74,0.44),az)*mix(0.6,1.0,az),vec3(0.86,0.56,0.58),smoothstep(0.04,0.2,h));g=mix(g,vec3(0.3,0.36,0.62),smoothstep(0.16,0.7,h));c=mix(c,g,uTod.y);
+    vec3 b=mix(vec3(0.3,0.36,0.6),vec3(0.05,0.08,0.22),smoothstep(0.0,0.6,h))+vec3(0.32,0.2,0.26)*exp(-h*h/0.008)*az;c=mix(c,b,uTod.z);
+    float up=smoothstep(-0.05,0.02,sd.y);c+=vec3(1.0,0.86,0.62)*(smoothstep(0.9988,0.9994,sun)*2.2+pow(sun,64.0)*0.5+pow(sun,6.0)*0.14*(1.0+uTod.y))*up;
+    vec2 cp=d.xz/(h+0.22)*1.6+vec2(uTime*0.006,0.0);float n=n2(cp)*0.55+n2(cp*2.3)*0.3+n2(cp*5.3)*0.15;
+    float cl=smoothstep(mix(0.4,0.62,uClear),mix(0.75,0.9,uClear),n)*smoothstep(0.03,0.22,h);
+    vec3 cc=mix(vec3(0.96,0.97,0.99),mix(vec3(1.0,0.7,0.52),vec3(0.36,0.32,0.5),uTod.z/(uTod.y+uTod.z+1e-3)),clamp(uTod.y+uTod.z,0.0,1.0))*(1.0+pow(sun,8.0)*0.4);
+    c=mix(c,cc*mix(0.62,1.0,uClear),cl*0.85);c=mix(c,vec3(0.58,0.62,0.68)*mix(0.5,1.0,1.0-uTod.z),(1.0-uClear)*0.65);
+    return mix(fogC,c,smoothstep(-0.03,0.12,h));}
+  /* the look's own sky (o) and the hour's (cy: the night's stars, or the day): uTod.w the look's share, uTod.x the day's in the hour's */
+  void main(){vec3 d=normalize(vDir);float h=d.y;vec3 o=vec3(0.0),c;
+    if(uTod.w>0.002)o=ownSky(d,uSky);
+    if(uTod.w<0.998){vec3 cy=vec3(0.0);if(uTod.x<0.998)cy=(uSky<0.5&&uTod.w>0.002)?o:ownSky(d,0.0);if(uTod.x>0.002)cy=mix(cy,daySky(d,h),uTod.x);c=mix(cy,o,uTod.w);}else c=o;
+    gl_FragColor=vec4(c,1.0);}`}));
 sky.frustumCulled=false;sky.renderOrder=1e6;sky.userData.portalKeep=true;scene.add(sky);/* drawn last of the solid things, at the far plane with the depth test on: its clouds and stars are worked out only where the sky shows (drawn first it was worked out under every wall too: 3-4 ms a frame, a third of the GPU's) */
 const moonDir=new V3(0.45,0.36,0.82).normalize();
 const moonTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#f4efe4';g.beginPath();g.arc(64,64,60,0,TAU);g.fill();for(let i=0;i<14;i++){g.fillStyle=`rgba(150,140,160,${R(0.1,0.3)})`;g.beginPath();g.arc(R(24,104),R(24,104),R(4,16),0,TAU);g.fill();}return new THREE.CanvasTexture(c);})();
@@ -629,6 +652,8 @@ function buildDev(){const el=$('dev');
   <label>fog <input type="range" id="d_fog" min="0" max="0.012" step="0.0002" value="${S.fogBase}"></label>
   <label>view dist <input type="range" id="d_view" min="0.3" max="4" step="0.1" value="${S.viewMul}"></label>
   <label>time scale <input type="range" id="d_ts" min="0" max="4" step="0.1" value="${timeScale}"></label>
+  <label>hour <span id="d_hrv">${fmtClock(CLK.h)}</span> <input type="range" id="d_hr" min="0" max="23.99" step="0.05" value="${CLK.h}"></label>
+  <label>day speed <input type="range" id="d_dsp" min="0" max="60" step="1" value="${CLK.rate}"></label>
   <label>ambience <input type="range" id="d_amb" min="0" max="1.5" step="0.05" value="${AU.vol.amb}"></label>
   <div class="dh2">FESTIVAL · scène Dupré (the concert runs live, looping)</div>
   <label>concert <input type="range" id="d_fest" min="0" max="${Math.round(FEST.dur())}" step="0.5" value="${FEST.time().toFixed(1)}"></label>
@@ -645,7 +670,7 @@ function buildDev(){const el=$('dev');
   el.querySelector('#d_spot').onclick=()=>{if(S.fly)copySpot(fly.pos.x,fly.pos.z,fly.yaw);else copySpot(A.dog.pos.x,A.dog.pos.z,A.dog.yaw);buildDev();};el.querySelector('#d_spots').onclick=copyAllSpots;el.querySelector('#d_spclr').onclick=()=>{SPOTLIST=[];try{localStorage.removeItem(SPOTS_K);}catch(e){}buildDev();toast('spots cleared',2000);};
   el.querySelector('#d_sfx').onclick=()=>window.open('sfx.html','_blank');
   el.querySelector('#d_wipe').onclick=()=>{if(!confirm('Erase all discovered places, glasses and radio stations?'))return;for(const k of ['miko.explore','miko.glasses','miko.radio','miko.dev'])try{localStorage.removeItem(k);}catch(e){}location.reload();};
-  el.querySelector('#d_fog').oninput=e=>S.fogBase=+e.target.value;el.querySelector('#d_view').oninput=e=>S.viewMul=+e.target.value;el.querySelector('#d_ts').oninput=e=>timeScale=+e.target.value;
+  el.querySelector('#d_fog').oninput=e=>S.fogBase=+e.target.value;el.querySelector('#d_view').oninput=e=>S.viewMul=+e.target.value;el.querySelector('#d_ts').oninput=e=>timeScale=+e.target.value;el.querySelector('#d_hr').oninput=e=>{setClock(+e.target.value);$('d_hrv').textContent=fmtClock(CLK.h);};el.querySelector('#d_dsp').oninput=e=>CLK.rate=+e.target.value;/* (the hour, and the day hurried: 60 = a day in 24 s) */
   el.querySelector('#d_amb').oninput=e=>AU.vol.amb=+e.target.value;
   el.querySelector('#d_tp').onchange=e=>{const l=LANDMARKS[+e.target.value];if(l)teleport(l.x,l.z+ (l.station?0:0));e.target.blur();};
   /* the festival scrubber: drag through the concert, the music and every light / laser / wristband cue follow */
@@ -825,7 +850,7 @@ function tick(){
   const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale;S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);
   // --- input -> Miko
-  let ix=0,iy=0;const k=(started&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
+  let ix=0,iy=0;const k=(started&&!S.montage&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
   if(k.KeyW||k.ArrowUp)iy+=1;if(k.KeyS||k.ArrowDown)iy-=1;if(k.KeyA||k.ArrowLeft)ix-=1;if(k.KeyD||k.ArrowRight)ix+=1;
   let run=k.ShiftLeft||k.ShiftRight,sneak=k.KeyC||k.ControlLeft,jump=k.Space,sniff=k.KeyF;
   const tp=started&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
@@ -870,7 +895,7 @@ function tick(){
   wxStep(dt);
   {const w=VIBE.key==='snow'||VIBE.key==='snownight'?1:0;S.mtSnow=damp(S.mtSnow??w,w,0.6,dt);Wm.setMountSnow(S.mtSnow);}/* Mount Royal: green woods, white under the winter looks */
   const wx=VIBE.snow?'snow':VIBE.rain?'rain':(S.weather||'clear');/* (SNOW GLOBE: it always snows) */skyClear.value=damp(skyClear.value,wx==='clear'?1:wx==='snow'?0.45:wx==='cloudy'?0.25:0.18,0.8,dt);S.rainAmt=damp(S.rainAmt,wx==='snow'?1:0,1.2,dt);S.rainOnly=damp(S.rainOnly||0,wx==='rain'?(VIBE.rain||S.storm?1:0.45):0,1.2,dt);/* (a shower is lighter than a storm) */
-  A.rain.uniforms.amt.value=S.indoor?0:S.rainAmt;A.rain.uniforms.uC.value.copy(camera.position);A.rainL.uniforms.amt.value=S.indoor||VIBE.freeze?0:S.rainOnly;A.rainL.uniforms.uC.value.copy(camera.position);
+  A.rain.uniforms.amt.value=S.indoor&&!S.montage?0:S.rainAmt;A.rain.uniforms.uC.value.copy(camera.position);A.rainL.uniforms.amt.value=(S.indoor&&!S.montage)||VIBE.freeze?0:S.rainOnly;A.rainL.uniforms.uC.value.copy(camera.position);
   AU.rainAmt=S.rainOnly;AU.snowAmt=S.rainAmt;Wm.GROUND_WET.value=wx==='rain'?Math.min(1,Wm.GROUND_WET.value+dt/(S.storm?25:45)):Math.max(0,Wm.GROUND_WET.value-dt/150);RAIN_U.value=S.indoor?0:S.rainOnly;/* (the ground gets wet over half a minute or so of rain, and takes a few minutes to dry) */{const sv=S.rainAmt>0.35;for(const m of A.TREE_SNOW)m.visible=sv;}S.raining=wx==='rain'||wx==='snow';
   if(frame%2===0){for(const s of SPOTS.steam){if(Math.abs(s[0]-A.dog.pos.x)>30||Math.abs(s[2]-A.dog.pos.z)>30)continue;if(Math.random()<0.45*(s[3]||1)){if(s[3]===3)A.spawn({type:'jet',x:s[0],y:0.1,z:s[2],vx:R(-0.2,0.2),vy:R(3,4.5),vz:R(-0.2,0.2),life:1.2,t:0});else A.spawn({type:'steam',x:s[0]+R(-0.15,0.15),y:s[1],z:s[2]+R(-0.15,0.15),vx:R(-0.1,0.1)+0.1,vy:R(0.4,0.8),vz:R(-0.1,0.1),life:R(2,3.5),t:0,s:R(0.3,0.6)});}}
     for(const s of SPOTS.drip){if(Math.abs(s[0]-A.dog.pos.x)>18||Math.abs(s[2]-A.dog.pos.z)>18)continue;if(Math.random()<0.05)A.spawn({type:'drip',x:s[0],y:s[1],z:s[2],vy:0,life:3,t:0});}}
@@ -912,16 +937,20 @@ function tick(){
   for(const b of A.bubbles){if(!b.s.visible)continue;b.t+=dt;b.s.position.y=b.base+b.t*0.12;b.s.material.opacity=b.t<0.2?b.t/0.2:b.t>2.2?Math.max(0,1-(b.t-2.2)/0.4):1;if(b.t>2.6)b.s.visible=false;}
   if(WATER.tex){WATER.tex.offset.x=T*0.004;WATER.tex.offset.y=T*0.006;}if(WATER.mat)WATER.mat.color.setHex(VIBE.water);/* each pair of glasses has its own river */
   A.updateRipples(dt);A.updatePaws(dt);A.shadowsEnd();pm(5);
+  // --- the hour (daytime.js): the clock runs while playing (held on the menu and through the opening's seasons; FROZEN TIME stops it)
+  clockStep(started&&!S.montage&&!mainMenuOpen()&&!VIBE.freeze?dt:0);applyTOD(TOD);
+  {const sd=TOD.d+TOD.g+TOD.b+1e-4;SKYT.uTod.value.set(Math.min(1,TOD.d+TOD.g+0.6*TOD.b),TOD.g/sd,TOD.b/sd,TODS.on?Math.max(TODS.k,SKYKEEP[SKY_U.value]||0):1);SKYT.uSunT.value.copy(TOD.sun);}
+  {const hh=Math.floor(CLK.h);if(hh!==bizH){bizH=hh;setBizHour(CLK.h,dow());}S.crowdK=crowdAt(CLK.h);}/* (the shops open and shut on the hour; the crowd follows it) */
   // --- camera, fog, lights, halos
   updateCamCol(A.dog.pos.x,A.dog.pos.y,A.dog.pos.z);updateCamera(rdt,T);
   pm(6);const alt=Math.max(camera.position.y-heightAt(camera.position.x,camera.position.z)*0,0);const high=clamp((camera.position.y-8)/80,0,1);
   const fd=S.fogBase*lerp(1,0.45,high)*VIBE.fogMul;scene.fog.density=fd;fogD.value=fd;
   if(Wm.ANIM.olyCables)Wm.ANIM.olyCables.visible=!!S.scope;/* the stadium's cables: too fine to see but through the telescope */
-  {const sk=SKY_U.value,nightSky=sk===0||sk===2||sk===10;moon.visible=moonHalo.visible=skyTick(nightSky,skyClear.value)&&nightSky;meteorSys.pts.visible=nightSky&&sk!==10;const red=sk===10;if(red!==moon.userData.red){moon.userData.red=red;moon.material.color.setRGB(...(red?[1.7,0.22,0.16]:[1.5,1.45,1.35]));moonHalo.material.color.setRGB(...(red?[0.24,0.015,0.015]:[0.2,0.22,0.27]));moon.scale.setScalar(red?1.6:1);}if(sk===9)needStarry();}moon.position.copy(camera.position).addScaledVector(moonDir,800);moon.lookAt(camera.position);moonHalo.position.copy(moon.position).addScaledVector(moonDir,1);moonHalo.lookAt(camera.position);
+  {const sk=SKY_U.value,nightSky=((sk===0||sk===2||sk===10)&&(TODS.k>0.45||TOD.dayK<0.5))||(TOD.dayK<0.4&&sk!==13&&sk!==14&&sk!==5&&sk!==4&&sk!==9&&sk!==16);/* (the hour: the moon by night whatever the look, not by day) */moon.visible=moonHalo.visible=skyTick(nightSky,skyClear.value)&&nightSky;meteorSys.pts.visible=nightSky&&sk!==10;const red=sk===10;if(red!==moon.userData.red){moon.userData.red=red;moon.material.color.setRGB(...(red?[1.7,0.22,0.16]:[1.5,1.45,1.35]));moonHalo.material.color.setRGB(...(red?[0.24,0.015,0.015]:[0.2,0.22,0.27]));moon.scale.setScalar(red?1.6:1);}if(sk===9)needStarry();}moon.position.copy(camera.position).addScaledVector(moonDir,800);moon.lookAt(camera.position);moonHalo.position.copy(moon.position).addScaledVector(moonDir,1);moonHalo.lookAt(camera.position);
   const fcx=S.fly?camera.position.x:(A.dog.pos.x*2+camera.position.x)/3,fcz=S.fly?camera.position.z:(A.dog.pos.z*2+camera.position.z)/3;
   updateLightPool(fcx,fcz);updateMeteors(VIBE.freeze?0:rdt);updateRocket(rdt,T);updateLanterns(VIBE.freeze?0:rdt);Wm.AURORA.value=0;/* no aurora: a regular city night */Wm.GROUND_SNOW.value=S.rainAmt||0;A.updateTrees();updateRealTrees();updateModels();
   updateAir(VIBE.freeze?0:rdt,FT);updateHorizon();updateIntro(rdt);
-  haloSys.begin();const hr=S.fly?600:260;const fo=VIBE.flickOn?(performance.now()-VIBE.flickOn)/1000:9;camera.getWorldDirection(_hv);const hcx=camera.position.x,hcy=camera.position.y,hcz=camera.position.z,hbk=!VIBE.curve;/* (a glow wholly behind the lens can't show: not pushed, not uploaded; half the town's 16 000 each frame) */const hfl=Math.hypot(_hv.x,_hv.z)||1;if(!VIBE.blackout&&!VIBE.echo)forHalosNear(camera.position.x,camera.position.z,hr*S.viewMul,h=>{if(hbk&&(h.x-hcx)*_hv.x+(h.y-hcy)*_hv.y+(h.z-hcz)*_hv.z<-h.size-2)return;let a=h.a;if(fo<4)a*=fo<0.6+h.ph*0.3?0.04:fo<1.2+h.ph*0.3?(Math.random()<0.5?0.15:1):1;/* (TOTAL ECLIPSE: the street lamps come on, one by one, flickering) */if(h.flick>=0)a*=flickArr[h.flick];if(LW.on)a*=LW.k(h);/* (wow.js: the lamps coming on in a wave at dusk, the one that buzzes on Saint-Paul) */if(h.blink)a*=((T+h.ph)%1.6)<0.25?1:0.06;haloSys.push(h.x,h.y,h.z,h.size,h.r,h.g,h.b,VIBE.day?a*0.2:a);},hbk&&hfl>0.3?_hv.x/hfl:undefined,hbk&&hfl>0.3?_hv.z/hfl:undefined);haloSys.end();
+  haloSys.begin();const hr=S.fly?600:260;const fo=VIBE.flickOn?(performance.now()-VIBE.flickOn)/1000:9;camera.getWorldDirection(_hv);const hcx=camera.position.x,hcy=camera.position.y,hcz=camera.position.z,hbk=!VIBE.curve;/* (a glow wholly behind the lens can't show: not pushed, not uploaded; half the town's 16 000 each frame) */const hfl=Math.hypot(_hv.x,_hv.z)||1;if(!VIBE.blackout&&!VIBE.echo)forHalosNear(camera.position.x,camera.position.z,hr*S.viewMul,h=>{if(hbk&&(h.x-hcx)*_hv.x+(h.y-hcy)*_hv.y+(h.z-hcz)*_hv.z<-h.size-2)return;let a=h.a;if(fo<4)a*=fo<0.6+h.ph*0.3?0.04:fo<1.2+h.ph*0.3?(Math.random()<0.5?0.15:1):1;/* (TOTAL ECLIPSE: the street lamps come on, one by one, flickering) */if(h.flick>=0)a*=flickArr[h.flick];if(LW.on)a*=LW.k(h);/* (wow.js: the lamps coming on in a wave at dusk, the one that buzzes on Saint-Paul) */if(h.blink)a*=((T+h.ph)%1.6)<0.25?1:0.06;haloSys.push(h.x,h.y,h.z,h.size,h.r,h.g,h.b,LAMP.k>=0.999?a:a*(0.15+0.85*clamp((LAMP.k-h.ph*0.035)/0.12,0,1)))/* (the hour: by day a glow is faint; at dusk each comes on at its own moment) */;},hbk&&hfl>0.3?_hv.x/hfl:undefined,hbk&&hfl>0.3?_hv.z/hfl:undefined);haloSys.end();
   pm(7);// --- métro proximity
   nearStation=null;if(!S.fly)for(const s of STATIONS){if(Math.hypot(s.x-A.dog.pos.x,s.z-A.dog.pos.z)<5){nearStation=s;break;}}
   nearTaxi=null;if(!S.fly&&!S.indoor&&!taxi)for(const t of Wm.TAXI){if(Math.hypot(t.land[0]-A.dog.pos.x,t.land[1]-A.dog.pos.z)<4.5){nearTaxi=t;break;}}
@@ -931,7 +960,7 @@ function tick(){
     let wat=0;for(let i=0;i<8;i++){const a=i*TAU/8;if(maskAt(A.dog.pos.x+Math.cos(a)*25,A.dog.pos.z+Math.sin(a)*25)===M.WATER)wat++;}AU.water=wat/8;
     AU.traffic=z==='down'?0.9:z==='east'||z==='res'||z==='multi'?0.45:z==='plat'||z==='village'||z==='china'?0.35:z==='old'?0.2:0.1;
     AU.highway=clamp(1-Math.min(Math.abs(A.dog.pos.x+880),Math.abs(A.dog.pos.z-400)+(A.dog.pos.x<-880?0:999))/120,0,1);
-    AU.wind=clamp(terrainRaw(A.dog.pos.x,A.dog.pos.z)/50,0,1)+(camera.position.y>30?0.5:0)+(S.rainAmt||0)*0.35;AU.crickets=(S.weather==='clear'&&maskAt(A.dog.pos.x,A.dog.pos.z)===M.PARK)?0.5:0;
+    AU.wind=clamp(terrainRaw(A.dog.pos.x,A.dog.pos.z)/50,0,1)+(camera.position.y>30?0.5:0)+(S.rainAmt||0)*0.35;AU.crickets=(S.weather==='clear'&&maskAt(A.dog.pos.x,A.dog.pos.z)===M.PARK)?0.5*(1-TOD.dayK):0;AU.dayK=TOD.dayK;/* (crickets at night; ambience.js: busier beds by day) */
     if(frame%60===0){AU.near=Wm.ambienceAt(A.dog.pos.x,A.dog.pos.z);AU.busy=A.busyAt(A.dog.pos.x,A.dog.pos.z);AU.near.water=AU.water;AU.spots=Wm.soundSpots(A.dog.pos.x,A.dog.pos.z);
       const mo=new Date(Date.now()+((window.__mikoMoon&&window.__mikoMoon.off)||0)).getMonth();AU.night=!VIBE.day;AU.cold=(S.rainAmt||0)>0.1||mo>=10||mo<=2;}/* (where the one-shots come from: audio.js; cold: November to March, or snow) */
     const nm=nearMain(A.dog.pos.x,A.dog.pos.z);AU.crowd=nm?0.85:(z==='old'?0.15:0.25);AU.traffic*=0.4;
@@ -954,7 +983,7 @@ function tick(){
 }
 const LDV=$('loading'),FILMV=$('introVid');function filmUp(){return !started&&LDV&&LDV.style.display!=='none'&&LDV.style.opacity!=='0'&&FILMV&&FILMV.dataset.ok==='1'&&!REC;}/* the film fully covers the canvas (opaque, z 50) until enterGame fades it */
 function fxBegin(){A.fx.begin();A.softFx.begin();A.leafFx.begin();A.heartFx.begin();}
-window.__miko={nav:NV,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
+window.__miko={clock:{CLK,TOD,setClock,TODS},nav:NV,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
 await brk('main loop');{const t=performance.now(),tx=new Set(),see=v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture)tx.add(v);};scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m)see(m[k]);if(m.uniforms)for(const k in m.uniforms)see(m.uniforms[k]&&m.uniforms[k].value);}});
   let n=0;for(const x of tx){if(!x.image)continue;try{renderer.initTexture(x);n++;}catch(e){}await brk('texture '+(x.name||n));}
   {const hid=[];scene.traverse(o=>{if(!o.visible){hid.push(o);o.visible=true;}});/* (the culled parts too: their programs would be linked the first time they show) */const c=renderer.compileAsync(scene,camera);for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}

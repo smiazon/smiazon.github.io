@@ -256,8 +256,10 @@ export const STYLES=[
 const maskRT=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true});maskRT.depthTexture=new THREE.DepthTexture(4,4);maskRT.depthTexture.type=THREE.UnsignedIntType;
 const maskMat=new THREE.MeshBasicMaterial({color:0xffffff,fog:false});
 export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{value:0},tS:{value:null},tB:{value:null},tD:{value:null},tM:{value:null},tMD:{value:null},px:{value:new THREE.Vector2(1,1)},cnear:{value:0.05},cfar:{value:4000},uTime,alt:{value:0},echoP:{value:Array.from({length:10},()=>new THREE.Vector4(0,0,0,-99))},echoS:{value:new Array(10).fill(0)},paws:{value:Array.from({length:16},()=>new THREE.Vector4(0,0,0,-99))},torchP:{value:new THREE.Vector3()},torchD:{value:new THREE.Vector3(0,0,1)},cloudY:{value:0},waterY:{value:-7},dith:{value:1},lev:{value:32},bloom:{value:1},flash:{value:0},fade:{value:0},
-    cDark:{value:new THREE.Vector3(...PALETTES[0].dark)},cLight:{value:new THREE.Vector3(...PALETTES[0].light)},mode:{value:2},dmix:{value:0.45},figA:{value:0.8},tanH:{value:0.6},camRot:{value:new THREE.Matrix3()},camPos:{value:new THREE.Vector3()},tGlyph:{value:null},sunW:{value:new THREE.Vector3(0,1,0)},sunUV:{value:new THREE.Vector2(0.5,0.5)},sunOn:{value:0},tGnd:{value:null},gndB:{value:new THREE.Vector4(0,0,0,0)}},vertexShader:VQ,depthTest:false,depthWrite:false,
+    cDark:{value:new THREE.Vector3(...PALETTES[0].dark)},cLight:{value:new THREE.Vector3(...PALETTES[0].light)},mode:{value:2},dmix:{value:0.45},figA:{value:0.8},tanH:{value:0.6},camRot:{value:new THREE.Matrix3()},camPos:{value:new THREE.Vector3()},tGlyph:{value:null},sunW:{value:new THREE.Vector3(0,1,0)},sunUV:{value:new THREE.Vector2(0.5,0.5)},sunOn:{value:0},tGnd:{value:null},gndB:{value:new THREE.Vector4(0,0,0,0)},todT:{value:new THREE.Vector3(1,1,1)},todL:{value:new THREE.Vector3()},todS:{value:1}},vertexShader:VQ,depthTest:false,depthWrite:false,
   fragmentShader:`uniform sampler2D tS,tB,tD,tM,tMD;uniform vec2 px;uniform float alt,grain,cnear,cfar,uTime,dith,lev,bloom,flash,fade,mode,dmix,figA;uniform vec3 cDark,cLight;varying vec2 vUv;
+  /* the hour on every look (applyTOD): its night, blue-hour, golden-hour and day variant blended into a tint, a lift and a saturation */
+  uniform vec3 todT,todL;uniform float todS;vec3 todG(vec3 c){float l=dot(c,vec3(0.299,0.587,0.114));return max(mix(vec3(l),c,todS)*todT+todL,0.0);}
   vec3 hsv(float h,float sa,float v){vec3 k=clamp(abs(mod(h*6.0+vec3(0.,4.,2.),6.0)-3.0)-1.0,0.,1.);return v*mix(vec3(1.),k,sa);}
   float h21(vec2 p){p=fract(p*vec2(443.897,441.423));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
   float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -638,7 +640,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       float inner=min(min(fig(vUv+vec2(px.x,0.)),fig(vUv-vec2(px.x,0.))),min(fig(vUv+vec2(0.,px.y)),fig(vUv-vec2(0.,px.y))));float edge=max(e-f0,0.0)+f0*(1.0-inner);
       vec3 own=grade(c);float shade=smoothstep(0.0,0.5,dot(c,vec3(0.33)));vec3 white=vec3(0.97,0.97,0.95)*mix(0.84,1.0,shade);
       col=mix(col,mix(own*1.15,white,figA),f0);col=mix(col,vec3(0.05),min(edge,1.0)*min(1.0,figA*1.6));}
-    col+=flash; col*=1.0-fade;
+    col=todG(col);col+=flash; col*=1.0-fade;
     if(grain>0.0){vec2 gc=floor(gl_FragCoord.xy*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;float lu=dot(col,vec3(0.299,0.587,0.114));col+=gn*grain*(0.07+0.1*(1.0-lu));col*=1.0-grain*0.06*dot(vUv-0.5,vUv-0.5)*4.0;}/* film grain */
     gl_FragColor=vec4(col,1.0);
   }`});
@@ -836,7 +838,7 @@ export const labMat=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexSh
       if(!sky){vec3 n=vnrm(vUv),wn=camRot*n;float fl=smoothstep(0.75,0.9,wn.y);g=g*mix(1.0,0.45,fl)+vec3(1.0,0.2,0.75)*gridL(wp.xz/3.0)*fl*(0.25+0.75*far)*1.2+vec3(0.2,0.9,1.0)*lineL(wp.y/2.0)*(1.0-fl)*0.25*far;
         g=mix(g,vec3(0.3,0.95,1.0),edges(vUv,1.0)*0.75*(0.3+0.7*far));g=mix(g,vec3(0.55,0.12,0.5),(1.0-exp(-d0*0.006))*0.6);}
       col=(g+b*bloom*vec3(1.0,0.4,0.9)*0.7)*vig*(0.93+0.07*sin(fc.y*2.0));}
-    col+=flash;col*=1.0-fade;
+    col=todG(col);col+=flash;col*=1.0-fade;
     if(grain>0.0){vec2 gc=floor(fc*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;col+=gn*grain*(0.07+0.1*(1.0-lum(col)));}
     gl_FragColor=vec4(col,1.0);
   }`});
@@ -1027,7 +1029,7 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
         vec3 leaf=GOLD*(0.75+0.3*h21(sid+3.3))+vec3(1.0,0.9,0.6)*glint*0.6;vec3 dk=mix(BLK,GOLD*0.8,mo*0.9),lt=mix(leaf*(0.6+0.6*l),mk>0.35&&mk<0.6?mix(BLK,vec3(0.95,0.93,0.86),step(0.5,h21(ci+1.1))):vec3(0.27,0.18,0.06),mo*0.85);
         col=mix(dk,lt,smoothstep(0.18,0.45,l));col=mix(col,GOLD*0.55*(0.4+l),(1.0-det)*0.8);col=mix(col,BLK,smoothstep(0.035,0.09,dedge(vUv,1.0))*0.7*far)+GOLD*bl*0.6;}
       col*=vig;}
-    col+=flash;col*=1.0-fade;
+    col=todG(col);col+=flash;col*=1.0-fade;
     if(grain>0.0){vec2 gc=floor(fc*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;col+=gn*grain*(0.07+0.1*(1.0-lum(col)));}
     gl_FragColor=vec4(col,1.0);
   }`});
@@ -1111,7 +1113,7 @@ export const ogMat=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexSha
       float inner=min(min(fig(vUv+vec2(px.x,0.)),fig(vUv-vec2(px.x,0.))),min(fig(vUv+vec2(0.,px.y)),fig(vUv-vec2(0.,px.y))));float edge=max(e-f0,0.0)+f0*(1.0-inner);
       vec3 own=grade(c);float shade=smoothstep(0.0,0.5,dot(c,vec3(0.33)));vec3 white=vec3(0.97,0.97,0.95)*mix(0.84,1.0,shade);
       col=mix(col,mix(own*1.15,white,figA),f0);col=mix(col,vec3(0.05),min(edge,1.0)*min(1.0,figA*1.6));}
-    col+=flash; col*=1.0-fade;
+    col=todG(col);col+=flash; col*=1.0-fade;
     if(grain>0.0){vec2 gc=floor(gl_FragCoord.xy*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;float lu=dot(col,vec3(0.299,0.587,0.114));col+=gn*grain*(0.07+0.1*(1.0-lu));col*=1.0-grain*0.06*dot(vUv-0.5,vUv-0.5)*4.0;}/* film grain */
     gl_FragColor=vec4(col,1.0);
   }`});
@@ -1130,7 +1132,7 @@ let gndBusy=false;function cyGround(){if(gndBusy)return;gndBusy=true;import('./w
   const tx=new THREE.DataTexture(a,N,N,THREE.RedFormat,THREE.UnsignedByteType);tx.magFilter=tx.minFilter=THREE.LinearFilter;tx.needsUpdate=true;const u=compMat.uniforms;u.tGnd.value=tx;u.gndB.value.set(x0,z0,1/sx,1/sz);}).catch(e=>{gndBusy=false;console.warn('[cyber] ground',e);});}
 let STYLE_PIX=0;export const curStylePix=()=>STYLE_PIX;export const ALT={};/* each pair's second look (pressing it again flips it), by index */
 export function setStyle(i){i=((i%STYLES.length)+STYLES.length)%STYLES.length;const st0=STYLES[i],alt=ALT[i]||0,ov=alt&&st0.altSet&&st0.altSet[alt],st=ov?Object.assign({},st0,ov):st0;compMat.uniforms.alt.value=alt;/* (a pair's other looks override its mode, world, curve…) */
-  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX){STYLE_PIX=st.pix||0;resize();}const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;return st.name;}
+  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX){STYLE_PIX=st.pix||0;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;return st.name;}
 export const setPalette=setStyle;
 export const FIG={roots:()=>[]};
 const postQuad=new THREE.Mesh(triGeo,compMat);postQuad.frustumCulled=false;postScene.add(postQuad);
@@ -1727,6 +1729,10 @@ export const FAC={};
 // left on or dark, warm / neutral / cool / fluorescent light, brightness, the odd half-drawn blind
 export const APTU={aptOn:{value:0},aptC:{value:new THREE.Vector3()},aptH:{value:new THREE.Vector3(1,1,1)},aptR:{value:0}};
 export const WINGLSL=`
+#ifndef MIKO_WINN
+#define MIKO_WINN
+uniform float winN;
+#endif
 float wh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}
 vec3 winLight(vec3 wp,vec3 n,float ppl){
   vec2 nn=normalize(n.xz+vec2(1e-4));float fid=wh3(vec3(floor(dot(wp.xz,nn)*0.5+0.25),nn*7.0));float bid=wh3(vec3(floor(wp.x/45.0),floor(wp.z/45.0),3.1));
@@ -1751,15 +1757,19 @@ vec3 winLight(vec3 wp,vec3 n,float ppl){
   // unlit rooms aren't pitch black: tinted glass with the sky in it (brighter up the pane and at a glancing angle), a sheen sliding by
   vec3 V=normalize(cameraPosition-wp);float fr=pow(1.0-abs(dot(V.xz,nn)),3.0),st=pow(max(0.0,sin(u*0.55+wp.y*0.9+(V.x+V.z)*6.0)),14.0);
   vec3 refl=vec3(0.026,0.032,0.046)*(0.7+0.6*f.y)+vec3(0.045,0.06,0.09)*fr*(0.5+0.5*f.y)+vec3(0.04,0.048,0.064)*st;
-  return col*on*frame*bright*blind+refl*frame*(1.0-on);}
+  return col*on*frame*bright*blind*winN+refl*frame*(1.0-on*winN)*(1.0+4.0*(1.0-winN));}/* (by day (winN 0) the rooms go dark behind the glass and the sky in the panes is a day's) */
 vec3 winLight(vec3 wp,vec3 n){return winLight(wp,n,1.0);}
 `;
 /* street level reads dark except where a business is: a map of the town's ground storeys, 2 m a texel (built once by world.js from its
    façades): R,G the pavement height (dm, +100 m), B 255 a business front (or one of the ~15% of plain fronts left lit), 100 a plain
    front, 0 no façade known (then 12 m cells pick, 15% lit). gfLit(wp) is 0 for a window in a dark street storey, 1 elsewhere;
    gfUp(wp) is 1 above the street storey (window people only up there) */
-export const GFU={gfMap:{value:null},gfBox:{value:new THREE.Vector4(0,0,1,1)},gfOn:{value:0}};
+export const GFU={gfMap:{value:null},gfBox:{value:new THREE.Vector4(0,0,1,1)},gfOn:{value:0},winN:{value:1}};/* winN: the windows' night, 1 lit as ever, 0 by day (applyTOD) */
 export const GFGLSL=`
+#ifndef MIKO_WINN
+#define MIKO_WINN
+uniform float winN;
+#endif
 uniform sampler2D gfMap;uniform vec4 gfBox;uniform float gfOn;
 vec2 gfState(vec3 wp){if(gfOn<0.5)return vec2(1.0,1.0);vec2 uv=(wp.xz-gfBox.xy)*gfBox.zw;if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0)return vec2(1.0,step(6.0,wp.y));
   vec4 t=texture2D(gfMap,uv);float gy=(t.r*65280.0+t.g*255.0)*0.1-100.0;if(wp.y>gy+4.4)return vec2(1.0,1.0);
@@ -1915,7 +1925,7 @@ export const FACI={};export const FACM=(()=>{const keys=Object.keys(FAC),S=256,n
        em*=1.0+(fh3(vec3(floor(fTp*0.5),fLay))-0.5)*0.22*(1.0-smoothstep(0.0,1.5,fLod))*fM;
        totalEmissiveRadiance*=em*facEm[int(fLay)]*wKeep;}
       {vec2 tl=floor(vEmissiveMapUv*2.0);float h=fract(sin(dot(vec3(tl,floor(vFW.x*0.07)+floor(vFW.z*0.07)*13.0+floor(vFW.y*0.1)*3.0),vec3(12.9898,78.233,45.164)))*43758.5453);
-       vec3 tint=h<0.35?vec3(1.05,0.82,0.62):h<0.75?vec3(1.0):vec3(0.8,0.9,1.15);totalEmissiveRadiance*=step(0.22,h)*(0.5+0.75*fract(h*7.13))*tint*gfLit(vFW);}
+       vec3 tint=h<0.35?vec3(1.05,0.82,0.62):h<0.75?vec3(1.0):vec3(0.8,0.9,1.15);totalEmissiveRadiance*=step(0.22,h)*(0.5+0.75*fract(h*7.13))*tint*gfLit(vFW)*mix(0.2,1.0,winN);}
       {vec3 fV=normalize(cameraPosition-vFW);float fr=pow(1.0-abs(dot(normal,normalize(vViewPosition))),3.0),dk=1.0-step(0.01,dot(totalEmissiveRadiance,vec3(1.0)));
        float st=pow(max(0.0,sin((vFW.x+vFW.z)*0.55+vFW.y*0.9+(fV.x+fV.z)*6.0)),14.0);
        totalEmissiveRadiance+=fGl*dk*(vec3(0.045,0.058,0.085)*(0.4+1.6*fr)+vec3(0.06,0.072,0.095)*st);}`);};
@@ -2205,13 +2215,55 @@ const VP={
 };
 function applyVibe(k){const p=VP[k]||VP.night;hemi.color.set(p.hs);hemi.groundColor.set(p.hg);HEMI0=p.hi*PI;AMBC=p.ac;AMB0=p.ai*PI;moonL.color.set(p.sc);MOON0=p.si*PI;moonL.position.set(...p.sp);
   FOG_COL.setRGB(...p.fog);if(scene.fog)scene.fog.color.copy(FOG_COL);SKY_U.value=p.sky;Object.assign(VIBE,{day:p.day||0,fogMul:p.fm,water:p.water,meteors:p.meteors||1,motes:p.motes||null,snow:p.snow||0,stopMo:p.stopMo||0,fps:p.fps||0,snap:p.snap||0,freeze:p.freeze||0,rain:p.rain||0,lanterns:p.lanterns||0,blackout:p.blackout||0,echo:p.echo||0,lightning:p.lightning||0,kick:p.kick||0,paws:p.paws||0,wx:p.wx||null,clouds:p.clouds||0,flickOn:p.flickOn?performance.now():0});SUN_U.value.set(...p.sp).normalize();indoorK=-1;}/* indoors the sky and the moon don't reach: the flat is lit by its own lamps */
+/* THE HOUR (2026-11-30, daytime.js): every look's light now follows the clock. A look's own world (its VP above) holds at its own hour: a night
+   look (most of them) at night, Golden hour and the sunsets at the golden hour, the daylight looks by day. At the other hours the light is the
+   hour's own (the night, the blue hour, the golden hour, the day) tinted by the look's colours, so Golden hour at noon is a warm noon and at
+   night a warm night. KEEP: worlds that stay themselves whatever the hour (the eclipse is dark at noon), wholly or in part. Sky: main.js uTod */
+const TODK={blue:{hs:0x5468a8,hg:0x1a2030,hi:0.78,ac:0x2c3a66,ai:0.42,sc:0x8a9ad8,si:0.32,fog:[0.13,0.17,0.3],fm:0.8,water:0x101a34},
+  golden:{hs:0xffc690,hg:0x5a4038,hi:0.92,ac:0x7a5a52,ai:0.42,sc:0xffa458,si:1.35,fog:[0.86,0.58,0.42],fm:0.55,water:0x34445e},
+  day:{hs:0xc4dcff,hg:0x7a7462,hi:1.35,ac:0x9a9ea4,ai:0.62,sc:0xfff0dc,si:1.85,fog:[0.64,0.74,0.86],fm:0.36,water:0x24465e}};
+const NATIVE={golden:'g',sunset:'g',sunrise:'g',clouds:'g',dusk:'g',synth:'g',tiny:'d',paper:'d',blossom:'d',snow:'d',film:'d',dawn:'d',alien:'d',spring:'d',seurat:'d',ir:'d',wash:'d',sunken:'d',autumn:'d'};
+const KEEP={eclipse:1,blackout:1,echo:1,sunken:0.8,cosmos:0.5,starry:0.35,neon:0.5,synth:0.5,alien:0.5,aurora:0.4,cyber:0.35};
+/* the grade on the picture itself, per hour, for the looks made for the night and for those made for the day: [tint, lift, saturation] */
+const TODG={n:{n:[[1,1,1],[0,0,0],1],b:[[0.9,0.95,1.1],[0,0.004,0.014],0.94],g:[[1.1,0.98,0.84],[0.012,0.004,0],1.08],d:[[1.03,1.01,0.98],[0,0,0],1.02]},
+  d:{n:[[0.8,0.88,1.12],[0,0.002,0.012],0.78],b:[[0.88,0.92,1.1],[0,0.004,0.014],0.9],g:[[1.08,0.98,0.88],[0.008,0.002,0],1.06],d:[[1,1,1],[0,0,0],1]}};
+/* Nuit claire's (and every pal-0 duotone's) navy and sodium orange, per hour: day a pale teal and warm cream, the golden hour plum and amber, the blue hour ink and lilac */
+const PALT={n:PALETTES[0],b:{dark:[0.05,0.09,0.4],light:[0.86,0.66,0.66]},g:{dark:[0.3,0.11,0.36],light:[1.0,0.64,0.26]},d:{dark:[0.16,0.3,0.54],light:[1.0,0.88,0.66]}};
+export const TODS={on:1,k:0,key:'',pal:0};/* on: 0 freezes the look at its own hour (tests); k: the look's own share now */
+const _tc={},_ta=new THREE.Color(),_tb=new THREE.Color(),_tg=new THREE.Color(),_tv=new THREE.Vector3(),_tm=new THREE.Vector3();
+const tcol=(o,f,x)=>{const id=o._id||(o._id=Math.random());const k=id+f;let c=_tc[k];if(!c){c=_tc[k]=Array.isArray(x)?new THREE.Color(...x):new THREE.Color(x);}return c;};
+const lum=c=>Math.max(0.02,c.r*0.3+c.g*0.59+c.b*0.11);
+let MOONW=new THREE.Vector3(40,80,60);
+export function applyTOD(T){const p=VP[VIBE.key]||VP.night,N=VP.night,nat=NATIVE[VIBE.key]||'n',keep=KEEP[VIBE.key]||0;
+  let k=TODS.on?(nat==='n'?T.n+0.1*T.b:nat==='g'?T.g+0.35*T.d+0.2*T.b:T.d+0.4*T.g):1;k=Math.min(1,Math.max(k,keep));TODS.k=k;
+  const W=[[N,T.n],[TODK.blue,T.b],[TODK.golden,T.g],[TODK.day,T.d]];
+  const mixC=(f,out)=>{out.setRGB(0,0,0);for(const [o,w] of W)if(w>0){const c=tcol(o,f,o[f]);out.r+=c.r*w;out.g+=c.g*w;out.b+=c.b*w;}const pc=tcol(p,f,p[f]),l=lum(pc);
+    out.r*=Math.pow(Math.min(1.8,Math.max(0.4,pc.r/l)),0.35);out.g*=Math.pow(Math.min(1.8,Math.max(0.4,pc.g/l)),0.35);out.b*=Math.pow(Math.min(1.8,Math.max(0.4,pc.b/l)),0.35);return out.lerp(pc,k);};
+  const mixN=f=>{let v=0;for(const [o,w] of W)v+=o[f]*w;return v+(p[f]-v)*k;};
+  mixC('hs',hemi.color);mixC('hg',hemi.groundColor);HEMI0=mixN('hi')*PI;mixC('ac',_ta);AMBC=_ta.getHex();AMB0=mixN('ai')*PI;mixC('sc',moonL.color);
+  /* the sun's light from where the sun is; at night the moon's, from where the look hangs it (an eclipse keeps its own sun) */
+  const up=keep>=1?0:Math.min(1,Math.max(0,(T.sun.y+0.03)/0.12));MOONW.set(...p.sp).normalize();_tv.copy(MOONW).lerp(T.sun,up).normalize();moonL.position.copy(_tv).multiplyScalar(110);
+  MOON0=mixN('si')*PI*(keep>=1?1:Math.max(0.25,Math.abs(up-0.5)*2));/* (dims as it hands over from the sun to the moon, at the rim) */
+  mixC('fog',FOG_COL);if(scene.fog)scene.fog.color.copy(FOG_COL);VIBE.fogMul=mixN('fm');
+  {mixC('water',_tb);VIBE.water=_tb.getHex();}
+  S.dayK=T.dayK;VIBE.day=keep>=1?(p.day||0):T.dayK>0.45?1:0;
+  /* the picture's grade, and Nuit claire's two colours */
+  {const G=TODG[nat==='n'?'n':'d'],u=compMat.uniforms;_tv.set(0,0,0);_tm.set(0,0,0);let sa=0;for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){const g=G[h];_tv.x+=g[0][0]*w;_tv.y+=g[0][1]*w;_tv.z+=g[0][2]*w;_tm.x+=g[1][0]*w;_tm.y+=g[1][1]*w;_tm.z+=g[1][2]*w;sa+=g[2]*w;}
+    const q=TODS.on?Math.min(keep,0.6):1;/* (even a world that keeps its light takes some of the hour in its picture) */u.todT.value.set(1,1,1).lerp(_tv,1-q);u.todL.value.copy(_tm).multiplyScalar(1-q);u.todS.value=1+(sa-1)*(1-q);
+    if(TODS.pal===0&&TODS.on){u.cDark.value.set(0,0,0);u.cLight.value.set(0,0,0);for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){u.cDark.value.x+=PALT[h].dark[0]*w;u.cDark.value.y+=PALT[h].dark[1]*w;u.cDark.value.z+=PALT[h].dark[2]*w;u.cLight.value.x+=PALT[h].light[0]*w;u.cLight.value.y+=PALT[h].light[1]*w;u.cLight.value.z+=PALT[h].light[2]*w;}}}
+  /* the windows: rooms lit at night, dark by day */
+  GFU.winN.value=T.winK;LAMP.k=T.lampK;}
+/* the lamps' switch: a street lamp comes on at its own moment of the dusk (L.th, from where it stands), a shop's light and a sign's stay on low by day */
+export const LAMP={k:1};
+const lampOf=L=>{if(L.apt||LAMP.k>=0.999)return 1;if(L.th===undefined){const h=Math.sin(L.x*12.9898+L.z*78.233)*43758.5453;L.th=(h-Math.floor(h))*0.35;}
+  const on=Math.min(1,Math.max(0,(LAMP.k-L.th)/0.12));return L.p===2?on:L.sign?0.3+0.7*on:L.p===0?0.12+0.88*on:0.35+0.65*on;};
 export const LIGHTS=[];const LG=48,lgrid=new Map();
 /* the flat at night (2026-11-29): each lamp hard and bright where it lands (a steeper falloff, a shorter reach, more light), the room between
    them dark and warm (the sky's share and the fills low), so the flat reads as pools of lamplight, not one even colour. A light marked L.fill
    is a soft room fill (kept low, its gentle falloff: Miko and the way through stay readable); L.k, L.dk: a lamp's own strength and falloff. Applied as
    the lights are used, so it can be tuned live */
 export const APTL={lamp:1.3,fill:0.25,dk:2.2,rng:0.8,hemi:0.08,amb:0.27,lpw:24};
-const lI=L=>L.apt?L.i*(L.k??(L.fill?APTL.fill:APTL.lamp)):L.i,lR=L=>L.apt&&!L.fill?L.r*APTL.rng:L.r,lK=L=>L.dk||(L.apt&&!L.fill?APTL.dk:1.4);
+const lI=L=>L.apt?L.i*(L.k??(L.fill?APTL.fill:APTL.lamp)):L.i*lampOf(L),lR=L=>L.apt&&!L.fill?L.r*APTL.rng:L.r,lK=L=>L.dk||(L.apt&&!L.fill?APTL.dk:1.4);
 /* L.p, the light's rank in the pool: 2 street lamps, 1 most lights, 0 decorative (the caller sets it on the returned light) */
 export function addLight(x,y,z,color,intensity,range,flick=-1){y+=ofs(x,z);const L={x,y,z,color:new THREE.Color(color),i:intensity,r:range,f:flick,d:0,p:1,s:0};LIGHTS.push(L);const k=Math.floor(x/LG)*65536+Math.floor(z/LG);let a=lgrid.get(k);if(!a){a=[];lgrid.set(k,a);}a.push(L);return L;}
 /* the nearest few lamps are real point lights (their hot spot on the wall right by them, Miko lit as she passes); every other lamp is in the
@@ -2221,7 +2273,7 @@ export function setPoolN(n){POOL_N=Math.max(0,Math.min(POOL_MAX,n));pool.forEach
 export const extraLight=new THREE.PointLight(0xcfe4ff,0,30,1.5);scene.add(extraLight);
 const cand=[],poolL=[];
 export function updateLightPool(fx,fz){LP.fx=fx;LP.fz=fz;
-  {const k=S.indoor?1+APTL.hemi*7+APTL.amb*13:0;if(indoorK!==k){indoorK=k;hemi.intensity=HEMI0*(k?APTL.hemi:1);amb.intensity=AMB0*(k?APTL.amb:1);amb.color.set(k?0x2c1e1e:AMBC);moonL.intensity=MOON0*(k?0.03:1);}}
+  {const k=S.indoor?1:0,dk=S.indoor?(S.dayK||0):0;indoorK=k;hemi.intensity=HEMI0*(k?APTL.hemi+0.22*dk:1);amb.intensity=AMB0*(k?APTL.amb+0.25*dk:1);amb.color.set(k?0x2c1e1e:AMBC);if(k&&dk>0)amb.color.lerp(_c.set(0x8a8c90),dk*0.6);moonL.intensity=MOON0*(k?0.03+0.1*dk:1);}/* (every frame now: the hour moves them; indoors by day the windows' light comes in) */
   cand.length=0;const gx=Math.floor(fx/LG),gz=Math.floor(fz/LG);
   for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++){const a=lgrid.get(i*65536+j);if(a)for(const L of a){if(L.apt&&!S.indoor)continue;/* the flat's lamps light only the flat (the street's still spill in at the windows) */const dx=L.x-fx,dz=L.z-fz;L.d=dx*dx+dz*dz;cand.push(L);}}
   /* ranked by what they give the view, not by distance alone: a street lamp beats a shop glow or a string of bulbs at the same distance */

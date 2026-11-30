@@ -17,7 +17,7 @@
 import { has as hasMedia } from './media.js';
 import {THREE,scene,camera,renderer,PI,clamp,uTime,addLight} from './core.js';import {Q as QUAL} from './quality.js';
 import {BIZSIGNS,OFS} from './world.js';
-import {realBiz} from './realdata.js';
+import {realBiz,bizOpenAt,defOpenAt} from './realdata.js';
 import {iconPath,markPath} from './neonicons.js';
 import {MOTIF} from './neonmotifs.js';
 
@@ -469,10 +469,16 @@ function grid(){GRID=new Map();let nb=0;BIZSIGNS.forEach((r,i)=>{r.id=i;r.slot=-
   const satOf=c=>{_cs.set(c);const mx=Math.max(_cs.r,_cs.g,_cs.b);return mx?(mx-Math.min(_cs.r,_cs.g,_cs.b))/mx:0;};
   let nl=0;if(VIN)for(const r of BIZSIGNS){if(!r.vin)continue;const sp=r.sp,fx=sp.fx==='flicker'?1+Math.floor(hash(r.name+'|fl')*4):sp.fx==='blink'?5:sp.fx==='chase'||sp.fx==='buzz'?13+Math.floor(hash(r.name)*2):-1;
     let lc=sp.c||'#ff6040';if(sp.c2&&satOf(lc)<0.3&&satOf(sp.c2)>satOf(lc))lc=sp.c2;
-    const L=addLight(r.x+r.nx*1.5,r.bot,r.z+r.nz*1.5,lc,r.open?12:1.4,clamp(8+r.sw*0.8,9,13),r.open?fx:-1);L.sign=1;L.dk=1.25;nl++;
-    if(r.blade){const bx=r.x+r.tx*(r.bu||0)+r.nx*1.0,bz=r.z+r.tz*(r.bu||0)+r.nz*1.0;const L2=addLight(bx,r.by,bz,sp.c2||sp.c||'#ff6040',r.open?6:0.7,10,r.open?fx:-1);L2.sign=1;L2.dk=1.25;nl++;}}
+    const L=addLight(r.x+r.nx*1.5,r.bot,r.z+r.nz*1.5,lc,r.open?12:1.4,clamp(8+r.sw*0.8,9,13),r.open?fx:-1);L.sign=1;L.dk=1.25;L.fx=fx;r.L=L;nl++;
+    if(r.blade){const bx=r.x+r.tx*(r.bu||0)+r.nx*1.0,bz=r.z+r.tz*(r.bu||0)+r.nz*1.0;const L2=addLight(bx,r.by,bz,sp.c2||sp.c||'#ff6040',r.open?6:0.7,10,r.open?fx:-1);L2.sign=1;L2.dk=1.25;L2.fx=fx;r.L2=L2;nl++;}}
   const src={};for(const r of BIZSIGNS){const s=(r.sp.src||'').split(':')[0]||'auto';src[s]=(src[s]||0)+1;}
   console.info('[bizsigns]',BIZSIGNS.length,'fronts,',BIZSIGNS.filter(r=>r.open).length,'open now,',nb,'with a blade or disc; designs:',JSON.stringify(src),'; lights cast',nl);}
+/* the hour (2026-11-30, daytime.js): on each game hour every business is open or shut by its own hours (or its trade's), on that day of the week;
+   one that changed is joined again (its sign full or on low) and its light goes up or down. Before the signs are built, only remembered */
+let HR=null;export function setBizHour(h,day){HR=[h,day];if(!GRID)return;let n=0;
+  for(const r of BIZSIGNS){let o=bizOpenAt(r.name,h,day);if(o===null)o=defOpenAt(r.cat||'shop',h);if(o===r.open)continue;r.open=o;n++;
+    if(r.L){r.L.i=o?12:1.4;r.L.f=o?r.L.fx:-1;}if(r.L2){r.L2.i=o?6:0.7;r.L2.f=o?r.L2.fx:-1;}if(LIVE.has(r.id)){r.g=null;dirty=true;}}
+  if(n)console.info('[bizsigns]',n,'opened or shut at',h.toFixed(1),'h');}
 /* each sign's geometry is made once (when it gets its slot) and kept; a rebuild only joins the live ones */
 function signGeo(r){if(r.g&&r.gSlot===r.slot&&r.gB===r.bslot)return r.g;const t0=performance.now();const S=new Buf(false,true),Fc=new Buf(true),G=new Buf(true);emit(r,S,Fc,G);r.g=[S.pack(),Fc.pack(),G.pack()];r.gSlot=r.slot;r.gB=r.bslot;const d=performance.now()-t0;ST.emits++;ST.emitMs+=d;ST.emitMax=Math.max(ST.emitMax,d);return r.g;}
 function join(parts,fx,em){let nv=0,ni=0;for(const q of parts){nv+=q.p.length/3;ni+=q.i.length;}
@@ -493,7 +499,7 @@ function takeBlade(r){if(r.bpainted>=0&&OWNER[r.bpainted]===BO+r.id){const j=FRE
 const _want=[];
 export function updateBizSigns(dt){if(!BIZSIGNS.length)return;
   if(!SPECS){if(!specAsked){specAsked=true;fetch('data/signs.json').then(r=>r.json()).then(j=>{SPECS=j.signs||j;},()=>{SPECS={};});}return;}
-  if(!GRID){grid();initAtlas();matFace=new THREE.MeshBasicMaterial({map:RT.texture,vertexColors:true,toneMapped:false,side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});animate(matFace,true);}
+  if(!GRID){grid();if(HR)setBizHour(HR[0],HR[1]);initAtlas();matFace=new THREE.MeshBasicMaterial({map:RT.texture,vertexColors:true,toneMapped:false,side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});animate(matFace,true);}
   if(!fontsPre){fontReady('sans');if(cssState===2){fontsPre=true;for(const id in FT)fontReady(id);}}/* (every lettering asked for at once, as soon as the stylesheet is in) */
   /* one job a frame at most: a rebuild (the joined meshes), or up to PER slots drawn within 1.6 ms */
   cool-=dt;const cx=camera.position.x,cz=camera.position.z;if(!dirty&&!more&&cool>0&&Math.hypot(cx-lastX,cz-lastZ)<6)return;

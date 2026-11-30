@@ -22,6 +22,9 @@ export function loudAt(x, z, W) {
 /* how each bed follows that loudness: traffic and the city hum swell by the arterials, voices and hooves along the busy corridors;
    water, wind and the park keep their own level */
 const LOUD_BED = { city: [0.28, 1.15], traffic: [0.15, 1.5], highway: [0.4, 1.3], cobble: [0.42, 1.2], plaza: [0.6, 1.15], cafe: [0.5, 1.1] };/* (2026-11-30: the low ends down, so a little street off them is really quiet) */
+/* the hour (2026-11-30, daytime.js): by day the streets, terraces and squares are busier, by night quieter; the river, the wind and the parks keep theirs */
+const DAY_BED = { traffic: [0.6, 1.1], highway: [0.75, 1.05], cobble: [0.55, 1.1], plaza: [0.5, 1.15], cafe: [0.75, 1.0], fair: [0.85, 1.0], city: [1.0, 0.9] };
+function todBed(id) { const d = DAY_BED[id]; if (!d) return 1; const k = AU.dayK ?? 0; return d[0] + (d[1] - d[0]) * k; }
 /* the nearest point of the loudest roads (the arterials): where audio.js puts the sirens and the horns, never in a lane */
 function artAt(x, z) { const g = nearestSeg(x, z, r => !!r.n && (LOUD_ROADS[0][0].test(r.n) || LOUD_ROADS[1][0].test(r.n))); if (!g || (!LOUD_ROADS[0][0].test(g.r.n) && zoneAt((g.ax + g.bx) / 2, (g.az + g.bz) / 2) !== 'down')) return null; const px = x - g.ax, pz = z - g.az, u = Math.max(0, Math.min(g.l, px * g.tx + pz * g.tz));
   return { x: g.ax + g.tx * u, z: g.az + g.tz * u, tx: g.tx, tz: g.tz, u, l: g.l, ax: g.ax, az: g.az, d: Math.hypot(px - g.tx * u, pz - g.tz * u), n: g.r.n }; }
@@ -87,13 +90,13 @@ export function updateAmbience(dt, x, z, y) {
   }
   /* main.js sets these every frame from its own districts; here, every frame after it, the synthesized layers are put back to the map's,
      so a sound with a recording is never doubled by its synth (the recorded bed wins) */
-  AU.water = SYN.water; AU.traffic = SYN.traffic; AU.highway = SYN.highway; AU.crowd = SYN.crowd; AU.crickets = SYN.crickets ? mainCrickets : 0;
+  AU.water = SYN.water; AU.traffic = SYN.traffic * todBed('traffic'); AU.highway = SYN.highway * todBed('highway'); AU.crowd = SYN.crowd * todBed('plaza'); AU.crickets = SYN.crickets ? mainCrickets : 0;
   // recorded beds: crossfade toward the map weights; keep the total sensible where several overlap
   const t = AU.ctx.currentTime; let tot = 0;
   for (const id in beds) tot += W[id] * BED_INFO[id].gain;
   const norm = tot > 1.3 ? 1.3 / tot : 1;
   for (const id in beds) {
-    const lb = LOUD_BED[id], b = beds[id]; let target = AU.on ? W[id] * BED_INFO[id].gain * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) : 0;
+    const lb = LOUD_BED[id], b = beds[id]; let target = AU.on ? W[id] * BED_INFO[id].gain * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) * todBed(id) : 0;
     if (RARE[id] && b.el.src.includes('audio/ambience/')) { if (target > 0.004) { if (b.off === undefined) { b.off = Math.random() >= RARE[id]; probeT = 0; } b.away = 0; } else if ((b.away = (b.away || 0) + dt) > 20) b.off = undefined;/* (a new visit, a new roll) */
       if (b.off) target = 0; }
     b.g.gain.setTargetAtTime(target, t, 0.8);

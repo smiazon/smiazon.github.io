@@ -48,20 +48,20 @@ export function updatePaws(dt){const lf=PAWK.life;for(let i=0;i<PAW_N;i++){const
 const RAIN_N=3200;
 export const rain=(()=>{const pos=new Float32Array(RAIN_N*6),end=new Float32Array(RAIN_N*2),spd=new Float32Array(RAIN_N*2);for(let i=0;i<RAIN_N;i++){const x=Math.random(),y=Math.random(),z=Math.random(),s=Math.random();pos.set([x,y,z,x,y,z],i*6);end[i*2]=0;end[i*2+1]=1;spd[i*2]=s;spd[i*2+1]=s;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('endf',new THREE.BufferAttribute(end,1));g.setAttribute('spd',new THREE.BufferAttribute(spd,1));
-  const m=new THREE.ShaderMaterial({uniforms:{uTime,uWind,uC:{value:new V3()},amt:{value:1}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    vertexShader:`attribute float endf;attribute float spd;uniform float uTime,amt;uniform vec3 uC;uniform vec4 uWind;varying float vA;
-    void main(){vec3 B=vec3(36.0,24.0,36.0);vec3 b=position;float v=0.9+spd*0.7;vec3 p;p.x=uC.x+(fract(b.x-uC.x/B.x)-0.5)*B.x;p.z=uC.z+(fract(b.z-uC.z/B.z)-0.5)*B.z;p.y=uC.y-8.0+fract(b.y-uTime*v/B.y)*B.y;
-    p.x+=sin(uTime*0.6+b.y*37.0)*0.5;p.z+=cos(uTime*0.45+b.x*29.0)*0.4;p.xz+=uWind.xy*(uWind.z-0.5)*(uC.y+16.0-p.y)*0.5;/* (carried downwind as they fall: the shared wind) */p+=endf*vec3(0.03,0.035,0.02);/* snowflakes drift */vec4 mv=viewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;float d=-mv.z;vA=(1.0-smoothstep(4.0,22.0,d))*step(spd,amt*0.7);}`,
-    fragmentShader:`varying float vA;void main(){gl_FragColor=vec4(vec3(0.82,0.85,0.9)*vA*0.9,1.0);}`});
+  const m=new THREE.ShaderMaterial({uniforms:{uTime,uWind,uC:{value:new V3()},amt:{value:1},boost:{value:1},boxK:{value:1}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`attribute float endf;attribute float spd;uniform float uTime,amt,boost,boxK;uniform vec3 uC;uniform vec4 uWind;varying float vA;
+    void main(){vec3 B=vec3(36.0,24.0,36.0)*boxK;vec3 b=position;float v=0.9+spd*0.7;vec3 p;p.x=uC.x+(fract(b.x-uC.x/B.x)-0.5)*B.x;p.z=uC.z+(fract(b.z-uC.z/B.z)-0.5)*B.z;p.y=uC.y-8.0*boxK+fract(b.y-uTime*v/B.y)*B.y;
+    p.x+=sin(uTime*0.6+b.y*37.0)*0.5;p.z+=cos(uTime*0.45+b.x*29.0)*0.4;p.xz+=uWind.xy*(uWind.z-0.5)*(uC.y+16.0-p.y)*0.5;/* (carried downwind as they fall: the shared wind) */p+=endf*vec3(0.03,0.035,0.02)*boost;/* snowflakes drift (boost: the opening's dream snow in the flat, bigger and brighter, onboard.js) */vec4 mv=viewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;float d=-mv.z;vA=(1.0-smoothstep(4.0,22.0,d))*step(spd,amt*0.7);}`,
+    fragmentShader:`uniform float boost;varying float vA;void main(){gl_FragColor=vec4(vec3(0.82,0.85,0.9)*vA*0.9*boost,1.0);}`});
   const l=new THREE.LineSegments(g,m);l.frustumCulled=false;l.renderOrder=6;scene.add(l);return m;})();
 // rain streaks (the snow above uses the same trick, but slow and drifting)
 export const rainL=(()=>{const N=RAIN_N;const pos=new Float32Array(N*6),end=new Float32Array(N*2),spd=new Float32Array(N*2);for(let i=0;i<N;i++){const x=Math.random(),y=Math.random(),z=Math.random(),s=Math.random();pos.set([x,y,z,x,y,z],i*6);end[i*2]=0;end[i*2+1]=1;spd[i*2]=s;spd[i*2+1]=s;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('endf',new THREE.BufferAttribute(end,1));g.setAttribute('spd',new THREE.BufferAttribute(spd,1));
-  const m=new THREE.ShaderMaterial({uniforms:{uTime,uWind,uC:{value:new V3()},amt:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    vertexShader:`attribute float endf;attribute float spd;uniform float uTime,amt;uniform vec3 uC;uniform vec4 uWind;varying float vA;
-    void main(){vec3 B=vec3(34.0,24.0,34.0);vec3 b=position;float v=11.0+spd*5.0;vec3 p;p.x=uC.x+(fract(b.x-uC.x/B.x)-0.5)*B.x;p.z=uC.z+(fract(b.z-uC.z/B.z)-0.5)*B.z;p.y=uC.y-8.0+fract(b.y-uTime*v/B.y)*B.y;
+  const m=new THREE.ShaderMaterial({uniforms:{uTime,uWind,uC:{value:new V3()},amt:{value:0},boost:{value:1},boxK:{value:1}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`attribute float endf;attribute float spd;uniform float uTime,amt,boost,boxK;uniform vec3 uC;uniform vec4 uWind;varying float vA;
+    void main(){vec3 B=vec3(34.0,24.0,34.0)*boxK;vec3 b=position;float v=11.0+spd*5.0;vec3 p;p.x=uC.x+(fract(b.x-uC.x/B.x)-0.5)*B.x;p.z=uC.z+(fract(b.z-uC.z/B.z)-0.5)*B.z;p.y=uC.y-8.0*boxK+fract(b.y-uTime*v/B.y)*B.y;
     vec2 wd=uWind.xy*(uWind.z-0.5)*0.12;p.xz+=wd*(uC.y+16.0-p.y);p+=endf*vec3(0.05+wd.x*0.45,0.45,0.03+wd.y*0.45);/* (slanting with the wind) */vec4 mv=viewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;float d=-mv.z;vA=(1.0-smoothstep(4.0,18.0,d))*step(spd,amt)*(0.6+endf*0.4);}`,
-    fragmentShader:`varying float vA;void main(){gl_FragColor=vec4(vec3(0.5,0.55,0.68)*vA*0.6,1.0);}`});
+    fragmentShader:`uniform float boost;varying float vA;void main(){gl_FragColor=vec4(vec3(0.5,0.55,0.68)*vA*0.6*boost,1.0);}`});
   const l=new THREE.LineSegments(g,m);l.frustumCulled=false;l.renderOrder=6;scene.add(l);return m;})();
 const RIP_N=80;export const ripples=new THREE.InstancedMesh(new THREE.RingGeometry(0.82,1,18).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),RIP_N);
 ripples.instanceMatrix.setUsage(THREE.DynamicDrawUsage);ripples.frustumCulled=false;ripples.renderOrder=2;scene.add(ripples);const ripData=[];for(let i=0;i<RIP_N;i++){ripData.push({x:0,y:0,z:0,t:Math.random(),life:R(0.6,1.1),s:R(0.18,0.4)});ripples.setColorAt(i,new THREE.Color(0,0,0));}
@@ -552,6 +552,7 @@ class Person{
     this.zone=zone;}
   respawn(){
     if(this.opts.idle||this.opts.lead){return;}
+    if(S.crowdK!==undefined&&!this.opts.busy&&Math.random()>S.crowdK){this.road=null;this.pos.set(1e5,0,1e5);this.retry=R(4,9);return;}/* (the hour: fewer out in the small hours, main.js crowdAt; the busy-street walkers stay) */
     const o=IDX.ped&&IDX.ped.pick(dog.pos.x,dog.pos.z,25,95,this.opts.busy?4:0);if(!o){this.pos.set(1e5,0,1e5);this.road=null;this.retry=1;return;}/* (nowhere to stand: look again in a second, not every frame) */
     const r=o.r;this.s=clamp(o.s+R(-4,4),0,r.L);if(!roadRoom(r,this.s,RM)){this.road=null;this.pos.set(1e5,0,1e5);this.retry=0.3;return;}/* (a stretch with no room between the walls: another spot soon) */this.road=r;this.dir=chance(0.5)?1:-1;this.side=chance(0.5)?1:-1;{const k=Math.random();this.speed=k<0.65?R(0.78,1.1):k<0.92?R(1.1,1.35):R(1.35,1.6);}/* mostly an unhurried stroll, a few in a hurry */this.lat=R(0.2,0.8);
     const z=zoneAt(roadAt(r,this.s).x,roadAt(r,this.s).z);if(z!==this.zone&&OUTFIT[z]&&!this.gone)this.build(z);/* (not once the real body has taken over) */this.place(1);if(npcBody(this.pos.x,this.pos.z)){this.road=null;this.pos.set(1e5,0,1e5);this.retry=0.3;}}

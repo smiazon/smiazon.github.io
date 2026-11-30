@@ -1,0 +1,37 @@
+// ============================================================================
+//  The clock (2026-11-30): time passes on its own. A whole day goes by in DAY_SECONDS of play (24 minutes: an hour a minute). The sun
+//  rises in the east over the islands at six, stands in the south at half past twelve and sets in the west at seven; the night is the
+//  rest. From the sun's height come four weights that every look blends between: night, blue hour, golden hour and day (core.js
+//  applyTOD), and the lamps' switch (on at dusk, one by one, off after dawn). The hour is saved with the game (main.js saveNow) and
+//  Continue resumes it; a save from before the clock begins at nine in the evening, the game's old fixed hour.
+// ============================================================================
+import * as THREE from 'three';/* (not through core.js: core reads the weights from here) */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t);};
+
+export const DAY_SECONDS=24*60;/* one in-game day, in real seconds */
+export const START_HOUR=17,OLD_HOUR=21;/* a new game wakes in the late afternoon; old saves had the town at nine at night */
+const RISE=6,SET=19,EL_MAX=58,EL_MIN=-42;/* sunrise, sunset (hours), the sun's highest and the deepest night (degrees) */
+/* h: the hour (0-24), day: days gone by, rate: a dev speed-up, hold: a fixed hour (tests), dawn: called once each morning at sunrise */
+export const CLK={h:START_HOUR,day:0,rate:1,hold:null,dawn:[]};
+export const TOD={h:START_HOUR,el:0,n:0,b:0,g:0,d:1,dayK:1,lampK:0,winK:0,sun:new THREE.Vector3(0,1,0)};
+
+export function setClock(h,day){CLK.h=((+h%24)+24)%24;if(day!==undefined&&isFinite(day))CLK.day=Math.max(0,day|0);todFrom(CLK.h);}
+export function clockStep(dt){if(CLK.hold!==null){todFrom(CLK.hold);return;}const h0=CLK.h;CLK.h+=dt*24/DAY_SECONDS*CLK.rate;
+  if(CLK.h>=24){CLK.h-=24;CLK.day++;}if(h0<RISE&&CLK.h>=RISE)for(const f of CLK.dawn)try{f(CLK.day);}catch(e){console.warn('[clock] dawn',e);}
+  todFrom(CLK.h);}
+/* the sun at an hour: up from six to seven at night, a sine over the day and one under the night; east (+x) at dawn, south (+z) at noon, west at dusk */
+export function sunAt(h,out){const day=h>=RISE&&h<SET,u=day?(h-RISE)/(SET-RISE):(((h-SET)%24)+24)%24/(24-SET+RISE);
+  const el=day?EL_MAX*Math.sin(Math.PI*u):EL_MIN*Math.sin(Math.PI*u),az=day?Math.PI*u:Math.PI*(1+u);const e=el*Math.PI/180,c=Math.cos(e);
+  if(out)out.set(Math.cos(az)*c,Math.sin(e),Math.sin(az)*c);return el;}
+/* the four weights from the sun's height (degrees): day above ~8°, golden hour round the horizon, blue hour just after it's gone, night below −12° */
+export function todFrom(h){TOD.h=h;const el=sunAt(h,TOD.sun);TOD.el=el;
+  const d=smooth(5,16,el),g=smooth(-4,3,el)*(1-smooth(9,20,el)),b=smooth(-13,-6,el)*(1-smooth(-3,2,el)),n=1-smooth(-14,-8,el);
+  const s=d+g+b+n||1;TOD.d=d/s;TOD.g=g/s;TOD.b=b/s;TOD.n=n/s;
+  TOD.dayK=clamp(TOD.d+TOD.g*0.75+TOD.b*0.15,0,1);
+  TOD.lampK=1-smooth(-2,4,el);/* the street lamps: on as the sun touches the rim, off a little after it's up (each lamp its own moment: core.js) */
+  TOD.winK=1-smooth(0,9,el);/* the windows: rooms light up through the golden hour */
+  return TOD;}
+/* the day of the week (Mo=0): day 0 is the old fixed Friday */
+export const dow=()=>(4+CLK.day)%7;
+export const fmtClock=h=>{const m=Math.floor(((h%24)+24)%24*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+todFrom(CLK.h);

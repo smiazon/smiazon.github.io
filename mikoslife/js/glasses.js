@@ -270,6 +270,11 @@ export function wear(i, quiet) {
 /* the pair you're wearing, flipped to its next look (Seasons' four, Sunset's sunrise) */
 export function flipGlasses() { const i = G.worn, st = STYLES[i]; if (!st || !st.alts) return null; ALT[i] = ((ALT[i] || 0) + 1) % st.alts; try { localStorage.setItem('miko.glassalt.v2', JSON.stringify(ALT)); } catch (e) {}
   setStyle(i); dispatchEvent(new Event('miko-tune')); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); paint(); return nameOf(i) + ' · ' + altName(i); }
+/* the Seasons pair moves on by itself once a day, at dawn (main.js, daytime.js): winter, spring, summer, fall, round again; worn or not. Its
+   flip still lets the player pick. Gives the new look's line when it is on Miko's nose */
+export function advanceSeason() { const i = STYLES.findIndex(s => s.vibe === 'snow' && s.altSet && !s.off); if (i < 0) return null; ALT[i] = ((ALT[i] || 0) + 1) % STYLES[i].alts;
+  try { localStorage.setItem('miko.glassalt.v2', JSON.stringify(ALT)); } catch (e) {}
+  if (G.worn !== i) { paint(); return null; } setStyle(i); paint(); return nameOf(i) + ' · ' + altName(i); }
 /* open or close: no pointer release, no camera move (the owner: pressing I never moves the camera) */
 export function toggleSpecs(v) {
   G.open = v === undefined ? !G.open : v; el.classList.toggle('open', G.open);

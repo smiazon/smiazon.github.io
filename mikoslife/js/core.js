@@ -2467,7 +2467,7 @@ export class PSys{
 }
 // halos in a grid so only nearby ones are pushed
 export const HALOS=[];const HG=64,hgrid=new Map();export const FAR_HALOS=[];
-export function addHalo(x,y,z,size,color,a=0.3,flick=-1,blink=0,far=false){y+=ofs(x,z);const c=new THREE.Color(color);const h={x,y,z,size,r:c.r,g:c.g,b:c.b,a,flick,blink,ph:rand()*10};HALOS.push(h);
+export function addHalo(x,y,z,size,color,a=0.3,flick=-1,blink=0,far=false,ph){y+=ofs(x,z);const c=new THREE.Color(color);const h={x,y,z,size,r:c.r,g:c.g,b:c.b,a,flick,blink,ph:ph!==undefined?ph:rand()*10};/* (ph given: no die thrown, the town's other dice stay where they were) */HALOS.push(h);
   if(far){FAR_HALOS.push(h);return h;}const k=Math.floor(x/HG)*65536+Math.floor(z/HG);let arr=hgrid.get(k);if(!arr){arr=[];hgrid.set(k,arr);}arr.push(h);return h;}
 /* fx,fz (optional): the view's flat direction; cells outside the circle, or wholly behind the view, are skipped (a 1 km radius was ~2000 cells a frame) */
 export function forHalosNear(x,z,rad,fn,fx,fz){const r=Math.ceil(rad/HG),gx=Math.floor(x/HG),gz=Math.floor(z/HG),R2=(rad+HG)**2,dir=fx!==undefined;

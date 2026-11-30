@@ -141,7 +141,7 @@ function prep(r){r.seg=[];let L=0;for(let i=0;i<r.pts.length-1;i++){const [ax,az
 matPaint.flatShading=true;
 // a box with only its top and two long sides (bottom and end caps are never seen on curbs and ties): half the triangles
 const BOX3=(()=>{const g=new THREE.BoxGeometry(1,1,1).translate(0,0.5,0);g.setIndex(Array.from(g.index.array.slice(0,18)));return g;})();
-const propsFine=new Batch(),propsMid=new Batch(),props=new Batch({fine:propsFine,mid:propsMid,tally:1}),glow=new Batch({chunk:240}),paint=new Batch(),beams=new Batch({chunk:192}),signB=new Batch({uv:true}),holoB=new Batch({uv:true,chunk:192}),
+const propsFine=new Batch(),propsMid=new Batch(),props=new Batch({fine:propsFine,mid:propsMid,tally:1}),backB=new Batch({chunk:192})/* the lanes' backs: escapes, doors, pipes, bins; one tier, big chunks (a few draws for every lane in view) */,glow=new Batch({chunk:240}),paint=new Batch(),beams=new Batch({chunk:192}),signB=new Batch({uv:true}),holoB=new Batch({uv:true,chunk:192}),
   shopB=new Batch({uv:true,normal:true,chunk:192}),puddleB=new Batch({normal:true}),chalkB=new Batch({uv:true,normal:true}),
   farProps=new Batch({chunk:512}),farGlow=new Batch({chunk:512}),farSign=new Batch({uv:true,chunk:512}),/* drawn out to 5 km: big chunks, few draw calls */nameB=new Batch({uv:true}),bulbs=new Batch({chunk:192}),muralB=new Batch({uv:true,normal:true,chunk:192});/* (lights, beams and murals: cheap triangles, so big cells and few draws) */
 // inside the flat, the street dressing on the building's own façade around it is cut away (as its city-model walls are), so the
@@ -554,7 +554,7 @@ export async function buildWorld(progress){
   await breathe();dressSites();await breathe();clearTrackTrees();signTrees();cleanTrees();treeLights();/* the trees are final here: their light strings go into the batches built below */
   await breathe();{const gm=buildGroundMask(FACADES,terrainAt,OFS,bz=>bz.cat==='vacant'?0:(BIZ_SPAN[bz.cat]||5)/2+0.8);AUDIT.GF=gm;}/* street storeys dark but for the businesses (core.js GFU) */
   await breathe();facAll.build(FACM,{cull:2200});
-  await breathe();posterFlush();glassFlush();shopB.build(shopMat,{cull:320});await breathe();if(INTM){DSP.done=true;for(const p of DSP.pages)p.t.needsUpdate=true;intB.build(INTM,{cull:320});}ROOMOFF.clear();props.build(matPropsW,{cull:240});await breathe();propsMid.build(matPropsW,{cull:130,freeAll:true});await breathe();propsFine.build(matPropsW,{cull:90,freeAll:true});await breathe();/* (a 16 cm post is half a pixel at 130 m in this art style) */AUDIT.FINE=[props.nFine||0,props.nBig||0];AUDIT.FINE_T=performance.now();glow.build(matGlowW,{cull:500});signB.build(matSign,{cull:600});nameB.build(matNames,{cull:260});
+  await breathe();posterFlush();glassFlush();shopB.build(shopMat,{cull:320});await breathe();if(INTM){DSP.done=true;for(const p of DSP.pages)p.t.needsUpdate=true;intB.build(INTM,{cull:320});}ROOMOFF.clear();props.build(matPropsW,{cull:240});backB.build(matPropsW,{cull:170});await breathe();propsMid.build(matPropsW,{cull:130,freeAll:true});await breathe();propsFine.build(matPropsW,{cull:90,freeAll:true});await breathe();/* (a 16 cm post is half a pixel at 130 m in this art style) */AUDIT.FINE=[props.nFine||0,props.nBig||0];AUDIT.FINE_T=performance.now();glow.build(matGlowW,{cull:500});signB.build(matSign,{cull:600});nameB.build(matNames,{cull:260});
   await breathe();bulbs.build(matGlow,{cull:380});paint.build(matPaint,{cull:220});puddleB.build(matPuddle,{order:1,cull:160});beams.build(matBeam,{order:3,cull:300});holoB.build(matHolo,{order:4,cull:420});
   await breathe();chalkB.build(matChalk,{order:1,cull:180});muralB.build(MATMURAL,{cull:500});farProps.build(matProps,{cull:5000});farGlow.build(matGlow,{cull:5000});{const fm=matSign.clone();fm.uniforms=matSign.uniforms;fm.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>','').replace('(1.0-fogFactor)','1.0');};fm.customProgramCacheKey=()=>'farSignNoFog';farSign.build(fm,{cull:5000});}// distant landmark letters read through the haze
   await breathe();for(let i=0;i<wirePts.length;i+=3)wirePts[i+1]+=OFS(wirePts[i],wirePts[i+2]);
@@ -3762,7 +3762,8 @@ function sthLamp(x,z,ry){TERR.anchor=OFS(x,z);const iron=0x15171a,brass=0x8a6a2a
 function sthFlame(x,y,z,s=1){props.add(CYLB,mat(x,y,z,0,0,0,0.05*s,0.12*s,0.05*s),0x6a5a3a);props.add(CYLB,mat(x,y+0.12*s,z,0,0,0,0.02*s,0.03*s,0.02*s),0x2a2420);
   glow.add(SPH0,mat(x,y+0.17*s,z,0,0,0,0.03*s,0.025*s,0.03*s),0x4a6aff,2.2);glow.add(SPH0,mat(x,y+0.26*s,z,0,0,0,0.06*s,0.14*s,0.06*s),0xff8a20,2.6);
   glow.add(SPH0,mat(x,y+0.25*s,z,0,0,0,0.038*s,0.1*s,0.038*s),0xffd060,3.4);glow.add(SPH0,mat(x,y+0.23*s,z,0,0,0,0.02*s,0.05*s,0.02*s),0xfffaf0,4.5);}
-const WLANT=new Map();/* every wall lantern on a facade: two never hang within a metre of each other */
+const WLANT=new Map();/* a lantern a back wall would have hung (dressVic's back on a lane): marked and its two dice thrown, nothing drawn */
+function wlGhost(x,z,nx,nz){if(onProjWall(x,z,nx,nz))return;const kx=Math.round(x),kz=Math.round(z);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of WLANT.get((kx+i)*65536+kz+j)||[])if(hyp(q[0]-x,q[1]-z)<1.0&&q[2]*nx+q[3]*nz>0.8)return;const k=kx*65536+kz;let a=WLANT.get(k);if(!a)WLANT.set(k,a=[]);a.push([x,z,nx,nz]);rand();rand();}/* every wall lantern on a facade: two never hang within a metre of each other */
 function sthWallLantern(x,z,nx,nz,y,ornate){if(onProjWall(x,z,nx,nz))return;{const kx=Math.round(x),kz=Math.round(z);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of WLANT.get((kx+i)*65536+kz+j)||[])if(hyp(q[0]-x,q[1]-z)<1.0&&q[2]*nx+q[3]*nz>0.8)return;const k=kx*65536+kz;let a=WLANT.get(k);if(!a)WLANT.set(k,a=[]);a.push([x,z,nx,nz]);}const ry=Math.atan2(nx,nz);TERR.anchor=OFS(x+nx,z+nz);const iron=0x15171a;
   props.add(BOXB,mat(x+nx*0.05,y-0.05,z+nz*0.05,0,ry,0,0.18,0.3,0.05),iron);props.add(BOXB,mat(x+nx*0.28,y+0.18,z+nz*0.28,0,ry,0,0.03,0.03,0.5),iron);
   if(ornate){for(let k=0;k<5;k++){const a=k/4*PI;props.add(BOXB,mat(x+nx*(0.12+Math.sin(a)*0.13),y+0.02+Math.cos(a)*0.13,z+nz*(0.12+Math.sin(a)*0.13),a,ry,0,0.02,0.07,0.02),iron);}}// scrolled bracket
@@ -4633,7 +4634,115 @@ function streetBay(P,ry,u0,u1,kind,o){const KY=o.KY||1,bw=u1-u0,uc=(u0+u1)/2,FR=
     at(uc,0.09,gh,gw+0.42,0.24,0.16,ST);for(const q of [-1,1])at(uc+q*(gw/2+0.12),0.07,0,0.22,gh,0.12,ST);return;}
 }
 // ---- Victorian commercial (the Sainte-Hélène look), now with more materials and rooflines so neighbours differ
+// ---- the backs of buildings on the back lanes (Rue de la Capitale, Impasse Evans, Ruelle des Fortifications…): a dressVic wall that
+// faces a service lane with no business on it is drawn as a back: common brick or rubble, small plain windows (some bricked up, some
+// barred, an air conditioner here and there), steel back doors under a caged lamp, a loading door on a wide one, black iron fire
+// escapes on about every second tall wall (landings at the sills, zig-zag flights, the drop ladder held up off the ground), drainpipes,
+// meters, vents, a kitchen's exhaust duct, wires strung across the lane, and bins, carts, pallets, crates and bikes along the foot.
+// Only hashes here (no rand): the street fronts built after a back keep their own dice.
+const BKH=v=>{const s=Math.sin(v*12.9898+4.1414)*43758.5453;return s-Math.floor(s);};
+const BACKR=r=>!!r&&!r.bridge&&!/^(Rue du Quai|Avenue|Chemin)/.test(r.n||'')&&((r.k==='service'&&(r.w||3.2)<=4)||/^(Ruelle|Impasse|Allée)/.test(r.n||''));
+const BACKAUD={walls:0,esc:0,doors:0,clutter:0,wires:0,lanes:new Set()};AUDIT.BACK=BACKAUD;
+function streetNear(x,z,m=1.5){const s=nearestSeg(x,z,r=>r.veh&&!BACKR(r)&&!r.bridge);if(!s)return false;const u=clamp((x-s.ax)*s.tx+(z-s.az)*s.tz,0,s.l);return hyp(x-s.ax-s.tx*u,z-s.az-s.tz*u)<(s.r.w||6)/2+m;}
+function backWall(ax,az,tx,tz,nx,nz,L){if(L<3||!pip(OLDTOWN,ax+tx*L/2,az+tz*L/2))return null;let hit=0,lane=null;
+  for(const f of [0.2,0.5,0.8]){const px=ax+tx*L*f+nx*1.4,pz=az+tz*L*f+nz*1.4;const g=nearestSeg(px,pz,BACKR);if(!g)continue;const u=(px-g.ax)*g.tx+(pz-g.az)*g.tz;if(u<-1||u>g.l+1)continue;
+    const d=Math.abs((px-g.ax)*g.tz-(pz-g.az)*g.tx);if(d>(g.r.w||3.2)/2+2.8||Math.abs(g.tx*nx+g.tz*nz)>0.5)continue;if(streetNear(px,pz,Math.max(1.5,d)))continue;hit++;lane=g.r;}/* (a wall at a lane's mouth, nearer the street than the lane, keeps its front) */
+  if(hit<2)return null;const P=(u,o)=>[ax+tx*u+nx*o,az+tz*u+nz*o];if(bizSplit(P,0,L,nx,nz).some(p=>p.q))return null;/* a business on the lane keeps its shopfront */
+  let clear=14;for(const f of [0.25,0.5,0.75]){const [px,pz]=P(L*f,0.3);const h=wallRay(px,pz,nx,nz,14);clear=Math.min(clear,h?h.t+0.3:14);}
+  const s0=BKH(ax*0.37+az*0.11);BACKAUD.walls++;if(lane.n)BACKAUD.lanes.add(lane.n);
+  return {s0,lane,clear,bay:[],win:[],esc:null,doorB:new Set(),plan:false,P};}
+/* the back's material: a brick or rubble front keeps its own (its photo tint too), dressed stone and concrete fronts get a common back */
+function backMat(o,seed){if(/^(brick|rub)/.test(o.matK||''))return [o.matK,o.tint];const k=['rubC','brick','brickD','brickP','rubC','brickO'][Math.floor(BKH(seed*3.7)*6)];const v=0.9+BKH(seed*5.9)*0.16;return [k,[v,v*0.98,v*0.95]];}
+/* where its doors, loading door and fire escape go (once, before the first bay is drawn) */
+function backPlan(BK,{bays,bw,floors,FH,L,ry,nx,nz,tx,tz}){BK.plan=true;const s=BK.s0,P=BK.P;
+  if(L>=4){const d1=Math.floor(BKH(s*7.7+1)*bays);BK.doorB.add(d1);if(bays>=5)BK.doorB.add((d1+2+Math.floor(BKH(s*3.1)*(bays-3)))%bays);}
+  const dU=[...BK.doorB].map(b=>(b+0.5)*bw);
+  const tall=floors>=2&&4.6+floors*FH>=9.4;if(tall&&BK.clear>=2.5&&L>=4.2&&BKH(s*5.3+0.7)<(QUAL.low?0.2:0.52)){const two=bays>=2,wE=two?Math.min(2*bw-0.3,4.2):Math.min(bw-0.3,3.0);
+    if(wE>=2.2){const dep=clamp(BK.clear-1.5,0.75,1.1);const n=two?bays-1:1,k0=Math.floor(BKH(s*11.3)*n);
+      for(let i=0;i<n&&!BK.esc;i++){const bA=(k0+i)%n,cu=two?(bA+1)*bw:bw/2;if(cu-wE/2<0.3||cu+wE/2>L-0.3)continue;
+        {const [px,pz]=P(cu,dep*0.6);let bad=false;for(const sg of [-1,1]){const h=wallRay(px,pz,tx*sg,tz*sg,wE/2+0.3);if(h&&h.t<wE/2+0.15)bad=true;}if(bad)continue;}/* a neighbour's wall or a lane corner standing out beside it */
+        if([-1,1].some(sg=>{const [qx,qz]=P(cu+sg*wE/2,dep);return streetNear(qx,qz,2)||!pip(OLDTOWN,qx,qz);}))continue;/* never out over a street front */
+        for(const ls of BKH(s*2.3)<0.5?[-1,1]:[1,-1]){const lu=cu+ls*(wE/2-0.3);if(dU.some(u=>Math.abs(u-lu)<1.1))continue;BK.esc={cu,wE,dep,ls,bays:two?[bA,bA+1]:[0]};break;}}}}/* the drop ladder never over a door */
+  if(L>=10&&bw>=2.5&&BKH(s*9.1)<0.3){for(let b=0;b<bays;b++){const u=(b+0.5)*bw;if(BK.doorB.has(b)||(BK.esc&&Math.abs(u-(BK.esc.cu+BK.esc.ls*(BK.esc.wE/2-0.3)))<1.6))continue;if(BKH(s*4.4+b)<0.5){BK.garage=b;break;}}}}
+/* the street storey of one back bay: a steel back door under a caged lamp, a roll-up loading door, or a small barred window */
+function backBay(P,ry,u0,u1,b,BK,o){const uc=(u0+u1)/2,bw=u1-u0,h=BKH(uc*3.1+BK.s0*17),KY=o.KY||1;const at=(u,of,y,w,hh,d,col)=>{const [x,z]=P(u,of);backB.add(BOXB,mat(x,y*KY,z,0,ry,0,w,hh*KY,d),col);};const g=TERR.anchor;
+  const brick=/^brick/.test(o.matK);const LINT=brick?0x4e3a30:0x6a665e;
+  if(BK.doorB.has(b)){const dw=Math.min(1.0,bw-0.5),dh=2.15,DC=[0x5a5e62,0x2a3a30,0x5a2420,0x1a1c20,0x6a6e70,0x3a4450][Math.floor(h*6)];BACKAUD.doors++;
+    at(uc,0.02,0,dw+0.2,dh+0.1,0.04,0x24221e);at(uc,0.05,0.02,dw,dh-0.02,0.05,DC);at(uc,0.085,0.04,dw-0.06,0.24,0.012,0x3a3c3e);/* the steel door, its kick plate */
+    at(uc,0.1,1.02,dw-0.22,0.05,0.05,0x9a9ca0);at(uc+dw/2-0.12,0.1,0.95,0.05,0.16,0.06,0x2a2a2c);at(uc,0.06,dh+0.08,dw+0.4,0.14,0.1,0x3a3c40);/* the push bar, the lock, a steel lintel */
+    {const [x,z]=P(uc,0.3);TERR.anchor=OFS(x,z);}at(uc,0.24,0,dw+0.5,0.16,0.44,0x6a675f);TERR.anchor=g;/* a concrete step */
+    /* the caged lamp over it: lit at night, a warm pool on the lane */const ly=dh+0.48;at(uc,0.04,ly-0.1,0.16,0.26,0.06,0x1a1a1c);at(uc,0.14,ly-0.06,0.2,0.16,0.18,0x1a1a1c);
+    for(const q of [-0.07,0,0.07])at(uc+q,0.22,ly-0.13,0.012,0.08,0.012,0x1a1a1c);const [lx,lz]=P(uc,0.16);glow.add(SPH0,mat(lx,ly-0.08,lz,0,0,0,0.07,0.05,0.07),0xffcf8a,2.4);
+    addHalo(lx,ly-0.1,lz,1.0,'#ffcf8a',0.34,-1,0,false,h*10);addHalo(lx,ly-0.1,lz,3.6,'#ffb868',0.11,-1,0,false,h*7);{const [px,pz]=P(uc,1.0);TERR.anchor=OFS(px,pz);lampPool(px,pz,3.8,0xffc27a,2.2);TERR.anchor=g;}{const [ax2,az2]=P(uc,0.6);addLight(ax2,ly-0.3,az2,0xffbe78,8,9);}
+    BK.doors=(BK.doors||[]).concat([uc]);return;}
+  if(BK.garage===b){const gw=Math.min(bw-0.5,2.9),gh=2.9;at(uc,0.015,0,gw+0.1,gh+0.04,0.03,0x15120e);at(uc,0.05,0.02,gw,gh-0.04,0.05,0x6a6e72);for(let y=0.3;y<gh-0.1;y+=0.22)at(uc,0.08,y,gw-0.04,0.03,0.02,0x4a4e52);
+    at(uc,0.16,gh,gw+0.2,0.34,0.3,0x5a5e62);for(const q of [-1,1])at(uc+q*(gw/2+0.06),0.06,0,0.1,gh,0.1,0x3a3c40);/* a roll-up loading door, its coil box and guides */
+    {const [x,z]=P(uc,0.6);TERR.anchor=OFS(x,z);}for(const q of [-1,1])at(uc+q*(gw/2+0.3),0.25,0,0.24,0.9,0.24,0xc8a020);TERR.anchor=g;/* yellow bollards */return;}
+  if(h<0.28){at(uc,0.06,3.0,0.42,0.32,0.12,0x8a8e90);for(let k=0;k<3;k++)at(uc,0.13,3.06+k*0.09,0.36,0.03,0.03,0x5a5e60);return;}/* blank, but for a vent */
+  const ww=Math.min(0.9,bw*0.34),wh=1.05,wy=1.55;at(uc,0.03,wy,ww+0.06,wh+0.06,0.05,0x2a2622);{const [x,z]=P(uc,0.07);interior(x,wy+0.04,z,ry,ww-0.08,wh-0.08,h<0.6?'blinds':'curtains',0.7);}
+  at(uc,0.1,wy-0.12,ww+0.16,0.1,0.14,0x6a665e);at(uc,0.06,wy+wh+0.04,ww+0.3,0.16,0.08,LINT);for(let x=uc-ww/2+0.08;x<uc+ww/2-0.04;x+=0.13)at(x,0.15,wy,0.02,wh,0.02,0x141416);at(uc,0.15,wy+wh-0.06,ww,0.03,0.03,0x141416);at(uc,0.15,wy+0.06,ww,0.03,0.03,0x141416);}
+/* one upper back window (called from dressVic's storey loop, which keeps its own dice) */
+function backWindow(P,ry,BK,b,f,uc,y,bw,FH,SASH,on,cc,o){const h=BKH(uc*7.31+f*3.17+BK.s0*11.7),esc=!!(BK.esc&&BK.esc.bays.includes(b));const at=(u,of,yy,w,hh,d,col)=>{const [x,z]=P(u,of);backB.add(BOXB,mat(x,yy,z,0,ry,0,w,hh,d),col);};
+  const ww=Math.min(0.95,bw*0.36)*(esc?1:0.85+0.3*BKH(h*5.1)),wh=Math.min(1.7,FH*0.5)*(esc?1:0.8+0.3*BKH(h*9.3));const u=uc+(esc?0:(BKH(h*3.7)-0.5)*Math.max(0,Math.min(0.5,bw-ww-0.6))),yy=y+0.1+(esc?0:(BKH(h*7.9)-0.5)*0.24);
+  const brick=/^brick/.test(o.matK);const LINT=brick?0x4e3a30:0x6a665e,SILL=0x6a665e;
+  at(u,0.1,yy-0.12,ww+0.16,0.1,0.14,SILL);at(u,0.06,yy+wh+0.02,ww+0.3,0.16,0.08,LINT);
+  if(!esc&&h<0.13){at(u,0.025,yy,ww+0.04,wh,0.04,brick?0x5a2e24:0x77736a);return;}/* bricked up */
+  at(u,0.03,yy,ww+0.06,wh+0.06,0.05,SASH);{const [x,z]=P(u,0.07);interior(x,yy+0.04,z,ry,ww-0.08,wh-0.08,on?'apt':['curtains','blinds','glass','curtains'][Math.floor(((uc*5.3+f*2.1+o.seed*7)%1+1)%1*4)],on?0.95:0.82);}
+  at(u,0.1,yy+wh/2-0.02,ww-0.08,0.04,0.03,SASH);if(cc)for(const [q,c] of [[-1,cc[0]],[1,cc[1]]])at(u+q*(ww/2-0.12),0.095,yy+0.08,0.2,wh-0.2,0.02,c);
+  BK.win.push([b,f,u,yy,ww,wh]);
+  if(!esc&&f===0&&BKH(h*13.1)<0.35){for(let x=u-ww/2+0.08;x<u+ww/2-0.04;x+=0.14)at(x,0.14,yy,0.02,wh,0.02,0x161618);at(u,0.14,yy+wh-0.05,ww,0.03,0.03,0x161618);}/* bars on the first storey up */
+  else if(!esc&&!QUAL.low&&BKH(h*17.3)<0.16){at(u,0.27,yy-0.02,0.6,0.42,0.5,0xa4a8a4);at(u,0.525,yy+0.04,0.5,0.3,0.01,0x5a5e60);at(u,0.3,yy-0.24,0.62,0.2,0.04,0x3a3c3e);}}/* a window air conditioner on its bracket */
+/* the iron fire escape: a landing at every storey's sills, the flights zig-zagging between them, the drop ladder held up at the bottom */
+const FEI=0x141416;
+function backEscape(P,ry,ts,E,gD,floors,FH,top){const {cu,wE,dep,ls}=E;TERR.anchor=gD;const at=(u,of,y,w,h,d,col=FEI)=>{const [x,z]=P(u,of);backB.add(BOXB,mat(x,y,z,0,ry,0,w,h,d),col);};
+  const bar=(u0,y0,u1,y1,of,th,tw)=>{const du=u1-u0,dy=y1-y0,l=hyp(du,dy);const [x,z]=P((u0+u1)/2,of);backB.add(BOX,mat(x,(y0+y1)/2,z,0,ry,Math.atan2(dy,ts*du),l,th,tw),FEI);};
+  const Y=[];for(let f=0;f<floors;f++)Y.push(4.6+f*FH+0.62-0.04);const n=Y.length;
+  for(let i=0;i<n;i++){const y=Y[i];at(cu,dep/2+0.04,y-0.05,wE,0.05,dep);/* the grating */
+    for(const q of [0.5,0.95])at(cu,dep+0.02,y+q,wE+0.04,0.035,0.035);for(const s of [-1,1]){at(cu+s*wE/2,dep/2+0.04,y+0.95,0.035,0.035,dep);at(cu+s*wE/2,dep+0.02,y-0.05,0.04,1.02,0.04);at(cu+s*wE/2,0.08,y-0.05,0.04,1.02,0.04);}
+    for(let u=cu-wE/2+0.3;u<cu+wE/2-0.15;u+=0.3)at(u,dep+0.02,y,0.016,0.95,0.016);/* balusters */
+    for(const s of [-1,1]){const uu=cu+s*(wE/2-0.15);at(uu,0.03,y-0.32,0.14,0.34,0.05);const [x,z]=P(uu,dep*0.5);const l=hyp(dep,0.75);backB.add(BOX,mat(x,y-0.42,z,-Math.atan2(0.75,dep),ry,0,0.04,0.04,l),FEI);}/* bolted plates and braces under */
+    if(i+1<n){const s=(i%2?1:-1)*ls,ua=cu-s*(wE/2-0.4),ub=cu+s*(wE/2-0.4),oF=dep-0.36,y1=Y[i+1];for(const e of [-0.27,0.27])bar(ua,y,ub,y1,oF+e,0.14,0.03);
+      const nt=Math.max(6,Math.round((y1-y)/0.22));for(let k=1;k<nt;k++){const t=k/nt;at(lerp(ua,ub,t),oF,lerp(y,y1,t)-0.03,0.2,0.03,0.54);}bar(ua,y+0.85,ub,y1+0.85,oF+0.29,0.035,0.035);}}/* the flight up to the next landing, its treads and handrail */
+  {const lu=cu+ls*(wE/2-0.3),oL=dep-0.22,yb=2.5;for(const e of [-0.22,0.22])at(lu+e,oL,yb,0.035,Y[0]-yb+0.95,0.035);for(let y=yb+0.15;y<Y[0];y+=0.3)at(lu,oL,y,0.44,0.025,0.025);at(lu,oL,yb-0.06,0.5,0.06,0.06);}/* the drop ladder, up off the lane */
+  {const yt=Y[n-1],ru=cu-ls*(wE/2-0.35);if(top-yt>1.2)for(const e of [-0.2,0.2])at(ru+e,0.24,yt+0.95,0.03,top-yt-0.35,0.03);if(top-yt>1.2)for(let y=yt+1.25;y<top+0.5;y+=0.3)at(ru,0.24,y,0.4,0.025,0.025);}/* and up to the roof */
+  for(const y of Y){const [x,z]=P(cu,dep/2+0.04);addObb(x,z,wE/2,dep/2,ry,y+1.0,y-0.08);}TERR.anchor=null;BACKAUD.esc++;{const [x,z]=P(cu,dep);(BACKAUD.at||(BACKAUD.at=[])).push([+x.toFixed(1),+z.toFixed(1),Y.length]);}}
+/* everything else on a back wall and at its foot, once the bays are built */
+let PUDG=null;
+function backDress(BK,P,ry,ts,{floors,FH,L,bw,bays,nx,nz,tx,tz,matK,seed}){const s=BK.s0,low=QUAL.low;const at=(u,of,y,w,h,d,col)=>{const [x,z]=P(u,of);backB.add(BOXB,mat(x,y,z,0,ry,0,w,h,d),col);};
+  const gAt=u=>{const [x,z]=P(clamp(u,0,L),0.4);return OFS(x,z);},bayOf=u=>BK.bay[clamp(Math.floor(u/bw),0,bays-1)]||{gD:gAt(u),top:8};const doors=BK.doors||[];const E=BK.esc;
+  const free=(u,r)=>u>0.7&&u<L-0.7&&!doors.some(d=>Math.abs(d-u)<r+0.75)&&!(BK.garage!==undefined&&Math.abs((BK.garage+0.5)*bw-u)<1.8+r);
+  if(E){let gD=-1e9,top=1e9;for(const b of E.bays){const q=BK.bay[b];if(q){gD=Math.max(gD,q.gD);top=Math.min(top,q.top);}}if(gD>-1e8)backEscape(P,ry,ts,E,gD,floors,FH,top);}
+  const inEsc=u=>E&&Math.abs(u-E.cu)<E.wE/2+0.25;
+  /* a drainpipe at a bay joint, the meters and their conduit by a door, a vent, a kitchen's exhaust duct up to the roof, a render patch */
+  {let pu=-1;for(let k=0;k<bays+1;k++){const u=k===0?0.25:k===bays?L-0.25:((k+Math.floor(BKH(s*6.1)*bays))%bays)*bw;if(u>0.2&&u<L-0.2&&!inEsc(u)&&!doors.some(d=>Math.abs(d-u)<0.8)){pu=u;break;}}
+    if(pu>=0){const q=bayOf(pu),[x,z]=P(pu,0.13);TERR.anchor=OFS(x,z);const h=q.gD+q.top-0.25-TERR.anchor;backB.add(CYLB,mat(x,0,z,0,0,0,0.06,h,0.06),0x45474b);at(pu,0.16,0,0.16,0.28,0.2,0x45474b);for(let y=1.8;y<h;y+=2.2)at(pu,0.07,y,0.16,0.04,0.12,0x2a2c30);BK.pipe=pu;TERR.anchor=null;}}
+  if(!low){const du=doors.length?doors[0]+(BKH(s*8.3)<0.5?1:-1)*1.05:L*BKH(s*8.8);if(du>0.5&&du<L-0.5){const [x,z]=P(du,0.3);TERR.anchor=OFS(x,z);const nm=1+Math.floor(BKH(s*9.9)*3);for(let k=0;k<nm;k++){const u=du+(k-(nm-1)/2)*0.34;at(u,0.1,1.2,0.28,0.42,0.18,0x7a7e82);at(u,0.2,1.38,0.14,0.14,0.012,0xd8dcd0);}
+      at(du,0.06,1.62,0.05,2.4+BKH(s*1.3)*1.6,0.05,0x6a6e72);TERR.anchor=null;}
+    const vu=L*(0.2+0.6*BKH(s*12.7));if(!inEsc(vu)){const [x,z]=P(vu,0.3);TERR.anchor=OFS(x,z);at(vu,0.07,3.25,0.4,0.32,0.14,0x8a8e90);for(let k=0;k<3;k++)at(vu,0.15,3.3+k*0.09,0.34,0.03,0.03,0x5a5e60);TERR.anchor=null;}
+    /* a restaurant or bar behind: its kitchen exhaust, a fan box and a duct up the wall */
+    let resto=false;{const [qx,qz]=P(L/2,-9);const gx=Math.floor(qx/30),gz=Math.floor(qz/30);for(let i=gx-1;i<=gx+1&&!resto;i++)for(let j=gz-1;j<=gz+1&&!resto;j++)for(const F of FACGRID.get(i*65536+j)||[])if(F.biz&&F.biz.some(z=>z.cat==='resto'||z.cat==='bar'||z.cat==='cafe')&&hyp(F.mx-qx,F.mz-qz)<16){resto=true;break;}}
+    if(resto){let eu=-1;for(const f of [0.3,0.7,0.5,0.15,0.85]){const u=L*f;if(!inEsc(u)&&free(u,0.4)&&Math.abs(u-(BK.pipe??-9))>0.7){eu=u;break;}}if(eu>0){const q=bayOf(eu),[x,z]=P(eu,0.3);TERR.anchor=q.gD;at(eu,0.33,2.55,0.8,0.72,0.62,0x7c8084);at(eu,0.645,2.65,0.62,0.52,0.01,0x2a2c2e);at(eu,0.25,3.27,0.42,q.top-3.27+0.7,0.42,0x84888c);
+      TERR.anchor=null;{const [px,pz]=P(eu,0.02);TERR.anchor=q.gD;backB.add(BOXB,mat(px,1.6,pz,0,ry,0,1.2,1.0,0.01),0x4a4038);TERR.anchor=null;}BACKAUD.resto=(BACKAUD.resto||0)+1;}}/* (and the grease stain under it) */
+    if(BKH(s*14.1)<0.6){const pu=L*(0.15+0.7*BKH(s*15.3)),pw=1.2+BKH(s*16.1)*1.6;if(pu-pw/2>0.2&&pu+pw/2<L-0.2){const [x,z]=P(pu,0.3);TERR.anchor=OFS(x,z);at(pu,0.012,0.3+BKH(s*17.7)*1.4,pw,0.8+BKH(s*18.3)*1.2,0.02,/^brick/.test(matK)?0x9a948a:0xa49e92);TERR.anchor=null;}}}/* a patch of cement render */
+  /* a wire or two strung across the lane to the building opposite */
+  if(!low&&ts>0&&BKH(s*19.1)<0.6){const u=L*(0.25+0.5*BKH(s*20.3)),q=bayOf(u);const [x0,z0]=P(u,0.06);const h=wallRay(x0+nx*0.25,z0+nz*0.25,nx,nz,12);if(h&&h.t>1.8&&h.t<11){const yc=clamp(q.top-1.4,5.2,8.5);const ya=q.gD+yc;const x1=h.x+h.nx*0.05,z1=h.z+h.nz*0.05;
+      catenary(x0,ya-OFS(x0,z0),z0,x1,ya+(BKH(s*21.7)-0.5)*1.2-OFS(x1,z1),z1,0.35+h.t*0.04,8);if(BKH(s*22.9)<0.5)catenary(x0,ya-0.5-OFS(x0,z0),z0,x1,ya-0.3-OFS(x1,z1),z1,0.5+h.t*0.05,8);TERR.anchor=q.gD;at(u,0.05,yc-0.06,0.08,0.12,0.1,0x2a2c30);TERR.anchor=null;BACKAUD.wires++;}}
+  /* at the foot of the wall: bins and carts, a dumpster, pallets, crates, a bike locked to the pipe; never at a door, never more than the lane can spare */
+  if(low)return;const maxD=Math.min(1.15,(BK.clear-1.4)/2);if(maxD<0.42)return;const ryT=Math.atan2(tx,tz);
+  const put=(u,d,w,hh,fn)=>{const [x,z]=P(u,0.08+d/2);if(streetNear(x,z,1.2))return false;TERR.anchor=OFS(x,z);fn(x,z);addObb(x,z,w/2,d/2,ry,hh,-1);TERR.anchor=null;BACKAUD.clutter++;return true;};
+  const taken=[];const ok=(u,w)=>free(u,w/2)&&!taken.some(([a,b])=>u+w/2>a-0.25&&u-w/2<b+0.25);
+  const nIt=Math.min(4,1+Math.floor(L/6*BKH(s*23.3)+L/12));let dump=L>=8&&maxD>=1.1&&BKH(s*24.7)<0.35;
+  for(let k=0;k<nIt*3&&taken.length<nIt;k++){const u=0.9+(L-1.8)*BKH(s*31.1+k*7.3),r=BKH(s*33.7+k*5.1);
+    if(dump){dump=false;const w=1.9;if(!ok(u,w))continue;if(put(u,1.1,w,1.25,()=>{at(u,0.63,0.18,1.8,0.95,1.1,[0x2a4a34,0x24364a,0x4a3a1e][Math.floor(r*3)]);at(u,0.65,1.13,1.86,0.06,1.16,0x1a1c1e);for(const q of [-0.8,0.8])at(u+q,0.63,0,0.14,0.18,0.9,0x1a1a1a);at(u,1.2,0.75,1.5,0.06,0.06,0x2a2c2e);}))taken.push([u-w/2,u+w/2]);continue;}
+    if(r<0.34){const n=1+(r<0.17?1:0),w=n*0.66;if(!ok(u,w)||maxD<0.72)continue;const C=[0x1f5fa8,0x2f6a3a,0x1a1a1c,0x5a5e62];if(put(u,0.72,w,1.1,()=>{for(let i=0;i<n;i++){const uu=u+(i-(n-1)/2)*0.66,c=C[Math.floor(BKH(s+u*3.1+i)*4)];at(uu,0.44,0.08,0.58,0.92,0.68,c);at(uu,0.46,1.0,0.62,0.07,0.74,c);at(uu,0.8,0,0.5,0.12,0.06,0x1a1a1a);}}))taken.push([u-w/2,u+w/2]);}/* wheeled carts (blue recycling, green compost, black) */
+    else if(r<0.5){const w=0.9;if(!ok(u,w))continue;if(put(u,0.45,w,0.6,()=>{for(let i=0;i<3;i++)at(u+(i-1)*0.3,0.3,0,0.26,0.32,0.36,i===1?0x2f6a3a:0x1f5fa8);}))taken.push([u-w/2,u+w/2]);}/* the little blue bins */
+    else if(r<0.66){const w=1.3;if(!ok(u,w)||maxD<0.5)continue;if(put(u,0.42,w,1.0,(x,z)=>{for(let i=0;i<2;i++){const [px,pz]=P(u+(i-0.5)*0.1,0.32+i*0.06);backB.add(BOXB,mat(px,0,pz,-0.2,ry,0,1.2,1.0,0.12),i?0x9a7a52:0x8a6c48);}}))taken.push([u-w/2,u+w/2]);}/* pallets leaned on the wall */
+    else if(r<0.82){const w=0.6;if(!ok(u,w)||maxD<0.45)continue;const n=1+Math.floor(BKH(u*5.7)*3);if(put(u,0.42,w,n*0.3,(x,z)=>{for(let i=0;i<n;i++)crate(x,i*0.3,z,ry+(BKH(u+i)-0.5)*0.2,[0x6a4a2a,0x3a6a3a,0xc89a2a][Math.floor(BKH(u*2.3+i)*3)]);}))taken.push([u-w/2,u+w/2]);}
+    else{const bu=BK.pipe!==undefined&&ok(BK.pipe+0.6,1.4)?BK.pipe+0.6:u,w=1.5;if(!ok(bu,w)||maxD<0.5)continue;const [x,z]=P(bu,0.42);if(streetNear(x,z,1.2))continue;TERR.anchor=OFS(x,z);place('bicycle',x,0,z,ryT+(BKH(bu)-0.5)*0.2,1);addObb(x,z,0.75,0.22,ry,0.9,-1);TERR.anchor=null;taken.push([bu-w/2,bu+w/2]);BACKAUD.clutter++;}}/* a bike locked to the drainpipe */
+  if(BKH(s*41.3)<0.5){if(!PUDG){PUDG=new THREE.CircleGeometry(1,10);const pa=PUDG.attributes.position;for(let i=1;i<pa.count;i++){const f=0.75+0.45*BKH(i*1.7);pa.setXY(i,pa.getX(i)*f,pa.getY(i)*f);}}
+    const u=L*(0.2+0.6*BKH(s*42.7)),[x,z]=P(u,Math.min(BK.clear/2,1.6));TERR.anchor=OFS(x,z);puddleB.add(PUDG,mat(x,0.012,z,-PI/2,BKH(s*43.1)*6,0,0.5+BKH(s*44.3)*0.8,0.35+BKH(s*45.9)*0.5,1));TERR.anchor=null;}}/* a puddle stain in the lane */
 function dressVic(ax,az,tx,tz,nx,nz,L,H0,seed,W,stat,o={}){const ry=Math.atan2(nx,nz);const ts=Math.sign(tx*nz-tz*nx)||1;const bays=Math.max(o.bayW?1:2,Math.round(L/(o.bayW||3.1))),bw=L/bays;
+  const o0=o;const BK=o.hotel||o.back===false?null:backWall(ax,az,tx,tz,nx,nz,L);if(BK){const [mk,tn]=backMat(o,seed);o={...o,matK:mk,tint:tn,plain:true,shutters:false,balconies:false,arched:false,cornice:'simple'};}/* a back on a service lane (above) */
   const matK=o.matK||['rock','ashl','brick','brickD','ashg','brickO','brickY'][Math.floor(seed*7)];const wall=W[matK],tint=o.tint||tintOf(seed);const uOff=seed*7,vOff=seed*3;
   const STONE={rock:0x8e8a82,ashl:0xc8bfae,brick:0xc8bfae,brickD:0xb8b0a0,ashg:0xb4b6b8,brickY:0xb8ac98,brickO:0xc8bfae,brickP:0xd8d2c4,conc:0xa8a6a2}[matK]??0xc8bfae,TRIM={rock:0x77736c,ashl:0xb0a898,brick:0xd8cfbc,brickD:0xc8bea8,ashg:0x9a9ca0,brickY:0xe0d8c8,brickO:0xd8cfbc,brickP:0xf0ebe0,conc:0xb8b6b0}[matK]??0xd8cfbc;
   const IRON=pick([0x1c2c24,0x16181b,0x2a1a16,0x1a2236]),SASH=o.sash||pick([0xe2dccd,0x2a3a2c,0x5a2a22,0xe2dccd,0x1e2430]);const SHOPC=pick([0x1e3a2a,0x5a1e1e,0x16181c,0x1e2a3a,0x3a2a1c,0x2a3a3a,0x4a3a2a]),DOORC=pick([0x3a2414,0x1e2a1e,0x4a1a14,0x1a2030,0x2a2a2a,0x6a1a22,0x1a3a5a,0x2a4a2a,0x8a6a2a,0x101010,0x5a3a20,0x1e4a4a]);const H=Math.min(H0,o.floors?120:o.big?36:26);const FH=o.floors>1?clamp((H-5.5)/(o.floors-1),2.9,4.3):3.7;const fit=Math.floor((H-5.5)/FH+0.05);let floors=Math.min(o.floors?34:o.big?8:5,fit,o.floors?Math.max(1,o.floors-1):99);if(floors<1){if(H<2.3||!o.allowLow)return false;floors=0;}const CT0=floors===0?Math.max(4.6,H-0.9):null;const KY=floors===0&&H<5.2?(H-0.05)/5.3:1;/* a low one-storey building: its street level squeezed to fit *//* a one-storey building: just its street level and a cornice */const WIN=o.win||'rect';
@@ -4649,7 +4758,7 @@ function dressVic(ax,az,tx,tz,nx,nz,L,H0,seed,W,stat,o={}){const ry=Math.atan2(n
   // each building its own hand: how its windows are headed, glazed and sat, a taller first storey above the shops, belt courses, quoins
   const vs=o.vseed!==undefined?o.vseed:seed,vr=k=>((vs*k)%1+1)%1,brickish=/^brick/.test(matK);
   const HEAD=(matK==='ashl'||matK==='ashg')?['cap','cap','pedT','pedS','hood','lintel'][Math.floor(vr(37.1)*6)]:matK==='rock'?['lintel','key','cap','hood'][Math.floor(vr(37.1)*4)]:['key','flat','seg','hood','lintel','key'][Math.floor(vr(37.1)*6)];
-  const PANES=o.panes||['1','2','2','4','6','1'][Math.floor(vr(53.3)*6)],NOBLE=floors>=2&&vr(71.7)<0.55,BELT=['all','all','first','none'][Math.floor(vr(19.9)*4)],QUOIN=matK!=='conc'&&vr(83.3)<0.42,SILLB=vr(91.1)<0.5;
+  const PANES=o.panes||['1','2','2','4','6','1'][Math.floor(vr(53.3)*6)],NOBLE=!BK&&floors>=2&&vr(71.7)<0.55,BELT=BK?'none':['all','all','first','none'][Math.floor(vr(19.9)*4)],QUOIN=!BK&&matK!=='conc'&&vr(83.3)<0.42,SILLB=vr(91.1)<0.5;
   const headAt=(at,uc,y,ww,wh,hd)=>{if(hd==='cap'){at(uc,0.11,y+wh,ww+0.42,0.24,0.18,TRIM);at(uc,0.11,y+wh+0.24,ww+0.6,0.08,0.24,TRIM);}
     else if(hd==='key'){at(uc,0.1,y+wh,ww+0.5,0.3,0.16,TRIM);at(uc,0.12,y+wh-0.04,0.24,0.42,0.2,STONE);}
     else if(hd==='lintel')at(uc,0.1,y+wh,ww+0.34,0.26,0.14,TRIM);
@@ -4664,7 +4773,7 @@ function dressVic(ax,az,tx,tz,nx,nz,L,H0,seed,W,stat,o={}){const ry=Math.atan2(n
     for(let i=0;i<grs.length;i++){const [a,c]=grs[i];if(c-a+1>=3||grs.length<2)continue;const j=i>0?i-1:i+1;grs[j]=[Math.min(grs[j][0],a),Math.max(grs[j][1],c)];grs.splice(i,1);i=-1;}/* a group of one or two bays joins its neighbour: the cornice steps every few bays, not every bay */
     for(const [a,c] of grs){const m=Math.max(...GS.slice(a,c+1));for(let b=a;b<=c;b++)DAT[b]=m;}}}
   for(let b=0;b<bays;b++){const u0=b*bw,u1=u0+bw,uc=u0+bw/2;const g=GS[b],gD=DAT[b];const top0=CT0!==null?CT0+0.7:4.6+floors*FH+0.6;const top=!mansard&&CT0===null&&H-top0>1.2?H:top0;/* storeys capped in height: a plain attic band fills the rest of the real wall */
-    const stoneBase=/^brick/.test(matK)&&(GR==='shop_stone'||GR==='arcade'||GR==='windows'||GR==='door'||GR==='blank');if(stoneBase){dressWall(W.ashg,P,u0,u1,gLo(P,u0,u1)-0.4,g+4.6*KY,nx,nz,[1,0.98,0.95],uOff,vOff);dressWall(wall,P,u0,u1,g+4.6*KY,gD+top*KY,nx,nz,tint,uOff,vOff);}else dressWall(wall,P,u0,u1,gLo(P,u0,u1)-0.4,gD+top*KY,nx,nz,tint,uOff,vOff);TERR.anchor=g;const at=(u,o,y,w,h,dd,col,k=1,bt=props)=>{const [x,z]=P(u,o);bt.add(BOXB,mat(x,y*KY,z,0,ry,0,w,h*KY,dd),col,k);};const gl=(u,o,y,w,h,col,k)=>{const [x,z]=P(u,o);glow.add(BOXB,mat(x,y*KY,z,0,ry,0,w,h*KY,0.02),col,k);};
+    const stoneBase=!BK&&/^brick/.test(matK)&&(GR==='shop_stone'||GR==='arcade'||GR==='windows'||GR==='door'||GR==='blank');if(stoneBase){dressWall(W.ashg,P,u0,u1,gLo(P,u0,u1)-0.4,g+4.6*KY,nx,nz,[1,0.98,0.95],uOff,vOff);dressWall(wall,P,u0,u1,g+4.6*KY,gD+top*KY,nx,nz,tint,uOff,vOff);}else dressWall(wall,P,u0,u1,gLo(P,u0,u1)-0.4,gD+top*KY,nx,nz,tint,uOff,vOff);TERR.anchor=g;const at=(u,o,y,w,h,dd,col,k=1,bt=props)=>{const [x,z]=P(u,o);bt.add(BOXB,mat(x,y*KY,z,0,ry,0,w,h*KY,dd),col,k);};const gl=(u,o,y,w,h,col,k)=>{const [x,z]=P(u,o);glow.add(BOXB,mat(x,y*KY,z,0,ry,0,w,h*KY,0.02),col,k);};
     // the street level: a real shopfront, window, door, arcade or garage in every bay
     const awnBay=u=>{const AW=o.rec&&o.rec.awn;if(!(AW&&AW!=='canopy'&&/^#[0-9a-f]{6}$/i.test(o.rec.awnCol||'')&&bw>1.4))return;/* the fabric awning the street photo shows, in its colour, under the sign band (y 3.0-3.6) */const c=new THREE.Color(o.rec.awnCol),aw=bw-0.35,dome=AW==='dome';
       const sl=dome?[[0.28,3.52,0.9],[0.72,3.36,0.6],[1.0,3.12,0.95]]:[[0.62,3.3,0.38]];for(const [oo,yy,tl] of sl){const [x,z]=P(u,oo);props.add(BOX,mat(x,yy*KY,z,tl,ry,0,aw,0.03,dome?0.5:1.25),c);}at(u,1.18,2.92,aw,0.24,0.02,c);};
@@ -4672,7 +4781,8 @@ function dressVic(ax,az,tx,tz,nx,nz,L,H0,seed,W,stat,o={}){const ry=Math.atan2(n
     const shopGR=!!BQV||GR==='shop_cast'||GR==='shop_stone'||GR==='shop_modern';const PIER=GR==='shop_stone'?STONE:GR==='shop_modern'?0x2a2c30:IRON;
     const DPs=o.rec&&o.rec.door,bL=ts>0?0:bays-1,bR=bays-1-bL;const shop=shopGR&&(!!BQV||(seed*7+b*0.37)%1<0.85),door=DPs==='left'?b===bL:DPs==='right'?b===bR:DPs==='multi'?(b%3===1||b===Math.floor(bays/2)):DPs==='none'&&L<14?false:b===Math.floor(bays/2);/* the door where the photo shows it (u runs to the viewer's right when ts>0) */
     const SB={KY,FR:shopGR?(GR==='shop_modern'?0x2a2c30:SHOPC):SASH,ST:TRIM,PIER,H:4.6,lit:((seed*3.1+b*0.71)%1)<(shopGR?0.74:0.5),seed:(seed*7.13+b*0.371)%1,last:b===bays-1,n:[nx,nz],ts,win:WIN,DOOR:o.rec&&/^#[0-9a-f]{6}$/i.test(o.rec.doorCol||'')?parseInt(o.rec.doorCol.slice(1),16):DOORC,notes:NOTE};
-    if((()=>{const [qx,qz]=P(uc,0);return hyp(qx+194.85,qz-431.1)<4.8;})()){}/* the hand-built Five Guys (events.js) is this bay's shopfront: no second front, fascia or awning over its letters */
+    if(BK){if(!BK.plan)backPlan(BK,{bays,bw,floors,FH,L,ry,nx,nz,tx,tz});BK.bay[b]={g,gD,top};const hoard=/poster|graffiti|hoarding|mural/i.test(NOTE);if(!(shopGR&&(shop||door))&&!(door&&GR!=='garage'&&(GR!=='blank'||L>6))&&GR!=='arcade'&&(GR==='garage'?!(door||b%3===1):GR==='blank'?(!hoard&&floors===0):true))rand();/* (the die the street bay would have thrown: everything built after keeps its own) */if(shopGR&&(shop||door)&&SB.lit)shopReg(...P(uc,0));else if(!(shopGR&&(shop||door))&&door&&GR!=='garage'&&(GR!=='blank'||L>6)&&!o0.plain)for(const q of [-1,1])wlGhost(...P(uc+q*(Math.min(1.7,bw-0.9)/2+0.75),0),nx,nz);/* (the shop and the lanterns the street front would have had: their marks and dice) */backBay(P,ry,u0,u1,b,BK,{KY,matK});}
+    else if((()=>{const [qx,qz]=P(uc,0);return hyp(qx+194.85,qz-431.1)<4.8;})()){}/* the hand-built Five Guys (events.js) is this bay's shopfront: no second front, fascia or awning over its letters */
     else if(shopGR&&(shop||door)){/* the building's own kind of shopfront, from its record's street level and its seed (neighbours differ), in its era's colours */
       const KS=GR==='shop_modern'?['shopModern','shopModern','shopRecessed']:GR==='shop_stone'?['shopStone','stoneSegmental','shopRecessed','shopShutters','bistroCurtain']:['shop','castIronArcade','shopBow','shopShutters','bistroCurtain','shopRecessed'];
       const kS=KS[Math.floor(vr(29.3)*KS.length)],CIP=[0x1c2c24,0x4a1a14,0x5a4630][Math.floor(vr(31.7)*3)],VW=[0xd8ccb0,0x1e4a2e,0x5a1a22,0x1a2a4a,0xa07a2a][Math.floor(vr(43.9)*5)];
@@ -4684,11 +4794,12 @@ function dressVic(ax,az,tx,tz,nx,nz,L,H0,seed,W,stat,o={}){const ry=Math.atan2(n
     else if(GR==='garage')streetBay(P,ry,u0,u1,door||b%3===1?'garage':'window',{...SB,old:matK!=='conc'});
     else if(GR==='blank'){const hoard=/poster|graffiti|hoarding|mural/i.test(NOTE);streetBay(P,ry,u0,u1,hoard?'blank':(floors>0&&b%3===1?'door':'window'),hoard||floors===0?SB:{...SB,lit:false,grille:true,int:'blinds'});}/* a blank street storey with no hoarding still has its shuttered windows and a back door *//* a one-storey building with no hoarding: its windows at street level */
     else streetBay(P,ry,u0,u1,'window',{...SB,ww:WIN==='grid'?Math.min(2.8,bw*0.78):WIN==='ribbon'?bw-0.4:undefined,win:WIN==='ribbon'?'grid':WIN,wy:floors===0?1.1:1.0,wh:floors===0?clamp(H-2.2,2.0,4.4):2.3,grille:((seed*11+b*0.7)%1)<0.22});
-    if(!(shopGR&&(shop||door))&&(GR==='arcade'||GR==='windows'||GR==='door'))awnBay(uc);/* (over arches and plain windows too, where the photo shows them) */
+    if(!BK&&!(shopGR&&(shop||door))&&(GR==='arcade'||GR==='windows'||GR==='door'))awnBay(uc);/* (over arches and plain windows too, where the photo shows them) */
     if(b>0&&DAT[b]!==DAT[b-1]){TERR.anchor=Math.min(GS[b-1],g);at(u0,0.1,0,0.4,(Math.max(DAT[b],DAT[b-1])-TERR.anchor)/KY+top,0.14,TRIM);}TERR.anchor=gD;/* everything above the street level hangs on the facade's datum */
-    if(!shopGR)at(uc,0.12,4.2,bw+0.02,0.2,0.2,TRIM);/* the string course over the street level */
+    if(!shopGR&&!BK)at(uc,0.12,4.2,bw+0.02,0.2,0.2,TRIM);/* the string course over the street level */
     for(let f=0;f<floors;f++){const G=inG(f,b);const y=4.6+f*FH+0.62,wh=G?Math.min(2.5,FH*0.66):Math.min(WIN==='tall'?2.7:2.3,FH*(WIN==='tall'?0.72:0.6))-(f>3?0.1:0)+(NOBLE&&f===0?Math.min(0.32,FH*0.12):0)-(f===floors-1&&floors>2?0.16:0),ww=G?Math.min(2.3,bw*0.74):WIN==='grid'?Math.min(2.6,bw*0.72):WIN==='ribbon'?bw-0.35:WIN==='paired'?Math.min(1.9,bw*0.62):WIN==='tall'?Math.min(1.0,bw*0.36):Math.min(1.15,bw*0.42);
-      if(G){const on=Math.abs(Math.sin(uc*3.7+f*11.1+seed*40))<0.3;at(uc,0.0,4.6+f*FH+0.15,bw+0.02,FH-0.1,0.04,0x2a2622);/* the recess */at(uc,0.03,y,ww+0.04,wh+0.04,0.05,SASH);{const [x,z]=P(uc,0.06);interior(x,y+0.06,z,ry,ww-0.1,wh-0.1,on?'office':'blinds',on?0.95:0.82);}for(const q of [-1,1])at(uc+q*ww/6,0.08,y+0.06,0.04,wh-0.1,0.03,SASH);at(uc,0.08,y+wh*0.62,ww-0.1,0.04,0.03,SASH);if(f<gB)at(uc,0.05,4.6+(f+1)*FH-0.2,ww+0.1,0.4,0.06,0x3a332c);n++;continue;}
+      if(G&&!BK){const on=Math.abs(Math.sin(uc*3.7+f*11.1+seed*40))<0.3;at(uc,0.0,4.6+f*FH+0.15,bw+0.02,FH-0.1,0.04,0x2a2622);/* the recess */at(uc,0.03,y,ww+0.04,wh+0.04,0.05,SASH);{const [x,z]=P(uc,0.06);interior(x,y+0.06,z,ry,ww-0.1,wh-0.1,on?'office':'blinds',on?0.95:0.82);}for(const q of [-1,1])at(uc+q*ww/6,0.08,y+0.06,0.04,wh-0.1,0.03,SASH);at(uc,0.08,y+wh*0.62,ww-0.1,0.04,0.03,SASH);if(f<gB)at(uc,0.05,4.6+(f+1)*FH-0.2,ww+0.1,0.4,0.06,0x3a332c);n++;continue;}
+      if(BK){const on=Math.abs(Math.sin(uc*3.7+f*11.1+seed*40))<0.3;const cc=on&&(f+b)%3===0&&!G?[pick([0x6a1a22,0x2a4a3a,0x8a6a3a]),pick([0x6a1a22,0x2a4a3a,0x8a6a3a])]:null;backWindow(P,ry,BK,b,f,uc,y,bw,FH,SASH,on,cc,{matK,seed});n++;continue;}
       at(uc,0.04,y,ww+0.04,wh+0.04,0.05,SASH);const on=Math.abs(Math.sin(uc*3.7+f*11.1+seed*40))<(o.hotel?0.6:0.3);
       if(o.hotel&&f===0){for(let k=0;k<7;k++)at(uc-ww/2-0.05+k*(ww+0.1)/6,0.35,y-0.15,0.025,0.75,0.025,0x141416);at(uc,0.35,y+0.6,ww+0.2,0.04,0.04,0x141416);at(uc,0.25,y-0.2,ww+0.3,0.08,0.55,TRIM);}/* wrought-iron balconettes */{const [x,z]=P(uc,0.07);interior(x,y+0.06,z,ry,ww-0.1,wh-0.1,on?(o.hotel?(((uc*7.1+f*3.3)%1+1)%1<0.7?'hotel':'apt'):(((uc*7.1+f*3.3+seed*9)%1+1)%1<0.12?'tv':'apt')):['curtains','blinds','glass','curtains'][Math.floor(((uc*5.3+f*2.1+seed*7)%1+1)%1*4)],on?0.95:0.82);}n++;
       at(uc,0.1,y+wh/2-0.02,ww-0.1,0.05,0.03,SASH);if(WIN==='paired')at(uc,0.1,y-0.02,0.22,wh+0.04,0.09,TRIM);/* the stone mullion between the pair */
@@ -4703,15 +4814,15 @@ function dressVic(ax,az,tx,tz,nx,nz,L,H0,seed,W,stat,o={}){const ry=Math.atan2(n
         else{const rr=AF.set.has(f)?Math.max(0.3,ww*0.22):0.34;for(let k=0;k<9;k++){const a=(k/8-0.5)*PI;const [x,z]=P(uc+Math.sin(a)*(ww/2+0.12),0.1);props.add(BOXB,mat(x,y+wh+Math.cos(a)*rr-0.1,z,0,ry,-a*ts,0.26,0.16,0.14),TRIM);}}}
       else headAt(at,uc,y,ww,wh,NOBLE&&f===0?({cap:'pedT',lintel:'cap',hood:'pedS',key:'hood',flat:'key',seg:'hood'}[HEAD]||HEAD):HEAD);
       if(f<floors-1&&(BELT==='all'||BELT==='first'&&f===0))at(uc,0.08,4.6+(f+1)*FH-0.12,bw+0.02,0.18,0.12,TRIM);}
-    at(uc,0.06,4.45,bw+0.02,0.2,0.1,TRIM);const ct=CT0!==null?CT0:4.6+floors*FH;
+    if(!BK)at(uc,0.06,4.45,bw+0.02,0.2,0.1,TRIM);const ct=CT0!==null?CT0:4.6+floors*FH;
     if(QUOIN&&floors>0&&(b===0||b===bays-1)){const sg=b===0?1:-1,ue=b===0?u0:u1;for(let yy=4.66,k=0;yy<ct-0.25;yy+=0.42,k++){const w2=k%2?0.36:0.58;at(ue+sg*(w2/2+0.02),0.05,yy,w2,0.38,0.07,brickish?STONE:TRIM);}}/* long-and-short quoins */
     if(CO==='heavy'||CO==='bracketed'){at(uc,0.08,ct,bw+0.02,0.6,0.1,STONE);for(let q=-bw/2+0.25;q<bw/2;q+=0.25)at(uc+q,0.16,ct+0.44,0.1,0.1,0.16,TRIM);
     for(let q=-bw/2+0.45;q<bw/2;q+=0.9)at(uc+q,0.22,ct+0.15,0.14,0.45,0.42,TRIM);at(uc,0.28,ct+0.6,bw+0.06,0.22,0.6,TRIM);at(uc,0.36,ct+0.82,bw+0.08,0.08,0.75,TRIM);}
     else if(CO==='simple'){at(uc,0.1,ct+0.2,bw+0.02,0.3,0.3,TRIM);}else if(CO==='parapet'){at(uc,0.06,ct+0.2,bw+0.02,0.7,0.12,STONE);at(uc,0.1,ct+0.9,bw+0.04,0.1,0.22,TRIM);}
     if(top>top0){at(uc,0.08,top-0.4,bw+0.02,0.25,0.28,TRIM);at(uc,0.12,top-0.15,bw+0.04,0.12,0.36,TRIM);}
     if(mansard){const [x,z]=P(uc,-0.4);props.add(BOXB,mat(x,ct+0.9,z,-0.35,ry,0,bw,1.9,0.12),0x3a3e44);if(b%2===0){at(uc,-0.2,ct+1.1,0.9,1.1,0.5,0x3a3e44);gl(uc,0.06,ct+1.2,0.6,0.7,(seed*9+b)%1<0.4?0xffc070:0x161c24,0.8);}}
-    if(b%3===1&&!o.plain&&b<bays-1&&!(!shopGR&&GR!=='garage'&&GR!=='blank'&&(b===Math.floor(bays/2)||b+1===Math.floor(bays/2))))sthWallLantern(...P(uc+bw/2-0.1,0),nx,nz,3.15*KY);/* not beside the door's own pair, not on the corner */TERR.anchor=null;}
-  if(giant)for(let b0=0;b0+gw<=bays;b0+=gw){const u0=b0*bw,u1=u0+gw*bw,uc=(u0+u1)/2,aw=u1-u0-0.7;const [cx,cz]=P(uc,0.3);const g=OFS(cx,cz);TERR.anchor=g;const ya=4.6+gA*FH+0.05,ys=4.6+gB*FH+0.62+Math.min(2.5,FH*0.66)-aw/2*0.55;
+    if(b%3===1&&!o0.plain&&b<bays-1&&!(!shopGR&&GR!=='garage'&&GR!=='blank'&&(b===Math.floor(bays/2)||b+1===Math.floor(bays/2)))){if(BK)wlGhost(...P(uc+bw/2-0.1,0),nx,nz);else sthWallLantern(...P(uc+bw/2-0.1,0),nx,nz,3.15*KY);}/* not beside the door's own pair, not on the corner */TERR.anchor=null;}
+  if(giant&&!BK)for(let b0=0;b0+gw<=bays;b0+=gw){const u0=b0*bw,u1=u0+gw*bw,uc=(u0+u1)/2,aw=u1-u0-0.7;const [cx,cz]=P(uc,0.3);const g=OFS(cx,cz);TERR.anchor=g;const ya=4.6+gA*FH+0.05,ys=4.6+gB*FH+0.62+Math.min(2.5,FH*0.66)-aw/2*0.55;
     const at=(u,o2,y,w,h,dd,col)=>{const [x,z]=P(u,o2);props.add(BOXB,mat(x,y,z,0,ry,0,w,h,dd),col);};for(const ue of [u0+0.3,u1-0.3])at(ue,0.1,ya,0.62,ys-ya,0.22,STONE);/* piers up to the springing */
     for(let k=0;k<15;k++){const a=(k/14-0.5)*PI;const r=aw/2+0.25;const [x,z]=P(uc+Math.sin(a)*r,0.14);props.add(BOXB,mat(x,ys+Math.cos(a)*r*0.55-0.22,z,0,ry,-a*ts*0.8,0.5,0.46,0.3),TRIM);}TERR.anchor=null;}
   if(!o.plain)for(const u of [0.2,L-0.2]){const [qx,qz]=P(u,0.06);const g=OFS(qx+nx*0.3,qz+nz*0.3);TERR.anchor=g;for(let y=4.6,k=0;y<4.6+floors*FH;y+=0.42,k++)props.add(BOXB,mat(qx,y,qz,0,ry,0,k%2?0.55:0.85,0.38,0.1),TRIM);TERR.anchor=null;}
@@ -4721,6 +4832,7 @@ function dressVic(ax,az,tx,tz,nx,nz,L,H0,seed,W,stat,o={}){const ry=Math.atan2(n
     for(const q of [-1.2,1.2]){const [px,pz]=P(uc+q,hdep-0.15);props.add(CYLB,mat(px,0,pz,0,0,0,0.05,3.3,0.05),0xc8a040);}for(let k=0;k<8;k++){const [lx,lz]=P(uc-1.1+k*0.31,hdep);glow.add(SPH0,mat(lx,3.2,lz,0,0,0,0.04,0.04,0.04),0xffe0a0,2.4);}
     const [rx,rz]=P(uc,hdep/2);props.add(BOXB,mat(rx,0.01,rz,0,ry,0,1.6,0.02,hdep-0.2),0x7a1a22);TERR.anchor=null;addHalo(kx,3,kz,4,'#ffd8a0',0.2);addLight(kx,2.8,kz,0xffc070,7,10);
     const T=flagTextures();for(const q of [-1,1]){const [fx,fz]=P(uc+q*(bw*1.2),0);if(H>10)flagOnWall(fx,fz,nx,nz,q<0?T.qc:T.ca);}}
+  if(BK)backDress(BK,P,ry,ts,{floors,FH,L,bw,bays,nx,nz,tx,tz,matK,seed});
   stat.w+=n;}
 // ---- a modern block on McGill: a two-storey granite base, a curtain wall of glass in a fine aluminium grid, fins, a crisp top
 function dressModern(ax,az,tx,tz,nx,nz,L,H0,seed,W,stat,o={}){const ry=Math.atan2(nx,nz);const H=Math.min(H0,200);const fl=o.floors>1&&(H-0.6)/o.floors<=4.8?o.floors:0;/* a photo's storey count that can't fill the wall's real height was only the storeys in view */const FH=fl?clamp((H-0.6)/fl,3.0,4.8):3.6;const floors=fl?Math.min(fl,Math.floor((H-0.6)/3.0)):Math.floor((H-1.2)/3.6);

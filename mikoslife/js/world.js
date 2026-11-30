@@ -2511,12 +2511,12 @@ function buildOldTown(){const log=[];const CW=Math.ceil(MW/2);
       const dx=(cx-pr[0])/pd,dz=(cz-pr[1])/pd,ry=Math.atan2(-dx,-dz);const fits=d=>[[-1,-1],[1,-1],[1,1],[-1,1]].every(([a,c])=>{const X=pr[0]+dx*d,Z=pr[1]+dz*d,cr=Math.cos(ry),sr=Math.sin(ry);return pip(b.p,X+(a*cr+c*sr)*3.7,Z+(-a*sr+c*cr)*3.7);});let ins=4.5;while(ins<12&&!fits(ins))ins+=0.25;/* the whole shaft inside the footprint: no corners poking through the facade */
       const tx=pr[0]+dx*ins,tz=pr[1]+dz*ins;const E=Math.max(0,Math.max(roofHAt(tx,tz),b.H||0)-0.4);props.add(BOXB,mat(tx,E,tz,0,ry,0,7,30-E,7),0x9a948a);/* rising from the roof it stands on */props.add(BOXB,mat(tx,30,tz,0,ry,0,7.6,3.4,7.6),0x2a3442);glow.add(BOX,mat(tx,31.7,tz,0,ry,0,7.7,2.4,7.7),0xbfe0ff,0.8);props.add(BOXB,mat(tx,33.4,tz,0,ry,0,8.2,0.4,8.2),0x6a6e74);
       plane(tex('POINTE-À-CALLIÈRE',{w:512,h:72,bg:null,fg:'#f2e6c8',font:'"Helvetica Neue",Arial,sans-serif',size:40,border:null,glow:'#ffd8a0'}),tx-dx*3.6,24,tz-dz*3.6,ry,6.6,0.95,{add:true});addHalo(tx,31,tz,8,'#bfe0ff',0.2,-1,0,true);log.push('Pointe-à-Callière tower');}
-    const pr=D.areas.find(q=>q.n==='Place Royale');if(pr){const o=obbOf(pr.p);const gw=Math.min(o.w,o.d)*0.55,gl=Math.max(o.w,o.d)*0.55,ry=o.w>=o.d?o.ry+PI/2:o.ry;
-      props.add(BOXB,mat(o.cx,0,o.cz,0,ry,0,gw+0.6,0.04,gl+0.6),0x2a2a2e);const c=Math.cos(ry),s2=Math.sin(ry),P=(u,v)=>[o.cx+c*u+s2*v,o.cz-s2*u+c*v];
-      for(let i=0;i<14;i++){const u0=R(-gw/2+1,gw/2-1),v0=R(-gl/2+1,gl/2-1),L=R(2,6),hor=chance(0.5);const [x,z]=P(u0,v0);glow.add(BOX,mat(x,0.05,z,0,ry+(hor?0:PI/2),0,L,0.02,0.35),0xd88a40,1.1);}// lit stone footings under the glass
-      const gm=new THREE.Mesh(new THREE.BoxGeometry(gw,0.04,gl),new THREE.MeshLambertMaterial({color:0x8ab4d0,transparent:true,opacity:0.32,emissive:0x0a1a24,depthWrite:false}));gm.position.set(o.cx,OFS(o.cx,o.cz)+0.09,o.cz);gm.rotation.y=ry;scene.add(gm);
+    {const F=PROY,ry=Math.atan2(F.fx,F.fz),gw=9,gl=12,[cx,cz]=siteW(F,0,F.GC),P=(u,v)=>siteW(F,u,F.GC+v);/* on the square's axis, centred in its open floor; u across, v along */
+      props.add(BOXB,mat(cx,0,cz,0,ry,0,gw+0.6,0.04,gl+0.6),0x2a2a2e);
+      for(const [u,v,L,acr] of [[3.3,-3.4,4.2,0],[3.3,2.9,3.4,0],[1.7,-5.3,3.2,1],[2.5,-0.2,1.6,1],[1.3,4.9,2.4,1],[1.9,1.6,2.2,0],[0,-1.6,3.6,1]])for(const sd of (u?[-1,1]:[1])){const [x,z]=P(sd*u,v);glow.add(BOX,mat(x,0.05,z,0,ry+(acr?PI/2:0),0,0.35,0.02,L),0xd88a40,1.1);}// lit stone footings under the glass, the old walls mirrored about the axis
+      const gm=new THREE.Mesh(new THREE.BoxGeometry(gw,0.04,gl),new THREE.MeshLambertMaterial({color:0x8ab4d0,transparent:true,opacity:0.32,emissive:0x0a1a24,depthWrite:false}));gm.position.set(cx,OFS(cx,cz)+0.09,cz);gm.rotation.y=ry;scene.add(gm);
       for(let u=-gw/2;u<=gw/2+0.01;u+=gw/4){const [x,z]=P(u,0);props.add(BOXB,mat(x,0.04,z,0,ry,0,0.06,0.07,gl),0x3a3c40);}for(let v=-gl/2;v<=gl/2+0.01;v+=gl/6){const [x,z]=P(0,v);props.add(BOXB,mat(x,0.04,z,0,ry,0,gw,0.07,0.06),0x3a3c40);}
-      addHalo(o.cx,0.5,o.cz,8,'#ffb060',0.12);log.push('Place Royale glass floor');}}
+      addHalo(cx,0.5,cz,8,'#ffb060',0.12);log.push('Place Royale glass floor');}}
   // ---- 6. Château Ramezay's garden: parterres, a fountain, the orchard, herb beds, a pergola, lanterns
   {const b=D.buildings.find(q=>q.id===87415550);if(b){const o=obbOf(b.p);const ry=o.ry,c=Math.cos(ry),s2=Math.sin(ry);const GW=22,GL=16;let best=null;
       for(let r=10;r<50&&!best;r+=2)for(let a=0;a<TAU&&!best;a+=PI/12){const x=o.cx+Math.cos(a)*r,z=o.cz+Math.sin(a)*r;let ok=true;for(let u=-GW/2;u<=GW/2&&ok;u+=2)for(let v=-GL/2;v<=GL/2;v+=2){const px=x+c*u+s2*v,pz=z-s2*u+c*v;const m=maskAt(px,pz);if(m===M.ROAD||m===M.BLD||m===M.WATER||isB(px,pz)||!inPlay(px,pz)){ok=false;break;}}if(ok)best=[x,z];}
@@ -3025,8 +3025,15 @@ export const QLOT={x:-111.07,z:672.13,fx:-0.815,fz:-0.579,u0:-9.5,u1:8.5,v0:-28,
    Frames like QLOT: u across, v along (Le Royer: v from Rue Saint-Sulpice; the lots: v in from the street, LOTN the north lot, LOTS the south one) */
 const ROYER_END=[148.7,-84.6];/* the Marie-Morin junction */
 export const ROYER={x:112.1,z:8.2,fx:0.3665,fz:-0.9304,TU:5.1,T:[],LAMP:[],BENCH:[]},LOTN={x:67,z:173.5,fx:0.629,fz:-0.778,T:[],TAB:[]},LOTS={x:67,z:190.5,fx:-0.629,fz:0.778,T:[],TAB:[]};
+/* PLACE ROYALE (2026-11-30, the owner: "more symmetrical and make sense as a square, on both sides"): one designed square on the Ancienne-Douane's
+   axis. v from the Customs House's east front (its portico juts to v 2.4) toward Place d'Youville, u across (0 on the building's axis). The square
+   proper is the rectangle |u|<U, 0<v<V1, laid in flagstones along the axis with a granite edge; the strips between it and the kerbs are plain sidewalk.
+   Nothing mapped stands on the island east of the Customs House: its trees, lanterns and benches are set out in pairs in dressSites, the glass floor
+   over the ruins on the axis (buildLandmarks) */
+export const PROY={x:164.75,z:144.5,fx:0.9298,fz:0.3681,U:10.5,V1:26,GC:14.2,T:[],LAMP:[],BENCH:[]};
+const inRoyale=(x,z,pad=0)=>{const dx=x-PROY.x,dz=z-PROY.z,u=dx*PROY.fz-dz*PROY.fx,v=dx*PROY.fx+dz*PROY.fz;return Math.abs(u)<PROY.U+pad&&v>-pad&&v<PROY.V1+pad;};
 export const siteW=(F,u,v)=>[F.x+u*F.fz+v*F.fx,F.z-u*F.fx+v*F.fz],siteUV=(F,x,z)=>{const dx=x-F.x,dz=z-F.z;return [dx*F.fz-dz*F.fx,dx*F.fx+dz*F.fz];};
-function inSite(x,z){let [u,v]=siteUV(ROYER,x,z);if(v>3.5&&v<147&&Math.abs(u)<8.8&&!(v>96&&v<104.5))return 1;[u,v]=siteUV(LOTN,x,z);if(u>-23.5&&u<24.5&&v>1.2&&v<34)return 2;[u,v]=siteUV(LOTS,x,z);if(u>-13.5&&u<10.5&&v>-3.6&&v<28.5)return 3;return 0;}
+function inSite(x,z){let [u,v]=siteUV(ROYER,x,z);if(v>3.5&&v<147&&Math.abs(u)<8.8&&!(v>96&&v<104.5))return 1;[u,v]=siteUV(LOTN,x,z);if(u>-23.5&&u<24.5&&v>1.2&&v<34)return 2;[u,v]=siteUV(LOTS,x,z);if(u>-13.5&&u<10.5&&v>-3.6&&v<28.5)return 3;[u,v]=siteUV(PROY,x,z);if(Math.abs(u)<16.5&&v>-0.5&&v<29.5)return 4;/* (Place Royale's island, kerb to kerb) */return 0;}
 /* the old Le Royer strip south of Rue Marie-Morin (its street is gone): open ground there is the lots' asphalt either side, one lot from wall to wall; the City's own sidewalks along Marie-Morin and Saint-Laurent stay */
 function royerStrip(){let n=0;const F=ROYER;/* (its old mouth on Saint-Laurent, pavement the street had drawn out into the boulevard where the City's data has a hole: the boulevard's roadway, so the kerb runs straight past) */for(let v=141;v<149;v+=0.5)for(let u=-10.5;u<=10.5;u+=0.5){const [x,z]=siteW(F,u,v),k=mi(x,z);if(k<0||MASK[k]!==M.WALK||(CITYMASK&&CITYMASK[k]>=1))continue;MASK[k]=M.ROAD;KIND[k]=1;COB[k]=SF.ASPHALT;n++;}
   for(let v=104.5;v<141;v+=0.5)for(let u=-10.5;u<=10.5;u+=0.5){const [x,z]=siteW(F,u,v),k=mi(x,z);if(k<0)continue;const m=MASK[k];if(m!==M.FREE&&m!==M.WALK)continue;if(CITYMASK&&CITYMASK[k]>=1)continue;if(MASK[k]===M.FREE&&COB[k]===SF.ASPHALT)continue;MASK[k]=M.FREE;KIND[k]=0;COB[k]=SF.ASPHALT;n++;}console.info('[royer] strip south of Marie-Morin laid as lot:',n,'m²');}
@@ -3125,7 +3132,17 @@ function dressSites(){const ta=TERR.anchor;TERR.anchor=null;const free=(x,z)=>{c
     for(let i=0;i<4;i++)rack(LOTS,3.0+i*1.0,1.1,i!==1);
     for(const [u,v] of [[-8.6,8.9],[5.6,16.6],[2.4,20.0]])pot(LOTS,u,v);
     {const [x,z]=siteW(LOTS,-5.6,20.4);place('chalkboard',x,0,z,Math.atan2(LOTS.fx,LOTS.fz)+PI,1);}}
-  TERR.anchor=ta;console.info('[sites] Le Royer and the lot park:',nt,'trees,',ROYER.LAMP.length,'lanterns,',ROYER.BENCH.length,'benches');}
+  {/* Place Royale: the same two rows down both long sides of the square (u ±8): four trees, a lantern between the first two and the last two, a bench
+       facing the glass floor in the middle; a granite edge round the square, a row of bollards where it meets Place d'Youville */
+    const F=PROY,ry=Math.atan2(F.fx,F.fz),TC=new THREE.Color().setHSL(0.27,0.46,0.15),U=8,on=(u,v)=>{const [x,z]=siteW(F,u,v);return free(x,z)?[x,z]:null;};
+    const lamp=(x,z)=>{if(!place('heritage_lamp',x,0,z,ry,1.15))return false;POSTS.push([x,z]);glow.add(SPH0,mat(x,4.02,z,0,0,0,0.12,0.16,0.12),0xfff0d8,3);addLight(x,4,z,0xffc68a,13,18).p=2;addHalo(x,4.1,z,2.8,'#ffd29a',0.45);addHalo(x,4.1,z,7,'#ffc68a',0.08);lampPool(x,z,5.5,0xffc68a);addObb(x,z,0.15,0.15,0,4.8,-1);return true;};
+    for(const sd of [-1,1]){for(const v of [5,11,17.4,23.4])tree(F,sd*U,v,5.2,1.9,TC.clone(),0);
+      for(const v of [8,20.4]){const q=on(sd*U,v);if(q&&lamp(q[0],q[1]))F.LAMP.push([sd*U,v]);}
+      {const q=on(sd*U,F.GC),by=Math.atan2(-sd*F.fz,sd*F.fx);if(q&&place('street_bench',q[0],0,q[1],by,0.8)){addObb(q[0],q[1],0.95,0.28,by,0.48,-1);SPOTS.idle.push([q[0]+Math.sin(by)*0.7,q[1]+Math.cos(by)*0.7]);F.BENCH.push([sd*U,F.GC]);}}
+      for(let v=1;v<F.V1;v+=2){const [x,z]=siteW(F,sd*(F.U+0.2),v);props.add(BOXB,mat(x,-0.03,z,0,ry,0,0.4,0.06,2.02),0x6e6a64);}}/* (the granite edge in 2 m stones, each on its own ground) */
+    for(let u=-F.U-0.4;u<F.U+0.39;u+=2.2){const [x,z]=siteW(F,u+1.1,F.V1+0.2);props.add(BOXB,mat(x,-0.03,z,0,ry,0,2.22,0.06,0.4),0x6e6a64);}
+    for(let u=-F.U+0.5;u<=F.U-0.49;u+=2.5){const q=on(u,F.V1-0.4);if(!q)continue;props.add(CYLB,mat(q[0],0,q[1],0,0,0,0.11,0.82,0.11),0x2e3034);props.add(SPH0,mat(q[0],0.82,q[1],0,0,0,0.11,0.07,0.11),0x2e3034);addObb(q[0],q[1],0.12,0.12,0,0.9,-1);}}
+  TERR.anchor=ta;console.info('[sites] Le Royer, the lot park and Place Royale:',nt,'trees,',ROYER.LAMP.length+PROY.LAMP.length,'lanterns,',ROYER.BENCH.length+PROY.BENCH.length,'benches');}
 
 export const qlotUV=(x,z)=>{const dx=x-QLOT.x,dz=z-QLOT.z;return [dx*QLOT.fz-dz*QLOT.fx,dx*QLOT.fx+dz*QLOT.fz];};/* u to the north wall, v toward Saint-Paul */
 function plotLevel(){if(!ELEV||ES!==1)return;const P=QLOT,at=(u,v)=>[P.x+u*P.fz+v*P.fx,P.z-u*P.fx+v*P.fz],ek=(x,z)=>{const i=Math.round(x-EX0),j=Math.round(z-EZ0);return (i<0||j<0||i>=EW||j>=EH)?-1:j*EW+i;};
@@ -5743,6 +5760,7 @@ async function surfSDF(C,GW,GH,i0,i1,j0,j1,GATE){const N=GW*GH,OUT=new Uint8Arra
    A frame is shared by every cell along one segment, so the courses stay continuous along it and only re-join at a bend */
 function groundFrames(){const t0=performance.now(),FS=4,FW=Math.ceil(GW/FS),FH=Math.ceil(GH/FS),F=new Float32Array(FW*FH*4);let n=0;
   for(let j=0;j<FH;j++)for(let i=0;i<FW;i++){const o=((FH-1-j)*FW+i)*4;F[o+2]=1;if(NEARG&&!(i<PGW&&j<PGH&&NEARG[j*PGW+i]===1))continue;const x=X0+(i+0.5)*FS,z=Z0+(j+0.5)*FS;
+    if(inRoyale(x,z,4)){const [cx,cz]=siteW(PROY,-PROY.U,0);F[o]=cx;F[o+1]=cz;F[o+2]=PROY.fx;F[o+3]=PROY.fz;n++;continue;}/* (Place Royale's flagstones in courses along its axis, from its corner) */
     const q=QUAYS.length?quayTan(x,z,9):null;if(q&&q[5]!==undefined){F[o]=q[5];F[o+1]=q[6];F[o+2]=q[2];F[o+3]=q[3];n++;continue;}
     const g=nearestSeg(x,z,r=>!!r.seg&&r.k!=='steps');if(g&&hyp(x-(g.ax+g.tx*clamp((x-g.ax)*g.tx+(z-g.az)*g.tz,0,g.l)),z-(g.az+g.tz*clamp((x-g.ax)*g.tx+(z-g.az)*g.tz,0,g.l)))<40){const s0=g.s0||0;F[o]=g.ax-s0*g.tx;F[o+1]=g.az-s0*g.tz;F[o+2]=g.tx;F[o+3]=g.tz;n++;}}/* (origin moved back along the street by its arc length: one continuous ribbon of courses down the whole street) */
   const t=new THREE.DataTexture(F,FW,FH,THREE.RGBAFormat,THREE.FloatType);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;t.userData.R=new THREE.Vector4(X0,Z0,FW*FS,FH*FS);
@@ -5756,6 +5774,8 @@ async function buildGround(){
   const sid=new Uint8Array(GW*GH*4);const HARD_SF=[255,255,255,255,255,0,110,0,0,0,255,255,255,255,255,255];/* by surface id: lot, asphalt, concrete, setts, pavers | dust | wood | grass, mulch, rubber | swalk, old setts, cute, flags, brick, quay */
   /* a roadway cell is drawn as roadway: a sidewalk, lot or lawn code left on it (a crossing apron from the map) becomes asphalt */
   const RS2=new Set([SF.CONCRETE,SF.SWALK,SF.LOT,SF.GRASS,SF.DUST,SF.MULCH,SF.RUBBER,SF.WOOD]);for(let k=0;k<GW*GH;k++)if(MASK[k]===M.ROAD&&RS2.has(COB[k]))COB[k]=SF.ASPHALT;
+  /* Place Royale: the square one flagstone floor, its kerbside strips the old town's sidewalk (the mapped footpaths across it had left a figure of eight in pavers) */
+  {let n=0;for(let z=118;z<=176;z++)for(let x=150;x<=210;x++){const k=mi(x+0.5,z+0.5);if(k<0||MASK[k]!==M.WALK||inSite(x+0.5,z+0.5)!==4)continue;if(inRoyale(x+0.5,z+0.5)){COB[k]=SF.FLAG;KIND[k]=4;}else COB[k]=SF.SWALK;n++;}console.info('[royale] square paved:',n,'m²');}
   const CL=new Uint8Array(GW*GH),WKC=new Uint8Array(GW*GH);for(let k=0;k<GW*GH;k++){const m=MASK[k];CL[k]=(m===M.WATER||m===M.BLD)?SF.LOT:COB[k];WKC[k]=(m===M.ROAD||(m===M.FREE&&COB[k]===SF.ASPHALT))?0:m===M.WALK?2:1;}
   /* the Quai Jacques-Cartier's concrete is its own paving (15): no aerial photo on it, so none of its photographed lawns show through */
   if(QJC&&RASTER)RASTER(QJC,k=>{const m=MASK[k];if((m===M.WALK||m===M.RES||m===M.FREE)&&(COB[k]===SF.CONCRETE||COB[k]===SF.PAVERS||COB[k]===SF.LOT))CL[k]=15;});

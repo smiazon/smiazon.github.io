@@ -653,9 +653,15 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       float L0=max(dot(c,vec3(0.299,0.587,0.114)),1e-4);float Lq=(floor(L0*7.0)+smoothstep(0.35,0.65,fract(L0*7.0)))/7.0;c*=mix(1.0,Lq/L0,0.55);
       col=grade(mix(c,vec3(0.06,0.055,0.075),ink*0.78))*vig;
       vec2 fc=gl_FragCoord.xy;col*=0.94+0.05*vn(fc*0.35)+0.03*vn(fc*1.7+13.0)-0.025*smoothstep(0.7,1.0,vn(vec2(fc.x*0.08,fc.y*1.1)));
-      if(mode>4.5){float l=dot(c,vec3(0.299,0.587,0.114));l=smoothstep(mix(0.025,0.07,lk.x),mix(0.36,0.62,lk.x),l);l=l*l*(3.0-2.0*l)*mix(vig,1.0,lk.x);
+      if(mode>4.5){/* NUIT CLAIRE (2026-11-30, the owner: two colours but never washed out): the light read against its own hour's range (lk.y the
+           floor, lk.z the top: applyTOD NUITK), a little local contrast (the light less its blur, so a cornice, a window, a cobble keep their edge
+           at any exposure), a soft shoulder instead of a clip at the top, then laid along the ink-to-paper ramp: part dithered, part continuous (lk.w) */
+        const vec3 W=vec3(0.299,0.587,0.114);float L=dot(c,W);vec2 o3=px*3.0;
+        float Lb=0.25*(dot(1.0-exp(-(texture2D(tS,vUv+o3).rgb+texture2D(tB,vUv+o3).rgb*bloom*1.25)*1.5),W)+dot(1.0-exp(-(texture2D(tS,vUv-o3).rgb+texture2D(tB,vUv-o3).rgb*bloom*1.25)*1.5),W)
+          +dot(1.0-exp(-(texture2D(tS,vUv+vec2(o3.x,-o3.y)).rgb+texture2D(tB,vUv+vec2(o3.x,-o3.y)).rgb*bloom*1.25)*1.5),W)+dot(1.0-exp(-(texture2D(tS,vUv-vec2(o3.x,-o3.y)).rgb+texture2D(tB,vUv-vec2(o3.x,-o3.y)).rgb*bloom*1.25)*1.5),W));
+        float x=max(L+(L-Lb)*1.1-lk.y,0.0)/max(lk.z-lk.y,1e-3);float l=clamp((1.0-exp(-2.2*x))/0.936,0.0,1.0);l=mix(l,l*l*(3.0-2.0*l),0.5)*mix(vig,1.0,0.6);
         vec2 g2=gl_FragCoord.xy;float n=mix(h21(floor(g2))*0.8+h21(floor(g2*0.5))*0.2,h21(floor(g2))*0.5+vn(g2*0.42)*0.32+vn(g2*0.09+5.0)*0.18,lk.x);/* (by day the speckle gathers in clumps, like a print's) */
-        vec3 duo=mix(cDark,cLight,step(n,l));col=mix(col,col*mix(cDark,cLight,0.5)*1.6,0.12);col=mix(col,duo,dmix);}}
+        vec3 duo=mix(cDark,cLight,mix(step(n,l),l,lk.w));duo=mix(duo,cDark*0.7,ink*0.6);/* (the ink line keeps the shapes apart) */col=mix(col,duo,dmix);}}
     else { // duotone dither, blended with the real colours by dmix
       float l=dot(c,vec3(0.299,0.587,0.114));l=smoothstep(0.025,0.36,l);l=l*l*(3.0-2.0*l);l*=vig;
       float n=h21(floor(gl_FragCoord.xy))*0.8+h21(floor(gl_FragCoord.xy*0.5))*0.2;
@@ -664,7 +670,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       col=mix(real,duo,dmix);
 }
     /* vivid light keeps its own colour through the paint (aurora, neon, fireworks, the wheel) */
-    if(mode>0.5&&mode<2.5||(mode>4.5&&mode<5.5)){float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,1e-3);col=mix(col,c*vig*1.15,smoothstep(0.45,0.8,sat)*smoothstep(0.04,0.2,mx)*0.75*(1.0-lk.x*0.9));}/* (Nuit claire's print by day keeps to its two colours) */
+    if(mode>0.5&&mode<2.5||(mode>4.5&&mode<5.5)){float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,1e-3);col=mix(col,c*vig*1.15,smoothstep(0.45,0.8,sat)*smoothstep(0.04,0.2,mx)*0.75*(mode>4.5?0.1:1.0-lk.x*0.9));}/* (Nuit claire keeps to its two colours at every hour) */
     if(figA>0.01&&mode<12.5&&max(max(texture2D(tM,vUv).r,max(texture2D(tM,vUv+vec2(px.x,0.)).r,texture2D(tM,vUv-vec2(px.x,0.)).r)),max(texture2D(tM,vUv+vec2(0.,px.y)).r,texture2D(tM,vUv-vec2(0.,px.y)).r))>0.5){/* (no figure in the five texels: nothing to outline, the 27 reads skipped) */vec2 o1=px*(1.0+lk.x);/* (by day Nuit claire's line is two pixels) */float f0=fig(vUv);float e=max(max(fig(vUv+vec2(o1.x,0.)),fig(vUv-vec2(o1.x,0.))),max(fig(vUv+vec2(0.,o1.y)),fig(vUv-vec2(0.,o1.y))));
       float inner=min(min(fig(vUv+vec2(o1.x,0.)),fig(vUv-vec2(o1.x,0.))),min(fig(vUv+vec2(0.,o1.y)),fig(vUv-vec2(0.,o1.y))));float edge=max(e-f0,0.0)+f0*(1.0-inner);
       vec3 own=grade(c);float shade=smoothstep(0.0,0.5,dot(c,vec3(0.33)));vec3 white=vec3(0.97,0.97,0.95)*mix(0.84,1.0,shade);
@@ -2290,6 +2296,10 @@ const TODG={n:{n:[[1,1,1],[0,0,0],1],b:[[0.9,0.95,1.1],[0,0.004,0.014],0.94],g:[
   d:{n:[[0.8,0.88,1.12],[0,0.002,0.012],0.78],b:[[0.88,0.92,1.1],[0,0.004,0.014],0.9],g:[[1.08,0.98,0.88],[0.008,0.002,0],1.06],d:[[1,1,1],[0,0,0],1]}};
 /* Nuit claire's (and every pal-0 duotone's) navy and sodium orange, per hour: day a pale teal and warm cream, the golden hour plum and amber, the blue hour ink and lilac */
 const PALT={n:PALETTES[0],b:{dark:[0.05,0.09,0.4],light:[0.86,0.66,0.66]},g:{dark:[0.3,0.11,0.36],light:[1.0,0.64,0.26]},d:{dark:[0.16,0.3,0.54],light:[1.0,0.88,0.66]}};
+/* NUIT CLAIRE by the hour (2026-11-30, the owner: "the same vibe dark blue for night and orange for day", the 18:45 look the model): ink and
+   paper per hour, and the light's floor and top (lo, hi) each hour's picture is read against, so the day isn't washed to paper nor the night sunk in ink */
+export const NUITK={n:{dark:[0.025,0.04,0.17],light:[0.36,0.53,0.94],lo:0.02,hi:0.6},b:{dark:[0.1,0.07,0.3],light:[0.8,0.6,0.64],lo:0.03,hi:0.65},
+  g:{dark:[0.3,0.11,0.36],light:[1.0,0.64,0.26],lo:0.07,hi:0.8},d:{dark:[0.27,0.08,0.03],light:[1.0,0.65,0.27],lo:0.16,hi:1.3},soft:0.35,mix:0.96};
 export const TODS={on:1,k:0,key:'',pal:0,look:'',zone:''};/* look: the pair's own clock (STYLES tod); zone: Miko's district (main.js), Nuit claire's colours by day follow it *//* on: 0 freezes the look at its own hour (tests); k: the look's own share now */
 const _tc={},_ta=new THREE.Color(),_tb=new THREE.Color(),_tg=new THREE.Color(),_tv=new THREE.Vector3(),_tm=new THREE.Vector3();
 const tcol=(o,f,x)=>{const id=o._id||(o._id=Math.random());const k=id+f;let c=_tc[k];if(!c){c=_tc[k]=Array.isArray(x)?new THREE.Color(...x):new THREE.Color(x);}return c;};
@@ -2313,12 +2323,12 @@ export function applyTOD(T){LAST_T=T;if(VIBE.key==='sun')sunVP(T);const p=VP[VIB
   /* the picture's grade, and Nuit claire's two colours */
   {const G=TODG[nat==='n'?'n':'d'],u=compMat.uniforms;_tv.set(0,0,0);_tm.set(0,0,0);let sa=0;for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){const g=G[h];_tv.x+=g[0][0]*w;_tv.y+=g[0][1]*w;_tv.z+=g[0][2]*w;_tm.x+=g[1][0]*w;_tm.y+=g[1][1]*w;_tm.z+=g[1][2]*w;sa+=g[2]*w;}
     const q=TODS.on?Math.max(Math.min(keep,0.6),TODS.look==='lw'||TODS.look==='minuit'?0.7:0):1;/* (even a world that keeps its light takes some of the hour in its picture; the looks that draw their own night take little) */u.todT.value.set(1,1,1).lerp(_tv,1-q);u.todL.value.copy(_tm).multiplyScalar(1-q);u.todS.value=1+(sa-1)*(1-q);
-    if(TODS.pal===0&&TODS.on){u.cDark.value.set(0,0,0);u.cLight.value.set(0,0,0);const nc=TODS.look==='nuit'?ncDay(T):null;for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){const P=nc&&h!=='n'?(h==='d'?nc:{dark:PALT[h].dark,light:nc.light2[h]}):PALT[h];u.cDark.value.x+=P.dark[0]*w;u.cDark.value.y+=P.dark[1]*w;u.cDark.value.z+=P.dark[2]*w;u.cLight.value.x+=P.light[0]*w;u.cLight.value.y+=P.light[1]*w;u.cLight.value.z+=P.light[2]*w;}}}
+    if(TODS.pal===0&&TODS.on){u.cDark.value.set(0,0,0);u.cLight.value.set(0,0,0);const nu=TODS.look==='nuit';for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){const P=nu?NUITK[h]:PALT[h];u.cDark.value.x+=P.dark[0]*w;u.cDark.value.y+=P.dark[1]*w;u.cDark.value.z+=P.dark[2]*w;u.cLight.value.x+=P.light[0]*w;u.cLight.value.y+=P.light[1]*w;u.cLight.value.z+=P.light[2]*w;}}}
   /* the windows: rooms lit at night, dark by day */
   GFU.winN.value=T.winK;LAMP.k=T.lampK;if(TODS.look)lookTOD(T);}
 /* (2026-11-30) THE LOOKS THAT TURN WITH THE HOUR. GOLDEN HOUR (VP sun): the sunrise in the morning, the golden hour, the sunset, and a warm night of
-   its own, blended by where the sun stands. NUIT CLAIRE: by day a two-tone print (one ink and the paper, dithered; everyone white with a black
-   line), its ink by the district and the hour, a hint of orange in the paper; by night navy and sodium orange as it always was. LIGNE CLAIRE /
+   its own, blended by where the sun stands. NUIT CLAIRE: a two-tone print at every hour (one ink and the paper; by day everyone white with a black
+   line): burnt orange by day, plum and amber at the golden hour, navy and cool blue by night (NUITK). LIGNE CLAIRE /
    WOODBLOCK: the clean line by day, the print by night (labMat2 mode 140). MINUIT: its figures black and rimmed white by night, white and
    darkened at the sides by day (the compositor, mode 36). lk.x: the look's day share */
 const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -2326,17 +2336,9 @@ function sunVP(T){const P=VP.sun,wN=Math.min(1,T.n+T.b),dd=1-wN,mo=1-sm(11.5,13.
   const W=[[VP.sunrise,dd*mo*lo],[VP.golden,dd*(1-lo)*(1-hi)],[VP.warmday,dd*(1-lo)*hi],[VP.sunset,dd*(1-mo)*lo],[VP.warmnight,wN]];
   for(const f of ['hs','hg','ac','sc','water','fog']){const o=tcol(P,f,P[f]);o.setRGB(0,0,0);for(const [v,w] of W)if(w>0){const c=tcol(v,f,v[f]);o.r+=c.r*w;o.g+=c.g*w;o.b+=c.b*w;}}
   for(const f of ['hi','ai','si','fm']){let v=0;for(const [o,w] of W)v+=o[f]*w;P[f]=v;}P._mo=dd*mo*lo;P._dw=dd;}
-/* Nuit claire by day: an ink for each district (plum, prussian, pine, brick, violet, umber, teal), drifting with the hour (cooler in the morning,
-   plum at noon, brick toward evening), on a paper that warms to orange as the day goes */
-const NC_INK=[[0.47,0.12,0.36],[0.3,0.13,0.48],[0.12,0.22,0.52],[0.05,0.33,0.42],[0.1,0.34,0.22],[0.45,0.27,0.06],[0.58,0.16,0.1]];/* (round the colour wheel: plum, violet, prussian, teal, pine, umber, brick; neighbours blend without going grey) */
-const NCS={d:new THREE.Vector3(0.45,0.13,0.36),zone:null,out:{dark:[0,0,0],light:[0,0,0],light2:{b:[0,0,0],g:[0,0,0]}}};
-function ncDay(T){let ix=0;const z=TODS.zone||'';for(let i=0;i<z.length;i++)ix=(ix*31+z.charCodeAt(i))>>>0;const h=T.h,f=((h+18)%24)/3.5,n=NC_INK.length;/* (the hour walks the ink round the wheel, a step every three and a half hours, from the district's own) */
-  const i0=(ix+Math.floor(f))%n,a=NC_INK[i0],b2=NC_INK[(i0+1)%n],k=sm(0.6,1,f-Math.floor(f));const tgt=_tg.setRGB(a[0]+(b2[0]-a[0])*k,a[1]+(b2[1]-a[1])*k,a[2]+(b2[2]-a[2])*k);
-  const e=NCS.zone===z?0.02:1;NCS.zone=z;NCS.d.x+=(tgt.r-NCS.d.x)*e;NCS.d.y+=(tgt.g-NCS.d.y)*e;NCS.d.z+=(tgt.b-NCS.d.z)*e;/* (a new district's ink seeps in) */
-  const o=NCS.out,w=sm(9,18.5,h);o.dark[0]=NCS.d.x;o.dark[1]=NCS.d.y;o.dark[2]=NCS.d.z;o.light[0]=0.99;o.light[1]=0.86-0.08*w;o.light[2]=0.72-0.2*w;
-  o.light2.g[0]=1;o.light2.g[1]=0.68;o.light2.g[2]=0.34;o.light2.b[0]=0.88;o.light2.b[1]=0.66;o.light2.b[2]=0.6;return o;}
 function lookTOD(T){if(!T)return;const L=TODS.look,u=compMat.uniforms,F=FLATU;let dw=Math.min(1,Math.max(0,T.d+0.7*T.g+0.2*T.b));if(!TODS.on)dw=L==='lw'?1:L==='sun'?0.8:0;/* (frozen: each at its own hour) */
-  if(L==='nuit'){u.dmix.value=0.3+0.7*dw;u.figA.value=0.35+0.65*dw;u.lk.value.set(dw,0,0,0);
+  if(L==='nuit'){const K=NUITK;let lo=0,hi=0;for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){lo+=K[h].lo*w;hi+=K[h].hi*w;}if(!TODS.on){lo=K.n.lo;hi=K.n.hi;}
+    u.dmix.value=K.mix;u.figA.value=0.8+0.2*dw;u.lk.value.set(dw,lo,hi,K.soft);
     if(dw>0.5){F.uMode.value.set(1,0.3,0,0);F.uInk.value.setRGB(0.01,0.01,0.012);F.uRim.value.w=0;}else FLAT0();}/* (by day the figures white and flat with a black line, as Miko: the mask paints her the same) */
   else if(L==='sun'){u.lk.value.set(dw,VP.sun._mo||0,0,0);}
   else if(L==='lw'){u.lk.value.set(dw,0,0,0);if(dw>0.5){F.uMode.value.set(0,1,0,0);F.uInk.value.setRGB(0.02,0.02,0.025);}else{F.uMode.value.set(0,0.65,0,0);F.uInk.value.setRGB(0.07,0.05,0.09);F.uShd.value.set(0.5,0.56,0.8);}}

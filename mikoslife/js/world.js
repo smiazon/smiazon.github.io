@@ -214,6 +214,8 @@ export async function buildWorld(progress){
   D=await (await fetch('data/oldport.json')).json();_M('oldport.json');
   await mergeReal(D);_M('realdata');/* open data (city survey, Overture, OSM, city trees and fixtures) into D.points / D.mly before anything is placed */
   // keep the Guimard entrance at Square-Victoria clear of street furniture and trees from the surveys
+  /* Rue Le Royer Ouest stops at Rue Marie-Morin (owner, 2026-11-29): the stretch on to Boulevard Saint-Laurent is gone from the network (paint, kerbs, nav, sound, labels); its strip is the two lots' asphalt (royerStrip) */
+  for(const r of D.roads)if(r.n==='Rue Le Royer Ouest'&&r.p){const i=r.p.findIndex(q=>hyp(q[0]-ROYER_END[0],q[1]-ROYER_END[1])<0.5);if(i>0)r.p=r.p.slice(0,i+1);}
   D.roads=D.roads.filter(r=>r.n!=='Bouche de métro Guimard');if(D.barriers)D.barriers=D.barriers.filter(b=>{const P=b.p||b;try{return !P.some(q=>hyp(q[0]-GUIMARD[0],q[1]-GUIMARD[1])<5);}catch(e){return true;}});/* our entrance replaces the mapped stairs and wall */
   {/* the canal mouth's lock-gate footbridges (OSM draws them as a V along the mitre gates, and one beside a straight footbridge
       5 m away): one straight deck from bank to bank per crossing, a clean walk across */const FB=D.roads.filter(r=>r.b&&/^(footway|path|pedestrian|cycleway)$/.test(r.k)&&r.p&&r.p.length>=2&&r.p.every(([x,z])=>x>290&&x<560&&z>500&&z<1000)),drop=new Set();
@@ -356,7 +358,7 @@ export async function buildWorld(progress){
     const VEH0=new Set(['motorway','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','residential','unclassified','living_street']);let moved=0,pts=0;
     for(const r of D.roads){if(!VEH0.has(r.k)||!r.p||r.p.length<2)continue;const nm=norm(r.n);const dense=[r.p[0]];for(let i=0;i+1<r.p.length;i++){const [ax,az]=r.p[i],[bx,bz]=r.p[i+1];const L=hyp(bx-ax,bz-az),n=Math.max(1,Math.ceil(L/6));for(let k=1;k<=n;k++)dense.push([ax+(bx-ax)*k/n,az+(bz-az)*k/n]);}
       r.p=dense.map(([x,z])=>{pts++;let best=null,bd=1e9;for(let gx=Math.floor((x-8)/C);gx<=Math.floor((x+8)/C);gx++)for(let gz=Math.floor((z-8)/C);gz<=Math.floor((z+8)/C);gz++){for(const g of G.get(gx*65536+gz)||[]){const dx=g.bx-g.ax,dz=g.bz-g.az,L2=dx*dx+dz*dz||1;const t=clamp(((x-g.ax)*dx+(z-g.az)*dz)/L2,0,1);const px=g.ax+dx*t,pz=g.az+dz*t;let d=hyp(px-x,pz-z);if(nm&&g.nm&&(g.nm.includes(nm)||nm.includes(g.nm)))d*=0.5;if(d<bd){bd=d;best=[px,pz];}}}
-        if(best&&bd<4){moved++;return best;}return [x,z];});}
+        if(best&&bd<4){moved++;return best;}return [x,z];});r.p=snapSmooth(r.p);}
     console.info('[roads] snapped to the City centrelines:',moved,'/',pts,'points');})();_M('geobase snap');await breathe();
   const VEH=new Set(['motorway','trunk','trunk_link','primary','secondary','secondary_link','tertiary','tertiary_link','residential','unclassified','living_street','service']);
   const MAIN=new Set(['Rue Saint-Paul','Rue de la Commune','Rue Notre-Dame','Place Jacques-Cartier','Boulevard Saint-Laurent','Rue McGill','Rue Saint-Sulpice',"Place d'Armes",'Rue Bonsecours','Rue Saint-Vincent','Rue Saint-Jacques','Place Royale',"Place d'Youville",'Rue Saint-François-Xavier','Rue du Marché-Bonsecours']);
@@ -382,16 +384,22 @@ export async function buildWorld(progress){
           if(r.veh){if(cityR&&CITYR[k]!==1&&CITYR[k]!==0){/* (where the City has no polygon at all, a hole in its data, the map's road width stands) */if(c!==M.ROAD&&c!==M.BLD){MASK[k]=M.WALK;KIND[k]=3;COB[k]=r.cob?SF.SWALK:SF.CONCRETE;}continue;}MASK[k]=M.ROAD;KIND[k]=r.cob?2:1;COB[k]=r.surf;}else if(c!==M.ROAD){const inPark=c===M.PARK;MASK[k]=M.WALK;KIND[k]=r.s===3||r.k==='pier'?9:r.cob?2:r.k==='path'?6:3;COB[k]=r.surf>=0?r.surf:inPark||(c===M.FREE&&r.k==='path')?SF.DUST:SF.CONCRETE;if(COB[k]===SF.CONCRETE&&r.oldt&&!inPark)COB[k]=SF.SWALK;}}
         else if(d<half+sw&&(c===M.FREE||c===M.PARK)){if(cityR&&CITYR[k]===1){MASK[k]=M.ROAD;KIND[k]=r.cob?2:1;COB[k]=r.surf;}else{MASK[k]=M.WALK;KIND[k]=3;COB[k]=r.cob?SF.SWALK:SF.CONCRETE;}}}}}})();
   await breathe();if(CITYR)await (async()=>{// roadway the OSM widths missed → road (surface copied from the nearest street cell); sidewalks & traffic islands → walkways
+    const PED=pedCells();/* (a pedestrian street or square the City maps as roadway: paved, never road; and an OSM footway drawn out over the City's roadway is roadway) */
     const q=[];for(let k=0;k<GW*GH;k++)if(MASK[k]===M.ROAD&&CITYR[k]===1)q.push(k);let nr=0,nw=0;
-    for(let h=0;h<q.length;h++){const k=q[h];for(const d of [1,-1,GW,-GW]){const n=k+d;if(n<0||n>=GW*GH||CITYR[n]!==1)continue;const c=MASK[n];if(c!==M.FREE&&c!==M.PARK)continue;MASK[n]=M.ROAD;KIND[n]=KIND[k];COB[n]=COB[k];q.push(n);nr++;}}
+    for(let h=0;h<q.length;h++){const k=q[h];for(const d of [1,-1,GW,-GW]){const n=k+d;if(n<0||n>=GW*GH||CITYR[n]!==1)continue;const c=MASK[n];if(c!==M.FREE&&c!==M.PARK)continue;if(PED[n]){MASK[n]=M.WALK;KIND[n]=3;COB[n]=PED[n]-1;continue;}MASK[n]=M.ROAD;KIND[n]=KIND[k];COB[n]=COB[k];q.push(n);nr++;}}
     await breathe();const TC=new Uint8Array(GW*GH);/* one paving per sidewalk polygon, decided from its outline (cell by cell it flipped between setts and concrete) */
     for(const it of (V.trottoir||[]))if(it.k==='poly'&&it.p&&it.p[0]){const R0=it.p[0];let n=0,ns=0;for(let i=0;i<R0.length;i++){const a=R0[i],c2=R0[(i+1)%R0.length];const L=hyp(c2[0]-a[0],c2[1]-a[1]);for(let t=0;t<L;t+=2){const x=a[0]+(c2[0]-a[0])*t/L,z=a[1]+(c2[1]-a[1])*t/L;n++;let hit=false;for(let dz=-3;dz<=3&&!hit;dz+=1.5)for(let dx=-3;dx<=3;dx+=1.5){const kk=mi(x+dx,z+dz);if(kk>=0&&MASK[kk]===M.ROAD&&COB[kk]===SF.SETT){hit=true;break;}}if(hit)ns++;}}
       if(n)RINGS(it.p,k=>{TC[k]=ns/n>0.25?1:2;});}
+    /* one paving per sidewalk piece: an OSM sidewalk line drawn over part of it with its own surface (a 2 m band of pavers down a concrete
+       walk, a staircase strip of concrete along a paved one) gives it its paving only when it covers most of the piece; then all of it */
+    const PS=new Uint8Array(GW*GH);for(const it of (V.trottoir||[]))if(it.k==='poly'&&it.p&&it.p[0]){const cnt=new Map();let tot=0;RINGS(it.p,k=>{const c=MASK[k];if(c===M.WATER||c===M.BLD||c===M.BRIDGE||c===M.RES)return;tot++;const own=c===M.WALK&&COB[k]!==SF.CONCRETE&&COB[k]!==SF.SWALK&&COB[k]!==SF.LOT?COB[k]:255;cnt.set(own,(cnt.get(own)||0)+1);});
+      if(!tot)continue;let best=255,bn=0;for(const [c,m] of cnt)if(m>bn){bn=m;best=c;}RINGS(it.p,k=>{PS[k]=best;});}
     await breathe();for(let k=0;k<GW*GH;k++){if(CITYR[k]<2)continue;const c=MASK[k];if(c===M.WATER||c===M.BLD||c===M.BRIDGE||c===M.RES)continue;{const x=X0+(k%GW)+0.5,z=Z0+((k/GW)|0)+0.5;let cob=TC[k]===1;if(!TC[k])for(let a=0;a<6.28&&!cob;a+=0.785)for(const rr of [3,6,9]){const kk=mi(x+Math.cos(a)*rr,z+Math.sin(a)*rr);if(kk>=0&&MASK[kk]===M.ROAD&&COB[kk]===SF.SETT){cob=true;break;}}
-      const keepSurf=c===M.WALK&&COB[k]!==SF.CONCRETE&&COB[k]!==SF.SWALK&&COB[k]!==SF.LOT;MASK[k]=M.WALK;KIND[k]=3;if(!keepSurf)COB[k]=cob?SF.SWALK:SF.CONCRETE;nw++;}}
+      const ps=PS[k],keepSurf=ps?ps!==255:(c===M.WALK&&COB[k]!==SF.CONCRETE&&COB[k]!==SF.SWALK&&COB[k]!==SF.LOT);MASK[k]=M.WALK;KIND[k]=3;if(ps&&ps!==255)COB[k]=ps;else if(!keepSurf)COB[k]=cob?SF.SWALK:SF.CONCRETE;nw++;}}
     CITYMASK=CITYR;console.info('[roads] City roadway +',nr,'m², sidewalks/islands',nw,'m²');
-        await breathe();rasterCleanup(CITYR);await breathe();walkIslands();
+        await breathe();cityRoadway(CITYR,PED);await breathe();rasterCleanup(CITYR);await breathe();walkIslands();
     })();
+  await breathe();royerStrip();roadSurfaces();
   await breathe();(()=>{for(let k=0;k<GW*GH;k++)if(MASK[k]===M.RES&&KIND[k]===9&&COB[k]===SF.LOT)COB[k]=SF.PAVERS;})();
   await breathe();digPond();
   TERR.fn=OFS;
@@ -443,7 +451,7 @@ export async function buildWorld(progress){
       for(let s=0;s<=r.L;s+=st){const q=roadAt(r,s),y=Y(s)-0.08,nx=-q.tz,nz=q.tx;for(let o=-(half+3);o<=half+3;o+=st){const x=q.x+nx*o,z=q.z+nz*o,tg=terrainAt(x,z);if(tg>y)lower(x,z,lat(o,y,tg));}}
       for(const [s0,dir] of [[0,-1],[r.L,1]]){const q=roadAt(r,s0),y0=Y(s0)-0.08,tx=q.tx*dir,tz=q.tz*dir,nx=-q.tz,nz=q.tx;for(let t=st;t<=8;t+=st){const w=1-t/8;for(let o=-(half+3);o<=half+3;o+=st){const x=q.x+tx*t+nx*o,z=q.z+tz*t+nz*o,tg=terrainAt(x,z);if(tg>y0)lower(x,z,lat(o,y0*w+tg*(1-w),tg));}}}}/* and the approach eases back up to the ground over 8 m */
     if(nb)console.info('[terrain] bridge abutments cut down to their decks:',nb,'nodes');})();
-  _M('levelling, kerbs, abutments');await breathe();await planQuays();_M('planQuays');await breathe();
+  _M('levelling, kerbs, abutments');await breathe();await planQuays();_M('planQuays');await breathe();streetDespike();_M('streetDespike');await breathe();
   /* the city model's walls stand on its own survey's ground: where the game ground ends up lower, their bottoms come down to meet it */
   if(CITY&&ELEV)(()=>{let nb=0;for(const g of CITY.groups){const pos=new Float32Array(CITYBIN,g.pos,g.n*3),kd=new Uint8Array(CITYBIN,g.kind,g.n);for(let t=0;t+2<g.n;t+=3){if(kd[t]===0)continue;const o=t*3;
       const ux=pos[o+3]-pos[o],uy=pos[o+4]-pos[o+1],uz=pos[o+5]-pos[o+2],vx=pos[o+6]-pos[o],vy=pos[o+7]-pos[o+1],vz=pos[o+8]-pos[o+2];const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,nl=Math.hypot(nx,ny,nz)||1;if(Math.abs(ny/nl)>0.3)continue;
@@ -2811,6 +2819,11 @@ function widenWalks(){if(!(V&&V.trottoir&&V.chaussee&&RINGS))return;const t0=per
     const e1=es[0],e2=es.find(e=>e!==e1&&Math.abs(e1.nx*e.nz-e1.nz*e.nx)>0.3);
     if(e2){const det=e1.nx*e2.nz-e1.nz*e2.nx;dx=(e1.d*e2.nz-e2.d*e1.nz)/det;dz=(e1.nx*e2.d-e2.nx*e1.d)/det;}else{let nx=0,nz=0,d=0;for(const e of es){nx+=e.nx;nz+=e.nz;d+=e.d;}const l=hyp(nx,nz)||1;d/=es.length;dx=nx/l*d;dz=nz/l*d;}
     const l=hyp(dx,dz);if(l>dm*2.2){dx*=dm*2.2/l;dz*=dm*2.2/l;}DV.set(k,[dx,dz]);}
+  /* the moves eased along each outline (two gentle passes round the ring): where its edges flickered between facing the street and not, the
+     corners of a bend went out by turns and the kerb line came out as a saw */
+  for(const it of V.trottoir){if(it.k!=='poly')continue;for(const R of it.p){const n=R.length;if(n<4)continue;let A=R.map(p=>DV.get(VK(p[0],p[1]))||null);if(!A.some(Boolean))continue;
+    for(let pass=0;pass<2;pass++){const B=A.map((d,i)=>{const a=A[(i-1+n)%n],c=A[(i+1)%n];if(!d&&!(a&&c))return d;const z=[0,0];const add=(q,w)=>{if(q){z[0]+=q[0]*w;z[1]+=q[1]*w;}};add(a,0.25);add(d,0.5);add(c,0.25);return z;});A=B;}
+    R.forEach((p,i)=>{if(A[i])DV.set(VK(p[0],p[1]),A[i]);});}}
   /* the roadway outline follows: a shared corner moves with the sidewalk's, a point lying along a sidewalk edge moves with that edge */
   const dvAt=(x,z)=>{const d=DV.get(VK(x,z));if(d)return d;let best=null,bd=0.2;TG.near(x,z,e=>{const ex=e.b[0]-e.a[0],ez=e.b[1]-e.a[1],l2=ex*ex+ez*ez;const f=clamp(((x-e.a[0])*ex+(z-e.a[1])*ez)/l2,0,1);const dd=hyp(x-e.a[0]-ex*f,z-e.a[1]-ez*f);if(dd<bd){bd=dd;const A=DV.get(VK(e.a[0],e.a[1]))||[0,0],B=DV.get(VK(e.b[0],e.b[1]))||[0,0];best=[A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f];}});return best;};
   const MOVE=[];let nc=0;for(const it of V.chaussee)if(it.k==='poly')for(const R of it.p)for(const p of R){const d=dvAt(p[0],p[1]);if(d&&(d[0]||d[1])){MOVE.push([p,d]);nc++;}}
@@ -2820,6 +2833,33 @@ function widenWalks(){if(!(V&&V.trottoir&&V.chaussee&&RINGS))return;const t0=per
 // a sidewalk outline cleaned of raster jitter (closed ring, 12 cm), so a kerb follows the real line
 function kerbDP(R){const P=R.map(p=>[p[0],p[1]]);if(P.length<4)return P;const dp=(Q,eps)=>{if(Q.length<3)return Q;let md=0,mi2=0;const [ax,az]=Q[0],[bx,bz]=Q[Q.length-1];const L=hyp(bx-ax,bz-az)||1;for(let i=1;i<Q.length-1;i++){const d=Math.abs((bx-ax)*(az-Q[i][1])-(ax-Q[i][0])*(bz-az))/L;if(d>md){md=d;mi2=i;}}return md>eps?dp(Q.slice(0,mi2+1),eps).slice(0,-1).concat(dp(Q.slice(mi2),eps)):[Q[0],Q[Q.length-1]];};
   let far=1,fd=0;for(let i=1;i<P.length;i++){const d=hyp(P[i][0]-P[0][0],P[i][1]-P[0][1]);if(d>fd){fd=d;far=i;}}const C=P.concat([P[0]]);return dp(C.slice(0,far+1),0.12).slice(0,-1).concat(dp(C.slice(far),0.12)).slice(0,-1);}
+/* the border between roadway and pavement (or lawn) as smooth lines: the road's share of each cell's neighbourhood (the same Gaussian as
+   surfSDF) traced at one half by marching squares between the cell centres, only where the four cells are all road or pavement; chained
+   into whole lines with the road on their left, a corner-cutting pass (bends come out round, not as 1 m facets), straight runs thinned */
+function kerbLines(){const t0=performance.now(),N=GW*GH,R=SDF_R,WN=2*R+1,WT=new Float32Array(WN*WN);for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++)WT[(dj+R)*WN+di+R]=Math.exp(-(di*di+dj*dj)*SDF_A);
+  const RD=new Uint8Array(N),OK=new Uint8Array(N);for(let k=0;k<N;k++){const m=MASK[k];if(m===M.ROAD){RD[k]=1;OK[k]=1;}else if(m===M.WALK||m===M.PARK)OK[k]=1;}
+  const Fv=new Float32Array(N);for(let k=0;k<N;k++)Fv[k]=RD[k];
+  /* the share, only near a road edge */
+  for(let j=R+1;j<GH-R-1;j++){const r=j*GW;for(let i=R+1;i<GW-R-1;i++){const k=r+i;if(!OK[k])continue;const v=RD[k];if(RD[k+1]===v&&RD[k-1]===v&&RD[k+GW]===v&&RD[k-GW]===v&&RD[k+2]===v&&RD[k-2]===v&&RD[k+2*GW]===v&&RD[k-2*GW]===v&&RD[k+GW+1]===v&&RD[k-GW-1]===v&&RD[k+GW-1]===v&&RD[k-GW+1]===v)continue;
+    let W=0,F=0;for(let dj=-R;dj<=R;dj++){const row=k+dj*GW,tb=(dj+R)*WN+R;for(let di=-R;di<=R;di++){const q=row+di;if(!OK[q])continue;const w=WT[tb+di];W+=w;if(RD[q])F+=w;}}Fv[k]=W>0?F/W:RD[k];}}/* (road against pavement only, as surfSDF weighs a border: a wall or a lot beyond leaves it be) */
+  const PX=new Map();const ptOf=(e)=>{let p=PX.get(e);if(p)return p;const k=e>>1,v=e&1,k2=v?k+GW:k+1,a=Fv[k],b=Fv[k2],t=clamp((0.5-a)/((b-a)||1e-6),0,1),x=X0+(k%GW)+0.5+(v?0:t),z=Z0+((k/GW)|0)+0.5+(v?t:0);p=[x,z];PX.set(e,p);return p;};
+  const NXT=new Map(),HASP=new Set();
+  const seg=(ea,eb,rx,rz)=>{const A=ptOf(ea),B=ptOf(eb);const tx=B[0]-A[0],tz=B[1]-A[1];if((tx*(rz-A[1])-tz*(rx-A[0]))<0){const q=ea;ea=eb;eb=q;}/* road on the left */if(NXT.has(ea))return;NXT.set(ea,eb);HASP.add(eb);};
+  for(let j=0;j<GH-1;j++){const r=j*GW;for(let i=0;i<GW-1;i++){const k0=r+i,k1=k0+1,k3=k0+GW,k2=k3+1;if(!(OK[k0]&&OK[k1]&&OK[k2]&&OK[k3]))continue;
+    const f0=Fv[k0]>=0.5,f1=Fv[k1]>=0.5,f2=Fv[k2]>=0.5,f3=Fv[k3]>=0.5,nr=f0+f1+f2+f3;if(nr===0||nr===4)continue;
+    const E=[2*k0,2*k1+1,2*k3,2*k0+1];/* bottom c0-c1, right c1-c2, top c3-c2, left c0-c3 */const C=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]],fs=[f0,f1,f2,f3];
+    const cx=X0+i+0.5,cz=Z0+j+0.5;
+    if(nr===2&&f0===f2){/* a saddle: the centre decides which corners join */const mid=(Fv[k0]+Fv[k1]+Fv[k2]+Fv[k3])/4>=0.5;for(let c=0;c<4;c++){if(fs[c]===mid)continue;/* an isolated corner of the other kind */const ea=E[(c+3)%4],eb=E[c];const rx=fs[c]?cx+C[c][0]-i:cx+0.5,rz=fs[c]?cz+C[c][1]-j:cz+0.5;seg(ea,eb,rx,rz);}continue;}
+    const cut=[];for(let e=0;e<4;e++){const a=fs[e],b=fs[(e+1)%4];if(a!==b)cut.push(E[e]);}if(cut.length!==2)continue;
+    let rx=0,rz=0,nc=0;for(let c=0;c<4;c++)if(fs[c]){rx+=cx+C[c][0]-i;rz+=cz+C[c][1]-j;nc++;}seg(cut[0],cut[1],rx/nc,rz/nc);}}
+  /* chained: open lines from their first point, then the closed rings */
+  const used=new Set(),out=[];const walk=(e0)=>{const P=[];let e=e0,closed=false;for(let g=0;g<200000;g++){if(used.has(e)){closed=e===e0;break;}used.add(e);const p=ptOf(e);P.push(p[0],p[1]);const nx=NXT.get(e);if(nx===undefined)break;e=nx;}if(closed){P.push(P[0],P[1]);}return {P,closed};};
+  for(const e of NXT.keys())if(!HASP.has(e)&&!used.has(e))out.push(walk(e));for(const e of NXT.keys())if(!used.has(e))out.push(walk(e));
+  const res=[];let np=0;for(const {P,closed} of out){if(P.length<6)continue;
+    /* one corner-cutting pass (Chaikin), ends kept */let Q=[];const n=P.length/2;if(!closed)Q.push(P[0],P[1]);for(let i=0;i+1<n;i++){const ax=P[2*i],az=P[2*i+1],bx=P[2*i+2],bz=P[2*i+3];if(i>0||closed)Q.push(ax*0.75+bx*0.25,az*0.75+bz*0.25);if(i+2<n||closed)Q.push(ax*0.25+bx*0.75,az*0.25+bz*0.75);}if(closed)Q.push(Q[0],Q[1]);else Q.push(P[2*n-2],P[2*n-1]);
+    /* straight runs thinned (1.5 cm, at most 2 m a piece, so the stone still follows the ground) */const m=Q.length/2,keep=new Uint8Array(m);keep[0]=keep[m-1]=1;let st=[[0,m-1]];if(closed){let far=1,fd=-1;for(let i=1;i<m-1;i++){const d=hyp(Q[2*i]-Q[0],Q[2*i+1]-Q[1]);if(d>fd){fd=d;far=i;}}keep[far]=1;st=[[0,far],[far,m-1]];}/* (a ring starts and ends on one point: split at its far side first, or it thinned to nothing) */while(st.length){const [a,b]=st.pop();if(b-a<2)continue;const ax=Q[2*a],az=Q[2*a+1],bx=Q[2*b],bz=Q[2*b+1],L=hyp(bx-ax,bz-az)||1e-6;let md=0,mi2=-1;for(let i=a+1;i<b;i++){const d=Math.abs((bx-ax)*(az-Q[2*i+1])-(ax-Q[2*i])*(bz-az))/L;if(d>md){md=d;mi2=i;}}if(md>0.015||L>2){if(mi2<0)mi2=(a+b)>>1;keep[mi2]=1;st.push([a,mi2],[mi2,b]);}}
+    const O=[];for(let i=0;i<m;i++)if(keep[i])O.push(Q[2*i],Q[2*i+1]);O.closed=closed;np+=O.length/2;res.push(O);}
+  AUDIT.kerbLines=res;console.info('[curbs] border lines traced:',res.length,'lines,',np,'points',Math.round(performance.now()-t0),'ms');return res;}
 // a run of kerb pieces as one strip: 22 cm granite, top 14 cm above the ground, mitred normals, heights smoothed along it
 function kerbStrip(F,closed){const pts=[];const N=F.length;const nrm=(a,b)=>{let nx=a.nx+b.nx,nz=a.nz+b.nz;const l=hyp(nx,nz)||1;nx/=l;nz/=l;const c=Math.max(0.5,nx*b.nx+nz*b.nz);return [nx/c,nz/c];};
   for(let i=0;i<N;i++){const f=F[i];if(i===0){const [mx,mz]=closed?nrm(F[N-1],f):[f.nx,f.nz];pts.push({x:f.x-f.tx*f.pl/2,z:f.z-f.tz*f.pl/2,nx:mx,nz:mz,dr:f.drop||(closed&&F[N-1].drop)});}
@@ -2836,37 +2876,28 @@ function kerbStrip(F,closed){const pts=[];const N=F.length;const nrm=(a,b)=>{let
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));fastNormals(g);const ta=TERR.anchor;TERR.anchor=0;props.add(g,KERB_I,0x75716a);TERR.anchor=ta;}
 const KERB_I=new THREE.Matrix4();let KBUILT=0;let CURVSEG=new Set();
 /* the streets a kerb answers to (one filter for every nearestSeg call: it built its kind list on every candidate segment) */const KERB_NOT=['sidewalk','crossing','footway','path','steps'],KERB_ROAD=r=>!!r.seg&&(r.veh||r.k==='pedestrian')&&!KERB_NOT.includes(r.k);
-async function buildCurbs(){if(V&&V.trottoir){let n=0;const ILOT=new Set(V.ilot||[]);
-  const EK=(ax,az,bx,bz)=>{const a=Math.round(ax*10)+','+Math.round(az*10),b=Math.round(bx*10)+','+Math.round(bz*10);return a<b?a+'|'+b:b+'|'+a;};const RDP=new Map();const rdp=R=>{let q=RDP.get(R);if(!q)RDP.set(R,q=kerbDP(R));return q;};const EC=new Map();for(const it of V.trottoir)if(it.k==='poly')for(const R0 of it.p){const R=rdp(R0);for(let i=0;i<R.length;i++){const p=R[i],q=R[(i+1)%R.length],k=EK(p[0],p[1],q[0],q[1]);EC.set(k,(EC.get(k)||0)+1);}}for(const it of V.trottoir.concat(V.ilot||[])){await breathe();if(it.k!=='poly')continue;
-    if(ILOT.has(it)&&it.p[0]&&it.p[0].length>2){/* a thin island (a bike-lane separator, a median curb): one continuous low concrete curb, not loose dashes of kerb */const R0=it.p[0];let A=0,Pm=0;for(let i=0;i<R0.length;i++){const a=R0[i],c=R0[(i+1)%R0.length];A+=a[0]*c[1]-c[0]*a[1];Pm+=hyp(c[0]-a[0],c[1]-a[1]);}A=Math.abs(A)/2;
+async function buildCurbs(){if(V&&V.trottoir){let n=0,nl=0,nrun=0;const ILOT=new Set(V.ilot||[]);
+  for(const it of V.ilot||[]){await breathe();if(it.k!=='poly')continue;
+    if(it.p[0]&&it.p[0].length>2){/* a thin island (a bike-lane separator, a median curb): one continuous low concrete curb, not loose dashes of kerb */const R0=it.p[0];let A=0,Pm=0;for(let i=0;i<R0.length;i++){const a=R0[i],c=R0[(i+1)%R0.length];A+=a[0]*c[1]-c[0]*a[1];Pm+=hyp(c[0]-a[0],c[1]-a[1]);}A=Math.abs(A)/2;
       if(Pm>0&&2*A/Pm<1.0){const o=obbOf(R0);const alongX=o.w>=o.d,L=alongX?o.w:o.d,T=Math.max(0.3,alongX?o.d:o.w);if(L>1.2){const ax=alongX?Math.cos(o.ry):Math.sin(o.ry),az=alongX?-Math.sin(o.ry):Math.cos(o.ry);const pcs=Math.max(1,Math.round(L/2.5)),pl=L/pcs;
-        const Tw=Math.max(0.3,Math.min(T,2*A/Pm));for(let q=0;q<pcs;q++){const u=-L/2+pl*(q+0.5),x=o.cx+ax*u,z=o.cz+az*u;const ya=OFS(x-ax*pl/2,z-az*pl/2),yb=OFS(x+ax*pl/2,z+az*pl/2);props.add(BOX3,mat(x,-0.06,z,Math.atan2(ya-yb,pl),Math.atan2(ax,az),0,Tw,0.18,pl+0.02),0x8a867e);}n++;}continue;}}/* pitched with the ground: no staircase up a ramp */
-    for(const R0 of it.p){/* the whole ring at once, so gaps and lone pieces are judged across its corners */
-      const R=rdp(R0);if(R.length<3)continue;
-      const fillIsland=()=>{if(!ILOT.has(it))return;let A=0,Pm=0;for(let i=0;i<R.length;i++){const a=R[i],c=R[(i+1)%R.length];A+=a[0]*c[1]-c[0]*a[1];Pm+=hyp(c[0]-a[0],c[1]-a[1]);}A=Math.abs(A)/2;/* an island the kerb really rings is filled: lawn if it is big enough, paving if not (a painted island stays asphalt) */
-        if(A<=6||KBUILT<Pm*0.5)return;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of R){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
-          for(let z=Math.floor(z0);z<=z1;z++)for(let x=Math.floor(x0);x<=x1;x++){if(!pip(R,x+0.5,z+0.5))continue;const k=mi(x+0.5,z+0.5);if(k<0)continue;const m=MASK[k];if(m===M.ROAD||m===M.FREE){MASK[k]=A>20?M.PARK:M.WALK;COB[k]=A>20?SF.GRASS:SF.CONCRETE;}}};KBUILT=0;
-      const side=(x,z,nx,nz,sg)=>{let r=0,w=0;for(const o of [0.6,1.1,1.6]){const qx=x+nx*sg*o,qz=z+nz*sg*o,m=maskAt(qx,qz);if(m===M.ROAD&&(maskAt(x+nx*sg*2.2,z+nz*sg*2.2)===M.ROAD||inCarriage(qx,qz)))r++;else if(m===M.WALK||m===M.PARK||m===M.RES)w++;}return r>=2?1:w>=2?2:0;};
-      const F=[];for(let i=0;i<R.length;i++){const [ax,az]=R[i],[bx,bz]=R[(i+1)%R.length];const L=hyp(bx-ax,bz-az);if(L<0.4)continue;const tx=(bx-ax)/L,tz=(bz-az)/L,nx=-tz,nz=tx,ry=Math.atan2(tx,tz);
-        let skip=(EC.get(EK(ax,az,bx,bz))||0)>1;/* an edge two sidewalk polygons share is inside the sidewalk */
-        if(!skip&&L<2.5){const pv=R[(i-1+R.length)%R.length],nv=R[(i+2)%R.length];const turn=(qx,qz)=>{const l=hyp(qx,qz)||1;return (qx*tx+qz*tz)/l;};if(turn(ax-pv[0],az-pv[1])<0.5||turn(nv[0]-bx,nv[1]-bz)<0.5)skip=true;}/* the little end caps of a sidewalk */
-        const pcs=Math.max(1,Math.round(L/1.2)),pl=L/pcs;for(let q=0;q<pcs;q++){const tm=pl*(q+0.5),x=ax+tx*tm,z=az+tz*tm;let v=0;if(!skip){const a=side(x,z,nx,nz,1),b=side(x,z,nx,nz,-1);v=(a===1&&b===2)?1:(a===2&&b===1)?-1:0;}F.push({x,z,tx,tz,nx,nz,ry,pl,v,edge:i});}}
-      const NF=F.length;if(!NF)continue;for(let k=0;k<NF;k++){const p0=F[(k-1+NF)%NF],p1=F[(k+1)%NF];if(!F[k].v&&p0.v&&p1.v&&p0.v===p1.v&&F[k].edge!==-1)F[k].fill=p0.v;}for(const f of F)if(f.fill){f.v=f.fill;}/* bridge single gaps, across corners too */
-      // runs of kerb along the ring: a run shorter than 2.6 m is a stray, unless it meets another run at a corner
-      let start=0;while(start<NF&&F[start].v&&F[(start-1+NF)%NF].v)start++;if(start>=NF)start=0;
-      const runs=[];let cur=null;for(let c=0;c<NF;c++){const f=F[(start+c)%NF];if(f.v){if(!cur)runs.push(cur=[]);cur.push(f);}else cur=null;}
-      const whole=runs.length===1&&runs[0].length===NF;
-      for(const run of runs){const len=run.reduce((a,f)=>a+f.pl,0);if(len<2.6)continue;/* (a whole tiny ring too: a 1 m stub is never a kerb) */
-        for(const f of run){const {x,z,tx,tz,nx,nz}=f,rs=f.v;
-          const g=nearestSeg(x+nx*rs*1.5,z+nz*rs*1.5,KERB_ROAD);
-          if(g&&g.r.k==='pedestrian'&&Math.abs((x+nx*rs*1.5-g.ax)*g.tz-(z+nz*rs*1.5-g.az)*g.tx)<(g.r.w||6)/2+1.5){f.off=1;continue;}/* a pedestrian street or square is flush: no kerb across it */
-          if(g&&g.r.veh&&(g.r.k==='service'||(g.r.w||6)<4)&&Math.abs(tx*g.tx+tz*g.tz)<0.5&&Math.abs((x-g.ax)*g.tz-(z-g.az)*g.tx)<(g.r.w||3)/2+0.6&&!inXwalk(x,z,0.3)){f.off=1;continue;}/* a lane mouth: the kerb stops (a flush ramp z-fought with the pavement) */
-          {const g2=nearestSeg(x,z,r=>r.veh&&!!r.seg&&!r.bridge);if(g2&&Math.abs(tx*g2.tx+tz*g2.tz)<0.5){const px=x-g2.ax,pz=z-g2.az,u=px*g2.tx+pz*g2.tz;if(u>-0.3&&u<g2.l+0.3&&Math.abs(px*g2.tz-pz*g2.tx)<(g2.r.w||6)/2+0.6){f.off=1;continue;}}}/* a piece running across any carriageway: no kerb across the lane */
-          if(inXwalk(x,z,0.5))f.drop=1;/* at a crosswalk the kerb drops flush with the road */}
-        /* one continuous stone strip per stretch, mitred round every bend, on a smoothed line of heights: no saw teeth */
-        let sub=[];const flushK=(closed)=>{const sl=sub.reduce((a,f)=>a+f.pl,0);if(sub.length&&sl>=1.0){kerbStrip(sub,closed);n+=sub.length;KBUILT+=sl;}sub=[];};
-        for(const f of run){if(f.off){flushK(false);continue;}sub.push(f);}flushK(whole&&!run.some(f=>f.off));}fillIsland();}}
-    console.info('[curbs] along the City sidewalk edges:',n);return;}
+        const Tw=Math.max(0.3,Math.min(T,2*A/Pm));for(let q=0;q<pcs;q++){const u=-L/2+pl*(q+0.5),x=o.cx+ax*u,z=o.cz+az*u;const ya=OFS(x-ax*pl/2,z-az*pl/2),yb=OFS(x+ax*pl/2,z+az*pl/2);props.add(BOX3,mat(x,-0.06,z,Math.atan2(ya-yb,pl),Math.atan2(ax,az),0,Tw,0.18,pl+0.02),0x8a867e);}n++;}}}}/* pitched with the ground: no staircase up a ramp */
+  /* the kerb itself: wherever roadway meets pavement or lawn, one line traced along the smoothed border of the two (the very curve the ground
+     shader draws, surfSDF), so it runs on unbroken from block to block and round every corner, whatever City polygons the pavement came in */
+  const CH=kerbLines();
+  for(const P of CH){await breathe();const N=P.length/2|0;if(N<2)continue;const closed=P.closed;
+    const F=[];for(let i=0;i+1<N;i++){const ax=P[2*i],az=P[2*i+1],bx=P[2*i+2],bz=P[2*i+3],L=hyp(bx-ax,bz-az);if(L<1e-4)continue;const tx=(bx-ax)/L,tz=(bz-az)/L,nx=-tz,nz=tx;/* (n: toward the road) */
+      const x=(ax+bx)/2,z=(az+bz)/2,f={x,z,tx,tz,nx,nz,ry:Math.atan2(tx,tz),pl:L};
+      if(!nearPlay(x,z)){f.off=1;F.push(f);continue;}/* (only round the play area: the far streets keep their memory) */
+      {const g=nearestSeg(x+nx*1.5,z+nz*1.5,KERB_ROAD);if(g&&g.r.k==='pedestrian'&&Math.abs((x+nx*1.5-g.ax)*g.tz-(z+nz*1.5-g.az)*g.tx)<(g.r.w||6)/2+1.5)f.off=1;}/* a pedestrian street or square is flush: no kerb along it */
+      if(!f.off){const g=nearestSeg(x+nx*1.5,z+nz*1.5,r=>r.veh&&!!r.seg&&!r.bridge);if(g&&(g.r.k==='service'||(g.r.w||6)<4)){const px=x+nx*1.5-g.ax,pz=z+nz*1.5-g.az,u=px*g.tx+pz*g.tz;if(u>-1&&u<g.l+1&&Math.abs(px*g.tz-pz*g.tx)<(g.r.w||3)/2+1.2)f.off=1;}}/* a lane mouth, or a lane's own edge: flush, no kerb */
+      if(!f.off&&inXwalk(x,z,0.5))f.drop=1;/* at a crosswalk the kerb drops flush with the road (the line runs on through it) */
+      F.push(f);}
+    if(!F.length)continue;
+    /* the stretches between flush bits; a stray under 2.6 m is no kerb */
+    let sub=[];const flushK=(cl)=>{const sl=sub.reduce((a,f)=>a+f.pl,0);if(sub.length&&sl>=2.6){kerbStrip(sub,cl);n+=sub.length;nrun++;}sub=[];};
+    const anyOff=F.some(f=>f.off);if(closed&&anyOff){let s0=F.findIndex(f=>f.off);const R2=F.slice(s0).concat(F.slice(0,s0));F.length=0;F.push(...R2);}
+    for(const f of F){if(f.off){flushK(false);continue;}sub.push(f);}flushK(closed&&!anyOff);nl++;}
+    console.info('[curbs] along the smoothed road and pavement border:',nl,'lines,',nrun,'stretches,',n,'pieces');return;}
   for(const r of D.roads){if(!r.veh||r.k==='service')continue;const half=r.w/2;for(const g of r.seg){const ry=Math.atan2(g.tx,g.tz);const nx=-g.tz,nz=g.tx;
     for(const sd of [-1,1]){let run=-1;const flush=(t1)=>{if(run<0)return;const L=t1-run;if(L>0.8){const n=Math.max(1,Math.round(L/1.2)),pl=L/n;for(let q=0;q<n;q++){const tm=run+pl*(q+0.5);const x=g.ax+g.tx*tm+nx*sd*half,z=g.az+g.tz*tm+nz*sd*half;const ya=OFS(x-g.tx*pl/2,z-g.tz*pl/2),yb=OFS(x+g.tx*pl/2,z+g.tz*pl/2);props.add(BOX3,mat(x,-0.08,z,Math.atan2(ya-yb,pl),ry,0,0.22,0.22,pl+0.02),0x75716a);}}run=-1;};// short granite blocks, each on the ground where it sits
       for(let t=0;t<=g.l;t+=1){const x=g.ax+g.tx*t+nx*sd*half,z=g.az+g.tz*t+nz*sd*half;const ok=maskAt(x+nx*sd*0.6,z+nz*sd*0.6)===M.WALK&&maskAt(x-nx*sd*0.6,z-nz*sd*0.6)===M.ROAD;if(ok){if(run<0)run=t;}else flush(t);}flush(g.l);}}}
@@ -2880,9 +2911,9 @@ function decorateStreets(){
       for(let s=R(2,6);s<L-2;s+=R(10,14)){const c=P(s,0);festoonAcross(c.x,c.z,-c.tz,c.tx,across+7,R(5,6.2),0.7,pal,false,false);/* hooked onto real walls, under their roofs */}
       }
     /* lane paint: a two-way street gets the yellow centre line; a one-way one only white lane lines when it is wide enough for two lanes */
-    if(r.veh){if(!r.cob&&(!r.o||r.w>=6.5))for(let s=0;s<L;s+=6){const q=P(s,0);if(maskAt(q.x,q.z)!==M.ROAD||XW.some(w=>Math.abs(w[0]-q.x)<5&&Math.abs(w[1]-q.z)<5)||inOtherCarriage(q.x,q.z,r))continue;/* no centre line through a junction (the cross street's lines painted an X) */if(r.o&&(s/6)%2)continue;/* (white lane dashes: every other one) */paint.add(BOXB,mat(q.x,0.01,q.z,0,Math.atan2(q.tx,q.tz),0,0.12,0.02,3),r.o?0xd8d8d8:0xd8b020,0.8);}
+    if(r.veh){if(!r.cob&&(!r.o||r.w>=6.5))for(let s=3;s<=L-3;s+=6){/* (whole dashes only: none hangs past the end of its piece of street) */const q=P(s,0);if(maskAt(q.x,q.z)!==M.ROAD||XW.some(w=>Math.abs(w[0]-q.x)<5&&Math.abs(w[1]-q.z)<5)||inOtherCarriage(q.x,q.z,r))continue;/* no centre line through a junction (the cross street's lines painted an X) */if(r.o&&(s/6)%2)continue;/* (white lane dashes: every other one) */paint.add(BOXB,mat(q.x,0.01,q.z,0,Math.atan2(q.tx,q.tz),0,0.12,0.02,3),r.o?0xd8d8d8:0xd8b020,0.8);}
       for(let s=R(8,20);s<L;s+=R(30,50)){const q=P(s,R(-1,1));if(maskAt(q.x,q.z)!==M.ROAD||covered(q.x,q.z)||inXwalk(q.x,q.z,0.6))continue;props.add(CYL,mat(q.x,0.005,q.z,0,0,0,0.45,0.01,0.45),0x1f2024);if(chance(0.3))SPOTS.steam.push([q.x,0.05,q.z,1]);}}
-    for(let k=0;k<L/(r.cob?9:16);k++){const q=P(R(0,L),R(-half,half));const c=maskAt(q.x,q.z);if(c!==M.ROAD&&c!==M.WALK)continue;const cg=new THREE.CircleGeometry(1,10);const pa=cg.attributes.position;for(let i=1;i<pa.count;i++){const f=R(0.7,1.2);pa.setXY(i,pa.getX(i)*f,pa.getY(i)*f);}puddleB.add(cg,mat(q.x,0.012,q.z,-PI/2,R(0,6),0,R(0.3,1.2),R(0.25,0.8),1));}
+    for(let k=0;k<L/(r.cob?9:16);k++){const q=P(R(0,L),R(-half,half));const c=maskAt(q.x,q.z);if(c!==M.ROAD&&c!==M.WALK)continue;const few=k%8===0&&!inOtherCarriage(q.x,q.z,r);/* (a few puddles, none out in a crossing: dark blots all over the setts read as patches of another paving; the dice still roll for the rest, so nothing after them moves) */const cg=new THREE.CircleGeometry(1,10);const pa=cg.attributes.position;for(let i=1;i<pa.count;i++){const f=R(0.7,1.2);pa.setXY(i,pa.getX(i)*f,pa.getY(i)*f);}{const pm=mat(q.x,0.012,q.z,-PI/2,R(0,6),0,R(0.3,1.2),R(0.25,0.8),1);if(few)puddleB.add(cg,pm);}}
     if(false)for(let k=0;k<L/40;k++){const q=P(R(0,L),R(-half*0.6,half*0.6));if(maskAt(q.x,q.z)!==M.WALK)continue;const sz=R(1.4,2.6);artPlane(pick(ARTS.chalk),q.x,0.022,q.z,Math.atan2(q.tx,q.tz)+R(-0.5,0.5),sz,sz,chalkB,-PI/2);}
   }
   for(const r of D.roads){if(!r.core||!(r.veh||r.k==='pedestrian')||r.L<15)continue;const half=r.w/2,sw=r.sw||1.5;let side=1;
@@ -2953,13 +2984,17 @@ export const QLOT={x:-111.07,z:672.13,fx:-0.815,fz:-0.579,u0:-9.5,u1:8.5,v0:-28,
 /* three places made by hand (2026-11): Cours Le Royer as a promenade under fairy lights, the pocket park on the two parking lots of Rue Saint-François-Xavier
    (events.js lays their ground, lights and people; dressSites below plants the trees and sets out the furniture), the infill on Rue du Saint-Sacrement.
    Frames like QLOT: u across, v along (Le Royer: v from Rue Saint-Sulpice; the lots: v in from the street, LOTN the north lot, LOTS the south one) */
+const ROYER_END=[148.7,-84.6];/* the Marie-Morin junction */
 export const ROYER={x:112.1,z:8.2,fx:0.3665,fz:-0.9304,TU:5.1,T:[],LAMP:[],BENCH:[]},LOTN={x:67,z:173.5,fx:0.629,fz:-0.778,T:[],TAB:[]},LOTS={x:67,z:190.5,fx:-0.629,fz:0.778,T:[],TAB:[]};
 export const siteW=(F,u,v)=>[F.x+u*F.fz+v*F.fx,F.z-u*F.fx+v*F.fz],siteUV=(F,x,z)=>{const dx=x-F.x,dz=z-F.z;return [dx*F.fz-dz*F.fx,dx*F.fx+dz*F.fz];};
 function inSite(x,z){let [u,v]=siteUV(ROYER,x,z);if(v>3.5&&v<147&&Math.abs(u)<8.8&&!(v>96&&v<104.5))return 1;[u,v]=siteUV(LOTN,x,z);if(u>-23.5&&u<24.5&&v>1.2&&v<34)return 2;[u,v]=siteUV(LOTS,x,z);if(u>-13.5&&u<10.5&&v>-3.6&&v<28.5)return 3;return 0;}
+/* the old Le Royer strip south of Rue Marie-Morin (its street is gone): open ground there is the lots' asphalt either side, one lot from wall to wall; the City's own sidewalks along Marie-Morin and Saint-Laurent stay */
+function royerStrip(){let n=0;const F=ROYER;/* (its old mouth on Saint-Laurent, pavement the street had drawn out into the boulevard where the City's data has a hole: the boulevard's roadway, so the kerb runs straight past) */for(let v=141;v<149;v+=0.5)for(let u=-10.5;u<=10.5;u+=0.5){const [x,z]=siteW(F,u,v),k=mi(x,z);if(k<0||MASK[k]!==M.WALK||(CITYMASK&&CITYMASK[k]>=1))continue;MASK[k]=M.ROAD;KIND[k]=1;COB[k]=SF.ASPHALT;n++;}
+  for(let v=104.5;v<141;v+=0.5)for(let u=-10.5;u<=10.5;u+=0.5){const [x,z]=siteW(F,u,v),k=mi(x,z);if(k<0)continue;const m=MASK[k];if(m!==M.FREE&&m!==M.WALK)continue;if(CITYMASK&&CITYMASK[k]>=1)continue;if(MASK[k]===M.FREE&&COB[k]===SF.ASPHALT)continue;MASK[k]=M.FREE;KIND[k]=0;COB[k]=SF.ASPHALT;n++;}console.info('[royer] strip south of Marie-Morin laid as lot:',n,'m²');}
 function dressSites(){const ta=TERR.anchor;TERR.anchor=null;const free=(x,z)=>{const m=maskAt(x,z);return m===M.FREE||m===M.WALK||m===M.PARK;};let nt=0;
   const tree=(F,u,v,h,r,c,rk)=>{const [x,z]=siteW(F,u,v);if(!free(x,z))return false;const t={x,y:OFS(x,z),z,h,r,t:0,lit:true,c};if(rk!==undefined){t.rk=rk;t.lush=true;}TREES.push(t);addObb(x,z,0.22,0.22,0,3,-1);F.T.push([u,v]);nt++;return true;};
   {/* Cours Le Royer: one kind of tree, the same size, in two rows 8 m apart; between them by turns a heritage lantern or a bench, clipped box in stone troughs either side */
-    const F=ROYER,U=F.TU,ry=Math.atan2(F.fx,F.fz),TC=new THREE.Color().setHSL(0.27,0.46,0.15),VT=[];for(let v=11;v<=91;v+=8)VT.push(v);VT.push(107,115,131,139);
+    const F=ROYER,U=F.TU,ry=Math.atan2(F.fx,F.fz),TC=new THREE.Color().setHSL(0.27,0.46,0.15),VT=[];for(let v=11;v<=91;v+=8)VT.push(v);/* (the promenade ends at Rue Marie-Morin) */
     const lamp=(x,z)=>{if(!place('heritage_lamp',x,0,z,ry,1.15))return;POSTS.push([x,z]);glow.add(SPH0,mat(x,4.02,z,0,0,0,0.12,0.16,0.12),0xfff0d8,3);addLight(x,4,z,0xffc68a,13,18).p=2;addHalo(x,4.1,z,2.8,'#ffd29a',0.45);addHalo(x,4.1,z,7,'#ffc68a',0.08);lampPool(x,z,5.5,0xffc68a);addObb(x,z,0.15,0.15,0,4.8,-1);};
     const hedge=(u,v)=>{const [x,z]=siteW(F,u,v);if(!free(x,z))return;props.add(BOXB,mat(x,-0.1,z,0,ry,0,0.9,0.5,1.56),0xa8a092);props.add(BOXB,mat(x,0.4,z,0,ry,0,0.98,0.07,1.64),0xbcb4a4);props.add(BOXB,mat(x,0.45,z,0,ry,0,0.72,0.5,1.38),0x24462a);props.add(BOXB,mat(x,0.93,z,0,ry,0,0.66,0.04,1.32),0x2e5a34);addObb(x,z,0.49,0.82,ry,0.95,-1);};
     for(const v of VT)for(const sd of [-1,1])tree(F,sd*U,v,5.0,1.9,TC.clone(),0);
@@ -3000,17 +3035,43 @@ function roadProfiles(){if(!ELEV||ES!==1)return;const W=EW,H=EH,N=W*H,T=new Floa
     const pr=new Float32Array(NS);for(let i=0;i<NS;i++){let a=0,c=0;for(let k=-4;k<=4;k++){const j=i+k;if(j<0||j>=NS)continue;a+=hc[j];c++;}pr[i]=a/c;}RP.push([r,pr,st,NS]);}
   /* streets that meet agree on the crossing's level: a steep street's median lags at its end (Bonsecours ran 1.4 m under Notre-Dame and the nearest-street fill left a step there), so each end eases onto the junction's median */
   {const G=new Map(),E=[];for(const q of RP){const [r,pr,,NS]=q;for(const e of [0,1]){const p=roadAt(r,e?r.L:0);const o={q,e,x:p.x,z:p.z,y:pr[e?NS-1:0]};E.push(o);const gk=Math.floor(p.x/4)*65536+Math.floor(p.z/4);let a=G.get(gk);if(!a){a=[];G.set(gk,a);}a.push(o);}}
-    let nj=0;for(const o of E){const ys=[];const gx=Math.floor(o.x/4),gz=Math.floor(o.z/4);for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)for(const p of G.get((gx+a)*65536+gz+b)||[])if(hyp(p.x-o.x,p.z-o.z)<1.5)ys.push(p.y);if(ys.length<2)continue;ys.sort((p,q)=>p-q);const n=ys.length,md=n&1?ys[n>>1]:(ys[n/2-1]+ys[n/2])/2,dy=md-o.y;if(Math.abs(dy)<0.15||Math.abs(dy)>2.5)continue;o.dy=dy;}
+    /* (and a street that runs on through the junction without ending there: its own level at that point; Bonsecours ended 1.3 m above Saint-Paul and the step stood in the crossing) */
+    const SG=new Map();for(const q of RP){const r=q[0];for(const g of r.seg){for(let i=Math.floor((Math.min(g.ax,g.bx)-2)/8);i<=Math.floor((Math.max(g.ax,g.bx)+2)/8);i++)for(let j=Math.floor((Math.min(g.az,g.bz)-2)/8);j<=Math.floor((Math.max(g.az,g.bz)+2)/8);j++){const k=i*65536+j;let a=SG.get(k);if(!a)SG.set(k,a=[]);a.push([q,g]);}}}
+    let nj=0;for(const o of E){const ys=[];const gx=Math.floor(o.x/4),gz=Math.floor(o.z/4);for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)for(const p of G.get((gx+a)*65536+gz+b)||[])if(hyp(p.x-o.x,p.z-o.z)<1.5)ys.push(p.y);
+      {const seen=new Set();for(const [q,g] of SG.get(Math.floor(o.x/8)*65536+Math.floor(o.z/8))||[]){if(q===o.q||seen.has(q))continue;const px=o.x-g.ax,pz=o.z-g.az,u=px*g.tx+pz*g.tz;if(u<-0.5||u>g.l+0.5||g.s0+u<1.5||g.s0+u>q[0].L-1.5||Math.abs(px*g.tz-pz*g.tx)>Math.max(1.5,(q[0].w||6)/2))continue;seen.add(q);const [,pr2,st2,NS2]=q,sf=(g.s0+u)/st2,i0=Math.min(NS2-2,Math.floor(sf));ys.push(pr2[i0]+(pr2[i0+1]-pr2[i0])*(sf-i0));ys.push(pr2[i0]+(pr2[i0+1]-pr2[i0])*(sf-i0));}}/* (a through street counts twice: it is the level both its halves meet at) */
+      if(ys.length<2)continue;ys.sort((p,q)=>p-q);const n=ys.length,md=n&1?ys[n>>1]:(ys[n/2-1]+ys[n/2])/2,dy=md-o.y;if(Math.abs(dy)<0.15||Math.abs(dy)>2.5)continue;o.dy=dy;}
     for(const o of E){if(!o.dy)continue;const [r,pr,st,NS]=o.q,Lr=Math.min(r.L*0.45,clamp(Math.abs(o.dy)/0.05,6,40));for(let i=0;i<NS;i++){const s=o.e?r.L-i*st:i*st;if(s>Lr)continue;pr[i]+=o.dy*(1-smooth(0,1,s/Lr));}nj++;}
+    /* two streets crossing right through each other (neither ends there) meet at one level too: the lesser one eases onto the greater's */
+    {const rk=r=>(RANK[r.k]||1)*10+(r.w||6)/10;let nx2=0;const done=new Set();
+      for(const qa of RP){const ra=qa[0];for(const ga of ra.seg){const cand=new Set();for(let i=Math.floor(Math.min(ga.ax,ga.bx)/8);i<=Math.floor(Math.max(ga.ax,ga.bx)/8);i++)for(let j=Math.floor(Math.min(ga.az,ga.bz)/8);j<=Math.floor(Math.max(ga.az,ga.bz)/8);j++)for(const e of SG.get(i*65536+j)||[])cand.add(e);
+        for(const [qb,gb] of cand){if(qb===qa||(ra.n&&ra.n===qb[0].n))continue;const key=ra.L<qb[0].L?ra:qb[0];const dx=gb.bx-gb.ax,dz=gb.bz-gb.az,ex=ga.bx-ga.ax,ez=ga.bz-ga.az,den=ex*dz-ez*dx;if(Math.abs(den)<1e-6)continue;const fx=gb.ax-ga.ax,fz=gb.az-ga.az,ta=(fx*dz-fz*dx)/den,tb=(fx*ez-fz*ex)/den;if(ta<0||ta>1||tb<0||tb>1)continue;
+          const sa=ga.s0+ta*ga.l,sb=gb.s0+tb*gb.l,rb=qb[0];if(sa<3||sa>ra.L-3||sb<3||sb>rb.L-3)continue;const pk=(ra.L+rb.L)*1000+Math.round(sa+sb);if(done.has(pk))continue;done.add(pk);
+          const at=(q,s)=>{const [,pr,st,NS]=q,f=s/st,i0=Math.min(NS-2,Math.floor(f));return pr[i0]+(pr[i0+1]-pr[i0])*(f-i0);};const ya=at(qa,sa),yb=at(qb,sb),dy=yb-ya;if(Math.abs(dy)<0.15||Math.abs(dy)>3)continue;
+          const [q,s0,d]=rk(ra)<rk(rb)?[qa,sa,dy]:[qb,sb,-dy];const [r,pr,st,NS]=q,Lr=clamp(Math.abs(d)/0.05,8,40);for(let i=0;i<NS;i++){const u=Math.abs(i*st-s0);if(u>Lr)continue;pr[i]+=d*(1-smooth(0,1,u/Lr));}nx2++;}}}
+      (AUDIT.STAT||(AUDIT.STAT={})).crossings=nx2;}
     (AUDIT.STAT||(AUDIT.STAT={})).junctions=nj;}
+
   for(const [r,pr,st,NS] of RP){
     const half=(r.w||6)/2,sw=(r.sw||2)+0.6,reach=half+sw+12;
     for(const g of r.seg){const x0=Math.floor(Math.min(g.ax,g.bx)-reach),x1=Math.ceil(Math.max(g.ax,g.bx)+reach),z0=Math.floor(Math.min(g.az,g.bz)-reach),z1=Math.ceil(Math.max(g.az,g.bz)+reach);
       for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const k=eAt(x,z);if(k<0)continue;const px=x-g.ax,pz=z-g.az,u=px*g.tx+pz*g.tz;if(u<-0.5||u>g.l+0.5)continue;const d=Math.abs(px*-g.tz+pz*g.tx);if(d>reach||d>=TD[k])continue;
-        const m=maskAt(x,z);if(m!==M.ROAD&&m!==M.WALK&&m!==M.FREE)continue;if(m===M.ROAD&&d>half+1.5)continue;/* (a plaza or forecourt keeps to the street too, within its slope limit) */const sf=(g.s0+clamp(u,0,g.l))/st,i0=Math.min(NS-2,Math.floor(sf)),t=pr[i0]+(pr[i0+1]-pr[i0])*(sf-i0);
-        T[k]=(d<=half+sw&&m!==M.FREE)?t:-1e4-t;TD[k]=d;TE[k]=Math.max(0,d-half-sw);}}}
+        const m=maskAt(x,z);if(m!==M.ROAD&&m!==M.WALK&&m!==M.FREE)continue;/* (roadway the City draws wider than the map's width is laid on the profile too: left on the raw survey it stood as a step beside the band) *//* (a plaza or forecourt keeps to the street too, within its slope limit) */const sf=(g.s0+clamp(u,0,g.l))/st,i0=Math.min(NS-2,Math.floor(sf)),t=pr[i0]+(pr[i0+1]-pr[i0])*(sf-i0);
+        T[k]=((d<=half+sw&&m!==M.FREE)||m===M.ROAD)?t:-1e4-t;TD[k]=d;TE[k]=Math.max(0,d-half-sw);}}}
   for(let k=0;k<N;k++){const t=T[k];if(t!==t)continue;if(t>-5000){ELEV[k]=Math.round(t*10);nset++;}else{const tt=-t-1e4,lim=0.1+0.05*Math.max(0,TE[k]);const v=ELEV[k]/10;const c=clamp(v,tt-lim,tt+lim);if(c!==v){ELEV[k]=Math.round(c*10);nset++;}}}
   (AUDIT.STAT||(AUDIT.STAT={})).profiles=[nsp,nset,Math.round(performance.now()-t0)];console.info('[terrain] street profiles:',nsp,'spike samples dropped,',nset,'nodes laid flush',Math.round(performance.now()-t0)+'ms');}
+/* the last word on the streets' own ground, once every street, square and quay pass has set its level: roadway and pavement nodes take a
+   gentle average of the street nodes round them (5 m, three times), leaving out any neighbour more than 0.8 m off (a retaining wall, a quay
+   step stays a step). The seams where two streets' profiles met, the survey's leftover humps and dips, the ripples along a path: graded out */
+function streetDespike(){if(!ELEV||ES!==1)return;const t0=performance.now(),W=EW,H=EH,N=W*H;const ST=new Uint8Array(N);const PG=8,PW=Math.ceil(W/PG)+1,PH=Math.ceil(H/PG)+1,inP=new Uint8Array(PW*PH);for(let b=0;b<PH;b++)for(let a=0;a<PW;a++)inP[b*PW+a]=pip(PLAY,EX0+a*PG+PG/2,EZ0+b*PG+PG/2)?1:0;
+  const BADM=new Uint8Array(N);for(let jj=0;jj<H;jj++)for(let ii=0;ii<W;ii++){const m=maskAt(EX0+ii,EZ0+jj);if(m===M.BRIDGE||m===M.WATER||m===M.TRENCH)BADM[jj*W+ii]=1;}
+  for(const r of D.roads){if((r.k!=='steps'&&!r.b&&!r.bridge)||!r.seg)continue;for(const g of r.seg)for(let t=0;t<=g.l;t+=0.5){const x=Math.round(g.ax+g.tx*t-EX0),z=Math.round(g.az+g.tz*t-EZ0);if(x>=0&&z>=0&&x<W&&z<H)BADM[z*W+x]=1;}}
+  const D3=new Uint8Array(N);for(let jj=3;jj<H-3;jj++)for(let ii=3;ii<W-3;ii++){const k=jj*W+ii;if(!BADM[k]||(BADM[k-1]&&BADM[k+1]&&BADM[k-W]&&BADM[k+W]))continue;for(let dj=-4;dj<=4;dj++)for(let di=-4;di<=4;di++){const q=k+dj*W+di;if(q>=0&&q<N)D3[q]=1;}}
+  let ns=0;for(let jj=2;jj<H-2;jj++)for(let ii=2;ii<W-2;ii++){if(!inP[((jj/PG)|0)*PW+((ii/PG)|0)])continue;const k=jj*W+ii;if(D3[k])continue;const m=maskAt(EX0+ii,EZ0+jj);if(m===M.ROAD){ST[k]=2;ns++;}else if(m===M.WALK){ST[k]=1;ns++;}}/* (2: roadway; within one roadway a step of up to 2 m is a seam to grade out too, no street has a cliff in it) */
+  const E=new Float32Array(N);for(let k=0;k<N;k++)E[k]=ELEV[k];const T=new Float32Array(N);
+  for(let pass=0;pass<4;pass++){for(let jj=2;jj<H-2;jj++)for(let ii=2;ii<W-2;ii++){const k=jj*W+ii;if(!ST[k])continue;const h=E[k],rk=ST[k]===2;let a=0,c=0;for(let dj=-2;dj<=2;dj++){const row=k+dj*W;for(let di=-2;di<=2;di++){const q=row+di;if(!ST[q])continue;const v=E[q];if(Math.abs(v-h)>(rk&&ST[q]===2?20:8))continue;a+=v;c++;}}T[k]=c?a/c:h;}
+    for(let k=0;k<N;k++)if(ST[k])E[k]=T[k];}
+  let nch=0;for(let k=0;k<N;k++)if(ST[k]){const v=Math.round(E[k]);if(v!==ELEV[k]){ELEV[k]=v;nch++;}}
+  (AUDIT.STAT||(AUDIT.STAT={})).despike=[ns,nch];console.info('[terrain] streets graded smooth:',ns,'nodes,',nch,'moved',Math.round(performance.now()-t0)+'ms');}
 // the survey's 1 m ground, smoothed on land in two domains (streets and sidewalks among themselves, lots among themselves): its own function so the engine optimises the loops
 async function terrainBlur(){if(ELEV&&ES===1){const W=EW,H=EH,N=W*H;const h=new Float32Array(N),w=new Float32Array(N);
     /* roads on land that a water outline wrongly covers (the survey has them metres above the river): road again */
@@ -3053,6 +3114,32 @@ function rasterCleanup(CITYR){let nt=0,nc=0;const RD=M.ROAD,WK=M.WALK,FR=M.FREE,
           if(nr+nw<5||!pip(PLAY,X0+i+0.5,Z0+j+0.5))continue;const mm=nr>=nw?RD:WK;let nv=0,kd=0;for(let x=0;x<8;x++)if(M0[nb[x]]===mm){vals[nv++]=C0[nb[x]];kd=KIND[nb[x]];}
           let best=vals[0],bn=0;for(let x=0;x<nv;x++){let cnt=0;for(let y=0;y<nv;y++)if(vals[y]===vals[x])cnt++;if(cnt>bn){bn=cnt;best=vals[x];}}MASK[k]=mm;COB[k]=best;KIND[k]=kd;nf++;}}
       console.info('[roads] raster cleanup: tongues',nt,'stray paving',nc,'holes filled',nf);}
+/* cells under a pedestrian street (its width plus 1 m): its surface id + 1 */
+function pedCells(){const P=new Uint8Array(GW*GH);for(const r of D.roads){if(r.k!=='pedestrian'||!r.seg||r.b)continue;const half=(r.w||6)/2+1,sv=(r.surf>=0?r.surf:SF.PAVERS)+1;for(const g of r.seg){const x0=Math.floor(Math.min(g.ax,g.bx)-half),x1=Math.ceil(Math.max(g.ax,g.bx)+half),z0=Math.floor(Math.min(g.az,g.bz)-half),z1=Math.ceil(Math.max(g.az,g.bz)+half);
+    for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const k=mi(x+0.5,z+0.5);if(k<0)continue;const px=x+0.5-g.ax,pz=z+0.5-g.az,u=clamp(px*g.tx+pz*g.tz,0,g.l);if(hyp(px-g.tx*u,pz-g.tz*u)<half)P[k]=sv;}}}return P;}
+/* the City's roadway is roadway: pavement an OSM footway, sidewalk line or crossing drew out over it (pale islands and tongues in the
+   carriageway) goes back to road; squares, piers and pedestrian streets keep their paving */
+function cityRoadway(C,PED){let n=0;for(let k=0;k<GW*GH;k++){if(MASK[k]!==M.WALK||C[k]!==1||PED[k])continue;const kd=KIND[k];if(kd===4||kd===9)continue;MASK[k]=M.ROAD;KIND[k]=1;COB[k]=SF.ASPHALT;n++;}(AUDIT.STAT||(AUDIT.STAT={})).cityRoadway=n;console.info('[roads] pavement drawn over the City roadway back to road:',n,'m²');}
+/* which street a point belongs to: inside some carriageways (half width + 1 m), the most important of them (a dressed old street over a
+   plain one of the same rank), else the nearest centreline. A crossing is one surface, the main street's, and the side street stops at its kerb line */
+const RANK={motorway:9,motorway_link:8,trunk:8,trunk_link:7,primary:7,primary_link:6,secondary:6,secondary_link:5,tertiary:5,tertiary_link:4,unclassified:3,residential:3,living_street:2,service:1};
+function ownGrid(){const G=new Map();for(const r of D.roads){if(!r.veh||!r.seg||!r.L||r.k==='crossing')continue;const bon=DRESS.some(q=>q.road&&q.re.test(r.n||''))?0.5:0;r._rk=(RANK[r.k]||1)+bon;
+    for(const g of r.seg){g.r=r;for(let i=Math.floor((Math.min(g.ax,g.bx)-14)/16);i<=Math.floor((Math.max(g.ax,g.bx)+14)/16);i++)for(let j=Math.floor((Math.min(g.az,g.bz)-14)/16);j<=Math.floor((Math.max(g.az,g.bz)+14)/16);j++){const k=i*65536+j;let a=G.get(k);if(!a)G.set(k,a=[]);a.push(g);}}}return G;}
+function streetOwner(G,x,z){const a=G.get(Math.floor(x/16)*65536+Math.floor(z/16));if(!a)return null;let bi=null,br=-1,bd=1e9,ni=null,nd=1e9;
+  for(const g of a){const px=x-g.ax,pz=z-g.az,u=px*g.tx+pz*g.tz,uc=clamp(u,0,g.l),d=hyp(px-g.tx*uc,pz-g.tz*uc);if(d<nd){nd=d;ni=g;}if(u<-1||u>g.l+1||d>(g.r.w||6)/2+1)continue;const rk=g.r._rk;if(rk>br||(rk===br&&d<bd)){br=rk;bd=d;bi=g;}}
+  return bi?bi.r:(nd<14?ni.r:null);}
+/* every roadway cell takes the surface of the street it belongs to: no paint order, no patch of one street's setts across another */
+function roadSurfaces(){const t0=performance.now(),G=ownGrid();let n=0;for(let k=0;k<GW*GH;k++){if(MASK[k]!==M.ROAD)continue;const x=X0+(k%GW)+0.5,z=Z0+((k/GW)|0)+0.5;const r=streetOwner(G,x,z);if(!r||r.surf<0)continue;if(COB[k]!==r.surf){COB[k]=r.surf;n++;}KIND[k]=r.cob?2:1;}
+  (AUDIT.STAT||(AUDIT.STAT={})).roadSurf=n;console.info('[roads] roadway surfaces by street:',n,'cells changed',Math.round(performance.now()-t0),'ms');}
+/* a street's centreline after the snap to the City's: each 6 m point went to whichever City line was nearest, and where two lie close
+   (a crossing street, the other carriageway) a lone point jumped across: the line wobbled, and the yellow paint, the roadway and every
+   lamp set along it with it. A point off the line through its neighbours by more than 20 cm goes back onto it, then two gentle passes
+   (ends kept, so the streets still meet): straight where the street is straight, an even arc round a bend */
+function snapSmooth(P){if(!P||P.length<4)return P;let Q=P.map(p=>[p[0],p[1]]);const n=Q.length;
+  const off=(p,a,b)=>{const L=hyp(b[0]-a[0],b[1]-a[1])||1e-3;return Math.abs((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/L;};
+  for(let it=0;it<3;it++)for(let i=1;i<n-1;i++){const a=Q[i-1],b=Q[i+1],d=off(Q[i],a,b);if(d<=0.2||d>=6)continue;const A=Q[Math.max(0,i-2)],B=Q[Math.min(n-1,i+2)];if(off(a,A,B)>0.15||off(b,A,B)>0.15)continue;/* (a real bend: its neighbours are off the long chord too) */Q[i]=[(a[0]+b[0])/2,(a[1]+b[1])/2];}
+  for(let it=0;it<2;it++){const R2=Q.map(p=>p.slice());for(let i=1;i<n-1;i++){R2[i][0]=Q[i-1][0]*0.25+Q[i][0]*0.5+Q[i+1][0]*0.25;R2[i][1]=Q[i-1][1]*0.25+Q[i][1]*0.5+Q[i+1][1]*0.25;}Q=R2;}
+  return Q;}
 // a scrap of sidewalk (≤ 6 m²) left alone in a roadway, touching nothing but road: road again (a lamp or a bench stood on it)
 function walkIslands(){const N=GW*GH,seen=new Uint8Array(N),st=new Int32Array(64),cells=[];let nI=0;
   for(let k0=GW;k0<N-GW;k0++){if(MASK[k0]!==M.WALK||seen[k0])continue;cells.length=0;let sp=0,ok=true,kd=0;st[sp++]=k0;seen[k0]=1;const cob=new Map();
@@ -3391,9 +3478,14 @@ let LMG=null;function landmarkBehind(x,z,nx,nz){if(!LMG){LMG=new Map();for(const
 function dressExcluded(F,d){return !!F&&(F.H>(d&&d.tall?60:27)||DRESS_NO.test(F.b&&F.b.n||''));}
 function dressSkipF(F){const d=dressAt(F.mx+F.nx*3,F.mz+F.nz*3,4);if(d&&d.near&&hyp(F.mx-d.near[0],F.mz-d.near[1])>d.near[2])return false;if(d&&!d.anywhere&&!pip(OLDTOWN,F.mx,F.mz)&&!inQuiet(F.mx,F.mz))return false;return (!!d||inQuiet(F.mx,F.mz))&&!dressExcluded(F,d);}
 // the cobbles: road cells become the street's setts, sidewalk cells flagstones (the City curbs and outlines stay)
-function dressGround(){for(const {r,d} of dressRoads()){if(!d.road)continue;for(const g of r.seg){if(!pip(OLDTOWN,(g.ax+g.bx)/2,(g.az+g.bz)/2))continue;const nx=-g.tz,nz=g.tx;for(let t=0;t<=g.l;t+=0.5)for(let v=-(r.w/2+7);v<=r.w/2+7;v+=0.5){const x=g.ax+g.tx*t+nx*v,z=g.az+g.tz*t+nz*v;const k=mi(x,z);if(k<0)continue;const m=MASK[k];
-      if(d.road===SF.BRICK){if((m===M.ROAD||m===M.WALK||m===M.FREE)&&Math.abs(v)<r.w/2+3)COB[k]=SF.BRICK;}/* the lane is brick wall to wall */
-      else if(m===M.ROAD&&Math.abs(v)<r.w/2+2.5)COB[k]=d.road;else if(m===M.WALK&&COB[k]!==d.road)COB[k]=SF.FLAG;}}}}
+/* a dressed street's own paving: only on the cells that belong to it (streetOwner, as roadSurfaces decided), so it never spills a patch
+   across a side street's crossing; its pavements go to flagstones along their whole face, the side streets' pavements keep theirs */
+function dressGround(){const G=ownGrid(),own=new Map();const mine=(r,x,z,walk)=>{const k=(Math.round(x*2)*131072+Math.round(z*2))*2+(walk?1:0);let o=own.get(k);if(o===undefined){o=walk?nearestNamed(G,x,z):streetOwner(G,x,z);own.set(k,o);}return !!o&&o.n===r.n;};
+  for(const {r,d} of dressRoads()){if(!d.road)continue;for(const g of r.seg){if(!pip(OLDTOWN,(g.ax+g.bx)/2,(g.az+g.bz)/2))continue;const nx=-g.tz,nz=g.tx;for(let t=0;t<=g.l;t+=0.5)for(let v=-(r.w/2+7);v<=r.w/2+7;v+=0.5){const x=g.ax+g.tx*t+nx*v,z=g.az+g.tz*t+nz*v;const k=mi(x,z);if(k<0)continue;const m=MASK[k];
+      if(d.road===SF.BRICK){if((m===M.ROAD||m===M.WALK||m===M.FREE)&&Math.abs(v)<r.w/2+3&&(m!==M.ROAD||mine(r,x,z,false)))COB[k]=SF.BRICK;}/* the lane is brick wall to wall */
+      else if(m===M.ROAD){if(COB[k]!==d.road&&mine(r,x,z,false))COB[k]=d.road;}else if(m===M.WALK&&COB[k]!==d.road&&COB[k]!==SF.FLAG&&CITYMASK&&CITYMASK[k]>=2&&mine(r,x,z,true))COB[k]=SF.FLAG;}}}}
+/* the named street whose centreline is nearest (a pavement belongs to the street it runs along) */
+function nearestNamed(G,x,z){const a=G.get(Math.floor(x/16)*65536+Math.floor(z/16));if(!a)return null;let bi=null,bd=1e9;for(const g of a){if(!g.r.n)continue;const px=x-g.ax,pz=z-g.az,u=clamp(px*g.tx+pz*g.tz,0,g.l),d=hyp(px-g.tx*u,pz-g.tz*u);if(d<bd){bd=d;bi=g;}}return bd<16?bi.r:null;}
 const sthTile=(S,draw)=>{const col=document.createElement('canvas'),hgt=document.createElement('canvas');col.width=col.height=hgt.width=hgt.height=S;const g=col.getContext('2d'),h=hgt.getContext('2d');h.fillStyle='#000';h.fillRect(0,0,S,S);draw(g,h,S);
   const hd=h.getImageData(0,0,S,S).data,nm=document.createElement('canvas');nm.width=nm.height=S;const ng=nm.getContext('2d'),id=ng.createImageData(S,S),o=id.data;const H=(x,y)=>hd[((((y%S)+S)%S)*S+(((x%S)+S)%S))*4]/255;
   for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=(H(x+1,y)-H(x-1,y))*3.2,dy=(H(x,y+1)-H(x,y-1))*3.2;const l=Math.hypot(dx,dy,1);const k=(y*S+x)*4;o[k]=(-dx/l*0.5+0.5)*255;o[k+1]=(dy/l*0.5+0.5)*255;o[k+2]=(1/l*0.5+0.5)*255;o[k+3]=255;}
@@ -4567,6 +4659,12 @@ function dressFr(ax,az,tx,tz,nx,nz,L,H0,seed,d,W,stat){const ry=Math.atan2(nx,nz
   for(const [u,e] of [[0.22,0],[L-0.22,1]]){const [qx,qz]=P(u,0.07);const g=OFS(qx+nx*0.3,qz+nz*0.3);TERR.anchor=g;for(let y=0.5,k=0;y<top-0.5;y+=0.38,k++)props.add(BOXB,mat(qx,y,qz,0,ry,0,k%2?0.5:0.8,0.34,0.12),DRESSED);
     if(roofRoom&&((seed*31+e)%1)<0.6){const [gx,gz]=P(u,-1.0);props.add(BOXB,mat(gx,top-0.6,gz,0,ry,0,0.5,2.1,2.4),0x8a8272);props.add(BOXB,mat(gx,top+1.5,gz,0,ry,0,0.62,0.12,2.5),DRESSED);const [cx2,cz2]=P(u,-1.6);props.add(BOXB,mat(cx2,top+1.5,cz2,0,ry,0,0.7,1.0,0.6),0x7a7262);props.add(BOXB,mat(cx2,top+2.5,cz2,0,ry,0,0.8,0.12,0.7),DRESSED);}TERR.anchor=null;}
   stat.w+=n;}
+/* a bus stop stands on a real pavement at the kerb: not on a crossing island or a median (roadway again within 10 m beyond it, before a
+   wall or the back of the walk), not out in the mouth of a side street */
+function stopSpot(x,z,nx,nz,r){if(maskAt(x,z)!==M.WALK||onMedian(x,z)||inLane(x,z)||inCarriage(x,z))return false;
+  for(let t=0.5;t<=10;t+=0.5){const qx=x+nx*t,qz=z+nz*t,m=maskAt(qx,qz);if(m===M.BLD||m===M.WATER||m===M.PARK||m===M.FREE||m===M.RES)break;if(m===M.ROAD||inLane(qx,qz))return false;}
+  const g=nearestSeg(x,z,q=>q.veh&&!!q.seg&&q.n!==r.n&&q.k!=='service');if(g){const px=x-g.ax,pz=z-g.az,u=px*g.tx+pz*g.tz;if(u>-2&&u<g.l+2&&Math.abs(px*g.tz-pz*g.tx)<(g.r.w||6)/2+3)return false;}
+  (AUDIT.stops||(AUDIT.stops=[])).push([+x.toFixed(1),+z.toFixed(1)]);return true;}
 // ---------------------------------------------------------------- Montréal icons: Vieux-Montréal street signs, STM bus stops, Canada Post
 // boxes, bronze heritage plaques, a dépanneur with its Loto-Québec sign, "Table d'hôte" chalkboards, a maple taffy cart, a
 // poutine stand, and the big red MONTRÉAL letters at the Grand Quai (with the terminal's roof open to walk on)
@@ -4632,9 +4730,9 @@ function buildIcons(){const log=[];
   {const stm=canvasTex(128,256,(q)=>{q.fillStyle='#0a3a8c';q.fillRect(0,0,128,256);q.fillStyle='#ffffff';q.font='bold 44px Arial,sans-serif';q.textAlign='center';q.fillText('STM',64,62);q.fillRect(14,84,100,4);q.font='bold 64px Arial,sans-serif';q.fillText('61',64,160);q.font='16px Arial,sans-serif';q.fillText('Wellington',64,196);q.fillText('McGill',64,218);});
     const ps=planeSet(stm,{double:true});let nb=0;
     for(const r of D.roads||[]){if(!/^Rue (Wellington|McGill)$/.test(r.n||'')||!r.seg||!r.L||['sidewalk','crossing','footway'].includes(r.k)||!r.veh)continue;let sd=1;
-      for(let s=40;s<r.L-20;s+=170){sd=-sd;const p=roadAt(r,s);const q=lampSpot(p,sd,r.w/2);if(!q)continue;const [x,z]=q;const ry=Math.atan2(p.tx,p.tz);TERR.anchor=OFS(x,z);props.add(CYLB,mat(x,0,z,0,0,0,0.045,2.9,0.045),0x8a8c90);props.add(BOXB,mat(x,2.15,z,0,ry,0,0.04,0.8,0.42),0x0a3a8c);TERR.anchor=null;
+      for(let s=40;s<r.L-20;s+=170){sd=-sd;const p=roadAt(r,s);const q=lampSpot(p,sd,r.w/2);if(!q||!stopSpot(q[0],q[1],-p.tz*sd,p.tx*sd,r))continue;const [x,z]=q;const ry=Math.atan2(p.tx,p.tz);TERR.anchor=OFS(x,z);props.add(CYLB,mat(x,0,z,0,0,0,0.045,2.9,0.045),0x8a8c90);props.add(BOXB,mat(x,2.15,z,0,ry,0,0.04,0.8,0.42),0x0a3a8c);TERR.anchor=null;
         ps.add(x+Math.cos(ry)*0.025,OFS(x,z)+2.55,z-Math.sin(ry)*0.025,ry+PI/2,0.4,0.78);addObb(x,z,0.08,0.08,0,2.9,-1);
-        if(nb%2===0){const fx=-p.tz*sd,fz=p.tx*sd;const cx=x+fx*1.0+p.tx*2.2,cz=z+fz*1.0+p.tz*2.2;if(maskAt(cx,cz)!==M.BLD&&maskAt(cx,cz)!==M.ROAD){TERR.anchor=OFS(cx,cz);// a glass shelter with a bench
+        if(nb%2===0){const fx=-p.tz*sd,fz=p.tx*sd;const cx=x+fx*1.0+p.tx*2.2,cz=z+fz*1.0+p.tz*2.2;if([-1.6,0,1.6].every(e=>[-0.8,0.8].every(q2=>{const qx=cx+p.tx*e+fx*q2,qz=cz+p.tz*e+fz*q2;return maskAt(qx,qz)===M.WALK&&!inLane(qx,qz)&&!inCarriage(qx,qz);}))){/* (the whole shelter on the pavement) */TERR.anchor=OFS(cx,cz);// a glass shelter with a bench
           props.add(BOXB,mat(cx,2.35,cz,0,ry,0,1.5,0.08,3.2),0x2a2c30);for(const e of [-1.5,1.5])for(const q2 of [-0.7,0.7])props.add(BOXB,mat(cx+p.tx*e+fx*q2,0,cz+p.tz*e+fz*q2,0,ry,0,0.06,2.35,0.06),0x6a6c70);
           glow.add(BOXB,mat(cx+fx*0.72,0.1,cz+fz*0.72,0,ry,0,0.02,2.2,3.0),0x5a6a7a,0.25);props.add(BOXB,mat(cx+fx*0.5,0.42,cz+fz*0.5,0,ry,0,0.4,0.06,2.4),0x3a2a1c);glow.add(BOXB,mat(cx+p.tx*1.45,0.6,cz+p.tz*1.45,0,ry+PI/2,0,1.2,1.6,0.03),0xf0f0e0,0.9);
           TERR.anchor=null;addObb(cx,cz,0.75,1.6,ry,2.4,-1);addHalo(cx,2.2,cz,2.5,'#e8f0ff',0.12);}}nb++;}}
@@ -5270,29 +5368,26 @@ function buildBoats(){
 }
 
 // ---------------------------------------------------------------- ground (cobblestones!), water, quay walls
-// straight surface borders: each cell near the edge of its surface gets the signed distance (m, + inside) from its centre to a
-// line through that edge: the line's normal is the mean of the staircase's own edge normals nearby (for a stepped border
-// that is exactly the slope of the line it stands for) and it passes through their weighted centroid. The ground shader
-// interpolates this between the cells, so the border is drawn along the line instead of as a 1 m staircase. Encoded 0..255
-// for -2.5..+2.5 m; 255 where no other surface is within reach
-async function surfSDF(C,GW,GH,i0,i1,j0,j1,GATE){const N=GW*GH,OUT=new Uint8Array(N).fill(255),OTH=C.slice(),R=3,NB=new Uint8Array(N);
-  const WV=new Float32Array(4*R*R),WH=new Float32Array(4*R*R);for(let dj=-R;dj<R;dj++)for(let di=-R;di<R;di++){const t=(dj+R)*2*R+di+R;WV[t]=Math.exp(-((di+0.5)**2+dj*dj)*0.22);WH[t]=Math.exp(-(di*di+(dj+0.5)**2)*0.22);}
+// smooth surface borders: each cell near the edge of its surface gets the signed distance (m, + inside) from its centre to the
+// border, read off its own surface smoothed over the cells round it (a Gaussian of 1.2 m): the share of the neighbourhood that is
+// its surface, less a half, over that share's slope. A straight border comes out straight to a few cm wherever the 1 m staircase
+// steps, a bend comes out as an even curve (the old fit drew a straight line through every 6 m window: saw teeth round each bend).
+// The ground shader interpolates this between the cells, so the border is drawn along the curve. Encoded 0..255 for -2.5..+2.5 m;
+// 255 where no other surface is within reach. kerbLines() traces the same smoothed share between road and pavement
+const SDF_R=4,SDF_A=0.255;/* (window ±4 m; exp(-r²·0.255): σ 1.4 m) */
+async function surfSDF(C,GW,GH,i0,i1,j0,j1,GATE){const N=GW*GH,OUT=new Uint8Array(N).fill(255),OTH=C.slice(),R=SDF_R,NB=new Uint8Array(N);
+  const WN=2*R+1,WT=new Float32Array(WN*WN);for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++)WT[(dj+R)*WN+di+R]=Math.exp(-(di*di+dj*dj)*SDF_A);const s2=1/(2*SDF_A);
   for(let j=j0;j<j1-1;j++){const r=j*GW;for(let i=i0;i<i1-1;i++){const k=r+i;if(C[k]!==C[k+1]){NB[k]=1;NB[k+1]=1;}if(C[k]!==C[k+GW]){NB[k]=1;NB[k+GW]=1;}}}
-  const T=new Uint8Array(N);for(let j=j0;j<j1;j++){const r=j*GW;for(let i=i0+2;i<i1-2;i++){const k=r+i;T[k]=NB[k-2]|NB[k-1]|NB[k]|NB[k+1]|NB[k+2];}}
-  const A=new Float64Array(12);
-  for(let j=j0+R+1;j<j1-R-1;j++){if((j&7)===0)await breathe();const r=j*GW;for(let i=i0+R+1;i<i1-R-1;i++){const k=r+i;if(!(T[k-2*GW]|T[k-GW]|T[k]|T[k+GW]|T[k+2*GW]))continue;if(GATE&&!GATE(i,j))continue;
-    const c=C[k];let bd=1e9,bdir=-1,oc=c;
-    for(let dj=-R;dj<R;dj++){const row=k+dj*GW;for(let di=-R;di<R;di++){const q=row+di,a=C[q],b=C[q+1],e=C[q+GW];
-      if(a!==b&&(a===c||b===c)){const d=(di+0.5)*(di+0.5)+dj*dj;if(d<bd){bd=d;bdir=a===c?0:1;oc=a===c?b:a;}}
-      if(a!==e&&(a===c||e===c)){const d=di*di+(dj+0.5)*(dj+0.5);if(d<bd){bd=d;bdir=a===c?2:3;oc=a===c?e:a;}}}}
-    if(bdir<0)continue;A.fill(0);
-    /* only the edges between this surface and the one across the nearest edge: both sides fit the same border */
-    for(let dj=-R;dj<R;dj++){const row=k+dj*GW,tb=(dj+R)*2*R+R;for(let di=-R;di<R;di++){const q=row+di,a=C[q],b=C[q+1],e=C[q+GW];
-      if((a===c&&b===oc)||(a===oc&&b===c)){const dir=a===c?0:1,w=WV[tb+di],o=dir*3;A[o]+=w;A[o+1]+=w*(di+0.5);A[o+2]+=w*dj;}
-      if((a===c&&e===oc)||(a===oc&&e===c)){const dir=a===c?2:3,w=WH[tb+di],o=dir*3;A[o]+=w;A[o+1]+=w*di;A[o+2]+=w*(dj+0.5);}}}
-    const opp=bdir^1;/* the far side of a narrow strip faces the other way: left out */
-    let sx=0,sz=0,sw=0,cx=0,cz=0;for(let dir=0;dir<4;dir++){if(dir===opp)continue;const o=dir*3,w=A[o];if(!w)continue;sw+=w;cx+=A[o+1];cz+=A[o+2];if(dir===0)sx+=w;else if(dir===1)sx-=w;else if(dir===2)sz+=w;else sz-=w;}
-    const l=hyp(sx,sz);if(l<1e-6||sw<1e-6)continue;const sd=(cx*sx+cz*sz)/(sw*l);
+  const T=new Uint8Array(N);for(let j=j0;j<j1;j++){const r=j*GW;for(let i=i0+R;i<i1-R;i++){const k=r+i;let t=0;for(let d=-R;d<=R;d++)t|=NB[k+d];T[k]=t;}}
+  const LW=new Float32Array(256),LX=new Float32Array(256),LZ=new Float32Array(256);
+  for(let j=j0+R+1;j<j1-R-1;j++){if((j&7)===0)await breathe();const r=j*GW;for(let i=i0+R+1;i<i1-R-1;i++){const k=r+i;let near=0;for(let d=-R;d<=R;d++)near|=T[k+d*GW];if(!near)continue;if(GATE&&!GATE(i,j))continue;
+    const c=C[k];
+    for(let dj=-R;dj<=R;dj++){const row=k+dj*GW,tb=(dj+R)*WN+R;for(let di=-R;di<=R;di++){const w=WT[tb+di],a=C[row+di];LW[a]+=w;LX[a]+=w*di;LZ[a]+=w*dj;}}
+    let oc=c,ow=0;for(let dj=-R;dj<=R;dj++){const row=k+dj*GW;for(let di=-R;di<=R;di++){const a=C[row+di];if(a!==c&&LW[a]>ow){ow=LW[a];oc=a;}}}
+    /* the share between this surface and the one across its nearest border only (a third surface beyond a narrow strip leaves the strip whole) */
+    const Fc=LW[c],Fo=LW[oc],S2=Fc+Fo;let sd=2.5;if(oc!==c&&S2>0){const f=Fc/S2,gx=(LX[c]*Fo-Fc*LX[oc])/(S2*S2*s2),gz=(LZ[c]*Fo-Fc*LZ[oc])/(S2*S2*s2);sd=(f-0.5)/Math.max(hyp(gx,gz),0.08);}
+    for(let dj=-R;dj<=R;dj++){const row=k+dj*GW;for(let di=-R;di<=R;di++){const a=C[row+di];LW[a]=0;LX[a]=0;LZ[a]=0;}}
+    if(oc===c)continue;
     OUT[k]=Math.max(0,Math.min(254,Math.round((Math.max(-2.5,Math.min(2.5,sd))+2.5)*51)));OTH[k]=oc;}}
   return [OUT,OTH];}
 /* texture frames for the ground (4 m cells): the start and direction of the nearest quay segment (within 9 m) or street segment
@@ -5319,9 +5414,13 @@ async function buildGround(){
   /* cells by a quay line (1.5 m out to 2 m in): a steep bit of ground there is the quay's edge, drawn as concrete, not as a dark lawn */
   const NQ=new Uint8Array(GW*GH);for(const q of QUAYS)for(const sgm of q.segs){const x0=Math.floor(Math.min(sgm.ax,sgm.bx)-2.5),x1=Math.ceil(Math.max(sgm.ax,sgm.bx)+2.5),z0=Math.floor(Math.min(sgm.az,sgm.bz)-2.5),z1=Math.ceil(Math.max(sgm.az,sgm.bz)+2.5);
     for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){const k=mi(x+0.5,z+0.5);if(k<0)continue;const dx=x+0.5-sgm.ax,dz=z+0.5-sgm.az,u=dx*sgm.tx+dz*sgm.tz;if(u<-1||u>sgm.L+1)continue;const dIn=-(dx*sgm.nx+dz*sgm.nz);if(dIn>=-1.5&&dIn<=2.0)NQ[k]=1;}}
+  /* a surface one cell thin (a sliver of pavement between a street and its lawn, the raster's staircase of a narrow outline) is drawn as the
+     ground beside it, the side away from the roadway: a strip no wider than the grid came out as a row of teeth */
+  {const C0=CL.slice();let nt=0;for(let j=1;j<GH-1;j++)for(let i=1;i<GW-1;i++){const k=j*GW+i,c=C0[k];let a=-1,b=-1;if(C0[k-1]!==c&&C0[k+1]!==c){a=k-1;b=k+1;}else if(C0[k-GW]!==c&&C0[k+GW]!==c){a=k-GW;b=k+GW;}if(a<0)continue;
+    const m=MASK[k];if(m===M.WATER||m===M.BLD)continue;const pick=MASK[a]!==M.ROAD&&MASK[a]!==M.BLD&&MASK[a]!==M.WATER?a:MASK[b]!==M.ROAD&&MASK[b]!==M.BLD&&MASK[b]!==M.WATER?b:(m===M.ROAD?a:-1);if(pick<0)continue;CL[k]=C0[pick];nt++;}(AUDIT.STAT||(AUDIT.STAT={})).thin=nt;}
   const t0sd=performance.now();const sdI0=0,sdI1=GW,sdJ0=0,sdJ1=GH;
-  const gate=NEARG?(i,j)=>{const a=i>>2,b=j>>2;return a<PGW&&b<PGH&&NEARG[b*PGW+a]===1;}:null;const [SDC,OTC]=await surfSDF(CL,GW,GH,sdI0,sdI1,sdJ0,sdJ1,gate);(AUDIT.STAT||(AUDIT.STAT={})).sdf=Math.round(performance.now()-t0sd);console.info('[ground] straight surface borders',Math.round(performance.now()-t0sd),'ms');
-  await breathe();for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i,o=k*4;const m=MASK[k];let sf=COB[k];if(m===M.WATER||m===M.BLD)sf=SF.LOT;const col=(m===M.WATER||m===M.BLD)?MC[m]:SC[sf];
+  const gate=NEARG?(i,j)=>{const a=i>>2,b=j>>2;return a<PGW&&b<PGH&&NEARG[b*PGW+a]===1;}:null;const [SDC,OTC]=await surfSDF(CL,GW,GH,sdI0,sdI1,sdJ0,sdJ1,null);/* (the whole map: the streets beyond the play edge are in plain view from it, and their kerbs follow the same curves) */(AUDIT.STAT||(AUDIT.STAT={})).sdf=Math.round(performance.now()-t0sd);console.info('[ground] straight surface borders',Math.round(performance.now()-t0sd),'ms');
+  await breathe();for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i,o=k*4;const m=MASK[k];let sf=COB[k];if(m===M.WATER||m===M.BLD)sf=SF.LOT;else if(CL[k]!==15&&CL[k]!==sf)sf=CL[k];/* (a thin sliver drawn as its neighbour) */const col=(m===M.WATER||m===M.BLD)?MC[m]:SC[sf];
     const v=(vn(i,j,23)-0.5)*(sf===SF.GRASS?26:sf===SF.ASPHALT?10:14)+(vn(i,j,5)-0.5)*6+(((i*73856093^j*19349663)>>>0)%9-4);
     const gshift=sf===SF.GRASS?(vn(i+300,j,37)-0.5)*18:0;
     d[o]=clamp(col[0]+v-gshift*0.4,0,255);d[o+1]=clamp(col[1]+v+gshift,0,255);d[o+2]=clamp(col[2]+v-gshift*0.6,0,255);d[o+3]=255;const so=((GH-1-j)*GW+i)*4;sid[so]=(CL[k]===15?15:sf)*16+(OTC[k]&15);sid[so+1]=SDC[k];sid[so+2]=NQ[k]?255:0;sid[so+3]=(m===M.WATER||m===M.BLD)?0:HARD_SF[sf]|0;}/* (alpha: how hard the ground is, for the rain's mirror: paving 255, boards a little, lawn, soil and rubber none) */
@@ -5369,7 +5468,7 @@ async function buildGround(){
   {const GT=dressGroundTex([mulchT.image,rubT.image,sthTextures().brickPave[2]]);gm.userData.dressT=GT;}/* atlas: setts | cobbles | flagstones | mulch | rubber */
   gm.onBeforeCompile=(sh)=>{Object.assign(sh.uniforms,{flowT:{value:flowTex},flowR:{value:flowTex.userData.R},dressT:{value:gm.userData.dressT.atlas},sidT:{value:idTex},asphT:{value:asphT},concT:{value:concT},settT:{value:settT},paveT:{value:paveT},dustT:{value:dustT},woodT:{value:woodT},grassT:{value:grassT},gridSz:{value:new THREE.Vector2(MW,MH)},orLo:OR.lo,orHi:OR.hi,orLoR:OR.loR,orHiR:OR.hiR,orOn:OR.on,orHiOn:OR.hiOn,wkT:{value:wkTex},uWet:GROUND_WET,uSnow:GROUND_SNOW,uTime});
     sh.vertexShader='varying vec2 vW;varying vec2 vMUv;varying float vWY;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=position.xz;vMUv=uv;vWY=position.y;');
-    sh.fragmentShader='uniform sampler2D flowT;uniform vec4 flowR;uniform sampler2D sidT,asphT,concT,settT,paveT,dustT,woodT,grassT,orLo,orHi,wkT,dressT;uniform vec4 orLoR,orHiR;uniform float orOn,orHiOn;uniform vec2 gridSz;uniform float uWet,uSnow,uTime;varying vec2 vW;varying vec2 vMUv;varying float vWY;float gSpec=1.0;\n'
+    sh.fragmentShader='#define GND_NEAR 1.12\n'+'uniform sampler2D flowT;uniform vec4 flowR;uniform sampler2D sidT,asphT,concT,settT,paveT,dustT,woodT,grassT,orLo,orHi,wkT,dressT;uniform vec4 orLoR,orHiR;uniform float orOn,orHiOn;uniform vec2 gridSz;uniform float uWet,uSnow,uTime;varying vec2 vW;varying vec2 vMUv;varying float vWY;float gSpec=1.0;\n'
       +'float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n'
       +'vec3 dressTex(float k,vec2 w,float sc){vec2 q=w/sc;vec2 f=fract(q);vec2 uv=vec2((k+0.004+f.x*0.992)/6.0,f.y);return textureGrad(dressT,uv,dFdx(q)*vec2(0.1653,1.0),dFdy(q)*vec2(0.1653,1.0)).rgb;}\n'
       +'vec3 surfDetail(float id,vec2 w){if(id<0.5)return mix(texture2D(concT,w/3.0).rgb,texture2D(asphT,w/4.0).rgb,0.6)*0.95;if(id<1.5)return texture2D(asphT,w/4.0).rgb;if(id<2.5)return texture2D(concT,w/3.0).rgb;if(id<3.5)return texture2D(settT,w/1.6).rgb;if(id<4.5)return texture2D(paveT,w/2.4).rgb;if(id<5.5)return texture2D(dustT,w/3.0).rgb;if(id<6.5)return texture2D(woodT,w/2.0).rgb;if(id<7.5)return texture2D(grassT,w/2.0).rgb*mix(0.85,1.1,texture2D(grassT,w/23.0).g);if(id<8.5)return dressTex(3.0,w,1.5);if(id<9.5)return dressTex(4.0,w,2.0);if(id<10.5)return mix(texture2D(concT,w/3.0).rgb,texture2D(settT,w/1.05).rgb*1.06,0.34);if(id<11.5)return dressTex(0.0,w,2.0);if(id<12.5)return dressTex(1.0,w,1.2);if(id<13.5)return dressTex(2.0,w,3.0);if(id<14.5)return dressTex(5.0,w,1.6);return texture2D(concT,w/3.0).rgb*0.85;}\n'
@@ -5399,8 +5498,10 @@ async function buildGround(){
       float id=idM;
       {float id0=idM;if(id0>10.5)id=id0;/* dressed streets: no jitter, crisp courses */else if(id0>0.5&&id0<4.5||id0>9.5){float wv=texture2D(wkT,vMUv).r;id=id0;bool rd=id0<1.5||(id0>2.5&&id0<3.5);if(!sdfOn&&((wv<0.45&&!rd)||(wv>0.55&&rd))){vec2 tx=1.0/gridSz;vec2 gr=vec2(texture2D(wkT,vMUv+vec2(tx.x,0.0)).r-texture2D(wkT,vMUv-vec2(tx.x,0.0)).r,texture2D(wkT,vMUv+vec2(0.0,tx.y)).r-texture2D(wkT,vMUv-vec2(0.0,tx.y)).r);float gl=length(gr);id=wv<0.45?1.0:2.0;if(gl>0.0001){vec2 dr=gr/gl*(wv<0.45?-1.0:1.0);float id1=floor(texture2D(sidT,vMUv+dr*tx*1.5).r*255.0/16.0+0.5);bool r1=id1<1.5||(id1>2.5&&id1<3.5);if(id1>0.5&&id1<10.5&&r1!=rd)id=id1;}}}}/* the surface across the kerb line comes from the cell beyond it (setts, pavers, swalk too) *//* crisp kerb line along the sidewalk outline */
       /* an embankment too steep to pave (over ~50 degrees) is grass, whatever the plaza above it is paved with */
-      float steep=0.0;{vec3 wp=vec3(vW.x,vWY,vW.y);vec3 gn=normalize(cross(dFdx(wp),dFdy(wp)));steep=1.0-smoothstep(0.55,0.7,abs(gn.y));if(steep>0.5&&(id<4.5||id>9.5)){if(texture2D(sidT,vMUv).b>0.5){id=2.0;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.30,0.29,0.28),0.75);}/* at a quay's edge: concrete */else{id=7.0;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.11,0.14,0.08),0.85);}}}
-      if(orOn>0.5){vec2 lu=vec2((vW.x-orLoR.x)/orLoR.z,1.0-(vW.y-orLoR.y)/orLoR.w);vec3 ph=texture2D(orLo,lu).rgb;
+      float steep=0.0;{vec3 wp=vec3(vW.x,vWY,vW.y);vec3 gn=normalize(cross(dFdx(wp),dFdy(wp)));steep=1.0-smoothstep(0.55,0.7,abs(gn.y));if(steep>0.5&&(id<4.5||id>9.5)&&!(id>0.5&&id<1.5)&&!(id>2.5&&id<3.5)){/* (a roadway stays roadway: at a step between a street and its lawn the steep triangles drew grass teeth into it) */if(texture2D(sidT,vMUv).b>0.5){id=2.0;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.30,0.29,0.28),0.75);}/* at a quay's edge: concrete */else{id=7.0;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.11,0.14,0.08),0.85);}}}
+      /* the aerial photo only on the far ground: near, its shadows, cars, tree crowns and lawns (never quite where our outlines are) lay blobs of one surface over another; each surface is its own paving there */
+      float phK=orOn*smoothstep(260.0,620.0,length(vViewPosition));
+      if(phK>0.0){vec2 lu=vec2((vW.x-orLoR.x)/orLoR.z,1.0-(vW.y-orLoR.y)/orLoR.w);vec3 ph=texture2D(orLo,lu).rgb;
         vec2 hu=vec2((vW.x-orHiR.x)/orHiR.z,1.0-(vW.y-orHiR.y)/orHiR.w);float he=min(min(hu.x,1.0-hu.x),min(hu.y,1.0-hu.y));
         if(orHiOn>0.5&&he>0.0){vec3 p2=texture2D(orHi,hu).rgb;ph=mix(ph,p2,smoothstep(0.0,0.03,he)*step(0.03,dot(p2,vec3(1.0))));}
         if(id<6.5||id>7.5){float gx=ph.g-max(ph.r,ph.b);if(gx>0.0)ph=mix(ph,vec3(dot(ph,vec3(0.3,0.59,0.11))),clamp(gx*8.0,0.0,1.0));}/* the photo's lawn green only on lawns: on paving it greys out */
@@ -5409,8 +5510,8 @@ async function buildGround(){
         /* keep the painted night key: the photo sets the colour and the local light/dark, the macro map the overall level */
         float ml=dot(diffuseColor.rgb,vec3(0.3,0.59,0.11));vec3 phn=ph*(ml/max(0.04,mix(lum,0.33,0.6)));
         if(id<1.5){float pl=dot(phn,vec3(0.3,0.59,0.11));float cap=ml*1.25+0.015;if(pl>cap)phn*=cap/max(pl,0.0001);}/* the photo's own road paint (crosswalks, lane lines) melts into the asphalt: the painted ones are ours */
-        diffuseColor.rgb=mix(diffuseColor.rgb,clamp(phn,0.0,1.0),0.75*cov*step(id,10.5)*(1.0-steep*0.7)*((id>5.5&&id<6.5)?0.3:1.0));}/* (a boardwalk keeps its planks: the photo under it is often the water or a boat) */
-      vec3 detl=surfDetail(id,((id>1.5&&id<4.5)||(id>5.5&&id<6.5)||id>9.5)?wAl:vW)*mix(1.42,1.12,orOn);if(id>10.5)diffuseColor.rgb=surfDetail(id,((id>1.5&&id<4.5)||(id>5.5&&id<6.5)||id>9.5)?wAl:vW)*0.6;else diffuseColor.rgb*=detl;gSpec=surfSpec(id);`)
+        diffuseColor.rgb=mix(diffuseColor.rgb,clamp(phn,0.0,1.0),phK*0.75*cov*step(id,10.5)*(1.0-steep*0.7)*((id>5.5&&id<6.5)?0.3:1.0));}/* (a boardwalk keeps its planks: the photo under it is often the water or a boat) */
+      vec3 detl=surfDetail(id,((id>1.5&&id<4.5)||(id>5.5&&id<6.5)||id>9.5)?wAl:vW)*mix(mix(1.42,GND_NEAR,orOn),1.12,phK);if(id>10.5)diffuseColor.rgb=surfDetail(id,((id>1.5&&id<4.5)||(id>5.5&&id<6.5)||id>9.5)?wAl:vW)*0.6;else diffuseColor.rgb*=detl;gSpec=surfSpec(id);`)
       .replace('#include <specularmap_fragment>','#include <specularmap_fragment>\nspecularStrength=gSpec*mix(0.05,1.0,uWet*((id<4.5||id>9.5)?1.0:(id>5.5&&id<6.5)?0.45:0.0));')
       /* frost sparkles: tiny glints that twinkle where lamplight falls on the snowy ground */
       .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n{vec2 sc=floor(vW*6.0);float sh=hh(sc);float vd=length(vViewPosition);float tw=step(0.985,sh)*pow(max(0.0,sin(uTime*2.3+sh*90.0+dot(normalize(vViewPosition).xy,vec2(23.0,17.0)))),6.0);\n float lit=dot(reflectedLight.directDiffuse,vec3(0.333));reflectedLight.directSpecular+=vec3(1.0,0.96,0.88)*tw*min(lit*9.0,1.6)*uSnow*(1.0-smoothstep(10.0,30.0,vd));}');};/* moon sheen only when the streets are wet */

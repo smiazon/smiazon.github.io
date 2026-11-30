@@ -43,6 +43,8 @@ const EXT = /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
 const beds = {};            // id -> { el, g, quiet }
 const shots = {};           // one-shot id -> url
 let found = false, probeT = 0, W = null, hornT = 40, LOUD = 0.3;
+/* the owner's squares recording (plaza) has children's voices in it: it plays on 1 visit in 20, otherwise the synth crowd stands in */
+const RARE = { plaza: 0.05 };
 const SYN = { water: 0, traffic: 0, highway: 0, crowd: 0, crickets: 1 };
 
 // what's in audio/ambience/ and audio/oneshots/ (data/media.json, media.js): only files that are here are asked for
@@ -72,7 +74,7 @@ export function updateAmbience(dt, x, z, y) {
   if (probeT <= 0 || !W) {
     probeT = 0.25; W = soundProbe(x, z, y); LOUD = loudAt(x, z, W);
     // synthesized fallback layers follow the same map, muted wherever a recording covers that sound
-    const has = id => !!beds[id], v = (...ids) => Math.max(0, ...ids.filter(i => !has(i)).map(i => W[i]));
+    const has = id => !!beds[id] && !beds[id].off, v = (...ids) => Math.max(0, ...ids.filter(i => !has(i)).map(i => W[i]));
     AU.water = v('water', 'open', 'canal', 'marina');
     AU.traffic = v('traffic') * 0.6 * (0.35 + 1.4 * LOUD); AU.loud = LOUD;
     AU.highway = v('highway');
@@ -88,7 +90,9 @@ export function updateAmbience(dt, x, z, y) {
   for (const id in beds) tot += W[id] * BED_INFO[id].gain;
   const norm = tot > 1.3 ? 1.3 / tot : 1;
   for (const id in beds) {
-    const lb = LOUD_BED[id], b = beds[id], target = AU.on ? W[id] * BED_INFO[id].gain * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) : 0;
+    const lb = LOUD_BED[id], b = beds[id]; let target = AU.on ? W[id] * BED_INFO[id].gain * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) : 0;
+    if (RARE[id] && b.el.src.includes('audio/ambience/')) { if (target > 0.004) { if (b.off === undefined) { b.off = Math.random() >= RARE[id]; probeT = 0; } b.away = 0; } else if ((b.away = (b.away || 0) + dt) > 20) b.off = undefined;/* (a new visit, a new roll) */
+      if (b.off) target = 0; }
     b.g.gain.setTargetAtTime(target, t, 0.8);
     if (target > 0.004) { b.quiet = 0; if (b.el.paused) { if (isFinite(b.el.duration) && b.el.duration > 30) b.el.currentTime = Math.random() * (b.el.duration - 20); b.el.play().catch(() => {}); } }
     else if ((b.quiet += dt) > 8 && !b.el.paused) b.el.pause();      // silent for a while: stop streaming it

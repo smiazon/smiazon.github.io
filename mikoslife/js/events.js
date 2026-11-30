@@ -1625,13 +1625,13 @@ function royerTex() { return cvTex(1024, 512, (g, w, h) => { const sx = w / 21, 
     const wall = (sd, v) => { for (let d = 6; d <= 11.5; d += 0.25) if (mk(sd * d, v) === M.BLD) return d; return 0; };
     /* the paving: one mesh on the ground from wall to wall (to the tree rows where the lots are open), none on the two streets it meets or the one it crosses */
     { const P = [], UV = [], US = [-10.5, -9, -7.5, -6.3, -5.1, -3.9, -1.9, 0, 1.9, 3.9, 5.1, 6.3, 7.5, 9, 10.5], road = v => [-6, -3, 0, 3, 6].some(u => mk(u, v) === M.ROAD);
-      for (let v = 4; v < 147; v++) { if (road(v) || road(v + 1) || road(v + 0.5)) continue; const hw = Math.min(wall(1, v + 0.5) || 6.3, wall(-1, v + 0.5) || 6.3) > 6.3 ? 10.5 : 6.3;
+      for (let v = 4; v < 96; v++) { /* (it ends at Rue Marie-Morin) */ if (road(v) || road(v + 1) || road(v + 0.5)) continue; const hw = Math.min(wall(1, v + 0.5) || 6.3, wall(-1, v + 0.5) || 6.3) > 6.3 ? 10.5 : 6.3;
         for (let i = 0; i + 1 < US.length; i++) { const u0 = US[i], u1 = US[i + 1]; if (Math.max(Math.abs(u0), Math.abs(u1)) > hw + 0.01) continue; const q = [[u0, v], [u1, v], [u1, v + 1], [u0, v + 1]].map(([u, vv]) => { const [x, z] = Wr(u, vv); return [x, heightAt(x, z) + 0.045, z, (u + 10.5) / 21, 1 - vv / 8]; });
           for (const j of [0, 2, 1, 0, 3, 2]) { P.push(q[j][0], q[j][1], q[j][2]); UV.push(q[j][3], q[j][4]); } } }
       const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); ge.computeVertexNormals(); const t = royerTex(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
       scene.add(new THREE.Mesh(ge, new THREE.MeshLambertMaterial({ map: t, color: 0xd8d2c8, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }))); }
     /* the lights overhead: one long zig-zag from wall to wall, hooked 7.8 m up; where the lots are open, on slim posts inside the tree rows */
-    { let prev = null; for (let i = 0, v = 6.5; v <= 146; i++, v += 3) { const sd = i % 2 ? 1 : -1; if (v > 95.6 && v < 105.2) continue; const d = wall(sd, v); let a;
+    { let prev = null; for (let i = 0, v = 6.5; v <= 95; i++, v += 3) { const sd = i % 2 ? 1 : -1; if (v > 95.6 && v < 105.2) continue; const d = wall(sd, v); let a;
         if (d) { const u = sd * (d - 0.12), y = Yr(sd * 6, v) + 7.8; a = [u, y, v - VO]; K.put(K.SB, BOXB, u, y - 0.12, v - VO, 0.1, 0.2, 0.1, IRON); }
         else { if (v < 121) continue; const u = sd * 3.72, y0 = Yr(u, v); K.put(K.SB, CYLB, u, y0, v - VO, 0.045, 5.3, 0.045, IRON); K.put(K.SB, CYLB, u, y0, v - VO, 0.09, 0.5, 0.09, IRON); K.put(K.SB, SPH, u, y0 + 5.3, v - VO, 0.07, 0.07, 0.07, IRON); K.obb(u, v - VO, 0.08, 0.08, y0 + 5.3, y0 - 1); a = [u, y0 + 5.2, v - VO]; }
         if (prev) siteString(K, glow, prev, a, 0.6, 0.05); prev = a; } }

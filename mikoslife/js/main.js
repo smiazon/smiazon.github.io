@@ -347,9 +347,9 @@ function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors|
       const t=new V3(R(-1,1),R(-0.12,0.05),R(-1,1)).projectOnPlane(p).normalize();meteors.push({p,t,sp:R(0.35,0.7),age:-i*0.25,life:R(0.7,1.4),w:R(0.8,1.4)});}}
   sat.t+=dt;if(sat.t>sat.dur+R(15,40)){sat.t=0;const az=R(0,TAU);sat.p=new V3(Math.cos(az)*0.95,0.3,Math.sin(az)*0.95).normalize();sat.a=new V3(R(-1,1),R(0.6,1),R(-1,1)).cross(sat.p).normalize();sat.dur=R(25,40);}
   // a rare, slow, golden "wish" star — Miko stops to look up at it
-  wishT-=dt;if(wishT<=0){wishT=R(150,300);if(skyClear.value>0.8){const fw=new V3();camera.getWorldDirection(fw);const az=Math.atan2(fw.x,fw.z)+R(-0.4,0.4),el=R(0.45,0.75);
+  wishT-=dt;if(wishT<=0){wishT=R(150,300);if(skyClear.value>0.8&&!S.indoor){/* (only outside, where the sky is; silent: the owner found a chime out of nowhere odd) */const fw=new V3();camera.getWorldDirection(fw);const az=Math.atan2(fw.x,fw.z)+R(-0.4,0.4),el=R(0.45,0.75);
       const p=new V3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));const t=new V3(Math.cos(az),-0.35,-Math.sin(az)).multiplyScalar(Math.random()<0.5?1:-1).projectOnPlane(p).normalize();
-      meteors.push({p,t,sp:0.13,age:0,life:5,w:2.4,tl:0.34,wish:true});A.dog.wishT=5;sfx('wish');showMode('Make a wish');}}
+      meteors.push({p,t,sp:0.13,age:0,life:5,w:2.4,tl:0.34,wish:true});A.dog.wishT=5;showMode('Make a wish');}}
   meteorSys.begin();
   if(sat.p&&sat.t<sat.dur){const ang=sat.t*0.075;const d=_d.copy(sat.p).applyAxisAngle(sat.a,ang);if(d.y>0.05){const bl=((sat.t*1.3)%2)<0.1?1.6:0.9;meteorSys.push(camera.position.x+d.x*900,camera.position.y+d.y*900,camera.position.z+d.z*900,9,1,0.95,0.85,bl*skyClear.value*Math.min(1,sat.t,sat.dur-sat.t));}}
   for(let k=meteors.length-1;k>=0;k--){const m=meteors[k];m.age+=dt;if(m.age>m.life){meteors.splice(k,1);continue;}if(m.age<0)continue;

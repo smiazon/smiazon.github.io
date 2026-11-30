@@ -429,7 +429,7 @@ export async function buildWorld(progress){
     CITYMASK=CITYR;console.info('[roads] City roadway +',nr,'m², sidewalks/islands',nw,'m²');
         await breathe();cityRoadway(CITYR,PED);await breathe();rasterCleanup(CITYR);await breathe();walkIslands();
     })();
-  await breathe();royerStrip();straightKerbs();roadSurfaces();
+  await breathe();royerStrip();straightKerbs();royaleKerbs();roadSurfaces();
   await breathe();(()=>{for(let k=0;k<GW*GH;k++)if(MASK[k]===M.RES&&KIND[k]===9&&COB[k]===SF.LOT)COB[k]=SF.PAVERS;})();
   await breathe();digPond();
   TERR.fn=OFS;
@@ -2971,7 +2971,7 @@ const POOLDISC=new THREE.CircleGeometry(1,20).rotateX(-PI/2);
 function lampPool(x,z,r,col,k=1){const c=new THREE.Color(col);beams.add(POOLDISC,mat(x,0.06,z,0,0,0,r,1,r),(X,Y,Z)=>{const d=Math.min(1,hyp(X-x,Z-z)/r);const f=Math.pow(1-d,1.6)*0.26*k;return new THREE.Color(c.r*f,c.g*f,c.b*f);});
   const R2=r*1.4;beams.add(POOLDISC,mat(x,0.055,z,0,0,0,R2,1,R2),(X,Y,Z)=>{const d=Math.min(1,hyp(X-x,Z-z)/R2);const f=Math.pow(1-d,1.1)*0.06*k;return new THREE.Color(c.r*f,c.g*f,c.b*f);});}/* and a faint wider skirt, so the pools run into each other along a street */
 // a lamp standing on a driving lane (OSM points and street-photo detections can land mid-street) moves to the nearest curb
-function kerb(x,z,off){const ok=(a,b)=>{const m=maskAt(a,b);return m!==M.ROAD&&m!==M.WATER&&m!==M.BLD&&m!==M.BRIDGE&&!inLane(a,b)&&!inCarriage(a,b)&&!onMedian(a,b);};if(ok(x,z))return [x,z];const q=curbPos(x,z,off);return q&&ok(q[0],q[1])?[q[0],q[1]]:null;}
+function kerb(x,z,off){const ok=(a,b)=>{const m=maskAt(a,b);return !royaleStrip(a,b)&&m!==M.ROAD&&m!==M.WATER&&m!==M.BLD&&m!==M.BRIDGE&&!inLane(a,b)&&!inCarriage(a,b)&&!onMedian(a,b);};if(ok(x,z))return [x,z];const q=curbPos(x,z,off);return q&&ok(q[0],q[1])?[q[0],q[1]]:null;}
 // on the median between the two carriageways of a divided street (McGill): no place for a mailbox or a bin
 function onMedian(x,z){if(!ROADSEG)nearestSeg(x,z);let n0=null,t0=null,pos=false,neg=false;const gx=Math.floor(x/40),gz=Math.floor(z/40);
   for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++){const a=ROADSEG.get(i*65536+j);if(a)for(const g of a){const r=g.r;if(!r.veh||r.bridge||r.k==='service')continue;const px=x-g.ax,pz=z-g.az,u=px*g.tx+pz*g.tz;if(u<-1||u>g.l+1)continue;
@@ -3099,7 +3099,7 @@ function straightKerbs(){if(!CITYMASK)return;const t0=performance.now(),N=GW*GH;
   KCELL=Int32Array.from(KC);(AUDIT.STAT||(AUDIT.STAT={})).straight=[KBL.length,nst,nch,Math.round(performance.now()-t0)];console.info('[kerbs] straight blocks:',KBL.length-ncn,'block sides,',ncn,'corners,',nst,'m of kerb,',nch,'cells changed sides',Math.round(performance.now()-t0),'ms');}
 /* a cell's straight-kerb line: [block, its (s, v), the line's distance] or null */
 /* a point's straight kerb: [its distance from the line (+ on the road side), the nearest point on the line, the normal there toward the pavement] or null */
-function kerbProj(B,x,z){if(B.c)return cornerProj(B,x,z);const [s,v]=kerbSV(B.r,B.a,B.b,x,z);if(v*B.sd<=0||s<B.a-0.5||s>B.b+0.5)return null;const si=clamp(Math.round(s),B.a,B.b);if(!B.OK[si-B.a])return null;const T=kerbT(B,s);if(T!==T)return null;const p=roadAt(B.r,s),nx=-p.tz*B.sd,nz=p.tx*B.sd;return [T-Math.abs(v),p.x+nx*T,p.z+nz*T,nx,nz];}/* (n: toward the pavement) */
+function kerbProj(B,x,z){if(B.c)return cornerProj(B,x,z);if(B.rr)return royaleProj(x,z);const [s,v]=kerbSV(B.r,B.a,B.b,x,z);if(v*B.sd<=0||s<B.a-0.5||s>B.b+0.5)return null;const si=clamp(Math.round(s),B.a,B.b);if(!B.OK[si-B.a])return null;const T=kerbT(B,s);if(T!==T)return null;const p=roadAt(B.r,s),nx=-p.tz*B.sd,nz=p.tx*B.sd;return [T-Math.abs(v),p.x+nx*T,p.z+nz*T,nx,nz];}/* (n: toward the pavement) */
 function kerbAt(x,z){if(!KBLK)return null;const k=mi(x,z);if(k<0||KBLK[k]<0)return null;return kerbProj(KBL[KBLK[k]],x,z);}
 /* a corner: the two kerb lines (from X back along u1 and u2) and the arc between them (centre C, radius R, touching them t from X) */
 function cornerProj(K,x,z){const qx=x-K.X[0],qz=z-K.X[1],a=(qx*K.u2[1]-qz*K.u2[0])/K.det,b=(K.u1[0]*qz-K.u1[1]*qx)/K.det;if(a<K.a0||a>K.a1||b<K.b0||b>K.b1)return null;
@@ -3107,6 +3107,27 @@ function cornerProj(K,x,z){const qx=x-K.X[0],qz=z-K.X[1],a=(qx*K.u2[1]-qz*K.u2[0
   for(const [u,n] of [[K.u1,K.n1],[K.u2,K.n2]]){const f=Math.max(t,qx*u[0]+qz*u[1]);cand(K.X[0]+u[0]*f,K.X[1]+u[1]*f,n[0],n[1]);}
   {const dx=x-K.C[0],dz=z-K.C[1],l=hyp(dx,dz)||1e-6,ax=dx/l*K.R,az=dz/l*K.R,c1=K.T1[0]*az-K.T1[1]*ax,c2=ax*K.T2[1]-az*K.T2[0];if(c1*K.sg>=0&&c2*K.sg>=0)cand(K.C[0]+ax,K.C[1]+az,-dx/l,-dz/l);}
   const walk=a>0&&b>0&&!(a<t&&b<t&&hyp(x-K.C[0],z-K.C[1])>K.R&&qx*K.bis[0]+qz*K.bis[1]<K.tb);return [walk?-bd:bd,px,pz,nx,nz];}
+/* PLACE ROYALE'S ISLAND (owner, 2026-11-30: "move the kerbs so both sides match"): the two one-way Place Royale streets ran it 1.25 m from the
+   square on one side and 4-6 m on the other, that kerb 4-5° off the axis. Its outline is set here on the square's axis: kerbs at |u| E1 along the
+   square (2.5 m strips, both sides, and the same at the Place d'Youville end), at E0 along the Customs House (its walls stand at |u| 10), eased
+   between at its front; 3 m round the corners, the old kerb's radius. The roadway left: 6.1 m and up beside the square (the west street's far
+   kerb at -19.1 to -19.6), 5.8 m and up beside the Customs House as before. The cells change sides to it and its line is the kerb and the ground's border (royaleProj, a block of its own in KBL) */
+const RYK={E0:11.75,E1:13,vT0:-5,vT1:0,vW:-33.1,vE:28.5,R:3};
+function royaleSD(u,v){const K=RYK,au=Math.abs(u),su=u<0?-1:1,t=clamp((v-K.vT0)/(K.vT1-K.vT0),0,1),E=K.E0+(K.E1-K.E0)*t*t*(3-2*t),dE=v>K.vT0&&v<K.vT1?(K.E1-K.E0)*6*t*(1-t)/(K.vT1-K.vT0):0;
+  const east=v>(K.vW+K.vE)/2,Ec=east?K.E1:K.E0,qx=au-(Ec-K.R),qy=east?v-(K.vE-K.R):(K.vW+K.R)-v,sv=east?1:-1;
+  if(qx>0&&qy>0){const l=hyp(qx,qy)||1e-6;return [l-K.R,su*qx/l,sv*qy/l];}/* (a corner's arc) */
+  const nl=hyp(1,dE),ds=(au-E)/nl,de=qy-K.R;return ds>=de?[ds,su/nl,-dE/nl]:[de,0,sv];}/* [signed distance, + outside; the outward normal in (u, v)] */
+const royaleStrip=(x,z)=>{const [u,v]=siteUV(PROY,x,z);return v>-6&&v<RYK.vE+1&&royaleSD(u,v)[0]<0.3;};
+function royaleProj(x,z){const F=PROY,[u,v]=siteUV(F,x,z),[d,nu,nv]=royaleSD(u,v);const nx=nu*F.fz+nv*F.fx,nz=-nu*F.fx+nv*F.fz;return [d,x-nx*d,z-nz*d,-nx,-nz];}/* (as kerbProj: + on the road, n toward the pavement) */
+function royaleKerbs(){if(!KBLK)return;const t0=performance.now(),F=PROY,K=RYK,bi=KBL.length;KBL.push({rr:1});const KC=Array.from(KCELL||[]);let nw=0,nr=0,nk=0,ncl=0;
+  const U=K.E1+6,v0=K.vW-6,v1=K.vE+6;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [u,v] of [[-U,v0],[U,v0],[-U,v1],[U,v1]]){const [x,z]=siteW(F,u,v);x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+  for(let z=Math.floor(z0);z<=z1;z++)for(let x=Math.floor(x0);x<=x1;x++){const k=mi(x+0.5,z+0.5);if(k<0)continue;const [u,v]=siteUV(F,x+0.5,z+0.5);if(Math.abs(u)>U||v<v0||v>v1)continue;const m=MASK[k];if(m!==M.ROAD&&m!==M.WALK&&m!==M.PARK)continue;
+    const [d,nu,nv]=royaleSD(u,v);
+    if(d<=0&&m===M.ROAD){MASK[k]=M.WALK;KIND[k]=3;COB[k]=SF.SWALK;CITYMASK[k]=2;nw++;}
+    else if(d>0&&d<=4.5&&m!==M.ROAD){/* (the old island's pavement out past the line: roadway, its paving from the street beyond) */const [px,pz]=siteW(F,u+nu*(5.2-d),v+nv*(5.2-d)),kk=mi(px,pz);MASK[k]=M.ROAD;if(kk>=0&&MASK[kk]===M.ROAD){KIND[k]=KIND[kk];COB[k]=COB[kk];}else{KIND[k]=1;COB[k]=SF.ASPHALT;}CITYMASK[k]=1;nr++;}
+    if(Math.abs(d)<=3){if(KBLK[k]<0)KC.push(k);KGEO[k]=clamp(Math.round(d/0.025),-127,127);KBLK[k]=bi;nk++;}
+    else if(KBLK[k]>=0&&KBLK[k]!==bi&&d<6.5){const h=kerbProj(KBL[KBLK[k]],x+0.5,z+0.5);if(h){const [a,b]=siteUV(F,h[1],h[2]);if(royaleSD(a,b)[0]<2.6){KGEO[k]=-128;KBLK[k]=-1;ncl++;}}}}/* (the old island's own lines, left in the cells past the new one's reach) */
+  KCELL=Int32Array.from(KC);console.info('[royale] island kerbs on the axis:',nw,'m² to pavement,',nr,'m² to roadway,',nk,'cells on the line,',ncl,'old line cells cleared',Math.round(performance.now()-t0),'ms');}
 function dressSites(){const ta=TERR.anchor;TERR.anchor=null;const free=(x,z)=>{const m=maskAt(x,z);return m===M.FREE||m===M.WALK||m===M.PARK;};let nt=0;
   const tree=(F,u,v,h,r,c,rk)=>{const [x,z]=siteW(F,u,v);if(!free(x,z))return false;const t={x,y:OFS(x,z),z,h,r,t:0,lit:true,c};if(rk!==undefined){t.rk=rk;t.lush=true;}TREES.push(t);addObb(x,z,0.22,0.22,0,3,-1);F.T.push([u,v]);nt++;return true;};
   {/* Cours Le Royer: one kind of tree, the same size, in two rows 8 m apart; between them by turns a heritage lantern or a bench, clipped box in stone troughs either side */
@@ -3139,6 +3160,7 @@ function dressSites(){const ta=TERR.anchor;TERR.anchor=null;const free=(x,z)=>{c
     for(const sd of [-1,1]){for(const v of [5,11,17.4,23.4])tree(F,sd*U,v,5.2,1.9,TC.clone(),0);
       for(const v of [8,20.4]){const q=on(sd*U,v);if(q&&lamp(q[0],q[1]))F.LAMP.push([sd*U,v]);}
       {const q=on(sd*U,F.GC),by=Math.atan2(-sd*F.fz,sd*F.fx);if(q&&place('street_bench',q[0],0,q[1],by,0.8)){addObb(q[0],q[1],0.95,0.28,by,0.48,-1);SPOTS.idle.push([q[0]+Math.sin(by)*0.7,q[1]+Math.cos(by)*0.7]);F.BENCH.push([sd*U,F.GC]);}}
+      for(const [u,v] of [[RYK.E1-0.6,1.2],[RYK.E1-RYK.R+(RYK.R-0.6)*0.7071,RYK.vE-RYK.R+(RYK.R-0.6)*0.7071]]){const q=on(sd*u,v);if(q&&lamp(q[0],q[1]))F.LAMP.push([sd*u,v]);}/* (the strips: a street lantern at each corner of the square's end of the island, the Customs House's front and the Place d'Youville end) */
       for(let v=1;v<F.V1;v+=2){const [x,z]=siteW(F,sd*(F.U+0.2),v);props.add(BOXB,mat(x,-0.03,z,0,ry,0,0.4,0.06,2.02),0x6e6a64);}}/* (the granite edge in 2 m stones, each on its own ground) */
     for(let u=-F.U-0.4;u<F.U+0.39;u+=2.2){const [x,z]=siteW(F,u+1.1,F.V1+0.2);props.add(BOXB,mat(x,-0.03,z,0,ry,0,2.22,0.06,0.4),0x6e6a64);}
     for(let u=-F.U+0.5;u<=F.U-0.49;u+=2.5){const q=on(u,F.V1-0.4);if(!q)continue;props.add(CYLB,mat(q[0],0,q[1],0,0,0,0.11,0.82,0.11),0x2e3034);props.add(SPH0,mat(q[0],0.82,q[1],0,0,0,0.11,0.07,0.11),0x2e3034);addObb(q[0],q[1],0.12,0.12,0,0.9,-1);}}
@@ -3286,7 +3308,7 @@ function inOtherCarriage(x,z,r0){if(!ROADSEG)segInit();/* (the grid only: a scan
 function footwayCore(x,z){if(!ROADSEG)segInit();/* (the grid only: a scan that matched nothing) */const kx=Math.floor(x/40),kz=Math.floor(z/40);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const g of ROADSEG.get((kx+i)*65536+kz+j)||[]){const r=g.r;if(r.k!=='footway'&&r.k!=='path'&&r.k!=='cycleway'&&r.k!=='pedestrian')continue;const px=x-g.ax,pz=z-g.az,u=px*g.tx+pz*g.tz;if(u<-0.3||u>g.l+0.3)continue;if(Math.abs(px*-g.tz+pz*g.tx)<Math.max(0.9,(r.w||2.4)/2-0.6))return true;}return false;}/* (the walking line of a path: no bench in it, only at its edges) */
 function onFootway(x,z){if(!ROADSEG)segInit();/* (the grid only: a scan that matched nothing) */const kx=Math.floor(x/40),kz=Math.floor(z/40);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const g of ROADSEG.get((kx+i)*65536+kz+j)||[]){const r=g.r;if(r.k!=='footway'&&r.k!=='path'&&r.k!=='cycleway'&&r.k!=='pedestrian')continue;const px=x-g.ax,pz=z-g.az,u=px*g.tx+pz*g.tz;if(u<-0.3||u>g.l+0.3)continue;if(Math.abs(px*-g.tz+pz*g.tx)<Math.max(1.2,(r.w||2.4)/2)+0.2)return true;}return false;}
 function onPedSt(x,z){if(!ROADSEG)segInit();/* (the grid only: a scan that matched nothing) */const kx=Math.floor(x/40),kz=Math.floor(z/40);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const g of ROADSEG.get((kx+i)*65536+kz+j)||[]){const r=g.r;if(r.k!=='pedestrian')continue;const px=x-g.ax,pz=z-g.az,u=px*g.tx+pz*g.tz;if(u<-0.5||u>g.l+0.5)continue;if(Math.abs(px*-g.tz+pz*g.tx)<(r.w||6)/2)return true;}return false;}
-function toCurb(x,z){if(TERR.anchor!==null&&maskAt(x,z)!==M.ROAD&&!inLane(x,z))return [x,z];/* (a deck lamp keeps its place; one on a roadway never does) */if(maskAt(x,z)!==M.ROAD&&!inLane(x,z))return [x,z];LAMPFIX++;const q=curbPos(x,z,0.55);return q&&maskAt(q[0],q[1])!==M.ROAD&&!inLane(q[0],q[1])?[q[0],q[1]]:null;}
+function toCurb(x,z){if(royaleStrip(x,z))return null;if(TERR.anchor!==null&&maskAt(x,z)!==M.ROAD&&!inLane(x,z))return [x,z];/* (a deck lamp keeps its place; one on a roadway never does) */if(maskAt(x,z)!==M.ROAD&&!inLane(x,z))return [x,z];LAMPFIX++;const q=curbPos(x,z,0.55);return q&&maskAt(q[0],q[1])!==M.ROAD&&!inLane(q[0],q[1])?[q[0],q[1]]:null;}
 /* a facade within r of a kerbside spot (the lantern's crossarm would run into it) */
 function lampWall(x,z,r){for(let k=0;k<8;k++){const a=k*PI/4;if(wallRay(x,z,Math.cos(a),Math.sin(a),r))return true;}return false;}
 /* true when a lamp stands there now (its spot is the last entry of POSTS) */
@@ -3328,12 +3350,14 @@ function communeEstLamps(){let n=0;for(const r of D.roads||[]){if(r.n!=='Rue de 
 // ---------------------------------------------------------------- Mapillary: street furniture where it really stands
 let COV=null;function covered(x,z){if(!COV)COV=new Set(D.mly?.cov||[]);return COV.has(Math.floor(x/20)*65536+Math.floor(z/20));}
 const BENCHES=[];
-function bench(x,z,ry){const c=maskAt(x,z);if(c===M.WATER||c===M.BLD||c===M.ROAD||inCarriage(x,z)||onMedian(x,z)||footwayCore(x,z))return;ry=ry??benchFace(x,z);
+function bench(x,z,ry){const c=maskAt(x,z);if(royaleStrip(x,z))return;if(c===M.WATER||c===M.BLD||c===M.ROAD||inCarriage(x,z)||onMedian(x,z)||footwayCore(x,z))return;ry=ry??benchFace(x,z);
   // sensible benches: square to the street they face, never on top of another, never staring into a wall, none on the dressed streets
   if(near(BENCHES,x,z,2.2))return;{const d=dressAt(x,z);if((d&&d.clear)||inQuiet(x,z))return;}const fx=Math.sin(ry),fz=Math.cos(ry);if(wallRay(x,z,fx,fz,1.6))return;if(wallRay(x,z,-fx,-fz,0.25))return;BENCHES.push([x,z]);place('street_bench',x,0,z,ry,0.8);addObb(x,z,0.95,0.28,ry,0.48,-1);SPOTS.idle.push([x+Math.sin(ry)*0.7,z+Math.cos(ry)*0.7]);}
-function trashBin(x,z){const c=maskAt(x,z);if(c===M.WATER||c===M.BLD||c===M.ROAD||inLane(x,z)||inCarriage(x,z)||onMedian(x,z))return;if(!place('trash_can',x,0,z,benchAngle(x,z),0.9))return;/* squared to the street (no invisible bin to bump into when it was not placed) */addObb(x,z,0.3,0.3,0,0.9,-1);SPOTS.rat.push([x+0.5,z]);}
+function trashBin(x,z){const c=maskAt(x,z);if(royaleStrip(x,z))return;if(c===M.WATER||c===M.BLD||c===M.ROAD||inLane(x,z)||inCarriage(x,z)||onMedian(x,z))return;if(!place('trash_can',x,0,z,benchAngle(x,z),0.9))return;/* squared to the street (no invisible bin to bump into when it was not placed) */addObb(x,z,0.3,0.3,0,0.9,-1);SPOTS.rat.push([x+0.5,z]);}
 // snap a detection (photo-triangulated, ±3 m) onto the sidewalk edge of the nearest street
-function curbPos(x,z,off){const g=nearestSeg(x,z,r=>r.veh&&r.k!=='service');const ok=(px,pz)=>{const c=maskAt(px,pz);return (c===M.WALK||c===M.PARK||c===M.RES||c===M.FREE)&&(off<0||!inCarriage(px,pz));};/* never on a crosswalk across a side street */
+/* nothing from the map is snapped onto Place Royale's island strips east of the Customs House's front: their lamps are set out in pairs (dressSites) */
+function curbPos(x,z,off){const q=curbPos0(x,z,off);return q&&royaleStrip(q[0],q[1])?null:q;}
+function curbPos0(x,z,off){const g=nearestSeg(x,z,r=>r.veh&&r.k!=='service');const ok=(px,pz)=>{const c=maskAt(px,pz);return (c===M.WALK||c===M.PARK||c===M.RES||c===M.FREE)&&(off<0||!inCarriage(px,pz));};/* never on a crosswalk across a side street */
   if(!g)return ok(x,z)?[x,z,0]:null;const px=x-g.ax,pz=z-g.az;const u=clamp(px*g.tx+pz*g.tz,0,g.l);const nx=-g.tz,nz=g.tx;const v=px*nx+pz*nz;const half=g.r.w/2;const ry=Math.atan2(g.tx,g.tz);
   if(Math.abs(v)>half+(g.r.sw||2)+3)return ok(x,z)?[x,z,ry]:null;const sd=v<0?-1:1;
   // walk out from the centreline to the first sidewalk cell (the surveyed roadway can be wider than the map's road width), then step onto it by 'off'
@@ -3363,7 +3387,7 @@ function placeMapillary(){
   for(const [x,z] of Y.banner){let best=null,bd=5;for(const l of lamps){const d=hyp(l[0]-x,l[1]-z);if(d<bd){bd=d;best=l;}}if(!best||best.ban)continue;best.ban=1;const [lx,lz,ry]=best;const [c1,c2]=pick(BAN);const ux=Math.sin(ry),uz=Math.cos(ry);
     for(const sd of [-1,1]){const bx=lx+ux*sd*0.355,bz=lz+uz*sd*0.355;props.add(BOXB,mat(bx,2.3,bz,0,ry,0,0.02,1.1,0.55),c1,1.15);props.add(BOXB,mat(bx,2.55,bz,0,ry,0,0.025,0.12,0.56),c2,1.2);
       for(const y of [3.42,2.27])props.add(BOXB,mat(lx+ux*sd*0.33,y,lz+uz*sd*0.33,0,ry,0,0.03,0.03,0.6),0x121216);}cnt('banner');}
-  for(const [x,z] of Y.bench){if(near(P.bench,x,z,3))continue;bench(x,z);cnt('bench');}
+  for(const [x,z] of Y.bench){if(near(P.bench,x,z,3))continue;if(hyp(x+10.1,z+7.2)<3)continue;/* (2026-11-30, the owner: no lone bench in front of the Basilica) */bench(x,z);cnt('bench');}
   for(const [x,z] of Y.bin){if(near(P.waste,x,z,3))continue;const q=curbPos(x,z,1.0);if(q&&!inLane(q[0],q[1])&&!signFront(q[0],q[1])){trashBin(q[0],q[1]);cnt('bin');}}
   for(const [x0,z0] of Y.hydrant){const q=kerb(x0,z0,0.45);if(!q)continue;const [hx,hz]=q;props.add(CYLB,mat(hx,0,hz,0,0,0,0.13,0.62,0.13),0xc81a1a);props.add(SPH0,mat(hx,0.66,hz,0,0,0,0.15,0.12,0.15),0xd8c020);props.add(CYL,mat(hx,0.45,hz,0,0,PI/2,0.06,0.36,0.06),0xc81a1a);addObb(hx,hz,0.15,0.15,0,0.7,-1);cnt('hydrant');}
   for(const [x0,z0] of Y.bike){const q=curbPos(x0,z0,1.0);if(!q||inLane(q[0],q[1])||maskAt(q[0],q[1])===M.ROAD)continue;const [x,z,ry]=q;for(let k=0;k<3;k++){const bx=x+Math.sin(ry)*(k-1)*0.9,bz=z+Math.cos(ry)*(k-1)*0.9;props.add(TORUS,mat(bx,0.02,bz,0,ry,0,0.36,0.78,1.2),0x3a3c42);if(chance(0.4))bicycle(bx+Math.sin(ry)*0.2,0,bz+Math.cos(ry)*0.2,ry+PI/2);}/* each hoop square to the kerb, its bike leaning alongside it (not threaded through it) */addObb(x,z,0.4,1.4,ry,0.9,-1);cnt('bike');}
@@ -3492,7 +3516,7 @@ export function nearestSeg(x,z,filt){if(!ROADSEG)segInit();
   for(let n=0,o=0;n<G.length;n++,o+=9){/* a segment whose box lies farther than the best so far can't win: skipped (filters are pure) */const ddx=Math.max(S[o+5]-x,0,x-S[o+7]),ddz=Math.max(S[o+6]-z,0,z-S[o+8]);if(ddx*ddx+ddz*ddz>bd*bd*1.000001+1e-9)continue;
     const g=G[n];if(filt&&!filt(g.r))continue;const tx=S[o+2],tz=S[o+3];const px=x-S[o],pz=z-S[o+1];const u=clamp(px*tx+pz*tz,0,S[o+4]);const ex=px-tx*u,ez=pz-tz*u;if(Math.sqrt(ex*ex+ez*ez)>bd*HYP)continue;const d=hyp(ex,ez);if(d<bd){bd=d;best=g;}}return best;}
 // a bench beside a street or path faces it (square to the kerb, seat toward the road)
-function benchFace(x,z){const g=nearestSeg(x,z);if(!g)return 0;const nx=-g.tz,nz=g.tx;const v=(x-g.ax)*nx+(z-g.az)*nz;const sg=v>=0?-1:1;return Math.atan2(nx*sg,nz*sg);}
+function benchFace(x,z){/* (2026-11-30, the owner: sidewalk benches face the road; the nearest path was often the sidewalk's own line, turning them across it) */let g=nearestSeg(x,z,r=>r.veh&&r.k!=='service');if(g){const u=clamp((x-g.ax)*g.tx+(z-g.az)*g.tz,0,g.l);if(hyp(x-g.ax-g.tx*u,z-g.az-g.tz*u)>(g.r.w||8)/2+7)g=null;}/* (a road only when the bench is on its sidewalk; in a park or square, the path it stands by) */g=g||nearestSeg(x,z);if(!g)return 0;const nx=-g.tz,nz=g.tx;const v=(x-g.ax)*nx+(z-g.az)*nz;const sg=v>=0?-1:1;return Math.atan2(nx*sg,nz*sg);}
 function benchAngle(x,z){const g=nearestSeg(x,z);return g?Math.atan2(-g.tz,g.tx):0;}
 const PLACED_LAMPS=[];
 function placePoints(){

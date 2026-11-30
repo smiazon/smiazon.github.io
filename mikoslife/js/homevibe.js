@@ -52,7 +52,7 @@ function puff() { if (VB.ph !== 'rest') return; VB.ph = 'in'; VB.pt = 0; VB.puff
 // the frame or not, the camera always on the balcony), and outside, a drone hanging in the air over King looking straight back at the balcony
 // and her on it, drifting. Shots: [seconds, fov, (e, t, pos, look) in the flat's frame (u, y over the floor, v), e eased 0..1 over the shot].
 const SH = [
-  [11, 58, (e, t, p, q) => { p.set(2.42 - e * 0.12 + Math.sin(t * 0.21) * 0.035, 1.42 + Math.sin(t * 0.17) * 0.02, 8.73); q.set(1.2, -3.6, 15); }],/* over her shoulder, down to the shop fronts */
+  [4, 58, (e, t, p, q) => { p.set(2.42 - e * 0.12 + Math.sin(t * 0.21) * 0.035, 1.42 + Math.sin(t * 0.17) * 0.02, 8.73); q.set(1.2, -3.6, 15); }],/* over her shoulder, down to the shop fronts (2026-11-30, the owner: the film starts sooner: 4 s, the others as long as before) */
   [10, 46, (e, t, p, q) => { p.set(3.08, 1.0 + e * 0.1, 9.25 + e * 0.35); q.set(-540, 38 - e * 6, 120 + e * 60); }],/* from the door end, low, past her to the towers downtown */
   [10, 42, (e, t, p, q) => { p.set(2.0 + (e - 0.5) * 1.6, 3.0 + e * 0.4 + Math.sin(t * 0.5) * 0.05, 15.5 - e * 0.8); q.set(1.6, 0.8, 9.6); }, 1],/* drone: over King, looking straight back at her */
   [10, 50, (e, t, p, q) => { p.set(0.5 + e * 0.4, 1.38, 9.7); q.set(600, 60 - e * 10, 470 - e * 60); }],/* over the planters, the other way: Farine Five Roses over the roofs */

@@ -2120,7 +2120,11 @@ function hashCol(c,minX,minZ,maxX,maxZ){for(let ix=Math.floor(minX/CH);ix<=Math.
 export function addObb(cx,cz,hx,hz,ry,top,bottom=-12){const oy=ofs(cx,cz);top+=oy;bottom+=oy;const co=Math.cos(ry),si=Math.sin(ry);const ex=Math.abs(co)*hx+Math.abs(si)*hz,ez=Math.abs(si)*hx+Math.abs(co)*hz;const c={cx,cz,hx,hz,co,si,top,bottom,s:0};colliders.push(c);hashCol(c,cx-ex,cz-ez,cx+ex,cz+ez);return c;}
 export function addCol(minX,minZ,maxX,maxZ,top,bottom=-12){return addObb((minX+maxX)/2,(minZ+maxZ)/2,(maxX-minX)/2,(maxZ-minZ)/2,0,top,bottom);}
 const qres=[];
-export function queryCols(x,z,r){cstamp++;qres.length=0;for(let ix=Math.floor((x-r)/CH);ix<=Math.floor((x+r)/CH);ix++)for(let iz=Math.floor((z-r)/CH);iz<=Math.floor((z+r)/CH);iz++){const a=chash.get(ix*65536+iz);if(!a)continue;for(const c of a){if(c.s!==cstamp){c.s=cstamp;qres.push(c);}}}return qres;}
+/* things that move (the port train's cars, porttrain.js): oriented boxes like any other, moved every frame, outside the grid; found by
+   every query near them unless MOV.skip (a street's walker room, world.js, is laid without them) */
+export const MOVERS=[],MOV={skip:false};
+export function queryCols(x,z,r){cstamp++;qres.length=0;for(let ix=Math.floor((x-r)/CH);ix<=Math.floor((x+r)/CH);ix++)for(let iz=Math.floor((z-r)/CH);iz<=Math.floor((z+r)/CH);iz++){const a=chash.get(ix*65536+iz);if(!a)continue;for(const c of a){if(c.s!==cstamp){c.s=cstamp;qres.push(c);}}}
+  if(MOVERS.length&&!MOV.skip)for(const c of MOVERS)if(c.on&&Math.abs(c.cx-x)<c.rr+r&&Math.abs(c.cz-z)<c.rr+r){c.s=cstamp;qres.push(c);}return qres;}
 // polygon colliders (real building footprints)
 export function addPoly(pts,top,bottom=-12){let minX=1e9,minZ=1e9,maxX=-1e9,maxZ=-1e9;for(const [x,z] of pts){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}const oy=ofs((minX+maxX)/2,(minZ+maxZ)/2);top+=oy;bottom+=oy;const c={poly:pts,top,bottom,s:0,cx:0,cz:0,hx:0,hz:0,co:1,si:0,minX,minZ,maxX,maxZ};colliders.push(c);hashCol(c,minX,minZ,maxX,maxZ);return c;}
 function pip(P,x,z){let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,zi]=P[i],[xj,zj]=P[j];if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))ins=!ins;}return ins;}

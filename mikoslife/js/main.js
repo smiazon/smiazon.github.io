@@ -12,7 +12,7 @@ setRadioMute(!AU.on);
 import {updateFireworks} from './fireworks.js';
 import {updateWow,skyInit,skyTick,LW,SKYU,WD} from './wow.js';
 import {updateDrones} from './drones.js';
-import {updateTrains} from './trains.js';
+import {updateTrains} from './trains.js';import {updatePortTrain} from './porttrain.js';
 import {updatePlane} from './plane.js';
 import {updateShipFX} from './shipfx.js';
 import {updateSailing} from './sailing.js';
@@ -838,7 +838,7 @@ function tick(){
   $('scent').style.opacity=0;
   // --- NPCs
   A.dog.radioWant=radioOpen();A.dog.invWant=specsOpen();
-  const wdt=VIBE.freeze?0:dt;/* (the world's own clock: stopped in FROZEN TIME, Miko's keeps going) */updateFireworks(wdt);updateDrones(wdt);updateTrains(wdt);updatePlane(wdt);updateShipFX(wdt);updateSailing(wdt);updateDetails(wdt);updateFestival(wdt);if(started)updateEvents(dt,T);Wm.updateBridge(FT);updateVibeFX(dt,T);if(started)updateWow(dt,T);
+  const wdt=VIBE.freeze?0:dt;/* (the world's own clock: stopped in FROZEN TIME, Miko's keeps going) */updateFireworks(wdt);updateDrones(wdt);updatePortTrain(wdt);updateTrains(wdt);updatePlane(wdt);updateShipFX(wdt);updateSailing(wdt);updateDetails(wdt);updateFestival(wdt);if(started)updateEvents(dt,T);Wm.updateBridge(FT);updateVibeFX(dt,T);if(started)updateWow(dt,T);
   if(frame%15===0){const cap=document.getElementById('gravcap');const on=started&&compMat.uniforms.mode.value>5.5&&compMat.uniforms.mode.value<6.5;cap.style.display=on?'block':'none';document.body.classList.toggle('grav',on);
     if(on){const sn=Wm.streetAt(A.dog.pos.x,A.dog.pos.z);const zn=Wm.ZONE_NAMES[Wm.zoneAt(A.dog.pos.x,A.dog.pos.z)];const t=S.indoor?'Home':(sn||(zn?zn[0]:'Montréal'));if(cap.textContent!==t)cap.textContent=t;}}
   if(frame%15===0&&started){document.body.classList.toggle('moving',A.dog.speed>0.6);hudStill=A.dog.speed<0.3?hudStill+0.25:0;if(A.dog.speed>7)galT+=0.25;else if(A.dog.speed<0.6&&galT>5&&!S.indoor){A.audioQ.push(['pant',A.dog.pos.x,A.dog.pos.z]);galT=0;}else if(A.dog.speed<2)galT=Math.max(0,galT-0.1);/* (after a long gallop, a stop: Miko catches his breath) */document.body.classList.toggle('idlehud',hudStill>3);/* (the corner chips fade back while Miko is on the move; the quieter ones only come out once he's stood still a moment) */const sn=S.indoor?'Home':Wm.streetAt(A.dog.pos.x,A.dog.pos.z);const el=document.getElementById('street');if(sn&&sn!==el.dataset.n){el.dataset.n=sn;el.querySelector('b').textContent=sn;const zn=Wm.ZONE_NAMES[Wm.zoneAt(A.dog.pos.x,A.dog.pos.z)];el.querySelector('span').textContent='';void zn;}el.classList.toggle('on',!!sn&&S.hud!==false);}

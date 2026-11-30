@@ -8,6 +8,7 @@ import { THREE, scene, glowTex, PI, camera } from './core.js';
 import { sfx, trainRumble } from './audio.js';
 import { TRAINLINES } from './world.js';
 import { mergeParts } from './boats.js';
+import { PT_SND } from './porttrain.js';
 
 let route = null, trains = [], clock = 26, dirFlip = 1;
 const V3 = THREE.Vector3;
@@ -153,5 +154,6 @@ export function updateTrains(dt) {
     const tailS = t.s - t.dir * t.total;
     if ((t.dir > 0 && tailS > route.L + 5) || (t.dir < 0 && tailS < -5)) { t.active = false; t.cars.forEach(c => c.g.visible = false); }
   }
+  if (PT_SND.v > loud) { loud = PT_SND.v; lpan = PT_SND.pan; }/* (the Old Port train shares the one rumble loop) */
   trainRumble(loud, lpan);
 }

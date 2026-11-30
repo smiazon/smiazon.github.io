@@ -12,7 +12,7 @@ import {THREE,PI,TAU,R,RI,rand,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
   BOX,BOXB,CYL,CYLB,CYL6,CYL6B,SPH,SPH0,SPH2,HEMI,PLANE,CONE,CONEB,CONE4B,HIPB,TORUS,
   Batch,matProps,matGlow,matPaint,matBeam,matPuddle,FAC,FACI,FACM,shopMat,shopUV,SIGNS,matSign,matHolo,nextFlick,
   ARTS,matMural,matChalk,addObb,addCol,addPoly,addLight,addHalo,addStreak,buildStreaks,world,uTime,
-  heapGate,mkCanvas,toTex,noiseFill,glowText,TERR,glowTex as glowTexW,matMural as MATMURAL,WINGLSL,solidAt,APTU,queryCols,colliders,withSway,CULLED,fastNormals,hyp,LODS,GFU,GFGLSL,buildGroundMask,gfDim,pushOut,IMP_TILES,IMPU,HIZU} from './core.js';
+  heapGate,freeAfterUpload,MOV,mkCanvas,toTex,noiseFill,glowText,TERR,glowTex as glowTexW,matMural as MATMURAL,WINGLSL,solidAt,APTU,queryCols,colliders,withSway,CULLED,fastNormals,hyp,LODS,GFU,GFGLSL,buildGroundMask,gfDim,pushOut,IMP_TILES,IMPU,HIZU} from './core.js';
 import {buildHorizon} from './horizon.js';
 import {Q as QUAL,loadTex} from './quality.js';import {has as hasMedia} from './media.js';
 import {mergeStatic,WET_U,GROUND_ID,APTP,uWind} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
@@ -102,7 +102,8 @@ export function npcBody(x,z){return bodyIn(x,z,NB,0.35);}
    narrow streets (Saint-Paul's fronts 4.3 m out, a 5.3 m walk) and lanes, and wherever the mapped line runs off-centre, that was inside the
    houses. Each metre worked out the first time someone walks it, again once the solids change (an event built or gone) */
 const NPC_PAD=0.05;
-function roomAt(r,i){let R=r._room;if(!R){const n=Math.floor(r.L)+2;R=r._room={lo:new Float32Array(n),hi:new Float32Array(n),v:new Int32Array(n).fill(-1)};}
+function roomAt(r,i){MOV.skip=true;try{roomAt0(r,i);}finally{MOV.skip=false;}}/* (a passing train is no wall to lay a street's room by) */
+function roomAt0(r,i){let R=r._room;if(!R){const n=Math.floor(r.L)+2;R=r._room={lo:new Float32Array(n),hi:new Float32Array(n),v:new Int32Array(n).fill(-1)};}
   const ver=colliders.length;if(R.v[i]===ver)return;R.v[i]=ver;const p=roadAt(r,i),nx=-p.tz,nz=p.tx,W=Math.min(30,r.w/2+(r.sw||3)+2.5);
   let best=null,a=null;for(let o=-W;o<=W+1e-6;o+=0.25){const f=!bodyIn(p.x+nx*o,p.z+nz*o,NR,0.6);if(f&&a===null)a=o;if(a!==null&&(!f||o+0.25>W+1e-6)){const b=f?o:o-0.25,d=a<=0&&b>=0?0:Math.min(Math.abs(a),Math.abs(b));if(!best||d<best[2])best=[a,b,d];a=null;}}
   if(best&&best[1]-best[0]>=2*NPC_PAD){R.lo[i]=best[0]+NPC_PAD;R.hi[i]=best[1]-NPC_PAD;}else{R.lo[i]=1;R.hi[i]=-1;}/* (no room: walled in) */}
@@ -548,7 +549,7 @@ export async function buildWorld(progress){
   await buildGround();await breathe();buildWater();await breathe();buildWalls();await breathe();buildBoats();await breathe();
   await step('Finishing touches…',0.88);
   {const r=settleModels();console.info('[props]',r);AUDIT.settle=r;}clearWheel();
-  await breathe();dressSites();await breathe();signTrees();cleanTrees();treeLights();/* the trees are final here: their light strings go into the batches built below */
+  await breathe();dressSites();await breathe();clearTrackTrees();signTrees();cleanTrees();treeLights();/* the trees are final here: their light strings go into the batches built below */
   await breathe();{const gm=buildGroundMask(FACADES,terrainAt,OFS,bz=>bz.cat==='vacant'?0:(BIZ_SPAN[bz.cat]||5)/2+0.8);AUDIT.GF=gm;}/* street storeys dark but for the businesses (core.js GFU) */
   await breathe();facAll.build(FACM,{cull:2200});
   await breathe();posterFlush();glassFlush();shopB.build(shopMat,{cull:320});await breathe();if(INTM)intB.build(INTM,{cull:320});ROOMOFF.clear();props.build(matPropsW,{cull:240});await breathe();propsMid.build(matPropsW,{cull:130,freeAll:true});await breathe();propsFine.build(matPropsW,{cull:90,freeAll:true});await breathe();/* (a 16 cm post is half a pixel at 130 m in this art style) */AUDIT.FINE=[props.nFine||0,props.nBig||0];AUDIT.FINE_T=performance.now();glow.build(matGlowW,{cull:500});signB.build(matSign,{cull:600});nameB.build(matNames,{cull:260});
@@ -7217,6 +7218,95 @@ let GRAF=null;function graffitiMat(){if(GRAF)return GRAF;const W=2048,H=512,c=mk
     if(chance(0.5)){x.fillStyle='rgba(255,255,255,0.5)';x.fillRect(sz*0.2,-sz*0.55,sz*0.6,sz*0.06);}x.restore();
     if(chance(0.4)){x.strokeStyle=pick(pal)[0];x.lineWidth=RI(3,6);x.beginPath();let qx=RI(0,W),qy=RI(60,H-40);x.moveTo(qx,qy);for(let k=0;k<6;k++){qx+=RI(10,40);qy+=RI(-30,30);x.lineTo(qx,qy);}x.stroke();}}// quick tags
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;GRAF=new THREE.MeshLambertMaterial({map:t,side:THREE.DoubleSide,color:0xb4b0aa});return GRAF;}
+/* ---- the track itself (2026-11-29): continuous steel rails (foot, web and head, one profile drawn along the line and mitred at every
+   vertex, no seams), at grade a raised bed of crushed stone with sloped shoulders, wooden sleepers on a 0.62 m pitch with their tie plates,
+   level crossings flush with the street (rubber panels on a road, planks on paving), buffer stops at the dead ends. Cut in 160 m cells:
+   one mesh (stone and steel, one material) and one instanced set of sleepers per cell, drawn to 420 m and 170 m */
+const TRK={C:new Map(),SL:new Map(),VG:new Map(),ends:[],nc:0,ns:0,nb:0};const XKINDS=new Set(['footway','cycleway','pedestrian','path','steps','service','track','living_street','residential','unclassified','tertiary','secondary','primary']);const TRKC=160,GAUGE=0.7535;/* (rail centres: 1435 mm between the heads' inner faces) */
+let TRKTEX=null,TRKMAT=null;
+function trkTex(){if(TRKTEX)return TRKTEX;const W=256,c=mkCanvas(W,W),x=c.getContext('2d');let sd=917;const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
+  x.fillStyle='rgb(96,92,86)';x.fillRect(0,0,W,W);
+  /* crushed stone: angular chips, lit from the top left, a few rusty and a few pale, gaps dark between them */
+  for(let i=0;i<2600;i++){const cx=rnd()*W,cy=rnd()*W,r=3+rnd()*5,v=112+rnd()*70,t=rnd(),rc=t<0.12?[v+18,v-4,v-22]:t<0.22?[v+16,v+14,v+10]:[v,v-3,v-8];const k=5+Math.floor(rnd()*3),a0=rnd()*TAU;
+    for(const [dx,dy] of [[0,0],[W,0],[-W,0],[0,W],[0,-W]]){if(cx+dx<-12||cx+dx>W+12||cy+dy<-12||cy+dy>W+12)continue;x.beginPath();for(let q=0;q<k;q++){const a=a0+q*TAU/k,rr=r*(0.7+rnd()*0.5);x.lineTo(cx+dx+Math.cos(a)*rr,cy+dy+Math.sin(a)*rr*0.85);}x.closePath();
+      x.fillStyle=`rgb(${rc[0]|0},${rc[1]|0},${rc[2]|0})`;x.fill();x.strokeStyle='rgba(40,38,34,0.55)';x.lineWidth=1;x.stroke();x.fillStyle='rgba(255,250,240,0.16)';x.fillRect(cx+dx-r*0.5,cy+dy-r*0.6,r*0.6,r*0.35);}}
+  x.fillStyle='rgb(128,128,128)';x.fillRect(0,0,24,24);/* the flat patch the steel, planks and rubber read (uv 12/256): its grey, times their vertex colour */
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return TRKTEX=t;}
+const TRKUV=12/256,TRKG=0.2158;/* (the patch's grey, linear) */
+function trkCol(hex,k=1){_c.set(hex);return [_c.r*k/TRKG,_c.g*k/TRKG,_c.b*k/TRKG];}
+function trkChunk(x,z){const key=Math.floor(x/TRKC)*65536+Math.floor(z/TRKC);let c=TRK.C.get(key);if(!c)TRK.C.set(key,c={pos:[],nor:[],uv:[],col:[],idx:[],n:0,key});return c;}
+/* a ring of one profile at vertex k: each edge its own two vertices (crisp creases across, smooth along) */
+function trkRing(c,F,k,edges){const b=c.n;const x0=F.P[k][0],z0=F.P[k][1],nx=F.NX[k]*F.MI[k],nz=F.NZ[k]*F.MI[k];
+  for(const e of edges){const [l0,y0,l1,y1,col,u0,u1]=e(k);const dl=l1-l0,dy=y1-y0,L=hyp(dl,dy)||1,onx=-dy/L,ony=dl/L;
+    for(const [l,y,u] of [[l0,y0,u0],[l1,y1,u1]]){c.pos.push(x0+nx*l,y,z0+nz*l);c.nor.push(F.NX[k]*onx,ony,F.NZ[k]*onx);c.uv.push(u===undefined?TRKUV:u,u===undefined?TRKUV:F.S[k]);c.col.push(col[0],col[1],col[2]);}c.n+=2;}return b;}
+function trkJoin(c,a,b,ne){for(let e=0;e<ne;e++){const p=a+e*2,q=b+e*2;c.idx.push(p,p+1,q,p+1,q+1,q);}}
+/* is this stretch a twin of a line already laid (the City's piece and OSM's copy of it, a fork's shared first metres)? */
+function trkTwin(ax,az,bx,bz,lid){const mx=(ax+bx)/2,mz=(az+bz)/2,l=hyp(bx-ax,bz-az)||1,tx=(bx-ax)/l,tz=(bz-az)/l;const gx=Math.floor(mx/4),gz=Math.floor(mz/4);
+  for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++){const a=TRK.VG.get(i*65536+j);if(!a)continue;for(const s of a){if(s[5]===lid)continue;const dx=s[2]-s[0],dz=s[3]-s[1],L2=dx*dx+dz*dz||1,u=clamp(((mx-s[0])*dx+(mz-s[1])*dz)/L2,0,1);if(hyp(mx-s[0]-dx*u,mz-s[1]-dz*u)<0.8&&Math.abs((dx*tx+dz*tz)/Math.sqrt(L2))>0.95)return true;}}return false;}
+function trkMark(ax,az,bx,bz,lid){const k=Math.floor((ax+bx)/8)*65536+Math.floor((az+bz)/8);let a=TRK.VG.get(k);if(!a)TRK.VG.set(k,a=[]);a.push([ax,az,bx,bz,0,lid]);}
+const RAILP=[[-0.072,0],[-0.072,0.012],[-0.016,0.032],[-0.012,0.108],[-0.036,0.116],[-0.036,0.155],[0.036,0.155],[0.036,0.116],[0.012,0.108],[0.016,0.032],[0.072,0.012],[0.072,0]];
+const C_RUST=trkCol(0x4a3426),C_WEB=trkCol(0x3a2c22),C_HEAD=trkCol(0x6c6c70),C_STONE=[1,1,1],C_RUB=[trkCol(0x262524),trkCol(0x2c2a28)],C_PLANK=[trkCol(0x3e3024),trkCol(0x4a3a2a),trkCol(0x433427),trkCol(0x372a20)];
+/* one line: P (x,z), Y (bed level; railheads at Y+0.23), SEG per stretch (0 off the map, 1 at grade, 2 on a deck or viaduct), EMB per vertex (in a street or paving) */
+function trkLine(P,Y,SEG,EMB,lid){const n=P.length;if(n<2)return;const NX=new Float32Array(n),NZ=new Float32Array(n),MI=new Float32Array(n),S=new Float32Array(n);
+  for(let k=0;k<n;k++){const a=P[Math.max(0,k-1)],b=P[k],c=P[Math.min(n-1,k+1)];let t1x=b[0]-a[0],t1z=b[1]-a[1],l1=hyp(t1x,t1z),t2x=c[0]-b[0],t2z=c[1]-b[1],l2=hyp(t2x,t2z);
+    if(l1<1e-4){t1x=t2x;t1z=t2z;l1=l2;}if(l2<1e-4){t2x=t1x;t2z=t1z;l2=l1;}t1x/=l1||1;t1z/=l1||1;t2x/=l2||1;t2z/=l2||1;let tx=t1x+t2x,tz=t1z+t2z;const l=hyp(tx,tz)||1;tx/=l;tz/=l;
+    NX[k]=-tz;NZ[k]=tx;MI[k]=1/Math.max(0.6,tx*t1x+tz*t1z);if(k)S[k]=S[k-1]+hyp(b[0]-a[0],b[1]-a[1]);}
+  const F={P,NX,NZ,MI,S},RT=k=>Y[k]+0.23;
+  const rail=sd=>{const E=[];for(let q=0;q+1<RAILP.length;q++){const [la,ha]=RAILP[q],[lb,hb]=RAILP[q+1],col=q===5?C_HEAD:(q===4||q===6)?C_RUST:q===0||q===10?C_RUST:C_WEB;E.push(k=>[sd*GAUGE+la,RT(k)-0.155+ha,sd*GAUGE+lb,RT(k)-0.155+hb,col]);}return E;};
+  const RAILS=rail(-1).concat(rail(1));
+  /* the bed's top: 25 cm under the railheads, never under the ground (by a crossing, where the rails come down, the stones lie level with it and the sleepers sink in) */
+  const BT=new Float32Array(n);for(let k=0;k<n;k++)BT[k]=Math.max(RT(k)-0.25,terrainAt(P[k][0],P[k][1])+0.03);
+  const toe=(k,l)=>{const x=P[k][0]+NX[k]*MI[k]*l,z=P[k][1]+NZ[k]*MI[k]*l;return Math.min(BT[k]-0.15,terrainAt(x,z)-0.08);};
+  const BAL=[k=>[-2.75,toe(k,-2.75),-1.72,BT[k],C_STONE,-2.75,-1.72],k=>[-1.72,BT[k],1.72,BT[k],C_STONE,-1.72,1.72],k=>[1.72,BT[k],2.75,toe(k,2.75),C_STONE,1.72,2.75]];
+  /* a crossing's deck: timber planks along the rails on a path, black rubber panels on a street (their joints the same gaps), flangeways open */
+  const pc=(k,q)=>maskAt(P[k][0],P[k][1])===M.ROAD?C_RUB[((S[k]/1.8|0)+q)&1]:C_PLANK[(q*3+(S[k]/4.2|0))&3];
+  const PAN=[[-1.38,-1.12],[-1.10,-0.84],[-0.66,-0.345],[-0.325,-0.01],[0.01,0.325],[0.345,0.66],[0.84,1.10],[1.12,1.38]].map(([a,b],q)=>k=>[a,RT(k)-0.006,b,RT(k)-0.006,pc(k,q)]);
+  /* runs of stretches that share a cell and a kind are one strip (their rings shared) */
+  let cur=null;const SLL=0.62;
+  for(let i=0;i+1<n;i++){const sg=SEG[i];const [ax,az]=P[i],[bx,bz]=P[i+1];const L=hyp(bx-ax,bz-az);if(!sg||L<0.05||trkTwin(ax,az,bx,bz,lid)){cur=null;continue;}trkMark(ax,az,bx,bz,lid);
+    const emb=sg===1&&(EMB[i]||EMB[i+1]),bal=sg===1&&!emb;const c=trkChunk((ax+bx)/2,(az+bz)/2);
+    if(!cur||cur.c!==c||cur.i!==i||cur.emb!==emb||cur.bal!==bal){cur={c,emb,bal,r:trkRing(c,F,i,RAILS),b:bal?trkRing(c,F,i,BAL):-1,p:emb?trkRing(c,F,i,PAN):-1};}
+    const r=trkRing(c,F,i+1,RAILS);trkJoin(c,cur.r,r,RAILS.length);cur.r=r;
+    if(bal){const b=trkRing(c,F,i+1,BAL);trkJoin(c,cur.b,b,BAL.length);cur.b=b;}
+    if(emb){const p=trkRing(c,F,i+1,PAN);trkJoin(c,cur.p,p,PAN.length);cur.p=p;}
+    cur.i=i+1;
+    if(bal){/* sleepers on their pitch, and the bed underfoot (two half-width boxes: Miko walks on the stones, not in them; under 0.9 m across, so walkers still cross) */
+      const tx=(bx-ax)/L,tz=(bz-az)/L,ry=Math.atan2(tx,tz);for(let s=Math.ceil(S[i]/SLL)*SLL;s<S[i+1];s+=SLL){const f=(s-S[i])/L,x=ax+tx*(s-S[i]),z=az+tz*(s-S[i]);const yt=lerp(RT(i),RT(i+1),f)-0.175;if(yt<lerp(BT[i],BT[i+1],f)+0.005)continue;/* (all under the stones) */const k=Math.floor(x/TRKC)*65536+Math.floor(z/TRKC);let a=TRK.SL.get(k);if(!a)TRK.SL.set(k,a=[]);a.push(x,yt-0.07,z,ry+Math.sin(s*7.13)*0.012);TRK.ns++;}
+      TERR.anchor=0;const top=(BT[i]+BT[i+1])/2,mx=(ax+bx)/2,mz=(az+bz)/2,nx=-tz,nz=tx;for(const sd of [-1,1])addObb(mx+nx*sd*0.85,mz+nz*sd*0.85,0.85,L/2+0.04,ry,top,top-1.2);TERR.anchor=null;}}
+  /* the line's two ends: kept for the buffer stops (laid once every line is in) */
+  for(const [k,dir] of [[0,1],[n-1,-1]]){const k2=Math.min(n-1,Math.max(0,k+dir*3));if(SEG[Math.min(k,n-2)]!==1)continue;TRK.ends.push({x:P[k][0],z:P[k][1],y:RT(k),tx:P[k2][0]-P[k][0],tz:P[k2][1]-P[k][1],lid,P});}}
+function trkBuild(){const mat0=TRKMAT||(TRKMAT=new THREE.MeshLambertMaterial({map:trkTex(),vertexColors:true}));let nm=0,nv=0;
+  for(const c of TRK.C.values()){if(!c.idx.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(c.pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(c.nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(c.uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(c.col,3));
+    g.setIndex(c.n>65535?new THREE.Uint32BufferAttribute(c.idx,1):new THREE.Uint16BufferAttribute(c.idx,1));g.computeBoundingSphere();const m=new THREE.Mesh(g,mat0);m.name='track';m.userData.cull=420;m.userData.freeAll=true;/* (no camera or body collision on rails a hand high: the bed's boxes are the solid) */
+    scene.add(m);CULLED.push(m);freeAfterUpload(m);nm++;nv+=c.n;}
+  TRK.C.clear();
+  /* sleepers: a creosoted timber with two steel tie plates and their clips, one geometry instanced per cell */
+  const parts=[];const bx=(w,h,d,x,y,z,col)=>{const g=new THREE.BoxGeometry(w,h,d).toNonIndexed();g.translate(x,y,z);const n=g.attributes.position.count,C=new Float32Array(n*3),U=new Float32Array(n*2).fill(TRKUV);const cc=trkCol(col);for(let i=0;i<n;i++)C.set(cc,i*3);g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));parts.push(g);};
+  bx(2.6,0.14,0.24,0,0,0,0x3a2e24);for(const sd of [-1,1]){bx(0.34,0.02,0.19,sd*GAUGE,0.08,0,0x3e3530);for(const o of [-0.09,0.09])bx(0.05,0.035,0.05,sd*GAUGE+o,0.1,0,0x2a2522);}
+  const sg=mergeGeometries(parts);parts.forEach(p=>p.dispose());const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new V3(),one=new V3(1,1,1),up=new V3(0,1,0),col=new THREE.Color();let ni=0;
+  for(const a of TRK.SL.values()){const N=a.length/4;const g=new THREE.BufferGeometry();for(const k in sg.attributes)g.setAttribute(k,sg.attributes[k]);/* (shared arrays; the cell's own bounds, for core.js's distance cull) */
+    const im=new THREE.InstancedMesh(g,mat0,N);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
+    for(let i=0;i<N;i++){const x=a[i*4],y=a[i*4+1],z=a[i*4+2];q.setFromAxisAngle(up,a[i*4+3]);im.setMatrixAt(i,M4.compose(v.set(x,y,z),q,one));const h=((Math.sin(x*12.9898+z*78.233)*43758.5453)%1+1)%1;col.setRGB(0.8+h*0.3,0.8+h*0.25,0.8+h*0.2);im.setColorAt(i,col);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+    g.computeBoundingSphere();im.computeBoundingSphere();g.boundingSphere=new THREE.Sphere(new V3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),hyp(x1-x0,z1-z0)/2+2);im.userData.cull=170;im.name='sleepers';scene.add(im);CULLED.push(im);ni++;}
+  TRK.SL.clear();TRK.VG.clear();
+  /* buffer stops where a line just ends (no other line runs on from it): a steel frame braced back, a red-and-white beam, two buffers, a red lamp */
+  for(const e of TRK.ends){let open=false;for(const T of TRAINLINES){if(T.P===e.P)continue;for(const p of T.P)if(Math.abs(p[0]-e.x)<4&&Math.abs(p[1]-e.z)<4&&hyp(p[0]-e.x,p[1]-e.z)<4){/* another line here: through, or a fork that also ends here */const q0=T.P[0],q1=T.P[T.P.length-1];if(hyp(q0[0]-e.x,q0[1]-e.z)>4&&hyp(q1[0]-e.x,q1[1]-e.z)>4)open=true;break;}if(open)break;}
+    if(open||e.x<X0+5||e.x>X1-5||e.z<Z0+5||e.z>Z1-5)continue;if(TRK.ends.some(o=>o!==e&&o.done&&hyp(o.x-e.x,o.z-e.z)<4))continue;e.done=1;
+    const l=hyp(e.tx,e.tz)||1,tx=e.tx/l,tz=e.tz/l,nx=-tz,nz=tx,ry=Math.atan2(tx,tz),x=e.x-tx*0.6,z=e.z-tz*0.6,y=e.y;TERR.anchor=0;
+    for(const sd of [-1,1]){props.add(BOXB,mat(x+nx*sd*GAUGE,y-0.16,z+nz*sd*GAUGE,0,ry,0,0.16,0.9,0.18),0x3a3c40);props.add(BOXB,mat(x+nx*sd*GAUGE-tx*0.75,y-0.16,z+nz*sd*GAUGE-tz*0.75,-0.95,ry,0,0.12,1.15,0.14),0x3a3c40);}
+    props.add(BOX,mat(x+tx*0.05,y+0.62,z+tz*0.05,0,ry,0,2.3,0.34,0.22),0xb02a22);for(const o of [-0.8,-0.27,0.27,0.8])props.add(BOX,mat(x+nx*o+tx*0.17,y+0.62,z+nz*o+tz*0.17,0,ry,0,0.22,0.3,0.02),0xf2efe8);
+    for(const sd of [-1,1]){props.add(CYL,mat(x+nx*sd*0.86+tx*0.3,y+0.62,z+nz*sd*0.86+tz*0.3,PI/2,ry,0,0.12,0.3,0.12),0x2a2a2e);props.add(CYL,mat(x+nx*sd*0.86+tx*0.46,y+0.62,z+nz*sd*0.86+tz*0.46,PI/2,ry,0,0.2,0.04,0.2),0x4a4c52);}
+    props.add(CYLB,mat(x-tx*0.1+nx*1.0,y-0.2,z-tz*0.1+nz*1.0,0,0,0,0.04,1.55,0.04),0x2a2a2e);glow.add(SPH0,mat(x-tx*0.1+nx*1.0,y+1.4,z-tz*0.1+nz*1.0,0,0,0,0.07,0.07,0.07),0xff3a2a,2.2);addHalo(x-tx*0.1+nx*1.0,y+1.4,z-tz*0.1+nz*1.0,0.7,'#ff3a2a',0.4,-1,1);
+    addObb(x,z,1.25,0.45,ry,y+0.8,y-1);TERR.anchor=null;TRK.nb++;}
+  console.info('[rail] track: cells',nm,'vertices',nv,'sleepers',TRK.ns,'in',ni,'sets, buffer stops',TRK.nb);}
+/* every tree and shrub on or close by the at-grade railway goes, so the tracks run in the open: a trunk within 8 m of the centre line (the
+   train's 1.7 m each side and a few metres past it), a crown reaching within 3.5 m, a shrub within 6 m. Their colliders with them. Viaducts keep theirs */
+export function clearTrackTrees(){const G=new Map();for(const T of TRAINLINES){if(T.viaduct)continue;const P=T.P;for(let i=0;i+1<P.length;i++){const s=[P[i][0],P[i][1],P[i+1][0],P[i+1][1]];const k=Math.floor((s[0]+s[2])/40)*65536+Math.floor((s[1]+s[3])/40);let a=G.get(k);if(!a)G.set(k,a=[]);a.push(s);}}
+  const dist=(x,z)=>{let d=1e9;const gx=Math.floor(x/20),gz=Math.floor(z/20);for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++){const a=G.get(i*65536+j);if(a)for(const s of a){const dx=s[2]-s[0],dz=s[3]-s[1],L2=dx*dx+dz*dz||1,u=clamp(((x-s[0])*dx+(z-s[1])*dz)/L2,0,1);d=Math.min(d,hyp(x-s[0]-dx*u,z-s[1]-dz*u));}}return d;};
+  const kill=(x,z,r)=>{for(const c of queryCols(x,z,r+0.4))if(c.hx<=1.6&&c.hz<=1.6&&hyp(c.cx-x,c.cz-z)<r){c.top=-1e9;c.bottom=-1e9-1;}};let nt=0,nb=0;
+  for(let i=TREES.length-1;i>=0;i--){const t=TREES[i],d=dist(t.x,t.z);if(d<8||d-(t.r||2)*0.9<3.5){kill(t.x,t.z,0.35);TREES.splice(i,1);nt++;}}
+  for(let i=MODEL_LIST.length-1;i>=0;i--){const m=MODEL_LIST[i];if(!/bush|shrub|hedge|tree|fern/.test(m.k))continue;if(dist(m.x,m.z)<6){kill(m.x,m.z,0.8);MODEL_LIST.splice(i,1);nb++;}}
+  console.info('[rail] cleared off the tracks:',nt,'trees,',nb,'shrubs');return [nt,nb];}
 function buildRailsV(){
   /* sleepers in a hashed 1 m grid: where two mapped lines overlap (a City piece and its OSM twin) the later one's ties are skipped, not doubled through each other */
   const SLG=new Map();let LID=0;const slOk=(x,z)=>{const gx=Math.floor(x),gz=Math.floor(z);for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++){const a=SLG.get(i*65536+j);if(a)for(const s of a)if(s[2]!==LID&&Math.abs(s[0]-x)<0.5&&Math.abs(s[1]-z)<0.5&&hyp(s[0]-x,s[1]-z)<0.5)return false;}const k=gx*65536+gz;let a=SLG.get(k);if(!a)SLG.set(k,a=[]);a.push([x,z,LID]);return true;};
@@ -7285,16 +7375,35 @@ function buildRailsV(){
       for(const [st,dir] of [[sp.a,-1],[sp.b,1]]){let d=0;for(let k=st;k>=0&&k<n;k+=dir){if(k!==st)d+=hyp(P[k][0]-P[k-dir][0],P[k][1]-P[k-dir][1]);const y=H-d*0.02;if(y<=raw[k].g||raw[k].br&&k!==st)break;raw[k].y=Math.max(raw[k].y,y);raw[k].ramp=1;}}}
     // land viaduct ends: ease down to the ground over 2.5 % grades
     for(let k=0;k<n;k++){if(!raw[k].landV)continue;for(const dir of [-1,1]){const q=k+dir;if(q<0||q>=n||raw[q].landV)continue;let d=0;for(let m=q;m>=0&&m<n&&!raw[m].landV;m+=dir){d+=hyp(P[m][0]-P[m-dir][0],P[m][1]-P[m-dir][1]);const y=raw[k].y-d*0.025;if(y<=raw[m].g)break;raw[m].y=Math.max(raw[m].y,y);raw[m].ramp=1;}}}
+    /* the City's pieces bend in kinks (a vertex every 2 m, the odd one off line, straight fills across gaps): at grade the line is eased
+       into smooth curves (neighbour averaging; bridges, viaducts, ramps and both ends stay put), so the rails run on without a crease */
+    {const free=k=>k>0&&k<n-1&&!raw[k].br&&!raw[k].landV&&!raw[k].fix&&!raw[k].ramp&&!raw[k-1].fix&&!raw[k+1].fix;const Q=P.map(p=>[p[0],p[1]]);
+      for(let it=0;it<8;it++){for(let k=1;k<n-1;k++)if(free(k)){Q[k][0]=P[k-1][0]*0.25+P[k][0]*0.5+P[k+1][0]*0.25;Q[k][1]=P[k-1][1]*0.25+P[k][1]*0.5+P[k+1][1]*0.25;}for(let k=1;k<n-1;k++)if(free(k)){P[k][0]=Q[k][0];P[k][1]=Q[k][1];}}}
     const Y=raw.map((r,i)=>{if(r.fix||r.ramp)return r.y;let s=0,w=0;for(let k=-3;k<=3;k++){const q=raw[Math.min(n-1,Math.max(0,i+k))];s+=q.y;w++;}return s/w;});
     /* a level crossing at the canal mouth: where the track runs over the promenade paving its railheads sit flush with the concrete
        (ballast and ties under the paving), no hump to climb over */
     for(let k=0;k<n;k++){const [x,z]=P[k];if(x<290||x>480||z<440||z>720)continue;const m=maskAt(x,z);if(m===M.WATER||m===M.BRIDGE)continue;let pv=false;for(const [ox,oz] of [[0,0],[2,0],[-2,0],[0,2],[0,-2]])if(maskAt(x+ox,z+oz)===M.WALK)pv=true;const g=terrainAt(x,z);if(pv&&Math.abs(Y[k]-g)<0.35)Y[k]=g-0.25;}
+    /* the bed: at grade the rails ride a raised stone shoulder (+0.2 m); where the line crosses a street or paving it lies flush in it
+       (a level crossing: railheads 3 cm proud), eased over ~10 m either side so the train never bumps */
+    const EMB=new Uint8Array(n),GR=new Uint8Array(n),SEG=new Uint8Array(n);{const off=new Float32Array(n);
+      for(let k=0;k<n;k++){const r=raw[k];if(r.fix||r.ramp||r.landV||r.br||Math.abs(Y[k]-r.g)>0.6)continue;GR[k]=1;}
+      /* the crossings: wherever a mapped street or path crosses the line (its centre line cutting the track's), the width of it and a little
+         more; on the canal mouth's promenade the line lies in the paving all along. (Paving merely mapped alongside the track is not a crossing) */
+      {if(!ROADSEG)segInit();const AR=new Float32Array(n);for(let k=1;k<n;k++)AR[k]=AR[k-1]+hyp(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]);const XS=[];
+        for(let i=0;i+1<n;i++){if(!GR[i]&&!GR[i+1])continue;const [ax,az]=P[i],[bx,bz]=P[i+1],dx=bx-ax,dz=bz-az,L=hyp(dx,dz);if(L<0.05)continue;const gx=Math.floor((ax+bx)/80),gz=Math.floor((az+bz)/80);
+          for(let u=gx-2;u<=gx+2;u++)for(let v=gz-2;v<=gz+2;v++){const a=ROADSEG.get(u*65536+v);if(!a)continue;for(const g of a){const r=g.r;if(!(r.veh||XKINDS.has(r.k))||/motorway|trunk/.test(r.k||''))continue;
+            const ex=g.bx-g.ax,ez=g.bz-g.az,den=dx*ez-dz*ex;if(Math.abs(den)<1e-6)continue;const t=((g.ax-ax)*ez-(g.az-az)*ex)/den,q=((g.ax-ax)*dz-(g.az-az)*dx)/den;if(t<0||t>1||q<0||q>1)continue;
+            const sn=Math.abs(den)/(L*(hyp(ex,ez)||1));if(sn<0.35)continue;XS.push(AR[i]+t*L,Math.min(9,((r.w||3)/2+0.9)/sn));}}}
+        for(let k=0;k<n;k++){if(!GR[k])continue;for(let j=0;j<XS.length;j+=2)if(Math.abs(AR[k]-XS[j])<=XS[j+1]){EMB[k]=1;break;}const [x,z]=P[k];if(x>290&&x<480&&z>440&&z<720&&maskAt(x,z)===M.WALK)EMB[k]=1;}}
+      for(let k=0;k<n;k++)if(GR[k])off[k]=EMB[k]?-0.2:0.2;
+      for(let it=0;it<5;it++){const o=off.slice();for(let k=1;k<n-1;k++)if(GR[k]&&!EMB[k])off[k]=(o[k-1]+o[k]+o[k+1])/3;}
+      for(let k=0;k<n;k++)if(GR[k])Y[k]=EMB[k]?raw[k].g-0.2:Y[k]+off[k];}
     if(len>60)TRAINLINES.push({P,Y:Y.map(y=>y+0.23),len,viaduct:raw.some(r=>r.landV)});// the trains chain these into a route
     let acc=0;LID++;
     for(let i=0;i+1<n;i++){const [ax,az]=P[i],[bx,bz]=P[i+1];const L=hyp(bx-ax,bz-az);if(L<0.05)continue;const tx=(bx-ax)/L,tz=(bz-az)/L,nx=-tz,nz=tx,ry=Math.atan2(tx,tz),mx=(ax+bx)/2,mz=(az+bz)/2;
       if(mx<X0||mx>X1||mz<Z0||mz>Z1)continue;const ya=Y[i],yb=Y[i+1],ym=(ya+yb)/2,slope=Math.atan2(yb-ya,L);const gm=(raw[i].g+raw[i+1].g)/2;const onV=raw[i].landV&&raw[i+1].landV;const dry=maskAt(mx,mz)!==M.WATER&&maskAt(ax,az)!==M.WATER&&maskAt(bx,bz)!==M.WATER&&ym-gm<1.2;/* (a bridge's last metres on the quay at grade: track on the ground, not a girder wall across the promenade, (338,546)) */const lifted=!onV&&(ym-gm>1.2||((raw[i].wetV||raw[i+1].wetV)&&!dry));
       TERR.anchor=0;
-      if(!lifted)props.add(BOXB,mat(mx,ym-(onV?0.45:0.12),mz,-slope,ry,0,3.2,onV?0.55:0.22,L+0.05),0x2a2724);
+      SEG[i]=!lifted&&!onV?1:2;/* (at grade the new bed, trkLine; on a viaduct the old one) */if(!lifted){if(onV)props.add(BOXB,mat(mx,ym-0.45,mz,-slope,ry,0,3.2,0.55,L+0.05),0x2a2724);}
       else if(raw[i].wetV||raw[i+1].wetV){RAILFOOT.push([ax,az,bx,bz,ym]);// over the water: a plate-girder span — deck, two deep side girders standing above it, a walkway with railing
         props.add(BOXB,mat(mx,ym-0.75,mz,-slope,ry,0,4.6,0.6,L+0.05),0x45474b);props.add(BOXB,mat(mx,ym-0.95,mz,-slope,ry,0,4.2,0.2,L+0.05),0x2e3034);
         /* plate girders: steel webs with top and bottom flanges, stiffeners every 1.6 m on both faces */
@@ -7314,9 +7423,11 @@ function buildRailsV(){
       else{props.add(BOXB,mat(mx,ym-0.6,mz,-slope,ry,0,4.2,0.5,L+0.05),0x5a5c60);for(const sd of [-1,1]){props.add(BOXB,mat(mx+nx*sd*2.1,ym-1.2,mz+nz*sd*2.1,-slope,ry,0,0.32,1.5,L+0.05),0x6e7076);props.add(BOXB,mat(mx+nx*sd*2.1,ym+2.5,mz+nz*sd*2.1,-slope,ry,0,0.3,0.3,L+0.05),0x6e7076);
           if(Math.floor(acc/3)!==Math.floor((acc+L)/3))props.add(BOXB,mat(mx+nx*sd*2.1,ym-0.1,mz+nz*sd*2.1,(Math.floor(acc/3)%2?1:-1)*0.85,ry,0,0.16,3.4,0.16),0x6e7076);}
         nb++;if(Math.floor(acc/12)!==Math.floor((acc+L)/12)){const wet=maskAt(mx,mz)===M.WATER;const gy=wet?waterYAt(mx,mz)-3:gm-0.3;if(ym-gy>1.5){props.add(BOXB,mat(mx,gy,mz,0,ry,0,4.6,ym-0.85-gy,1.4),0x9a958c);addObb(mx,mz,2.3,0.7,ry,ym,-8);np++;}}}
-      for(const sd of [-0.72,0.72])props.add(BOXB,mat(mx+nx*sd,ym+0.16,mz+nz*sd,-slope,ry,0,0.08,0.14,L+0.02),0x8a8580,1.2);
-      for(let t=0.3;t<L;t+=0.75){const x=ax+tx*t,z=az+tz*t;if(slOk(x,z))props.add(BOX3,mat(x,lerp(ya,yb,t/L)+0.04,z,-slope,ry,0,2.6,0.12,0.24),0x3a2a1c);}
-      acc+=L;TERR.anchor=null;}}
+      /* (the rails: one continuous profile per line, trkLine) */
+      if(SEG[i]===2)for(let t=0.3;t<L;t+=0.75){const x=ax+tx*t,z=az+tz*t;if(slOk(x,z))props.add(BOX3,mat(x,lerp(ya,yb,t/L)+0.04,z,-slope,ry,0,2.6,0.12,0.24),0x3a2a1c);}
+      acc+=L;TERR.anchor=null;}
+    trkLine(P,Y,SEG,EMB,LID);}
+  trkBuild();
   console.info('[rail] City tracks; bridge pieces',nb,'piers',np);
 }
 function buildRails(){if(V&&V.rail)return buildRailsV();

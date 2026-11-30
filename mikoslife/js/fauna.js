@@ -6,7 +6,7 @@
 // ============================================================================
 import {THREE,PI,TAU,R,clamp,lerp,damp,angDiff,mat,V3,_c,S,scene,camera,SPH,SPH0,SPH2,CYL,CONE,solidAt,inWedge} from './core.js';
 import {dog,events,say,audioQ,shadowAt} from './actors.js';
-import {heightAt,maskAt,M,isOpenNPC,PED_ROADS,roadAt,LANDMARKS} from './world.js';
+import {heightAt,maskAt,M,isOpenNPC,npcBody,roadRoom,PED_ROADS,roadAt,LANDMARKS} from './world.js';
 
 // ---------------------------------------------------------------- rigid skinning
 // parts are baked in the rest pose (every animal of a herd at the origin); each vertex rides its part's bone with weight 1
@@ -118,10 +118,10 @@ function pedIndex(){const cell=80,g=new Map();for(const r of PED_ROADS)for(let s
     for(let i=gx-rr;i<=gx+rr;i++)for(let j=gz-rr;j<=gz+rr;j++){const a=g.get(i*65536+j);if(a)for(const o of a){const d=Math.hypot(o.x-x,o.z-z);if(d>minD&&d<maxD&&(!hide||d>110||!inWedge(o.x,o.z)))c.push(o);}}
     return c.length?c[Math.floor(Math.random()*c.length)]:null;}};}
 /* the sidewalk beside a street (or the middle part of a pedestrian way), as actors.js walks its people */
-function sidePos(r,s,side,lat){const p=roadAt(r,s);const off=(r.kind==='ped'||r.kind==='alley')?side*(r.w/2-0.8)*lat*1.4:side*(r.w/2+(r.sw||3)*lat+0.3);return [p.x-p.tz*off,p.z+p.tx*off,p.tx,p.tz];}
-const okAt=(x,z)=>isOpenNPC(x,z)&&!solidAt(x,z,heightAt(x,z)+0.25,0.2);
+const RM=[0,0];function sidePos(r,s,side,lat){const p=roadAt(r,s);let off=(r.kind==='ped'||r.kind==='alley')?side*(r.w/2-0.8)*lat*1.4:side*(r.w/2+(r.sw||3)*lat+0.3);if(roadRoom(r,s,RM))off=clamp(off>RM[1]?RM[1]-(off-RM[1])*0.6:off<RM[0]?RM[0]+(RM[0]-off)*0.6:off,RM[0],RM[1]);/* (inside the street's room, world.js roadRoom: never in the houses) */return [p.x-p.tz*off,p.z+p.tx*off,p.tx,p.tz];}
+const okAt=(x,z)=>isOpenNPC(x,z)&&!solidAt(x,z,heightAt(x,z)+0.25,0.2)&&!npcBody(x,z);
 function placeBehind(f){const L=f.lead;if(!L.road||L.pos.x>1e4){f.pos.set(1e5,0,1e5);return;}const fx=Math.sin(L.yaw),fz=Math.cos(L.yaw),x=L.pos.x-fx*f.gap+fz*f.lat2,z=L.pos.z-fz*f.gap-fx*f.lat2;
-  f.pos.set(x,heightAt(x,z),z);f.yaw=L.yaw;f.spd=L.spd;f.state='walk';}
+  if(npcBody(x,z)){f.pos.set(L.pos.x,heightAt(L.pos.x,L.pos.z),L.pos.z);}/* (its slot in a wall: it starts at the leader's heels) */else f.pos.set(x,heightAt(x,z),z);f.yaw=L.yaw;f.spd=L.spd;f.state='walk';}
 // a new sidewalk spot in a ring round Miko, out of the camera's view unless it's far (the pack comes along)
 function respawnDog(d,minD,maxD){if(d.lead){placeBehind(d);return;}
   for(let k=0;k<10;k++){const o=PED.pick(dog.pos.x,dog.pos.z,minD,maxD,minD>20);if(!o)break;const side=Math.random()<0.5?1:-1,lat=R(0.25,0.75),s=clamp(o.s+R(-6,6),0,o.r.L);const P=sidePos(o.r,s,side,lat);if(!okAt(P[0],P[1]))continue;
@@ -145,14 +145,14 @@ function think(d,dt,dm,barked){
     else if(ed>0.4&&(L.spd>0.25||ed>1.3)){d.state='walk';want=clamp(ed*1.7,0,3.1);ty=Math.atan2(ex,ez);d.idleT=0;}
     else{d.idleT=(d.idleT||0)+dt;if(d.idleT>1.2)d.state=L.state==='sit'?'sit':'sniff';ty=L.yaw;}
     d.spd=damp(d.spd,want,4,dt);d.yaw+=angDiff(d.yaw,ty)*Math.min(1,dt*6);
-    if(d.spd>0.01){const nx=d.pos.x+Math.sin(d.yaw)*d.spd*dt,nz=d.pos.z+Math.cos(d.yaw)*d.spd*dt;if(isOpenNPC(nx,nz)){d.pos.x=nx;d.pos.z=nz;}else{const k=Math.min(1,dt*2);d.pos.x+=ex*k;d.pos.z+=ez*k;}}
+    if(d.spd>0.01){const nx=d.pos.x+Math.sin(d.yaw)*d.spd*dt,nz=d.pos.z+Math.cos(d.yaw)*d.spd*dt;if(isOpenNPC(nx,nz)&&!npcBody(nx,nz)){d.pos.x=nx;d.pos.z=nz;}else{const k=Math.min(1,dt*2),qx=d.pos.x+ex*k,qz=d.pos.z+ez*k;if(!npcBody(qx,qz)||npcBody(d.pos.x,d.pos.z)){d.pos.x=qx;d.pos.z=qz;}}}/* (never into a wall; one caught in one works its way out to its slot) */
     return;}
   switch(d.state){// walk → now and then a sniff, a sit, or a turn back
     case 'walk':want=d.pace;d.timer-=dt;if(d.timer<0){const r=Math.random();if(r<0.4){d.state='sniff';d.timer=R(2.5,5);}else if(r<0.62){d.state='sit';d.timer=R(3,8);}else{if(r<0.75)d.dir*=-1;d.timer=R(6,14);}}break;
     case 'sniff':want=0.12;d.timer-=dt;if(d.timer<0){d.state='walk';d.timer=R(6,14);}break;
     case 'sit':d.timer-=dt;if(d.timer<0){d.state='walk';d.timer=R(6,14);}break;}
   d.spd=damp(d.spd,want,d.state==='walk'?2.5:5,dt);
-  if(d.road&&d.spd>0.01){d.s+=d.spd*d.dir*dt;if(d.s<=0||d.s>=d.road.L){d.dir*=-1;d.s=clamp(d.s,0,d.road.L);}const P=sidePos(d.road,d.s,d.side,d.lat);d.pos.x=P[0];d.pos.z=P[1];d.tyaw=Math.atan2(P[2]*d.dir,P[3]*d.dir);}
+  if(d.road&&d.spd>0.01){const s0=d.s;d.s+=d.spd*d.dir*dt;if(d.s<=0||d.s>=d.road.L){d.dir*=-1;d.s=clamp(d.s,0,d.road.L);}if(!roadRoom(d.road,d.s,RM)){d.s=s0;d.dir*=-1;}/* (walled in ahead: back the way it came) */const P=sidePos(d.road,d.s,d.side,d.lat);if(!npcBody(P[0],P[1])||npcBody(d.pos.x,d.pos.z)){d.pos.x=P[0];d.pos.z=P[1];}d.tyaw=Math.atan2(P[2]*d.dir,P[3]*d.dir);}
   d.yaw+=angDiff(d.yaw,d.state==='greet'?toMiko:d.tyaw)*Math.min(1,dt*5);}
 // tail base / mid / tip pitch (+ lifts) per tail type; gaits: trot = diagonal pairs, walk = four-beat
 const TAILP={otter:[0.3,0.1,0.05],whip:[0.45,0.15,0.1],plume:[1.3,1.0,0.7],curl:[1.6,1.4,1.3],stub:[0.5],pom:[1.0,0.25,0.1],saber:[-0.4,-0.1,0.25],plumeLow:[0.2,0.08,0.08]};

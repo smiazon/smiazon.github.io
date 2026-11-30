@@ -16,7 +16,7 @@ import {makeParkLife} from './parklife.js';
 import {buildMiko,poseMiko} from './miko.js';
 import {Caleche,caleches,standSpots,CAL} from './caleche.js';
 import {Performer,updatePerformers,gearMesh,stoolParts,pianoParts,drumParts,crateParts,paintersGear} from './performers.js';
-import {ICE,heightAt,maskAt,surfaceAt,M,isOpenNPC,zoneAt,terrainRaw,ROADS,roadAt,PED_ROADS,CAR_ROADS,SPOTS,TREES,PARKED,TRAFFIC,ANIM,STATIONS,X0,X1,Z0,Z1,WATER,ORB_DEFS as WORLD_ORBS,START,FERRY_PATH,BELUGA,WATER_Y,DETAILS} from './world.js';
+import {ICE,heightAt,maskAt,surfaceAt,M,isOpenNPC,npcBody,roadRoom,zoneAt,terrainRaw,ROADS,roadAt,PED_ROADS,CAR_ROADS,SPOTS,TREES,PARKED,TRAFFIC,ANIM,STATIONS,X0,X1,Z0,Z1,WATER,ORB_DEFS as WORLD_ORBS,START,FERRY_PATH,BELUGA,WATER_Y,DETAILS} from './world.js';
 
 export const events={bark:false};
 export const audioQ=[];
@@ -477,6 +477,7 @@ export function say(x,y,z,txt){const b=bubbles.find(b=>b.t>2.6)||bubbles[0];b.s.
 const TIMELESS=[0x2a2c30,0x3a3228,0xa0805a,0x1e2a40,0x5a1e24,0x2e3a2c,0x6a6258,0x8a8478,0xc8b89a,0x4a3a30,0x26282e,0x7a2a2a];
 const OUTFIT={old:TIMELESS,down:TIMELESS,plat:TIMELESS,village:TIMELESS,china:TIMELESS,default:TIMELESS};
 let PSEED=0;
+const RM=[0,0];/* (a street's room at a point: world.js roadRoom) */
 class Person{
   constructor(opts={}){this.g=new THREE.Group();scene.add(this.g);this.opts=opts;this.build(opts.zone||'default');this.ph=Math.random()*10;this.sayT=R(0,5);this.yaw=0;this.pos=new V3(1e5,0,1e5);this.road=null;this.g.visible=false;
     /* the real body (people.js): who they are, what they carry. Walkers: a coffee, a phone, a tote now and then; the idle: a phone or a cup */
@@ -545,10 +546,14 @@ class Person{
   respawn(){
     if(this.opts.idle||this.opts.lead){return;}
     const o=IDX.ped&&IDX.ped.pick(dog.pos.x,dog.pos.z,25,95,this.opts.busy?4:0);if(!o){this.pos.set(1e5,0,1e5);this.road=null;this.retry=1;return;}/* (nowhere to stand: look again in a second, not every frame) */
-    const r=o.r;this.road=r;this.s=o.s+R(-4,4);this.dir=chance(0.5)?1:-1;this.side=chance(0.5)?1:-1;{const k=Math.random();this.speed=k<0.65?R(0.78,1.1):k<0.92?R(1.1,1.35):R(1.35,1.6);}/* mostly an unhurried stroll, a few in a hurry */this.lat=R(0.2,0.8);
-    const z=zoneAt(roadAt(r,this.s).x,roadAt(r,this.s).z);if(z!==this.zone&&OUTFIT[z]&&!this.gone)this.build(z);/* (not once the real body has taken over) */this.place(1);}
+    const r=o.r;this.s=clamp(o.s+R(-4,4),0,r.L);if(!roadRoom(r,this.s,RM)){this.road=null;this.pos.set(1e5,0,1e5);this.retry=0.3;return;}/* (a stretch with no room between the walls: another spot soon) */this.road=r;this.dir=chance(0.5)?1:-1;this.side=chance(0.5)?1:-1;{const k=Math.random();this.speed=k<0.65?R(0.78,1.1):k<0.92?R(1.1,1.35):R(1.35,1.6);}/* mostly an unhurried stroll, a few in a hurry */this.lat=R(0.2,0.8);
+    const z=zoneAt(roadAt(r,this.s).x,roadAt(r,this.s).z);if(z!==this.zone&&OUTFIT[z]&&!this.gone)this.build(z);/* (not once the real body has taken over) */this.place(1);if(npcBody(this.pos.x,this.pos.z)){this.road=null;this.pos.set(1e5,0,1e5);this.retry=0.3;}}
   place(k){const r=this.road;const p=roadAt(r,this.s);const off=(r.kind==='ped'||r.kind==='alley')?this.side*(r.w/2-0.8)*this.lat*1.4:this.side*(r.w/2+(r.sw||3)*this.lat+0.3);
-    const o2=off+(this.dl||0),x=p.x-p.tz*o2,z=p.z+p.tx*o2;this.pos.x=lerp(this.pos.x,x,k);this.pos.z=lerp(this.pos.z,z,k);this.pos.y=heightAt(this.pos.x,this.pos.z);this.tyaw=Math.atan2(p.tx*this.dir,p.tz*this.dir);}
+    let o2=off+(this.dl||0);if(roadRoom(r,this.s,RM))o2=clamp(o2>RM[1]?RM[1]-(o2-RM[1])*0.6:o2<RM[0]?RM[0]+(RM[0]-o2)*0.6:o2,RM[0],RM[1]);/* (kept inside the street's room: never in the houses, shoulders clear of the walls; who would have walked further out folds further in, so a narrow stretch doesn't line everyone up on one line) */
+    const x=p.x-p.tz*o2,z=p.z+p.tx*o2,nx=lerp(this.pos.x,x,k),nz=lerp(this.pos.z,z,k);
+    if(k<1&&npcBody(nx,nz)&&!npcBody(this.pos.x,this.pos.z)){/* a step into a wall isn't taken: the sideways part alone (a step aside), or the part along the street (sliding by the wall); else they wait, then turn back */
+      const dx=nx-this.pos.x,dz=nz-this.pos.z,ln=-dx*p.tz+dz*p.tx,la=dx*p.tx+dz*p.tz,sx=this.pos.x-p.tz*ln,sz=this.pos.z+p.tx*ln,ax=this.pos.x+p.tx*la,az=this.pos.z+p.tz*la;
+      if(!npcBody(sx,sz)){this.pos.x=sx;this.pos.z=sz;}else if(!npcBody(ax,az)){this.pos.x=ax;this.pos.z=az;}else this.stuck=(this.stuck||0)+1;}else{this.pos.x=nx;this.pos.z=nz;this.stuck=0;}this.pos.y=heightAt(this.pos.x,this.pos.z);this.tyaw=Math.atan2(p.tx*this.dir,p.tz*this.dir);}
   update(dt,t){this._u(dt,t);if(!this.g.visible){if(this.bd.slot>=0)this.bd.hide();if(this.dogB)this.dogB.hide();}}
   _u(dt,t){
     const dd=distDog(this.pos.x,this.pos.z);
@@ -572,12 +577,13 @@ class Person{
       this.nextGl=(this.nextGl??R(3,20))-dt;if(this.nextGl<0){this.nextGl=R(8,30);this.glT=R(0.9,2.2);}this.glT=Math.max(0,(this.glT||0)-dt);
       const want=(this.lookT>0||this.stopT>0?0:this.speed)*(dd<1.6?0.5:1);this.cur=damp(this.cur??want,want,want<(this.cur??0)?2.6:1.2,dt);if(L)this.cur=L.cur;
       const sp=this.cur*Math.max(0,Math.cos(Math.min(PI/2,Math.abs(angDiff(this.yaw,this.tyaw??this.yaw)))));/* (turned round: they face the way first, then go) */
-      this.s+=sp*this.dir*dt;if(this.s<0||this.s>this.road.L){this.dir*=-1;this.s=clamp(this.s,0,this.road.L);if(!L)this.stopT=Math.max(this.stopT||0,R(0.8,2));}
+      const s0=this.s;this.s+=sp*this.dir*dt;if(this.s<0||this.s>this.road.L){this.dir*=-1;this.s=clamp(this.s,0,this.road.L);if(!L)this.stopT=Math.max(this.stopT||0,R(0.8,2));}
+      else if(!L&&(!roadRoom(this.road,this.s,RM)||this.stuck>20)){this.s=s0;this.dir*=-1;this.stuck=0;this.stopT=Math.max(this.stopT||0,R(0.8,2));}/* (no way on between the walls: they turn back) */
       this.place(Math.min(1,dt*6));this.loveT=Math.max(0,(this.loveT||0)-dt);
       if(dd<0.95&&this.loveT<=0&&(dog.speed>0.6||dd<0.7)){this.loveT=4;/* a bump: a little puff of hearts and a soft, bubbly thup */
         for(let k=0,n=12+Math.floor(Math.random()*4);k<n;k++)spawn({type:'heart',x:this.pos.x+(Math.random()-0.5)*0.35,y:this.pos.y+1.45+Math.random()*0.25,z:this.pos.z+(Math.random()-0.5)*0.35,vx:(Math.random()-0.5)*0.25,vy:0.35+Math.random()*0.35,vz:(Math.random()-0.5)*0.25,life:2.2+Math.random()*1.0,t:0,s:0.14+Math.random()*0.1,ph:Math.random()*6,d:k*0.05});
         /* (no sound for bumping into people: the user didn't like it; the hearts stay) */dog.happyT=Math.max(dog.happyT||0,1.6);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk)))sayP(this,lineAt(this.pos.x,this.pos.z));this.sayT=R(18,28);}
-      if(dd<1.2){const ax=this.pos.x-dog.pos.x,az=this.pos.z-dog.pos.z;this.pos.x+=ax/dd*(1.2-dd)*0.3;this.pos.z+=az/dd*(1.2-dd)*0.3;}
+      if(dd<1.2){const ax=this.pos.x-dog.pos.x,az=this.pos.z-dog.pos.z,qx=this.pos.x+ax/dd*(1.2-dd)*0.3,qz=this.pos.z+az/dd*(1.2-dd)*0.3;if(!npcBody(qx,qz)){this.pos.x=qx;this.pos.z=qz;}}/* (a step aside for Miko, not into a wall) */
       {const da=angDiff(this.yaw,this.lookT>0?Math.atan2(dog.pos.x-this.pos.x,dog.pos.z-this.pos.z):this.tyaw);this.yaw+=clamp(da*Math.min(1,dt*2.6),-dt*2.2,dt*2.2);}/* they look at Miko while they talk; turns are gentle */this.ph+=dt*sp*5.2;this.legs[0].rotation.x=Math.sin(this.ph)*0.45;this.legs[1].rotation.x=-Math.sin(this.ph)*0.45;this.body.position.y=Math.abs(Math.cos(this.ph))*0.025;
       this.g.visible=dd<80;
     }
@@ -768,7 +774,7 @@ export function initActors(){
   for(let i=0;i<QN(28);i++){const c=new Cat();cats.push(c);}
   for(let i=0;i<QN(75);i++){const p=new Person(i%9===4?{leash:true}:{});people.push(p);if(i%5===2){const q=new Person({lead:p});people.push(q);}}/* every fifth walker has company (a couple, two friends), every ninth a dog on a leash */for(let i=0;i<QN(12);i++)people.push(new Person({busy:true}));/* a dozen more who only ever walk the busy streets: those fill up without thinning the quiet ones */
   if(ICE.cells.length)for(let i=0;i<QN(18);i++){const p=new Person({idle:true,skate:true,zone:'port'});const c=ICE.cells[Math.floor(Math.random()*ICE.cells.length)];p.pos.set(c[0],ICE.y,c[1]);p.tgt=null;p.speed=R(2.2,4.2);people.push(p);}
-  {const sp=SPOTS.idle.slice();for(let i=0;i<QN(40)&&sp.length;i++){const s=sp.splice(Math.floor(Math.random()*sp.length),1)[0];if(!isOpenNPC(s[0],s[1]))continue;const z=zoneAt(s[0],s[1]);const p=new Person({idle:true,zone:OUTFIT[z]?z:'default',face:Math.random()*TAU});p.pos.set(s[0],heightAt(s[0],s[1]),s[1]);people.push(p);}}
+  {const sp=SPOTS.idle.slice();for(let i=0;i<QN(40)&&sp.length;i++){const s=sp.splice(Math.floor(Math.random()*sp.length),1)[0];if(!isOpenNPC(s[0],s[1])||npcBody(s[0],s[1]))continue;const z=zoneAt(s[0],s[1]);const p=new Person({idle:true,zone:OUTFIT[z]?z:'default',face:Math.random()*TAU});p.pos.set(s[0],heightAt(s[0],s[1]),s[1]);people.push(p);}}
   {const ctx={fx,shadowAt,audioQ,dog},commune=ROADS.find(r=>r.commune),stp=ROADS.find(r=>r.name==='Rue Saint-Paul');if(commune)caleches.push(new Caleche(commune,null,ctx));if(stp)caleches.push(new Caleche(stp,null,ctx));
     for(const P of standSpots(DETAILS.caleStand))caleches.push(new Caleche(null,P,ctx));}/* (the stand laid out nose to tail on open ground: the map's three spots all fell on one point, horses on top of each other) */
   people.push({update:(dt,t)=>updatePerformers(dt,t)});/* the performers (performers.js), one entry driving them all */
@@ -780,7 +786,7 @@ export function initActors(){
 }
 
 // Place Jacques-Cartier and the Saint-Vincent corner: performers, their crowds, kids, strollers
-function spawnSquareLife(){const L=DETAILS.pjcLife;const isOpenNPC=(x,z)=>{const m=maskAt(x,z);return m!==M.BLD&&m!==M.WATER&&!solidAt(x,z,heightAt(x,z)+0.3,0.2);};/* the square's paving counts as open ground */const add=(x,z,face,o={})=>{const p=new Person({idle:true,zone:'old',face,...o});p.pos.set(x,heightAt(x,z)+(o.y||0),z);p.yaw=face;p.g.position.copy(p.pos);p.g.rotation.y=face;people.push(p);return p;};
+function spawnSquareLife(){const L=DETAILS.pjcLife;const isOpenNPC=(x,z)=>{const m=maskAt(x,z);return m!==M.BLD&&m!==M.WATER&&!solidAt(x,z,heightAt(x,z)+0.3,0.2)&&!npcBody(x,z);};/* the square's paving counts as open ground */const add=(x,z,face,o={})=>{const p=new Person({idle:true,zone:'old',face,...o});p.pos.set(x,heightAt(x,z)+(o.y||0),z);p.yaw=face;p.g.position.copy(p.pos);p.g.rotation.y=face;people.push(p);return p;};
   if(L){for(const c of L.crowd)if(isOpenNPC(c.x,c.z))add(c.x,c.z,c.face,chance(0.3)?{clip:'clap'}:{});/* some of the crowd round a show clap along */
     for(const k of L.kids)if(isOpenNPC(k.x,k.z)){const p=add(k.x,k.z,k.face,{anim:(q,dt,t)=>{q.body.position.y=Math.abs(Math.sin(t*5+q.ph))*0.05;},clip:'clap',body:{s:0.62,ult:0}});p.g.scale.setScalar(0.62);/* kids: clapping at the show */}
     for(const f of L.perf){const gy=heightAt(f.x,f.z);if(f.kind==='juggler')new Performer({x:f.x,y:gy,z:f.z,yaw:f.face,clip:'juggle',inst:'juggle',kit:'man',look:{top:0xc83a2a,layer:0xf0d040},sway:0.4,bob:5});/* three balls in a cascade, from hand to hand */
@@ -793,7 +799,7 @@ function spawnSquareLife(){const L=DETAILS.pjcLife;const isOpenNPC=(x,z)=>{const
       p.opts.anim=(q,dt,t)=>{q.opts.face=undefined;if(wait>0){wait-=dt;cur=damp(cur,0,3,dt);if(cur<0.05){q.opts.clip=q.lookAround?'look':undefined;return;}}else if(!tgt){const [x,z]=L.spot(R(0.1,0.88),R(-0.3,0.3));if(isOpenNPC(x,z))tgt=[x,z];return;}
         q.opts.clip=undefined;const dx=(tgt?tgt[0]:q.pos.x+Math.sin(q.yaw))-q.pos.x,dz=(tgt?tgt[1]:q.pos.z+Math.cos(q.yaw))-q.pos.z,d=Math.hypot(dx,dz);if(tgt&&d<0.5){tgt=null;wait=R(1.5,7);q.lookAround=chance(0.55);return;}
         if(wait<=0)cur=damp(cur,Math.min(pace,d*0.8+0.2),1.4,dt);q.yaw+=clamp(angDiff(q.yaw,Math.atan2(dx,dz))*dt*2.2,-dt*1.6,dt*1.6);const k=Math.max(0,Math.cos(angDiff(q.yaw,Math.atan2(dx,dz))));/* (they turn, then go) */
-        q.pos.x+=Math.sin(q.yaw)*cur*k*dt;q.pos.z+=Math.cos(q.yaw)*cur*k*dt;q.pos.y=heightAt(q.pos.x,q.pos.z);q.ph+=dt*5;q.legs[0].rotation.x=Math.sin(q.ph)*0.4;q.legs[1].rotation.x=-Math.sin(q.ph)*0.4;};}}
+        {const nx=q.pos.x+Math.sin(q.yaw)*cur*k*dt,nz=q.pos.z+Math.cos(q.yaw)*cur*k*dt;if(npcBody(nx,nz)){tgt=null;wait=R(0.5,2);return;}q.pos.x=nx;q.pos.z=nz;}/* (never into a wall: they stop and pick another spot) */q.pos.y=heightAt(q.pos.x,q.pos.z);q.ph+=dt*5;q.legs[0].rotation.x=Math.sin(q.ph)*0.4;q.legs[1].rotation.x=-Math.sin(q.ph)*0.4;};}}
   // the busker at the Saint-Vincent corner: an accordion (bellows breathing in and out) and a slow sway
   const B=DETAILS.busker;if(B){const gy=heightAt(B.x,B.z),P=[];crateParts(P,B.x,gy,B.z,B.face);gearMesh(P);/* (round the map's plain box) */
     new Performer({x:B.x,y:gy+0.44,z:B.z,gy,yaw:B.face,clip:'accordion',inst:'accordion',kit:'man',hat:false,beret:true,look:{top:0x2a3a5a,layer:0xe8e0d0,bottoms:0x3a3230},sway:1});}}

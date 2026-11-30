@@ -12,7 +12,7 @@ import {THREE,PI,TAU,R,RI,rand,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
   BOX,BOXB,CYL,CYLB,CYL6,CYL6B,SPH,SPH0,SPH2,HEMI,PLANE,CONE,CONEB,CONE4B,HIPB,TORUS,
   Batch,matProps,matGlow,matPaint,matBeam,matPuddle,FAC,FACI,FACM,shopMat,shopUV,SIGNS,matSign,matHolo,nextFlick,
   ARTS,matMural,matChalk,addObb,addCol,addPoly,addLight,addHalo,addStreak,buildStreaks,world,uTime,
-  heapGate,mkCanvas,toTex,noiseFill,glowText,TERR,glowTex as glowTexW,matMural as MATMURAL,WINGLSL,solidAt,APTU,queryCols,withSway,CULLED,fastNormals,hyp,LODS,GFU,GFGLSL,buildGroundMask,gfDim,pushOut,IMP_TILES,IMPU,HIZU} from './core.js';
+  heapGate,mkCanvas,toTex,noiseFill,glowText,TERR,glowTex as glowTexW,matMural as MATMURAL,WINGLSL,solidAt,APTU,queryCols,colliders,withSway,CULLED,fastNormals,hyp,LODS,GFU,GFGLSL,buildGroundMask,gfDim,pushOut,IMP_TILES,IMPU,HIZU} from './core.js';
 import {buildHorizon} from './horizon.js';
 import {Q as QUAL,loadTex} from './quality.js';import {has as hasMedia} from './media.js';
 import {mergeStatic,WET_U,GROUND_ID,APTP,uWind} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
@@ -83,6 +83,31 @@ world.heightAt=heightAt;world.walkable=(x,z,ox,oz,y)=>{if(y!==undefined){if(S.mi
   return walk0(x,z,ox,oz);};
 const walk0=(x,z,ox,oz)=>maskAt(x,z)!==M.WATER&&!cityBlocked(x,z)&&!plotBlocked(x,z)&&(inPlay(x,z)||(ox!==undefined&&!inPlay(ox,oz)))&&(!closedAt(x,z)||(ox!==undefined&&closedAt(ox,oz)));
 export function isOpenNPC(x,z){const c=maskAt(x,z);return c===M.ROAD||c===M.WALK||c===M.PARK||c===M.RES||c===M.BRIDGE;}
+/* walls for the town's walkers (people, dogs): a building's cell, the city model's blocks, the trench, open water (not a deck); and what stands
+   in their way at body height: a footprint, a big box (a glass pavilion, an event's hall or stage) or a solid marked npc (the Centaur's ropes
+   and poster cases). Posts and benches are left out: those they pass by. Grid lookups and one collider query, no loop over the buildings */
+const npcCol=c=>c.poly||c.npc||(c.hx>0.9&&c.hz>0.9);
+function npcCell(x,z){const k=mi(x,z);if(k<0)return true;const m=MASK[k];return m===M.BLD||m===M.TRENCH||(m===M.WATER&&!(DECK&&DECK[k]===DECK[k]))||cityBlocked(x,z);}
+function npcIn(c,x,z){if(c.poly)return x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ&&pip(c.poly,x,z);const dx=x-c.cx,dz=z-c.cz;return Math.abs(dx*c.co-dz*c.si)<c.hx&&Math.abs(dx*c.si+dz*c.co)<c.hz;}
+export function npcWall(x,z){if(npcCell(x,z))return true;const y=heightAt(x,z)+0.9;for(const c of queryCols(x,z,0.1)){if(y>=c.top||y<c.bottom-0.01||!npcCol(c))continue;if(npcIn(c,x,z))return true;}return false;}
+/* a walker's body (shoulders 0.22 m round its middle) touching any of those; the room below is laid with a wider ring (0.45 m) so a body
+   at its edge clears a wall's every step and corner, a rope or a post's box between two of its metres */
+const ring=r=>{const a=[0,0];for(let i=0;i<8;i++)a.push(Math.cos(i*PI/4)*r,Math.sin(i*PI/4)*r);return a;},NB=ring(0.22),NR=ring(0.45);
+function bodyIn(x,z,B,q){for(let i=0;i<B.length;i+=2)if(npcCell(x+B[i],z+B[i+1]))return true;const y=heightAt(x,z)+0.9;
+  for(const c of queryCols(x,z,q)){if(y>=c.top||y<c.bottom-0.01||!npcCol(c))continue;for(let i=0;i<B.length;i+=2)if(npcIn(c,x+B[i],z+B[i+1]))return true;}return false;}
+export function npcBody(x,z){return bodyIn(x,z,NB,0.35);}
+/* a street's room for walkers: per metre along it, the open band across it [lo, hi] (offsets along its left normal (-tz, tx), as actors.js
+   place() and fauna.js sidePos lay them) that holds the centreline, or where the centreline runs into a wall the band nearest it; both
+   edges NPC_PAD off the walls. The paths were offsets from the centreline by the street's nominal width plus a sidewalk: on the old town's
+   narrow streets (Saint-Paul's fronts 4.3 m out, a 5.3 m walk) and lanes, and wherever the mapped line runs off-centre, that was inside the
+   houses. Each metre worked out the first time someone walks it, again once the solids change (an event built or gone) */
+const NPC_PAD=0.05;
+function roomAt(r,i){let R=r._room;if(!R){const n=Math.floor(r.L)+2;R=r._room={lo:new Float32Array(n),hi:new Float32Array(n),v:new Int32Array(n).fill(-1)};}
+  const ver=colliders.length;if(R.v[i]===ver)return;R.v[i]=ver;const p=roadAt(r,i),nx=-p.tz,nz=p.tx,W=Math.min(30,r.w/2+(r.sw||3)+2.5);
+  let best=null,a=null;for(let o=-W;o<=W+1e-6;o+=0.25){const f=!bodyIn(p.x+nx*o,p.z+nz*o,NR,0.6);if(f&&a===null)a=o;if(a!==null&&(!f||o+0.25>W+1e-6)){const b=f?o:o-0.25,d=a<=0&&b>=0?0:Math.min(Math.abs(a),Math.abs(b));if(!best||d<best[2])best=[a,b,d];a=null;}}
+  if(best&&best[1]-best[0]>=2*NPC_PAD){R.lo[i]=best[0]+NPC_PAD;R.hi[i]=best[1]-NPC_PAD;}else{R.lo[i]=1;R.hi[i]=-1;}/* (no room: walled in) */}
+/* out = [lo, hi] at s (the tighter of the two metres round it); false where there is no way through */
+export function roadRoom(r,s,out){const n=Math.floor(r.L),i=clamp(Math.floor(s),0,n),j=Math.min(i+1,n+1);roomAt(r,i);roomAt(r,j);const R=r._room;out[0]=Math.max(R.lo[i],R.lo[j]);out[1]=Math.min(R.hi[i],R.hi[j]);return out[0]<=out[1];}
 
 // Old Montréal core (the red zone on the map): Saint-Antoine / Berri / de la Commune / McGill
 // Old Montréal + Old Port (north-east of rue McGill): every street here is paved in setts
@@ -5369,6 +5394,8 @@ function centaurFront(){const b=D.buildings.find(q=>q.id===1082007381);if(!b)ret
     const me=new THREE.Mesh(ge,centaurBulbMat());me.matrixAutoUpdate=false;scene.add(me);AUDIT.centaurBulbs=BP.length;}
   // the poster cases: brass frames on short plinths either side of the doors, lit from inside
   for(const sx of [-1,1]){A(BOXB,props,sx*2.35,0,0.55,0.95,0.7,0.14,0x2a1a12);A(BOXB,props,sx*2.35,0.7,0.55,0.95,1.12,0.12,GOLD);A(BOX,glow,sx*2.35,1.25,0.6,0.8,0.96,0.02,0xfff0d0,0.35);A(BOXB,props,sx*2.35,1.81,0.55,1.0,0.08,0.16,GOLD);}
+  /* solid for everyone, and walls for the walkers (npc: world.js npcWall): the two poster cases and the ropes either side of the carpet */
+  for(const sx of [-1,1]){const [px,pz]=W(sx*2.35,0.55);addObb(px,pz,0.5,0.1,ry,1.9,-1).npc=1;const [rx,rz]=W(sx*1.55,1.9);addObb(rx,rz,0.07,0.97,ry,1.0,-1).npc=1;}
   // light: the marquee pours warm light onto the paving and the street, the front glows
   {const [x,z]=W(0,2.2);addLight(x,3.1,z,0xffc070,14,18);const [x2,z2]=W(0,7);addLight(x2,4.5,z2,0xffb060,8,16);addHalo(x,4.6,z,15,'#ffd28a',0.2);addHalo(x,3.3,z,9,'#ffcf8a',0.16);lampPool(x,z,8,0xffc070,2.6);lampPool(x2,z2,7,0xffb060,1.6);
     const [bx,bz]=W(BX,BZ);addHalo(bx,(BY0+BY1)/2,bz,6,'#ffd28a',0.16);addHalo(bx,BY0+1,bz,3,'#ff9a5a',0.18);}

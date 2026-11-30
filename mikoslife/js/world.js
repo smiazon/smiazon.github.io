@@ -6818,7 +6818,7 @@ function buildPond(){if(!POND.cells.length)return 'no pond';const PS=new Set(PON
   // the bench: on the east lawn of the long lobe, by where the pier's walk comes ashore, 2.3-3.4 m from the water, facing it
   {let best=null;for(let z=98;z<=126;z+=0.5)for(let x=270;x<=294;x+=0.5){if(maskAt(x,z)!==M.PARK)continue;const wd=pondD(x,z,5);if(wd<2.3||wd>3.4||!clearOf(x,z,2.0,LAWN)||solidAt(x,z,OFS(x,z)+0.5,0.9))continue;const s=hyp(x-280,z-110);if(!best||s<best.s)best={x,z,s};}
     if(best){let ax=0,az=0;for(let dz=-5;dz<=5;dz++)for(let dx=-5;dx<=5;dx++){if(isPondK(mi(best.x+dx,best.z+dz))){const w=1/(dx*dx+dz*dz+1);ax+=dx*w;az+=dz*w;}}const ry=Math.atan2(ax,az);
-      if(place('street_bench',best.x,0,best.z,ry+PI,0.85)){/* (the model's seat faces its -z) */addObb(best.x,best.z,0.95,0.3,ry,0.5,-1);POND.bench={x:best.x,z:best.z,ry,y:OFS(best.x,best.z)};taken.push([best.x,best.z,2.2]);BENCHES.push([best.x,best.z]);}}}
+      if(place('street_bench',best.x,0,best.z,ry,0.85)){/* (the model's seat faces its +z, models.js KIND: with ry+PI the guitarist sat through the backrest) */addObb(best.x,best.z,0.95,0.3,ry,0.5,-1);POND.bench={x:best.x,z:best.z,ry,y:OFS(best.x,best.z)};taken.push([best.x,best.z,2.2]);BENCHES.push([best.x,best.z]);}}}
   const free=(x,z,r)=>!taken.some(([a,b,q])=>hyp(a-x,b-z)<r+q);
   // fairy-light posts down both banks of each lobe every ~7 m, strung bank to bank along it and every other pair across the water
   const FP=[0xffc070,0xffd8a0,0xffa850,0xffe0b0];

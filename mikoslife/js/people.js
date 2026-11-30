@@ -43,12 +43,14 @@ const ARM={
 const LEGP={out:u=>({R:[n3(-0.07,0.28,1),n3(-0.02,-0.33,1)],L:[n3(0.07,0.28,1),n3(0.02,-0.33,1)]})};/* sitting on the grass: knees up a little, heels down */
 const G={stride:0.8,lift:0.85,swing:0.3,roll:0.075};
 /* the performers' hands: targets in metres from the pelvis (model space: +z ahead, +x the left), u = 0..1 through the clip */
-const S2=u=>Math.sin(u*Math.PI*2),S4=u=>Math.sin(u*Math.PI*4);
+const S2=u=>Math.sin(u*Math.PI*2),S4=u=>Math.sin(u*Math.PI*4),ST=u=>{const f=(u*2)%1;return f<0.35?1-2*Math.sin(f/0.35*Math.PI/2):-1+2*Math.sin((f-0.35)/0.65*Math.PI/2);};/* (a strum: a quick down stroke, a slower lift back up; twice a clip) */
 const IK={
-  gtr:u=>({R:[-0.11,0.1+0.065*S4(u),0.25],L:[0.43,0.31+0.012*S2(u),0.28]}),/* strumming over the soundhole, fretting up the neck */
-  gtrS:u=>({R:[-0.07,0.17+0.06*S4(u),0.3],L:[0.4,0.34+0.012*S2(u),0.31]}),/* the same, seated: the guitar on the right thigh, the neck up to the left */
-  bass:u=>({R:[-0.09,0.03+0.03*S4(u),0.24],L:[0.5,0.24,0.24+0.02*S2(u)]}),
-  bassL:u=>({L:[0.09,0.03+0.03*S4(u),0.24],R:[-0.5,0.24,0.24+0.02*S2(u)]}),/* left-handed (the bass the other way round) */
+  /* (2026-11-30: the guitars were slung at the crotch, the neck flat and the fretting arm hanging: now the soundhole at the belly, the
+     neck up ~28° and out ahead a little, the fretting hand in front of the left shoulder; strums eased so the down stroke lands) */
+  gtr:u=>({R:[-0.06,0.3+0.055*ST(u),0.29],L:[0.35,0.53+0.012*S2(u),0.36-0.01*S2(u)]}),/* strumming over the soundhole, fretting up the neck */
+  gtrS:u=>({R:[-0.05,0.15+0.05*ST(u),0.3],L:[0.34,0.4+0.012*S2(u),0.4]}),/* the same, seated: the guitar's waist on the right thigh, the neck up to the left */
+  bass:u=>({R:[-0.07,0.24+0.025*S4(u),0.29],L:[0.46,0.44,0.3+0.02*S2(u)]}),
+  bassL:u=>({L:[0.07,0.24+0.025*S4(u),0.29],R:[-0.46,0.44,0.3+0.02*S2(u)]}),/* left-handed (the bass the other way round) */
   violin:u=>({L:[0.27,0.6,0.36],R:[-0.08-0.24*(0.5+0.5*S2(u)),0.53-0.06*(0.5+0.5*S2(u)),0.33-0.07*(0.5+0.5*S2(u))]}),/* the bow drawn across, the left hand up the neck */
   accordion:u=>({L:[0.27+0.07*S2(u),0.3,0.27],R:[-0.27-0.07*S2(u),0.3,0.27]}),/* the bellows breathing in and out between the hands */
   sax:u=>({L:[0.07,0.38+0.01*S4(u),0.24],R:[-0.03,0.13+0.01*S4(u+0.3),0.27]}),
@@ -75,7 +77,7 @@ const MOD=(pre,perf)=>[C('walk','Walk',30,{gait:1}),C('idle','Idle',7),C('clap',
   C('walkPockets','Walk',30,{gait:1,arms:ARM.pockets}),C('walkLook','Walk',30,{gait:1,head:()=>[0.04,0.55,0]}),
   C('idleCup','Idle',7,{arms:ARM.cup}),C('idlePhone','Idle',7,{arms:ARM.phone,head:()=>[0.35,0,0]}),C('idleUmb','Idle',7,{arms:ARM.umb}),C('idlePockets','Idle',7,{arms:ARM.pockets}),C('look','Idle',7,{mul:3,head:LOOK}),C('dance','Idle',16,{arms:ARM.dance,dur:1,head:u=>[0.06,0.12*S2(u),0.07*S2(u)]}),C('sitG','Sitting',2,{at:0.4,dur:1,legs:LEGP.out,arms:ARM.back}),
   C('up','Idle',15,{arms:ARM.up,dur:2}),C('pump','Idle',20,{arms:ARM.pump,dur:0.5}),C('lift','Idle',10,{arms:ARM.lift,dur:0.1}),C('wave','Idle',20,{arms:ARM.wave,dur:1.2}),
-  ...(perf?[C('gtr','Idle',24,{ik:IK.gtr,dur:0.5,head:()=>[0.22,0.12,0]}),C('gtrS','Sitting',24,{ik:IK.gtrS,dur:0.5,at:0.4,head:u=>[0.3+0.03*Math.abs(S2(u)),0.18,0]}),C('bass','Idle',20,{ik:IK.bass,dur:1,head:()=>[0.2,0.15,0]}),C('bassL','Idle',20,{ik:IK.bassL,dur:1,head:()=>[0.2,-0.15,0]}),
+  ...(perf?[C('gtr','Idle',24,{ik:IK.gtr,dur:1,head:u=>[0.2+0.06*Math.max(0,S2(u*2)),0.14,0.03*S2(u)]}),C('gtrS','Sitting',24,{ik:IK.gtrS,dur:1,at:0.4,head:u=>[0.3+0.05*Math.max(0,S2(u*2)),0.18,0]}),C('bass','Idle',20,{ik:IK.bass,dur:1,head:u=>[0.18+0.05*Math.max(0,S2(u*2)),0.15,0]}),C('bassL','Idle',20,{ik:IK.bassL,dur:1,head:u=>[0.18+0.05*Math.max(0,S2(u*2)),-0.15,0]}),
     C('violin','Idle',20,{ik:IK.violin,dur:1.4,head:()=>[0.25,0.3,0.22]}),C('accordion','Sitting',16,{ik:IK.accordion,dur:1.6,at:0.4,head:u=>[0.1,0.12*S2(u),0]}),
     C('sax','Idle',16,{ik:IK.sax,dur:1,head:()=>[0.12,0,0]}),C('trumpet','Idle',16,{ik:IK.trumpet,dur:1,head:()=>[-0.05,0,0]}),C('ubass','Idle',16,{ik:IK.ubass,dur:1,head:()=>[0.15,0.35,0]}),
     C('piano','Sitting',16,{ik:IK.piano,dur:1.5,at:0.4,head:u=>[0.22,0.1*S2(u*2),0]}),C('drum','Sitting',24,{ik:IK.drum,dur:0.6,at:0.4,head:u=>[0.15+0.04*S4(u),0,0]}),C('djembe','Sitting',20,{ik:IK.djembe,dur:0.5,at:0.4,head:()=>[0.25,0,0]}),

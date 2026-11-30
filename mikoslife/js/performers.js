@@ -140,7 +140,7 @@ export class Performer{
   constructor(o){this.o=o;const r=seeded(o.seed||++SEED*13+5);this.kit=o.kit||(r()<0.5?'man':'woman');this.bd=new Body(r,{kit:this.kit,prop:null,scarf:o.scarf??r()<0.3,s:o.s||1,inst:o.inst||null,lod:o.lod});
     this.bd.hat=!!o.hat;this.bd.beret=!!o.beret;this.bd.phones=!!o.phones;this.bd.cap=0;/* (a performer's head is theirs: no street tuque, which the ones with empty hands drew under a top hat) */this.bd.reinTo=null;this.ph=r()*10;this.x=o.x;this.z=o.z;this.y=o.y;this.yaw=o.yaw||0;this.clip=o.clip||'idle';this.rate=o.rate||1;this.far=o.far||70;this.vis=true;this.on=false;
     const L=o.look;if(L){const a=this.bd.look.a,b=this.bd.look.b;if(L.skin!==undefined)a[0]=L.skin;if(L.hair!==undefined)a[1]=L.hair;if(L.top!==undefined)a[2]=L.top;if(L.layer!==undefined)b[0]=L.layer;if(L.bottoms!==undefined)b[1]=L.bottoms;if(L.shoes!==undefined)b[2]=L.shoes;}
-    this.bd.t=r()*4;this.bd.gy=o.gy??o.y;PERF.push(this);}
+    this.bd.t=r()*4;this.bd.gy=o.gy??o.y;if(!o.rate)this.rate=0.9+r()*0.2;/* (each player their own tempo: no two buskers strum in step) */PERF.push(this);}
   get ready(){return this.bd.ready;}
   /* where the body stands: for a seated clip the hips go over the seat, the seat's top under them */
   spot(){const b=this.bd;if(!b.ready)return null;if(!(SEAT_CLIPS.has(this.clip)&&this.o.seat!==false))return [this.x,this.y,this.z];b.seat=new V3(this.x,this.y,this.z);return seatAt(b,this.clip,this.x,this.y,this.z,this.yaw,[]);}

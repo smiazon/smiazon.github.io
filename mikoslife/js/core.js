@@ -139,10 +139,17 @@ const triGeo=new THREE.BufferGeometry();
 triGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));
 triGeo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,0,2,0,0,2]),2));
 const VQ=`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`;
-const brightMat=new THREE.ShaderMaterial({uniforms:{t:{value:null},px:{value:new THREE.Vector2()}},vertexShader:VQ,depthTest:false,depthWrite:false,
-  fragmentShader:`uniform sampler2D t;uniform vec2 px;varying vec2 vUv;
+/* the bright pass. By day (day: a daylight look, or S.dayK from the sky) the sunlit walls and the sky were blooming white, almost blinding:
+   then the threshold rises, the glow is cut by a third, and only what is far brighter than its surroundings (a lamp, a sign, the sun's
+   glint) blooms, not a broad bright wall. Night unchanged (2026-11-30) */
+const brightMat=new THREE.ShaderMaterial({uniforms:{t:{value:null},px:{value:new THREE.Vector2()},day:{value:0}},vertexShader:VQ,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D t;uniform vec2 px;uniform float day;varying vec2 vUv;
+  float mx(vec3 c){return max(c.r,max(c.g,c.b));}
   void main(){vec3 c=vec3(0.);c+=texture2D(t,vUv+px*vec2(-1.,-1.)).rgb;c+=texture2D(t,vUv+px*vec2(1.,-1.)).rgb;c+=texture2D(t,vUv+px*vec2(-1.,1.)).rgb;c+=texture2D(t,vUv+px*vec2(1.,1.)).rgb;c*=0.25;
-  float l=max(c.r,max(c.g,c.b));c*=smoothstep(0.62,1.5,l);gl_FragColor=vec4(c,1.);}`});
+  float l=mx(c),k=smoothstep(mix(0.62,0.9,day),mix(1.5,2.1,day),l);
+  if(day>0.01){float la=0.;for(int i=0;i<8;i++){float a=float(i)*0.7854;la+=mx(texture2D(t,vUv+px*12.*vec2(cos(a),sin(a))).rgb);}la*=0.125;
+    k*=mix(1.,0.15+0.85*smoothstep(0.08,0.5,l-la),day)*(1.-0.35*day);}
+  gl_FragColor=vec4(c*k,1.);}`});
 const blurMat=new THREE.ShaderMaterial({uniforms:{t:{value:null},dir:{value:new THREE.Vector2()}},vertexShader:VQ,depthTest:false,depthWrite:false,
   fragmentShader:`uniform sampler2D t;uniform vec2 dir;varying vec2 vUv;
   void main(){vec3 c=texture2D(t,vUv).rgb*0.227;c+=texture2D(t,vUv+dir*1.38).rgb*0.316;c+=texture2D(t,vUv-dir*1.38).rgb*0.316;c+=texture2D(t,vUv+dir*3.23).rgb*0.07;c+=texture2D(t,vUv-dir*3.23).rgb*0.07;gl_FragColor=vec4(c,1.);}`});
@@ -175,7 +182,7 @@ export const STYLES=[
   {name:'SILENT FILM · 1925, sixteen frames a second',mode:22,pal:0,mix:0,fig:0,vibe:'film',off:1},
   {name:'CHROME · a city of mirrors',mode:23,pal:0,mix:0,fig:0,vibe:'dawn',alts:2,altSet:[null,{vibe:'rainmirror'}],off:1},
   {name:'STARRY NIGHT · Van Gogh\'s sky over the town',mode:24,pal:0,mix:0,fig:0,vibe:'starry',alts:2,altSet:[null,{vibe:'lantern'}]},
-  {name:'NO GLASSES · a dog\'s eyes',mode:35,pal:0,mix:0,fig:0,fov:6},/* (Miko's own view, what a new game starts with: blue and yellow, soft far off, a little more in the dark, a wider view) */
+  {name:'NO GLASSES · a dog\'s eyes',mode:35,pal:0,mix:0,fig:0,fov:16},/* (Miko's own view, what a new game starts with: blue and yellow, soft far off, a little more in the dark, a wider view) */
   {name:'RED · the whole town under a red moon',mode:25,pal:0,mix:0,fig:0,vibe:'neon',alts:2,altSet:[null,{vibe:'blackout'}],off:1},
   {name:'CYBERPUNK · LED towers like Chongqing, the old port in neon',mode:37,pal:0,mix:0,fig:0,vibe:'cyber',mask:1,off:1},/* (was ECHO: the sonar pulses belonged to its vibe and stay retired with it) */
   {name:'TINY PLANET · a sunny cel-shaded day on a little round world',mode:12,pal:0,mix:0,fig:0,vibe:'tiny',fov:18,curve:0.0085,alts:2,altSet:[null,{curve:-0.0045}],off:1},/* a whole other vibe: daylight, teal sky, ink lines, a fisheye globe; flipped, the ground curves up and the town wraps over your head */
@@ -459,8 +466,12 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         if(!sky){vec3 n=vnrm(vUv);vec3 wn=camRot*n;float green=smoothstep(1.03,1.22,cs.g/(max(cs.r,cs.b)+0.002))*step(0.003,cs.g);g=mix(g,g*vec3(0.75,1.35,0.85),green*0.7);}/* (the streets shine when it really rains: the wet pass) */
         col=(g+texture2D(tB,vUv).rgb*bloom*0.35)*vig;}
       else if(mode<35.5){ // NO GLASSES: Miko's own eyes, a dog's: two kinds of cone, blue and yellow (reds and greens fold into ochre, olive and grey), sharp up close and softer far off, a little more seen in the dark
-        float sb=sky?0.45:smoothstep(16.0,120.0,d0);vec3 g=c;
-        if(sb>0.01){vec2 o=px*1.6;vec3 s4=(texture2D(tS,vUv+o).rgb+texture2D(tS,vUv-o).rgb+texture2D(tS,vUv+vec2(o.x,-o.y)).rgb+texture2D(tS,vUv+vec2(-o.x,o.y)).rgb)*0.25;g=mix(g,1.0-exp(-(s4+b*bloom*1.25)*1.5),sb*0.75);}/* (no blur near: only the far town goes soft) */
+        /* a dog's wide view (2026-11-30): a wider lens (fov +16) drawn in a little toward the middle, so the edges are gently compressed
+           rather than stretched, and soft at the rim, where a dog's eye sees motion more than detail */
+        vec2 dq=vUv-0.5,da=dq*vec2(px.y/px.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*px.y/px.x,0.5),vec2(0.5*px.y/px.x,0.5)),1e-4);vec2 du=0.5+dq*(0.9+0.1*r2);
+        b=texture2D(tB,du).rgb;c=1.0-exp(-(sS(du)+b*bloom*1.25)*1.5);d0=lin(du);sky=d0>cfar*0.5;
+        float sb=max(sky?0.45:smoothstep(16.0,120.0,d0),smoothstep(0.45,1.0,r2)*0.7);vec3 g=c;
+        if(sb>0.01){vec2 o=px*(1.6+1.4*smoothstep(0.45,1.0,r2));vec3 s4=(texture2D(tS,du+o).rgb+texture2D(tS,du-o).rgb+texture2D(tS,du+vec2(o.x,-o.y)).rgb+texture2D(tS,du+vec2(-o.x,o.y)).rgb)*0.25;g=mix(g,1.0-exp(-(s4+b*bloom*1.25)*1.5),sb*0.75);}/* (no blur near the middle: only the far town and the rim go soft) */
         vec3 L=g*g;vec3 dc=vec3(dot(L.rg,vec2(0.29275,0.70725)));dc.b=L.b+0.02234*(L.g-L.r);dc=sqrt(max(dc,0.0));/* the dichromat's view (Viénot): red and green read as one */
         float l=dot(dc,vec3(0.299,0.587,0.114));dc=mix(vec3(l),dc,0.88);dc=mix(dc,grade(dc),0.35);
         dc+=vec3(0.016,0.018,0.024)*(1.0-smoothstep(0.0,0.3,l));dc=pow(max(dc,0.0),vec3(0.93));/* the dark lifted a little: more rods */
@@ -1309,6 +1320,7 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   camera.layers.set(0);scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
   tinyRestore();staticRestore();emptyRestore();
   let src=sceneRT;if(WET_U.value>0.004&&!S.indoor&&GROUND_ID.tex){wetMat.uniforms.tS.value=sceneRT.texture;wetMat.uniforms.tId.value=GROUND_ID.tex;postQuad.material=wetMat;renderer.setRenderTarget(wetRT);renderer.render(postScene,postCam);src=wetRT;}/* (rain: the wet ground, under every look) */
+  {const u=brightMat.uniforms.day;u.value+=(Math.max(VIBE.day?1:0,S.dayK||0)-u.value)*0.08;}/* (eased: a look switched by day doesn't snap its glow) */
   postQuad.material=brightMat;brightMat.uniforms.t.value=src.texture;renderer.setRenderTarget(blA);renderer.render(postScene,postCam);
   const bw=blA.width,bh=blA.height;postQuad.material=blurMat;
   for(let i=0;i<2;i++){

@@ -214,6 +214,13 @@ export function updateDog(dt,t,inp){
   if(mag>0.05){const ty=Math.atan2(dx,dz);const tr=dog.speed>5?5:10;dog.yaw+=angDiff(dog.yaw,ty)*Math.min(1,dt*tr);}
   if(dog.sit>0.3||sniff)dog.speed=damp(dog.speed,0,10,dt);
   const vx=Math.sin(dog.yaw)*dog.speed*dt,vz=Math.cos(dog.yaw)*dog.speed*dt;const ox=dog.pos.x,oz=dog.pos.z;moveCircle(dog.pos,vx,vz,0.13,dog.pos.y);
+  /* people are heavy and Miko light (2026-11-30): run into someone and she's pushed off round them and loses her pace, a hard knock bouncing
+     her back a little; they hardly give (a sway: Person.realize). Several at once: the overlaps summed, most of it taken a frame, so no jitter */
+  if(!fl&&!dog.ride){let px=0,pz=0,hit=null;const sk=dog.bumpOn?dog.bumpSd:0;for(const p of people){if(!p.g||!p.g.visible)continue;/* (not the crowd's driver in the list, which has no body) */const ex=dog.pos.x-p.pos.x,ez=dog.pos.z-p.pos.z;if(ex>0.45||ex<-0.45||ez>0.45||ez<-0.45||Math.abs(p.pos.y-dog.pos.y)>0.9)continue;
+      const d=Math.hypot(ex,ez);if(d>=0.42||d<1e-4)continue;const k=0.42-d,nx=ex/d,nz=ez/d,sd=sk||(Math.sin(dog.yaw)*nz-Math.cos(dog.yaw)*nx>=0?1:-1);if(!dog.bumpOn)dog.bumpSd=sd;px+=(nx-nz*sd*0.35)*k;pz+=(nz+nx*sd*0.35)*k;hit=p;}/* (and a little to the side she was already passing on: head-on she slides round them, never stuck running on the spot) */
+    if(hit){const l=Math.hypot(px,pz),nx=px/l,nz=pz/l,into=-(Math.sin(dog.yaw)*nx+Math.cos(dog.yaw)*nz);moveCircle(dog.pos,px*0.85,pz*0.85,0.13,dog.pos.y);
+      if(into>0.2){if(!dog.bumpOn&&dog.speed>1.5){dog.kx=nx*dog.speed*0.3;dog.kz=nz*dog.speed*0.3;hit.bk=1;hit.bx=-nx;hit.bz=-nz;}dog.speed=Math.min(dog.speed,damp(dog.speed,0.6,9,dt),lerp(9,1.6,clamp((into-0.2)/0.6,0,1)));}dog.bumpOn=true;}else dog.bumpOn=false;/* (pressed into someone she can't run on the spot) */
+    if(dog.kx||dog.kz){moveCircle(dog.pos,dog.kx*dt,dog.kz*dt,0.13,dog.pos.y);dog.kx=damp(dog.kx,0,7,dt);dog.kz=damp(dog.kz,0,7,dt);if(Math.abs(dog.kx)+Math.abs(dog.kz)<0.02)dog.kx=dog.kz=0;}}/* (the bounce) */
   const moved=Math.hypot(dog.pos.x-ox,dog.pos.z-oz)/Math.max(dt,1e-4);if(dog.speed>1&&moved<dog.speed*0.3)dog.speed=damp(dog.speed,moved,8,dt);
   if(fl){/* flight: Space climbs, C dives, no gravity; never below the ground */dog.vy=damp(dog.vy,(jump?7.5:0)-(sneak?7.5:0),3,dt);dog.pos.y+=dog.vy*dt;const gf=Math.max(groundAt(dog.pos.x,dog.pos.z,dog.pos.y,0.07),world.flyFloor?world.flyFloor(dog.pos.x,dog.pos.z):-1e9);if(dog.pos.y<gf+0.25){dog.pos.y=gf+0.25;dog.vy=Math.max(0,dog.vy);}dog.pos.y=Math.min(dog.pos.y,420);dog.grounded=false;dog.airT=1;}
   else{dog.vy-=15*dt;dog.pos.y+=dog.vy*dt;}if(dog.ride){/* aboard: sitting in the water taxi as it goes */const r=dog.ride();dog.pos.set(r.x,r.y,r.z);dog.yaw=r.yaw;dog.vy=0;dog.speed=0;dog.sitReq=true;}const gh=groundAt(dog.pos.x,dog.pos.z,dog.pos.y,0.07);
@@ -261,7 +268,7 @@ export function updateDog(dt,t,inp){
     D.body.rotation.x=damp(D.body.rotation.x,clamp(-dog.vy*0.045,-0.4,0.4)+Math.sin(t*2.2)*0.03,6,dt);D.body.position.y=damp(D.body.position.y,0.345+Math.sin(t*2.2)*0.03,6,dt);
     D.ears.forEach(e=>{const s2=e.userData.s;e.rotation.x=-1.75+Math.sin(t*15+s2*2)*0.32;e.rotation.z=s2*(0.5+Math.sin(t*15+s2)*0.25);});
     D.tail.forEach((s2,i)=>{s2.rotation.x=damp(s2.rotation.x,i===0?-1.5:0.02,8,dt);s2.rotation.y=Math.sin(t*6-i*0.6)*0.18;});
-    if(Math.random()<0.5)spawn({type:'splashp',x:dog.pos.x-Math.sin(dog.yaw)*0.35+(Math.random()-0.5)*0.15,y:dog.pos.y+0.3,z:dog.pos.z-Math.cos(dog.yaw)*0.35,vx:0,vy:0.3,vz:0,life:0.7,t:0,g:-999});}
+    }/* (no trail of drops from under her tail any more: in the air it read as her peeing, 2026-11-30) */
   // curled up (home.js asks for it when Miko keeps still on the chaise): legs folded under, nose round to the tail, eyes shut
   dog.curl=damp(dog.curl||0,dog.curlWant&&!moving&&dog.grounded?1:0,dog.curlWant?1.6:6,dt);
   if(dog.curl>0.005){const c=dog.curl;D.legs.forEach(L=>{L.up=lerp(L.up,L.hind?-1.45:-1.3,c);L.lo=lerp(L.lo,L.hind?2.7:0.25,c);L.hip.rotation.x=L.up;L.knee.rotation.x=L.lo;});
@@ -583,7 +590,7 @@ class Person{
       if(dd<0.95&&this.loveT<=0&&(dog.speed>0.6||dd<0.7)){this.loveT=4;/* a bump: a little puff of hearts and a soft, bubbly thup */
         for(let k=0,n=12+Math.floor(Math.random()*4);k<n;k++)spawn({type:'heart',x:this.pos.x+(Math.random()-0.5)*0.35,y:this.pos.y+1.45+Math.random()*0.25,z:this.pos.z+(Math.random()-0.5)*0.35,vx:(Math.random()-0.5)*0.25,vy:0.35+Math.random()*0.35,vz:(Math.random()-0.5)*0.25,life:2.2+Math.random()*1.0,t:0,s:0.14+Math.random()*0.1,ph:Math.random()*6,d:k*0.05});
         /* (no sound for bumping into people: the user didn't like it; the hearts stay) */dog.happyT=Math.max(dog.happyT||0,1.6);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk)))sayP(this,lineAt(this.pos.x,this.pos.z));this.sayT=R(18,28);}
-      if(dd<1.2){const ax=this.pos.x-dog.pos.x,az=this.pos.z-dog.pos.z,qx=this.pos.x+ax/dd*(1.2-dd)*0.3,qz=this.pos.z+az/dd*(1.2-dd)*0.3;if(!npcBody(qx,qz)){this.pos.x=qx;this.pos.z=qz;}}/* (a step aside for Miko, not into a wall) */
+      if(dd<1.2&&dd>1e-3){const ax=this.pos.x-dog.pos.x,az=this.pos.z-dog.pos.z,qx=this.pos.x+ax/dd*(1.2-dd)*0.012,qz=this.pos.z+az/dd*(1.2-dd)*0.012;if(!npcBody(qx,qz)){this.pos.x=qx;this.pos.z=qz;}}/* (the smallest step aside for Miko, not into a wall: they're the heavy ones, updateDog) */
       {const da=angDiff(this.yaw,this.lookT>0?Math.atan2(dog.pos.x-this.pos.x,dog.pos.z-this.pos.z):this.tyaw);this.yaw+=clamp(da*Math.min(1,dt*2.6),-dt*2.2,dt*2.2);}/* they look at Miko while they talk; turns are gentle */this.ph+=dt*sp*5.2;this.legs[0].rotation.x=Math.sin(this.ph)*0.45;this.legs[1].rotation.x=-Math.sin(this.ph)*0.45;this.body.position.y=Math.abs(Math.cos(this.ph))*0.025;
       this.g.visible=dd<80;
     }
@@ -604,7 +611,7 @@ class Person{
     const dy=heightAt(this.dp.x,this.dp.z);if(D.show(this.dp.x,dy,this.dp.z,this.dy,Math.hypot(this.dp.x-camera.position.x,this.dp.z-camera.position.z)))b.leash=D;else b.leash=null;
     shadowAt(this.dp.x,dy,this.dp.z,0.3,0.7,this.dy);}
   /* the real body: walk at the speed they really move (the clip's stride matched, no sliding), or stand, clap, wave at Miko */
-  realize(dt,t,dd){const b=this.bd,o=this.opts;let on=!o.keep&&b.ready&&this.g.visible;
+  realize(dt,t,dd){const b=this.bd,o=this.opts,cp=camera.position;let on=!o.keep&&b.ready&&this.g.visible&&!(Math.hypot(cp.x-this.pos.x,cp.z-this.pos.z)<0.5&&cp.y>this.pos.y-0.2&&cp.y<this.pos.y+1.95);/* (never the camera inside someone: they step out of the picture) */
     if(on){const mv=Math.hypot(this.pos.x-this.lp.x,this.pos.z-this.lp.z)/Math.max(dt,1e-3),st=PEOPLE.kits[b.kit].stride||1.4;let pitch=0,roll=0;
       if(o.skate){b.play('idle',dt,0.5);pitch=0.16;roll=Math.sin(this.ph)*0.1;}
       else if(o.still)b.play('idle',0);
@@ -613,6 +620,7 @@ class Person{
       else if(o.dance)b.play(Math.floor(t/7.3+this.ph)%3?'clap':'up',dt);
       else if(o.drum)b.play('clap',dt,1.4);
       else b.play(o.clip||(this.stopT>0&&!b.propNow()?'look':b.v('idle')),dt,o.rate||1);/* (a pause: a look round) */
+      if(this.bk>0){this.bk=Math.max(0,this.bk-dt*1.8);const w=Math.sin((1-this.bk)*PI*3)*this.bk*0.06,fx=Math.sin(this.yaw),fz=Math.cos(this.yaw);pitch+=w*(this.bx*fx+this.bz*fz);roll+=w*(this.bx*fz-this.bz*fx);}/* bumped: a sway, and they're steady again */
       on=b.show(this.pos.x,this.pos.y+(o.dy||0),this.pos.z,this.yaw,Math.hypot(this.pos.x-camera.position.x,this.pos.y-camera.position.y,this.pos.z-camera.position.z),pitch,roll);}
     else b.hide();
     if(o.leash)this.walkDog(dt,t,on);

@@ -186,48 +186,27 @@ function beamMat(fade, edge, k) {
         float a=pow(clamp(1.0-vT,0.0,1.0),uFade)*(f*0.75+core*0.85)*hz*smoothstep(0.2,2.5,vD);gl_FragColor=vec4(vC*a*uK,1.0);}`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 }
-/* every LED surface in one shader: the upstage wall (sid 1), the tower screens (4, 5: mirrored, their own look), the header over the
-   front truss and the lip of the deck (6, 7: colour chases on the beat). Hard palette steps and black between shapes: saturated, never muddy */
+/* every LED surface in one shader: the upstage wall (sid 1), the tower screens (4, 5: mirrored), the header over the front truss and the
+   lip of the deck (6, 7): one film-grain gradient in the song's colours (the old looks, words, shapes and the artwork: retired 2026-11-30) */
 function screenMat(tex, word, art) {
   return new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uPh: { value: 0 }, uMode: { value: 0 }, uMode2: { value: 0 }, uC1: { value: new THREE.Color() }, uC2: { value: new THREE.Color() }, uC3: { value: new THREE.Color() }, uBeat: { value: 0 }, uFlash: { value: 0 }, uLevel: { value: 1 }, uStrip: { value: 0 }, uTex: { value: tex }, uWord: { value: word }, uArt: { value: art }, uArtK: { value: 0.15 }, uArtA: { value: 1024 / 1011 } },
     vertexShader: `attribute float sid;attribute vec2 res;varying vec2 vU,vR;varying float vS;void main(){vU=uv;vS=sid;vR=res;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
     fragmentShader: `uniform float uT,uPh,uMode,uMode2,uBeat,uFlash,uLevel,uStrip,uArtK,uArtA;uniform vec3 uC1,uC2,uC3;uniform sampler2D uTex,uWord,uArt;varying vec2 vU,vR;varying float vS;
       float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      vec3 pal(float t){t=fract(t);return t<0.3333?mix(uC1,uC2,t*3.0):t<0.6667?mix(uC2,uC3,(t-0.3333)*3.0):mix(uC3,uC1,(t-0.6667)*3.0);}
-      vec3 pal3(float i){i=mod(i,3.0);return i<0.5?uC1:i<1.5?uC2:uC3;}
-      float band(float x,float w){return smoothstep(0.0,w,x)*smoothstep(1.0,1.0-w,x);}
-      vec3 look(float m,vec2 u,float asp,float t,float ph,float k){vec2 q=(u-0.5)*vec2(asp,1.0);vec3 c=vec3(0.0);
-        if(m<0.5){float x=u.x*max(asp,1.6);float cur=pow(0.5+0.5*sin(x*2.4+sin(u.y*2.6+t*0.55)*1.7+t*0.45),2.5);c=pal(x*0.11+u.y*0.3+t*0.03)*cur*(0.3+0.9*u.y)*(1.0+0.5*k)*1.3;}
-        else if(m<1.5){vec3 g=texture2D(uTex,u*vec2(asp,1.0)*0.4+vec2(0.0,t*0.01)).rgb;float l=dot(g,vec3(0.333));c=pal(l*1.4+t*0.05)*smoothstep(0.1,0.45,l)*(1.2+0.7*k);}
-        else if(m<2.5){float d=length(q),R=0.34;float disc=smoothstep(R+0.006,R-0.006,d);vec3 inn=pal(q.y*0.9+t*0.04+0.12*sin(q.x*7.0+t*0.8))*(0.5+0.6*smoothstep(R,0.0,d))+0.25*pal3(floor(t*0.25))*pow(smoothstep(R,0.0,d),3.0);
-          float rr=fract(d*4.5-ph*0.5);float ring=band(rr,0.15)*step(0.55,rr)*step(R+0.02,d)*exp(-(d-R)*1.6);c=inn*disc*(1.1+0.5*k)+pal3(floor(d*4.5-ph*0.5))*ring*(0.55+0.9*k);}
-        else if(m<3.5){float s=(abs(q.x)*0.85+u.y)*4.0-ph*0.5;c=pal3(floor(s))*band(fract(s),0.08)*step(0.38,fract(s))*(1.0+0.6*k);}
-        else if(m<4.5){float nb=max(8.0,floor(vR.x/4.0));float b=floor(u.x*nb);float bx=fract(u.x*nb);float hg=0.12+0.8*h21(vec2(b,floor(ph*2.0)))*(0.5+0.5*k)+0.08*sin(t*3.0+b);
-          float seg=step(0.28,fract(u.y*vR.y/3.0));c=pal(u.y*0.85)*step(u.y,hg)*seg*band(bx,0.12)*1.25+vec3(1.0)*step(abs(u.y-hg-0.02),0.012)*band(bx,0.12);}
-        else if(m<5.5){float d=abs(q.x)+abs(q.y);float s=d*5.0-ph*0.5;c=pal3(floor(s))*smoothstep(0.08,0.14,fract(s))*smoothstep(1.0,0.86,fract(s))*(0.75+0.25*sin(d*8.0-t*2.0))*(1.0+0.6*k);}
-        else if(m<6.5){float a=atan(q.y,q.x)/6.2832+0.5,r=length(q);float sk=floor(a*64.0);float h=h21(vec2(sk,3.1));float ln=fract(r*1.2-t*(0.6+h*0.9)-h*9.0);
-          c=pal(h+t*0.02)*pow(ln,10.0)*smoothstep(0.03,0.45,r)*step(0.35,h)*2.2*(1.0+0.6*k)+pal3(floor(ph*0.25))*0.18*smoothstep(0.35,0.0,r)*(0.6+k);}
-        else if(m<7.5){float nc=floor(vR.x/2.0);float cl=floor(u.x*nc);float h=h21(vec2(cl,7.7));float y=fract(u.y+t*(0.25+h*0.5)+h*7.0);c=pal(h*0.9+t*0.03)*pow(y,7.0)*1.8*step(0.25,h)+vec3(0.9)*step(0.985,y)*step(0.25,h);}
-        else if(m<8.5){float ww=0.9*asp/4.0;vec2 wu=vec2((u.x-0.05)/0.9,(u.y-0.5)/max(ww,0.05)+0.5);float l=(wu.y>0.0&&wu.y<1.0)?texture2D(uWord,wu).r:0.0;
-          c=pal(u.x*0.6-t*0.12)*l*(1.3+0.9*k)+vec3(1.0)*l*0.35*k+pal3(floor(ph*0.5))*0.12*band(fract(u.y*6.0-ph*0.25),0.3)*(1.0-l);}
-        else if(m<9.5){vec2 p=vec2(q.x,u.y+0.12);float d=length(p);float sl=step(fract(u.y*9.0-t*0.35),0.62+0.38*smoothstep(0.1,0.5,u.y));c=mix(uC1,uC2,clamp(u.y*1.6,0.0,1.0))*smoothstep(0.62,0.6,d)*mix(1.0,sl,smoothstep(0.42,0.3,u.y))*(1.1+0.5*k);
-          float ra=atan(p.y,p.x);c+=pal3(1.0)*0.45*step(0.6,d)*band(fract(ra*5.0-t*0.15),0.2)*step(0.5,fract(ra*5.0-t*0.15))*exp(-(d-0.6)*1.5);}
-        else{vec2 cell=floor(u*vR);float h=h21(cell);float tw=0.5+0.5*sin(t*(1.5+h*3.0)+h*40.0);c=pal(h)*step(0.93,h)*tw*2.0+pal(u.y*0.35+t*0.015)*0.16*(0.5+0.5*sin(u.x*asp*3.0+t*0.2))*u.y;}
-        return c;}
-      void main(){vec2 u=vU;float asp=vR.x/vR.y,t=uT+vS*0.37,k=uBeat;vec3 c;
-        if(vS>5.5){float dir=vS>6.5?-1.0:1.0;float x=u.x*vR.x/8.0;float run=pow(0.5+0.5*sin(x*0.9-uPh*3.1416*dir),6.0);c=pal(x*0.04-uPh*0.125*dir)*(0.18+1.1*run)*(0.6+0.7*k)*uStrip;}/* light running along the strip on the beat */
-        else{float m=uMode;if(vS>3.5){m=uMode2;if(vS>4.5)u.x=1.0-u.x;}c=look(floor(m+0.5),u,asp,t,uPh,k)*uLevel;}
-        float am=0.0;
-        if(vS>0.5&&vS<1.5){/* the backdrop: the album's artwork full height in the middle of the wall, glowing; the show's video carries on
-          over its mirrored edges in the wings and blends into it, a thin line of the song's colour framing it on the beat */
-          float ax=(vU.x-0.5)*asp/uArtA+0.5;vec2 au=vec2(ax<0.0?-ax:ax>1.0?2.0-ax:ax,vU.y);vec3 art=texture2D(uArt,au).rgb;
-          am=smoothstep(-0.04,0.05,ax)*smoothstep(1.04,0.95,ax);float word=step(7.5,uMode)*step(uMode,8.5);
-          c=mix(c+art*0.22*uArtK,art*(1.5+0.6*k)*uArtK+c*mix(0.16,0.7,word),am);
-          float fe=min(abs(ax),abs(ax-1.0));c+=pal3(floor(uPh))*exp(-fe*fe*40000.0)*(0.5+1.5*k)*uArtK;}
-        c=max(c+(c-vec3(dot(c,vec3(0.3333))))*0.55,0.0);/* push the colour away from grey: LED saturation */
-        c+=vec3(uFlash);
-        vec2 g2=vU*vR*(1.0+2.0*am);/* (a finer pitch under the artwork: it reads as a picture, not a mosaic) */vec2 px=fract(g2);float led=smoothstep(0.0,0.2,px.x)*smoothstep(0.0,0.2,px.y)*smoothstep(1.0,0.8,px.x)*smoothstep(1.0,0.8,px.y);
-        vec2 fw=fwidth(g2);led=mix(1.0,led,clamp(1.0-max(fw.x,fw.y)*1.6,0.0,1.0));c*=0.35+0.65*led;float e=min(min(vU.x,1.0-vU.x),min(vU.y,1.0-vU.y));c*=smoothstep(0.0,0.008,e);
+      float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1.0,0.0)),f.x),mix(h21(i+vec2(0.0,1.0)),h21(i+vec2(1.0,1.0)),f.x),f.y);}
+      /* the owner's look (2026-11-30): no words, no shapes, a soft gradient drifting between warm and cool in the song's colours,
+         breathing a little with the kick, under film grain and a vignette */
+      vec3 film(vec2 u,float asp,float t,float k){vec2 q=vec2(u.x*asp,u.y);float s=t*0.045;
+        float a=n2(q*0.55+vec2(s,-s*0.7)),b=n2(q*0.9-vec2(s*0.6,s*0.3)+7.3);
+        float w=smoothstep(0.15,0.85,a*0.65+b*0.35+0.25*sin(u.y*1.4+t*0.07));
+        vec3 warm=mix(uC1,vec3(1.0,0.52,0.26),0.45),cool=mix(uC2,vec3(0.22,0.36,0.95),0.45),c=mix(cool,warm,w);
+        c=mix(c,mix(uC3,vec3(0.95,0.38,0.55),0.4),smoothstep(0.55,1.0,b)*0.5);return c*(0.55+0.35*u.y+0.18*k);}
+      void main(){vec2 u=vU;float asp=vR.x/vR.y,t=uT+vS*7.0,k=uBeat;vec3 c;
+        if(vS>5.5){float dir=vS>6.5?-1.0:1.0;c=film(vec2(u.x*vR.x/900.0-uT*0.004*dir,0.6),1.0,t,k)*(0.3+0.35*k)*uStrip;}/* the header and the lip: the same gradient, slowly along */
+        else{if(vS>4.5)u.x=1.0-u.x;c=film(u,asp,t,k)*uLevel;vec2 d=(u-0.5)*vec2(0.9,1.1);c*=clamp(1.0-dot(d,d)*1.7,0.0,1.0);}
+        c+=vec3(uFlash)*0.5;
+        float gr=h21(floor(gl_FragCoord.xy)+vec2(floor(uT*24.0)*7.13,floor(uT*24.0)*3.71))-0.5;c=max(c*(1.0+gr*0.24)+gr*0.03,0.0);/* the grain, a new frame of it 24 times a second */
+        float e=min(min(vU.x,1.0-vU.x),min(vU.y,1.0-vU.y));c*=smoothstep(0.0,0.008,e);
         gl_FragColor=vec4(c,1.0);}` });
 }
 
@@ -448,7 +427,7 @@ function build() {
   { const bg = new THREE.CylinderGeometry(1, 0.03, 1, 20, 1, true).translate(0, 0.5, 0); beams = new THREE.InstancedMesh(bg, beamMat(1.5, 2.2, 0.95), FX.length); beams.frustumCulled = false; beams.renderOrder = 6; for (let i = 0; i < FX.length; i++) beams.setColorAt(i, _c.setRGB(0, 0, 0)); scene.add(beams); }
   // ---- lasers: three projectors, a dozen beams each
   for (const [lx, y, lz, sky] of [[0, Y0 + RH - 0.45, 0.9], [-15.9, Y0 + 10.2, 1.9], [15.9, Y0 + 10.2, 1.9], [-15.9, Y0 + 13.65, 1.4, 1], [15.9, Y0 + 13.65, 1.4, 1]]) { const [x, z] = W(lx, lz); LZ.push({ p: [x, y, z], lx, lz, sky: !!sky }); put(SB, BOXB, lx, y - 0.1, lz - 0.1, 0.45, 0.22, 0.35, 0x222226); }/* (two more on the tower headers, for the sky) */
-  { const [x, z] = W(0, MAND.lz + 0.12); LZ.push({ p: [x, DECK + 5.0, z], lx: 0, lz: MAND.lz + 0.12, sky: false, mand: true }); }/* and one in the butterfly at the mandala's heart */
+/* and one in the butterfly at the mandala's heart */
   { /* laser beams are crisp lines (always a pixel wide, never broken into dashes far off), bright at the head, fading into the haze */
     const n = LZ.length * NL, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage));
     lasers = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); lasers.frustumCulled = false; lasers.renderOrder = 7; scene.add(lasers); }
@@ -485,9 +464,7 @@ function build() {
       fragmentShader: `uniform float uK,uW,uWv,uSp,uT,uBf;varying vec3 vC;varying vec2 vRA;void main(){float r=vRA.x,a=vRA.y;
         float ch=0.5+0.5*sin(a*6.2832*4.0-uT*1.7+r*3.0),wv=exp(-pow((r-uW)*6.0,2.0));float k=uK*(1.0-uSp*0.55+uSp*0.55*ch*2.0)+uWv*wv*2.2;
         if(r<0.17)k=max(k,uBf);gl_FragColor=vec4(vC*k,1.0);}`, side: THREE.DoubleSide, toneMapped: false });
-    const m = new THREE.Mesh(g, mandM); const [x, z] = W(0, lz); m.position.set(x, MAND.y, z); m.rotation.y = RY; scene.add(m); MAND.mesh = m;
-    put(SB, new THREE.TorusGeometry(R, 0.075, 6, 80), 0, MAND.y, lz, 1, 1, 1, 0x0b0b0d);/* the black steel hoop */
-    for (const sd of [-1, 1]) { const a = PI / 2 - sd * 0.5; rod(SB, CYL6, [Math.cos(a) * R, MAND.y + Math.sin(a) * R, lz], [Math.cos(a) * R, Y0 + RH, lz], 0.01, 0x2a2a2e); }/* its cables up to the grid */
+    const m = new THREE.Mesh(g, mandM); const [x, z] = W(0, lz); m.position.set(x, MAND.y, z); m.rotation.y = RY; MAND.mesh = m;/* (not hung: the owner wants the screens a plain film-grain gradient, no shapes) */
   }
   // ---- the screens (one geometry, one material)
   { const pos = [], uv = [], sid = [], res = [], idx = [];

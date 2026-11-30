@@ -748,12 +748,14 @@ function updateCamera(dt,t){
   CAMH.st=A.dog.speed<0.15&&!A.dog.ride?(CAMH.st||0)+dt:0;CAMH.k=damp(CAMH.k||0,CAMH.st>4?1:0,1.5,dt);/* (the radio / glasses framing only once Miko has stood still a good while: opening them on the move never swings the camera round) */
   CAMH.rw=A.dog.invWant?((CAMH.rv||0)>0.02?damp(CAMH.rw??1,0,3,dt):0):A.dog.radioWant?damp(CAMH.rw??1,1,2,dt):(CAMH.rw??1);const rv=CAMH.rv=clamp((A.dog.radio||0)*CAMH.k*CAMH.rw,0,1);/* (the radio only: the glasses case never moves the camera) */if(rv>0.02){camYaw+=angDiff(camYaw,A.dog.yaw+0.75)*Math.min(1,dt*2.4*rv);}
   // a conversation: if someone's talking to Miko and Miko stays still, the camera turns to frame them (lets go past 4 m)
-  {let fp=null;if(started&&!S.indoor&&A.dog.speed<0.5){let bd=6;for(const it of A.talk){const q=it.p.pos,d=Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z);if(d<bd){bd=d;fp=it.p;}}}
+  {let fp=null;if(started&&!S.indoor&&A.dog.speed<0.5&&CAMH.st>1.2){/* (only once she has stopped a moment: a bump in a crowd is no conversation to frame) */let bd=6;for(const it of A.talk){const q=it.p.pos,d=Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z);if(d<bd){bd=d;fp=it.p;}}}
     FOC.a=damp(FOC.a,fp?1:0,fp?2.2:3,dt);if(fp)FOC.p=fp;
     if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;const ang=Math.atan2(q.x-A.dog.pos.x,q.z-A.dog.pos.z)+PI+0.55;camYaw+=angDiff(camYaw,ang)*Math.min(1,dt*2.5*FOC.a);}}
-  const tgt=_a.set(A.dog.pos.x,A.dog.pos.y+0.42-A.dog.sit*0.05-rv*0.2,A.dog.pos.z);
+  {const m=compMat.uniforms.mode.value;CAMH.dg=damp(CAMH.dg||0,m>34.5&&m<35.5?1:0,2,dt);}/* no glasses, a dog's eyes: the camera a little lower, nearer her own height */
+  const tgt=_a.set(A.dog.pos.x,A.dog.pos.y+0.42-A.dog.sit*0.05-rv*0.2-CAMH.dg*0.1,A.dog.pos.z);
   if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;tgt.lerp(_f2.set((q.x+A.dog.pos.x)/2,q.y+1.35*(FOC.p.h||1),(q.z+A.dog.pos.z)/2),0.7*FOC.a);}
-  const dist=lerp(lerp(ui.custom?1.25:started?camDist*(1+clamp((A.dog.speed-4)/5,0,1)*0.35):3.4,2.1,rv),3.6,FOC.a*0.8);const pitch=lerp(ui.custom?0.12:camPitch,0.26,rv);
+  {const w=clamp((A.dog.speed-4)/5,0,1);CAMH.sk=damp(CAMH.sk||0,w,w>(CAMH.sk||0)?1.5:0.3,dt);}/* (the run's pull-back eases in, and lets go slowly: a bump that stops her dead no longer zooms the camera in) */
+  const dist=lerp(lerp(ui.custom?1.25:started?camDist*(1+CAMH.sk*0.35):3.4,2.1,rv),3.6,FOC.a*0.8);const pitch=lerp(ui.custom?0.12:camPitch-CAMH.dg*0.06,0.26,rv);
   const dir=_b.set(Math.sin(camYaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(camYaw)*Math.cos(pitch));
   if(S.camSnap){S.camSnap=false;camInit=false;}/* (a cut back from a close look: no glide through walls) */
   if(!camInit){camTgt.copy(tgt);}

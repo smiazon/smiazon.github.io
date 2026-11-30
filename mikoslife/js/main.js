@@ -186,10 +186,24 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMa
       c=mix(c,c*vec3(0.78,0.82,1.05),(1.0-az)*0.55);c+=vec3(1.0,0.8,0.5)*(smoothstep(0.9985,0.9993,sun)*1.6+pow(sun,48.0)*0.6+pow(sun,8.0)*0.25*az);
       c=mix(c,mix(vec3(0.95,0.76,0.78),vec3(1.0,0.86,0.7),pow(sun,3.0)),smoothstep(0.58,0.78,cn)*cm*0.75);}
     else if(id<13.5){/* blackout / ECHO: nothing */ c=vec3(0.0);}
-    else if(id<14.5){/* TOTAL ECLIPSE: a sunset all the way round the horizon, the sky dark enough for stars, a black sun in a white crown */
-      vec3 sd=uSunD;float r=acos(clamp(dot(d,sd),-1.0,1.0));c=mix(vec3(0.85,0.38,0.18),vec3(0.45,0.2,0.32),smoothstep(0.0,0.12,h));c=mix(c,vec3(0.06,0.07,0.16),smoothstep(0.1,0.45,h));c=mix(c,vec3(0.02,0.025,0.06),smoothstep(0.45,1.0,h));
-      c+=stars(d,180.0,0.965,0.32)*1.3*smoothstep(0.15,0.4,h);const float R0=0.035;vec3 cu=normalize(cross(sd,vec3(0.0,1.0,0.0)));float a2=atan(dot(d,cu),dot(d,cross(cu,sd)));
-      float cor=(exp(-max(r-R0,0.0)/0.03)*0.9+exp(-max(r-R0,0.0)/0.12)*0.35)*(0.75+0.5*n2(vec2(a2*5.0,uTime*0.05)));c+=vec3(1.0,0.97,0.92)*cor*step(R0,r)+vec3(1.0,0.75,0.5)*exp(-pow((r-R0)/0.004,2.0))*0.8;if(r<R0)c=vec3(0.0);}
+    else if(id<14.5){/* TOTAL ECLIPSE (round 3, the owner: "we cant see the moon since we cant look up", "make the stars more visible and move", "nebulas
+         and galaxies and shooting stars"): the black sun in its white crown hangs low (uSunD: 15 degrees up, drifting slowly after the way the view
+         looks, main.js), a sunset all round the rim, and over it a sky that shows at eye level, above the roofs: the whole field turning slowly round
+         the pole, the stars brighter, denser, twinkling, a galaxy band arching low across it, soft nebulas, a few far galaxies; shooting stars cross it
+         often (main.js updateMeteors). Noise only near the band and the nebulas (three octaves) */
+      vec3 sd=uSunD;float r=acos(clamp(dot(d,sd),-1.0,1.0));c=mix(vec3(0.85,0.38,0.18),vec3(0.42,0.17,0.3),smoothstep(0.0,0.09,h));c=mix(c,vec3(0.05,0.045,0.13),smoothstep(0.07,0.32,h));c=mix(c,vec3(0.01,0.012,0.035),smoothstep(0.32,0.9,h));
+      float ta=uTime*0.01;const vec3 ax=vec3(0.0,0.713,-0.701);float ca=cos(ta),sa=sin(ta);vec3 dr=d*ca+cross(ax,d)*sa+ax*dot(ax,d)*(1.0-ca);/* (the field turned round the pole, north and 45 degrees up: a turn in ten minutes) */
+      float ba=uTime*0.004+0.6;vec3 gn=normalize(vec3(cos(ba)*0.87,0.5,sin(ba)*0.87));float gb=dot(d,gn),band=exp(-gb*gb/0.012),thin=exp(-gb*gb/0.0022);/* (the band's plane leans 60 degrees: it arches 30 degrees up at most, and drifts round) */
+      float b1=exp(-(1.0-dot(dr,normalize(vec3(0.62,0.3,0.72))))*14.0),b2=exp(-(1.0-dot(dr,normalize(vec3(-0.7,0.42,0.35))))*12.0),b3=exp(-(1.0-dot(dr,normalize(vec3(-0.15,0.5,-0.85))))*16.0),b4=exp(-(1.0-dot(dr,normalize(vec3(0.75,0.35,-0.55))))*15.0);
+      vec3 sky=vec3(0.0);if(band+b1+b2+b3+b4>0.01){float nn=n3(dr*4.0)*0.55+n3(dr*9.3+3.1)*0.3+n3(dr*19.0+7.7)*0.15;
+        sky+=mix(vec3(0.36,0.4,0.86),vec3(1.0,0.84,0.64),thin*0.8)*band*(0.2+0.8*nn)*(1.0-smoothstep(0.55,0.75,nn)*thin*0.85)*0.7;/* (the band, its dust lanes) */
+        sky+=(vec3(0.85,0.22,0.62)*b1+vec3(0.16,0.6,0.75)*b2+vec3(0.95,0.5,0.24)*b3+vec3(0.5,0.3,0.95)*b4)*smoothstep(0.32,0.78,nn)*0.85;}/* (four nebulas: rose, teal, amber, violet) */
+      sky+=stars(dr,90.0,0.972,0.26)*3.4+stars(dr,170.0,0.94,0.3)*2.0+stars(dr,300.0,0.88-band*0.12,0.36)*(0.9+band*1.1);
+      sky+=galaxy(dr,normalize(vec3(0.3,0.85,-0.45)),vec3(0,1,0),0.07,0.4,0.7,vec3(0.75,0.72,1.0),1.0)+galaxy(dr,normalize(vec3(-0.45,0.75,-0.5)),vec3(0,1,0),0.05,0.8,2.1,vec3(0.6,0.8,1.0),1.0)
+        +galaxy(dr,normalize(vec3(0.05,0.55,-0.85)),vec3(0,1,0),0.045,0.35,-0.4,vec3(1.0,0.8,0.7),0.6)+galaxy(dr,normalize(vec3(0.55,0.62,-0.55)),vec3(0,1,0),0.04,0.5,0.3,vec3(1.0,0.75,0.9),1.0);/* (four far galaxies, near the pole so they stay up as the sky turns) */
+      c+=sky*smoothstep(0.0,0.06,h)*(1.0-0.7*exp(-r*r/0.02));/* (the stars from just over the rim; the crown's glare dims those beside it) */
+      const float R0=0.05;vec3 cu=normalize(cross(sd,vec3(0.0,1.0,0.0)));float a2=atan(dot(d,cu),dot(d,cross(cu,sd)));
+      float cor=(exp(-max(r-R0,0.0)/0.035)*0.9+exp(-max(r-R0,0.0)/0.14)*0.35)*(0.75+0.5*n2(vec2(a2*5.0,uTime*0.05)));c+=vec3(1.0,0.97,0.92)*cor*step(R0,r)+vec3(1.0,0.75,0.5)*exp(-pow((r-R0)/0.005,2.0))*0.8;if(r<R0)c=vec3(0.0);}
     else if(id<15.5){/* ALIEN DAY: a teal-to-lilac day, two moons, a giant ringed planet resting on the horizon */
       c=mix(vec3(0.72,0.9,0.86),vec3(0.62,0.58,0.92),smoothstep(0.0,0.7,h));c=mix(c,vec3(1.0,0.86,0.95),smoothstep(0.58,0.75,cn)*cm*0.6);
       for(int i=0;i<2;i++){vec3 md=i==0?normalize(vec3(0.5,0.55,-0.67)):normalize(vec3(-0.3,0.35,-0.9));float rr=i==0?0.07:0.035;if(dot(d,md)>cos(rr)){vec3 u=normalize(cross(vec3(0,1,0),md)),v=cross(md,u);vec2 q=vec2(dot(d,u),dot(d,v))/rr;
@@ -297,9 +311,10 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMa
      hour warm toward the sun with a pink band, the blue hour deep blue with a last pale rim; clouds lit to match, greyer in bad weather */
   vec3 daySky(vec3 d,float h){vec3 sd=uSunT;float sun=max(dot(d,sd),0.0),az=dot(normalize(vec3(d.x,0.0,d.z)+1e-5),normalize(vec3(sd.x,0.0,sd.z)+1e-5))*0.5+0.5;
     vec3 c=mix(vec3(0.66,0.78,0.9),vec3(0.2,0.4,0.76),smoothstep(0.0,0.5,h));
-    vec3 g=mix(mix(vec3(0.98,0.52,0.28),vec3(1.0,0.74,0.44),az)*mix(0.6,1.0,az),vec3(0.86,0.56,0.58),smoothstep(0.04,0.2,h));g=mix(g,vec3(0.3,0.36,0.62),smoothstep(0.16,0.7,h));c=mix(c,g,uTod.y);
+    /* (round 3) the golden hour: gold all round the rim, brightest toward the sun, apricot and rose above it, a soft warm blue overhead */
+    vec3 g=mix(mix(vec3(1.0,0.64,0.46)*0.9,vec3(1.0,0.76,0.4),az),mix(vec3(0.86,0.6,0.66),vec3(1.0,0.68,0.5),az),smoothstep(0.03,0.2,h));g=mix(g,mix(vec3(0.42,0.48,0.74),vec3(0.56,0.56,0.74),az),smoothstep(0.18,0.75,h));c=mix(c,g,uTod.y);
     vec3 b=mix(vec3(0.3,0.36,0.6),vec3(0.05,0.08,0.22),smoothstep(0.0,0.6,h))+vec3(0.32,0.2,0.26)*exp(-h*h/0.008)*az;c=mix(c,b,uTod.z);
-    float up=smoothstep(-0.05,0.02,sd.y);c+=vec3(1.0,0.86,0.62)*(smoothstep(0.9988,0.9994,sun)*2.2+pow(sun,64.0)*0.5+pow(sun,6.0)*0.14*(1.0+uTod.y))*up;
+    float up=smoothstep(-0.05,0.02,sd.y);c+=vec3(1.0,0.86,0.62)*(smoothstep(0.9988,0.9994,sun)*2.2+pow(sun,64.0)*0.5+pow(sun,6.0)*0.14*(1.0+uTod.y))*up+vec3(1.0,0.7,0.36)*pow(sun,2.5)*0.22*uTod.y;/* (a wide honey glow round the low sun) */
     vec2 cp=d.xz/(h+0.22)*1.6+vec2(uTime*0.006,0.0);float n=n2(cp)*0.55+n2(cp*2.3)*0.3+n2(cp*5.3)*0.15;
     float cl=smoothstep(mix(0.4,0.62,uClear),mix(0.75,0.9,uClear),n)*smoothstep(0.03,0.22,h);
     vec3 cc=mix(vec3(0.96,0.97,0.99),mix(vec3(1.0,0.7,0.52),vec3(0.36,0.32,0.5),uTod.z/(uTod.y+uTod.z+1e-3)),clamp(uTod.y+uTod.z,0.0,1.0))*(1.0+pow(sun,8.0)*0.4);
@@ -359,6 +374,7 @@ function updateAir(dt,T){const k=S.indoor?null:VIBE.motes;if(k!==airKind){airKin
   for(let i=dustM.length-1;i>=0;i--){const p=dustM[i];p.t+=dt;if(p.t>1.6||(k!=='fairy'&&k!=='leaves')){dustM.splice(i,1);continue;}p.x+=p.vx*dt;p.y+=p.vy*dt-p.t*0.2*dt;p.z+=p.vz*dt;if(p.g){p.vy-=4*dt;p.vx*=1-dt*1.5;p.vz*=1-dt*1.5;}airSys.push(p.x,p.y,p.z,0.13*(1.6-p.t),p.c[0],p.c[1],p.c[2],(1-p.t/1.6)*0.9);}
   airSys.end();}
 // shooting stars: glowing streaks with a fading tail, drawn on the sky dome (every few seconds on clear nights)
+const ECL={a:null},_ecF=new V3();/* (the eclipse's heading: frame loop) */
 const meteorSys=new PSys(600,glowTex,true,-8);meteorSys.pts.material.uniforms.fogD={value:0};const meteors=[];let meteorT=2,wishT=R(40,80);const sat={t:999,dur:0,p:null,a:null};
 // paper lanterns: now and then a group is released from a fire pit on the quays and drifts up and out over the river
 const lanternSys=new PSys(4200,glowTex,true,-7);lanternSys.pts.material.uniforms.fogD={value:0.0012};const lanterns=[];let lanternT=R(12,25);
@@ -374,7 +390,8 @@ function updateLanterns(dt){if(VIBE.lanterns&&!S.indoor&&dt>0){const cx=camera.p
     if(L.mw!==undefined&&((k+frame)&31)===0)L.mw=undefined;}
   lanternSys.end();}
 function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors||1);/* (COSMOS: a meteor shower) */if(meteorT<=0){meteorT=R(1.5,5.5);const n=Math.random()<0.15?3:1;
-    for(let i=0;i<n;i++){const az=R(0,TAU),el=R(0.6,1.2);const p=new V3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));
+    const ecl=SKY_U.value===14;let fa=0;if(ecl){camera.getWorldDirection(_d);fa=Math.atan2(_d.x,_d.z);}/* (TOTAL ECLIPSE: low, across the way the view looks, where they're seen) */
+    for(let i=0;i<n;i++){const az=ecl?fa+R(-1.1,1.1):R(0,TAU),el=ecl?R(0.1,0.42):R(0.6,1.2);const p=new V3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));
       const t=new V3(R(-1,1),R(-0.12,0.05),R(-1,1)).projectOnPlane(p).normalize();meteors.push({p,t,sp:R(0.35,0.7),age:-i*0.25,life:R(0.7,1.4),w:R(0.8,1.4)});}}
   sat.t+=dt;if(sat.t>sat.dur+R(15,40)){sat.t=0;const az=R(0,TAU);sat.p=new V3(Math.cos(az)*0.95,0.3,Math.sin(az)*0.95).normalize();sat.a=new V3(R(-1,1),R(0.6,1),R(-1,1)).cross(sat.p).normalize();sat.dur=R(25,40);}
   // a rare, slow, golden "wish" star — Miko stops to look up at it
@@ -952,13 +969,16 @@ function tick(){
   // --- the hour (daytime.js): the clock runs while playing (held on the menu and through the opening's seasons; FROZEN TIME stops it)
   clockStep(started&&!S.montage&&!mainMenuOpen()&&!VIBE.freeze?dt:0);applyTOD(TOD);
   {const sd=TOD.d+TOD.g+TOD.b+1e-4;SKYT.uTod.value.set(Math.min(1,TOD.d+TOD.g+0.6*TOD.b),TOD.g/sd,TOD.b/sd,TODS.on?Math.max(TODS.k,SKYKEEP[SKY_U.value]||0):1);SKYT.uSunT.value.copy(TOD.sun);}
+  /* TOTAL ECLIPSE (round 3): the black sun low where you look: 15 degrees up, ahead of the view, following its way slowly (a turn
+     of the camera brings it round in a few seconds), so it is seen at the camera's own pitch, down the street, not lost behind the roofs */
+  if(SKY_U.value===14){camera.getWorldDirection(_ecF);const ya=Math.atan2(_ecF.x,_ecF.z);if(ECL.a===null)ECL.a=ya;ECL.a+=angDiff(ECL.a,ya)*(1-Math.exp(-rdt/4));const el=0.26;SUN_U.value.set(Math.sin(ECL.a)*Math.cos(el),Math.sin(el),Math.cos(ECL.a)*Math.cos(el));}else ECL.a=null;
   {const hh=Math.floor(CLK.h);if(hh!==bizH){bizH=hh;setBizHour(CLK.h,dow());}S.crowdK=crowdAt(CLK.h);}/* (the shops open and shut on the hour; the crowd follows it) */
   // --- camera, fog, lights, halos
   updateCamCol(A.dog.pos.x,A.dog.pos.y,A.dog.pos.z);updateCamera(rdt,T);
   pm(6);const alt=Math.max(camera.position.y-heightAt(camera.position.x,camera.position.z)*0,0);const high=clamp((camera.position.y-8)/80,0,1);
   const fd=S.fogBase*lerp(1,0.45,high)*VIBE.fogMul;scene.fog.density=fd;fogD.value=fd;
   if(Wm.ANIM.olyCables)Wm.ANIM.olyCables.visible=!!S.scope;/* the stadium's cables: too fine to see but through the telescope */
-  {const sk=SKY_U.value,nightSky=((sk===0||sk===2||sk===10)&&(TODS.k>0.45||TOD.dayK<0.5))||(TOD.dayK<0.4&&sk!==13&&sk!==14&&sk!==5&&sk!==4&&sk!==9&&sk!==16);/* (the hour: the moon by night whatever the look, not by day) */moon.visible=moonHalo.visible=skyTick(nightSky,skyClear.value)&&nightSky;meteorSys.pts.visible=nightSky&&sk!==10;const red=sk===10;if(red!==moon.userData.red){moon.userData.red=red;moon.material.color.setRGB(...(red?[1.7,0.22,0.16]:[1.5,1.45,1.35]));moonHalo.material.color.setRGB(...(red?[0.24,0.015,0.015]:[0.2,0.22,0.27]));moon.scale.setScalar(red?1.6:1);}if(sk===9)needStarry();}moon.position.copy(camera.position).addScaledVector(moonDir,800);moon.lookAt(camera.position);moonHalo.position.copy(moon.position).addScaledVector(moonDir,1);moonHalo.lookAt(camera.position);
+  {const sk=SKY_U.value,nightSky=((sk===0||sk===2||sk===10)&&(TODS.k>0.45||TOD.dayK<0.5))||(TOD.dayK<0.4&&sk!==13&&sk!==14&&sk!==5&&sk!==4&&sk!==9&&sk!==16);/* (the hour: the moon by night whatever the look, not by day) */moon.visible=moonHalo.visible=skyTick(nightSky,skyClear.value)&&nightSky;meteorSys.pts.visible=(nightSky||sk===14)&&sk!==10;const red=sk===10;if(red!==moon.userData.red){moon.userData.red=red;moon.material.color.setRGB(...(red?[1.7,0.22,0.16]:[1.5,1.45,1.35]));moonHalo.material.color.setRGB(...(red?[0.24,0.015,0.015]:[0.2,0.22,0.27]));moon.scale.setScalar(red?1.6:1);}if(sk===9)needStarry();}moon.position.copy(camera.position).addScaledVector(moonDir,800);moon.lookAt(camera.position);moonHalo.position.copy(moon.position).addScaledVector(moonDir,1);moonHalo.lookAt(camera.position);
   const fcx=S.fly?camera.position.x:(A.dog.pos.x*2+camera.position.x)/3,fcz=S.fly?camera.position.z:(A.dog.pos.z*2+camera.position.z)/3;
   updateLightPool(fcx,fcz);updateMeteors(VIBE.freeze?0:rdt);updateRocket(rdt,T);updateLanterns(VIBE.freeze?0:rdt);Wm.AURORA.value=0;/* no aurora: a regular city night */Wm.GROUND_SNOW.value=S.rainAmt||0;A.updateTrees();updateRealTrees();updateModels();
   updateAir(VIBE.freeze?0:rdt,FT);updateHorizon();updateIntro(rdt);

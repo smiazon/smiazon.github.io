@@ -25,7 +25,7 @@ export function sunAt(h,out){const day=h>=RISE&&h<SET,u=day?(h-RISE)/(SET-RISE):
   if(out)out.set(Math.cos(az)*c,Math.sin(e),Math.sin(az)*c);return el;}
 /* the four weights from the sun's height (degrees): day above ~8°, golden hour round the horizon, blue hour just after it's gone, night below −12° */
 export function todFrom(h){TOD.h=h;const el=sunAt(h,TOD.sun);TOD.el=el;
-  const d=smooth(5,16,el),g=smooth(-4,3,el)*(1-smooth(9,20,el)),b=smooth(-13,-6,el)*(1-smooth(-3,2,el)),n=1-smooth(-14,-8,el);
+  const d=smooth(6,18,el),g=smooth(-4,3,el)*(1-smooth(10,21,el)),/* (round 3: the golden hour a little longer, the last hour before sunset: ~18:00 to 19:05) */b=smooth(-13,-6,el)*(1-smooth(-3,2,el)),n=1-smooth(-14,-8,el);
   const s=d+g+b+n||1;TOD.d=d/s;TOD.g=g/s;TOD.b=b/s;TOD.n=n/s;
   TOD.dayK=clamp(TOD.d+TOD.g*0.75+TOD.b*0.15,0,1);
   TOD.lampK=1-smooth(-2,4,el);/* the street lamps: on as the sun touches the rim, off a little after it's up (each lamp its own moment: core.js) */

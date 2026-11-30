@@ -8,7 +8,7 @@
 // ============================================================================
 import { has as hasMedia } from './media.js';
 import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE } from './core.js';
-import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW } from './world.js';
+import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack } from './world.js';
 import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from './festival.js';
 import { markEvent } from './progress.js';
 import { MODEL_LIST } from './models.js';
@@ -33,12 +33,12 @@ function frame(x, z, deg) { const yaw = (180 - deg) * PI / 180, fx = Math.sin(ya
 function kit(F) {
   const SB = new Batch({ single: true }), GB = new Batch({ single: true }), PB = new Batch({ single: true }), W = F.W;/* (PB: the drawn stand-ins, only while the real people aren't baked yet) */
   const Y = (u, v) => { const [x, z] = W(u, v); return heightAt(x, z); };
-  const put = (B, geo, u, y, v, sx, sy, sz, col, rx = 0, ry = 0, rz = 0, k = 1) => { const [x, z] = W(u, v); B.add(geo, mat(x, y, z, rx, F.yaw + ry, rz, sx, sy, sz), col, k); };
+  const put = (B, geo, u, y, v, sx, sy, sz, col, rx = 0, ry = 0, rz = 0, k = 1) => { const [x, z] = W(u, v); if (onTrack(x, z, 3, 'event part')) return;/* (nothing of a fair on the port railway) */ B.add(geo, mat(x, y, z, rx, F.yaw + ry, rz, sx, sy, sz), col, k); };
   const rod = (B, geo, a, b, r, col) => { const [ax, az] = W(a[0], a[2]), [bx, bz] = W(b[0], b[2]); const dx = bx - ax, dy = b[1] - a[1], dz = bz - az, L = Math.hypot(dx, dy, dz); if (L < 1e-4) return; _v.set(dx / L, dy / L, dz / L); _q.setFromUnitVectors(_up, _v); B.add(geo, new THREE.Matrix4().compose(_p.set((ax + bx) / 2, (a[1] + b[1]) / 2, (az + bz) / 2), _q, _s.set(r, L, r)), col); };
-  const obb = (u, v, hx, hz, top, bot, ry = 0) => { const [x, z] = W(u, v); addObb(x, z, hx, hz, F.yaw + ry, top, bot); };
+  const obb = (u, v, hx, hz, top, bot, ry = 0) => { const [x, z] = W(u, v); if (onTrack(x, z, 3)) return; addObb(x, z, hx, hz, F.yaw + ry, top, bot); };
   const plane = (w, h, m, u, y, v, ry = 0) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); const [x, z] = W(u, v); me.position.set(x, y, z); me.rotation.y = F.yaw + ry; scene.add(me); return me; };
   const sign = (lines, w, h, u, y, v, ry = 0, k = 0.6) => plane(w, h, litMat({ map: canvasTex(signCanvas(lines)), emissive: 0xffffff, emissiveIntensity: k }), u, y, v, ry);
-  const light = (u, y, v, col, i, r, fl = -1) => { const [x, z] = W(u, v); return addLight(x, y, z, col, i, r, fl); };
+  const light = (u, y, v, col, i, r, fl = -1) => { const [x, z] = W(u, v); if (onTrack(x, z, 3)) return { x, y, z, i: 0, r: 0, p: 0 }; return addLight(x, y, z, col, i, r, fl); };
   const place = (o, u, y, v, ry = 0) => { const [x, z] = W(u, v); o.position.set(x, y, z); o.rotation.y = F.yaw + ry; scene.add(o); return o; };
   const OBJ = (ou, oy, ov, yaw = 0) => { const c = Math.cos(yaw), s2 = Math.sin(yaw); const L = (x, z) => [ou + x * c + z * s2, ov - x * s2 + z * c];
     return { L, add: (B, geo, x, y, z, sx, sy, sz, cl, rx = 0, ry = 0, rz = 0, k = 1) => { const [u, v] = L(x, z); put(B, geo, u, oy + y, v, sx, sy, sz, cl, rx, yaw + ry, rz, k); } }; };

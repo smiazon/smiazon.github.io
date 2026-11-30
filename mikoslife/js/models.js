@@ -21,7 +21,9 @@ const SPG=new Map();const spk=(x,z)=>Math.floor(x/2)*65536+Math.floor(z/2);
 function crowded(k,x,z){const r=SPACE[k];if(!r)return false;const gx=Math.floor(x/2),gz=Math.floor(z/2);for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++){const a=SPG.get(i*65536+j);if(a)for(const p of a){const rr=Math.max(r,SPACE[p.k])*(p.k===k&&k==='bicycle'?1:1);if((p.x-x)**2+(p.z-z)**2<rr*rr)return true;}}
   const key=spk(x,z);let a=SPG.get(key);if(!a)SPG.set(key,a=[]);a.push({k,x,z});return false;}
 export function roomFor(k,x,z){return !crowded(k,x,z);}/* (a hand-built prop keeps its space too: true and taken, false when something already stands there) */
-export function place(k,x,y,z,ry=0,s=1,tint){if(k==='wooden_bench'){k='street_bench';s*=0.86;}/* (the painted high-backed bench read as an old church pew: every bench is the slatted park bench now) */if(!KIND[k])return false;if(y<0.5&&crowded(k,x,z))return false;if(tint===undefined&&TINT[k])tint=TINT[k][Math.abs(Math.floor(x*7.1+z*3.7))%TINT[k].length];MODEL_LIST.push({k,x,y:ofs(x,z)+y,z,ry,s,tint});return true;}/* (false: not placed, so nothing that belongs to it is either) */
+/* PLACE.test(x,y,z,k): true keeps a model off that spot (world.js: the railway's clearance, onTrack) */
+export const PLACE={test:null};
+export function place(k,x,y,z,ry=0,s=1,tint){if(k==='wooden_bench'){k='street_bench';s*=0.86;}/* (the painted high-backed bench read as an old church pew: every bench is the slatted park bench now) */if(!KIND[k])return false;if(PLACE.test&&PLACE.test(x,y,z,k))return false;if(y<0.5&&crowded(k,x,z))return false;if(tint===undefined&&TINT[k])tint=TINT[k][Math.abs(Math.floor(x*7.1+z*3.7))%TINT[k].length];MODEL_LIST.push({k,x,y:ofs(x,z)+y,z,ry,s,tint});return true;}/* (false: not placed, so nothing that belongs to it is either) */
 const MK={lx:1e9,lz:1e9,kinds:[],ready:false};
 
 function prep(gltf){const parts=[];gltf.scene.updateMatrixWorld(true);

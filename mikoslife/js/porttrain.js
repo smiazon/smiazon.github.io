@@ -19,10 +19,13 @@ import { TRAINLINES, X0, X1, Z0, Z1, maskAt, M } from './world.js';
 import { sfx } from './audio.js';
 import { dog } from './actors.js';
 import { Q } from './quality.js';
+import { Body, seeded } from './people.js';
+import { seatAt } from './performers.js';
 
 const V3 = THREE.Vector3, LOW = Q.low;
 const V_NEAR = 4.8, V_FAR = 26, NEAR_R = 460, SHOW_R = 650, GAP = 1.1;
 export const PT_SND = { v: 0, pan: 0 };/* (trains.js mixes it into the one rumble loop) */
+export const PT = { R: null, T: null };/* (xing.js: the route and the train, for the crossing gates) */
 
 // ---------------------------------------------------------------- the route
 let R = null;/* {X,Y,Z: Float32Array per metre, L, sIn, sStop, cross: [s...]} */
@@ -135,17 +138,9 @@ function fairy(G, H, B, a, b, sag, hook, step, wire = true) {
   for (let i = 0; i < nb; i++) { if (LOW && i % 2) continue; const p = pt((i + 0.5) / nb); p.y -= 0.035; const col = BULBS[(j++ * 7 + Math.floor(p.x * 13 + p.z * 5)) & 7 ^ 0] || BULBS[0]; const c2 = ((i * 37 + Math.round(p.z * 11)) % 23 === 0) ? BULBS[9] : ((i * 13) % 9 === 0 ? BULBS[5] : col);
     lput(G, OCT, M4(p.x, p.y, p.z, 0.045, 0.06, 0.045), c2); halo(H, p.x, p.y, p.z, 0.26, c2, 0.3 + ((i * 0.618) % 1) * 0.7); }
 }
-function person(K, x, y, z, ry, sc = 1, seated = true) {
-  const cloth = [0x3a5a8a, 0x8a3a3a, 0x4a6a4a, 0xc8a050, 0x6a4a7a, 0x2a2a30, 0xd8c8b0, 0x9a5a3a][Math.floor(Math.abs(x * 7 + z * 13)) % 8], skin = [0xf0c8a0, 0xd8a070, 0xa06a40, 0x6a4028, 0xf8d8b8][Math.floor(Math.abs(x * 3 + z * 5)) % 5];
-  const s = Math.sin(ry), c = Math.cos(ry), P = (lx, ly, lz) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
-  let p = P(0, 0.36 * sc, -0.02); box(K, 0.4 * sc, 0.5 * sc, 0.24 * sc, ...p, cloth, { ry });
-  if (seated) { p = P(0, 0.06 * sc, 0.2 * sc); box(K, 0.36 * sc, 0.14 * sc, 0.4 * sc, ...p, 0x2a2a34, { ry }); }
-  p = P(0, 0.74 * sc, 0); sph(K, 0.12 * sc, ...p, skin);
-  if ((Math.floor(x * 31 + z * 17) & 3) === 0) { p = P(0, 0.85 * sc, 0); cyl(K, 0.14 * sc, 0.08 * sc, ...p, 'y', [0x2a2a2a, 0x8a2a2a, 0xd8c8a0][Math.floor(Math.abs(z * 3)) % 3], 10); }
-  else { p = P(0, 0.8 * sc, -0.03); sph(K, 0.125 * sc, ...p, [0x2a1a10, 0x5a3a20, 0x1a1a1a, 0xc8a060, 0x8a8a8a][Math.floor(Math.abs(x * 11)) % 5], 0.7); }
-  for (const sd of [-1, 1]) { p = P(sd * 0.24 * sc, 0.36 * sc, 0.06); box(K, 0.1 * sc, 0.4 * sc, 0.12 * sc, ...p, cloth, { ry, rx: -0.4 }); }
-}
-
+/* the people riding (2026-11-30): flat figures like everyone in town (people.js Body, chars2d.js), not modelled into the cars. A kit keeps
+   their spots in the car's own frame: x, y (a seat's top, or the floor for one standing), z, which way they face, the clip */
+const seat = (S, x, y, z, ry, clip = 'sit', o = {}) => S.push({ x, y, z, ry, clip, ...o });
 // ---- the engine: a little green tank engine, 7.4 m over the buffers
 function locoKit() {
   const B = kit(), G = lkit(), H = hkit(), len = 7.4, GREEN = 0x1f5444, BLACK = 0x1c1c1e, BRASS = 0xc9a24a, RED = 0xa8322a, COPPER = 0xb5693a;
@@ -173,7 +168,7 @@ function locoKit() {
   roof(B, 2.6, CL + 0.5, 0.32, 3.25, CZ, 0x2a2a2e);
   box(B, 0.9, 0.9, 0.3, 0, 1.85, CZ + CL / 2 - 0.25, 0x2a2a2e); lbox(G, 0.36, 0.24, 0.04, 0, 1.62, CZ + CL / 2 - 0.42, 0xff8a30); halo(H, 0, 1.62, CZ + CL / 2 - 0.5, 0.7, 0xff7a28, 0.15);/* the firebox door, glowing */
   for (const [gx, gy] of [[-0.25, 2.18], [0.25, 2.18]]) { cyl(B, 0.07, 0.03, gx, gy, CZ + CL / 2 - 0.42, 'z', BRASS, 10); lput(G, CYLG(10), M4(gx, gy, CZ + CL / 2 - 0.44, 0.055, 0.01, 0.055, PI / 2), 0xfff0d0); }
-  person(B, 0.55, 1.28, CZ - 0.2, PI / 2 + 0.4, 1.05, false); { const p = [0.55, 2.13, CZ - 0.2]; cyl(B, 0.15, 0.1, ...p, 'y', 0x2a3a6a, 10); box(B, 0.2, 0.03, 0.12, 0.55, 2.08, CZ - 0.06, 0x1a2440); }/* the driver in a blue cap */
+  const S = []; seat(S, 0.55, 1.28, CZ - 0.2, PI / 2 + 0.4, 'idle', { driver: 1 });/* the driver, at the controls in a cap */
   lbox(G, 0.3, 0.05, 0.3, 0, 3.12, CZ, 0xffe2b0); halo(H, 0, 3.0, CZ, 0.9, 0xffc888, 0);/* the cab lamp */
   // coal bunker
   box(B, 2.2, 0.9, 0.8, 0, 1.7, -2.95, GREEN, { side: REG.PLATE }); for (let i = 0; i < 10; i++) sph(B, 0.18 + (i % 3) * 0.05, -0.8 + (i % 5) * 0.4, 2.15, -3.1 + Math.floor(i / 5) * 0.3, 0x141416, 0.6);
@@ -187,7 +182,7 @@ function locoKit() {
   for (const sd of [-1, 1]) { fairy(G, H, B, new V3(sd * 1.3, 1.3, 3.2), new V3(sd * 1.3, 1.3, -3.2), 0.08, 0.8, 0.4); fairy(G, H, B, new V3(sd * 1.3, 3.27, CZ + 1.15), new V3(sd * 1.3, 3.27, CZ - 1.15), 0.1, 0.8, 0.4);
     fairy(G, H, B, new V3(sd * 0.22, 3.4, 2.85), new V3(sd * 1.0, 3.3, CZ + CL / 2 + 0.2), 0.3, 6, 0.36); }
   if (!LOW) halo(H, 0, 0.03, 0, 1.7, 0x5a4026, 0, 2.6);
-  return finish(B, G, H, len, 'loco');
+  return finish(B, G, H, len, 'loco', S);
 }
 
 // ---- an open-sided wooden excursion coach, 9.2 m
@@ -209,10 +204,10 @@ function coachKit(paint, band, roofc, seed) {
   for (const zz of [len / 2 - 0.42, -len / 2 + 0.42]) { box(B, 2.4, 0.04, 0.04, 0, 2.15, zz + Math.sign(zz) * 0.3, BR); for (const sd of [-1, 1]) box(B, 0.04, 0.95, 0.04, sd * 1.18, 1.7, zz + Math.sign(zz) * 0.3, BR); }
   roof(B, 2.86, len - 0.3, 0.38, 3.82, 0, roofc);
   // benches facing the way it goes, and a few passengers
-  const NB = 6;
+  const NB = 6, S = [];
   for (let i = 0; i < NB; i++) { const zz = bz0 + 0.65 + i * (BODY - 1.1) / (NB - 1);
     for (const sd of [-1, 1]) { box(B, 0.95, 0.07, 0.42, sd * 0.62, 1.62, zz, WOOD); box(B, 0.95, 0.42, 0.05, sd * 0.62, 1.88, zz - 0.22, WOOD); box(B, 0.05, 0.42, 0.4, sd * 1.08, 1.42, zz, 0x2a2a2c); }
-    for (const sd of [-1, 1]) for (const q of [-1, 1]) if (rnd() < 0.24) person(B, sd * 0.62 + q * 0.24, 1.3, zz + 0.02, 0, 0.92 + rnd() * 0.12); }
+    for (const sd of [-1, 1]) for (const q of [-1, 1]) if (rnd() < 0.24) seat(S, sd * 0.62 + q * 0.24, 1.655, zz + 0.02, 0, 'sit', { s: 0.92 + rnd() * 0.12 }); }
   if (seed === 2) { /* a small dog on a bench, looking out */ const x = 0.85, y = 1.68, z = bz0 + 0.65 + 2 * (BODY - 1.1) / (NB - 1); box(B, 0.18, 0.16, 0.32, x, y + 0.1, z, 0xd8c8b0); sph(B, 0.09, x + 0.05, y + 0.27, z + 0.17, 0xd8c8b0); box(B, 0.05, 0.08, 0.06, x + 0.11, y + 0.36, z + 0.17, 0xb8a890); }
   // lamps under the roof, warm
   for (const zz of [-2.2, 0, 2.2]) { cyl(B, 0.012, 0.35, 0, 3.75, zz, 'y', 0x1a1a1a, 4); cyl(B, 0.14, 0.06, 0, 3.58, zz, 'y', BR, 10); lput(G, SPHG, M4(0, 3.46, zz, 0.12, 0.13, 0.12), 0xffe2b0); halo(H, 0, 3.46, zz, 1.1, 0xffc888, 0); }
@@ -221,7 +216,8 @@ function coachKit(paint, band, roofc, seed) {
   for (const zz of [len / 2 - 0.16, -len / 2 + 0.16]) fairy(G, H, B, new V3(-1.4, 3.3, zz), new V3(1.4, 3.3, zz), 0.18, 1.4, 0.4);
   for (const sd of [-0.9, 0.9]) fairy(G, H, B, new V3(sd, 3.55, len / 2 - 0.1), new V3(sd, 3.55, len / 2 + GAP + 0.1), 0.28, 9, 0.45);
   if (!LOW) halo(H, 0, 0.03, 0, 2.1, 0x6a4a28, 0, 2.8);/* the glow on the ground under it */
-  return finish(B, G, H, len, 'coach');
+  if (seed === 3) seat(S, 0.55, 1.23, -len / 2 + 0.5, PI / 2, 'idle', { wave: 1 });/* someone out on the back platform, who waves to Miko */
+  return finish(B, G, H, len, 'coach', S);
 }
 
 // ---- the caboose: red, a cupola, lit windows, lanterns at the back
@@ -245,7 +241,7 @@ function cabooseKit() {
   for (const sd of [-1, 1]) { lbox(G, 0.02, 0.36, 1.1, sd * 0.86, 3.62, 0, WARM); lbox(G, 1.2, 0.36, 0.02, 0, 3.62, sd * 0.76, WARM); }
   cyl(B, 0.08, 0.8, 0.6, 3.6, -1.6, 'y', 0x1a1a1a, 8); cyl(B, 0.13, 0.08, 0.6, 4.0, -1.6, 'y', 0x1a1a1a, 8);/* the stove pipe */
   // inside: a lamp, someone at the desk
-  lput(G, SPHG, M4(0, 2.95, 0, 0.12, 0.12, 0.12), 0xffe2b0); person(B, -0.5, 1.22, 0.8, PI / 2, 1, true);
+  lput(G, SPHG, M4(0, 2.95, 0, 0.12, 0.12, 0.12), 0xffe2b0); const S = []; box(B, 0.4, 0.42, 0.4, -0.5, 1.44, 0.8, 0x4a3628); seat(S, -0.5, 1.66, 0.8, PI / 2);/* the guard on a stool by the desk */
   // lanterns: at each back corner, a brass lantern with a warm flame; red markers under them
   for (const sd of [-1, 1]) { const x = sd * 1.25, z = -len / 2 + 0.25;
     box(B, 0.04, 0.3, 0.04, x, 2.45, z, 0x1a1a1a); box(B, 0.24, 0.05, 0.24, x, 2.25, z, 0x1a1a1a); box(B, 0.2, 0.06, 0.2, x, 1.97, z, 0x1a1a1a); cyl(B, 0.06, 0.12, x, 2.32, z, 'y', BR, 8);
@@ -255,7 +251,7 @@ function cabooseKit() {
   for (const sd of [-1, 1]) fairy(G, H, B, new V3(sd * 0.9, 3.97, 0.78), new V3(sd * 0.9, 3.97, -0.78), 0.08, 0.8, 0.3);
   fairy(G, H, B, new V3(-1.35, 3.05, -len / 2 + 0.12), new V3(1.35, 3.05, -len / 2 + 0.12), 0.2, 1.35, 0.4);
   if (!LOW) halo(H, 0, 0.03, 0, 2.0, 0x6a4026, 0, 2.2);
-  return finish(B, G, H, len, 'caboose');
+  return finish(B, G, H, len, 'caboose', S);
 }
 
 // ---- running gear: a wheelset (unit radius, scaled in y,z per wheel), a bogie frame
@@ -280,13 +276,13 @@ function bogieGeo() {
 }
 function rodGeo() { const K = kit(); for (const sd of [-1, 1]) { box(K, 0.05, 0.08, 3.1, sd * 0.9, 0, 0, 0xc8c8cc); for (const zz of [-1.5, 0, 1.5]) cyl(K, 0.06, 0.06, sd * 0.9, 0, zz, 'x', 0xd8d8dc, 8); } return geoOf(K); }
 function geoOf(K) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(K.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(K.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(K.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K.c, 3)); g.computeBoundingSphere(); return g; }
-function finish(B, G, H, len, kind) {
+function finish(B, G, H, len, kind, seats = []) {
   const body = geoOf(B);
   const glow = new THREE.BufferGeometry(); glow.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); glow.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3)); glow.computeBoundingSphere();
   const h = new THREE.BufferGeometry(), n = H.p.length / 3, idx = []; for (let i = 0; i < n; i += 4) idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
   h.setAttribute('position', new THREE.Float32BufferAttribute(H.p, 3)); h.setAttribute('aCorner', new THREE.Float32BufferAttribute(H.k, 2)); h.setAttribute('aSize', new THREE.Float32BufferAttribute(H.s, 1)); h.setAttribute('aCol', new THREE.Float32BufferAttribute(H.c, 3)); h.setAttribute('aPh', new THREE.Float32BufferAttribute(H.h, 1)); h.setAttribute('aFlat', new THREE.Float32BufferAttribute(H.f, 1));
   h.setIndex(idx); h.boundingSphere = new THREE.Sphere(new V3(0, 2, 0), len / 2 + 12);
-  return { body, glow, halo: h, len, kind };
+  return { body, glow, halo: h, len, kind, seats };
 }
 
 // ---------------------------------------------------------------- materials
@@ -322,6 +318,9 @@ function build() {
   const wheels = new THREE.InstancedMesh(wheelGeo(), bodyM, nW), bogies = new THREE.InstancedMesh(bogieGeo(), bodyM, nBg);
   for (const m of [wheels, bogies]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.visible = false; scene.add(m); }
   const rods = new THREE.Mesh(rodGeo(), bodyM); cars[0].g.add(rods);
+  /* the riders: one Body per seat, drawn only while their car is near (flat: no draw calls of their own, the town's one flat set) */
+  let rs = 7; const KW = ['man', 'woman', 'casual', 'suit', 'dress'];
+  for (const c of cars) c.ride = c.k.seats.map(st => { const r = seeded(++rs * 131 + 17); const b = new Body(r, { kit: st.driver ? 'man' : KW[Math.floor(r() * KW.length)], prop: null, scarf: r() < 0.4, s: st.s || 1 }); if (st.driver) b.cap = 2; return { st, b, ph: r() * 9, look: r() < 0.4, yo: 0 }; });
   T = { cars, total, wheels, bogies, rods, sHead: -10, face: 1, v: 0, mode: 'away', wait: 12, odo: 0, clk: 0, hornT: 0, crossI: 0, dogT: 0, pushing: false };
 }
 
@@ -340,6 +339,7 @@ function place() {
     c.sc = sc;
   }
   t.any = any; t.wheels.visible = t.bogies.visible = any;
+  riders(RDT);
   if (!any) return;
   for (const c of t.cars) {
     if (c.axles) { c.g.updateMatrixWorld(); const th = t.odo * t.face / c.r;
@@ -351,6 +351,23 @@ function place() {
   }
   t.wheels.instanceMatrix.needsUpdate = t.bogies.instanceMatrix.needsUpdate = true;
 }
+
+/* seated on the benches facing the way the car goes; a few look round, or turn to Miko when she's close; the one on the back platform
+   waves to her. Placed from the car each frame (its matrix), hidden with the car past RIDE_R */
+let RDT = 0; const _rp = [0, 0, 0], RIDE_R = LOW ? 45 : 70;
+function riders(dt) {
+  const cp = camera.position, dp = dog.pos, tt = uTime.value;
+  for (const c of T.cars) {
+    const near = c.g.visible && c.mv.on && c.g.position.distanceTo(cp) < RIDE_R;
+    if (!near) { if (c.rideOn) { for (const p of c.ride) p.b.hide(); c.rideOn = false; } continue; }
+    c.rideOn = true; c.g.updateMatrixWorld(); const cy = c.g.rotation.y, cd = c.g.position.distanceTo(cp);
+    for (const p of c.ride) { const b = p.b, st = p.st; if (!b.ready) continue; _w.set(st.x, st.y, st.z).applyMatrix4(c.g.matrixWorld);
+      const dm = Math.hypot(dp.x - _w.x, dp.z - _w.z), toM = Math.atan2(dp.x - _w.x, dp.z - _w.z); let yaw = cy + st.ry;
+      if (st.wave) { const w = dm < 40 ? toM - yaw : 0; p.yo += (Math.atan2(Math.sin(w), Math.cos(w)) - p.yo) * Math.min(1, dt * 3); b.play(dm < 30 ? 'wave' : 'idle', dt); b.show(_w.x, _w.y, _w.z, yaw + p.yo, cd); continue; }
+      if (st.clip !== 'sit') { b.play(st.clip, dt); b.show(_w.x, _w.y, _w.z, yaw, cd); continue; }
+      let want = 0; if (p.look) { const w = toM - yaw, a = Math.atan2(Math.sin(w), Math.cos(w)); want = dm < 22 ? Math.max(-0.9, Math.min(0.9, a)) : Math.sin(tt * 0.23 + p.ph) * (Math.sin(tt * 0.07 + p.ph * 3) > 0.3 ? 0.55 : 0.05); }/* (a look out at the water now and then; Miko close by: at her) */
+      p.yo += (want - p.yo) * Math.min(1, dt * 2.5); yaw += p.yo;
+      b.play('sit', dt); const q = seatAt(b, 'sit', _w.x, _w.y, _w.z, yaw, _rp); if (q) b.show(q[0], q[1], q[2], yaw, cd); } } }
 
 // Miko never ends up inside a car: pushed out sideways (to the side she's on), not shoved along the track
 function pushDog() {
@@ -364,12 +381,12 @@ function nearestS(x, z) { let bs = 0, bd = 1e18; for (let s = 0; s <= R.L; s += 
 function start(dir) { const t = T; t.mode = 'run'; t.v = 0; if (dir > 0) { t.face = 1; t.sHead = 2; } else { t.face = -1; t.sHead = R.sStop - t.total; } t.crossI = 0; t.hornT = 0; }
 
 export function updatePortTrain(dt) {
-  if (!R) { if (!TRAINLINES.length || updatePortTrain.failed) return; R = buildRoute(); if (!R || R.L < 400) { R = null; updatePortTrain.failed = true; return; } build(); console.info('[port train] route', R.L, 'm,', R.cross.length, 'crossings'); }
-  const t = T; if (dt <= 0) { place(); return; }
+  if (!R) { if (!TRAINLINES.length || updatePortTrain.failed) return; R = buildRoute(); if (!R || R.L < 400) { R = null; updatePortTrain.failed = true; return; } build(); PT.R = R; PT.T = T; console.info('[port train] route', R.L, 'm,', R.cross.length, 'crossings'); }
+  const t = T; RDT = Math.max(0, dt); if (dt <= 0) { place(); return; }
   const cp = camera.position;
   // how near anyone is: the nearest car, or the head when none is placed
   let dmin = 1e9; for (const c of t.cars) { const d = c.g.position.distanceTo(cp); if (c.mv.on && d < dmin) dmin = d; }
-  if (t.mode === 'away') { t.wait -= dt; for (const c of t.cars) { c.g.visible = false; c.mv.on = false; } t.wheels.visible = t.bogies.visible = false; PT_SND.v = 0; if (t.wait <= 0) start(1); return; }
+  if (t.mode === 'away') { t.wait -= dt; for (const c of t.cars) { c.g.visible = false; c.mv.on = false; } t.wheels.visible = t.bogies.visible = false; riders(dt); PT_SND.v = 0; if (t.wait <= 0) start(1); return; }
   if (t.mode === 'hold') { place(); return; }
   if (t.mode === 'dwell') {
     t.wait -= dt; t.v = 0;
@@ -386,7 +403,7 @@ export function updatePortTrain(dt) {
   const acc = dmin < NEAR_R ? 0.45 : 4;
   t.v += Math.max(-acc * dt * 1.5, Math.min(acc * dt, vt - t.v));
   const ds = t.v * dir * dt; t.sHead += ds; t.odo += ds;
-  if (dir < 0) { const tail = t.face > 0 ? t.sHead : t.sHead + t.total; if (tail < -2) { t.mode = 'away'; t.wait = 20 + Math.random() * 40; t.back = false; t.pushing = false; for (const c of t.cars) { c.g.visible = false; c.mv.on = false; } PT_SND.v = 0; return; } }
+  if (dir < 0) { const tail = t.face > 0 ? t.sHead : t.sHead + t.total; if (tail < -2) { t.mode = 'away'; t.wait = 20 + Math.random() * 40; t.back = false; t.pushing = false; for (const c of t.cars) { c.g.visible = false; c.mv.on = false; } riders(dt); PT_SND.v = 0; return; } }
   place(); pushDog();
   // sound: the rumble by the nearest car (soft: a little train), clacks at the rail joints, the horn before a level crossing
   if (dmin < 160) { let np = null; for (const c of t.cars) if (c.mv.on && c.g.position.distanceTo(cp) <= dmin + 0.01) np = c.g.position;

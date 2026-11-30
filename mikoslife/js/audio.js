@@ -144,7 +144,7 @@ const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer
 // quieted at the user's request: Miko's paw steps (and their snow / puddle versions) and the rain
 const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
 /* how far each placed sound carries (m, to silence): most die out within a street (26); the big ones carry, the small ones only close */
-const RANGE={trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18};
+const RANGE={xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18};
 const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE[type]||26;
 export function sfx(type,x,z,extra){
   const ctx=AU.ctx;if(!ctx||!AU.on)return;
@@ -197,6 +197,7 @@ export function sfx(type,x,z,extra){
     case 'siren':{const o=ctx.createOscillator();o.type='sine';const lf=ctx.createOscillator();lf.frequency.value=0.6;const lg=ctx.createGain();lg.gain.value=350;lf.connect(lg);lg.connect(o.frequency);o.frequency.value=1000;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.linearRampToValueAtTime(0.03,t0+1);g.gain.linearRampToValueAtTime(0.0001,t0+5);const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1600;o.connect(lp);lp.connect(g);g.connect(out);o.start(t0);lf.start(t0);o.stop(t0+5.1);lf.stop(t0+5.1);break;}
     case 'bell':{out.connect(AU.rev);const f=pick([196,174.6,220]);[1,2.76,5.4,8.9].forEach((m,i)=>osc('sine',f*m,f*m*0.998,4.5/(1+i*0.5),0.12/(i+1)));break;}
     case 'boat':{out.connect(AU.rev);for(const f of [110,165])osc('sawtooth',f,f*0.99,2.4,0.06);break;}
+    case 'xbell':{/* a level crossing's bell: one strike, bright and metallic, ringing out (xing.js strikes it about twice a second) */const f=rnd(1290,1310);osc('sine',f,f*0.997,0.42,0.075);osc('sine',f*2.76,f*2.75,0.2,0.02);osc('triangle',f*0.5,f*0.5,0.3,0.025);nz(0.012,'highpass',4200,0.05);break;}
     case 'bikebell':osc('sine',2400,2395,0.6,0.05);osc('sine',3300,3290,0.5,0.03);osc('sine',2400,2395,0.6,0.05,0.18);break;
     case 'owl':osc('sine',390,360,0.35,0.05);osc('sine',380,340,0.6,0.05,0.5);break;
     case 'chimes':out.connect(AU.rev);for(let i=0;i<5;i++){const f=pick([1318,1480,1760,1976,2217]);osc('sine',f,f,1.6,0.03,i*rnd(0.1,0.3));}break;

@@ -16,7 +16,7 @@ import {makeParkLife} from './parklife.js';
 import {buildMiko,poseMiko} from './miko.js';
 import {Caleche,caleches,standSpots,CAL} from './caleche.js';
 import {Performer,updatePerformers,gearMesh,stoolParts,pianoParts,drumParts,crateParts,paintersGear} from './performers.js';
-import {ICE,heightAt,maskAt,surfaceAt,M,isOpenNPC,npcBody,roadRoom,zoneAt,terrainRaw,ROADS,roadAt,PED_ROADS,CAR_ROADS,SPOTS,TREES,PARKED,TRAFFIC,ANIM,STATIONS,X0,X1,Z0,Z1,WATER,ORB_DEFS as WORLD_ORBS,START,FERRY_PATH,BELUGA,WATER_Y,DETAILS} from './world.js';
+import {ICE,heightAt,maskAt,surfaceAt,M,isOpenNPC,npcBody,roadRoom,zoneAt,terrainRaw,ROADS,roadAt,PED_ROADS,CAR_ROADS,SPOTS,TREES,PARKED,TRAFFIC,XSTOP,ANIM,STATIONS,X0,X1,Z0,Z1,WATER,ORB_DEFS as WORLD_ORBS,START,FERRY_PATH,BELUGA,WATER_Y,DETAILS} from './world.js';
 
 export const events={bark:false};
 export const audioQ=[];
@@ -694,6 +694,7 @@ export function updateCars(dt,t){
     // right-hand traffic: right side of travel direction = (-tz, tx) rotated... offset to the right
     const rx=-tz,rz=tx;const X=p.x-rx*off,Z=p.z-rz*off;
     let want=c.max;const ddx=dog.pos.x-X,ddz=dog.pos.z-Z;const ahead=ddx*tx+ddz*tz,lat=Math.abs(ddx*rx+ddz*rz);if(ahead>0&&ahead<9&&lat<1.6&&Math.abs(dog.pos.y-c.y)<2){want=0;if(c.honkT<=0&&ahead<6){c.honkT=R(3,6);audioQ.push(['horn',X,Z]);}}
+    for(const q of XSTOP){if(!q.down)continue;const ax=q.x-X,az=q.z-Z,ah=ax*tx+az*tz;if(ah>q.d+1&&ah<q.d+32&&Math.abs(ax*rx+az*rz)<q.w/2+2.5){want=Math.min(want,Math.max(0,(ah-q.d-3.4)*0.9));}}/* a level crossing's arms down: stop short of them (xing.js) */
     // traffic lights (simple global cycle)
     c.honkT-=dt;c.spd=damp(c.spd,want,want<c.spd?3:1,dt);c.s+=c.spd*c.dir*dt;if(c.s<0||c.s>r.L){respawnCar(c);continue;}
     const y=r.kind==='trench'?-7.2:heightAt(X,Z)>-1?Math.max(0,heightAt(X,Z)):0;

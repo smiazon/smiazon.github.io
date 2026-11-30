@@ -85,10 +85,10 @@ function ik2(S,T,a,b,pole){const D0=sub3(T,S),dl=cl(len(D0),0.25*(a+b),0.995*(a+
    arms aL/aR [swing, out, elbow] or {d:[upper dir, fore dir]} or {ik: hand target from the pelvis}; head [pitch, yaw, roll];
    plant: feet put down on the ground (y = 0) */
 function joints(P){const pel=[P.x||0,P.y??0.95,P.z||0],lean=P.lean||0,side=P.side||0,tw=P.tw||0,T=v=>R3(v,lean,tw,side),J={pel,T};
-  for(const sd of ['L','R']){const s=sd==='L'?1:-1,g=P[sd]||[0.02,0.06,0.05,0],hip=add(pel,R3([s*LN.hipW,-0.04,0],0,tw*0.3,side*0.4));let kn,an;
+  for(const sd of ['L','R']){const s=sd==='L'?1:-1,g=P[sd]||[0.02,0.06,0.05,0],hip=add(pel,R3([s*LN.hipW,-0.04,0],0,P.htw??tw*0.3,side*0.4));let kn,an;
     if(g.ik){[kn,an]=ik2(hip,add(pel,g.ik),LN.th,LN.sn,[s*0.1,0.1,1]);}
     else{const a=g[0],kb=g[1],ab=g[2]||0,td=[s*sn(ab),-cs(a)*cs(ab),sn(a)*cs(ab)];kn=add(hip,mul(td,LN.th));const a2=a-kb,v=nrm([s*sn(ab)*0.4,-cs(a2),sn(a2)]);an=add(kn,mul(v,LN.sn));}
-    const fp=g.ik?0:(g[3]||0),toe=add(an,[0,-0.05+0.12*sn(fp),0.125*cs(fp)]);J['hip'+sd]=hip;J['kn'+sd]=kn;J['an'+sd]=an;J['toe'+sd]=toe;}
+    const fp=g.ik?(g.fp||0):(g[3]||0),toe=add(an,[0,-0.05+0.12*sn(fp),0.125*cs(fp)]);J['hip'+sd]=hip;J['kn'+sd]=kn;J['an'+sd]=an;J['toe'+sd]=toe;}
   J.wa=add(pel,T([0,0.1,0]));J.ch=add(pel,T([0,0.33,0]));J.nb=add(pel,T([0,LN.nbY,0.01]));
   for(const sd of ['L','R']){const s=sd==='L'?1:-1,sh=add(pel,T([s*LN.shW,LN.shY,0])),a=P['a'+sd];let el,wr;
     if(a&&a.ik){[el,wr]=ik2(sh,add(pel,a.ik),LN.up,LN.fo,[s*0.55,-1,-0.45]);}
@@ -106,32 +106,51 @@ const TRK_H=J=>[J.haR,J.haL,J.head,J.anL,J.anR,J.nb,J.pel,J.top,J.mid];
 const AD=(A,u)=>{const o=A(u),r={};for(const k in o)r['a'+k]={d:o[k].map(v=>[v.x,v.y,v.z])};return r;};
 const ST=u=>{const f=(u*2)%1;return f<0.35?1-2*Math.sin(f/0.35*PI/2):-1+2*Math.sin((f-0.35)/0.65*PI/2);};
 const HANGL=[0.04,0.12,0.2],STAND={L:[0.03,0.06,0.06,0],R:[-0.04,0.07,0.07,0]},SEAT={y:0.56,z:-0.04,L:[1.45,1.47,0.07,0],R:[1.45,1.47,0.07,0]};
-function walkP(u,o={}){const p=u*TAU,leg=ph=>[0.4*sn(ph),0.1+0.85*Math.pow(Math.max(0,cs(ph)),1.5),0.025,sn(ph)<-0.2?(sn(ph)+0.2)*0.9:0];
-  return {plant:1,lean:0.04,side:0.022*sn(p),tw:0.07*sn(p),L:leg(p),R:leg(p+PI),aL:o.aL||[-0.3*sn(p),0.08,0.24+0.2*Math.max(0,-sn(p))],aR:o.aR||[0.3*sn(p),0.08,0.24+0.2*Math.max(0,sn(p))],head:[0,o.hy||0,0]};}
-function runP(u,o={}){const p=u*TAU,leg=ph=>[0.7*sn(ph),0.35+1.3*Math.pow(Math.max(0,cs(ph)),1.2),0.03,0];
-  return {plant:1,lift:0.06*Math.abs(cs(p)),lean:0.2,tw:0.12*sn(p),L:leg(p),R:leg(p+PI),aL:o.aL||[-0.65*sn(p),0.14,1.45],aR:o.aR||[0.65*sn(p),0.14,1.45],head:[0,0,0]};}
+/* (2026-11-30) the walk: feet on paths of their own, solved to the hips. A foot on the ground slides back at one steady speed (the
+   figure's own, so nothing skates: stride = S/d a cycle, the kit's stride), rolls heel to toe and lifts off the toe; in the air it
+   swings through on an eased arc. The hips ride lowest at each contact and highest over the planted foot, shift over it, and turn
+   with the legs while the shoulders turn against them; the arms swing opposite the legs, a beat behind, elbows easing as they come
+   forward; the head stays level. Left foot down at u = 0, the right at 0.5. A run: shorter contact, a flight, lowest mid-stance */
+const GAIT={walk:{S:0.68,d:0.6,lift:0.1,k:1,y0:0.925,yb:0.065,fx:0.075},run:{S:0.8,d:0.36,lift:0.26,k:0.6,y0:0.9,yb:0.05,fx:0.08,run:1}};
+function footP(ph,G,s,px,py){ph=((ph%1)+1)%1;let z,y=0,fp;
+  if(ph<G.d){const t=ph/G.d;z=G.S/2-G.S*t;fp=t<0.16?0.28*(1-t/0.16):t>0.66?-0.75*(t-0.66)/0.34:0;}
+  else{const t=(ph-G.d)/(1-G.d);z=-G.S/2+G.S*(1-cs(PI*t))/2;y=G.lift*Math.pow(Math.max(0,sn(PI*Math.min(1,Math.pow(t,G.k)*1.1))),1.2);fp=t<0.35?-0.75*(1-t/0.35):t>0.6?0.28*(t-0.6)/0.4:0;}
+  if(fp<0){y-=0.12*sn(fp);z+=0.125*(1-cs(fp));}/* (up on the toe: the ankle rises round it) */
+  return {ik:[s*G.fx-px,0.097+y-py,z],fp};}
+function gaitP(u,G,o){const p=u*TAU,py=G.run?G.y0+G.yb*(0.5-0.5*cs(2*p-TAU*G.d)):G.y0+G.yb*(0.5+0.5*cs(2*p-PI)),px=0.018*sn(p);
+  return {y:py,x:px,lean:o.lean,side:-0.012*sn(p),tw:o.tw*cs(p),htw:-o.tw*1.1*cs(p),L:footP(u,G,1,px,py),R:footP(u+0.5,G,-1,px,py),head:[o.hp||0,o.hy||0,0.012*sn(p)]};}
+function walkP(u,o={}){const f=0.3*cs(TAU*(u-0.04)),P=gaitP(u,GAIT.walk,{lean:0.05,tw:0.09,hp:0.015*cs(2*u*TAU),hy:o.hy});
+  P.aL=o.aL||[0.03-f,0.09,0.18+0.32*Math.max(0,-f)/0.3];P.aR=o.aR||[0.03+f,0.09,0.18+0.32*Math.max(0,f)/0.3];return P;}
+function runP(u,o={}){const f=0.6*cs(TAU*(u-0.03)),P=gaitP(u,GAIT.run,{lean:0.18,tw:0.14,hp:-0.12});
+  P.aL=o.aL||[-f+0.1,0.14,1.4+0.2*Math.max(0,-f)];P.aR=o.aR||[f+0.1,0.14,1.4+0.2*Math.max(0,f)];return P;}
 const idleP=(o={})=>({plant:1,...STAND,side:0.015,aL:HANGL,aR:HANGL,...o});
+/* standing at ease (2026-11-30): the weight goes over one leg and back, the other knee easing, the shoulders tilting against the hips,
+   the arms hanging with it; held a moment at each side (few frames, long holds: the BoJack way) */
+const idleW=(u,o={})=>{const w=sn(u*TAU),a=0.5+0.5*w;return {plant:1,x:0.024*w,side:-0.018*w,L:[0.03,0.04+0.13*(1-a),0.06+0.02*a,0],R:[-0.04,0.04+0.13*a,0.08-0.02*a,0],
+  aL:[0.04,0.11+0.025*w,0.2],aR:[0.04,0.11-0.025*w,0.2],head:[0,0,0.02*w],...o};};
 const seatP=(o={})=>({...SEAT,aL:{ik:[0.13,0.03,0.3]},aR:{ik:[-0.13,0.03,0.3]},...o});
 /* a clip: frames, seconds, which bodies (A trousers, B skirt or long coat), the pose over u, the instrument drawn, the hand-held prop */
 let ARM=null,IKT=null;const IKS=1.06;
 const ik=(f,u)=>{const o=f(u),r={};for(const k in o)r['a'+k]={ik:o[k].map(v=>v*IKS)};return r;};
+/* frames: more where the motion is (2026-11-30: walk 16, walks with something in hand 12, idle a slow weight shift); fewer on phones */
+const NF=n=>Q.low?({16:10,12:8,8:4,6:4}[n]||n):n;
 function humanClips(){const A=(f,u)=>AD(f,u);return {
-  walk:{n:10,dur:1,tpl:'AB',f:u=>walkP(u)},
+  walk:{n:NF(16),dur:1,tpl:'AB',f:u=>walkP(u)},
   walkLook:{alias:'walk',head:u=>[0,0.6,0]},
-  run:{n:6,dur:0.62,tpl:'AB',f:u=>runP(u)},
-  walkCup:{n:8,dur:1,tpl:'A',prop:'cup',f:u=>walkP(u,{aR:A(ARM.cup,u).aR})},
-  walkPhone:{n:8,dur:1,tpl:'A',prop:'phone',f:u=>walkP(u,{aR:A(ARM.phone1,u).aR})},
-  walkUmb:{n:8,dur:1,tpl:'AB',prop:'umb',f:u=>walkP(u,{aR:A(ARM.umb,u).aR})},
-  walkLeash:{n:8,dur:1,tpl:'A',f:u=>walkP(u,{aR:A(ARM.leash,u).aR})},
-  walkBag:{n:8,dur:1,tpl:'A',prop:'bag',f:u=>walkP(u,{aR:A(ARM.bag,u).aR})},
-  walkPockets:{n:8,dur:1,tpl:'A',pockets:1,f:u=>walkP(u,{aR:A(ARM.pockets,u).aR,aL:A(ARM.pockets,u).aL})},
-  idle:{n:1,dur:1,tpl:'AB',f:u=>idleP()},
+  run:{n:NF(8),dur:0.62,tpl:'AB',f:u=>runP(u)},
+  walkCup:{n:NF(12),dur:1,tpl:'A',prop:'cup',f:u=>walkP(u,{aR:A(ARM.cup,u).aR})},
+  walkPhone:{n:NF(12),dur:1,tpl:'A',prop:'phone',f:u=>walkP(u,{aR:A(ARM.phone1,u).aR})},
+  walkUmb:{n:NF(12),dur:1,tpl:'AB',prop:'umb',f:u=>walkP(u,{aR:A(ARM.umb,u).aR})},
+  walkLeash:{n:NF(12),dur:1,tpl:'A',f:u=>walkP(u,{aR:A(ARM.leash,u).aR})},
+  walkBag:{n:NF(12),dur:1,tpl:'A',prop:'bag',f:u=>walkP(u,{aR:A(ARM.bag,u).aR})},
+  walkPockets:{n:NF(12),dur:1,tpl:'A',pockets:1,f:u=>walkP(u,{aR:A(ARM.pockets,u).aR,aL:A(ARM.pockets,u).aL})},
+  idle:{n:NF(6),dur:7,tpl:'AB',f:u=>idleW(u)},
   idle2:{alias:'idle'},
-  look:{alias:'idle',n:16,dur:6,head:u=>[0,0.62*sn(u*TAU)*Math.min(1,sn(u*PI)*3),0]},
-  idleCup:{n:1,dur:1,tpl:'A',prop:'cup',f:u=>idleP(A(ARM.cup,u).aR?{aR:A(ARM.cup,u).aR}:{})},
-  idlePhone:{n:1,dur:1,tpl:'A',prop:'phone2',f:u=>idleP({aR:A(ARM.phone,u).aR,aL:A(ARM.phone,u).aL})},
-  idleUmb:{n:1,dur:1,tpl:'AB',prop:'umb',f:u=>idleP({aR:A(ARM.umb,u).aR})},
-  idlePockets:{n:1,dur:1,tpl:'A',pockets:1,f:u=>idleP({aR:A(ARM.pockets,u).aR,aL:A(ARM.pockets,u).aL})},
+  look:{alias:'idle',n:24,dur:7,head:u=>[0,0.62*sn(u*TAU)*Math.min(1,sn(u*PI)*3),0]},
+  idleCup:{n:4,dur:7,tpl:'A',prop:'cup',f:u=>idleW(u,{aR:A(ARM.cup,u).aR})},
+  idlePhone:{n:4,dur:7,tpl:'A',prop:'phone2',f:u=>idleW(u,{aR:A(ARM.phone,u).aR,aL:A(ARM.phone,u).aL})},
+  idleUmb:{n:4,dur:7,tpl:'AB',prop:'umb',f:u=>idleW(u,{aR:A(ARM.umb,u).aR})},
+  idlePockets:{n:4,dur:7,tpl:'A',pockets:1,f:u=>idleW(u,{aR:A(ARM.pockets,u).aR,aL:A(ARM.pockets,u).aL})},
   talk:{n:4,dur:1.6,tpl:'AB',f:u=>idleP({aR:[0.55+0.25*sn(u*TAU),0.22,1.15+0.35*sn(u*TAU*2)],aL:[0.15+0.1*sn(u*TAU+1),0.12,0.5],head:[0,0,0.05*sn(u*TAU)]})},
   wave:{n:4,dur:1.2,tpl:'AB',f:u=>idleP({aR:A(ARM.wave,u).aR})},
   clap:{n:2,dur:0.42,tpl:'AB',f:u=>{const k=u<0.5?1:0;return idleP({aL:{ik:[0.03+0.12*k,0.42,0.3]},aR:{ik:[-0.03-0.12*k,0.42,0.3]}});}},
@@ -143,18 +162,18 @@ function humanClips(){const A=(f,u)=>AD(f,u);return {
   lift:{n:1,dur:1,tpl:'AB',prop:'phoneUp',f:u=>idleP({aR:A(ARM.lift,u).aR})},
   hang:{n:1,dur:1,tpl:'A',f:u=>({y:0.95,L:[0.12,0.25,0.05,-0.6],R:[0.02,0.15,0.05,-0.6],...A(ARM.hang,u)})},
   present:{n:2,dur:2.4,tpl:'A',f:u=>idleP({...A(ARM.present,u),head:[0,-0.3,0]})},
-  runBall:{n:6,dur:0.62,tpl:'A',f:u=>runP(u,{aR:A(ARM.dribble,u).aR})},
+  runBall:{n:NF(8),dur:0.62,tpl:'A',f:u=>runP(u,{aR:A(ARM.dribble,u).aR})},
   cycle:{n:6,dur:0.8,tpl:'A',f:u=>{const a=u*TAU,ft=s=>[s*0.12,-0.62+0.17*sn(a+(s>0?0:PI)),0.2+0.17*cs(a+(s>0?0:PI))];return {y:0.97,lean:0.35,L:{ik:ft(1)},R:{ik:ft(-1)},aL:{ik:[0.22,0.32,0.52]},aR:{ik:[-0.22,0.32,0.52]}};}},
   /* the players (performers.js): their hands where people.js's IK puts them, their instruments drawn into the picture */
-  gtr:{n:4,dur:1,tpl:'A',inst:['gtr','egtr'],f:u=>idleP({...ik(IKT.gtr,u),head:[0.2,0.14,0.03*sn(u*TAU)]})},
-  gtrS:{n:4,dur:1,tpl:'A',inst:['gtr'],f:u=>seatP({...ik(IKT.gtrS,u),head:[0.3,0.18,0]})},
-  bass:{n:4,dur:1,tpl:'A',inst:['bass'],f:u=>idleP({...ik(IKT.bass,u),head:[0.18,0.15,0]})},
-  bassL:{n:4,dur:1,tpl:'A',inst:['hofner','bass'],f:u=>idleP({...ik(IKT.bassL,u),head:[0.18,-0.15,0]})},
-  violin:{n:4,dur:1.4,tpl:'A',inst:['violin'],f:u=>idleP({...ik(IKT.violin,u),head:[0.25,0.3,0.22]})},
+  gtr:{n:NF(8),dur:1,tpl:'A',inst:['gtr','egtr'],f:u=>idleP({...ik(IKT.gtr,u),head:[0.2,0.14,0.03*sn(u*TAU)]})},
+  gtrS:{n:NF(8),dur:1,tpl:'A',inst:['gtr'],f:u=>seatP({...ik(IKT.gtrS,u),head:[0.3,0.18,0]})},
+  bass:{n:NF(8),dur:1,tpl:'A',inst:['bass'],f:u=>idleP({...ik(IKT.bass,u),head:[0.18,0.15,0]})},
+  bassL:{n:NF(8),dur:1,tpl:'A',inst:['hofner','bass'],f:u=>idleP({...ik(IKT.bassL,u),head:[0.18,-0.15,0]})},
+  violin:{n:NF(6),dur:1.4,tpl:'A',inst:['violin'],f:u=>idleP({...ik(IKT.violin,u),head:[0.25,0.3,0.22]})},
   accordion:{n:4,dur:1.6,tpl:'A',inst:['accordion'],f:u=>seatP({...ik(IKT.accordion,u),head:[0.1,0.12*sn(u*TAU),0]})},
   sax:{n:2,dur:1,tpl:'A',inst:['sax'],f:u=>idleP({...ik(IKT.sax,u)})},
   trumpet:{n:2,dur:1,tpl:'A',inst:['trumpet',''],f:u=>idleP({...ik(IKT.trumpet,u)})},
-  ubass:{n:4,dur:1,tpl:'A',inst:['ubass'],f:u=>idleP({...ik(IKT.ubass,u),head:[0.15,0.35,0]})},
+  ubass:{n:NF(8),dur:1,tpl:'A',inst:['ubass'],f:u=>idleP({...ik(IKT.ubass,u),head:[0.15,0.35,0]})},
   piano:{n:4,dur:1.5,tpl:'A',f:u=>seatP({...ik(IKT.piano,u),head:[0.22,0,0]})},
   drum:{n:4,dur:0.6,tpl:'A',inst:['drum'],f:u=>seatP({...ik(IKT.drum,u)})},
   djembe:{n:4,dur:0.5,tpl:'A',f:u=>seatP({...ik(IKT.djembe,u),lean:0.15})},
@@ -171,31 +190,37 @@ function humanClips(){const A=(f,u)=>AD(f,u);return {
 export const INSTC={gtr:0xc07a38,egtr:0xb8401c,bass:0x8a2418,hofner:0x6a2c10,violin:0x9a4416,accordion:0xa41c28,sax:0xd8a440,trumpet:0xe0b048,ubass:0x7a3412,drum:0xdcc08a,paint:0xc89a64,book:0x6a1a1a};
 
 // ---- drawing a body from one side (th: the camera's angle round from the front, toward the figure's left)
+/* the layers (2026-11-30, limbs through clothes): legs and trousers under the top and the skirt or coat (in front of it only when the
+   knees come at the camera, seated), the skirt over the legs always (it swings from the knees and covers the thighs however they go),
+   an arm in front of the body by where its shoulder is (a far shoulder: behind), raised over it as the hand comes forward, never
+   dropped behind just for swinging back; a player's hands over the instrument */
 function drawBody(J,th,tpl,o){const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[],B=tpl==='B',T=J.T;
-  const hw=(w,d)=>Math.sqrt((w*c)**2+(d*s)**2);
+  const hw=(w,d)=>Math.sqrt((w*c)**2+(d*s)**2),kz=Math.max(-0.02,(Z(J.knL)+Z(J.knR))/2-Z(J.pel)-0.22);
   L.push([-0.3,()=>{const q=NP();cap(q,P(add(J.nb,[0,-0.08,0])),0.046,P(add(J.nb,[0,0.075,0])),0.043);part(q,SKN,{sh:0.6});}]);
   const shoe=sd=>{const f=NP();cap(f,P(add(J['an'+sd],[0,-0.01,-0.02])),0.05,P(J['toe'+sd]),0.04);part(f,SHO,{sh:0.5});};
   if(B)for(const sd of ['L','R']){const hip=J['hip'+sd],kn=J['kn'+sd],an=J['an'+sd];
-    L.push([(Z(kn)+Z(an))/2,()=>{const r=[0.062,0.05,0.042],q=NP();cap(q,P(hip),r[0],P(kn),r[1]);cap(q,P(kn),r[1],P(an),r[2]);part(q,LEG);shoe(sd);}]);}
+    L.push([kz-0.03+0.002*(Z(kn)+Z(an)),()=>{const r=[0.062,0.05,0.042],q=NP();cap(q,P(hip),r[0],P(kn),r[1]);cap(q,P(kn),r[1],P(an),r[2]);part(q,LEG);shoe(sd);}]);}
   else{/* trousers: one outline round the hips and both legs (no seam across the thighs), a line where the near leg crosses the far one */
     const near=Z(J.knL)+Z(J.anL)>=Z(J.knR)+Z(J.anR)?'L':'R',far=near==='L'?'R':'L',r=[0.076,0.059,0.049];
     const legP=(q,sd,k=1)=>{cap(q,P(J['hip'+sd]),r[0]*k,P(J['kn'+sd]),r[1]*k);cap(q,P(J['kn'+sd]),r[1]*k,P(J['an'+sd]),r[2]*k);return q;};
-    L.push([0.03,()=>shoe(far)]);L.push([0.05,()=>shoe(near)]);
-    L.push([0.04,()=>{const u=NP();cap(u,P(J.hipL),0.074,P(J.hipR),0.074);cap(u,P(J.pel),hw(0.126,0.097),P(J.wa),hw(0.13,0.1));legP(u,'L');legP(u,'R');part(u,LEG);
+    L.push([kz-0.025,()=>shoe(far)]);L.push([kz-0.005,()=>shoe(near)]);
+    L.push([kz-0.01,()=>{const u=NP();cap(u,P(J.hipL),0.074,P(J.hipR),0.074);cap(u,P(J.pel),hw(0.126,0.097),P(J.wa),hw(0.13,0.1));legP(u,'L');legP(u,'R');part(u,LEG);
       const t=NP();cap(t,P(J.hipL),0.072,P(J.hipR),0.072);cap(t,P(J.pel),hw(0.124,0.095),P(J.wa),hw(0.128,0.098));for(const sd of ['L','R'])cap(t,P(J['hip'+sd]),r[0]*0.97,P(mix(J['hip'+sd],J['kn'+sd],0.45)),r[0]*0.93);sub(t,HIP,u);
       const fl=legP(NP(),far);for(const g of G){g.save();g.clip(fl);}inkL(legP(NP(),near),D.ink*2);for(const g of G)g.restore();}]);}
-  if(B)L.push([0.14,()=>{const kL=P(J.knL),kR=P(J.knR),pe=P(J.pel),wa=P(add(J.pel,T([0,0.08,0]))),ww=hw(0.135,0.1),hy=Math.min(kL[1],kR[1])+0.02;
+  if(B)L.push([Math.max(0.005,kz+0.005),()=>{const kL=P(J.knL),kR=P(J.knR),pe=P(J.pel),wa=P(add(J.pel,T([0,0.08,0]))),ww=hw(0.135,0.1),hy=Math.min(kL[1],kR[1])+0.02;
     const lo=Math.min(kL[0],kR[0],pe[0]-ww)-0.075,hi=Math.max(kL[0],kR[0],pe[0]+ww)+0.075,q=NP();
     poly(q,[[wa[0]-ww,wa[1]],[wa[0]+ww,wa[1]],[hi,hy+0.01],[(lo+hi)/2,hy-0.015],[lo,hy+0.01]]);part(q,HIP,{sh:1.6});}]);
   L.push([0,()=>{const q=NP();cap(q,P(J.ch),hw(0.15,0.11),P(J.wa),hw(0.132,0.1));cap(q,P(J.shL),0.062,P(J.shR),0.062);part(q,TOP,{sh:1.5});
     if(c>0.3){const v=NP();poly(v,[P(add(J.nb,T([0.075,0.005,0.045]))),P(add(J.nb,T([-0.075,0.005,0.045]))),P(add(J.nb,T([0,-0.15,0.12])))]);sub(v,LAY,q);
       const e=NP(),a=P(add(J.nb,T([0.07,0.0,0.05]))),b=P(add(J.nb,T([0,-0.15,0.12]))),d=P(add(J.nb,T([-0.07,0.0,0.05])));e.moveTo(a[0],a[1]);e.lineTo(b[0],b[1]);e.lineTo(d[0],d[1]);inkL(e,D.ink*0.8);}}]);
-  for(const sd of ['L','R']){const sh=J['sh'+sd],el=J['el'+sd],wr=J['wr'+sd],ha=J['ha'+sd];
-    L.push([(Z(el)+Z(wr))/2+0.06,()=>{const q=NP();cap(q,P(sh),0.057,P(el),0.05);cap(q,P(el),0.05,P(wr),0.043);part(q,TOP);
+  const IN=o.inst?inst(o.inst,J,P,Z,c,s):[],gk=IN.gk;
+  for(const sd of ['L','R']){const sh=J['sh'+sd],el=J['el'+sd],wr=J['wr'+sd],ha=J['ha'+sd],zs=Z(sh),m=(Z(el)+Z(wr))/2-zs;let k=zs+0.06+(m>0?1.2*m:0.35*m);
+    if(gk!==undefined&&zs>-0.08)k=Math.max(k,gk+0.02);
+    L.push([k,()=>{const q=NP();cap(q,P(sh),0.057,P(el),0.05);cap(q,P(el),0.05,P(wr),0.043);part(q,TOP);
       if(!o.pockets){const h=NP();ell(h,P(ha),0.04,0.043);part(h,SKN,{sh:0.5});}
       }]);}
   if(o.prop&&o.prop!=='umb'){const h=o.prop==='phone2'?mix(J.haR,J.haL,0.5):J.haR;L.push([Z(h)+0.09,()=>prop(o.prop,J,P,Z)]);}
-  if(o.inst)L.push(...inst(o.inst,J,P,Z,c,s));
+  L.push(...IN);
   if(o.prop==='umb')L.push([9,()=>umbrella(J,P)]);
   L.sort((a,b)=>a[0]-b[0]);for(const e of L)e[1]();}
 function prop(k,J,P,Z){const h=J.haR;
@@ -226,8 +251,11 @@ function inst(k,J,P,Z,c,s){const F=[0,0,1],Lx=[1,0,0],U=[0,1,0],R=J.haR,L=J.haL,
   const rect=(f,x0,x1,y0,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
   const ring=(f,cx,r,n=14)=>{const q=NP(),pts=[];for(let i=0;i<n;i++){const a=i/n*TAU;pts.push(P(f(cx+cs(a)*r,sn(a)*r)));}poly(q,pts);return q;};
   const zc=p=>Z(p);
-  if(k==='gtr'||k==='egtr'||k==='bass'||k==='hofner'){const lefty=k==='hofner',[pk,fr2]=lefty?[L,R]:[R,L],nk=sub3(fr2,pk);let o=add(add(pk,mul(F,-0.035)),mul(nk,k==='gtr'?-0.04:-0.02));if(lefty)o=add(o,mul(nrm(nk),-0.38));
-    const f=fr(o,nk,F),zz=zc(o)+0.05;out.push([zz,()=>{
+  /* (2026-11-30: a guitar or bass hangs from the body, set from where the hands are on average over the clip, so it stays still while
+     the strumming hand moves over the soundhole and the fretting hand shifts on the neck; it was set from the hands each frame and
+     swung with the strum) */
+  if(k==='gtr'||k==='egtr'||k==='bass'||k==='hofner'){const lefty=k==='hofner',gR=J.gR||R,gL=J.gL||L,[pk,fr2]=lefty?[gL,gR]:[gR,gL],nk=sub3(fr2,pk);let o=add(add(pk,mul(F,-0.035)),mul(nk,k==='gtr'?-0.04:-0.02));if(lefty)o=add(o,mul(nrm(nk),-0.38));
+    const f=fr(o,nk,F),zz=zc(o)+0.05;out.gk=zz;out.push([zz,()=>{
       if(k==='gtr'){shape(f,outl(-0.36,0.222,GTRW),LAY,{sh:1.2});inkF(ring(f,0,0.045));shape(f,rect(f,0.2,0.66,-0.026,0.026),SHO,{sh:0});shape(f,rect(f,0.65,0.82,-0.036,0.036),SHO,{sh:0});}
       else if(k==='hofner'){const sc=2.1;shape(f,outl(0,0.356,VLNW).map(p=>[p[0]*sc-0.36,p[1]*sc]),LAY,{sh:1.2});shape(f,rect(f,0.38,0.95,-0.024,0.024),SHO,{sh:0});}
       else{const kk=k==='bass'?1:0.86,nl=k==='bass'?0.86:0.6;shape(f,ELEC.map(p=>[p[0]*kk,p[1]*kk]),LAY,{sh:1.2});
@@ -469,7 +497,9 @@ const HCELL={A:{},B:{}};let HTRK=null,HHY=null,HHR=null;const HK={clips:{}};
 const VIEWS=[0,PI/4,PI/2,PI*3/4,PI];
 function buildHumans(){const CL=humanClips(),frames=[];let s=0;
   /* frame data first (tracks, head turn and roll), then the cells */
-  const plan=[];for(const k in CL){const c=CL[k];if(c.alias)continue;const n=c.n,J=[];for(let f=0;f<n;f++)J.push(joints(c.f(f/n)));plan.push([k,c,J]);}
+  const plan=[];for(const k in CL){const c=CL[k];if(c.alias)continue;const n=c.n,J=[];for(let f=0;f<n;f++)J.push(joints(c.f(f/n)));
+    if(c.inst){const m=key=>J.reduce((a,j)=>add(a,mul(j[key],1/J.length)),[0,0,0]),gR=m('haR'),gL=m('haL');for(const j of J){j.gR=gR;j.gL=gL;}}/* (where the instrument hangs) */
+    plan.push([k,c,J]);}
   for(const k in CL){const c=CL[k],src=c.alias?plan.find(p=>p[0]===c.alias):plan.find(p=>p[0]===k);if(!src)continue;const n=c.n||src[2].length,Js=src[2];
     HK.clips[k]={s,n,fps:n/(c.dur||CL[src[0]].dur),dur:c.dur||CL[src[0]].dur,src:src[0]};
     for(let f=0;f<n;f++){const J=Js[Math.floor(f/n*Js.length)],hd=c.head?c.head(f/n):null;frames.push({J,hy:hd?hd[1]:J.hy,hr:hd?hd[2]:J.hr});}s+=n;}
@@ -477,17 +507,22 @@ function buildHumans(){const CL=humanClips(),frames=[];let s=0;
   frames.forEach((F,i)=>{TRK_H(F.J).forEach((p,k)=>HTRK.set(p,(i*9+k)*3));HHY[i]=F.hy;HHR[i]=F.hr;});
   /* cells: each clip's own (not the aliases'), each body, each instrument it's played with, five sides */
   for(const [k,c,Js] of plan){const tps=c.tpl.split(''),insts=c.inst||[''];
-    /* the box round every frame from every side (the instrument or umbrella with room to spare) */
-    let x1=0,y1=0,y0=0;for(const J of Js)for(const th of VIEWS){const C=cs(th),S=sn(th);for(const key in J){const p=J[key];if(!Array.isArray(p)||key==='head'||key==='top'||key==='mid')continue;x1=Math.max(x1,Math.abs(p[0]*C-p[2]*S));if(key!=='pel')y1=Math.max(y1,p[1]);y0=Math.min(y0,p[1]);}}
-    const mx=0.2+(c.inst&&c.inst[0]?(/ubass|bass|hofner|gtr/.test(c.inst[0])?0.45:0.28):0)+(c.prop==='bag'?0.12:0),top=c.prop==='umb'?2.3:Math.max(y1+0.14,(c.inst||[''])[0]==='ubass'?1.95:0)+(c.inst&&c.inst[0]?0.12:0);
-    const box=[-(x1+mx),Math.min(-0.04,y0-0.08),2*(x1+mx),top-Math.min(-0.04,y0-0.08)];
+    /* the boxes (2026-11-30: each side its own, and each frame its own when nothing is held, so the atlas holds more frames): round the
+       body's points, with room for the instrument, umbrella or bag */
+    let y1=0,y0=0;for(const J of Js)for(const key in J){const p=J[key];if(!Array.isArray(p)||key==='head'||key==='top'||key==='mid'||key==='pel')continue;y1=Math.max(y1,p[1]);y0=Math.min(y0,p[1]);}
+    const held=!!(c.inst&&c.inst[0])||(!!c.prop&&c.prop!=='umb'),mx=held?0.2+(c.inst&&c.inst[0]?(/ubass|bass|hofner|gtr/.test(c.inst[0])?0.45:0.28):0)+(c.prop==='bag'?0.12:0):0.17;
+    const top=c.prop==='umb'?2.3:Math.max(y1+0.14,(c.inst||[''])[0]==='ubass'?1.95:0)+(c.inst&&c.inst[0]?0.12:0),yb=Math.min(-0.04,y0-0.08);
+    const xr=(J,th)=>{const C=cs(th),S=sn(th);let lo=1e9,hi=-1e9;for(const key in J){const p=J[key];if(!Array.isArray(p)||key==='head'||key==='top'||key==='mid')continue;const x=p[0]*C-p[2]*S;lo=Math.min(lo,x);hi=Math.max(hi,x);}
+      if(c.prop==='umb'){const x=(J.haR[0]*C-J.haR[2]*S)*0.6;lo=Math.min(lo,x-0.42);hi=Math.max(hi,x+0.42);}/* (the canopy, round the shaft's top) */return [lo,hi];};
+    const boxes=VIEWS.map(th=>{let lo=1e9,hi=-1e9;const per=Js.map(J=>{const r=xr(J,th);lo=Math.min(lo,r[0]);hi=Math.max(hi,r[1]);return r;});
+      return per.map(r=>{const [a,b]=held?[lo,hi]:r;return [a-mx,yb,b-a+2*mx,top-yb];});});
     for(const tp of tps)for(const ins of insts){const key=k+(ins?':'+ins:''),cells=new Int32Array(Js.length*5);HCELL[tp][key]={n:Js.length,cells};
-      Js.forEach((J,f)=>VIEWS.forEach((th,v)=>{const C=cs(th),S=sn(th);cells[f*5+v]=cell(box,72,()=>drawBody(J,th,tp,{prop:c.prop,pockets:c.pockets,inst:ins||null}),{nx:J.nb[0]*C-J.nb[2]*S,ny:J.nb[1]});}));}}
+      Js.forEach((J,f)=>VIEWS.forEach((th,v)=>{const C=cs(th),S=sn(th);cells[f*5+v]=cell(boxes[v][f],72,()=>drawBody(J,th,tp,{prop:c.prop,pockets:c.pockets,inst:ins||null}),{nx:J.nb[0]*C-J.nb[2]*S,ny:J.nb[1]});}));}}
   /* the heads, five sides each */
   HK.heads=HEADS.map(H=>{const pr=headPrims(H),box=[-0.21,-0.17,0.42,H.hat==='top'?0.66:H.k==='afro'||H.k==='puff'?0.64:0.6];return VIEWS.map(th=>cell(box,165,()=>drawHead(H,pr,th)));});}
 const HUMANH={man:1.79,suit:1.8,woman:1.67,casual:1.65,dress:1.66,hoodie:1.76,business:1.8,casual2:1.75,punk:1.7,worker:1.78,womanA:1.68,womanB:1.68};
 const FEM=new Set(['woman','casual','dress','womanA','womanB']);
-function humanKit(name){const ks=HUMANH[name]/1.79;return {name,flat:1,human:1,spec:{h:HUMANH[name],flat:1},clips:HK.clips,tn:9,trk:HTRK,hr:0.118*ks,ks,stride:1.42*ks,runStride:3.7*ks,nf:HTRK.length/27,fem:FEM.has(name)};}
+function humanKit(name){const ks=HUMANH[name]/1.79;return {name,flat:1,human:1,spec:{h:HUMANH[name],flat:1},clips:HK.clips,tn:9,trk:HTRK,hr:0.118*ks,ks,stride:GAIT.walk.S/GAIT.walk.d*ks,runStride:GAIT.run.S/GAIT.run.d/0.62*ks,nf:HTRK.length/27,fem:FEM.has(name)};}
 
 // ================================================================ the set: one instanced draw for every figure in town
 /* per instance: where (x, y, z, scale), the lean and build (tilt, width, the head's roll, flags), the body's cell and quad, the head's
@@ -589,14 +624,16 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){const S=FSET,i=b.slot,K=b.h.kit,
   const [q,f,src]=frameOf(K,b.c,b.t);let cells=null,ci=-1,hy=0,hr=0;
   if(K.human){cells=humanCells(fl,src);hy=HHY[q.s+f];hr=HHR[q.s+f];}else cells=K.cells[src]||K.cells.idle||K.cells.still;
   if(!cells)return;let fr=Math.floor(f*cells.n/q.n);if(K.flapN&&b.fa!==undefined)fr=cl(Math.round((b.fa+1)/2*(cells.n-1)),0,cells.n-1);
-  const v=Math.min(4,Math.round(Math.abs(phi)/(PI/4))),mir=phi<0;ci=cells.cells[fr*5+v];const C=CELLS[ci];
+  /* the side drawn, with a little hysteresis (2026-11-30): a figure turning near the line between two sides, or facing almost straight
+     at the camera (where the mirror flips), no longer flickers between them */
+  const av=Math.abs(phi)/(PI/4);let v=Math.min(4,Math.round(av)),mir=phi<0;if(b._v!==undefined&&Math.abs(av-b._v)<0.62)v=b._v;b._v=v;if((v===0||v===4)&&b._m!==undefined)mir=b._m;b._m=mir;ci=cells.cells[fr*5+v];const C=CELLS[ci];
   /* the lean: the body's own up (pitch and roll, YXZ as people.js's), seen from here */
   let tilt=0;if(pitch||roll){const sr=sn(roll),cr=cs(roll),sp=sn(pitch),cpp=cs(pitch),ux=-sr*cy+cr*sp*sy,uy=cr*cpp,uz=sr*sy+cr*sp*cy,dl=Math.hypot(dx,dz)||1;tilt=Math.atan2((ux*dz-uz*dx)/dl,uy);}
   const P=A.iP.array,X=A.iX.array,Bq=A.iBq.array,Bu=A.iB.array,o=i*4;P[o]=x;P[o+1]=y;P[o+2]=z;P[o+3]=s;
   X[o]=tilt;X[o+1]=fl.ws||1;X[o+3]=fl.flags||0;
   if(mir){Bu[o]=C.u0+C.du;Bu[o+2]=-C.du;Bq[o]=-(C.x0+C.w);}else{Bu[o]=C.u0;Bu[o+2]=C.du;Bq[o]=C.x0;}Bu[o+1]=C.v0;Bu[o+3]=C.dv;Bq[o+1]=C.y0;Bq[o+2]=C.w;Bq[o+3]=C.h;
   const Hu=A.iH.array,Hq=A.iHq.array,Ha=A.iHa.array;
-  if(K.human&&fl.head>=0){const ph=phi-hy,vh=Math.min(4,Math.round(Math.abs(ph)/(PI/4))),mh=ph<0,HC=CELLS[HK.heads[fl.head][vh]];
+  if(K.human&&fl.head>=0){const ph=phi-hy,ah=Math.abs(ph)/(PI/4);let vh=Math.min(4,Math.round(ah)),mh=ph<0;if(b._vh!==undefined&&Math.abs(ah-b._vh)<0.62)vh=b._vh;b._vh=vh;if((vh===0||vh===4)&&b._mh!==undefined)mh=b._mh;b._mh=mh;const HC=CELLS[HK.heads[fl.head][vh]];
     if(mh){Hu[o]=HC.u0+HC.du;Hu[o+2]=-HC.du;Hq[o]=-(HC.x0+HC.w)*HS;}else{Hu[o]=HC.u0;Hu[o+2]=HC.du;Hq[o]=HC.x0*HS;}Hu[o+1]=HC.v0;Hu[o+3]=HC.dv;Hq[o+1]=HC.y0*HS;Hq[o+2]=HC.w*HS;Hq[o+3]=HC.h*HS;
     const ax=(mir?-C.nx:C.nx)*(fl.ws||1),ay=C.ny,ct=cs(tilt),st=sn(tilt);Ha[o]=ax*ct+ay*st;Ha[o+1]=-ax*st+ay*ct;Ha[o+2]=tilt+(mir?-hr:hr);Ha[o+3]=0;}
   else{Hq[o+2]=0;Hq[o+3]=0;}

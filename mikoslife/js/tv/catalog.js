@@ -28,14 +28,6 @@
 /* the Montréal games each keep their entry (cover included) in their own c_<id>.js, so their authors never edit this file */
 import { entry as e_silo } from './c_silo.js';
 import { entry as e_habitat } from './c_habitat.js';
-import { entry as e_souterrain } from './c_souterrain.js';
-import { entry as e_traite } from './c_traite.js';
-import { entry as e_verglas } from './c_verglas.js';
-import { entry as e_expo } from './c_expo.js';
-import { entry as e_bells } from './c_bells.js';
-import { entry as e_deadwinter } from './c_deadwinter.js';
-import { entry as e_ruelle } from './c_ruelle.js';
-import { entry as e_bigo } from './c_bigo.js';
 import { coverFx, COVERFX, drawLogo } from './logo.js';
 import { paintCover } from './covers.js';
 const TAU = Math.PI * 2;
@@ -48,14 +40,6 @@ export function catalog(K, group) { const { c, rect, disc, hash } = K;
       cover() { const g = c.createLinearGradient(0, 0, 0, 56); g.addColorStop(0, '#1c1838'); g.addColorStop(.6, '#5a3a6a'); g.addColorStop(1, '#e8806a'); c.fillStyle = g; c.fillRect(0, 0, 96, 56); disc(70, 30, 4, '#ffb070');
         c.fillStyle = '#32323c'; c.beginPath(); c.moveTo(36, 56); c.lineTo(46, 34); c.lineTo(50, 34); c.lineTo(60, 56); c.fill(); for (const [x, w, h, col] of [[0, 20, 34, '#a86a5a'], [20, 18, 24, '#c4a888'], [58, 16, 26, '#8e929c'], [74, 22, 38, '#b8805c']]) { c.fillStyle = col; c.beginPath(); c.moveTo(x, 56); c.lineTo(x, 56 - h); c.lineTo(x + w, 56 - h + 3); c.lineTo(x + w, 56); c.fill(); for (let yy = 56 - h + 6; yy < 52; yy += 7) for (let xx = x + 3; xx < x + w - 3; xx += 6) rect(xx, yy, 2, 3, hash(xx * 7 + yy) < .4 ? '#ffd890' : '#232a3a'); }
         c.fillStyle = '#b07a4a'; c.beginPath(); c.moveTo(45, 50); c.lineTo(51, 47); c.lineTo(52, 43); c.lineTo(47, 44); c.fill(); rect(47, 42, 4, 1.5, '#d8343c'); } },
-    { id: 'caleche', name: 'Calèche', desc: 'Fares through the old town', keys: [['ARROWS', 'drive']], mod: () => import('./g_caleche.js'), make: 'caleche', studio: 'mikomori', look: 'modern',
-      cover() { sky('#0c1030', '#3a3466', 1); poly('#2a2a40', 0, 56, 0, 30, 18, 26, 30, 30, 44, 22, 60, 28, 76, 20, 96, 26, 96, 56); for (let i = 0; i < 12; i++) rect(6 + i * 7.5, 34 + (i % 3) * 4, 2, 3, '#ffd890');
-        poly('#5a5662', 0, 56, 30, 40, 66, 40, 96, 56); lamp(22, 28); lamp(78, 26); poly('#3a2418', 40, 46, 58, 46, 60, 38, 42, 38); rect(44, 34, 12, 4, '#7a2a2a'); disc(44, 47, 4, '#1a1418'); disc(57, 47, 4, '#1a1418'); poly('#e8e0d0', 60, 46, 70, 46, 72, 38, 76, 34, 72, 33, 66, 38, 60, 40); } },
-    { id: 'pigeons', name: 'Pigeon Square', desc: 'Herd the flock home', keys: [['ARROWS', 'run'], ['SPACE', 'bark']], mod: () => import('./g_pigeons.js'), make: 'pigeons', studio: 'pigeon', look: 'modern',
-      cover() { sky('#2a3058', '#8a7a8a'); poly('#7a7480', 0, 56, 0, 34, 96, 34, 96, 56); for (let y = 36; y < 56; y += 5) rect(0, y, 96, .5, 'rgba(0,0,0,.15)');
-        c.strokeStyle = '#e8b664'; c.lineWidth = 1; c.beginPath(); c.ellipse(70, 46, 14, 5, 0, 0, TAU); c.stroke();
-        for (let i = 0; i < 9; i++) { const x = 12 + hash(i * 5) * 70, y = 38 + hash(i * 9) * 14; disc(x, y, 2.6, '#8a8ea0'); disc(x + 2, y - 2, 1.4, '#6a6e80'); rect(x + 3, y - 2, 1, .8, '#e8a83a'); }
-        for (let i = 0; i < 4; i++) { const x = 20 + i * 18, y = 10 + hash(i) * 10; poly('#cfd2dc', x, y, x + 5, y - 3, x + 2, y, x + 5, y + 3); } poly('#c8703a', 14, 50, 26, 50, 28, 44, 16, 44); disc(28, 43, 3, '#c8703a'); rect(26, 39, 5, 2, '#d8343c'); } },
     { id: 'skate', name: 'Quai Skate', desc: 'Lines along the old quay', keys: [['SPACE', 'ollie'], ['ARROWS', 'tricks']], mod: () => import('./g_skate.js'), make: 'skate', studio: 'moonbark', look: 'modern',
       cover() { sky('#0a0c24', '#2a2a5a', 1); disc(76, 12, 5, '#f4f0dc'); poly('#1a2a4a', 0, 40, 96, 40, 96, 56, 0, 56); poly('#4a4658', 0, 44, 96, 40, 96, 56, 0, 56); poly('#6a6474', 30, 44, 60, 41, 60, 38, 30, 41);
         c.strokeStyle = '#c0c4cc'; c.lineWidth = .8; c.beginPath(); c.moveTo(62, 36); c.lineTo(94, 33); c.stroke(); poly('#2a2026', 38, 22, 52, 20, 52, 22, 38, 24); disc(40, 24.5, 1.2, '#e8e0d0'); disc(50, 22.5, 1.2, '#e8e0d0');
@@ -63,10 +47,6 @@ export function catalog(K, group) { const { c, rect, disc, hash } = K;
     { id: 'plow', name: 'Snow Plow', desc: 'Clear every street', keys: [['ARROWS', 'slide'], ['SPACE', 'retry']], mod: () => import('./g_plow.js'), make: 'plow', studio: 'redfawn', look: 'modern',
       cover() { sky('#1a2a4a', '#5a6a8a'); for (let y = 0; y < 5; y++) for (let x = 0; x < 9; x++) { const s = hash(x * 7 + y * 13); rect(4 + x * 10, 6 + y * 10, 9, 9, s < .2 ? '#3a3c4a' : s < .62 ? '#eef2fa' : '#5a5e6c'); }
         poly('#f0a020', 44, 30, 56, 30, 56, 40, 44, 40); poly('#c8c8d0', 42, 40, 58, 40, 59, 43, 41, 43); rect(47, 26, 6, 4, '#2a3a5a'); disc(50, 25, 1.5, '#ff8a2a'); for (let i = 0; i < 20; i++) disc(hash(i * 3) * 96, hash(i * 11) * 56, .6, '#fff'); } },
-    { id: 'lighthouse', name: 'Lighthouse', desc: 'Light the boats home', keys: [['LEFT RIGHT', 'turn'], ['SPACE', 'flare']], mod: () => import('./g_lighthouse.js'), make: 'lighthouse', studio: 'mikomori', look: 'modern',
-      cover() { sky('#05081a', '#162244', 1); poly('#0c1e3c', 0, 30, 96, 30, 96, 56, 0, 56); c.fillStyle = 'rgba(255,230,160,.22)'; c.beginPath(); c.moveTo(18, 18); c.lineTo(96, 8); c.lineTo(96, 34); c.closePath(); c.fill();
-        poly('#d8d0c0', 14, 46, 22, 46, 20, 20, 16, 20); rect(14, 28, 8, 3, '#b83a3a'); rect(15, 37, 7, 3, '#b83a3a'); K.glow(18, 18, 10, .9); disc(18, 18, 2, '#fff2c0'); poly('#1a1a24', 0, 56, 0, 44, 28, 46, 34, 56);
-        poly('#3a3040', 66, 30, 84, 30, 80, 34, 68, 34); rect(73, 24, 1, 6, '#3a3040'); disc(70, 31, .8, '#ffd890'); } },
     { id: 'bagel', name: 'Bagel Oven', desc: 'Bake to the beat', keys: [['ARROWS', 'bake']], mod: () => import('./g_bagel.js'), make: 'bagel', studio: 'truffe', look: 'retro',
       cover() { sky('#1a0e0a', '#3a1c10'); c.fillStyle = '#5a3020'; c.beginPath(); c.arc(48, 56, 40, Math.PI, TAU); c.fill(); c.fillStyle = '#140806'; c.beginPath(); c.arc(48, 56, 26, Math.PI, TAU); c.fill();
         K.glow(48, 50, 30, .8); for (let i = 0; i < 7; i++) disc(30 + i * 6, 52 - (i % 2) * 2, 1.4, '#ff8a2a'); for (const [x, y] of [[22, 20], [48, 12], [74, 20]]) { c.strokeStyle = '#d8a060'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 4.5, 0, TAU); c.stroke(); c.strokeStyle = '#f0d8a0'; c.lineWidth = .8; c.beginPath(); c.arc(x - .5, y - .5, 4.5, 3.6, 5.2); c.stroke(); } } },
@@ -87,7 +67,7 @@ export function catalog(K, group) { const { c, rect, disc, hash } = K;
     { id: 'pong', name: 'Pong', desc: 'First to seven', keys: [['UP DOWN', 'paddle']], mod: () => import('./classics.js'), make: 'pong', studio: 'miko8', look: 'flat2d',
       cover() { rect(0, 0, 96, 56, '#0a0f24'); for (let y = 3; y < 56; y += 7) rect(47.5, y, 1, 4, 'rgba(243,234,216,.15)'); rect(8, 14, 3, 18, '#e8b664'); rect(85, 26, 3, 18, '#8bbcab'); K.glow(58, 24, 9, .6); disc(58, 24, 2, '#fff6e0'); c.globalAlpha = .3; disc(52, 26, 1.5, '#ffd27a'); c.globalAlpha = .15; disc(46, 28, 1.2, '#ffd27a'); c.globalAlpha = 1; } },
   ];
-  for (const e of [e_silo, e_habitat, e_souterrain, e_traite, e_verglas, e_expo, e_bells, e_deadwinter, e_ruelle, e_bigo]) { const x = e(K, { sky, poly, lamp }); if (x) PS.push(x); }
+  for (const e of [e_silo, e_habitat]) { const x = e(K, { sky, poly, lamp }); if (x) PS.push(x); }
   // every cover gets its finish (light, haze, texture, vignette) and its title logo; e.logo(x, y, w) draws the logo alone (for a title screen)
   for (const e of [...PS, ...CL]) { if (e._fx) continue; const f = e.cover; e._fx = true; e.cover = function () { if (!paintCover(c, e.id)) f.call(this); coverFx(c, e.id, COVERFX[e.id] || {}); }; e.logo = (x, y, w, a) => drawLogo(c, e.id, x, y, w, a); }
   return group === 'ps1' ? PS : CL; }

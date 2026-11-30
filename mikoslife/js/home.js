@@ -102,7 +102,7 @@ function build() {
   const g = APT.group, tv = APT.tv, FY = APT.fy; if (!g || !tv) return; buildWallMap();/* the map on the wall above the dining table */
   offM = new THREE.MeshBasicMaterial({ color: 0x07080b });
   stC = document.createElement('canvas'); stC.width = 160; stC.height = 90; stX = stC.getContext('2d'); stT = new THREE.CanvasTexture(stC); stT.colorSpace = THREE.SRGBColorSpace;
-  gameC = document.createElement('canvas'); gameC.width = 768; gameC.height = 432; gameT = new THREE.CanvasTexture(gameC); gameT.colorSpace = THREE.SRGBColorSpace; gameT.generateMipmaps = false; gameT.minFilter = THREE.LinearFilter;/* the console's picture: 384×216, twice over */
+  gameC = document.createElement('canvas'); gameC.width = 768; gameC.height = 432; gameT = new THREE.CanvasTexture(gameC); gameT.colorSpace = THREE.SRGBColorSpace; gameT.generateMipmaps = false; gameT.minFilter = THREE.LinearFilter; gameT.onUpdate = t => { t.userData.up = [t.image.width, t.image.height]; };/* the console's picture: 384×216, twice over */
   const snd = { get ctx() { return AU.ctx; }, get out() { return AU.on ? tvOut() : null; }, get noise() { return AU.noise; } };/* (silent with the sound off) */
   con = createConsole(gameC, snd, { channels: () => CH.map((c, i) => ({ i, name: c.name })).filter(x => !CH[x.i].con), tune: i => tune(i) });/* (its Media tab: the set's other channels) */
   scrM = new THREE.MeshBasicMaterial({ map: stT, toneMapped: false });
@@ -164,7 +164,10 @@ function focusCam(cam, dt) { const tv = APT.tv, FY = APT.fy;
 // static its small canvas
 const pic = full.firstChild;
 function setFull(v, hd = false) { hd = v && hd; if (H.full === v && H.hd === hd) return; H.full = v; H.hd = hd; document.body.classList.toggle('tvfull', v); document.body.classList.toggle('tvhd', hd); full.classList.toggle('on', v); H.hintT = 4; H.fullKey = '';
-  if (!v) { if (H.fullEl) H.fullEl.remove(); H.fullEl = null; if (con) con.resize(2); } blip(v ? (hd ? 1320 : 1100) : 700, 0.05, 0.03); }
+  if (!v) { if (H.fullEl) H.fullEl.remove(); H.fullEl = null; if (con) con.resize(2); H.reup = true; } blip(v ? (hd ? 1320 : 1100) : 700, 0.05, 0.03); }
+/* the set's picture is a texture made once at the size it first went up at (three keeps that storage and writes a smaller canvas into its
+   corner): when the console's canvas comes back from the window's size, its texture is made anew at the TV's own */
+function fitTex(t, el) { const u = t.userData.up; if (u && (u[0] !== el.width || u[1] !== el.height)) { t.dispose(); t.userData.up = null; } }
 function fullFrame(el, aspect, px) { if (el !== H.fullEl) { if (H.fullEl) H.fullEl.remove(); H.fullEl = el; pic.insertBefore(el, pic.firstChild); } el.classList.toggle('px', !!px);
   const W = innerWidth, Hh = innerHeight, w = Math.min(W, Hh * aspect), h = w / aspect, dpr = devicePixelRatio || 1, key = (w | 0) + 'x' + (h | 0) + (el === gameC ? 'c' : '') + (H.hd ? 'hd' + dpr : '');
   if (key !== H.fullKey) { H.fullKey = key; pic.style.width = Math.round(w) + 'px'; pic.style.height = Math.round(h) + 'px'; if (el === gameC) con.resize(H.hd ? Math.max(2, Math.min(14, Math.round(w * dpr) / 384)) : Math.min(6, Math.max(2, w * dpr / 384))); } }
@@ -219,6 +222,11 @@ function use(h) {
   if (h.k === 'map') openWallMap();
   if (h.k === 'dogbed') { const [u, v] = FURN.dog, p = APT.group.localToWorld(new THREE.Vector3(u, APT.fy + 0.12, v)); dog.pos.set(p.x, p.y, p.z); dog.vy = 0; dog.speed = 0; face(u - 1, v + 0.1); H.nap = true; } }/* in, turned round to face the room (the bed's against the map wall now), and down at once */
 
+// ---------------------------------------------------------------- busy: Miko is in the middle of something (an instrument, the TV or the console, the balcony chair,
+// curled up in a bed, in the bath, at the fish, the records, eating): the tools that would break it (the telescope, the camera, the glasses
+// case, the radio, the map, the glasses, home) wait; only the moment's own keys and its way out work. One check, read by every tool's key.
+export function busy() { if (!S.indoor) return false; return !!(S.tvFocus || H.flow || H.tank || PLAY.on || VB.on || H.nap || H.bedNap || (rip && rip.in) || dog.eatT > 0 || wallMapOpen()); }
+S.busy = busy; window.__mikoBusy = busy;
 // ---------------------------------------------------------------- keys (capture phase, before the game's own handlers)
 addEventListener('keydown', e => {
   if (!S.indoor || !document.body.classList.contains('playing') || (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) return;
@@ -289,7 +297,7 @@ export function updateHome(dt) {
   const ov = !c.con ? vids[H.ch] : null, loading = !!ov && (ov.el.readyState < 3 || ov.el.seeking) && (H.waitT = (H.waitT || 0) + dt) < 12;/* static until the picture is really there */
   if (H.staticT > 0 || loading) { H.staticT -= dt; const im = stX.createImageData(160, 90), d = im.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } stX.putImageData(im, 0, 0);
     stX.fillStyle = '#3aff6a'; stX.font = 'bold 14px monospace'; stX.fillText(`CH ${H.ch + 1}`, 118, 18); stT.needsUpdate = true; scrM.map = stT; screen.material = scrM; col = ZONES.map(() => [0.25, 0.25, 0.27]); fEl = stC; }
-  else if (c.con) { if (con.update(dt, S.tvFocus) && !H.full) gameT.needsUpdate = true; scrM.map = gameT; screen.material = scrM; if ((H.frame++ & 7) === 0) col = avg(gameC); fEl = gameC; }/* (full screen: its canvas is the window's, the set in the room keeps its last picture) */
+  else if (c.con) { if ((con.update(dt, S.tvFocus) || H.reup) && !H.full) { H.reup = false; fitTex(gameT, gameC); gameT.needsUpdate = true; } scrM.map = gameT; screen.material = scrM; if ((H.frame++ & 7) === 0) col = avg(gameC); fEl = gameC; }/* (full screen: its canvas is the window's, the set in the room keeps its last picture) */
   else { const o = vids[H.ch]; if (o && o.el.readyState >= 2) { scrM.map = o.tex; screen.material = scrM; if ((H.frame++ & 5) === 0) col = avg(o.el); fEl = o.el; if (o.el.videoWidth) fAsp = o.el.videoWidth / o.el.videoHeight; } }
   if (H.full && fEl) fullFrame(fEl, fAsp, fEl === stC);
   // the picture's sound: from the TV, softer across the flat, silent outside it

@@ -73,6 +73,7 @@ setInterval(() => { if (S.scope) sc.querySelector('.zoom').textContent = `× ${(
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
   if (!document.body.classList.contains('playing') || S.cine || window.__mikoFly || S.menuOpen) return;
+  if ((e.code === 'KeyO' || e.code === 'KeyL') && S.busy && S.busy()) return;/* (busy at home, home.js: the key is the moment's, e.g. a piano key) */
   if (e.code === 'KeyO') { toggleCamera(); e.stopImmediatePropagation(); return; }
   if (e.code === 'KeyL') { if (!toggleScope() && !has('telescope')) { const m = document.getElementById('mode'); if (m) { m.textContent = '5 places'; m.style.opacity = 1; setTimeout(() => m.style.opacity = 0, 2200); } } e.stopImmediatePropagation(); return; }
   if (I.cam && e.code === 'KeyT') { if (!e.repeat) snap(); e.preventDefault(); e.stopImmediatePropagation(); return; }/* (T takes the photo: SPACE and clicks stay free, and the métro's T waits until the camera is down) */

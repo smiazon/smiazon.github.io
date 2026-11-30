@@ -1412,7 +1412,7 @@ ev('artalley', 2.6, 761.9, 29, 170, K0 => {
   for (const [s, v] of [[-1, -20.0], [-1, -14.6], [-1, 0.5], [-1, 6.0], [-1, 10.8], [1, -18.5], [1, -9.0], [1, -1.0], [1, 7.5], [1, 11.5]]) { const u = uWall(s, v) - s * (SG.OFF + 1.5 + rnd() * 0.6); K.person(u, v, (s > 0 ? PI / 2 : -PI / 2) + (rnd() - 0.5) * 0.5, rnd() < 0.15 ? 'clap' : 'stand'); }
   K.flush();
   return { bulbs, tentB, artSign, painter, fairy }; },
-  (st, dt, t, d) => { PF.cand = d < 90 ? pickArt() : null; artPr.style.opacity = PF.cand && !PF.on ? 0.92 : 0; if (PF.on && PF.capT !== undefined) { PF.capT += dt; if (PF.capT > 0.9) artCap.style.opacity = 1; }
+  (st, dt, t, d) => { PF.cand = d < 90 ? pickArt() : null; artPr.style.opacity = PF.cand && !PF.on ? 0.92 : 0; if (PF.on && PF.phase === 'hold' && PF.capT !== undefined) { PF.capT += dt; if (PF.capT > 0.9) artCap.style.opacity = 1; }/* (only while held: on the way out it stays down) */
     if (d < 170) { for (const b of st.bulbs) glowP.push(b[0], b[1], b[2], 0.3, 1, 0.78, 0.45, 0.72 + 0.28 * Math.sin(t * 1.3 + b[3])); for (const b of st.tentB) glowP.push(b[0], b[1], b[2], 0.18, 1, 0.85, 0.6, 0.85); if (d < 110) for (const b of st.fairy) glowP.push(b[0], b[1], b[2], 0.13, b[3], b[4], b[5], 0.6 + 0.4 * Math.sin(t * 2.1 + b[6])); }
     const ph = t % 11, on = !(ph > 9.2 && ph < 10.1 && Math.sin(t * 37) > -0.2); st.artSign.me.material.opacity = on ? 1 : 0.12; if (st.artSign.L) st.artSign.L.i = on ? 2.5 : 0.3;/* the ART sign stutters now and then */
     const f = st.painter; idlePose(f, t); f.R.sh.rotation.set(-1.25 + 0.14 * Math.sin(t * 2.3), 0, -0.12 + 0.1 * Math.sin(t * 1.7)); f.R.el.rotation.x = -0.55 + 0.2 * Math.sin(t * 2.3 + 1); f.L.sh.rotation.set(-0.55, 0, 0.3); f.L.el.rotation.x = -1.1; f.head.rotation.x = 0.08 + 0.04 * Math.sin(t * 0.4); });
@@ -1444,7 +1444,9 @@ function focusArt(a) { PF.on = true; PF.a = a; PF.phase = 'out'; PF.capT = undef
   const [, ti, ar, yr] = REAL[a.k] || [0, '', '', '']; artCap.innerHTML = `<div style="font-size:min(5vw,38px);font-weight:600;letter-spacing:-.01em">${ti}</div><div style="font-weight:600;letter-spacing:.18em;font-size:12px;color:#ffc96b;margin-top:8px">${ar.toUpperCase()} · ${yr}</div>`;
   artPr.style.opacity = 0; muffle(true); setRadioDuck(0.3); }
 function unfocusArt() { if (!PF.on || PF.phase === 'leave') return; PF.phase = 'leave'; artCap.style.opacity = 0; }
-function finishUnfocus() { PF.on = false; PF.a = null; PF.capT = undefined; S.camOut = null; S.camSnap = true; dog.sitReq = false; camera.near = 0.05; camera.updateProjectionMatrix(); muffle(false); setRadioDuck(1); DIP.to = 0; DIP.k = 2.8; }
+function finishUnfocus() { PF.on = false; PF.a = null; PF.capT = undefined; artCap.style.opacity = 0; S.camOut = null; S.camSnap = true; dog.sitReq = false; camera.near = 0.05; camera.updateProjectionMatrix(); muffle(false); setRadioDuck(1); DIP.to = 0; DIP.k = 2.8; }
+/* never stuck: home, flying, a ride, or anything else taking the camera ends the look, label and all (the alley's own tick stops once she's away) */
+setInterval(() => { if (PF.on && (S.indoor || S.fly || dog.ride || S.camOut !== paintCam)) { finishUnfocus(); DIP.v = 0; compMat.uniforms.fade.value = 0; } else if (!PF.on && artCap.style.opacity !== '0') artCap.style.opacity = 0; }, 200);
 addEventListener('keydown', e => {
   if (!document.body.classList.contains('playing') || S.indoor) return;
   if (PF.on) { if (e.code === 'KeyX' || e.code === 'Escape' || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) { unfocusArt(); if (e.code === 'KeyX' || e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); } } return; }

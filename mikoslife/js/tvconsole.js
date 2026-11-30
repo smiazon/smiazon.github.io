@@ -13,6 +13,7 @@
 import { catalog } from './tv/catalog.js';
 import { STUDIOS, studioName, drawIntro } from './tv/studios.js';
 import { createSynth } from './tv/sfx.js';
+import { paintCover } from './tv/covers.js';
 export function createConsole(canvas, audio, host = {}) {
   const LW = 384, LH = 216, c = canvas.getContext('2d'); let SC = 2;
   const R = (a, b) => a + Math.random() * (b - a), RI = n => (Math.random() * n) | 0;
@@ -303,7 +304,7 @@ export function createConsole(canvas, audio, host = {}) {
 
   // ---------------------------------------------------------------- the catalogue: the 3D games (js/tv: their code loads the first time one is opened, the Mini among
   // them), the three above, the classics. host: what the console can reach outside itself (home.js: the TV's channels; the harness: no town)
-  run.studio = 'moonbark'; alley.studio = 'miko8'; quay.studio = 'mikomori'; for (const e of [run, alley, quay]) e.look = 'flat2d';
+  run.studio = 'moonbark'; alley.studio = 'miko8'; quay.studio = 'mikomori'; for (const e of [run, alley, quay]) { e.look = 'flat2d'; const f = e.cover; e.cover = function () { if (!paintCover(c, e.id)) f.call(this); }; }/* (their painted covers: tv/covers.js) */
   const synth = createSynth(audio, cfg); REC = synth; synth.preload(['shared/ui_move', 'shared/ui_ok', 'shared/ui_back', 'shared/best', 'vibes', 'shared/wood', 'shared/kalimba_b4', 'shared/cajon', 'shared/glock_g6', 'shared/gold', 'shared/punch', 'shared/bark', 'shared/flex', 'shared/plop', 'shared/reel', 'shared/snap', 'shared/chime_e5']);
   const KIT = { c, LW, LH, R, RI, clamp, lerp, hash, rect, disc, txt, serif, caps, glow, SFX, tone, hiss, spark, burst, drawParts, float, H, hx, hy, blink, miko, bone, heart, off, hud, banner, hs, cfg,
     GOLD, CREAM, MUTED, FAINT, INK, sfx: synth, get t() { return t; }, get shake() { return shake; }, set shake(v) { shake = v; }, end: () => end(), get dt() { return lastDt; }, get hd() { return SC > 2.6; }, get SC() { return SC; } };
@@ -381,8 +382,14 @@ export function createConsole(canvas, audio, host = {}) {
     ga(96, 70, 300, tA, .85 * k); ga(340, 220, 240, tB, .9 * k); const v = c.createLinearGradient(0, 0, 0, LH); v.addColorStop(0, 'rgba(4,5,12,.55)'); v.addColorStop(.3, 'rgba(4,5,12,0)'); v.addColorStop(.75, 'rgba(4,5,12,.1)'); v.addColorStop(1, 'rgba(4,5,12,.6)'); c.fillStyle = v; c.fillRect(0, 0, LW, LH); }
   function easeTint(e, dt) { const T = tintOf(e), k = Math.min(1, dt * 5 || 1); for (let i = 0; i < 3; i++) { tA[i] += (T[0][i] - tA[i]) * k; tB[i] += (T[1][i] - tB[i]) * k; } }
 
-  // ---- Miko's avatar: a round portrait (fawn face, drooping ears, the red tuque), r units across from x, y
-  function avatar(x, y, r) { c.save(); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.clip(); const g = c.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, '#2a3a6e'); g.addColorStop(1, '#141c3a'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+  // ---- Miko's avatar: the owner's photo of her (assets/home, private: only where the file is, the town's media list says so), cropped to
+  // her face and made once into a small round-ready square; without it, the drawn portrait (fawn face, drooping ears, the red tuque)
+  let AVC = null;
+  try { const md = window.__mikoMedia, src = 'assets/home/miko_avatar.jpg'; if (md && md.has(src)) { const im = new Image(); im.onload = () => { const o = document.createElement('canvas'); o.width = o.height = 256; const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    const s = Math.min(im.naturalWidth, im.naturalHeight) * 0.4, cx = im.naturalWidth * 0.49, cy = im.naturalHeight * 0.4725; g.drawImage(im, cx - s / 2, cy - s / 2, s, s, 0, 0, 256, 256); AVC = o; redraw = true; }; im.src = src; } } catch (e) { /* the drawn one */ }
+  function avatar(x, y, r) { if (AVC) { c.save(); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(AVC, x - r, y - r, r * 2, r * 2); c.restore();
+      c.save(); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.strokeStyle = 'rgba(243,234,216,.55)'; c.lineWidth = .5; c.stroke(); c.restore(); return; }
+    c.save(); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.clip(); const g = c.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, '#2a3a6e'); g.addColorStop(1, '#141c3a'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
     const s = r / 10; c.translate(x, y + s * 1.5); c.scale(s, s); c.fillStyle = '#1c274c'; c.beginPath(); c.ellipse(0, 11, 9, 4, 0, 0, 6.2832); c.fill(); c.fillStyle = '#2fc4b2'; c.fillRect(-5, 6.5, 10, 1.6);
     c.fillStyle = '#7a3a1c'; for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * 6.2, 0, 2.4, 5, sx * -.25, 0, 6.2832); c.fill(); } c.fillStyle = '#c8703a'; c.beginPath(); c.ellipse(0, -.5, 5.6, 6, 0, 0, 6.2832); c.fill();
     c.fillStyle = '#f0d4b4'; c.beginPath(); c.ellipse(0, 2.6, 3.2, 2.6, 0, 0, 6.2832); c.fill(); c.fillStyle = '#16100c'; c.beginPath(); c.ellipse(0, 1.4, 1.3, .9, 0, 0, 6.2832); c.fill(); c.beginPath(); c.arc(-2.2, -1.4, .75, 0, 6.2832); c.arc(2.2, -1.4, .75, 0, 6.2832); c.fill();

@@ -5,13 +5,13 @@
 //  ends it: the joint goes, she gets down, the camera comes back. Nothing is saved: a Continue finds her on the chair, as anywhere.
 //  The smoke is the town's own soft points (actors.js softFx: no new draw), the sounds the game's noise, filtered, into the sfx bus.
 // ============================================================================
-import { S, THREE, camera, damp } from './core.js';
+import { S, THREE, camera, damp, renderer, APTU } from './core.js';
 import { APT } from './world.js';
 import { dog, D, fx, softFx } from './actors.js';
 import { AU, recPlay } from './audio.js';
 import { FURN } from './homefurn.js';
 
-export const VB = { on: false, t: 0, ph: 'idle', pt: 0, glow: 0, wisp: 0, puffs: 0 };
+export const VB = { on: false, t: 0, ph: 'idle', pt: 0, glow: 0, wisp: 0, puffs: 0, shot: 0, st: 0, fade: 0 };
 export const VB_PROMPT = { k: 'puff', label: 'X puff' };
 const P = [];/* the smoke: { x y z vx vy vz s0 s1 a life t } */
 const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _o = new THREE.Vector3(), _look = new THREE.Vector3(), _w = new THREE.Vector3();
@@ -41,15 +41,39 @@ function exhale(d) { const c = out(); if (!c) return; const t = c.currentTime; h
 const L2W = (u, y, v, o) => APT.group.localToWorld(o.set(u, APT.fy + y, v));
 export function startVibe() { const V = FURN.vibe; if (!V || !APT.group || !joint()) return;
   VB.on = true; VB.t = 0; VB.ph = 'sit'; VB.pt = 0; VB.glow = 0.6; VB.wisp = 0; VB.puffs = 0; from = dog.pos.clone();
-  _look.copy(camera0()); S.camOverride = vibeCam; lighter(); }
+  VB.shot = 0; VB.st = 0; VB.fade = 0; _look.copy(camera0()); S.camOverride = vibeCam; lighter(); }
 function camera0() { camera.getWorldDirection(_w); return _w.multiplyScalar(4).add(camera.position); }
-export function stopVibe() { if (!VB.on) return; VB.on = false; VB.ph = 'idle'; if (J) J.visible = false; dog.sitReq = false; if (S.camOverride === vibeCam) S.camOverride = null; S.camSnap = true; }
+export function stopVibe() { if (!VB.on) return; VB.on = false; VB.ph = 'idle'; if (J) J.visible = false; dog.sitReq = false; if (S.camOverride === vibeCam) S.camOverride = null; S.camSnap = true; veil(0, true); if (hole0) hole(false); }
 function puff() { if (VB.ph !== 'rest') return; VB.ph = 'in'; VB.pt = 0; VB.puffs++; inhale(1.3); }
 
-// the camera: behind her by the door, high, looking down past her shoulder and over the rail to the street
-function vibeCam(cam, dt) { const t = performance.now() / 1000, k = 1 - Math.exp(-dt * 2.2);
-  L2W(2.4 + Math.sin(t * 0.21) * 0.035, 1.42 + Math.sin(t * 0.17) * 0.02, 8.73, _p); L2W(1.2, -3.6, 15, _q);/* (down over the rail to the lit shop fronts across King, her head and the ember in the corner) */
-  cam.position.lerp(_p, k); _look.lerp(_q, k); cam.lookAt(_look); cam.fov = damp(cam.fov, 58, 3, dt); cam.updateProjectionMatrix(); }
+// the camera: a slow film of the balcony while she sits. The first shot is the old one (behind her by the door, looking down past her shoulder
+// and over the rail to King), eased in from wherever the camera was; then it cycles, each shot ~10 s of slow eased dolly, a short dip through
+// black between them: out over the rail at the skyline (low by the glass, along the rail, wide from the bedroom window, Miko in the corner of
+// the frame or not, the camera always on the balcony), and outside, a drone hanging in the air over King looking straight back at the balcony
+// and her on it, drifting. Shots: [seconds, fov, (e, t, pos, look) in the flat's frame (u, y over the floor, v), e eased 0..1 over the shot].
+const SH = [
+  [11, 58, (e, t, p, q) => { p.set(2.42 - e * 0.12 + Math.sin(t * 0.21) * 0.035, 1.42 + Math.sin(t * 0.17) * 0.02, 8.73); q.set(1.2, -3.6, 15); }],/* over her shoulder, down to the shop fronts */
+  [10, 46, (e, t, p, q) => { p.set(3.08, 1.0 + e * 0.1, 9.25 + e * 0.35); q.set(-540, 38 - e * 6, 120 + e * 60); }],/* from the door end, low, past her to the towers downtown */
+  [10, 42, (e, t, p, q) => { p.set(2.0 + (e - 0.5) * 1.6, 3.0 + e * 0.4 + Math.sin(t * 0.5) * 0.05, 15.5 - e * 0.8); q.set(1.6, 0.8, 9.6); }, 1],/* drone: over King, looking straight back at her */
+  [10, 50, (e, t, p, q) => { p.set(0.5 + e * 0.4, 1.38, 9.7); q.set(600, 60 - e * 10, 470 - e * 60); }],/* over the planters, the other way: Farine Five Roses over the roofs */
+  [11, 40, (e, t, p, q) => { p.set(-1.2 + e * 5.6, 1.6 + Math.sin(t * 0.4) * 0.08, 19 - e * 1.5); q.set(1.6, 0.9, 9.6); }, 1],/* drone: drifting across the façade, the lit windows */
+  [10, 56, (e, t, p, q) => { p.set(0.7 + e * 0.3, 1.35, 8.72); q.set(30, 3 - e * 2, 16 + e * 6); }],/* wide from the bedroom window: the table, Miko, the city */
+  [11, 44, (e, t, p, q) => { p.set(4.4 - e * 2.2, -0.6 + e * 2.6, 13.2 + e * 0.8); q.set(1.6, 0.6 + e * 0.4, 9.6); }, 1],/* drone: rising past the slab */
+];
+const FADE = 0.55;
+function veil(a, now) { const c = renderer.domElement; c.style.transition = now ? '' : `opacity ${FADE}s ease`; c.style.opacity = a ? '0' : ''; }/* (the picture dips through black, the HUD over it stays) */
+/* outside, the town's own façade comes back round the balcony: the flat cuts a box out of it so it never blocks the view from inside
+   (world.js aptCut); a drone shot keeps the cut to the balcony's recess alone, so the building reads whole, its windows lit */
+let hole0 = null; const _hc = new THREE.Vector3();
+function hole(out) { if (!hole0) hole0 = [APTU.aptC.value.clone(), APTU.aptH.value.clone()]; if (out) { L2W(1.76, 1.3, 9.55, _hc); APTU.aptC.value.copy(_hc); APTU.aptH.value.set(1.66, 1.42, 1.05); } else { APTU.aptC.value.copy(hole0[0]); APTU.aptH.value.copy(hole0[1]); } }
+function vibeCam(cam, dt) { const t = performance.now() / 1000, sh = SH[VB.shot % SH.length]; VB.st += dt; hole(!!sh[3]); const k0 = VB.st / sh[0], e = Math.min(1, k0) ** 2 * (3 - 2 * Math.min(1, k0));
+  sh[2](e, t, _p, _q); L2W(_p.x, _p.y, _p.z, _p); L2W(_q.x, _q.y, _q.z, _q);
+  if (VB.shot === 0) { const k = 1 - Math.exp(-dt * 2.2); cam.position.lerp(_p, k); _look.lerp(_q, k); }/* (the first: eased in from the walk) */
+  else { cam.position.copy(_p); _look.copy(_q); }
+  cam.lookAt(_look); cam.fov = VB.shot === 0 ? damp(cam.fov, sh[1], 3, dt) : sh[1]; cam.updateProjectionMatrix();
+  if (VB.st > sh[0] - FADE && !VB.fade) { VB.fade = 1; veil(1); }
+  if (VB.st > sh[0]) { VB.shot = VB.shot + 1 < SH.length ? VB.shot + 1 : 1; VB.st = 0; VB.fade = 0; veil(0); } }
+export const vibeShot = i => { VB.shot = i; VB.st = 0; };/* (tests) */
 
 // ---------------------------------------------------------------- keys (home.js calls this first while VB.on; true: the key was ours)
 export function vibeKey(e) { const c = e.code; if (e.ctrlKey || e.metaKey || e.altKey) return false;

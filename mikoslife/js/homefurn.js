@@ -238,10 +238,16 @@ export function furnish() {
     for (let k = 0; k <= 10; k++) add(parts, BX, su - 0.1, sy + 0.04, sv - 0.23 + k * 0.046, 0.004, 0.08, 0.004, BLK); add(parts, BX, su - 0.1, sy + 0.08, sv, 0.005, 0.005, 0.46, BLK);
     for (let k = 0; k < 6; k++) add(parts, BX, 10.465, sy - 0.12 + k * 0.06, sv, 0.004, 0.004, 0.46, BLK); for (let k = 0; k <= 6; k++) add(parts, BX, 10.465, sy + 0.03, sv - 0.23 + k * 0.077, 0.004, 0.36, 0.004, BLK);/* the grid it hangs on */
     plush('bunny', su, sv - 0.12, sy + 0.006, -PI / 2 + 0.3, 0.95); pothos(su, sy + 0.006, sv + 0.12, 0.055, 0.085, TERRA, [[-PI / 2, 0.08, 0.05, 0.4], [-PI / 2 + 0.5, 0.06, 0.05, 0.28], [-PI / 2 - 0.4, 0.08, 0.04, 0.5], [0, 0.08, 0.03, 0.2]], 7, 0.055); }
-  // --- Miko's pink bed, between the keyboard and the drums: the round bed, the pink blanket heaped round its rim, his bone beside it (X: curl up in it)
-  {const [u, v] = [9.98, 7.92], ru = 0.26, rv = 0.28; add(BC, CY, u, 0.025, v, ru * 1.28, 0.05, rv * 1.28, 0xd8668e); add(BC, DONUT, u, 0.09, v, ru, rv, 0.24, 0xf27aa8, 0, PI / 2); add(BC, CY, u, 0.07, v, ru * 0.95, 0.05, rv * 0.95, 0xfab0ca);
-    for (const [du, dv, y, sx, sy, sz, c, r] of [[0.16, -0.12, 0.14, 0.2, 0.07, 0.15, 0xe8a6ba, 0.4], [-0.12, 0.2, 0.13, 0.17, 0.06, 0.2, 0xf0b8c8, -0.3], [0.22, 0.16, 0.12, 0.15, 0.06, 0.2, 0xe8a6ba, 1.1], [-0.2, -0.17, 0.11, 0.2, 0.05, 0.13, 0xf0b8c8, 0.7], [0.33, -0.05, 0.05, 0.1, 0.06, 0.2, 0xe8a6ba, 0.2], [0.05, 0.3, 0.06, 0.18, 0.05, 0.1, 0xf0b8c8, 2.0]])
-      add(KN, SP, u + du, y, v + dv, sx, sy, sz, c, r, 0.2 * Math.sin(r * 3), 0.25 * Math.cos(r * 2));/* the blanket's folds */
+  // --- Miko's pink bed, between the keyboard and the drums: an oval bolster bed on the floor, a fat round padded rim all the way round, a soft
+  // cushion sunk inside it, piping where the rim meets the base, a knit blanket rolled up on the back of the rim, his bone beside it (X: curl up in it)
+  // (it was a thin ring with the cushion poking out through it and a heap of flat blobs piled over the lot: Miko lay on the blobs)
+  {const [u, v] = [9.98, 7.92], ru = 0.26, rv = 0.28, BOL = new THREE.TorusGeometry(1, 0.34, 16, 48), PK = 0xf08cb0, PK2 = 0xe27aa0, PK3 = 0xfbc4d6;
+    add(BC, CY, u, 0.022, v, ru + 0.075, 0.044, rv + 0.075, PK2);/* the base, on the floor */
+    add(BC, BOL, u, 0.105, v, ru, rv, 0.25, PK, 0, PI / 2);/* the bolster: tube ~0.088 round, its top at 0.19 */
+    add(parts, TO_(), u, 0.03, v, ru + 0.075, rv + 0.075, 0.12, 0xc85a86, 0, PI / 2);/* the piping round the bottom */
+    add(BC, SP, u, 0.058, v, ru - 0.072, 0.05, rv - 0.074, PK3);/* the cushion, puffed, a little below the rim's top */
+    for (const [du, dv, sx, sz] of [[0.04, 0.03, 0.1, 0.1], [-0.05, -0.04, 0.09, 0.11], [0.03, -0.06, 0.08, 0.08]]) add(BC, SP, u + du, 0.07, v + dv, sx, 0.035, sz, 0xf8bcd0);/* its soft lumps */
+    for (const [du, dv, y, sx, sz, a] of [[ru - 0.01, 0.04, 0.2, 0.055, 0.19, 0.1], [ru - 0.04, -0.13, 0.185, 0.05, 0.07, 0.9]]) add(KN, SP, u + du, y, v + dv, sx, 0.05, sz, 0xf6d6e2, a);/* a knit blanket rolled up on the back of the rim, its end tucked in */
     rod(parts, 9.55, 0.03, 7.55, 9.67, 0.03, 7.6, 0.012, 0xf4efe4); for (const [bu, bv] of [[9.55, 7.55], [9.67, 7.6]]) for (const e of [-1, 1]) add(parts, SP, bu + e * 0.012, 0.032, bv - e * 0.02, 0.016, 0.016, 0.016, 0xf4efe4);
     FURN.dog = [u, v, ru * 1.15, rv * 1.15]; col(u, v, 0.3, 0.32, 0.1); }
   // --- the drum kit in the window corner, right of the map, facing into the corner (the drummer's back to the room), after the owner's
@@ -439,18 +445,29 @@ export function furnish() {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 1.24), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3 })); m.position.set(4.655, FY + 1.4, 2.297); g.add(m); }
 
   // ================= BALCONY: u 0.14–3.37 (its solid end wall → the living room's door), v 8.57–10.1 (the bedroom window → the glass rail)
-  // The red kettle BBQ against the far end, a little folding table and two folding chairs (a candle, an ashtray and a little plant on it),
-  // three veggie pots along the rail facing in, festoon lights under the ceiling, LED balls wrapped round the rail and sagging off it
+  // The red gas grill against the far end, a little folding table and two folding chairs (a candle, an ashtray and a little plant on it),
+  // rail planters hung on the outside of the glass rail, festoon lights under the ceiling, LED balls wrapped round the rail and sagging off it
   {const T = 0xa8784a, T2 = 0x8e623a;
-    // the BBQ: a red kettle on three black legs, the lid's handle and vent, an ash pan, two wheels
-    {const u = 0.47, v = 9.25, RD = 0xc41e1a, K = 0x1a1a1c, cy = 0.74;
-      add(parts, HEMI, u, cy, v, 0.29, 0.26, 0.29, RD, 0, PI); add(parts, HEMI, u, cy + 0.012, v, 0.293, 0.24, 0.293, RD); add(parts, CY, u, cy + 0.006, v, 0.298, 0.016, 0.298, CHR);
-      add(parts, BX, u, cy + 0.29, v, 0.035, 0.025, 0.17, K); for (const e of [-1, 1]) add(parts, BX, u, cy + 0.26, v + e * 0.07, 0.015, 0.05, 0.015, CHR); add(parts, CY, u + 0.1, cy + 0.215, v, 0.035, 0.012, 0.035, CHR, 0, 0, 0.5);
-      add(parts, BX, u + 0.31, cy - 0.04, v, 0.1, 0.025, 0.03, K); for (const e of [-1, 1]) add(parts, BX, u, cy - 0.05, v + e * 0.31, 0.03, 0.025, 0.08, K);
-      for (let k = 0; k < 3; k++) { const b = k * TAU / 3 + 0.3; rod(parts, u + Math.sin(b) * 0.17, cy - 0.2, v + Math.cos(b) * 0.17, u + Math.sin(b) * 0.3, 0.04, v + Math.cos(b) * 0.3, 0.013, K);
-        if (k) add(parts, CY, u + Math.sin(b) * 0.3, 0.05, v + Math.cos(b) * 0.3, 0.05, 0.03, 0.05, K, b, 0, PI / 2); else add(parts, SP, u + Math.sin(b) * 0.3, 0.015, v + Math.cos(b) * 0.3, 0.02, 0.015, 0.02, K); }
-      add(parts, CY, u, 0.3, v, 0.12, 0.05, 0.12, CHR); add(parts, TO_(), u, 0.25, v, 0.24, 0.24, 0.24, CHR, 0, PI / 2);
-      col(u, v, 0.31, 0.31, 1.05); }
+    // the BBQ: a red three-burner gas grill, its front to the balcony (+u): a red rounded lid with a silver handle across it and a round
+    // thermometer on top, a brushed steel control panel (three round knobs and the igniter), grey fold-out side shelves with little hooks at
+    // their ends, a red cabinet between brushed steel corner posts, on a square red base with four casters. No name on it.
+    {const u = 0.5, v = 9.25, RD = 0xc8141c, RD2 = 0x8e0c12, ST = 0xc2c6cb, ST2 = 0x8c9096, GR = 0xa4a7ad, K = 0x161618, HALF = new THREE.CylinderGeometry(1, 1, 1, 30, 1, false, -PI / 2, PI);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) { add(parts, CY, u + a * 0.19, 0.03, v + b * 0.21, 0.03, 0.022, 0.03, K, 0, 0, PI / 2); add(parts, BX, u + a * 0.19, 0.062, v + b * 0.21, 0.028, 0.03, 0.03, ST2); }/* the casters */
+      add(pcl, rbox(0.5, 0.07, 0.54, 0.02), u, 0.11, v, 1, 1, 1, RD);/* the square base */
+      add(pcl, BX, u, 0.45, v, 0.3, 0.62, 0.3, RD); add(pcl, BX, u + 0.152, 0.45, v, 0.006, 0.56, 0.22, RD2);/* the cabinet, its door's seam */
+      for (const a of [-1, 1]) for (const b of [-1, 1]) add(parts, rbox(0.075, 0.64, 0.1, 0.035), u + a * 0.15, 0.46, v + b * 0.165, 1, 1, 1, ST);/* brushed steel corner posts */
+      add(parts, BX, u, 0.82, v, 0.44, 0.15, 0.64, GR);/* the firebox */
+      add(parts, rbox(0.04, 0.15, 0.66, 0.015), u + 0.235, 0.825, v, 1, 1, 1, ST, 0, 0, 0.2);/* the control panel, sloped back a little */
+      for (const dv of [-0.19, 0, 0.19]) { add(parts, CY, u + 0.255, 0.825, v + dv, 0.042, 0.008, 0.042, ST2, 0, 0, PI / 2 + 0.2); add(parts, CY, u + 0.27, 0.828, v + dv, 0.03, 0.03, 0.03, CHR, 0, 0, PI / 2 + 0.2); add(parts, BX, u + 0.287, 0.83, v + dv, 0.004, 0.032, 0.007, K, 0, 0, 0.2); }/* the knobs */
+      add(parts, CY, u + 0.262, 0.815, v + 0.285, 0.013, 0.02, 0.013, K, 0, 0, PI / 2 + 0.2);/* the igniter */
+      add(pcl, HALF, u, 0.895, v, 0.24, 0.6, 0.17, RD, 0, -PI / 2); for (const e of [-1, 1]) add(parts, HALF, u, 0.895, v + e * 0.303, 0.246, 0.014, 0.176, GR, 0, -PI / 2);/* the lid, its grey ends */
+      add(pcl, BX, u + 0.24, 0.9, v, 0.012, 0.018, 0.6, RD2);/* its lip */
+      rod(parts, u + 0.3, 0.985, v - 0.235, u + 0.3, 0.985, v + 0.235, 0.012, CHR); for (const e of [-1, 1]) rod(parts, u + 0.19, 0.99, v + e * 0.215, u + 0.3, 0.985, v + e * 0.215, 0.009, CHR);/* the handle */
+      add(parts, CY, u + 0.07, 1.058, v, 0.036, 0.012, 0.036, CHR, 0, 0, -0.32); add(parts, CY, u + 0.072, 1.063, v, 0.027, 0.006, 0.027, 0xe8e6de, 0, 0, -0.32); add(parts, BX, u + 0.074, 1.068, v + 0.006, 0.003, 0.002, 0.018, K, 0, 0.5);/* the thermometer */
+      for (const e of [-1, 1]) { const sv = v + e * 0.47; add(parts, rbox(0.4, 0.034, 0.3, 0.012), u + 0.02, 0.86, sv, 1, 1, 1, 0xa2a6ac); add(parts, BX, u + 0.02, 0.835, sv - e * 0.13, 0.36, 0.02, 0.02, ST2);/* the shelves */
+        rod(parts, u - 0.12, 0.83, sv + e * 0.16, u + 0.16, 0.83, sv + e * 0.16, 0.006, CHR);/* the hook bar at the end */
+        for (const k of [-1, 0, 1]) { const hu = u + 0.02 + k * 0.09; add(parts, TO_(), hu, 0.79, sv + e * 0.17, 0.022, 0.024, 0.06, CHR, PI / 2); add(parts, CY, hu, 0.816, sv + e * 0.165, 0.003, 0.03, 0.003, CHR); } }/* the hooks */
+      col(u, v, 0.26, 0.64, 1.07); }
     // the folding table: slatted teak top on crossed legs; a candle in a glass, an ashtray with a stub in it, a little succulent
     {const u = 1.6, v = 9.05, Y = 0.72;
       for (let k = 0; k < 6; k++) add(woodL, BX, u, Y, v - 0.25 + k * 0.1, 0.6, 0.022, 0.085, T); for (const e of [-1, 1]) add(woodL, BX, u + e * 0.27, Y - 0.03, v, 0.03, 0.035, 0.56, T2);
@@ -469,16 +486,35 @@ export function furnish() {
       if (seat) { col(cu, cv, 0.22, 0.22, 0.46, -0.02, a); const [bu, bv] = at(cu, cv, a, 0, -0.19); col(bu, bv, 0.21, 0.035, 0.92, 0.46, a); } else col(cu, cv, 0.22, 0.22, 1.05, -0.02, a); };
     fold(1.05, 9.05, PI / 2); fold(2.15, 9.05, -PI / 2, true);/* (the one by the door is a seat: X at the table sits Miko on it, homevibe.js) */
     FURN.vibe = { seat: [2.15, 9.05], y: 0.46, table: [1.6, 9.05] };
-    // the veggie pots along the rail, facing in: tomatoes on stakes, cherry tomatoes in a wire cage, peppers
-    const VG = [0x3e6e2a, 0x4a7e32, 0x557f2e, 0x2f5e22];
-    for (const [u, kind] of [[1.0, 0], [1.6, 1], [2.2, 2]]) { const v = 9.88, r = 0.16, h = 0.3, top = kind === 2 ? 0.75 : 0.95;
-      add(parts, POT, u, h / 2, v, r, h, r, kind === 1 ? 0x2a2a2e : TERRA); add(parts, CY, u, h - 0.004, v, r * 1.06, 0.03, r * 1.06, kind === 1 ? 0x2a2a2e : TERRA); add(parts, CY, u, h - 0.014, v, r * 0.93, 0.012, r * 0.93, 0x3a2a1e);
-      if (kind === 1) { for (const y of [0.45, 0.7, 0.92]) add(parts, TO_(), u, y, v, 0.14, 0.14, 0.03, 0x9aa0a6, 0, PI / 2); for (let k = 0; k < 3; k++) { const b = k * TAU / 3; rod(parts, u + Math.sin(b) * 0.14, 0.2, v + Math.cos(b) * 0.14, u + Math.sin(b) * 0.14, 0.93, v + Math.cos(b) * 0.14, 0.004, 0x9aa0a6); } }
-      else for (const [du, dv] of kind ? [[0, 0]] : [[-0.06, 0.04], [0.06, 0.04], [0, -0.06]]) rod(parts, u + du, 0.2, v + dv, u + du * 1.2, top + 0.05, v + dv * 1.2, 0.006, 0xc8a868);/* bamboo stakes */
-      for (let k = 0; k < 34; k++) { const t = k / 34, a = k * 2.4, rr = 0.03 + 0.11 * Math.sin(t * PI) + 0.03 * rn(); leaf(u + Math.sin(a) * rr, h + 0.04 + t * (top - h - 0.04), v + Math.cos(a) * rr, 0.055 + 0.02 * rn(), a, 0.4 + rn() * 0.6, VG[k % 4], Math.sin(k) * 0.4); }
-      for (let k = 0; k < (kind === 1 ? 14 : 7); k++) { const a = k * 2.1 + 0.4, rr = 0.07 + 0.06 * rn(), y = h + 0.12 + rn() * (top - h - 0.2), fu = u + Math.sin(a) * rr, fv = v - Math.abs(Math.cos(a)) * rr;/* (the fruit on the side you see) */
-        if (kind === 2) add(parts, SP, fu, y, fv, 0.026, 0.05, 0.026, [0xd02a1a, 0xf0c020, 0x3a8a2a][k % 3], a, 0.2); else { const s = kind ? 0.016 : 0.032; add(parts, SP, fu, y, fv, s, s * 0.9, s, [0xd8301c, 0xe8401e, 0xe8822a, 0x6aa040][k % 4]); add(parts, CY, fu, y + s * 0.9, fv, 0.004, 0.01, 0.004, 0x3a6a2a); } }
-      col(u, v, r, r, 1.05); }
+    // the rail planters, hung on the OUTSIDE of the glass rail on black hooks over its top rail (the owner's reference photo): two long troughs
+    // and a round hanging pot, black, tomato vines spilling out over their fronts with the fruit on them, chives, basil and pink begonias in
+    // the middle trough. (Their own seeded randoms: the flat's rn() sequence is stepped past them, so nothing after them changes.)
+    {let sq = 4321; const rq = () => (sq = (sq * 16807) % 2147483647) / 2147483647, PB = 0x1c1f22, SOIL = 0x2e2018, STEM = 0x46682a, HK = 0x141416, TOM = [0xd8301c, 0xe2401e, 0xc8261a, 0xe8822a, 0xd8301c, 0x9ab846];
+      const VG = [0x3e6e2a, 0x4a7e32, 0x557f2e, 0x2f5e22, 0x5a8a36], RV = 10.165, TOP = 1.0;
+      const hook = u => { rod(parts, u, TOP - 0.05, RV - 0.008, u, 1.1, RV - 0.008, 0.0045, HK); rod(parts, u, 1.1, RV - 0.008, u, 1.1, 10.088, 0.0045, HK); rod(parts, u, 1.1, 10.088, u, 1.045, 10.088, 0.0045, HK); };/* up the outside of the glass, over the top rail, a little way down the inside */
+      const fruit = (u, y, v, n) => { for (let k = 0; k < n; k++) { const a = k * 2.3 + rq(), r = 0.014 + 0.006 * rq(), fu = u + Math.cos(a) * 0.02, fv = v + Math.sin(a) * 0.02, fy = y - 0.02 - k * 0.012;
+        rod(parts, u, y, v, fu, fy + r, fv, 0.0025, STEM); add(pcl, SP, fu, fy, fv, r, r * 0.92, r, TOM[(k + (u * 97 | 0)) % TOM.length]); add(parts, CY, fu, fy + r * 0.95, fv, 0.006, 0.004, 0.006, 0x3a6a2a); } };
+      const vine = (u, v, len, side) => { let pu = u, py = TOP + 0.03, pv = v; const du = side * (0.04 + 0.06 * rq()), n = 7 + (len * 10 | 0);/* out over the lip and down the front, swaying */
+        for (let k = 1; k <= n; k++) { const t = k / n, nu = u + du * t + Math.sin(t * 5 + u * 9) * 0.02, ny = TOP + 0.05 - len * Math.pow(t, 1.3) + 0.04 * Math.sin(t * 3), nv = v + 0.06 + 0.07 * Math.sin(Math.min(1, t * 2.2) * PI / 2) + 0.02 * t;
+          rod(parts, pu, py, pv, nu, ny, nv, 0.0038, STEM); pu = nu; py = ny; pv = nv;
+          if (k % 2 === 0 || rq() < 0.4) leaf(nu + (rq() - 0.5) * 0.03, ny, nv + 0.01, 0.045 + 0.02 * rq(), rq() * TAU, 0.6 + rq() * 0.7, VG[k % 5], (rq() - 0.5) * 0.8);
+          if (k > 2 && k % 4 === 1 && rq() < 0.7) fruit(nu, ny, nv + 0.012, 2 + (rq() * 2 | 0)); } };
+      const bush = (u0, u1, v, n) => { for (let k = 0; k < n; k++) { const u = u0 + (u1 - u0) * rq(), y = TOP + 0.02 + 0.2 * rq() * rq() + 0.04, vv = v + (rq() - 0.5) * 0.1; leaf(u, y, vv, 0.05 + 0.025 * rq(), rq() * TAU, 0.3 + rq() * 0.6, VG[k % 5], (rq() - 0.5) * 0.6); if (k % 6 === 0) rod(parts, u, TOP, vv, u + (rq() - 0.5) * 0.04, y, vv, 0.0035, STEM); } };
+      const trough = (u0, u1, kind) => { const cu = (u0 + u1) / 2, L = u1 - u0, D = 0.17, H = 0.16, cv = RV + D / 2;
+        add(pcl, rbox(L, H, D, 0.02), cu, TOP - H / 2, cv, 1, 1, 1, PB); add(pcl, BX, cu, TOP - 0.004, cv + 0.004, L + 0.02, 0.014, D + 0.028, PB); add(parts, BX, cu, TOP - 0.09, cv + D / 2 + 0.002, L - 0.07, 0.07, 0.004, 0x2a2e33);/* the trough, its lip, the front's panel */
+        add(parts, BX, cu, TOP - 0.008, cv, L - 0.03, 0.01, D - 0.03, SOIL); for (const f of [-0.3, 0.3]) hook(cu + f * L);
+        if (kind === 'tom') { bush(u0 + 0.03, u1 - 0.03, cv, (L * 70) | 0); for (let k = 0; k < Math.round(L / 0.11); k++) vine(u0 + 0.05 + k * 0.11, cv, 0.25 + 0.3 * rq(), rq() < 0.5 ? -1 : 1); for (const e of [-1, 1]) vine(e < 0 ? u0 + 0.02 : u1 - 0.02, cv - 0.03, 0.3, e); }
+        else {/* chives at one end, basil in the middle, begonias at the other */
+          for (let k = 0; k < 46; k++) { const u = u0 + 0.04 + 0.14 * rq(), vv = cv + (rq() - 0.5) * 0.11, h = 0.14 + 0.12 * rq(), lu = (rq() - 0.5) * 0.08, lv = 0.03 + (rq() - 0.2) * 0.06; rod(parts, u, TOP, vv, u + lu, TOP + h, vv + lv, 0.0026, k % 3 ? 0x4e8a34 : 0x5e9a3c); }
+          for (let k = 0; k < 7; k++) { const u = u0 + 0.06 + 0.1 * rq(), vv = cv + (rq() - 0.5) * 0.08, h = 0.2 + 0.06 * rq(); rod(parts, u, TOP, vv, u, TOP + h, vv, 0.0022, 0x6a8a3a); add(pcl, SP, u, TOP + h + 0.008, vv, 0.011, 0.011, 0.011, 0xb07ac8); }/* chive flowers */
+          for (let k = 0; k < 26; k++) { const u = u0 + 0.22 + 0.14 * rq(), vv = cv + (rq() - 0.5) * 0.1, y = TOP + 0.03 + 0.12 * rq(); leaf(u, y, vv, 0.035 + 0.015 * rq(), rq() * TAU, 0.2 + rq() * 0.5, k % 2 ? 0x5aa83a : 0x4e9a32, 0); }/* basil */
+          for (let k = 0; k < 22; k++) { const u = u1 - 0.04 - 0.16 * rq(), vv = cv + (rq() - 0.5) * 0.11, y = TOP + 0.03 + 0.08 * rq(); leaf(u, y, vv, 0.045 + 0.015 * rq(), rq() * TAU, 0.2 + rq() * 0.5, k % 2 ? 0x2f5e22 : 0x3e6e2a, 0); }
+          for (let k = 0; k < 15; k++) { const u = u1 - 0.04 - 0.16 * rq(), vv = cv + (rq() - 0.5) * 0.11, y = TOP + 0.1 + 0.06 * rq(); for (let f = 0; f < 4; f++) add(pcl, SP, u + Math.cos(f * 1.6) * 0.011, y + (f & 1) * 0.006, vv + Math.sin(f * 1.6) * 0.011, 0.011, 0.007, 0.011, f === 3 ? 0xf0f0e8 : [0xe85a8a, 0xf06a98, 0xd84a78][k % 3]); }/* begonias */
+          vine(u1 - 0.06, cv, 0.18, 1); } };
+      const pot = (u) => { const r = 0.125, h = 0.21, cv = RV + r + 0.004; add(pcl, POT, u, TOP - h / 2, cv, r, h, r, PB); add(pcl, CY, u, TOP - 0.006, cv, r * 1.07, 0.02, r * 1.07, PB); add(parts, CY, u, TOP - 0.012, cv, r * 0.95, 0.01, r * 0.95, SOIL);
+        for (const f of [-1, 1]) hook(u + f * 0.055); bush(u - 0.08, u + 0.08, cv, 30); for (let k = 0; k < 5; k++) vine(u - 0.08 + k * 0.04, cv + 0.02, 0.3 + 0.25 * rq(), k < 2 ? -1 : 1); };
+      trough(0.34, 0.92, 'tom'); pot(1.17); trough(1.44, 2.02, 'herb'); trough(2.2, 2.74, 'tom');
+      for (let k = 0; k < 362; k++) rn(); }
     // festoon lights under the ceiling: three swags across the balcony, warm bulbs hanging off the wire
     for (const [v0, v1] of [[8.75, 8.8], [9.35, 9.4], [9.95, 9.9]]) { let pp = null; const u0 = 0.2, u1 = 3.3, n = 14;
       for (let k = 0; k <= n; k++) { const t = k / n, p = [u0 + (u1 - u0) * t, 2.68 - 0.56 * t * (1 - t), v0 + (v1 - v0) * t]; if (pp) rod(parts, pp[0], pp[1], pp[2], p[0], p[1], p[2], 0.003, 0x1a1a1a); pp = p;

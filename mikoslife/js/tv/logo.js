@@ -206,12 +206,12 @@ const ST = {
       setText(x, 'BAGEL OVEN', W / 2, H * .62, '%px Rye, "Abril Fatface", Georgia, serif', H * .34, { ls: .06, max: W * .76 }); setText(x, 'MAPLE  WOOD  FIRED', W / 2, H * .8, '600 %px "Josefin Sans", sans-serif', H * .09, { ls: .3 }); });
     const ink = L.tint(st, '#7a1e1a'); L.wear(ink, .22, 'noise', L.r / 2); L.wear(ink, .12, 'grain'); L.put(ink, { op: 'multiply', a: .95 }); },
   // Métro: the backlit box sign: white type on blue light, the arrow glowing, a steel frame
-  metro(L) { const { W, H, g } = L; g.fillStyle = '#2a2c32'; rr(g, .3, .3, W - .6, H - .6, .8); g.fill(); const P = L.mask(x => { rr(x, 1.1, 1.1, W - 2.2, H - 2.2, .4); x.fill(); });
-    L.glow(P, '#2a7aff', 1.2, 1, .45); L.put(L.paint(P, x => { x.fillStyle = rg(x, W / 2, H / 2, 0, W * .6, ['#3a8aff', '#1a4ac8']); x.fillRect(0, 0, W, H); }));
+  metro(L) { const { W, H, g } = L; g.fillStyle = '#121318'; rr(g, .3, .3, W - .6, H - .6, .8); g.fill(); const P = L.mask(x => { rr(x, 1.1, 1.1, W - 2.2, H - 2.2, .4); x.fill(); });/* the station sign at 3 a.m.: its blue gone dark, grimed, a red glow on it */
+    L.glow(P, '#c81e1e', 1.2, 1, .3); L.put(L.paint(P, x => { x.fillStyle = rg(x, W * .3, H * .3, 0, W * .7, ['#1c2c58', '#0a1026']); x.fillRect(0, 0, W, H); })); L.put(L.wear(L.texIn(P, 'grain', .5, 'source-over', 1), .25), { op: 'multiply', a: .6 });
     const ar = L.mask(x => { const cx = H * .5, cy = H * .5, R = H * .28; x.beginPath(); x.arc(cx, cy, R, 0, TAU); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(cx, cy, R * .78, 0, TAU); x.fill(); x.globalCompositeOperation = 'source-over';
       x.beginPath(); x.moveTo(cx - R * .55, cy + R * .3); x.lineTo(cx, cy - R * .5); x.lineTo(cx + R * .55, cy + R * .3); x.lineTo(cx + R * .25, cy + R * .3); x.lineTo(cx, cy - R * .05); x.lineTo(cx - R * .25, cy + R * .3); x.fill(); });
-    const t = L.text('MÉTRO', W * .63, H * .72, '900 %px Inter, "Helvetica Neue", Arial, sans-serif', H * .56, { ls: .06, max: W * .54 }); for (const m of [ar, t]) { L.glow(m, '#cfe4ff', .5, 1, .6); L.put(L.tint(m, '#ffffff')); }
-    L.put(L.paint(P, x => { x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(0, 0, W, H * .45); })); },
+    const t = L.text('MÉTRO', W * .63, H * .72, '900 %px Inter, "Helvetica Neue", Arial, sans-serif', H * .56, { ls: .06, max: W * .54 }); for (const m of [ar, t]) { L.glow(m, '#ff3a2a', .6, 1, .35); L.put(L.wear(L.tint(m, '#d8d4cc'), .18)); }
+    L.put(L.paint(P, x => { x.fillStyle = 'rgba(255,255,255,.05)'; x.fillRect(0, 0, W, H * .45); })); },
   // Poutine Tower: fat glossy cheese-curd letters, extruded, with gravy running off the top
   poutine(L) { const { W, H, g } = L; const t = L.text('POUTINE', W * .5, H * .64, '%px Shrikhand, Bungee, "Fredoka", sans-serif', H * .52, { max: W * .92 });
     L.depth(t, 6, .1, .22, '#5a2a0a', '#a8601a'); shadowOf(L, t, .4, 1.6, .6, .5);
@@ -304,9 +304,9 @@ export const COVERFX = {
   plow: { lights: [[50, 25, 18, 'rgba(255,138,42,.6)']], haze: [.4, 'rgba(220,230,250,.18)'], tex: 'noise', texA: .22 },
   lighthouse: { lights: [[18, 18, 26, 'rgba(255,230,160,.6)']], rays: [18, 18, 'rgba(255,230,160,.18)'], haze: [.5, 'rgba(20,40,80,.3)'] },
   bagel: { lights: [[48, 50, 34, 'rgba(255,130,40,.55)']], rays: [48, 52, 'rgba(255,140,60,.12)'], tex: 'kraft', texA: .18 },
-  metro: { lights: [[38, 48, 12, 'rgba(255,242,192,.5)'], [58, 48, 12, 'rgba(255,242,192,.5)']], haze: [.7, 'rgba(10,10,20,.4)'] },
+  metro: { lights: [[50, 36, 14, 'rgba(210,220,255,.3)'], [14, 22, 12, 'rgba(255,40,30,.4)']], haze: [.7, 'rgba(4,4,8,.5)'], tex: 'noise', texA: .28, vig: .75 },
   poutine: { lights: [[48, 30, 36, 'rgba(255,190,120,.35)']], sheen: 1, tex: 'paper', texA: .18 },
-  silo: { lx: 64, lw: 42, lights: [[19, 11, 22, 'rgba(255,60,40,.45)'], [16, 22, 8, 'rgba(255,246,230,.4)']], haze: [.65, 'rgba(120,20,20,.25)'], tex: 'noise', texA: .25, vig: .7 },
+  silo: { lx: 38, lw: 42, lights: [[54, 30, 26, 'rgba(255,240,210,.3)'], [18, 42, 16, 'rgba(90,255,120,.3)'], [81, 11, 10, 'rgba(255,60,40,.35)']], haze: [.7, 'rgba(30,30,20,.3)'], tex: 'noise', texA: .3, vig: .75 },
   habitat: { lights: [[70, 14, 40, 'rgba(255,210,160,.3)']], sheen: 1, tex: 'concrete', texA: .2 },
   souterrain: { lights: [[48, 40, 30, 'rgba(255,210,140,.35)']], haze: [.7, 'rgba(20,20,40,.35)'] },
   traite: { lights: [[60, 20, 30, 'rgba(255,200,130,.35)']], tex: 'wood', texA: .14, sheen: 1 },

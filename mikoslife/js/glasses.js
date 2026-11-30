@@ -299,7 +299,7 @@ $('.x').addEventListener('click', e => { e.stopPropagation(); toggleSpecs(false)
 const uiBlocked = () => { const c = document.body.classList; return !G.open && (!c.contains('playing') || c.contains('menuon') || c.contains('pausemenu')); };
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-  if (e.code === 'KeyI' && !window.__mikoFly && !uiBlocked()) { toggleSpecs(); e.stopImmediatePropagation(); return; }
+  if (e.code === 'KeyI' && !window.__mikoFly && !uiBlocked() && !(S.busy && S.busy())) { toggleSpecs(); e.stopImmediatePropagation(); return; }
   if (e.code === 'KeyQ' && G.open) { toggleSpecs(false); return; }
   if (!G.open) return;
   const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); }, dg = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);

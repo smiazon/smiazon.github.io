@@ -364,7 +364,7 @@ const motes=[];for(let i=0;i<320;i++)motes.push({ox:R(-40,40),oy:R(0.3,6),oz:R(-
 await brk('sky');
 // ---------------------------------------------------------------- input
 try{S.fpv=localStorage.getItem('miko.fpv')==='1';}catch(_){}
-const keys={};let started=false,camYaw=0.6,camPitch=0.28,camDist=2.8,lastMouse=0,dragging=false;
+const keys={};let started=false,camYaw=0.6,camPitch=0.28,camDist=2.8,camDistIn=1.45,lastMouse=0,dragging=false;
 const fly={pos:new V3(),yaw:0,pitch:-0.3,speed:40};
 const ui={custom:false,map:false,metro:false,dev:false};
 const anyUI=()=>ui.custom||ui.map||ui.metro||menuOpen();
@@ -375,16 +375,17 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(e.code==='Tab'||e.code==='Space')e.preventDefault();
   if(e.code==='Escape'){if(ui.custom||ui.map||ui.metro)closeAll();else if(!S.cine)toggleMenu(true);}/* ESC: close what's open, or the menu */
   /* (Miko's look is Miko's: the appearance editor is gone, at the owner's wish) */
-  if(e.code==='KeyM'){toggleMap();}
+  const busy=!!(S.busy&&S.busy());/* at home in the middle of something (home.js busy): the tools that would break it wait */
+  if(e.code==='KeyM'&&!busy){toggleMap();}
   if(started&&!ui.map&&!anyUI()&&!radioOpen()&&!specsOpen()&&!S.tvFocus&&!S.scope&&!S.camPOV&&!menuOpen()){if(e.code==='Equal'||e.code==='NumpadAdd')zoomCam(1/1.25);else if(e.code==='Minus'||e.code==='NumpadSubtract')zoomCam(1.25);}/* - and =: the camera back and in */
   if(ui.map&&!radioOpen()&&(e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();navCursorSet();}
   if(ui.map&&!radioOpen()&&/^Arrow/.test(e.code))e.preventDefault();
   if(ui.map&&!radioOpen()){if(e.code==='Equal'||e.code==='NumpadAdd')mzMid(1.6);else if(e.code==='Minus'||e.code==='NumpadSubtract')mzMid(1/1.6);else if(e.code==='Digit0'||e.code==='Numpad0')mzMiko(Math.max(MZ.z,2.5));}
 
-  if(e.code==='KeyB'){if(ui.map)toggleSoundMap();else if(started&&!ui.custom&&!(S.indoor&&introDoor(1)))dipTo(toggleApartment);}/* (not out of the flat while the opening holds the door) *//* B: home (through the same dip to black) (or the sound map while the map is open) */
+  if(e.code==='KeyB'){if(ui.map)toggleSoundMap();else if(started&&!ui.custom&&!busy&&!(S.indoor&&introDoor(1)))dipTo(toggleApartment);}/* (not out of the flat while the opening holds the door) *//* B: home (through the same dip to black) (or the sound map while the map is open) */
   if(e.code==='Backquote'||e.code==='F2'){toggleDev();}
   if(e.code==='KeyV'){if(S.canFly&&!S.indoor){if(S.mikoFly&&!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))showMode('No landing here');/* (over the river, or out past the edge of town) */else{S.mikoFly=!S.mikoFly;A.dog.vy=S.mikoFly?3:0;showMode(S.mikoFly?'Flying':'Walking');}}else if(S.dev)toggleFly();}/* (V is nothing until flying is hers) */
-  if(anyUI())return;
+  if(anyUI()||busy&&/^Key[PUXEFT]$/.test(e.code))return;
   if(e.code==='KeyP'){const nm=e.shiftKey?flipGlasses():wear(nextGlasses(1));showMode(nm||'');}
   if(e.code==='KeyR'&&S.dev){const i=WXS.indexOf(WX.force);WX.force=i+1<WXS.length?WXS[i+1]:null;showMode(WX.force?WXN[WX.force]:'Weather on its own');}/* (dev only: the weather is the sky's own) */
   if(e.code==='KeyG'&&!S.fly){S.grain=!S.grain;compMat.uniforms.grain.value=S.grain?1:0;showMode(S.grain?'Grain on':'Grain off');try{localStorage.setItem('miko.grain',S.grain?'1':'0');}catch(_){}}
@@ -412,8 +413,9 @@ let zIn=0;
 function setFpv(v){S.fpv=v;camInit=false;showMode(v?"Miko's eyes":'Behind Miko');try{localStorage.setItem('miko.fpv',v?'1':'0');}catch(_){}}
 function zoomCam(f){if(S.fly){fly.speed=clamp(fly.speed/f,5,400);return;}
   if(S.fpv&&!S.indoor){if(f>1.0001){setFpv(false);camDist=1.4;zIn=0;}return;}
-  if(f<1&&camDist<=1.12&&!S.indoor){zIn-=Math.log(f);if(zIn>0.9){zIn=0;setFpv(true);}return;}zIn=0;
-  camDist=clamp(camDist*f,1.1,S.indoor?5:24);}
+  if(S.indoor){camDistIn=clamp(camDistIn*f,0.8,3.2);return;}/* (the flat keeps its own, close: a dog's-eye view of the rooms) */
+  if(f<1&&camDist<=1.12){zIn-=Math.log(f);if(zIn>0.9){zIn=0;setFpv(true);}return;}zIn=0;
+  camDist=clamp(camDist*f,1.1,24);}
 addEventListener('wheel',e=>{if(e.ctrlKey&&document.body.classList.contains('playing'))e.preventDefault();/* (a trackpad pinch: the camera, never the page) */
   if(ui.map||ui.custom||radioOpen()||specsOpen()||S.scope||S.camPOV||menuOpen())return;const dy=e.deltaY*(e.deltaMode===1?40:1)*(e.ctrlKey?8:1);zoomCam(Math.exp(clamp(dy,-300,300)*0.001));},{passive:false});
 function lockPointer(){try{const r=canvas.requestPointerLock?.();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
@@ -752,10 +754,11 @@ function updateCamera(dt,t){
     FOC.a=damp(FOC.a,fp?1:0,fp?2.2:3,dt);if(fp)FOC.p=fp;
     if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;const ang=Math.atan2(q.x-A.dog.pos.x,q.z-A.dog.pos.z)+PI+0.55;camYaw+=angDiff(camYaw,ang)*Math.min(1,dt*2.5*FOC.a);}}
   {const m=compMat.uniforms.mode.value;CAMH.dg=damp(CAMH.dg||0,m>34.5&&m<35.5?1:0,2,dt);}/* no glasses, a dog's eyes: the camera a little lower, nearer her own height */
-  const tgt=_a.set(A.dog.pos.x,A.dog.pos.y+0.42-A.dog.sit*0.05-rv*0.2-CAMH.dg*0.1,A.dog.pos.z);
+  const IN=S.indoor&&started;/* in the flat: low and close, a dog's-eye framing (her height, the rooms round her), never in the furniture (camRoom) */
+  const tgt=_a.set(A.dog.pos.x,A.dog.pos.y+(IN?0.36:0.42)-A.dog.sit*0.05-rv*(IN?0.12:0.2)-CAMH.dg*0.1,A.dog.pos.z);
   if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;tgt.lerp(_f2.set((q.x+A.dog.pos.x)/2,q.y+1.35*(FOC.p.h||1),(q.z+A.dog.pos.z)/2),0.7*FOC.a);}
   {const w=clamp((A.dog.speed-4)/5,0,1);CAMH.sk=damp(CAMH.sk||0,w,w>(CAMH.sk||0)?1.5:0.3,dt);}/* (the run's pull-back eases in, and lets go slowly: a bump that stops her dead no longer zooms the camera in) */
-  const dist=lerp(lerp(ui.custom?1.25:started?camDist*(1+CAMH.sk*0.35):3.4,2.1,rv),3.6,FOC.a*0.8);const pitch=lerp(ui.custom?0.12:camPitch-CAMH.dg*0.06,0.26,rv);
+  const dist=lerp(lerp(ui.custom?1.25:started?(IN?camDistIn:camDist*(1+CAMH.sk*0.35)):3.4,IN?1.4:2.1,rv),3.6,FOC.a*0.8);const pitch=lerp(ui.custom?0.12:IN?Math.max(0.02,camPitch-0.1):camPitch-CAMH.dg*0.06,IN?0.18:0.26,rv);
   const dir=_b.set(Math.sin(camYaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(camYaw)*Math.cos(pitch));
   if(S.camSnap){S.camSnap=false;camInit=false;}/* (a cut back from a close look: no glide through walls) */
   if(!camInit){camTgt.copy(tgt);}
@@ -765,7 +768,7 @@ function updateCamera(dt,t){
   let room=camRoom(camTgt,dir,dist);
   /* boxed in (a wall close behind her, a narrow passage like the Marché Bonsecours's): rather than press in tight against the wall, the
      camera rises over Miko, to the first steeper angle with room enough, and settles back down once the way behind her opens */
-  {const want=Math.min(dist,2.4);let lift=CAMH.want||0;if(!started||room>=want-0.05)lift=CAMH.want=0;else if((CAMH.n=(CAMH.n||0)+1)%3===0){/* (its own counter: it used to count on CAMH.k, the radio framing's weight, and swing the camera) */lift=0;let best=room;/* (the search, up to 8 rays, every third frame; the damped lift glides between) */for(let k=1;k<=8;k++){const p2=pitch+k*0.16;if(p2>1.42)break;_dl.set(Math.sin(camYaw)*Math.cos(p2),Math.sin(p2),Math.cos(camYaw)*Math.cos(p2));const r2=camRoom(camTgt,_dl,dist);if(r2>best+0.2){best=r2;lift=p2-pitch;if(r2>=want)break;}}CAMH.want=lift;}
+  {const want=Math.min(dist,IN?0.6:2.4);/* (indoors it rather comes in close than climbs over her) */let lift=CAMH.want||0;if(!started||room>=want-0.05)lift=CAMH.want=0;else if((CAMH.n=(CAMH.n||0)+1)%3===0){/* (its own counter: it used to count on CAMH.k, the radio framing's weight, and swing the camera) */lift=0;let best=room;/* (the search, up to 8 rays, every third frame; the damped lift glides between) */for(let k=1;k<=8;k++){const p2=pitch+k*0.16;if(p2>1.42)break;_dl.set(Math.sin(camYaw)*Math.cos(p2),Math.sin(p2),Math.cos(camYaw)*Math.cos(p2));const r2=camRoom(camTgt,_dl,dist);if(r2>best+0.2){best=r2;lift=p2-pitch;if(r2>=want)break;}}CAMH.want=lift;}
     CAMH.lift=damp(CAMH.lift,lift,lift>CAMH.lift?3.2:1.1,dt);if(CAMH.lift>0.01){const p2=pitch+CAMH.lift;dir.set(Math.sin(camYaw)*Math.cos(p2),Math.sin(p2),Math.cos(camYaw)*Math.cos(p2));room=camRoom(camTgt,dir,dist);}}
   /* and it holds its distance: it moves in at once when something comes between, but only eases back out once there has been room for
      a good while (the tightest it's needed over the last second and a half), so a gap opening for a moment never yanks it out */

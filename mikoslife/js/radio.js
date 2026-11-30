@@ -186,7 +186,7 @@ $('.vol').addEventListener('input', e => setVol(+e.target.value));
 el.addEventListener('wheel', e => { e.preventDefault(); setVol(R.vol - Math.sign(e.deltaY) * 0.06); }, { passive: false });
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-  if (e.code === 'KeyQ' && !window.__mikoFly && !uiBlocked()) { toggleRadio(); return; }
+  if (e.code === 'KeyQ' && !window.__mikoFly && !uiBlocked() && !(window.__mikoBusy && window.__mikoBusy())) { toggleRadio(); return; }/* (busy at home: home.js) */
   if (!R.open) return;
   if (e.code === 'Escape') { toggleRadio(false); e.stopImmediatePropagation(); }
   else if (/^Digit[0-3]$/.test(e.code)) tune(+e.code.slice(5));

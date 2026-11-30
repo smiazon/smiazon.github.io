@@ -299,3 +299,71 @@
 607 modern #3a3e44 #6a645a blk - dp=desk
 608 modern #2a2c30 #6a645a blk - dp=gallery
 609 modern #2a2c30 #6a645a blk - dp=gallery
+# 2026-11-30: the 67 photos past the old cap of 300 (x: the photo shows no front: a truck, a van, a helmet, cars, a building site, graffiti, too dark)
+185 stone #2a2a2a #d8d0bc blk - ex=planters dp=tables
+186 modern #2a2420 - blk - ex=lanterns
+187 modern #2a2420 - blk - mu=2 dp=desk
+188 x
+189 modern #3a2a20 #4a3a30 blk flat:#1a1a1a ex=planters dp=bar
+190 modern #3a2a20 #5a4a3a blk flat:#1a1a1a ex=planters
+193 stone #1a1a1a #d8d0c0 blk - dp=desk
+195 stone #1a1a1a #d8d0c0 blk - mu=2
+196 stone #6a7a78 #d8d0c0 #c8c0b0 -
+197 stone #2a2a2a #c8c0b0 blk -
+198 arcade #2a2a2a #7a5a4a blk - dp=desk
+251 modern #4a4e54 - blk - dp=lobby ex=planters
+252 x
+253 modern #3a3a3a - blk -
+293 x
+294 modern #1a1a1a #b89a80 blk - dp=cafe
+295 modern #2a2a2a #c8c0b0 blk -
+296 x
+297 x
+298 stone #7a7a76 #c0b4a0 #6a6a6a - dp=desk
+299 stone #8a8a86 #c0b4a0 #b8b8b4 - mu=2
+300 stone #4a4a48 #c8c4bc blk - ex=menu dp=tables
+304 modern #1a1a1a #7a4a3a blk - dp=racks
+305 modern #1a1a1a #7a4a3a blk flat:#b01e2a dp=cafe
+306 shop #1a1a1a #7a4a3a blk flat:#b01e2a ex=planters dp=cafe
+310 modern #1a1a1a - blk - dp=gallery
+311 stone #1a1a1a #b8b0a0 blk - dp=bar
+312 stone #2a2a2a #e8e4dc blk classic:#c8202a
+340 stone #2a4a3a #d8d0c0 #3a6a4a - ex=planters
+341 stone #2a5a3a #d8d0c0 #4a7a3a flat:#1e4a5a ex=lanterns
+358 arcade #1e2420 #a8a49a #1e2420 - ex=menu dp=tables
+359 arcade #1e2420 #a8a49a #1e2420 - mu=2 ex=planters
+360 arcade #1a1a1a #a8a49a blk - ex=planters dp=tables
+361 arcade #1a1a1a #b0aca4 blk - ex=lanterns
+506 stone #8a5a30 #9a9690 oak - dp=gallery
+551 modern #2a2c30 #c8c0b0 blk -
+556 stone #3a3a3a #d8d0c0 blk - dp=lobby
+562 stone #2a2a2a #c8c0b0 blk - dp=salon
+563 stone #2a2a2a #b8b0a0 #e8e4dc -
+564 seg #3a3a3a #a8a49a blk - dp=tables
+565 seg #2a2a2a #b0aca0 #3a3a3a -
+567 stone #3a3e44 #a8987a blk -
+573 stone #1a1a1a #b8b4ac blk - ex=menu
+593 stone #e8e4dc #8a4a32 blk - dp=lobby
+594 stone #1e3a2a #c8bca0 #1e4a2e -
+610 x
+611 x
+612 x
+616 x
+617 stone #7a3a20 #8a7a68 #7a3a20 -
+618 stone #5a2a1a #9a8a78 #6a2a1a -
+619 stone #1a1a1a #9a8a78 blk - dp=salon
+620 stone #1a1a1a #9a8a78 blk - mu=2 dp=racks
+621 stone #2a2a2a #9a8a78 blk flat:#1e5a5a
+623 modern #1a1a1a #d8d4cc blk -
+628 seg #2a3a3a #9a8a7a #2a3a3a - dp=shelves
+629 seg #2a3a3a #9a8a7a #2a3a3a - mu=2 ex=planters
+630 stone #2a3a3a #8a7e70 blk -
+631 stone #2a2c30 #a8a49a blk - dp=gallery
+635 stone #1e2a2a #a8a49a blk - dp=bar ex=lanterns
+636 stone #3a5a6a #d8d0c0 #3a5a6a - dp=desk
+680 modern #8a8a86 #a8a49a #6a6a6a - dp=desk
+857 stone #3a2a1e #c8b8a0 #3a2a1e -
+859 arcade #1a1a1a #6a3a2a blk - dp=lobby ex=planters
+860 shop #4a6a8a #9a4a32 #4a6a8a - dp=desk
+861 modern #4a2a20 #c8c0b0 #4a2a20 - dp=salon
+862 shop #16181c #c8a878 blk - dp=desk

@@ -5,7 +5,7 @@ For each business sign in the area (data/raw/storefront_ref/signs_now.json, worl
 data/mly/images.json that looks at its front from the street (closest, square on, daylight, recent), fetch it once through mapillary.py's get()
 (token from ../.env, never printed), cut a perspective view of the whole ground floor and keep only that: <sign index>.jpg (+ <i>_2.jpg for a big
 one, from a second photo) and index.json (what was found per business, or why not). Full images are not kept.
-Usage: data/.venv/bin/python -I data/mly_fronts.py [--max 300]   (numpy + Pillow)
+Usage: data/.venv/bin/python -I data/mly_fronts.py [--max 300] [--first]   (numpy + Pillow)
 """
 import json, math, sys, time, io, urllib.request, pathlib
 import numpy as np
@@ -86,7 +86,7 @@ for s in signs:
     if not c: index[k] = {'name': s['name'], 'rn': s['rn'], 'found': False, 'why': 'no photo facing the front within 26 m'}; continue
     plan.append((s, c, ''))
 for s in signs:
-    if s['sz'] >= 2 and str(s['i']) + '_2' not in index:
+    if s['sz'] >= 2 and str(s['i']) + '_2' not in index and '--first' not in sys.argv:  # (--first: one view a business, no second ones)
         c = cands(s)
         if len(c) > 1: plan.append((s, c[1:], '_2'))
 print(len(plan), 'views wanted,', nfiles, 'already kept; cap', MAXF, flush=True)

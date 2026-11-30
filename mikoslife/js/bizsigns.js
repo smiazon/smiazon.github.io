@@ -229,9 +229,10 @@ function paintStack(k,r){const sp=r.sp,g=slotG,txt=stackText(r),N=txt.length,cw=
 function subUV(k,px0,px1){const x=(k%COLS)*SW,y=Math.floor(k/COLS)*SH;return [(x+px0+0.5)/AW,(x+px1-0.5)/AW,(y+1.5)/AH,(y+SH-1.5)/AH];}
 
 // ---------------------------------------------------------------- the three merged meshes
-const matSolid=new THREE.MeshLambertMaterial({vertexColors:true});/* (em: a plate's enamel lit by its own tubes, so its colour shows at night) */
+const matSolid=new THREE.MeshLambertMaterial({vertexColors:true});const _cs=new THREE.Color();/* (em: a plate's enamel lit by its own tubes, so its colour shows at night) */
 matSolid.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float em;varying float vEm;').replace('#include <begin_vertex>','#include <begin_vertex>\nvEm=em;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vEm;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vEm;');};matSolid.customProgramCacheKey=()=>'bizsolid';
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vEm;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vEm;')
+    .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nif(vEm>0.0){vec3 cp=diffuseColor.rgb*0.7+0.02;reflectedLight.directDiffuse=cp*(1.0-exp(-reflectedLight.directDiffuse/cp));}');};/* (a plate under its own sign's cast light: lit, never washed out behind its letters) */matSolid.customProgramCacheKey=()=>'bizsolid';
 const ANIM={uT:uTime};
 /* the faces and the glow: added light, dimmed per vertex by the sign's way of being lit (fx: 0 steady, 1 flicker, 2 blink, 3 chase, 4 buzz) */
 function animate(m,chase){m.onBeforeCompile=sh=>{sh.uniforms.uT=ANIM.uT;
@@ -463,9 +464,13 @@ function grid(){GRID=new Map();let nb=0;BIZSIGNS.forEach((r,i)=>{r.id=i;r.slot=-
   r.open=openOf(r);r.sp=specOf(r);if(r.blade)nb++;});
   /* the light they cast: each of the area's signs a lamp in the town's light map (a coloured pool on the pavement, a wash up the wall round it; core.js LP)
      and in the ranking that makes the nearest few real point lights (Miko and the people under it lit in its colour); a flickering sign flickers its light */
+  /* (2026-11-30, stronger: hung at the sign's foot 1.5 m out, not mid-board 0.9 m out, so more of it reaches the pavement and the road and less piles on the
+     wall right behind it; 12 not 5 (blades 6 not 3), out to 9-13 m not 7-11, a gentler fall-off (1.25 not 1.4). A near-white sign casts its second colour if that one has more) */
+  const satOf=c=>{_cs.set(c);const mx=Math.max(_cs.r,_cs.g,_cs.b);return mx?(mx-Math.min(_cs.r,_cs.g,_cs.b))/mx:0;};
   let nl=0;if(VIN)for(const r of BIZSIGNS){if(!r.vin)continue;const sp=r.sp,fx=sp.fx==='flicker'?1+Math.floor(hash(r.name+'|fl')*4):sp.fx==='blink'?5:sp.fx==='chase'||sp.fx==='buzz'?13+Math.floor(hash(r.name)*2):-1;
-    const L=addLight(r.x+r.nx*0.9,r.bot+r.h*0.55,r.z+r.nz*0.9,sp.c||'#ff6040',r.open?5:0.8,clamp(6+r.sw*0.7,7,11),r.open?fx:-1);L.sign=1;nl++;
-    if(r.blade){const bx=r.x+r.tx*(r.bu||0)+r.nx*1.0,bz=r.z+r.tz*(r.bu||0)+r.nz*1.0;const L2=addLight(bx,r.by,bz,sp.c2||sp.c||'#ff6040',r.open?3:0.4,8,r.open?fx:-1);L2.sign=1;nl++;}}
+    let lc=sp.c||'#ff6040';if(sp.c2&&satOf(lc)<0.3&&satOf(sp.c2)>satOf(lc))lc=sp.c2;
+    const L=addLight(r.x+r.nx*1.5,r.bot,r.z+r.nz*1.5,lc,r.open?12:1.4,clamp(8+r.sw*0.8,9,13),r.open?fx:-1);L.sign=1;L.dk=1.25;nl++;
+    if(r.blade){const bx=r.x+r.tx*(r.bu||0)+r.nx*1.0,bz=r.z+r.tz*(r.bu||0)+r.nz*1.0;const L2=addLight(bx,r.by,bz,sp.c2||sp.c||'#ff6040',r.open?6:0.7,10,r.open?fx:-1);L2.sign=1;L2.dk=1.25;nl++;}}
   const src={};for(const r of BIZSIGNS){const s=(r.sp.src||'').split(':')[0]||'auto';src[s]=(src[s]||0)+1;}
   console.info('[bizsigns]',BIZSIGNS.length,'fronts,',BIZSIGNS.filter(r=>r.open).length,'open now,',nb,'with a blade or disc; designs:',JSON.stringify(src),'; lights cast',nl);}
 /* each sign's geometry is made once (when it gets its slot) and kept; a rebuild only joins the live ones */

@@ -927,7 +927,8 @@ function tick(){
     AU.traffic=z==='down'?0.9:z==='east'||z==='res'||z==='multi'?0.45:z==='plat'||z==='village'||z==='china'?0.35:z==='old'?0.2:0.1;
     AU.highway=clamp(1-Math.min(Math.abs(A.dog.pos.x+880),Math.abs(A.dog.pos.z-400)+(A.dog.pos.x<-880?0:999))/120,0,1);
     AU.wind=clamp(terrainRaw(A.dog.pos.x,A.dog.pos.z)/50,0,1)+(camera.position.y>30?0.5:0)+(S.rainAmt||0)*0.35;AU.crickets=(S.weather==='clear'&&maskAt(A.dog.pos.x,A.dog.pos.z)===M.PARK)?0.5:0;
-    if(frame%60===0){AU.near=Wm.ambienceAt(A.dog.pos.x,A.dog.pos.z);AU.busy=A.busyAt(A.dog.pos.x,A.dog.pos.z);AU.near.water=AU.water;}
+    if(frame%60===0){AU.near=Wm.ambienceAt(A.dog.pos.x,A.dog.pos.z);AU.busy=A.busyAt(A.dog.pos.x,A.dog.pos.z);AU.near.water=AU.water;AU.spots=Wm.soundSpots(A.dog.pos.x,A.dog.pos.z);
+      const mo=new Date(Date.now()+((window.__mikoMoon&&window.__mikoMoon.off)||0)).getMonth();AU.night=!VIBE.day;AU.cold=(S.rainAmt||0)>0.1||mo>=10||mo<=2;}/* (where the one-shots come from: audio.js; cold: November to March, or snow) */
     const nm=nearMain(A.dog.pos.x,A.dog.pos.z);AU.crowd=nm?0.85:(z==='old'?0.15:0.25);AU.traffic*=0.4;
     updateAmbience(dt,A.dog.pos.x,A.dog.pos.z,A.dog.pos.y);// recorded / synthesized beds by location (sound map)
     const JZ={down:0.95,old:0.9,china:0.6,village:0.3,plat:0.85,multi:0.8,canal:0.7,res:0.55,east:0.55,ind:0.35,air:0.2,mount:0.3};AU.jazzZone=(JZ[z]??0.6)*(nm?1.1:0.45);

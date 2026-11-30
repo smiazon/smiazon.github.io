@@ -462,12 +462,13 @@ export function furnish() {
       for (let k = 0; k < 11; k++) { const yaw = k * 2.4, p = k < 5 ? 0.9 : 0.5; LV.push(mat(u - 0.12 + Math.sin(yaw) * 0.012, FY + Y + 0.095, v - 0.12 + Math.cos(yaw) * 0.012, -p, yaw, 0, 0.03, 0.055, 1), k % 2 ? 0x7aa88a : 0x6a9a7a); }
       col(u, v, 0.31, 0.31, 1.05); }
     // the folding chairs: teak slats, the crossed side frames, facing each other across the table
-    const fold = (cu, cv, a) => { const Rl = (lx0, y0, lz0, lx1, y1, lz1, r) => { const [u0, v0] = at(cu, cv, a, lx0, lz0), [u1, v1] = at(cu, cv, a, lx1, lz1); rod(woodL, u0, y0, v0, u1, y1, v1, r, T2); };
+    const fold = (cu, cv, a, seat) => { const Rl = (lx0, y0, lz0, lx1, y1, lz1, r) => { const [u0, v0] = at(cu, cv, a, lx0, lz0), [u1, v1] = at(cu, cv, a, lx1, lz1); rod(woodL, u0, y0, v0, u1, y1, v1, r, T2); };
       for (const e of [-1, 1]) { Rl(e * 0.2, 0, 0.2, e * 0.2, 0.9, -0.2, 0.014); Rl(e * 0.17, 0, -0.2, e * 0.17, 0.44, 0.16, 0.013); }
       for (let k = 0; k < 4; k++) P(woodL, BX, cu, cv, a, 0, -0.14 + k * 0.09, 0.45, 0.38, 0.02, 0.075, T);
       for (const [lz, y] of [[-0.11, 0.7], [-0.165, 0.82]]) P(woodL, BX, cu, cv, a, 0, lz, y, 0.42, 0.075, 0.018, T, -0.42);
-      col(cu, cv, 0.22, 0.22, 1.05, -0.02, a); };
-    fold(1.05, 9.05, PI / 2); fold(2.15, 9.05, -PI / 2);
+      if (seat) { col(cu, cv, 0.22, 0.22, 0.46, -0.02, a); const [bu, bv] = at(cu, cv, a, 0, -0.19); col(bu, bv, 0.21, 0.035, 0.92, 0.46, a); } else col(cu, cv, 0.22, 0.22, 1.05, -0.02, a); };
+    fold(1.05, 9.05, PI / 2); fold(2.15, 9.05, -PI / 2, true);/* (the one by the door is a seat: X at the table sits Miko on it, homevibe.js) */
+    FURN.vibe = { seat: [2.15, 9.05], y: 0.46, table: [1.6, 9.05] };
     // the veggie pots along the rail, facing in: tomatoes on stakes, cherry tomatoes in a wire cage, peppers
     const VG = [0x3e6e2a, 0x4a7e32, 0x557f2e, 0x2f5e22];
     for (const [u, kind] of [[1.0, 0], [1.6, 1], [2.2, 2]]) { const v = 9.88, r = 0.16, h = 0.3, top = kind === 2 ? 0.75 : 0.95;

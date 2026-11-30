@@ -17,6 +17,7 @@ import { createConsole } from './tvconsole.js';
 import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } from './wallmap.js';
 import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
 import { PLAY, PLAY_HINT, startPlay, playKey, updatePlay } from './homeplay.js';/* the keyboard and the drum kit, played */
+import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe } from './homevibe.js';/* the balcony table: sit, smoke, look out */
 
 const CH = [
   { src: 'assets/tv/ch1.mp4', name: 'SPONGEBOB · THE SECRET BOX' },
@@ -202,7 +203,8 @@ function hot(L) {
     if (onBed(L) && !H.bedNap) tryH('bed', 0.35, 0.6, 'X get into bed');/* from on top of it: in, curled up; once in, X is the TV again */
     if (FURN.tank) tryH('tank', d(FURN.tank[0], FURN.tank[1] + 0.3), 0.95, 'X look at the fish');
     if (FURN.piano) { const s = FURN.piano.seat; tryH('piano', L.y > 0.4 ? d(s[0], s[1]) * 0.5 : Math.hypot(L.u - (s[0] - 0.4), (L.v - s[1]) * 0.7), 0.7, 'X play piano'); }/* from in front of the bench, or on it */
-    if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums'); } }
+    if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums'); }
+    if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe'); } }/* (out on the balcony only: never through the bedroom window) */
   return best; }
 function face(u, v) { const L = local(); if (!L) return; const p = APT.group.localToWorld(new THREE.Vector3(u, 0, v)); dog.yaw = Math.atan2(p.x - dog.pos.x, p.z - dog.pos.z); }
 function use(h) {
@@ -211,6 +213,7 @@ function use(h) {
   if (h.k === 'food') { face(...APT.food); dog.eatT = 3.0; dog.eatKind = 'food'; crunch(); toast(' '); return; }
   if (h.k === 'tank') { setTank(true); return; }
   if (h.k === 'piano' || h.k === 'drums') { startPlay(h.k); blip(900, 0.05, 0.03); return; }
+  if (h.k === 'vibe') { startVibe(); return; }
   if (h.k === 'bed') { const b = FURN.bed, p = APT.group.localToWorld(new THREE.Vector3(b[0] + 0.55, APT.fy + 0.6, (b[2] + b[3]) / 2)); dog.pos.set(p.x, p.y, p.z); dog.vy = 0; dog.speed = 0; face(b[1], (b[2] + b[3]) / 2); H.bedNap = true; return; }/* in, by the pillows, facing the TV */
   if (h.k === 'records') openFlow(true);
   if (h.k === 'map') openWallMap();
@@ -222,6 +225,7 @@ addEventListener('keydown', e => {
   const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (H.tank) { if (e.code === 'KeyX' || e.code === 'Escape') { if (!e.repeat) setTank(false); eat(); } return; }/* (the rest of the keys still walk nothing: she's watching) */
   if (PLAY.on) { if (playKey(e, true)) eat(); return; }/* at the keyboard or the kit: the keys are the instrument */
+  if (VB.on) { if (vibeKey(e)) eat(); return; }/* on the balcony chair: X puffs, Esc gets up, walking off walks */
   const k = e.code, MOVE = /^Key[WASD]$/.test(k), ARROW = /^Arrow/.test(k), GO = k === 'Space' || k === 'Enter';
   if (H.flow) {/* at the records: the arrows turn the sleeves; X, C, Esc or walking off (the key still walks her) leaves */
     if (MOVE) { openFlow(false); return; }
@@ -254,7 +258,7 @@ export function updateHome(dt) {
   if (indoor) { furnish(); for (const f of FURN.anim) f(dt); }/* the fish, the plants, the bubbles, the plasma ball */
   if (H.nap && (dog.speed > 0.15 || !inDogBed(L))) H.nap = false;
   if (H.bedNap && (dog.speed > 0.15 || !onBed(L))) H.bedNap = false;
-  updatePlay(dt, L, indoor); tubRipples(dt, L);
+  updatePlay(dt, L, indoor); updateVibe(dt, L, indoor); tubRipples(dt, L);
   if (H.tank && (!indoor || (L && Math.hypot(L.u - FURN.tank[0], L.v - FURN.tank[1]) > 1.8))) setTank(false);/* she wandered off */
   // lying flat (lieWant) on the sofa, the chaise or on top of the bed once she's been still a moment; curled up (curlWant, which wins) in
   // her pink bed or once she's got into bed (X); miko.js reads both
@@ -269,7 +273,7 @@ export function updateHome(dt) {
     if (!hud2) { const sc = FURN.screen2; hud2 = new THREE.Mesh(sc.geometry, hudPlane.material); hud2.position.copy(sc.position); hud2.quaternion.copy(sc.quaternion); hud2.translateZ(0.002); hud2.visible = false; sc.parent.add(hud2); NOFILT.add(sc); NOFILT.add(hud2); } }
   // prompts
   updateWallMap(dt, indoor);
-  const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !wallMapOpen() ? hot(L) : null; prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }
+  const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !wallMapOpen() ? (VB.on ? (VB.ph === 'rest' ? VB_PROMPT : null) : hot(L)) : null; prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }
   const c = CH[H.ch], near = S.tvFocus || inLiving(L) || (FURN.built && inBedroom(L)), showHint = indoor && !H.tank && !PLAY.on && (H.flow || (H.on && near));
   if (PLAY.on) { hint.classList.add('on'); if (hint.textContent !== PLAY_HINT[PLAY.on]) hint.textContent = PLAY_HINT[PLAY.on]; } else if (!H.tank) hint.classList.toggle('on', showHint);
   if (showHint) { const lv = c.con && H.staticT <= 0 ? (con.ext ? 2 : con.level) : -1;

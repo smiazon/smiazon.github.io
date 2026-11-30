@@ -7452,6 +7452,22 @@ export function ambienceAt(x,z){if(!D)return {};if(!BIZG){BIZG=new Map();for(con
   const g=nearestSeg(x,z,r=>r.k==='pedestrian'||/^Place /.test(r.n||''));let square=false;if(g){const px=x-g.ax,pz=z-g.az,u=clamp(px*g.tx+pz*g.tz,0,g.l);square=hyp(px-g.tx*u,pz-g.tz*u)<22;}
   let park=0,bld=0;for(let a=0;a<12;a++){const ax=x+Math.cos(a*0.52)*12,az=z+Math.sin(a*0.52)*12;const m=maskAt(ax,az);if(m===M.PARK)park++;if(m===M.BLD)bld++;}
   const zn=zoneAt(x,z);return {cafe,square,park:park>=4,homes:bld>=4&&cafe<0.3&&(zn==='old'||zn==='canal')};}
+/* where a sound can really come from round (x,z), for audio.js's one-shots: the nearest trees (birds, leaves, the owl), the water's edge
+   and a point out on it (lapping, gulls, a boat's engine), a house front (a fire inside, a cat on the step), the café terraces (cups,
+   talk), the middle of a square (pigeons, the busker), a street for cars, and Chinatown's shop doors (wind chimes) */
+let TRG=null,CHD=null;
+export function soundSpots(x,z){const o={trees:[],water:null,far:null,wd:1e9,front:null,cafes:[],square:null,road:null,doors:[]};if(!D||!MASK)return o;
+  if(!TRG){TRG=new Map();for(const t of TREES){const k=Math.floor(t.x/20)*65536+Math.floor(t.z/20);let a=TRG.get(k);if(!a){a=[];TRG.set(k,a);}a.push(t);}}
+  {const gx=Math.floor(x/20),gz=Math.floor(z/20);for(let i=gx-2;i<=gx+2;i++)for(let j=gz-2;j<=gz+2;j++)for(const t of TRG.get(i*65536+j)||[]){const d=hyp(t.x-x,t.z-z);if(d<36)o.trees.push([t.x,t.z,d]);}o.trees.sort((a,b)=>a[2]-b[2]);if(o.trees.length>8)o.trees.length=8;}
+  for(let a=0;a<16;a++){const dx=Math.cos(a*0.3927),dz=Math.sin(a*0.3927);for(let s=0;s<=160&&s<o.wd;s+=4){const qx=x+dx*s,qz=z+dz*s;if(qx<X0||qx>X1||qz<Z0||qz>Z1)break;/* (past the map's edge the mask reads water) */if(maskAt(qx,qz)!==M.WATER)continue;
+    let e=s;while(e<s+80&&maskAt(x+dx*(e+4),z+dz*(e+4))===M.WATER)e+=4;const f=e-s<60?(s+e)/2:s+45;o.wd=s;o.water=[x+dx*s,z+dz*s];o.far=[x+dx*f,z+dz*f];break;}}/* (out on it: halfway across a narrow basin, 45 m out on the river) */
+  {let bd=21;for(let a=0;a<12;a++){const dx=Math.cos(a*0.5236),dz=Math.sin(a*0.5236);for(let s=1;s<bd;s++)if(maskAt(x+dx*s,z+dz*s)===M.BLD){bd=s;o.front=[x+dx*(s-0.6),z+dz*(s-0.6)];break;}}}
+  if(!BIZG)ambienceAt(x,z);{const gx=Math.floor(x/40),gz=Math.floor(z/40);for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++)for(const b of BIZG.get(i*65536+j)||[]){const d=hyp(b[0]-x,b[1]-z);if(d<32)o.cafes.push([b[0],b[1],d]);}o.cafes.sort((a,b)=>a[2]-b[2]);if(o.cafes.length>3)o.cafes.length=3;}
+  const proj=(g,lim)=>{if(!g)return null;const px=x-g.ax,pz=z-g.az,u=clamp(px*g.tx+pz*g.tz,0,g.l),d=hyp(px-g.tx*u,pz-g.tz*u);return d<lim?{x:g.ax+g.tx*u,z:g.az+g.tz*u,tx:g.tx,tz:g.tz,u,l:g.l,ax:g.ax,az:g.az,d,n:g.r.n||''}:null;};
+  o.square=proj(nearestSeg(x,z,r=>r.k==='pedestrian'||/^Place /.test(r.n||'')),22);o.road=proj(nearestSeg(x,z,r=>r.veh&&r.k!=='service'),45);
+  if(!CHD){CHD=[];const c=geo(45.5079,-73.5608);/* Chinatown: de la Gauchetière and Clark between Saint-Urbain and Saint-Laurent (the map has no 'china' zone) */for(const F of FACADES)if(F.biz)for(const b of F.biz){const bx=F.ax+F.tx*b.s,bz=F.az+F.tz*b.s;if(hyp(bx-c[0],bz-c[1])<115)CHD.push([bx,bz]);}}
+  for(const q of CHD){const d=hyp(q[0]-x,q[1]-z);if(d<45)o.doors.push([q[0],q[1],d]);}o.doors.sort((a,b)=>a[2]-b[2]);if(o.doors.length>3)o.doors.length=3;
+  return o;}
 // ---------------------------------------------------------------- sound map: what you'd hear standing at (x,z)
 // One weight 0..1 per ambience bed, from the real map: the Ville-Marie trench, Bonaventure and the map's outskirts
 // (highway), cobbled streets (footsteps & chatter), squares, café terraces, parks, river / canal / marina water, the

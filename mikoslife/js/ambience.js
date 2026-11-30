@@ -6,22 +6,25 @@
 // ============================================================================
 import { list as listMedia } from './media.js';
 import { AU, sfx } from './audio.js';
-import { soundProbe, SOUND_BEDS, nearestSeg } from './world.js';
+import { soundProbe, SOUND_BEDS, nearestSeg, WATER, zoneAt } from './world.js';
 
 /* the loudness of the old town, after the acoustic survey the owner gave (Old Port & Cité du Multimédia sound map):
    arterial traffic on McGill, Saint-Antoine and Berri is the loudest (72–82 dBA), Rue de la Commune and Saint-Paul are busy corridors,
    Notre-Dame, Saint-Jacques and the Cité du Multimédia are moderate, the little streets and courtyards between are quiet, and the
    riverfront and the Clock Tower pier are calm. 0 = calm … 1 = extreme */
-const LOUD_ROADS = [[/^(Rue McGill|Rue Saint-Antoine|Rue Berri|Boulevard Ville-Marie|Autoroute)/, 1, 85], [/^(Rue de la Commune|Rue Saint-Paul|Place Jacques-Cartier|Rue Bonsecours)/, 0.72, 50], [/^(Rue Notre-Dame|Rue Saint-Jacques|Rue Wellington|Rue Peel|Rue de la Montagne|Rue Duke)/, 0.5, 40]];
+const LOUD_ROADS = [[/^(Rue McGill|Rue Saint-Antoine|Rue Berri|Boulevard Ville-Marie|Autoroute)/, 1, 85], [/^(Boulevard René-Lévesque|Boulevard Saint-Laurent|Avenue Viger|Boulevard Robert-Bourassa|Rue University)/, 0.85, 70, 1],/* (2026-11-30: the downtown arteries past the survey's edge, a little under McGill; downtown only: Saint-Laurent's last blocks in the old town stay quiet) */ [/^(Rue de la Commune|Rue Saint-Paul|Place Jacques-Cartier|Rue Bonsecours)/, 0.72, 50], [/^(Rue Notre-Dame|Rue Saint-Jacques|Rue Wellington|Rue Peel|Rue de la Montagne|Rue Duke)/, 0.5, 40]];
 function segD(g, x, z) { const dx = g.bx - g.ax, dz = g.bz - g.az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / L2)); return Math.hypot(x - g.ax - dx * u, z - g.az - dz * u); }
 export function loudAt(x, z, W) {
   let L = 0.22;/* a quiet street of the old town */
-  for (const [re, lv, R] of LOUD_ROADS) { const g = nearestSeg(x, z, r => !!r.n && re.test(r.n)); if (!g) continue; const d = segD(g, x, z); if (d < R) L = Math.max(L, lv * (1 - Math.max(0, d - 8) / (R - 8))); }
+  for (const [re, lv, R, dn] of LOUD_ROADS) { const g = nearestSeg(x, z, r => !!r.n && re.test(r.n)); if (!g || (dn && zoneAt((g.ax + g.bx) / 2, (g.az + g.bz) / 2) !== 'down')) continue; const d = segD(g, x, z); if (d < R) L = Math.max(L, lv * (1 - Math.max(0, d - 8) / (R - 8))); }
   if (W) L *= 1 - 0.75 * Math.min(1, (W.water || 0) + (W.open || 0) * 1.2);/* by the river: calm */
   return Math.max(0, Math.min(1, L)); }
 /* how each bed follows that loudness: traffic and the city hum swell by the arterials, voices and hooves along the busy corridors;
    water, wind and the park keep their own level */
-const LOUD_BED = { city: [0.45, 1.1], traffic: [0.3, 1.5], highway: [0.4, 1.3], cobble: [0.55, 1.2], plaza: [0.7, 1.15], cafe: [0.6, 1.1] };
+const LOUD_BED = { city: [0.28, 1.15], traffic: [0.15, 1.5], highway: [0.4, 1.3], cobble: [0.42, 1.2], plaza: [0.6, 1.15], cafe: [0.5, 1.1] };/* (2026-11-30: the low ends down, so a little street off them is really quiet) */
+/* the nearest point of the loudest roads (the arterials): where audio.js puts the sirens and the horns, never in a lane */
+function artAt(x, z) { const g = nearestSeg(x, z, r => !!r.n && (LOUD_ROADS[0][0].test(r.n) || LOUD_ROADS[1][0].test(r.n))); if (!g || (!LOUD_ROADS[0][0].test(g.r.n) && zoneAt((g.ax + g.bx) / 2, (g.az + g.bz) / 2) !== 'down')) return null; const px = x - g.ax, pz = z - g.az, u = Math.max(0, Math.min(g.l, px * g.tx + pz * g.tz));
+  return { x: g.ax + g.tx * u, z: g.az + g.tz * u, tx: g.tx, tz: g.tz, u, l: g.l, ax: g.ax, az: g.az, d: Math.hypot(px - g.tx * u, pz - g.tz * u), n: g.r.n }; }
 
 export const BED_INFO = {
   city:      { label: 'City night hum',            col: '#5a5a7a', gain: 0.30 },
@@ -76,7 +79,7 @@ export function updateAmbience(dt, x, z, y) {
     // synthesized fallback layers follow the same map, muted wherever a recording covers that sound
     const has = id => !!beds[id] && !beds[id].off, v = (...ids) => Math.max(0, ...ids.filter(i => !has(i)).map(i => W[i]));
     AU.water = v('water', 'open', 'canal', 'marina');
-    AU.traffic = v('traffic') * 0.6 * (0.35 + 1.4 * LOUD); AU.loud = LOUD;
+    AU.traffic = v('traffic') * 0.6 * (0.35 + 1.4 * LOUD); AU.loud = LOUD; AU.art = artAt(x, z); AU.W = W;
     AU.highway = v('highway');
     AU.crowd = Math.min(1, v('cobble', 'plaza', 'cafe'));
     SYN.crickets = has('park') ? 0 : 1;
@@ -98,7 +101,8 @@ export function updateAmbience(dt, x, z, y) {
     else if ((b.quiet += dt) > 8 && !b.el.paused) b.el.pause();      // silent for a while: stop streaming it
   }
   // the cruise ship sounds its horn now and then when you're near the terminal
-  hornT -= dt; if (W.port > 0.25 && hornT <= 0 && !AU.indoor) { hornT = 70 + Math.random() * 80; oneShot('ship_horn', 'shiphorn', x, z, 0.9 * W.port + 0.1); }
+  hornT -= dt; if (W.port > 0.25 && hornT <= 0 && !AU.indoor) { hornT = 70 + Math.random() * 80; let sh = null, sd = 1e9; for (const q of WATER.ships || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < sd) { sd = d; sh = q; } }
+    if (sh) sfx('shiphorn', sh[0], sh[1], { range: 600 }); else oneShot('ship_horn', 'shiphorn', x, z, 0.9 * W.port + 0.1); }/* (from the ship itself, heard across the basin) */
 }
 
 // the sound map for the M map: dominant bed per 10 m cell, built in slices so the game never stalls

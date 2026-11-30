@@ -143,12 +143,17 @@ const BAGS={};function bag(type){const L=SFX_BUF[type];if(L.length<2)return L[0]
 const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer','pant','siren','boat','chimes','jet']),BUSY={};/* (long takes never pile on top of themselves) */
 // quieted at the user's request: Miko's paw steps (and their snow / puddle versions) and the rain
 const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
+/* how far each placed sound carries (m, to silence): most die out within a street (26); the big ones carry, the small ones only close */
+const RANGE={trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18};
+const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE[type]||26;
 export function sfx(type,x,z,extra){
   const ctx=AU.ctx;if(!ctx||!AU.on)return;
+  if(AU.log&&x!==undefined)AU.log.push([type,+x.toFixed(1),+z.toFixed(1),+Math.hypot(x-playerPos.x,z-playerPos.z).toFixed(1),rangeOf(type,extra)]);/* (tests: what played where) */
   if(SFX_FILES[type]&&!SFX_BUF[type]&&!AU.synthOnly){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&(type==='thunder'||performance.now()-t1<600))sfx(type,x,z,extra);});return;}/* (first time: fetched and decoded, then played if that took under 0.6 s; thunder may come late) */
   if(AU.indoor&&x!==undefined&&Math.hypot(x-playerPos.x,z-playerPos.z)>4)return;/* in the flat: nothing from outside (Miko's own sounds still play) */
   const t0=ctx.currentTime;let vol=1,pan=0;
-  if(x!==undefined){const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);const range=type==='trainhorn'?240:type==='clack'?120:type==='jet'?700:type==='gull'||type==='horn'?60:type==='bell'?(extra&&extra.range)||260:26;vol=clamp(1-d/range,0,1);if(extra&&extra.range)vol=Math.min(1,Math.pow(vol,1.7)*1.4);/* (the hour from the basilica: heard far, much softer far off) */if(vol<=0)return;const fwd=new V3();camera.getWorldDirection(fwd);pan=clamp((dx*-fwd.z+dz*fwd.x)/(d+0.1),-1,1)*0.8;}
+  if(x!==undefined){const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);const range=rangeOf(type,extra);vol=clamp(1-d/range,0,1);if(extra&&extra.range)vol=Math.min(1,Math.pow(vol,1.7)*1.4);/* (the hour from the basilica: heard far, much softer far off) */if(vol<=0)return;const fwd=new V3();camera.getWorldDirection(fwd);pan=clamp((dx*-fwd.z+dz*fwd.x)/(d+0.1),-1,1)*0.8;}
+  if(extra&&typeof extra==='object'&&extra.vol)vol*=extra.vol;/* (the street's loudness: ambientOneShots) */
   const out=ctx.createGain();out.gain.value=vol*AU.vol.sfx*(SOFT[type]||1);const p=ctx.createStereoPanner();p.pan.value=pan;out.connect(p);p.connect(AU.sfx);
   const osc=(type,f0,f1,dur,v,delay=0,dest=out)=>{const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t0+delay);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t0+delay+dur);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+delay);g.gain.exponentialRampToValueAtTime(v,t0+delay+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);o.connect(g);g.connect(dest);o.start(t0+delay);o.stop(t0+delay+dur+0.05);};
   const nz=(dur,ft,f,v,q=1,delay=0)=>{const s=ctx.createBufferSource();s.buffer=AU.noise;const fl=ctx.createBiquadFilter();fl.type=ft;fl.frequency.value=f;fl.Q.value=q;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+delay);g.gain.exponentialRampToValueAtTime(v,t0+delay+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);s.connect(fl);fl.connect(g);g.connect(out);s.start(t0+delay,Math.random()*2);s.stop(t0+delay+dur+0.05);};
@@ -228,12 +233,22 @@ export function sfx(type,x,z,extra){
     case 'win':out.connect(AU.rev);[587.33,739.99,880,1174.66,1479.98].forEach((f,i)=>osc('triangle',f,f,3,0.1,i*0.18));break;
   }
 }
-// ambient one-shots by district
+// ambient one-shots: each from a real place round Miko (AU.spots, world.js soundSpots): the water for boats and gulls, a tree for birds,
+// a house front for a fire, a café's terrace, a square, the street for cars, the arterials for horns and sirens, a shop door in Chinatown
+// for the chimes, the church for its bells. Their level follows the street survey (AU.loud, ambience.js): small sounds go under where
+// the traffic is loud, the street's own sounds swell with it
 let nextBell=0;
-function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone;const r=Math.random();const px=playerPos.x+rnd(-30,30),pz=playerPos.z+rnd(-30,30);
-  const N=AU.near||{};const at=(d=12)=>[playerPos.x+rnd(-d,d),playerPos.z+rnd(-d,d)];const ring=(r0,r1)=>{const a=Math.random()*6.283,r=rnd(r0,r1);return [playerPos.x+Math.cos(a)*r,playerPos.z+Math.sin(a)*r];};
-  if(N.water>0.2){if(Math.random()<0.55*N.water)sfx('lap',...at(10));if(Math.random()<0.12)sfx('creak',...at(14));if(Math.random()<0.02)sfx('shiphorn',playerPos.x+rnd(-200,200),playerPos.z-rnd(150,300));}
-  if(N.cafe>0){if(Math.random()<0.35*Math.min(1,N.cafe))sfx('clink',...at(10));if(Math.random()<0.3*Math.min(1,N.cafe))sfx('murmur',...at(14));}
+function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone,P=playerPos;
+  const N=AU.near||{},SP=AU.spots||{},ld=AU.loud??0.3,night=!!AU.night,snow=AU.snowAmt||0;
+  const jit=(p,d)=>[p[0]+rnd(-d,d),p[1]+rnd(-d,d)];const ring=(r0,r1)=>{const a=Math.random()*6.283,r=rnd(r0,r1);return [P.x+Math.cos(a)*r,P.z+Math.sin(a)*r];};
+  const along=(g,sp)=>{const u=clamp(g.u+rnd(-sp,sp),0,g.l);return [g.ax+g.tx*u,g.az+g.tz*u];};/* (somewhere up or down that street) */
+  const small={vol:clamp(1.15-0.65*ld,0.5,1)},street={vol:0.55+0.6*ld};
+  // the water: lapping and a creaking hull at the edge, gulls over it, now and then an engine out on it; the cruise ship's horn is ambience.js's
+  if(SP.water){const wd=SP.wd;if(wd<20){if(Math.random()<0.55*(1-wd/20))sfx('lap',...jit(SP.water,4));if(Math.random()<0.12)sfx('creak',...jit(SP.water,6));}
+    if(wd<90&&snow<0.8&&Math.random()<0.32*(1-wd/90))sfx('gull',...jit(SP.water,18));
+    if(wd<70&&Math.random()<0.035)sfx('boat',...SP.far);}
+  // the cafés: cups and talk from their terraces
+  if(SP.cafes&&SP.cafes.length){const k=Math.min(1,N.cafe||0.5),c=pick(SP.cafes);if(Math.random()<0.35*k)sfx('clink',...jit(c,2.5),small);if(Math.random()<0.3*k)sfx('murmur',...jit(c,4),street);}
   /* voices by how busy the street is (AU.busy, from the walkers' street weights): the busiest have people passing all the time, groups
      talking; middling streets someone passing now and then; the quiet ones only a far-off murmur once in a while,
      no children's voices anywhere. Always somewhere round Miko, never on top of him */
@@ -241,26 +256,30 @@ function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone;
     if(b>0.6){if(Math.random()<0.25+0.4*b)sfx('chatter',...ring(8,20));if(Math.random()<0.3*b)sfx('murmur',...ring(10,24));}
     else if(b>0.25){if(Math.random()<0.1+0.35*b)sfx(Math.random()<0.6?'chatter':'murmur',...ring(10,24));}
     else if(Math.random()<0.05)sfx('murmur',...ring(18,26));}
-  if(N.square&&Math.random()<0.18){const bp=AU.busker;if(!bp||Math.hypot(bp[0]-playerPos.x,bp[1]-playerPos.z)>45)AU.busker=at(18);sfx('accordion',...AU.busker);}/* (the busker stays put: one spot per square) */
-  if(N.park&&(AU.snowAmt||0)<0.5){if(Math.random()<0.25)sfx('bird',...at(16));if(Math.random()<0.2)sfx('rustle',...at(10));}
-  if(N.homes&&Math.random()<0.08)sfx('crackle',...at(8));
-  if(N.square&&Math.random()<0.12)sfx('coo',...at(10));if(N.homes&&Math.random()<0.015)sfx('meow',...at(14));
-  {const ld=AU.loud??0.3;if(!N.park&&Math.random()<0.01+0.14*ld*ld)sfx('carpass',...ring(14,30));if(ld>0.7&&Math.random()<0.05)sfx('horn',...ring(25,60));}/* (traffic follows the survey: constant by McGill and Saint-Antoine, rare in the little streets) */
-  if((AU.rainAmt||0)>0.3)for(let i=0;i<RI(1,4);i++)if(Math.random()<AU.rainAmt)setTimeout(()=>sfx('drip',...at(6)),Math.random()*1400);
-  if(z==='old'){if(r<0.35)sfx('gull',px,pz);else if(r<0.4)sfx('boat',px,pz+40);}
-  if(z==='down'){if(r<0.2)sfx('horn',px,pz);else if(r<0.25)sfx('siren');}
-  if(z==='plat'||z==='east'){if(r<0.18)sfx('bikebell',px,pz);}
-  if(z==='mount'){if(r<0.15)sfx('owl',px,pz);}
-  if(z==='china'){if(r<0.25)sfx('chimes',px,pz);}
-  if(z==='canal'||z==='multi'){if(r<0.15)sfx('gull',px,pz);}
+  // a square: the busker keeps one spot in it, pigeons about its middle
+  if(SP.square){const q=[SP.square.x,SP.square.z];if((/^Place /.test(SP.square.n)||(AU.busy??0)>0.5)&&Math.random()<0.18){/* (the busker: in a real square or a busy walk, not a quiet lane) */const bp=AU.busker;if(!bp||Math.hypot(bp[0]-P.x,bp[1]-P.z)>45)AU.busker=jit(q,8);sfx('accordion',...AU.busker);}if(Math.random()<0.12)sfx('coo',...jit(q,6));}
+  // the trees (the real ones, world.js TREES): birds in them (fewer at night), leaves in the wind; on the mountain at night, an owl
+  {const T=SP.trees||[];if(T.length&&snow<0.5){const k=Math.min(1,T.length/4)*(night?0.5:1);if(Math.random()<0.25*k){const t=pick(T);sfx('bird',t[0],t[1],small);}if(T[0][2]<16&&Math.random()<0.2*k)sfx('rustle',T[0][0],T[0][1],{vol:small.vol*(0.6+0.6*Math.min(1,AU.wind||0))});}
+    if(z==='mount'&&night&&Math.random()<0.15){const t=T.length?pick(T):N.park?ring(15,40):null;if(t)sfx('owl',t[0],t[1]);}}
+  // houses: a fire crackling behind a front on a cold evening, a cat on a step
+  if(N.homes&&SP.front){if(AU.cold&&night&&Math.random()<0.1)sfx('crackle',...SP.front,small);if(Math.random()<0.015)sfx('meow',...SP.front,small);}
+  // the street: cars pass along the nearest road as often as the survey says (constant by McGill and Saint-Antoine, rare in the little
+  // streets); horns and sirens only on the arterials (AU.art, ambience.js), sirens rarer at night
+  if(SP.road&&Math.random()<0.01+0.14*ld*ld)sfx('carpass',...along(SP.road,25),street);
+  {const A=AU.art;if(A&&A.d<35){/* (on the arterial itself, not a lane off it) */if(Math.random()<0.03+0.1*(ld-0.6)/0.4)sfx('horn',...along(A,40));if(Math.random()<(night?0.008:0.02))sfx('siren',...along(A,150));}}
+  if((z==='plat'||z==='east')&&SP.road&&Math.random()<0.18)sfx('bikebell',...along(SP.road,20));
+  // Chinatown: wind chimes from its shop doors
+  if(SP.doors&&SP.doors.length&&Math.random()<0.25){const d=pick(SP.doors);sfx('chimes',d[0],d[1]);}
+  if((AU.rainAmt||0)>0.3)for(let i=0;i<RI(1,4);i++)if(Math.random()<AU.rainAmt)setTimeout(()=>sfx('drip',P.x+rnd(-6,6),P.z+rnd(-6,6)),Math.random()*1400);/* (off the eaves round her) */
   if(AU.nearChurch&&performance.now()>nextBell&&!(AU.tollUntil>performance.now())){nextBell=performance.now()+rnd(20000,40000);const nc=AU.nearChurch;for(let i=0;i<4;i++)setTimeout(()=>sfx('bell',nc.x,nc.z),i*1400);}
 }
+AU.tick=ambientOneShots;/* (tests: a tick by hand) */
 export function updateAudioMix(dt){
   if(!AU.ctx)return;const L=AU.L,k=Math.min(1,dt*1.5),set=(g,v)=>{g.gain.value+=(v-g.gain.value)*k;};
   const a=AU.vol.amb,RR=AU.rainRec,rec=RR&&RR.ok;set(L.rain,rec?0:0.05*AU.rainAmt*a);
   if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){RR.el.play().then(()=>{if(isFinite(RR.el.duration))RR.el.currentTime=Math.random()*(RR.el.duration-20);}).catch(()=>{});}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}const WR=AU.windRec,wrec=WR&&WR.ok;if(wrec){const v=AU.on?Math.min(1,AU.wind||0)*0.55*a:0;set(WR.g,v);if(v>0.005){WR.quiet=0;if(WR.el.paused){WR.el.play().then(()=>{if(isFinite(WR.el.duration))WR.el.currentTime=Math.random()*Math.max(0,WR.el.duration-10);}).catch(()=>{});}}else if((WR.quiet+=dt)>6&&!WR.el.paused)WR.el.pause();}
   set(L.hum,AU.bedRec&&AU.bedRec.city?0:0.22*a);/* (the hum gives way to a recorded city bed) */set(L.water,AU.water*0.6*a);set(L.traffic,AU.traffic*0.5*a);set(L.wind,wrec?0:AU.wind*0.12*a);set(L.crickets,AU.crickets*0.5*a);set(L.crowd,AU.crowd*0.18*a);set(L.highway,AU.highway*0.25*a);
-  const mus=AU.vol.music,ok=AU.indoor?0:1;set(AU.outside,ok);set(AU.music,mus);set(AU.jz,(AU.jazzZone+AU.jazzBoost)*0.8*ok);set(AU.clubG,AU.club*ok);set(AU.drumG,AU.drums*0.8*ok);
+  const mus=AU.vol.music,ok=AU.indoor?0:1;set(AU.outside,AU.indoor?(AU.balcony||0):1);/* (out on the balcony chair, homevibe.js: the city comes up through the rail) */set(AU.music,mus);set(AU.jz,(AU.jazzZone+AU.jazzBoost)*0.8*ok);set(AU.clubG,AU.club*ok);set(AU.drumG,AU.drums*0.8*ok);
 }
 
 // passing trains: one looped low diesel rumble + wheel roar, its level and pan set every frame by trains.js

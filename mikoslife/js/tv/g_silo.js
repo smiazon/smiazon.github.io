@@ -1,17 +1,20 @@
 // ============================================================================
-//  Silo No. 5 (Fanal, modern look, horror): Grain Elevator No. 5 at Pointe-du-Moulin, empty since 1994, the red FARINE FIVE ROSES
-//  letters on its roof. Miko wakes in the top gallery by a night watchman's torch and his note from 1958: the grain was fumigated,
-//  the gas did not stay in the grain, and something made of flour dust lives in the bins now, la Farineuse. She drifts toward warmth
-//  (the torch) and sound (steps; running is loud). Four floors down (the gallery, the conveyors, the scales, the ground floor) and out
-//  the big door onto the Lachine Canal. Arrows walk (left and right turn), Shift runs a moment, Space puts the torch out or on;
-//  standing still in the dark, or still beside machinery, hides her. The watchman's notes on each floor tell the rest.
+//  Silo No. 5 (Fanal, modern look, first-person horror): Grain Elevator No. 5 at Pointe-du-Moulin, empty since 1994, the red FARINE
+//  FIVE ROSES letters on its roof. Seen through Miko's eyes, the night watchman's torch in her mouth. She wakes in the top gallery by
+//  his note from 1958: the grain was fumigated, the gas did not stay in the grain, and something made of flour dust lives in the bins
+//  now, la Farineuse. Four floors down (the gallery, the conveyors, the scales, the ground floor) and out the big door onto the Lachine
+//  Canal. Arrows or WASD: up and down walk, left and right turn; Shift runs while the breath lasts; Space puts the torch out or on;
+//  standing still in the dark, or still beside machinery, hides her.
+//  The dread is staged floor by floor: the gallery only sounds wrong (steps that are not hers, a chair that moves behind her); on the
+//  conveyors a shape stands at the far end and is gone when the light reaches it, others at the edge of the light, flour prints
+//  following her; on the scale floor something keeps pace behind her and the needles climb; on the ground floor the lamps die and she hunts.
 //  Built once on the first init (or the title's live picture), freed on exit. One scene: a shared shell (floor, ceiling, the windows
 //  over downtown), one group per floor, and the outside (the quay, the canal, the silo and its sign) for the title and the ending.
 // ============================================================================
 import { stage, LP, mikoMesh, THREE } from './ps1.js';
 import { cityCanvas } from './g_silo_city.js';
 
-const RX = 36, RZ = 7, CEIL = 5, TAU = Math.PI * 2;
+const RX = 36, RZ = 7, CEIL = 5, TAU = Math.PI * 2, EYE = .92;
 const SIGN = 'Armand, gardien de nuit';
 const NOTES = [
   { f: 0, x: 5.6, z: 1.4, date: '3 novembre 1958', lines: ['They fumigated bin 12 again today.', 'The company men say the gas', 'stays in the grain.', 'It did not stay in the grain.', 'Take my torch. Go down, floor by floor,', 'to the big door on the canal.', 'Do not run.'] },
@@ -22,10 +25,10 @@ const NOTES = [
   { f: 3, x: 12.5, z: 0.8, date: '21 novembre 1958', lines: ['The ships come up the Lachine Canal', 'from the lakes, and the grain leaves', 'here for the sea.', 'She never goes outside. The cold, I think.', 'The big door opens from inside. Go.'] },
 ];
 const FLOORS = [
-  { fr: 'La galerie', en: 'TOP GALLERY', elev: 1, start: [2.4, -0.6, Math.PI / 2], hatch: [33.4, 4.4], ent: null },
-  { fr: 'Les convoyeurs', en: 'BIN FLOOR', elev: .72, start: [33.2, 4.6, -Math.PI / 2], hatch: [2.6, -5.4], ent: { ds: 1.0, hs: 2.0, at: [17, 0.1], path: [[30, 0.1], [20, -4.6], [10, 0.1], [5, 4.8], [20, 4.6], [31, 4.4]] } },
-  { fr: 'Les balances', en: 'SCALE FLOOR', elev: .45, start: [3.2, -4.6, Math.PI / 2], hatch: [33.8, 5.2], ent: { ds: 1.15, hs: 2.25, at: [20, 4.8], path: [[6, -4.4], [30, -4.6], [31, 4.8], [6, 4.8]] } },
-  { fr: 'Le rez-de-chaussée', en: 'GROUND FLOOR', elev: 0, start: [33.4, 4.6, -Math.PI / 2], hatch: null, ent: { ds: 1.3, hs: 2.5, at: [12, 1], path: [[4, 0.5], [12, 4.8], [20, 0.6], [12, -0.6], [5, -1.4]] } },
+  { fr: 'La galerie', en: 'TOP GALLERY', elev: 1, start: [2.4, -0.6, Math.PI / 2], hatch: [33.4, 4.4], her: 'none' },
+  { fr: 'Les convoyeurs', en: 'BIN FLOOR', elev: .72, start: [33.2, 4.6, -Math.PI / 2], hatch: [2.6, -5.4], her: 'glimpse', stand: [8.4, 0.1] },
+  { fr: 'Les balances', en: 'SCALE FLOOR', elev: .45, start: [3.2, -4.6, Math.PI / 2], hatch: [33.8, 5.2], her: 'stalk' },
+  { fr: 'Le rez-de-chaussée', en: 'GROUND FLOOR', elev: 0, start: [33.4, 4.6, -Math.PI / 2], hatch: null, her: 'hunt', ent: { ds: 1.3, hs: 2.9, path: [[4, 0.5], [12, 4.8], [20, 0.6], [26, 4.6], [20, -0.6], [12, -0.6], [5, -1.4]] } },
 ];
 
 // ---------------------------------------------------------------- shaders: the dust in the torch, the beam, la Farineuse, snow
@@ -41,7 +44,7 @@ const BEAM_VS = `varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; v
 const BEAM_FS = `uniform float uI, uT; uniform vec3 uCol; varying vec2 vUv; varying vec3 vN, vV;
 void main(){ float f = pow(abs(dot(vN, vV)), 1.6); float n = 0.82 + 0.18 * sin(vUv.y * 23.0 - uT * 1.7 + vUv.x * 40.0) * sin(vUv.y * 9.0 + uT * 0.6);
   float a = pow(clamp(vUv.y, 0.0, 1.0), 2.4) * f * n * uI; gl_FragColor = vec4(uCol * a, 1.0); }`;
-const DUST_VS = `attribute vec4 aS; uniform vec3 uPos, uVel, uTP, uTD; uniform float uT, uScale, uA, uTorch, uReach, uYaw; varying float vB, vL;
+const DUST_VS = `attribute vec4 aS; uniform vec3 uPos, uVel, uTP, uTD; uniform float uT, uScale, uA, uTorch, uReach, uYaw, uSp, uBase; varying float vB, vL;
 void main(){ float h = aS.z, ph = aS.x * 6.2832, r1 = aS.y; vec3 p;
   if (aS.w > 0.84) { float side = aS.x > 0.5 ? 1.0 : -1.0, k = fract(aS.x * 7.31); vec3 sh = vec3(side * 0.4, 1.6, 0.0), hand = vec3(side * (0.6 - uReach * 0.32), 0.85 + uReach * 0.6, 0.15 + uReach * 0.95);
     p = mix(sh, hand, k) + (vec3(fract(r1 * 13.1), fract(r1 * 7.7), fract(r1 * 3.3)) - 0.5) * (0.14 + k * 0.12); p.x += sin(uT * 2.0 + k * 5.0 + side) * 0.06 * k; p.y += sin(uT * 1.3 + k * 3.0) * 0.05; }
@@ -50,12 +53,12 @@ void main(){ float h = aS.z, ph = aS.x * 6.2832, r1 = aS.y; vec3 p;
     float ang = ph + uT * (0.35 + 0.9 * r1) * (1.0 + (1.0 - q)); float rr = rad * sqrt(0.15 + 0.85 * r1) * (1.0 + 0.18 * sin(uT * 1.7 + ph * 3.0));
     p = vec3(cos(ang) * rr, q * 1.72 + 0.06 * sin(uT * 2.0 + ph), sin(ang) * rr * 0.8); }
   float cy = cos(uYaw), sy = sin(uYaw); p.xz = vec2(p.x * cy + p.z * sy, -p.x * sy + p.z * cy);
-  p -= uVel * (0.2 + 0.8 * r1) * (0.4 + (1.0 - h) * 0.6); p.y = max(p.y, 0.02);
+  p -= uVel * (0.2 + 0.8 * r1) * (0.4 + (1.0 - h) * 0.6); p += (vec3(fract(r1 * 13.1), fract(h * 7.7) * 0.6, fract(aS.x * 3.3)) - vec3(0.5, 0.1, 0.5)) * uSp * (0.6 + r1 * 1.4); p.y = max(p.y, 0.02);
   vec3 wp = uPos + p; vec3 d = wp - uTP; float dl = max(length(d), 0.001); float cone = smoothstep(0.86, 0.97, dot(d / dl, uTD)) * uTorch / (1.0 + dl * dl * 0.05);
   vec4 mv = modelViewMatrix * vec4(wp, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = max(1.5, (0.13 + fract(aS.w * 17.0) * 0.22) * uScale / -mv.z);
-  vL = cone; vB = uA * smoothstep(0.25, 0.8, -mv.z); }`;
+  vL = cone + uBase; vB = uA * smoothstep(0.25, 0.8, -mv.z) * (1.0 - clamp(uSp * 0.35, 0.0, 0.9)); }`;
 const DUST_FS = `varying float vB, vL; void main(){ float r = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, r); a *= a;
-  vec3 col = mix(vec3(0.2, 0.19, 0.18), vec3(1.25, 1.18, 1.05), clamp(vL * 1.6, 0.0, 1.0)); gl_FragColor = vec4(col, a * vB * (0.3 + vL * 0.25)); }`;
+  vec3 col = mix(vec3(0.1, 0.095, 0.09), vec3(1.25, 1.18, 1.05), clamp(vL * 1.6, 0.0, 1.0)); gl_FragColor = vec4(col, a * vB * (0.3 + vL * 0.25)); }`;
 const SNOW_VS = `attribute vec4 aS; uniform vec3 uC; uniform float uT, uScale; varying float vB;
 void main(){ vec3 box = vec3(60.0, 30.0, 60.0); vec3 p = aS.xyz * box + vec3(sin(uT * 0.5 + aS.w * 30.0) * 0.6 + uT * 0.4, -uT * (0.6 + aS.w * 0.5), 0.0);
   p = mod(p - uC + box * 0.5, box) - box * 0.5 + uC; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
@@ -66,9 +69,11 @@ const SHAFT_FS = `uniform float uI; uniform vec3 uCol; varying float vT; varying
 export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.sfx;
   let S = null, B = null;
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Vector3();
-  const P = { x: 0, z: 0, yaw: 0, spd: 0, moving: false, run: false, stam: 1, still: 0, torch: false, has: false, ph: 0, noise: 0, hidden: false, cover: false };
-  const E = { on: false, x: 0, z: 0, vx: 0, vz: 0, mode: 'drift', tx: 0, tz: 0, wait: 0, wi: 0, lost: 0, a: 0, ghost: false, cfg: null, hunt: 0 };
-  const st = { f: 0, ph: 'play', pt: 0, t: 0, ft: 0, black: 1, white: 0, ban: 0, read: -1, readA: 0, found: [], hint: 0, beat: 0, creak: 4, thud: 9, whis: 0, glimpse: 0, end: '', endT: 0, camK: 0, prox: 0, pass: 0 };
+  const P = { x: 0, z: 0, yaw: 0, vyaw: 0, spd: 0, moving: false, run: false, tired: false, stam: 1, still: 0, torch: false, has: false, ph: 0, noise: 0, hidden: false, cover: false, s: 0 };
+  const E = { on: false, x: 0, z: 0, vx: 0, vz: 0, mode: 'off', tx: 0, tz: 0, wait: 0, wi: 0, lost: 0, a: 0, sp: 0, base: 0, t: 0, n: 0, seen: 0, hunch: 0, lag: 9, cfg: null, hunt: 0 };
+  // her trail (breadcrumbs every 0.6 m: the stalker walks it, the prints are laid on it), the echo of her steps; pooled
+  const TR = Array.from({ length: 400 }, () => ({ x: 0, z: 0, s: 0, yaw: 0 })), trail = { n: 0 }, pr = { i: 0, side: 1 }, echo = { n: 0, q: [0, 0, 0, 0], tail: 0 }, _m4 = new THREE.Matrix4(), _qt = new THREE.Quaternion(), _sc = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
+  const st = { f: 0, ph: 'play', pt: 0, t: 0, ft: 0, black: 1, white: 0, ban: 0, read: -1, readA: 0, found: [], hint: 0, beat: 0, creak: 4, thud: 9, whis: 0, glimpse: 0, end: '', endT: 0, camK: 0, prox: 0, pass: 0, drip: 2, groan: 6, jolt: 0, flash: 0, moved: 0, lampsOut: -1, scare: 0, pant: 0 };
 
   // ---------------------------------------------------------------- textures (canvas, drawn once)
   const tex = (w, h, paint, rep = true) => { const o = document.createElement('canvas'); o.width = w; o.height = h; const g = o.getContext('2d'); paint(g, w, h); const t = new THREE.CanvasTexture(o); t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
@@ -177,6 +182,17 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
     const bg = new THREE.CylinderGeometry(.04, 2.3, 7.5, 28, 1, true); bg.translate(0, -3.75, 0); bg.rotateX(-Math.PI / 2);
     B.beamU = { uI: { value: .16 }, uT: { value: 0 }, uCol: { value: new THREE.Color(1, .88, .68) } }; const beam = new THREE.Mesh(bg, new THREE.ShaderMaterial({ vertexShader: BEAM_VS, fragmentShader: BEAM_FS, uniforms: B.beamU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     beam.frustumCulled = false; beam.userData.noShadow = true; sc.add(beam); B.beam = beam;
+    // ---- Miko's view: the top of her snout at the bottom of the picture, the torch held in her mouth, its lens
+    { const rig = new THREE.Group(); S.cam.add(rig); B.rig = rig; const sn = LP({ jitter: 0 }), tc = LP({ jitter: 0 });
+      sn.sph(0, -.262, -.36, .15, .1, .32, 0xb0602e).sph(0, -.262, -.3, .2, .12, .2, 0xa85a2a).sph(0, -.236, -.515, .06, .042, .045, 0x16100c).sph(-.01, -.221, -.52, .016, .008, .012, 0x9a96a0, 0, 0, 0, 1);
+      tc.cyl(0, -.275 - .17, -.43, .042, .34, 0x1a1a1c, 16, 1, Math.PI / 2).cyl(0, -.275 - .035, -.62, .058, .07, 0x3a3a3e, 16, 1, Math.PI / 2).cyl(0, -.275 - .01, -.57, .047, .02, 0x8a8a80, 16, 1, Math.PI / 2);
+      const sm = S.mat({ vc: true, rough: .9 }); sm.color.setScalar(.5); const tm2 = S.mat({ vc: true, rough: .35, metal: .5 }); B.snout = sn.mesh(sm); B.rigTorch = tc.mesh(tm2); for (const m of [B.snout, B.rigTorch]) { m.userData.noShadow = true; m.frustumCulled = false; rig.add(m); }
+      const ln = new THREE.Mesh(new THREE.CircleGeometry(.05, 18), glowM); ln.rotation.y = Math.PI; ln.position.set(0, -.275, -.656); ln.userData.noShadow = true; B.rigTorch.add(ln); B.rigLens = ln; }
+    // ---- flour prints: pale smudges that follow her, laid where she isn't looking (one instanced draw)
+    { const pt = tex(64, 128, (g, w, h) => { const blob = (x, y, rx, ry, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry)); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.translate(x, y); g.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry)); g.translate(-x, -y); g.fillStyle = gr; g.fillRect(x - 64, y - 64, 128, 128); g.restore(); };
+        blob(32, 80, 15, 34, .8); blob(32, 34, 13, 16, .7); for (let i = 0; i < 5; i++) blob(18 + i * 7, 12 + Math.abs(i - 2) * 3, 4, 6, .6); for (let i = 0; i < 14; i++) blob(32 + (Math.random() - .5) * 40, 20 + Math.random() * 100, 3, 3, .25); }, false);
+      const pm = S.mat({ map: pt, transparent: true, rough: 1 }); pm.color.setRGB(1, .97, .9); pm.emissive.setRGB(.035, .034, .03); pm.depthWrite = false; pm.polygonOffset = true; pm.polygonOffsetFactor = -2;
+      const pg = new THREE.PlaneGeometry(.24, .46); pg.rotateX(-Math.PI / 2); const im = new THREE.InstancedMesh(pg, pm, 48); im.count = 0; im.frustumCulled = false; im.userData.noShadow = true; sc.add(im); B.prints = im; }
     // ---- dust motes, everywhere, lit by the torch and the windows
     { const N = 900, a = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) a[i] = Math.random(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('aS', new THREE.BufferAttribute(a, 4));
       B.moteU = { uC: { value: new THREE.Vector3() }, uTP: { value: new THREE.Vector3() }, uTD: { value: new THREE.Vector3(0, 0, 1) }, uT: { value: 0 }, uScale: { value: 400 }, uTorch: { value: 0 }, uWin: { value: 1 }, uCol: { value: new THREE.Color(1, .9, .74) } };
@@ -184,7 +200,7 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
     // ---- la Farineuse
     { const N = K.hd ? 1700 : 1100, a = new Float32Array(N * 4); for (let i = 0; i < N; i++) { a[i * 4] = Math.random(); a[i * 4 + 1] = Math.random(); a[i * 4 + 2] = Math.pow(Math.random(), .75); a[i * 4 + 3] = Math.random(); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('aS', new THREE.BufferAttribute(a, 4));
-      B.dustU = { uPos: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3() }, uTP: { value: new THREE.Vector3() }, uTD: { value: new THREE.Vector3(0, 0, 1) }, uT: { value: 0 }, uScale: { value: 400 }, uA: { value: 0 }, uTorch: { value: 0 }, uReach: { value: 0 }, uYaw: { value: 0 } };
+      B.dustU = { uPos: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3() }, uTP: { value: new THREE.Vector3() }, uTD: { value: new THREE.Vector3(0, 0, 1) }, uT: { value: 0 }, uScale: { value: 400 }, uA: { value: 0 }, uTorch: { value: 0 }, uReach: { value: 0 }, uYaw: { value: 0 }, uSp: { value: 0 }, uBase: { value: 0 } };
       const m = new THREE.Points(g, new THREE.ShaderMaterial({ vertexShader: DUST_VS, fragmentShader: DUST_FS, uniforms: B.dustU, transparent: true, depthWrite: false })); m.frustumCulled = false; sc.add(m); B.dust = m;
       // the flour she drags along the floor: a pale, uneven skirt
       const ft = tex(128, 128, (g, w, h) => { for (let i = 0; i < 40; i++) { const x = w / 2 + (Math.random() - .5) * w * .5, y = h / 2 + (Math.random() - .5) * h * .5, r = 10 + Math.random() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); } }, false);
@@ -253,7 +269,8 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
       for (let x = .6; x < RX; x += 1.1) hcyl(mt, x, .5, 5.85, .05, .96, 0x5a5e62, 10, 'z'); mt.box(RX / 2, .44, 5.37, RX, .12, .04, 0x3a4048); mt.box(RX / 2, .44, 6.33, RX, .12, .04, 0x3a4048);
       mt.box(RX / 2, .55, 5.85, RX, .04, .9, 0x24221f); ob(0, 5.2, 12.7, 6.6, .7); ob(15.3, 5.2, RX, 6.6, .7);/* the gallery belt on its idlers */
       bev(wd, 4.2, .68, 2.2, 1.7, .07, .9, 0x7a5a3a, .02); for (const [a, b] of [[-.78, -.38], [.78, -.38], [-.78, .38], [.78, .38]]) wd.box(4.2 + a, 0, 2.2 + b, .07, .68, .07, 0x5a3a24); wd.box(4.6, .45, 2.2, .7, .22, .8, 0x6a4a30); mt.box(4.6, .53, 1.74, .14, .03, .02, 0x8a7a5a); wd.box(4.2, .3, 2.58, 1.5, .38, .03, 0x5a3a24);
-      bev(wd, 3.2, .42, 1.6, .5, .06, .5, 0x5a3a24, .015); for (const [a, b] of [[-.22, -.22], [.22, -.22], [-.22, .22], [.22, .22]]) wd.box(3.2 + a, 0, 1.6 + b, .045, .42, .045, 0x4a2e1c); wd.box(3.42, .48, 1.85, .045, .55, .045, 0x4a2e1c); wd.box(2.98, .48, 1.85, .045, .55, .045, 0x4a2e1c); wd.box(3.2, .8, 1.85, .5, .14, .03, 0x5a3a24); ob(3.3, 1.7, 5.1, 2.7, .8);/* his desk, his chair */
+      { const ch = LP({ jitter: .06 }); ch.uvs = 1 / 2; bev(ch, 0, .42, 0, .5, .06, .5, 0x5a3a24, .015); for (const [a, b] of [[-.22, -.22], [.22, -.22], [-.22, .22], [.22, .22]]) ch.box(a, 0, b, .045, .42, .045, 0x4a2e1c); ch.box(.22, .48, .25, .045, .55, .045, 0x4a2e1c); ch.box(-.22, .48, .25, .045, .55, .045, 0x4a2e1c); ch.box(0, .8, .25, .5, .14, .03, 0x5a3a24);
+        B.chair = new THREE.Mesh(grime(ch.geo(), GIN), M.woodM); B.chair.position.set(3.2, 0, 1.6); grp.add(B.chair); } ob(3.3, 1.7, 5.1, 2.7, .8);/* his desk, his chair (on its own: it moves) */
       bev(mt, 4.7, .75, 2.3, .38, .24, .2, 0x3a2a1c, .03); gw.box(4.62, .83, 2.195, .18, .07, .01, 0xffb060); hcyl(mt, 4.83, .86, 2.195, .025, .03, 0x1a1a1a, 10, 'z'); hcyl(mt, 4.83, .8, 2.195, .025, .03, 0x1a1a1a, 10, 'z'); mt.box(4.7, .99, 2.3, .26, .02, .02, 0x1a1a1a);
       mt.cyl(3.9, .75, 2.2, .07, .26, 0x2a4a3a, 16); mt.cyl(3.9, 1.01, 2.2, .06, .07, 0x8a8a80, 16, .85); mt.cyl(3.98, .75, 2.32, .045, .07, 0x8a8a80, 12, .9);/* a radio, a thermos and its cup */
       for (let i = 0; i < 7; i++) { const x = 8 + (i % 3) * .55, z = -5.8 + (i / 3 | 0) * .7; sack(x, i > 5 ? .4 : 0, z, .5, .4, .7, hash(i) * .3); } ob(7.6, -6.3, 9.8, -4.3, 1);/* flour sacks */
@@ -374,7 +391,7 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
 
   // ---------------------------------------------------------------- modes: inside (one floor) or outside
   function setInside(f) { B.out.visible = false; B.shell.visible = true; B.motes.visible = true; for (let i = 0; i < 4; i++) B.floors[i].grp.visible = i === f;
-    const F = FLOORS[f], fl = B.floors[f]; S.fog.near = 5; S.fog.far = 34; S.fog.color.copy(S.lin(0x07080d)); aimSun(RX / 2, 0, 0, [.32, .52, -1], 22, 1.7, 0x8fa6e0); S.hemi.intensity = .34;
+    const F = FLOORS[f], fl = B.floors[f]; S.fog.near = 5; S.fog.far = 34; S.fog.color.copy(S.lin(0x07080d)); aimSun(RX / 2, 0, 0, [.32, .52, -1], 22, 1.7, 0x8fa6e0); S.hemi.intensity = .34; B.sun.shadow.autoUpdate = false; B.sun.shadow.needsUpdate = true;
     const R = 240, H = 196; B.back.scale.set(R, H, R); B.back.position.set(RX / 2, 1.2 - F.elev * 26 - H * (1 - B.city.horizon), -6);
     B.neonG.visible = true; B.neonG.position.set(RX / 2, 5.6 + F.elev * 1.5, -RZ - 3); B.neonG.scale.set(1, .3, 1); B.neonG.material.color.setScalar(.06 + F.elev * .16); B.neonL.position.set(RX / 2, 6.5, -RZ - 2); B.neonL.userData.base = 1.5 + F.elev * 5; B.neonL.distance = 26;
     B.shaftU.uI.value = .018 + F.elev * .01;
@@ -382,7 +399,7 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
     if (F.hatch) { B.exitL.position.set(F.hatch[0], 1.6, F.hatch[1]); B.exitL.userData.base = 3; } else { B.exitL.position.set(.8, 1.6, 0); B.exitL.userData.base = 4; }
     placeBeacon(); }
   function setOutside() { B.out.visible = true; B.shell.visible = false; B.motes.visible = false; for (const fl of B.floors) fl.grp.visible = false; B.dust.visible = false; B.neonG.visible = false;
-    S.fog.near = 40; S.fog.far = 300; S.fog.color.copy(S.lin(0x0c0d1a)); aimSun(6, 0, -6, [-.3, .6, .7], 40, .9, 0x9aa8d8); S.hemi.intensity = .75;
+    S.fog.near = 40; S.fog.far = 300; S.fog.color.copy(S.lin(0x0c0d1a)); aimSun(6, 0, -6, [-.3, .6, .7], 40, .9, 0x9aa8d8); S.hemi.intensity = .75; B.sun.shadow.autoUpdate = true; if (B.rig) B.rig.visible = false;
     const R = 230, H = 190; B.back.scale.set(R, H, R); B.back.position.set(10, 4 - H * (1 - B.city.horizon), 20);
     B.lights[0].position.set(4, 3, -9); B.lights[0].color.copy(S.lin(0xffb070)); B.lights[0].userData.base = 14; B.lights[0].distance = 16;
     B.lights[1].position.set(2, 48, -10); B.lights[1].color.copy(S.lin(0xff2a20)); B.lights[1].userData.base = 90; B.lights[1].distance = 40;
@@ -394,124 +411,188 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
   function placeBeacon() { const [fx, fy] = B.city.pvm, th = B.TH[0] + (1 - fx) * B.TH[1], s = B.back.scale, p = B.back.position; const G = B.beaconG; G.position.set(p.x + Math.sin(th) * s.x * .985, p.y + (1 - fy) * s.y, p.z + Math.cos(th) * s.z * .985); G.lookAt(p.x, G.position.y, p.z); B.beacon.scale.set(s.x * .012, s.y * .8, 1); }
 
   // ---------------------------------------------------------------- play
-  function startFloor(f) { st.f = f; st.ft = 0; st.ban = 2.6; const F = FLOORS[f]; P.x = F.start[0]; P.z = F.start[1]; P.yaw = F.start[2]; P.spd = 0; P.still = 0; st.read = -1; setInside(f);
-    E.on = !!F.ent; E.ghost = false; E.a = 0; E.mode = 'drift'; E.wi = 0; E.lost = 0; E.vx = E.vz = 0; E.cfg = F.ent; E.gt = 0; if (F.ent) { E.x = F.ent.at[0]; E.z = F.ent.at[1]; } B.dust.visible = E.on; st.glimpse = 0; snapCam(); }
-  function snapCam() { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); S.cam.position.set(P.x - fx * 2.7, 1.45, P.z - fz * 2.7); clampCam(S.cam.position); st.camK = 0; }
+  function startFloor(f) { st.f = f; st.ft = 0; st.ban = 2.6; const F = FLOORS[f]; P.x = F.start[0]; P.z = F.start[1]; P.yaw = F.start[2]; P.vyaw = 0; P.spd = 0; P.still = 0; P.s = 0; st.read = -1; setInside(f);
+    B.aimYaw = P.yaw; Object.assign(E, { on: false, mode: 'off', a: 0, sp: 0, base: 0, vx: 0, vz: 0, t: 0, n: 0, seen: 0, wi: 0, lost: 0, hunt: 0, hunch: 6, wait: F.her === 'stalk' ? 1 : R(6, 9), lag: 9, cfg: F.ent || null });
+    B.dust.visible = false; trail.n = 0; crumb(); B.prints.count = 0; pr.i = 0; echo.n = 0; echo.tail = 0; echo.q.fill(0); st.lampsOut = -1; st.scare = 0; st.pass = 0; st.push = 0; st.camK = 0; st.stand = 0; st.echo0 = st.echo1 = st.echo2 = 0; }
   const inBox = (x, z, y, b, m = 0) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m && y < b.h + .1;
-  function clampCam(p) { p.x = clamp(p.x, .35, RX - .35); p.z = clamp(p.z, -RZ + .5, RZ - .35); p.y = clamp(p.y, .4, CEIL - .3); }
   function collide() { const r = .36, OB = B.floors[st.f].OB; for (let k = 0; k < 2; k++) for (const b of OB) { if (b.h < .05) continue; const cx = clamp(P.x, b.x0, b.x1), cz = clamp(P.z, b.z0, b.z1), dx = P.x - cx, dz = P.z - cz, d2 = dx * dx + dz * dz;
       if (d2 < r * r) { if (d2 > 1e-8) { const d = Math.sqrt(d2), q = (r - d) / d; P.x += dx * q; P.z += dz * q; } else { const l = P.x - b.x0, rr = b.x1 - P.x, t = P.z - b.z0, bo = b.z1 - P.z, m = Math.min(l, rr, t, bo); if (m === l) P.x = b.x0 - r; else if (m === rr) P.x = b.x1 + r; else if (m === t) P.z = b.z0 - r; else P.z = b.z1 + r; } } }
     P.x = clamp(P.x, st.f === 3 && Math.abs(P.z) < 1.2 ? .1 : .4, RX - .4); P.z = clamp(P.z, -RZ + .45, RZ - .45); }
   function nearCover() { for (const b of B.floors[st.f].OB) if (b.cover && b.h > .5 && P.x > b.x0 - .9 && P.x < b.x1 + .9 && P.z > b.z0 - .9 && P.z < b.z1 + .9) return true; return false; }
+  const blocked = (x, z) => { if (x < .8 || x > RX - .8 || z < -RZ + .8 || z > RZ - .8) return true; for (const b of B.floors[st.f].OB) if (b.h > .5 && inBox(x, z, 0, b, .3)) return true; return false; };
+  // what she can see: a point in front of her eyes (cosine against her heading), a point in the torch's cone (and near enough to be lit)
+  const look = (x, z) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz) || 1; return (dx * Math.sin(P.yaw) + dz * Math.cos(P.yaw)) / d; };
+  const lit = (x, z, far = 15) => { if (!P.has || !P.torch || !B.spD) return false; _q.set(x - B.spP.x, 1.2 - B.spP.y, z - B.spP.z); const d = _q.length(); return d < far && _q.dot(B.spD) / d > .9; };
+  function crumb() { if (trail.n >= TR.length) { for (let i = 0; i < TR.length - 100; i++) Object.assign(TR[i], TR[i + 100]); trail.n -= 100; pr.i = Math.max(0, pr.i - 100); } const c = TR[trail.n++]; c.x = P.x; c.z = P.z; c.s = P.s; c.yaw = P.yaw; }
+  const atS = s => { for (let i = trail.n - 1; i >= 0; i--) if (TR[i].s <= s) return TR[i]; return TR[0]; };
   // the recordings (CC0, audio/tv/silo and shared): the bins' air, the horror bed, her breath, a heart, doors, metal steps, creaks and thuds
-  const REC = ['silo/drone', 'silo/breath', 'silo/heart_slow', 'silo/heart_fast', 'silo/stinger', 'silo/door_open', 'silo/door_close', 'silo/step', 'silo/creak', 'silo/thud', 'shared/switch', 'shared/wind', 'silo/blower', 'silo/match', 'silo/whisper', 'silo/whoosh', 'silo/bowed', 'silo/glass', 'shared/chime_d5'];/* (and the real hum, match, whispers, chime, glass, bowed cymbal: BigSoundBank, VCSL, CC0) */
+  const REC = ['silo/drone', 'silo/breath', 'silo/heart_slow', 'silo/heart_fast', 'silo/stinger', 'silo/door_open', 'silo/door_close', 'silo/step', 'silo/creak', 'silo/thud', 'shared/switch', 'shared/wind', 'silo/blower', 'silo/match', 'silo/whisper', 'silo/whoosh', 'silo/bowed', 'silo/glass', 'shared/chime_d5'];
   const quiet = () => { X.music.stop(); X.loop('silo/drone', null); X.loop('silo/breath', null); };
-  function lose(self) { if (st.ph !== 'play') return; st.ph = 'lose'; st.pt = 0; self.overTitle = 'Caught'; X.play('silo/stinger', { vol: 1, rate: .85, fb: () => { X.noise(2.4, 2400, .1, 0, 'bandpass', .5, 300); X.tone(220, 2.4, 'sine', .06, 0, 40); } }); quiet(); X.drone('silo_wind', null); X.loop('silo_hum', null); X.drone('silo_her', null); }
-  function win(self) { st.ph = 'win'; st.pt = 0; self.overTitle = 'Outside'; const bonus = 1000 + Math.max(0, 600 - Math.round(st.t)) * 2; self.score += bonus; X.play('silo/door_open', { vol: .7, rate: .7, fb: () => { X.noise(1.2, 500, .08, 0, 'lowpass'); X.kick(0, .2); } }); quiet(); X.loop('silo_hum', null); X.drone('silo_her', null); X.loop('shared/wind', { vol: .45, xf: 1.2, fb: { noise: true, filter: 900, vol: .03 } }); }
+  function lose(self) { if (st.ph !== 'play') return; st.ph = 'lose'; st.pt = 0; self.overTitle = 'Caught'; st.jolt = 1; E.mode = 'catch'; X.play('silo/stinger', { vol: 1, rate: .85, fb: () => { X.noise(2.4, 2400, .1, 0, 'bandpass', .5, 300); X.tone(220, 2.4, 'sine', .06, 0, 40); } }); quiet(); X.loop('silo_hum', null); }
+  function win(self) { st.ph = 'win'; st.pt = 0; self.overTitle = 'Outside'; const bonus = 1000 + Math.max(0, 300 - Math.round(st.t)) * 4; self.score += bonus; X.play('silo/door_open', { vol: .7, rate: .7, fb: () => { X.noise(1.2, 500, .08, 0, 'lowpass'); X.kick(0, .2); } }); quiet(); X.loop('silo_hum', null); X.loop('shared/wind', { vol: .45, xf: 1.2, fb: { noise: true, filter: 900, vol: .03 } }); }
+  // a sound placed around her: pan from its bearing (behind is quieter and duller)
+  const panOf = (x, z) => { const a = Math.atan2(x - P.x, z - P.z) - P.yaw; return clamp(-Math.sin(a), -1, 1) * .8; };
+  const whoosh = (v = .3) => X.play('silo/whoosh', { vol: v, rate: R(.55, .7), gap: .6, fb: () => X.noise(1.4, 1800, .04, 0, 'bandpass', 1, 400) });
+  function dissolve(fast) { if (E.mode === 'gone') return; E.mode = 'gone'; E.t = 0; E.a0 = E.a; E.k = fast ? 1.6 : .8; whoosh(fast ? .35 : .18); if (fast) X.play('silo/glass', { vol: .16, rate: R(.8, .95), gap: 2, fb: () => X.noise(1.2, 3000, .02, 0, 'highpass') }); }
+  function appear(x, z, mode, base) { E.on = true; B.dust.visible = true; E.x = x; E.z = z; E.vx = E.vz = 0; E.mode = mode; E.t = 0; E.a = 0; E.sp = 0; E.base = base; E.seen = 0; E.n++; }
 
   const game = { overTitle: '', score: 0,
-    init() { if (!S) build(); Object.assign(st, { ended: 0, ph: 'play', pt: 0, t: 0, black: 1, white: 0, found: [], hint: 0, beat: 0, creak: 3, thud: 8, whis: 0, endT: 0, pass: 0 }); this.score = 0; this.overTitle = '';
-      P.has = false; P.torch = false; P.stam = 1; startFloor(0); st.ban = 0; st.wake = 0; B.miko.visible = true;
+    init() { if (!S) build(); Object.assign(st, { ended: 0, ph: 'play', pt: 0, t: 0, black: 1, white: 0, found: [], hint: 0, beat: 0, creak: 3, thud: 8, whis: 0, endT: 0, pass: 0, drip: 2, groan: 7, jolt: 0, flash: 0, moved: 0, pant: 0 }); this.score = 0; this.overTitle = '';
+      P.has = false; P.torch = false; P.stam = 1; P.tired = false; startFloor(0); st.ban = 0; B.miko.visible = false; B.rig.visible = true; B.chair.position.set(3.2, 0, 1.6); B.chair.rotation.set(0, 0, 0); for (const d of B.door) d.rotation.y = 0;
       X.preload(REC); X.loop('shared/wind', null); X.loop('silo/drone', { vol: .5, xf: 2, fb: { noise: true, filter: 380, vol: .028 } }); X.loop('silo/blower', { id: 'silo_hum', vol: .3, fb: { note: 31, type: 'sine', vol: .022, filter: 220 } }); },
-    press(k) { if (st.ph !== 'play') return; if (k === 'Space' && P.has) { P.torch = !P.torch; X.play('shared/switch', { vol: .3, rate: P.torch ? 1 : .85, fb: () => { X.tone(1900, .02, 'square', .025); X.tone(1200, .03, 'square', .02, .03); } }); }
-      if (k === 'Space' && st.read >= 0) st.readA = Math.min(st.readA, .99); },
-    step(dt) { st.t += dt; st.ft += dt; st.ban = Math.max(0, st.ban - dt); st.hint = Math.max(0, st.hint - dt); B.time = (B.time || 0) + dt;
+    press(k) { if (st.ph !== 'play') return; if (k === 'Space' && P.has) { P.torch = !P.torch; X.play('shared/switch', { vol: .3, rate: P.torch ? 1 : .85, fb: () => { X.tone(1900, .02, 'square', .025); X.tone(1200, .03, 'square', .02, .03); } }); } },
+    step(dt) { st.t += dt; st.ft += dt; st.ban = Math.max(0, st.ban - dt); st.hint = Math.max(0, st.hint - dt); B.time = (B.time || 0) + dt; st.jolt = Math.max(0, st.jolt - dt * 2.5); st.flash = Math.max(0, st.flash - dt * 4);
       if (st.ph === 'play' || st.ph === 'down') X.music.play('silo/music', { vol: .8 });/* (the horror bed; no synth song stands in for it) */
-      if (st.ph === 'down') { st.pt += dt; if (st.pt < .9) { st.black = st.pt / .9; if ((st.pt * 6 | 0) !== ((st.pt - dt) * 6 | 0)) X.play('silo/step', { vol: .14, rate: R(.85, .95), fb: () => X.step(.02, true) }); } else if (st.pt < 1.0) { if (st.f === st.next - 1) { startFloor(st.next); X.play('silo/door_close', { vol: .4, rate: .65 }); } st.black = 1; } else { st.black = Math.max(0, 1 - (st.pt - 1.0) / .8); if (st.pt > 1.8) st.ph = 'play'; } return; }
-      if (st.ph === 'lose') { st.pt += dt; st.white = Math.min(1, st.pt / 1.4); E.a = Math.max(0, E.a - dt); if (st.pt > 4.2 && !st.ended) { st.ended = 1; K.end(); } return; }
-      if (st.ph === 'win') { st.pt += dt; if (st.pt < .9) { for (const d of B.door) d.rotation.y = (d.position.z > 0 ? 1 : -1) * st.pt * 1.6; st.black = 0; st.white = st.pt / .9 * .9; }
-        else if (!B.out.visible) { setOutside(); st.white = .9; P.x = 4; P.z = -11.2; P.yaw = 0; }
+      if (st.ph === 'down') { st.pt += dt; if (st.pt < .7) { st.black = st.pt / .7; if ((st.pt * 7 | 0) !== ((st.pt - dt) * 7 | 0)) X.play('silo/step', { vol: .14, rate: R(.85, .95), fb: () => X.step(.02, true) }); } else if (st.pt < .8) { if (st.f === st.next - 1) { startFloor(st.next); X.play('silo/door_close', { vol: .4, rate: .65 }); } st.black = 1; } else { st.black = Math.max(0, 1 - (st.pt - .8) / .7); if (st.pt > 1.5) st.ph = 'play'; } return; }
+      if (st.ph === 'lose') { st.pt += dt; st.white = clamp((st.pt - .35) / 1.1, 0, 1); E.x = lerp(E.x, P.x + Math.sin(P.yaw) * .5, dt * 6); E.z = lerp(E.z, P.z + Math.cos(P.yaw) * .5, dt * 6); E.hunt = 1; E.a = Math.min(1.6, E.a + dt); if (st.pt > 4.2 && !st.ended) { st.ended = 1; K.end(); } return; }
+      if (st.ph === 'win') { st.pt += dt; if (st.pt < .9) { for (const d of B.door) d.rotation.y = (d.position.z > 0 ? 1 : -1) * (.18 + st.pt * 1.4); st.black = 0; st.white = st.pt / .9 * .9; P.x = Math.max(.2, P.x - dt * 1.5); }
+        else if (!B.out.visible) { setOutside(); st.white = .9; P.x = 4; P.z = -11.2; P.yaw = 0; B.miko.visible = true; E.on = false; B.dust.visible = false; }
         else { st.white = Math.max(0, st.white - dt * .8); P.z = Math.min(-2.6, P.z + dt * 2.6 * clamp(1 - (P.z + 4) / 2, .2, 1)); P.spd = P.z > -2.7 ? 0 : 2.4; P.ph += dt * 9; }
-        if (st.pt > 10 && !st.ended) { st.ended = 1; X.drone('silo_wind', null); X.loop('shared/wind', null); K.end(); } return; }
+        if (st.pt > 10 && !st.ended) { st.ended = 1; X.loop('shared/wind', null); K.end(); } return; }
       st.ended = 0;
       // the opening: she wakes on the gallery floor
-      if (st.black > 0 && st.f === 0 && st.t < 3) st.black = Math.max(0, 1 - st.t / 2.2); else st.black = Math.max(0, st.black - dt * 2);
-      const canMove = !(st.f === 0 && st.t < 1.4), hx = canMove ? K.hx() : 0, hy = canMove ? K.hy() : 0;
-      P.run = (K.H('ShiftLeft') || K.H('ShiftRight')) && hy < 0 && P.stam > .02; if (P.run) P.stam = Math.max(0, P.stam - dt / 2.4); else P.stam = Math.min(1, P.stam + dt * (hy === 0 ? .4 : .22));
-      P.yaw -= hx * (P.run ? 2.0 : 2.5) * dt; const want = hy < 0 ? (P.run ? 4.4 : 2.3) : hy > 0 ? -1.1 : 0; P.spd = lerp(P.spd, want, 1 - Math.exp(-dt * 9));
-      const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); P.x += fx * P.spd * dt; P.z += fz * P.spd * dt; collide();
-      P.moving = Math.abs(P.spd) > .25 || (hx !== 0 && canMove); P.still = P.moving ? 0 : P.still + dt;
-      const pp = P.ph; P.ph += Math.abs(P.spd) * dt * 3.6; if (Math.floor(pp / Math.PI) !== Math.floor(P.ph / Math.PI) && Math.abs(P.spd) > .3) X.play('silo/step', { vol: P.run ? .32 : .12, rate: R(.92, 1.08), gap: .15, fb: () => X.step(P.run ? .04 : .016, !P.run) });
+      if (st.black > 0 && st.f === 0 && st.t < 3) st.black = Math.max(0, 1 - st.t / 2); else st.black = Math.max(0, st.black - dt * 2);
+      const canMove = !(st.f === 0 && st.t < 1.2), hx = canMove ? K.hx() : 0, hy = canMove ? K.hy() : 0;
+      // walking, running (while the breath lasts), turning: brisk, smoothed
+      if (P.stam <= 0) P.tired = true; else if (P.stam > .35) P.tired = false;
+      P.run = (K.H('ShiftLeft') || K.H('ShiftRight')) && hy < 0 && !P.tired; if (P.run) P.stam = Math.max(0, P.stam - dt / 3.4); else P.stam = Math.min(1, P.stam + dt * (hy === 0 ? .32 : .2));
+      P.vyaw = lerp(P.vyaw, -hx * (P.run ? 2.3 : 2.8), 1 - Math.exp(-dt * 12)); P.yaw += P.vyaw * dt;
+      const want = hy < 0 ? (P.run ? 5.6 : P.tired ? 2.2 : 3.3) : hy > 0 ? -1.8 : 0; P.spd = lerp(P.spd, want, 1 - Math.exp(-dt * 10));
+      const ox = P.x, oz = P.z, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); P.x += fx * P.spd * dt; P.z += fz * P.spd * dt; collide(); P.s += Math.hypot(P.x - ox, P.z - oz); if (P.s - TR[trail.n - 1].s > .6) crumb();
+      P.moving = Math.abs(P.spd) > .25 || (Math.abs(P.vyaw) > .3 && canMove); P.still = P.moving ? 0 : P.still + dt;
+      const pp = P.ph; P.ph += Math.abs(P.spd) * dt * 2.9; if (Math.floor(pp / Math.PI) !== Math.floor(P.ph / Math.PI) && Math.abs(P.spd) > .3) { X.play('silo/step', { vol: P.run ? .3 : .13, rate: R(.95, 1.1), gap: .12, fb: () => X.step(P.run ? .04 : .016, !P.run) });
+        if (echo.n > 0) { echo.n--; echo.tail = 2; const i = echo.q.indexOf(0); if (i >= 0) echo.q[i] = st.t + R(.26, .34); } }
+      // the steps that are not hers: a beat behind, and two more after she stops
+      if (echo.tail > 0 && echo.n <= 0 && !P.moving && echo.q.every(q => q === 0)) { echo.q[0] = st.t + .45; echo.q[1] = st.t + 1.05; echo.tail = 0; }
+      for (let i = 0; i < 4; i++) if (echo.q[i] && st.t >= echo.q[i]) { echo.q[i] = 0; X.play('silo/step', { vol: .1, rate: R(.74, .82), pan: R(-.25, .25), fb: () => X.step(.012, true) }); }
+      if (P.stam < .25 && (st.pant -= dt) < 0) { st.pant = .42; X.noise(.2, 1300, .018, 0, 'bandpass', 1.4, 900); }
       P.cover = nearCover(); P.hidden = P.still > .8 && (!P.torch || P.cover);
       P.noise = P.hidden ? 0 : P.run ? 13 : Math.abs(P.spd) > .3 ? (P.cover ? 3.4 : 4.6) : 0; P.warm = P.torch ? (P.cover ? 3 : 6.5) : 0;
       // the torch on the floor, the notes, the way down, the door
-      if (!P.has && Math.hypot(P.x - 3.6, P.z - .5) < .9) { P.has = true; P.torch = true; st.hint = 5; X.play('silo/match', { vol: .35, fb: () => { X.tone(1500, .03, 'square', .03); X.noise(.2, 1200, .03); } }); }
-      st.read = -1; for (const i of B.floors[st.f].notes) { const n = NOTES[i]; if (Math.hypot(P.x - n.x, P.z - n.z) < 1.0) { st.read = i; if (!st.found.includes(i)) { st.found.push(i); this.score += 100; X.play('shared/chime_d5', { vol: .2, fb: () => { X.noise(.3, 3200, .04, 0, 'highpass'); X.noise(.2, 2400, .03, .12, 'highpass'); } }); } } }
+      if (!P.has && Math.hypot(P.x - 3.6, P.z - .5) < 1.0) { P.has = true; P.torch = true; st.hint = 5; X.play('silo/match', { vol: .35, fb: () => { X.tone(1500, .03, 'square', .03); X.noise(.2, 1200, .03); } }); }
+      st.read = -1; for (const i of B.floors[st.f].notes) { const n = NOTES[i]; if (Math.hypot(P.x - n.x, P.z - n.z) < 1.1) { st.read = i; if (!st.found.includes(i)) { st.found.push(i); this.score += 100; X.play('shared/chime_d5', { vol: .2, fb: () => { X.noise(.3, 3200, .04, 0, 'highpass'); X.noise(.2, 2400, .03, .12, 'highpass'); } }); } } }
       st.readA = st.read >= 0 ? Math.min(1, st.readA + dt * 4) : Math.max(0, st.readA - dt * 4);
-      const F = FLOORS[st.f]; if (F.hatch && Math.hypot(P.x - F.hatch[0], P.z - F.hatch[1]) < .75) { st.ph = 'down'; st.pt = 0; st.next = st.f + 1; X.play('silo/door_open', { vol: .45, rate: .6, fb: () => { X.noise(.9, 200, .05, 0, 'lowpass'); X.tone(90, .8, 'sawtooth', .012, .2, 60, .2); } }); return; }
-      if (st.f === 3 && P.x < .45 && Math.abs(P.z) < 1.2) return win(this);
-      // the glimpse, on the gallery: she rises from bin 17, crosses to the windows and is gone
-      if (st.f === 0) { if (!st.glimpse && P.x > 13) { st.glimpse = 1; E.on = true; E.ghost = true; E.x = 22; E.z = 3.3; E.a = 0; E.vx = E.vz = 0; B.dust.visible = true; X.play('silo/glass', { vol: .35, rate: .9, fb: () => X.noise(2.2, 900, .05, 0, 'bandpass', 2, 3000) }); X.play('silo/stinger', { vol: .45 }); }
-        if (E.ghost && E.on) { const t = st.ft; E.gt = (E.gt || 0) + dt; const k = E.gt; E.a = k < 1.5 ? k / 1.5 : k < 5 ? 1 : Math.max(0, 1 - (k - 5) / 1.5); const tx = 26, tz = -5.6, dx = tx - E.x, dz = tz - E.z, d = Math.hypot(dx, dz) || 1;
-          E.vx = lerp(E.vx, k > 1 ? dx / d * 1.3 : 0, dt * 2); E.vz = lerp(E.vz, k > 1 ? dz / d * 1.3 : 0, dt * 2); E.x += E.vx * dt; E.z += E.vz * dt; if (k > 6.6) { E.on = false; B.dust.visible = false; } } }
-      else if (E.on) stepHer(dt, this);
-      if (E.on && !E.ghost && Math.hypot(E.x - P.x, E.z - P.z) < .85 && !P.hidden) return lose(this);
-      // sounds: creaks, far thuds, her heartbeat when she nears
+      const F = FLOORS[st.f]; if (F.hatch && Math.hypot(P.x - F.hatch[0], P.z - F.hatch[1]) < .8) { st.ph = 'down'; st.pt = 0; st.next = st.f + 1; X.play('silo/door_open', { vol: .45, rate: .6, fb: () => { X.noise(.9, 200, .05, 0, 'lowpass'); X.tone(90, .8, 'sawtooth', .012, .2, 60, .2); } }); return; }
+      if (st.f === 3 && P.x < .7 && Math.abs(P.z) < 1.2 && hy < 0 && Math.abs(Math.atan2(Math.sin(P.yaw + Math.PI / 2), Math.cos(P.yaw + Math.PI / 2))) < .9) { if (!st.push) X.play('silo/creak', { vol: .4, rate: .5, fb: () => X.noise(1.2, 300, .05, 0, 'bandpass', 2, 160) });/* the big door: heavy, it takes a push */
+        st.push = (st.push || 0) + dt; for (const d of B.door) d.rotation.y = (d.position.z > 0 ? 1 : -1) * st.push * .12; if (st.push > 1.5) return win(this); } else if (st.push > 0) { st.push = Math.max(0, st.push - dt * .5); for (const d of B.door) d.rotation.y = (d.position.z > 0 ? 1 : -1) * st.push * .12; }
+      director(dt, this); if (st.ph !== 'play') return;
+      // the building: drips, far groans of steel, creaks, thuds, her heartbeat when she nears
+      if ((st.drip -= dt) < 0) { st.drip = R(1.2, 3.6); const f0 = R(1500, 2600); X.tone(f0, .05, 'sine', .016, 0, f0 * .55, .002); X.tone(f0 * .9, .04, 'sine', .006, .16, f0 * .5, .002); X.noise(.04, 4000, .004, 0, 'highpass'); }
+      if ((st.groan -= dt) < 0) { st.groan = R(8, 16); X.play('silo/bowed', { vol: .1, rate: R(.32, .45), pan: R(-.9, .9), fb: () => X.tone(R(48, 70), 2.4, 'sawtooth', .008, 0, R(36, 46), .6) }); }
       if ((st.creak -= dt) < 0) { st.creak = R(4, 11); X.play('silo/creak', { vol: .16, rate: R(.6, .9), pan: R(-.8, .8), fb: () => { X.tone(R(60, 110), R(.5, 1.1), 'sawtooth', .01, 0, R(40, 70), .25); X.noise(.6, R(200, 500), .012, .1, 'bandpass', 3); } }); }
       if ((st.thud -= dt) < 0) { st.thud = R(9, 20); X.play('silo/thud', { vol: .26, rate: R(.45, .6), pan: R(-.6, .6), fb: () => { X.kick(0, .1); X.noise(.5, 140, .05, 0, 'lowpass'); } }); }
-      const d = E.on ? Math.hypot(E.x - P.x, E.z - P.z) : 99; st.prox = E.on ? clamp(1 - (d - 1) / 9, 0, 1) * (E.a || 1) : 0;
+      const d = E.on && E.a > .05 ? Math.hypot(E.x - P.x, E.z - P.z) : 99; st.prox = E.on ? clamp(1 - (d - 1) / 9, 0, 1) * Math.min(1, E.a * 1.5) * (st.f === 3 ? 1 : .6) : 0;
       if (st.prox > .05 && (st.beat -= dt) < 0) { st.beat = lerp(1.2, .38, st.prox); X.play(st.prox > .55 ? 'silo/heart_fast' : 'silo/heart_slow', { vol: .2 + st.prox * .5, fb: () => { X.tone(58, .14, 'sine', .05 + st.prox * .12); X.tone(52, .12, 'sine', .04 + st.prox * .1, .17); } }); }
-      if (st.prox > .35 && (st.whis -= dt) < 0) { st.whis = R(.4, 1.2); X.play('silo/whisper', { vol: .05 + st.prox * .2, rate: R(.85, 1), pan: R(-.7, .7), gap: 1.3, fb: () => X.noise(R(.5, 1.1), R(1600, 3400), .008 + st.prox * .02, 0, 'bandpass', 5, R(700, 1400)) }); }
-      if (E.on && P.hidden && d < 1.1 && !st.pass) { st.pass = 1; X.play('silo/whoosh', { vol: .3, rate: .6, fb: () => X.noise(1.4, 1800, .05, 0, 'bandpass', 1, 400) }); } if (d > 2) st.pass = 0;
+      if (st.prox > .35 && (st.whis -= dt) < 0) { st.whis = R(.5, 1.4); X.play('silo/whisper', { vol: .05 + st.prox * .2, rate: R(.85, 1), pan: panOf(E.x, E.z), gap: 1.3, fb: () => X.noise(R(.5, 1.1), R(1600, 3400), .008 + st.prox * .02, 0, 'bandpass', 5, R(700, 1400)) }); }
+      X.loop('silo/breath', st.f === 3 && st.prox > .2 ? { vol: .15 + st.prox * .45, xf: 1, fb: { noise: true, filter: 700, vol: .012 } } : null);
+      if (E.on && E.mode !== 'gone' && P.hidden && d < 1.3 && !st.pass) { st.pass = 1; whoosh(.3); } if (d > 2.2) st.pass = 0;
       // the machines feel her: the belts creep, the needles climb
       for (const b of B.belts) b.material.map.offset.x -= dt * st.prox * .8;
-      B.needles.forEach((n, i) => { const dd = E.on ? Math.hypot(E.x - (10 + i * 8), E.z - 1.6) : 99, k = clamp(1 - dd / 7, 0, 1); n.userData.v = lerp(n.userData.v || 0, k, dt * 3); n.rotation.z = -(-2.36 + .1 + n.userData.v * 4.2 + Math.sin(B.time * 9 + i) * n.userData.v * .12); });
+      B.needles.forEach((n, i) => { const dd = E.on ? Math.hypot(E.x - (10 + i * 8), E.z - 1.6) : 99, k = clamp(1 - dd / 8, 0, 1) * Math.min(1, E.a * 2); n.userData.v = lerp(n.userData.v || 0, k, dt * 3); n.rotation.z = -(-2.36 + .1 + n.userData.v * 4.2 + Math.sin(B.time * 9 + i) * n.userData.v * .12); });
     },
     draw() { if (!S) return; drawScene(); overlay(this); },
-    attract(dt) { this._attract0(dt); },
-    _attract0(dt) { if (!S) { build(); } if (B.out && !B.out.visible) setOutside(); B.time = (B.time || 0) + dt; const t = B.time;
-      B.miko.visible = true; P.x = 6; P.z = -2.2; P.yaw = Math.PI; P.spd = 0; P.torch = false; P.has = false;
-      S.cam.position.set(14 + Math.sin(t * .05) * 16, 5 + Math.sin(t * .07) * 2, 24 + Math.cos(t * .05) * 4); _v.set(3, 24, -14); S.cam.lookAt(_v); drawScene(true); },
-    exit() { X.drone('silo_wind', null); X.loop('silo_hum', null); X.drone('silo_her', null); quiet(); X.loop('shared/wind', null); if (S) { S.free(); S = null; B = null; } },
+    attract(dt) { if (!S) { build(); } if (B.out && !B.out.visible) setOutside(); B.time = (B.time || 0) + dt; const t = B.time;
+      B.miko.visible = true; B.rig.visible = false; E.on = false; B.dust.visible = false; P.x = 6; P.z = -2.2; P.yaw = Math.PI; P.spd = 0; P.torch = false; P.has = false;
+      S.cam.position.set(14 + Math.sin(t * .05) * 16, 5 + Math.sin(t * .07) * 2, 24 + Math.cos(t * .05) * 4); S.cam.rotation.set(0, 0, 0); _v.set(3, 24, -14); S.cam.lookAt(_v); drawScene(true); },
+    exit() { X.loop('silo_hum', null); quiet(); X.loop('shared/wind', null); if (S) { S.free(); S = null; B = null; } },
   };
 
-  function stepHer(dt, self) { const C = E.cfg; E.a = Math.min(1, E.a + dt * .5); const d = Math.hypot(E.x - P.x, E.z - P.z);
+  // ---------------------------------------------------------------- the director: what the building does to her, floor by floor
+  function director(dt, self) { const F = FLOORS[st.f], ft = st.ft;
+    // her own figure: in, out, scattering when the light reaches her
+    if (E.on) { E.t += dt;
+      if (E.mode === 'gone') { E.sp += dt * 2.6 * (E.k || 1); E.a = Math.max(0, E.a0 * (1 - E.t * .9 * (E.k || 1))); if (E.a <= 0) { E.on = false; B.dust.visible = false; E.sp = 0; E.wait = R(5, 9); } }
+      else if (E.mode === 'stand' || E.mode === 'stalk') E.a = Math.min(E.mode === 'stand' ? .13 : .45, E.a + dt * .4); }
+    if (F.her === 'none') { // ---------- the gallery: nothing to see; her steps answered, a chair moved
+      if (P.x > 11 && !st.echo0) { st.echo0 = 1; echo.n = 7; }
+      if (P.x > 18 && !st.moved) { const cx = P.x - 6, cz = clamp(P.z, -4, 1.6); if (look(cx, cz) < -.3 && look(3.2, 1.6) < -.2 && !blocked(cx, cz)) { st.moved = 1; B.chair.position.set(cx, 0, cz); B.chair.rotation.set(0, Math.atan2(cx - P.x, cz - P.z), 0); B.sun.shadow.needsUpdate = true;/* (his chair, behind her now, facing her) */
+        X.play('silo/creak', { vol: .22, rate: 1.35, pan: panOf(cx, cz), fb: () => X.noise(.7, 420, .05, 0, 'bandpass', 2, 260) }); X.noise(.6, 380, .03, .05, 'bandpass', 3, 240); } } }
+    if (F.her === 'glimpse') { // ---------- the conveyors: a shape at the far end, gone when lit; others at the edge of the light; prints behind
+      if (!st.stand && ft > 1.2 && P.x < 30.5) { st.stand = 1; appear(F.stand[0], F.stand[1], 'stand', .05); E.a = 0; }
+      if (E.on && E.mode === 'stand') { const d = Math.hypot(E.x - P.x, E.z - P.z); if (lit(E.x, E.z, 12) || d < 6) dissolve(true); else if (look(E.x, E.z) < .2 && E.t > 4 && E.seen) dissolve(false); if (look(E.x, E.z) > .7) E.seen = 1; }
+      if (st.stand && !E.on && E.n < 3 && P.moving && (E.wait -= dt) < 0) edge();
+      if (ft > 6 && !st.echo1) { st.echo1 = 1; echo.n = 6; }
+      prints(); }
+    if (F.her === 'edge' || (E.on && E.mode === 'edge')) edgeStep(dt);
+    if (F.her === 'stalk') { // ---------- the scale floor: something keeps pace behind her, closer as time goes, gone when she lights it
+      if (ft > 2.5 && !E.on && (E.wait -= dt) < 0) { const c = atS(P.s - E.lag); if (P.s > E.lag && look(c.x, c.z) < .1 && !blocked(c.x, c.z)) { appear(c.x, c.z, 'stalk', .03); } else E.wait = .5; }
+      if (E.on && E.mode === 'stalk') { E.lag = Math.max(4.2, 9 - ft * .12); const inView = look(E.x, E.z) > .6, d = Math.hypot(E.x - P.x, E.z - P.z);
+        if (!inView) { const c = atS(P.s - E.lag); E.vx = lerp(E.vx, (c.x - E.x) * 2, dt * 3); E.vz = lerp(E.vz, (c.z - E.z) * 2, dt * 3); E.x += E.vx * dt; E.z += E.vz * dt; E.seen = 0; }
+        else { E.vx = E.vz = 0; E.seen += dt; if (lit(E.x, E.z, 14)) dissolve(true); else if (E.seen > 1.4 || d < 3) dissolve(false); } }
+      if (ft > 5 && !st.echo2) { st.echo2 = 1; echo.n = 8; }
+      prints(); }
+    if (F.her === 'hunt') huntStep(dt, self);
+    E.hunt = lerp(E.hunt, E.mode === 'hunt' || E.mode === 'rise' ? 1 : 0, dt * 2); }
+  // a figure at the edge of the torch's light, for a moment
+  function edge() { const side = Math.random() < .5 ? -1 : 1; for (let k = 0; k < 4; k++) { const a = P.yaw + side * R(.55, .7), r = R(5.5, 8), x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; if (!blocked(x, z)) { appear(x, z, 'edge', .04); E.life = R(.7, 1.1); return; } } E.wait = 1; }
+  function edgeStep(dt) { if (!E.on || E.mode !== 'edge') return; E.a = E.t < .2 ? E.t / .2 * .5 : .5; if (E.t > E.life || look(E.x, E.z) > .93) dissolve(lit(E.x, E.z)); }
+  // prints, laid on her trail some way back, only where she is not looking
+  function prints() { if (st.ft < 4) return; const im = B.prints; while (pr.i < trail.n && im.count < 48) { const c = TR[pr.i]; if (P.s - c.s < 3.2) break; if (look(c.x, c.z) > .3 && Math.hypot(c.x - P.x, c.z - P.z) < 16) break;
+      pr.side = -pr.side; const ox = Math.cos(c.yaw) * .16 * pr.side, oz = -Math.sin(c.yaw) * .16 * pr.side; _qt.setFromAxisAngle(_up, c.yaw + Math.PI + (Math.random() - .5) * .2); _v.set(c.x + ox, .012, c.z + oz); _m4.compose(_v, _qt, _sc); im.setMatrixAt(im.count++, _m4); im.instanceMatrix.needsUpdate = true; pr.i++; } }
+  // ---------- the ground floor: the lamps go, she is there, then she hunts
+  function huntStep(dt, self) { const ft = st.ft;
+    if (st.lampsOut < 0 && (P.x < 30 || ft > 12)) { st.lampsOut = 0; st.lo = 0; }
+    if (st.lampsOut >= 0 && st.lampsOut < 3 && (st.lo -= dt) < 0) { const order = [0, 1, 2], i = order[st.lampsOut++]; B.lights[i].userData.base = 0; st.lo = .32; X.kick(0, .05); X.noise(.25, 900, .03, 0, 'bandpass', 2); X.tone(120, .3, 'sawtooth', .01, 0, 50); if (st.lampsOut === 3) st.lo = .5; }
+    if (st.lampsOut === 3 && !st.scare && (st.lo -= dt) < 0) { // the one real scare: she rises at the edge of the light
+      let placed = false; for (const [a, r] of [[.3, 4.4], [-.3, 4.4], [.5, 3.6], [-.5, 3.6], [0, 5]]) { const x = P.x + Math.sin(P.yaw + a) * r, z = P.z + Math.cos(P.yaw + a) * r; if (!blocked(x, z)) { appear(x, z, 'rise', .18); placed = true; break; } }
+      if (!placed) appear(P.x - Math.sin(P.yaw) * 4, P.z - Math.cos(P.yaw) * 4, 'rise', .18);
+      st.scare = 1; E.a = .85; E.hunt = 1; E.base = .02; st.jolt = 1; st.flash = 1; X.play('silo/stinger', { vol: .9, fb: () => { X.noise(1.2, 2600, .09, 0, 'bandpass', .6, 400); X.tone(180, 1.2, 'sawtooth', .04, 0, 60); } }); X.play('silo/bowed', { vol: .45, rate: .8 }); }
+    if (!E.on) return;
+    if (E.mode === 'rise') { E.a = .85; if (E.t > .95) { E.mode = 'hunt'; E.tx = P.x; E.tz = P.z; E.lost = 0; E.base = .08; let bi = 0, bd = 1e9; E.cfg.path.forEach((q, i) => { const dd = Math.hypot(q[0] - E.x, q[1] - E.z); if (dd < bd) { bd = dd; bi = i; } }); E.wi = bi; } return; }
+    stepHer(dt); if (Math.hypot(E.x - P.x, E.z - P.z) < .85 && !P.hidden) lose(self); }
+  function stepHer(dt) { const C = E.cfg; E.a = Math.min(1, E.a + dt * .5); const d = Math.hypot(E.x - P.x, E.z - P.z);
     const hear = (P.noise > d) || (P.warm > d && !P.hidden);
     if (hear) { if (E.mode !== 'hunt') X.play('silo/bowed', { vol: .4, fb: () => { X.noise(1.0, 600, .05, 0, 'bandpass', 2, 3600); X.tone(110, 1.0, 'sawtooth', .015, 0, 220, .3); } }); E.mode = 'hunt'; E.tx = P.x; E.tz = P.z; E.lost = 0; }
     else if (E.mode === 'hunt') { E.lost += dt; if (Math.hypot(E.x - E.tx, E.z - E.tz) < .5 || E.lost > 4) { E.mode = 'search'; E.wait = 2.6; } }
     else if (E.mode === 'search') { E.wait -= dt; if (E.wait < 0) { E.mode = 'drift'; let bi = 0, bd = 1e9; C.path.forEach((q, i) => { const dd = Math.hypot(q[0] - E.x, q[1] - E.z); if (dd < bd) { bd = dd; bi = i; } }); E.wi = bi; } }
+    else if ((E.hunch -= dt) < 0) { E.hunch = R(6, 9); E.mode = 'search'; E.tx = P.x + R(-3, 3); E.tz = clamp(P.z + R(-3, 3), -RZ + 1, RZ - 1); E.wait = 3.5; }/* (a hunch: she drifts toward where Miko is, roughly) */
     let tx, tz, sp; if (E.mode === 'drift') { const q = C.path[E.wi]; tx = q[0]; tz = q[1]; sp = C.ds; if (Math.hypot(tx - E.x, tz - E.z) < .6) E.wi = (E.wi + 1) % C.path.length; }
-    else if (E.mode === 'hunt') { tx = E.tx; tz = E.tz; sp = C.hs; } else { tx = E.tx + Math.sin(st.t * 1.3) * .8; tz = E.tz + Math.cos(st.t * 1.1) * .8; sp = .7; }
+    else if (E.mode === 'hunt') { tx = E.tx; tz = E.tz; sp = C.hs; } else { tx = E.tx + Math.sin(st.t * 1.3) * .8; tz = E.tz + Math.cos(st.t * 1.1) * .8; sp = 1.3; }
     const dx = tx - E.x, dz = tz - E.z, dd = Math.hypot(dx, dz) || 1, k = 1 - Math.exp(-dt * 2.2); E.vx = lerp(E.vx, dx / dd * sp * Math.min(1, dd * 1.5), k); E.vz = lerp(E.vz, dz / dd * sp * Math.min(1, dd * 1.5), k);
-    E.x = clamp(E.x + E.vx * dt, .6, RX - .6); E.z = clamp(E.z + E.vz * dt, -RZ + .6, RZ - .6); E.hunt = lerp(E.hunt, E.mode === 'hunt' ? 1 : 0, dt * 2);
-    X.loop('silo/breath', st.prox > .2 ? { vol: .15 + st.prox * .45, xf: 1, fb: { noise: true, filter: 700, vol: .012 } } : null); }
+    E.x = clamp(E.x + E.vx * dt, .6, RX - .6); E.z = clamp(E.z + E.vz * dt, -RZ + .6, RZ - .6); }
 
   function drawScene(attract) { const t = B.time || 0, cv = K.c.canvas, hd = !!K.hd, cap = hd ? 2560 * 1440 : 1280 * 720, kk = Math.min(1, Math.sqrt(cap / (cv.width * cv.height))), ph = Math.max(36, Math.round(cv.height * kk)), scale = ph / (2 * Math.tan(S.cam.fov * Math.PI / 360));
-    // Miko and the torch
-    const m = B.miko; m.position.set(P.x, 0, P.z); m.rotation.y = P.yaw; m.gait(P.ph, clamp(Math.abs(P.spd) / 2.4, 0, 1)); m.position.y = Math.abs(Math.sin(P.ph)) * .03 * clamp(Math.abs(P.spd) / 2.4, 0, 1);
-    if (st.f === 0 && st.t < 1.6 && !attract && st.ph === 'play') { const k = clamp(st.t / 1.6, 0, 1); m.scale.set(1, .82 + .18 * k, 1); m.rotation.z = (1 - k) * .5; } else { m.scale.set(1, 1, 1); m.rotation.z = 0; }
-    m.updateMatrixWorld(); const T = B.torchM, spot = B.spot, out = B.out.visible;
-    if (P.has && !out) { T.position.set(0, .73, .98).applyMatrix4(m.matrixWorld); T.rotation.set(.12, P.yaw, 0, 'YXZ'); }
-    else if (!out) { T.position.set(3.6, .06, .5); T.rotation.set(0, Math.atan2(NOTES[0].x - 3.6, NOTES[0].z - .5), 0, 'YXZ'); }
-    T.visible = !out; T.updateMatrixWorld(); const on = !out && (!P.has || P.torch) && st.ph !== 'lose';
-    const fl = on ? (P.has ? .93 + .07 * Math.sin(t * 31) * Math.sin(t * 7.3) : 1) : 0;
-    spot.position.set(0, 0, .22).applyMatrix4(T.matrixWorld); _w.set(0, 0, 1).transformDirection(T.matrixWorld); spot.target.position.copy(spot.position).addScaledVector(_w, 6); spot.target.updateMatrixWorld(); spot.intensity = 70 * fl;
-    B.beam.visible = on; B.beam.position.copy(spot.position); B.beam.quaternion.setFromUnitVectors(_q.set(0, 0, 1), _w); B.beamU.uT.value = t; B.beamU.uI.value = .14 * fl; B.lens.material = B.mats.glowM; B.lens.visible = on;
-    B.moteU.uT.value = t; B.moteU.uC.value.copy(S.cam.position); B.moteU.uTP.value.copy(spot.position); B.moteU.uTD.value.copy(_w); B.moteU.uTorch.value = fl; B.moteU.uScale.value = scale; B.moteU.uWin.value = FLOORS[st.f].elev * .5 + .5;
+    const out = B.out.visible, cam = S.cam, m = B.miko;
+    // Miko herself: only seen outside (the title, the ending)
+    if (m.visible) { m.position.set(P.x, 0, P.z); m.rotation.y = P.yaw; m.gait(P.ph, clamp(Math.abs(P.spd) / 2.4, 0, 1)); m.position.y = Math.abs(Math.sin(P.ph)) * .03 * clamp(Math.abs(P.spd) / 2.4, 0, 1); m.scale.set(1, 1, 1); m.rotation.z = 0; m.updateMatrixWorld(); }
+    // the camera: her eyes. Waking low and tilted, then a dog's height; a trot's bob, a lean into turns, a jolt when she's there
+    if (!attract && out) { const k = clamp((st.pt - 3) / 6, 0, 1), e = k * k * (3 - 2 * k); cam.position.set(lerp(6.2, 17, e), lerp(.9, 6, e), lerp(-1.6, 22, e)); _v.set(lerp(P.x, 2, e), lerp(.7, 30, e), lerp(P.z - 1, -14, e)); cam.rotation.set(0, 0, 0); cam.lookAt(_v); }
+    else if (!attract) { const wk = st.f === 0 ? clamp((st.t - .2) / 1.8, 0, 1) : 1, e = wk * wk * (3 - 2 * wk), amp = clamp(Math.abs(P.spd) / 3.3, 0, 1.4), j = st.jolt * st.jolt;
+      let yaw = P.yaw, pitch = lerp(-.32, -.035, e) + Math.sin(P.ph * 2) * .01 * amp; const roll = (1 - e) * .55 + Math.sin(P.ph) * .014 * amp - P.vyaw * .016;
+      if (st.ph === 'lose') { const a = Math.atan2(E.x - P.x, E.z - P.z); let da = a - P.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); P.yaw += da * Math.min(1, K.dt * 8); yaw = P.yaw; pitch = lerp(pitch, .25, clamp(st.pt * 2, 0, 1)); }
+      cam.position.set(P.x + (Math.random() - .5) * j * .06, lerp(.24, EYE, e) + Math.sin(P.ph * 2) * .024 * amp + (Math.random() - .5) * j * .05, P.z + (Math.random() - .5) * j * .06);
+      cam.rotation.set(pitch + (Math.random() - .5) * j * .05, yaw + Math.PI + (Math.random() - .5) * j * .06, roll, 'YXZ'); }
+    cam.updateMatrixWorld(true);
+    // the torch: on the floor where he left it, or in her mouth (its aim lags a little behind her head)
+    const T = B.torchM, spot = B.spot, rig = B.rig; rig.visible = !attract && !out; B.rigTorch.visible = P.has;
+    let da = P.yaw - (B.aimYaw ?? P.yaw); da = Math.atan2(Math.sin(da), Math.cos(da)); B.aimYaw = P.yaw - da * Math.exp(-K.dt * 11); rig.rotation.set(0, -da * Math.exp(-K.dt * 11), 0);
+    const amp2 = clamp(Math.abs(P.spd) / 3.3, 0, 1.4); rig.position.set(Math.sin(P.ph) * .01 * amp2, -Math.abs(Math.cos(P.ph)) * .012 * amp2, 0); rig.updateMatrixWorld(true);
+    T.visible = !out && !P.has; if (!P.has) { T.position.set(3.6, .06, .5); T.rotation.set(0, Math.atan2(NOTES[0].x - 3.6, NOTES[0].z - .5), 0, 'YXZ'); T.updateMatrixWorld(); }
+    const on = !out && !attract && (!P.has || P.torch) && st.ph !== 'lose';
+    const fl = on ? (P.has ? .94 + .06 * Math.sin(t * 31) * Math.sin(t * 7.3) - (st.prox > .4 && hash((t * 20) | 0) < st.prox * .25 ? .7 : 0) : 1) : 0;
+    if (P.has) { B.rigLens.getWorldPosition(spot.position); _w.set(0, 0, -1).transformDirection(rig.matrixWorld); } else { spot.position.set(0, 0, .22).applyMatrix4(T.matrixWorld); _w.set(0, 0, 1).transformDirection(T.matrixWorld); }
+    spot.target.position.copy(spot.position).addScaledVector(_w, 6); spot.target.updateMatrixWorld(); spot.intensity = 75 * fl; spot.angle = P.has ? .5 : .46;
+    if (!B.spP) { B.spP = new THREE.Vector3(); B.spD = new THREE.Vector3(); } B.spP.copy(spot.position); B.spD.copy(_w);
+    B.beam.visible = on; B.beam.position.copy(spot.position); B.beam.quaternion.setFromUnitVectors(_q.set(0, 0, 1), _w); B.beamU.uT.value = t; B.beamU.uI.value = (P.has ? .05 : .14) * fl; B.lens.visible = on && !P.has; B.rigLens.visible = on;
+    B.moteU.uT.value = t; B.moteU.uC.value.copy(cam.position); B.moteU.uTP.value.copy(spot.position); B.moteU.uTD.value.copy(_w); B.moteU.uTorch.value = fl; B.moteU.uScale.value = scale; B.moteU.uWin.value = FLOORS[st.f].elev * .5 + .5;
     // her
-    if (E.on && B.dust.visible) { const U = B.dustU; U.uPos.value.set(E.x, 0, E.z); U.uVel.value.set(E.vx * .5, 0, E.vz * .5); U.uT.value = t; U.uA.value = E.a * (st.ph === 'lose' ? 1 + st.pt : 1); U.uTP.value.copy(spot.position); U.uTD.value.copy(_w); U.uTorch.value = fl; U.uScale.value = scale; U.uReach.value = E.hunt || 0; U.uYaw.value = Math.atan2(P.x - E.x, P.z - E.z); }
-    if (B.skirt) { const on2 = E.on && B.dust.visible; B.skirt.visible = on2; if (on2) { B.skirt.position.set(E.x - E.vx * .15, .02, E.z - E.vz * .15); B.skirt.rotation.z = t * .1; const k = (E.a || 0) * (.35 + fl * .5); B.skirt.material.color.setRGB(.5 * k, .48 * k, .44 * k); } }
-    B.snowU.uT.value = t; B.snowU.uC.value.copy(S.cam.position); B.snowU.uScale.value = scale;
-    // the lamps flicker, the neon buzzes, the beacon turns
-    for (let i = 0; i < 3; i++) { const l = B.lights[i], b = l.userData.base || 0, n = hash(((t * 9) | 0) * 7 + i * 131); l.intensity = b * (n < .05 ? .08 : n < .1 ? .5 : .9 + .1 * Math.sin(t * 13 + i)); }
+    if (E.on && B.dust.visible) { const U = B.dustU; U.uPos.value.set(E.x, 0, E.z); U.uVel.value.set(E.vx * .5, 0, E.vz * .5); U.uT.value = t; U.uA.value = E.a; U.uTP.value.copy(spot.position); U.uTD.value.copy(_w); U.uTorch.value = fl; U.uScale.value = scale; U.uReach.value = E.hunt || 0; U.uYaw.value = Math.atan2(P.x - E.x, P.z - E.z); U.uSp.value = E.sp; U.uBase.value = E.base; }
+    if (B.skirt) { const on2 = E.on && B.dust.visible; B.skirt.visible = on2; if (on2) { B.skirt.position.set(E.x - E.vx * .15, .02, E.z - E.vz * .15); B.skirt.rotation.z = t * .1; const k = (E.a || 0) * (.35 + fl * .5) * (1 - clamp(E.sp * .4, 0, 1)); B.skirt.material.color.setRGB(.5 * k, .48 * k, .44 * k); } }
+    B.snowU.uT.value = t; B.snowU.uC.value.copy(cam.position); B.snowU.uScale.value = scale;
+    // the lamps flicker (harder when she is near), the neon buzzes, the beacon turns
+    for (let i = 0; i < 3; i++) { const l = B.lights[i], b = l.userData.base || 0, n = hash(((t * 9) | 0) * 7 + i * 131), q = st.prox * .5; l.intensity = b * (n < .05 + q ? .08 : n < .1 + q ? .5 : .9 + .1 * Math.sin(t * 13 + i)); }
     const buzz = hash(((t * 14) | 0) * 3) < .04 ? .35 : 1; B.neonL.intensity = (B.neonL.userData.base || 0) * buzz; B.exitL.intensity = (B.exitL.userData.base || 0) * (.85 + .15 * Math.sin(t * 3));
     if (B.sign) { B.sign.material.color.setScalar(1.6 * buzz); B.halo.material.color.setScalar(.22 * buzz); } if (out) { B.streak.offset.y = (t * .05) % 1; B.streak.offset.x = Math.sin(t * .7) * .02; }
     B.beacon.rotation.z = Math.sin(t * .45) * 1.1; B.beacon.material.color.setScalar(.35 + .2 * Math.max(0, Math.cos(t * .9)));
     if (B.leak) B.leak.material.color.set(1.4 * buzz, .5 * buzz, .4 * buzz);
-    // the camera
-    if (!attract) { const c3 = S.cam.position; if (out) { const k = clamp((st.pt - 3) / 6, 0, 1), e = k * k * (3 - 2 * k); c3.set(lerp(6.2, 17, e), lerp(.9, 6, e), lerp(-1.6, 22, e)); _v.set(lerp(P.x, 2, e), lerp(.7, 30, e), lerp(P.z - 1, -14, e)); S.cam.lookAt(_v); }
-      else { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), wake = st.f === 0 ? clamp((st.t - .4) / 2.4, 0, 1) : 1, dist = lerp(1.2, 2.7, wake), hgt = lerp(.6, 1.45, wake);
-        _v.set(P.x - fx * dist, hgt, P.z - fz * dist); clampCam(_v); const OB = B.floors[st.f].OB, hx0 = P.x, hz0 = P.z; let free = 1; for (let s = 1; s <= 10; s++) { const q = s / 10, x = lerp(hx0, _v.x, q), z = lerp(hz0, _v.z, q), y = lerp(.9, _v.y, q); let hit = false; for (const b of OB) if (b.h > .5 && inBox(x, z, y, b, .2)) { hit = true; break; } if (hit) { free = (s - 1) / 10; break; } }
-        if (free < 1) { _v.x = lerp(hx0, _v.x, Math.max(.25, free)); _v.z = lerp(hz0, _v.z, Math.max(.25, free)); _v.y = lerp(.9, _v.y, Math.max(.25, free)) + (1 - free) * .5; }
-        const sh = st.ph === 'lose' ? 0 : st.prox * .02; c3.lerp(_v, st.camK === 0 ? 1 : 1 - Math.exp(-K.dt * 7)); st.camK = 1; c3.x += (Math.random() - .5) * sh; c3.y += (Math.random() - .5) * sh;
-        _w.set(P.x + fx * 1.6, .75 * wake + .35 * (1 - wake), P.z + fz * 1.6); S.cam.lookAt(_w); } }
     S.draw(K); }
 
   // ---------------------------------------------------------------- the picture over the 3D: dust, fades, the note, the hud, the endings
   function overlay(self) { const t = B.time || 0;
     if (st.prox > .05 && st.ph === 'play') { for (let i = 0; i < 46; i++) { const x = (hash(i * 3) * LW + t * (10 + hash(i) * 20)) % LW, y = (hash(i * 7) * LH + Math.sin(t * .7 + i) * 12 + t * 6) % LH; c.globalAlpha = st.prox * .5 * (.4 + hash(i * 11) * .6); K.disc(x, y, .5 + hash(i * 5) * 1.1, '#f4ece0'); } c.globalAlpha = 1;
       const g = c.createRadialGradient(LW / 2, LH / 2, LH * .3, LW / 2, LH / 2, LH * .9); g.addColorStop(0, 'rgba(240,232,216,0)'); g.addColorStop(1, `rgba(240,232,216,${st.prox * .22})`); c.fillStyle = g; c.fillRect(0, 0, LW, LH); }
-    if (P.hidden && st.ph === 'play') { const g = c.createRadialGradient(LW / 2, LH / 2, LH * .35, LW / 2, LH / 2, LH * .95); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = g; c.fillRect(0, 0, LW, LH); }
+    if ((P.hidden || P.stam < .3) && st.ph === 'play') { const k = P.hidden ? .55 : (.3 - P.stam) * 1.6 * (.75 + .25 * Math.sin(t * 9)); const g = c.createRadialGradient(LW / 2, LH / 2, LH * .35, LW / 2, LH / 2, LH * .95); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${k})`); c.fillStyle = g; c.fillRect(0, 0, LW, LH); }
+    if (st.flash > 0) { c.fillStyle = `rgba(240,234,222,${st.flash * .35})`; c.fillRect(0, 0, LW, LH); }
     if (st.black > 0) { c.fillStyle = `rgba(0,0,0,${st.black})`; c.fillRect(0, 0, LW, LH); }
     if (st.ph === 'lose') { c.fillStyle = `rgba(242,236,224,${st.white})`; c.fillRect(0, 0, LW, LH); for (let i = 0; i < 80; i++) { c.globalAlpha = st.white * .6; K.disc(hash(i * 13) * LW, (hash(i * 17) * LH + st.pt * (8 + hash(i) * 20)) % LH, .6 + hash(i * 3), '#ffffff'); } c.globalAlpha = 1;
       const a = clamp((st.pt - 1.4) / .8, 0, 1); c.globalAlpha = a; K.serif('La Farineuse.', LW / 2, LH / 2 - 4, 20, '#3a3028', 1); c.globalAlpha = clamp((st.pt - 2.2) / .8, 0, 1); K.serif('White, then nothing. The flour settles.', LW / 2, LH / 2 + 16, 9, '#5a4a3a', 1); c.globalAlpha = 1; return; }
@@ -521,11 +602,11 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
     // the note
     if (st.readA > 0 && st.read >= 0) drawNote(NOTES[st.read], st.readA);
     else K.banner(FLOORS[st.f].fr, st.ban, FLOORS[st.f].en);
-    // the hud
+    // the hud: kept small, in the corners
     K.hud(self.score, FLOORS[st.f].en, -1, K.hs.silo); K.caps('NOTES  ' + st.found.length + ' / ' + NOTES.length, LW - 8, 10.5, 5.5, 'rgba(243,234,216,.6)', 2, 2);
-    if (P.stam < .99 || P.run) { K.rect(10, LH - 12, 44, 2, 'rgba(243,234,216,.14)'); K.rect(10, LH - 12, 44 * P.stam, 2, P.stam < .25 ? '#e8455a' : 'rgba(243,234,216,.7)'); }
-    const nz = P.noise > 10 ? 3 : P.noise > 4 ? 2 : P.noise > 0 ? 1 : 0; for (let i = 0; i < 3; i++) K.rect(10 + i * 4, LH - 20 - i * 2, 2.4, 4 + i * 2, i < nz ? (nz === 3 ? '#e8455a' : 'rgba(243,234,216,.75)') : 'rgba(243,234,216,.14)');
-    if (P.hidden) K.caps('HIDDEN', 26, LH - 15, 5.5, 'rgba(243,234,216,.75)', 0, 2); else if (P.still > .1 && P.still < .8 && (!P.torch || P.cover)) K.rect(26, LH - 17, 22 * P.still / .8, 1, 'rgba(243,234,216,.4)');
+    if (P.stam < .99 || P.run) { K.rect(10, LH - 12, 44, 2, 'rgba(243,234,216,.14)'); K.rect(10, LH - 12, 44 * P.stam, 2, P.tired || P.stam < .25 ? '#e8455a' : 'rgba(243,234,216,.7)'); }
+    if (st.f === 3) { const nz = P.noise > 10 ? 3 : P.noise > 4 ? 2 : P.noise > 0 ? 1 : 0; for (let i = 0; i < 3; i++) K.rect(10 + i * 4, LH - 20 - i * 2, 2.4, 4 + i * 2, i < nz ? (nz === 3 ? '#e8455a' : 'rgba(243,234,216,.75)') : 'rgba(243,234,216,.14)'); }
+    if (P.hidden && st.f === 3) K.caps('HIDDEN', 26, LH - 15, 5.5, 'rgba(243,234,216,.75)', 0, 2);
     if (st.hint > 0 && st.readA <= 0) { c.globalAlpha = Math.min(1, st.hint); K.caps('SPACE  TORCH', LW / 2, LH - 12, 6, 'rgba(243,234,216,.7)', 1, 2); c.globalAlpha = 1; } }
   function drawNote(n, a) { const lh = 11, w = 210, h = 46 + n.lines.length * lh, x = LW / 2 - w / 2, y = (LH - h) / 2 + 6; c.save(); c.globalAlpha = a; c.translate(LW / 2, LH / 2); c.rotate(-.018); c.translate(-LW / 2, -LH / 2 + (1 - a) * 8);
     c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x + 3, y + 5, w, h); const g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#e9dfc6'); g.addColorStop(1, '#d6c8a6'); c.fillStyle = g; c.fillRect(x, y, w, h);

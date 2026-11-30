@@ -1,114 +1,279 @@
 // ============================================================================
-//  Métro (Fanal, PS1 look): from the cab of a métro train under the old town. UP for power, DOWN for the brake, nothing to coast.
-//  Stop with the front at the yellow board: the closer, the more it scores, and on time is a bonus. Past the board, over the
-//  limit, or through a red signal costs a life. Stations along the line: Square-Victoria, Place-d'Armes, Champ-de-Mars...
-//  The set: a double-track concrete box tunnel with a row of pillars between the tracks, rubber-tyre track (rolling ways,
-//  guide bars, rails on ties), cable trays and wall lamps; stations with glazed tile walls, a yellow platform edge, benches,
-//  posters, ceiling lights and the station's name on the walls. Now and then a blue MR-73 comes the other way on the left track.
+//  Métro (Fanal, modern look, horror): 3 a.m., after the big shake. The whole STM network is dark and shut, and the one person
+//  still under is the night-shift mechanic in the cab of a train at a random station. The walkie-talkie tells it in a few lines;
+//  a later call names the station whose stairs held. Drive there through the dark: UP power, DOWN brake. Fallen concrete across
+//  the track (hit it fast and that's the end), cracked sections and flooded track behind a 30 board (too fast and the roof
+//  comes down ahead, or the water trips the power), dead lamps, sounds in the dark, and something on the tracks now and then.
+//  Change lines at Berri-UQAM, Lionel-Groulx, Jean-Talon or Snowdon, or turn back: E (or SPACE) gets out at a platform; walk with
+//  the arrows, over the footbridge to another platform or another line's hall, and E boards the train waiting there. At the way
+//  out the shutter is up: walk up the stairs into the night. Stand still too long, in a tunnel or on foot, and it finds you.
+//  M shows the worn network diagram. Files: g_metro_net.js (the lines, the map), g_metro_world.js (the set).
 // ============================================================================
-import { stage, LP, THREE } from './ps1.js';
+import { stage, THREE } from './ps1.js';
+import { LINES, ST, stAt, term, pickTrip, mapCanvas } from './g_metro_net.js';
+import { buildWorld, drawName, drawDir, LX, D, HX } from './g_metro_world.js';
 
-const cv = (w, h) => { const o = document.createElement('canvas'); o.width = w; o.height = h; return o; };
-const texOf = (o, rep = true) => { const t = new THREE.CanvasTexture(o); t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; return t; };
-const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
-// poured concrete: a 4 m tile of panels with soft seams, stains and drips
-function concreteTex() { const n = 256, o = cv(n, n), g = o.getContext('2d'), r = rng(19); g.fillStyle = '#8a857c'; g.fillRect(0, 0, n, n);
-  for (let k = 0; k < 60; k++) { const x = r() * n, y = r() * n, R = 8 + r() * 40, gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, r() < .6 ? 'rgba(40,36,30,.18)' : 'rgba(255,250,240,.1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R * 2); }
-  for (let k = 0; k < 14; k++) { const x = r() * n, gr = g.createLinearGradient(0, 0, 0, n); gr.addColorStop(0, 'rgba(30,26,22,.2)'); gr.addColorStop(1, 'rgba(30,26,22,0)'); g.fillStyle = gr; g.fillRect(x, 0, 2 + r() * 4, n * (.3 + r() * .6)); }
-  g.fillStyle = 'rgba(30,28,24,.35)'; g.fillRect(0, 0, n, 3); g.fillRect(0, 0, 3, n); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(3, 3, n, 2);
-  return texOf(o); }
-// glazed tiles: small squares with soft grout and a little shine (tinted by the vertex colour)
-function tileTex() { const n = 256, o = cv(n, n), g = o.getContext('2d'), r = rng(29), t = 32; g.fillStyle = '#9a968e'; g.fillRect(0, 0, n, n);
-  for (let y = 0; y < n; y += t) for (let x = 0; x < n; x += t) { const v = 222 + r() * 26 | 0, gr = g.createLinearGradient(x, y, x + t, y + t); gr.addColorStop(0, `rgb(${v},${v},${v})`); gr.addColorStop(1, `rgb(${v - 26},${v - 26},${v - 24})`); g.fillStyle = gr; g.fillRect(x + 2, y + 2, t - 4, t - 4); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 4, y + 4, t * .4, 2); }
-  return texOf(o); }
-// the station's name, as on its walls: white on a dark blue band, the métro's arrow in a circle at the start
-function drawSign(sg, name) { const g = sg.c.getContext('2d'), w = sg.c.width, h = sg.c.height; g.fillStyle = '#16305e'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8eef8'; g.fillRect(0, 4, w, 3); g.fillRect(0, h - 7, w, 3);
-  g.beginPath(); g.arc(h * .62, h / 2, h * .32, 0, 6.2832); g.fill(); g.fillStyle = '#16305e'; g.beginPath(); g.moveTo(h * .62, h * .74); g.lineTo(h * .44, h * .44); g.lineTo(h * .56, h * .44); g.lineTo(h * .56, h * .27); g.lineTo(h * .68, h * .27); g.lineTo(h * .68, h * .44); g.lineTo(h * .8, h * .44); g.closePath(); g.fill();
-  g.fillStyle = '#ffffff'; g.font = `600 ${h * .5 | 0}px "Josefin Sans", "Helvetica Neue", Arial, sans-serif`; g.textBaseline = 'middle'; g.fillText(name, h * 1.15, h * .54, w - h * 1.3); sg.t.needsUpdate = true; sg.name = name; }
-// four posters in a 2 × 2 atlas: a jazz night, a museum, bagels, a winter night festival
-function posterTex() { const o = cv(512, 320), g = o.getContext('2d'), W = 256, H = 160, F = (w, px) => `${w} ${px}px "Josefin Sans", "Helvetica Neue", Arial, sans-serif`;
-  const cell = (i, bg, draw, word, fg) => { const x = (i & 1) * W, y = (i >> 1) * H; g.save(); g.translate(x, y); g.fillStyle = bg; g.fillRect(0, 0, W, H); draw(); g.fillStyle = fg; g.font = F(700, 26); g.textAlign = 'center'; g.fillText(word, W / 2, H - 18); g.restore(); };
-  cell(0, '#1a1a3a', () => { g.fillStyle = '#e8a03a'; g.beginPath(); g.arc(128, 62, 40, 0, 6.2832); g.fill(); g.fillStyle = '#1a1a3a'; g.fillRect(118, 30, 6, 70); g.beginPath(); g.ellipse(112, 100, 16, 10, -.4, 0, 6.2832); g.fill(); }, 'JAZZ', '#f4ead8');
-  cell(1, '#e8e2d6', () => { g.fillStyle = '#b83a3a'; g.fillRect(70, 30, 116, 74); g.fillStyle = '#2a4a7a'; g.beginPath(); g.arc(150, 66, 26, 0, 6.2832); g.fill(); g.fillStyle = '#e8b040'; g.fillRect(84, 44, 40, 40); }, 'MUSÉE', '#1a1a22');
-  cell(2, '#c86a2a', () => { g.strokeStyle = '#f0d8a0'; g.lineWidth = 18; for (const [x, yy] of [[92, 66], [164, 60]]) { g.beginPath(); g.arc(x, yy, 26, 0, 6.2832); g.stroke(); } }, 'BAGELS', '#fff4e0');
-  cell(3, '#16305e', () => { g.strokeStyle = '#e8f0ff'; g.lineWidth = 4; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(128, 64); g.lineTo(128 + Math.cos(a) * 40, 64 + Math.sin(a) * 40); g.stroke(); } for (let k = 0; k < 30; k++) { g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect((k * 53) % W, (k * 37) % 110, 3, 3); } }, 'NUIT BLANCHE', '#e8f0ff');
-  return texOf(o, false); }
-function shadeY(geo, y0, y1, k0, k1) { const p = geo.attributes.position, c = geo.attributes.color; for (let i = 0; i < p.count; i++) { const t = Math.min(1, Math.max(0, (p.getY(i) - y0) / (y1 - y0))), k = k0 + (k1 - k0) * t; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); } return geo; }
+const VMAX = 22, ACC = 2.8, BRK = 4.2, SLOW = 8.6, NSEG = 26;
+const comp = (F, G) => ({ x: F.x + F.s * G.x, z: F.z + F.s * G.z, s: F.s * G.s });
+const place = (o, F, x, y, z) => { o.position.set(F.x + F.s * x, y, F.z + F.s * z); o.rotation.set(0, F.s > 0 ? 0 : Math.PI, 0); o.visible = true; };
+const toL = (F, wx, wz, out) => { out.x = (wx - F.x) * F.s; out.z = (wz - F.z) * F.s; return out; };
+const MXr = r => ({ ...r, x0: LX - r.x1, x1: LX - r.x0, z0: 50 - r.z1, z1: 50 - r.z0, a0: r.a0 != null ? 50 - r.a0 : null, a1: r.a1 != null ? 50 - r.a1 : null });
+// the walkable floor of a hall, in hall coordinates (the platform side by our track; the other is its half-turn twin)
+const HALLR = [{ x0: 1.75, x1: 4.2, z0: -9, z1: 59, y: 1.1 }, { x0: 4.2, x1: 6.0, z0: -9, z1: 11, y: 1.1 }, { x0: 4.2, x1: 6.0, z0: 23, z1: 59, y: 1.1 },
+  { x0: 4.2, x1: 6.0, z0: 11, z1: 23.4, y: 1.1, ax: 'z', a0: 11, a1: 23, y1: 5.0 }];
+const RADIO = ['Control to night crew. Drop the repairs.', 'That was a big one. Every line is down.', "Gates are shut till five. You're the only one under.", "Hold on. We're looking for a way up."];
 
-export function metro(K) { const { c, LW, LH, clamp, lerp, R, RI, SFX, float } = K;
-  const ST = ['Square-Victoria', "Place-d'Armes", 'Champ-de-Mars', 'Berri-UQAM', 'Beaudry', 'Papineau', 'Frontenac', 'Préfontaine', 'Joliette', 'Pie-IX', 'Viau'], SEG = 40, NS = 9, VMAX = 20, LX = -3.6;/* (the other track) */
-  let S = null, segs = [], stA, stB, sig, sigM, ot, otZ = 0, otWait = 6;
-  const st = { p: 0, v: 0, a: 0, mark: 0, len: 0, t0: 0, time: 0, si: 0, mode: 'run', doors: 0, over: 0, lives: 3, sigP: -1, sigT: 0, lv: 1, lab: '', labT: 0, labC: '' };
-  // the rubber-tyre track: rolling ways, steel rails inside them, guide bars outside, ties
-  const track = (b, x, z0, len) => { for (const s of [-1, 1]) b.box(x + s * .72, 0, z0 - len / 2, .3, .14, len, 0x6a6a72).box(x + s * .6, 0, z0 - len / 2, .07, .17, len, 0x9a9aa6).box(x + s * 1.35, 0, z0 - len / 2, .1, .34, len, 0x5a5a62);
-    for (let z = z0; z > z0 - len; z -= 1.2) b.box(x, -.02, z, 3, .1, .28, 0x4a4844); };
-  function station(sc, tiles, conc, posters) { const g = new THREE.Group(), b = LP({ jitter: .02 }), w = LP({ jitter: .02 }), m = LP({ jitter: .02 }), d = LP({ jitter: 0 }); b.uvs = 1 / 4; w.uvs = 1 / 1.6;
-    b.box(4.2, 0, -28, 3.4, 1.1, 80, 0xa8a49c).box(LX - 3.8, 0, -28, 3.4, 1.1, 80, 0xa8a49c).box(-1.6, 5.6, -28, 16.4, .4, 80, 0x4a4a54).box(-1.6, -.1, -28, 16, .1, 80, 0x3a3834);/* platforms, ceiling, the bed */
-    w.boxs(6.4, 0, -28, .6, 6, 80, 0xd8803a).boxs(LX - 5.8, 0, -28, .6, 6, 80, 0x4a7ac8);/* tiled walls: orange on our side, blue across */
-    for (const [x, s] of [[2.5, 1], [LX - 2.1, -1]]) m.box(x + s * .16, 1.1, -28, .3, .02, 80, 0xf0c020).box(x + s * .02, .98, -28, .06, .14, 80, 0xe8e4dc);/* the yellow edge, the white coping */
-    m.box(6.08, 0, -28, .1, .25, 80, 0x3a3634).box(LX - 5.48, 0, -28, .1, .25, 80, 0x3a3634);/* skirting */
-    track(m, 0, 12, 80); track(m, LX, 12, 80);
-    for (let z = 4; z > -66; z -= 10) for (const [x, s] of [[5.7, 1], [LX - 5.1, -1]]) { m.box(x, 1.1, z, .45, .42, 1.8, 0x6a4a32).box(x + s * .2, 1.52, z, .06, .45, 1.8, 0x6a4a32);/* benches */
-      for (const e of [-.8, .8]) m.box(x, 1.1, z + e, .4, .4, .08, 0x2a2a30); }
-    const pst = LP({ jitter: 0 }); for (let z = -1; z > -66; z -= 20) for (const [xw, sd] of [[6.1, -1], [LX - 5.5, 1]]) { pst.quad(xw + sd * .05, 2.7, z, 2.6, 1.6, 0xe8e4dc, 0, sd * Math.PI / 2); m.box(xw + sd * .02, 1.86, z, .04, 1.7, 2.75, 0x2a2a30); }/* posters in frames */
-    const pg = pst.geo(), pu = pg.attributes.uv; for (let i = 0; i < pu.count; i++) { const q = (i / 6 | 0) % 4, u0 = pu.getX(i) > 1 ? 1 : 0, v0 = pu.getY(i) > .8 ? 1 : 0; pu.setXY(i, ((q & 1) + u0) / 2, (1 - (q >> 1) + v0) / 2); }/* (each poster its cell of the atlas) */
-    for (let z = 8; z > -70; z -= 8) for (const x of [3.4, LX - 3.4]) d.boxc(x, 5.32, z, 1.4, .12, .5, 0xfff6e0);/* ceiling lights */
-    g.add(new THREE.Mesh(pg, S.mat({ vc: true, lit: 0, map: posters })), new THREE.Mesh(b.geo(), S.mat({ vc: true, map: conc })), new THREE.Mesh(shadeY(w.geo(), 0, 3, .7, 1.05), S.mat({ vc: true, map: tiles, rough: .35 })), new THREE.Mesh(m.geo(), S.mat({ vc: true, rough: .6 })), new THREE.Mesh(d.geo(), S.mat({ vc: true, lit: 0 })));
-    // the name on the walls, one canvas for the station, redrawn when it becomes another
-    const sg = { c: cv(512, 64), name: '' }; sg.t = texOf(sg.c, false); const nm = LP({ jitter: 0 });
-    for (let z = 6; z > -66; z -= 18) { nm.quad(6.08, 3.75, z - 9, 6, .75, 0xffffff, 0, -Math.PI / 2); nm.quad(LX - 5.48, 3.75, z - 9, 6, .75, 0xffffff, 0, Math.PI / 2); }
-    g.add(new THREE.Mesh(nm.geo(), S.mat({ vc: true, lit: 0, map: sg.t }))); g.sign = sg;
-    const mk = LP({ jitter: 0 }); mk.box(3.6, 1.1, 0, .08, 1.6, .8, 0x1a1a1a).boxc(3.6, 2.5, 0, .1, .7, .7, 0xffd020).boxc(3.58, 2.5, 0, .1, .25, .72, 0x1a1a1a); g.add(mk.mesh(S.mat({ vc: true })));/* the stopping board */
-    sc.add(g); return g; }
-  // an MR-73 set of three cars, nose +z: blue body, a rounded roof, a white band, doors, lit windows; headlights and tail lamps apart
-  function train(sc) { const g = new THREE.Group(), b = LP({ jitter: .01 }), win = LP({ jitter: 0 }), lt = LP({ jitter: 0 }), BL = 0x2a64b8, WH = 0xe8ecf0, CL = 17.2;
-    for (let k = 0; k < 3; k++) { const z0 = -k * (CL + .6) - CL / 2;
-      b.box(0, .35, z0, 2.5, 2.25, CL, BL).box(0, .3, z0, 2.3, .2, CL - .4, 0x2a2a30).box(0, 1.5, z0, 2.54, .22, CL, WH);/* body, skirt, band */
-      for (let a = -1.2; a <= 1.21; a += .4) b.boxc(Math.sin(a) * 1.25, 2.4 + Math.cos(a) * .75, z0, .55, .1, CL, 0xc8ccd4, 0, 0, -a);/* the rounded roof */
-      for (const s of [-1, 1]) { for (let dk = 0; dk < 4; dk++) { const dz = z0 - CL / 2 + 2.2 + dk * 4.25; b.box(s * 1.26, .45, dz, .04, 2.1, 1.3, 0x4a5a6a); win.quad(s * 1.29, 1.95, dz, .9, .7, 0xfff4d8, 0, s * Math.PI / 2); }
-        for (let wk = 0; wk < 3; wk++) win.quad(s * 1.28, 2.05, z0 - CL / 2 + 4.3 + wk * 4.25, 2.6, .8, 0xfff0d0, 0, s * Math.PI / 2); } }
-    b.sph(0, 1.6, 0, 2.5, 2.5, .9, BL).box(0, .35, -.3, 2.5, .6, .6, 0x2a2a30);/* the rounded nose */ win.quad(0, 2.25, .44, 1.9, .6, 0x2a3a50, 0, 0); lt.quad(0, 2.62, .43, 1.2, .2, 0xffffff, 0, 0);/* windscreen, destination */
-    for (const s of [-1, 1]) lt.sph(s * .82, 1.0, .38, .26, .26, .1, 0xfff6e0);
-    g.add(new THREE.Mesh(b.geo(), S.mat({ vc: true, rough: .35, metal: .2 })), new THREE.Mesh(win.geo(), S.mat({ vc: true, lit: 0 })), new THREE.Mesh(lt.geo(), S.mat({ vc: true, lit: 0, noFog: true }))); g.position.x = LX; g.visible = false; sc.add(g); return g; }
-  function build() { S = stage({ fog: 0x050508, fogN: 30, fogF: 160, fov: 64, amb: .55, light: [.2, .9, .3], sky: 0x050508, far: 260 }); const sc = S.scene;
-    const conc = concreteTex(), tiles = tileTex(), t = LP({ jitter: .03 }); t.uvs = 1 / 4; const W = 3.2, Hh = 5.2, CX = (W + LX - 3.2) / 2, WD = W - (LX - 3.2);
-    for (let z = 0; z > -SEG; z -= 8) { t.quad(CX, .0, z - 4, WD, 8, 0x5a5650).quad(W, Hh / 2, z - 4, 8, Hh, 0x8a857c, 0, -Math.PI / 2).quad(LX - 3.2, Hh / 2, z - 4, 8, Hh, 0x7a766e, 0, Math.PI / 2).quad(CX, Hh, z - 4, WD, 8, 0x5e5a54, Math.PI / 2); }
-    const tm = S.mat({ vc: true, map: conc, side: THREE.DoubleSide }), tg = shadeY(t.geo(), 0, 4, .55, 1.0);
-    const r = LP({ jitter: .03 }); track(r, 0, 0, SEG); track(r, LX, 0, SEG); for (let z = -2.5; z > -SEG; z -= 5) r.box(LX / 2, 0, z, .5, Hh, .5, 0x6a665e).box(LX / 2, 0, z, .6, .3, .6, 0x4a4842);/* pillars between the tracks */
-    r.box(3.05, 3.7, -SEG / 2, .2, .06, SEG, 0x2a2a2e).box(3.05, 3.95, -SEG / 2, .2, .06, SEG, 0x2a2a2e).box(3.1, 3.76, -SEG / 2, .1, .18, SEG, 0x1a1a1e).box(LX - 3.05, 3.7, -SEG / 2, .2, .06, SEG, 0x2a2a2e);/* cable trays */
-    r.box(2.6, 0, -SEG / 2, .45, .9, SEG, 0x6a665e);/* the walkway */ const rg = r.geo(), rm = S.mat({ vc: true, rough: .7 });
-    const l = LP({ jitter: 0 }); l.boxc(3.08, 3.2, -5, .12, .3, .9, 0xfff2c0).boxc(3.08, 3.2, -25, .12, .3, .9, 0xfff2c0).boxc(LX - 3.08, 3.2, -15, .12, .3, .9, 0xfff2c0).boxc(LX - 3.08, 3.2, -35, .12, .3, .9, 0xfff2c0); const lg = l.geo(), lm = S.mat({ vc: true, lit: 0 });
-    for (let k = 0; k < NS; k++) { const g = new THREE.Group(); g.add(new THREE.Mesh(tg, tm), new THREE.Mesh(rg, rm), new THREE.Mesh(lg, lm)); sc.add(g); segs.push(g); }
-    const posters = posterTex(); stA = station(sc, tiles, conc, posters); stB = station(sc, tiles, conc, posters); ot = train(sc);
-    sigM = S.mat({ color: 0xff3020, lit: 0, noFog: true }); sig = new THREE.Group();
-    sig.add(new THREE.Mesh(LP({ jitter: 0 }).cyl(2.5, 0, 0, .07, 2.5, 0x1a1a1a, 8).box(2.5, 2.4, 0, .44, .9, .3, 0x1a1a1a).boxc(2.5, 2.98, .24, .4, .04, .22, 0x1a1a1a).boxc(2.5, 2.6, .17, .2, .2, .04, 0x302020).geo(), rm), new THREE.Mesh(LP({ jitter: 0 }).boxc(2.5, 2.88, .16, .24, .24, .05, 0xffffff).geo(), sigM)); sc.add(sig); }
-  function signs() { for (const [g, i] of [[stA, st.si - 1], [stB, st.si]]) { const n = ST[((i % ST.length) + ST.length) % ST.length]; if (g.sign.name !== n) drawSign(g.sign, n); } }
-  function leg() { st.si++; st.prev = st.mark; st.mark = Math.round((st.prev + R(300, 480) + Math.min(250, st.lv * 30) - 12) / SEG) * SEG + 12; st.len = st.mark - st.p; st.t0 = st.time; st.target = st.len / 14 + 10; stA.position.z = -st.prev; stB.position.z = -st.mark;/* (stations sit on whole tunnel segments, which step aside for them) */
-    st.sigP = st.lv > 1 && Math.random() < .65 ? st.p + st.len * R(.35, .6) : -1; st.sigT = st.time + R(10, 22); sig.visible = st.sigP > 0; if (st.sigP > 0) sig.position.z = -st.sigP; st.mode = 'run'; signs(); }
-  return { overTitle: '',
-    init() { if (!S) build(); Object.assign(st, { p: 12, mark: 12, v: 0, time: 0, si: RI(4), mode: 'run', over: 0, lives: 3, lv: 1, labT: 0 }); this.score = 0; this.lives = 3; leg(); st.lab = ST[st.si % ST.length]; st.labC = '#f3ead8'; st.labT = 2.4; otWait = R(4, 9); ot.visible = false; K.sfx.preload(['metro/hum', 'metro/depart']); },
-    step(dt) { st.time += dt; st.labT -= dt; const red = st.sigP > 0 && st.time < st.sigT; sigM.uniforms.uColor.value.set(red ? 0xff3020 : 0x30e080);
-      if (st.mode === 'doors') { if ((st.doors -= dt) <= 0) { if (st.si % 3 === 0) { st.lv++; SFX.level(); } leg(); st.lab = ST[st.si % ST.length]; st.labC = '#f3ead8'; st.labT = 2; } return; }
-      const up = K.H('ArrowUp') || K.H('KeyW'), dn = K.H('ArrowDown') || K.H('KeyS'); st.a = up && !dn ? 1.5 - st.v * .03 : dn ? -2.4 : -.12; st.v = Math.max(0, st.v + st.a * dt); st.p += st.v * dt;
-      if (K.sfx.has('metro/hum')) K.sfx.loop('metro/hum', { vol: .08 + .32 * Math.min(1, st.v / VMAX), rate: .8 + .35 * Math.min(1.2, st.v / VMAX) });/* (an old rubber-tyred métro, inside: BigSoundBank, CC0) */
-      else if (up && (st.hum = (st.hum || 0) - dt) < 0) { st.hum = .09; K.tone(90 + st.v * 12, .1, 'sawtooth', .012); }
-      if (st.v > VMAX + 1.5) { if ((st.over += dt) > 1.2) return this.fault('OVER THE LIMIT'); } else st.over = Math.max(0, st.over - dt);
-      if (red && st.p > st.sigP) { st.sigT = st.time; return this.fault('RED SIGNAL'); }
-      if (st.p > st.mark + 7) { st.p = st.mark; return this.fault('PAST THE BOARD', true); }
-      if (st.v === 0 && !up && Math.abs(st.p - st.mark) <= 6) { const err = Math.abs(st.p - st.mark), el = st.time - st.t0, p = Math.max(10, Math.round(150 - err * 22)) + Math.max(0, Math.round((st.target - el) * 4));
-        this.score += p; SFX.gold(); float(LW / 2, 92, '+' + p); st.lab = err < .6 ? 'On the mark' : err < 2 ? 'Close' : 'Stopped'; st.labC = err < .6 ? '#e8b664' : '#f3ead8'; st.labT = 1.6; st.mode = 'doors'; st.doors = 2.4; K.sfx.loop('metro/hum', { vol: .05, rate: .8 }); K.sfx.play('metro/depart', { vol: .4, fb: () => { K.tone(660, .2, 'sine', .05); K.tone(550, .3, 'sine', .05, .22); } }); } },/* (the MR-73 leaving the platform: Calvin411, CC BY-SA 4.0) */
-    fault(why, atStation) { st.lives--; this.lives = st.lives; st.v = 0; K.shake = .4; SFX.hit(); st.lab = why.charAt(0) + why.slice(1).toLowerCase(); st.labC = '#e8455a'; st.labT = 1.6; st.over = 0;
-      if (st.lives <= 0) { this.overTitle = 'Out of service'; K.sfx.loop('metro/hum', null); return K.end(); } if (atStation) { st.mode = 'doors'; st.doors = 2.4; } },
-    draw() { const base = Math.floor(st.p / SEG); for (let k = 0; k < NS; k++) { const z0 = -(base + k - 1) * SEG; segs[k].position.z = z0; segs[k].visible = !(Math.abs(z0 - (12 - st.mark)) < 1 || Math.abs(z0 - (12 - st.mark - SEG)) < 1 || Math.abs(z0 - (12 - st.prev)) < 1 || Math.abs(z0 - (12 - st.prev - SEG)) < 1); }
-      // the other way: a train comes down the left track now and then, out of the dark and past
-      const dtv = Math.min(.05, K.dt || 0); if (ot.visible) { otZ += 24 * dtv; ot.position.z = otZ; if (otZ > -st.p + 70) { ot.visible = false; otWait = R(10, 22); } } else if ((otWait -= dtv) <= 0) { otZ = -st.p - 280; ot.visible = true; ot.position.z = otZ; }
-      const sway = Math.sin(st.p * .35) * .03 * Math.min(1, st.v / 8); S.cam.position.set(sway, 1.9 + Math.sin(st.p * 1.7) * .01 * Math.min(1, st.v / 5), -st.p); S.cam.lookAt(sway * 4, 1.6, -st.p - 30); S.draw(K);
-      c.fillStyle = '#0c0c12'; c.fillRect(0, 0, 18, LH); c.fillRect(LW - 18, 0, 18, LH); c.fillRect(0, LH - 40, LW, 40); c.fillStyle = '#1a1a24'; c.fillRect(0, LH - 40, LW, 2);
-      const kmh = st.v * 3.6, over = kmh > 72; K.serif(String(Math.round(kmh)), 70, LH - 13, 18, over && K.blink(8) ? '#e8455a' : '#f3ead8', 2); K.caps('KM/H', 74, LH - 13, 5.5, 'rgba(243,234,216,.55)', 0, 2);
-      c.fillStyle = 'rgba(243,234,216,.14)'; c.fillRect(30, LH - 30, 60, 2.5); c.fillStyle = over ? '#e8455a' : '#8bbcab'; c.fillRect(30, LH - 30, 60 * clamp(kmh / 90, 0, 1), 2.5); c.fillStyle = '#e8b664'; c.fillRect(30 + 60 * .8, LH - 32, 1, 6.5);
-      const d = st.mark - st.p; K.caps(st.mode === 'doors' ? 'DOORS' : (d > 0 ? Math.round(d) + ' M' : 'BACK UP'), LW / 2, LH - 22, 7, d < 40 ? '#e8b664' : 'rgba(243,234,216,.75)', 1, 2); K.caps(ST[st.si % ST.length], LW / 2, LH - 11, 5.5, 'rgba(243,234,216,.5)', 1, 2);
-      const el = st.time - st.t0, late = el > st.target; K.caps((late ? '+' : '') + Math.abs(Math.round(st.target - el)) + ' S', LW - 30, LH - 13, 7, late ? '#e8455a' : 'rgba(243,234,216,.75)', 2, 2);
-      if (st.sigP > 0 && st.time < st.sigT && st.sigP > st.p) { K.disc(LW - 40, LH - 28, 2.6, '#ff3020'); K.caps('SIGNAL', LW - 46, LH - 26, 5, 'rgba(243,234,216,.55)', 2, 2); }
-      if (st.labT > 0) { c.globalAlpha = clamp(st.labT * 2, 0, 1); K.serif(st.lab, LW / 2, 64, 17, st.labC, 1); c.globalAlpha = 1; }
-      K.hud(this.score, 'LINE ' + st.lv, st.lives, K.hs.metro); },
-    exit() { if (S) { S.free(); S = null; segs = []; } } }; }
+export function metro(K) { const { c, LW, LH, clamp, R } = K;
+  let S = null, W = null, mapC = null, spot = null, pts = [];
+  const pool = { seg: [], hall: [], train: [], gap: [], door: [], deb: [], crack: [], water: [], board: [], end: [] };
+  const free = { hall: [], train: [], gap: [], door: [], deb: [], crack: [], water: [], board: [] };
+  const HZ = [], _v = { x: 0, z: 0 }, _w = new THREE.Vector3();
+  let run = null, L = null, mine = null, G = null;
+  const st = { mode: 'cab', t: 0, p: 0, v: 0, pOff: 0, idle: 0, foot: 0, px: 0, pz: 0, py: 1.1, h: 0, bob: 0, stepT: 0, passed: 0, kPass: 0, exit: '', start: '', known: false,
+    toast: '', toastT: 0, toastC: '#f3ead8', map: 0, autoMap: 0, endT: 0, endK: '', shock: 0, shockT: 0, flick: 0, figT: 0, fig: null, r7: false, r9: false, prompt: '', board: null, dustA: .35, demo: false, lever: 0, runs: 0, sfxT: 0 };
+  const radio = { q: [], cur: null, n: 0, hold: 0, gap: 0 };
+  const say = s => radio.q.push(s);
+
+  // ---------------------------------------------------------------- build (first init or the title's live picture)
+  function build() { S = stage({ look: 'modern', fog: 0x000000, sky: 0x000000, fogN: 8, fogF: 115, fov: 66, far: 260, amb: .08, light: [.2, 1, .2], shadows: false, bloom: .9, exposure: 1.15, vignette: .6 });
+    S.sun.intensity = 0; S.hemi.intensity = .35; W = buildWorld(S); const sc = S.scene;
+    spot = new THREE.SpotLight(S.lin(0xfff0d8), 0, 130, .5, .6, 1.25); S.cam.add(spot, spot.target);
+    for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(S.lin(0xff9a48), 0, 15, 1.8); sc.add(l); pts.push(l); }
+    for (let i = 0; i < NSEG; i++) pool.seg.push(W.seg());
+    for (let i = 0; i < 4; i++) free.hall.push(W.hall()); for (let i = 0; i < 6; i++) free.train.push(W.train());
+    for (let i = 0; i < 2; i++) { free.gap.push(W.gap()); free.door.push(W.door()); free.crack.push(W.crackZ()); free.water.push(W.water()); pool.end.push(W.end()); }
+    for (let i = 0; i < 4; i++) { free.deb.push(W.debris()); free.board.push(W.board()); }
+    mine = free.train.pop(); mapC = mapCanvas(800, 512); }
+  const take = k => { const o = free[k].pop(); return o || null; }, give = (k, o) => { if (!o) return; o.visible = false; free[k].push(o); };
+
+  // ---------------------------------------------------------------- a ride: a line, a station, a way, a frame (p 0 at that station's mark)
+  function startRun(li, i0, dir, F) { const n = LINES[li].st.length; run = { li, i0, dir, F, kEnd: dir > 0 ? n - 1 - i0 : i0, back: !LINES[li].st[i0 - dir] }; st.p = 0; st.v = 0; st.kPass = 0; st.runs++; genHazards(); }
+  const idxAt = k => run.i0 + run.dir * k, nameAt = k => stAt(run.li, idxAt(k));
+  function genHazards() { for (const h of HZ) dropObj(h); HZ.length = 0; const first = st.runs === 1;
+    for (let k = 0; k < run.kEnd; k++) { const a = k * D + 10, b = (k + 1) * D - 60, calm = first && k === 0; let z0 = -1, z1 = -1;
+      if (calm) { HZ.push({ t: 'deb', p: a + 115 }); continue; }
+      const r = Math.random(); if (r < .24 || r > .78) { z0 = a + 45 + Math.random() * 45; z1 = z0 + 40; const t = r < .24 ? 'crack' : 'water'; HZ.push({ t, p: z0 }, { t: 'board', p: z0 - 32 }); }
+      if (Math.random() < .5) { let p = a + 70 + Math.random() * (b - a - 80); if (p > z0 - 40 && p < z1 + 12) p = z1 + 16; if (p < b - 6) HZ.push({ t: 'deb', p }); }
+      if (Math.random() < .4) HZ.push({ t: 'cut', p: a + Math.random() * 50, len: 70 });
+      if (Math.random() < .3) HZ.push({ t: 'fig', p: a + 50 + Math.random() * 70, side: Math.random() < .4 }); } }
+  function dropObj(h) { if (!h.o) return; const k = h.t === 'deb' ? 'deb' : h.t; if (free[k]) give(k, h.o); h.o = null; }
+
+  // ---------------------------------------------------------------- a station as it is laid out around the train: the halls, their trains, the passages, the way up
+  function layout(k) { const idx = idxAt(k), name = nameAt(k), F = comp(run.F, { x: 0, z: -k * D, s: 1 }); const Lo = { k, F, name, halls: [], trains: [], gaps: [], doors: [], rects: [] };
+    hall(Lo, F, run.li, idx, run.dir, true); let j = 1; for (const [li, i] of ST[name].on) if (li !== run.li) { hall(Lo, comp(F, { x: HX * j, z: 0, s: 1 }), li, i, 1, false); j++; }
+    const n = Lo.halls.length; for (let i = 0; i < n - 1; i++) { const g = take('gap'); if (g) { place(g, Lo.halls[i].F, 0, 0, 0); Lo.gaps.push(g); } }
+    const d = take('door'); if (d) { place(d, Lo.halls[n - 1].F, 0, 0, 0); Lo.doors.push(d); }
+    place(W.sortie, F, 0, 0, 0);
+    Lo.rects.push({ F, x0: -9.65, x1: 6.05 + HX * (n - 1), z0: 23.4, z1: 26.6, y: 5 }, { F, x0: -12, x1: -9.6, z0: 23.4, z1: 26.6, y: 5 });
+    Lo.open = st.known && name === st.exit; Lo.rects.push({ F, x0: Lo.open ? -20 : -19.3, x1: -12, z0: 23.4, z1: 26.6, y: 5, ax: 'x', a0: -12, a1: -20, y1: 9 }); if (Lo.open) Lo.rects.push({ F, x0: -25.6, x1: -20, z0: 23.4, z1: 26.6, y: 9 });
+    return Lo; }
+  function hall(Lo, F, li, idx, dirA, base) { const o = take('hall'); if (!o) return; place(o, F, 0, 0, 0); const col = LINES[li].col, nm = stAt(li, idx);
+    o.tileMat.uniforms.uColor.value.set(col); drawName(o.signs.nm, nm, col); drawDir(o.signs.dr, LINES[li].n, col, term(li, dirA)); drawDir(o.signs.dl, LINES[li].n, col, term(li, -dirA));
+    Lo.halls.push({ o, F, li }); for (const r of HALLR) Lo.rects.push({ F, ...r }, { F, ...MXr(r) });
+    const st2 = LINES[li].st; if (!base && st2[idx + dirA]) parked(Lo, F, li, idx, dirA); if (st2[idx - dirA]) parked(Lo, comp(F, { x: LX, z: 50, s: -1 }), li, idx, -dirA); }
+  function parked(Lo, F, li, idx, dir) { const o = take('train'); if (!o) return; place(o, F, 0, 0, 0); o.children[1].material = W.mats.win; Lo.trains.push({ o, F, li, idx, dir }); }
+  function unlayout() { if (!L) return; for (const h of L.halls) give('hall', h.o); for (const t of L.trains) give('train', t.o); for (const g of L.gaps) give('gap', g); for (const d of L.doors) give('door', d); W.sortie.visible = false; L = null; }
+
+  // ---------------------------------------------------------------- the world around p each frame: tunnel pieces, the station near, hazards' props, lamps
+  function sync(pRef) { const kc = Math.max(0, Math.ceil((pRef - 40) / D)), want = kc <= run.kEnd && pRef > kc * D - 170 ? kc : -1;
+    if ((st.mode === 'cab' || st.mode === 'attract' || st.mode === 'crash' || (st.mode === 'dying' && st.endK === 'cab')) && (L ? L.k : -1) !== want) { unlayout(); if (want >= 0) L = layout(want); }
+    const pMax = run.kEnd * D + 70, pMin = run.back ? -70 : -1e9, j0 = Math.floor((pRef - 70) / 10);
+    for (let i = 0; i < NSEG; i++) { const j = j0 + i, g = pool.seg[i], p0 = j * 10, kk = Math.round((p0 + 25) / D), inSt = kk >= 0 && kk <= run.kEnd && p0 >= kk * D - 60 && p0 < kk * D + 10;
+      if (inSt || p0 < pMin || p0 >= pMax) { g.visible = false; continue; } place(g, run.F, 0, 0, -p0); g.userData.p0 = p0; g.lamp.visible = !cutAt(p0 + 5) && st.flick <= 0; }
+    // the ends of the line
+    const e0 = pool.end[0], e1 = pool.end[1]; if (pMax - pRef < 160) place(e0, run.F, 0, 0, -pMax); else e0.visible = false; if (run.back && pRef < 100) place(e1, comp(run.F, { x: LX, z: 70, s: -1 }), 0, 0, 0); else e1.visible = false;
+    for (const h of HZ) { const near = h.p > pRef - 60 && h.p < pRef + 230 && !h.gone;
+      if (!near || h.t === 'cut' || h.t === 'fig') { if (h.o) dropObj(h); continue; }
+      if (!h.o) { h.o = take(h.t === 'deb' ? 'deb' : h.t); if (!h.o) continue; } place(h.o, run.F, 0, 0, -h.p); if (h.t === 'deb' && h.hit) { h.o.scale.y = Math.max(.35, 1 - h.hit * .6); } else h.o.scale.y = 1; }
+    for (const z of free.crack) z.visible = false; for (const z of HZ) if (z.t === 'crack' && z.o) z.o.spark.visible = Math.random() < .25; }
+  const cutAt = p => { for (const h of HZ) if (h.t === 'cut' && p > h.p && p < h.p + h.len) return true; return false; };
+
+  // ---------------------------------------------------------------- lights: the beam (headlights or a torch) and the four nearest emergency lamps
+  const cand = []; function lights() { const cam = S.cam.position; cand.length = 0;
+    for (const g of pool.seg) if (g.visible && g.lamp.visible) { const F = run.F, q = g.lampP; cand.push(F.x + F.s * q.x, q.y, F.z + F.s * (q.z - g.userData.p0)); }
+    if (L) for (const h of L.halls) for (const [x, y, z] of W.hallLamps) { const F = h.F; cand.push(F.x + F.s * x, y, F.z + F.s * z); }
+    const used = [-1, -1, -1, -1]; for (let n = 0; n < 4; n++) { let bi = -1, bd = 900; for (let i = 0; i < cand.length; i += 3) { if (used.includes(i)) continue; const d = (cand[i] - cam.x) ** 2 + (cand[i + 1] - cam.y) ** 2 + (cand[i + 2] - cam.z) ** 2; if (d < bd) { bd = d; bi = i; } }
+      used[n] = bi; const l = pts[n]; if (bi < 0) { l.intensity = 0; continue; } l.position.set(cand[bi], cand[bi + 1], cand[bi + 2]); l.intensity = (st.flick > 0 ? (Math.random() < .5 ? 0 : 1.2) : 3.6) * (st.mode === 'foot' ? 1.4 : 1); }
+    const open = L && L.open; W.sortie.shutter.visible = !open; W.sortie.sky.visible = !!open; W.sortie.snow.visible = !!open; W.sortie.light.intensity = open ? 5 : 0; }
+
+  // ---------------------------------------------------------------- the camera, the beam and the props each frame
+  function view(dt) { const cam = S.cam;
+    if (st.mode === 'foot' || (st.mode === 'dying' && st.endK === 'foot') || (st.mode === 'won')) { const y = st.py + 1.62 + Math.sin(st.bob) * .035, f = st.h;
+      cam.position.set(st.px, y, st.pz); cam.rotation.set(0, 0, 0); cam.lookAt(st.px + Math.sin(f) * 10, y - .35, st.pz - Math.cos(f) * 10);
+      spot.position.set(.22, -.3, 0); spot.target.position.set(0, -.5, -10); spot.angle = .5; spot.penumbra = .75; spot.distance = 32; spot.decay = 1.0; spot.intensity = st.pOff > 0 ? 0 : 9 * flk();
+      if (mine.visible === false && st.mode === 'foot') mine.visible = true; }
+    else { const F = run.F, v = st.v, sway = Math.sin(st.p * .31) * .035 * Math.min(1, v / 8), bump = Math.sin(st.p * 1.9) * .012 * Math.min(1, v / 5), sh = st.shock > 0 ? (Math.random() - .5) * .08 * st.shock : 0;
+      cam.position.set(F.x + F.s * (.3 + sway), 2.45 + bump + sh, F.z + F.s * (-st.p - .2)); cam.rotation.set(0, 0, 0); cam.lookAt(F.x + F.s * (sway * 4 + .2), 1.75 + sh, F.z + F.s * (-st.p - 40));
+      spot.position.set(-.3, -1.35, -.3); spot.target.position.set(-.3, -1.6, -30); spot.angle = .72; spot.penumbra = .9; spot.distance = 135; spot.decay = 1.25; spot.intensity = st.pOff > 0 ? 0 : 300 * flk(); mine.visible = false; }
+    // dust: drifts toward the camera with the train, more after a shake
+    const pa = W.dust.geometry.attributes.position, a = pa.array, mv = (st.mode === 'cab' || st.mode === 'attract' ? st.v : 0) * dt;
+    for (let i = 0; i < a.length; i += 3) { a[i + 2] += mv + dt * .2; a[i + 1] -= dt * (.05 + st.shock * .6); if (a[i + 2] > -1) a[i + 2] -= 38; if (a[i + 1] < -2) a[i + 1] += 4; } pa.needsUpdate = true;
+    W.dust.material.opacity = Math.min(.9, st.dustA + st.shock * .5);
+    if (W.sortie.snow.visible) { const s = W.sortie.snow.geometry.attributes.position, b = s.array; for (let i = 0; i < b.length; i += 3) { b[i + 1] -= dt * 1.1; b[i] += Math.sin(st.t + i) * dt * .2; if (b[i + 1] < 5) b[i + 1] += 7; } s.needsUpdate = true; }
+    W.ripple.offset.y += dt * .05; W.mats.tube.color.setScalar(Math.random() < .04 ? 0 : (Math.sin(st.t * 31) > .7 ? .25 : 1) * (st.flick > 0 ? 0 : 1)); W.mats.emg.color.setScalar(st.flick > 0 ? (Math.random() < .5 ? .1 : .8) : 1); }
+  const flk = () => st.flick > 0 ? (Math.random() < .55 ? 0 : .6) : 1;
+
+  // ---------------------------------------------------------------- sounds (the synth when the files aren't here; silent when the TV is)
+  const crackle = () => { K.sfx.noise(.22, 2400, .03, 0, 'bandpass', 1.4); K.sfx.tone(1250, .05, 'square', .012, .02); };
+  const sting = () => { K.sfx.tone(49, 1.6, 'sawtooth', .045, 0, 44, .02); K.sfx.tone(52, 1.6, 'sawtooth', .035, 0, 46, .02); K.sfx.noise(1.2, 260, .05, 0, 'lowpass', .7); };
+  const rumble = () => K.sfx.play('souterrain/rumble', { vol: .7, fb: () => K.sfx.noise(2.4, 90, .14, 0, 'lowpass', .7) });
+  const knock = () => { for (let i = 0; i < 3; i++) K.sfx.tone(72, .14, 'triangle', .12, i * .34, 50); };
+  function ambient(dt) { if ((st.sfxT -= dt) > 0) return; st.sfxT = R(2.5, 6); const r = Math.random();
+    if (r < .35) K.sfx.tone(1700 + Math.random() * 900, .05, 'sine', .012); else if (r < .55) K.sfx.tone(85, 2.4, 'sawtooth', .012, 0, 58, .9); else if (r < .7) K.sfx.noise(.6, 600, .02, 0, 'bandpass', 3, 300);
+    else if (r < .8 && st.passed > 1) { for (let i = 0; i < 4; i++) K.sfx.step(.012, true); } }
+
+  // ---------------------------------------------------------------- the game
+  function reset() { if (!S) build(); unlayout(); for (const h of HZ) dropObj(h); HZ.length = 0; W.figure.visible = false; st.fig = null;
+    const tr = pickTrip(); Object.assign(st, { mode: 'cab', t: 0, v: 0, pOff: 0, idle: 0, foot: 0, passed: 0, exit: tr.exit, start: tr.start, known: false, toast: tr.start, toastT: 3, toastC: '#f3ead8', map: 0, autoMap: 0, endT: 0, endK: '',
+      shock: 0, shockT: R(40, 60), flick: 0, figT: 0, r7: false, r9: false, prompt: '', board: null, dustA: .35, demo: false, lever: 0, runs: 0, sfxT: 3, steps: 0 });
+    const on = ST[tr.start].on, [li, i0] = on[Math.random() * on.length | 0]; let dir = Math.random() < .5 ? 1 : -1; if (!LINES[li].st[i0 + dir]) dir = -dir;
+    startRun(li, i0, dir, { x: 0, z: 0, s: 1 }); radio.q.length = 0; radio.cur = null; radio.gap = 1.4; for (const s of RADIO) say(s); }
+
+  function stopZone() { const k = Math.round(st.p / D), zn = k * D - st.p; return k >= 0 && k <= run.kEnd && zn >= -6 && zn <= 50 ? k : -1; }
+  function getOut() { const F = comp(run.F, { x: 0, z: -st.p, s: 1 }); place(mine, F, 0, 0, 0); mine.userData.F = F; st.mode = 'foot'; st.foot = 0;
+    st.px = F.x + F.s * 2.5; st.pz = F.z + F.s * 1.6; st.py = 1.1; st.h = (F.s > 0 ? 0 : Math.PI) + Math.PI * .62; K.sfx.noise(.25, 700, .04, 0, 'bandpass', 1.2); K.sfx.loop('metro/hum', { vol: .03, rate: .7 }); }
+  function board(t) { if (t === mine) { st.mode = 'cab'; st.idle = 0; return; }
+    // another train: the station's layout stays as it is (it's k 0 of the new ride); the old train waits at its platform
+    const Lo = L, T = Lo.trains.find(x => x.o === t); Lo.trains = Lo.trains.filter(x => x !== T); Lo.trains.push({ o: mine, F: mine.userData.F }); mine = t;
+    startRun(T.li, T.idx, T.dir, T.F); Lo.k = 0; L = Lo; st.mode = 'cab'; st.idle = 0; st.foot = 0; K.sfx.noise(.3, 900, .04, 0, 'bandpass', 1.2); K.sfx.tone(660, .2, 'sine', .03, .1); }
+  function crash() { if (st.mode !== 'cab') return; st.mode = 'crash'; st.endT = 0; st.endK = 'crash'; st.v = 0; K.shake = 1.4; K.sfx.play('expo/crash', { vol: .7, fb: () => K.sfx.hit(.2) }); K.sfx.play('shared/crack', { vol: .6 }); G.overTitle = 'Derailed in the dark'; }
+  function caught(where) { if (st.mode === 'dying') return; st.endK = where; st.mode = 'dying'; st.endT = 0; st.v = 0; st.grab = where === 'foot' ? behind([1.7, 1.3, 1.0]) : null; st.h0 = st.h; sting(); G.overTitle = "You weren't alone"; }
+  function finish() { K.sfx.loop('metro/hum', null); K.sfx.drone('mDark', null); K.sfx.drone('mAir', null); G.score = st.passed * 10 + (st.endK === 'won' ? Math.max(100, 900 - Math.round(st.t)) : 0); K.end(); }
+  function shock() { st.shock = 1.6; st.flick = 1.4; K.shake = .9; rumble(); st.dustA = .7;
+    if (st.mode === 'cab' && st.v > 3) { const p = st.p + Math.max(70, st.v + st.v * st.v / (2 * BRK) + 30), k = Math.round(p / D); if (!(p > k * D - 70 && p < k * D + 20) && p < run.kEnd * D + 50) HZ.push({ t: 'deb', p }); } }
+
+  // walking: the floor under a point (the closest to the feet), or null
+  function floorAt(x, z, y0) { if (!L) return null; let best = null, bd = .6; for (const r of L.rects) { toL(r.F, x, z, _v); if (_v.x < r.x0 || _v.x > r.x1 || _v.z < r.z0 || _v.z > r.z1) continue;
+      const y = r.ax ? r.y + (r.y1 - r.y) * clamp(((r.ax === 'z' ? _v.z : _v.x) - r.a0) / (r.a1 - r.a0), 0, 1) : r.y, d = Math.abs(y - y0); if (d < bd) { bd = d; best = y; } } return best; }
+  function walk(dt) { const turn = (K.H('ArrowLeft') || K.H('KeyA') ? -1 : 0) + (K.H('ArrowRight') || K.H('KeyD') ? 1 : 0), mv = (K.H('ArrowUp') || K.H('KeyW') ? 1 : 0) - (K.H('ArrowDown') || K.H('KeyS') ? .6 : 0), run2 = K.H('ShiftLeft') || K.H('ShiftRight');
+    st.h += turn * 2.1 * dt; const sp = mv * (run2 ? 5.2 : 3.3) * dt; if (sp) { const nx = st.px + Math.sin(st.h) * sp, nz = st.pz - Math.cos(st.h) * sp; let y = floorAt(nx, nz, st.py);
+      if (y != null) { st.px = nx; st.pz = nz; st.py = y; } else if ((y = floorAt(nx, st.pz, st.py)) != null) { st.px = nx; st.py = y; } else if ((y = floorAt(st.px, nz, st.py)) != null) { st.pz = nz; st.py = y; }
+      st.bob += Math.abs(sp) * 2.4; if ((st.stepT -= Math.abs(sp)) < 0) { st.stepT = run2 ? 1.5 : 1.1; K.sfx.step(.03); } }
+    // a train's cab door within reach
+    st.board = null; st.prompt = ''; if (L) for (const t of [...L.trains.map(x => x.o), mine]) { const F = t === mine ? mine.userData.F : L.trains.find(x => x.o === t).F; if (!F) continue;
+      const dx = F.x + F.s * 2.3 - st.px, dz = F.z + F.s * 1.5 - st.pz; if (dx * dx + dz * dz < 4.8 && Math.abs(st.py - 1.1) < .2) { st.board = t; st.prompt = 'board'; } }
+    if (L && L.open) { toL(L.F, st.px, st.pz, _v); if (_v.x < -21.5 && st.py > 8.5) { st.mode = 'won'; st.endK = 'won'; st.endT = 0; G.overTitle = 'Up into the night'; K.sfx.noise(3, 500, .05, 0, 'lowpass', .5); } } }
+
+  // the thing: on the track ahead, at the side, behind you on a platform; gone when the light finds it
+  function figAt(x, y, z, face) { const f = W.figure; f.position.set(x, y, z); f.rotation.set(0, face, 0); f.visible = true; }
+  function things(dt) { const f = W.figure, cam = S.cam.position;
+    if (st.fig) { const g = st.fig; g.t += dt;
+      if (g.k === 'ahead') { const d = g.p - st.p; if ((d < 36 || g.t > 2.8) && !g.fl) { g.fl = true; st.flick = .7; sting(); } if (g.fl && st.flick < .45) { f.visible = false; st.fig = null; } }
+      else if (g.k === 'side') { if (st.p > g.p + 4) { f.visible = false; st.fig = null; } }
+      else if (g.k === 'foot') { const dx = f.position.x - cam.x, dz = f.position.z - cam.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, -dz), off = Math.abs(((a - st.h + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+        if (off < .3 && d < 26) g.lit = (g.lit || 0) + dt; if (g.lit > .35 || g.t > 7) { if (!g.fl) { g.fl = true; st.flick = .5; if (g.lit) sting(); } } if (g.fl && st.flick < .3) { f.visible = false; st.fig = null; } }
+      else if (g.k === 'idle') { g.p -= dt * 1.2; const F = run.F; f.position.set(F.x + F.s * 0, 0, F.z + F.s * -g.p); } }
+    if (st.mode === 'cab' && !st.fig) for (const h of HZ) if (h.t === 'fig' && !h.done && st.p > h.p - (h.side ? 70 : 100)) { h.done = true; const F = run.F;
+      if (h.side) { figAt(F.x + F.s * 2.75, .9, F.z + F.s * -h.p, F.s > 0 ? 0 : Math.PI); st.fig = { k: 'side', p: h.p, t: 0 }; }
+      else { figAt(F.x, 0, F.z + F.s * -h.p, F.s > 0 ? 0 : Math.PI); st.fig = { k: 'ahead', p: h.p, t: 0 }; } K.sfx.tone(41, 2, 'sine', .05, 0, 38, .5); break; } }
+  // a place on the same floor behind the player, as far round as it can be
+  function behind(ds) { for (const d of ds) for (let k = 0; k < 9; k++) { const a = st.h + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .28, x = st.px + Math.sin(a) * d, z = st.pz - Math.cos(a) * d, y = floorAt(x, z, st.py); if (y != null) return [x, y, z]; } return null; }
+  function foot(dt) { st.foot += dt; if (st.foot > 34 && st.foot - dt <= 34) { for (let i = 0; i < 5; i++) K.sfx.step(.014, true); }
+    for (const [T, ds] of [[44, [15, 12, 9]], [57, [8, 6, 4.5]]]) if (st.foot > T && st.foot - dt <= T && !st.fig) { const q = behind(ds); if (q) { figAt(q[0], q[1], q[2], Math.atan2(st.px - q[0], st.pz - q[2])); st.fig = { k: 'foot', t: 0 }; K.sfx.kick(0, .12); } }
+    if (st.foot > 52 && (st.hb = (st.hb || 0) - dt) < 0) { st.hb = st.foot > 62 ? .5 : .85; K.sfx.kick(0, .09); K.sfx.kick(.16, .06); }
+    if (st.foot > 70) caught('foot'); }
+
+  const this_ = {
+    overTitle: '', score: 0,
+    init() { G = this; reset(); K.sfx.drone('mDark', { note: 29, type: 'sine', vol: .035, filter: 200 }); K.sfx.drone('mAir', { noise: true, filter: 380, vol: .012 }); K.sfx.preload(['metro/hum', 'metro/depart', 'souterrain/rumble', 'souterrain/brake', 'expo/crash', 'shared/crack']); this.score = 0; },
+    attract(dt) { G = this; if (!S) build(); if (!st.demo) { reset(); st.demo = true; st.mode = 'attract'; radio.q.length = 0; st.toastT = 0; for (const h of HZ) if (h.t !== 'crack' && h.t !== 'water' && h.t !== 'board') h.gone = true; st.p = 30; }
+      st.t += dt; st.v = 9; st.p += st.v * dt; if (st.p > run.kEnd * D - 30) st.p = 30; sync(st.p); view(dt); lights(); S.draw(K); },
+    step(dt) { G = this; st.t += dt; st.toastT -= dt; st.flick -= dt; st.shock = Math.max(0, st.shock - dt); st.dustA += (.35 - st.dustA) * dt * .3; st.autoMap -= dt;
+      // the radio: one line at a time, typed, then held
+      if (radio.cur) { const done = radio.n >= radio.cur.length; radio.n += dt * 34; if ((radio.n | 0) % 3 === 0 && !done && Math.random() < .3) K.sfx.noise(.02, 3200, .006); if (done && (radio.hold += dt) > 2.4) { radio.cur = null; radio.gap = .7; } }
+      else if (radio.q.length && (radio.gap -= dt) <= 0) { radio.cur = radio.q.shift(); radio.n = 0; radio.hold = 0; crackle(); if (radio.cur.indexOf(st.exit) >= 0 && st.known !== true) { st.known = true; st.autoMap = 4; if (L && L.name === st.exit) { const k = L.k; if (st.mode !== 'foot') { unlayout(); L = layout(k); } else L.open = true; } } }
+      if (!st.known && !radio.cur && !radio.q.length && st.t > 6) { radio.gap = 5; say(`Night crew. ${st.exit} is open. The stairs held.`); say(`Get to ${st.exit}. Mind the tunnels.`); st.known = 'soon'; }
+      if (st.known === true && !st.r7 && (st.passed >= 3 || st.t > 120)) { st.r7 = true; say('Cameras show someone on the tracks near you.'); say('We have nobody else down there.'); for (let k = 0; k < run.kEnd; k++) if (Math.random() < .35) HZ.push({ t: 'fig', p: k * D + 60 + Math.random() * 60, side: Math.random() < .5 }); }
+      if ((st.shockT -= dt) <= 0 && (st.mode === 'cab' || st.mode === 'foot')) { st.shockT = R(45, 75); shock(); }
+      ambient(dt);
+      if (st.mode === 'cab') { const up = K.H('ArrowUp') || K.H('KeyW'), dn = K.H('ArrowDown') || K.H('KeyS'), v0 = st.v; st.pOff -= dt;
+        const a = up && !dn && st.pOff <= 0 ? ACC * (1 - st.v / (VMAX + 1)) : dn ? -BRK : -(.12 + .002 * st.v * st.v); st.v = clamp(st.v + a * dt, 0, VMAX); st.p += st.v * dt; st.lever += ((up && !dn ? 1 : dn ? -1 : 0) - st.lever) * Math.min(1, dt * 10);
+        if (v0 === 0 && st.v > 0 && stopZone() >= 0) K.sfx.play('metro/depart', { vol: .3, gap: 8 }); if (dn && st.v > 6) K.sfx.play('souterrain/brake', { vol: .2, gap: 4 });
+        K.sfx.loop('metro/hum', { vol: .07 + .3 * Math.min(1, st.v / VMAX), rate: .75 + .4 * Math.min(1.2, st.v / VMAX), fb: { note: 33, type: 'sawtooth', vol: .008 + .02 * st.v / VMAX, filter: 300 } });
+        // stations passed, the names as they come
+        const kn = Math.floor((st.p + 60) / D); if (kn > st.kPass && kn <= run.kEnd) { st.kPass = kn; const nm = nameAt(kn); st.toast = nm; st.toastT = 2.6; st.toastC = st.known === true && nm === st.exit ? '#e8b664' : '#f3ead8'; if (kn >= 1) st.passed++;
+          if (st.known === true && nm === st.exit && !st.r9) { st.r9 = true; say('We see your lamp. Keep coming.'); } }
+        // the track: fallen concrete, cracks, water, the end
+        for (const h of HZ) { if (h.gone) continue;
+          if (h.t === 'deb' && !h.hit && st.p >= h.p - 2.2) { if (st.v > SLOW) return crash(); h.hit = 1; st.v = Math.min(st.v, 1.4); K.shake = .5; K.sfx.play('shared/crack', { vol: .5 }); K.sfx.noise(1.2, 400, .06, 0, 'lowpass', .8); }
+          if (h.t === 'deb' && h.hit && st.p > h.p + 2) { h.gone = true; dropObj(h); }
+          if (h.t === 'deb' && h.hit && st.p >= h.p - 2.2 && st.p < h.p + 2) st.v = Math.min(st.v, 1.6);
+          if (h.t === 'crack' && !h.fell && st.p > h.p && st.p < h.p + 40 && st.v > SLOW) { h.fell = true; const p = st.p + 24 + st.v * .9; HZ.push({ t: 'deb', p }); K.shake = .6; rumble(); st.dustA = .8; }
+          if (h.t === 'water' && !h.trip && st.p > h.p && st.p < h.p + 40) { if (st.v > SLOW) { h.trip = true; st.pOff = 4.5; st.flick = .5; K.shake = .4; K.sfx.noise(1.4, 1200, .08, 0, 'bandpass', .6); K.sfx.tone(120, .3, 'square', .04, .1, 40); } else if (st.v > 1 && (st.sw = (st.sw || 0) - dt) < 0) { st.sw = .5; K.sfx.noise(.4, 700, .02, 0, 'bandpass', 1); } } }
+        const pEnd = run.kEnd * D + 69; if (st.p >= pEnd) { if (st.v > SLOW) return crash(); st.p = pEnd; st.v = 0; K.shake = .3; }
+        // standing still in a tunnel: knocks, then something in the light, coming
+        if (st.v < .3 && stopZone() < 0) { st.idle += dt; if (st.idle > 12 && st.idle - dt <= 12) knock(); if (st.idle > 22 && !st.fig) { st.fig = { k: 'idle', p: st.p + 30, t: 0 }; figAt(0, 0, 0, run.F.s > 0 ? 0 : Math.PI); sting(); } if (st.idle > 36) caught('cab'); }
+        else { st.idle = 0; if (st.fig && st.fig.k === 'idle') { st.flick = .4; W.figure.visible = false; st.fig = null; } }
+        st.prompt = st.v < .05 && stopZone() >= 0 ? 'out' : ''; things(dt); }
+      else if (st.mode === 'foot') { walk(dt); if (st.mode === 'foot') { foot(dt); things(dt); } }
+      else if (st.mode === 'crash') { st.endT += dt; if (st.endT > 1.6) return finish(); }
+      else if (st.mode === 'dying') { st.endT += dt; const f = W.figure, cam = S.cam, g = st.grab;
+        if (g) { const want = Math.atan2(g[0] - st.px, -(g[2] - st.pz)); let d = ((want - st.h0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; st.h = st.h0 + d * Math.min(1, st.endT * 4); figAt(g[0], g[1], g[2], Math.atan2(st.px - g[0], st.pz - g[2])); }
+        else { cam.getWorldDirection(_w); f.position.set(cam.position.x + _w.x * 1.5, st.endK === 'foot' ? st.py : .55, cam.position.z + _w.z * 1.5); f.rotation.set(0, Math.atan2(-_w.x, -_w.z), 0); f.visible = true; }
+        f.visible = st.endT > .2; st.flick = st.endT < 1 ? .2 : 0; if (st.endT > 1.9) return finish(); }
+      else if (st.mode === 'won') { st.endT += dt; st.py = Math.min(st.py + dt * .6, 9.6); st.px += Math.sin(st.h) * dt * .8; st.pz -= Math.cos(st.h) * dt * .8; if (st.endT > 2.4) return finish(); }
+      if (st.mode !== 'foot' && st.mode !== 'won' && !(st.mode === 'dying' && st.endK === 'foot')) sync(st.p); else if (L) sync(-(toL(run.F, st.px, st.pz, _v).z));
+      view(dt); lights(); },
+    press(k) { if (k === 'KeyM') { st.map = st.map ? 0 : 1; st.autoMap = 0; return; }
+      if (k !== 'KeyE' && k !== 'Space') return;
+      if (st.mode === 'cab' && st.prompt === 'out') getOut(); else if (st.mode === 'foot' && st.board) board(st.board); },
+    draw() { if (!S) return; S.draw(K); const m = st.mode, cab = m === 'cab' || m === 'crash' || (m === 'dying' && st.endK === 'cab');
+      if (cab) cabFrame(); else vignette();
+      if (st.toastT > 0 && m !== 'dying') { c.globalAlpha = clamp(st.toastT * 1.5, 0, 1) * clamp((3 - st.toastT) * 3, 0, 1); K.serif(st.toast, LW / 2, 34, 15, st.toastC, 1); c.globalAlpha = 1; }
+      if (st.map || st.autoMap > 0) bigMap(st.map ? 1 : clamp(st.autoMap, 0, 1));
+      if (radio.cur && m !== 'dying') { const s = radio.cur.slice(0, radio.n | 0), y = cab ? 156 : 196; c.globalAlpha = .55; c.fillStyle = '#000'; c.fillRect(0, y - 9, LW, 13); c.globalAlpha = 1;
+        K.disc(LW / 2 - 118, y - 2.6, 1.6, K.blink(3) ? '#e8455a' : '#6a2a30'); K.txt(s, LW / 2 - 112, y, 6.6, '#ece6d6', 0, 500); }
+      const mapUp = st.map || st.autoMap > 0;
+      if (m === 'foot' && st.prompt && !mapUp) keyHint('E', st.prompt, LW / 2, 182);
+      if (cab && st.prompt && m === 'cab' && !mapUp) keyHint('E', st.prompt, LW / 2, 142);
+      // endings: the crash goes white then black; it, black; the way out, the cold blue of the street
+      if (m === 'crash') { const k = st.endT; c.fillStyle = k < .15 ? `rgba(255,250,240,${1 - k / .15})` : `rgba(0,0,0,${clamp((k - .2) * 1.2, 0, 1)})`; c.fillRect(0, 0, LW, LH); }
+      if (m === 'dying') { c.fillStyle = `rgba(0,0,0,${clamp((st.endT - 1.2) * 2, 0, 1)})`; c.fillRect(0, 0, LW, LH); }
+      if (m === 'won') { c.fillStyle = `rgba(200,214,240,${clamp(st.endT / 2.4, 0, .7)})`; c.fillRect(0, 0, LW, LH); }
+    },
+    exit() { if (S) { S.free(); S = null; W = null; } for (const k in pool) pool[k] = []; for (const k in free) free[k] = []; pts = []; spot = null; L = null; run = null; mine = null; HZ.length = 0; st.demo = false; } };
+
+  // ---------------------------------------------------------------- the picture around the 3D: the cab, the dashboard, the diagram
+  const CRACK = [[300, 18, 318, 30, 330, 27, 352, 44], [318, 30, 316, 52, 326, 70], [318, 30, 296, 40, 284, 38], [330, 27, 344, 14]];
+  function cabFrame() { const g = c;
+    g.fillStyle = '#08090c'; g.beginPath(); g.moveTo(0, 0); g.lineTo(30, 0); g.lineTo(15, 170); g.lineTo(0, 170); g.fill(); g.beginPath(); g.moveTo(LW, 0); g.lineTo(LW - 30, 0); g.lineTo(LW - 15, 170); g.lineTo(LW, 170); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = .6; g.beginPath(); g.moveTo(30, 0); g.lineTo(15, 170); g.moveTo(LW - 30, 0); g.lineTo(LW - 15, 170); g.stroke();
+    const tv = g.createLinearGradient(0, 0, 0, 14); tv.addColorStop(0, '#060608'); tv.addColorStop(1, 'rgba(6,6,8,.6)'); g.fillStyle = tv; g.fillRect(0, 0, LW, 14);
+    g.strokeStyle = 'rgba(220,230,240,.22)'; g.lineWidth = .35; for (const q of CRACK) { g.beginPath(); g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.stroke(); }
+    const db = g.createLinearGradient(0, 166, 0, LH); db.addColorStop(0, '#1a1b21'); db.addColorStop(1, '#09090c'); g.fillStyle = db; g.beginPath(); g.moveTo(0, 164); g.lineTo(LW, 164); g.lineTo(LW, LH); g.lineTo(0, LH); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, 164, LW, .6);
+    // the diagram, taped to the dash
+    g.save(); g.translate(46, 190); g.rotate(-.035); g.globalAlpha = .92; g.drawImage(mapC, -36, -23, 72, 46); g.globalAlpha = 1; marks(-36, -23, 72, 46, .9); g.fillStyle = 'rgba(232,222,186,.55)'; g.fillRect(-40, -25, 10, 4); g.fillRect(28, 18, 11, 4); g.restore();
+    // speed
+    const kmh = st.v * 3.6, cx = 122, cy = 207; g.fillStyle = '#0c0d10'; g.beginPath(); g.arc(cx, cy, 27, Math.PI, 0); g.fill(); g.strokeStyle = 'rgba(243,234,216,.18)'; g.lineWidth = .6; g.stroke();
+    for (let s = 0; s <= 80; s += 10) { const a = Math.PI + s / 80 * Math.PI; g.strokeStyle = s === 30 ? '#e8b664' : 'rgba(243,234,216,.5)'; g.lineWidth = s % 20 ? .4 : .8; g.beginPath(); g.moveTo(cx + Math.cos(a) * 24, cy + Math.sin(a) * 24); g.lineTo(cx + Math.cos(a) * 20.5, cy + Math.sin(a) * 20.5); g.stroke(); }
+    const an = Math.PI + clamp(kmh / 80, 0, 1) * Math.PI; g.strokeStyle = '#e8455a'; g.lineWidth = .9; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(an) * 22, cy + Math.sin(an) * 22); g.stroke(); K.disc(cx, cy, 1.8, '#2a2a30');
+    K.txt(String(Math.round(kmh)), cx, cy - 6, 8, '#f3ead8', 1, 700); K.caps('KM/H', cx, cy + 6, 3.6, 'rgba(243,234,216,.45)', 1, 2);
+    // the lever
+    g.fillStyle = '#050506'; g.fillRect(159, 174, 5, 38); for (let i = 0; i < 5; i++) g.fillRect(156, 176 + i * 8.5, 11, .5); const ly = 193 - st.lever * 15; g.fillStyle = '#3a3c44'; g.fillRect(155, ly - 2.5, 13, 5); g.fillStyle = st.lever > .3 ? '#8bbcab' : st.lever < -.3 ? '#e8455a' : '#6a6e7a'; g.fillRect(155, ly - .4, 13, .8);
+    // the display: next station, the way, the time
+    g.fillStyle = '#030303'; g.fillRect(180, 173, 112, 34); g.strokeStyle = 'rgba(255,255,255,.08)'; g.strokeRect(180, 173, 112, 34);
+    const nxt = nameAt(Math.max(0, Math.min(run.kEnd, Math.ceil((st.p - 6) / D)))) || '';
+    fitTxt(nxt, 185, 185, 7, '#ffb347', 100); K.caps(term(run.li, run.dir), 185, 195, 4.4, 'rgba(255,179,71,.6)', 0, 2); K.disc(287, 192, 2.6, LINES[run.li].col);
+    const mn = 7 + Math.floor(st.t / 60); K.txt('03:' + (mn < 10 ? '0' : '') + mn, 287, 185, 6.4, '#ffb347', 2, 600);
+    if (st.pOff > 0) { K.disc(190, 202, 1.6, K.blink(6) ? '#e8455a' : '#3a1a1a'); K.caps('POWER', 194, 203.5, 3.8, 'rgba(232,69,90,.8)', 0, 2); }
+    // the walkie
+    g.fillStyle = '#0e0f12'; g.fillRect(302, 172, 70, 38); for (let i = 0; i < 9; i++) { g.fillStyle = '#050506'; g.fillRect(308, 177 + i * 3.6, 40, 1.6); } K.disc(360, 182, 2.2, radio.cur ? (K.blink(5) ? '#e8455a' : '#7a2a2a') : '#2a1416'); K.disc(360, 198, 5, '#18191d'); }
+  function vignette() { const g = c, r = g.createRadialGradient(LW / 2, LH / 2, LH * .3, LW / 2, LH / 2, LW * .62); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(1, 'rgba(0,0,0,.75)'); g.fillStyle = r; g.fillRect(0, 0, LW, LH); }
+  function fitTxt(s, x, y, size, col, w) { let z = size; c.font = `600 ${z}px Inter, "Helvetica Neue", Arial, sans-serif`; while (z > 4 && c.measureText(s).width > w) { z -= .5; c.font = `600 ${z}px Inter, "Helvetica Neue", Arial, sans-serif`; } K.txt(s, x, y, z, col, 0, 600); }
+  function keyHint(k, w, x, y) { c.font = '600 6px "Josefin Sans", "Gill Sans", sans-serif'; const tw = c.measureText(w.toUpperCase()).width + 2, bw = 9, all = bw + 5 + tw; const x0 = x - all / 2;
+    c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(x0 - 5, y - 8, all + 10, 12); c.strokeStyle = 'rgba(243,234,216,.6)'; c.lineWidth = .5; c.strokeRect(x0, y - 6.5, bw, 9); K.caps(k, x0 + bw / 2 + .3, y, 5.5, '#f3ead8', 1, 0); K.caps(w, x0 + bw + 5, y, 5.5, 'rgba(243,234,216,.8)', 0, 2); }
+  // where you are: between two stations on the ride, or at the station you're walking
+  function youXY() { if (st.mode === 'foot' && L) { const s = ST[L.name]; return [s.x, s.y]; } const k0 = clamp(Math.floor(st.p / D), 0, run.kEnd), f = clamp(st.p / D - k0, 0, 1), a = ST[nameAt(k0)], b = ST[nameAt(Math.min(run.kEnd, k0 + 1))] || a;
+    return [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f]; }
+  function marks(x, y, w, h, s) { const [yx, yy] = youXY(), kx = w / 100, ky = h / 64;
+    if (st.known === true && ST[st.exit]) { const e = ST[st.exit], r = (1.6 + Math.sin(st.t * 5) * .5) * s * 1.4; c.strokeStyle = '#d8283a'; c.lineWidth = .7 * s; c.beginPath(); c.arc(x + e.x * kx, y + e.y * ky, r, 0, 6.2832); c.stroke(); }
+    K.disc(x + yx * kx, y + yy * ky, (1.2 + (K.blink(2) ? .5 : 0)) * s, '#111'); K.disc(x + yx * kx, y + yy * ky, .7 * s, '#fff6e0'); }
+  function bigMap(a) { c.globalAlpha = a * .7; c.fillStyle = '#000'; c.fillRect(0, 0, LW, LH); c.globalAlpha = a; const w = 300, h = 192, x = (LW - w) / 2, y = 10;
+    c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 12; c.drawImage(mapC, x, y, w, h); c.restore(); marks(x, y, w, h, 2.4);
+    const lab = (nm, col, px, py) => K.caps(nm, clamp(x + px * 3, x + 34, x + w - 34), clamp(y + py * 3, y + 8, y + h - 4), 4.2, col, 1, 1);
+    for (const L2 of LINES) { const s = L2.st; for (const [a, b] of [[s[0], s[1]], [s[s.length - 1], s[s.length - 2]]]) { if (a[0] === st.exit && st.known === true) continue; const dx = a[1] - b[1], dy = a[2] - b[2], k = 4.5 / Math.hypot(dx, dy); lab(a[0], 'rgba(30,26,22,.75)', a[1] + dx * k, a[2] + dy * k + 1.2); } }
+    const [yx, yy] = youXY(); lab(st.mode === 'foot' && L ? L.name : nameAt(clamp(Math.round(st.p / D), 0, run.kEnd)), '#111', yx, yy - 2.2);
+    if (st.known === true && ST[st.exit]) { const e = ST[st.exit]; lab(st.exit, '#b01828', e.x, e.y + 3.6); } c.globalAlpha = 1; }
+  try { window.__metroDbg = { st, HZ, get run() { return run; }, get L() { return L; }, get S() { return S; }, free, radio }; } catch (e) { /* no page */ }/* (for tests) */
+  return this_; }

@@ -129,17 +129,20 @@ await brk('post-load');
 const FOG=scene.fog.color;
 const skyClear={value:1};
 const SKYT={uTod:{value:new THREE.Vector4(0,0,0,1)},uSunT:{value:new THREE.Vector3(0,1,0)}};/* the hour's sky: x the day's share, y golden, z blue, w the look's own sky (tick) */
-const SKYKEEP={2:0.5,4:0.6,5:1,9:0.45,10:0.5,13:1,14:1,15:0.5,16:0.4};/* skies that stay the look's own at any hour, in part (the painting, the cosmos) or wholly (the eclipse, under the sea) */
+const SKYKEEP={2:0.5,4:0.6,5:1,9:1,10:0.5,13:1,14:1,15:0.5,16:0.4};/* skies that stay the look's own at any hour, in part (the painting, the cosmos) or wholly (the eclipse, under the sea) */
 /* the street's crowd by the hour (actors.js respawn): the small hours nearly empty, busy from mid-morning to the evening */
 const CROWD=[[0,0.35],[3,0.16],[6,0.25],[9,0.85],[13,1],[18,1],[21,0.8],[24,0.35]];const crowdAt=h=>{for(let i=1;i<CROWD.length;i++)if(h<=CROWD[i][0]){const [a,ka]=CROWD[i-1],[b,kb]=CROWD[i];return ka+(kb-ka)*(h-a)/(b-a);}return 0.35;};let bizH=-1;
 /* each morning at sunrise the Seasons pair moves on to the next season by itself (winter, spring, summer, fall) */
 CLK.dawn.push(()=>{const nm=advanceSeason();if(nm&&started)showMode(nm);});
 /* STARRY NIGHT's sky is the painting itself (loaded the first time those glasses go on). 2026-11-30, the owner's choice: Van Gogh's Wheat Field with
    Cypresses (1889, the Met, public domain) in place of the Starry Night crop */
-const STARRY={value:null};let starryLoading=false;function needStarry(){if(STARRY.value||starryLoading)return;starryLoading=true;new THREE.TextureLoader().load('assets/art/wheat_cypresses.jpg',t=>{t.wrapS=THREE.MirroredRepeatWrapping;t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();STARRY.value=t;});}
-const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMaterial({uniforms:{uTime,fogC:{value:FOG},uClear:skyClear,uSky:SKY_U,tStarry:STARRY,uSunD:SUN_U,uMoonAz:SKYU.uMoonAz,uReal:SKYU.uReal,uTod:SKYT.uTod,uSunT:SKYT.uSunT},side:THREE.BackSide,depthWrite:false,depthTest:true,
+/* 2026-11-30, later: by night the sky turns to The Starry Night itself (starry_sky.jpg, its sky cut so the ends join), cross-fading with the hour */
+const STARRY={value:null},STARRYN={value:null};let starryLoading=false;function needStarry(){if(STARRY.value||starryLoading)return;starryLoading=true;const L=new THREE.TextureLoader(),prep=(t,w)=>{t.wrapS=w;t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
+  /* (both must be in before the sky uses either: the shader reads both) */let a=null,b=null;const done=()=>{if(a&&b){STARRYN.value=b;STARRY.value=a;}};
+  L.load('assets/art/wheat_cypresses.jpg',t=>{a=prep(t,THREE.MirroredRepeatWrapping);done();});L.load('assets/art/starry_sky.jpg',t=>{b=prep(t,THREE.RepeatWrapping);done();});}
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMaterial({uniforms:{uTime,fogC:{value:FOG},uClear:skyClear,uSky:SKY_U,tStarry:STARRY,tStarryN:STARRYN,uSunD:SUN_U,uMoonAz:SKYU.uMoonAz,uReal:SKYU.uReal,uTod:SKYT.uTod,uSunT:SKYT.uSunT},side:THREE.BackSide,depthWrite:false,depthTest:true,
   vertexShader:`varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.0);gl_Position=p.xyww;}`,
-  fragmentShader:`uniform float uTime;uniform vec3 fogC;uniform float uClear,uSky,uMoonAz,uReal;uniform sampler2D tStarry;uniform vec3 uSunD,uSunT;uniform vec4 uTod;varying vec3 vDir;
+  fragmentShader:`uniform float uTime;uniform vec3 fogC;uniform float uClear,uSky,uMoonAz,uReal;uniform sampler2D tStarry,tStarryN;uniform vec3 uSunD,uSunT;uniform vec4 uTod;varying vec3 vDir;
   float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -226,7 +229,11 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMa
     float lod=log2(max(length(fwidth(d))*400.0,1e-4));vec3 c=textureLod(tStarry,vec2(uv.x,min(uv.y,0.995)),lod+smoothstep(0.82,0.97,v)*3.0).rgb;
     /* overhead (only seen flying): the painting's top seen flat like a ceiling, soft, so it never pinches to a point */
     if(v>0.85){vec2 cp=d.xz/(h+0.35)*0.42;vec3 cc=textureLod(tStarry,vec2(0.3+cp.x,clamp(0.9+cp.y*0.3,0.6,0.995)),lod+4.0).rgb;c=mix(c,cc,smoothstep(0.88,0.98,v));}
-    float l=dot(c,vec3(0.3,0.55,0.15));c=mix(c,mix(vec3(0.03,0.06,0.2),vec3(0.55,0.7,1.0),l)*(0.55+0.45*l)+vec3(0.35,0.3,0.05)*smoothstep(0.8,0.95,l),(1.0-uTod.x)*0.7);/* (by night the painting goes to ultramarine, its whites still glinting: the starry hour of it) */
+    /* by night: The Starry Night (the old mapping: twice round the horizon up to the zenith, softer as it climbs, a soft ceiling overhead) */
+    float n=1.0-smoothstep(0.25,0.75,uTod.x);if(n>0.001){vec2 un=vec2((az+3.14159)/3.14159,max(el/1.5708,0.002));un+=vec2(sin(un.y*23.0+t*2.1+sin(un.x*9.0)),cos(un.x*19.0-t*1.7+sin(un.y*13.0)))*0.0025*smoothstep(0.15,0.4,un.y);/* (its swirls turn a little) */
+      vec3 cn=textureLod(tStarryN,un,lod+smoothstep(0.58,0.8,un.y)*4.0).rgb;
+      if(un.y>0.6){vec2 cq=d.xz/(h+0.35)*0.42;vec3 cc=textureLod(tStarryN,vec2(0.37+cq.x,clamp(0.76+cq.y,0.5,0.995)),lod+4.0).rgb;cn=mix(cn,cc,smoothstep(0.63,0.82,un.y));}
+      c=mix(c,cn,n);}
     return c;}
   vec3 ownSky(vec3 d,float sk){float h=d.y;vec3 d0=d;if(sk>1.5&&sk<2.5)d=bhLens(d);
     if(sk>8.5&&sk<9.5){return mix(fogC,starrySky(d,h),smoothstep(-0.03,0.08,h));}

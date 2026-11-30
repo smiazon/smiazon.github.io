@@ -13,7 +13,7 @@ import { has as hasMedia } from './media.js';
 import { THREE, scene, camera, PI, TAU, clamp, lerp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, blobTex, PSys, addObb, TERR, addLight, VIBE, skinParts, Q } from './core.js';
 import { heightAt, maskAt, M, NO_BARRIER } from './world.js';
 import { AU, recBuf } from './audio.js';
-import { Body, PEOPLE, seeded, PropSet, bake, M4 } from './people.js';
+import { Body, PEOPLE, seeded, PropSet, bake, M4, FLAT } from './people.js';
 import { Performer, seatAt } from './performers.js';
 import { truckParts, truckSide, TRADES, TRUCK } from './foodtruck.js';
 
@@ -1403,7 +1403,7 @@ function updateRealBand(dt, S, d) {
     if (seat) { if (rp.seatK !== seat) { rp.seatK = seat; rp.seatP = seatAt(b, seat === 1 ? 'drum' : 'piano', x, y, z, yaw, rp.seatP || [0, 0, 0]); } if (rp.seatP) { x = rp.seatP[0]; y = rp.seatP[1]; z = rp.seatP[2]; } } else rp.seatK = 0;
     const cd = Math.hypot(x - cx, y - cy, z - cz), bt = Math.abs(Math.sin(S.bp * PI)), sw = play ? Math.sin(S.tc * 0.5 + i * 1.7) * sway : 0, bob = play && !seat ? bt * 0.02 * e : 0;
     if (!b.show(x, y - bob, z, yaw + sw, Math.min(cd, 74), play && !seat ? 0.05 * e * bt : 0, 0)) continue;/* (cd held under 75 m: performers.js draws the instruments only that close) */
-    if (cd < 150) dressBand(rp, b, seat);
+    if (cd < 150 && !FLAT) dressBand(rp, b, seat);/* (flat people: no 3D paint over the picture) */
     if (rp.role === 'voc' && !seat && cd < 160) { b.hand(0, _hp); b.hand(2, _hh); _hh.x += Math.sin(yaw) * 0.09; _hh.z += Math.cos(yaw) * 0.09; _hh.y -= 0.06; _v.subVectors(_hh, _hp); const l = _v.length() || 1; _v.divideScalar(l);
       _q.setFromUnitVectors(_up, _v); _p.copy(_hp).addScaledVector(_v, 0.13); micM.matrix.compose(_p, _q, _s.set(1.35, 1.35, 1.35)); micM.matrixWorldNeedsUpdate = true; micM.visible = true; } }
   ACC.end(); return true;

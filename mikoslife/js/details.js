@@ -2,7 +2,8 @@
 //  Animated details: La Joute's ring of fire rising through mist, riders on the
 //  MTL Zipline, and the Amphi-Bus driving off the quay into the river and back.
 // ============================================================================
-import { THREE, scene, PI, TAU, glowTex, blobTex, PSys, S } from './core.js';
+import { THREE, scene, PI, TAU, glowTex, blobTex, PSys, S, camera } from './core.js';
+import { Body, seeded, FLAT } from './people.js';
 import { DETAILS, heightAt } from './world.js';
 const groundY = (x, z) => heightAt(x, z);
 import { mergeParts } from './boats.js';
@@ -33,7 +34,7 @@ function build() {
       const legs = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.55, 0.14), dk); legs.position.set(0, 0.75, -0.05); g.add(legs); const bask = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.2, 0.3), dk); bask.position.set(0, 0.85, 0.7); g.add(bask);
       const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff4e0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); fl.scale.set(0.8, 0.8, 0.8); fl.position.set(0, 0.9, 0.85); g.add(fl);
       const rl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff2a1a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); rl.scale.set(0.5, 0.5, 0.5); rl.position.set(0, 0.7, -0.75); g.add(rl);
-      scene.add(g); cyc.push({ g, crank, at, L, s: Math.random() * L, dir: Math.random() < 0.5 ? 1 : -1, v: 4 + Math.random() * 2, ph: 0 }); } }
+      scene.add(g); cyc.push({ g, crank, at, L, s: Math.random() * L, dir: Math.random() < 0.5 ? 1 : -1, v: 4 + Math.random() * 2, ph: 0, parts: [body, head, legs], bd: FLAT ? new Body(seeded(i * 71 + 5), { kit: i % 2 ? 'woman' : 'man', prop: null, scarf: false, look: { a: [[0xe0b8a0, 0xa87858, 0x6a4a38][i % 3], 0x2a1a10, [0x2a6ab0, 0xe8a020, 0x3a8a5a, 0xf2f2ee][i % 4]], b: [0xf0e6d2, 0x30384f, 0x2c2826] } }) : null }); } }
   // the Amphi-Bus: a yellow-and-blue bus body on a boat hull, big windows, AMPHI-BUS on its flanks
   if (DETAILS.amphi) {
     const parts = [], lit = []; const BX = new THREE.BoxGeometry(1, 1, 1), CY = new THREE.CylinderGeometry(1, 1, 1, 14);
@@ -91,7 +92,9 @@ export function updateDetails(dt) {
   // the Clock Tower keeps real (local) time
   if (DETAILS.clockHands) { const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60; for (const c of DETAILS.clockHands) { c.minute.rotation.z = -m / 60 * TAU; c.hour.rotation.z = -h / 12 * TAU; } }
   // cyclists riding the Commune bike path
-  if (cyc) for (const c of cyc) { c.s += c.v * dt * c.dir; const L = c.L; if (c.s > L) { c.s = L; c.dir = -1; } if (c.s < 0) { c.s = 0; c.dir = 1; } const p = c.at(c.s), q = c.at(c.s + 0.5 * c.dir); c.g.position.set(p[0], p[2], p[1]); c.g.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]); c.ph += dt * c.v * 2.2; c.crank.rotation.x = c.ph; }
+  if (cyc) for (const c of cyc) { c.s += c.v * dt * c.dir; const L = c.L; if (c.s > L) { c.s = L; c.dir = -1; } if (c.s < 0) { c.s = 0; c.dir = 1; } const p = c.at(c.s), q = c.at(c.s + 0.5 * c.dir); c.g.position.set(p[0], p[2], p[1]); c.g.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]); c.ph += dt * c.v * 2.2; c.crank.rotation.x = c.ph;
+    if (c.bd) { const b = c.bd, y = c.g.rotation.y, cd = Math.hypot(p[0] - camera.position.x, p[1] - camera.position.z);/* flat (chars2d.js): the rider drawn pedalling, the stand-in figure gone */
+      if (b.ready && cd < 160) { if (c.parts[0].visible) for (const m of c.parts) m.visible = false; b.play('cycle', dt, c.v * 2.2 / TAU * 0.8); b.show(p[0] - Math.sin(y) * 0.12, p[2] - 0.04, p[1] - Math.cos(y) * 0.12, y, cd); } else b.hide(); } }
   // Place Ville Marie's beacon: one slow turn every ~50 s
   if (DETAILS.concert) { const C = DETAILS.concert; C.t += dt; if (!C.I) concertInst(C); const I = C.I;
     // a show in scenes: every 8 s a new palette and a new move

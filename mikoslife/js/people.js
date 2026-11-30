@@ -8,6 +8,9 @@
 // ============================================================================
 import {THREE,scene,S,heapGate} from './core.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {buildFlat,FKITS,F2,flatAlloc,flatPut,flatFree,flatTrack,flatFlush,flatRoots} from './chars2d.js';
+/* (2026-11-30: everyone is drawn flat, chars2d.js; ?people3d brings back the baked 3D bodies below) */
+export const FLAT=!/[?&]people3d/.test(location.search);
 
 const _m=new THREE.Matrix4(),_m2=new THREE.Matrix4(),_v=new THREE.Vector3(),_v2=new THREE.Vector3(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion(),_c=new THREE.Color();
 export const PEOPLE={ready:false,kits:{},t0:0,ms:0};
@@ -19,7 +22,7 @@ const HUM_R={Skin:1,Hair:2,Shirt:3,Pants:5,Shoes:6,Socks:6,HairBase:8,Eyebrows:9
 // arm poses laid over a clip, as directions in the model's space (it faces +z, its left is +x): [upper arm, forearm] per side,
 // u = 0..1 through the clip. Shaped by eye so the hands land where the props go (cup at the waist, phone at the chest).
 const n3=(x,y,z)=>new THREE.Vector3(x,y,z).normalize();
-const ARM={
+export const ARM={
   cup:u=>({R:[n3(-0.12,-1,0.22),n3(-0.25,0.35,1)]}),/* a paper cup carried at the waist, elbow bent */
   phone:u=>({R:[n3(-0.1,-1,0.3),n3(0.35,0.55,1)],L:[n3(0.1,-1,0.3),n3(-0.35,0.55,1)]}),/* both hands at the chest, looking down at a phone */
   umb:u=>({R:[n3(-0.2,-0.85,0.45),n3(0.05,0.9,0.45)]}),/* an umbrella held up, the hand at the chest (the shaft leans back from it so the canopy sits over the head: updateBodies) */
@@ -44,7 +47,7 @@ const LEGP={out:u=>({R:[n3(-0.07,0.28,1),n3(-0.02,-0.33,1)],L:[n3(0.07,0.28,1),n
 const G={stride:0.8,lift:0.85,swing:0.3,roll:0.075};
 /* the performers' hands: targets in metres from the pelvis (model space: +z ahead, +x the left), u = 0..1 through the clip */
 const S2=u=>Math.sin(u*Math.PI*2),S4=u=>Math.sin(u*Math.PI*4),ST=u=>{const f=(u*2)%1;return f<0.35?1-2*Math.sin(f/0.35*Math.PI/2):-1+2*Math.sin((f-0.35)/0.65*Math.PI/2);};/* (a strum: a quick down stroke, a slower lift back up; twice a clip) */
-const IK={
+export const IK={
   /* (2026-11-30: the guitars were slung at the crotch, the neck flat and the fretting arm hanging: now the soundhole at the belly, the
      neck up ~28° and out ahead a little, the fretting hand in front of the left shoulder; strums eased so the down stroke lands) */
   gtr:u=>({R:[-0.06,0.3+0.055*ST(u),0.29],L:[0.35,0.53+0.012*S2(u),0.36-0.01*S2(u)]}),/* strumming over the soundhole, fretting up the neck */
@@ -433,7 +436,7 @@ export class Herd{
 }
 const _eu=new THREE.Euler(),_fb=[0,0,0];
 /* a clip a kit lacks falls back to its nearest cousin (the Ultimate pack has no clapping or sitting; still kits have one frame) */
-const FALL={dance:'clap',sitG:'sit',hang:'up',present:'wave',poi:'juggle',runBall:'run',clap:'idle',sit:'idle',up:'wave',pump:'idle',lift:'idlePhone',walkLeash:'walk',walkBag:'walk',walkPockets:'walk',walkLook:'walk',idleCup:'idle',idleUmb:'idle',idlePhone:'idle',idlePockets:'idle',look:'idle2',wave:'idle',talk:'idle',idle2:'idle',run:'walk',peck:'idle',hop:'walk',bob:'idle',eat:'idle',sniff:'idle',gallop:'walk',trot:'walk',low:'idle',
+export const FALL={dance:'clap',sitG:'sit',hang:'up',present:'wave',poi:'juggle',runBall:'run',clap:'idle',sit:'idle',up:'wave',pump:'idle',lift:'idlePhone',walkLeash:'walk',walkBag:'walk',walkPockets:'walk',walkLook:'walk',idleCup:'idle',idleUmb:'idle',idlePhone:'idle',idlePockets:'idle',look:'idle2',wave:'idle',talk:'idle',idle2:'idle',run:'walk',peck:'idle',hop:'walk',bob:'idle',eat:'idle',sniff:'idle',gallop:'walk',trot:'walk',low:'idle',
   gtr:'idle',gtrS:'sit',bass:'idle',bassL:'idle',violin:'idle',sax:'idle',trumpet:'idle',ubass:'idle',juggle:'idle',balloon:'idle',dj:'idle',paintS:'idle',accordion:'sit',piano:'sit',drum:'sit',djembe:'sit',paint:'sit',reins:'sit',book:'sit'};
 function clipOf(K,c){let q=K.clips[c];while(!q&&c){c=FALL[c];q=c&&K.clips[c];}return q||K.clips.idle||K.clips.still;}
 export function hasClip(K,c){return !!K.clips[c];}
@@ -445,6 +448,7 @@ export function frameAt(c,t,out,o){let f=t*c.fps;f%=c.n;if(f<0)f+=c.n;const a=Ma
 const loader=new GLTFLoader();
 const pend={};let KQ=Promise.resolve();
 export function kit(name){if(PEOPLE.kits[name])return Promise.resolve(PEOPLE.kits[name]);if(pend[name])return pend[name];const sp=SPECS[name];
+  if(FLAT)return pend[name]=buildFlat(ARM,IK,FALL).then(()=>{for(const k in FKITS)if(!PEOPLE.kits[k])PEOPLE.kits[k]=FKITS[k];return PEOPLE.kits[name]||null;});
   /* one body type at a time: each bake holds tens of MB of frames while it runs, and twenty of them interleaving (they yield every frame) made the
      load's heap peak; queued, only one set of working arrays is alive at once */
   return pend[name]=(KQ=KQ.catch(()=>{}).then(()=>loader.loadAsync('assets/'+sp.f)).then(gl=>buildKit(name,sp,gl))).then(k=>{PEOPLE.kits[name]=k;console.info('[people]',name,k.nv,'verts',k.tri,'tris (far',k.lod.length/3+')',k.nf,'frames',k.stride?'stride '+k.stride.toFixed(2)+' m/s':'');return k;})
@@ -495,7 +499,7 @@ export class Body{
   constructor(r,o={}){this.kit=o.kit||pickKit(r,o.ult??1);this.look=o.look||lookFor(this.kit,r,o.age);this.s=(o.s||1)*(0.95+r()*0.09);
     this.prop=o.prop!==undefined?o.prop:null;this.umbP=r()<0.6;this.scarf=o.scarf!==undefined?o.scarf:(!SPECS[this.kit].ult&&r()<0.42);
     this.inst=o.inst||null;/* (a performer's instrument: drawn by the hook performers.js sets, from the hands) */this.set=o.set||'';
-    const sp=SPECS[this.kit];if(sp.h&&!sp.quad){/* gloves ride bits 3-4 of the layer colour (the shader's role 10): 0 leather, 1 knit (half of them), else bare;
+    const sp=SPECS[this.kit]||{};if(sp.h&&!sp.quad){/* gloves ride bits 3-4 of the layer colour (the shader's role 10): 0 leather, 1 knit (half of them), else bare;
       players bare-handed, a coachman always gloved. A hat for some (never the performers: theirs are their own), from the bottoms' bits */
       const gl=o.glove??(o.inst?false:null),b0=this.look.b[0];if(gl!==null)this.look={...this.look,b:[(b0&~24)|(gl?0:16),this.look.b[1],this.look.b[2]]};
       const hb=(this.look.b[1]>>2)&15,men=this.kit==='man'||this.kit==='suit';this.cap=o.inst||sp.ult?0:men?(hb<3?1:hb<6?2:0):(hb<2?1:hb<4?3:0);
@@ -507,11 +511,13 @@ export class Body{
   play(c,dt,rate=1,reset=false){if(c!==this.c){this.pc=this.c;this.pt=this.t;this.prate=this.rate;this.w=this.pl?1:0;/* (the very first clip shows at once: no fade in from the idle it never stood in, which in frozen time never ended, seated people left standing by their chairs) */this.c=c;if(reset)this.t=0;}this.pl=1;
     this.rate=rate;this.t+=dt*rate;if(this.w>0){this.pt+=dt*(this.prate||1);this.w=Math.max(0,this.w-dt/0.35);}}
   /* drawn this frame at x,y,z facing yaw; cd = distance to the camera (picks the near or far mesh); false if it can't be yet */
-  show(x,y,z,yaw,cd=0,pitch=0,roll=0){const far=!this.lod?false:cd>(this.far===2?FAR2:FAR2B)?2:cd>(this.far?NEAR:NEAR2)?1:false;if(this.slot>=0&&far!==this.far)this.hide();this.far=far;
+  show(x,y,z,yaw,cd=0,pitch=0,roll=0){if(FLAT){if(this.slot<0){const K=PEOPLE.kits[this.kit];if(!K||!K.flat)return false;const i=flatAlloc(this);if(i<0)return false;this.slot=i;this.h=K.hh;SHOWN.add(this);}
+      this.yaw=yaw;this.cd=cd;this.px=x;this.py=y;this.pz=z;this.pp=pitch;this.pr=roll;flatPut(this,x,y,z,yaw,pitch,roll);return true;}
+    const far=!this.lod?false:cd>(this.far===2?FAR2:FAR2B)?2:cd>(this.far?NEAR:NEAR2)?1:false;if(this.slot>=0&&far!==this.far)this.hide();this.far=far;
     if(this.slot<0){const h=herdFor(this.kit,far,this.set);if(!h)return false;const i=h.alloc(this);if(i<0)return false;this.h=h;this.slot=i;h.dress(i,this.look);SHOWN.add(this);}
     this.yaw=yaw;this.cd=cd;this.px=x;this.py=y;this.pz=z;this.h.place(this.slot,x,y,z,yaw,this.s,pitch,roll);if(this.h.kit.spec.flap)this.h.flap(this.slot,this.fa||0);else this.h.anim(this.slot,this.c,this.t,this.pc,this.pt,this.w);return true;}
-  hide(){if(this.slot>=0){this.h.free(this.slot);this.slot=-1;this.h=null;SHOWN.delete(this);}}
-  hand(k,out){return this.h.track(this.slot,k,out);}
+  hide(){if(this.slot>=0){if(FLAT)flatFree(this);else this.h.free(this.slot);this.slot=-1;this.h=null;SHOWN.delete(this);}}
+  hand(k,out){return FLAT?flatTrack(this,k,out):this.h.track(this.slot,k,out);}
 }
 
 // ---------------------------------------------------------------- props: a few simple meshes each, drawn instanced
@@ -558,6 +564,7 @@ function holds(b,K,p){const c=b.c;if(p==='leash')return true;/* (a lead, just a 
 /* every frame: the props of everyone drawn, from their tracked hands and neck; then the herds go up to the GPU */
 export function updateBodies(){
   for(const b of SHOWN){if(!b.h)continue;const K=b.h.kit;if(b.inst&&HOOK.inst)HOOK.inst(b);if(K.tn<6)continue;let p=b.propNow();const y=b.yaw,hs=b.s;
+    if(FLAT){/* (flat: hats, hair, cups, phones, bags and umbrellas are in the picture; only the lead is a line) */if(p==='leash'&&b.leash&&b.leash.slot>=0){b.hand((b.leash.px-b.px)*Math.cos(y)-(b.leash.pz-b.pz)*Math.sin(y)>0.15?1:0,_a);b.leash.hand(1,_b);_b.y+=0.04;for(let k=0;k<6;k++)LEASH.seg(_a,_b,k/6,(k+1)/6);}continue;}
     if((b.cap||b.hair)&&b.cd<70&&K.tn>8&&K.hr){b.hand(8,_a);b.hand(7,_b);_n.copy(_b).sub(_a).normalize();const fx=Math.sin(y),fz=Math.cos(y),pi=Math.atan2(_n.x*fx+_n.z*fz,_n.y),ro=-Math.atan2(_n.x*fz-_n.z*fx,_n.y);/* (tilted with the head: the crown from straight below it; over the puffed hair) */
       _b.addScaledVector(_n,2*CUTE.puff*hs);if(b.hair)HAT[b.hair].add(_b.x,_b.y,_b.z,y,pi,ro,K.hr*hs*1.1,b.look.a[1]);if(b.cap)HAT[b.cap].add(_b.x,_b.y,_b.z,y,pi,ro,K.hr*hs*1.1,b.cap===1?b.look.b[0]:b.cap===2?CAPC[(b.look.a[2]>>5)%CAPC.length]:BERC[(b.look.a[2]>>5)%BERC.length]);}
     if(b.cd>40&&p!=='umb')continue;/* (cups, phones, scarves only near enough to see; umbrellas from afar) */
@@ -572,7 +579,7 @@ export function updateBodies(){
     else if(p==='bag'){b.hand(0,_a);PR.bag.add(_a.x,_a.y,_a.z,y,0,0,hs,BAG[(b.look.b[0]>>4)%BAG.length]);}
     if(p==='leash'&&b.leash&&b.leash.slot>=0){b.hand((b.leash.px-b.px)*Math.cos(y)-(b.leash.pz-b.pz)*Math.sin(y)>0.15?1:0,_a);/* (the lead in the hand on the dog's side: from the other it ran across the walker's front) */b.leash.hand(1,_b);_b.y+=0.04;for(let k=0;k<6;k++){const u0=k/6,u1=(k+1)/6;LEASH.seg(_a,_b,u0,u1);}}/* hand to collar, sagging */
     if(b.scarf){b.hand(5,_a);PR.scarf.add(_a.x,_a.y-0.03*hs,_a.z,y,0,0,hs,b.look.b[0]);}}
-  for(const f of HOOK.ends)f();for(const k in PR)PR[k].end();for(const k in HAT)HAT[k].end();LEASH.end();flushHerds();}
+  for(const f of HOOK.ends)f();for(const k in PR)PR[k].end();for(const k in HAT)HAT[k].end();LEASH.end();flushHerds();flatFlush();}
 /* instruments and the like: performers.js draws them from the bodies' hands (inst(b) per body shown); ends: once a frame, after them all */
 export const HOOK={inst:null,ends:[]};
 export const LEASH=(()=>{const N=40*6,P=new Float32Array(N*6),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3).setUsage(THREE.DynamicDrawUsage));g.setDrawRange(0,0);
@@ -587,4 +594,4 @@ export function addHerd(h){HERDS.push(h);return h;}
 export function flushHerds(){for(const h of HERDS)h.flush();}
 /* (to compare: every herd drawn the plain old way, flat and faceless; ?plainpeople at load, or plainPeople(true) from the console) */
 export function plainPeople(on){for(const h of HERDS)h.mesh.material=vatMat(h.kit,false,on);}
-export function herdRoots(){return HERDS.filter(h=>h.proxy).map(h=>h.proxy).concat([PROPG]);}
+export function herdRoots(){return HERDS.filter(h=>h.proxy).map(h=>h.proxy).concat([PROPG],flatRoots());}

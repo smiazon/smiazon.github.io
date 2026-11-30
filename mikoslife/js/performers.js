@@ -5,7 +5,7 @@
 //  stools, a piano, a drum kit), built once per site as one mesh.
 // ============================================================================
 import {THREE,scene,camera,mat} from './core.js';
-import {Body,PEOPLE,seeded,PropSet,bake,M4,HOOK,LEASH,boneAt} from './people.js';
+import {Body,PEOPLE,seeded,PropSet,bake,M4,HOOK,LEASH,boneAt,FLAT} from './people.js';
 
 const V3=THREE.Vector3,_a=new V3(),_b=new V3(),_c=new V3(),_d=new V3(),_e=new V3(),_X=new V3(),_Y=new V3(),_Z=new V3(),_F=new V3(),_L=new V3(),_U=new V3(0,1,0),_m=new THREE.Matrix4();
 const LM=(o={})=>new THREE.MeshLambertMaterial({vertexColors:true,...o});
@@ -93,7 +93,7 @@ function ip(){if(ipOn)return IP;ipOn=true;const l=LM(),d=LM({side:THREE.DoubleSi
 /* a frame from a direction (x) and a rough out-of-plane (z): orthonormal x, y = z × x, z = x × y; scaled, at o */
 const _S=new V3();function frameM(o,x,zr,s){_X.copy(x).normalize();_Z.copy(zr).addScaledVector(_X,-zr.dot(_X)).normalize();_Y.crossVectors(_Z,_X);return _m.makeBasis(_X,_Y,_Z).scale(_S.set(s,s,s)).setPosition(o);}
 const BALLC=[0xff4a3a,0xffd23f,0x3aa0ff];
-function drawInst(b){if(b.cd>75)return;const I=ip(),s=b.s,y=b.yaw;_F.set(Math.sin(y),0,Math.cos(y));_L.set(Math.cos(y),0,-Math.sin(y));const R=b.hand(0,_a).clone(),L=b.hand(1,_b).clone(),k=b.inst,lefty=k==='hofner';
+function drawInst(b){if(b.cd>75)return;if(FLAT&&!/^(juggle|balloon|reins|djembe)$/.test(b.inst))return;/* (flat people: the instrument, hat and headphones are drawn into the picture, chars2d.js) */const I=ip(),s=b.s,y=b.yaw;_F.set(Math.sin(y),0,Math.cos(y));_L.set(Math.cos(y),0,-Math.sin(y));const R=b.hand(0,_a).clone(),L=b.hand(1,_b).clone(),k=b.inst,lefty=k==='hofner';
   switch(k){
     case 'gtr':case 'egtr':case 'bass':case 'hofner':{const [pk,fr]=lefty?[L,R]:[R,L];_c.copy(fr).sub(pk);/* the neck runs from the picking hand to the fretting hand */
       const o=_e.copy(pk).addScaledVector(_F,-0.035*s).addScaledVector(_c,k==='gtr'?-0.04:-0.02);if(k==='hofner')o.addScaledVector(_c.clone().normalize(),-0.38*s);
@@ -120,7 +120,7 @@ function drawInst(b){if(b.cd>75)return;const I=ip(),s=b.s,y=b.yaw;_F.set(Math.si
   }
   /* hats and headphones ride the head: set off from the head bone along its own up (crown from the point below it, as people.js
      does for caps), tilted with it; a bowed head (the DJ over his decks, a violinist) no longer pushes its face through the band */
-  if(b.hat||b.beret||b.phones){b.hand(2,_c);let pi=0,ro=0;_U2.set(0,1,0);if(b.h.kit.tn>8){b.hand(7,_d);b.hand(8,_e);_U2.copy(_d).sub(_e).normalize();const fx=_F.x,fz=_F.z;pi=Math.atan2(_U2.x*fx+_U2.z*fz,_U2.y);ro=-Math.atan2(_U2.x*fz-_U2.z*fx,_U2.y);}
+  if(!FLAT&&(b.hat||b.beret||b.phones)){b.hand(2,_c);let pi=0,ro=0;_U2.set(0,1,0);if(b.h.kit.tn>8){b.hand(7,_d);b.hand(8,_e);_U2.copy(_d).sub(_e).normalize();const fx=_F.x,fz=_F.z;pi=Math.atan2(_U2.x*fx+_U2.z*fz,_U2.y);ro=-Math.atan2(_U2.x*fz-_U2.z*fx,_U2.y);}
     if(b.hat){_d.copy(_c).addScaledVector(_U2,0.22*s);I.hat.add(_d.x,_d.y,_d.z,y,pi-0.06,ro,s*1.0);}/* (the head a touch big: the hat sits up) */
     if(b.beret){_d.copy(_c).addScaledVector(_U2,0.235*s);I.beret.add(_d.x,_d.y,_d.z,y,pi-0.1,ro+0.18,s*1.04);}
     if(b.phones){_d.copy(_c).addScaledVector(_U2,0.113*s);I.phones.add(_d.x,_d.y,_d.z,y,pi-0.15,ro,s*1.09);}}}

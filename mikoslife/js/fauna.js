@@ -7,6 +7,7 @@
 import {THREE,PI,TAU,R,clamp,lerp,damp,angDiff,mat,V3,_c,S,scene,camera,SPH,SPH0,SPH2,CYL,CONE,solidAt,inWedge} from './core.js';
 import {dog,events,say,audioQ,shadowAt} from './actors.js';
 import {heightAt,maskAt,M,isOpenNPC,npcBody,roadRoom,PED_ROADS,roadAt,LANDMARKS} from './world.js';
+import {Body,seeded,FLAT,PEOPLE} from './people.js';
 
 // ---------------------------------------------------------------- rigid skinning
 // parts are baked in the rest pose (every animal of a herd at the origin); each vertex rides its part's bone with weight 1
@@ -178,7 +179,10 @@ function buildDogs(){const rig=new Rig();
   BREEDS.forEach((B,i)=>{B.seed=i*7.3;DOGS.push(Object.assign(buildDog(rig,B),{i,pos:new V3(1e5,0,1e5),yaw:R(0,TAU),tyaw:0,spd:0,pace:R(0.85,1.3),ph:R(0,TAU),wph:R(0,TAU),state:'walk',timer:R(3,10),
     woofT:R(0,3),jawT:0,sitK:0,snK:0,look:0,acc:0,shown:true,lead:null,pack:[],road:null,s:0,dir:1,side:1,lat:0.5,retryT:0,gsit:false}));});
   for(const P of PACKS){const L=DOGS[P[0]];L.pace=R(1.7,2.05);P.slice(1).forEach((j,k)=>{const f=DOGS[j];f.lead=L;f.gap=1.3+k*1.1;f.lat2=(k%2?-1:1)*R(0.25,0.5);L.pack.push(f);});}
-  dogMesh=rig.build(furMat);dogMesh.name='fauna-dogs';scene.add(dogMesh);}
+  dogMesh=rig.build(furMat);dogMesh.name='fauna-dogs';scene.add(dogMesh);
+  /* flat (chars2d.js): each breed drawn by the nearest of three dogs (pricked ears, floppy ears, short legs), at its size, in its coat */
+  if(FLAT)for(const d of DOGS){const B=d.B,low=B.H<0.2,k=low?'dogLow':/prick|semi/.test(B.ear)?'dogP':'dogF',ref=low?0.6:0.84;
+    d.fb=new Body(seeded(d.i*131+7),{kit:k,scarf:false,s:(B.H+B.L)/ref*(low?1:0.98),look:{a:[0,0,B.c],b:[B.belly??B.c,0,0]}});d.fb.s=(B.H+B.L)/ref;}}
 function updateDogs(dt,t,barked){
   if(S.indoor||S.cine||S.npcs===false){if(dogMesh.visible)dogMesh.visible=false;return;}
   const cx=camera.position.x,cz=camera.position.z;let anyShown=false;
@@ -186,11 +190,14 @@ function updateDogs(dt,t,barked){
     if(!d.lead&&(dm>165||!d.road)){d.retryT-=dt;if(d.retryT<=0){respawnDog(d,30,150);dm=Math.hypot(dog.pos.x-d.pos.x,dog.pos.z-d.pos.z);}}
     if(d.pos.x<1e4)think(d,dt,dm,barked);
     const dc=Math.hypot(cx-d.pos.x,cz-d.pos.z),show=dc<90;if(show!==d.shown){d.shown=show;d.root.scale.setScalar(show?1:0);}
-    if(!show)continue;anyShown=true;
+    if(!show){if(d.fb)d.fb.hide();continue;}anyShown=true;
     d.pos.y=heightAt(d.pos.x,d.pos.z,d.pos.y+0.5);d.root.position.copy(d.pos);d.root.rotation.y=d.yaw;d.acc+=dt;
-    const ivl=dc<28?1:dc<60?2:4;if((ff+d.i)%ivl===0){poseDog(d,t,d.acc);d.acc=0;}
+    if(d.fb&&d.fb.ready){const b=d.fb,K=PEOPLE.kits[b.kit],gr=d.state==='greet';d.jawT-=dt;
+      if(d.state==='sit'||(gr&&d.gsit&&d.spd<0.2))b.play('sit',dt);else if(gr&&d.jawT>0)b.play('bark',dt);else if(d.spd>1.35)b.play('run',dt,d.spd/(K.runStride*b.s));else if(d.spd>0.1)b.play('walk',dt,d.spd/(K.stride*b.s));else b.play(d.state==='sniff'?'sniff':'idle',dt);
+      b.show(d.pos.x,d.pos.y,d.pos.z,d.yaw,dc);}
+    else{const ivl=dc<28?1:dc<60?2:4;if((ff+d.i)%ivl===0){poseDog(d,t,d.acc);d.acc=0;}}
     if(dc<40)shadowAt(d.pos.x,d.pos.y,d.pos.z,d.B.W*2.8,(d.B.L+d.B.ry*2)*1.3,d.yaw);}
-  dogMesh.visible=anyShown;}/* (all the breeds are one skinned mesh, 54k triangles: with none of them within 90 m it isn't drawn at all) */
+  dogMesh.visible=anyShown&&!(DOGS[0]&&DOGS[0].fb&&DOGS[0].fb.ready);}/* (all the breeds are one skinned mesh, 54k triangles: with none of them within 90 m it isn't drawn at all) */
 
 // ============================================================ MONKEYS + BUNNIES (shared builders)
 // a monkey's rest pose is upright, arms and legs hanging; every pose sets every joint, so nothing accumulates
@@ -275,9 +282,15 @@ function poseBunny(g,t,mode,look,o){const ph=o.ph||0,k=g.k;const br=Math.sin(t*(
   g.legs[0].rotation.x=g.legs[1].rotation.x=fl;g.legs[2].rotation.x=g.legs[3].rotation.x=hl;}
 /* builders for placing still animals at an event: root is a Group to position/rotate; call pose(t,mode) each frame.
    opts: baby (smaller, big head), seed (phase), fur/fur2/face/skin (monkey), color/belly (bunny), food (monkey holds a mandarin) */
-export function makeMonkey(opts={}){const rig=new Rig(),g=buildMonkey(rig,{fur:opts.baby?0x9a8670:undefined,face:opts.baby?0xdea494:undefined,...opts}),mesh=rig.build(furMat),root=new THREE.Group();root.add(mesh);
+const MCLIP={sit:'sit',rail:'sit',mom:'sit',groomed:'sit',dangle:'dangle',lie:'lie',eat:'eat',groom:'groom',scratch:'groom'};
+/* flat (chars2d.js) stand-ins for the events' still animals: posed each frame the event shows them, hidden the frame it stops */
+const LEASE=new Set();let leaseF=0;const _lp=new THREE.Vector3(),_lq=new THREE.Quaternion(),_ls=new THREE.Vector3(),_le=new THREE.Euler();
+function flatStill(kit,opts,clip){const root=new THREE.Group(),b=new Body(seeded(Math.floor((opts.seed??Math.random()*1e4)*97)+3),{kit,scarf:false,s:opts.baby?(kit==='monkey'?0.55:0.6):1,look:{a:[0,0,opts.fur??opts.color??0],b:[opts.face??0,0,0]}});
+  const o={root,mesh:root,bd:b,lt:-9,pose(t,mode='sit'){if(!b.ready)return;root.updateWorldMatrix(true,false);root.matrixWorld.decompose(_lp,_lq,_ls);_le.setFromQuaternion(_lq,'YXZ');b.play(clip(mode),1/60);
+    if(b.show(_lp.x,_lp.y,_lp.z,_le.y,Math.hypot(_lp.x-camera.position.x,_lp.z-camera.position.z))){o.lt=leaseF;LEASE.add(o);}}};return o;}
+export function makeMonkey(opts={}){if(FLAT)return flatStill('monkey',opts,m=>MCLIP[m]||'sit');const rig=new Rig(),g=buildMonkey(rig,{fur:opts.baby?0x9a8670:undefined,face:opts.baby?0xdea494:undefined,...opts}),mesh=rig.build(furMat),root=new THREE.Group();root.add(mesh);
   const o={ph:opts.seed??Math.random()*10,baby:!!opts.baby,armS:opts.armS||1,lean:opts.lean||0};return {root,mesh,bones:g,pose(t,mode='sit',look=null){poseMonkey(g,t,mode,look,o);}};}
-export function makeBunny(opts={}){const rig=new Rig(),g=buildBunny(rig,opts),mesh=rig.build(furMat),root=new THREE.Group();root.add(mesh);
+export function makeBunny(opts={}){if(FLAT)return flatStill('bunny',opts,m=>m==='hop'||m==='sleep'?m:'sit');const rig=new Rig(),g=buildBunny(rig,opts),mesh=rig.build(furMat),root=new THREE.Group();root.add(mesh);
   const o={ph:opts.seed??Math.random()*10,baby:!!opts.baby};return {root,mesh,bones:g,pose(t,mode='sit',look=null){poseBunny(g,t,mode,look,o);}};}
 
 // ---------------------------------------------------------------- the monkeys of Quai des Convoyeurs
@@ -327,10 +340,11 @@ function buildMonkeys(){const st=MK.site,rig=new Rig(),place=[];const FUR=[0x7a6
     else{dn=pr.rail-P.at;for(let j=0;j<5;j++){const x=pr.ax+n[0]*P.sd*dn,z=pr.az+n[1]*P.sd*dn;if(!solidAt(x,z,heightAt(x,z)+0.3,0.2))break;dn-=0.4;}y=null;}
     const x=pr.ax+n[0]*P.sd*dn,z=pr.az+n[1]*P.sd*dn;if(y===null)y=heightAt(x,z);
     const out=Math.atan2(n[0]*P.sd,n[1]*P.sd),tip=Math.atan2(u[0],u[1]),yaw=P.yaw==='out'?out:P.yaw==='tip'?tip:tip+PI;
-    const g=buildMonkey(rig,{baby:P.baby,food:P.food,fur:P.baby?0x9a8670:FUR[i%FUR.length],face:P.baby?0xdea494:FACE[i%FACE.length]});
+    const g=FLAT?null:buildMonkey(rig,{baby:P.baby,food:P.food,fur:P.baby?0x9a8670:FUR[i%FUR.length],face:P.baby?0xdea494:FACE[i%FACE.length]});
     /* which arm reaches for the baby: the side of the body the railing is on */
     const lx=Math.cos(yaw),lz=-Math.sin(yaw),armS=(n[0]*P.sd*lx+n[1]*P.sd*lz)>0?1:-1;
-    place.push({g,mode:P.mode,x,y,z,yaw,ph:R(0,10),look:0,lw:0,lean:P.lean||0,armS,baby:!!P.baby});});
+    place.push({g,mode:P.mode,x,y,z,yaw,ph:R(0,10),look:0,lw:0,lean:P.lean||0,armS,baby:!!P.baby,fb:FLAT?new Body(seeded(i*53+11),{kit:'monkey',scarf:false,s:P.baby?0.55:1,look:{a:[0,0,P.baby?0x9a8670:FUR[i%FUR.length]],b:[P.baby?0xdea494:FACE[i%FACE.length],0,0]}}):null});});
+  MK.built=true;if(FLAT){MK.mesh=new THREE.Group();for(const m of place)MK.list.push(m);FAUNA.monkeys=MK;return;}/* (flat: no skinned troop at all) */
   MK.mesh=rig.build(furMat);MK.mesh.name='fauna-monkeys';scene.add(MK.mesh);
   for(const m of place){m.g.root.position.set(m.x,m.y,m.z);m.g.root.rotation.y=m.yaw;MK.list.push(m);}/* placed only after binding: the rest pose is at the origin */
   FAUNA.monkeys=MK;}
@@ -340,13 +354,14 @@ function updateMonkeys(dt,t,barked){const st=MK.site;if(!st)return;const dc=Math
   /* (the troop is one skinned mesh of 154k triangles that three can't cull: past 230 m it is a few pixels, and outside the view it isn't drawn
      or posed at all) */
   _mkF.setFromProjectionMatrix(_mkM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));_mkS.center.set(st.T[0],dog.pos.y,st.T[1]);_mkS.radius=60;
-  const on=dc<230&&!S.indoor&&!S.cine&&_mkF.intersectsSphere(_mkS);if(MK.mesh.visible!==on)MK.mesh.visible=on;if(!on)return;
+  const on=dc<230&&!S.indoor&&!S.cine&&_mkF.intersectsSphere(_mkS);if(MK.mesh.visible!==on)MK.mesh.visible=on;if(!on){if(FLAT)for(const m of MK.list)m.fb.hide();return;}
   if(dc<45)for(const m of MK.list)shadowAt(m.x,m.y-(m.mode==='rail'?1.06:0),m.z,m.baby?0.2:0.36,m.mode==='lie'?0.6:0.36,m.yaw);
   MK.acc+=dt;const ivl=dc<70?1:dc<160?2:4;if(ff%ivl)return;const at=MK.acc;MK.acc=0;
   if(barked&&Math.hypot(dog.pos.x-st.T[0],dog.pos.z-st.T[1])<70)MK.alertT=4;MK.alertT-=at;MK.chitT-=at;
   for(const m of MK.list){const dx=dog.pos.x-m.x,dz=dog.pos.z-m.z,d=Math.hypot(dx,dz);
     const want=(d<12||(MK.alertT>0&&d<40))&&Math.abs(dog.pos.y-m.y)<5?clamp(angDiff(m.yaw,Math.atan2(dx,dz)),-1.3,1.3):null;// heads turn to follow Miko
-    m.lw=damp(m.lw,want!==null?1:0,want!==null?4:1.2,at);if(want!==null)m.look=damp(m.look,want,5,at);poseMonkey(m.g,t,m.mode,m.look,m);
+    m.lw=damp(m.lw,want!==null?1:0,want!==null?4:1.2,at);if(want!==null)m.look=damp(m.look,want,5,at);
+    if(m.fb){m.fb.play(MCLIP[m.mode]||'sit',at);m.fb.show(m.x,m.y-(m.mode==='dangle'?0.02:0),m.z,m.yaw+m.look*m.lw*0.6,dc);}else poseMonkey(m.g,t,m.mode,m.look,m);
     if(d<2.6&&MK.chitT<=0){audioQ.push(['chitter',m.x,m.z]);MK.chitT=R(4,8);}}}
 
 // ---------------------------------------------------------------- entry points
@@ -355,6 +370,6 @@ export function faunaRoots(){const o=[];if(dogMesh&&dogMesh.visible)o.push(dogMe
 export function initFauna(){if(FAUNA.ready)return;FAUNA.ready=true;
   try{PED=pedIndex();buildDogs();for(const d of DOGS)if(!d.lead)respawnDog(d,12,110);MK.site=monkeySite();}
   catch(e){console.error('[fauna] init failed:',e);FAUNA.err=String(e&&e.stack||e);}}
-export function updateFauna(dt,t){if(!FAUNA.ready)initFauna();ff++;
+export function updateFauna(dt,t){if(!FAUNA.ready)initFauna();ff++;leaseF++;for(const o of LEASE)if(o.lt<leaseF-2){o.bd.hide();LEASE.delete(o);}
   const barked=events.bark||dog.barkT>barkPrev+1e-3;barkPrev=dog.barkT;barkSfxT-=dt;/* (barkT jumps up on a bark: works whatever the call order) */
   if(dogMesh)updateDogs(dt,t,barked);updateMonkeys(dt,t,barked);}

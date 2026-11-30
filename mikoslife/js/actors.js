@@ -436,7 +436,7 @@ function catSkin(parts,bones,root){root.updateMatrixWorld(true);const inv=new TH
   geo.setAttribute('skinIndex',new THREE.BufferAttribute(SI,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(SW,4));geo.setIndex(new THREE.BufferAttribute(I,1));
   const sk=new THREE.SkinnedMesh(geo,CAT_MAT);root.add(sk);root.updateMatrixWorld(true);sk.bind(new THREE.Skeleton(bones));sk.boundingSphere=CAT_BS.clone();geo.boundingSphere=CAT_BS.clone();return sk;}
 class Cat{
-  constructor(){const col=pick([[0x151518,0x151518],[0xd8772a,0xf0d0a0],[0xe8e4dc,0x2a2a2a],[0x5a5a62,0x8a8a92],[0x8a5a3a,0xe8d8c0]]);
+  constructor(){const col=pick([[0x151518,0x151518],[0xd8772a,0xf0d0a0],[0xe8e4dc,0x2a2a2a],[0x5a5a62,0x8a8a92],[0x8a5a3a,0xe8d8c0]]);this.col=col;
     this.g=new THREE.Group();scene.add(this.g);const m=col[0],m2=col[1],L=(p,s,r)=>new THREE.Matrix4().compose(new V3(...p),new THREE.Quaternion().setFromEuler(new THREE.Euler(...(r||[0,0,0]))),new V3(...(s||[1,1,1])));
     const parts=[],part=(bi,geo,c,p,s,r)=>parts.push([bi,geo,c,L(p,s,r)]);/* [bone, geometry, colour, matrix in the bone] */
     this.body=new THREE.Group();this.g.add(this.body);part(0,SMS,m,[0,0.1,-0.02],[0.075,0.1,0.1]);part(0,SMS,m2,[0,0.08,0.05],[0.05,0.07,0.05]);
@@ -450,7 +450,12 @@ class Cat{
     this.skin=catSkin(parts,[this.body,this.head,...this.tail],this.g);
     this.hissT=0;this.blinkT=R(2,6);this.jumpT=0;this.ph=Math.random()*10;this.g.position.set(1e5,0,1e5);}
   place(){const cand=SPOTS.catPerch;for(let i=0;i<20;i++){const c=cand[Math.floor(Math.random()*cand.length)];if(!c)return;const d=distDog(c.p[0],c.p[2]);if(d>15&&d<70){this.g.position.set(...c.p);this.g.rotation.y=c.ry;return;}}}
-  update(dt,t){
+  update(dt,t){this._u(dt,t);this.realize(dt);}
+  /* flat (chars2d.js): the drawn cat, sitting, hissing or leaping, its eyes shining; the old skinned one stands in until it's ready */
+  realize(dt){const g=this.g;if(!this.bd)this.bd=new Body(seeded(++PSEED*97+5),{kit:'cat',scarf:false,s:R(0.9,1.1),look:{a:[0,0,this.col[0]],b:[this.col[1],0,0]}});const b=this.bd,on=g.visible&&b.ready&&g.position.x<1e4;
+    if(on){b.play(this.jumpT>0?'run':this.hissT>0?'hiss':'sit',dt);b.show(g.position.x,g.position.y,g.position.z,g.rotation.y,Math.hypot(g.position.x-camera.position.x,g.position.z-camera.position.z));}else b.hide();
+    if(this.skin.visible===on){this.skin.visible=!on;this.eyes[0].visible=!on;}}
+  _u(dt,t){
     const dx=dog.pos.x-this.g.position.x,dz=dog.pos.z-this.g.position.z,d=Math.hypot(dx,dz);this.g.visible=d<30;/* a cat is small: no need to draw it from across town */if(d>90){this.place();return;}if(d>40)return;
     if(this.jumpT>0){this.jumpT-=dt;const k=1-this.jumpT/0.9;this.g.position.lerpVectors(this.from,this.to,k);this.g.position.y+=Math.sin(k*PI)*1.2;if(this.jumpT<=0)this.g.position.copy(this.to);return;}
     const a=angDiff(this.g.rotation.y,Math.atan2(dx,dz));this.head.rotation.y=damp(this.head.rotation.y,d<9?clamp(a,-1.3,1.3):Math.sin(t*0.3+this.ph)*0.6,4,dt);

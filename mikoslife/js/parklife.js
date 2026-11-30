@@ -36,7 +36,7 @@ export class Squirrel{
     else if(this.st==='tree'){y=this.ty;pitch=-PI/2+0.15+Math.sin(t*3+this.ph)*0.05;if(this.tm<0&&d>7){this.st='down';this.tm=0;}}
     else if(this.st==='down'){this.tm+=dt;const k=Math.min(1,this.tm/1.4);y=lerp(this.ty,this.pos.y,k);pitch=PI/2-0.15;if(k>=1){this.st='hops';this.yaw+=PI;this.tm=R(0.5,1.5);}}
     const cd=Math.hypot(this.pos.x-camera.position.x,this.pos.z-camera.position.z);
-    if(cd<55){this.bd.show(this.pos.x,y,this.pos.z,this.yaw,cd,pitch,0);if(this.st!=='tree'&&this.st!=='climb')shadowAt(this.pos.x,this.pos.y,this.pos.z,0.14,0.28,this.yaw);}else this.bd.hide();}
+    if(cd<55){this.bd.play(this.st==='hops'||this.st==='dash'||this.st==='climb'||this.st==='down'?'walk':this.st==='forage'&&pitch>0.3?'sniff':'idle',dt,this.st==='dash'?2.6:1.6);/* (flat: its own bound and nibble, chars2d.js) */this.bd.show(this.pos.x,y,this.pos.z,this.yaw,cd,pitch,0);if(this.st!=='tree'&&this.st!=='climb')shadowAt(this.pos.x,this.pos.y,this.pos.z,0.14,0.28,this.yaw);}else this.bd.hide();}
 }
 
 // ---------------------------------------------------------------- ducks

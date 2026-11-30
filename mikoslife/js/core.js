@@ -2238,7 +2238,7 @@ const VP={
   /* (2026-11-30) GOLDEN HOUR's sun: rebuilt every frame from sunrise, golden, sunset and its warm night (lookTOD); its sky is the hour's */
   sun:{hs:0xffd0a0,hg:0x6a4a3a,hi:0.9,ac:0x8a6a5a,ai:0.4,sc:0xffa858,si:1.5,sp:[40,80,60],fog:[0.95,0.62,0.42],fm:0.55,sky:0,water:0x3a4a6a,day:1,motes:'dust'},
   warmday:{hs:0xffe6c8,hg:0x8a7058,hi:1.3,ac:0xb09a88,ai:0.6,sc:0xfff0d4,si:1.85,sp:[60,110,40],fog:[0.9,0.78,0.62],fm:0.36,sky:0,water:0x2a4a62,day:1},/* (its high noon: a warm day) */
-  warmnight:{hs:0x9a7a6e,hg:0x2c1e14,hi:0.95,ac:0x4a3428,ai:0.55,sc:0xffc890,si:0.45,sp:[40,80,60],fog:[0.15,0.09,0.07],fm:0.9,sky:0,water:0x160e10},
+  warmnight:{hs:0xb08a74,hg:0x4a3222,hi:1.7,ac:0x6a4a36,ai:1.0,sc:0xffc890,si:0.55,sp:[40,80,60],fog:[0.22,0.14,0.1],fm:0.85,sky:0,water:0x24161a},
   clean:{hs:0xd8ecff,hg:0x8a8070,hi:1.15,ac:0xa4a4ac,ai:0.56,sc:0xfff4e4,si:1.7,sp:[60,110,40],fog:[0.74,0.84,0.95],fm:0.3,sky:0,water:0x2a6a8a,day:1},/* LIGNE CLAIRE / WOODBLOCK: a clean daylight; the night is the hour's */
   pixel:{hs:0x5a7a9a,hg:0x141c24,hi:0.82,ac:0x2a3a4a,ai:0.42,sc:0x9ab8d0,si:0.45,sp:[40,80,60],fog:[0.06,0.1,0.13],fm:1.1,sky:0,water:0x081418},/* PIXEL: a teal night for the lanterns to glow in */
   minuit:{hs:0x8a5aa0,hg:0x1a1030,hi:0.82,ac:0x3a2450,ai:0.45,sc:0xc8a8ff,si:0.5,sp:[40,80,60],fog:[0.16,0.07,0.19],fm:1.0,sky:0,water:0x120a20},/* MINUIT: a violet night */

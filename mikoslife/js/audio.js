@@ -96,7 +96,7 @@ export const SFX_FILES={};const SFX_BUF={};const SFX_PEND={};const SFX_EXT=/\.(m
 /* the list comes from data/media.json (media.js): no directory listing, so it works on any static host. Each sound is fetched and
    decoded the first time it plays (decoded, the ~100 takes were ~97 MB held from the start); Miko's own sounds are warmed at once.
    On low quality: at most three takes a sound, kept mono. */
-const SFX_WARM=['bark','sniff','step','jump'];
+const SFX_WARM=['bark','sniff','step','jump','step_stone','step_wood','step_grass','step_soil','step_soft'];
 /* the chatter takes with children's voices (the highest pitched, the 'mama' one among them): set apart under their own name and never played */
 const KIDS=/^chatter_[12]\./i,MADE=/^(drip|clack|scan|crunch)_\d+\.ogg$/i,FREE='audio/free/sfx/';
 let sfxLists=0;
@@ -133,14 +133,14 @@ export function setListener(p){playerPos=p;AU.listener=p;}
 /* the real recordings (audio/oneshots, cut from field recordings) arrive normalised: each one's level in the mix, how much its pitch wanders
    from take to take (so a bark is never the same bark twice), and how much of it goes to the reverb (far things are wetter) */
 const FILE_GAIN={bark:0.42,sniff:0.22,pant:0.2,gull:0.14,flap:0.26,coo:0.14,bell:0.4,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.24,meow:0.22,fwboom:0.7,trainhorn:0.4,shiphorn:0.42,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22,
-  /* the free ones (audio/free/sfx), near the synth's own level */splash:0.5,step_soil:0.5,crunch:0.8,discover:0.16,unlock:0.15,stamp:0.35,arrive:0.1,clink:0.08,wish:0.14,mr73:0.3,scan:0.8,squeak:0.1,chitter:0.12,siren:0.06,crackle:0.12,chimes:0.08,rustle:0.08,buzz:0.035,boat:0.12,clack:0.8,thunder:0.45};
-const FILE_RATE={chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01,splash:0.08,step_soil:0.06,crunch:0.06,clink:0.08,squeak:0.06,chitter:0.06,crackle:0.05,rustle:0.06,boat:0.04,clack:0.05,thunder:0.1,drip:0.1,discover:0,unlock:0,arrive:0,wish:0,mr73:0};
-const FILE_WET={chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12,discover:0.3,unlock:0.3,arrive:0.3,wish:0.35,clink:0.2,chimes:0.3,siren:0.3,boat:0.2,thunder:0.3,mr73:0.1};
+  /* the free ones (audio/free/sfx), near the synth's own level */splash:0.5,step_soil:0.5,step_stone:0.5,step_wood:0.5,step_grass:0.5,step_soft:0.5,jet:0.35,crunch:0.8,discover:0.16,unlock:0.15,stamp:0.35,arrive:0.1,clink:0.08,wish:0.14,mr73:0.3,scan:0.8,squeak:0.1,chitter:0.12,siren:0.06,crackle:0.12,chimes:0.08,rustle:0.08,buzz:0.035,boat:0.12,clack:0.8,thunder:0.45};
+const FILE_RATE={chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01,splash:0.08,step_soil:0.06,step_stone:0.06,step_wood:0.06,step_grass:0.06,step_soft:0.06,jet:0.04,crunch:0.06,clink:0.08,squeak:0.06,chitter:0.06,crackle:0.05,rustle:0.06,boat:0.04,clack:0.05,thunder:0.1,drip:0.1,discover:0,unlock:0,arrive:0,wish:0,mr73:0};
+const FILE_WET={chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12,discover:0.3,unlock:0.3,arrive:0.3,wish:0.35,clink:0.2,chimes:0.3,siren:0.3,boat:0.2,thunder:0.3,mr73:0.1,jet:0.2};
 /* some sounds are rare by nature: a tourist's shutter at most every ~15 s however many cameras are about, a car horn every ~8 s */
 const COOL={kids:75,shutter:15,horn:8,carpass:5,meow:20,owl:12},NEXT={};
 /* takes come out of a shuffled bag: every recording plays once before any plays again, and never the same one twice running */
 const BAGS={};function bag(type){const L=SFX_BUF[type];if(L.length<2)return L[0];let b=BAGS[type];if(!b||!b.q.length){const q=L.map((_,i)=>i);for(let i=q.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[q[i],q[j]]=[q[j],q[i]];}if(b&&q[q.length-1]===b.last)[q[0],q[q.length-1]]=[q[q.length-1],q[0]];b=BAGS[type]={q,last:-1};}const i=b.q.pop();b.last=i;return L[i];}
-const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer','pant','siren','boat','chimes']),BUSY={};/* (long takes never pile on top of themselves) */
+const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer','pant','siren','boat','chimes','jet']),BUSY={};/* (long takes never pile on top of themselves) */
 // quieted at the user's request: Miko's paw steps (and their snow / puddle versions) and the rain
 const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
 export function sfx(type,x,z,extra){

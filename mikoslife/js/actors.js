@@ -622,7 +622,8 @@ class Person{
     if(k<1&&npcBody(nx,nz)&&!npcBody(this.pos.x,this.pos.z)){/* a step into a wall isn't taken: the sideways part alone (a step aside), or the part along the street (sliding by the wall); else they wait, then turn back */
       const dx=nx-this.pos.x,dz=nz-this.pos.z,ln=-dx*p.tz+dz*p.tx,la=dx*p.tx+dz*p.tz,sx=this.pos.x-p.tz*ln,sz=this.pos.z+p.tx*ln,ax=this.pos.x+p.tx*la,az=this.pos.z+p.tz*la;
       if(!npcBody(sx,sz)){this.pos.x=sx;this.pos.z=sz;}else if(!npcBody(ax,az)){this.pos.x=ax;this.pos.z=az;}else this.stuck=(this.stuck||0)+1;}else{this.pos.x=nx;this.pos.z=nz;this.stuck=0;}this.pos.y=heightAt(this.pos.x,this.pos.z);this.tyaw=Math.atan2(p.tx*this.dir,p.tz*this.dir);}
-  update(dt,t){this._u(dt,t);if(!this.g.visible){if(this.bd.slot>=0)this.bd.hide();if(this.dogB)this.dogB.hide();}}
+  update(dt,t){if(!this.opts.idle&&!this.opts.skate&&!Number.isFinite(this.pos.x+this.pos.z+this.yaw+(this.s||0))){this.pos.set(1e5,0,1e5);this.yaw=0;this.s=0;this.cur=0;this.road=null;this.retry=0.5;this.lookT=0;}/* (2026-12-01: a walker gone NaN, after a teleport, is sent off to come back fresh, never left talking from nowhere) */
+    this._u(dt,t);if(!this.g.visible){if(this.bd.slot>=0)this.bd.hide();if(this.dogB)this.dogB.hide();}}
   _u(dt,t){
     const dd=distDog(this.pos.x,this.pos.z);
     if(this.opts.skate){this.g.visible=dd<140;if(!this.g.visible)return;

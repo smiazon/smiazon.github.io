@@ -264,7 +264,7 @@ export const STYLES=[
 /* the 2D figures' look (chars2d.js reads these): x fill (0 their colours, 1 all white, 2 all black), y how much the scene lights them, w the rim over
    the ink too; uInk the outline; uRim the lamps' rim light (colour, strength; a negative colour darkens); uShd the shade's tint. Each pair sets its own
    (setStyle), some by the hour (lookTOD) */
-export const FLATU={uMode:{value:new THREE.Vector4(0,1,0,0)},uInk:{value:new THREE.Color(0x1c1418)},uRim:{value:new THREE.Vector4(1,0.92,0.8,0.45)},uShd:{value:new THREE.Vector3(0.7,0.68,0.82)}};
+export const FLATU={uBloom:{value:0},uMode:{value:new THREE.Vector4(0,1,0,0)},uInk:{value:new THREE.Color(0x1c1418)},uRim:{value:new THREE.Vector4(1,0.92,0.8,0.45)},uShd:{value:new THREE.Vector3(0.7,0.68,0.82)}};
 const FLAT0=()=>{const F=FLATU;F.uMode.value.set(0,1,0,0);F.uInk.value.setHex(0x1c1418);F.uRim.value.set(1,0.92,0.8,0.45);F.uShd.value.set(0.7,0.68,0.82);};
 const maskRT=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true});maskRT.depthTexture=new THREE.DepthTexture(4,4);maskRT.depthTexture.type=THREE.UnsignedIntType;
 const maskMat=new THREE.MeshBasicMaterial({color:0xffffff,fog:false});export const SIGNMASK={m:[],k:0.92};/* (the signs' meshes for the mask, and each look's sgK: sgKeep) */
@@ -1572,7 +1572,7 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
   tinyRestore();staticRestore();emptyRestore();
   let src=sceneRT;if(WET_U.value>0.004&&(!S.indoor||S.vibeOut)&&GROUND_ID.tex){wetMat.uniforms.tS.value=sceneRT.texture;wetMat.uniforms.tId.value=GROUND_ID.tex;postQuad.material=wetMat;renderer.setRenderTarget(wetRT);renderer.render(postScene,postCam);src=wetRT;}/* (rain: the wet ground, under every look) */
-  {const u=brightMat.uniforms.day;u.value+=(Math.max(VIBE.day?1:0,S.dayK||0)-u.value)*0.08;}/* (eased: a look switched by day doesn't snap its glow) */
+  {const u=brightMat.uniforms.day;u.value+=(Math.max(VIBE.day?1:0,S.dayK||0)-u.value)*0.08;FLATU.uBloom.value=u.value;}/* (the figures keep under the threshold: chars2d.js) *//* (eased: a look switched by day doesn't snap its glow) */
   postQuad.material=brightMat;brightMat.uniforms.t.value=src.texture;renderer.setRenderTarget(blA);renderer.render(postScene,postCam);
   const bw=blA.width,bh=blA.height;postQuad.material=blurMat;
   for(let i=0;i<2;i++){

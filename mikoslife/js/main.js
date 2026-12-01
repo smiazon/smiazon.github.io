@@ -767,7 +767,17 @@ function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+
     for(let k=0;k<5;k++){const a=k*1.5708,r=k===4?0:CAM_R;_cr.copy(dir).multiplyScalar(max).addScaledVector(_cu,Math.cos(a)*r).addScaledVector(_cv,Math.sin(a)*r);const L=_cr.length();_cr.divideScalar(L);/* (a cone: from Miko out to the lens's rim) */
       const h=camClear(p.x,p.y,p.z,_cr.x,_cr.y,_cr.z,L+CAM_GAP);if(h<L+CAM_GAP)d=Math.min(d,Math.max(0.3,h*(max/L)-CAM_GAP));}}
   return d;}
-function updateCamera(dt,t){
+/* (2026-12-01) a NaN anywhere (a scripted teleport, a dog.yaw written straight, a talker with no place) once left the camera NaN for good, and
+   everyone vanished with it: a frame that comes out non-finite keeps the last good one instead (logged once) */
+const CGOOD={p:new V3(0,10,0),q:new THREE.Quaternion(),tgt:new V3(),yaw:0.6,pitch:0.28,d:3,fov:62,ok:false};let camNaNLog=false;
+const finV=v=>Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z);
+function updateCamera(dt,t){if(!Number.isFinite(A.dog.yaw))A.dog.yaw=Number.isFinite(camYaw)?camYaw+PI:0;updateCamera0(dt,t);const c=camera;
+  if(finV(c.position)&&Number.isFinite(c.quaternion.x+c.quaternion.y+c.quaternion.z+c.quaternion.w)&&Number.isFinite(c.fov)&&Number.isFinite(camYaw+camPitch)&&finV(camTgt)&&Number.isFinite(CAMH.d)){
+    CGOOD.p.copy(c.position);CGOOD.q.copy(c.quaternion);CGOOD.tgt.copy(camTgt);CGOOD.yaw=camYaw;CGOOD.pitch=camPitch;CGOOD.d=CAMH.d;CGOOD.fov=c.fov;CGOOD.ok=true;return;}
+  if(!camNaNLog){camNaNLog=true;console.warn('[camera] non-finite frame kept at the last good one',{pos:c.position.toArray(),yaw:camYaw,dogYaw:A.dog.yaw,dog:A.dog.pos.toArray()});}
+  camYaw=CGOOD.yaw;camPitch=CGOOD.pitch;camTgt.copy(CGOOD.tgt);camPos.copy(CGOOD.p);CAMH.d=CGOOD.d;CAMH.h.length=0;for(const k in CAMH)if(typeof CAMH[k]==='number'&&!Number.isFinite(CAMH[k]))CAMH[k]=0;CAMH.lift=0;CAMH.want=0;FOC.a=0;FOC.p=null;camInit=false;
+  c.position.copy(CGOOD.p);c.quaternion.copy(CGOOD.q);c.fov=CGOOD.fov;c.updateProjectionMatrix();c.updateMatrixWorld();}
+function updateCamera0(dt,t){
   if(S.camOverride&&S.indoor){S.camOverride(camera,dt);camInit=false;return;}/* home.js: the TV, up close */
   if(S.camOut&&!S.indoor){S.camOut(camera,dt);camPos.copy(camera.position);if(S.camOutTgt)camTgt.copy(S.camOutTgt);return;}/* events.js: a quiet moment at the memorial */
   const camK=S.camBack>0?2.2:12;S.camBack=Math.max(0,(S.camBack||0)-dt);/* (and the slow way back after it) */
@@ -784,8 +794,9 @@ function updateCamera(dt,t){
   CAMH.st=A.dog.speed<0.15&&!A.dog.ride?(CAMH.st||0)+dt:0;CAMH.k=damp(CAMH.k||0,CAMH.st>4?1:0,1.5,dt);/* (the radio / glasses framing only once Miko has stood still a good while: opening them on the move never swings the camera round) */
   CAMH.rw=A.dog.invWant?((CAMH.rv||0)>0.02?damp(CAMH.rw??1,0,3,dt):0):A.dog.radioWant?damp(CAMH.rw??1,1,2,dt):(CAMH.rw??1);const rv=CAMH.rv=clamp((A.dog.radio||0)*CAMH.k*CAMH.rw,0,1);/* (the radio only: the glasses case never moves the camera) */if(rv>0.02){camYaw+=angDiff(camYaw,A.dog.yaw+0.75)*Math.min(1,dt*2.4*rv);}
   // a conversation: if someone's talking to Miko and Miko stays still, the camera turns to frame them (lets go past 4 m)
-  {let fp=null;if(started&&!S.indoor&&A.dog.speed<0.5&&CAMH.st>1.2){/* (only once she has stopped a moment: a bump in a crowd is no conversation to frame) */let bd=6;for(const it of A.talk){const q=it.p.pos,d=Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z);if(d<bd){bd=d;fp=it.p;}}}
+  {let fp=null;if(started&&!S.indoor&&A.dog.speed<0.5&&CAMH.st>1.2){/* (only once she has stopped a moment: a bump in a crowd is no conversation to frame) */let bd=6;for(const it of A.talk){const q=it.p&&it.p.pos;if(!q||!Number.isFinite(q.x+q.y+q.z))continue;/* (a speaker with no place yet: not framed, 2026-12-01) */const d=Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z);if(d<bd){bd=d;fp=it.p;}}}
     FOC.a=damp(FOC.a,fp?1:0,fp?2.2:3,dt);if(fp)FOC.p=fp;
+    if(FOC.a>0.01&&FOC.p&&!Number.isFinite(FOC.p.pos.x+FOC.p.pos.z))FOC.p=null,FOC.a=0;
     if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;const ang=Math.atan2(q.x-A.dog.pos.x,q.z-A.dog.pos.z)+PI+0.55;camYaw+=angDiff(camYaw,ang)*Math.min(1,dt*2.5*FOC.a);}}
   {const m=compMat.uniforms.mode.value;CAMH.dg=damp(CAMH.dg||0,m>34.5&&m<35.5?1:0,2,dt);}/* no glasses, a dog's eyes: the camera a little lower, nearer her own height */
   const IN=S.indoor&&started;/* in the flat: low and close, a dog's-eye framing (her height, the rooms round her), never in the furniture (camRoom) */

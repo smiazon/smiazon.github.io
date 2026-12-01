@@ -13,7 +13,8 @@ import {THREE,S,camera,R,clamp,angDiff,PI,TAU,solidAt,VIBE} from './core.js';
 import {dog,people,sayP,talk} from './actors.js';
 import {Body,PEOPLE,SHOWN,seeded,LIFE,FLAT} from './people.js';
 import {flatLook,flatHas} from './chars2d.js';
-import {heightAt,maskAt,M,npcBody,zoneAt} from './world.js';
+import {heightAt,maskAt,M,npcBody,zoneAt,waterYAt} from './world.js';
+import {camRay,camColReady} from './camcol.js';
 import {MODEL_LIST} from './models.js';
 import {CLK} from './daytime.js';
 import {lineAt} from './lines.js';
@@ -280,6 +281,33 @@ function classify(x,z){if(!open(x,z))return null;const m=maskAt(x,z);let wat=-1,
   if(m===M.PARK)return {p:'park',yaw:Math.random()*TAU};
   let ok=0;for(const [dx,dz] of DIRS){if(open(x+dx*3.5,z+dz*3.5))ok++;}if(ok>=11)return {p:'square',yaw:Math.random()*TAU};
   return {p:'walk',yaw:Math.random()*TAU};}
+/* (2026-12-01) dry ground: not in the water, nor on a bank that drops below the water beside it (a pond's sloping edge): people were
+   placed there, sunk to the waist, their legs showing pale through the water */
+function dryAt(x,z){if(maskAt(x,z)===M.WATER)return false;const y=heightAt(x,z);for(const [dx,dz] of DIRS)for(const r of [0.6,1.3]){const qx=x+dx*r,qz=z+dz*r;if(maskAt(qx,qz)===M.WATER&&y<waterYAt(qx,qz)+0.15)return false;}return true;}
+/* where someone at a wall or on a quay really is (camcol, the drawn town): the façades stand a little proud of the map's outlines, so a
+   back to the wall was inside the shop front, and steps, stoops, plinths and a quay's raised kerb aren't in the ground's height. At a wall:
+   rays toward it at rising heights from the street (the middle of five side by side, so a post or a bin doesn't count) give its profile;
+   a sitter takes a step with room above it (a tread 0.3 m deep or more, its top near a seat's height), anyone else stands out in front
+   of whatever stands furthest out (a bulkhead, a plinth, the steps). On a quay, up on whatever is under them (rays from the land behind:
+   the highest one still stopped short of the spot is its top). yaw: the act's (back to the wall, or facing the water) */
+function placeOn(x,z,yaw,pl,keep,sit,scan){let gy=heightAt(x,z);if(!camColReady()||(pl!=='wall'&&pl!=='lane'&&pl!=='quay'))return [x,gy,z];
+  const fx=Math.sin(yaw),fz=Math.cos(yaw),lx=Math.cos(yaw),lz=-Math.sin(yaw);
+  if(pl==='quay'){if(sit){/* (sitting with their legs over: on the very edge, the quay's face found by a ray back at it from over the water,
+      under the deck; a bank with no face: where the ground drops away) */let e=-1;{const t=camRay(x+fx*2.2,gy-0.35,z+fz*2.2,-fx,0,-fz,3.2);if(t<3.2)e=2.2-t;}
+      if(e<0||e>1.6){e=-1;for(let r=0;r<=1.6;r+=0.05)if(heightAt(x+fx*r,z+fz*r)<gy-0.3){e=r;break;}}
+      if(e>0.12){const r=e-0.12;x+=fx*r;z+=fz*r;gy=Math.max(heightAt(x,z),gy);}}
+    let top=1e9;const L=1.6;for(const a of [0,0.5,-0.5]){const ca=Math.cos(a),sa=Math.sin(a),rx=fx*ca-fz*sa,rz=fx*sa+fz*ca,px=x-rx*L,pz=z-rz*L;let h=0;
+      for(let k=1;k<=20;k++){const hh=k*0.05;if(camRay(px,gy+hh,pz,rx,0,rz,L+0.1)<L+0.04)h=hh;else break;}top=Math.min(top,h);}
+    return [x,gy+(top>=0.99?0:top),z];}/* (a full metre and more: a wall, not a kerb) */
+  const D=2.6,O5=[-0.6,-0.3,0,0.3,0.6];
+  const prof=(x,z)=>{const gy=heightAt(x,z),ox=x+fx*D,oz=z+fz*D,T=[],T5=[];for(let k=1;k<=30;k++){const ts=O5.map(o=>camRay(ox+lx*o,gy+k*0.05,oz+lz*o,-fx,0,-fz,5));T5.push(ts);T.push(ts.slice().sort((p,q)=>p-q)[2]);}return {gy,ox,oz,T,T5};};
+  if(sit)for(const u of scan?[0,0.8,-0.8,1.6,-1.6,2.4,-2.4,3.2,-3.2]:[0]){/* (alone: a doorstep within a few metres along the wall will do) */
+    const {gy,ox,oz,T,T5}=prof(x+lx*u,z+lz*u);let best=null;
+    for(let i=1;i<12;i++){const t0=T[i];if(t0>=5||!(T[i+1]>t0+0.28&&T[i+1]<t0+0.9))continue;let ok=true;for(let j=i+1;j<Math.min(30,i+19);j++)if(T[j]<t0+0.28){ok=false;break;}
+      for(let o=0;o<5&&ok;o++)if(Math.abs(T5[i][o]-t0)>0.1||T5[i+1][o]<t0+0.28)ok=false;/* (a step as wide as a seat: 1.2 m of it, not a sign board or a bin) */
+      const h=(i+1)*0.05+0.025;if(ok&&(!best||Math.abs(h-0.45)<Math.abs(best.h-0.45)))best={h,t:t0};}
+    if(best){const sd=best.t+0.17;return [ox-fx*sd,gy+best.h,oz-fz*sd];}}/* (on the step, a little back from its edge) */
+  const {ox,oz,T}=prof(x,z);let tm=5;for(const t of T)tm=Math.min(tm,t);const sd=clamp(tm-keep,0.2,D),nx=ox-fx*sd,nz=oz-fz*sd;return [nx,heightAt(nx,nz),nz];}
 /* the benches (models.js): a coarse grid, built on first use */
 let BG=null;function benches(x,z,r0,r1){if(!BG){BG=new Map();for(const m of MODEL_LIST){if(m.k!=='street_bench')continue;const k=Math.floor(m.x/40)*4096+Math.floor(m.z/40);let a=BG.get(k);if(!a)BG.set(k,a=[]);a.push(m);}}
   const out=[],gx=Math.floor(x/40),gz=Math.floor(z/40),n=Math.ceil(r1/40);for(let i=gx-n;i<=gx+n;i++)for(let j=gz-n;j<=gz+n;j++){const a=BG.get(i*4096+j);if(a)for(const m of a){const d=hyp(m.x-x,m.z-z);if(d>r0&&d<r1&&!m.used)out.push(m);}}return out;}
@@ -319,9 +347,9 @@ function spawn(direct){const a0=performance.now();let x,z,cl,bench=null;
   if(!cl){x=dog.pos.x+Math.sin(t)*rr;z=dog.pos.z+Math.cos(t)*rr;cl=classify(x,z);if(!cl)return false;if(cl.x!==undefined){x=cl.x;z=cl.z;}if(SITS.some(s=>hyp(s.x-x,s.z-z)<7))return false;}
   const C=ACTS.filter(a=>fits(a,cl.p));if(!C.length)return false;let tw=0;for(const a of C)tw+=a.w;let u=Math.random()*tw,a=C[0];for(const c of C){u-=c.w;if(u<=0){a=c;break;}}
   const n=bench?Math.min(a.n[1],a.front?1:3):a.n[0]+Math.floor(Math.random()*(a.n[1]-a.n[0]+1));const L=layout(a,n,x,z,cl.yaw+(a.fw?PI:0),bench);/* (fw: facing the wall, a window cleaner) */
-  for(const p of L){if(!p.seat&&!open(p.x,p.z))return false;for(const b of SHOWN)if(hyp(b.px-p.x,b.pz-p.z)<0.55)return false;}
+  for(const p of L){if(!p.seat&&(!open(p.x,p.z)||!dryAt(p.x,p.z)))return false;for(const b of SHOWN)if(hyp(b.px-p.x,b.pz-p.z)<0.55)return false;}
   const way=direct?null:wayOff(x,z,false);if(!direct&&(!way||way[2]))return false;/* (nowhere to come from unseen: not here, not now) */
-  const s={a,x,z,yaw:cl.yaw,y:heightAt(x,z),t:0,dur:a.dur?R(a.dur[0],a.dur[1]):R(70,260),mem:[],bench,st:'on'};if(bench)bench.used=s;
+  const s={a,x,z,yaw:cl.yaw,pl:cl.p,y:heightAt(x,z),t:0,dur:a.dur?R(a.dur[0],a.dur[1]):R(70,260),mem:[],bench,st:'on'};if(bench)bench.used=s;
   L.forEach((p,i)=>{const ro=a.r[Math.min(i,a.r.length-1)],b=mkBody(a,ro);const m={b,ro,i,p,own:1,y:p.seat?p.seat[1]:heightAt(p.x,p.z),cs:Array.isArray(ro.c)?ro.c:[ro.c],ci:Math.floor(Math.random()*9),cT:R(5,14),st:'on',x:p.x,z:p.z,yaw:p.yaw,wait:i*R(0.4,0.9)};
     b.act=i>0&&a.aud?a.aud:a.L;m.b.t=Math.random()*5;
     if(!direct){m.st='in';m.x=way[0]+(Math.random()-0.5)*1.2;m.z=way[1]+(Math.random()-0.5)*1.2;m.yaw=Math.atan2(p.x-m.x,p.z-m.z);}
@@ -337,17 +365,17 @@ function showB(b,x,y,z,yaw,pitch=0,roll=0){const cd=hyp(x-camera.position.x,y-ca
 function walkTo(m,tx,tz,dt,sp=1.15){const dx=tx-m.x,dz=tz-m.z,d=hyp(dx,dz);if(d<0.12)return true;const ta=Math.atan2(dx,dz);m.yaw+=angDiff(m.yaw,ta)*Math.min(1,dt*5);const k=Math.max(0,Math.cos(angDiff(m.yaw,ta))),st=Math.min(d,sp*k*dt);
   const nx=m.x+Math.sin(m.yaw)*st,nz=m.z+Math.cos(m.yaw)*st;if(!npcBody(nx,nz)){m.x=nx;m.z=nz;}else m.stuck=(m.stuck||0)+dt;m.mv=st/Math.max(dt,1e-3);return false;}
 const turnTo=(m,yaw,dt)=>{m.yaw+=angDiff(m.yaw,yaw)*Math.min(1,dt*4);return Math.abs(angDiff(m.yaw,yaw))<0.08;};
-function seatPos(m,clip){const b=m.b,p=m.p;if(m.ro.b==='sit'&&p.seat){const o=seatAt(b,'sit',p.seat[0],p.seat[1],p.seat[2],p.yaw,[]);return o||[p.x,m.y,p.z];}if(m.ro.b==='grass'){const o=seatAt(b,'sitG',p.x,heightAt(p.x,p.z)+0.03,p.z,p.yaw,[]);return o||[p.x,m.y,p.z];}
-  if(p.ch){/* chess: a seat brought along (a folding stool, seen as sitting on air no more than a café chair) */const y=heightAt(p.x,p.z);return [p.x,y,p.z];}return [p.x,heightAt(p.x,p.z),p.z];}
+function seatPos(m,s){const b=m.b,p=m.p;if(m.ro.b==='sit'&&p.seat){const o=seatAt(b,'sit',p.seat[0],p.seat[1],p.seat[2],p.yaw,[]);return o||[p.x,m.y,p.z];}if(m.ro.b==='grass'){const o=seatAt(b,'sitG',p.x,heightAt(p.x,p.z)+0.03,p.z,p.yaw,[]);return o||[p.x,m.y,p.z];}
+  if(p.ch){/* chess: a seat brought along (a folding stool, seen as sitting on air no more than a café chair) */const y=heightAt(p.x,p.z);return [p.x,y,p.z];}return s&&s.pl?placeOn(p.x,p.z,s.yaw,s.pl,m.ro.b==='stand'?0.36:0.3,m.ro.b==='curb',s.mem.length===1):[p.x,heightAt(p.x,p.z),p.z];}
 function updMem(s,m,dt){const b=m.b,ro=m.ro,sb=SEATR[ro.b]||(m.p.ch?SEATR.sit:null);let clip=null,x=m.x,y,z=m.z,yaw=m.yaw,rate=1;
   if(!b.ready){b.hide();return;}if(m.own&&!b.fl){if(!flatLook(b,{noB:true,lay:ro.lay,waiter:ro.waiter,clips:[].concat(ro.c,ro.mc||'walk',sb?sb[0]:'idle',BASE_STAND[ro.b]||'idle',ro.carry?['walkKid','carryKid']:[])}))return;}
   if(m.st==='in'){if((m.wait-=dt)>0){b.hide();if(m.dog)m.dog.hide();return;}const sp=ro.kid?1.4:1.15;m.mv=0;
-    /* walking in to the spot (a seated one: to just in front of the seat, then sits down) */const so=sb;const ps=m.ps||(m.ps=seatPos(m));const fo=so?so[1]*b.s:0,tx=ps[0]+Math.sin(m.p.yaw)*fo,tz=ps[2]+Math.cos(m.p.yaw)*fo;
+    /* walking in to the spot (a seated one: to just in front of the seat, then sits down) */const so=sb;const ps=m.ps||(m.ps=seatPos(m,s));const fo=so?so[1]*b.s:0,tx=ps[0]+Math.sin(m.p.yaw)*fo,tz=ps[2]+Math.cos(m.p.yaw)*fo;
     if(walkTo(m,tx,tz,dt,sp)||m.stuck>4){m.x=tx;m.z=tz;m.st=so?'down':'turn';m.sT=0;}clip=ro.carry?'walkKid':ro.mc&&ro.mv!=='pace'&&ro.mv!=='creep'?ro.mc:'walk';rate=m.mv/stride(b);y=heightAt(m.x,m.z);}
-  if(m.st==='turn'){if(turnTo(m,m.p.yaw,dt)){m.st='on';}clip=ro.carry?'carryKid':BASE_STAND[ro.b]||'idle';x=m.x;z=m.z;y=heightAt(x,z);yaw=m.yaw;}
+  if(m.st==='turn'){if(turnTo(m,m.p.yaw,dt)){m.st='on';}clip=ro.carry?'carryKid':BASE_STAND[ro.b]||'idle';x=m.x;z=m.z;y=m.ps&&!SEATR[ro.b]?m.ps[1]:heightAt(x,z);yaw=m.yaw;}
   if(m.st==='down'){/* sitting down: the stand-up clip played backwards, the hips over the seat */if(!turnTo(m,m.p.yaw,dt)&&m.sT===0){clip='idle';y=heightAt(m.x,m.z);}
     else{const r=sb[0],K=PEOPLE.kits[b.kit],dur=K.clips[r]?K.clips[r].dur:1.1;if(m.sT===0){b.play(r,0,1,true);b.t=dur*0.999;}m.sT+=dt;clip=r;rate=-1;const ps=m.ps;x=ps[0];y=ps[1];z=ps[2];yaw=m.p.yaw;if(m.sT>=dur*0.98){m.st='on';m.cT=R(4,12);}}}
-  if(m.st==='on'){const ps=m.ps||(m.ps=seatPos(m));x=ps[0];y=ps[1];z=ps[2];yaw=m.p.yaw;m.x=x;m.z=z;m.yaw=yaw;
+  if(m.st==='on'){const ps=m.ps||(m.ps=seatPos(m,s));x=ps[0];y=ps[1];z=ps[2];yaw=m.p.yaw;m.x=x;m.z=z;m.yaw=yaw;
     if((m.cT-=dt)<=0){m.ci++;m.cT=R(5,14);}clip=m.cs[ro.sync?Math.floor(s.t/9)%m.cs.length:m.ci%m.cs.length];
     if(ro.mv){({x,z,yaw,clip,rate}=moveOn(s,m,dt,clip));y=heightAt(x,z);}
     if(ro.sync)b.t=s.t;}
@@ -444,7 +472,8 @@ people.push({update:tick});
 NL.force=(k,x,z,yaw=0,n)=>{const a=ACTS.find(q=>q.k===k);if(!a)return null;const keep=[CLK.h,S.weather];let bench=null;
   if(a.at==='bench'){const B=benches(x,z,0,140).sort((p,q)=>hyp(p.x-x,p.z-z)-hyp(q.x-x,q.z-z));bench=B[0]||null;}
   const nn=n||(bench?Math.min(a.n[1],a.front?1:3):a.n[1]);const yw=bench?bench.ry:yaw,L=layout(a,nn,bench?bench.x:x,bench?bench.z:z,yw+(a.fw&&!bench?PI:0),bench);
-  const s={a,x:bench?bench.x:x,z:bench?bench.z:z,yaw:yw,y:heightAt(x,z),t:0,dur:1e9,mem:[],bench,st:'on'};if(bench)bench.used=s;
+  for(const p of L)if(!p.seat&&!dryAt(p.x,p.z)){let ok=false;for(let r=0.25;r<=3&&!ok;r+=0.25)for(const [dx,dz] of DIRS){const qx=p.x+dx*r,qz=p.z+dz*r;if(dryAt(qx,qz)){p.x=qx;p.z=qz;ok=true;break;}}}/* (never in the water: the nearest dry ground) */
+  const s={a,x:bench?bench.x:x,z:bench?bench.z:z,yaw:yw,pl:bench?null:(classify(x,z)||{}).p,y:heightAt(x,z),t:0,dur:1e9,mem:[],bench,st:'on'};if(bench)bench.used=s;
   L.forEach((p,i)=>{const ro=a.r[Math.min(i,a.r.length-1)],b=mkBody(a,ro);const m={b,ro,i,p,own:1,y:p.seat?p.seat[1]:heightAt(p.x,p.z),cs:Array.isArray(ro.c)?ro.c:[ro.c],ci:0,cT:R(5,14),st:'on',x:p.x,z:p.z,yaw:p.yaw,wait:0};b.act=i>0&&a.aud?a.aud:a.L;
     if(ro.dog){m.dog=new Body(seeded(++PS*17+3),{kit:'shiba',scarf:false,s:1,look:{a:[0,0,0xc0743a],b:[0xf0e6d8,0,0]}});m.dx=m.x;m.dz=m.z;m.dyaw=m.yaw;m.dst='walk';m.dT=0;}
     if(ro.carry){m.kid=new Body(seeded(++PS*29+1),{kit:'casual',prop:null,scarf:false,s:0.56});m.kid.cap=0;m.kid.act='kid';}s.mem.push(m);});

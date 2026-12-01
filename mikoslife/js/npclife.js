@@ -249,13 +249,52 @@ const LINES={
   festival:{a:["This band is so good!","I lost my friends an hour ago. Having a great time.","Woo! Sorry, did I scare you?"]},
   rider:{a:["Next stop, the clock tower!","Best seat on the whole train.","Wave at the people! They always wave back."]},
 };
+/* THE CONCERT CROWD's own lines (2026-12-01, the owner: "please add more dialogue in the concert since there are many people in the crowd,
+   its easy to repeat"): each fan is one kind of fan for good (their seed), and says that kind's lines or the crowd's common ones; the whole
+   crowd remembers what was said (SAID), so the least lately heard comes next, and no one says their last line again */
+const FESTL={
+  fan:["This band is so good!","I know every word. Every single one.","They played this one in Toronto too. I was there.","Best night of my whole year.","I waited eight months for this.",
+    "My voice is gone. Worth it.","Third show this tour. Don't tell my boss.","When the drums come in, I swear I float.","I've had this song on repeat since March.",
+    "I cried at the first chord. I'm fine. I'm totally fine."],
+  pair:["Our first date was a show like this. Now look at us.","She dragged me here. Okay, she was right.","He bought the tickets as a surprise. I almost fainted.",
+    "We met in a crowd like this. He stepped on my foot.","Ten years together, and we still dance like idiots.","Hold my hand, I don't want to lose you in here."],
+  lost:["Have you seen a guy in a yellow hat? He has our tickets home.","I lost my friends an hour ago. Having a great time.","My friends said meet by the sound tent. Which one is the sound tent?",
+    "If you see someone named Jules, tell her I'm by the fence.","My phone's dead. I'm just going to live here now.","I came with five people. Now I'm with these five people. Same thing."],
+  merch:["Got the last shirt in my size. Look at it.","Forty dollars for a tote bag. I'd do it again.","The poster line was longer than the bathroom line.",
+    "I bought a hoodie. It's summer. No regrets.","Look, the wristband lights up. Mine's pink right now."],
+  tired:["My feet left two songs ago. The rest of me is staying.","I've been standing since four. My knees have opinions.","Just resting my eyes. I can still hear it.",
+    "One more song, then I sit. That's what I said an hour ago.","I'm too old for this. I'm also not leaving."],
+  critic:["The bass is a little loud. I love it anyway.","Did you see the lasers on that last chorus? Wow.","The lights are timed to the drums. Somebody worked hard on that.",
+    "That guitar solo went on forever. In a good way.","They changed the ending of this one. Bold.","The sound is better back here, trust me.","The big screen makes the drummer look ten feet tall."],
+  dog:["Is that a dog? At a concert? Best fan here.","Look, the puppy's dancing!","Somebody give this dog a wristband.","She's got better taste in music than my brother.",
+    "Careful, little one, big feet everywhere.","Even the dog came. This band has range.","Hi, sweetie! You like the drums too?"],
+  foodie:["The poutine truck is the real headliner.","I came for the band. I stayed for the grilled cheese.","Saving my spot. Also saving my fries.",
+    "Hold on, I've got sauce on my shirt. Again.","The lemonade line moves faster during the slow songs. Pro tip."],
+  first:["My first concert ever. Is it always this loud?","My mom said be home by eleven. It's ten fifty.","I didn't know a crowd could sing this loud.",
+    "Everybody's so nice here. A stranger gave me earplugs.","I'm going to remember this forever."],
+  old:["I saw them in a bar for fifty people. Now look.","My daughter got me the ticket. Cool dad points.","Back in my day we held up lighters. Now it's phones.",
+    "Still the same band. A bit more grey. Same here."],
+  all:["Woo! Sorry, did I scare you?","Isn't this the best?","What song is this? Oh, I love this one.","The confetti is still in my hair from the last show.",
+    "Stay close, it's crowded.","I came for one song. It's been two hours.","Did you see that? Amazing.","Can you see the stage? I can see a lot of heads.",
+    "Somebody's elbow has been in my ribs all night. Love them.","Wait for it. Wait for it. There!","The night air is perfect for this.",
+    "Excuse me, coming through. Just kidding, I'm not going anywhere.","I'm saving this moment. In my head. My phone's full.","They should play all night.",
+    "Everyone's singing. Even the security guys.","My ears are ringing in the best way.","Look at the wristbands, the whole crowd is one colour!",
+    "The encore is my favourite part, and it hasn't even happened yet.","I can feel the bass in my teeth.","Who brought the giant inflatable banana? Legend.",
+    "We're all strangers and we all know the words.","Somebody start a wave. No? Okay.","The singer pointed at me. At me! Or near me."]};
+const FESTK=Object.keys(FESTL).filter(k=>k!=='all');
+/* bumped into (the crowd and the town alike): first the bump, then whatever they'd say */
+const BUMPL=["Oh! Hello there, little one.","Whoa, sorry, didn't see you down there!","Oops! You okay?","Careful, small stuff!","Oh, hi! You almost got me.",
+  "Excuse you! Kidding. Hi.","Easy there, speedy.","Woah, a dog! Where did you come from?","Sorry, sorry, my fault.","You bumped me! I forgive you."];
 /* a body's act: the situation's key, else what their clip says they're doing */
 function actOf(b){if(b.act)return b.act;const c=b.c||'';if(b.inst)return b.inst==='juggle'?'juggler':b.inst==='paint'?'painter':'busker';if(b.set==='fest')return 'festival';
   if(b.evk){if(/pjc|terr|cafe|bistro/.test(b.evk)&&POST[c]==='seat')return 'diner';if(/^(clap|up|pump|dance)$/.test(c))return 'crowd';}
   if(/^walk/.test(c))return 'walker';const p=POST[c];return p==='seat'?'bench':p==='grass'?'picnic':p==='curb'?'curb':'chat';}
 const hourKey=()=>{const h=CLK.h;return h>=5&&h<11?'m':h<17&&h>=11?'d':h>=17&&h<22?'e':'n';};
 const SAID=new Map();let SN=0;
-function lineFor(b){const k=actOf(b),L=LINES[k];if(!L||k==='walker'||Math.random()<0.22)return lineAt(b.px,b.pz);
+const leastSaid=(pool,b)=>{let best=null,bt=1e9;for(const t of pool){if(t===b._said&&pool.length>1)continue;const w=SAID.get(t)??-99;if(w<bt){bt=w;best=[t];}else if(w===bt)best.push(t);}const t=pick(best);SAID.set(t,++SN);b._said=t;return t;};
+function festLine(b,bump){if(b._fk===undefined)b._fk=FESTK[hsh((b.sid||++SID)*31+7)%FESTK.length];
+  const pool=bump?BUMPL.concat(FESTL[b._fk]):dog.speed<0.3&&Math.random()<0.15?FESTL.dog:FESTL[b._fk].concat(FESTL.all);return leastSaid(pool,b);}/* (a fan never repeats their own last line; the crowd's least lately heard comes next) */
+function lineFor(b,bump){const k=actOf(b);if(k==='festival')return festLine(b,bump);if(k==='crowd')return leastSaid(bump?BUMPL:LINES.crowd.a.concat(FESTL.all,FESTL.critic),b);/* (any show's audience: the concert's common lines too) */if(bump&&Math.random()<0.6)return leastSaid(BUMPL,b);const L=LINES[k];if(!L||k==='walker'||Math.random()<0.22)return lineAt(b.px,b.pz);
   const pool=[...(L[hourKey()]||[]),...(L[hourKey()]||[]),...(L.a||[])];if(!pool.length)return lineAt(b.px,b.pz);
   let best=null,bt=1e9;for(const t of pool){const w=SAID.get(t)??-99;if(w<bt){bt=w;best=[t];}else if(w===bt)best.push(t);}const t=pick(best);SAID.set(t,++SN);return t;}
 /* the gesture instead of a line: by what they're doing */
@@ -383,7 +422,7 @@ function updMem(s,m,dt){const b=m.b,ro=m.ro,sb=SEATR[ro.b]||(m.p.ch?SEATR.sit:nu
       if(m.sT>=dur*0.97){const fo=sb[1]*b.s;m.x=ps[0]+Math.sin(yaw)*fo;m.z=ps[2]+Math.cos(yaw)*fo;m.yaw=yaw;m.st='out';}}}
   if(m.st==='out'){if(!m.ex){const w=wayOff(m.x,m.z,true);m.ex=w?[w[0],w[1]]:[m.x+Math.sin(m.yaw+PI)*20,m.z+Math.cos(m.yaw+PI)*20];m.leg=0;}
     const done=walkTo(m,m.ex[0],m.ex[1],dt,ro.kid?1.4:1.2)||(m.stuck||0)>3;x=m.x;z=m.z;y=heightAt(x,z);yaw=m.yaw;clip=ro.carry?'walkKid':ro.mc&&ro.mv!=='pace'&&ro.mv!=='creep'?ro.mc:'walk';rate=m.mv/stride(b);
-    if(done){const seen=inView(x,y,z)&&hyp(x-camera.position.x,z-camera.position.z)<55;if(!seen||m.leg>3){m.st='gone';b.hide();if(m.dog)m.dog.hide();if(m.kid)m.kid.hide();return;}
+    if(done){const seen=inView(x,y,z);if(!seen||m.leg>40){/* (2026-12-01, the owner: "fix the bug where the people just disappear": they were let go in plain sight after four legs, or once 55 m off; now only out of view (or past 95 m), and on and on until then) */m.st='gone';b.hide();if(m.dog)m.dog.hide();if(m.kid)m.kid.hide();return;}
       m.leg++;m.stuck=0;const t=m.yaw+(Math.random()-0.5)*0.8;let ok=false;for(let k=0;k<6&&!ok;k++){const a=t+(k?(Math.random()-0.5)*2:0),ex=m.x+Math.sin(a)*12,ez=m.z+Math.cos(a)*12;if(open(ex,ez)&&pathOk(m.x,m.z,ex,ez)){m.ex=[ex,ez];ok=true;}}if(!ok)m.ex=[m.x+Math.sin(t)*12,m.z+Math.cos(t)*12];}}/* (still in sight: on a little further) */
   if(m.st==='gone')return;
   if(y===undefined)y=heightAt(x,z);
@@ -435,7 +474,15 @@ function tickHand(dt){for(let i=HAND.length-1;i>=0;i--){const h=HAND[i],m=h.m;up
 
 // ---------------------------------------------------------------- talking: X by anyone (and the bump)
 const pr=document.createElement('div');pr.className='mk-prompt';pr.style.opacity=0;pr.innerHTML='<b>X</b> talk';document.body.appendChild(pr);
-let cand=null,scanT=0,coolT=0;const PMAP=new WeakMap();let pmT=0;
+let cand=null,scanT=0,coolT=0;
+/* the concert's fans who are talking or were bumped (festival.js poses them, not Body.play, so LIFE.fn never runs for them): turned to Miko
+   while they speak (b.yo: the 2D figure faces her), then back to the stage; their reaction clip (b.rc); the shove's step easing back (b.ox, b.oz) */
+const FT=new Set();
+function tickFans(dt){for(const b of FT){if(b.rT>0){b.rT-=dt;if(b.px!==undefined){const ta=angDiff(b.yaw-(b.yo||0),Math.atan2(dog.pos.x-b.px,dog.pos.z-b.pz));b.yo=(b.yo||0)+(clamp(ta,-2.8,2.8)-(b.yo||0))*Math.min(1,dt*4);}
+    const r=REACT.stand[b.rk];b.rc=r&&flatHas(b,r)?r:null;}
+  else{b.rc=null;b.yo=(b.yo||0)*Math.max(0,1-dt*2.2);if(Math.abs(b.yo)<0.01)b.yo=0;}
+  if(b.ox||b.oz){const k=Math.max(0,1-dt*0.7);b.ox*=k;b.oz*=k;if(Math.abs(b.ox)+Math.abs(b.oz)<0.004)b.ox=b.oz=0;}
+  if(b.rT<=0&&!b.yo&&!b.ox&&!b.oz)FT.delete(b);}}const PMAP=new WeakMap();let pmT=0;
 function personOf(b){return PMAP.get(b)||null;}
 function scanTalk(dt){coolT-=dt;scanT-=dt;if(scanT>0)return;scanT=0.1;cand=null;
   const ok=document.body.classList.contains('playing')&&!S.indoor&&!S.fly&&!dog.ride&&!S.camOut&&!S.menuOpen&&!S.cine;if(!ok)return;
@@ -444,14 +491,16 @@ function scanTalk(dt){coolT-=dt;scanT-=dt;if(scanT>0)return;scanT=0.1;cand=null;
   for(const b of SHOWN){if(!b.h||!b.h.kit.human||b.px===undefined)continue;const dx=b.px-dog.pos.x,dz=b.pz-dog.pos.z;if(Math.abs(dx)>2.6||Math.abs(dz)>2.6)continue;const d=hyp(dx,dz);if(d>2.4||Math.abs(b.py-dog.pos.y)>1.6)continue;
     const f=(dx*fx+dz*fz)/Math.max(d,1e-3),sc=d-f*0.8;if(f<-0.3&&d>1.1)continue;if(sc<bs){bs=sc;cand=b;}
     /* a bump: a little startle, then a smile or a word (the walkers have theirs in actors.js) */
-    if(d<0.7&&dog.speed>0.8&&!(b._bT>T)&&!personOf(b)){b._bT=T+6;b.rk=pick(['laugh','wave','shrug']);b.rT=1.8;if(Math.random()<0.3)say(b,lineFor(b));}}}
+    if(d<0.75&&(dog.speed>0.35||dog.mv)&&!(b._bT>T)&&!personOf(b)){b._bT=T+5;b.rk=pick(['laugh','wave','shrug']);b.rT=2.4;
+      if(b.set==='fest'){b.ox=(b.ox||0)+dx/Math.max(d,0.1)*0.16;b.oz=(b.oz||0)+dz/Math.max(d,0.1)*0.16;FT.add(b);}/* (a fan gives a little: a step aside, back in a moment) */
+      if(Math.random()<0.8){say(b,lineFor(b,true));b.rT=4;}}}}/* (2026-12-01, the owner: "make people bump into you and talk to you again": most say something) */
 const _tp=b=>{if(!b._tp)b._tp={pos:new V3(),h:b.s||1,lookT:0,body:b};b._tp.pos.set(b.px,b.py,b.pz);return b._tp;};
 function say(b,txt){const P=personOf(b);talk.length=0;if(P){sayP(P,txt);}else sayP(_tp(b),txt);NL.said++;}
 function respond(b){coolT=0.6;const P=personOf(b),busy=b.inst&&b.inst!=='juggle';dog.happyT=Math.max(dog.happyT||0,1.2);
   const g=gestureFor(b),nv=b.phones||Math.random()<(ACTS.find(a=>a.L===b.act)||{nv:0.35}).nv;
   if(P&&!P.opts.idle){P.lookT=Math.max(P.lookT||0,3.5);}
   if(nv&&g!==undefined){if(g){b.rk=g;b.rT=g==='pat'?2.4:1.9;if(g==='pat')dog.happyT=2.2;}else{b.rk=null;}/* (headphones, asleep: nothing) */if(busy)b.rT=0;return;}
-  say(b,lineFor(b));if(!busy){b.rk='talk';b.rT=2.2;}}
+  say(b,lineFor(b));if(!busy){b.rk='talk';b.rT=b.set==='fest'?4:2.2;}if(b.set==='fest')FT.add(b);}
 addEventListener('keydown',e=>{if(e.code!=='KeyX'||e.repeat||!cand||coolT>0||S.menuOpen||S.indoor||!document.body.classList.contains('playing'))return;
   if(window.__hudPrompt&&window.__hudPrompt!==pr)return;/* (another X is on offer: a ride, a painting) */
   respond(cand);e.preventDefault();e.stopImmediatePropagation();},true);
@@ -465,7 +514,7 @@ function tick(dt,t){const t0=performance.now();T+=dt;if(!FLAT)return;
   _pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_fr.setFromProjectionMatrix(_pm);
   if((gT-=dt)<=0){gT=0.5;groups();}
   if(ready()){tickSits(dt);tickHand(dt);}
-  scanTalk(dt);tickPrompt();tickTalk();
+  scanTalk(dt);tickFans(dt);tickPrompt();tickTalk();
   NL.sits=SITS.length;NL.bodies=SITS.reduce((a,s)=>a+s.mem.length,0);NL.ms=NL.ms*0.95+(performance.now()-t0)*0.05;NL.n++;}
 people.push({update:tick});
 /* (tests: one act, placed now at x, z facing yaw; bench: on the nearest bench) */

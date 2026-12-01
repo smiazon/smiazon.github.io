@@ -255,7 +255,7 @@ export const STYLES=[
   {name:'SOURCE · og',mode:202,pal:9,mix:0.6,fig:0.75,og:1},
   /* the new pairs (2026-11-28), after the found ones the owner kept: the case shows them in glasses.js ORDER, not in this list's */
   {name:'TOTAL ECLIPSE · noon gone dark, a sky you can see',mode:30,pal:0,mix:0,fig:0,vibe:'eclipse',pix:3,pss:2},/* (round 5: in pixels too) *//* (round 3: Space went; the eclipse hangs low where you look, the stars turn, nebulas, a galaxy band, shooting stars: main.js sky 14) */
-  {name:'CUT-OUTS · painted paper cut sharp',mode:112,pal:0,mix:0,fig:0,vibe:'paper',tod:'cut',mask:1},/* (round 4: mask, the people and Miko outlined) *//* (round 3: its own pair; Pixel is the pair after Human vision) */
+  {name:'CHARCOAL · drawn on toned paper',mode:108,pal:0,mix:0,fig:0,vibe:'moon'},/* (2026-12-01, the owner: Cut-outs out of the case (it stays in the Lab), Charcoal from the Lab in its place, same index so saves carry over) *//* (round 4: mask, the people and Miko outlined) *//* (round 3: its own pair; Pixel is the pair after Human vision) */
   {name:'LIGNE CLAIRE · the clean line, by day and by night',mode:140,pal:0,mix:0,fig:0,vibe:'clean',tod:'lw'},/* (2026-11-30: one pair, stitched by the clock in labMat2, mode 140; round 4: Woodblock went, the night is the clean line's own) */
   {name:'MINUIT · a vintage print in a colour gradient, shadowy figures',mode:36,pal:0,mix:0,fig:0,vibe:'minuit',mask:1,tod:'minuit'},/* (2026-11-30, was MINUIT SEPIA: a soft halftone in a running gradient; by night black figures rimmed white by the lamps, by day white ones darkened at the sides) */
   {name:'HUMAN VISION · the town as people see it',mode:38,pal:0,mix:0,fig:0},
@@ -1036,7 +1036,7 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
          out the one for the night": the woodblock went.) By night the clean line's own night, as Hergé drew it: deep flat blues and violets in three
          steps, the lamps' pools and the lit windows flat amber and cream shapes, one thin even line round the forms (navy, not black, fading far off),
          a flat sky graded once, simple stars and the moon. Through the dusk the two cross */
-      float dw=lk.x;vec3 LC=vec3(0.0),WB=vec3(0.0);float e0=sky||(dw>0.99&&d0>18.0)?0.0:lcEdge(vUv),eg=dw>0.99?0.0:e0*(1.0-smoothstep(40.0,240.0,d0)),egd=e0*(1.0-smoothstep(14.0,18.0,d0));/* (2026-12-01, the owner: by day the black line again, only on what's close in front of Miko, ~10-12 m past her: ~14-18 m from the camera) */
+      float dw=lk.x;vec3 LC=vec3(0.0),WB=vec3(0.0);float e0=sky||(dw>0.99&&d0>36.0)?0.0:lcEdge(vUv),eg=dw>0.99?0.0:e0*(1.0-smoothstep(40.0,240.0,d0)),egd=e0*(1.0-smoothstep(28.0,36.0,d0));/* (2026-12-01, the owner: by day the black line again, only on what's close in front of Miko; then x2 further: ~28-36 m from the camera) */
       if(dw>0.01){vec3 a=soft(vUv,1.5,1.9);float l=lum(a);vec3 ch=max(mix(vec3(1.0),a/max(l,0.03),1.2),vec3(0.0));float ql=0.14+0.16*smoothstep(0.045,0.095,l)+0.26*smoothstep(0.2,0.3,l)+0.3*smoothstep(0.48,0.62,l);vec3 pc=clamp(ch*ql,0.0,1.0);/* (round 3: the three steps of flat colour meet softly: soft shading, no hard band) */
         if(sky){float h=max(vd.y,0.0);pc=mix(mix(vec3(0.72,0.86,0.96),vec3(1.0,0.76,0.5),lk.y),mix(vec3(0.3,0.55,0.86),vec3(0.5,0.55,0.82),lk.y),smoothstep(0.0,0.45,h));/* (round 3: the golden hour's flat sky, gold at the rim) */vec2 cp=vec2(atan(vd.x,-vd.z)*2.2+uTime*0.004,h*7.0);float cl=fbm(cp)*0.75+fbm(cp*2.3+4.0)*0.25-h*0.5;
           float cw=smoothstep(0.5,0.52,cl),ci=smoothstep(0.47,0.5,cl)*(1.0-cw);pc=mix(pc,vec3(0.99,0.99,0.97),cw);pc=mix(pc,vec3(0.8,0.87,0.95),ci*0.55*smoothstep(0.02,0.08,h));/* (round 3: no ink round the clouds by day, a soft blue-grey underside) */pc=mix(pc,vec3(1.0,0.97,0.86),step(0.8,lum(cs))*0.8);}/* (flat clouds, inked; the sun left as paper) */
@@ -1343,30 +1343,58 @@ function compVar(base){const md=compMat.uniforms.mode.value;if(S.noCompVar||!ren
    duotones, the Lab, dog vision, the seasons. Whatever stands in front of the set (Miko, a plant) still hides it: each pixel is checked
    against the scene's own depth. A pixel look (STYLE_PIX) is drawn small into pxRT and enlarged square on the GPU, so the set over it is sharp */
 export const NOFILT=new Set();const NF_LAYER=4;
-const nfRT=new THREE.WebGLRenderTarget(4,4,{...rtOpt,depthBuffer:true});nfRT.depthTexture=new THREE.DepthTexture(4,4);nfRT.depthTexture.type=THREE.UnsignedIntType;
+const nfRT=new THREE.WebGLRenderTarget(4,4,{...rtOpt,depthBuffer:true});
+/* PAINTINGS NEVER FILTERED (2026-12-01, the owner: "with any glasses / filter on i wanna see the paintings regular without a filter. while
+   wandering around"): a painting's canvas (the art alley's, the flat's, a mural) gets a twin in NOFILT, its own image unlit (MeshBasic, the
+   mesh's own geometry and matrix), drawn with the TV in the clear pass, near enough (nfR) and in view. k its brightness, dn how much the night
+   dims it (0 indoors). The frames stay the look's */
+const NFT=new Map();
+export function noFilt(me,k=1,dn=0.4,R=60){const m=me&&me.material,map=m&&m.map;if(!map)return null;const key=map.uuid+'|'+k+'|'+dn+'|'+(m.polygonOffset?1:0)+'|'+m.side;let bm=NFT.get(key);
+  if(!bm){bm=new THREE.MeshBasicMaterial({map,toneMapped:false,fog:false,side:m.side,polygonOffset:!!m.polygonOffset,polygonOffsetFactor:m.polygonOffsetFactor||0,polygonOffsetUnits:m.polygonOffsetUnits||0});bm.userData.k=k;bm.userData.dn=dn;NFT.set(key,bm);}
+  const tw=new THREE.Mesh(me.geometry,bm);tw.matrixAutoUpdate=false;tw.matrixWorldAutoUpdate=false;tw.matrixWorld=me.matrixWorld;tw.frustumCulled=false;tw.userData.src=me;tw.userData.nfR=R;NOFILT.add(tw);return tw;}
+const NFS=new THREE.Scene();NFS.matrixWorldAutoUpdate=false;NFS.autoUpdate=false;const NF_LIVE=[];
+/* (the clear pass draws only these, from a scene of its own: the whole town was walked for the TV, and its light state, with no light on layer 4,
+   bumped every lit material's program key each frame in the flat) */
+const nfMaskM=new THREE.MeshBasicMaterial({color:0x0000ff,fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+const NFM=new THREE.Scene();NFM.matrixWorldAutoUpdate=false;NFM.autoUpdate=false;NFM.overrideMaterial=nfMaskM;
 const pxRT=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,generateMipmaps:false});
 const pxMat=new THREE.ShaderMaterial({uniforms:{t:{value:pxRT.texture}},vertexShader:VQ,depthTest:false,depthWrite:false,fragmentShader:`uniform sampler2D t;varying vec2 vUv;void main(){gl_FragColor=vec4(texture2D(t,vUv).rgb,1.0);}`});
-const nfMat=new THREE.ShaderMaterial({uniforms:{tV:{value:nfRT.texture},tVD:{value:nfRT.depthTexture},tD:{value:null},tB:{value:null},bloom:compMat.uniforms.bloom,flash:compMat.uniforms.flash,fade:compMat.uniforms.fade,grain:compMat.uniforms.grain,uTime,cnear:compMat.uniforms.cnear,cfar:compMat.uniforms.cfar},
+/* (2026-12-01, the owner: "fix the tv screen, its not perfectly on the tv and looks like its floating and moving") the clear picture sat where the
+   camera alone put it, while the look under it is drawn otherwise: the dog's lens (no glasses, mode 35) draws the picture in toward the middle, so
+   the set's bezel sat inward of its screen, more so the further from the middle, and slid as the view turned; and a pixel look's bezel steps on
+   its own grid. Now the clear picture is read through the same lens, and only where the look's own pixel, read the same way, is the screen: the
+   NOFILT meshes drawn blue into the figure mask (NFM), depth-tested like the signs. A screen pixel the look gives the set but the sharp picture
+   just misses (its edge) takes the nearest of the sharp picture's own */
+const nfMat=new THREE.ShaderMaterial({uniforms:{tV:{value:nfRT.texture},tD:{value:null},tM:{value:null},tMD:{value:null},lens:{value:0},pg:{value:new THREE.Vector2(1,1)},sp:{value:new THREE.Vector2(1,1)},bloom:compMat.uniforms.bloom,flash:compMat.uniforms.flash,fade:compMat.uniforms.fade,grain:compMat.uniforms.grain,uTime},
   vertexShader:VQ,depthTest:false,depthWrite:false,transparent:true,
-  fragmentShader:`uniform sampler2D tV,tVD,tD,tB;uniform float bloom,flash,fade,grain,uTime,cnear,cfar;varying vec2 vUv;
-  float lz(float d){return cnear*cfar/(cfar-d*(cfar-cnear));}
+  fragmentShader:`uniform sampler2D tV,tD,tM,tMD;uniform float lens,bloom,flash,fade,grain,uTime;uniform vec2 pg,sp;varying vec2 vUv;
   vec3 grade(vec3 c){float l=dot(c,vec3(0.299,0.587,0.114));
     c=mix(c,c*vec3(0.86,0.96,1.1),(1.0-l)*0.45); c=mix(c,c*vec3(1.16,1.0,0.76),smoothstep(0.35,1.0,l)*0.6); c+=vec3(0.010,0.012,0.016);
     c=mix(vec3(l),c,mix(0.62,1.05,smoothstep(0.3,0.9,l))); c=clamp((c-0.035)*1.1,0.0,1.0); return pow(c,vec3(1.08));}
-  void main(){vec4 v=texture2D(tV,vUv);if(v.a<0.004)discard;float zv=lz(texture2D(tVD,vUv).r),zs=lz(texture2D(tD,vUv).r);if(zs<zv-0.06-zv*0.02)discard;/* (something in front of the set) */
+  vec2 lensU(vec2 u){if(lens<0.5)return u;vec2 dq=u-0.5,da=dq*vec2(sp.y/sp.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*sp.y/sp.x,0.5),vec2(0.5*sp.y/sp.x,0.5)),1e-4);return 0.5+dq*(0.9+0.1*r2);}/* (compMat mode 35's own) */
+  void main(){vec2 uc=(floor(vUv*pg)+0.5)/pg,mu=lensU(uc);if(lens>0.5)mu=(floor(mu/(2.0*sp))+0.5)*2.0*sp;/* (the look's pixel, read as the look reads it) */
+    vec4 m=texture2D(tM,mu);if(m.b<0.5||m.r>0.5||m.g>0.5||texture2D(tMD,mu).r>texture2D(tD,mu).r+0.00002)discard;/* (not the set there, or something in front of it) */
+    vec2 vu=lensU(vUv);vec4 v=texture2D(tV,vu);
+    if(v.a<0.004){vec2 o=max(1.0/pg,sp);for(int i=0;i<8;i++){float a=float(i)*0.785,r=i<4?1.0:2.0;vec4 q=texture2D(tV,vu+vec2(cos(a),sin(a))*o*r);if(q.a>v.a)v=q;}if(v.a<0.004)discard;}
     vec3 c=1.0-exp(-v.rgb*1.5);vec2 q=vUv-0.5;vec3 col=grade(c)*(1.0-dot(q,q)*0.9);/* (Human vision's own sums, compMat mode 38, less its bloom: that is read from the
       filtered picture, at the look's own size, so it would differ from pair to pair) */
     col+=flash;col*=1.0-fade;
     if(grain>0.0){vec2 gc=floor(gl_FragCoord.xy*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;float lu=dot(col,vec3(0.299,0.587,0.114));col+=gn*grain*(0.07+0.1*(1.0-lu));}
     gl_FragColor=vec4(col,min(v.a,1.0));}`});
-const _nfB=new THREE.Box3(),_nfV=new THREE.Vector3(),_nfF=new THREE.Frustum(),_nfM=new THREE.Matrix4();
-function nfLive(){if(!NOFILT.size||!S.indoor)return false;_nfF.setFromProjectionMatrix(_nfM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-  for(const m of NOFILT){let o=m,on=true;for(;o;o=o.parent)if(!o.visible){on=false;break;}if(!on)continue;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();_nfB.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);if(VIBE.curve||_nfF.intersectsBox(_nfB))return true;}return false;}
-function nfPass(){const cc=renderer.getClearColor(_nfC),ca=renderer.getClearAlpha(),fg=scene.fog,bg=scene.background,ov=scene.overrideMaterial;
-  for(const m of NOFILT)m.layers.enable(NF_LAYER);renderer.setClearColor(0x000000,0);scene.fog=null;scene.background=null;scene.overrideMaterial=null;camera.layers.set(NF_LAYER);
-  scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(nfRT);renderer.clear();renderer.render(scene,camera);scene.matrixWorldAutoUpdate=true;
-  camera.layers.set(0);scene.fog=fg;scene.background=bg;scene.overrideMaterial=ov;renderer.setClearColor(cc,ca);
-  nfMat.uniforms.tD.value=sceneRT.depthTexture;nfMat.uniforms.tB.value=blA.texture;postQuad.material=nfMat;renderer.setRenderTarget(null);const ac=renderer.autoClear;renderer.autoClear=false;renderer.render(postScene,postCam);renderer.autoClear=ac;}/* (over the picture: no clear) */
+const _nfB=new THREE.Box3(),_nfV=new THREE.Vector3(),_nfF=new THREE.Frustum(),_nfM=new THREE.Matrix4(),_nfS=new THREE.Sphere();
+/* which NOFILT meshes are to be drawn this frame (NF_LIVE): shown (their own and every parent), in view; the TV only in the flat; a twin near enough */
+function nfLive(){NF_LIVE.length=0;if(!NOFILT.size)return false;_nfF.setFromProjectionMatrix(_nfM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));const cp=camera.position;
+  for(const m of NOFILT){const src=m.userData.src;if(src?S.noNfArt:!S.indoor)continue;if(src){const e=m.matrixWorld.elements,dx=e[12]-cp.x,dz=e[14]-cp.z,R=m.userData.nfR+30;if(dx*dx+dz*dz>R*R)continue;}/* (far off: no walk up its parents) *//* (S.noNfArt: the paintings through the look again) */let o=src||m,on=true,top=o;for(;o;o=o.parent){if(!o.visible){on=false;break;}top=o;}if(!on||(src&&top!==scene))continue;
+    if(src){if(m.geometry!==src.geometry)m.geometry=src.geometry;const g=m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();_nfS.copy(g.boundingSphere).applyMatrix4(m.matrixWorld);
+      if(_nfS.center.distanceTo(cp)>m.userData.nfR+_nfS.radius)continue;if(!VIBE.curve&&!_nfF.intersectsSphere(_nfS))continue;NF_LIVE.push(m);continue;}
+    if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();_nfB.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);if(VIBE.curve||_nfF.intersectsBox(_nfB))NF_LIVE.push(m);}
+  return NF_LIVE.length>0;}
+function nfPass(){const cc=renderer.getClearColor(_nfC),ca=renderer.getClearAlpha();const dk=S.dayK??1;
+  for(const bm of NFT.values()){const u=bm.userData;bm.color.setScalar(u.k*(1-u.dn*(1-dk)));}/* (a painting outdoors dims a little with the night, as under the lamps) */
+  renderer.setClearColor(0x000000,0);NFS.children=NF_LIVE;renderer.setRenderTarget(nfRT);renderer.clear();renderer.render(NFS,camera);NFS.children=[];renderer.setClearColor(cc,ca);
+  const u=nfMat.uniforms,md=compMat.uniforms.mode.value,px=view.oW!==view.pW;u.tD.value=sceneRT.depthTexture;u.tM.value=maskRT.texture;u.tMD.value=maskRT.depthTexture;u.lens.value=md>34.5&&md<35.5?1:0;
+  u.pg.value.set(px?view.pW:view.oW,px?view.pH:view.oH);u.sp.value.set(1/sceneRT.width,1/sceneRT.height);
+  postQuad.material=nfMat;renderer.setRenderTarget(null);const ac=renderer.autoClear;renderer.autoClear=false;renderer.render(postScene,postCam);renderer.autoClear=ac;}/* (over the picture: no clear) */
 const _nfC=new THREE.Color();
 export const view={W:4,H:4,oW:4,oH:4,pW:4,pH:4};
 /* the picture: the screen itself is drawn at its own pixels (up to 2 a CSS pixel), sharp, and the town under it at RES.scale of that, set on the
@@ -1564,11 +1592,12 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   {const u=compMat.uniforms;u.tanH.value=Math.tan(camera.fov*Math.PI/360);u.camRot.value.setFromMatrix4(camera.matrixWorld);u.camPos.value.copy(camera.position);
     u.sunW.value.copy(moonL.position).normalize();_sunP.copy(camera.position).addScaledVector(u.sunW.value,1000).project(camera);u.sunUV.value.set(_sunP.x*0.5+0.5,_sunP.y*0.5+0.5);camera.getWorldDirection(_sunF);u.sunOn.value=_sunF.dot(u.sunW.value)>0.05&&Math.abs(_sunP.x)<1.6&&Math.abs(_sunP.y)<1.6?1:0;
     {const fd=_sunF.dot(u.sunW.value);u.gold.value.y=u.sunUV.value.x;u.gold.value.z=Math.min(u.sunUV.value.y,1.4);u.gold.value.w=fd>0?Math.min(1,fd*1.6):0;if(fd<=0)u.gold.value.y=u.gold.value.z=-9;}}/* (the golden hour's haze: from the sun's side, only when the view faces it) */
-  const nF=compMat.uniforms.figA.value>0.01||VIBE.mask,nS=!S.noSignKeep;compMat.uniforms.sgK.value=nS?SIGNMASK.k:0;
-  if(nF||nS){const ms=!nF?null:S.noMaskScene?scene:maskScene();if(ms===scene){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();}
+  const nF=compMat.uniforms.figA.value>0.01||VIBE.mask,nS=!S.noSignKeep,nC=nfLive();compMat.uniforms.sgK.value=nS?SIGNMASK.k:0;/* (nC: a TV or a painting in view, drawn clear: nfPass) */
+  if(nF||nS||nC){const ms=!nF?null:S.noMaskScene?scene:maskScene();if(ms===scene){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();}
   const cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha(),fg=scene.fog,bg=scene.background;renderer.setClearColor(0x000000,1);scene.overrideMaterial=maskMat;scene.fog=null;scene.background=null;camera.layers.set(1);
   scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(maskRT);renderer.clear();if(ms===scene)renderer.render(scene,camera);else if(ms){MSC.overrideMaterial=maskMat;renderer.render(MSC,camera);}scene.matrixWorldAutoUpdate=true;
   camera.layers.set(0);if(nS&&SIGNMASK.m.length){SGN.children=SIGNMASK.m;renderer.render(SGN,camera);SGN.children=[];}/* (then the signs, in green, behind any figure nearer: sgKeep) */
+  if(nC){NFM.children=NF_LIVE;renderer.render(NFM,camera);NFM.children=[];}/* (and the clear things, in blue, the same way: nfMat) */
   scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
   tinyRestore();staticRestore();emptyRestore();
   let src=sceneRT;if(WET_U.value>0.004&&(!S.indoor||S.vibeOut)&&GROUND_ID.tex){wetMat.uniforms.tS.value=sceneRT.texture;wetMat.uniforms.tId.value=GROUND_ID.tex;postQuad.material=wetMat;renderer.setRenderTarget(wetRT);renderer.render(postScene,postCam);src=wetRT;}/* (rain: the wet ground, under every look) */
@@ -1582,7 +1611,7 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   postQuad.material=compVar(compMat.uniforms.mode.value>199.5?ogMat:compMat.uniforms.mode.value>119.5?labMat2:compMat.uniforms.mode.value>99.5?labMat:compMat);/* (a Lab look: its own compositor) */compMat.uniforms.tS.value=src.texture;compMat.uniforms.tB.value=blA.texture;compMat.uniforms.tD.value=sceneRT.depthTexture;compMat.uniforms.tM.value=maskRT.texture;compMat.uniforms.tMD.value=maskRT.depthTexture;compMat.uniforms.px.value.set(1/sceneRT.width,1/sceneRT.height);compMat.uniforms.cnear.value=camera.near;compMat.uniforms.cfar.value=camera.far;
   const px=view.oW!==view.pW;renderer.setRenderTarget(px?pxRT:null);renderer.render(postScene,postCam);
   if(px){postQuad.material=pxMat;renderer.setRenderTarget(null);renderer.render(postScene,postCam);}/* (a pixel look, enlarged square) */
-  if(nfLive())nfPass();
+  if(nC)nfPass();
 }
 
 // ---------------------------------------------------------------- the curved world's water (TINY PLANET, its inside-out flip, SNOW GLOBE)

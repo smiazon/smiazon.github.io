@@ -538,6 +538,8 @@ function speechTex(txt){if(speechCache[txt])return speechCache[txt];const c=mkCa
 export const bubbles=[];for(let i=0;i<6;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false}));s.scale.set(1.3,0.32,1);s.visible=false;s.renderOrder=9;scene.add(s);bubbles.push({s,t:9,base:0});}
 // people's lines to Miko: an on-screen bubble that follows the speaker (main.js draws them)
 export const talk=[];
+/* what a walker says when Miko runs into them */
+const BUMPW=["Oh! Hello there, little one.","Whoa, sorry, didn't see you down there!","Oops! You okay, pup?","Easy there, speedy.","Hey! Watch the shoes. Cute, though.","Oh, hi! Where are you off to in such a hurry?","Sorry, my fault. I was on my phone.","Ha! You nearly knocked me over.","Look who it is. Hi, sweetie.","Whoa there. Slow down, little one."];
 export function sayP(p,txt){if(talk.length&&talk[0].p!==p)return false;/* one conversation at a time */talk.length=0;talk.push({p,txt,t:0,life:Math.min(11,Math.max(5,3+txt.length*0.06))});p.lookT=4;return true;}
 export function say(x,y,z,txt){const b=bubbles.find(b=>b.t>2.6)||bubbles[0];b.s.material.map=speechTex(txt);b.s.material.needsUpdate=true;b.s.position.set(x,y,z);b.base=y;b.t=0;b.s.visible=true;}
 // timeless clothes: wool and camel overcoats, trench beige, navy, burgundy, forest, charcoal, taupe
@@ -651,7 +653,7 @@ class Person{
       this.place(Math.min(1,dt*6));this.loveT=Math.max(0,(this.loveT||0)-dt);
       if(dd<0.95&&this.loveT<=0&&(dog.speed>0.6||dd<0.7)){this.loveT=4;/* a bump: a little puff of hearts and a soft, bubbly thup */
         for(let k=0,n=12+Math.floor(Math.random()*4);k<n;k++)spawn({type:'heart',x:this.pos.x+(Math.random()-0.5)*0.35,y:this.pos.y+1.45+Math.random()*0.25,z:this.pos.z+(Math.random()-0.5)*0.35,vx:(Math.random()-0.5)*0.25,vy:0.35+Math.random()*0.35,vz:(Math.random()-0.5)*0.25,life:2.2+Math.random()*1.0,t:0,s:0.14+Math.random()*0.1,ph:Math.random()*6,d:k*0.05});
-        /* (no sound for bumping into people: the user didn't like it; the hearts stay) */dog.happyT=Math.max(dog.happyT||0,1.6);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk)))sayP(this,lineAt(this.pos.x,this.pos.z));this.sayT=R(18,28);}
+        /* (no sound for bumping into people: the user didn't like it; the hearts stay) */dog.happyT=Math.max(dog.happyT||0,1.6);if(this.talker||Math.random()<0.7||(window.__mikoDev&&window.__mikoDev.talk)){this.bmp=((this.bmp||0)+1+Math.floor(Math.random()*3))%BUMPW.length;sayP(this,Math.random()<0.55?BUMPW[this.bmp]:lineAt(this.pos.x,this.pos.z));}this.sayT=R(18,28);}/* (2026-12-01, the owner: "make people bump into you and talk to you again": most say something now, not only the one in five who stop to talk; they turn to her while they do: lookT) */
       if(dd<1.2&&dd>1e-3){const ax=this.pos.x-dog.pos.x,az=this.pos.z-dog.pos.z,qx=this.pos.x+ax/dd*(1.2-dd)*0.012,qz=this.pos.z+az/dd*(1.2-dd)*0.012;if(!npcBody(qx,qz)){this.pos.x=qx;this.pos.z=qz;}}/* (the smallest step aside for Miko, not into a wall: they're the heavy ones, updateDog) */
       {const da=angDiff(this.yaw,this.lookT>0?Math.atan2(dog.pos.x-this.pos.x,dog.pos.z-this.pos.z):this.tyaw);this.yaw+=clamp(da*Math.min(1,dt*2.6),-dt*2.2,dt*2.2);}/* they look at Miko while they talk; turns are gentle */this.ph+=dt*sp*5.2;this.legs[0].rotation.x=Math.sin(this.ph)*0.45;this.legs[1].rotation.x=-Math.sin(this.ph)*0.45;this.body.position.y=Math.abs(Math.cos(this.ph))*0.025;
       this.g.visible=dd<80;

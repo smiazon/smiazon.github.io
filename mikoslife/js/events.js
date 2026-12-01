@@ -7,7 +7,7 @@
 //  Each one builds the first time Miko comes near and hides when he's far.
 // ============================================================================
 import { has as hasMedia } from './media.js';
-import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE } from './core.js';
+import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE, noFilt } from './core.js';
 import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack } from './world.js';
 import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from './festival.js';
 import { markEvent } from './progress.js';
@@ -77,12 +77,12 @@ function showEventPeople(e, dt) { const L = e.bodies; if (!L || !L.length) retur
   for (const q of L) { if (q.k !== undefined && q.k >= (q.occ ? PJOCC.v : (S.crowdK ?? 1))) { if (q.bd) q.bd.hide(); continue; }/* (Place Jacques-Cartier's: the hour's share of them) */
     /* (2026-12-01, npclife.js) coming and going: half the seated and standing-about get up after a while and walk off, and later someone new
        walks in to the same spot (out of sight, the place's people just change) */
-    if (q.dyn === undefined) { const hq = v => ((v % 1) + 1) % 1; q.dyn = (q.clip === 'sit' || q.clip === 'sitG' || q.clip === 'idle') && !q.mus && q.k === undefined && hq(q.x * 13.7 + q.z * 7.1) < 0.5; q.stay = 60 + hq(q.x * 3.3 + q.z * 5.9) * 360; q.gen = 0; }
+    if (q.dyn === undefined) { const hq = v => ((v % 1) + 1) % 1; q.dyn = (q.clip === 'sit' || q.clip === 'sitG' || q.clip === 'idle') && !q.mus && q.k === undefined && hq(q.x * 13.7 + q.z * 7.1) < 0.5 && (q.clip !== 'idle' || Math.abs(q.y - heightAt(q.x, q.z)) < 0.35);/* (2026-12-01: someone standing up on a roof or a stage, the rooftop concert's crew, isn't sent walking off: the walk is on the street, so they dropped through the roof and were gone) */ q.stay = 60 + hq(q.x * 3.3 + q.z * 5.9) * 360; q.gen = 0; }
     if (q.dyn && LIFE.leave) {
       if (q.away !== undefined) { if (!e.vis) { q.away = undefined; continue; } q.away -= dt; if (q.away <= 0 && !q.coming && ready) { const nb = q.mk(++q.gen), P = q.p0 || [q.x, q.y, q.z]; nb.evk = e.id;
           q.coming = LIFE.arrive(nb, P[0], P[1], P[2], q.yaw, q.clip, () => { q.bd = nb; q.p = q.p0; q.away = undefined; q.coming = false; q.stay = 90 + Math.random() * 360; }); if (!q.coming) q.away = 4; } continue; }
       if (q.bd && q.bd.slot >= 0 && (q.stay -= dt) <= 0) { const P = q.p || [q.x, q.y, q.z], cd2 = Math.hypot(P[0] - cx, P[2] - cz);
-        if (cd2 > 90) { q.bd.hide(); q.bd = null; q.gen++; q.p = q.grass ? null : q.p; q.stay = 120 + Math.random() * 360; continue; }/* (far off: just someone else next time) */
+        if (cd2 > 160) { q.bd.hide(); q.bd = null; q.gen++; q.p = q.grass ? null : q.p; q.stay = 120 + Math.random() * 360; continue; }/* (far off: just someone else next time) */
         if (LIFE.leave(q.bd, P[0], P[1], P[2], q.yaw, q.clip)) { q.p0 = q.p || [q.x, q.y, q.z]; q.bd = null; q.p = null; q.away = 20 + Math.random() * 140; continue; } q.stay = 30; } }
     if (!q.bd) { if (!ready || !e.vis) continue; q.bd = q.mk(q.gen || 0); q.bd.evk = e.id; } const b = q.bd; if (!e.vis) { b.hide(); continue; } const cd = Math.hypot(q.x - cx, q.y - cy, q.z - cz); if (cd > 160) { b.hide(); continue; }
     if (q.grass && !q.p) { if (!b.ready) continue; q.p = seatAt(b, 'sitG', q.x, q.y + 0.03, q.z, q.yaw, []); }/* (on the grass: the hips set down on the blanket) */
@@ -268,7 +268,7 @@ ev('mural', 468.7, 1004.7, 359, 420, K0 => { let K = K0;
   const mt = canvasTex(muralCanvas()), m = litMat({ map: mt, emissive: 0xffffff, emissiveIntensity: 0.2 });
   /* the wall now carries a real greyhound mural: "Galga" by Ducen (València, 2018), photo by Joanbanjo, CC BY-SA 4.0 (credits). Cropped to the wall round the two dogs */
   { const im = new Image(); im.onload = () => { const c = mt.image, g = c.getContext('2d'), W = c.width, H = c.height, s = Math.max(W / im.width, H / im.height), dw = im.width * s, dh = im.height * s; g.drawImage(im, (W - dw) / 2, (H - dh) * 0.42, dw, dh); mt.needsUpdate = true; }; im.src = 'assets/art/mural_galga.jpg'; }/* faintly self-lit: the uplights do the rest */
-  K.plane(w, h, m, 0, base + h / 2, dw, PI + tilt);
+  noFilt(K.plane(w, h, m, 0, base + h / 2, dw, PI + tilt), 0.95, 0.45, 110);/* (a painting too: never filtered, core.js noFilt) */
   for (const u of [-w * 0.35, 0, w * 0.35]) { const v = dw - 3.5; K.put(K.SB, BOXB, u, K.Y(u, v), v, 0.5, 0.25, 0.4, 0x1a1a1e); K.put(K.GB, BOX, u, K.Y(u, v) + 0.3, v + 0.21, 0.36, 0.14, 0.02, 0xfff0d0, 0, 0, 0, 1.6); K.light(u, K.Y(u, v) + 1.2, v - 1, u < -1 ? 0xff8ad0 : u > 1 ? 0x8ad8ff : 0xfff0d0, 9, 22); }
   // a scaffold tower, spray cans, a drop cloth: the paint's barely dry
   { const u = w / 2 - 1.5, v = dw - 1.4, y = K.Y(u, v); for (const [a, b] of [[-0.8, -0.5], [0.8, -0.5], [-0.8, 0.5], [0.8, 0.5]]) K.put(K.SB, CYLB, u + a, y, v + b, 0.03, 6, 0.03, 0x8a8c90); for (const hh of [2, 4, 6]) { K.put(K.SB, BOXB, u, y + hh, v, 1.8, 0.06, 1.2, 0x6a5038); }
@@ -1250,7 +1250,7 @@ ev('artalley', 2.6, 761.9, 29, 170, K0 => {
   //      both walls (the middle of the alley; its two ends are the market) and on both faces of two freestanding walls down the centre.
   //      Only these hung works can be looked at closely (X): the market's canvases, prints and small works are just the market
   const SUBS = ['crows', 'rhone', 'bedroom', 'impression', 'lilies', 'wave', 'redfuji', 'cafe'], artHere = k => hasMedia(`assets/art/${k}.jpg`) ? k : SUBS.filter(q => hasMedia(`assets/art/${q}.jpg`))[k.length % 8] || 'starry';/* (a painting not on this copy: another one in its place) */
-  const artPlane = (w, h, k, u, y, v, ry, tilt = 0, hung = false) => { k = artHere(k); const [fw, fh] = fitArt(k, w, h), me = K.plane(fw, fh, realMat(k, hung && 'hung'), u, y, v, ry); if (tilt) { me.rotation.order = 'YXZ'; me.rotation.x = tilt; } me.updateMatrixWorld(); if (!hung) canvasBody(K, u, y, v, ry, tilt, fw, fh, 0.016);/* (a canvas, not a sheet: the hung works have their frames) */ if (hung) ART_FOCUS.push({ me, k, w: fw, h: fh }); return me; };/* (only the gallery's hung works are for close looking: the stalls' canvases and prints sit too tight) */
+  const artPlane = (w, h, k, u, y, v, ry, tilt = 0, hung = false) => { k = artHere(k); const [fw, fh] = fitArt(k, w, h), me = K.plane(fw, fh, realMat(k, hung && 'hung'), u, y, v, ry); if (tilt) { me.rotation.order = 'YXZ'; me.rotation.x = tilt; } me.updateMatrixWorld(); if (!hung) canvasBody(K, u, y, v, ry, tilt, fw, fh, 0.016);/* (a canvas, not a sheet: the hung works have their frames) */ if (hung) ART_FOCUS.push({ me, k, w: fw, h: fh }); noFilt(me, hung ? 1.15 : 1.0, hung ? 0.2 : 0.4); return me; };/* (its true colours through any glasses: core.js noFilt) *//* (only the gallery's hung works are for close looking: the stalls' canvases and prints sit too tight) */
   const label = k => { const [, ti, ar, yr] = REAL[k]; return litMat({ map: cvTex(256, 96, (g, w, h) => { g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, w, h); g.fillStyle = '#1a1a1a'; g.font = 'bold 21px Helvetica,Arial'; let tt = ti; while (g.measureText(tt).width > w - 20) tt = tt.slice(0, -2) + '…';
       g.fillText(tt, 10, 34); g.font = '19px Helvetica,Arial'; g.fillStyle = '#4a4a4a'; g.fillText(`${ar}, ${yr}`, 10, 64); }), emissive: 0xffffff, emissiveIntensity: 0.25 }); };
   const FRAMEC = [0x141414, 0xc8a050, 0x2a1e14, 0xf2efe6, 0x5a3a22], fairy = [], PASTEL = [[1, 0.72, 0.8], [0.72, 0.88, 1], [1, 0.93, 0.66], [0.78, 1, 0.8], [0.92, 0.78, 1]];

@@ -1273,8 +1273,9 @@ function realPose(p, t, S, CS, dtt, dy, sway, dc) { const b = p.bd, m = p.modeL 
   else if (m === 4) { c = 'clap'; tt = song ? CS.bp * 0.42 + p.ph : t * 1.15 + p.ph; }/* (the clip claps about twice a beat at 120: on the beat in a song, loose applause between) */
   else if (m === 5) c = 'lift';
   else if (m === 6) { c = 'clap'; tt = t * 0.6 + p.ph; }
+  if (b.rT > 0 && b.rc) { c = b.rc; tt = t * 0.9 + p.ph; }/* (talking to Miko, or bumped: npclife.js tickFans turns them to her) */
   if (c !== b.c) { b.pc = b.c; b.pt = b.t; b.w = 1; b.c = c; } b.t = tt; if (b.w > 0) { b.pt += dtt; b.w = Math.max(0, b.w - dtt / 0.3); }
-  if (!b.show(p.x, p.y + dy, p.z, p.yaw, dc, 0, sway)) return; REAL.vis = true;
+  if (!b.show(p.x + (b.ox || 0), p.y + dy, p.z + (b.oz || 0), p.yaw, dc, 0, sway)) return; REAL.vis = true;
   if (b.far) { const o = p.i * 6; WR[o] = WR[o + 3] = p.x; WR[o + 1] = WR[o + 4] = p.y + dy + (c === 'up' ? 2.05 : 0.85) * p.h; WR[o + 2] = WR[o + 5] = p.z; return; }/* (far: the wrists where the arms are, near enough) */
   for (let q = 0; q < 2; q++) { b.hand(q ? 1 : 0, _hw); const o = p.i * 6 + q * 3; WR[o] = _hw.x; WR[o + 1] = _hw.y; WR[o + 2] = _hw.z; } }
 const CS0 = {};
@@ -1431,7 +1432,7 @@ export function updateFestival(dt) {
   glows.begin(); hazeP.begin(); wbPts.begin(); wbDot.begin(); fwP.begin(); puffP.begin();
   const PR = FEST.prof, t1 = PR ? performance.now() : 0; updateRig(S, S.tc, near);
   const t2 = PR ? performance.now() : 0; updateEffects(dt, S, T);
-  const t3 = PR ? performance.now() : 0; let t4 = t3; if (d < 420) { if (!updateRealBand(dt, S, d)) updateBand(dt, T, S); t4 = PR ? performance.now() : 0; updateCrowd(dt, T, S); } else updateRealBand(dt, S, d);
+  const t3 = PR ? performance.now() : 0; let t4 = t3; if (d < 420) { if (!updateRealBand(dt, S, d)) updateBand(dt, T, S); t4 = PR ? performance.now() : 0; updateCrowd(dt, T, S); } else { updateRealBand(dt, S, d); t4 = PR ? performance.now() : 0; if (d < 600) updateCrowd(dt, T, S); }/* (2026-12-01: the fans are drawn all the way to 600 m, where they leave the herds: from 420 to 600 they were frozen on the way out and missing on the way in) */
   if (PR) { const t5 = performance.now(); PR.pre = (PR.pre || 0) + t1 - tA; PR.rig = (PR.rig || 0) + t2 - t1; PR.fx = (PR.fx || 0) + t3 - t2; PR.band = (PR.band || 0) + t4 - t3; PR.crowd = (PR.crowd || 0) + t5 - t4; PR.n = (PR.n || 0) + 1; }/* (FEST.prof = {}: where the show's frame goes) */
   bulbP.begin(); if (near) { for (const b of LBUL) bulbP.push(b[0], b[1], b[2], 0.6, 1, 0.74, 0.4, 0.95); for (const f of FLOOD) bulbP.push(f[0], f[1], f[2], 1.5, 1, 0.97, 0.9, 0.8); } bulbP.end();/* string bulbs and floodlights round the grounds */
   { Wt(SOC_C[0], SOC_C[1]); updateSoccer(dt, Math.hypot(camera.position.x - _w2[0], camera.position.z - _w2[1]) < 200); }

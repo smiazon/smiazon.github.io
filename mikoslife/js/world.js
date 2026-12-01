@@ -16,7 +16,7 @@ import {THREE,PI,TAU,R,RI,rand,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
 import {buildHorizon} from './horizon.js';
 import {Q as QUAL,loadTex} from './quality.js';import {has as hasMedia} from './media.js';
 import {setFrontData,frontSpec,KMAP,hx as hexN,paintDisplay,hashS} from './storefronts.js';
-import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod,cellSplit} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
+import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod,cellSplit,noFilt} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
 import {RICH_CELLS,RICH_COLS,RICH_PER,RICH_PAGES,paintRichPage,richKind,bizFam,initBiz,softFigure} from './interiors.js';
 import {mergeReal,REAL,realBiz} from './realdata.js';
 
@@ -2379,7 +2379,7 @@ function buildApartment(){
       const t=new THREE.TextureLoader().load(url);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;if(cr){const [x0,y0,x1,y1,W,H]=cr;t.repeat.set((x1-x0)/W,(y1-y0)/H);t.offset.set(x0/W,1-y1/H);}return t;};
     const poster=(u,v,y,w,h,side,src,frame=0x1a1a1a,dep=0.024)=>{const ry=side==='L'?-PI/2:side==='R'?PI/2:PI,nu=side==='L'?-1:side==='R'?1:0,nv=side==='F'?-1:0;
       add(parts,BX,u+nu*dep/2,y,v+nv*dep/2,nu?dep:w+0.05,h+0.05,nv?dep:w+0.05,frame);
-      const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshLambertMaterial({map:typeof src==='function'?canvasTex(256,Math.round(256*h/w),src):src}));m.position.set(u+nu*(dep+0.002),FY+y,v+nv*(dep+0.002));m.rotation.y=ry;g.add(m);};
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshLambertMaterial({map:typeof src==='function'?canvasTex(256,Math.round(256*h/w),src):src}));m.position.set(u+nu*(dep+0.002),FY+y,v+nv*(dep+0.002));m.rotation.y=ry;g.add(m);noFilt(m,0.92,0,20);};/* (the pictures keep their own colours through any glasses: core.js noFilt) */
     poster(7.075,7.795,1.7,0.58,0.85,'L',imgTex('assets/home/2001.jpg'));/* the pair centred on the couch (v 8.15), 25 cm apart */
     poster(7.075,8.565,1.7,0.46,0.74,'L',(q,w,h)=>{q.fillStyle='#f6f4ee';q.fillRect(0,0,w,h);const R2=Math.min(w*0.36,h*0.2);for(const [cy,lc] of [[h*0.27,'#d8402a'],[h*0.73,'#e88a2a']]){q.fillStyle='#111';q.beginPath();q.arc(w/2,cy,R2,0,TAU);q.fill();q.strokeStyle='#2c2c2c';for(let r=R2*0.38;r<R2*0.97;r+=4){q.beginPath();q.arc(w/2,cy,r,0,TAU);q.stroke();}q.fillStyle=lc;q.beginPath();q.arc(w/2,cy,R2*0.33,0,TAU);q.fill();q.fillStyle='#f6f4ee';q.beginPath();q.arc(w/2,cy,3,0,TAU);q.fill();}});
     poster(6.62,9.965,1.5,0.38,0.48,'F',(q,w,h)=>{const gr=q.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#8ab4d4');gr.addColorStop(1,'#d8e4ea');q.fillStyle=gr;q.fillRect(0,0,w,h);q.fillStyle='#a8442e';q.fillRect(w*0.1,h*0.22,w*0.8,h*0.62);q.fillStyle='#2f5a42';q.fillRect(w*0.06,h*0.18,w*0.88,h*0.06);q.fillRect(w*0.1,h*0.68,w*0.8,h*0.16);

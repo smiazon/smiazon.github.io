@@ -238,8 +238,8 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMa
     return c0*(1.0-sh)+dc*(q.y<0.0?1.0:1.0-sh)+vec3(1.0,0.8,0.55)*(ring*1.8+arch*1.1)+vec3(1.0,0.55,0.3)*glow*0.22*(1.0-sh);}
   /* (wheat_cypresses.jpg, 2026-11-30: the painting round the whole sky, twice, mirrored at each join so the strokes meet; its hills and the cypress
      stand on the horizon, its clouds climb to the zenith; the strokes drift and swirl slowly) */
-  vec3 starrySky(vec3 d,float h){float az=atan(d.x,-d.z),el=asin(clamp(h,0.0,1.0));float u=(az+3.14159)/3.14159,v=0.27+0.72*pow(el/1.5708,0.8);
-    vec2 uv=vec2(u,v);float t=uTime*0.05;uv+=vec2(sin(uv.y*23.0+t*2.1+sin(uv.x*9.0)),cos(uv.x*19.0-t*1.7+sin(uv.y*13.0)))*0.0032*smoothstep(0.42,0.6,v);/* (the clouds turn a little, never the trees) */
+  vec3 starrySky(vec3 d,float h){float az=atan(d.x,-d.z),el=asin(clamp(h,0.0,1.0));float u=0.03+0.69*(1.0-abs(1.0-(az+3.14159)/3.14159)),v=0.44+0.55*pow(el/1.5708,0.7);/* (round 4, the owner: "less grass and more sky": the horizon high in the painting, only a thin strip of its hills, the swirling sky from a few degrees up; the painting's left seven tenths (off its raw edge), mirrored round, so the big cypress no longer stands up through the sky and no seam shows) */
+    vec2 uv=vec2(u,v);float t=uTime*0.05;uv+=vec2(sin(uv.y*23.0+t*2.1+sin(uv.x*9.0)),cos(uv.x*19.0-t*1.7+sin(uv.y*13.0)))*0.0032*smoothstep(0.52,0.66,v);/* (the clouds turn a little, never the trees) */
     float lod=log2(max(length(fwidth(d))*400.0,1e-4));vec3 c=textureLod(tStarry,vec2(uv.x,min(uv.y,0.995)),lod+smoothstep(0.82,0.97,v)*3.0).rgb;
     /* overhead (only seen flying): the painting's top seen flat like a ceiling, soft, so it never pinches to a point */
     if(v>0.85){vec2 cp=d.xz/(h+0.35)*0.42;vec3 cc=textureLod(tStarry,vec2(0.3+cp.x,clamp(0.9+cp.y*0.3,0.6,0.995)),lod+4.0).rgb;c=mix(c,cc,smoothstep(0.88,0.98,v));}
@@ -473,7 +473,7 @@ $('startBtn').addEventListener('click',()=>start());
 
 function start(){if(started)return;started=true;title.style.opacity=0;setTimeout(()=>title.style.display='none',1600);initAudio();lockPointer();document.body.classList.add('playing');
   lastZone='';/* (no key list over the first seconds any more: Controls has them, the opening teaches them) */updateCount();goHome();
-  setTimeout(()=>import('./core.js').then(C=>{C.warmLab();if(S.dev)C.warmOG();}),6000);/* (Cut-outs / Poster and Ligne claire / Woodblock are drawn by the Lab's compositors) *//* the Lab and OG looks' compositors, compiled in the background a few seconds in: P switches glasses without the case, and their first use stalled up to 0.6 s */}
+  setTimeout(()=>import('./core.js').then(C=>{C.warmLab();if(S.dev)C.warmOG();}),6000);/* (Cut-outs and Ligne claire are drawn by the Lab's compositors) *//* the Lab and OG looks' compositors, compiled in the background a few seconds in: P switches glasses without the case, and their first use stalled up to 0.6 s */}
 let modeT=null;function showMode(t){if(!String(t).trim())return;const m=$('mode');m.textContent=t;m.style.opacity=1;clearTimeout(modeT);modeT=setTimeout(()=>m.style.opacity=0,1800);}
 // ---------------------------------------------------------------- spot picker: copy a place to paste to Claude ("put something here")
 const SPOTS_K='miko.spots';let SPOTLIST=[];try{SPOTLIST=JSON.parse(localStorage.getItem(SPOTS_K)||'[]');}catch(e){}

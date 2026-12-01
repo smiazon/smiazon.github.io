@@ -9,11 +9,11 @@ import {sfx} from './audio.js';
 import {markFound,achieve,STATS} from './progress.js';
 
 // name · line under it · teaser (on the map before it's found) · where Miko stands (x, z) and which way he looks (the spot tool's
-// compass degrees) · g: the glasses found there (STYLES index, by name; 2026-11-30: nine of the fifteen give one of eight pairs (round 3: Pixel in Golden hour's places), the rest their postcard; all fifteen and all eight: Human vision) · cam: the end credits' shot of it, moved clear of what
+// compass degrees) · g: the glasses found there (STYLES index, by name; 2026-11-30: eight of the fifteen give one of seven pairs (round 3: Pixel in Golden hour's places; round 4: the Clock Tower's Seasons went to the Lab), the rest their postcard; all fifteen and all seven: Human vision) · cam: the end credits' shot of it, moved clear of what
 // stood in the way (turned by da, this far back, rising h0 → h1 m) — measured, not guessed
 export const PLACES=[
   {id:'fiveroses',name:'Farine Five Roses',sub:'the red sign over the canal',teaser:'red letters high in the sky',x:259.7,z:1267.2,deg:125,g:pairIx('CUT-OUTS'),cam:{da:0,back:14,h0:14,h1:22}},
-  {id:'source',name:'Source',sub:"Jaume Plensa's giant head of letters · Rue Wellington",teaser:'a face as big as a house',x:77.5,z:925.0,deg:142,g:pairIx('LIGNE CLAIRE / WOODBLOCK'),cam:{da:1,back:14,h0:14,h1:22}},
+  {id:'source',name:'Source',sub:"Jaume Plensa's giant head of letters · Rue Wellington",teaser:'a face as big as a house',x:77.5,z:925.0,deg:142,g:pairIx('LIGNE CLAIRE'),cam:{da:1,back:14,h0:14,h1:22}},
   {id:'gallery',name:'Art Gallery',sub:'Place du Sable-Gris · Rue Queen',teaser:'a gallery on a small square',x:2.6,z:761.9,deg:68,g:pairIx('STARRY NIGHT'),cam:{da:0,back:14,h0:30,h1:40}},
   {id:'secret',name:'Secret Vibe Spot',sub:'Quai de la Pointe-du-Moulin',teaser:'somewhere quiet, by the water',x:540.9,z:558.6,deg:212,g:null},
   {id:'bonjour',name:'The BONJOUR Sign',sub:'the Old Port says hello',teaser:'a word taller than Miko',x:299,z:218.4,deg:77,g:null},
@@ -23,7 +23,7 @@ export const PLACES=[
   {id:'armes',name:"Place d'Armes",sub:'by Rue Saint-Pierre',teaser:'an old square of stone',x:-286.9,z:161.7,deg:289,g:pairIx('NUIT CLAIRE'),cam:{da:1,back:22,h0:22,h1:30}},
   {id:'notredame',name:'Notre-Dame Basilica',sub:"twin towers over Place d'Armes",teaser:'two towers and a rose window',x:-44.4,z:-26.0,deg:119,g:pairIx('MINUIT'),cam:{da:0,back:14,h0:14,h1:22}},
   {id:'roue',name:'La Grande Roue',sub:'the great Ferris wheel',teaser:'a great wheel of lights',x:580.4,z:-429.7,deg:96,g:pairIx('PIXEL')}/* (2026-11-30, round 3: Golden hour is the clock's now; this place and Brewskey give Pixel, whichever is found first) */,
-  {id:'horloge',name:'The Clock Tower',sub:"Tour de l'Horloge · the sailors' memorial",teaser:'a clock at the end of a pier',x:834.6,z:-836.6,deg:356,g:pairIx('SEASONS')},
+  {id:'horloge',name:'The Clock Tower',sub:"Tour de l'Horloge · the sailors' memorial",teaser:'a clock at the end of a pier',x:834.6,z:-836.6,deg:356,g:null},/* (2026-11-30, round 4: Seasons went to the developer's Lab; the Clock Tower gives its postcard, and counts toward Human vision as every place does) */
   {id:'brewskey',name:'Brewskey',sub:'the brewpub on Rue Saint-Paul Est',teaser:'a pint behind old stone',x:375.4,z:-489.4,deg:184,g:pairIx('PIXEL'),cam:{da:1,back:9,h0:14,h1:22}},
   {id:'pjc',name:'Place Jacques-Cartier',sub:'painters, flowers & the column',teaser:'a sloping square with a column',x:301.0,z:-349.7,deg:109,g:null,cam:{da:0,back:14,h0:14,h1:22}},
   {id:'champ',name:'Champ-de-Mars',sub:'the lawn by the old city walls',teaser:'a lawn under the old walls',x:78.6,z:-402.3,deg:187,g:pairIx('TOTAL ECLIPSE')},

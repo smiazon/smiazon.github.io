@@ -28,6 +28,9 @@ export function mini(K) { const { c, LW, LH, clamp } = K;
   const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
   let S = null, dog = null, winM = null, lampG = null, starP = null, sunD = null, sunG = null, T = TIMES.DUSK;
   const st = { x: 0, z: 0, yaw: 0, spd: 0, ph: 0, auto: 0, turnTo: undefined, cd: 9, orb: 0, music: true, street: '', stT: 0, lab: '', labT: 0, cx: 0, cy: 60, cz: 0, fov: 60 };
+  // the dev build's hooks (flatpc.js: Mark's computer runs this game as "Miko's Life (dev)"); all off on the TV, where it plays as it always has
+  const dev = { on: false, speed: 1, fly: false, size: 1, grav: 1, y: 0, vy: 0, fogK: 1, tick: null };
+  const edge = (x, z) => x < X0 + 2 || x > X1 - 2 || z < Z0 + 2 || z > Z1 - 2;
 
   function build() { const t0 = performance.now();
     S = stage({ look: 'modern', fov: 60, far: 900, fog: 0x7a5068, fogN: 80, fogF: 380, amb: 0.4, shadow: { size: 60, dist: 30, map: 2048 }, bloom: 0.75, th: 0.7 }); const sc = S.scene;
@@ -119,28 +122,37 @@ export function mini(K) { const { c, LW, LH, clamp } = K;
     { let bst = 0, bl = -1; for (let a = 0; a < 8; a++) { const y = a * PI / 4; let dd = 0; while (dd < 60 && !probe(y, dd + 1)) dd++; if (dd > bl) { bl = dd; bst = y; } } st.yaw = bst; }/* start facing down the street */
     st.cx = st.x; st.cz = st.z - 60; setTime(T === TIMES.DUSK ? 'DUSK' : TN.find(k => TIMES[k] === T)); console.log('mini: built in', Math.round(performance.now() - t0), 'ms'); }
   const probe = (yaw, d) => blocked(st.x + Math.sin(yaw) * d, st.z + Math.cos(yaw) * d);
-  function setTime(name) { T = TIMES[name]; if (!S) return; S.setSky(T.top, T.hor, T.fog); S.fog.near = T.fn; S.fog.far = T.ff; S.setLight(T.sun); S.sun.color.copy(S.lin(T.sc)); S.sun.intensity = T.si;
+  function setTime(name) { T = TIMES[name]; if (!S) return; apply(T, name === 'NIGHT'); }
+  // the dev build's hour: any time of day, blended between the three (night, dusk at both ends of the day, day)
+  const HOURS = [[0, 'NIGHT'], [5, 'NIGHT'], [6.5, 'DUSK'], [8, 'DAY'], [17, 'DAY'], [19.5, 'DUSK'], [21, 'NIGHT'], [24, 'NIGHT']], _c1 = new THREE.Color(), _c2 = new THREE.Color();
+  const mixC = (a, b, k) => '#' + _c1.set(a).lerp(_c2.set(b), k).getHexString(), mixN = (a, b, k) => a + (b - a) * k;
+  function setHour(h) { h = ((h % 24) + 24) % 24; let i = 0; while (i < HOURS.length - 2 && h >= HOURS[i + 1][0]) i++; const [h0, a] = HOURS[i], [h1, b] = HOURS[i + 1], A = TIMES[a], B = TIMES[b], k = h1 > h0 ? (h - h0) / (h1 - h0) : 0;
+    const X = {}; for (const key of Object.keys(A)) { const u = A[key], v = B[key]; X[key] = key === 'name' ? u : typeof u === 'string' ? mixC(u, v, k) : typeof u === 'number' ? (key === 'win' ? _c1.setHex(u).lerp(_c2.setHex(v), k).getHex() : mixN(u, v, k)) : Array.isArray(u) ? u.map((q, j) => mixN(q, v[j], k)) : u; }
+    X.lamps = h < 7.2 || h > 18.6 ? 1 : 0; T = k < 0.5 ? A : B; if (S) apply(X, h < 5.5 || h > 20.5); }
+  function apply(T, night) { S.setSky(T.top, T.hor, T.fog); S.fog.near = T.fn * dev.fogK; S.fog.far = T.ff * dev.fogK; S.setLight(T.sun); S.sun.color.copy(S.lin(T.sc)); S.sun.intensity = T.si;
     S.hemi.color.copy(S.lin(T.hs)); S.hemi.groundColor.copy(S.lin(T.hg)); S.hemi.intensity = T.hi; S.opts.exposure = T.exp; winM.color.copy(S.lin(T.win)); lampG.visible = !!T.lamps; starP.material.opacity = T.stars; starP.visible = T.stars > 0;
-    sunD.material.color.copy(S.lin(T.disc)); sunG.material.color.copy(S.lin(T.disc)).multiplyScalar(name === 'NIGHT' ? 0.35 : 0.8); }
+    sunD.material.color.copy(S.lin(T.disc)); sunG.material.color.copy(S.lin(T.disc)).multiplyScalar(night ? 0.35 : 0.8); }
 
   // ---- walking (or wandering on her own), the camera behind her (or flying round the town, for the title)
-  function walk(dt, mine) { let fw = 0, tr = 0;
+  function walk(dt, mine) { let fw = 0, tr = 0; const D = mine && dev.on, sz = D ? dev.size : 1, bl = D && (dev.fly || blocked(st.x, st.z)) ? edge : blocked;/* (flying, or set down inside a building: only the map's edge holds her) */
     if (mine) { fw = (K.H('ArrowUp') || K.H('KeyW') ? 1 : 0) - (K.H('ArrowDown') || K.H('KeyS') ? 0.6 : 0); tr = -K.hx(); }
     else { fw = 0.75; st.auto -= dt; if (probe(st.yaw, 4.5)) { const l = !probe(st.yaw + PI / 2, 5), r = !probe(st.yaw - PI / 2, 5); st.turnTo = st.yaw + (l && (!r || Math.random() < 0.5) ? PI / 2 : r ? -PI / 2 : PI); }
       else if (st.auto < 0) { st.auto = 4 + Math.random() * 6; const l = !probe(st.yaw + PI / 2, 6), r = !probe(st.yaw - PI / 2, 6); if ((l || r) && Math.random() < 0.4) st.turnTo = st.yaw + (l && (!r || Math.random() < 0.5) ? PI / 2 : -PI / 2); }
       if (st.turnTo !== undefined) { const d = Math.atan2(Math.sin(st.turnTo - st.yaw), Math.cos(st.turnTo - st.yaw)); tr = Math.sign(d) * Math.min(1, Math.abs(d) * 2); if (Math.abs(d) < 0.03) st.turnTo = undefined; if (Math.abs(d) > 0.6) fw = 0.15; } }
-    const run = mine && (K.H('ShiftLeft') || K.H('ShiftRight')); st.yaw += tr * 2.6 * dt; st.spd += (fw * (run ? 16 : 8.5) - st.spd) * Math.min(1, dt * 5);
+    const run = mine && (K.H('ShiftLeft') || K.H('ShiftRight')); st.yaw += tr * 2.6 * dt; st.spd += (fw * (run ? 16 : 8.5) * (D ? Math.sqrt(sz) * (dev.fly ? 1.8 : 1) : 1) - st.spd) * Math.min(1, dt * 5);
     const nx = st.x + Math.sin(st.yaw) * st.spd * dt, nz = st.z + Math.cos(st.yaw) * st.spd * dt;
-    if (!blocked(nx, nz)) { st.x = nx; st.z = nz; } else if (!blocked(nx, st.z)) st.x = nx; else if (!blocked(st.x, nz)) st.z = nz; else st.spd = 0;
-    st.ph += Math.abs(st.spd) * dt * 1.4; const sw = Math.min(1, Math.abs(st.spd) / 3); dog.gait(st.ph * PI * 2, sw);
-    dog.position.set(st.x, Math.abs(Math.sin(st.ph * PI * 2)) * 0.06 * sw, st.z); dog.rotation.y = st.yaw;
+    if (!bl(nx, nz)) { st.x = nx; st.z = nz; } else if (!bl(nx, st.z)) st.x = nx; else if (!bl(st.x, nz)) st.z = nz; else st.spd = 0;
+    if (D) { if (dev.fly) { dev.vy = 0; dev.y = clamp(dev.y + ((K.H('Space') ? 1 : 0) - (K.H('KeyZ') ? 1 : 0)) * 9 * dt, 0, 140); }/* (dev: flying, Space up, Z down; or a jump under the gravity of the day) */
+      else { if (K.H('Space') && dev.y < 0.01 && dev.vy <= 0) dev.vy = 6.2 * Math.sqrt(sz); dev.vy -= 9.8 * dev.grav * dt; if (!dev.grav) dev.vy *= Math.exp(-dt * 0.8); dev.y += dev.vy * dt; if (dev.y < 0) { dev.y = 0; dev.vy = 0; } } }
+    st.ph += Math.abs(st.spd) * dt * 1.4; const sw = Math.min(1, Math.abs(st.spd) / 3) * (D && dev.y > 0.05 ? 0.3 : 1); dog.gait(st.ph * PI * 2, sw);
+    dog.position.set(st.x, Math.abs(Math.sin(st.ph * PI * 2)) * 0.06 * sw * sz + (D ? dev.y : 0), st.z); dog.rotation.y = st.yaw;
     const cam = S.cam;
-    if (mine) { let cd = 8.5; while (cd > 2 && blocked(st.x - Math.sin(st.yaw) * cd, st.z - Math.cos(st.yaw) * cd)) cd -= 0.5;/* the camera stays out of the buildings, */
+    if (mine) { const hy = D ? dev.y : 0, hi = hy > 26; let cd = 8.5 * sz; while (!hi && cd > 2 * sz && blocked(st.x - Math.sin(st.yaw) * cd, st.z - Math.cos(st.yaw) * cd)) cd -= 0.5 * sz;/* the camera stays out of the buildings, */
       st.cd += (cd - st.cd) * Math.min(1, dt * (cd < st.cd ? 8 : 2));/* pulling in quickly and easing back out */ const k = 1 - Math.exp(-dt * 4);
-      st.cx += (st.x - Math.sin(st.yaw) * st.cd - st.cx) * k; st.cz += (st.z - Math.cos(st.yaw) * st.cd - st.cz) * k; st.cy += (3.6 + st.spd * 0.06 - st.cy) * k;
-      { const dx = st.cx - st.x, dz = st.cz - st.z, L = Math.hypot(dx, dz); for (let u = 0.5; u <= L; u += 0.5) if (blocked(st.x + dx * u / L, st.z + dz * u / L)) { const v = Math.max(0, u - 0.6) / L; st.cx = st.x + dx * v; st.cz = st.z + dz * v; break; } }/* a wall between her and the camera: it comes in at once */
-      cam.position.set(st.cx, st.cy, st.cz); st.fov += (58 + Math.max(0, st.spd - 8.5) * 0.8 - st.fov) * Math.min(1, dt * 3); cam.fov = st.fov; cam.updateProjectionMatrix();
-      cam.lookAt(st.x + Math.sin(st.yaw) * 5, 1.4, st.z + Math.cos(st.yaw) * 5); }
+      st.cx += (st.x - Math.sin(st.yaw) * st.cd - st.cx) * k; st.cz += (st.z - Math.cos(st.yaw) * st.cd - st.cz) * k; st.cy += (hy + (3.6 + st.spd * 0.06 / Math.sqrt(sz)) * sz - st.cy) * k;
+      if (!hi) { const dx = st.cx - st.x, dz = st.cz - st.z, L = Math.hypot(dx, dz); for (let u = 0.5; u <= L; u += 0.5) if (blocked(st.x + dx * u / L, st.z + dz * u / L)) { const v = Math.max(0, u - 0.6) / L; st.cx = st.x + dx * v; st.cz = st.z + dz * v; break; } }/* a wall between her and the camera: it comes in at once */
+      cam.position.set(st.cx, st.cy, st.cz); st.fov += (58 + Math.max(0, st.spd - 8.5 * (D ? Math.sqrt(sz) : 1)) * 0.8 - st.fov) * Math.min(1, dt * 3); cam.fov = st.fov; cam.updateProjectionMatrix();
+      cam.lookAt(st.x + Math.sin(st.yaw) * 5 * sz, hy + 1.4 * sz, st.z + Math.cos(st.yaw) * 5 * sz); }
     else { st.orb += dt * 0.05; const tx = st.x + Math.sin(st.orb) * 95, tz = st.z + Math.cos(st.orb) * 95, k = Math.min(1, dt * 1.2);/* high enough to clear the roofs */
       st.cx += (tx - st.cx) * k; st.cz += (tz - st.cz) * k; st.cy += (72 - st.cy) * k; cam.position.set(st.cx, st.cy, st.cz); cam.fov = 55; cam.updateProjectionMatrix(); cam.lookAt(st.x, 4, st.z); }
     // the sky follows the camera: the stars round it, the sun far off in its own direction, facing it
@@ -148,11 +160,14 @@ export function mini(K) { const { c, LW, LH, clamp } = K;
     if ((st.stT -= dt) < 0) { st.stT = 0.5; try { st.street = streetAt(st.x, st.z) || ''; } catch (e) { st.street = ''; } } }
 
   function label(s) { st.lab = s; st.labT = 1.4; }
-  return { noScore: true, score: 0, lives: -1, get _dbg() { return { st, dog, S }; },/* (for tests) */
+  Object.defineProperties(dev, Object.getOwnPropertyDescriptors({ setHour, blocked, edge, B: [X0, X1, Z0, Z1], get st() { return st; }, get dog() { return dog; }, get S() { return S; },
+    teleport(x, z) { for (let r = 0; r < 60 && blocked(x, z); r++) { x += Math.cos(r * 2.4) * r * 0.4; z += Math.sin(r * 2.4) * r * 0.4; } st.x = x; st.z = z; st.spd = 0; dev.y = 0; dev.vy = 0;
+      st.cx = x - Math.sin(st.yaw) * 8.5 * dev.size; st.cz = z - Math.cos(st.yaw) * 8.5 * dev.size; st.cy = 3.6 * dev.size; st.stT = 0; } }));/* (descriptors: the getters stay getters) */
+  return { noScore: true, score: 0, lives: -1, dev, get _dbg() { return { st, dog, S }; },/* (for tests) */
     init() { if (!S) build(); this.score = 0; st.cy = 20; K.sfx.preload(['shared/shoe']); },
     press(code) { if (code === 'KeyT') { setTime(TN[(TN.indexOf(TN.find(k => TIMES[k] === T)) + 1) % TN.length]); label(T.name); K.SFX.move(); }
       else if (code === 'KeyM') { st.music = !st.music; label(st.music ? 'Music on' : 'Music off'); K.SFX.move(); } },
-    step(dt) { walk(dt, true); if (st.music) K.sfx.music.play(SONG); else K.sfx.music.stop(); st.labT -= dt;
+    step(dt) { if (dev.on) dt *= dev.speed; walk(dt, true); if (dev.on && dev.tick) dev.tick(dt); if (st.music) K.sfx.music.play(SONG); else K.sfx.music.stop(); st.labT -= dt;
       const stepNow = (st.ph * 2 | 0); if (stepNow !== st.lastStep) { st.lastStep = stepNow; if (Math.abs(st.spd) > 1) K.sfx.play('shared/shoe', { vol: .1, rate: K.R(.95, 1.08), fb: () => K.sfx.step(0.018, true) }); } },/* (steps on concrete: BigSoundBank, CC0; the music is the sequencer's, on real instruments once they're decoded) */
     draw() { S.draw(K);
       if (st.street) { c.font = 'italic 400 9px Fraunces, Georgia, serif'; const w = c.measureText(st.street).width + 18; c.beginPath(); c.roundRect(12, LH - 30, w, 17, 8.5); c.fillStyle = 'rgba(10,12,28,.62)'; c.fill(); c.strokeStyle = 'rgba(243,234,216,.16)'; c.lineWidth = .5; c.stroke(); K.serif(st.street, 21, LH - 18.5, 9, K.CREAM); }

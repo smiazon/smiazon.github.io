@@ -1434,18 +1434,22 @@ function artPose(cam, a) { const p = a.me.position, n = a.me.getWorldDirection(_
   const D = Math.max(0.9, Math.max(a.h / (2 * tv), a.w / (2 * tv * (cam.aspect || 1.6))) * 1.18 + 0.08); cam.position.copy(p).addScaledVector(n, D); PF.look.copy(p); cam.lookAt(p); cam.fov = 40;
   cam.near = Math.max(0.05, D - 0.35); cam.updateProjectionMatrix(); }
 function paintCam(cam, dt) { const a = PF.a; if (!a) return; S.camOutTgt = PF.look;
-  if (PF.phase === 'out') { DIP.to = 1; DIP.k = 5.5; if (DIP.v >= 0.999) { artPose(cam, a); PF.phase = 'hold'; DIP.to = 0; DIP.k = 2.8; PF.capT = 0; } return; }
+  if (PF.phase === 'out') { DIP.to = 1; DIP.k = 5.5; if (DIP.v >= 0.999) { artPose(cam, a); PF.phase = 'hold'; DIP.to = 0; DIP.k = 2.8; PF.capT = 0; artClear(true); } return; }
   if (PF.phase === 'leave') { DIP.to = 1; DIP.k = 5.5; if (DIP.v >= 0.999) finishUnfocus(); return; }
   artPose(cam, a); }
 const artPr = document.createElement('div'); artPr.className = 'mk-prompt'; artPr.style.opacity = 0;
 artPr.innerHTML = '<b>X</b> look closer'; document.body.appendChild(artPr);
 const artCap = document.createElement('div'); artCap.style.cssText = "position:fixed;left:6vw;bottom:9vh;z-index:6;pointer-events:none;opacity:0;transition:opacity 1.2s;color:#f4efe6;text-shadow:0 2px 18px rgba(0,0,0,.85);font-family:Inter,system-ui,sans-serif";
 document.body.appendChild(artCap);
+/* (2026-11-30, the owner: a painting looked at closely is shown clear, like the TV: its own image over a dark ground, above the glasses' look) */
+const artClr = document.createElement('div'); artClr.style.cssText = "position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .6s;background:rgba(8,8,10,.94)";
+const artImg = document.createElement('img'); artImg.alt = ''; artImg.style.cssText = "max-width:88vw;max-height:80vh;box-shadow:0 18px 70px rgba(0,0,0,.7);transform:translateY(-3vh)"; artClr.appendChild(artImg); document.body.appendChild(artClr);
+const artClear = on => { if (on && PF.a && !PF.a.mural && hasMedia(`assets/art/${PF.a.k}.jpg`)) { if (!artImg.src.endsWith(`assets/art/${PF.a.k}.jpg`)) artImg.src = `assets/art/${PF.a.k}.jpg`; artClr.style.opacity = 1; } else artClr.style.opacity = 0; };
 function focusArt(a) { PF.on = true; PF.a = a; PF.phase = 'out'; PF.capT = undefined; PF.look.copy(camera.position).addScaledVector(camera.getWorldDirection(_fw), 3); S.camOut = paintCam; dog.sitReq = true;
   const [, ti, ar, yr] = REAL[a.k] || [0, '', '', '']; artCap.innerHTML = `<div style="font-size:min(5vw,38px);font-weight:600;letter-spacing:-.01em">${ti}</div><div style="font-weight:600;letter-spacing:.18em;font-size:12px;color:#ffc96b;margin-top:8px">${ar.toUpperCase()} · ${yr}</div>`;
   artPr.style.opacity = 0; muffle(true); setRadioDuck(0.3); }
-function unfocusArt() { if (!PF.on || PF.phase === 'leave') return; PF.phase = 'leave'; artCap.style.opacity = 0; }
-function finishUnfocus() { PF.on = false; PF.a = null; PF.capT = undefined; artCap.style.opacity = 0; S.camOut = null; S.camSnap = true; dog.sitReq = false; camera.near = 0.05; camera.updateProjectionMatrix(); muffle(false); setRadioDuck(1); DIP.to = 0; DIP.k = 2.8; }
+function unfocusArt() { if (!PF.on || PF.phase === 'leave') return; PF.phase = 'leave'; artCap.style.opacity = 0; artClear(false); }
+function finishUnfocus() { artClear(false); PF.on = false; PF.a = null; PF.capT = undefined; artCap.style.opacity = 0; S.camOut = null; S.camSnap = true; dog.sitReq = false; camera.near = 0.05; camera.updateProjectionMatrix(); muffle(false); setRadioDuck(1); DIP.to = 0; DIP.k = 2.8; }
 /* never stuck: home, flying, a ride, or anything else taking the camera ends the look, label and all (the alley's own tick stops once she's away) */
 setInterval(() => { if (PF.on && (S.indoor || S.fly || dog.ride || S.camOut !== paintCam)) { finishUnfocus(); DIP.v = 0; compMat.uniforms.fade.value = 0; } else if (!PF.on && artCap.style.opacity !== '0') artCap.style.opacity = 0; }, 200);
 addEventListener('keydown', e => {

@@ -151,7 +151,7 @@ const ACTS=[
   A('smokeDoor',{at:'wall lane',h:[8,2],r:[{c:['smoke','leanW','smoke'],b:'stand'}],L:'smoke'}),
   A('leanWall',{at:'wall lane',r:[{c:['leanW','idlePhone','leanW'],b:'stand'}],L:'wall'}),
   A('movers',{at:'wall walk',h:[8,18],n:[2,2],r:[{c:'idleBox',b:'stand',mv:'pace',mc:'walkBox',lay:KRAFT}],L:'boxes'}),
-  A('windowClean',{at:'wall',h:[7,17],r:[{c:'wipe',b:'stand',lay:0x6a9ac8}],L:'clean',nv:0.5}),
+  A('windowClean',{at:'wall',h:[7,17],fw:1,r:[{c:'wipe',b:'stand',lay:0x6a9ac8}],L:'clean',nv:0.5}),
   A('sweeper',{at:'walk square lane',h:[5,14],wx:'any',r:[{c:'sweep',b:'stand',mv:'creep',lay:0xc8a860}],L:'sweep'}),
   A('flowerSeller',{at:'square walk',h:[9,20],r:[{c:['vendor','idle','vendor'],b:'stand',lay:0xd84a6a}],L:'vendor'}),
   A('waiterBreak',{at:'wall',h:[10,23],r:[{c:['tray','leanW','smoke'],b:'stand',lay:0xc8c8c0,waiter:1}],L:'waiter'}),
@@ -318,7 +318,7 @@ function spawn(direct){const a0=performance.now();let x,z,cl,bench=null;
       if(SITS.some(s=>hyp(s.x-x,s.z-z)<5))return false;for(const b of SHOWN)if(Math.abs(b.px-x)<1.4&&Math.abs(b.pz-z)<1.4)return false;}}
   if(!cl){x=dog.pos.x+Math.sin(t)*rr;z=dog.pos.z+Math.cos(t)*rr;cl=classify(x,z);if(!cl)return false;if(cl.x!==undefined){x=cl.x;z=cl.z;}if(SITS.some(s=>hyp(s.x-x,s.z-z)<7))return false;}
   const C=ACTS.filter(a=>fits(a,cl.p));if(!C.length)return false;let tw=0;for(const a of C)tw+=a.w;let u=Math.random()*tw,a=C[0];for(const c of C){u-=c.w;if(u<=0){a=c;break;}}
-  const n=bench?Math.min(a.n[1],a.front?1:3):a.n[0]+Math.floor(Math.random()*(a.n[1]-a.n[0]+1));const L=layout(a,n,x,z,cl.yaw,bench);
+  const n=bench?Math.min(a.n[1],a.front?1:3):a.n[0]+Math.floor(Math.random()*(a.n[1]-a.n[0]+1));const L=layout(a,n,x,z,cl.yaw+(a.fw?PI:0),bench);/* (fw: facing the wall, a window cleaner) */
   for(const p of L){if(!p.seat&&!open(p.x,p.z))return false;for(const b of SHOWN)if(hyp(b.px-p.x,b.pz-p.z)<0.55)return false;}
   const way=direct?null:wayOff(x,z,false);if(!direct&&(!way||way[2]))return false;/* (nowhere to come from unseen: not here, not now) */
   const s={a,x,z,yaw:cl.yaw,y:heightAt(x,z),t:0,dur:a.dur?R(a.dur[0],a.dur[1]):R(70,260),mem:[],bench,st:'on'};if(bench)bench.used=s;
@@ -340,7 +340,7 @@ const turnTo=(m,yaw,dt)=>{m.yaw+=angDiff(m.yaw,yaw)*Math.min(1,dt*4);return Math
 function seatPos(m,clip){const b=m.b,p=m.p;if(m.ro.b==='sit'&&p.seat){const o=seatAt(b,'sit',p.seat[0],p.seat[1],p.seat[2],p.yaw,[]);return o||[p.x,m.y,p.z];}if(m.ro.b==='grass'){const o=seatAt(b,'sitG',p.x,heightAt(p.x,p.z)+0.03,p.z,p.yaw,[]);return o||[p.x,m.y,p.z];}
   if(p.ch){/* chess: a seat brought along (a folding stool, seen as sitting on air no more than a café chair) */const y=heightAt(p.x,p.z);return [p.x,y,p.z];}return [p.x,heightAt(p.x,p.z),p.z];}
 function updMem(s,m,dt){const b=m.b,ro=m.ro,sb=SEATR[ro.b]||(m.p.ch?SEATR.sit:null);let clip=null,x=m.x,y,z=m.z,yaw=m.yaw,rate=1;
-  if(!b.ready){b.hide();return;}if(m.own&&!b.fl){if(!flatLook(b,{noB:true,lay:ro.lay}))return;}
+  if(!b.ready){b.hide();return;}if(m.own&&!b.fl){if(!flatLook(b,{noB:true,lay:ro.lay,waiter:ro.waiter,clips:[].concat(ro.c,ro.mc||'walk',sb?sb[0]:'idle',BASE_STAND[ro.b]||'idle',ro.carry?['walkKid','carryKid']:[])}))return;}
   if(m.st==='in'){if((m.wait-=dt)>0){b.hide();if(m.dog)m.dog.hide();return;}const sp=ro.kid?1.4:1.15;m.mv=0;
     /* walking in to the spot (a seated one: to just in front of the seat, then sits down) */const so=sb;const ps=m.ps||(m.ps=seatPos(m));const fo=so?so[1]*b.s:0,tx=ps[0]+Math.sin(m.p.yaw)*fo,tz=ps[2]+Math.cos(m.p.yaw)*fo;
     if(walkTo(m,tx,tz,dt,sp)||m.stuck>4){m.x=tx;m.z=tz;m.st=so?'down':'turn';m.sT=0;}clip=ro.carry?'walkKid':ro.mc&&ro.mv!=='pace'&&ro.mv!=='creep'?ro.mc:'walk';rate=m.mv/stride(b);y=heightAt(m.x,m.z);}
@@ -443,7 +443,7 @@ people.push({update:tick});
 /* (tests: one act, placed now at x, z facing yaw; bench: on the nearest bench) */
 NL.force=(k,x,z,yaw=0,n)=>{const a=ACTS.find(q=>q.k===k);if(!a)return null;const keep=[CLK.h,S.weather];let bench=null;
   if(a.at==='bench'){const B=benches(x,z,0,140).sort((p,q)=>hyp(p.x-x,p.z-z)-hyp(q.x-x,q.z-z));bench=B[0]||null;}
-  const nn=n||(bench?Math.min(a.n[1],a.front?1:3):a.n[1]);const yw=bench?bench.ry:yaw,L=layout(a,nn,bench?bench.x:x,bench?bench.z:z,yw,bench);
+  const nn=n||(bench?Math.min(a.n[1],a.front?1:3):a.n[1]);const yw=bench?bench.ry:yaw,L=layout(a,nn,bench?bench.x:x,bench?bench.z:z,yw+(a.fw&&!bench?PI:0),bench);
   const s={a,x:bench?bench.x:x,z:bench?bench.z:z,yaw:yw,y:heightAt(x,z),t:0,dur:1e9,mem:[],bench,st:'on'};if(bench)bench.used=s;
   L.forEach((p,i)=>{const ro=a.r[Math.min(i,a.r.length-1)],b=mkBody(a,ro);const m={b,ro,i,p,own:1,y:p.seat?p.seat[1]:heightAt(p.x,p.z),cs:Array.isArray(ro.c)?ro.c:[ro.c],ci:0,cT:R(5,14),st:'on',x:p.x,z:p.z,yaw:p.yaw,wait:0};b.act=i>0&&a.aud?a.aud:a.L;
     if(ro.dog){m.dog=new Body(seeded(++PS*17+3),{kit:'shiba',scarf:false,s:1,look:{a:[0,0,0xc0743a],b:[0xf0e6d8,0,0]}});m.dx=m.x;m.dz=m.z;m.dyaw=m.yaw;m.dst='walk';m.dT=0;}

@@ -100,14 +100,15 @@ world.canLand=(x,z)=>maskAt(x,z)!==M.WATER&&inPlay(x,z)&&!closedAt(x,z);
 world.heightAt=heightAt;world.walkable=(x,z,ox,oz,y)=>{if(y!==undefined){if(S.mikoFly)return flyOpen(x,z,ox,oz,y);
   /* landed where she could only have flown: she may walk a roof, and walk out of a yard */
   if((cityBlocked(x,z)&&y>cityTopAt(x,z)-0.6)||(plotBlocked(x,z)&&plotBlocked(ox,oz)))return maskAt(x,z)!==M.WATER&&(inPlay(x,z)||!inPlay(ox,oz))&&(!closedAt(x,z)||closedAt(ox,oz));}
+  if(y!==undefined&&!S.indoor&&!HOLES.off&&inFoot(x,z,y)&&!(ox!==undefined&&inFoot(ox,oz,y)))return false;/* (2026-12-01: never into a building) */
   return walk0(x,z,ox,oz);};
-const walk0=(x,z,ox,oz)=>maskAt(x,z)!==M.WATER&&!cityBlocked(x,z)&&!plotBlocked(x,z)&&(inPlay(x,z)||(ox!==undefined&&!inPlay(ox,oz)))&&(!closedAt(x,z)||(ox!==undefined&&closedAt(ox,oz)));
+const walk0=(x,z,ox,oz)=>maskAt(x,z)!==M.WATER&&!cityBlocked(x,z)&&!plotBlocked(x,z)&&(inPlay(x,z)||(ox!==undefined&&!inPlay(ox,oz)))&&(!closedAt(x,z)||(ox!==undefined&&closedAt(ox,oz)))&&!(HOLE&&holeAt(x,z)&&!(ox!==undefined&&holeAt(ox,oz)));/* (a closed hole: no way in; already in one, the way out) */
 export function isOpenNPC(x,z){const c=maskAt(x,z);return c===M.ROAD||c===M.WALK||c===M.PARK||c===M.RES||c===M.BRIDGE;}
 /* walls for the town's walkers (people, dogs): a building's cell, the city model's blocks, the trench, open water (not a deck); and what stands
    in their way at body height: a footprint, a big box (a glass pavilion, an event's hall or stage) or a solid marked npc (the Centaur's ropes
    and poster cases). Posts and benches are left out: those they pass by. Grid lookups and one collider query, no loop over the buildings */
 const npcCol=c=>c.poly||c.npc||(c.hx>0.9&&c.hz>0.9);
-function npcCell(x,z){const k=mi(x,z);if(k<0)return true;const m=MASK[k];return m===M.BLD||m===M.TRENCH||(m===M.WATER&&!(DECK&&DECK[k]===DECK[k]))||cityBlocked(x,z);}
+function npcCell(x,z){const k=mi(x,z);if(k<0)return true;const m=MASK[k];return m===M.BLD||m===M.TRENCH||(m===M.WATER&&!(DECK&&DECK[k]===DECK[k]))||cityBlocked(x,z)||holeAt(x,z);}
 function npcIn(c,x,z){if(c.poly)return x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ&&pip(c.poly,x,z);const dx=x-c.cx,dz=z-c.cz;return Math.abs(dx*c.co-dz*c.si)<c.hx&&Math.abs(dx*c.si+dz*c.co)<c.hz;}
 export function npcWall(x,z){if(npcCell(x,z))return true;const y=heightAt(x,z)+0.9;for(const c of queryCols(x,z,0.1)){if(y>=c.top||y<c.bottom-0.01||!npcCol(c))continue;if(npcIn(c,x,z))return true;}return false;}
 /* a walker's body (shoulders 0.22 m round its middle) touching any of those; the room below is laid with a wider ring (0.45 m) so a body
@@ -1232,6 +1233,117 @@ function buildPlots(){
   CSRC='';{const T=sthTextures();WS.mesh(T.walls.rubC);WB.mesh(T.walls.brick);}
   console.info('[plots] blocked',nb,'m² of courtyards/back lots; fence pieces',segs);
 }
+
+// ---------------------------------------------------------------- holes (2026-12-01, the owner: "patch all little inner plots ... the invisible wall only applies when inside a building")
+/* the cracks between neighbouring footprints, the slivers where two outlines don't quite meet and the little inner plots of a block that
+   no street reaches: found once at load on a half-metre grid (the footprints as Miko's own walls, the city model's blocks, the fenced lots,
+   the water and the edge of play), by a flood from the town's open ground (streets, walks, squares, parks, piers, lots) that only passes
+   where there is room for a body (all 8 neighbours open: about 1.2 m and more) or along mapped ground itself (a mapped footway through a
+   passage is open however narrow). What it never reaches is a hole. Rules: a hole stays open when it holds a mapped spot (a find, an event,
+   a landmark, a door, the flat's door, a site, an exception), when it is only a shallow nook (no deeper than 1 m from open ground: nothing to
+   get lost in), or when more of it gives onto the water or the edge than onto buildings (not inside a block). Every other one is closed:
+   no wall is drawn, she, the town's walkers and dogs just can't step in (walk0, npcCell), and if she is ever in one she is set down on the
+   nearest open ground (main.js holeOut). ?holes tints the closed ones red and the kept ones green on the ground */
+const HG=2;let HOLE=null,HOLEW=0;
+export const HOLES={off:false,ms:0,stats:null,comps:[]};
+/* exceptions: [x, z, r, why] — HOLE_KEEP always open, HOLE_SHUT always closed (walkable ground only) */
+export const HOLE_KEEP=[],HOLE_SHUT=[];
+/* tests: the town as it was before this pass (no closed holes, no seals, the sunk footprints at their old height, no footprint check) */
+HOLES.setOff=v=>{HOLES.off=v;for(const c of colliders){if(c._top0!==undefined){if(v){c._top2=c.top;c.top=c._top0;}else if(c._top2!==undefined)c.top=c._top2;}if(c.seal)c.top=v?-1e9:c._top1;}};
+export function holeAt(x,z){if(!HOLE||HOLES.off)return false;const i=Math.floor((x-X0)*HG),j=Math.floor((z-Z0)*HG);if(!(i>=0&&j>=0&&i<HOLEW))return false;const k=j*HOLEW+i;return ((HOLE[k>>3]>>(k&7))&1)===1;}
+/* the grid: F bits 1 a wall (a footprint, a city block, a fenced lot), 2 no ground (water, out of play, closed land), 4 mapped open ground,
+   8 room for a body, 16 a mapped spot. pts: [x, z, why] */
+function holeGrid(pts){const W=GW*HG,H=GH*HG,N=W*H,F=new Uint8Array(N);
+  const put=(i,j,f)=>{const b=(j*HG)*W+i*HG;F[b]=F[b+1]=F[b+W]=F[b+W+1]=f;};
+  for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i,m=MASK[k],x=X0+i+0.5,z=Z0+j+0.5;let f=0;
+    if(m===M.WATER||!inPlay(x,z)||closedAt(x,z))f=2;else if((PLOT&&PLOT[k])||cityBlocked(x,z))f=1;
+    else if(m===M.ROAD||m===M.WALK||m===M.PARK||m===M.RES||m===M.BRIDGE||(m===M.FREE&&COB[k]===SF.ASPHALT))f=4;if(f)put(i,j,f);}
+  for(const a of D.areas)if(['park','grass','flower','playground','parking','plaza'].includes(a.k))RASTER(a.p,k=>{const i=k%GW,j=(k/GW)|0,b=(j*HG)*W+i*HG;for(const o of [0,1,W,W+1])if(!F[b+o])F[b+o]=4;});
+  /* the footprints as they stand in Miko's way (the colliders: body height, not a skybridge overhead) */
+  let nf=0;for(const c of colliders){if(!c.poly)continue;const g=terrainAt((c.minX+c.maxX)/2,(c.minZ+c.maxZ)/2);if(c.bottom>g+0.8||c.top<g+0.8)continue;nf++;const P=c.poly;
+    const j0=Math.max(0,Math.floor((c.minZ-Z0)*HG)),j1=Math.min(H-1,Math.ceil((c.maxZ-Z0)*HG));
+    for(let j=j0;j<=j1;j++){const zc=Z0+(j+0.5)/HG,xs=[];for(let a=0,b=P.length-1;a<P.length;b=a++){const zi=P[a][1],zj=P[b][1];if((zi>zc)!==(zj>zc))xs.push(P[a][0]+(zc-zi)*(P[b][0]-P[a][0])/(zj-zi));}xs.sort((p,q)=>p-q);
+      for(let q=0;q+1<xs.length;q+=2){const i0=Math.max(0,Math.ceil((xs[q]-X0)*HG-0.5)),i1=Math.min(W-1,Math.floor((xs[q+1]-X0)*HG-0.5));for(let i=i0;i<=i1;i++){const k=j*W+i;if(!(F[k]&2))F[k]=1;}}}}
+  /* room: a cell whose 8 neighbours are all walkable */
+  for(let j=1;j<H-1;j++)for(let i=1,k=j*W+1;i<W-1;i++,k++){if(F[k]&3)continue;if((F[k-1]|F[k+1]|F[k-W]|F[k+W]|F[k-W-1]|F[k-W+1]|F[k+W-1]|F[k+W+1])&3)continue;F[k]|=8;}
+  /* mapped spots: the nearest walkable half metre within 4 m */
+  const SP=new Map();for(const [x,z,why] of pts){let best=-1,bd=1e9;for(let dz=-4;dz<=4;dz+=0.5)for(let dx=-4;dx<=4;dx+=0.5){const d=dx*dx+dz*dz;if(d>=bd||d>16)continue;const i=Math.floor((x+dx-X0)*HG),j=Math.floor((z+dz-Z0)*HG);if(i<0||j<0||i>=W||j>=H)continue;const k=j*W+i;if(F[k]&3)continue;best=k;bd=d;}
+    if(best>=0){F[best]|=16;if(!SP.has(best))SP.set(best,why);}}
+  return {W,H,N,F,SP,nf};}
+/* the cracks themselves: two neighbouring footprints whose walls face each other less than 0.9 m apart (narrower than the grid sees, wide
+   enough for her 0.26 m body) are joined by an invisible strip along the two real wall lines, a hair into each; no strip where a mapped
+   footway runs through. Nothing is drawn */
+function sealCracks(){const foot=colliders.filter(c=>{if(!c.poly||c.seal)return false;const g=terrainAt((c.minX+c.maxX)/2,(c.minZ+c.maxZ)/2);return c.bottom<g+0.8;});/* (some are sunk right under the ground on the hill: City Hall, the old courthouse, kept at 3 m where the city model draws them) */
+  /* a footprint sunk into a slope (a city-model double kept at 4.2 m, a low hall on the hill) stood only a step or two above its uphill ground:
+     she walked onto it and in. Its wall for walkers is at least 2.2 m over the highest ground along its outline (the drawn roof is untouched) */
+  let nr=0;for(const c of foot){let g=-1e9;for(const q of c.poly)g=Math.max(g,terrainAt(q[0],q[1]));g=Math.max(g,terrainAt((c.minX+c.maxX)/2,(c.minZ+c.maxZ)/2));if(c.top<g+2.2){c._top0=c.top;c.top=g+2.2;nr++;}}HOLES.raised=nr;
+  const G=new Map(),E=[];foot.forEach((c,ci)=>{const P=c.poly;for(let a=0,b=P.length-1;a<P.length;b=a++){const ax=P[b][0],az=P[b][1],bx=P[a][0],bz=P[a][1],L=hyp(bx-ax,bz-az);if(L<0.25)continue;const e={ci,ax,az,bx,bz,L,tx:(bx-ax)/L,tz:(bz-az)/L};E.push(e);
+    const n=Math.ceil(L/2);const seen=new Set();for(let s=0;s<=n;s++){const x=ax+(bx-ax)*s/n,z=az+(bz-az)*s/n,k=Math.floor(x/4)*65536+Math.floor(z/4);if(seen.has(k))continue;seen.add(k);let A=G.get(k);if(!A)G.set(k,A=[]);A.push(e);}}});
+  let n=0,len=0;const done=new Set();
+  for(const A of E){const kx=Math.floor((A.ax+A.bx)/8),kz=Math.floor((A.az+A.bz)/8),nx=-A.tz,nz=A.tx;const cand=new Set();for(let s=0;s<=Math.ceil(A.L/2);s++){const x=A.ax+A.tx*Math.min(A.L,s*2),z=A.az+A.tz*Math.min(A.L,s*2);for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const B of G.get((Math.floor(x/4)+i)*65536+Math.floor(z/4)+j)||[])if(B.ci>A.ci)cand.add(B);}
+    for(const B of cand){if(Math.abs(A.tx*B.tx+A.tz*B.tz)<0.94)continue;const key=A.ci*1e6+B.ci+':'+A.ax.toFixed(2)+B.ax.toFixed(2);if(done.has(key))continue;done.add(key);
+      const d0=(B.ax-A.ax)*nx+(B.az-A.az)*nz,d1=(B.bx-A.ax)*nx+(B.bz-A.az)*nz;if(d0*d1<=0||Math.min(Math.abs(d0),Math.abs(d1))<0.05||Math.max(Math.abs(d0),Math.abs(d1))>0.9)continue;
+      const t0=(B.ax-A.ax)*A.tx+(B.az-A.az)*A.tz,t1=(B.bx-A.ax)*A.tx+(B.bz-A.az)*A.tz,u0=Math.max(0,Math.min(t0,t1)),u1=Math.min(A.L,Math.max(t0,t1));if(u1-u0<0.25)continue;
+      const sd=Math.sign(d0),dAt=u=>d0+(d1-d0)*(u-t0)/((t1-t0)||1);const mu=(u0+u1)/2,md=dAt(mu)/2,mx=A.ax+A.tx*mu+nx*md,mz=A.az+A.tz*mu+nz*md;
+      if(pip(foot[A.ci].poly,mx,mz)||pip(foot[B.ci].poly,mx,mz)||onFootway(mx,mz))continue;/* (the strip is the gap between them, not where they overlap; a mapped way through stays open) */
+      const p=(u,o)=>[A.ax+A.tx*u+nx*o,A.az+A.tz*u+nz*o];const Q=[p(u0,-sd*0.05),p(u1,-sd*0.05),p(u1,dAt(u1)+sd*0.05),p(u0,dAt(u0)+sd*0.05)];
+      const c=addPoly(Q,4,-2);c.seal=true;c._top1=c.top;n++;len+=u1-u0;}}
+  HOLES.seals=n;HOLES.sealLen=Math.round(len);return n;}
+/* Miko's own step (world.walkable): never into a footprint that stands in her way. pushOut sends her out of each wall in turn, and where three
+   or four outlines meet at a corner it could leave her inside the next one */
+function inFoot(x,z,y){for(const c of queryCols(x,z,0.02)){if(!c.poly||c.seal||c.top<=y+0.24||c.bottom>y+0.45||(c.aptHole&&S.indoor))continue;if(x<c.minX||x>c.maxX||z<c.minZ||z>c.maxZ)continue;if(pip(c.poly,x,z))return true;}return false;}
+/* the flood from mapped open ground: R 1 reached, 2-3 the metre round it (a wall's foot, a door's step) */
+function holeFlood(G){const {W,H,N,F}=G,R=new Uint8Array(N),q=new Int32Array(N);let t=0;
+  for(let k=0;k<N;k++)if((F[k]&7)===4){R[k]=1;q[t++]=k;}
+  for(let h=0;h<t;h++){const k=q[h],i=k%W;for(const n of [i>0?k-1:-1,i<W-1?k+1:-1,k-W,k+W]){if(n<0||n>=N||R[n]||(F[n]&3)||!(F[n]&12))continue;R[n]=1;q[t++]=n;}}
+  for(let s=2;s<=3;s++){let t2=0;const nxt=[];for(let h=0;h<t;h++){const k=q[h];if(R[k]!==s-1)continue;const i=k%W;for(let e=0;e<8;e++){const di=D8I[e],dj=D8J[e];if(i+di<0||i+di>=W)continue;const n=k+dj*W+di;if(n<0||n>=N||R[n]||(F[n]&3))continue;R[n]=s;nxt.push(n);}}
+    for(const n of nxt)q[t++]=n;t2=nxt.length;if(!t2)break;}
+  return {R,q,t};}
+export function buildHoles(pts=[]){const t0=performance.now();HOLES.comps.length=0;if(HOLES.seals===undefined)sealCracks();
+  const P=pts.slice();for(const l of LANDMARKS)P.push([l.x,l.z,'landmark '+l.name]);for(const s of STATIONS)P.push([s.x,s.z,'métro '+s.name]);P.push([START[0],START[2],'start']);
+  if(APT.door){const dy=APT.doorYaw||0;P.push([APT.door[0]+Math.sin(dy)*1.4,APT.door[1]+Math.cos(dy)*1.4,"the flat's door"]);}
+  for(const F of FACADES){for(const e of F.ents||[])P.push([F.ax+F.tx*e.s+F.nx*0.8,F.az+F.tz*e.s+F.nz*0.8,'door']);for(const b of F.biz||[])if(b.s!==undefined)P.push([F.ax+F.tx*b.s+F.nx*0.8,F.az+F.tz*b.s+F.nz*0.8,'shop door']);}
+  for(const v of [10,40,70,100,130])P.push([...siteW(ROYER,0,v),'Le Royer']);for(const L of [LOTN,LOTS])for(const v of [3,8])P.push([...siteW(L,0,v),'the Le Royer lots']);P.push([...siteW(PROY,0,PROY.GC),'Place Royale']);
+  for(let v=QLOT.v0;v<=QLOT.v1;v+=10)P.push([QLOT.x+0*QLOT.fz+v*QLOT.fx,QLOT.z+v*QLOT.fz,'the Queen lot']);
+  for(const [x,z,r,why] of HOLE_KEEP)P.push([x,z,'kept: '+why]);
+  const G=holeGrid(P),{W,H,N,F,SP}=G;const {R,q}=holeFlood(G);
+  const ov=typeof location!=='undefined'&&/[?&]holes\b/.test(location.search),OV={red:[],green:[]};
+  const B=new Uint8Array((N+7)>>3);let nh=0,nc=0,nk=0,am=0,ak=0;const why={};
+  const shut=(x,z)=>HOLE_SHUT.some(([sx,sz,r])=>hyp(x-sx,z-sz)<r);
+  for(let s0=0;s0<N;s0++){if(R[s0]||(F[s0]&3))continue;/* one hole: its cells, what it touches */
+    let a=0,b=0;q[b++]=s0;R[s0]=4;let wall=0,edge=0,neck=0,spot=null,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+    while(a<b){const k=q[a++],i=k%W,j=(k/W)|0;if(i<x0)x0=i;if(i>x1)x1=i;if(j<z0)z0=j;if(j>z1)z1=j;if((F[k]&16)&&!spot)spot=SP.get(k);let touch=false;
+      for(let e=0;e<8;e++){const di=D8I[e],dj=D8J[e];if(i+di<0||i+di>=W||j+dj<0||j+dj>=H){edge++;continue;}const n=k+dj*W+di;if(F[n]&1)wall++;else if(F[n]&2)edge++;else if(R[n]>=1&&R[n]<=3)touch=true;else if(!R[n]){R[n]=4;q[b++]=n;}}
+      if(touch){neck++;R[k]=5;}}
+    /* depth: half metres in from the open ground it touches */
+    let depth=0;{let c=0;const L=b;for(let h=0;h<L;h++)if(R[q[h]]===5){q[L+c++]=q[h];}let lo=L,hi=L+c;while(lo<hi){const nxt=hi;for(let h=lo;h<hi;h++){const k=q[h],i=k%W;for(let e=0;e<4;e++){const di=D8I[e],dj=D8J[e];if(i+di<0||i+di>=W)continue;const n=k+dj*W+di;if(n>=0&&n<N&&R[n]===4){R[n]=5;q[hi++]=n;}}}lo=nxt;depth++;}
+      if(!c)depth=99;}
+    const cx=X0+(x0+x1+1)/2/HG,cz=Z0+(z0+z1+1)/2/HG,m2=b/(HG*HG);
+    let w=null;if(spot)w=spot;else if(shut(cx,cz))w=null;else if(m2<1)w='sliver under 1 m²';else if(depth<=2)w='shallow nook';else if(edge>wall)w='not inside a block';
+    const closed=!w;const why2=closed?(depth===99?'sealed void':neck<=4&&m2<40?'crack':'inner plot'):w;why[why2]=(why[why2]||0)+1;
+    for(let h=0;h<b;h++){const k=q[h];R[k]=closed?6:7;if(closed)B[k>>3]|=1<<(k&7);}
+    if(closed){nc++;am+=m2;}else{nk++;ak+=m2;}nh++;
+    if(m2>=1||closed||w!=='sliver under 1 m²')HOLES.comps.push({x:+cx.toFixed(1),z:+cz.toFixed(1),m2,depth:depth===99?null:depth/HG,neck:neck/HG,closed,why:why2});
+    if(ov&&(closed||m2>=1)){const A=closed?OV.red:OV.green;for(let h=0;h<b;h++)A.push(q[h]);}}
+  HOLE=B;HOLEW=W;HOLES.ms=Math.round(performance.now()-t0);
+  HOLES.stats={raised:HOLES.raised,seals:HOLES.seals,sealM:HOLES.sealLen,found:nh,closed:nc,kept:nk,closedM2:am,keptM2:ak,why,spots:P.length,spotsPlaced:SP.size,footprints:G.nf,ms:HOLES.ms};
+  console.info('[holes]',nh,'found,',nc,'closed ('+Math.round(am)+' m²),',nk,'kept ('+Math.round(ak)+' m²)',JSON.stringify(why),HOLES.ms+' ms');
+  if(ov)holeOverlay(OV,W);return HOLES.stats;}
+function holeOverlay(OV,W){const pos=[],col=[];const s=1/HG;
+  for(const [A,c] of [[OV.red,[1,0.15,0.1]],[OV.green,[0.2,1,0.35]]])for(const k of A){const x=X0+(k%W)*s,z=Z0+((k/W)|0)*s,y=OFS(x+s/2,z+s/2)+0.08;pos.push(x,y,z,x,y,z+s,x+s,y,z+s,x,y,z,x+s,y,z+s,x+s,y,z);for(let i=0;i<6;i++)col.push(...c);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0.6,depthWrite:false,side:THREE.DoubleSide,fog:false}));m.renderOrder=5;m.frustumCulled=false;scene.add(m);HOLES.overlay=m;}
+/* she is somewhere she can't be: a closed hole, a sealed crack, inside a footprint (below its top) */
+export function mikoTrapped(x,z,y){if(HOLES.off)return false;if(holeAt(x,z)||inFoot(x,z,y))return true;for(const c of queryCols(x,z,0.02))if(c.seal&&y<c.top&&pip(c.poly,x,z))return true;return false;}
+/* the nearest open ground to (x, z): no hole, walkable, no wall there (she is set down on it) */
+export function holeOut(x,z){for(const any of [false,true])for(let r=0.5;r<60;r+=0.5){const n=Math.max(8,Math.round(r*6));for(let a=0;a<n;a++){const px=x+Math.cos(a/n*TAU)*r,pz=z+Math.sin(a/n*TAU)*r;/* (a mapped walk or street first, then any open ground) */
+  const m=maskAt(px,pz);if(!(m===M.ROAD||m===M.WALK||m===M.PARK||m===M.RES||(any&&m===M.FREE)))continue;if(holeAt(px,pz)||!walk0(px,pz)||mikoTrapped(px,pz,heightAt(px,pz))||solidAt(px,pz,heightAt(px,pz)+0.3,0.25))continue;return [px,pz];}}return null;}
+/* tests: is each spot reachable on foot from the streets, with the holes closed? (the grid again, the holes as walls; [x, z, why] → why's that fail) */
+HOLES.reach=(pts)=>{const G=holeGrid([]),{W,H,N,F}=G;if(HOLE)for(let k=0;k<N;k++)if((HOLE[k>>3]>>(k&7))&1)F[k]|=1;
+  const R=new Uint8Array(N),q=new Int32Array(N);let t=0;for(let k=0;k<N;k++)if((F[k]&7)===4&&MASK[((k/W/HG)|0)*GW+((k%W)/HG|0)]===M.ROAD){R[k]=1;q[t++]=k;}
+  for(let h=0;h<t;h++){const k=q[h],i=k%W;for(const n of [i>0?k-1:-1,i<W-1?k+1:-1,k-W,k+W]){if(n<0||n>=N||R[n]||(F[n]&3))continue;R[n]=1;q[t++]=n;}}
+  const out=[];for(const [x,z,why] of pts){let ok=false;for(let dz=-2;dz<=2&&!ok;dz+=0.5)for(let dx=-2;dx<=2&&!ok;dx+=0.5){const i=Math.floor((x+dx-X0)*HG),j=Math.floor((z+dz-Z0)*HG);if(i>=0&&j>=0&&i<W&&j<H&&R[j*W+i])ok=true;}if(!ok)out.push([+x.toFixed(1),+z.toFixed(1),why]);}return {n:pts.length,fail:out};};
+HOLES.spots=()=>{const P=[];for(const l of LANDMARKS)P.push([l.x,l.z,'landmark '+l.name]);for(const s of STATIONS)P.push([s.x,s.z,'métro '+s.name]);for(const F of FACADES){for(const e of F.ents||[])P.push([F.ax+F.tx*e.s+F.nx*0.8,F.az+F.tz*e.s+F.nz*0.8,'door']);for(const b of F.biz||[])if(b.s!==undefined)P.push([F.ax+F.tx*b.s+F.nx*0.8,F.az+F.tz*b.s+F.nz*0.8,'shop '+(b.name||'')]);}return P;};
 
 /* Mount Royal's cover: 0 the green woods, 1 winter snow; main.js eases it with the season (setMountSnow) */
 const MOUNT_SNOW={value:0},MOUNT_TREES=[],_MTG=new THREE.Color(0x1c3a22),_MTW=new THREE.Color(0x8a96a4);

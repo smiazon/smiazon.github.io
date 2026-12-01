@@ -18,14 +18,14 @@ import {updateShipFX} from './shipfx.js';
 import {updateSailing} from './sailing.js';
 import {updateDetails} from './details.js';
 import {updateFestival,FEST} from './festival.js';
-import {updateEvents,clearEventGround} from './events.js';
+import {updateEvents,clearEventGround,EVENTS} from './events.js';
 import {initFauna,updateFauna,faunaRoots} from './fauna.js';
 import {updateRocket,launchRocket,ROCKET} from './rocket.js';
 import {updateRealTrees} from './realtrees.js';
 import {updateModels} from './models.js';
 import {updateAmbience,soundMapCanvas,BED_INFO} from './ambience.js';
 import {wear,specsOpen,toggleSpecs,nextGlasses,flipGlasses,UNLOCK,START as START_GLASSES,glassesRefresh,migrateStyle} from './glasses.js';import {bodyBlocked} from './camcol.js';import {updateCamCol,camClear,camColReady} from './camcol.js';
-import {initExplore,updateExplore,drawExploreMap,exploreProgress,exploreWon,carnetList,nearestUnfound,flyEarned} from './explore.js';
+import {PLACES,initExplore,updateExplore,drawExploreMap,exploreProgress,exploreWon,carnetList,nearestUnfound,flyEarned} from './explore.js';
 import {itemActive,toggleCamera,toggleScope} from './items.js';
 import {initMenu,toggleMenu,menuOpen} from './menu.js';
 import {tickStats,countBark} from './progress.js';
@@ -49,6 +49,7 @@ resize();
 console.info('[boot] menu up',Math.round(performance.now()));let _bm='',_bt=performance.now();
 await buildWorld((msg,p)=>{if(msg!==_bm){console.info('[boot]',_bm,'→',Math.round(performance.now()-_bt),'ms');_bm=msg;_bt=performance.now();}loadMsg.textContent=msg;loadBar.style.width=(p*100)+'%';setLoad(p,msg);});
 console.info('[boot] world built',Math.round(performance.now()));
+Wm.buildHoles([...PLACES.map(p=>[p.x,p.z,'find '+p.id]),...EVENTS.map(e=>[e.F.x,e.F.z,'event '+e.id])]);/* the cracks and inner plots of the blocks closed, the mapped spots kept open (world.js holes) */
 /* a breath between the last steps of the load: each one is a long task, and a key (N, the music) waits for the one under way */
 let _bk=performance.now(),_bodyDone;const BODY=new Promise(r=>_bodyDone=r);const brk=async n=>{const d=performance.now()-_bk;if(d>120)console.info('[boot]   ',n,Math.round(d),'ms');await (globalThis.scheduler&&scheduler.yield?scheduler.yield():new Promise(r=>setTimeout(r,0)));_bk=performance.now();};
 await brk('build tail');atlasSigns();await brk('atlasSigns');if(!REC){freeSceneCopies();await brk('freeSceneCopies');uploadAllStatic(true);await brk('uploadAllStatic');}/* (the town's own copies go before the people, animals and models load in: the load's heap peak was here) */clearEventGround(Wm.TREES);await brk('clearEventGround');A.initActors();await brk('initActors');initFauna();await brk('initFauna');wear(UNLOCK.has(S.pal)?S.pal:START_GLASSES,true);initExplore();await brk('wear, initExplore');
@@ -619,7 +620,7 @@ $('mapwrap').addEventListener('click',e=>{if(e.target.closest('#mapzbtn')||MZ.mo
   const r=mapC.getBoundingClientRect();const x=Wm.X0+(e.clientX-r.left)/r.width*Wm.MW,z=Wm.Z0+(e.clientY-r.top)/r.height*Wm.MH;
   if(e.shiftKey){copySpot(x,z);return;}if(S.dev&&e.altKey){teleport(x,z);drawMapOverlay();return;}/* (dev: alt-click teleports) */
   const on=NV.toggleWaypointAt(x,z,false,14*Wm.MW/r.width);NAVC.on=false;try{if(on)sfx('clink');}catch(_){}drawMapOverlay();});
-function teleport(x,z){for(let r=0;r<60;r+=1){const a=r*2.4;const px=x+Math.cos(a)*r*0.5,pz=z+Math.sin(a)*r*0.5;const c=maskAt(px,pz);if(c!==M.WATER&&c!==M.TRENCH&&c!==M.BLD&&!solidAt(px,pz,heightAt(px,pz)+0.3,0.2)){A.dog.pos.set(px,heightAt(px,pz)+0.5,pz);A.dog.vy=0;camInit=false;if(S.fly){fly.pos.set(px,heightAt(px,pz)+40,pz+40);}return;}}}
+function teleport(x,z){for(let r=0;r<60;r+=1){const a=r*2.4;const px=x+Math.cos(a)*r*0.5,pz=z+Math.sin(a)*r*0.5;const c=maskAt(px,pz);if(c!==M.WATER&&c!==M.TRENCH&&c!==M.BLD&&!Wm.holeAt(px,pz)&&!solidAt(px,pz,heightAt(px,pz)+0.3,0.2)){A.dog.pos.set(px,heightAt(px,pz)+0.5,pz);A.dog.vy=0;camInit=false;if(S.fly){fly.pos.set(px,heightAt(px,pz)+40,pz+40);}return;}}}
 
 // ---------------------------------------------------------------- métro
 let nearStation=null;
@@ -896,6 +897,7 @@ function tick(){
   const gp=started&&!anyUI()?readPad():null;if(gp){ix+=gp.x;iy-=gp.y;camYaw-=gp.cx*rdt*2.4;camPitch=clamp(camPitch+gp.cy*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();run=run||gp.run;sneak=sneak||gp.sneak;jump=jump||gp.jump;sniff=sniff||gp.sniff;if(gp.bark&&!padPrev.bark&&A.dog.barkT<=0){A.doBark();countBark();}if(gp.sit&&!padPrev.sit)A.dog.sitReq=!A.dog.sitReq;padPrev=gp;}
   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);let dx=fx*iy+(-fz)*ix,dz=fz*iy+fx*ix;const il=Math.hypot(dx,dz);if(il>1){dx/=il;dz/=il;}
   A.updateDog(dt,T,{dx,dz,mag:Math.min(1,il),run,sneak,jump,sniff});pm(1);
+  if(started&&!S.indoor&&!S.fly&&!S.mikoFly&&!S.cine){const p=A.dog.pos;if(p.y<heightAt(p.x,p.z)+2&&Wm.mikoTrapped(p.x,p.z,p.y)){const o=Wm.holeOut(p.x,p.z);if(o){p.set(o[0],heightAt(o[0],o[1])+0.05,o[1]);A.dog.vy=0;console.info('[holes] Miko set down out of a closed place at',o.map(v=>+v.toFixed(1)));}}}/* (an old save, a teleport, a landing: never left in a closed hole) */
   if(started){updateHome(rdt);updateRides(rdt);}
   if(started&&!S.cine)updateExplore(dt,A.dog.pos);/* (it keeps to itself indoors, but the first night's note can show at home) */
   if(started&&!S.cine)tickStats(dt,A.dog.pos,S.fly||S.mikoFly||!!A.dog.ride);

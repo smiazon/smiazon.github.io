@@ -101,14 +101,14 @@ const css = document.createElement('style'); css.textContent = `
 document.head.appendChild(css);
 export function openWallMap() { if (W.open || !W.cv) return; if (W.target && !W.ringDone) W.ringT = 0; redraw(); W.open = true; setTimeout(ringIn, 450);
   const ov = W.ov = document.createElement('div'); ov.id = 'wallmap'; ov.appendChild(W.cv); const tip = W.tip = document.createElement('div'); tip.className = 'tip'; ov.appendChild(tip);
-  const cl = document.createElement('div'); cl.className = 'close'; cl.textContent = 'X · ESC'; ov.appendChild(cl); document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
+  const cl = document.createElement('div'); cl.className = 'close'; cl.innerHTML = '<b>C</b> leave'; ov.appendChild(cl); document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
   W.cv.onmousemove = e => { const rc = W.cv.getBoundingClientRect(), x = (e.clientX - rc.left) / rc.width * CW, y = (e.clientY - rc.top) / rc.height * CH; let best = null, bd = 1e9;
     for (const p of W.pins) { const d = Math.hypot(p.x - x, p.y - y); if (d < p.r && d < bd) { bd = d; best = p; } }
     if (best) { tip.innerHTML = `<b>${best.t}</b>${best.d}`; tip.style.left = (e.clientX + 18) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.style.opacity = 1; } else tip.style.opacity = 0; };
   ov.onclick = e => { if (e.target === ov) closeWallMap(); };
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} }
 export function closeWallMap() { if (!W.open) return; W.open = false; dispatchEvent(new Event('miko-wallmap-closed')); const ov = W.ov; ov.classList.remove('on'); setTimeout(() => ov.remove(), 450); }
-addEventListener('keydown', e => { if (!W.open) return; if (['KeyX', 'Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyM'].includes(e.code)) { closeWallMap(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+addEventListener('keydown', e => { if (!W.open || S.menuOpen) return; if (['KeyX', 'KeyC', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyM'].includes(e.code)) { closeWallMap(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
 // ---------------------------------------------------------------- each frame at home: redraw when there's news, and on a fresh start point Miko at it once
 export function updateWallMap(dt, indoor) {

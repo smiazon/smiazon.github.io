@@ -8,8 +8,8 @@
 <title>Miko's Life</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Inter (UI) · JetBrains Mono (keys, numbers, terminal bits) · Fredoka (the radio only) · Cormorant + VT323 stay for the canvas-drawn maps -->
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Josefin+Sans:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300;1,500&family=VT323&family=Silkscreen&family=Caveat+Brush&family=Zen+Old+Mincho:wght@400;700&family=Nunito:wght@500;600;700&display=swap" rel="stylesheet">
+<!-- Literata (the e-ink page's book face) · Inter (UI) · JetBrains Mono (keys, numbers, terminal bits) · Fredoka (the radio only) · Cormorant + VT323 stay for the canvas-drawn maps -->
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,300..600;1,7..72,300..600&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Josefin+Sans:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300;1,500&family=VT323&family=Silkscreen&family=Caveat+Brush&family=Zen+Old+Mincho:wght@400;700&family=Nunito:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ---- Miko UI system: clean and sharp, one look over all the worlds ----
    flat dark glass, 1px hairlines, 2–4 px corners, one accent (amber), Inter for words, JetBrains Mono for keys and numbers.
@@ -1006,101 +1006,327 @@ html.touch #hudstack{display:none!important}/* (the chips are keyboard reminders
 </style>
 <style id="skins">
 /* =====================================================================================================================
-   SKINS (2026-11-30): each pair of glasses dresses the UI in its own world: people's words, the prompt, the chips and the
-   status line, the place names, the case. glasses.js puts the pair on <html data-skin> (and html.skday by day for the
-   pairs the clock turns). No glasses (dog) and the Lab keep the Carnet de nuit. Last on the page, so it wins; positions
-   stay the layout's (one bottom slot, the top-right column), except the bar looks, which sit just above the slot.
+   SKINS (2026-12-01, folded into the e-ink page): the pairs no longer dress the UI in their own worlds. Each keeps one thing,
+   its second ink (--ek-acc): the key in a prompt, the worn pair, the mark by a chosen line, Miko's arrow on the paper.
+   glasses.js still puts the pair on <html data-skin> (and html.skday by day). No glasses (dog) and the Lab keep the red.
    ===================================================================================================================== */
 .talk .who{display:none}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]){--sk-tfont:500 14px/1.4 var(--sk-font);--sk-pfont:var(--sk-tfont);--sk-up:none;--sk-ls:.02em;--sk-rad:0;--sk-line:1px solid var(--sk-edge);--sk-shadow:var(--mk-shadow)}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) .talk{background:var(--sk-tbg,var(--sk-bg))!important;color:var(--sk-tfg,var(--sk-fg))!important;border:var(--sk-tline,var(--sk-line))!important;border-radius:var(--sk-trad,var(--sk-rad))!important;font:var(--sk-tfont)!important;box-shadow:var(--sk-shadow)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) .talk::before{background:var(--sk-tbg,var(--sk-bg))!important;border-color:var(--sk-tedge,var(--sk-edge))!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) :is(.mk-prompt,#prompt,#homeprompt,#rideprompt){background:var(--sk-bg)!important;color:var(--sk-fg)!important;border:var(--sk-line)!important;outline:0!important;border-radius:var(--sk-rad)!important;font:var(--sk-pfont)!important;text-transform:var(--sk-up)!important;letter-spacing:var(--sk-ls)!important;box-shadow:var(--sk-shadow)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) :is(.mk-prompt,#prompt,#homeprompt,#rideprompt) b{border-color:var(--sk-acc)!important;color:var(--sk-acc)!important;font-family:var(--sk-caps)!important;border-radius:var(--sk-krad,var(--sk-rad))!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) kbd{border-color:var(--sk-acc)!important;color:var(--sk-fg)!important;font-family:var(--sk-caps)!important;border-radius:var(--sk-krad,var(--sk-rad))!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) :is(.mk-chip,#menuchip,#mode){font-family:var(--sk-caps)!important;background:var(--sk-bg)!important;color:var(--sk-fg)!important;border:var(--sk-line)!important;border-radius:var(--sk-rad)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #carnetchip b{color:var(--sk-acc)!important;font-family:var(--sk-head)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #carnetchip .d i.on{background:var(--sk-acc)!important;border-color:var(--sk-acc)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) :is(#toast,#area .n,#msg){font-family:var(--sk-head)!important;color:var(--sk-name,var(--mk-cream))!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #area .j{font-family:var(--sk-caps)!important;color:var(--sk-acc)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #area .j::before,html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #area .j::after{background:var(--sk-acc)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs{background:var(--sk-case,var(--sk-bg))!important;color:var(--sk-fg)!important;border:var(--sk-line)!important;border-top:2px solid var(--sk-acc)!important;outline-color:transparent!important;border-radius:var(--sk-rad)!important;box-shadow:var(--sk-shadow)!important;font-family:var(--sk-font)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs :is(.pr,.x){border-color:var(--sk-edge)!important;color:var(--sk-fg)!important;border-radius:var(--sk-krad,var(--sk-rad))!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs .pr b{font-family:var(--sk-head)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs :is(.pr small,.tb.on){color:var(--sk-acc)!important;font-family:var(--sk-caps)!important;border-color:var(--sk-acc)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs .pr.worn{border-color:var(--sk-acc)!important;box-shadow:inset 0 0 0 1px var(--sk-acc)!important;color:var(--sk-acc)!important}
-html[data-skin]:not([data-skin=dog]):not([data-skin=lab]) #specs .hint{font-family:var(--sk-caps)!important;color:var(--sk-fg)!important}
 #specs .hint .fly{margin-top:6px;opacity:.9}
+html[data-skin=nuit]{--ek-acc:#b5541f}
+html[data-skin=eclipse]{--ek-acc:#8c6a1e}
+html:is([data-skin=winter],[data-skin=spring],[data-skin=summer],[data-skin=fall]){--ek-acc:#3f6a4a}
+html:is([data-skin=starry],[data-skin=lantern]){--ek-acc:#2b4a94}
+html[data-skin=cutouts]{--ek-acc:#2747b5}
+html[data-skin=pixel]{--ek-acc:#1d6a68}
+html[data-skin=ligne]{--ek-acc:#b3322a}
+html[data-skin=minuit]{--ek-acc:#b02f6e}
+html[data-skin=human]{--ek-acc:#2a5fb8}
+</style>
+<style id="eink">
+/* =====================================================================================================================
+   E-INK (2026-12-01): the owner asked for a Kindle page, letterpressed. Every surface is one warm paper with a fine grain;
+   words are set in Literata (a book face, made for e-readers) in near-black ink, a second ink (warm grey) for what is less
+   important, Inter small for the odd label; ONE coloured ink per pair of glasses (--ek-acc) for one detail at a time.
+   The press: ink sits a hair into the paper (a white line under each glyph, a faint inner shadow on keys and fields),
+   thin rules, no glows, no gradients, no glass; one soft shadow under a page. Motion: a quiet fade, or the page "refreshing"
+   (a short grey flash settling to the new page), on one ease; nothing slides far or bounces.
+   Last on the page: it wins over CARNET, QUIET, PHONE, LAYOUT. Positions stay LAYOUT's (one bottom slot, the top-right column).
+   ===================================================================================================================== */
+:root{
+  --ek-paper:#efebe2;--ek-paper-2:#e5e0d4;--ek-paper-3:#d9d3c5;--ek-ink:#1f1d1a;--ek-ink-2:#5f5a52;--ek-ink-3:#8e887d;
+  --ek-rule:rgba(31,29,26,.14);--ek-rule-2:rgba(31,29,26,.3);--ek-wash:rgba(31,29,26,.055);--ek-acc:#9b3b2a;
+  --ek-serif:'Literata',Georgia,'Times New Roman',serif;--ek-sans:'Inter',system-ui,-apple-system,sans-serif;
+  --ek-press:0 1px 0 rgba(255,255,255,.55);--ek-deboss:inset 0 1px 2px rgba(31,29,26,.13),inset 0 -1px 0 rgba(255,255,255,.5);
+  --ek-page:0 1px 2px rgba(31,29,26,.16),0 14px 36px rgba(10,8,6,.26);--ek-slip:0 1px 2px rgba(31,29,26,.18),0 6px 18px rgba(10,8,6,.22);
+  --ek-ease:cubic-bezier(.25,.6,.25,1);
+  --ek-grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .12  0 0 0 0 .11  0 0 0 0 .1  0 0 0 .09 0'/></filter><rect width='140' height='140' filter='url(%23g)'/></svg>");
+  --ek-sheet:var(--ek-grain),var(--ek-paper);
+  /* the old names, so every rule and module that reads them gets the page */
+  --mk-cream:var(--ek-ink);--mk-gold:var(--ek-ink);--mk-acc:var(--ek-acc);--mk-acc-ink:var(--ek-paper);
+  --mk-muted:var(--ek-ink-2);--mk-faint:var(--ek-ink-3);--mk-ink:var(--ek-paper);--mk-ink-solid:var(--ek-paper);--mk-raise:var(--ek-wash);
+  --mk-hair:var(--ek-rule);--mk-hair-2:var(--ek-rule-2);--mk-hair-gold:var(--ek-rule-2);--mk-wash:var(--ek-wash);
+  --mk-shadow:var(--ek-page);--mk-blur:none;--mk-radius:2px;--mk-radius-btn:2px;--mk-ease:var(--ek-ease);
+  --mk-serif:var(--ek-serif);--mk-sans:var(--ek-serif);--mk-caps:var(--ek-sans);--mk-mono:var(--ek-sans);
+  --mk-paper:var(--ek-paper);--mk-paper-2:var(--ek-paper-2);--mk-paper-ink:var(--ek-ink);--mk-brick:var(--ek-acc);--mk-verd:var(--ek-ink-2);
+  --mk-ink-flat:var(--ek-paper);--mk-rule:var(--ek-rule);--mk-dot:var(--ek-rule);--mk-orange:var(--ek-ink);--mk-grain:var(--ek-grain)}
+html,body{font-family:var(--ek-serif)}
+/* the film stays the film: the title screen (kept as it was), the credits roll, the cinematic and ride captions are light on dark */
+#loading,#credits,#cine,#ride,#ridebars{--mk-cream:#f3ead8;--mk-gold:#e8b664;--mk-muted:rgba(243,234,216,.64);--mk-faint:rgba(243,234,216,.36);--mk-hair:rgba(232,182,100,.22);--mk-hair-2:rgba(243,234,216,.24);--mk-hair-gold:rgba(232,182,100,.75);--mk-ink:rgba(9,12,24,.84);--mk-wash:rgba(232,182,100,.085);--mk-serif:'Fraunces',Georgia,serif;--mk-sans:var(--mk-serif);--mk-caps:'Josefin Sans',sans-serif}
+#loading kbd,#credits kbd{color:#f3ead8!important;background:rgba(243,234,216,.07)!important;border-color:rgba(232,182,100,.32)!important;box-shadow:none!important}
+#ridebars>b{font-family:var(--ek-serif)!important}
+@keyframes ekIn{from{opacity:0}to{opacity:1}}
+@keyframes ekRefresh{0%{opacity:0}18%{opacity:1;filter:brightness(.55) contrast(1.4)}55%{filter:brightness(1.06)}100%{opacity:1;filter:none}}
 
-/* NUIT CLAIRE · by night navy and sodium orange; by day the print: white rounded bubbles with a black line, plain sans, on its own colours */
-html[data-skin=nuit]{--sk-trad:20px;--sk-font:'Nunito','Inter',system-ui,sans-serif;--sk-head:'Nunito','Inter',sans-serif;--sk-caps:'Nunito','Inter',sans-serif;--sk-bg:rgba(10,16,44,.9);--sk-fg:#ffe2c0;--sk-acc:#ff9a3a;--sk-edge:rgba(255,154,58,.55);--sk-rad:14px;--sk-krad:8px;--sk-name:#ffd2a0;--sk-tfont:600 16px/1.3 var(--sk-font)}
-html[data-skin=nuit].skday{--sk-bg:#fffdf9;--sk-fg:#111;--sk-acc:#111;--sk-edge:#111;--sk-line:2px solid #111;--sk-shadow:none;--sk-name:#fffdf9;--sk-tline:2px solid #111}
-html[data-skin=nuit] .talk{text-align:center!important;padding:9px 18px 10px!important;max-width:min(380px,72vw)!important;border-radius:20px!important}
-html[data-skin=nuit] .talk::before{width:12px!important;height:12px!important;bottom:-8px!important;border-width:0 2px 2px 0!important}
-html[data-skin=nuit].skday :is(#toast,#area .n){text-shadow:0 0 2px #111,0 0 2px #111,0 2px 0 #111!important}
-html[data-skin=nuit].skday #specs .pr canvas{border:2px solid #111;border-radius:6px}
+/* ---- the surfaces: one sheet of paper, a hairline, a soft shadow ---- */
+.mk-panel,.panel,#menu .side,#mainmenu .card,#specs,#metro,#custom,#achtoast,#discover,#objective,body #petcard,#mapcarnet,#radio,#dev{
+  background:var(--ek-sheet)!important;color:var(--ek-ink)!important;border:1px solid var(--ek-rule)!important;outline:0!important;border-radius:2px!important;box-shadow:var(--ek-page)!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:var(--ek-press)!important}
+/* small slips over the town: prompts, notes, names */
+.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#keycap,.talk,#wallmap .close,#viewfinder .tip,#scopeview .tip,#coverflow .title{
+  background:var(--ek-sheet)!important;color:var(--ek-ink)!important;border:1px solid var(--ek-rule)!important;outline:0!important;border-radius:2px!important;box-shadow:var(--ek-slip)!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:var(--ek-press)!important;rotate:none!important}
+.talk::before{background:var(--ek-paper)!important;border-color:var(--ek-rule)!important}
+.talk{font:400 15px/1.45 var(--ek-serif)!important;padding:9px 15px 10px!important}
 
-/* TOTAL ECLIPSE · black, a gold corona round every box (round 3: Space went) */
-html[data-skin=eclipse]{--sk-font:'Josefin Sans',sans-serif;--sk-head:'Josefin Sans',sans-serif;--sk-caps:'Josefin Sans',sans-serif;--sk-bg:rgba(2,2,6,.94);--sk-fg:#f4ead8;--sk-acc:#ffb060;--sk-edge:rgba(255,176,96,.4);--sk-rad:999px;--sk-krad:999px;--sk-up:uppercase;--sk-ls:.18em;--sk-tfont:400 13px/1.5 var(--sk-font);--sk-pfont:600 12px/1 var(--sk-font);--sk-shadow:0 0 0 1px rgba(255,176,96,.35),0 0 26px rgba(255,140,60,.35);--sk-name:#ffd9a8}
-html[data-skin=eclipse] #specs{border-radius:22px!important}
-html[data-skin=eclipse] .talk{border-radius:22px!important;letter-spacing:.06em!important}
+/* ---- type ---- */
+.mk-label,#mainmenu .card .k,#menu .hd .k{font:500 10.5px/1.2 var(--ek-sans)!important;letter-spacing:.12em!important;color:var(--ek-ink-2)!important}
+.mk-item{font:400 17px/1.25 var(--ek-serif)!important;color:var(--ek-ink)!important;border-left:0!important}
+.mk-item:hover,.mk-item.sel,.mk-item.on,.mk-item:focus-visible{font-style:italic!important;color:var(--ek-ink)!important;background:var(--ek-wash)!important;box-shadow:inset 2px 0 0 var(--ek-acc)}
+.mk-btn,.panel button{font:500 12px/1 var(--ek-sans)!important;letter-spacing:.04em!important;text-transform:none!important;color:var(--ek-ink)!important;background:var(--ek-paper)!important;border:1px solid var(--ek-rule-2)!important;border-radius:2px!important;box-shadow:none!important}
+.mk-btn:hover,.mk-btn.sel,.mk-btn.on,.mk-btn:focus-visible,.panel button:hover,.panel button:focus-visible{background:var(--ek-ink)!important;color:var(--ek-paper)!important;border-color:var(--ek-ink)!important;text-shadow:none!important}
+/* a key: a small block pressed into the page */
+.mk-key,kbd{font:600 10.5px/1.3 var(--ek-sans)!important;letter-spacing:.02em!important;padding:.28em .48em .2em!important;color:var(--ek-ink)!important;background:var(--ek-paper-2)!important;border:1px solid var(--ek-rule-2)!important;border-bottom-width:1px!important;border-radius:3px!important;box-shadow:var(--ek-deboss)!important;text-shadow:none!important}
+.mk-chip,#menuchip,#itemchips span,#radiochip,#specschip{font:italic 400 13px/1 var(--ek-serif)!important;letter-spacing:0!important;text-transform:none!important;color:var(--ek-ink)!important;background:var(--ek-sheet)!important;border:1px solid var(--ek-rule)!important;border-radius:2px!important;box-shadow:var(--ek-slip)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:7px 11px!important}
+#specschip.new::after,#radiochip.new::after{background:var(--ek-acc)!important;border-color:var(--ek-paper)!important}
 
-/* SEASONS · the season's own paper: snow white and navy, spring sage, a summer night's teal and gold, autumn rust */
-html:is([data-skin=winter],[data-skin=spring],[data-skin=summer],[data-skin=fall]){--sk-font:'Fraunces',Georgia,serif;--sk-head:'Fraunces',Georgia,serif;--sk-caps:'Josefin Sans',sans-serif;--sk-rad:10px;--sk-krad:6px;--sk-tfont:italic 400 16px/1.35 var(--sk-font)}
-html[data-skin=winter]{--sk-bg:rgba(240,245,252,.94);--sk-fg:#1c2a44;--sk-acc:#3a6ab0;--sk-edge:rgba(58,106,176,.4);--sk-name:#f4f8ff;--sk-shadow:0 10px 30px rgba(20,40,80,.25)}
-html[data-skin=spring]{--sk-bg:rgba(226,238,222,.94);--sk-fg:#24402c;--sk-acc:#c8507a;--sk-edge:rgba(36,64,44,.3);--sk-name:#f2f8ee}
-html[data-skin=summer]{--sk-bg:rgba(10,30,34,.92);--sk-fg:#f4e8c8;--sk-acc:#f0c050;--sk-edge:rgba(240,192,80,.4);--sk-name:#ffe8a8}
-html[data-skin=fall]{--sk-bg:rgba(58,26,12,.92);--sk-fg:#ffe2c4;--sk-acc:#f08a3a;--sk-edge:rgba(240,138,58,.45);--sk-name:#ffd2a8}
+/* ---- prompts: "X  look closer" — the key in the pair's ink, the verb in the book face ---- */
+.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt{font:400 15px/1 var(--ek-serif)!important;font-style:normal!important;letter-spacing:0!important;text-transform:none!important;padding:8px 14px 8px 8px!important}
+:is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#wallmap .close) b{display:inline-block;min-width:22px;height:22px;box-sizing:border-box;padding:0 6px;margin-right:9px;font:600 11px/21px var(--ek-sans)!important;font-style:normal!important;letter-spacing:0!important;text-align:center;color:var(--ek-acc)!important;background:var(--ek-paper-2)!important;border:1px solid var(--ek-rule-2)!important;border-radius:3px!important;box-shadow:var(--ek-deboss)!important;text-shadow:none!important;vertical-align:1px}
+#wallmap .close{font:400 15px/1 var(--ek-serif)!important;letter-spacing:0!important;padding:8px 14px 8px 8px!important;opacity:1!important}
 
-/* STARRY NIGHT · painterly: a brush hand, deep blue swirled with ultramarine, chrome yellow (lantern: an old save's flip, round 4 gone) */
-html:is([data-skin=starry],[data-skin=lantern]){--sk-font:'Caveat Brush','Fraunces',cursive;--sk-head:'Caveat Brush','Fraunces',cursive;--sk-caps:'Caveat Brush','Josefin Sans',cursive;--sk-bg:radial-gradient(ellipse at 18% 30%,rgba(90,140,230,.55),transparent 45%),radial-gradient(ellipse at 82% 70%,rgba(60,110,210,.5),transparent 50%),repeating-radial-gradient(circle at 30% 120%,rgba(255,255,255,.05) 0 3px,transparent 3px 9px),rgba(16,30,90,.94);--sk-fg:#f6ecc0;--sk-acc:#f4d040;--sk-edge:rgba(244,208,64,.55);--sk-rad:16px 22px 14px 26px;--sk-krad:9px 12px 8px 11px;--sk-tfont:400 19px/1.25 var(--sk-font);--sk-pfont:400 19px/1 var(--sk-font);--sk-ls:.01em;--sk-name:#ffe27a}
-html[data-skin=lantern]{--sk-acc:#ff9a4a;--sk-edge:rgba(255,154,74,.55);--sk-bg:radial-gradient(ellipse at 20% 30%,rgba(255,150,80,.25),transparent 50%),rgba(40,20,30,.94)}
-html:is([data-skin=starry],[data-skin=lantern]) #specs .pr b{font-size:15px!important}
+/* ---- the HUD: names and notes on slips of the same paper ---- */
+#mode{font:italic 400 14px/1.35 var(--ek-serif)!important;padding:6px 11px!important;text-transform:none!important}
+#mode:empty{visibility:hidden}
+#dhint{font:italic 400 15px/1 var(--ek-serif)!important;color:var(--ek-ink)!important;padding:8px 13px!important;animation:none!important}
+#toast{font:italic 400 19px/1.3 var(--ek-serif)!important;padding:9px 18px 10px!important}
+#toast:empty{visibility:hidden}
+#toast b{color:var(--ek-acc)!important;font-weight:600}
+#msg{left:50%!important;right:auto!important;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;font:italic 300 min(5vw,28px)/1.25 var(--ek-serif)!important;padding:12px 22px 13px!important}
+#msg:empty{visibility:hidden}
+#area{padding:14px 26px 12px;background:var(--ek-sheet)!important;border:1px solid var(--ek-rule);border-radius:2px;box-shadow:var(--ek-slip);text-shadow:var(--ek-press)}
+#area .n{font:italic 300 clamp(30px,4vw,46px)/1.05 var(--ek-serif)!important;color:var(--ek-ink)!important;text-shadow:var(--ek-press)!important;font-variation-settings:normal}
+#area .j{font:400 13px/1 var(--ek-sans)!important;color:var(--ek-ink-2)!important;text-shadow:none!important;letter-spacing:.02em!important;margin-top:8px!important}
+#street b{font:400 14px/1 var(--ek-serif)!important;color:var(--ek-ink)!important;background:var(--ek-sheet)!important;border:1px solid var(--ek-rule);border-radius:2px!important;box-shadow:var(--ek-slip)!important;text-shadow:var(--ek-press)!important;padding:7px 12px 7px!important}
+#tvhint{font:400 12px/1 var(--ek-sans)!important;letter-spacing:.04em!important;text-transform:none!important;color:var(--ek-ink)!important;width:max-content;left:50%!important;right:auto!important;transform:translateX(-50%);padding:8px 13px!important;text-shadow:none!important}
+#scent{font:italic 400 14px/1 var(--ek-serif)!important;letter-spacing:0!important;text-transform:none!important;padding:7px 12px!important}
+#scent:empty{visibility:hidden}
+#scan{color:var(--ek-ink)!important;text-shadow:none!important;background:var(--ek-sheet);padding:8px 10px;border:1px solid var(--ek-rule);box-shadow:var(--ek-slip)}
+#scan:empty{display:none}
+#keycap{gap:10px!important;font:400 14px/1 var(--ek-serif)!important;letter-spacing:0!important;text-transform:none!important;padding:8px 13px 8px 9px!important}
+#keycap kbd{font-size:12px!important;min-width:30px;padding:5px 8px!important}
+#obline{padding:12px 20px 12px!important}
+#obline .m{font:italic 400 19px/1.35 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#obline small{font:400 12px/1.8 var(--ek-sans)!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--ek-ink-2)!important}
+#obline b{color:var(--ek-acc)!important;background:var(--ek-paper-2)!important;border:1px solid var(--ek-rule-2)!important;border-radius:3px!important;box-shadow:var(--ek-deboss);font-family:var(--ek-sans)!important;text-shadow:none!important}
+.stm{background:var(--ek-ink)!important;color:var(--ek-paper)!important}
+#hudstack{gap:6px!important}
+/* the art alley's caption (events.js, inline): a slip too */
+body>div[style*="left: 6vw"][style*="bottom: 9vh"]{color:var(--ek-ink)!important;text-shadow:var(--ek-press)!important;background:var(--ek-sheet);padding:12px 18px 11px;border:1px solid var(--ek-rule);box-shadow:var(--ek-slip);border-radius:2px}
+body>div[style*="left: 6vw"][style*="bottom: 9vh"]>div:first-child{font:italic 300 min(4.4vw,32px)/1.1 var(--ek-serif)!important}
+body>div[style*="left: 6vw"][style*="bottom: 9vh"]>div+div{font:500 11px var(--ek-sans)!important;letter-spacing:.1em!important;color:var(--ek-ink-2)!important}
+/* the mini map: a round of paper, ringed in ink */
+#minimap{box-shadow:var(--ek-slip)!important;outline:0!important}
+body.playing #minimap.on{opacity:1!important}
 
-/* CUT-OUTS · Matisse's paper: cobalt, lemon, coral, cut a little crooked, a hard shadow under each sheet */
-html[data-skin=cutouts]{--sk-font:'Fredoka','Inter',sans-serif;--sk-head:'Fredoka','Inter',sans-serif;--sk-caps:'Fredoka','Inter',sans-serif;--sk-bg:#2a50c0;--sk-case:#f4f0e4;--sk-fg:#fffaf0;--sk-acc:#f8d23a;--sk-edge:#111;--sk-line:0 solid transparent;--sk-shadow:5px 5px 0 rgba(10,10,20,.85);--sk-tbg:#f05a3a;--sk-tfont:600 16px/1.3 var(--sk-font);--sk-pfont:600 16px/1 var(--sk-font);--sk-name:#f8d23a}
-html[data-skin=cutouts] .talk{transform-origin:50% 100%;rotate:-1.5deg}
-html[data-skin=cutouts] :is(.mk-prompt,#prompt,#homeprompt,#rideprompt){rotate:1deg}
-html[data-skin=cutouts] #specs{color:#1a2a6a!important}html[data-skin=cutouts] #specs :is(.pr,.x,.hint){color:#1a2a6a!important}
-html[data-skin=cutouts] #specs .pr.worn{background:#f8d23a!important;color:#1a2a6a!important;box-shadow:3px 3px 0 #111!important}
-html[data-skin=cutouts] :is(#toast,#area .n){text-shadow:3px 3px 0 #2a50c0!important}
+/* ---- paper notes: the postcard, the first night's note, the pet card ---- */
+#discover .k,#objective .k,body #petcard .k{font:500 11px var(--ek-sans)!important;letter-spacing:.1em!important;color:var(--ek-acc)!important}
+#discover .n,#objective .n,body #petcard .n{font:italic 400 min(6vw,38px)/1.05 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#discover .s,#objective .s,body #petcard .d{font:italic 400 15px/1.45 var(--ek-serif)!important;color:var(--ek-ink-2)!important}
+#discover .u{border-top:1px solid var(--ek-rule)!important;font:400 14px/1.5 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#discover .u b{color:var(--ek-acc)!important}#discover .u i{color:var(--ek-ink-2)!important}
+#objective .f{border-top:1px solid var(--ek-rule)!important;font:400 12px var(--ek-sans)!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--ek-ink-2)!important}
+#objective .k::after{background:var(--ek-rule-2)!important}
+#discover .stamp{mix-blend-mode:multiply}
+#dfx::before{display:none}
+#dfx .frame rect{stroke:var(--ek-ink)!important;filter:none!important}
+#dfx .cn{color:var(--ek-ink)!important;filter:none!important;opacity:.6!important}
+#achtoast .k{font:500 10.5px var(--ek-sans)!important;letter-spacing:.1em!important;color:var(--ek-acc)!important}
+#achtoast .n{font:italic 400 22px/1.05 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#achtoast .d{font:italic 400 13px/1.4 var(--ek-serif)!important;color:var(--ek-ink-2)!important}
+#achtoast canvas{filter:none!important}
 
-/* PIXEL · a game in fine pixels: a pixel face, square boxes with a stepped border, teal and lantern orange */
-html[data-skin=pixel]{--sk-font:'Silkscreen','VT323',monospace;--sk-head:'Silkscreen','VT323',monospace;--sk-caps:'Silkscreen','VT323',monospace;--sk-bg:#0e2430;--sk-fg:#e8f4f0;--sk-acc:#ff8a3a;--sk-edge:#e8f4f0;--sk-line:0 solid transparent;--sk-shadow:0 -3px 0 #e8f4f0,0 3px 0 #e8f4f0,-3px 0 0 #e8f4f0,3px 0 0 #e8f4f0,0 0 0 6px #0e2430;--sk-tfont:400 13px/1.6 var(--sk-font);--sk-pfont:400 13px/1 var(--sk-font);--sk-up:uppercase;--sk-ls:.04em;--sk-name:#ffe0b0}
-html[data-skin=pixel] .talk::before{border-radius:0!important;background:#e8f4f0!important;width:6px!important;height:6px!important;rotate:0deg;transform:none!important;bottom:-9px!important;margin-left:-3px!important;clip-path:none!important}
-html[data-skin=pixel] :is(#toast,#area .n){font-size:min(5vw,30px)!important;text-shadow:3px 3px 0 #0e2430!important;font-style:normal!important}
-html[data-skin=pixel] #specs .pr canvas{image-rendering:pixelated}
+/* ---- the main menu (after the film): a page laid on the left of the opening shot ---- */
+#mainmenu .shade,#mainmenu.boot .shade,#mainmenu.game .shade{right:auto!important;width:min(100vw,calc(2 * clamp(20px,7vw,104px) + 400px))!important;background:var(--ek-sheet)!important;box-shadow:var(--ek-page),1px 0 0 var(--ek-rule)!important}
+#mainmenu.boot .shade::after{display:none!important}
+#mainmenu.game .shade{width:min(100vw,calc(2 * clamp(20px,7vw,104px) + 400px))!important}
+#mainmenu.game::before{content:'';position:absolute;inset:0;background:rgba(20,18,15,.35)}
+#mainmenu,#mainmenu .mk-brand{color:var(--ek-ink)!important;text-shadow:var(--ek-press)}
+#mainmenu .mk-brand h1{font:italic 300 clamp(44px,5.4vw,80px)/.95 var(--ek-serif)!important;letter-spacing:-.015em!important;color:var(--ek-ink)!important;text-shadow:var(--ek-press)!important;font-variation-settings:normal!important}
+#mainmenu .mk-brand .k{font:500 11px var(--ek-sans)!important;letter-spacing:.12em!important;color:var(--ek-ink-2)!important}
+#mainmenu .mk-brand .tag{font:italic 400 16px/1.45 var(--ek-serif)!important;color:var(--ek-ink-2)!important}
+#mainmenu nav button{font:400 22px/1.2 var(--ek-serif)!important;color:var(--ek-ink)!important;padding-top:8px!important;padding-bottom:8px!important;transition:color .2s,opacity .2s!important}
+#mainmenu nav button.lead{font-size:27px!important}
+#mainmenu nav button.sel,#mainmenu nav button:focus-visible{color:var(--ek-ink)!important;font-style:italic!important;background:transparent!important}
+#mainmenu nav button small{font:italic 400 14px/1.3 var(--ek-serif)!important;color:var(--ek-ink-3)!important}
+#mainmenu nav button.sel small{color:var(--ek-ink-2)!important}
+#mainmenu nav .miko{stroke:var(--ek-acc)!important;filter:none!important}
+#mainmenu .confirm{font:italic 400 16px/1.4 var(--ek-serif)!important;color:var(--ek-acc)!important}
+#mainmenu .snd,#mainmenu .foot{font:italic 400 14px var(--ek-serif)!important;color:var(--ek-ink-3)!important;letter-spacing:0!important;text-transform:none!important}
+#mainmenu .foot{right:auto!important;width:min(calc(100vw - 40px),calc(400px))}
+#mainmenu .snd:hover,#mainmenu .snd:focus-visible{color:var(--ek-ink)!important}
+#mainmenu .wake b{background:var(--ek-ink)!important}
+#mainmenu .wake span{font:400 12px var(--ek-sans)!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--ek-ink-2)!important}
+#mainmenu.chosen nav button:not(.sel){opacity:.3}
+#mainmenu .card{border-top:1px solid var(--ek-rule)!important}
+@media (min-width:981px){#mainmenu .card{left:calc(2 * clamp(20px,7vw,104px) + 424px)!important}}/* (beside the page, never over its edge) */
+#mainmenu.incard .card{animation:ekRefresh .34s var(--ek-ease) both}
+#mainmenu .card h2,#menu .sh h2{font:italic 400 28px/1.05 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#mainmenu .tabs{border-bottom-color:var(--ek-rule)!important}
+#mainmenu .tabs button{font:400 16px/1 var(--ek-serif)!important;color:var(--ek-ink-3)!important;border-bottom:1px solid transparent!important}
+#mainmenu .tabs button:hover{color:var(--ek-ink)!important}
+#mainmenu .tabs button.on{color:var(--ek-ink)!important;font-style:italic!important;border-bottom-color:var(--ek-ink)!important}
+#mainmenu .card .x,#specs .x,#menu .back{color:var(--ek-ink)!important;background:transparent!important;border-color:transparent!important;text-shadow:none!important}
+#mainmenu .card .x:hover,#specs .x:hover,#menu .back:hover{background:var(--ek-wash)!important}
+@media (max-width:980px){#mainmenu.incard .shade{width:100vw!important;background:rgba(20,18,15,.4)!important;box-shadow:none!important}}
+@media (max-width:600px) and (orientation:portrait){#mainmenu.boot .shade,#mainmenu .shade{width:100vw!important;top:auto!important;height:62%;box-shadow:0 -1px 0 var(--ek-rule),0 -14px 36px rgba(10,8,6,.22)!important}}
 
-/* LIGNE CLAIRE · by day a plain dark bar along the bottom with the speaker's name over the line; by night the same bar in the night's navy,
-   cream words, an amber key (round 4: the woodblock went) */
-html[data-skin=ligne]{--sk-font:'Inter',system-ui,sans-serif;--sk-head:'Inter',system-ui,sans-serif;--sk-caps:'Inter',system-ui,sans-serif;--sk-bg:rgba(0,0,0,.84);--sk-fg:#fff;--sk-acc:#fff;--sk-edge:rgba(255,255,255,.2);--sk-rad:6px;--sk-krad:4px;--sk-tfont:400 clamp(16px,1.6vw,22px)/1.35 var(--sk-font);--sk-pfont:500 15px/1 var(--sk-font);--sk-name:#fff}
-html[data-skin=ligne]:not(.skday){--sk-bg:rgba(10,14,36,.9);--sk-case:rgba(10,14,36,.94);--sk-fg:#fff3d6;--sk-acc:#ffb347;--sk-edge:rgba(255,243,214,.22);--sk-name:#ffb347}
-html[data-skin=ligne] .talk{left:50%!important;top:auto!important;bottom:calc(var(--slot-lift,var(--slot-b)) + 64px)!important;transform:translateX(-50%)!important;width:min(1100px,calc(100vw - 2 * var(--sa-l)))!important;max-width:none!important;box-sizing:border-box;text-align:left!important;padding:16px 28px 18px!important}
-html[data-skin=ligne] .talk::before{display:none!important}
-html[data-skin=ligne] .talk .who{display:block;font:500 clamp(13px,1.1vw,16px)/1.2 var(--sk-font);opacity:.85;margin-bottom:8px}
+/* ---- the ESC menu: a page held open at the left, fading in like a page turned ---- */
+#menu .scrim{background:rgba(20,18,15,.32)!important}
+#menu .side{border-width:0 1px 0 0!important;transform:none!important;opacity:0;transition:opacity .22s var(--ek-ease)!important}
+#menu.open .side{opacity:1;animation:ekRefresh .34s var(--ek-ease) both}
+#menu .hd{border-bottom:1px solid var(--ek-rule)!important}
+#menu .logo{font:italic 300 30px/1 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#menu nav .sep{background:var(--ek-rule)!important}
+#menu .ssub{color:var(--ek-ink-2)!important;border-bottom-color:var(--ek-rule)!important}
+/* the views (ESC menu and main menu pages) */
+.mkv{color:var(--ek-ink)!important;font-family:var(--ek-serif)!important}
+.mkv h3,.mkv .cred h3{color:var(--ek-ink-2)!important}
+.mkv h3{font:italic 400 15px var(--ek-serif)!important;letter-spacing:0!important;text-transform:none!important}
+.mkv .pl{border-bottom:1px solid var(--ek-rule)!important}
+.mkv .pl .nm{color:var(--ek-ink)!important}.mkv .pl .ds,.mkv .pl:not(.f) .ds{color:var(--ek-ink-2)!important}.mkv .pl .gl{color:var(--ek-acc)!important}
+.mkv .stats{border-color:var(--ek-rule)!important}.mkv .stats div{background:none!important;border-right-color:var(--ek-rule)!important}
+.mkv .stats b{color:var(--ek-ink)!important}.mkv .stats span,.mkv .stats b small{color:var(--ek-ink-3)!important}
+.mkv .achs{background:var(--ek-rule)!important;border-color:var(--ek-rule)!important}
+.mkv .ach,.mkv .ach.on{background:var(--ek-paper)!important}
+.mkv .ach .nm{color:var(--ek-ink)!important}.mkv .ach .ds{color:var(--ek-ink-2)!important}.mkv .ach .dt{color:var(--ek-ink-3)!important}
+.mkv .ach:not(.on) canvas{opacity:.35;filter:grayscale(1)}
+.mkv .album figure{background:var(--ek-paper)!important;box-shadow:var(--ek-slip)!important}
+.mkv .album figcaption{color:var(--ek-ink-2)!important}
+.mkv .album figure:hover,.mkv .album figure.sel{outline-color:var(--ek-ink)!important}
+.mkv .sets{border-top-color:var(--ek-rule)!important}
+.mkv .set{color:var(--ek-ink)!important;border-bottom:1px solid var(--ek-rule)!important;background:none!important}
+.mkv .set .val{color:var(--ek-ink-2)!important}
+.mkv .set:hover,.mkv .set.sel,.mkv .set:focus-visible{background:var(--ek-wash)!important;box-shadow:inset 2px 0 0 var(--ek-acc)!important}
+.mkv .set:hover .nm,.mkv .set.sel .nm{color:var(--ek-ink)!important}
+.mkv .set.sel .val{color:var(--ek-ink)!important}
+.mkv .keys>b,.mkv .keys>span{border-bottom:1px solid var(--ek-rule)!important}
+.mkv .keys>span{color:var(--ek-ink)!important}
+.mkv .cred p{color:var(--ek-ink)!important}.mkv .cred h3:first-child+p{color:var(--ek-ink)!important}
+.mkv .colb{border-color:var(--ek-rule-2)!important}.mkv .colb.on{background:var(--ek-wash)!important}.mkv .colb b{color:var(--ek-ink-3)!important}.mkv .colb.on b{color:var(--ek-acc)!important}
+.mkv .note,.mkv .empty{color:var(--ek-ink-2)!important}
+#mkphoto{background:var(--ek-sheet)!important}
+#mkphoto img{border-color:var(--ek-paper)!important;box-shadow:var(--ek-page)}
+#mkphoto .cap{color:var(--ek-ink-2)!important}
 
-/* MINUIT · blocky uppercase pixel letters in black boxes, the words left to right, the case a list of choices */
-html[data-skin=minuit]{--sk-font:'VT323',monospace;--sk-head:'VT323',monospace;--sk-caps:'VT323',monospace;--sk-bg:#000;--sk-fg:#f4f0f0;--sk-acc:#ff5a9a;--sk-edge:#000;--sk-line:0 solid transparent;--sk-shadow:none;--sk-up:uppercase;--sk-ls:.06em;--sk-tfont:400 clamp(20px,1.9vw,28px)/1.45 var(--sk-font);--sk-pfont:400 22px/1 var(--sk-font);--sk-name:#fff}
-html[data-skin=minuit].skday{--sk-acc:#2ab0c0}
-html[data-skin=minuit] .talk{left:max(var(--sa-l),calc(50vw - 560px))!important;top:auto!important;bottom:calc(var(--slot-lift,var(--slot-b)) + 64px)!important;transform:none!important;width:min(640px,calc(100vw - 2 * var(--sa-l)))!important;max-width:none!important;box-sizing:border-box;text-align:left!important;text-transform:uppercase;padding:22px 30px 26px!important}
-html[data-skin=minuit] .talk::before{display:none!important}
-html[data-skin=minuit] .talk .who{display:block;color:var(--sk-acc);margin-bottom:6px}
-html[data-skin=minuit] .talk .who::before{content:'- '}
-html[data-skin=minuit] :is(#toast,#area .n){text-transform:uppercase;font-style:normal!important;text-shadow:2px 0 0 rgba(255,40,120,.6),-2px 0 0 rgba(40,220,255,.5)!important}
-html[data-skin=minuit] #specs{width:min(420px,calc(100vw - 24px))!important;padding:18px 22px 14px!important}
-html[data-skin=minuit] #specs .row{flex-direction:column!important;align-items:stretch!important;gap:2px!important}
-html[data-skin=minuit] #specs .pr{width:auto!important;flex-direction:row!important;align-items:baseline!important;gap:10px!important;border:0!important;padding:4px 8px!important;text-align:left!important;text-transform:uppercase}
-html[data-skin=minuit] #specs .pr canvas{display:none!important}
-html[data-skin=minuit] #specs .pr .k{position:static!important;background:none!important;color:var(--sk-acc)!important;font:400 20px/1 var(--sk-font)!important}
-html[data-skin=minuit] #specs .pr b{font:400 22px/1.1 var(--sk-font)!important;font-style:normal!important;overflow:visible!important;text-overflow:clip!important;flex:1 1 auto}
-html[data-skin=minuit] #specs .pr b::before{content:'- '}
-html[data-skin=minuit] #specs .pr small{font:400 18px/1 var(--sk-font)!important;margin-left:auto}
-html[data-skin=minuit] #specs .pr.worn,html[data-skin=minuit] #specs .pr:hover{background:#1c1c1c!important;box-shadow:none!important}
+/* ---- the map (M): a page of ink, the carnet beside it ---- */
+#map{background:var(--ek-grain),var(--ek-paper-2)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#map.open #mapwrap{animation:ekRefresh .38s var(--ek-ease) both}
+#map.open #mapcarnet{animation:ekIn .3s var(--ek-ease) both}
+#mapwrap{border:1px solid var(--ek-rule-2)!important;outline:0!important;box-shadow:var(--ek-page)!important;background:var(--ek-paper)}
+#mapc{filter:none!important}
+#maps{mix-blend-mode:multiply!important;opacity:.55!important}
+#maptitle{font:italic 400 22px/1 var(--ek-serif)!important;color:var(--ek-ink)!important;background:transparent!important;border:0!important;box-shadow:none!important}
+#maphelp{font:400 12px var(--ek-sans)!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--ek-ink-2)!important}
+#maplegend{font:400 12px/1.6 var(--ek-sans)!important;letter-spacing:0!important;text-transform:none!important;color:var(--ek-ink)!important;background:var(--ek-sheet)!important;border:1px solid var(--ek-rule)!important;box-shadow:var(--ek-slip)}
+#maplegend i{border-radius:50%!important;box-shadow:inset 0 0 0 1px rgba(31,29,26,.4)}
+#mapzbtn{background:var(--ek-sheet)!important;border:1px solid var(--ek-rule-2)!important;box-shadow:var(--ek-slip)}
+#mapzbtn button{color:var(--ek-ink)!important;border-bottom-color:var(--ek-rule)!important;font:300 19px/1 var(--ek-serif)!important}
+#mapzbtn button:hover,#mapzbtn button:focus-visible{background:var(--ek-wash)!important}
+#mapcarnet{transform:none!important}
+#mapcarnet h3{font:italic 400 24px/1 var(--ek-serif)!important;color:var(--ek-ink)!important;border-bottom:1px solid var(--ek-rule-2)!important}
+#mapcarnet li{border-bottom:1px solid var(--ek-rule)!important;color:var(--ek-ink)!important}
+#mapcarnet li:hover{background:var(--ek-wash)!important}
+#mapcarnet li b{color:var(--ek-ink)!important;font-weight:500!important}
+#mapcarnet li i,#mapcarnet li span{color:var(--ek-ink-3)!important}
+#mapcarnet li.on::after{background:var(--ek-acc)!important}
 
-/* HUMAN VISION · plain and clear: frosted glass, a clean sans, nothing else */
-html[data-skin=human]{--sk-font:'Inter',system-ui,sans-serif;--sk-head:'Inter',system-ui,sans-serif;--sk-caps:'Inter',system-ui,sans-serif;--sk-bg:rgba(250,252,255,.72);--sk-fg:#10161e;--sk-acc:#2a6ad0;--sk-edge:rgba(16,22,30,.12);--sk-rad:12px;--sk-krad:7px;--sk-tfont:500 15px/1.4 var(--sk-font);--sk-pfont:500 15px/1 var(--sk-font);--sk-shadow:0 8px 30px rgba(0,0,0,.18);--sk-name:#fff}
-html[data-skin=human] :is(.talk,.mk-prompt,#prompt,#homeprompt,#rideprompt,#specs,.mk-chip,#mode){backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
-html[data-skin=human] :is(#toast,#area .n){font-style:normal!important;font-weight:300!important}
+/* ---- the métro picker: the line in ink ---- */
+#metro .mh{border-bottom-color:var(--ek-rule)!important}#metro .mh b{color:var(--ek-ink)!important;font:500 12px/1 var(--ek-sans)!important;letter-spacing:.1em}
+#metro .mh::before{background:var(--ek-ink)!important;color:var(--ek-paper)!important;font-family:var(--ek-sans)!important}
+#metro .line:before{background:var(--ek-ink)!important;width:2px!important;left:16px!important}
+#metro .st{font:400 16px/1.2 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#metro .st i{background:var(--ek-paper)!important;border:2px solid var(--ek-ink)!important;box-shadow:none!important}
+#metro .st.cur{font-style:italic;font-weight:400!important}#metro .st.cur i{background:var(--ek-acc)!important;border-color:var(--ek-paper)!important;box-shadow:0 0 0 1.5px var(--ek-ink)!important}
+#metro .st.cur::after{background:var(--ek-acc)!important}
+#metro .st:hover{background:var(--ek-wash)!important;color:var(--ek-ink)!important}
+#metro .mf{border-top-color:var(--ek-rule)!important;color:var(--ek-ink-2)!important}
+
+/* ---- the glasses case: tiles on the page, the worn pair in its own ink ---- */
+#specs{transform:translate(-50%,0)!important;opacity:0;visibility:hidden;transition:opacity .22s var(--ek-ease),visibility 0s .22s!important}
+#specs.open{opacity:1;visibility:visible;transition:opacity .22s var(--ek-ease)!important}
+#specs .tb{color:var(--ek-ink-3)!important}#specs .tb.on,#specs .tb[aria-selected=true]{color:var(--ek-ink)!important;border-bottom-color:var(--ek-ink)!important}
+#specs .gt{color:var(--ek-ink)!important}
+#specs .pr{border:1px solid var(--ek-rule)!important;color:var(--ek-ink)!important;background:transparent!important;box-shadow:none!important;border-radius:2px!important;animation:none!important}
+#specs .pr b{font:italic 400 12.5px/1.15 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#specs .pr small{color:var(--ek-ink-2)!important;font:400 10px/1 var(--ek-sans)!important;letter-spacing:.02em!important;text-transform:none!important}
+#specs .pr canvas{background:var(--ek-paper-2)!important;border:0!important;border-radius:1px!important}
+#specs .pr .k{background:var(--ek-paper)!important;color:var(--ek-ink)!important;box-shadow:var(--ek-deboss)}
+#specs .pr:hover,#specs .pr:focus-visible,#specs .pr.sel{background:var(--ek-wash)!important;border-color:var(--ek-rule-2)!important}
+#specs .pr.worn{border-color:var(--ek-acc)!important;box-shadow:inset 0 0 0 1px var(--ek-acc)!important}
+#specs .pr.worn b{color:var(--ek-acc)!important}
+#specs .hint{color:var(--ek-ink-2)!important}
+#specs .slot.locked canvas,#specs .pr.locked canvas{filter:grayscale(1) opacity(.25)}
+
+/* ---- the radio: no boombox, a page with a dial printed on it ---- */
+#radio{padding:14px 16px 12px!important;transform:translate(-50%,0)!important;opacity:0;visibility:hidden;transition:opacity .22s var(--ek-ease),visibility 0s .22s!important}
+#radio.open{opacity:1;visibility:visible;transition:opacity .22s var(--ek-ease)!important}
+#radio .handle,#radio .ant,#radio .spk{display:none!important}
+#radio .face{padding:0!important;background:none!important;box-shadow:none!important;border-radius:0!important}
+#radio .scr{padding:2px 2px 10px!important;background:none!important;box-shadow:none!important;border-bottom:1px solid var(--ek-rule);border-radius:0!important;color:var(--ek-ink)!important}
+#radio.playing .scr{background:none!important}
+#radio .sr{font:500 10.5px/1 var(--ek-sans)!important;letter-spacing:.1em!important;color:var(--ek-ink-3)!important;padding-right:26px}/* (clear of the ×) */
+#radio .dial{border-bottom-color:var(--ek-ink)!important;background:repeating-linear-gradient(90deg,rgba(31,29,26,.7) 0 1px,transparent 1px 10%) 0 100%/calc(100% + 1px) 7px no-repeat,repeating-linear-gradient(90deg,rgba(31,29,26,.3) 0 1px,transparent 1px 2.5%) 0 100%/calc(100% + 1px) 4px no-repeat!important}
+#radio .dial span{font:400 9px/1 var(--ek-sans)!important;color:var(--ek-ink-2)!important}
+#radio .needle{background:var(--ek-acc)!important}
+#radio .nfq{font:italic 400 26px/1 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#radio .nnm{font:500 11px/1.2 var(--ek-sans)!important;letter-spacing:.06em!important;color:var(--ek-ink)!important}
+#radio .ntg{font:italic 400 13px/1.3 var(--ek-serif)!important;color:var(--ek-ink-2)!important}
+#radio .bar{background:var(--ek-rule)!important}#radio .bar b{background:var(--ek-ink)!important}
+#radio .x{right:-6px!important;top:-6px!important;background:transparent!important;border:0!important;box-shadow:none!important;color:var(--ek-ink)!important}
+#radio .x:hover{background:var(--ek-wash)!important;transform:none!important}
+#radio .list{gap:0!important;margin-top:10px!important;border:1px solid var(--ek-rule);border-radius:2px}
+#radio .st{color:var(--ek-ink)!important;background:transparent!important;border:0!important;border-right:1px solid var(--ek-rule)!important;border-radius:0!important;box-shadow:none!important;transform:none!important}
+#radio .st:last-child{border-right:0!important}
+#radio .st:hover,#radio .st:focus-visible{background:var(--ek-wash)!important}
+#radio .st.on{background:var(--ek-wash)!important;box-shadow:inset 0 -2px 0 var(--ek-acc)!important}
+#radio .st .fq{font:italic 400 19px/1 var(--ek-serif)!important}
+#radio .st b{font:500 9.5px/1.35 var(--ek-sans)!important;letter-spacing:.04em!important;color:var(--ek-ink)!important}
+#radio .st small{color:var(--ek-ink-2)!important}
+#radio .st .num{color:var(--ek-ink-3)!important;font-family:var(--ek-sans)!important}
+#radio .st .eq{background:var(--ek-rule-2)!important;box-shadow:none!important}#radio .st.on .eq{background:var(--ek-acc)!important;box-shadow:none!important}
+#radio .st.locked{opacity:.4;background:transparent!important}
+#radio .ctl{margin-top:12px!important}
+#radio .stop{color:var(--ek-ink)!important;background:var(--ek-paper)!important;border:1px solid var(--ek-rule-2)!important;border-radius:2px!important;box-shadow:none!important;font:500 11px/1 var(--ek-sans)!important;letter-spacing:.04em!important;text-transform:none!important;padding:7px 12px!important}
+#radio .stop:hover{background:var(--ek-ink)!important;color:var(--ek-paper)!important}
+#radio .vol{height:1px!important;background:var(--ek-ink)!important;box-shadow:none!important}
+#radio .vol::-webkit-slider-thumb{width:13px!important;height:13px!important;background:var(--ek-paper)!important;border:1.5px solid var(--ek-ink)!important;box-shadow:none!important}
+#radio .vol::-moz-range-thumb{background:var(--ek-paper)!important;border:1.5px solid var(--ek-ink)!important}
+#radio .hint{color:var(--ek-ink-2)!important}
+
+/* ---- home: the TV around its picture, the record shelf, the wall map ---- */
+#tvfull{background:var(--ek-grain),var(--ek-paper-2)!important}
+#tvfull .pic{border-radius:1px!important;box-shadow:0 0 0 1px var(--ek-ink),var(--ek-page)!important}
+#coverflow{background:none!important;color:var(--ek-ink)!important}
+#coverflow .title{left:50%!important;right:auto!important;top:calc(65% - min(19vh,190px) / 2 - 84px)!important;/* (over the sleeves: the slot under them is the hint's) */transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:10px 18px 9px}
+#coverflow .title b{font:italic 400 20px/1.1 var(--ek-serif)!important;color:var(--ek-ink)!important}
+#coverflow .title span{font:400 12px var(--ek-sans)!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--ek-ink-2)!important}
+#coverflow .sleeve .face{background:var(--ek-paper)!important}
+#wallmap{background:var(--ek-grain),var(--ek-paper-2)!important}
+#wallmap.on canvas{animation:ekRefresh .38s var(--ek-ease) both}
+#wallmap{padding-bottom:64px;box-sizing:border-box}
+#wallmap canvas{width:min(94vw,calc((100vh - 112px) * 1.5))!important;border:1px solid var(--ek-rule-2)!important;border-radius:1px!important;box-shadow:var(--ek-page)!important}
+#wallmap .close{left:50%!important;right:auto!important;bottom:20px!important;transform:translateX(-50%)}/* (under the map, never on it) */
+#wallmap .tip{background:var(--ek-paper)!important;color:var(--ek-ink)!important;box-shadow:var(--ek-slip)!important;border:1px solid var(--ek-rule)}
+
+/* ---- the camera and the telescope: the frame stays the world's; their words on a slip ---- */
+#viewfinder .tip,#scopeview .tip{font:400 13px var(--ek-sans)!important;letter-spacing:.02em!important;text-transform:none!important;padding:8px 13px!important;opacity:1!important}
+#viewfinder .cnt,#scopeview .zoom{font-family:var(--ek-sans)!important}
+
+/* ---- phones: the touch buttons in the same paper ---- */
+#tc button{color:var(--ek-ink)!important;background:var(--ek-sheet)!important;border:1px solid var(--ek-rule-2)!important;box-shadow:var(--ek-slip)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;font:400 13px/1 var(--ek-serif)!important;text-shadow:var(--ek-press)}
+#tc button.down{background:var(--ek-ink)!important;color:var(--ek-paper)!important;border-color:var(--ek-ink)!important;text-shadow:none}
+#tc .b-act{border-color:var(--ek-acc)!important;color:var(--ek-acc)!important}
+#tc .stick{border-color:rgba(239,235,226,.75)!important;background:rgba(239,235,226,.14)!important}
+#tc .knob{background:var(--ek-paper)!important;border-color:var(--ek-ink)!important}
+#tc .stick.run .knob{background:var(--ek-ink)!important}
+#tc .ghost{border-color:rgba(239,235,226,.4)!important}
+#tcturn{background:var(--ek-sheet)!important;color:var(--ek-ink)!important;font-family:var(--ek-serif)!important}
+#tcturn button{color:var(--ek-ink)!important;border-color:var(--ek-rule-2)!important;border-radius:2px!important}
+html.touch #obline,html.touch #scent{max-width:max(220px,calc(100vw - 480px))!important}
+
+/* ---- the dev console and the old editor stay plain ---- */
+#dev,#dev pre,#dev .dh{color:var(--ek-ink)!important}#dev select{background:var(--ek-paper)!important;color:var(--ek-ink)!important}
+@media (prefers-reduced-motion:reduce){#menu.open .side,#mainmenu.incard .card,#map.open #mapwrap,#wallmap.on canvas{animation:none!important}}
 </style>
 </body>
 </html>

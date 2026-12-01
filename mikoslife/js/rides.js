@@ -70,13 +70,13 @@ function board() { const W = ANIM.ferris, b = wheelBase(); let best = null, by =
 function leave() { cineOff(); R.on = false; dog.ride = null; window.__rideFrom = null; dog.sitReq = false; dog.vy = 0; if (R.from) { dog.pos.set(R.from[0], R.from[1] + 0.2, R.from[2]); dog.yaw = R.from[3]; } toast(' '); }
 
 addEventListener('keydown', e => {
-  if ((e.code !== 'KeyX' && !(e.code === 'Escape' && R.on)) || e.repeat || !document.body.classList.contains('playing') || S.indoor) return;/* (X or Esc gets off) */
+  if ((e.code !== 'KeyX' && !(e.code === 'KeyC' && R.on)) || e.repeat || !document.body.classList.contains('playing') || S.indoor || S.menuOpen) return;/* (X or C gets off; ESC is the menu) */
   if (R.on) { leave(); e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (near()) { board(); e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 
 export function updateRides(dt) {
   if (R.on) { R.t += dt; if (R.t > R.turn || S.indoor) leave(); }
-  const show = R.on || near(), t = R.on ? 'X get off' : 'X ride the Grande Roue';
+  const show = R.on || near(), t = R.on ? 'C get off' : 'X ride the Grande Roue';
   pr.style.opacity = show ? (R.on && R.t > 6 ? 0.5 : 0.92) : 0; if (show && pr.dataset.t !== t) { pr.dataset.t = t; pr.innerHTML = t.replace(/^X/, '<b>X</b>'); }
 }

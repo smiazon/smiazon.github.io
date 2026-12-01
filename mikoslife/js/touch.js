@@ -73,7 +73,7 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
 <button class="b big b-jump" data-k="Space" data-hold="1">Jump</button><button class="b act b-bark" data-k="KeyE">Bark</button><button class="b mid b-sniff" data-k="KeyF" data-hold="1">Sniff</button>
 <button class="b mid b-run" data-run="1">Run</button><button class="b b-act" data-act="1">Sit</button>
 <div class="side"><button data-k="Escape">Menu</button><button data-k="KeyM">Map</button><button data-k="KeyI">Glasses</button><button data-k="KeyQ">Radio</button><button data-k="KeyB">Home</button><button data-k="KeyO">Camera</button></div>
-<div class="tvrow"><button data-k="ArrowLeft">Prev</button><button data-k="ArrowRight">Next</button><button data-k="Enter">OK</button><button data-k="KeyX">Full</button><button data-k="Escape">Back</button></div>
+<div class="tvrow"><button data-k="ArrowLeft">Prev</button><button data-k="ArrowRight">Next</button><button data-k="Enter">OK</button><button data-k="KeyX">Full</button><button data-k="KeyC">Back</button></div>
 <button class="back" data-k="Escape">Back</button>`;
   document.body.appendChild(el);
   /* portrait on a phone: a word to turn it (the game still plays upright if the player taps on) */
@@ -147,7 +147,7 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
     actKey = pk ? pk[0] : 'KeyX'; const word = pk ? (pk[1] || 'Go') : (s && s.sitting ? 'Stand' : 'Sit');
     if (actB.textContent !== word) actB.textContent = word;
     if (camB) camB.hidden = !!(s && s.indoor);
-    const back = el.querySelector('.back'); const bw = s && s.item === 'cam' ? 'Close' : 'Back'; if (back.textContent !== bw) back.textContent = bw;
+    const back = el.querySelector('.back'); const bw = s && s.item === 'cam' ? 'Close' : 'Back'; if (back.textContent !== bw) back.textContent = bw; back.dataset.k = item ? 'KeyC' : 'Escape';/* (a page backs out with ESC, the camera and the telescope with C) */
   }, 200);
   /* the photo camera is up: a shutter button where the action button is */
   const snap = document.createElement('button'); snap.className = 'snap'; snap.textContent = 'Photo'; snap.style.cssText = 'right:calc(env(safe-area-inset-right) + 22px);bottom:calc(env(safe-area-inset-bottom) + 30px);width:76px;height:76px;display:none';

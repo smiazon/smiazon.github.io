@@ -16,6 +16,8 @@ import { FURN } from './homefurn.js';
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const NAV = { obj: null, wp: null, route: null, rIn: false, rKey: '', rT: 0, rAge: 9, near: 0, cur: null };
 export const OBJ_COL = '#5ff2ff', WP_COL = '#c08cff';/* cyan: the game's; violet: the player's own */
+/* on the maps (paper, 2026-12-01 e-ink): the game's in ink, the player's own in the red second ink */
+const MAP_OBJ = '#1f1d1a', MAP_WP = '#9b3b2a', PAPER = 'rgba(239,235,226,.95)';
 const dog = () => window.__miko && window.__miko.A && window.__miko.A.dog;
 
 // ---------------------------------------------------------------- the flat's frame (u across, v deep; world.js buildApartment)
@@ -162,16 +164,16 @@ function drawPlan() {
   const PX = PLAN.PX, w = Math.round((PU1 - PU0) * PX), h = Math.round((PV1 - PV0) * PX);
   const c = PLAN.c || (PLAN.c = document.createElement('canvas')); c.width = w; c.height = h; const g = c.getContext('2d');
   const P = (u, v) => [(u - PU0) * PX, (v - PV0) * PX];
-  g.fillStyle = '#0d1018'; g.fillRect(0, 0, w, h);
-  // the floor: warm boards in the rooms, the landing a little darker
-  g.fillStyle = '#2c2833'; { const [a, b] = P(-0.13, -0.16), [d, e] = P(10.87, 10.44); g.fillRect(a, b, d - a, e - b); }
-  g.fillStyle = '#1f1c26'; { const [a, b] = P(1.98, -1.3), [d, e] = P(3.78, -0.1); g.fillRect(a, b, d - a, e - b); }
+  g.fillStyle = '#e4dfd3'; g.fillRect(0, 0, w, h);
+  // the floor: the page itself in the rooms, the landing a little greyer (ink on paper, 2026-12-01)
+  g.fillStyle = '#f1ede4'; { const [a, b] = P(-0.13, -0.16), [d, e] = P(10.87, 10.44); g.fillRect(a, b, d - a, e - b); }
+  g.fillStyle = '#dcd6ca'; { const [a, b] = P(1.98, -1.3), [d, e] = P(3.78, -0.1); g.fillRect(a, b, d - a, e - b); }
   const quad = b => { g.beginPath(); b.pts.forEach(([u, v], i) => { const [x, y] = P(u, v); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
   // furniture: soft gold outlines; low things (rugs, steps) fainter
   g.lineJoin = 'round';
-  for (const b of PLAN.boxes) { if (b.wall) continue; quad(b); g.fillStyle = b.low ? 'rgba(232,182,100,.07)' : 'rgba(232,182,100,.16)'; g.fill(); g.strokeStyle = b.low ? 'rgba(232,182,100,.25)' : 'rgba(240,200,130,.7)'; g.lineWidth = Math.max(1, PX * 0.025); g.stroke(); }
+  for (const b of PLAN.boxes) { if (b.wall) continue; quad(b); g.fillStyle = b.low ? 'rgba(31,29,26,.04)' : 'rgba(31,29,26,.08)'; g.fill(); g.strokeStyle = b.low ? 'rgba(31,29,26,.25)' : 'rgba(31,29,26,.7)'; g.lineWidth = Math.max(1, PX * 0.025); g.stroke(); }
   // walls: cream, solid
-  g.fillStyle = '#e9dfca'; for (const b of PLAN.boxes) if (b.wall) { quad(b); g.fill(); }
+  g.fillStyle = '#2a2723'; for (const b of PLAN.boxes) if (b.wall) { quad(b); g.fill(); }
   PLAN.big = null;
 }
 /* the map's version: the plan bigger, with room and furniture names (upright, the map isn't turned) */
@@ -179,8 +181,8 @@ export function planBig() {
   if (!PLAN.c) return null; if (PLAN.big) return PLAN.big; const k = 2, c = PLAN.big = document.createElement('canvas'); c.width = PLAN.c.width * k; c.height = PLAN.c.height * k; const g = c.getContext('2d');
   g.imageSmoothingEnabled = true; g.drawImage(PLAN.c, 0, 0, c.width, c.height); const PX = PLAN.PX * k, P = (u, v) => [(u - PU0) * PX, (v - PV0) * PX];
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `600 ${Math.round(PX * 0.2)}px Josefin Sans, sans-serif`; g.fillStyle = 'rgba(247,242,230,.82)'; for (const [n, u, v] of ROOMS) { const [x, y] = P(u, v); g.fillText(n.toUpperCase(), x, y); }
-  g.font = `italic 400 ${Math.round(PX * 0.19)}px Fraunces, Georgia, serif`; g.fillStyle = 'rgba(240,200,130,.85)'; const SP = flatSpots();
+  g.font = `600 ${Math.round(PX * 0.2)}px Josefin Sans, sans-serif`; g.fillStyle = 'rgba(31,29,26,.7)'; for (const [n, u, v] of ROOMS) { const [x, y] = P(u, v); g.fillText(n.toUpperCase(), x, y); }
+  g.font = `italic 400 ${Math.round(PX * 0.19)}px Fraunces, Georgia, serif`; g.fillStyle = 'rgba(31,29,26,.55)'; const SP = flatSpots();
   for (const [k2, n] of THINGS) { const p = SP[k2]; if (!p) continue; const [x, y] = P(p[0], p[1]); g.fillText(n, x, y + PX * 0.28); }
   return c;
 }
@@ -235,15 +237,16 @@ function onRoute(px, pz) { const R = NAV.route; if (!R || R.length < 2) return 1
 /* the route ahead of Miko, from her own spot (for drawing) */
 export function routeAhead() { const R = NAV.route, d = dog(); if (!R || !d || NAV.rIn !== !!S.indoor) return null; onRoute(d.pos.x, d.pos.z); const o = [[d.pos.x, d.pos.z]]; if (NAV.cur) o.push(NAV.cur); for (let i = (NAV.seg || 0) + 1; i < R.length; i++) o.push(R[i]); return o; }
 export const routeColor = () => NAV.wp ? WP_COL : OBJ_COL;
+const mapRouteCol = () => NAV.wp ? MAP_WP : MAP_OBJ;
 
 // ---------------------------------------------------------------- drawing helpers for main.js's maps (in whatever transform the map is in)
 /* the route as a glowing line with chevrons every `gap` units pointing the way; w: line width in the context's units */
 export function drawRoute(g, pts, w, gap, P = (x, z) => [x, z]) {
-  if (!pts || pts.length < 2) return; const col = routeColor(), Q = pts.map(([x, z]) => P(x, z));
+  if (!pts || pts.length < 2) return; const col = mapRouteCol(), Q = pts.map(([x, z]) => P(x, z));
   g.save(); g.lineJoin = g.lineCap = 'round'; g.beginPath(); Q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-  g.strokeStyle = 'rgba(8,10,20,.75)'; g.lineWidth = w * 1.9; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke();
+  g.strokeStyle = PAPER; g.lineWidth = w * 1.9; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke();
   // chevrons
-  g.strokeStyle = 'rgba(10,12,24,.9)'; g.lineWidth = w * 0.42; let acc = gap * 0.6;
+  g.strokeStyle = PAPER; g.lineWidth = w * 0.42; let acc = gap * 0.6;
   for (let i = 0; i + 1 < Q.length; i++) { const [ax, ay] = Q[i], [bx, by] = Q[i + 1], L = Math.hypot(bx - ax, by - ay); if (!L) continue; const ux = (bx - ax) / L, uy = (by - ay) / L;
     while (acc < L) { const x = ax + ux * acc, y = ay + uy * acc, s = w * 0.62; g.beginPath(); g.moveTo(x - ux * s - uy * s, y - uy * s + ux * s); g.lineTo(x + ux * s * 0.6, y + uy * s * 0.6); g.lineTo(x - ux * s + uy * s, y - uy * s - ux * s); g.stroke(); acc += gap; }
     acc -= L; }
@@ -251,16 +254,16 @@ export function drawRoute(g, pts, w, gap, P = (x, z) => [x, z]) {
 }
 /* a target's dot: cyan disc (objective) or violet pin-diamond (waypoint), radius r */
 export function drawDot(g, x, y, r, kind, T = 0) {
-  const col = kind === 'wp' ? WP_COL : OBJ_COL; g.save(); g.translate(x, y);
-  const pulse = 1 + 0.25 * (0.5 + 0.5 * Math.sin(T * 3)); g.globalAlpha = 0.35; g.fillStyle = col; g.beginPath(); g.arc(0, 0, r * 1.7 * pulse, 0, TAU); g.fill(); g.globalAlpha = 1;
-  g.fillStyle = col; g.strokeStyle = 'rgba(8,10,20,.95)'; g.lineWidth = r * 0.35; g.beginPath();
+  const col = kind === 'wp' ? MAP_WP : MAP_OBJ; g.save(); g.translate(x, y);
+  const pulse = 1 + 0.25 * (0.5 + 0.5 * Math.sin(T * 3)); g.globalAlpha = 0.18; g.fillStyle = col; g.beginPath(); g.arc(0, 0, r * 1.7 * pulse, 0, TAU); g.fill(); g.globalAlpha = 1;
+  g.fillStyle = col; g.strokeStyle = PAPER; g.lineWidth = r * 0.35; g.beginPath();
   if (kind === 'wp') { g.moveTo(0, -r * 1.25); g.lineTo(r, 0); g.lineTo(0, r * 1.25); g.lineTo(-r, 0); g.closePath(); } else g.arc(0, 0, r, 0, TAU);
   g.stroke(); g.fill(); g.restore();
 }
 /* off the mini map: the dot held on its rim with a little arrow pointing out toward it */
 export function drawEdge(g, cx, cy, R, ang, r, kind) {
-  const col = kind === 'wp' ? WP_COL : OBJ_COL, x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R; g.save(); g.translate(x, y); g.rotate(ang);
-  g.fillStyle = col; g.strokeStyle = 'rgba(8,10,20,.95)'; g.lineWidth = r * 0.3; g.beginPath(); g.moveTo(r * 1.9, 0); g.lineTo(r * 0.5, -r * 1.1); g.lineTo(r * 0.5, r * 1.1); g.closePath(); g.stroke(); g.fill(); g.restore();
+  const col = kind === 'wp' ? MAP_WP : MAP_OBJ, x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R; g.save(); g.translate(x, y); g.rotate(ang);
+  g.fillStyle = col; g.strokeStyle = PAPER; g.lineWidth = r * 0.3; g.beginPath(); g.moveTo(r * 1.9, 0); g.lineTo(r * 0.5, -r * 1.1); g.lineTo(r * 0.5, r * 1.1); g.closePath(); g.stroke(); g.fill(); g.restore();
   drawDot(g, x, y, r * 0.8, kind);
 }
 window.__mikoNav = { setObjective, clearObjective, setWaypoint, clearWaypoint, flatXZ, flatSpot, flatSpots, NAV, G, PLAN };

@@ -517,21 +517,21 @@ await brk('input, customization');
 // ---------------------------------------------------------------- map
 const mapC=$('mapc'),mapO=$('mapo');let mapBuilt=false;
 function buildMap(){const MW=Wm.MW,MH=Wm.MH,MASK=Wm.MASK;mapFit();mapC.width=MW;mapC.height=MH;mapO.width=MW;mapO.height=MH;const g=mapC.getContext('2d'),img=g.createImageData(MW,MH),d=img.data;
-  /* night paper: roadway a clear slate, sidewalks and paths paler still, lawns green, the river deep blue, buildings dark with a lit edge */
-  const COL={0:[30,29,38],1:[74,77,98],2:[124,120,132],3:[14,30,64],4:[30,66,42],5:[20,18,25],6:[56,48,40],7:[96,86,108],8:[30,56,38],9:[150,132,100]},EDGE=[66,58,64];
+  /* ink on paper (2026-12-01, e-ink): the page for the ground, roads left white, lawns and the river a grey wash, buildings a mid grey pressed in with an inked edge */
+  const COL={0:[232,227,216],1:[247,244,237],2:[223,218,206],3:[193,198,201],4:[212,212,197],5:[184,178,168],6:[214,207,194],7:[228,223,212],8:[203,204,188],9:[222,212,190]},EDGE=[74,69,62];
   for(let k=0;k<MASK.length;k++){const m=MASK[k];let c=COL[m]||COL[0];if(m===5){const x=k%MW;if((x>0&&MASK[k-1]!==5)||(x<MW-1&&MASK[k+1]!==5)||(k>=MW&&MASK[k-MW]!==5)||(k+MW<MASK.length&&MASK[k+MW]!==5))c=EDGE;}const o=k*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255;}g.putImageData(img,0,0);mapBuilt=true;}
 /* the map's frame fits the town, or (at home) the flat's plan */
 let mapIn=false;const mapIC=document.createElement('canvas');mapIC.id='mapin';$('mapzoom').appendChild(mapIC);
-{const st=document.createElement('style');st.textContent='#mapin{display:none}#map.inplan #mapc,#map.inplan #mapo,#map.inplan #maps{display:none!important}#map.inplan #mapin{display:block}#map.inplan #mapwrap{background:#0d1018}';document.head.appendChild(st);}
+{const st=document.createElement('style');st.textContent='#mapin{display:none}#map.inplan #mapc,#map.inplan #mapo,#map.inplan #maps{display:none!important}#map.inplan #mapin{display:block}#map.inplan #mapwrap{background:#e4dfd3}';document.head.appendChild(st);}
 function mapFit(asp){asp=asp||Wm.MW/Wm.MH;const w=$('mapwrap');w.style.aspectRatio=String(asp);w.style.width=`min(calc(94vw - var(--mkcw,0px)),calc(82vh*${asp.toFixed(3)}))`;}
 function drawMapOverlay(){const MW=Wm.MW,MH=Wm.MH,X0=Wm.X0,Z0=Wm.Z0;const g=mapO.getContext('2d');g.clearRect(0,0,MW,MH);const P=(x,z)=>[x-X0,z-Z0];
-  g.textAlign='center';g.fillStyle='rgba(255,220,240,0.55)';g.font='600 26px Josefin Sans, sans-serif';for(const [n,x,z] of MAP_LABELS){const [px,pz]=P(x,z);g.fillText(n,px,pz);}
-  g.fillStyle='rgba(255,255,255,0.5)';g.font='600 14px Josefin Sans, sans-serif';g.fillText('© OpenStreetMap contributors',MW-150,MH-14);
-  g.font='600 14px Josefin Sans, sans-serif';
-  for(const L of LANDMARKS){const [px,pz]=P(L.x,L.z);g.fillStyle=L.station?'#4a8aff':'#ffd98a';g.beginPath();g.arc(px,pz,L.station?7:5,0,TAU);g.fill();g.fillStyle='rgba(255,255,255,0.8)';g.fillText(en(L.name).replace('Ⓜ ',''),px,pz-10);}
+  g.textAlign='center';g.fillStyle='rgba(31,29,26,0.42)';g.font='italic 400 30px Literata, Georgia, serif';for(const [n,x,z] of MAP_LABELS){const [px,pz]=P(x,z);g.fillText(n,px,pz);}
+  g.fillStyle='rgba(31,29,26,0.5)';g.font='400 14px Inter, sans-serif';g.fillText('© OpenStreetMap contributors',MW-150,MH-14);
+  g.font='500 15px Inter, sans-serif';
+  for(const L of LANDMARKS){const [px,pz]=P(L.x,L.z);g.fillStyle='#1f1d1a';g.beginPath();g.arc(px,pz,L.station?7:5,0,TAU);g.fill();if(L.station){g.fillStyle='#efebe2';g.beginPath();g.arc(px,pz,3,0,TAU);g.fill();}g.fillStyle='rgba(31,29,26,0.78)';g.fillText(en(L.name).replace('Ⓜ ',''),px,pz-10);}
   drawExploreMap(g,S.time);
-  for(const o of A.orbs){const [px,pz]=P(o.x,o.z);g.strokeStyle=o.got?'rgba(255,255,255,0.3)':'#fff3c4';g.lineWidth=3;g.beginPath();g.arc(px,pz,9,0,TAU);g.stroke();}
-  const [dx,dz]=P(A.dog.pos.x,A.dog.pos.z);g.save();g.translate(dx,dz);g.rotate(-A.dog.yaw+PI);g.fillStyle='#d8b27a';g.beginPath();g.moveTo(0,-18);g.lineTo(11,12);g.lineTo(0,6);g.lineTo(-11,12);g.closePath();g.fill();g.restore();
+  for(const o of A.orbs){const [px,pz]=P(o.x,o.z);g.strokeStyle=o.got?'rgba(31,29,26,0.2)':'#1f1d1a';g.lineWidth=3;g.beginPath();g.arc(px,pz,9,0,TAU);g.stroke();}
+  const [dx,dz]=P(A.dog.pos.x,A.dog.pos.z);g.save();g.translate(dx,dz);g.rotate(-A.dog.yaw+PI);g.fillStyle='#9b3b2a';g.strokeStyle='#efebe2';g.lineWidth=3;g.lineJoin='round';g.beginPath();g.moveTo(0,-18);g.lineTo(11,12);g.lineTo(0,6);g.lineTo(-11,12);g.closePath();g.stroke();g.fill();g.restore();
   if(S.fly){const [fx,fz]=P(fly.pos.x,fly.pos.z);g.strokeStyle='#7ff3ff';g.lineWidth=3;g.strokeRect(fx-10,fz-10,20,20);}
   navMapLayer(g,P,1,S.indoor?null:NV.routeAhead(),false);
 }
@@ -540,7 +540,7 @@ function navMapLayer(g,P,u,route,inside){const zs=Math.sqrt(MZ.z),T=S.time;const
   if(route)NV.drawRoute(g,route,(inside?0.09*u:7)/zs,(inside?0.7*u:60)/zs,P);
   const o=NV.NAV.obj,w=NV.NAV.wp;
   for(const [t,k] of [[o,'obj'],[w,'wp']]){if(!t||!!t.indoor!==!!inside&&inside)continue;let x=t.x,z=t.z;if(!inside&&t.indoor&&Wm.APT.door)[x,z]=Wm.APT.door;const [px,pz]=P(x,z);NV.drawDot(g,px,pz,(inside?0.13*u:11)/zs,k,T);
-    if(k==='obj'&&t.label){g.save();g.font=`italic 500 ${Math.round((inside?0.2*u:26)/zs)}px Fraunces, Georgia, serif`;g.textAlign='left';g.textBaseline='middle';g.lineWidth=(inside?0.05*u:5)/zs;g.strokeStyle='rgba(8,10,20,.85)';const tx=px+(inside?0.24*u:20)/zs;g.strokeText(t.label,tx,pz);g.fillStyle='#e8fbff';g.fillText(t.label,tx,pz);g.restore();}}
+    if(k==='obj'&&t.label){g.save();g.font=`italic 500 ${Math.round((inside?0.2*u:26)/zs)}px Literata, Georgia, serif`;g.textAlign='left';g.textBaseline='middle';g.lineWidth=(inside?0.05*u:5)/zs;g.strokeStyle='rgba(239,235,226,.92)';const tx=px+(inside?0.24*u:20)/zs;g.strokeText(t.label,tx,pz);g.fillStyle='#1f1d1a';g.fillText(t.label,tx,pz);g.restore();}}
   if(NAVC.on&&!!NAVC.inside===!!inside){const q=NAVC.inside?NV.flatXZ(NAVC.a,NAVC.b):{x:NAVC.a,z:NAVC.b},[cx,cz]=P(q.x,q.z);const r=(inside?0.22*u:18)/zs;g.save();g.strokeStyle='rgba(8,10,20,.9)';g.lineWidth=r*0.42;
     const cross=()=>{g.beginPath();g.arc(cx,cz,r,0,TAU);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){g.moveTo(cx+a*r*0.55,cz+b*r*0.55);g.lineTo(cx+a*r*1.6,cz+b*r*1.6);}g.stroke();};cross();g.strokeStyle='#f7f2e6';g.lineWidth=r*0.18;cross();g.restore();}}
 /* the map at home: the flat's plan, Miko's arrow, the route and the dots */
@@ -548,8 +548,8 @@ function drawMapIndoor(){const B=NV.planReady()&&NV.planBig();if(!B)return;if(ma
   const L=NV.PLAN,u=B.width/(L.PU1-L.PU0),P=(x,z)=>{const [a,b]=NV.flatUV(x,z);return [(a-L.PU0)*u,(b-L.PV0)*u];};
   navMapLayer(g,P,u,S.indoor?NV.routeAhead():null,true);
   if(S.indoor){const [dx,dz]=P(A.dog.pos.x,A.dog.pos.z),fx=Math.sin(A.dog.yaw),fz=Math.cos(A.dog.yaw),[c,s]=[Math.cos(Wm.APT.entryYaw||0),Math.sin(Wm.APT.entryYaw||0)],lu=fx*c-fz*s,lv=fx*s+fz*c;
-    g.save();g.translate(dx,dz);g.rotate(Math.atan2(lu,-lv));const a=0.27*u;g.fillStyle='#f2c98a';g.strokeStyle='rgba(10,12,20,.9)';g.lineWidth=a*0.16;g.beginPath();g.moveTo(0,-a);g.lineTo(a*0.66,a*0.66);g.lineTo(0,a*0.33);g.lineTo(-a*0.66,a*0.66);g.closePath();g.fill();g.stroke();g.restore();}
-  {/* north, in the corner: the plan is drawn the flat's way up */const [c,s]=[Math.cos(Wm.APT.entryYaw||0),Math.sin(Wm.APT.entryYaw||0)],nu=s,nv=-c,x=B.width-0.55*u,y=0.55*u,r=0.28*u;g.save();g.translate(x,y);g.rotate(Math.atan2(nu,-nv));g.fillStyle='rgba(247,242,230,.85)';g.beginPath();g.moveTo(0,-r);g.lineTo(r*0.45,r*0.3);g.lineTo(-r*0.45,r*0.3);g.closePath();g.fill();g.rotate(-Math.atan2(nu,-nv));g.font=`600 ${Math.round(r*0.8)}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,r*1.35);g.restore();}}
+    g.save();g.translate(dx,dz);g.rotate(Math.atan2(lu,-lv));const a=0.27*u;g.fillStyle='#9b3b2a';g.strokeStyle='#efebe2';g.lineWidth=a*0.16;g.beginPath();g.moveTo(0,-a);g.lineTo(a*0.66,a*0.66);g.lineTo(0,a*0.33);g.lineTo(-a*0.66,a*0.66);g.closePath();g.fill();g.stroke();g.restore();}
+  {/* north, in the corner: the plan is drawn the flat's way up */const [c,s]=[Math.cos(Wm.APT.entryYaw||0),Math.sin(Wm.APT.entryYaw||0)],nu=s,nv=-c,x=B.width-0.55*u,y=0.55*u,r=0.28*u;g.save();g.translate(x,y);g.rotate(Math.atan2(nu,-nv));g.fillStyle='rgba(31,29,26,.8)';g.beginPath();g.moveTo(0,-r);g.lineTo(r*0.45,r*0.3);g.lineTo(-r*0.45,r*0.3);g.closePath();g.fill();g.rotate(-Math.atan2(nu,-nv));g.font=`600 ${Math.round(r*0.8)}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,r*1.35);g.restore();}}
 
 /* the mini map (top right): the town map's own picture, turned so the way the camera looks is up, Miko's arrow in the middle, the
    places as small lights, the route and the dots (held on the rim with an arrow when off it); at home the flat's plan the same way.
@@ -559,23 +559,23 @@ function drawMiniMap(){const c=MM.c;if(!c)return;const inn=!!S.indoor;const on=s
   const px=Math.round(c.clientWidth*(devicePixelRatio||1));if(!px)return;if(px!==MM.px){MM.px=c.width=c.height=px;MM.g=c.getContext('2d');}if(!mapBuilt)buildMap();
   const g=MM.g,r=px/2,R=inn?MM.RI:MM.R,k=r/R,wx=A.dog.pos.x,wz=A.dog.pos.z;camera.getWorldDirection(_mmv);const th=-PI/2-Math.atan2(_mmv.z,_mmv.x),s1=(px/148)/k,cs=Math.cos(th),sn=Math.sin(th);
   const scr=(x,z)=>{const ox=(x-wx)*k,oz=(z-wz)*k;return [r+cs*ox-sn*oz,r+sn*ox+cs*oz];};
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,px,px);g.save();g.beginPath();g.arc(r,r,r,0,TAU);g.clip();g.fillStyle='#0d1018';g.fillRect(0,0,px,px);
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,px,px);g.save();g.beginPath();g.arc(r,r,r,0,TAU);g.clip();g.fillStyle='#e4dfd3';g.fillRect(0,0,px,px);
   g.translate(r,r);g.rotate(th);g.scale(k,k);g.translate(-wx,-wz);g.imageSmoothingEnabled=true;
   if(inn){const L=NV.PLAN,ca=Math.cos(Wm.APT.entryYaw||0),sa=Math.sin(Wm.APT.entryYaw||0);g.save();g.transform(ca,-sa,sa,ca,Wm.APT.ox,Wm.APT.oz);g.translate(L.PU0,L.PV0);g.scale(1/L.PX,1/L.PX);g.drawImage(L.c,0,0);g.restore();}
   else{g.save();g.translate(Wm.X0,Wm.Z0);g.drawImage(mapC,0,0);g.restore();
-    for(const L of LANDMARKS){if(Math.abs(L.x-wx)>R*1.5||Math.abs(L.z-wz)>R*1.5)continue;g.fillStyle=L.station?'#4a8aff':'#ffd98a';g.beginPath();g.arc(L.x,L.z,3.2*s1,0,TAU);g.fill();}}
+    for(const L of LANDMARKS){if(Math.abs(L.x-wx)>R*1.5||Math.abs(L.z-wz)>R*1.5)continue;g.fillStyle='#1f1d1a';g.beginPath();g.arc(L.x,L.z,3.2*s1,0,TAU);g.fill();}}
   const rt=NV.routeAhead();if(rt)NV.drawRoute(g,rt,(inn?3.2:3.4)*s1,(inn?20:24)*s1);
   g.restore();
-  if(inn){g.save();g.font=`600 ${Math.max(9,Math.round(px*0.06))}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(247,242,230,.5)';
+  if(inn){g.save();g.font=`600 ${Math.max(9,Math.round(px*0.06))}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(31,29,26,.5)';
     for(const [n,u,v] of NV.planRooms()){const p=NV.flatXZ(u,v),[x,y]=scr(p.x,p.z);if(Math.hypot(x-r,y-r)<r*0.78)g.fillText(n.toUpperCase(),x,y);}g.restore();}
   /* north: a small mark on the rim */
-  {g.save();g.translate(r,r);g.rotate(th);g.translate(0,-r*0.85);g.rotate(-th);const n=px*0.075;g.fillStyle='rgba(13,16,24,.75)';g.beginPath();g.arc(0,0,n*0.85,0,TAU);g.fill();g.fillStyle='rgba(247,242,230,.92)';g.font=`600 ${Math.round(n)}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,n*0.06);g.restore();}
+  {g.save();g.translate(r,r);g.rotate(th);g.translate(0,-r*0.85);g.rotate(-th);const n=px*0.075;g.fillStyle='rgba(239,235,226,.92)';g.beginPath();g.arc(0,0,n*0.85,0,TAU);g.fill();g.fillStyle='#1f1d1a';g.font=`600 ${Math.round(n)}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,n*0.06);g.restore();}
   /* the dots: on the map where they are, or held on its rim pointing the way */
   for(const [t,kd] of [[NV.NAV.obj,'obj'],[NV.NAV.wp,'wp']]){if(!t)continue;let x=t.x,z=t.z;if(!inn&&t.indoor&&Wm.APT.door)[x,z]=Wm.APT.door;
     const [sx,sy]=scr(x,z),dd=Math.hypot(sx-r,sy-r),rim=r*0.84,rd=Math.max(3.2,px*0.032);if(dd<rim&&!(inn&&!t.indoor))NV.drawDot(g,sx,sy,rd,kd,S.time);else NV.drawEdge(g,r,r,rim-rd,Math.atan2(sy-r,sx-r),rd,kd);}
   /* Miko's arrow, in the middle */
-  {g.save();g.translate(r,r);g.rotate(th-A.dog.yaw+PI);const s=px/148;g.fillStyle='#f2c98a';g.strokeStyle='rgba(10,12,20,.9)';g.lineWidth=1.5*s;g.beginPath();g.moveTo(0,-9*s);g.lineTo(6*s,6*s);g.lineTo(0,3*s);g.lineTo(-6*s,6*s);g.closePath();g.fill();g.stroke();g.restore();}
-  const vg=g.createRadialGradient(r,r,r*0.6,r,r,r);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.45)');g.fillStyle=vg;g.beginPath();g.arc(r,r,r,0,TAU);g.fill();}
+  {g.save();g.translate(r,r);g.rotate(th-A.dog.yaw+PI);const s=px/148;g.fillStyle='#9b3b2a';g.strokeStyle='#efebe2';g.lineWidth=1.5*s;g.beginPath();g.moveTo(0,-9*s);g.lineTo(6*s,6*s);g.lineTo(0,3*s);g.lineTo(-6*s,6*s);g.closePath();g.fill();g.stroke();g.restore();}
+  g.strokeStyle='rgba(31,29,26,.85)';g.lineWidth=Math.max(1,px/148);g.beginPath();g.arc(r,r,r-g.lineWidth/2,0,TAU);g.stroke();}/* (an inked rim, no vignette: paper) */
 let soundMapOn=false;
 function drawSoundMap(){const sc=$('maps');if(!soundMapOn){sc.style.display='none';$('maplegend').style.display='none';return;}
   const cv=soundMapCanvas(Wm.MW,Wm.MH,Wm.X0,Wm.Z0,()=>{if(soundMapOn)drawSoundMap();});sc.style.display='block';const lg=$('maplegend');lg.style.display='block';

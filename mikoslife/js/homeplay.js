@@ -2,7 +2,7 @@
 //  Home, played: the keyboard and the drum kit in the studio. X at either sits Miko at it (home.js), and then the computer's keys are
 //  the instrument: at the keyboard A S D F G H J K L ; are the white keys up from middle C and W E T Y U O P the black ones between
 //  (they go down as they're held); at the kit Space is the kick, J the snare, H and U the hi-hat shut and open, F G K the toms, Y the
-//  crash, L the ride (the heads flash, the cymbals rock). X again, Escape, or walking off (the arrows; at the kit W A S D too) leaves.
+//  crash, L the ride (the heads flash, the cymbals rock). X again, C, or walking off (the arrows; at the kit W A S D too) leaves.
 //  Both are recordings when this copy has them (audio/free/sfx: an upright piano sampled every fifth, VSCO 2 CE, the notes between pitched
 //  from the nearest; a jazz kit, Virtuosity Drums, shared with the Fanal in audio/tv/shared; all CC0), synthesized on the spot otherwise, into the game's own sfx bus, so the sound
 //  switch and the master volume hold.
@@ -14,7 +14,7 @@ import { AU, recBuf } from './audio.js';
 import { FURN } from './homefurn.js';
 
 export const PLAY = { on: null, t: 0 };
-export const PLAY_HINT = { piano: 'a s d f g h j k l ; · w e t y u o p · esc leave', drums: 'space kick · j snare · h u hat · f g k toms · y crash · l ride · esc leave' };/* (X leaves too) */
+export const PLAY_HINT = { piano: 'a s d f g h j k l ; · w e t y u o p · c leave', drums: 'space kick · j snare · h u hat · f g k toms · y crash · l ride · c leave' };/* (X leaves too) */
 const WHITE = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'], W_MIDI = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76];
 const BLACK = ['KeyW', 'KeyE', 'KeyT', 'KeyY', 'KeyU', 'KeyO', 'KeyP'], B_MIDI = [61, 63, 66, 68, 70, 73, 75];
 const DRUM = { Space: 'kick', KeyJ: 'snare', KeyH: 'hat', KeyU: 'open', KeyF: 'tom1', KeyG: 'tom2', KeyK: 'tom3', KeyY: 'crash', KeyL: 'ride' };
@@ -73,8 +73,8 @@ function playCam(cam, dt) { const g = APT.group, FY = APT.fy, k = 1 - Math.exp(-
 export function playKey(e, down) { const c = e.code;
   if (!down) { const w = WHITE.indexOf(c), b = BLACK.indexOf(c); if (PLAY.on === 'piano' && (w >= 0 || b >= 0)) { noteOff(c); FURN.piano.press(b >= 0, b >= 0 ? b : w, false); } return false; }
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
-  if (c === 'KeyX' || c === 'Escape') { if (!e.repeat) stopPlay(); return true; }
-  if (/^Arrow|^Shift/.test(c) || c === 'KeyN' || (PLAY.on === 'drums' && /^Key[WASD]$/.test(c))) return false;/* walking off is the game's own; N is still the sound switch */
+  if (c === 'KeyX' || c === 'KeyC') { if (!e.repeat) stopPlay(); return true; }
+  if (/^Arrow|^Shift/.test(c) || c === 'KeyN' || c === 'Escape' || (PLAY.on === 'drums' && /^Key[WASD]$/.test(c))) return false;/* walking off is the game's own; N is still the sound switch; ESC the menu */
   if (e.repeat) return true;
   if (PLAY.on === 'piano') { const w = WHITE.indexOf(c), b = BLACK.indexOf(c); if (w >= 0 || b >= 0) { noteOn(c, b >= 0 ? B_MIDI[b] : W_MIDI[w]); FURN.piano.press(b >= 0, b >= 0 ? b : w, true); dog.happyT = Math.max(dog.happyT || 0, 0.5); } }
   else if (DRUM[c]) { drum(DRUM[c]); dog.happyT = Math.max(dog.happyT || 0, 0.5); }

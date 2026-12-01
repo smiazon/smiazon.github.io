@@ -14,10 +14,10 @@ export const itemActive = () => I.cam || S.scope;
 
 // ---------------------------------------------------------------- markup
 const vf = document.createElement('div'); vf.id = 'viewfinder';
-vf.innerHTML = `<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="x"></i><div class="cnt"></div><div class="tip"><kbd>T</kbd> photo &nbsp;·&nbsp; scroll zoom &nbsp;·&nbsp; <kbd>O</kbd> close</div><div class="flash"></div>`;
+vf.innerHTML = `<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="x"></i><div class="cnt"></div><div class="tip"><kbd>T</kbd> photo &nbsp;·&nbsp; scroll zoom &nbsp;·&nbsp; <kbd>C</kbd> close</div><div class="flash"></div>`;
 document.body.appendChild(vf);
 const sc = document.createElement('div'); sc.id = 'scopeview';
-sc.innerHTML = `<div class="ring"></div><div class="ret"><i></i><i></i></div><div class="zoom"></div><div class="tip">scroll zoom &nbsp;·&nbsp; <kbd>L</kbd> close</div>`;
+sc.innerHTML = `<div class="ring"></div><div class="ret"><i></i><i></i></div><div class="zoom"></div><div class="tip">scroll zoom &nbsp;·&nbsp; <kbd>C</kbd> close</div>`;
 document.body.appendChild(sc);
 const chips = document.createElement('div'); chips.id = 'itemchips'; (document.getElementById('hudstack') || document.body).appendChild(chips);/* (in the top-left HUD stack, under the menu / glasses / radio chips) */
 const polaroid = document.createElement('img'); polaroid.id = 'polaroid'; document.body.appendChild(polaroid);
@@ -77,6 +77,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyO') { toggleCamera(); e.stopImmediatePropagation(); return; }
   if (e.code === 'KeyL') { if (!toggleScope() && !has('telescope')) { const m = document.getElementById('mode'); if (m) { m.textContent = '5 places'; m.style.opacity = 1; setTimeout(() => m.style.opacity = 0, 2200); } } e.stopImmediatePropagation(); return; }
   if (I.cam && e.code === 'KeyT') { if (!e.repeat) snap(); e.preventDefault(); e.stopImmediatePropagation(); return; }/* (T takes the photo: SPACE and clicks stay free, and the métro's T waits until the camera is down) */
-  if (e.code === 'Escape' && (I.cam || S.scope)) { toggleCamera(false); toggleScope(false); e.stopImmediatePropagation(); }
+  if (e.code === 'KeyC' && (I.cam || S.scope)) { toggleCamera(false); toggleScope(false); e.stopImmediatePropagation(); }
 }, true);
 addEventListener('wheel', e => { if (S.camPOV) S.camFov = Math.max(24, Math.min(80, S.camFov * (1 + e.deltaY * 0.001))); if (S.scope) S.scopeFov = Math.max(62 / 5, Math.min(40,/* 5× at most */ S.scopeFov * (1 + e.deltaY * 0.0012))); }, { passive: true });

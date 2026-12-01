@@ -72,13 +72,13 @@ function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { cons
 
 // ---------------------------------------------------------------- the views (each one: a title, a line under it, a body)
 /* Controls: every key as it is, by where it works (2026-11-28 audit). One key, one meaning where it can: X does the thing in front
-   of Miko, Enter confirms in a list, Esc backs out of anything (and opens this menu when there's nothing to back out of) */
+   of Miko, Enter confirms in a list, C leaves a moment (the TV, a ride, a painting, the piano...), Esc is the menu and backs out of a page */
 const KEYS = [
   ['On foot', [['W A S D · ↑ ↓ ← →', 'walk'], ['SHIFT', 'run'], ['C', 'sneak'], ['SPACE', 'jump'], ['X', 'sit · use'], ['E', 'bark'], ['F', 'sniff'], ['T', 'metro · water taxi'], ['B', 'home'], ['+ · −', 'camera nearer · further'], ['U', "Miko's eyes"], ['O', 'camera'], ['T', 'photo, camera up'], ['L', 'telescope']]],
   ['Glasses and radio', [['I', 'glasses case'], ['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['Q', 'radio'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
-  ['At home', [['X', 'use'], ['C', 'watch TV'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Fanal'], ['P', 'pause a game']]],
+  ['At home', [['X', 'use'], ['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Fanal'], ['P', 'pause a game']]],
   ['Map', [['M', 'map'], ['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
-  ['Anywhere', [['ESC', 'back · menu'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['V', 'fly', () => S.canFly || S.dev]]],
+  ['Anywhere', [['C', 'leave'], ['ESC', 'menu · back'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['V', 'fly', () => S.canFly || S.dev]]],
 ];
 const chips = k => k.split(' · ').map(x => `<span>${x.split(' + ').map(y => `<kbd>${y}</kbd>`).join('')}</span>`).join('');/* (' · ' between choices, ' + ' held together) */
 const gifts = () => (STATS.gifts || []).map(g => ({ smoke: 'a smoke bomb', crane: 'a paper crane', flies: 'a jar of fireflies', map: 'a secret map', spark: 'a shuriken sparkler', fortune: 'a fortune scroll', boom: 'pocket fireworks' }[g] || g));

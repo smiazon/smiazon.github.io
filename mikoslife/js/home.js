@@ -1,9 +1,9 @@
 // ============================================================================
 //  Home, interactive: X to use things in the flat (the TV, Miko's water and food, the record shelf). Either TV (the living room's, or
 //  the bedroom's, which shows the same picture) is watched up close with C: then the arrows flip the channels (static between) and
-//  turn the sound up and down, F fills the whole window with the picture (F or Esc back to the room), and C, Esc or walking off
-//  (W A S D) leaves. One channel is the Fanal game console (tvconsole.js): Enter starts it, and inside it the keys are its own, C or
-//  Esc stepping out one level at a time. The record shelf is looked at the same way (X, the arrows, X or walking off). The LED glow
+//  turn the sound up and down, F fills the whole window with the picture (F back to the room), and C or walking off
+//  (W A S D) leaves. One channel is the Fanal game console (tvconsole.js): Enter starts it, and inside it the keys are its own, C
+//  stepping out one level at a time. The record shelf is looked at the same way (X, the arrows, X or walking off). The LED glow
 //  behind the TV follows the picture, and Miko curls up on the chaise when he keeps still there. The keyboard and the drum kit are played
 //  (homeplay.js: X sits her at them), and the tub's water rings round her when she's in it.
 //  The episodes in assets/tv and the posters in assets/home are the user's own, for personal/local use only.
@@ -173,7 +173,7 @@ function fullFrame(el, aspect, px) { if (el !== H.fullEl) { if (H.fullEl) H.full
   if (key !== H.fullKey) { H.fullKey = key; pic.style.width = Math.round(w) + 'px'; pic.style.height = Math.round(h) + 'px'; if (el === gameC) con.resize(H.hd ? Math.max(2, Math.min(14, Math.round(w * dpr) / 384)) : Math.min(6, Math.max(2, w * dpr / 384))); } }
 
 // ---------------------------------------------------------------- the aquarium, up close: the camera at the glass, a little above the water line
-function setTank(v) { H.tank = v; S.homeUI = v; document.body.classList.toggle('tvfocus', v); S.camOverride = v ? tankCam : null; hint.classList.toggle('on', v); if (v) { hint.textContent = 'x leave'; blip(900, 0.05, 0.03); } }
+function setTank(v) { H.tank = v; S.homeUI = v; document.body.classList.toggle('tvfocus', v); S.camOverride = v ? tankCam : null; hint.classList.toggle('on', v); if (v) { hint.textContent = 'c leave'; blip(900, 0.05, 0.03); } }
 function tankCam(cam, dt) { const t = FURN.tank, FY = APT.fy, k = 1 - Math.exp(-dt * 4); APT.group.localToWorld(_p.set(t[0] + Math.sin(performance.now() / 6000) * 0.03, FY + t[2] + 0.02, t[1] + 0.42)); APT.group.localToWorld(_t.set(t[0], FY + t[2] - 0.01, t[1]));
   cam.position.lerp(_p, k); cam.lookAt(_t); cam.fov = damp(cam.fov, 38, 4, dt); cam.updateProjectionMatrix(); }
 // the tub: rings on the water round Miko while she's in it (APT.tub: its inside, its floor, the water line), a soft splash getting in
@@ -229,22 +229,21 @@ export function busy() { if (!S.indoor) return false; return !!(S.tvFocus || H.f
 S.busy = busy; window.__mikoBusy = busy;
 // ---------------------------------------------------------------- keys (capture phase, before the game's own handlers)
 addEventListener('keydown', e => {
-  if (!S.indoor || !document.body.classList.contains('playing') || (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) return;
+  if (!S.indoor || !document.body.classList.contains('playing') || S.menuOpen || (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) return;/* (the ESC menu over a moment: its keys are the menu's) */
   const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-  if (H.tank) { if (e.code === 'KeyX' || e.code === 'Escape') { if (!e.repeat) setTank(false); eat(); } return; }/* (the rest of the keys still walk nothing: she's watching) */
+  if (H.tank) { if (e.code === 'KeyX' || e.code === 'KeyC') { if (!e.repeat) setTank(false); eat(); } return; }/* (the rest of the keys still walk nothing: she's watching) */
   if (PLAY.on) { if (playKey(e, true)) eat(); return; }/* at the keyboard or the kit: the keys are the instrument */
-  if (VB.on) { if (vibeKey(e)) eat(); return; }/* on the balcony chair: X puffs, Esc gets up, walking off walks */
+  if (VB.on) { if (vibeKey(e)) eat(); return; }/* on the balcony chair: X puffs, C gets up, walking off walks */
   const k = e.code, MOVE = /^Key[WASD]$/.test(k), ARROW = /^Arrow/.test(k), GO = k === 'Space' || k === 'Enter';
-  if (H.flow) {/* at the records: the arrows turn the sleeves; X, C, Esc or walking off (the key still walks her) leaves */
+  if (H.flow) {/* at the records: the arrows turn the sleeves; X, C or walking off (the key still walks her) leaves */
     if (MOVE) { openFlow(false); return; }
-    if (k === 'ArrowRight' || k === 'ArrowLeft') flip(k === 'ArrowRight' ? 1 : -1); else if (k === 'KeyX' || k === 'KeyC' || k === 'Escape') { if (!e.repeat) openFlow(false); } else if (!ARROW && !GO) return;
+    if (k === 'ArrowRight' || k === 'ArrowLeft') flip(k === 'ArrowRight' ? 1 : -1); else if (k === 'KeyX' || k === 'KeyC') { if (!e.repeat) openFlow(false); } else if (!ARROW && !GO) return;
     eat(); return; }
   if (!H.ready) return;
-  if (S.tvFocus) { const c = CH[H.ch], live = H.staticT <= 0, OUT = k === 'KeyC' || k === 'Escape';
+  if (S.tvFocus) { const c = CH[H.ch], live = H.staticT <= 0, OUT = k === 'KeyC';/* (C in, C out: ESC is only ever the menu) */
     if (k === 'KeyF') { if (!e.repeat) setFull(!(H.full && !H.hd)); eat(); return; }
     if (k === 'KeyX') { if (!e.repeat) setFull(!(H.full && H.hd), true); eat(); return; }/* whatever's on, full and sharp, no filters: a channel, the static, the console */
-    if (k === 'Escape' && H.full) { setFull(false); eat(); return; }
-    if (c.con && live) {/* the console: inside it the keys are its own, C or Esc stepping out a level at a time */
+    if (c.con && live) {/* the console: inside it the keys are its own (Backspace its back), C stepping out a level at a time, then off the set */
       if (OUT) { if (!e.repeat && !con.back()) setFocus(false); eat(); return; }
       if (con.key(k, true)) { eat(); return; }
       if (con.level > 0) return; }
@@ -285,8 +284,8 @@ export function updateHome(dt) {
   const c = CH[H.ch], near = S.tvFocus || inLiving(L) || (FURN.built && inBedroom(L)), showHint = indoor && !H.tank && !PLAY.on && (H.flow || (H.on && near));
   if (PLAY.on) { hint.classList.add('on'); if (hint.textContent !== PLAY_HINT[PLAY.on]) hint.textContent = PLAY_HINT[PLAY.on]; } else if (!H.tank) hint.classList.toggle('on', showHint);
   if (showHint) { const lv = c.con && H.staticT <= 0 ? (con.ext ? 2 : con.level) : -1;
-    const t = H.flow ? '← → record · esc back' : !S.tvFocus ? (c.con ? 'c play' : 'c watch') : H.full ? (lv < 1 ? `← → channel · ${H.hd ? 'x' : 'f'} room` : `${H.hd ? 'x' : 'f'} room · esc back`)
-      : lv < 0 ? `← → channel · x full · esc back` : lv === 0 ? `enter play · x full · esc back` : lv === 1 ? `arrows · enter · x full · esc back` : con.ext ? `arrows · x full · esc back` : `${con.playing ? 'p pause · ' : ''}x full · esc back`;/* (Esc backs out everywhere; C still does too) *//* (f, full under glass, and ↑ ↓, volume, still work: Controls has them) */
+    const t = H.flow ? '← → record · c leave' : !S.tvFocus ? (c.con ? 'c play' : 'c watch') : H.full ? (lv < 1 ? `← → channel · ${H.hd ? 'x' : 'f'} room` : `${H.hd ? 'x' : 'f'} room · c back`)
+      : lv < 0 ? `← → channel · x full · c leave` : lv === 0 ? `enter play · x full · c leave` : lv === 1 ? `arrows · enter · x full · c back` : con.ext ? `arrows · x full · c back` : `${con.playing ? 'p pause · ' : ''}x full · c back`;/* (C backs out of every moment, a level at a time; ESC is the menu) *//* (f, full under glass, and ↑ ↓, volume, still work: Controls has them) */
     if (hint.textContent !== t) { hint.textContent = t; H.hintT = 4; } }
   hint.classList.toggle('rest', (H.full || S.tvFocus || H.flow) && (H.hintT -= dt) < 0);/* watching (and at the records): the hint steps aside after a moment, and comes back when it changes */
   if (!indoor && (S.tvFocus || H.flow)) { setFocus(false); openFlow(false); } if (!indoor) con.sleep();/* (a game left running is let go once she's out) */

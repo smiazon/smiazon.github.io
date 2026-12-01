@@ -46,7 +46,7 @@ gaveG();
 grantForFinds(ST.found.length,true);
 S.canFly=flyEarned()||DEVF();
 // a new game: no places found, the whole map under fog again
-export function resetExplore(){ST.found=[];ST.won=false;gaveG();S.canFly=DEVF();S.mikoFly=false;if(ST.seen)ST.seen.fill(0);if(fg&&fog){fg.fillStyle='#120e1c';fg.fillRect(0,0,fog.width,fog.height);}}
+export function resetExplore(){ST.found=[];ST.won=false;gaveG();S.canFly=DEVF();S.mikoFly=false;if(ST.seen)ST.seen.fill(0);if(fg&&fog){fg.fillStyle='#d3cdc0';fg.fillRect(0,0,fog.width,fog.height);}}
 let saveT=0;function save(){try{let b='';for(let i=0;i<ST.seen.length;i++)b+=String.fromCharCode(ST.seen[i]);localStorage.setItem('miko.explore.v2',JSON.stringify({found:ST.found,won:ST.won,seen:btoa(b)}));}catch(e){}}
 
 /* the carnet chip (top-left, first of the corner chips): the fifteen, as gilt diamonds — the one thing the night is about. Click: the map */
@@ -66,7 +66,7 @@ export function initExplore(){
     if(!inPlay(x,z)||maskAt(x,z)===M.WATER||maskAt(x,z)===M.BLD){let best=null;for(let r=2;r<80&&!best;r+=2)for(let a=0;a<6.283&&!best;a+=0.4){const qx=x+Math.cos(a)*r,qz=z+Math.sin(a)*r;const c=maskAt(qx,qz);if(inPlay(qx,qz)&&c!==M.WATER&&c!==M.BLD)best=[qx,qz];}if(best)[x,z]=best;}
     p.x=x;p.z=z;const h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5);p.hx=x+((h%1)-0.5)*60;p.hz=z+(((h*7)%1)-0.5)*60;/* the map's '?' sits near, not on, the spot */}
   fw=Math.ceil(MW/CELL);fh=Math.ceil(MH/CELL);if(!ST.seen||ST.seen.length!==fw*fh)ST.seen=new Uint8Array(fw*fh);
-  fog=document.createElement('canvas');fog.width=Math.ceil(MW/4);fog.height=Math.ceil(MH/4);fg=fog.getContext('2d');fg.fillStyle='#120e1c';fg.fillRect(0,0,fog.width,fog.height);
+  fog=document.createElement('canvas');fog.width=Math.ceil(MW/4);fog.height=Math.ceil(MH/4);fg=fog.getContext('2d');fg.fillStyle='#d3cdc0';/* (paper a shade greyer: the map is ink on paper, 2026-12-01) */fg.fillRect(0,0,fog.width,fog.height);
   for(let j=0;j<fh;j++)for(let i=0;i<fw;i++)if(ST.seen[j*fw+i])punch(X0+i*CELL+CELL/2,Z0+j*CELL+CELL/2,R_SEE*0.55);
   for(const id of ST.found){const p=PLACES.find(q=>q.id===id);if(p)punch(p.x,p.z,110);}
   fx=document.createElement('div');fx.id='dfx';fx.innerHTML='<svg class="frame" preserveAspectRatio="none"><rect x="0" y="0" width="100%" height="100%" pathLength="1000" style="--per:1000"/><rect pathLength="1000" style="--per:1000;x:7px;y:7px;width:calc(100% - 14px);height:calc(100% - 14px)"/></svg>'+['tl','tr','bl','br'].map(c=>`<div class="cn ${c}"><svg viewBox=\"0 0 220 220\"><g fill=\"none\" stroke-linecap=\"round\"><path class=\"ln\" d=\"M8 210 L8 40 Q8 8 40 8 L210 8\" stroke-width=\"3\"/><path class=\"ln\" d=\"M22 196 L22 52 Q22 22 52 22 L196 22\" stroke-width=\"1.4\"/><path class=\"ln\" d=\"M8 8 L62 62\" stroke-width=\"1.4\"/><path class=\"ln\" d=\"M36 36 m-20 0 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0\" stroke-width=\"1.2\"/><path class=\"ln\" d=\"M70 22 L70 34 M100 22 L100 30 M130 22 L130 34 M22 70 L34 70 M22 100 L30 100 M22 130 L34 130\" stroke-width=\"1.4\"/><path class=\"ln\" d=\"M36 4 L36 0 M4 36 L0 36 M62 62 L74 74 M74 78 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0\" stroke-width=\"1.2\"/></g></svg></div>`).join('');document.body.appendChild(fx);
@@ -110,10 +110,10 @@ let stampT=0,thudT=0;
 export function drawExploreMap(g,t){if(!ready)return;
   const D=DEV();if(!D.places&&!D.nofog){g.save();g.globalAlpha=0.93;g.imageSmoothingEnabled=true;g.drawImage(fog,0,0,MW,MH);g.restore();}
   for(const p of PLACES){const found=D.places||ST.found.includes(p.id);
-    if(found){const px=p.x-X0,pz=p.z-Z0;g.fillStyle='#ffd98a';g.strokeStyle='#2a1a08';g.lineWidth=3;g.beginPath();for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,r=k%2?12:30;g.lineTo(px+Math.cos(a)*r,pz+Math.sin(a)*r);}g.closePath();g.stroke();g.fill();
-      g.font='italic 500 40px Fraunces,Georgia,serif';g.textAlign='center';g.lineWidth=10;g.lineJoin='round';g.strokeStyle='rgba(10,8,18,.85)';g.strokeText(p.name,px,pz-44);g.fillStyle='#ffe9b8';g.fillText(p.name,px,pz-44);}
-    else{const px=p.hx-X0,pz=p.hz-Z0,pulse=0.5+0.5*Math.sin(t*2.2+p.x*0.01);g.strokeStyle=`rgba(255,217,138,${0.2+0.3*pulse})`;g.lineWidth=3;g.beginPath();g.arc(px,pz,34+pulse*10,0,6.283);g.stroke();
-      g.font='italic 400 52px Fraunces,Georgia,serif';g.textAlign='center';g.fillStyle=`rgba(255,225,160,${0.5+0.4*pulse})`;g.fillText('?',px,pz+18);}}}/* (the teasers live in the carnet beside the map, not on it) */
+    if(found){const px=p.x-X0,pz=p.z-Z0;g.fillStyle='#1f1d1a';g.strokeStyle='#efebe2';g.lineWidth=3;g.beginPath();for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,r=k%2?12:30;g.lineTo(px+Math.cos(a)*r,pz+Math.sin(a)*r);}g.closePath();g.stroke();g.fill();
+      g.font='italic 500 40px Fraunces,Georgia,serif';g.textAlign='center';g.lineWidth=10;g.lineJoin='round';g.strokeStyle='rgba(239,235,226,.92)';g.strokeText(p.name,px,pz-44);g.fillStyle='#1f1d1a';g.fillText(p.name,px,pz-44);}
+    else{const px=p.hx-X0,pz=p.hz-Z0,pulse=0.5+0.5*Math.sin(t*2.2+p.x*0.01);g.strokeStyle=`rgba(31,29,26,${0.15+0.2*pulse})`;g.lineWidth=3;g.beginPath();g.arc(px,pz,34+pulse*10,0,6.283);g.stroke();
+      g.font='italic 400 52px Fraunces,Georgia,serif';g.textAlign='center';g.fillStyle=`rgba(31,29,26,${0.45+0.3*pulse})`;g.fillText('?',px,pz+18);}}}/* (the teasers live in the carnet beside the map, not on it) */
 /* the carnet beside the map: found places by name, in the order Miko found them, then the rest as whispers */
 export function carnetList(){const D=DEV().places,f=id=>D||ST.found.includes(id);const order=[...ST.found.map(id=>PLACES.find(p=>p.id===id)).filter(Boolean),...PLACES.filter(p=>!f(p.id))];
   if(D)return PLACES.map(p=>({id:p.id,name:p.name,teaser:p.teaser,found:true,x:p.x,z:p.z}));return order.map(p=>({id:p.id,name:p.name,teaser:p.teaser,found:f(p.id),x:f(p.id)?p.x:p.hx,z:f(p.id)?p.z:p.hz}));}

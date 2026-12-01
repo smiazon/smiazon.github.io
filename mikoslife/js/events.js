@@ -1413,7 +1413,7 @@ ev('artalley', 2.6, 761.9, 29, 170, K0 => {
   for (const [s, v] of [[-1, -20.0], [-1, -14.6], [-1, 0.5], [-1, 6.0], [-1, 10.8], [1, -18.5], [1, -9.0], [1, -1.0], [1, 7.5], [1, 11.5]]) { const u = uWall(s, v) - s * (SG.OFF + 1.5 + rnd() * 0.6); K.person(u, v, (s > 0 ? PI / 2 : -PI / 2) + (rnd() - 0.5) * 0.5, rnd() < 0.15 ? 'clap' : 'stand'); }
   K.flush();
   return { bulbs, tentB, artSign, painter, fairy }; },
-  (st, dt, t, d) => { PF.cand = d < 90 ? pickArt() : null; artPr.style.opacity = PF.cand && !PF.on ? 0.92 : 0; if (PF.on && PF.phase === 'hold' && PF.capT !== undefined) { PF.capT += dt; if (PF.capT > 0.9) artCap.style.opacity = 1; }/* (only while held: on the way out it stays down) */
+  (st, dt, t, d) => { PF.cand = d < 90 ? pickArt() : null; { const lv = PF.on && PF.phase === 'hold', w = lv ? '<b>C</b> leave' : '<b>X</b> look closer'; if (artPr.innerHTML !== w) artPr.innerHTML = w; artPr.style.opacity = (PF.cand && !PF.on) || lv ? 0.92 : 0; } if (PF.on && PF.phase === 'hold' && PF.capT !== undefined) { PF.capT += dt; if (PF.capT > 0.9) artCap.style.opacity = 1; }/* (only while held: on the way out it stays down) */
     if (d < 170) { for (const b of st.bulbs) glowP.push(b[0], b[1], b[2], 0.3, 1, 0.78, 0.45, 0.72 + 0.28 * Math.sin(t * 1.3 + b[3])); for (const b of st.tentB) glowP.push(b[0], b[1], b[2], 0.18, 1, 0.85, 0.6, 0.85); if (d < 110) for (const b of st.fairy) glowP.push(b[0], b[1], b[2], 0.13, b[3], b[4], b[5], 0.6 + 0.4 * Math.sin(t * 2.1 + b[6])); }
     const ph = t % 11, on = !(ph > 9.2 && ph < 10.1 && Math.sin(t * 37) > -0.2); st.artSign.me.material.opacity = on ? 1 : 0.12; if (st.artSign.L) st.artSign.L.i = on ? 2.5 : 0.3;/* the ART sign stutters now and then */
     const f = st.painter; idlePose(f, t); f.R.sh.rotation.set(-1.25 + 0.14 * Math.sin(t * 2.3), 0, -0.12 + 0.1 * Math.sin(t * 1.7)); f.R.el.rotation.x = -0.55 + 0.2 * Math.sin(t * 2.3 + 1); f.L.sh.rotation.set(-0.55, 0, 0.3); f.L.el.rotation.x = -1.1; f.head.rotation.x = 0.08 + 0.04 * Math.sin(t * 0.4); });
@@ -1442,8 +1442,8 @@ artPr.innerHTML = '<b>X</b> look closer'; document.body.appendChild(artPr);
 const artCap = document.createElement('div'); artCap.style.cssText = "position:fixed;left:6vw;bottom:9vh;z-index:6;pointer-events:none;opacity:0;transition:opacity 1.2s;color:#f4efe6;text-shadow:0 2px 18px rgba(0,0,0,.85);font-family:Inter,system-ui,sans-serif";
 document.body.appendChild(artCap);
 /* (2026-11-30, the owner: a painting looked at closely is shown clear, like the TV: its own image over a dark ground, above the glasses' look) */
-const artClr = document.createElement('div'); artClr.style.cssText = "position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .6s;background:rgba(8,8,10,.94)";
-const artImg = document.createElement('img'); artImg.alt = ''; artImg.style.cssText = "max-width:88vw;max-height:80vh;box-shadow:0 18px 70px rgba(0,0,0,.7);transform:translateY(-3vh)"; artClr.appendChild(artImg); document.body.appendChild(artClr);
+const artClr = document.createElement('div'); artClr.style.cssText = "position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .6s;background:#e5e0d4";
+const artImg = document.createElement('img'); artImg.alt = ''; artImg.style.cssText = "max-width:84vw;max-height:70vh;box-shadow:0 1px 2px rgba(31,29,26,.2),0 16px 40px rgba(10,8,6,.3);transform:translateY(-7vh)"/* (on the paper ground, clear of its caption) */; artClr.appendChild(artImg); document.body.appendChild(artClr);
 const artClear = on => { if (on && PF.a && !PF.a.mural && hasMedia(`assets/art/${PF.a.k}.jpg`)) { if (!artImg.src.endsWith(`assets/art/${PF.a.k}.jpg`)) artImg.src = `assets/art/${PF.a.k}.jpg`; artClr.style.opacity = 1; } else artClr.style.opacity = 0; };
 function focusArt(a) { PF.on = true; PF.a = a; PF.phase = 'out'; PF.capT = undefined; PF.look.copy(camera.position).addScaledVector(camera.getWorldDirection(_fw), 3); S.camOut = paintCam; dog.sitReq = true;
   const [, ti, ar, yr] = REAL[a.k] || [0, '', '', '']; artCap.innerHTML = `<div style="font-size:min(5vw,38px);font-weight:600;letter-spacing:-.01em">${ti}</div><div style="font-weight:600;letter-spacing:.18em;font-size:12px;color:#ffc96b;margin-top:8px">${ar.toUpperCase()} · ${yr}</div>`;
@@ -1453,8 +1453,8 @@ function finishUnfocus() { artClear(false); PF.on = false; PF.a = null; PF.capT 
 /* never stuck: home, flying, a ride, or anything else taking the camera ends the look, label and all (the alley's own tick stops once she's away) */
 setInterval(() => { if (PF.on && (S.indoor || S.fly || dog.ride || S.camOut !== paintCam)) { finishUnfocus(); DIP.v = 0; compMat.uniforms.fade.value = 0; } else if (!PF.on && artCap.style.opacity !== '0') artCap.style.opacity = 0; }, 200);
 addEventListener('keydown', e => {
-  if (!document.body.classList.contains('playing') || S.indoor) return;
-  if (PF.on) { if (e.code === 'KeyX' || e.code === 'Escape' || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) { unfocusArt(); if (e.code === 'KeyX' || e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); } } return; }
+  if (!document.body.classList.contains('playing') || S.indoor || S.menuOpen) return;
+  if (PF.on) { if (e.code === 'KeyX' || e.code === 'KeyC' || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) { unfocusArt(); if (e.code === 'KeyX' || e.code === 'KeyC') { e.preventDefault(); e.stopImmediatePropagation(); } } return; }
   if (e.code === 'KeyX' && !e.repeat && PF.cand) { focusArt(PF.cand); e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 // ---------------------------------------------------------------- in memory: the corner of Place d'Youville and Rue du Port, at the foot of the turret of the
@@ -1530,7 +1530,7 @@ ev('youville', 142.7, 306.45, 239.9, 120, K => {
     if (RESP.on && Math.hypot(dog.pos.x - st.sx, dog.pos.z - st.sz) > 6) endRespect(); });
 const respPr = document.createElement('div'); respPr.className = 'mk-prompt'; respPr.style.opacity = 0;
 respPr.innerHTML = '<b>X</b> pay respect'; document.body.appendChild(respPr);
-{ const cs = document.createElement('style'); cs.textContent = 'body.respect>*:not(#c):not(script):not(audio){opacity:0!important;pointer-events:none;transition:opacity 1.6s ease!important}'; document.head.appendChild(cs); }
+{ const cs = document.createElement('style'); cs.textContent = 'body.respect>*:not(#c):not(script):not(audio):not(#menu):not(#mainmenu){opacity:0!important;pointer-events:none;transition:opacity 1.6s ease!important}'; document.head.appendChild(cs); }
 /* the camera: low, on the street side, slowly drifting round Miko and the flowers */
 function respectCam(cam, dt) { const st = RESP.st; if (!st) return; RESP.t += dt; const a = RESP.a0 - Math.min(RESP.t, 40) * 0.018, r = 2.4 - Math.min(RESP.t, 10) * 0.05;
   const fx = (st.cx + dog.pos.x) / 2, fz = (st.cz + dog.pos.z) / 2; RESP.tgt.set(fx, st.y + 0.3, fz); RESP.cam.set(fx + Math.sin(a) * r, st.y + 0.62, fz + Math.cos(a) * r);
@@ -1541,10 +1541,10 @@ function startRespect() { const st = RESP.st; RESP.on = true; RESP.t = 0; RESP.l
   muffle(true); setRadioDuck(0.3);/* the town goes muffled and low */ }
 function endRespect() { if (!RESP.on) return; RESP.on = false; dog.sitReq = false; S.camOut = null; S.camBack = 1.6; document.body.classList.remove('respect');
   muffle(false); setRadioDuck(1); }
-const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'Escape', 'KeyX']);
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyC', 'KeyX']);/* (C leaves, like every moment; ESC is the menu) */
 addEventListener('keydown', e => {
-  if (!document.body.classList.contains('playing') || S.indoor || !RESP.st) return;
-  if (RESP.on) { if (MOVE_KEYS.has(e.code)) { endRespect(); if (e.code === 'KeyX' || e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); } } return; }
+  if (!document.body.classList.contains('playing') || S.indoor || !RESP.st || S.menuOpen) return;
+  if (RESP.on) { if (MOVE_KEYS.has(e.code)) { endRespect(); if (e.code === 'KeyX' || e.code === 'KeyC') { e.preventDefault(); e.stopImmediatePropagation(); } } return; }
   if (e.code === 'KeyX' && !e.repeat && !S.fly && Math.hypot(dog.pos.x - RESP.st.sx, dog.pos.z - RESP.st.sz) < 2.6) { startRespect(); e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 function core_groundAt(x, z, y) { return groundAtC(x, z, y); }

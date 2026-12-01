@@ -1,7 +1,7 @@
 // ============================================================================
 //  Home, the balcony: X at the little table sits Miko on the folding chair by the door, a joint lit at the corner of her mouth, and the
 //  camera turns out over the glass rail to Rue King. X again takes a puff (the tip glows, a slow breath in, then the smoke comes out of
-//  her mouth and drifts up and out over the rail); between puffs a thin wisp curls off the tip. Esc or walking off (W A S D, the arrows)
+//  her mouth and drifts up and out over the rail); between puffs a thin wisp curls off the tip. C or walking off (W A S D, the arrows)
 //  ends it: the joint goes, she gets down, the camera comes back. Nothing is saved: a Continue finds her on the chair, as anywhere.
 //  The smoke is the town's own soft points (actors.js softFx: no new draw), the sounds the game's noise, filtered, into the sfx bus.
 // ============================================================================
@@ -77,7 +77,7 @@ export const vibeShot = i => { VB.shot = i; VB.st = 0; };/* (tests) */
 
 // ---------------------------------------------------------------- keys (home.js calls this first while VB.on; true: the key was ours)
 export function vibeKey(e) { const c = e.code; if (e.ctrlKey || e.metaKey || e.altKey) return false;
-  if (c === 'Escape') { if (!e.repeat) stopVibe(); return true; }
+  if (c === 'KeyC') { if (!e.repeat) stopVibe(); return true; }
   if (c === 'KeyX' || c === 'Space' || c === 'Enter') { if (!e.repeat) puff(); return true; }
   return false; }/* (W A S D and the arrows walk her off: the game's own) */
 

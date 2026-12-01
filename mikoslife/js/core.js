@@ -1596,8 +1596,8 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   if(nF||nS||nC){const ms=!nF?null:S.noMaskScene?scene:maskScene();if(ms===scene){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();}
   const cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha(),fg=scene.fog,bg=scene.background;renderer.setClearColor(0x000000,1);scene.overrideMaterial=maskMat;scene.fog=null;scene.background=null;camera.layers.set(1);
   scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(maskRT);renderer.clear();if(ms===scene)renderer.render(scene,camera);else if(ms){MSC.overrideMaterial=maskMat;renderer.render(MSC,camera);}scene.matrixWorldAutoUpdate=true;
-  camera.layers.set(0);if(nS&&SIGNMASK.m.length){SGN.children=SIGNMASK.m;renderer.render(SGN,camera);SGN.children=[];}/* (then the signs, in green, behind any figure nearer: sgKeep) */
-  if(nC){NFM.children=NF_LIVE;renderer.render(NFM,camera);NFM.children=[];}/* (and the clear things, in blue, the same way: nfMat) */
+  camera.layers.set(0);const acM=renderer.autoClear;renderer.autoClear=false;/* (2026-12-01: the signs and the clear things draw over the figures already in the mask: an auto clear here wiped them, so Nuit claire's white figures and Miko lost their white whenever a sign was in view) */if(nS&&SIGNMASK.m.length){SGN.children=SIGNMASK.m;renderer.render(SGN,camera);SGN.children=[];}/* (then the signs, in green, behind any figure nearer: sgKeep) */
+  if(nC){NFM.children=NF_LIVE;renderer.render(NFM,camera);NFM.children=[];}/* (and the clear things, in blue, the same way: nfMat) */renderer.autoClear=acM;
   scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
   tinyRestore();staticRestore();emptyRestore();
   let src=sceneRT;if(WET_U.value>0.004&&(!S.indoor||S.vibeOut)&&GROUND_ID.tex){wetMat.uniforms.tS.value=sceneRT.texture;wetMat.uniforms.tId.value=GROUND_ID.tex;postQuad.material=wetMat;renderer.setRenderTarget(wetRT);renderer.render(postScene,postCam);src=wetRT;}/* (rain: the wet ground, under every look) */

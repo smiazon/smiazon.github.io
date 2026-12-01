@@ -186,8 +186,8 @@ export const STYLES=[
   {name:'SEASONS · winter, spring, summer, fall',mode:21,pal:0,mix:0,fig:0,vibe:'snow',alts:4,altSet:[null,{mode:34,vibe:'spring'},{mode:39,vibe:'summer'},{mode:33,vibe:'autumn'}],lab:1},/* (was WINTER; the only pair whose looks bring their own weather: snow, spring showers, falling leaves) *//* (2026-11-30, round 4, the owner: "get rid of seasons, put it in the dev settings": out of the case, in the Lab (lab:1, dev only) with its four looks; the town's own seasons still turn at dawn) */
   {name:'SILENT FILM · 1925, sixteen frames a second',mode:22,pal:0,mix:0,fig:0,vibe:'film',off:1},
   {name:'CHROME · a city of mirrors',mode:23,pal:0,mix:0,fig:0,vibe:'dawn',alts:2,altSet:[null,{vibe:'rainmirror'}],off:1},
-  {name:'STARRY NIGHT · Van Gogh\'s sky over the town',mode:24,pal:0,mix:0,fig:0,vibe:'starry'},/* (2026-11-30, round 4: Lantern night went, the owner didn't want it) */
-  {name:'NO GLASSES · a dog\'s eyes',mode:35,pal:0,mix:0,fig:0,fov:16},/* (Miko's own view, what a new game starts with: blue and yellow, soft far off, a little more in the dark, a wider view) */
+  {name:'STARRY NIGHT · Van Gogh\'s sky over the town',mode:24,pal:0,mix:0,fig:0,vibe:'starry',pix:3,pss:2},/* (2026-12-01, round 5: in pixels, the default's pixels laid over its own look) *//* (2026-11-30, round 4: Lantern night went, the owner didn't want it) */
+  {name:'NO GLASSES · a dog\'s eyes',mode:35,pal:0,mix:0,fig:0,fov:16,pix:3,pss:2,tod:'dog'},/* (2026-12-01, round 5: the default is the dog's eyes in pixels: Pixel's pipeline, pss twice the grid, no dither, the far town into the air) *//* (Miko's own view, what a new game starts with: blue and yellow, soft far off, a little more in the dark, a wider view) */
   {name:'RED · the whole town under a red moon',mode:25,pal:0,mix:0,fig:0,vibe:'neon',alts:2,altSet:[null,{vibe:'blackout'}],off:1},
   {name:'CYBERPUNK · LED towers like Chongqing, the old port in neon',mode:37,pal:0,mix:0,fig:0,vibe:'cyber',mask:1,off:1},/* (was ECHO: the sonar pulses belonged to its vibe and stay retired with it) */
   {name:'TINY PLANET · a sunny cel-shaded day on a little round world',mode:12,pal:0,mix:0,fig:0,vibe:'tiny',fov:18,curve:0.0085,alts:2,altSet:[null,{curve:-0.0045}],off:1},/* a whole other vibe: daylight, teal sky, ink lines, a fisheye globe; flipped, the ground curves up and the town wraps over your head */
@@ -252,12 +252,12 @@ export const STYLES=[
   {name:'FIVE ROSES · og',mode:202,pal:8,mix:0.62,fig:0.8,og:1},
   {name:'SOURCE · og',mode:202,pal:9,mix:0.6,fig:0.75,og:1},
   /* the new pairs (2026-11-28), after the found ones the owner kept: the case shows them in glasses.js ORDER, not in this list's */
-  {name:'TOTAL ECLIPSE · noon gone dark, a sky you can see',mode:30,pal:0,mix:0,fig:0,vibe:'eclipse'},/* (round 3: Space went; the eclipse hangs low where you look, the stars turn, nebulas, a galaxy band, shooting stars: main.js sky 14) */
+  {name:'TOTAL ECLIPSE · noon gone dark, a sky you can see',mode:30,pal:0,mix:0,fig:0,vibe:'eclipse',pix:3,pss:2},/* (round 5: in pixels too) *//* (round 3: Space went; the eclipse hangs low where you look, the stars turn, nebulas, a galaxy band, shooting stars: main.js sky 14) */
   {name:'CUT-OUTS · painted paper cut sharp',mode:112,pal:0,mix:0,fig:0,vibe:'paper',tod:'cut',mask:1},/* (round 4: mask, the people and Miko outlined) *//* (round 3: its own pair; Pixel is the pair after Human vision) */
   {name:'LIGNE CLAIRE · the clean line, by day and by night',mode:140,pal:0,mix:0,fig:0,vibe:'clean',tod:'lw'},/* (2026-11-30: one pair, stitched by the clock in labMat2, mode 140; round 4: Woodblock went, the night is the clean line's own) */
   {name:'MINUIT · a vintage print in a colour gradient, shadowy figures',mode:36,pal:0,mix:0,fig:0,vibe:'minuit',mask:1,tod:'minuit'},/* (2026-11-30, was MINUIT SEPIA: a soft halftone in a running gradient; by night black figures rimmed white by the lamps, by day white ones darkened at the sides) */
   {name:'HUMAN VISION · the town as people see it',mode:38,pal:0,mix:0,fig:0},
-  {name:'PIXEL · the town in fine pixels, with depth',mode:40,pal:0,mix:0,fig:0,vibe:'pixel',pix:3,pss:2},/* (2026-11-30, round 3: its own pair, was Cut-outs' flip. pss: the town drawn at twice the pixel grid, each pixel the mean of four, so it holds still as the camera moves) */
+  {name:'PIXEL · the town in fine pixels, with depth',mode:40,pal:0,mix:0,fig:0,vibe:'pixel',pix:3,pss:2,off:1},/* (2026-12-01, round 5: no pair now: its pixels are the default's, no glasses, and Total eclipse's and Starry night's) *//* (2026-11-30, round 3: its own pair, was Cut-outs' flip. pss: the town drawn at twice the pixel grid, each pixel the mean of four, so it holds still as the camera moves) */
 ];
 /* the 2D figures' look (chars2d.js reads these): x fill (0 their colours, 1 all white, 2 all black), y how much the scene lights them, w the rim over
    the ink too; uInk the outline; uRim the lamps' rim light (colour, strength; a negative colour darkens); uShd the shade's tint. Each pair sets its own
@@ -333,6 +333,8 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
     c=mix(vec3(l),c,mix(0.62,1.05,smoothstep(0.3,0.9,l))); c=clamp((c-0.035)*1.1,0.0,1.0); return pow(c,vec3(1.08));}
   /* a soft shoulder for sun-struck walls: brightness rolls off past 0.7 instead of clipping into one flat colour */
   vec3 shoulder(vec3 g){float L=dot(g,vec3(0.299,0.587,0.114));return L>0.7?g*(0.7+(L-0.7)/(1.0+(L-0.7)*2.6))/L:g;}
+  /* (2026-12-01, round 5) Pixel's tones laid over a look drawn in pixels (pix, pss): twelve steps of light and nine of colour, no dither, so nothing crawls */
+  vec3 pxQ(vec3 g){g=clamp(g,0.0,1.0);float L=dot(g,vec3(0.299,0.587,0.114)),Lq=floor(L*12.0+0.5)/12.0;vec3 cq=floor((g-L)*9.0+0.5)/9.0;return clamp(Lq+cq,0.0,1.0);}
   /* a screen-space mirror: march the reflected ray across the screen until it passes behind something, then home in on the crossing */
   float ssr(vec3 P0,vec3 rv,out vec2 ruv){float t=0.2,tp=0.0;ruv=vec2(0.5);if(rv.z>0.4)return 0.0;for(int i=0;i<36;i++){vec3 P=P0+rv*t;if(P.z>-0.05)break;vec2 u2=(P.xy/(-P.z))/vec2(tanH*px.y/px.x,tanH)*0.5+0.5;if(u2.x<0.0||u2.y<0.0||u2.x>1.0||u2.y>1.0)break;
     float sd=lin(u2);if(-P.z>sd+0.02){if(-P.z<sd+0.35+(t-tp)*1.2){float a=tp,bb=t;for(int k=0;k<5;k++){float m=(a+bb)*0.5;vec3 Q=P0+rv*m;vec2 uq=(Q.xy/(-Q.z))/vec2(tanH*px.y/px.x,tanH)*0.5+0.5;if(-Q.z>lin(uq))bb=m;else a=m;}
@@ -452,7 +454,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
           col=mix(col,vec3(0.05,0.05,0.07),smoothstep(0.05,0.12,dedge(vUv,1.2))*0.55*far);col=mix(col,vec3(0.8,0.82,0.86),1.0-exp(-d0*0.004));}
         col=(col+texture2D(tB,vUv).rgb*bloom*(sky?0.3:0.12))*vig;}}
       else if(mode<24.5){ // STARRY NIGHT: the town as it is; only the sky is Van Gogh's painting (LANTERN NIGHT: the same, under a plain night sky)
-        if(sky)col=texture2D(tS,vUv).rgb;else{vec3 g=grade(c);float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.88,0.95,1.12),g*vec3(1.1,1.02,0.82),smoothstep(0.2,0.7,l));col=(g+texture2D(tB,vUv).rgb*bloom*vec3(1.0,0.9,0.5)*(alt>0.5?0.6:0.35))*vig;}}
+        if(sky)col=texture2D(tS,vUv).rgb;else{vec3 g=grade(c);float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.88,0.95,1.12),g*vec3(1.1,1.02,0.82),smoothstep(0.2,0.7,l));col=(g+texture2D(tB,vUv).rgb*bloom*vec3(1.0,0.9,0.5)*(alt>0.5?0.6:0.35))*vig;}col=pxQ(col);}/* (round 5: in pixels) */
       else if(mode<25.5){
         if(alt>0.5){ // FLASHLIGHT: a total blackout; the only light is the little torch Miko carries
           vec3 wp=camPos+camRot*vpos(vUv),v=wp-torchP;float dl=max(length(v),0.01);float cone=sky?0.0:smoothstep(0.83,0.95,dot(v/dl,torchD))*(1.0-smoothstep(7.0,20.0,dl));float spill=sky?0.0:exp(-dl*0.45)*1.8;/* (round Miko the torch's own glow: he never disappears) */
@@ -481,7 +483,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         col=(shoulder(g)+texture2D(tB,vUv).rgb*bloom*(sky?0.3:0.08))*vig;}
       else if(mode<30.5){ // TOTAL ECLIPSE: noon gone dark, a sunset burning all round the horizon, the lamps coming on
         vec3 g=grade(tone(vUv,1.5));float l=dot(g,vec3(0.299,0.587,0.114));g=mix(vec3(l),g,0.75)*vec3(0.78,0.8,0.98);
-        if(!sky)g=mix(g,vec3(0.55,0.25,0.15),(1.0-exp(-d0*0.004))*0.45);col=(g+texture2D(tB,vUv).rgb*bloom*vec3(1.0,0.85,0.6)*0.9)*vig;}
+        if(!sky)g=mix(g,vec3(0.55,0.25,0.15),(1.0-exp(-d0*0.004))*0.45);col=pxQ((g+texture2D(tB,vUv).rgb*bloom*vec3(1.0,0.85,0.6)*0.9)*vig);}/* (round 5: in pixels) */
       else if(mode<31.5){ // MORNING RISE: the sun just up over the islands, cool blue shade, low mist on the ground, beams through the streets
         vec3 g=grade(tone(vUv,1.4));float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.88,0.88,1.06),g*vec3(1.16,1.02,0.86),smoothstep(0.12,0.75,l));
         if(!sky){vec3 wn=camRot*vnrm(vUv);vec3 wp=camPos+camRot*vpos(vUv);float ndl=max(dot(wn,sunW),0.0);g+=vec3(1.0,0.66,0.42)*ndl*ndl*0.13*sunVis(vUv,d0)*far;
@@ -514,15 +516,15 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       else if(mode<35.5){ // NO GLASSES: Miko's own eyes, a dog's: two kinds of cone, blue and yellow (reds and greens fold into ochre, olive and grey), sharp up close and softer far off, a little more seen in the dark
         /* a dog's wide view (2026-11-30): a wider lens (fov +16) drawn in a little toward the middle, so the edges are gently compressed
            rather than stretched, and soft at the rim, where a dog's eye sees motion more than detail */
-        vec2 dq=vUv-0.5,da=dq*vec2(px.y/px.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*px.y/px.x,0.5),vec2(0.5*px.y/px.x,0.5)),1e-4);vec2 du=0.5+dq*(0.9+0.1*r2);sU=du;
+        vec2 dq=vUv-0.5,da=dq*vec2(px.y/px.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*px.y/px.x,0.5),vec2(0.5*px.y/px.x,0.5)),1e-4);vec2 du=0.5+dq*(0.9+0.1*r2);du=(floor(du/(2.0*px))+0.5)*2.0*px;sU=du;/* (round 5, in pixels: the lens's read snapped to a screen pixel's middle, where one bilinear read is the mean of its four, so the pixels hold still) */
         b=texture2D(tB,du).rgb;c=1.0-exp(-(sS(du)+b*bloom*1.25)*1.5);d0=lin(du);sky=d0>cfar*0.5;
         float sb=max(sky?0.45:smoothstep(16.0,120.0,d0),smoothstep(0.45,1.0,r2)*0.7);vec3 g=c;
         if(sb>0.01){vec2 o=px*(1.6+1.4*smoothstep(0.45,1.0,r2));vec3 s4=(texture2D(tS,du+o).rgb+texture2D(tS,du-o).rgb+texture2D(tS,du+vec2(o.x,-o.y)).rgb+texture2D(tS,du+vec2(-o.x,o.y)).rgb)*0.25;g=mix(g,1.0-exp(-(s4+b*bloom*1.25)*1.5),sb*0.75);}/* (no blur near the middle: only the far town and the rim go soft) */
+        if(!sky){float dk=smoothstep(14.0,380.0,d0);g=mix(g,mix(vec3(0.07,0.16,0.21),vec3(0.6,0.72,0.84),lk.x)+g*0.4,dk*0.6);}/* (round 5, Pixel's depth: the far town into the air, its colour by the hour) */
         vec3 L=g*g;vec3 dc=vec3(dot(L.rg,vec2(0.29275,0.70725)));dc.b=L.b+0.02234*(L.g-L.r);dc=sqrt(max(dc,0.0));/* the dichromat's view (Viénot): red and green read as one */
         float l=dot(dc,vec3(0.299,0.587,0.114));dc=mix(vec3(l),dc,0.88);dc=mix(dc,grade(dc),0.35);
         dc+=vec3(0.016,0.018,0.024)*(1.0-smoothstep(0.0,0.3,l));dc=pow(max(dc,0.0),vec3(0.93));/* the dark lifted a little: more rods */
-        dc+=(vn(fc*0.6+vec2(uTime*31.0,uTime*17.0))-0.5)*0.028*(1.0-smoothstep(0.03,0.32,l));/* and their soft grain */
-        col=dc*mix(1.0,vig,0.45);}
+        col=pxQ(dc*mix(1.0,vig,0.45));}/* (round 5: in pixels, Pixel's steps; the rods' moving grain went: no dither, nothing crawls) */
       else if(mode<36.5){ // MINUIT (2026-11-30, was the sepia postcard): a vintage print laid in a running colour gradient, indigo through magenta and rose to peach by
         /* night, teal through coral to cream by day; (round 4) printed in grain like the owner's risograph reference, no static. Its people
            are shadows: by night black, rimmed white where the lamps catch them (the light just beside them sets the rim); by day white, their sides
@@ -1319,7 +1321,7 @@ let gndBusy=false;function cyGround(){if(gndBusy)return;gndBusy=true;import('./w
   const tx=new THREE.DataTexture(a,N,N,THREE.RedFormat,THREE.UnsignedByteType);tx.magFilter=tx.minFilter=THREE.LinearFilter;tx.needsUpdate=true;const u=compMat.uniforms;u.tGnd.value=tx;u.gndB.value.set(x0,z0,1/sx,1/sz);}).catch(e=>{gndBusy=false;console.warn('[cyber] ground',e);});}
 let STYLE_PIX=0,STYLE_SS=1;export const curStylePix=()=>STYLE_PIX;export const ALT={};/* each pair's second look (pressing it again flips it), by index */
 export function setStyle(i){i=((i%STYLES.length)+STYLES.length)%STYLES.length;const st0=STYLES[i],alt=ALT[i]||0,ov=alt&&st0.altSet&&st0.altSet[alt],st=ov?Object.assign({},st0,ov):st0;compMat.uniforms.alt.value=alt;/* (a pair's other looks override its mode, world, curve…) */
-  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX||(st.pss||1)!==STYLE_SS){STYLE_PIX=st.pix||0;STYLE_SS=st.pss||1;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;u.sgK.value=SIGNMASK.k=st.mode===5||st.mode===36||st.mode===40||st.mode===112?0.8:st.mode===140?0.85:0.92;/* (the signs' own colours: sgKeep) */
+  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX||(st.pss||1)!==STYLE_SS){STYLE_PIX=st.pix||0;STYLE_SS=st.pss||1;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;u.sgK.value=SIGNMASK.k=st.mode===5||st.mode===35||st.mode===36||st.mode===40||st.mode===112?0.8:st.mode===140?0.85:0.92;/* (the signs' own colours: sgKeep) */
   TODS.look=st.tod||'';FLAT0();u.lk.value.set(0,0,0,0);u.lk2.value.set(0,0,0,0);if(TODS.look)lookTOD(LAST_T);/* (the looks that turn with the hour: their state at once, not at the next frame) */return st.name;}
 export const setPalette=setStyle;
 export const FIG={roots:()=>[]};
@@ -2602,6 +2604,7 @@ function lookTOD(T){if(!T)return;const L=TODS.look,u=compMat.uniforms,F=FLATU;le
     u.dmix.value=K.mix;u.figA.value=1;u.lk.value.set(dw,lo,hi,K.soft);u.lk2.value.set(TODS.on?Math.min(1,T.n+0.7*T.b):1,1,0,TODS.on?Math.min(1,T.d*1.25+0.25*T.g):0);/* (w: the day's print in more inks; at the golden hour mostly the two-tone 18:45) */u.cMid.value.set(...K.n.mid);u.cWarm.value.set(...K.n.warm);/* (the night's tri-tone: the night and most of the blue hour, never the golden hour nor the day) */
     F.uMode.value.set(1,0.3,0,0);F.uInk.value.setRGB(0.01,0.01,0.012);F.uRim.value.w=0;u.lk2.value.z=1;}/* (the figures white and flat with a black line at every hour, as Miko: the mask paints her the same; lk2.z keeps them out of the hour's grade) *//* (by day the figures white and flat with a black line, as Miko: the mask paints her the same) */
   else if(L==='sun'){u.lk.value.set(dw,VP.sun._mo||0,0,0);}
+  else if(L==='dog'){u.lk.value.set(dw,0,0,0);}/* (NO GLASSES, round 5: its day share, for the air the far town fades into) */
   else if(L==='cut'){u.lk.value.set(TODS.on?dw:1,0,0,0);}/* (CUT-OUTS, round 4: its day share, the ground's sheet and the lit paper by it) */
   else if(L==='lw'){u.lk.value.set(dw,TODS.on?Math.min(1,T.g*1.1):0,0,0);if(dw>0.5){F.uMode.value.set(0,1,0,0);F.uInk.value.setRGB(0.02,0.02,0.025);}else{F.uMode.value.set(0,0,0,0);F.uInk.value.setRGB(0.015,0.02,0.06);F.uShd.value.set(0.62,0.68,0.92);}/* (speckle tuning: by night the figures flat, unlit, their shade one cool tone; the compositor cools them and lines them, from the figure mask) */
     VIBE.mask=dw<0.99?1:0;u.lk.value.z=dw<0.99?1:0;}

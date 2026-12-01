@@ -25,7 +25,7 @@ import {updateRealTrees} from './realtrees.js';
 import {updateModels} from './models.js';
 import {updateAmbience,soundMapCanvas,BED_INFO} from './ambience.js';
 import {wear,specsOpen,toggleSpecs,nextGlasses,flipGlasses,UNLOCK,START as START_GLASSES,glassesRefresh,migrateStyle} from './glasses.js';import {bodyBlocked} from './camcol.js';import {updateCamCol,camClear,camColReady} from './camcol.js';
-import {initExplore,updateExplore,drawExploreMap,exploreProgress,exploreWon,carnetList,nearestUnfound} from './explore.js';
+import {initExplore,updateExplore,drawExploreMap,exploreProgress,exploreWon,carnetList,nearestUnfound,flyEarned} from './explore.js';
 import {itemActive,toggleCamera,toggleScope} from './items.js';
 import {initMenu,toggleMenu,menuOpen} from './menu.js';
 import {tickStats,countBark} from './progress.js';
@@ -657,7 +657,7 @@ await brk('map, metro, taxi');
 // ---------------------------------------------------------------- dev tools
 // dev switches: layered over the save, so turning one off puts everything back the way it was
 const DEV_SW=[['glasses','all glasses'],['radio','all radio stations'],['places','all places found'],['nofog','no fog on the map'],['fly','flight (V)'],['talk','everyone talks']];
-function applyDev(){const D=window.__mikoDev;try{localStorage.setItem('miko.dev',JSON.stringify(D));}catch(e){}S.canFly=!!(D.fly||D.places||(STYLES[S.pal]&&/^HUMAN VISION/.test(STYLES[S.pal].name)));/* (flying: Human vision on, 2026-11-30) */if(!S.canFly&&S.mikoFly){S.mikoFly=false;if(!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))teleport(A.dog.pos.x,A.dog.pos.z);}glassesRefresh();radioRefresh();if(ui.map){$('maptitle').textContent=`MONTRÉAL · ${exploreProgress().found} / ${exploreProgress().total} places`;drawMapOverlay();}}
+function applyDev(){const D=window.__mikoDev;try{localStorage.setItem('miko.dev',JSON.stringify(D));}catch(e){}S.canFly=!!(D.fly||D.places||flyEarned());/* (flying: every place found, 2026-12-01 round 5; the dev's fly / places flags too) */if(!S.canFly&&S.mikoFly){S.mikoFly=false;if(!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))teleport(A.dog.pos.x,A.dog.pos.z);}glassesRefresh();radioRefresh();if(ui.map){$('maptitle').textContent=`MONTRÉAL · ${exploreProgress().found} / ${exploreProgress().total} places`;drawMapOverlay();}}
 /* dev: the season (the WINTER pair's looks laid over whatever is worn) and the weather, at once; neither is saved */
 const SEASONS=[['No season',-1],['Fall',3],['Winter',0],['Spring',1],['Summer',2]],WXS=['clear','cloudy','rain','storm','snow'],WXN={clear:'Clear night',cloudy:'Cloudy',rain:'Rain',storm:'Storm',snow:'Snow'};let seasonI=0,seasonAlt;
 function setSeason(i){const w=STYLES.findIndex(s=>s.vibe==='snow'&&s.altSet&&!s.off);if(w<0)return;if(seasonAlt===undefined)seasonAlt=ALT[w]||0;seasonI=i%SEASONS.length;const a=SEASONS[seasonI][1];
@@ -781,7 +781,7 @@ const FOC={a:0,p:null},_f2=new V3();
 /* how far the camera can back away from p along unit dir (up to max) before touching anything: the ground and the map's walls along the
    centre line, and the drawn town along five rays (the centre and a ring the camera's own size round it) */
 const CAMH={d:3,h:[],lift:0,want:0,k:0},_dl=new V3(),_cr=new V3(),_cu=new V3(),_cv=new V3();const CAM_R=0.26,CAM_GAP=0.22;
-function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+dir.x*s,py=p.y+dir.y*s,pz=p.z+dir.z*s;if(py<heightAt(px,pz)+0.08||solidAt(px,pz,py,0.14)){d=Math.max(0.3,s-0.15);break;}}
+function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+dir.x*s,py=p.y+dir.y*s,pz=p.z+dir.z*s;if(py<heightAt(px,pz)+0.08||solidAt(px,pz,py,0.14)||(S.mikoFly&&Wm.bldSolid(px,pz,py))){d=Math.max(0.3,s-0.15);break;}}/* (round 5: in the air, every drawn building solid to the camera too, its roof as well: world.js bldSolid) */
   if(camColReady()){_cu.set(-dir.z,0,dir.x).normalize();_cv.crossVectors(dir,_cu).normalize();
     for(let k=0;k<5;k++){const a=k*1.5708,r=k===4?0:CAM_R;_cr.copy(dir).multiplyScalar(max).addScaledVector(_cu,Math.cos(a)*r).addScaledVector(_cv,Math.sin(a)*r);const L=_cr.length();_cr.divideScalar(L);/* (a cone: from Miko out to the lens's rim) */
       const h=camClear(p.x,p.y,p.z,_cr.x,_cr.y,_cr.z,L+CAM_GAP);if(h<L+CAM_GAP)d=Math.min(d,Math.max(0.3,h*(max/L)-CAM_GAP));}}

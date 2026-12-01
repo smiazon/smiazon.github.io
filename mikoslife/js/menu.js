@@ -11,7 +11,7 @@ import { AU } from './audio.js';
 import { setRadioMute } from './radio.js';
 import { heightAt } from './world.js';
 import { PLACES, exploreProgress, isFound } from './explore.js';
-import { glassesTitle, wear, UNLOCK, HUMAN_VISION } from './glasses.js';
+import { glassesTitle, wear } from './glasses.js';
 import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
 
 // the message at the very end — edit freely
@@ -372,11 +372,11 @@ export async function playCredits(o = {}) {
   veil.style.opacity = 1; await new Promise(r => setTimeout(r, 900));
   S.preFrame = null; S.fly = false; S.cine = false; window.__mikoFly = false; document.body.classList.remove('incredits'); cr.classList.remove('on'); cr.innerHTML = ''; wear(keepPal, true); C.on = false;
   if (choice === 'menu') toggleMenu(true);
-  else if (S.canFly || UNLOCK.has(HUMAN_VISION) || o.sim) flyNotice();/* back in the game after beating it: the reward (Human vision, and flight with it on) */
+  else if (S.canFly || o.sim) flyNotice();/* back in the game after beating it: the reward, flight (round 5: its own, no pair needed) */
 }
 /* "you can fly now", centred over the town for a few seconds once you resume */
 function flyNotice() { const n = document.createElement('div');
   n.style.cssText = "position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:47;width:max-content;max-width:calc(100vw - 32px);text-align:center;pointer-events:none;color:var(--mk-cream);font-family:var(--mk-sans);text-shadow:0 2px 24px rgba(0,0,0,.85);opacity:0;transition:opacity 1.4s";
-  n.innerHTML = `<div style="font:600 10px var(--mk-caps);letter-spacing:.32em;text-transform:uppercase;color:var(--mk-gold)">Every place found</div><div style="font:italic 300 min(9vw,68px)/1 var(--mk-serif);margin-top:14px">Human vision</div><div style="font:600 10px var(--mk-caps);letter-spacing:.2em;text-transform:uppercase;margin-top:18px"><kbd>I</kbd> wear · <kbd>V</kbd> fly · <kbd>SPACE</kbd> up · <kbd>C</kbd> down</div>`;
+  n.innerHTML = `<div style="font:600 10px var(--mk-caps);letter-spacing:.32em;text-transform:uppercase;color:var(--mk-gold)">Every place found</div><div style="font:italic 300 min(9vw,68px)/1 var(--mk-serif);margin-top:14px">You can fly now</div><div style="font:600 10px var(--mk-caps);letter-spacing:.2em;text-transform:uppercase;margin-top:18px"><kbd>V</kbd> fly · <kbd>SPACE</kbd> up · <kbd>C</kbd> down</div>`;
   document.body.appendChild(n); setTimeout(() => n.style.opacity = 1, 400); setTimeout(() => n.style.opacity = 0, 6400); setTimeout(() => n.remove(), 8000); }
 const lerp = (a, b, t) => a + (b - a) * t;

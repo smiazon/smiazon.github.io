@@ -52,7 +52,7 @@ export function OFS(x,z){const c=maskAt(x,z);if(c===M.BRIDGE){const d=deckAt(x,z
 export let CANAL_Y=0.4;let CANALW=new Uint8Array(1),ISC=new Uint8Array(1);const LEVELS=[0,0.4];// CANALW: 0 river, 1 canal, 2+ ponds/basins at their own level
 export function waterYAt(x,z){const k=mi(x,z);return k>=0&&CANALW[k]?LEVELS[CANALW[k]]:WATER_Y;}
 // y (optional): who is asking and at what height — on an overpass you stay on the deck, below it you walk underneath
-export function heightAt(x,z,y){const c=maskAt(x,z);const d=deckAt(x,z);if(d===d){if(c===M.BRIDGE||c===M.WATER)return d;if(y!==undefined&&y>d-1.3)return d;}if(y!==undefined&&CBLOCK){const r=cityTopAt(x,z);if(y>r-0.6)return r;}/* (up on a city-model roof: Miko flew there) */if(c===M.BRIDGE)return terrainAt(x,z)+0.08;if(c===M.WATER)return waterYAt(x,z)-3;return groundAt(x,z);}
+export function heightAt(x,z,y){const c=maskAt(x,z);const d=deckAt(x,z);if(d===d){if(c===M.BRIDGE||c===M.WATER)return d;if(y!==undefined&&y>d-1.3)return d;}if(y!==undefined&&CBLOCK){const r=cityTopAt(x,z);if(y>r-0.6)return r;}/* (up on a city-model roof: Miko flew there) */if(y!==undefined&&FTOP){const r=flyTopCell(x,z);if(r>-1e8&&y>r-0.6&&r-terrainAt(x,z)>2)return r;}/* (round 5: up on any drawn building's roof; a jump never reaches one: only 2 m and more over the ground) */if(c===M.BRIDGE)return terrainAt(x,z)+0.08;if(c===M.WATER)return waterYAt(x,z)-3;return groundAt(x,z);}
 /* the ground a walker stands on: the terrain, or the quay's flat floor where the bank's last metre dips toward the water under the coping */
 function groundAt(x,z){const t=terrainAt(x,z);if(QFL){const k=mi(x,z);if(k>=0){const q=QFL[k];if(q>t)return q;}}return t;}
 // ---- playable area: Bonaventure → Robert-Bourassa → Saint-Antoine → Berri → de la Commune (+ the waterfront)
@@ -75,7 +75,26 @@ function cityBlocked(x,z){if(!CBLOCK)return false;const CW=Math.ceil(MW/2);const
 function cityTopAt(x,z){const CW=Math.ceil(MW/2);const i=Math.floor((x-X0)/2),j=Math.floor((z-Z0)/2);if(i<0||j<0||i>=CW)return Infinity;const k=j*CW+i;return CBLOCK[k]===1?CROOFY[k]:Infinity;}
 /* Miko in the air (y: her height, from moveCircle): what stands in a cell only stops her below its top. Over the roofs, the yards, the
    river and out past the play area the sky is open, to the edge of the map; on a roof she may walk it and step off its edge */
-function flyOpen(x,z,ox,oz,y){if(x<X0+6||z<Z0+6||x>X1-6||z>Z1-6)return false;if(cityBlocked(x,z)&&y<cityTopAt(x,z)-0.6)return false;if(plotBlocked(x,z)&&y<terrainAt(x,z)+3&&!plotBlocked(ox,oz))return false;return true;}
+/* (2026-12-01, round 5, the owner: "when youre on the story mode version of flying, you cant go through buildings. make the buildings on the visible
+   models") every building as it is drawn is solid to her in the air, walls and roof: the OSM footprints (the mask's own metre cells, to the height
+   each is built to, or the city model's roof over it, whichever is higher) and the city model's own blocks (its roof grid, 2 m, not eroded as the
+   walkers' CBLOCK is). Over a roof she flies on or lands on it; below it she stops at the wall. Already inside one (she took off under an arcade):
+   she may fly out. FTOP: the footprints' tops on the 2 m grid, built once with the town (buildFlyTop) */
+let FTOP=null;
+function flyTopCell(x,z){if(!FTOP)return -1e9;const CW=Math.ceil(MW/2),i=Math.floor((x-X0)/2),j=Math.floor((z-Z0)/2);if(i<0||j<0||i>=CW)return -1e9;const k=j*CW+i;let t=-1e9;
+  if(FTOP[k]>-1e8&&maskAt(x,z)===M.BLD)t=FTOP[k];if(CROOF&&CROOF[k]&&CROOFY[k]>t&&CROOFY[k]-terrainAt(x,z)>3){const m=maskAt(x,z);if(m!==M.WATER&&m!==M.BRIDGE)t=CROOFY[k];}return t;}
+/* the top of a drawn building at (x, z), or -1e9 where none stands */
+export const flyTopAt=flyTopCell;
+/* is (x, z, y) inside a drawn building? (the camera, while she flies: main.js camRoom) */
+export function bldSolid(x,z,y){const t=flyTopCell(x,z);return t>-1e8&&y<t-0.3;}
+function buildFlyTop(BLD){const t0=performance.now(),CW=Math.ceil(MW/2),T=new Float32Array(CW*Math.ceil(MH/2)).fill(-1e9);let nb=0;
+  const mark=(P,top)=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+    for(let z=Math.floor(z0)+0.5;z<z1;z+=1)for(let x=Math.floor(x0)+0.5;x<x1;x+=1){if(maskAt(x,z)!==M.BLD||!pip(P,x,z))continue;const i=Math.floor((x-X0)/2),j=Math.floor((z-Z0)/2);if(i<0||j<0||i>=CW)continue;const k=j*CW+i;if(top>T[k])T[k]=top;}};
+  for(const b of BLD){if(!b.p||b.skybridge)continue;const t=b.top!==undefined&&b.base!==undefined?b.base+b.top+(b.city?0:(b.hr||0)):(b.g!==undefined?b.g:terrainAt(b.cx,b.cz))+(b.h3||b.h||(b.lv?b.lv*3.2:20));mark(b.p,t);nb++;
+    if(b._vsp&&b._tw)mark(b._tw.rect,b.base+222);}/* (Victoria sur le Parc's tower over its lot) */
+  FTOP=T;console.info('[fly] buildings solid in the air:',nb,(performance.now()-t0).toFixed(0)+' ms');}
+function flyOpen(x,z,ox,oz,y){if(x<X0+6||z<Z0+6||x>X1-6||z>Z1-6)return false;if(cityBlocked(x,z)&&y<cityTopAt(x,z)-0.6)return false;
+  if(FTOP&&y<flyTopCell(x,z)-0.6&&!(y<flyTopCell(ox,oz)-0.6))return false;/* (round 5: a drawn building's wall, below its roof; from inside one, out) */if(plotBlocked(x,z)&&y<terrainAt(x,z)+3&&!plotBlocked(ox,oz))return false;return true;}
 world.flyFloor=(x,z)=>maskAt(x,z)===M.WATER&&!(deckAt(x,z)===deckAt(x,z))?waterYAt(x,z):-1e9;/* she skims the river, never under it */
 world.canLand=(x,z)=>maskAt(x,z)!==M.WATER&&inPlay(x,z)&&!closedAt(x,z);
 world.heightAt=heightAt;world.walkable=(x,z,ox,oz,y)=>{if(y!==undefined){if(S.mikoFly)return flyOpen(x,z,ox,oz,y);
@@ -532,7 +551,7 @@ export async function buildWorld(progress){
         glow.add(BOX,mat(x,y+h/2,z,0,ry,0,2.0,h,0.06),c,Math.random()<0.25?0.55:0.85);np++;}
       for(let y=1.2;y<pc.H;y+=3.6)props.add(BOX,mat((ax+bx)/2+nx*0.16,y,(az+bz)/2+nz*0.16,0,ry,0,L,0.12,0.08),0x2a2c30);}
     TERR.anchor=null;console.info('[palais] coloured glass panels',np);}}
-  AUDIT.BLD=BLD;AUDIT.grid=()=>({MASK,COB,KIND,CANALW,GW,GH,X0,Z0});
+  AUDIT.BLD=BLD;AUDIT.grid=()=>({MASK,COB,KIND,CANALW,GW,GH,X0,Z0});buildFlyTop(BLD);
   AUDIT.quays=()=>QUAYS.map(q=>({len:q.len,closed:q.closed,pts:q.segs.map(s=>[+s.ax.toFixed(1),+s.az.toFixed(1),+s.nx.toFixed(2),+s.nz.toFixed(2)])}));
   AUDIT.bridges=()=>D.roads.filter(r=>(r.b||r.bridge)&&r.pts&&r.L>4).map(r=>({k:r.k,n:r.n||'',w:r.w,veh:!!r.veh,L:Math.round(r.L),pts:r.pts.map(p=>[+p[0].toFixed(1),+p[1].toFixed(1)])}));
   {const lot=BLD.find(b=>b._vsp);if(lot&&lot._tw){const rect=lot._tw.rect,g0=Math.min(...rect.map(q=>terrainAt(q[0],q[1])))-0.3;TERR.anchor=g0;

@@ -11,19 +11,20 @@ import { TOD } from './daytime.js';
 
 // look of each pair, by filter name (first word)
 const LOOK = {/* 2026-11-30, round 3: Golden hour is the clock's now (the last hour before sunset, for every look); Cut-outs and Pixel are two pairs. 2026-11-30: nine pairs (and no glasses: Miko's own dog's eyes). Eight are found round town; Human vision is the last reward (every place, every pair), and with it Miko flies */
-  'NO GLASSES': { none: true, title: 'No glasses' },
-  'NUIT CLAIRE': { frame: 0x1a2a6a, lens: '#1a2a6a', pat: 'grad', ink: '#ff9a3a', title: 'Nuit claire', blurb: "found at Place d'Armes · navy shadows, sodium-orange light, a soft grain" },
-  'TOTAL ECLIPSE': { frame: 0x2a2436, lens: '#0c0a16', pat: 'stars', ink: '#ffb060', title: 'Total eclipse', blurb: 'found at Champ-de-Mars · noon gone dark, the sky full of stars' },
-  'STARRY NIGHT': { frame: 0x1a2a6a, lens: '#2a4aa0', pat: 'brush', ink: '#f2d24a', title: 'Starry night', blurb: "found at the gallery · Van Gogh's sky over the old town" },/* (round 4: no lantern night) */
-  'CUT-OUTS': { frame: 0x2a50c0, lens: '#f4f2ea', pat: 'cutout', ink: '#2a50c0', title: 'Cut-outs', blurb: 'found under the Five Roses sign · painted paper, cut sharp' },
-  'PIXEL': { frame: 0x0e2430, lens: '#0e2430', pat: 'pixel8', ink: '#ff8a3a', title: 'Pixel', blurb: 'found at Brewskey or the Grande Roue · the town in fine pixels, deep' },
-  'LIGNE CLAIRE': { frame: 0x1a1a1a, lens: '#a8d0e0', pat: 'clean', ink: '#121212', title: 'Ligne claire', blurb: "found at Plensa's head · the clean line, by day and by night" },/* (round 4: the woodblock went; the clock turns it day to night) */
-  'MINUIT': { frame: 0x2a0a3a, lens: '#3a1450', pat: 'minuit', ink: '#ff6a9a', title: 'Minuit', blurb: 'found at Notre-Dame · a vintage print, shadowy figures' },
-  'HUMAN VISION': { frame: 0xc8ccd4, lens: '#eef2f6', pat: 'clear', ink: '#6a7a8a', title: 'Human vision', blurb: 'every place, every pair · the town as it is, and the sky', fly: true },
+  'NO GLASSES': { none: true, title: 'No glasses' },/* (2026-12-01, round 5: the dog's eyes, in pixels: the default) */
+  'NUIT CLAIRE': { frame: 0x1a2a6a, lens: '#1a2a6a', pat: 'grad', ink: '#ff9a3a', title: 'Nuit claire', blurb: "the first place found · navy shadows, sodium-orange light, a soft grain" },
+  'TOTAL ECLIPSE': { frame: 0x2a2436, lens: '#0c0a16', pat: 'stars', ink: '#ffb060', title: 'Total eclipse', blurb: 'the third place found · noon gone dark, the sky full of stars, in pixels' },
+  'STARRY NIGHT': { frame: 0x1a2a6a, lens: '#2a4aa0', pat: 'brush', ink: '#f2d24a', title: 'Starry night', blurb: "the fifth place found · Van Gogh's sky over the old town, in pixels" },/* (round 4: no lantern night) */
+  'CUT-OUTS': { frame: 0x2a50c0, lens: '#f4f2ea', pat: 'cutout', ink: '#2a50c0', title: 'Cut-outs', blurb: 'the seventh place found · painted paper, cut sharp' },
+  'PIXEL': { frame: 0x0e2430, lens: '#0e2430', pat: 'pixel8', ink: '#ff8a3a', title: 'Pixel' },/* (round 5: no pair now, its pixels are the default's) */
+  'LIGNE CLAIRE': { frame: 0x1a1a1a, lens: '#a8d0e0', pat: 'clean', ink: '#121212', title: 'Ligne claire', blurb: "the ninth place found · the clean line, by day and by night" },/* (round 4: the woodblock went; the clock turns it day to night) */
+  'MINUIT': { frame: 0x2a0a3a, lens: '#3a1450', pat: 'minuit', ink: '#ff6a9a', title: 'Minuit', blurb: 'the eleventh place found · a vintage print, shadowy figures' },
+  'HUMAN VISION': { frame: 0xc8ccd4, lens: '#eef2f6', pat: 'clear', ink: '#6a7a8a', title: 'Human vision', blurb: 'the fourteenth place found · the town as it is' },/* (round 5: flying is its own reward now, every place found) */
   'CLASSIC':   { none: true, title: 'No glasses' },
 };
-/* the case's order (and P's): no glasses, then the eight (round 4: Seasons went to the Lab, the developer's) */
-const ORDER_KEYS = ['NO GLASSES', 'NUIT CLAIRE', 'TOTAL ECLIPSE', 'STARRY NIGHT', 'CUT-OUTS', 'PIXEL', 'LIGNE CLAIRE', 'MINUIT', 'HUMAN VISION'];
+/* the case's order (and P's): no glasses, then the eight (round 4: Seasons went to the Lab, the developer's). (2026-12-01, round 5: Pixel went,
+   its look is no glasses' now; the six come in this order as places are found, Human vision at the fourteenth) */
+const ORDER_KEYS = ['NO GLASSES', 'NUIT CLAIRE', 'TOTAL ECLIPSE', 'STARRY NIGHT', 'CUT-OUTS', 'LIGNE CLAIRE', 'MINUIT', 'HUMAN VISION'];
 const keyOf = st => st.name.split(' ·')[0];
 /* a pair's STYLES index by its name (the key, 'NUIT CLAIRE', or its title, 'Nuit claire'); retired pairs and the Lab don't count */
 export const pairIx = n => { const u = String(n).toUpperCase(); return STYLES.findIndex(st => !st.off && !st.lab && !st.og && (keyOf(st) === u || ((LOOK[keyOf(st)] || {}).title || '').toUpperCase() === u)); };
@@ -192,7 +193,11 @@ const SEASONS = STYLES.findIndex(s => s.vibe === 'snow' && s.altSet && !s.off);
 export function v5to6(list) { const out = new Set(); for (const i of list || []) { const j = +i; if (j === SEASONS) continue; if (STYLES[j] && !STYLES[j].off && !STYLES[j].lab && !STYLES[j].og) out.add(j); } return [...out]; }
 /* the pairs owned: v6, else v5 (or v4, v3, v2) carried over, every pair to its heir; Human vision stays with whoever had it (in v3 everyone had it from the start, so
    any save from before keeps it) */
-export function migrateOwned(get) { const v6 = get('miko.glasses.v6'); if (v6) return { list: JSON.parse(v6), fresh: false };
+/* (2026-12-01, round 5) v6 to v7: Pixel is no pair now (its look is no glasses'): a save that owned it just drops it; the rest carry over (and
+   explore.js gives every pair the places already found have earned under the new order, Human vision at 14: never one taken away). v6 is left as it was */
+export function v6to7(list) { return v5to6(list); }/* (Pixel is off now: the same filter drops it) */
+export function migrateOwned(get) { const v7 = get('miko.glasses.v7'); if (v7) return { list: JSON.parse(v7), fresh: false };
+  const v6 = get('miko.glasses.v6'); if (v6) return { list: v6to7(JSON.parse(v6)), fresh: true };
   const v5 = get('miko.glasses.v5'); if (v5) return { list: v5to6(JSON.parse(v5)), fresh: true };
   const v4 = get('miko.glasses.v4'); if (v4) return { list: v5to6(v4to5(JSON.parse(v4))), fresh: true };
   const v3 = get('miko.glasses.v3'), v2 = get('miko.glasses.v2'), old = v3 ? JSON.parse(v3) : [...migrateUnlocks(JSON.parse(v2 || '[]'))], out = [];
@@ -201,13 +206,14 @@ export function migrateOwned(get) { const v6 = get('miko.glasses.v6'); if (v6) r
   return { list: v5to6(v4to5(out)), fresh: true }; }
 /* the flips: v5 (glassalt.v5), else glassalt.v4 / v3 / v2 / the first carried over; Cut-outs worn on its Pixel side becomes Pixel (migrateStyle).
    (round 4: v4 to v5: Starry night has no flip now, its key drops out (lantern night: Starry night); Seasons keeps its season, the town's own) */
-export function migrateAltsAll(get) { const a5 = get('miko.glassalt.v5'); if (a5) return { alt: migrateAlts3(JSON.parse(a5)), pix: false, fresh: false };
+export function migrateAltsAll(get) { const a6 = get('miko.glassalt.v6'); if (a6) return { alt: migrateAlts3(JSON.parse(a6)), pix: false, fresh: false };/* (round 5: v6; v5 left as it was) */
+  const a5 = get('miko.glassalt.v5'); if (a5) return { alt: migrateAlts3(JSON.parse(a5)), pix: false, fresh: true };
   const a4 = get('miko.glassalt.v4'); if (a4) return { alt: migrateAlts3(JSON.parse(a4)), pix: false, fresh: true };
   const a3 = get('miko.glassalt.v3'), a2 = get('miko.glassalt.v2'), o = a3 ? JSON.parse(a3) : migrateAlts(JSON.parse(a2 || get('miko.glassalt') || '{}'));
   return { alt: migrateAlts3(o), pix: !!a3 && CUTS >= 0 && +o[CUTS] === 1, fresh: true }; }
 let MIGRATED = false;
 try { const r = migrateOwned(k => localStorage.getItem(k)); for (const i of r.list) if (STYLES[i] && !STYLES[i].off) UNLOCK.add(i); MIGRATED = r.fresh; } catch (e) {}
-function saveUnlock() { try { localStorage.setItem('miko.glasses.v6', JSON.stringify([...UNLOCK])); } catch (e) {} }
+function saveUnlock() { try { localStorage.setItem('miko.glasses.v7', JSON.stringify([...UNLOCK])); } catch (e) {} }
 if (MIGRATED) saveUnlock();/* (carried over once; the old keys are left as they were) */
 const G = { open: false, sel: S.pal || 0, worn: S.pal || 0, t: 0, fresh: false, f: 0, last: [0, 0, 0] };/* f: the folder on show (0 glasses, 1 Lab, 2 OG) */
 const has = i => !!STYLES[i] && !STYLES[i].off && (!!STYLES[i].lab || !!STYLES[i].og || UNLOCK.has(i) || !!(window.__mikoDev && window.__mikoDev.glasses));/* (retired pairs are gone for good) */
@@ -216,7 +222,7 @@ const LABS = STYLES.map((_, i) => i).filter(i => !!STYLES[i].lab);/* the Lab's e
 const OGS = STYLES.map((_, i) => i).filter(i => !!STYLES[i].og);/* the first glasses, as they were */
 const FOLD = [VIS, LABS, OGS], fo = i => STYLES[i] ? (STYLES[i].og ? 2 : STYLES[i].lab ? 1 : 0) : 0;
 const isLab = i => fo(i) === 1, folder = i => FOLD[fo(i)];
-const saveAlt = () => { try { localStorage.setItem('miko.glassalt.v5', JSON.stringify(ALT)); } catch (e) {} };
+const saveAlt = () => { try { localStorage.setItem('miko.glassalt.v6', JSON.stringify(ALT)); } catch (e) {} };
 try { const r = migrateAltsAll(k => localStorage.getItem(k)); Object.assign(ALT, r.alt); OLDPIX = r.pix; if (r.fresh) saveAlt();/* (once: the old keys are left as they were) */ } catch (e) {}
 if (!has(G.worn)) { G.worn = G.sel = START_GLASSES; }
 // the case, the radio's way (2026-11-28): one small panel, the pairs she has in a row, each with its number. A key or a tap puts one on at
@@ -291,7 +297,7 @@ function paint() {
     const sm = b.querySelector('small'), a = i === G.worn ? altName(i) : ''; if (sm.textContent !== a) sm.textContent = a; });
   const n = Math.min(list.length - 1, 3), flips = list.some(i => STYLES[i].alts);
   $('.hint').innerHTML = (n > 0 ? [...Array(n + 1).keys()].slice(1).map(d => `<kbd>${d}</kbd>`).join('') + ' wear' : '') + (flips ? ' <kbd>⇧</kbd><kbd>P</kbd> look' : '') + ' <kbd>I</kbd> close' + (S.dev ? ` <kbd>Tab</kbd> ${['lab', 'og', 'glasses'][G.f]}` : '')
-    + (looks[G.worn].fly ? '<div class="fly"><kbd>V</kbd> fly <kbd>Space</kbd> up <kbd>C</kbd> down</div>' : '');/* (Human vision on: how to fly, said plainly) */
+;/* (round 5: flying is no pair's now: the menu's keys say it) */
   if (G.open) reveal(G.worn);
   const W = looks[G.worn]; const wt = W.none ? (G.fresh ? 'New glasses' : '') : (W.title || '');/* (bare eyes: only a new pair waiting shows it) */ chip.innerHTML = wt; chip.classList.toggle('on', !G.open && !!(wt || G.fresh));/* (bare eyes: no chip at all) */ chip.classList.toggle('new', G.fresh);
 }
@@ -299,7 +305,7 @@ function paint() {
 export function wear(i, quiet) {
   const n = STYLES.length; i = ((i % n) + n) % n; if (!has(i)) { if (!quiet) return null; i = START_GLASSES; }
   if (i === G.worn && !quiet && STYLES[i].alts) return flipGlasses();/* the same pair again: its other look */
-  G.worn = i; G.sel = i; S.pal = i; S.canFly = !!looks[i].fly || !!(window.__mikoDev && (window.__mikoDev.fly || window.__mikoDev.places));/* (Human vision: wearing it, Miko can fly; off, she lands when V is pressed) */
+  G.worn = i; G.sel = i; S.pal = i;/* (round 5: flying is its own reward, every place found: explore.js sets S.canFly, not the pair worn) */
   document.documentElement.dataset.skin = skinOf(i); dispatchEvent(new Event('miko-skin'));
   const name = setStyle(i); try { localStorage.setItem('miko.style', i); } catch (e) {}
   const L = looks[i]; setGlasses(L.none ? null : { frame: L.frame, tex: lensTex[i], glow: !!L.glow, opacity: L.pat === 'clear' ? 0.35 : 0.88 });
@@ -335,10 +341,14 @@ export function grantGlasses(name, opt = {}) { const i = pairIx(name); if (i < 0
 export function grantQuiet(i) { if (i == null || i < 0 || UNLOCK.has(i) || !STYLES[i] || STYLES[i].off) return; UNLOCK.add(i); saveUnlock(); }
 export const START = START_GLASSES;
 export const HUMAN_VISION = HUMAN;
-/* every pair a place gives, and Human vision once she has them all and every place (explore.js calls it after each find): true if it was given now */
-export function grantFinal(allPlaces) { if (UNLOCK.has(HUMAN) || !allPlaces) return false; const need = VIS.filter(i => i !== HUMAN && i !== START_GLASSES); if (!need.every(i => UNLOCK.has(i))) return false; return unlockGlasses(HUMAN); }
+/* (2026-12-01, round 5) the pairs come in the case's order as places are found, whichever places: the 1st, 3rd, 5th, 7th, 9th and 11th find give
+   the six, the 14th Human vision (the 15th: flying, explore.js). pairForFind(n): the pair the n-th find gives, or null (its postcard) */
+const FIND_PAIRS = VIS.filter(i => i !== HUMAN && i !== START_GLASSES), PAIR_AT = [1, 3, 5, 7, 9, 11], HUMAN_AT = 14;
+export const pairForFind = n => { const k = PAIR_AT.indexOf(n); return k >= 0 ? (FIND_PAIRS[k] ?? null) : n === HUMAN_AT ? HUMAN : null; };
+/* with n places found: every pair earned so far that isn't hers yet (an old save's too, quietly: never one taken away). The ones given now */
+export function grantForFinds(n, quiet) { const out = []; for (let k = 1; k <= n; k++) { const i = pairForFind(k); if (i == null || i < 0 || UNLOCK.has(i)) continue; if (quiet) grantQuiet(i); else unlockGlasses(i); out.push(i); } return out; }
 /* (2026-11-30) each pair dresses the HUD, the case, the prompts and people's words in its own way (index.html <style id="skins">): the key on <html data-skin> */
-const SKIN = { 'NO GLASSES': 'dog', 'NUIT CLAIRE': 'nuit', 'TOTAL ECLIPSE': 'eclipse', 'STARRY NIGHT': 'starry', 'CUT-OUTS': 'cutouts', 'PIXEL': 'pixel', 'LIGNE CLAIRE': 'ligne', 'MINUIT': 'minuit', 'HUMAN VISION': 'human' };
+const SKIN = { 'NO GLASSES': 'pixel', 'NUIT CLAIRE': 'nuit', 'TOTAL ECLIPSE': 'eclipse', 'STARRY NIGHT': 'starry', 'CUT-OUTS': 'cutouts', 'LIGNE CLAIRE': 'ligne', 'MINUIT': 'minuit', 'HUMAN VISION': 'human' };/* (round 5: no glasses is the pixel look now, so it wears Pixel's skin) */
 export function skinOf(i) { const st = STYLES[i]; if (i === SEASONS) return ['winter', 'spring', 'summer', 'fall'][ALT[i] || 0] || 'winter';/* (the Lab's Seasons keeps its four papers) */ if (!st || st.lab || st.og) return 'lab'; return SKIN[keyOf(st)] || 'dog'; }
 export const glassesRefresh = () => paint();
 export const glassesTitle = i => looks[i] && !STYLES[i].off ? (looks[i].none ? 'Bare eyes' : looks[i].title) : '';/* (a retired pair has no name to show) */

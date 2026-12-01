@@ -4,7 +4,7 @@
 import {en,VIBE,SKY_U,SUN_U,THREE,PI,TAU,R,clamp,lerp,damp,angDiff,V3,_c,S,scene,camera,renderer,canvas,resize,renderFrame,ERAS,compMat,fogD,uTime,
   updateFlicker,updateCull,updateSmallCull,updateLightPool,forHalosNear,HALOS,PSys,glowTex,extraLight,solidAt,groundAt,CULLED,colliders,LIGHTS,flickArr,FIG,setStyle,STYLES,APTU,RAIN_U} from './core.js';
 import * as Wm from './world.js';
-import {nearestSeg}from './world.js';import {updateHorizon} from './horizon.js';import {startIntro,updateIntro,introDoor,resumeIntro} from './onboard.js';import {freeSceneCopies,uploadAllStatic,atlasSigns,world as coreWorld,freeFarCopies,freeFacadeData,ALT,RES,curStylePix} from './core.js';
+import {nearestSeg}from './world.js';import {updateHorizon} from './horizon.js';import {startIntro,updateIntro,introDoor,resumeIntro} from './onboard.js';import {freeSceneCopies,uploadAllStatic,atlasSigns,world as coreWorld,freeFarCopies,freeFacadeData,ALT,RES,resDpr,curStylePix} from './core.js';
 import {buildWorld,heightAt,maskAt,M,zoneAt,terrainRaw,ZONE_NAMES,LANDMARKS,STATIONS,ANIM,TRAFFIC,SPOTS,WATER,MAP_LABELS,CHURCHES,SKY_CENTER,nearMain} from './world.js';
 import * as A from './actors.js';
 import {radioOpen,setRadioMute,radioRefresh,toggleRadio} from './radio.js';import './hud.js';/* the HUD's corners and its one message slot */
@@ -852,7 +852,7 @@ function gpuBegin(){if(GT.ext===null){GT.gl=renderer.getContext();GT.ext=GT.gl.g
   GT.cur=GT.gl.createQuery();GT.gl.beginQuery(GT.ext.TIME_ELAPSED_EXT,GT.cur);}
 function gpuEnd(){const gl=GT.gl,ext=GT.ext;if(!ext)return;if(GT.cur){gl.endQuery(ext.TIME_ELAPSED_EXT);GT.q.push(GT.cur);GT.cur=null;}
   while(GT.q.length&&gl.getQueryParameter(GT.q[0],gl.QUERY_RESULT_AVAILABLE)){const q=GT.q.shift();if(!gl.getParameter(ext.GPU_DISJOINT_EXT)){GT.sum+=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;GT.n++;}gl.deleteQuery(q);}}
-let resCool=6,hz=60,lowN=0,highN=0,resCeil=9,resCeilT=0,cpuAcc=0,cpuN=0;
+let resCool=6,hz=60,lowN=0,highN=0,resCeil=9,resCeilT=0,cpuAcc=0,cpuN=0,missN=0,frN=0,dprCool=4,dprCeil=9,dprCeilT=0,dprBad=0,dprGood=0;
 /* the town's scale (core.js RES): the GPU timer can't steer it here (the GPU clocks itself down when it has room, so a light frame reads
    as slow), so it is steered by the frame rate itself against the player's target (Settings → Picture), and only when the CPU isn't what holds
    the frame (then a coarser picture would buy nothing). Down at once when frames are missed (0.05, 0.1 when far off), the scale that missed is
@@ -861,7 +861,17 @@ function autoRes(f){const g=GT.n?GT.sum/GT.n:0;GT.avg=g;GT.sum=0;GT.n=0;const cp
   hz=Math.max(hz*0.995,Math.min(f,240));if(!started||document.hidden)return;resCool-=0.5;resCeilT-=0.5;if(resCeilT<=0)resCeil=9;
   if(S.forceW)return;
   if(!S.legacyRes&&!curStylePix()){const tgt=Math.min(RES.tgt,hz*0.97),budget=1000/tgt;GT.tgt=tgt;
+    /* the screen's scale (core.js RES.dprNow, Balanced, 60 fps round 3): steered by the frames that missed 60 in this half second (main loop:
+       missN), never the average (half the frames at 8 ms and half at 25 average 60). Down a step only with the town's scale already at its
+       floor and the CPU well inside a frame (a sharper or softer screen changes nothing when the CPU is late); up a step after 4 s clean, never
+       back to a step that missed within 20 s */
+    const ms=missN/Math.max(1,frN);missN=0;frN=0;GT.miss=ms;dprCool-=0.5;dprCeilT-=0.5;if(dprCeilT<=0)dprCeil=9;
+    const dyn=!S.noDynDpr&&RES.dprMin<RES.dpr,dn=resDpr();
+    if(dyn){if(ms>0.05&&RES.scale<=RES.min+1e-3&&cpu<13)dprBad++;else dprBad=0;if(ms<0.01)dprGood++;else dprGood=0;
+      if(dprCool<=0&&dprBad>=2&&dn>RES.dprMin){dprCeil=dn;dprCeilT=20;RES.dprNow=Math.max(RES.dprMin,+(dn-0.125).toFixed(3));resize();dprCool=1.5;dprBad=0;dprGood=0;return;}
+      if(dprCool<=0&&dprGood>=8&&dn<RES.dpr&&dn+0.125<dprCeil-0.001){RES.dprNow=Math.min(RES.dpr,+(dn+0.125).toFixed(3));resize();dprCool=2;dprGood=0;return;}}
     if(f<tgt*0.93){lowN++;highN=0;}else if(f>=tgt*0.985){highN++;lowN=0;}else{lowN=0;highN=0;}if(resCool>0)return;
+    if(dyn&&resDpr()<RES.dpr)highN=0;/* (the screen's own sharpness comes back before the town's scale goes up) */
     if(lowN>=1&&RES.scale>RES.min&&(cpu<budget*0.85||1000/f>cpu*1.2+1)){/* (the frames come slower than the CPU makes them: the GPU is what's late) */const st=f<tgt*0.7?0.1:0.05;resCeil=RES.scale;resCeilT=12;RES.scale=Math.max(RES.min,+(RES.scale-st).toFixed(3));resize();resCool=1;lowN=0;}
     else if(highN>=4&&RES.scale<RES.max&&RES.scale+0.05<resCeil-0.001){RES.scale=Math.min(RES.max,+(RES.scale+0.05).toFixed(3));resize();resCool=1.5;highN=0;}return;}
   if(curStylePix()&&!S.legacyRes)return;/* (a pair's own pixel look is never steered: its pixels stay one size) */
@@ -876,7 +886,7 @@ function autoRes(f){const g=GT.n?GT.sum/GT.n:0;GT.avg=g;GT.sum=0;GT.n=0;const cp
 const PF=window.__mikoPF={on:false,acc:new Float64Array(12),n:0,names:['pre','dog','world','npc','fx','anim','cam','lights','audio','cull','render']};let pft=0;function pm(i){if(!PF.on)return;const n=performance.now();if(i>=0)PF.acc[i]+=n-pft;else PF.n++;pft=n;}
 function tick(){
   requestAnimationFrame(tick);pm(-1);const tk0=performance.now();
-  const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale;S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
+  const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale;S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);
   // --- input -> Miko
   let ix=0,iy=0;const k=(started&&!S.montage&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};

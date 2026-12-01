@@ -98,7 +98,12 @@ export const TORUS=new THREE.TorusGeometry(1,0.06,6,24);
 
 // ---------------------------------------------------------------- renderer + post
 export const canvas=document.getElementById('c');
-export const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+/* (60 fps round 3, 2026-11-30: the canvas opaque. three.js always asks the browser for a see-through canvas (alpha), so every frame the
+   page's compositor blended the whole 2880×1620 picture over the page behind it; the picture is opaque everywhere (the compositor writes
+   alpha 1), so the context is made here without alpha, and without the stencil nothing uses. The depth stays: hand renders of the scene to
+   the screen need it. ?canvasalpha: three's own context, as before) */
+const _ctx=/[?&]canvasalpha/.test(location.search)?null:(()=>{try{return canvas.getContext('webgl2',{alpha:false,depth:true,stencil:false,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'high-performance'});}catch(e){return null;}})();
+export const renderer=new THREE.WebGLRenderer(_ctx?{canvas,context:_ctx,antialias:false,powerPreference:'high-performance'}:{canvas,antialias:false,powerPreference:'high-performance'});
 renderer.outputColorSpace=THREE.LinearSRGBColorSpace;renderer.setPixelRatio(1);
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();S.glLost=(S.glLost||0)+1;},false);/* (from the start: a GPU lost while the town builds is caught by main.js once it is up) */
 /* low (phones): every image or canvas texture goes to the GPU at most Q.texCap on its long side (three.js draws it down as it uploads, redraws
@@ -1019,7 +1024,7 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
          out the one for the night": the woodblock went.) By night the clean line's own night, as Hergé drew it: deep flat blues and violets in three
          steps, the lamps' pools and the lit windows flat amber and cream shapes, one thin even line round the forms (navy, not black, fading far off),
          a flat sky graded once, simple stars and the moon. Through the dusk the two cross */
-      float dw=lk.x;vec3 LC=vec3(0.0),WB=vec3(0.0);float eg=sky||dw>0.99?0.0:lcEdge(vUv)*(1.0-smoothstep(40.0,240.0,d0));
+      float dw=lk.x;vec3 LC=vec3(0.0),WB=vec3(0.0);float e0=sky||(dw>0.99&&d0>18.0)?0.0:lcEdge(vUv),eg=dw>0.99?0.0:e0*(1.0-smoothstep(40.0,240.0,d0)),egd=e0*(1.0-smoothstep(14.0,18.0,d0));/* (2026-12-01, the owner: by day the black line again, only on what's close in front of Miko, ~10-12 m past her: ~14-18 m from the camera) */
       if(dw>0.01){vec3 a=soft(vUv,1.5,1.9);float l=lum(a);vec3 ch=max(mix(vec3(1.0),a/max(l,0.03),1.2),vec3(0.0));float ql=0.14+0.16*smoothstep(0.045,0.095,l)+0.26*smoothstep(0.2,0.3,l)+0.3*smoothstep(0.48,0.62,l);vec3 pc=clamp(ch*ql,0.0,1.0);/* (round 3: the three steps of flat colour meet softly: soft shading, no hard band) */
         if(sky){float h=max(vd.y,0.0);pc=mix(mix(vec3(0.72,0.86,0.96),vec3(1.0,0.76,0.5),lk.y),mix(vec3(0.3,0.55,0.86),vec3(0.5,0.55,0.82),lk.y),smoothstep(0.0,0.45,h));/* (round 3: the golden hour's flat sky, gold at the rim) */vec2 cp=vec2(atan(vd.x,-vd.z)*2.2+uTime*0.004,h*7.0);float cl=fbm(cp)*0.75+fbm(cp*2.3+4.0)*0.25-h*0.5;
           float cw=smoothstep(0.5,0.52,cl),ci=smoothstep(0.47,0.5,cl)*(1.0-cw);pc=mix(pc,vec3(0.99,0.99,0.97),cw);pc=mix(pc,vec3(0.8,0.87,0.95),ci*0.55*smoothstep(0.02,0.08,h));/* (round 3: no ink round the clouds by day, a soft blue-grey underside) */pc=mix(pc,vec3(1.0,0.97,0.86),step(0.8,lum(cs))*0.8);}/* (flat clouds, inked; the sun left as paper) */
@@ -1027,7 +1032,7 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
           on the world, only flat colour, soft shading and the air's blue taking the distance; the 2D figures keep their own thin line (FLATU uInk); the night's
           woodblock keeps its heavy line (eg), and through the dusk the two cross) *//* (by day the line thins and fades with distance and the far town takes the air's blue: the night's full-weight line (eg, kept for the
           woodblock) had come over to the day with the pair's consolidation, and far off, where every step of a facade is an edge, it inked the town solid) */
-        LC=pc*(0.985+0.015*vn(fc*0.4));}
+        LC=pc*(0.985+0.015*vn(fc*0.4));LC=mix(LC,vec3(0.035,0.035,0.05),clamp(egd,0.0,1.0));}
       if(dw<0.99){vec3 NV=vec3(0.035,0.05,0.13),BL=vec3(0.1,0.16,0.36),VI=vec3(0.25,0.24,0.5),PL=vec3(0.46,0.5,0.72),AMB=vec3(1.0,0.7,0.28),CRM=vec3(1.0,0.93,0.7),INKN=vec3(0.015,0.02,0.06);vec3 pc;
         if(sky){float h=max(vd.y,0.0);pc=mix(vec3(0.2,0.22,0.48),NV*1.3,smoothstep(0.0,0.35,h));/* (the sky flat, graded once: violet at the rim, navy above) */
           vec2 sq=vec2(atan(vd.x,-vd.z)*60.0,h*60.0);vec2 si=floor(sq),sf=fract(sq)-0.5;float sr=h21(si);float star=step(0.93,sr)*(1.0-step(0.17+0.08*fract(sr*13.0),length(sf)))*smoothstep(0.03,0.12,h);/* (simple stars, round and even) */
@@ -1356,10 +1361,19 @@ export const view={W:4,H:4,oW:4,oH:4,pW:4,pH:4};
    fly by main.js (autoRes) to hold the frame rate the player picked (Settings → Picture). The compositor brings the town up to the screen with a
    sharpening filter (sS), so the type and the edges stay crisp at any scale. A pair with a pixel look of its own (STYLE_PIX) keeps it: drawn
    small and enlarged square, as before. tgt: the frame rate aimed at; dpr: screen pixels per CSS pixel at most; min/max: the town's scale */
-export const RES={key:'balanced',scale:0.85,min:0.6,max:1,tgt:90,dpr:1.5,sharp:0.55};
-export const RES_KEYS={quality:{tgt:60,dpr:2,min:0.75,max:1,sharp:0.4},balanced:{tgt:90,dpr:1.5,min:0.6,max:1,sharp:0.55},fps:{tgt:120,dpr:1,min:0.5,max:0.9,sharp:0.7}};
-export function setRes(k){const p=RES_KEYS[k]||RES_KEYS.balanced;RES.key=RES_KEYS[k]?k:'balanced';Object.assign(RES,p);RES.scale=Math.min(RES.max,Math.max(RES.min,RES.scale));resize();}
-try{const k=localStorage.getItem('miko.picture');if(RES_KEYS[k]){RES.key=k;Object.assign(RES,RES_KEYS[k]);}}catch(e){}
+/* (60 fps round 3, 2026-11-30: the screen's own pixels, dpr, float too in Balanced. Measured with the pane shown at 1920×1080: the frames
+   that missed 60 came from the pixels (Nuit claire at Place d'Armes, downtown, the Place Jacques-Cartier: 30-40% of frames over 16.6 ms at
+   dpr 1.5, ~10% at 1), not from the CPU. dprNow is the screen's scale this moment, between dprMin and dpr: down a step (0.125) when the town's
+   scale is already at its floor and frames are still missed, back up a step at a time after 4 s with none missed (main.js autoRes), so it is
+   as sharp as the frame rate allows: 1.5 in the flat or a quiet street, toward 1 in the busiest views. Quality and Max fps keep one dpr, as
+   their names say. ?nodyndpr / S.noDynDpr: Balanced at 1.5 always, as before) */
+export const RES={key:'balanced',scale:0.85,min:0.6,max:1,tgt:90,dpr:1.5,dprMin:1,dprNow:1.5,sharp:0.55};
+export const RES_KEYS={quality:{tgt:60,dpr:2,dprMin:2,min:0.75,max:1,sharp:0.4},balanced:{tgt:90,dpr:1.5,dprMin:1,min:0.6,max:1,sharp:0.55},fps:{tgt:120,dpr:1,dprMin:1,min:0.5,max:0.9,sharp:0.7}};
+if(typeof location!=='undefined'&&/[?&]nodyndpr/.test(location.search))S.noDynDpr=true;
+export function setRes(k){const p=RES_KEYS[k]||RES_KEYS.balanced;RES.key=RES_KEYS[k]?k:'balanced';Object.assign(RES,p);RES.dprNow=RES.dpr;RES.scale=Math.min(RES.max,Math.max(RES.min,RES.scale));resize();}
+try{const k=localStorage.getItem('miko.picture');if(RES_KEYS[k]){RES.key=k;Object.assign(RES,RES_KEYS[k]);RES.dprNow=RES.dpr;}}catch(e){}
+/* the screen's scale this moment (Balanced: dprNow; the others their own) */
+export const resDpr=()=>S.noDynDpr?RES.dpr:Math.min(RES.dpr,Math.max(RES.dprMin??RES.dpr,RES.dprNow??RES.dpr));
 export function resize(){
   const e=ERAS[S.era];let sh=0;
   if(STYLE_PIX||S.forceW||S.legacyRes){const pix=STYLE_PIX||e.pix*(S.resMul||1);/* (a pair's own pixel look holds its size: it is light enough at any frame rate) */
@@ -1367,7 +1381,7 @@ export function resize(){
     if(S.forceW){view.W=S.forceW;view.H=S.forceH;}/* fixed size while filming the intro (and benchmarks) */view.oW=S.forceOW||view.W;view.oH=S.forceOH||view.H;view.pW=view.oW;view.pH=view.oH;
     if(STYLE_PIX&&!S.forceW&&!S.legacyRes){const d=Math.min(devicePixelRatio||1,RES.dpr);view.oW=Math.max(8,Math.round(innerWidth*d));view.oH=Math.max(8,Math.round(innerHeight*d));
       if(STYLE_SS>1){view.W*=STYLE_SS;view.H*=STYLE_SS;}}/* (PIXEL, round 3: the town at twice the grid, the look at the grid: each pixel the mean of four, so it holds still) *//* (the window full size: the look enlarged square on the GPU, pxRT, so a TV over it stays sharp) */if(S.forceW&&S.forceSharp)sh=RES.sharp*(view.oW>view.W*1.03?1:0.5);}
-  else{const d=Math.min(devicePixelRatio||1,RES.dpr);view.oW=Math.max(8,Math.round(innerWidth*d));view.oH=Math.max(8,Math.round(innerHeight*d));
+  else{const d=Math.min(devicePixelRatio||1,resDpr());view.oW=Math.max(8,Math.round(innerWidth*d));view.oH=Math.max(8,Math.round(innerHeight*d));
     view.W=Math.max(8,Math.round(view.oW*RES.scale));view.H=Math.max(8,Math.round(view.oH*RES.scale));sh=RES.sharp*(RES.scale<0.97?1:0.5);view.pW=view.oW;view.pH=view.oH;}
   canvas.style.imageRendering=view.oW===view.W&&(STYLE_PIX||S.legacyRes)?'pixelated':'auto';pxRT.setSize(view.pW,view.pH);nfRT.setSize(view.oW,view.oH);compMat.uniforms.sharp.value=sh;
   renderer.setSize(view.oW,view.oH,false);sceneRT.setSize(view.W,view.H);wetRT.setSize(view.W,view.H);maskRT.setSize(view.W,view.H);
@@ -1729,12 +1743,47 @@ function poolDone(P){if(!P.m.length){const gl=renderer.getContext();for(const k 
   for(const k of P.keys)g.setAttribute(k,new THREE.GLBufferAttribute(P.buf[k],gl.FLOAT,PW[k],4,P.NV));g.setIndex(new THREE.GLBufferAttribute(P.ib,gl.UNSIGNED_INT,1,4,P.NI));
   g.boundingSphere=new THREE.Sphere(new V3(),1e7);g.userData.freed=true;const px=new THREE.Mesh(g,P.mat);px.name=(P.name||'')+':pool';px.frustumCulled=false;px.matrixAutoUpdate=false;px.visible=false;if(P.order!==undefined)px.renderOrder=P.order;
   Object.assign(px.userData,{noTiny:true,freeAll:true,noOcc:true,pool:P});px.raycast=()=>{};px.onBeforeRender=()=>{POOL.cur=P;};px.onAfterRender=()=>{POOL.cur=null;};
-  scene.add(px);P.px=px;const N=P.m.length;P.cnt=new Int32Array(N);P.off=new Int32Array(N);P.d=new Float64Array(N);P.o=[];POOL.list.push(P);}
+  scene.add(px);P.px=px;const N=P.pt?P.pt.li.length:P.m.length;P.cnt=new Int32Array(N);P.off=new Int32Array(N);P.d=new Float64Array(N);P.o=[];if(P.pt)P.ord=new Int32Array(N);POOL.list.push(P);}
 /* each pass over the scene: the chunks that would draw sit out, their stand-in draws them (whoever owns .visible keeps it) */
 function poolSet(cam){const L=cam.layers.mask,cp=cam.position;for(const P of POOL.list){P.n=0;const o=P.o;o.length=0;
-    for(let j=0,M=P.m,N=M.length;j<N;j++){const m=M[j];if(!m.visible||!(m.layers.mask&L)||m.parent!==scene)continue;const c=m.geometry.boundingSphere.center,dx=c.x-cp.x,dy=c.y-cp.y,dz=c.z-cp.z;P.d[j]=dx*dx+dy*dy+dz*dz;o.push(j);m.visible=false;POOL.hid.push(m);}
+    for(let j=0,M=P.m,N=M.length;j<N;j++){const m=M[j];if(!m.visible||!(m.layers.mask&L)||m.parent!==scene||(P.pt&&m.userData._flatGeo))continue;const c=m.geometry.boundingSphere.center,dx=c.x-cp.x,dy=c.y-cp.y,dz=c.z-cp.z;P.d[j]=dx*dx+dy*dy+dz*dz;o.push(j);m.visible=false;POOL.hid.push(m);}
     if(o.length>1)o.sort((a,b)=>P.d[a]-P.d[b]);/* (nearest first: the GPU's early depth test, as three's own order gave) */
+    if(P.pt){gpSet(P,o,cam);continue;}
     for(let q=0;q<o.length;q++){const j=o[q];P.off[q]=P.r[j*2];P.cnt[q]=P.r[j*2+1];}P.n=o.length;P.px.visible=P.n>0;}}
+/* THE GROUND POOLED (60 fps round 3, 2026-11-30): the ground (world.js buildGround: ~100 meshes of one Phong material, 128 m tiles merged
+   2x2 or 4x4 to save draws, 50-70 drawn at the Place Jacques-Cartier, ~600k triangles: the frame's biggest single cost in vertices) drawn as
+   one multi-draw, as the batches are. With draws free, each 128 m tile is its own range again: tested against the view on its own (a merged
+   512 m mesh was drawn whole for a corner in view) and at its own distance LOD (full, every 2nd, every 4th row, at the same distances as
+   before, measured from the tile's middle: the merged mesh kept its whole 512 m at full detail while its middle was near). Same vertices, same
+   material and program. The meshes keep their own geometry for everything else (camera walls, rays, the merged mesh's view test first).
+   A: per mesh {pos,nor,uv,lodD,parts:[{c:[x,y,z],r,base,lods:[full,lod2|null,lod4|null]}]}, the arrays in hand as the ground is built.
+   ?nopool / ?nogpool: off */
+const _gpF=new THREE.Frustum(),_gpM=new THREE.Matrix4();
+function gpSet(P,o,cam){const cp=cam.position,F=_gpF,cv=!!VIBE.curve,old=!!S.gpOld;/* (S.gpOld: each merged mesh whole at its own LOD, as before: for same-view comparisons) */F.setFromProjectionMatrix(_gpM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const pl=F.planes,T=P.pt;let n=0;
+  for(let q=0;q<o.length;q++){const j=o[q],ol=P.m[j].userData.lodI|0;for(let t=P.p0[j],t1=P.p0[j+1];t<t1;t++){const x=T.c[t*4],y=T.c[t*4+1],z=T.c[t*4+2],r=T.c[t*4+3];
+      if(old){const k=T.cnt[t*3+ol]?ol:0;P.d[n]=(x-cp.x)**2+(y-cp.y)**2+(z-cp.z)**2;P.ord[n]=n;P.off[n]=T.off[t*3+k];P.cnt[n]=T.cnt[t*3+k];n++;continue;}
+      if(!cv){let out=false;for(let k=0;k<6;k++){const pn=pl[k].normal;if(pn.x*x+pn.y*y+pn.z*z+pl[k].constant<-r){out=true;break;}}if(out)continue;}
+      const dx=x-cp.x,dy=y-cp.y,dz=z-cp.z,d2=dx*dx+dy*dy+dz*dz,d=Math.sqrt(d2)-r*0.5,L0=T.d[t*2],L1=T.d[t*2+1],li=T.li[t];/* (the same distances and 40 m of hysteresis as core.js's LODs) */
+      let k=0;if(!cv){if(d>L0+(li>0?-40:40))k=1;if(k===1&&d>L1+(li>1?-40:40))k=2;}while(k>0&&T.cnt[t*3+k]===0)k--;T.li[t]=k;
+      P.d[n]=d2;P.ord[n]=n;P.off[n]=T.off[t*3+k];P.cnt[n]=T.cnt[t*3+k];n++;}}
+  /* nearest first (the GPU's early depth test) */
+  if(n>1){const ord=P.ord.subarray(0,n);ord.sort((a,b)=>P.d[a]-P.d[b]);const O=P.o2||(P.o2=new Int32Array(P.off.length)),C=P.c2||(P.c2=new Int32Array(P.off.length));for(let q=0;q<n;q++){O[q]=P.off[ord[q]];C[q]=P.cnt[ord[q]];}P.off.set(O.subarray(0,n));P.cnt.set(C.subarray(0,n));}
+  P.n=n;P.px.visible=n>0;}
+export function poolLod(meshes,A,material,name){if(!POOL.ok||/[?&]nogpool/.test(location.search)||meshes.length<2)return null;
+  let NV=0,NI=0,NT=0;for(const a of A){NV+=a.pos.length/3;for(const t of a.parts){NT++;for(const L of t.lods)if(L)NI+=L.length;}}
+  const gl=renderer.getContext(),keys=['position','normal','uv'],buf={};gl.bindVertexArray(null);
+  for(const k of keys){buf[k]=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf[k]);gl.bufferData(gl.ARRAY_BUFFER,NV*PW[k]*4,gl.STATIC_DRAW);}
+  const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,NI*4,gl.STATIC_DRAW);
+  const T={c:new Float32Array(NT*4),d:new Float32Array(NT*2),off:new Int32Array(NT*3),cnt:new Int32Array(NT*3),li:new Int8Array(NT)};
+  const P={mat:material,name,keys,buf,ib,NV,NI,v:0,i:0,m:[],r:[],pt:T,p0:new Int32Array(meshes.length+1),n:0,px:null};const src={position:'pos',normal:'nor',uv:'uv'};let t=0;
+  for(let j=0;j<meshes.length;j++){const a=A[j],n=a.pos.length/3;for(const k of keys){gl.bindBuffer(gl.ARRAY_BUFFER,buf[k]);gl.bufferSubData(gl.ARRAY_BUFFER,P.v*PW[k]*4,a[src[k]]);}
+    P.p0[j]=t;for(const pt of a.parts){T.c.set([pt.c[0],pt.c[1],pt.c[2],pt.r],t*4);T.d[t*2]=a.lodD?a.lodD[0]:1e9;T.d[t*2+1]=a.lodD?a.lodD[1]:1e9;
+      for(let k=0;k<3;k++){const L=pt.lods[k];if(!L){T.cnt[t*3+k]=0;continue;}const R=new Uint32Array(L.length),b=P.v+pt.base;for(let q=0;q<L.length;q++)R[q]=L[q]+b;gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,P.i*4,R);T.off[t*3+k]=P.i*4;T.cnt[t*3+k]=L.length;P.i+=L.length;}t++;}
+    P.m.push(meshes[j]);meshes[j].userData.pool=P;P.v+=n;
+    const g=meshes[j].geometry;g.userData.freed=true;g.userData.pooled=true;for(const k in g.attributes)if(!_keepCPU.has(k))_freeArr.call(g.attributes[k]);/* (as freeAfterUpload would once it went up: positions and the full index stay for the camera and the rays) */
+    const ul=meshes[j].userData.lods;if(ul)for(let k=1;k<ul.length;k++)if(ul[k]&&ul[k]!==g.index)_freeArr.call(ul[k]);}/* (the far LODs' lists live in the pool now) */
+  P.p0[meshes.length]=t;
+  gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);renderer.resetState();poolDone(P);return P;}
 function poolRestore(){for(const m of POOL.hid)m.visible=true;POOL.hid.length=0;for(const P of POOL.list)P.px.visible=false;POOL.cur=null;}
 {const rr=renderer.render;renderer.render=function(s,c){if(s!==scene||!POOL.list.length)return rr.call(this,s,c);poolSet(c);try{return rr.call(this,s,c);}finally{poolRestore();}};}
 export const poolInfo=()=>({on:POOL.ok,pools:POOL.list.length,chunks:POOL.list.reduce((a,P)=>a+P.m.length,0),MB:Math.round(POOL.list.reduce((a,P)=>a+P.NV*P.keys.reduce((b,k)=>b+PW[k]*4,0)+P.NI*4,0)/1e6)});

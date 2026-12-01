@@ -16,7 +16,7 @@ import {THREE,PI,TAU,R,RI,rand,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
 import {buildHorizon} from './horizon.js';
 import {Q as QUAL,loadTex} from './quality.js';import {has as hasMedia} from './media.js';
 import {setFrontData,frontSpec,KMAP,hx as hexN,paintDisplay,hashS} from './storefronts.js';
-import {mergeStatic,WET_U,GROUND_ID,APTP,uWind} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
+import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
 import {RICH_CELLS,RICH_COLS,RICH_PER,RICH_PAGES,paintRichPage,richKind,bizFam,initBiz,softFigure} from './interiors.js';
 import {mergeReal,REAL,realBiz} from './realdata.js';
 
@@ -6157,11 +6157,16 @@ async function buildGround(){
     /* far-off ground: the same vertices, every second (third ring: fourth) row and column, as spare index lists (core.js swaps them by distance) */
     gg.userData.feat=feat;gg.userData.lods=[2,4].map(k=>{if(nx%k||nz%k)return null;/* (a tile with water or a bridge gets them too, but only from much further off: below) *//* (never where there's water or a bridge: a quay's drop must stay a drop, not a slope over the water) */const L=new (U32?Uint32Array:Uint16Array)((nx/k)*(nz/k)*6);let n2=0;for(let j=0;j<nz;j+=k)for(let i=0;i<nx;i+=k){const a=j*(nx+1)+i,b=a+k,c2=a+k*(nx+1),d2=c2+k;L[n2]=a;L[n2+1]=c2;L[n2+2]=b;L[n2+3]=b;L[n2+4]=c2;L[n2+5]=d2;n2+=6;}return L;});
     const SK=feat?2:4,sk=(feat?1:-1)*(Math.floor((cx-X0)/(CS*SK))*65536+Math.floor((cz-Z0)/(CS*SK))+1);/* (4×4 tiles a draw, 2×2 on the waterfront whose 1 m grid is four times the triangles: the ground was 60 draws a frame) */let sl=SUP.get(sk);if(!sl)SUP.set(sk,sl=[]);sl.push(gg);}
+  const GPM=[],GPA=[];/* (the tiles and their arrays, for the ground's pool: core.js poolLod) */
   for(const sl of SUP.values()){await breathe();const gg=sl.length>1?mergeGeometries(sl,false):sl[0];if(!gg)continue;gg.computeBoundingSphere();const mesh=new THREE.Mesh(gg,gm);mesh.matrixAutoUpdate=false;scene.add(mesh);
     if(sl.every(g=>g.userData.lods)&&sl.some(g=>g.userData.lods[0])){const nv=gg.attributes.position.count,own=sl.map(g=>g.index.array),lod=k=>{const Ls=sl.map((g,j)=>g.userData.lods[k]||own[j]);let tot=0;for(const L of Ls)tot+=L.length;const A=nv>65535?new Uint32Array(tot):new Uint16Array(tot);let o=0,base=0;
         for(let j=0;j<sl.length;j++){const L=Ls[j];for(let i=0;i<L.length;i++)A[o+i]=L[i]+base;o+=L.length;base+=sl[j].attributes.position.count;}const at=new THREE.BufferAttribute(A,1);at.onUpload(function(){this.array=new this.array.constructor(0);});return at;};/* (only the GPU needs these: let go once uploaded) */
       mesh.userData.lods=[gg.index,lod(0),lod(1)];mesh.userData.lodD=sl.some(g=>g.userData.feat)?[170,550]:[130,420];/* (the art style draws a few hundred pixels across: 2 m of ground at 130 m, or a quay's drop spread over 2 m at 170 m, is about a pixel) *//* (a quay's 1 m drop spread over 2 m only past 800 m, over 4 m past 1.5 km: well under a pixel there; these waterfront tiles were 3 M of the frame's triangles) */mesh.userData.lodI=0;mesh.userData.lodR=gg.boundingSphere.radius*0.5;LODS.push(mesh);}
+    if(gg.attributes.normal&&gg.attributes.uv&&gg.index){const parts=[],hasL=!!mesh.userData.lods;let base=0;/* (each 128 m tile its own range in the pool: its sphere, its vertices' place in the merged mesh, its own LOD lists) */
+      for(const g of sl){g.computeBoundingSphere();const b=g.boundingSphere,L=hasL&&g.userData.lods||[];parts.push({c:[b.center.x,b.center.y,b.center.z],r:b.radius,base,lods:[g.index.array,L[0]||null,L[1]||null]});base+=g.attributes.position.count;}
+      GPM.push(mesh);GPA.push({pos:gg.attributes.position.array,nor:gg.attributes.normal.array,uv:gg.attributes.uv.array,lodD:hasL?mesh.userData.lodD:null,parts});}
     for(const g of sl)delete g.userData.lods;}
+  poolLod(GPM,GPA,gm,'ground');GPA.length=0;/* (60 fps round 3: the ground's 128 m tiles drawn in one multi-draw, each tested against the view and at its own LOD) */
   const outer=new THREE.MeshLambertMaterial({color:0x121218});
   for(const [x,z,w,h] of []){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),outer);m.rotation.x=-PI/2;m.position.set(x+w/2,-0.05,z+h/2);scene.add(m);}
   for(let i=0;i<0;i++){const x=R(X1+150,X1+1500),z=R(Z0-800,Z1+800),w=R(20,80),h=R(8,50);farProps.add(BOXB,mat(x,-1,z,0,0,0,w,h,R(20,60)),0x14141c);if(chance(0.5))farGlow.add(SPH0,mat(x,h,z,0,0,0,0.8,0.8,0.8),0xff2030,3);}

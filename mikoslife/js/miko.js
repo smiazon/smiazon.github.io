@@ -324,6 +324,11 @@ export function poseMiko(dog,dt,t){if(!D)return;
   if(curl>0.001){D.neckBase.rotation.y=lerp(D.neckBase.rotation.y,0.1,curl);D.neck.rotation.x=lerp(D.neck.rotation.x,2.6,curl);D.head.rotation.set(lerp(D.head.rotation.x,-0.8,curl),lerp(D.head.rotation.y,0.2,curl),lerp(D.head.rotation.z,0.25,curl));}/* nose round to the tail */
   if(eat>0.2||lie>0.2||curl>0.2||dog.sniff>0.2){/* the deep reach: bring the nose to the bowl / the paws */D.root.updateMatrixWorld(true);D.nose.getWorldPosition(_p);
     const want=dog.pos.y+(eat>0.2?0.035:lie>0.2?0.03:0.045),k=Math.max(eat,lie,dog.sniff*0.85)*(1-curl);if(k>0.01){const dn=clamp((_p.y-want)/0.24,-0.4,0.6)*k;D.neck.rotation.x+=dn;D.head.rotation.x-=dn*0.8;}}
+  // -- waking (the new game's opening, onboard.js dog.wakeT 2.6 s): up on her feet, a long stretch, front low and rump high, then a yawn, head up, jaw wide
+  /* (laid over this frame only and taken off again once it's drawn: updateDog eases these joints from where they were, and would pile it up) */
+  if(dog.wakeT>0){dog.wakeT=Math.max(0,dog.wakeT-dt);const u=1-dog.wakeT/2.6,st=Math.sin(PI*clamp(u/0.55,0,1))*(1-curl)*(1-lie),yw=Math.sin(PI*clamp((u-0.45)/0.55,0,1))*(1-curl)*(1-lie);
+    const W=[0.3*st,-0.2*st-0.5*yw,0.3*yw,Math.max(0,0.6*yw-Math.max(0,D.jaw.rotation.x))];B.rotation.x+=W[0];D.neck.rotation.x+=W[1];D.head.rotation.x+=W[2];D.jaw.rotation.x+=W[3];
+    queueMicrotask(()=>{B.rotation.x-=W[0];D.neck.rotation.x-=W[1];D.head.rotation.x-=W[2];D.jaw.rotation.x-=W[3];});}
   // -- legs
   D.root.updateMatrixWorld(true);
   const pw=gk>0&&gr?clamp(sp/0.5,0,1):0,G=GA[Math.max(0,gk-1)];

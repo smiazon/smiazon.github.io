@@ -714,38 +714,18 @@ let aptBack=null,aptDist=2.8;function toggleApartment(){const P=Wm.APT;if(!P||!P
 // the game opens at home; the front door leads out onto Rue Wellington
 function goHome(){const P=Wm.APT;if(!P||!P.group)return;if(S.fly)toggleFly();S.mikoFly=false;P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;const st=P.start||P.entry;A.dog.pos.set(st[0],P.fy+0.05,st[1]);A.dog.yaw=P.startYaw??P.entryYaw??0;A.dog.vy=0;camDist=Math.min(camDist,2.2);camInit=false;}
 let limboT=0,limboEl=null;function limboVeil(){if(!limboEl){limboEl=document.createElement('div');limboEl.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .5s ease;z-index:40';document.body.appendChild(limboEl);}return limboEl;}
-/* the dip: ease to black with a soft door sound, swap worlds while it's dark, the camera settled behind Miko, then fade back up slowly */
-function dipTo(fn){if(limboT)return;limboT=1;const f=limboVeil();f.style.transition='opacity .55s ease-in';f.style.opacity=1;try{doorSound();}catch(e){}setTimeout(()=>{fn();camYaw=A.dog.yaw+Math.PI;camPitch=0.16;camInit=false;setTimeout(()=>{f.style.transition='opacity 1s ease-out';f.style.opacity=0;setTimeout(()=>{limboT=0;},700);},380);},620);}
-/* the front door, crossed (2026-11-28): a heavier way out. In the doorway a faint fuzz comes over the picture (a hair of chroma split, grain,
-   a scanline wobble: about 5%) and the old door creaks; past the threshold the camera stays where it stood and Miko walks on into the dark,
-   darker with each step; 1.7 m past it she's gone and the street fades up. Walking back gives the camera and the light back */
-const DOOR={g:0,k:0,cam:null,look:new THREE.Vector3(),rel:null,relT:0,creak:false,mats:null,el:null,shown:false,fe:null,t:0};
-function mikoShade(k){const r=A.D.root;if(!r)return;
-  if(k<=0.001){if(DOOR.mats){for(const [m,c,e] of DOOR.mats){m.color.copy(c);if(e)m.emissive.copy(e);}DOOR.mats=null;}r.visible=true;return;}
-  if(!DOOR.mats){DOOR.mats=[];const seen=new Set();r.traverse(o=>{for(const m of o.material?(Array.isArray(o.material)?o.material:[o.material]):[]){if(seen.has(m)||!m.color)continue;seen.add(m);DOOR.mats.push([m,m.color.clone(),m.emissive?m.emissive.clone():null]);}});}
-  const f=Math.pow(1-k,1.6);for(const [m,c,e] of DOOR.mats){m.color.copy(c).multiplyScalar(f);if(e)m.emissive.copy(e).multiplyScalar(f);}r.visible=k<0.97;}
-function doorFx(g,k,dt){const on=g>0.01||k>0.01;
-  if(!DOOR.el){if(!on)return;const ns=document.createElement('canvas');ns.width=ns.height=128;{const q=ns.getContext('2d'),im=q.createImageData(128,128);for(let i=0;i<im.data.length;i+=4){const v=Math.random()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}q.putImageData(im,0,0);}
-    const el=document.createElement('div');el.id='doorfx';el.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:3;display:none';
-    el.innerHTML=`<i style="position:absolute;inset:0;background:url(${ns.toDataURL()});mix-blend-mode:overlay;opacity:0"></i><i style="position:absolute;inset:-8px 0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.55) 0 1px,transparent 1px 3px);opacity:0"></i><i style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 0,rgba(0,0,0,.55) 45%,#000 100%);opacity:0"></i>
-      <svg width="0" height="0" style="position:absolute"><filter id="doorchroma" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r"/><feOffset in="r" dx="1" dy="0" result="ro"/><feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" result="gb"/><feOffset in="gb" dx="-1" dy="0" result="gbo"/><feBlend in="ro" in2="gbo" mode="screen"/></filter></svg>`;
-    document.body.appendChild(el);DOOR.el=el;DOOR.fe=el.querySelectorAll('feOffset');}
-  if(!on){if(DOOR.shown){DOOR.shown=false;DOOR.el.style.display='none';canvas.style.filter='';}return;}
-  DOOR.t+=dt;const t=DOOR.t,[nz,sc,vg]=DOOR.el.children;if(!DOOR.shown){DOOR.shown=true;DOOR.el.style.display='block';}
-  const dx=(0.4+0.4*g+(Math.random()<0.05?1:0))*g;DOOR.fe[0].setAttribute('dx',dx.toFixed(2));DOOR.fe[1].setAttribute('dx',(-dx).toFixed(2));canvas.style.filter=g>0.02?'url(#doorchroma)':'';
-  nz.style.opacity=(0.07*g).toFixed(3);nz.style.backgroundPosition=`${(Math.random()*128)|0}px ${(Math.random()*128)|0}px`;
-  sc.style.opacity=(0.1*g).toFixed(3);sc.style.transform=`translateY(${(Math.sin(t*7)*1.5+Math.sin(t*23)*0.6).toFixed(2)}px) skewX(${(Math.sin(t*2.3)*0.35*g).toFixed(3)}deg)`;
-  vg.style.opacity=Math.min(1,0.25*g+0.85*k).toFixed(3);}
-function doorStep(dt){const P=Wm.APT;let g=0,past=0;
-  if(!S.indoor||!P.toLocal||S.fly){if(DOOR.cam||DOOR.rel||DOOR.k||DOOR.g){DOOR.cam=DOOR.rel=null;DOOR.k=DOOR.g=0;mikoShade(0);}doorFx(0,0,dt);return;}
-  if(limboT)return;/* (dipping to black: everything holds as it is) */
-  {const [lu,lv]=P.toLocal(A.dog.pos.x,A.dog.pos.z);if(lu>1.95&&lu<3.8&&lv<0.9){g=clamp((0.9-lv)/0.9,0,1);past=Math.max(0,-0.05-lv);}}
-  if(past>0.05&&introDoor()){past=0;g=0;}/* (held: the opening turns her back in) */
-  if(past>0&&!DOOR.cam){DOOR.cam=camera.position.clone();DOOR.look.copy(camTgt);DOOR.rel=null;}
-  else if(past<=0&&DOOR.cam){DOOR.rel=DOOR.cam;DOOR.relT=0;DOOR.cam=null;}
-  if(g>0.35&&!DOOR.creak){DOOR.creak=true;try{sfx('creak',A.dog.pos.x,A.dog.pos.z);}catch(e){}}else if(g<=0)DOOR.creak=false;
-  DOOR.g=damp(DOOR.g,g,8,dt);DOOR.k=clamp(past/1.7,0,1);mikoShade(DOOR.k);doorFx(DOOR.g,DOOR.k,dt);
-  if(DOOR.k>=1)dipTo(leaveHome);}
+/* the dip: ease to black with a soft door sound, swap worlds while it's dark, the camera settled behind Miko, then fade back up slowly.
+   out (2026-12-01, the owner: quick): a shorter dip, and in place of the door's whoosh a small chime (audio.js 'exit') */
+function dipTo(fn,out){if(limboT)return;limboT=1;const f=limboVeil(),a=out?0.26:0.55,sw=out?290:620;f.style.transition=`opacity ${a}s ease-in`;f.style.opacity=1;try{if(out)sfx('exit');else doorSound();}catch(e){}setTimeout(()=>{fn();camYaw=A.dog.yaw+Math.PI;camPitch=0.16;camInit=false;setTimeout(()=>{f.style.transition=`opacity ${out?0.7:1}s ease-out`;f.style.opacity=0;setTimeout(()=>{limboT=0;},out?450:700);},out?140:380);},sw);}
+/* the front door (2026-12-01, the owner: "1 foot away from the door ... quick", no creak, no flicker): walking at it, a step short of its
+   frame (30 cm, local v 0.55: the frame's inside face is at 0.25) and she's out. Gone with it: the doorway's fuzz (an SVG chroma filter put
+   on and off the WebGL canvas, a new noise offset every frame and a random jump one frame in twenty: the flicker in the door), the creak,
+   the camera left standing on the threshold and her walk into the dark */
+function doorStep(dt){const P=Wm.APT;if(!S.indoor||!P.toLocal||S.fly||limboT)return;
+  const d=A.dog,[lu,lv]=P.toLocal(d.pos.x,d.pos.z);if(lu<2.3||lu>3.45||lv>0.55||lv<-0.6||d.speed<0.2)return;/* (in front of the doorway, moving) */
+  const f=P.toLocal(d.pos.x+Math.sin(d.yaw),d.pos.z+Math.cos(d.yaw));if(f[1]-lv>-0.5)return;/* (heading at it, not along the wall) */
+  if(introDoor())return;/* (held: the opening turns her back in) */
+  dipTo(leaveHome,true);}
 function leaveHome(){const P=Wm.APT;P.group.visible=false;S.indoor=false;APTU.aptOn.value=0;const dy=P.doorYaw||0,[x0,z0]=P.door,x=x0+Math.sin(dy)*1.4,z=z0+Math.cos(dy)*1.4;A.dog.pos.set(x,heightAt(x,z)+0.05,z);A.dog.yaw=dy+Math.PI/2;A.dog.vy=0;camYaw=A.dog.yaw+Math.PI;camPitch=0.28;camDist=Math.max(aptDist||2.8,2.8);lastMouse=0;camInit=false;/* (out on the sidewalk, turned to walk along it: the camera behind her has the street, not the building, so it starts in third person) */lastZone='';showMode(' ');}
 // speech bubbles that follow the speaker: big, warm, easy to read
 const talkEls=[];const _tv=new V3();
@@ -789,7 +769,6 @@ function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+
   return d;}
 function updateCamera(dt,t){
   if(S.camOverride&&S.indoor){S.camOverride(camera,dt);camInit=false;return;}/* home.js: the TV, up close */
-  if(DOOR.cam&&S.indoor){/* past the front door: the camera stays where it stood, only turning to keep her in view */camera.position.copy(DOOR.cam);DOOR.look.lerp(_d.set(A.dog.pos.x,A.dog.pos.y+0.3,A.dog.pos.z),1-Math.exp(-dt*3));camera.lookAt(DOOR.look);camera.updateProjectionMatrix();return;}
   if(S.camOut&&!S.indoor){S.camOut(camera,dt);camPos.copy(camera.position);if(S.camOutTgt)camTgt.copy(S.camOutTgt);return;}/* events.js: a quiet moment at the memorial */
   const camK=S.camBack>0?2.2:12;S.camBack=Math.max(0,(S.camBack||0)-dt);/* (and the slow way back after it) */
   if(S.fly){const k=keys;const sp=fly.speed*(k.ShiftLeft||k.ShiftRight?5:1)*dt;const fw=_a.set(-Math.sin(fly.yaw)*Math.cos(fly.pitch),Math.sin(fly.pitch),-Math.cos(fly.yaw)*Math.cos(fly.pitch));const rt=_b.set(Math.cos(fly.yaw),0,-Math.sin(fly.yaw));
@@ -833,7 +812,6 @@ function updateCamera(dt,t){
   const cd=Math.max(0.3,CAMH.d);camPos.set(camTgt.x+dir.x*cd,camTgt.y+dir.y*cd,camTgt.z+dir.z*cd);camPos.y=Math.max(camPos.y,heightAt(camPos.x,camPos.z)+0.12);
   camera.position.copy(camPos);if(CAMH.lift>0.01){const f=Math.min(1,CAMH.lift/0.8)*1.6,hl=Math.hypot(dir.x,dir.z)||1;camera.lookAt(_dl.set(camTgt.x-dir.x/hl*f,camTgt.y+0.2*f,camTgt.z-dir.z/hl*f));}else camera.lookAt(camTgt);
   S.camPitch=camPitch;if(IN&&S.aimW>0.01&&S.aim){_dl.copy(camTgt).lerp(S.aim,S.aimW*0.6);camera.lookAt(_dl);}/* (flatact.js: looking up at something high, the paintings over the bowls, the dryer: the gaze rises to it; the camera stays put) *//* (risen over her: it looks a little ahead of her, the way she faces out from the wall) */
-  if(DOOR.rel){/* back through the door: a short glide from where it stood to where it follows */DOOR.relT+=dt;const u=Math.min(1,DOOR.relT/0.7),f=1-(1-u)*(1-u);camera.position.lerpVectors(DOOR.rel,camPos,f);camera.lookAt(camTgt);if(u>=1)DOOR.rel=null;}
   camera.fov=damp(camera.fov,62+VIBE.fov+clamp((A.dog.speed-5)/4,0,1)*8,4,dt);camera.updateProjectionMatrix();
 }
 
@@ -891,7 +869,7 @@ function tick(){
   const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale;S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);
   // --- input -> Miko
-  let ix=0,iy=0;const k=(started&&!S.montage&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
+  let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
   if(k.KeyW||k.ArrowUp)iy+=1;if(k.KeyS||k.ArrowDown)iy-=1;if(k.KeyA||k.ArrowLeft)ix-=1;if(k.KeyD||k.ArrowRight)ix+=1;
   let run=k.ShiftLeft||k.ShiftRight,sneak=k.KeyC||k.ControlLeft,jump=k.Space,sniff=k.KeyF;
   const tp=started&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
@@ -903,7 +881,7 @@ function tick(){
   if(started&&!S.cine)updateExplore(dt,A.dog.pos);/* (it keeps to itself indoors, but the first night's note can show at home) */
   if(started&&!S.cine)tickStats(dt,A.dog.pos,S.fly||S.mikoFly||!!A.dog.ride);
   // home: walking out of the flat's front door brings Miko down to the street
-  doorStep(rdt);/* into the dark landing: the camera stays, she fades into the dark, then the street fades up (the opening can hold the door: glasses first) */
+  doorStep(rdt);/* a step from the front door and she's out (the opening can hold the door: glasses first) */
   // sniff: a faint scent drifts from Miko's nose toward the nearest place not found yet (a dog's way of pointing; no words)
   if(A.dog.sniff>0.6&&!(A.dog.eatT>0)){A.dog.sniffT=(A.dog.sniffT||0)-dt;/* (not while she drinks: wow.js's water bowl) */if(A.dog.sniffT<0){A.dog.sniffT=0.07;const tgt=S.indoor?null:nearestUnfound(A.dog.pos.x,A.dog.pos.z);
     if(tgt){const ddx=tgt.x-A.dog.pos.x,ddz=tgt.z-A.dog.pos.z,dl=Math.hypot(ddx,ddz)||1;A.spawn({type:'scent',x:A.dog.pos.x+Math.sin(A.dog.yaw)*0.35,y:A.dog.pos.y+0.15,z:A.dog.pos.z+Math.cos(A.dog.yaw)*0.35,vx:ddx/dl*2.4,vy:0.05,vz:ddz/dl*2.4,life:1.8,t:0,ph:Math.random()*10});}}if(Math.random()<dt*2)sfx('sniff');}
@@ -980,7 +958,7 @@ function tick(){
   if(WATER.tex){WATER.tex.offset.x=T*0.004;WATER.tex.offset.y=T*0.006;}if(WATER.mat)WATER.mat.color.setHex(VIBE.water);/* each pair of glasses has its own river */
   A.updateRipples(dt);A.updatePaws(dt);A.shadowsEnd();pm(5);
   // --- the hour (daytime.js): the clock runs while playing (held on the menu and through the opening's seasons; FROZEN TIME stops it)
-  clockStep(started&&!S.montage&&!mainMenuOpen()&&!VIBE.freeze?dt:0);applyTOD(TOD);
+  clockStep(started&&!S.montage&&!S.waking&&!mainMenuOpen()&&!VIBE.freeze?dt:0);applyTOD(TOD);
   {const sd=TOD.d+TOD.g+TOD.b+1e-4;SKYT.uTod.value.set(Math.min(1,TOD.d+TOD.g+0.6*TOD.b),TOD.g/sd,TOD.b/sd,TODS.on?Math.max(TODS.k,SKYKEEP[SKY_U.value]||0):1);SKYT.uSunT.value.copy(TOD.sun);}
   /* TOTAL ECLIPSE (round 3): the black sun low where you look: 15 degrees up, ahead of the view, following its way slowly (a turn
      of the camera brings it round in a few seconds), so it is seen at the camera's own pitch, down the street, not lost behind the roofs */
@@ -1028,7 +1006,7 @@ function tick(){
 }
 const LDV=$('loading'),FILMV=$('introVid');function filmUp(){return !started&&LDV&&LDV.style.display!=='none'&&LDV.style.opacity!=='0'&&FILMV&&FILMV.dataset.ok==='1'&&!REC;}/* the film fully covers the canvas (opaque, z 50) until enterGame fades it */
 function fxBegin(){A.fx.begin();A.softFx.begin();A.leafFx.begin();A.heartFx.begin();}
-window.__miko={clock:{CLK,TOD,setClock,TODS},nav:NV,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
+window.__miko={clock:{CLK,TOD,setClock,TODS},nav:NV,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;if(S.indoor)camDistIn=d;camInit=false;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
 await brk('main loop');{const t=performance.now(),tx=new Set(),see=v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture)tx.add(v);};scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m)see(m[k]);if(m.uniforms)for(const k in m.uniforms)see(m.uniforms[k]&&m.uniforms[k].value);}});
   let n=0;for(const x of tx){if(!x.image)continue;try{renderer.initTexture(x);n++;}catch(e){}await brk('texture '+(x.name||n));}
   {const hid=[];scene.traverse(o=>{if(!o.visible){hid.push(o);o.visible=true;}});/* (the culled parts too: their programs would be linked the first time they show) */const c=renderer.compileAsync(scene,camera);for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}

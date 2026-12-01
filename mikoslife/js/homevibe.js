@@ -7,9 +7,9 @@
 // ============================================================================
 import { S, THREE, camera, damp, renderer, APTU, solidAt } from './core.js';
 import { APT, heightAt } from './world.js';
-import { tune, radioOn, radioStation, stationUnlocked, STATIONS } from './radio.js';
+import { tune, radioOn, radioStation, stationUnlocked, STATIONS, setRadioRoom } from './radio.js';
 import { dog, D, fx, softFx, moveToPose } from './actors.js';
-import { AU, recPlay } from './audio.js';
+import { AU, recPlay, occAt } from './audio.js';
 import { FURN } from './homefurn.js';
 
 export const VB = { on: false, t: 0, ph: 'idle', pt: 0, glow: 0, wisp: 0, puffs: 0, shot: 0, st: 0, fade: 0, hold: 0, out: 0, recent: [], seen: new Set(), last: 0 };
@@ -156,7 +156,10 @@ export function vibeKey(e) { const c = e.code; if (e.ctrlKey || e.metaKey || e.a
   return false; }/* (W A S D, ↑ ↓ walk her off: the game's own) */
 // ---------------------------------------------------------------- the radio on the table: the game's own radio (radio.js: its stations, its chip, the sound off in the
 // settings), turned on and off and tuned from the chair; the last station is the one it comes back on with (Mark's show, always there, the first time)
-function radio(d) { const on = radioOn(), n0 = radioStation(); if (!VB.last) VB.last = n0 || 2;
+/* tuned from the chair, it plays from the table: heard through the flat's walls as she walks off (until she tunes her own, Q) */
+addEventListener('miko-tune', () => { if (!VB.tuning) VB.radioAt = false; });
+function radio(d) { VB.tuning = true; VB.radioAt = true; try { radio0(d); } finally { VB.tuning = false; } }
+function radio0(d) { const on = radioOn(), n0 = radioStation(); if (!VB.last) VB.last = n0 || 2;
   if (!d) { if (on) { VB.last = n0; tune(0); } else tune(stationUnlocked(VB.last) ? VB.last : 2); return; }
   let n = on ? n0 : VB.last; for (let i = 0; i < 3; i++) { n = ((n - 1 + d + 3) % 3) + 1; if (stationUnlocked(n)) break; } VB.last = n; tune(n); }
 export const vibeHint = () => radioOn() && [1, 2, 3].filter(stationUnlocked).length > 1 ? '← → station · r radio · c leave' : 'r radio · c leave';
@@ -164,6 +167,7 @@ export const vibeHint = () => radioOn() && [1, 2, 3].filter(stationUnlocked).len
 // ---------------------------------------------------------------- every frame (home.js)
 const smoke = (x, y, z, vx, vy, vz, s0, s1, a, life) => { if (P.length < 140) P.push({ x, y, z, vx, vy, vz, s0, s1, a, life, t: 0 }); };
 export function updateVibe(dt, L, indoor) { AU.balcony = VB.on ? 0.4 : 0;/* (the city's beds come up through the rail while she sits out: audio.js) */
+  { const R = FURN.radio, want = VB.radioAt && indoor && R ? occAt(R.u, R.v).g : 1; VB.rk = (VB.rk ?? 1) + (want - (VB.rk ?? 1)) * Math.min(1, dt * 5); setRadioRoom(VB.rk); }/* (the table radio, from the room she's in) */
   { const R = FURN.radio; if (R && indoor) { const on = radioOn(), n = radioStation(); if (R.on !== n * on) { R.on = n * on; R.dial.color.set(on ? STATIONS[n - 1].hue : 0x2a2218); }/* the dial lit in the station's colour, dark off */
     if (on && VB.out < 2) { APT.group.localToWorld(_o.set(R.u, APT.fy + R.y, R.v)); fx.push(_o.x, _o.y, _o.z, 0.05, 1, 0.66, 0.3, 0.45 + 0.08 * Math.sin(VB.t * 2.1)); } } }/* (and its glow on the table) */
   if (VB.on) { const V = FURN.vibe; VB.t += dt;

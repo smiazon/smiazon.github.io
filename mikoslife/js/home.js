@@ -1,6 +1,6 @@
 // ============================================================================
 //  Home, interactive: X to use things in the flat (the TV, Miko's water and food, the record shelf). Either TV (the living room's, or
-//  the bedroom's, which shows the same picture) is watched up close with C: then the arrows flip the channels (static between) and
+//  the bedroom's: each its own, on or off, on its own channel, its sound from its own speakers through the flat's walls) is watched up close with C: then the arrows flip the channels (static between) and
 //  turn the sound up and down, F fills the whole window with the picture (F back to the room), and C or walking off
 //  (W A S D) leaves. One channel is the Fanal game console (tvconsole.js): Enter starts it, and inside it the keys are its own, C
 //  stepping out one level at a time. The record shelf is looked at the same way (X, the arrows, X or walking off). The LED glow
@@ -12,7 +12,7 @@ import { has as hasMedia } from './media.js';
 import { S, THREE, camera, renderer, addLight, TERR, clamp, damp, NOFILT, groundAt } from './core.js';
 import { APT } from './world.js';
 import { dog, spawn, moveToPose } from './actors.js';
-import { AU, recPlay } from './audio.js';
+import { AU, recPlay, flatRooms, occIn, updateOcc } from './audio.js';
 import { createConsole } from './tvconsole.js';
 import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } from './wallmap.js';
 import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
@@ -33,6 +33,15 @@ const CH = [
 for (let i = CH.length - 1; i >= 0; i--) if (CH[i].src && !hasMedia(CH[i].src)) CH.splice(i, 1);/* (a clip not on this copy: its channel isn't there) */
 const H = { ready: false, on: false, ch: 0, staticT: 0, focus: 0, flow: false, zones: null, frame: 0, tv: 1, d2: 1.42, vol: 1, full: false, hd: false, fullEl: null, fullKey: '', hintT: 0 };const _c = new THREE.Color();
 S.tvFocus = false; S.homeUI = false; S.recFocus = false;
+/* the two sets (2026-12-01): each its own power, channel, static and wait; H.on / H.ch / H.staticT / H.waitT are the one at hand (H.tv: the one
+   watched, or the one in the room Miko is in). Continue finds both off; a new game wakes with the bedroom's on (onboard.js tvSet) */
+const TVS = [{ on: false, ch: 0, staticT: 0, waitT: 0 }, { on: false, ch: 0, staticT: 0, waitT: 0 }];
+for (const k of ['on', 'ch', 'staticT', 'waitT']) Object.defineProperty(H, k, { get() { return TVS[H.tv === 2 ? 1 : 0][k]; }, set(v) { TVS[H.tv === 2 ? 1 : 0][k] = v; }, enumerable: true });
+/* the flat's rooms for its sound (audio.js flatRooms: u0 u1 v0 v1, the flat's frame) and what joins them; 'out' the street */
+const ROOMS_SND = [['ent', 2.22, 4.22, 0.25, 4.31], ['lau', 4.34, 6.34, 0.25, 1.6], ['kit', 4.22, 7.75, 1.6, 4.29], ['b1', 0.25, 1.97, 0.25, 3.45], ['bed', 0.25, 3.51, 4.43, 8.36],
+  ['liv', 3.63, 7.08, 4.31, 10.12], ['b2', 7.88, 10.46, 1.6, 4.62], ['hal', 8.74, 9.66, 4.74, 5.72], ['stu', 7.2, 10.46, 5.91, 10.12], ['bal', 0, 3.32, 8.62, 10.9], ['out', 0, 0, 0, 0]];
+const LINKS_SND = [['ent', 'b1', 'door'], ['ent', 'lau', 'door'], ['ent', 'kit', 'open'], ['ent', 'liv', 'open'], ['kit', 'liv', 'open'], ['bed', 'liv', 'door'], ['bed', 'bal', 'glass'],
+  ['liv', 'bal', 'door'], ['liv', 'stu', 'door'], ['b2', 'hal', 'door'], ['hal', 'stu', 'door'], ['bal', 'out', 'open'], ['liv', 'out', 'glass'], ['stu', 'out', 'glass']];/* (the balcony's glass door stands open: a doorway) */
 
 // ---------------------------------------------------------------- HUD bits: the X prompt, the TV hint, the toast
 const css = document.createElement('style'); css.textContent = `
@@ -120,7 +129,10 @@ function build() {
     const gm = new THREE.Mesh(new THREE.PlaneGeometry(z.w, z.h), m); gm.position.set(3.645 + z.k * 0.0004, FY + tv.y + z.dy, tv.v + z.dv); gm.rotation.y = PI2; gm.renderOrder = 2; g.add(gm); }
   const p = g.localToWorld(new THREE.Vector3(tv.u + 0.5, FY + tv.y, tv.v)); TERR.anchor = 0; glowL = addLight(p.x, p.y, p.z, 0x000000, 0, 4.5); glowL.apt = true; TERR.anchor = null;
   avgC = document.createElement('canvas'); avgC.width = 16; avgC.height = 9; avgX = avgC.getContext('2d', { willReadFrequently: true });
-  window.__mikoTV = { H, CH, con, canvas: gameC };/* (for tests) */
+  TVS[0].stC = stC; TVS[0].stX = stX; TVS[0].stT = stT; TVS[0].mat = scrM;
+  { const c2 = document.createElement('canvas'); c2.width = 160; c2.height = 90; const t2 = new THREE.CanvasTexture(c2); t2.colorSpace = THREE.SRGBColorSpace; Object.assign(TVS[1], { stC: c2, stX: c2.getContext('2d'), stT: t2, mat: new THREE.MeshBasicMaterial({ map: t2, toneMapped: false }) }); }/* (the bedroom set's own picture) */
+  flatRooms(ROOMS_SND, LINKS_SND, APT.toLocal);/* the walls the flat's sounds go through */
+  window.__mikoTV = { H, CH, con, canvas: gameC, TVS };/* (for tests) */
   H.ready = true; }
 const PI2 = Math.PI / 2;
 
@@ -132,25 +144,36 @@ function vid(i) {
 // the set's sound comes out of its own speakers: the soundbar's left and right ends (the picture's left is +v), the bass from the
 // subwoofer on the floor; each a panner at its real place in the room, so it moves as Miko and the camera do
 let spk = null;
-function tvOut() { const c = AU.ctx; if (!c || !APT.group || !APT.soundbar) return null; if (spk) return spk;
+function tvOut() { const c = AU.ctx; if (!c || !APT.group || !APT.soundbar) return null; if (spk) return spk; const occ = occIn(APT.tv.u, APT.tv.v, AU.master);
   const input = c.createGain(); input.gain.value = H.vol; input.channelCount = 2; input.channelCountMode = 'explicit'; input.channelInterpretation = 'speakers';
   const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 120; lp.Q.value = 0.8;
-  const split = c.createChannelSplitter(2); input.connect(hp); hp.connect(split); input.connect(lp); const out = AU.master || c.destination;
-  const mk = (u, y, v, ref) => { const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1; const w = APT.group.localToWorld(new THREE.Vector3(u, APT.fy + y, v)); p.positionX.value = w.x; p.positionY.value = w.y; p.positionZ.value = w.z; p.connect(out); return p; };
+  const split = c.createChannelSplitter(2); input.connect(hp); hp.connect(split); input.connect(lp);
+  const mk = (u, y, v, ref) => { const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1; const w = APT.group.localToWorld(new THREE.Vector3(u, APT.fy + y, v)); p.positionX.value = w.x; p.positionY.value = w.y; p.positionZ.value = w.z; p.connect(occ); return p; };/* (through the living room's walls: audio.js) */
   const sb = APT.soundbar, L = mk(sb.u + 0.05, sb.y, sb.v + 0.36, 1.6), R = mk(sb.u + 0.05, sb.y, sb.v - 0.36, 1.6); split.connect(L, 0); split.connect(R, 1);
   const sub = mk(APT.sub[0] + 0.17, 0.2, APT.sub[1], 2.5), sg = c.createGain(); sg.gain.value = 1.7; lp.connect(sg); sg.connect(sub);
   return spk = input; }
-function route(o) { const c = AU.ctx; if (o.gain || !c) return; const dst = tvOut(); if (!dst) return; try { const s = c.createMediaElementSource(o.el); o.gain = c.createGain(); o.gain.gain.value = 0; s.connect(o.gain); o.gain.connect(dst); } catch (e) {} }
+/* the bedroom set's speakers: one, in the set itself, heard through the bedroom's walls */
+let spk2 = null;
+function tvOut2() { const c = AU.ctx; if (!c || !FURN.screen2) return null; if (spk2) return spk2; const input = c.createGain(); input.gain.value = H.vol; const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1.4; p.rolloffFactor = 1;
+  const w = FURN.screen2.getWorldPosition(new THREE.Vector3()); p.positionX.value = w.x; p.positionY.value = w.y; p.positionZ.value = w.z; input.connect(p); p.connect(occIn(FURN.tv2[0], FURN.tv2[1], AU.master)); return spk2 = input; }
+/* a channel's sound: one source, a gain into each set (the living room's, the bedroom's), opened as that set shows it */
+function route(o) { const c = AU.ctx; if (!c) return; if (!o.src) { const dst = tvOut(); if (!dst) return; try { o.src = c.createMediaElementSource(o.el); o.gain = c.createGain(); o.gain.gain.value = 0; o.src.connect(o.gain); o.gain.connect(dst); } catch (e) { return; } }
+  if (!o.gain2) { const d2 = tvOut2(); if (d2) { o.gain2 = c.createGain(); o.gain2.gain.value = 0; o.src.connect(o.gain2); o.gain2.connect(d2); } } }
 function stopAll() { for (const o of vids) if (o && !o.el.paused) o.el.pause(); }
 // the channel on screen and its two neighbours keep playing (silently) while the set is on, so flipping either way is instant —
 // seeking into the long 1080p episodes takes seconds; the others pause where they are and pick up from there
-function warm() { const live = new Set([H.ch, (H.ch + 1) % CH.length, (H.ch + CH.length - 1) % CH.length]);
-  for (let i = 0; i < CH.length; i++) { if (CH[i].con) continue; if (live.has(i) && H.on && S.indoor) { const o = vid(i); route(o); if (o.el.paused) o.el.play().catch(() => {}); } else if (vids[i] && !vids[i].el.paused) vids[i].el.pause(); } }
+function warm() { const live = new Set(); for (const T of TVS) if (T.on) for (const d of [0, 1, CH.length - 1]) live.add((T.ch + d) % CH.length);/* (each set's channel and its neighbours) */
+  for (let i = 0; i < CH.length; i++) { if (CH[i].con) continue; if (live.has(i) && S.indoor) { const o = vid(i); route(o); if (o.el.paused) o.el.play().catch(() => {}); } else if (vids[i] && !vids[i].el.paused) vids[i].el.pause(); } }
 function tune(i, quiet) {
   H.ch = (i + CH.length) % CH.length; H.staticT = 0.55; H.waitT = 0; if (!quiet) staticSound(); warm();
   const c = CH[H.ch]; toast(`${H.ch + 1} · ${c.name}`); }
-function volume(d) { const v = clamp(Math.round(H.vol * 10 + d), 0, 10); H.vol = v / 10; if (spk) spk.gain.value = H.vol; toast(`Volume ${v}`); blip(1200, 0.03, 0.03 * H.vol); }
-function power(v) { H.on = v; if (v) { tune(H.ch); } else { stopAll(); screen.material = offM; blip(180, 0.12, 0.08); if (S.tvFocus) setFocus(false); if (con) con.sleep(); } }
+function volume(d) { const v = clamp(Math.round(H.vol * 10 + d), 0, 10); H.vol = v / 10; if (spk) spk.gain.value = H.vol; if (spk2) spk2.gain.value = H.vol; toast(`Volume ${v}`); blip(1200, 0.03, 0.03 * H.vol); }
+function power(v, quiet) { H.on = v; if (v) { tune(H.ch, quiet); } else { warm(); if (H.tv === 2) { if (FURN.screen2) FURN.screen2.material = FURN.off; } else screen.material = offM; if (!quiet) blip(180, 0.12, 0.08); if (S.tvFocus) setFocus(false); if (con && !TVS.some(T => T.on && CH[T.ch].con)) con.sleep(); } }
+/* a set on or off from outside (the new game's waking, onboard.js): k 1 the living room's, 2 the bedroom's; ch its channel (0-based) */
+export function tvSet(k, on, ch) { if (!H.ready && APT.group && APT.tv) build(); if (!H.ready) return; const was = H.tv; H.tv = k; if (ch !== undefined) TVS[k - 1].ch = clamp(ch, 0, CH.length - 1); if (H.on !== on) power(on, true); H.tv = was; }
+export const tvOn = k => TVS[k - 1].on;
+/* curled up in the big bed from outside (the waking): true puts her there, false lets her up */
+export function bedNap(v) { H.bedNap = v; if (v) H.nap = false; else H.woke = true; }
 
 // ---------------------------------------------------------------- focus: the camera goes to the TV, close
 function setFocus(v, which) { if (v && which) H.tv = which === 2 && FURN.screen2 ? 2 : 1; S.tvFocus = v; document.body.classList.toggle('tvfocus', v); S.camOverride = v ? focusCam : null; if (!v) setFull(false);
@@ -206,10 +229,11 @@ function hot(L, dt = 0) {
   tryH('water', d(...APT.water), 0.62, 'X drink water', [APT.water[0], 0.1, APT.water[1]], 0.3); tryH('food', d(...APT.food), 0.62, 'X eat', [APT.food[0], 0.06, APT.food[1]], 0.28);
   tryH('records', d(APT.records[0], APT.records[1] - 0.45), 0.85, 'X pick a record', [APT.records[0], 0.6, APT.records[1]], 0.6);
   { const sp = wallMapSpot(); if (sp) tryH('map', d(sp[0], sp[1]), 1.05, 'X look at the map', [sp[0] + 0.5, 1.3, sp[1]], 1.0, false); }/* (big and right there: never needs looking up to) */
-  const tvd = Math.hypot(L.u - (APT.tv.u + 0.75), (L.v - APT.tv.v) * 0.6), TVL = H.on ? 'X turn off the TV' : 'X turn on the TV'; tryH('tv', onCouch(L) ? 0.5 : tvd, 1.25, TVL, [APT.tv.u, APT.tv.y, APT.tv.v], 0.8);
-  if (FURN.built) { if (inBedroom(L)) tryH('tv', onBed(L) ? 0.4 : d(...FURN.tv2), 1.1, TVL, [FURN.tv2[0], 1.0, FURN.tv2[1]], 0.8, false);/* the bedroom set: from the bed, or up close */
+  const tvd = Math.hypot(L.u - (APT.tv.u + 0.75), (L.v - APT.tv.v) * 0.6), TVL = n => TVS[n].on ? 'X turn off the TV' : 'X turn on the TV'; tryH('tv', onCouch(L) ? 0.5 : tvd, 1.25, TVL(0), [APT.tv.u, APT.tv.y, APT.tv.v], 0.8);
+  if (FURN.built) { if (inBedroom(L)) tryH('tv2', onBed(L) ? 0.4 : d(...FURN.tv2), 1.1, TVL(1), [FURN.tv2[0], 1.0, FURN.tv2[1]], 0.8, false);/* the bedroom set: from the bed, or up close */
     if (!inDogBed(L) && L.y < 0.3) tryH('dogbed', d(FURN.dog[0], FURN.dog[1]) * 0.5, 0.375, 'X curl up in your bed', [FURN.dog[0], 0.1, FURN.dog[1]], 0.6);/* (same 0.75 m reach, but it wins over the wall map right beside it) */
-    if (onBed(L) && !H.bedNap) tryH('bed', 0.35, 0.6, 'X get into bed', [0.75, 0.55, (FURN.bed[2] + FURN.bed[3]) / 2], 0.7);/* from on top of it: in, curled up; once in, X is the TV again */
+    if (H.woke && !onBed(L)) H.woke = false;/* (just up from the waking: the bed again once she's been off it) */
+    if (onBed(L) && !H.bedNap && !H.woke) tryH('bed', 0.35, 0.6, 'X get into bed', [0.75, 0.55, (FURN.bed[2] + FURN.bed[3]) / 2], 0.7);/* from on top of it: in, curled up; once in, X is the TV again */
     if (FURN.tank) tryH('tank', d(FURN.tank[0], FURN.tank[1] + 0.3), 0.95, 'X look at the fish', [FURN.tank[0], FURN.tank[2], FURN.tank[1]], 0.35, false);
     if (FURN.piano) { const s = FURN.piano.seat; tryH('piano', L.y > 0.4 ? d(s[0], s[1]) * 0.5 : Math.hypot(L.u - (s[0] - 0.4), (L.v - s[1]) * 0.7), 0.7, 'X play piano', [s[0] - 0.35, 0.75, s[1]], 0.6); }/* from in front of the bench, or on it */
     if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums', [s[0], 0.6, s[1]], 0.7); }
@@ -222,7 +246,7 @@ function settle(u, y, v, fu, fv) { const p = APT.group.localToWorld(new THREE.Ve
   const gy = groundAt(p.x, p.z, p.y + 0.02, 0.07); moveToPose(p.x, Math.abs(gy - p.y) < 0.15 ? gy : p.y, p.z, Math.atan2(q.x - p.x, q.z - p.z)); }
 function use(h) {
   if (h.use) { h.use(); return; }/* (flatact.js's things and registered ones carry their own) */
-  if (h.k === 'tv') { if (!lying()) goTo(null, [APT.tv.u, APT.tv.v]); power(!H.on); return; }
+  if (h.k === 'tv' || h.k === 'tv2') { const w = h.k === 'tv2' ? 2 : 1; H.tv = w; if (!lying()) { if (w === 1) goTo(null, [APT.tv.u, APT.tv.v]); else if (!onBed(local())) goTo(null, FURN.tv2); } power(!H.on); return; }/* (each set its own) */
   if (h.k === 'water') { goTo(null, APT.water); dog.eatT = 2.6; dog.eatKind = 'water'; lap(); toast(' '); return; }
   if (h.k === 'food') { goTo(null, APT.food); dog.eatT = 3.0; dog.eatKind = 'food'; crunch(); toast(' '); return; }
   if (h.k === 'tank') { goTo(null, [FURN.tank[0], FURN.tank[1]]); setTank(true); return; }
@@ -263,7 +287,7 @@ addEventListener('keydown', e => {
     if (k === 'ArrowUp' || k === 'ArrowDown') { volume(k === 'ArrowUp' ? 1 : -1); eat(); return; }
     if (MOVE) { setFocus(false); return; }/* she gets up: the same key walks her off */
     if (GO) eat(); return; }
-  if (k === 'KeyC' && H.on && !e.repeat) { const L = local(), w = inLiving(L) ? 1 : FURN.built && inBedroom(L) ? 2 : 0; if (w) { if (!lying()) goTo(null, w === 2 ? FURN.tv2 : [APT.tv.u, APT.tv.v]); setFocus(true, w); eat(); return; } }
+  if (k === 'KeyC' && !e.repeat) { const L = local(), w = inLiving(L) ? 1 : FURN.built && inBedroom(L) ? 2 : 0; if (w && TVS[w - 1].on) { if (!lying()) goTo(null, w === 2 ? FURN.tv2 : [APT.tv.u, APT.tv.v]); setFocus(true, w); eat(); return; } }
   if (k === 'Tab' && !e.repeat && PICK.cur && PICK.list.length > 1 && prompt.classList.contains('on')) { nextPick(); eat(); return; }/* Tab: the next thing in reach */
   if (k === 'KeyX' && !e.repeat && !document.body.classList.contains('ob-near')) { const h = PICK.cur && prompt.classList.contains('on') ? PICK.cur : hot(local()); if (h) { use(h); eat(); } }/* (by the opening's glasses, X is theirs) *//* (X does what the prompt says: the chosen one) */
 }, true);
@@ -273,6 +297,8 @@ addEventListener('keyup', e => { if (PLAY.on) playKey(e, false); if (!H.ready) r
 export function updateHome(dt) {
   if (!H.ready) { if (APT.group && APT.tv) build(); else return; }
   const indoor = S.indoor, L = indoor ? local() : null;
+  if (L && !S.tvFocus) { const w = inLiving(L) ? 1 : FURN.built && inBedroom(L) ? 2 : 0; if (w) H.tv = w; }/* (the set at hand: the one in her room) */
+  updateOcc(dt, L ? L.u : 0, L ? L.v : 0, indoor);/* the flat's walls: what reaches her ears from each room (audio.js) */
   // Miko on the chaise, still: curls up
   if (indoor) { furnish(); for (const f of FURN.anim) f(dt); }/* the fish, the plants, the bubbles, the plasma ball */
   if (H.nap && !dog.mv && (dog.speed > 0.15 || !inDogBed(L))) H.nap = false;/* (not while she's still getting in) */
@@ -289,12 +315,12 @@ export function updateHome(dt) {
   /* softY: where the cushion's top really is over the collider she stands on (miko.js sinks her into it lying or curled): the pink bed's
      cushion 0.095, the bed's mattress 0.51 by the pillows and the duvet 0.555 past them, the chaise's blanket 0.55, the sofa's seat 0.52 */
   { const top = !indoor || !L ? null : inDogBed(L) ? 0.095 : onBed(L) ? (L.u < 0.95 ? 0.51 : 0.555) : onChaise(L) ? 0.55 : onCouch(L) ? 0.52 : null; dog.softY = top === null ? 0 : clamp(top - L.y, -0.1, 0.1); }
-  if (FURN.screen2 && screen) { FURN.screen2.material = screen.material;/* the bedroom TV shows what the living room's does */
+  if (FURN.screen2 && screen) {
     if (!hud2) { const sc = FURN.screen2; hud2 = new THREE.Mesh(sc.geometry, hudPlane.material); hud2.position.copy(sc.position); hud2.quaternion.copy(sc.quaternion); hud2.translateZ(0.002); hud2.visible = false; sc.parent.add(hud2); NOFILT.add(sc); NOFILT.add(hud2); } }
   // prompts
   updateWallMap(dt, indoor);
   updateActs(dt, L, indoor);
-  try { updateLights(dt, L, indoor, H.on); } catch (e) { if (!H.lErr) { H.lErr = true; console.error(e); } }/* (the lights never stop the game) */
+  try { updateLights(dt, L, indoor, TVS[0].on || TVS[1].on); } catch (e) { if (!H.lErr) { H.lErr = true; console.error(e); } }/* (the lights never stop the game) */
   try { updatePC(dt, L, indoor); } catch (e) { if (!H.pErr) { H.pErr = true; console.error(e); } }/* (nor the computers) */
   const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !ACT.on && !wallMapOpen() ? (VB.on ? (VB.ph === 'rest' ? VB_PROMPT : null) : hot(L, dt)) : (hot(null, dt), null); prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }
   { const alt = h && h !== VB_PROMPT && PICK.list.length > 1 ? 'Tab next' : ''; if ((prompt.dataset.alt || '') !== alt) { if (alt) prompt.dataset.alt = alt; else delete prompt.dataset.alt; } }/* (two or more in reach: Tab steps to the next) */
@@ -310,20 +336,25 @@ export function updateHome(dt) {
     if (hint.textContent !== t) { hint.textContent = t; H.hintT = 4; } }
   hint.classList.toggle('rest', (H.full || S.tvFocus || H.flow) && (H.hintT -= dt) < 0);/* watching (and at the records): the hint steps aside after a moment, and comes back when it changes */
   if (!indoor && (S.tvFocus || H.flow)) { setFocus(false); openFlow(false); } if (!indoor) con.sleep();/* (a game left running is let go once she's out) */
-  // the set
-  let col = null, fEl = null, fAsp = 16 / 9; hudPlane.visible = false; if (hud2) hud2.visible = false;
-  if (!H.on) { for (const o of vids) if (o && o.gain) o.gain.gain.value = 0; for (const m of glowM) m.color.setRGB(0, 0, 0); glowL.i = 0; if (H.full) setFull(false); return; }
+  // the sets: each its own picture and its own sound; the LED strip behind the living room's follows its picture
+  hudPlane.visible = false; if (hud2) hud2.visible = false;
+  if (!TVS[0].on && !TVS[1].on) { for (const o of vids) if (o) { if (o.gain) o.gain.gain.value = 0; if (o.gain2) o.gain2.gain.value = 0; } for (const m of glowM) m.color.setRGB(0, 0, 0); glowL.i = 0; if (H.full) setFull(false); return; }
   if (!indoor) { if (H.warmIn) { stopAll(); H.warmIn = false; } } else if (!H.warmIn || (H.wk = (H.wk || 0) + 1) % 60 === 0) { warm(); H.warmIn = true; }
-  const ov = !c.con ? vids[H.ch] : null, loading = !!ov && (ov.el.readyState < 3 || ov.el.seeking) && (H.waitT = (H.waitT || 0) + dt) < 12;/* static until the picture is really there */
-  if (H.staticT > 0 || loading) { H.staticT -= dt; const im = stX.createImageData(160, 90), d = im.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } stX.putImageData(im, 0, 0);
-    stX.fillStyle = '#3aff6a'; stX.font = 'bold 14px monospace'; stX.fillText(`CH ${H.ch + 1}`, 118, 18); stT.needsUpdate = true; scrM.map = stT; screen.material = scrM; col = ZONES.map(() => [0.25, 0.25, 0.27]); fEl = stC; }
-  else if (c.con) { if ((con.update(dt, S.tvFocus) || H.reup) && !H.full) { H.reup = false; fitTex(gameT, gameC); gameT.needsUpdate = true; } scrM.map = gameT; screen.material = scrM; if ((H.frame++ & 7) === 0) col = avg(gameC); fEl = gameC; }/* (full screen: its canvas is the window's, the set in the room keeps its last picture) */
-  else { const o = vids[H.ch]; if (o && o.el.readyState >= 2) { scrM.map = o.tex; screen.material = scrM; if ((H.frame++ & 5) === 0) col = avg(o.el); fEl = o.el; if (o.el.videoWidth) fAsp = o.el.videoWidth / o.el.videoHeight; } }
-  if (H.full && fEl) fullFrame(fEl, fAsp, fEl === stC);
-  // the picture's sound: from the TV, softer across the flat, silent outside it
-  for (let i = 0; i < vids.length; i++) { const o = vids[i]; if (!o) continue; const want = indoor && AU.on && i === H.ch && H.staticT <= 0 && !c.con ? 0.85 : 0;
-    if (o.gain) o.gain.gain.value = damp(o.gain.gain.value, want, 6, dt); else o.el.volume = clamp(want * H.vol, 0, 1); }
-  // LED glow follows the picture
+  const fr = H.frame++, R = [null, null]; let conDone = false;
+  for (let k = 0; k < 2; k++) { const T = TVS[k], mesh = k ? FURN.screen2 : screen; if (!mesh) continue; if (!T.on) { mesh.material = k ? FURN.off : offM; continue; }
+    const c = CH[T.ch], ov = !c.con ? vids[T.ch] : null, loading = !!ov && (ov.el.readyState < 3 || ov.el.seeking) && (T.waitT = (T.waitT || 0) + dt) < 12;/* static until the picture is really there */
+    let col = null, fEl = null, fAsp = 16 / 9;
+    if (T.staticT > 0 || loading) { T.staticT -= dt; const im = T.stX.createImageData(160, 90), d = im.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } T.stX.putImageData(im, 0, 0);
+      T.stX.fillStyle = '#3aff6a'; T.stX.font = 'bold 14px monospace'; T.stX.fillText(`CH ${T.ch + 1}`, 118, 18); T.stT.needsUpdate = true; T.mat.map = T.stT; mesh.material = T.mat; col = ZONES.map(() => [0.25, 0.25, 0.27]); fEl = T.stC; }
+    else if (c.con) { if (!conDone) { conDone = true; if ((con.update(dt, S.tvFocus) || H.reup) && !H.full) { H.reup = false; fitTex(gameT, gameC); gameT.needsUpdate = true; } } T.mat.map = gameT; mesh.material = T.mat; if ((fr & 7) === 0) col = avg(gameC); fEl = gameC; }/* (one console: both sets on it show the same game) */
+    else { const o = vids[T.ch]; if (o && o.el.readyState >= 2) { T.mat.map = o.tex; mesh.material = T.mat; if ((fr & 5) === 0) col = avg(o.el); fEl = o.el; if (o.el.videoWidth) fAsp = o.el.videoWidth / o.el.videoHeight; } }
+    R[k] = { col, fEl, fAsp, px: fEl === T.stC }; }
+  { const F = R[H.tv === 2 ? 1 : 0]; if (H.full && F && F.fEl) fullFrame(F.fEl, F.fAsp, F.px); }
+  // the picture's sound: from each set showing it, through the flat's walls (audio.js), silent outside it
+  for (let i = 0; i < vids.length; i++) { const o = vids[i]; if (!o) continue; const w = T => indoor && AU.on && T.on && i === T.ch && T.staticT <= 0 && !CH[i].con ? 0.85 : 0, w0 = w(TVS[0]), w1 = w(TVS[1]);
+    if (o.gain) o.gain.gain.value = damp(o.gain.gain.value, w0, 6, dt); if (o.gain2) o.gain2.gain.value = damp(o.gain2.gain.value, w1, 6, dt); if (!o.gain) o.el.volume = clamp(Math.max(w0, w1) * H.vol, 0, 1); }
+  // LED glow follows the living room's picture (dark with it off)
+  const col = TVS[0].on ? R[0] && R[0].col : ZONES.map(() => [0, 0, 0]);
   if (col) H.zones = col; const zk = 1 - Math.exp(-dt * 6);
   if (H.zones) H.zones.forEach((z, i) => glowM[i] && glowM[i].color.lerp(_c.setRGB(z[0], z[1], z[2]), zk));
   glowL.color.setRGB(0, 0, 0); for (const m of glowM) glowL.color.add(m.color); glowL.color.multiplyScalar(0.45); glowL.i = 0.35 + 0.35 * Math.max(glowL.color.r, glowL.color.g, glowL.color.b);

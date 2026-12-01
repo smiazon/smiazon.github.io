@@ -10,7 +10,7 @@ const midi=n=>440*Math.pow(2,(n-69)/12);
 export function initAudio(){
   if(AU.ctx)return;const ctx=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=ctx;
   const master=ctx.createGain();master.gain.value=AU.on?0.9:0;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=20000;lp.Q.value=0.8;master.connect(lp);lp.connect(comp);comp.connect(ctx.destination);AU.master=master;AU.lp=lp;/* (the muffle: see muffle()) */
-  AU.music=ctx.createGain();AU.music.connect(master);AU.outside=ctx.createGain();AU.outside.connect(master);AU.amb=ctx.createGain();AU.amb.connect(AU.outside);/* (outside: the city's beds and the stages, silenced in the flat) */AU.sfx=ctx.createGain();AU.sfx.connect(master);window.__mikoAudioCtx=ctx;window.__mikoAudioOut=AU.sfx;/* (for small UI sounds in modules that don't import audio: they still go through the master, so mute holds) */
+  AU.music=ctx.createGain();AU.music.connect(master);AU.outside=ctx.createGain();AU.outLP=ctx.createBiquadFilter();AU.outLP.type='lowpass';AU.outLP.frequency.value=20000;AU.outLP.Q.value=0.5;AU.outside.connect(AU.outLP);AU.outLP.connect(master);/* (in the flat the street comes through its glass: occlusion below) */AU.amb=ctx.createGain();AU.amb.connect(AU.outside);/* (outside: the city's beds and the stages, silenced in the flat) */AU.sfx=ctx.createGain();AU.sfx.connect(master);window.__mikoAudioCtx=ctx;window.__mikoAudioOut=AU.sfx;/* (for small UI sounds in modules that don't import audio: they still go through the master, so mute holds) */
   // reverb
   const rev=ctx.createConvolver();const len=ctx.sampleRate*2.8,ib=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){const d=ib.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);}rev.buffer=ib;const revG=ctx.createGain();revG.gain.value=0.35;rev.connect(revG);revG.connect(master);AU.rev=rev;
   // noise buffers
@@ -154,7 +154,7 @@ export function sfx(type,x,z,extra){
   const t0=ctx.currentTime;let vol=1,pan=0;
   if(x!==undefined){const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);const range=rangeOf(type,extra);vol=clamp(1-d/range,0,1);if(extra&&extra.range)vol=Math.min(1,Math.pow(vol,1.7)*1.4);/* (the hour from the basilica: heard far, much softer far off) */if(vol<=0)return;const fwd=new V3();camera.getWorldDirection(fwd);pan=clamp((dx*-fwd.z+dz*fwd.x)/(d+0.1),-1,1)*0.8;}
   if(extra&&typeof extra==='object'&&extra.vol)vol*=extra.vol;/* (the street's loudness: ambientOneShots) */
-  const out=ctx.createGain();out.gain.value=vol*AU.vol.sfx*(SOFT[type]||1);const p=ctx.createStereoPanner();p.pan.value=pan;out.connect(p);p.connect(AU.sfx);
+  const out=ctx.createGain();out.gain.value=vol*AU.vol.sfx*(SOFT[type]||1);const p=ctx.createStereoPanner();p.pan.value=pan;out.connect(p);p.connect(AU.indoor&&x!==undefined?occW(x,z):AU.sfx);/* (in the flat: through its walls) */
   const osc=(type,f0,f1,dur,v,delay=0,dest=out)=>{const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t0+delay);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t0+delay+dur);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+delay);g.gain.exponentialRampToValueAtTime(v,t0+delay+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);o.connect(g);g.connect(dest);o.start(t0+delay);o.stop(t0+delay+dur+0.05);};
   const nz=(dur,ft,f,v,q=1,delay=0)=>{const s=ctx.createBufferSource();s.buffer=AU.noise;const fl=ctx.createBiquadFilter();fl.type=ft;fl.frequency.value=f;fl.Q.value=q;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+delay);g.gain.exponentialRampToValueAtTime(v,t0+delay+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);s.connect(fl);fl.connect(g);g.connect(out);s.start(t0+delay,Math.random()*2);s.stop(t0+delay+dur+0.05);};
   const pawRec=(ft,f,rate,g,gain=0)=>{const L=!AU.synthOnly&&SFX_BUF.step;if(!L){nz(0.035,'highpass',rnd(1800,3000),0.3*g);return;}const s=ctx.createBufferSource();s.buffer=bag('step');s.playbackRate.value=rate*(1+(Math.random()*2-1)*0.04);
@@ -211,6 +211,7 @@ export function sfx(type,x,z,extra){
       const s=ctx.createBufferSource();s.buffer=AU.brown;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.linearRampToValueAtTime(0.5,t0+1.2);g.gain.linearRampToValueAtTime(0.0001,t0+3.4);s.connect(lp);lp.connect(g);g.connect(out);s.start(t0);s.stop(t0+3.5);
       [659,523,392].forEach((f,i)=>osc('sine',f,f,0.5,0.05,2.4+i*0.18));break;}
     case 'lap':nz(rnd(0.8,1.4),'lowpass',rnd(320,520),0.16,0.8);break;
+    case 'exit':out.connect(AU.rev);[[1318.5,0],[1760,0.07],[2217.5,0.14]].forEach(([f,d])=>{osc('sine',f,f*0.998,0.42,0.016,d);osc('triangle',f*2,f*2,0.16,0.003,d);});nz(0.32,'highpass',6500,0.006,0.7,0.02);break;/* out of the door (2026-12-01): three soft high notes up, a breath of air; under half a second, felt more than heard */
     case 'creak':osc('sawtooth',rnd(90,130),rnd(70,95),rnd(0.5,0.9),0.035);break;
     // North American diesel horn: a five-chime chord, long–long–short–long (grade-crossing pattern)
     case 'trainhorn':{out.connect(AU.rev);const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;lp.connect(out);let tt=0;
@@ -283,8 +284,38 @@ export function updateAudioMix(dt){
   const a=AU.vol.amb,RR=AU.rainRec,rec=RR&&RR.ok;set(L.rain,rec?0:0.05*AU.rainAmt*a);
   if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){RR.el.play().then(()=>{if(isFinite(RR.el.duration))RR.el.currentTime=Math.random()*(RR.el.duration-20);}).catch(()=>{});}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}const WR=AU.windRec,wrec=WR&&WR.ok;if(wrec){const v=AU.on?Math.min(1,AU.wind||0)*0.55*a:0;set(WR.g,v);if(v>0.005){WR.quiet=0;if(WR.el.paused){WR.el.play().then(()=>{if(isFinite(WR.el.duration))WR.el.currentTime=Math.random()*Math.max(0,WR.el.duration-10);}).catch(()=>{});}}else if((WR.quiet+=dt)>6&&!WR.el.paused)WR.el.pause();}
   set(L.hum,AU.bedRec&&AU.bedRec.city?0:0.22*a);/* (the hum gives way to a recorded city bed) */set(L.water,AU.water*0.6*a);set(L.traffic,AU.traffic*0.5*a);set(L.wind,wrec?0:AU.wind*0.12*a);set(L.crickets,AU.crickets*0.5*a);set(L.crowd,AU.crowd*0.18*a);set(L.highway,AU.highway*0.25*a);
-  const mus=AU.vol.music,ok=AU.indoor?0:1;set(AU.outside,AU.indoor?(AU.balcony||0):1);/* (out on the balcony chair, homevibe.js: the city comes up through the rail) */set(AU.music,mus);set(AU.jz,(AU.jazzZone+AU.jazzBoost)*0.8*ok);set(AU.clubG,AU.club*ok);set(AU.drumG,AU.drums*0.8*ok);
+  const mus=AU.vol.music,ok=AU.indoor?0:1;set(AU.outside,AU.indoor?Math.max(AU.balcony||0,OCC.outG):1);/* (in the flat: the street through the glass, or the open balcony door: occlusion) *//* (out on the balcony chair, homevibe.js: the city comes up through the rail) */set(AU.music,mus);set(AU.jz,(AU.jazzZone+AU.jazzBoost)*0.8*ok);set(AU.clubG,AU.club*ok);set(AU.drumG,AU.drums*0.8*ok);
 }
+
+// --------------------------------------------------------------- the flat's walls (2026-12-01): its sounds heard through its rooms
+/* The flat is a little graph: its rooms (rectangles in its own frame, given by home.js flatRooms) and what joins each pair: a wide opening,
+   a doorway (this flat's have no leaves), the glass of a window, a plain wall, the outside wall. A sound in the room Miko is in comes clear;
+   through a doorway softer and duller; through a wall much softer, only its low end; the street through the glass muffled, louder through the
+   balcony's open door. Every pair of rooms keeps its best way through (the least loss, worked out once); every room has one gain and one
+   low-pass per bus that its sounds go into (occIn), eased toward the listener's room every frame (updateOcc). Ears: Miko's. Outside the flat
+   its sounds are silent. k: [gain, how much of the top end is left] for each kind of join */
+const OCC={R:[],best:null,lis:-1,ch:new Map(),toLocal:null,outG:0,outF:20000,out:-1,k:{open:[0.85,0.8],door:[0.5,0.35],glass:[0.26,0.07],wall:[0.1,0.02],ext:[0.05,0.015]},log:null};AU.occ=OCC;
+export function flatRooms(rooms,links,toLocal){OCC.R=rooms;OCC.toLocal=toLocal;const n=rooms.length,K=OCC.k,E=[];for(let i=0;i<n;i++)E.push([]);const id=s=>rooms.findIndex(r=>r[0]===s);OCC.out=id('out');
+  const join=(a,b,kind)=>{const [g,f]=K[kind];E[a].push([b,g,f]);E[b].push([a,g,f]);};
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const A=rooms[i],B=rooms[j];if(A[0]==='out'||B[0]==='out'){join(i,j,'ext');continue;}/* (the outside: through any room's outside wall) */
+    const gu=Math.max(A[1],B[1])-Math.min(A[2],B[2]),gv=Math.max(A[3],B[3])-Math.min(A[4],B[4]);if(gu<0.45&&gv<0.45&&(gu<-0.3||gv<-0.3))join(i,j,'wall');}/* (side by side: a wall between) */
+  for(const [a,b,kind] of links){const i=id(a),j=id(b);if(i>=0&&j>=0)join(i,j,kind);}
+  OCC.best=[];for(let s=0;s<n;s++){const c=new Array(n).fill(Infinity),f=new Array(n).fill(0),done=new Array(n).fill(false);c[s]=0;f[s]=1;/* (Dijkstra on the loss in nepers: few rooms, once) */
+    for(;;){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&c[i]<Infinity&&(u<0||c[i]<c[u]))u=i;if(u<0)break;done[u]=true;for(const [v,g,ff] of E[u]){const cv=c[u]-Math.log(g);if(cv<c[v]-1e-9){c[v]=cv;f[v]=f[u]*ff;}}}
+    OCC.best.push(c.map((x,i)=>({g:Math.exp(-x),f:clamp(20000*f[i],140,20000)})));}}
+/* the room at (u, v): the first that holds it, else the nearest within half a metre (a doorway's depth); −1 none */
+export function roomAt(u,v){const R=OCC.R;let bi=-1,bd=0.5;for(let i=0;i<R.length;i++){const r=R[i];if(r[0]==='out')continue;const du=Math.max(r[1]-u,0,u-r[2]),dv=Math.max(r[3]-v,0,v-r[4]);if(!du&&!dv)return i;const d=Math.hypot(du,dv);if(d<bd){bd=d;bi=i;}}return bi;}
+/* the way in for a sound at (u, v) in the flat: its room's chain into dest (the sfx bus, or the master for the TVs' own levels) */
+export function occIn(u,v,dest){const c=AU.ctx;dest=dest||AU.sfx;if(!c||!OCC.best)return dest;const r=roomAt(u,v);if(r<0)return dest;const key=r+(dest===AU.master?'m':'s');let o=OCC.ch.get(key);
+  if(!o){const g=c.createGain(),lp=c.createBiquadFilter();lp.type='lowpass';lp.Q.value=0.5;lp.frequency.value=20000;g.gain.value=1;g.connect(lp);lp.connect(dest);o={r,g,lp,cg:1,cf:20000};if(OCC.lis>=0){const b=OCC.best[r][OCC.lis];o.cg=b.g;o.cf=b.f;g.gain.value=b.g;lp.frequency.value=b.f;}OCC.ch.set(key,o);}return o.g;}
+function occW(x,z){if(!OCC.toLocal||!OCC.best)return AU.sfx;const [u,v]=OCC.toLocal(x,z);return occIn(u,v);}
+/* what reaches Miko now from a sound at (u, v): { g, f } (the radio on the balcony table eases its own volume by it: homevibe.js) */
+export function occAt(u,v){if(!OCC.best||OCC.lis<0)return {g:1,f:20000};const r=roomAt(u,v);return r<0?{g:1,f:20000}:OCC.best[r][OCC.lis];}
+/* every frame (home.js): the listener's room, and each chain eased toward it; the street's bed through the glass */
+export function updateOcc(dt,lu,lv,indoor){if(!OCC.best)return;const li=indoor?roomAt(lu,lv):-1;if(li>=0)OCC.lis=li;const k=1-Math.exp(-dt*5);
+  for(const o of OCC.ch.values()){const b=li>=0?OCC.best[o.r][li]:null,tg=indoor?(b?b.g:o.cg):0,tf=b?b.f:o.cf;o.cg+=(tg-o.cg)*k;o.cf*=Math.pow(tf/o.cf,k);o.g.gain.value=o.cg;o.lp.frequency.value=o.cf;}
+  const bo=li>=0&&OCC.out>=0?OCC.best[OCC.out][li]:null;OCC.outG=bo?0.45*bo.g:0;OCC.outF=indoor&&bo?bo.f:20000;if(AU.outLP)AU.outLP.frequency.value=indoor?Math.max(OCC.outF,(AU.balcony||0)>0?16000:0):20000;
+  if(OCC.log&&li>=0)OCC.log.push([OCC.R[li][0],...[...OCC.ch.values()].map(o=>OCC.R[o.r][0]+':'+o.cg.toFixed(3)+'/'+Math.round(o.cf))]);}
 
 // passing trains: one looped low diesel rumble + wheel roar, its level and pan set every frame by trains.js
 let TR=null;export function trainRumble(v,pan){const ctx=AU.ctx;if(!ctx)return;if((AU.metroRum||0)>v){v=AU.metroRum;pan=AU.metroPan||0;}/* (a métro under the street, wow.js) */

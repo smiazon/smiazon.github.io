@@ -67,6 +67,8 @@ export const V3=THREE.Vector3;
 const _e=new THREE.Euler(),_q=new THREE.Quaternion(),_mp=new THREE.Vector3(),_ms=new THREE.Vector3();export const _c=new THREE.Color();
 export function mat(x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){_e.set(rx,ry,rz,'YXZ');_q.setFromEuler(_e);return new THREE.Matrix4().compose(_mp.set(x,y,z),_q,_ms.set(sx,sy,sz));}/* (compose only reads the two vectors: shared ones, no garbage per call) */
 export const S = { time:0, dt:0, fogBase:0, raining:true, rainAmt:1, era:1, dev:false, fly:false, npcs:true, hud:true, paused:false, uiOpen:false, viewMul:Q.viewMul, resMul:1, occOn:false, impOn:false };/* (viewMul 4 on desktop; shorter on low, quality.js. occOn / impOn: both draw right (checked 2026-11-28 on walks, turns and flights against a plain render) but cost more than they save on this Mac: occlusion's depth read-back +5-8 ms GPU and +0.7 ms CPU for ~40 fewer draws, the impostors +3.5 ms GPU from high up for ~12. Off) */
+/* a gate in front of every key handler (core.js runs first, so it's the first listener): a scene that holds the keys (the new game's waking, onboard.js) sets S.keyGate(e) → true to swallow one */
+addEventListener('keydown', e => { if (S.keyGate && S.keyGate(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
 // ---------------------------------------------------------------- shared geometry
 export const BOX=new THREE.BoxGeometry(1,1,1);

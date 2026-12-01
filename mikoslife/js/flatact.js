@@ -15,7 +15,7 @@
 import { S, THREE, camera, clamp, damp, angDiff, groundAt, solidAt } from './core.js';
 import { APT } from './world.js';
 import { dog, spawn, fx, softFx, moveToPose } from './actors.js';
-import { AU, recPlay, muffle } from './audio.js';
+import { AU, recPlay, muffle, occIn } from './audio.js';
 import { FURN, onBed } from './homefurn.js';
 import { has as hasMedia } from './media.js';
 
@@ -86,17 +86,18 @@ export function showPick(c, on, dt) {
   mark.style.transform = `translate(${(MK.x - MK.s / 2).toFixed(1)}px,${(MK.y - MK.s / 2).toFixed(1)}px)`; mark.style.width = mark.style.height = MK.s.toFixed(0) + 'px';
   if (!MK.on) { mark.classList.add('on'); MK.on = true; } }
 
-// ---------------------------------------------------------------- sounds (made here: filtered noise and soft tones into the sfx bus)
+// ---------------------------------------------------------------- sounds (made here: filtered noise and soft tones into the sfx bus, through the flat's walls: audio.js occIn)
 function out() { const c = AU.ctx; return c && AU.on && AU.noise && AU.sfx ? c : null; }
 function hush(c, t0, dur, type, f0, f1, q, peak, att, dest = AU.sfx) { const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = AU.noise; fl.type = type; fl.Q.value = q;
   fl.frequency.setValueAtTime(f0, t0); fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   s.connect(fl); fl.connect(g); g.connect(dest); s.start(t0, Math.random() * 2); s.stop(t0 + dur + 0.05); }
-function tone(c, t0, f, dur, peak, type = 'sine', f1 = f) { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f1 !== f) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + Math.min(0.03, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(AU.sfx); o.start(t0); o.stop(t0 + dur + 0.05); }
+function tone(c, t0, f, dur, peak, type = 'sine', f1 = f, dest = AU.sfx) { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f1 !== f) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + Math.min(0.03, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + dur + 0.05); }
 function blip(f, d, g) { const c = out(); if (!c) return; if (recPlay('click', { vol: g * 1.6, rate: f > 1500 ? 1.2 : 1, vary: 0.04 })) return; tone(c, c.currentTime, f, d, g, 'triangle'); }
 const near = w => 1 / (1 + Math.max(0, dog.pos.distanceTo(w) - 0.5) ** 2 * 0.5);/* (softer across the flat) */
+const room = w => { if (!APT.toLocal) return AU.sfx; const [u, v] = APT.toLocal(w.x, w.z); return occIn(u, v); };/* (its room's way to her ears) */
 // a sound that runs (a tap, a machine, the lamp's hum): a looping noise through a filter, maybe a hum under it, its level eased each frame
-function loopSnd(kind) { const c = out(); if (!c) return null; const g = c.createGain(); g.gain.value = 0; g.connect(AU.sfx); const n = c.createBufferSource(); n.buffer = AU.noise; n.loop = true; const fl = c.createBiquadFilter(); n.connect(fl); fl.connect(g); const o = { g, n, fl, os: [] };
+function loopSnd(kind, at) { const c = out(); if (!c) return null; const g = c.createGain(); g.gain.value = 0; g.connect(at ? occIn(at[0], at[1]) : AU.sfx);/* at: [u, v] where it runs */ const n = c.createBufferSource(); n.buffer = AU.noise; n.loop = true; const fl = c.createBiquadFilter(); n.connect(fl); fl.connect(g); const o = { g, n, fl, os: [] };
   if (kind === 'tap') { fl.type = 'bandpass'; fl.frequency.value = 2300; fl.Q.value = 0.5; }
   else if (kind === 'washer' || kind === 'dryer') { fl.type = 'lowpass'; fl.frequency.value = kind === 'washer' ? 260 : 520; fl.Q.value = 1.2;
     const h = c.createOscillator(); h.frequency.value = kind === 'washer' ? 50 : 100; const hg = c.createGain(); hg.gain.value = 0.35; h.connect(hg); hg.connect(g); o.os.push(h);
@@ -104,14 +105,14 @@ function loopSnd(kind) { const c = out(); if (!c) return null; const g = c.creat
   else if (kind === 'calm') { fl.type = 'lowpass'; fl.frequency.value = 180; fl.Q.value = 0.7; for (const [f, a] of [[110, 0.5], [110.7, 0.5], [164.8, 0.22], [220.4, 0.12]]) { const h = c.createOscillator(), hg = c.createGain(); h.frequency.value = f; hg.gain.value = a; h.connect(hg); hg.connect(g); o.os.push(h); } }
   const t = c.currentTime; n.start(t, Math.random() * 2); for (const x of o.os) x.start(t); return o; }
 function loopStop(o) { if (!o) return; const c = AU.ctx; try { const t = c.currentTime; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value, t); o.g.gain.linearRampToValueAtTime(0, t + 0.4); o.n.stop(t + 0.5); for (const x of o.os) x.stop(t + 0.5); } catch (e) {} }
-function flushSnd(w) { const c = out(); if (!c) return; const t = c.currentTime, k = near(w);
-  blip(900, 0.04, 0.03); hush(c, t + 0.05, 0.5, 'lowpass', 400, 1200, 0.8, 0.09 * k, 0.12); hush(c, t + 0.35, 2.6, 'lowpass', 1100, 260, 0.7, 0.13 * k, 0.3);/* the rush, then down the drain */
-  for (let i = 0; i < 9; i++) hush(c, t + 1.4 + Math.random() * 1.6, 0.12, 'bandpass', 300 + Math.random() * 500, 200 + Math.random() * 300, 7, 0.05 * k, 0.02);/* gurgles */
-  hush(c, t + 2.6, 3.4, 'highpass', 3200, 2600, 0.6, 0.018 * k, 0.4); }/* the tank filling */
-function bombSnd(w) { const c = out(); if (!c) return; const t = c.currentTime, k = near(w);
-  if (!recPlay('splash', { vol: 0.12 * k })) { hush(c, t, 0.3, 'lowpass', 900, 200, 0.9, 0.12 * k, 0.01); tone(c, t, 240, 0.18, 0.03 * k, 'sine', 110); }
-  hush(c, t + 0.2, 9, 'highpass', 5200, 4200, 0.5, 0.028 * k, 0.4);/* the fizz */ for (let i = 0; i < 40; i++) hush(c, t + 0.3 + Math.random() * 8.5, 0.02, 'highpass', 6000, 5800, 1, (0.01 + Math.random() * 0.02) * k, 0.003);
-  [784, 988, 1175, 1568].forEach((f, i) => tone(c, t + 0.5 + i * 0.16, f, 1.6, 0.022 * k, 'triangle')); }/* and a sweet little chime */
+function flushSnd(w) { const c = out(); if (!c) return; const t = c.currentTime, k = near(w), dst = room(w);
+  blip(900, 0.04, 0.03); hush(c, t + 0.05, 0.5, 'lowpass', 400, 1200, 0.8, 0.09 * k, 0.12, dst); hush(c, t + 0.35, 2.6, 'lowpass', 1100, 260, 0.7, 0.13 * k, 0.3, dst);/* the rush, then down the drain */
+  for (let i = 0; i < 9; i++) hush(c, t + 1.4 + Math.random() * 1.6, 0.12, 'bandpass', 300 + Math.random() * 500, 200 + Math.random() * 300, 7, 0.05 * k, 0.02, dst);/* gurgles */
+  hush(c, t + 2.6, 3.4, 'highpass', 3200, 2600, 0.6, 0.018 * k, 0.4, dst); }/* the tank filling */
+function bombSnd(w) { const c = out(); if (!c) return; const t = c.currentTime, k = near(w), dst = room(w);
+  if (!recPlay('splash', { vol: 0.12 * k, dest: dst })) { hush(c, t, 0.3, 'lowpass', 900, 200, 0.9, 0.12 * k, 0.01, dst); tone(c, t, 240, 0.18, 0.03 * k, 'sine', 110, dst); }
+  hush(c, t + 0.2, 9, 'highpass', 5200, 4200, 0.5, 0.028 * k, 0.4, dst);/* the fizz */ for (let i = 0; i < 40; i++) hush(c, t + 0.3 + Math.random() * 8.5, 0.02, 'highpass', 6000, 5800, 1, (0.01 + Math.random() * 0.02) * k, 0.003, dst);
+  [784, 988, 1175, 1568].forEach((f, i) => tone(c, t + 0.5 + i * 0.16, f, 1.6, 0.022 * k, 'triangle', f, dst)); }/* and a sweet little chime */
 function pageSnd() { const c = out(); if (!c) return; hush(c, c.currentTime, 0.22, 'bandpass', 2600, 1100, 0.8, 0.05, 0.03); }
 
 // ---------------------------------------------------------------- the things, where they are (the flat's frame: world.js / homefurn.js)
@@ -159,7 +160,7 @@ function tap(T) { let R = RUN.taps[T.k];
   if (R) { loopStop(R.snd); R.m.visible = false; delete RUN.taps[T.k]; blip(700, 0.05, 0.03); return; }
   const h = T.from[1] - T.to; let m = (RUN.mesh || (RUN.mesh = {}))[T.k];
   if (!m) { m = RUN.mesh[T.k] = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.009, h, 12, 1, true), streamMat()); m.position.set(T.from[0], APT.fy + T.to + h / 2, T.from[2]); m.renderOrder = 3; APT.group.add(m); }
-  m.visible = true; RUN.taps[T.k] = { T, m, snd: loopSnd('tap'), sp: 0 }; blip(900, 0.05, 0.03);
+  m.visible = true; RUN.taps[T.k] = { T, m, snd: loopSnd('tap', [T.from[0], T.from[2]]), sp: 0 }; blip(900, 0.05, 0.03);
   m.getWorldPosition(_w); dog.hearT = 1.5; dog.hearX = _w.x; dog.hearZ = _w.z; dog.happyT = Math.max(dog.happyT, 1.4); }
 function updTaps(dt) { for (const k in RUN.taps) { const R = RUN.taps[k], T = R.T; R.m.material.uniforms.uT.value += dt; W(T.from[0], T.to + 0.004, T.from[2], _w);
   if (R.snd) R.snd.g.gain.value = 0.05 * near(_w);
@@ -191,7 +192,7 @@ function buildLaundry() { if (laundryBuilt || !APT.group) return; laundryBuilt =
     APT.group.add(g); LM[M.k] = { g, win, base: g.position.clone() }; } }
 function laundry(M) { buildLaundry(); const R = RUN.laun[M.k];
   if (R) { loopStop(R.snd); delete RUN.laun[M.k]; blip(600, 0.06, 0.03); return; }
-  RUN.laun[M.k] = { t: 0, snd: loopSnd(M.k) }; blip(1300, 0.04, 0.03); setTimeout(() => blip(1700, 0.04, 0.025), 120);/* (its two beeps) */
+  RUN.laun[M.k] = { t: 0, snd: loopSnd(M.k, [LU, LV]) }; blip(1300, 0.04, 0.03); setTimeout(() => blip(1700, 0.04, 0.025), 120);/* (its two beeps) */
   LM[M.k].g.getWorldPosition(_w); dog.hearT = 2; dog.hearX = _w.x; dog.hearZ = _w.z; dog.glance = 0.8; }
 function updLaundry(dt) { if (!laundryBuilt) return; for (const M of LAUN) { const L = LM[M.k], R = RUN.laun[M.k], u = L.win.material.uniforms;
   u.uOn.value = damp(u.uOn.value, R ? 1 : 0, R ? 0.8 : 1.6, dt); u.uT.value += dt * u.uOn.value;
@@ -229,7 +230,7 @@ function lavaCam(cam, dt) { const L = FURN.lava; if (!L) return; const e = clamp
   W(L.u + Math.cos(sw) * d, ly + 0.05 * (1 - s), L.v + Math.sin(sw) * d, _p); W(L.u, ly, L.v, _t);
   const k = ACT.t < 1.5 ? 1 - Math.exp(-dt * 2.5) : 1; cam.position.lerp(_p, k); _w.lerp(_t, ACT.t < 1.5 ? 1 - Math.exp(-dt * 3) : 1); cam.lookAt(_w); cam.near = 0.01; cam.fov = damp(cam.fov, 42 - 8 * s, 2, dt); cam.updateProjectionMatrix(); }
 function startLava() { if (ACT.on || !FURN.lava) return; ACT.on = 'lava'; ACT.t = 0; ACT.ly = undefined; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lavaCam; ACT.hint = 'c leave';/* (any key leaves; the convention's word) */
-  dog.sitReq = true; RUN.calm = loopSnd('calm'); W(FURN.lava.u, FURN.lava.y, FURN.lava.v, _t); dog.hearT = 99; dog.hearX = _t.x; dog.hearZ = _t.z; }
+  dog.sitReq = true; RUN.calm = loopSnd('calm', [FURN.lava.u, FURN.lava.v]); W(FURN.lava.u, FURN.lava.y, FURN.lava.v, _t); dog.hearT = 99; dog.hearX = _t.x; dog.hearZ = _t.z; }
 export function stopAct() { const a = ACT.on; if (!a) return; ACT.on = null; S.homeUI = false; document.body.classList.remove('tvfocus'); dog.sitReq = false;
   if (S.camOverride === lookCam || S.camOverride === lavaCam) S.camOverride = null; S.camSnap = true; camera.near = 0.05; camera.updateProjectionMatrix(); cap.style.opacity = 0;
   if (a === 'look') muffle(false); if (a === 'lava') { loopStop(RUN.calm); RUN.calm = null; dog.hearT = 0; } if (a === 'book') closeBook();

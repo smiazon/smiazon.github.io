@@ -127,7 +127,7 @@ const liveOffset = dur => ((Date.now() / 1000) % (dur || LOOP_S));
 function loadStation(n) {
   if (R.audio) { R.audio.pause(); R.audio.src = ''; R.audio = null; }
   if (!n) { staticTo(0, 0.15); return; }
-  const a = new Audio(); a.loop = true; a.preload = 'auto'; a.volume = R.vol * (R.duck ?? 1); a.muted = !!R.muted; R.audio = a; let i = 0;
+  const a = new Audio(); a.loop = true; a.preload = 'auto'; a.volume = R.vol * (R.duck ?? 1) * (R.room ?? 1); a.muted = !!R.muted; R.audio = a; let i = 0;
   const tryNext = () => { while (i < EXT.length && !hasMedia(`audio/station${n}.${EXT[i]}`)) i++;/* (only files on this copy are asked for) */ if (i >= EXT.length) { R.ok[n] = false; paint(); staticTo(0.05, 0.6); return; } a.src = `audio/station${n}.${EXT[i++]}`; a.load(); };
   a.addEventListener('error', () => { if (R.audio === a) tryNext(); });
   a.addEventListener('loadedmetadata', () => { if (R.audio !== a) return; R.ok[n] = true; try { a.currentTime = liveOffset(a.duration); } catch (e) {} a.play().catch(() => {}); staticTo(0, 0.5); paint(); });
@@ -138,9 +138,11 @@ export function tune(n) {
   R.st = n; save(); ctx(); dispatchEvent(new Event('miko-tune')); R.tuneT = 0.5; staticTo(n ? 0.35 : 0.2, 0.05); setTimeout(() => { if (R.st === n) loadStation(n); }, 380);
   el.classList.add('tuning'); setTimeout(() => el.classList.remove('tuning'), 420); paint();
 }
-function setVol(v) { R.vol = Math.max(0, Math.min(1, v)); if (R.audio) R.audio.volume = R.vol * (R.duck ?? 1); save(); paint(); }
+function setVol(v) { R.vol = Math.max(0, Math.min(1, v)); if (R.audio) R.audio.volume = R.vol * (R.duck ?? 1) * (R.room ?? 1); save(); paint(); }
 /* duck the radio (its stream can't go through the muffle filter, so it just gets quieter for a quiet moment) */
-export function setRadioDuck(k) { R.duck = k; const a = R.audio; if (!a) return; const v0 = a.volume, v1 = R.vol * k, t0 = performance.now(); const f = () => { const u = Math.min(1, (performance.now() - t0) / 800); if (R.audio === a) a.volume = v0 + (v1 - v0) * u; if (u < 1) requestAnimationFrame(f); }; f(); }
+export function setRadioDuck(k) { R.duck = k; const a = R.audio; if (!a) return; const v0 = a.volume, v1 = R.vol * k * (R.room ?? 1), t0 = performance.now(); R.ducking = true; const f = () => { const u = Math.min(1, (performance.now() - t0) / 800); if (R.audio === a) a.volume = v0 + (v1 - v0) * u; if (u < 1) requestAnimationFrame(f); else R.ducking = false; }; f(); }
+/* the radio left playing on the balcony table, heard through the flat's walls (homevibe.js, audio.js occAt): its share of the volume */
+export function setRadioRoom(k) { if (Math.abs((R.room ?? 1) - k) < 0.004) return; R.room = k; if (R.audio && !R.ducking) R.audio.volume = Math.max(0, Math.min(1, R.vol * (R.duck ?? 1) * k)); }
 
 // ---------------------------------------------------------------- UI state
 function paint() {

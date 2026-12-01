@@ -12,7 +12,7 @@
 import { S, THREE, camera, clamp, damp } from './core.js';
 import { APT } from './world.js';
 import { dog, moveToPose } from './actors.js';
-import { AU, recPlay } from './audio.js';
+import { AU, recPlay, occIn } from './audio.js';
 import { FURN } from './homefurn.js';
 import { addInteraction, ACT, stopAct } from './flatact.js';
 import { TOD } from './daytime.js';
@@ -33,7 +33,7 @@ const WX = 150, WY = 38, WW = 790, WH = 484, BY = WY + 30, BH = WH - 30;
 
 // ---------------------------------------------------------------- sound: one bus into the game's effects (silent with the sound off)
 const OUT = { ctx: null, main: null, beats: null };
-function out() { const c = AU.ctx; if (!c || !AU.on || !AU.sfx) return null; if (OUT.ctx !== c) { OUT.ctx = c; OUT.main = c.createGain(); OUT.main.gain.value = 0.9; const cp = c.createDynamicsCompressor(); OUT.main.connect(cp); cp.connect(AU.sfx);
+function out() { const c = AU.ctx; if (!c || !AU.on || !AU.sfx) return null; if (OUT.ctx !== c) { OUT.ctx = c; OUT.main = c.createGain(); OUT.main.gain.value = 0.9; const cp = c.createDynamicsCompressor(); OUT.main.connect(cp); cp.connect(occIn(PCS.mark.mon[0], PCS.mark.mon[2]));/* (the desks are in the studio: heard through its walls, audio.js) */
     OUT.beats = c.createGain(); OUT.beats.gain.value = 0.8; OUT.beats.connect(OUT.main); } return OUT.main; }
 function env(c, g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); }
 function tone(f, d, peak, type = 'triangle', at = 0, f1 = f, dest) { const c = AU.ctx, o0 = out(); if (!o0) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f1 !== f) o.frequency.exponentialRampToValueAtTime(f1, t + d);

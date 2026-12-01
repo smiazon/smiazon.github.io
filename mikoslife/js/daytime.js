@@ -9,8 +9,8 @@ import * as THREE from 'three';/* (not through core.js: core reads the weights f
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(e0,e1,x)=>{const t=clamp((x-e0)/(e1-e0),0,1);return t*t*(3-2*t);};
 
 export const DAY_SECONDS=24*60;/* one in-game day, in real seconds */
-export const START_HOUR=17,OLD_HOUR=21;/* a new game wakes in the late afternoon; old saves had the town at nine at night */
-const RISE=7,SET=17.5,EL_MAX=58,EL_MIN=-42;/* sunrise, sunset (hours), the sun's highest and the deepest night (degrees). 2026-12-01, the owner: the night longer than the day: 10.5 h of day, 13.5 h of night */
+export const START_HOUR=15.5,OLD_HOUR=21;/* a new game wakes at half past three (2026-12-01: the golden hour comes about a minute in, the sunset at two, as she heads out); old saves had the town at nine at night */
+export const RISE=7,SET=17.5,EL_MAX=58,EL_MIN=-42;/* sunrise, sunset (hours), the sun's highest and the deepest night (degrees). 2026-12-01, the owner: the night longer than the day: 10.5 h of day, 13.5 h of night */
 /* h: the hour (0-24), day: days gone by, rate: a dev speed-up, hold: a fixed hour (tests), dawn: called once each morning at sunrise */
 export const CLK={h:START_HOUR,day:0,rate:1,hold:null,dawn:[]};
 export const TOD={h:START_HOUR,el:0,n:0,b:0,g:0,d:1,dayK:1,lampK:0,winK:0,sun:new THREE.Vector3(0,1,0)};

@@ -2,11 +2,11 @@
 //  The flat's two computers (2026-12-01), on the desks down the living-room wall. X at a desk (the flat's one choice, flatact.js) sits
 //  Miko in its chair and the screen takes focus: the camera comes square on to the monitor and its desktop opens over the room, crisp
 //  (one canvas, drawn here; the room dimmed round it; no glasses filter, it's the page's own), the monitor in the room showing the same.
-//  Emily's (the LEFT one, the rustic desk, the gold laptop): Sheets (our own little spreadsheet: A-H, formulas, a treat budget and a
+//  Emily's (the LEFT one, as the owner sees it: the black desk's big monitor, 2026-12-01 swap): Sheets (our own little spreadsheet: A-H, formulas, a treat budget and a
 //  walk log), Zoomies (a video call app: opening it, Miko's paw slips onto Nadia's name and calls her by accident; she picks up in her
 //  own room at that hour, surprised, and talks to the dog; B barks) and Makko Snacks (the Fanal game, js/tv/g_makko.js, run here
-//  in its own console, inside a window). Mark's (the RIGHT one, the black desk, by the door): Beats, a 16-step drum machine in the
-//  spirit of the DAW on its screen (synthesized, through the game's sound), and Makko Snacks. A beat left playing keeps going, quietly,
+//  in its own console, inside a window). Mark's (the RIGHT one: the rustic desk's monitor on its arm; its idle screen shows his beat grid): Beats, a 16-step drum machine in the
+//  spirit of the DAW on its screen (synthesized, through the game's sound). No Makko Snacks on his (the owner). A beat left playing keeps going, quietly,
 //  till it's stopped. C closes a window, then leaves; ESC stays the menu's. Sheets lives for the session (in memory).
 // ============================================================================
 import { S, THREE, camera, clamp, damp } from './core.js';
@@ -24,8 +24,8 @@ const _p = new THREE.Vector3(), _t = new THREE.Vector3(), _l = new THREE.Vector3
 const W = (u, y, v, o) => APT.group.localToWorld(o.set(u, APT.fy + y, v));
 // the two machines, in the flat's frame: the monitor's face (u, y, v), its size; the chair; the icons on the desktop
 const PCS = {
-  emily: { id: 'emily', owner: 'Emily', mon: [7.2965, 1.12, 7.85], w: 0.53, h: 0.3, chair: [8.18, 7.65], icons: ['sheets', 'zoomies', 'makko'], win: null, sel: 0, winT: 0 },
-  mark: { id: 'mark', owner: 'Mark', mon: [7.2955, 1.1, 8.95], w: 0.56, h: 0.31, chair: [8.18, 8.95], icons: ['beats', 'makko'], win: null, sel: 0, winT: 0 } };
+  emily: { id: 'emily', owner: 'Emily', mon: [7.2955, 1.1, 8.95], w: 0.56, h: 0.31, chair: [8.18, 8.95], icons: ['sheets', 'zoomies', 'makko'], win: null, sel: 0, winT: 0 },
+  mark: { id: 'mark', owner: 'Mark', mon: [7.2965, 1.12, 7.85], w: 0.53, h: 0.3, chair: [8.18, 7.65], icons: ['beats'], win: null, sel: 0, winT: 0 } };
 const NAME = { sheets: 'Sheets', zoomies: 'Zoomies', beats: 'Beats', makko: 'Makko Snacks' };
 export const PC = { open: false, cur: null, t: 0, built: false, from: null, k: 1, dirty: true, toast: '', toastT: 0, inT: 0 };
 // a window: where it sits on the 960×540 desktop
@@ -405,7 +405,7 @@ function closePC() { const P = PC.cur; PC.open = false; VIEW.classList.remove('i
   if (S.camOverride === pcCam) S.camOverride = null; camera.near = 0.05; camera.updateProjectionMatrix();
   if (P) { if (P.win === 'makko' || P.win === 'zoomies') closeWin(P, true); dog.sitReq = false;
     if (PC.from) moveToPose(PC.from.x, PC.from.y, PC.from.z, Math.atan2(PC.from.x - dog.pos.x, PC.from.z - dog.pos.z)); else { W(P.chair[0] + 0.5, 0, P.chair[1], _p); moveToPose(_p.x, _p.y, _p.z, dog.yaw); }
-    P.mir.m.visible = P.id === 'emily' || BT.play; drawMirror(P, true); } }
+    P.mir.m.visible = true; drawMirror(P, true); } }
 function openWin(P, id) { P.win = id; P.winT = 0; PC.dirty = true; click(); if (id === 'zoomies') zmStart(); if (id === 'makko') makkoOpen(); }
 function closeWin(P, quiet) { const w = P.win; if (!w) return; if (w === 'zoomies' && ZM.ph !== 'list') { zmHang(quiet ? null : P); P.win = null; } else { P.win = null; if (!quiet) tone(700, 0.05, 0.015); } if (w === 'zoomies') { ZM.slip = false; ZM.ph = 'list'; }
   if (w === 'sheets') shCommit(); if (w === 'makko' && MK.con) MK.con.sleep(); PC.dirty = true; }
@@ -428,17 +428,17 @@ VIEW.addEventListener('pointerdown', e => { if (e.target === VIEW && PC.open && 
 
 // ---------------------------------------------------------------- the monitors in the room: the desktop, small (Mark's DAW picture stays when it's idle)
 function drawMirror(P, now) { const M = P.mir; if (!M) return; const c = M.cv.getContext('2d'); if (PC.open && PC.cur === P) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(CV, 0, 0, M.cv.width, M.cv.height); }
-  else { const w = P.win, bg = P.id === 'mark' && BT.play && !w; if (bg) { P.win = 'beats'; P.winT = 1; } drawPC(P, c, M.cv.width / LW, false); if (bg) P.win = w; } M.tx.needsUpdate = true; }/* (a beat left playing: its grid on the screen) */
+  else { const w = P.win, bg = P.id === 'mark' && !w; if (bg) { P.win = 'beats'; P.winT = 1; } drawPC(P, c, M.cv.width / LW, false); if (bg) P.win = w; } M.tx.needsUpdate = true; }/* (a beat left playing: its grid on the screen) */
 function build() { if (PC.built || !APT.group || !FURN.built) return; PC.built = true;
   for (const P of Object.values(PCS)) { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 288; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(P.w, P.h), new THREE.MeshBasicMaterial({ map: tx, color: 0xc4c4c4, toneMapped: false })); m.position.set(P.mon[0], APT.fy + P.mon[1], P.mon[2]); m.rotation.y = PI / 2; APT.group.add(m);
-    P.mir = { cv, tx, m, t: 0 }; m.visible = P.id === 'emily'; drawMirror(P);
+    P.mir = { cv, tx, m, t: 0 }; m.visible = true; drawMirror(P);
     addInteraction({ k: 'pc_' + P.id, label: `X ${P.owner}'s computer`, r: 0.8, p: [P.mon[0] + 0.01, P.mon[1], P.mon[2]], size: 0.5, hi: false,
       near: L => L.y < 0.62 ? Math.hypot(L.u - (P.chair[0] + 0.15), (L.v - P.chair[1]) * 1.3) : null, use: () => openPC(P) }); } }
 
 // ---------------------------------------------------------------- every frame (home.js)
 export function updatePC(dt, L, indoor) { if (!PC.built) { build(); if (!PC.built) return; }
-  if (!indoor) { if (BT.play) { btPlay(false); PCS.mark.mir.m.visible = false; } return; }
+  if (!indoor) { if (BT.play) btPlay(false); return; }
   btTick(dt); if (PC.toastT > 0) { PC.toastT -= dt; PC.dirty = true; }
   if (OUT.beats) OUT.beats.gain.value = PC.open && PC.cur === PCS.mark ? 0.8 : 0.22 / (1 + Math.max(0, dog.pos.distanceTo(PCS.mark.mir.m.getWorldPosition(_t)) - 1) * 0.5);/* (left playing: quiet, softer across the flat) */
   if (PC.open) { const P = PC.cur; PC.t += dt; dog.sitReq = true; dog.wishT = 0.3; if (PC.t > 0.4 && !VIEW.classList.contains('in')) VIEW.classList.add('in');

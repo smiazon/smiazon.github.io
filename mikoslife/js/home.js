@@ -20,6 +20,7 @@ import { PLAY, PLAY_HINT, startPlay, playKey, updatePlay } from './homeplay.js';
 import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint } from './homevibe.js';/* the balcony table: sit, smoke, look out */
 import { choose, nextPick, PICK, actCands, showPick, updateActs, actBusy, ACT, goTo } from './flatact.js';/* choosing what X does; the small things to do (taps, toilets, laundry, bath bomb, paintings, lava lamp, book) */
 import { updateLights } from './flatlights.js';/* the flat's lights: the tablet, the switches, the ceiling lights, scenes */
+import { updatePC } from './flatpc.js';/* the two computers on the desks: Emily's (Sheets, Zoomies, Makko Snacks), Mark's (Beats, Makko Snacks) */
 
 const CH = [
   { src: 'assets/tv/ch1.mp4', name: 'SPONGEBOB · THE SECRET BOX' },
@@ -294,6 +295,7 @@ export function updateHome(dt) {
   updateWallMap(dt, indoor);
   updateActs(dt, L, indoor);
   try { updateLights(dt, L, indoor, H.on); } catch (e) { if (!H.lErr) { H.lErr = true; console.error(e); } }/* (the lights never stop the game) */
+  try { updatePC(dt, L, indoor); } catch (e) { if (!H.pErr) { H.pErr = true; console.error(e); } }/* (nor the computers) */
   const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !ACT.on && !wallMapOpen() ? (VB.on ? (VB.ph === 'rest' ? VB_PROMPT : null) : hot(L, dt)) : (hot(null, dt), null); prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }
   { const alt = h && h !== VB_PROMPT && PICK.list.length > 1 ? 'Tab next' : ''; if ((prompt.dataset.alt || '') !== alt) { if (alt) prompt.dataset.alt = alt; else delete prompt.dataset.alt; } }/* (two or more in reach: Tab steps to the next) */
   showPick(h && h !== VB_PROMPT ? h : null, !!h && window.__hudPrompt === prompt, dt);/* the paper corners round it, while its prompt holds the slot */

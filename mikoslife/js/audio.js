@@ -144,7 +144,7 @@ const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer
 // quieted at the user's request: Miko's paw steps (and their snow / puddle versions) and the rain
 const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
 /* how far each placed sound carries (m, to silence): most die out within a street (26); the big ones carry, the small ones only close */
-const RANGE={terrmusic:38,xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18};
+const RANGE={terrmusic:38,xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18,clapper:34,bullhorn:48,crewchat:22};
 const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE[type]||26;
 export function sfx(type,x,z,extra){
   const ctx=AU.ctx;if(!ctx||!AU.on)return;
@@ -205,6 +205,12 @@ export function sfx(type,x,z,extra){
     case 'cheer':nz(2.4,'bandpass',900,0.08,0.5);break;
     case 'jet':{const d=extra||200;const s=ctx.createBufferSource();s.buffer=AU.brown;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=clamp(2000-d*2,300,2000);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.linearRampToValueAtTime(0.5,t0+0.8);g.gain.linearRampToValueAtTime(0.0001,t0+2.6);s.connect(lp);lp.connect(g);g.connect(out);s.start(t0,Math.random());s.stop(t0+2.7);nz(2.4,'bandpass',3000,0.02,0.5);break;}
     case 'shutter':nz(0.02,'highpass',3000,0.08);nz(0.03,'highpass',2500,0.06,1,0.07);break;
+    /* the western film set (events.js): the slate's clap, the director's bullhorn (a voice's syllables through a horn: band-passed saw, no words), the crew's murmur */
+    case 'clapper':nz(0.05,'highpass',1800,0.5,0.7);nz(0.09,'bandpass',900,0.35,1.2);osc('triangle',420,180,0.06,0.12);break;
+    case 'bullhorn':{const n=extra&&extra.n||3,f0=rnd(150,190);for(let i=0;i<n;i++){const dl=i*0.17,f=f0*(i===n-1?1.18:1+rnd(-0.06,0.08)),d=i===n-1?0.34:0.14;const o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f,t0+dl);o.frequency.linearRampToValueAtTime(f*(i===n-1?0.82:0.97),t0+dl+d);
+      const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=2.2;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+dl);g.gain.exponentialRampToValueAtTime(0.16,t0+dl+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+dl+d);o.connect(bp);bp.connect(g);g.connect(out);o.start(t0+dl);o.stop(t0+dl+d+0.05);}
+      out.connect(AU.rev);break;}
+    case 'crewchat':for(let i=0;i<5;i++)nz(rnd(0.12,0.26),'bandpass',rnd(280,620),0.035,3,i*rnd(0.16,0.3));break;
     case 'clop':nz(0.04,'bandpass',rnd(700,1000),0.12,4);nz(0.04,'bandpass',rnd(700,1000),0.09,4,0.12);break;
     case 'mr73':{// the iconic three rising notes of the MR-73 métro
       out.connect(AU.rev);const notes=[311,349,392];notes.forEach((f,i)=>{const d=i*0.62;osc('square',f*0.98,f,0.6,0.035,d);osc('sine',f*2,f*2,0.6,0.02,d);});

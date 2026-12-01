@@ -579,7 +579,7 @@ export const HEADS=(()=>{const L=[],J='rshro',add=(k,hat,jaw,ph)=>L.push({k,hat:
   HAIRS.forEach((k,i)=>add(k,null,J[i%4]));
   ['crop','long','bob','curly','part','wavy','buzz','pony','afro','locs','curtain','braids'].forEach((k,i)=>add(k,null,J[(i+2)%4],1));
   for(const [hat,ks] of [['tuque',['crop','long','bob','curly','braids']],['cap',['crop','pony','long','buzz']],['capB',['crop','curly','locs','bob']],['bucket',['bob','crop','long','braids']],
-    ['beret',['bob','long']],['phones',['crop','long','curly','puff']],['top',['crop']]])ks.forEach((k,i)=>add(k,hat,J[i%4],1));
+    ['beret',['bob','long']],['phones',['crop','long','curly','puff']],['top',['crop']],['cowboy',['crop','long','curly','buzz','pony']]])ks.forEach((k,i)=>add(k,hat,J[i%4],1));
   return L;})();
 /* the bare head a hatted or second-jaw one stands in for until the second pass is in */
 const headBase=i=>{const H=HEADS[i];if(!H.ph)return i;const j=HEADS.findIndex(h=>!h.ph&&h.k===H.k);return j<0?0:j;};
@@ -621,6 +621,9 @@ function headPrims(H){const L=[],hl=HL[H.k],[jc,jr]=JAWS[H.jaw||'r'],hatted=!!H.
   if(H.hat==='top'){P_.push({t:'c',c:[0,0.252,0],r:0.088,h:0.19,role:y=>y<0.035?HAT2:HAT,g:5});P_.push(E([0,0.256,0],[0.15,0.012,0.15],HAT,7));}
   if(H.hat==='phones')for(const s of [-1,1])P_.push(E([s*0.108,0.17,0],[0.03,0.046,0.046],HAT,s>0?5:7));
   if(H.hat==='bucket'){L.push(E([0,0.235,-0.005],[0.128,0.105,0.13],n=>n[1]<0.05?-1:n[1]<0.3?HAT2:HAT,5));L.push(E([0,0.212,-0.005],[0.172,0.026,0.178],HAT,7));}
+  /* (2026-12-01, the western set: events.js) a cowboy hat: a creased crown with its band, a wide brim turned up at the sides */
+  if(H.hat==='cowboy'){L.push(E([0,0.27,-0.005],[0.104,0.118,0.118],n=>n[1]<0.02?-1:n[1]<0.26?HAT2:HAT,5));L.push(E([0,0.368,-0.005],[0.06,0.02,0.085],HAT,6));/* (the crease: its ink ring) */L.push(E([0,0.226,-0.005],[0.19,0.02,0.2],HAT,7));
+    for(const s of [-1,1])L.push(E([s*0.19,0.262,-0.005],[0.055,0.016,0.17],HAT,7,{rz:-s*0.85}));}
   for(const q of P_)L.push(OLDH(q));
   return L;}
 /* one head, one side: rays through every sub-pixel (2 × 2), the nearest surface wins; ink where two parts (or two colours) meet,
@@ -849,7 +852,7 @@ function buildHumans(){const CL=humanClips(),frames=[];let s=0;
         Js.forEach((J,f)=>VIEWS.forEach((th,v)=>{const C=cs(th),S=sn(th),[x0,w]=xb[v][f],yb=CELLS[Bs.slim[f*5+v]].y0,y0=tY0(J,tk,yb);
           ar[f*5+v]=cell([x0,y0,w,top-y0],72,()=>drawBody(J,th,{lay:'top',top:tk,prop:c.prop,pockets:c.pockets,inst:ins||null,u:f/Js.length,under:c.under}),{nx:J.nb[0]*C-J.nb[2]*S,ny:J.nb[1],ph:tk==='tee'?0:1});}));}}}
   /* the heads, five sides each (the hatted ones and the second jaws in the second pass) */
-  HK.heads=HEADS.map(H=>{const pr=headPrims(H),box=[-0.21,-0.16,0.42,H.hat==='top'?0.6:H.k==='afro'||H.k==='puff'||H.k==='mohawk'||H.k==='spacebuns'?0.53:0.5];return VIEWS.map(th=>cell(box,190,()=>drawHead(H,pr,th),{ph:H.ph}));});}
+  HK.heads=HEADS.map(H=>{const pr=headPrims(H),box=H.hat==='cowboy'?[-0.26,-0.16,0.52,0.56]:[-0.21,-0.16,0.42,H.hat==='top'?0.6:H.k==='afro'||H.k==='puff'||H.k==='mohawk'||H.k==='spacebuns'?0.53:0.5];return VIEWS.map(th=>cell(box,190,()=>drawHead(H,pr,th),{ph:H.ph}));});}
 const HUMANH={man:1.79,suit:1.8,woman:1.67,casual:1.65,dress:1.66,hoodie:1.76,business:1.8,casual2:1.75,punk:1.7,worker:1.78,womanA:1.68,womanB:1.68};
 const FEM=new Set(['woman','casual','dress','womanA','womanB']);
 function humanKit(name){const ks=HUMANH[name]/1.79;return {name,flat:1,human:1,spec:{h:HUMANH[name],flat:1},clips:HK.clips,tn:9,trk:HTRK,hr:0.118*ks,ks,stride:GAIT.walk.S/GAIT.walk.d*ks,runStride:GAIT.run.S/GAIT.run.d/0.62*ks,nf:HTRK.length/27,fem:FEM.has(name)};}
@@ -1122,12 +1125,12 @@ function humanLook(b,K){const L=b.look,a=L.a,bb=L.b,seed=(a[0]*7)^(a[2]*13)^(bb[
   const scarf=R()<(win?0.55:sea==='fall'?0.2:0)&&top!=='hood'?1:0,pat=tp|(Math.min(7,bp)<<4)|(pr<<7)|(strap<<11)|(chain<<12)|(scarf<<13);
   /* the head: a hat (winter: more beanies), then hair that goes with it */
   const Hw={...S.hat};if(win)Hw.tuque=(Hw.tuque||0)*2.5+2;if(sum){Hw.tuque=0;Hw.bucket=(Hw.bucket||0)*1.6;}
-  let hat=b.hat?'top':b.phones?'phones':b.beret?'beret':kid?pickW({n:6,tuque:win?4:0.5,cap:1.2,bucket:0.8},R()):pickW(Hw,R());
+  let hat=b.hatK||(b.hat?'top':b.phones?'phones':b.beret?'beret':kid?pickW({n:6,tuque:win?4:0.5,cap:1.2,bucket:0.8},R()):pickW(Hw,R()));
   const wantH=fem?(R()<0.82?S.hairF:S.hairM):(R()<0.85?S.hairM:S.hairF);let cand=HMAP[hat]?wantH.filter(k=>HMAP[hat][k]):[];if(!cand.length&&HMAP[hat])cand=Object.keys(HMAP[hat]);if(!cand.length){hat='n';cand=wantH.filter(k=>HMAP.n[k]);if(!cand.length)cand=['crop'];}
   const hk=pickA(cand,R()),hl=HMAP[hat][hk]||HMAP.n.crop,head=pickA(hl,R());
   const dye=!old&&R()<S.dye?pickA(DYES,R()):hair;if(!old&&R()<S.dye*0.35)hair=dye;
-  const hc=hat==='n'?0:hat==='top'?0x1c1a1e:hat==='phones'?pickA([0x202024,0xf0eee8,0xe84a8c,0xc8ccd4],R()):jitC(pickA(PL.a.concat(PL.t),R()),R());
-  const hat2=hat==='n'?dye:hat==='tuque'||hat==='bucket'?jitC(pickA(PL.a,R()),R()):hat==='capB'?jitC(pickA(PL.a,R()),R()):hat==='top'?0x6a1418:hc;
+  const hc=hat==='n'?0:hat==='cowboy'?(b.hatC??0x5a3e26):hat==='top'?0x1c1a1e:hat==='phones'?pickA([0x202024,0xf0eee8,0xe84a8c,0xc8ccd4],R()):jitC(pickA(PL.a.concat(PL.t),R()),R());
+  const hat2=hat==='n'?dye:hat==='cowboy'?(b.hatB??0x2a1a12):hat==='tuque'||hat==='bucket'?jitC(pickA(PL.a,R()),R()):hat==='capB'?jitC(pickA(PL.a,R()),R()):hat==='top'?0x6a1418:hc;
   const face=faceOf(R,fem,st,old,kid),lay2=b.inst&&INSTC[b.inst]?INSTC[b.inst]:lay;
   return {st,top,bot,head,hs:kid?1.2:1,ws:kid?1.08:0.94+R()*0.14,fw:0.95+R()*0.09,pal:[skin,tc,hem,sleeveU,sleeveL,lay2,hip,leg,shoe,sole],hp:[hair,hc,hat2],pat,face,inst:b.inst};}
 /* the clip's cells for this body: its own (or its instrument's), else the nearest cousin's (people.js's fallbacks) */

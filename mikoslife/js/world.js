@@ -1247,7 +1247,7 @@ function buildPlots(){
 const HG=2;let HOLE=null,HOLEW=0;
 export const HOLES={off:false,ms:0,stats:null,comps:[]};
 /* exceptions: [x, z, r, why] — HOLE_KEEP always open, HOLE_SHUT always closed (walkable ground only) */
-export const HOLE_KEEP=[],HOLE_SHUT=[];
+export const HOLE_KEEP=[[-102,314,10,'the western film set'],[-82,334,6,'the film set\'s trailers']],HOLE_SHUT=[];
 /* tests: the town as it was before this pass (no closed holes, no seals, the sunk footprints at their old height, no footprint check) */
 HOLES.setOff=v=>{HOLES.off=v;for(const c of colliders){if(c._top0!==undefined){if(v){c._top2=c.top;c.top=c._top0;}else if(c._top2!==undefined)c.top=c._top2;}if(c.seal)c.top=v?-1e9:c._top1;}};
 export function holeAt(x,z){if(!HOLE||HOLES.off)return false;const i=Math.floor((x-X0)*HG),j=Math.floor((z-Z0)*HG);if(!(i>=0&&j>=0&&i<HOLEW))return false;const k=j*HOLEW+i;return ((HOLE[k>>3]>>(k&7))&1)===1;}
@@ -3188,6 +3188,8 @@ export const QLOT={x:-111.07,z:672.13,fx:-0.815,fz:-0.579,u0:-9.5,u1:8.5,v0:-28,
    Frames like QLOT: u across, v along (Le Royer: v from Rue Saint-Sulpice; the lots: v in from the street, LOTN the north lot, LOTS the south one) */
 const ROYER_END=[148.7,-84.6];/* the Marie-Morin junction */
 export const ROYER={x:112.1,z:8.2,fx:0.3665,fz:-0.9304,TU:5.1,T:[],LAMP:[],BENCH:[]},LOTN={x:67,z:173.5,fx:0.629,fz:-0.778,T:[],TAB:[]},LOTS={x:67,z:190.5,fx:-0.629,fz:0.778,T:[],TAB:[]};
+/* (2026-12-01) the corner lot of Rue Saint-Pierre and Rue des Récollets, a western's film set (events.js 'western'): v in from Saint-Pierre, u across to the neighbour's wall */
+export const WEST={x:-98,z:300,fx:-0.5151,fz:0.8571};
 /* PLACE ROYALE (2026-11-30, the owner: "more symmetrical and make sense as a square, on both sides"): one designed square on the Ancienne-Douane's
    axis. v from the Customs House's east front (its portico juts to v 2.4) toward Place d'Youville, u across (0 on the building's axis). The square
    proper is the rectangle |u|<U, 0<v<V1, laid in flagstones along the axis with a granite edge; the strips between it and the kerbs are plain sidewalk.
@@ -3196,7 +3198,7 @@ export const ROYER={x:112.1,z:8.2,fx:0.3665,fz:-0.9304,TU:5.1,T:[],LAMP:[],BENCH
 export const PROY={x:164.75,z:144.5,fx:0.9298,fz:0.3681,U:10.5,V1:26,GC:14.2,T:[],LAMP:[],BENCH:[]};
 const inRoyale=(x,z,pad=0)=>{const dx=x-PROY.x,dz=z-PROY.z,u=dx*PROY.fz-dz*PROY.fx,v=dx*PROY.fx+dz*PROY.fz;return Math.abs(u)<PROY.U+pad&&v>-pad&&v<PROY.V1+pad;};
 export const siteW=(F,u,v)=>[F.x+u*F.fz+v*F.fx,F.z-u*F.fx+v*F.fz],siteUV=(F,x,z)=>{const dx=x-F.x,dz=z-F.z;return [dx*F.fz-dz*F.fx,dx*F.fx+dz*F.fz];};
-function inSite(x,z){let [u,v]=siteUV(ROYER,x,z);if(v>3.5&&v<147&&Math.abs(u)<8.8&&!(v>96&&v<104.5))return 1;[u,v]=siteUV(LOTN,x,z);if(u>-23.5&&u<24.5&&v>1.2&&v<34)return 2;[u,v]=siteUV(LOTS,x,z);if(u>-13.5&&u<10.5&&v>-3.6&&v<28.5)return 3;[u,v]=siteUV(PROY,x,z);if(Math.abs(u)<16.5&&v>-0.5&&v<29.5)return 4;/* (Place Royale's island, kerb to kerb) */return 0;}
+function inSite(x,z){let [u,v]=siteUV(ROYER,x,z);if(v>3.5&&v<147&&Math.abs(u)<8.8&&!(v>96&&v<104.5))return 1;[u,v]=siteUV(LOTN,x,z);if(u>-23.5&&u<24.5&&v>1.2&&v<34)return 2;[u,v]=siteUV(LOTS,x,z);if(u>-13.5&&u<10.5&&v>-3.6&&v<28.5)return 3;[u,v]=siteUV(PROY,x,z);if(Math.abs(u)<16.5&&v>-0.5&&v<29.5)return 4;[u,v]=siteUV(WEST,x,z);if(u>-9.5&&u<9&&v>-1.2&&v<34)return 5;/* (Place Royale's island, kerb to kerb) */return 0;}
 /* the old Le Royer strip south of Rue Marie-Morin (its street is gone): open ground there is the lots' asphalt either side, one lot from wall to wall; the City's own sidewalks along Marie-Morin and Saint-Laurent stay */
 function royerStrip(){let n=0;const F=ROYER;/* (its old mouth on Saint-Laurent, pavement the street had drawn out into the boulevard where the City's data has a hole: the boulevard's roadway, so the kerb runs straight past) */for(let v=141;v<149;v+=0.5)for(let u=-10.5;u<=10.5;u+=0.5){const [x,z]=siteW(F,u,v),k=mi(x,z);if(k<0||MASK[k]!==M.WALK||(CITYMASK&&CITYMASK[k]>=1))continue;MASK[k]=M.ROAD;KIND[k]=1;COB[k]=SF.ASPHALT;n++;}
   for(let v=104.5;v<141;v+=0.5)for(let u=-10.5;u<=10.5;u+=0.5){const [x,z]=siteW(F,u,v),k=mi(x,z);if(k<0)continue;const m=MASK[k];if(m!==M.FREE&&m!==M.WALK)continue;if(CITYMASK&&CITYMASK[k]>=1)continue;if(MASK[k]===M.FREE&&COB[k]===SF.ASPHALT)continue;MASK[k]=M.FREE;KIND[k]=0;COB[k]=SF.ASPHALT;n++;}console.info('[royer] strip south of Marie-Morin laid as lot:',n,'m²');}

@@ -12,9 +12,11 @@ import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER
 import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from './festival.js';
 import { markEvent } from './progress.js';
 import { MODEL_LIST } from './models.js';
-import { AU, muffle, recBuf } from './audio.js';
+import { AU, muffle, recBuf, sfx } from './audio.js';
 import { dog, say, events as AEV } from './actors.js';
-import { Body, PEOPLE, seeded, boneAt, LEASH, LIFE } from './people.js';
+import { Body, PEOPLE, seeded, boneAt, LEASH, LIFE, bake, M4 } from './people.js';
+import { flatLook } from './chars2d.js';
+import { LINES } from './npclife.js';
 import { Performer, seatAt } from './performers.js';
 import { Q as QUAL } from './quality.js';
 import { setRadioMute, setRadioDuck } from './radio.js';
@@ -205,12 +207,13 @@ export const EVENTS = EV;
 /* the ground the events take over is cleared before the trees are planted: the court, the big top, the market, the film lawn, the DIY plot */
 export function clearEventGround(TREES) {
   const box = (id, u0, u1, v0, v1) => { const e = EV.find(q => q.id === id); return (x, z) => { const dx = x - e.F.x, dz = z - e.F.z, u = dx * e.F.fz - dz * e.F.fx, v = dx * e.F.fx + dz * e.F.fz; return u > u0 && u < u1 && v > v0 && v < v1; }; };
-  const Z = [box('hoops', -12, 12, -1, 33), (x, z) => Math.hypot(x - 657, z + 305) < 30, box('market', -19, 19, -6, 25), box('cinema', -10, 10, 1, 27), box('diy', -10, 11, -6, 20), box('ninja', -4, 4, -2, 26), box('dj', -9, 30, -4, 17), box('fiveguys', -4, 4, 0.3, 6.2)];
+  const Z = [box('hoops', -12, 12, -1, 33), (x, z) => Math.hypot(x - 657, z + 305) < 30, box('market', -19, 19, -6, 25), box('cinema', -10, 10, 1, 27), box('diy', -10, 11, -6, 20), box('ninja', -4, 4, -2, 26), box('dj', -9, 30, -4, 17), box('fiveguys', -4, 4, 0.3, 6.2), box('western', -9.6, 9, -1.2, 34), box('western', 8.5, 27, 29, 39)];/* (the film set, its trailers' arm) */
   Z.push(box('artalley', 4.4, 9, -34, 28), box('artalley', -9, -4.0, -34, 28)); Z.push(box('plaza', QLOT.u0, QLOT.u1, QLOT.v0, QLOT.v1));/* (the plaza lays out its own trees and planters) *//* (the two trees hard against the art alley's wall B: the new brick and its art take that strip) */
   let n = 0, c = 0; for (let i = TREES.length - 1; i >= 0; i--) { const t = TREES[i]; if (Z.some(f => f(t.x, t.z))) { c += dropSmallCols(t.x, t.z, 0.8); TREES.splice(i, 1); n++; } }
   /* Rue Saint-Vincent tidied: nothing loose in the middle of the lane (pots, crates, chairs) — it all stands along the walls */
   const SV = ROADS.filter(r => /Saint-Vincent/.test(r.name || '')).flatMap(r => r.seg); const inLane = (x, z) => SV.some(g => { const px = x - g.ax, pz = z - g.az, t = px * g.tx + pz * g.tz; if (t < -1 || t > g.l + 1) return false; return Math.abs(px * g.tz - pz * g.tx) < 2.4; });
   { const e = EV.find(q => q.id === 'fiveguys'), F = e.F; for (let i = MODEL_LIST.length - 1; i >= 0; i--) { const m = MODEL_LIST[i], dx = m.x - F.x, dz = m.z - F.z, u = dx * F.fz - dz * F.fx, v = dx * F.fx + dz * F.fz; if (/cafe_|parasol/.test(m.k) && u > -5 && u < 5 && v > -0.5 && v < 6) MODEL_LIST.splice(i, 1); }/* (any café set out on its terrace) */ for (const m of MODEL_LIST) { if (!/lamp|bollard|bin|hydrant|bench|bike/.test(m.k)) continue; const dx = m.x - F.x, dz = m.z - F.z, u = dx * F.fz - dz * F.fx, v = dx * F.fx + dz * F.fz; if (u > -4.2 && u < 4.4 && v > 0 && v < 10) { const nu = u < 0.1 ? -5.2 : 5.4, du = nu - u; m.x += du * F.fz; m.z -= du * F.fx; } } }/* nothing standing in front of the Five Guys: the lamp by the kerb steps aside */
+  { const wf = box('western', -9.4, 8.8, -0.9, 33.8); let n = 0; for (let i = MODEL_LIST.length - 1; i >= 0; i--) if (!/lamp/.test(MODEL_LIST[i].k) && wf(MODEL_LIST[i].x, MODEL_LIST[i].z)) { MODEL_LIST.splice(i, 1); n++; } if (n) console.info('[events] the western set: cleared', n, 'things off the lot'); }
   let nt = 0; for (let i = MODEL_LIST.length - 1; i >= 0; i--) { const m = MODEL_LIST[i]; if (!/lamp/.test(m.k) && inLane(m.x, m.z)) { MODEL_LIST.splice(i, 1); nt++; } } if (nt) console.info('[events] Rue Saint-Vincent: cleared', nt, 'things out of the middle of the lane');
   const ZB = Z.concat([(x, z) => x > 566 && x < 672 && z > 184 && z < 264, box('artalley', -9, 9, -34, 28)]);/* (and the alley's shrubs, so the art shows) *//* (the Grand Quai's tip park: its stray bushes go too — its trees are planted in rows by world.js) */
   let nb = 0; for (let i = MODEL_LIST.length - 1; i >= 0; i--) { const m = MODEL_LIST[i]; if (/bush|shrub|flower|plant|planter|succulent/.test(m.k) && ZB.some(f => f(m.x, m.z))) { MODEL_LIST.splice(i, 1); nb++; } }/* and the bushes and pots */
@@ -1504,6 +1507,349 @@ ev('pjc', 275, -362, 180, 125, K => { const P = DETAILS.pjc; if (!P) return {}; 
       sh.fragmentShader = 'uniform float uT;varying float vCh;varying float vCx;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=1.0+vCh*(0.55*smoothstep(0.82,1.0,sin(vCx*48.0-uT*5.0))-0.08*step(0.985,fract(sin(floor(uT*9.0)*12.9898)*4375.85)));'); };/* (the tickers scroll; the roof words chase and catch a flicker now and then) */
     m.customProgramCacheKey = () => 'pjcBig'; const me = new THREE.Mesh(geo, m); me.renderOrder = 3; me.frustumCulled = false; scene.add(me); st.U = U; }
   return st; }, (st, dt, t) => { if (st.U) st.U.uT.value = t; PJOCC.v = pjOcc(CLK.h) * (QUAL.low ? 0.7 : 1); });
+// ---------------------------------------------------------------- a western being shot on the corner lot of Rue Saint-Pierre and Rue des Récollets
+/* (owner, 2026-12-01: "the corner/empty plot of rue saint piere and rue des recollets, i want a movie set of people moving and working shooting an old
+   western movie"). Frame (world.js WEST): v in from Rue Saint-Pierre along Rue des Récollets, u across to the neighbour's wall (+u). Dirt over the lot; a
+   false-front street (general store, saloon, sheriff, bank) on a boardwalk faces Récollets, plywood and braces behind it; a water tower by Saint-Pierre.
+   The crew and the camera on its dolly face it from the Récollets side, the monitor village under a tent by the barrier, the trailers in the lot's arm.
+   The take on a loop (WST): reset, places, quiet on set, the slate, action (a standoff, a rider trotting through, a tumbleweed thrown in), cut. Miko in
+   the shot: cut, a laugh, waved off. Shooting 8:00 to 19:00; at night the gear is packed away and a guard walks round with a flashlight. The people are the
+   town's flat people (one draw for all); the set one merged batch, the gear another, its lit faces a third, the signs one texture */
+const WST = { ph: 'reset', t: 0, take: 7, sc: 12, dv: 17.5, hold: 0, chat: 3, wait: 0, n: 0 }; window.__mikoWest = WST;/* (tests: the take's phase) */
+const aDiff = (a, b) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
+const shade = (c, k) => (Math.min(255, Math.round(((c >> 16) & 255) * k)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * k)) << 8) | Math.min(255, Math.round((c & 255) * k));
+/* a Google font for a painted texture: the fallback drawn first, painted again once the face is in */
+const GFL = {}; function gFont(fam, w = 400) { if (GFL[fam]) return GFL[fam]; return GFL[fam] = new Promise(res => { setTimeout(res, 7000); try { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + fam.replace(/ /g, '+') + ':wght@' + w + '&display=block'; l.onload = () => document.fonts.load(w + ' 40px "' + fam + '"').then(res, res); l.onerror = res; document.head.appendChild(l); } catch (e) { res(); } }); }
+/* the set's calls (quiet on set, action, cut): bubbles of their own over whoever calls, seen from round the set (the town's talk keeps its one bubble) */
+const WCALL = [], wstEl = [];
+function wstCall(P, txt, life = 2.4) { if (!P || !P.b) return; for (let i = WCALL.length - 1; i >= 0; i--) if (WCALL[i].P === P) WCALL.splice(i, 1); WCALL.push({ P, txt, t: 0, life }); if (WCALL.length > 2) WCALL.shift(); }
+function wstBubbles(dt, on) { while (wstEl.length < 2) { const d = document.createElement('div'); d.className = 'talk'; d.style.opacity = 0; d.style.width = 'max-content'; d.innerHTML = '<b class="who"></b><span class="say"></span>'; document.body.appendChild(d); wstEl.push(d); }
+  for (let i = WCALL.length - 1; i >= 0; i--) if ((WCALL[i].t += dt) > WCALL[i].life) WCALL.splice(i, 1);
+  const ok = on && document.body.classList.contains('playing') && !S.indoor && !S.cine && !S.menuOpen && !S.camOut;
+  wstEl.forEach((d, i) => { const it = WCALL[i], b = it && it.P.b; if (!ok || !it || b.slot < 0 || b.px === undefined) { d.style.opacity = 0; return; }
+    if (d.dataset.txt !== it.txt) { d.lastChild.textContent = it.txt; d.dataset.txt = it.txt; }
+    _p.set(b.px, b.py + (it.P.seat ? 1.45 : 2.15) * (b.s || 1), b.pz); const far = _p.distanceTo(camera.position); _p.project(camera); if (_p.z > 1 || far > 60) { d.style.opacity = 0; return; }
+    const x = (_p.x * 0.5 + 0.5) * innerWidth, y = (-_p.y * 0.5 + 0.5) * innerHeight, hw = (d.offsetWidth || 160) / 2 + 12;
+    d.style.left = Math.max(hw, Math.min(innerWidth - hw, x)) + 'px'; d.style.top = Math.max(80, y) + 'px'; d.style.transform = 'translate(-50%,-100%)'; d.style.opacity = Math.max(0, Math.min(1, it.t / 0.25, (it.life - it.t) / 0.4)); }); }
+/* what the crew, the cast and the guard say to Miko (npclife.js's talk: X by anyone) */
+const WLINES = { film: { a: ["We're shooting a western. Yee-haw, I guess.", "It's all plywood. Go round the back and see.", "The tumbleweed is from a garden centre. Shh.", "Coffee's by the barrier. Don't tell the director.", "We lose the light at seven.", "Nice ears. You should be in pictures.", "Take after take. The horse gets it right every time."], m: ["Call time was six. I'm still asleep."], e: ["Last setup of the day. Fingers crossed."] },
+  actor: { a: ["I'm the bad guy. I'm very nice in real life.", "Ten paces, then I point. That's the whole part.", "These boots were made for someone else.", "Don't look at the camera. That's my only note.", "Is it lunch yet?"] },
+  extra: { a: ["I'm townsperson three. Big day.", "I walk past the saloon. Again. And again.", "My hat itches. Authentic, they say.", "I've been an extra in nine films. Always walking."] },
+  director: { a: ["You've got a face for the big screen.", "Westerns are back. I can feel it.", "Once more from the top. Kidding. Mostly.", "Stay off my street and we're friends."] },
+  rolling: { a: ["Shh. We're rolling.", "Not now, sweetie. Camera's rolling.", "Quiet on set means you too."] },
+  guard: { a: ["Set's closed for the night.", "Nothing to see. Just plywood and a water tower.", "They shoot again at eight."] } };
+ev('western', -98, 300, 211.01, 120, K => { const { W, F } = K, low = QUAL.low, B = K.SB, G = (u, v) => K.Y(u, v);
+  Object.assign(LINES, WLINES);
+  const GR = new Batch({ single: true }), DG = new Batch({ single: true });/* the crew's gear (packed away at night) and its lit faces (soft boxes, monitors, the mirror's bulbs) */
+  const put = (Bt, geo, u, y, v, sx, sy, sz, c, rx = 0, ry = 0, rz = 0, k = 1) => K.put(Bt, geo, u, y, v, sx, sy, sz, c, rx, ry, rz, k), rod = (Bt, a, b, r, c) => K.rod(Bt, CYL6, a, b, r, c);
+  const WOOD = 0x8a6440, WOOD2 = 0x6a4a30, PLY = 0xcdb48a, STUD = 0xb89a68, DARK = 0x18161a, GLASS = 0x20262a, STEEL = 0x8a8c90, BLK = 0x1e1e22, UF = 3.57;
+  const face = (u, v, tu, tv) => Math.atan2(tu - u, tv - v);
+  // ---- the dirt laid over the lot: one mesh on the ground, ruts down the street, hoofprints, ragged edges
+  { const U0 = -9.3, U1 = 8.7, V0 = -0.9, V1 = 33.6, NU = 18, NV = 34, pos = [], uv = [], idx = [];
+    for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const u = U0 + (U1 - U0) * i / NU, v = V0 + (V1 - V0) * j / NV, [x, z] = W(u, v); pos.push(x, heightAt(x, z) + 0.045, z); uv.push(i / NU, j / NV); }
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const tex = cvTex(512, 1024, (c, w, h) => { const X = u => (u - U0) / (U1 - U0) * w, Yv = v => h - (v - V0) / (V1 - V0) * h; c.fillStyle = '#9a7c56'; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9000; i++) { const s = rnd(); c.fillStyle = s < 0.5 ? 'rgba(120,92,60,0.35)' : s < 0.8 ? 'rgba(184,156,116,0.35)' : 'rgba(90,70,48,0.4)'; c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3); }
+      c.globalAlpha = 0.22; c.strokeStyle = '#6a5034'; for (const u of [-2.2, -0.6, 0.3]) { c.lineWidth = 6 + rnd() * 5; c.beginPath(); for (let v = V0; v < V1; v += 1) { const x = X(u + Math.sin(v * 0.4 + u) * 0.15); v === V0 ? c.moveTo(x, Yv(v)) : c.lineTo(x, Yv(v)); } c.stroke(); }
+      c.globalAlpha = 0.35; c.fillStyle = '#5e4630'; for (let v = 4; v < 33; v += 0.55) { const x = X(0.7 + (rnd() - 0.5) * 0.3) + (((v * 1.8) | 0) % 2 ? 5 : -5); c.beginPath(); c.ellipse(x, Yv(v), 4, 5, 0, 0, TAU); c.fill(); }/* the horse's track */
+      c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 700; i++) { const e = rnd() * 4, s = rnd(); let x, y; if (s < 0.25) { x = rnd() * w; y = rnd() * 14; } else if (s < 0.5) { x = rnd() * w; y = h - rnd() * 14; } else if (s < 0.75) { x = rnd() * 14; y = rnd() * h; } else { x = w - rnd() * 14; y = rnd() * h; } c.beginPath(); c.arc(x, y, 3 + e * 3, 0, TAU); c.fill(); }
+      c.globalCompositeOperation = 'source-over'; });
+    const m = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); const me = new THREE.Mesh(g, m); me.renderOrder = 1; scene.add(me); }
+  // ---- the false fronts on their boardwalk: [v0, v1, height, paint, trim, kind]; the boardwalk steps up the lot in 1.2 m lengths
+  const BW0 = 9, bwTop = v => { const s = Math.floor((Math.max(BW0, Math.min(31.39, v)) - BW0) / 1.2), a = BW0 + s * 1.2; return Math.max(G(1.45, a), G(1.45, a + 1.2), G(3.5, a), G(3.5, a + 1.2) - 0.06) + 0.14; };
+  for (let a = BW0; a < 31.4; a += 1.2) { const t = bwTop(a + 0.1), g0 = Math.min(G(1.45, a), G(1.45, a + 1.2), G(3.5, a), G(3.5, a + 1.2)) - 0.25;
+    for (let k = 0; k < 6; k++) put(B, BOXB, 2.5, g0, a + 0.1 + k * 0.2, 2.1, t - g0, 0.19, k % 2 ? 0x86643f : 0x7a5a3a); put(B, BOXB, 1.43, g0, a + 0.6, 0.06, t - g0 - 0.02, 1.2, WOOD2); K.obb(2.5, a + 0.6, 1.07, 0.6, t, t - 2); }
+  const FAC = [[9.1, 14.5, 5.8, 0x6e8466, 0xe8dcc0, 'store'], [14.9, 22.7, 7.6, 0x9a4630, 0xead8b4, 'saloon'], [23.1, 27.7, 5.1, 0xc8b088, 0x5a3a22, 'sheriff'], [28.1, 31.4, 6.3, 0x566878, 0xe0d8c8, 'bank']];
+  const SIGNS = [];/* [u, y, v, w, h, normal u, normal v, atlas rect] */
+  for (const [v0, v1, H, col, tr, k] of FAC) { const vm = (v0 + v1) / 2, w = v1 - v0, yb = Math.min(G(UF, v0), G(UF, v1), G(UF, vm)) - 0.2, top = yb + 0.2 + H, gy = bwTop(vm);
+    put(B, BOXB, UF + 0.03, yb, vm, 0.06, top - yb, w, col); put(B, BOXB, UF + 0.09, yb, vm, 0.06, top - yb, w - 0.02, PLY);/* the painted front, the plywood behind it */
+    for (let y = gy + 0.3; y < top - 0.45; y += 0.3) put(B, BOXB, UF - 0.005, y, vm, 0.02, 0.025, w - 0.2, shade(col, 0.78));/* lap siding */
+    for (const s of [-1, 1]) put(B, BOXB, UF - 0.03, yb, vm + s * (w / 2 - 0.08), 0.07, top - yb, 0.16, tr);
+    put(B, BOXB, UF - 0.14, top - 0.42, vm, 0.32, 0.24, w + 0.24, tr); put(B, BOXB, UF - 0.08, top - 0.18, vm, 0.2, 0.18, w + 0.12, shade(tr, 0.85));/* the cornice */
+    if (k === 'saloon') { put(B, BOXB, UF - 0.02, top - 0.05, vm, 0.06, 0.7, w * 0.42, col); put(B, BOXB, UF - 0.1, top + 0.6, vm, 0.22, 0.14, w * 0.42 + 0.16, tr); }/* the stepped crown */
+    const win = (v, y, ww, wh, bars) => { put(B, BOXB, UF - 0.02, y, v, 0.03, wh, ww, GLASS); put(B, BOXB, UF - 0.07, y - 0.09, v, 0.12, 0.09, ww + 0.24, tr); put(B, BOXB, UF - 0.05, y + wh, v, 0.08, 0.12, ww + 0.22, tr);
+      for (const s of [-1, 1]) put(B, BOXB, UF - 0.05, y, v + s * (ww / 2 + 0.04), 0.07, wh, 0.09, tr); put(B, BOXB, UF - 0.04, y, v, 0.04, wh, 0.04, tr); put(B, BOXB, UF - 0.04, y + wh / 2, v, 0.04, 0.04, ww, tr);
+      if (bars) for (let i = -2; i <= 2; i++) put(B, CYLB, UF - 0.08, y, v + i * ww / 5.2, 0.014, wh, 0.014, 0x2a2a2a); };
+    const door = (v, dw, dh, c) => { put(B, BOXB, UF - 0.025, gy, v, 0.04, dh, dw, c); put(B, BOXB, UF - 0.07, gy + dh, v, 0.1, 0.14, dw + 0.3, tr); for (const s of [-1, 1]) put(B, BOXB, UF - 0.06, gy, v + s * (dw / 2 + 0.06), 0.08, dh, 0.12, tr); };
+    if (k === 'store') { door(vm, 1.1, 2.3, 0x3a2a1c); win(vm - 1.75, gy + 0.55, 1.6, 1.7); win(vm + 1.75, gy + 0.55, 1.6, 1.7); win(vm - 1.3, gy + 3.0, 0.9, 1.2); win(vm + 1.3, gy + 3.0, 0.9, 1.2); SIGNS.push([UF - 0.09, top - 1.25, vm, 4.4, 0.62, 'store']); }
+    if (k === 'saloon') { put(B, BOXB, UF - 0.01, gy, vm, 0.03, 2.4, 1.5, DARK); for (const s of [-1, 1]) put(B, BOXB, UF - 0.22, gy + 0.55, vm + s * 0.38, 0.04, 1.0, 0.7, 0xc89a5a, 0, s * 0.35);/* the swinging doors, ajar */
+      put(B, BOXB, UF - 0.07, gy + 2.4, vm, 0.1, 0.14, 1.8, tr); win(vm - 2.4, gy + 0.6, 1.4, 1.6); win(vm + 2.4, gy + 0.6, 1.4, 1.6); for (const dv of [-2.6, 0, 2.6]) win(vm + dv, gy + 3.35, 0.9, 1.5);
+      SIGNS.push([UF - 0.1, top - 1.45, vm, 5.4, 0.9, 'saloon']); }
+    if (k === 'sheriff') { door(vm - 1.1, 1.0, 2.2, 0x4a3020); win(vm + 1.0, gy + 0.8, 1.2, 1.1, 1); SIGNS.push([UF - 0.09, top - 1.25, vm, 3.4, 0.75, 'sheriff'], [UF - 0.04, gy + 1.0, vm + 2.05, 0.42, 0.6, 'wanted']); }
+    if (k === 'bank') { door(vm, 1.4, 2.4, 0x2a2420); win(vm, gy + 3.2, 1.0, 1.2); SIGNS.push([UF - 0.09, top - 1.2, vm, 2.2, 0.7, 'bank']); }
+    /* a porch roof on posts (the store), the saloon's balcony on its posts */
+    if (k === 'store') { put(B, BOXB, 2.5, gy + 2.78, vm, 2.35, 0.07, w + 0.1, 0x5e4e3e, 0, 0, 0.1); for (let v = v0 + 0.25; v <= v1 - 0.2; v += (w - 0.5) / 2) { put(B, BOXB, 1.55, bwTop(v), v, 0.12, gy + 2.7 - bwTop(v), 0.12, WOOD); K.obb(1.55, v, 0.08, 0.08, gy + 2.7, gy - 1); } }
+    if (k === 'saloon') { const by = gy + 2.95; put(B, BOXB, 2.5, by, vm, 2.3, 0.12, w, WOOD2); for (let v = v0 + 0.25; v <= v1 - 0.2; v += (w - 0.5) / 3) { put(B, BOXB, 1.55, bwTop(v), v, 0.13, by - bwTop(v), 0.13, WOOD); K.obb(1.55, v, 0.08, 0.08, by, gy - 1); put(B, BOXB, 1.5, by + 0.12, v, 0.07, 0.95, 0.07, WOOD); }
+      put(B, BOXB, 1.5, by + 1.02, vm, 0.09, 0.07, w, WOOD); for (let v = v0 + 0.3; v < v1 - 0.2; v += 0.22) put(B, BOXB, 1.5, by + 0.12, v, 0.04, 0.9, 0.04, 0xd8c8a8); }
+    K.obb(UF + 0.06, vm, 0.08, w / 2, top, yb);
+    /* round the back: the plywood's seams, studs, stringers, raking braces down to sandbags */
+    for (let v = v0 + 1.22; v < v1 - 0.1; v += 1.22) put(B, BOXB, UF + 0.125, yb, v, 0.01, top - yb, 0.025, 0x9a845e); put(B, BOXB, UF + 0.125, yb + 2.64, vm, 0.01, 0.025, w, 0x9a845e);
+    for (const y of [1.3, (top - yb) * 0.62]) put(B, BOXB, UF + 0.19, yb + y, vm, 0.05, 0.1, w, STUD);
+    for (let v = v0 + 0.3; v <= v1 - 0.25; v += Math.max(1.5, (w - 0.55) / Math.round((w - 0.55) / 1.9))) { const hy = yb + (top - yb) * 0.66, fu = UF + 2.0 + (top - yb) * 0.08, fy = G(fu, v);
+      put(B, BOXB, UF + 0.19, yb, v, 0.05, top - yb - 0.05, 0.1, STUD); rod(B, [UF + 0.2, hy, v], [fu, fy + 0.05, v], 0.045, STUD); rod(B, [UF + 0.2, yb + 1.3, v], [UF + 1.35, fy + 0.05, v], 0.04, STUD);
+      put(B, BOXB, fu + 0.05, fy - 0.02, v, 0.55, 0.16, 0.34, 0xb8a47a, 0, 0.2); put(B, BOXB, fu - 0.05, fy + 0.13, v + 0.04, 0.5, 0.14, 0.32, 0xa8946a, 0, -0.15); } }
+  // ---- the street's dressing: a trough, hitching rails, barrels, hay, a wagon wheel, a bench; the water tower by Saint-Pierre
+  { const g = G(1.0, 12.6); put(B, BOXB, 1.0, g, 12.6, 0.55, 0.52, 1.8, WOOD2); put(B, BOXB, 1.0, g + 0.44, 12.6, 0.42, 0.04, 1.66, 0x4a6a72); K.obb(1.0, 12.6, 0.3, 0.92, g + 0.52, g - 1);
+    for (const v of [17.0, 20.6]) { const gh = G(0.95, v); for (const s of [-0.8, 0.8]) put(B, CYLB, 0.95, gh, v + s, 0.06, 1.0, 0.06, WOOD); put(B, BOXB, 0.95, gh + 0.92, v, 0.09, 0.09, 1.8, WOOD); K.obb(0.95, v, 0.07, 0.9, gh + 1, gh - 1); }
+    for (const [u, v] of [[3.05, 14.65], [3.25, 15.2], [2.95, 31.0]]) { const y = bwTop(v); put(B, CYLB, u, y, v, 0.3, 0.86, 0.3, 0x7a5232); for (const h of [0.14, 0.7]) put(B, CYLB, u, y + h, v, 0.31, 0.05, 0.31, 0x3a3a3a); K.obb(u, v, 0.3, 0.3, y + 0.86, y - 1); }
+    for (const [u, v, r, h] of [[0.9, 29.6, 0.2, 0], [0.9, 30.8, -0.1, 0], [0.95, 30.2, 0.05, 0.46], [6.6, 3.4, 0.6, 0], [-2.3, 33.0, 1.4, 0]]) { const y = G(u, v) + h; put(B, BOXB, u, y, v, 0.5, 0.46, 1.0, 0xc8a860, 0, r); for (const s of [-0.25, 0.25]) put(B, BOXB, u, y, v, 0.52, 0.47, 0.03, 0x8a7448, 0, r); if (!h) K.obb(u, v, 0.45, 0.55, y + 0.46 + (u < 1 && v > 30 && v < 30.5 ? 0.46 : 0), y - 1, r); }
+    { const y = bwTop(10.2) + 0.62, u = 3.35, v = 10.2; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; put(B, BOXB, u, y + Math.cos(a) * 0.58, v + Math.sin(a) * 0.58, 0.06, 0.27, 0.06, 0x5a3a22, a, 0, 0); } for (let i = 0; i < 7; i++) { const a = i / 7 * PI; rod(B, [u, y - Math.cos(a) * 0.56, v - Math.sin(a) * 0.56], [u, y + Math.cos(a) * 0.56, v + Math.sin(a) * 0.56], 0.02, 0x6a4a2a); } put(B, CYL, u, y, v, 0.09, 0.08, 0.09, 0x4a2a18, 0, 0, PI / 2); }/* a wagon wheel against the store */
+    { const v = 25.3, y = bwTop(v); put(B, BOXB, 3.2, y + 0.42, v, 0.4, 0.06, 1.6, WOOD); for (const s of [-0.7, 0.7]) put(B, BOXB, 3.2, y, v + s, 0.36, 0.42, 0.07, WOOD2); put(B, BOXB, 3.42, y + 0.45, v, 0.05, 0.5, 1.6, WOOD); }
+    /* the water tower: four raking legs braced, a staved tank in hoops, a cone roof, a spout */
+    const tu = 4.85, tv = 5.5, gt = Math.max(G(tu - 1.3, tv - 1.3), G(tu + 1.3, tv + 1.3), G(tu - 1.3, tv + 1.3), G(tu + 1.3, tv - 1.3)), ty = gt + 5.0;
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const fu = tu + a * 1.35, fv = tv + b * 1.35; rod(B, [fu, G(fu, fv) - 0.1, fv], [tu + a * 1.0, ty, tv + b * 1.0], 0.11, 0x5e4430); K.obb(fu, fv, 0.15, 0.15, ty, G(fu, fv) - 1); }
+    for (const h of [1.6, 3.3]) { const k = 1.35 - (h / 5) * 0.35; for (const [a, b, c, d] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) { rod(B, [tu + a * k, gt + h, tv + b * k], [tu + c * k, gt + h, tv + d * k], 0.04, 0x6a5038); rod(B, [tu + a * k, gt + h, tv + b * k], [tu + c * (k - 0.17), gt + h + 1.6, tv + d * (k - 0.17)], 0.03, 0x6a5038); } }
+    put(B, BOXB, tu, ty, tv, 2.3, 0.14, 2.3, 0x5e4430); put(B, CYLB, tu, ty + 0.14, tv, 1.45, 2.6, 1.45, 0x9a7048); for (const h of [0.35, 1.2, 2.05]) put(B, CYLB, tu, ty + 0.14 + h, tv, 1.48, 0.07, 1.48, 0x2e2a26);
+    put(B, CONEB, tu, ty + 2.74, tv, 1.62, 1.0, 1.62, 0x5a4a3a); rod(B, [tu - 1.2, ty + 0.5, tv], [tu - 2.3, ty - 0.6, tv], 0.07, 0x3a3432); for (let h = 0.3; h < 5; h += 0.35) put(B, BOXB, tu + 1.42, gt + h, tv, 0.05, 0.04, 0.5, 0x4a3a2a); for (const s of [-0.25, 0.25]) put(B, BOXB, tu + 1.42, gt, tv + s, 0.05, 5.1, 0.05, 0x4a3a2a); }
+  // ---- the barrier at Saint-Pierre (stays at night): sawhorses, cones, an A-frame sign; cones along Récollets
+  { for (const u0 of [-7.6, -5.6]) { const v = -0.45, g = G(u0, v); for (const s of [-0.8, 0.8]) for (const t of [-0.18, 0.18]) rod(B, [u0 + s, g + 0.95, v], [u0 + s, g - 0.02, v + t], 0.025, 0xe8e4dc); for (let i = 0; i < 6; i++) put(B, BOXB, u0 - 0.75 + i * 0.3 + 0.15, g + 0.78, v, 0.3, 0.2, 0.04, i % 2 ? 0xc8282a : 0xf2f0ea); K.obb(u0, v, 0.9, 0.2, g + 1, g - 1); }
+    for (const [u, v] of [[-2.4, -0.4], [0.6, -0.4], [2.6, -0.5], [-8.7, 10], [-8.7, 16], [-8.7, 22], [-8.7, 28]]) { const g = G(u, v); put(B, CONEB, u, g, v, 0.16, 0.6, 0.16, 0xf06a1a); put(B, BOXB, u, g, v, 0.36, 0.04, 0.36, 0x2a2a2a); put(B, CYLB, u, g + 0.3, v, 0.105, 0.09, 0.105, 0xf2f0ea); }
+    { const u = -1.0, v = -0.3, g = G(u, v); for (const s of [-1, 1]) put(B, BOXB, u, g, v + s * 0.2, 0.95, 1.0, 0.03, 0x2a2a2e, -s * 0.12); SIGNS.push([u, g + 0.62, v - 0.15, 0.88, 0.44, 'closed', 0, -1], [u, g + 0.62, v + 0.15, 0.88, 0.44, 'closed', 0, 1]); K.obb(u, v, 0.5, 0.25, g + 1, g - 1); } }
+  // ---- two trailers in the lot's arm behind (they stay at night)
+  for (const [cu, cv, L] of [[14.4, 31.6, 7.2], [22.9, 36.2, 6.6]]) { const g = Math.min(G(cu - L / 2, cv), G(cu + L / 2, cv)), y = g + 0.45; put(B, BOXB, cu, y, cv, L, 2.75, 2.45, 0xece8e0); put(B, BOXB, cu, y + 2.75, cv, L - 0.1, 0.12, 2.35, 0xc8c4bc); put(B, BOXB, cu, y - 0.12, cv, L + 0.1, 0.14, 2.5, 0x2a2a2c);
+    put(B, BOXB, cu, y + 0.25, cv - 1.24, L - 0.4, 0.12, 0.02, 0x3a5a8a); for (const s of [-1, 1]) { put(B, CYL, cu + s * 0.7, g + 0.36, cv - 1.0, 0.36, 0.28, 0.36, 0x1a1a1a, PI / 2, 0, 0); put(B, CYL, cu + s * 0.7, g + 0.36, cv + 1.0, 0.36, 0.28, 0.36, 0x1a1a1a, PI / 2, 0, 0); }
+    put(B, BOXB, cu - L / 2 + 1.2, y + 0.15, cv - 1.24, 0.8, 1.95, 0.03, 0xd8d4cc); put(B, BOXB, cu - L / 2 + 1.2, g, cv - 1.5, 0.8, 0.2, 0.5, STEEL); put(B, BOXB, cu - L / 2 + 1.2, g + 0.2, cv - 1.4, 0.8, 0.2, 0.3, STEEL);
+    for (const s of [0.1, 0.45]) put(B, BOXB, cu - L / 2 + L * (s + 0.25), y + 1.4, cv - 1.235, 1.0, 0.6, 0.02, GLASS); put(B, BOXB, cu + L * 0.2, y + 2.87, cv, 0.9, 0.35, 0.8, 0xb8b4ac); put(B, BOXB, cu - L / 2 - 0.9, g + 0.3, cv, 1.4, 0.08, 0.08, 0x3a3a3a); K.obb(cu, cv, L / 2 + 0.1, 1.3, y + 2.9, g - 1); }
+  // ---- the crew's gear (packed away at night): the dolly track, lights on stands, the monitor village, makeup, a costume rack, catering, cables, apple boxes
+  const stand = (u, v, h, k = 1) => { const g = G(u, v); for (let i = 0; i < 3; i++) { const a = i * TAU / 3; rod(GR, [u, g + 0.55 * k, v], [u + Math.sin(a) * 0.5 * k, g, v + Math.cos(a) * 0.5 * k], 0.016, BLK); } rod(GR, [u, g + 0.5, v], [u, g + h, v], 0.024, 0x2a2a2e); K.obb(u, v, 0.25, 0.25, g + h, g - 1); return g + h; };
+  for (const s of [-0.3, 0.3]) for (let v = 15.6; v < 24.4; v += 3) { const g = G(-5.6 + s, v + 1.5); put(GR, BOXB, -5.6 + s, g + 0.06, v + 1.5, 0.05, 0.05, 3.0, 0xb8bcc4); }
+  for (let v = 15.8; v < 24.4; v += 0.6) put(GR, BOXB, -5.6, G(-5.6, v), v, 0.86, 0.06, 0.1, 0x6a5038);
+  const softbox = (u, v, tu, tv, h = 2.6) => { const y = stand(u, v, h), a = face(u, v, tu, tv); put(GR, BOXB, u, y - 0.6, v, 1.3, 1.2, 0.32, BLK, 0, a); const [du, dv] = [Math.sin(a), Math.cos(a)]; put(DG, BOXB, u + du * 0.17, y - 0.56, v + dv * 0.17, 1.18, 1.1, 0.02, 0xfff6ea, 0, a, 0, 1.15); };
+  softbox(-2.95, 12.0, -1.2, 15.8); softbox(-3.2, 28.4, -1.2, 25.0);
+  const LT = [K.light(-2.2, G(-2.2, 13) + 2.0, 13.0, 0xfff4e4, 4.2, 12), K.light(-2.4, G(-2.4, 27.4) + 2.0, 27.4, 0xfff4e4, 4.2, 12), K.light(-6.4, G(-6.4, 27.6) + 3.4, 27.6, 0xe8f0ff, 5, 16)];/* (the film lights: they light the street at dusk, off at night) */
+  { const y = stand(-7.8, 29.9, 3.4, 1.2), a = face(-7.8, 29.9, -1, 20); put(GR, CYL, -7.8, y + 0.1, 29.9, 0.26, 0.55, 0.26, 0x3a3c40, PI / 2, a, 0); put(DG, CYL, -7.8 + Math.sin(a) * 0.28, y + 0.1, 29.9 + Math.cos(a) * 0.28, 0.22, 0.02, 0.22, 0xfff0d8, PI / 2, a, 0, 1.2); }/* a big HMI up high */
+  { const y = stand(1.05, 27.8, 1.2), a = face(1.05, 27.8, -1.2, 26); put(GR, CYL, 1.05, y + 0.42, 27.8, 0.55, 0.02, 0.55, 0xd8c070, PI / 2 - 0.15, a, 0); }/* a reflector, gold side out */
+  /* the monitor village: a black pop-up tent, two chairs, the cart of monitors facing them, apple boxes */
+  { const L = [[-8.5, 2.0], [-5.7, 2.0], [-8.5, 4.95], [-5.7, 4.95]], top = Math.max(...L.map(([u, v]) => G(u, v))) + 2.35; for (const [u, v] of L) put(GR, CYLB, u, G(u, v), v, 0.025, top - G(u, v), 0.025, BLK);
+    put(GR, BOXB, -7.1, top, 3.47, 3.0, 0.05, 3.1, 0x26262a); for (const s of [-1, 1]) { put(GR, BOXB, -7.1, top - 0.25, 3.47 + s * 1.53, 3.0, 0.25, 0.02, 0x26262a); put(GR, BOXB, -7.1 + s * 1.48, top - 0.25, 3.47, 0.02, 0.25, 3.1, 0x26262a); }
+    for (const [u, v] of [[-6.4, 4.4], [-7.5, 4.1]]) { const g = G(u, v), a = face(u, v, -1.2, 20); const O = K.OBJ(u, g, v, a); for (const [x, z] of [[-0.24, -0.2], [0.24, -0.2], [-0.24, 0.2], [0.24, 0.2]]) O.add(GR, CYLB, x, 0, z, 0.02, 0.68, 0.02, 0x8a6a48);
+      O.add(GR, BOXB, 0, 0.62, 0, 0.5, 0.03, 0.42, BLK); O.add(GR, BOXB, 0, 0.9, -0.21, 0.52, 0.32, 0.03, BLK); O.add(GR, BOXB, 0, 0.68, -0.23, 0.04, 0.6, 0.04, 0x8a6a48); for (const s of [-1, 1]) O.add(GR, BOXB, s * 0.26, 0.82, 0, 0.04, 0.04, 0.44, 0x8a6a48); }
+    { const u = -6.6, v = 6.1, g = G(u, v), a = face(u, v, -6.9, 4.2), O = K.OBJ(u, g, v, a); O.add(GR, BOXB, 0, 0.12, 0, 1.1, 0.75, 0.55, 0x2a2a2e); for (const s of [-1, 1]) O.add(GR, CYL, s * 0.45, 0.1, 0, 0.1, 0.08, 0.1, 0x111111, 0, 0, PI / 2);
+      for (const s of [-0.27, 0.27]) { O.add(GR, BOXB, s, 0.88, 0, 0.5, 0.36, 0.06, 0x18181a); O.add(DG, BOXB, s, 0.91, 0.035, 0.44, 0.29, 0.01, 0x6a8aa8, 0, 0, 0, 1.0); } O.add(GR, BOXB, 0, 1.25, -0.05, 1.15, 0.03, 0.4, 0x18181a); K.obb(u, v, 0.6, 0.35, g + 1.25, g - 1, a); } }
+  /* makeup: a table and a mirror ringed with bulbs, a tall chair; the costume rack (coats, ponchos, waistcoats, hats on top) */
+  { const u = -8.0, v = 31.6, g = G(u, v), a = PI / 2, O = K.OBJ(u, g, v, a); O.add(GR, BOXB, 0, 0, 0, 1.2, 0.76, 0.5, 0xe8e4dc); O.add(GR, BOXB, 0, 0.76, -0.2, 0.7, 0.85, 0.04, 0x2a2a2e); O.add(GR, BOXB, 0, 0.82, -0.17, 0.58, 0.72, 0.01, 0xb8c4c8);
+    for (let i = 0; i < 12; i++) { const t = i / 11, x = i < 4 ? -0.33 : i < 8 ? 0.33 : -0.24 + (i - 8) * 0.16, y = i < 8 ? 0.85 + (i % 4) * 0.22 : 1.6; O.add(DG, SPH, x, y, -0.15, 0.03, 0.03, 0.03, 0xfff2d0, 0, 0, 0, 1.3); }
+    for (let i = 0; i < 6; i++) O.add(GR, CYLB, -0.45 + i * 0.12, 0.76, 0.1, 0.025, 0.09 + (i % 3) * 0.04, 0.025, [0xd84a6a, 0x2a2a2e, 0xe8c8a8, 0x8a5a9a][i % 4]); K.obb(u, v, 0.3, 0.62, g + 0.8, g - 1);
+    const cu = -6.9, cv = 31.3, cg = G(cu, cv); put(GR, CYLB, cu, cg, cv, 0.25, 0.04, 0.25, BLK); put(GR, CYLB, cu, cg, cv, 0.035, 0.7, 0.035, STEEL); put(GR, BOXB, cu, cg + 0.7, cv, 0.45, 0.08, 0.45, BLK); put(GR, BOXB, cu + 0.2, cg + 0.78, cv, 0.06, 0.55, 0.42, BLK); }
+  { const u = -8.15, v0 = 26.4, v1 = 28.4, g = G(u, (v0 + v1) / 2); for (const v of [v0, v1]) { put(GR, CYLB, u, g, v, 0.02, 1.75, 0.02, STEEL); put(GR, BOXB, u, g, v, 0.5, 0.03, 0.05, STEEL); } put(GR, CYL, u, g + 1.72, (v0 + v1) / 2, 0.018, v1 - v0, 0.018, STEEL, PI / 2, 0, 0);
+    const CL = [0x6a4a30, 0x2a2a2e, 0xa83a2a, 0xc8b088, 0x4a5a6a, 0x8a7a5a, 0x3a5a3a, 0xd8c8a8, 0x5a2a2a, 0x7a6a5a]; for (let i = 0; i < 10; i++) { const v = v0 + 0.12 + i * 0.19, L = 0.75 + (i % 3) * 0.2; put(GR, BOXB, u, g + 1.68 - L, v, 0.44, L, 0.1, CL[i], 0, 0, (i % 2 - 0.5) * 0.06); }
+    for (let i = 0; i < 3; i++) { const v = v0 + 0.4 + i * 0.6; put(GR, CYLB, u, g + 1.76, v, 0.26, 0.03, 0.26, [0x3a2a1a, 0xd2bc94, 0x141214][i]); put(GR, CYLB, u, g + 1.78, v, 0.12, 0.13, 0.13, [0x3a2a1a, 0xd2bc94, 0x141214][i]); } K.obb(u, (v0 + v1) / 2, 0.3, 1.05, g + 1.8, g - 1); }
+  /* catering by the barrier: a table in a white cloth, coffee urns, cups, a box of doughnuts, a cooler */
+  { const u = 6.3, v = 1.45, g = G(u, v); put(GR, BOXB, u, g, v, 2.1, 0.78, 0.82, 0xf2f0ea); K.obb(u, v, 1.05, 0.42, g + 0.8, g - 1); for (const s of [-0.7, -0.3]) { put(GR, CYLB, u + s, g + 0.78, v, 0.13, 0.42, 0.13, 0xc8ccd0); put(GR, BOXB, u + s, g + 0.88, v - 0.14, 0.05, 0.05, 0.08, BLK); }
+    for (let i = 0; i < 4; i++) put(GR, CYLB, u + 0.1 + i * 0.09, g + 0.78, v + 0.12, 0.035, 0.1, 0.035, 0xf4f2ee); put(GR, BOXB, u + 0.6, g + 0.78, v, 0.5, 0.08, 0.36, 0xe87aa0); for (let i = 0; i < 4; i++) put(GR, CYL, u + 0.45 + (i % 2) * 0.28, g + 0.88, v - 0.08 + (i >> 1) * 0.16, 0.06, 0.035, 0.06, 0xc8925a);
+    put(GR, BOXB, u + 1.4, g, v + 0.2, 0.6, 0.42, 0.4, 0x2a6ab0); put(GR, BOXB, u + 1.4, g + 0.42, v + 0.2, 0.62, 0.06, 0.42, 0xf2f0ea); }
+  /* apple boxes, stacked and lying about */
+  for (const [u, v, n, r] of [[-6.9, 15.2, 2, 0.2], [-4.4, 9.0, 1, 0.6], [-7.2, 6.8, 3, 0], [6.2, 2.8, 1, 1.1], [-3.0, 31.6, 2, 0.4], [1.2, 9.6, 1, 0.3]]) { const g = G(u, v); for (let i = 0; i < n; i++) { put(GR, BOXB, u, g + i * 0.2, v, 0.5, 0.2, 0.3, 0xc8a06a, 0, r + i * 0.3); put(GR, BOXB, u, g + i * 0.2 + 0.06, v, 0.52, 0.06, 0.12, 0x3a2a1a, 0, r + i * 0.3); } }
+  /* the cables taped down: from the cart to the camera, the soft boxes and the HMI */
+  { const cable = (P, col) => { for (let i = 0; i + 1 < P.length; i++) { const [a, b] = [P[i], P[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.6); let pu = a[0], pv = a[1];
+        for (let k = 1; k <= n; k++) { const t = k / n, wq = Math.sin((i * 7 + k) * 1.3) * 0.08 * (k < n ? 1 : 0), u = a[0] + (b[0] - a[0]) * t + wq, v = a[1] + (b[1] - a[1]) * t + wq * 0.5; rod(GR, [pu, G(pu, pv) + 0.06, pv], [u, G(u, v) + 0.06, v], 0.018, col); if (k % 5 === 2) put(GR, BOXB, u, G(u, v) + 0.055, v, 0.3, 0.012, 0.12, 0x9a9890, 0, Math.atan2(b[0] - a[0], b[1] - a[1])); pu = u; pv = v; } } };
+    cable([[-6.6, 5.8], [-6.2, 9.0], [-6.1, 15.4]], 0x1a1a1c); cable([[-6.2, 9.0], [-4.2, 11.0], [-2.95, 12.0]], 0x2a2a2a); cable([[-6.9, 6.0], [-7.4, 14], [-7.4, 24], [-7.8, 29.9]], 0x1a1a1c); cable([[-7.4, 24], [-5.0, 27.5], [-3.2, 28.4]], 0x2a2620); }
+  // ---- the signs: one painted texture for them all (Rye, a western face from Google Fonts)
+  const SR = { saloon: [0, 0, 1024, 170], store: [0, 176, 1024, 150], sheriff: [0, 332, 640, 140], bank: [648, 332, 376, 140], closed: [0, 480, 512, 256], wanted: [600, 480, 256, 365] };
+  const scv = mkCanvas(1024, 1024), stex = canvasTex(scv); stex.wrapS = stex.wrapT = THREE.ClampToEdgeWrapping;
+  const paint = () => { const g = scv.getContext('2d'), RY = '"Rye", "Rockwell", Georgia, serif'; g.clearRect(0, 0, 1024, 1024);
+    const board = (r, bg, edge, txt, fg, sz, sh) => { const [x, y, w, h] = r; g.fillStyle = bg; g.fillRect(x, y, w, h); g.globalAlpha = 0.12; for (let i = 0; i < h; i += 6) { g.fillStyle = i % 12 ? '#000' : '#fff'; g.fillRect(x, y + i, w, 2); } g.globalAlpha = 1; g.strokeStyle = edge; g.lineWidth = 10; g.strokeRect(x + 9, y + 9, w - 18, h - 18);
+      g.font = sz + 'px ' + RY; g.textAlign = 'center'; g.textBaseline = 'middle'; const tw = g.measureText(txt).width, k = Math.min(1, (w - 60) / tw); g.save(); g.translate(x + w / 2, y + h / 2 + 4); g.scale(k, 1); if (sh) { g.fillStyle = sh; g.fillText(txt, 4, 4); } g.fillStyle = fg; g.fillText(txt, 0, 0); g.restore(); };
+    board(SR.saloon, '#2a1a12', '#d8b060', 'SALOON', '#f2d48a', 128, '#7a2a18'); board(SR.store, '#efe4c8', '#3a5a3a', 'GENERAL STORE', '#2a4a2a', 104, null); board(SR.sheriff, '#1e1a16', '#c8a050', 'SHERIFF', '#e8c870', 100, null); board(SR.bank, '#e8e0cc', '#2a3440', 'BANK', '#26323e', 100, null);
+    { const [x, y, w, h] = SR.closed; g.fillStyle = '#f2f0ea'; g.fillRect(x, y, w, h); g.fillStyle = '#c8282a'; g.fillRect(x, y, w, 40); g.fillRect(x, y + h - 40, w, 40); g.fillStyle = '#1e1e22'; g.font = '700 74px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CLOSED SET', x + w / 2, y + h / 2); }
+    { const [x, y, w, h] = SR.wanted; g.fillStyle = '#e8d8b0'; g.fillRect(x, y, w, h); g.fillStyle = '#3a2a1a'; g.textAlign = 'center'; g.font = '58px ' + RY; g.fillText('WANTED', x + w / 2, y + 58); g.fillStyle = '#5a4a3a'; g.fillRect(x + 48, y + 92, w - 96, 160); g.fillStyle = '#e8d8b0'; g.beginPath(); g.arc(x + w / 2, y + 160, 42, 0, TAU); g.fill(); g.fillRect(x + w / 2 - 70, y + 205, 140, 47);
+      g.fillStyle = '#3a2a1a'; g.font = '30px ' + RY; g.fillText('$500 REWARD', x + w / 2, y + 300); g.font = '22px ' + RY; g.fillText('DEAD OR ALIVE', x + w / 2, y + 338); } stex.needsUpdate = true; };
+  paint(); gFont('Rye').then(paint);
+  { const pos = [], uv = [], nor = [], idx = []; let n = 0; for (const [u, y, v, w, h, k, nu = -1, nv = 0] of SIGNS) { const [x0, y0, ww, hh] = SR[k], [cx, cz] = W(u, v), wx = nu * F.fz + nv * F.fx, wz = -nu * F.fx + nv * F.fz, rx = wz, rz = -wx;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(cx + rx * a * w / 2, y + b * h / 2, cz + rz * a * w / 2); nor.push(wx, 0, wz); uv.push((a < 0 ? x0 : x0 + ww) / 1024, 1 - (b < 0 ? y0 + hh : y0) / 1024); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: stex, polygonOffset: true, polygonOffsetFactor: -1 }))); }
+  K.flush(); const gear = GR.build(matProps), glow = DG.build(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+  // ---- the moving pieces (each one small mesh): the dolly with its camera, the boom, the slate, the bullhorn, the tumbleweed, the guard's flashlight beam
+  const mesh = (parts, m = PM) => { const me = new THREE.Mesh(bake(parts), m); me.matrixAutoUpdate = true; scene.add(me); return me; };
+  const dolly = mesh([[BOXB, M4(0, 0.1, 0, 0, 0, 0, 1.0, 0.12, 0.72), 0x3a3c40], ...[[-0.38, -0.3], [0.38, -0.3], [-0.38, 0.3], [0.38, 0.3]].map(([x, z]) => [CYL, M4(x, 0.08, z, 0, 0, PI / 2, 0.07, 0.06, 0.07), 0x111111]),
+    [CYLB, M4(0, 0.22, 0, 0, 0, 0, 0.07, 0.78, 0.07), 0x9a9ca0], [BOXB, M4(0, 1.0, 0, 0, 0, 0, 0.2, 0.13, 0.22), 0x222226], [BOXB, M4(0, 1.13, 0.02, 0, 0, 0, 0.22, 0.27, 0.44), 0x2a2a2e], [CYL, M4(0, 1.26, 0.38, PI / 2, 0, 0, 0.075, 0.3, 0.075), 0x161618],
+    [BOXB, M4(0, 1.14, 0.56, 0, 0, 0, 0.26, 0.22, 0.05), 0x111111], [BOXB, M4(-0.16, 1.3, -0.12, 0, 0, 0, 0.07, 0.07, 0.16), 0x222226], [BOXB, M4(0.16, 1.22, 0.1, 0, 0, 0, 0.16, 0.1, 0.12), 0x4a4a52],
+    [CYL, M4(-0.42, 0.7, 0, 0, 0, 0, 0.02, 0.9, 0.02), 0x9a9ca0], [CYL, M4(-0.42, 1.12, 0, PI / 2, 0, 0, 0.02, 0.5, 0.02), 0x9a9ca0]]);
+  const boom = mesh([[CYL, M4(0, 0, 1.8, PI / 2, 0, 0, 0.018, 3.6, 0.018), 0xa8aab0], [CYL, M4(0, -0.1, 3.56, PI / 2, 0, 0, 0.065, 0.42, 0.065), 0x8a8478], [CYL, M4(0, -0.05, 3.5, 0, 0, 0, 0.006, 0.1, 0.006), 0x1a1a1a]]);
+  const slate = mesh([[BOXB, M4(0, -0.1, 0, 0, 0, 0, 0.3, 0.22, 0.02), 0x1a1a1c], [BOXB, M4(0, -0.02, 0.011, 0, 0, 0, 0.26, 0.012, 0.003), 0xe8e8e4], [BOXB, M4(0, -0.08, 0.011, 0, 0, 0, 0.26, 0.012, 0.003), 0xe8e8e4],
+    ...[0, 1, 2, 3, 4].map(i => [BOXB, M4(-0.12 + i * 0.06, 0.12, 0, 0, 0, 0, 0.06, 0.045, 0.025), i % 2 ? 0x1a1a1c : 0xf2f0ea])]);
+  const horn = mesh([[CONEB, M4(0, 0, 0.12, -PI / 2, 0, 0, 0.11, 0.3, 0.11), 0xf2f0ea], [CYL, M4(0, 0, -0.05, PI / 2, 0, 0, 0.035, 0.1, 0.035), 0xc8282a], [BOXB, M4(0, -0.1, -0.02, 0, 0, 0, 0.03, 0.1, 0.04), 0x2a2a2e]]);
+  const weed = mesh((() => { const L = [], r = 0.33, q = new THREE.Quaternion(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); let s2 = 91; const R2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < (low ? 22 : 40); i++) { const a = new THREE.Vector3(R2() - 0.5, R2() - 0.5, R2() - 0.5).normalize().multiplyScalar(r * (0.75 + R2() * 0.25)), b = new THREE.Vector3(R2() - 0.5, R2() - 0.5, R2() - 0.5).normalize().multiplyScalar(r * (0.75 + R2() * 0.25)), L2 = a.distanceTo(b);
+      q.setFromUnitVectors(up, v.subVectors(b, a).normalize()); L.push([CYL6, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(0.012, L2, 0.012)), i % 3 ? 0xa88a5a : 0x7a6040]); } return L; })());
+  const beamG = new THREE.ConeGeometry(1, 1, 12, 1, true).translate(0, -0.5, 0).rotateX(-PI / 2), beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color: 0xffe8b8, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  beam.scale.set(1.1, 1.1, 7); scene.add(beam); beam.visible = false; const torch = K.light(0, G(0, 16) + 0.3, 16, 0xffe8c0, 0, 5);/* (the flashlight's pool on the ground: one lamp that walks with the guard) */
+  // ---- the people: the cast (in costume, cowboy hats), the extras, the crew, the horse and its rider, the night guard
+  const R = {}; let sdn = 0;
+  const mk = (key, kit, u, v, o = {}) => { const b = new Body(seeded(0x7e57 + (++sdn) * 977), { kit, ult: 0, set: 'ev', s: o.s ?? 1, scarf: false, prop: o.prop ?? null, inst: o.inst }); if (o.hat) { b.hatK = 'cowboy'; b.hatC = o.hat[0]; b.hatB = o.hat[1]; } b.act = o.act || 'film';
+    return R[key] = { key, b, u, v, a: o.a ?? 0, gu: u, gv: v, ga: o.a ?? 0, home: [u, v, o.a ?? 0, o.clip || 'idle'], clip: o.clip || 'idle', wc: 'walk', sp: 1.25, seat: o.seat || 0, bw: !!o.bw, dress: o.dress, clips: o.clips || ['walk', 'idle', 'talk', 'talk2', 'nod', 'laugh', 'wave', 'shrug'], night: !!o.night, act0: b.act }; };
+  const tee = (top, leg, shoe, lay, belt) => fl => { fl.top = 'tee'; fl.bot = 'slim'; fl.pat = 0; const p = fl.pal; p[1] = p[2] = p[3] = p[4] = top; p[5] = lay ?? top; p[6] = belt ?? 0x3a2414; p[7] = leg; p[8] = shoe; p[9] = 0x1a1210; };
+  const crewT = (top, leg) => fl => { const p = fl.pal; p[1] = p[2] = p[3] = top; if (p[4] !== p[0]) p[4] = top; p[7] = leg; fl.pat &= ~15; };
+  const VC = ['idle', 'hips', 'walk', 'up', 'talk', 'laugh', 'armsX', 'nod', 'hair'];
+  mk('villain', 'man', -1.2, 14.2, { a: 0, hat: [0x141214, 0x7a6a4a], dress: tee(0x1c1a1e, 0x24201e, 0x2a1a10, 0x8a1a1a, 0x4a3a28), clips: VC, act: 'actor', clip: 'idle' });
+  mk('hero', 'man', -1.2, 26.0, { a: PI, hat: [0xd2bc94, 0x4a3020], dress: tee(0xc49a68, 0x3a4a6a, 0x4a2a14, 0xe0d0a8, 0x5a3418), clips: VC.concat(['point']), act: 'actor' });
+  mk('ex1', 'man', 2.55, 30.4, { a: PI, hat: [0x5a4028, 0x2a1a10], dress: tee(0x8a5a3a, 0x3a3028, 0x2a1a10, 0xd8c8a0), bw: 1, act: 'extra' });
+  mk('ex3', 'dress', 3.0, 18.9, { a: -PI / 2, hat: [0xe0d4c0, 0x8a2a3a], dress: fl => { tee(0x7a2a3a, 0x2a2020, 0x2a1a10, 0xf0e8d8, 0x7a2a3a)(fl); fl.bot = 'skirt'; }, bw: 1, act: 'extra', clips: ['idle', 'walk', 'laugh', 'talk', 'hips'] });
+  if (!low) { mk('ex2', 'man', 1.15, 18.4, { a: -PI / 2, hat: [0x6a6a62, 0x2a2a2a], dress: tee(0x6a7a5a, 0x4a3e30, 0x2a1a10), clip: 'armsX', act: 'extra', clips: ['idle', 'armsX', 'look', 'walk', 'laugh', 'talk'] });
+    mk('ex4', 'man', 3.2, 25.3, { a: -PI / 2, hat: [0x8a7050, 0x3a2a1a], dress: tee(0xa8988a, 0x3a3028, 0x2a1a10, 0x5a2a2a), clip: 'sit', seat: 0.47, bw: 1, act: 'extra', clips: ['sit', 'sitTalk', 'sitLaugh', 'sitLook', 'walk'] }); }
+  mk('rider', 'man', 0.7, 32.6, { a: PI, inst: 'reins', hat: [0x3a2a1a, 0x1a120c], dress: tee(0x5a6a7a, 0x2a2a30, 0x2a1a10, 0xc8b898), clip: 'reins', act: 'actor', clips: ['reins', 'walk', 'idle'] });
+  const CK = ['walk', 'idle', 'talk', 'talk2', 'nod', 'laugh', 'wave', 'shrug', 'armsX'];
+  mk('dir', 'man', -6.4, 4.4, { a: face(-6.4, 4.4, -1.2, 20), clip: 'sit', seat: 0.66, act: 'director', dress: crewT(0x3a4a5a, 0x2a2c34), clips: ['sit', 'sitTalk', 'sitLaugh', 'sitWave', 'sitSip', 'sitPoint', 'sitNod', 'walk'] });
+  if (!low) mk('scr', 'woman', -7.5, 4.1, { a: face(-7.5, 4.1, -1.2, 20), clip: 'sitSketch', seat: 0.66, dress: crewT(0x1e1e22, 0x3a3e48), clips: ['sit', 'sitSketch', 'sitTalk', 'sitLaugh', 'sitLook', 'walk'] });
+  mk('op', 'man', -6.35, 17.5, { a: PI / 2, clip: 'idle', dress: crewT(0x1e1e22, 0x2a2c34), clips: CK.concat(['film']) });
+  mk('fp', 'woman', -5.45, 18.45, { a: face(-5.45, 18.45, -1.2, 20), dress: crewT(0x2a2a2e, 0x4a4a40), clips: CK });
+  mk('grip', 'worker', -5.6, 16.15, { a: 0, clip: 'idleBox', dress: crewT(0x1e1e22, 0x6a5a40), clips: CK.concat(['idleBox', 'walkBox']) });
+  mk('clap', 'casual', -4.6, 10.2, { a: face(-4.6, 10.2, -1.2, 20), dress: crewT(0x1e1e22, 0x2a3a5a), clips: CK.concat(['clap']) });
+  mk('boom', 'hoodie', -7.0, 8.0, { a: PI / 2, dress: crewT(0x2a2a2e, 0x2a2c34), clips: CK.concat(['up']) });
+  mk('mu', 'woman', -7.0, 30.7, { a: -PI / 2, dress: crewT(0x1e1e22, 0x1e1e22), clips: CK.concat(['hair']) });
+  mk('pa', 'casual', 5.6, 2.4, { a: PI, prop: 'cup', clip: 'idleCup', dress: crewT(0x3a5a3a, 0x2a2c34), clips: CK.concat(['idleCup', 'walkCup']) }); R.pa.wc = 'walkCup';
+  if (!low) mk('cat', 'man', 6.3, 0.55, { a: 0, clip: 'vendor', dress: crewT(0xf2f0ea, 0x1e1e22), clips: CK.concat(['vendor']) });
+  if (!low) mk('gaf', 'worker', -7.6, 22.6, { a: PI / 2, clip: 'armsX', dress: crewT(0x1e1e22, 0x4a4a40), clips: CK.concat(['look']) });
+  mk('thr', 'hoodie', -3.4, 32.2, { a: PI, dress: crewT(0x5a3a2a, 0x2a2c34), clips: CK.concat(['throw', 'run', 'walkBox', 'idleBox']) });
+  mk('guard', 'man', -7.4, 7, { a: 0, night: true, act: 'guard', dress: crewT(0x1e2a44, 0x1a1e2a), clips: ['walk', 'idle', 'look', 'talk', 'nod', 'wave'] });
+  const horse = new Body(seeded(0x4053), { kit: 'horse', scarf: false, prop: null, s: 1.0, look: { a: [0, 0x1e140c, 0x6a3a1c], b: [0x8a5a34, 0x2a1c14, 0x2a2018] } });
+  const HS = { u: -0.1, v: 32.6, a: PI, spd: 0, gv: 32.6, clopT: 0 };
+  const TW = { u: -3.0, v: 32.7, s: 'rest', t: 0, rot: 0, u0: 0, v0: 0, u1: 0, v1: 0 };
+  return { R, horse, HS, TW, gear, glow, torch, LT, LT0: LT.map(L => L.i), dolly, boom, slate, horn, weed, beam, bwTop, face, F, W, G, day: -1, gpath: [[-7.4, 7], [-7.4, 31.5], [2.0, 33.0], [7.2, 30.4], [7.2, 9.0], [2.2, 7.6], [-2.0, 2.6]], gi: 0, gT: 0,
+    hide() { for (const k in R) R[k].b.hide(); horse.hide(); for (const d of wstEl) d.style.opacity = 0; WCALL.length = 0; } }; },
+  (st, dt, t, d) => wstUpdate(st, dt, t, d));
+/* the take on a loop, and everyone in it */
+const _wv = new THREE.Vector3(), _ww = new THREE.Vector3();
+function wstUpdate(st, dt, t, d) { const { R, HS, TW, F, W, G, face } = st, h = CLK.h, day = h >= 8 && h < 19, cx = camera.position.x, cz = camera.position.z;
+  if (st.day !== +day) { st.day = +day; for (const m of st.gear) m.visible = day; for (const m of st.glow) m.visible = day; if (!day) { WST.ph = 'reset'; WST.t = 0; } }
+  for (const m of st.gear) m.visible = day; for (const m of st.glow) m.visible = day; st.LT.forEach((L, i) => { L.i = day ? st.LT0[i] : 0; });
+  const uvOf = (x, z) => { const dx = x - F.x, dz = z - F.z; return [dx * F.fz - dz * F.fx, dx * F.fx + dz * F.fz]; };
+  const [mu, mv] = uvOf(dog.pos.x, dog.pos.z), inShot = mu > -3.6 && mu < 3.7 && mv > 9.5 && mv < 31.6, near = Math.hypot(mu, mv - 16) < 60;
+  const go = (k, u, v, a, clip) => { const P = R[k]; if (!P) return; P.gu = u; P.gv = v; if (a !== undefined) P.ga = a; if (clip) P.clip = clip; }, home = k => { const P = R[k]; if (P) go(k, ...P.home); }, at = k => !R[k] || Math.hypot(R[k].u - R[k].gu, R[k].v - R[k].gv) < 0.15;
+  const call = (k, txt, life) => { if (!R[k] || !near) return; wstCall(R[k], txt, life); }, SFX = (ty, u, v, ex) => { if (!near) return; const [x, z] = W(u, v); sfx(ty, x, z, ex); };
+  const quiet = on => { for (const k in R) { const P = R[k]; P.b.noLife = on && k !== 'cat' && k !== 'pa' && k !== 'scr'; P.b.act = on && P.act0 !== 'guard' ? 'rolling' : P.act0; } };
+  // ---- the phases
+  if (day) { WST.t += dt; const T = WST.t, ph = WST.ph, dir = R.dir;
+    if ((ph === 'roll' || ph === 'action') && inShot) { WST.ph = 'dog'; WST.t = 0; call('dir', "Cut! There's a dog on set!", 2.6); SFX('bullhorn', -6.4, 4.4, { n: 4 }); quiet(false);
+      for (const k in R) { const b = R[k].b; b.rk = k === 'dir' ? 'wave' : 'laugh'; b.rT = k === 'dir' ? 3.4 : 2.2 + Math.random(); } }
+    else if (ph === 'dog') { if (T > 2.6 && !WST.said) { WST.said = 1; call('dir', 'Off you go, little one.', 2.6); if (R.dir) { R.dir.b.rk = 'wave'; R.dir.b.rT = 2.2; } } if (T > 5) { WST.ph = 'reset'; WST.t = 0; WST.said = 0; } }
+    else if (ph === 'reset') { if (T < dt * 1.5) { WST.dv0 = WST.dv; for (const k of ['ex1', 'thr', 'mu', 'pa', 'gaf', 'clap', 'boom', 'grip', 'op', 'fp']) home(k); go('grip', -5.6, 16.15, 0, 'idleBox'); HS.gv = 32.6; R.villain && go('villain', -1.2, 14.2, 0.35, 'idle'); go('hero', -1.2, 26.0, PI - 0.4, 'idle'); }
+      if (T > 2 && T < 2.2) go('mu', -1.75, 14.75, face(-1.75, 14.75, -1.2, 14.2), 'hair');
+      if (T > 9 && T < 9.2) home('mu');
+      if (T > 1.5 && T < 1.7) go('pa', -5.8, 5.3, face(-5.8, 5.3, -6.4, 4.4), 'idleCup');
+      if (T > 12 && T < 12.2) { home('pa'); if (dir) { dir.clip = 'sitSip'; } }
+      if (T > 20 && T < 20.2 && dir) dir.clip = 'sit';
+      if (R.gaf) { if (T > 3 && T < 3.2) go('gaf', -3.6, 12.6, face(-3.6, 12.6, -2.95, 12), 'look'); if (T > 10 && T < 10.2) go('gaf', -3.7, 27.6, face(-3.7, 27.6, -3.2, 28.4), 'look'); if (T > 17 && T < 17.2) home('gaf'); }
+      if (TW.s === 'rest' && Math.hypot(TW.u - R.thr.home[0], TW.v - R.thr.home[1]) > 0.8 && T > 1) { if (R.thr.gu === R.thr.home[0]) { go('thr', TW.u - 0.5, TW.v + 0.2, PI / 2); R.thr.wc = 'run'; R.thr.sp = 3.0; } if (at('thr')) { TW.s = 'held'; home('thr'); R.thr.wc = 'walkBox'; R.thr.sp = 1.2; } }
+      if (TW.s === 'held' && at('thr')) { TW.s = 'rest'; TW.u = R.thr.u + 0.35; TW.v = R.thr.v + 0.4; R.thr.wc = 'walk'; }
+      WST.dv = Math.max(17.5, WST.dv - dt * 0.6);
+      if ((WST.chat -= dt) < 0) { WST.chat = 2.5 + Math.random() * 4; SFX('crewchat', -4, 18); }
+      if (T > 24 && TW.s === 'rest' && Math.hypot(TW.u - R.thr.home[0], TW.v - R.thr.home[1]) < 1.3 && Math.abs(HS.v - 32.6) < 0.3 && at('ex1')) { if (inShot) { if ((WST.wait -= dt) < 0) { WST.wait = 11; call('dir', "We're waiting on the dog.", 2.6); } } else { WST.ph = 'places'; WST.t = 0; go('boom', -3.6, 20.0, PI / 2); go('clap', -4.15, WST.dv + 0.1, -PI / 2); for (const k of ['mu', 'pa', 'gaf']) home(k); } } }
+    else if (ph === 'places') { if (T < dt * 1.5) go('grip', -5.6, WST.dv - 1.35, 0, 'idleBox'); if ((T > 4 && ['boom', 'clap', 'mu', 'pa'].every(at)) || T > 14) { WST.ph = 'quiet'; WST.t = 0; call('dir', 'Quiet on set!', 2.2); SFX('bullhorn', -6.4, 4.4, { n: 4 }); quiet(true); go('villain', -1.2, 14.2, 0, 'hips'); go('hero', -1.2, 26.0, PI, 'hips'); } }
+    else if (ph === 'quiet') { if (T > 2.6) { WST.ph = 'roll'; WST.t = 0; call('op', 'Rolling.', 1.6); } }
+    else if (ph === 'roll') { if (T > 1 && T < 1.1) call('boom', 'Speed.', 1.4); if (T > 1.6 && T < 1.7) { call('clap', 'Scene ' + WST.sc + ', take ' + WST.take + '.', 1.8); R.clap.clip = 'clap'; R.clap.b.play('clap', 0, 1, true); }
+      if (T > 2.45 && !WST.said) { WST.said = 1; SFX('clapper', -4.15, WST.dv); } if (T > 2.9 && T < 3.0) { go('clap', ...R.clap.home); R.clap.clip = 'idle'; } if (T > 4.2) { WST.ph = 'action'; WST.t = 0; WST.said = 0; call('dir', 'Action!', 1.8); SFX('bullhorn', -6.4, 4.4, { n: 2 }); go('ex1', 2.55, 10.4, PI); R.ex1 && (R.ex1.sp = 1.05); } }
+    else if (ph === 'action') { WST.dv = Math.min(21.5, WST.dv + dt * 0.34); go('grip', -5.6, WST.dv - 1.35, 0, 'idleBox'); R.grip.wc = 'walkBox';
+      if (T > 2.0 && T < 2.1) { R.thr.clip = 'throw'; R.thr.b.play('throw', 0, 1, true); }
+      if (T > 2.6 && TW.s === 'rest') { TW.s = 'roll'; TW.t = 0; TW.u0 = -2.6; TW.v0 = 31.6; TW.u1 = 0.9 + Math.random() * 0.6; TW.v1 = 11.5 + Math.random() * 2; }
+      if (T > 3.4) R.thr.clip = 'idle';
+      if (T > 3.5 && HS.gv > 5) HS.gv = 5.2;
+      if (T > 10.4 && T < 10.5) go('hero', -1.2, 26.0, PI, 'point'); if (T > 11.2 && T < 11.3) go('villain', -1.2, 14.2, 0, 'up');
+      if (T > 14.5) { WST.ph = 'cut'; WST.t = 0; call('dir', 'Cut!', 1.6); SFX('bullhorn', -6.4, 4.4, { n: 1 }); quiet(false); WST.take++; } }
+    else if (ph === 'cut') { if (T > 1.7 && !WST.said) { WST.said = 1; call('dir', ['Lovely. Once more.', 'Back to one.', 'Again, with feeling.', 'Good. Reset.', 'One more for safety.'][WST.take % 5], 2.2); for (const k of ['villain', 'hero']) if (R[k]) { R[k].clip = 'idle'; R[k].b.rk = 'laugh'; R[k].b.rT = 1.6; } }
+      if (T > 3.2) { WST.ph = 'reset'; WST.t = 0; WST.said = 0; if (WST.take > 14) { WST.take = 1; WST.sc++; } } }
+    if (WST.ph !== 'action' && WST.ph !== 'roll' && WST.ph !== 'quiet') { R.grip.wc = 'walkBox'; }
+    if (R.op) { go('op', -6.35, WST.dv, PI / 2, 'idle'); go('fp', -5.45, WST.dv + 0.95, st.face(-5.45, WST.dv + 0.95, -1.2, 20)); }
+    if (WST.ph === 'reset' && WST.t > 0.5) go('grip', -5.6, WST.dv + 1.35, PI, 'idleBox'); }
+  // ---- everyone: walk to where they're wanted, then their clip; shown on the shared flat set
+  const ready = EVB.real();
+  for (const k in R) { const P = R[k], b = P.b; if (P.night === day || !ready) { b.hide(); continue; }
+    if (!P.dressed && b.ready) { const fl = flatLook(b, { noB: true, clips: P.clips }); if (fl) { if (P.dress) P.dress(fl); P.dressed = 1; } }
+    if (k === 'rider') continue;
+    if (k === 'guard') { const g = st.gpath[st.gi]; if (Math.hypot(P.u - g[0], P.v - g[1]) < 0.2) { if ((st.gT += dt) > 2.5) { st.gT = 0; st.gi = (st.gi + 1) % st.gpath.length; } P.clip = 'look'; } else { P.gu = g[0]; P.gv = g[1]; P.sp = 0.95; } }
+    const du = P.gu - P.u, dvv = P.gv - P.v, dd = Math.hypot(du, dvv); let clip = P.clip, rate = 1;
+    if (dd > 0.12) { const ta = Math.atan2(du, dvv); P.a += aDiff(P.a, ta) * Math.min(1, dt * 7); const s = Math.min(dd, P.sp * dt * Math.max(0.25, Math.cos(aDiff(P.a, ta)))); P.u += du / dd * s; P.v += dvv / dd * s; clip = P.wc; const Kk = PEOPLE.kits[b.kit]; rate = P.sp / ((Kk && Kk.stride) || 1.3) * (P.wc === 'run' ? 0.55 : 1); }
+    else { P.u = P.gu; P.v = P.gv; P.a += aDiff(P.a, P.ga) * Math.min(1, dt * 4); }
+    const [x, z] = W(P.u, P.v), onBw = P.u > 1.5 && P.u < 3.55 && P.v > 9.05 && P.v < 31.35, y = onBw ? st.bwTop(P.v) : G(P.u, P.v), yaw = F.yaw + P.a, cd = Math.hypot(x - cx, z - cz);
+    if (cd > 130) { b.hide(); continue; }
+    b.play(b.v ? (clip === 'idle' || clip === 'walk' ? b.v(clip) : clip) : clip, dt, rate);
+    if (P.seat && dd <= 0.12) { const p = seatAt(b, 'sit', x, y + P.seat, z, yaw, []); if (p) b.show(p[0], p[1], p[2], yaw, cd); } else b.show(x, y, z, yaw, cd); }
+  // ---- the horse and its rider: trotting down the street in the take, walked back up after
+  { const H = st.horse, rb = R.rider && R.rider.b, Kh = PEOPLE.kits.horse; if (!day || !ready || !Kh) { H.hide(); if (rb) rb.hide(); }
+    else { const dvv = HS.gv - HS.v, want = Math.abs(dvv) < 0.05 ? 0 : WST.ph === 'action' ? 4.2 : 1.4, ta = dvv < 0 ? PI : 0; HS.spd = damp(HS.spd, Math.abs(dvv) < 0.05 ? 0 : Math.min(want, Math.abs(dvv) * 1.2 + 0.3), 2.2, dt);
+      HS.a += aDiff(HS.a, Math.abs(dvv) < 0.05 ? (HS.v > 20 ? PI : 0) : ta) * Math.min(1, dt * 2.5); if (Math.abs(aDiff(HS.a, ta)) < 0.5) HS.v += Math.sign(dvv) * Math.min(Math.abs(dvv), HS.spd * dt); else HS.spd *= 0.9;
+      if (Math.abs(dvv) < 0.05 && HS.v < 10 && WST.ph === 'reset') HS.gv = 32.6;
+      if (HS.spd > 2.2) H.play('trot', dt, HS.spd / (Kh.trotStride || 5)); else if (HS.spd > 0.12) H.play('walk', dt, HS.spd / (Kh.stride || 1.6)); else H.play('idle', dt);
+      const [x, z] = W(HS.u, HS.v), y = G(HS.u, HS.v), yaw = F.yaw + HS.a, cd = Math.hypot(x - cx, z - cz); H.show(x, y, z, yaw, cd);
+      if (HS.spd > 0.3 && (HS.clopT -= dt) < 0) { HS.clopT = HS.spd > 2.2 ? 0.26 : 0.55; if (near && cd < 40) sfx('clop', x, z); }
+      if (rb && rb.ready) { rb.play('reins', dt, HS.spd > 0.1 ? 1 : 0.4); const fx = Math.sin(yaw), fz = Math.cos(yaw), p = seatAt(rb, 'reins', x - fx * 0.12, y + 1.28 + (HS.spd > 2.2 ? Math.abs(Math.sin(t * 9)) * 0.06 : 0), z - fz * 0.12, yaw, []);
+        if (p && rb.show(p[0], p[1], p[2], yaw, cd) && H.slot >= 0) { H.hand(0, _wv); rb.reinTo = (rb.reinTo || new THREE.Vector3()).copy(_wv).add(_ww.set(fx * 0.25, -0.2, fz * 0.25)); } } } }
+  // ---- the tumbleweed: carried, thrown in, rolling and bouncing down the street, left lying
+  { const w = st.weed; if (!day) w.visible = false; else { w.visible = true; let u = TW.u, v = TW.v, y;
+      if (TW.s === 'roll') { TW.t += dt; const k = Math.min(1, TW.t / 7.5), e = 1 - (1 - k) * (1 - k); u = TW.u0 + (TW.u1 - TW.u0) * e + Math.sin(TW.t * 2.1) * 0.25 * (1 - k); v = TW.v0 + (TW.v1 - TW.v0) * e; TW.rot += dt * 9 * (1 - k * 0.8); TW.u = u; TW.v = v; y = G(u, v) + 0.33 + Math.abs(Math.sin(TW.t * 3.3)) * 0.4 * (1 - k); if (k >= 1) TW.s = 'rest'; }
+      else if (TW.s === 'held' && R.thr.b.slot >= 0) { R.thr.b.hand(0, _wv); w.position.copy(_wv).add(_ww.set(0, 0.05, 0)); u = null; } else y = G(u, v) + 0.3;
+      if (u !== null) { const [x, z] = W(u, v); w.position.set(x, y, z); } w.rotation.set(TW.rot, F.yaw + PI / 2, TW.rot * 0.3); } }
+  // ---- the dolly on its track; the boom over the actors in a take, laid on the cart between; the slate in hand; the bullhorn at the director's lips when he calls
+  { const [x, z] = W(-5.6, WST.dv); st.dolly.position.set(x, G(-5.6, WST.dv) + 0.09, z); st.dolly.rotation.y = F.yaw + PI / 2; st.dolly.visible = day; }
+  { const bo = st.boom, P = R.boom; bo.visible = day; if (day) { const up = (WST.ph === 'quiet' || WST.ph === 'roll' || WST.ph === 'action') && at('boom') && P.b.slot >= 0;
+      if (up) { P.clip = 'up'; P.b.hand(0, _wv); bo.position.copy(_wv); const [x, z] = W(-0.2, 20.0); bo.lookAt(x, G(-0.2, 20) + 3.0, z); }
+      else { if (P.clip === 'up') P.clip = 'idle'; const [x, z] = W(-6.0, 5.4); bo.position.set(x, G(-6, 5.4) + 1.24, z); const [x2, z2] = W(-6.4, 9.0); bo.lookAt(x2, G(-6.4, 9) + 0.05, z2); } } }
+  { const P = R.clap, s = st.slate; s.visible = day && P.b.slot >= 0; if (s.visible) { P.b.hand(0, _wv); s.position.copy(_wv); s.rotation.set(0, F.yaw + P.a, 0); } }
+  { const P = R.dir, hn = st.horn; hn.visible = day && P.b.slot >= 0; if (hn.visible) { const talking = WCALL.some(q => q.P === P && q.t < 1.4); P.b.hand(0, _wv); hn.position.copy(_wv).add(_ww.set(0, talking ? 0.32 : 0, 0)); hn.rotation.set(talking ? -0.25 : 0.9, F.yaw + P.a, 0, 'YXZ'); if (talking) P.b.rk = 'talk', P.b.rT = Math.max(P.b.rT || 0, 0.3); } }
+  { const P = R.guard, bm = st.beam; bm.visible = !day && P.b.slot >= 0; if (bm.visible) { P.b.hand(0, _wv); bm.position.copy(_wv); bm.rotation.set(0.32 + Math.sin(t * 0.7) * 0.06, F.yaw + P.a + Math.sin(t * 0.43) * 0.35, 0, 'YXZ'); glowP.push(_wv.x, _wv.y, _wv.z, 0.12, 1, 0.92, 0.7, 1); const ya = F.yaw + P.a; st.torch.x = _wv.x + Math.sin(ya) * 2.6; st.torch.z = _wv.z + Math.cos(ya) * 2.6; st.torch.y = heightAt(st.torch.x, st.torch.z) + 0.4; st.torch.gh = undefined; } st.torch.i = bm.visible ? 1.6 : 0; }
+  wstBubbles(dt, near && day); }
+// ---------------------------------------------------------------- a billboard for art over the parking lot of Notre-Dame Ouest and Saint-Pierre
+/* (owner, 2026-12-01: "on the building that's on rue notre dame ouest, on the side of it, have a billboard ... saying ART NEVER DIES ... make little
+   lights shine at it"). On the blank upper wall of the corner building's side, facing the lot: a steel frame with a catwalk and its railing, six
+   gooseneck lamps over the top. Three posters painted in code on one texture (ART NEVER DIES, THE CITY IS YOUR CANVAS, ART IS LONG, LIFE IS SHORT),
+   wiped from one to the next like a turning sign. At night the lamps light it from the top down (a lit gradient in the poster's own shader, their
+   heads aglow, a wash on the wall from the town's light map). Frame: u along the wall, v out of it into the lot, the wall's face at v = 0 */
+const ABRD = { t: 0, a: 0, b: 1, m: 0 }; window.__mikoBoard = ABRD;/* (tests) */
+ev('artboard', -130.125, 237.96, 208.33, 140, K => { const { W, F } = K, B = K.SB, U0 = -7.0, U1 = 5.8, BW = U1 - U0, BH = 5.6, BV = 0.62, uc = (U0 + U1) / 2;
+  const g0 = Math.min(K.Y(U0, 3), K.Y(U1, 3), K.Y(uc, 3)), y0 = g0 + 5.3, y1 = y0 + BH, put = (Bt, geo, u, y, v, sx, sy, sz, c, rx = 0, ry = 0, rz = 0) => K.put(Bt, geo, u, y, v, sx, sy, sz, c, rx, ry, rz), rod = (a, b, r, c) => K.rod(B, CYL6, a, b, r, c);
+  const STL = 0x24382e, STL2 = 0x3a4a42, GRT = 0x4a4c48;
+  // the frame round the poster, its back and the struts to the wall
+  put(B, BOXB, uc, y0 - 0.2, BV, BW + 0.4, 0.2, 0.2, STL); put(B, BOXB, uc, y1, BV, BW + 0.4, 0.2, 0.2, STL); for (const u of [U0 - 0.1, U1 + 0.1]) put(B, BOXB, u, y0 - 0.2, BV, 0.2, BH + 0.4, 0.2, STL);
+  put(B, BOXB, uc, y0, BV - 0.14, BW, BH, 0.08, 0x2a2e2c); for (let u = U0 + 1.1; u < U1; u += 2.2) { put(B, BOXB, u, y0, BV - 0.3, 0.12, BH, 0.12, STL2); for (const y of [y0 + 0.8, y1 - 0.8]) put(B, BOXB, u, y, (BV - 0.3) / 2, 0.08, 0.08, BV - 0.3, STL2); }
+  // the catwalk under it: grating on brackets to the wall, a railing, a short ladder at the end
+  const cy = y0 - 0.38; put(B, BOXB, uc, cy, BV + 0.42, BW + 0.6, 0.06, 0.9, GRT); for (let u = U0 - 0.2; u <= U1 + 0.25; u += BW / 7) { rod([u, cy + 0.06, BV + 0.84], [u, cy + 1.05, BV + 0.84], 0.024, STL); rod([u, cy - 1.0, 0.02], [u, cy, BV + 0.8], 0.035, STL); put(B, BOXB, u, cy - 0.04, (BV + 0.8) / 2, 0.06, 0.06, BV + 0.8, STL); }
+  for (const h of [0.55, 1.03]) rod([U0 - 0.3, cy + h, BV + 0.84], [U1 + 0.3, cy + h, BV + 0.84], 0.02, STL);
+  for (const s of [-0.22, 0.22]) rod([U1 + 0.55 + s, cy - 2.3, 0.3], [U1 + 0.55 + s, cy + 0.9, 0.3], 0.022, STL); for (let h = -2.1; h < 0.9; h += 0.3) rod([U1 + 0.33, cy + h, 0.3], [U1 + 0.77, cy + h, 0.3], 0.014, STL);
+  // six gooseneck lamps over the top, their heads turned down at the poster
+  const LMP = []; for (let i = 0; i < 6; i++) { const u = U0 + (i + 0.5) * BW / 6, a = [u, y1 + 0.2, BV], b = [u, y1 + 0.75, BV + 0.55], c = [u, y1 + 0.72, BV + 1.15]; rod(a, b, 0.03, STL); rod(b, c, 0.03, STL);
+    put(B, CONEB, u, y1 + 0.5, BV + 1.22, 0.17, 0.26, 0.17, STL, -0.55); LMP.push([u, y1 + 0.52, BV + 1.12]); }
+  K.flush();
+  // the posters: one texture of three, painted in code (Anton for the words, Caveat Brush for the small line)
+  const PW = 1280, PH = Math.round(PW * BH / BW), cv = mkCanvas(PW, PH * 3), tex = canvasTex(cv); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  const paint = () => { const g = cv.getContext('2d'); let s0 = 77; const r = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647, AN = '"Anton", "Impact", "Arial Narrow", sans-serif', CB = '"Caveat Brush", "Marker Felt", cursive';
+    const stroke = (pts, w, col, a = 1) => { g.save(); g.globalAlpha = a; g.strokeStyle = col; g.lineCap = g.lineJoin = 'round'; for (let k = 0; k < 7; k++) { g.lineWidth = w * (0.35 + r() * 0.5); g.beginPath(); const o = (r() - 0.5) * w * 0.6; pts.forEach(([x, y], i) => i ? g.lineTo(x + o * 0.3, y + o) : g.moveTo(x, y + o)); g.stroke(); } g.restore(); };
+    const splat = (x, y, s, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, s, 0, TAU); g.fill(); for (let i = 0; i < 14; i++) { const a = r() * TAU, d = s * (1.2 + r() * 1.8); g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, s * (0.08 + r() * 0.22), 0, TAU); g.fill(); } for (let i = 0; i < 3; i++) { const dx = x + (r() - 0.5) * s; g.fillRect(dx, y, s * 0.16, s * (1 + r() * 2.2)); g.beginPath(); g.arc(dx + s * 0.08, y + s * 2.6, s * 0.13, 0, TAU); g.fill(); } };
+    const words = (t, x, y, size, fill, sh, font = AN, al = 'left', maxW = 1e9) => { g.font = size + 'px ' + font; g.textAlign = al; g.textBaseline = 'alphabetic'; const k = Math.min(1, maxW / g.measureText(t).width); g.save(); g.translate(x, y); g.scale(k, 1); if (sh) { g.fillStyle = sh; g.fillText(t, 7, 7); } g.fillStyle = fill; g.fillText(t, 0, 0); g.restore(); };
+    const grain = (y, n) => { for (let i = 0; i < n; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.05)'; g.fillRect(r() * PW, y + r() * PH, 2, 2); } };
+    // 1. ART NEVER DIES: night blue, a sweep of warm paint, a palette with flowers growing out of it
+    { const y = 0; let gr = g.createLinearGradient(0, y, PW, y + PH); gr.addColorStop(0, '#16163e'); gr.addColorStop(1, '#3a1a52'); g.fillStyle = gr; g.fillRect(0, y, PW, PH);
+      stroke([[60, y + 470], [330, y + 380], [640, y + 420], [960, y + 330], [1240, y + 380]], 150, '#ff5a36', 0.9); stroke([[90, y + 420], [420, y + 340], [760, y + 380], [1220, y + 300]], 90, '#ffb627', 0.8); stroke([[180, y + 520], [600, y + 470], [1100, y + 500]], 60, '#ff3d7f', 0.75);
+      splat(1080, y + 95, 24, '#ffb627'); splat(470, y + 95, 18, '#2ad1c9'); splat(1210, y + 470, 16, '#ff3d7f');
+      g.save(); g.translate(205, y + 380); g.rotate(-0.2); g.fillStyle = '#f2e4c4'; g.beginPath(); g.ellipse(0, 0, 160, 110, 0, 0, TAU); g.fill(); g.fillStyle = '#16163e'; g.beginPath(); g.ellipse(70, 38, 28, 22, 0, 0, TAU); g.fill();
+      [['#ff5a36', -95, -30], ['#ffb627', -40, -68], ['#2ad1c9', 30, -70], ['#ff3d7f', 92, -36], ['#7ad15a', -100, 40]].forEach(([c, x, yy]) => { g.fillStyle = c; g.beginPath(); g.arc(x, yy, 22, 0, TAU); g.fill(); }); g.restore();
+      [[150, '#ff3d7f', 230], [215, '#ffb627', 280], [275, '#ff5a36', 210], [120, '#2ad1c9', 175]].forEach(([x, c, h]) => { g.strokeStyle = '#4aa050'; g.lineWidth = 8; g.beginPath(); g.moveTo(x, y + 330); g.quadraticCurveTo(x + 30, y + 330 - h / 2, x + (r() - 0.5) * 50, y + 330 - h); g.stroke();
+        const fx = g.getTransform && 0, tx = x + (r() - 0.5) * 50; void fx; g.fillStyle = c; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.beginPath(); g.ellipse(tx + Math.cos(a) * 20, y + 330 - h + Math.sin(a) * 20, 17, 10, a, 0, TAU); g.fill(); } g.fillStyle = '#fff4d6'; g.beginPath(); g.arc(tx, y + 330 - h, 11, 0, TAU); g.fill(); });
+      words('ART', 470, y + 300, 300, '#fff4e0', '#ff3d7f'); words('NEVER DIES', 470, y + 470, 200, '#fff4e0', '#ff3d7f', AN, 'left', 770); words('keep making', 1205, y + 215, 58, '#ffb627', null, CB, 'right'); grain(y, 4000); }
+    // 2. THE CITY IS YOUR CANVAS: cream paper, a great brush laying a blue stroke across it
+    { const y = PH; g.fillStyle = '#f3e9d2'; g.fillRect(0, y, PW, PH); stroke([[80, y + 420], [400, y + 330], [760, y + 400], [1180, y + 300]], 170, '#2a3fd6', 0.95); for (let i = 0; i < 7; i++) { const x = 160 + i * 140 + r() * 60; g.fillStyle = '#2a3fd6'; g.fillRect(x, y + 400 - (i % 3) * 30, 12, 60 + r() * 120); g.beginPath(); g.arc(x + 6, y + 470 + r() * 120, 10, 0, TAU); g.fill(); }
+      g.save(); g.translate(1150, y + 250); g.rotate(-0.7); g.fillStyle = '#c8925a'; g.fillRect(-14, -330, 28, 300); g.fillStyle = '#b8b8c0'; g.fillRect(-20, -40, 40, 60); g.fillStyle = '#2a2a2e'; g.beginPath(); g.moveTo(-22, 20); g.quadraticCurveTo(0, 130, 22, 20); g.fill(); g.fillStyle = '#2a3fd6'; g.beginPath(); g.moveTo(-14, 70); g.quadraticCurveTo(0, 135, 14, 70); g.fill(); g.restore();
+      splat(980, y + 130, 22, '#ff5a36'); words('THE CITY IS', 70, y + 200, 150, '#16163e', null, AN, 'left', 900); words('YOUR CANVAS', 70, y + 400, 200, '#f3e9d2', '#16163e', AN, 'left', 1000); grain(y, 3000); }
+    // 3. ART IS LONG, LIFE IS SHORT: deep teal, a sun of brush petals, the old saying under it
+    { const y = PH * 2; g.fillStyle = '#0d4f52'; g.fillRect(0, y, PW, PH); const cx = 1000, cy = y + 280; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; stroke([[cx + Math.cos(a) * 70, cy + Math.sin(a) * 70], [cx + Math.cos(a) * 210, cy + Math.sin(a) * 210]], 46, i % 2 ? '#ffb627' : '#ff7a3a', 0.9); }
+      g.fillStyle = '#ffd46a'; g.beginPath(); g.arc(cx, cy, 80, 0, TAU); g.fill(); splat(760, y + 520, 14, '#ffb627'); words('ART IS LONG,', 70, y + 250, 190, '#f6efe0', '#06302f', AN, 'left', 760); words('LIFE IS SHORT', 70, y + 450, 170, '#ffb627', '#06302f', AN, 'left', 760); words('ars longa, vita brevis', 74, y + 545, 56, '#f6efe0', null, CB); grain(y, 3000); }
+    tex.needsUpdate = true; };
+  paint(); Promise.all([gFont('Anton'), gFont('Caveat Brush')]).then(paint);
+  const U = { uA: { value: 0 }, uB: { value: 1 }, uM: { value: 0 }, uN: { value: 0 } };
+  const m = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff });
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); sh.fragmentShader = 'uniform float uA,uB,uM,uN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `float wq=clamp(uM*1.7-vMapUv.x*0.7,0.0,1.0);wq=step(0.5,wq+0.5*(fract(vMapUv.x*24.0)-0.5)*(1.0-abs(2.0*wq-1.0))*2.0);
+      vec4 pc=mix(texture2D(map,vec2(vMapUv.x,(vMapUv.y+2.0-uA)/3.0)),texture2D(map,vec2(vMapUv.x,(vMapUv.y+2.0-uB)/3.0)),wq);diffuseColor*=pc;`)
+      .replace('#include <emissivemap_fragment>', 'float lit=uN*(0.14+1.2*pow(vMapUv.y,1.8))*(0.8-0.2*cos(vMapUv.x*37.699))+0.1;totalEmissiveRadiance=pc.rgb*lit*vec3(1.0,0.93,0.8);'); };
+  m.customProgramCacheKey = () => 'artboard';
+  K.plane(BW, BH, m, uc, y0 + BH / 2, BV + 0.1, 0);
+  // the lamp heads (one small mesh, aglow at night), a halo each, three lamps in the light map washing the wall
+  const lg = bake(LMP.map(([u, y, v]) => { const [x, z] = W(u, v); return [CYL, M4(x, y - 0.06, z, 0, 0, 0, 0.11, 0.03, 0.11), 0xffffff]; })), lm = new THREE.MeshBasicMaterial({ color: 0x555555, toneMapped: false }), lens = new THREE.Mesh(lg, lm); scene.add(lens);
+  for (const [u, y, v] of LMP) { const [x, z] = W(u, v); addHalo(x, y - 0.1, z, 1.6, '#ffe2b0', 0.5); }
+  for (const u of [U0 + BW / 6, uc, U1 - BW / 6]) K.light(u, y1 - 0.6, BV + 1.4, 0xffe2b0, 3.4, 8);
+  return { U, lm }; },
+  (st, dt) => { ABRD.t += dt; const P = 22, k = ABRD.t % P; if (k < dt) { ABRD.a = ABRD.b; ABRD.b = (ABRD.b + 1) % 3; } const m = Math.min(1, Math.max(0, (k - (P - 1.8)) / 1.6));
+    st.U.uA.value = ABRD.a; st.U.uB.value = ABRD.b; st.U.uM.value = m; if (m >= 1) st.U.uA.value = ABRD.b; const n = 1 - (S.dayK ?? 1); st.U.uN.value = n; st.lm.color.setRGB(0.32 + n * 1.3, 0.3 + n * 1.15, 0.26 + n * 0.85); });
 ev('youville', 142.7, 306.45, 239.9, 120, K => {
   const { F } = K, y0 = K.Y(0, 0) + 0.01, cv = -0.62;/* just in front of the turret's foot */
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _o = new THREE.Vector3(), _sc = new THREE.Vector3(), up = new THREE.Vector3();

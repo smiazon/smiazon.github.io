@@ -2026,7 +2026,7 @@ function buildApartment(){
         if(op[2]==='window')add(parts,BX,gm,0.81,gv,(du?Math.abs(a1u-a0u):0.32),0.04,(du?0.32:Math.abs(a1v-a0v)),0xf4f0ea);/* sill */
         for(let s2=op[0]+0.9;s2<op[1]-0.2;s2+=0.9)seg(s2-0.03,s2+0.03,gy0,2.35,0x2a2a2e,false);}}};
   // floor slab (walkable), oak strips, tiles in the baths, deck on the balcony
-  add(parts,BX,5.37,-0.15,5.14,11.0,0.3,10.6,0x2a2a2e);obbL(5.37,5.14,5.5,5.3,FY,FY-0.6);
+  add(parts,BX,5.355,-0.15,5.05,10.71,0.3,10.42,0x2a2a2e);obbL(5.37,5.14,5.5,5.3,FY,FY-0.6);/* (2026-12-01: the slab ends inside the walls and 2 cm behind the King façade: it used to stand 16 cm proud of the building all along it) */
   add(woodL,BX,5.37,0.005,5.14,10.7,0.01,10.25,0xb88a5a);for(let v=0.2;v<10.2;v+=0.2)add(parts,BX,5.37,0.012,v,10.7,0.004,0.01,0x9a7048);
   // ===== the layout, measured 1:1 off the DOMO floor plan (65 px = 1 m; u across, v deep; v=10.28 is the Rue King façade) =====
   const Wb=(u0,v0,u1,v1,c=WALL)=>{const lim=c===WALL?0.12:0.2;if(u1-u0<v1-v0){if(u1-u0>lim){const m=(u0+u1)/2;u0=m-lim/2;u1=m+lim/2;}}else if(v1-v0>lim){const m=(v0+v1)/2;v0=m-lim/2;v1=m+lim/2;}box(u0,v0,u1,v1,0,HW,c);};/* thin walls: ~12 cm partitions, ~20 cm outside */
@@ -2152,8 +2152,12 @@ function buildApartment(){
       add(parts,BX,10.44,1.6,v,0.02,0.8,0.66,0x2a2a2e);add(parts,BX,10.43,1.6,v,0.006,0.74,0.6,0xc8d4dc);add(lit,BX,10.4,2.06,v,0.04,0.03,0.5,0xd08a58);obbL(u,v,0.2,0.38,FY+0.9,FY-0.02);
       add(parts,CY,8.2,1.15,4.6,0.012,0.6,0.012,CHROME,0,0,PI/2);add(parts,BX,8.2,0.95,4.58,0.5,0.4,0.04,0xe8d8c0);add(parts,BX,8.7,0.03,3.4,0.7,0.01,0.45,0x6a8a9a);}}
   // balcony: glass railing on the King side
-  box(0,8.62,0.14,10.28,0,HW,EXT);/* the side of the recessed balcony is solid wall: the view is only out to the front */
+  box(0,8.62,0.14,10.26,0,HW,EXT);/* the side of the recessed balcony is solid wall: the view is only out to the front (2 cm behind the town's façade: no fighting it) */
   for(const [u0,v0,u1,v1] of [[0.03,10.12,2.85,10.12]]){const cu=(u0+u1)/2,cv=(v0+v1)/2,lu=Math.max(0.02,u1-u0),lv=Math.max(0.02,v1-v0);glassList.push([cu,cv,lu,lv,0.06,1.03]);/* clear glass panels, a round black top rail on black clamps (the LED balls wrapped round it are homefurn.js's) */add(parts,CY,cu,1.065,cv,0.024,lu+0.04,0.024,0x141416,0,0,PI/2);for(let u=u0+0.05;u<=u1;u+=(u1-u0-0.1)/3){add(parts,BX,u,1.03,cv,0.05,0.05,0.05,0x141416);add(parts,BX,u,0.035,cv,0.06,0.05,0.07,0x141416);}obbL(cu,cv,lu/2,lv/2,FY+1.1,FY-0.02);}
+  /* (2026-12-01) its opening in the King façade, seen from the street and the balcony film's drone: a cast-stone surround a few cm proud of the
+     town's façade (the façade is cut to the opening alone then, homevibe.js), the head, the jambs and a sill-like nosing over the slab's edge */
+  {const SR=0xc4beb4,v0=10.235,v1=10.31;add(parts,BX,1.495,2.75,(v0+v1)/2,3.07,0.1,v1-v0,SR);for(const [a,b] of [[0.02,0.14],[2.85,2.97]])add(parts,BX,(a+b)/2,1.33,(v0+v1)/2,b-a,2.84,v1-v0,SR);
+    add(parts,BX,1.495,-0.05,10.235,3.07,0.12,0.21,SR);add(parts,BX,1.495,-0.112,10.3,3.05,0.006,0.06,0x8a857c);}/* (the nosing runs back to the rail's feet; its drip line under it) */
   add(parts,BX,1.43,0.012,9.37,2.85,0.01,1.5,0x6a6460);for(let u=0.15;u<2.85;u+=0.15)add(parts,BX,u,0.019,9.37,0.01,0.003,1.5,0x4a4440);
   // ================= LIVING ROOM, furnished after the user's own photos =================
   // looking toward the King window, the photos' left is high u (the studio doorway, the white sectional, the arc lamp) and their right
@@ -2297,7 +2301,7 @@ function buildApartment(){
     APT.tv={u:3.818,y:0.98,v:7.7,w:1.08,h:0.6};APT.records=[4.95,9.75];APT.chaise=[5.1,6.12,8.45,9.35];APT.couch=[5.1,6.86,7.2,9.35];
   }
   // ceiling (faces down) + recessed pot lights
-  {const cg=new THREE.PlaneGeometry(10.8,10.4).rotateX(PI/2);const cm=new THREE.Mesh(cg,new THREE.MeshLambertMaterial({map:canvasTex(1024,1024,(q,w,h)=>{q.fillStyle='#a8a49c';q.fillRect(0,0,w,h);let r=11;const rn=()=>{r=(r*16807)%2147483647;return r/2147483647;};for(let k=0;k<2600;k++){const x=rn()*w,y=rn()*h,s=2+rn()*26;q.fillStyle=`rgba(${rn()<0.5?70:200},${rn()<0.5?68:196},${rn()<0.5?62:188},${0.04+rn()*0.07})`;q.beginPath();q.arc(x,y,s,0,7);q.fill();}for(let k=0;k<26;k++){q.fillStyle='rgba(90,84,76,0.35)';q.beginPath();q.arc(rn()*w,rn()*h,2+rn()*3,0,7);q.fill();}q.strokeStyle='rgba(70,66,60,0.55)';q.lineWidth=3;for(let k=1;k<5;k++){q.beginPath();q.moveTo(k*w/4.3,0);q.lineTo(k*w/4.3+6,h);q.stroke();q.beginPath();q.moveTo(0,k*h/3.6);q.lineTo(w,k*h/3.6-5);q.stroke();}})}));/* raw concrete, its form-panel seams showing */cm.position.set(5.37,FY+HW,5.14);g.add(cm);}
+  {const cg=new THREE.PlaneGeometry(10.8,10.32).rotateX(PI/2);const cm=new THREE.Mesh(cg,new THREE.MeshLambertMaterial({map:canvasTex(1024,1024,(q,w,h)=>{q.fillStyle='#a8a49c';q.fillRect(0,0,w,h);let r=11;const rn=()=>{r=(r*16807)%2147483647;return r/2147483647;};for(let k=0;k<2600;k++){const x=rn()*w,y=rn()*h,s=2+rn()*26;q.fillStyle=`rgba(${rn()<0.5?70:200},${rn()<0.5?68:196},${rn()<0.5?62:188},${0.04+rn()*0.07})`;q.beginPath();q.arc(x,y,s,0,7);q.fill();}for(let k=0;k<26;k++){q.fillStyle='rgba(90,84,76,0.35)';q.beginPath();q.arc(rn()*w,rn()*h,2+rn()*3,0,7);q.fill();}q.strokeStyle='rgba(70,66,60,0.55)';q.lineWidth=3;for(let k=1;k<5;k++){q.beginPath();q.moveTo(k*w/4.3,0);q.lineTo(k*w/4.3+6,h);q.stroke();q.beginPath();q.moveTo(0,k*h/3.6);q.lineTo(w,k*h/3.6-5);q.stroke();}})}));/* raw concrete, its form-panel seams showing */cm.position.set(5.37,FY+HW,5.1);g.add(cm);}
   /* no bright pot lights in the ceiling: the flat is lit low and warm, by lamps */
   g.add(new THREE.Mesh(mergeParts(parts),patMat(0)));g.add(new THREE.Mesh(mergeParts(woodL),patMat(1)));g.add(new THREE.Mesh(mergeParts(fabL),patMat(2)));g.add(new THREE.Mesh(mergeParts(dbl),patMat(3,true)));g.add(new THREE.Mesh(mergeParts(plantS),patMat(3)));g.add(new THREE.Mesh(mergeParts(lit),new THREE.MeshBasicMaterial({vertexColors:true,color:0x9a8a78})));
   const gm=new THREE.MeshLambertMaterial({color:GLASS,transparent:true,opacity:0.18,depthWrite:false});for(const [u,v,su,sv,y0,y1] of glassList){const m=new THREE.Mesh(new THREE.BoxGeometry(su,y1-y0,sv),gm);m.position.set(u,FY+(y0+y1)/2,v);g.add(m);}

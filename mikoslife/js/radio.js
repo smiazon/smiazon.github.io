@@ -134,7 +134,7 @@ function loadStation(n) {
   tryNext();
 }
 export function tune(n) {
-  n = Math.max(0, Math.min(3, n | 0)); if (n && !has(n)) return; if (n === R.st && R.audio) return;
+  n = Math.max(0, Math.min(3, n | 0)); if (n && !has(n)) return; R.live = !!n; if (n === R.st && R.audio) return;
   R.st = n; save(); ctx(); dispatchEvent(new Event('miko-tune')); R.tuneT = 0.5; staticTo(n ? 0.35 : 0.2, 0.05); setTimeout(() => { if (R.st === n) loadStation(n); }, 380);
   el.classList.add('tuning'); setTimeout(() => el.classList.remove('tuning'), 420); paint();
 }
@@ -154,12 +154,13 @@ function paint() {
 }
 export function toggleRadio(v) {
   R.open = v === undefined ? !R.open : v; el.classList.toggle('open', R.open);
-  if (R.open) { R.fresh = false; R.gift = false; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} ctx(); if (R.st && !R.audio) loadStation(R.st); }
+  if (R.open) { R.fresh = false; R.gift = false; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} ctx(); if (R.st && !R.audio) loadStation(R.st); R.live = !!R.st; }
   paint(); return R.open;
 }
 export const radioOpen = () => R.open;
 export const radioRefresh = () => paint();
 export const radioStation = () => R.st;
+export const radioOn = () => !!R.live && R.st > 0;/* (playing: a station tuned this session, not only the one remembered: the balcony radio's dial, homevibe.js) */
 /* the opening hands Miko her radio: its chip shows, with the new dot, until she opens it */
 export function giveRadio() { R.fresh = true; R.gift = true; paint(); }
 export function unlockStation(n) { if (R.uns.has(n)) return false; R.uns.add(n); R.fresh = true; save(); paint(); return true; }

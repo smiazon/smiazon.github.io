@@ -1495,7 +1495,7 @@ function staticCull(){SC.hid.length=0;SC.pass.length=0;if(VIBE.curve||S.noStatic
    touching its box, the landing, Miko, the furniture) always draws. world.js buildApartment fills APTP. S.noPortal turns it off */
 export const APTP={g:null};
 const PT={on:false,live:false,open:true,n:0,hid:[],pl:[0,1,2,3,4].map(()=>new THREE.Plane()),q:[0,1,2,3].map(()=>new THREE.Vector3()),c:new THREE.Vector3(),s:new THREE.Sphere(),fr:new THREE.Frustum(),m:new THREE.Matrix4(),v:new THREE.Vector3()};
-function portalSet(){PT.on=false;PT.n=0;const A=APTP;if(!S.indoor||!A.g||!A.g.visible||VIBE.curve||S.noPortal)return;const c=camera.position,dx=c.x-A.ox,dz=c.z-A.oz;if(dx*A.sR+dz*A.cR>9.9)return;/* (the lens out at the glass: no culling) */
+function portalSet(){PT.on=false;PT.n=0;const A=APTP;if(!S.indoor||!A.g||!A.g.visible||VIBE.curve||S.noPortal||S.vibeOut)return;const c=camera.position,dx=c.x-A.ox,dz=c.z-A.oz;if(dx*A.sR+dz*A.cR>9.9)return;/* (the lens out at the glass: no culling) */
   const Y0=A.fy-0.2,Y1=A.fy+A.hw+0.2,V=10.3,W=(u,y,k)=>PT.q[k].set(A.ox+u*A.cR+V*A.sR,y,A.oz-u*A.sR+V*A.cR);W(-0.1,Y0,0);W(10.8,Y0,1);W(10.8,Y1,2);W(-0.1,Y1,3);PT.c.copy(PT.q[0]).add(PT.q[2]).multiplyScalar(0.5);
   for(let i=0;i<4;i++){const p=PT.pl[i];p.setFromCoplanarPoints(c,PT.q[i],PT.q[(i+1)%4]);if(p.distanceToPoint(PT.c)<0)p.negate();}
   const p4=PT.pl[4];p4.normal.set(A.sR,0,A.cR);p4.constant=-(A.sR*A.ox+A.cR*A.oz)-9.9;/* (past the glazing: local v over 9.9) */PT.on=true;
@@ -1569,7 +1569,7 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   camera.layers.set(0);if(nS&&SIGNMASK.m.length){SGN.children=SIGNMASK.m;renderer.render(SGN,camera);SGN.children=[];}/* (then the signs, in green, behind any figure nearer: sgKeep) */
   scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
   tinyRestore();staticRestore();emptyRestore();
-  let src=sceneRT;if(WET_U.value>0.004&&!S.indoor&&GROUND_ID.tex){wetMat.uniforms.tS.value=sceneRT.texture;wetMat.uniforms.tId.value=GROUND_ID.tex;postQuad.material=wetMat;renderer.setRenderTarget(wetRT);renderer.render(postScene,postCam);src=wetRT;}/* (rain: the wet ground, under every look) */
+  let src=sceneRT;if(WET_U.value>0.004&&(!S.indoor||S.vibeOut)&&GROUND_ID.tex){wetMat.uniforms.tS.value=sceneRT.texture;wetMat.uniforms.tId.value=GROUND_ID.tex;postQuad.material=wetMat;renderer.setRenderTarget(wetRT);renderer.render(postScene,postCam);src=wetRT;}/* (rain: the wet ground, under every look) */
   {const u=brightMat.uniforms.day;u.value+=(Math.max(VIBE.day?1:0,S.dayK||0)-u.value)*0.08;}/* (eased: a look switched by day doesn't snap its glow) */
   postQuad.material=brightMat;brightMat.uniforms.t.value=src.texture;renderer.setRenderTarget(blA);renderer.render(postScene,postCam);
   const bw=blA.width,bh=blA.height;postQuad.material=blurMat;
@@ -2629,11 +2629,11 @@ export function setPoolN(n){POOL_N=Math.max(0,Math.min(POOL_MAX,n));pool.forEach
 export const extraLight=new THREE.PointLight(0xcfe4ff,0,30,1.5);scene.add(extraLight);
 const cand=[],poolL=[];
 export function updateLightPool(fx,fz){LP.fx=fx;LP.fz=fz;
-  {const k=S.indoor?1:0,dk=S.indoor?(S.dayK||0):0;indoorK=k;hemi.intensity=HEMI0*(k?APTL.hemi+0.22*dk:1);amb.intensity=AMB0*(k?APTL.amb+0.25*dk:1);amb.color.set(k?0x2c1e1e:AMBC);if(k&&dk>0)amb.color.lerp(_c.set(0x8a8c90),dk*0.6);moonL.intensity=MOON0*(k?0.03+0.1*dk:1);}/* (every frame now: the hour moves them; indoors by day the windows' light comes in) */
+  {const k=S.indoor&&!(S.vibeOut>1||(S.vibeOut&&(S.dayK||0)>0.3))?1:0,dk=k?(S.dayK||0):0;indoorK=k;/* (S.vibeOut: the balcony film's camera out over the town (homevibe.js): far off (2) the town lit as the town; by the building (1) too by day, but by night the flat's own warm low light, its lamps glowing out of the balcony) */hemi.intensity=HEMI0*(k?APTL.hemi+0.22*dk:1);amb.intensity=AMB0*(k?APTL.amb+0.25*dk:1);amb.color.set(k?0x2c1e1e:AMBC);if(k&&dk>0)amb.color.lerp(_c.set(0x8a8c90),dk*0.6);moonL.intensity=MOON0*(k?0.03+0.1*dk:1);}/* (every frame now: the hour moves them; indoors by day the windows' light comes in) */
   cand.length=0;const gx=Math.floor(fx/LG),gz=Math.floor(fz/LG);
-  for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++){const a=lgrid.get(i*65536+j);if(a)for(const L of a){if(L.apt&&!S.indoor)continue;/* the flat's lamps light only the flat (the street's still spill in at the windows) */const dx=L.x-fx,dz=L.z-fz;L.d=dx*dx+dz*dz;cand.push(L);}}
+  for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++){const a=lgrid.get(i*65536+j);if(a)for(const L of a){if(L.apt&&(!S.indoor||!indoorK))continue;/* the flat's lamps light only the flat (the street's still spill in at the windows) (and not when the balcony film lights it as the town: it's daylight out there, homevibe.js) */const dx=L.x-fx,dz=L.z-fz;L.d=dx*dx+dz*dz;cand.push(L);}}
   /* ranked by what they give the view, not by distance alone: a street lamp beats a shop glow or a string of bulbs at the same distance */
-  for(const L of cand)L.s=(L.p+1)*lI(L)/(L.d+(S.indoor?4:64));/* (in the flat, the lamps of the room she's in) */cand.sort((a,b)=>b.s-a.s);
+  for(const L of cand)L.s=(L.p+1)*lI(L)/(L.d+(S.indoor&&!S.vibeOut?4:64));/* (in the flat, the lamps of the room she's in) */cand.sort((a,b)=>b.s-a.s);
   const sc=cand[POOL_N]?cand[POOL_N].s:0;for(const L of poolL)L.pw=0;poolL.length=0;
   for(let i=0;i<POOL_N;i++){const L=cand[i],pl=pool[i];if(!L){pl.intensity=0;continue;}const fade=sc>0?clamp((L.s-sc)/(sc*0.35),0,1):1;/* the last ranks fade as they near the cut, so none pops */L.pw=fade;poolL.push(L);/* (what the point light gives, the map leaves out) */
     pl.position.set(L.x,L.y,L.z);pl.color.copy(L.color);pl.distance=lR(L);pl.decay=lK(L);pl.intensity=(VIBE.blackout||VIBE.echo)?0:lI(L)*fade*(L.f>=0?flickArr[L.f]:1);}/* (FLASHLIGHT and ECHO: every lamp in town is out) */
@@ -2664,9 +2664,9 @@ const lpMat=new THREE.ShaderMaterial({uniforms:{box:{value:new THREE.Vector4()},
       gl_FragColor=vec4(max(q.x,0.0),max(-q.x,0.0),max(q.y,0.0),max(-q.y,0.0))*l;}}`});
 const lpMesh=new THREE.Mesh(lpGeo,lpMat);lpMesh.frustumCulled=false;const lpScene=new THREE.Scene();lpScene.add(lpMesh);lpScene.matrixAutoUpdate=false;const lpCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 /* indoors the map covers the flat alone (APTL.lpw metres, ~5 cm a texel, not 50): a lamp's pool keeps its hard edge instead of a half-metre blur */
-function lpBuild(fx,fz){const ind=S.indoor&&APTU.aptOn.value>0,lw=ind?APTL.lpw:LPW,cx=ind?APTU.aptC.value.x:Math.round(fx/8)*8,cz=ind?APTU.aptC.value.z:Math.round(fz/8)*8,h=lw/2;if(cx!==LP.cx||cz!==LP.cz||lw!==LP.w){LP.cx=cx;LP.cz=cz;LP.w=lw;LP.ver++;}
+function lpBuild(fx,fz){const ind=S.indoor&&!S.vibeOut&&APTU.aptOn.value>0,lw=ind?APTL.lpw:LPW,cx=ind?APTU.aptC.value.x:Math.round(fx/8)*8,cz=ind?APTU.aptC.value.z:Math.round(fz/8)*8,h=lw/2;if(cx!==LP.cx||cz!==LP.cz||lw!==LP.w){LP.cx=cx;LP.cz=cz;LP.w=lw;LP.ver++;}
   let n=0;const off=VIBE.blackout||VIBE.echo;if(!off){const g0=Math.floor((cx-h)/LG),g1=Math.floor((cx+h)/LG),k0=Math.floor((cz-h)/LG),k1=Math.floor((cz+h)/LG);
-  for(let i=g0;i<=g1;i++)for(let j=k0;j<=k1;j++){const a=lgrid.get(i*65536+j);if(!a)continue;for(const L of a){if(n>=LPN)break;if(L.apt&&!S.indoor)continue;const w=1-(L.pw||0);if(w<0.01||!(lI(L)>0))continue;
+  for(let i=g0;i<=g1;i++)for(let j=k0;j<=k1;j++){const a=lgrid.get(i*65536+j);if(!a)continue;for(const L of a){if(n>=LPN)break;if(L.apt&&(!S.indoor||!indoorK))continue;const w=1-(L.pw||0);if(w<0.01||!(lI(L)>0))continue;
     if(Math.abs(L.x-cx)>h+L.r||Math.abs(L.z-cz)>h+L.r)continue;if(L.gh===undefined)L.gh=Math.min(12,Math.max(0.3,L.y-(L.apt?APTU.aptC.value.y-1.4:TERR.fn?TERR.fn(L.x,L.z):0)));/* (over the flat's floor, or the street) */
     const o=n*4;lpA[o]=L.x;lpA[o+1]=L.z;lpA[o+2]=lR(L);lpA[o+3]=L.y;const k=lI(L)*w;lpC[o]=L.color.r*k;lpC[o+1]=L.color.g*k;lpC[o+2]=L.color.b*k;lpC[o+3]=L.f;lpH[n*2]=L.gh;lpH[n*2+1]=lK(L);n++;}}}
   LP.n=n;lpGeo.instanceCount=n;for(const at of [lpAA,lpCA,lpHA]){at.clearUpdateRanges();at.addUpdateRange(0,Math.max(1,n*at.itemSize));at.needsUpdate=true;}

@@ -17,7 +17,7 @@ import { createConsole } from './tvconsole.js';
 import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } from './wallmap.js';
 import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
 import { PLAY, PLAY_HINT, startPlay, playKey, updatePlay } from './homeplay.js';/* the keyboard and the drum kit, played */
-import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe } from './homevibe.js';/* the balcony table: sit, smoke, look out */
+import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint } from './homevibe.js';/* the balcony table: sit, smoke, look out */
 
 const CH = [
   { src: 'assets/tv/ch1.mp4', name: 'SPONGEBOB · THE SECRET BOX' },
@@ -281,8 +281,10 @@ export function updateHome(dt) {
   // prompts
   updateWallMap(dt, indoor);
   const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !wallMapOpen() ? (VB.on ? (VB.ph === 'rest' ? VB_PROMPT : null) : hot(L)) : null; prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }
-  const c = CH[H.ch], near = S.tvFocus || inLiving(L) || (FURN.built && inBedroom(L)), showHint = indoor && !H.tank && !PLAY.on && (H.flow || (H.on && near));
-  if (PLAY.on) { hint.classList.add('on'); if (hint.textContent !== PLAY_HINT[PLAY.on]) hint.textContent = PLAY_HINT[PLAY.on]; } else if (!H.tank) hint.classList.toggle('on', showHint);
+  const c = CH[H.ch], near = S.tvFocus || inLiving(L) || (FURN.built && inBedroom(L)), showHint = indoor && !H.tank && !PLAY.on && !VB.on && (H.flow || (H.on && near));
+  if (PLAY.on) { hint.classList.add('on'); if (hint.textContent !== PLAY_HINT[PLAY.on]) hint.textContent = PLAY_HINT[PLAY.on]; }
+  else if (VB.on && indoor) { const t = vibeHint(); hint.classList.add('on'); hint.classList.remove('rest'); if (hint.textContent !== t) hint.textContent = t; }/* on the balcony chair: the radio and the way out */
+  else if (!H.tank) hint.classList.toggle('on', showHint);
   if (showHint) { const lv = c.con && H.staticT <= 0 ? (con.ext ? 2 : con.level) : -1;
     const t = H.flow ? '← → record · c leave' : !S.tvFocus ? (c.con ? 'c play' : 'c watch') : H.full ? (lv < 1 ? `← → channel · ${H.hd ? 'x' : 'f'} room` : `${H.hd ? 'x' : 'f'} room · c back`)
       : lv < 0 ? `← → channel · x full · c leave` : lv === 0 ? `enter play · x full · c leave` : lv === 1 ? `arrows · enter · x full · c back` : con.ext ? `arrows · x full · c back` : `${con.playing ? 'p pause · ' : ''}x full · c back`;/* (C backs out of every moment, a level at a time; ESC is the menu) *//* (f, full under glass, and ↑ ↓, volume, still work: Controls has them) */

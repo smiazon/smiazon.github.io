@@ -477,7 +477,18 @@ export function furnish() {
       add(parts, CY, u - 0.12, Y + 0.024, v + 0.12, 0.06, 0.025, 0.06, 0x2e3438); add(parts, CY, u - 0.12, Y + 0.036, v + 0.12, 0.048, 0.003, 0.048, 0x6a6a6a); add(parts, CY, u - 0.09, Y + 0.043, v + 0.12, 0.005, 0.05, 0.005, 0xece4d4, 0.3, 0, 1.35); add(parts, CY, u - 0.067, Y + 0.045, v + 0.115, 0.0055, 0.012, 0.0055, 0xd88a40, 0.3, 0, 1.35);
       add(parts, POT, u - 0.12, Y + 0.05, v - 0.12, 0.05, 0.08, 0.05, TERRA); add(parts, CY, u - 0.12, Y + 0.088, v - 0.12, 0.045, 0.008, 0.045, 0x3a2a1e);
       for (let k = 0; k < 11; k++) { const yaw = k * 2.4, p = k < 5 ? 0.9 : 0.5; LV.push(mat(u - 0.12 + Math.sin(yaw) * 0.012, FY + Y + 0.095, v - 0.12 + Math.cos(yaw) * 0.012, -p, yaw, 0, 0.03, 0.055, 1), k % 2 ? 0x7aa88a : 0x6a9a7a); }
-      col(u, v, 0.31, 0.31, 1.05); }
+      col(u, v, 0.31, 0.31, 1.05);
+      // the radio at its corner (2026-12-01, the owner): a little walnut set, cream face, a cloth grille with brass bars, two ivory knobs, a
+      // leather strap and a chrome aerial; the dial is its own small glass, dark off, lit in the station's colour on (homevibe.js: R by the chair)
+      {const ru = u + 0.14, rv = v + 0.12, ry = Y + 0.011, H = 0.1, fu = ru + 0.0435;/* its face to the chair */
+        add(woodL, rbox(0.085, H, 0.17, 0.012), ru, ry + H / 2, rv, 1, 1, 1, WAL); add(parts, BX, fu, ry + 0.052, rv, 0.003, 0.074, 0.152, 0xe6d9bc);
+        add(fabL, BX, fu + 0.002, ry + 0.052, rv - 0.04, 0.003, 0.058, 0.06, 0x3a2c22); for (let k = 0; k < 5; k++) add(parts, BX, fu + 0.004, ry + 0.031 + k * 0.0105, rv - 0.04, 0.002, 0.0028, 0.06, BRASS);/* the grille */
+        add(parts, BX, fu + 0.002, ry + 0.066, rv + 0.038, 0.003, 0.034, 0.064, 0x4a3a2a);/* the dial's bezel */ add(parts, BX, fu + 0.0045, ry + 0.066, rv + 0.03, 0.002, 0.026, 0.0024, 0xa8321f);/* its needle */
+        for (const dv of [0.018, 0.058]) add(parts, CY, fu + 0.008, ry + 0.027, rv + dv, 0.011, 0.012, 0.011, 0xeee2c4, 0, 0, PI / 2);/* the knobs */
+        for (const [a0, a1] of [[[0, H, -0.065], [0, H + 0.032, -0.05]], [[0, H + 0.032, -0.05], [0, H + 0.032, 0.05]], [[0, H + 0.032, 0.05], [0, H, 0.065]]]) rod(parts, ru + a0[0], ry + a0[1], rv + a0[2], ru + a1[0], ry + a1[1], rv + a1[2], 0.0055, 0x2a1a10);/* the strap */
+        rod(parts, ru - 0.025, ry + H, rv + 0.07, ru - 0.06, ry + H + 0.19, rv + 0.1, 0.0022, CHR); add(parts, SP, ru - 0.06, ry + H + 0.19, rv + 0.1, 0.005, 0.005, 0.005, CHR);/* the aerial */
+        const dm = new THREE.MeshBasicMaterial({ color: 0x2a2218, toneMapped: false }), dl = new THREE.Mesh(BX, dm); dl.position.set(fu + 0.0038, FY + ry + 0.066, rv + 0.038); dl.scale.set(0.002, 0.026, 0.056); g.add(dl);
+        FURN.radio = { dial: dm, u: fu + 0.02, y: ry + 0.066, v: rv + 0.038, on: -1 }; } }
     // the folding chairs: teak slats, the crossed side frames, facing each other across the table
     const fold = (cu, cv, a, seat) => { const Rl = (lx0, y0, lz0, lx1, y1, lz1, r) => { const [u0, v0] = at(cu, cv, a, lx0, lz0), [u1, v1] = at(cu, cv, a, lx1, lz1); rod(woodL, u0, y0, v0, u1, y1, v1, r, T2); };
       for (const e of [-1, 1]) { Rl(e * 0.2, 0, 0.2, e * 0.2, 0.9, -0.2, 0.014); Rl(e * 0.17, 0, -0.2, e * 0.17, 0.44, 0.16, 0.013); }

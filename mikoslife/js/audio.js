@@ -144,7 +144,7 @@ const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer
 // quieted at the user's request: Miko's paw steps (and their snow / puddle versions) and the rain
 const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
 /* how far each placed sound carries (m, to silence): most die out within a street (26); the big ones carry, the small ones only close */
-const RANGE={xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18};
+const RANGE={terrmusic:38,xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18};
 const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE[type]||26;
 export function sfx(type,x,z,extra){
   const ctx=AU.ctx;if(!ctx||!AU.on)return;
@@ -164,6 +164,7 @@ export function sfx(type,x,z,extra){
     out.gain.value*=FILE_GAIN[type]??1;if(type==='fwboom')out.gain.value*=clamp(1.3-(extra||1500)/3200,0.25,1);if(type==='thunder')out.gain.value*=extra||1;/* (a far bolt: softer, as the synth) */if(FILE_WET[type]){const w=ctx.createGain();w.gain.value=FILE_WET[type];out.connect(w);w.connect(AU.rev);}
     if(ONE_AT_A_TIME.has(type))BUSY[type]=t0+s.buffer.duration/s.playbackRate.value;s.connect(out);s.start();return;}
   switch(type){
+    case 'terrmusic':{out.connect(AU.rev);const root=pick([57,60,62,55]),ch=pick([[0,4,7,11],[0,3,7,10],[0,4,7,9]]);for(let i=0;i<8;i++){const f=midi(root+ch[i%4]+(i>=4?12:0)),dl=i*0.22+rnd(0,0.03);osc('triangle',f,f*0.998,1.1,0.05,dl);osc('sine',f*2,f*2,0.5,0.015,dl);}break;}/* a guitar's arpeggio from a terrace on Place Jacques-Cartier, soft and far */
     case 'bark':{out.connect(AU.rev);const n=Math.random()<0.5?2:1;for(let i=0;i<n;i++){const dl=i*0.17,f=rnd(820,980);osc('sawtooth',f,f*0.55,0.13,0.18,dl);osc('triangle',f*1.5,f*0.8,0.1,0.12,dl);nz(0.06,'bandpass',1800,0.25,2,dl);}break;}
     case 'squeak':osc('sine',rnd(2800,3400),rnd(3800,4400),0.05,0.06);osc('sine',4200,2900,0.07,0.05,0.06);break;
     case 'chitter':for(let i=0;i<6;i++)nz(0.03,'bandpass',rnd(2200,3200),0.12,6,i*0.045);break;
@@ -250,6 +251,8 @@ function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone,
     if(wd<70&&Math.random()<0.035)sfx('boat',...SP.far);}
   // the cafés: cups and talk from their terraces
   if(SP.cafes&&SP.cafes.length){const k=Math.min(1,N.cafe||0.5),c=pick(SP.cafes);if(Math.random()<0.35*k)sfx('clink',...jit(c,2.5),small);if(Math.random()<0.3*k)sfx('murmur',...jit(c,4),street);}
+  // Place Jacques-Cartier (world.js pjcAlive): its terraces, cups and glasses, talk, and now and then a guitar from one of them
+  if(SP.pjc&&SP.pjc.length){const c=pick(SP.pjc),q=[c.x,c.z];if(Math.random()<0.5)sfx('clink',...jit(q,2.5),small);if(Math.random()<0.35)sfx('murmur',...jit(q,3),street);if(Math.random()<0.2)sfx('chatter',...jit(q,3),street);if(Math.random()<0.06)sfx('terrmusic',...jit(q,1),small);}
   /* voices by how busy the street is (AU.busy, from the walkers' street weights): the busiest have people passing all the time, groups
      talking; middling streets someone passing now and then; the quiet ones only a far-off murmur once in a while,
      no children's voices anywhere. Always somewhere round Miko, never on top of him */

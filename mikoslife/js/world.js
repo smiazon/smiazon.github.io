@@ -544,7 +544,7 @@ export async function buildWorld(progress){
   await step('Stringing fairy lights…',0.5);
   const _T=(n,f)=>{const t=performance.now();const r=f();const d=performance.now()-t;if(d>250)console.info('[boot]   ',n,Math.round(d),'ms');return r;};
   const _TA=async(n,f)=>{const t=performance.now();const r=await f();const d=performance.now()-t;if(d>250)console.info('[boot]   ',n,Math.round(d),'ms');return r;};/* (an async pass that breathes inside) */
-  _T('sthClear',()=>sthClear());await breathe();_T('paintCrossings',()=>paintCrossings());await breathe();_T('decorateStreets',()=>decorateStreets());await breathe();await _TA('buildCurbs',()=>buildCurbs());await breathe();console.info('[old port]',buildPromenade());await breathe();_T('placePoints',()=>placePoints());await breathe();_T('placeMapillary',()=>placeMapillary());await breathe();_T('buildParks',()=>buildParks());await breathe();_T('buildRails',()=>buildRails());await breathe();_T('buildBlockade',()=>buildBlockade());await breathe();/* (the Habitat 67 water taxi, buildTaxi, was removed at the user's request) */_T('buildSteps',()=>buildSteps());await breathe();_T('buildBridges',()=>buildBridges());await breathe();_T('buildBonaventure',()=>buildBonaventure());await breathe();_T('buildSource',()=>buildSource());await breathe();_T('buildFlyJin',()=>buildFlyJin());await breathe();_T('buildDetails',()=>buildDetails());await breathe();_T('buildOldTown',()=>buildOldTown());await breathe();await _TA('buildSteHelene',()=>buildSteHelene());await breathe();_T('runSkinQ',()=>runSkinQ());await breathe();_T('finishSigns',()=>finishSigns());_T('flushLamps',()=>flushLamps());LATEQ.splice(0).forEach(f=>f());_T('siloDetails',()=>siloDetails());await breathe();_T('buildFlags',()=>buildFlags());await breathe();_T('buildIcons',()=>buildIcons());await breathe();LATEQ.splice(0).forEach(f=>f());/* (the street-name plates are queued in buildIcons) */_T('buildApartment',()=>buildApartment());await breathe();_T('buildBarriers',()=>buildBarriers());await breathe();_T('buildPlots',()=>buildPlots());await breathe();_T('buildOldPortDetail',()=>buildOldPortDetail());await breathe();_T('buildPierDetail',()=>buildPierDetail());await breathe();_T('buildCanalEntrance',()=>buildCanalEntrance());await breathe();_T('buildCity',()=>buildCity());await breathe();await _T('buildFarCity',()=>buildFarCity());await breathe();
+  _T('sthClear',()=>sthClear());await breathe();_T('paintCrossings',()=>paintCrossings());await breathe();_T('decorateStreets',()=>decorateStreets());await breathe();await _TA('buildCurbs',()=>buildCurbs());await breathe();console.info('[old port]',buildPromenade());await breathe();_T('placePoints',()=>placePoints());await breathe();_T('placeMapillary',()=>placeMapillary());await breathe();_T('buildParks',()=>buildParks());await breathe();_T('buildRails',()=>buildRails());await breathe();_T('buildBlockade',()=>buildBlockade());await breathe();/* (the Habitat 67 water taxi, buildTaxi, was removed at the user's request) */_T('buildSteps',()=>buildSteps());await breathe();_T('buildBridges',()=>buildBridges());await breathe();_T('buildBonaventure',()=>buildBonaventure());await breathe();_T('buildSource',()=>buildSource());await breathe();_T('buildFlyJin',()=>buildFlyJin());await breathe();_T('buildDetails',()=>buildDetails());await breathe();_T('buildOldTown',()=>buildOldTown());await breathe();await _TA('buildSteHelene',()=>buildSteHelene());await breathe();_T('runSkinQ',()=>runSkinQ());await breathe();_T('finishSigns',()=>finishSigns());_T('flushLamps',()=>flushLamps());_T('pjcAlive',()=>pjcAlive());LATEQ.splice(0).forEach(f=>f());_T('siloDetails',()=>siloDetails());await breathe();_T('buildFlags',()=>buildFlags());await breathe();_T('buildIcons',()=>buildIcons());await breathe();LATEQ.splice(0).forEach(f=>f());/* (the street-name plates are queued in buildIcons) */_T('buildApartment',()=>buildApartment());await breathe();_T('buildBarriers',()=>buildBarriers());await breathe();_T('buildPlots',()=>buildPlots());await breathe();_T('buildOldPortDetail',()=>buildOldPortDetail());await breathe();_T('buildPierDetail',()=>buildPierDetail());await breathe();_T('buildCanalEntrance',()=>buildCanalEntrance());await breathe();_T('buildCity',()=>buildCity());await breathe();await _T('buildFarCity',()=>buildFarCity());await breathe();
   await step('Raising Old Port landmarks…',0.62);
   buildLandmarks(BLD);await breathe();buildPortPark();await breathe();buildCargoYard();await breathe();console.info('[old port]',_T('buildPond',()=>buildPond()));await breathe();console.info('[old port]',_T('promenadePark',()=>promenadePark()));
   await step('Filling the basins…',0.74);
@@ -972,26 +972,29 @@ function bayGroup(q){const F=q.F;let out=[];const gx=Math.floor(q.x/8),gz=Math.f
   const g=L.slice(i0,i1+1);return {u0:L[i0].u0,u1:L[i1].u1,fb:Math.max(...g.map(b=>b.fb)),ft:Math.min(...g.map(b=>b.ft)),n:g.length,bays:g.map(b=>b.b)};}
 function finishSigns(){let nb=0,nbay=0,nwin=0,ntaken=0;const HT=[0.6,0.66,0.78,1.25];/* (as tall as the wall under the first windows allows, up to these: the lettering reads from across the street) */for(const q of SIGNPLAN){const {F,bz,sz}=q,K=q.K||1;let {s,w,sw,h}=q;const P=(u,o,y)=>[F.ax+F.tx*u+F.nx*o,y,F.az+F.tz*u+F.nz*o];const y0=F.gy??OFS(q.x,q.z);
     /* where: centred over the business's own bays (the door bay and pairs either side), on their fascia band, as wide as they are */
-    const G=bayGroup(q);if(G){s=(G.u0+G.u1)/2;sw=Math.max(1.2,Math.min(G.u1-G.u0-0.3,SZ_CAP[sz]*K));w=G.u1-G.u0;nbay++;}
+    const pj=onPJC(q.x,q.z)&&pjcAcross(F.nx,F.nz);/* (a front on Place Jacques-Cartier: its signs a lot bigger, the square's lights) */
+    const G=bayGroup(q);if(G){s=(G.u0+G.u1)/2;sw=Math.max(1.2,Math.min(G.u1-G.u0-0.3,SZ_CAP[sz]*K*(pj?1.6:1)));w=G.u1-G.u0;nbay++;
+      if(pj){const half=Math.min(s-q.lo,q.hi-s)-0.35;sw=Math.max(sw,Math.min(2*half,SZ_CAP[sz]*K*1.6));}}/* (on the square: as wide as its own stretch of wall allows either side of the door, still centred on it) */
     const x0=F.ax+F.tx*s,z0=F.az+F.tz*s;
     const co=coverOff(x0,z0,y0+4.4,F.nx,F.nz),cf=F.b.city&&co===null?cityFront(x0,z0,F.nx,F.nz):-9,off=(co!==null?co:cf>-9?Math.max(0,cf):0)+(G?0.42:co!==null?0.32:0.08);/* (out past the shopfront's fascia and its cornice, or a dressed front's string course) */
     const HH=F.b.city?(F.Hr>0?F.Hr:12):F.H;/* (a city-model wall: its real eave, not the shell's placeholder height) */
     if(!G&&q.taken){ntaken++;continue;}/* (no front of its own, only the next shop's: no board straddling it) */
     if(!G&&co===null&&!F._sf)continue;/* no shopfront drawn on this wall (a business inside a big block, behind its fence): no sign floating on it */
-    let bot;if(G){bot=G.fb-y0+0.09;/* (the board's foot on the transom head: the fascia over the openings) */const top=Math.min(winAbove(x0,z0,F.nx,F.nz,sw/2+0.15,G.fb+0.45)-0.14,y0+(HH||99)-0.45);h=Math.min(HT[sz]*K,top-(y0+bot)-0.07,Math.max(0.38*K,sw/2.6));if(h<0.3){h=Math.min(0.36,G.ft-G.fb-0.16);if(h<0.26||y0+bot+h+0.07>top+0.14){nwin++;continue;}}}
-    else{bot=co!==null?4.3:4.0;h=Math.min(h,HT[sz]*K);const hit=()=>winHit(x0,z0,F.nx,F.nz,sw/2+0.1,y0+bot-0.07,y0+bot+h+0.07);
-      if(hit()){const wb=winAbove(x0,z0,F.nx,F.nz,sw/2+0.15,y0+3.5)-0.14;h=Math.min(h,Math.max(0.36,wb-0.07-(y0+3.2)));bot=Math.min(bot,wb-0.07-h-y0);if(bot<3.2||hit()){nwin++;continue;}}}/* (no bays found: the old height, lowered under the first windows, or left out) */
+    let bot;if(G){bot=G.fb-y0+0.09;/* (the board's foot on the transom head: the fascia over the openings) */const top=Math.min(winAbove(x0,z0,F.nx,F.nz,sw/2+0.15,G.fb+0.45)-0.14,y0+(HH||99)-0.45);h=Math.min(HT[sz]*K*(pj?1.8:1),top-(y0+bot)-0.07,Math.max(0.38*K,sw/(pj?1.9:2.6)));if(h<0.3){h=Math.min(0.36,G.ft-G.fb-0.16);if(h<0.26||y0+bot+h+0.07>top+0.14){nwin++;continue;}}}
+    else{const hs=[Math.min(h,HT[sz]*K)];if(pj)hs.unshift(Math.min(Math.max(h*1.8,sw/2.4),HT[sz]*K*1.8));/* (on the square: a bigger board first, the old one if that hits a window) */let fit=false;
+      for(const h1 of hs){bot=co!==null?4.3:4.0;h=h1;const hit=()=>winHit(x0,z0,F.nx,F.nz,sw/2+0.1,y0+bot-0.07,y0+bot+h+0.07);
+        if(hit()){const wb=winAbove(x0,z0,F.nx,F.nz,sw/2+0.15,y0+3.5)-0.14;h=Math.min(h,Math.max(0.36,wb-0.07-(y0+3.2)));bot=Math.min(bot,wb-0.07-h-y0);if(bot<3.2||hit())continue;}fit=true;break;}if(!fit){nwin++;continue;}}/* (no bays found: the old height, lowered under the first windows, or left out) */
     if(HH&&HH<bot+h+0.4)continue;/* (a one-storey shed shorter than the board) */
     if(SIGN_KEEP.some(k=>{const dx=x0-k.x,dz=z0-k.z;return Math.abs(dx*F.nx+dz*F.nz)<2.5&&Math.abs(dx*F.nz-dz*F.nx)<k.hw+sw/2;}))continue;
-    const r={x:x0+F.nx*off,z:z0+F.nz*off,nx:F.nx,nz:F.nz,tx:F.nz,tz:-F.nx,off:0,y0,bot,h,sw,name:bz.name,cat:bz.cat,blade:false,big:sz>=3,nb:G?G.n:0,sz,vin:K>1};
+    const r={x:x0+F.nx*off,z:z0+F.nz*off,nx:F.nx,nz:F.nz,tx:F.nz,tz:-F.nx,off:0,y0,bot,h,sw,name:bz.name,cat:bz.cat,blade:false,big:sz>=3,nb:G?G.n:0,sz,vin:K>1,pj};
     {/* boards of neighbouring facades never overlap (each facade spaces its own shops only): this one shrinks to the free side, or is left out */
       let a0=-sw/2,a1=sw/2;for(const q of BIZSIGNS){if(Math.abs(q.x-r.x)>14||Math.abs(q.z-r.z)>14||q.nx*r.nx+q.nz*r.nz<0.8)continue;const dx=q.x-r.x,dz=q.z-r.z,v=dx*r.nx+dz*r.nz;if(Math.abs(v)>1.2||Math.abs((q.y0+q.bot+q.h/2)-(y0+bot+h/2))>(q.h+h)/2+0.2)continue;
         const u=dx*r.tx+dz*r.tz,q0=u-q.sw/2-0.2,q1=u+q.sw/2+0.2;if(q1<=a0||q0>=a1)continue;if(u>0)a1=Math.min(a1,q0);else a0=Math.max(a0,q1);}
       if(a1-a0<1.2)continue;if(a1-a0<sw-0.01){const c=(a0+a1)/2;r.x+=r.tx*c;r.z+=r.tz*c;r.sw=a1-a0;r.h=Math.min(r.h,Math.max(0.36,r.sw/2.6));}}
     // the blade: on the pier at one end of the business's front (between the bays, so between the windows above), where the street is wide enough
-    const bh=clamp(HH?HH-bot-h-1.2:2,1.2,sz>=3||K>1?2.8:2.2),by=bot+h+0.35+bh/2;/* (the area's blades taller: letters stacked down them) */
+    const bh=clamp(HH?HH-bot-h-(pj?0.9:1.2):2,1.2,pj?(QUAL.low?4:7.5):sz>=3||K>1?2.8:2.2),by=bot+h+0.35+bh/2;/* (on the square: up the storeys, Times Square style) *//* (the area's blades taller: letters stacked down them) */
     for(const be of [clamp(s+w/2-(G?0.15:0.35),0.4,F.len-0.4),clamp(s-w/2+(G?0.15:0.35),0.4,F.len-0.4)]){const [bx,,bz2]=P(be,off,0);
-      if(!((HH||0)>=bot+h+bh+1.2)||BLADES.some(b=>hyp(b[0]-bx,b[1]-bz2)<8))break;const P2=(u,o)=>{const p=P(u,o+off,0);return [p[0],p[2]];};
+      if(!((HH||0)>=bot+h+bh+(pj?0.9:1.2))||BLADES.some(b=>hyp(b[0]-bx,b[1]-bz2)<(pj?4.5:8)))break;const P2=(u,o)=>{const p=P(u,o+off,0);return [p[0],p[2]];};
       if(winHit(bx,bz2,F.nx,F.nz,0.12,y0+by-bh/2,y0+by+bh/2))continue;/* (a window behind it: the other end) */
       if(awnClear(P2,be)>=3.5&&signSpot(bx+F.nx*0.7,y0+by,bz2+F.nz*0.7,0.6,bh/2)){r.blade=true;r.bu=(bx-r.x)*r.tx+(bz2-r.z)*r.tz;r.by=by;r.bh=bh;BLADES.push([bx,bz2]);nb++;}break;}
     /* its shopfront's openings, in the sign's frame, for the neon round its way in (bizsigns.js entrance): per bay [u, v (out from the sign's plane), width, glass width,
@@ -3363,8 +3366,102 @@ function oldLampNow(x,z,zone){{const q=toCurb(x,z);if(!q)return false;[x,z]=q;}i
     addLight(x,4,z,0xff8424,22,25).p=2;addHalo(x,4.1,z,3.4,'#ff9a30',0.6);addHalo(x,4.1,z,9,'#ff8424',0.13);lampPool(x,z,9,0xff8a2a,2.4);
     {const g=nearestSeg(x,z,r=>r.n==='Rue de la Commune Est');if(g){const u=clamp((x-g.ax)*g.tx+(z-g.az)*g.tz,0,g.l),dx=g.ax+g.tx*u-x,dz=g.az+g.tz*u-z,l=hyp(dx,dz);if(l>1)lampPool(x+dx/l*2.5,z+dz/l*2.5,7,0xff8a2a,1.6);}}/* and a second pool out on the roadway */
     addStreak(x,z,0.6,5.5,0xff8424,0.42);addObb(x,z,0.15,0.15,0,4.8,-1);return true;}
+  if(onPJC(x,z)){pjcLampLight(x,z);return true;}/* Place Jacques-Cartier: a big warm pool on the cobbles */
   addLight(x,4,z,0xffc68a,13,18).p=2;addHalo(x,4.1,z,2.8,'#ffd29a',0.45);addHalo(x,4.1,z,7,'#ffc68a',0.08);lampPool(x,z,5.5,0xffc68a);addStreak(x,z,0.5,4.5,0xffc68a,0.34);addObb(x,z,0.15,0.15,0,4.8,-1);return true;
 }
+/* ---------------------------------------------------------------- Place Jacques-Cartier alive (owner, 2026-11-30: "make the lamp lights hit the ground,
+   more terraces that fit the business, way larger neon signs, Shibuya or Times Square almost but without going crazy").
+   The square's frame: from the top by Notre-Dame (t 0) down to de la Commune, s across (its east row s>0, the west row s<0) */
+let PJF=null;const PJC_OFF=typeof location!=='undefined'&&/[?&]pjcoff/.test(location.search);/* (?pjcoff: the square as it was, to compare) */function pjcFrame(){if(PJF||PJC_OFF)return PJF;const L=DETAILS.pjcLife;if(!L||!L.spot)return null;const o=L.spot(0,0),e=L.spot(0.8,0),l=hyp(e[0]-o[0],e[1]-o[1])||1,ax=(e[0]-o[0])/l,az=(e[1]-o[1])/l;
+  return PJF={ox:o[0],oz:o[1],ax,az,nx:az,nz:-ax,len:l/0.8,T:(x,z)=>[(x-o[0])*ax+(z-o[1])*az,(x-o[0])*az-(z-o[1])*ax],P:(t,s)=>[o[0]+ax*t+az*s,o[1]+az*t-ax*s]};}
+export function onPJC(x,z,m=0){const f=pjcFrame();if(!f)return false;const [t,s]=f.T(x,z);return t>-6-m&&t<f.len+4+m&&Math.abs(s)<21+m;}
+function pjcAcross(nx,nz){const f=pjcFrame();return !!f&&Math.abs(nx*f.nx+nz*f.nz)>0.85;}/* (a wall facing across the square, not down a side street) */
+/* its lamps: a warm pool on the cobbles you can see from across the square (the light map's lamp twice as strong and wider, a big soft disc under it) */
+/* a pool laid on the slope (the square falls ~6% to the river: a flat disc sank into the cobbles uphill of the lamp, only its downhill half showed), and a hand higher (the walks' pavers stand proud of the middle's) */
+function slopePool(x,z,r,col,k=1){const c=new THREE.Color(col),gx=(OFS(x+1,z)-OFS(x-1,z))/2,gz=(OFS(x,z+1)-OFS(x,z-1))/2;
+  beams.add(POOLDISC,mat(x,0.3,z,-Math.atan(gz),0,Math.atan(gx),r,1,r),(X,Y,Z)=>{const d=Math.min(1,hyp(X-x,Z-z)/r);const f=Math.pow(1-d,1.4)*0.26*k;return new THREE.Color(c.r*f,c.g*f,c.b*f);});}
+function pjcLampLight(x,z){addLight(x,4,z,0xffb46a,26,27).p=2;addHalo(x,4.1,z,3.2,'#ffcf8a',0.55);addHalo(x,4.1,z,10,'#ffb060',0.11);slopePool(x,z,6,0xffb46a,1.6);slopePool(x,z,11.5,0xffb46a,0.8);addStreak(x,z,0.6,5.5,0xffb86e,0.4);addObb(x,z,0.15,0.15,0,4.8,-1);}
+/* after the signs and the lamps are final (finishSigns, flushLamps): more lamps down the square, a terrace for every restaurant, café and bar on it,
+   café islands in the middle, light spilling from the shopfronts; the seats, waiters and big signs go to events.js (DETAILS.pjc) */
+function pjcAlive(){const f=pjcFrame();if(!f)return;const ta=TERR.anchor;TERR.anchor=null;const t0=performance.now();
+  const PJ=DETAILS.pjc={seats:[],wait:[],stand:[],big:[],terr:[],isl:[]};const L=DETAILS.pjcLife,busy=[];/* (spots taken: performers, painters, kiosks) */
+  for(const p of (L.perf||[]))busy.push([p.x,p.z,3]);for(const p of (DETAILS.painters||[]))busy.push([p.x,p.z,2]);for(const p of (DETAILS.caleStand||[]))busy.push([p.x,p.z,3]);
+  {const [x,z]=L.spot(0.2,0.25);busy.push([x,z,3.5]);}{const [x,z]=L.spot(0.74,0);busy.push([x,z,2.5]);}{const n=nelsonXZ();if(n)busy.push([n[0],n[1],4.5]);}
+  const free=(x,z,r)=>!busy.some(b=>hyp(b[0]-x,b[1]-z)<b[2]+r)&&!near(POSTS,x,z,r+0.3)&&!TREES.some(t=>Math.abs(t.x-x)<r+0.8&&Math.abs(t.z-z)<r+0.8&&hyp(t.x-x,t.z-z)<r+0.8);
+  const band=(t,sd)=>{for(let s=0;s<16;s+=0.25){const [x,z]=f.P(t,sd*(16-s));const m=maskAt(x,z);if(m!==M.WALK&&m!==M.BLD)return sd*(16-s+0.25);}return null;};/* (the edge of the square's middle, from each side's sidewalk) */
+  // ---- 1. lamps down both edges of the middle: a heritage lantern every 18 m where nothing stands
+  let nl=0;for(let t=18;t<f.len-4;t+=18)for(const sd of [-1,1]){const b=band(t,sd)??sd*6.5;const [x,z]=f.P(t,b-sd*0.9);const m=maskAt(x,z);if(m===M.ROAD||m===M.BLD||inXwalk(x,z,1)||!free(x,z,1.6)||onTrack(x,z,7,'street lamp'))continue;
+    if(!place('heritage_lamp',x,0,z,Math.atan2(f.ax,f.az),1.15))continue;POSTS.push([x,z]);signSpot(x,3.7,z,0.35,0.6,true);glow.add(SPH0,mat(x,4.02,z,0,0,0,0.12,0.16,0.12),0xfff0d8,3);pjcLampLight(x,z);busy.push([x,z,1]);nl++;}
+  /* a soft warm fill over the middle (the square glows between the pools; decorative, so the real point lights stay with the lamps) */
+  for(let t=12;t<f.len;t+=16)for(const s of [-3.5,3.5]){const [x,z]=f.P(t,s);addLight(x,7,z,0xffc890,9,20).p=0;}
+  // ---- 2. terraces: every restaurant, café and bar facing the square, by the middle's edge, a 2.4 m walk left before its windows
+  const SIDE=BIZSIGNS.filter(r=>r.pj&&['resto','cafe','bar'].includes(r.cat)&&!/^(Galerie|Boutique|Souvenirs|Marche|Curateur|Tourisme)/i.test(r.name));
+  const FAST=/DQ|Orange Julius|Yumi|Slice|Puffs|Valentine|Ben & Jerry|Burger|Poutine|Kebab|Queues de Castor|Cr[eé]merie/i,IRON=0x15161a,rects=[];let nt=0,nseat=0;const names=[];
+  for(const r of SIDE){if(names.includes(r.name.slice(0,18)))continue;/* (one business, one terrace: L'Usine's two fronts) */const sp=frontSpec(r.name,r.cat),fast=FAST.test(r.name),bar=r.cat==='bar'||/Saloon|Pub|Bar\b/i.test(r.name),cafe=r.cat==='cafe'||fast;
+    const tx=r.tx,tz=r.tz,nx=r.nx,nz=r.nz,P=(u,v)=>[r.x+tx*u+nx*v,r.z+tz*u+nz*v],ry=Math.atan2(tx,tz);
+    let vw=-2;while(vw<4&&maskAt(...P(0,vw))===M.BLD)vw+=0.1;/* (the shopfront line, as the mask has it) */const v0=Math.max(3.0,vw+2.6);
+    let vb=v0;while(vb<v0+9&&maskAt(...P(0,vb))===M.WALK)vb+=0.2;const v1=Math.min(v0+5.2,vb-0.45),D=v1-v0;if(D<2.2)continue;
+    /* its own stretch of the wall (the plan storefronts() drew), less a margin: never in front of the next shop */
+    let a=-Math.max(2,r.sw/2+0.8),b=-a;{const q=SIGNPLAN.find(q=>q.bz.name===r.name&&hyp(q.x-r.x,q.z-r.z)<9);if(q){const ur=(r.x-q.F.ax)*q.F.tx+(r.z-q.F.az)*q.F.tz,sg=q.F.tx*tx+q.F.tz*tz>0?1:-1;const A=(q.lo-ur)*sg,B=(q.hi-ur)*sg;a=Math.max(Math.min(A,B)+0.35,-4.6);b=Math.min(Math.max(A,B)-0.35,4.6);}}
+    if(b-a<3.0)continue;
+    /* the whole deck on the paving: no road, no crosswalk, no other terrace, nothing built */
+    {let bad=false;for(let u=a;u<=b+0.01&&!bad;u+=(b-a)/4)for(let v=v0;v<=v1+0.01;v+=D/3){const [x,z]=P(u,v),m=maskAt(x,z);if(m===M.ROAD||m===M.BLD||m===M.WATER||inXwalk(x,z,0.5)||rects.some(q=>hyp(q[0]-x,q[1]-z)<q[2])){bad=true;break;}}if(bad)continue;}
+    names.push(r.name.slice(0,18));const L2=b-a,uc=(a+b)/2,vc=(v0+v1)/2,[cx,cz]=P(uc,vc);rects.push([cx,cz,Math.hypot(L2,D)/2+0.8]);
+    const door=(()=>{const d=(r.bays||[]).find(q=>q[6]>0);return d?clamp(d[7],a+0.8,b-0.8):clamp(0,a+0.8,b-0.8);})();
+    const fr=hexN(sp.fr||'#2a2a2a'),acc=hexN((sp.aw&&sp.aw[1])||sp.ac||'#a82028'),wood=0x6a4a30;
+    // the fence: planter boxes in the shop's paint, a low hedge and flowers on them; a gap on the walkway side, at its door
+    const PB=(u,v,len,rot)=>{const [x,z]=P(u,v);const rr=ry+(rot?PI/2:0);props.add(BOXB,mat(x,0,z,0,rr,0,0.34,0.4,len),fr);props.add(BOXB,mat(x,0.4,z,0,rr,0,0.3,0.2,len-0.06),0x2f5a2c);
+      for(let k=0;k<Math.floor(len/0.45);k++){const o=-len/2+0.22+k*0.45;props.add(SPH0,mat(x+(rot?nx:tx)*o,0.62,z+(rot?nz:tz)*o,0,0,0,0.07,0.06,0.07),k%2?acc:0xf2e6d0);}};
+    for(let u=a+0.55;u<b-0.5;u+=1.0)PB(u+0.45,v1,0.94,false);/* the side toward the middle */
+    for(const ue of [a,b])for(let v=v0+0.5;v<v1-0.4;v+=1.0)PB(ue,v+0.45,0.94,true);/* both ends */
+    for(let u=a+0.55;u<b-0.5;u+=1.0)if(Math.abs(u+0.45-door)>0.95)PB(u+0.45,v0,0.94,false);/* the walkway side, open at the door */
+    for(const [u,v] of [[a,v0],[a,v1],[b,v0],[b,v1]]){const [x,z]=P(u,v);props.add(CYLB,mat(x,0,z,0,0,0,0.035,2.75,0.035),IRON);addObb(x,z,0.12,0.12,0,2.7,-1);
+      if(bar){glow.add(BOXB,mat(x,2.75,z,0,ry,0,0.16,0.22,0.16),0xffb050,2.4);props.add(BOXB,mat(x,2.97,z,0,ry,0,0.2,0.04,0.2),IRON);}}/* a post at each corner for the lights; lanterns on them at a bar */
+    {const pal=bar?[0xffa850,0xff8a3a,0xffc070]:FESTOON[2];const S=(u0,v0_,u1,v1_)=>{const [x0,z0]=P(u0,v0_),[x1,z1]=P(u1,v1_);festoon(x0,2.7,z0,x1,2.7,z1,0.28,0.48,pal,false);};S(a,v1,b,v1);S(a,v0,b,v0);S(a,v0,b,v1);S(a,v1,b,v0);}/* string lights: along both sides and crossed over the tables */
+    {const [x,z]=P(uc,v1-0.3);addObb(x,z,0.2,L2/2,ry,0.8,-1);for(const ue of [a,b]){const [ex,ez]=P(ue,vc);addObb(ex,ez,D/2,0.2,ry,0.8,-1);}}
+    // the tables: the trade's own (bistro tables and chairs at a restaurant or bar, little round café tables at a café or a counter), a candle on each
+    const TB=cafe?'cafe_table':'terrace_table',CH=cafe?'cafe_chair':'terrace_chair',cs=cafe?0.7:0.62,ty=cafe?0.76:0.8;
+    const nr=Math.max(1,Math.floor((L2-0.6)/(cafe?2.0:2.1))),nc=Math.max(1,Math.floor((D-0.7)/1.75));let ti=0;
+    for(let i=0;i<nr;i++)for(let j=0;j<nc;j++){const u=a+L2*(i+0.5)/nr,v=v0+0.5+(D-1.0)*(nc>1?j/(nc-1):0.5);const [x,z]=P(u,v);if(near(POSTS,x,z,1.0)||TREES.some(t=>hyp(t.x-x,t.z-z)<1.2)||near(TERR_SPOTS,x,z,1.1))continue;
+      if(!place(TB,x,0,z,ry))continue;TERR_SPOTS.push([x,z]);addObb(x,z,0.4,0.4,ry,0.8,-1);glow.add(CYLB,mat(x,ty,z,0,0,0,0.035,0.07,0.035),0xffc070,2.6);if(ti%3===0)addHalo(x,ty+0.1,z,0.45,'#ffc070',0.45);if(ti%2)AUDIT.CUPS.push([x+tx*0.18,z+tz*0.18,ty-0.01]);/* (a cup steaming on some: wow.js) */
+      for(const s3 of [-1,1]){const cx2=x+tx*s3*cs,cz2=z+tz*s3*cs,yaw=Math.atan2(-tx*s3,-tz*s3);if(place(CH,cx2,0,cz2,yaw)){PJ.seats.push([cx2,cz2,yaw,(Math.sin(cx2*12.9898+cz2*78.233)*43758.5453%1+1)%1]);nseat++;}}
+      if((i+j)%2===0){props.add(CYLB,mat(x,0,z,0,0,0,0.025,2.15,0.025),0xd8d4cc);props.add(CONEB,mat(x,2.2,z,PI,ry,0,0.15,1.0,0.15),(i+j)%4?acc:0xf2ece0);}/* parasols in the house colours, furled (open, they hid the signs) */ti++;}
+    {const [mx,mz]=P(door+(door<uc?0.75:-0.75),v0+0.4);for(const sd of [-1,1]){const ox=mx+nx*sd*0.14,oz=mz+nz*sd*0.14;props.add(BOXB,mat(ox,0,oz,sd*0.16,ry+PI/2,0,0.62,0.95,0.04),0x3a2a1c);const lean=y=>sd*(0.025-y*0.16);props.add(BOX,mat(ox+nx*lean(0.55),0.55,oz+nz*lean(0.55),sd*0.16,ry+PI/2,0,0.5,0.6,0.01),0x1c2420);
+      for(let k=0;k<3;k++){const y=0.72-k*0.14,e=lean(y)+sd*0.007;props.add(BOX,mat(ox+nx*e,y,oz+nz*e,sd*0.16,ry+PI/2,0,0.36-k*0.06,0.03,0.006),0xe8e4d8);}}addObb(mx,mz,0.35,0.2,ry,1,-1);}/* the menu just inside the way in (the walk stays clear): an A-board, chalk on slate (batched: no draw of its own) */
+    {const [wx,wz]=P(door+(door<uc?-0.3:0.3),v0+0.6);PJ.wait.push([wx,wz,Math.atan2(nx,nz)]);}/* a waiter now and then, just inside the gap */
+    addLight(cx,2.5,cz,0xffc27a,6,Math.max(8,L2)).p=1;slopePool(cx,cz,Math.max(L2,D)*0.75,0xffc27a,0.7);
+    {const [dx,dz]=P(door,1.2);addLight(dx,1.4,dz,bar?0xffa860:0xffd4a0,6,8).p=1;}/* (the light from its open door, out over the walk) */
+    PJ.terr.push({name:r.name,x:cx,z:cz,L:+L2.toFixed(1),D:+D.toFixed(1),tables:ti,kind:TB,inside:(x,z)=>{const dx=x-r.x,dz=z-r.z,u=dx*tx+dz*tz,v=dx*nx+dz*nz;return u>a-0.5&&u<b+0.5&&v>v0-0.5&&v<v1+0.5;}});nt++;}
+  /* the square's chatting groups, strollers and kids (actors.js spawnSquareLife) never stand among the tables */
+  {const out=q=>!PJ.terr.some(T=>T.inside(q.x,q.z));const n0=L.crowd.length+L.stroll.length+L.kids.length;L.crowd=L.crowd.filter(out);L.stroll=L.stroll.filter(out);L.kids=L.kids.filter(out);PJ.moved=n0-L.crowd.length-L.stroll.length-L.kids.length;}
+  /* light from every shop on the square spilling out over the walk (the ones without a terrace too) */
+  for(const r of BIZSIGNS)if(r.pj&&!PJ.terr.some(q=>q.name===r.name))addLight(r.x+r.nx*1.8,1.3,r.z+r.nz*1.8,0xffd4a0,5,8).p=1;
+  // ---- 3. café islands in the middle: a little counter under a striped canopy, a few tables round it, the path down the middle kept clear
+  let ni=0;for(let t0=0.26;t0<0.7;t0+=0.03)for(const sd of [-1,1]){if(ni>=3)break;const t=t0*f.len,s=sd*3.8;const [cx,cz]=f.P(t,s);if(!free(cx,cz,2.0)||PJ.isl.some(q=>hyp(q[0]-cx,q[1]-cz)<28))continue;
+    let ok=true;for(const [dt,ds] of [[-3,-1.6],[3,-1.6],[-3,1.6],[3,1.6],[0,0]]){const [x,z]=f.P(t+dt,s+ds),m=maskAt(x,z);if(m===M.ROAD||m===M.BLD||inXwalk(x,z,0.5)){ok=false;break;}}if(!ok)continue;
+    const ry=Math.atan2(f.ax,f.az),col=[0x1f4a6a,0x8a1f2a,0x2a5a3a][ni],P=(dt,ds)=>f.P(t+dt,s+ds);
+    props.add(CYLB,mat(cx,0,cz,0,0,0,0.75,1.05,0.75),col);props.add(CYLB,mat(cx,1.05,cz,0,0,0,0.82,0.06,0.82),0x3a2a1c);props.add(CYLB,mat(cx,1.1,cz,0,0,0,0.06,1.6,0.06),0x2a2a2e);
+    for(let k=0;k<8;k++)props.add(CONEB,mat(cx,2.7,cz,0,k*PI/4,0,1.35,0.55,1.35),k%2?col:0xf2ece0);/* (a striped canopy: eight cones, two colours, round the pole) */
+    glow.add(CYLB,mat(cx,0.98,cz,0,0,0,0.78,0.05,0.78),0xffd090,1.6);addLight(cx,2.4,cz,0xffc480,9,10).p=1;addHalo(cx,2.2,cz,3,'#ffd090',0.18);addObb(cx,cz,0.85,0.85,0,2.8,-1);
+    for(const dt of [-2.7,2.7]){const [x2,z2]=P(dt,0);if(!free(x2,z2,0.9))continue;if(!place('cafe_table',x2,0,z2,ry))continue;TERR_SPOTS.push([x2,z2]);addObb(x2,z2,0.4,0.4,ry,0.8,-1);glow.add(CYLB,mat(x2,0.76,z2,0,0,0,0.035,0.07,0.035),0xffc070,2.6);
+      for(const s3 of [-1,1]){const cx2=x2+f.nx*s3*0.7,cz2=z2+f.nz*s3*0.7,yaw=Math.atan2(-f.nx*s3,-f.nz*s3);if(place('cafe_chair',cx2,0,cz2,yaw)){PJ.seats.push([cx2,cz2,yaw,(Math.sin(cx2*12.9898+cz2*78.233)*43758.5453%1+1)%1]);nseat++;}}}
+    {const [wx,wz]=f.P(t,s-sd*1.1);PJ.wait.push([wx,wz,Math.atan2(-f.nx*sd,-f.nz*sd)]);}busy.push([cx,cz,4]);PJ.isl.push([cx,cz]);ni++;}
+  // ---- 4. people about: photographers by the column and the show, families, friends meeting (events.js shows more at the evening peak)
+  for(let i=0;i<26;i++){const t=(0.08+0.84*((i*0.618)%1))*f.len,s=((i*0.377)%1-0.5)*9;const [x,z]=f.P(t,s);if(!free(x,z,0.8)||maskAt(x,z)===M.ROAD||inXwalk(x,z,0.3))continue;const k=(i*0.7548)%1;
+    PJ.stand.push([x,z,(i*2.39)%TAU,k,i%5===0?'photo':i%7===3?'kid':'stand']);busy.push([x,z,0.7]);}
+  // ---- 5. big signs over the square (events.js draws them, one mesh): words on the roofline and two scrolling tickers on the cornices
+  {const facs=[];const seen=new Set();for(const q of SIGNPLAN){const F=q.F;if(seen.has(F)||!onPJC(q.x,q.z)||!pjcAcross(F.nx,F.nz))continue;seen.add(F);const HH=F.b.city?(F.Hr>0?F.Hr:12):F.H;if(!(HH>=10)||F.len<10)continue;facs.push({F,HH,sc:F.len*HH});}
+    facs.sort((p,q)=>q.sc-p.sc);const TXT=[['PLACE JACQUES-CARTIER','roof','#ffd890','#ff9a3a'],['TERRASSES OUVERTES  ·  MUSIQUE CE SOIR  ·  CRÊPES ET GAUFRES  ·  BIENVENUE  ·  ','tick','#7af0ff','#ff4ad8'],
+      ['VIEUX-MONTRÉAL','roof','#ff4a5a','#ffd0a0'],['CALÈCHES  ·  ARTISTES  ·  FLEURS  ·  CAFÉS  ·  BONNE SOIRÉE  ·  ','tick','#ffe45a','#5af0c0'],['CAFÉS · TERRASSES','roof','#7ad0ff','#ffffff']];
+    const used=[];for(const {F,HH} of facs){if(PJ.big.length>=TXT.length)break;const u=F.len/2,x=F.ax+F.tx*u,z=F.az+F.tz*u;if(used.some(p=>hyp(p[0]-x,p[1]-z)<26))continue;used.push([x,z]);
+      const [txt,kind,c1,c2]=TXT[PJ.big.length],ea=eaveAt(x,z,F.nx,F.nz),gy=F.gy??OFS(x,z),top=ea===ea?ea:gy+HH,w=kind==='tick'?Math.min(F.len*0.8,16):Math.min(F.len*0.85,txt.length*0.95,20),h=kind==='tick'?0.9:2.1;
+      const y=kind==='tick'?top-h-0.25:top+0.15,co=cityFront(x,z,F.nx,F.nz),off=(co>-9?Math.max(0,co):0)+0.35;/* (a ticker on the cornice band, over the top windows; the words standing on the roof's edge) */
+      PJ.big.push({x:x+F.nx*off,z:z+F.nz*off,y,w,h,tx:F.tx,tz:F.tz,nx:F.nx,nz:F.nz,txt,kind,c1,c2});
+      {const P=(a,v,yy,sx,sy,sz)=>mat(x+F.nx*(off-v)+F.tx*a,yy,z+F.nz*(off-v)+F.tz*a,0,Math.atan2(F.nx,F.nz),0,sx,sy,sz);TERR.anchor=0;
+        if(kind==='roof'){props.add(BOXB,P(0,0.25,y-0.05,w+0.4,0.12,0.5),0x1a1a1e);for(const e of [-w/2+0.3,0,w/2-0.3])props.add(BOXB,P(e,0.45,y-0.05,0.08,h+0.2,0.08),0x1a1a1e);}/* (an iron frame behind the letters, braced back to the roof) */
+        else props.add(BOXB,P(0,0.12,y-0.08,w+0.3,h+0.16,0.18),0x0c0c10);TERR.anchor=null;}
+      const lc=new THREE.Color(c1).getHex();addLight(x+F.nx*(off+1.2),kind==='tick'?y-OFS(x,z)-1:y-OFS(x,z)-2,z+F.nz*(off+1.2),lc,kind==='tick'?10:14,kind==='tick'?12:16).p=0;}}
+  TERR.anchor=ta;console.info('[pjc] lamps',nl,'terraces',nt,'(',PJ.terr.map(q=>q.name).join(', '),') seats',nseat,'islands',ni,'people',PJ.stand.length,'big signs',PJ.big.length,Math.round(performance.now()-t0)+' ms');}
 function onCommuneEst(x,z){const g=nearestSeg(x,z,r=>r.n==='Rue de la Commune Est');if(!g)return false;const dx=g.bx-g.ax,dz=g.bz-g.az,L2=dx*dx+dz*dz||1,u=clamp(((x-g.ax)*dx+(z-g.az)*dz)/L2,0,1);return hyp(x-g.ax-dx*u,z-g.az-dz*u)<18;}
 /* every 24 m along Rue de la Commune Est, a heritage lantern on each kerb where none stands yet (the street was too dark for what it is) */
 function communeEstLamps(){let n=0;for(const r of D.roads||[]){if(r.n!=='Rue de la Commune Est'||!r.seg||!r.veh)continue;let acc=12;
@@ -7680,7 +7777,7 @@ export function soundSpots(x,z){const o={trees:[],water:null,far:null,wd:1e9,fro
   {let bd=21;for(let a=0;a<12;a++){const dx=Math.cos(a*0.5236),dz=Math.sin(a*0.5236);for(let s=1;s<bd;s++)if(maskAt(x+dx*s,z+dz*s)===M.BLD){bd=s;o.front=[x+dx*(s-0.6),z+dz*(s-0.6)];break;}}}
   if(!BIZG)ambienceAt(x,z);{const gx=Math.floor(x/40),gz=Math.floor(z/40);for(let i=gx-1;i<=gx+1;i++)for(let j=gz-1;j<=gz+1;j++)for(const b of BIZG.get(i*65536+j)||[]){const d=hyp(b[0]-x,b[1]-z);if(d<32)o.cafes.push([b[0],b[1],d]);}o.cafes.sort((a,b)=>a[2]-b[2]);if(o.cafes.length>3)o.cafes.length=3;}
   const proj=(g,lim)=>{if(!g)return null;const px=x-g.ax,pz=z-g.az,u=clamp(px*g.tx+pz*g.tz,0,g.l),d=hyp(px-g.tx*u,pz-g.tz*u);return d<lim?{x:g.ax+g.tx*u,z:g.az+g.tz*u,tx:g.tx,tz:g.tz,u,l:g.l,ax:g.ax,az:g.az,d,n:g.r.n||''}:null;};
-  o.square=proj(nearestSeg(x,z,r=>r.k==='pedestrian'||/^Place /.test(r.n||'')),22);o.road=proj(nearestSeg(x,z,r=>r.veh&&r.k!=='service'),45);
+  o.square=proj(nearestSeg(x,z,r=>r.k==='pedestrian'||/^Place /.test(r.n||'')),22);o.pjc=DETAILS.pjc&&onPJC(x,z,12)?DETAILS.pjc.terr:null;/* (Place Jacques-Cartier's terraces: audio.js) */o.road=proj(nearestSeg(x,z,r=>r.veh&&r.k!=='service'),45);
   if(!CHD){CHD=[];const c=geo(45.5079,-73.5608);/* Chinatown: de la Gauchetière and Clark between Saint-Urbain and Saint-Laurent (the map has no 'china' zone) */for(const F of FACADES)if(F.biz)for(const b of F.biz){const bx=F.ax+F.tx*b.s,bz=F.az+F.tz*b.s;if(hyp(bx-c[0],bz-c[1])<115)CHD.push([bx,bz]);}}
   for(const q of CHD){const d=hyp(q[0]-x,q[1]-z);if(d<45)o.doors.push([q[0],q[1],d]);}o.doors.sort((a,b)=>a[2]-b[2]);if(o.doors.length>3)o.doors.length=3;
   return o;}

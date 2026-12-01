@@ -217,7 +217,7 @@ function paintOwn(k,r){const sp=r.sp,g=slotG,col=sp.c||'#ff4030',c2=sp.c2||col,k
 function stackText(r){if(r._st!==undefined)return r._st;const sp=r.sp;let t=String(sp.t||r.name).split('\n')[0];t=(sp.gf?gfUp(sp,t):t).toLocaleUpperCase('fr-CA').replace(/[^\p{L}\p{N}&]+/gu,' ').trim();
   if(t.replace(/ /g,'').length>9){const w=t.split(' ').filter(x=>x.length>=3&&!/^(LE|LA|LES|DU|DES|DE|THE|ET|AND)$/.test(x));t=(w.sort((a,b)=>b.length-a.length)[0]||t).slice(0,9);}
   t=t.replace(/ /g,'');return r._st=t.length>=2?t:'';}
-function bladeDims(r){const N=Math.max(2,stackText(r).length),bh=r.bh,pitch=(bh-0.24)/N,Lh=pitch*0.84,bw=clamp(Lh*1.08,0.36,0.62);return {N,pitch,Lh,Lw:bw*0.78,bw};}
+function bladeDims(r){const N=Math.max(2,stackText(r).length),bh=r.bh,pitch=(bh-0.24)/N,Lh=pitch*0.84,bw=clamp(Lh*1.08,0.36,r.pj?1.1:0.62);/* (Place Jacques-Cartier's blades run up the storeys, wider) */return {N,pitch,Lh,Lw:bw*0.78,bw};}
 function paintStack(k,r){const sp=r.sp,g=slotG,txt=stackText(r),N=txt.length,cw=SW/N,{Lh,Lw}=bladeDims(r),kx=(cw/SH)/(Lw/Lh);const col=sp.c2||sp.c||'#ff4030',kind=sp.gf?(sp.gf[5]==='s'?'os':'o'):(FT[sp.f]||FT.sans)[2];
   g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,SW,SH);
   const css=z=>sp.gf?gfCss(sp,z):(FT[sp.f]||FT.sans)[0].replace('%',z);g.font=css(100);let a=0,d=0,mw=0;for(const ch of txt){const m=g.measureText(ch);a=Math.max(a,m.actualBoundingBoxAscent||70);d=Math.max(d,m.actualBoundingBoxDescent||0);mw=Math.max(mw,m.width);}
@@ -469,15 +469,15 @@ function grid(){GRID=new Map();let nb=0;BIZSIGNS.forEach((r,i)=>{r.id=i;r.slot=-
   const satOf=c=>{_cs.set(c);const mx=Math.max(_cs.r,_cs.g,_cs.b);return mx?(mx-Math.min(_cs.r,_cs.g,_cs.b))/mx:0;};
   let nl=0;if(VIN)for(const r of BIZSIGNS){if(!r.vin)continue;const sp=r.sp,fx=sp.fx==='flicker'?1+Math.floor(hash(r.name+'|fl')*4):sp.fx==='blink'?5:sp.fx==='chase'||sp.fx==='buzz'?13+Math.floor(hash(r.name)*2):-1;
     let lc=sp.c||'#ff6040';if(sp.c2&&satOf(lc)<0.3&&satOf(sp.c2)>satOf(lc))lc=sp.c2;
-    const L=addLight(r.x+r.nx*1.5,r.bot,r.z+r.nz*1.5,lc,r.open?12:1.4,clamp(8+r.sw*0.8,9,13),r.open?fx:-1);L.sign=1;L.dk=1.25;L.fx=fx;r.L=L;nl++;
-    if(r.blade){const bx=r.x+r.tx*(r.bu||0)+r.nx*1.0,bz=r.z+r.tz*(r.bu||0)+r.nz*1.0;const L2=addLight(bx,r.by,bz,sp.c2||sp.c||'#ff6040',r.open?6:0.7,10,r.open?fx:-1);L2.sign=1;L2.dk=1.25;L2.fx=fx;r.L2=L2;nl++;}}
+    const pk=r.pj?1.5:1;/* (on Place Jacques-Cartier: bigger signs, more light on the cobbles and the terraces) */const L=addLight(r.x+r.nx*1.5*pk,r.bot,r.z+r.nz*1.5*pk,lc,r.open?12*(r.pj?1.3:1):1.4,clamp(8+r.sw*0.8,9,13)*pk,r.open?fx:-1);L.sign=1;L.dk=1.25;L.fx=fx;r.L=L;nl++;
+    if(r.blade){const bx=r.x+r.tx*(r.bu||0)+r.nx*1.0,bz=r.z+r.tz*(r.bu||0)+r.nz*1.0;const L2=addLight(bx+r.nx*(pk-1),r.pj?Math.min(r.by,r.bot+2):r.by,bz+r.nz*(pk-1),sp.c2||sp.c||'#ff6040',r.open?6*(r.pj?1.7:1):0.7,10*pk,r.open?fx:-1);L2.sign=1;L2.dk=1.25;L2.fx=fx;r.L2=L2;nl++;}}
   const src={};for(const r of BIZSIGNS){const s=(r.sp.src||'').split(':')[0]||'auto';src[s]=(src[s]||0)+1;}
   console.info('[bizsigns]',BIZSIGNS.length,'fronts,',BIZSIGNS.filter(r=>r.open).length,'open now,',nb,'with a blade or disc; designs:',JSON.stringify(src),'; lights cast',nl);}
 /* the hour (2026-11-30, daytime.js): on each game hour every business is open or shut by its own hours (or its trade's), on that day of the week;
    one that changed is joined again (its sign full or on low) and its light goes up or down. Before the signs are built, only remembered */
 let HR=null;export function setBizHour(h,day){HR=[h,day];if(!GRID)return;let n=0;
   for(const r of BIZSIGNS){let o=bizOpenAt(r.name,h,day);if(o===null)o=defOpenAt(r.cat||'shop',h);if(o===r.open)continue;r.open=o;n++;
-    if(r.L){r.L.i=o?12:1.4;r.L.f=o?r.L.fx:-1;}if(r.L2){r.L2.i=o?6:0.7;r.L2.f=o?r.L2.fx:-1;}if(LIVE.has(r.id)){r.g=null;dirty=true;}}
+    if(r.L){r.L.i=o?12*(r.pj?1.3:1):1.4;r.L.f=o?r.L.fx:-1;}if(r.L2){r.L2.i=o?6*(r.pj?1.7:1):0.7;r.L2.f=o?r.L2.fx:-1;}/* (Place Jacques-Cartier's a size up: grid()) */if(LIVE.has(r.id)){r.g=null;dirty=true;}}
   if(n)console.info('[bizsigns]',n,'opened or shut at',h.toFixed(1),'h');}
 /* each sign's geometry is made once (when it gets its slot) and kept; a rebuild only joins the live ones */
 function signGeo(r){if(r.g&&r.gSlot===r.slot&&r.gB===r.bslot)return r.g;const t0=performance.now();const S=new Buf(false,true),Fc=new Buf(true),G=new Buf(true);emit(r,S,Fc,G);r.g=[S.pack(),Fc.pack(),G.pack()];r.gSlot=r.slot;r.gB=r.bslot;const d=performance.now()-t0;ST.emits++;ST.emitMs+=d;ST.emitMax=Math.max(ST.emitMax,d);return r.g;}

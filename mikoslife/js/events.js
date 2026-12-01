@@ -19,6 +19,7 @@ import { Performer, seatAt } from './performers.js';
 import { Q as QUAL } from './quality.js';
 import { setRadioMute, setRadioDuck } from './radio.js';
 import { updateBizSigns } from './bizsigns.js';
+import { CLK } from './daytime.js';
 
 let FAUNA = null; import('./fauna.js').then(m => { FAUNA = m; }).catch(() => {});
 const V3 = THREE.Vector3, _eu = new THREE.Euler(), _v = new V3(), _q = new THREE.Quaternion(), _up = new V3(0, 1, 0), _p = new V3(), _s = new V3();
@@ -71,7 +72,7 @@ function kit(F) {
 const EVB = { cur: [], perf: [], fig: [], real: () => ['man', 'woman', 'casual', 'suit', 'dress'].every(k => PEOPLE.kits[k]) };
 function showEventPeople(e, dt) { const L = e.bodies; if (!L || !L.length) return; const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, ready = EVB.real(), t = FZ.t;
   if (ready && e.fig) { for (const m of e.fig) { scene.remove(m); m.geometry.dispose(); const i = e.objs.indexOf(m); if (i >= 0) e.objs.splice(i, 1); } e.fig = null; }/* (the real people are in: the stand-ins go for good) */
-  for (const q of L) { if (!q.bd) { if (!ready || !e.vis) continue; q.bd = q.mk(); } const b = q.bd; if (!e.vis) { b.hide(); continue; } const cd = Math.hypot(q.x - cx, q.y - cy, q.z - cz); if (cd > 160) { b.hide(); continue; }
+  for (const q of L) { if (q.k !== undefined && q.k >= (q.occ ? PJOCC.v : (S.crowdK ?? 1))) { if (q.bd) q.bd.hide(); continue; }/* (Place Jacques-Cartier's: the hour's share of them) */ if (!q.bd) { if (!ready || !e.vis) continue; q.bd = q.mk(); } const b = q.bd; if (!e.vis) { b.hide(); continue; } const cd = Math.hypot(q.x - cx, q.y - cy, q.z - cz); if (cd > 160) { b.hide(); continue; }
     if (q.grass && !q.p) { if (!b.ready) continue; q.p = seatAt(b, 'sitG', q.x, q.y + 0.03, q.z, q.yaw, []); }/* (on the grass: the hips set down on the blanket) */
     /* to the music (q.mus beats a second): the dancers pump on the beat, everyone sways side to side over two beats, the cheering wave along */
     let rate = q.clip === 'clap' ? 1.1 : 1, pitch = 0, roll = 0; if (q.mus) { const ph = t * q.mus * PI + q.ph; roll = Math.sin(ph) * (q.clip === 'dance' ? 0.05 : 0.035); pitch = Math.abs(Math.sin(ph)) * 0.02; if (q.clip === 'dance') rate = q.mus / 2; else if (q.clip === 'up') rate = q.mus / 2.4; }
@@ -185,7 +186,7 @@ export function updateEvents(dt, t) { if (!VIBE.freeze) FZ.t = t;
     if (!e.built) continue; const vis = d < e.R * 1.5; if (vis !== e.vis) { e.vis = vis; for (const o of e.objs) o.visible = vis; if (!vis && e.st && e.st.hide) e.st.hide(); }/* (bodies an event moves itself go too) */
     showEventPeople(e, VIBE.freeze ? 0 : dt);
     if (vis && e.update && !e.st.failed) e.update(e.st, VIBE.freeze ? 0 : dt, VIBE.freeze ? FZ.t : t, d, e.F);/* (FROZEN TIME: every performer holds still) */
-    if (e.id !== 'youville' && Math.hypot(e.F.x - dog.pos.x, e.F.z - dog.pos.z) < 30) markEvent(e.id); }/* (the memorial is no sight to tick off) */
+    if (e.id !== 'youville' && e.id !== 'pjc' && Math.hypot(e.F.x - dog.pos.x, e.F.z - dog.pos.z) < 30) markEvent(e.id); }/* (the memorial is no sight to tick off) */
   for (const id in STAGE_SOUND) { const e = EV.find(q => q.id === id); if (e && e.built && e.st && !e.st.failed) stageAudio(id, ...STAGE_SOUND[id].slice(0, 2), e.st, ...STAGE_SOUND[id].slice(2)); }/* (every frame, so it also stops when Miko is whisked away) */
   if (FEST && FEST.O && Math.hypot(FEST.O[0] - dog.pos.x, FEST.O[1] - dog.pos.z) < 70) markEvent('festival');
   updateBizSigns(dt);/* every business's lit sign round Miko (bizsigns.js) */
@@ -1458,6 +1459,37 @@ addEventListener('keydown', e => {
 // Any step ends it and the camera eases back. (Frame: origin on the sidewalk just off the corner, v out to the street, the wall behind at -v.)
 const RESP = { on: false, t: 0, st: null, a0: 0, look: new THREE.Vector3(), tgt: new THREE.Vector3(), cam: new THREE.Vector3() };
 const WRAP = new THREE.ConeGeometry(1, 1, 7, 1, true).rotateX(PI).translate(0, 0.5, 0);/* a paper cone, open end up */
+/* Place Jacques-Cartier alive (owner, 2026-11-30): the terraces' diners (more at lunch and dinner, the evening peak full), a waiter now and then,
+   photographers, friends and kids about the square (with the town's crowd by the hour), and the big signs over it: words on the rooflines and two
+   scrolling tickers, all one mesh (world.js pjcAlive lays it all out: DETAILS.pjc). The people are the town's flat people: no draw of their own */
+const PJOCC = { v: 1 }, PJO = [[0, 0.12], [6, 0.05], [8, 0.3], [11, 0.55], [12.5, 0.9], [14, 0.7], [16, 0.55], [18, 0.85], [19.5, 1], [22, 0.95], [23.5, 0.55], [24, 0.12]];
+const pjOcc = h => { for (let i = 1; i < PJO.length; i++) if (h <= PJO[i][0]) { const [a, ka] = PJO[i - 1], [b, kb] = PJO[i]; return ka + (kb - ka) * (h - a) / (b - a); } return 0.12; };
+ev('pjc', 275, -362, 180, 125, K => { const P = DETAILS.pjc; if (!P) return {}; const X = K.F.x, Z = K.F.z, low = QUAL.low, gate = k => { const e = EVB.cur[EVB.cur.length - 1]; if (e) e.k = k; };
+  P.seats.forEach((q, i) => { if (low && i % 3) return; const n0 = EVB.cur.length; K.person(q[0] - X, q[1] - Z, q[2], 'chair'); if (EVB.cur.length > n0) { gate(q[3] * 0.97); EVB.cur[EVB.cur.length - 1].occ = 1; } });/* (the hour's share of the seats taken) */
+  P.wait.forEach((q, i) => { if (low && i % 2) return; const n0 = EVB.cur.length; K.person(q[0] - X, q[1] - Z, q[2], 'stand', { shirt: 0xf2f0ea, pants: 0x15151a }); if (EVB.cur.length > n0) { gate(0.35 + ((i * 0.618) % 1) * 0.6); EVB.cur[EVB.cur.length - 1].occ = 1; } });
+  P.stand.forEach((q, i) => { if (low && i % 2) return; const [x, z, yaw, k, kind] = q, y = heightAt(x, z);
+    if (kind === 'stand') { const n0 = EVB.cur.length; K.person(x - X, z - Z, yaw, 'stand'); if (EVB.cur.length > n0) gate(k); return; }
+    const kid = kind === 'kid', s = kid ? 0.62 : 0.96 + (i % 3) * 0.04;/* a photographer, phone up at the column or the show; a kid, small */
+    EVB.cur.push({ mk: () => new Body(seeded(Math.floor(x * 131 + z * 977) ^ 0x5bd1), { ult: 0, set: 'ev', s, scarf: false, prop: kid ? null : 'phone' }), bd: null, x, y, z, yaw, clip: kid ? 'clap' : 'idlePhone', grass: false, mus: 0, ph: (x * 7.3 + z * 3.1) % TAU, k }); });
+  const st = { mat: null };
+  if (P.big.length) { const RH = 96, AWB = 2048, n = P.big.length, cv = mkCanvas(AWB, RH * n), g = cv.getContext('2d');
+    const pos = [], uv = [], fx = [], idx = []; let nv = 0;
+    P.big.forEach((b, i) => { const y0 = i * RH, tick = b.kind === 'tick', w = tick ? AWB : Math.min(AWB, Math.round(RH * b.w / b.h)); g.save(); g.beginPath(); g.rect(0, y0, AWB, RH); g.clip();
+      if (tick) { g.fillStyle = '#07080c'; g.fillRect(0, y0, AWB, RH); g.fillStyle = 'rgba(255,255,255,0.05)'; for (let x = 0; x < AWB; x += 6) g.fillRect(x, y0, 1, RH); }/* (an LED board: dark, its pixel grid) */
+      g.font = (tick ? '700 ' : '900 ') + Math.round(RH * (tick ? 0.62 : 0.7)) + 'px ' + (tick ? '"Bebas Neue","DIN Condensed",Impact,sans-serif' : '"Archivo Black","Arial Black",Impact,sans-serif'); g.textBaseline = 'middle';
+      const tw = g.measureText(b.txt).width, kx = tick ? AWB / tw : Math.min(1, (w - RH * 0.4) / tw); g.translate(tick ? 0 : w / 2, y0 + RH / 2); g.scale(kx, 1); g.textAlign = tick ? 'left' : 'center';
+      for (const [blur, col, a] of [[RH * 0.22, b.c2, 0.9], [RH * 0.08, b.c1, 1], [0, '#ffffff', 0.9]]) { g.shadowColor = col; g.shadowBlur = blur; g.globalAlpha = a; g.fillStyle = blur ? col : '#fff8ee'; if (!blur) { g.lineWidth = RH * 0.03; g.strokeStyle = b.c1; g.strokeText(b.txt, 0, 0); } g.fillText(b.txt, 0, 0); }
+      g.restore();
+      const u1 = tick ? (RH * b.w / b.h) / AWB : w / AWB, v0 = 1 - (y0 + RH - 1) / (RH * n), v1 = 1 - (y0 + 1) / (RH * n), Q = (a, yy) => [b.x + b.tx * a, yy, b.z + b.tz * a];
+      for (const [p, q] of [[Q(-b.w / 2, b.y), [0, v0]], [Q(b.w / 2, b.y), [u1, v0]], [Q(b.w / 2, b.y + b.h), [u1, v1]], [Q(-b.w / 2, b.y + b.h), [0, v1]]]) { pos.push(...p); uv.push(...q); fx.push(tick ? -0.035 : 0, tick ? 0 : 1); }
+      idx.push(nv, nv + 1, nv + 2, nv, nv + 2, nv + 3); nv += 4; });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('sfx', new THREE.Float32BufferAttribute(fx, 2)); geo.setIndex(idx);
+    const tex = canvasTex(cv); tex.wrapS = THREE.RepeatWrapping; tex.needsUpdate = true;
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, color: new THREE.Color(1.5, 1.5, 1.5) }), U = { uT: { value: 0 } };
+    m.onBeforeCompile = sh => { sh.uniforms.uT = U.uT; sh.vertexShader = 'attribute vec2 sfx;uniform float uT;varying float vCh;varying float vCx;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv.x+=uT*sfx.x;vCh=sfx.y;vCx=uv.x;');
+      sh.fragmentShader = 'uniform float uT;varying float vCh;varying float vCx;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=1.0+vCh*(0.55*smoothstep(0.82,1.0,sin(vCx*48.0-uT*5.0))-0.08*step(0.985,fract(sin(floor(uT*9.0)*12.9898)*4375.85)));'); };/* (the tickers scroll; the roof words chase and catch a flicker now and then) */
+    m.customProgramCacheKey = () => 'pjcBig'; const me = new THREE.Mesh(geo, m); me.renderOrder = 3; me.frustumCulled = false; scene.add(me); st.U = U; }
+  return st; }, (st, dt, t) => { if (st.U) st.U.uT.value = t; PJOCC.v = pjOcc(CLK.h) * (QUAL.low ? 0.7 : 1); });
 ev('youville', 142.7, 306.45, 239.9, 120, K => {
   const { F } = K, y0 = K.Y(0, 0) + 0.01, cv = -0.62;/* just in front of the turret's foot */
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _o = new THREE.Vector3(), _sc = new THREE.Vector3(), up = new THREE.Vector3();

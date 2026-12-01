@@ -3,7 +3,7 @@
 //  slow loops in the open river off the Old Port — navigation lights, a masthead
 //  light, lit cabins, a foaming wake and bow wave, gentle pitch and roll.
 // ============================================================================
-import { THREE, scene, glowTex, PI, TAU } from './core.js';
+import { THREE, scene, glowTex, PI, TAU, PSys } from './core.js';
 import { maskAt, M, waterYAt, WATER_Y } from './world.js';
 import { boatKits, loadKenneyBoats, kenneyFor, windowLit } from './boats.js';
 
@@ -12,7 +12,9 @@ let boats = null, T = 0;
 const wakeTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
   for (let i = 0; i < 900; i++) { const v = Math.random(); const y = Math.random() * 256; const spread = 6 + y / 256 * 26; x.fillStyle = `rgba(255,255,255,${(1 - y / 256) * 0.5 * v})`; x.fillRect(32 + (Math.random() - 0.5) * spread * 2, y, 2, 3); }
   return new THREE.CanvasTexture(c); })();
-const spr = (c, s, o = 1) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false })); m.scale.set(s, s, s); return m; };
+/* the boats' lights (red, green, white, masthead, the soft glow round each): points in one set, one draw for the whole fleet (a sprite each was 35 draws in any view of the river) */
+const navP = new PSys(64, glowTex, true), _w = new V3();
+const spr = (c, s, o = 1) => ({ p: new V3(), c: new THREE.Color(c), s, o });
 
 // a loop that stays on the water (≥ 14 m from any quay), close to the Old Port piers
 function findLoop() {
@@ -45,11 +47,11 @@ function makeBoat(kind) {
   if (sail) { const sm = sails(K, K.L); g.add(sm); g.userData.sail = sm; }
   // navigation lights: red port, green starboard, white stern; masthead / steaming light
   const half = K.L * 0.17;
-  const r = spr(0xff2a20, 1.1); r.position.set(half, 1.6, K.L * 0.32); g.add(r);
-  const gr = spr(0x30ff60, 1.1); gr.position.set(-half, 1.6, K.L * 0.32); g.add(gr);
-  const w = spr(0xffffff, 1.0); w.position.set(0, 1.5, -K.L * 0.48); g.add(w);
-  const top = spr(0xfff4e0, 1.4); top.position.set(0, sail ? (K.mast || 13) : 4.2, sail ? 0.8 : 1); g.add(top);
-  const glow = spr(0xffd8a0, K.L * 0.9, 0.18); glow.position.set(0, 2.5, 0); g.add(glow);
+  const r = spr(0xff2a20, 1.1); r.p.set(half, 1.6, K.L * 0.32);
+  const gr = spr(0x30ff60, 1.1); gr.p.set(-half, 1.6, K.L * 0.32);
+  const w = spr(0xffffff, 1.0); w.p.set(0, 1.5, -K.L * 0.48);
+  const top = spr(0xfff4e0, 1.4); top.p.set(0, sail ? (K.mast || 13) : 4.2, sail ? 0.8 : 1);
+  const glow = spr(0xffd8a0, K.L * 0.9, 0.18); glow.p.set(0, 2.5, 0); const lights = [r, gr, w, top, glow];
   g.scale.setScalar(s); scene.add(g);
   // the real Kenney boat replaces the built hull, glow and sails (lights and wake stay)
   loadKenneyBoats().then(KB => { if (!KB) return; const n = kenneyFor(kind, Math.random() * 1000, Math.random() * 1000, KB); if (!n) return; const k = KB[n];
@@ -59,7 +61,7 @@ function makeBoat(kind) {
   // wake (world space, follows behind) + bow wave
   const wake = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.7, len * 4), new THREE.MeshBasicMaterial({ map: wakeTex, transparent: true, depthWrite: false, opacity: 0.75 }));
   wake.rotation.x = -PI / 2; scene.add(wake);
-  return { g, wake, len, kind, sail, loop: null, t: Math.random() * TAU, dir: Math.random() < 0.5 ? 1 : -1, speed: sail ? 3 + Math.random() * 1.5 : kind === 'run' ? 9 + Math.random() * 3 : 5 + Math.random() * 3, ph: Math.random() * 10 };
+  return { g, wake, len, kind, sail, lights, s, loop: null, t: Math.random() * TAU, dir: Math.random() < 0.5 ? 1 : -1, speed: sail ? 3 + Math.random() * 1.5 : kind === 'run' ? 9 + Math.random() * 3 : 5 + Math.random() * 3, ph: Math.random() * 10 };
 }
 export function updateSailing(dt) {
   if (!boats) {
@@ -67,7 +69,7 @@ export function updateSailing(dt) {
     for (const kind of ['yacht', 'sail', 'yacht2', 'sail2', 'run', 'sail', 'yacht']) { const loop = findLoop(); if (!loop) continue; const b = makeBoat(kind); b.loop = loop; boats.push(b); }
     console.info('[sailing] boats under way:', boats.length);
   }
-  T += dt;
+  T += dt; navP.begin();
   for (const b of boats) {
     const { cx, cz, a, b: bb, rot } = b.loop;
     const circ = TAU * Math.sqrt((a * a + bb * bb) / 2);
@@ -81,6 +83,8 @@ export function updateSailing(dt) {
     b.g.rotation.set((b.sail ? 0 : -0.04) + Math.sin(T * 1.1 + b.ph) * 0.025, hd, turn + Math.sin(T * 0.9 + b.ph) * 0.03, 'YXZ');
     b.wake.position.set(x - Math.sin(hd) * b.len * 2.2, WATER_Y + 0.08, z - Math.cos(hd) * b.len * 2.2); b.wake.rotation.set(-PI / 2, 0, hd + PI);
     b.wake.material.opacity = Math.min(0.85, b.speed / 10 + 0.25);
+    b.g.updateMatrixWorld(); for (const L of b.lights) { _w.copy(L.p).applyMatrix4(b.g.matrixWorld); navP.push(_w.x, _w.y, _w.z, L.s * b.s, L.c.r, L.c.g, L.c.b, L.o); }
   }
+  navP.end();
 }
 export const sailingBoats = () => boats;

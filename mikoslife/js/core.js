@@ -1743,7 +1743,7 @@ let BDBG=typeof location!=='undefined'&&(location.search.match(/bdbg=(-?[\d.]+),
 const POOL={list:[],hid:[],cur:null,ok:false,ext:null};
 {const gl=renderer.getContext();POOL.ext=gl.getExtension('WEBGL_multi_draw');POOL.ok=!!POOL.ext&&!Q.weld&&renderer.capabilities.isWebGL2&&!/[?&]nopool/.test(location.search);
   if(POOL.ok){const de=gl.drawElements.bind(gl);gl.drawElements=function(m,c,t,o){const P=POOL.cur;if(P){POOL.cur=null;if(P.n)POOL.ext.multiDrawElementsWEBGL(m,P.cnt,0,t,P.off,0,P.n);return;}return de(m,c,t,o);};}}
-const PW={position:3,color:3,sway:1,uv:2,normal:3},PA={position:'pos',color:'col',sway:'sw',uv:'uv',normal:'nor'};
+const PW={position:3,color:3,sway:1,uv:2,normal:3,snowc:3},PA={position:'pos',color:'col',sway:'sw',uv:'uv',normal:'nor'};
 function poolNew(B,material,order,name){if(!POOL.ok||!_early||B.o.single||!material||Array.isArray(material)||material.transparent||B.chunks.size<2)return null;
   let NV=0,NI=0;for(const c of B.chunks.values()){NV+=c.n;NI+=c.ni;}if(!NV||!NI)return null;
   const gl=renderer.getContext(),keys=['position','color','sway'].concat(B.o.uv?['uv']:[],B.o.normal?['normal']:[]),buf={};gl.bindVertexArray(null);
@@ -1762,8 +1762,13 @@ function poolDone(P){if(!P.m.length){const gl=renderer.getContext();for(const k 
   Object.assign(px.userData,{noTiny:true,freeAll:true,noOcc:true,pool:P});px.raycast=()=>{};px.onBeforeRender=()=>{POOL.cur=P;};px.onAfterRender=()=>{POOL.cur=null;};
   scene.add(px);P.px=px;const N=P.pt?P.pt.li.length:P.m.length;P.cnt=new Int32Array(N);P.off=new Int32Array(N);P.d=new Float64Array(N);P.o=[];if(P.pt)P.ord=new Int32Array(N);POOL.list.push(P);}
 /* each pass over the scene: the chunks that would draw sit out, their stand-in draws them (whoever owns .visible keeps it) */
-function poolSet(cam){const L=cam.layers.mask,cp=cam.position;for(const P of POOL.list){P.n=0;const o=P.o;o.length=0;
-    for(let j=0,M=P.m,N=M.length;j<N;j++){const m=M[j];if(!m.visible||!(m.layers.mask&L)||m.parent!==scene||(P.pt&&m.userData._flatGeo))continue;const c=m.geometry.boundingSphere.center,dx=c.x-cp.x,dy=c.y-cp.y,dz=c.z-cp.z;P.d[j]=dx*dx+dy*dy+dz*dz;o.push(j);m.visible=false;POOL.hid.push(m);}
+const _psF=new THREE.Frustum(),_psM=new THREE.Matrix4();
+function poolSet(cam){const L=cam.layers.mask,cp=cam.position;/* (60 fps round 4: each chunk tested against the view too, as three did before the pools: ~55% of the chunks drawn at the Place Jacques-Cartier were behind or beside the camera; S.poolAll: every chunk in range, as before) */
+  const fv=!VIBE.curve&&!S.poolAll;if(fv)_psF.setFromProjectionMatrix(_psM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const pl=_psF.planes;
+  for(const P of POOL.list){P.n=0;const o=P.o;o.length=0;
+    for(let j=0,M=P.m,N=M.length;j<N;j++){const m=M[j];if(!m.visible||!(m.layers.mask&L)||m.parent!==scene||(P.pt&&m.userData._flatGeo))continue;const s=m.geometry.boundingSphere,c=s.center;m.visible=false;POOL.hid.push(m);
+      if(fv&&!P.pt){let out=false;for(let k=0;k<6;k++){const pn=pl[k].normal;if(pn.x*c.x+pn.y*c.y+pn.z*c.z+pl[k].constant<-s.radius){out=true;break;}}if(out)continue;}/* (out of view: hidden for this pass all the same, so three never draws it by itself) */
+      const dx=c.x-cp.x,dy=c.y-cp.y,dz=c.z-cp.z;P.d[j]=dx*dx+dy*dy+dz*dz;o.push(j);}
     if(o.length>1)o.sort((a,b)=>P.d[a]-P.d[b]);/* (nearest first: the GPU's early depth test, as three's own order gave) */
     if(P.pt){gpSet(P,o,cam);continue;}
     for(let q=0;q<o.length;q++){const j=o[q];P.off[q]=P.r[j*2];P.cnt[q]=P.r[j*2+1];}P.n=o.length;P.px.visible=P.n>0;}}
@@ -1778,24 +1783,24 @@ function poolSet(cam){const L=cam.layers.mask,cp=cam.position;for(const P of POO
 const _gpF=new THREE.Frustum(),_gpM=new THREE.Matrix4();
 function gpSet(P,o,cam){const cp=cam.position,F=_gpF,cv=!!VIBE.curve,old=!!S.gpOld;/* (S.gpOld: each merged mesh whole at its own LOD, as before: for same-view comparisons) */F.setFromProjectionMatrix(_gpM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const pl=F.planes,T=P.pt;let n=0;
   for(let q=0;q<o.length;q++){const j=o[q],ol=P.m[j].userData.lodI|0;for(let t=P.p0[j],t1=P.p0[j+1];t<t1;t++){const x=T.c[t*4],y=T.c[t*4+1],z=T.c[t*4+2],r=T.c[t*4+3];
-      if(old){const k=T.cnt[t*3+ol]?ol:0;P.d[n]=(x-cp.x)**2+(y-cp.y)**2+(z-cp.z)**2;P.ord[n]=n;P.off[n]=T.off[t*3+k];P.cnt[n]=T.cnt[t*3+k];n++;continue;}
+      if(old){const k=T.cnt[t*3+ol]>=0?ol:0;if(!T.cnt[t*3+k])continue;P.d[n]=(x-cp.x)**2+(y-cp.y)**2+(z-cp.z)**2;P.ord[n]=n;P.off[n]=T.off[t*3+k];P.cnt[n]=T.cnt[t*3+k];n++;continue;}
       if(!cv){let out=false;for(let k=0;k<6;k++){const pn=pl[k].normal;if(pn.x*x+pn.y*y+pn.z*z+pl[k].constant<-r){out=true;break;}}if(out)continue;}
-      const dx=x-cp.x,dy=y-cp.y,dz=z-cp.z,d2=dx*dx+dy*dy+dz*dz,d=Math.sqrt(d2)-r*0.5,L0=T.d[t*2],L1=T.d[t*2+1],li=T.li[t];/* (the same distances and 40 m of hysteresis as core.js's LODs) */
-      let k=0;if(!cv){if(d>L0+(li>0?-40:40))k=1;if(k===1&&d>L1+(li>1?-40:40))k=2;}while(k>0&&T.cnt[t*3+k]===0)k--;T.li[t]=k;
+      const dx=x-cp.x,dy=y-cp.y,dz=z-cp.z,d2=dx*dx+dy*dy+dz*dz,d=Math.sqrt(d2)-T.lr[t],L0=T.d[t*2],L1=T.d[t*2+1],li=T.li[t];/* (the same distances and 40 m of hysteresis as core.js's LODs) */
+      let k=0;if(P.lodI)k=ol;else if(!cv){if(d>L0+(li>0?-40:40))k=1;if(k===1&&d>L1+(li>1?-40:40))k=2;}while(k>0&&T.cnt[t*3+k]<0)k--;T.li[t]=k;if(!T.cnt[t*3+k])continue;
       P.d[n]=d2;P.ord[n]=n;P.off[n]=T.off[t*3+k];P.cnt[n]=T.cnt[t*3+k];n++;}}
   /* nearest first (the GPU's early depth test) */
   if(n>1){const ord=P.ord.subarray(0,n);ord.sort((a,b)=>P.d[a]-P.d[b]);const O=P.o2||(P.o2=new Int32Array(P.off.length)),C=P.c2||(P.c2=new Int32Array(P.off.length));for(let q=0;q<n;q++){O[q]=P.off[ord[q]];C[q]=P.cnt[ord[q]];}P.off.set(O.subarray(0,n));P.cnt.set(C.subarray(0,n));}
   P.n=n;P.px.visible=n>0;}
-export function poolLod(meshes,A,material,name){if(!POOL.ok||/[?&]nogpool/.test(location.search)||meshes.length<2)return null;
-  let NV=0,NI=0,NT=0;for(const a of A){NV+=a.pos.length/3;for(const t of a.parts){NT++;for(const L of t.lods)if(L)NI+=L.length;}}
-  const gl=renderer.getContext(),keys=['position','normal','uv'],buf={};gl.bindVertexArray(null);
+export function poolLod(meshes,A,material,name,keys=['position','normal','uv'],lodI=false){/* (keys: the attributes drawn; an A entry's attrs:{name:array} for any not pos/nor/uv; lodI: one part per mesh, at the LOD core.js's LODS walk gave the mesh (updateCull); a part's lr: how far in from its sphere's edge the LOD distance is measured, half its radius by default) */if(!POOL.ok||/[?&]nogpool/.test(location.search)||meshes.length<2)return null;
+  let NV=0,NI=0,NT=0;for(const a of A){if(!a.pos)a.pos=a.attrs.position;NV+=a.pos.length/3;for(const t of a.parts){NT++;for(const L of t.lods)if(L)NI+=L.length;}}
+  const gl=renderer.getContext(),buf={};gl.bindVertexArray(null);
   for(const k of keys){buf[k]=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf[k]);gl.bufferData(gl.ARRAY_BUFFER,NV*PW[k]*4,gl.STATIC_DRAW);}
   const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,NI*4,gl.STATIC_DRAW);
-  const T={c:new Float32Array(NT*4),d:new Float32Array(NT*2),off:new Int32Array(NT*3),cnt:new Int32Array(NT*3),li:new Int8Array(NT)};
-  const P={mat:material,name,keys,buf,ib,NV,NI,v:0,i:0,m:[],r:[],pt:T,p0:new Int32Array(meshes.length+1),n:0,px:null};const src={position:'pos',normal:'nor',uv:'uv'};let t=0;
-  for(let j=0;j<meshes.length;j++){const a=A[j],n=a.pos.length/3;for(const k of keys){gl.bindBuffer(gl.ARRAY_BUFFER,buf[k]);gl.bufferSubData(gl.ARRAY_BUFFER,P.v*PW[k]*4,a[src[k]]);}
-    P.p0[j]=t;for(const pt of a.parts){T.c.set([pt.c[0],pt.c[1],pt.c[2],pt.r],t*4);T.d[t*2]=a.lodD?a.lodD[0]:1e9;T.d[t*2+1]=a.lodD?a.lodD[1]:1e9;
-      for(let k=0;k<3;k++){const L=pt.lods[k];if(!L){T.cnt[t*3+k]=0;continue;}const R=new Uint32Array(L.length),b=P.v+pt.base;for(let q=0;q<L.length;q++)R[q]=L[q]+b;gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,P.i*4,R);T.off[t*3+k]=P.i*4;T.cnt[t*3+k]=L.length;P.i+=L.length;}t++;}
+  const T={c:new Float32Array(NT*4),d:new Float32Array(NT*2),lr:new Float32Array(NT),off:new Int32Array(NT*3),cnt:new Int32Array(NT*3),li:new Int8Array(NT)};
+  const P={mat:material,name,keys,buf,ib,NV,NI,v:0,i:0,m:[],r:[],pt:T,lodI,p0:new Int32Array(meshes.length+1),n:0,px:null};const src={position:'pos',normal:'nor',uv:'uv'};let t=0;
+  for(let j=0;j<meshes.length;j++){const a=A[j],n=a.pos.length/3;for(const k of keys){gl.bindBuffer(gl.ARRAY_BUFFER,buf[k]);gl.bufferSubData(gl.ARRAY_BUFFER,P.v*PW[k]*4,(a.attrs&&a.attrs[k])||a[src[k]]);}
+    P.p0[j]=t;for(const pt of a.parts){T.c.set([pt.c[0],pt.c[1],pt.c[2],pt.r],t*4);T.lr[t]=pt.lr??pt.r*0.5;T.d[t*2]=a.lodD?a.lodD[0]:1e9;T.d[t*2+1]=a.lodD?a.lodD[1]:1e9;
+      for(let k=0;k<3;k++){const L=pt.lods[k];if(!L){T.cnt[t*3+k]=-1;continue;}/* (-1: no such LOD, the finer one stands in; an empty list draws nothing) */const R=new Uint32Array(L.length),b=P.v+pt.base;for(let q=0;q<L.length;q++)R[q]=L[q]+b;gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,P.i*4,R);T.off[t*3+k]=P.i*4;T.cnt[t*3+k]=L.length;P.i+=L.length;}t++;}
     P.m.push(meshes[j]);meshes[j].userData.pool=P;P.v+=n;
     const g=meshes[j].geometry;g.userData.freed=true;g.userData.pooled=true;for(const k in g.attributes)if(!_keepCPU.has(k))_freeArr.call(g.attributes[k]);/* (as freeAfterUpload would once it went up: positions and the full index stay for the camera and the rays) */
     const ul=meshes[j].userData.lods;if(ul)for(let k=1;k<ul.length;k++)if(ul[k]&&ul[k]!==g.index)_freeArr.call(ul[k]);}/* (the far LODs' lists live in the pool now) */
@@ -1803,6 +1808,38 @@ export function poolLod(meshes,A,material,name){if(!POOL.ok||/[?&]nogpool/.test(
   gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);renderer.resetState();poolDone(P);return P;}
 function poolRestore(){for(const m of POOL.hid)m.visible=true;POOL.hid.length=0;for(const P of POOL.list)P.px.visible=false;POOL.cur=null;}
 {const rr=renderer.render;renderer.render=function(s,c){if(s!==scene||!POOL.list.length)return rr.call(this,s,c);poolSet(c);try{return rr.call(this,s,c);}finally{poolRestore();}};}
+/* CITY CELLS (60 fps round 4, 2026-12-01): the city model's meshes (world.js buildCity: 9 non-indexed meshes, one per texture page, ~700k
+   vertices, each 1-2 km wide and so always drawn whole, every triangle through the vertex shader whatever the view) are cut into 128 m cells:
+   their triangles regrouped cell by cell (each cell's biggest first), the mesh drawn by one multi-draw of the cells in view, nearest first,
+   each cell only down to the triangles still half a pixel big at its distance (the rest of its list, the small ones, left off). Same
+   vertices, same material, one draw as before. The demolished triangles (parked at -1e5 by the cuts: they made a 71 km bounding sphere)
+   are put last and never drawn. ?nocells: off (the meshes whole, as before); S.cellPx: the size in pixels a triangle must keep to be drawn (default 0.5: same frame, ~0.002% of pixels change; 1 dropped 3x more and moved ~0.025%) */
+const CELLS={cur:null,ok:!!POOL.ext&&renderer.capabilities.isWebGL2&&!/[?&]nocells/.test(location.search),F:new THREE.Frustum(),M:new THREE.Matrix4(),n:0};
+if(CELLS.ok){const gl=renderer.getContext(),da=gl.drawArrays.bind(gl);gl.drawArrays=function(m,f,c){const C=CELLS.cur;if(C){CELLS.cur=null;if(C.n)POOL.ext.multiDrawArraysWEBGL(m,C.first,0,C.cnt,0,C.n);return;}return da(m,f,c);};}
+export function cellSplit(mesh,size=128){const g=mesh.geometry;if(!CELLS.ok||g.index||!g.attributes.position)return null;const P=g.attributes.position.array,T=P.length/9|0;
+  const key=new Float64Array(T),E=new Float32Array(T),live=[];let dead=0;
+  for(let t=0;t<T;t++){const o=t*9,ax=P[o],ay=P[o+1],az=P[o+2],bx=P[o+3],by=P[o+4],bz=P[o+5],cx=P[o+6],cy=P[o+7],cz=P[o+8];
+    if(ay<-400||by<-400||cy<-400||(ax===bx&&ay===by&&az===bz&&ax===cx&&ay===cy&&az===cz)){key[t]=Infinity;dead++;continue;}/* (demolished: last, never drawn) */
+    const e=Math.max(Math.hypot(ax-bx,ay-by,az-bz),Math.hypot(bx-cx,by-cy,bz-cz),Math.hypot(cx-ax,cy-ay,cz-az));E[t]=e;
+    key[t]=(Math.floor((ax+bx+cx)/3/size)+512)*1024+Math.floor((az+bz+cz)/3/size)+512;live.push(t);}
+  const ord=new Int32Array(T);for(let t=0;t<T;t++)ord[t]=t;ord.sort((a,b)=>key[a]-key[b]||E[b]-E[a]);
+  for(const k in g.attributes){const A=g.attributes[k],s=A.itemSize*3,src=A.array,dst=new src.constructor(src.length);for(let q=0;q<T;q++)dst.set(src.subarray(ord[q]*s,ord[q]*s+s),q*s);g.setAttribute(k,new THREE.BufferAttribute(dst,A.itemSize,A.normalized));}
+  const c=[],e=new Float32Array(T-dead),p=g.attributes.position.array;let q=0;
+  while(q<T-dead){const k=key[ord[q]];let q1=q;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;while(q1<T-dead&&key[ord[q1]]===k){e[q1]=E[ord[q1]];for(let v=0;v<9;v+=3){const x=p[q1*9+v],y=p[q1*9+v+1],z=p[q1*9+v+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}q1++;}
+    c.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:Math.hypot(x1-x0,y1-y0,z1-z0)/2,t0:q,t1:q1});q=q1;}
+  g.setDrawRange(0,(T-dead)*3);{const pa=g.attributes.position;const b=new THREE.Box3();const v=new V3();for(let i=0;i<(T-dead)*3;i++){v.fromBufferAttribute(pa,i);b.expandByPoint(v);}g.boundingBox=b;g.boundingSphere=b.getBoundingSphere(new THREE.Sphere());}
+  const N=c.length,C={c,e,first:new Int32Array(N),cnt:new Int32Array(N),d:new Float64Array(N),o:new Int32Array(N),f2:new Int32Array(N),c2:new Int32Array(N),n:0,live:(T-dead)*3};
+  mesh.userData.cells=C;mesh.onBeforeRender=(r,s,cam)=>{cellSet(C,cam);CELLS.cur=C;};mesh.onAfterRender=()=>{CELLS.cur=null;};return C;}
+function cellSet(C,cam){const cp=cam.position,cs=C.c,N=cs.length;let n=0;
+  if(VIBE.curve||S.noCells){C.first[0]=0;C.cnt[0]=C.live;C.n=1;return;}/* (the curved world moves vertices in the shader: everything, as before) */
+  const F=CELLS.F;F.setFromProjectionMatrix(CELLS.M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const pl=F.planes;
+  const rt=renderer.getRenderTarget(),hp=rt?rt.height:renderer.getContext().drawingBufferHeight,px=(S.cellPx??0.5)*2*Math.tan((cam.fov||50)*Math.PI/360)/Math.max(1,hp)/(cam.zoom||1);
+  for(let i=0;i<N;i++){const c=cs[i];let out=false;for(let k=0;k<6;k++){const pn=pl[k].normal;if(pn.x*c.x+pn.y*c.y+pn.z*c.z+pl[k].constant<-c.r){out=true;break;}}if(out)continue;
+    const d=Math.hypot(c.x-cp.x,c.y-cp.y,c.z-cp.z),dn=d-c.r;let t1=c.t1;
+    if(dn>0&&px>0){const th=dn*px,e=C.e;if(e[t1-1]<th){let lo=c.t0,hi=t1-1;while(lo<hi){const m=(lo+hi)>>1;if(e[m]>=th)lo=m+1;else hi=m;}t1=Math.max(lo,c.t0+1);}}/* (biggest first: the triangles still a pixel or more) */
+    C.d[n]=d;C.o[n]=n;C.f2[n]=c.t0*3;C.c2[n]=(t1-c.t0)*3;n++;}
+  if(n>1){const o=C.o.subarray(0,n);o.sort((a,b)=>C.d[a]-C.d[b]);for(let q=0;q<n;q++){C.first[q]=C.f2[o[q]];C.cnt[q]=C.c2[o[q]];}}else if(n===1){C.first[0]=C.f2[0];C.cnt[0]=C.c2[0];}
+  C.n=n;}
 export const poolInfo=()=>({on:POOL.ok,pools:POOL.list.length,chunks:POOL.list.reduce((a,P)=>a+P.m.length,0),MB:Math.round(POOL.list.reduce((a,P)=>a+P.NV*P.keys.reduce((b,k)=>b+PW[k]*4,0)+P.NI*4,0)/1e6)});
 export class Batch{
   constructor(o={}){this.o=o;this.chunks=new Map();}

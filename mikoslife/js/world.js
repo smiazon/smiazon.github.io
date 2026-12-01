@@ -16,7 +16,7 @@ import {THREE,PI,TAU,R,RI,rand,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
 import {buildHorizon} from './horizon.js';
 import {Q as QUAL,loadTex} from './quality.js';import {has as hasMedia} from './media.js';
 import {setFrontData,frontSpec,KMAP,hx as hexN,paintDisplay,hashS} from './storefronts.js';
-import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
+import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod,cellSplit} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
 import {RICH_CELLS,RICH_COLS,RICH_PER,RICH_PAGES,paintRichPage,richKind,bizFam,initBiz,softFigure} from './interiors.js';
 import {mergeReal,REAL,realBiz} from './realdata.js';
 
@@ -1142,7 +1142,7 @@ function buildCity(){if(!CITY)return;const loader=new THREE.TextureLoader();
       sh.fragmentShader='uniform float aptOn,aptR;uniform vec3 aptC,aptH;varying float vKind;varying float vSilo;varying float vOpen;varying vec3 vWP;varying vec3 vWN;float hh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}\n'+WINGLSL+GFGLSL+sh.fragmentShader
         .replace('#include <map_fragment>','if(aptOn>0.5){vec3 dd=vWP-aptC;float ca=cos(aptR),sa=sin(aptR);vec2 lq=vec2(dd.x*ca-dd.z*sa,dd.x*sa+dd.z*ca);if(abs(lq.x)<aptH.x&&abs(lq.y)<aptH.z&&abs(dd.y)<aptH.y)discard;}\n#include <map_fragment>\n float lum=dot(diffuseColor.rgb,vec3(0.3,0.59,0.11));\n if(vKind<0.5&&vWN.y>0.45)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.82,0.85,0.9),0.42*smoothstep(0.45,0.9,vWN.y));\n if(vSilo>0.5&&abs(vWN.y)<0.35){float st=hh3(vec3(floor((vWP.x+vWP.z)*0.6),0.0,0.0)),bl=hh3(floor(vWP*vec3(0.12,0.08,0.12)));vec3 conc=vec3(0.6,0.58,0.54)*(0.82+0.14*st+0.1*bl)*(0.8+0.2*smoothstep(0.0,20.0,vWP.y));diffuseColor.rgb=mix(conc*(0.85+0.3*lum),diffuseColor.rgb,0.22);}/* the grain strip: weathered concrete, the photo only as grime (its windows gone) */\n diffuseColor.rgb*=0.92;')
         .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n float win=(1.0-smoothstep(0.07,0.2,lum))*step(0.5,vKind)*step(abs(vWN.y),0.35);\n vec2 gfs=gfState(vWP);totalEmissiveRadiance+=winLight(vWP,vWN,gfs.y)*win*0.9*(1.0-vSilo)*vOpen*mix(0.12,1.0,gfs.x);');};
-    patchWash(m);const mesh=new THREE.Mesh(geo,m);mesh.matrixAutoUpdate=false;scene.add(mesh);}
+    patchWash(m);const mesh=new THREE.Mesh(geo,m);mesh.matrixAutoUpdate=false;scene.add(mesh);cellSplit(mesh);/* (60 fps round 4: drawn by 128 m cells, core.js cellSplit) */}
   if(!scene.userData.wash){scene.userData.wash=true;const prev=scene.onBeforeRender;scene.onBeforeRender=function(r,s,c,...a){washTick(r,s,c);return prev.call(this,r,s,c,...a);};}}/* the heritage washes nearest the camera, every 0.5 s, before anything is drawn */
 
 // ---------------------------------------------------------------- fences, walls, gates & bollards (OSM barrier=*): the fenced squares of the Old Port
@@ -1388,7 +1388,7 @@ async function buildFarRoads(gy,J,C,Cl){
         run+=s1-s0;}}}
   TERR.anchor=null;
   const mtl=farFog(new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),0.00000004);
-  for(const t of tiles.values()){if(!t.pos.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(t.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(t.col,3));fastNormals(g);g.computeBoundingSphere();const m=new THREE.Mesh(g,mtl);m.matrixAutoUpdate=false;scene.add(m);}
+  for(const t of tiles.values()){if(!t.pos.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(t.pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(t.col,3));fastNormals(g);g.computeBoundingSphere();const m=new THREE.Mesh(g,mtl);m.matrixAutoUpdate=false;scene.add(m);cellSplit(m,256);/* (60 fps round 4: drawn by 256 m cells, core.js cellSplit) */}
   if(lamps.length){const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lamps,3));
     const lp=new THREE.Points(lg,new THREE.PointsMaterial({size:5.5,map:glowTexW,color:new THREE.Color(1.5,1.05,0.6),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true}));lp.frustumCulled=false;scene.add(lp);
     const pool=new THREE.BufferGeometry();const pp=[];for(let i=0;i<lamps.length;i+=3)pp.push(lamps[i],lamps[i+1]-7.6,lamps[i+2]);pool.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));
@@ -1444,6 +1444,7 @@ async function buildFarCity(){
   const tm=farFog(new THREE.MeshLambertMaterial({vertexColors:true}),0.00000004);{const o=tm.onBeforeCompile;tm.onBeforeCompile=sh=>{o(sh);sh.uniforms.uMS=MOUNT_SNOW;/* (green woods, or the winter snow cover: setMountSnow) */
     sh.vertexShader='attribute vec3 snowc;varying vec3 vSnowC;varying float vWy;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWy=position.y;vSnowC=snowc;');
     sh.fragmentShader='uniform float uMS;varying vec3 vSnowC;varying float vWy;\n'+sh.fragmentShader.replace('#include <color_fragment>','vec3 cMix=mix(vColor,vSnowC,uMS);diffuseColor.rgb*=cMix;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=cMix*mix(0.12,0.32,uMS)*smoothstep(20.0,260.0,vWy);');};}
+  const FP=!/[?&]nofarpool/.test(location.search),farPart=m=>{const g=m.geometry,b=g.boundingSphere,L=m.userData.lods||[],at={};for(const k in g.attributes)at[k]=g.attributes[k].array;return {attrs:at,lodD:m.userData.lodD||null,parts:[{c:[b.center.x,b.center.y,b.center.z],r:b.radius,lr:b.radius,base:0,lods:[g.index.array,L[1]?L[1].array:null,L[2]?L[2].array:null]}]};};/* (60 fps round 4: the far terrain's and the far buildings' tiles drawn as one multi-draw each, each tile still tested against the view and at its own LOD, at the LOD the LODS walk gives it as before: core.js poolLod; ?nofarpool) */const TMs=[];
   const T=128;for(let tj=0;tj<J.h-1;tj+=T)for(let ti=0;ti<J.w-1;ti+=T){const pos=[],col=[],snc=[],idx=[];const nI=Math.min(T,J.w-1-ti),nJ=Math.min(T,J.h-1-tj);
     for(let j=0;j<=nJ;j++)for(let i=0;i<=nI;i++){const I=ti+i,Jj=tj+j,x=J.x0+I*C,z=J.z0+Jj*C;const c=Cl[Jj*J.w+I];let y=gy(I,Jj);if(c===2)y=Math.min(y,WATER_Y-2);
       pos.push(x,y,z);const hi=smooth(25,220,y);const snow=0.55+0.25*clamp((y-5)/120,0,1);let cc=c===1?[0.2*snow+0.08,0.28*snow+0.1,0.22*snow+0.08]:[0.22+snow*0.18,0.23+snow*0.18,0.26+snow*0.2];
@@ -1453,11 +1454,12 @@ async function buildFarCity(){
       const wood=c===1?1:hi;const gn=[0.07+0.04*hi,0.13+0.06*hi,0.07+0.03*hi];col.push(...cc.map((v,q)=>lerp(c===1?[0.12,0.16,0.12][q]:[0.2,0.21,0.23][q],gn[q],wood)));}
     for(let j=0;j<nJ;j++)for(let i=0;i<nI;i++){const x=J.x0+(ti+i+0.5)*C,z=J.z0+(tj+j+0.5)*C;if(x>X0+4&&x<X1-4&&z>Z0+4&&z<Z1-4)continue;const a=j*(nI+1)+i,b=a+1,c2=a+nI+1,d2=c2+1;idx.push(a,c2,b,b,c2,d2);}
     if(!idx.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setAttribute('snowc',new THREE.Float32BufferAttribute(snc,3));g.setIndex(idx);fastNormals(g);g.computeBoundingSphere();
-    const m=new THREE.Mesh(g,tm);m.matrixAutoUpdate=false;scene.add(m);
+    const m=new THREE.Mesh(g,tm);m.matrixAutoUpdate=false;scene.add(m);TMs.push(m);
     /* (the same vertices, every second and fourth row and column, from 900 m and 2 km: these tiles were up to 170k triangles each on the horizon) */
     if(nI%4===0&&nJ%4===0){const lv=k=>{const L=[];for(let j=0;j<nJ;j+=k)for(let i=0;i<nI;i+=k){const x=J.x0+(ti+i+k/2)*C,z=J.z0+(tj+j+k/2)*C;if(x>X0+4&&x<X1-4&&z>Z0+4&&z<Z1-4)continue;const a=j*(nI+1)+i,b=a+k,c2=a+k*(nI+1),d2=c2+k;L.push(a,c2,b,b,c2,d2);}
         const at=new THREE.BufferAttribute(g.index.array.length>65535||(nI+1)*(nJ+1)>65535?new Uint32Array(L):new Uint16Array(L),1);return at;};
       m.userData.lods=[g.index,lv(2),lv(4)];m.userData.lodD=[900,2000];m.userData.lodI=0;LODS.push(m);}}
+  if(FP)poolLod(TMs,TMs.map(farPart),tm,'farterrain',['position','normal','color','snowc'],true);
   if(QUAL.farCity)await buildFarRoads(gy,J,C,Cl);/* (low: no far streets) */
   // buildings: boxes with lit windows, grouped in 400 m tiles
   const bx=new Float32Array(buf,J.bOff,J.nBox*6);const tiles=new Map();
@@ -1467,7 +1469,7 @@ async function buildFarCity(){
   const obc=bm.onBeforeCompile;bm.onBeforeCompile=sh=>{obc(sh);sh.vertexShader='varying vec3 vWp;varying vec3 vNw;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.0)).xyz;vNw=normal;');
     sh.uniforms.winN=GFU.winN;sh.fragmentShader='varying vec3 vWp;varying vec3 vNw;\n'+WINGLSL+sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
       if(abs(vNw.y)<0.5)totalEmissiveRadiance+=winLight(vWp,vNw)*0.95;`);};
-  const box=new THREE.BoxGeometry(1,1,1).translate(0,0.5,0);const impAll=[];
+  const box=new THREE.BoxGeometry(1,1,1).translate(0,0.5,0);const impAll=[],BMs=[];
   for(const t of tiles.values()){const bp=box.attributes.position.array,bn=box.attributes.normal.array,ix=box.index.array,NV=t.length*ix.length;
     /* (straight into typed arrays sized up front: plain arrays grown by push held ~8x the bytes and left ~1 GB of garbage at load) */
     const pos=new Float32Array(NV*3),col=new Float32Array(NV*3),nor=new Float32Array(NV*3);let o=0;
@@ -1480,8 +1482,9 @@ async function buildFarCity(){
     const nb=t.length,full=[],big=[],huge=[];for(let q=0;q<nb;q++){const [,,w,d,,h]=t[q],big1=h>=30||w*d>=2500,huge1=h>=70||w*d>=8000;for(let v=0;v<ix.length;v++){if(bn[ix[v]*3+1]<-0.5)continue;const k=q*ix.length+v;full.push(k);if(big1)big.push(k);if(huge1)huge.push(k);}}
     const U=nb*ix.length>65535?Uint32Array:Uint16Array;g.setIndex(new THREE.BufferAttribute(new U(full),1));
     const m=new THREE.Mesh(g,bm);m.matrixAutoUpdate=false;scene.add(m);
-    m.userData.lods=[g.index,new THREE.BufferAttribute(new U(big),1),new THREE.BufferAttribute(new U(huge),1)];m.userData.lodD=[500,1300];m.userData.lodI=0;LODS.push(m);
+    m.userData.lods=[g.index,new THREE.BufferAttribute(new U(big),1),new THREE.BufferAttribute(new U(huge),1)];m.userData.lodD=[500,1300];m.userData.lodI=0;LODS.push(m);if(full.length)BMs.push(m);
     {let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9;for(const [x,z,w,d] of t){x0=Math.min(x0,x);z0=Math.min(z0,z);x1=Math.max(x1,x+w);z1=Math.max(z1,z+d);}m.userData.impBox=[x0,z0,x1,z1];IMP_TILES.push(m);impAll.push([t,m.userData.impBox]);}}
+  if(FP)poolLod(BMs,BMs.map(farPart),bm,'farbuild',['position','normal','color'],true);
   buildFarImpostors(impAll,bm);
   // Mount Royal trees (silhouette), instanced
   const tr=J.trees;const treeGeo=new THREE.ConeGeometry(1,1,5,1,true).translate(0,0.5,0)/* no base: it faces the ground */,treeMat=farFog(new THREE.MeshLambertMaterial({color:0x1c3a22}),0.00000004);MOUNT_TREES.push(treeMat);const M4=new THREE.Matrix4(),Q=new THREE.Quaternion();

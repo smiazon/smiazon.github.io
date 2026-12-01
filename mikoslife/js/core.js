@@ -2109,18 +2109,22 @@ export function buildGroundMask(facs,groundAt,fineAt,spanOf,step=2){let x0=1e9,x
   t.onUpdate=()=>{t.onUpdate=null;t.image.data=null;};/* (the page sits near the heap limit: the GPU keeps the only copy) */
   GFU.gfMap.value=t;GFU.gfBox.value.set(x0,z0,1/(W*step),1/(H*step));GFU.gfOn.value=1;return {W,H,lucky,plain,bizN};}
 /* a room behind street-level glass on a plain (not a business) front: its lights off, the room barely seen */
-export function gfDim(m){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);Object.assign(sh.uniforms,GFU);
+export function gfDim(m){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);Object.assign(sh.uniforms,GFU,APTWIN);
     sh.vertexShader='varying vec3 vGfW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvGfW=(modelMatrix*vec4(transformed,1.0)).xyz;');
     /* and every room is seen through glass: frosted (a lower mip of the room, softer upstairs than in a shop window, capped so a room
        never bleeds into the next one in the atlas, a fine grain up close, a touch milky), the sky in the pane at a glancing angle and a sheen */
-    sh.fragmentShader='varying vec3 vGfW;\n'+GFGLSL+sh.fragmentShader.replace('#include <map_fragment>',`vec3 gRefl=vec3(0.0);
+    sh.fragmentShader='varying vec3 vGfW;uniform vec4 aptWB,aptWL,aptWS;\n'+GFGLSL+sh.fragmentShader.replace('#include <map_fragment>',`vec3 gRefl=vec3(0.0);float gAptL=0.5;
       {vec2 gs=gfState(vGfW);vec2 tz=vMapUv*vec2(textureSize(map,0)),dx=dFdx(tz),dy=dFdy(tz);float l0=0.5*log2(max(max(dot(dx,dx),dot(dy,dy)),1e-6));
        vec4 sc=textureLod(map,vMapUv,max(l0,min(l0+mix(1.3,3.0,gs.y),4.6)));float cd=length(cameraPosition-vGfW);
        sc.rgb*=1.0+(fract(sin(dot(floor(vGfW*48.0),vec3(12.9898,78.233,45.164)))*43758.5453)-0.5)*0.16*(1.0-smoothstep(3.0,12.0,cd));
        sc.rgb=mix(sc.rgb,vec3(dot(sc.rgb,vec3(0.3,0.59,0.11))),0.18*gs.y);diffuseColor*=sc;
        float gl=gfLit(vGfW);diffuseColor.rgb=mix(diffuseColor.rgb*0.2+vec3(0.012,0.016,0.024),diffuseColor.rgb,gl);
+       gAptL=dot(sc.rgb,vec3(0.3,0.59,0.11));
        vec3 gn=normalize(cross(dFdx(vGfW),dFdy(vGfW))),V=(cameraPosition-vGfW)/max(cd,1e-3);float fr=pow(1.0-abs(dot(gn,V)),3.0),st=pow(max(0.0,sin((vGfW.x+vGfW.z)*0.55+vGfW.y*0.9+(V.x+V.z)*6.0)),14.0);
        gRefl=vec3(0.042,0.054,0.078)*(0.45+1.6*fr)*(0.8+0.4*smoothstep(-1.0,1.0,V.y))+vec3(0.06,0.072,0.095)*st;}`)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+      if(aptWS.w>0.5){vec2 aw=vGfW.xz-aptWB.xy;float au=aw.x*aptWB.z-aw.y*aptWB.w,av=aw.x*aptWB.w+aw.y*aptWB.z,ay=vGfW.y-aptWL.w;/* the flat's own panes on Rue King, at night from the town: what its rooms give (flatlights.js) */
+        if(au>3.6&&au<10.7&&av>9.6&&av<12.5&&ay>-0.2&&ay<2.9)diffuseColor.rgb=(au<7.1?aptWL.rgb:aptWS.rgb)*(0.45+0.6*gAptL);}`)
       .replace('#include <envmap_fragment>','#include <envmap_fragment>\noutgoingLight+=gRefl;');};
   const ck=m.customProgramCacheKey;m.customProgramCacheKey=()=>(ck?ck.call(m):'')+'|gf';return m;}
 /* every pane painted also gets a number (128 + n, in paint order: neighbours on a floor run on) on a third canvas, which goes into the
@@ -2213,6 +2217,9 @@ mkFac('neoclassic',(g,e,S)=>{g.__wall='#b3ab9d';ashlar(g,S,'#b3ab9d',14,10);for(
   for(let f=0;f<5;f++){g.fillStyle='#c8c0b2';g.fillRect(0,f*51.2+44,S,6);for(let b=0;b<4;b++){sash(g,e,b*64+20,f*51.2+8,24,32,chance(0.5),{surround:'#d2cabc',panes:[3,4]});g.fillStyle='#d2cabc';g.beginPath();g.moveTo(b*64+14,f*51.2+4);g.lineTo(b*64+32,f*51.2-3);g.lineTo(b*64+50,f*51.2+4);g.fill();}}});
 /* every façade tile as one layer of a texture array, and one material that picks its layer per vertex (the batch's sway attribute
    carries it): the 39 façade materials were a draw call per material in every cell of the town, ~90 a frame for 17k triangles */
+/* the flat's windows on Rue King from outside (flatlights.js sets them, gfDim's panes read them): the flat's frame (x, z, cos, sin), the
+   living room's light (rgb, floor y), the studio's (rgb, on) */
+export const APTWIN={aptWB:{value:new THREE.Vector4()},aptWL:{value:new THREE.Vector4()},aptWS:{value:new THREE.Vector4()}};
 export const FACI={};export const FACM=(()=>{const keys=Object.keys(FAC),S=256,n=keys.length,A=new Uint8Array(S*S*4*n),E=new Uint8Array(S*S*4*n),em=new Float32Array(64);
   keys.forEach((k,i)=>{FACI[k]=i;const m=FAC[k];em[i]=m.emissiveIntensity;for(const [t,D] of [[m.map,A],[m.emissiveMap,E]]){const d=t.image.getContext('2d').getImageData(0,0,S,S).data;
     for(let y=0;y<S;y++)D.set(d.subarray((S-1-y)*S*4,(S-y)*S*4),(i*S+y)*S*4);}
@@ -2224,10 +2231,10 @@ export const FACI={};export const FACM=(()=>{const keys=Object.keys(FAC),S=256,n
   const mk=D=>{const t=new THREE.DataArrayTexture(D,S,S,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;};
   const tA=mk(A),tE=mk(E),one=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);one.needsUpdate=true;
   const m=new THREE.MeshLambertMaterial({map:one,emissiveMap:one,emissive:0xffffff,emissiveIntensity:1,vertexColors:true});/* (the 1×1 maps only switch on the uv varyings) */
-  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{facA:{value:tA},facE:{value:tE},facEm:{value:em}},GFU);
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{facA:{value:tA},facE:{value:tE},facEm:{value:em}},GFU,APTWIN);
     /* vFK: one number for the whole wall plane (its line and which way it faces), so each copy of a tile on each wall picks its own lit panes */
     sh.vertexShader='attribute float sway;varying float vLay;varying vec3 vFW;varying float vFK;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLay=sway;vFW=(modelMatrix*vec4(position,1.0)).xyz;{vec3 wn=normalize(mat3(modelMatrix)*objectNormal);vec2 nh=wn.xz/max(length(wn.xz),1e-3);vFK=floor(dot(nh,vFW.xz)*0.25+0.5)+floor(nh.x*4.0+0.5)*977.0+floor(nh.y*4.0+0.5)*331.0;}');
-    sh.fragmentShader='uniform highp sampler2DArray facA;uniform highp sampler2DArray facE;uniform float facEm[64];varying float vLay;varying vec3 vFW;varying float vFK;\nfloat fh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}\n'+GFGLSL+sh.fragmentShader
+    sh.fragmentShader='uniform highp sampler2DArray facA;uniform highp sampler2DArray facE;uniform float facEm[64];uniform vec4 aptWB,aptWL,aptWS;varying float vLay;varying vec3 vFW;varying float vFK;\nfloat fh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}\n'+GFGLSL+sh.fragmentShader
       /* lights off in most flats: the pane's number (texel-exact at the mip being drawn) and the tile copy pick it; three flats in ten
          have someone home (most of their panes lit), the rest nearly all dark: 22% of the panes that used to glow still do */
       .replace('#include <map_fragment>',`float fLay=floor(vLay+0.5);vec4 fA=texture(facA,vec3(vMapUv,fLay)),fE=texture(facE,vec3(vMapUv,fLay));
@@ -2242,7 +2249,9 @@ export const FACI={};export const FACM=(()=>{const keys=Object.keys(FAC),S=256,n
          frame, a fine grain up close); dark panes a tinted pane with the sky in it, stronger at a glancing angle, a sheen sliding by */
       .replace('#include <emissivemap_fragment>',`{vec3 fB=texture(facE,vec3(vMapUv,fLay),1.7).rgb;float fM=smoothstep(0.3,0.5,fE.a);vec3 em=mix(fE.rgb,fB*1.12,0.62*fM);
        em*=1.0+(fh3(vec3(floor(fTp*0.5),fLay))-0.5)*0.22*(1.0-smoothstep(0.0,1.5,fLod))*fM;
-       totalEmissiveRadiance*=em*facEm[int(fLay)]*wKeep;}
+       totalEmissiveRadiance*=em*facEm[int(fLay)]*wKeep;
+       if(aptWS.w>0.5){vec2 aw=vFW.xz-aptWB.xy;float au=aw.x*aptWB.z-aw.y*aptWB.w,av=aw.x*aptWB.w+aw.y*aptWB.z,ay=vFW.y-aptWL.w;
+         if(au>3.6&&au<10.7&&av>9.6&&av<12.5&&ay>-0.2&&ay<2.9)totalEmissiveRadiance=fM*(au<7.1?aptWL.rgb:aptWS.rgb)*0.9;}}/* (the flat's own panes, from the town at night: flatlights.js, as gfDim's) */
       {vec2 tl=floor(vEmissiveMapUv*2.0);float h=fract(sin(dot(vec3(tl,floor(vFW.x*0.07)+floor(vFW.z*0.07)*13.0+floor(vFW.y*0.1)*3.0),vec3(12.9898,78.233,45.164)))*43758.5453);
        vec3 tint=h<0.35?vec3(1.05,0.82,0.62):h<0.75?vec3(1.0):vec3(0.8,0.9,1.15);totalEmissiveRadiance*=step(0.22,h)*(0.5+0.75*fract(h*7.13))*tint*gfLit(vFW)*mix(0.2,1.0,winN);}
       {vec3 fV=normalize(cameraPosition-vFW);float fr=pow(1.0-abs(dot(normal,normalize(vViewPosition))),3.0),dk=1.0-step(0.01,dot(totalEmissiveRadiance,vec3(1.0)));

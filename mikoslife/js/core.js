@@ -1456,17 +1456,46 @@ function ptObj(o){const s=PT.s;if(o.isSprite){s.center.setFromMatrixPosition(o.m
    frame every lit material re-derived its program key (~140 a frame, ~1.1 ms of CPU under the looks that draw the mask). Nothing in that pass
    is lit (maskMat), so the picture is the same. Rescanned every 2 s (a light added later) */
 const MLT={t:0};function maskLights(){const n=performance.now();if(n<MLT.t)return;MLT.t=n+2000;for(const o of scene.children)if(o.isLight)o.layers.enable(1);}
+/* the town's fixed meshes (Batch chunks, tiles, signs: world-space geometry at the origin, ~3 800 of them) sit out three's matrix walk each
+   frame (~0.6 ms): matrixWorldAutoUpdate off, matrix kept as is; checked again every second, so one that moves off the origin comes back.
+   They also join staticCull's own list. S.noFreeze: off */
+const FRZ={t:0,on:false};
+function freezeStatic(){const now=performance.now();if(now<FRZ.t)return;FRZ.t=now+1000;const off=!!S.noFreeze;
+  if(off&&!FRZ.on)return;FRZ.on=!off;
+  for(const o of scene.children){const u=o.userData;if(u._frz){if(off||o.position.x!==0||o.position.y!==0||o.position.z!==0||o.rotation.x!==0||o.rotation.y!==0||o.rotation.z!==0||o.scale.x!==1||o.scale.y!==1||o.scale.z!==1||o.children.length){o.matrixWorldAutoUpdate=true;if(u._frz===2)o.matrixAutoUpdate=true;u._frz=0;o.matrixWorldNeedsUpdate=true;}continue;}
+    if(off||!(o.isMesh||o.isPoints||o.isLine)||o.isSkinnedMesh||o.children.length||!o.matrixWorldAutoUpdate||!((o.geometry&&o.geometry.userData.freed)||u.cull!==undefined))continue;
+    if(o.position.x!==0||o.position.y!==0||o.position.z!==0||o.rotation.x!==0||o.rotation.y!==0||o.rotation.z!==0||o.scale.x!==1||o.scale.y!==1||o.scale.z!==1)continue;
+    o.updateMatrix();o.matrixWorld.copy(o.matrix);o.matrixWorldNeedsUpdate=false;o.matrixWorldAutoUpdate=false;u._frz=o.matrixAutoUpdate?2:1;o.matrixAutoUpdate=false;}}
+/* the figure mask drawn from a scene of its own: only the sets that hold something on layer 1 (figures, herd proxies, the 2D people), not the
+   whole town walked again (~8 500 nodes, ~0.5 ms). A scene of its own also keeps its own light state, so the lit materials' program keys stay
+   put. The list is retaken every half second; the figures' own parts are put on layer 1 then too (they were walked every frame).
+   S.noMaskScene: the old whole-scene pass */
+const MSC=new THREE.Scene();MSC.matrixWorldAutoUpdate=false;MSC.autoUpdate=false;const MSK={t:0,n:-1};
+function maskScene(){const now=performance.now(),R=FIG.roots();if(now>MSK.t||R.length!==MSK.n){MSK.t=now+500;MSK.n=R.length;
+    for(const r of R)r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});
+    const L=[];for(const o of scene.children){if(o.isLight)continue;let hit=false;o.traverse(q=>{if(!hit&&(q.layers.mask&2)&&(q.isMesh||q.isPoints||q.isLine||q.isSprite))hit=true;});if(hit)L.push(o);}MSC.children=L;}
+  return MSC;}
+/* one material drawn both instanced and plain (the port track and its sleepers, the crossing's posts and arms, a few models): three keeps one
+   program state per material, so each switch re-derived the program key (~8 a frame, ~0.3 ms). The instanced ones get a twin of their own,
+   kept in step (colour, emissive, opacity, map, visible) every frame. Scanned every 5 s. S.noInstSplit: off */
+const ISP={t:0,tw:new Map()};
+function instSplit(){const T=ISP.tw;if(S.noInstSplit){if(T.size){scene.traverse(o=>{if(o.userData._isp){o.material=o.userData._isp;delete o.userData._isp;}});T.clear();}return;}
+  for(const [m,c] of T){if(c.color&&m.color)c.color.copy(m.color);if(c.emissive&&m.emissive)c.emissive.copy(m.emissive);c.opacity=m.opacity;c.visible=m.visible;if(c.map!==m.map){c.map=m.map;c.needsUpdate=true;}if(c.emissiveIntensity!==undefined)c.emissiveIntensity=m.emissiveIntensity;if(c._v!==m.version){c._v=m.version;c.needsUpdate=true;}}
+  const now=performance.now();if(now<ISP.t)return;ISP.t=now+5000;const plain=new Set(),inst=[];
+  scene.traverse(o=>{const m=o.material;if(!o.isMesh||!m||Array.isArray(m)||o.isSkinnedMesh)return;if(o.isInstancedMesh)inst.push(o);else plain.add(m);});
+  for(const o of inst){const m=o.material;if(!plain.has(m)||m.isShaderMaterial||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile)continue;/* (a material with a compile hook of its own may keep its shader: left alone) */let c=T.get(m);if(!c){try{c=m.clone();}catch(e){continue;}c.onBeforeCompile=m.onBeforeCompile;if(Object.prototype.hasOwnProperty.call(m,'customProgramCacheKey'))c.customProgramCacheKey=m.customProgramCacheKey;c._v=m.version;T.set(m,c);}
+    o.userData._isp=m;o.material=c;}}
 function staticRestore(){for(const o of SC.hid)o.visible=true;for(const o of SC.pass)o.frustumCulled=true;SC.hid.length=0;SC.pass.length=0;}
 export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-lastRF<1000/VIBE.fps-2)return;lastRF=now;}/* (SILENT FILM: the picture itself holds each frame) */lpRender();syncCurve();lpBind();updateCurveFit();occPoll();HIZU.uHiZI.value.x=OC.ok&&HIZU.uHiZ.value?1:0;HIZU.uHiZI.value.w=OC.slack+(OC.mv||0)*30;camera.updateMatrixWorld();HIZU.uInvVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert();
-  tinyCull();portalSet();staticCull();emptyCull();renderer.setRenderTarget(sceneRT);PT.live=PT.on;renderer.render(scene,camera);PT.live=false;portalRestore();occCapture();
+  freezeStatic();instSplit();tinyCull();portalSet();staticCull();emptyCull();renderer.setRenderTarget(sceneRT);PT.live=PT.on;renderer.render(scene,camera);PT.live=false;portalRestore();occCapture();
   // figure mask: characters only, flat white, with their own depth to test against the scene. Only the styles that outline
   // figures read it; the scene's matrices were just brought up to date by the main pass, so this pass skips that walk
   {const u=compMat.uniforms;u.tanH.value=Math.tan(camera.fov*Math.PI/360);u.camRot.value.setFromMatrix4(camera.matrixWorld);u.camPos.value.copy(camera.position);
     u.sunW.value.copy(moonL.position).normalize();_sunP.copy(camera.position).addScaledVector(u.sunW.value,1000).project(camera);u.sunUV.value.set(_sunP.x*0.5+0.5,_sunP.y*0.5+0.5);camera.getWorldDirection(_sunF);u.sunOn.value=_sunF.dot(u.sunW.value)>0.05&&Math.abs(_sunP.x)<1.6&&Math.abs(_sunP.y)<1.6?1:0;
     {const fd=_sunF.dot(u.sunW.value);u.gold.value.y=u.sunUV.value.x;u.gold.value.z=Math.min(u.sunUV.value.y,1.4);u.gold.value.w=fd>0?Math.min(1,fd*1.6):0;if(fd<=0)u.gold.value.y=u.gold.value.z=-9;}}/* (the golden hour's haze: from the sun's side, only when the view faces it) */
-  if(compMat.uniforms.figA.value>0.01||VIBE.mask){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();
+  if(compMat.uniforms.figA.value>0.01||VIBE.mask){const ms=S.noMaskScene?scene:maskScene();if(ms===scene){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();}
   const cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha(),fg=scene.fog,bg=scene.background;renderer.setClearColor(0x000000,1);scene.overrideMaterial=maskMat;scene.fog=null;scene.background=null;camera.layers.set(1);
-  scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(maskRT);renderer.clear();renderer.render(scene,camera);scene.matrixWorldAutoUpdate=true;
+  scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(maskRT);renderer.clear();if(ms===scene)renderer.render(scene,camera);else{MSC.overrideMaterial=maskMat;renderer.render(MSC,camera);}scene.matrixWorldAutoUpdate=true;
   camera.layers.set(0);scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
   tinyRestore();staticRestore();emptyRestore();
   let src=sceneRT;if(WET_U.value>0.004&&!S.indoor&&GROUND_ID.tex){wetMat.uniforms.tS.value=sceneRT.texture;wetMat.uniforms.tId.value=GROUND_ID.tex;postQuad.material=wetMat;renderer.setRenderTarget(wetRT);renderer.render(postScene,postCam);src=wetRT;}/* (rain: the wet ground, under every look) */
@@ -1631,6 +1660,42 @@ export function fastSphere(g){const a=g.attributes.position.array;let x0=Infinit
 const _nm=new THREE.Matrix3();
 const PTALLY=typeof location!=='undefined'&&/ptally/.test(location.search)?(globalThis.__PTALLY={}):null;
 let BDBG=typeof location!=='undefined'&&(location.search.match(/bdbg=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)/)||[]).slice(1).map(Number);if(!BDBG||!BDBG.length)BDBG=null;
+/* POOLS (2026-11-30, 60 fps round 2): each batch the town builds at load keeps its chunks' vertices in one GPU buffer of its own (written
+   as each chunk is made; the chunk's own arrays go at once, its positions and index kept for the camera's walls and the rays, as before).
+   The chunks stay what they were for everything else (their spheres, their draw distances, the view tests, the portal, tiny and empty
+   culls); only the drawing changes: each scene pass, the batch's chunks that would be drawn are drawn by one stand-in mesh, in one
+   multi-draw (nearest first), instead of one draw call each (~190 at Place Jacques-Cartier, a third of the frame's draws). Same
+   material, same program, same triangles. Opaque batches only (a see-through one is drawn in order); desktop only (the phone's lean
+   formats differ). ?nopool: off (load time: a pooled chunk has no arrays left to draw by itself) */
+const POOL={list:[],hid:[],cur:null,ok:false,ext:null};
+{const gl=renderer.getContext();POOL.ext=gl.getExtension('WEBGL_multi_draw');POOL.ok=!!POOL.ext&&!Q.weld&&renderer.capabilities.isWebGL2&&!/[?&]nopool/.test(location.search);
+  if(POOL.ok){const de=gl.drawElements.bind(gl);gl.drawElements=function(m,c,t,o){const P=POOL.cur;if(P){POOL.cur=null;if(P.n)POOL.ext.multiDrawElementsWEBGL(m,P.cnt,0,t,P.off,0,P.n);return;}return de(m,c,t,o);};}}
+const PW={position:3,color:3,sway:1,uv:2,normal:3},PA={position:'pos',color:'col',sway:'sw',uv:'uv',normal:'nor'};
+function poolNew(B,material,order,name){if(!POOL.ok||!_early||B.o.single||!material||Array.isArray(material)||material.transparent||B.chunks.size<2)return null;
+  let NV=0,NI=0;for(const c of B.chunks.values()){NV+=c.n;NI+=c.ni;}if(!NV||!NI)return null;
+  const gl=renderer.getContext(),keys=['position','color','sway'].concat(B.o.uv?['uv']:[],B.o.normal?['normal']:[]),buf={};gl.bindVertexArray(null);
+  for(const k of keys){buf[k]=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf[k]);gl.bufferData(gl.ARRAY_BUFFER,NV*PW[k]*4,gl.STATIC_DRAW);}
+  const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,NI*4,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);renderer.resetState();
+  return {mat:material,order,name,keys,buf,ib,NV,NI,v:0,i:0,m:[],r:[],n:0,px:null};}
+function poolPut(P,A,mesh,freeAll){const n=A.pos.length/3,I=A.idx;if(!I||P.v+n>P.NV||P.i+I.length>P.NI)return false;for(const k of P.keys){const a=A[PA[k]];if(!a||a.constructor!==Float32Array||a.length!==n*PW[k])return false;}
+  const gl=renderer.getContext();gl.bindVertexArray(null);for(const k of P.keys){gl.bindBuffer(gl.ARRAY_BUFFER,P.buf[k]);gl.bufferSubData(gl.ARRAY_BUFFER,P.v*PW[k]*4,A[PA[k]]);}
+  const R=new Uint32Array(I.length);for(let j=0;j<I.length;j++)R[j]=I[j]+P.v;gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,P.ib);gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,P.i*4,R);gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);renderer.resetState();
+  mesh.userData.pool=P;P.m.push(mesh);P.r.push(P.i*4,I.length);P.v+=n;P.i+=I.length;
+  const g=mesh.geometry;g.userData.freed=true;g.userData.pooled=true;for(const k in g.attributes)if(freeAll||!_keepCPU.has(k))_freeArr.call(g.attributes[k]);if(freeAll){if(g.index)_freeArr.call(g.index);mesh.raycast=()=>{};}
+  return true;}
+function poolDone(P){if(!P.m.length){const gl=renderer.getContext();for(const k of P.keys)gl.deleteBuffer(P.buf[k]);gl.deleteBuffer(P.ib);return;}const gl=renderer.getContext(),g=new THREE.BufferGeometry();
+  for(const k of P.keys)g.setAttribute(k,new THREE.GLBufferAttribute(P.buf[k],gl.FLOAT,PW[k],4,P.NV));g.setIndex(new THREE.GLBufferAttribute(P.ib,gl.UNSIGNED_INT,1,4,P.NI));
+  g.boundingSphere=new THREE.Sphere(new V3(),1e7);g.userData.freed=true;const px=new THREE.Mesh(g,P.mat);px.name=(P.name||'')+':pool';px.frustumCulled=false;px.matrixAutoUpdate=false;px.visible=false;if(P.order!==undefined)px.renderOrder=P.order;
+  Object.assign(px.userData,{noTiny:true,freeAll:true,noOcc:true,pool:P});px.raycast=()=>{};px.onBeforeRender=()=>{POOL.cur=P;};px.onAfterRender=()=>{POOL.cur=null;};
+  scene.add(px);P.px=px;const N=P.m.length;P.cnt=new Int32Array(N);P.off=new Int32Array(N);P.d=new Float64Array(N);P.o=[];POOL.list.push(P);}
+/* each pass over the scene: the chunks that would draw sit out, their stand-in draws them (whoever owns .visible keeps it) */
+function poolSet(cam){const L=cam.layers.mask,cp=cam.position;for(const P of POOL.list){P.n=0;const o=P.o;o.length=0;
+    for(let j=0,M=P.m,N=M.length;j<N;j++){const m=M[j];if(!m.visible||!(m.layers.mask&L)||m.parent!==scene)continue;const c=m.geometry.boundingSphere.center,dx=c.x-cp.x,dy=c.y-cp.y,dz=c.z-cp.z;P.d[j]=dx*dx+dy*dy+dz*dz;o.push(j);m.visible=false;POOL.hid.push(m);}
+    if(o.length>1)o.sort((a,b)=>P.d[a]-P.d[b]);/* (nearest first: the GPU's early depth test, as three's own order gave) */
+    for(let q=0;q<o.length;q++){const j=o[q];P.off[q]=P.r[j*2];P.cnt[q]=P.r[j*2+1];}P.n=o.length;P.px.visible=P.n>0;}}
+function poolRestore(){for(const m of POOL.hid)m.visible=true;POOL.hid.length=0;for(const P of POOL.list)P.px.visible=false;POOL.cur=null;}
+{const rr=renderer.render;renderer.render=function(s,c){if(s!==scene||!POOL.list.length)return rr.call(this,s,c);poolSet(c);try{return rr.call(this,s,c);}finally{poolRestore();}};}
+export const poolInfo=()=>({on:POOL.ok,pools:POOL.list.length,chunks:POOL.list.reduce((a,P)=>a+P.m.length,0),MB:Math.round(POOL.list.reduce((a,P)=>a+P.NV*P.keys.reduce((b,k)=>b+PW[k]*4,0)+P.NI*4,0)/1e6)});
 export class Batch{
   constructor(o={}){this.o=o;this.chunks=new Map();}
   add(geo,m,color=0xffffff,k=1,sway=0){
@@ -1663,7 +1728,7 @@ export class Batch{
     const I=t.idx,ID=c.idx,li=c.ni-c.i0,ib=c.i16?lo:base;for(let i=0;i<I.length;i++)ID[li+i]=I[i]+ib;c.ni+=I.length;c.n+=n;
   }
   build(material,{order,cull=0,name,freeAll=false}={}){
-    const out=[];
+    const out=[],PL=poolNew(this,material,order,name);
     /* a chunk with only a few dozen triangles in its cell (a lone roof vent, one bollard) still cost a whole draw call and a node in the
        scene walk every frame (two thirds of the town's chunk draws were under 200 vertices). Small chunks are joined with their small
        neighbours into one mesh per 2×2 (short-range detail) or 4×4 cells: the same triangles, a fraction of the draws. */
@@ -1677,7 +1742,7 @@ export class Batch{
       const cat=(k,w,T,cnt)=>{if(!P[0][k])return null;const o=new T(cnt*w);let at=0;for(let i=0;i<P.length;i++){o.set(P[i][k],at);at+=G[i].n*w;}return o;};
       const idx=new Uint32Array(ni);let at=0,base=0;for(let i=0;i<P.length;i++){const I=P[i].idx;for(let j=0;j<I.length;j++)idx[at+j]=I[j]+base;at+=I.length;base+=G[i].n;}
       emit({pos:cat('pos',3,Float32Array,n),col:cat('col',3,P[0].col.constructor,n),sw:cat('sw',1,Float32Array,n),uv:cat('uv',2,Float32Array,n),nor:cat('nor',3,Float32Array,n),idx});P.length=0;}
-    this.chunks.clear();uploadEarly(pend);return out;
+    this.chunks.clear();if(PL)poolDone(PL);uploadEarly(pend);return out;
     function mk(A){
       const g=new THREE.BufferGeometry();
       if(Q.weld)lean(A,material);/* (low: 8-bit colours and 16-bit indices where nothing is lost) */
@@ -1688,7 +1753,7 @@ export class Batch{
       if(A.nor)g.setAttribute('normal',new THREE.BufferAttribute(A.nor,3));
       g.setIndex(new THREE.BufferAttribute(A.idx,1));fastSphere(g);
       const mesh=new THREE.Mesh(g,material);mesh.matrixAutoUpdate=false;if(order!==undefined)mesh.renderOrder=order;
-      mesh.userData.cull=cull;if(freeAll)mesh.userData.freeAll=true;mesh.name=name||'';scene.add(mesh);if(cull)CULLED.push(mesh);out.push(mesh);freeAfterUpload(mesh);pend.push(mesh);
+      mesh.userData.cull=cull;if(freeAll)mesh.userData.freeAll=true;mesh.name=name||'';scene.add(mesh);if(cull)CULLED.push(mesh);out.push(mesh);if(PL&&poolPut(PL,A,mesh,freeAll))return;freeAfterUpload(mesh);pend.push(mesh);
     }
   }
   geometry(){const c=[...this.chunks.values()][0],A=c.packed();const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(A.pos,3));g.setAttribute('color',new THREE.BufferAttribute(A.col,3));g.setAttribute('sway',new THREE.BufferAttribute(A.sw,1));g.setIndex(new THREE.BufferAttribute(A.idx,1));g.computeVertexNormals();return g;}
@@ -1755,7 +1820,7 @@ export function freeAfterUpload(o){if(!o.isMesh||o.isInstancedMesh||o.isSkinnedM
    which uploads every attribute) so its arrays are let go there and then: the load no longer holds the whole town's colours, normals
    and uvs at once (the heap peaked at 4.5-6.4 GB before the end-of-load upload, against Chrome's ~4.4 GB) */
 let _early=true;const _UPS=new THREE.Scene(),_upCam=new THREE.PerspectiveCamera();let _upRT=null;_UPS.overrideMaterial=new THREE.MeshBasicMaterial();_UPS.matrixAutoUpdate=false;
-export function uploadEarly(list){if(!_early)return;const L=list.filter(o=>o.geometry&&o.geometry.userData.freed);if(!L.length)return;_upRT=_upRT||new THREE.WebGLRenderTarget(1,1);
+export function uploadEarly(list){if(!_early)return;const L=list.filter(o=>o.geometry&&o.geometry.userData.freed&&!o.geometry.userData.pooled);if(!L.length)return;_upRT=_upRT||new THREE.WebGLRenderTarget(1,1);
   const st=L.map(o=>[o.visible,o.frustumCulled]);for(const o of L){o.visible=true;o.frustumCulled=false;}_UPS.children=L;const prev=renderer.getRenderTarget();
   try{renderer.setRenderTarget(_upRT);renderer.render(_UPS,_upCam);}catch(e){console.warn('[memory] early upload',e);}finally{renderer.setRenderTarget(prev);_UPS.children=[];L.forEach((o,i)=>{o.visible=st[i][0];o.frustumCulled=st[i][1];});}}
 export function uploadAllStatic(keepEarly){if(!keepEarly){_early=false;if(_upRT){_upRT.dispose();_upRT=null;}}const vis=[],rt=new THREE.WebGLRenderTarget(1,1);
@@ -2536,8 +2601,13 @@ export const HALOS=[];const HG=64,hgrid=new Map();export const FAR_HALOS=[];
 export function addHalo(x,y,z,size,color,a=0.3,flick=-1,blink=0,far=false,ph){y+=ofs(x,z);const c=new THREE.Color(color);const h={x,y,z,size,r:c.r,g:c.g,b:c.b,a,flick,blink,ph:ph!==undefined?ph:rand()*10};/* (ph given: no die thrown, the town's other dice stay where they were) */HALOS.push(h);
   if(far){FAR_HALOS.push(h);return h;}const k=Math.floor(x/HG)*65536+Math.floor(z/HG);let arr=hgrid.get(k);if(!arr){arr=[];hgrid.set(k,arr);}arr.push(h);return h;}
 /* fx,fz (optional): the view's flat direction; cells outside the circle, or wholly behind the view, are skipped (a 1 km radius was ~2000 cells a frame) */
-export function forHalosNear(x,z,rad,fn,fx,fz){const r=Math.ceil(rad/HG),gx=Math.floor(x/HG),gz=Math.floor(z/HG),R2=(rad+HG)**2,dir=fx!==undefined;
-  for(let i=gx-r;i<=gx+r;i++){const cx=(i+0.5)*HG-x;for(let j=gz-r;j<=gz+r;j++){const cz=(j+0.5)*HG-z;if(cx*cx+cz*cz>R2)continue;if(dir&&cx*fx+cz*fz<-HG*1.5)continue;const a=hgrid.get(i*65536+j);if(a)for(const h of a)fn(h);}}for(const h of FAR_HALOS)fn(h);}
+/* fr (optional): the view's side planes (a Frustum's planes 0-3): a cell whose box (its glows' height span, grown by their biggest size)
+   lies wholly outside one is skipped whole (half the cells in view of the wedge test are beside the view) */
+const hbox=new Map();function hcell(k,a){let b=hbox.get(k);if(!b||b.n!==a.length){let y0=1e9,y1=-1e9,s=0;for(const h of a){if(h.y<y0)y0=h.y;if(h.y>y1)y1=h.y;if(h.size>s)s=h.size;}b={n:a.length,y0,y1,s:2*s+1};hbox.set(k,b);}return b;}
+export function forHalosNear(x,z,rad,fn,fx,fz,fr){const r=Math.ceil(rad/HG),gx=Math.floor(x/HG),gz=Math.floor(z/HG),R2=(rad+HG)**2,dir=fx!==undefined;
+  for(let i=gx-r;i<=gx+r;i++){const cx=(i+0.5)*HG-x;for(let j=gz-r;j<=gz+r;j++){const cz=(j+0.5)*HG-z;if(cx*cx+cz*cz>R2)continue;if(dir&&cx*fx+cz*fz<-HG*1.5)continue;const k=i*65536+j,a=hgrid.get(k);if(!a)continue;
+    if(fr){const b=hcell(k,a),x0=i*HG,x1=x0+HG,z0=j*HG,z1=z0+HG;let out=false;for(let q=0;q<4&&!out;q++){const n=fr[q].normal;if(n.x*(n.x>0?x1:x0)+n.y*(n.y>0?b.y1:b.y0)+n.z*(n.z>0?z1:z0)+fr[q].constant<-b.s)out=true;}if(out)continue;}
+    for(const h of a)fn(h);}}for(const h of FAR_HALOS)fn(h);}
 
 // ---------------------------------------------------------------- wet reflection streaks
 export const STREAKS=[];

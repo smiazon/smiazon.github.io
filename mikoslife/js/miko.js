@@ -246,7 +246,31 @@ export function buildMiko(Dref){D=Dref;
     r.p.forEach((p,i)=>{if(i%2)return;R0.under.push({b:BB[bi],p:body.localToWorld(p.clone()).applyMatrix4(inv)});});});
   // standing reference for updateDog's joint angles (sit, jump, fly, radio): its "stand" maps onto this rig's stand
   R0.std=D.legs.map(L=>solve(L,L.z0,L.ph,L.hind?-0.12:-0.28,0));
+  if(!/[?&]mikosplit/.test(location.search))mergeMiko(root,[D.sweater,D.tuque,D.phones,D.radioMouth,D.radioHeld,D.caseHeld,D.glasses,D.tongue,...D.sleeves]);
   return root;}
+/* her ~45 parts drawn as one skinned mesh per material (2026-11-30, 60 fps round 2): each rigid part becomes a bone of its own (so a scaled
+   eye or a turned ear moves exactly as before), each skinned part keeps its weights; the parts stay in the tree as bones, out of every pass
+   (layers off, noFig). Whatever toggles (sweater, hat, radio, tongue, glasses…) stays apart. ?mikosplit: the old parts */
+function mergeMiko(root,keep){root.updateMatrixWorld(true);const skip=new Set();for(const k of keep)if(k)k.traverse(o=>skip.add(o));
+  const by=new Map();root.traverse(o=>{if(!o.isMesh||skip.has(o)||o.isInstancedMesh||Array.isArray(o.material)||o.material.transparent)return;for(let p=o;p&&p!==root;p=p.parent)if(!p.visible)return;
+    const k=o.material.id+'|'+(o.userData.noFig?1:0);let L=by.get(k);if(!L)by.set(k,L={m:o.material,nf:!!o.userData.noFig,list:[]});L.list.push(o);});
+  const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),M=new THREE.Matrix4(),NM=new THREE.Matrix3(),v=new V(),q=new THREE.Vector4();
+  for(const {m,nf,list} of by.values()){if(list.length<2)continue;const bones=[],bi=new Map(),bone=b=>{let i=bi.get(b);if(i===undefined){i=bones.length;bi.set(b,i);bones.push(b);}return i;};
+    let nv=0,ni=0;for(const o of list){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count;}
+    const col=!!m.vertexColors,P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=col?new Float32Array(nv*3):null,SI=new Uint16Array(nv*4),SW=new Float32Array(nv*4),I=nv>65535?new Uint32Array(ni):new Uint16Array(ni);let ov=0,oi=0;
+    for(const o of list){const g=o.geometry,pa=g.attributes.position,na=g.attributes.normal,ca=g.attributes.color,n=pa.count,sk=o.isSkinnedMesh;
+      /* rest pose, in root space: a skinned part as bound (its bones at rest give identity), a rigid one as it hangs now */
+      M.multiplyMatrices(inv,sk?o.bindMatrix:o.matrixWorld);NM.getNormalMatrix(M);const flip=M.determinant()<0;
+      const map=sk?o.skeleton.bones.map(bone):null,own=sk?0:bone(o);
+      for(let i=0;i<n;i++){const j=(ov+i)*3,w=(ov+i)*4;v.fromBufferAttribute(pa,i).applyMatrix4(M);P[j]=v.x;P[j+1]=v.y;P[j+2]=v.z;if(na){v.fromBufferAttribute(na,i).applyMatrix3(NM).normalize();N[j]=v.x;N[j+1]=v.y;N[j+2]=v.z;}
+        if(col){if(ca){C[j]=ca.getX(i);C[j+1]=ca.getY(i);C[j+2]=ca.getZ(i);}else C[j]=C[j+1]=C[j+2]=1;}
+        if(sk){q.fromBufferAttribute(g.attributes.skinIndex,i);SI[w]=map[q.x];SI[w+1]=map[q.y];SI[w+2]=map[q.z];SI[w+3]=map[q.w];q.fromBufferAttribute(g.attributes.skinWeight,i);SW[w]=q.x;SW[w+1]=q.y;SW[w+2]=q.z;SW[w+3]=q.w;}
+        else{SI[w]=own;SW[w]=1;}}
+      const X=g.index?g.index.array:null,cnt=X?X.length:n;for(let t=0;t<cnt;t+=3){const a0=(X?X[t]:t)+ov,a1=(X?X[t+1]:t+1)+ov,a2=(X?X[t+2]:t+2)+ov;I[oi+t]=a0;I[oi+t+1]=flip?a2:a1;I[oi+t+2]=flip?a1:a2;}oi+=cnt;ov+=n;}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));if(col)geo.setAttribute('color',new THREE.BufferAttribute(C,3));
+    geo.setAttribute('skinIndex',new THREE.BufferAttribute(SI,4));geo.setAttribute('skinWeight',new THREE.BufferAttribute(SW,4));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();
+    const sm=new THREE.SkinnedMesh(geo,m);sm.frustumCulled=false;sm.name='miko-'+(m.name||m.type)+(nf?'-nf':'');if(nf)sm.userData.noFig=true;root.add(sm);sm.updateMatrixWorld(true);sm.bind(new THREE.Skeleton(bones));
+    for(const o of list){o.layers.disableAll();o.userData.nf0=!!o.userData.noFig;o.userData.noFig=true;o.userData.merged=sm;}}}
 
 // ------------------------------------------------------------ sagittal two-bone IK: a root-space paw pivot → joint angles in the leg's parent frame
 const _m=new THREE.Matrix4(),_v=new V(),_w=new V(),_d=new V();

@@ -1426,7 +1426,7 @@ export function updateFestival(dt) {
   VK = clamp((340 - d) / 90, 0, 1); FK = clamp((560 - d) / 100, 0, 1);
   const on = d < 620; if (on !== vis) { vis = on; for (const o of [beams, lasers, heads, scr, kin, MAND.mesh]) if (o) o.visible = on; if (!on) { updateRealBand(dt, S, 1e9); glows.begin(); glows.end(); hazeP.begin(); hazeP.end(); wbPts.begin(); wbPts.end(); wbDot.begin(); wbDot.end(); fwP.begin(); fwP.end(); bulbP.begin(); bulbP.end(); puffP.begin(); puffP.end(); } }/* (leaving: nothing of the show stays drawn) */
   if (REAL.on && d >= 600 && REAL.vis) { REAL.vis = false; for (const p of crowd) p.bd.hide(); }/* (the real fans leave the herds when the lot is out of sight) */
-  if (!on) return;
+  if (!on) { const cv = d < 700; for (const m of crowdBodies) m.visible = cv && !REAL.on; if (armMesh) armMesh.visible = cv && !REAL.on; for (const f of band) f.root.visible = d < 500 && !BANDON; return; }/* (the crowd's own 700 m rule kept while the show sleeps: they were left as they were on the way out, so a visit to the grounds left 1 200 people, ~1.4 M triangles and 14 draws, drawn from anywhere in town) */
   const near = d < 260;
   glows.begin(); hazeP.begin(); wbPts.begin(); wbDot.begin(); fwP.begin(); puffP.begin();
   const PR = FEST.prof, t1 = PR ? performance.now() : 0; updateRig(S, S.tc, near);

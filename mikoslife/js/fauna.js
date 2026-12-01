@@ -181,7 +181,8 @@ function buildDogs(){const rig=new Rig();
   for(const P of PACKS){const L=DOGS[P[0]];L.pace=R(1.7,2.05);P.slice(1).forEach((j,k)=>{const f=DOGS[j];f.lead=L;f.gap=1.3+k*1.1;f.lat2=(k%2?-1:1)*R(0.25,0.5);L.pack.push(f);});}
   dogMesh=rig.build(furMat);dogMesh.name='fauna-dogs';scene.add(dogMesh);
   /* flat (chars2d.js): each breed drawn by the nearest of three dogs (pricked ears, floppy ears, short legs), at its size, in its coat */
-  if(FLAT)for(const d of DOGS){const B=d.B,low=B.H<0.2,k=low?'dogLow':/prick|semi/.test(B.ear)?'dogP':'dogF',ref=low?0.6:0.84;
+  /* (2026-11-30: cuter kits, shorter legs and big heads: ref is the kit's own H + L; the pug, the poodle and the corgi have kits of their own) */
+  if(FLAT)for(const d of DOGS){const B=d.B,low=B.H<0.2,own={pug:['dogPug',0.52],poodle:['dogFluff',0.72],corgi:['dogCorgi',0.53]}[B.n],k=own?own[0]:low?'dogLow':/prick|semi/.test(B.ear)?'dogP':'dogF',ref=own?own[1]:low?0.54:0.72;
     d.fb=new Body(seeded(d.i*131+7),{kit:k,scarf:false,s:(B.H+B.L)/ref*(low?1:0.98),look:{a:[0,0,B.c],b:[B.belly??B.c,0,0]}});d.fb.s=(B.H+B.L)/ref;}}
 function updateDogs(dt,t,barked){
   if(S.indoor||S.cine||S.npcs===false){if(dogMesh.visible)dogMesh.visible=false;return;}

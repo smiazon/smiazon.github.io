@@ -1130,7 +1130,7 @@ void main(){vec3 r0=normalize(vP-uC),on=normalize(vec3(vO.x,0.0,vO.z)),rd=refrac
 
     // ---- the coffee table (u 4.97–5.73, v 7.33–8.37, top 0.46): a mug either side, an open bottle of red and a glass of it, magazines below
     {const y = 0.46; mug(5.07, y, 7.45, 2.2, 0xc8603a); mug(5.64, y, 7.98, -0.6, 0xefe8da, 0x3a5a8a);
-      bottle('pinot', 5.07, y, 8.0, PI / 2 + 0.5, 0.45); wglass(5.13, y, 7.72, true, 1);
+      bottle('pinot', 5.07, y, 8.0, PI / 2 + 0.5, 0.45); col(5.07, 8.0, 0.06, 0.06, 0.77, 0.465);/* (the bottle stands: up on the table Miko goes round it; the mugs and the glass are under a step, so they have none) */ wglass(5.13, y, 7.72, true, 1);
       add(parts, BX, 5.2, 0.137, 7.68, 0.21, 0.006, 0.27, 0x6a8a9a, 0.15); add(parts, BX, 5.21, 0.143, 7.69, 0.2, 0.006, 0.26, 0xe8e0d0, 0.32); add(LB, remap(new THREE.PlaneGeometry(0.2, 0.26).rotateX(-PI / 2), CELL[7]), 5.21, 0.1465, 7.69, 1, 1, 1, null, 0.32); }/* (magazines: on the rattan shelf under it) */
 
     // ---- the round jute rug under it: braided rows wound round and round, two darker bands, its own texture (one draw)

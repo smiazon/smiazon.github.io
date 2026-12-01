@@ -295,7 +295,7 @@ const _p=new V();
 
 // ------------------------------------------------------------ every frame, after updateDog
 export function poseMiko(dog,dt,t){if(!D)return;
-  const fly=!!S.mikoFly,gr=dog.grounded&&!fly,sp=dog.speed,gk=sp<0.08?0:sp<1.9?1:sp<5.2?2:3,P=dog.phase,still=sp<0.1&&gr;
+  const fly=!!S.mikoFly,gr=dog.grounded&&!fly,sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed,gk=sp<0.08?0:sp<1.9?1:sp<5.2?2:3,P=dog.phase,still=sp<0.1&&gr&&!dog.mv;
   Z.gal=damp(Z.gal,gr&&gk===3?1:0,6,dt);Z.air=damp(Z.air,gr?0:1,18,dt);Z.fly=damp(Z.fly,fly?1:0,6,dt);
   const curl=dog.curl||0;dog.lie=damp(dog.lie||0,dog.lieWant&&!dog.curlWant&&still?1:0,dog.lieWant?1.6:6,dt);const lie=dog.lie*(1-curl);
   if(dog.eatT>0&&!(Z.eatT>0))Z.kind=dog.eatT<2.8?'water':'food';Z.eatT=dog.eatT;const kind=dog.eatKind||Z.kind;/* home.js: water 2.6 s, food 3 s */
@@ -334,6 +334,10 @@ export function poseMiko(dog,dt,t){if(!D)return;
       else{const q=(p-G.duty)/(1-G.duty),f=Math.sin(PI*Math.min(1,q/0.78));z=z0-sl/2+sl*smt(0,1,q);y=L.ph+G.lift[fi]*Math.sin(PI*q);
         a=h?lerp(E,-0.14,smt(0,0.4,q))-G.fold[1]*f:lerp(E,-0.28,smt(0,1,q))+G.fold[0]*f;w=lerp(0.5*G.spk,0,smt(0,0.6,q))+(h?0.35:0.7)*f;}
       tz=lerp(tz,z,pw);ty=lerp(ty,y,pw);tp=lerp(tp,a,pw);tw=lerp(tw,w,pw);}
+    { const M=dog.mv; if(M&&M.hop){/* climbing (actors.js moveToPose): this pair of paws still on the old level, lifted across, then set on the new
+        one (the front first); planted where they land while the body goes on over them (a few cm of give, then they slide) */
+      const a=M.ph[h?2:0],b=M.ph[h?3:1],q0=clamp((M.k-a)/(b-a),0,1),qs=q0*q0*(3-2*q0),sw=Math.sin(PI*q0),s=M.e*M.dist,sL=M.eb[fi]*M.dist+0.04;
+      ty+=M.y0+M.dy*qs-dog.pos.y+sw*(M.dy>0?0.05+0.05*M.sat:0.03);tz+=clamp(lerp(-s,sL-s,qs),-0.1,0.1)+sw*0.04;tp+=sw*(h?0.35:-0.6);tw+=sw*0.4; } }
     let q=solve(L,tz,ty,tp,tw);
     // sitting / lying: front paws planted under the chest (stretched out in front when lying); hocks down on the floor, rear pasterns flat
     const fold=h?Math.max(sit,lie)*(1-curl):lie,plant=h?0:sit;

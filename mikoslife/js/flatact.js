@@ -12,9 +12,9 @@
 //  The things themselves: both toilets flush; the three taps run; a bath bomb in the tub, once a visit; the washer and the dryer;
 //  the paintings over the bowls looked at closely; the lava lamp stared into; the book on Mark's bedside table read.
 // ============================================================================
-import { S, THREE, camera, clamp, damp } from './core.js';
+import { S, THREE, camera, clamp, damp, angDiff, groundAt, solidAt } from './core.js';
 import { APT } from './world.js';
-import { dog, spawn, fx, softFx } from './actors.js';
+import { dog, spawn, fx, softFx, moveToPose } from './actors.js';
 import { AU, recPlay, muffle } from './audio.js';
 import { FURN, onBed } from './homefurn.js';
 import { has as hasMedia } from './media.js';
@@ -22,6 +22,15 @@ import { has as hasMedia } from './media.js';
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _p = new THREE.Vector3(), _t = new THREE.Vector3();
 const W = (u, y, v, o = new THREE.Vector3()) => APT.group.localToWorld(o.set(u, APT.fy + y, v));
 const PI = Math.PI;
+/* into place for a thing (2026-12-01): Miko walks to its spot (st: [u, v] on the floor, or [u, v, y] up on something) and turns to face it
+   (fc: [u, v]) in 0.3-0.6 s, actors.js moveToPose; a spot too far, or where she wouldn't fit, and she only turns. The thing works at once */
+const _g = new THREE.Vector3();
+export function goTo(st, fc, o = {}) { if (!APT.group) return null; const p = dog.pos; let x = p.x, y = p.y, z = p.z;
+  if (st) { W(st[0], st.length > 2 ? st[2] : 0, st[1], _g); const gy = st.length > 2 ? _g.y : groundAt(_g.x, _g.z, p.y + 0.1, 0.07), dd = Math.hypot(_g.x - p.x, _g.z - p.z);
+    if (dd < (o.far || 1.3) && (o.trust || !solidAt(_g.x, _g.z, gy + 0.12, 0.1))) { x = _g.x; z = _g.z; y = gy; } }
+  let yaw = dog.yaw; if (fc) { W(fc[0], 0, fc[1], _g); if (Math.hypot(_g.x - x, _g.z - z) > 0.05) yaw = Math.atan2(_g.x - x, _g.z - z); }
+  if (Math.hypot(x - p.x, z - p.z) < 0.04 && Math.abs(y - p.y) < 0.03 && Math.abs(angDiff(dog.yaw, yaw)) < 0.12) { if (o.done) o.done(); return null; }
+  return moveToPose(x, y, z, yaw, o); }
 
 // ---------------------------------------------------------------- the choice
 // a candidate: { k, label, d (its own nearness measure), r (reach: d < r to be offered), p: [u, y, v] (the thing), size (m, the bracket),
@@ -119,13 +128,13 @@ const RUN = { taps: {}, laun: {}, flush: {} };/* what is running: sounds, meshes
 export function actCands(L, C) { if (!L || !APT.group || !FURN.built) return;
   const d = (u, v) => Math.hypot(L.u - u, L.v - v), push = (k, dd, r, label, p, size, use, hi) => { if (dd < r) C.push({ k, d: dd, r, label, p, size, use, hi }); };
   if (L.y < 0.3) {
-    for (const T of TOIL) { const wu = T.at[0] + 0.09 * Math.sin(T.a), wv = T.at[1] + 0.09 * Math.cos(T.a); push(T.k, d(...T.st), 0.62, 'X flush', [wu, 0.4, wv], 0.42, () => flush(T)); }
-    for (const T of TAPS) push(T.k, d(...T.st), T.r, RUN.taps[T.k] ? 'X turn off the tap' : 'X turn on the tap', [T.bowl[0], T.to + 0.06, T.bowl[1]], 0.36, () => tap(T));
-    for (const M of LAUN) push(M.k, Math.hypot(L.u - 5.22, (L.v - LV) * 0.8), 0.72, RUN.laun[M.k] ? `X stop the ${M.name}` : `X start the ${M.name}`, [LU, M.y, LV], 0.42, () => laundry(M));
-    push('paintings', Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8), 1.0, 'X look at the paintings', ART.p, 0.75, () => startLook());
-    if (FURN.lava) push('lava', Math.hypot(L.u - 4.38, (L.v - FURN.lava.v) * 0.85), 0.78, 'X stare at the lava lamp', [FURN.lava.u, FURN.lava.y - 0.05, FURN.lava.v], 0.34, () => startLava()); }
-  { const T = APT.tub; if (T && !ACT.bombUsed) { const inT = L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < T[3]; push('bomb', inT ? 0.3 : Math.hypot(L.u - 8.74, (L.v - 2.5) * 0.8), 0.75, 'X add a bath bomb', [8.55, T[5], 1.95], 0.4, () => bomb()); } }
-  if (onBed(L) && L.v > 7.1 && L.u < 1.7) push('book', d(0.75, 7.78), 0.85, 'X read', [0.57, 0.6, 8.0], 0.26, () => openBook());/* the book on Mark's bedside table (the one by the window): from on the bed */
+    for (const T of TOIL) { const wu = T.at[0] + 0.09 * Math.sin(T.a), wv = T.at[1] + 0.09 * Math.cos(T.a); push(T.k, d(...T.st), 0.62, 'X flush', [wu, 0.4, wv], 0.42, () => { goTo(T.st, [wu, wv]); flush(T); }); }
+    for (const T of TAPS) push(T.k, d(...T.st), T.r, RUN.taps[T.k] ? 'X turn off the tap' : 'X turn on the tap', [T.bowl[0], T.to + 0.06, T.bowl[1]], 0.36, () => { goTo(T.st, T.bowl); tap(T); });
+    for (const M of LAUN) push(M.k, Math.hypot(L.u - 5.22, (L.v - LV) * 0.8), 0.72, RUN.laun[M.k] ? `X stop the ${M.name}` : `X start the ${M.name}`, [LU, M.y, LV], 0.42, () => { goTo(null, [LU, LV]); laundry(M); });
+    push('paintings', Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8), 1.0, 'X look at the paintings', ART.p, 0.75, () => { goTo(ART.st, [ART.p[0], ART.p[2]]); startLook(); });
+    if (FURN.lava) push('lava', Math.hypot(L.u - 4.38, (L.v - FURN.lava.v) * 0.85), 0.78, 'X stare at the lava lamp', [FURN.lava.u, FURN.lava.y - 0.05, FURN.lava.v], 0.34, () => { goTo(null, [FURN.lava.u, FURN.lava.v]); startLava(); }); }
+  { const T = APT.tub; if (T && !ACT.bombUsed) { const inT = L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < T[3]; push('bomb', inT ? 0.3 : Math.hypot(L.u - 8.74, (L.v - 2.5) * 0.8), 0.75, 'X add a bath bomb', [8.55, T[5], 1.95], 0.4, () => { goTo(null, [8.55, 1.95]); bomb(); }); } }
+  if (onBed(L) && L.v > 7.1 && L.u < 1.7) push('book', d(0.75, 7.78), 0.85, 'X read', [0.57, 0.6, 8.0], 0.26, () => { goTo(null, [0.57, 8.0]); openBook(); });/* the book on Mark's bedside table (the one by the window): from on the bed */
   regCands(L, C); }
 
 // ---------------------------------------------------------------- the toilets: the flush, the water swirling round and down, refilling

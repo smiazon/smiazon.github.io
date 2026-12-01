@@ -8,7 +8,7 @@
 import { S, THREE, camera, damp, renderer, APTU, solidAt } from './core.js';
 import { APT, heightAt } from './world.js';
 import { tune, radioOn, radioStation, stationUnlocked, STATIONS } from './radio.js';
-import { dog, D, fx, softFx } from './actors.js';
+import { dog, D, fx, softFx, moveToPose } from './actors.js';
 import { AU, recPlay } from './audio.js';
 import { FURN } from './homefurn.js';
 
@@ -41,10 +41,11 @@ function exhale(d) { const c = out(); if (!c) return; const t = c.currentTime; h
 // ---------------------------------------------------------------- in and out
 const L2W = (u, y, v, o) => APT.group.localToWorld(o.set(u, APT.fy + y, v));
 export function startVibe() { const V = FURN.vibe; if (!V || !APT.group || !joint()) return;
-  VB.on = true; VB.t = 0; VB.ph = 'sit'; VB.pt = 0; VB.glow = 0.6; VB.wisp = 0; VB.puffs = 0; from = dog.pos.clone();
+  VB.on = true; VB.t = 0; VB.ph = 'sit'; VB.pt = 0; VB.glow = 0.6; VB.wisp = 0; VB.puffs = 0; from = [dog.pos.clone(), dog.yaw];
+  { L2W(V.seat[0], V.y, V.seat[1], _p); L2W(V.seat[0], V.y, V.seat[1] + 1, _q); moveToPose(_p.x, _p.y, _p.z, Math.atan2(_q.x - _p.x, _q.z - _p.z)); }/* up onto the chair, turning out to the rail (actors.js: 0.3-0.6 s) */
   VB.shot = 0; VB.st = 0; VB.fade = 0; VB.hold = 0; VB.recent = []; VB.seen = new Set(); place(0); _look.copy(camera0()); S.camOverride = vibeCam; lighter(); }
 function camera0() { camera.getWorldDirection(_w); return _w.multiplyScalar(4).add(camera.position); }
-export function stopVibe() { if (!VB.on) return; VB.on = false; VB.ph = 'idle'; if (J) J.visible = false; dog.sitReq = false; if (S.camOverride === vibeCam) S.camOverride = null; S.camSnap = true; veil(0, true); if (VB.out) place(0); if (hole0) hole(false); shade(1); }
+export function stopVibe(back) { if (!VB.on) return; VB.on = false; VB.ph = 'idle'; if (J) J.visible = false; dog.sitReq = false; if (back && from && from[0].distanceTo(dog.pos) < 1.6) moveToPose(from[0].x, from[0].y, from[0].z, Math.atan2(from[0].x - dog.pos.x, from[0].z - dog.pos.z));/* (C: down off the chair the way she came) */ if (S.camOverride === vibeCam) S.camOverride = null; S.camSnap = true; veil(0, true); if (VB.out) place(0); if (hole0) hole(false); shade(1); }
 function puff() { if (VB.ph !== 'rest') return; VB.ph = 'in'; VB.pt = 0; VB.puffs++; inhale(1.3); }
 
 // the camera: a slow film of the balcony while she sits. The first shot is the old one (behind her by the door, looking down past her shoulder
@@ -148,7 +149,7 @@ export const vibeShots = () => SH.map((s, i) => ({ i, n: s.n, k: s.k, d: s.d, ok
 
 // ---------------------------------------------------------------- keys (home.js calls this first while VB.on; true: the key was ours)
 export function vibeKey(e) { const c = e.code; if (e.ctrlKey || e.metaKey || e.altKey) return false;
-  if (c === 'KeyC') { if (!e.repeat) stopVibe(); return true; }
+  if (c === 'KeyC') { if (!e.repeat) stopVibe(true); return true; }
   if (c === 'KeyX' || c === 'Space' || c === 'Enter') { if (!e.repeat) puff(); return true; }
   if (c === 'KeyR') { if (!e.repeat) radio(0); return true; }/* the radio on the table: on and off */
   if (c === 'ArrowLeft' || c === 'ArrowRight') { if (!e.repeat) radio(c === 'ArrowRight' ? 1 : -1); return true; }/* and its stations (it comes on with one) */
@@ -166,11 +167,9 @@ export function updateVibe(dt, L, indoor) { AU.balcony = VB.on ? 0.4 : 0;/* (the
   { const R = FURN.radio; if (R && indoor) { const on = radioOn(), n = radioStation(); if (R.on !== n * on) { R.on = n * on; R.dial.color.set(on ? STATIONS[n - 1].hue : 0x2a2218); }/* the dial lit in the station's colour, dark off */
     if (on && VB.out < 2) { APT.group.localToWorld(_o.set(R.u, APT.fy + R.y, R.v)); fx.push(_o.x, _o.y, _o.z, 0.05, 1, 0.66, 0.3, 0.45 + 0.08 * Math.sin(VB.t * 2.1)); } } }/* (and its glow on the table) */
   if (VB.on) { const V = FURN.vibe; VB.t += dt;
-    if (!indoor || !L || (VB.t > 1.1 && (dog.speed > 0.15 || Math.hypot(L.u - V.seat[0], L.v - V.seat[1]) > 0.3 || L.y < V.y - 0.2))) stopVibe(); }
+    if (!indoor || !L || (VB.t > 1.1 && !dog.mv && (dog.speed > 0.15 || Math.hypot(L.u - V.seat[0], L.v - V.seat[1]) > 0.3 || L.y < V.y - 0.2))) stopVibe(); }
   if (VB.on) { const V = FURN.vibe; L2W(V.seat[0], V.y, V.seat[1], _p); L2W(V.seat[0], V.y, V.seat[1] + 1, _q); const yaw = Math.atan2(_q.x - _p.x, _q.z - _p.z);/* facing out, to the rail */
-    if (VB.ph === 'sit') { const k = Math.min(1, VB.t / 0.85), e = k * k * (3 - 2 * k);/* a hop up onto the seat, turning as she goes */
-      dog.pos.set(from.x + (_p.x - from.x) * e, from.y + (_p.y - from.y) * e + Math.sin(k * Math.PI) * 0.28, from.z + (_p.z - from.z) * e); dog.vy = 0; dog.speed = 0;
-      dog.yaw += Math.atan2(Math.sin(yaw - dog.yaw), Math.cos(yaw - dog.yaw)) * Math.min(1, dt * 7); if (k >= 1) { VB.ph = 'rest'; VB.pt = 0; dog.sitReq = true; } }
+    if (VB.ph === 'sit') { if (!dog.mv) { VB.ph = 'rest'; VB.pt = 0; dog.sitReq = true; } }/* (up on the seat: actors.js moveToPose, from startVibe) */
     else { dog.sitReq = true; if (dog.speed < 0.05) dog.yaw += Math.atan2(Math.sin(yaw - dog.yaw), Math.cos(yaw - dog.yaw)) * Math.min(1, dt * 4); }
     J.visible = VB.t > 0.35; VB.pt += dt;
     if (VB.ph === 'in') { VB.glow = damp(VB.glow, 3.2, 2.2, dt); if (VB.pt > 1.3) { VB.ph = 'hold'; VB.pt = 0; } }

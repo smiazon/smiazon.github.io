@@ -16,7 +16,7 @@ import {makeParkLife} from './parklife.js';
 import {buildMiko,poseMiko} from './miko.js';
 import {Caleche,caleches,standSpots,CAL} from './caleche.js';
 import {Performer,updatePerformers,gearMesh,stoolParts,pianoParts,drumParts,crateParts,paintersGear} from './performers.js';
-import {ICE,heightAt,maskAt,surfaceAt,M,isOpenNPC,npcBody,roadRoom,zoneAt,terrainRaw,ROADS,roadAt,PED_ROADS,CAR_ROADS,SPOTS,TREES,PARKED,TRAFFIC,XSTOP,ANIM,STATIONS,X0,X1,Z0,Z1,WATER,ORB_DEFS as WORLD_ORBS,START,FERRY_PATH,BELUGA,WATER_Y,DETAILS} from './world.js';
+import {ICE,heightAt,maskAt,surfaceAt,M,isOpenNPC,npcBody,roadRoom,zoneAt,terrainRaw,ROADS,roadAt,PED_ROADS,CAR_ROADS,SPOTS,TREES,PARKED,TRAFFIC,XSTOP,ANIM,STATIONS,X0,X1,Z0,Z1,WATER,ORB_DEFS as WORLD_ORBS,START,FERRY_PATH,BELUGA,WATER_Y,DETAILS,APT} from './world.js';
 
 export const events={bark:false};
 export const audioQ=[];
@@ -204,11 +204,62 @@ export const ringFx=new THREE.Mesh(new THREE.RingGeometry(0.9,1,40).rotateX(-PI/
 
 const GAITS={walk:{off:[0.25,0.75,0,0.5],duty:0.64,A:0.36,K:0.7,stride:0.36},trot:{off:[0,0.5,0.5,0],duty:0.5,A:0.5,K:1.0,stride:0.62},gallop:{off:[0.58,0.48,0.0,0.1],duty:0.32,A:0.95,K:1.4,stride:1.55}};
 const _wp=new V3();
+// ---------------------------------------------------------------- moving into place (2026-12-01, the owner: no jump to get on the sofa, no snap into the piano):
+// moveToPose(x,y,z,yaw,{d,keep,done,noArc}) walks, turns and, when the height changes, steps Miko up or down to a spot in 0.3-0.6 s
+// (by the distance and the turn; a climb by its height), her own physics paused till she's there. Up or down more than 10 cm she
+// climbs: a little crouch, the front paws up (or down) first, then the back ones, the body following their heights, pitched to them;
+// the higher, the deeper the crouch, the bigger the push and the longer it takes (sat, 0..1). A path over something low on the way
+// arcs over it. In the flat the same climb happens by itself: walking into a ledge up to CLIMB high (and no higher than CLIMB over
+// the floor: the sofa, the coffee table, the bed, the benches yes; the dining table, the desks, the counters, the piano's top no,
+// those still want a jump) or off one down to a metre, she steps up or down it as she walks.
+const sm=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k);};
+export const CLIMB=0.62;
+/* the way there: blocked if anything stands taller than her higher end on the line between (a chair's back, the piano, a drum); then
+   round it, by the clear spot near the raised end (the seat, 45-60 cm off) that makes the shortest way: two legs, one move */
+function blocked(x0,z0,x1,z1,ym){for(let k=0.15;k<0.9;k+=0.1)if(solidAt(x0+(x1-x0)*k,z0+(z1-z0)*k,ym+0.15,0.1))return true;return false;}
+function routeVia(x0,z0,y0,x1,z1,y1){const up=y1>y0,hx=up?x1:x0,hz=up?z1:z0,ylo=Math.min(y0,y1),ym=Math.max(y0,y1);let best=null,bd=1e9;
+  for(const r of [0.45,0.6])for(let i=0;i<16;i++){const a=i*TAU/16,wx=hx+Math.sin(a)*r,wz=hz+Math.cos(a)*r,gy=groundAt(wx,wz,ylo+0.1,0.1);
+    if(Math.abs(gy-ylo)>0.08||solidAt(wx,wz,gy+0.12,0.12)||solidAt(wx,wz,gy+0.4,0.12)||blocked(x0,z0,wx,wz,ym)||blocked(wx,wz,x1,z1,ym))continue;
+    const d=Math.hypot(wx-x0,wz-z0)+Math.hypot(x1-wx,z1-wz);if(d<bd){bd=d;best={x:wx,y:gy,z:wz};}}
+  return best;}
+export function moveToPose(x,y,z,yaw,o={}){const p=dog.pos;
+  if(!o.noArc&&!o.leg&&Math.hypot(x-p.x,z-p.z)>0.15&&blocked(p.x,p.z,x,z,Math.max(p.y,y))){const w=routeVia(p.x,p.z,p.y,x,z,y);
+    if(w){const l1=Math.hypot(w.x-p.x,w.z-p.z),l2=Math.hypot(x-w.x,z-w.z),D=o.d||clamp(0.4+(l1+l2)*0.3,0.45,0.75),up=y>p.y,a1=up?Math.atan2(x-w.x,z-w.z):Math.atan2(w.x-p.x,w.z-p.z),f=clamp(l1/(l1+l2)*(up?0.85:1.15),0.3,0.65);
+      return moveToPose(w.x,w.y,w.z,a1,{leg:true,d:D*f,keep:o.keep,done:()=>moveToPose(x,y,z,yaw,{...o,leg:true,d:D*(1-f)})});}}
+  const dx=x-p.x,dz=z-p.z,dist=Math.hypot(dx,dz),dy=y-p.y,a1=yaw===undefined?dog.yaw:yaw,da=angDiff(dog.yaw,a1),hop=Math.abs(dy)>0.1,sat=clamp((Math.abs(dy)-0.2)/0.42,0,1);
+  const d=o.d||clamp(0.3+dist*0.42+Math.abs(da)*0.07+(hop?0.1+0.1*sat:0),0.3,0.6);
+  const m={t:0,d,x0:p.x,y0:p.y,z0:p.z,x1:x,y1:y,z1:z,a0:dog.yaw,da,dy,hop,sat,dist,arc:hop?0.012+0.03*sat:0,keep:!!o.keep,sp0:dog.speed,indoor:!!S.indoor,done:o.done,k:0,e:0,fs:0,hs:0};
+  m.ph=dy>0?[0.12,0.42,0.38,0.78,0.45]:[0.1,0.45,0.5,0.85,0.3];/* (when each pair of paws goes, and how much the chest follows the front: up, a bound; down, the back paws hold the top till the body's past the edge) */
+  m.eb=[sm(0.06,1,m.ph[1]),sm(0.06,1,m.ph[3])];/* (how far along the path each pair of paws lands) */
+  if(!o.noArc){const ym=Math.max(p.y,y)+0.45;for(let i=1;i<10;i++){const k=i/10,e=hop?sm(0.06,1,k):sm(0,1,k),bx=p.x+dx*e,bz=p.z+dz*e,base=p.y+dy*(hop?sm(m.ph[0],m.ph[1],k):e);/* (the front paws' height: they lead) */
+    const need=groundAt(bx,bz,ym,0.1)+0.015-base;if(need>0)m.arc=Math.max(m.arc,need/Math.sin(PI*k));}m.arc=Math.min(m.arc,0.5);}
+  dog.mv=m;dog.vy=0;dog.sitReq=!!o.sit;return m;}
+function mvStep(dt){const m=dog.mv;m.t+=dt;const k=m.k=Math.min(1,m.t/m.d),e=m.e=m.hop?sm(0.06,1,k):sm(0,1,k);
+  const P=m.ph;m.fs=m.hop?sm(P[0],P[1],k):e;m.hs=m.hop?sm(P[2],P[3],k):e;const base=m.y0+m.dy*(m.hop?P[4]*m.fs+(1-P[4])*m.hs:e);/* (a small bound: the chest goes up with the front paws, the back ones push and follow) */
+  dog.pos.set(m.x0+(m.x1-m.x0)*e,base+Math.sin(PI*k)*m.arc,m.z0+(m.z1-m.z0)*e);dog.yaw=m.a0+m.da*sm(0,m.hop?0.6:0.85,k);
+  dog.vy=0;dog.grounded=true;dog.airT=0;dog.speed=m.keep?m.sp0:0;dog.mvSp=Math.max(m.dist,Math.abs(m.da)*0.12)/m.d*(1-0.6*sm(0.75,1,k));
+  if(k>=1){dog.pos.set(m.x1,m.y1,m.z1);dog.yaw=m.a0+m.da;dog.mv=null;dog.mvSp=0;dog.ry=m.y1;if(m.done)m.done();}}
+/* the flat: a ledge just ahead (15-27 cm, so she's at its edge), up more than a step or down more than 20 cm; she climbs it if there's
+   floor to stand on past it (the same height 12 and 30 cm on), room over it for her body, and the way isn't a wall */
+function climbProbe(){const p=dog.pos,y=p.y,fx=Math.sin(dog.yaw),fz=Math.cos(dog.yaw),FY=APT&&APT.fy!==undefined?APT.fy:y;
+  for(let d=0.15;d<=0.27;d+=0.04){const x=p.x+fx*d,z=p.z+fz*d,hu=groundAt(x,z,y+CLIMB-0.24,0.02);
+    if(hu>y+0.24){if(hu-FY>CLIMB+0.02)return false;return tryClimb(d,hu,fx,fz);}
+    const hd=groundAt(x,z,y,0.02);if(hd<y-0.2){if(y-hd>1)return false;return tryClimb(d,hd,fx,fz);}}
+  return false;}
+function tryClimb(d,h,fx,fz){const p=dog.pos,up=h>p.y,qy=up?h:p.y,xm=p.x+fx*(d+0.12),zm=p.z+fz*(d+0.12);let x1,z1,ok=false;
+  for(const L of [d+0.3,d+0.24,d+0.38]){x1=p.x+fx*L;z1=p.z+fz*L;/* (where she'd stand: 30 cm past the edge, else a little nearer or farther) */
+    const g1=groundAt(x1,z1,qy,0.1),gm=groundAt(xm,zm,qy,0.03);if(Math.abs(g1-h)>0.06||Math.abs(gm-h)>0.06)continue;/* (a thin edge, a rail, a gap: not a place to stand) */
+    if(solidAt(x1,z1,h+0.08,0.1)||solidAt(x1,z1,h+0.38,0.1)||solidAt(xm,zm,Math.max(h,p.y)+0.1,0.06)||!world.walkable(x1,z1,p.x,p.z))continue;ok=true;break;}
+  if(!ok)return false;
+  const sat=clamp((Math.abs(h-p.y)-0.2)/0.42,0,1);moveToPose(x1,h,z1,dog.yaw,{d:up?0.34+0.32*sat:0.3+0.24*sat,keep:true,noArc:true});return true;}
 export function updateDog(dt,t,inp){
   // inp: {dx,dz,mag,run,sneak,jump,sniff}
   const {dx,dz,mag,run,sneak,jump,sniff}=inp;dog.sneak=!!sneak&&mag>0;
   const fl=!!S.mikoFly;
-  const target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95):(run?9.2:sneak?1.05:3.4))*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
+  if(dog.mv&&(fl||dog.ride||dog.mv.indoor!==!!S.indoor))dog.mv=null;/* (out the door, aboard, up in the air: let go) */
+  if(!dog.mv&&S.indoor&&!fl&&!dog.ride&&dog.grounded&&mag>0.05&&dog.speed>0.2&&Math.abs(angDiff(dog.yaw,Math.atan2(dx,dz)))<0.6)climbProbe();/* (the flat: up onto the sofa, off the bed, as she walks) */
+  if(dog.mv){mvStep(dt);dog.jumpHeld=jump;}else{
+  const target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95)*(1-0.14*(dog.softK||0)):(run?9.2:sneak?1.05:3.4))*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
   if(mag>0.05)dog.sitReq=false;
   dog.speed=damp(dog.speed,target,target>dog.speed?(run?3.2:5):7,dt);
   if(mag>0.05){const ty=Math.atan2(dx,dz);const tr=dog.speed>5?5:10;dog.yaw+=angDiff(dog.yaw,ty)*Math.min(1,dt*tr);}
@@ -226,13 +277,14 @@ export function updateDog(dt,t,inp){
   else{dog.vy-=15*dt;dog.pos.y+=dog.vy*dt;}if(dog.ride){/* aboard: sitting in the water taxi as it goes */const r=dog.ride();dog.pos.set(r.x,r.y,r.z);dog.yaw=r.yaw;dog.vy=0;dog.speed=0;dog.sitReq=true;}const gh=groundAt(dog.pos.x,dog.pos.z,dog.pos.y,0.07);
   if(dog.ride){dog.grounded=true;dog.airT=0;}else if(fl){}else if(dog.pos.y<=gh){if(!dog.grounded&&dog.airT>0.15)audioQ.push(['step']);dog.pos.y=gh;dog.vy=0;dog.grounded=true;dog.airT=0;}else{if(dog.grounded&&dog.pos.y-gh<0.35&&dog.vy<=0){dog.pos.y=gh;dog.vy=0;}else{dog.grounded=false;dog.airT+=dt;}}
   if(!fl&&jump&&dog.grounded&&!dog.jumpHeld){dog.vy=4.8;dog.grounded=false;dog.sitReq=false;audioQ.push(['jump']);}dog.jumpHeld=jump;
-  const moving=dog.speed>0.08;if(moving||!dog.grounded)dog.idleT=0;else dog.idleT+=dt;
+  }
+  const moving=dog.speed>0.08||!!dog.mv;if(moving||!dog.grounded)dog.idleT=0;else dog.idleT+=dt;
   const lookWant=dog.radioWant||dog.invWant;dog.radio=damp(dog.radio||0,lookWant&&!moving&&dog.grounded?1:0,lookWant?6:9,dt);dog.radioWalk=damp(dog.radioWalk||0,dog.radioWant&&moving?1:0,8,dt);dog.glance=Math.max(0,(dog.glance||0)-dt);
   const wantSit=(dog.sitReq||dog.idleT>8||dog.tubWant||(dog.radioWant&&!moving))&&dog.grounded&&!moving;dog.sit=damp(dog.sit,wantSit?1:0,wantSit?3.5:9,dt);
   dog.eatT=Math.max(0,(dog.eatT||0)-dt);dog.sniff=damp(dog.sniff,(sniff||dog.eatT>0)&&dog.grounded?1:0,8,dt);
   if(dog.speed>6)dog.pant=Math.min(1,dog.pant+dt*0.15);else dog.pant=Math.max(0,dog.pant-dt*0.05);
   dog.barkT-=dt;dog.happyT-=dt;
-  const sp=dog.speed;const gait=sp<0.08?null:sp<1.9?GAITS.walk:sp<5.2?GAITS.trot:GAITS.gallop;
+  const sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed;const gait=sp<0.08?null:sp<1.9?GAITS.walk:sp<5.2?GAITS.trot:GAITS.gallop;
   if(gait)dog.phase=(dog.phase+sp/gait.stride*dt)%1;const P=dog.phase;
   let bodyY=0.345,pitch=0,flex=0;
   D.legs.forEach((L,i)=>{let up=0,lo=0;
@@ -244,6 +296,9 @@ export function updateDog(dt,t,inp){
     L.up=damp(L.up,up,32,dt);L.lo=damp(L.lo,lo,32,dt);L.hip.rotation.x=L.up;L.knee.rotation.x=L.lo;});
   if(gait===GAITS.gallop){bodyY+=0.03*Math.sin(TAU*(P+0.15));pitch=0.1*Math.sin(TAU*P);flex=0.22*Math.sin(TAU*P+PI/2);}else if(gait===GAITS.trot)bodyY+=0.01*Math.cos(TAU*P*2);else if(gait)bodyY+=0.005*Math.cos(TAU*P*2);
   if(!dog.grounded)pitch=clamp(-dog.vy*0.06,-0.3,0.3);
+  dog.softK=damp(dog.softK||0,S.indoor&&dog.soft?1:0,5,dt);/* the cushions give: under each step the body sinks a little, a touch heavier (home.js dog.soft) */
+  if(dog.softK>0.01)bodyY-=dog.softK*(gait?0.008+0.016*(0.5-0.5*Math.cos(TAU*P*2)):0.012);
+  if(dog.mv&&dog.mv.hop){const M=dog.mv,df=M.dy*(M.fs-M.hs),sg=Math.sign(df),th=Math.min(0.42,Math.atan2(Math.abs(df),0.45));pitch=-sg*th;bodyY+=sg*0.12*Math.sin(th)-(0.02+0.04*M.sat)*Math.sin(PI*Math.min(1,M.k/0.9));}/* climbing: crouched, nose up to the front paws (down off a ledge, nose down) */
   bodyY=lerp(bodyY,0.215,dog.sit);pitch=lerp(pitch,-0.62,dog.sit);bodyY=lerp(bodyY,0.235,dog.radio);pitch=lerp(pitch,-0.8,dog.radio);bodyY-=dog.sniff*0.02;
   D.body.position.y=damp(D.body.position.y,bodyY,20,dt);D.body.rotation.x=damp(D.body.rotation.x,pitch,14,dt);D.rear.rotation.x=damp(D.rear.rotation.x,flex+dog.sit*0.15,14,dt);D.body.position.z=lerp(0,-0.03,dog.sit);
   const br=1+Math.sin(t*(dog.pant>0.2?9:2.2))*(dog.pant>0.2?0.03:0.012);D.front.scale.set(br,br,1);
@@ -277,7 +332,7 @@ export function updateDog(dt,t,inp){
     D.tail.forEach((s2,i)=>{s2.rotation.x=lerp(s2.rotation.x,i===0?-0.25:0.1,c);s2.rotation.y=lerp(s2.rotation.y,i===0?1.15:0.65,c);});}
   else if(D.body.rotation.z)D.body.rotation.z=0;
   dog.blinkT-=dt;if(dog.blinkT<0)dog.blinkT=R(2,5.5);const bl=dog.blinkT<0.12||dog.curl>0.6?0.12:1;D.eyes.forEach(e=>e.scale.y=0.0085*bl);
-  D.root.position.copy(dog.pos);D.root.rotation.y=dog.yaw;
+  D.root.position.copy(dog.pos);if(S.indoor&&dog.grounded&&!dog.mv&&!fl&&Math.abs((dog.ry??dog.pos.y)-dog.pos.y)<0.36){dog.ry=damp(dog.ry??dog.pos.y,dog.pos.y,16,dt);D.root.position.y=dog.ry;}else dog.ry=dog.pos.y;/* (a small step up or down, the flat's: eased, never a pop) */D.root.rotation.y=dog.yaw;
   const lean=gait?clamp(angDiff(dog.yaw,dog.prevYaw)/Math.max(dt,1e-4)*-0.04,-0.25,0.25):0;dog.prevYaw=dog.yaw;D.root.rotation.z=damp(D.root.rotation.z,lean,6,dt);
   poseMiko(dog,dt,t);/* js/miko.js: planted feet, the IG gallop, sit, lie, curl, eating */
   shadowAt(dog.pos.x,groundAt(dog.pos.x,dog.pos.z,dog.pos.y+0.01,0.05),dog.pos.z,0.28,0.5,dog.yaw);

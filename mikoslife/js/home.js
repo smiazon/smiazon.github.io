@@ -9,16 +9,16 @@
 //  The episodes in assets/tv and the posters in assets/home are the user's own, for personal/local use only.
 // ============================================================================
 import { has as hasMedia } from './media.js';
-import { S, THREE, camera, renderer, addLight, TERR, clamp, damp, NOFILT } from './core.js';
+import { S, THREE, camera, renderer, addLight, TERR, clamp, damp, NOFILT, groundAt } from './core.js';
 import { APT } from './world.js';
-import { dog, spawn } from './actors.js';
+import { dog, spawn, moveToPose } from './actors.js';
 import { AU, recPlay } from './audio.js';
 import { createConsole } from './tvconsole.js';
 import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } from './wallmap.js';
 import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
 import { PLAY, PLAY_HINT, startPlay, playKey, updatePlay } from './homeplay.js';/* the keyboard and the drum kit, played */
 import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint } from './homevibe.js';/* the balcony table: sit, smoke, look out */
-import { choose, nextPick, PICK, actCands, showPick, updateActs, actBusy, ACT } from './flatact.js';/* choosing what X does; the small things to do (taps, toilets, laundry, bath bomb, paintings, lava lamp, book) */
+import { choose, nextPick, PICK, actCands, showPick, updateActs, actBusy, ACT, goTo } from './flatact.js';/* choosing what X does; the small things to do (taps, toilets, laundry, bath bomb, paintings, lava lamp, book) */
 
 const CH = [
   { src: 'assets/tv/ch1.mp4', name: 'SPONGEBOB · THE SECRET BOX' },
@@ -213,19 +213,23 @@ function hot(L, dt = 0) {
     if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums', [s[0], 0.6, s[1]], 0.7); }
     if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe', [V.table[0], 0.5, V.table[1]], 0.5); } }/* (out on the balcony only: never through the bedroom window) */
   actCands(L, C); return choose(C, dt); }
-function face(u, v) { const L = local(); if (!L) return; const p = APT.group.localToWorld(new THREE.Vector3(u, 0, v)); dog.yaw = Math.atan2(p.x - dog.pos.x, p.z - dog.pos.z); }
+/* into place (2026-12-01): every thing here has Miko walk, turn, step up into its spot in 0.3-0.6 s (flatact.js goTo, actors.js moveToPose),
+   never a jump and a snap; the thing works from the moment X is pressed. lie: lying or curled on the sofa or a bed, she only turns her head */
+const lying = () => dog.lie > 0.3 || dog.curl > 0.3;
+function settle(u, y, v, fu, fv) { const p = APT.group.localToWorld(new THREE.Vector3(u, APT.fy + y, v)), q = APT.group.localToWorld(new THREE.Vector3(fu, 0, fv));
+  const gy = groundAt(p.x, p.z, p.y + 0.02, 0.07); moveToPose(p.x, Math.abs(gy - p.y) < 0.15 ? gy : p.y, p.z, Math.atan2(q.x - p.x, q.z - p.z)); }
 function use(h) {
   if (h.use) { h.use(); return; }/* (flatact.js's things and registered ones carry their own) */
-  if (h.k === 'tv') { power(!H.on); return; }
-  if (h.k === 'water') { face(...APT.water); dog.eatT = 2.6; dog.eatKind = 'water'; lap(); toast(' '); return; }
-  if (h.k === 'food') { face(...APT.food); dog.eatT = 3.0; dog.eatKind = 'food'; crunch(); toast(' '); return; }
-  if (h.k === 'tank') { setTank(true); return; }
+  if (h.k === 'tv') { if (!lying()) goTo(null, [APT.tv.u, APT.tv.v]); power(!H.on); return; }
+  if (h.k === 'water') { goTo(null, APT.water); dog.eatT = 2.6; dog.eatKind = 'water'; lap(); toast(' '); return; }
+  if (h.k === 'food') { goTo(null, APT.food); dog.eatT = 3.0; dog.eatKind = 'food'; crunch(); toast(' '); return; }
+  if (h.k === 'tank') { goTo(null, [FURN.tank[0], FURN.tank[1]]); setTank(true); return; }
   if (h.k === 'piano' || h.k === 'drums') { startPlay(h.k); blip(900, 0.05, 0.03); return; }
   if (h.k === 'vibe') { startVibe(); return; }
-  if (h.k === 'bed') { const b = FURN.bed, p = APT.group.localToWorld(new THREE.Vector3(b[0] + 0.55, APT.fy + 0.6, (b[2] + b[3]) / 2)); dog.pos.set(p.x, p.y, p.z); dog.vy = 0; dog.speed = 0; face(b[1], (b[2] + b[3]) / 2); H.bedNap = true; return; }/* in, by the pillows, facing the TV */
-  if (h.k === 'records') openFlow(true);
-  if (h.k === 'map') openWallMap();
-  if (h.k === 'dogbed') { const [u, v] = FURN.dog, p = APT.group.localToWorld(new THREE.Vector3(u, APT.fy + 0.12, v)); dog.pos.set(p.x, p.y, p.z); dog.vy = 0; dog.speed = 0; face(u - 1, v + 0.1); H.nap = true; } }/* in, turned round to face the room (the bed's against the map wall now), and down at once */
+  if (h.k === 'bed') { const b = FURN.bed; settle(b[0] + 0.55, 0.56, (b[2] + b[3]) / 2, b[1], (b[2] + b[3]) / 2); H.bedNap = true; return; }/* in, by the pillows, facing the TV */
+  if (h.k === 'records') { goTo(null, APT.records); openFlow(true); }
+  if (h.k === 'map') { const sp = wallMapSpot(); if (sp) goTo(null, [sp[0] + 0.5, sp[1]]); openWallMap(); }
+  if (h.k === 'dogbed') { const [u, v] = FURN.dog; settle(u, 0.1, v, u - 1, v + 0.1); H.nap = true; } }/* in, turned round to face the room (the bed's against the map wall now), and down at once */
 
 // ---------------------------------------------------------------- busy: Miko is in the middle of something (an instrument, the TV or the console, the balcony chair,
 // curled up in a bed, in the bath, at the fish, the records, eating): the tools that would break it (the telescope, the camera, the glasses
@@ -257,7 +261,7 @@ addEventListener('keydown', e => {
     if (k === 'ArrowUp' || k === 'ArrowDown') { volume(k === 'ArrowUp' ? 1 : -1); eat(); return; }
     if (MOVE) { setFocus(false); return; }/* she gets up: the same key walks her off */
     if (GO) eat(); return; }
-  if (k === 'KeyC' && H.on && !e.repeat) { const L = local(), w = inLiving(L) ? 1 : FURN.built && inBedroom(L) ? 2 : 0; if (w) { setFocus(true, w); eat(); return; } }
+  if (k === 'KeyC' && H.on && !e.repeat) { const L = local(), w = inLiving(L) ? 1 : FURN.built && inBedroom(L) ? 2 : 0; if (w) { if (!lying()) goTo(null, w === 2 ? FURN.tv2 : [APT.tv.u, APT.tv.v]); setFocus(true, w); eat(); return; } }
   if (k === 'Tab' && !e.repeat && PICK.cur && PICK.list.length > 1 && prompt.classList.contains('on')) { nextPick(); eat(); return; }/* Tab: the next thing in reach */
   if (k === 'KeyX' && !e.repeat && !document.body.classList.contains('ob-near')) { const h = PICK.cur && prompt.classList.contains('on') ? PICK.cur : hot(local()); if (h) { use(h); eat(); } }/* (by the opening's glasses, X is theirs) *//* (X does what the prompt says: the chosen one) */
 }, true);
@@ -269,8 +273,8 @@ export function updateHome(dt) {
   const indoor = S.indoor, L = indoor ? local() : null;
   // Miko on the chaise, still: curls up
   if (indoor) { furnish(); for (const f of FURN.anim) f(dt); }/* the fish, the plants, the bubbles, the plasma ball */
-  if (H.nap && (dog.speed > 0.15 || !inDogBed(L))) H.nap = false;
-  if (H.bedNap && (dog.speed > 0.15 || !onBed(L))) H.bedNap = false;
+  if (H.nap && !dog.mv && (dog.speed > 0.15 || !inDogBed(L))) H.nap = false;/* (not while she's still getting in) */
+  if (H.bedNap && !dog.mv && (dog.speed > 0.15 || !onBed(L))) H.bedNap = false;
   updatePlay(dt, L, indoor); updateVibe(dt, L, indoor); tubRipples(dt, L);
   if (H.tank && (!indoor || (L && Math.hypot(L.u - FURN.tank[0], L.v - FURN.tank[1]) > 1.8))) setTank(false);/* she wandered off */
   // lying flat (lieWant) on the sofa, the chaise or on top of the bed once she's been still a moment; curled up (curlWant, which wins) in
@@ -279,6 +283,7 @@ export function updateHome(dt) {
   dog.curlWant = !!(indoor && ((inDogBed(L) && (dog.idleT > 1.8 || H.nap)) || (H.bedNap && onBed(L))));/* (her pink bed: still for 1.8 s and she curls up in it; any step gets her up) */
   { const T = APT.tub; dog.tubWant = !!(indoor && T && L && L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < (T[6] || T[3]) && L.y < T[4] + 0.1 && dog.idleT > 0.3); }/* (down in the tub, still: she sits in the water, head and shoulders out) */
   dog.lieWant = !!(indoor && !dog.curlWant && still && (onChaise(L) || onCouch(L) || onBed(L)));
+  dog.soft = !!(indoor && L && (onChaise(L) || onCouch(L) || onBed(L) || (inDogBed(L) && L.y > 0.04)));/* (soft underfoot: actors.js sinks her steps a little) */
   /* softY: where the cushion's top really is over the collider she stands on (miko.js sinks her into it lying or curled): the pink bed's
      cushion 0.095, the bed's mattress 0.51 by the pillows and the duvet 0.555 past them, the chaise's blanket 0.55, the sofa's seat 0.52 */
   { const top = !indoor || !L ? null : inDogBed(L) ? 0.095 : onBed(L) ? (L.u < 0.95 ? 0.51 : 0.555) : onChaise(L) ? 0.55 : onCouch(L) ? 0.52 : null; dog.softY = top === null ? 0 : clamp(top - L.y, -0.1, 0.1); }

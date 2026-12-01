@@ -9,11 +9,11 @@
 // ============================================================================
 import { S, THREE, damp } from './core.js';
 import { APT } from './world.js';
-import { dog } from './actors.js';
+import { dog, moveToPose } from './actors.js';
 import { AU, recBuf } from './audio.js';
 import { FURN } from './homefurn.js';
 
-export const PLAY = { on: null, t: 0 };
+export const PLAY = { on: null, t: 0, from: null };
 export const PLAY_HINT = { piano: 'a s d f g h j k l ; · w e t y u o p · c leave', drums: 'space kick · j snare · h u hat · f g k toms · y crash · l ride · c leave' };/* (X leaves too) */
 const WHITE = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'], W_MIDI = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76];
 const BLACK = ['KeyW', 'KeyE', 'KeyT', 'KeyY', 'KeyU', 'KeyO', 'KeyP'], B_MIDI = [61, 63, 66, 68, 70, 73, 75];
@@ -60,9 +60,11 @@ function drum(n) { const D = FURN.drums; if (D) D.hit(n === 'open' ? 'hat' : n, 
 
 // ---------------------------------------------------------------- in and out
 const _p = new THREE.Vector3(), _t = new THREE.Vector3();
-export function startPlay(kind) { const I = FURN[kind]; if (!I || !APT.group) return; const g = APT.group, p = g.localToWorld(_p.set(I.seat[0], APT.fy + I.y, I.seat[1])); dog.pos.copy(p); dog.vy = 0; dog.speed = 0;
-  const q = g.localToWorld(_t.set(I.look[0], 0, I.look[kind === 'piano' ? 2 : 1])); dog.yaw = Math.atan2(q.x - p.x, q.z - p.z); dog.sitReq = true; if (kind === 'piano') for (const p of PIANO) recBuf('piano_' + p[0]); else for (const q in KIT) recBuf('kit_' + KIT[q][0]);/* (decoded while she sits down) */ PLAY.on = kind; PLAY.t = 0; S.camOverride = playCam; }
-export function stopPlay() { if (!PLAY.on) return; for (const k in held) noteOff(k); if (FURN.piano) for (let i = 0; i < 10; i++) { FURN.piano.press(false, i, false); FURN.piano.press(true, i, false); } PLAY.on = null; if (S.camOverride === playCam) S.camOverride = null; }
+/* in (2026-12-01): she steps up onto the bench or the throne and turns to the keys in 0.3-0.6 s (actors.js moveToPose: a climb, the front paws
+   first), and sits once there; the keys play from the start. C or X: back down where she came from, the same way */
+export function startPlay(kind) { const I = FURN[kind]; if (!I || !APT.group) return; const g = APT.group, p = g.localToWorld(_p.set(I.seat[0], APT.fy + I.y, I.seat[1]));
+  const q = g.localToWorld(_t.set(I.look[0], 0, I.look[kind === 'piano' ? 2 : 1])); PLAY.from = dog.pos.distanceTo(p) < 1.6 ? [dog.pos.clone(), dog.yaw] : null; moveToPose(p.x, p.y, p.z, Math.atan2(q.x - p.x, q.z - p.z)); dog.sitReq = true; if (kind === 'piano') for (const p of PIANO) recBuf('piano_' + p[0]); else for (const q in KIT) recBuf('kit_' + KIT[q][0]);/* (decoded while she sits down) */ PLAY.on = kind; PLAY.t = 0; S.camOverride = playCam; }
+export function stopPlay(back) { if (!PLAY.on) return; if (back && PLAY.from) { const [f, a] = PLAY.from; dog.sitReq = false; moveToPose(f.x, f.y, f.z, Math.atan2(f.x - dog.pos.x, f.z - dog.pos.z)); }/* (back down, the way she came, round the keys) */ for (const k in held) noteOff(k); if (FURN.piano) for (let i = 0; i < 10; i++) { FURN.piano.press(false, i, false); FURN.piano.press(true, i, false); } PLAY.on = null; if (S.camOverride === playCam) S.camOverride = null; }
 // the camera: over Miko's shoulder at the keys, close enough to see them go down; behind and above the throne at the kit
 function playCam(cam, dt) { const g = APT.group, FY = APT.fy, k = 1 - Math.exp(-dt * 4);
   if (PLAY.on === 'piano') { const P = FURN.piano; g.localToWorld(_p.set(P.seat[0] - 0.62, FY + 1.68, P.seat[1] - 0.16)); g.localToWorld(_t.set(P.look[0], FY + P.look[1] - 0.04, P.look[2])); }
@@ -73,7 +75,7 @@ function playCam(cam, dt) { const g = APT.group, FY = APT.fy, k = 1 - Math.exp(-
 export function playKey(e, down) { const c = e.code;
   if (!down) { const w = WHITE.indexOf(c), b = BLACK.indexOf(c); if (PLAY.on === 'piano' && (w >= 0 || b >= 0)) { noteOff(c); FURN.piano.press(b >= 0, b >= 0 ? b : w, false); } return false; }
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
-  if (c === 'KeyX' || c === 'KeyC') { if (!e.repeat) stopPlay(); return true; }
+  if (c === 'KeyX' || c === 'KeyC') { if (!e.repeat) stopPlay(true); return true; }
   if (/^Arrow|^Shift/.test(c) || c === 'KeyN' || c === 'Escape' || (PLAY.on === 'drums' && /^Key[WASD]$/.test(c))) return false;/* walking off is the game's own; N is still the sound switch; ESC the menu */
   if (e.repeat) return true;
   if (PLAY.on === 'piano') { const w = WHITE.indexOf(c), b = BLACK.indexOf(c); if (w >= 0 || b >= 0) { noteOn(c, b >= 0 ? B_MIDI[b] : W_MIDI[w]); FURN.piano.press(b >= 0, b >= 0 ? b : w, true); dog.happyT = Math.max(dog.happyT || 0, 0.5); } }
@@ -82,4 +84,4 @@ export function playKey(e, down) { const c = e.code;
 
 // ---------------------------------------------------------------- every frame (home.js): she got up, or left the flat
 export function updatePlay(dt, L, indoor) { if (!PLAY.on) return; PLAY.t += dt; const I = FURN[PLAY.on];
-  if (!indoor || !L || (PLAY.t > 0.3 && (dog.speed > 0.15 || Math.hypot(L.u - I.seat[0], L.v - I.seat[1]) > 0.3 || L.y < I.y - 0.2))) stopPlay(); }
+  if (!indoor || !L || (PLAY.t > 0.3 && !dog.mv && (dog.speed > 0.15 || Math.hypot(L.u - I.seat[0], L.v - I.seat[1]) > 0.3 || L.y < I.y - 0.2))) stopPlay(); }

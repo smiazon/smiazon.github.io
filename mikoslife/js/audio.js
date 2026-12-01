@@ -189,6 +189,10 @@ export function sfx(type,x,z,extra){
     case 'chime':out.connect(AU.rev);[880,1318.5,1760,2637].forEach((f,i)=>osc('sine',f,f*0.999,2.2,0.12/(i+1),i*0.07));break;
     case 'flap':for(let i=0;i<7;i++)nz(0.05,'lowpass',900,0.18,1,i*0.07);break;
     case 'hiss':nz(0.7,'highpass',3500,0.12);break;
+    case 'yawn':{/* the waking (onboard.js): a dog's yawn, a breath drawn up into a little squeak and let go, low and soft */const s=ctx.createBufferSource();s.buffer=AU.noise;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.Q.value=2.4;
+      bp.frequency.setValueAtTime(380,t0);bp.frequency.exponentialRampToValueAtTime(1250,t0+0.55);bp.frequency.exponentialRampToValueAtTime(360,t0+1.6);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.045,t0+0.3);g.gain.exponentialRampToValueAtTime(0.025,t0+1.0);g.gain.exponentialRampToValueAtTime(0.0001,t0+1.75);
+      s.connect(bp);bp.connect(g);g.connect(out);s.start(t0,Math.random()*2);s.stop(t0+1.85);osc('sine',560,900,0.42,0.01,0.12);osc('sine',900,420,0.75,0.008,0.5);break;}
+    case 'sigh':nz(1.4,'lowpass',620,0.03,0.7);nz(0.9,'bandpass',900,0.012,1.2,0.1);break;/* (a long breath out, settling) */
     case 'buzz':osc('sawtooth',120,119,extra||0.22,0.02);osc('square',240,240,(extra||0.22)*0.8,0.006);nz(extra||0.22,'bandpass',2400,0.015,4);break;/* a tired lamp's ballast (wow.js) */
     case 'sniff':nz(0.08,'bandpass',1400,0.08,3);nz(0.08,'bandpass',1500,0.07,3,0.13);break;
     case 'scan':out.connect(AU.rev);osc('square',1200,1200,0.06,0.04);osc('square',1600,1600,0.06,0.04,0.1);osc('square',2000,2000,0.12,0.04,0.2);break;

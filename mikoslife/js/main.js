@@ -449,9 +449,9 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(e.code==='KeyG'&&S.fly){dropMiko();}
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
-canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&document.pointerLockElement!==canvas)lockPointer();});
+canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas)lockPointer();});
 addEventListener('mouseup',()=>dragging=false);
-function lookBy(mx,my){if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else{camYaw-=mx*0.0028;camPitch=clamp(camPitch+my*0.0022,-0.3,1.3);}lastMouse=performance.now();}
+function lookBy(mx,my){if(S.waking)return;/* (the new game's waking: the camera is the scene's) */if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else{camYaw-=mx*0.0028;camPitch=clamp(camPitch+my*0.0022,-0.3,1.3);}lastMouse=performance.now();}
 addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===canvas||(dragging&&!anyUI()))lookBy(e.movementX,e.movementY);});
 /* touch (touch.js): a finger's drag turns the camera as the mouse does; what's on screen, for which buttons show */
 window.__mikoLook=(mx,my)=>{if(started&&!anyUI())lookBy(mx,my);};
@@ -466,7 +466,7 @@ function zoomCam(f){if(S.fly){fly.speed=clamp(fly.speed/f,5,400);return;}
   if(f<1&&camDist<=1.12){zIn-=Math.log(f);if(zIn>0.9){zIn=0;setFpv(true);}return;}zIn=0;
   camDist=clamp(camDist*f,1.1,24);}
 addEventListener('wheel',e=>{if(e.ctrlKey&&document.body.classList.contains('playing'))e.preventDefault();/* (a trackpad pinch: the camera, never the page) */
-  if(ui.map||ui.custom||radioOpen()||specsOpen()||S.scope||S.camPOV||menuOpen())return;const dy=e.deltaY*(e.deltaMode===1?40:1)*(e.ctrlKey?8:1);zoomCam(Math.exp(clamp(dy,-300,300)*0.001));},{passive:false});
+  if(ui.map||ui.custom||radioOpen()||specsOpen()||S.scope||S.camPOV||menuOpen()||S.waking)return;const dy=e.deltaY*(e.deltaMode===1?40:1)*(e.ctrlKey?8:1);zoomCam(Math.exp(clamp(dy,-300,300)*0.001));},{passive:false});
 function lockPointer(){try{const r=canvas.requestPointerLock?.();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
 function unlock(){try{document.exitPointerLock();}catch(e){}}
 const title=$('title');
@@ -771,14 +771,18 @@ function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+
    everyone vanished with it: a frame that comes out non-finite keeps the last good one instead (logged once) */
 const CGOOD={p:new V3(0,10,0),q:new THREE.Quaternion(),tgt:new V3(),yaw:0.6,pitch:0.28,d:3,fov:62,ok:false};let camNaNLog=false;
 const finV=v=>Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z);
-function updateCamera(dt,t){if(!Number.isFinite(A.dog.yaw))A.dog.yaw=Number.isFinite(camYaw)?camYaw+PI:0;updateCamera0(dt,t);const c=camera;
+/* a scene's camera handed back (S.camEase seconds, onboard.js's waking): from its last frame to the follow camera, eased, never a cut */
+const CE={p:new V3(),q:new THREE.Quaternion(),fov:62,t:0};
+function camEase(dt){if(!(S.camEase>0)||S.camOverride)return;CE.t+=dt;const u=Math.min(1,CE.t/S.camEase),e=u*u*(3-2*u);if(u>=1){S.camEase=0;return;}const c=camera;
+  c.position.lerpVectors(CE.p,c.position,e);c.quaternion.slerpQuaternions(CE.q,c.quaternion,e);c.fov=lerp(CE.fov,c.fov,e);c.updateProjectionMatrix();c.updateMatrixWorld();}
+function updateCamera(dt,t){if(!Number.isFinite(A.dog.yaw))A.dog.yaw=Number.isFinite(camYaw)?camYaw+PI:0;updateCamera0(dt,t);camEase(dt);const c=camera;
   if(finV(c.position)&&Number.isFinite(c.quaternion.x+c.quaternion.y+c.quaternion.z+c.quaternion.w)&&Number.isFinite(c.fov)&&Number.isFinite(camYaw+camPitch)&&finV(camTgt)&&Number.isFinite(CAMH.d)){
     CGOOD.p.copy(c.position);CGOOD.q.copy(c.quaternion);CGOOD.tgt.copy(camTgt);CGOOD.yaw=camYaw;CGOOD.pitch=camPitch;CGOOD.d=CAMH.d;CGOOD.fov=c.fov;CGOOD.ok=true;return;}
   if(!camNaNLog){camNaNLog=true;console.warn('[camera] non-finite frame kept at the last good one',{pos:c.position.toArray(),yaw:camYaw,dogYaw:A.dog.yaw,dog:A.dog.pos.toArray()});}
   camYaw=CGOOD.yaw;camPitch=CGOOD.pitch;camTgt.copy(CGOOD.tgt);camPos.copy(CGOOD.p);CAMH.d=CGOOD.d;CAMH.h.length=0;for(const k in CAMH)if(typeof CAMH[k]==='number'&&!Number.isFinite(CAMH[k]))CAMH[k]=0;CAMH.lift=0;CAMH.want=0;FOC.a=0;FOC.p=null;camInit=false;
   c.position.copy(CGOOD.p);c.quaternion.copy(CGOOD.q);c.fov=CGOOD.fov;c.updateProjectionMatrix();c.updateMatrixWorld();}
 function updateCamera0(dt,t){
-  if(S.camOverride&&S.indoor){S.camOverride(camera,dt);camInit=false;return;}/* home.js: the TV, up close */
+  if(S.camOverride&&S.indoor){S.camOverride(camera,dt);camInit=false;CE.p.copy(camera.position);CE.q.copy(camera.quaternion);CE.fov=camera.fov;CE.t=0;return;}/* home.js: the TV, up close */
   if(S.camOut&&!S.indoor){S.camOut(camera,dt);camPos.copy(camera.position);if(S.camOutTgt)camTgt.copy(S.camOutTgt);return;}/* events.js: a quiet moment at the memorial */
   const camK=S.camBack>0?2.2:12;S.camBack=Math.max(0,(S.camBack||0)-dt);/* (and the slow way back after it) */
   if(S.fly){const k=keys;const sp=fly.speed*(k.ShiftLeft||k.ShiftRight?5:1)*dt;const fw=_a.set(-Math.sin(fly.yaw)*Math.cos(fly.pitch),Math.sin(fly.pitch),-Math.cos(fly.yaw)*Math.cos(fly.pitch));const rt=_b.set(Math.cos(fly.yaw),0,-Math.sin(fly.yaw));
@@ -883,8 +887,8 @@ function tick(){
   let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
   if(k.KeyW||k.ArrowUp)iy+=1;if(k.KeyS||k.ArrowDown)iy-=1;if(k.KeyA||k.ArrowLeft)ix-=1;if(k.KeyD||k.ArrowRight)ix+=1;
   let run=k.ShiftLeft||k.ShiftRight,sneak=k.KeyC||k.ControlLeft,jump=k.Space,sniff=k.KeyF;
-  const tp=started&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
-  const gp=started&&!anyUI()?readPad():null;if(gp){ix+=gp.x;iy-=gp.y;camYaw-=gp.cx*rdt*2.4;camPitch=clamp(camPitch+gp.cy*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();run=run||gp.run;sneak=sneak||gp.sneak;jump=jump||gp.jump;sniff=sniff||gp.sniff;if(gp.bark&&!padPrev.bark&&A.dog.barkT<=0){A.doBark();countBark();}if(gp.sit&&!padPrev.sit)A.dog.sitReq=!A.dog.sitReq;padPrev=gp;}
+  const tp=started&&!anyUI()&&!S.waking&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
+  const gp=started&&!anyUI()&&!S.waking?readPad():null;if(gp){ix+=gp.x;iy-=gp.y;camYaw-=gp.cx*rdt*2.4;camPitch=clamp(camPitch+gp.cy*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();run=run||gp.run;sneak=sneak||gp.sneak;jump=jump||gp.jump;sniff=sniff||gp.sniff;if(gp.bark&&!padPrev.bark&&A.dog.barkT<=0){A.doBark();countBark();}if(gp.sit&&!padPrev.sit)A.dog.sitReq=!A.dog.sitReq;padPrev=gp;}
   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);let dx=fx*iy+(-fz)*ix,dz=fz*iy+fx*ix;const il=Math.hypot(dx,dz);if(il>1){dx/=il;dz/=il;}
   A.updateDog(dt,T,{dx,dz,mag:Math.min(1,il),run,sneak,jump,sniff});pm(1);
   if(started&&!S.indoor&&!S.fly&&!S.mikoFly&&!S.cine){const p=A.dog.pos;if(p.y<heightAt(p.x,p.z)+2&&Wm.mikoTrapped(p.x,p.z,p.y)){const o=Wm.holeOut(p.x,p.z);if(o){p.set(o[0],heightAt(o[0],o[1])+0.05,o[1]);A.dog.vy=0;console.info('[holes] Miko set down out of a closed place at',o.map(v=>+v.toFixed(1)));}}}/* (an old save, a teleport, a landing: never left in a closed hole) */

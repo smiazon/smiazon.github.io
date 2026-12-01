@@ -333,7 +333,7 @@ export function poseMiko(dog,dt,t){if(!D)return;
     queueMicrotask(()=>{B.rotation.x-=W[0];D.neck.rotation.x-=W[1];D.head.rotation.x-=W[2];D.jaw.rotation.x-=W[3];});}
   /* the waking's own small moves (onboard.js dog.wk, all 0..1): st a long stretch lying, nose reaching out; yw a yawn, head back and jaw
      wide; up the head lifted off the paws; lk the head turned (radians, to the window); laid over this frame only, as the waking above */
-  if(WK){const st=WK.st||0,yw=WK.yw||0,up=WK.up||0,lk=WK.lk||0,W=[-0.5*st-0.55*yw-0.75*up,0.35*st+0.3*yw+0.6*up,Math.max(0,0.62*yw-Math.max(0,D.jaw.rotation.x)),lk*0.6,lk*0.4,-0.06*st];
+  if(WK){const st=WK.st||0,yw=WK.yw||0,up=WK.up||0,lk=WK.lk||0,W=[-0.5*st-0.55*yw-1.05*up,0.35*st+0.3*yw+0.85*up,Math.max(0,0.62*yw-Math.max(0,D.jaw.rotation.x)),lk*0.6,lk*0.4,-0.06*st];
     D.neck.rotation.x+=W[0];D.head.rotation.x+=W[1];D.jaw.rotation.x+=W[2];D.neckBase.rotation.y+=W[3];D.head.rotation.y+=W[4];B.rotation.x+=W[5];
     queueMicrotask(()=>{D.neck.rotation.x-=W[0];D.head.rotation.x-=W[1];D.jaw.rotation.x-=W[2];D.neckBase.rotation.y-=W[3];D.head.rotation.y-=W[4];B.rotation.x-=W[5];});}
   // -- legs

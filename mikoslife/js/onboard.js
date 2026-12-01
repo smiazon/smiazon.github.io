@@ -1,18 +1,18 @@
 // ============================================================================
-//  The opening of a new game, one short line at a time. Miko wakes on the big bed (the waking, below: the days and the seasons going by
-//  outside the bedroom window, no UI) and has the flat to herself for a little while, the bedroom TV on;
+//  The opening of a new game, one short line at a time. Miko wakes on the big bed (the waking, below: a short quiet scene, rain at the
+//  window, no UI) and has the flat to herself for a little while, the bedroom TV on;
 //  then "Go explore the world." and the door glows on the map. The door holds her the first time: her vision glasses first. They sit
 //  on the coffee table (a small pair, glinting; not to be had before she's tried the door once); X there (or Enter) and they go into her
 //  case, the glasses chip lights, the case opens on the new pair, she puts them on and the city changes. Then her radio, sitting on the
 //  subwoofer by the TV: X picks it up too, and then open it, play, off, close, a step at a time (any other way of doing it moves on too). Then the door lets her out, and that's the opening done (saved: Continue never sees it again).
 //  Only a new game runs it; a save from before it existed (miko.intro unset) never does.
 // ============================================================================
-import { THREE, S, glowTex, addLight, TERR, renderer } from './core.js';
-import { dog } from './actors.js';
+import { THREE, S, glowTex, renderer } from './core.js';
+import { dog, moveToPose } from './actors.js';
 import { APT } from './world.js';
 import { FURN, furnish } from './homefurn.js';
 import { tvSet, bedNap } from './home.js';
-import { CLK, setClock, START_HOUR, RISE, SET, TOD } from './daytime.js';
+import { setClock, START_HOUR, TOD } from './daytime.js';
 import { setWallMapTarget } from './wallmap.js';
 import { nearestUnfound, showObjective } from './explore.js';
 import * as NV from './nav.js';
@@ -31,8 +31,8 @@ const css = document.createElement('style'); css.textContent = `
 body.intro #hudstack,body.intro #carnetchip,body.intro #street,body.intro #area{opacity:0!important;pointer-events:none}
 body.intro1 #homeprompt,body.intro1 #prompt{opacity:0!important}/* (waking: one thing to learn, moving) */
 /* the waking: nothing on screen but the picture, then everything fades in together */
-body.tlapse>*:not(#c):not(#menu):not(#mainmenu){opacity:0!important;pointer-events:none!important}
-body.tlfade>*:not(#c):not(#menu):not(#mainmenu){transition:opacity 2.4s ease!important}
+body.tlapse>*:not(#c):not(#menu):not(#mainmenu):not(#wakebars){opacity:0!important;pointer-events:none!important}
+body.tlfade>*:not(#c):not(#menu):not(#mainmenu):not(#wakebars){transition:opacity 2.4s ease!important}
 /* the line: one at a time, low in the middle, lifted over the glasses case or the radio while one is open */
 #obline{position:fixed;left:50%;bottom:max(13vh,146px);transform:translate(-50%,8px);z-index:31;pointer-events:none;opacity:0;transition:opacity .45s ease,transform .45s ease;width:max-content;max-width:min(560px,calc(100vw - 32px));text-align:center;color:var(--mk-cream);text-shadow:0 1px 12px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.7)}
 #obline.on{opacity:1;transform:translate(-50%,0)}
@@ -150,89 +150,110 @@ function begin(s) {
 }
 export const introOn = () => OB.on;
 const BEDU = 1.5, BEDV = 7.0;/* (the middle of the duvet) */
+/* the flat's (u, height over its floor, v) in the world, and the yaw that faces (du, dv) there */
+const L3 = (u, y, v) => APT.group.localToWorld(new THREE.Vector3(u, (APT.fy || 0) + y, v));
+function yawTo(u, v, du, dv) { const a = L3(u, 0, v), b = L3(u + du, 0, v + dv); return Math.atan2(b.x - a.x, b.z - a.z); }
 export function startIntro() {
-  if (!APT || !APT.toLocal) return; begin('wake'); OB.freed = false;
-  furnish(); bedNap(true); tvSet(1, false); tvSet(2, false);/* (the bed to curl on; both sets off until she wakes) */
-  /* asleep, curled in the middle of the big bed; the camera low at its foot, across the duvet to the window (the reference: uiforspawn) */
-  const [x, z] = toWorld(BEDU, BEDV); dog.pos.set(x, (APT.fy || dog.pos.y) + 0.56, z); dog.vy = 0; dog.speed = 0; dog.curl = 1; dog.idleT = 2;
-  { const [cx, cz] = toWorld(BEDU, BEDV - 1), yaw = Math.atan2(cx - x, cz - z); dog.yaw = yaw + 2.3; OB.camYaw = yaw; try { window.__miko.setCam(yaw, 0.15, 1.25); } catch (e) {} }
-  OB.start = { x, z };
-  const n = nearestUnfound(x, z); if (n) setWallMapTarget(n.id);/* (the wall map still rings the nearest place) */
-  timeLapse();
+  if (!APT || !APT.toLocal || !APT.group) return; if (WK.on) endWake(); begin('wake'); OB.freed = false;
+  furnish(); bedNap(true); tvSet(1, false); tvSet(2, true, 2);/* (the bed to curl on; the bedroom set on, channel 3, the living room's off) */
+  const p = L3(BEDU, 0.56, BEDV); dog.pos.copy(p); dog.vy = 0; dog.speed = 0; dog.mv = null; dog.curl = 1; dog.lie = 0; dog.idleT = 2; dog.yaw = yawTo(BEDU, BEDV, 1, 0.55);/* (curled; when she uncurls she lies facing the foot of the bed, the window at her shoulder) */
+  OB.start = { x: p.x, z: p.z };
+  const n = nearestUnfound(p.x, p.z); if (n) setWallMapTarget(n.id);/* (the wall map still rings the nearest place) */
+  waking();
 }
-/* THE WAKING (2026-12-01, the owner's opening, after their reference "uiforspawn"): Miko asleep on the big bed, the camera at its foot, and
-   for 12 s no UI at all while, outside the window only, the days go by: dawn, sunrise, morning, day, sunset, dusk, midnight and round again,
-   a season to each day: winter in heavy snow, spring in showers, a sunny summer, fall with orange leaves blowing past (all of it exaggerated,
-   this scene only: its own snow, rain and leaves in the air beyond the glass, nothing in the room; the town's sky and weather behind them).
-   The room's light follows: the sky's light in at the window coloured by the season and the hour, a patch of sun crossing the duvet, the
-   flat's own lamps at night. It slows into the real start (START_HOUR), the bedroom TV comes on (channel 3), the UI fades in, and she wakes:
-   up, a stretch, a yawn, free to go. Any key after 4 s hurries it to the end (nothing on screen says so); Esc still opens the menu, and the
-   scene holds while it's open. Nothing of it is saved: the clock lands on the start hour, the weather is handed back */
-const TLS = 12, TL_SKIP = 4, H0 = 5, DAYT = 2.4, LAST = (START_HOUR - H0 + 24) % 24;/* (from five in the morning: four days of 2.4 s, then the last morning slowing into the start hour) */
-const SEAS = [
-  { wx: 'snow', sky: [0.74, 0.86, 1], sun: [0.86, 0.93, 1], sk: 0.75, snow: 1 },/* winter: cool snow light */
-  { wx: 'rain', sky: [0.66, 0.71, 0.78], sun: [0.92, 0.92, 0.86], sk: 0.3, rain: 1 },/* spring: grey, showers */
-  { wx: 'clear', sky: [1, 0.92, 0.78], sun: [1, 0.8, 0.5], sk: 1.35 },/* summer: the sun warm and strong */
-  { wx: 'clear', sky: [1, 0.78, 0.55], sun: [1, 0.62, 0.3], sk: 1.05, leaf: 1 },/* fall: amber, the leaves */
-  { wx: null, sky: [1, 0.9, 0.78], sun: [1, 0.76, 0.46], sk: 1 }];/* the day it lands on: as it is */
-const TL = { on: false, t: 0, fast: false, seg: -1, pts: null, win: null, sun: null, tv: false };
+window.__mikoWake = startIntro;/* (tests: the waking from the console, in the flat) */
+/* THE WAKING (2026-12-01, the owner's second take: "simpler, more cinematic, raining in the background only, make it seem like Miko is waking
+   up"). Late afternoon (START_HOUR, the clock held), the room in its own light, the bedroom TV on low, rain falling past the window (the
+   weather's rain for the sky and its sound; drops of its own beyond the glass, the flat dry). No UI, thin black bars, the camera the scene's:
+   close on her asleep, curled on the big bed, breathing slow; an ear flicks; she uncurls onto her chest in a long stretch, sighs, yawns,
+   opens her eyes, lifts her head and looks out at the rain; then up, along the bed and down off its foot, turned to the door. The camera
+   draws back slowly the whole time, from her face to the room and the window, round behind where she lands, and eases into the follow camera behind her as the UI fades
+   in and the keys are hers. About 13 s. Any key after 2 s (or a tap) skips to her on her feet; Esc still opens the menu, and the scene
+   holds while it's open. Nothing of it is saved */
+const WK_SKIP = 2, WK_STEP = 10.7, WK_END = 13.1;
+const WK = { on: false, t: 0, pts: null, fx: null, look: new THREE.Vector3(), win: null, end: null, fade: 0 };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/* the air beyond the bedroom window: snow, rain and leaves in one set of points (in the flat's frame), each falling through a box over the
-   balcony and wrapping; their amounts are uniforms. One draw, only while the waking is on */
-function weatherPts() {
-  const NS = 1100, NR = 1100, NL = 300, N = NS + NR + NL, sd = new Float32Array(N * 4), kd = new Float32Array(N), pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { for (let j = 0; j < 4; j++) sd[i * 4 + j] = Math.random(); kd[i] = i < NS ? 0 : i < NS + NR ? 1 : 2; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('seed', new THREE.BufferAttribute(sd, 4)); g.setAttribute('kind', new THREE.BufferAttribute(kd, 1));
-  const FY = APT.fy || 0, U = { uT: { value: 0 }, uSnow: { value: 0 }, uRain: { value: 0 }, uLeaf: { value: 0 }, uLit: { value: 1 }, uScale: { value: 400 },
+const bump = (a, b, x) => x <= a || x >= b ? 0 : Math.sin(Math.PI * (x - a) / (b - a));
+const cssW = document.createElement('style'); cssW.textContent = `
+#wakebars{position:fixed;inset:0;z-index:30;pointer-events:none}
+#wakebars::before,#wakebars::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height 1.4s ease}
+#wakebars::before{top:0}#wakebars::after{bottom:0}
+body.waking #wakebars::before,body.waking #wakebars::after{height:6vh}`;
+document.head.appendChild(cssW);
+const barsEl = document.createElement('div'); barsEl.id = 'wakebars'; document.body.appendChild(barsEl);
+/* the rain beyond the bedroom window: one set of streaks (in the flat's frame) falling through a box over the balcony and wrapping. One draw,
+   only while the waking is on and fading out after it */
+function rainPts() {
+  const N = 1400, sd = new Float32Array(N * 4), pos = new Float32Array(N * 3);
+  for (let i = 0; i < N * 4; i++) sd[i] = Math.random();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('seed', new THREE.BufferAttribute(sd, 4));
+  const FY = APT.fy || 0, U = { uT: { value: 0 }, uRain: { value: 0 }, uLit: { value: 1 }, uScale: { value: 400 },
     uLo: { value: new THREE.Vector3(-0.8, FY - 0.6, 8.66) }, uHi: { value: new THREE.Vector3(3.8, FY + 3.4, 12.4) } };
   const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
-    vertexShader: `uniform float uT,uSnow,uRain,uLeaf,uScale;uniform vec3 uLo,uHi;attribute vec4 seed;attribute float kind;varying float vK,vA,vR;varying vec3 vC;
-      void main(){vec3 sz=uHi-uLo,p;float a,s;vK=kind;vR=1.0;
-        if(kind<0.5){p=vec3(seed.x*sz.x,fract(seed.y-uT*(0.45+0.5*seed.w)/sz.y)*sz.y,seed.z*sz.z);p.x+=sin(uT*0.9+seed.w*40.0)*0.28;p.z+=cos(uT*0.7+seed.x*30.0)*0.2;a=step(seed.w,uSnow);s=0.03+0.035*seed.x;vC=vec3(1.0);}
-        else if(kind<1.5){p=vec3(seed.x*sz.x,fract(seed.y-uT*(7.0+3.0*seed.w)/sz.y)*sz.y,seed.z*sz.z);a=step(seed.w,uRain)*0.75;s=0.18+0.1*seed.x;vC=vec3(0.62,0.68,0.8);}
-        else{p=vec3(fract(seed.x+uT*(0.1+0.08*seed.z))*sz.x,fract(seed.y-uT*(0.28+0.3*seed.w)/sz.y)*sz.y,seed.z*sz.z);p.x+=sin(uT*1.7+seed.w*20.0)*0.3;p.y+=sin(uT*2.3+seed.x*10.0)*0.12;
-          a=step(seed.w,uLeaf);s=0.08+0.06*seed.x;vR=0.25+0.75*abs(sin(uT*(2.0+2.0*seed.y)+seed.z*30.0));vC=mix(vec3(0.95,0.42,0.1),vec3(1.0,0.72,0.18),seed.z);if(seed.y>0.8)vC=vec3(0.75,0.2,0.08);}
-        vA=a;vec4 mv=modelViewMatrix*vec4(uLo+p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=a>0.0?s*uScale/max(0.2,-mv.z):0.0;}`,
-    fragmentShader: `uniform float uLit;varying float vK,vA,vR;varying vec3 vC;
-      void main(){vec2 q=gl_PointCoord-0.5;float al;
-        if(vK<0.5)al=smoothstep(0.5,0.15,length(q));
-        else if(vK<1.5)al=smoothstep(0.07,0.0,abs(q.x))*smoothstep(0.5,0.3,abs(q.y));
-        else{q.x/=vR;al=step(length(q*vec2(1.0,1.6)),0.5);}
-        if(al*vA<0.02)discard;gl_FragColor=vec4(vC*uLit,al*vA);}` });
-  const P = new THREE.Points(g, m); P.frustumCulled = false; P.renderOrder = 1; P.name = 'tlweather'; APT.group.add(P); return P; }
-/* two of the flat's own lamps for it (core.js addLight: no new light, no recompile): the sky's light in at the window, and the sun's patch */
-function tlLights() { if (TL.win) return; const g = APT.group, FY = APT.fy || 0, w = g.localToWorld(new THREE.Vector3(1.5, FY + 1.7, 7.55)), s = g.localToWorld(new THREE.Vector3(1.4, FY + 0.85, 7.2));
-  TERR.anchor = 0; TL.win = addLight(w.x, w.y, w.z, 0xffffff, 0, 5.2); TL.sun = addLight(s.x, s.y, s.z, 0xffe0b0, 0, 2.1); TERR.anchor = null;
-  for (const L of [TL.win, TL.sun]) { L.apt = true; L.k = 1; } TL.win.dk = 1.0; TL.sun.dk = 1.8; }
-function timeLapse() {
-  if (!APT.group) return; S.waking = true; TL.on = true; TL.t = 0; TL.fast = false; TL.seg = -1; TL.tv = false; OB.hold = true;
-  B.add('tlapse', 'tlfade'); TL.pts = weatherPts(); tlLights(); setClock(H0);
-  S.keyGate = e => { if (e.code === 'Escape' || S.menuOpen || B.contains('menuon')) return false; if (TL.t > TL_SKIP && !e.repeat) TL.fast = true; return true; };/* (keys are the scene's: only a skip, after 4 s) */
+    vertexShader: `uniform float uT,uRain,uScale;uniform vec3 uLo,uHi;attribute vec4 seed;varying float vA;
+      void main(){vec3 sz=uHi-uLo,p=vec3(seed.x*sz.x,fract(seed.y-uT*(6.0+2.5*seed.w)/sz.y)*sz.y,seed.z*sz.z);float a=step(seed.w,uRain)*(0.45+0.3*seed.z);
+        vA=a;vec4 mv=modelViewMatrix*vec4(uLo+p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=a>0.0?(0.16+0.1*seed.x)*uScale/max(0.2,-mv.z):0.0;}`,
+    fragmentShader: `uniform float uLit;varying float vA;
+      void main(){vec2 q=gl_PointCoord-0.5;float al=smoothstep(0.06,0.0,abs(q.x))*smoothstep(0.5,0.25,abs(q.y));if(al*vA<0.02)discard;gl_FragColor=vec4(vec3(0.66,0.72,0.82)*uLit,al*vA);}` });
+  const P = new THREE.Points(g, m); P.frustumCulled = false; P.renderOrder = 1; P.name = 'wakerain'; APT.group.add(P); return P; }
+function dropRain() { const P = WK.pts; if (!P) return; WK.pts = null; P.parent && P.parent.remove(P); P.geometry.dispose(); P.material.dispose(); }
+function waking() {
+  if (!APT.group) return; S.waking = true; WK.on = true; WK.t = 0; WK.fx = {}; WK.fade = 0; OB.hold = true; WK.look.set(0, 0, 0);
+  B.add('tlapse', 'tlfade', 'waking'); dropRain(); WK.pts = rainPts(); setClock(START_HOUR);
+  const WX = window.__mikoWX; if (WX) WX.force = 'rain'; S.rainOnly = Math.max(S.rainOnly || 0, 0.4);/* (the sky grey and the rain's sound from the start) */
+  WK.win = L3(1.45, 1.1, 8.9);/* (out past the glass, a little above her eyes) */
+  WK.end = { a: L3(2.05, 0.56, 6.82), c: L3(2.8, 0, 6.45), yaw: yawTo(2.8, 6.45, 0.22, -1) };/* along the bed, down off its foot, turned to the door */
+  dog.wk = { curl: 1, lie: 1, br: 1, ear: 0, st: 0, yw: 0, up: 0, lk: 0, eye: 0.12, head: new THREE.Vector3() };
+  S.camOverride = wakeCam;
+  S.keyGate = e => { if (e.code === 'Escape' || S.menuOpen || B.contains('menuon') || B.contains('pausemenu')) return false; if (WK.t > WK_SKIP && !e.repeat) skipWake(); return true; };/* (the keys are the scene's: only a skip, after 2 s) */
 }
-function stepTL(dt) {
-  TL.t += dt * (TL.fast ? 5 : 1); const t4 = 4 * DAYT, y = Math.min(1, Math.max(0, (TL.t - t4) / (TLS - t4))), hA = TL.t < t4 ? H0 + 24 * TL.t / DAYT : H0 + 96 + LAST * (1 - Math.pow(1 - y, 2.2)),
-    h = hA % 24, d = (hA - H0) / 24, seg = Math.min(4, Math.floor(d)), fr = d - Math.floor(d);
-  if (TL.t < 1) try { window.__miko.setCam(OB.camYaw, 0.15, 1.25); } catch (e) {}/* (the framing settled at once, no drift in from wherever the camera was) */
-  setClock(h);/* (the clock itself doesn't run: S.waking; no dawn hooks, so no season is used up) */
-  const Z = SEAS[seg], WX = window.__mikoWX; if (seg !== TL.seg) { TL.seg = seg; if (WX) WX.force = Z.wx; }
-  const env = seg < 4 ? smooth(0, 0.1, fr) * (1 - smooth(0.9, 1, fr)) : 0, U = TL.pts.material.uniforms;/* (each season in and out round five in the morning, in the dark) */
-  U.uT.value += dt * (TL.fast ? 2 : 1); U.uSnow.value = (Z.snow || 0) * env; U.uLeaf.value = (Z.leaf || 0) * env;
-  U.uRain.value = (Z.rain || 0) * env * smooth(0.25, 0.7, 0.5 + 0.5 * Math.sin(hA * 0.8));/* (spring: showers coming and going) */
-  U.uLit.value = 0.3 + 0.75 * TOD.dayK; U.uScale.value = renderer.domElement.height * 0.5;
-  /* the room's light: the sky's in at the window, the hour's colour times the season's; the sun's patch across the duvet by day */
-  const day = h >= RISE && h < SET, du = day ? (h - RISE) / (SET - RISE) : 0, sunK = day ? Math.sin(Math.PI * du) : 0, nightC = [0.34, 0.42, 0.75];
-  TL.win.color.setRGB(...Z.sky.map((c, i) => c * TOD.dayK + nightC[i] * (1 - TOD.dayK) * 0.6)); TL.win.i = (0.1 + 1.1 * TOD.dayK) * (0.5 + 0.5 * Z.sk);
-  { const p = APT.group.localToWorld(new THREE.Vector3(2.5 - 1.9 * du, (APT.fy || 0) + 0.8 + 0.25 * sunK, 7.85 - 1.3 * sunK)); TL.sun.x = p.x; TL.sun.y = p.y; TL.sun.z = p.z; }
-  TL.sun.color.setRGB(...Z.sun); TL.sun.i = 1.25 * Z.sk * smooth(0, 0.25, sunK) * TOD.dayK;
-  if (TL.t > TLS - 1.3 && !TL.tv) { TL.tv = true; tvSet(2, true, 2); }/* the bedroom TV comes on, channel 3, as it settles */
-  if (TL.t >= TLS) endTL();
+addEventListener('pointerdown', e => { if (WK.on && WK.t > WK_SKIP && e.target === renderer.domElement && !S.menuOpen && !B.contains('menuon')) skipWake(); });/* (a tap skips too) */
+const once = (k, at, fn) => { if (WK.t >= at && !WK.fx[k]) { WK.fx[k] = 1; fn(); } };
+function stepWake(dt) {
+  const t = WK.t += dt, W = dog.wk, U = WK.pts.material.uniforms;
+  U.uT.value += dt; U.uRain.value = 0.85 * smooth(0, 1.2, t); U.uLit.value = 0.3 + 0.75 * TOD.dayK; U.uScale.value = renderer.domElement.height * 0.5;
+  dog.idleT = 0;/* (still, but never idle: no sitting up, no shiver at the rain, actors.js) */
+  if (t >= WK_END) { endWake(); return; }
+  if (!W) return;
+  W.br = 1 - smooth(4.6, 6.6, t);/* asleep: slow and deep */
+  W.ear = bump(3.0, 3.38, t) + 0.6 * bump(3.8, 4.1, t);/* an ear flicks, and again */
+  W.curl = 1 - smooth(4.6, 7.0, t); W.lie = 1 - smooth(10.0, 10.7, t);/* uncurling onto her chest; up on her feet */
+  W.st = bump(5.3, 7.7, t);/* the long stretch, nose reaching out */
+  W.yw = bump(7.3, 8.8, t);/* the yawn */
+  W.up = smooth(8.4, 9.4, t) * W.lie;/* her head up off her paws */
+  W.eye = t < 10.4 ? 0.12 + 0.88 * smooth(8.7, 9.2, t) * (1 - 0.9 * bump(9.85, 10.05, t)) : null;/* eyes open after the yawn, a blink, then her own */
+  { const a = Math.atan2(WK.win.x - dog.pos.x, WK.win.z - dog.pos.z), d = ((a - dog.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; W.lk = Math.max(-1.1, Math.min(1.1, d)) * smooth(9.1, 9.9, t) * W.lie; }/* she looks out at the rain */
+  once('sigh', 5.0, () => { try { sfx('sigh'); } catch (e) {} });
+  once('yawn', 7.4, () => { try { sfx('yawn'); } catch (e) {} });
+  once('up', 9.9, () => { dog.hearT = 1.4; dog.hearX = WK.win.x; dog.hearZ = WK.win.z; });/* (standing, her own head-turn keeps her on the window) */
+  once('stand', 10.0, () => bedNap(false));
+  once('step', WK_STEP, () => { const E = WK.end, w = dog.wk; if (w) { w.curl = 0; w.lie = 0; } dog.wk = null;
+    moveToPose(E.a.x, E.a.y, E.a.z, Math.atan2(E.c.x - E.a.x, E.c.z - E.a.z), { d: 0.75, done: () => moveToPose(E.c.x, E.c.y, E.c.z, E.yaw, { d: 0.85 }) }); });
 }
-function endTL() {
-  if (!TL.on) return; TL.on = false; S.waking = false; S.keyGate = null; OB.hold = false; setClock(START_HOUR); const WX = window.__mikoWX; if (WX) WX.force = null;
-  if (TL.pts) { TL.pts.parent && TL.pts.parent.remove(TL.pts); TL.pts.geometry.dispose(); TL.pts.material.dispose(); TL.pts = null; } if (TL.win) TL.win.i = TL.sun.i = 0;
-  if (!TL.tv) { TL.tv = true; tvSet(2, true, 2); }
-  B.remove('tlapse'); setTimeout(() => B.remove('tlfade'), 2600);/* the UI fades in */
-  setTimeout(() => { if (!OB.on) return; bedNap(false); dog.idleT = -5; setTimeout(() => { dog.wakeT = 2.6; }, 650); }, 500);/* (idleT: on her feet a while before she'd lie back down) *//* she uncurls, gets up, stretches and yawns */
+/* the camera: one long slow move. Low and close by her face asleep, the window soft behind; drawing back and up as she stirs; the room and the
+   window wide as she gets up; it follows her down off the bed, then hands over (main.js S.camEase) */
+const C0 = [1.8, 0.82, 6.33], C1 = [1.86, 0.84, 6.24], CM = [2.36, 0.98, 5.92], C2 = [2.9, 1.2, 7.95];
+function wakeCam(cam, dt) {
+  const t = WK.t, P = (a, b, k) => L3(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+  const pos = t < 5 ? P(C0, C1, smooth(0, 5, t)) : t < 9.6 ? P(C1, CM, smooth(5, 9.6, t)) : L3(CM[0] + (C2[0] - CM[0]) * smooth(9.6, 11, t), CM[1] + (C2[1] - CM[1]) * smooth(9.6, 12.2, t), CM[2] + (C2[2] - CM[2]) * smooth(10, 12.4, t));/* (out along the TV wall first, then round behind where she'll stand: the hand-over short) */
+  const h = dog.wk && dog.wk.head && dog.wk.head.lengthSq() > 0 ? dog.wk.head : _hd.set(dog.pos.x, dog.pos.y + 0.2, dog.pos.z), mid = L3(1.35, 0.72, 7.55);
+  const tgt = _tg.copy(h).lerp(mid, smooth(9.6, 11, t) * 0.5); if (t > WK_STEP - 0.2) tgt.lerp(_hd.set(dog.pos.x, dog.pos.y + 0.3, dog.pos.z), smooth(WK_STEP - 0.2, WK_STEP + 1.2, t) * 0.8);
+  if (WK.look.lengthSq() === 0) WK.look.copy(tgt); else WK.look.lerp(tgt, 1 - Math.exp(-3.5 * dt));
+  cam.position.copy(pos); cam.lookAt(WK.look); cam.fov = 40 + 6 * smooth(5, 9.6, t) + 10 * smooth(9.6, 12.2, t); cam.updateProjectionMatrix();
+}
+const _hd = new THREE.Vector3(), _tg = new THREE.Vector3();
+/* skipped: she is on her feet by the bed's foot, turned to the door, the camera behind her */
+function skipWake() {
+  if (!WK.on) return; if (WK.t < WK_STEP) { const E = WK.end; dog.wk = null; dog.mv = null; bedNap(false); dog.curl = dog.lie = 0; dog.idleT = -5; dog.pos.copy(E.c); dog.vy = 0; dog.speed = 0; dog.yaw = E.yaw; }
+  endWake(0);/* (a cut: easing from the close shot would pass through the bed) */
+}
+function endWake(ease) {
+  if (!WK.on) return; WK.on = false; S.waking = false; S.keyGate = null; OB.hold = false; dog.wk = null; dog.idleT = -5; WK.fade = 1;
+  if (S.camOverride === wakeCam) S.camOverride = null;
+  try { window.__miko.setCam(dog.yaw + Math.PI, 0.32, 1.45); window.__miko.camFree(); } catch (e) {} S.camEase = ease ?? 1.8;/* (the follow camera behind her, eased into) */
+  const WX = window.__mikoWX; if (WX) WX.force = null;/* (the weather its own again: the rain lets up) */
+  B.remove('tlapse', 'waking'); setTimeout(() => B.remove('tlfade'), 2600);/* the UI fades in */
+  OB.start = { x: dog.pos.x, z: dog.pos.z }; OB.st = 0; OB.t = 0;/* (the walking keys if she doesn't move from here) */
 }
 /* Continue: an opening left half way picks up where it was (at home); a save from before the opening existed never sees it */
 export function resumeIntro(sv) {
@@ -265,7 +286,8 @@ function pickup() {
 }
 
 export function updateIntro(dt) {
-  if (TL.on) { if (!B.contains('pausemenu') && !B.contains('menuon')) stepTL(dt); return; }/* (the waking: the scene holds while a menu is open) */
+  if (WK.pts && !WK.on) { const U = WK.pts.material.uniforms; WK.fade = Math.max(0, WK.fade - dt / 3); U.uT.value += dt; U.uRain.value = 0.85 * WK.fade; if (WK.fade <= 0) dropRain(); }/* (the window's rain, letting up after it) */
+  if (WK.on) { if (!B.contains('pausemenu') && !B.contains('menuon')) stepWake(dt); return; }/* (the waking: the scene holds while a menu is open) */
   if (!OB.on || OB.hold) return; const paused = B.contains('pausemenu') || B.contains('menuon'); if (paused) return;
   OB.t += dt; OB.st += dt;
   // the pair on the table: a slow glint (bright once she's looking for it); picked up, it lifts and is gone

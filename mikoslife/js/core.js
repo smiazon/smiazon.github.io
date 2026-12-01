@@ -265,10 +265,10 @@ export const STYLES=[
 export const FLATU={uMode:{value:new THREE.Vector4(0,1,0,0)},uInk:{value:new THREE.Color(0x1c1418)},uRim:{value:new THREE.Vector4(1,0.92,0.8,0.45)},uShd:{value:new THREE.Vector3(0.7,0.68,0.82)}};
 const FLAT0=()=>{const F=FLATU;F.uMode.value.set(0,1,0,0);F.uInk.value.setHex(0x1c1418);F.uRim.value.set(1,0.92,0.8,0.45);F.uShd.value.set(0.7,0.68,0.82);};
 const maskRT=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true});maskRT.depthTexture=new THREE.DepthTexture(4,4);maskRT.depthTexture.type=THREE.UnsignedIntType;
-const maskMat=new THREE.MeshBasicMaterial({color:0xffffff,fog:false});
+const maskMat=new THREE.MeshBasicMaterial({color:0xffffff,fog:false});export const SIGNMASK={m:[],k:0.92};/* (the signs' meshes for the mask, and each look's sgK: sgKeep) */
 export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{value:0},tS:{value:null},tB:{value:null},tD:{value:null},tM:{value:null},tMD:{value:null},px:{value:new THREE.Vector2(1,1)},cnear:{value:0.05},cfar:{value:4000},uTime,alt:{value:0},echoP:{value:Array.from({length:10},()=>new THREE.Vector4(0,0,0,-99))},echoS:{value:new Array(10).fill(0)},paws:{value:Array.from({length:16},()=>new THREE.Vector4(0,0,0,-99))},torchP:{value:new THREE.Vector3()},torchD:{value:new THREE.Vector3(0,0,1)},cloudY:{value:0},waterY:{value:-7},dith:{value:1},lev:{value:32},bloom:{value:1},flash:{value:0},fade:{value:0},
-    cDark:{value:new THREE.Vector3(...PALETTES[0].dark)},cLight:{value:new THREE.Vector3(...PALETTES[0].light)},mode:{value:2},dmix:{value:0.45},figA:{value:0.8},tanH:{value:0.6},camRot:{value:new THREE.Matrix3()},camPos:{value:new THREE.Vector3()},tGlyph:{value:null},sunW:{value:new THREE.Vector3(0,1,0)},sunUV:{value:new THREE.Vector2(0.5,0.5)},sunOn:{value:0},tGnd:{value:null},gndB:{value:new THREE.Vector4(0,0,0,0)},todT:{value:new THREE.Vector3(1,1,1)},todL:{value:new THREE.Vector3()},todS:{value:1},lk:{value:new THREE.Vector4()},lk2:{value:new THREE.Vector4()},cMid:{value:new THREE.Vector3()},cWarm:{value:new THREE.Vector3()},gold:{value:new THREE.Vector4()},goldC:{value:new THREE.Vector4(1.2,0.97,0.66,0)}},vertexShader:VQ,depthTest:false,depthWrite:false,
-  fragmentShader:`uniform sampler2D tS,tB,tD,tM,tMD;uniform vec2 px;uniform float alt,grain,cnear,cfar,uTime,dith,lev,bloom,flash,fade,mode,dmix,figA;uniform vec3 cDark,cLight;varying vec2 vUv;
+    cDark:{value:new THREE.Vector3(...PALETTES[0].dark)},cLight:{value:new THREE.Vector3(...PALETTES[0].light)},mode:{value:2},dmix:{value:0.45},figA:{value:0.8},sgK:{value:0.92},tanH:{value:0.6},camRot:{value:new THREE.Matrix3()},camPos:{value:new THREE.Vector3()},tGlyph:{value:null},sunW:{value:new THREE.Vector3(0,1,0)},sunUV:{value:new THREE.Vector2(0.5,0.5)},sunOn:{value:0},tGnd:{value:null},gndB:{value:new THREE.Vector4(0,0,0,0)},todT:{value:new THREE.Vector3(1,1,1)},todL:{value:new THREE.Vector3()},todS:{value:1},lk:{value:new THREE.Vector4()},lk2:{value:new THREE.Vector4()},cMid:{value:new THREE.Vector3()},cWarm:{value:new THREE.Vector3()},gold:{value:new THREE.Vector4()},goldC:{value:new THREE.Vector4(1.2,0.97,0.66,0)}},vertexShader:VQ,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D tS,tB,tD,tM,tMD;uniform vec2 px;uniform float alt,grain,cnear,cfar,uTime,dith,lev,bloom,flash,fade,mode,dmix,figA,sgK;uniform vec3 cDark,cLight;varying vec2 vUv;
   /* the hour on every look (applyTOD): its night, blue-hour, golden-hour and day variant blended into a tint, a lift and a saturation */
   uniform vec3 todT,todL;uniform float todS;
   /* (2026-11-30) a look's own clock: x its day share, y Golden hour's morning, z spare, w spare (applyTOD lookTOD) */
@@ -320,6 +320,14 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
     vec3 av=(a+b+d+e)*0.25;float ct=dot(hi-lo,vec3(0.3,0.5,0.2))/(dot(hi,vec3(0.3,0.5,0.2))+0.02);float w=sharp*(1.0-smoothstep(0.25,1.0,ct));
     return max(r+(r-av)*w*0.5,lo*0.85);}
   vec3 tone(vec2 uv,float k){return 1.0-exp(-(sS(uv)+texture2D(tB,uv).rgb*bloom*1.2)*k);}
+  /* THE SIGNS KEEP THEIR COLOURS (2026-12-01, the owner: "i cant see the mcdonalds sign at all its all orange"): the business signs' faces and plates are drawn
+     into the mask's green (bizsigns.js meshes, SIGNMASK: the figures are white there, so r tells them apart), depth-tested like the figures. On a sign the
+     look gives way to the sign's own colours (its glow only lightly: the bloom ran a logo's red and yellow into one orange), with a light touch of the
+     hour's grade; sgK how much (each look's own: setStyle), less at the sign's edge so a stylised look still draws its outline */
+  float sgn(vec2 uv){vec4 m=texture2D(tM,uv);return m.g>0.5&&m.r<0.5&&texture2D(tMD,uv).r<=texture2D(tD,uv).r+0.00002?1.0:0.0;}
+  vec3 sgKeep(vec3 col,vec2 uv,float vg){if(sgK<0.001)return col;vec4 m=texture2D(tM,uv);if(m.g<0.5||m.r>0.5||sgn(uv)<0.5)return col;
+    float e=(sgn(uv+vec2(px.x*1.5,0.0))+sgn(uv-vec2(px.x*1.5,0.0))+sgn(uv+vec2(0.0,px.y*1.5))+sgn(uv-vec2(0.0,px.y*1.5)))*0.25;
+    vec3 tc=1.0-exp(-(sS(uv)+texture2D(tB,uv).rgb*bloom*0.3)*1.5);tc=mix(tc,todG(tc),0.3)*mix(1.0,vg,0.5);return mix(col,tc,sgK*mix(0.5,1.0,e));}
   vec3 grade(vec3 c){float l=dot(c,vec3(0.299,0.587,0.114));
     c=mix(c,c*vec3(0.86,0.96,1.1),(1.0-l)*0.45); c=mix(c,c*vec3(1.16,1.0,0.76),smoothstep(0.35,1.0,l)*0.6); c+=vec3(0.010,0.012,0.016);
     c=mix(vec3(l),c,mix(0.62,1.05,smoothstep(0.3,0.9,l))); c=clamp((c-0.035)*1.1,0.0,1.0); return pow(c,vec3(1.08));}
@@ -382,7 +390,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
     float fl=r2>0.85?step(0.12,h21(vec2(key.x,floor(t*9.0)))):1.0;fl*=0.85+0.15*sin(t*1.7+r*20.0);
     return (cyNe(r3*3.1)*(tube*1.6+glow)+cyNe(r3*3.1+0.4)*gl*1.4)*fl;}
   void main(){
-    float fK=0.0,fE=0.0;vec3 fW=vec3(1.0);/* (a figure kept out of the hour's grade: its share, its edge's, its colour) */
+    float fK=0.0,fE=0.0;vec3 fW=vec3(1.0);vec2 sU=vUv;/* (where the sign mask is read: the dog's lens draws the picture in a little) *//* (a figure kept out of the hour's grade: its share, its edge's, its colour) */
     vec3 c=sS(vUv); vec3 b=texture2D(tB,vUv).rgb;
     c+=b*bloom*1.25; c=1.0-exp(-c*1.5);
     vec2 q=vUv-0.5; float vig=1.0-dot(q,q)*0.9;
@@ -506,7 +514,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       else if(mode<35.5){ // NO GLASSES: Miko's own eyes, a dog's: two kinds of cone, blue and yellow (reds and greens fold into ochre, olive and grey), sharp up close and softer far off, a little more seen in the dark
         /* a dog's wide view (2026-11-30): a wider lens (fov +16) drawn in a little toward the middle, so the edges are gently compressed
            rather than stretched, and soft at the rim, where a dog's eye sees motion more than detail */
-        vec2 dq=vUv-0.5,da=dq*vec2(px.y/px.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*px.y/px.x,0.5),vec2(0.5*px.y/px.x,0.5)),1e-4);vec2 du=0.5+dq*(0.9+0.1*r2);
+        vec2 dq=vUv-0.5,da=dq*vec2(px.y/px.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*px.y/px.x,0.5),vec2(0.5*px.y/px.x,0.5)),1e-4);vec2 du=0.5+dq*(0.9+0.1*r2);sU=du;
         b=texture2D(tB,du).rgb;c=1.0-exp(-(sS(du)+b*bloom*1.25)*1.5);d0=lin(du);sky=d0>cfar*0.5;
         float sb=max(sky?0.45:smoothstep(16.0,120.0,d0),smoothstep(0.45,1.0,r2)*0.7);vec3 g=c;
         if(sb>0.01){vec2 o=px*(1.6+1.4*smoothstep(0.45,1.0,r2));vec3 s4=(texture2D(tS,du+o).rgb+texture2D(tS,du-o).rgb+texture2D(tS,du+vec2(o.x,-o.y)).rgb+texture2D(tS,du+vec2(-o.x,o.y)).rgb)*0.25;g=mix(g,1.0-exp(-(s4+b*bloom*1.25)*1.5),sb*0.75);}/* (no blur near the middle: only the far town and the rim go soft) */
@@ -760,7 +768,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       vec3 own=grade(c);float shade=smoothstep(0.0,0.5,dot(c,vec3(0.33)));float kw=lk2.z,nk=(1.0-lk.x)*kw;vec3 white=vec3(0.97,0.97,0.95)*mix(mix(0.84,1.0,shade),1.0,kw);
       white=mix(white,vec3(0.03),(1.0-smoothstep(mix(0.1,0.025,nk),mix(0.32,0.06,nk),dot(c,vec3(0.333))))*max(lk.x,kw));/* (Nuit claire's print: a figure's own dark lines, its eyes and Miko's nose, stay black ink; by night read against the night's light) */
       col=mix(col,mix(own*1.15,white,figA),f0);col=mix(col,vec3(0.05),min(edge,1.0)*min(1.0,figA*1.6));fK=f0*figA*kw;fW=white;fE=min(edge,1.0)*min(1.0,figA*1.6)*kw;}
-    col=todG(col);col=mix(col,fW,fK);col=mix(col,vec3(0.05),fE);/* (white figures stay the one white at every hour: the hour's tint never reaches them, 2026-11-30 the owner: "they have to remain the same white. even miko") */col+=flash; col*=1.0-fade;
+    col=todG(col);col=sgKeep(col,sU,vig);col=mix(col,fW,fK);col=mix(col,vec3(0.05),fE);/* (white figures stay the one white at every hour: the hour's tint never reaches them, 2026-11-30 the owner: "they have to remain the same white. even miko") */col+=flash; col*=1.0-fade;
     if(grain>0.0){vec2 gc=floor(gl_FragCoord.xy*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;float lu=dot(col,vec3(0.299,0.587,0.114));col+=gn*grain*(0.07+0.1*(1.0-lu));col*=1.0-grain*0.06*dot(vUv-0.5,vUv-0.5)*4.0;}/* film grain */
     gl_FragColor=vec4(col,1.0);
   }`});
@@ -977,7 +985,7 @@ export const labMat=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexSh
       if(!sky){vec3 n=vnrm(vUv),wn=camRot*n;float fl=smoothstep(0.75,0.9,wn.y);g=g*mix(1.0,0.45,fl)+vec3(1.0,0.2,0.75)*gridL(wp.xz/3.0)*fl*(0.25+0.75*far)*1.2+vec3(0.2,0.9,1.0)*lineL(wp.y/2.0)*(1.0-fl)*0.25*far;
         g=mix(g,vec3(0.3,0.95,1.0),edges(vUv,1.0)*0.75*(0.3+0.7*far));g=mix(g,vec3(0.55,0.12,0.5),(1.0-exp(-d0*0.006))*0.6);}
       col=(g+b*bloom*vec3(1.0,0.4,0.9)*0.7)*vig*(0.93+0.07*sin(fc.y*2.0));}
-    col=todG(col);col+=flash;col*=1.0-fade;
+    col=todG(col);col=sgKeep(col,vUv,vig);col+=flash;col*=1.0-fade;
     if(grain>0.0){vec2 gc=floor(fc*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;col+=gn*grain*(0.07+0.1*(1.0-lum(col)));}
     gl_FragColor=vec4(col,1.0);
   }`});
@@ -1208,7 +1216,7 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
         vec3 leaf=GOLD*(0.75+0.3*h21(sid+3.3))+vec3(1.0,0.9,0.6)*glint*0.6;vec3 dk=mix(BLK,GOLD*0.8,mo*0.9),lt=mix(leaf*(0.6+0.6*l),mk>0.35&&mk<0.6?mix(BLK,vec3(0.95,0.93,0.86),step(0.5,h21(ci+1.1))):vec3(0.27,0.18,0.06),mo*0.85);
         col=mix(dk,lt,smoothstep(0.18,0.45,l));col=mix(col,GOLD*0.55*(0.4+l),(1.0-det)*0.8);col=mix(col,BLK,smoothstep(0.035,0.09,dedge(vUv,1.0))*0.7*far)+GOLD*bl*0.6;}
       col*=vig;}
-    col=todG(col);col+=flash;col*=1.0-fade;
+    col=todG(col);col=sgKeep(col,vUv,vig);col+=flash;col*=1.0-fade;
     if(grain>0.0){vec2 gc=floor(fc*0.75);float gn=fract(sin(dot(gc+fract(uTime*23.17)*vec2(91.7,47.3),vec2(12.9898,78.233)))*43758.5453)-0.5;col+=gn*grain*(0.07+0.1*(1.0-lum(col)));}
     gl_FragColor=vec4(col,1.0);
   }`});
@@ -1311,7 +1319,7 @@ let gndBusy=false;function cyGround(){if(gndBusy)return;gndBusy=true;import('./w
   const tx=new THREE.DataTexture(a,N,N,THREE.RedFormat,THREE.UnsignedByteType);tx.magFilter=tx.minFilter=THREE.LinearFilter;tx.needsUpdate=true;const u=compMat.uniforms;u.tGnd.value=tx;u.gndB.value.set(x0,z0,1/sx,1/sz);}).catch(e=>{gndBusy=false;console.warn('[cyber] ground',e);});}
 let STYLE_PIX=0,STYLE_SS=1;export const curStylePix=()=>STYLE_PIX;export const ALT={};/* each pair's second look (pressing it again flips it), by index */
 export function setStyle(i){i=((i%STYLES.length)+STYLES.length)%STYLES.length;const st0=STYLES[i],alt=ALT[i]||0,ov=alt&&st0.altSet&&st0.altSet[alt],st=ov?Object.assign({},st0,ov):st0;compMat.uniforms.alt.value=alt;/* (a pair's other looks override its mode, world, curve…) */
-  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX||(st.pss||1)!==STYLE_SS){STYLE_PIX=st.pix||0;STYLE_SS=st.pss||1;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;
+  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX||(st.pss||1)!==STYLE_SS){STYLE_PIX=st.pix||0;STYLE_SS=st.pss||1;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;u.sgK.value=SIGNMASK.k=st.mode===5||st.mode===36||st.mode===40||st.mode===112?0.8:st.mode===140?0.85:0.92;/* (the signs' own colours: sgKeep) */
   TODS.look=st.tod||'';FLAT0();u.lk.value.set(0,0,0,0);u.lk2.value.set(0,0,0,0);if(TODS.look)lookTOD(LAST_T);/* (the looks that turn with the hour: their state at once, not at the next frame) */return st.name;}
 export const setPalette=setStyle;
 export const FIG={roots:()=>[]};
@@ -1526,7 +1534,10 @@ function freezeStatic(){const now=performance.now();if(now<FRZ.t)return;FRZ.t=no
    whole town walked again (~8 500 nodes, ~0.5 ms). A scene of its own also keeps its own light state, so the lit materials' program keys stay
    put. The list is retaken every half second; the figures' own parts are put on layer 1 then too (they were walked every frame).
    S.noMaskScene: the old whole-scene pass */
-const MSC=new THREE.Scene();MSC.matrixWorldAutoUpdate=false;MSC.autoUpdate=false;const MSK={t:0,n:-1};
+const MSC=new THREE.Scene();MSC.matrixWorldAutoUpdate=false;MSC.autoUpdate=false;
+/* the business signs' meshes (bizsigns.js rebuild: plates and faces) drawn green into the same mask, for sgKeep. S.noSignKeep: off */
+const SGN=new THREE.Scene();SGN.matrixWorldAutoUpdate=false;SGN.autoUpdate=false;SGN.overrideMaterial=new THREE.MeshBasicMaterial({color:0x00ff00,fog:false,side:THREE.DoubleSide});
+const MSK={t:0,n:-1};
 function maskScene(){const now=performance.now(),R=FIG.roots();if(now>MSK.t||R.length!==MSK.n){MSK.t=now+500;MSK.n=R.length;
     for(const r of R)r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});
     const L=[];for(const o of scene.children){if(o.isLight)continue;let hit=false;o.traverse(q=>{if(!hit&&(q.layers.mask&2)&&(q.isMesh||q.isPoints||q.isLine||q.isSprite))hit=true;});if(hit)L.push(o);}MSC.children=L;}
@@ -1549,10 +1560,12 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   {const u=compMat.uniforms;u.tanH.value=Math.tan(camera.fov*Math.PI/360);u.camRot.value.setFromMatrix4(camera.matrixWorld);u.camPos.value.copy(camera.position);
     u.sunW.value.copy(moonL.position).normalize();_sunP.copy(camera.position).addScaledVector(u.sunW.value,1000).project(camera);u.sunUV.value.set(_sunP.x*0.5+0.5,_sunP.y*0.5+0.5);camera.getWorldDirection(_sunF);u.sunOn.value=_sunF.dot(u.sunW.value)>0.05&&Math.abs(_sunP.x)<1.6&&Math.abs(_sunP.y)<1.6?1:0;
     {const fd=_sunF.dot(u.sunW.value);u.gold.value.y=u.sunUV.value.x;u.gold.value.z=Math.min(u.sunUV.value.y,1.4);u.gold.value.w=fd>0?Math.min(1,fd*1.6):0;if(fd<=0)u.gold.value.y=u.gold.value.z=-9;}}/* (the golden hour's haze: from the sun's side, only when the view faces it) */
-  if(compMat.uniforms.figA.value>0.01||VIBE.mask){const ms=S.noMaskScene?scene:maskScene();if(ms===scene){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();}
+  const nF=compMat.uniforms.figA.value>0.01||VIBE.mask,nS=!S.noSignKeep;compMat.uniforms.sgK.value=nS?SIGNMASK.k:0;
+  if(nF||nS){const ms=!nF?null:S.noMaskScene?scene:maskScene();if(ms===scene){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();}
   const cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha(),fg=scene.fog,bg=scene.background;renderer.setClearColor(0x000000,1);scene.overrideMaterial=maskMat;scene.fog=null;scene.background=null;camera.layers.set(1);
-  scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(maskRT);renderer.clear();if(ms===scene)renderer.render(scene,camera);else{MSC.overrideMaterial=maskMat;renderer.render(MSC,camera);}scene.matrixWorldAutoUpdate=true;
-  camera.layers.set(0);scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
+  scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(maskRT);renderer.clear();if(ms===scene)renderer.render(scene,camera);else if(ms){MSC.overrideMaterial=maskMat;renderer.render(MSC,camera);}scene.matrixWorldAutoUpdate=true;
+  camera.layers.set(0);if(nS&&SIGNMASK.m.length){SGN.children=SIGNMASK.m;renderer.render(SGN,camera);SGN.children=[];}/* (then the signs, in green, behind any figure nearer: sgKeep) */
+  scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
   tinyRestore();staticRestore();emptyRestore();
   let src=sceneRT;if(WET_U.value>0.004&&!S.indoor&&GROUND_ID.tex){wetMat.uniforms.tS.value=sceneRT.texture;wetMat.uniforms.tId.value=GROUND_ID.tex;postQuad.material=wetMat;renderer.setRenderTarget(wetRT);renderer.render(postScene,postCam);src=wetRT;}/* (rain: the wet ground, under every look) */
   {const u=brightMat.uniforms.day;u.value+=(Math.max(VIBE.day?1:0,S.dayK||0)-u.value)*0.08;}/* (eased: a look switched by day doesn't snap its glow) */

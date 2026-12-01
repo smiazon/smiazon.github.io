@@ -15,7 +15,7 @@
 //  The hand-built Five Guys (events.js) and the hand-made signs of CUSTOM_SIGN are left out.
 // ============================================================================
 import { has as hasMedia } from './media.js';
-import {THREE,scene,camera,renderer,PI,clamp,uTime,addLight} from './core.js';import {Q as QUAL} from './quality.js';
+import {THREE,scene,camera,renderer,PI,clamp,uTime,addLight,SIGNMASK} from './core.js';import {Q as QUAL} from './quality.js';
 import {BIZSIGNS,OFS} from './world.js';
 import {realBiz,bizOpenAt,defOpenAt} from './realdata.js';
 import {iconPath,markPath} from './neonicons.js';
@@ -96,6 +96,16 @@ function tubePath(g,p,col,lw){/* (lw in the path's units) */
   if(PASS===0){g.lineWidth=lw*3.4;g.strokeStyle=col;g.stroke(p);return;}
   g.lineWidth=lw;g.strokeStyle=col;g.stroke(p);g.lineWidth=lw*0.38;g.strokeStyle=mixHex(col,'#ffffff',0.85);g.stroke(p);}
 let qC=null,qG=null,eC=null,eG=null;
+/* a logo's cover written into the atlas's alpha on the GPU: a quad over its rectangle drawn with its lit canvas, the colour kept (blend 0, 1), the alpha set
+   (a reading the canvas back cost 2-3 ms a sign; drawn, ~0.1). Its texture is made for the draw and freed after it */
+let occS=null,occM=null,occC=null;
+function coverLogo(k,ox,oy,lg){if(!occM){occM=new THREE.ShaderMaterial({uniforms:{t:{value:null},rc:{value:new THREE.Vector4()}},depthTest:false,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:'uniform vec4 rc;varying vec2 vU;void main(){vU=uv;gl_Position=vec4(mix(rc.xy,rc.zw,uv)*2.0-1.0,0.0,1.0);}',fragmentShader:'uniform sampler2D t;varying vec2 vU;void main(){gl_FragColor=vec4(0.0,0.0,0.0,1.0-texture2D(t,vU).a);}',
+    blending:THREE.CustomBlending,blendSrc:THREE.ZeroFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.ZeroFactor});
+    occS=new THREE.Scene();const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),occM);m.frustumCulled=false;occS.add(m);occC=new THREE.Camera();}
+  if(!lg._tx){const t=new THREE.CanvasTexture(lg);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.NearestFilter;lg._tx=t;}
+  const x=(k%COLS)*SW+ox,y=Math.floor(k/COLS)*SH+oy;occM.uniforms.t.value=lg._tx;occM.uniforms.rc.value.set(x/AW,y/AH,(x+lg.width)/AW,(y+lg.height)/AH);
+  const prev=renderer.getRenderTarget(),ac=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(RT);renderer.render(occS,occC);renderer.setRenderTarget(prev);renderer.autoClear=ac;lg._tx.dispose();lg._tx=null;}/* (its texture let go at once: no GPU memory kept for it) */
 /* draw one sign into slot k: [icon][words] (or [words][icon]), measured so the face is sized to its contents and never stretched.
    Records r.cw (the used width in px), r.ix (the icon square's x, -1 if none), r.tx0/r.tx1 (the words' span) */
 function paintSlot(k,r){const sp=r.sp,g=slotG,open=r.open,col=sp.c||'#ff4030',c2=sp.c2||col;const f=FT[sp.f]||FT.sans,kind=f[2],mode=sp.st||'fill';
@@ -127,7 +137,11 @@ function glowAndUpload(k,r,draw,blade){const g=slotG;if(!qC){qC=document.createE
   {PASS=0;qG.setTransform(1,0,0,1,0,0);qG.globalAlpha=1;qG.globalCompositeOperation='source-over';qG.fillStyle='#000';qG.fillRect(0,0,SW/4,SH/4);qG.setTransform(0.25,0,0,0.25,0,0);draw(qG);
     eG.drawImage(qC,0,0,SW/8,SH/8);g.imageSmoothingEnabled=true;g.globalCompositeOperation='lighter';const vh=r.vin&&VIN;g.globalAlpha=vh?0.62:0.4;g.drawImage(eC,0,0,SW,SH);g.globalAlpha=vh?0.5:0.36;g.drawImage(qC,0,0,SW,SH);/* (a faint halo: the letters read crisp on their plate; the area's vintage tubes a softer, wider one) */
     g.globalCompositeOperation='source-over';g.globalAlpha=1;PASS=1;draw(g);}
-  PASS=1;if(k<0)return;/* (a preview: drawn, not stored) */const tu=performance.now();slotT.needsUpdate=true;_pos.set((k%COLS)*SW,Math.floor(k/COLS)*SH);renderer.copyTextureToTexture(_pos,slotT,RT.texture);ST.upMs+=performance.now()-tu;if(blade){OWNER[k]=BO+r.id;r.bpainted=k;return;}OWNER[k]=r.id;r.painted=k;r.pOpen=r.open;}
+  PASS=1;if(k<0)return;/* (a preview: drawn, not stored) */const tu=performance.now();slotT.needsUpdate=true;_pos.set((k%COLS)*SW,Math.floor(k/COLS)*SH);renderer.copyTextureToTexture(_pos,slotT,RT.texture);
+  /* a logo is a lightbox, not a tube (2026-12-01): its artwork in its own colours covers the plate behind it. The atlas's alpha carries that cover
+     (1 - coverage: every canvas copy is opaque, so the neon stays added light); matFace blends ONE, 1-a */
+  if(r._oc){const tc=performance.now();coverLogo(k,r._oc[0],r._oc[1],r._oc[2]);ST.covers++;ST.covMs+=performance.now()-tc;}
+  ST.upMs+=performance.now()-tu;if(blade){OWNER[k]=BO+r.id;r.bpainted=k;return;}OWNER[k]=r.id;r.painted=k;r.pOpen=r.open;}
 function rrectPath(x,y,w,h,r){return `M${x+r} ${y} H${x+w-r} A${r} ${r} 0 0 1 ${x+w} ${y+r} V${y+h-r} A${r} ${r} 0 0 1 ${x+w-r} ${y+h} H${x+r} A${r} ${r} 0 0 1 ${x} ${y+h-r} V${y+r} A${r} ${r} 0 0 1 ${x+r} ${y} Z`;}
 // ---------------------------------------------------------------- the signs of their own (Old Port, the piers, the Cité Multimédia: data/signs_unique.py)
 /* each one's own Google Font (sp.gf = [family, weight, italic, case, letter-spacing em, kind]): asked for when the sign is first wanted, subset
@@ -156,7 +170,8 @@ function logoSize(sp,L){const [bw,bh]=logoBox(sp);const iw=L.img.naturalWidth||2
 const hexRGB=h=>{_col.set(h);return [Math.round(_col.r*255),Math.round(_col.g*255),Math.round(_col.b*255)];};
 /* light the logo for the night: plate, dark words on a light plate (the words lit, the plate faint); neg, light words on a dark plate (the words lit, the plate a faint glow); cut, a lit cut-out in its own colours (dark ink lit in the tint, the rest brightened); mono, the shape in its
    colour (white details stay white-hot when lw); tube, its outline traced as tube, the inside faint */
-function lightLogo(c,sp){const g=c.getContext('2d',{willReadFrequently:true}),W=c.width,Hh=c.height,d=g.getImageData(0,0,W,Hh),p=d.data;const [tr,tg,tb]=hexRGB(sp.lc||sp.c||'#ffffff');const lk=sp.lk||'cut';
+function lightLogo(c,sp){const g=c.getContext('2d',{willReadFrequently:true}),W=c.width,Hh=c.height,d=g.getImageData(0,0,W,Hh),p=d.data;const [tr,tg,tb]=hexRGB(sp.lc||sp.c||'#ffffff');let lk=sp.lk||'cut';
+  if(lk==='tube'){let n=0,c2=0;for(let o=0;o<p.length;o+=4){if(p[o+3]<110)continue;n++;const mx=Math.max(p[o],p[o+1],p[o+2]);if(mx>60&&(mx-Math.min(p[o],p[o+1],p[o+2]))/mx>0.35)c2++;}if(n&&c2/n>0.25)lk='cut';}/* (a line logo in colour, Couche-Tard's: its artwork, not one tube) */
   if(lk==='tube'){const N=W*Hh,A=new Uint8Array(N),T=new Uint8Array(N),E=new Uint8Array(N),rr=Math.max(2,Math.round(Math.min(W,Hh)/30));for(let i=0;i<N;i++)A[i]=p[i*4+3]>110?1:0;
     /* erosion by a (2rr+1) square, separable, by running counts of empty pixels (outside counts as empty) */
     const Z=new Int32Array(Math.max(W,Hh)+1);
@@ -168,15 +183,14 @@ function lightLogo(c,sp){const g=c.getContext('2d',{willReadFrequently:true}),W=
     else if(lk==='plate'){if(L>170&&sat<0.35){p[o]=tr;p[o+1]=tg;p[o+2]=tb;p[o+3]=Math.round(p[o+3]*0.1);}else if(L<90&&sat<0.4){p[o]=Math.min(255,tr+40);p[o+1]=Math.min(255,tg+40);p[o+2]=Math.min(255,tb+40);}else if(mx<238){const k=238/Math.max(1,mx);p[o]=Math.min(255,r*k);p[o+1]=Math.min(255,gg*k);p[o+2]=Math.min(255,b*k);}}
     else if(lk==='mono'){if(sp.lw&&L>200&&sat<0.16){p[o]=p[o+1]=p[o+2]=255;}else{p[o]=tr;p[o+1]=tg;p[o+2]=tb;}}
     else if(L<72&&sat<0.4){p[o]=tr;p[o+1]=tg;p[o+2]=tb;}
-    else{const k=mx<238?238/Math.max(1,mx):1;let R=r*k,G2=gg*k,B=b*k;const L2=0.2126*R+0.7152*G2+0.0722*B;if(L2<140){const w=(140-L2)/190;R+=(255-R)*w;G2+=(255-G2)*w;B+=(255-B)*w;}/* (a deep blue or red lifted toward white, as lit glass is) */
-      p[o]=Math.min(255,R);p[o+1]=Math.min(255,G2);p[o+2]=Math.min(255,B);}}
-  g.putImageData(d,0,0);}
+    else{const k=mx<238?238/Math.max(1,mx):1;p[o]=Math.min(255,r*k);p[o+1]=Math.min(255,gg*k);p[o+2]=Math.min(255,b*k);}}/* (its own colours, only brought up to a lit panel's brightness: 2026-12-01, a deep red lifted toward white read salmon, and McDonald's red and yellow ran into one orange) */
+  g.putImageData(d,0,0);c._a=lk!=='tube';}/* (its coverage: the lightbox hides the plate behind it, glowAndUpload) */
 /* the logo's box on the face: a wordmark across it (full), a symbol in the icon square (mark) */
 function logoBox(sp){const fr=sp.bk==='frame'?8:0;if(sp.lm==='full')return [SW-20-fr*2,Math.round(SH*(sp.t2?0.6:0.82))];const s=Math.round(SH*(sp.pj==='disc'?0.6:0.86));return [sp.pj==='disc'?s:Math.round(SH*1.6),s];}/* (a symbol a little wider than tall gets a wider square) */
 function logoCanvas(sp,make){const L=LOGOS.get(sp.lo);if(!L||L.st!==2)return null;const [w,h]=logoSize(sp,L),key=w+'x'+h+(sp.lk||'')+(sp.lc||sp.c);
-  if(L.cv&&L.key===key)return L.cv;if(!make)return null;
+  if(L.cv&&L.key===key)return L.cv;if(!make)return null;if(L.cv&&L.cv._tx)L.cv._tx.dispose();
   const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(L.bmp||L.img,0,0,w,h);lightLogo(c,sp);L.cv=c;L.key=key;
-  logoLRU=logoLRU.filter(x=>x!==L);logoLRU.push(L);if(logoLRU.length>48){const o=logoLRU.shift();o.cv=null;o.key='';}return c;}
+  logoLRU=logoLRU.filter(x=>x!==L);logoLRU.push(L);if(logoLRU.length>48){const o=logoLRU.shift();if(o.cv&&o.cv._tx)o.cv._tx.dispose();o.cv=null;o.key='';}return c;}
 /* the words, fitted: the size from the letters' own height (every face is drawn as tall as the band allows), squeezed to 62% at most, then smaller */
 function fitWords(g,sp,lines,bandH,room){const ls=sp.gf[4]||0;g.font=gfCss(sp,100);if(LS_OK)g.letterSpacing=(ls*100)+'px';let a=0,dsc=0,tw=0;
   for(const l of lines){const m=g.measureText(l);a=Math.max(a,m.actualBoundingBoxAscent||70);dsc=Math.max(dsc,m.actualBoundingBoxDescent||0);tw=Math.max(tw,m.width);}
@@ -185,7 +199,7 @@ function fitWords(g,sp,lines,bandH,room){const ls=sp.gf[4]||0;g.font=gfCss(sp,10
 function wordsAt(gg,sp,txt,cx,cy,F,col,kind){gg.font=gfCss(sp,F.s);if(LS_OK)gg.letterSpacing=((sp.gf[4]||0)*F.s)+'px';gg.save();gg.translate(cx,cy+(F.a-F.d)/2);gg.scale(F.kx,1);tubeText(gg,txt,0,0,F.s,col,kind,sp.st||'fill');gg.restore();if(LS_OK)gg.letterSpacing='0px';}
 function paintOwn(k,r){const sp=r.sp,g=slotG,col=sp.c||'#ff4030',c2=sp.c2||col,kind=sp.gf[5]==='s'?'os':'o';
   g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,SW,SH);
-  const fr=sp.bk==='frame'?8:0,pad=10,full=!!(sp.lo&&sp.lm==='full'),logo=sp.lo?logoCanvas(sp,true):null;
+  const fr=sp.bk==='frame'?8:0,pad=10,full=!!(sp.lo&&sp.lm==='full'),logo=sp.lo?logoCanvas(sp,true):null;r._oc=null;
   const lines=gfUp(sp,sp.t||r.name).split('\n').slice(0,2),two=lines.length>1,sub=sp.t2?gfUp(sp,sp.t2):'';
   let cw,x0,draw;
   if(full&&logo){/* the logo is the sign; the small line (if any) under it in the sign's own lettering */
@@ -193,7 +207,7 @@ function paintOwn(k,r){const sp=r.sp,g=slotG,col=sp.c||'#ff4030',c2=sp.c2||col,k
     const lx=Math.round((SW-logo.width)/2),ly=Math.round(sub?SH*0.08:(SH-logo.height)/2);r.cw=cw;r.x0=x0;r.ix=-1;r.tx0=Math.max(x0,lx-3);r.tx1=Math.min(x0+cw,lx+logo.width+3);
     const frame=fr?new Path2D(rrectPath(x0+4,6,cw-8,SH-12,14)):null;
     draw=gg=>{gg.lineJoin='round';gg.lineCap='round';gg.textAlign='center';gg.textBaseline='alphabetic';if(frame)tubePath(gg,frame,c2,3.2);
-      gg.drawImage(logo,lx,ly);if(PASS===1&&sp.lk!=='cut'){gg.globalCompositeOperation='lighter';gg.globalAlpha=0.3;gg.drawImage(logo,lx,ly);gg.globalAlpha=1;gg.globalCompositeOperation='source-over';}
+      gg.drawImage(logo,lx,ly);if(PASS===1){if(logo._a)r._oc=[lx,ly,logo];else{gg.globalCompositeOperation='lighter';gg.globalAlpha=0.3;gg.drawImage(logo,lx,ly);gg.globalAlpha=1;gg.globalCompositeOperation='source-over';}}
       if(F2)wordsAt(gg,sp,sub,SW/2,SH*0.84,F2,c2,kind);};}
   else{/* the mark (the logo's symbol, or the mark designed for it) in the icon square, the words beside it */
     const mk=!logo&&sp.mk?markPath(sp.mk):null,hasI=!!(logo||mk),IW=hasI?(logo?Math.max(SH,logo.width+12):SH):0,gap=hasI?6:0,room=SW-IW-gap-pad*2-fr*2;const F=fitWords(g,sp,lines,two?SH*0.3:sub?SH*0.42:SH*0.5,room);const F2=sub?fitWords(g,sp,[sub],SH*0.13,room):null;
@@ -205,7 +219,7 @@ function paintOwn(k,r){const sp=r.sp,g=slotG,col=sp.c||'#ff4030',c2=sp.c2||col,k
     if(mk&&sp.mk.m){const sc=IW*0.86/100,bz=mk.box[2]*sc;FM=fitWords(g,sp,[gfUp(sp,sp.mk.m)],bz*0.62,bz*0.92);}
     draw=gg=>{gg.lineJoin='round';gg.lineCap='round';gg.textAlign='center';gg.textBaseline='alphabetic';if(frame)tubePath(gg,frame,c2,3.2);
       if(hasI&&sp.pj==='disc'){const p=new Path2D();p.arc(cx,cy,IW*0.46,0,PI*2);tubePath(gg,p,mc,3.2);}
-      if(logo){const lx=Math.round(cx-logo.width/2),ly=Math.round(cy-logo.height/2);gg.drawImage(logo,lx,ly);if(PASS===1&&sp.lk!=='cut'){gg.globalCompositeOperation='lighter';gg.globalAlpha=0.3;gg.drawImage(logo,lx,ly);gg.globalAlpha=1;gg.globalCompositeOperation='source-over';}}
+      if(logo){const lx=Math.round(cx-logo.width/2),ly=Math.round(cy-logo.height/2);gg.drawImage(logo,lx,ly);if(PASS===1){if(logo._a)r._oc=[lx,ly,logo];else{gg.globalCompositeOperation='lighter';gg.globalAlpha=0.3;gg.drawImage(logo,lx,ly);gg.globalAlpha=1;gg.globalCompositeOperation='source-over';}}}
       else if(mk){const sc=IW*(sp.pj==='disc'?0.62:0.86)/100,ox=cx-50*sc,oy=cy-50*sc;gg.save();gg.translate(ox,oy);gg.scale(sc,sc);tubePath(gg,mk.frame,mc,3.8/sc);if(mk.orn)tubePath(gg,mk.orn,mc,2.8/sc);
         const [bx,by,bz]=mk.box;if(sp.mk.g){const ic=iconPath(sp.mk.g);if(ic){const k2=bz/100;gg.translate(bx-bz/2,by-bz/2);gg.scale(k2,k2);tubePath(gg,ic,sp.mc||col,3.6/(sc*k2));}}gg.restore();
         if(FM){const [bx,by]=mk.box;wordsAt(gg,sp,gfUp(sp,sp.mk.m),ox+bx*sc,oy+by*sc,FM,sp.mc||col,kind);}}
@@ -238,7 +252,8 @@ const ANIM={uT:uTime};
 function animate(m,chase){m.onBeforeCompile=sh=>{sh.uniforms.uT=ANIM.uT;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 fx;varying vec2 vFx;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFx=fx;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uT;varying vec2 vFx;').replace('#include <map_fragment>',`#include <map_fragment>
-  ${chase?'diffuseColor.rgb=pow(max(diffuseColor.rgb,vec3(0.0)),vec3(2.2));':''}
+  ${chase?`float oc=1.0-diffuseColor.a;vec3 raw=diffuseColor.rgb;diffuseColor.rgb=pow(max(raw,vec3(0.0)),vec3(2.2));
+  if(oc>0.002)diffuseColor.rgb=mix(diffuseColor.rgb,raw*clamp(vColor.r*0.8,0.5,1.25)/max(vColor.r,0.05),oc);diffuseColor.a=oc;/* (a logo's lightbox: its colours as drawn, lit about 1.1, not the neon's 1.4 that blew red and yellow into one; a shut shop's at half) */`:''}
   {float md=vFx.x,t=uT+vFx.y*17.0,k=1.0;
    if(md>0.5&&md<1.5){float h=fract(sin(floor(t*9.0)*12.9898+vFx.y*78.233)*43758.5453);float h2=fract(sin(floor(t*0.7)*4.1+vFx.y*9.7)*1375.5);k=h2<0.35?(h<0.18?0.12:(h<0.3?0.55:1.0)):1.0;}
    else if(md>1.5&&md<2.5){k=fract(t*0.5)<0.8?1.0:0.06;}
@@ -297,7 +312,7 @@ function emit(r,S,Fc,G){const sp=r.sp,k=r.slot,F=r,y0=r.y0,lit=r.open,vin=r.vin&
       S.em0=E_R;disc(S,F,bu,dy,dv,rad+0.035,0.06,rgb(sp.rc||'#c8ccd4'));S.em0=E_P;disc(S,F,bu,dy,dv,rad,0.07,rgb(sp.pc||sp.bc||'#16171c'));S.em0=0;const [a0,a1,at,ab]=subUV(k,r.ix,r.ix+SH);
       for(const s of [-1,1]){const a=bu+s*0.0365,P=(vv,yy)=>[x+tx*a+nx*vv,yy,z+tz*a+nz*vv];const v0=dv-rad,v1=dv+rad;
         Fc.quad(P(s>0?v1:v0,dy-rad),P(s>0?v0:v1,dy-rad),P(s>0?v0:v1,dy+rad),P(s>0?v1:v0,dy+rad),[tx*s,0,tz*s],fc,[a0,ab,a1,ab,a1,at,a0,at]);}
-      if(lit){const bc2=rgb(sp.c2||sp.c,0.3);for(const s of [-1,1]){const Q=(vv,yy)=>[x+tx*(bu+s*0.05)+nx*vv,yy,z+tz*(bu+s*0.05)+nz*vv];G.quad(Q(dv-rad*1.9,dy-rad*1.9),Q(dv+rad*1.9,dy-rad*1.9),Q(dv+rad*1.9,dy+rad*1.9),Q(dv-rad*1.9,dy+rad*1.9),[tx*s,0,tz*s],bc2,POOLUV);}}}
+      if(lit){const bc2=rgb(sp.c2||sp.c,0.3);for(const s of [-1,1]){const Q=(vv,yy)=>[x+tx*(bu+s*0.001)+nx*vv,yy,z+tz*(bu+s*0.001)+nz*vv];/* (in the disc's middle: a halo round it, not a wash over its face) */G.quad(Q(dv-rad*1.9,dy-rad*1.9),Q(dv+rad*1.9,dy-rad*1.9),Q(dv+rad*1.9,dy+rad*1.9),Q(dv-rad*1.9,dy+rad*1.9),[tx*s,0,tz*s],bc2,POOLUV);}}}
     else if(vin&&r.bslot>=0){/* the vintage blade: a tall board, its letters stacked down it, bulbs chasing round its edge, a star on top for some */
       const bh=r.bh,D=bladeDims(r),bw=D.bw,by=y0+r.by,bv=0.25+bw/2+0.15,txt=stackText(r),N=txt.length;
       for(const s of [-1,1])box(S,F,bu,by+s*(bh/2-0.12),0.1+(bv+bw/2)/2-0.05,0.035,0.035,bv+bw/2,[0.05,0.05,0.055]);
@@ -309,7 +324,7 @@ function emit(r,S,Fc,G){const sp=r.sp,k=r.slot,F=r,y0=r.y0,lit=r.open,vin=r.vin&
       for(const s of [-1,1]){const Fb={x:x+tx*(bu+s*0.04),z:z+tz*(bu+s*0.04),tx:nx,tz:nz,nx:tx*s,nz:tz*s},hw2=bw/2+0.06,hh2=bh/2+0.06;
         bulbs(Fc,Fb,[[bv-hw2,by-hh2],[bv+hw2,by-hh2],[bv+hw2,by+hh2],[bv-hw2,by+hh2],[bv-hw2,by-hh2]],0,0.15,lit);
         if(hash(r.name+'|st')<0.55)tube(Fc,Fb,starPts(bv,by+hh2+0.26,0.17),0,0.075,rgb(sp.c,lit?1.5:0.5),false);}
-      if(lit){const bc2=rgb(sp.c,0.36);const Q=(a,yy,vv)=>[x+tx*(bu+a)+nx*vv,yy,z+tz*(bu+a)+nz*vv];for(const s of [-1,1])G.quad(Q(s*0.05,by-bh*0.95,bv-1.2),Q(s*0.05,by-bh*0.95,bv+1.2),Q(s*0.05,by+bh*0.95,bv+1.2),Q(s*0.05,by+bh*0.95,bv-1.2),[tx*s,0,tz*s],bc2,POOLUV);}}
+      if(lit){const bc2=rgb(sp.c,0.36);const Q=(a,yy,vv)=>[x+tx*(bu+a)+nx*vv,yy,z+tz*(bu+a)+nz*vv];for(const s of [-1,1])G.quad(Q(s*0.001,by-bh*0.95,bv-1.2),Q(s*0.001,by-bh*0.95,bv+1.2),Q(s*0.001,by+bh*0.95,bv+1.2),Q(s*0.001,by+bh*0.95,bv-1.2),[tx*s,0,tz*s],bc2,POOLUV);}}
     else{const bh=r.bh,bw=bh/5.2,by=y0+r.by,bv=0.25+bw/2+0.15;
       for(const s of [-1,1])box(S,F,bu,by+s*(bh/2-0.12),0.1+(bv+bw/2)/2-0.05,0.035,0.035,bv+bw/2,[0.05,0.05,0.055]);
       S.em0=E_R;box(S,F,bu,by,bv,0.06,bh+0.18,bw+0.18,rgb(sp.rc||'#c8ccd4'));S.em0=E_P;box(S,F,bu,by,bv,0.07,bh+0.1,bw+0.1,rgb(sp.pc||'#101116'));S.em0=0;
@@ -317,7 +332,7 @@ function emit(r,S,Fc,G){const sp=r.sp,k=r.slot,F=r,y0=r.y0,lit=r.open,vin=r.vin&
       const [a0,a1,at,ab]=subUV(k,r.tx0,r.tx1);const tasp=(r.tx1-r.tx0)/SH;let L=bw*tasp,Wd=bw;if(L>bh){L=bh;Wd=bh/tasp;}
       for(const s of [-1,1]){const a=bu+s*0.0365,P=(vv,yy)=>[x+tx*a+nx*vv,yy,z+tz*a+nz*vv];const v0=bv-Wd/2,v1=bv+Wd/2;
         const vo=s>0?at:ab,vi=s>0?ab:at;Fc.quad(P(v0,by-L/2),P(v1,by-L/2),P(v1,by+L/2),P(v0,by+L/2),[tx*s,0,tz*s],fc,[a0,vi,a0,vo,a1,vo,a1,vi]);}
-      if(lit){const bc2=rgb(sp.c,0.3);const Q=(a,yy,vv)=>[x+tx*(bu+a)+nx*vv,yy,z+tz*(bu+a)+nz*vv];for(const s of [-1,1])G.quad(Q(s*0.05,by-bh*0.9,bv-0.9),Q(s*0.05,by-bh*0.9,bv+0.9),Q(s*0.05,by+bh*0.9,bv+0.9),Q(s*0.05,by+bh*0.9,bv-0.9),[tx*s,0,tz*s],bc2,POOLUV);}}}
+      if(lit){const bc2=rgb(sp.c,0.3);const Q=(a,yy,vv)=>[x+tx*(bu+a)+nx*vv,yy,z+tz*(bu+a)+nz*vv];for(const s of [-1,1])G.quad(Q(s*0.001,by-bh*0.9,bv-0.9),Q(s*0.001,by-bh*0.9,bv+0.9),Q(s*0.001,by+bh*0.9,bv+0.9),Q(s*0.001,by+bh*0.9,bv-0.9),[tx*s,0,tz*s],bc2,POOLUV);}}}
   // the glow: a pool of the sign's colour on the pavement (open only; the wash round the plate is plate()'s), then the neon round the way in
   {const {x,z,tx,tz,nx,nz}=F;const v=Math.max(0.02,off-0.01);const P=(a,yy,vv=v)=>[x+tx*a+nx*vv,yy,z+tz*a+nz*vv];
     if(lit){const gw=w*0.55+(vin?2.2:1.5),gd=vin?3.8:3.2,g0=0.3,Pg=(a,vv)=>{const p=P(a,0,vv);p[1]=OFS(p[0],p[2])+0.04;return p;};G.quad(Pg(-gw,g0),Pg(-gw,g0+gd*2),Pg(gw,g0+gd*2),Pg(gw,g0),[0,1,0],rgb(sp.c,vin?0.62:0.5),POOLUV);}/* (each corner on the pavement under it: streets slope) */}
@@ -485,11 +500,11 @@ function join(parts,fx,em){let nv=0,ni=0;for(const q of parts){nv+=q.p.length/3;
   const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=new Float32Array(nv*3),U=new Float32Array(nv*2),Fx=fx?new Float32Array(nv*2):null,E=em?new Float32Array(nv):null,I=new Uint32Array(ni);let ov=0,oi=0;
   for(const q of parts){const v=q.p.length/3;P.set(q.p,ov*3);N.set(q.n,ov*3);C.set(q.c,ov*3);U.set(q.uv,ov*2);if(Fx)Fx.set(q.f,ov*2);if(E)E.set(q.e,ov);for(let j=0;j<q.i.length;j++)I[oi+j]=q.i[j]+ov;ov+=v;oi+=q.i.length;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));if(Fx)g.setAttribute('fx',new THREE.BufferAttribute(Fx,2));if(E)g.setAttribute('em',new THREE.BufferAttribute(E,1));g.setIndex(new THREE.BufferAttribute(I,1));g.computeBoundingSphere();return g;}
-const ST={paints:0,paintMs:0,paintMax:0,upMs:0,rebuilds:0,rebuildMs:0,rebuildMax:0,emits:0,emitMs:0,emitMax:0};
+const ST={covers:0,covMs:0,paints:0,paintMs:0,paintMax:0,upMs:0,rebuilds:0,rebuildMs:0,rebuildMax:0,emits:0,emitMs:0,emitMax:0};
 function rebuild(){const t0=performance.now();const A=[],B2=[],C2=[];for(const r of LIVE.values()){const g=signGeo(r);A.push(g[0]);B2.push(g[1]);C2.push(g[2]);}
   for(const m of [meshS,meshF,meshG])if(m){scene.remove(m);m.geometry.dispose();}
   meshS=new THREE.Mesh(join(A,false,true),matSolid);meshF=new THREE.Mesh(join(B2,true),matFace);meshG=new THREE.Mesh(join(C2,true),matGlow);meshF.renderOrder=3;meshG.renderOrder=3;
-  for(const m of [meshS,meshF,meshG]){m.matrixAutoUpdate=false;m.frustumCulled=false;scene.add(m);}
+  for(const m of [meshS,meshF,meshG]){m.matrixAutoUpdate=false;m.frustumCulled=false;scene.add(m);}SIGNMASK.m=[meshS,meshF];/* (their plates and faces keep their colours in every look: core.js sgKeep) */
   const dt=performance.now()-t0;ST.rebuilds++;ST.rebuildMs+=dt;ST.rebuildMax=Math.max(ST.rebuildMax,dt);}
 /* a free slot: the one freed longest ago (its old sign is the least likely to come back) */
 function takeSlot(r){if(r.painted>=0&&OWNER[r.painted]===r.id){const j=FREE.indexOf(r.painted);if(j>=0){FREE.splice(j,1);return [r.painted,false];}}
@@ -499,7 +514,7 @@ function takeBlade(r){if(r.bpainted>=0&&OWNER[r.bpainted]===BO+r.id){const j=FRE
 const _want=[];
 export function updateBizSigns(dt){if(!BIZSIGNS.length)return;
   if(!SPECS){if(!specAsked){specAsked=true;fetch('data/signs.json').then(r=>r.json()).then(j=>{SPECS=j.signs||j;},()=>{SPECS={};});}return;}
-  if(!GRID){grid();if(HR)setBizHour(HR[0],HR[1]);initAtlas();matFace=new THREE.MeshBasicMaterial({map:RT.texture,vertexColors:true,toneMapped:false,side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});animate(matFace,true);}
+  if(!GRID){grid();if(HR)setBizHour(HR[0],HR[1]);initAtlas();matFace=new THREE.MeshBasicMaterial({map:RT.texture,vertexColors:true,toneMapped:false,side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});/* (the neon added (a 0), a logo's lightbox laid over (a its cover)) */animate(matFace,true);}
   if(!fontsPre){fontReady('sans');if(cssState===2){fontsPre=true;for(const id in FT)fontReady(id);}}/* (every lettering asked for at once, as soon as the stylesheet is in) */
   /* one job a frame at most: a rebuild (the joined meshes), or up to PER slots drawn within 1.6 ms */
   cool-=dt;const cx=camera.position.x,cz=camera.position.z;if(!dirty&&!more&&cool>0&&Math.hypot(cx-lastX,cz-lastZ)<6)return;

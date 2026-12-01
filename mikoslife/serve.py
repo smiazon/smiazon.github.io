@@ -12,9 +12,9 @@ LAN = '--lan' in sys.argv
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
 def media_listing():
-    """data/media.json as served here: every file under audio/ and assets/ on disk (the committed file lists only what is in git)"""
+    """data/media.json as served here: every file under audio/, assets/ and data/book/ on disk (the committed file lists only what is in git)"""
     files = []
-    for d in ('audio', 'assets'):
+    for d in ('audio', 'assets', 'data/book'):
         for base, dirs, names in os.walk(os.path.join(ROOT, d)):
             dirs[:] = [x for x in dirs if not x.startswith('.')]
             files += [os.path.relpath(os.path.join(base, n), ROOT).replace(os.sep, '/') for n in names if not n.startswith('.')]

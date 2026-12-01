@@ -18,6 +18,7 @@ import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } fr
 import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
 import { PLAY, PLAY_HINT, startPlay, playKey, updatePlay } from './homeplay.js';/* the keyboard and the drum kit, played */
 import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint } from './homevibe.js';/* the balcony table: sit, smoke, look out */
+import { choose, nextPick, PICK, actCands, showPick, updateActs, actBusy, ACT } from './flatact.js';/* choosing what X does; the small things to do (taps, toilets, laundry, bath bomb, paintings, lava lamp, book) */
 
 const CH = [
   { src: 'assets/tv/ch1.mp4', name: 'SPONGEBOB · THE SECRET BOX' },
@@ -194,23 +195,27 @@ function local() { if (!APT.toLocal) return null; const [u, v] = APT.toLocal(dog
 const inLiving = L => L && L.u > 3.6 && L.u < 7.1 && L.v > 4.3 && L.v < 10;
 const onChaise = L => { const c = APT.chaise; return L && L.u > c[0] && L.u < c[1] && L.v > c[2] && L.v < c[3] && L.y > 0.3; };
 const onCouch = L => { const c = APT.couch; return L && L.u > c[0] && L.u < c[1] && L.v > c[2] && L.v < c[3] && L.y > 0.3; };
-function hot(L) {
-  if (!L) return null; const d = (u, v) => Math.hypot(L.u - u, L.v - v); let best = null, bd = 9;
-  const tryH = (k, dd, r, label) => { if (dd < r && dd < bd) { bd = dd; best = { k, label }; } };
-  tryH('water', d(...APT.water), 0.62, 'X drink water'); tryH('food', d(...APT.food), 0.62, 'X eat');
-  tryH('records', d(APT.records[0], APT.records[1] - 0.45), 0.85, 'X pick a record');
-  { const sp = wallMapSpot(); if (sp) tryH('map', d(sp[0], sp[1]), 1.05, 'X look at the map'); }
-  const tvd = Math.hypot(L.u - (APT.tv.u + 0.75), (L.v - APT.tv.v) * 0.6); tryH('tv', onCouch(L) ? 0.5 : tvd, 1.25, H.on ? 'X turn off the TV' : 'X turn on the TV');
-  if (FURN.built) { if (inBedroom(L)) tryH('tv', onBed(L) ? 0.4 : d(...FURN.tv2), 1.1, H.on ? 'X turn off the TV' : 'X turn on the TV');/* the bedroom set: from the bed, or up close */
-    if (!inDogBed(L) && L.y < 0.3) tryH('dogbed', d(FURN.dog[0], FURN.dog[1]) * 0.5, 0.375, 'X curl up in your bed');/* (same 0.75 m reach, but it wins over the wall map right beside it) */
-    if (onBed(L) && !H.bedNap) tryH('bed', 0.35, 0.6, 'X get into bed');/* from on top of it: in, curled up; once in, X is the TV again */
-    if (FURN.tank) tryH('tank', d(FURN.tank[0], FURN.tank[1] + 0.3), 0.95, 'X look at the fish');
-    if (FURN.piano) { const s = FURN.piano.seat; tryH('piano', L.y > 0.4 ? d(s[0], s[1]) * 0.5 : Math.hypot(L.u - (s[0] - 0.4), (L.v - s[1]) * 0.7), 0.7, 'X play piano'); }/* from in front of the bench, or on it */
-    if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums'); }
-    if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe'); } }/* (out on the balcony only: never through the bedroom window) */
-  return best; }
+// what X would do here: every thing in reach is a candidate (its point in the room, its reach, its size), and flatact.js's choose() picks
+// one by nearness, facing, the view and height (Tab steps through them); flatact.js adds its own things (the taps, the toilets, the
+// laundry, the bath bomb, the paintings, the lava lamp, the book) and anything other modules registered
+function hot(L, dt = 0) {
+  if (!L) return choose([], dt); const d = (u, v) => Math.hypot(L.u - u, L.v - v), C = [];
+  const tryH = (k, dd, r, label, p, size = 0.4, hi) => { if (dd < r) C.push({ k, d: dd, r, label, p, size, hi }); };
+  tryH('water', d(...APT.water), 0.62, 'X drink water', [APT.water[0], 0.1, APT.water[1]], 0.3); tryH('food', d(...APT.food), 0.62, 'X eat', [APT.food[0], 0.06, APT.food[1]], 0.28);
+  tryH('records', d(APT.records[0], APT.records[1] - 0.45), 0.85, 'X pick a record', [APT.records[0], 0.6, APT.records[1]], 0.6);
+  { const sp = wallMapSpot(); if (sp) tryH('map', d(sp[0], sp[1]), 1.05, 'X look at the map', [sp[0] + 0.5, 1.3, sp[1]], 1.0, false); }/* (big and right there: never needs looking up to) */
+  const tvd = Math.hypot(L.u - (APT.tv.u + 0.75), (L.v - APT.tv.v) * 0.6), TVL = H.on ? 'X turn off the TV' : 'X turn on the TV'; tryH('tv', onCouch(L) ? 0.5 : tvd, 1.25, TVL, [APT.tv.u, APT.tv.y, APT.tv.v], 0.8);
+  if (FURN.built) { if (inBedroom(L)) tryH('tv', onBed(L) ? 0.4 : d(...FURN.tv2), 1.1, TVL, [FURN.tv2[0], 1.0, FURN.tv2[1]], 0.8, false);/* the bedroom set: from the bed, or up close */
+    if (!inDogBed(L) && L.y < 0.3) tryH('dogbed', d(FURN.dog[0], FURN.dog[1]) * 0.5, 0.375, 'X curl up in your bed', [FURN.dog[0], 0.1, FURN.dog[1]], 0.6);/* (same 0.75 m reach, but it wins over the wall map right beside it) */
+    if (onBed(L) && !H.bedNap) tryH('bed', 0.35, 0.6, 'X get into bed', [0.75, 0.55, (FURN.bed[2] + FURN.bed[3]) / 2], 0.7);/* from on top of it: in, curled up; once in, X is the TV again */
+    if (FURN.tank) tryH('tank', d(FURN.tank[0], FURN.tank[1] + 0.3), 0.95, 'X look at the fish', [FURN.tank[0], FURN.tank[2], FURN.tank[1]], 0.35, false);
+    if (FURN.piano) { const s = FURN.piano.seat; tryH('piano', L.y > 0.4 ? d(s[0], s[1]) * 0.5 : Math.hypot(L.u - (s[0] - 0.4), (L.v - s[1]) * 0.7), 0.7, 'X play piano', [s[0] - 0.35, 0.75, s[1]], 0.6); }/* from in front of the bench, or on it */
+    if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums', [s[0], 0.6, s[1]], 0.7); }
+    if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe', [V.table[0], 0.5, V.table[1]], 0.5); } }/* (out on the balcony only: never through the bedroom window) */
+  actCands(L, C); return choose(C, dt); }
 function face(u, v) { const L = local(); if (!L) return; const p = APT.group.localToWorld(new THREE.Vector3(u, 0, v)); dog.yaw = Math.atan2(p.x - dog.pos.x, p.z - dog.pos.z); }
 function use(h) {
+  if (h.use) { h.use(); return; }/* (flatact.js's things and registered ones carry their own) */
   if (h.k === 'tv') { power(!H.on); return; }
   if (h.k === 'water') { face(...APT.water); dog.eatT = 2.6; dog.eatKind = 'water'; lap(); toast(' '); return; }
   if (h.k === 'food') { face(...APT.food); dog.eatT = 3.0; dog.eatKind = 'food'; crunch(); toast(' '); return; }
@@ -225,7 +230,7 @@ function use(h) {
 // ---------------------------------------------------------------- busy: Miko is in the middle of something (an instrument, the TV or the console, the balcony chair,
 // curled up in a bed, in the bath, at the fish, the records, eating): the tools that would break it (the telescope, the camera, the glasses
 // case, the radio, the map, the glasses, home) wait; only the moment's own keys and its way out work. One check, read by every tool's key.
-export function busy() { if (!S.indoor) return false; return !!(S.tvFocus || H.flow || H.tank || PLAY.on || VB.on || H.nap || H.bedNap || (rip && rip.in) || dog.eatT > 0 || wallMapOpen()); }
+export function busy() { if (!S.indoor) return false; return !!(S.tvFocus || H.flow || H.tank || PLAY.on || VB.on || H.nap || H.bedNap || (rip && rip.in) || dog.eatT > 0 || wallMapOpen() || actBusy()); }
 S.busy = busy; window.__mikoBusy = busy;
 // ---------------------------------------------------------------- keys (capture phase, before the game's own handlers)
 addEventListener('keydown', e => {
@@ -253,7 +258,8 @@ addEventListener('keydown', e => {
     if (MOVE) { setFocus(false); return; }/* she gets up: the same key walks her off */
     if (GO) eat(); return; }
   if (k === 'KeyC' && H.on && !e.repeat) { const L = local(), w = inLiving(L) ? 1 : FURN.built && inBedroom(L) ? 2 : 0; if (w) { setFocus(true, w); eat(); return; } }
-  if (k === 'KeyX' && !e.repeat && !document.body.classList.contains('ob-near')) { const h = hot(local()); if (h) { use(h); eat(); } }/* (by the opening's glasses, X is theirs) */
+  if (k === 'Tab' && !e.repeat && PICK.cur && PICK.list.length > 1 && prompt.classList.contains('on')) { nextPick(); eat(); return; }/* Tab: the next thing in reach */
+  if (k === 'KeyX' && !e.repeat && !document.body.classList.contains('ob-near')) { const h = PICK.cur && prompt.classList.contains('on') ? PICK.cur : hot(local()); if (h) { use(h); eat(); } }/* (by the opening's glasses, X is theirs) *//* (X does what the prompt says: the chosen one) */
 }, true);
 addEventListener('keyup', e => { if (PLAY.on) playKey(e, false); if (!H.ready) return; con.key(e.code, false); }, true);
 
@@ -280,10 +286,14 @@ export function updateHome(dt) {
     if (!hud2) { const sc = FURN.screen2; hud2 = new THREE.Mesh(sc.geometry, hudPlane.material); hud2.position.copy(sc.position); hud2.quaternion.copy(sc.quaternion); hud2.translateZ(0.002); hud2.visible = false; sc.parent.add(hud2); NOFILT.add(sc); NOFILT.add(hud2); } }
   // prompts
   updateWallMap(dt, indoor);
-  const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !wallMapOpen() ? (VB.on ? (VB.ph === 'rest' ? VB_PROMPT : null) : hot(L)) : null; prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }
-  const c = CH[H.ch], near = S.tvFocus || inLiving(L) || (FURN.built && inBedroom(L)), showHint = indoor && !H.tank && !PLAY.on && !VB.on && (H.flow || (H.on && near));
+  updateActs(dt, L, indoor);
+  const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !ACT.on && !wallMapOpen() ? (VB.on ? (VB.ph === 'rest' ? VB_PROMPT : null) : hot(L, dt)) : (hot(null, dt), null); prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }
+  { const alt = h && h !== VB_PROMPT && PICK.list.length > 1 ? 'Tab next' : ''; if ((prompt.dataset.alt || '') !== alt) { if (alt) prompt.dataset.alt = alt; else delete prompt.dataset.alt; } }/* (two or more in reach: Tab steps to the next) */
+  showPick(h && h !== VB_PROMPT ? h : null, !!h && window.__hudPrompt === prompt, dt);/* the paper corners round it, while its prompt holds the slot */
+  const c = CH[H.ch], near = S.tvFocus || inLiving(L) || (FURN.built && inBedroom(L)), showHint = indoor && !H.tank && !PLAY.on && !VB.on && !ACT.on && (H.flow || (H.on && near));
   if (PLAY.on) { hint.classList.add('on'); if (hint.textContent !== PLAY_HINT[PLAY.on]) hint.textContent = PLAY_HINT[PLAY.on]; }
   else if (VB.on && indoor) { const t = vibeHint(); hint.classList.add('on'); hint.classList.remove('rest'); if (hint.textContent !== t) hint.textContent = t; }/* on the balcony chair: the radio and the way out */
+  else if (ACT.on && indoor) { hint.classList.toggle('on', !!ACT.hint); hint.classList.remove('rest'); if (ACT.hint && hint.textContent !== ACT.hint) hint.textContent = ACT.hint; }/* (a close look: its way out) */
   else if (!H.tank) hint.classList.toggle('on', showHint);
   if (showHint) { const lv = c.con && H.staticT <= 0 ? (con.ext ? 2 : con.level) : -1;
     const t = H.flow ? '← → record · c leave' : !S.tvFocus ? (c.con ? 'c play' : 'c watch') : H.full ? (lv < 1 ? `← → channel · ${H.hd ? 'x' : 'f'} room` : `${H.hd ? 'x' : 'f'} room · c back`)

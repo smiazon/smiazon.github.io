@@ -6,7 +6,7 @@ serve.py answers data/media.json itself with what is on disk (local=True), so lo
 import json, os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DIRS = ('audio/', 'assets/')
+DIRS = ('audio/', 'assets/', 'data/book/')  # (data/book/: the flat's book text, git-ignored, so never listed here: never asked for on a web host)
 
 def tracked():
     out = subprocess.run(['git', '-C', ROOT, 'ls-files', '-z', '--', *DIRS], capture_output=True, check=True).stdout

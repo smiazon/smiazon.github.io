@@ -831,7 +831,8 @@ function updateCamera(dt,t){
   CAMH.h.push([t,room<dist-0.02?room:1e9]);while(CAMH.h.length&&CAMH.h[0][0]<t-1.6)CAMH.h.shift();let held=dist;for(const q of CAMH.h)held=Math.min(held,q[1]);/* (open sky counts as no limit, so zooming out yourself is never held back) */
   if(room<CAMH.d)CAMH.d=room;else CAMH.d=Math.min(room,damp(CAMH.d,held,held<CAMH.d?10:dist<CAMH.d+0.05?6:1.3,dt));
   const cd=Math.max(0.3,CAMH.d);camPos.set(camTgt.x+dir.x*cd,camTgt.y+dir.y*cd,camTgt.z+dir.z*cd);camPos.y=Math.max(camPos.y,heightAt(camPos.x,camPos.z)+0.12);
-  camera.position.copy(camPos);if(CAMH.lift>0.01){const f=Math.min(1,CAMH.lift/0.8)*1.6,hl=Math.hypot(dir.x,dir.z)||1;camera.lookAt(_dl.set(camTgt.x-dir.x/hl*f,camTgt.y+0.2*f,camTgt.z-dir.z/hl*f));}else camera.lookAt(camTgt);/* (risen over her: it looks a little ahead of her, the way she faces out from the wall) */
+  camera.position.copy(camPos);if(CAMH.lift>0.01){const f=Math.min(1,CAMH.lift/0.8)*1.6,hl=Math.hypot(dir.x,dir.z)||1;camera.lookAt(_dl.set(camTgt.x-dir.x/hl*f,camTgt.y+0.2*f,camTgt.z-dir.z/hl*f));}else camera.lookAt(camTgt);
+  S.camPitch=camPitch;if(IN&&S.aimW>0.01&&S.aim){_dl.copy(camTgt).lerp(S.aim,S.aimW*0.6);camera.lookAt(_dl);}/* (flatact.js: looking up at something high, the paintings over the bowls, the dryer: the gaze rises to it; the camera stays put) *//* (risen over her: it looks a little ahead of her, the way she faces out from the wall) */
   if(DOOR.rel){/* back through the door: a short glide from where it stood to where it follows */DOOR.relT+=dt;const u=Math.min(1,DOOR.relT/0.7),f=1-(1-u)*(1-u);camera.position.lerpVectors(DOOR.rel,camPos,f);camera.lookAt(camTgt);if(u>=1)DOOR.rel=null;}
   camera.fov=damp(camera.fov,62+VIBE.fov+clamp((A.dog.speed-5)/4,0,1)*8,4,dt);camera.updateProjectionMatrix();
 }

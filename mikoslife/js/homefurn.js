@@ -1085,29 +1085,48 @@ export function furnish() {
       add(pcl, lathe([[0, 0], [0.033, 0], [0.034, 0.004], [0.026, 0.045], [0.018, 0.07], [0.012, 0.078], [0, 0.08]], 30), u, ty + BY + GH - 0.006, v, 1, 1, 1, GOLD);
       rod(parts, u - 0.075, ty + 0.012, v - 0.03, u - 0.245, ty + 0.004, v - 0.05, 0.003, 0x141414); rod(parts, u - 0.245, ty + 0.004, v - 0.05, u - 0.245, 0.004, v - 0.08, 0.003, 0x141414); rod(parts, u - 0.245, 0.004, v - 0.08, u - 0.25, 0.004, v - 0.45, 0.003, 0x141414);/* its cord, down behind the cart */
       const PR = [[0.04, 0], [0.049, 0.035], [0.056, 0.1], [0.055, 0.14], [0.046, 0.21], [0.036, 0.27], [0.031, GH]], rAt = y => { for (let k = 1; k < PR.length; k++) if (y <= PR[k][1]) { const t = (y - PR[k - 1][1]) / (PR[k][1] - PR[k - 1][1]); return PR[k - 1][0] + (PR[k][0] - PR[k - 1][0]) * t; } return PR[PR.length - 1][0]; };
-      const NB = 5, uB = Array.from({ length: NB + 2 }, () => new THREE.Vector4()), uC = { value: new THREE.Vector3() };
-      const lm = new THREE.ShaderMaterial({ uniforms: { uB: { value: uB }, uC }, transparent: true, depthWrite: false,
-        vertexShader: 'varying vec3 vP;varying vec3 vN;varying vec3 vV;void main(){vP=position;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.0);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}',
-        fragmentShader: `uniform vec4 uB[${NB + 2}];uniform vec3 uC;varying vec3 vP;varying vec3 vN;varying vec3 vV;
-float F(vec3 p){float s=0.0;for(int i=0;i<${NB + 2};i++){vec3 d=p-uB[i].xyz;if(i<2)d.y*=2.4;s+=uB[i].w*uB[i].w/max(dot(d,d),1e-7);}return s;}
-void main(){vec3 rd=normalize(vP-uC),p=vP;float t=0.0,hit=-1.0;const float ST=0.0034;
-  for(int i=0;i<40;i++){if(F(p)>1.0){hit=t;break;}p+=rd*ST;t+=ST;if(p.y<0.0||p.y>${GH.toFixed(3)}||length(p.xz)>0.06)break;}
-  vec3 liq=vec3(1.0,0.74,0.1)*(0.5+0.55*exp(-vP.y*7.0)),col;float a;
-  if(hit>=0.0){float lo=hit-ST,hi=hit;for(int k=0;k<4;k++){float m=0.5*(lo+hi);if(F(vP+rd*m)>1.0)hi=m;else lo=m;}p=vP+rd*hi;
-    vec2 e=vec2(0.0015,0.0);vec3 n=-normalize(vec3(F(p+e.xyy)-F(p-e.xyy),F(p+e.yxy)-F(p-e.yxy),F(p+e.yyx)-F(p-e.yyx)));
-    float under=max(-n.y,0.0),rim=pow(1.0-abs(dot(n,-rd)),2.0);vec3 wax=vec3(1.0,0.3,0.06);
-    col=wax*(0.42+0.6*under*(0.6+0.8*exp(-p.y*9.0)))+vec3(1.0,0.55,0.2)*rim*0.45;float hz=1.0-exp(-hi*16.0);col=mix(col,liq,hz);a=mix(0.97,0.7+0.22*exp(-vP.y*8.0),hz);}/* (the far ones fade into the liquid: colour and alpha alike) */
-  else{col=liq;a=0.7+0.22*exp(-vP.y*8.0);}
-  vec3 nv=normalize(vN),vv=normalize(vV);float fr=pow(1.0-abs(dot(nv,vv)),3.0);
-  col+=vec3(1.0,0.93,0.75)*(fr*0.35+pow(max(dot(nv,normalize(vec3(-0.55,0.25,1.0))),0.0),60.0)*0.55);a=min(1.0,a+fr*0.3);
+      /* (2026-12-01, rebuilt for the stare) the wax: the pool on the coil and the cooled cap (uB 0, 1: flattened), seven blobs; each blob a sphere
+         stretched up and down by uS (a blob tearing off the pool is long and thin, one hanging at the top round), the field their sum; the ray
+         bends going into the glass (a cylinder of water), so the wax swims as the camera moves; thick wax is darker, its edge lit through,
+         its underside lit by the bulb; far wax melts into the amber, which is hotter at the foot */
+      const NB = 7, NU = NB + 2, uB = Array.from({ length: NU }, () => new THREE.Vector4()), uS = { value: new Array(NU).fill(1) }, uC = { value: new THREE.Vector3() };
+      const lm = new THREE.ShaderMaterial({ uniforms: { uB: { value: uB }, uS, uC }, transparent: true, depthWrite: false,
+        vertexShader: 'varying vec3 vP;varying vec3 vN;varying vec3 vV;varying vec3 vO;void main(){vP=position;vO=normal;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.0);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}',
+        fragmentShader: `uniform vec4 uB[${NU}];uniform float uS[${NU}];uniform vec3 uC;varying vec3 vP;varying vec3 vN;varying vec3 vV;varying vec3 vO;
+float F(vec3 p){float s=0.0;for(int i=0;i<${NU};i++){vec3 d=p-uB[i].xyz;d.y/=uS[i];s+=uB[i].w*uB[i].w/max(dot(d,d),1e-7);}return s;}
+void main(){vec3 r0=normalize(vP-uC),on=normalize(vec3(vO.x,0.0,vO.z)),rd=refract(r0,on,0.78);if(dot(rd,rd)<0.5)rd=r0;
+  vec3 p=vP-on*0.001;float t=0.0,hit=-1.0,haze=0.0;const float ST=0.0028;
+  for(int i=0;i<44;i++){float f=F(p);haze+=smoothstep(0.35,1.0,f)*ST;if(f>1.0){hit=t;break;}float sp=ST*(1.0+2.2*clamp(1.0-2.5*f,0.0,1.0));p+=rd*sp;t+=sp;if(p.y<-0.002||p.y>${GH.toFixed(3)}||length(p.xz)>0.058)break;}/* (long strides through clear liquid, short near the wax) */
+  float hy=clamp(vP.y/${GH.toFixed(3)},0.0,1.0);
+  vec3 liq=mix(vec3(1.0,0.6,0.1),vec3(0.98,0.8,0.32),hy)*(0.5+0.65*exp(-vP.y*8.0))+vec3(1.0,0.42,0.08)*min(haze*22.0,0.4);/* (amber, hotter at the foot; the wax behind warms it) */
+  vec3 col;float a;
+  if(hit>=0.0){float lo=max(hit-ST*3.2,0.0),hi=hit;for(int k=0;k<6;k++){float m=0.5*(lo+hi);if(F(vP-on*0.001+rd*m)>1.0)hi=m;else lo=m;}p=vP-on*0.001+rd*hi;
+    vec2 e=vec2(0.0012,0.0);vec3 n=-normalize(vec3(F(p+e.xyy)-F(p-e.xyy),F(p+e.yxy)-F(p-e.yxy),F(p+e.yyx)-F(p-e.yyx)));
+    float under=max(-n.y,0.0),heat=exp(-p.y*9.0),th=clamp((F(p+rd*0.014)-1.0)*0.35,0.0,1.0),rim=pow(1.0-abs(dot(n,-rd)),2.2);
+    col=mix(vec3(1.0,0.44,0.08),vec3(0.9,0.22,0.04),th*0.45)*(0.66+0.7*under*(0.5+heat)+0.35*heat)+vec3(1.0,0.7,0.32)*rim*0.6;
+    float hz=1.0-exp(-hi*15.0);col=mix(col,liq,hz*0.75);a=mix(0.98,0.9,hz);}
+  else{col=liq;a=0.86+0.1*exp(-vP.y*8.0);}
+  vec3 nv=normalize(vN),vv=normalize(vV);float fr=pow(1.0-abs(dot(nv,vv)),3.0),sx=nv.x;
+  col+=vec3(1.0,0.93,0.78)*(fr*0.32+pow(max(dot(nv,normalize(vec3(-0.55,0.25,1.0))),0.0),60.0)*0.5+smoothstep(0.42,0.5,sx)*smoothstep(0.62,0.54,sx)*0.16);a=min(1.0,a+fr*0.3);/* (the glass: its edge, a highlight, a streak down one side) */
   gl_FragColor=vec4(col,a);}` });
-      const gm = new THREE.Mesh(lathe(PR, 40), lm); gm.position.set(u, FY + ty + BY, v); gm.renderOrder = 3; g.add(gm);
-      const W = Array.from({ length: NB }, (_, k) => ({ per: 26 + k * 7.3, ph: k * 1.9 + 0.6, r: 0.0125 + 0.0028 * ((k * 3) % 4), sw: k * 2.3 }));
+      const gm = new THREE.Mesh(lathe(PR, 48), lm); gm.position.set(u, FY + ty + BY, v); gm.renderOrder = 3; g.add(gm);
+      // its light, painted: a soft warm wash on the wall behind and a pool on the tray, both breathing with the wax (two draws)
+      const wt = glowTex([[0, 'rgba(255,170,60,.55)'], [0.3, 'rgba(255,140,40,.24)'], [0.65, 'rgba(255,110,30,.06)'], [1, 'rgba(255,100,30,0)']]), wM = glowMat(wt, 0.8), pM = glowMat(wt, 0.9);
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), wM); wall.position.set(3.642, FY + ty + 0.3, v); wall.rotation.y = PI / 2; wall.renderOrder = 2; g.add(wall);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5).rotateX(-PI / 2), pM); pool.position.set(u, FY + ty + 0.003, v); pool.renderOrder = 2; g.add(pool);
+      /* the blobs: a slow cycle each (up slow, a rest at the top, down quicker); 3 and 5 ride with 0 and 2 for a while (two together: merged),
+         then part (split); a blob near the pool merges into it, so the wax looks to tear off the pool and drop back in */
+      const W = Array.from({ length: NB }, (_, k) => ({ per: 24 + k * 6.1 + (k % 3) * 2.3, ph: k * 0.143 + 0.07, r: 0.012 + 0.0032 * ((k * 3) % 4), sw: k * 2.3 }));
+      W[3].per = W[0].per * 1.08; W[3].ph = W[0].ph + 0.01; W[5].per = W[2].per * 0.93; W[5].ph = W[2].ph - 0.012;
+      const yAt = (b, t) => { const c = ((t / b.per + b.ph) % 1 + 1) % 1; return c < 0.52 ? 0.5 - 0.5 * Math.cos(c / 0.52 * PI) : c < 0.6 ? 1 : 0.5 + 0.5 * Math.cos((c - 0.6) / 0.4 * PI); };
+      FURN.lava = { u, v, y: ty + BY + GH * 0.5, base: ty + BY, track: GH * 0.5, gm, glow: 1 };/* (flatact.js: the stare) */
       gm.onBeforeRender = (r_, s_, cam) => { const t = performance.now() / 1000; uC.value.copy(cam.position); gm.worldToLocal(uC.value);
-        uB[0].set(0, 0.004, 0, 0.034); uB[1].set(0, GH + 0.004, 0, 0.012);/* the pool on the coil, the cooled cap of wax under the top */
-        W.forEach((b, i) => { const c = (t / b.per + b.ph) % 1, f = c < 0.55 ? 0.5 - 0.5 * Math.cos(c / 0.55 * PI) : 0.5 + 0.5 * Math.cos((c - 0.55) / 0.45 * PI);/* up slow, down a little quicker */
-          const y = 0.022 + f * (GH - 0.05), rr = b.r * (1 - 0.22 * f) * (1 + 0.12 * Math.sin(t * 0.7 + b.sw)), sw = Math.max(0, rAt(y) - rr - 0.008) * 0.75;
-          uB[i + 2].set(Math.sin(t * 0.13 + b.sw) * sw, y, Math.cos(t * 0.11 + b.sw * 1.3) * sw, rr); }); }; }
+        uB[0].set(0, 0.004, 0, 0.034 + 0.003 * Math.sin(t * 0.5)); uS.value[0] = 0.42; uB[1].set(0, GH + 0.004, 0, 0.012); uS.value[1] = 0.42;
+        let hs = 0; W.forEach((b, i) => { const f = yAt(b, t), df = (yAt(b, t + 0.5) - f) / 0.5 * b.per, y = 0.02 + f * (GH - 0.06), rr = b.r * (1 - 0.2 * f) * (1 + 0.1 * Math.sin(t * 0.7 + b.sw));
+          const sw = Math.max(0, rAt(y) - rr - 0.008) * 0.72; hs += f;
+          uB[i + 2].set(Math.sin(t * 0.13 + b.sw) * sw, y, Math.cos(t * 0.11 + b.sw * 1.3) * sw, rr); uS.value[i + 2] = 1 + Math.min(0.75, Math.abs(df) * 0.35) * (1 - f * 0.6); });
+        FURN.lava.track = uB[3].y;/* (the stare follows the biggest blob up and down) *//* (stretched while it moves, most near the pool) */
+        const k = 0.85 + 0.25 * (0.5 + 0.5 * Math.sin(t * 0.37)) * (0.6 + hs / NB); FURN.lava.glow = k; wM.opacity = 0.75 * k; pM.opacity = 0.85 * k; }; }
 
     // ---- the coffee table (u 4.97–5.73, v 7.33–8.37, top 0.46): a mug either side, an open bottle of red and a glass of it, magazines below
     {const y = 0.46; mug(5.07, y, 7.45, 2.2, 0xc8603a); mug(5.64, y, 7.98, -0.6, 0xefe8da, 0x3a5a8a);
@@ -1126,9 +1145,12 @@ void main(){vec3 rd=normalize(vP-uC),p=vP;float t=0.0,hit=-1.0;const float ST=0.
     // ---- the tub's water: clear, a little milky aqua, rippling; the warm room and the shelf lamp in it, firmer at a glance (Fresnel),
     // a bright line where it meets the enamel. Under it Miko sits: seen through, dimmed and tinted, head and shoulders out
     if (APT.tub) {const [u0, u1, v0, v1, , WY] = APT.tub, W = u1 - u0, D = v1 - v0, uT = { value: 0 }, [lx, lz] = WR(8.5, 1.68);
-      const wm = new THREE.ShaderMaterial({ uniforms: { uT, uL: { value: new THREE.Vector3(lx, FY + 1.25, lz) } }, transparent: true, depthWrite: false,
+      const uB = { value: new THREE.Vector4(W / 2, D / 2, 0, 0) }, uBc = { value: new THREE.Color(0xe87aa8) }, uFz = { value: 0 };/* the bath bomb (flatact.js): where it went in, how long ago, its colour, the fizz */
+      FURN.tubW = { uB, uBc, uFz, W, D };
+      const wm = new THREE.ShaderMaterial({ uniforms: { uT, uL: { value: new THREE.Vector3(lx, FY + 1.25, lz) }, uB, uBc, uFz }, transparent: true, depthWrite: false,
         vertexShader: 'varying vec2 vU;varying vec3 vW;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-        fragmentShader: `uniform float uT;uniform vec3 uL;varying vec2 vU;varying vec3 vW;
+        fragmentShader: `uniform float uT;uniform vec3 uL;uniform vec4 uB;uniform vec3 uBc;uniform float uFz;varying vec2 vU;varying vec3 vW;
+float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}float n2(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
   vec2 g=vec2(cos(p.x*31.0+t*1.3+sin(p.y*23.0-t*0.7)),cos(p.y*37.0-t*1.1+sin(p.x*19.0+t*0.9)))*0.05+vec2(cos(p.x*71.0-p.y*53.0+t*2.1),cos(p.y*67.0+p.x*41.0-t*1.7))*0.025;
   vec3 n=normalize(vec3(g.x,1.0,g.y)),V=normalize(cameraPosition-vW),R=reflect(-V,n),L=normalize(uL-vW);
@@ -1138,8 +1160,12 @@ void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
   float c=0.5+0.5*sin(p.x*48.0+g.x*40.0+t*0.8)*sin(p.y*52.0+g.y*40.0-t*0.6);
   vec3 body=vec3(0.22,0.38,0.40)*(0.9+0.18*c);
   float e=min(min(p.x,${W.toFixed(3)}-p.x),min(p.y,${D.toFixed(3)}-p.y));
-  vec3 col=mix(body,env,fr)+vec3(1.0,0.86,0.62)*sp+vec3(0.55,0.62,0.6)*exp(-e*260.0)*0.13*(1.0-0.8*fr);/* (the line at the enamel: no brighter at a grazing look, the far end) */
-  gl_FragColor=vec4(col,clamp(0.7+fr*0.3+exp(-e*260.0)*0.1,0.0,1.0));}` });
+  float foam=0.0;if(uB.w>0.0){vec2 q=p-uB.xy;float r=length(q),an=atan(q.y,q.x),e2=uB.z,R=0.05+0.3*sqrt(e2);/* the colour spreading out from the bomb in swirls, then all of it */
+    float sw=sin(an*3.0+r*34.0-e2*0.9+sin(p.x*21.0+p.y*17.0+t*0.35)*1.6)*smoothstep(0.0,0.12,r),cov=smoothstep(R,R-0.2,r+sw*0.06);
+    body=mix(body,mix(uBc*0.72,min(uBc*1.18+0.1,vec3(1.0)),0.5+0.5*sw),cov*0.88);
+    vec2 fq=p*55.0+vec2(sin(an+t*0.3),cos(an-t*0.25))*1.5;float n1=n2(fq)*0.6+n2(fq*2.3+t*0.4)*0.4;foam=uFz*smoothstep(0.16+0.1*uFz,0.0,r)*smoothstep(0.3,0.8,n1+0.3*uFz)+cov*0.22*smoothstep(0.035,0.0,e)*n1;}/* (foam round it while it fizzes; a little left at the enamel) */
+  vec3 col=mix(body,env,fr*(1.0-foam))+vec3(1.0,0.86,0.62)*sp+vec3(0.55,0.62,0.6)*exp(-e*260.0)*0.13*(1.0-0.8*fr);/* (the line at the enamel: no brighter at a grazing look, the far end) */
+  col=mix(col,vec3(0.96,0.93,0.92),clamp(foam,0.0,0.9));gl_FragColor=vec4(col,clamp(0.7+fr*0.3+exp(-e*260.0)*0.1+foam*0.3,0.0,1.0));}` });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-PI / 2), wm); m.position.set((u0 + u1) / 2, FY + WY, (v0 + v1) / 2); m.renderOrder = 2; g.add(m);
       m.onBeforeRender = () => { uT.value = performance.now() / 1000 % 1000; }; }
 

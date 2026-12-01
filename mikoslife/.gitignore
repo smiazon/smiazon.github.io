@@ -44,6 +44,8 @@ audio/oneshots/*.m4a
 # TV clips, home photos, business logos (trademarks), the festival backdrop, the Picasso paintings
 assets/tv/
 assets/home/
+# the text of The Anthropocene Reviewed for the flat's book reader (copyrighted: the owner's own copy, personal use only)
+data/book/
 assets/logos/
 assets/festival/backdrop_mx.jpg
 assets/art/guernica.jpg

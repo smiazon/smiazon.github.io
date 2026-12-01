@@ -11,7 +11,7 @@ import {Q} from './quality.js';
 
 const PI=Math.PI,TAU=PI*2,sn=Math.sin,cs=Math.cos,cl=(v,a,b)=>v<a?a:v>b?b:v;
 export const F2={ready:false,ms:0,cells:0,fit:1,err:null,full:0};
-const AW=Q.low?2048:4096,AH=AW,BASE=Q.low?0.5:1,PAD=4,SH=512;
+const AW=Q.low?2048:4096,AH=AW*2,BASE=Q.low?0.5:1,PAD=4,SH=512;/* (2026-12-01: two pages tall, 4096 × 8192: the town's small acts, npclife.js, without shrinking everyone) */
 /* the roles (the atlas's six colour channels): 0 skin, 1 top, 2 hips (skirt, coat tails, the top of the trousers), 3 legs, 4 shoes,
    5 layer (the collar, what's in the hand, the instrument). A head reads 1 as hair, 2 hat, 3 hat band, 4 the whites of the eyes;
    an animal its own (coat, belly, patches, beak and feet, eyes) */
@@ -132,6 +132,138 @@ const idleP=(o={})=>({plant:1,...STAND,side:0.015,aL:HANGL,aR:HANGL,...o});
 const idleW=(u,o={})=>{const w=sn(u*TAU),a=0.5+0.5*w;return {plant:1,x:0.024*w,side:-0.018*w,L:[0.03,0.04+0.13*(1-a),0.06+0.02*a,0],R:[-0.04,0.04+0.13*a,0.08-0.02*a,0],
   aL:[0.04,0.11+0.025*w,0.2],aR:[0.04,0.11-0.025*w,0.2],head:[0,0,0.02*w],...o};};
 const seatP=(o={})=>({...SEAT,aL:{ik:[0.13,0.03,0.3]},aR:{ik:[-0.13,0.03,0.3]},...o});
+/* (2026-12-01) the town's small acts (npclife.js): sitting on a kerb or a step, on the grass, kneeling; every pose on the same skeleton, so a new
+   look for the bodies carries them. Hand targets from the pelvis (x its left, y up, z ahead) */
+const CURB={y:0.24,z:0,L:{ik:[0.1,-0.15,0.42]},R:{ik:[-0.1,-0.15,0.4]}},GRASS={y:0.13,lean:-0.28,L:[1.32,0.45,0.1,0.2],R:[1.28,0.38,0.12,0.2]},KNEEL={y:0.46,lean:0.18,L:{ik:[0.1,-0.37,0.3]},R:{ik:[-0.1,-0.37,-0.32]}};
+const curbP=(o={})=>({...CURB,lean:0.2,aL:{ik:[0.14,0.2,0.32]},aR:{ik:[-0.14,0.2,0.32]},...o});
+const grassP=(o={})=>({...GRASS,aL:{ik:[0.22,-0.07,-0.28]},aR:{ik:[-0.22,-0.07,-0.28]},...o});
+const kneelP=(o={})=>({...KNEEL,aL:{ik:[0.14,-0.05,0.28]},aR:{ik:[-0.14,-0.05,0.28]},...o});
+/* standing up from a seat (and, played backwards, sitting down): the hips rise and come forward over the feet, which stay put; the last frame stands */
+const RISE=(from,feet,lean0)=>u=>{const k=Math.min(1,u*4/3),e=k*k*(3-2*k),py=from.y+(0.79-from.y)*e,pz=from.z+(feet[2]-0.01-from.z)*e,ln=lean0*(1-e)+0.45*sn(PI*e);
+  const lg=s=>({ik:[s*0.09-0,0.097-py,(s>0?feet[2]:feet[2]-0.02)-pz]});return {y:py,z:pz,lean:ln,L:lg(1),R:lg(-1),aL:{ik:[0.15,0.04+0.1*e,0.28-0.28*e]},aR:{ik:[-0.15,0.04+0.1*e,0.28-0.28*e]}};};
+function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*TAU)),LK=u=>[0,0.55*sn(u*TAU)*Math.min(1,sn(u*PI)*3),0];
+  const talkA=(u,k=1)=>({aR:{ik:[-0.2-0.06*W(u),0.27+0.09*W2(u)*k,0.3+0.04*W(u+0.3)]},aL:{ik:[0.16+0.05*W(u+0.4),0.16+0.06*W(u+0.2)*k,0.26]}});
+  const mouth=[-0.03,0.66,0.17],ear=[-0.12,0.72,0.04];
+  return {
+  /* ---- the idle life: standing (talking, listening, laughing, a shrug, a sip, arms folded...) */
+  talk2:{n:4,dur:1.8,tpl:'AB',f:u=>idleP({...talkA(u),head:[0,0.1*W(u),0.05*W(u+0.25)]})},
+  nod:{n:2,dur:1.1,tpl:'AB',f:u=>idleP({lean:u<0.5?0.02:0.11,aL:HANGL,aR:HANGL,head:[0,0,0.04]})},
+  laugh:{n:4,dur:0.5,tpl:'AB',f:u=>idleP({lean:-0.08+0.05*B(u),side:0.04*W(u),aR:{ik:[-0.05,0.17,0.15]},aL:[0.1,0.12,0.4+0.2*B(u)],head:[0,0,0.12*W(u)]})},
+  shrug:{n:2,dur:1.6,tpl:'AB',f:u=>u<0.5?idleP():idleP({aL:{ik:[0.26,0.2,0.2]},aR:{ik:[-0.26,0.2,0.2]},head:[0,0,0.18]})},
+  point:{n:2,dur:2,tpl:'A',f:u=>idleP({aR:{ik:[-0.27,0.55+0.03*u,0.4]},head:[0,-0.25,0]})},
+  thumb:{n:1,dur:1,tpl:'A',f:u=>idleP({aR:{ik:[-0.12,0.42,0.3]}})},
+  sip:{n:2,dur:3,tpl:'AB',prop:'cup',f:u=>idleP(u<0.5?{aR:A(ARM.cup,u).aR}:{aR:{ik:mouth},head:[0,0,0.05]})},
+  hair:{n:2,dur:2.2,tpl:'A',f:u=>idleP({aR:{ik:[-0.12,0.86+0.03*u,0.02]},head:[0,0,0.12]})},
+  armsX:{n:1,dur:1,tpl:'AB',f:u=>idleP({aL:{ik:[-0.06,0.3,0.15]},aR:{ik:[0.06,0.28,0.17]}})},
+  hips:{n:1,dur:1,tpl:'AB',f:u=>idleP({aL:{ik:[0.2,0.1,0.02]},aR:{ik:[-0.2,0.1,0.02]}})},
+  stretch:{n:4,dur:4,tpl:'A',f:u=>idleP({side:0.16*W(u),aL:{ik:[0.04,1.0,0.03]},aR:{ik:[-0.04,1.0,0.03]},head:[0,0,0.1*W(u)]})},
+  bow:{n:2,dur:1.6,tpl:'A',f:u=>idleP({lean:u<0.5?0.12:0.42})},
+  pat:{n:2,dur:1.5,tpl:'A',f:u=>idleP({y:0.66,lean:0.55,L:{ik:[0.1,-0.56,0.05]},R:{ik:[-0.1,-0.56,0.02]},aR:{ik:[-0.06,-0.12-0.04*u,0.48]},aL:{ik:[0.16,0.02,0.22]}})},
+  call:{n:2,dur:2.4,tpl:'A',prop:'phone',f:u=>idleP({aR:{ik:ear},aL:u<0.5?HANGL:{ik:[0.2,0.25,0.25]},head:[0,0,0.12]})},
+  /* ---- seated on a bench or a chair */
+  sitTalk:{n:4,dur:1.8,tpl:'AB',f:u=>seatP({...talkA(u),lean:0.04})},
+  sitNod:{n:2,dur:1.2,tpl:'AB',f:u=>seatP({lean:u<0.5?0.0:0.1,head:[0,0,0.05]})},
+  sitLaugh:{n:4,dur:0.5,tpl:'AB',f:u=>seatP({lean:-0.12+0.06*B(u),side:0.04*W(u),aR:{ik:[-0.05,0.18,0.13]},head:[0,0,0.12*W(u)]})},
+  sitShrug:{n:2,dur:1.6,tpl:'A',f:u=>u<0.5?seatP():seatP({aL:{ik:[0.25,0.2,0.24]},aR:{ik:[-0.25,0.2,0.24]},head:[0,0,0.18]})},
+  sitPoint:{n:1,dur:1,tpl:'A',f:u=>seatP({aR:{ik:[-0.27,0.52,0.42]},head:[0,-0.25,0]})},
+  sitWave:{n:4,dur:1.2,tpl:'A',f:u=>seatP({aR:A(ARM.wave,u).aR})},
+  sitPhone:{n:1,dur:1,tpl:'AB',prop:'phone2',f:u=>seatP({lean:0.12,aL:{ik:[0.04,0.3,0.3]},aR:{ik:[-0.04,0.3,0.3]}})},
+  sitSip:{n:2,dur:3,tpl:'AB',prop:'cup',f:u=>seatP(u<0.5?{aR:{ik:[-0.13,0.18,0.3]}}:{aR:{ik:mouth}})},
+  sitLean:{n:1,dur:1,tpl:'AB',f:u=>seatP({lean:-0.2,aL:{ik:[0.13,0.74,-0.1]},aR:{ik:[-0.13,0.74,-0.1]},head:[0,0,0.06]})},
+  sitCross:{n:1,dur:1,tpl:'A',f:u=>seatP({R:[1.52,1.25,-0.32,0.25],aL:{ik:[0.08,0.12,0.34]},aR:{ik:[-0.02,0.14,0.36]}})},
+  sitStretch:{n:2,dur:3,tpl:'A',f:u=>seatP({lean:-0.08,aL:{ik:[0.05,0.98,0.02]},aR:{ik:[-0.05,0.98,0.02]},side:0.08*(u<0.5?1:-1)})},
+  sitHair:{n:1,dur:1,tpl:'A',f:u=>seatP({aR:{ik:[-0.12,0.86,0.02]},head:[0,0,0.1]})},
+  sitCall:{n:2,dur:2.4,tpl:'A',prop:'phone',f:u=>seatP({aR:{ik:ear},aL:u<0.5?{ik:[0.13,0.03,0.3]}:{ik:[0.2,0.22,0.3]}})},
+  sitEat:{n:2,dur:2.6,tpl:'A',prop:'bite',f:u=>seatP(u<0.5?{aR:{ik:[-0.1,0.22,0.3]}}:{aR:{ik:mouth},lean:0.06})},
+  sitFeed:{n:3,dur:1.8,tpl:'A',prop:'bite',f:u=>seatP({lean:0.15,aR:{ik:u<0.34?[-0.08,0.22,0.3]:u<0.67?[-0.2,0.18,0.45]:[-0.26,0.06,0.5]},head:[0,-0.15,0]})},
+  sitKnit:{n:2,dur:0.8,tpl:'A',prop:'knit',f:u=>seatP({lean:0.1,aL:{ik:[0.06,0.22,0.3]},aR:{ik:[-0.06+0.02*W(u),0.23+0.02*W(u),0.31]}})},
+  sitSketch:{n:2,dur:1.4,tpl:'A',prop:'pad',f:u=>seatP({lean:0.12,aL:{ik:[0.08,0.26,0.32]},aR:{ik:[-0.02+0.04*W(u),0.29,0.34]}})},
+  doze:{n:1,dur:1,tpl:'A',f:u=>seatP({lean:0.2,aL:{ik:[-0.05,0.24,0.16]},aR:{ik:[0.05,0.22,0.18]},head:[0,0,0.32]})},
+  chess:{n:2,dur:3,tpl:'A',under:'stool',f:u=>seatP({lean:0.18,aR:u<0.5?{ik:[-0.13,0.05,0.3]}:{ik:[-0.04,0.12,0.44]},aL:{ik:[0.13,0.05,0.3]}})},
+  chessB:{n:2,dur:3,tpl:'A',prop:'chess',under:'stool',f:u=>seatP({lean:0.18,aR:u<0.5?{ik:[-0.13,0.05,0.3]}:{ik:[-0.04,0.12,0.44]},aL:{ik:[0.13,0.05,0.3]}})},
+  cards:{n:2,dur:2.5,tpl:'A',prop:'cards',f:u=>seatP({lean:0.1,aL:{ik:[0.06,0.28,0.26]},aR:{ik:[-0.06,0.27+0.04*u,0.27+0.08*u]}})},
+  rise:{n:4,dur:1.1,tpl:'AB',f:RISE(SEAT,[0,0.097,0.36],0)},
+  /* ---- on a kerb or a step */
+  curb:{n:1,dur:1,tpl:'A',f:u=>curbP()},
+  curbTalk:{n:3,dur:1.6,tpl:'A',f:u=>curbP({...talkA(u,0.7),lean:0.12})},
+  curbPhone:{n:1,dur:1,tpl:'A',prop:'phone2',f:u=>curbP({lean:0.3,aL:{ik:[0.04,0.26,0.3]},aR:{ik:[-0.04,0.26,0.3]}})},
+  curbHug:{n:1,dur:1,tpl:'A',f:u=>curbP({L:{ik:[0.1,-0.15,0.27]},R:{ik:[-0.1,-0.15,0.26]},lean:0.28,aL:{ik:[0.05,0.22,0.3]},aR:{ik:[-0.05,0.21,0.31]},head:[0,0,0.12]})},
+  curbSip:{n:2,dur:3,tpl:'A',prop:'cup',f:u=>curbP(u<0.5?{aR:{ik:[-0.12,0.22,0.32]}}:{aR:{ik:mouth},lean:0.1})},
+  curbEat:{n:2,dur:2.6,tpl:'A',prop:'bite',f:u=>curbP(u<0.5?{aR:{ik:[-0.1,0.24,0.3]}}:{aR:{ik:mouth},lean:0.1})},
+  curbWave:{n:4,dur:1.2,tpl:'A',f:u=>curbP({aR:A(ARM.wave,u).aR})},
+  fishS:{n:2,dur:4,tpl:'A',prop:'rod',pts:J=>[add(J.pel,[0,1.5,1.9]),add(J.pel,[0,-0.3,2.1])],f:u=>curbP({lean:0.1,aL:{ik:[0.02,0.22,0.34]},aR:{ik:[-0.06,0.18+0.03*u,0.26]}})},
+  riseC:{n:4,dur:1.2,tpl:'A',f:RISE({y:0.24,z:0},[0,0.097,0.4],0.2)},
+  /* ---- on the grass */
+  grassTalk:{n:3,dur:1.6,tpl:'A',f:u=>grassP({lean:-0.12,aR:{ik:[-0.2-0.05*W(u),0.22+0.08*W2(u),0.25]}})},
+  grassLaugh:{n:4,dur:0.5,tpl:'A',f:u=>grassP({lean:-0.34+0.08*B(u),side:0.04*W(u),head:[0,0,0.12*W(u)]})},
+  grassEat:{n:2,dur:2.6,tpl:'A',prop:'bite',f:u=>grassP({lean:-0.02,aR:{ik:u<0.5?[-0.12,0.2,0.3]:mouth},aL:{ik:[0.18,0.06,0.32]}})},
+  grassHug:{n:1,dur:1,tpl:'A',f:u=>grassP({lean:0.05,L:{ik:[0.1,-0.04,0.36]},R:{ik:[-0.1,-0.04,0.35]},aL:{ik:[0.06,0.26,0.32]},aR:{ik:[-0.06,0.25,0.33]}})},
+  grassLie:{n:1,dur:1,tpl:'A',f:u=>grassP({lean:-0.72,aL:{ik:[0.2,-0.03,-0.36]},aR:{ik:[-0.2,-0.03,-0.36]}})},
+  grassPhone:{n:1,dur:1,tpl:'A',prop:'phone2',f:u=>grassP({lean:0.02,aL:{ik:[0.04,0.3,0.27]},aR:{ik:[-0.04,0.3,0.27]}})},
+  grassRead:{n:1,dur:1,tpl:'A',prop:'pad',f:u=>grassP({lean:0.04,aL:{ik:[0.1,0.26,0.3]},aR:{ik:[-0.08,0.26,0.3]}})},
+  grassWave:{n:4,dur:1.2,tpl:'A',f:u=>grassP({lean:-0.12,aR:A(ARM.wave,u).aR})},
+  lotus:{n:1,dur:1,tpl:'A',f:u=>grassP({lean:0.04,L:{ik:[-0.12,-0.08,0.24]},R:{ik:[0.12,-0.06,0.26]},aL:{ik:[0.24,0.06,0.2]},aR:{ik:[-0.24,0.06,0.2]}})},
+  riseG:{n:4,dur:1.4,tpl:'AB',f:u=>{const k=Math.min(1,u*4/3);if(k<0.01)return grassP();const e=k*k*(3-2*k),py=0.2+0.59*e,pz=0.1*e,lg=s=>({ik:[s*0.1,0.097-py,0.32-0.12*e-pz]});return {y:py,z:pz,lean:0.4*sn(PI*e),L:lg(1),R:lg(-1),aL:{ik:[0.2,0.05,0.25-0.25*e]},aR:{ik:[-0.2,0.05,0.25-0.25*e]}};}},
+  /* ---- kneeling */
+  tieShoe:{n:2,dur:1,tpl:'A',f:u=>kneelP({lean:0.5,aL:{ik:[0.12,-0.28+0.02*u,0.32]},aR:{ik:[0.04,-0.29,0.33-0.02*u]}})},
+  chalk:{n:3,dur:1.5,tpl:'A',f:u=>kneelP({lean:0.55,aR:{ik:[-0.06+0.12*W(u),-0.4,0.5]},aL:{ik:[0.18,-0.32,0.3]}})},
+  fixBike:{n:2,dur:1.4,tpl:'A',prop:'bike',pts:J=>[[-0.55,1.05,0.9],[-0.55,0,-0.9]],f:u=>kneelP({lean:0.3,aR:{ik:[-0.28,0.02+0.04*u,0.32]},aL:{ik:[-0.2,0.08,0.4]},head:[0,-0.4,0]})},
+  scoop:{n:2,dur:1.2,tpl:'A',f:u=>idleP({y:0.6,lean:0.6,L:{ik:[0.12,-0.5,0.1]},R:{ik:[-0.12,-0.5,0]},aL:{ik:[0.08,-0.3+0.1*u,0.45]},aR:{ik:[-0.08,-0.3+0.1*u,0.45]}})},
+  /* ---- exercise */
+  jog:{n:6,dur:0.6,tpl:'A',f:u=>{const a=u*TAU,l=Math.max(0,sn(a)),r=Math.max(0,-sn(a));return {plant:1,lift:0.03*B(u*2),lean:0.08,L:{ik:[0.09,-0.66+0.24*l,0.12*l]},R:{ik:[-0.09,-0.66+0.24*r,0.12*r]},aL:[-0.6*sn(a)+0.1,0.12,1.4],aR:[0.6*sn(a)+0.1,0.12,1.4]};}},
+  jacks:{n:4,dur:0.9,tpl:'A',f:u=>{const k=B(u);return {plant:1,lift:0.05*sn(u*TAU*2)**2,L:{ik:[0.09+0.18*k,-0.68,0]},R:{ik:[-0.09-0.18*k,-0.68,0]},aL:{ik:[0.18+0.1*(1-k),0.0+0.95*k,0.04]},aR:{ik:[-0.18-0.1*(1-k),0.0+0.95*k,0.04]}};}},
+  squat:{n:4,dur:1.8,tpl:'A',f:u=>{const k=B(u),py=0.79-0.3*k;return {plant:1,y:py,lean:0.45*k,L:{ik:[0.13,0.097-py,0.04+0.06*k]},R:{ik:[-0.13,0.097-py,0.04+0.06*k]},aL:{ik:[0.13,0.38-0.1*k,0.2+0.25*k]},aR:{ik:[-0.13,0.38-0.1*k,0.2+0.25*k]}};}},
+  pushup:{n:4,dur:1.6,tpl:'A',f:u=>{const k=B(u);return {y:0.55-0.06*k,z:0.66,lean:0.95+0.12*k,L:{ik:[0.09,-0.45+0.06*k,-0.66]},R:{ik:[-0.09,-0.45+0.06*k,-0.66]},aL:{ik:[0.2,-0.1+0.06*k,0.46]},aR:{ik:[-0.2,-0.1+0.06*k,0.46]}};}},
+  rope:{n:4,dur:0.55,tpl:'A',prop:'rope',pts:J=>[add(J.pel,[0,1.15,0.2]),add(J.pel,[0,-0.8,0.25])],f:u=>({plant:1,lift:0.07*Math.max(0,sn(u*TAU)),L:{ik:[0.08,-0.68,0.02]},R:{ik:[-0.08,-0.68,0.02]},aL:{ik:[0.27,0.1+0.05*cs(u*TAU),0.08+0.05*sn(u*TAU)]},aR:{ik:[-0.27,0.1+0.05*cs(u*TAU),0.08+0.05*sn(u*TAU)]}})},
+  yogaT:{n:2,dur:3,tpl:'A',f:u=>idleP({side:0.02*(u<0.5?1:-1),L:STAND.L,R:{ik:[0.02,-0.42,0.06]},aL:{ik:[0.02,1.0,0.04]},aR:{ik:[-0.02,1.0,0.04]}})},
+  yogaW:{n:1,dur:1,tpl:'A',f:u=>idleP({y:0.66,L:{ik:[0.42,-0.56,0.12]},R:{ik:[-0.34,-0.6,-0.12]},aL:{d:[[1,0.02,0],[1,0.02,0]]},aR:{d:[[-1,0.02,0],[-1,0.02,0]]},head:[0,0.9,0]})},
+  taichi:{n:6,dur:6,tpl:'A',f:u=>{const a=u*TAU;return idleP({y:0.74,side:0.03*sn(a),aL:{ik:[0.22+0.1*cs(a),0.3+0.16*sn(a),0.3]},aR:{ik:[-0.22+0.1*cs(a+PI*0.6),0.3+0.16*sn(a+PI*0.6),0.32]},head:[0,0.2*sn(a),0]});}},
+  quad:{n:1,dur:1,tpl:'A',f:u=>idleP({L:{ik:[0.08,-0.42,-0.3],fp:0.6},R:STAND.R,aL:{ik:[0.12,-0.36,-0.24]},aR:[0.05,0.35,0.2]})},
+  calf:{n:1,dur:1,tpl:'A',f:u=>idleP({lean:0.3,L:{ik:[0.1,-0.62,0.25]},R:{ik:[-0.1,-0.72,-0.42]},aL:{d:[[0.1,0.35,1],[0,0.3,1]]},aR:{d:[[-0.1,0.35,1],[0,0.3,1]]}})},
+  puff:{n:2,dur:1.4,tpl:'A',f:u=>idleP({y:0.72,lean:0.62+0.05*u,L:{ik:[0.12,-0.6,0.08]},R:{ik:[-0.12,-0.6,0.06]},aL:{ik:[0.13,-0.22,0.3]},aR:{ik:[-0.13,-0.22,0.3]}})},
+  /* ---- dancing, music, shows */
+  dance2:{n:4,dur:1,tpl:'AB',f:u=>{const w=W(u);return {plant:1,x:0.06*w,L:[0.05,0.2+0.2*Math.max(0,w),0.1,0],R:[-0.03,0.2+0.2*Math.max(0,-w),0.1,0],side:0.06*w,aL:{ik:[0.3,0.75+0.12*w,0.1]},aR:{ik:[-0.3,0.75-0.12*w,0.1]},head:[0,0,0.08*w]};}},
+  dance3:{n:4,dur:0.8,tpl:'A',f:u=>{const w=W(u);return {plant:1,tw:0.35*w,L:[0.05,0.28,0.12,0],R:[-0.05,0.28,0.12,0],aL:[0.4+0.3*w,0.3,1.4],aR:[0.4-0.3*w,0.3,1.4],head:[0,-0.2*w,0]};}},
+  danceP:{n:4,dur:1.2,tpl:'AB',f:u=>{const w=W(u);return {plant:1,x:0.05*w,side:0.05*w,L:[0.05,0.18+0.15*Math.max(0,w),0.08,0],R:[-0.05,0.18+0.15*Math.max(0,-w),0.08,0],aL:{ik:[0.16,0.36,0.36]},aR:{ik:[-0.16,0.36+0.05*w,0.36]},head:[0,0,0.06*w]};}},
+  throw:{n:4,dur:0.9,tpl:'A',prop:'ball',f:u=>{const k=u<0.5?u*2:1-(u-0.5)*2;return idleP({lean:-0.1+0.35*(1-k),tw:-0.3*k,aR:{ik:[-0.2,0.75*k+0.35*(1-k),-0.25*k+0.45*(1-k)]},aL:{ik:[0.22,0.35,0.3]}});}},
+  photo:{n:2,dur:2,tpl:'A',prop:'cam',f:u=>idleP({aL:{ik:[0.06,0.69,0.19]},aR:{ik:[-0.06,0.69,0.19]},head:[0,0,u<0.5?0:0.05]})},
+  film:{n:2,dur:4,tpl:'A',prop:'phone2',f:u=>idleP({aL:{ik:[0.04,0.55,0.34]},aR:{ik:[-0.04,0.55,0.34]},tw:0.15*(u<0.5?1:-1)})},
+  pose:{n:2,dur:2,tpl:'AB',f:u=>idleP({side:-0.05,aL:{ik:[0.2,0.1,0.02]},aR:{ik:[-0.15,0.78,0.12]},head:[0,0,u<0.5?0.1:0.16]})},
+  mapH:{n:2,dur:3,tpl:'A',prop:'map',f:u=>idleP({lean:0.08,aL:{ik:[0.2,0.36,0.3]},aR:{ik:[-0.2,0.36,0.3]},head:[0,0.05*(u<0.5?1:-1),0]})},
+  mapPt:{n:2,dur:2.4,tpl:'A',prop:'map1',f:u=>idleP({aL:{ik:[0.16,0.34,0.3]},aR:{ik:[-0.28,0.5+0.04*u,0.38]},head:[0,-0.3,0]})},
+  binoc:{n:1,dur:1,tpl:'A',prop:'binoc',f:u=>idleP({aL:{ik:[0.05,0.7,0.16]},aR:{ik:[-0.05,0.7,0.16]}})},
+  easel:{n:4,dur:2.4,tpl:'A',prop:'easel',pts:J=>[[0,1.75,0.85],[0.4,0,0.95],[-0.4,0,0.95]],f:u=>idleP({aR:{ik:[-0.1+0.07*W(u),0.52+0.06*W2(u+0.2),0.5]},aL:{ik:[0.27,0.16,0.22]},head:[0,0.05,0]})},
+  sketch:{n:2,dur:1.4,tpl:'A',prop:'pad',f:u=>idleP({aL:{ik:[0.1,0.32,0.3]},aR:{ik:[-0.02+0.04*W(u),0.35,0.32]}})},
+  sweep:{n:4,dur:1.4,tpl:'A',prop:'broom',pts:J=>[[0.5,0,0.7],[-0.5,0,0.7]],f:u=>{const w=W(u);return idleP({lean:0.2,tw:0.2*w,aR:{ik:[-0.08+0.12*w,0.2,0.28]},aL:{ik:[0.0+0.08*w,0.45,0.2]}});}},
+  shovel:{n:4,dur:1.6,tpl:'A',prop:'shovel',pts:J=>[[0,0,0.8]],f:u=>{const k=B(u);return idleP({y:0.79-0.12*k,lean:0.15+0.35*k,aR:{ik:[-0.12,0.1+0.15*(1-k),0.3]},aL:{ik:[0.02,0.4-0.15*k,0.22]}});}},
+  wipe:{n:4,dur:1.2,tpl:'A',prop:'rag',f:u=>idleP({aR:{ik:[-0.12+0.1*cs(u*TAU),0.58+0.1*sn(u*TAU),0.42]},aL:HANGL})},
+  vendor:{n:2,dur:2.5,tpl:'A',prop:'flowers',f:u=>idleP({aR:{ik:[-0.15,0.36+0.04*u,0.32+0.06*u]},aL:{ik:[0.18,0.08,0.06]}})},
+  tray:{n:1,dur:1,tpl:'A',prop:'tray',f:u=>idleP({aR:{ik:[-0.2,0.5,0.18]},aL:HANGL})},
+  walkTray:{n:NF(8),dur:1,tpl:'A',prop:'tray',f:u=>walkP(u,{aR:{ik:[-0.2,0.5,0.18]}})},
+  walkBox:{n:NF(8),dur:1,tpl:'A',prop:'box',f:u=>walkP(u,{aL:{ik:[0.16,0.3,0.3]},aR:{ik:[-0.16,0.3,0.3]}})},
+  idleBox:{n:1,dur:1,tpl:'A',prop:'box',f:u=>idleP({aL:{ik:[0.16,0.3,0.3]},aR:{ik:[-0.16,0.3,0.3]}})},
+  walkCall:{n:NF(8),dur:1,tpl:'A',prop:'phone',f:u=>walkP(u,{aR:{ik:ear}})},
+  leanW:{n:1,dur:1,tpl:'A',pockets:1,f:u=>idleP({lean:-0.05,z:-0.03,R:{ik:[-0.09,-0.42,-0.2]},aR:A(ARM.pockets,u).aR,aL:A(ARM.pockets,u).aL})},
+  smoke:{n:3,dur:5,tpl:'A',f:u=>idleP({lean:-0.04,aR:u<0.34?{ik:[-0.04,0.64,0.16]}:{ik:[-0.15,0.22,0.22]},aL:{ik:[0.06,0.26,0.14]}})},
+  fish:{n:2,dur:4,tpl:'A',prop:'rod',pts:J=>[add(J.pel,[0,1.5,1.9]),add(J.pel,[0,-0.75,2.1])],f:u=>idleP({aL:{ik:[0.03,0.22,0.32]},aR:{ik:[-0.06,0.12+0.03*u,0.24]}})},
+  skate:{n:2,dur:1.6,tpl:'A',prop:'board',pts:J=>[[0,0,0.48],[0,0,-0.48]],f:u=>idleP({y:0.86,lean:0.06,L:{ik:[0.06,-0.66,0.18]},R:{ik:[-0.06,-0.66,-0.2]},aL:{ik:[0.38,0.2+0.04*u,0.05]},aR:{ik:[-0.38,0.2-0.04*u,-0.05]},lift:0.08})},
+  ollie:{n:4,dur:0.8,tpl:'A',prop:'board',pts:J=>[[0,0,0.48],[0,0,-0.48]],f:u=>{const k=sn(u*PI);return {y:0.86-0.12*k,lean:0.15*k,plant:1,lift:0.08+0.32*k,L:{ik:[0.06,-0.66+0.2*k,0.18]},R:{ik:[-0.06,-0.66+0.2*k,-0.2]},aL:{ik:[0.38,0.25+0.15*k,0.05]},aR:{ik:[-0.38,0.25+0.15*k,-0.05]}};}},
+  hop:{n:4,dur:0.7,tpl:'A',f:u=>{const k=Math.max(0,sn(u*TAU));return {plant:1,lift:0.14*k,L:{ik:[0.08,-0.66,0.04]},R:{ik:[-0.08,-0.5+0.0*k,-0.12]},aL:[0.2,0.35,0.5],aR:[0.2,0.35,0.5]};}},
+  pullDog:{n:2,dur:1.4,tpl:'A',f:u=>idleP({lean:-0.14-0.04*u,L:{ik:[0.09,-0.7,0.18]},R:{ik:[-0.09,-0.7,-0.06]},aR:{ik:[-0.1,0.25,0.48]},aL:[0.1,0.15,0.5]})},
+  carryKid:{n:1,dur:1,tpl:'A',f:u=>idleP({aL:{ik:[0.14,0.82,0.03]},aR:{ik:[-0.14,0.82,0.03]}})},
+  walkKid:{n:NF(8),dur:1,tpl:'A',f:u=>walkP(u,{aL:{ik:[0.14,0.82,0.03]},aR:{ik:[-0.14,0.82,0.03]}})},
+  onShoulders:{n:1,dur:1,tpl:'A',f:u=>({y:0.56,L:[1.15,1.5,0.6,0],R:[1.15,1.5,0.6,0],aL:{ik:[0.12,0.16,0.14]},aR:{ik:[-0.12,0.16,0.14]}})},
+  /* (and turning the head, for nothing: the same pictures, the head's own) */
+  sitLook:{alias:'sit',n:12,dur:7,head:LK},sitTilt:{alias:'sit',n:2,dur:4,head:u=>[0,0.15,0.16]},tilt:{alias:'idle',n:6,dur:7,head:u=>[0,0.12,0.15]},
+  curbLook:{alias:'curb',n:12,dur:7,head:LK},grassLook:{alias:'grassHug',n:12,dur:8,head:LK},dozeNod:{alias:'doze',n:4,dur:6,head:u=>[0,0,0.32+0.08*sn(u*TAU)]},
+};}
+/* (each new clip's nearest old one: the baked 3D people (?people3d) and anything missing) */
+export const LIFE_FALL={talk2:'talk',nod:'idle',laugh:'clap',shrug:'idle',point:'wave',thumb:'wave',sip:'idleCup',hair:'idle',armsX:'idle',hips:'idle',stretch:'up',bow:'idle',pat:'idle',call:'idlePhone',
+  sitTalk:'sit',sitNod:'sit',sitLaugh:'sit',sitShrug:'sit',sitPoint:'sit',sitWave:'sit',sitPhone:'sit',sitSip:'sit',sitLean:'sit',sitCross:'sit',sitStretch:'sit',sitHair:'sit',sitCall:'sit',sitEat:'sit',sitFeed:'sit',sitKnit:'sit',sitSketch:'book',doze:'sit',chess:'sit',chessB:'sit',cards:'sit',rise:'idle',
+  curb:'sitG',curbTalk:'curb',curbPhone:'curb',curbHug:'curb',curbSip:'curb',curbEat:'curb',curbWave:'curb',fishS:'curb',riseC:'idle',grassTalk:'sitG',grassLaugh:'sitG',grassEat:'sitG',grassHug:'sitG',grassLie:'sitG',grassPhone:'sitG',grassRead:'sitG',grassWave:'sitG',lotus:'sitG',riseG:'idle',
+  tieShoe:'idle',chalk:'idle',fixBike:'idle',scoop:'idle',jog:'run',jacks:'up',squat:'idle',pushup:'idle',rope:'idle',yogaT:'up',yogaW:'idle',taichi:'idle',quad:'idle',calf:'idle',puff:'idle',dance2:'dance',dance3:'dance',danceP:'dance',throw:'wave',
+  photo:'lift',film:'idlePhone',pose:'idle',mapH:'idle',mapPt:'wave',binoc:'idle',easel:'paintS',sketch:'idle',sweep:'idle',shovel:'idle',wipe:'idle',vendor:'idle',tray:'idle',walkTray:'walk',walkBox:'walk',idleBox:'idle',walkCall:'walkPhone',
+  leanW:'idlePockets',smoke:'idle',fish:'idle',skate:'idle',ollie:'idle',hop:'run',pullDog:'idle',carryKid:'up',walkKid:'walk',onShoulders:'sit',sitLook:'sit',sitTilt:'sit',tilt:'idle',curbLook:'curb',grassLook:'sitG',dozeNod:'doze'};
 /* a clip: frames, seconds, which bodies (A trousers, B skirt or long coat), the pose over u, the instrument drawn, the hand-held prop */
 let ARM=null,IKT=null;const IKS=1.06;
 const ik=(f,u)=>{const o=f(u),r={};for(const k in o)r['a'+k]={ik:o[k].map(v=>v*IKS)};return r;};
@@ -188,6 +320,7 @@ function humanClips(){const A=(f,u)=>AD(f,u);return {
   dj:{n:4,dur:1,tpl:'A',f:u=>idleP({...ik(IKT.dj,u)})},
   book:{n:1,dur:1,tpl:'A',inst:['book'],f:u=>seatP({...ik(IKT.book,u)})},
   poi:{n:4,dur:0.84,tpl:'A',f:u=>idleP({...ik(IKT.poi,u)})},
+  ...lifeClips(A),
 };}
 /* the instruments' colour (the layer channel on a player) */
 export const INSTC={gtr:0xc07a38,egtr:0xb8401c,bass:0x8a2418,hofner:0x6a2c10,violin:0x9a4416,accordion:0xa41c28,sax:0xd8a440,trumpet:0xe0b048,ubass:0x7a3412,drum:0xdcc08a,paint:0xc89a64,book:0x6a1a1a};
@@ -224,11 +357,11 @@ function drawBody(J,th,tpl,o){const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],
     L.push([k,()=>{const q=NP();cap(q,P(sh),0.056,P(el),0.05);cap(q,P(el),0.05,P(wr),0.046);part(q,TOP);
       if(!o.pockets){const h=NP();circ(h,P(add(ha,mul(nrm(sub3(wr,el)),0.006))),0.05);part(h,SKN,{sh:0.5});}/* (round mitten hands) */
       }]);}
-  if(o.prop&&o.prop!=='umb'){const h=o.prop==='phone2'?mix(J.haR,J.haL,0.5):J.haR;L.push([Z(h)+0.09,()=>prop(o.prop,J,P,Z)]);}
-  L.push(...IN);
+  if(o.prop&&o.prop!=='umb'){const h=o.prop==='phone2'?mix(J.haR,J.haL,0.5):J.haR,zk=PROPZ[o.prop];L.push([zk?zk(J,Z,o.u||0):Z(h)+0.09,()=>prop(o.prop,J,P,Z,o.u||0)]);}
+  L.push(...IN);if(o.under)L.push([-9,()=>prop(o.under,J,P,Z,0)]);/* (a stool under a seated one) */
   if(o.prop==='umb')L.push([9,()=>umbrella(J,P)]);
   L.sort((a,b)=>a[0]-b[0]);for(const e of L)e[1]();}
-function prop(k,J,P,Z){const h=J.haR;
+function prop(k,J,P,Z,u=0){const h=J.haR;if(LPROP[k])return LPROP[k](J,P,Z,u);
   if(k==='cup'){const q=NP();cap(q,P(add(h,[0,-0.035,0.01])),0.033,P(add(h,[0,0.075,0.01])),0.04);part(q,LAY,{sh:0.5});const l=NP();const a=P(add(h,[0.04,0.08,0.01])),b=P(add(h,[-0.04,0.08,0.01]));l.moveTo(a[0],a[1]);l.lineTo(b[0],b[1]);inkL(l,D.ink*1.4);}
   else if(k==='phone'||k==='phone2'||k==='phoneUp'){const m=k==='phone2'?mix(J.haR,J.haL,0.5):h,q=NP(),a=P(add(m,[-0.035,-0.07,0.03])),b=P(add(m,[0.035,0.07,0.03]));
     poly(q,[[a[0],a[1]],[b[0],a[1]],[b[0],b[1]],[a[0],b[1]]].map(p=>[p[0],p[1]]));inkF(q);}
@@ -237,6 +370,45 @@ function prop(k,J,P,Z){const h=J.haR;
 function hull(P){P=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);const lo=[],up=[];
   for(const p of P){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}for(let i=P.length-1;i>=0;i--){const p=P[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}
   up.pop();lo.pop();return lo.concat(up);}
+/* (2026-12-01) the small acts' things in hand, drawn into the picture like the cup (their colour the layer's: npclife.js sets it per act) */
+const box8=(o,ax,ay,az)=>{const r=[];for(const a of [-1,1])for(const b of [-1,1])for(const e of [-1,1])r.push(add(add(add(o,mul(ax,a)),mul(ay,b)),mul(az,e)));return r;};
+const solid=(P,pts,role,o)=>{const q=NP();poly(q,hull(pts.map(P)));if(role<0)inkF(q);else part(q,role,o);return q;};
+const line3=(P,a,b,w)=>{const q=NP(),A2=P(a),B2=P(b);q.moveTo(A2[0],A2[1]);q.lineTo(B2[0],B2[1]);inkL(q,w||D.ink);};
+const tube=(P,a,b,r,role)=>{const q=NP();cap(q,P(a),r,P(b),r);part(q,role,{sh:0.4});};
+const ring3=(P,c,r,n=18)=>{const q=NP();for(let i=0;i<=n;i++){const a=i/n*TAU,p=P(add(c,[0,r*sn(a),r*cs(a)]));i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]);}inkL(q,D.ink*2.2);};
+const ROPE=(J,u)=>{const a=u*TAU,m=mix(J.haR,J.haL,0.5);return [add(m,[0,0,0]),[m[0],Math.max(0.02,J.pel[1]+0.15+1.0*cs(a)),m[2]+0.38*sn(a)]];};
+const PROPZ={board:()=>-9,bike:(J,Z)=>Z([-0.55,0.5,0]),easel:(J,Z)=>Z([0,1,0.85]),rope:(J,Z,u)=>Z(ROPE(J,u)[1]),rod:(J,Z)=>Z(add(J.pel,[0,0.8,1])),chess:(J,Z)=>Z(add(J.pel,[0,0.1,0.45])),
+  broom:(J,Z)=>Z([J.haR[0]*0.5,0.05,0.62])+0.05,shovel:(J,Z)=>Z([0,0.05,0.7])+0.05,map:(J,Z)=>Z(mix(J.haR,J.haL,0.5))+0.1,box:(J,Z)=>Z(mix(J.haR,J.haL,0.5))+0.15};
+const LPROP={
+  cam:(J,P)=>{const m=add(mix(J.haR,J.haL,0.5),[0,0.01,0.035]);solid(P,box8(m,[0.07,0,0],[0,0.045,0],[0,0,0.03]),-1);const l=NP();circ(l,P(add(m,[0,0,0.04])),0.02);part(l,LAY,{sh:0});},
+  binoc:(J,P)=>{const m=add(mix(J.haR,J.haL,0.5),[0,0.02,0.05]);for(const x of [-0.035,0.035]){const q=NP();cap(q,P(add(m,[x,0,-0.04])),0.022,P(add(m,[x,0,0.06])),0.026);inkF(q);}},
+  map:(J,P)=>{const L2=J.haL,R2=J.haR,q=solid(P,[add(L2,[0.04,0.17,-0.05]),add(R2,[-0.04,0.17,-0.05]),add(R2,[-0.04,-0.1,0.06]),add(L2,[0.04,-0.1,0.06])],LAY,{sh:0.6});
+    const m=mix(L2,R2,0.5);line3(P,add(m,[0,0.17,-0.05]),add(m,[0,-0.1,0.06]),D.ink*0.6);line3(P,mix(add(L2,[0.04,0.04,0]),add(R2,[-0.04,0.04,0]),0),add(R2,[-0.04,0.04,0]),D.ink*0.5);},
+  map1:(J,P)=>{const L2=J.haL;solid(P,[add(L2,[0.03,0.15,-0.03]),add(L2,[-0.22,0.15,-0.03]),add(L2,[-0.22,-0.08,0.05]),add(L2,[0.03,-0.08,0.05])],LAY,{sh:0.6});line3(P,add(L2,[-0.1,0.15,-0.03]),add(L2,[-0.1,-0.08,0.05]),D.ink*0.6);},
+  pad:(J,P)=>{const m=add(mix(J.haR,J.haL,0.5),[0,-0.02,0.03]);solid(P,box8(m,[0.11,0,0],[0,0.05,-0.03],[0,0.01,0.06]),LAY,{sh:0.4});},
+  knit:(J,P)=>{const m=add(mix(J.haR,J.haL,0.5),[0,-0.03,0.02]);const q=NP();ell(q,P(m),0.07,0.05);part(q,LAY,{sh:0.8});line3(P,add(J.haR,[0,0.06,0.02]),add(J.haR,[0.03,-0.04,0]),D.ink*0.8);line3(P,add(J.haL,[0,0.06,0.02]),add(J.haL,[-0.03,-0.04,0]),D.ink*0.8);},
+  bite:(J,P)=>{const q=NP();ell(q,P(add(J.haR,[0,0.025,0.02])),0.05,0.03);part(q,LAY,{sh:0.6});},
+  ball:(J,P)=>{const q=NP();circ(q,P(add(J.haR,[0,0.03,0.02])),0.038);part(q,LAY,{sh:0.6});},
+  rag:(J,P)=>{const q=NP();blob(q,[[-0.05,0],[0.04,0.03],[0.05,-0.04],[-0.02,-0.06]].map(p=>{const c=P(J.haR);return [c[0]+p[0],c[1]+p[1]];}));part(q,LAY,{sh:0.4});},
+  bike:(J,P)=>{const X=-0.55,rw=0.33,A2=[X,rw,-0.52],F2=[X,rw,0.52],BB=[X,0.3,-0.02],SE=[X,0.86,-0.2],HT=[X,0.9,0.4];
+    ring3(P,A2,rw);ring3(P,F2,rw);for(const [a,b] of [[A2,BB],[BB,SE],[SE,A2],[BB,HT],[SE,HT],[HT,F2]])tube(P,a,b,0.018,LAY);
+    const s=NP();cap(s,P(add(SE,[0,0.04,-0.05])),0.03,P(add(SE,[0,0.04,0.07])),0.03);inkF(s);line3(P,add(HT,[0.18,0.12,0]),add(HT,[-0.18,0.12,0]),D.ink*2);},
+  easel:(J,P)=>{const T2=[0,1.72,0.82];for(const f of [[0.36,0,0.95],[-0.36,0,0.95],[0,0,0.5]])line3(P,T2,f,D.ink*1.8);
+    solid(P,[[0.32,0.92,0.8],[-0.32,0.92,0.8],[-0.32,1.46,0.76],[0.32,1.46,0.76]],LAY,{sh:0.3});line3(P,[0.38,0.9,0.81],[-0.38,0.9,0.81],D.ink*2);},
+  rope:(J,P,Z,u)=>{const [m,ap]=ROPE(J,u),q=NP(),a=P(J.haR),b=P(ap),c=P(J.haL),cx=2*b[0]-(a[0]+c[0])/2,cy=2*b[1]-(a[1]+c[1])/2;q.moveTo(a[0],a[1]);q.quadraticCurveTo(cx,cy,c[0],c[1]);inkL(q,D.ink*1.3);},
+  board:(J,P)=>{const y=Math.min(J.anL[1],J.anR[1])-0.075,m=[0,y,0];solid(P,box8(m,[0.1,0,0],[0,0.014,0],[0,0,0.4]),LAY,{sh:0.5});for(const z of [-0.27,0.27])for(const x of [-0.07,0.07]){const q=NP();circ(q,P([x,y-0.04,z]),0.03);inkF(q);}},
+  rod:(J,P)=>{const tip=add(J.pel,[0,1.5,1.9]),bt=add(J.haR,mul(nrm(sub3(J.haR,tip)),0.25));line3(P,bt,tip,D.ink*1.6);line3(P,tip,add(J.pel,[0,J.pel[1]>0.5?-0.75:-0.3,2.1]),D.ink*0.45);},
+  broom:(J,P)=>{const g=[J.haR[0]*0.5,0.06,0.62],top=add(J.haL,mul(nrm(sub3(J.haL,g)),0.1));line3(P,top,g,D.ink*1.6);solid(P,box8(g,[0.16,0,0],[0,0.05,0],[0,0,0.03]),LAY,{sh:0.8});},
+  shovel:(J,P)=>{const g=[0,0.05,0.7],top=add(J.haL,mul(nrm(sub3(J.haL,g)),0.1));line3(P,top,g,D.ink*1.6);solid(P,box8(add(g,[0,0.02,0.08]),[0.18,0,0],[0,0.012,0],[0,0.02,0.14]),LAY,{sh:0.6});},
+  flowers:(J,P)=>{const h=J.haR,q=NP();poly(q,[P(add(h,[0,-0.06,0])),P(add(h,[0.08,0.18,0.03])),P(add(h,[-0.08,0.18,0.03]))]);part(q,LAY,{sh:0.3});
+    for(const [x,y] of [[-0.05,0.22],[0.0,0.25],[0.05,0.21],[-0.02,0.19],[0.035,0.18]]){const f=NP();circ(f,P(add(h,[x,y,0.03])),0.03);part(f,TOP,{sh:0.4});}},
+  tray:(J,P)=>{const m=add(J.haR,[0,0.035,0.04]);solid(P,box8(m,[0.17,0,0],[0,0.008,0],[0,0,0.17]),LAY,{sh:0.3});const c=NP();cap(c,P(add(m,[0.04,0.02,0])),0.025,P(add(m,[0.04,0.09,0])),0.03);inkF(c);},
+  box:(J,P)=>{const m=add(mix(J.haR,J.haL,0.5),[0,0.04,0.1]);solid(P,box8(m,[0.19,0,0],[0,0.15,0],[0,0,0.14]),LAY,{sh:1});line3(P,add(m,[-0.19,0.15,0]),add(m,[0.19,0.15,0]),D.ink*0.8);},
+  cards:(J,P)=>{const m=add(J.haL,[0,0.05,0.02]);for(const a of [-0.35,0,0.35]){const q=NP(),c=P(m),w=0.03,h=0.05,ca=cs(a),sa=sn(a);poly(q,[[-w,0],[w,0],[w,h*2],[-w,h*2]].map(([x,y])=>[c[0]+x*ca-y*sa,c[1]+x*sa+y*ca]));part(q,LAY,{sh:0});}},
+  stool:(J,P)=>{const c=[J.pel[0],J.pel[1]-0.13,J.pel[2]];for(const [x,z] of [[0.13,0.11],[-0.13,0.11],[0.13,-0.11],[-0.13,-0.11]])line3(P,[c[0]+x,c[1],c[2]+z],[c[0]+x*1.15,0,c[2]+z*1.15],D.ink*1.5);solid(P,box8(c,[0.16,0,0],[0,0.02,0],[0,0,0.14]),SHO,{sh:0.5});},
+  chess:(J,P,Z,u)=>{const c=add(J.pel,[0,0.12,0.45]),top=c[1];for(const [x,z] of [[0.14,-0.14],[-0.14,-0.14],[0.14,0.14],[-0.14,0.14]])line3(P,[c[0]+x,top,c[2]+z],[c[0]+x,0,c[2]+z],D.ink*1.4);
+    solid(P,box8(c,[0.19,0,0],[0,0.018,0],[0,0,0.19]),LAY,{sh:0.5});for(const [x,z] of [[-0.08,-0.1],[0.05,-0.08],[-0.02,0.09],[0.1,0.06],[0.12,-0.12]]){const q=NP();cap(q,P([c[0]+x,top+0.02,c[2]+z]),0.012,P([c[0]+x,top+0.055,c[2]+z]),0.009);inkF(q);}},
+};
 /* the umbrella: a shaft up from the hand beside the head, a scalloped dome over it */
 function umbrella(J,P){const h=J.haR,top=[h[0]*0.6,2.02,h[2]*0.6],a=P(h),b=P(top),cx=b[0],q=NP(),rx=0.5,ry=0.2,y0=1.92;
   const s=NP();s.moveTo(a[0],a[1]);s.lineTo(b[0],b[1]+0.05);inkL(s,D.ink*1.6);
@@ -537,12 +709,14 @@ function buildHumans(){const CL=humanClips(),frames=[];let s=0;
     let y1=0,y0=0;for(const J of Js)for(const key in J){const p=J[key];if(!Array.isArray(p)||key==='head'||key==='top'||key==='mid'||key==='pel')continue;y1=Math.max(y1,p[1]);y0=Math.min(y0,p[1]);}
     const held=!!(c.inst&&c.inst[0])||(!!c.prop&&c.prop!=='umb'),mx=held?0.2+(c.inst&&c.inst[0]?(/ubass|bass|hofner|gtr/.test(c.inst[0])?0.45:0.28):0)+(c.prop==='bag'?0.12:0):0.17;
     const top=c.prop==='umb'?2.3:Math.max(y1+0.14,(c.inst||[''])[0]==='ubass'?1.95:0)+(c.inst&&c.inst[0]?0.12:0),yb=Math.min(-0.04,y0-0.08);
+    if(c.pts)for(const J of Js)for(const p of c.pts(J))y1=Math.max(y1,p[1]);/* (a big thing held: a fishing rod, a bike, an easel) */
     const xr=(J,th)=>{const C=cs(th),S=sn(th);let lo=1e9,hi=-1e9;for(const key in J){const p=J[key];if(!Array.isArray(p)||key==='head'||key==='top'||key==='mid')continue;const x=p[0]*C-p[2]*S;lo=Math.min(lo,x);hi=Math.max(hi,x);}
+      if(c.pts)for(const p of c.pts(J)){const x=p[0]*C-p[2]*S;lo=Math.min(lo,x);hi=Math.max(hi,x);}
       if(c.prop==='umb'){const x=(J.haR[0]*C-J.haR[2]*S)*0.6;lo=Math.min(lo,x-0.42);hi=Math.max(hi,x+0.42);}/* (the canopy, round the shaft's top) */return [lo,hi];};
     const boxes=VIEWS.map(th=>{let lo=1e9,hi=-1e9;const per=Js.map(J=>{const r=xr(J,th);lo=Math.min(lo,r[0]);hi=Math.max(hi,r[1]);return r;});
       return per.map(r=>{const [a,b]=held?[lo,hi]:r;return [a-mx,yb,b-a+2*mx,top-yb];});});
     for(const tp of tps)for(const ins of insts){const key=k+(ins?':'+ins:''),cells=new Int32Array(Js.length*5);HCELL[tp][key]={n:Js.length,cells};
-      Js.forEach((J,f)=>VIEWS.forEach((th,v)=>{const C=cs(th),S=sn(th);cells[f*5+v]=cell(boxes[v][f],72,()=>drawBody(J,th,tp,{prop:c.prop,pockets:c.pockets,inst:ins||null}),{nx:J.nb[0]*C-J.nb[2]*S,ny:J.nb[1]});}));}}
+      Js.forEach((J,f)=>VIEWS.forEach((th,v)=>{const C=cs(th),S=sn(th);cells[f*5+v]=cell(boxes[v][f],72,()=>drawBody(J,th,tp,{prop:c.prop,pockets:c.pockets,inst:ins||null,u:f/Js.length,under:c.under}),{nx:J.nb[0]*C-J.nb[2]*S,ny:J.nb[1]});}));}}
   /* the heads, five sides each */
   HK.heads=HEADS.map(H=>{const pr=headPrims(H),box=[-0.21,-0.16,0.42,H.hat==='top'?0.6:H.k==='afro'||H.k==='puff'?0.53:0.5];return VIEWS.map(th=>cell(box,190,()=>drawHead(H,pr,th)));});}
 const HUMANH={man:1.79,suit:1.8,woman:1.67,casual:1.65,dress:1.66,hoodie:1.76,business:1.8,casual2:1.75,punk:1.7,worker:1.78,womanA:1.68,womanB:1.68};
@@ -668,6 +842,11 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){const S=FSET,i=b.slot,K=b.h.kit,
 export function flatAlloc(b){if(!FSET)return -1;const K=FKITS[b.kit];if(!K)return -1;if(!b.fl)b.fl=K.human?humanLook(b,K):K.look(b);if(b.set)b.fl.flags=(b.fl.flags||0)|2;
   const i=FSET.alloc(b);b._pd=0;return i;}
 export function flatFree(b){FSET.free(b.slot);}
+/* (npclife.js) a body's look made now: trousers only (o.noB: the small acts are drawn on that body alone), the thing in hand's colour (o.lay) */
+export function flatLook(b,o={}){const K=FKITS[b.kit];if(!K||!K.human)return null;if(!b.fl)b.fl=humanLook(b,K);const fl=b.fl;
+  if(o.noB&&fl.tpl==='B'){fl.tpl='A';fl.pal[2]=fl.pal[3]=b.look.b[1];}if(o.lay!==undefined)fl.pal[5]=o.lay;b._pd=0;return fl;}
+/* can this body show clip c in its own clothes (a skirt drawn only for the clips that have one)? */
+export function flatHas(b,c){const q=HK.clips[c];if(!q)return false;return !b.fl||b.fl.tpl!=='B'||!!HCELL.B[q.src];}
 /* a tracked point (a hand, the head) in the world: the frame on show, turned and scaled as the figure stands */
 const _m=new THREE.Matrix4(),_e=new THREE.Euler(),_s=new THREE.Vector3(),_p=new THREE.Vector3();
 export function flatTrack(b,k,out){const K=b.h.kit,q=b._q||frameOf(K,b.c,b.t)[0],f=b._f||0,T=K.trk,tn=K.tn,s=b.s*(K.ks||1);if(!tn||k>=tn)return out.set(b.px,b.py,b.pz);const o=((q.s+f)*tn+k)*3;

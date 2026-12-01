@@ -18,7 +18,7 @@ import {updateShipFX} from './shipfx.js';
 import {updateSailing} from './sailing.js';
 import {updateDetails} from './details.js';
 import {updateFestival,FEST} from './festival.js';
-import {updateEvents,clearEventGround,EVENTS} from './events.js';
+import {updateEvents,clearEventGround,EVENTS} from './events.js';import './npclife.js';/* (the town's small acts, its people's small movements, talking to anyone: 2026-12-01) */
 import {initFauna,updateFauna,faunaRoots} from './fauna.js';
 import {updateRocket,launchRocket,ROCKET} from './rocket.js';
 import {updateRealTrees} from './realtrees.js';

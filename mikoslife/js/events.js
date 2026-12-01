@@ -14,7 +14,7 @@ import { markEvent } from './progress.js';
 import { MODEL_LIST } from './models.js';
 import { AU, muffle, recBuf } from './audio.js';
 import { dog, say, events as AEV } from './actors.js';
-import { Body, PEOPLE, seeded, boneAt, LEASH } from './people.js';
+import { Body, PEOPLE, seeded, boneAt, LEASH, LIFE } from './people.js';
 import { Performer, seatAt } from './performers.js';
 import { Q as QUAL } from './quality.js';
 import { setRadioMute, setRadioDuck } from './radio.js';
@@ -53,7 +53,7 @@ function kit(F) {
       if (!free(u, v)) { let ok = false; for (const d of [0.6, -0.6, 1.2, -1.2]) { const uu = u + Math.cos(ry) * d, vv = v - Math.sin(ry) * d; if (free(uu, vv)) { u = uu; v = vv; ok = true; break; } } if (!ok) return; } }
     const y0 = o.y ?? Y(u, v), sh = o.shirt ?? pick(SHIRTS), pa = o.pants ?? pick(PANTS), sk = o.skin ?? pick(SKIN), ha = o.hair ?? pick(HAIR), s = o.s ?? (0.92 + rnd() * 0.16), b = OBJ(u, y0, v, ry), lh = o.longHair || rnd() < 0.25;/* (the same draws either way: the rest of the event lays out as before) */
     { const seat = pose === 'chair' || pose === 'grass', still = pose === 'stand' || pose === 'sway', fw = pose === 'chair' ? 0.22 * s : 0, [x, z] = W(u + Math.sin(ry) * fw, v + Math.cos(ry) * fw);/* (seated: the hips over the seat, the feet out in front of it) */
-      const mk = () => { const r = seeded(Math.floor(x * 131 + z * 977) ^ 0x5bd1), bd = new Body(r, { ult: seat ? 0 : 0.6, set: 'ev', s, scarf: r() < 0.25, prop: still ? (r() < 0.12 ? 'cup' : r() < 0.1 ? 'phone' : null) : null });/* (seated: the light Modular people only, the Ultimate ones have no sitting clip) */
+      const mk = (g = 0) => { const r = seeded((Math.floor(x * 131 + z * 977) ^ 0x5bd1) + g * 7919), bd = new Body(r, { ult: seat ? 0 : 0.6, set: 'ev', s, scarf: r() < 0.25, prop: still ? (r() < 0.12 ? 'cup' : r() < 0.1 ? 'phone' : null) : null });/* (seated: the light Modular people only, the Ultimate ones have no sitting clip) */
         if (o.shirt !== undefined) bd.look.a[2] = o.shirt; if (o.pants !== undefined) bd.look.b[1] = o.pants;/* (the bartender in black, the doorman, the painter's blue) */ return bd; };
       EVB.cur.push({ mk, bd: null, x, y: y0, z, yaw: F.yaw + ry, clip: CLIP[pose] || 'idle', grass: pose === 'grass', mus: pose === 'stand' || pose === 'chair' || pose === 'clap' ? 0 : o.mus || 0, ph: (x * 7.3 + z * 3.1) % TAU }); }
     if (EVB.real()) return;
@@ -72,7 +72,17 @@ function kit(F) {
 const EVB = { cur: [], perf: [], fig: [], real: () => ['man', 'woman', 'casual', 'suit', 'dress'].every(k => PEOPLE.kits[k]) };
 function showEventPeople(e, dt) { const L = e.bodies; if (!L || !L.length) return; const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, ready = EVB.real(), t = FZ.t;
   if (ready && e.fig) { for (const m of e.fig) { scene.remove(m); m.geometry.dispose(); const i = e.objs.indexOf(m); if (i >= 0) e.objs.splice(i, 1); } e.fig = null; }/* (the real people are in: the stand-ins go for good) */
-  for (const q of L) { if (q.k !== undefined && q.k >= (q.occ ? PJOCC.v : (S.crowdK ?? 1))) { if (q.bd) q.bd.hide(); continue; }/* (Place Jacques-Cartier's: the hour's share of them) */ if (!q.bd) { if (!ready || !e.vis) continue; q.bd = q.mk(); } const b = q.bd; if (!e.vis) { b.hide(); continue; } const cd = Math.hypot(q.x - cx, q.y - cy, q.z - cz); if (cd > 160) { b.hide(); continue; }
+  for (const q of L) { if (q.k !== undefined && q.k >= (q.occ ? PJOCC.v : (S.crowdK ?? 1))) { if (q.bd) q.bd.hide(); continue; }/* (Place Jacques-Cartier's: the hour's share of them) */
+    /* (2026-12-01, npclife.js) coming and going: half the seated and standing-about get up after a while and walk off, and later someone new
+       walks in to the same spot (out of sight, the place's people just change) */
+    if (q.dyn === undefined) { const hq = v => ((v % 1) + 1) % 1; q.dyn = (q.clip === 'sit' || q.clip === 'sitG' || q.clip === 'idle') && !q.mus && q.k === undefined && hq(q.x * 13.7 + q.z * 7.1) < 0.5; q.stay = 60 + hq(q.x * 3.3 + q.z * 5.9) * 360; q.gen = 0; }
+    if (q.dyn && LIFE.leave) {
+      if (q.away !== undefined) { if (!e.vis) { q.away = undefined; continue; } q.away -= dt; if (q.away <= 0 && !q.coming && ready) { const nb = q.mk(++q.gen), P = q.p0 || [q.x, q.y, q.z]; nb.evk = e.id;
+          q.coming = LIFE.arrive(nb, P[0], P[1], P[2], q.yaw, q.clip, () => { q.bd = nb; q.p = q.p0; q.away = undefined; q.coming = false; q.stay = 90 + Math.random() * 360; }); if (!q.coming) q.away = 4; } continue; }
+      if (q.bd && q.bd.slot >= 0 && (q.stay -= dt) <= 0) { const P = q.p || [q.x, q.y, q.z], cd2 = Math.hypot(P[0] - cx, P[2] - cz);
+        if (cd2 > 90) { q.bd.hide(); q.bd = null; q.gen++; q.p = q.grass ? null : q.p; q.stay = 120 + Math.random() * 360; continue; }/* (far off: just someone else next time) */
+        if (LIFE.leave(q.bd, P[0], P[1], P[2], q.yaw, q.clip)) { q.p0 = q.p || [q.x, q.y, q.z]; q.bd = null; q.p = null; q.away = 20 + Math.random() * 140; continue; } q.stay = 30; } }
+    if (!q.bd) { if (!ready || !e.vis) continue; q.bd = q.mk(q.gen || 0); q.bd.evk = e.id; } const b = q.bd; if (!e.vis) { b.hide(); continue; } const cd = Math.hypot(q.x - cx, q.y - cy, q.z - cz); if (cd > 160) { b.hide(); continue; }
     if (q.grass && !q.p) { if (!b.ready) continue; q.p = seatAt(b, 'sitG', q.x, q.y + 0.03, q.z, q.yaw, []); }/* (on the grass: the hips set down on the blanket) */
     /* to the music (q.mus beats a second): the dancers pump on the beat, everyone sways side to side over two beats, the cheering wave along */
     let rate = q.clip === 'clap' ? 1.1 : 1, pitch = 0, roll = 0; if (q.mus) { const ph = t * q.mus * PI + q.ph; roll = Math.sin(ph) * (q.clip === 'dance' ? 0.05 : 0.035); pitch = Math.abs(Math.sin(ph)) * 0.02; if (q.clip === 'dance') rate = q.mus / 2; else if (q.clip === 'up') rate = q.mus / 2.4; }

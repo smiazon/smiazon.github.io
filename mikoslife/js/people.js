@@ -8,7 +8,7 @@
 // ============================================================================
 import {THREE,scene,S,heapGate} from './core.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {buildFlat,FKITS,F2,flatAlloc,flatPut,flatFree,flatTrack,flatFlush,flatRoots} from './chars2d.js';
+import {buildFlat,FKITS,F2,flatAlloc,flatPut,flatFree,flatTrack,flatFlush,flatRoots,LIFE_FALL} from './chars2d.js';
 /* (2026-11-30: everyone is drawn flat, chars2d.js; ?people3d brings back the baked 3D bodies below) */
 export const FLAT=!/[?&]people3d/.test(location.search);
 
@@ -438,6 +438,9 @@ const _eu=new THREE.Euler(),_fb=[0,0,0];
 /* a clip a kit lacks falls back to its nearest cousin (the Ultimate pack has no clapping or sitting; still kits have one frame) */
 export const FALL={dance:'clap',sitG:'sit',hang:'up',present:'wave',poi:'juggle',runBall:'run',clap:'idle',sit:'idle',up:'wave',pump:'idle',lift:'idlePhone',walkLeash:'walk',walkBag:'walk',walkPockets:'walk',walkLook:'walk',idleCup:'idle',idleUmb:'idle',idlePhone:'idle',idlePockets:'idle',look:'idle2',wave:'idle',talk:'idle',idle2:'idle',run:'walk',peck:'idle',hop:'walk',bob:'idle',eat:'idle',sniff:'idle',gallop:'walk',trot:'walk',low:'idle',
   gtr:'idle',gtrS:'sit',bass:'idle',bassL:'idle',violin:'idle',sax:'idle',trumpet:'idle',ubass:'idle',juggle:'idle',balloon:'idle',dj:'idle',paintS:'idle',accordion:'sit',piano:'sit',drum:'sit',djembe:'sit',paint:'sit',reins:'sit',book:'sit'};
+Object.assign(FALL,LIFE_FALL);/* (the small acts, npclife.js) */
+/* (2026-12-01) npclife.js: LIFE.fn(body, clip, dt) gives the clip actually played (a seated or standing body's small movements, a reaction to Miko) */
+export const LIFE={fn:null};
 function clipOf(K,c){let q=K.clips[c];while(!q&&c){c=FALL[c];q=c&&K.clips[c];}return q||K.clips.idle||K.clips.still;}
 export function hasClip(K,c){return !!K.clips[c];}
 /* a tracked bone in a clip's first frame, in the model's own space (metres, facing +z): where a seated clip's hips are, say */
@@ -508,10 +511,10 @@ export class Body{
   propNow(){return this.umbP&&S.weather==='rain'&&(!this.prop||this.prop==='pockets')?'umb':this.prop;}
   /* the clip for a base action, with the arms of whatever they carry */
   v(base){const p=this.propNow();return p&&(base==='walk'||base==='idle')?base+P2C[p]:base;}
-  play(c,dt,rate=1,reset=false){if(c!==this.c){this.pc=this.c;this.pt=this.t;this.prate=this.rate;this.w=this.pl?1:0;/* (the very first clip shows at once: no fade in from the idle it never stood in, which in frozen time never ended, seated people left standing by their chairs) */this.c=c;if(reset)this.t=0;}this.pl=1;
+  play(c,dt,rate=1,reset=false){if(LIFE.fn)c=LIFE.fn(this,c,dt);if(c!==this.c){this.pc=this.c;this.pt=this.t;this.prate=this.rate;this.w=this.pl?1:0;/* (the very first clip shows at once: no fade in from the idle it never stood in, which in frozen time never ended, seated people left standing by their chairs) */this.c=c;if(reset)this.t=0;}this.pl=1;
     this.rate=rate;this.t+=dt*rate;if(this.w>0){this.pt+=dt*(this.prate||1);this.w=Math.max(0,this.w-dt/0.35);}}
   /* drawn this frame at x,y,z facing yaw; cd = distance to the camera (picks the near or far mesh); false if it can't be yet */
-  show(x,y,z,yaw,cd=0,pitch=0,roll=0){if(FLAT){if(this.slot<0){const K=PEOPLE.kits[this.kit];if(!K||!K.flat)return false;const i=flatAlloc(this);if(i<0)return false;this.slot=i;this.h=K.hh;SHOWN.add(this);}
+  show(x,y,z,yaw,cd=0,pitch=0,roll=0){if(this.yo)yaw+=this.yo;/* (turned to Miko a moment: npclife.js) */if(FLAT){if(this.slot<0){const K=PEOPLE.kits[this.kit];if(!K||!K.flat)return false;const i=flatAlloc(this);if(i<0)return false;this.slot=i;this.h=K.hh;SHOWN.add(this);}
       this.yaw=yaw;this.cd=cd;this.px=x;this.py=y;this.pz=z;this.pp=pitch;this.pr=roll;flatPut(this,x,y,z,yaw,pitch,roll);return true;}
     const far=!this.lod?false:cd>(this.far===2?FAR2:FAR2B)?2:cd>(this.far?NEAR:NEAR2)?1:false;if(this.slot>=0&&far!==this.far)this.hide();this.far=far;
     if(this.slot<0){const h=herdFor(this.kit,far,this.set);if(!h)return false;const i=h.alloc(this);if(i<0)return false;this.h=h;this.slot=i;h.dress(i,this.look);SHOWN.add(this);}

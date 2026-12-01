@@ -4,7 +4,7 @@
 //  fretting hand, an accordion's bellows stretch between the two), and the gear they sit at or paint on (easels and canvases,
 //  stools, a piano, a drum kit), built once per site as one mesh.
 // ============================================================================
-import {THREE,scene,camera,mat} from './core.js';
+import {THREE,scene,camera,mat,noFilt} from './core.js';
 import {Body,PEOPLE,seeded,PropSet,bake,M4,HOOK,LEASH,boneAt,FLAT} from './people.js';
 
 const V3=THREE.Vector3,_a=new V3(),_b=new V3(),_c=new V3(),_d=new V3(),_e=new V3(),_X=new V3(),_Y=new V3(),_Z=new V3(),_F=new V3(),_L=new V3(),_U=new V3(0,1,0),_m=new THREE.Matrix4();
@@ -171,7 +171,8 @@ export function canvasMesh(list){const pos=[],uv=[],idx=[];const q=new THREE.Qua
   for(const [x,y,z,ry,w,h,pi,k,fs] of list){q.setFromEuler(e.set(pi,ry,0,'YXZ'));const u0=(k%4)/4,v0=1-Math.floor((k%8)/4)/2-0.5,n=pos.length/3;
     for(const [cx,cy] of [[-1,0],[1,0],[1,1],[-1,1]]){v.set(cx*w/2*fs,cy*h,0).applyQuaternion(q);pos.push(x+v.x,y+v.y,z+v.z);uv.push(u0+(cx+1)/2*0.25,v0+cy*0.5);}idx.push(n,n+1,n+2,n,n+2,n+3);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:atlas(),emissive:0x2a2420,side:THREE.DoubleSide}));scene.add(m);return m;}
+  g.computeBoundingSphere();const C=g.boundingSphere.center.clone(),r=g.boundingSphere.radius;g.translate(-C.x,-C.y,-C.z);
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:atlas(),emissive:0x2a2420,side:THREE.DoubleSide}));m.position.copy(C);scene.add(m);m.updateMatrixWorld();noFilt(m,0.92,0.45,60+r);return m;}/* (2026-12-01, the owner: the street painters' canvases never filtered either, like the art alley's: core.js noFilt; centred so its distance test works) */
 /* a round leather pouf of a stool (h high, r wide), a wooden crate, a piano stool */
 export function stoolParts(P,x,y,z,h=0.5,r=0.215,col=0x6a3a22){P.push([new THREE.CylinderGeometry(r,r*0.96,h-0.05,14),M4(x,y+(h-0.05)/2,z),col],[new THREE.CylinderGeometry(r*0.97,r,0.05,14),M4(x,y+h-0.025,z),0x8a5a36],[new THREE.TorusGeometry(r,0.012,5,16),M4(x,y+h*0.45,z,Math.PI/2,0,0),0xc8a050]);}
 /* an upright piano (its keyboard on the player's side: +z of its frame toward the player) */

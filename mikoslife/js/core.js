@@ -288,7 +288,12 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
      picture's height, whatever the screen), white noise gathered into clumps by two coarser noises, spread back to the whole 0..1 range. A look
      thresholds its light against it: dense ink in the shade, sparse in the light, the clumps carrying the surface's own texture. Fixed to the screen:
      still when the camera is, crawling a little when it moves, never flickering */
-  float speck(vec2 fc){float gs=max(1.0,1.0/(fwidth(vUv.y)*760.0));vec2 g=floor(fc/gs);return clamp((h21(g)*0.38+vn(g*0.3)*0.32+vn(g*0.075+3.7)*0.3-0.5)*1.8+0.5,0.0,1.0);}
+  float speck(vec2 fc){float gs=max(1.0,1.0/(fwidth(vUv.y)*700.0));vec2 g=floor(fc/gs);return clamp((h21(g)*0.42+vn(g*0.19)*0.32+vn(g*0.05+3.7)*0.26-0.5)*1.8+0.5,0.004,0.996);}
+  /* (speckle tuning, 2026-11-30, the owner: "yes do the speckle tuning": the print was grain from end to end, busier and muddier than the reference.
+     Now fewer, larger, softer clumps, and the grain never reaches 0 or 1, so a tone at the band's ends prints clean.) spk: the light t against the
+     grain: at or under lo solid ink (0), at or over hi bare paper (1), only between them the speckle, its density following the light, so a wall
+     turning from the light reads as a speckled gradient and the lit plane and the deep shade stay flat */
+  float spk(float t,float n,float lo,float hi){return step(n,smoothstep(lo,hi,t));}
   uniform vec4 echoP[10];uniform float echoS[10];uniform vec4 paws[16];uniform vec3 torchP,torchD;uniform float cloudY,waterY;
   uniform float tanH;uniform mat3 camRot;uniform vec3 camPos;uniform sampler2D tGlyph;uniform vec3 sunW;uniform vec2 sunUV;uniform float sunOn;
   /* is the sun blocked from here? march across the screen toward it: anything nearer the camera in the way casts the shadow */
@@ -535,14 +540,14 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         float n=speck(fc),n2=speck(fc+vec2(57.0,23.0)),dm0=lin(vUv),sk0=step(cfar*0.5,dm0),fk=(1.0-sk0)*smoothstep(40.0,420.0,dm0);
         float ts=clamp((t-0.1)/0.8+smoothstep(0.05,0.6,bl)*0.3,0.0,1.0);ts=mix(ts,0.5,fk*mix(0.35,0.2,dw));/* (the deep shade one ink, the full light bare paper; the lamps lift it; the far town eased toward the mid ink: depth) */
         ts*=1.0-smoothstep(0.35,0.95,length(dq*vec2(1.0,1.25))*1.3)*0.3;/* (the print's corners darker) */
-        ts=smoothstep(0.04,0.96,ts);float qv=ts*2.0,qi=floor(qv),qs=qi+step(n,qv-qi);vec3 I0=mix(A,B,0.6),I1=mix(C,D,0.5);
+        ts=smoothstep(0.04,0.96,ts);float qv=ts*2.0,qi=floor(qv),qs=qi+step(n,smoothstep(0.28,0.74,qv-qi));/* (speckle tuning: each ink flat, the grain only in the turn from one to the next) */vec3 I0=mix(A,B,0.6),I1=mix(C,D,0.5);
         vec3 r=qs<0.5?I0:qs<1.5?I1:E;qs*=1.5;/* (three inks: the shade, the mid, the paper; qs kept on the old scale below) */
         r=mix(r,g*1.15,smoothstep(0.45,0.85,st)*smoothstep(0.15,0.45,mx)*0.45*(1.0-wm*0.5)*step(0.5,qs));/* (a sign keeps its own colour where it's lit) */
         vec3 LIME=mix(vec3(0.68,1.0,0.2),vec3(0.62,0.92,0.1),dw);
         if(dw>0.01&&sk0<0.5){vec3 cs=texture2D(tS,vUv).rgb;float gr=smoothstep(1.04,1.22,cs.g/(max(cs.r,cs.b)+0.002))*step(0.003,cs.g);r=mix(r,qs<0.5?vec3(0.16,0.3,0.1):LIME,gr*dw*step(0.2,dw));}/* (by day the trees and lawns lime, their shade a dark green) */
-        if(sk0>0.5)r=mix(r,LIME*mix(0.6,0.9,dw),step(n2,(1.0-smoothstep(0.42,0.62,vUv.y))*0.3));/* (a lime grain low in the sky) */
-        float lc=smoothstep(0.26,0.42,ts)*(1.0-smoothstep(0.6,0.8,ts))*(1.0-sk0*0.7)*(1.0-wm*0.8)*mix(1.0,0.35+0.65*cool,dw);r=mix(r,LIME*mix(0.85,1.0,ts),step(n2,lc*0.1));/* (lime grain in the violet and magenta mids, never over the orange) */
-        float fr=smoothstep(0.03,0.28,bl)*(1.0-smoothstep(0.45,1.0,bl+t*0.3));r=mix(r,LIME,step(n2,fr*mix(0.3,0.15,dw)));/* (a lime grain round each light; its core stays gold and cream) */
+        if(sk0>0.5)r=mix(r,LIME*mix(0.6,0.9,dw),step(n2,(1.0-smoothstep(0.42,0.62,vUv.y))*0.12));/* (a lime grain low in the sky) */
+        float lc=smoothstep(0.26,0.42,ts)*(1.0-smoothstep(0.6,0.8,ts))*(1.0-sk0*0.7)*(1.0-wm*0.8)*mix(1.0,0.35+0.65*cool,dw);r=mix(r,LIME*mix(0.85,1.0,ts),step(n2,lc*0.05));/* (lime grain in the violet and magenta mids, never over the orange) */
+        float fr=smoothstep(0.03,0.28,bl)*(1.0-smoothstep(0.45,1.0,bl+t*0.3));r=mix(r,LIME,step(n2,fr*mix(0.14,0.07,dw)));/* (speckle tuning: the lime sparse) *//* (a lime grain round each light; its core stays gold and cream) */
         r*=0.97+0.04*vn(fc*0.5);/* (the paper's grain) */
         float f0=fig(vUv);if(f0>0.5){float rim=0.0,eg=0.0,dm=smoothstep(0.35,0.65,dw);for(int i=0;i<8;i++){float an=float(i)*0.7854;vec2 o=vec2(cos(an),sin(an))*px*mix(2.4,3.6,dm);if(fig(vUv+o)<0.5){eg=1.0;rim=max(rim,dot(tone(vUv+o*2.0,1.5),W3)+dot(texture2D(tB,vUv+o*2.0).rgb,W3)*bloom*1.5);}}
           rim+=dot(texture2D(tB,vUv).rgb,W3)*bloom*2.5;/* (a lamp near the figure lights its edge however dark the street behind it) */
@@ -708,19 +713,18 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
           +dot(1.0-exp(-(texture2D(tS,vUv+vec2(o3.x,-o3.y)).rgb+texture2D(tB,vUv+vec2(o3.x,-o3.y)).rgb*bloom*1.25)*1.5),W)+dot(1.0-exp(-(texture2D(tS,vUv-vec2(o3.x,-o3.y)).rgb+texture2D(tB,vUv-vec2(o3.x,-o3.y)).rgb*bloom*1.25)*1.5),W));
         float x=max(L+(L-Lb)*1.1-lk.y,0.0)/max(lk.z-lk.y,1e-3);float l=clamp((1.0-exp(-2.2*x))/0.936,0.0,1.0);l=mix(l,l*l*(3.0-2.0*l),0.5)*mix(vig,1.0,0.6);
         vec2 g2=gl_FragCoord.xy;float n=speck(g2),skC=step(cfar*0.5,d0);/* (round 4: day and night the speckle print's clumped grain, the owner's reference, on everything built; the sky stays a clean gradient, skC) */
-        vec3 duo=mix(cDark,cLight,mix(step(n,l),l,max(lk.w*0.4,skC)));duo=mix(duo,cDark*0.7,ink*0.6);/* (the ink line keeps the shapes apart) */
+        vec3 duo=mix(cDark,cLight,mix(spk(l,n,0.2,0.66),l,skC));/* (speckle tuning: the paper and the ink each flat, the grain only between; no half-colour) */duo=mix(duo,cDark*0.7,ink*0.6);/* (the ink line keeps the shapes apart) */
         if(lk2.w>0.001){/* NUIT CLAIRE BY DAY (2026-11-30, round 3, the owner: "same with the day time in nuit claire", more dynamic): still the orange
              print, but in more inks: the ink's deep brown in the shade, burnt orange where the sun strikes, a cool teal in the shade's mid-tones (the
              sky's light on the walls the sun misses), the paper's orange in the light, cream at the brightest, and whatever burns (a lamp, a lit window,
              a sign) glowing pale gold. The night's print: a 45-degree halftone in the shade, a fine ordered grain in the light, the paper's grain */
           vec2 g3=gl_FragCoord.xy;float mx=max(c.r,max(c.g,c.b)),sun=clamp((c.r-c.b)/max(mx,1e-3),0.0,1.0),shd=(1.0-smoothstep(0.04,0.26,sun))*smoothstep(0.08,0.3,mx)*(1.0-step(cfar*0.5,d0));
           vec3 bb=b*bloom;float glw=smoothstep(0.08,0.45,dot(bb,W))*smoothstep(0.1,0.5,clamp((bb.r-bb.b)/max(max(bb.r,bb.g),1e-3),0.0,1.0)+0.2);
-          float t=clamp(l,0.0,1.0),t1=clamp(t/0.58,0.0,1.0),t2=clamp((t-0.58)/0.42,0.0,1.0);
-          float d1=mix(step(n,pow(t1,0.72)),t1,max(0.12,skC)),d2=mix(step(n,t2),t2,max(0.1,skC));/* (the shade's grain a little lighter than its tone, so the day keeps its air) *//* (round 4: the halftone and the ordered grain gave way to the speckle: the shade's ink and the light's, each thrown by the same clumped grain) */
-          vec3 MIDs=mix(cDark,cLight,0.5)*vec3(1.08,0.86,0.66),MIDc=mix(vec3(0.07,0.27,0.33),cDark,0.25),HI=mix(cLight,vec3(1.0,0.94,0.78),0.55);
-          vec3 tri=mix(mix(cDark*mix(1.0,0.8,shd),mix(MIDs,MIDc,shd*0.7),d1),mix(cLight,HI,smoothstep(0.55,1.0,t2)),d2);
-          tri=mix(tri,vec3(1.0,0.9,0.56),glw*0.75);/* (what burns glows gold) */
-          tri*=0.96+0.05*vn(g3*0.55)+0.03*(h21(floor(g3*0.5))-0.5);tri=mix(tri,cDark*0.6,ink*(0.5+0.4*vn(g3*0.35+3.0)));
+          float t=clamp(l,0.0,1.0),d1=mix(spk(t,n,0.16+0.06*shd,0.68),t,skC);/* (speckle tuning: one ink and the paper, as the reference: the sunlit planes bare paper, the deep shade the ink, the grain only where the light turns; the shade facing the sky a little lower, so it speckles more) */
+          vec3 PAP=mix(cLight,vec3(1.0,0.9,0.72),0.18);/* (the paper: the hour's orange, a touch of cream for the air) */
+          vec3 tri=mix(cDark,PAP,d1);
+          tri=mix(tri,vec3(1.0,0.9,0.56),step(0.45,glw)*0.85);/* (what burns glows gold, a flat accent) */
+          tri*=0.975+0.035*vn(g3*0.55);tri=mix(tri,cDark*0.6,ink*(0.5+0.4*vn(g3*0.35+3.0)));
           duo=mix(duo,tri,lk2.w);}
         if(lk2.x>0.001){/* NUIT CLAIRE BY NIGHT (2026-11-30, round 2, the owner: "more sorta dark and refined", "a little more color to imitate the orange
              light at night", "more hybrid and textures"): a tri-tone print, ink-navy shadows, the blue only in the mid-lights, and sodium orange wherever
@@ -729,11 +733,11 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
              the lights, paper grain, the ink a little bled along the edges; all fixed to the screen's pixels and procedural (no texture read) */
           float mx=max(c.r,max(c.g,c.b)),wh=clamp((c.r-c.b)/max(mx,1e-3),0.0,1.0);vec3 bb=b*bloom;float bl=dot(bb,W),bw=clamp((bb.r-bb.b)/max(max(bb.r,bb.g),1e-3),0.0,1.0);
           float wm=max(smoothstep(0.15,0.5,wh)*smoothstep(0.12,0.45,mx),smoothstep(0.05,0.3,bl)*smoothstep(0.15,0.6,bw)*0.8);wm=max(wm,smoothstep(0.6,0.85,L))*lk2.y*(1.0-step(cfar*0.5,d0));/* (a wall only lit by a shop's glow stays mostly blue) */
-          float t=clamp(l+wm*0.3,0.0,1.0),t1=clamp(t/0.6,0.0,1.0),t2=clamp((t-0.6)/0.4,0.0,1.0);
-          float d1=mix(step(n,t1),t1,max(0.06,skC)),d2=mix(step(n,t2),t2,max(0.1,skC));/* (round 4: the speckle, not the halftone: navy ink clumped in the shade, thinning to the blue, the blue to the light) */
+          float t=clamp(l+wm*0.3,0.0,1.0),t1=clamp(t/0.6,0.0,1.0);
+          float d1=mix(spk(t,n,0.08,0.32),t1,skC),d2=mix(spk(t,n,0.5,0.78),clamp((t-0.6)/0.4,0.0,1.0),skC);/* (speckle tuning: three flat inks, navy, blue, the light, the grain only in the turns between them) */
           vec3 tri=mix(mix(cDark+cWarm*0.04*wm,mix(cMid,cWarm*0.42,wm*smoothstep(0.25,0.7,t)),d1),mix(cLight,cWarm,wm),d2);/* (the orange is in the light: a lamp's pool, not its shadow) */
-          tri*=0.955+0.055*vn(g2*0.55)+0.03*(h21(floor(g2*0.5))-0.5)-0.02*smoothstep(0.72,1.0,vn(vec2(g2.x*0.06,g2.y*0.9)));/* (paper: its grain, a few fibres) */
-          tri=mix(tri,vec3(0.84,0.88,0.98),step(n,0.015+0.05*t1)*(1.0-smoothstep(0.45,0.9,t1))*(1.0-wm)*0.6);/* (the day's dark speckle turned over: pale dots in the night's dark, the same clumped grain, 2026-11-30 the owner) */
+          tri*=0.97+0.04*vn(g2*0.55)-0.02*smoothstep(0.72,1.0,vn(vec2(g2.x*0.06,g2.y*0.9)));/* (paper: its grain, a few fibres) */
+          tri=mix(tri,vec3(0.84,0.88,0.98),step(n,0.03)*smoothstep(0.05,0.12,t)*(1.0-smoothstep(0.24,0.34,t))*(1.0-wm)*0.6*(1.0-skC));/* (speckle tuning: the pale dots only in the shade's turn, sparse) *//* (the day's dark speckle turned over: pale dots in the night's dark, the same clumped grain, 2026-11-30 the owner) */
           tri=mix(tri,cDark*0.6,ink*(0.5+0.4*vn(g2*0.35+3.0)));/* (the ink line, bled a little) */
           duo=mix(duo,tri,lk2.x);}
         col=mix(col,duo,dmix);}}
@@ -1000,6 +1004,12 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
     if(isWater(camPos+camRot*vpos(uv),wn)>0.5)k=t>0.5?vec3(0.0,0.35,0.0):vec3(1.0,0.0,ly>0.5?0.0:0.75);
     k.y=max(k.y,smoothstep(0.35,0.75,bl)*0.8);k.z*=1.0-smoothstep(0.3,0.6,bl);k.x*=1.0-smoothstep(0.5,0.9,bl);
     return k;}
+  /* the clean line's edges (speckle tuning, 2026-11-30: cheaper, so the night's figure mask costs nothing in all): where the depth jumps, and where
+     it creases, from one cross of five depth reads (1/depth is flat across any plane, so where it bends two faces meet); it was the depth's jump
+     plus the normals' turn, five normals of five reads each */
+  float lcEdge(vec2 uv){float d0=lin(uv),dl=lin(uv-vec2(px.x,0.)),dr=lin(uv+vec2(px.x,0.)),dd=lin(uv-vec2(0.,px.y)),du=lin(uv+vec2(0.,px.y));
+    float j=max(max(abs(dl-d0),abs(dr-d0)),max(abs(du-d0),abs(dd-d0)))/max(d0,0.5);float i0=1.0/d0,c=max(abs(1.0/dl+1.0/dr-2.0*i0)/px.x,abs(1.0/du+1.0/dd-2.0*i0)/px.y)*d0;
+    return max(smoothstep(0.04,0.07,j),smoothstep(0.8,1.6,c));}
   void main(){
     vec2 fc=gl_FragCoord.xy;vec3 cs=texture2D(tS,vUv).rgb,b=texture2D(tB,vUv).rgb;vec3 c=1.0-exp(-(cs+b*bloom*1.25)*1.5);
     vec2 q=vUv-0.5;float vig=1.0-dot(q,q)*0.9,asp=px.y/px.x;float d0=lin(vUv);bool sky=d0>cfar*0.5;float far=1.0-smoothstep(150.0,520.0,d0);
@@ -1009,7 +1019,7 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
          out the one for the night": the woodblock went.) By night the clean line's own night, as Hergé drew it: deep flat blues and violets in three
          steps, the lamps' pools and the lit windows flat amber and cream shapes, one thin even line round the forms (navy, not black, fading far off),
          a flat sky graded once, simple stars and the moon. Through the dusk the two cross */
-      float dw=lk.x;vec3 LC=vec3(0.0),WB=vec3(0.0);float eg=sky||dw>0.99?0.0:max(smoothstep(0.04,0.07,dedge(vUv,1.0)),smoothstep(0.3,0.45,nedge(vUv,1.0)))*(1.0-smoothstep(40.0,240.0,d0));
+      float dw=lk.x;vec3 LC=vec3(0.0),WB=vec3(0.0);float eg=sky||dw>0.99?0.0:lcEdge(vUv)*(1.0-smoothstep(40.0,240.0,d0));
       if(dw>0.01){vec3 a=soft(vUv,1.5,1.9);float l=lum(a);vec3 ch=max(mix(vec3(1.0),a/max(l,0.03),1.2),vec3(0.0));float ql=0.14+0.16*smoothstep(0.045,0.095,l)+0.26*smoothstep(0.2,0.3,l)+0.3*smoothstep(0.48,0.62,l);vec3 pc=clamp(ch*ql,0.0,1.0);/* (round 3: the three steps of flat colour meet softly: soft shading, no hard band) */
         if(sky){float h=max(vd.y,0.0);pc=mix(mix(vec3(0.72,0.86,0.96),vec3(1.0,0.76,0.5),lk.y),mix(vec3(0.3,0.55,0.86),vec3(0.5,0.55,0.82),lk.y),smoothstep(0.0,0.45,h));/* (round 3: the golden hour's flat sky, gold at the rim) */vec2 cp=vec2(atan(vd.x,-vd.z)*2.2+uTime*0.004,h*7.0);float cl=fbm(cp)*0.75+fbm(cp*2.3+4.0)*0.25-h*0.5;
           float cw=smoothstep(0.5,0.52,cl),ci=smoothstep(0.47,0.5,cl)*(1.0-cw);pc=mix(pc,vec3(0.99,0.99,0.97),cw);pc=mix(pc,vec3(0.8,0.87,0.95),ci*0.55*smoothstep(0.02,0.08,h));/* (round 3: no ink round the clouds by day, a soft blue-grey underside) */pc=mix(pc,vec3(1.0,0.97,0.86),step(0.8,lum(cs))*0.8);}/* (flat clouds, inked; the sun left as paper) */
@@ -1029,6 +1039,12 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
           float wm=max(smoothstep(0.25,0.5,wh)*smoothstep(0.1,0.18,l),smoothstep(0.12,0.3,bl)*smoothstep(0.1,0.4,bw));/* (warm light: a lamp's pool, a lit window, a sign) */
           pc=mix(pc,AMB*mix(0.75,1.0,step(0.3,l)),step(0.5,wm));pc=mix(pc,CRM,step(0.5,wm)*step(0.42,l+bl*0.5));/* (flat amber, the brightest cream: clean shapes) */
           pc=mix(pc,PL*mix(0.6,0.75,dw),smoothstep(90.0,600.0,d0)*0.6*(1.0-step(0.5,wm)));/* (the far town fades into the night air, paler) */
+          if(lk.z>0.5&&fig(vUv)>0.5){/* THE FIGURES BY NIGHT (speckle tuning, 2026-11-30: they read oddly, their colours chopped into the town's steps, big orange
+               and cream patches where a coat is warm): flat and clean, each keeping its own colours cooled into the night, in two flat tones (their own
+               light and their cool shade: the 2D figures are drawn flat and unlit, lookTOD; no stepping, it made blotches of their painted shading), a thin even line round them */
+            vec3 fo=1.0-exp(-cs*1.9);float fl=max(lum(fo),0.004);vec3 fch=mix(vec3(1.0),fo/fl,0.75);
+            pc=clamp(fch*fl,0.0,1.4)*vec3(0.58,0.66,0.96)+vec3(0.02,0.025,0.06);pc=mix(pc,PL*0.7,smoothstep(90.0,600.0,d0)*0.4);
+            float fe=0.0;for(int i=0;i<4;i++){float an=float(i)*1.5708;fe=max(fe,1.0-fig(vUv+vec2(cos(an),sin(an))*px));}pc=mix(pc,INKN,fe*0.9);eg=0.0;}
           pc=mix(pc,INKN,eg*0.85);}
         WB=pc;}
       col=mix(WB,LC,dw);}
@@ -2525,7 +2541,8 @@ function lookTOD(T){if(!T)return;const L=TODS.look,u=compMat.uniforms,F=FLATU;le
     F.uMode.value.set(1,0.3,0,0);F.uInk.value.setRGB(0.01,0.01,0.012);F.uRim.value.w=0;u.lk2.value.z=1;}/* (the figures white and flat with a black line at every hour, as Miko: the mask paints her the same; lk2.z keeps them out of the hour's grade) *//* (by day the figures white and flat with a black line, as Miko: the mask paints her the same) */
   else if(L==='sun'){u.lk.value.set(dw,VP.sun._mo||0,0,0);}
   else if(L==='cut'){u.lk.value.set(TODS.on?dw:1,0,0,0);}/* (CUT-OUTS, round 4: its day share, the ground's sheet and the lit paper by it) */
-  else if(L==='lw'){u.lk.value.set(dw,TODS.on?Math.min(1,T.g*1.1):0,0,0);if(dw>0.5){F.uMode.value.set(0,1,0,0);F.uInk.value.setRGB(0.02,0.02,0.025);}else{F.uMode.value.set(0,0.65,0,0);F.uInk.value.setRGB(0.07,0.05,0.09);F.uShd.value.set(0.5,0.56,0.8);}}
+  else if(L==='lw'){u.lk.value.set(dw,TODS.on?Math.min(1,T.g*1.1):0,0,0);if(dw>0.5){F.uMode.value.set(0,1,0,0);F.uInk.value.setRGB(0.02,0.02,0.025);}else{F.uMode.value.set(0,0,0,0);F.uInk.value.setRGB(0.015,0.02,0.06);F.uShd.value.set(0.62,0.68,0.92);}/* (speckle tuning: by night the figures flat, unlit, their shade one cool tone; the compositor cools them and lines them, from the figure mask) */
+    VIBE.mask=dw<0.99?1:0;u.lk.value.z=dw<0.99?1:0;}
   else if(L==='minuit'){u.lk.value.set(dw,0,0,0);if(dw>0.5){F.uMode.value.set(1,0.25,0,1);F.uRim.value.set(-1.2,-1.2,-1.1,1.4);}else{F.uMode.value.set(2,0,0,1);F.uRim.value.set(1,1,1,1.6);}}}
 /* the lamps' switch: a street lamp comes on at its own moment of the dusk (L.th, from where it stands), a shop's light and a sign's stay on low by day */
 export const LAMP={k:1};

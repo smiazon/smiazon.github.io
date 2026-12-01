@@ -10,7 +10,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),smooth=(e0,e1,x)=>{const t=clamp(
 
 export const DAY_SECONDS=24*60;/* one in-game day, in real seconds */
 export const START_HOUR=17,OLD_HOUR=21;/* a new game wakes in the late afternoon; old saves had the town at nine at night */
-const RISE=6,SET=19,EL_MAX=58,EL_MIN=-42;/* sunrise, sunset (hours), the sun's highest and the deepest night (degrees) */
+const RISE=7,SET=17.5,EL_MAX=58,EL_MIN=-42;/* sunrise, sunset (hours), the sun's highest and the deepest night (degrees). 2026-12-01, the owner: the night longer than the day: 10.5 h of day, 13.5 h of night */
 /* h: the hour (0-24), day: days gone by, rate: a dev speed-up, hold: a fixed hour (tests), dawn: called once each morning at sunrise */
 export const CLK={h:START_HOUR,day:0,rate:1,hold:null,dawn:[]};
 export const TOD={h:START_HOUR,el:0,n:0,b:0,g:0,d:1,dayK:1,lampK:0,winK:0,sun:new THREE.Vector3(0,1,0)};
@@ -19,13 +19,13 @@ export function setClock(h,day){CLK.h=((+h%24)+24)%24;if(day!==undefined&&isFini
 export function clockStep(dt){if(CLK.hold!==null){todFrom(CLK.hold);return;}const h0=CLK.h;CLK.h+=dt*24/DAY_SECONDS*CLK.rate;
   if(CLK.h>=24){CLK.h-=24;CLK.day++;}if(h0<RISE&&CLK.h>=RISE)for(const f of CLK.dawn)try{f(CLK.day);}catch(e){console.warn('[clock] dawn',e);}
   todFrom(CLK.h);}
-/* the sun at an hour: up from six to seven at night, a sine over the day and one under the night; east (+x) at dawn, south (+z) at noon, west at dusk */
+/* the sun at an hour: up from seven to half past five, a sine over the day and one under the night; east (+x) at dawn, south (+z) at noon, west at dusk */
 export function sunAt(h,out){const day=h>=RISE&&h<SET,u=day?(h-RISE)/(SET-RISE):(((h-SET)%24)+24)%24/(24-SET+RISE);
   const el=day?EL_MAX*Math.sin(Math.PI*u):EL_MIN*Math.sin(Math.PI*u),az=day?Math.PI*u:Math.PI*(1+u);const e=el*Math.PI/180,c=Math.cos(e);
   if(out)out.set(Math.cos(az)*c,Math.sin(e),Math.sin(az)*c);return el;}
 /* the four weights from the sun's height (degrees): day above ~8°, golden hour round the horizon, blue hour just after it's gone, night below −12° */
 export function todFrom(h){TOD.h=h;const el=sunAt(h,TOD.sun);TOD.el=el;
-  const d=smooth(6,18,el),g=smooth(-4,3,el)*(1-smooth(10,21,el)),/* (round 3: the golden hour a little longer, the last hour before sunset: ~18:00 to 19:05) */b=smooth(-13,-6,el)*(1-smooth(-3,2,el)),n=1-smooth(-14,-8,el);
+  const d=smooth(6,18,el),g=smooth(-4,3,el)*(1-smooth(10,21,el)),/* (round 3: the golden hour a little longer, the last hour before sunset: now ~16:35 to 17:40) */b=smooth(-13,-6,el)*(1-smooth(-3,2,el)),n=1-smooth(-14,-8,el);
   const s=d+g+b+n||1;TOD.d=d/s;TOD.g=g/s;TOD.b=b/s;TOD.n=n/s;
   TOD.dayK=clamp(TOD.d+TOD.g*0.75+TOD.b*0.15,0,1);
   TOD.lampK=1-smooth(-2,4,el);/* the street lamps: on as the sun touches the rim, off a little after it's up (each lamp its own moment: core.js) */

@@ -10,7 +10,7 @@
 //  Nothing in the city is removed: the lot was empty asphalt.
 // ============================================================================
 import { has as hasMedia } from './media.js';
-import { THREE, scene, camera, PI, TAU, clamp, lerp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, blobTex, PSys, addObb, TERR, addLight, VIBE, skinParts, Q } from './core.js';
+import { THREE, scene, camera, PI, TAU, clamp, lerp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, blobTex, PSys, addObb, TERR, addLight, VIBE, skinParts, Q, figFlat } from './core.js';
 import { heightAt, maskAt, M, NO_BARRIER } from './world.js';
 import { AU, recBuf } from './audio.js';
 import { Body, PEOPLE, seeded, PropSet, bake, M4, FLAT } from './people.js';
@@ -645,7 +645,7 @@ function figure(o) {
   const out = { root, hips, torso, head, L: arm(1), R: arm(-1), LL: leg(1), RL: leg(-1) };
   /* the ten parts (torso, head, upper and lower arms and legs) become one skinned mesh riding the same groups: one draw call a figure, not ten */
   root.traverse(o => { if (o.userData.g) PARTS.push([o.parent, o.userData.g]); }); for (const [b] of PARTS) for (const c of [...b.children]) if (c.userData.g) b.remove(c);
-  out.skin = skinParts(root, PARTS, M, FIG_BS); return out;
+  out.skin = skinParts(root, PARTS, M, FIG_BS); figFlat(root);/* (Nuit claire: white all over, eyes and mouth ink) */ return out;
 }
 const FIG_BS = new THREE.Sphere(new THREE.Vector3(0, 1.0, 0), 1.45);
 // ---------------------------------------------------------------- the festival's soccer pitch: across Rue Saint-Henri, on the small lot

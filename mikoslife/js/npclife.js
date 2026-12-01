@@ -494,7 +494,7 @@ function scanTalk(dt){coolT-=dt;scanT-=dt;if(scanT>0)return;scanT=0.1;cand=null;
     if(d<0.75&&(dog.speed>0.35||dog.mv)&&!(b._bT>T)&&!personOf(b)){b._bT=T+5;b.rk=pick(['laugh','wave','shrug']);b.rT=2.4;
       if(b.set==='fest'){b.ox=(b.ox||0)+dx/Math.max(d,0.1)*0.16;b.oz=(b.oz||0)+dz/Math.max(d,0.1)*0.16;FT.add(b);}/* (a fan gives a little: a step aside, back in a moment) */
       if(Math.random()<0.8){say(b,lineFor(b,true));b.rT=4;}}}}/* (2026-12-01, the owner: "make people bump into you and talk to you again": most say something) */
-const _tp=b=>{if(!b._tp)b._tp={pos:new V3(),h:b.s||1,lookT:0,body:b};b._tp.pos.set(b.px,b.py,b.pz);return b._tp;};
+const _tp=b=>{if(!b._tp)b._tp={pos:new V3(),h:b.s||1,lookT:0,body:b};b.isBody2=true;b._tp.pos.set(b.px,b.py,b.pz);return b._tp;};
 function say(b,txt){const P=personOf(b);talk.length=0;if(P){sayP(P,txt);}else sayP(_tp(b),txt);NL.said++;}
 function respond(b){coolT=0.6;const P=personOf(b),busy=b.inst&&b.inst!=='juggle';dog.happyT=Math.max(dog.happyT||0,1.2);
   const g=gestureFor(b),nv=b.phones||Math.random()<(ACTS.find(a=>a.L===b.act)||{nv:0.35}).nv;
@@ -506,7 +506,7 @@ addEventListener('keydown',e=>{if(e.code!=='KeyX'||e.repeat||!cand||coolT>0||S.m
   respond(cand);e.preventDefault();e.stopImmediatePropagation();},true);
 function tickPrompt(){const want=!!cand&&(!window.__hudPrompt||window.__hudPrompt===pr||parseFloat(window.__hudPrompt.style.opacity||0)<0.05);pr.style.opacity=want?0.92:0;}
 /* the talkers' bubbles follow them (a seated person's own spot) */
-function tickTalk(){for(const it of talk)if(it.p.body){const b=it.p.body;it.p.pos.set(b.px,b.py,b.pz);}}
+function tickTalk(){for(const it of talk){const b=it.p.body;if(b&&b.isBody2&&Number.isFinite(b.px+b.py+b.pz))it.p.pos.set(b.px,b.py,b.pz);}}/* (only our stand-ins (_tp): a walker (actors.js Person) has a .body of its own, the 3D torso group, no px: its place was set NaN every frame it spoke, and the NaN guard sent it off; 2026-12-01, the owner: "if i hit x or simply walk to people they disapear") */
 
 // ---------------------------------------------------------------- per frame (driven from actors.js's people list, as the performers are)
 let gT=0;

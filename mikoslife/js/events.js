@@ -7,7 +7,7 @@
 //  Each one builds the first time Miko comes near and hides when he's far.
 // ============================================================================
 import { has as hasMedia } from './media.js';
-import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE, noFilt } from './core.js';
+import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE, noFilt, figFlat } from './core.js';
 import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack } from './world.js';
 import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from './festival.js';
 import { markEvent } from './progress.js';
@@ -123,11 +123,11 @@ function wallDist(F, u0, v0, du, dv, max = 60) { for (let t = 0.5; t < max; t +=
 
 // ---------------------------------------------------------------- performers: the festival's rigged people, a guitar on a strap, a mic
 function performer(o) { const f = figure({ shirt: o.shirt, pants: o.pants ?? 0x1a1c22, skin: o.skin ?? 0xe0b8a0, hair: o.hair ?? 0x2a1a10, shoes: o.shoes ?? 0x141416, cap: o.cap, beard: o.beard, sleeve: o.sleeve });
-  const hm = b => { const g = new Batch({ single: true }); b(g); return new THREE.Mesh(g.geometry(), PM); };
+  const hm = (b, fl = 1) => { const g = new Batch({ single: true }); b(g); const m = new THREE.Mesh(g.geometry(), PM); if (fl) figFlat(m); return m; };/* (fl: hair and coat white all over in Nuit claire, as the body; the glasses not) */
   if (o.mop) f.head.add(hm(b => { b.add(SPH, mat(0, 0.15, -0.005, 0, 0, 0, 0.122, 0.1, 0.125), o.hair); b.add(SPH, mat(0, 0.1, -0.04, 0, 0, 0, 0.12, 0.1, 0.1), o.hair); b.add(BOX, mat(0, 0.17, 0.085, 0.3, 0, 0, 0.2, 0.04, 0.06), o.hair); }));
   if (o.long) f.head.add(hm(b => { b.add(SPH, mat(0, 0.04, -0.05, 0, 0, 0, 0.12, 0.2, 0.08), o.hair); for (const d of [-1, 1]) b.add(SPH, mat(d * 0.09, 0.02, 0.0, 0, 0, 0, 0.04, 0.16, 0.06), o.hair); }));
-  if (o.round) f.head.add(hm(b => { for (const d of [-1, 1]) b.add(new THREE.TorusGeometry(0.026, 0.005, 5, 14), mat(d * 0.037, 0.115, 0.108, 0, 0, 0), 0xd8c070); b.add(BOX, mat(0, 0.118, 0.11, 0, 0, 0, 0.02, 0.004, 0.004), 0xd8c070); }));
-  if (o.specs) f.head.add(hm(b => { for (const d of [-1, 1]) b.add(BOX, mat(d * 0.037, 0.115, 0.108, 0, 0, 0, 0.05, 0.03, 0.006), 0x1a1a1a); }));
+  if (o.round) f.head.add(hm(b => { for (const d of [-1, 1]) b.add(new THREE.TorusGeometry(0.026, 0.005, 5, 14), mat(d * 0.037, 0.115, 0.108, 0, 0, 0), 0xd8c070); b.add(BOX, mat(0, 0.118, 0.11, 0, 0, 0, 0.02, 0.004, 0.004), 0xd8c070); }, 0));
+  if (o.specs) f.head.add(hm(b => { for (const d of [-1, 1]) b.add(BOX, mat(d * 0.037, 0.115, 0.108, 0, 0, 0, 0.05, 0.03, 0.006), 0x1a1a1a); }, 0));
   if (o.coat) f.torso.add(hm(b => { b.add(new THREE.CylinderGeometry(0.205, 0.19, 0.56, 10).translate(0, 0.25, 0), mat(0, -0.02, 0, 0, 0, 0, 1, 1, 0.68), o.coat); }));
   if (o.gtr !== undefined) { const gt = guitar(!!o.gtr); gt.position.set(-0.02, o.gtr ? 0 : 0.06, 0.15); gt.rotation.set(0.12, 0, (o.gtr ? -1.15 : -1.05) * (o.lefty ? -1 : 1)); if (o.lefty) gt.scale.x = -1; f.torso.add(gt); strap(f, !!o.gtr); f.inst = gt; }
   if (o.sticks) { f.sticks = true; for (const arm of [f.L, f.R]) { const st2 = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.011, 0.4, 6), new THREE.MeshLambertMaterial({ color: 0xd8b880 })); st2.position.set(0, -0.3, 0.13); st2.rotation.x = 1.35; arm.el.add(st2); } }
@@ -1457,8 +1457,8 @@ document.body.appendChild(artCap);
 /* (2026-11-30, the owner: a painting looked at closely is shown clear, like the TV: its own image over a dark ground, above the glasses' look) */
 const artClr = document.createElement('div'); artClr.style.cssText = "position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .6s;background:#e5e0d4";
 const artImg = document.createElement('img'); artImg.alt = ''; artImg.style.cssText = "max-width:84vw;max-height:70vh;box-shadow:0 1px 2px rgba(31,29,26,.2),0 16px 40px rgba(10,8,6,.3);transform:translateY(-7vh)"/* (on the paper ground, clear of its caption) */; artClr.appendChild(artImg); document.body.appendChild(artClr);
-const artClear = on => { if (on && PF.a && !PF.a.mural && hasMedia(`assets/art/${PF.a.k}.jpg`)) { if (!artImg.src.endsWith(`assets/art/${PF.a.k}.jpg`)) artImg.src = `assets/art/${PF.a.k}.jpg`; artClr.style.opacity = 1; } else artClr.style.opacity = 0; };
-function focusArt(a) { PF.on = true; PF.a = a; PF.phase = 'out'; PF.capT = undefined; PF.look.copy(camera.position).addScaledVector(camera.getWorldDirection(_fw), 3); S.camOut = paintCam; dog.sitReq = true;
+const artClear = (on, now) => { if (on && PF.a && !PF.a.mural && hasMedia(`assets/art/${PF.a.k}.jpg`)) { if (!artImg.src.endsWith(`assets/art/${PF.a.k}.jpg`)) artImg.src = `assets/art/${PF.a.k}.jpg`; if (now) { artClr.style.transition = 'none'; artClr.style.opacity = 1; void artClr.offsetWidth; artClr.style.transition = 'opacity .6s'; } else artClr.style.opacity = 1; return true; } artClr.style.opacity = 0; return false; };/* (now: at once, no fade in: 2026-12-01, the owner) */
+function focusArt(a) { PF.on = true; PF.a = a; PF.phase = 'out'; PF.capT = undefined; artClear(true, true);/* (the clear painting on its paper at once, the moment it's chosen; the camera's dip and cut happen under it) */ PF.look.copy(camera.position).addScaledVector(camera.getWorldDirection(_fw), 3); S.camOut = paintCam; dog.sitReq = true;
   const [, ti, ar, yr] = REAL[a.k] || [0, '', '', '']; artCap.innerHTML = `<div style="font-size:min(5vw,38px);font-weight:600;letter-spacing:-.01em">${ti}</div><div style="font-weight:600;letter-spacing:.18em;font-size:12px;color:#ffc96b;margin-top:8px">${ar.toUpperCase()} · ${yr}</div>`;
   artPr.style.opacity = 0; muffle(true); setRadioDuck(0.3); }
 function unfocusArt() { if (!PF.on || PF.phase === 'leave') return; PF.phase = 'leave'; artCap.style.opacity = 0; artClear(false); }

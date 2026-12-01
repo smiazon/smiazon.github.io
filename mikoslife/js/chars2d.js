@@ -868,7 +868,7 @@ function humanKit(name){const ks=HUMANH[name]/1.79;return {name,flat:1,human:1,s
    head's side + 5 × the body's), the palette (skin, top, hem; upper sleeve, lower sleeve, layer; hair, hat, hat band or dyed hair;
    waist or skirt, legs, shoes, soles), and two numbers: the patterns and the face */
 export {FLATU};/* (2026-11-30: kept in core.js, where each pair sets them) */
-/* uMode: x fill (0 their colours, 1 all white, 2 all black), y how much the scene lights them (1, or 0 flat), w the rim over the ink too (1); uInk
+/* uMode: x fill (0 their colours, 1 all white, 2 all black), y how much the scene lights them (1, or 0 flat), z the sets' people in the figure mask too (1: Nuit claire), w the rim over the ink too (1); uInk
    the outline; uRim: colour and strength of the rim light the scene's lamps cast round their edges; uShd: the shade's tint */
 const VS_PARS=`attribute vec4 iP,iX,iB,iBb,iBq,iH,iHq,iHa,iL,iC2,iC3;attribute vec3 iC0,iC1;varying vec4 vUv2,vY,vM,vG,vC3;varying vec3 vC0,vC1,vC2;varying float vBx;`;
 const VS_POS=`vec3 toC=cameraPosition-iP.xyz;vec2 hz=toC.xz;float hl=length(hz);hz=hl>1e-4?hz/hl:vec2(0.,1.);vec3 Rt=vec3(hz.y,0.,-hz.x);
@@ -984,7 +984,7 @@ float okT=step(vY.y-1e-4,vY.x),okB=step(vY.x,vY.z+1e-4)*step(-0.002,vBx)*step(vB
 float cT=dot(ta,vec4(1.))+tb.x+tb.y+tb.z,cB=ba.x+ba.z+ba.w+bb.x+bb.y+bb.z,vT=tb.w/max(cT,1e-3),fT=smoothstep(0.42,0.52,vT)*(1.-vY.w);
 float aT=min(cT,1.),aB=min(cB,1.),kT=mix(1.,1.-aB,fT),kB=mix(1.-aT,1.,fT),cov=kT*cT+kB*cB;if(cov<0.5)discard;
 #ifdef F2_MASK
-if(mod(floor(vM.x/2.0),2.0)>0.5)discard;
+if(uMode.z<0.5&&mod(floor(vM.x/2.0),2.0)>0.5)discard;/* (the sets' people, the festival crowd and the events', kept out; Nuit claire (uMode.z) takes them in: white with a line like everyone) */
 #else
 vec4 W0=kT*ta+vec4(kB*ba.x,0.,0.,0.),W1=vec4(kT*tb.xy,kB*ba.zw),W2=vec4(kB*bb.xy,kT*tb.z+kB*bb.z,0.);
 vec2 fw2=fwidth(vUv2.xy)*${AW}.0;float fp=max(fw2.x,fw2.y),kk=mix(16.0,1.0,smoothstep(0.3,1.8,fp));

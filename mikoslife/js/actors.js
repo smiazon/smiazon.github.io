@@ -4,7 +4,7 @@
 import {Q} from './quality.js';
 import {barkTex,THREE,PI,TAU,R,RI,pick,chance,clamp,lerp,damp,smooth,angDiff,mat,V3,_c,S,scene,camera,viewWedge,inWedge,wedgeMoved,VIEW,
   SPH,SPH0,CYL,CYL6,BOX,CONE,geoFrom,Batch,matProps,matGlow,rimify,uTime,glowTex,petalTex,heartTex,blobTex,PSys,
-  moveCircle,groundAt,solidAt,addObb,mkCanvas,toTex,JPF,NEON,compMat,world,uWind} from './core.js';
+  moveCircle,groundAt,solidAt,addObb,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat} from './core.js';
 import {shuttleKit} from './boats.js';
 import {loadRealTrees,REAL_MID} from './realtrees.js';
 import {lineAt} from './lines.js';
@@ -503,7 +503,7 @@ class Cat{
     const eyes=new THREE.Mesh(CAT_EYES,CAT_EYE);eyes.position.set(0,0.008,0);eyes.scale.set(1,0.009,1);this.head.add(eyes);this.eyes=[eyes];
     this.tail=[];let par=new THREE.Group();par.position.set(0,0.04,-0.1);this.body.add(par);for(let i=0;i<6;i++){const g=new THREE.Group();if(i)g.position.z=-0.04;par.add(g);part(2+i,CAT_TAIL,m,[0,0,0]);this.tail.push(g);par=g;}
     this.skin=catSkin(parts,[this.body,this.head,...this.tail],this.g);
-    this.hissT=0;this.blinkT=R(2,6);this.jumpT=0;this.ph=Math.random()*10;this.g.position.set(1e5,0,1e5);}
+    figFlat(this.g);/* (Nuit claire: a black cat white all over too; wow.js's cushion cats are 3D) */this.hissT=0;this.blinkT=R(2,6);this.jumpT=0;this.ph=Math.random()*10;this.g.position.set(1e5,0,1e5);}
   place(){const cand=SPOTS.catPerch;for(let i=0;i<20;i++){const c=cand[Math.floor(Math.random()*cand.length)];if(!c)return;const d=distDog(c.p[0],c.p[2]);if(d>15&&d<70){this.g.position.set(...c.p);this.g.rotation.y=c.ry;return;}}}
   update(dt,t){this._u(dt,t);this.realize(dt);}
   /* flat (chars2d.js): the drawn cat, sitting, hissing or leaping, its eyes shining; the old skinned one stands in until it's ready */
@@ -659,7 +659,7 @@ class Person{
       this.g.visible=dd<80;
     }
     if(this.umb)this.umb.rotation.z=Math.sin(t*1.3+this.ph)*0.05-0.08;
-    this.g.position.copy(this.pos);this.g.rotation.y=this.yaw;if(Math.hypot(this.pos.x-camera.position.x,this.pos.z-camera.position.z)<1.3)this.g.visible=false;
+    this.g.position.copy(this.pos);this.g.rotation.y=this.yaw;if(!this.bd.ready&&Math.hypot(this.pos.x-camera.position.x,this.pos.z-camera.position.z)<1.3)this.g.visible=false;/* (only the old 3D stand-in steps out of a close camera: 2026-12-01, the owner: "if i hit x or simply walk to people they disapear". The camera comes within 1.3 m of whoever Miko walks up to or talks with (it pulls in, it swings round to frame them); the drawn body now stays, and only steps out with the camera truly inside it: realize) */
     this.sayT-=dt;if(dd<3.2&&this.sayT<0){this.sayT=R(16,26);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk))&&!talk.length&&Math.random()<0.6)sayP(this,lineAt(this.pos.x,this.pos.z));}
     if(this.cam&&Math.random()<dt*0.08&&dd<30){spawn({type:'flash',x:this.pos.x,y:this.pos.y+1.3,z:this.pos.z,life:0.12,t:0});audioQ.push(['shutter',this.pos.x,this.pos.z]);}
     if(this.g.visible&&dd<45)shadowAt(this.pos.x,this.pos.y,this.pos.z,this.umb?0.9:0.55,this.umb?0.9:0.45,this.yaw);

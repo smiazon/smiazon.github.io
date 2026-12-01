@@ -5,7 +5,7 @@
 //  actors.js (updateDog) still runs the state machine and drives the joints; poseMiko() then refines them:
 //  planted feet (two-bone IK), the double-suspension gallop, the IG sit, lying down, the donut, eating.
 // ============================================================================
-import {THREE,PI,TAU,clamp,lerp,damp,S,SPH,BOX,rimify,scene} from './core.js';
+import {THREE,PI,TAU,clamp,lerp,damp,S,SPH,BOX,rimify,scene,figFlat} from './core.js';
 
 /* Miko's one true look (the appearance editor is gone): red fawn, white chest, socks, blaze and tail tip; bare, only her teal collar (2026-11-28:
    the navy sweater and the red tuque are still built, hidden: D.sweater, D.tuque) */
@@ -247,6 +247,7 @@ export function buildMiko(Dref){D=Dref;
   // standing reference for updateDog's joint angles (sit, jump, fly, radio): its "stand" maps onto this rig's stand
   R0.std=D.legs.map(L=>solve(L,L.z0,L.ph,L.hind?-0.12:-0.28,0));
   if(!/[?&]mikosplit/.test(location.search))mergeMiko(root,[D.sweater,D.tuque,D.phones,D.radioMouth,D.radioHeld,D.caseHeld,D.glasses,D.tongue,...D.sleeves]);
+  figFlat(root);/* (Nuit claire: her coat white all over at every hour, its shade never read as ink; the shiny nose and eyes always ink) */
   return root;}
 /* her ~45 parts drawn as one skinned mesh per material (2026-11-30, 60 fps round 2): each rigid part becomes a bone of its own (so a scaled
    eye or a turned ear moves exactly as before), each skinned part keeps its weights; the parts stay in the tree as bones, out of every pass
@@ -297,7 +298,8 @@ const _p=new V();
 export function poseMiko(dog,dt,t){if(!D)return;
   const fly=!!S.mikoFly,gr=dog.grounded&&!fly,sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed,gk=sp<0.08?0:sp<1.9?1:sp<5.2?2:3,P=dog.phase,still=sp<0.1&&gr&&!dog.mv;
   Z.gal=damp(Z.gal,gr&&gk===3?1:0,6,dt);Z.air=damp(Z.air,gr?0:1,18,dt);Z.fly=damp(Z.fly,fly?1:0,6,dt);
-  const curl=dog.curl||0;dog.lie=damp(dog.lie||0,dog.lieWant&&!dog.curlWant&&still?1:0,dog.lieWant?1.6:6,dt);const lie=dog.lie*(1-curl);
+  const WK=dog.wk;if(WK){if(WK.curl!=null)dog.curl=WK.curl;}/* (the waking, onboard.js: the scene holds curled and lying itself, at its own slow pace) */
+  const curl=dog.curl||0;dog.lie=damp(dog.lie||0,dog.lieWant&&!dog.curlWant&&still?1:0,dog.lieWant?1.6:6,dt);if(WK&&WK.lie!=null)dog.lie=WK.lie;const lie=dog.lie*(1-curl);
   if(dog.eatT>0&&!(Z.eatT>0))Z.kind=dog.eatT<2.8?'water':'food';Z.eatT=dog.eatT;const kind=dog.eatKind||Z.kind;/* home.js: water 2.6 s, food 3 s */
   Z.eat=damp(Z.eat,dog.eatT>0.12&&gr?1:0,dog.eatT>0.12?6:3.5,dt);const eat=Z.eat;
   const radio=dog.radio||0,sit=clamp(dog.sit,0,1)*(1-curl)*(1-lie),ws=Math.max(sit,lie,curl),B=D.body;
@@ -329,6 +331,11 @@ export function poseMiko(dog,dt,t){if(!D)return;
   if(dog.wakeT>0){dog.wakeT=Math.max(0,dog.wakeT-dt);const u=1-dog.wakeT/2.6,st=Math.sin(PI*clamp(u/0.55,0,1))*(1-curl)*(1-lie),yw=Math.sin(PI*clamp((u-0.45)/0.55,0,1))*(1-curl)*(1-lie);
     const W=[0.3*st,-0.2*st-0.5*yw,0.3*yw,Math.max(0,0.6*yw-Math.max(0,D.jaw.rotation.x))];B.rotation.x+=W[0];D.neck.rotation.x+=W[1];D.head.rotation.x+=W[2];D.jaw.rotation.x+=W[3];
     queueMicrotask(()=>{B.rotation.x-=W[0];D.neck.rotation.x-=W[1];D.head.rotation.x-=W[2];D.jaw.rotation.x-=W[3];});}
+  /* the waking's own small moves (onboard.js dog.wk, all 0..1): st a long stretch lying, nose reaching out; yw a yawn, head back and jaw
+     wide; up the head lifted off the paws; lk the head turned (radians, to the window); laid over this frame only, as the waking above */
+  if(WK){const st=WK.st||0,yw=WK.yw||0,up=WK.up||0,lk=WK.lk||0,W=[-0.5*st-0.55*yw-0.75*up,0.35*st+0.3*yw+0.6*up,Math.max(0,0.62*yw-Math.max(0,D.jaw.rotation.x)),lk*0.6,lk*0.4,-0.06*st];
+    D.neck.rotation.x+=W[0];D.head.rotation.x+=W[1];D.jaw.rotation.x+=W[2];D.neckBase.rotation.y+=W[3];D.head.rotation.y+=W[4];B.rotation.x+=W[5];
+    queueMicrotask(()=>{D.neck.rotation.x-=W[0];D.head.rotation.x-=W[1];D.jaw.rotation.x-=W[2];D.neckBase.rotation.y-=W[3];D.head.rotation.y-=W[4];B.rotation.x-=W[5];});}
   // -- legs
   D.root.updateMatrixWorld(true);
   const pw=gk>0&&gr?clamp(sp/0.5,0,1):0,G=GA[Math.max(0,gk-1)];
@@ -371,5 +378,10 @@ export function poseMiko(dog,dt,t){if(!D)return;
   // -- rose ears: folded back at rest, half-pricked when something catches her eye, pinned flat at the gallop (updateDog's angles read, never written back)
   D.ears.forEach(e=>{const s=e.userData.s,a=clamp((e.rotation.x+1.25)/0.8,0,1),pin=clamp((-1.25-e.rotation.x)/0.45,0,1),f=e.userData.flap;f.rotation.x=-0.83+0.62*a-0.25*pin;f.rotation.z=s*(-0.78+0.38*a);});
   // -- drowsy eyes lying down
-  if(lie>0.3)D.eyes.forEach(e=>e.scale.y*=lerp(1,0.35,smt(0.3,1,lie)));
+  if(lie>0.3&&!(WK&&WK.eye!=null))D.eyes.forEach(e=>e.scale.y*=lerp(1,0.35,smt(0.3,1,lie)));
+  // -- the waking: breath slow and deep asleep, an ear's flick, the eyes as the scene has them; and where her head is, for its camera
+  if(WK){const br=WK.br||0;if(br>0.001){const k=1+br*0.035*Math.sin(t*1.5);D.front.scale.x*=k;D.front.scale.y*=k;}
+    if(WK.ear)D.ears.forEach(e=>{if(e.userData.s>0){const f=e.userData.flap;f.rotation.x+=0.55*WK.ear;f.rotation.z+=0.35*WK.ear;}});
+    if(WK.eye!=null)D.eyes.forEach(e=>e.scale.y=0.0085*Math.max(0.12,WK.eye));
+    if(WK.head)D.head.getWorldPosition(WK.head);}
 }

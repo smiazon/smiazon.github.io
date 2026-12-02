@@ -16,10 +16,10 @@ const LOOP_S = 3600;
 const R = { open: false, st: 0, vol: 0.8, audio: null, ctx: null, staticG: null, ok: {}, tuneT: 0 };
 try { const s = JSON.parse(localStorage.getItem('miko.radio') || '{}'); if (s.st >= 0 && s.st <= 3) R.st = s.st; if (s.vol >= 0) R.vol = s.vol; } catch (e) {}
 const save = () => { try { localStorage.setItem('miko.radio', JSON.stringify({ st: R.st, vol: R.vol, uns: [...R.uns] })); } catch (e) {} };
-// stations are earned: Mark's show is in Miko's paws from the start, the second station at 7 places, the third with all 15
-const UNLOCK_AT = { 1: 7, 2: 0, 3: 15 };
-R.uns = new Set([2]); R.fresh = false;
-export function resetRadio() { R.uns = new Set([2]); R.fresh = false; R.gift = false; R.st = 0; if (R.audio) loadStation(0); }/* a new game: Mark's show only, off until the opening hands the radio over */
+// stations are earned: Station 1 and Mark's show are in Miko's paws from the start (2026-12-01, the owner: Station 1 too, and the default), the third with all 15
+const UNLOCK_AT = { 1: 0, 2: 0, 3: 15 };
+R.uns = new Set([1, 2]); R.fresh = false;
+export function resetRadio() { R.uns = new Set([1, 2]); R.fresh = false; R.gift = false; R.st = 0; if (R.audio) loadStation(0); }/* a new game: Mark's show only, off until the opening hands the radio over */
 try { const s = JSON.parse(localStorage.getItem('miko.radio') || '{}'); if (Array.isArray(s.uns)) for (const n of s.uns) R.uns.add(n); } catch (e) {}
 const has = n => (window.__mikoDev && window.__mikoDev.radio) || R.uns.has(n);
 if (R.st && !has(R.st)) R.st = 0;

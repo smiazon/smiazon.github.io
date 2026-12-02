@@ -160,7 +160,7 @@ export function vibeKey(e) { const c = e.code; if (e.ctrlKey || e.metaKey || e.a
 addEventListener('miko-tune', () => { if (!VB.tuning) VB.radioAt = false; });
 function radio(d) { VB.tuning = true; VB.radioAt = true; try { radio0(d); } finally { VB.tuning = false; } }
 function radio0(d) { const on = radioOn(), n0 = radioStation(); if (!VB.last) VB.last = n0 || 2;
-  if (!d) { if (on) { VB.last = n0; tune(0); } else tune(stationUnlocked(VB.last) ? VB.last : 2); return; }
+  if (!d) { if (on) { VB.last = n0; tune(0); } else tune(stationUnlocked(VB.last) ? VB.last : 1); return; }
   let n = on ? n0 : VB.last; for (let i = 0; i < 3; i++) { n = ((n - 1 + d + 3) % 3) + 1; if (stationUnlocked(n)) break; } VB.last = n; tune(n); }
 export const vibeHint = () => radioOn() && [1, 2, 3].filter(stationUnlocked).length > 1 ? '← → station · r radio · c leave' : 'r radio · c leave';
 

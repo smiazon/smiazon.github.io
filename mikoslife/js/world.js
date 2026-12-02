@@ -16,7 +16,7 @@ import {THREE,PI,TAU,R,RI,rand,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
 import {buildHorizon} from './horizon.js';
 import {Q as QUAL,loadTex} from './quality.js';import {has as hasMedia} from './media.js';
 import {setFrontData,frontSpec,KMAP,hx as hexN,paintDisplay,hashS} from './storefronts.js';
-import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod,cellSplit,noFilt} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
+import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod,cellSplit,noFilt,SIGNMASK} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
 import {RICH_CELLS,RICH_COLS,RICH_PER,RICH_PAGES,paintRichPage,richKind,bizFam,initBiz,softFigure} from './interiors.js';
 import {mergeReal,REAL,realBiz} from './realdata.js';
 
@@ -2918,7 +2918,7 @@ function buildFlyJin(){const r=D.roads.find(q=>q.n==='Impasse Evans');if(!r||!r.
     const ys=[90,245,400,620,775,930];'FLYJIN'.split('').forEach((ch,i)=>{for(const [blur,col,w] of [[38,'#ff1030',0],[18,'#ff2040',0],[6,'#ff6a7a',0]]){q.shadowColor=col;q.shadowBlur=blur;q.strokeStyle=col;q.lineWidth=10;q.strokeText(ch,80,ys[i]);}
       q.shadowBlur=8;q.shadowColor='#ff5060';q.fillStyle='#fff0f2';q.fillText(ch,80,ys[i]);});/* white tube core, red glow */
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
-    for(const f of [1,-1]){const pl=new THREE.Mesh(new THREE.PlaneGeometry(sW,sH),m);pl.position.set(bx+g0.tx*f*0.17,base+sBot+sH/2,bz+g0.tz*f*0.17);pl.rotation.y=ry+(f>0?0:PI);scene.add(pl);}
+    for(const f of [1,-1]){const pl=new THREE.Mesh(new THREE.PlaneGeometry(sW,sH),m);pl.position.set(bx+g0.tx*f*0.17,base+sBot+sH/2,bz+g0.tz*f*0.17);pl.rotation.y=ry+(f>0?0:PI);scene.add(pl);(SIGNMASK.x||(SIGNMASK.x=[])).push(pl);SIGNMASK.m.push(pl);}/* (2026-12-01, the owner: the neon keeps its colours in every look, as the business signs do: core.js sgKeep) */
     for(let i=0;i<6;i++){const y=sTop-(i+0.5)*sH/6;addHalo(bx+g0.tx*0.8,y,bz+g0.tz*0.8,sW*1.9,'#ff2030',0.45);}}
   // "LOVE WILL BRING YOU HOME" in pink-red neon tubes on a black backing, standing off the wall under the big sign
   {const c=mkCanvas(1024,340),q=c.getContext('2d');q.fillStyle='#000';q.fillRect(0,0,1024,340);q.textAlign='center';q.textBaseline='middle';
@@ -2926,7 +2926,7 @@ function buildFlyJin(){const r=D.roads.find(q=>q.n==='Impasse Evans');if(!r||!r.
     neon('LOVE WILL BRING',92,104);neon('YOU HOME',206,104);q.font='52px sans-serif';q.shadowColor='#ff2a4a';q.shadowBlur=24;q.fillStyle='#ffd0d8';for(let i=0;i<9;i++)q.fillText('♥',112+i*100,296);
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false});
     const pw=2.8,ph=0.93,py=base+2.9;/* as wide as the lane allows */props.add(BOXB,mat(bx+g0.tx*0.3,2.15,bz+g0.tz*0.3,0,ry,0,pw+0.2,ph+0.2,0.08),0x0a0406);
-    for(const f of [1,-1]){const pl=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),m);pl.position.set(bx+g0.tx*(0.3+f*0.05),py,bz+g0.tz*(0.3+f*0.05));pl.rotation.y=ry+(f>0?0:PI);scene.add(pl);}
+    for(const f of [1,-1]){const pl=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),m);pl.position.set(bx+g0.tx*(0.3+f*0.05),py,bz+g0.tz*(0.3+f*0.05));pl.rotation.y=ry+(f>0?0:PI);scene.add(pl);(SIGNMASK.x||(SIGNMASK.x=[])).push(pl);SIGNMASK.m.push(pl);}
     for(const u of [-0.8,0,0.8])addHalo(bx+g0.tx*0.7+Math.cos(ry)*u,2.9,bz+g0.tz*0.7-Math.sin(ry)*u,2.6,'#ff3050',0.42);addLight(bx+g0.tx*1.5,2.9,bz+g0.tz*1.5,0xff3050,10,12);}
   addLight(bx+g0.tx*3,sBot+sH*0.5,bz+g0.tz*3,0xff2a30,20,32);addLight(bx-g0.tx*3,10,bz-g0.tz*3,0xff2a30,12,20);TERR.anchor=null;
   SIGN_KEEP.push({x:bx,z:bz,hw:Math.max(sW+0.3,2.8)/2});/* (its dark board's half width) */  LANDMARKS.push({name:'FLY JIN',x:bx,z:bz});console.info('[flyjin] sign at',Math.round(bx),Math.round(bz),'gap',oL,'…',oR);}

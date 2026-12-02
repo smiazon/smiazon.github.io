@@ -69,7 +69,7 @@ const LINES = {
   ack: ['There. Now you can see the city.'],
   rfind: ['Now find your radio.'],
   radio: [T ? 'Glasses to see the city, a radio to hear it. Tap Radio.' : `Glasses to see the city, a radio to hear it. Press ${k('Q')}.`],
-  rplay: [T ? "Tap 94.7 for Mark's show." : `Press ${k('2')} for Mark's show.`],
+  rplay: [T ? 'Tap 88.1 for Station 1.' : `Press ${k('1')} for Station 1.`],/* (2026-12-01, the owner: Station 1 is hers from the start, the default) */
   roff: [T ? 'Tap Stop to turn it off, any time.' : `Press ${k('0')} to turn it off, any time.`],
   rclose: [T ? 'Tap × to close it.' : `Press ${k('Q')} to close it.`],
   out: ['Now go explore.'],

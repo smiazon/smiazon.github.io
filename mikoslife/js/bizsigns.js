@@ -504,7 +504,7 @@ const ST={covers:0,covMs:0,paints:0,paintMs:0,paintMax:0,upMs:0,rebuilds:0,rebui
 function rebuild(){const t0=performance.now();const A=[],B2=[],C2=[];for(const r of LIVE.values()){const g=signGeo(r);A.push(g[0]);B2.push(g[1]);C2.push(g[2]);}
   for(const m of [meshS,meshF,meshG])if(m){scene.remove(m);m.geometry.dispose();}
   meshS=new THREE.Mesh(join(A,false,true),matSolid);meshF=new THREE.Mesh(join(B2,true),matFace);meshG=new THREE.Mesh(join(C2,true),matGlow);meshF.renderOrder=3;meshG.renderOrder=3;
-  for(const m of [meshS,meshF,meshG]){m.matrixAutoUpdate=false;m.frustumCulled=false;scene.add(m);}SIGNMASK.m=[meshS,meshF];/* (their plates and faces keep their colours in every look: core.js sgKeep) */
+  for(const m of [meshS,meshF,meshG]){m.matrixAutoUpdate=false;m.frustumCulled=false;scene.add(m);}SIGNMASK.m=[meshS,meshF,...(SIGNMASK.x||[])];/* (x: hand-built neon, Fly Jin's: world.js) *//* (their plates and faces keep their colours in every look: core.js sgKeep) */
   const dt=performance.now()-t0;ST.rebuilds++;ST.rebuildMs+=dt;ST.rebuildMax=Math.max(ST.rebuildMax,dt);}
 /* a free slot: the one freed longest ago (its old sign is the least likely to come back) */
 function takeSlot(r){if(r.painted>=0&&OWNER[r.painted]===r.id){const j=FREE.indexOf(r.painted);if(j>=0){FREE.splice(j,1);return [r.painted,false];}}

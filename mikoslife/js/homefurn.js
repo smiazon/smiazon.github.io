@@ -19,6 +19,12 @@ const PAT=['diffuseColor.rgb*=0.93+0.1*fb(vLP*5.0)-0.035*fb(vLP*31.0);',
   '{vec3 n=abs(vLN);float al=vLP.x,ac=vLP.z;if(n.x>0.5){al=vLP.z;ac=vLP.y;}else if(n.z>0.5){al=vLP.x;ac=vLP.y;}float w=fb(vec3(al*1.4,ac*24.0,floor(ac*5.0)*3.1));float r=sin(ac*150.0+w*10.0+fb(vec3(al*0.6,ac*3.0,1.0))*6.0);diffuseColor.rgb*=0.84+0.12*w+0.06*smoothstep(-0.2,1.0,r)-0.04*fb(vLP*45.0);}',
   '{float w=fb(vLP*8.0);float t=0.5+0.5*sin(vLP.x*260.0+vLP.y*260.0)*sin(vLP.z*260.0-vLP.y*260.0);diffuseColor.rgb*=0.9+0.09*w+0.035*t;}',
   '{float w=fb(vLP*16.0);diffuseColor.rgb*=0.8+0.32*w;}'];
+/* (2026-12-05) the plants by the windows sway a little: the same look as patMat(3), its vertices nudged on one clock (SWAY), more the nearer
+   the window wall (v over 7.4: the bedroom's window, the balcony's, the King window), a few millimetres, never the pots (other meshes) */
+const SWAY={value:0};
+function swayMat(){const m=patMat(3);const ob=m.onBeforeCompile;m.onBeforeCompile=sh=>{ob(sh);sh.uniforms.uSway=SWAY;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uSway;')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\n{float wk=smoothstep(7.4,8.6,position.z);float ph=position.x*9.0+position.y*7.0+position.z*5.0;transformed.x+=sin(uSway*1.7+ph)*0.006*wk;transformed.z+=sin(uSway*1.3+ph*1.3)*0.004*wk;transformed.y+=sin(uSway*2.1+ph*0.7)*0.002*wk;}');};
+  m.customProgramCacheKey=()=>'aptpat3w';return m;}
 function patMat(kind,two){const m=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x0c0a08,side:two?THREE.DoubleSide:THREE.FrontSide});
   m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLP;varying vec3 vLN;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLP=position;vLN=normal;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLP;varying vec3 vLN;\nfloat h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}\nfloat fb(vec3 p){return 0.5*vn(p)+0.25*vn(p*2.03)+0.125*vn(p*4.01)+0.0625*vn(p*8.02);}')
@@ -1232,7 +1238,8 @@ void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
       const pts = new THREE.Points(bg, new THREE.PointsMaterial({ size: +sz, map: dot, vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); pts.renderOrder = 5; g.add(pts); } }
 
   // ---------------------------------------------------------------- merge: one mesh per material, the flat's own textures
-  for (const [L, m] of [[parts, patMat(0)], [woodL, patMat(1)], [fabL, patMat(2)], [dbl, patMat(3, true)], [plantS, patMat(3)]]) if (L.length) g.add(new THREE.Mesh(mergeParts(L), m));
+  for (const [L, m] of [[parts, patMat(0)], [woodL, patMat(1)], [fabL, patMat(2)], [dbl, patMat(3, true)], [plantS, swayMat()]]) if (L.length) g.add(new THREE.Mesh(mergeParts(L), m));
+  FURN.anim.push(dt => { SWAY.value += Math.min(dt, 0.05); });/* (the plants' clock) */
   for (const [L, w, k] of [[BC, 'boucle', 9], [LN, 'linen', 14], [KN, 'knit', 11], [TY, 'terry', 18]]) if (L.length) g.add(new THREE.Mesh(mergeParts(L), clothMat(WEAVE[w](), k, w)));
   if (lit.length) g.add(new THREE.Mesh(mergeParts(lit), new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x9a8a78, side: THREE.DoubleSide })));
   if (pcl.length) g.add(new THREE.Mesh(mergeParts(pcl), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x555555, side: THREE.DoubleSide })));
@@ -1244,8 +1251,13 @@ void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
     for (let k = 0; k < 6; k++) { const y = 118 - k * 17; for (const e of [-1, 1]) { q.beginPath(); q.moveTo(64, y); q.quadraticCurveTo(64 + e * 22, y - 8, 64 + e * (40 - k * 4), y - 24); q.stroke(); } }
     const gr = q.createRadialGradient(64, 70, 30, 64, 70, 70); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); q.fillStyle = gr; q.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.repeat.set(0.8, 1); t.offset.set(0.5, 0); return t; })();
-  {const n = LV.length / 2, im = new THREE.InstancedMesh(HEART, new THREE.MeshLambertMaterial({ map: veins, side: THREE.DoubleSide, emissive: 0x0c0a08 }), n), c = new THREE.Color();
+  {const n = LV.length / 2, im = new THREE.InstancedMesh(HEART, potMat(veins), n), c = new THREE.Color();
     for (let i = 0; i < n; i++) { im.setMatrixAt(i, LV[i * 2]); im.setColorAt(i, c.set(LV[i * 2 + 1])); } im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); g.add(im); }
   console.info('[home] furnished the bedroom and the studio:', parts.length + woodL.length + fabL.length + dbl.length + plantS.length + lit.length + glw.length + pcl.length, 'parts,', LV.length / 2, 'pothos leaves,', Math.round(performance.now() - t0), 'ms');
 }
+/* the pothos leaves: each turns a touch about its stem in the window's air (by its own place: instanceMatrix[3]) */
+function potMat(veins) { const m = new THREE.MeshLambertMaterial({ map: veins, side: THREE.DoubleSide, emissive: 0x0c0a08 });
+  m.onBeforeCompile = sh => { sh.uniforms.uSway = SWAY; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uSway;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{vec3 ip=instanceMatrix[3].xyz;float wk=smoothstep(7.4,8.6,ip.z);float ph=ip.x*11.0+ip.y*7.0+ip.z*5.0;transformed.x+=sin(uSway*1.6+ph)*0.09*wk*transformed.y;transformed.z+=sin(uSway*1.2+ph*1.3)*0.06*wk*transformed.y;}\n#endif'); };
+  m.customProgramCacheKey = () => 'aptpothosw'; return m; }
 let _to = null; const TO_ = () => _to || (_to = new THREE.TorusGeometry(1, 0.12, 8, 28));

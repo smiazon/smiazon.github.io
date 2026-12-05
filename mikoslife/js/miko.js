@@ -293,6 +293,13 @@ const Z={gal:0,air:0,fly:0,eat:0,eatT:0,kind:'water'};
    hind stretched back after the push, tucked under to land; and flying, superdog: forelegs out ahead, hind legs streaming */
 const AIR={fu:[-0.55,2.1,1.3,0.6],fd:[-0.8,-0.2,-0.12,0.25],hu:[0.8,0.3,-0.2,1.0],hd:[-1.0,1.6,-1.1,0.3],ff:[-1.5,0.12,0.4,0.7],hf:[1.5,0.2,0.35,1.25]};
 const _p=new V();
+const _g=[0,0,0,0];/* one leg in one gait at phase P: [z, y, its angle, the paw's] (poseMiko blends two) */
+function gaitLeg(G,P,i,L,h,fi){const p=(P+G.off[i])%1,sl=Math.min(G.stride*G.duty,G.sl),z0=L.z0+G.dz[fi],E=h?0.1+G.push:0.3*G.spk;let z,y,a,w;
+  if(p<G.duty){const q=p/G.duty;z=z0+sl/2-sl*q;y=L.ph+0.012*G.spk*smt(0.75,1,q);
+    a=h?lerp(-0.14,E,smt(0.45,1,q)):-0.28-0.3*G.spk*Math.sin(PI*q)+(E+0.28)*smt(0.7,1,q);w=0.5*G.spk*smt(0.75,1,q);}
+  else{const q=(p-G.duty)/(1-G.duty),f=Math.sin(PI*Math.min(1,q/0.78));z=z0-sl/2+sl*smt(0,1,q);y=L.ph+G.lift[fi]*Math.sin(PI*q);
+    a=h?lerp(E,-0.14,smt(0,0.4,q))-G.fold[1]*f:lerp(E,-0.28,smt(0,1,q))+G.fold[0]*f;w=lerp(0.5*G.spk,0,smt(0,0.6,q))+(h?0.35:0.7)*f;}
+  _g[0]=z;_g[1]=y;_g[2]=a;_g[3]=w;}
 
 // ------------------------------------------------------------ every frame, after updateDog
 export function poseMiko(dog,dt,t){if(!D)return;
@@ -308,8 +315,10 @@ export function poseMiko(dog,dt,t){if(!D)return;
     B.position.y=lerp(B.position.y,0.334-0.016*Math.cos(4*PI*(P-0.12)),wg);}
   if(sit>0.001){B.rotation.x=lerp(B.rotation.x,lerp(-0.84,-0.9,radio),sit);D.rear.rotation.x=lerp(D.rear.rotation.x,-0.32,sit);const k=0.75*sit*(1-radio);D.neck.rotation.x=lerp(D.neck.rotation.x,0.48,k);D.head.rotation.x=lerp(D.head.rotation.x,0.84-0.48-0.05,k);}/* the upright IG sit: pelvis tucked under, chest high */
   if(lie>0.001){B.rotation.x=lerp(B.rotation.x,0.03,lie);B.rotation.z=lerp(B.rotation.z,-0.12,lie);B.position.z=lerp(B.position.z,0,lie);D.rear.rotation.set(lerp(D.rear.rotation.x,-0.05,lie),0.22*lie,-0.55*lie);/* hips rolled over onto one side */}
-  else if(curl>0.001){B.rotation.z=lerp(B.rotation.z,1.2,curl);B.rotation.x=lerp(B.rotation.x,0,curl);D.rear.rotation.set(lerp(D.rear.rotation.x,-1.3,curl),0,0);}/* the donut: down on her side, the whole spine curled round on itself (seen from above, a ring) */
   else{D.rear.rotation.y=0;D.rear.rotation.z=0;}
+  if(curl>0.001){B.rotation.z=lerp(B.rotation.z,1.2,curl);B.rotation.x=lerp(B.rotation.x,0,curl);D.rear.rotation.set(lerp(D.rear.rotation.x,-1.3,curl),lerp(D.rear.rotation.y,0,curl),lerp(D.rear.rotation.z,0,curl));}/* the donut: down on her side, the whole spine curled round on itself (seen from above, a ring) */
+  /* (2026-12-05: laid over the lying pose by its own weight, never instead of it: it was an else, so the first frame she began to uncurl
+     (lie past 0.001) the whole curl let go at once, her body rolled from 1.2 to 0.3 and jumped 4 cm in one frame: the waking's jolt) */
   // -- set her down: sitting on her rump, lying on her chest, curled on her side
   /* (mn starts at +∞: it began at 9, a world height, so on the flat's 4th floor, FY≈10.1, no sample was ever under it and every sit/lie/curl
      pushed her up a metre a frame against updateDog's damp — the float. dog.softY (home.js): the cushion or duvet's top over dog.pos.y, the
@@ -338,14 +347,13 @@ export function poseMiko(dog,dt,t){if(!D)return;
     queueMicrotask(()=>{D.neck.rotation.x-=W[0];D.head.rotation.x-=W[1];D.jaw.rotation.x-=W[2];D.neckBase.rotation.y-=W[3];D.head.rotation.y-=W[4];B.rotation.x-=W[5];});}
   // -- legs
   D.root.updateMatrixWorld(true);
-  const pw=gk>0&&gr?clamp(sp/0.5,0,1):0,G=GA[Math.max(0,gk-1)];
+  /* (2026-12-05: two gaits blended over a band of speed, walk to trot 1.6-2.2 m/s and trot to gallop 4.8-5.6, where it was a switch at 1.9
+     and 5.2: the paws jumped to the new gait's phases in one frame, a stumble every time she sped up or slowed through one) */
+  const pw=gk>0&&gr?clamp(sp/0.5,0,1):0,gb=sp<3.5?smt(1.6,2.2,sp):1+smt(4.8,5.6,sp),G=GA[Math.min(2,Math.floor(gb))],G2=GA[Math.min(2,Math.floor(gb)+1)],gw=gb-Math.floor(gb);
   D.legs.forEach((L,i)=>{const h=L.hind,fi=h?1:0;let tz=L.z0+(eat>0.01?(h?0.0:0.02)*eat:0),ty=L.ph,tp=h?-0.12:-0.28,tw=0;
-    if(pw>0){const p=(P+G.off[i])%1,sl=Math.min(G.stride*G.duty,G.sl),z0=L.z0+G.dz[fi],E=h?0.1+G.push:0.3*G.spk;let z,y,a,w;
-      if(p<G.duty){const q=p/G.duty;z=z0+sl/2-sl*q;y=L.ph+0.012*G.spk*smt(0.75,1,q);
-        a=h?lerp(-0.14,E,smt(0.45,1,q)):-0.28-0.3*G.spk*Math.sin(PI*q)+(E+0.28)*smt(0.7,1,q);w=0.5*G.spk*smt(0.75,1,q);}
-      else{const q=(p-G.duty)/(1-G.duty),f=Math.sin(PI*Math.min(1,q/0.78));z=z0-sl/2+sl*smt(0,1,q);y=L.ph+G.lift[fi]*Math.sin(PI*q);
-        a=h?lerp(E,-0.14,smt(0,0.4,q))-G.fold[1]*f:lerp(E,-0.28,smt(0,1,q))+G.fold[0]*f;w=lerp(0.5*G.spk,0,smt(0,0.6,q))+(h?0.35:0.7)*f;}
-      tz=lerp(tz,z,pw);ty=lerp(ty,y,pw);tp=lerp(tp,a,pw);tw=lerp(tw,w,pw);}
+    if(pw>0){gaitLeg(G,P,i,L,h,fi);if(gw>0.001){const a0=_g[0],a1=_g[1],a2=_g[2],a3=_g[3];gaitLeg(G2,P,i,L,h,fi);_g[0]=lerp(a0,_g[0],gw);_g[1]=lerp(a1,_g[1],gw);_g[2]=lerp(a2,_g[2],gw);_g[3]=lerp(a3,_g[3],gw);}
+      tz=lerp(tz,_g[0],pw);ty=lerp(ty,_g[1],pw);tp=lerp(tp,_g[2],pw);tw=lerp(tw,_g[3],pw);}
+    if(dog.slope)ty+=dog.slope*clamp(tz,-0.3,0.3);/* (a ramp: each paw set down on the slope under it, the front ones lower going down) */
     { const M=dog.mv; if(M&&M.hop){/* climbing (actors.js moveToPose): this pair of paws still on the old level, lifted across, then set on the new
         one (the front first); planted where they land while the body goes on over them (a few cm of give, then they slide) */
       const a=M.ph[h?2:0],b=M.ph[h?3:1],q0=clamp((M.k-a)/(b-a),0,1),qs=q0*q0*(3-2*q0),sw=Math.sin(PI*q0),s=M.e*M.dist,sL=M.eb[fi]*M.dist+0.04;

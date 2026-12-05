@@ -233,7 +233,7 @@ export function moveToPose(x,y,z,yaw,o={}){const p=dog.pos;
   m.eb=[sm(0.06,1,m.ph[1]),sm(0.06,1,m.ph[3])];/* (how far along the path each pair of paws lands) */
   if(!o.noArc){const ym=Math.max(p.y,y)+0.45;for(let i=1;i<10;i++){const k=i/10,e=hop?sm(0.06,1,k):sm(0,1,k),bx=p.x+dx*e,bz=p.z+dz*e,base=p.y+dy*(hop?sm(m.ph[0],m.ph[1],k):e);/* (the front paws' height: they lead) */
     const need=groundAt(bx,bz,ym,0.1)+0.015-base;if(need>0)m.arc=Math.max(m.arc,need/Math.sin(PI*k));}m.arc=Math.min(m.arc,0.5);}
-  dog.mv=m;dog.vy=0;dog.sitReq=!!o.sit;return m;}
+  dog.mv=m;dog.vy=0;dog.yawV=0;dog.sitReq=!!o.sit;return m;}
 function mvStep(dt){const m=dog.mv;m.t+=dt;const k=m.k=Math.min(1,m.t/m.d),e=m.e=m.hop?sm(0.06,1,k):sm(0,1,k);
   const P=m.ph;m.fs=m.hop?sm(P[0],P[1],k):e;m.hs=m.hop?sm(P[2],P[3],k):e;const base=m.y0+m.dy*(m.hop?P[4]*m.fs+(1-P[4])*m.hs:e);/* (a small bound: the chest goes up with the front paws, the back ones push and follow) */
   dog.pos.set(m.x0+(m.x1-m.x0)*e,base+Math.sin(PI*k)*m.arc,m.z0+(m.z1-m.z0)*e);dog.yaw=m.a0+m.da*sm(0,m.hop?0.6:0.85,k);
@@ -259,10 +259,12 @@ export function updateDog(dt,t,inp){
   if(dog.mv&&(fl||dog.ride||dog.mv.indoor!==!!S.indoor))dog.mv=null;/* (out the door, aboard, up in the air: let go) */
   if(!dog.mv&&S.indoor&&!fl&&!dog.ride&&dog.grounded&&mag>0.05&&dog.speed>0.2&&Math.abs(angDiff(dog.yaw,Math.atan2(dx,dz)))<0.6)climbProbe();/* (the flat: up onto the sofa, off the bed, as she walks) */
   if(dog.mv){mvStep(dt);dog.jumpHeld=jump;}else{
-  const target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95)*(1-0.14*(dog.softK||0)):(run?9.2:sneak?1.05:3.4))*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
+  const target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95)*(1-0.14*(dog.softK||0))*(1-0.5*clamp((Math.abs(dog.slope||0)-0.12)/0.2,0,1)):(run?9.2:sneak?1.05:3.4))*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
   if(mag>0.05)dog.sitReq=false;
   dog.speed=damp(dog.speed,target,target>dog.speed?(run?3.2:5):7,dt);
-  if(mag>0.05){const ty=Math.atan2(dx,dz);const tr=dog.speed>5?5:10;dog.yaw+=angDiff(dog.yaw,ty)*Math.min(1,dt*tr);}
+  /* turning (2026-12-05): a turn rate that builds up and settles (damped, at most 9 rad/s), never the whole angle's tenth in the first frame:
+     a key pressed sideways no longer flicks her round */
+  {const tr=dog.speed>5?5:10,want=mag>0.05?clamp(angDiff(dog.yaw,Math.atan2(dx,dz))*tr,-9,9):0;dog.yawV=damp(dog.yawV||0,want,mag>0.05?22:40,dt);dog.yaw+=dog.yawV*dt;}
   if(dog.sit>0.3||sniff)dog.speed=damp(dog.speed,0,10,dt);
   const vx=Math.sin(dog.yaw)*dog.speed*dt,vz=Math.cos(dog.yaw)*dog.speed*dt;const ox=dog.pos.x,oz=dog.pos.z;moveCircle(dog.pos,vx,vz,0.13,dog.pos.y);
   /* people are heavy and Miko light (2026-11-30): run into someone and she's pushed off round them and loses her pace, a hard knock bouncing
@@ -299,10 +301,13 @@ export function updateDog(dt,t,inp){
   dog.softK=damp(dog.softK||0,S.indoor&&dog.soft?1:0,5,dt);/* the cushions give: under each step the body sinks a little, a touch heavier (home.js dog.soft) */
   if(dog.softK>0.01)bodyY-=dog.softK*(gait?0.008+0.016*(0.5-0.5*Math.cos(TAU*P*2)):0.012);
   if(dog.mv&&dog.mv.hop){const M=dog.mv,df=M.dy*(M.fs-M.hs),sg=Math.sign(df),th=Math.min(0.42,Math.atan2(Math.abs(df),0.45));pitch=-sg*th;bodyY+=sg*0.12*Math.sin(th)-(0.02+0.04*M.sat)*Math.sin(PI*Math.min(1,M.k/0.9));}/* climbing: crouched, nose up to the front paws (down off a ledge, nose down) */
+  if(dog.slope&&!dog.mv)pitch-=Math.atan(dog.slope)*0.85;/* (on her ramp: the body follows its slope, nose down going down) */
   bodyY=lerp(bodyY,0.215,dog.sit);pitch=lerp(pitch,-0.62,dog.sit);bodyY=lerp(bodyY,0.235,dog.radio);pitch=lerp(pitch,-0.8,dog.radio);bodyY-=dog.sniff*0.02;
   D.body.position.y=damp(D.body.position.y,bodyY,20,dt);D.body.rotation.x=damp(D.body.rotation.x,pitch,14,dt);D.rear.rotation.x=damp(D.rear.rotation.x,flex+dog.sit*0.15,14,dt);D.body.position.z=lerp(0,-0.03,dog.sit);
   const br=1+Math.sin(t*(dog.pant>0.2?9:2.2))*(dog.pant>0.2?0.03:0.012);D.front.scale.set(br,br,1);
-  D.body.position.x=S.raining&&dog.idleT>2.5&&dog.sniff<0.1?(Math.random()-0.5)*0.004:0;
+  /* a shiver standing in the rain, outdoors only: a smooth tremble (2026-12-05: it was a new random offset every frame, white noise, which
+     read as the whole dog shaking, and it ran indoors too, the flat's window rain counting as weather) */
+  D.body.position.x=S.raining&&!S.indoor&&dog.idleT>2.5&&dog.sniff<0.1?0.0016*Math.sin(t*44)*(0.6+0.4*Math.sin(t*3.1)):0;
   // look at interesting things
   let best=null,bd=6;const look=c=>{const ddx=c.x-dog.pos.x,ddz=c.z-dog.pos.z,d=Math.hypot(ddx,ddz);if(d<bd){const a=angDiff(dog.yaw,Math.atan2(ddx,ddz));if(Math.abs(a)<1.6){bd=d;best={a,p:Math.atan2((c.y||0)-0.45-dog.pos.y,d)};}}};
   for(const r of critters)if(r.g.visible)look(r.pos);for(const c of cats)look(c.g.position);for(const o of orbs)if(!o.got)look(o);
@@ -332,7 +337,15 @@ export function updateDog(dt,t,inp){
     D.tail.forEach((s2,i)=>{s2.rotation.x=lerp(s2.rotation.x,i===0?-0.25:0.1,c);s2.rotation.y=lerp(s2.rotation.y,i===0?1.15:0.65,c);});}
   else if(D.body.rotation.z)D.body.rotation.z=0;
   dog.blinkT-=dt;if(dog.blinkT<0)dog.blinkT=R(2,5.5);const bl=dog.blinkT<0.12||dog.curl>0.6?0.12:1;D.eyes.forEach(e=>e.scale.y=0.0085*bl);
-  D.root.position.copy(dog.pos);if(S.indoor&&dog.grounded&&!dog.mv&&!fl&&Math.abs((dog.ry??dog.pos.y)-dog.pos.y)<0.36){dog.ry=damp(dog.ry??dog.pos.y,dog.pos.y,16,dt);D.root.position.y=dog.ry;}else dog.ry=dog.pos.y;/* (a small step up or down, the flat's: eased, never a pop) */D.root.rotation.y=dog.yaw;
+  /* the flat's ground under her, smoothed (2026-12-05): her ramp is a stair of ten 5 cm colliders, and she was set down each tread whole, the
+     camera after her: a 5 cm jolt every 13 cm down it. Five probes along her length (the treads under her paws) give the slope and its mean
+     height; the body is drawn at that and pitched to it, the camera follows it (main.js), the paws are set on it (miko.js dog.slope). A
+     ledge (a probe more than 13 cm off) is left to the step-up/down */
+  {let sl=0,ym=dog.pos.y;if(S.indoor&&dog.grounded&&!dog.mv&&!fl&&!dog.ride){const fx=Math.sin(dog.yaw),fz=Math.cos(dog.yaw);let s=0,hb=0,hf=0,ok=true;
+      for(let k=-2;k<=2;k++){const h=groundAt(dog.pos.x+fx*k*0.1,dog.pos.z+fz*k*0.1,dog.pos.y+0.1,0.02);if(Math.abs(h-dog.pos.y)>0.13){ok=false;break;}s+=h;if(k===-2)hb=h;else if(k===2)hf=h;}
+      if(ok){ym=s/5;sl=clamp((hf-hb)/0.4,-0.7,0.7);}}
+    dog.slope=damp(dog.slope||0,sl,8,dt);if(Math.abs(dog.slope)<1e-4)dog.slope=0;dog.gy=ym;}
+  D.root.position.copy(dog.pos);if(S.indoor&&dog.grounded&&!dog.mv&&!fl&&Math.abs((dog.ry??dog.pos.y)-dog.pos.y)<0.36){dog.ry=damp(dog.ry??dog.pos.y,dog.gy,12,dt);D.root.position.y=dog.ry;}else dog.ry=dog.pos.y;/* (a small step up or down, the flat's: eased, never a pop) */D.root.rotation.y=dog.yaw;
   const lean=gait?clamp(angDiff(dog.yaw,dog.prevYaw)/Math.max(dt,1e-4)*-0.04,-0.25,0.25):0;dog.prevYaw=dog.yaw;D.root.rotation.z=damp(D.root.rotation.z,lean,6,dt);
   poseMiko(dog,dt,t);/* js/miko.js: planted feet, the IG gallop, sit, lie, curl, eating */
   shadowAt(dog.pos.x,groundAt(dog.pos.x,dog.pos.z,dog.pos.y+0.01,0.05),dog.pos.z,0.28,0.5,dog.yaw);

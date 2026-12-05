@@ -1,13 +1,13 @@
 // ============================================================================
 //  The opening of a new game, one short line at a time. Miko wakes on the big bed (the waking, below: a short quiet scene, rain at the
 //  window, no UI, the theme starting under it: theme.js), then "Something on the fridge.": Mark and Emily's note (fridgenote.js), X reads
-//  it; then "Go explore the world." and the door glows on the map. The door holds her the first time: her vision glasses first. They sit
-//  on the coffee table (a small pair, glinting; not to be had before she's tried the door once); X there (or Enter) and they go into her
+//  it; then her vision glasses (2026-12-05, the owner: the note, then the glasses, then the radio, then out; the door holds her till then).
+//  They sit on the coffee table (a small pair, glinting); X there (or Enter) and they go into her
 //  case, the glasses chip lights, the case opens on the new pair, she puts them on: the reveal (the camera turns to the window and the
 //  town, Nuit claire blooms out across the frame from her, a chord, "There. Now you can see the city."). Then her radio, on the subwoofer
 //  by the TV: X picks it up, Q opens it and it plays Station 1 by itself. Then the door lets her out: the street held a moment under the
 //  title, the theme resolving, and that's the opening done (saved: Continue never sees it again).
-//  ORDER: wake, note, door, find, case, choose, ack, rfind, radio, out.
+//  ORDER: wake, note, find, case, choose, ack, rfind, radio, out ('door' only for a save from before: it goes on to the glasses).
 //  Only a new game runs it; a save from before it existed (miko.intro unset) never does. The note, the flat's life (flatlife.js) are in
 //  every game: their frame is called from updateIntro.
 // ============================================================================
@@ -27,6 +27,7 @@ import { updateNote, noteOpen, NOTE } from './fridgenote.js';
 import { updateFlatLife } from './flatlife.js';
 import { Q } from './quality.js';
 import { sfx } from './audio.js';
+import { updateDoor } from './flatdoor.js';
 
 const KEY = 'miko.intro', PAIR = pairIx('Nuit claire'), T = !!Q.touch;
 const OB = { on: false, s: '', t: 0, st: 0, start: null, capKey: '', near: '', g: null, gone: 0, r: null, rgone: 0, rWarn: false, holdT: 0, lineId: '', lineT: null, saved: '' };
@@ -71,7 +72,7 @@ const k = s => `<b>${s}</b>`;
 const LINES = {
   note: ['Something on the fridge.'],
   door: ['Go explore the world.'],
-  find: ['Find your vision glasses first, so you can see the city.'],
+  find: ['Your glasses are on the coffee table.'],
   case: [T ? 'Your new glasses are in their case. Tap Glasses.' : `Your new glasses are in their case. Press ${k('I')}.`],
   get choose() { return [T ? 'Tap Nuit claire to wear it.' : `Press ${k(pairKey(PAIR) || '1')} to wear Nuit claire.`]; },/* (the case's own number for it: the pairs she has, in order) */
   ack: ['There. Now you can see the city.'],
@@ -131,11 +132,11 @@ function store(s) { if (OB.saved === s) return; OB.saved = s; try { localStorage
 const coarse = s => s === 'wake' ? 'note' : at(s) >= at('case') && at(s) <= at('ack') ? 'case' : s;/* (a reload mid-waking: the note; mid-case: the case) */
 const B = document.body.classList;
 function go(s) {
-  OB.s = s; OB.st = 0; store(coarse(s));
+  OB.s = s; OB.st = 0; store(coarse(s)); S.introOut = OB.on;/* (main.js: the first way out dips slower, into the street's shot) */
   B.toggle('ob-glass', s === 'case'); B.toggle('ob-radio', s === 'radio'); B.toggle('ob-noradio', at(s) < at('radio'));
   if (at(s) >= at('door')) { B.remove('intro', 'intro1'); uncap(); }
   switch (s) {
-    case 'note': NV.setObjective({ u: NOTE.st[0], v: NOTE.st[1] }); say('note'); break;/* (the fridge: fridgenote.js) */
+    case 'note': OB.start = { x: dog.pos.x, z: dog.pos.z }; NV.setObjective({ u: NOTE.st[0], v: NOTE.st[1] }); say('note'); break;/* (the fridge: fridgenote.js) */
     case 'door': NV.setObjective('door'); say('door', 8000); break;/* (then the map's marker carries it, and the slot is free for the flat's own prompts) */
     case 'find': NV.setObjective('coffeeTable'); say('find'); break;
     case 'case': NV.clearObjective(); if (OB.pal0 === undefined) OB.pal0 = S.pal; say('case'); break;
@@ -155,6 +156,8 @@ function begin(s) {
   go(s);
 }
 export const introOn = () => OB.on;
+/* the door stays shut on her while the opening still has something for her first (flatdoor.js); the radio's second try lets her out */
+export const introHeld = () => OB.on && OB.s !== 'out' && !(at(OB.s) >= at('radio') && OB.rWarn);
 const BEDU = 1.5, BEDV = 7.0;/* (the middle of the duvet) */
 /* the flat's (u, height over its floor, v) in the world, and the yaw that faces (du, dv) there */
 const L3 = (u, y, v) => APT.group.localToWorld(new THREE.Vector3(u, (APT.fy || 0) + y, v));
@@ -176,7 +179,7 @@ window.__mikoWake = startIntro;/* (tests: the waking from the console, in the fl
    draws back slowly the whole time, from her face to the room and the window, round behind where she lands, and eases into the follow camera behind her as the UI fades
    in and the keys are hers. About 13 s. Any key after 2 s (or a tap) skips to her on her feet; Esc still opens the menu, and the scene
    holds while it's open. Nothing of it is saved */
-const WK_SKIP = 2, WK_STEP = 10.7, WK_END = 13.1;
+const WK_SKIP = 2, WK_STEP = 10.72, WK_END = 11.4;
 const WK = { on: false, t: 0, pts: null, fx: null, look: new THREE.Vector3(), win: null, end: null, fade: 0 };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const bump = (a, b, x) => x <= a || x >= b ? 0 : Math.sin(Math.PI * (x - a) / (b - a));
@@ -208,7 +211,7 @@ function waking() {
   B.add('tlapse', 'tlfade', 'waking'); dropRain(); WK.pts = rainPts(); setClock(START_HOUR);
   const WX = window.__mikoWX; if (WX) WX.force = 'rain'; S.rainOnly = Math.max(S.rainOnly || 0, 0.4);/* (the sky grey and the rain's sound from the start) */
   WK.win = L3(1.45, 1.1, 8.9);/* (out past the glass, a little above her eyes) */
-  WK.end = { a: L3(2.05, 0.56, 6.82), c: L3(2.8, 0, 6.45), yaw: yawTo(2.8, 6.45, 0.22, -1) };/* along the bed, down off its foot, turned to the door */
+  WK.end = { c: L3(AP_UV[AP_UV.length - 1][0], 0, AP_UV[AP_UV.length - 1][1]), yaw: yawTo(2.5, 5.99, 1, 0) };/* (skipped: at the ramp's foot, turned along the room) */
   dog.wk = { curl: 1, lie: 1, br: 1, ear: 0, st: 0, yw: 0, up: 0, lk: 0, eye: 0.12, head: new THREE.Vector3() };
   S.camOverride = wakeCam;
   S.keyGate = e => { if (e.code === 'Escape' || S.menuOpen || B.contains('menuon') || B.contains('pausemenu')) return false; if (WK.t > WK_SKIP && !e.repeat) skipWake(); return true; };/* (the keys are the scene's: only a skip, after 2 s) */
@@ -234,39 +237,69 @@ function stepWake(dt) {
   once('up', 9.9, () => { dog.hearT = 1.4; dog.hearX = WK.win.x; dog.hearZ = WK.win.z; });/* (standing, her own head-turn keeps her on the window) */
   once('stand', 10.0, () => bedNap(false));
   once('swell', 9.0, () => TH.swell());/* (her head up: the tune comes in) */
-  once('step', WK_STEP, () => { const E = WK.end, w = dog.wk; if (w) { w.curl = 0; w.lie = 0; } dog.wk = null;
-    moveToPose(E.a.x, E.a.y, E.a.z, Math.atan2(E.c.x - E.a.x, E.c.z - E.a.z), { d: 0.75, done: () => moveToPose(E.c.x, E.c.y, E.c.z, E.yaw, { d: 0.85 }) }); });
+  once('step', WK_STEP, () => { const w = dog.wk; if (w) { w.curl = 0; w.lie = 0; } dog.wk = null; const [x, z] = AP_W()[0];
+    moveToPose(dog.pos.x, dog.pos.y, dog.pos.z, Math.atan2(x - dog.pos.x, z - dog.pos.z), { d: 0.62, noArc: true }); });/* on her feet: she turns, in place, to the way down (the ramp) */
 }
-/* the camera: one long slow move. Low and close by her face asleep, the window soft behind; drawing back and up as she stirs; the room and the
-   window wide as she gets up; it follows her down off the bed, then hands over (main.js S.camEase) */
-const C0 = [1.8, 0.82, 6.33], C1 = [1.86, 0.84, 6.24], CM = [2.36, 0.98, 5.92], C2 = [2.9, 1.2, 7.95];
+/* the camera (2026-12-05: one long slow move, ending where the follow camera will be, so the hand-over is no move at all): low and close by
+   her face asleep, the window soft behind; drawing back and up as she stirs, circling slowly round the foot of the bed (the rain at the
+   window beside her as she looks out at it), past the window side, up over the pillows; it settles there as she stands and turns to her
+   ramp, behind her and a little above (the way down the ramp in front of them both), and the follow camera takes it from there. Polar
+   round her (flat u, v): angle, radius, height over the floor */
+const CAM_A = [-1.15, -0.95, 2.09], CAM_R = [0.72, 0.78, 1.03], CAM_Y = [0.82, 0.84, 1.65], CAM_P = 0.75, CAM_D = 1.3;/* (the end: the follow camera's own pitch, 0.65 indoors, high enough that its line to her clears the duvet, and distance) */
+const CAM_DIR = [-0.5, 0.87];/* (from her to the camera at the end: back toward the pillows and the window; behind her both ways she walks, along the bed and down the ramp) */
 function wakeCam(cam, dt) {
-  const t = WK.t, P = (a, b, k) => L3(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
-  const pos = t < 5 ? P(C0, C1, smooth(0, 5, t)) : t < 9.6 ? P(C1, CM, smooth(5, 9.6, t)) : L3(CM[0] + (C2[0] - CM[0]) * smooth(9.6, 11, t), CM[1] + (C2[1] - CM[1]) * smooth(9.6, 12.2, t), CM[2] + (C2[2] - CM[2]) * smooth(10, 12.4, t));/* (out along the TV wall first, then round behind where she'll stand: the hand-over short) */
-  const h = dog.wk && dog.wk.head && dog.wk.head.lengthSq() > 0 ? dog.wk.head : _hd.set(dog.pos.x, dog.pos.y + 0.2, dog.pos.z), mid = L3(1.35, 0.72, 7.55);
-  const tgt = _tg.copy(h).lerp(mid, smooth(9.6, 11, t) * 0.5); if (t > WK_STEP - 0.2) tgt.lerp(_hd.set(dog.pos.x, dog.pos.y + 0.3, dog.pos.z), smooth(WK_STEP - 0.2, WK_STEP + 1.2, t) * 0.8);
-  if (WK.look.lengthSq() === 0) WK.look.copy(tgt); else WK.look.lerp(tgt, 1 - Math.exp(-3.5 * dt));
-  cam.position.copy(pos); cam.lookAt(WK.look); cam.fov = 40 + 6 * smooth(5, 9.6, t) + 10 * smooth(9.6, 12.2, t); cam.updateProjectionMatrix();
+  const t = WK.t, k0 = smooth(0, 5, t), k1 = smooth(5, WK_END, t), ky = smooth(6, WK_END, t);
+  const an = k1 > 0 ? CAM_A[1] + (CAM_A[2] - CAM_A[1]) * k1 : CAM_A[0] + (CAM_A[1] - CAM_A[0]) * k0, r = k1 > 0 ? CAM_R[1] + (CAM_R[2] - CAM_R[1]) * k1 : CAM_R[0] + (CAM_R[1] - CAM_R[0]) * k0;
+  const y = ky > 0 ? CAM_Y[1] + (CAM_Y[2] - CAM_Y[1]) * ky : CAM_Y[0] + (CAM_Y[1] - CAM_Y[0]) * k0;
+  const [mu, mv] = APT.toLocal(dog.pos.x, dog.pos.z), pos = L3(mu + r * Math.cos(an), y + (dog.pos.y - (APT.fy || 0) - 0.56), mv + r * Math.sin(an));
+  const h = dog.wk && dog.wk.head && dog.wk.head.lengthSq() > 0 ? dog.wk.head : _hd.set(dog.pos.x, dog.pos.y + 0.2, dog.pos.z);
+  const tgt = _tg.copy(h).lerp(_hd.set(dog.pos.x, dog.pos.y + 0.3, dog.pos.z), smooth(9.4, WK_END - 0.2, t));/* (her face; then her, standing) */
+  if (WK.look.lengthSq() === 0) WK.look.copy(tgt); else WK.look.lerp(tgt, 1 - Math.exp(-4 * dt));
+  cam.position.copy(pos); cam.lookAt(WK.look); cam.fov = 40 + 6 * smooth(5, 9.6, t) + 12 * smooth(9.6, WK_END, t); cam.updateProjectionMatrix();
 }
 const _hd = new THREE.Vector3(), _tg = new THREE.Vector3();
-/* skipped: she is on her feet by the bed's foot, turned to the door, the camera behind her */
+/* skipped: she is on her feet at the ramp's foot, turned along the room, the camera behind her (a cut: easing from the close shot would
+   pass through the bed) */
 function skipWake() {
-  if (!WK.on) return; if (WK.t < WK_STEP) { const E = WK.end; dog.wk = null; dog.mv = null; bedNap(false); dog.curl = dog.lie = 0; dog.idleT = -5; dog.pos.copy(E.c); dog.vy = 0; dog.speed = 0; dog.yaw = E.yaw; }
-  endWake(0); TH.swell();/* (a cut: easing from the close shot would pass through the bed) */
+  if (!WK.on) return; const E = WK.end; dog.wk = null; dog.mv = null; bedNap(false); dog.curl = dog.lie = 0; dog.idleT = -5; dog.pos.copy(E.c); dog.vy = 0; dog.speed = 0; dog.yaw = E.yaw; dog.ry = dog.pos.y;
+  endWake(0, true); TH.swell();
 }
-function endWake(ease) {
+/* the hand-over: the scene's camera is where the follow camera would be (behind her, a little above), so it's eased the last few cm; the
+   keys are the player's; and she walks herself down off the bed by her ramp (S.auto, main.js), slowly, the camera holding its angle
+   behind her the whole way (no swing); any key of the player's and she's theirs at once. Then the fridge */
+function endWake(ease, skipped) {
   if (!WK.on) return; WK.on = false; S.waking = false; S.keyGate = null; OB.hold = false; dog.wk = null; dog.idleT = -5; WK.fade = 1;
   if (S.camOverride === wakeCam) S.camOverride = null;
-  try { window.__miko.setCam(dog.yaw + Math.PI, 0.32, 1.45); window.__miko.camFree(); } catch (e) {} S.camEase = ease ?? 1.8;/* (the follow camera behind her, eased into) */
+  try { if (skipped) window.__miko.setCam(dog.yaw + Math.PI, 0.32, 1.45); else window.__miko.setCam(yawTo(...APT.toLocal(dog.pos.x, dog.pos.z), ...CAM_DIR), CAM_P, CAM_D); } catch (e) {}
+  S.camEase = ease ?? 1.2;
   const WX = window.__mikoWX; if (WX) WX.force = null;/* (the weather its own again: the rain lets up) */
   B.remove('tlapse', 'waking'); setTimeout(() => B.remove('tlfade'), 2600);/* the UI fades in */
-  OB.start = { x: dog.pos.x, z: dog.pos.z }; OB.st = 0; OB.t = 0;/* (the walking keys if she doesn't move from here) */
+  OB.start = { x: dog.pos.x, z: dog.pos.z }; OB.st = 0; OB.t = 0;
+  if (skipped) { try { window.__miko.camFree(); } catch (e) {} } else autoStart();
 }
+/* her way down: from where she stood on the duvet, along it to its edge by the ramp's top, a short step down onto the ramp (8 cm), down
+   it (her own walk, slowed on the slope: actors.js) and off onto the rug. Flat (u, v) */
+const AP_UV = [[1.3, 6.42], [1.24, 6.04], [2.5, 6.0], [2.95, 5.96]];
+const AP = { on: false, pts: null, i: 0, t: 0 };
+const AP_W = () => AP_UV.map(([u, v]) => toWorld(u, v));
+function autoStart() { AP.on = true; AP.pts = AP_W(); AP.i = 0; AP.t = 0; S.auto = autoStep; }
+function autoStep(dt) {
+  if (!AP.on || !S.indoor) return autoEnd(); AP.t += dt; const p = dog.pos, n = AP.pts.length;
+  let [x, z] = AP.pts[AP.i], d = Math.hypot(x - p.x, z - p.z);
+  if (AP.i < n - 1 && d < (AP.i ? 0.09 : 0.2)) {/* (onto the ramp's top before turning down it: it's 38 cm wide) */ AP.i++; [x, z] = AP.pts[AP.i]; d = Math.hypot(x - p.x, z - p.z); }
+  const last = AP.i === n - 1; if ((last && d < 0.1) || AP.t > 14) return autoEnd();
+  let tx = x, tz = z; if (AP.i >= 2 && !last && d < 0.45) { const [nx, nz] = AP.pts[AP.i + 1], k = (0.45 - d) / 0.45 * 0.6; tx += (nx - x) * k; tz += (nz - z) * k; }/* (round the corner, not to it) */
+  { const [u] = APT.toLocal(p.x, p.z), k = AP.i >= 2 ? Math.max(0, Math.min(1, (u - 1.3) / 0.6)) : 0; S.camAimY = yawTo(1.5, 7, CAM_DIR[0] + (-0.97 - CAM_DIR[0]) * k, CAM_DIR[1] + (0.25 - CAM_DIR[1]) * k); }/* (down the ramp the camera comes round behind her along it, its line to her over the ramp, not across the bed's edge) */
+  S.camAimP = CAM_P + 0.3 * (1 - Math.max(0, Math.min(1, ((dog.ry ?? p.y) - (APT.fy || 0)) / 0.56)));/* (down the ramp the camera rises: its line to her stays over the bed's edge) */
+  const l = Math.hypot(tx - p.x, tz - p.z) || 1;
+  return { dx: (tx - p.x) / l, dz: (tz - p.z) / l, mag: last ? 0.72 * Math.max(0.3, Math.min(1, d / 0.5)) : 0.72 };
+}
+function autoEnd() { S.camAimY = null; if (S.camAimP != null) { S.camAimP = 0.55; setTimeout(() => { if (S.camAimP === 0.55) S.camAimP = null; }, 2500); }/* (down on the floor: the camera settles back to its usual height behind her) */ if (AP.on) { AP.on = false; if (S.auto === autoStep) S.auto = null; try { window.__miko.camFree(); } catch (e) {} } return null; }
 /* Continue: an opening left half way picks up where it was (at home); a save from before the opening existed never sees it */
 export function resumeIntro(sv) {
   let s = null; try { s = localStorage.getItem(KEY); } catch (e) {}
   if (!s || s === 'done') return; if (!sv || !sv.indoor) { store('done'); return; }
-  if (s === 'rplay' || s === 'roff' || s === 'rclose') s = 'radio';/* (the radio's old step-by-step: now one step) */
+  if (s === 'rplay' || s === 'roff' || s === 'rclose') s = 'radio';/* (the radio's old step-by-step: now one step) */ if (s === 'door') s = 'find';/* (the note read: the glasses next) */
   setTimeout(() => begin(ORDER.includes(s) ? s : 'door'), 300);
 }
 export function endIntro() { finish(false); }
@@ -274,6 +307,7 @@ function finish(outside) {
   if (!OB.on) return; OB.on = false; store('done'); uncap(); hush(); dropSpecs(); dropRadio(); NV.clearObjective(); promptEl.classList.remove('on');
   B.remove('intro', 'intro1', 'ob-glass', 'ob-radio', 'ob-noradio', 'ob-near');
   if (RVL.on) endReveal();
+  S.introOut = false;
   if (outside) { const n = nearestUnfound(dog.pos.x, dog.pos.z); if (n) dog.yaw = Math.atan2(n.x - dog.pos.x, n.z - dog.pos.z); TH.resolve(); startTitle(n);/* the street held a moment, the title over it (below) */
     let n2 = 0; const iv = setInterval(() => { if (++n2 > 60 || (n2 > 6 && !TT.on && !B.contains('areaon') && !B.contains('discovering') && !B.contains('menuon'))) { clearInterval(iv); showObjective(); } }, 400); }/* out on the street, facing the nearest place; the night's goal on paper once the title and the street's name have gone */
   else TH.stop(2);
@@ -286,7 +320,7 @@ export function introDoor(key) {
   if (at(OB.s) >= at('radio')) { if (OB.rWarn) { go('out'); return false; } OB.rWarn = true; }
   if (!key) { const [u] = APT.toLocal(dog.pos.x, dog.pos.z), uu = Math.max(2.15, Math.min(3.6, u)), a = NV.flatXZ(uu, 0.6), b = NV.flatXZ(uu, 1.6); dog.pos.x = a.x; dog.pos.z = a.z; dog.speed = 0; dog.yaw = Math.atan2(b.x - a.x, b.z - a.z); }/* she stops on the threshold and turns back in */
   if (performance.now() - OB.holdT < 600) return true; OB.holdT = performance.now();
-  if (at(OB.s) <= at('door')) go('find'); else say(OB.s);
+  if (OB.s === 'door') go('find'); else say(OB.s);/* (the note first, then the glasses, the radio: whatever's next, said again) */
   return true;
 }
 function pickup() {
@@ -297,7 +331,8 @@ function pickup() {
 }
 
 export function updateIntro(dt) {
-  updateFlatLife(dt); updateNote(dt);/* (every game: the flat's small life, the note on the fridge) */
+  updateFlatLife(dt); updateNote(dt); updateDoor(dt, introHeld());/* (every game: the flat's small life, the note on the fridge, the front door) */
+  if (AP.on && S.auto !== autoStep) autoEnd();/* (her walk down from the bed: a key of yours took over) */
   TH.update(dt, { speech: lineEl.classList.contains('on') && performance.now() - (OB.lineAt || 0) < 3500, radio: radioOn() });/* (a line just said: the tune steps back while it's read) */
   if (TT.on) stepTitle(dt);
   if (RVL.on) { if (!B.contains('pausemenu') && !B.contains('menuon')) stepReveal(dt); }
@@ -320,7 +355,7 @@ export function updateIntro(dt) {
   // (the line rides over an open case or radio: js/hud.js lifts the whole message slot)
   const worn = S.pal === PAIR || (S.pal !== START && S.pal !== OB.pal0);/* (Nuit claire, or any pair she picks over what she had on) */
   switch (OB.s) {
-    case 'wake': if (OB.st > 1.5) go('note'); break;/* (on her feet: a breath, then the fridge) */
+    case 'wake': if (!S.auto && OB.st > 0.8) go('note'); break;/* (down off the bed, or taken over: a breath, then the fridge) */
     case 'note': { /* the note on the fridge: the walking keys if she hasn't moved (read: 'miko-note', below) */
       const moved = Math.hypot(dog.pos.x - OB.start.x, dog.pos.z - OB.start.z) > 1.5;
       if (moved && !OB.freed) { OB.freed = true; uncap(); B.remove('intro1'); try { window.__miko.camFree(); } catch (e) {} } else if (!moved && !OB.freed && OB.st > 4) cap('WASD', '');
@@ -338,7 +373,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ' && at(OB.s) < at('radio') && !specsOpen()) { e.stopImmediatePropagation(); return; }
   if ((e.code === 'KeyX' || e.code === 'Enter' || e.code === 'NumpadEnter') && OB.near && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); pickup(); }
 }, true);
-addEventListener('miko-note', () => { if (OB.on && OB.s === 'note') go('door'); });/* (read: then the door) */
+addEventListener('miko-note', () => { if (OB.on && OB.s === 'note') go('find'); });/* (read: then the glasses) */
 
 /* ---------------------------------------------------------------- the scenes' frame: nothing on screen but the picture (and the line, the
    overlays, the title); letterbox bars for the street */
@@ -436,7 +471,7 @@ function stepTitle(dt) {
 }
 function endTitle() {
   if (!TT.on) return; TT.on = false; titleEl.classList.remove('on'); S.waking = false; S.keyGate = null; B.remove('obscene', 'waking');
-  if (S.camOut === titleCam) { S.camOut = null; S.camOutTgt = null; try { window.__miko.setCam(dog.yaw + Math.PI, 0.28, 2.8); window.__miko.camFree(); } catch (e) {} S.camBack = 1.8; }
+  if (S.camOut === titleCam) { S.camOut = null; S.camOutTgt = null; try { window.__miko.setCam(dog.yaw + Math.PI, 0.28, 2.8); window.__miko.camFree(); } catch (e) {} S.camEase = 1.8; }/* (eased from the shot's last frame, main.js camEase: it used to cut to the follow camera, looking from 5 m down the street back to her) */
 }
 
 /* tests: the opening from any step, in the flat (after __miko.start(); closeMenu()), never touching a save by itself beyond miko.intro:

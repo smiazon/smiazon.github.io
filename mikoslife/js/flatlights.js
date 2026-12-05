@@ -18,6 +18,9 @@ import { AU, recPlay } from './audio.js';
 import { addInteraction, goTo, ACT, stopAct } from './flatact.js';
 import { radioOn } from './radio.js';
 import { onWipe } from './save.js';
+import { FURN } from './homefurn.js';
+import { TOD } from './daytime.js';
+import { ACCU } from './core.js';
 
 const KEY = 'miko.lights', NF = 32, PI = Math.PI;
 // ---------------------------------------------------------------- the rooms and their lights (the flat's frame: u across, y over the floor, v deep)
@@ -111,9 +114,9 @@ function build() { if (LT.built || !APT.group || !APT.toLocal) return; LT.built 
   for (const h of HALOS) { const [u, v] = APT.toLocal(h.x, h.z), y = h.y - FY; if (y < -0.5 || y > 3 || u < -0.5 || u > 11 || v < -0.5 || v > 10.6) continue;
     let F = fxAt(u, y, v); if (!F) for (const G of LT.fx) if (G.lights.some(l => Math.hypot(l.u - u, l.y - y, l.v - v) < 0.45)) { F = G; break; }
     if (F) F.halos.push({ h, a0: h.a, c0: new THREE.Color(h.r, h.g, h.b) }); }
-  buildModels();
+  buildModels(); buildDrama(); buildDay();
   // the glowing parts: the merged lit and glow meshes, the halo points, and the lone glows (the sun lamp's sun and beam, the arc lamp's cone, the lava lamp's wash)
-  let nt = 0; g.traverse(o => { const m = o.material; if (!m || Array.isArray(m) || o === MOD.glow || o === MOD.wash) return;
+  let nt = 0; g.traverse(o => { const m = o.material; if (!m || Array.isArray(m) || o === MOD.glow || o === MOD.wash || o.userData.noFx) return;
     if (o.isPoints && m.isPointsMaterial && m.vertexColors && m.toneMapped === false) nt += tag(o, 0);
     else if (o.isMesh && m.isMeshBasicMaterial && m.vertexColors && (m.color.getHex() === 0x9a8a78 || m.toneMapped === false)) nt += tag(o, 0.2);
     else if (o.isMesh && m.isMeshBasicMaterial && !m.vertexColors && (m.blending === THREE.AdditiveBlending || !m.map) && o !== MOD.screen.m) { _v.setFromMatrixPosition(o.matrixWorld); g.worldToLocal(_v); const F = fxAt(_v.x, _v.y - FY, _v.z); if (F) F.extra.push({ m, c0: m.color.clone(), off: m.blending === THREE.AdditiveBlending ? 0 : 0.25 }); } });/* (a glow's own colour: an additive one fades out, a lit bar dims to its fitting) */
@@ -138,7 +141,7 @@ function buildModels() { const g = APT.group, FY = APT.fy, HC = FY + 2.75, body 
       wash.push({ g: DISC, m: M4(u, HC - 0.004, v, r * (F.id === 'kitC' ? 10 : 7), 1, r * (F.id === 'kitC' ? 10 : 7)), c: 0x947a5c, fx: F.idx }); } }/* (and its light on the ceiling round it: the ceiling is lit from below by nothing else) */
   // switch plates (one rocker each, drawn instanced so it can flip) and the tablet
   const plate = (at, w, h, d, c) => { const [u, y, v, f] = at, ry = FACE[f], nx = Math.sin(ry), nz = Math.cos(ry); body.push({ g: BX, m: M4(u + nx * d / 2, FY + y, v + nz * d / 2, w, h, d, ry), c }); };
-  for (const s of SW) plate(s.at, 0.075, 0.115, 0.008, 0xf2f0ea);
+  for (const s of SW) { plate(s.at, 0.135, 0.195, 0.005, 0x6a645a); plate(s.at, 0.105, 0.16, 0.012, 0xf6f4ee); }/* (2026-12-05, the owner: the switches more prominent: a bigger plate on a dark frame, seen across the room) */
   plate(TAB.at, TAB.w + 0.016, TAB.h + 0.016, 0.011, 0x2a2a2c);/* the tablet: a slim dark slab, its screen on top */
   { const [u, y, v, f] = TAB.at, ry = FACE[f]; plate([u, y - TAB.h / 2 - 0.035, v, f], 0.05, 0.012, 0.02, 0x2a2a2c); }/* (its little wall cradle) */
   const bm = new THREE.Mesh(bake(body), new THREE.MeshLambertMaterial({ vertexColors: true })); g.add(bm);
@@ -147,16 +150,93 @@ function buildModels() { const g = APT.group, FY = APT.fy, HC = FY + 2.75, body 
     const tx = new THREE.CanvasTexture(c), wm = new THREE.MeshBasicMaterial({ map: tx, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const geo = bake(wash, true); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2)); { const uv = geo.attributes.uv.array, du = DISC.toNonIndexed().attributes.uv.array; for (let i = 0; i < wash.length; i++) uv.set(du, i * du.length); }
     patch(wm, 0); MOD.wash = new THREE.Mesh(geo, wm); MOD.wash.renderOrder = 2; g.add(MOD.wash); }
-  const rk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.028, 0.056, 0.012), new THREE.MeshLambertMaterial({ color: 0xf8f6f0 }), SW.length); rk.frustumCulled = false; MOD.rock = rk; g.add(rk);
+  const rk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.042, 0.082, 0.014), new THREE.MeshLambertMaterial({ color: 0xfbfaf6 }), SW.length); rk.frustumCulled = false; MOD.rock = rk; g.add(rk);
   SW.forEach((s, i) => { s.i = i; s.flip = 0; s.want = 0; setRock(s); });
+  /* each switch's locator light (a small amber pilot, lit while its room is dark, as real ones are) and a soft glow round the plate in the dark */
+  { const ld = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.008, 0.004), new THREE.MeshBasicMaterial({ toneMapped: false }), SW.length), c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); q.filter = 'blur(7px)'; q.fillStyle = '#fff'; q.fillRect(18, 14, 28, 36);
+    const gt = new THREE.CanvasTexture(c), hl = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 0.42), new THREE.MeshBasicMaterial({ map: gt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), SW.length);
+    ld.frustumCulled = hl.frustumCulled = false; ld.userData.noFx = hl.userData.noFx = true; hl.renderOrder = 2;
+    SW.forEach((s, i) => { const [u, y, v, f] = s.at, ry = FACE[f], nx = Math.sin(ry), nz = Math.cos(ry); _q.setFromEuler(_e.set(0, ry, 0, 'YXZ'));
+      ld.setMatrixAt(i, _m.compose(_p.set(u + nx * 0.0135, FY + y + 0.064, v + nz * 0.0135), _q, _s)); hl.setMatrixAt(i, _m.compose(_p.set(u + nx * 0.003, FY + y, v + nz * 0.003), _q, _s)); ld.setColorAt(i, _c.set(0)); hl.setColorAt(i, _c.set(0)); });
+    g.add(ld, hl); MOD.led = ld; MOD.halo = hl; }
   // the screen: a canvas, glowing softly (its picture follows the lights, scr())
   const cv = document.createElement('canvas'); cv.width = 200; cv.height = 280; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
   const sm = new THREE.Mesh(new THREE.PlaneGeometry(TAB.w - 0.012, TAB.h - 0.012), new THREE.MeshBasicMaterial({ map: tx, color: 0xb8b4ac, toneMapped: false }));
   { const [u, y, v, f] = TAB.at, ry = FACE[f]; sm.position.set(u + Math.sin(ry) * 0.0115, FY + y, v + Math.cos(ry) * 0.0115); sm.rotation.y = ry; }
   g.add(sm); MOD.screen = { m: sm, cv, tx, t: 0 }; }
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
-function setRock(s) { const [u, y, v, f] = s.at, ry = FACE[f]; _p.set(u + Math.sin(ry) * 0.012, APT.fy + y, v + Math.cos(ry) * 0.012); _q.setFromEuler(_e.set((s.flip - 0.5) * 0.5, ry, 0, 'YXZ'));
+function setRock(s) { const [u, y, v, f] = s.at, ry = FACE[f]; _p.set(u + Math.sin(ry) * 0.016, APT.fy + y, v + Math.cos(ry) * 0.016); _q.setFromEuler(_e.set((s.flip - 0.5) * 0.5, ry, 0, 'YXZ'));
   MOD.rock.setMatrixAt(s.i, _m.compose(_p, _q, _s)); MOD.rock.instanceMatrix.needsUpdate = true; }
+
+// ---------------------------------------------------------------- the lava lamp and the aquarium, more drama (2026-12-05, the owner: "with the lava lamp and fish tank
+// make the lights more dramatic"): painted light, no new lamps. The lava lamp: a big warm wash on the wall behind it that rises and falls with
+// the wax and breathes with it, a pool of it on the floor and on the ceiling, and its own lamp stronger, pulsing. The aquarium: water caustics
+// crawling over the ceiling above it and the kitchen wall beside it, and its lamp shimmering. Both take the colour their light is given
+const DR = { lava: null, tank: null, t: 0, kW: 0.62, kF: 0.34, kL: 1.7, kC: 1.1, kT: 1.15 };/* (strengths: the lava's wall wash, its floor and ceiling, its lamp; the caustics, the tank's lamp) */
+const softTex = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), gr = q.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [t, a] of [[0, 1], [0.2, 0.62], [0.5, 0.2], [0.78, 0.05], [1, 0]]) gr.addColorStop(t, `rgba(255,255,255,${a})`); q.fillStyle = gr; q.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
+function buildDrama() { const g = APT.group, FY = APT.fy, add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.userData.noFx = true; m.renderOrder = 2; g.add(m); return m; };
+  const L = FURN.lava; if (L && LT.byId.livL) { const tx = softTex(), mk = () => new THREE.MeshBasicMaterial({ map: tx, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const wall = add(new THREE.PlaneGeometry(1.9, 1.9), mk()); wall.rotation.y = PI / 2;
+    const fc = [new THREE.PlaneGeometry(2.4, 2.4).rotateX(-PI / 2).translate(L.u + 0.55, FY + 0.022, L.v), new THREE.PlaneGeometry(2.2, 2.2).rotateX(PI / 2).translate(L.u + 0.35, FY + 2.735, L.v)];
+    const P = new Float32Array(36), U = new Float32Array(24); fc.forEach((q, i) => { const n = q.toNonIndexed(); P.set(n.attributes.position.array, i * 18); U.set(n.attributes.uv.array, i * 12); });
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(P, 3)); fg.setAttribute('uv', new THREE.BufferAttribute(U, 2)); const fm = mk(); fm.side = THREE.DoubleSide;
+    DR.lava = { F: LT.byId.livL, wall, fl: add(fg, fm), c0: new THREE.Color(1, 0.42, 0.1) }; }
+  const T = FURN.tank; if (T && LT.byId.kitT) { const [u, v] = T, uT = { value: 0 }, uC = { value: new THREE.Color() };
+    const cm = new THREE.ShaderMaterial({ uniforms: { uT, uC }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader: `uniform float uT;uniform vec3 uC;varying vec2 vU;
+float cau(vec2 p,float t){vec2 i=p;float c=1.0;for(int n=0;n<4;n++){float tt=t*(1.0-3.5/float(n+1));i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));c+=1.0/length(vec2(p.x/(sin(i.x+tt)/0.005),p.y/(cos(i.y+tt)/0.005)));}
+  c/=4.0;c=1.17-pow(c,1.4);return pow(abs(c),7.0);}
+void main(){vec2 q=vU-0.5;float f=1.0-smoothstep(0.12,0.5,length(q));if(f<0.002)discard;float c=cau(mod(vU*9.42,6.283)-250.0,uT*0.5+23.0);c=min(c,1.4)+0.03;gl_FragColor=vec4(uC*c*f,1.0);}` });
+    const ce = new THREE.PlaneGeometry(1.9, 1.9).rotateX(PI / 2).translate(u, FY + 2.735, v).toNonIndexed(), wa = new THREE.PlaneGeometry(1.5, 1.2).rotateY(-PI / 2).translate(7.744, FY + 1.5, v).toNonIndexed();
+    const P = new Float32Array(36), U = new Float32Array(24); [ce, wa].forEach((q, i) => { P.set(q.attributes.position.array, i * 18); U.set(q.attributes.uv.array, i * 12); });
+    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(P, 3)); tg.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    DR.tank = { F: LT.byId.kitT, m: add(tg, cm), uT, uC, c0: new THREE.Color(0.45, 0.85, 1.0) }; } }
+const lit = (o, k) => _c.copy(o.c0).lerp(o.F.tc, o.F.tA).multiplyScalar(o.F.cur * k);
+function updDrama(dt, indoor) { if (!indoor) return; DR.t += dt; const t = DR.t, FY = APT.fy;
+  if (DR.lava) { const D = DR.lava, L = FURN.lava, gl = L.glow || 1, y = L.base + clamp(L.track, 0.04, 0.26);
+    D.wall.position.set(3.638, FY + y + 0.22, L.v + Math.sin(t * 0.11) * 0.07); D.wall.scale.setScalar(0.92 + 0.12 * (gl - 0.85) + 0.05 * Math.sin(t * 0.29));/* (the wash rides with the wax) */
+    D.wall.material.color.copy(lit(D, DR.kW * gl)); D.fl.material.color.copy(lit(D, DR.kF * gl));
+    for (const l of D.F.lights) l.L.i *= DR.kL * gl; }/* (its lamp: stronger, breathing with the wax) */
+  if (DR.tank) { const D = DR.tank; D.uT.value = t; const sh = 0.86 + 0.14 * Math.sin(t * 1.7) * Math.sin(t * 0.63 + 1.1); D.uC.value.copy(lit(D, DR.kC * sh)); for (const l of D.F.lights) l.L.i *= DR.kT * sh; } }
+
+// ---------------------------------------------------------------- daylight (2026-12-05, the owner: by day "only shine sun through the windows and the balcony door. make
+// the dark areas still dark"): indoors the day's sky and sun barely reach (core.js APTL dayH/A/S); the light comes in at the glass instead. The
+// sun's patches: each pane cast along the sun onto the floor (soft-edged, warm, golden in the golden hour) while the sun stands in front of it;
+// and the sky's light, a soft daylight lamp just inside each window that fades into the room, so the far corners stay dark
+// panes: [axis the wall runs along, from, to, the wall's place, its outward way (u, v), sill, head, share]
+const PANES = [['u', 4.12, 5.02, 10.12, [0, 1], 0.15, 2.6, 1], ['u', 5.32, 6.22, 10.12, [0, 1], 0.15, 2.6, 1], ['u', 7.63, 8.525, 10.12, [0, 1], 0.15, 2.6, 1], ['u', 8.825, 9.72, 10.12, [0, 1], 0.15, 2.6, 1],
+  ['u', 0.43, 1.33, 8.46, [0, 1], 0.15, 2.6, 0.7], ['u', 1.63, 2.52, 8.46, [0, 1], 0.15, 2.6, 0.7], ['v', 8.74, 9.84, 3.47, [-1, 0], 0.02, 2.1, 0.75]];/* (the bedroom's and the balcony door's under the balcony's roof: less) */
+const DAYL = [[5.17, 1.6, 9.35, [0, 1], 0], [8.68, 1.6, 9.35, [0, 1], 0], [1.48, 1.6, 7.75, [0, 1], 0.7], [4.15, 1.4, 9.3, [-1, 0], 0.75]];/* [u, y, v, the window's outward way, under the balcony] */
+const DAY = { m: null, lights: [], i: 2.2 };
+function buildDay() { const g = APT.group, FY = APT.fy, n = PANES.length, P = new Float32Array(n * 12), C = new Float32Array(n * 12), U = new Float32Array(n * 8), I = [];
+  for (let k = 0; k < n; k++) { U.set([0, 0, 1, 0, 1, 1, 0, 1], k * 8); I.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2)); geo.setIndex(I);
+  const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); q.filter = 'blur(5px)'; q.fillStyle = '#fff'; q.fillRect(9, 9, 46, 46);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  m.userData.noFx = true; m.frustumCulled = false; m.renderOrder = 2; m.visible = false; g.add(m); DAY.m = m;
+  TERR.anchor = 0; for (const d of DAYL) { const w = g.localToWorld(_v.set(d[0], FY + d[1], d[2])), L = addLight(w.x, w.y, w.z, 0xdfe8ff, 0, 5.2); L.apt = true; L.k = 1; L.dk = 1.25; L.p = 0; DAY.lights.push({ L, d }); } TERR.anchor = null; }
+const _sc = new THREE.Color();
+function updDay(dt, indoor) { if (!DAY.m) return; const sn = TOD.sun, cR = APTP.cR, sR = APTP.sR, su = sn.x * cR - sn.z * sR, sv = sn.x * sR + sn.z * cR, sy = sn.y, dk = S.dayK || 0;
+  const up = clamp((sy - 0.03) / 0.12, 0, 1), sun = dk * up * up * (3 - 2 * up), on = indoor && dk > 0.01;
+  _sc.setRGB(1, 0.95, 0.86).lerp(_c2.setRGB(1, 0.68, 0.36), clamp(TOD.g * 1.2, 0, 1));/* (the sun's colour: golden in the golden hour) */
+  for (const o of DAY.lights) { const [, , , n, bal] = o.d, f = clamp((su * n[0] + sv * n[1]) * 2, 0, 1); o.L.i = on ? DAY.i * dk * (bal ? 0.55 : 1) * (0.7 + 0.5 * f * sun) : 0; o.L.color.setRGB(0.86, 0.9, 1).lerp(_sc, 0.5 * f * sun); }
+  DAY.m.visible = on && sun > 0.01; if (!DAY.m.visible) return;
+  const P = DAY.m.geometry.attributes.position, C = DAY.m.geometry.attributes.color, FY = APT.fy + 0.021;
+  PANES.forEach(([ax, s0, s1, at, n, y0, y1, sh], k) => { const f = su * n[0] + sv * n[1], vis = sun * sh * clamp((f - 0.02) / 0.25, 0, 1) * 0.55;
+    [[s0, y0], [s1, y0], [s1, y1], [s0, y1]].forEach(([s, y], j) => { let t = y / Math.max(sy, 0.03), dx = -su * t, dz = -sv * t; const hl = Math.hypot(dx, dz); if (hl > 4.2) { dx *= 4.2 / hl; dz *= 4.2 / hl; }/* (a low sun: the patch reaches no further than the room) */
+      const pu = ax === 'u' ? s : at, pv = ax === 'u' ? at : s; P.setXYZ(k * 4 + j, pu + dx, FY, pv + dz); C.setXYZ(k * 4 + j, _sc.r * vis, _sc.g * vis, _sc.b * vis); }); });
+  P.needsUpdate = C.needsUpdate = true; }
+
+// ---------------------------------------------------------------- the lamps' colours into the look (core.js accSw): the colours given to the lamps that are on, strongest
+// first (four at most, alike ones counted as one); none given (or out of the flat) and the look keeps its own
+const ACCW = [];
+function updAcc(dt, indoor) { ACCW.length = 0;
+  if (indoor) for (const F of LT.fx) { if (F.cur < 0.04 || F.tA < 0.3) continue; const w = F.cur * F.tA * Math.max(1, F.lights.length) * (F.ceil ? 1.5 : 1), c = F.tc; let hit = null;
+    for (const a of ACCW) if (Math.abs(a.c.r - c.r) + Math.abs(a.c.g - c.g) + Math.abs(a.c.b - c.b) < 0.3) { hit = a; break; } if (hit) hit.w += w; else ACCW.push({ c, w }); }
+  ACCW.sort((a, b) => b.w - a.w); const n = Math.min(4, ACCW.length); if (n) { ACCU.n = n; for (let i = 0; i < n; i++) ACCU.c[i].copy(ACCW[i].c); }
+  ACCU.k = damp(ACCU.k, n ? 1 : 0, 3, dt); if (!n && ACCU.k < 0.01) { ACCU.k = 0; ACCU.n = 0; } }
 
 // the flat's windows from outside, at night: its panes in the town's façade (core.js FACM, APTWIN) take the light its rooms give
 const WIN = { on: false };
@@ -169,7 +249,7 @@ const ceilOf = room => LT.fx.filter(F => F.ceil && F.room === room);
 export function toggleCeiling(room) { const C = ceilOf(room), on = !C.some(F => F.on); for (const F of C) { F.on = on; if (on && F.lvl < 0.05) F.lvl = 1; } touch(); LT.dirty = true; save(); const s = SW.find(q => q.room === room); click(on); return on; }
 function regInteractions() {
   for (const s of SW) { const [u, y, v] = s.at, name = ROOMS.find(r => r[0] === s.room)[1];
-    addInteraction({ k: 'lsw_' + s.room, label: () => ceilOf(s.room).some(F => F.on) ? 'X turn off the light' : 'X turn on the light', r: 0.72, p: [u, y, v], size: 0.16, hi: false,
+    addInteraction({ k: 'lsw_' + s.room, label: () => ceilOf(s.room).some(F => F.on) ? 'X turn off the light' : 'X turn on the light', r: 0.95, p: [u, y, v], size: 0.26, hi: false,
       near: L => L.y < 0.35 ? Math.hypot(L.u - s.st[0], L.v - s.st[1]) : null, use: () => { goTo(s.st, [u, v]); toggleCeiling(s.room); } }); }
   const [u, y, v] = TAB.at; addInteraction({ k: 'ltablet', label: 'X lights', r: 0.8, p: [u, y, v], size: 0.34, hi: false,
     near: L => L.y < 0.35 ? Math.hypot(L.u - TAB.st[0], (L.v - TAB.st[1]) * 0.8) : null, use: () => { goTo(TAB.st, [u, v]); openApp(); } }); }
@@ -194,8 +274,12 @@ export function updateLights(dt, L, indoor, tvOn) { if (!LT.built) { if (APT.gro
     for (const h of F.halos) { h.h.a = h.a0 * F.cur; _c.copy(h.c0).lerp(F.tc, F.tA); h.h.r = _c.r; h.h.g = _c.g; h.h.b = _c.b; }
     for (const x of F.extra) x.m.color.copy(x.c0).lerp(F.tc, F.tA).multiplyScalar(x.off + (1 - x.off) * F.cur);
     FXU.c.value[F.idx].set(F.tc.r, F.tc.g, F.tc.b, F.tA); FXU.l.value[F.idx] = F.cur; }
+  updDrama(dt, indoor); updDay(dt, indoor); updAcc(dt, indoor);
   // the rockers ease to their room's state
   for (const s of SW) { const w = ceilOf(s.room).some(F => F.on) ? 1 : 0; if (s.flip !== w) { s.flip = clamp(s.flip + Math.sign(w - s.flip) * dt * 14, 0, 1); setRock(s); } }
+  if (MOD.led && indoor) { const dk = clamp(1 - (S.dayK || 0) * 1.6, 0, 1);/* (the pilot amber while the room's dark, a faint white once it's lit; the glow round the plate only in the dark) */
+    for (const s of SW) { const on = s.flip > 0.5; MOD.led.setColorAt(s.i, _c.setRGB(1, 0.62, 0.22).lerp(_c2.setRGB(0.9, 0.95, 1), on ? 1 : 0).multiplyScalar((on ? 0.35 : 0.65 + 0.35 * dk) * (0.92 + 0.08 * Math.sin(t * 2.2 + s.i)))); MOD.halo.setColorAt(s.i, _c.setRGB(1, 0.8, 0.55).multiplyScalar((on ? 0.08 : 0.5) * dk)); }
+    MOD.led.instanceColor.needsUpdate = MOD.halo.instanceColor.needsUpdate = true; }
   // outside at night: the flat's panes give what its rooms do (the living room's on the left of the King front, the studio's on the right)
   if (WIN.on) { const night = clamp(1 - (S.dayK || 0) * 2.2, 0, 1), show = !indoor && night > 0.02, W = APTWIN; W.aptWS.value.w = show ? 1 : 0;
     if (show) for (const [room, u] of [['liv', W.aptWL.value], ['stu', W.aptWS.value]]) { let r = 0, gg = 0, b = 0; for (const F of LT.fx) if (F.room === room) for (const l of F.lights) { const k = l.L.i * (l.L.k ?? 1) * 0.16; r += l.L.color.r * k; gg += l.L.color.g * k; b += l.L.color.b * k; }
@@ -302,4 +386,4 @@ addEventListener('keydown', e => { if (!LT.open || ACT.on !== 'lights' || S.menu
     const L = focusables(); let i = inP ? L.indexOf(cur) : -1; i = k === 'ArrowDown' || k === 'ArrowRight' ? Math.min(L.length - 1, i + 1) : Math.max(0, i - 1); if (L[i]) { L[i].focus({ preventScroll: true }); L[i].scrollIntoView({ block: 'nearest' }); } eat(); return; }
   eat(); }, true);
 APP.addEventListener('pointerdown', e => { if (e.target === APP) closeApp(); });/* (a tap off the page: away) */
-try { window.__mikoLights = { LT, FXU, openApp, closeApp, applyScene, toggleCeiling, render, SW, TAB }; } catch (e) {}/* (for tests) */
+try { window.__mikoLights = { DR, DAY, LT, FXU, openApp, closeApp, applyScene, toggleCeiling, render, SW, TAB }; } catch (e) {}/* (for tests) */

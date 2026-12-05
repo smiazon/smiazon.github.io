@@ -196,7 +196,7 @@ export function sfx(type,x,z,extra){
     case 'buzz':osc('sawtooth',120,119,extra||0.22,0.02);osc('square',240,240,(extra||0.22)*0.8,0.006);nz(extra||0.22,'bandpass',2400,0.015,4);break;/* a tired lamp's ballast (wow.js) */
     case 'sniff':nz(0.08,'bandpass',1400,0.08,3);nz(0.08,'bandpass',1500,0.07,3,0.13);break;
     case 'scan':out.connect(AU.rev);osc('square',1200,1200,0.06,0.04);osc('square',1600,1600,0.06,0.04,0.1);osc('square',2000,2000,0.12,0.04,0.2);break;
-    case 'jump':nz(0.05,'lowpass',600,0.08);break;
+    case 'jump':nz(0.04,'lowpass',rnd(380,460),0.07);nz(0.11,'bandpass',rnd(900,1100),0.05,1.6,0.015);osc('sine',rnd(4700,5100),4600,0.16,0.012,0.03);osc('sine',rnd(6200,6600),6100,0.12,0.008,0.06);break;/* a push off the paws, a short huff of breath and a tiny jingle of her collar tag */
     case 'gull':{out.connect(AU.rev);for(let i=0;i<3;i++){const dl=i*0.28;osc('sawtooth',rnd(1300,1600),rnd(700,900),0.22,0.05,dl);osc('sine',rnd(2600,3000),rnd(1400,1800),0.2,0.04,dl);}break;}
     case 'horn':osc('square',rnd(380,420),400,0.35,0.05);osc('square',rnd(480,520),500,0.35,0.04);break;
     case 'siren':{const o=ctx.createOscillator();o.type='sine';const lf=ctx.createOscillator();lf.frequency.value=0.6;const lg=ctx.createGain();lg.gain.value=350;lf.connect(lg);lg.connect(o.frequency);o.frequency.value=1000;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.linearRampToValueAtTime(0.03,t0+1);g.gain.linearRampToValueAtTime(0.0001,t0+5);const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1600;o.connect(lp);lp.connect(g);g.connect(out);o.start(t0);lf.start(t0);o.stop(t0+5.1);lf.stop(t0+5.1);break;}

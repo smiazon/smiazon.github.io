@@ -21,6 +21,7 @@ import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint } from './homev
 import { choose, nextPick, PICK, actCands, showPick, updateActs, actBusy, ACT, goTo } from './flatact.js';/* choosing what X does; the small things to do (taps, toilets, laundry, bath bomb, paintings, lava lamp, book) */
 import { updateLights } from './flatlights.js';/* the flat's lights: the tablet, the switches, the ceiling lights, scenes */
 import { updatePC } from './flatpc.js';/* the two computers on the desks: Emily's (Sheets, Zoomies, Makko Snacks), Mark's (Beats, Makko Snacks) */
+import './flatplants.js';/* the plants: watered with X, growing over the days, drooping when forgotten */
 
 const CH = [
   { src: 'assets/tv/ch1.mp4', name: 'SPONGEBOB · THE SECRET BOX' },
@@ -314,7 +315,7 @@ export function updateHome(dt) {
   dog.soft = !!(indoor && L && (onChaise(L) || onCouch(L) || onBed(L) || (inDogBed(L) && L.y > 0.04)));/* (soft underfoot: actors.js sinks her steps a little) */
   /* softY: where the cushion's top really is over the collider she stands on (miko.js sinks her into it lying or curled): the pink bed's
      cushion 0.095, the bed's mattress 0.51 by the pillows and the duvet 0.555 past them, the chaise's blanket 0.55, the sofa's seat 0.52 */
-  { const top = !indoor || !L ? null : inDogBed(L) ? 0.095 : onBed(L) ? (L.u < 0.95 ? 0.51 : 0.555) : onChaise(L) ? 0.55 : onCouch(L) ? 0.52 : null; dog.softY = top === null ? 0 : clamp(top - L.y, -0.1, 0.1); }
+  { const top = !indoor || !L ? null : inDogBed(L) ? 0.095 : onBed(L) ? (L.y > 0.6 ? L.y - 0.03 : L.u < 0.95 ? 0.51 : 0.555) : onChaise(L) ? 0.55 : onCouch(L) ? 0.52 : null; dog.softY = top === null ? 0 : clamp(top - L.y, -0.1, 0.1); }
   if (FURN.screen2 && screen) {
     if (!hud2) { const sc = FURN.screen2; hud2 = new THREE.Mesh(sc.geometry, hudPlane.material); hud2.position.copy(sc.position); hud2.quaternion.copy(sc.quaternion); hud2.translateZ(0.002); hud2.visible = false; sc.parent.add(hud2); NOFILT.add(sc); NOFILT.add(hud2); } }
   // prompts

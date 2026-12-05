@@ -31,7 +31,7 @@ function patMat(kind,two){const m=new THREE.MeshLambertMaterial({vertexColors:tr
       .replace('#include <color_fragment>','#include <color_fragment>\n'+PAT[kind]);};
   m.customProgramCacheKey=()=>'aptpat'+kind+(two?'d':'');return m;}
 
-export const FURN = { built: false, screen2: null, off: null, bed: [0.33, 2.3, 6.22, 7.84], dog: [9.98, 7.92, 0.3, 0.32], tv2: [3.37, 7.03], tank: null, piano: null, drums: null, anim: [] };/* anim: per-frame updaters (the aquarium, the plasma ball), run by home.js */
+export const FURN = { plants: [], leaves: null, built: false, screen2: null, off: null, bed: [0.33, 2.3, 6.22, 7.84], dog: [9.98, 7.92, 0.3, 0.32], tv2: [3.37, 7.03], tank: null, piano: null, drums: null, anim: [] };/* anim: per-frame updaters (the aquarium, the plasma ball), run by home.js */
 export const inBedroom = L => !!L && L.u > 0.2 && L.u < 3.52 && L.v > 4.4 && L.v < 8.4;
 export const onBed = L => { const b = FURN.bed; return !!L && L.u > b[0] && L.u < b[1] && L.v > b[2] && L.v < b[3] && L.y > 0.4; };
 export const inDogBed = L => { const d = FURN.dog; return !!L && L.y < 0.3 && ((L.u - d[0]) / d[2]) ** 2 + ((L.v - d[1]) / d[3]) ** 2 < 1; };
@@ -99,10 +99,16 @@ export function furnish() {
       const wg = Math.sin(t * 7 + w0) * 0.025 * Math.min(1, t * 3), p = [u + ca * h + sx * wg, yy, v + cb * h + sz * wg]; if (pp) rod(plantS, pp[0], pp[1], pp[2], p[0], p[1], p[2], 0.0035, 0x4f7a36, STEM); pp = p;
       if (j > 0) { const sg = j % 2 ? 1 : -1; leaf(p[0] + sx * sg * 0.012, p[1], p[2] + sz * sg * 0.012, s * (1 - t * 0.45) * (0.8 + 0.4 * rn()), yaw + sg * (0.8 + rn() * 0.5), d < run ? 0.12 : -0.35 - t * 0.7, GC[(j * 3 + (rn() * 3 | 0)) % GC.length], sg * 0.3); } } };
   // a pot of it: the pot, its soil, a crown of leaves on short stems, and the vines ([yaw, run, reach, drop] each)
-  const pothos = (u, y, v, r, h, potC, vines, crown = 8, s = 0.06) => { add(parts, POT, u, y + h / 2, v, r, h, r, potC); add(parts, CY, u, y + h - 0.004, v, r * 1.06, 0.025, r * 1.06, potC); add(parts, CY, u, y + h - 0.012, v, r * 0.93, 0.012, r * 0.93, 0x3a2a1e);
+  const pothos = (u, y, v, r, h, potC, vines, crown = 8, s = 0.06) => { const i0 = LV.length / 2; add(parts, POT, u, y + h / 2, v, r, h, r, potC); add(parts, CY, u, y + h - 0.004, v, r * 1.06, 0.025, r * 1.06, potC); add(parts, CY, u, y + h - 0.012, v, r * 0.93, 0.012, r * 0.93, 0x3a2a1e);
     for (let k = 0; k < crown; k++) { const a = k * 2.399 + u * 3.1, rr = r * (0.2 + 0.6 * ((k * 5) % crown) / crown), hy = y + h + 0.03 + 0.05 * rn(), tu = u + Math.sin(a) * rr, tv = v + Math.cos(a) * rr;
       rod(plantS, u, y + h - 0.01, v, tu, hy, tv, 0.004, 0x4f7a36, STEM); leaf(tu, hy, tv, s * (1 + 0.3 * rn()), a, 0.2 + rn() * 0.5, GC[k % GC.length], Math.sin(k) * 0.3); }
-    for (const [yaw, run, reach, drop] of vines) vine(u + Math.sin(yaw) * r * 0.8, y + h + 0.01, v + Math.cos(yaw) * r * 0.8, yaw, run, reach, drop, s); };
+    for (const [yaw, run, reach, drop] of vines) vine(u + Math.sin(yaw) * r * 0.8, y + h + 0.01, v + Math.cos(yaw) * r * 0.8, yaw, run, reach, drop, s);
+    /* (2026-12-05) watered, it grows (flatplants.js): its leaves so far (i0..i1), and new ones for later stages, hidden until then, up out of
+       the soil round the crown (tier 1-3, three a stage); their own dice, so everything built after keeps its looks */
+    const P0 = { u, y, v, r, h, i0, i1: LV.length / 2, ex: [] }; let sx = (Math.floor(u * 997 + v * 131 + y * 71) % 2147483646) + 1; const rx = () => (sx = (sx * 16807) % 2147483647) / 2147483647;
+    for (let t = 1; t <= 3; t++) for (let k = 0; k < 3; k++) { const a = rx() * TAU, rr = r * (0.15 + 0.7 * rx()), hy = y + h + 0.03 + (0.03 + 0.03 * t) * rx(), tu = u + Math.sin(a) * rr, tv = v + Math.cos(a) * rr;
+      P0.ex.push({ i: LV.length / 2, t, m: mat(tu, FY + hy, tv, PI / 2 - (0.25 + rx() * 0.5), a, Math.sin(k + t) * 0.3, s * 0.9 * (1 + 0.3 * rx()), s * (1 + 0.3 * rx()), s) }); LV.push(new THREE.Matrix4().makeScale(0, 0, 0), GC[(k + t * 2) % GC.length]); }
+    FURN.plants.push(P0); };
   // hung from the ceiling on three cords
   const hanger = (u, y, v, vines) => { for (let k = 0; k < 3; k++) { const a = k * TAU / 3; rod(parts, u + Math.sin(a) * 0.09, y + 0.12, v + Math.cos(a) * 0.09, u, 2.72, v, 0.004, 0xe8dcc4); } add(parts, CY, u, 2.735, v, 0.03, 0.03, 0.03, 0xf0ece4);
     pothos(u, y, v, 0.1, 0.13, 0xf2eee6, vines, 7); };
@@ -1136,7 +1142,7 @@ void main(){vec3 r0=normalize(vP-uC),on=normalize(vec3(vO.x,0.0,vO.z)),rd=refrac
 
     // ---- the coffee table (u 4.97–5.73, v 7.33–8.37, top 0.46): a mug either side, an open bottle of red and a glass of it, magazines below
     {const y = 0.46; mug(5.07, y, 7.45, 2.2, 0xc8603a); mug(5.64, y, 7.98, -0.6, 0xefe8da, 0x3a5a8a);
-      bottle('pinot', 5.07, y, 8.0, PI / 2 + 0.5, 0.45); col(5.07, 8.0, 0.06, 0.06, 0.77, 0.465);/* (the bottle stands: up on the table Miko goes round it; the mugs and the glass are under a step, so they have none) */ wglass(5.13, y, 7.72, true, 1);
+      bottle('pinot', 5.07, y, 8.0, PI / 2 + 0.5, 0.45); /* (no colliders for the bottle, the mugs, the glass: the table top is hers to walk across, 2026-12-05) */ wglass(5.13, y, 7.72, true, 1);
       add(parts, BX, 5.2, 0.137, 7.68, 0.21, 0.006, 0.27, 0x6a8a9a, 0.15); add(parts, BX, 5.21, 0.143, 7.69, 0.2, 0.006, 0.26, 0xe8e0d0, 0.32); add(LB, remap(new THREE.PlaneGeometry(0.2, 0.26).rotateX(-PI / 2), CELL[7]), 5.21, 0.1465, 7.69, 1, 1, 1, null, 0.32); }/* (magazines: on the rattan shelf under it) */
 
     // ---- the round jute rug under it: braided rows wound round and round, two darker bands, its own texture (one draw)
@@ -1206,8 +1212,12 @@ void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
       drape(KN, 0xe8a2b8, 5.12, 6.05, 8.47, 9.33, 0.535, 0.4, 0, 0, 0.36, 0.016, 0.03); }
     {const BV = 7.03, DUV = 0xf2f2f4;
       drape(LN, DUV, 0.96, 2.3, BV - 0.82, BV + 0.82, 0.545, 0, 0.25, 0.25, 0.25, 0.012, 0.018);
-      for (const e of [-1, 1]) add(LN, PILLOW, 0.55, 0.62, BV + e * 0.38, 0.16, 0.4, 0.6, e > 0 ? 0xf6f6f4 : 0xeeedea, e * 0.06, 0, PI / 2 + 0.42);
-      add(LN, PILLOW, 0.74, 0.62, BV + 0.08, 0.12, 0.3, 0.42, 0x9aa8b8, 0.15, 0, PI / 2 + 0.6);/* a smaller one in front, blue-grey */
+      /* (2026-12-05, the owner: they slanted outward and Miko went through them) the two big ones stood up square against the headboard, leaning
+         back 30° from upright, their backs on it (u 0.335) and their feet on the mattress (0.51); the small one leaning on them. Under them a
+         stair of soft colliders (0.74, then 0.95 against the headboard): she climbs them a little sunk in, never through */
+      for (const e of [-1, 1]) add(LN, PILLOW, 0.51, 0.73, BV + e * 0.34, 0.15, 0.44, 0.62, e > 0 ? 0xf6f6f4 : 0xeeedea, 0, 0, PI / 2 - 1.05);
+      add(LN, PILLOW, 0.734, 0.654, BV + 0.3, 0.12, 0.3, 0.42, 0x9aa8b8, 0.06, 0, PI / 2 - 0.9);/* a smaller one in front, blue-grey */
+      col(0.415, BV, 0.085, 0.64, 0.95); col(0.56, BV, 0.06, 0.64, 0.74); col(0.72, BV + 0.3, 0.09, 0.2, 0.64);
       drape(KN, 0xc89a48, 1.86, 2.3, BV - 0.86, BV + 0.86, 0.585, 0, 0.27, 0.22, 0.22, 0.006, 0.02, 30, 0.042); }/* the knit throw across the foot */
     // ---- the living room's TV (world.js: the panel, its screen home.js's): the slim back housing, the neck on its stand, a silver
     // badge and the standby light on the chin; the game console beside it, white shells round a black core, its blue strip; a controller
@@ -1252,7 +1262,7 @@ void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
     const gr = q.createRadialGradient(64, 70, 30, 64, 70, 70); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); q.fillStyle = gr; q.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.repeat.set(0.8, 1); t.offset.set(0.5, 0); return t; })();
   {const n = LV.length / 2, im = new THREE.InstancedMesh(HEART, potMat(veins), n), c = new THREE.Color();
-    for (let i = 0; i < n; i++) { im.setMatrixAt(i, LV[i * 2]); im.setColorAt(i, c.set(LV[i * 2 + 1])); } im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); g.add(im); }
+    for (let i = 0; i < n; i++) { im.setMatrixAt(i, LV[i * 2]); im.setColorAt(i, c.set(LV[i * 2 + 1])); } im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); g.add(im); FURN.leaves = im; }/* (flatplants.js grows and wilts them) */
   console.info('[home] furnished the bedroom and the studio:', parts.length + woodL.length + fabL.length + dbl.length + plantS.length + lit.length + glw.length + pcl.length, 'parts,', LV.length / 2, 'pothos leaves,', Math.round(performance.now() - t0), 'ms');
 }
 /* the pothos leaves: each turns a touch about its stem in the window's air (by its own place: instanceMatrix[3]) */

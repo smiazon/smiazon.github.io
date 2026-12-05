@@ -874,6 +874,7 @@ function humanKit(name){const ks=HUMANH[name]/1.79;return {name,flat:1,human:1,s
    head's side + 5 × the body's), the palette (skin, top, hem; upper sleeve, lower sleeve, layer; hair, hat, hat band or dyed hair;
    waist or skirt, legs, shoes, soles), and two numbers: the patterns and the face */
 export {FLATU};/* (2026-11-30: kept in core.js, where each pair sets them) */
+export const NCF={value:1};/* (Nuit claire's faces in the mask's ink, F2_MASK; 0: the old way, read off the scene's dark) */
 /* uMode: x fill (0 their colours, 1 all white, 2 all black), y how much the scene lights them (1, or 0 flat), z the sets' people in the figure mask too (1: Nuit claire), w the rim over the ink too (1); uInk
    the outline; uRim: colour and strength of the rim light the scene's lamps cast round their edges; uShd: the shade's tint */
 const VS_PARS=`attribute vec4 iP,iX,iB,iBb,iBq,iH,iHq,iHa,iL,iC2,iC3;attribute vec3 iC0,iC1;varying vec4 vUv2,vY,vM,vG,vC3;varying vec3 vC0,vC1,vC2;varying float vBx;`;
@@ -889,7 +890,7 @@ else{lc=iBq.xy+position.xy*iBq.zw;float ty1=iBq.y+iBq.w;
 vec3 transformed=iP.xyz+(Rt*lc.x+vec3(0.,lc.y,0.))*iP.w+vec3(hz.x,0.,hz.y)*(hd?0.05:0.0)*iP.w;
 vUv2=vec4(uvT,uvB);float qw=hd?iHq.z:iBq.z*iX.y;vM=vec4(iX.w,sign(du)*min(0.03*abs(du)/max(qw,1e-3),2.5/${AW}.0),iX.z,iC2.w);
 vC0=iC0;vC1=iC1;vC2=iC2.xyz;vC3=iC3;`;
-const FS_PARS=`uniform sampler2D tA0,tA1;uniform vec4 uMode,uRim;uniform vec3 uInk,uShd;uniform float uBloom;varying vec4 vUv2,vY,vM,vG,vC3;varying vec3 vC0,vC1,vC2;varying float vBx;
+const FS_PARS=`uniform sampler2D tA0,tA1;uniform vec4 uMode,uRim;uniform vec3 uInk,uShd;uniform float uBloom,uNcF;varying vec4 vUv2,vY,vM,vG,vC3;varying vec3 vC0,vC1,vC2;varying float vBx;
 vec3 unpk(float c){vec3 s=vec3(floor(c/65536.0),mod(floor(c/256.0),256.0),mod(c,256.0))/255.0;return pow(s,vec3(2.2));}
 float covAt(vec2 uv){vec4 a=texture2D(tA0,uv),b=texture2D(tA1,uv);return dot(a,vec4(1.))+b.x+b.y+b.z;}
 float bitf(float v,float sh,float n){return mod(floor(v/exp2(sh)+0.001),exp2(n));}
@@ -982,19 +983,35 @@ void faceF(vec2 h,float th,float F,float px,inout vec3 col,inout float ink,vec3 
     else{float d=max(eS(q,vec2(0.,0.006),vec2(0.025*k,0.024)),q.y-0.006);ink=max(ink,cvg(d,px));float t=cvg(eS(q,vec2(0.,-0.012),vec2(0.012*k,0.007)),px)*cvg(d+0.001,px);ink*=1.-t;col=mix(col,vec3(0.86,0.32,0.36),t);}}}
   /* earrings */
   if(er>0.5)for(int i=0;i<2;i++){float s=i==0?-1.:1.;float X=s*0.13*cos(th)+0.008*sin(th),f=s*sin(th);if(f<-0.3)continue;float d=length(h-vec2(X,0.115))-0.0065;col=mix(col,vec3(0.92,0.74,0.3),cvg(d,px));ink=max(ink,cvg(abs(d)-0.001,px)*0.6);}
-}`;
+}
+/* (Nuit claire, further off) the face as two dots and a short mouth, never thinner than a pixel */
+float faceS(vec2 h,float th,float F,float px){float es=bitf(F,11.,2.),eh=bitf(F,13.,2.),ex=0.047+(es-1.)*0.0065,ey=0.137+(eh-1.)*0.006,ik=0.,r=max(0.017,px*0.55);
+  for(int i=0;i<2;i++){float s=i==0?-1.:1.;vec3 e=prj(s*ex,ey,th);if(e.z<0.2)continue;ik=max(ik,cvg(eS(h,e.xy,vec2(r*clamp(e.z,0.5,1.),r*1.15)),px));}
+  vec3 m=prj(0.,0.087,th);if(m.z>0.12){float w=0.016*clamp(m.z,0.4,1.);ik=max(ik,cvg(sgS(h,m.xy-vec2(w,0.),m.xy+vec2(w,0.))-max(0.003,px*0.4),px));}
+  return ik;}`;
 /* the colour: the roles' weights sharpened as the picture is enlarged (they meet in a crisp line however close), blended as it shrinks.
    Top over bottom, but where the top flags a pixel the bottom (the legs) comes over it */
+const FS_W=`vec4 W0=kT*ta+vec4(kB*ba.x,0.,0.,0.),W1=vec4(kT*tb.xy,kB*ba.zw),W2=vec4(kB*bb.xy,kT*tb.z+kB*bb.z,0.);
+vec2 fw2=fwidth(vUv2.xy)*${AW}.0;float fp=max(fw2.x,fw2.y),kk=mix(16.0,1.0,smoothstep(0.3,1.8,fp));
+W0=pow(W0/cov,vec4(kk));W1=pow(W1/cov,vec4(kk));W2=pow(W2/cov,vec4(kk));W2.w=0.;float qs=dot(W0,vec4(1.))+dot(W1,vec4(1.))+W2.x+W2.y+W2.z+1e-6;`;/* (the roles' weights: the colour's and the mask's) */
 const FS_COL=`vec4 ta=texture2D(tA0,vUv2.xy),tb=texture2D(tA1,vUv2.xy),ba=texture2D(tA0,vUv2.zw),bb=texture2D(tA1,vUv2.zw);
 float okT=step(vY.y-1e-4,vY.x),okB=step(vY.x,vY.z+1e-4)*step(-0.002,vBx)*step(vBx,1.002);/* (2026-12-01: the legs only inside their own cell's width: a top wider than them (a fishing rod, a guitar, a sax) sampled the next cells over in the atlas, pale legs standing beside the fisher and the buskers) */ta*=okT;tb*=okT;ba*=okB;bb*=okB;
 float cT=dot(ta,vec4(1.))+tb.x+tb.y+tb.z,cB=ba.x+ba.z+ba.w+bb.x+bb.y+bb.z,vT=tb.w/max(cT,1e-3),fT=smoothstep(0.42,0.52,vT)*(1.-vY.w);
 float aT=min(cT,1.),aB=min(cB,1.),kT=mix(1.,1.-aB,fT),kB=mix(1.-aT,1.,fT),cov=kT*cT+kB*cB;if(cov<0.5)discard;
+${FS_W}
 #ifdef F2_MASK
 if(uMode.z<0.5&&mod(floor(vM.x/2.0),2.0)>0.5)discard;/* (the sets' people, the festival crowd and the events', kept out; Nuit claire (uMode.z) takes them in: white with a line like everyone) */
+/* (2026-12-05, the owner: "i cant really see the detail of the faces" in Nuit claire) the face's ink written into the mask itself: red, its blue
+   the ink (the compositor's rule for the 3D ones, core.js), so the pen lines no longer hang on how dark the night left them in the scene:
+   the whole face near (eyes, brows, nose, mouth, glasses, a dark beard, the hair's edge), only eyes and mouth further, then nothing */
+if(uMode.z>0.5&&uNcF>0.5){float mI=smoothstep(0.3,0.7,W2.z/qs),sm=W0.x/qs,hw=fwidth(sm);vec2 pp=vG.xy;float px=max(fwidth(pp.x),fwidth(pp.y));
+  if(vY.w>0.5&&vG.z<2.5){float fN=1.-smoothstep(0.011,0.017,px),fS=(1.-smoothstep(0.021,0.028,px))*(1.-fN),th=vG.z*0.7853982,k=smoothstep(0.2,0.45,sm);
+    if(fN>0.01&&k>0.01){vec3 fc=vec3(1.);float ik=0.,eg=0.;faceF(pp,th,vM.w,max(px,0.0012),fc,ik,unpk(vC2.x),unpk(vC2.z),unpk(vC0.x),1.,eg);
+      ik=max(ik,smoothstep(0.5,0.7,1.-dot(fc,vec3(0.333))));mI=max(mI,ik*fN*k);}/* (what the face drew dark over white: a dark beard, shades) */
+    if(fS>0.01&&k>0.01)mI=max(mI,faceS(pp,th,vM.w,px)*fS*k);
+    mI=max(mI,(1.-smoothstep(0.6,1.6,abs(sm-0.5)/max(hw,1e-3)))*step(0.02,hw)*(fN+fS)*0.85);}/* (the hair's edge on the face, a pen line) */
+  diffuseColor.rgb=vec3(1.,0.,mI);}
 #else
-vec4 W0=kT*ta+vec4(kB*ba.x,0.,0.,0.),W1=vec4(kT*tb.xy,kB*ba.zw),W2=vec4(kB*bb.xy,kT*tb.z+kB*bb.z,0.);
-vec2 fw2=fwidth(vUv2.xy)*${AW}.0;float fp=max(fw2.x,fw2.y),kk=mix(16.0,1.0,smoothstep(0.3,1.8,fp));
-W0=pow(W0/cov,vec4(kk));W1=pow(W1/cov,vec4(kk));W2=pow(W2/cov,vec4(kk));W2.w=0.;float qs=dot(W0,vec4(1.))+dot(W1,vec4(1.))+W2.x+W2.y+W2.z+1e-6;
 vec3 P0=unpk(vC0.x),P1,P2,P3,P4,P5=unpk(vC1.z),P6=unpk(vC3.x),P7=unpk(vC3.y),P8=unpk(vC3.z),P9=unpk(vC3.w);float dkS=smoothstep(0.16,0.05,dot(P0,vec3(0.2126,0.7152,0.0722))),eGl=0.;
 vec2 pp=vG.xy;float mpp=max(fwidth(pp.x),fwidth(pp.y)),pf=1.-smoothstep(0.005,0.014,mpp);
 if(vY.w<0.5){P1=unpk(vC0.y);P2=unpk(vC0.z);P3=unpk(vC1.x);P4=unpk(vC1.y);
@@ -1038,7 +1055,7 @@ if(uMode.x<0.5){float bc=mix(0.58,0.95,uBloom),k0=bc*0.7,m=max(outgoingLight.r,m
 const FVH=(s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h;})(VS_PARS+VS_POS+FS_PARS+FS_COL+FS_OUT+FS_RIM);
 function flatMat(T,mask){const m=mask?new THREE.MeshBasicMaterial({color:0xffffff,fog:false,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   if(mask)m.defines={F2_MASK:''};
-  m.onBeforeCompile=sh=>{sh.uniforms.tA0={value:T[0]};sh.uniforms.tA1={value:T[1]};Object.assign(sh.uniforms,FLATU);
+  m.onBeforeCompile=sh=>{sh.uniforms.tA0={value:T[0]};sh.uniforms.tA1={value:T[1]};Object.assign(sh.uniforms,FLATU);sh.uniforms.uNcF=NCF;
     let vs=sh.vertexShader.replace('#include <begin_vertex>',VS_POS);if(!mask)vs=vs.replace('#include <beginnormal_vertex>','vec3 objectNormal;{vec2 h2=normalize(cameraPosition.xz-iP.xz+vec2(1e-5));objectNormal=normalize(vec3(h2.x*0.62,0.6,h2.y*0.62));}');
     sh.vertexShader=VS_PARS+'\n'+vs;
     let fs=sh.fragmentShader.replace('#include <color_fragment>',FS_COL);

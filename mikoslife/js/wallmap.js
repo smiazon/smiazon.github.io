@@ -4,7 +4,7 @@
 //  found), and a yellow sticky note with the rumour for every place still out there, pencil-circled roughly where it should be.
 //  X at the board opens it full screen; hover a pin or a note to read it. It redraws itself whenever Miko comes home with news.
 // ============================================================================
-import { THREE, S, addLight, TERR } from './core.js';
+import { THREE, S, addLight, TERR, noFilt } from './core.js';
 import { maskAt, M, ROADS, APT } from './world.js';
 import { PLACES, foundIds, exploreProgress } from './explore.js';
 
@@ -78,7 +78,7 @@ export function buildWallMap() {
   const u = 10.48, v = 7.6, y = FY + 1.6;
   const cork = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.36, 1.98), new THREE.MeshLambertMaterial({ color: 0x9a7448 })); cork.position.set(u - 0.015, y, v); g.add(cork);
   for (const [dy, dv, sy, sv] of [[0.69, 0, 0.04, 2.04], [-0.69, 0, 0.04, 2.04], [0, 1.0, 1.42, 0.04], [0, -1.0, 1.42, 0.04]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.05, sy, sv), new THREE.MeshLambertMaterial({ color: 0x5a3e26 })); f.position.set(u - 0.025, y + dy, v + dv); g.add(f); }
-  const map = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2), new THREE.MeshLambertMaterial({ map: W.tex, emissive: 0xffffff, emissiveMap: W.tex, emissiveIntensity: 0.34 })); map.position.set(u - 0.034, y, v); map.rotation.y = -Math.PI / 2; g.add(map);
+  const map = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2), new THREE.MeshLambertMaterial({ map: W.tex, emissive: 0xffffff, emissiveMap: W.tex, emissiveIntensity: 0.34 })); map.position.set(u - 0.034, y, v); map.rotation.y = -Math.PI / 2; g.add(map); noFilt(map, 0.95, 0, 20);/* (2026-12-05, the owner: the map normal through every pair, like the posters: core.js noFilt) */
   { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 1.1), new THREE.MeshLambertMaterial({ color: 0xb08a4a })); bar.position.set(u - 0.12, y + 0.78, v); g.add(bar);
     const glow = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 1.0), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })); glow.position.set(u - 0.16, y + 0.755, v); g.add(glow);
     const wp = g.localToWorld(new THREE.Vector3(u - 0.7, y + 0.6, v)); TERR.anchor = 0; const Lt = addLight(wp.x, wp.y, wp.z, 0xffe2b8, 1.8, 4.2); TERR.anchor = null; Lt.apt = true; }/* a brass picture light over the board */

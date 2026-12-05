@@ -18,6 +18,7 @@ import { dog, spawn, fx, softFx, moveToPose } from './actors.js';
 import { AU, recPlay, muffle, occIn } from './audio.js';
 import { FURN, onBed } from './homefurn.js';
 import { has as hasMedia } from './media.js';
+import { pickLine } from './pickline.js';/* the hand-drawn line round the chosen thing */
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _p = new THREE.Vector3(), _t = new THREE.Vector3();
 const W = (u, y, v, o = new THREE.Vector3()) => APT.group.localToWorld(o.set(u, APT.fy + y, v));
@@ -78,6 +79,7 @@ body.tvfocus #actmark,body.menuon #actmark,body.pausemenu #actmark{visibility:hi
 const mark = document.createElement('div'); mark.id = 'actmark'; mark.innerHTML = '<i></i><i></i><i></i><i></i>'; document.body.appendChild(mark);
 const MK = { x: 0, y: 0, s: 60, on: false };
 export function showPick(c, on, dt) {
+  pickLine(on ? c : null);
   if (!on || !c || !c.w) { if (MK.on) { mark.classList.remove('on'); MK.on = false; } return; }
   _v.copy(c.w).project(camera); if (_v.z > 1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2) { if (MK.on) { mark.classList.remove('on'); MK.on = false; } return; }
   const x = (_v.x * 0.5 + 0.5) * innerWidth, y = (0.5 - _v.y * 0.5) * innerHeight, dist = Math.max(0.3, camera.position.distanceTo(c.w)),
@@ -122,6 +124,21 @@ const TAPS = [{ k: 'tapK', from: [6.5, 1.13, 3.8], to: 0.957, bowl: [6.5, 3.68],
   { k: 'tap2', from: [10.278, 1.03, 3.95], to: 0.901, bowl: [10.23, 3.95], st: [9.8, 3.95], r: 0.62 }];/* the tub room's */
 const LAUN = [{ k: 'washer', y: 0.45, name: 'washer' }, { k: 'dryer', y: 1.3, name: 'dryer' }], LU = 5.637, LV = 0.78;
 const ART = { p: [3.65, 1.48, 4.07], st: [4.25, 4.07] };
+/* the walls' pictures and the guitars, each looked at closely like the hall's paintings (2026-12-05, the owner: "look at guitars. look at other
+   posters"): p the middle of the thing, f the way its face looks (u, v), w and h its size (the camera backs off till it fits), st where Miko sits */
+const LOOKS = [{ k: 'paintings', n: 'Three paintings', s: 'THE HALL WALL', p: ART.p, f: [1, 0], w: 0.9, h: 0.75, st: ART.st, D: 1.38 },
+  { k: 'p2001', n: '2001: A Space Odyssey', s: 'THE LIVING ROOM', p: [7.05, 1.7, 7.795], f: [-1, 0], w: 0.58, h: 0.85 },
+  { k: 'precords', n: 'Two records', s: 'THE LIVING ROOM', p: [7.05, 1.7, 8.565], f: [-1, 0], w: 0.46, h: 0.74 },
+  { k: 'phouse', n: 'The house', s: 'THE LIVING ROOM', p: [6.62, 1.5, 9.94], f: [0, -1], w: 0.38, h: 0.48 },
+  { k: 'pband', n: 'The band collage', s: 'OVER THE TV', p: [3.66, 1.92, 7.7], f: [1, 0], w: 1.42, h: 0.44 },
+  { k: 'ppaul', n: 'Paul McCartney, Got Back', s: 'THE LIVING ROOM', p: [3.66, 2.06, 5.9], f: [1, 0], w: 0.5, h: 0.66 },
+  { k: 'pdraw', n: 'Three drawings', s: 'THE LIVING ROOM', p: [3.66, 1.44, 5.9], f: [1, 0], w: 0.72, h: 0.3 },
+  { k: 'gmartin', n: 'The Martin', s: 'THE BEDROOM', p: [2.62, 1.34, 4.6], f: [0, 1], w: 0.45, h: 1.15, g: 1 },
+  { k: 'gbass', n: 'The P bass', s: 'THE BEDROOM', p: [3.18, 1.36, 4.53], f: [0, 1], w: 0.45, h: 1.25, g: 1 },
+  { k: 'gtele', n: 'The Telecaster', s: 'THE STUDIO', p: [9.86, 1.49, 6.0], f: [0, 1], w: 0.4, h: 1.05, g: 1 },
+  { k: 'gstrat', n: 'The Stratocaster', s: 'THE STUDIO', p: [10.24, 1.47, 6.0], f: [0, 1], w: 0.4, h: 1.0, g: 1 }];
+for (const o of LOOKS) { if (!o.D) o.D = Math.max(0.75, Math.max(o.h / (2 * Math.tan(24 * PI / 180)), o.w / (2 * Math.tan(24 * PI / 180) * 1.6)) * 1.15);/* (fov 48, a wide view) */
+  if (!o.st) o.st = [o.p[0] + o.f[0] * 0.62, o.p[2] + o.f[1] * 0.62]; }
 export const ACT = { on: null, t: 0, hint: '', bombUsed: false, wasIn: false };
 const RUN = { taps: {}, laun: {}, flush: {} };/* what is running: sounds, meshes */
 
@@ -132,7 +149,7 @@ export function actCands(L, C) { if (!L || !APT.group || !FURN.built) return;
     for (const T of TOIL) { const wu = T.at[0] + 0.09 * Math.sin(T.a), wv = T.at[1] + 0.09 * Math.cos(T.a); push(T.k, d(...T.st), 0.62, 'X flush', [wu, 0.4, wv], 0.42, () => { goTo(T.st, [wu, wv]); flush(T); }); }
     for (const T of TAPS) push(T.k, d(...T.st), T.r, RUN.taps[T.k] ? 'X turn off the tap' : 'X turn on the tap', [T.bowl[0], T.to + 0.06, T.bowl[1]], 0.36, () => { goTo(T.st, T.bowl); tap(T); });
     for (const M of LAUN) push(M.k, Math.hypot(L.u - 5.22, (L.v - LV) * 0.8), 0.72, RUN.laun[M.k] ? `X stop the ${M.name}` : `X start the ${M.name}`, [LU, M.y, LV], 0.42, () => { goTo(null, [LU, LV]); laundry(M); });
-    push('paintings', Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8), 1.0, 'X look at the paintings', ART.p, 0.75, () => { goTo(ART.st, [ART.p[0], ART.p[2]]); startLook(); });
+    for (const o of LOOKS) push(o.k, o.k === 'paintings' ? Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8) : Math.hypot(L.u - o.st[0], L.v - o.st[1]), o.k === 'paintings' ? 1.0 : 0.85, o.k === 'paintings' ? 'X look at the paintings' : o.g ? 'X look at the guitar' : 'X look at the poster', o.p, Math.max(o.w, o.h) * 0.7, () => { goTo(o.st, [o.p[0], o.p[2]]); startLook(o); });
     if (FURN.lava) push('lava', Math.hypot(L.u - 4.38, (L.v - FURN.lava.v) * 0.85), 0.78, 'X stare at the lava lamp', [FURN.lava.u, FURN.lava.y - 0.05, FURN.lava.v], 0.34, () => { goTo(null, [FURN.lava.u, FURN.lava.v]); startLava(); }); }
   { const T = APT.tub; if (T && !ACT.bombUsed) { const inT = L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < T[3]; push('bomb', inT ? 0.3 : Math.hypot(L.u - 8.74, (L.v - 2.5) * 0.8), 0.75, 'X add a bath bomb', [8.55, T[5], 1.95], 0.4, () => { goTo(null, [8.55, 1.95]); bomb(); }); } }
   if (onBed(L) && L.v > 7.1 && L.u < 1.7) push('book', d(0.75, 7.78), 0.85, 'X read', [0.57, 0.6, 8.0], 0.26, () => { goTo(null, [0.57, 8.0]); openBook(); });/* the book on Mark's bedside table (the one by the window): from on the bed */
@@ -220,9 +237,9 @@ function updBomb(dt) { if (!BM || !BM.visible || !APT.tub) return; const T = APT
 
 // ---------------------------------------------------------------- close looks: the paintings, the lava lamp (the camera; C leaves, X too; walking off ends the paintings)
 const cap = document.createElement('div'); cap.id = 'flatcap'; document.body.appendChild(cap);
-function lookCam(cam, dt) { const [u, y, v] = ART.p, k = 1 - Math.exp(-dt * 3.2); W(u + 1.38, y - 0.02, v, _p); W(u, y, v, _t); cam.position.lerp(_p, k); _w.lerp(_t, k); cam.lookAt(_w); cam.fov = damp(cam.fov, 48, 3, dt); cam.updateProjectionMatrix(); }
-function startLook() { if (ACT.on) return; ACT.on = 'look'; ACT.t = 0; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lookCam; ACT.hint = 'c leave';
-  cap.innerHTML = '<div class="n">Three paintings</div><div class="k">THE HALL WALL</div>'; dog.sitReq = true; muffle(true); blip(900, 0.05, 0.03); }
+function lookCam(cam, dt) { const o = ACT.look || LOOKS[0], [u, y, v] = o.p, k = 1 - Math.exp(-dt * 3.2); W(u + o.f[0] * o.D, y - 0.02, v + o.f[1] * o.D, _p); W(u, y, v, _t); cam.position.lerp(_p, k); _w.lerp(_t, k); cam.lookAt(_w); cam.fov = damp(cam.fov, 48, 3, dt); cam.updateProjectionMatrix(); }
+function startLook(o = LOOKS[0]) { if (ACT.on) return; ACT.on = 'look'; ACT.look = o; ACT.t = 0; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lookCam; ACT.hint = 'c leave';
+  cap.innerHTML = `<div class="n">${o.n}</div><div class="k">${o.s}</div>`; dog.sitReq = true; muffle(true); blip(900, 0.05, 0.03); }
 // the lava lamp: the camera comes in slowly till the wax fills the view; a low calm hum; any key and it eases back
 const LV0 = { from: new THREE.Vector3() };
 function lavaCam(cam, dt) { const L = FURN.lava; if (!L) return; const e = clamp(ACT.t / 9, 0, 1), s = e * e * (3 - 2 * e), d = 0.55 - 0.38 * s, sw = Math.sin(ACT.t * 0.21) * 0.3 * (1 - s * 0.5);
@@ -325,4 +342,4 @@ export function updateActs(dt, L, indoor) {
     if (ACT.on === 'lava' && RUN.calm) RUN.calm.g.gain.value = 0.05 * clamp(ACT.t / 2.5, 0, 1);
     if (ACT.on === 'book' && L && !onBed(L)) stopAct(); }
   updFlush(dt); updTaps(dt); updLaundry(dt); updBomb(dt); }
-try { window.__mikoFlat = { PICK, ACT, RUN, book, addInteraction, startLook, startLava, stopAct, flush: i => flush(TOIL[i]), tap: i => tap(TAPS[i]), laundry: i => laundry(LAUN[i]), bomb, nextPick }; } catch (e) {}/* (for tests) */
+try { window.__mikoFlat = { LOOKS, PICK, ACT, RUN, book, addInteraction, startLook, startLava, stopAct, flush: i => flush(TOIL[i]), tap: i => tap(TAPS[i]), laundry: i => laundry(LAUN[i]), bomb, nextPick }; } catch (e) {}/* (for tests) */

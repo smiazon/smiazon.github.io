@@ -30,7 +30,7 @@ export const PLACES=[
   {id:'champ',name:'Champ-de-Mars',sub:'the lawn by the old city walls',teaser:'a lawn under the old walls',x:78.6,z:-402.3,deg:187,g:null},
 ];
 for(const p of PLACES)p.yaw=(180-p.deg)*Math.PI/180;/* the spot tool's compass back to Miko's heading */
-const R_FIND=44,R_SEE=38,CELL=8,R_HINT=130;/* (the find radius used to be 30) */
+const R_FIND=44,R_SEE=38,CELL=8,R_HINT=130;let hintSc=1;/* (the find radius used to be 30) */
 const ST={found:[],seen:null,won:false};
 let fog=null,fg=null,fw=0,fh=0,ready=false,card=null,cardT=null,fx=null,hint=null,hintOn=false;
 
@@ -81,7 +81,7 @@ export function updateExplore(dt,pos){/* (the goal note is put up by the opening
   const i0=Math.floor((pos.x-X0)/CELL),j0=Math.floor((pos.z-Z0)/CELL),rc=Math.ceil(R_SEE/CELL);let changed=false;
   for(let j=j0-rc;j<=j0+rc;j++)for(let i=i0-rc;i<=i0+rc;i++){if(i<0||j<0||i>=fw||j>=fh)continue;const k=j*fw+i;if(ST.seen[k])continue;const cx=X0+i*CELL+CELL/2,cz=Z0+j*CELL+CELL/2;if(Math.hypot(cx-pos.x,cz-pos.z)>R_SEE)continue;ST.seen[k]=1;punch(cx,cz,R_SEE*0.55);changed=true;}
   saveT-=dt;if(changed&&saveT<=0){saveT=4;save();}
-  {let nd=1e9;for(const p of PLACES)if(!ST.found.includes(p.id))nd=Math.min(nd,Math.hypot(p.x-pos.x,p.z-pos.z));const on=nd<R_HINT&&nd>R_FIND;if(on!==hintOn){hintOn=on;hint.textContent='Something is near';hint.classList.toggle('on',on);}}
+  {let nd=1e9;for(const p of PLACES)if(!ST.found.includes(p.id))nd=Math.min(nd,Math.hypot(p.x-pos.x,p.z-pos.z));const on=nd<R_HINT&&nd>R_FIND;if(on!==hintOn){hintOn=on;hint.textContent='Something is near';hint.classList.toggle('on',on);}if(on){const k=1-(nd-R_FIND)/(R_HINT-R_FIND);hintSc+=(0.95+0.1*k-hintSc)*0.05;hint.style.scale=hintSc.toFixed(3);}}/* (a little bigger as it gets closer, a little smaller as it gets farther: 0.95 at the edge, 1.05 near the find) */
   for(const p of PLACES){if(ST.found.includes(p.id))continue;if(Math.abs(p.x-pos.x)<R_FIND&&Math.abs(p.z-pos.z)<R_FIND&&Math.hypot(p.x-pos.x,p.z-pos.z)<R_FIND&&openPath(pos.x,pos.z,p.x,p.z))discover(p);}}
 /* found along the streets, never through a building: nothing built between Miko and the spot */
 function openPath(ax,az,bx,bz){const L=Math.hypot(bx-ax,bz-az),n=Math.ceil(L/1.5);for(let i=1;i<n;i++){const f=i/n;if(maskAt(ax+(bx-ax)*f,az+(bz-az)*f)===M.BLD)return false;}return true;}

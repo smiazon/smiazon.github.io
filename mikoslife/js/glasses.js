@@ -15,7 +15,7 @@ const LOOK = {/* 2026-11-30, round 3: Golden hour is the clock's now (the last h
   'NUIT CLAIRE': { frame: 0x1a2a6a, lens: '#1a2a6a', pat: 'grad', ink: '#ff9a3a', title: 'Nuit claire', blurb: "the first place found · navy shadows, sodium-orange light, a soft grain" },
   'TOTAL ECLIPSE': { frame: 0x2a2436, lens: '#0c0a16', pat: 'stars', ink: '#ffb060', title: 'Total eclipse', blurb: 'the third place found · noon gone dark, the sky full of stars, in pixels' },
   'STARRY NIGHT': { frame: 0x1a2a6a, lens: '#2a4aa0', pat: 'brush', ink: '#f2d24a', title: 'Starry night', blurb: "the fifth place found · Van Gogh's sky over the old town, in pixels" },/* (round 4: no lantern night) */
-  'CHARCOAL': { frame: 0x2a2826, lens: '#c8c0b0', pat: 'scratch', ink: '#1a1816', title: 'Charcoal', blurb: 'the seventh place found · charcoal and chalk on toned paper' },/* (2026-12-01: in Cut-outs' place) */
+  'WOODBLOCK': { frame: 0x2a3a5a, lens: '#e8dcc0', pat: 'waves', ink: '#2a4a7a', title: 'Woodblock', blurb: 'the seventh place found · an ukiyo-e print, flat inks and bold keylines' },/* (2026-12-05: from the Lab) *//* (2026-12-01: in Cut-outs' place) */
   'PIXEL': { frame: 0x0e2430, lens: '#0e2430', pat: 'pixel8', ink: '#ff8a3a', title: 'Pixel' },/* (round 5: no pair now, its pixels are the default's) */
   'LIGNE CLAIRE': { frame: 0x1a1a1a, lens: '#a8d0e0', pat: 'clean', ink: '#121212', title: 'Ligne claire', blurb: "the ninth place found · the clean line, by day and by night" },/* (round 4: the woodblock went; the clock turns it day to night) */
   'MINUIT': { frame: 0x2a0a3a, lens: '#3a1450', pat: 'minuit', ink: '#ff6a9a', title: 'Minuit', blurb: 'the eleventh place found · a vintage print, shadowy figures' },
@@ -24,7 +24,7 @@ const LOOK = {/* 2026-11-30, round 3: Golden hour is the clock's now (the last h
 };
 /* the case's order (and P's): no glasses, then the eight (round 4: Seasons went to the Lab, the developer's). (2026-12-01, round 5: Pixel went,
    its look is no glasses' now; the six come in this order as places are found, Human vision at the fourteenth) */
-const ORDER_KEYS = ['NO GLASSES', 'NUIT CLAIRE', 'TOTAL ECLIPSE', 'STARRY NIGHT', 'CHARCOAL', 'LIGNE CLAIRE', 'MINUIT', 'HUMAN VISION'];
+const ORDER_KEYS = ['NO GLASSES', 'NUIT CLAIRE', 'TOTAL ECLIPSE', 'STARRY NIGHT', 'WOODBLOCK', 'LIGNE CLAIRE', 'MINUIT', 'HUMAN VISION'];
 const keyOf = st => st.name.split(' ·')[0];
 /* a pair's STYLES index by its name (the key, 'NUIT CLAIRE', or its title, 'Nuit claire'); retired pairs and the Lab don't count */
 export const pairIx = n => { const u = String(n).toUpperCase(); return STYLES.findIndex(st => !st.off && !st.lab && !st.og && (keyOf(st) === u || ((LOOK[keyOf(st)] || {}).title || '').toUpperCase() === u)); };
@@ -175,7 +175,7 @@ const OLD2NEW = { 0: START_GLASSES, 14: START_GLASSES, 2: 2, 5: pairIx('TOTAL EC
 const V3TO4 = i => (+i === 7 ? 6 : +i);
 /* (2026-11-30, round 3) v4 to v5: Golden hour is no pair now (the clock's last hour before sunset, every look's): a save that owned it owns Pixel
    instead; Cut-outs / Pixel became two pairs, so a save that owned that one owns both. v4 (and glassalt.v3) are left as they were */
-const GOLD = 6, CUTS = pairIx('CHARCOAL')/* (Cut-outs' old place: old saves migrate as before) */, PIXEL = pairIx('PIXEL');
+const GOLD = 6, CUTS = pairIx('WOODBLOCK')/* (Cut-outs' and Charcoal's old place: old saves migrate as before) */, PIXEL = pairIx('PIXEL');
 export function v4to5(list) { const out = new Set(); for (const i of list || []) { const j = +i; if (j === GOLD || j === 7) { if (PIXEL >= 0) out.add(PIXEL); continue; } if (j === CUTS) { out.add(CUTS); if (PIXEL >= 0) out.add(PIXEL); continue; }
   if (STYLES[j] && !STYLES[j].off) out.add(j); } return [...out]; }
 let OLDPIX = false;/* (the old pair was being worn on its Pixel side: it carries over as Pixel) */
@@ -348,7 +348,7 @@ export const pairForFind = n => { const k = PAIR_AT.indexOf(n); return k >= 0 ? 
 /* with n places found: every pair earned so far that isn't hers yet (an old save's too, quietly: never one taken away). The ones given now */
 export function grantForFinds(n, quiet) { const out = []; for (let k = 1; k <= n; k++) { const i = pairForFind(k); if (i == null || i < 0 || UNLOCK.has(i)) continue; if (quiet) grantQuiet(i); else unlockGlasses(i); out.push(i); } return out; }
 /* (2026-11-30) each pair dresses the HUD, the case, the prompts and people's words in its own way (index.html <style id="skins">): the key on <html data-skin> */
-const SKIN = { 'NO GLASSES': 'pixel', 'NUIT CLAIRE': 'nuit', 'TOTAL ECLIPSE': 'eclipse', 'STARRY NIGHT': 'starry', 'CHARCOAL': 'charcoal', 'LIGNE CLAIRE': 'ligne', 'MINUIT': 'minuit', 'HUMAN VISION': 'human' };/* (round 5: no glasses is the pixel look now, so it wears Pixel's skin) */
+const SKIN = { 'NO GLASSES': 'pixel', 'NUIT CLAIRE': 'nuit', 'TOTAL ECLIPSE': 'eclipse', 'STARRY NIGHT': 'starry', 'LIGNE CLAIRE': 'ligne', 'MINUIT': 'minuit', 'WOODBLOCK': 'woodblock', 'HUMAN VISION': 'human' };/* (round 5: no glasses is the pixel look now, so it wears Pixel's skin) */
 export function skinOf(i) { const st = STYLES[i]; if (i === SEASONS) return ['winter', 'spring', 'summer', 'fall'][ALT[i] || 0] || 'winter';/* (the Lab's Seasons keeps its four papers) */ if (!st || st.lab || st.og) return 'lab'; return SKIN[keyOf(st)] || 'dog'; }
 export const glassesRefresh = () => paint();
 export const glassesTitle = i => looks[i] && !STYLES[i].off ? (looks[i].none ? 'Bare eyes' : looks[i].title) : '';/* (a retired pair has no name to show) */

@@ -10,7 +10,7 @@
 //  are one InstancedMesh for both rooms.
 // ============================================================================
 import { has as hasMedia } from './media.js';
-import { THREE, PI, TAU, mat, addObb, addLight, TERR } from './core.js';
+import { THREE, PI, TAU, mat, addObb, addLight, TERR, NOFILT } from './core.js';
 import { APT } from './world.js';
 import { mergeParts } from './boats.js';
 
@@ -235,7 +235,7 @@ export function furnish() {
       {const O = new THREE.Object3D(), ca = new THREE.Color(), cb = new THREE.Color();
         const set = k => { O.position.set(k.p[0], FY + k.p[1] - k.d * k.dn, k.p[2]); O.scale.set(k.s[0], k.s[1], k.s[2]); O.updateMatrix(); k.im.setMatrixAt(k.i, O.matrix); k.im.setColorAt(k.i, ca.set(k.c0).lerp(cb.set(k.c1), k.d * 0.75)); k.im.instanceMatrix.needsUpdate = true; k.im.instanceColor.needsUpdate = true; };
         for (const L of [WK, BK]) { const im = new THREE.InstancedMesh(BX, new THREE.MeshLambertMaterial({ emissive: 0x0c0a08 }), L.length); im.frustumCulled = false; L.forEach((k, i) => { k.im = im; k.i = i; k.d = 0; k.on = false; set(k); KD.push(k); }); g.add(im); }
-        FURN.piano = { seat: [9.8, kv0 + (K0 + K1) / 2 * kw], y: 0.515, look: [ku, Y + 0.08, kv0 + (K0 + K1) / 2 * kw], press: (black, i, on) => { const k = (black ? BK : WK)[i]; if (k) k.on = on; } };
+        FURN.piano = { seat: [9.8, kv0 + (K0 + K1) / 2 * kw], bench: [9.8, vc], y: 0.515, look: [ku, Y + 0.08, kv0 + (K0 + K1) / 2 * kw], press: (black, i, on) => { const k = (black ? BK : WK)[i]; if (k) k.on = on; } };
         FURN.anim.push(dt => { for (const k of KD) { const w = k.on ? 1 : 0; if (k.d === w) continue; k.d += (w - k.d) * Math.min(1, dt * (k.on ? 45 : 18)); if (Math.abs(w - k.d) < 0.02) k.d = w; set(k); } }); }
       for (let k = 0; k < 2; k++) add(parts, CY, u - 0.08, Y + 0.08, v0 + 0.06 + k * 0.05, 0.024, 0.014, 0.024, 0x2a2a2e, 0, PI / 2);/* pitch and mod */
       for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) add(parts, BX, u + 0.02 + r * 0.045, Y + 0.075, v0 + 0.035 + c * 0.04, 0.035, 0.012, 0.032, 0x3a3a3e);/* the pads */
@@ -1121,7 +1121,7 @@ void main(){vec3 r0=normalize(vP-uC),on=normalize(vec3(vO.x,0.0,vO.z)),rd=refrac
   vec3 nv=normalize(vN),vv=normalize(vV);float fr=pow(1.0-abs(dot(nv,vv)),3.0),sx=nv.x;
   col+=vec3(1.0,0.93,0.78)*(fr*0.32+pow(max(dot(nv,normalize(vec3(-0.55,0.25,1.0))),0.0),60.0)*0.5+smoothstep(0.42,0.5,sx)*smoothstep(0.62,0.54,sx)*0.16);a=min(1.0,a+fr*0.3);/* (the glass: its edge, a highlight, a streak down one side) */
   gl_FragColor=vec4(col,a);}` });
-      const gm = new THREE.Mesh(lathe(PR, 48), lm); gm.position.set(u, FY + ty + BY, v); gm.renderOrder = 3; g.add(gm);
+      const gm = new THREE.Mesh(lathe(PR, 48), lm); gm.position.set(u, FY + ty + BY, v); gm.renderOrder = 3; g.add(gm); NOFILT.add(gm);/* (2026-12-05, the owner: "if i stare at the lava lamp i cant see it, make it so i can see it in nuit claire": its orange was the look's own orange on the wall's; drawn clear, as the TV is, it reads in every look) */
       // its light, painted: a soft warm wash on the wall behind and a pool on the tray, both breathing with the wax (two draws)
       const wt = glowTex([[0, 'rgba(255,170,60,.55)'], [0.3, 'rgba(255,140,40,.24)'], [0.65, 'rgba(255,110,30,.06)'], [1, 'rgba(255,100,30,0)']]), wM = glowMat(wt, 0.8), pM = glowMat(wt, 0.9);
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), wM); wall.position.set(3.642, FY + ty + 0.3, v); wall.rotation.y = PI / 2; wall.renderOrder = 2; g.add(wall);

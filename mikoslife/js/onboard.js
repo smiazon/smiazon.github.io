@@ -27,6 +27,7 @@ import { updateNote, noteOpen, NOTE } from './fridgenote.js';
 import { updateFlatLife } from './flatlife.js';
 import { Q } from './quality.js';
 import { sfx } from './audio.js';
+import { pickLineObj } from './pickline.js';
 import { updateDoor } from './flatdoor.js';
 
 const KEY = 'miko.intro', PAIR = pairIx('Nuit claire'), T = !!Q.touch;
@@ -294,7 +295,7 @@ function autoStep(dt) {
   const l = Math.hypot(tx - p.x, tz - p.z) || 1;
   return { dx: (tx - p.x) / l, dz: (tz - p.z) / l, mag: last ? 0.72 * Math.max(0.3, Math.min(1, d / 0.5)) : 0.72 };
 }
-function autoEnd() { S.camAimY = null; if (S.camAimP != null) { S.camAimP = 0.55; setTimeout(() => { if (S.camAimP === 0.55) S.camAimP = null; }, 2500); }/* (down on the floor: the camera settles back to its usual height behind her) */ if (AP.on) { AP.on = false; if (S.auto === autoStep) S.auto = null; try { window.__miko.camFree(); } catch (e) {} } return null; }
+function autoEnd() { S.camAimY = null; if (S.camAimP != null) { S.camAimP = 0.85; const x0 = dog.pos.x, z0 = dog.pos.z, t0 = performance.now(), iv = setInterval(() => { if (S.camAimP !== 0.85) return clearInterval(iv); if (Math.hypot(dog.pos.x - x0, dog.pos.z - z0) < 0.9 && performance.now() - t0 < 30000) return; clearInterval(iv); S.camAimP = 0.55; setTimeout(() => { if (S.camAimP === 0.55) S.camAimP = null; }, 2500); }, 200); }/* (down on the floor: the camera settles back to its usual height behind her) *//* (2026-12-05: once she has stepped off the ramp's foot: lowered there, its line back met the bed's edge behind her and camcol pulled it 85 cm in at once, a jump; held over the edge until then: at 0.72 it already met it, 0.8 held) */ if (AP.on) { AP.on = false; if (S.auto === autoStep) S.auto = null; try { window.__miko.camFree(); } catch (e) {} } return null; }
 /* Continue: an opening left half way picks up where it was (at home); a save from before the opening existed never sees it */
 export function resumeIntro(sv) {
   let s = null; try { s = localStorage.getItem(KEY); } catch (e) {}
@@ -352,6 +353,7 @@ export function updateIntro(dt) {
   const free = S.indoor && !specsOpen() && !radioOpen() && !B.contains('intro1');
   const near = free && OB.g && !OB.gone && OB.s === 'find' && specsWorld().distanceTo(dog.pos) < 1.05 ? 'g' : free && OB.r && !OB.rgone && OB.s === 'rfind' && radioWorld().distanceTo(dog.pos) < 1.05 ? 'r' : '';
   if (near !== OB.near) { OB.near = near; promptEl.innerHTML = '<b>X</b> pick up';/* (X, as every other thing in the flat; on touch the action button takes the words) */ promptEl.classList.toggle('on', near); B.toggle('ob-near', near); if (near) hush(); else if (OB.s === 'find' || OB.s === 'rfind') say(OB.s); }/* (the prompt says it now: one thing on screen) */
+  pickLineObj(near === 'g' ? OB.g : near === 'r' ? OB.r : null);/* (2026-12-05, the owner: the hand-drawn line round them too, pickline.js) */
   // (the line rides over an open case or radio: js/hud.js lifts the whole message slot)
   const worn = S.pal === PAIR || (S.pal !== START && S.pal !== OB.pal0);/* (Nuit claire, or any pair she picks over what she had on) */
   switch (OB.s) {
@@ -380,7 +382,7 @@ addEventListener('miko-note', () => { if (OB.on && OB.s === 'note') go('find'); 
 const cssS = document.createElement('style'); cssS.textContent = `
 body.obscene>*:not(#c):not(#menu):not(#mainmenu):not(#wakebars):not(#obline):not(#obreveal):not(#obring):not(#obtitle){opacity:0!important;pointer-events:none!important;transition:opacity .6s ease!important}
 #obreveal{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none;image-rendering:crisp-edges;image-rendering:pixelated}
-#obring{position:fixed;inset:0;z-index:2;pointer-events:none;display:none;mix-blend-mode:screen}
+#obring{position:fixed;inset:0;z-index:2;pointer-events:none;display:none}
 #obtitle{position:fixed;left:0;right:0;top:36%;z-index:32;text-align:center;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity 1.2s ease,transform 1.8s ease}
 #obtitle.on{opacity:1;transform:none}
 #obtitle h1{margin:0;font:italic 300 clamp(46px,6.2vw,92px)/.92 var(--mk-serif);font-variation-settings:'SOFT' 100,'WONK' 1;letter-spacing:-.015em;color:var(--ek-paper,#efebe2);text-shadow:0 1px 2px rgba(0,0,0,.35),0 2px 30px rgba(0,0,0,.5)}/* (the paper's own colour, over the street) */`;

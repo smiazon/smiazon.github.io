@@ -773,9 +773,9 @@ function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+
 const CGOOD={p:new V3(0,10,0),q:new THREE.Quaternion(),tgt:new V3(),yaw:0.6,pitch:0.28,d:3,fov:62,ok:false};let camNaNLog=false;
 const finV=v=>Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z);
 /* a scene's camera handed back (S.camEase seconds, onboard.js's waking): from its last frame to the follow camera, eased, never a cut */
-const CE={p:new V3(),q:new THREE.Quaternion(),fov:62,t:0};
+const CE={p:new V3(),q:new THREE.Quaternion(),f:new THREE.Quaternion(),fov:62,t:0};
 function camEase(dt){if(!(S.camEase>0)||S.camOverride||(S.camOut&&!S.indoor))return;CE.t+=dt;const u=Math.min(1,CE.t/S.camEase),e=u*u*(3-2*u);if(u>=1){S.camEase=0;return;}const c=camera;
-  c.position.lerpVectors(CE.p,c.position,e);c.quaternion.slerpQuaternions(CE.q,c.quaternion,e);c.fov=lerp(CE.fov,c.fov,e);c.updateProjectionMatrix();c.updateMatrixWorld();}
+  c.position.lerpVectors(CE.p,c.position,e);CE.f.copy(c.quaternion);c.quaternion.copy(CE.q).slerp(CE.f,e);/* (2026-12-05: slerpQuaternions(CE.q, c.quaternion) copied CE.q over its own target first: the turn held the shot's angle the whole ease, then snapped 13 degrees at its end) */c.fov=lerp(CE.fov,c.fov,e);c.updateProjectionMatrix();c.updateMatrixWorld();}
 function updateCamera(dt,t){if(!Number.isFinite(A.dog.yaw))A.dog.yaw=Number.isFinite(camYaw)?camYaw+PI:0;updateCamera0(dt,t);camEase(dt);const c=camera;
   if(finV(c.position)&&Number.isFinite(c.quaternion.x+c.quaternion.y+c.quaternion.z+c.quaternion.w)&&Number.isFinite(c.fov)&&Number.isFinite(camYaw+camPitch)&&finV(camTgt)&&Number.isFinite(CAMH.d)){
     CGOOD.p.copy(c.position);CGOOD.q.copy(c.quaternion);CGOOD.tgt.copy(camTgt);CGOOD.yaw=camYaw;CGOOD.pitch=camPitch;CGOOD.d=CAMH.d;CGOOD.fov=c.fov;CGOOD.ok=true;return;}

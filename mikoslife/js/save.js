@@ -5,7 +5,7 @@
 //  Settings stay across games: sound, film grain, first person, Miko's looks, the dev panel.
 // ============================================================================
 const SAVE = 'miko.save.v1';
-export const PROGRESS_KEYS = ['miko.progress.v2', 'miko.explore', 'miko.explore.v2', 'miko.glasses', 'miko.glasses.v2', 'miko.glasses.v3', 'miko.glasses.v4', 'miko.glasses.v5', 'miko.glasses.v6', 'miko.radio', 'miko.ninja', 'miko.piggy', 'miko.album', 'miko.orbs', 'miko.arcade', 'miko.style', 'miko.intro', 'miko.lights', 'miko.plants'];
+export const PROGRESS_KEYS = ['miko.progress.v2', 'miko.explore', 'miko.explore.v2', 'miko.glasses', 'miko.glasses.v2', 'miko.glasses.v3', 'miko.glasses.v4', 'miko.glasses.v5', 'miko.glasses.v6', 'miko.radio', 'miko.ninja', 'miko.piggy', 'miko.album', 'miko.orbs', 'miko.arcade', 'miko.style', 'miko.intro', 'miko.lights', 'miko.plants', 'miko.desks'];
 const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
 
 export function readSave() { try { return JSON.parse(ls.get(SAVE) || 'null'); } catch (e) { return null; } }

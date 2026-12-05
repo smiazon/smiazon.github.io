@@ -7,7 +7,7 @@
 //  The route is found once and followed: every half second Miko's place on it is found again, and only when she wanders off it (or the
 //  target moves) is it searched anew.
 // ============================================================================
-import { S, THREE, scene, camera, glowTex, colliders, world as coreWorld, solidAt } from './core.js';
+import { S, THREE, scene, camera, glowTex, colliders, world as coreWorld, solidAt, OVL, ovlMat } from './core.js';
 import { maskAt, M, APT, heightAt } from './world.js';
 import * as Wm from './world.js';
 import { sfx } from './audio.js';
@@ -194,20 +194,22 @@ function flatRoute(su, sv, tu, tv) {
 }
 export function planReady() { if (!APT.toLocal) return false; const now = performance.now(); if (PLAN.n !== colliders.length && (!PLAN.c || now > (PLAN.t || 0))) { PLAN.t = now + 3000; buildPlan(); } return !!PLAN.c; }/* (built again when colliders come: the furniture arrives the first time home) */
 
-// ---------------------------------------------------------------- the 3D markers: a small glowing diamond over the spot, bobbing, seen faintly through walls
+// ---------------------------------------------------------------- the 3D markers: a small glowing crystal over the spot, bobbing, seen faintly through walls
+/* (2026-12-05, the owner: sharper and easier to see across all filters, like the TV screen: drawn last, over every look, at the screen's own
+   size, in their own colours: core.js OVL/ovlMat. A halo, an ink rim, cut facets; fainter behind a wall) */
 function marker(col) {
-  const grp = new THREE.Group(); grp.visible = false; grp.name = 'navmarker'; const C = new THREE.Color(col);
+  const grp = new THREE.Group(); grp.visible = false; grp.name = 'navmarker';
   const geo = new THREE.OctahedronGeometry(0.5, 0); geo.scale(0.75, 1.25, 0.75);
-  const solid = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: C, transparent: true, opacity: 0.95, fog: false }));
-  const ghost = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: C, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false, fog: false })); ghost.renderOrder = 20;
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false })); glow.scale.setScalar(2.4); glow.renderOrder = 21;/* (the halo shows through walls too: where it is, even behind a building) */
-  for (const m of [solid, ghost, glow]) { m.frustumCulled = false; grp.add(m); }
-  scene.add(grp); let tgt = null;
+  const solid = new THREE.Mesh(geo, ovlMat(2, col)); solid.renderOrder = 3;
+  const rim = new THREE.Mesh(geo, ovlMat(1, col)); rim.scale.setScalar(1.17); rim.renderOrder = 2;
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), ovlMat(0, col, 0.6)); glow.renderOrder = 1;/* (the halo shows through walls too: where it is, even behind a building) */
+  for (const m of [glow, rim, solid]) { m.frustumCulled = false; grp.add(m); }
+  OVL.add(grp); let tgt = null;
   return { grp, show(t) { tgt = t; }, hide() { tgt = null; grp.visible = false; },
     tick(T, ph) { if (!tgt) return; const on = !S.cine && !!tgt.indoor === !!S.indoor; grp.visible = on; if (!on) return;
       const y0 = tgt.y ?? (tgt.indoor ? APT.fy : heightAt(tgt.x, tgt.z)), d = Math.hypot(camera.position.x - tgt.x, camera.position.y - y0, camera.position.z - tgt.z);
-      const s = clamp(d * (tgt.indoor ? 0.032 : 0.062), tgt.indoor ? 0.16 : 0.4, 22), lift = tgt.indoor ? 0.95 : 1.6 + s * 0.9;
-      grp.position.set(tgt.x, y0 + lift + Math.sin(T * 2.1 + ph) * 0.12 * s, tgt.z); grp.scale.setScalar(s); solid.rotation.y = ghost.rotation.y = T * 0.9 + ph; glow.material.opacity = 0.34 + 0.12 * Math.sin(T * 3 + ph); } };
+      const s = clamp(d * (tgt.indoor ? 0.032 : 0.062), tgt.indoor ? 0.16 : 0.4, 48), lift = tgt.indoor ? 0.95 : 1.6 + s * 0.9;/* (the same size on screen out to ~770 m) */
+      grp.position.set(tgt.x, y0 + lift + Math.sin(T * 2.1 + ph) * 0.12 * s, tgt.z); grp.scale.setScalar(s); solid.rotation.y = rim.rotation.y = T * 0.9 + ph; glow.material.uniforms.al.value = 0.52 + 0.14 * Math.sin(T * 3 + ph); } };
 }
 const mk = { obj: marker(OBJ_COL), wp: marker(WP_COL) };
 

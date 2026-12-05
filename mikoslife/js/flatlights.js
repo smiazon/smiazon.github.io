@@ -55,7 +55,7 @@ const FXS = [
   { id: 'b2L', room: 'b2', name: 'Shelf lights', L: [[8.5, 1.1, 2.0], [8.7, 1.8, 3.4]], G: [[7.88, 10.46, 0.95, 2.4, 1.6, 4.62]] },
   { id: 'b2C', room: 'b2', name: 'Ceiling light', ceil: 1, N: [[9.0, 2.62, 3.1]], c: [1.35, 4.2, 1.5] },
   { id: 'balF', room: 'bal', name: 'Festoons', L: [[1.6, 1.15, 9.25]], G: [[0, 3.4, 0.86, 2.78, 8.62, 10.45]] }];
-const CEIL_C = 0xffe4c4;/* (the ceiling lights: a warm white) */
+const CEIL_C = 0xffbc7c, CEIL_K = 1.6;/* (the ceiling lights: warm, and strong enough to reach the floor and the walls: 2026-12-05, the owner, "the lighting of the ceilings isnt hitting the floor or the walls well, its supposed to be orange as default"; the old warm white 0xffe4c4 read as no colour at all, so Nuit claire drew it pale blue) */
 // the colours a light can take (a swatch each; -1: its own)
 const PAL = [['warm', 0xffb070], ['white', 0xfff0dc], ['red', 0xff2a1a], ['orange', 0xff7a1e], ['yellow', 0xffd23a], ['green', 0x3ce060], ['teal', 0x30d0c8], ['blue', 0x3a5cff], ['violet', 0x9048ff], ['pink', 0xff3c9a]];
 const PC = PAL.map(p => new THREE.Color(p[1]));
@@ -109,7 +109,7 @@ function build() { if (LT.built || !APT.group || !APT.toLocal) return; LT.built 
     if (best) { used.add(best.L); F.lights.push({ L: best.L, i0: best.L.i, c0: best.L.color.clone(), u: best.u, y: best.y, v: best.v }); } else console.warn('[lights] no light at', F.id, p); }
   // the new ones (ceiling): real lights at no strength until switched on
   TERR.anchor = 0; for (const F of LT.fx) for (const p of F.N || []) { const w = g.localToWorld(_v.set(p[0], FY + p[1], p[2])), L = addLight(w.x, w.y, w.z, CEIL_C, 0, F.c[1]); L.apt = true; L.k = 1; L.dk = F.c[2]; L.p = 1;
-    F.lights.push({ L, i0: F.c[0], c0: new THREE.Color(CEIL_C), u: p[0], y: p[1], v: p[2] }); } TERR.anchor = null;
+    F.lights.push({ L, i0: F.c[0] * CEIL_K, c0: new THREE.Color(CEIL_C), u: p[0], y: p[1], v: p[2] }); } TERR.anchor = null;
   // the flat's halos (core.js) round each light or in its glow
   for (const h of HALOS) { const [u, v] = APT.toLocal(h.x, h.z), y = h.y - FY; if (y < -0.5 || y > 3 || u < -0.5 || u > 11 || v < -0.5 || v > 10.6) continue;
     let F = fxAt(u, y, v); if (!F) for (const G of LT.fx) if (G.lights.some(l => Math.hypot(l.u - u, l.y - y, l.v - v) < 0.45)) { F = G; break; }
@@ -171,7 +171,7 @@ function setRock(s) { const [u, y, v, f] = s.at, ry = FACE[f]; _p.set(u + Math.s
 // ---------------------------------------------------------------- the lava lamp and the aquarium, more drama (2026-12-05, the owner: "with the lava lamp and fish tank
 // make the lights more dramatic"): painted light, no new lamps. The lava lamp: a big warm wash on the wall behind it that rises and falls with
 // the wax and breathes with it, a pool of it on the floor and on the ceiling, and its own lamp stronger, pulsing. The aquarium: water caustics
-// crawling over the ceiling above it and the kitchen wall beside it, and its lamp shimmering. Both take the colour their light is given
+// crawling over the ceiling above it, and its lamp shimmering. Both take the colour their light is given
 const DR = { lava: null, tank: null, t: 0, kW: 0.62, kF: 0.34, kL: 1.7, kC: 1.1, kT: 1.15 };/* (strengths: the lava's wall wash, its floor and ceiling, its lamp; the caustics, the tank's lamp) */
 const softTex = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), gr = q.createRadialGradient(64, 64, 0, 64, 64, 64);
   for (const [t, a] of [[0, 1], [0.2, 0.62], [0.5, 0.2], [0.78, 0.05], [1, 0]]) gr.addColorStop(t, `rgba(255,255,255,${a})`); q.fillStyle = gr; q.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
@@ -189,9 +189,9 @@ function buildDrama() { const g = APT.group, FY = APT.fy, add = (geo, mat) => { 
 float cau(vec2 p,float t){vec2 i=p;float c=1.0;for(int n=0;n<4;n++){float tt=t*(1.0-3.5/float(n+1));i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));c+=1.0/length(vec2(p.x/(sin(i.x+tt)/0.005),p.y/(cos(i.y+tt)/0.005)));}
   c/=4.0;c=1.17-pow(c,1.4);return pow(abs(c),7.0);}
 void main(){vec2 q=vU-0.5;float f=1.0-smoothstep(0.12,0.5,length(q));if(f<0.002)discard;float c=cau(mod(vU*9.42,6.283)-250.0,uT*0.5+23.0);c=min(c,1.4)+0.03;gl_FragColor=vec4(uC*c*f,1.0);}` });
-    const ce = new THREE.PlaneGeometry(1.9, 1.9).rotateX(PI / 2).translate(u, FY + 2.735, v).toNonIndexed(), wa = new THREE.PlaneGeometry(1.5, 1.2).rotateY(-PI / 2).translate(7.744, FY + 1.5, v).toNonIndexed();
-    const P = new Float32Array(36), U = new Float32Array(24); [ce, wa].forEach((q, i) => { P.set(q.attributes.position.array, i * 18); U.set(q.attributes.uv.array, i * 12); });
-    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(P, 3)); tg.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    /* (2026-12-05: on the ceiling only. The patch on the kitchen wall beside the tank was the owner's "white disc on a wall near the kitchen/fish
+       tank": side-on, its round fade read as a pale disc in every look, the ripples lost in it) */
+    const tg = new THREE.PlaneGeometry(1.9, 1.9).rotateX(PI / 2).translate(u, FY + 2.735, v);
     DR.tank = { F: LT.byId.kitT, m: add(tg, cm), uT, uC, c0: new THREE.Color(0.45, 0.85, 1.0) }; } }
 const lit = (o, k) => _c.copy(o.c0).lerp(o.F.tc, o.F.tA).multiplyScalar(o.F.cur * k);
 function updDrama(dt, indoor) { if (!indoor) return; DR.t += dt; const t = DR.t, FY = APT.fy;

@@ -35,7 +35,7 @@ export function goTo(st, fc, o = {}) { if (!APT.group) return null; const p = do
 
 // ---------------------------------------------------------------- the choice
 // a candidate: { k, label, d (its own nearness measure), r (reach: d < r to be offered), p: [u, y, v] (the thing), size (m, the bracket),
-// hi (up high: defaults to p[1] > 1.2), use() (optional: else home.js's own) }
+// hi (up high: defaults to p[1] > 1.2), use() (optional: else home.js's own), box (optional: the room its line is cut from, pickline.js) }
 export const PICK = { cur: null, list: [], look: 0, man: null, manAt: new THREE.Vector3(), k: null };
 S.aim = new THREE.Vector3(); S.aimW = 0;
 export function choose(C, dt = 0) {
@@ -62,7 +62,7 @@ const REG = [];
 export function addInteraction(def) { const i = REG.findIndex(d => d.k === def.k); if (i >= 0) REG[i] = def; else REG.push(def); return def; }
 export function removeInteraction(k) { const i = REG.findIndex(d => d.k === k); if (i >= 0) REG.splice(i, 1); }
 function regCands(L, C) { for (const d of REG) { if (d.ok && !d.ok(L)) continue; const dd = d.near(L); if (dd === null || dd === undefined || dd >= d.r) continue;
-  C.push({ k: d.k, d: dd, r: d.r, label: typeof d.label === 'function' ? d.label(L) : d.label, p: typeof d.p === 'function' ? d.p(L) : d.p, size: d.size || 0.4, hi: d.hi, use: d.use }); } }
+  C.push({ k: d.k, d: dd, r: d.r, label: typeof d.label === 'function' ? d.label(L) : d.label, p: typeof d.p === 'function' ? d.p(L) : d.p, size: d.size || 0.4, hi: d.hi, use: d.use, box: typeof d.box === 'function' ? d.box(L) : d.box }); } }
 
 // the bracket round the chosen thing: four paper corners, eased to it
 const css = document.createElement('style'); css.textContent = `
@@ -133,24 +133,25 @@ const LOOKS = [{ k: 'paintings', n: 'Three paintings', s: 'THE HALL WALL', p: AR
   { k: 'pband', n: 'The band collage', s: 'OVER THE TV', p: [3.66, 1.92, 7.7], f: [1, 0], w: 1.42, h: 0.44 },
   { k: 'ppaul', n: 'Paul McCartney, Got Back', s: 'THE LIVING ROOM', p: [3.66, 2.06, 5.9], f: [1, 0], w: 0.5, h: 0.66 },
   { k: 'pdraw', n: 'Three drawings', s: 'THE LIVING ROOM', p: [3.66, 1.44, 5.9], f: [1, 0], w: 0.72, h: 0.3 },
-  { k: 'gmartin', n: 'The Martin', s: 'THE BEDROOM', p: [2.62, 1.34, 4.6], f: [0, 1], w: 0.45, h: 1.15, g: 1 },
-  { k: 'gbass', n: 'The P bass', s: 'THE BEDROOM', p: [3.18, 1.36, 4.53], f: [0, 1], w: 0.45, h: 1.25, g: 1 },
-  { k: 'gtele', n: 'The Telecaster', s: 'THE STUDIO', p: [9.86, 1.49, 6.0], f: [0, 1], w: 0.4, h: 1.05, g: 1 },
-  { k: 'gstrat', n: 'The Stratocaster', s: 'THE STUDIO', p: [10.24, 1.47, 6.0], f: [0, 1], w: 0.4, h: 1.0, g: 1 }];
+  { k: 'gmartin', n: 'The Martin', s: 'THE BEDROOM', p: [2.62, 1.34, 4.6], f: [0, 1], w: 0.45, h: 1.15, g: 1, box: [2.62, 4.515, 0.22, 0.1, 0.76, 1.93] },
+  { k: 'gbass', n: 'The P bass', s: 'THE BEDROOM', p: [3.18, 1.36, 4.53], f: [0, 1], w: 0.45, h: 1.25, g: 1, box: [3.18, 4.515, 0.21, 0.1, 0.72, 2.0] },
+  { k: 'gtele', n: 'The Telecaster', s: 'THE STUDIO', p: [9.86, 1.49, 6.0], f: [0, 1], w: 0.4, h: 1.05, g: 1, box: [9.86, 5.99, 0.19, 0.09, 0.96, 2.03] },
+  { k: 'gstrat', n: 'The Stratocaster', s: 'THE STUDIO', p: [10.24, 1.47, 6.0], f: [0, 1], w: 0.4, h: 1.0, g: 1, box: [10.24, 5.99, 0.19, 0.09, 0.96, 2.0] }];/* (box: the whole guitar, for its line: pickline.js) */
 for (const o of LOOKS) { if (!o.D) o.D = Math.max(0.75, Math.max(o.h / (2 * Math.tan(24 * PI / 180)), o.w / (2 * Math.tan(24 * PI / 180) * 1.6)) * 1.15);/* (fov 48, a wide view) */
-  if (!o.st) o.st = [o.p[0] + o.f[0] * 0.62, o.p[2] + o.f[1] * 0.62]; }
+  if (!o.st) o.st = [o.p[0] + o.f[0] * 0.62, o.p[2] + o.f[1] * 0.62];
+  if (!o.box) { const a = o.w / 2 + 0.04, y0 = o.p[1] - o.h / 2 - 0.04, y1 = o.p[1] + o.h / 2 + 0.04; o.box = o.f[0] ? [o.p[0] - o.f[0] * 0.015, o.p[2], 0.03, a, y0, y1] : [o.p[0], o.p[2] - o.f[1] * 0.015, a, 0.03, y0, y1]; } }/* (a picture's line: the picture, flat on its wall, nothing near it) */
 export const ACT = { on: null, t: 0, hint: '', bombUsed: false, wasIn: false };
 const RUN = { taps: {}, laun: {}, flush: {} };/* what is running: sounds, meshes */
 
 // ---------------------------------------------------------------- candidates (home.js's hot() adds these to its own)
 export function actCands(L, C) { if (!L || !APT.group || !FURN.built) return;
-  const d = (u, v) => Math.hypot(L.u - u, L.v - v), push = (k, dd, r, label, p, size, use, hi) => { if (dd < r) C.push({ k, d: dd, r, label, p, size, use, hi }); };
+  const d = (u, v) => Math.hypot(L.u - u, L.v - v), push = (k, dd, r, label, p, size, use, hi, box) => { if (dd < r) C.push({ k, d: dd, r, label, p, size, use, hi, box }); };
   if (L.y < 0.3) {
-    for (const T of TOIL) { const wu = T.at[0] + 0.09 * Math.sin(T.a), wv = T.at[1] + 0.09 * Math.cos(T.a); push(T.k, d(...T.st), 0.62, 'X flush', [wu, 0.4, wv], 0.42, () => { goTo(T.st, [wu, wv]); flush(T); }); }
+    for (const T of TOIL) { const wu = T.at[0] + 0.09 * Math.sin(T.a), wv = T.at[1] + 0.09 * Math.cos(T.a); push(T.k, d(...T.st), 0.62, 'X flush', [wu, 0.4, wv], 0.42, () => { goTo(T.st, [wu, wv]); flush(T); }, undefined, [T.at[0], T.at[1], 0.22, 0.33, 0, 0.84, T.a]); }/* (the line: the whole toilet) */
     for (const T of TAPS) push(T.k, d(...T.st), T.r, RUN.taps[T.k] ? 'X turn off the tap' : 'X turn on the tap', [T.bowl[0], T.to + 0.06, T.bowl[1]], 0.36, () => { goTo(T.st, T.bowl); tap(T); });
     for (const M of LAUN) push(M.k, Math.hypot(L.u - 5.22, (L.v - LV) * 0.8), 0.72, RUN.laun[M.k] ? `X stop the ${M.name}` : `X start the ${M.name}`, [LU, M.y, LV], 0.42, () => { goTo(null, [LU, LV]); laundry(M); });
-    for (const o of LOOKS) push(o.k, o.k === 'paintings' ? Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8) : Math.hypot(L.u - o.st[0], L.v - o.st[1]), o.k === 'paintings' ? 1.0 : 0.85, o.k === 'paintings' ? 'X look at the paintings' : o.g ? 'X look at the guitar' : 'X look at the poster', o.p, Math.max(o.w, o.h) * 0.7, () => { goTo(o.st, [o.p[0], o.p[2]]); startLook(o); });
-    if (FURN.lava) push('lava', Math.hypot(L.u - 4.38, (L.v - FURN.lava.v) * 0.85), 0.78, 'X stare at the lava lamp', [FURN.lava.u, FURN.lava.y - 0.05, FURN.lava.v], 0.34, () => { goTo(null, [FURN.lava.u, FURN.lava.v]); startLava(); }); }
+    for (const o of LOOKS) push(o.k, o.k === 'paintings' ? Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8) : Math.hypot(L.u - o.st[0], L.v - o.st[1]), o.k === 'paintings' ? 1.0 : 0.85, o.k === 'paintings' ? 'X look at the paintings' : o.g ? 'X look at the guitar' : 'X look at the poster', o.p, Math.max(o.w, o.h) * 0.7, () => { goTo(o.st, [o.p[0], o.p[2]]); startLook(o); }, undefined, o.box);
+    if (FURN.lava) push('lava', Math.hypot(L.u - 4.38, (L.v - FURN.lava.v) * 0.85), 0.78, 'X stare at the lava lamp', [FURN.lava.u, FURN.lava.y - 0.05, FURN.lava.v], 0.34, () => { goTo(null, [FURN.lava.u, FURN.lava.v]); startLava(); }, undefined, [FURN.lava.u, FURN.lava.v, 0.1, 0.84, 1.48]); }/* (the line: the whole lamp, its base too) */
   { const T = APT.tub; if (T && !ACT.bombUsed) { const inT = L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < T[3]; push('bomb', inT ? 0.3 : Math.hypot(L.u - 8.74, (L.v - 2.5) * 0.8), 0.75, 'X add a bath bomb', [8.55, T[5], 1.95], 0.4, () => { goTo(null, [8.55, 1.95]); bomb(); }); } }
   if (onBed(L) && L.v > 7.1 && L.u < 1.7) push('book', d(0.75, 7.78), 0.85, 'X read', [0.57, 0.6, 8.0], 0.26, () => { goTo(null, [0.57, 8.0]); openBook(); });/* the book on Mark's bedside table (the one by the window): from on the bed */
   regCands(L, C); }

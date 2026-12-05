@@ -140,6 +140,7 @@ const PI2 = Math.PI / 2;
 function vid(i) {
   if (vids[i]) return vids[i]; const el = document.createElement('video'); el.src = CH[i].src; el.loop = true; el.playsInline = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
   const tex = new THREE.VideoTexture(el); tex.colorSpace = THREE.SRGBColorSpace; const o = { el, tex, gain: null };
+  { let n = 0; Object.defineProperty(tex, 'needsUpdate', { set(v) { if (v !== true) return; if (!S.noTvHalf && !S.tvFocus && !H.full && (n++ & 1)) return; tex.version++; tex.source.needsUpdate = true; } }); }/* (2026-12-05: a 1920x1080 frame sent to the GPU every other new video frame, the reveal's hitches; every frame while she watches it up close. S.noTvHalf: every one) */
   el.addEventListener('loadedmetadata', () => { try { el.currentTime = (Date.now() / 1000 + i * 977) % (el.duration || 600); } catch (e) {} });/* every channel is "live": it's been playing all along */
   return vids[i] = o; }
 // the set's sound comes out of its own speakers: the soundbar's left and right ends (the picture's left is +v), the bass from the
@@ -226,19 +227,19 @@ const onCouch = L => { const c = APT.couch; return L && L.u > c[0] && L.u < c[1]
 // laundry, the bath bomb, the paintings, the lava lamp, the book) and anything other modules registered
 function hot(L, dt = 0) {
   if (!L) return choose([], dt); const d = (u, v) => Math.hypot(L.u - u, L.v - v), C = [];
-  const tryH = (k, dd, r, label, p, size = 0.4, hi) => { if (dd < r) C.push({ k, d: dd, r, label, p, size, hi }); };
+  const tryH = (k, dd, r, label, p, size = 0.4, hi, box) => { if (dd < r) C.push({ k, d: dd, r, label, p, size, hi, box }); };
   tryH('water', d(...APT.water), 0.62, 'X drink water', [APT.water[0], 0.1, APT.water[1]], 0.3); tryH('food', d(...APT.food), 0.62, 'X eat', [APT.food[0], 0.06, APT.food[1]], 0.28);
-  tryH('records', d(APT.records[0], APT.records[1] - 0.45), 0.85, 'X pick a record', [APT.records[0], 0.6, APT.records[1]], 0.6);
+  tryH('records', d(APT.records[0], APT.records[1] - 0.45), 0.85, 'X pick a record', [APT.records[0] + 0.02, 1.06, APT.records[1]], 0.45, false, [APT.records[0] + 0.02, APT.records[1], 0.205, 0.175, 0.975, 1.17]);/* (its line round the turntable, the white box on top: world.js) */
   { const sp = wallMapSpot(); if (sp) tryH('map', d(sp[0], sp[1]), 1.05, 'X look at the map', [sp[0] + 0.5, 1.3, sp[1]], 1.0, false); }/* (big and right there: never needs looking up to) */
   const tvd = Math.hypot(L.u - (APT.tv.u + 0.75), (L.v - APT.tv.v) * 0.6), TVL = n => TVS[n].on ? 'X turn off the TV' : 'X turn on the TV'; tryH('tv', onCouch(L) ? 0.5 : tvd, 1.25, TVL(0), [APT.tv.u, APT.tv.y, APT.tv.v], 0.8);
-  if (FURN.built) { if (inBedroom(L)) tryH('tv2', onBed(L) ? 0.4 : d(...FURN.tv2), 1.1, TVL(1), [FURN.tv2[0], 1.0, FURN.tv2[1]], 0.8, false);/* the bedroom set: from the bed, or up close */
+  if (FURN.built) { if (inBedroom(L)) tryH('tv2', onBed(L) ? 0.4 : d(...FURN.tv2), 1.1, TVL(1), [FURN.tv2[0] + 0.03, 1.61, FURN.tv2[1]], 0.8, false, [FURN.tv2[0] + 0.07, FURN.tv2[1], 0.1, 0.54, 1.28, 1.95]);/* the bedroom set: from the bed, or up close */
     if (!inDogBed(L) && L.y < 0.3) tryH('dogbed', d(FURN.dog[0], FURN.dog[1]) * 0.5, 0.375, 'X curl up in your bed', [FURN.dog[0], 0.1, FURN.dog[1]], 0.6);/* (same 0.75 m reach, but it wins over the wall map right beside it) */
     if (H.woke && !onBed(L)) H.woke = false;/* (just up from the waking: the bed again once she's been off it) */
     if (onBed(L) && !H.bedNap && !H.woke) tryH('bed', 0.35, 0.6, 'X get into bed', [0.75, 0.55, (FURN.bed[2] + FURN.bed[3]) / 2], 0.7);/* from on top of it: in, curled up; once in, X is the TV again */
-    if (FURN.tank) tryH('tank', d(FURN.tank[0], FURN.tank[1] + 0.3), 0.95, 'X look at the fish', [FURN.tank[0], FURN.tank[2], FURN.tank[1]], 0.35, false);
-    if (FURN.piano) { const s = FURN.piano.seat; tryH('piano', L.y > 0.4 ? d(s[0], s[1]) * 0.5 : Math.hypot(L.u - (s[0] - 0.4), (L.v - s[1]) * 0.7), 0.7, 'X play piano', [s[0] - 0.35, 0.75, s[1]], 0.6); }/* from in front of the bench, or on it */
-    if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums', [s[0], 0.6, s[1]], 0.7); }
-    if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe', [V.table[0], 0.5, V.table[1]], 0.5); } }/* (out on the balcony only: never through the bedroom window) */
+    if (FURN.tank) tryH('tank', d(FURN.tank[0], FURN.tank[1] + 0.3), 0.95, 'X look at the fish', [FURN.tank[0], FURN.tank[2], FURN.tank[1]], 0.35, false, [FURN.tank[0], FURN.tank[1], 0.175, 0.1, 0.945, 1.3]);/* (the line: the tank, not the counter under it) */
+    if (FURN.piano) { const s = FURN.piano.seat; tryH('piano', L.y > 0.4 ? d(s[0], s[1]) * 0.5 : Math.hypot(L.u - (s[0] - 0.4), (L.v - s[1]) * 0.7), 0.7, 'X play piano', [FURN.piano.bench[0], 0.45, FURN.piano.bench[1]], 0.7, false, [FURN.piano.bench[0], FURN.piano.bench[1], 0.18, 0.48, 0, 0.53]); }/* (its line round the bench) *//* from in front of the bench, or on it */
+    if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums', [s[0], 0.42, s[1]], 0.45, false, [s[0], s[1], 0.21, 0, 0.56]); }/* (its line round the throne) */
+    if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe', [V.seat[0], 0.5, V.seat[1]], 0.6, false, [V.seat[0], V.seat[1], 0.23, 0.23, 0, 0.95]); } }/* (its line round the whole chair) *//* (out on the balcony only: never through the bedroom window) */
   actCands(L, C); return choose(C, dt); }
 /* into place (2026-12-01): every thing here has Miko walk, turn, step up into its spot in 0.3-0.6 s (flatact.js goTo, actors.js moveToPose),
    never a jump and a snap; the thing works from the moment X is pressed. lie: lying or curled on the sofa or a bed, she only turns her head */
@@ -316,6 +317,11 @@ export function updateHome(dt) {
   /* softY: where the cushion's top really is over the collider she stands on (miko.js sinks her into it lying or curled): the pink bed's
      cushion 0.095, the bed's mattress 0.51 by the pillows and the duvet 0.555 past them, the chaise's blanket 0.55, the sofa's seat 0.52 */
   { const top = !indoor || !L ? null : inDogBed(L) ? 0.095 : onBed(L) ? (L.y > 0.6 ? L.y - 0.03 : L.u < 0.95 ? 0.51 : 0.555) : onChaise(L) ? 0.55 : onCouch(L) ? 0.52 : null; dog.softY = top === null ? 0 : clamp(top - L.y, -0.1, 0.1); }
+  /* (2026-12-05, the owner: her back half sank into the pillows) lying or curled on the big bed, her whole length stays clear of the pillows
+     leaning on the headboard (their faces run from u 0.47 up top to 0.68 at the mattress): she eases forward along the bed till it does */
+  if (indoor && L && !dog.mv && onBed(L) && L.y < 0.62 && (dog.lie > 0.3 || dog.curl > 0.3)) { const g = APT.group, fu = Math.sin(dog.yaw), fz = Math.cos(dog.yaw);
+    _p.set(1, 0, 0).transformDirection(g.matrixWorld); const ex = Math.abs(fu * _p.x + fz * _p.z) * (dog.curl > 0.3 ? 0.2 : 0.34) + (dog.curl > 0.3 ? 0.03 : 0.05), need = 0.7 - (L.u - ex);
+    if (need > 0.004) { const s = Math.min(need, dt * 0.8); dog.pos.x += _p.x * s; dog.pos.z += _p.z * s; } }
   if (FURN.screen2 && screen) {
     if (!hud2) { const sc = FURN.screen2; hud2 = new THREE.Mesh(sc.geometry, hudPlane.material); hud2.position.copy(sc.position); hud2.quaternion.copy(sc.quaternion); hud2.translateZ(0.002); hud2.visible = false; sc.parent.add(hud2); NOFILT.add(sc); NOFILT.add(hud2); } }
   // prompts
@@ -348,7 +354,7 @@ export function updateHome(dt) {
     if (T.staticT > 0 || loading) { T.staticT -= dt; const im = T.stX.createImageData(160, 90), d = im.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } T.stX.putImageData(im, 0, 0);
       T.stX.fillStyle = '#3aff6a'; T.stX.font = 'bold 14px monospace'; T.stX.fillText(`CH ${T.ch + 1}`, 118, 18); T.stT.needsUpdate = true; T.mat.map = T.stT; mesh.material = T.mat; col = ZONES.map(() => [0.25, 0.25, 0.27]); fEl = T.stC; }
     else if (c.con) { if (!conDone) { conDone = true; if ((con.update(dt, S.tvFocus) || H.reup) && !H.full) { H.reup = false; fitTex(gameT, gameC); gameT.needsUpdate = true; } } T.mat.map = gameT; mesh.material = T.mat; if ((fr & 7) === 0) col = avg(gameC); fEl = gameC; }/* (one console: both sets on it show the same game) */
-    else { const o = vids[T.ch]; if (o && o.el.readyState >= 2) { T.mat.map = o.tex; mesh.material = T.mat; if ((fr & 5) === 0) col = avg(o.el); fEl = o.el; if (o.el.videoWidth) fAsp = o.el.videoWidth / o.el.videoHeight; } }
+    else { const o = vids[T.ch]; if (o && o.el.readyState >= 2) { T.mat.map = o.tex; mesh.material = T.mat; if (S.noTvHalf ? (fr & 5) === 0 : !k && (fr & 7) === 0) col = avg(o.el);/* (the LED strip's colours: the living room's set only, the bedroom's were read for nothing; each read pulls a whole video frame back off the GPU. S.noTvHalf: as before) */ fEl = o.el; if (o.el.videoWidth) fAsp = o.el.videoWidth / o.el.videoHeight; } }
     R[k] = { col, fEl, fAsp, px: fEl === T.stC }; }
   { const F = R[H.tv === 2 ? 1 : 0]; if (H.full && F && F.fEl) fullFrame(F.fEl, F.fAsp, F.px); }
   // the picture's sound: from each set showing it, through the flat's walls (audio.js), silent outside it

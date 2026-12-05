@@ -184,7 +184,7 @@ export function buildMiko(Dref){D=Dref;
   {const rr=rows.filter(r=>Math.abs(r[13]-14.67)<0.2)[0]||rows.find(r=>r[13]>=14.6);root.updateMatrixWorld(true);
     const ring=(off)=>bodyRing(rr,off,ringPhi(0,0,0,24,0).P).map(p=>neck.worldToLocal(body.localToWorld(p)));
     D.collar=mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring(0.0035),true),36,0.0042,6,true),collarMat,neck);
-    const led=mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring(0.0072),true),36,0.0016,4,true),collarLed,neck);D.collarL=proxy();D.collarLed=led;}
+    const led=mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring(0.0072),true),36,0.0016,4,true),collarLed,neck);D.collarL=proxy();D.collarLed=led;D.collar.visible=false;led.visible=false;}/* (2026-12-05, the owner: no collar; the meshes stay so the old customize code still finds them) */
   // headphones (Miko's radio): band over the head, two padded cups — drawn in the world's ink, not as part of the white figure
   {const hp=new THREE.Group();hp.position.set(0,0.012,-0.006);head.add(hp);D.phones=hp;const band=new THREE.MeshLambertMaterial({color:0x17171c}),pad=new THREE.MeshLambertMaterial({color:0x26262e}),acc=new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,0.7,0.25)});
     const arc=new THREE.Mesh(new THREE.TorusGeometry(0.056,0.0055,5,18,PI),band);arc.rotation.y=PI/2;arc.position.y=0.004;hp.add(arc);
@@ -229,7 +229,7 @@ export function buildMiko(Dref){D=Dref;
     mk(BOX,leather,g,[0,-0.012,0],null,[0.066,0.02,0.03]);mk(BOX,lining,g,[0,-0.002,0],null,[0.06,0.002,0.025]);
     const lid=new THREE.Group();lid.position.set(0,0,-0.015);g.add(lid);mk(BOX,leather,lid,[0,0.008,0.015],null,[0.066,0.016,0.03]);mk(BOX,brass,lid,[0,0.006,0.031],null,[0.012,0.008,0.003]);D.caseLid=lid;
     g.traverse(o=>o.userData.noFig=true);g.visible=false;D.caseHeld=g;}
-  {const g=new THREE.Group();g.position.set(0,0.027,0.052);head.add(g);D.glasses=g;g.userData.pop=0;g.userData.base=1.9;}/* oversized, so they read from the follow camera */
+  {const g=new THREE.Group();g.position.set(0,0.0335,0.041);g.rotation.x=-0.06;head.add(g);D.glasses=g;g.userData.pop=0;g.userData.base=1.45;}/* (2026-12-05, the owner: a better fit: on her eyes (±0.0225, y 0.032), back on the bridge, a little smaller; still big enough to read from the follow camera) */
   // -- the tail: one skinned whip over eight bones, long enough to reach the hock
   const tb=new THREE.Group();tb.position.set(0,0.02,-0.164);rear.add(tb);D.tail=[];{let par=tb;for(let i=0;i<8;i++){const g=new THREE.Bone();if(i>0)g.position.z=-0.04;par.add(g);D.tail.push(g);par=g;}}
   {const ph=ringPhi(0,0,0,10,0).P,rings=[],h=0.011;

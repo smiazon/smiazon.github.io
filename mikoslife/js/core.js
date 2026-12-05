@@ -1413,6 +1413,32 @@ function nfPass(){const cc=renderer.getClearColor(_nfC),ca=renderer.getClearAlph
   u.pg.value.set(px?view.pW:view.oW,px?view.pH:view.oH);u.sp.value.set(1/sceneRT.width,1/sceneRT.height);
   postQuad.material=nfMat;renderer.setRenderTarget(null);const ac=renderer.autoClear;renderer.autoClear=false;renderer.render(postScene,postCam);renderer.autoClear=ac;}/* (over the picture: no clear) */
 const _nfC=new THREE.Color();
+/* THE WAY CRYSTALS OVER EVERY LOOK (2026-12-05, the owner: "the crystals that indicate where we are supposed to go should be sharper and easier to
+   see across all filters. like the tv screen"): nav.js's markers live in a scene of their own (OVL), drawn last, straight onto the screen at its
+   full size, past every pair (the duotones, the pixel looks, dog vision). Their own colours, cut facets, an ink rim, a soft halo. Hidden by a wall
+   only in part: each pixel is checked against the scene's depth and drawn fainter behind it, as the ghost was. Through dog vision's lens they sit
+   where the look puts their spot (its inverse, per vertex). kind 0 halo (a billboard), 1 rim (back faces, a shell), 2 the crystal */
+export const OVL=new THREE.Scene();
+const OVU={tD:{value:null},res:{value:new THREE.Vector2(1,1)},sp:{value:new THREE.Vector2(1,1)},lens:{value:0}};
+const OV_LENS=`uniform float lens;uniform vec2 sp;vec2 lensU(vec2 u){if(lens<0.5)return u;vec2 dq=u-0.5,da=dq*vec2(sp.y/sp.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*sp.y/sp.x,0.5),vec2(0.5*sp.y/sp.x,0.5)),1e-4);return 0.5+dq*(0.9+0.1*r2);}
+vec2 lensI(vec2 s){float a=sp.y/sp.x,R=max(dot(vec2(0.5*a,0.5),vec2(0.5*a,0.5)),1e-4);vec2 d=s-0.5,q=d;for(int i=0;i<5;i++){vec2 da=q*vec2(a,1.0);q=d/(0.9+0.1*dot(da,da)/R);}return 0.5+q;}
+`;
+export function ovlMat(kind,hex,al=1){const h=typeof hex==='string'?parseInt(hex.slice(1),16):hex;/* (the hex as is, sRGB: drawn straight to the screen, no colour management) */
+  return new THREE.ShaderMaterial({uniforms:{...OVU,col:{value:new THREE.Vector3((h>>16&255)/255,(h>>8&255)/255,(h&255)/255)},al:{value:al},kind:{value:kind}},transparent:true,depthTest:false,depthWrite:false,fog:false,
+    side:kind===1?THREE.BackSide:THREE.FrontSide,blending:kind===0?THREE.AdditiveBlending:THREE.NormalBlending,
+    vertexShader:OV_LENS+`uniform float kind;varying vec3 vP;varying vec2 vU;void main(){vU=uv;vec4 mv;
+      if(kind<0.5){mv=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);mv.xy+=position.xy*length(modelMatrix[0].xyz);}else mv=modelViewMatrix*vec4(position,1.0);vP=mv.xyz;
+      gl_Position = projectionMatrix * mv;
+      if(lens>0.5&&gl_Position.w>0.0){vec2 s=gl_Position.xy/gl_Position.w*0.5+0.5;gl_Position.xy=(lensI(s)*2.0-1.0)*gl_Position.w;}}`,
+    fragmentShader:OV_LENS+`uniform sampler2D tD;uniform vec2 res;uniform vec3 col;uniform float al,kind;varying vec3 vP;varying vec2 vU;
+      void main(){vec2 mu=lensU(gl_FragCoord.xy/res);if(lens>0.5)mu=(floor(mu/(2.0*sp))+0.5)*2.0*sp;bool hid=gl_FragCoord.z>texture2D(tD,mu).r+0.00002;
+        if(kind<0.5){float r=length(vU-0.5)*2.0;float g=max(1.0-r,0.0);gl_FragColor=vec4(col*(g*g*0.8+pow(g,6.0)*0.6)*al,1.0);return;}/* (the halo: added, through walls too) */
+        if(kind<1.5){gl_FragColor=vec4(0.05,0.045,0.08,(hid?0.3:0.82)*al);return;}/* (the ink rim) */
+        vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));float l=max(dot(n,normalize(vec3(0.35,0.8,0.5))),0.0);
+        gl_FragColor=vec4(min(col*(0.58+0.55*l)+vec3(pow(l,10.0)*0.4),1.0),(hid?0.5:1.0)*al);}`});}
+function ovlPass(){let on=false;for(const c of OVL.children)if(c.visible){on=true;break;}if(!on)return;
+  const md=compMat.uniforms.mode.value;OVU.tD.value=sceneRT.depthTexture;OVU.lens.value=md>34.5&&md<35.5?1:0;OVU.sp.value.set(1/sceneRT.width,1/sceneRT.height);renderer.getDrawingBufferSize(OVU.res.value);
+  renderer.setRenderTarget(null);const ac=renderer.autoClear;renderer.autoClear=false;renderer.render(OVL,camera);renderer.autoClear=ac;}
 export const view={W:4,H:4,oW:4,oH:4,pW:4,pH:4};
 /* the picture: the screen itself is drawn at its own pixels (up to 2 a CSS pixel), sharp, and the town under it at RES.scale of that, set on the
    fly by main.js (autoRes) to hold the frame rate the player picked (Settings → Picture). The compositor brings the town up to the screen with a
@@ -1631,6 +1657,7 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   const px=view.oW!==view.pW;renderer.setRenderTarget(px?pxRT:null);renderer.render(postScene,postCam);
   if(px){postQuad.material=pxMat;renderer.setRenderTarget(null);renderer.render(postScene,postCam);}/* (a pixel look, enlarged square) */
   if(nC)nfPass();
+  ovlPass();/* (the way crystals, over it all: nav.js) */
   if(S.postDraw)S.postDraw();/* (over everything: pickline.js, the line round the thing X would use) */
 }
 
@@ -2706,7 +2733,7 @@ function sunVP(T){const P=VP.sun,wN=Math.min(1,T.n+T.b),dd=1-wN,mo=1-sm(11.5,13.
 function lookTOD(T){if(!T)return;const L=TODS.look,u=compMat.uniforms,F=FLATU;let dw=Math.min(1,Math.max(0,T.d+0.7*T.g+0.2*T.b));if(!TODS.on)dw=L==='lw'?1:L==='sun'?0.8:0;/* (frozen: each at its own hour) */
   if(L==='nuit'){const K=NUITK;let lo=0,hi=0;for(const [h,w] of [['n',T.n],['b',T.b],['g',T.g],['d',T.d]]){lo+=K[h].lo*w;hi+=K[h].hi*w;}if(!TODS.on){lo=K.n.lo;hi=K.n.hi;}
     {INK.v+=((S.indoor&&!S.vibeOut?1:0)-INK.v)*0.12;const k=INK.v*Math.min(1,T.d+0.6*T.g+0.3*T.b);/* (2026-12-05, the owner: in the flat by day "make the dark areas still dark (blue in nuit claire)": the shade the night's navy-blue, the light read against a room's (the window's sun and the lamps light it orange), not the open street's) */
-      if(k>0.001&&TODS.on){u.cDark.value.lerp(_tv.set(0.05,0.1,0.29),k*0.9);lo+=(APTL.nLo-lo)*k;hi+=(APTL.nHi-hi)*k;}}
+      if(k>0.001&&TODS.on){const td=Math.min(1,T.d+0.5*T.g);/* (2026-12-05, the owner: "make the day time in the apartment brighter in the darker areas": by day the shade a softer blue and more of the room reaching the light, still under the windows' sun) */u.cDark.value.lerp(_tv.set(0.05+0.09*td,0.1+0.1*td,0.29+0.14*td),k*0.9);lo+=(APTL.nLo-0.05*td-lo)*k;hi+=(APTL.nHi-APTL.nDay*td-hi)*k;}}
     u.dmix.value=K.mix;u.figA.value=1;u.lk.value.set(dw,lo,hi,K.soft);u.lk2.value.set(TODS.on?Math.min(1,T.n+0.7*T.b):1,1,0,TODS.on?Math.min(1,T.d*1.25+0.25*T.g):0);/* (w: the day's print in more inks; at the golden hour mostly the two-tone 18:45) */u.cMid.value.set(...K.n.mid);u.cWarm.value.set(...K.n.warm);/* (the night's tri-tone: the night and most of the blue hour, never the golden hour nor the day) */
     F.uMode.value.set(1,0.3,1,0);/* (z: the sets' people too, the festival crowd and the events', in the mask: chars2d.js F2_MASK) */F.uInk.value.setRGB(0.01,0.01,0.012);F.uRim.value.w=0;u.lk2.value.z=1;}/* (the figures white and flat with a black line at every hour, as Miko: the mask paints her the same; lk2.z keeps them out of the hour's grade) *//* (by day the figures white and flat with a black line, as Miko: the mask paints her the same) */
   else if(L==='sun'){u.lk.value.set(dw,VP.sun._mo||0,0,0);}
@@ -2724,7 +2751,7 @@ export const LIGHTS=[];const LG=48,lgrid=new Map();
    them dark and warm (the sky's share and the fills low), so the flat reads as pools of lamplight, not one even colour. A light marked L.fill
    is a soft room fill (kept low, its gentle falloff: Miko and the way through stay readable); L.k, L.dk: a lamp's own strength and falloff. Applied as
    the lights are used, so it can be tuned live */
-export const APTL={lamp:1.3,fill:0.25,dk:2.2,rng:0.8,hemi:0.08,amb:0.27,lpw:24,nLo:0.16,nHi:1.3,dayH:0.07,dayA:0.08,dayS:0.015};/* (dayH/A/S: what the day adds indoors; it was 0.22, 0.25, 0.1, the sun as if the roof were off: 2026-12-05 the owner, "only shine sun through the windows and the balcony door": flatlights.js lays the sun's patches and the windows' daylight) */
+export const APTL={lamp:1.3,fill:0.25,dk:2.2,rng:0.8,hemi:0.08,amb:0.27,lpw:24,nLo:0.16,nHi:1.3,nDay:0.28,dayH:0.07,dayA:0.08,dayS:0.015};/* (dayH/A/S: what the day adds indoors; it was 0.22, 0.25, 0.1, the sun as if the roof were off: 2026-12-05 the owner, "only shine sun through the windows and the balcony door": flatlights.js lays the sun's patches and the windows' daylight) */
 const lI=L=>L.apt?L.i*(L.k??(L.fill?APTL.fill:APTL.lamp)):L.i*lampOf(L),lR=L=>L.apt&&!L.fill?L.r*APTL.rng:L.r,lK=L=>L.dk||(L.apt&&!L.fill?APTL.dk:1.4);
 /* L.p, the light's rank in the pool: 2 street lamps, 1 most lights, 0 decorative (the caller sets it on the returned light) */
 export function addLight(x,y,z,color,intensity,range,flick=-1){y+=ofs(x,z);const L={x,y,z,color:new THREE.Color(color),i:intensity,r:range,f:flick,d:0,p:1,s:0};LIGHTS.push(L);const k=Math.floor(x/LG)*65536+Math.floor(z/LG);let a=lgrid.get(k);if(!a){a=[];lgrid.set(k,a);}a.push(L);return L;}

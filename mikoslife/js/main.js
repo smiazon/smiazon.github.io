@@ -18,7 +18,7 @@ import {updateShipFX} from './shipfx.js';
 import {updateSailing} from './sailing.js';
 import {updateDetails} from './details.js';
 import {updateFestival,FEST} from './festival.js';
-import {updateEvents,clearEventGround,EVENTS} from './events.js';import './npclife.js';/* (the town's small acts, its people's small movements, talking to anyone: 2026-12-01) */
+import {updateEvents,clearEventGround,EVENTS} from './events.js';import './npclife.js';import './society.js';/* (every street a society: thousands of residents with jobs and days, only those near Miko given a body: 2026-12-05) *//* (the town's small acts, its people's small movements, talking to anyone: 2026-12-01) */
 import {initFauna,updateFauna,faunaRoots} from './fauna.js';
 import {updateRocket,launchRocket,ROCKET} from './rocket.js';
 import {updateRealTrees} from './realtrees.js';

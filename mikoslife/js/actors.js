@@ -351,10 +351,12 @@ let IDX={};
 export function indexSpots(){IDX.rat=gridIndex(SPOTS.rat,s=>s[0],s=>s[1]);IDX.rac=gridIndex(SPOTS.raccoon.concat(SPOTS.rat.filter(()=>Math.random()<0.2)),s=>s[0],s=>s[1]);IDX.pig=gridIndex(SPOTS.pigeon,s=>s[0],s=>s[1]);IDX.idle=gridIndex(SPOTS.idle,s=>s[0],s=>s[1]);IDX.perch=gridIndex(SPOTS.roofPerch,s=>s[0],s=>s[2]);IDX.gull=gridIndex(SPOTS.gull,s=>s[0],s=>s[2]);
   // road sample points for people / cars: every 8 m of every walkable road, each weighted by how busy that street really is (pedWeight);
   // positions cached on the sample (roadAt walks a merged road's segments: per candidate, per pick, that added up)
-  const prom=PED_ROADS.filter(r=>/^Promenade du vieux port$/i.test(r.name||'')).map(r=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const g of r.seg){x0=Math.min(x0,g.ax,g.bx);x1=Math.max(x1,g.ax,g.bx);z0=Math.min(z0,g.az,g.bz);z1=Math.max(z1,g.az,g.bz);}return {seg:r.seg,x0:x0-45,x1:x1+45,z0:z0-45,z1:z1+45};});const ped=[],car=[];
+  const prom=PROM=PED_ROADS.filter(r=>/^Promenade du vieux port$/i.test(r.name||'')).map(r=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const g of r.seg){x0=Math.min(x0,g.ax,g.bx);x1=Math.max(x1,g.ax,g.bx);z0=Math.min(z0,g.az,g.bz);z1=Math.max(z1,g.az,g.bz);}return {seg:r.seg,x0:x0-45,x1:x1+45,z0:z0-45,z1:z1+45};});const ped=[],car=[];
   for(const r of PED_ROADS){for(let s=0;s<r.L;s+=8){const p=roadAt(r,s);ped.push({r,s,x:p.x,z:p.z,w:pedWeight(r,p.x,p.z,prom)});}}for(const r of CAR_ROADS){for(let s=0;s<r.L;s+=30){const p=roadAt(r,s);car.push({r,s,x:p.x,z:p.z});}}
   IDX.ped=gridIndex(ped,o=>o.x,o=>o.z,80,o=>o.w);IDX.car=gridIndex(car,o=>o.x,o=>o.z,80);
   {let all=0,busy=0;for(const o of ped){all+=o.w;if(o.w>=4)busy+=o.w;}console.info('[crowd] walker spots',ped.length,'— share of the crowd drawn to busy streets',Math.round(busy/(all||1)*100)+'%');}}
+/* (2026-12-05) a street's own crowd weight at a point (pedWeight), for society.js: it seeds more residents on the busy streets */
+let PROM=[];export function pedW(r,x,z){return pedWeight(r,x,z,PROM);}
 /* how busy the streets round a point are, 0 (an empty lane) … 1 (Saint-Paul Ouest, Place Jacques-Cartier): the walkers' own street weights
    (pedWeight) within 30 m, the nearer counting more; the crowd sounds follow it (audio.js ambientOneShots) */
 export function busyAt(x,z){const I=IDX.ped;if(!I)return 0.3;const c=I.cell,gx=Math.floor(x/c),gz=Math.floor(z/c);let best=0;
@@ -845,7 +847,9 @@ export function initActors(){
   for(let i=0;i<QN(42);i++)critters.push(new Critter('rat'));makeParkLife(critters);for(let i=0;i<QN(10);i++)critters.push(new Critter('raccoon'));
   for(let i=0;i<QN(40);i++)birds.push(new Bird('pigeon'));for(let i=0;i<QN(16);i++)birds.push(new Bird('gull'));
   for(let i=0;i<QN(28);i++){const c=new Cat();cats.push(c);}
-  for(let i=0;i<QN(75);i++){const p=new Person(i%9===4?{leash:true}:{});people.push(p);if(i%5===2){const q=new Person({lead:p});people.push(q);}}/* every fifth walker has company (a couple, two friends), every ninth a dog on a leash */for(let i=0;i<QN(12);i++)people.push(new Person({busy:true}));/* a dozen more who only ever walk the busy streets: those fill up without thinning the quiet ones */
+  /* (2026-12-05) the street walkers are the society's residents now (society.js: each one on their own street, going between the
+     blocks of their day); ?nosociety brings back the old anonymous walkers to compare */
+  if(/[?&]nosociety/.test(location.search)){  for(let i=0;i<QN(75);i++){const p=new Person(i%9===4?{leash:true}:{});people.push(p);if(i%5===2){const q=new Person({lead:p});people.push(q);}}/* every fifth walker has company (a couple, two friends), every ninth a dog on a leash */for(let i=0;i<QN(12);i++)people.push(new Person({busy:true}));/* a dozen more who only ever walk the busy streets: those fill up without thinning the quiet ones */}
   if(ICE.cells.length)for(let i=0;i<QN(18);i++){const p=new Person({idle:true,skate:true,zone:'port'});const c=ICE.cells[Math.floor(Math.random()*ICE.cells.length)];p.pos.set(c[0],ICE.y,c[1]);p.tgt=null;p.speed=R(2.2,4.2);people.push(p);}
   {const sp=SPOTS.idle.slice();for(let i=0;i<QN(40)&&sp.length;i++){const s=sp.splice(Math.floor(Math.random()*sp.length),1)[0];if(!isOpenNPC(s[0],s[1])||npcBody(s[0],s[1]))continue;const z=zoneAt(s[0],s[1]);const p=new Person({idle:true,zone:OUTFIT[z]?z:'default',face:Math.random()*TAU});p.pos.set(s[0],heightAt(s[0],s[1]),s[1]);people.push(p);}}
   {const ctx={fx,shadowAt,audioQ,dog},commune=ROADS.find(r=>r.commune),stp=ROADS.find(r=>r.name==='Rue Saint-Paul');if(commune)caleches.push(new Caleche(commune,null,ctx));if(stp)caleches.push(new Caleche(stp,null,ctx));

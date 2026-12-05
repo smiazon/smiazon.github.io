@@ -1,0 +1,330 @@
+// Days in the life: archetypes the engine expands into thousands of individual schedules, and the small quirks that make each one a person (2026-12-05).
+// Plain data for js/society.js. No imports.
+//
+// ---------------------------------------------------------------- how one person is made (the engine's side)
+// seed (an integer: the street's id * 4096 + the slot along it) gives everything, so the same person is back at the same door tomorrow:
+//   1. r = seeded(seed)                                        (people.js seeded: same seed, same person)
+//   2. home street: the street the seed belongs to; work street: the same street (p 0.35), a street within 400 m (0.45) or across town (0.2)
+//   3. role: from jobs.js GROUPS, weighted by each role's count on the work street's place kinds; residents with no street job
+//      (p ~0.4, more at night and on weekends) take role null and an archetype whose fits has 'off'
+//   4. archetype: one of ARCHETYPES whose fits names the role id, its group ('g:groupId') or '*'; null role picks from 'off'
+//   5. offsets: shift = (r()*2-1) * knobs.shift hours for the whole day; each block edge moves (r()*2-1) * knobs.jit minutes more;
+//      a block marked opt is skipped with p knobs.skip; days: an archetype with days 'week' turns into its weekend twin
+//      (the same id + 'W' if there is one, else 'restDay')
+//   6. quirks: 1 to 3 from QUIRKS by weight, never two that share a slot (a quirk's slot: 'hand' for something carried, 'dog', 'walk' for gait,
+//      'voice', 'look', 'habit'), never one whose not list names the role or archetype; age and season filters as in jobs.js
+//   7. looks: people.js lookFor(kit, r) as now, then the role's outfit tags on top; quirk look tags (very tall, red scarf) after that
+// A block: { from, to, at, act, opt }
+//   at:  'home' (their own door on the home street) | 'work' (the role's places on the work street) | a jobs.js PLACES key
+//        (street square quay park alley shopfront terrace market metro church port river stage school hospital office bar busstop bikepath)
+//        | 'town' (anywhere: a random street within 600 m)
+//   act: what they do there; the engine maps it to clips:
+//        sleep (indoors, not drawn), work (the role's activities), commute (walk or ride from one place to the next, at the block's start),
+//        coffee, breakfast, lunch, dinner, snack, drinks (sitSip / sip / eat clips at a terrace or café), errand, shop, market (walkBag, look),
+//        walk, stroll, dogwalk, run, exercise, cycle, read, study, phone, social (talk with whoever shares the act nearby), date, play (kids),
+//        worship, show (watch a busker or a show: audience), queue, smoke, nap, chores (indoors), sit (a bench or a step), sightsee (tourists),
+//        party, gig (perform: the role's work at a stage)
+// An archetype: { id, name, fits:[role ids | 'g:groupId' | 'off' | '*'], days:'all'|'week'|'weekend', knobs:{shift,jit,skip}, blocks }
+// The engine should hold the whole town to these numbers: ~3000 schedules seeded per loaded district, ~200 drawn at once near Miko.
+
+const K=(shift=0.5,jit=20,skip=0.25)=>({shift,jit,skip});
+const blocks=s=>s.split(';').map(t=>{t=t.trim();const opt=t[0]==='?';if(opt)t=t.slice(1);const [h,at,act]=t.split(/\s+/);const [a,b]=h.split('-').map(Number);return {from:a,to:b,at,act,opt};});
+const A=(id,name,fits,b,o={})=>({id,name,fits:fits.split(' '),days:o.days||'all',knobs:o.k||K(),blocks:blocks(b)});
+
+export const ARCHETYPES=[
+// ---- city services and the trades (early starts)
+A('sweeperDay','A street sweeper\'s day','sweeper litterPicker pressureWasher streetSweeperDriver graffitiRemover','0-4.5 home sleep; 4.5-5 street commute; 5-9 work work; 9-9.5 street coffee; 9.5-13 work work; ?13-14 terrace lunch; 14-15 street commute; 15-17 home nap; ?17-18 park walk; 18-21 home dinner; 21-24 home sleep',{k:K(0.3,15,0.3)}),
+A('binRun','A garbage run','g:waste','0-5 home sleep; 5-5.5 street commute; 5.5-12 work work; 12-13 terrace lunch; ?13-15 home nap; ?15-17 park sit; 17-21 home dinner; 21-24 home sleep',{days:'week',k:K(0.3,15,0.3)}),
+A('bottleRound','A bottle collector\'s rounds','bottleCollector','0-8 home sleep; 8-12 work work; 12-13 park lunch; 13-18 work work; 18-19 shopfront errand; ?19-23 work work; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('snowNight','A snow night','g:snow','0-5 work work; 5-6 street coffee; 6-11 work work; 11-12 terrace breakfast; 12-20 home sleep; 20-21 home dinner; 21-24 work work',{k:K(1,30,0.1)}),
+A('snowMorning','A shovel morning','snowShoveler saltSpreader','0-5 home sleep; 5-11 work work; 11-12 terrace coffee; ?12-14 park walk; 14-18 home chores; 18-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.3)}),
+A('roadCrew','A road crew\'s shift','g:roadworks','0-5.5 home sleep; 5.5-6.5 street commute; 6.5-11.5 work work; 11.5-12.5 work lunch; 12.5-16 work work; ?16-17.5 bar drinks; 17.5-22 home dinner; 22-24 home sleep',{days:'week',k:K(0.4,15,0.4)}),
+A('roadNight','Night road works','lineMarker flagger jackhammerOp','0-5 work work; 5-6 terrace snack; 6-14 home sleep; ?14-17 park sit; 17-21 home dinner; 21-24 work work',{days:'week',k:K(0.5,20,0.3)}),
+A('siteDay','A building site day','g:building g:facade','0-5.5 home sleep; 5.5-6.5 metro commute; 6.5-11.5 work work; 11.5-12.5 work lunch; 12.5-16 work work; ?16-17 bar drinks; 17-21.5 home dinner; 21.5-24 home sleep',{days:'week',k:K(0.4,15,0.3)}),
+A('foremanDay','A foreman\'s long day','siteForeman heritageArchitect','0-5 home sleep; 5-6 street coffee; 6-12 work work; 12-13 terrace lunch; 13-17.5 work work; 17.5-18.5 street phone; 18.5-22 home dinner; 22-24 home sleep',{days:'week',k:K(0.3,20,0.2)}),
+A('utilityCall','A utility crew on call','g:utilities','0-6 home sleep; 6-7 street coffee; 7-12 work work; 12-13 work lunch; 13-17 work work; 17-22 home dinner; ?22-24 work work',{days:'week',k:K(0.5,25,0.4)}),
+A('tradeVan','A tradesperson\'s van day','g:plumbing g:electric g:glazing g:locks g:carpentry g:painting g:roofing hvacTech welder chimneySweep','0-6 home sleep; 6-7 street coffee; 7-10 work work; 10-10.5 street commute; 10.5-12 work work; 12-13 terrace lunch; 13-17 work work; ?17-18 shopfront errand; 18-22 home dinner; 22-24 home sleep',{days:'week',k:K(0.6,30,0.3)}),
+A('apprentice','An apprentice\'s day','plumberApprentice roofHelper muralAssistant','0-6.5 home sleep; 6.5-7 metro commute; 7-12 work work; 12-12.5 curb lunch; 12.5-16 work work; 16-18 square social; ?18-23 bar party; 23-24 home sleep',{days:'week',k:K(0.5,20,0.4)}),
+A('lockCall','A locksmith on call','locksmith','0-8 home sleep; 8-9 street coffee; 9-13 work work; 13-14 terrace lunch; 14-19 work work; 19-21 home dinner; ?21-24 work work',{k:K(1,40,0.4)}),
+A('lockedOutDay','The day the door shut behind them','lockedOut','0-7 home sleep; 7-8 home breakfast; 8-9 home work; 9-17 office work; 17-18 street errand; 18-19.5 home work; 19.5-23 home dinner; 23-24 home sleep',{k:K(2,30,0.2)}),
+A('moverDay','A mover\'s day','moverPro','0-6 home sleep; 6-7 street coffee; 7-12 work work; 12-12.5 curb lunch; 12.5-18 work work; ?18-19 bar drinks; 19-22 home dinner; 22-24 home sleep',{k:K(0.5,30,0.3)}),
+A('movingDay','Moving day','movingFamily movingDayFriend','0-7 home sleep; 7-8 home coffee; 8-12 street work; 12-13 curb lunch; 13-19 street work; 19-21 terrace dinner; 21-24 home sleep',{k:K(1,30,0.1)}),
+A('signDay','A sign painter\'s slow day','signPainter signTech lampTech','0-7.5 home sleep; 7.5-8.5 terrace coffee; 8.5-12 work work; 12-13 terrace lunch; 13-17 work work; ?17-19 bar drinks; 19-23 home dinner; 23-24 home sleep',{days:'week',k:K(0.8,30,0.3)}),
+// ---- food and drink
+A('baristaOpen','The barista who opens','barista cafeOwner juiceBar','0-5 home sleep; 5-5.5 street commute; 5.5-11 work work; 11-11.5 shopfront smoke; 11.5-14 work work; 14-16 park read; ?16-18 home nap; 18-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.3)}),
+A('baristaClose','The barista who closes','barista bakeryClerk','0-1 home phone; 1-9 home sleep; 9-11 terrace coffee; 11-11.5 street commute; 11.5-18 work work; 18-20 bar drinks; 20-24 home dinner',{k:K(0.8,25,0.3)}),
+A('cafeRegularDay','A café regular','cafeRegular laptopNomad','0-7 home sleep; 7-7.5 street walk; 7.5-10 work coffee; ?10-12 work read; 12-13 terrace lunch; 13-17 office work; 17-18 street walk; 18-23 home dinner; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('bakerNight','A baker\'s upside-down day','baker bagelRoller','0-3 home sleep; 3-3.5 street commute; 3.5-11 work work; 11-11.5 shopfront smoke; 11.5-12 street commute; 12-14 home lunch; 14-20 home sleep; 20-24 home sleep',{k:K(0.5,15,0.2)}),
+A('waiterLunchDinner','A waiter\'s split shift','waiter restaurantHost terraceServer terraceSetup','0-9 home sleep; 9-10 terrace coffee; 10-15 work work; 15-17 park sit; ?15-17 home nap; 17-23.5 work work; 23.5-24 bar drinks',{k:K(0.5,20,0.4)}),
+A('kitchenLate','A kitchen worker\'s late night','chefBreak dishwasher poutineCook pizzaSlicer','0-2 work work; 2-3 street snack; 3-11 home sleep; 11-12 home breakfast; 12-14 town errand; 14-24 work work',{k:K(0.8,25,0.2)}),
+A('ownerLong','A restaurant owner\'s long one','restaurantOwner smokedMeatSlicer','0-1 work work; 1-8 home sleep; 8-9 market market; 9-10 terrace coffee; 10-15 work work; 15-16 home nap; 16-24 work work',{k:K(0.5,20,0.2)}),
+A('terraceDinerDay','A long dinner outside','terraceDiner aperoCrowd','0-7 home sleep; 7-8 home breakfast; 8-17 office work; 17-17.5 street walk; 17.5-20.5 terrace dinner; ?20.5-22 quay stroll; 22-24 home sleep',{k:K(1,30,0.3)}),
+A('bartenderNight','A bartender\'s night','bartender barBack doorman bouncer','0-3.5 work work; 3.5-4.5 street snack; 4.5-12 home sleep; 12-13 home breakfast; 13-15 park run; 15-16 town errand; 16-24 work work',{k:K(0.8,20,0.2)}),
+A('pubRegular','A pub regular','pubCrowd triviaTeam jazzCrowd','0-1 bar drinks; 1-8 home sleep; 8-9 home breakfast; 9-17 office work; 17-18 street commute; 18-19 home dinner; 19-24 work social',{k:K(1,30,0.3)}),
+A('lateEaterNight','A night that ends in poutine','lateEater','0-2 bar party; 2-3 work snack; 3-11 home sleep; 11-12 terrace breakfast; 12-18 town errand; 18-20 home dinner; 20-24 bar party',{days:'weekend',k:K(1,30,0.2)}),
+A('foodTruckDay','A food truck day','g:foodtrucks','0-8 home sleep; 8-10 market market; 10-11 street commute; 11-21 work work; 21-22 street commute; 22-24 home sleep',{k:K(0.5,20,0.2)}),
+A('cartDay','A cart vendor\'s day','g:streetfood g:icecream','0-8 home sleep; 8-9 home breakfast; 9-10 street commute; 10-14 work work; 14-14.5 work lunch; 14.5-21 work work; 21-22 street commute; 22-24 home sleep',{k:K(0.8,30,0.2)}),
+A('lemonadeDay','A lemonade Saturday','lemonadeKid','0-8 home sleep; 8-9 home breakfast; 9-11 park play; 11-16 work work; 16-17 park play; 17-19 home dinner; 19-24 home sleep',{days:'weekend',k:K(1,20,0.3)}),
+A('flowerDay','A flower seller\'s day','g:flowers','0-5 home sleep; 5-7 market market; 7-8 terrace coffee; 8-13 work work; 13-14 work lunch; 14-20 work work; 20-23 home dinner; 23-24 home sleep',{k:K(0.5,20,0.2)}),
+A('stallDay','A stall keeper\'s day','g:souvenirs chocolatier candyFloss','0-7 home sleep; 7-8 metro commute; 8-9 terrace coffee; 9-13 work work; 13-13.5 work lunch; 13.5-22 work work; 22-23 metro commute; 23-24 home sleep',{k:K(0.7,30,0.2)}),
+A('marketFarmerDay','A farmer\'s market day','marketFarmer produceDelivery','0-3.5 home sleep; 3.5-5 street commute; 5-12 work work; 12-12.5 work lunch; 12.5-17 work work; 17-19 street commute; 19-21 home dinner; 21-24 home sleep',{k:K(0.4,20,0.2)}),
+A('mongerDay','A fishmonger\'s day','fishmonger cheesemonger butcher grocer produceStacker','0-5 home sleep; 5-6 street coffee; 6-12 work work; 12-13 terrace lunch; 13-18 work work; 18-21 home dinner; 21-24 home sleep',{k:K(0.4,20,0.2)}),
+A('marketShopperDay','Saturday at the market','marketShopper fleaBrowser groceryShopper','0-8 home sleep; 8-9 terrace coffee; 9-12 market market; 12-13 terrace lunch; ?13-15 park stroll; 15-17 home chores; 17-21 home dinner; ?21-23 bar drinks; 23-24 home sleep',{days:'weekend',k:K(1,30,0.3)}),
+A('fleaDay','A flea market Sunday','fleaSeller recordDigger bookStall potter jewelryMaker leatherWorker woodCarver knitterStall','0-6 home sleep; 6-8 street commute; 8-17 work work; 17-18 terrace drinks; 18-22 home dinner; 22-24 home sleep',{days:'weekend',k:K(0.5,20,0.2)}),
+A('brewerDay','A brewer\'s day','brewer sommelier','0-7 home sleep; 7-8 terrace coffee; 8-12 work work; 12-13 terrace lunch; 13-18 work work; 18-21 bar drinks; 21-24 home sleep',{k:K(0.5,25,0.3)}),
+// ---- performers and artists
+A('buskerCircuit','A busker\'s circuit','g:buskers','0-9 home sleep; 9-10 terrace coffee; 10-12.5 metro gig; 12.5-13 street commute; 13-16 square gig; 16-17 terrace lunch; 17-20 quay gig; 20-21 street commute; ?21-24 square gig',{k:K(1,30,0.3)}),
+A('buskerNight','A night busker','buskerSax buskerTrumpet buskerGuitar','0-1 square gig; 1-10 home sleep; 10-12 home breakfast; 12-15 park read; 15-17 terrace coffee; 17-24 work gig',{k:K(1,30,0.3)}),
+A('showCircuit','A street show\'s day','g:streetshow g:circus','0-9 home sleep; 9-11 park exercise; 11-11.5 street commute; 11.5-14 work gig; 14-15 terrace lunch; 15-19 work gig; 19-20 terrace dinner; ?20-22 work gig; 22-24 home sleep',{k:K(0.8,30,0.3)}),
+A('livingStatueDay','A living statue\'s day','livingStatue mime','0-8 home sleep; 8-10 home chores; 10-11 metro commute; 11-14 work gig; 14-14.5 alley snack; 14.5-19 work gig; 19-20 metro commute; 20-24 home dinner',{k:K(0.5,20,0.2)}),
+A('fireNight','A fire spinner\'s night','fireSpinner breakdancer','0-1 work gig; 1-11 home sleep; 11-13 park exercise; 13-17 park social; 17-19 terrace dinner; 19-24 work gig',{k:K(1,30,0.3)}),
+A('danceEvening','An evening of dancing','salsaPair tangoPair danceClass','0-8 home sleep; 8-17 office work; 17-18 metro commute; 18-19 terrace dinner; 19-23.5 work gig; 23.5-24 street commute',{k:K(0.5,25,0.3)}),
+A('dancersFilm','Friends filming dances','tiktokDancers influencer','0-10 home sleep; 10-12 home phone; 12-13 terrace lunch; 13-18 work work; 18-20 terrace dinner; ?20-23 bar party; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('actorDay','An actor\'s day','actorFlyering streetTheatre','0-9 home sleep; 9-10 terrace coffee; 10-13 work work; 13-14 terrace lunch; 14-17 shopfront work; 17-19 home nap; 19-23 stage gig; 23-24 bar drinks',{k:K(0.8,30,0.3)}),
+A('stagehandDay','A stagehand\'s day','stagehand ticketTaker cinemaUsher','0-1 work work; 1-10 home sleep; 10-12 town errand; 12-14 home lunch; 14-24 work work',{k:K(0.5,25,0.2)}),
+A('painterDay','A painter\'s day outside','g:painters','0-7.5 home sleep; 7.5-8.5 terrace coffee; 8.5-12 work work; 12-13 park lunch; 13-18 work work; 18-19 terrace drinks; 19-23 home dinner; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('muralWeek','Mural week','muralist sprayArtist','0-8.5 home sleep; 8.5-9 terrace coffee; 9-13 work work; 13-14 curb lunch; 14-19 work work; 19-21 terrace dinner; ?21-23 bar drinks; 23-24 home sleep',{k:K(0.8,30,0.3)}),
+A('galleryDay','A gallery day','g:galleries','0-8 home sleep; 8-9 terrace coffee; 9-10 metro commute; 10-18 work work; ?18-21 shopfront social; 21-23 home dinner; 23-24 home sleep',{k:K(0.5,20,0.3)}),
+A('photoWalk','A photographer\'s walk','streetPhotographer muralTourist drone fieldRecorder','0-6 home sleep; 6-9 town work; 9-10 terrace coffee; 10-13 work work; 13-14 terrace lunch; 14-16 home chores; 16-20 town work; 20-23 home dinner; 23-24 home sleep',{k:K(1.5,40,0.3)}),
+// ---- film, media
+A('filmShoot','A day on set','g:film','0-5 home sleep; 5-6 metro commute; 6-12 work work; 12-13 work lunch; 13-19 work work; ?19-21 bar drinks; 21-24 home sleep',{days:'week',k:K(0.5,20,0.2)}),
+A('newsDay','A news crew\'s day','tvReporter cameraOp streetJournalist podcaster','0-6 home sleep; 6-7 terrace coffee; 7-11 work work; 11-12 town commute; 12-13 terrace lunch; 13-18 work work; 18-22 home dinner; 22-24 home sleep',{days:'week',k:K(0.8,30,0.3)}),
+// ---- tourists and the tourist trade
+A('touristDay','A tourist\'s big day','tourist backpacker exchangeStudent','0-8 home sleep; 8-9 terrace breakfast; 9-12 square sightsee; 12-13 terrace lunch; 13-16 quay sightsee; 16-17 church sightsee; 17-18 square show; 18-20 terrace dinner; ?20-23 quay stroll; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('touristCoupleDay','A couple on holiday','touristCouple','0-8.5 home sleep; 8.5-10 terrace breakfast; 10-12 square sightsee; 12-13.5 terrace lunch; 13.5-16 shopfront shop; 16-17.5 quay stroll; 17.5-19 home nap; 19-21.5 terrace dinner; ?21.5-23.5 quay date; 23.5-24 home sleep',{k:K(1,30,0.3)}),
+A('touristFamilyDay','A family on holiday','touristFamily','0-7.5 home sleep; 7.5-9 terrace breakfast; 9-11.5 quay sightsee; 11.5-12.5 park play; 12.5-13.5 terrace lunch; 13.5-16 square sightsee; 16-17 quay snack; 17-18.5 home nap; 18.5-20 terrace dinner; 20-24 home sleep',{k:K(0.8,25,0.3)}),
+A('cruiseDay','A cruise passenger\'s eight hours','cruisePassenger','0-8 port sleep; 8-9 port queue; 9-11 square sightsee; 11-12 church sightsee; 12-13.5 terrace lunch; 13.5-15.5 shopfront shop; 15.5-17 port queue; 17-24 port sleep',{k:K(0.5,20,0.2)}),
+A('schoolTripDay','A school trip','schoolTrip teacher','0-7 home sleep; 7-8.5 school commute; 8.5-10 work sightsee; 10-11 church sightsee; 11-12 park lunch; 12-14 quay sightsee; 14-15.5 school commute; 15.5-24 home sleep',{days:'week',k:K(0.3,15,0.2)}),
+A('guideDay','A tour guide\'s day','g:tours g:museums volunteerGreeter','0-8 home sleep; 8-9 terrace coffee; 9-12 work work; 12-13 terrace lunch; 13-17 work work; 17-18 bar drinks; 18-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.2)}),
+A('ghostGuideNight','A ghost walk night','ghostTourGuide','0-1 bar drinks; 1-10 home sleep; 10-12 home breakfast; 12-15 shopfront read; 15-18 home chores; 18-19 terrace dinner; 19-24 work work',{k:K(0.5,20,0.3)}),
+A('calecheDay','A carriage day','g:caleche','0-7 home sleep; 7-9 street work; 9-10 street commute; 10-13 work work; 13-14 work lunch; 14-21 work work; 21-23 street commute; 23-24 home sleep',{k:K(0.5,20,0.2)}),
+A('hotelDay','A hotel shift','g:hotels','0-6 home sleep; 6-7 metro commute; 7-15 work work; 15-16 metro commute; 16-18 home nap; ?18-20 park walk; 20-23 home dinner; 23-24 home sleep',{k:K(1,20,0.3)}),
+A('hotelNight','A hotel night shift','hotelDoorman valet securityGuard','0-7 work work; 7-8 metro commute; 8-15 home sleep; 15-17 town errand; 17-21 home dinner; 21-22 metro commute; 22-24 work work',{k:K(0.5,20,0.2)}),
+// ---- moving through town
+A('metroAgentShift','A station agent\'s shift','metroAgent stationMaintainer fareInspector','0-5 home sleep; 5-5.5 metro commute; 5.5-13.5 work work; 13.5-14.5 terrace lunch; 14.5-17 home nap; 17-21 home dinner; 21-24 home sleep',{k:K(4,20,0.2)}),
+A('commuter9to5','A commuter\'s weekday','metroCommuter busCommuter officeWorker financeAnalyst bankTeller receptionist','0-6.5 home sleep; 6.5-7.5 home breakfast; 7.5-8.5 metro commute; 8.5-12 office work; 12-13 terrace lunch; 13-17 office work; 17-18 metro commute; ?18-19 shopfront errand; 19-22.5 home dinner; 22.5-24 home sleep',{days:'week',k:K(1,25,0.3)}),
+A('commuterBike','A bike commuter\'s weekday','bikeCommuter winterCyclist','0-6.5 home sleep; 6.5-7.5 home breakfast; 7.5-8.5 bikepath commute; 8.5-12 office work; 12-13 park lunch; 13-17 office work; 17-18 bikepath commute; ?18-19 market market; 19-23 home dinner; 23-24 home sleep',{days:'week',k:K(1,25,0.3)}),
+A('lastTrain','A night out, the last train home','metroLateNight partyGroup clubber','0-1.5 bar party; 1.5-2 metro commute; 2-11 home sleep; 11-12 terrace breakfast; 12-17 town errand; 17-20 home dinner; 20-21 metro commute; 21-24 bar party',{days:'weekend',k:K(1,30,0.2)}),
+A('busDriverShift','A bus driver\'s split','busDriverBreak schoolBusMonitor','0-5 home sleep; 5-10 work work; 10-14 home nap; 14-19 work work; 19-22 home dinner; 22-24 home sleep',{k:K(1,20,0.2)}),
+A('taxiNight','A taxi driver\'s night','taxiDriver rideshareDriver','0-5 work work; 5-6 terrace breakfast; 6-14 home sleep; 14-16 home chores; 16-18 street worship; 18-24 work work',{k:K(2,30,0.3)}),
+A('taxiDay','A taxi driver\'s day','taxiDriver rideshareDriver','0-6 home sleep; 6-12 work work; 12-13 terrace lunch; 13-19 work work; 19-23 home dinner; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('courierRuns','A courier\'s runs','g:delivery','0-8 home sleep; 8-9 home breakfast; 9-11 work work; 11-14 work work; 14-15 curb lunch; 15-17 home nap; 17-23 work work; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('mailRoute','A mail route','mailCarrier parcelCourier','0-6 home sleep; 6-7.5 street commute; 7.5-12 work work; 12-12.5 park lunch; 12.5-16 work work; 16-17 street commute; 17-21 home dinner; 21-24 home sleep',{days:'week',k:K(0.5,20,0.2)}),
+A('truckRun','A delivery truck run','g:trucking','0-4 home sleep; 4-5 street coffee; 5-11 work work; 11-12 terrace lunch; 12-14 work work; 14-18 home nap; 18-21 home dinner; 21-24 home sleep',{days:'week',k:K(0.5,20,0.2)}),
+A('bikeShop','A bike shop day','bikeMechanic bikeRentalClerk bikeShareTech','0-7 home sleep; 7-8 bikepath commute; 8-12 work work; 12-13 park lunch; 13-19 work work; 19-20 bikepath cycle; 20-23 home dinner; 23-24 home sleep',{k:K(0.5,25,0.3)}),
+A('roadieRide','A Saturday road ride','cyclistRoad rollerblader','0-6 home sleep; 6-9 bikepath cycle; 9-10 terrace breakfast; 10-14 home chores; 14-17 park sit; 17-21 home dinner; 21-24 home sleep',{days:'weekend',k:K(1,30,0.3)}),
+// ---- shops and offices
+A('shopDay','A shopkeeper\'s day','g:retail g:fashion g:books g:grocery g:pharmacy g:repair laundromatAttendant postalClerk newsVendor','0-7 home sleep; 7-8 home breakfast; 8-9 street commute; 9-13 work work; 13-13.5 shopfront lunch; 13.5-19 work work; 19-20 street commute; 20-23 home dinner; 23-24 home sleep',{k:K(0.8,25,0.2)}),
+A('depOwl','A dépanneur that never closes','depanneurClerk','0-2 work work; 2-10 home sleep; 10-11 home breakfast; 11-12 market errand; 12-24 work work',{k:K(1,30,0.2)}),
+A('shopperDay','A day of errands','shopper windowShopper groceryShopper parcelPicker','0-8 home sleep; 8-9 home breakfast; 9-10 street walk; 10-12 shopfront shop; 12-13 terrace lunch; 13-15 shopfront shop; ?15-16 park sit; 16-17 market market; 17-21 home dinner; 21-24 home sleep',{k:K(1.5,30,0.4)}),
+A('officeDay','An office day downtown','officeWorker officeSmoker lunchWalker lunchBench executive receptionist','0-6.5 home sleep; 6.5-7.5 home breakfast; 7.5-8.5 metro commute; 8.5-10 office work; 10-10.25 office smoke; 10.25-12 office work; 12-13 park lunch; 13-17.5 office work; ?17.5-19 terrace drinks; 19-20 metro commute; 20-23 home dinner; 23-24 home sleep',{days:'week',k:K(1,20,0.4)}),
+A('execDay','An executive\'s day','executive financeAnalyst lawyer notary insuranceAgent','0-5.5 home sleep; 5.5-6.5 park run; 6.5-7.5 home breakfast; 7.5-12 office work; 12-14 terrace lunch; 14-19 office work; 19-21 terrace dinner; 21-24 home sleep',{days:'week',k:K(0.8,20,0.3)}),
+A('devDay','A developer\'s day','g:tech','0-8.5 home sleep; 8.5-9.5 terrace coffee; 9.5-10 bikepath commute; 10-13 office work; 13-14 terrace lunch; 14-19 office work; ?19-21 bar drinks; 21-22 bikepath commute; 22-24 home phone',{days:'week',k:K(1.5,30,0.3)}),
+A('gameJam','A game studio crunch night','gameDev developer','0-2 office work; 2-3 street snack; 3-11 home sleep; 11-12 terrace coffee; 12-24 office work',{days:'week',k:K(1,30,0.2)}),
+A('remoteDay','A remote worker\'s day','remoteWorker laptopNomad startupFounder','0-8 home sleep; 8-9 home coffee; 9-12 terrace work; 12-13 park walk; 13-16 home work; 16-17 park run; 17-19 terrace work; 19-23 home dinner; 23-24 home sleep',{days:'week',k:K(1.5,40,0.3)}),
+A('courtDay','A court day','g:law g:cityhall','0-6.5 home sleep; 6.5-8 home breakfast; 8-8.5 metro commute; 8.5-12.5 work work; 12.5-13.5 terrace lunch; 13.5-17.5 work work; 17.5-18.5 bar drinks; 18.5-22 home dinner; 22-24 home sleep',{days:'week',k:K(0.6,20,0.3)}),
+A('weddingDay','A city hall wedding','weddingCouple weddingGuest weddingPlanner','0-8 home sleep; 8-10 home chores; 10-11 street commute; 11-12 church work; 12-14 square work; 14-17 terrace dinner; 17-19 quay stroll; 19-24 bar party',{days:'weekend',k:K(1,30,0.2)}),
+A('barberDay','A barber\'s day','g:hair','0-8 home sleep; 8-9 terrace coffee; 9-13 work work; 13-14 terrace lunch; 14-19 work work; 19-21 bar social; 21-24 home sleep',{k:K(0.5,25,0.3)}),
+// ---- care, safety
+A('nurseDay','A nurse\'s day shift','nurse doctor careAide physioWalk','0-5 home sleep; 5-6 metro commute; 6-7 hospital coffee; 7-19 work work; 19-20 metro commute; 20-22 home dinner; 22-24 home sleep',{k:K(0.4,15,0.2)}),
+A('nurseNight','A night nurse','nightNurse officeCleaner nightWatch','0-7 work work; 7-8 metro commute; 8-9 terrace breakfast; 9-16 home sleep; 16-18 park walk; 18-20 home dinner; 20-21 metro commute; 21-24 work work',{k:K(0.5,15,0.2)}),
+A('fireHall','Firefighters on a 24','firefighter paramedic','0-24 work work',{k:K(0,0,0)}),
+A('fireOff','A firefighter\'s days off','firefighter paramedic','0-8 home sleep; 8-10 park run; 10-12 home chores; 12-13 terrace lunch; 13-17 park play; 17-21 home dinner; 21-24 home sleep',{k:K(1,30,0.3)}),
+A('copShift','A beat cop\'s shift','policeOfficer cyclePolice mountedPolice','0-6 home sleep; 6-7 metro commute; 7-11 work work; 11-12 terrace lunch; 12-15 work work; 15-16 metro commute; 16-22 home dinner; 22-24 home sleep',{k:K(4,20,0.2)}),
+A('guardNight','A guard\'s night','securityGuard nightWatch portSecurity mallGuard','0-6 work work; 6-7 street coffee; 7-15 home sleep; 15-18 home chores; 18-19 home dinner; 19-20 street commute; 20-24 work work',{k:K(2,20,0.2)}),
+A('parkingShift','A parking agent\'s shift','parkingAgent towDriver parkingAttendant','0-7 home sleep; 7-8 street coffee; 8-12 work work; 12-13 terrace lunch; 13-18 work work; 18-22 home dinner; 22-24 home sleep',{k:K(1,25,0.2)}),
+A('lifeguardDay','A lifeguard\'s summer day','lifeguard kayakRenter jetboatGuide','0-8 home sleep; 8-9 quay run; 9-10 terrace breakfast; 10-19 work work; 19-21 quay social; 21-24 home sleep',{k:K(0.5,20,0.3)}),
+// ---- school, students, families
+A('teacherDay','A teacher\'s day','teacher professor crossingGuard daycareWorker','0-6 home sleep; 6-7 home breakfast; 7-8 street commute; 8-12 school work; 12-13 school lunch; 13-16 school work; 16-17 street commute; 17-19 home chores; 19-22 home dinner; 22-24 home sleep',{days:'week',k:K(0.5,20,0.2)}),
+A('kidSchool','A kid\'s school day','schoolKids daycareKids','0-7 home sleep; 7-8 home breakfast; 8-8.5 street commute; 8.5-15 school school; 15-15.5 street commute; 15.5-17.5 park play; 17.5-20 home dinner; 20-24 home sleep',{days:'week',k:K(0.3,15,0.3)}),
+A('kidSaturday','A kid\'s Saturday','schoolKids kidsPlaying scooterKid hockeyKids','0-8 home sleep; 8-9 home breakfast; 9-12 park play; 12-13 home lunch; 13-16 park play; 16-17 shopfront snack; 17-20 home dinner; 20-24 home sleep',{days:'weekend',k:K(0.5,20,0.3)}),
+A('studentDay','A university student\'s day','universityStudent exchangeStudent fashionStudent artStudent musicStudent','0-9 home sleep; 9-9.5 metro commute; 9.5-12 school study; 12-13 park lunch; 13-16 school study; 16-18 terrace coffee; 18-20 home dinner; ?20-24 bar party',{days:'week',k:K(1.5,30,0.4)}),
+A('studentExam','A student in exam week','universityStudent studyGroup','0-2 home study; 2-10 home sleep; 10-11 terrace coffee; 11-13 shopfront study; 13-14 park lunch; 14-19 shopfront study; 19-20 street snack; 20-24 home study',{k:K(1,30,0.2)}),
+A('highSchoolDay','A high schooler\'s day','highSchoolers skateboarder arGamers','0-7 home sleep; 7-8 metro commute; 8-15 school school; 15-17 square social; 17-18 park skate; 18-20 home dinner; 20-23 home phone; 23-24 home sleep',{days:'week',k:K(0.5,20,0.3)}),
+A('parentWeekday','A parent\'s weekday','parentStroller dadKid','0-6 home sleep; 6-7.5 home breakfast; 7.5-8.5 street commute; 8.5-10 park play; 10-11 market market; 11-12.5 home lunch; 12.5-14.5 home nap; 14.5-16.5 park play; 16.5-17.5 shopfront errand; 17.5-21 home dinner; 21-24 home sleep',{k:K(1,30,0.3)}),
+A('grandparentDay','A day with the grandkid','grandparentKid storyteller','0-6.5 home sleep; 6.5-8 home breakfast; 8-9 street walk; 9-11.5 park play; 11.5-12.5 terrace lunch; 12.5-14 home nap; 14-16 park play; 16-17 shopfront snack; 17-21 home dinner; 21-24 home sleep',{k:K(0.5,20,0.3)}),
+A('birthdayDay','A birthday in the park','birthdayParty clown facePainter','0-8 home sleep; 8-10 home chores; 10-11 street commute; 11-16 park party; 16-17 street commute; 17-24 home sleep',{days:'weekend',k:K(1,20,0.2)}),
+// ---- older people
+A('retireeMorning','A retiree\'s morning walk','retireeWalker mallWalker','0-5.5 home sleep; 5.5-6.5 home breakfast; 6.5-9 street walk; 9-10 terrace coffee; 10-11.5 market market; 11.5-13 home lunch; 13-14.5 home nap; 14.5-17 park sit; 17-20 home dinner; 20-24 home sleep',{k:K(0.5,20,0.3)}),
+A('chessDay','A chess park regular','chessPlayer pokerTable bocceTeam baseballNostalgic','0-7 home sleep; 7-9 home breakfast; 9-12 park work; 12-13 terrace lunch; 13-18 park work; 18-21 home dinner; 21-24 home sleep',{k:K(0.5,20,0.2)}),
+A('pigeonDay','Feeding the pigeons','pigeonFeeder squirrelFeeder benchPhilosopher catLady','0-6 home sleep; 6-7 home breakfast; 7-10 park work; 10-11 church worship; 11-12 terrace coffee; 12-13 home lunch; 13-15 home nap; 15-18 park work; 18-21 home dinner; 21-24 home sleep',{k:K(0.6,20,0.3)}),
+A('elderStoop','An elder on the stoop','communityElder balconyNeighbour laundromatAttendant','0-6 home sleep; 6-8 home breakfast; 8-12 street sit; 12-13 home lunch; 13-15 home nap; 15-19 street sit; 19-21 home dinner; 21-23 street sit; 23-24 home sleep',{k:K(0.5,20,0.3)}),
+A('lotteryRound','The lottery and the paper','lotteryRegular newsVendor','0-6 home sleep; 6-7 shopfront errand; 7-9 terrace coffee; 9-12 park read; 12-13 home lunch; 13-16 home nap; 16-17 shopfront work; 17-21 home dinner; 21-24 home sleep',{k:K(0.5,20,0.3)}),
+// ---- faith
+A('priestDay','A parish priest\'s day','priest churchVolunteer organistBreak choirSinger','0-6 home sleep; 6-8 church worship; 8-9 terrace breakfast; 9-12 church work; 12-13 home lunch; 13-15 street walk; 15-19 church work; 19-21 home dinner; 21-24 home sleep',{k:K(0.3,15,0.2)}),
+A('sundayMass','A Sunday morning','worshipper candleLighter','0-7 home sleep; 7-8.5 home breakfast; 8.5-9 street commute; 9-11 church worship; 11-12.5 terrace brunch; 12.5-15 park stroll; 15-18 home chores; 18-21 home dinner; 21-24 home sleep',{days:'weekend',k:K(0.5,15,0.3)}),
+A('fridayPrayer','A Friday','mosqueGoer','0-5 home sleep; 5-6 home worship; 6-12 office work; 12-14 street worship; 14-18 office work; 18-22 home dinner; 22-24 home sleep',{days:'week',k:K(0.3,15,0.2)}),
+A('shabbatWalk','A Saturday walk to services','synagogueGoer','0-7.5 home sleep; 7.5-8.5 home breakfast; 8.5-9 street walk; 9-12.5 street worship; 12.5-15 home lunch; 15-18 park stroll; 18-22 home dinner; 22-24 home sleep',{days:'weekend',k:K(0.3,15,0.2)}),
+A('templeDay','A temple volunteer\'s day','templeVolunteer','0-6 home sleep; 6-8 home worship; 8-10 market market; 10-19 work work; 19-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.3)}),
+// ---- port and river
+A('portDay','A port day shift','longshoreman craneOp railWorker shipChandler','0-5 home sleep; 5-6 street commute; 6-12 port work; 12-13 port lunch; 13-18 port work; 18-19 bar drinks; 19-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.2)}),
+A('portNight','A port night shift','longshoreman craneOp railWorker','0-2 port work; 2-3 port snack; 3-11 home sleep; 11-13 home breakfast; 13-16 park sit; 16-18 home dinner; 18-24 port work',{k:K(0.5,20,0.2)}),
+A('sailorLeave','A sailor\'s shore leave','sailor','0-8 port sleep; 8-9 port queue; 9-11 street errand; 11-12 metro commute; 12-14 terrace lunch; 14-17 square sightsee; 17-19 shopfront shop; 19-22 bar drinks; 22-24 port sleep',{k:K(1,30,0.3)}),
+A('cruiseTerminal','A cruise terminal day','cruiseGreeter busTourGreeter','0-5 home sleep; 5-6 metro commute; 6-12 port work; 12-13 port lunch; 13-17 port work; 17-18 metro commute; 18-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.2)}),
+A('boatDay','A boat crew\'s day','boatCaptain deckhand marinaAttendant','0-7 home sleep; 7-8 quay coffee; 8-13 river work; 13-14 quay lunch; 14-22 river work; 22-24 home sleep',{k:K(0.5,20,0.2)}),
+A('anglerDay','An angler\'s dawn','angler','0-4 home sleep; 4-5 street commute; 5-11 river work; 11-12 terrace breakfast; 12-15 home nap; 15-18 river work; 18-21 home dinner; 21-24 home sleep',{k:K(0.5,30,0.4)}),
+A('surfDay','A river surf day','surferRiver yachtOwner','0-7 home sleep; 7-8 terrace coffee; 8-12 river work; 12-13 quay lunch; 13-17 river work; 17-20 terrace drinks; 20-24 home sleep',{days:'weekend',k:K(1,30,0.3)}),
+// ---- parks and animals
+A('gardenerDay','A park gardener\'s day','g:parks','0-5 home sleep; 5-6 street commute; 6-11 work work; 11-12 park lunch; 12-15 work work; 15-16 street commute; 16-21 home dinner; 21-24 home sleep',{days:'week',k:K(0.4,20,0.2)}),
+A('rinkNight','Flooding the rink','rinkFlooder','0-5 work work; 5-6 terrace breakfast; 6-14 home sleep; 14-18 home chores; 18-20 home dinner; 20-24 work work',{k:K(0.5,20,0.2)}),
+A('communityGarden','A community gardener','communityGardener urbanBeekeeper treeCensus','0-6 home sleep; 6-7 home breakfast; 7-10 park work; 10-11 terrace coffee; 11-13 market market; 13-17 home chores; 17-20 park work; 20-23 home dinner; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('dogWalkerDay','A dog walker\'s day','dogWalkerPro dogGroomer vetTech petShopClerk','0-6.5 home sleep; 6.5-7 home coffee; 7-10 work dogwalk; 10-11 park sit; 11-14 work dogwalk; 14-15 terrace lunch; 15-18 work dogwalk; 18-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.2)}),
+A('dogOwnerDay','A dog owner\'s day','dogOwner dogParkRegular','0-6 home sleep; 6-7 park dogwalk; 7-8 home breakfast; 8-17 office work; 17-18 park dogwalk; 18-21 home dinner; 21-22 street dogwalk; 22-24 home sleep',{k:K(1,20,0.2)}),
+A('birderDawn','A birder\'s dawn','birdwatcher urbanEcologist stargazer','0-4.5 home sleep; 4.5-5 street commute; 5-10 park work; 10-11 terrace breakfast; 11-15 home chores; 15-18 quay work; 18-21 home dinner; 21-24 home sleep',{k:K(0.5,20,0.3)}),
+A('astroNight','A clear night','stargazer','0-3 quay work; 3-12 home sleep; 12-13 home breakfast; 13-17 shopfront read; 17-20 home dinner; 20-24 quay work',{k:K(1,30,0.3)}),
+// ---- sport and play
+A('runnerDay','A runner\'s day','jogger runningClub','0-5.5 home sleep; 5.5-7 quay run; 7-8 home breakfast; 8-17 office work; 17-18 metro commute; ?18-19.5 park run; 19.5-22 home dinner; 22-24 home sleep',{k:K(1,20,0.3)}),
+A('trainerDay','A personal trainer\'s day','personalTrainer bootcampCoach yogaTeacher calisthenics','0-5 home sleep; 5-10 park work; 10-11 terrace breakfast; 11-15 home nap; 15-16 town errand; 16-20 park work; 20-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.3)}),
+A('pickupGame','After-work pickup game','soccerPickup basketballPickup frisbee volleyball pingPong tennisPair','0-7 home sleep; 7-8 home breakfast; 8-16.5 office work; 16.5-17 metro commute; 17-20.5 park exercise; 20.5-22 terrace drinks; 22-24 home sleep',{k:K(1,20,0.3)}),
+A('rinkDay','A day at the rink','iceSkater hockeyKids','0-8 home sleep; 8-10 home breakfast; 10-12 park exercise; 12-13 terrace lunch; 13-17 park exercise; 17-21 home dinner; 21-24 home sleep',{days:'weekend',k:K(1,30,0.3)}),
+A('snowDay','A snow day','sledFamily snowmanBuilders skier snowshoer','0-8 home sleep; 8-9 home breakfast; 9-12 park play; 12-13 home lunch; 13-16 park play; 16-17 terrace snack; 17-21 home dinner; 21-24 home sleep',{k:K(1,30,0.2)}),
+A('skateDay','A skater\'s day','skateboarder eScooterRider','0-10 home sleep; 10-11 terrace breakfast; 11-15 square skate; 15-16 shopfront snack; 16-20 quay skate; 20-22 square social; 22-24 home sleep',{k:K(1.5,30,0.3)}),
+A('scooterKidDay','A scooter afternoon','scooterKid','0-7.5 home sleep; 7.5-8.5 home breakfast; 8.5-15 school school; 15-17 park play; 17-19 street play; 19-24 home sleep',{days:'week',k:K(0.5,20,0.3)}),
+A('fansGameNight','Game night','hockeyFan soccerFan','0-1 bar party; 1-8 home sleep; 8-17 office work; 17-18 metro commute; 18-19 terrace dinner; 19-23 bar show; 23-24 street commute',{k:K(0.5,20,0.2)}),
+// ---- night and festival
+A('clubNight','A club night','clubber djPromoter bachelorette','0-3 bar party; 3-4 street snack; 4-13 home sleep; 13-14 terrace brunch; 14-18 shopfront shop; 18-20 home chores; 20-22 terrace dinner; 22-24 bar party',{days:'weekend',k:K(1,30,0.2)}),
+A('afterhoursDawn','The afterhours crowd','afterhours','0-3 bar party; 3-7 street party; 7-8 terrace breakfast; 8-16 home sleep; 16-20 home chores; 20-24 home phone',{days:'weekend',k:K(0.5,20,0.2)}),
+A('festivalDay','A festival day','festivalGoer comedyFan fireworksWatcher nightFestGoer','0-10 home sleep; 10-12 home breakfast; 12-14 terrace lunch; 14-19 stage show; 19-20 work snack; 20-23 stage show; 23-24 metro commute',{k:K(1,30,0.2)}),
+A('festivalCrew','A festival crew shift','festivalVolunteer festivalSecurity stageTech roadie','0-1 stage work; 1-9 home sleep; 9-10 metro commute; 10-14 stage work; 14-15 stage lunch; 15-24 stage work',{k:K(0.5,20,0.2)}),
+A('bandNight','A band\'s gig night','bandMember orchestraMusician streetDJ','0-2 bar gig; 2-11 home sleep; 11-12 terrace breakfast; 12-16 home work; 16-18 alley work; 18-19 terrace dinner; 19-24 bar gig',{k:K(1,30,0.3)}),
+A('winterMarketDay','A winter market stall','hotChocolateVendor christmasMarket iceSculptor','0-8 home sleep; 8-10 home chores; 10-11 metro commute; 11-21 work work; 21-22 metro commute; 22-24 home sleep',{k:K(0.5,20,0.2)}),
+// ---- outreach and the street's talkers
+A('outreachDay','An outreach worker\'s day','streetOutreach foodBankVolunteer bloodDriveVolunteer','0-7 home sleep; 7-8 terrace coffee; 8-12 work work; 12-13 park lunch; 13-18 work work; 18-20 street walk; 20-23 home dinner; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('canvassDay','A canvasser\'s day','canvasser petitioner electionCanvasser surveyTaker','0-8 home sleep; 8-9 terrace coffee; 9-12 work work; 12-13 park lunch; 13-18 work work; 18-19 bar drinks; 19-23 home dinner; 23-24 home sleep',{days:'week',k:K(0.8,30,0.3)}),
+A('demoDay','A small march','demonstrator','0-8 home sleep; 8-10 home chores; 10-11 metro commute; 11-12 terrace coffee; 12-17 square work; 17-19 terrace drinks; 19-23 home dinner; 23-24 home sleep',{k:K(0.5,20,0.2)}),
+A('flyerMorning','A flyer hander\'s morning','flyerHander freePaperHander posterHanger','0-5 home sleep; 5-6 metro commute; 6-10 work work; 10-11 terrace breakfast; 11-15 school study; 15-16 metro commute; 16-19 work work; 19-23 home dinner; 23-24 home sleep',{days:'week',k:K(0.5,20,0.3)}),
+A('adsDay','A promo team\'s day','sandwichBoard signSpinner sampleCrew salesPromoter','0-8 home sleep; 8-10 home breakfast; 10-11 metro commute; 11-14 work work; 14-15 curb lunch; 15-19 work work; 19-23 bar social; 23-24 home sleep',{k:K(0.8,25,0.3)}),
+A('mayorDay','A borough mayor\'s Saturday','boroughMayor councillorAide','0-6 home sleep; 6-7 home breakfast; 7-9 office work; 9-12 market work; 12-13 terrace lunch; 13-16 park work; 16-19 office work; 19-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.3)}),
+// ---- housing
+A('superDay','A building super\'s day','buildingSuper','0-6 home sleep; 6-7 home coffee; 7-12 work work; 12-13 home lunch; 13-18 work work; 18-21 home dinner; ?21-22 street sit; 22-24 home sleep',{k:K(0.5,25,0.3)}),
+A('realtorDay','A realtor\'s day of visits','realtor apartmentHunter','0-7 home sleep; 7-8 terrace coffee; 8-10 office work; 10-12 street work; 12-13 terrace lunch; 13-18 street work; 18-20 office work; 20-23 home dinner; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('stoopSummer','A summer evening on the stoop','stoopSitters balconyNeighbour','0-8 home sleep; 8-9 home breakfast; 9-17 office work; 17-18 metro commute; 18-23 street social; 23-24 home sleep',{k:K(1,30,0.3)}),
+// ---- assorted jobs
+A('museumDay','A museum day','museumGuard museumGuide scienceAnimator librarian libraryReader','0-7 home sleep; 7-8 metro commute; 8-9 terrace coffee; 9-12 work work; 12-13 park lunch; 13-17.5 work work; 17.5-18.5 metro commute; 18.5-22 home dinner; 22-24 home sleep',{k:K(0.5,20,0.2)}),
+A('digDay','An archaeology dig','archaeologist surveyor buildingInspector healthInspector airQualityTech','0-6 home sleep; 6-7 street coffee; 7-12 work work; 12-13 terrace lunch; 13-16 work work; 16-17 office work; 17-21 home dinner; 21-24 home sleep',{days:'week',k:K(0.5,20,0.3)}),
+A('garageDay','A garage day','mechanic carWasher drivingInstructor carShareUser','0-7 home sleep; 7-8 street coffee; 8-12 work work; 12-13 shopfront lunch; 13-18 work work; 18-22 home dinner; 22-24 home sleep',{k:K(0.5,25,0.3)}),
+A('cleanerDawn','A window washer\'s dawn','windowWasher ropeAccessCleaner elevatorTech','0-5 home sleep; 5-6 street commute; 6-12 work work; 12-13 terrace lunch; 13-14 work work; 14-17 home nap; 17-21 home dinner; 21-24 home sleep',{k:K(0.5,20,0.3)}),
+A('tattooNight','A tattoo shop night','tattooArtist tarotReader palmReader','0-1 work work; 1-10 home sleep; 10-12 terrace breakfast; 12-14 park sit; 14-24 work work',{k:K(1,30,0.3)}),
+A('laundryEvening','Laundry night','laundryWaiter','0-8 home sleep; 8-17 office work; 17-18 metro commute; 18-20 work work; 20-21 street snack; 21-22 work work; 22-24 home sleep',{k:K(1,30,0.2)}),
+A('cinemaNight','Out to the movies','moviegoer','0-8 home sleep; 8-17 office work; 17-18 metro commute; 18-19 terrace dinner; 19-22 shopfront show; 22-23 work social; 23-24 home sleep',{k:K(1,30,0.2)}),
+A('photoShoot','A fashion shoot','model stylist weddingPhotographer promPhotos quinceanera','0-6 home sleep; 6-7 metro commute; 7-12 work work; 12-13 terrace lunch; 13-19 work work; 19-21 terrace dinner; 21-24 home sleep',{k:K(1,30,0.2)}),
+A('vernissage','Vernissage night','vernissageCrowd artCollector','0-8 home sleep; 8-17 office work; 17-18 street commute; 18-21 shopfront social; 21-23 terrace dinner; 23-24 home sleep',{days:'week',k:K(0.5,20,0.2)}),
+A('geocacheDay','A treasure hunt Sunday','geocacher arGamers','0-9 home sleep; 9-10 home breakfast; 10-13 park play; 13-14 terrace lunch; 14-18 town play; 18-21 home dinner; 21-24 home sleep',{days:'weekend',k:K(1,30,0.3)}),
+// ---- people with no street job (role null): the rest of the street
+A('restDay','A day off at home','off','0-8.5 home sleep; 8.5-10 home breakfast; ?10-12 market market; 12-13 terrace lunch; ?13-16 park sit; 16-18 home chores; 18-21 home dinner; ?21-23 bar drinks; 23-24 home sleep',{k:K(1.5,40,0.4)}),
+A('offOfficeWeek','A neighbour who works in an office','off','0-6.5 home sleep; 6.5-7.5 home breakfast; 7.5-8.5 metro commute; 8.5-17 office work; 17-18 metro commute; ?18-19 shopfront errand; 19-23 home dinner; 23-24 home sleep',{days:'week',k:K(1,30,0.3)}),
+A('offShiftWorker','A neighbour on evening shifts','off','0-1 metro commute; 1-9 home sleep; 9-10 home breakfast; 10-12 park walk; 12-14 home chores; 14-15 metro commute; 15-24 office work',{days:'week',k:K(1,30,0.2)}),
+A('offNightOwl','A night owl','off','0-3 bar drinks; 3-12 home sleep; 12-13 terrace breakfast; 13-17 home work; 17-19 street walk; 19-21 terrace dinner; 21-24 town stroll',{k:K(1.5,40,0.3)}),
+A('offEarlyBird','An early bird','off','0-5 home sleep; 5-6 quay run; 6-7 terrace coffee; 7-15 office work; 15-17 park read; 17-20 home dinner; 20-24 home sleep',{k:K(1,30,0.3)}),
+A('offBrunch','Sunday brunch','off','0-9.5 home sleep; 9.5-10 street walk; 10-12.5 terrace brunch; 12.5-15 park stroll; 15-17 shopfront shop; 17-20 home dinner; 20-24 home sleep',{days:'weekend',k:K(1,30,0.3)}),
+A('offDate','A first date','off','0-9 home sleep; 9-17 office work; 17-18 home chores; 18-19 metro commute; 19-21.5 terrace date; 21.5-23 quay date; 23-24 metro commute',{k:K(1,30,0.2)}),
+A('offOldCouple','An old couple\'s day','off','0-6 home sleep; 6-8 home breakfast; 8-10 street walk; 10-11 terrace coffee; 11-12 market market; 12-14 home lunch; 14-16 park sit; 16-17 church worship; 17-20 home dinner; 20-24 home sleep',{k:K(0.5,20,0.3)}),
+A('offNewParent','A new parent on leave','off','0-5 home nap; 5-6 home breakfast; 6-8 street walk; 8-10 home nap; 10-12 park stroll; 12-13 terrace coffee; 13-16 home nap; 16-18 park stroll; 18-21 home dinner; 21-24 home nap',{k:K(1,30,0.3)}),
+A('offGymRat','A gym regular','off','0-6 home sleep; 6-7.5 park exercise; 7.5-8.5 home breakfast; 8.5-17 office work; 17-19 park exercise; 19-22 home dinner; 22-24 home sleep',{k:K(1,30,0.3)}),
+A('offArtist','An artist who works from home','off','0-10 home sleep; 10-11 terrace coffee; 11-15 home work; 15-17 town stroll; 17-18 shopfront shop; 18-23 home work; 23-24 bar drinks',{k:K(1.5,40,0.3)}),
+A('offErrands','The errand runner','off','0-8 home sleep; 8-9 street walk; 9-10 shopfront errand; 10-11 shopfront errand; 11-12 market market; 12-13 home lunch; 13-14 shopfront errand; 14-15 street walk; 15-20 home chores; 20-24 home sleep',{k:K(1,30,0.4)}),
+A('offWanderer','A long city walker','off','0-8 home sleep; 8-9 terrace coffee; 9-13 town stroll; 13-14 terrace lunch; 14-18 town stroll; 18-21 home dinner; 21-24 home sleep',{k:K(1.5,40,0.3)}),
+A('offLonely','Someone who talks to every dog','off','0-7 home sleep; 7-9 park sit; 9-11 street walk; 11-12 terrace coffee; 12-13 home lunch; 13-17 park sit; 17-19 street walk; 19-22 home dinner; 22-24 home sleep',{k:K(1,30,0.3)}),
+A('offGrocery','A big grocery day','off','0-8 home sleep; 8-9 home breakfast; 9-10 street walk; 10-12 market market; 12-13 home lunch; 13-14 shopfront shop; 14-20 home chores; 20-24 home sleep',{days:'weekend',k:K(1,30,0.3)}),
+A('offSickDay','A sick day with soup','off','0-10 home sleep; 10-11 shopfront errand; 11-16 home nap; 16-17 street walk; 17-24 home sleep',{days:'week',k:K(1,30,0.2)}),
+A('offTeenWeekend','A teenager\'s weekend','off','0-11 home sleep; 11-12 home breakfast; 12-15 square social; 15-17 shopfront shop; 17-19 park social; 19-21 home dinner; 21-24 home phone',{days:'weekend',k:K(1,30,0.3)}),
+A('offCyclist','A weekend cyclist','off','0-7 home sleep; 7-11 bikepath cycle; 11-12 terrace brunch; 12-16 home chores; 16-19 park sit; 19-22 home dinner; 22-24 home sleep',{days:'weekend',k:K(1,30,0.3)}),
+A('offPicnic','A picnic Sunday','off','0-9 home sleep; 9-11 market market; 11-12 street walk; 12-16 park social; 16-18 quay stroll; 18-21 home dinner; 21-24 home sleep',{days:'weekend',k:K(1,30,0.3)}),
+A('offChurchMarket','Mass and the market','off','0-7 home sleep; 7-8 home breakfast; 8-10 church worship; 10-12 market market; 12-14 home lunch; 14-18 home nap; 18-21 home dinner; 21-24 home sleep',{days:'weekend',k:K(0.5,20,0.3)}),
+A('offInsomniac','An insomniac\'s walk','off','0-2 street walk; 2-3 shopfront snack; 3-10 home sleep; 10-18 office work; 18-22 home dinner; 22-24 home phone',{k:K(1,30,0.3)}),
+A('offVisitor','Someone visiting family','off','0-8 home sleep; 8-10 home breakfast; 10-12 town stroll; 12-14 terrace lunch; 14-17 square sightsee; 17-21 home dinner; 21-23 street social; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('offWinterHermit','A winter hermit','off','0-9 home sleep; 9-10 home breakfast; 10-11 shopfront errand; 11-17 home chores; 17-18 street walk; 18-24 home dinner',{k:K(1,30,0.3)}),
+A('offSummerLife','A summer evening out','off','0-8 home sleep; 8-17 office work; 17-18 street commute; 18-20 terrace drinks; 20-22 quay stroll; 22-23 square show; 23-24 home sleep',{k:K(1,30,0.3)}),
+A('offReader','A reader on every bench','off','0-8 home sleep; 8-9 terrace coffee; 9-12 park read; 12-13 terrace lunch; 13-16 park read; 16-17 shopfront shop; 17-21 home dinner; 21-24 home sleep',{k:K(1,30,0.3)}),
+A('offRetiredWorker','A retired tradesman','off','0-5 home sleep; 5-7 home breakfast; 7-9 street walk; 9-11 construction sit; 11-12 terrace coffee; 12-14 home lunch; 14-17 park sit; 17-20 home dinner; 20-24 home sleep',{k:K(0.5,20,0.3)}),
+A('offPhoneFriend','Always on the phone','off','0-8 home sleep; 8-9 home phone; 9-17 office work; 17-19 street phone; 19-21 home dinner; 21-24 home phone',{k:K(1,30,0.3)}),
+A('offDogSitter','Looking after a friend\'s dog','off','0-7 home sleep; 7-8 park dogwalk; 8-12 home work; 12-13 park dogwalk; 13-17 home work; 17-19 park dogwalk; 19-22 home dinner; 22-23 street dogwalk; 23-24 home sleep',{k:K(1,30,0.2)}),
+A('offMovingIn','Just moved to the street','off','0-8 home sleep; 8-12 home chores; 12-13 terrace lunch; 13-15 street walk; 15-17 shopfront shop; 17-21 home chores; 21-24 home sleep',{k:K(1,30,0.3)}),
+A('offRainyDay','A rainy day','off','0-9 home sleep; 9-10 terrace coffee; 10-13 home read; 13-14 shopfront lunch; 14-18 home nap; 18-21 home dinner; 21-24 home sleep',{k:K(1,30,0.3)}),
+A('offSnowDay','A snow day off','off','0-9 home sleep; 9-10 home breakfast; 10-12 street work; 12-13 home lunch; 13-15 park walk; 15-16 terrace coffee; 16-21 home dinner; 21-24 home sleep',{k:K(1,30,0.3)}),
+A('offMarathon','A marathon Sunday','off','0-5 home sleep; 5-6 home breakfast; 6-7 metro commute; 7-12 street run; 12-14 terrace lunch; 14-20 home nap; 20-24 home sleep',{days:'weekend',k:K(0.5,20,0.2)}),
+A('offCouchSurfer','A guest on a couch','off','0-10 home sleep; 10-11 terrace coffee; 11-14 town stroll; 14-15 shopfront snack; 15-19 square sightsee; 19-22 bar drinks; 22-24 bar party',{k:K(1,30,0.3)})
+];
+
+// ---------------------------------------------------------------- quirks: the small thing that makes one person themselves
+/* slot: hand (carries something) dog (has an animal) walk (how they move) voice (how they talk) look (what they wear or are) habit (what they do)
+   clip: played now and then in place of a role's own clip (an existing chars2d.js clip, or a NEW_CLIPS name from jobs.js); prop: carried;
+   look: a tag for the figure generator; w: weight (1 common, 0.2 rare); line: key into LINES.any.quirk; not: roles or archetypes it never goes with */
+const Q=(id,name,slot,o={})=>({id,name,slot,clip:o.clip||null,prop:o.prop||null,look:o.look||null,w:o.w??1,season:o.season||'all',age:o.age||'any',not:o.not?o.not.split(' '):[],line:id});
+export const QUIRKS=[
+// ---- something in hand
+Q('flowers','carries flowers','hand',{prop:'flowers',clip:'vendor'}),Q('baguette','a baguette under one arm','hand',{prop:'bread'}),Q('coffeeAlways','never without a coffee','hand',{prop:'cup',clip:'sip',w:2}),
+Q('umbrellaSunny','carries an umbrella in the sun','hand',{prop:'umb',clip:'idleUmb',w:0.5}),Q('bookWalker','reads while walking','hand',{prop:'book',clip:'book'}),Q('mapLost','holds a paper map','hand',{prop:'map',clip:'mapH',not:'g:tourism'}),
+Q('plantCarrier','carries a potted plant','hand',{prop:'plant',w:0.5}),Q('bagels','a bag of bagels','hand',{prop:'bag'}),Q('iceCreamCone','eating an ice cream','hand',{prop:'cone',clip:'eat',season:'summer'}),
+Q('balloonHolder','holds a single balloon','hand',{prop:'balloon',w:0.3}),Q('lampCarrier','carrying a floor lamp home','hand',{prop:'lamp',w:0.3}),Q('pizzaBox','a pizza box, still warm','hand',{prop:'box'}),
+Q('laundryBag','a laundry bag over the shoulder','hand',{prop:'bag'}),Q('skateCarry','carries a skateboard','hand',{prop:'board'}),Q('yogaMat','a yoga mat on the back','hand',{prop:'mat'}),
+Q('guitarCase','a guitar case on the back','hand',{prop:'case'}),Q('groceries','two full grocery bags','hand',{prop:'bag',clip:'walkBag',w:1.5}),Q('newspaper','a folded newspaper','hand',{prop:'paper',age:'old'}),
+Q('thermos','a thermos of tea','hand',{prop:'cup',season:'winter'}),Q('knittingBag','knitting in a bag','hand',{prop:'knit',age:'old'}),Q('cakeBox','a cake box held level','hand',{prop:'box',w:0.6}),
+Q('fishingRod','a fishing rod over the shoulder','hand',{prop:'rod',w:0.4}),Q('tennisRacket','a tennis racket','hand',{prop:'racket',season:'summer'}),Q('kiteCarrier','carries a kite','hand',{prop:'kite',season:'summer',w:0.3}),
+Q('mirrorCarrier','carrying a big mirror','hand',{prop:'mirror',w:0.2}),Q('chairCarrier','carrying a chair found on the curb','hand',{prop:'chair',w:0.4}),Q('vinylBag','a bag of records','hand',{prop:'record'}),
+Q('wineBottle','a bottle of wine in paper','hand',{prop:'bottle'}),Q('flowersWrapped','wrapped tulips for someone','hand',{prop:'flowers',w:0.6}),Q('baguettes','three baguettes, one bitten','hand',{prop:'bread',w:0.4}),
+Q('rollingSuitcase','drags a rolling suitcase','hand',{prop:'suitcase',clip:'walkBag'}),Q('cameraFilm','an old film camera','hand',{prop:'cam',clip:'photo'}),Q('sketchbookAlways','a sketchbook in hand','hand',{prop:'pad',clip:'sketch'}),
+Q('juiceBox','a juice box','hand',{prop:'cup',age:'kid'}),Q('toyCar','a toy car','hand',{age:'kid',prop:'box'}),Q('stuffedBear','a stuffed bear by one leg','hand',{age:'kid'}),
+Q('bubbleTea','a bubble tea','hand',{prop:'cup',age:'young'}),Q('smoothie','a green smoothie','hand',{prop:'cup'}),Q('bagOfApples','a bag of apples from the market','hand',{prop:'bag',season:'summer'}),
+Q('shovelHome','a snow shovel on the shoulder','hand',{prop:'shovel',season:'winter'}),Q('skatesNeck','skates over the shoulder','hand',{prop:'skates',season:'winter'}),Q('sledTow','towing an empty sled','hand',{prop:'sled',season:'winter',w:0.5}),
+// ---- an animal
+Q('dogWalks','walks a dog','dog',{clip:'walkLeash',prop:'leash',w:3}),Q('dogTwo','walks two dogs','dog',{clip:'pullDog',prop:'leash'}),Q('dogTiny','a tiny dog in a bag','dog',{prop:'bag',w:0.5}),
+Q('dogOld','an old slow dog','dog',{clip:'walkLeash',prop:'leash'}),Q('dogPuppy','a puppy that pulls','dog',{clip:'pullDog',prop:'leash'}),Q('dogBig','a huge gentle dog','dog',{clip:'pullDog',prop:'leash'}),
+Q('catHarness','walks a cat on a harness','dog',{clip:'walkLeash',prop:'leash',w:0.3}),Q('parrotShoulder','a parrot on the shoulder','dog',{w:0.1}),Q('dogStroller','pushes a dog in a stroller','dog',{prop:'stroller',w:0.2}),
+Q('dogSweater','a dog in a knitted sweater','dog',{clip:'walkLeash',season:'winter'}),Q('dogBoots','a dog in little boots','dog',{clip:'walkLeash',season:'winter'}),Q('dogBorrowed','walking a neighbour\'s dog','dog',{clip:'walkLeash',prop:'leash'}),
+Q('rabbitCarrier','a rabbit in a carrier','dog',{prop:'box',w:0.15}),Q('fishBag','a goldfish in a bag','dog',{prop:'bag',w:0.15,age:'kid'}),Q('dogsFive','five dogs, one person','dog',{clip:'pullDog',w:0.2}),
+// ---- how they move
+Q('limp','limps slightly','walk',{w:0.7}),Q('fastWalker','walks very fast','walk',{w:1.5}),Q('slowWalker','walks very slowly','walk',{w:1}),Q('cane','walks with a cane','walk',{prop:'cane',age:'old'}),
+Q('skipper','skips when happy','walk',{age:'kid'}),Q('backwards','walks backwards to talk to friends','walk',{w:0.3,age:'young'}),Q('zigzag','zigzags around cracks','walk',{w:0.3}),
+Q('stopStart','stops every few steps','walk',{w:0.6}),Q('marches','marches like it\'s a parade','walk',{w:0.3}),Q('shuffles','shuffles in slippers','walk',{w:0.3}),
+Q('tiptoes','tiptoes through puddles','walk',{season:'all',w:0.4}),Q('crutches','on crutches','walk',{w:0.3}),Q('wheelchair','uses a wheelchair','walk',{w:0.5}),
+Q('walker','uses a walker','walk',{age:'old',w:0.5}),Q('rollerShoes','shoes with wheels','walk',{age:'kid',w:0.3}),Q('dancerWalk','walks like a dancer','walk',{w:0.4}),
+Q('powerWalk','power walks with elbows','walk',{clip:'powerWalk',w:0.5}),Q('stroll','strolls with hands behind the back','walk',{age:'old'}),Q('lostLooking','keeps looking up at signs','walk',{clip:'look'}),
+// ---- how they talk
+Q('hums','hums all the time','voice',{clip:'hum',w:1.5}),Q('whistles','whistles','voice',{w:1.2}),Q('phoneAlways','always on the phone','voice',{clip:'walkCall',prop:'phone',w:2}),
+Q('talksToSelf','talks to themselves','voice',{w:0.6}),Q('singsOpera','sings a little opera','voice',{w:0.2}),Q('laughsLoud','a big laugh','voice'),Q('whispers','speaks very softly','voice',{w:0.6}),
+Q('franglais','switches languages mid-sentence','voice',{w:1.5}),Q('frenchOnly','speaks French only','voice',{w:1.5}),Q('englishOnly','apologizes for no French','voice'),Q('punny','makes puns','voice',{w:0.7}),
+Q('complainer','complains about everything, cheerfully','voice'),Q('optimist','sees the bright side of slush','voice'),Q('poet','talks in little rhymes','voice',{w:0.3}),Q('questioner','answers with a question','voice',{w:0.5}),
+Q('storyteller','tells long stories','voice',{age:'old'}),Q('weatherMan','always says the forecast','voice'),Q('oldSlang','uses old slang','voice',{age:'old'}),Q('gamerTalk','talks like a video game','voice',{age:'young',w:0.5}),
+Q('salesTalk','talks like a sales pitch','voice',{w:0.4}),Q('teacherVoice','explains everything','voice',{w:0.6}),Q('shy','shy, looks away','voice'),Q('flirty','flirts with dogs','voice',{w:0.5}),
+Q('sighs','sighs a lot','voice',{w:0.6}),Q('swearsSoft','swears softly in church words','voice',{w:0.7}),Q('countsThings','counts things out loud','voice',{w:0.3}),Q('knowsHistory','knows the history of every building','voice',{w:0.5}),
+Q('quotesGrandma','quotes their grandmother','voice'),Q('accentStrong','a strong accent from far away','voice'),Q('hockeyTalk','turns everything into hockey','voice',{w:0.6}),Q('foodie','talks about food','voice'),
+Q('astrology','asks your sign','voice',{w:0.4}),Q('conspiracy','has a theory about pigeons','voice',{w:0.3}),Q('dadJokes','tells dad jokes','voice'),Q('compliments','compliments strangers','voice'),
+// ---- how they look
+Q('veryTall','very tall','look',{look:'tall',w:0.6}),Q('veryShort','very short','look',{look:'short',w:0.6}),Q('redScarf','a red scarf','look',{look:'scarf-red'}),Q('bigHeadphones','big headphones','look',{look:'headphones',w:1.5}),
+Q('sunglassesNight','sunglasses at night','look',{look:'shades',w:0.5}),Q('hatCollector','a different hat every day','look',{look:'hat'}),Q('tuqueSummer','a tuque in summer','look',{look:'tuque',season:'summer',w:0.5}),
+Q('shortsWinter','shorts in winter','look',{look:'shorts',season:'winter',w:0.4}),Q('allBlack','dressed all in black','look',{look:'black'}),Q('allBeige','dressed all in beige','look',{look:'beige'}),
+Q('bowTie','a bow tie','look',{look:'bowtie',w:0.4}),Q('pinkHair','pink hair','look',{look:'dye-pink',w:0.6}),Q('greenHair','green hair','look',{look:'dye-green',w:0.4}),Q('bigBeard','a big beard','look',{look:'beard'}),
+Q('braces','braces on the teeth','look',{age:'young',w:0.5}),Q('glassesThick','thick glasses','look',{look:'glasses'}),Q('monocle','a monocle','look',{look:'glasses',w:0.05}),Q('tattoos','tattoos up both arms','look',{look:'tattoo'}),
+Q('freckles','lots of freckles','look',{look:'freckles'}),Q('uniformOff','still in a work uniform off duty','look',{w:0.6}),Q('pajamas','pyjama pants outside','look',{w:0.3}),Q('furHat','a big fur hat','look',{look:'fur',season:'winter'}),
+Q('rainPoncho','a clear rain poncho','look',{look:'poncho'}),Q('capeCostume','a cape, no explanation','look',{w:0.05}),Q('mittensString','mittens on a string','look',{age:'kid',season:'winter'}),Q('fannyPack','a fanny pack','look',{look:'beltbag'}),
+Q('pearls','pearls','look',{age:'old',look:'pearls'}),Q('cowboyBoots','cowboy boots','look',{w:0.3}),Q('jerseyAlways','always a hockey jersey','look',{look:'jersey'}),Q('sandalsSocks','sandals with socks','look',{season:'summer',w:0.5}),
+Q('bigCoat','a coat two sizes too big','look'),Q('tinyHat','a tiny hat','look',{w:0.2}),Q('flowerHair','a flower in the hair','look',{season:'summer'}),Q('eyePatch','an eye patch','look',{w:0.1}),
+Q('cast','an arm in a cast','look',{w:0.3}),Q('pins','a jacket covered in pins','look'),Q('matching','dressed to match their dog','look',{w:0.2}),Q('elegant','always dressed for an opera','look',{w:0.5}),
+// ---- what they do
+Q('feedsPigeons','feeds pigeons','habit',{clip:'sitFeed',prop:'bite'}),Q('photosDoors','takes photos of doors','habit',{clip:'photo',prop:'cam'}),Q('late','always late','habit',{clip:'run'}),Q('early','always early','habit'),
+Q('looksUp','looks up at buildings','habit',{clip:'look'}),Q('sniffsFlowers','stops to smell flowers','habit'),Q('picksLitter','picks up litter','habit',{clip:'scoop'}),Q('waves','waves at everyone','habit',{clip:'wave'}),
+Q('nodsAtDogs','nods at every dog','habit',{clip:'nod'}),Q('crouchesDogs','crouches to greet every dog','habit',{clip:'pat'}),Q('pigeonEnemy','afraid of pigeons','habit'),Q('squirrelFriend','talks to squirrels','habit'),
+Q('ties','keeps tying a shoe','habit',{clip:'tieShoe'}),Q('checksWatch','checks the time','habit'),Q('stretches','stretches in public','habit',{clip:'stretch'}),Q('smokesPipe','smokes a pipe','habit',{age:'old',clip:'smoke'}),
+Q('vapes','vapes in a cloud','habit',{clip:'smoke'}),Q('chewsGum','chews gum loudly','habit'),Q('eatsWalking','eats while walking','habit',{clip:'eat'}),Q('selfies','takes selfies','habit',{clip:'lift'}),
+Q('bubbles','blows bubbles','habit',{clip:'bubbles',w:0.3}),Q('jugglesOranges','juggles oranges when bored','habit',{clip:'juggle',w:0.2}),Q('dancesCrossing','dances at crossings','habit',{clip:'dance2',w:0.4}),Q('airGuitar','plays air guitar','habit',{clip:'gtr',w:0.3}),
+Q('shadowBoxes','shadow boxes','habit',{w:0.2}),Q('meditates','closes eyes in the sun','habit',{clip:'lotus',w:0.4}),Q('birdCalls','answers birds','habit',{w:0.3}),Q('collectsLeaves','collects leaves','habit',{clip:'scoop',season:'all'}),
+Q('countsSteps','counts steps on a watch','habit'),Q('buysLottery','buys a lottery ticket every day','habit'),Q('readsPlaques','reads every plaque','habit',{clip:'look'}),Q('touchesWalls','touches old stone walls','habit',{w:0.4}),
+Q('crossesAnywhere','crosses anywhere','habit'),Q('waitsForLight','waits for the light at 2 a.m.','habit'),Q('holdsDoors','holds every door','habit'),Q('givesDirections','gives directions unasked','habit',{clip:'point'}),
+Q('feedsCats','feeds the alley cats','habit',{clip:'scoop'}),Q('rescuesWorms','moves worms off the sidewalk','habit',{clip:'scoop',w:0.3}),Q('sweepsOwnStep','sweeps their own step','habit',{clip:'sweep'}),Q('plantsWatering','waters the street tree','habit',{w:0.5}),
+Q('jogsInPlace','jogs in place at lights','habit',{clip:'jog'}),Q('napsBench','naps on benches','habit',{clip:'doze'}),Q('peopleWatcher','people watches','habit',{clip:'look'}),Q('sketchesPeople','sketches strangers','habit',{clip:'sketch'}),
+Q('writesNotes','writes in a little notebook','habit',{clip:'sketch'}),Q('postcards','writes postcards','habit',{w:0.5}),Q('countsCones','counts the orange cones','habit',{w:0.4}),Q('photographsFood','photographs every meal','habit',{clip:'photo'}),
+Q('carriesTreats','carries dog treats','habit',{clip:'pat',w:0.8}),Q('allergic','allergic to dogs, pets them anyway','habit',{w:0.4}),Q('scaredDogs','a little scared of dogs','habit',{w:0.5}),Q('barksBack','barks back at dogs','habit',{w:0.2}),
+Q('snowAngel','makes snow angels','habit',{season:'winter',w:0.3}),Q('tongueSnow','catches snow on the tongue','habit',{season:'winter',w:0.4}),Q('puddleJumper','jumps in puddles','habit',{clip:'hop',w:0.5}),Q('leafKicker','kicks leaves','habit',{w:0.6}),
+Q('sunSeeker','follows the sun across the street','habit'),Q('shadeSeeker','walks only in the shade','habit',{season:'summer'}),Q('coldNever','says it is never cold','habit',{season:'winter'}),Q('heatHater','melting','habit',{season:'summer'}),
+Q('busRunner','runs for every bus','habit',{clip:'run'}),Q('metroMap','knows the métro by heart','habit'),Q('bikeBell','rings a bike bell for fun','habit',{w:0.4}),Q('honksFriends','waves at every car like a friend','habit',{w:0.3}),
+Q('birthdayToday','it\'s their birthday','habit',{w:0.2}),Q('firstDay','first day at a new job','habit',{w:0.3}),Q('lastDay','last day before retiring','habit',{age:'old',w:0.2}),Q('newInTown','new in town','habit',{w:0.6}),
+Q('proposing','about to propose','habit',{w:0.05}),Q('justEngaged','just got engaged','habit',{w:0.1}),Q('newBaby','just became a grandparent','habit',{age:'old',w:0.2}),Q('lostKeys','lost their keys','habit',{w:0.3}),
+Q('lostGlove','looking for one glove','habit',{season:'winter',w:0.4}),Q('foundGlove','putting a found glove on a fence','habit',{season:'winter',w:0.4}),Q('lostCat','putting up lost cat posters','habit',{w:0.1}),Q('marathonTraining','training for a marathon','habit'),
+Q('learningFrench','learning French','habit'),Q('learningGuitar','learning guitar','habit',{w:0.5}),Q('dieting','on a diet, near a bakery','habit',{w:0.4}),Q('noPhone','gave up their phone','habit',{w:0.3}),
+Q('tooManyCoffees','fourth coffee','habit',{w:0.6}),Q('jetLagged','jet lagged','habit',{w:0.4}),Q('hungover','a little hungover','habit',{w:0.3,age:'young'}),Q('inLove','in love','habit',{w:0.4}),
+Q('heartbroken','heartbroken, getting better','habit',{w:0.2}),Q('proudParent','proud parent','habit'),Q('grumpyMorning','grumpy before ten','habit'),Q('cheerfulAlways','cheerful no matter what','habit'),
+Q('nervousInterview','on the way to an interview','habit',{w:0.3}),Q('gotTheJob','just got the job','habit',{w:0.15}),Q('retiredToday','retired today','habit',{w:0.05,age:'old'}),Q('movingAway','moving away next week','habit',{w:0.2}),
+Q('backFromTrip','just back from a trip','habit',{w:0.4}),Q('waitingFriend','waiting for a friend who is late','habit',{clip:'idlePhone'}),Q('forgotUmbrella','forgot the umbrella','habit',{w:0.5}),Q('lovesWinter','loves winter, truly','habit',{season:'winter'}),
+Q('collectsPins','collects metro tickets','habit',{w:0.3}),Q('bakesForStreet','bakes for the whole street','habit',{w:0.3}),Q('neighbourhoodWatch','knows everyone\'s business','habit',{age:'old'}),Q('rememberNames','remembers every dog\'s name','habit')
+];

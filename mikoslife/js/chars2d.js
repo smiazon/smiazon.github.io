@@ -255,12 +255,18 @@ function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*
   carryKid:{n:1,dur:1,tpl:'A',f:u=>idleP({aL:{ik:[0.14,0.82,0.03]},aR:{ik:[-0.14,0.82,0.03]}})},
   walkKid:{n:NF(8),dur:1,tpl:'A',f:u=>walkP(u,{aL:{ik:[0.14,0.82,0.03]},aR:{ik:[-0.14,0.82,0.03]}})},
   onShoulders:{n:1,dur:1,tpl:'A',f:u=>({y:0.56,L:[1.15,1.5,0.6,0],R:[1.15,1.5,0.6,0],aL:{ik:[0.12,0.16,0.14]},aR:{ik:[-0.12,0.16,0.14]}})},
+  /* ---- the society's work (2026-12-05, society.js): pushing a cart or a barrow (the cart is a set piece drawn in front), standing at
+     its handle, hammering down on one knee, calling out to the street (a hand by the mouth) */
+  cartPush:{n:NF(8),dur:1.1,tpl:'A',f:u=>walkP(u,{aL:{ik:[0.17,0.2,0.4]},aR:{ik:[-0.17,0.2,0.4]}})},
+  cartIdle:{n:1,dur:1,tpl:'A',f:u=>idleP({lean:0.08,aL:{ik:[0.17,0.2,0.4]},aR:{ik:[-0.17,0.2,0.4]}})},
+  hammer:{n:3,dur:0.7,tpl:'A',f:u=>kneelP({lean:0.5,aR:{ik:[-0.1,-0.22+0.26*B(u),0.44]},aL:{ik:[0.14,-0.33,0.36]},head:[0,-0.3,0]})},
+  callOut:{n:2,dur:2.2,tpl:'A',f:u=>idleP({lean:-0.05,aR:{ik:[-0.08,0.66,0.17]},aL:u<0.5?HANGL:{ik:[0.28,0.42,0.3]},head:[0,0,-0.08]})},
   /* (and turning the head, for nothing: the same pictures, the head's own) */
   sitLook:{alias:'sit',n:12,dur:7,head:LK},sitTilt:{alias:'sit',n:2,dur:4,head:u=>[0,0.15,0.16]},tilt:{alias:'idle',n:6,dur:7,head:u=>[0,0.12,0.15]},
   curbLook:{alias:'curb',n:12,dur:7,head:LK},grassLook:{alias:'grassHug',n:12,dur:8,head:LK},dozeNod:{alias:'doze',n:4,dur:6,head:u=>[0,0,0.32+0.08*sn(u*TAU)]},
 };}
 /* (each new clip's nearest old one: the baked 3D people (?people3d) and anything missing) */
-export const LIFE_FALL={talk2:'talk',nod:'idle',laugh:'clap',shrug:'idle',point:'wave',thumb:'wave',sip:'idleCup',hair:'idle',armsX:'idle',hips:'idle',stretch:'up',bow:'idle',pat:'idle',call:'idlePhone',
+export const LIFE_FALL={cartPush:'walk',cartIdle:'idle',hammer:'chalk',callOut:'wave',talk2:'talk',nod:'idle',laugh:'clap',shrug:'idle',point:'wave',thumb:'wave',sip:'idleCup',hair:'idle',armsX:'idle',hips:'idle',stretch:'up',bow:'idle',pat:'idle',call:'idlePhone',
   sitTalk:'sit',sitNod:'sit',sitLaugh:'sit',sitShrug:'sit',sitPoint:'sit',sitWave:'sit',sitPhone:'sit',sitSip:'sit',sitLean:'sit',sitCross:'sit',sitStretch:'sit',sitHair:'sit',sitCall:'sit',sitEat:'sit',sitFeed:'sit',sitKnit:'sit',sitSketch:'book',doze:'sit',chess:'sit',chessB:'sit',cards:'sit',rise:'idle',
   curb:'sitG',curbTalk:'curb',curbPhone:'curb',curbHug:'curb',curbSip:'curb',curbEat:'curb',curbWave:'curb',fishS:'curb',riseC:'idle',grassTalk:'sitG',grassLaugh:'sitG',grassEat:'sitG',grassHug:'sitG',grassLie:'sitG',grassPhone:'sitG',grassRead:'sitG',grassWave:'sitG',lotus:'sitG',riseG:'idle',
   tieShoe:'idle',chalk:'idle',fixBike:'idle',scoop:'idle',jog:'run',jacks:'up',squat:'idle',pushup:'idle',rope:'idle',yogaT:'up',yogaW:'idle',taichi:'idle',quad:'idle',calf:'idle',puff:'idle',dance2:'dance',dance3:'dance',danceP:'dance',throw:'wave',
@@ -1113,6 +1119,7 @@ function faceOf(R,fem,st,old,kid){const E=pickW(fem?{0:3,1:1.5,2:1,3:1.6,4:1,5:2
 function humanLook(b,K){const L=b.look,a=L.a,bb=L.b,seed=(a[0]*7)^(a[2]*13)^(bb[1]*31)^Math.round(b.s*1e4);let n=0;const R=()=>hh(seed+(n++)*7919);
   const kid=b.s<0.8,old=isGrey(a[1])||b.old,fem=K.fem,sea=SEASON(),win=sea==='winter',sum=sea==='summer';
   let st=kid?'kids':old?(R()<0.7?'classic':'smart'):b.kit==='suit'||b.kit==='business'?(R()<0.75?'smart':'street'):b.kit==='worker'?'work':b.kit==='punk'?'alt':b.kit==='hoodie'?'street':null;
+  if(b.styK&&STY[b.styK]&&!kid)st=b.styK;/* (a style asked for: society.js, a role's outfit) */
   if(!st){const w={};for(const k in STY)if(STY[k].w)w[k]=STY[k].w;st=pickW(w,R());}if(b.inst&&(st==='classic'||st==='kids'))st='indie';
   const S=STY[st],PL=PALS[st];
   /* the pieces, weighted by the season and the body (skirts mostly on the femme kits) */

@@ -73,7 +73,7 @@ function chime(P) { const c = AU.ctx; if (!c || !AU.on || !AU.sfx) return; const
   [1568, 1976, 2349, 3136].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t0 = t + i * 0.075; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.009 - i * 0.0012, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6); o.connect(g); g.connect(dst); o.start(t0); o.stop(t0 + 0.65); }); }
 function water(i) { const P = FURN.plants[i], s = PS.st[i]; if (!P || !s || PS.pour) return; goTo(null, [P.u, P.v]);
   const t = now(); s[1] = t; if (s[2] < 0) s[2] = t; save(); show(i); dropPickLines();/* (fresh at once: no droop) */
-  PS.pour = { i, t: 0, chimed: false }; pourSnd(P); dog.happyT = Math.max(dog.happyT || 0, 1.2); }
+  PS.pour = { i, t: 0, chimed: false };/* (2026-12-05, the owner: no trickle: it read as white noise; only the jingle at the end) */ dog.happyT = Math.max(dog.happyT || 0, 1.2); }
 const T_END = 3.1, sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 function updPour(dt) { const R = PS.pour; if (!R) { if (WC.style.opacity !== '0') WC.style.opacity = 0; return; } const P = FURN.plants[R.i]; R.t += dt; const t = R.t;
   if (t > T_END || !S.indoor) { PS.pour = null; WC.style.opacity = 0; return; }

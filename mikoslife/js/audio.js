@@ -7,9 +7,14 @@ export const AU={ctx:null,on:(()=>{try{return localStorage.getItem('miko.sound')
 const rnd=(a,b)=>a+(b-a)*Math.random();const RI=(a,b)=>Math.floor(rnd(a,b+1));const pick=a=>a[Math.floor(Math.random()*a.length)];
 const midi=n=>440*Math.pow(2,(n-69)/12);
 
+/* the intro's hold (2026-12-06, the owner: "no audio bleeding in from the intro"): the whole mix waits silent behind one gate until the
+   title song has faded out (main.js enterGame → releaseAudio), then comes up. One flag, AU.held; nothing else touches the gate (the sound
+   setting stays on AU.master). ?nointrohold: the old way, the song fading under the game. */
+AU.held=!/[?&]nointrohold\b/.test(location.search);
+export function releaseAudio(sec=1.5){AU.held=false;AU.heldEnd=performance.now();const c=AU.ctx,g=AU.gate;if(!c||!g)return;const t=c.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+sec);}
 export function initAudio(){
   if(AU.ctx)return;const ctx=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=ctx;
-  const master=ctx.createGain();master.gain.value=AU.on?0.9:0;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=20000;lp.Q.value=0.8;master.connect(lp);lp.connect(comp);comp.connect(ctx.destination);AU.master=master;AU.lp=lp;/* (the muffle: see muffle()) */
+  const master=ctx.createGain();master.gain.value=AU.on?0.9:0;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=20000;lp.Q.value=0.8;master.connect(lp);lp.connect(comp);const gate=ctx.createGain();gate.gain.value=AU.held?0:1;comp.connect(gate);gate.connect(ctx.destination);AU.gate=gate;/* (the intro's hold: releaseAudio) */AU.master=master;AU.lp=lp;/* (the muffle: see muffle()) */
   AU.music=ctx.createGain();AU.music.connect(master);AU.outside=ctx.createGain();AU.outLP=ctx.createBiquadFilter();AU.outLP.type='lowpass';AU.outLP.frequency.value=20000;AU.outLP.Q.value=0.5;AU.outside.connect(AU.outLP);AU.outLP.connect(master);/* (in the flat the street comes through its glass: occlusion below) */AU.amb=ctx.createGain();AU.amb.connect(AU.outside);/* (outside: the city's beds and the stages, silenced in the flat) */AU.sfx=ctx.createGain();AU.sfx.connect(master);window.__mikoAudioCtx=ctx;window.__mikoAudioOut=AU.sfx;/* (for small UI sounds in modules that don't import audio: they still go through the master, so mute holds) */
   // reverb
   const rev=ctx.createConvolver();const len=ctx.sampleRate*2.8,ib=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){const d=ib.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);}rev.buffer=ib;const revG=ctx.createGain();revG.gain.value=0.35;rev.connect(revG);revG.connect(master);AU.rev=rev;

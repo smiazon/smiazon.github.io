@@ -144,7 +144,7 @@ function build() {
 const PI2 = Math.PI / 2;
 
 function vid(i) {
-  if (vids[i]) return vids[i]; const el = document.createElement('video'); el.src = CH[i].src; el.loop = true; el.playsInline = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+  if (vids[i]) return vids[i]; const el = document.createElement('video'); el.muted = true;/* (silent till its sound goes through the game's mix: route) */ el.src = CH[i].src; el.loop = true; el.playsInline = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
   const tex = new THREE.VideoTexture(el); tex.colorSpace = THREE.SRGBColorSpace; const o = { el, tex, gain: null };
   { let n = 0; Object.defineProperty(tex, 'needsUpdate', { set(v) { if (v !== true) return; if (!S.noTvHalf && !S.tvFocus && !H.full && (n++ & 1)) return; tex.version++; tex.source.needsUpdate = true; } }); }/* (2026-12-05: a 1920x1080 frame sent to the GPU every other new video frame, the reveal's hitches; every frame while she watches it up close. S.noTvHalf: every one) */
   el.addEventListener('loadedmetadata', () => { try { el.currentTime = (Date.now() / 1000 + i * 977) % (el.duration || 600); } catch (e) {} });/* every channel is "live": it's been playing all along */
@@ -165,7 +165,7 @@ let spk2 = null;
 function tvOut2() { const c = AU.ctx; if (!c || !FURN.screen2) return null; if (spk2) return spk2; const input = c.createGain(); input.gain.value = H.vol; const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1.4; p.rolloffFactor = 1;
   const w = FURN.screen2.getWorldPosition(new THREE.Vector3()); p.positionX.value = w.x; p.positionY.value = w.y; p.positionZ.value = w.z; input.connect(p); p.connect(occIn(FURN.tv2[0], FURN.tv2[1], AU.master)); return spk2 = input; }
 /* a channel's sound: one source, a gain into each set (the living room's, the bedroom's), opened as that set shows it */
-function route(o) { const c = AU.ctx; if (!c) return; if (!o.src) { const dst = tvOut(); if (!dst) return; try { o.src = c.createMediaElementSource(o.el); o.gain = c.createGain(); o.gain.gain.value = 0; o.src.connect(o.gain); o.gain.connect(dst); } catch (e) { return; } }
+function route(o) { const c = AU.ctx; if (!c) return; if (!o.src) { const dst = tvOut(); if (!dst) return; try { o.src = c.createMediaElementSource(o.el); o.gain = c.createGain(); o.gain.gain.value = 0; o.src.connect(o.gain); o.gain.connect(dst); o.el.muted = false; } catch (e) { return; } }
   if (!o.gain2) { const d2 = tvOut2(); if (d2) { o.gain2 = c.createGain(); o.gain2.gain.value = 0; o.src.connect(o.gain2); o.gain2.connect(d2); } } }
 function stopAll() { for (const o of vids) if (o && !o.el.paused) o.el.pause(); }
 // the channel on screen and its two neighbours keep playing (silently) while the set is on, so flipping either way is instant —

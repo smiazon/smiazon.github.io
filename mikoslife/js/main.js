@@ -38,7 +38,7 @@ import {openMenu,setLoad,setLoaded,closeMenu,menuOpen as mainMenuOpen} from './m
 import {resetProgress} from './progress.js';import {resetGlasses} from './glasses.js';import {resetRadio} from './radio.js';import {resetPet} from './events.js';import {resetExplore} from './explore.js';
 FIG.roots=()=>A.actorRoots().concat(faunaRoots());
 try{S.pal=migrateStyle(localStorage.getItem('miko.style'));}catch(err){S.pal=START_GLASSES;}setStyle(S.pal);/* (an old save's retired pair: its heir, or Miko's own eyes) */
-import {AU,initAudio,sfx,updateAudioMix,setListener,muffle} from './audio.js';
+import {AU,initAudio,sfx,updateAudioMix,setListener,muffle,releaseAudio} from './audio.js';
 import {Q,freeUploadedImages} from './quality.js';import * as NV from './nav.js';import {readTouch} from './touch.js';
 
 const $=id=>document.getElementById(id);
@@ -51,7 +51,8 @@ resize();
 console.info('[boot] menu up',Math.round(performance.now()));let _bm='',_bt=performance.now();
 await buildWorld((msg,p)=>{if(msg!==_bm){console.info('[boot]',_bm,'→',Math.round(performance.now()-_bt),'ms');_bm=msg;_bt=performance.now();}loadMsg.textContent=msg;loadBar.style.width=(p*100)+'%';setLoad(p,msg);});
 console.info('[boot] world built',Math.round(performance.now()));
-buildFacadeLights();/* the old facades' uplights and the far LED towers, at night (facadelights.js) */
+const _yl=()=>globalThis.scheduler&&scheduler.yield?scheduler.yield():new Promise(r=>setTimeout(r,0));await _yl();/* (a breath on each side of the two: one 0.7 s task under the menu) */
+buildFacadeLights();await _yl();/* the old facades' uplights and the far LED towers, at night (facadelights.js) */
 Wm.buildHoles([...PLACES.map(p=>[p.x,p.z,'find '+p.id]),...EVENTS.map(e=>[e.F.x,e.F.z,'event '+e.id])]);/* the cracks and inner plots of the blocks closed, the mapped spots kept open (world.js holes) */
 /* a breath between the last steps of the load: each one is a long task, and a key (N, the music) waits for the one under way */
 let _bk=performance.now(),_bodyDone;const BODY=new Promise(r=>_bodyDone=r);const brk=async n=>{const d=performance.now()-_bk;if(d>120)console.info('[boot]   ',n,Math.round(d),'ms');await (globalThis.scheduler&&scheduler.yield?scheduler.yield():new Promise(r=>setTimeout(r,0)));_bk=performance.now();};
@@ -83,8 +84,26 @@ function playShots(onDone,{overlay=true}={}){const shots=introShots();let ov=nul
   const place=(i,t)=>{const sh=shots[i],e=t*t*(3-2*t)*0.6+t*0.4;const [x,y,z]=sh.p(e),[lx,ly,lz]=sh.l(e);fly.pos.set(x,y,z);const dx=lx-x,dy=ly-y,dz=lz-z;fly.yaw=Math.atan2(-dx,-dz);fly.pitch=Math.atan2(dy,Math.hypot(dx,dz));};
   setStyle(shots[0].f??INTRO_STYLE);place(0,0);S.preFrame=dt=>{if(done)return;el+=dt;let t=el/shots[k].d;if(t>=1){k++;el=0;t=0;if(k>=shots.length)return end();setStyle(shots[k].f??INTRO_STYLE);}place(k,t);if(ov&&k===1)ov.classList.add('notitle');};
   return end;}
-function fadeMusic(){const m=$('introMusic');if(!m)return;const v0=m.volume;let t=0;const iv=setInterval(()=>{t+=0.1;m.volume=Math.max(0,v0*(1-t/9));if(t>=9){clearInterval(iv);m.pause();}},100);}
-function enterGame(){const ld=$('loading');ld.style.opacity=0;setTimeout(()=>{ld.style.display='none';const v=$('introVid');if(v){v.pause();if(Q.low){v.removeAttribute('src');v.load();}/* (low: the film's buffers go too) */}},2500);wear(UNLOCK.has(S.pal)?S.pal:START_GLASSES,true);start();fadeMusic();}
+function fadeMusic(){const m=$('introMusic');if(!m)return;if(!AU.held){/* (?nointrohold: the old nine-second fade under the game) */const v0=m.volume;let t=0;const iv=setInterval(()=>{t+=0.1;m.volume=Math.max(0,v0*(1-t/9));if(t>=9){clearInterval(iv);m.pause();}},100);return;}
+  /* the title song bows out before the game makes a sound: an even fade over 1.4 s (on the clock, not the frames), then it's let go for good
+     (its source dropped, so no late key, N or menu switch can start it again under the game), then the game's mix comes up (audio.js) */
+  window.__introOver=true;const bye=()=>{m.pause();m.removeAttribute('src');try{m.load();}catch(e){}releaseAudio(1.5);};
+  if(m.paused||m.muted||m.volume<0.01)return bye();const v0=m.volume,t0=performance.now(),T=1400;
+  const iv=setInterval(()=>{const u=Math.min(1,(performance.now()-t0)/T);m.volume=Math.max(0,v0*Math.cos(u*Math.PI/2));if(u>=1){clearInterval(iv);bye();}},40);}
+function enterGame(){const ld=$('loading');wear(UNLOCK.has(S.pal)?S.pal:START_GLASSES,true);S.filmHold=1;start();
+  holdFilm().then(()=>{S.filmHold=0;ld.style.opacity=0;setTimeout(()=>{ld.style.display='none';const v=$('introVid');if(v){v.pause();if(Q.low){v.removeAttribute('src');v.load();}/* (low: the film's buffers go too) */}},2500);fadeMusic();});}
+/* 2026-12-06 (the owner: "it lags sometimes, in the intro"): the first frame of play froze 1.2-1.7 s as the film faded (the flat's and the
+   game's own materials compiled on the spot, the flat's buffers and textures sent up, the camera grid, the sound graph). Now the film holds a
+   moment after the choice (2-3.5 s measured, never over 5): the updates run under it (S.filmHold 1: nothing drawn), the programs for what play will draw are
+   compiled off the main thread, then real frames are drawn under the film (2) till they run smooth; only then does it fade. ?nofilmhold: off */
+/* compileAsync keys every program on the target bound when it is called: the town is drawn into the compositor's target (linear, no tone
+   mapping), so compiled for the screen they were all made again at first sight. Called with a target bound, they match */
+function compileRT(){const rt=new THREE.WebGLRenderTarget(1,1),prev=renderer.getRenderTarget();renderer.setRenderTarget(rt);let c;try{c=renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(prev);}return c.finally(()=>rt.dispose());}
+async function holdFilm(){if(/[?&]nofilmhold\b/.test(location.search))return;const t0=performance.now(),w=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(()=>r()));
+  try{await w(400);/* (restoreSave / the opening place her at 60 / 200 ms) */
+    if(renderer.compileAsync){const c=compileRT();c.catch(()=>{});await Promise.race([c,w(3500)]);}
+    S.filmHold=2;let ok=0,tp=performance.now();for(let i=0;i<40&&ok<3&&performance.now()-t0<5000;i++){await raf();const tn=performance.now();ok=tn-tp<45?ok+1:0;tp=tn;}/* (drawn under the film till three frames in a row come in under 45 ms: the first sight's uploads done) */}catch(e){console.warn('[intro] hold',e);}
+  console.info('[intro] the film held',Math.round(performance.now()-t0),'ms while play was made ready');}
 /* (the live fly-over intro is gone: the menu shows over the film while the city loads) */
 async function recordIntro(){const ld=$('loading');ld.style.display='none';const m=$('introMusic');if(m)m.pause();
   S.resMul=1;S.forceW=1280;S.forceH=720;resize();document.body.classList.add('cinematic');setStyle(INTRO_STYLE);S.fly=true;window.__mikoFly=true;
@@ -1042,14 +1061,14 @@ function tick(){
   renderer.info.autoReset=false;renderer.info.reset();
   if(!filmUp())gpuBegin(),renderFrame(),gpuEnd();/* (not under the intro film: the loading screen hides the town, and drawing it there took GPU time the film needed) */pm(10);cpuAcc+=performance.now()-tk0;cpuN++;if(S.onFrame)S.onFrame();
 }
-const LDV=$('loading'),FILMV=$('introVid');function filmUp(){return !started&&LDV&&LDV.style.display!=='none'&&LDV.style.opacity!=='0'&&FILMV&&FILMV.dataset.ok==='1'&&!REC;}/* the film fully covers the canvas (opaque, z 50) until enterGame fades it */
+const LDV=$('loading'),FILMV=$('introVid');function filmUp(){if(S.filmHold)return S.filmHold===1;/* (enterGame's hold: holdFilm) */return !started&&LDV&&LDV.style.display!=='none'&&LDV.style.opacity!=='0'&&FILMV&&FILMV.dataset.ok==='1'&&!REC;}/* the film fully covers the canvas (opaque, z 50) until enterGame fades it */
 function fxBegin(){A.fx.begin();A.softFx.begin();A.leafFx.begin();A.heartFx.begin();}
 window.__miko={clock:{CLK,TOD,setClock,TODS},nav:NV,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;if(S.indoor)camDistIn=d;camInit=false;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
 await brk('main loop');{const t=performance.now(),tx=new Set(),see=v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture)tx.add(v);};scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m)see(m[k]);if(m.uniforms)for(const k in m.uniforms)see(m.uniforms[k]&&m.uniforms[k].value);}});
   let n=0;for(const x of tx){if(!x.image)continue;try{renderer.initTexture(x);n++;}catch(e){}await brk('texture '+(x.name||n));}
-  {const hid=[];scene.traverse(o=>{if(!o.visible){hid.push(o);o.visible=true;}});/* (the culled parts too: their programs would be linked the first time they show) */const c=renderer.compileAsync(scene,camera);for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}
+  {const hid=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hid.push(o);o.visible=true;}});/* (never the lights: the pool's 10 spare point lights shown made every program for 17 lights, and the first frame of play then compiled ~120 more for the real 7, a 1.7 s freeze as the film faded) *//* (the culled parts too: their programs would be linked the first time they show) */const c=compileRT();for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}
   {/* then the town drawn once from where the camera stands into a 1×1 target, a slice of it per task: whatever the first real frame would still have uploaded or linked happens here, between keys */
     const rt=new THREE.WebGLRenderTarget(1,1),all=scene.children.slice(),st=all.map(o=>[o.visible]),prev=renderer.getRenderTarget();
-    for(const o of all)o.visible=false;for(let i=0,n=4;i<all.length;i+=n,n=Math.min(48,n*2)){const sl=all.slice(i,i+n);sl.forEach((o,j)=>{o.visible=st[i+j][0];});
-      renderer.setRenderTarget(rt);try{renderer.render(scene,camera);}catch(e){}renderer.setRenderTarget(prev);for(const o of sl)o.visible=false;await brk('warm '+i);}
+    for(const o of all)if(!o.isLight)o.visible=false;/* (the lights stay as they are in every slice: the programs are keyed on how many there are) */for(let i=0,n=4;i<all.length;i+=n,n=Math.min(48,n*2)){const sl=all.slice(i,i+n);sl.forEach((o,j)=>{o.visible=st[i+j][0];});
+      renderer.setRenderTarget(rt);try{renderer.render(scene,camera);}catch(e){}renderer.setRenderTarget(prev);for(const o of sl)if(!o.isLight)o.visible=false;await brk('warm '+i);}
     all.forEach((o,i)=>{o.visible=st[i][0];});rt.dispose();}console.info('[boot] textures uploaded one by one:',n,'and shaders compiled off the main thread',Math.round(performance.now()-t),'ms');}/* (the first frame used to upload and compile it all in one go: a ~1.7 s freeze under the menu) */_bodyDone();tick();

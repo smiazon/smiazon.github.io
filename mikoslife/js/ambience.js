@@ -68,7 +68,7 @@ async function discover() {
   const ids = Object.keys(beds); console.info('[ambience] recorded beds:', ids.length ? ids.join(', ') : 'none yet (using synthesized layers)', Object.keys(shots).length ? '· one-shots: ' + Object.keys(shots).join(', ') : '');
 }
 function oneShot(id, fallback, x, z, vol = 0.8) {
-  if (!AU.on) return;
+  if (!AU.on || AU.held) return;/* (a bare <audio>: past the gate, so it keeps the intro's hold itself) */
   if (shots[id]) { const a = new Audio(shots[id]); a.volume = vol; a.play().catch(() => {}); return; }
   sfx(fallback, x, z);
 }

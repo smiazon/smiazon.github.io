@@ -459,13 +459,7 @@ ev('cinema', 78.6, -402.3, 187, 300, K => {
   const P = (DETAILS.proj || []).slice().sort((a, b) => Math.hypot(a.position.x - K.F.x, a.position.z - K.F.z) - Math.hypot(b.position.x - K.F.x, b.position.z - K.F.z))[0];
   const c = mkCanvas(512, 368), g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; film(g, 512, 368, 0); tex.needsUpdate = true;
   if (P) { const u = P.material.uniforms; u.sA.value = tex; u.sB.value = tex; u.mixv.value = 0; if (u.film) u.film.value = 1; P.userData.film = true; }
-  // the audience on the lawn in front of the wall: blankets, lawn chairs, people on the grass
-  if (P) { const nx = Math.sin(P.rotation.y), nz = Math.cos(P.rotation.y), A = frame(P.position.x, P.position.z, 180 - Math.atan2(nx, nz) * 180 / PI), KA = kit(A);
-    for (let i = 0; i < 30; i++) { const r = Math.floor(i / 7), u = -7 + (i % 7) * 2.3 + rnd() * 0.6, v = 12 + r * 2.6 + rnd() * 0.6, [x, z] = A.W(u, v); if (maskAt(x, z) === M.BLD || maskAt(x, z) === M.ROAD || !world.walkable(x, z)) continue; const chair = rnd() < 0.35, yy = KA.Y(u, v);
-      if (!chair) KA.put(KA.SB, BOXB, u, yy + 0.01, v, 1.4, 0.02, 1.1, pick([0xc83a3a, 0x3a6ab0, 0xd8b048, 0x3a8a5a, 0x8a3a8a]), 0, rnd() * 0.4);
-      else { KA.put(KA.SB, BOXB, u, yy + 0.4, v, 0.5, 0.04, 0.45, 0x2a5a8a, 0, PI); KA.put(KA.SB, BOXB, u, yy + 0.4, v + 0.24, 0.5, 0.5, 0.04, 0x2a5a8a, -0.25, PI); }
-      KA.person(u, v, PI + (rnd() - 0.5) * 0.2, chair ? 'chair' : 'grass'); }
-    KA.flush(); }
+  /* (2026-12-06: the audience is champlife.js's now: in at dusk, back on blankets at the City Hall end of the lawn, home after the film) */
   return { g, tex, acc: 0, P }; },
   (st, dt, t, d) => { st.acc += dt; if (st.acc > 1 / 14 && d < 260) { st.acc = 0; film(st.g, 512, 368, t); st.tex.needsUpdate = true; } });
 

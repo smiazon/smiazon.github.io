@@ -7,6 +7,7 @@ import {THREE,PI,TAU,R,clamp,lerp,damp,angDiff,V3,camera,solidAt} from './core.j
 import {dog,events,audioQ,shadowAt} from './actors.js';
 import {heightAt,maskAt,M,TREES,waterYAt} from './world.js';
 import {Body,seeded} from './people.js';
+import {ChampLife} from './champlife.js';
 
 let SEED=0;const dist=(x,z)=>Math.hypot(x-dog.pos.x,z-dog.pos.z);
 /* park trees near Miko (a coarse grid, built on first use: the city has thousands) */
@@ -60,4 +61,4 @@ export class Duck{
     const wy=waterYAt(this.pos.x,this.pos.z),y=wy-0.12+Math.sin(t*1.7+this.ph)*0.012;
     const cd=Math.hypot(this.pos.x-camera.position.x,this.pos.z-camera.position.z);if(cd<70)this.bd.show(this.pos.x,y,this.pos.z,this.yaw,cd,pitch,Math.sin(t*1.3+this.ph)*0.05);else this.bd.hide();}
 }
-export function makeParkLife(list){for(let i=0;i<10;i++)list.push(new Squirrel());for(let i=0;i<5;i++){const m=new Duck();list.push(m);const n=Math.floor(R(0,3));for(let k=0;k<n;k++)list.push(new Duck(m));}}
+export function makeParkLife(list){list.push(new ChampLife());/* (the Champ-de-Mars lawn: its games, picnics and the film crowd, champlife.js) */for(let i=0;i<10;i++)list.push(new Squirrel());for(let i=0;i<5;i++){const m=new Duck();list.push(m);const n=Math.floor(R(0,3));for(let k=0;k<n;k++)list.push(new Duck(m));}}

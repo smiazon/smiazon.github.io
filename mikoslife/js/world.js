@@ -2851,7 +2851,7 @@ function buildDetails(){const log=[];const art=n=>{const p=(D.points.art||[]).fi
       /* an open lawn: keep only the trees that line its edges */
       const edgeD=(x,z)=>{let m=1e9;for(let i=0;i<hull.length;i++){const a=hull[i],b=hull[(i+1)%hull.length],dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/L2));m=Math.min(m,hyp(x-a[0]-dx*t,z-a[1]-dz*t));}return m;};
       for(let i=TREES.length-1;i>=0;i--){const t=TREES[i];if(pip(hull,t.x,t.z)&&edgeD(t.x,t.z)>7)TREES.splice(i,1);}
-      log.push('Champ-de-Mars lawn '+ng+' m²');}}
+      DETAILS.champHull=hull;/* (champlife.js: the lawn's games and the film crowd) */log.push('Champ-de-Mars lawn '+ng+' m²');}}
   /* one great projection: from the middle of the Champ-de-Mars onto the facing wall of the Palais de justice */
   {DETAILS.proj=[];const park=D.areas.find(q=>q.n==='Champ-De-Mars'),court=D.buildings.find(q=>q.n==='Palais de Justice');const sites=[];
     if(park&&court){let px0=0,pz0=0;for(const q of park.p){px0+=q[0];pz0+=q[1];}px0/=park.p.length;pz0/=park.p.length;let cx0=0,cz0=0;for(const q of court.p){cx0+=q[0];cz0+=q[1];}cx0/=court.p.length;cz0/=court.p.length;sites.push([px0,pz0,cx0,cz0]);}
@@ -7658,15 +7658,21 @@ function buildCargoYard(){const C0=[745,710];const ax=-0.107,az=0.994,nx=0.994,n
   // floodlight masts
   for(const [t,v] of [[tip+30,-50],[tip+30,45],[tip+100,-50],[tip+100,45]]){if(!free(t,v,1))continue;const [x,z]=P(t,v);props.add(CYLB,mat(x,0,z,0,0,0,0.25,22,0.25),0x7a7e84);props.add(BOXB,mat(x,22,z,0,ry,0,3,0.8,0.6),0x5a5e64);glow.add(BOX,mat(x,21.9,z,0,ry,0,2.8,0.3,0.5),0xfff2d0,2.4);addLight(x,20,z,0xfff0d0,30,45);addHalo(x,22,z,4,'#fff0d0',0.35);lampPool(x,z,18,0xfff0d0,1.2);}
   TERR.anchor=null;console.info('[cargo yard] pieces',n,'tip t',tip);}
+/* the Champ-de-Mars lawn with the ground behind City Hall (the hull buildDetails makes it one lawn by): no bush or hedge anywhere on it */
+function champHull(){if(champHull.h!==undefined)return champHull.h;const park=D.areas.find(q=>q.n==='Champ-De-Mars'),ch=D.buildings.find(q=>q.n==='Hôtel de Ville de Montréal');if(!park)return champHull.h=null;
+  const pts=park.p.concat(ch?ch.p:[]).map(q=>[q[0],q[1]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+  for(const p of pts){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}for(const p of pts.slice().reverse()){while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}
+  return champHull.h=lo.slice(0,-1).concat(up.slice(0,-1));}
+const inChamp=(x,z,r=0)=>{const H=champHull();if(!H)return false;if(pip(H,x,z))return true;for(let k=0;r&&k<8;k++)if(pip(H,x+Math.cos(k*PI/4)*r,z+Math.sin(k*PI/4)*r))return true;return false;};
 function buildParks(){
   for(const a of D.areas){if(!['park','grass','flower'].includes(a.k))continue;const P=a.p;if(P.length<3)continue;if(QJC){let cx=0,cz=0;for(const q of P){cx+=q[0];cz+=q[1];}if(pip(QJC,cx/P.length,cz/P.length))continue;}let A=0,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){A+=P[j][0]*P[i][1]-P[i][0]*P[j][1];x0=Math.min(x0,P[i][0]);x1=Math.max(x1,P[i][0]);z0=Math.min(z0,P[i][1]);z1=Math.max(z1,P[i][1]);}const ccw=A>0;A=Math.abs(A/2);const box=[x0,x1,z0,z1];
     // edges: clipped hedges or low wrought-iron fences where the lawn meets a path/street
     if(A>150)for(let i=0;i<P.length;i++){const a0=P[i],b0=P[(i+1)%P.length];const L=hyp(b0[0]-a0[0],b0[1]-a0[1]);if(L<2)continue;const tx=(b0[0]-a0[0])/L,tz=(b0[1]-a0[1])/L;const nx=ccw?-tz:tz,nz=ccw?tx:-tx;const ry=Math.atan2(tx,tz);const style=a.k==='flower'?'fence':chance(0.55)?'hedge':'fence';
-      for(let t=0.8;t<L-0.8;t+=1.6){const x=a0[0]+tx*t,z=a0[1]+tz*t;const cin=maskAt(x+nx*0.9,z+nz*0.9),cout=maskAt(x-nx*1.2,z-nz*1.2);if(cin!==M.PARK||(cout!==M.WALK&&cout!==M.ROAD))continue;const px=x+nx*0.55,pz=z+nz*0.55;if(nearRail(px,pz,2.2))continue;/* never a fence or hedge across the tracks */if(style==='fence'&&px>280&&px<580&&pz>440&&pz<1000)continue;/* (the canal mouth's lawns stay open: no little iron fences along every path) */
+      for(let t=0.8;t<L-0.8;t+=1.6){const x=a0[0]+tx*t,z=a0[1]+tz*t;const cin=maskAt(x+nx*0.9,z+nz*0.9),cout=maskAt(x-nx*1.2,z-nz*1.2);if(cin!==M.PARK||(cout!==M.WALK&&cout!==M.ROAD))continue;const px=x+nx*0.55,pz=z+nz*0.55;if(style==='hedge'&&inChamp(px,pz,2))continue;if(nearRail(px,pz,2.2))continue;/* never a fence or hedge across the tracks */if(style==='fence'&&px>280&&px<580&&pz>440&&pz<1000)continue;/* (the canal mouth's lawns stay open: no little iron fences along every path) */
         if(style==='hedge'){if(chance(0.08))continue;if(Math.floor(t/1.6)%3===2)continue;place('bush_full_b',px,0,pz,ry+R(-0.4,0.4),R(0.85,1.0));/* a row of real bushes */}
         else{props.add(BOXB,mat(px,0,pz,0,0,0,0.05,0.62,0.05),0x121216);props.add(BOXB,mat(px,0.55,pz,0,ry,0,0.03,0.03,1.6),0x121216);props.add(BOXB,mat(px,0.2,pz,0,ry,0,0.03,0.03,1.6),0x121216);props.add(SPH0,mat(px,0.66,pz,0,0,0,0.05,0.05,0.05),0x121216);}}}
     // shrubs & bushes (some flowering) — none on the open lawn of the Champ-de-Mars
-    const nS=a.n==='Champ-De-Mars'?0:Math.min(600,A/30|0);for(let k=0;k<nS;k++){const q=randIn(P,box);if(!q||maskAt(q[0],q[1])!==M.PARK||hyp(q[0]-GUIMARD[0],q[1]-GUIMARD[1])<GUIMARD[2]+1||nearRail(q[0],q[1],2.6))continue;/* (no bush on the tracks) */const [x,z]=q;const r0=R(0.5,1.2);{const v=RI(0,2),ry0=R(0,TAU),sc=r0*1.35;place(['bush_full_a','bush_full_b','bush_full_c'][v],x,0,z,ry0,sc);place(['bush_a','bush_c','bush_d'][v],x,0,z,ry0,r0*1.6);/* full bush near, light one far */
+    const nS=a.n==='Champ-De-Mars'?0:Math.min(600,A/30|0);for(let k=0;k<nS;k++){const q=randIn(P,box);if(!q||inChamp(q[0],q[1],2)||maskAt(q[0],q[1])!==M.PARK||hyp(q[0]-GUIMARD[0],q[1]-GUIMARD[1])<GUIMARD[2]+1||nearRail(q[0],q[1],2.6))continue;/* (no bush on the tracks) */const [x,z]=q;const r0=R(0.5,1.2);{const v=RI(0,2),ry0=R(0,TAU),sc=r0*1.35;place(['bush_full_a','bush_full_b','bush_full_c'][v],x,0,z,ry0,sc);place(['bush_a','bush_c','bush_d'][v],x,0,z,ry0,r0*1.6);/* full bush near, light one far */
         for(let j=0,nj=RI(1,3);j<nj;j++){const a=R(0,TAU),rr=sc*R(0.8,1.3);place(pick(['flower_plant_a','flower_plant_b','flower_plant_c']),x+Math.cos(a)*rr,0,z+Math.sin(a)*rr,R(0,TAU),R(2,3));}}if(chance(0.25))place('ground_shrub',x+R(-1.5,1.5),0,z+R(-1.5,1.5),R(0,TAU),R(1.5,2.5));
       addObb(x,z,r0*0.6,r0*0.6,0,r0*1.2,-1);}
     // grass tufts & tiny wildflowers
@@ -7677,7 +7683,7 @@ function buildParks(){
     if(a.k==='flower'){const nF=Math.min(900,A/1.2|0);const pal=pick([[0xff4a6a,0xffd23f,0xffffff],[0xd060ff,0xff8ae0,0xffffff],[0xff8a3a,0xffd23f,0xff4a4a],[0x6a8aff,0xffffff,0xd0a0ff]]);
       for(let k=0;k<nF/6;k++){const q=randIn(P,box);if(!q)continue;const [x,z]=q;place('flower_cluster',x,0,z,R(0,TAU),R(1,1.5));}}
     // occasional boulders
-    for(let k=0;k<A/1500;k++){const q=randIn(P,box);if(!q||maskAt(q[0],q[1])!==M.PARK||hyp(q[0]-GUIMARD[0],q[1]-GUIMARD[1])<GUIMARD[2]||nearRail(q[0],q[1],2.2))continue;if(q[0]>280&&q[0]<580&&q[1]>440&&q[1]<1000)continue;/* (none on the canal mouth's lawns: grey lumps that read as litter) */props.add(SPH0,mat(q[0],0.2,q[1],R(0,3),R(0,3),0,R(0.4,0.9),R(0.3,0.6),R(0.4,0.8)),0x5a5850);}
+    for(let k=0;k<A/1500;k++){const q=randIn(P,box);if(!q||inChamp(q[0],q[1],1)/* (none on the Champ-de-Mars: round grey lumps the owner read as bushes) */||maskAt(q[0],q[1])!==M.PARK||hyp(q[0]-GUIMARD[0],q[1]-GUIMARD[1])<GUIMARD[2]||nearRail(q[0],q[1],2.2))continue;if(q[0]>280&&q[0]<580&&q[1]>440&&q[1]<1000)continue;/* (none on the canal mouth's lawns: grey lumps that read as litter) */props.add(SPH0,mat(q[0],0.2,q[1],R(0,3),R(0,3),0,R(0.4,0.9),R(0.3,0.6),R(0.4,0.8)),0x5a5850);}
   }
 }
 // ---------------------------------------------------------------- the port railway (CN tracks along de la Commune) + parked freight cars

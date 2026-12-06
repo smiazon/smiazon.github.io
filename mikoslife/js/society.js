@@ -309,7 +309,7 @@ function where(i,o){const h=CLK.hold!==null?CLK.hold:CLK.h,st=blockOf(i,h);o.st=
 // ---------------------------------------------------------------- streaming: bodies for the few near Miko
 const AW=new Map();/* awake: index → {i, b, x, z, yaw, ...} */
 const _fr=new THREE.Frustum(),_pm=new THREE.Matrix4(),_v=new V3();
-const inView=(x,y,z)=>{_v.set(x,y+0.9,z);return _fr.containsPoint(_v);};
+const _sv=new THREE.Sphere(_v,1.15);const inView=(x,y,z)=>{_v.set(x,y+0.9,z);return _fr.intersectsSphere(_sv);};/* (any part of them on screen: the centre alone let one half in view at the edge count as out of sight, and running, the cap put her to sleep there: 2026-12-06, "when i run, the human NPCs disappear") */
 const _w={st:0,x:0,z:0,yaw:0,clip:'idle',mv:0,a:null};
 function mkBody(i){const seed=P_SEED[i],r=D.roles[P_ROLE[i]],R=seeded(seed),u=hf(seed,100);const kit=kitOf(r,u)||undefined;
   let prop=r.carry;for(const qi of [P_Q0[i],P_Q1[i]])if(qi>=0){const Qk=D.quirks[qi],p=String(Qk.prop||'').toLowerCase();if(/phone/.test(p))prop='phone';else if(/coffee|cup|tea/.test(p))prop='cup';else if(/bag|tote|groceries/.test(p))prop='bag';else if(/umbrella/.test(p))prop='umb';}
@@ -333,14 +333,14 @@ function stream(){const mx=dog.pos.x,mz=dog.pos.z,jump=hyp(mx-lastX,mz-lastZ)>40
   SOC.onMap=onMap+AW.size;
   /* the awake: past 90 m, off home, or squeezed out by the cap: to sleep, but only out of sight */
   for(const o of AW.values()){const d=hyp(o.x-mx,o.z-mz),vis=inView(o.x,heightAt(o.x,o.z),o.z);o.d=d;o.vis=vis;o.sc=vis?d/SOC.inViewK:d;
-    if(d>SOC.sleepR&&(!vis||d>130||fill))sleep(o);else if(o.leaving&&(!vis||d>70))sleep(o);else if(o.dr&&!o.dr.out&&!o.dr.test&&o.dr.ph==='go'&&!vis)sleep(o);}
+    if(d>SOC.sleepR&&(!vis||d>130||fill))sleep(o);else if(o.leaving&&(!vis||d>130))sleep(o);/* (one heading off goes once out of sight, or as far as anyone is drawn: never popped at 70 m on screen) */else if(o.dr&&!o.dr.out&&!o.dr.test&&o.dr.ph==='go'&&!vis)sleep(o);}
   CAND.sort((p,q)=>p.sc-q.sc);let evicted=false;SOC.last={mx,mz,fill,n:CAND.length,top:CAND.slice(0,6).map(c=>c.i+':'+c.d.toFixed(1)+(c.vis?'v':''))};
   for(const c of CAND){if(AW.size>=SOC.cap){/* full: the worst one out of sight makes room if this one is clearly better */let worst=null;for(const o of AW.values())if((!o.vis||fill)&&(!worst||o.sc>worst.sc))worst=o;/* (after a jump the whole view is new: anyone may make room) */
       if(!worst||worst.sc<c.sc+8){/* all in sight: the farthest one in view, if much farther than this one, heads off out of sight first (never popped) */
-        if(!evicted){let far=null;for(const o of AW.values())if(o.vis&&!o.evict&&(!far||o.sc>far.sc))far=o;if(far&&far.sc>c.sc+15&&far.d>20){far.evict=true;evicted=true;}}break;}sleep(worst);}
+        if(!evicted){let far=null,nl=0;for(const o of AW.values()){if(o.evict)nl++;else if(o.vis&&(!far||o.sc>far.sc))far=o;}if(nl>=3)far=null;/* (a few heading off at a time: they're no longer popped at 70 m, so more would leave half the street walking away) */if(far&&far.sc>c.sc+15&&far.d>20){far.evict=true;evicted=true;}}break;}sleep(worst);}
     if(c.vis&&!fill&&c.d<48){/* due in plain sight: out of a door near their spot (doors), else they walk in from out of view */
       {const dd=DON()?pickDoor(c.i,c.x,c.z,30,true):null,U=dd&&unitFor(dd);if(U){const o=wake(c.i,dd.x-dd.nx*0.7,dd.z-dd.nz*0.7,Math.atan2(dd.nx,dd.nz),c);dd.user=o;U.want=1;o.dr={d:dd,ph:'out0',t:0,out:true};DRS.uses++;continue;}}
-      const p=wayIn(c.i,c);if(!p)continue;const o=wake(c.i,p[0],p[1],c.yaw,c);o.x=p[0];o.z=p[1];o.yaw=Math.atan2(c.x-p[0],c.z-p[1]);continue;}
+      const p=wayIn(c.i,c);if(!p){if(dog.speed>4&&c.d>24)wake(c.i,c.x,c.z,c.yaw,c);continue;}/* (running there's no time to walk in: the street ahead filled where they are, past the near ground, not left empty) */const o=wake(c.i,p[0],p[1],c.yaw,c);o.x=p[0];o.z=p[1];o.yaw=Math.atan2(c.x-p[0],c.z-p[1]);continue;}
     wake(c.i,c.x,c.z,c.yaw,c);}
   fill=false;SOC.awake=AW.size;}
 
@@ -480,7 +480,7 @@ function upd(o,dt){const i=o.i,b=o.b,r=D.roles[P_ROLE[i]];if(!b.ready){b.hide();
   if(_x.st!==OFF)o.noDoor=false;
   if(o.dr||(_x.st===OFF&&!o.evict&&!o.noDoor&&DON()&&doorIn(o))){if(doorStep(o,dt,_x.st))return;}
   let tx=_x.x,tz=_x.z,tyaw=_x.yaw,clip=_x.clip;
-  if(_x.st===OFF||o.evict){/* their day says they're gone (or the cap needs them elsewhere): off down the street, out of sight, then to sleep */if(!o.leaving){o.leaving=true;o.lyaw=o.yaw;}const fx=Math.sin(o.lyaw),fz=Math.cos(o.lyaw);tx=o.x+fx*3;tz=o.z+fz*3;if(npcBody(tx,tz)){o.lyaw+=PI*0.6;}clip='walk';tyaw=o.lyaw;}
+  if(_x.st===OFF||o.evict){/* their day says they're gone (or the cap needs them elsewhere): off down the street, out of sight, then to sleep */if(!o.leaving){o.leaving=true;o.lyaw=o.yaw;if(o.vis){const a=Math.atan2(o.x-camera.position.x,o.z-camera.position.z);camera.getWorldDirection(_v);o.lyaw=a+(angDiff(Math.atan2(_v.x,_v.z),a)<0?-0.7:0.7);}}/* (seen: away from the camera and out by the nearer side of the picture, not back past it) */const fx=Math.sin(o.lyaw),fz=Math.cos(o.lyaw);tx=o.x+fx*3;tz=o.z+fz*3;if(npcBody(tx,tz)){o.lyaw+=PI*0.6;}clip='walk';tyaw=o.lyaw;}
   else o.leaving=false;
   /* performers' audience: a stroller near a player stops to watch a while */
   if(_x.st===WALK&&AUD.length){const k=Math.floor(gT/150),sd=P_SEED[i];if(hf(sd,k+300)<0.45)for(const p of AUD){const d=hyp(p.x-o.x,p.z-o.z);if(d<22&&d>1){const ang=p.yaw+(hf(sd,k+301)-0.5)*1.9,rr=2.3+hf(sd,k+302)*1.4;const ax=p.x+Math.sin(ang)*rr,az=p.z+Math.cos(ang)*rr;
@@ -490,7 +490,7 @@ function upd(o,dt){const i=o.i,b=o.b,r=D.roles[P_ROLE[i]];if(!b.ready){b.hide();
   if(o.chat>0){o.chat-=dt;tx=o.x;tz=o.z;clip='talk2';if(o.chatYaw!==undefined)tyaw=o.chatYaw;}
   /* follow the schedule's point: walk there (no teleports), a long way off and out of view: put there */
   const dx=tx-o.x,dz=tz-o.z,d=hyp(dx,dz);let mv=0;
-  if(d>25&&!o.vis){o.x=tx;o.z=tz;}
+  if(d>25&&!o.vis&&!inView(o.x,heightAt(o.x,o.z),o.z)&&!inView(tx,heightAt(tx,tz),tz)){o.x=tx;o.z=tz;}/* (put there only unseen at both ends, now: vis is the last stream's, and the camera turns between) */
   else if(d>0.04){const sp=Math.min(d/dt,(P_SPD[i]*(_x.runK||1)*(d>3?1.5:1.08))),st=sp*dt;let nx=o.x+dx/d*st,nz=o.z+dz/d*st;if(npcBody(nx,nz)&&!npcBody(o.x,o.z)){/* (a wall: slide along it, or wait) */if(!npcBody(nx,o.z))nz=o.z;else if(!npcBody(o.x,nz))nx=o.x;else{nx=o.x;nz=o.z;o.stuck=(o.stuck||0)+dt;if(o.stuck>3&&!o.vis){nx=tx;nz=tz;o.stuck=0;}}}
     mv=hyp(nx-o.x,nz-o.z)/Math.max(dt,1e-3);o.x=nx;o.z=nz;}
   o.moving=mv>0.2;

@@ -146,7 +146,7 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
     const pk = play ? promptKey() : null;
     actKey = pk ? pk[0] : 'KeyX'; const word = pk ? (pk[1] || 'Go') : (s && s.sitting ? 'Stand' : 'Sit');
     if (actB.textContent !== word) actB.textContent = word;
-    if (camB) camB.hidden = !!(s && s.indoor);
+    if (camB) camB.hidden = !(window.__mikoCam && window.__mikoCam.owned());/* (the instant camera: once it's taken from the desk, indoors too, instantcam.js) */
     const back = el.querySelector('.back'); const bw = s && s.item === 'cam' ? 'Close' : 'Back'; if (back.textContent !== bw) back.textContent = bw; back.dataset.k = item ? 'KeyC' : 'Escape';/* (a page backs out with ESC, the camera and the telescope with C) */
   }, 200);
   /* the photo camera is up: a shutter button where the action button is */

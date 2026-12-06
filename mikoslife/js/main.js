@@ -454,6 +454,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
 addEventListener('keyup',e=>{keys[e.code]=false;});
 canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas)lockPointer();});
 addEventListener('mouseup',()=>dragging=false);
+S.camYP=(y,p)=>{if(y!=null)camYaw=y;if(p!=null)camPitch=p;};/* (instantcam.js: level for the lens, the old pitch back after) */
 function lookBy(mx,my){if(S.waking)return;/* (the new game's waking: the camera is the scene's) */if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else{camYaw-=mx*0.0028;camPitch=clamp(camPitch+my*0.0022,-0.3,1.3);}lastMouse=performance.now();}
 addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===canvas||(dragging&&!anyUI()))lookBy(e.movementX,e.movementY);});
 /* touch (touch.js): a finger's drag turns the camera as the mouse does; what's on screen, for which buttons show */
@@ -800,6 +801,7 @@ function updateCamera(dt,t){if(!Number.isFinite(A.dog.yaw))A.dog.yaw=Number.isFi
   camYaw=CGOOD.yaw;camPitch=CGOOD.pitch;camTgt.copy(CGOOD.tgt);camPos.copy(CGOOD.p);CAMH.d=CGOOD.d;CAMH.h.length=0;for(const k in CAMH)if(typeof CAMH[k]==='number'&&!Number.isFinite(CAMH[k]))CAMH[k]=0;CAMH.lift=0;CAMH.want=0;FOC.a=0;FOC.p=null;camInit=false;
   c.position.copy(CGOOD.p);c.quaternion.copy(CGOOD.q);c.fov=CGOOD.fov;c.updateProjectionMatrix();c.updateMatrixWorld();}
 function updateCamera0(dt,t){
+  if(S.instCam&&S.instCam(camera,dt,camYaw,camPitch)){camInit=false;CE.p.copy(camera.position);CE.q.copy(camera.quaternion);CE.fov=camera.fov;CE.t=0;return;}/* the instant camera (instantcam.js): raised to her eye, the view through its little window; handed back eased (S.camEase) */
   if(S.camOverride&&S.indoor){S.camOverride(camera,dt);camInit=false;CE.p.copy(camera.position);CE.q.copy(camera.quaternion);CE.fov=camera.fov;CE.t=0;return;}/* home.js: the TV, up close */
   if(S.camOut&&!S.indoor){S.camOut(camera,dt);camPos.copy(camera.position);if(S.camOutTgt)camTgt.copy(S.camOutTgt);CE.p.copy(camera.position);CE.q.copy(camera.quaternion);CE.fov=camera.fov;CE.t=0;return;}/* events.js: a quiet moment at the memorial */
   const camK=S.camBack>0?2.2:12;S.camBack=Math.max(0,(S.camBack||0)-dt);/* (and the slow way back after it) */
@@ -903,10 +905,10 @@ function tick(){
   const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale;S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);
   // --- input -> Miko
-  let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
+  let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!S.camHold&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
   if(k.KeyW||k.ArrowUp)iy+=1;if(k.KeyS||k.ArrowDown)iy-=1;if(k.KeyA||k.ArrowLeft)ix-=1;if(k.KeyD||k.ArrowRight)ix+=1;
   let run=k.ShiftLeft||k.ShiftRight,sneak=k.KeyC||k.ControlLeft,jump=k.Space,sniff=k.KeyF;
-  const tp=started&&!anyUI()&&!S.waking&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
+  const tp=started&&!anyUI()&&!S.waking&&!S.camHold&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
   const gp=started&&!anyUI()&&!S.waking?readPad():null;if(gp){ix+=gp.x;iy-=gp.y;camYaw-=gp.cx*rdt*2.4;camPitch=clamp(camPitch+gp.cy*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();run=run||gp.run;sneak=sneak||gp.sneak;jump=jump||gp.jump;sniff=sniff||gp.sniff;if(gp.bark&&!padPrev.bark&&A.dog.barkT<=0){A.doBark();countBark();}if(gp.sit&&!padPrev.sit)A.dog.sitReq=!A.dog.sitReq;padPrev=gp;}
   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);let dx=fx*iy+(-fz)*ix,dz=fz*iy+fx*ix;const il=Math.hypot(dx,dz);if(il>1){dx/=il;dz/=il;}
   let mg=Math.min(1,il);if(S.auto){if(il>0.05||jump)S.auto=null;else if(started&&!anyUI()&&!S.waking){const a=S.auto(dt);if(a){dx=a.dx;dz=a.dz;mg=a.mag;}else S.auto=null;}}/* (onboard.js: her own way down from the bed after the waking; a key of yours and she's yours) */

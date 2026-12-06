@@ -127,8 +127,8 @@ const ART = { p: [3.65, 1.48, 4.07], st: [4.25, 4.07] };
 /* the walls' pictures and the guitars, each looked at closely like the hall's paintings (2026-12-05, the owner: "look at guitars. look at other
    posters"): p the middle of the thing, f the way its face looks (u, v), w and h its size (the camera backs off till it fits), st where Miko sits */
 const LOOKS = [{ k: 'paintings', n: 'Three paintings', s: 'THE HALL WALL', p: ART.p, f: [1, 0], w: 0.9, h: 0.75, st: ART.st, D: 1.38 },
-  { k: 'p2001', n: '2001: A Space Odyssey', s: 'THE LIVING ROOM', p: [7.05, 1.7, 7.795], f: [-1, 0], w: 0.58, h: 0.85 },
-  { k: 'precords', n: 'Two records', s: 'THE LIVING ROOM', p: [7.05, 1.7, 8.565], f: [-1, 0], w: 0.46, h: 0.74 },
+  { k: 'p2001', n: '2001: A Space Odyssey', s: 'THE LIVING ROOM', p: [7.05, 1.7, 7.795], f: [-1, 0], w: 0.58, h: 0.85, couch: 1, st: [4.85, 7.795] },
+  { k: 'precords', n: 'Two records', s: 'THE LIVING ROOM', p: [7.05, 1.7, 8.565], f: [-1, 0], w: 0.46, h: 0.74, couch: 1, st: [4.85, 8.565] },
   { k: 'phouse', n: 'The house', s: 'THE LIVING ROOM', p: [6.62, 1.5, 9.94], f: [0, -1], w: 0.38, h: 0.48 },
   { k: 'pband', n: 'The band collage', s: 'OVER THE TV', p: [3.66, 1.92, 7.7], f: [1, 0], w: 1.42, h: 0.44 },
   { k: 'ppaul', n: 'Paul McCartney, Got Back', s: 'THE LIVING ROOM', p: [3.66, 2.06, 5.9], f: [1, 0], w: 0.5, h: 0.66 },
@@ -150,8 +150,13 @@ export function actCands(L, C) { if (!L || !APT.group || !FURN.built) return;
     for (const T of TOIL) { const wu = T.at[0] + 0.09 * Math.sin(T.a), wv = T.at[1] + 0.09 * Math.cos(T.a); push(T.k, d(...T.st), 0.62, 'X flush', [wu, 0.4, wv], 0.42, () => { goTo(T.st, [wu, wv]); flush(T); }, undefined, [T.at[0], T.at[1], 0.22, 0.33, 0, 0.84, T.a]); }/* (the line: the whole toilet) */
     for (const T of TAPS) push(T.k, d(...T.st), T.r, RUN.taps[T.k] ? 'X turn off the tap' : 'X turn on the tap', [T.bowl[0], T.to + 0.06, T.bowl[1]], 0.36, () => { goTo(T.st, T.bowl); tap(T); });
     for (const M of LAUN) push(M.k, Math.hypot(L.u - 5.22, (L.v - LV) * 0.8), 0.72, RUN.laun[M.k] ? `X stop the ${M.name}` : `X start the ${M.name}`, [LU, M.y, LV], 0.42, () => { goTo(null, [LU, LV]); laundry(M); });
-    for (const o of LOOKS) push(o.k, o.k === 'paintings' ? Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8) : Math.hypot(L.u - o.st[0], L.v - o.st[1]), o.k === 'paintings' ? 1.0 : 0.85, o.k === 'paintings' ? 'X look at the paintings' : o.g ? 'X look at the guitar' : 'X look at the poster', o.p, Math.max(o.w, o.h) * 0.7, () => { goTo(o.st, [o.p[0], o.p[2]]); startLook(o); }, undefined, o.box);
+    for (const o of LOOKS) if (!o.couch) push(o.k, o.k === 'paintings' ? Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8) : Math.hypot(L.u - o.st[0], L.v - o.st[1]), o.k === 'paintings' ? 1.0 : 0.85, o.k === 'paintings' ? 'X look at the paintings' : o.g ? 'X look at the guitar' : 'X look at the poster', o.p, Math.max(o.w, o.h) * 0.7, () => { goTo(o.st, [o.p[0], o.p[2]]); startLook(o); }, undefined, o.box);
     if (FURN.lava) push('lava', Math.hypot(L.u - 4.38, (L.v - FURN.lava.v) * 0.85), 0.78, 'X stare at the lava lamp', [FURN.lava.u, FURN.lava.y - 0.05, FURN.lava.v], 0.34, () => { goTo(null, [FURN.lava.u, FURN.lava.v]); startLava(); }, undefined, [FURN.lava.u, FURN.lava.v, 0.1, 0.84, 1.48]); }/* (the line: the whole lamp, its base too) */
+  /* the two posters over the sofa (2026-12-05, the owner: "looking at the posters behind the sofa is hard"): from the sofa itself, or from the floor
+     in front of it, whichever of the two is nearer along the sofa; Miko stays where she is and the camera goes up to the poster */
+  { const c = APT.couch, onC = c && L.u > c[0] - 0.05 && L.u < c[1] + 0.1 && L.v > c[2] && L.v < c[3] && L.y < 0.9, front = L.y < 0.3 && L.u > 4.0 && L.u <= c[0] + 0.05 && L.v > c[2] - 0.3 && L.v < c[3];
+    if (onC || front) { let best = null, bd = 9; for (const o of LOOKS) if (o.couch) { const dd = Math.abs(L.v - o.p[2]); if (dd < bd) { bd = dd; best = o; } }
+      if (best) push(best.k, bd * 0.5, 0.9, 'X look at the poster', best.p, Math.max(best.w, best.h) * 0.7, () => { startLook(best); }, undefined, best.box); } }
   { const T = APT.tub; if (T && !ACT.bombUsed) { const inT = L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < T[3]; push('bomb', inT ? 0.3 : Math.hypot(L.u - 8.74, (L.v - 2.5) * 0.8), 0.75, 'X add a bath bomb', [8.55, T[5], 1.95], 0.4, () => { goTo(null, [8.55, 1.95]); bomb(); }); } }
   if (onBed(L) && L.v > 7.1 && L.u < 1.7) push('book', d(0.75, 7.78), 0.85, 'X read', [0.57, 0.6, 8.0], 0.26, () => { goTo(null, [0.57, 8.0]); openBook(); });/* the book on Mark's bedside table (the one by the window): from on the bed */
   regCands(L, C); }

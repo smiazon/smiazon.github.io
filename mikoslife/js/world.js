@@ -968,6 +968,9 @@ function bizSplit(P,u0,u1,nx,nz){const pcs=[];let cur=null;for(let u=u0+0.125;u<
   for(let i=0;i<pcs.length;i++){const p=pcs[i];if(pcs.length>1&&p.b-p.a<1.4){const L=pcs[i-1],R=pcs[i+1];if(!R||(L&&L.b-L.a>=R.b-R.a))L.b=p.b;else R.a=p.a;pcs.splice(i,1);i=-1;}}
   return pcs;}
 /* every street-level bay drawn (shopfronts and doors), on an 8 m grid: the signs sit over a business's own bays, on their fascia */
+/* every street door drawn (shop doors, house doors, entrances, stoops), for the residents who go in and out by them (society.js doors):
+   x,z its foot centre on the wall, nx,nz out, w,h its opening, y its ground (absolute), k the kind (a trade's entKind, 'house', 'main', 'stoop'), col its leaf */
+export const DOORREG=[];const doorReg=(x,z,nx,nz,w,h,y,k,col)=>{const l=hyp(nx,nz)||1;DOORREG.push({x,z,nx:nx/l,nz:nz/l,w,h,y,k,col});};
 const BAYS=new Map();function bayReg(b){const k=Math.floor((b.x0+b.x1)/16)*65536+Math.floor((b.z0+b.z1)/16);let a=BAYS.get(k);if(!a)BAYS.set(k,a=[]);a.push(b);}
 /* every upper window drawn (interior() panes above the street storey), on a 4 m grid: no sign or blade goes over one */
 const WINREG=new Map();function winReg(x,z,yw,h,w,ry){const k=Math.floor(x/4)*65536+Math.floor(z/4);let a=WINREG.get(k);if(!a)WINREG.set(k,a=[]);a.push([x,z,yw,h,w,Math.sin(ry),Math.cos(ry)]);}
@@ -1052,7 +1055,7 @@ function terrace(F,s0){if(hyp(F.ax+F.tx*s0+194.85,F.az+F.tz*s0-431.1)<9)return;/
 function stoop(P,ry,s,n,wood){// Montréal stoop: n steps up to the door, iron railings
   const col=wood?0x5a4030:0x8a8680;for(let k=0;k<n;k++){B(...P(s,0.25+(n-k)*0.3-0.15,k*0.18),1.5,0.18,0.3*(n-k)+0.05,col,ry);}
   if(n>=3)for(const q of [-0.78,0.78]){const [x0,,z0]=P(s+q,0.25+n*0.3,0);const [x1,,z1]=P(s+q,0.3,0);props.add(BOXB,mat((x0+x1)/2,0.9+n*0.09,(z0+z1)/2,Math.atan2(n*0.18,n*0.3)*(1),ry,0,0.03,0.03,n*0.3+0.2),0x141418);for(let t=0;t<=n;t+=2){const [px,,pz]=P(s+q,0.3+t*0.3,0);props.add(CYLB,mat(px,(n-t)*0.18,pz,0,0,0,0.015,0.95,0.015),0x141418);}}}
-function door(P,ry,s,y,w,h,col,lit){B(...P(s,0.06,y),w+0.24,h+0.16,0.14,0x3a3632,ry);B(...P(s,0.1,y),w,h,0.08,col,ry);glow.add(BOXB,mat(...P(s,0.15,y+h-0.05),0,ry,0,w*0.85,0.3,0.02),0xffd49a,lit?1.2:0.3);}
+function door(P,ry,s,y,w,h,col,lit){{const q=P(s,0,y),n=P(s,1,y);doorReg(q[0],q[2],n[0]-q[0],n[2]-q[2],w,h,(TERR.anchor!=null?TERR.anchor:terrainAt(q[0],q[2]))+y,y>0.3?'stoop':w>1.5?'main':'house',col);}B(...P(s,0.06,y),w+0.24,h+0.16,0.14,0x3a3632,ry);B(...P(s,0.1,y),w,h,0.08,col,ry);glow.add(BOXB,mat(...P(s,0.15,y+h-0.05),0,ry,0,w*0.85,0.3,0.02),0xffd49a,lit?1.2:0.3);}
 function entrance(F,P,ry,s,k){
   if(k==='garage'){B(...P(s,0.06,0),3.0,2.8,0.1,0x5a5c60,ry);for(let y=0.3;y<2.8;y+=0.35)B(...P(s,0.12,y),2.9,0.03,0.04,0x3a3c40,ry);glow.add(BOXB,mat(...P(s,0.3,3.0),0,ry,0,0.3,0.12,0.2),0xfff0d0,2);addLight(...P(s,1.2,2.8),0xfff0d0,4,6);return;}
   if(k==='main'){door(P,ry,s,0,1.8,2.7,0x1a1a1a,true);for(const q of [-1.25,1.25]){glow.add(SPH0,mat(...P(s+q,0.2,2.45),0,0,0,0.1,0.13,0.1),0xffe0b0,2.2);addHalo(...P(s+q,0.32,2.45),0.9,'#ffe0b0',0.35);}addLight(...P(s,1.5,2.6),0xffe0b0,4,7);return;}/* two lamps by the door, no black slab canopy */
@@ -2210,6 +2213,8 @@ function buildApartment(){
     add(parts,BX,6.5,0.95,3.68,0.55,0.012,0.42,0x7a7e86);add(parts,BX,6.5,0.88,3.68,0.5,0.14,0.38,0x8a8e96);add(parts,CY,6.5,1.1,3.95,0.02,0.28,0.02,CHROME);add(parts,TOH,6.5,1.24,3.88,0.08,0.08,0.08,CHROME,PI/2);add(parts,CY,6.5,1.18,3.8,0.014,0.1,0.014,CHROME);
     add(parts,CY,6.85,1.04,3.95,0.03,0.14,0.03,0xe8e4dc);add(parts,BX,7.25,0.97,3.7,0.3,0.03,0.32,CHROME);/* the rack (its plates: homefurn.js) */
     /* (no bar stools: the peninsula's living side stays clear) */
+    /* the counter tops as Miko walks them (2026-12-05, the owner: "the edge of the counter tops makes me fall"): the cabinets' boxes stopped short of the tops (the peninsula's 25 cm overhang, the run's lip), so the ground went from under her a step before the edge. Now the ground is the top itself, out to its edges */
+    obbL(6.43,1.9325,1.315,0.3325,FY+0.92,FY+0.86);obbL(7.44,2.8,0.32,0.6,FY+0.92,FY+0.86);obbL(6.555,(pv0+pv1)/2,1.21,(pv1-pv0)/2,FY+0.945,FY+0.87);
     for(const u of [5.8,6.5,7.2]){add(parts,CY,u,2.2,3.83,0.006,1.1,0.006,0x2a2a2e);add(parts,CY,u,1.6,3.83,0.12,0.18,0.12,0x1f4a3a);add(lit,SP,u,1.5,3.83,0.07,0.05,0.07,0xc8642c);}
     // counter clutter: coffee machine, kettle, knife block, board, fruit, crock, herbs
     add(parts,BX,5.35,1.08,1.78,0.22,0.32,0.28,0x2a2a2e);add(parts,CY,5.35,0.95,1.9,0.04,0.06,0.04,WHITE);add(lit,BX,5.35,1.17,1.921,0.06,0.02,0.004,0x60ff90);
@@ -4800,7 +4805,7 @@ function streetBay(P,ry,u0,u1,kind,o){const KY=o.KY||1,bw=u1-u0,uc=(u0+u1)/2,FR=
     // the door (recessed, glazed, a kick plate and a brass handle), the display glass between mullions, a transom of small panes
     /* (a signed business's door is centred in its bay, display glass either side, and as wide as its trade wants: automatic doors, double doors, a single one) */
     const EN=o.ent||'',dl=!!o.doorLeft,mid=!!(o.doorMid&&o.door);const dw=o.door?Math.min({boutique:1.0,bar:1.0,resto:1.6,cafe:1.5,fast:1.7,bank:1.6,hotel:1.7,grocery:2.3}[EN]||1.15,gw*(EN==='grocery'?0.72:/^(resto|cafe|fast|bank|hotel)$/.test(EN)?0.56:0.42)):0;
-    const du=mid?gc:dl?L0+dw/2:L1-dw/2,g0=riser+0.06,gh=top-trans-g0;bay(top,top+(fasc||0.14),!!o.door,BQ?{yb:TERR.anchor!=null?TERR.anchor:terrainAt(bcx,bcz),g0:g0*KY,gt:(top-trans)*KY,gw,dw,dx:P(du,0)[0],dz:P(du,0)[1]}:null);
+    const du=mid?gc:dl?L0+dw/2:L1-dw/2,g0=riser+0.06,gh=top-trans-g0;bay(top,top+(fasc||0.14),!!o.door,BQ?{yb:TERR.anchor!=null?TERR.anchor:terrainAt(bcx,bcz),g0:g0*KY,gt:(top-trans)*KY,gw,dw,dx:P(du,0)[0],dz:P(du,0)[1]}:null);if(o.door){const [qx,qz]=P(du,0);doorReg(qx,qz,BN[0],BN[1],dw,(top-trans)*KY,TERR.anchor!=null?TERR.anchor:terrainAt(bcx,bcz),EN||'shop',SF&&SF.dc?hexN(SF.dc):modern?0x2a2c30:FR);}
     const SEG=!o.door?[[L0,L1]]:mid?[[L0,gc-dw/2],[gc+dw/2,L1]]:dl?[[L0+dw,L1]]:[[L0,L1-dw]];let a0=SEG[0][0],a1=SEG[0][1];for(const g of SEG)if(g[1]-g[0]>a1-a0){a0=g[0];a1=g[1];}
     for(const [b0,b1] of SEG)if(b1-b0>0.4){gi((b0+b1)/2,0.04,g0,b1-b0,gh,ik,k);/* the end bay shows the shop's own room too (it had a bare plinth display, the same in every shop) */const n=SF?Math.max(1,Math.min(SF.mu|0||1,Math.floor((b1-b0)/0.4))):Math.max(1,Math.round((b1-b0)/(modern?1.7:1.1)));for(let i=1;i<n;i++)at(b0+i*(b1-b0)/n,0.12,g0,modern?0.05:0.07,gh,0.07,modern?0x2a2c30:FR);
       at((b0+b1)/2,0.12,g0+gh-0.06,b1-b0,0.07,0.08,modern?0x2a2c30:FR);for(const e of [b0,b1])at(e,0.12,g0,0.08,gh,0.08,modern?0x2a2c30:FR);}
@@ -4869,7 +4874,7 @@ function streetBay(P,ry,u0,u1,kind,o){const KY=o.KY||1,bw=u1-u0,uc=(u0+u1)/2,FR=
       if(st==='dome'){const [x,z]=P(uc,0.05);props.add(DOMEG,mat(x,(y0-dep)*KY,z,0,ry,0,aw,dep*KY,dep),C2[0]);}else if(st==='canopy')at(uc,0.05+dep/2,y0,aw,0.03,dep,C2[0]||0x7e949c);
       else{const th=0.42,ns=C2.length>1?Math.max(3,Math.round(aw/0.3)):1;for(let i=0;i<ns;i++){const su=uc-aw/2+(i+0.5)*aw/ns;const [x,z]=P(su,0.12+dep/2*Math.cos(th));props.add(BOXB,mat(x,(y0-dep/2*Math.sin(th))*KY,z,th,ry,0,aw/ns+0.005,0.04,dep),C2[i%C2.length]);if(st==='classic')at(su,0.12+dep*Math.cos(th),y0-dep*Math.sin(th)-0.2,aw/ns+0.005,0.2,0.03,C2[i%C2.length]);}}}
     return;}
-  if(kind==='door'){const dw=o.dw||Math.min(1.7,bw-0.9),dh=o.dh||Math.min(2.85,H-1.45),DC=o.DOOR||0x3a2414;if(!o.arch)bay(dh+0.62,dh+0.92,true);
+  if(kind==='door'){const dw=o.dw||Math.min(1.7,bw-0.9),dh=o.dh||Math.min(2.85,H-1.45),DC=o.DOOR||0x3a2414;if(!o.arch)bay(dh+0.62,dh+0.92,true);doorReg(bcx,bcz,BN[0],BN[1],dw,dh*KY,TERR.anchor!=null?TERR.anchor:terrainAt(bcx,bcz),BQ?'shop':'house',DC);
     at(uc,0.02,0,dw+0.16,dh+0.08,0.03,0x15120e);
     const DS=o.dstyle!==undefined?o.dstyle:Math.floor(((sd*41.3)%1)*5);/* 0 glazed double doors, 1 panelled double doors, 2 one door between sidelights, 3 one painted door and a panel, 4 a steel-framed glass door */
     if(DS===3){const lw=Math.min(1.0,dw*0.6),PC=[0x1e4a2e,0x5a1a22,0x1a2a4a,0x2a2a2a,0x8a6a2a][Math.floor(((sd*19.7)%1)*5)],lc=uc-(dw-lw)/2;at(lc,0.05,0.03,lw,dh-0.05,0.05,PC);for(const [py,ph] of [[0.2,dh*0.3],[dh*0.42,dh*0.44]])at(lc,0.085,py,lw-0.24,ph,0.025,dark(PC));

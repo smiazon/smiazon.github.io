@@ -882,6 +882,7 @@ function autoRes(f){const g=GT.n?GT.sum/GT.n:0;GT.avg=g;GT.sum=0;GT.n=0;const cp
 const PF=window.__mikoPF={on:false,acc:new Float64Array(12),n:0,names:['pre','dog','world','npc','fx','anim','cam','lights','audio','cull','render']};let pft=0;function pm(i){if(!PF.on)return;const n=performance.now();if(i>=0)PF.acc[i]+=n-pft;else PF.n++;pft=n;}
 function tick(){
   requestAnimationFrame(tick);pm(-1);const tk0=performance.now();
+  if(ui.map&&started){const r=Math.min(clock.getDelta(),0.05);frame++;if(!radioOpen())navCursorTick(r);if(frame%10===0){if(mapIn)drawMapIndoor();else drawMapOverlay();}return;}/* the map is open: the town holds still (no updates, no new frame), only the map keeps drawing; the last frame stays blurred behind it */
   const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale;S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);
   // --- input -> Miko

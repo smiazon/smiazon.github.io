@@ -1209,7 +1209,7 @@ body.playing #minimap.on{opacity:1!important}
 #mkphoto .cap{color:var(--ek-ink-2)!important}
 
 /* ---- the map (M): a page of ink, the carnet beside it ---- */
-#map{background:var(--ek-grain),var(--ek-paper-2)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#map{background:rgba(232,226,212,.28)!important;backdrop-filter:blur(14px) saturate(.85)!important;-webkit-backdrop-filter:blur(14px) saturate(.85)!important}/* the paused town, blurred behind the map */
 #map.open #mapwrap{animation:ekRefresh .38s var(--ek-ease) both}
 #map.open #mapcarnet{animation:ekIn .3s var(--ek-ease) both}
 #mapwrap{border:1px solid var(--ek-rule-2)!important;outline:0!important;box-shadow:var(--ek-page)!important;background:var(--ek-paper)}

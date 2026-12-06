@@ -30,7 +30,7 @@ export const PLACES=[
   {id:'champ',name:'Champ-de-Mars',sub:'the lawn by the old city walls',teaser:'a lawn under the old walls',x:78.6,z:-402.3,deg:187,g:null},
 ];
 for(const p of PLACES)p.yaw=(180-p.deg)*Math.PI/180;/* the spot tool's compass back to Miko's heading */
-const R_FIND=44,R_SEE=38,CELL=8,R_HINT=130;let hintSc=1;/* (the find radius used to be 30) */
+const R_SWIRL=240,R_FIND=44,R_SEE=38,CELL=8,R_HINT=130;let hintSc=1,swc=null,swg=null,swK=0,swD=-1,swT=0,swF=-1;/* (the find radius used to be 30) */
 const ST={found:[],seen:null,won:false};
 let fog=null,fg=null,fw=0,fh=0,ready=false,card=null,cardT=null,fx=null,hint=null,hintOn=false;
 
@@ -71,6 +71,9 @@ export function initExplore(){
   for(const id of ST.found){const p=PLACES.find(q=>q.id===id);if(p)punch(p.x,p.z,110);}
   fx=document.createElement('div');fx.id='dfx';fx.innerHTML='<svg class="frame" preserveAspectRatio="none"><rect x="0" y="0" width="100%" height="100%" pathLength="1000" style="--per:1000"/><rect pathLength="1000" style="--per:1000;x:7px;y:7px;width:calc(100% - 14px);height:calc(100% - 14px)"/></svg>'+['tl','tr','bl','br'].map(c=>`<div class="cn ${c}"><svg viewBox=\"0 0 220 220\"><g fill=\"none\" stroke-linecap=\"round\"><path class=\"ln\" d=\"M8 210 L8 40 Q8 8 40 8 L210 8\" stroke-width=\"3\"/><path class=\"ln\" d=\"M22 196 L22 52 Q22 22 52 22 L196 22\" stroke-width=\"1.4\"/><path class=\"ln\" d=\"M8 8 L62 62\" stroke-width=\"1.4\"/><path class=\"ln\" d=\"M36 36 m-20 0 a20 20 0 1 0 40 0 a20 20 0 1 0 -40 0\" stroke-width=\"1.2\"/><path class=\"ln\" d=\"M70 22 L70 34 M100 22 L100 30 M130 22 L130 34 M22 70 L34 70 M22 100 L30 100 M22 130 L34 130\" stroke-width=\"1.4\"/><path class=\"ln\" d=\"M36 4 L36 0 M4 36 L0 36 M62 62 L74 74 M74 78 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0\" stroke-width=\"1.2\"/></g></svg></div>`).join('');document.body.appendChild(fx);
   hint=document.createElement('div');hint.id='dhint';document.body.appendChild(hint);
+  /* (2026-12-06, the owner: hot and cold as a hand-drawn swirl: far off it has barely started, it winds outward the closer Miko gets, full at the find) */
+  hint.classList.add('sw');swc=document.createElement('canvas');swc.width=swc.height=192;swc.style.cssText='width:96px;height:96px;display:block';hint.appendChild(swc);swg=swc.getContext('2d');
+  {const st=document.createElement('style');st.textContent='html:root body #dhint.sw{padding:0!important;top:7vh}html:root body #dhint.sw::before{display:none!important}';document.head.appendChild(st);}
   card=document.createElement('div');card.id='discover';card.innerHTML='<div class="stamp"><b>TROUVÉ</b><em></em><small>MTL</small></div><div class="k"></div><div class="n"></div><div class="s"></div><div class="u"></div>';document.body.appendChild(card);
   ready=true;S.canFly=flyEarned()||DEVF();}/* (round 5: flying is the last reward, every place found) */
 // open the fog: a soft round hole
@@ -81,9 +84,15 @@ export function updateExplore(dt,pos){/* (the goal note is put up by the opening
   const i0=Math.floor((pos.x-X0)/CELL),j0=Math.floor((pos.z-Z0)/CELL),rc=Math.ceil(R_SEE/CELL);let changed=false;
   for(let j=j0-rc;j<=j0+rc;j++)for(let i=i0-rc;i<=i0+rc;i++){if(i<0||j<0||i>=fw||j>=fh)continue;const k=j*fw+i;if(ST.seen[k])continue;const cx=X0+i*CELL+CELL/2,cz=Z0+j*CELL+CELL/2;if(Math.hypot(cx-pos.x,cz-pos.z)>R_SEE)continue;ST.seen[k]=1;punch(cx,cz,R_SEE*0.55);changed=true;}
   saveT-=dt;if(changed&&saveT<=0){saveT=4;save();}
-  {let nd=1e9;for(const p of PLACES)if(!ST.found.includes(p.id))nd=Math.min(nd,Math.hypot(p.x-pos.x,p.z-pos.z));const on=nd<R_HINT&&nd>R_FIND;if(on!==hintOn){hintOn=on;hint.textContent='Something is near';hint.classList.toggle('on',on);}if(on){const k=1-(nd-R_FIND)/(R_HINT-R_FIND);hintSc+=(0.95+0.1*k-hintSc)*0.05;hint.style.scale=hintSc.toFixed(3);}}/* (a little bigger as it gets closer, a little smaller as it gets farther: 0.95 at the edge, 1.05 near the find) */
+  {let nd=1e9;for(const p of PLACES)if(!ST.found.includes(p.id))nd=Math.min(nd,Math.hypot(p.x-pos.x,p.z-pos.z));const on=nd<R_SWIRL&&nd>R_FIND;if(on!==hintOn){hintOn=on;hint.classList.toggle('on',on);if(on)swK=Math.max(0,1-(nd-R_FIND)/(R_SWIRL-R_FIND));}if(on){const k=Math.min(1,Math.max(0,1-(nd-R_FIND)/(R_SWIRL-R_FIND)));swK+=(k-swK)*Math.min(1,dt*1.5);swT+=dt;drawSwirl(swK,Math.floor(swT*8));}}/* (a little bigger as it gets closer, a little smaller as it gets farther: 0.95 at the edge, 1.05 near the find) */
   for(const p of PLACES){if(ST.found.includes(p.id))continue;if(Math.abs(p.x-pos.x)<R_FIND&&Math.abs(p.z-pos.z)<R_FIND&&Math.hypot(p.x-pos.x,p.z-pos.z)<R_FIND&&openPath(pos.x,pos.z,p.x,p.z))discover(p);}}
 /* found along the streets, never through a building: nothing built between Miko and the spot */
+/* the swirl: one pencil-thick line winding out from a little curl, up to five turns; it boils a little (8 fps) like the other hand-drawn lines */
+function drawSwirl(k,f){const n=Math.round(k*400);if(n===swD&&f===swF)return;swD=n;swF=f;const g=swg,W=192,c=W/2;g.clearRect(0,0,W,W);
+  const T=5*6.283,len=0.03+0.97*k,N=Math.max(8,Math.round(420*len)),sd=(f%3)*1.7;
+  const P=[];for(let i=0;i<=N;i++){const u=i/420,a=u*T,r=(3+u*82)*(1+0.035*Math.sin(a*0.5+sd)+0.025*Math.sin(a*1.3+2.1+sd*0.6));P.push([c+Math.cos(a+0.6)*r*0.96+1.2*Math.sin(u*9+sd),c+Math.sin(a+0.6)*r+1.2*Math.cos(u*7+sd)]);}
+  g.lineCap='round';g.lineJoin='round';
+  for(const pass of [0,1]){g.strokeStyle=pass?'#f7f4ec':'rgba(10,10,14,.5)';for(let i=1;i<P.length;i++){const u=i/420,w=(3.2+4.8*Math.min(1,u*1.6))*(1-0.55*Math.max(0,(i/P.length-0.92)/0.08))*(1+0.12*Math.sin(u*23+sd));g.lineWidth=pass?w:w+4;g.beginPath();g.moveTo(P[i-1][0],P[i-1][1]);g.lineTo(P[i][0],P[i][1]);g.stroke();}}}
 function openPath(ax,az,bx,bz){const L=Math.hypot(bx-ax,bz-az),n=Math.ceil(L/1.5);for(let i=1;i<n;i++){const f=i/n;if(maskAt(ax+(bx-ax)*f,az+(bz-az)*f)===M.BLD)return false;}return true;}
 
 function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,110);markFound(p.id);p.g=pairForFind(n);

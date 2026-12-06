@@ -17,7 +17,7 @@ import { createConsole } from './tvconsole.js';
 import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } from './wallmap.js';
 import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
 import { PLAY, PLAY_HINT, startPlay, playKey, updatePlay } from './homeplay.js';/* the keyboard and the drum kit, played */
-import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint } from './homevibe.js';/* the balcony table: sit, smoke, look out */
+import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint, tableRadio } from './homevibe.js';import { radioOn } from './radio.js';/* the balcony table: sit, smoke, look out */
 import { choose, nextPick, PICK, actCands, showPick, updateActs, actBusy, ACT, goTo } from './flatact.js';/* choosing what X does; the small things to do (taps, toilets, laundry, bath bomb, paintings, lava lamp, book) */
 import { updateLights } from './flatlights.js';/* the flat's lights: the tablet, the switches, the ceiling lights, scenes */
 import { updatePC } from './flatpc.js';/* the two computers on the desks: Emily's (Sheets, Zoomies, Makko Snacks), Mark's (Beats, Makko Snacks) */
@@ -239,7 +239,8 @@ function hot(L, dt = 0) {
     if (FURN.tank) tryH('tank', d(FURN.tank[0], FURN.tank[1] + 0.3), 0.95, 'X look at the fish', [FURN.tank[0], FURN.tank[2], FURN.tank[1]], 0.35, false, [FURN.tank[0], FURN.tank[1], 0.175, 0.1, 0.945, 1.3]);/* (the line: the tank, not the counter under it) */
     if (FURN.piano) { const s = FURN.piano.seat; tryH('piano', L.y > 0.4 ? d(s[0], s[1]) * 0.5 : Math.hypot(L.u - (s[0] - 0.4), (L.v - s[1]) * 0.7), 0.7, 'X play piano', [FURN.piano.bench[0], 0.45, FURN.piano.bench[1]], 0.7, false, [FURN.piano.bench[0], FURN.piano.bench[1], 0.18, 0.48, 0, 0.53]); }/* (its line round the bench) *//* from in front of the bench, or on it */
     if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums', [s[0], 0.42, s[1]], 0.45, false, [s[0], s[1], 0.21, 0, 0.56]); }/* (its line round the throne) */
-    if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe', [V.seat[0], 0.5, V.seat[1]], 0.6, false, [V.seat[0], V.seat[1], 0.23, 0.23, 0, 0.95]); } }/* (its line round the whole chair) *//* (out on the balcony only: never through the bedroom window) */
+    if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe', [V.seat[0], 0.5, V.seat[1]], 0.6, false, [V.seat[0], V.seat[1], 0.23, 0.23, 0, 0.95]);
+      const R = FURN.radio; if (R) { const on = radioOn(); tryH('balradio', d(R.u, R.v) - (on ? 0.25 : -0.1), 0.95, on ? 'X turn off the radio' : 'X turn on the radio', [R.u, R.y, R.v], 0.2, false); } }/* the table radio, standing beside it (2026-12-06, the owner: "turn off the radio from the balcony without sitting on the chair"); while it plays it comes first */ }/* (its line round the whole chair) *//* (out on the balcony only: never through the bedroom window) */
   actCands(L, C); return choose(C, dt); }
 /* into place (2026-12-01): every thing here has Miko walk, turn, step up into its spot in 0.3-0.6 s (flatact.js goTo, actors.js moveToPose),
    never a jump and a snap; the thing works from the moment X is pressed. lie: lying or curled on the sofa or a bed, she only turns her head */
@@ -254,6 +255,7 @@ function use(h) {
   if (h.k === 'tank') { goTo(null, [FURN.tank[0], FURN.tank[1]]); setTank(true); return; }
   if (h.k === 'piano' || h.k === 'drums') { startPlay(h.k); blip(900, 0.05, 0.03); return; }
   if (h.k === 'vibe') { startVibe(); return; }
+  if (h.k === 'balradio') { tableRadio(); return; }
   if (h.k === 'bed') { const b = FURN.bed; settle(b[0] + 0.55, 0.56, (b[2] + b[3]) / 2, b[1], (b[2] + b[3]) / 2); H.bedNap = true; return; }/* in, by the pillows, facing the TV */
   if (h.k === 'records') { goTo(null, APT.records); openFlow(true); }
   if (h.k === 'map') { const sp = wallMapSpot(); if (sp) goTo(null, [sp[0] + 0.5, sp[1]]); openWallMap(); }

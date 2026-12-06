@@ -158,6 +158,7 @@ export function vibeKey(e) { const c = e.code; if (e.ctrlKey || e.metaKey || e.a
 // settings), turned on and off and tuned from the chair; the last station is the one it comes back on with (Mark's show, always there, the first time)
 /* tuned from the chair, it plays from the table: heard through the flat's walls as she walks off (until she tunes her own, Q) */
 addEventListener('miko-tune', () => { if (!VB.tuning) VB.radioAt = false; });
+export function tableRadio() { radio(0); }/* (from beside the table, no need to sit: home.js) */
 function radio(d) { VB.tuning = true; VB.radioAt = true; try { radio0(d); } finally { VB.tuning = false; } }
 function radio0(d) { const on = radioOn(), n0 = radioStation(); if (!VB.last) VB.last = n0 || 2;
   if (!d) { if (on) { VB.last = n0; tune(0); } else tune(stationUnlocked(VB.last) ? VB.last : 1); return; }

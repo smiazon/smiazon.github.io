@@ -263,72 +263,231 @@ export function stopAct() { const a = ACT.on; if (!a) return; ACT.on = null; S.h
 // ---------------------------------------------------------------- the book: The Anthropocene Reviewed, on Mark's bedside table. Its text is NOT in the game (it is
 // copyrighted): the reader loads data/book/anthropocene.json, a file kept on the owner's Mac only (git-ignored, never published:
 // data/media_manifest.py lists it only from git, serve.py from disk). Without it a few placeholder pages show how it reads.
-// The file's format (paste the text in; either "text", split into pages by itself at paragraph breaks, or "pages", one string a page):
-//   { "title": "The Anthropocene Reviewed", "author": "John Green",
-//     "chapters": [ { "title": "Introduction", "text": "First paragraph.\n\nSecond paragraph." },
-//                   { "title": "You'll Never Walk Alone", "pages": ["the first page's text", "the second page's text"] } ] }
-const BOOKF = 'data/book/anthropocene.json';
+// The file (2026-12-06, made from the owner's epub): { "title", "author", "chapters": [ { "title", "blocks": [[kind, html], ...] } ] }, kind p (a paragraph),
+// f (a chapter's first), b (a section break), q (a verse or quoted line), n (a footnote); html keeps only <i> and <sc>. The older shapes still read:
+// { "title": "...", "text": "First paragraph.\n\nSecond." } or { "title": "...", "pages": ["...", "..."] }.
+// (2026-12-06, the owner: "a real page turn, keep the book always there, the UI DIY, white lines moving with white text moving") the pages are laid
+// out once at one size (PW x PH, measured line by line in a hidden column) and the whole book is scaled to the screen; a turn is a real fold: the
+// page's corner comes over along a fold line (the bisector of where the corner was and where it is), the folded part shows the next page's back,
+// a shadow on the page beneath and a sheen on the curl; keys, a click on a page or a drag of its corner, released past the spine or with a flick.
+const BOOKF = 'data/book/anthropocene.json', BOOKC = 'data/book/cover.jpg';/* (2026-12-06, the owner: "the real cover": the epub's own cover image, git-ignored like the text; without it the drawn cover) */
+const PW = 460, PH = 620, HC = PH - 46 - 50;/* one page, and its text's height (46 top, 50 bottom; 40 a side: 380 wide) */
+const GRAIN = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .3  0 0 0 0 .22  0 0 0 .07 0'/></filter><rect width='160' height='160' filter='url(%23g)'/></svg>")`;
 const bcss = document.createElement('style'); bcss.textContent = `
-#bookv{position:fixed;inset:0;z-index:7;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(20,18,15,.55);opacity:0;transition:opacity .35s var(--ek-ease,ease);user-select:none}
+#bookv{position:fixed;inset:0;z-index:7;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(20,18,15,.6);opacity:0;transition:opacity .35s var(--ek-ease,ease);user-select:none;-webkit-user-select:none;touch-action:none}
 #bookv.on{display:flex}#bookv.in{opacity:1}
-#bookv .bk{position:relative;display:flex;justify-content:center;width:min(92vw,1000px);aspect-ratio:1.5;max-height:78vh;filter:drop-shadow(0 18px 30px rgba(10,8,6,.45))}
-#bookv .pg{position:relative;flex:1;padding:6.5% 7% 8%;box-sizing:border-box;background:#f3ecdc url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .3  0 0 0 0 .22  0 0 0 .07 0'/></filter><rect width='160' height='160' filter='url(%23g)'/></svg>");color:#26221c;font:400 clamp(12px,1.45vw,16px)/1.62 'Literata',Georgia,serif;overflow:hidden;cursor:pointer}
-#bookv .pg.l{border-radius:4px 0 0 4px;box-shadow:inset -26px 0 30px -18px rgba(60,40,20,.38)}#bookv .pg.r{border-radius:0 4px 4px 0;box-shadow:inset 26px 0 30px -18px rgba(60,40,20,.38)}
-#bookv .pg::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 90%,rgba(0,0,0,.04))}#bookv .pg.l::after{background:linear-gradient(270deg,transparent 90%,rgba(0,0,0,.04))}
-#bookv .pg p{margin:0;text-indent:1.4em;text-align:justify;hyphens:auto}#bookv .pg p.first{text-indent:0}
-#bookv .pg h2{font:italic 400 1.55em/1.2 'Literata',Georgia,serif;margin:12% 0 9%;text-align:center}
-#bookv .pg .no{position:absolute;left:0;right:0;bottom:4.5%;text-align:center;font:400 .8em 'Literata',Georgia,serif;color:#8a8070}
-#bookv .pg .run{position:absolute;left:0;right:0;top:3.5%;text-align:center;font:italic 400 .72em 'Literata',Georgia,serif;color:#9a9080;letter-spacing:.04em}
-#bookv .pg.blank{cursor:default}
-#bookv .ttl{text-align:center;margin-top:30%}#bookv .ttl b{display:block;font:400 2.1em/1.15 'Literata',Georgia,serif;letter-spacing:.01em}#bookv .ttl i{display:block;margin-top:10%;font:italic 400 1.1em 'Literata',Georgia,serif;color:#5f5a52}
-#bookv .toc h3{font:500 .72em 'Inter',sans-serif;letter-spacing:.18em;text-align:center;margin:6% 0 7%;color:#5f5a52}
-#bookv .toc a{display:flex;align-items:baseline;gap:.5em;padding:.18em 0;color:inherit;text-decoration:none;cursor:pointer}#bookv .toc a:hover{font-style:italic}
-#bookv .toc a span{flex:1;border-bottom:1px dotted rgba(38,34,28,.35);transform:translateY(-.3em)}
-#bookv .cover{flex:0 0 auto;width:min(46vw,500px);aspect-ratio:.68;max-height:78vh;border-radius:3px 6px 6px 3px;background:#1d2a44 url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .06 0'/></filter><rect width='120' height='120' filter='url(%23g)'/></svg>");box-shadow:inset 9px 0 12px -6px rgba(0,0,0,.5),inset -2px 0 0 rgba(255,255,255,.06);color:#e8c879;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;position:relative}
-#bookv .cover::before{content:'';position:absolute;inset:5%;border:1px solid rgba(232,200,121,.45)}
-#bookv .cover .t{font:400 clamp(24px,3.6vw,44px)/1.12 'Literata',Georgia,serif;letter-spacing:.02em;padding:0 12%}#bookv .cover .rule{width:18%;height:1px;background:rgba(232,200,121,.6);margin:9% 0}
-#bookv .cover .a{font:500 clamp(11px,1.1vw,14px) 'Inter',sans-serif;letter-spacing:.28em;text-transform:uppercase}
-#bookv .bar{display:flex;align-items:center;gap:14px;margin-top:18px;padding:8px 14px;background:var(--ek-sheet,#efebe2);border:1px solid var(--ek-rule);box-shadow:var(--ek-slip);border-radius:2px;font:400 12px var(--ek-sans,sans-serif);color:var(--ek-ink,#1f1d1a)}
-#bookv .bar input[type=range]{width:min(40vw,380px);accent-color:#1f1d1a}#bookv .bar input[type=number]{width:4.2em;font:inherit;padding:2px 4px;border:1px solid var(--ek-rule-2);border-radius:2px;background:var(--ek-paper-2,#e5e0d4);color:inherit}
-#bookv .bar .k{color:var(--ek-ink-2,#5f5a52)}
-#bookv.flip .bk{animation:bkFlip .3s var(--ek-ease,ease)}@keyframes bkFlip{0%{opacity:.35}100%{opacity:1}}
+#bookv .sw{position:relative;flex:0 0 auto;cursor:pointer}#bookv .stage{position:absolute;left:0;top:0;width:${PW * 2}px;height:${PH}px;transform-origin:0 0}#bookv .bk{position:absolute;inset:0}
+#bookm{position:fixed;left:-4000px;top:0;visibility:hidden;pointer-events:none;contain:layout style}
+.bkroot .pg{position:absolute;top:0;width:${PW}px;height:${PH}px;box-sizing:border-box;padding:46px 40px 50px;background:#f3ecdc ${GRAIN};color:#26221c;font:400 15px/1.62 'Literata',Georgia,serif;overflow:hidden}
+.bkroot .col{position:absolute;left:0;top:0;width:${PW - 80}px;font:400 15px/1.62 'Literata',Georgia,serif}
+#bookv .pg.l{left:0;border-radius:4px 0 0 4px;box-shadow:inset -26px 0 30px -18px rgba(60,40,20,.38)}#bookv .pg.r{left:${PW}px;border-radius:0 4px 4px 0;box-shadow:inset 26px 0 30px -18px rgba(60,40,20,.38)}
+#bookv .pg.l.st{box-shadow:inset -26px 0 30px -18px rgba(60,40,20,.38),-1px 1px 0 #e2d8c3,-2px 2px 0 #d6cbb4,-3px 3px 0 #c9bda4,-5px 6px 10px rgba(0,0,0,.3)}
+#bookv .pg.r.st{box-shadow:inset 26px 0 30px -18px rgba(60,40,20,.38),1px 1px 0 #e2d8c3,2px 2px 0 #d6cbb4,3px 3px 0 #c9bda4,5px 6px 10px rgba(0,0,0,.3)}
+#bookv .pg.k-none{visibility:hidden}#bookv .pg.k-inside{background:#ddd2ba ${GRAIN}}
+.bkroot p{margin:0;text-indent:1.4em;text-align:justify;hyphens:auto;-webkit-hyphens:auto}.bkroot p:is(.f,.a,.cont,.q,.n){text-indent:0}.bkroot p.split{text-align-last:justify}
+.bkroot p.q{text-align:left;padding-left:1.6em;hyphens:manual;-webkit-hyphens:manual}.bkroot p.n{font-size:.84em;line-height:1.6}.bkroot .sc{font-variant:small-caps;letter-spacing:.04em}
+.bkroot .brk{height:1.62em;position:relative}.bkroot .brk::after{content:'';position:absolute;left:46%;right:46%;top:50%;border-top:1px solid rgba(38,34,28,.45)}.bkroot .gap{height:.6em}
+.bkroot .nrule{height:1.4em;position:relative}.bkroot .nrule::after{content:'';position:absolute;left:0;width:28%;top:45%;border-top:1px solid rgba(38,34,28,.35)}
+.bkroot h2{font:italic 400 1.55em/1.25 'Literata',Georgia,serif;margin:0;padding:44px 0 34px;text-align:center}
+.bkroot .no{position:absolute;left:0;right:0;bottom:20px;text-align:center;font:400 12px 'Literata',Georgia,serif;color:#8a8070}
+.bkroot .run{position:absolute;left:40px;right:40px;top:19px;text-align:center;font:italic 400 11px 'Literata',Georgia,serif;color:#9a9080;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bkroot .ttl{text-align:center;margin-top:40%}.bkroot .ttl b{display:block;font:400 2.1em/1.15 'Literata',Georgia,serif;letter-spacing:.01em}.bkroot .ttl i{display:block;margin-top:12%;font:italic 400 1.1em 'Literata',Georgia,serif;color:#5f5a52}
+.bkroot .toc h3{font:500 11px 'Inter',sans-serif;letter-spacing:.18em;text-align:center;margin:0;padding:20px 0 24px;color:#5f5a52}
+.bkroot .toc a{display:flex;align-items:baseline;gap:.5em;height:1.62em;color:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}.bkroot .toc a:hover em{font-style:italic}
+.bkroot .toc a em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.bkroot .toc a span{flex:1;min-width:1.2em;border-bottom:1px dotted rgba(38,34,28,.35);transform:translateY(-.3em)}
+#bookv .pg.k-cover{padding:0;border-radius:3px 7px 7px 3px;background:#1d2a44 url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .06 0'/></filter><rect width='120' height='120' filter='url(%23g)'/></svg>");color:#e8c879;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#bookv .pg.r.k-cover{box-shadow:inset 9px 0 12px -6px rgba(0,0,0,.5),1px 1px 0 #e2d8c3,2px 2px 0 #d6cbb4,3px 3px 0 #c9bda4,5px 6px 12px rgba(0,0,0,.35)}
+#bookv .k-cover::before{content:'';position:absolute;inset:5%;border:1px solid rgba(232,200,121,.45)}
+#bookv .k-cover .t{font:400 40px/1.12 'Literata',Georgia,serif;letter-spacing:.02em;padding:0 12%}#bookv .k-cover .rule{width:18%;height:1px;background:rgba(232,200,121,.6);margin:9% 0}
+#bookv .k-cover .a{font:500 13px 'Inter',sans-serif;letter-spacing:.28em;text-transform:uppercase}
+#bookv .pg.k-cover.img{background:#1d2a44 url("${BOOKC}") center/cover no-repeat}#bookv .k-cover.img::before{display:none}
+#bookv .lf{display:none;pointer-events:none}#bookv .uc{position:absolute;top:0;width:${PW}px;height:${PH}px;overflow:hidden;pointer-events:none;display:none}
+#bookv .bw{position:absolute;inset:0;pointer-events:none;display:none;filter:drop-shadow(0 2px 9px rgba(20,12,4,.38))}#bookv .bw .pg{left:0;transform-origin:0 0;display:block}#bookv .bw .pg.k-cover{display:flex}
+#bookv .sh{position:absolute;left:0;top:0;height:2400px;transform-origin:0 0;pointer-events:none}
+#bookv .us{background:linear-gradient(90deg,rgba(30,20,8,.42),rgba(30,20,8,.12) 45%,rgba(30,20,8,0))}
+#bookv .fs{background:linear-gradient(90deg,rgba(40,26,10,.28),rgba(40,26,10,.06) 55%,rgba(40,26,10,0))}
+#bookv .bs{background:linear-gradient(90deg,rgba(70,48,22,.30),rgba(255,251,242,.38) 14%,rgba(255,251,242,.06) 40%,rgba(70,48,22,.14) 75%,rgba(70,48,22,0))}
+#bookv :is(.hd,.ft){display:flex;align-items:center;gap:22px;color:#f7f4ec;text-shadow:0 0 3px rgba(10,10,14,.7),0 1px 8px rgba(10,10,14,.4);flex:0 0 auto}
+#bookv .hd{justify-content:space-between;height:54px;padding-bottom:6px}#bookv .ft{justify-content:center;height:70px;padding-top:6px}
+#bookv .dw{filter:url(#bkwob)}#bookv [data-ln]{position:relative}#bookv .ln{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;filter:drop-shadow(0 0 1.5px rgba(10,10,14,.6))}#bookv .ln path{fill:none;stroke:#f7f4ec;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}#bookv .ln path+path{opacity:.4;stroke-width:1}
+#bookv .ch{position:relative;font:italic 400 19px/1.3 'Literata',Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72%;padding:0 4px 7px}
+#bookv .x{position:relative;font:500 12px 'Inter',sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:8px 13px;cursor:pointer}
+#bookv b{font:600 12px 'Inter',sans-serif;letter-spacing:.08em;margin-right:.5em}
+#bookv .k{font:500 12px 'Inter',sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+#bookv .rg{flex:1;display:flex;align-items:center;padding:6px 2px}
+#bookv input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;margin:0;background:transparent;cursor:pointer}
+#bookv input[type=range]::-webkit-slider-runnable-track{height:1.4px;background:transparent}
+#bookv input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-5.8px;border:1.4px solid #f7f4ec;border-radius:50%;background:rgba(20,18,15,.75)}
+#bookv input[type=range]::-moz-range-track{height:1.4px;background:transparent}#bookv input[type=range]::-moz-range-thumb{width:11px;height:11px;border:1.4px solid #f7f4ec;border-radius:50%;background:rgba(20,18,15,.75)}
+#bookv .pn{font:400 15px 'Literata',Georgia,serif;white-space:nowrap}
+#bookv input[type=number]{-moz-appearance:textfield;appearance:textfield;width:3.2em;font:inherit;text-align:center;padding:0 0 3px;border:0;border-radius:0;background:transparent;color:#f7f4ec;text-shadow:inherit;outline:0}
+#bookv input[type=number]::-webkit-inner-spin-button,#bookv input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 `; document.head.appendChild(bcss);
-const BV = document.createElement('div'); BV.id = 'bookv'; BV.innerHTML = '<div class="bk"></div><div class="bar"><input type="range" min="0" max="1" value="0"><span><input type="number" min="1" value="1"> <span class="of"></span></span><span class="k">← → page · c leave</span></div>'; document.body.appendChild(BV);
-const BK = { pages: null, spread: 0, title: 'The Anthropocene Reviewed', author: 'John Green', chapters: [], loading: false };
+const BV = document.createElement('div'); BV.id = 'bookv'; BV.className = 'bkroot'; BV.lang = 'en';
+BV.innerHTML = `<div class="hd"><div class="ch" data-ln="u"><svg class="ln"><path/><path/></svg><span class="dw"></span></div><div class="x" data-ln="b"><svg class="ln"><path/><path/></svg><span class="dw"><b>C</b>close</span></div></div>
+<div class="sw"><div class="stage"><div class="bk"><div class="pg l st s0"></div><div class="pg r st s1"></div><div class="uc"><div class="sh us"></div></div><div class="pg lf fr"></div><div class="bw"><div class="pg lf bb"></div></div></div></div></div>
+<div class="ft"><span class="rg" data-ln="r"><svg class="ln"><path/><path/></svg><input type="range" min="0" max="0" value="0"></span><span class="pn"><span class="nu" data-ln="u"><svg class="ln"><path/><path/></svg><input class="dw" type="number" min="1" value="1"></span> <span class="of dw"></span></span><span class="k dw"><b>← →</b>turn</span></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="bkwob" x="-4%" y="-30%" width="108%" height="160%"><feTurbulence id="bkwobT" type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="2.8"/></filter></svg>`;
+document.body.appendChild(BV);
+const BMS = document.createElement('div'); BMS.id = 'bookm'; BMS.className = 'bkroot'; BMS.lang = 'en'; BMS.innerHTML = '<div class="col"></div>'; document.body.appendChild(BMS);/* (the hidden column the pages are measured in) */
+const $b = s => BV.querySelector(s), E = { sw: $b('.sw'), st: $b('.stage'), bk: $b('.bk'), L: $b('.s0'), R: $b('.s1'), uc: $b('.uc'), us: $b('.us'), fr: $b('.fr'), bw: $b('.bw'), bb: $b('.bb'), ch: $b('.ch .dw'), rg: $b('input[type=range]'), no: $b('input[type=number]'), of: $b('.of') };
+const BK = { pages: null, spread: 0, title: 'The Anthropocene Reviewed', author: 'John Green', chapters: [], loading: false, ready: false, k: 1, shift: 0 };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-function paginate(text, n = 1150) { const paras = String(text).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean), out = []; let cur = '';
-  for (let p of paras) { while (p.length) { if (cur.length + p.length + 2 <= n) { cur += (cur ? '\n\n' : '') + p; p = ''; } else if (!cur && p.length > n) { let cut = p.lastIndexOf(' ', n); if (cut < n * 0.6) cut = n; out.push(p.slice(0, cut)); p = p.slice(cut).trim(); }/* (a long paragraph runs on over the page) */ else { out.push(cur); cur = ''; } } }
-  if (cur) out.push(cur); return out; }
-function buildPages(j) { BK.title = j.title || BK.title; BK.author = j.author || BK.author; BK.chapters = []; const P = [{ kind: 'title' }, { kind: 'toc' }];/* the spreads: [title | contents], then the text, two pages a spread */
-  (j.chapters || []).forEach((c, ci) => { if (P.length % 2) P.push({ kind: 'blank' }); const pages = c.pages || paginate(c.text || ''); BK.chapters.push({ title: c.title || `Chapter ${ci + 1}`, at: P.length });
-    (pages.length ? pages : ['']).forEach((t, i) => P.push({ kind: 'text', ch: ci, first: i === 0, t })); });
-  let n = 0; for (const p of P) if (p.kind === 'text' || p.kind === 'blank') p.no = ++n; else p.no = 0; BK.pages = P; }
+/* a block's words, each its own bit of html (italics and small caps kept round each word) */
+function words(h) { const W = []; let it = false, sc = false, w = '';
+  for (const m of String(h).matchAll(/<(\/?)(i|sc)>|(\s+)|([^<\s]+|<)/g)) { if (m[2]) { if (m[2] === 'i') it = !m[1]; else sc = !m[1]; } else if (m[3]) { if (w) W.push(w); w = ''; }
+    else { const t = m[4] === '<' ? '&lt;' : m[4], x = it ? `<i>${t}</i>` : t; w += sc ? `<span class="sc">${x}</span>` : x; } }
+  if (w) W.push(w); return W; }
+const blocksOf = c => c.blocks || String(c.pages ? c.pages.join('\n\n') : c.text || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean).map((s, i) => [i ? 'p' : 'f', esc(s)]);
+/* one chapter laid out in the column (one layout), then cut into pages at whole lines: a page takes lines while they fit HC; a break or gap that would open a page is dropped */
+function layChapter(c, col, hl) { const B = blocksOf(c).map(([k, h]) => ({ k, w: k === 'b' ? null : words(h) })), it = [{ k: 'h' }]; let html = `<h2>${esc(c.title)}</h2>`, prev = null, note = false;
+  B.forEach((b, bi) => { if (b.k === 'b') { it.push({ k: 'brk' }); html += '<div class="brk"></div>'; prev = 'b'; return; }
+    if ((b.k === 'q') !== (prev === 'q') && prev && prev !== 'b' && b.k !== 'n') { it.push({ k: 'gap' }); html += '<div class="gap"></div>'; }
+    if (b.k === 'n' && !note) { note = true; it.push({ k: 'nrule' }); html += '<div class="nrule"></div>'; }
+    b.c = b.k === 'f' ? 'f' : b.k === 'q' ? 'q' : b.k === 'n' ? 'n' : prev === 'b' ? 'a' : 'p';
+    html += `<p class="${b.c}">${b.w.map((w, i) => { it.push({ k: 'w', b: bi, i }); return `<span>${w}</span>`; }).join(' ')}</p>`; prev = b.k; });
+  col.innerHTML = html; const els = col.querySelectorAll('h2,.brk,.gap,.nrule,p>span'), n = it.length, T = new Float32Array(n), Bo = new Float32Array(n), top0 = col.getBoundingClientRect().top;
+  for (let i = 0; i < n; i++) { const r = els[i].getBoundingClientRect(), w = it[i].k === 'w' ? hl : 0; T[i] = r.top - w; Bo[i] = r.bottom + w; }
+  const pages = []; let a = 0;
+  while (a < n) { if (a > 0 && it[a].k !== 'w' && it[a].k !== 'h') { a++; continue; }/* (no break or gap at a page's head) */
+    const y0 = a === 0 ? top0 : T[a]; let b = a; while (b < n && Bo[b] - y0 <= HC - 1) b++;
+    if (b < n && b > a + 1) { while (b > a + 1 && it[b].k === 'w' && it[b - 1].k === 'w' && Math.abs(T[b] - T[b - 1]) < 3) b--; }/* (whole lines only) */
+    if (b === a) b = a + 1; pages.push(pageOf(c, it, B, a, b)); a = b; }
+  return pages; }
+function pageOf(c, it, B, a, b) { let h = '', bi = -1, i0 = 0, i1 = 0;
+  const flush = () => { if (bi < 0) return; const bl = B[bi]; h += `<p class="${bl.c}${i0 > 0 ? ' cont' : ''}${i1 < bl.w.length - 1 ? ' split' : ''}">${bl.w.slice(i0, i1 + 1).join(' ')}</p>`; bi = -1; };
+  for (let x = a; x < b; x++) { const t = it[x];
+    if (t.k === 'w') { if (t.b !== bi) { flush(); bi = t.b; i0 = t.i; } i1 = t.i; continue; }
+    flush(); h += t.k === 'h' ? `<h2>${esc(c.title)}</h2>` : `<div class="${t.k}"></div>`; }
+  flush(); return { h, first: a === 0 }; }
+async function buildPages(j) { BK.title = j.title || BK.title; BK.author = j.author || BK.author; BK.chapters = [];
+  try { await Promise.all([document.fonts.load("15px 'Literata'"), document.fonts.load("italic 15px 'Literata'"), document.fonts.load("500 11px 'Inter'")]); } catch (e) {}
+  const col = BMS.firstChild; col.innerHTML = '<span>Mg</span><div class="toc"><h3>CONTENTS</h3><a><em>Mg</em><span></span>1</a></div>';
+  const wr = col.firstChild.getBoundingClientRect(), hl = Math.max(0, (15 * 1.62 - wr.height) / 2), h3 = col.querySelector('h3').offsetHeight, eh = col.querySelector('a').offsetHeight || 24;/* (a word's box sits half a leading inside its line) */
+  const chs = j.chapters || [], per1 = Math.max(1, Math.floor((HC - h3) / eh)), perN = Math.max(1, Math.floor(HC / eh)), P = [{ kind: 'inside' }, { kind: 'title' }];
+  for (let i = 0; i < chs.length; i += i ? perN : per1) P.push({ kind: 'toc', a: i, n: i ? perN : per1, first: !i });
+  for (let ci = 0; ci < chs.length; ci++) { const c = chs[ci]; c.title = c.title || `Chapter ${ci + 1}`; if (P.length % 2) P.push({ kind: 'blank' });
+    BK.chapters.push({ title: c.title, at: P.length }); for (const p of layChapter(c, col, hl)) P.push({ kind: 'text', ch: ci, first: p.first, h: p.h });
+    await new Promise(r => setTimeout(r, 0)); }/* (a chapter at a time: the game keeps running) */
+  col.innerHTML = ''; let n = 0; for (const p of P) p.no = p.kind === 'text' || p.kind === 'blank' ? ++n : 0; BK.pages = P; }
 const PLACEHOLDER = { chapters: ['Chapter one', 'Chapter two', 'Chapter three'].map(t => ({ title: t, pages: ['Page text goes here.', 'Page text goes here.', 'Page text goes here.'] })) };
-function loadBook() { if (BK.pages || BK.loading) return; if (!hasMedia(BOOKF)) { buildPages(PLACEHOLDER); return; }
-  BK.loading = true; buildPages(PLACEHOLDER); fetch(BOOKF).then(r => r.ok ? r.json() : null).then(j => { if (j && j.chapters) { buildPages(j); if (ACT.on === 'book') render(); } }).catch(() => {}).finally(() => { BK.loading = false; }); }
-const spreads = () => 1 + Math.ceil(BK.pages.length / 2);/* (spread 0: the closed book, its cover) */
+function loadCover() { if (BK.imgT || !hasMedia(BOOKC)) return; BK.imgT = 1; const im = new Image(); im.onload = () => { BK.img = im; if (ACT.on === 'book' && !TN.c) render(); coverOnBook(); }; im.src = BOOKC; }
+/* the real cover on the book in the flat too: one small quad on the top book of the stack on the bedside table (homefurn.js stand(8.08)) */
+function coverOnBook() { if (!BK.img || BK.mesh || !APT.group || !FURN.built) return; const tx = new THREE.Texture(BK.img); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.needsUpdate = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.128, 0.166), new THREE.MeshLambertMaterial({ map: tx })); m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2, 0.2 + Math.PI / 2, 0);/* (lying on the book, turned with it) */
+  m.position.set(0.57, (APT.fy || 0) + 0.6105, 8.08 - 0.09); m.userData.noPickLine = true; APT.group.add(m); BK.mesh = m; }
+function loadBook() { loadCover(); if (BK.ready || BK.loading) return; BK.loading = true;
+  const go = j => buildPages(j).then(() => { BK.ready = true; if (ACT.on === 'book') { BK.spread = clamp(BK.spread, 0, spreads() - 1); render(); pump(); } }).catch(e => console.warn('book', e)).finally(() => { BK.loading = false; });
+  if (!hasMedia(BOOKF)) { go(PLACEHOLDER); return; }
+  fetch(BOOKF).then(r => r.ok ? r.json() : null).catch(() => null).then(j => go(j && j.chapters ? j : PLACEHOLDER)); }
+const spreads = () => BK.pages ? 1 + Math.ceil(BK.pages.length / 2) : 1;/* (spread 0: the closed book, its cover) */
+const COVER = { kind: 'cover' }, PAPER = { kind: 'paper' };
+const pageAt = (s, side) => side < 0 ? (s === 0 ? null : BK.pages[(s - 1) * 2] || PAPER) : (s === 0 ? COVER : BK.pages[(s - 1) * 2 + 1] || PAPER);
 function pageHTML(p) { if (!p) return '';
+  if (p.kind === 'cover') return `<div class="t">${esc(BK.title)}</div><div class="rule"></div><div class="a">${esc(BK.author)}</div>`;
   if (p.kind === 'title') return `<div class="ttl"><b>${esc(BK.title)}</b><i>${esc(BK.author)}</i></div>`;
-  if (p.kind === 'toc') return `<div class="toc"><h3>CONTENTS</h3>${BK.chapters.map((c, i) => `<a data-ch="${i}"><em>${esc(c.title)}</em><span></span>${BK.pages[c.at].no}</a>`).join('')}</div>`;
+  if (p.kind === 'toc') return `<div class="toc">${p.first ? '<h3>CONTENTS</h3>' : ''}${BK.chapters.slice(p.a, p.a + p.n).map((c, i) => `<a data-ch="${p.a + i}"><em>${esc(c.title)}</em><span></span>${BK.pages[c.at].no}</a>`).join('')}</div>`;
   if (p.kind === 'blank') return `<div class="no">${p.no}</div>`;
-  const c = BK.chapters[p.ch], body = String(p.t).split(/\n\s*\n/).map((s, i) => `<p${i === 0 && p.first ? ' class="first"' : ''}>${esc(s)}</p>`).join('');
-  return `${p.first ? `<h2>${esc(c.title)}</h2>` : `<div class="run">${esc(c.title)}</div>`}${body}<div class="no">${p.no}</div>`; }
-function render() { const bk = BV.firstChild, s = BK.spread, n = spreads(), R = BV.querySelector('input[type=range]'), N = BV.querySelector('input[type=number]');
-  if (s === 0) bk.innerHTML = `<div class="cover"><div class="t">${esc(BK.title)}</div><div class="rule"></div><div class="a">${esc(BK.author)}</div></div>`;
-  else { const L = BK.pages[(s - 1) * 2], Rr = BK.pages[(s - 1) * 2 + 1]; bk.innerHTML = `<div class="pg l${L ? '' : ' blank'}">${pageHTML(L)}</div><div class="pg r${Rr ? '' : ' blank'}">${pageHTML(Rr)}</div>`; }
-  R.max = n - 1; R.value = s; const last = BK.pages.reduce((m, p) => Math.max(m, p.no), 0), here = s === 0 ? 0 : ([BK.pages[(s - 1) * 2], BK.pages[(s - 1) * 2 + 1]].find(p => p && p.no) || { no: 0 }).no;/* (the left page's number) */
-  N.max = last; if (document.activeElement !== N) N.value = here || ''; BV.querySelector('.of').textContent = `/ ${last}`;
-  BV.classList.remove('flip'); void BV.offsetWidth; BV.classList.add('flip'); }
-function turn(d) { const s = clamp(BK.spread + d, 0, spreads() - 1); if (s === BK.spread) return; BK.spread = s; pageSnd(); render(); }
-function goPage(no) { const i = BK.pages.findIndex(p => p.no >= no); if (i < 0) return; BK.spread = 1 + Math.floor(i / 2); pageSnd(); render(); }
-BV.addEventListener('click', e => { if (ACT.on !== 'book') return; const a = e.target.closest('a[data-ch]'); if (a) { const c = BK.chapters[+a.dataset.ch]; BK.spread = 1 + Math.floor(c.at / 2); pageSnd(); render(); return; }
-  if (e.target.closest('.cover')) { turn(1); return; } const pg = e.target.closest('.pg'); if (pg) turn(pg.classList.contains('l') ? -1 : 1); });
-BV.querySelector('input[type=range]').addEventListener('input', e => { BK.spread = +e.target.value; render(); });
-BV.querySelector('input[type=number]').addEventListener('change', e => { const v = parseInt(e.target.value, 10); if (v > 0) goPage(v); e.target.blur(); });
-function openBook() { if (ACT.on) return; loadBook(); ACT.on = 'book'; ACT.t = 0; S.homeUI = true; ACT.hint = ''; BK.spread = 0; render(); BV.classList.add('on'); requestAnimationFrame(() => BV.classList.add('in')); setTimeout(() => BV.classList.add('in'), 30);
+  if (p.kind !== 'text') return '';
+  return `${p.first ? '' : `<div class="run">${esc(BK.chapters[p.ch].title)}</div>`}${p.h}<div class="no">${p.no}</div>`; }
+function paint(el, p, side, cls) { el.className = `pg ${side < 0 ? 'l' : 'r'} ${cls} k-${p ? p.kind : 'none'}${p === COVER && BK.img ? ' img' : ''}`; el.innerHTML = p === COVER && BK.img ? '' : pageHTML(p); }
+function render() { const s = BK.spread; paint(E.L, pageAt(s, -1), -1, 'st s0'); paint(E.R, pageAt(s, 1), 1, 'st s1'); setShift(s === 0 ? 0 : 1); bar(); }
+function setShift(o) { BK.shift = -PW / 2 * (1 - o); E.bk.style.transform = BK.shift ? `translateX(${BK.shift.toFixed(1)}px)` : ''; }/* (closed, the cover sits in the middle; it slides as it opens) */
+function bar() { const s = BK.spread, n = spreads(), ps = s === 0 ? [] : [pageAt(s, -1), pageAt(s, 1)], tp = ps.find(p => p && p.kind === 'text');
+  E.ch.textContent = tp ? BK.chapters[tp.ch].title : BK.title; E.rg.max = n - 1; E.rg.value = s;
+  const last = BK.pages ? BK.pages.reduce((m, p) => Math.max(m, p.no), 0) : 0, here = (ps.find(p => p && p.no) || { no: 0 }).no;
+  E.no.max = last; if (document.activeElement !== E.no) E.no.value = here || ''; E.of.textContent = `/ ${last}`; if (BV.classList.contains('on')) lines(); }
+function layout() { const k = Math.max(0.2, Math.min(innerWidth * 0.94 / (PW * 2), (innerHeight - 150) / PH)); BK.k = k;
+  E.sw.style.width = PW * 2 * k + 'px'; E.sw.style.height = PH * k + 'px'; E.st.style.transform = `scale(${k})`; $b('.hd').style.width = $b('.ft').style.width = PW * 2 * k + 'px'; }
+addEventListener('resize', () => { if (ACT.on === 'book') { layout(); lines(); } });
+
+// the turn: P is where the page's corner is now (in the book's frame: x from the spine, y down); the fold line halves the way from where it was
+const TN = { c: null, q: [], raf: 0, last: 0, pd: null };
+const ease = t => 1 - Math.pow(1 - t, 3);/* (2026-12-06, the owner: faster: off at once, a soft landing) */
+function clipPoly(pts, f) { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], fa = f(a), fb = f(b); if (fa >= 0) o.push(a); if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; }
+const poly = (Q, ox, mir) => Q.length < 3 ? 'polygon(0 0,0 0,0 0)' : `polygon(${Q.map(p => `${(mir ? ox - p[0] : p[0] + ox).toFixed(1)}px ${p[1].toFixed(1)}px`).join(',')})`;
+function strip(el, x, y, nx, ny, w, o) { el.style.width = w.toFixed(1) + 'px'; el.style.opacity = o.toFixed(3); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${Math.atan2(ny, nx).toFixed(4)}rad) translateY(-1200px)`; }
+function begin(d, to, yc, mode) { const s = BK.spread;
+  paint(E.L, pageAt(d > 0 ? s : to, -1), -1, 'st s0'); paint(E.R, pageAt(d > 0 ? to : s, 1), 1, 'st s1');
+  paint(E.fr, pageAt(s, d), d, 'lf fr'); E.fr.insertAdjacentHTML('beforeend', '<div class="sh fs"></div>'); E.fr.style.left = d > 0 ? PW + 'px' : '0px'; E.fr.style.display = s === 0 ? 'flex' : 'block';
+  paint(E.bb, pageAt(to, -d), -d, 'lf bb'); E.bb.insertAdjacentHTML('beforeend', '<div class="sh bs"></div>'); E.bb.style.left = '0px';
+  E.uc.style.left = d > 0 ? PW + 'px' : '0px'; E.uc.style.display = E.bw.style.display = 'block';
+  TN.c = { d, s, to, yc, mode, P: { x: d * PW, y: yc }, t: 0, vx: 0 }; fold(); kick(); if (mode !== 'peek') pageSnd(); return TN.c; }
+function fold() { const T = TN.c, d = T.d, W = PW, H = PH; let { x, y } = T.P;
+  { const sy = T.yc, oy = H - T.yc, D = Math.hypot(W, H); let dx = x, dy = y - sy, l = Math.hypot(dx, dy); if (l > W) { x = dx * W / l; y = sy + dy * W / l; }
+    dx = x; dy = y - oy; l = Math.hypot(dx, dy); if (l > D) { x = dx * D / l; y = oy + dy * D / l; } }/* (the page stays on the spine: its corner can't leave it further than the page is wide) */
+  const cx = d * W, cy = T.yc; let nx = cx - x, ny = cy - y; const nl = Math.hypot(nx, ny), pr = clamp((cx - x) * d / (2 * W), 0, 1); T.pr = pr;
+  if (T.s === 0 || T.to === 0) setShift(T.to === 0 ? 1 - pr : pr);
+  const fo = d > 0 ? 0 : W;/* (the front page's own frame, from the spine's) */
+  if (nl < 0.5) { E.fr.style.clipPath = ''; E.bw.style.visibility = 'hidden'; E.us.style.opacity = 0; return; } E.bw.style.visibility = '';
+  nx /= nl; ny /= nl; const mx = (cx + x) / 2, my = (cy + y) / 2, sd = p => (p[0] - mx) * nx + (p[1] - my) * ny, x0 = d > 0 ? 0 : -W, x1 = d > 0 ? W : 0, rect = [[x0, 0], [x1, 0], [x1, H], [x0, H]];
+  const Qf = clipPoly(rect, sd), Qk = clipPoly(rect, p => -sd(p)), c = d > 0 ? W : 0;/* the folded part, the part still lying */
+  E.fr.style.clipPath = poly(Qk, fo);
+  E.bb.style.clipPath = poly(Qf, c, true);/* (the back's frame: the page read from behind, x = c - x) */
+  const a = -(1 - 2 * nx * nx), b = 2 * nx * ny, cc = -2 * nx * ny, dd = 1 - 2 * ny * ny, k2 = 2 * (mx * nx + my * ny);/* (folding is a reflection in the fold line; the back, already a mirror, comes out the right way round) */
+  E.bb.style.transform = `matrix(${a.toFixed(5)},${b.toFixed(5)},${cc.toFixed(5)},${dd.toFixed(5)},${(c * (1 - 2 * nx * nx) + k2 * nx + W).toFixed(2)},${(-2 * c * nx * ny + k2 * ny).toFixed(2)})`;
+  const lift = Math.sin(Math.PI * Math.min(1, nl / (2 * W)));
+  strip(E.us, mx + fo, my, nx, ny, 14 + Math.min(80, nl * 0.35), 0.35 + 0.65 * lift);/* the shadow the lifted page throws on the next one */
+  strip(E.fr.lastChild, mx + fo, my, -nx, -ny, 10 + Math.min(46, nl * 0.22), 0.5 + 0.5 * lift);/* the lying page darkens where it bends up */
+  strip(E.bb.lastChild, c - mx, my, -nx, ny, 16 + Math.min(110, nl * 0.5), 1);/* the curl's sheen on the back */ }
+function tick(now) { TN.raf = 0; const T = TN.c; if (!T || ACT.on !== 'book') return; const dt = Math.min(0.05, Math.max(0, (now - TN.last) / 1000)); TN.last = now;
+  if (T.mode === 'auto') { T.t += dt / T.dur * (1 + TN.q.length * 0.9); const e = ease(clamp(T.t, 0, 1)); T.P.x = T.ax + (T.bx - T.ax) * e; T.P.y = T.ay + (T.by - T.ay) * e - T.lift * Math.sin(Math.PI * e); fold(); if (T.t >= 1) { end(T.land); return; } }/* (more presses waiting: faster) */
+  else if (T.mode === 'peek') { T.P.x = damp(T.P.x, T.tx, 12, dt); T.P.y = damp(T.P.y, T.ty, 12, dt); fold(); if (T.out && Math.hypot(T.P.x - T.d * PW, T.P.y - T.yc) < 1) { end(false); return; } }
+  if (T.mode !== 'drag' && T.mode !== 'hold') kick(); }
+function kick() { if (TN.raf) return; TN.last = performance.now(); TN.raf = requestAnimationFrame(tick); }
+/* off it goes, from where the corner is now: to land on the other side, or back where it was */
+function settle(T, land, dur) { T.mode = 'auto'; T.land = land; T.t = 0; T.ax = T.P.x; T.ay = T.P.y; T.bx = land ? -T.d * PW : T.d * PW; T.by = T.yc;
+  const far = Math.hypot(T.bx - T.ax, T.by - T.ay) / (2 * PW); T.dur = dur || clamp(far * 0.45, 0.12, 0.35); T.lift = (T.yc > 0 ? 1 : -1) * PH * (dur ? 0.16 : 0.05 * far); kick(); }
+function end(land) { const T = TN.c; if (!T) return; TN.c = null; if (land) BK.spread = T.to; E.fr.style.display = E.bw.style.display = E.uc.style.display = 'none'; render(); pump(); }
+function pump() { if (TN.c || !BK.ready) return; while (TN.q.length) { const { d, yc } = TN.q.shift(), to = BK.spread + d; if (to >= 0 && to < spreads()) { settle(begin(d, to, yc, 'auto'), true, 0.4); return; } } }
+function turn(d, yc = PH) { const T = TN.c; if (T && T.mode === 'peek') { if (T.d === d) { pageSnd(); settle(T, true, 0.36); return; } end(false); }
+  if (T && T.mode === 'drag') return; const q = TN.q; if (q.length && q[q.length - 1].d === -d) q.pop(); else if (q.length < 8) q.push({ d, yc }); pump(); }
+function jump(to) { to = clamp(to, 0, spreads() - 1); if (TN.c && TN.c.mode === 'peek') end(false); if (TN.c || !BK.ready || to === BK.spread) return; TN.q.length = 0; settle(begin(to > BK.spread ? 1 : -1, to, PH, 'auto'), true, 0.45); }/* (a jump: one leaf, the target behind it) */
+function setSpread(s) { if (TN.c) end(false); TN.q.length = 0; BK.spread = clamp(s, 0, spreads() - 1); render(); }
+function goPage(no) { if (!BK.pages) return; const i = BK.pages.findIndex(p => p.no >= no); if (i < 0) return; jump(1 + Math.floor(i / 2)); }
+// the mouse: a click turns, a drag takes the corner, the corner lifts a little under the pointer
+const loc = e => { const r = E.sw.getBoundingClientRect(); return { x: (e.clientX - r.left) / BK.k - PW - BK.shift, y: (e.clientY - r.top) / BK.k }; };
+function peekAt(p) { if (!BK.ready || TN.q.length || (TN.c && TN.c.mode !== 'peek')) return; const d = p.x > 0 ? 1 : -1, yc = p.y < PH / 2 ? 0 : PH, to = BK.spread + d, T = TN.c,
+    near = Math.abs(p.x) <= PW + 4 && Math.hypot(p.x - d * PW, p.y - yc) < 90 && to >= 0 && to < spreads();
+  E.sw.style.cursor = near ? 'grab' : 'pointer';
+  if (T && (!near || T.d !== d || T.yc !== yc)) { T.out = true; T.tx = T.d * PW; T.ty = T.yc; kick(); return; }
+  if (!near) return; const U = T || begin(d, to, yc, 'peek'); let ox = p.x - d * PW, oy = p.y - yc; const l = Math.hypot(ox, oy), m = Math.min(1, 46 / Math.max(1, l));
+  U.out = false; U.tx = d * PW + ox * m - d * 14; U.ty = yc + oy * m + (yc ? -14 : 14); kick(); }
+E.sw.addEventListener('pointerdown', e => { if (ACT.on !== 'book' || e.button) return; const p = loc(e); TN.pd = { x: p.x, y: p.y, cx: e.clientX, cy: e.clientY, a: e.target.closest('a[data-ch]'), moved: false, lx: p.x, lt: performance.now() };
+  try { E.sw.setPointerCapture(e.pointerId); } catch (er) {} e.preventDefault(); });
+E.sw.addEventListener('pointermove', e => { if (ACT.on !== 'book') return; const p = loc(e), pd = TN.pd; if (!pd) { peekAt(p); return; }
+  if (!pd.moved && Math.hypot(e.clientX - pd.cx, e.clientY - pd.cy) > 6) { pd.moved = true; const d = pd.x > 0 ? 1 : -1, to = BK.spread + d; let T = TN.c;
+    if (T && T.mode === 'peek' && T.d === d) { T.mode = 'drag'; pageSnd(); } else if (!T && BK.ready && to >= 0 && to < spreads()) T = begin(d, to, pd.y < PH / 2 ? 0 : PH, 'drag'); else T = null;
+    if (T && T.mode === 'drag') { T.bx = T.P.x; T.by = T.P.y; T.gx = p.x; T.gy = p.y; T.sc = 1;/* (the corner stays under the hand) */ E.sw.style.cursor = 'grabbing'; } }
+  const T = TN.c; if (!pd.moved || !T || T.mode !== 'drag') return;
+  T.P.x = T.bx + (p.x - T.gx) * T.sc; T.P.y = T.by + (p.y - T.gy); const now = performance.now(), dt = Math.max(1, now - pd.lt); T.vx = T.vx * 0.6 + (p.x - pd.lx) / dt * 0.4; pd.lx = p.x; pd.lt = now; fold(); });/* (the pointer's way to the far edge takes the corner all the way over) */
+function up(e) { const pd = TN.pd; TN.pd = null; if (!pd || ACT.on !== 'book') return; const T = TN.c;
+  if (!pd.moved) { if (pd.a) { const c = BK.chapters[+pd.a.dataset.ch]; if (c) jump(1 + Math.floor(c.at / 2)); return; } turn(BK.spread === 0 ? 1 : pd.x > 0 ? 1 : -1, pd.y < PH / 2 ? 0 : PH); return; }
+  if (T && T.mode === 'drag') { const fl = T.vx * T.d; settle(T, fl < -0.5 || (T.P.x * T.d < 0 && fl < 0.5)); E.sw.style.cursor = 'pointer'; } }/* (over the spine, or a flick that way: it turns; else it falls back) */
+E.sw.addEventListener('pointerup', up); E.sw.addEventListener('pointercancel', up);
+E.sw.addEventListener('pointerleave', () => { const T = TN.c; if (!TN.pd && T && T.mode === 'peek') { T.out = true; T.tx = T.d * PW; T.ty = T.yc; kick(); } });
+$b('.x').addEventListener('click', () => { if (ACT.on === 'book') stopAct(); });
+E.rg.addEventListener('input', e => setSpread(+e.target.value));
+E.no.addEventListener('change', e => { const v = parseInt(e.target.value, 10); if (v > 0) goPage(v); e.target.blur(); });
+const BOIL = { id: 0, k: 1 }, wobT = BV.querySelector('#bkwobT'), rnd = a => (Math.random() * 2 - 1) * a, f1 = v => v.toFixed(1);
+/* a pen stroke from a to b: a few soft bends, never quite straight, never quite where it was */
+function seg(ax, ay, bx, by, j) { const L = Math.hypot(bx - ax, by - ay) || 1, n = Math.max(1, Math.round(L / 36)), nx = -(by - ay) / L, ny = (bx - ax) / L; let d = `M${f1(ax)} ${f1(ay)}`;
+  for (let i = 1; i <= n; i++) { const t = i / n, tm = (i - 0.5) / n, k = rnd(j), e = i === n ? rnd(j * 0.4) : rnd(j * 0.6); d += ` Q${f1(ax + (bx - ax) * tm + nx * k)} ${f1(ay + (by - ay) * tm + ny * k)} ${f1(ax + (bx - ax) * t + nx * e)} ${f1(ay + (by - ay) * t + ny * e)}`; } return d; }
+/* the white lines round the book's words (data-ln: u under, b a box, r a rule through the middle), drawn again on every boil, the pen going round twice */
+function lines() { for (const el of BV.querySelectorAll('[data-ln]')) { const w = el.offsetWidth, h = el.offsetHeight, sv = el.firstChild; if (!w || !sv) continue; sv.setAttribute('width', w); sv.setAttribute('height', h); const k = el.dataset.ln;
+  const P = k === 'b' ? [[0, 0, w, 0], [w, 0, w, h], [w, h, 0, h], [0, h, 0, 0]] : k === 'r' ? [[0, h / 2, w, h / 2]] : [[0, h - 1, w, h - 1]];
+  const path = j => P.map(([a, b, c, e]) => { const L = Math.hypot(c - a, e - b) || 1, ux = (c - a) / L, uy = (e - b) / L, o1 = k === 'b' ? 1.5 + rnd(1.8) : rnd(1.5), o2 = k === 'b' ? 1.5 + rnd(1.8) : rnd(1.5); return seg(a - ux * o1, b - uy * o1, c + ux * o2, e + uy * o2, j); }).join(' ');
+  sv.firstChild.setAttribute('d', path(0.9)); sv.lastChild.setAttribute('d', path(1.4)); } }
+function boil(on) { clearInterval(BOIL.id); BOIL.id = 0; if (!on || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  BOIL.id = setInterval(() => { if (document.hidden) return; BOIL.k = BOIL.k % 6 + 1; wobT.setAttribute('seed', BOIL.k); lines(); }, 120); }/* (the white lines and words redrawn by hand, eight times a second) */
+function openBook() { if (ACT.on) return; loadBook(); ACT.on = 'book'; ACT.t = 0; S.homeUI = true; ACT.hint = ''; if (TN.c) end(false); TN.q.length = 0; BK.spread = BK.ready ? clamp(BK.spread, 0, spreads() - 1) : 0;/* (it opens where it was left) */
+  BV.classList.add('on'); layout(); render(); lines(); boil(true); requestAnimationFrame(() => BV.classList.add('in')); setTimeout(() => BV.classList.add('in'), 30);
   document.body.classList.add('tvfocus'); try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} dog.sitReq = true; pageSnd(); }
-function closeBook() { BV.classList.remove('in'); setTimeout(() => { if (ACT.on !== 'book') BV.classList.remove('on'); }, 360); }
-export const book = { BK, open: openBook, turn, goPage, render, chapter: i => { const c = BK.chapters[i]; if (c) { BK.spread = 1 + Math.floor(c.at / 2); render(); } } };/* (for tests) */
+function closeBook() { TN.pd = null; if (TN.c) end(false); TN.q.length = 0; boil(false); BV.classList.remove('in'); setTimeout(() => { if (ACT.on !== 'book') BV.classList.remove('on'); }, 360); }
+/* (for tests) pose(d, pr): a turn held part way, pr 0..1 */
+function pose(d, pr, yc = PH, lift = 0.16) { if (TN.c) end(false); const to = BK.spread + d; if (to < 0 || to >= spreads()) return false; const T = begin(d, to, yc, 'hold'), e = clamp(pr, 0, 1);
+  T.P.x = d * PW - d * 2 * PW * e; T.P.y = yc - (yc ? 1 : -1) * lift * PH * Math.sin(Math.PI * e); fold(); return true; }
+export const book = { BK, TN, open: openBook, turn, jump, goPage, render, pose, end, chapter: i => { const c = BK.chapters[i]; if (c) setSpread(1 + Math.floor(c.at / 2)); } };/* (for tests) */
 
 // ---------------------------------------------------------------- keys while one of these is on (capture: before home.js and the game)
 addEventListener('keydown', e => { if (!ACT.on || !S.indoor || S.menuOpen) return; const k = e.code;
@@ -338,11 +497,12 @@ addEventListener('keydown', e => { if (!ACT.on || !S.indoor || S.menuOpen) retur
   if (ACT.on === 'lava') { if (!/^(Shift|Alt|Meta|Control)/.test(k) && !e.repeat && ACT.t > 0.6) stopAct(); eat(); return; }/* any key, and back */
   if (ACT.on === 'look') { if (k === 'KeyC' || k === 'KeyX') { if (!e.repeat) stopAct(); eat(); return; } if (/^(Key[WASD]|Arrow)/.test(k)) { stopAct(); return; } eat(); return; }
   if (ACT.on === 'book') { if (k === 'KeyC' || k === 'KeyX') { if (!e.repeat) stopAct(); } else if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'Space' || k === 'KeyD') turn(1); else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'KeyA') turn(-1);
-    else if (k === 'Home') { BK.spread = 0; render(); } else if (k === 'End') { BK.spread = spreads() - 1; render(); } eat(); } }, true);
+    else if (k === 'Home') jump(0); else if (k === 'End') jump(spreads() - 1); eat(); } }, true);
 
 // ---------------------------------------------------------------- every frame (home.js)
 export const actBusy = () => !!ACT.on;
 export function updateActs(dt, L, indoor) {
+  if (indoor && !BK.imgT) loadCover(); else if (indoor && BK.img && !BK.mesh) coverOnBook();
   if (indoor && !ACT.wasIn) ACT.bombUsed = false;/* (in from the town: a new bath bomb) */ ACT.wasIn = indoor;
   if (!indoor) { if (ACT.on) stopAct(); for (const k in RUN.taps) tap(RUN.taps[k].T); for (const k in RUN.laun) { loopStop(RUN.laun[k].snd); delete RUN.laun[k]; } return; }/* (out of the flat: the taps off, the machines stop) */
   if (ACT.on) { ACT.t += dt; if (ACT.on === 'look') { dog.wishT = 0.3; dog.sitReq = true; if (ACT.t > 1.4) cap.style.opacity = 1; }

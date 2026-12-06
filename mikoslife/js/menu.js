@@ -145,7 +145,7 @@ lb.querySelector('.del').onclick = () => { if (LB.i < 0) return; if (!LB.armed) 
 lb.addEventListener('click', e => { if (e.target === lb) closePhoto(); });
 
 // ---------------------------------------------------------------- the side panel
-const ROOT = [['resume', 'Resume'], ['map', 'Map', 'M'], ['-'], ['places', 'Places'], ['ach', 'Achievements'], ['album', 'Album'], ['-'], ['settings', 'Settings'], ['keys', 'Controls'], ['credits', 'Credits'], ['-'], ['title', 'Main menu']];
+const ROOT = [['resume', 'Resume'], ['map', 'Map', 'M'], ['stuck', 'Stuck'], ['-'], ['places', 'Places'], ['ach', 'Achievements'], ['album', 'Album'], ['-'], ['settings', 'Settings'], ['keys', 'Controls'], ['credits', 'Credits'], ['-'], ['title', 'Main menu']];
 const el = document.createElement('div'); el.id = 'menu';
 el.innerHTML = `<div class="scrim"></div><aside class="side" role="dialog" aria-modal="true" aria-label="Menu">
   <header class="hd"><div class="logo">Miko's Life</div><div class="pr"></div></header>
@@ -262,6 +262,7 @@ function back() { M.view = null; el.classList.remove('insub'); paintRoot(); }
 function act(t) {
   if (t === 'resume') return toggleMenu(false);
   if (t === 'title') { toggleMenu(false); if (window.__mikoMenu) window.__mikoMenu(); return; }
+  if (t === 'stuck') { toggleMenu(false); if (window.__mikoUnstick) window.__mikoUnstick(); return; }/* (main.js: to the street she's on, or just inside the flat's door) */
   if (t === 'credits') { toggleMenu(false); return playCredits(); }
   if (t === 'map') { toggleMenu(false);/* main.js owns the map: hand it the M key (and its release, so no key stays "held") */
     const k = { code: 'KeyM', key: 'm', bubbles: true }; dispatchEvent(new KeyboardEvent('keydown', k)); dispatchEvent(new KeyboardEvent('keyup', k)); return; }

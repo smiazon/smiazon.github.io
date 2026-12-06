@@ -622,6 +622,16 @@ $('mapwrap').addEventListener('click',e=>{if(e.target.closest('#mapzbtn')||MZ.mo
   const on=NV.toggleWaypointAt(x,z,false,14*Wm.MW/r.width);NAVC.on=false;try{if(on)sfx('clink');}catch(_){}drawMapOverlay();});
 function teleport(x,z){for(let r=0;r<60;r+=1){const a=r*2.4;const px=x+Math.cos(a)*r*0.5,pz=z+Math.sin(a)*r*0.5;const c=maskAt(px,pz);if(c!==M.WATER&&c!==M.TRENCH&&c!==M.BLD&&!Wm.holeAt(px,pz)&&!solidAt(px,pz,heightAt(px,pz)+0.3,0.2)){A.dog.pos.set(px,heightAt(px,pz)+0.5,pz);A.dog.vy=0;camInit=false;if(S.fly){fly.pos.set(px,heightAt(px,pz)+40,pz+40);}return;}}}
 
+/* Stuck (2026-12-06, the owner: "a stuck button, that makes you teleport to the main street you're on, if you're stuck inside a wall"): out of
+   the flat to just inside its door; in town to the sidewalk of the nearest real street (a named road with traffic first, any street after), on
+   her side of it, the first clear spot there; never while the opening or a ride holds her */
+function unstick(){if(!started||S.waking||S.cine||A.dog.ride)return false;const p=A.dog.pos;A.dog.mv=null;A.dog.vy=0;S.auto=null;
+  if(S.indoor){const E=Wm.APT.entry;if(!E)return false;p.set(E[0],Wm.APT.fy+0.05,E[1]);A.dog.yaw=Wm.APT.entryYaw??A.dog.yaw;camInit=false;return true;}
+  if(S.fly||S.mikoFly)return false;
+  const g=nearestSeg(p.x,p.z,r=>r.veh&&!!r.n&&r.k!=='service'&&r.k!=='crossing')||nearestSeg(p.x,p.z,r=>r.k!=='crossing');if(!g){teleport(p.x,p.z);return true;}
+  const u=clamp((p.x-g.ax)*g.tx+(p.z-g.az)*g.tz,0,g.l),qx=g.ax+g.tx*u,qz=g.az+g.tz*u;let nx=-g.tz,nz=g.tx;if((p.x-qx)*nx+(p.z-qz)*nz<0){nx=-nx;nz=-nz;}
+  const off=g.r.veh?(g.r.w||8)/2+1.4:0;teleport(qx+nx*off,qz+nz*off);A.dog.yaw=Math.atan2(g.tx,g.tz);return true;}
+window.__mikoUnstick=unstick;
 // ---------------------------------------------------------------- métro
 let nearStation=null;
 function openMetro(){ui.metro=true;unlock();const el=$('metro');const cur=nearStation;

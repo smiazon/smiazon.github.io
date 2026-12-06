@@ -1343,6 +1343,11 @@ html:root body :is(#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#keycap,#obje
 html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#keycap,#objective,#wallmap .close,#viewfinder .tip,#scopeview .tip,#coverflow .title){animation:mkJit .5s steps(1,end) infinite!important}
 @media (prefers-reduced-motion:reduce){html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#keycap,#objective,#wallmap .close,#viewfinder .tip,#scopeview .tip,#coverflow .title){animation:none!important}}
 html:root body #homeprompt[data-alt]::after{color:rgba(247,244,236,.78)!important;border-left:1px solid rgba(247,244,236,.45)!important;background:none!important;text-shadow:0 0 3px rgba(10,10,14,.75)!important}
+
+/* the place title (2026-12-06, the owner: "why is the text black in the game, like in the house"): white ink straight on the scene like the other slips, no paper card */
+html:root body #area{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+html:root body #area .n{color:#f7f4ec!important;text-shadow:0 1px 2px rgba(0,0,0,.55),0 2px 18px rgba(0,0,0,.45)!important;filter:url(#mkwob)}
+html:root body #area .j{color:rgba(247,244,236,.82)!important;text-shadow:0 1px 2px rgba(0,0,0,.6)!important}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="mkwob" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence id="mkwobT" type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter></svg>
 <script>/* the prompts' pencil line boils a little (8 a second, like the focus line), and their words are cut to the few that matter: "X - read note" */

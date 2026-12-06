@@ -11,6 +11,7 @@ import { AU } from './audio.js';
 import { setRadioMute } from './radio.js';
 import { heightAt } from './world.js';
 import { PLACES, exploreProgress, isFound } from './explore.js';
+import { loreText } from './discovery.js';/* (a found place's story, the same lines as its film) */
 import { glassesTitle, wear } from './glasses.js';
 import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
 
@@ -86,7 +87,7 @@ const achN = () => ACH.filter(a => achieved(a.id)).length;
 export const VIEWS = {
   places: { title: 'Places', sub: () => '',
     html: () => `<div class="plist">${PLACES.map((p, i) => { const f = isFound(p.id);
-      return `<div class="pl ${f ? 'f' : ''}"><div>${f ? `<div class="nm">${esc(p.name)}</div><div class="ds">${esc(p.sub)}</div>${glassesTitle(p.g) ? `<div class="gl">${esc(glassesTitle(p.g))}</div>` : ''}` : `<div class="ds"><i>${esc(p.teaser)}</i></div>`}</div></div>`; }).join('')}</div>` },
+      return `<div class="pl ${f ? 'f' : ''}"><div>${f ? `<div class="nm">${esc(p.name)}</div><div class="ds">${esc(p.sub)}</div>${glassesTitle(p.g) ? `<div class="gl">${esc(glassesTitle(p.g))}</div>` : ''}${loreText(p.id) ? `<div class="lo">${esc(loreText(p.id))}</div>` : ''}` : `<div class="ds"><i>${esc(p.teaser)}</i></div>`}</div></div>`; }).join('')}</div>` },
   ach: { title: 'Achievements', sub: () => '',
     html: () => { const pr = exploreProgress(), st = [[`${pr.found}<small>/${pr.total}</small>`, 'places'], [`${achN()}<small>/${ACH.length}</small>`, 'pins'], [(STATS.dist / 1000).toFixed(1) + '<small>km</small>', 'walked'], [fmtDur(STATS.time || 0).replace(/ (h|min)/g, '<small>$1</small>'), 'time'], [`${STATS.barks || 0}`, 'barks'], [`${ALBUM.length}`, 'photos']];
       return `<div class="stats">${st.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('')}</div><div class="achs">${ACH.map(a => `<div class="ach ${achieved(a.id) ? 'on' : ''}" data-a="${a.id}"><canvas width="176" height="176"></canvas><div class="nm">${esc(a.name)}</div><div class="ds">${esc(a.desc)}</div><div class="dt">${achieved(a.id) ? fmtDate(STATS.ach[a.id]) : ''}</div></div>`).join('')}</div>`; },

@@ -7,6 +7,7 @@ import {glassesTitle,wear,grantForFinds,pairForFind} from './glasses.js';
 import {unlockStation,stationName} from './radio.js';
 import {sfx} from './audio.js';
 import {markFound,achieve,STATS} from './progress.js';
+import {offerFilm} from './discovery.js';/* (after the stamp: Tab, the place's short film) */
 
 // name · line under it · teaser (on the map before it's found) · where Miko stands (x, z) and which way he looks (the spot tool's
 // compass degrees) · g: the glasses that place gave (2026-12-01, round 5: by the order of the finds, not the place: the 1st, 3rd, 5th, 7th, 9th and 11th
@@ -104,6 +105,7 @@ function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,1
   if(n>=PLACES.length&&!ST.won){ST.won=true;if(unlockStation(3))lines.push(`Radio <b>${stationName(3)}</b>`);ach.push('heart');}
   if(n>=PLACES.length){S.canFly=true;lines.push('You can fly now <kbd>V</kbd>');}/* the last reward: every place found (round 5: its own, no pair needed) */
   save();dispatchEvent(new Event('miko-found'));setTimeout(()=>ach.forEach(a=>achieve(a)),50);/* (after the card is up: the banner waits for it) */showCard(n>=PLACES.length?'Every place':'',p.name,p.sub,lines);/* (the stamp carries the number) */
+  if(n<PLACES.length)offerFilm(p);/* (not the last find: the end credits film every place) */
   sfx('discover');if(lines.length)setTimeout(()=>sfx('unlock'),3000);/* (after the stamp, as the new things appear on the card) */
   if(n>=PLACES.length)setTimeout(()=>dispatchEvent(new Event('miko-win')),7600);
   if(n===1&&p.g)setTimeout(()=>{try{wear(p.g);}catch(e){}},7600);/* the very first find: its glasses go on by themselves once the card has gone, so the player sees what glasses do (I takes them off) *//* the card, then the end credits */}

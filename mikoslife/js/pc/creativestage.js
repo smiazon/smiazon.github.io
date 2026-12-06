@@ -13,8 +13,11 @@
 //  own places (a 24 x 13 m LED wall, LX1-3, torms, the upstage floor package, line arrays, the FOH pen 24 m out), and its light: a linear
 //  HDR render, beams marched through haze (Henyey-Greenstein forward scatter, soft cores, drifting air), lens flares that glare when
 //  looked into, pools where beams land (on the seats too), a lit haze veil, bloom on the brightest channel, ACES at 1.15, one orb per seat.
-//  Light: drawn by the game's own renderer (no second WebGL context) and copied into the window on the GPU (see frame()), 6 scene
-//  draws + 8 small post passes, ~60k triangles, a few MB. Built when it opens, all freed when it closes.
+//  Round 4 (2026-12-06): people in the seats (a sprite each, the orb in a hand), the original's white, pink and blue orbs until a colour
+//  is picked, magenta ribbons on the tier fronts, a rounded scoreboard with a clock and score on its faces, video on the screens (pixel
+//  programmes on the beat), and show moments: confetti, pyro, lasers, strobes (on the beat, under 3 flashes a second).
+//  Light: drawn by the game's own renderer (no second WebGL context) and copied into the window on the GPU (see frame()), 7 scene
+//  draws (+ up to 3 for moments) + 8 small post passes, ~60k triangles, a few MB. Built when it opens, all freed when it closes.
 //  An idea of the owner's own app (Limitless Media creative-stage), redone small and procedural in our own code.
 // ============================================================================
 import { THREE, renderer, VIBE } from '../core.js';
@@ -45,13 +48,15 @@ const CS = { on: false, ok: false, focus: false, shape: 0, sw: 7, mix: false, pu
   yaw: 0.62, pitch: 0.3, dist: 66, drag: null, slide: null, shot: 0, shotT: 0, cheerT: 0, cheered: true, fps: 60, ms: 0,
   panel: 'con', tab: 0, look: -1, bm: 1, arms: 0, jump: 0, move: 1, gm: 1, cfg: { pos: 0, cat: 0, scr: 0 }, applT: 0, hits: [],/* (the console's page, the Show tile lit, the bands' mode, the rig's movement and grand master, the builder) */
   mw: [1, 0, 0, 0], bon: 1, ue: 0, je: 0, ph: [0, 1, 0, 0],/* (eased: the bands' mode weights, on, arms up, jump; the rig's movement weights) */
-  W: { t: 99, c0: hex(PAL[7]), c1: hex(PAL[7]), m0: 0, m1: 0 }, rig: [0, 0, 0], R: null, RW: 0, RH: 0 };
+  W: { t: 99, c0: hex(PAL[7]), c1: hex(PAL[7]), m0: 0, m1: 0, p0: 0, p1: 1 }, rig: [0, 0, 0], R: null, RW: 0, RH: 0,
+  cf: 99, py: 99, stb: 99, las: false, lae: 0, gc: 433, sc: [68, 64], per: 2, sbS: -1, sbT: 14 };/* (the moments' clocks, the lasers; the scoreboard's game clock, score, period) */
 
 // ---------------------------------------------------------------- shaders: everything in linear light, tone mapped once at the end (post())
-const COMMON = `uniform float uTime, uBeat, uPulse, uWT, uM0, uM1, uOn, uUp, uJump; uniform vec3 uC0, uC1; uniform vec2 uWO, uFace; uniform vec4 uMW;
+const COMMON = `uniform float uTime, uBeat, uPulse, uWT, uM0, uM1, uP0, uP1, uOn, uUp, uJump; uniform vec3 uC0, uC1; uniform vec2 uWO, uFace; uniform vec4 uMW;
 vec3 hsv(float h) { vec3 k = clamp(abs(fract(h + vec3(0., 2. / 3., 1. / 3.)) * 6. - 3.) - 1., 0., 1.); return pow(mix(vec3(1.), k, .85), vec3(2.2)); }
-vec3 band(vec3 p, float s, out float fl) { float f = uWT * ${WS}. - distance(p.xz, uWO); fl = exp(-f * f * .08) * step(uWT, 9.);
-  vec3 m = hsv(p.x * .021 + p.z * .013 + uTime * .05 + s * .06); return mix(mix(uC0, m, uM0), mix(uC1, m, uM1), clamp(f / 3. + .5, 0., 1.)); }
+vec3 band(vec3 p, float s, out float fl) { float f = uWT * ${WS}. - distance(p.xz, uWO), k = fract(s * 13.7); fl = exp(-f * f * .08) * step(uWT, 9.);
+  vec3 m = hsv(p.x * .021 + p.z * .013 + uTime * .05 + s * .06), o = k < .45 ? vec3(1.) : k < .75 ? vec3(1., .06, .42) : vec3(.08, .28, 1.);/* (the original's mix: white, pink, blue) */
+  return mix(mix(mix(uC0, m, uM0), o, uP0), mix(mix(uC1, m, uM1), o, uP1), clamp(f / 3. + .5, 0., 1.)); }
 float wv(vec3 p) { return pow(.5 + .5 * sin(atan(p.z, p.x) - uTime * 1.7), 5.); }/* (the Mexican wave: one lobe rolling round the bowl) */
 float lvl(vec3 p, float s) { float d = distance(p.xz, uFace), tw = step(.88, fract(sin(s * 912.7 + floor(uTime * 7. + s * 5.) * 13.1) * 4375.5));
   return uOn * dot(uMW, vec4(.8 + .2 * sin(uTime * 2.3 + s * 40.), .1 + .9 * wv(p), .2 + .8 * pow(.5 + .5 * sin(uBeat * 6.2832 - d * .16), 2.), .12 + .88 * tw)) + .02; }/* (glow, wave, heartbeat, twinkle) */
@@ -61,19 +66,30 @@ float bob(float s) { return (uPulse * .14 + uJump * .32) * max(0., sin(uBeat * 6
 // the light on a surface: a dim house hemisphere, the bowl washes off the catwalk, the stage's spill, and the pools where beams land
 // (each an ellipse stretched along its throw, lit as much as the surface faces the beam); then the haze: the room sinks into a veil lit
 // by the show, bright things push through it (the original's haze pass)
-const LIGHT = `uniform vec4 uHit[${NH}]; uniform vec3 uHitC[${NH}], uHitD[${NH}], uRig, uSP, uHazeC, uWash, uAmb; uniform float uFogD;
+const LIGHT = `uniform vec4 uHit[${NH}]; uniform vec3 uHitC[${NH}], uHitD[${NH}], uRig, uSP, uHazeC, uWash, uAmb, uFl, uFlP; uniform float uFogD;
 vec3 pools(vec3 w, vec3 n) { vec3 s = vec3(0.); for (int i = 0; i < ${NH}; i++) { vec3 D = uHitD[i]; vec2 d = w.xz - uHit[i].xy, hd = normalize(D.xz + vec2(1e-5, 0.));
     float al = dot(d, hd), pe = dot(d, vec2(-hd.y, hd.x)), st = min(3.2, 1. / max(.31, abs(D.y))), e = (pe * pe + al * al / (st * st)) / (uHit[i].z * uHit[i].z);
     s += uHitC[i] * exp(-e * 2.2 - abs(w.y - uHit[i].w) * .45) * (.2 + max(dot(n, -D), 0.)); } return s; }
 vec3 lit(vec3 alb, vec3 w, vec3 n) { vec3 s = uSP - w; float d2 = dot(s, s); vec3 ws = normalize(vec3(0., 27.5, 0.) - w);
-  return alb * (uAmb * (.55 + .45 * n.y) + uWash * max(dot(n, ws), 0.) + uRig * max(dot(n, s * inversesqrt(d2)), 0.) * 90. / (d2 + 60.)) + (alb + .015) * pools(w, n); }
+  vec3 fp = uFlP - w; float f2 = dot(fp, fp);
+  return alb * (uAmb * (.55 + .45 * n.y) + uWash * max(dot(n, ws), 0.) + uRig * max(dot(n, s * inversesqrt(d2)), 0.) * 90. / (d2 + 60.) + uFl * max(dot(n, fp * inversesqrt(f2)), 0.) * 60. / (f2 + 40.)) + (alb + .015) * pools(w, n); }
 vec3 fogged(vec3 c, vec3 w) { float d = distance(w, cameraPosition) * uFogD, f = 1. - exp(-d * d), m = max(c.r, max(c.g, c.b)); return c * (1. - f * mix(.8, .25, clamp(m * .6, 0., 1.))) + uHazeC * f; }
-vec3 nrm(vec3 w) { vec3 n = normalize(cross(dFdx(w), dFdy(w))); return dot(n, cameraPosition - w) < 0. ? -n : n; }
 `;
 const SOLID_V = `attribute vec3 aCo, aU; attribute float aK; varying vec3 vW, vC, vU; varying float vK;
 void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vC = aCo; vU = aU; vK = aK; gl_Position = projectionMatrix * viewMatrix * w; }`;
-// kinds: 0 lit, 1 LED screen, 2 LED strip, 3 lens, 4 floor, 5 seats, 6 suites, 7 treads and risers, 8 the red band, 9 lit + a little of its own
-const SOLID_F = COMMON + LIGHT + `uniform float uMR, uRigL, uTarp; varying vec3 vW, vC, vU; varying float vK;
+// kinds: 0 lit, 1 LED screen, 2 LED strip, 3 lens, 4 floor, 5 seats, 6 suites, 7 treads and risers, 8 the red band, 9 lit + a little of its own,
+// 10 the magenta fascia ribbons, 11 strobe cells, 12 the scoreboard's faces (a canvas)
+const SOLID_F = COMMON + LIGHT + `uniform float uMR, uRigL, uTarp, uStb; uniform sampler2D uSB; varying vec3 vW, vC, vU; varying float vK;
+vec3 nrm(vec3 w) { vec3 n = normalize(cross(dFdx(w), dFdy(w))); return dot(n, cameraPosition - w) < 0. ? -n : n; }
+// the video: five programmes on the beat, a new one every 7 s, drawn in 0.4 m pixels (q: a pixel's middle, metres from the screen's)
+vec3 vid(vec2 q, vec3 mc) { float T = uTime, pr = mod(floor(T / 7.), 5.), b = pow(.5 + .5 * cos(uBeat * 6.2832), 4.), G = uRigL; vec3 pk = vec3(1., .05, .35) * G;
+  if (pr < .5) { float cl = floor(q.x / 1.2), h = (.25 + .75 * abs(sin(cl * 1.7 + T * 2.1) * sin(cl * .37 - T * 1.3))) * (.75 + .25 * b) * 12. - 6.;/* bars */
+    return (mix(mc, pk, clamp((q.y + 6.) / 12., 0., 1.)) * step(q.y, h) + G * step(abs(q.y - h - .6), .21)) * step(.17, fract(q.x / 1.2)); }
+  if (pr < 1.5) { float r = length(q) * .5 - T * 1.6; return mix(mc, pk, mod(floor(r), 2.)) * step(.35, fract(r)) * (.45 + .55 * b); }/* rings */
+  if (pr < 2.5) { float r = length(q) + .2, z = 5. / r + T * 2.5, ch = mod(floor(z) + floor(atan(q.y, q.x) * 2.546), 2.); return mix(mc, vec3(G), .4) * ch * clamp(r / 5., 0., 1.) * 1.3; }/* tunnel */
+  if (pr < 3.5) { float v = sin(q.x * .35 + T) + sin(q.y * .5 - T * 1.3) + sin((q.x + q.y) * .25 + T * .7) + sin(length(q) * .5 - T * 1.1); return floor(hsv(v * .12 + T * .03) * 4. + .5) / 4. * G; }/* plasma */
+  vec2 h = q / (3.4 * (1. + .14 * b)); h.y += .1; float hd = dot(h, h) - 1., hv = hd * hd * hd - h.x * h.x * h.y * h.y * h.y;/* a heart */
+  return hv < 0. ? pk * (1. + b) : mc * .1 * step(.5, fract((q.x + q.y) * .2 + T)); }
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
 bool tarp(vec3 w) { return uTarp > .5 && w.z < -${(B - R0).toFixed(2)} && abs(w.x) - ${(A - R0).toFixed(2)} < -(w.z + ${(B - R0).toFixed(2)}); }
@@ -84,15 +100,19 @@ void main() { int K = int(vK + .5); vec3 n = nrm(vW), c, mc = mix(uRig, hsv(vW.x
     c = lit(alb, vW, n); }
   else if (K == 7) { vec3 alb = tp ? vec3(.014) : vC * (isA ? 1.35 : 1.) * (.85 + .3 * vn(vW.xz * 1.7 + vW.y)); c = lit(alb, vW, n); }
   else if (K == 4) { float s = vn(vW.xz * .6) * .6 + vn(vW.xz * 3.1) * .4; c = lit(vC * (.75 + .5 * s), vW, n); }/* the floor: concrete, scuffed */
-  else if (K == 1) { vec2 u = abs(n.y) > .5 ? vW.xz : vec2(vW.x + vW.z, vW.y), g = fract(u * 5.) - .5, cb = fract(u * 2.);/* the LED screens: pixels, cabinet seams */
-    float px = .55 + .45 * smoothstep(.5, .2, length(g)), sm = step(.03, cb.x) * step(.03, cb.y), pt = .5 + .5 * sin(u.x * .3 + u.y * .18 - uTime * 1.3 + sin(u.y * .4 + uTime * .7) * 1.6);
-    float bt = .85 + .15 * pow(.5 + .5 * cos(uBeat * 6.2832), 4.); c = mc * (.06 + 1.9 * pt * pt) * px * (.35 + .65 * sm) * bt * 1.4 + mc * .02; }
+  else if (K == 1) { vec2 u = abs(n.y) > .5 ? vW.xz : abs(length(vW.xz) - 6.2) < .15 && vW.y > 8.5 && vW.y < 13. ? vec2(atan(vW.z, vW.x) * 6.2, vW.y - 10.8) : vec2(abs(n.z) > abs(n.x) ? vW.x : vW.z, vW.y - 8.9);
+    vec2 g = fract(u * 5.) - .5, cb = fract(u * 2.);/* the LED screens: the video in big pixels, LED dots, cabinet seams (decks: the floor plan; the drum: round it) */
+    float px = .55 + .45 * smoothstep(.5, .2, length(g)), sm = step(.03, cb.x) * step(.03, cb.y); c = vid((floor(u / .4) + .5) * .4, mc) * px * (.35 + .65 * sm) * 2.2 + mc * .02; }
   else if (K == 2) c = mc * (1.1 + .5 * sin((vW.x + vW.z) * 1.3 - uTime * 4.));/* the LED ribbons */
   else if (K == 3) c = mc * 5. + .4;/* the lenses */
   else if (K == 6) { float b = fract(vU.y / 3.2), on = step(.28, h21(vec2(floor(vU.y / 3.2), vC.r * 97.)));/* the suites: bays of warm glass, a few dark */
     float gl = step(.1, b) * step(b, .9) * step(.3, vU.x) * step(vU.x, .86); c = mix(vec3(.004, .003, .003), vec3(1., .7, .42) * (.025 + .05 * vU.x) * on, gl) + lit(vec3(.03), vW, n); }
   else if (K == 8) c = lit(vC, vW, n) + vC * .45;/* the red band under each ribbon */
   else if (K == 9) c = lit(vC, vW, n) + vC * .22;/* roof steel and banners: a little of their own */
+  else if (K == 10) c = vec3(1., .02, .28) * (1.15 + .3 * sin((vW.x + vW.z) * .8 - uTime * 2.5)) * uRigL;/* the fascia ribbons: magenta, always */
+  else if (K == 11) c = vec3(1., .96, .9) * (.02 + uStb * 60.) + lit(vec3(.04), vW, n);/* strobe cells */
+  else if (K == 12) { vec3 tx = pow(texture2D(uSB, vU.xy).rgb, vec3(2.2)); vec2 g = fract(vU.xy * vec2(128., 64.)) - .5;/* the scoreboard: its canvas in LED dots */
+    c = tx * mix(.4 + .6 * smoothstep(.5, .2, length(g)), .7, clamp(fwidth(vU.x * 128.) * 1.5 - .4, 0., 1.)) * 2.2 + .004; }
   else c = lit(vC, vW, n);
   gl_FragColor = vec4(fogged(c, vW), 1.); }`;
 const FIG_V = COMMON + `attribute vec3 aP; attribute float aS, aArm; varying vec3 vW, vB, vN; varying float vG, vY;
@@ -111,6 +131,49 @@ void main() { vec2 f = normalize(uFace - position.xz + vec2(1e-4, 0.)), r = vec2
   float s = uPx * .2 / -mv.z, ps = clamp(s, 1.7, 24.), d = -mv.z * uFogD; vC = (band(position, aS, fl) * lvl(position, aS) * 3.4 + fl * 2.) * min(1., s * s / (ps * ps) * 1.6) * exp(-d * d * .6) * smoothstep(1.5, 6., -mv.z);
   gl_Position = projectionMatrix * mv; gl_PointSize = ps; }`;
 const BAND_F = `varying vec3 vC; void main() { vec2 p = gl_PointCoord * 2. - 1.; float r2 = dot(p, p); if (r2 > 1.) discard; gl_FragColor = vec4(vC * (exp(-r2 * 4.) * 1.3 + exp(-r2 * 14.)), 1.); }`;
+// the people in the seats: a quad each turned to the camera, the silhouette drawn in it (body, head, the arm up to its orb when raised),
+// their shirts and skin from their seed, lit as the room is; the orb's light on the hand
+const SEAT_V = COMMON + `attribute vec3 aP; attribute float aS; varying vec3 vW, vB, vSh, vSk; varying vec2 vQ, vT; varying float vUp, vF;
+void main() { vec3 tc = cameraPosition - aP; vec2 cx = normalize(vec2(tc.z, -tc.x) + vec2(1e-4, 0.)), f = normalize(uFace - aP.xz + vec2(1e-4, 0.)), r = vec2(f.y, -f.x);
+  float up = arm(aP, aS), sc = .9 + fract(aS * 7.31) * .22, bb = bob(aS), by = aP.y + .24 + bb; vec3 q = vec3(.25, up > .5 ? 2.02 : .72, .06); if (up > .5) q.x += sin(uTime * 2.2 + aS * 30.) * .12 * .67;
+  vec3 o = aP + vec3(r.x * q.x + f.x * q.z, q.y * sc + bb, r.y * q.x + f.y * q.z); vT = vec2(dot(o.xz - aP.xz, cx), o.y - by);
+  float hw = max(.3, abs(vT.x) + .09), H = up > .5 ? vT.y + .1 : 1.; vQ = vec2(position.x * hw, position.y * H);
+  vec3 w = vec3(aP.x + cx.x * vQ.x, by + vQ.y, aP.z + cx.y * vQ.x); float fl; vB = band(aP, aS, fl) * lvl(aP, aS) + fl; vUp = up; vF = dot(normalize(tc.xz + vec2(1e-4, 0.)), f);
+  float h1 = fract(aS * 31.7), h2 = fract(aS * 57.3); vSh = h1 < .25 ? vec3(.02) : h1 < .4 ? vec3(.12, .012, .02) : h1 < .55 ? vec3(.015, .03, .09) : h1 < .7 ? vec3(.2, .2, .22) : h1 < .85 ? vec3(.03, .05, .03) : vec3(.15, .06, .01);
+  vSh *= 1.6; vSk = mix(vec3(.04, .015, .006), vec3(.6, .33, .2), h2); vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`;
+const SEAT_F = LIGHT + `varying vec3 vW, vB, vSh, vSk; varying vec2 vQ, vT; varying float vUp, vF;
+float sb(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.)); }
+void main() { vec2 q = vQ; float tor = sb(q - vec2(0., .3), vec2(.19, .3), .09), hd = length((q - vec2(0., .74)) * vec2(1., .88)) - .115, am = 9.;
+  if (vUp > .5) am = seg(q, vec2(sign(vT.x) * .15, .52), vT) - .045;
+  if (min(min(tor, hd), am) > 0.) discard;
+  vec3 alb = tor < 0. ? vSh : hd < 0. ? (vF > -.2 ? vSk : vec3(.02, .015, .01)) : vSk, h = normalize(vec3(cameraPosition.x - vW.x, 0., cameraPosition.z - vW.z) + vec3(1e-4, 0., 0.));
+  vec3 c = lit(alb, vW, normalize(h + vec3(0., .6, 0.))) + vB * exp(-dot(q - vT, q - vT) * 30.) * .3; gl_FragColor = vec4(fogged(c, vW), 1.); }`;
+// the moments. Confetti: flakes fired from cannons at the deck's edge, slowed by the air, fluttering down over 20 s, lit by the room,
+// glinting as they turn (one opaque point each). Pyro: gerbs, sparks thrown up for 2.4 s (additive). Lasers: thin ribbons a couple of
+// pixels wide at any distance, turned to the camera (additive; the room's depth cuts them off where they land)
+const CONF_V = LIGHT + `attribute float aE; uniform float uCf, uPx; uniform vec3 uCP[4], uCV[4]; varying vec3 vC; varying float vA, vSq;
+void main() { vec3 s = position; float t = uCf - s.x * .3; if (t < 0. || t > 26.) { gl_Position = vec4(0., 0., 2., 1.); gl_PointSize = 0.; return; }
+  int e = int(aE + .5); vec3 V = uCV[e] + (s - .5) * vec3(8., 7., 8.), P0 = uCP[e]; float k = 1.4, vt = .7 + s.z * .7, ek = (1. - exp(-k * t)) / k;
+  vec3 p = vec3(P0.x + V.x * ek, P0.y - vt * t + (V.y + vt) * ek, P0.z + V.z * ek); float ph = t * (2.5 + s.y * 3.) + s.x * 40., sw = min(t * .4, 1.);
+  p.x += sin(ph) * .4 * sw; p.z += cos(ph * .8 + s.z * 6.) * .4 * sw; float gd = step(p.y, .05); p.y = max(p.y, .05);
+  float fl = mix(cos(ph * 2.3 + s.z * 9.), .3 + .7 * fract(s.y * 13.), gd), h = fract(s.y * 17.31);
+  vec3 alb = h < .25 ? vec3(1., .55, .08) : h < .45 ? vec3(1., .04, .35) : h < .65 ? vec3(.05, .6, 1.) : h < .85 ? vec3(.9) : vec3(.5, .52, .6);
+  vec3 c = alb * (uAmb * 5. + uWash * 2. + uRig * .3 + pools(p, vec3(0., 1., 0.))) * (.25 + .75 * abs(fl)) + alb * (pow(abs(fl), 24.) * 1.2 + .06);
+  vec4 mv = viewMatrix * vec4(p, 1.); vC = fogged(c, p); vA = ph * .7; vSq = max(abs(fl), .15); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(uPx * .13 / -mv.z, 1.5, 16.); }`;
+const CONF_F = `varying vec3 vC; varying float vA, vSq; void main() { vec2 p = gl_PointCoord * 2. - 1., r = vec2(cos(vA) * p.x - sin(vA) * p.y, sin(vA) * p.x + cos(vA) * p.y);
+  if (abs(r.x) > .95 || abs(r.y) > .55 * vSq) discard; gl_FragColor = vec4(vC, 1.); }`;
+const PYRO_V = `attribute float aE; uniform float uPy, uPx, uFogD; uniform vec3 uYP[6]; varying vec3 vC;
+void main() { vec3 s = position; float P = .85, age = mod(uPy + s.x * P, P), t0 = uPy - age; if (t0 < 0. || t0 > 2.4) { gl_Position = vec4(0., 0., 2., 1.); gl_PointSize = 0.; return; }
+  vec3 v = vec3((s.y - .5) * 2.4, 10. + s.z * 5., (fract(s.y * 7.7) - .5) * 2.4), p = uYP[int(aE + .5)] + v * age - vec3(0., 4.9 * age * age, 0.);
+  float lf = 1. - age / P; vec4 mv = viewMatrix * vec4(p, 1.); float sz = uPx * .1 / -mv.z, ps = clamp(sz, 2., 9.), d = -mv.z * uFogD;
+  vC = vec3(8., 4., 1.2) * lf * lf * min(1., sz * sz / (ps * ps) * 1.5) * exp(-d * d * .5) * (1. + 2. * step(age, .08)); gl_Position = projectionMatrix * mv; gl_PointSize = ps; }`;
+const PYRO_F = `varying vec3 vC; void main() { vec2 p = gl_PointCoord * 2. - 1.; float r2 = dot(p, p); if (r2 > 1.) discard; gl_FragColor = vec4(vC * exp(-r2 * 3.), 1.); }`;
+const LAS_V = `attribute vec3 aA, aB, aLc; uniform float uPx; varying vec3 vC; varying vec2 vL;
+void main() { vec3 p = mix(aA, aB, position.x), tc = cameraPosition - p, sd = normalize(cross(aB - aA, tc) + vec3(0., 1e-5, 0.)); p += sd * max(.008, length(tc) * 1.6 / uPx) * position.y;
+  vL = position.xy; vC = aLc; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`;
+const LAS_F = `varying vec3 vC; varying vec2 vL; void main() { gl_FragColor = vec4(vC * exp(-vL.y * vL.y * 4.) * exp(-vL.x * 1.4), 1.); }`;
+const NL = 8;
 // the beams: the cone is only a hull; each pixel finds where its ray enters and leaves the cone and marches the span through haze
 // (rewritten after the original's rigfx.js: a collimated falloff, Beer-Lambert on the way, a Henyey-Greenstein forward lobe so a beam
 // blinds looked into and fades from behind, a hot gaussian core in a faint shoulder, drifting noise in the air, cores clipping to white)
@@ -197,7 +260,7 @@ function buildBowl() { const S = Soup(), CON = lin('#8a8884'), CON2 = lin('#6f6d
     const N = TIERS[ti + 1]; if (!N || N.cont) return;/* the gap above it: a walkway, the suites' glass, their roof, the next tier's front (a red band, the LED ribbon) */
     const oe = T.o0 + T.rows * DEP, ye = T.h0 - 0.23 + T.rows * T.rise, oN = N.o0;
     S.band(oe, ye, oe + 1, ye, CON2, 0).band(oe + 1, ye, oe + 1, ye + 3.4, [ti * 0.37, 0, 0], 6, -1).band(oe + 1, ye + 3.4, oN, ye + 3.4, DK, 0);
-    S.band(oN, ye + 3.4, oN, ye + 4.45, CON2, 0).band(oN - 0.02, ye + 4.45, oN - 0.02, ye + 4.75, RED, 8).band(oN - 0.02, ye + 4.75, oN - 0.02, ye + 5.6, DK, 2).band(oN, ye + 5.6, oN, ye + 5.7, CON2, 0); });
+    S.band(oN, ye + 3.4, oN, ye + 4.45, CON2, 0).band(oN - 0.02, ye + 4.45, oN - 0.02, ye + 4.75, RED, 8).band(oN - 0.02, ye + 4.75, oN - 0.02, ye + 5.6, DK, 10).band(oN, ye + 5.6, oN, ye + 5.7, CON2, 0); });
   S.band(OUT, TOPY, OUT, ROOFY, DK2, 0);/* the back wall, the roof's lid */
   const LT = ring(OUT); for (let i = 0; i < LT.length - 1; i++) S.tri([0, ROOFY, 0], [LT[i].x, ROOFY, LT[i].z], [LT[i + 1].x, ROOFY, LT[i + 1].z], lin('#16171b'), 0);
   const hx = z => A - R0 + Math.sqrt(Math.max(0, (R0 + OUT) ** 2 - Math.max(0, Math.abs(z) - (B - R0)) ** 2)) - 0.5;/* the roof steel: primaries across, two runs along */
@@ -208,11 +271,13 @@ function buildBowl() { const S = Soup(), CON = lin('#8a8884'), CON2 = lin('#6f6d
   for (const [x, z] of [[-6.5, -9], [6.5, -9], [-6.5, 9], [6.5, 9], [0, 0], [0, -16], [0, 16]]) S.box(x - 0.25, 28.4, z - 0.25, x + 0.25, 28.92, z + 0.25, DK).box(x - 0.18, 28.36, z - 0.18, x + 0.18, 28.4, z + 0.18, lin('#fff1dc'), 8);
   ['#1b2a52', '#1b2a52', '#7a1020', '#1b2a52', '#1b2a52'].forEach((c, i) => { const x = -12 + i * 6, z = B + 22;/* the banners at the far end */
     S.box(x - 1.2, 32.8, z - 0.03, x + 1.2, 36.5, z + 0.03, lin(c), 9).box(x - 1.2, 33.1, z - 0.04, x + 1.2, 33.4, z + 0.04, lin('#c8a24a'), 9).box(x - 0.02, 36.5, z - 0.02, x + 0.02, ROOFY - 4.5, z + 0.02, DK); });
-  const J0 = 19, J1 = 23.6;/* the scoreboard, flown out: four LED faces, its rings, its cables */
-  S.box(-4.6, J0, -3.3, 4.6, J1, 3.3, DK2).quad([-4.2, J0 + 0.4, 3.32], [4.2, J0 + 0.4, 3.32], [4.2, J1 - 0.6, 3.32], [-4.2, J1 - 0.6, 3.32], DK, 1).quad([-4.2, J0 + 0.4, -3.32], [4.2, J0 + 0.4, -3.32], [4.2, J1 - 0.6, -3.32], [-4.2, J1 - 0.6, -3.32], DK, 1);
-  S.quad([4.62, J0 + 0.4, -2.9], [4.62, J0 + 0.4, 2.9], [4.62, J1 - 0.6, 2.9], [4.62, J1 - 0.6, -2.9], DK, 1).quad([-4.62, J0 + 0.4, -2.9], [-4.62, J0 + 0.4, 2.9], [-4.62, J1 - 0.6, 2.9], [-4.62, J1 - 0.6, -2.9], DK, 1);
-  S.box(-4.8, J0 - 0.5, -3.5, 4.8, J0, 3.5, DK2).box(-4.82, J0 - 0.42, -3.52, 4.82, J0 - 0.1, 3.52, DK, 2).box(-4.82, J1 - 0.35, -3.52, 4.82, J1 - 0.12, 3.52, DK, 2);
-  for (const [x, z] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) S.box(x - 0.02, J1, z - 0.02, x + 0.02, ROOFY - 4.5, z + 0.02, DK);
+  const J0 = 19.6, J1 = 23.4, NJ = 48, GOLDL = lin('#c8a24a');/* the scoreboard, flown out: a rounded drum, its faces one canvas (clock, score; 4 times round), gold rings, a ring of LEDs under it, its cables */
+  const sq = (i, s) => { const a = i / NJ * TAU, c = Math.cos(a), si = Math.sin(a); return [Math.sign(c) * Math.sqrt(Math.abs(c)) * 4.8 * s, Math.sign(si) * Math.sqrt(Math.abs(si)) * 3.6 * s]; };
+  const loop = (s0, y0, s1, y1, col, k, uv) => { for (let i = 0; i < NJ; i++) { const a = sq(i, s0), b = sq(i + 1, s0), c = sq(i + 1, s1), d = sq(i, s1), u0 = uv ? 4.5 - 4 * i / NJ : 0, u1 = uv ? 4.5 - 4 * (i + 1) / NJ : 0;
+      S.quad([a[0], y0, a[1], u0, 0], [b[0], y0, b[1], u1, 0], [c[0], y1, c[1], u1, 1], [d[0], y1, d[1], u0, 1], col, k); } };
+  loop(1, J0, 1, J1, DK, 12, true); loop(1, J1, 1.03, J1, GOLDL, 9); loop(1.03, J1, 1.03, J1 + 0.3, GOLDL, 9); loop(1.03, J1 + 0.3, 0.9, J1 + 0.7, DK2, 0); loop(0.9, J1 + 0.7, 0, J1 + 0.7, DK2, 0);
+  loop(1.03, J0 - 0.3, 1.03, J0, GOLDL, 9); loop(1, J0, 1.03, J0, GOLDL, 9); loop(1.03, J0 - 0.3, 0.72, J0 - 0.3, DK2, 0); loop(0.72, J0 - 1.5, 0.72, J0 - 0.3, DK, 2); loop(0.72, J0 - 1.5, 0, J0 - 1.5, DK2, 0);
+  for (const [x, z] of [[-3.6, -2.6], [3.6, -2.6], [-3.6, 2.6], [3.6, 2.6]]) S.box(x - 0.02, J1 + 0.7, z - 0.02, x + 0.02, ROOFY - 4.5, z + 0.02, DK);
   const PEN = lin('#5b5d66'), fz = 24;/* the FOH pen out on the floor: chamfered barricade, two desks, their screens */
   const pen = [[-4, fz - 2.3], [-3.3, fz - 3], [3.3, fz - 3], [4, fz - 2.3], [4, fz + 2.3], [3.3, fz + 3], [-3.3, fz + 3], [-4, fz + 2.3]];
   for (let i = 0; i < 8; i++) { const p = pen[i], q = pen[(i + 1) % 8]; if (i === 6) continue; S.quad([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], 1.1, q[1]], [p[0], 1.1, p[1]], PEN, 0); }
@@ -228,7 +293,7 @@ function buildStage(shape, scr) { const S = Soup(), DECK = lin('#1c1c21'), BLK =
     for (const [y0, y1] of [[0, 0.06], [0.5, 0.55], [1.05, 1.12]]) S.quad([x0 + nx, y0, z0 + nz], [x1 + nx, y0, z1 + nz], [x1 + nx, y1, z1 + nz], [x0 + nx, y1, z0 + nz], BAR, 0);
     S.quad([x0, 0.06, z0], [x1, 0.06, z1], [x1, 1.05, z1], [x0, 1.05, z0], lin('#26272c'), 0); };
   const arc = (cx, cz, r, n, a0 = 0, a1 = TAU) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n; bar(cx + Math.sin(a) * r, cz + Math.cos(a) * r, cx + Math.sin(b) * r, cz + Math.cos(b) * r); } };
-  let face = [0, -26], sp = [0, 9, -26], tgt = [0, 5, -9], foot, top;
+  let face = [0, -26], sp = [0, 9, -26], tgt = [0, 5, -9], foot, top, cn, gb, flp;/* (cn: the confetti cannons [x, y, z, vx, vy, vz]; gb: the gerbs; flp: where the pyro lights from) */
   if (shape < 2) { const DY = 2, FZ = -20, R = ring(-0.35).filter(p => p.z < -(B - R0) + 0.01), dk = [[-(A - 0.35), FZ], ...R.filter(p => p.x <= 0).sort((p, q) => q.z - p.z || p.x - q.x).map(p => [p.x, p.z])];/* the deck hugs the end wall */
     const half = dk.concat(dk.slice().reverse().map(([x, z]) => [-x, z])); for (let i = 0; i < half.length - 1; i++) { const p = half[i], q = half[i + 1]; S.tri([0, DY, -26], [p[0], DY, p[1]], [q[0], DY, q[1]], DECK, 0); }
     S.quad([-(A - 0.35), 0, FZ], [A - 0.35, 0, FZ], [A - 0.35, DY, FZ], [-(A - 0.35), DY, FZ], BLK, 0).box(-(A - 0.35), 1.72, FZ - 0.02, A - 0.35, 1.84, FZ + 0.02, BLK, 2);
@@ -248,6 +313,9 @@ function buildStage(shape, scr) { const S = Soup(), DECK = lin('#1c1c21'), BLK =
     for (let i = 0; i < 6; i++) fx(-11 + i * 4.4, 15.75, -23.3, 1, 0, 0.5);
     for (let i = 0; i < 6; i++) fx(-12.5 + i * 5, 14.95, -20.8, 1, 0, 0.38);
     for (let i = 0; i < 6; i++) fx(-11 + i * 4.4, 14.95, -21.9, 2, 0, 0.3);
+    for (let i = 0; i < 5; i++) S.box(-10.3 + i * 5, 14.95, -20.98, -9.7 + i * 5, 15.3, -20.62, PA, 11);/* strobes on LX3 and the upstage deck */
+    for (const x of [-9, -4.5, 4.5, 9]) S.box(x - 0.3, DY, -26.3, x + 0.3, DY + 0.3, -25.9, PA, 11);
+    cn = [[-9, -2, 21, 9], [-3.5, -0.8, 23, 10], [3.5, 0.8, 23, 10], [9, 2, 21, 9]].map(([x, vx, vy, vz]) => [x, DY + 0.1, FZ - 0.4, vx, vy, vz]); gb = [-11, -7, -3, 3, 7, 11].map(x => [x, DY, FZ - 0.3]); flp = [0, 5, FZ + 2];
     for (let i = 0; i < 8; i++) fx(-10 + i * 20 / 7, DY + 0.1, -28, 2, (i - 3.5) * 0.09, 0.32, true);
     for (let x = -12.5; x < 12.5; x += 1.2) bar(x, -18.7, Math.min(x + 1.2, 12.5), -18.7);/* the barricade 1.3 m off the deck, chamfered */
     bar(-12.5, -18.7, -13.5, -19.7); bar(12.5, -18.7, 13.5, -19.7);
@@ -267,8 +335,11 @@ function buildStage(shape, scr) { const S = Soup(), DECK = lin('#1c1c21'), BLK =
     for (let s = 0; s < 4; s++) for (let i = 0; i < 3; i++) { const u = -6 + i * 6, a = s * PI / 2, x = Math.round(Math.sin(a)) * 9.5 + Math.round(Math.cos(a)) * u, z = Math.round(Math.cos(a)) * 9.5 - Math.round(Math.sin(a)) * u; fx(x, 16.15, z, 0, Math.atan2(x, z), 0.6); }
     for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, r = 9.5 / Math.max(Math.abs(Math.sin(a)), Math.abs(Math.cos(a))); fx(Math.sin(a) * r, 16.15, Math.cos(a) * r, i % 2 ? 2 : 1, a, i % 2 ? 0.42 : 0.5); }
     for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * TAU; fx(Math.sin(a) * 7.6, DY, Math.cos(a) * 7.6, 2, a, 0.3, true); }
+    for (const [x, z] of [[-9.5, -9.5], [9.5, -9.5], [-9.5, 9.5], [9.5, 9.5]]) S.box(x - 0.3, 16.15, z - 0.3, x + 0.3, 16.5, z + 0.3, PA, 11);/* strobes at the truss's corners */
+    cn = [0, 1, 2, 3].map(i => { const a = (i + 0.5) / 4 * TAU; return [Math.sin(a) * 7.8, DY + 0.1, Math.cos(a) * 7.8, Math.sin(a) * 8, 22, Math.cos(a) * 8]; });
+    gb = [0, 1, 2, 3, 4, 5].map(i => [Math.sin(i / 6 * TAU) * 8, DY, Math.cos(i / 6 * TAU) * 8]); flp = [0, 5, 0];
     face = [0, 0]; sp = [0, 9, 0]; tgt = [0, 4, 0]; foot = (x, z) => Math.hypot(x, z) < CR + 1.6; top = (x, z) => Math.hypot(x, z) < CR ? DY : 0; }
-  return { geo: S.geo(), FX, face, sp, tgt, foot, top, deck: shape === 2 ? 1.8 : 2 }; }
+  return { geo: S.geo(), FX, face, sp, tgt, foot, top, cn, gb, flp, deck: shape === 2 ? 1.8 : 2 }; }
 // the crowd: the floor (standing, round the stage) with bodies, and an orb on every seat that's sold (as the original's), one seed each
 function buildCrowd(st) { const P = [], Sd = [], g = Q.low ? 1.9 : 1.15; let n = 0;
   for (let z = -B + 1.5; z < B - 1.2; z += g) for (let x = -A + 1.2; x < A - 1.2; x += g) { n++; const jx = x + (hash(n * 3) - 0.5) * g * 0.6, jz = z + (hash(n * 7 + 1) - 0.5) * g * 0.6;
@@ -303,7 +374,9 @@ function uni() { const H = [], HC = [], HD = []; for (let i = 0; i < NH; i++) { 
   return { uTime: { value: 0 }, uBeat: { value: 0 }, uPulse: { value: 0 }, uWT: { value: 99 }, uM0: { value: 0 }, uM1: { value: 0 }, uC0: v3(), uC1: v3(),
     uWO: { value: new THREE.Vector2(0, B - 1) }, uFace: { value: new THREE.Vector2(0, -26) }, uHit: { value: H }, uHitC: { value: HC }, uHitD: { value: HD }, uRig: v3(), uHazeC: v3(), uWash: v3(), uAmb: v3(),
     uSP: v3(), uMR: { value: 0 }, uRigL: { value: 1 }, uTarp: { value: 1 }, uPx: { value: 400 }, uFogD: { value: 0.0095 }, uHz: { value: 0.11 }, uNoise: { value: null },
-    uOn: { value: 1 }, uUp: { value: 0 }, uJump: { value: 0 }, uMW: { value: new THREE.Vector4(1, 0, 0, 0) } }; }
+    uOn: { value: 1 }, uUp: { value: 0 }, uJump: { value: 0 }, uMW: { value: new THREE.Vector4(1, 0, 0, 0) }, uP0: { value: 0 }, uP1: { value: 1 }, uSB: { value: null },
+    uCf: { value: 99 }, uPy: { value: 99 }, uStb: { value: 0 }, uFl: v3(), uFlP: v3(), uCP: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uCV: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
+    uYP: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) } }; }
 function build() { const U = uni(), sc = new THREE.Scene(), mat = (v, f, o = {}) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: v, fragmentShader: f, side: THREE.DoubleSide, ...o });
   const add = { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }; U.uNoise.value = noiseTex();
   const R = CS.R = { U, sc, cam: new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 420), mS: mat(SOLID_V, SOLID_F), mF: mat(FIG_V, FIG_F), mB: mat(BAND_V, BAND_F, add), mL: mat(BEAM_V, BEAM_F, { ...add, side: THREE.BackSide }), mR: mat(FLR_V, FLR_F, add) };
@@ -317,6 +390,16 @@ function build() { const U = uni(), sc = new THREE.Scene(), mat = (v, f, o = {})
   const fl = new THREE.BufferGeometry(); R.fA = { position: new Float32Array(NB * 3), aCl: new Float32Array(NB * 3), aSz: new Float32Array(NB) };
   for (const k in R.fA) fl.setAttribute(k, new THREE.BufferAttribute(R.fA[k], k === 'aSz' ? 1 : 3).setUsage(THREE.DynamicDrawUsage));
   R.flares = new THREE.Points(fl, R.mR); R.flares.frustumCulled = false; R.flares.renderOrder = 3; sc.add(R.flares);
+  // the seated people's material (their geometry comes with the crowd), the moments, the scoreboard's canvas
+  R.mP = mat(SEAT_V, SEAT_F); R.mC = mat(CONF_V, CONF_F); R.mY = mat(PYRO_V, PYRO_F, add); R.mZ = mat(LAS_V, LAS_F, add);
+  const pts = (n, ne) => { const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), e = new Float32Array(n); for (let i = 0; i < n * 3; i++) p[i] = hash(i * 13 + 7); for (let i = 0; i < n; i++) e[i] = i % ne;
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aE', new THREE.BufferAttribute(e, 1)); return g; };
+  R.conf = new THREE.Points(pts(Q.low ? 800 : 2400, 4), R.mC); R.pyro = new THREE.Points(pts(Q.low ? 500 : 1500, 6), R.mY); R.pyro.renderOrder = 3;
+  const lg = new THREE.InstancedBufferGeometry(); lg.setIndex([0, 1, 2, 0, 2, 3]); lg.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
+  R.lA = { aA: new Float32Array(NL * 3), aB: new Float32Array(NL * 3), aLc: new Float32Array(NL * 3) }; for (const k in R.lA) lg.setAttribute(k, new THREE.InstancedBufferAttribute(R.lA[k], 3).setUsage(THREE.DynamicDrawUsage));
+  lg.instanceCount = NL; R.las = new THREE.Mesh(lg, R.mZ); R.las.renderOrder = 2;
+  for (const o of [R.conf, R.pyro, R.las]) { o.frustumCulled = false; o.visible = false; sc.add(o); }
+  R.sbc = document.createElement('canvas'); R.sbc.width = 512; R.sbc.height = 256; R.sbx = R.sbc.getContext('2d'); R.sbt = new THREE.CanvasTexture(R.sbc); R.sbt.wrapS = THREE.RepeatWrapping; R.sbt.anisotropy = 4; U.uSB.value = R.sbt; CS.sbS = -1;
   // the post: an HDR target (multisampled), the bloom's mips, the passes' quad; an 8-bit target only for the read-back path
   const hf = { type: THREE.HalfFloatType, depthBuffer: false }, pm = (f, o = {}) => new THREE.ShaderMaterial({ uniforms: { tS: { value: null }, tB: { value: null }, uTx: { value: new THREE.Vector2() }, uThr: { value: 0 }, uK: { value: 1 }, uBS: { value: 0.46 }, uExp: { value: 1.15 } }, vertexShader: QV, fragmentShader: f, depthTest: false, depthWrite: false, ...o });
   R.hdr = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, depthBuffer: true, samples: Q.low ? 0 : 4 }); R.mip = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(8, 8, hf));
@@ -331,19 +414,25 @@ function setShape(i) { const R = CS.R; CS.shape = i; CS.cfg.pos = i === 2 ? 1 : 
   R.crowd = new THREE.Mesh(g, R.mF); R.crowd.frustumCulled = false; R.sc.add(R.crowd);
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(cr.O, 3)); pg.setAttribute('aS', new THREE.BufferAttribute(cr.OS, 1));
   R.bands = new THREE.Points(pg, R.mB); R.bands.frustumCulled = false; R.bands.renderOrder = 1; R.sc.add(R.bands); R.n = cr.OS.length;
+  if (R.seat) { R.sc.remove(R.seat); R.seat.geometry.dispose(); }/* the people in the seats, one per orb past the floor's */
+  const sg = new THREE.InstancedBufferGeometry(); sg.setIndex([0, 1, 2, 0, 2, 3]); sg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+  sg.setAttribute('aP', new THREE.InstancedBufferAttribute(cr.O.slice(cr.n * 3), 3)); sg.setAttribute('aS', new THREE.InstancedBufferAttribute(cr.OS.slice(cr.n), 1)); sg.instanceCount = cr.OS.length - cr.n;
+  R.seat = new THREE.Mesh(sg, R.mP); R.seat.frustumCulled = false; R.sc.add(R.seat);
+  st.cn.forEach((c, j) => { R.U.uCP.value[j].set(c[0], c[1], c[2]); R.U.uCV.value[j].set(c[3], c[4], c[5]); }); st.gb.forEach((g, j) => R.U.uYP.value[j].set(...g)); R.U.uFlP.value.set(...st.flp);
   const U = R.U; U.uFace.value.set(st.face[0], st.face[1]); U.uSP.value.set(...st.sp); U.uTarp.value = i < 2 ? 1 : 0; R.beams.geometry.instanceCount = st.FX.length; R.flares.geometry.setDrawRange(0, st.FX.length);
 }
 function free() { const R = CS.R; if (!R) return; const gl = renderer.getContext();
   if (CS.fence) { gl.deleteSync(CS.fence); CS.fence = null; } if (CS.pbo) { gl.deleteBuffer(CS.pbo); CS.pbo = null; } CS.pend = false;
-  for (const o of [R.bowl, R.stage, R.crowd, R.bands, R.beams, R.flares, R.quad]) if (o) o.geometry.dispose(); R.cone.dispose(); for (const m of [R.mS, R.mF, R.mB, R.mL, R.mR, R.pD, R.pU, R.pC]) m.dispose();
-  for (const t of [R.hdr, R.rt, ...R.mip]) t.dispose(); R.U.uNoise.value.dispose();
+  for (const o of [R.bowl, R.stage, R.crowd, R.bands, R.beams, R.flares, R.quad, R.seat, R.conf, R.pyro, R.las]) if (o) o.geometry.dispose(); R.cone.dispose();
+  for (const m of [R.mS, R.mF, R.mB, R.mL, R.mR, R.pD, R.pU, R.pC, R.mP, R.mC, R.mY, R.mZ]) if (m) m.dispose();
+  for (const t of [R.hdr, R.rt, ...R.mip]) t.dispose(); R.U.uNoise.value.dispose(); if (R.sbt) R.sbt.dispose();
   CS.R = null; CS.cv = CS.cx = CS.img = CS.u8 = null; CS.RW = CS.RH = 0; CS.ok = false; }
 
 // ---------------------------------------------------------------- colour: the wave starts at the back of the floor (picked colours stay sRGB here, made linear on the way to the GPU)
 const _a = [0, 0, 0], _b = [0, 0, 0], _c = [0, 0, 0], _l = [0, 0, 0];
 function colOf(m, c, h, o) { return m ? hsv(h, o) : (o[0] = c[0], o[1] = c[1], o[2] = c[2], o); }
 const waveK = (x, z) => clamp((CS.W.t * WS - Math.hypot(x, z - (B - 1))) / 3 + 0.5, 0, 1);
-function setColour(rgb, mix, live) { const W = CS.W; if (live && W.t * WS > 140) { W.c0 = W.c1 = rgb; return; } if (!live) { W.c0 = W.c1; W.m0 = W.m1; W.t = 0; CS.cheered = false; } W.c1 = rgb; W.m1 = mix ? 1 : 0; }
+function setColour(rgb, mix, live, pal = 0) { const W = CS.W; if (live && W.t * WS > 140) { W.c0 = W.c1 = rgb; W.p0 = W.p1 = pal; return; } if (!live) { W.c0 = W.c1; W.m0 = W.m1; W.p0 = W.p1; W.t = 0; CS.cheered = false; } W.c1 = rgb; W.m1 = mix ? 1 : 0; W.p1 = pal; }/* (pal: the original's orb mix, until a colour is picked) */
 const pickSw = i => { CS.sw = i; CS.mix = false; CS.look = -1; setColour(hex(PAL[i]), false); };
 const pickHue = (h, live) => { CS.hue = clamp(h, 0, 1); CS.sw = -1; CS.mix = false; CS.look = -1; setColour(hsv(CS.hue, [0, 0, 0], 1), false, live); };
 const pickMix = on => { CS.mix = on ?? !CS.mix; setColour(CS.sw >= 0 ? hex(PAL[CS.sw]) : hsv(CS.hue, [0, 0, 0], 1), CS.mix); };
@@ -356,8 +445,17 @@ const SHOTS = [(u, s) => s.shape < 2 ? [[-7 + 14 * u, 2.5, 7], [-2 + 4 * u, 7.5,
   (u, s) => { const a = 0.82 - 0.22 * u; return [[Math.sin(a) * 58, 27.8, Math.cos(a) * 58], [0, 2, s.shape < 2 ? -8 : 0]]; },
   (u, s) => [[37.5, 14.6, -8 + 16 * u], [0, 2, s.shape < 2 ? -10 : 0]]];
 const ease = u => u * u * (3 - 2 * u);
+const cue = s => { if (s === 0) CS.cf = 0; else if (s === 2) CS.py = 0; else if (s === 4) CS.stb = 0; };/* (Focus fires the moments on its cuts: confetti, pyro, strobes; lasers through shots 2 and 4) */
+const moment = i => { if (i === 0) CS.cf = 0; else if (i === 1) CS.py = 0; else if (i === 2) CS.las = !CS.las; else CS.stb = 0; };
+const momOn = i => [CS.cf < 3, CS.py < 2.6, CS.las, CS.stb < 6][i];
+// the scoreboard's canvas: the game clock, home and away, the period (drawn again as the second turns)
+function sbDraw() { const R = CS.R, c = R.sbx, m = Math.max(0, Math.ceil(CS.gc)), s = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  c.fillStyle = '#020203'; c.fillRect(0, 0, 512, 256); c.strokeStyle = '#d9a640'; c.lineWidth = 4; rr(c, 6, 6, 500, 244, 18); c.stroke(); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#ffb21a'; c.font = '800 96px Inter, sans-serif'; c.fillText(s, 256, 82); c.font = '700 26px Inter, sans-serif'; c.fillStyle = '#d8dce6'; c.fillText('HOME', 92, 150); c.fillText('AWAY', 420, 150); c.fillText('PER', 256, 165);
+  c.font = '800 70px Inter, sans-serif'; c.fillStyle = '#ffffff'; c.fillText(String(CS.sc[0]), 92, 205); c.fillText(String(CS.sc[1]), 420, 205); c.fillStyle = '#ffb21a'; c.font = '800 44px Inter, sans-serif'; c.fillText(String(CS.per), 256, 207);
+  R.sbt.needsUpdate = true; }
 function camera(dt) { const R = CS.R, st = R.st, cam = R.cam;
-  if (CS.focus) { CS.shotT += dt; if (CS.shotT > SHOT_T) { CS.shotT = 0; CS.shot = (CS.shot + 1) % SHOTS.length; }
+  if (CS.focus) { CS.shotT += dt; if (CS.shotT > SHOT_T) { CS.shotT = 0; CS.shot = (CS.shot + 1) % SHOTS.length; cue(CS.shot); }
     const [p, t] = SHOTS[CS.shot](ease(CS.shotT / SHOT_T), st), hx = Math.sin(CS.t * 0.7) * 0.05, hy = Math.sin(CS.t * 0.53 + 1) * 0.04;
     cam.position.set(p[0] + hx, p[1] + hy, p[2]); cam.lookAt(t[0], t[1], t[2]); cam.fov = 56; }
   else { const T = st.tgt, cp = Math.cos(CS.pitch); cam.position.set(T[0] + Math.sin(CS.yaw) * cp * CS.dist, T[1] + Math.sin(CS.pitch) * CS.dist, T[2] + Math.cos(CS.yaw) * cp * CS.dist); for (let i = 0; i < 30 && (sdRR(cam.position.x, cam.position.z, A, B, R0) > OUT - 3 || cam.position.y > ROOFY - 4 || cam.position.y < groundAt(cam.position.x, cam.position.z, st) + 4); i++) cam.position.lerp(_T.set(T[0], T[1], T[2]), 0.06);/* (kept inside the room) */
@@ -365,15 +463,28 @@ function camera(dt) { const R = CS.R, st = R.st, cam = R.cam;
 const _T = new THREE.Vector3();
 function show(dt) { const R = CS.R, U = R.U, W = CS.W, st = R.st, FX = st.FX, t = CS.t, cam = R.cam.position;
   W.t = Math.min(W.t + dt, 99); CS.beat += dt * BPM / 60; const e = Math.min(1, dt * 3);
+  CS.cf = Math.min(CS.cf + dt, 99); CS.py = Math.min(CS.py + dt, 99); CS.stb = Math.min(CS.stb + dt, 99); U.uCf.value = CS.cf; U.uPy.value = CS.py; R.conf.visible = CS.cf < 27; R.pyro.visible = CS.py < 3.3;
+  CS.gc -= dt; if (CS.gc <= 0) { CS.gc = 720; CS.per = CS.per % 4 + 1; } CS.sbT -= dt; if (CS.sbT <= 0) { CS.sbT = 14 + Math.random() * 20; CS.sc[Math.random() < 0.5 ? 0 : 1] += Math.random() < 0.3 ? 3 : 2; CS.sbS = -1; }
+  if (Math.ceil(CS.gc) !== CS.sbS) { CS.sbS = Math.ceil(CS.gc); sbDraw(); }
   const pt = CS.pulse ? 1 : CS.focus ? 0.5 : 0; CS.pa += (pt - CS.pa) * e;
   for (let i = 0; i < 4; i++) { CS.mw[i] += ((CS.bm === i + 1 ? 1 : 0) - CS.mw[i]) * e; CS.ph[i] += (((CS.focus && !CS.move ? 1 : CS.move) === i ? 1 : 0) - CS.ph[i]) * e; }
   CS.bon += ((CS.bm ? 1 : 0) - CS.bon) * e; CS.ue += (CS.arms - CS.ue) * e; CS.je += (CS.jump - CS.je) * e; CS.gme = (CS.gme ?? CS.gm) + (CS.gm - (CS.gme ?? CS.gm)) * e;
   U.uMW.value.set(...CS.mw); U.uOn.value = CS.bon; U.uUp.value = CS.ue; U.uJump.value = CS.je;
   const rl = (1 - CS.pa * 0.45 * (1 - Math.pow(0.5 + 0.5 * Math.cos(CS.beat * TAU), 2))) * CS.gme, ks = waveK(st.sp[0], st.sp[2]), gm = clamp(CS.gme, 0, 1);
   L3(lerp3(colOf(W.m0, W.c0, t * 0.05, _a), colOf(W.m1, W.c1, t * 0.05, _b), ks, _c), _l); U.uRig.value.set(_l[0] * rl, _l[1] * rl, _l[2] * rl); U.uMR.value = W.m0 + (W.m1 - W.m0) * ks; U.uRigL.value = rl;
-  U.uHazeC.value.set(0.01 + 0.055 * _l[0] * gm, 0.01 + 0.055 * _l[1] * gm, 0.013 + 0.055 * _l[2] * gm); U.uWash.value.set(0.12 * gm, 0.1 * gm, 0.07 * gm); U.uAmb.value.set(0.03, 0.034, 0.05);/* (the veil lit by the show, the bowl washes, the house) */
+  const sf = CS.stb < 6 ? Math.exp(-(((CS.beat % 1) + 1) % 1) * 12) * Math.max(gm, 0.3) : 0, pf = CS.py < 2.6 ? (0.75 + 0.25 * Math.sin(t * 41) * Math.sin(t * 17)) * Math.min(1, CS.py * 10) * Math.min(1, (2.6 - CS.py) * 2.5) : 0;/* (strobes: a flash on each beat, ~2 a second; the gerbs' flicker) */
+  U.uStb.value = sf; U.uFl.value.set(5 * pf, 2.4 * pf, 0.7 * pf);
+  U.uHazeC.value.set(0.01 + 0.055 * _l[0] * gm + 0.03 * sf + 0.02 * pf, 0.01 + 0.055 * _l[1] * gm + 0.03 * sf + 0.01 * pf, 0.013 + 0.055 * _l[2] * gm + 0.03 * sf); U.uWash.value.set(0.12 * gm, 0.1 * gm, 0.07 * gm); U.uAmb.value.set(0.03 + 0.2 * sf, 0.034 + 0.2 * sf, 0.05 + 0.2 * sf);/* (the veil lit by the show, the bowl washes, the house) */
   if (ks > 0.5 && !CS.cheered) { CS.cheered = true; if (CS.cheerT <= 0) { CS.cheerT = 3; try { recPlay('cheer', { vol: 0.12 }); } catch (e) {} } } CS.cheerT -= dt;/* (the rig takes it: a soft cheer) */
-  U.uTime.value = t; U.uBeat.value = CS.beat; U.uPulse.value = CS.pa; U.uWT.value = W.t; U.uM0.value = W.m0; U.uM1.value = W.m1; U.uC0.value.set(...L3(W.c0, _a)); U.uC1.value.set(...L3(W.c1, _b));
+  U.uTime.value = t; U.uBeat.value = CS.beat; U.uPulse.value = CS.pa; U.uWT.value = W.t; U.uM0.value = W.m0; U.uM1.value = W.m1; U.uC0.value.set(...L3(W.c0, _a)); U.uC1.value.set(...L3(W.c1, _b)); U.uP0.value = W.p0; U.uP1.value = W.p1;
+  // the lasers: a fan from the upstage deck over the floor (or turning out from under the drum), every other one green
+  CS.lae += ((CS.las || (CS.focus && CS.shot % 2 === 1) ? 1 : 0) - CS.lae) * Math.min(1, dt * 6); R.las.visible = CS.lae > 0.01;
+  if (R.las.visible) { const LA = R.lA, rg = U.uRig.value, li = 7 * CS.lae * Math.max(gm, 0.2); for (let i = 0; i < NL; i++) { const u = (i + 0.5) / NL - 0.5; let o, yaw, pit;
+      if (st.shape < 2) { yaw = u * 1.5 + Math.sin(t * 0.9) * 0.45 * (i % 2 ? 1 : -1); pit = 0.06 + 0.08 * Math.sin(t * 1.3 + i); o = [u * 14, st.deck + 0.3, -27]; }
+      else { yaw = i / NL * TAU + t * 0.6; pit = -0.02 + 0.08 * Math.sin(t * 1.1 + i); o = [Math.sin(yaw) * 6.3, 8.7, Math.cos(yaw) * 6.3]; }
+      const cp = Math.cos(pit); LA.aA.set(o, i * 3); LA.aB.set([o[0] + Math.sin(yaw) * cp * 95, o[1] + Math.sin(pit) * 95, o[2] + Math.cos(yaw) * cp * 95], i * 3);
+      const gr = i % 2 ? [0.03, 1, 0.08] : [rg.x / Math.max(rl, 0.05), rg.y / Math.max(rl, 0.05), rg.z / Math.max(rl, 0.05)]; LA.aLc.set([gr[0] * li, gr[1] * li, gr[2] * li], i * 3); }
+    for (const k in LA) R.las.geometry.attributes[k].needsUpdate = true; }
   // the fixtures: each its own colour (as the wave reaches it), moving as the console says (Park, Sweep, Fan, Circles: blended as they
   // change), each throw ending where it meets the room; there a pool, at the lens a flare that opens up when the camera looks into it
   const sp = 0.45 + CS.pa * 0.5, A1 = R.bA, F1 = R.fA, P = CS.ph, hits = [];
@@ -428,7 +539,7 @@ function frame(k, gl) { const R = CS.R, cv = renderer.domElement, gpu = !VIBE.fp
 const _v1 = new THREE.Vector4(), _v2 = new THREE.Vector4();
 const _cc = new THREE.Color();
 const SHOT_N = ['Center Floor', 'Downstage', 'Lower Bowl Side', 'Upper Corner', 'Club Level'];/* (the real app's angle names, as its , . readout shows them) */
-function setFocus(on) { if (CS.focus === on) return; CS.focus = on; CS.drag = null; CS.slide = null; if (on) { CS.shot = 0; CS.shotT = 0; addEventListener('pointerdown', anyClick, true); } else removeEventListener('pointerdown', anyClick, true);
+function setFocus(on) { if (CS.focus === on) return; CS.focus = on; CS.drag = null; CS.slide = null; if (on) { CS.shot = 0; CS.shotT = 0; cue(0); addEventListener('pointerdown', anyClick, true); } else removeEventListener('pointerdown', anyClick, true);
   const ph = document.querySelector('#pcview .ph'); if (ph) ph.style.visibility = on ? 'hidden' : ''; }
 function anyClick(e) { if (!CS.focus) return; e.preventDefault(); e.stopImmediatePropagation(); setFocus(false); }/* (focus: any click comes back, before the desktop sees it) */
 
@@ -442,9 +553,9 @@ const LOOKS = [{ n: 'Warm glow', s: 'Gentle wash', g: 'sun', c: 2, mv: 0, bm: 1 
   { n: 'UV glow', s: 'Pre-show violet', g: 'moon', c: 9, mv: 0, bm: 1 }, { n: 'Lights off', s: 'Everything dark', g: 'off', c: -1, mv: 0, bm: 0, gm: 0.04 }];
 const CROWD = [['Wristbands off', 'Dark crowd', 'off'], ['Soft glow', 'Everyone lit, still', 'dot'], ['Mexican wave', 'Rolls round the bowl', 'wave'], ['Rainbow party', 'All colours', 'rainbow'],
   ['Heartbeat', 'Pulse together', 'heart'], ['Twinkle', 'Random sparkle', 'spark'], ['Crowd jumps', 'To the beat', 'up'], ['Hands up', 'Arms raised', 'hand']];
-const MOVES = ['Park', 'Sweep', 'Fan', 'Circles'], BROWS = [['Position', 'pos', ['Far', 'Middle']], ['Catwalk', 'cat', ['None', '14 m']], ['Screen', 'scr', ['Wall', 'Circle']]];
+const MOMS = ['Confetti', 'Pyro', 'Lasers', 'Strobe'], MOVES = ['Park', 'Sweep', 'Fan', 'Circles'], BROWS = [['Position', 'pos', ['Far', 'Middle']], ['Catwalk', 'cat', ['None', '14 m']], ['Screen', 'scr', ['Wall', 'Circle']]];
 const setBm = m => { CS.bm = m; CS.pulse = m === 3; };
-function applyLook(i) { const L = LOOKS[i]; if (L.c === 'mix') pickMix(true); else if (L.c >= 0) pickSw(L.c); CS.move = L.mv; setBm(L.bm); CS.jump = L.j ? 1 : 0; CS.arms = 0; CS.gm = L.gm ?? 1; CS.look = i; }
+function applyLook(i) { const L = LOOKS[i]; if (L.c === 'mix') pickMix(true); else if (L.c >= 0) pickSw(L.c); CS.move = L.mv; setBm(L.bm); CS.jump = L.j ? 1 : 0; CS.arms = 0; CS.gm = L.gm ?? 1; CS.look = i; CS.las = i === 2; if (i === 2) CS.cf = 0; if (i === 4) CS.py = 0; }/* (Party circles: lasers and confetti; Fire: pyro) */
 const crowdOn = i => [CS.bm === 0, CS.bm === 1 && !CS.mix, CS.bm === 2, CS.mix, CS.bm === 3, CS.bm === 4, CS.jump > 0, CS.arms > 0][i];
 function crowdTile(i) { CS.look = -1; if (i === 3) { pickMix(); if (!CS.bm) setBm(1); return; } if (i === 6) { CS.jump = CS.jump ? 0 : 1; return; } if (i === 7) { CS.arms = CS.arms ? 0 : 1; return; }
   if (i === 1 && CS.mix) pickMix(false); setBm(i === 4 && CS.bm === 3 ? 1 : [0, 1, 2, 0, 3, 4][i]); }
@@ -496,7 +607,9 @@ function swatches(c, x, y, acc) { PAL.forEach((col, i) => { const cx = x + 10 + 
 function closeX(c, id, x, y, col, bg) { if (bg) { c.fillStyle = bg; rr(c, x, y, 20, 20, 6); c.fill(); } c.strokeStyle = col; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + 7, y + 7); c.lineTo(x + 13, y + 13); c.moveTo(x + 13, y + 7); c.lineTo(x + 7, y + 13); c.stroke(); reg(id, x - 2, y - 2, 24, 24); }
 function consolePanel(c) { const x = VX + 10, y = VY + 48, w = 250, acc = TABS[CS.tab][1], ops = []; let cy = y + 86;
   const deck = (list, on, pre) => { const tw = (w - 26) / 2, y0 = cy; list.forEach((L, i) => { const tx = x + 10 + (i % 2) * (tw + 6), ty = y0 + (i >> 1) * 39; ops.push(() => tile(c, pre + i, tx, ty, tw, 34, L.n || L[0], L.s || L[1], L.g || L[2], on(i), acc)); }); cy += Math.ceil(list.length / 2) * 39 + 3; };
-  if (CS.tab === 0) deck(LOOKS, i => CS.look === i, 'look');
+  if (CS.tab === 0) { deck(LOOKS, i => CS.look === i, 'look'); const sy = cy;
+    ops.push(() => { section(c, x + 10, sy, w - 20, 56, 'Moments', acc); const bw = (w - 40 - 18) / 4;
+      MOMS.forEach((m, i) => { const bx = x + 20 + i * (bw + 6), on = momOn(i); press(c, bx, sy + 26, bw, 22, 8, on, acc); say(c, m, bx + bw / 2, sy + 37, 600, 9, on ? lite(acc) : INK, 'center'); reg('mo' + i, bx, sy + 26, bw, 22); }); }); cy += 62; }
   else if (CS.tab === 1) { const sy = cy, sy2 = cy + 88;
     ops.push(() => { section(c, x + 10, sy, w - 20, 82, 'Whole rig', acc); let bx = x + 20; MOVES.forEach((m, i) => { const bw = wid(c, m, 600, 9) + 18, on = CS.move === i; press(c, bx, sy + 26, bw, 22, 8, on, acc); say(c, m, bx + bw / 2, sy + 37, 600, 9, on ? lite(acc) : INK, 'center'); reg('mv' + i, bx, sy + 26, bw, 22); bx += bw + 6; });
       slider(c, 'gm', 'Grand master', x + 20, sy + 65, w - 40, CS.gm, acc); });
@@ -539,7 +652,7 @@ function hitAt(x, y) { for (let i = CS.hits.length - 1; i >= 0; i--) { const [id
 function slideTo(x) { const s = CS.slide, [tx, tw] = SL[s.id], v = clamp((x - tx) / tw, 0, 1); if (s.id === 'hue') pickHue(v, s.live); else { CS.gm = v; CS.look = -1; } s.live = true; }
 function act(id) { if (typeof id === 'number') { pickSw(id); return; }
   if (id === 'conbtn') CS.panel = CS.panel === 'con' ? null : 'con'; else if (id === 'fab') CS.panel = CS.panel === 'build' ? null : 'build'; else if (id === 'conx' || id === 'bldx') CS.panel = null;
-  else if (id === 'focus') setFocus(true); else if (id.startsWith('tab')) CS.tab = +id[3]; else if (id.startsWith('look')) applyLook(+id.slice(4)); else if (id.startsWith('crowd')) crowdTile(+id.slice(5));
+  else if (id === 'focus') setFocus(true); else if (id.startsWith('mo')) moment(+id[2]); else if (id.startsWith('tab')) CS.tab = +id[3]; else if (id.startsWith('look')) applyLook(+id.slice(4)); else if (id.startsWith('crowd')) crowdTile(+id.slice(5));
   else if (id.startsWith('mv')) { CS.move = +id[2]; CS.look = -1; } else if (id[0] === 'b') setBuild(id.slice(1, 4), +id[4]); }
 
 export const STAGE_APP = {
@@ -548,7 +661,7 @@ export const STAGE_APP = {
     for (const [col, u] of [['#ff4ab8', 0.3], ['#22d8e8', 0.5], ['#ffd23a', 0.7]]) { c.globalAlpha = 0.6; c.fillStyle = col; c.beginPath(); c.moveTo(x + s * u, y + s * 0.18); c.lineTo(x + s * (u - 0.16), y + s * 0.64); c.lineTo(x + s * (u + 0.16), y + s * 0.64); c.fill(); }
     c.globalAlpha = 1; c.fillStyle = '#2c2644'; c.fillRect(x + s * 0.14, y + s * 0.62, s * 0.72, s * 0.08);
     for (let r = 0; r < 2; r++) for (let i = 0; i < 7; i++) { c.fillStyle = ['#ff4ab8', '#22d8e8', '#ffd23a'][(i + r) % 3]; c.beginPath(); c.arc(x + s * (0.17 + i * 0.11 + r * 0.05), y + s * (0.79 + r * 0.09), s * 0.025, 0, TAU); c.fill(); } },
-  open() { if (CS.on) return; CS.on = true; CS.t = 0; CS.focus = false; CS.slide = null; CS.W.t = 0; CS.W.m0 = 0; CS.W.c0 = [0.05, 0.05, 0.08]; CS.cheered = false;/* (the lights come up through the crowd as it opens) */
+  open() { if (CS.on) return; CS.on = true; CS.t = 0; CS.focus = false; CS.slide = null; CS.W.t = 0; CS.W.m0 = 0; CS.W.c0 = [0.05, 0.05, 0.08]; CS.W.p0 = 0; CS.W.p1 = 1; CS.las = false; CS.lae = 0; CS.cf = CS.py = CS.stb = 99; CS.cheered = false;/* (the lights come up through the crowd as it opens) */
     try { build(); } catch (e) { console.error('creative stage:', e); CS.on = false; free(); } },
   close() { if (!CS.on) return; setFocus(false); CS.on = false; free(); },
   update(dt, k) { if (!CS.on || !CS.R) return; const t0 = performance.now(); dt = Math.min(dt, 0.1); CS.t += dt; CS.applT = Math.max(0, CS.applT - dt); CS.fps = CS.fps * 0.95 + 0.05 / Math.max(dt, 1e-3);
@@ -572,4 +685,4 @@ export const STAGE_APP = {
   up() { CS.drag = null; CS.slide = null; },
   wheel(dy) { if (!CS.focus) CS.dist = clamp(CS.dist * Math.exp(dy * 0.0012), 14, 150); },
   hint: () => CS.focus ? '' : 'drag turn · scroll zoom · tab console · b build · f focus · c close' };
-try { window.__mikoStage = { CS, STAGE_APP, groundAt, TIERS, setShape, pickSw, pickMix, pickHue, setFocus, applyLook, crowdTile, setBuild, act }; } catch (e) {}/* (for tests) */
+try { window.__mikoStage = { CS, STAGE_APP, groundAt, TIERS, setShape, pickSw, pickMix, pickHue, setFocus, applyLook, crowdTile, setBuild, act, moment }; } catch (e) {}/* (for tests) */

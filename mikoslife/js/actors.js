@@ -870,6 +870,7 @@ export function initActors(){
     for(const P of standSpots(DETAILS.caleStand))caleches.push(new Caleche(null,P,ctx));}/* (the stand laid out nose to tail on open ground: the map's three spots all fell on one point, horses on top of each other) */
   people.push({update:(dt,t)=>updatePerformers(dt,t)});/* the performers (performers.js), one entry driving them all */
   paintersGear(DETAILS.painters||[],heightAt,o=>new Performer(o));
+  for(const o of (DETAILS.gym&&DETAILS.gym.spots)||[]){const p=new Performer({...o,scarf:false,sway:0.15,far:70});p.bd.s=1;}/* the outdoor gym under the Bonaventure (world.js): working out at the back, away from the street; full height, so the hands meet the bars */
   spawnSquareLife();
   dog.pos.set(START[0],START[1],START[2]);ferry=new Ferry();makeMusicians();placeOrbs();
   /* the real people and animals bake once the city is up, the commonest first; until each is ready the drawn ones stand in */

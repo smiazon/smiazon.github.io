@@ -222,6 +222,10 @@ function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*
   taichi:{n:6,dur:6,tpl:'A',f:u=>{const a=u*TAU;return idleP({y:0.74,side:0.03*sn(a),aL:{ik:[0.22+0.1*cs(a),0.3+0.16*sn(a),0.3]},aR:{ik:[-0.22+0.1*cs(a+PI*0.6),0.3+0.16*sn(a+PI*0.6),0.32]},head:[0,0.2*sn(a),0]});}},
   quad:{n:1,dur:1,tpl:'A',f:u=>idleP({L:{ik:[0.08,-0.42,-0.3],fp:0.6},R:STAND.R,aL:{ik:[0.12,-0.36,-0.24]},aR:[0.05,0.35,0.2]})},
   calf:{n:1,dur:1,tpl:'A',f:u=>idleP({lean:0.3,L:{ik:[0.1,-0.62,0.25]},R:{ik:[-0.1,-0.72,-0.42]},aL:{d:[[0.1,0.35,1],[0,0.3,1]]},aR:{d:[[-0.1,0.35,1],[0,0.3,1]]}})},
+  /* (2026-12-06, the outdoor gym under the Bonaventure) on the bars: the hands stay put (a pull-up bar 1.72 up in the figure's frame, the
+     dip bars 0.76), the body rises and sinks between them, knees bent; one rep a clip */
+  pullup:{n:4,dur:2.4,tpl:'A',f:u=>{const k=0.5-0.5*cs(u*TAU),py=LN.py+0.42*k;return {y:py,lean:-0.04,L:[0.14,0.55,0.04,-0.5],R:[-0.06,0.75,0.04,-0.5],aL:{ik:[0.23,1.72-py,0.03]},aR:{ik:[-0.23,1.72-py,0.03]},head:[-0.12*k,0,0]};}},
+  dips:{n:4,dur:1.8,tpl:'A',f:u=>{const k=0.5-0.5*cs(u*TAU),py=LN.py-0.22*k;return {y:py,lean:0.06+0.24*k,L:[0.12,1.3,0.04,-0.6],R:[0.04,1.45,0.04,-0.6],aL:{ik:[0.28,0.76-py,0.02]},aR:{ik:[-0.28,0.76-py,0.02]},head:[0.05,0,0]};}},
   puff:{n:2,dur:1.4,tpl:'A',f:u=>idleP({y:0.72,lean:0.62+0.05*u,L:{ik:[0.12,-0.6,0.08]},R:{ik:[-0.12,-0.6,0.06]},aL:{ik:[0.13,-0.22,0.3]},aR:{ik:[-0.13,-0.22,0.3]}})},
   /* ---- dancing, music, shows */
   dance2:{n:4,dur:1,tpl:'AB',f:u=>{const w=W(u);return {plant:1,x:0.06*w,L:[0.05,0.2+0.2*Math.max(0,w),0.1,0],R:[-0.03,0.2+0.2*Math.max(0,-w),0.1,0],side:0.06*w,aL:{ik:[0.3,0.75+0.12*w,0.1]},aR:{ik:[-0.3,0.75-0.12*w,0.1]},head:[0,0,0.08*w]};}},
@@ -269,7 +273,7 @@ function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*
 export const LIFE_FALL={cartPush:'walk',cartIdle:'idle',hammer:'chalk',callOut:'wave',talk2:'talk',nod:'idle',laugh:'clap',shrug:'idle',point:'wave',thumb:'wave',sip:'idleCup',hair:'idle',armsX:'idle',hips:'idle',stretch:'up',bow:'idle',pat:'idle',call:'idlePhone',
   sitTalk:'sit',sitNod:'sit',sitLaugh:'sit',sitShrug:'sit',sitPoint:'sit',sitWave:'sit',sitPhone:'sit',sitSip:'sit',sitLean:'sit',sitCross:'sit',sitStretch:'sit',sitHair:'sit',sitCall:'sit',sitEat:'sit',sitFeed:'sit',sitKnit:'sit',sitSketch:'book',doze:'sit',chess:'sit',chessB:'sit',cards:'sit',rise:'idle',
   curb:'sitG',curbTalk:'curb',curbPhone:'curb',curbHug:'curb',curbSip:'curb',curbEat:'curb',curbWave:'curb',fishS:'curb',riseC:'idle',grassTalk:'sitG',grassLaugh:'sitG',grassEat:'sitG',grassHug:'sitG',grassLie:'sitG',grassPhone:'sitG',grassRead:'sitG',grassWave:'sitG',lotus:'sitG',riseG:'idle',
-  tieShoe:'idle',chalk:'idle',fixBike:'idle',scoop:'idle',jog:'run',jacks:'up',squat:'idle',pushup:'idle',rope:'idle',yogaT:'up',yogaW:'idle',taichi:'idle',quad:'idle',calf:'idle',puff:'idle',dance2:'dance',dance3:'dance',danceP:'dance',throw:'wave',
+  tieShoe:'idle',chalk:'idle',pullup:'hang',dips:'idle',fixBike:'idle',scoop:'idle',jog:'run',jacks:'up',squat:'idle',pushup:'idle',rope:'idle',yogaT:'up',yogaW:'idle',taichi:'idle',quad:'idle',calf:'idle',puff:'idle',dance2:'dance',dance3:'dance',danceP:'dance',throw:'wave',
   photo:'lift',film:'idlePhone',pose:'idle',mapH:'idle',mapPt:'wave',binoc:'idle',easel:'paintS',sketch:'idle',sweep:'idle',shovel:'idle',wipe:'idle',vendor:'idle',tray:'idle',walkTray:'walk',walkBox:'walk',idleBox:'idle',walkCall:'walkPhone',
   leanW:'idlePockets',smoke:'idle',fish:'idle',skate:'idle',ollie:'idle',hop:'run',pullDog:'idle',carryKid:'up',walkKid:'walk',onShoulders:'sit',sitLook:'sit',sitTilt:'sit',tilt:'idle',curbLook:'curb',grassLook:'sitG',dozeNod:'doze'};
 /* a clip: frames, seconds, which bodies (A trousers, B skirt or long coat), the pose over u, the instrument drawn, the hand-held prop */

@@ -227,6 +227,11 @@ function nameSign(txt,cat){
   else if(cat==='hotel'||cat==='office'){ng.fillStyle='#0c0c0e';ng.fillRect(0,0,CW,CH);fit('600 %px Georgia,serif',26);ng.fillStyle='#d8b060';ng.fillText(txt.toUpperCase(),CW/2,CH/2+1);halo='#ffe0a0';}
   else if(cat==='gallery'){ng.fillStyle='#101012';ng.fillRect(0,0,CW,CH);fit('300 %px Helvetica,Arial,sans-serif',26);ng.fillStyle='#f4f4f0';ng.fillText(txt,CW/2,CH/2+1);halo='#ffffff';}
   else if(cat==='care'){ng.fillStyle='#f0ede6';ng.fillRect(0,0,CW,CH);fit('700 %px Helvetica,Arial,sans-serif',26);ng.fillStyle=pick(['#1a6a4a','#8a1a4a','#1a3a8a']);ng.fillText(txt,CW/2,CH/2+1);halo='#fff4e0';}
+  else if(cat==='park'){ng.fillStyle='#1d5a3a';ng.fillRect(0,0,CW,CH);ng.strokeStyle='#f2f2ec';ng.lineWidth=2;ng.strokeRect(4,4,CW-8,CH-8);fit('700 %px Helvetica,Arial,sans-serif',24);ng.fillStyle='#f2f2ec';ng.fillText(txt,CW/2,CH/2+1);halo='#e8f4ec';}/* a park's own sign: white on green */
+  else if(cat==='noped'){ng.fillStyle='#f4f4f0';ng.fillRect(0,0,CW,CH);ng.strokeStyle='#111';ng.lineWidth=2;ng.strokeRect(2,2,CW-4,CH-4);const cx=26,cy=CH/2;/* a walker in a red ring, struck through, the words beside */
+    ng.fillStyle='#111';ng.beginPath();ng.arc(cx+1,cy-10,3.4,0,TAU);ng.fill();ng.strokeStyle='#111';ng.lineWidth=3.2;ng.lineCap='round';ng.beginPath();for(const [a,b,c,d] of [[cx,cy-6,cx-1,cy+3],[cx-1,cy+3,cx-6,cy+12],[cx-1,cy+3,cx+5,cy+12],[cx,cy-4,cx-5,cy+2],[cx,cy-4,cx+5,cy]]){ng.moveTo(a,b);ng.lineTo(c,d);}ng.stroke();
+    ng.strokeStyle='#d0202a';ng.lineWidth=4;ng.beginPath();ng.arc(cx,cy,18,0,TAU);ng.moveTo(cx-12.7,cy-12.7);ng.lineTo(cx+12.7,cy+12.7);ng.stroke();
+    let sz=20;ng.font='700 '+sz+'px Helvetica,Arial,sans-serif';while(ng.measureText(txt).width>CW-62&&sz>9){sz--;ng.font='700 '+sz+'px Helvetica,Arial,sans-serif';}ng.fillStyle='#111';ng.fillText(txt,(52+CW)/2,CH/2+1);halo='#ffffff';}
   else{const bg=pick(['#1d3a2c','#3a1a1a','#1a2238','#2a1d14','#0f0f12']);ng.fillStyle=bg;ng.fillRect(0,0,CW,CH);ng.strokeStyle='#c8a050';ng.lineWidth=2;ng.strokeRect(3,3,CW-6,CH-6);fit('italic 600 %px Georgia,serif',30);ng.fillStyle='#f2d58a';ng.fillText(txt,CW/2,CH/2+2);}
   ng.restore();nameTex.needsUpdate=true;return {u0:(x+1)/NW,u1:(x+CW-1)/NW,v0:1-(y+CH-1)/NH,v1:1-(y+1)/NH,color:halo};
 }
@@ -1896,7 +1901,7 @@ function buildDocks(){if(!DOCKS.length||!RASTER)return;const RUB=0x141416,IRON=0
 function buildBonaventure(){const RS=D.roads.filter(r=>r.n==='Autoroute Bonaventure'&&r.L>2&&r.seg&&r.seg.length);if(!RS.length)return;
   const S0=[68,960],E1=[1150,1782];const hab=(x,z)=>8.2*Math.min(smooth(0,1,(hyp(x-S0[0],z-S0[1])-25)/280),smooth(0,1,(hyp(x-E1[0],z-E1[1])-20)/220));
   const gm=graffitiMat();const wpos=[],wuv=[];const quad=(x0,z0,x1,z1,y0a,y0b,y1a,y1b,uS,fl)=>{const L=hyp(x1-x0,z1-z0),u0=fl?-uS:uS,u1=fl?-uS-L/40:uS+L/40;/* fl: the face seen from its other side, its lettering run the other way so no tag reads mirrored */wpos.push(x0,y0a,z0, x1,y0b,z1, x1,y1b,z1, x0,y0a,z0, x1,y1b,z1, x0,y1a,z0);wuv.push(u0,0, u1,0, u1,(y1b-y0b)/7, u0,0, u1,(y1b-y0b)/7, u0,(y1a-y0a)/7);};
-  const CON=0x8e8a82,CON2=0x7a766e,ASPH=0x37373b;let np=0,nl=0;const Ys=[];
+  const CON=0x8e8a82,CON2=0x7a766e,ASPH=0x37373b;let np=0,nl=0;const Ys=[];const PIERS=[];
   for(const r of RS){const L=r.L,w=r.w,half=w/2;const N=Math.max(2,Math.ceil(L/3));const gs=[],hs=[];for(let i=0;i<=N;i++){const q=roadAt(r,i*L/N);gs.push(terrainAt(q.x,q.z));hs.push(hab(q.x,q.z));}
     for(let pass=0;pass<3;pass++){const c=gs.slice();for(let i=0;i<=N;i++){let a=0,k=0;for(let d=-7;d<=7;d++){a+=c[Math.min(N,Math.max(0,i+d))];k++;}gs[i]=a/k;}}
     const Y=s=>{const f=clamp(s/L*N,0,N),i=Math.min(N-1,Math.floor(f)),t=f-i;return lerp(gs[i]+hs[i],gs[i+1]+hs[i+1],t);},H=s=>{const f=clamp(s/L*N,0,N),i=Math.min(N-1,Math.floor(f)),t=f-i;return lerp(hs[i],hs[i+1],t);};Ys.push([r,Y,H]);
@@ -1920,7 +1925,7 @@ function buildBonaventure(){const RS=D.roads.filter(r=>r.n==='Autoroute Bonavent
       else{// box girders under the slab; hammerhead piers every ~28 m, their columns tagged at street level
         for(const o of [-0.3,0.3])props.add(BOXB,mat(q.x+nx*o*w,y-2.4,q.z+nz*o*w,-slope,ry,0,w*0.32,1.15,l+0.06),CON2);
         if(sm>nextPier&&sm<L-6){nextPier=sm+28;const ch=y-2.4-g;props.add(BOXB,mat(q.x,y-3.6,q.z,0,ry,0,w+0.6,1.2,2.2),CON);
-          for(const o of [-0.27,0.27]){const cx=q.x+nx*o*w,cz=q.z+nz*o*w;props.add(BOXB,mat(cx,g-0.3,cz,0,ry,0,1.7,ch-0.9,1.7),CON2);addObb(cx,cz,0.85,0.85,ry,y-3.6,-8);
+          for(const o of [-0.27,0.27]){const cx=q.x+nx*o*w,cz=q.z+nz*o*w;props.add(BOXB,mat(cx,g-0.3,cz,0,ry,0,1.7,ch-0.9,1.7),CON2);addObb(cx,cz,0.85,0.85,ry,y-3.6,-8);PIERS.push([cx,cz]);
             for(const f of [-1,1]){const fx=q.tx*f*0.87,fz=q.tz*f*0.87;quad(cx+fx-nx*0.85,cz+fz-nz*0.85,cx+fx+nx*0.85,cz+fz+nz*0.85,g,g,g+Math.min(4,ch),g+Math.min(4,ch),((cx+cz)/13)%1,f>0);}}np++;}}
       // tall highway lamps, single arm over the lanes, alternating sides
       if(sm>nextLamp){nextLamp=sm+38;lampSide=-lampSide;const lx=q.x+nx*lampSide*(half+0.35),lz=q.z+nz*lampSide*(half+0.35);TERR.anchor=y;
@@ -1933,16 +1938,82 @@ function buildBonaventure(){const RS=D.roads.filter(r=>r.n==='Autoroute Bonavent
     const c=mkCanvas(512,160),x=c.getContext('2d');x.fillStyle='#0f6a3c';x.fillRect(0,0,512,160);x.strokeStyle='#f2f2f2';x.lineWidth=6;x.strokeRect(8,8,496,144);x.fillStyle='#f2f2f2';x.font='bold 46px "Helvetica Neue", Arial, sans-serif';x.textAlign='left';x.fillText('Pont Champlain',30,70);x.font='bold 34px "Helvetica Neue", Arial, sans-serif';x.fillText('Rive-Sud  ·  10 Est',30,125);
     const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const sm=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0.35,side:THREE.DoubleSide});const pl=new THREE.Mesh(new THREE.PlaneGeometry(6,1.9),sm);pl.position.set(q.x+q.tx*0.2,y+5.6,q.z+q.tz*0.2);pl.rotation.y=ry;scene.add(pl);TERR.anchor=null;}}}
   {const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wpos,3));wg.setAttribute('uv',new THREE.Float32BufferAttribute(wuv,2));fastNormals(wg);scene.add(new THREE.Mesh(wg,gm));}
-  // the outdoor gym under the deck beside Rue de la Commune Ouest: rubber floor, pull-up rig, parallel bars, benches
-  {let best=null;for(const [r,Y,H] of Ys)for(let s=0;s<r.L;s+=2){const q=roadAt(r,s);if(H(s)<6)continue;const d=hyp(q.x-213,q.z-1278);if(d>60)continue;/* on dry land in the deck's lee (the cells under the deck are the road's own; the open ones along it were the bridge over the basin, so the gym stood on the roadway) */const land=(x,z)=>{const c=maskAt(x,z);return c!==M.ROAD&&c!==M.WATER&&c!==M.BLD&&c!==M.BRIDGE&&terrainAt(x,z)>WATER_Y+1.5;};
-      for(const off of [r.w/2+6,-r.w/2-6,r.w/2+9,-r.w/2-9]){const x=q.x-q.tz*off,z=q.z+q.tx*off;if(!land(x,z))continue;let ok=true;for(const [u,v] of [[3.5,5.5],[-3.5,5.5],[3.5,-5.5],[-3.5,-5.5],[0,5.5],[0,-5.5],[3.5,0],[-3.5,0]])if(!land(x-q.tz*u+q.tx*v,z+q.tx*u+q.tz*v))ok=false;if(ok&&(!best||d<best.d))best={x,z,ry:Math.atan2(q.tx,q.tz),d};}}
-    if(best){const {x,z,ry}=best;const c=Math.cos(ry),sn=Math.sin(ry);const P=(u,v)=>[x+c*u+sn*v,z-sn*u+c*v];TERR.anchor=terrainAt(x,z);
-      props.add(BOXB,mat(x,0,z,0,ry,0,7,0.05,11),0x7a2e2a);
-      {const [px,pz]=P(-2,-3.5);for(const e of [-1.2,1.2]){const [qx,qz]=P(-2+e,-3.5);props.add(CYLB,mat(qx,0,qz,0,0,0,0.07,2.5,0.07),0x2a5a3a);}props.add(BOXB,mat(px,2.45,pz,0,ry+PI/2,0,0.06,0.06,2.4),0xb0b4ba);props.add(BOXB,mat(px,1.6,pz,0,ry+PI/2,0,0.05,0.05,2.4),0xb0b4ba);}
-      {const [px,pz]=P(2,-3);for(const e of [-0.35,0.35]){for(const f of [-0.9,0.9]){const [qx,qz]=P(2+e,-3+f);props.add(CYLB,mat(qx,0,qz,0,0,0,0.05,1.2,0.05),0x2a5a3a);}const [bx,bz]=P(2+e,-3);props.add(BOXB,mat(bx,1.18,bz,0,ry,0,0.06,0.06,2.0),0xb0b4ba);}}
-      for(const [u,v] of [[-2,2.5],[2,3]]){const [px,pz]=P(u,v);props.add(BOXB,mat(px,0.45,pz,-0.25,ry,0,0.5,0.08,1.6),0x2a5a3a);props.add(BOXB,mat(px,0,pz,0,ry,0,0.1,0.45,0.1),0x2a5a3a);}
-      {const [px,pz]=P(0,0);props.add(CYLB,mat(px,0,pz,0,0,0,0.06,1.9,0.06),0x2a5a3a);for(let k=0;k<4;k++)props.add(TORUS,mat(px,1.1+k*0.2,pz,PI/2,0,0,0.25,0.25,0.8),0x2a5a3a);}
-      addHalo(x,4,z,6,'#ffd8a0',0.12);addLight(x,4,z,0xffc080,6,10);TERR.anchor=null;LANDMARKS.push({name:'De la Commune outdoor gym',x,z});}}
+  /* (2026-12-06) the outdoor gym under the deck by Rue de la Commune Ouest: rubber tiles with a concrete edge, a pull-up rig, parallel
+     bars, a sit-up board, three painted-steel machines (an elliptical, a leg press, a chest press), a bench, a bin and the park's sign;
+     the people working out at the back, away from the street (actors.js, DETAILS.gym). Under the play side of the deck, clear of its
+     piers and the street, the street end as near Rue de la Commune as it goes */
+  {const UP=new V3(0,1,0),_d=new V3(),_qq=new THREE.Quaternion();
+    const clearAt=(x,z,pl)=>{const c=maskAt(x,z);if(c===M.WATER||c===M.BLD||c===M.BRIDGE||terrainAt(x,z)<WATER_Y+1.5||(pl&&!inPlay(x,z)))return false;/* (pl: in play; the deck side's edge sits on the boundary's own line) */
+      const g=nearestSeg(x,z,r=>r.n!=='Autoroute Bonaventure'&&r.k!=='crossing');if(g){const u=clamp((x-g.ax)*g.tx+(z-g.az)*g.tz,0,g.l);if(hyp(x-g.ax-g.tx*u,z-g.az-g.tz*u)<(g.r.w||3)/2+(g.r.veh?2.4:0.4))return false;}return true;};
+    const GW=7.0,GL=8.4,U0=1.3;let best=null;/* (U0: off the axis, clear of the boundary's barriers and cones there; the play area ends at the axis) */
+    for(const [r,Y,H] of Ys)for(let s=GL/2;s<=r.L-GL/2;s+=1){const q=roadAt(r,s);if(hyp(q.x-222,q.z-1258)>45)continue;let ok=true;
+      for(let k=-GL/2;k<=GL/2&&ok;k+=1){const a=roadAt(r,s+k);if(H(s+k)<5.2||hyp(a.x-S0[0],a.z-S0[1])<322)ok=false;}if(!ok)continue;/* (open bridge overhead all along: no embankment) */
+      for(const sd of [1,-1]){const ax=-q.tz*sd,az=q.tx*sd,uc=U0+GW/2,cx=q.x+ax*uc,cz=q.z+az*uc;let fit=true;
+        for(const u of [-GW/2,0,GW/2])for(const v of [-GL/2,-GL/4,0,GL/4,GL/2])if(fit&&!clearAt(cx+ax*u+q.tx*v,cz+az*u+q.tz*v,u>-GW/2))fit=false;
+        if(fit)for(const [px,pz] of PIERS){const pu=(px-cx)*ax+(pz-cz)*az,pv=(px-cx)*q.tx+(pz-cz)*q.tz;if(Math.abs(pu)<GW/2+1.0&&Math.abs(pv)<GL/2+1.0)fit=false;}
+        if(fit){let lo=1e9,hi=-1e9;for(const u of [-GW/2,0,GW/2])for(const v of [-GL/2,0,GL/2]){const t=terrainAt(cx+ax*u+q.tx*v,cz+az*u+q.tz*v);lo=Math.min(lo,t);hi=Math.max(hi,t);}if(hi-lo>1.6)fit=false;}/* (gently sloping at most: the tiles and each station follow the ground) */
+        if(!fit)continue;const g=nearestSeg(cx,cz,r=>r.n==='Rue de la Commune Ouest'&&r.veh);if(!g)continue;const gu=clamp((cx-g.ax)*g.tx+(cz-g.az)*g.tz,0,g.l),gx=g.ax+g.tx*gu,gz=g.az+g.tz*gu,d=hyp(gx-cx,gz-cz)+(hyp(cx-S0[0],cz-S0[1])>hyp(gx-S0[0],gz-S0[1])?25:0);/* (the street's near side, under the deck's climb, before the lawn by the basin) */
+        if(!best||d<best.d){const fs=(gx-cx)*q.tx+(gz-cz)*q.tz>=0?1:-1;best={x:cx,z:cz,ax,az,fx:q.tx*fs,fz:q.tz*fs,fs,d,Y,s,sd};}}}
+    if(best){const {x,z,ax,az,fx,fz}=best,G=terrainAt(x,z),ryF=Math.atan2(fx,fz),ryU=Math.atan2(ax,az);/* v toward the street, u away from the deck's axis */
+      const P=(u,v)=>[x+ax*u+fx*v,z+az*u+fz*v],st=(u,v)=>{const [px,pz]=P(u,v);TERR.anchor=terrainAt(px,pz);};/* (each station level on the ground under its middle) */
+      const BX=(u,y,v,su,sy,sv,c,ry=ryF,rx=0,bt=props,k=1)=>{const [px,pz]=P(u,v);bt.add(BOXB,mat(px,y,pz,rx,ry,0,su,sy,sv),c,k);};
+      const rod=(u0,y0,v0,u1,y1,v1,r,c)=>{const [x0,z0]=P(u0,v0),[x1,z1]=P(u1,v1);_d.set(x1-x0,y1-y0,z1-z0);const L=_d.length();_qq.setFromUnitVectors(UP,_d.normalize());
+        props.add(CYL,new THREE.Matrix4().compose(new V3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),_qq,new V3(r,L,r)),c);};
+      const obb=(u,v,hu,hv,top)=>{const [px,pz]=P(u,v);addObb(px,pz,hu,hv,ryF,top,-1);};
+      const STL=0x2e6a4c,BAR=0xb4b8be,PAD=0x26282c,ACC=0xe8742a,RUB=0x34373b;
+      // the floor: rubber tiles (seams a shade darker) in a low concrete edge
+      TERR.anchor=null;{const nu=Math.round(GW),nv=Math.round(GL*1.0),tu=GW/nu,tv=GL/nv;for(let i=0;i<nu;i++)for(let j=0;j<nv;j++)BX(-GW/2+(i+0.5)*tu,-0.06,-GL/2+(j+0.5)*tv,tu-0.03,0.11,tv-0.03,(i+j)%2?RUB:0x303337);
+        for(const sd of [-1,1]){for(let j=0;j<nv;j++)BX(sd*(GW/2+0.08),-0.08,-GL/2+(j+0.5)*tv,0.16,0.18,tv,0x9a968e);for(let i=0;i<nu;i++)BX(-GW/2+(i+0.5)*tu,-0.08,sd*(GL/2+0.08),tu,0.18,0.16,0x9a968e);}}/* (tile by tile on the ground: no sinking on a slope) */
+      // the pull-up rig at the back: three posts, two bays (one high bar, one lower)
+      st(-1,-3);for(const u of [-3,-1,1]){rod(u,0,-3,u,2.45,-3,0.06,STL);BX(u,0,-3,0.24,0.05,0.24,0x8e8a82);obb(u,-3,0.1,0.1,2.5);}
+      rod(-3,2.3,-3,-1,2.3,-3,0.022,BAR);rod(-1,2.05,-3,1,2.05,-3,0.022,BAR);rod(-3.05,2.45,-3,1.05,2.45,-3,0.035,STL);
+      // parallel bars
+      st(2.4,-3);for(const su of [-0.28,0.28]){for(const v of [-3.75,-2.25])rod(2.4+su,0,v,2.4+su,1.2,v,0.045,STL);rod(2.4+su,1.2,-3.9,2.4+su,1.2,-2.1,0.025,BAR);}obb(2.4,-3,0.36,0.95,1.3);
+      // the sit-up board: an inclined pad on two legs, a roller at its foot
+      st(0.3,-0.9);BX(0.3,0.25,-0.9,0.42,0.06,1.4,PAD,ryF,-0.28);for(const [v,h] of [[-1.5,0.6],[-0.3,0.24]])for(const su of [-0.16,0.16])rod(0.3+su,0,v,0.3+su,h,v,0.03,STL);
+      rod(0.05,0.3,-0.15,0.55,0.3,-0.15,0.06,PAD);obb(0.3,-0.9,0.25,0.75,0.8);
+      // the machines, a row across the middle, facing the street: the elliptical, the leg press, the chest press
+      {const u0=-2.6,v0=1;st(u0,v0);BX(u0,0,v0,0.34,0.12,1.5,STL);rod(u0,0.1,v0+0.62,u0,1.32,v0+0.42,0.06,STL);BX(u0,1.28,v0+0.4,0.26,0.16,0.1,ACC,ryF,-0.4);
+        for(const su of [-0.17,0.17]){BX(u0+su,0.28,v0-0.1,0.06,0.05,0.62,ACC,ryF,0.12);BX(u0+su,0.33,v0-0.18,0.13,0.04,0.32,PAD);rod(u0+su,0.36,v0+0.3,u0+su*1.3,1.5,v0+0.12,0.025,BAR);}obb(u0,v0,0.35,0.8,1.5);}
+      {const u0=0.1,v0=1;st(u0,v0);BX(u0,0,v0,0.3,0.1,1.5,STL);rod(u0,0.1,v0-0.15,u0,0.45,v0-0.15,0.05,STL);BX(u0,0.45,v0-0.15,0.46,0.08,0.46,PAD);BX(u0,0.55,v0-0.5,0.46,0.6,0.08,PAD,ryF,-0.3);
+        rod(u0,0.1,v0+0.68,u0,1.1,v0+0.68,0.06,STL);rod(u0,0.5,v0+0.05,u0,0.62,v0+0.48,0.04,STL);BX(u0,0.42,v0+0.52,0.5,0.4,0.05,ACC,ryF,-0.35);BX(u0,1.0,v0+0.7,0.4,0.3,0.03,0xf0f0ea);obb(u0,v0,0.35,0.8,1.2);}
+      {const u0=2.6,v0=1;st(u0,v0);rod(u0,0,v0-0.72,u0,1.55,v0-0.72,0.07,STL);rod(u0,1.55,v0-0.72,u0,1.55,v0+0.12,0.05,STL);rod(u0,0.1,v0-0.35,u0,0.42,v0-0.35,0.05,STL);BX(u0,0.42,v0-0.35,0.42,0.08,0.4,PAD);BX(u0,0.55,v0-0.6,0.42,0.6,0.08,PAD,ryF,0.08);
+        for(const su of [-0.3,0.3]){rod(u0,1.55,v0+0.12,u0+su,1.05,v0+0.15,0.03,STL);rod(u0+su,1.05,v0+0.15,u0+su,1.05,v0-0.05,0.025,BAR);}obb(u0,v0-0.25,0.4,0.6,1.6);}
+      // the street end: a bench to watch from, a bin, the sign
+      {st(-1.5,3.35);BX(-1.5,0.42,3.4,1.6,0.06,0.42,0x6a4a2a);BX(-1.5,0.5,3.18,1.6,0.42,0.05,0x6a4a2a,ryF,0.12);for(const su of [-0.65,0.65])BX(-1.5+su,0,3.35,0.06,0.44,0.46,0x2a2c30);obb(-1.5,3.35,0.82,0.26,0.6);}
+      {st(0.6,3.6);const [bx,bz]=P(0.6,3.6);props.add(CYLB,mat(bx,0,bz,0,0,0,0.25,0.85,0.25),0x2e4a3a);obb(0.6,3.6,0.26,0.26,0.9);}
+      {st(2.6,3.85);const sg=nameSign("Station d'entraînement",'park');for(const su of [-0.75,0.75])rod(2.6+su,0,3.85,2.6+su,1.95,3.85,0.035,0x2a2c30);BX(2.6,1.42,3.85,1.7,0.42,0.04,0x1d5a3a);obb(2.6,3.85,0.85,0.1,2);
+        if(sg){const [sx,sz]=P(2.6,3.85);signPlane(sg,sx+fx*0.025,1.63,sz+fz*0.025,ryF,1.6,0.3,1.1,-1,nameB);signPlane(sg,sx-fx*0.025,1.63,sz-fz*0.025,ryF+PI,1.6,0.3,1.1,-1,nameB);}}
+      // two lights on the girder over the floor (the deck's own underside, its height read from the road there)
+      {TERR.anchor=0;for(const v of [-2.2,2.2]){const [lx,lz]=P(-GW/2+0.6,v);const yb=best.Y(best.s+v*best.fs)-2.98;
+        props.add(BOXB,mat(lx,yb-0.14,lz,0,ryF,0,0.5,0.14,0.3),0x4a4e54);glow.add(BOXB,mat(lx,yb-0.16,lz,0,ryF,0,0.42,0.03,0.24),0xffe6c0,2.4);addLight(lx,yb-0.6,lz,0xffdcb0,7,13);addHalo(lx,yb-0.25,lz,2.2,'#ffe6c0',0.22);}}
+      // where the people go (actors.js): the bar users hang so their hands meet the bar (the clips' hands at 1.72 and 0.76 up)
+      const sp=(u,v,yaw,clip,kit,top,bottoms,y=0.04)=>{const [px,pz]=P(u,v);const a=TERR.anchor;DETAILS.gym.spots.push({x:px,z:pz,y:a+y,gy:a+0.04,yaw,clip,kit,look:{top,bottoms,shoes:0xf0f0ee}});addObb(px,pz,0.25,0.25,0,2,-1);};
+      DETAILS.gym={x,z,spots:[]};const back=ryF;
+      st(-1,-3);sp(-2,-3,back,'pullup','man',0x2a6ad0,0x1a1a1e,2.3-1.76);st(0,-3);sp(0,-3,back,'stretch','woman',0xd04a8a,0x1a1a1e);st(2.4,-3);sp(2.4,-3,back,'dips','man',0xe0402a,0x2a3448,1.2-0.8);
+      st(-2.7,-1);sp(-3.3,-1,ryU,'pushup','man',0x3aa05a,0x1a1a1e);st(2.5,-0.9);sp(2.5,-0.9,back,'squat','woman',0xf0c030,0x2a2a30);st(-2.6,1);sp(-2.6,0.9,back,'jog','woman',0x1a1a1e,0x3a3a44,0.36);
+      TERR.anchor=null;addHalo(x,3,z,6,'#ffd8a0',0.1);LANDMARKS.push({name:'De la Commune outdoor gym',x,z});console.info('[gym] under the Bonaventure at',Math.round(x),Math.round(z),'side',best.sd);}else console.info('[gym] no room found');}
+  /* (2026-12-06, the owner: no walking up onto the highway) the ramps closed where they leave the ground: a row of jersey barriers
+     straight across each carriageway, a chain-link panel behind it with a no-pedestrians sign, amber flashers at its ends, and a run of
+     barriers down both sides, tying it to the parapets */
+  {const noPed=nameSign('Interdit aux piétons','noped'),shut=nameSign('FERMÉ','work');const done=[];let nc=0;
+    const JB=(x,z,ry,L)=>{props.add(BOXB,mat(x,0,z,0,ry,0,0.62,0.3,L),0xb8b6b0);props.add(BOXB,mat(x,0.3,z,0,ry,0,0.34,0.52,L),0xc4c2bc);props.add(BOXB,mat(x,0.62,z,0,ry,0,0.35,0.07,L*0.86),0xf2f2ee,1.2);};
+    for(const [r,Y,H] of Ys){const L=r.L,lv=0.4,cr=[];
+      {const q=roadAt(r,0),hb=hab(q.x-q.tx,q.z-q.tz);if((hb-lv)*(H(0)-lv)<0)cr.push([0,H(0)>hb?1:-1]);}
+      for(let s=0;s+0.5<=L;s+=0.5){const a=H(s),b=H(s+0.5);if((a-lv)*(b-lv)<=0&&a!==b)cr.push([s+0.25,b>a?1:-1]);}
+      for(const [sc,dir] of cr){const s0=clamp(sc-dir*1.5,0,L),q=roadAt(r,s0);if(done.some(([x,z])=>hyp(x-q.x,z-q.z)<10))continue;const m=maskAt(q.x,q.z);if(m===M.WATER||m===M.BLD)continue;done.push([q.x,q.z]);nc++;
+        const tx=q.tx*dir,tz=q.tz*dir,nx=-tz,nz=tx,ry=Math.atan2(tx,tz),ra=ry+PI/2,half=r.w/2,W=half+1.3,P=(u,v)=>[q.x+nx*u+tx*v,q.z+nz*u+tz*v];TERR.anchor=null;
+        // across: barriers end to end, the panel behind
+        const n=Math.ceil(W*2/2);for(let i=0;i<n;i++){const u=-W+(i+0.5)*W*2/n,[bx,bz]=P(u,0);JB(bx,bz,ra,W*2/n-0.04);}
+        {const [cx,cz]=P(0,0);addObb(cx,cz,W,0.45,ry,2.1,-1);}
+        const np2=Math.ceil(W*2/2.6);for(let i=0;i<=np2;i++){const u=-W+i*W*2/np2,[px,pz]=P(u,0.75);props.add(BOXB,mat(px,0,pz,0,ry,0,0.5,0.12,0.22),0x8e8a82);props.add(CYLB,mat(px,0.1,pz,0,0,0,0.03,2.0,0.03),0x9aa0a6);}
+        {const [ax0,az0]=P(0,0.75);for(const y of [0.18,2.08])props.add(BOXB,mat(ax0,y,az0,0,ra,0,0.03,0.03,W*2),0x9aa0a6);for(let y=0.4;y<2.0;y+=0.24)props.add(BOXB,mat(ax0,y,az0,0,ra,0,0.008,0.008,W*2),0x8a9096);
+          for(let u=-W+0.12;u<W;u+=0.2){const [px,pz]=P(u,0.75);props.add(BOXB,mat(px,0.18,pz,0,ry,0,0.008,1.9,0.008),0x8a9096);}}
+        {const [sx,sz]=P(0,0.7),fr=ry+PI;if(noPed){signPlane(noPed,sx-tx*0.02,1.3,sz-tz*0.02,fr,1.6,0.3,1.2,-1,nameB);props.add(BOXB,mat(sx,1.12,sz,0,ra,0,0.02,0.36,1.7),0xf4f4f0);}if(shut)signPlane(shut,sx-tx*0.02,1.72,sz-tz*0.02,fr,1.2,0.225,1.2,-1,nameB);}
+        for(const sd of [-1,1]){const [fx2,fz2]=P(sd*(W-0.3),0);glow.add(SPH0,mat(fx2,0.98,fz2,0,0,0,0.08,0.08,0.08),0xffb020,2.6);props.add(CYLB,mat(fx2,0.68,fz2,0,0,0,0.04,0.25,0.04),0x2a2a2a);addHalo(fx2,0.98,fz2,1.3,'#ffb020',0.45,nextFlick(1));}
+        // the sides: from just before the row to well up the climb, outside the parapets
+        for(const sd of [-1,1])for(let v=-1.5;v<11;v+=2.05){const [bx,bz]=P(sd*(half+1.05),v+1.0);JB(bx,bz,ry,2.0);addObb(bx,bz,0.35,1.03,ry,1.6,-1);}}}
+    TERR.anchor=null;console.info('[bonaventure] ramps closed',nc);}
   console.info('[bonaventure]',RS.length,'segments,',np,'piers,',nl,'lamps');
 }
 
@@ -3771,9 +3842,10 @@ function buildBlockade(){
         props.add(BOXB,mat(x,0,z,0,ry,0,0.62,0.32,2.0),0xb8b6b0);props.add(BOXB,mat(x,0.32,z,0,ry,0,0.36,0.5,2.0),0xc8c6c0);props.add(BOXB,mat(x,0.62,z,0,ry,0,0.37,0.1,2.0),0xff6a10,1.3);
         if(Math.floor(t/2.1)%3===0){const ox=x-tz*0.9,oz=z+tx*0.9;props.add(CYLB,mat(ox,0,oz,0,0,0,0.3,1.0,0.3),0xff5a0a,1.15);for(const y of [0.3,0.62])props.add(CYLB,mat(ox,y,oz,0,0,0,0.305,0.1,0.305),0xf0f0f0,1.2);
           if(Math.floor(t/2.1)%6===0){const fl=nextFlick(1);glow.add(SPH0,mat(ox,1.1,oz,0,0,0,0.09,0.09,0.09),0xffb020,2.6);addHalo(ox,1.1,oz,1.4,'#ffb020',0.45,fl);}}
-        if(t-lastSign>28&&def){lastSign=t;const sx=x-tz*1.6,sz=z+tx*1.6;for(const q of [-0.9,0.9])props.add(BOXB,mat(sx+tx*q,0,sz+tz*q,0,ry,0,0.06,1.1,0.06),0x2a2a2a);props.add(BOXB,mat(sx,0.55,sz,0,ry,0,0.05,0.12,2.0),0xff6a10);
+        const gymB=hyp(x-225,z-1261)<9;/* (the outdoor gym under the Bonaventure, buildBonaventure: no stray cones or signs on its floor) */
+        if(t-lastSign>28&&def&&!gymB){lastSign=t;const sx=x-tz*1.6,sz=z+tx*1.6;for(const q of [-0.9,0.9])props.add(BOXB,mat(sx+tx*q,0,sz+tz*q,0,ry,0,0.06,1.1,0.06),0x2a2a2a);props.add(BOXB,mat(sx,0.55,sz,0,ry,0,0.05,0.12,2.0),0xff6a10);
           const sgn=(nsign++%3===2&&det)?det:def;const fr=ry+PI/2;signPlane(sgn,sx+Math.sin(fr)*0.03,1.35,sz+Math.cos(fr)*0.03,fr,1.9,0.36,1.2,-1,nameB);signPlane(sgn,sx-Math.sin(fr)*0.03,1.35,sz-Math.cos(fr)*0.03,fr+PI,1.9,0.36,1.2,-1,nameB);}
-        for(let k=0;k<2;k++)if(chance(0.25)){const cx=x-tz*R(1.2,3)+tx*R(-1,1),cz=z+tx*R(1.2,3)+tz*R(-1,1);if(maskAt(cx,cz)===M.ROAD||maskAt(cx,cz)===M.WALK){props.add(CONEB,mat(cx,0,cz,0,0,0,0.2,0.75,0.2),0xff5a0a,1.1);props.add(CYL,mat(cx,0.42,cz,0,0,0,0.12,0.09,0.12),0xf0f0f0,1.3);}}}
+        for(let k=0;k<2;k++)if(chance(0.25)){const cx=x-tz*R(1.2,3)+tx*R(-1,1),cz=z+tx*R(1.2,3)+tz*R(-1,1);if(!gymB&&(maskAt(cx,cz)===M.ROAD||maskAt(cx,cz)===M.WALK)){props.add(CONEB,mat(cx,0,cz,0,0,0,0.2,0.75,0.2),0xff5a0a,1.1);props.add(CYL,mat(cx,0.42,cz,0,0,0,0.12,0.09,0.12),0xf0f0f0,1.3);}}}
       else{// construction fence: posts on concrete feet, orange safety mesh
         props.add(BOXB,mat(x,0,z,0,ry,0,0.25,0.12,0.6),0x8a8880);props.add(CYLB,mat(x,0.1,z,0,0,0,0.035,1.8,0.035),0x9a9a9a);props.add(BOXB,mat(x+tx*1.05,0.15,z+tz*1.05,0,ry,0,0.02,1.1,2.05),0xe85a10,0.8);props.add(BOXB,mat(x+tx*1.05,1.85,z+tz*1.05,0,ry,0,0.03,0.03,2.1),0x9a9a9a);}
       addObb(x,z,0.4,1.1,ry,1.0,-1);}}

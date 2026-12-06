@@ -26,12 +26,15 @@ function pick() {
     for (const e of list) if (e) { e.classList.add('slotm'); if (pr) e.classList.add('slotp'); els.push([e, want(e) && shown(e), pr]); } }
   const prompt = els.find(([e, w, pr]) => pr && w); window.__hudPrompt = prompt ? prompt[0] : null;
   const win = els.find(([e, w, pr]) => w && !(T && pr));/* (touch: the button says it) */
-  for (const [e] of els) e.classList.toggle('slotwin', !!win && e === win[0]);
+  const over = win && !win[2] && prompt && !T ? prompt[0] : null;/* (2026-12-06, the owner: a line up and a thing to use, both seen: the prompt sits on top of the line) */
+  for (const [e] of els) { e.classList.toggle('slotwin', !!win && e === win[0] || e === over); e.classList.toggle('slotover', e === over); }
+  const ov = over ? win[0].offsetHeight + 12 + 'px' : ''; if (B.style.getPropertyValue('--slot-over') !== ov) { if (ov) B.style.setProperty('--slot-over', ov); else B.style.removeProperty('--slot-over'); }
   B.classList.toggle('slotbusy', !!win); if (win && win[0] !== last) last = win[0];
 }
 /* the slot rides over the glasses case or the radio while one is up (their open size, not their sliding one) */
 function lift() {
   let b = 0; for (const id of ['specs', 'radio']) { const e = $(id); if (!e || !e.classList.contains('open')) continue; b = Math.max(b, 22 + e.offsetHeight + (id === 'radio' ? 64 : 16)); }
+  for (const id of ['objective', 'petcard']) { const e = $(id); if (e && on(e) && shown(e) && e.offsetTop > innerHeight * 0.4) b = Math.max(b, innerHeight - e.offsetTop + 14); }/* (2026-12-06: and over a card low in the middle, never under it) */
   const v = b ? b + 'px' : ''; if (B.style.getPropertyValue('--slot-lift') !== v) { if (v) B.style.setProperty('--slot-lift', v); else B.style.removeProperty('--slot-lift'); }
 }
 const probe = document.createElement('i'); probe.style.cssText = 'position:fixed;top:var(--sa-t);left:0;width:1px;height:1px;visibility:hidden;pointer-events:none'; document.body.appendChild(probe);/* (the top margin as the page resolves it) */

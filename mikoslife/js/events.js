@@ -1467,17 +1467,19 @@ document.body.appendChild(lpCv); const lpG = lpCv.getContext('2d');
 const lpOK = () => PF.on && PF.a && PF.a.gal && PF.phase !== 'leave' && artClr.style.opacity === '1' && artImg.complete && artImg.naturalWidth > 0;
 function lpDraw() { if (!LP.on || !lpOK()) { lpCv.style.display = 'none'; return; } const r = artImg.getBoundingClientRect(); if (!r.width) return;
   const D = Math.round(Math.min(innerWidth, innerHeight) * 0.36), B = Math.round(D * Math.min(2, devicePixelRatio || 1)); if (lpCv.width !== B) { lpCv.width = lpCv.height = B; lpCv.style.width = lpCv.style.height = D + 'px'; }
-  lpCv.style.transform = `translate(${r.left + LP.x * r.width - D / 2}px,${r.top + LP.y * r.height - D / 2}px)`; lpCv.style.display = 'block';
+  lpCv.style.transform = `translate(${r.left + LP.x * r.width - D / 2}px,${r.top + LP.y * r.height - D / 2}px)`; lpCv.style.display = 'block'; artImg.style.cursor = 'none';
   const nw = artImg.naturalWidth, nh = artImg.naturalHeight, sw = D / (LP.z * r.width / nw), sx = LP.x * nw - sw / 2, sy = LP.y * nh - sw / 2, k = B / sw, g = lpG;/* (sw: the picture's own pixels across the glass) */
   g.fillStyle = '#e5e0d4'; g.fillRect(0, 0, B, B); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(nw, sx + sw), y1 = Math.min(nh, sy + sw); if (x1 > x0 && y1 > y0) g.drawImage(artImg, x0, y0, x1 - x0, y1 - y0, (x0 - sx) * k, (y0 - sy) * k, (x1 - x0) * k, (y1 - y0) * k);
   let q = g.createRadialGradient(B / 2, B / 2, B * 0.3, B / 2, B / 2, B / 2); q.addColorStop(0, 'rgba(20,16,10,0)'); q.addColorStop(0.82, 'rgba(20,16,10,.07)'); q.addColorStop(1, 'rgba(20,16,10,.42)'); g.fillStyle = q; g.fillRect(0, 0, B, B);/* (the lens's edge) */
   q = g.createRadialGradient(B * 0.33, B * 0.27, 0, B * 0.33, B * 0.27, B * 0.32); q.addColorStop(0, 'rgba(255,255,255,.18)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, B, B); }/* (a glint) */
 function lpAt(e) { const r = artImg.getBoundingClientRect(); if (!r.width) return; LP.x = clamp((e.clientX - r.left) / r.width, 0, 1); LP.y = clamp((e.clientY - r.top) / r.height, 0, 1); }
-function lpOff() { LP.on = false; LP.wh = 0; lpCv.style.display = 'none'; }
+function lpOff() { LP.on = false; LP.off = false; LP.wh = 0; lpCv.style.display = 'none'; artImg.style.cursor = ''; }
 function lpPad(dt) { const gp = navigator.getGamepads ? navigator.getGamepads()[0] : null; if (!gp) return; const dz = v => Math.abs(v || 0) < 0.15 ? 0 : v, ax = dz(gp.axes[2]), ay = dz(gp.axes[3]); if (!ax && !ay) return;
   LP.x = clamp(LP.x + ax * dt * 0.5, 0, 1); LP.y = clamp(LP.y + ay * dt * 0.5, 0, 1); lpDraw(); }
-addEventListener('pointermove', e => { if (!LP.on || !lpOK()) return; lpAt(e); lpDraw(); }, true);
+addEventListener('pointermove', e => { if (!lpOK()) return; if (!LP.on) { if (LP.off) return; LP.on = true; }/* (the glass comes by itself the moment the mouse moves over a gallery painting; M puts it away) */
+  if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (er) {} const r = artImg.getBoundingClientRect(); if (r.width) { LP.x = clamp(LP.x + e.movementX / r.width, 0, 1); LP.y = clamp(LP.y + e.movementY / r.height, 0, 1); } }/* (the game holds the mouse while you play: let it go, so the glass is the cursor) */
+  else lpAt(e); lpDraw(); }, true);
 addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || !PF.on || !PF.a || !PF.a.gal || PF.phase !== 'hold') return; const r = artImg.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return; LP.on = true; lpAt(e); lpDraw(); }, true);/* (touch: a finger on the painting brings the glass) */
 addEventListener('wheel', e => { if (!LP.on || !lpOK()) return; e.preventDefault(); e.stopImmediatePropagation(); LP.wh += e.deltaY; if (Math.abs(LP.wh) < 60) return; LP.z = clamp(LP.z - Math.sign(LP.wh) * 0.5, 2, 5); LP.wh = 0; lpDraw(); }, { passive: false, capture: true });
@@ -1494,7 +1496,7 @@ setInterval(() => { if (PF.on && (S.indoor || S.fly || dog.ride || S.camOut !== 
 addEventListener('keydown', e => {
   if (!document.body.classList.contains('playing') || S.indoor || S.menuOpen) return;
   if (PF.on && PF.a && PF.a.gal && PF.phase !== 'leave') { const k = e.code, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };/* (the gallery's magnifier: M, then the arrows and - +) */
-    if (k === 'KeyM') { if (!e.repeat) { LP.on = !LP.on; if (LP.on) { LP.x = LP.y = 0.5; } lpDraw(); } return stop(); }
+    if (k === 'KeyM') { if (!e.repeat) { LP.on = !LP.on; LP.off = !LP.on; lpDraw(); } return stop(); }/* (M: away and back; it stays where the cursor is) */
     if (LP.on) { const a = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k], zz = { Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtract: -1 }[k];
       if (a) { const r = artImg.getBoundingClientRect(); LP.x = clamp(LP.x + a[0] * 36 / (r.width || 1), 0, 1); LP.y = clamp(LP.y + a[1] * 36 / (r.height || 1), 0, 1); lpDraw(); return stop(); }
       if (zz) { LP.z = clamp(LP.z + zz * 0.5, 2, 5); lpDraw(); return stop(); } } }

@@ -31,7 +31,7 @@ import {itemActive,toggleCamera,toggleScope} from './items.js';
 import {initMenu,toggleMenu,menuOpen} from './menu.js';
 import {tickStats,countBark} from './progress.js';
 import {updateHome,doorSound} from './home.js';
-import {domoStep} from './domoentrance.js';/* (DOMO's street door on Wellington: walk in and she's home) */
+import {domoStep,domoOut} from './domoentrance.js';/* (DOMO's street door on Wellington: walk in and she's home) */
 import {updateRides} from './rides.js';
 import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock} from './daytime.js';import {applyTOD,TODS,LAMP} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
 import {openMenu,setLoad,setLoaded,closeMenu,menuOpen as mainMenuOpen} from './mainmenu.js';
@@ -554,11 +554,16 @@ function drawMapOverlay(){const MW=Wm.MW,MH=Wm.MH,X0=Wm.X0,Z0=Wm.Z0;const g=mapO
   g.font='500 15px Inter, sans-serif';
   for(const L of LANDMARKS){const [px,pz]=P(L.x,L.z);g.fillStyle='#1f1d1a';g.beginPath();g.arc(px,pz,L.station?7:5,0,TAU);g.fill();if(L.station){g.fillStyle='#efebe2';g.beginPath();g.arc(px,pz,3,0,TAU);g.fill();}g.fillStyle='rgba(31,29,26,0.78)';g.fillText(en(L.name).replace('Ⓜ ',''),px,pz-10);}
   drawExploreMap(g,S.time);
+  if(Wm.APT.door){const [hx,hz]=P(Wm.APT.door[0],Wm.APT.door[1]);homeMark(g,hx,hz,1.6,true);}/* (home, always there: not a place to find) */
   for(const o of A.orbs){const [px,pz]=P(o.x,o.z);g.strokeStyle=o.got?'rgba(31,29,26,0.2)':'#1f1d1a';g.lineWidth=3;g.beginPath();g.arc(px,pz,9,0,TAU);g.stroke();}
   const [dx,dz]=P(A.dog.pos.x,A.dog.pos.z);g.save();g.translate(dx,dz);g.rotate(-A.dog.yaw+PI);g.fillStyle='#9b3b2a';g.strokeStyle='#efebe2';g.lineWidth=3;g.lineJoin='round';g.beginPath();g.moveTo(0,-18);g.lineTo(11,12);g.lineTo(0,6);g.lineTo(-11,12);g.closePath();g.stroke();g.fill();g.restore();
   if(S.fly){const [fx,fz]=P(fly.pos.x,fly.pos.z);g.strokeStyle='#7ff3ff';g.lineWidth=3;g.strokeRect(fx-10,fz-10,20,20);}
   navMapLayer(g,P,1,S.indoor?null:NV.routeAhead(),false);
 }
+/* home on the maps (2026-12-06, the owner: "a permanent marker on the map saying (home)"): a small inked house, the word under it */
+function homeMark(g,x,y,s,word){g.save();g.translate(x,y);g.scale(s,s);g.lineJoin='round';g.lineWidth=2.4;g.strokeStyle='rgba(239,235,226,.95)';g.fillStyle='#9b3b2a';
+  const house=()=>{g.beginPath();g.moveTo(-8,7);g.lineTo(-8,-2);g.lineTo(0,-9.5);g.lineTo(8,-2);g.lineTo(8,7);g.closePath();};g.lineWidth=4.5;house();g.stroke();g.lineWidth=1.6;g.strokeStyle='#1f1d1a';house();g.fill();g.stroke();g.fillStyle='#efebe2';g.fillRect(-2.2,1,4.4,6);
+  if(word){g.font='italic 600 13px Literata, Georgia, serif';g.textAlign='center';g.textBaseline='top';g.lineWidth=3.5;g.strokeStyle='rgba(239,235,226,.92)';g.strokeText('Home',0,10);g.fillStyle='#1f1d1a';g.fillText('Home',0,10);}g.restore();}
 /* the route, the objective and the waypoint (and the keyboard cursor) on a map; P: world → that map's pixels, u: its pixels per metre-ish */
 function navMapLayer(g,P,u,route,inside){const zs=Math.sqrt(MZ.z),T=S.time;const s=inside?u:1;
   if(route)NV.drawRoute(g,route,(inside?0.09*u:7)/zs,(inside?0.7*u:60)/zs,P);
@@ -590,6 +595,7 @@ function drawMiniMap(){const c=MM.c;if(!c)return;const inn=!!S.indoor;const on=s
     for(const L of LANDMARKS){if(Math.abs(L.x-wx)>R*1.5||Math.abs(L.z-wz)>R*1.5)continue;g.fillStyle='#1f1d1a';g.beginPath();g.arc(L.x,L.z,3.2*s1,0,TAU);g.fill();}}
   const rt=NV.routeAhead();if(rt)NV.drawRoute(g,rt,(inn?3.2:3.4)*s1,(inn?20:24)*s1);
   g.restore();
+  if(!inn&&Wm.APT.door){const [hx,hy]=scr(Wm.APT.door[0],Wm.APT.door[1]),dd=Math.hypot(hx-r,hy-r),rim=r*0.8,q=dd>rim?rim/dd:1;homeMark(g,r+(hx-r)*q,r+(hy-r)*q,px/190,q===1);}/* (home: on the map, or held on its rim) */
   if(inn){g.save();g.font=`600 ${Math.max(9,Math.round(px*0.06))}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(31,29,26,.5)';
     for(const [n,u,v] of NV.planRooms()){const p=NV.flatXZ(u,v),[x,y]=scr(p.x,p.z);if(Math.hypot(x-r,y-r)<r*0.78)g.fillText(n.toUpperCase(),x,y);}g.restore();}
   /* north: a small mark on the rim */
@@ -760,8 +766,9 @@ function doorStep(dt){const P=Wm.APT;if(!S.indoor||!P.toLocal||S.fly||limboT)ret
   if(introDoor())return;/* (held: the opening turns her back in) */
   if(S.flatDoor&&lv>0.02)return;/* (2026-12-05: a real door, flatdoor.js, swinging open as she comes: out once she's in its frame) */
   dipTo(leaveHome,S.introOut?2:true);}
-function leaveHome(){const P=Wm.APT;P.group.visible=false;S.indoor=false;APTU.aptOn.value=0;const dy=P.doorYaw||0,[x0,z0]=P.door,x=x0+Math.sin(dy)*1.4,z=z0+Math.cos(dy)*1.4;A.dog.pos.set(x,heightAt(x,z)+0.05,z);A.dog.yaw=dy+Math.PI/2;A.dog.vy=0;camYaw=A.dog.yaw+Math.PI;camPitch=0.28;camDist=Math.max(aptDist||2.8,2.8);lastMouse=0;camInit=false;/* (out on the sidewalk, turned to walk along it: the camera behind her has the street, not the building, so it starts in third person) */lastZone='';showMode(' ');}
-/* in by the street door (2026-12-06, domoentrance.js): walking at the lobby's glass on Wellington dips her into the flat at its front door;
+function leaveHome(){const P=Wm.APT;P.group.visible=false;S.indoor=false;APTU.aptOn.value=0;const dy=P.doorYaw||0,[x0,z0]=P.door,x=x0+Math.sin(dy)*1.4,z=z0+Math.cos(dy)*1.4;A.dog.pos.set(x,heightAt(x,z)+0.05,z);A.dog.yaw=dy+Math.PI/2;A.dog.vy=0;camYaw=A.dog.yaw+Math.PI;camPitch=0.28;camDist=Math.max(aptDist||2.8,2.8);lastMouse=0;camInit=false;/* (out on the sidewalk, turned to walk along it: the camera behind her has the street, not the building, so it starts in third person) */lastZone='';showMode(' ');
+  {const o=domoOut();if(o){A.dog.pos.set(o[0],o[1],o[2]);A.dog.yaw=o[3];camYaw=o[3]+Math.PI;camDist=2.4;}}/* (2026-12-06: down in the lift, out into DOMO's lobby, facing its street doors; not the opening's first way out) */}
+/* in by the street door (2026-12-06, domoentrance.js): through the street doors on Wellington and into the lobby's lift, she's taken up to the flat's front door;
    O from there goes back out to the sidewalk in front of it */
 function walkInHome(){const P=Wm.APT;if(!P||!P.group)return;const dy=P.doorYaw||0,x=P.door[0]+Math.sin(dy)*1.4,z=P.door[1]+Math.cos(dy)*1.4;aptBack={x,y:heightAt(x,z)+0.05,z,yaw:dy};aptDist=Math.max(camDist,2.8);
   P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;A.dog.pos.set(P.entry[0],P.fy+0.05,P.entry[1]);A.dog.yaw=P.entryYaw||0;A.dog.vy=0;A.dog.speed=0;camDist=Math.min(camDist,2.2);camInit=false;lastZone='';}

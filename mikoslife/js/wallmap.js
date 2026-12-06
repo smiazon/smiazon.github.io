@@ -37,7 +37,7 @@ function card(g, x, y, w, h, a, bg, fn) { g.save(); g.translate(x, y); g.rotate(
 // ---------------------------------------------------------------- the news on top of it: notes, pins, string, cards
 function redraw() {
   const g = W.g, prog = exploreProgress(), ids = foundIds(), r = rng(77); g.drawImage(W.base, 0, 0); W.pins = [];
-  const hx = MX(APT.oz ?? 0), hy = MY(APT.ox ?? 0);
+  const hx = MX(APT.door ? APT.door[1] : APT.oz ?? 0), hy = MY(APT.door ? APT.door[0] : APT.ox ?? 0);/* (home: DOMO's street door on Wellington) */
   // the rumours: a pencil circle roughly where each unfound place is, a sticky note beside it
   for (const p of PLACES) { if (ids.includes(p.id)) continue; const x = MX(p.hz ?? p.z), y = MY(p.hx ?? p.x);
     g.save(); g.setLineDash([7, 6]); g.strokeStyle = 'rgba(70,60,50,0.65)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y, 48 + r() * 10, 40 + r() * 8, r() * 3, 0, Math.PI * 2); g.stroke(); g.restore();
@@ -49,7 +49,8 @@ function redraw() {
     for (const id of ids) { const p = PLACES.find(q => q.id === id); if (p) { const x = MX(p.z), y = MY(p.x); g.quadraticCurveTo((lx + x) / 2 + 12, (ly + y) / 2 + 26, x, y); lx = x; ly = y; } }/* (a little slack in every span) */
     g.stroke(); g.restore(); }
   // home
-  { g.save(); g.fillStyle = '#d42a3a'; g.translate(hx, hy); g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-26, -6, -12, -26, 0, -12); g.bezierCurveTo(12, -26, 26, -6, 0, 12); g.fill(); g.fillStyle = '#2a2a2a'; g.font = `bold 26px ${HAND}`; g.textAlign = 'center'; g.fillText('home', 0, 40); g.restore();
+  { g.save(); g.translate(hx, hy); g.fillStyle = '#d42a3a'; g.strokeStyle = '#2a2a2a'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); g.moveTo(-15, 12); g.lineTo(-15, -4); g.lineTo(0, -18); g.lineTo(15, -4); g.lineTo(15, 12); g.closePath(); g.fill(); g.stroke();/* (a little house, drawn by hand) */
+    g.fillStyle = '#fbf8f0'; g.fillRect(-4, 1, 8, 11); g.fillStyle = '#2a2a2a'; g.font = `bold 26px ${HAND}`; g.textAlign = 'center'; g.fillText('Home', 0, 40); g.restore();
     W.pins.push({ x: hx, y: hy, r: 30, t: 'Home', d: '650 Wellington · where the map lives', found: true }); }
   // the pins and their labels
   ids.forEach((id, i) => { const p = PLACES.find(q => q.id === id); if (!p) return; const x = MX(p.z), y = MY(p.x);

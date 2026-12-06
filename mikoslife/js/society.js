@@ -210,7 +210,7 @@ function nearSt(x,z,R){if(!SG){SG=new Map();for(let k=0;k<ST.n;k++){const r=ST.r
 // ---------------------------------------------------------------- seeding the people
 /* (in slices of a few ms a frame: the first look at each street's room, world.js roadRoom, is slow) */
 let tS=0,BUSY=0;const yieldIf=async()=>{const n=performance.now();if(n-tS>5){BUSY+=n-tS;await new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0);});/* (a task, not a timer: a hidden tab throttles timers) */tS=performance.now();}};
-async function seedTown(){const t0=performance.now();tS=t0;await buildStretches();const t1=performance.now();
+async function seedTown(){const t0=performance.now();tS=t0;await buildStretches();try{await buildDoors();}catch(e){console.warn('[society] doors failed',e);}const t1=performance.now();
   /* how many of each role on each stretch: the role's count per 100 m of the kinds it works in, more on the busy streets; the street
      roles scaled so the whole town comes to TARGET; the site roles (a terrace, a shop front, a works) by their sites */
   const plan=[];let tot=0;
@@ -319,8 +319,8 @@ function mkBody(i){const seed=P_SEED[i],r=D.roles[P_ROLE[i]],R=seeded(seed),u=hf
   const b=new Body(R,{kit,prop:r.inst?null:prop,scarf:hf(seed,101)<0.3,inst:r.inst||null,s:sc,age:ag==='old'?0.95:ag==='kid'||ag==='young'?0.1:undefined});
   b.hatK=hatOf(r)||undefined;if(b.hatK)b.cap=0;const sty=r.outfit&&(typeof r.outfit.style==='string'?r.outfit.style:null);if(sty)b.styK=sty;if(ag==='old')b.old=true;
   b.soc={i};b.act='soc';b.noLife=false;return b;}
-function wake(i,x,z,yaw,w){const b=mkBody(i);const o={i,b,x,z,yaw,tx:w.x,tz:w.z,clip:'idle',v:0,dressed:false,dogB:null,leaving:false,born:TT};AW.set(i,o);return o;}
-function sleep(o){o.b.hide();if(o.dogB)o.dogB.hide();o.b.leash=null;AW.delete(o.i);}
+function wake(i,x,z,yaw,w){const b=mkBody(i);const o={i,b,x,z,yaw,tx:w.x,tz:w.z,clip:'idle',v:0,dressed:false,dogB:null,leaving:false,born:TT,vis:w.vis,d:w.d,sc:w.sc};/* (vis, d, sc: the candidate's till the next stream: counted out of sight, a new one was the first made room for by the next) */AW.set(i,o);return o;}
+function sleep(o){if(o.dr)freeDoor(o);o.b.hide();if(o.dogB)o.dogB.hide();o.b.leash=null;AW.delete(o.i);}
 /* a way in for someone due on a spot in plain sight: a point 10-30 m off along their street (or round the corner), out of view */
 function wayIn(i,w){const si=P_ST[i],r=ST.road[si];for(const ds of [14,-14,22,-22,30,-30,40,-40]){const s=clamp(P_S[i]+ds,0,r.L);sidePt(r,s,P_LAT[i],_sp);const x=_sp[0],z=_sp[1];
     if(!okAt(x,z))continue;if(inView(x,heightAt(x,z),z)&&hyp(x-camera.position.x,z-camera.position.z)<70)continue;return [x,z];}return null;}
@@ -333,12 +333,14 @@ function stream(){const mx=dog.pos.x,mz=dog.pos.z,jump=hyp(mx-lastX,mz-lastZ)>40
   SOC.onMap=onMap+AW.size;
   /* the awake: past 90 m, off home, or squeezed out by the cap: to sleep, but only out of sight */
   for(const o of AW.values()){const d=hyp(o.x-mx,o.z-mz),vis=inView(o.x,heightAt(o.x,o.z),o.z);o.d=d;o.vis=vis;o.sc=vis?d/SOC.inViewK:d;
-    if(d>SOC.sleepR&&(!vis||d>130||fill))sleep(o);else if(o.leaving&&(!vis||d>70))sleep(o);}
+    if(d>SOC.sleepR&&(!vis||d>130||fill))sleep(o);else if(o.leaving&&(!vis||d>70))sleep(o);else if(o.dr&&!o.dr.out&&!o.dr.test&&o.dr.ph==='go'&&!vis)sleep(o);}
   CAND.sort((p,q)=>p.sc-q.sc);let evicted=false;SOC.last={mx,mz,fill,n:CAND.length,top:CAND.slice(0,6).map(c=>c.i+':'+c.d.toFixed(1)+(c.vis?'v':''))};
   for(const c of CAND){if(AW.size>=SOC.cap){/* full: the worst one out of sight makes room if this one is clearly better */let worst=null;for(const o of AW.values())if((!o.vis||fill)&&(!worst||o.sc>worst.sc))worst=o;/* (after a jump the whole view is new: anyone may make room) */
       if(!worst||worst.sc<c.sc+8){/* all in sight: the farthest one in view, if much farther than this one, heads off out of sight first (never popped) */
         if(!evicted){let far=null;for(const o of AW.values())if(o.vis&&!o.evict&&(!far||o.sc>far.sc))far=o;if(far&&far.sc>c.sc+15&&far.d>20){far.evict=true;evicted=true;}}break;}sleep(worst);}
-    if(c.vis&&!fill&&c.d<48){/* due in plain sight: they walk in from out of view */const p=wayIn(c.i,c);if(!p)continue;const o=wake(c.i,p[0],p[1],c.yaw,c);o.x=p[0];o.z=p[1];o.yaw=Math.atan2(c.x-p[0],c.z-p[1]);continue;}
+    if(c.vis&&!fill&&c.d<48){/* due in plain sight: out of a door near their spot (doors), else they walk in from out of view */
+      {const dd=DON()?pickDoor(c.i,c.x,c.z,30,true):null,U=dd&&unitFor(dd);if(U){const o=wake(c.i,dd.x-dd.nx*0.7,dd.z-dd.nz*0.7,Math.atan2(dd.nx,dd.nz),c);dd.user=o;U.want=1;o.dr={d:dd,ph:'out0',t:0,out:true};DRS.uses++;continue;}}
+      const p=wayIn(c.i,c);if(!p)continue;const o=wake(c.i,p[0],p[1],c.yaw,c);o.x=p[0];o.z=p[1];o.yaw=Math.atan2(c.x-p[0],c.z-p[1]);continue;}
     wake(c.i,c.x,c.z,c.yaw,c);}
   fill=false;SOC.awake=AW.size;}
 
@@ -372,12 +374,111 @@ function drawSets(){const done=new Set();
     if(st.box){const px=x-fz*0.7,pz=z+fx*0.7;SETP.box.add(px,heightAt(px,pz),pz,yaw+0.4);}}
   for(const k in SETP)SETP[k].end();}
 
+// ---------------------------------------------------------------- doors: in and out of the buildings by a real door (2026-12-05, the owner: "also if humans are
+//  leaving or entering buildings, we should make doors that they enter/exit"). The doors are world.js's own (DOORREG: every shop door, house door and
+//  entrance it draws); a stretch of sidewalk with none within 22 m and a wall beside it gets a plain one on its facade (frame, leaf, handle: two instanced draws, the ones
+//  near Miko). Someone whose day takes them inside walks to a door near them, it swings in, they step through into the dark and are put to sleep, it
+//  shuts behind them; someone due in plain sight comes out of one (it opens, out they step, it shuts) instead of round a corner. One person a door at a
+//  time (the next waits a beat beside it); a pool of 6 moving doors near the camera, laid over the drawn one while in use (2-3 draws each).
+const DRS={list:[],g:new Map(),added:[],ready:false,uses:0,outs:0,ins:0,reg:0,fx:1e9,fz:1e9,fT:0};
+const DON=()=>DRS.ready&&!S.noDoors;/* (S.noDoors: the old way, for comparing) */
+const dKey=(x,z)=>(Math.floor(x/16)+4096)*8192+Math.floor(z/16)+4096;
+function addDoor(d){d.user=null;d.U=null;d.free=0;DRS.list.push(d);const k=dKey(d.x,d.z);let a=DRS.g.get(k);if(!a)DRS.g.set(k,a=[]);a.push(d);}
+function doorsNear(x,z,R,out){out.length=0;const gx=Math.floor(x/16),gz=Math.floor(z/16),n=Math.ceil(R/16);for(let a=gx-n;a<=gx+n;a++)for(let c=gz-n;c<=gz+n;c++){const L=DRS.g.get((a+4096)*8192+c+4096);if(L)for(const d of L)if(hyp(d.x-x,d.z-z)<R)out.push(d);}return out;}
+const GLZ=/^(shop|boutique|resto|cafe|fast|bank|hotel|grocery)$/;
+/* the doors: world.js's, then a plain one on the facade of any stretch of sidewalk without one near (never over a shop's glass; on a dressed front, on its face) */
+async function buildDoors(){const W=await import('./world.js');const REG=W.DOORREG||[],A=W.AUDIT||{};
+  for(const r of REG){if(!r||!Number.isFinite(r.x)||r.k==='stoop'||!inPlay(r.x,r.z))continue;if(doorsNear(r.x,r.z,0.6,_dn).some(q=>q.nx*r.nx+q.nz*r.nz>0.8))continue;addDoor({...r,h:clamp(r.h||2.3,1.9,3.2),w:clamp(r.w||1.1,0.8,2.4)});}DRS.reg=DRS.list.length;
+  const FAC=A.FACADES||[],BAYS=A.SIGNS&&A.SIGNS.BAYS;if(!FAC.length)return;
+  const FG=new Map();for(const F of FAC){if(!F||!(F.len>=3))continue;for(let u=0;u<=F.len;u+=8){const k=dKey(F.ax+F.tx*u,F.az+F.tz*u);let a=FG.get(k);if(!a)FG.set(k,a=[]);if(a[a.length-1]!==F)a.push(F);}}
+  const glassAt=(x,z)=>{if(!BAYS)return false;const gx=Math.floor(x/8),gz=Math.floor(z/8);for(let a=gx-1;a<=gx+1;a++)for(let c=gz-1;c<=gz+1;c++)for(const b of BAYS.get(a*65536+c)||[]){if(hyp((b.x0+b.x1)/2-x,(b.z0+b.z1)/2-z)<hyp(b.x1-b.x0,b.z1-b.z0)/2+0.9)return true;}return false;};
+  const _o=[0,0,0,0,0],PAL=[0x2a1a12,0x1f2a22,0x3a1a1a,0x1a1a22,0x4a1a1a,0x1a2a3a,0x2a2a2a];
+  for(let i=0;i<ST.n;i++){await yieldIf();const r=ST.road[i];if(r.kind==='alley')continue;
+    for(const sd of [-1,1])for(let s=ST.s0[i]+8;s<ST.s1[i]-4;s+=26){sidePt(r,s,sd*(r.w/2+(r.sw||3)*0.6),_o);const px=_o[0],pz=_o[1];if(!okAt(px,pz)||doorsNear(px,pz,22,_dn).length)continue;
+      let best=null,bv=14;const gx=Math.floor(px/16),gz=Math.floor(pz/16);for(let a=gx-1;a<=gx+1;a++)for(let c=gz-1;c<=gz+1;c++)for(const F of FG.get((a+4096)*8192+c+4096)||[]){const dx=px-F.ax,dz=pz-F.az,v=dx*F.nx+dz*F.nz;if(v<0.8||v>=bv)continue;const u=dx*F.tx+dz*F.tz;if(u<1.4||u>F.len-1.4)continue;bv=v;best={F,u};}
+      if(!best)continue;const F=best.F;let x=F.ax+F.tx*best.u,z=F.az+F.tz*best.u;{const HH=F.b&&F.b.city?(F.Hr>0?F.Hr:12):F.H;if(HH&&HH<3.2)continue;}/* (a city-model wall: its real eave) */if(maskAt(x-F.nx*0.7,z-F.nz*0.7)!==M.BLD||maskAt(x+F.nx*0.7,z+F.nz*0.7)===M.BLD)continue;/* (a real wall there: building behind, open ground before) */
+      if(F._skin&&A.coverOff){const co=A.coverOff(x,z,(F.gy||heightAt(x,z))+1.2,F.nx,F.nz,1.2);if(co!==null){x+=F.nx*co;z+=F.nz*co;}}/* (a dressed front: on its face) */if(glassAt(x,z)||doorsNear(x,z,6,_dn).length)continue;
+      const fx=x+F.nx*0.8,fz=z+F.nz*0.8;if(!okAt(fx,fz))continue;const d={x,z,nx:F.nx,nz:F.nz,w:1.1,h:2.3,y:heightAt(fx,fz),k:'house',col:PAL[hu(Math.round(x*7)^Math.round(z*13))%PAL.length],add:1};addDoor(d);DRS.added.push(d);}}
+  DRS.ready=true;console.info(`[society] doors: ${DRS.reg} drawn, ${DRS.added.length} added`);}
+const _dn=[];
+/* the added doors' look: a stone casing, a step, a transom, a brass handle (one draw), the leaf in its own colour (one draw); refilled near Miko */
+const DOORG=new THREE.Group();DOORG.name='societyDoors';scene.add(DOORG);
+const DLM=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x0c0a08}),DLM2=new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x0c0a08,side:THREE.DoubleSide});
+const SDOOR=[bake([[BOX,M4(-0.6,1.19,0.07,0,0,0,0.14,2.38,0.14),0xb4ae9e],[BOX,M4(0.6,1.19,0.07,0,0,0,0.14,2.38,0.14),0xb4ae9e],[BOX,M4(0,2.75,0.08,0,0,0,1.38,0.14,0.16),0xb4ae9e],
+    [BOX,M4(0,2.49,0.03,0,0,0,1.06,0.36,0.03),0x2a3038],[BOX,M4(0,2.32,0.05,0,0,0,1.1,0.05,0.06),0x3a3632],[BOX,M4(0,0.06,0.2,0,0,0,1.4,0.12,0.4),0x8a867e],
+    [BOX,M4(0.38,1.0,0.1,0,0,0,0.04,0.16,0.05),0xc8a050],[BOX,M4(0,1.5,0.1,0,0,0,0.26,0.05,0.03),0xc8a050]]),
+  bake([[BOX,M4(0,1.15,0.05,0,0,0,1.08,2.3,0.06),0xffffff],[BOX,M4(0,0.6,0.085,0,0,0,0.8,0.8,0.02),0xb0aaa4],[BOX,M4(0,1.6,0.085,0,0,0,0.8,0.8,0.02),0xb0aaa4]])];
+const SDI=SDOOR.map((g,k)=>{const m=new THREE.InstancedMesh(g,DLM,400);m.count=0;m.frustumCulled=false;m.visible=false;m.userData.noFig=true;m.name='societyDoor'+k;m.setColorAt(0,new THREE.Color(1,1,1));DOORG.add(m);return m;});
+const _dm=new THREE.Matrix4(),_dq=new THREE.Quaternion(),_dc=new THREE.Color(),_dy=new V3(0,1,0),_ds=new V3(1,1,1),_dp=new V3();
+function fillDoors(mx,mz){let n=0;for(const d of DRS.added){if(n>=400)break;if(Math.abs(d.x-mx)>130||Math.abs(d.z-mz)>130)continue;_dq.setFromAxisAngle(_dy,Math.atan2(d.nx,d.nz));_dm.compose(_dp.set(d.x,d.y,d.z),_dq,_ds);
+    for(const m of SDI)m.setMatrixAt(n,_dm);SDI[0].setColorAt(n,_dc.setHex(0xffffff));SDI[1].setColorAt(n,_dc.setHex(d.col));n++;}
+  for(const m of SDI){m.count=n;m.visible=n>0;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}DRS.fx=mx;DRS.fz=mz;}
+/* the moving doors: a pool laid over a drawn door while someone goes through it: its casing, the dark beyond, the leaf (two for a wide one)
+   swinging in (squeezed to 12 cm in front of the dark: the wall behind can't be opened, so the swing is drawn in its own shallow frame) */
+const DU=[];const D_OPEN=1.4;
+function mkUnit(){const g=new THREE.Group();g.visible=false;const fr=new THREE.Mesh(new THREE.BufferGeometry(),DLM);g.add(fr);const op=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x141210}));op.position.z=0.165;g.add(op);const sq=new THREE.Group();sq.position.z=0.31;sq.scale.z=0.12;g.add(sq);
+  const L=[0,1].map(()=>{const h=new THREE.Group(),m=new THREE.Mesh(new THREE.BufferGeometry(),DLM2);h.add(m);sq.add(h);return {h,m};});g.traverse(o=>{o.userData.noFig=true;});DOORG.add(g);return {g,fr,op,L,d:null,a:0,v:0,want:0,idle:0};}
+const dark=c=>{_dc.setHex(c).multiplyScalar(0.6);return _dc.getHex();};
+function fitUnit(U,d){const w=d.w,h=d.h,two=w>1.4,col=d.col??0x3a2414,glz=GLZ.test(d.k),TR=glz?col:0xb4ae9e,lw=two?w/2:w;
+  U.fr.geometry.dispose();U.fr.geometry=bake([[BOX,M4(-(w/2+0.05),(h+0.1)/2,0.16,0,0,0,0.1,h+0.1,0.32),TR],[BOX,M4(w/2+0.05,(h+0.1)/2,0.16,0,0,0,0.1,h+0.1,0.32),TR],
+    [BOX,M4(0,h+0.05,0.16,0,0,0,w+0.2,0.1,0.32),TR],[BOX,M4(0,0.008,0.24,0,0,0,w,0.016,0.14),0x6a665e]]);
+  /* the beyond, in front of the drawn door's pulls (0.17 m out): dark by day, the hall's light on at night */const hh=CLK.hold!==null?CLK.hold:CLK.h;U.op.scale.set(w+0.02,h+0.02,1);U.op.position.y=h/2;U.op.material.color.setHex(hh<6.5||hh>18.5?(glz?0x6a5030:0x5a4026):0x141210);
+  U.L.forEach((L,k)=>{const on=k===0||two;L.h.visible=on;if(!on)return;const s=k?-1:1;L.h.position.set(s*-w/2,0,0);
+    const P=[[BOX,M4(s*lw/2,h/2,-0.0225,0,0,0,lw-0.01,h-0.01,0.045),col]];
+    if(glz)P.push([BOX,M4(s*lw/2,h*0.56,0.02,0,0,0,lw-0.22,h*0.62,0.01),0x1a2028],[BOX,M4(s*lw/2,h*0.56,-0.065,0,0,0,lw-0.22,h*0.62,0.01),0x1a2028],/* (the glass both faces, clear of the leaf: squeezed, they'd fight it) */[BOX,M4(s*(lw-0.1),1.0,0.01,0,0,0,0.035,0.3,0.03),0xb8bcc0],[BOX,M4(s*(lw-0.1),1.0,-0.055,0,0,0,0.035,0.3,0.03),0xb8bcc0]);
+    else P.push([BOX,M4(s*lw/2,h*0.26,0.018,0,0,0,lw-0.26,h*0.3,0.012),dark(col)],[BOX,M4(s*lw/2,h*0.7,0.018,0,0,0,lw-0.26,h*0.4,0.012),dark(col)],[BOX,M4(s*(lw-0.09),1.0,0.015,0,0,0,0.11,0.025,0.03),0xc8a050],[BOX,M4(s*(lw-0.09),1.0,-0.06,0,0,0,0.11,0.025,0.03),0xc8a050]);
+    L.m.geometry.dispose();L.m.geometry=bake(P);});
+  U.g.position.set(d.x,d.y,d.z);U.g.rotation.y=Math.atan2(d.nx,d.nz);U.g.updateMatrixWorld(true);U.g.visible=true;}
+/* a moving door for this one: the one already on it, else a free one (none farther than 80 m from the camera: nobody would see it move) */
+function unitFor(d){if(d.U)return d.U;if(hyp(d.x-camera.position.x,d.z-camera.position.z)>80)return null;let U=DU.find(u=>!u.d);if(!U){if(DU.length>=6)return null;U=mkUnit();DU.push(U);}
+  U.d=d;d.U=U;U.a=0;U.v=0;U.want=0;U.idle=0;fitUnit(U,d);return U;}
+function doorsTick(dt){for(const U of DU){if(!U.d)continue;const k=U.want?30:26;U.v+=(k*(U.want*D_OPEN-U.a)-2*Math.sqrt(k)*0.95*U.v)*Math.min(dt,0.05);U.a+=U.v*Math.min(dt,0.05);if(U.a<0){U.a=0;U.v=Math.max(0,U.v)*-0.2;}
+    U.L[0].h.rotation.y=U.a;U.L[1].h.rotation.y=-U.a;
+    if(!U.want&&U.a<0.01&&Math.abs(U.v)<0.05){if((U.idle+=dt)>0.3){U.g.visible=false;U.d.U=null;U.d=null;}}else U.idle=0;}
+  if(S.noDoors){for(const m of SDI)m.visible=false;DRS.fx=1e9;return;}
+  const mx=dog.pos.x,mz=dog.pos.z;if(DRS.added.length&&((DRS.fT-=dt)<=0)){DRS.fT=0.5;if(hyp(mx-DRS.fx,mz-DRS.fz)>12)fillDoors(mx,mz);}}
+/* a door for i at (x,z): on its street side, within R, a clear walk to its step; the nearest few, one picked by their own hash (people spread over them) */
+function pickDoor(i,x,z,R,out){doorsNear(x,z,R,_dn);const C=[];for(const d of _dn){if(d.k==='stoop')continue;const v=(x-d.x)*d.nx+(z-d.z)*d.nz;if(v<0.3)continue;if(out&&(d.user||d.free>TT))continue;
+    const sx=d.x+d.nx*0.75,sz=d.z+d.nz*0.75;if(npcBody(sx,sz))continue;const L=hyp(sx-x,sz-z);let ok=true;for(let t=1.2;t<L-0.4&&ok;t+=1.2){const f=t/L;if(npcBody(x+(sx-x)*f,z+(sz-z)*f))ok=false;}if(!ok)continue;
+    C.push([L+(d.user?6:0)+(d.free>TT?3:0),d]);}
+  if(!C.length)return null;C.sort((a,b)=>a[0]-b[0]);return C[hu(P_SEED[i]+(out?7:0))%Math.min(3,C.length)][1];}
+function doorIn(o){const d=pickDoor(o.i,o.x,o.z,30,false);if(!d){o.noDoor=true;return false;}o.dr={d,ph:'go',t:0};o.leaving=false;return true;}
+function freeDoor(o){const D=o.dr;if(!D)return;const d=D.d;if(d.user===o){d.user=null;d.free=TT+0.8;if(d.U)d.U.want=0;}o.dr=null;}
+/* the walk in, the wait, the step through; the walk out: the frame for someone at a door (true: handled) */
+function doorStep(o,dt,st){const D=o.dr,d=D.d,b=o.b,i=o.i;D.t+=dt;
+  if(!D.out&&st!==OFF&&!D.test){freeDoor(o);return false;}/* (their day changed its mind) */
+  const sx=d.x+d.nx*0.75,sz=d.z+d.nz*0.75;let tx=o.x,tz=o.z,yaw=null,show=true,slow=1;
+  if(D.ph==='go'){tx=sx;tz=sz;if(D.t>30){freeDoor(o);o.noDoor=true;return false;}
+    if(hyp(sx-o.x,sz-o.z)<0.3){if(d.user&&d.user!==o){tx=sx+d.nz*0.9+d.nx*0.3;tz=sz-d.nx*0.9+d.nz*0.3;yaw=Math.atan2(-d.nx,-d.nz);}/* (taken: a beat beside it) */
+      else if(!o.vis&&!D.test){sleep(o);DRS.ins++;return true;}/* (nobody sees: in) */
+      else{d.user=o;const U=unitFor(d);if(U){U.want=1;D.ph='open';D.t=0;DRS.uses++;}else{yaw=Math.atan2(-d.nx,-d.nz);}}}}
+  if(D.ph==='open'){tx=sx;tz=sz;yaw=Math.atan2(-d.nx,-d.nz);if(D.t>0.55){D.ph='in';D.t=0;}}
+  else if(D.ph==='in'){tx=d.x-d.nx*1.2;tz=d.z-d.nz*1.2;slow=0.8;if((o.x-d.x)*d.nx+(o.z-d.z)*d.nz<-0.45||D.t>4){sleep(o);DRS.ins++;return true;}}
+  else if(D.ph==='out0'){o.x=d.x-d.nx*0.7;o.z=d.z-d.nz*0.7;o.yaw=Math.atan2(d.nx,d.nz);show=false;if(D.t>0.5){D.ph='out';D.t=0;}}
+  else if(D.ph==='out'){tx=d.x+d.nx*1.3;tz=d.z+d.nz*1.3;slow=0.85;if((o.x-d.x)*d.nx+(o.z-d.z)*d.nz>1.0||D.t>5){freeDoor(o);DRS.outs++;}}
+  const dx=tx-o.x,dz=tz-o.z,dd=hyp(dx,dz);let mv=0;
+  if(show&&dd>0.04){const sp=Math.min(dd/dt,P_SPD[i]*1.08*slow),s=sp*dt;o.x+=dx/dd*s;o.z+=dz/dd*s;mv=sp;}
+  o.moving=mv>0.2;const wy=o.moving?Math.atan2(dx,dz):yaw!==null?yaw:o.yaw;o.yaw+=angDiff(o.yaw,wy)*Math.min(1,dt*(o.moving?6:4));
+  const clip=o.moving?b.v('walk'):b.v('idle');b.play(flatHas(b,clip)||!FLAT?clip:o.moving?'walk':'idle',dt,o.moving?mv/stride(b):1);o.clip=clip;
+  const y=heightAt(o.x,o.z),cd=hyp(o.x-camera.position.x,y-camera.position.y,o.z-camera.position.z);
+  if(!show||cd<0.45)b.hide();else b.show(o.x,y,o.z,o.yaw,cd);
+  if(hasDog(i)){if(show)dogWalk(o,dt);else if(o.dogB)o.dogB.hide();}
+  return true;}
+SOC.doors=()=>({drawn:DRS.reg,added:DRS.added.length,moving:DU.filter(u=>u.d).length,pool:DU.length,uses:DRS.uses,ins:DRS.ins,outs:DRS.outs,at:[...AW.values()].filter(o=>o.dr).map(o=>[o.i,o.dr.ph,+o.dr.d.x.toFixed(1),+o.dr.d.z.toFixed(1)])});
+SOC.DRS=DRS;SOC.DU=DU;
+/* (tests) send someone awake in by door d; bring someone out of it */
+SOC.goIn=(i,d)=>{const o=AW.get(i);if(!o)return false;if(o.dr)freeDoor(o);o.dr={d,ph:'go',t:0,test:1};return true;};
+SOC.comeOut=(i,d)=>{if(AW.has(i))sleep(AW.get(i));where(i,_w);const U=unitFor(d);if(!U)return false;const o=wake(i,d.x-d.nx*0.7,d.z-d.nz*0.7,Math.atan2(d.nx,d.nz),{..._w,vis:true,d:0,sc:0});d.user=o;U.want=1;o.dr={d,ph:'out0',t:0,out:true};return true;};
+
 // ---------------------------------------------------------------- each awake person, each frame
 const stride=b=>{const K=PEOPLE.kits[b.kit];return (K&&K.stride)||1.3;};
 const _x={st:0,x:0,z:0,yaw:0,clip:'idle',mv:0,a:null};
 function upd(o,dt){const i=o.i,b=o.b,r=D.roles[P_ROLE[i]];if(!b.ready){b.hide();return;}
   if(!o.dressed&&FLAT){if(!FKITS[b.kit])return;const clips=[...new Set(r.acts.map(a=>clipFor(a.clip)).concat(['walk','idle','talk2','look','cartPush','cartIdle']))];if(!flatLook(b,{noB:true,clips}))return;dress(b,r,P_SEED[i]);o.dressed=true;}
   where(i,_x);o.st=_x.st;
+  /* going in (their day says inside): by a door near them; coming out: through the one they woke behind (doors) */
+  if(_x.st!==OFF)o.noDoor=false;
+  if(o.dr||(_x.st===OFF&&!o.evict&&!o.noDoor&&DON()&&doorIn(o))){if(doorStep(o,dt,_x.st))return;}
   let tx=_x.x,tz=_x.z,tyaw=_x.yaw,clip=_x.clip;
   if(_x.st===OFF||o.evict){/* their day says they're gone (or the cap needs them elsewhere): off down the street, out of sight, then to sleep */if(!o.leaving){o.leaving=true;o.lyaw=o.yaw;}const fx=Math.sin(o.lyaw),fz=Math.cos(o.lyaw);tx=o.x+fx*3;tz=o.z+fz*3;if(npcBody(tx,tz)){o.lyaw+=PI*0.6;}clip='walk';tyaw=o.lyaw;}
   else o.leaving=false;
@@ -475,7 +576,7 @@ const AUD=[];
 let initState=0;
 function tick(dt,t){if(!SOC.on||!FLAT)return;const t0=performance.now();TT+=dt;
   if(initState===0){if(D.roles.length&&PED_ROADS.length&&BIZSIGNS.length&&PEOPLE.kits.man){initState=1;seedTown().then(()=>{SOC.ready=true;initState=2;}).catch(e=>{console.warn('[society] seeding failed',e);initState=-1;});}return;}
-  if(initState!==2)return;wxNow();
+  if(initState!==2)return;wxNow();doorsTick(dt);
   gT=CLK.hold!==null?(CLK.day*24+CLK.hold)*60+TT:(CLK.day*24+CLK.h)*60;
   _pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_fr.setFromProjectionMatrix(_pm);
   if(S.indoor){if(AW.size)for(const o of [...AW.values()])sleep(o);devTick();return;}/* (in the flat: the street sleeps) */

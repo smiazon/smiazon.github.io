@@ -386,6 +386,7 @@ function pedWeight(r,x,z,prom){const n=r.name||'';if(/^Autoroute/.test(n))return
   if(/^Rue Saint-Paul$/.test(n))return !old?5:z>-110?7:6;if(/^Rue de la Commune$/.test(n))return old?6:5;/* the old town's two great streets; Saint-Paul Ouest the busiest of all */
   if(/^Rue Saint-Pierre$/.test(n)&&old)return 2;/* Flyjin is No. 417: its lane comes out on Saint-Paul right by the Saint-Pierre corner */
   for(const [re,w] of CROWD)if(re.test(n))return w;
+  if(!n&&!r.veh&&Math.hypot(x-161.8,z+426.8)<34)return 4;/* (2026-12-06) Place Vauquelin's own unnamed paths, City Hall's square, busy as the other squares (cityhallsq.js) */
   for(const q of prom){if(x<q.x0||x>q.x1||z<q.z0||z>q.z1)continue;for(const g of q.seg){const px=x-g.ax,pz=z-g.az,u=clamp(px*g.tx+pz*g.tz,0,g.l);if(Math.hypot(px-g.tx*u,pz-g.tz*u)<45)return 6;}}/* the Old Port's waterfront walk: every quay-side path and pier root near the promenade */
   if(!n&&!r.veh&&zn==='port')return 4;/* the piers and wide paths out on the quays */
   if(r.veh&&r.kind==='blvd')return 3;if(r.main)return 2.5;/* wide roads; streets lively with shops and restaurants */

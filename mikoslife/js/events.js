@@ -198,14 +198,14 @@ export function updateEvents(dt, t) { if (!VIBE.freeze) FZ.t = t;
     if (!e.built) continue; const vis = d < e.R * 1.5; if (vis !== e.vis) { e.vis = vis; for (const o of e.objs) o.visible = vis; if (!vis && e.st && e.st.hide) e.st.hide(); }/* (bodies an event moves itself go too) */
     showEventPeople(e, VIBE.freeze ? 0 : dt);
     if (vis && e.update && !e.st.failed) e.update(e.st, VIBE.freeze ? 0 : dt, VIBE.freeze ? FZ.t : t, d, e.F);/* (FROZEN TIME: every performer holds still) */
-    if (e.id !== 'youville' && e.id !== 'pjc' && Math.hypot(e.F.x - dog.pos.x, e.F.z - dog.pos.z) < 30) markEvent(e.id); }/* (the memorial is no sight to tick off) */
+    if (e.id !== 'youville' && e.id !== 'pjc' && e.id !== 'chsq' && Math.hypot(e.F.x - dog.pos.x, e.F.z - dog.pos.z) < 30) markEvent(e.id); }/* (the memorial is no sight to tick off) */
   for (const id in STAGE_SOUND) { const e = EV.find(q => q.id === id); if (e && e.built && e.st && !e.st.failed) stageAudio(id, ...STAGE_SOUND[id].slice(0, 2), e.st, ...STAGE_SOUND[id].slice(2)); }/* (every frame, so it also stops when Miko is whisked away) */
   if (FEST && FEST.O && Math.hypot(FEST.O[0] - dog.pos.x, FEST.O[1] - dog.pos.z) < 70) markEvent('festival');
   updateBizSigns(dt);/* every business's lit sign round Miko (bizsigns.js) */
   glowP.end(); smokeP.end(); }
 export const EVENTS = EV;
 /* the ground the events take over is cleared before the trees are planted: the court, the big top, the market, the film lawn, the DIY plot */
-export function clearEventGround(TREES) {
+export function clearEventGround(TREES) { squareGround(TREES);/* (City Hall's square: its lanterns and benches before the models load, cityhallsq.js) */
   const box = (id, u0, u1, v0, v1) => { const e = EV.find(q => q.id === id); return (x, z) => { const dx = x - e.F.x, dz = z - e.F.z, u = dx * e.F.fz - dz * e.F.fx, v = dx * e.F.fx + dz * e.F.fz; return u > u0 && u < u1 && v > v0 && v < v1; }; };
   const Z = [box('hoops', -12, 12, -1, 33), (x, z) => Math.hypot(x - 657, z + 305) < 30, box('market', -19, 19, -6, 25), box('cinema', -10, 10, 1, 27), box('diy', -10, 11, -6, 20), box('ninja', -4, 4, -2, 26), box('dj', -9, 30, -4, 17), box('fiveguys', -4, 4, 0.3, 6.2), box('western', -9.6, 9, -1.2, 34), box('western', 8.5, 27, 29, 39)];/* (the film set, its trailers' arm) */
   Z.push(box('artalley', 4.4, 9, -34, 28), box('artalley', -9, -4.0, -34, 28)); Z.push(box('plaza', QLOT.u0, QLOT.u1, QLOT.v0, QLOT.v1));/* (the plaza lays out its own trees and planters) *//* (the two trees hard against the art alley's wall B: the new brick and its art take that strip) */
@@ -2210,3 +2210,6 @@ function core_ground(F) { return (u, v) => { const [x, z] = F.W(u, v); return gr
 addEventListener('keydown', e => { if (e.code !== 'KeyX' || e.repeat || !document.body.classList.contains('playing') || S.indoor || S.fly || PF.on || RESP.on) return;
   if (PIG.mode === 'sleep' && PIG.bed && Math.hypot(dog.pos.x - PIG.bed.x, dog.pos.z - PIG.bed.z) < 2.2) { adoptPig(); e.preventDefault(); e.stopImmediatePropagation(); }
   else if (PIG.mode === 'follow' && !PF.cand && Math.hypot(dog.pos.x - PIG.pos.x, dog.pos.z - PIG.pos.z) < 1.4) { nuzzlePig(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+/* City Hall's square, Place Vauquelin: its fountain, lights and people (cityhallsq.js), in the registry here (no scene to tick off) */
+import { addSquare, squareGround } from './cityhallsq.js';
+addSquare({ ev, glowP, EVB });

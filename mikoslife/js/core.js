@@ -339,6 +339,21 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
     vec3 tc=1.0-exp(-(sS(uv)+texture2D(tB,uv).rgb*bloom*0.3)*1.5);tc=mix(tc,todG(tc),0.3)*mix(1.0,vg,0.5);return mix(col,tc,sgK*mix(0.5,1.0,e));}
   vec3 grade(vec3 c){float l=dot(c,vec3(0.299,0.587,0.114));
     c=mix(c,c*vec3(0.86,0.96,1.1),(1.0-l)*0.45); c=mix(c,c*vec3(1.16,1.0,0.76),smoothstep(0.35,1.0,l)*0.6); c+=vec3(0.010,0.012,0.016);
+  /* FLAT PAINTED THINGS (2026-12-06, the owner: "the graffiti on the floor and other things like that are not visible in nuit claire", "same with
+     other filters like ligne claire and minuit"): chalk, murals, road paint and crossings, posters, menu boards, ghost signs lie at the depth and
+     normal of what's under them, so the ink (depth, normals) never finds them and the bands flatten their colours away. They are drawn into the
+     mask's green at a quarter (DCL: decalScan), depth-tested like the signs. dcl(): x the ink where their colour turns, y how vivid, z lighter or
+     darker than round it; each look draws them its own way. Off them, one mask read */
+  vec3 dcl(vec2 uv,float k){vec4 m=texture2D(tM,uv);if(m.g<0.1||m.g>0.45||m.r>0.5||m.b>0.5||texture2D(tMD,uv).r>texture2D(tD,uv).r+0.00002)return vec3(0.0);
+    vec2 o=px*k;vec3 c0=1.0-exp(-texture2D(tS,uv).rgb*1.5),a=1.0-exp(-texture2D(tS,uv+vec2(o.x,0.0)).rgb*1.5),b=1.0-exp(-texture2D(tS,uv-vec2(o.x,0.0)).rgb*1.5),d=1.0-exp(-texture2D(tS,uv+vec2(0.0,o.y)).rgb*1.5),e=1.0-exp(-texture2D(tS,uv-vec2(0.0,o.y)).rgb*1.5);
+    vec3 sc=vec3(1.0)/max(max(max(c0,a),max(b,max(d,e))),vec3(0.06));/* (read against the brightest near: a mark in the shade inks as one in the sun) */
+    const vec3 W=vec3(0.299,0.587,0.114);float L=dot(c0,W);
+    #define DSIDE(n) (length((n-c0)*sc)*clamp(0.8+(dot(n,W)-L)*dot(sc,W)*4.0,0.5,1.0))
+    float ed=max(max(DSIDE(a),DSIDE(b)),max(DSIDE(d),DSIDE(e)));/* (the line leans to the darker side of the turn, so a thin white stripe keeps some white; only a half: the ground round a mark is not in the mask, so the line has to sit inside it) */
+    vec2 o2=o*2.5;vec3 a2=1.0-exp(-texture2D(tS,uv+vec2(o2.x,0.0)).rgb*1.5),b2=1.0-exp(-texture2D(tS,uv-vec2(o2.x,0.0)).rgb*1.5),d2=1.0-exp(-texture2D(tS,uv+vec2(0.0,o2.y)).rgb*1.5),e2=1.0-exp(-texture2D(tS,uv-vec2(0.0,o2.y)).rgb*1.5);
+    float ef=max(length(a2-b2),length(d2-e2))*dot(sc,vec3(0.333));ed=max(ed,ef*0.55*smoothstep(0.08,0.17,ed/max(ef,1e-3))*(1.0-smoothstep(0.06,0.14,ed)));/* (close up a mark's edge is soft over many pixels: read wider, only on a slope (a sharp edge two pixels off is no slope here), so the line stays thin) */
+    float La=dot(a+b+d+e,W)*0.25,mx=max(c0.r,max(c0.g,c0.b)),st=(mx-min(c0.r,min(c0.g,c0.b)))/max(mx,1e-3);
+    return vec3(smoothstep(0.12,0.34,ed),smoothstep(0.08,0.4,st)*smoothstep(0.03,0.2,mx),clamp((L-La)/max(La,0.05),-1.0,1.0));}
     c=mix(vec3(l),c,mix(0.62,1.05,smoothstep(0.3,0.9,l))); c=clamp((c-0.035)*1.1,0.0,1.0); return pow(c,vec3(1.08));}
   /* a soft shoulder for sun-struck walls: brightness rolls off past 0.7 instead of clipping into one flat colour */
   vec3 shoulder(vec3 g){float L=dot(g,vec3(0.299,0.587,0.114));return L>0.7?g*(0.7+(L-0.7)/(1.0+(L-0.7)*2.6))/L:g;}
@@ -558,7 +573,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
            ramp, its shade falls to purple. All procedural, fixed to the screen's pixels, no texture read but the glow the look already had */
         vec3 bb=texture2D(tB,vUv).rgb*bloom;float bl=dot(bb,W3),mx=max(g.r,max(g.g,g.b)),st=(mx-min(g.r,min(g.g,g.b)))/max(mx,1e-3);
         float wm=max(clamp((g.r-g.b)/max(mx,1e-3),0.0,1.0)*smoothstep(0.1,0.45,mx)*smoothstep(0.2,0.5,st),smoothstep(0.04,0.3,bl)*clamp((bb.r-bb.b)/max(max(bb.r,bb.g),1e-3),0.0,1.0));/* (warm light: a lamp's pool, a lit window, the sun) */
-        float t=clamp(pow(l,0.78)*mix(1.18,0.94,dw)+(vUv.y-0.5)*0.08,0.0,1.0);t=mix(t,t*t*(3.0-2.0*t),0.7);/* (an S-curve: the shade sinks, the light lifts; round 4: the gradient holds still, so the grain does) */
+        float t=clamp(pow(l,0.78)*mix(1.18,0.94,dw)+(vUv.y-0.5)*0.08,0.0,1.0);t=mix(t,t*t*(3.0-2.0*t),0.7);vec3 dk=dcl(vUv,1.0+dw);t=clamp(t+dk.z*0.35+dk.y*0.45*(t>0.62?-1.0:1.0),0.0,1.0);/* (the flat painted things: their tone kept, a vivid mark a step off its ground: dcl) *//* (an S-curve: the shade sinks, the light lifts; round 4: the gradient holds still, so the grain does) */
         vec3 nA=vec3(0.02,0.008,0.05),nB=vec3(0.15,0.035,0.3),nC=vec3(0.5,0.1,0.62),nD=vec3(0.96,0.26,0.56),nE=vec3(1.0,0.82,0.66);
         vec3 dA=vec3(0.04,0.08,0.16),dB=vec3(0.3,0.09,0.3),dC=vec3(0.86,0.28,0.12),dD=vec3(1.0,0.56,0.2),dE=vec3(1.0,0.9,0.72);
         nB=mix(nB,vec3(0.05,0.12,0.32),(1.0-vUv.x)*0.45);dB=mix(dB,vec3(0.06,0.3,0.36),(1.0-vUv.x)*0.4);/* (the shade leans blue to the left: a chromatic bar across the picture) */
@@ -594,6 +609,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       else if(mode>38.5&&mode<39.5){ // SUMMER: a warm July night: the leaves deep and lush, the air soft, the lights honey (fireflies float over it: VP summer)
         vec3 cs=texture2D(tS,vUv).rgb;vec3 g=grade(tone(vUv,1.5));float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.86,0.97,1.08),g*vec3(1.14,1.02,0.84),smoothstep(0.15,0.7,l));
         if(!sky){float green=smoothstep(1.03,1.22,cs.g/(max(cs.r,cs.b)+0.002))*step(0.003,cs.g);g=mix(g,g*vec3(0.8,1.25,0.78),green*0.6);g=mix(g,vec3(0.16,0.13,0.11),(1.0-exp(-d0*0.003))*0.25);}
+        r=mix(r,mix(A,B,0.3),dk.x*0.85*(1.0-smoothstep(70.0,140.0,dm0)));/* (and drawn in the shade's ink where their colour turns) */
         col=(shoulder(g)+texture2D(tB,vUv).rgb*bloom*vec3(1.0,0.85,0.55)*0.45)*vig;}
       else if(mode>39.5&&mode<40.5){ // PIXEL (2026-11-30): the town drawn small and enlarged square (STYLE_PIX), just enough to feel like another game and keep every
         /* detail: teal in the shade, warm where the lamps and lanterns burn, a hard one-pixel line where shapes part, the figures flat. (Round 3, the
@@ -745,8 +761,9 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         const vec3 W=vec3(0.299,0.587,0.114);float L=dot(c,W);vec2 o3=px*3.0;
         float Lb=0.25*(dot(1.0-exp(-(texture2D(tS,vUv+o3).rgb+texture2D(tB,vUv+o3).rgb*bloom*1.25)*1.5),W)+dot(1.0-exp(-(texture2D(tS,vUv-o3).rgb+texture2D(tB,vUv-o3).rgb*bloom*1.25)*1.5),W)
           +dot(1.0-exp(-(texture2D(tS,vUv+vec2(o3.x,-o3.y)).rgb+texture2D(tB,vUv+vec2(o3.x,-o3.y)).rgb*bloom*1.25)*1.5),W)+dot(1.0-exp(-(texture2D(tS,vUv-vec2(o3.x,-o3.y)).rgb+texture2D(tB,vUv-vec2(o3.x,-o3.y)).rgb*bloom*1.25)*1.5),W));
-        float x=max(L+(L-Lb)*1.1-lk.y,0.0)/max(lk.z-lk.y,1e-3);float l=clamp((1.0-exp(-2.2*x))/0.936,0.0,1.0);l=mix(l,l*l*(3.0-2.0*l),0.5)*mix(vig,1.0,0.6);
+        float x=max(L+(L-Lb)*1.1-lk.y,0.0)/max(lk.z-lk.y,1e-3);float l=clamp((1.0-exp(-2.2*x))/0.936,0.0,1.0);l=clamp(l+dk.z*0.4+dk.y*0.5*(l>0.6?-1.0:1.0),0.0,1.0);/* (a painted mark keeps its tone: lighter or darker than round it as it is, a vivid one lifted out of the shade, sunk a step on the sunlit paper) */l=mix(l,l*l*(3.0-2.0*l),0.5)*mix(vig,1.0,0.6);
         vec2 g2=gl_FragCoord.xy;float n=speck(g2),skC=step(cfar*0.5,d0);/* (round 4: day and night the speckle print's clumped grain, the owner's reference, on everything built; the sky stays a clean gradient, skC) */
+      vec3 dk=mode>4.5?dcl(vUv,1.0+lk.x):vec3(0.0);ink=max(ink,dk.x*(1.0-smoothstep(70.0,140.0,d0)));/* (Nuit claire: the flat painted things inked where their colour turns, as wide as its figures' line: dcl) */
         vec3 duo=mix(cDark,cLight,mix(spk(l,n,0.2,0.66),l,skC));/* (speckle tuning: the paper and the ink each flat, the grain only between; no half-colour) */duo=mix(duo,cDark*0.7,ink*0.6);/* (the ink line keeps the shapes apart) */
         if(lk2.w>0.001){/* NUIT CLAIRE BY DAY (2026-11-30, round 3, the owner: "same with the day time in nuit claire", more dynamic): still the orange
              print, but in more inks: the ink's deep brown in the shade, burnt orange where the sun strikes, a cool teal in the shade's mid-tones (the
@@ -879,7 +896,7 @@ export const labMat=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexSh
         if(isGreen(cs)>0.5)base=l<0.3?GRN*0.65:GRN;else if(s<0.2)base=l<0.16?IND:l<0.4?PRU:l<0.68?PAL:PAPER;
         else if(h<0.07||h>0.92)base=l<0.3?VER*0.72:VER;else if(h<0.18)base=l<0.35?OCH*0.72:OCH;else if(h<0.45)base=GRN;else if(h<0.7)base=l<0.3?IND:PRU;else base=ROSE;
         if(isWater(wp,wn)>0.5){vec2 w=wp.xz*vec2(0.5,0.75)+vec2(uTime*0.12,0.0);vec2 cq=fract(w)-vec2(0.5,0.0);float r=length(cq);float sc=smoothstep(0.07,0.0,abs(fract(r*3.2)-0.5)-0.14)*step(r,0.98);base=mix(mix(PRU,IND,0.4),PAPER,sc*0.8*(1.0-smoothstep(25.0,90.0,d0)));}
-        base*=0.93+0.1*wg;col=mix(base,INK,edges(vUv,1.18)*0.9*(0.35+0.65*far));/* (2026-12-05, the owner: a tiny sliver thinner, 1.3 to 1.18) */col=mix(col,PAPER*0.95,(1.0-exp(-d0*0.004))*0.6);}
+        base*=0.93+0.1*wg;col=mix(base,INK,edges(vUv,1.18)*0.9*(0.35+0.65*far));col=mix(col,INK,dcl(vUv,1.18).x*0.85*(1.0-smoothstep(70.0,140.0,d0)));/* (the flat painted things keylined too: dcl) *//* (2026-12-05, the owner: a tiny sliver thinner, 1.3 to 1.18) */col=mix(col,PAPER*0.95,(1.0-exp(-d0*0.004))*0.6);}
       col*=0.96+0.06*vn(fc*0.6);}
     else if(m<4.5){ // THERMAL: the town by its heat: cold sky and river, walls holding the day, lamps and windows burning, every living thing white-hot
       vec3 sm=(texture2D(tS,vUv+vec2(px.x*1.5,0.0)).rgb+texture2D(tS,vUv-vec2(px.x*1.5,0.0)).rgb+texture2D(tS,vUv+vec2(0.0,px.y*1.5)).rgb+texture2D(tS,vUv-vec2(0.0,px.y*1.5)).rgb)*0.25;
@@ -1053,7 +1070,7 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
          out the one for the night": the woodblock went.) By night the clean line's own night, as Hergé drew it: deep flat blues and violets in three
          steps, the lamps' pools and the lit windows flat amber and cream shapes, one thin even line round the forms (navy, not black, fading far off),
          a flat sky graded once, simple stars and the moon. Through the dusk the two cross */
-      float dw=lk.x;vec3 LC=vec3(0.0),WB=vec3(0.0);float e0=sky||(dw>0.99&&d0>36.0)?0.0:lcEdge(vUv),eg=dw>0.99?0.0:e0*(1.0-smoothstep(40.0,240.0,d0)),egd=e0*(1.0-smoothstep(28.0,36.0,d0));/* (2026-12-01, the owner: by day the black line again, only on what's close in front of Miko; then x2 further: ~28-36 m from the camera) */
+      float dw=lk.x;vec3 LC=vec3(0.0),WB=vec3(0.0);vec3 dk=sky?vec3(0.0):dcl(vUv,1.0);float dkf=dk.x*(1.0-smoothstep(50.0,110.0,d0));/* (the flat painted things: one clean line where their colour turns, out further than the world's: dcl) */float e0=sky||(dw>0.99&&d0>36.0)?0.0:lcEdge(vUv),eg=dw>0.99?0.0:e0*(1.0-smoothstep(40.0,240.0,d0)),egd=e0*(1.0-smoothstep(28.0,36.0,d0));/* (2026-12-01, the owner: by day the black line again, only on what's close in front of Miko; then x2 further: ~28-36 m from the camera) */
       if(dw>0.01){vec3 a=soft(vUv,1.5,1.9);float l=lum(a);vec3 ch=max(mix(vec3(1.0),a/max(l,0.03),1.2),vec3(0.0));float ql=0.14+0.16*smoothstep(0.045,0.095,l)+0.26*smoothstep(0.2,0.3,l)+0.3*smoothstep(0.48,0.62,l);vec3 pc=clamp(ch*ql,0.0,1.0);/* (round 3: the three steps of flat colour meet softly: soft shading, no hard band) */
         if(sky){float h=max(vd.y,0.0);pc=mix(mix(vec3(0.72,0.86,0.96),vec3(1.0,0.76,0.5),lk.y),mix(vec3(0.3,0.55,0.86),vec3(0.5,0.55,0.82),lk.y),smoothstep(0.0,0.45,h));/* (round 3: the golden hour's flat sky, gold at the rim) */vec2 cp=vec2(atan(vd.x,-vd.z)*2.2+uTime*0.004,h*7.0);float cl=fbm(cp)*0.75+fbm(cp*2.3+4.0)*0.25-h*0.5;
           float cw=smoothstep(0.5,0.52,cl),ci=smoothstep(0.47,0.5,cl)*(1.0-cw);pc=mix(pc,vec3(0.99,0.99,0.97),cw);pc=mix(pc,vec3(0.8,0.87,0.95),ci*0.55*smoothstep(0.02,0.08,h));/* (round 3: no ink round the clouds by day, a soft blue-grey underside) */pc=mix(pc,vec3(1.0,0.97,0.86),step(0.8,lum(cs))*0.8);}/* (flat clouds, inked; the sun left as paper) */
@@ -1061,12 +1078,12 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
           on the world, only flat colour, soft shading and the air's blue taking the distance; the 2D figures keep their own thin line (FLATU uInk); the night's
           woodblock keeps its heavy line (eg), and through the dusk the two cross) *//* (by day the line thins and fades with distance and the far town takes the air's blue: the night's full-weight line (eg, kept for the
           woodblock) had come over to the day with the pair's consolidation, and far off, where every step of a facade is an edge, it inked the town solid) */
-        LC=pc*(0.985+0.015*vn(fc*0.4));LC=mix(LC,vec3(0.035,0.035,0.05),clamp(egd,0.0,1.0));}
+        LC=pc*(0.985+0.015*vn(fc*0.4));LC=mix(LC,vec3(0.035,0.035,0.05),clamp(max(egd,dkf*0.9),0.0,1.0));}
       if(dw<0.99){vec3 NV=vec3(0.035,0.05,0.13),BL=vec3(0.1,0.16,0.36),VI=vec3(0.25,0.24,0.5),PL=vec3(0.46,0.5,0.72),AMB=vec3(1.0,0.7,0.28),CRM=vec3(1.0,0.93,0.7),INKN=vec3(0.015,0.02,0.06);vec3 pc;
         if(sky){float h=max(vd.y,0.0);pc=mix(vec3(0.2,0.22,0.48),NV*1.3,smoothstep(0.0,0.35,h));/* (the sky flat, graded once: violet at the rim, navy above) */
           vec2 sq=vec2(atan(vd.x,-vd.z)*60.0,h*60.0);vec2 si=floor(sq),sf=fract(sq)-0.5;float sr=h21(si);float star=step(0.93,sr)*(1.0-step(0.17+0.08*fract(sr*13.0),length(sf)))*smoothstep(0.03,0.12,h);/* (simple stars, round and even) */
           pc=mix(pc,CRM,star*0.9);pc=mix(pc,CRM,step(0.55,lum(cs)));}/* (the moon as it is, flat cream) */
-        else{vec3 a=soft(vUv,1.5,1.9);float l=lum(a);vec3 ch=max(mix(vec3(1.0),a/max(l,0.02),0.8),vec3(0.0));
+        else{vec3 a=soft(vUv,1.5,1.9);float l=lum(a);vec3 ch=max(mix(vec3(1.0),a/max(l,0.02),0.8),vec3(0.0));l=max(l+dk.z*0.08+dk.y*0.1,0.0);/* (a painted mark a step up the night's blues) */
           float q=smoothstep(0.08,0.11,l)+smoothstep(0.26,0.32,l);vec3 base=q<1.0?mix(NV,BL,q):mix(BL,VI,q-1.0);/* (three flat steps of night blue) */
           pc=mix(base,base*ch*vec3(0.95,0.9,1.15),0.4);/* (each thing keeps a little of its own colour, cooled) */
           float mx=max(cs.r,max(cs.g,cs.b)),wh=clamp((a.r-a.b)/max(max(a.r,a.g),1e-3),0.0,1.0),bw=clamp((b.r-b.b)/max(max(b.r,b.g),1e-3),0.0,1.0);
@@ -1079,7 +1096,7 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
             vec3 fo=1.0-exp(-cs*1.9);float fl=max(lum(fo),0.004);vec3 fch=mix(vec3(1.0),fo/fl,0.75);
             pc=clamp(fch*fl,0.0,1.4)*vec3(0.58,0.66,0.96)+vec3(0.02,0.025,0.06);pc=mix(pc,PL*0.7,smoothstep(90.0,600.0,d0)*0.4);
             float fe=0.0;for(int i=0;i<4;i++){float an=float(i)*1.5708;fe=max(fe,1.0-fig(vUv+vec2(cos(an),sin(an))*px));}pc=mix(pc,INKN,fe*0.9);eg=0.0;}
-          pc=mix(pc,INKN,eg*0.85);}
+          pc=mix(pc,INKN,max(eg,dkf)*0.85);}
         WB=pc;}
       col=mix(WB,LC,dw);}
     else if(m<0.5){ // SUMI-E: ink washed on rice paper: three wet tones that dry with a darker rim, a loaded brush for the contours, mist taking the distance, the artist's red seal
@@ -1624,6 +1641,19 @@ function maskScene(){const now=performance.now(),R=FIG.roots(),nu=TODS.look==='n
 const ISP={t:0,tw:new Map()};
 function instSplit(){const T=ISP.tw;if(S.noInstSplit){if(T.size){scene.traverse(o=>{if(o.userData._isp){o.material=o.userData._isp;delete o.userData._isp;}});T.clear();}return;}
   for(const [m,c] of T){if(c.color&&m.color)c.color.copy(m.color);if(c.emissive&&m.emissive)c.emissive.copy(m.emissive);c.opacity=m.opacity;c.visible=m.visible;if(c.map!==m.map){c.map=m.map;c.needsUpdate=true;}if(c.emissiveIntensity!==undefined)c.emissiveIntensity=m.emissiveIntensity;if(c._v!==m.version){c._v=m.version;c.needsUpdate=true;}}
+/* the flat painted things (the shaders' dcl): every mesh whose material says userData.decal (chalk, murals, road paint, posters, menu boards,
+   ghost signs), retaken every 2 s, a pooled batch by its stand-in (its chunks have no arrays of their own), drawn a quarter green into the
+   mask, nearer than their own face, for the looks that read it (decalOn: Nuit claire, Minuit, Woodblock, Ligne claire). S.noDecal: off */
+const DCL=new THREE.Scene();DCL.matrixWorldAutoUpdate=false;DCL.autoUpdate=false;DCL.overrideMaterial=new THREE.MeshBasicMaterial({color:new THREE.Color(0,0.25,0),fog:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+const DCS={t:0,L:[],px:[]};
+function decalOn(){const md=compMat.uniforms.mode.value;return !S.noDecal&&(md===5||md===36||md===103||md===140);}
+function decalScan(){const now=performance.now();if(now<DCS.t)return DCS.L.length+DCS.px.length>0;DCS.t=now+2000;const L=[],PX=new Set();
+  scene.traverse(o=>{const m=o.material;if(!o.isMesh||!m||Array.isArray(m)||!m.userData.decal)return;const P=o.userData.pool;if(P){if(P.px)PX.add(P.px);return;}if(o.userData.freeAll)return;L.push(o);});
+  DCS.L=L;DCS.px=[...PX];return L.length+PX.size>0;}
+const _dcV=[];
+function decalPass(){const V=_dcV;V.length=0;for(const o of DCS.L){let p=o,top=o,on=true;for(;p;p=p.parent){if(!p.visible){on=false;break;}top=p;}if(on&&top===scene)V.push(o);}/* (shown, and still in the town: an event's art taken away since the scan is left out) */
+  if(V.length){DCL.children=V;renderer.render(DCL,camera);}
+  if(DCS.px.length){V.length=0;for(const x of DCS.px)if(x.userData.pool.n>0){x.visible=true;V.push(x);}if(V.length){DCL.children=V;renderer.render(DCL,camera);}for(const x of V)x.visible=false;}DCL.children=[];}
   const now=performance.now();if(now<ISP.t)return;ISP.t=now+5000;const plain=new Set(),inst=[];
   scene.traverse(o=>{const m=o.material;if(!o.isMesh||!m||Array.isArray(m)||o.isSkinnedMesh)return;if(o.isInstancedMesh)inst.push(o);else plain.add(m);});
   for(const o of inst){const m=o.material;if(!plain.has(m)||m.isShaderMaterial||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile)continue;/* (a material with a compile hook of its own may keep its shader: left alone) */let c=T.get(m);if(!c){try{c=m.clone();}catch(e){continue;}c.onBeforeCompile=m.onBeforeCompile;if(Object.prototype.hasOwnProperty.call(m,'customProgramCacheKey'))c.customProgramCacheKey=m.customProgramCacheKey;c._v=m.version;T.set(m,c);}
@@ -1636,12 +1666,12 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   {const u=compMat.uniforms;u.tanH.value=Math.tan(camera.fov*Math.PI/360);u.camRot.value.setFromMatrix4(camera.matrixWorld);u.camPos.value.copy(camera.position);
     u.sunW.value.copy(moonL.position).normalize();_sunP.copy(camera.position).addScaledVector(u.sunW.value,1000).project(camera);u.sunUV.value.set(_sunP.x*0.5+0.5,_sunP.y*0.5+0.5);camera.getWorldDirection(_sunF);u.sunOn.value=_sunF.dot(u.sunW.value)>0.05&&Math.abs(_sunP.x)<1.6&&Math.abs(_sunP.y)<1.6?1:0;
     {const fd=_sunF.dot(u.sunW.value);u.gold.value.y=u.sunUV.value.x;u.gold.value.z=Math.min(u.sunUV.value.y,1.4);u.gold.value.w=fd>0?Math.min(1,fd*1.6):0;if(fd<=0)u.gold.value.y=u.gold.value.z=-9;}}/* (the golden hour's haze: from the sun's side, only when the view faces it) */
-  const nF=compMat.uniforms.figA.value>0.01||VIBE.mask,nS=!S.noSignKeep,nC=nfLive();compMat.uniforms.sgK.value=nS?SIGNMASK.k:0;/* (nC: a TV or a painting in view, drawn clear: nfPass) */
-  if(nF||nS||nC){const ms=!nF?null:S.noMaskScene?scene:maskScene();if(ms===scene){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();}
+  const nF=compMat.uniforms.figA.value>0.01||VIBE.mask,nS=!S.noSignKeep,nC=nfLive(),nD=decalOn()&&decalScan();compMat.uniforms.sgK.value=nS?SIGNMASK.k:0;/* (nC: a TV or a painting in view, drawn clear: nfPass) */
+  if(nF||nS||nC||nD){const ms=!nF?null:S.noMaskScene?scene:maskScene();if(ms===scene){for(const r of FIG.roots())r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});maskLights();}
   const cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha(),fg=scene.fog,bg=scene.background;renderer.setClearColor(0x000000,1);scene.overrideMaterial=maskMat;scene.fog=null;scene.background=null;camera.layers.set(1);
   scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(maskRT);renderer.clear();if(ms===scene)renderer.render(scene,camera);else if(ms){MSC.overrideMaterial=maskMat;renderer.render(MSC,camera);}
   if(ms&&TODS.look==='nuit'&&(FLV.children.length||FLF.children.length||FLK.children.length)){const ac=renderer.autoClear;renderer.autoClear=false;if(FLV.children.length){camera.layers.set(4);renderer.render(FLV,camera);}if(FLF.children.length){camera.layers.set(5);renderer.render(FLF,camera);}if(FLK.children.length){camera.layers.set(6);renderer.render(FLK,camera);}renderer.autoClear=ac;camera.layers.set(1);}/* (Nuit claire: its 3D people and animals over again, red, white all over: figFlat) */scene.matrixWorldAutoUpdate=true;
-  camera.layers.set(0);const acM=renderer.autoClear;renderer.autoClear=false;/* (2026-12-01: the signs and the clear things draw over the figures already in the mask: an auto clear here wiped them, so Nuit claire's white figures and Miko lost their white whenever a sign was in view) */if(nS&&SIGNMASK.m.length){SGN.children=SIGNMASK.m;renderer.render(SGN,camera);SGN.children=[];}/* (then the signs, in green, behind any figure nearer: sgKeep) */
+  camera.layers.set(0);const acM=renderer.autoClear;renderer.autoClear=false;if(nD)decalPass();/* (the flat painted things, a quarter green, behind any figure nearer: dcl) *//* (2026-12-01: the signs and the clear things draw over the figures already in the mask: an auto clear here wiped them, so Nuit claire's white figures and Miko lost their white whenever a sign was in view) */if(nS&&SIGNMASK.m.length){SGN.children=SIGNMASK.m;renderer.render(SGN,camera);SGN.children=[];}/* (then the signs, in green, behind any figure nearer: sgKeep) */
   if(nC){NFM.children=NF_LIVE;renderer.render(NFM,camera);NFM.children=[];}/* (and the clear things, in blue, the same way: nfMat) */renderer.autoClear=acM;
   scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
   tinyRestore();staticRestore();emptyRestore();
@@ -2130,7 +2160,7 @@ export function withSway(m){
 }
 export const matProps=withSway(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));
 export const matGlow=withSway(new THREE.MeshBasicMaterial({vertexColors:true}));
-export const matPaint=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+export const matPaint=new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});matPaint.userData.decal=1;
 export const matBeam=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
 /* light shafts: fade where the cone turns edge-on (its silhouette) and close to the camera, so a cone reads as soft light, not a grey triangle
    (no normals in the batch: the facet's own normal from screen derivatives) */
@@ -2574,8 +2604,8 @@ function drawMural(g,w,h,kind){
    else{chalk(()=>{arg.arc(80,160,35,0,TAU);arg.moveTo(211,160);arg.arc(176,160,35,0,TAU);arg.moveTo(80,160);arg.lineTo(120,110);arg.lineTo(176,160);},'#ffadad');}
    arg.restore();ARTS.chalk.push(artSlot(x,y,256,256));});}
 const artTex=toTex(artC,{nearest:false,repeat:false});
-export const matMural=new THREE.MeshLambertMaterial({map:artTex,emissiveMap:artTex,emissive:0xffffff,emissiveIntensity:0.32,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-export const matChalk=new THREE.MeshLambertMaterial({map:artTex,emissiveMap:artTex,emissive:0xffffff,emissiveIntensity:0.75,transparent:true,depthWrite:false,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+export const matMural=new THREE.MeshLambertMaterial({map:artTex,emissiveMap:artTex,emissive:0xffffff,emissiveIntensity:0.32,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});matMural.userData.decal=1;
+export const matChalk=new THREE.MeshLambertMaterial({map:artTex,emissiveMap:artTex,emissive:0xffffff,emissiveIntensity:0.75,transparent:true,depthWrite:false,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});matChalk.userData.decal=1;
 
 // ---------------------------------------------------------------- collision (oriented boxes)
 export const colliders=[];const CH=8,chash=new Map();let cstamp=0;

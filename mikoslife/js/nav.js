@@ -7,7 +7,7 @@
 //  The route is found once and followed: every half second Miko's place on it is found again, and only when she wanders off it (or the
 //  target moves) is it searched anew.
 // ============================================================================
-import { S, THREE, scene, camera, glowTex, colliders, world as coreWorld, solidAt, OVL, ovlMat } from './core.js';
+import { S, THREE, scene, camera, glowTex, colliders, world as coreWorld, solidAt, OVL, OVU, OV_LENS } from './core.js';
 import { maskAt, M, APT, heightAt } from './world.js';
 import * as Wm from './world.js';
 import { sfx } from './audio.js';
@@ -194,22 +194,64 @@ function flatRoute(su, sv, tu, tv) {
 }
 export function planReady() { if (!APT.toLocal) return false; const now = performance.now(); if (PLAN.n !== colliders.length && (!PLAN.c || now > (PLAN.t || 0))) { PLAN.t = now + 3000; buildPlan(); } return !!PLAN.c; }/* (built again when colliders come: the furniture arrives the first time home) */
 
-// ---------------------------------------------------------------- the 3D markers: a small glowing crystal over the spot, bobbing, seen faintly through walls
+// ---------------------------------------------------------------- the 3D markers: a small technicolor prism over the spot, bobbing, seen faintly through walls
 /* (2026-12-05, the owner: sharper and easier to see across all filters, like the TV screen: drawn last, over every look, at the screen's own
-   size, in their own colours: core.js OVL/ovlMat. A halo, an ink rim, cut facets; fainter behind a wall) */
+   size: core.js OVL. 2026-12-06: "a beautiful sorta technicolor prism that looks artistic, with a hint and slight design of the white borders
+   that move like when seeing things in the apartment": a three-sided glass prism, its faces running through the spectrum as it turns, its edges
+   drawn in pickline.js's thin white boiling hand line (an ink shadow under it for the pale looks), and a faint fan of split light under its
+   point. Two draws: the halo with the fan (a billboard, added, through walls too) and the prism (fainter behind a wall). Its own colour
+   (cyan the game's, violet the player's) is the halo's heart and a tint in the glass) */
+const PR_GL = `vec3 spec(float h){return 0.5+0.5*cos(6.2832*(h+vec3(0.0,0.33,0.67)));}
+float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+`, PR_VS = `uniform float kind;attribute vec3 bary;attribute float hh;varying vec3 vP,vB;varying vec2 vQ;varying float vH;void main(){vB=bary;vH=hh;vec4 mv;
+  if(kind<0.5){mv=modelViewMatrix*vec4(0.0,0.0,0.0,1.0);vQ=position.xy;mv.xy+=position.xy*length(modelMatrix[0].xyz);}else mv=modelViewMatrix*vec4(position,1.0);vP=mv.xyz;
+  gl_Position=projectionMatrix*mv;if(lens>0.5&&gl_Position.w>0.0){vec2 s=gl_Position.xy/gl_Position.w*0.5+0.5;gl_Position.xy=(lensI(s)*2.0-1.0)*gl_Position.w;}}`;
+const PR_FS = `uniform sampler2D tD;uniform vec2 res;uniform vec3 col;uniform float al,kind,uT,uS;varying vec3 vP,vB;varying vec2 vQ;varying float vH;
+void main(){
+  if(kind<0.5){float r=length(vQ)/1.3,g=max(1.0-r,0.0);vec3 c=col*(g*g*0.75+pow(g,6.0)*0.55);/* the halo, in its own colour */
+    vec2 q=vQ-vec2(0.0,-0.62);float L=length(q);if(q.y<0.0&&L>0.02){float t=atan(q.x,-q.y)/0.5,m=smoothstep(1.0,0.55,abs(t))*smoothstep(0.03,0.2,L)*exp(-L*1.5);
+      c+=spec(0.5-t*0.42)*m*(0.6+0.4*sin(t*31.0+uS*2.0))*0.75;}/* the fan of split light under the point, red to violet, finely ribbed */
+    gl_FragColor=vec4(c*al,1.0);return;}
+  vec2 mu=lensU(gl_FragCoord.xy/res);if(lens>0.5)mu=(floor(mu/(2.0*sp))+0.5)*2.0*sp;bool hid=gl_FragCoord.z>texture2D(tD,mu).r+0.00002;
+  vec3 n=normalize(cross(dFdx(vP),dFdy(vP))),v=normalize(-vP);float l=max(dot(n,normalize(vec3(0.35,0.8,0.5))),0.0),fr=1.0-abs(dot(n,v));
+  float h=n.x*0.45+n.y*0.3+vH*0.55+fr*0.5+uS*0.07;/* the spectrum across the faces: by which way each looks, how high, how edge-on, slowly turning */
+  vec3 c=spec(h);c=mix(c,spec(h+0.35),0.35*smoothstep(0.3,0.7,fract(vH*2.3+n.x+uS*0.05)));/* a second band through the glass */
+  c=mix(c,col,0.18);c=mix(vec3(0.97,0.95,0.92),c,0.82)*(0.62+0.5*l)+vec3(pow(l,12.0)*0.5+fr*fr*0.25);
+  /* the white hand line on the edges: pickline.js's, its wobble and its pen pressure, boiled eight times a second */
+  float d=min(min(vB.x,vB.y),vB.z),fw=max(fwidth(d),1e-5);vec2 s=gl_FragCoord.xy;
+  float w=(n2(s*0.045+uT*3.1)-0.5)*2.4*fw,w2=(n2(s*0.06+vec2(5.2,1.3)+uT*2.7)-0.5)*2.6*fw;
+  float ln=1.0-smoothstep(0.55*fw,1.45*fw,abs(d-1.1*fw+w)),ln2=(1.0-smoothstep(0.3*fw,0.9*fw,abs(d-2.6*fw+w2)))*0.4,pr=0.62+0.38*n2(s*0.3+uT*9.0);
+  float ink=(1.0-smoothstep(1.6*fw,3.6*fw,d))*0.45;c=mix(c,vec3(0.06,0.05,0.09),ink);c=mix(c,vec3(1.0),clamp(max(ln*pr,ln2),0.0,1.0));
+  gl_FragColor=vec4(min(c,1.0),(hid?0.5:0.94)*al);}`;
+function prMat(kind, hex, al) { const h = parseInt(hex.slice(1), 16);
+  return new THREE.ShaderMaterial({ uniforms: { ...OVU, col: { value: new THREE.Vector3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255) }, al: { value: al }, kind: { value: kind }, uT: { value: 0 }, uS: { value: 0 } },
+    transparent: true, depthTest: false, depthWrite: false, fog: false, blending: kind ? THREE.NormalBlending : THREE.AdditiveBlending,
+    vertexShader: OV_LENS + PR_VS, fragmentShader: OV_LENS + PR_GL + PR_FS }); }
+/* a prism standing on its point: a small flat top, three tall faces leaning out, three short ones down to the tip. bary marks the edges to draw (a 1 hides
+   the tall faces' diagonals); hh: how high (0 tip, 1 top). Wound outward, so only the near faces draw */
+function prismGeo() { const yT = 0.6, yS = 0.02, yP = -0.72, P = [], B = [], H = [], _n = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3();
+  const C = (i, y, r) => [Math.cos(i * TAU / 3) * r, y, Math.sin(i * TAU / 3) * r], top = [0, 1, 2].map(i => C(i, yT, 0.24)), sh = [0, 1, 2].map(i => C(i, yS, 0.44)), tip = [0, yP, 0];
+  const tri = (a, b, c, ba, bb, bc) => { _e.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); _f.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]); _n.crossVectors(_e, _f);
+    if (_n.dot(_e.set((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3 - 0.1, (a[2] + b[2] + c[2]) / 3)) < 0) { [b, c] = [c, b]; [bb, bc] = [bc, bb]; }
+    for (const [p, w] of [[a, ba], [b, bb], [c, bc]]) { P.push(...p); B.push(...w); H.push((p[1] - yP) / (yT - yP)); } };
+  tri(top[0], top[1], top[2], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+  for (let i = 0; i < 3; i++) { const j = (i + 1) % 3;
+    tri(top[i], top[j], sh[i], [1, 0, 0], [1, 1, 0], [1, 0, 1]); tri(top[j], sh[j], sh[i], [1, 1, 0], [0, 1, 0], [0, 1, 1]); tri(sh[i], sh[j], tip, [1, 0, 0], [0, 1, 0], [0, 0, 1]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('bary', new THREE.Float32BufferAttribute(B, 3)); g.setAttribute('hh', new THREE.Float32BufferAttribute(H, 1)); return g; }
+const PRISM = prismGeo(), FAN = new THREE.PlaneGeometry(2.6, 3.2).translate(0, -0.3, 0);
 function marker(col) {
   const grp = new THREE.Group(); grp.visible = false; grp.name = 'navmarker';
-  const geo = new THREE.OctahedronGeometry(0.5, 0); geo.scale(0.75, 1.25, 0.75);
-  const solid = new THREE.Mesh(geo, ovlMat(2, col)); solid.renderOrder = 3;
-  const rim = new THREE.Mesh(geo, ovlMat(1, col)); rim.scale.setScalar(1.17); rim.renderOrder = 2;
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), ovlMat(0, col, 0.6)); glow.renderOrder = 1;/* (the halo shows through walls too: where it is, even behind a building) */
-  for (const m of [glow, rim, solid]) { m.frustumCulled = false; grp.add(m); }
-  OVL.add(grp); let tgt = null;
+  const solid = new THREE.Mesh(PRISM, prMat(1, col, 1)); solid.renderOrder = 2;
+  const glow = new THREE.Mesh(FAN, prMat(0, col, 0.6)); glow.renderOrder = 1;/* (the halo and the fan show through walls too: where it is, even behind a building) */
+  for (const m of [glow, solid]) { m.frustumCulled = false; grp.add(m); }
+  OVL.add(grp); let tgt = null; const gu = glow.material.uniforms, su = solid.material.uniforms;
   return { grp, show(t) { tgt = t; }, hide() { tgt = null; grp.visible = false; },
     tick(T, ph) { if (!tgt) return; const on = !S.cine && !!tgt.indoor === !!S.indoor; grp.visible = on; if (!on) return;
       const y0 = tgt.y ?? (tgt.indoor ? APT.fy : heightAt(tgt.x, tgt.z)), d = Math.hypot(camera.position.x - tgt.x, camera.position.y - y0, camera.position.z - tgt.z);
       const s = clamp(d * (tgt.indoor ? 0.032 : 0.062), tgt.indoor ? 0.16 : 0.4, 48), lift = tgt.indoor ? 0.95 : 1.6 + s * 0.9;/* (the same size on screen out to ~770 m) */
-      grp.position.set(tgt.x, y0 + lift + Math.sin(T * 2.1 + ph) * 0.12 * s, tgt.z); grp.scale.setScalar(s); solid.rotation.y = rim.rotation.y = T * 0.9 + ph; glow.material.uniforms.al.value = 0.52 + 0.14 * Math.sin(T * 3 + ph); } };
+      grp.position.set(tgt.x, y0 + lift + Math.sin(T * 2.1 + ph) * 0.12 * s, tgt.z); grp.scale.setScalar(s); solid.rotation.y = T * 0.45 + ph; solid.rotation.z = Math.sin(T * 0.7 + ph) * 0.08;/* (a slow turn, a little sway) */
+      gu.al.value = 0.52 + 0.14 * Math.sin(T * 3 + ph); su.uT.value = Math.floor(T * 8) * 0.37; gu.uS.value = su.uS.value = T + ph * 3; } };
 }
 const mk = { obj: marker(OBJ_COL), wp: marker(WP_COL) };
 

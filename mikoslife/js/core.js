@@ -1419,8 +1419,8 @@ const _nfC=new THREE.Color();
    only in part: each pixel is checked against the scene's depth and drawn fainter behind it, as the ghost was. Through dog vision's lens they sit
    where the look puts their spot (its inverse, per vertex). kind 0 halo (a billboard), 1 rim (back faces, a shell), 2 the crystal */
 export const OVL=new THREE.Scene();
-const OVU={tD:{value:null},res:{value:new THREE.Vector2(1,1)},sp:{value:new THREE.Vector2(1,1)},lens:{value:0}};
-const OV_LENS=`uniform float lens;uniform vec2 sp;vec2 lensU(vec2 u){if(lens<0.5)return u;vec2 dq=u-0.5,da=dq*vec2(sp.y/sp.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*sp.y/sp.x,0.5),vec2(0.5*sp.y/sp.x,0.5)),1e-4);return 0.5+dq*(0.9+0.1*r2);}
+export const OVU={tD:{value:null},res:{value:new THREE.Vector2(1,1)},sp:{value:new THREE.Vector2(1,1)},lens:{value:0}};
+export const OV_LENS=`uniform float lens;uniform vec2 sp;vec2 lensU(vec2 u){if(lens<0.5)return u;vec2 dq=u-0.5,da=dq*vec2(sp.y/sp.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*sp.y/sp.x,0.5),vec2(0.5*sp.y/sp.x,0.5)),1e-4);return 0.5+dq*(0.9+0.1*r2);}
 vec2 lensI(vec2 s){float a=sp.y/sp.x,R=max(dot(vec2(0.5*a,0.5),vec2(0.5*a,0.5)),1e-4);vec2 d=s-0.5,q=d;for(int i=0;i<5;i++){vec2 da=q*vec2(a,1.0);q=d/(0.9+0.1*dot(da,da)/R);}return 0.5+q;}
 `;
 export function ovlMat(kind,hex,al=1){const h=typeof hex==='string'?parseInt(hex.slice(1),16):hex;/* (the hex as is, sRGB: drawn straight to the screen, no colour management) */

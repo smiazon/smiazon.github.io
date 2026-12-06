@@ -4,6 +4,10 @@
 //  Pick a colour: a wave runs through the wristbands from the back of the floor and each fixture takes it as the wave reaches it (the
 //  bands drive the show). Mix gives every band and fixture its own hue, Pulse sets the bands chasing on a beat with the rig breathing
 //  with them, Focus hides the UI and films the show on its own (five slow shots, faded cuts); any key or click comes back.
+//  Round 2 (2026-12-06, "more like the real one"): its look and words: the Show Control console (Show, Lights, Crowd tabs; preset tiles;
+//  Whole rig Park/Sweep/Fan/Circles and Grand master; the 13 wristband swatches), CONSOLE and FOCUS top right, the BUILD pill and Builder
+//  (Position, Catwalk, Screen), red seats, LED fascia rings, lit suites, one big LED wall or a round screen, outfill PA, the FOH pen,
+//  wristband modes (glow, Mexican wave, heartbeat, twinkle; jumps, hands up) and the angle readout in Focus. Still one colour runs all.
 //  Light: drawn by the game's own renderer (no second WebGL context) and copied into the window on the GPU (see frame()), 5 draws,
 //  ~100k triangles, a few MB. Built when it opens, all freed when it closes.
 //  An idea of the owner's own app (Limitless Media creative-stage: the bowl, the stage, the orb crowd), done small and procedural.
@@ -13,8 +17,8 @@ import { Q } from '../quality.js';
 import { recPlay } from '../audio.js';
 
 const PI = Math.PI, TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, LW = 960, LH = 540;
-const VX = 150, VY = 69, VW = 790, VH = 453, BAR = 466;/* the window's body on the desktop (flatpc.js WX, BY + 1, WW, BH - 1); the button strip's top */
-const PAL = ['#ff3048', '#ff8a1a', '#ffd23a', '#3ce070', '#22d8e8', '#3a6cff', '#9a4aff', '#ff4ab8', '#f4f0ff'];
+const VX = 150, VY = 69, VW = 790, VH = 453;/* the window's body on the desktop (flatpc.js WX, BY + 1, WW, BH - 1) */
+const PAL = ['#ff3b30', '#ff7a1a', '#ffc61a', '#f2ff2e', '#7dff3b', '#1fd45f', '#2ee8c8', '#35c8ff', '#2f7bff', '#8a5bff', '#ff3bd4', '#ff6b9d', '#ffffff'];/* (the real app's wristband swatches) */
 const SHAPES = ['End', 'Runway', 'Centre'];
 const A = 22, B = 32, R0 = 10, NR = 14, TREAD = 0.95, RISE = 0.52, H0 = 1.3, HTOP = H0 + NR * RISE;/* the bowl: the floor's half sizes and corner radius, its rows */
 const WS = 15, BPM = 118, NH = 24, NB = 32, BG = 0x07080d, SHOT_T = 8;/* the wave (m/s), the beat, the beam pools, beams at most, the shot length (s) */
@@ -25,17 +29,22 @@ const sdRR = (x, z, a, b, r) => { const qx = Math.abs(x) - (a - r), qz = Math.ab
 const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
 
 // ---------------------------------------------------------------- the state
-const CS = { on: false, ok: false, focus: false, shape: 0, sw: 4, mix: false, pulse: false, pick: false, hue: 0.83, t: 0, beat: 0, pa: 0, pat: 0,
-  yaw: 0.55, pitch: 0.3, dist: 50, drag: null, hdrag: false, shot: 0, shotT: 0, cheerT: 0, cheered: true, fps: 60, ms: 0,
-  W: { t: 99, c0: hex(PAL[4]), c1: hex(PAL[4]), m0: 0, m1: 0 }, rig: [0, 0, 0], R: null, RW: 0, RH: 0 };
+const CS = { on: false, ok: false, focus: false, shape: 0, sw: 7, mix: false, pulse: false, hue: 0.83, t: 0, beat: 0, pa: 0,
+  yaw: 0.55, pitch: 0.3, dist: 50, drag: null, slide: null, shot: 0, shotT: 0, cheerT: 0, cheered: true, fps: 60, ms: 0,
+  panel: 'con', tab: 0, look: -1, bm: 1, arms: 0, jump: 0, move: 1, gm: 1, cfg: { pos: 0, cat: 0, scr: 0 }, applT: 0, hits: [],/* (the console's page, the Show tile lit, the bands' mode, the rig's movement and grand master, the builder) */
+  mw: [1, 0, 0, 0], bon: 1, ue: 0, je: 0, ph: [0, 1, 0, 0],/* (eased: the bands' mode weights, on, arms up, jump; the rig's movement weights) */
+  W: { t: 99, c0: hex(PAL[7]), c1: hex(PAL[7]), m0: 0, m1: 0 }, rig: [0, 0, 0], R: null, RW: 0, RH: 0 };
 
 // ---------------------------------------------------------------- shaders (all write display colour straight out: no tone mapping, no colour space)
-const COMMON = `uniform float uTime, uBeat, uPulse, uWT, uM0, uM1; uniform vec3 uC0, uC1; uniform vec2 uWO, uFace;
+const COMMON = `uniform float uTime, uBeat, uPulse, uWT, uM0, uM1, uOn, uUp, uJump; uniform vec3 uC0, uC1; uniform vec2 uWO, uFace; uniform vec4 uMW;
 vec3 hsv(float h) { vec3 k = clamp(abs(fract(h + vec3(0., 2. / 3., 1. / 3.)) * 6. - 3.) - 1., 0., 1.); return mix(vec3(1.), k, .85); }
 vec3 band(vec3 p, float s, out float fl) { float f = uWT * ${WS}. - distance(p.xz, uWO); fl = exp(-f * f * .08) * step(uWT, 9.);
   vec3 m = hsv(p.x * .021 + p.z * .013 + uTime * .05 + s * .06); return mix(mix(uC0, m, uM0), mix(uC1, m, uM1), clamp(f / 3. + .5, 0., 1.)); }
-float lvl(vec3 p, float s) { float d = distance(p.xz, uFace); return mix(.8 + .2 * sin(uTime * 2.3 + s * 40.), .2 + .8 * pow(.5 + .5 * sin(uBeat * 6.2832 - d * .16), 2.), uPulse); }
-float bob(float s) { return uPulse * .14 * max(0., sin(uBeat * 6.2832 + s * 1.7)); }
+float wv(vec3 p) { return pow(.5 + .5 * sin(atan(p.z, p.x) - uTime * 1.7), 5.); }/* (the Mexican wave: one lobe rolling round the bowl) */
+float lvl(vec3 p, float s) { float d = distance(p.xz, uFace), tw = step(.88, fract(sin(s * 912.7 + floor(uTime * 7. + s * 5.) * 13.1) * 4375.5));
+  return uOn * dot(uMW, vec4(.8 + .2 * sin(uTime * 2.3 + s * 40.), .1 + .9 * wv(p), .2 + .8 * pow(.5 + .5 * sin(uBeat * 6.2832 - d * .16), 2.), .12 + .88 * tw)) + .02; }/* (glow, wave, heartbeat, twinkle) */
+float arm(vec3 p, float s) { return max(step(s, .62 + uUp * .39), step(.45, wv(p)) * step(.5, uMW.y)); }
+float bob(float s) { return (uPulse * .14 + uJump * .32) * max(0., sin(uBeat * 6.2832 + s * 1.7)); }
 `;
 const LIGHT = `uniform vec4 uHit[${NH}]; uniform vec3 uHitC[${NH}], uRig, uBg, uSP;
 vec3 pools(vec3 w) { vec3 s = vec3(0.); for (int i = 0; i < ${NH}; i++) { vec2 d = w.xz - uHit[i].xy; s += uHitC[i] * exp(-dot(d, d) / (uHit[i].z * uHit[i].z) - abs(w.y - uHit[i].w) * .7); } return s; }
@@ -46,7 +55,8 @@ const SOLID_V = `attribute vec3 aCo; attribute float aK; varying vec3 vW, vC; va
 void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vC = aCo; vK = aK; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const SOLID_F = COMMON + LIGHT + `uniform float uMR, uRigL, uTarp; varying vec3 vW, vC; varying float vK;
 void main() { vec3 c, mc = mix(uRig, hsv(vW.x * .03 + vW.y * .02 + vW.z * .02 + uTime * .06) * uRigL, uMR);
-  if (vK < .5 || vK > 4.5) { c = vC * (.3 + uRig * 2.4 * glow(vW)) + pools(vW) * (.12 + vC); if (vK > 4.5 && uTarp > .5 && vW.z < -19.5) c *= .3; }/* (seats behind an end stage: tarped) */
+  if (vK > 5.5) { vec2 g = fract(vec2((vW.x + vW.z) * .42, vW.y * .9)); c = vC + vec3(1., .7, .38) * .34 * step(.18, g.x) * step(g.x, .82) * step(.3, g.y) * step(g.y, .8); }/* (the suites' lit windows) */
+  else if (vK < .5 || vK > 4.5) { c = vC * (.3 + uRig * 2.4 * glow(vW)) + pools(vW) * (.12 + vC); if (vK > 4.5 && uTarp > .5 && vW.z < -19.5) c *= .3; }/* (seats behind an end stage: tarped) */
   else if (vK < 1.5) { vec2 g = fract(vec2(vW.x + vW.z, vW.y) * 3.) - .5; float px = .5 + .5 * smoothstep(.5, .25, length(g));/* the LED screens */
     float pat = .5 + .5 * sin(vW.x * .45 + vW.z * .45 - uTime * 1.6 + sin(vW.y * .7 + uTime) * 1.5); c = mc * (.2 + pat) * px + mc * .08; }
   else if (vK < 2.5) c = mc * (.65 + .35 * sin((vW.x + vW.z) * 1.3 - uTime * 4.));/* the LED strips */
@@ -54,7 +64,7 @@ void main() { vec3 c, mc = mix(uRig, hsv(vW.x * .03 + vW.y * .02 + vW.z * .02 + 
   else c = vC * (.25 + uRig * 1.4 * glow(vW)) + pools(vW) * .6;/* the floor */
   gl_FragColor = vec4(fogged(c, vW), 1.); }`;
 const FIG_V = COMMON + `attribute vec3 aP; attribute float aS, aArm; varying vec3 vW, vB; varying float vG, vF, vY;
-void main() { vec2 f = normalize(uFace - aP.xz + vec2(1e-4, 0.)), r = vec2(f.y, -f.x); float up = step(aS, .62), sc = .9 + fract(aS * 7.31) * .22; vec3 q = position;
+void main() { vec2 f = normalize(uFace - aP.xz + vec2(1e-4, 0.)), r = vec2(f.y, -f.x); float up = arm(aP, aS), sc = .9 + fract(aS * 7.31) * .22; vec3 q = position;
   if (aArm > .5) { if (up < .5) q.y = 2.7 - q.y; else q.x += sin(uTime * 2.2 + aS * 30.) * .12 * (q.y - 1.35); }
   vec3 wr = vec3(.25, up > .5 ? 2.02 : .72, 0.); if (up > .5) wr.x += sin(uTime * 2.2 + aS * 30.) * .12 * .67;
   vec3 w = aP + vec3(r.x * q.x + f.x * q.z, q.y * sc + bob(aS), r.y * q.x + f.y * q.z); float fl; vB = band(aP, aS, fl) * lvl(aP, aS) + fl;
@@ -63,7 +73,7 @@ const FIG_F = COMMON + LIGHT + `varying vec3 vW, vB; varying float vG, vF, vY;
 void main() { vec3 c = vec3(.045, .05, .065) * (.7 + .3 * smoothstep(0., 1.7, vY)) + uRig * glow(vW) * (.08 + .3 * max(vF, 0.)) * smoothstep(.2, 1.8, vY) + vB * vG * .5 + pools(vW) * .2;
   gl_FragColor = vec4(fogged(c, vW), 1.); }`;
 const BAND_V = COMMON + `attribute float aS; uniform float uPx; varying vec3 vC;
-void main() { vec2 f = normalize(uFace - position.xz + vec2(1e-4, 0.)), r = vec2(f.y, -f.x); float up = step(aS, .62), sc = .9 + fract(aS * 7.31) * .22;
+void main() { vec2 f = normalize(uFace - position.xz + vec2(1e-4, 0.)), r = vec2(f.y, -f.x); float up = arm(position, aS), sc = .9 + fract(aS * 7.31) * .22;
   vec3 q = vec3(.25, up > .5 ? 2.02 : .72, .06); if (up > .5) q.x += sin(uTime * 2.2 + aS * 30.) * .12 * .67;
   vec3 w = position + vec3(r.x * q.x + f.x * q.z, q.y * sc + bob(aS), r.y * q.x + f.y * q.z); float fl; vC = band(position, aS, fl) * lvl(position, aS) + fl * .9;
   vec4 mv = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = max(2.5, uPx * .38 / -mv.z); }`;
@@ -79,7 +89,7 @@ void main() { float e = abs(dot(normalize(vN), normalize(cameraPosition - vW)));
 // ---------------------------------------------------------------- geometry: a soup of coloured quads and boxes (kind: 0 solid, 1 screen, 2 strip, 3 lens, 4 floor, 5 seats)
 function Soup() { const P = [], C = [], K = [];
   const S = { P, C, K,
-    tri(a, b, c, col, k) { for (const v of [a, b, c]) { P.push(v[0], v[1], v[2]); C.push(col[0], col[1], col[2]); K.push(k); } },
+    tri(a, b, c, col, k) { for (const v of [a, b, c]) { P.push(v[0], v[1], v[2]); C.push(col[0], col[1], col[2]); K.push(k); } return S; },
     quad(a, b, c, d, col, k) { S.tri(a, b, c, col, k); S.tri(a, c, d, col, k); return S; },
     box(x0, y0, z0, x1, y1, z1, col, k = 0) { const q = S.quad; q([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], col, k);
       q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], col, k); q([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], col, k);
@@ -90,25 +100,31 @@ function Soup() { const P = [], C = [], K = [];
   return S; }
 // the bowl's plan: a rounded rectangle, offset outward by o
 function outline(o, k = 6) { const L = [], a = A - R0, b = B - R0; for (const [cx, cz, s] of [[a, b, 0], [-a, b, 1], [-a, -b, 2], [a, -b, 3]]) for (let j = 0; j <= k; j++) { const t = (s + j / k) * PI / 2; L.push([cx + Math.cos(t) * (R0 + o), cz + Math.sin(t) * (R0 + o)]); } return L; }
-function buildBowl() { const S = Soup(), F = hex('#141519'), SEAT = [hex('#2a3046'), hex('#232839')], WALL = hex('#1a1c26'), DK = hex('#0e0f15');
+function buildBowl() { const S = Soup(), F = hex('#141519'), SEAT = [hex('#4a161c'), hex('#3c1218')], WALL = hex('#1a1c26'), DK = hex('#0e0f15');
   const L0 = outline(0), n = L0.length; for (let i = 0; i < n; i++) { const p = L0[i], q = L0[(i + 1) % n]; S.tri([0, 0, 0], [q[0], 0, q[1]], [p[0], 0, p[1]], F, 4); }/* the floor */
   for (let i = 0; i < n; i++) { const p = L0[i], q = L0[(i + 1) % n]; S.quad([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], H0, q[1]], [p[0], H0, p[1]], WALL, 0);/* the front wall, its LED band */
     const c = outline(-0.03), pc = c[i], qc = c[(i + 1) % n]; S.quad([pc[0], H0 - 0.38, pc[1]], [qc[0], H0 - 0.38, qc[1]], [qc[0], H0 - 0.12, qc[1]], [pc[0], H0 - 0.12, pc[1]], WALL, 2); }
   for (let r = 0; r < NR; r++) { const a = outline(r * TREAD), b = outline((r + 1) * TREAD), h = H0 + r * RISE, col = SEAT[r & 1];
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n; S.quad([a[i][0], h, a[i][1]], [a[j][0], h, a[j][1]], [b[j][0], h, b[j][1]], [b[i][0], h, b[i][1]], col, 5); S.quad([b[i][0], h, b[i][1]], [b[j][0], h, b[j][1]], [b[j][0], h + RISE, b[j][1]], [b[i][0], h + RISE, b[i][1]], col, 5); } }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; S.quad([a[i][0], h, a[i][1]], [a[j][0], h, a[j][1]], [b[j][0], h, b[j][1]], [b[i][0], h, b[i][1]], col, 5); S.quad([b[i][0], h, b[i][1]], [b[j][0], h, b[j][1]], [b[j][0], h + RISE, b[j][1]], [b[i][0], h + RISE, b[i][1]], col, 5); }
+    if (r === 4 || r === 9) { const f = outline((r + 1) * TREAD - 0.03); for (let i = 0; i < n; i++) { const p = f[i], q = f[(i + 1) % n]; S.quad([p[0], h + 0.1, p[1]], [q[0], h + 0.1, q[1]], [q[0], h + RISE - 0.1, q[1]], [p[0], h + RISE - 0.1, p[1]], WALL, 2); } } }/* (the LED fascia rings between the levels) */
   const T = outline(NR * TREAD), T2 = outline(NR * TREAD - 0.03); for (let i = 0; i < n; i++) { const j = (i + 1) % n;/* the back wall, a second LED ring, the suites' dark glass */
     S.quad([T[i][0], HTOP, T[i][1]], [T[j][0], HTOP, T[j][1]], [T[j][0], HTOP + 6, T[j][1]], [T[i][0], HTOP + 6, T[i][1]], WALL, 0);
     S.quad([T2[i][0], HTOP + 1.1, T2[i][1]], [T2[j][0], HTOP + 1.1, T2[j][1]], [T2[j][0], HTOP + 1.6, T2[j][1]], [T2[i][0], HTOP + 1.6, T2[i][1]], WALL, 2);
-    S.quad([T2[i][0], HTOP + 2.4, T2[i][1]], [T2[j][0], HTOP + 2.4, T2[j][1]], [T2[j][0], HTOP + 4.2, T2[j][1]], [T2[i][0], HTOP + 4.2, T2[i][1]], DK, 0); }
-  S.box(-3.5, 0, 22, 3.5, 1.1, 26, hex('#1c1d24'));/* the desk out front */
+    S.quad([T2[i][0], HTOP + 2.4, T2[i][1]], [T2[j][0], HTOP + 2.4, T2[j][1]], [T2[j][0], HTOP + 4.2, T2[j][1]], [T2[i][0], HTOP + 4.2, T2[i][1]], DK, 6); }
+  S.box(-2.4, 0, 23.2, 2.4, 1.1, 25, hex('#1c1d24'));/* the FOH desk out front, in its barricade pen */
+  const PEN = hex('#474952'); S.box(-4.2, 0, 21.2, 4.2, 1.1, 21.3, PEN).box(-4.2, 0, 26.7, 4.2, 1.1, 26.8, PEN).box(-4.2, 0, 21.2, -4.1, 1.1, 26.8, PEN).box(4.1, 0, 21.2, 4.2, 1.1, 26.8, PEN);
   return S.geo(); }
 // the stage: deck, screens, truss and the fixtures' bodies; its fixtures (k: 0 spot, 1 wash, 2 floor beam), where the crowd can't stand
-function buildStage(shape) { const S = Soup(), DECK = hex('#17181e'), TR = hex('#3a3b44'), BODY = hex('#25262c'), PA = hex('#0e0e12'), BAR = hex('#474952'), FX = [];
+function buildStage(shape, scr) { const S = Soup(), DECK = hex('#17181e'), TR = hex('#3a3b44'), BODY = hex('#25262c'), PA = hex('#0e0e12'), BAR = hex('#474952'), FX = [];
   const fx = (x, y, z, k, yaw, tilt) => { FX.push({ p: [x, y, z], k, yaw, tilt, i: FX.length }); const up = k === 2;
     S.box(x - 0.17, y - (up ? 0 : 0.36), z - 0.17, x + 0.17, y + (up ? 0.3 : 0), z + 0.17, BODY); S.box(x - 0.1, up ? y + 0.3 : y - 0.42, z - 0.1, x + 0.1, up ? y + 0.34 : y - 0.36, z + 0.1, BODY, 3); };
   let face = [0, -26], sp = [0, 8, -26], tgt = [0, 3, -8], sf = [0, -20], out = 50, foot;
-  if (shape < 2) { S.box(-13, 0, -32, 13, 1.8, -22, DECK).box(-13, 1.52, -22.03, 13, 1.74, -21.97, DECK, 2).box(-11, 2.4, -31.4, 11, 10.6, -31.1, DECK, 1);
-    for (const s of [-1, 1]) { S.box(s > 0 ? 15.6 : -20.6, 4, -27, s > 0 ? 20.6 : -15.6, 9.6, -26.8, DECK, 1).box(s * 15.2 - 0.3, 0, -23.4, s * 15.2 + 0.3, 11.5, -22.8, TR).box(s * 15.2 - 0.3, 0, -27.8, s * 15.2 + 0.3, 11.5, -27.2, TR);
+  if (shape < 2) { S.box(-13, 0, -32, 13, 1.8, -22, DECK).box(-13, 1.52, -22.03, 13, 1.74, -21.97, DECK, 2);
+    if (!scr) S.box(-12, 2.4, -31.4, 12, 12.4, -31.1, DECK, 1);/* the LED wall, or a round screen with a lit rim */
+    else { const cy = 7.6, z = -31.15, n = 28; S.box(-0.4, 1.8, -31.6, 0.4, cy, -31.3, TR);
+      for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, p = [Math.sin(a), Math.cos(a)], q = [Math.sin(b), Math.cos(b)];
+        S.tri([0, cy, z], [p[0] * 5.4, cy + p[1] * 5.4, z], [q[0] * 5.4, cy + q[1] * 5.4, z], DECK, 1).quad([p[0] * 5.4, cy + p[1] * 5.4, z + 0.02], [q[0] * 5.4, cy + q[1] * 5.4, z + 0.02], [q[0] * 5.8, cy + q[1] * 5.8, z + 0.02], [p[0] * 5.8, cy + p[1] * 5.8, z + 0.02], DECK, 2); } }
+    for (const s of [-1, 1]) { S.box(s > 0 ? 18.4 : -19.6, 5.6, -26.2, s > 0 ? 19.6 : -18.4, 11.4, -25.2, PA).box(s * 15.2 - 0.3, 0, -23.4, s * 15.2 + 0.3, 11.5, -22.8, TR).box(s * 15.2 - 0.3, 0, -27.8, s * 15.2 + 0.3, 11.5, -27.2, TR);
       S.box(s > 0 ? 16.4 : -17.6, 5.4, -23, s > 0 ? 17.6 : -16.4, 10.6, -21.8, PA); }
     S.box(-15.5, 10.9, -23.4, 15.5, 11.5, -22.8, TR).box(-15.5, 10.9, -27.8, 15.5, 11.5, -27.2, TR).box(-14, 0, -20.6, 14, 1.15, -20.4, BAR);
     for (let i = 0; i < 8; i++) fx(-12 + i * 24 / 7, 10.9, -23.1, 0, 0, 0.5);
@@ -149,7 +165,8 @@ function figure() { const P = [], N = [], AR = [];
 function uni() { const H = [], HC = []; for (let i = 0; i < NH; i++) { H.push(new THREE.Vector4(0, 0, 1, 0)); HC.push(new THREE.Vector3()); }
   return { uTime: { value: 0 }, uBeat: { value: 0 }, uPulse: { value: 0 }, uWT: { value: 99 }, uM0: { value: 0 }, uM1: { value: 0 }, uC0: { value: new THREE.Vector3() }, uC1: { value: new THREE.Vector3() },
     uWO: { value: new THREE.Vector2(0, 31) }, uFace: { value: new THREE.Vector2(0, -26) }, uHit: { value: H }, uHitC: { value: HC }, uRig: { value: new THREE.Vector3() }, uBg: { value: new THREE.Color(BG) },
-    uSP: { value: new THREE.Vector3() }, uMR: { value: 0 }, uRigL: { value: 1 }, uTarp: { value: 1 }, uPx: { value: 400 } }; }
+    uSP: { value: new THREE.Vector3() }, uMR: { value: 0 }, uRigL: { value: 1 }, uTarp: { value: 1 }, uPx: { value: 400 },
+    uOn: { value: 1 }, uUp: { value: 0 }, uJump: { value: 0 }, uMW: { value: new THREE.Vector4(1, 0, 0, 0) } }; }
 function build() { const U = uni(), sc = new THREE.Scene(), mat = (v, f, o = {}) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: v, fragmentShader: f, side: THREE.DoubleSide, ...o });
   const add = { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false };
   const R = CS.R = { U, sc, cam: new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 320), mS: mat(SOLID_V, SOLID_F), mF: mat(FIG_V, FIG_F), mB: mat(BAND_V, BAND_F, add), mL: mat(BEAM_V, BEAM_F, add) };
@@ -160,8 +177,8 @@ function build() { const U = uni(), sc = new THREE.Scene(), mat = (v, f, o = {})
   for (const k of ['aO', 'aD', 'aCl']) bg.setAttribute(k, new THREE.InstancedBufferAttribute(R.bA[k], 3).setUsage(THREE.DynamicDrawUsage)); bg.setAttribute('aR', new THREE.InstancedBufferAttribute(R.bA.aR, 1).setUsage(THREE.DynamicDrawUsage));
   R.beams = new THREE.Mesh(bg, R.mL); R.beams.frustumCulled = false; R.beams.renderOrder = 2; sc.add(R.beams); R.cone = cone;
   R.rt = new THREE.WebGLRenderTarget(16, 16, { depthBuffer: true }); setShape(CS.shape); }
-function setShape(i) { const R = CS.R; CS.shape = i; if (R.stage) { R.sc.remove(R.stage, R.crowd, R.bands); R.stage.geometry.dispose(); R.crowd.geometry.dispose(); R.bands.geometry.dispose(); }
-  const st = R.st = buildStage(i); st.shape = i; R.stage = new THREE.Mesh(st.geo, R.mS); R.sc.add(R.stage);
+function setShape(i) { const R = CS.R; CS.shape = i; CS.cfg.pos = i === 2 ? 1 : 0; if (i < 2) CS.cfg.cat = i; if (R.stage) { R.sc.remove(R.stage, R.crowd, R.bands); R.stage.geometry.dispose(); R.crowd.geometry.dispose(); R.bands.geometry.dispose(); }
+  const st = R.st = buildStage(i, CS.cfg.scr); st.shape = i; R.stage = new THREE.Mesh(st.geo, R.mS); R.sc.add(R.stage);
   const cr = buildCrowd(st), fg = R.fig, g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(fg.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(fg.N, 3)); g.setAttribute('aArm', new THREE.BufferAttribute(fg.AR, 1));
   g.setAttribute('aP', new THREE.InstancedBufferAttribute(cr.P, 3)); g.setAttribute('aS', new THREE.InstancedBufferAttribute(cr.S, 1)); g.instanceCount = cr.n;
@@ -180,34 +197,39 @@ const _a = [0, 0, 0], _b = [0, 0, 0], _c = [0, 0, 0];
 function colOf(m, c, h, o) { return m ? hsv(h, o) : (o[0] = c[0], o[1] = c[1], o[2] = c[2], o); }
 const waveK = (x, z) => clamp((CS.W.t * WS - Math.hypot(x, z - 31)) / 3 + 0.5, 0, 1);
 function setColour(rgb, mix, live) { const W = CS.W; if (live && W.t * WS > 80) { W.c0 = W.c1 = rgb; return; } if (!live) { W.c0 = W.c1; W.m0 = W.m1; W.t = 0; CS.cheered = false; } W.c1 = rgb; W.m1 = mix ? 1 : 0; }
-const pickSw = i => { CS.sw = i; CS.mix = false; CS.pick = false; setColour(hex(PAL[i]), false); };
-const pickHue = (h, live) => { CS.hue = clamp(h, 0, 1); CS.sw = -1; CS.mix = false; setColour(hsv(CS.hue, [0, 0, 0], 1), false, live); };
-const pickMix = () => { CS.mix = !CS.mix; CS.pick = false; setColour(CS.sw >= 0 ? hex(PAL[CS.sw]) : hsv(CS.hue, [0, 0, 0], 1), CS.mix); };
+const pickSw = i => { CS.sw = i; CS.mix = false; CS.look = -1; setColour(hex(PAL[i]), false); };
+const pickHue = (h, live) => { CS.hue = clamp(h, 0, 1); CS.sw = -1; CS.mix = false; CS.look = -1; setColour(hsv(CS.hue, [0, 0, 0], 1), false, live); };
+const pickMix = on => { CS.mix = on ?? !CS.mix; setColour(CS.sw >= 0 ? hex(PAL[CS.sw]) : hsv(CS.hue, [0, 0, 0], 1), CS.mix); };
 
 // ---------------------------------------------------------------- every frame while it's open: the show, the camera, one render
 const SHOTS = [u => [[-15 + 30 * u, 2.6, 0.55], [-5 + 10 * u, 3.5, 0]], u => [[0, 6 - 2.4 * u, 0.98 - 0.7 * u], [0, 5, -0.12]], u => [[-3 + 6 * u, 3.6 + u, 1.0], [0, 4.5, 0]], null,
   u => [[-8 + 5 * u, 4.2, -0.04], [-6 + 12 * u, 1.5, 0.7]]];
 const ease = u => u * u * (3 - 2 * u);
 function camera(dt) { const R = CS.R, st = R.st, cam = R.cam;
-  if (CS.focus) { CS.shotT += dt; if (CS.shotT > SHOT_T) { CS.shotT = 0; CS.shot = (CS.shot + 1) % SHOTS.length; CS.pat = (CS.pat + 1) % 3; }
+  if (CS.focus) { CS.shotT += dt; if (CS.shotT > SHOT_T) { CS.shotT = 0; CS.shot = (CS.shot + 1) % SHOTS.length; }
     const u = ease(CS.shotT / SHOT_T), S = SHOTS[CS.shot], hx = Math.sin(CS.t * 0.7) * 0.05, hy = Math.sin(CS.t * 0.53 + 1) * 0.04;
     if (!S) { const cz = st.shape < 2 ? -6 : 0, a = -0.9 + 1.4 * u; cam.position.set(Math.sin(a) * 40, 24 - 3 * u, cz + Math.cos(a) * 40); cam.lookAt(0, 2, cz); }
     else { const [p, t] = S(u); cam.position.set(st.sf[0] + p[0] + hx, p[1] + hy, st.sf[1] + p[2] * st.out); cam.lookAt(st.sf[0] + t[0], t[1], st.sf[1] + t[2] * st.out); }
     cam.fov = 42; }
   else { const T = st.tgt, cp = Math.cos(CS.pitch); cam.position.set(T[0] + Math.sin(CS.yaw) * cp * CS.dist, T[1] + Math.sin(CS.pitch) * CS.dist, T[2] + Math.cos(CS.yaw) * cp * CS.dist); cam.lookAt(T[0], T[1], T[2]); cam.fov = 50; } }
 function show(dt) { const R = CS.R, U = R.U, W = CS.W, st = R.st, FX = st.FX, t = CS.t;
-  W.t = Math.min(W.t + dt, 99); CS.beat += dt * BPM / 60; if (CS.pulse && Math.floor(CS.beat / 16) !== Math.floor((CS.beat - dt * BPM / 60) / 16)) CS.pat = (CS.pat + 1) % 3;
-  const pt = CS.pulse ? 1 : CS.focus ? 0.5 : 0; CS.pa += (pt - CS.pa) * Math.min(1, dt * 3);
-  const rl = 1 - CS.pa * 0.45 * (1 - Math.pow(0.5 + 0.5 * Math.cos(CS.beat * TAU), 2)), ks = waveK(st.sp[0], st.sp[2]);
+  W.t = Math.min(W.t + dt, 99); CS.beat += dt * BPM / 60; const e = Math.min(1, dt * 3);
+  const pt = CS.pulse ? 1 : CS.focus ? 0.5 : 0; CS.pa += (pt - CS.pa) * e;
+  for (let i = 0; i < 4; i++) { CS.mw[i] += ((CS.bm === i + 1 ? 1 : 0) - CS.mw[i]) * e; CS.ph[i] += (((CS.focus && !CS.move ? 1 : CS.move) === i ? 1 : 0) - CS.ph[i]) * e; }
+  CS.bon += ((CS.bm ? 1 : 0) - CS.bon) * e; CS.ue += (CS.arms - CS.ue) * e; CS.je += (CS.jump - CS.je) * e; CS.gme = (CS.gme ?? CS.gm) + (CS.gm - (CS.gme ?? CS.gm)) * e;
+  U.uMW.value.set(...CS.mw); U.uOn.value = CS.bon; U.uUp.value = CS.ue; U.uJump.value = CS.je;
+  const rl = (1 - CS.pa * 0.45 * (1 - Math.pow(0.5 + 0.5 * Math.cos(CS.beat * TAU), 2))) * CS.gme, ks = waveK(st.sp[0], st.sp[2]);
   lerp3(colOf(W.m0, W.c0, t * 0.05, _a), colOf(W.m1, W.c1, t * 0.05, _b), ks, _c); U.uRig.value.set(_c[0] * rl, _c[1] * rl, _c[2] * rl); U.uMR.value = W.m0 + (W.m1 - W.m0) * ks; U.uRigL.value = rl;
   if (ks > 0.5 && !CS.cheered) { CS.cheered = true; if (CS.cheerT <= 0) { CS.cheerT = 3; try { recPlay('cheer', { vol: 0.12 }); } catch (e) {} } } CS.cheerT -= dt;/* (the rig takes it: a soft cheer) */
   U.uTime.value = t; U.uBeat.value = CS.beat; U.uPulse.value = CS.pa; U.uWT.value = W.t; U.uM0.value = W.m0; U.uM1.value = W.m1; U.uC0.value.set(...W.c0); U.uC1.value.set(...W.c1);
-  // the fixtures: each its own colour (as the wave reaches it), sweeping in one of three patterns; the spots and washes leave pools
-  const sp = 0.45 + CS.pa * 0.5, A1 = R.bA; let h = 0;
-  for (const f of FX) { const i = f.i, ph = CS.pat === 1 ? i * 0.5 : CS.pat === 2 ? (i % 2) * PI : 0, k = waveK(f.p[0], f.p[2]); let pn, tl, L, rad, it;
-    if (f.k === 0) { pn = f.yaw + 0.55 * Math.sin(t * sp + ph); tl = f.tilt + 0.22 * Math.sin(t * sp * 0.73 + ph * 1.3); }
-    else if (f.k === 1) { pn = f.yaw + 0.12 * Math.sin(t * 0.3 + i); tl = f.tilt + 0.05 * Math.sin(t * 0.4 + i); }
-    else { pn = f.yaw + 0.45 * Math.sin(t * sp * 0.8 + ph); tl = 0.12 + f.tilt * (0.5 + 0.5 * Math.sin(t * sp * 0.6 + i)); }
+  // the fixtures: each its own colour (as the wave reaches it), moving as the console says (Park, Sweep, Fan, Circles: blended as
+  // they change); the spots and washes leave pools
+  const sp = 0.45 + CS.pa * 0.5, A1 = R.bA, P = CS.ph; let h = 0;
+  for (const f of FX) { const i = f.i, k = waveK(f.p[0], f.p[2]), sd = (i % 8) / 7 - 0.5; let pn, tl, L, rad, it;
+    const sw = Math.sin(t * sp), fan = Math.sin(t * sp * 0.6), cA = t * sp * 1.3 + i * 0.7;/* (sweep: all as one; fan: open and close from the centre; circles: each round its own) */
+    if (f.k === 0) { pn = f.yaw + P[1] * 0.55 * sw + P[2] * sd * 1.3 * fan + P[3] * 0.4 * Math.sin(cA); tl = f.tilt + P[1] * 0.22 * Math.sin(t * sp * 0.73) + P[2] * 0.1 * fan + P[3] * 0.2 * Math.cos(cA); }
+    else if (f.k === 1) { pn = f.yaw + (1 - P[0]) * 0.12 * Math.sin(t * 0.3 + i); tl = f.tilt + (1 - P[0]) * 0.05 * Math.sin(t * 0.4 + i); }
+    else { pn = f.yaw + P[1] * 0.45 * sw + P[2] * sd * 0.9 * fan + P[3] * 0.35 * Math.sin(cA); tl = 0.12 + f.tilt * (0.5 + 0.5 * (P[0] + (1 - P[0]) * Math.sin(t * sp * 0.6 + i + P[3] * Math.cos(cA)))); }
     const s = Math.sin(tl), dx = s * Math.sin(pn), dz = s * Math.cos(pn), dy = f.k === 2 ? Math.cos(tl) : -Math.cos(tl), yh = f.k === 1 ? st.deck : 0;
     L = f.k === 2 ? 26 : Math.min(70, (f.p[1] - yh) / Math.max(0.05, -dy)); rad = f.k === 0 ? 0.065 * L + 0.1 : f.k === 1 ? 0.3 * L : 0.05 * L + 0.08; it = (f.k === 0 ? 0.5 : f.k === 1 ? 0.13 : 0.45) * rl;
     lerp3(colOf(W.m0, W.c0, i * 0.13 + t * 0.05, _a), colOf(W.m1, W.c1, i * 0.13 + t * 0.05, _b), k, _c);
@@ -225,7 +247,8 @@ function frame(k, gl) { const R = CS.R, cv = renderer.domElement, gpu = !VIBE.fp
   if (w < 64) return;
   if (w !== CS.RW || h !== CS.RH || gpu !== CS.up) { CS.RW = w; CS.RH = h; CS.up = gpu; if (!CS.cv) CS.cv = document.createElement('canvas'); CS.cv.width = w; CS.cv.height = h; CS.cx = CS.cv.getContext('2d'); CS.ok = false;
     if (!gpu) { R.rt.setSize(w, h); CS.img = CS.cx.createImageData(w, h); CS.u8 = new Uint8Array(CS.img.data.buffer); if (!CS.pbo) CS.pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, CS.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } }
-  const cam = R.cam; cam.aspect = w / h; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); R.U.uPx.value = h / (2 * Math.tan(cam.fov * PI / 360));
+  const cam = R.cam; cam.aspect = w / h; CS.vo = (CS.vo || 0) + (((CS.focus || !CS.panel) ? 0 : 0.15) - (CS.vo || 0)) * 0.12;/* (a panel open: the frame slides right, the stage clear of it) */
+  if (CS.vo > 0.002) cam.setViewOffset(w, h, -CS.vo * w, 0, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); R.U.uPx.value = h / (2 * Math.tan(cam.fov * PI / 360));
   const prev = renderer.getRenderTarget(), ac = renderer.autoClear, cc = renderer.getClearColor(_cc), ca = renderer.getClearAlpha(); renderer.autoClear = true; renderer.setClearColor(BG, 1);
   if (gpu) { const vp = renderer.getViewport(_v1), sc = renderer.getScissor(_v2), st = renderer.getScissorTest(); renderer.setRenderTarget(null); renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.setScissorTest(true);
     renderer.render(R.sc, cam); CS.cx.drawImage(cv, 0, cv.height - h, w, h, 0, 0, w, h); CS.ok = true; renderer.setViewport(vp); renderer.setScissor(sc); renderer.setScissorTest(st); }
@@ -234,24 +257,120 @@ function frame(k, gl) { const R = CS.R, cv = renderer.domElement, gpu = !VIBE.fp
   renderer.setRenderTarget(prev); renderer.autoClear = ac; renderer.setClearColor(cc, ca); }
 const _v1 = new THREE.Vector4(), _v2 = new THREE.Vector4();
 const _cc = new THREE.Color();
-function setFocus(on) { if (CS.focus === on) return; CS.focus = on; CS.drag = null; CS.hdrag = false; CS.pick = false; if (on) { CS.shot = 0; CS.shotT = 0; addEventListener('pointerdown', anyClick, true); } else removeEventListener('pointerdown', anyClick, true);
+const SHOT_N = ['Center Floor', 'Stage Front', 'Lower Bowl', 'Upper Corner', 'Downstage'];/* (the real app's angle names, as its , . readout shows them) */
+function setFocus(on) { if (CS.focus === on) return; CS.focus = on; CS.drag = null; CS.slide = null; if (on) { CS.shot = 0; CS.shotT = 0; addEventListener('pointerdown', anyClick, true); } else removeEventListener('pointerdown', anyClick, true);
   const ph = document.querySelector('#pcview .ph'); if (ph) ph.style.visibility = on ? 'hidden' : ''; }
 function anyClick(e) { if (!CS.focus) return; e.preventDefault(); e.stopImmediatePropagation(); setFocus(false); }/* (focus: any click comes back, before the desktop sees it) */
 
-// ---------------------------------------------------------------- the window: the view, and a strip of big plain buttons
-const BTN = { stage: [158, 476, 124, 36], mix: [574, 476, 48, 36], pick: [628, 476, 36, 36], pulse: [684, 476, 74, 36], focus: [766, 476, 74, 36], exit: [848, 476, 80, 36] };
-const SWX = i => 302 + i * 30, SWY = 494, HUE = [290, 445, 372, 10];
+// ---------------------------------------------------------------- the window, in the real app's own look: the 3D view fills it, CONSOLE and FOCUS
+// top right (its CONSOLE / DIRECTOR pair), the Show Control console floating at the left (tabs icon over label, one accent per page, preset
+// tiles, pressable buttons, round swatches, flat sliders), and the BUILD pill bottom left opening the Builder (its gold segment rows)
+const TABS = [['Show', '#FFB000', 'play'], ['Lights', '#FF6A3D', 'sun'], ['Crowd', '#FF3EA5', 'crowd']], INK = '#F2F4F8', INK2 = '#A9B1C0', INK3 = '#6C7588', GOLD = '#d9b260';
+const LOOKS = [{ n: 'Warm glow', s: 'Gentle wash', g: 'sun', c: 2, mv: 0, bm: 1 }, { n: 'Slow sweep', s: 'Beams glide', g: 'beam', c: -1, mv: 1, bm: 1 },
+  { n: 'Party circles', s: 'Everything moving', g: 'circles', c: -1, mv: 3, bm: 3, j: 1 }, { n: 'Ocean blue', s: 'Cool blue sweep', g: 'wave', c: 8, mv: 1, bm: 2 },
+  { n: 'Fire', s: 'Red circles', g: 'fire', c: 0, mv: 3, bm: 4 }, { n: 'Rainbow', s: 'Every colour', g: 'rainbow', c: 'mix', mv: 2, bm: 1 },
+  { n: 'UV glow', s: 'Pre-show violet', g: 'moon', c: 9, mv: 0, bm: 1 }, { n: 'Lights off', s: 'Everything dark', g: 'off', c: -1, mv: 0, bm: 0, gm: 0.04 }];
+const CROWD = [['Wristbands off', 'Dark crowd', 'off'], ['Soft glow', 'Everyone lit, still', 'dot'], ['Mexican wave', 'Rolls round the bowl', 'wave'], ['Rainbow party', 'All colours', 'rainbow'],
+  ['Heartbeat', 'Pulse together', 'heart'], ['Twinkle', 'Random sparkle', 'spark'], ['Crowd jumps', 'To the beat', 'up'], ['Hands up', 'Arms raised', 'hand']];
+const MOVES = ['Park', 'Sweep', 'Fan', 'Circles'], BROWS = [['Position', 'pos', ['Far', 'Middle']], ['Catwalk', 'cat', ['None', '14 m']], ['Screen', 'scr', ['Wall', 'Circle']]];
+const setBm = m => { CS.bm = m; CS.pulse = m === 3; };
+function applyLook(i) { const L = LOOKS[i]; if (L.c === 'mix') pickMix(true); else if (L.c >= 0) pickSw(L.c); CS.move = L.mv; setBm(L.bm); CS.jump = L.j ? 1 : 0; CS.arms = 0; CS.gm = L.gm ?? 1; CS.look = i; }
+const crowdOn = i => [CS.bm === 0, CS.bm === 1 && !CS.mix, CS.bm === 2, CS.mix, CS.bm === 3, CS.bm === 4, CS.jump > 0, CS.arms > 0][i];
+function crowdTile(i) { CS.look = -1; if (i === 3) { pickMix(); if (!CS.bm) setBm(1); return; } if (i === 6) { CS.jump = CS.jump ? 0 : 1; return; } if (i === 7) { CS.arms = CS.arms ? 0 : 1; return; }
+  if (i === 1 && CS.mix) pickMix(false); setBm(i === 4 && CS.bm === 3 ? 1 : [0, 1, 2, 0, 3, 4][i]); }
+function setBuild(k, v) { if (CS.cfg[k] === v) return; CS.cfg[k] = v; CS.applT = 0.32; setShape(CS.cfg.pos ? 2 : CS.cfg.cat ? 1 : 0); }
+
 const rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };
-function txt(c, s, x, y, f, col, al = 'center') { c.font = f; c.fillStyle = col; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(s, x, y); }
-function blit(c, x, y, w, h, sx, sy, sw, sh) { c.imageSmoothingEnabled = true; if (CS.up) { c.drawImage(CS.cv, sx, sy, sw, sh, x, y, w, h); return; } c.save(); c.translate(x, y + h); c.scale(1, -1); c.drawImage(CS.cv, sx, CS.RH - sy - sh, sw, sh, 0, 0, w, h); c.restore(); }/* (read back: upside down) */
-function button(c, id, label, on) { const [x, y, w, h] = BTN[id]; c.fillStyle = on ? '#1f1d1a' : '#e5e0d4'; rr(c, x, y, w, h, 3); c.fill(); if (!on) { c.strokeStyle = 'rgba(31,29,26,.3)'; c.lineWidth = 1; c.stroke(); }
-  txt(c, label, x + w / 2, y + h / 2 + 0.5, '600 13px Inter, sans-serif', on ? '#efebe2' : '#1f1d1a'); }
+const rgba = (h, a) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${a})`;
+const lite = h => { const v = hex(h); return `rgb(${v.map(u => (u * 0.85 + 0.15) * 255 | 0).join(',')})`; };/* (its color-mix(accent 85%, #fff)) */
+function font(c, w, px, sp) { c.font = `${w} ${px}px Inter, sans-serif`; c.letterSpacing = (sp || 0) + 'px'; }
+function say(c, s, x, y, w, px, col, al = 'left', sp = 0, caps = false) { font(c, w, px, sp); c.fillStyle = col; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(caps ? s.toUpperCase() : s, x + (al === 'center' ? sp / 2 : 0), y); c.letterSpacing = '0px'; }
+function wid(c, s, w, px, sp = 0, caps = false) { font(c, w, px, sp); const m = c.measureText(caps ? s.toUpperCase() : s).width; c.letterSpacing = '0px'; return m; }
+const reg = (id, x, y, w, h) => CS.hits.push([id, x, y, w, h]), SL = {};
 function hueGrad(c, x0, x1) { const G = c.createLinearGradient(x0, 0, x1, 0), o = [0, 0, 0]; for (let i = 0; i <= 12; i++) { hsv(i / 12, o, 1); G.addColorStop(i / 12, `rgb(${o[0] * 255 | 0},${o[1] * 255 | 0},${o[2] * 255 | 0})`); } return G; }
-function hit(x, y) { for (const id in BTN) { const [bx, by, w, h] = BTN[id]; if (x > bx && x < bx + w && y > by && y < by + h) return id; }
-  for (let i = 0; i < PAL.length; i++) if (Math.hypot(x - SWX(i), y - SWY) < 14) return i;
-  if (CS.pick && x > HUE[0] - 6 && x < HUE[0] + HUE[2] + 6 && Math.abs(y - (HUE[1] + 5)) < 13) return 'hue'; return null; }
-function act(id) { if (typeof id === 'number') pickSw(id); else if (id === 'stage') setShape((CS.shape + 1) % SHAPES.length); else if (id === 'mix') pickMix(); else if (id === 'pick') CS.pick = !CS.pick;
-  else if (id === 'pulse') CS.pulse = !CS.pulse; else if (id === 'focus') setFocus(true); else if (id === 'exit' && STAGE_APP.exit) STAGE_APP.exit(); }
+function blit(c, x, y, w, h, sx, sy, sw, sh) { c.imageSmoothingEnabled = true; if (CS.up) { c.drawImage(CS.cv, sx, sy, sw, sh, x, y, w, h); return; } c.save(); c.translate(x, y + h); c.scale(1, -1); c.drawImage(CS.cv, sx, CS.RH - sy - sh, sw, sh, 0, 0, w, h); c.restore(); }/* (read back: upside down) */
+// its pressable: a dark lip under a faint raised face with a lit top edge; on, it takes the page colour
+function press(c, x, y, w, h, r, on, acc) { c.fillStyle = 'rgba(0,0,0,.55)'; rr(c, x, y + 2, w, h, r); c.fill(); c.fillStyle = '#0e1017'; rr(c, x, y, w, h, r); c.fill();
+  if (on) { c.save(); c.shadowColor = rgba(acc, 0.35); c.shadowBlur = 12; c.fillStyle = rgba(acc, 0.2); rr(c, x, y, w, h, r); c.fill(); c.restore(); c.strokeStyle = rgba(acc, 0.55); c.lineWidth = 1; rr(c, x + 0.5, y + 0.5, w - 1, h - 1, r); c.stroke(); }
+  else { const G = c.createLinearGradient(0, y, 0, y + h); G.addColorStop(0, 'rgba(255,255,255,.075)'); G.addColorStop(1, 'rgba(255,255,255,.03)'); c.fillStyle = G; rr(c, x, y, w, h, r); c.fill(); c.fillStyle = 'rgba(255,255,255,.075)'; c.fillRect(x + r, y, w - 2 * r, 1); } }
+function glyph(c, g, x, y, col) { c.save(); c.strokeStyle = c.fillStyle = col; c.lineWidth = 1.3; c.lineCap = c.lineJoin = 'round'; c.beginPath();
+  if (g === 'play' || g === 'beam') { if (g === 'play') { c.moveTo(x - 3, y - 5); c.lineTo(x - 3, y + 5); c.lineTo(x + 5, y); } else { c.moveTo(x, y - 6); c.lineTo(x + 5, y + 5); c.lineTo(x - 5, y + 5); } c.closePath(); }
+  else if (g === 'sun') { c.arc(x, y, 2.6, 0, TAU); for (let i = 0; i < 8; i++) { const a = i * PI / 4; c.moveTo(x + Math.cos(a) * 4.4, y + Math.sin(a) * 4.4); c.lineTo(x + Math.cos(a) * 6, y + Math.sin(a) * 6); } }
+  else if (g === 'crowd') { c.arc(x - 3, y - 2.5, 2, 0, TAU); c.moveTo(x + 5, y - 2.5); c.arc(x + 3, y - 2.5, 2, 0, TAU); c.moveTo(x - 6.5, y + 5.5); c.quadraticCurveTo(x - 3, y - 0.5, x + 0.5, y + 5.5); c.moveTo(x - 0.5, y + 5.5); c.quadraticCurveTo(x + 3, y - 0.5, x + 6.5, y + 5.5); }
+  else if (g === 'circles') { c.arc(x, y - 1.5, 3.6, 0, TAU); c.moveTo(x - 6, y + 2.5); c.quadraticCurveTo(x, y + 8.5, x + 6, y + 2.5); }
+  else if (g === 'wave') { c.moveTo(x - 6, y); for (let i = 1; i <= 12; i++) c.lineTo(x - 6 + i, y - Math.sin(i / 12 * TAU) * 3); }
+  else if (g === 'fire') { c.moveTo(x, y + 6); c.bezierCurveTo(x + 6, y + 6, x + 5, y - 1, x + 1, y - 6); c.bezierCurveTo(x + 1, y - 2, x - 2, y - 2, x - 2, y - 4); c.bezierCurveTo(x - 6, y, x - 5, y + 6, x, y + 6); }
+  else if (g === 'rainbow') { c.arc(x, y + 4, 6, PI, 0); c.moveTo(x - 3, y + 4); c.arc(x, y + 4, 3, PI, 0); }
+  else if (g === 'off') { c.arc(x, y + 0.5, 5, -PI * 0.3, PI * 1.3); c.moveTo(x, y - 6); c.lineTo(x, y - 0.5); }
+  else if (g === 'moon') { c.arc(x, y, 5, PI * 0.3, PI * 1.7); c.arc(x + 2.6, y, 3.8, PI * 1.45, PI * 0.55, true); c.closePath(); }
+  else if (g === 'dot') { c.arc(x, y, 1.8, 0, TAU); c.fill(); }
+  else if (g === 'heart') { c.moveTo(x, y + 5); c.bezierCurveTo(x - 7, y, x - 4, y - 6, x, y - 2); c.bezierCurveTo(x + 4, y - 6, x + 7, y, x, y + 5); }
+  else if (g === 'spark') { for (let i = 0; i < 8; i++) { const a = i * PI / 4, r = i % 2 ? 3.4 : 5.6; c.moveTo(x + Math.cos(a) * 1.6, y + Math.sin(a) * 1.6); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } }
+  else if (g === 'up') { c.moveTo(x, y + 6); c.lineTo(x, y - 5); c.moveTo(x - 4, y - 1); c.lineTo(x, y - 5); c.lineTo(x + 4, y - 1); }
+  else if (g === 'hand') { c.roundRect ? c.roundRect(x - 4, y - 1, 8, 7, 2.5) : c.rect(x - 4, y - 1, 8, 7); for (const u of [-2.4, 0, 2.4]) { c.moveTo(x + u, y - 1); c.lineTo(x + u, y - 5.5); } }
+  else if (g === 'hex') { for (let i = 0; i < 6; i++) { const a = i * PI / 3 + PI / 6; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * 4.6, y + Math.sin(a) * 4.6); } c.closePath(); c.fill(); }
+  c.stroke(); c.restore(); }
+function tile(c, id, x, y, w, h, name, sub, g, on, acc) { press(c, x, y, w, h, 10, on, acc);
+  c.fillStyle = on ? acc : rgba(acc, 0.14); rr(c, x + 6, y + (h - 24) / 2, 24, 24, 7); c.fill(); if (!on) { c.strokeStyle = rgba(acc, 0.22); c.lineWidth = 1; c.stroke(); }
+  glyph(c, g, x + 18, y + h / 2, on ? '#0C0E14' : acc); say(c, name, x + 36, y + h / 2 - 5.5, 700, 9.5, INK); say(c, sub, x + 36, y + h / 2 + 6.5, 400, 7.5, INK3); reg(id, x, y, w, h); }
+function section(c, x, y, w, h, title, acc) { c.fillStyle = 'rgba(255,255,255,.03)'; rr(c, x, y, w, h, 11); c.fill(); c.strokeStyle = 'rgba(255,255,255,.04)'; c.lineWidth = 1; rr(c, x + 0.5, y + 0.5, w - 1, h - 1, 11); c.stroke();
+  c.save(); c.shadowColor = acc; c.shadowBlur = 6; c.fillStyle = acc; rr(c, x + 10, y + 11.5, 5, 5, 1.5); c.fill(); c.restore(); say(c, title, x + 21, y + 14.5, 700, 7.5, INK2, 'left', 1.1, true); }
+function slider(c, id, label, x, y, w, v, acc, hue) { say(c, label, x, y, 600, 7.5, INK2, 'left', 0.6, true); const tx = x + 74, tw = w - 80, mx = tx + v * tw, on = CS.slide && CS.slide.id === id;
+  if (hue) { c.fillStyle = hueGrad(c, tx, tx + tw); rr(c, tx, y - 3, tw, 6, 3); c.fill(); } else { c.fillStyle = 'rgba(0,0,0,.5)'; rr(c, tx, y - 3, tw, 6, 3); c.fill(); c.fillStyle = 'rgba(255,255,255,.075)'; c.fillRect(tx + 3, y + 2.5, tw - 6, 0.6); }
+  c.fillStyle = 'rgba(0,0,0,.55)'; rr(c, mx - 6, y - 4.5, 12, 12, 4); c.fill(); if (on) { c.save(); c.shadowColor = acc; c.shadowBlur = 10; c.fillStyle = acc; rr(c, mx - 6.5, y - 6.5, 13, 13, 4); c.fill(); c.restore(); }
+  else { const G = c.createLinearGradient(0, y - 6, 0, y + 6); G.addColorStop(0, '#F6F7FA'); G.addColorStop(1, '#C9CED9'); c.fillStyle = G; rr(c, mx - 6, y - 6, 12, 12, 4); c.fill(); }
+  SL[id] = [tx, tw]; reg(id, tx - 7, y - 9, tw + 14, 18); }
+function swatches(c, x, y, acc) { PAL.forEach((col, i) => { const cx = x + 10 + (i % 8) * 25, cy = y + 10 + (i >> 3) * 25, on = !CS.mix && CS.sw === i;
+    if (on) { c.save(); c.shadowColor = acc; c.shadowBlur = 9; c.strokeStyle = acc; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, 12.5, 0, TAU); c.stroke(); c.restore(); }
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(cx, cy + 1.5, 9, 0, TAU); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(cx, cy, 9, 0, TAU); c.fill(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 1; c.stroke(); reg(i, cx - 12, cy - 12, 24, 24); }); }
+function closeX(c, id, x, y, col, bg) { if (bg) { c.fillStyle = bg; rr(c, x, y, 20, 20, 6); c.fill(); } c.strokeStyle = col; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x + 7, y + 7); c.lineTo(x + 13, y + 13); c.moveTo(x + 13, y + 7); c.lineTo(x + 7, y + 13); c.stroke(); reg(id, x - 2, y - 2, 24, 24); }
+function consolePanel(c) { const x = VX + 10, y = VY + 48, w = 250, acc = TABS[CS.tab][1], ops = []; let cy = y + 86;
+  const deck = (list, on, pre) => { const tw = (w - 26) / 2, y0 = cy; list.forEach((L, i) => { const tx = x + 10 + (i % 2) * (tw + 6), ty = y0 + (i >> 1) * 39; ops.push(() => tile(c, pre + i, tx, ty, tw, 34, L.n || L[0], L.s || L[1], L.g || L[2], on(i), acc)); }); cy += Math.ceil(list.length / 2) * 39 + 3; };
+  if (CS.tab === 0) deck(LOOKS, i => CS.look === i, 'look');
+  else if (CS.tab === 1) { const sy = cy, sy2 = cy + 88;
+    ops.push(() => { section(c, x + 10, sy, w - 20, 82, 'Whole rig', acc); let bx = x + 20; MOVES.forEach((m, i) => { const bw = wid(c, m, 600, 9) + 18, on = CS.move === i; press(c, bx, sy + 26, bw, 22, 8, on, acc); say(c, m, bx + bw / 2, sy + 37, 600, 9, on ? lite(acc) : INK, 'center'); reg('mv' + i, bx, sy + 26, bw, 22); bx += bw + 6; });
+      slider(c, 'gm', 'Grand master', x + 20, sy + 65, w - 40, CS.gm, acc); });
+    ops.push(() => { section(c, x + 10, sy2, w - 20, 104, 'Color', acc); swatches(c, x + 17, sy2 + 23, acc); slider(c, 'hue', 'Custom', x + 20, sy2 + 87, w - 40, CS.hue, acc, true); }); cy += 88 + 110; }
+  else { deck(CROWD, crowdOn, 'crowd'); const sy = cy; ops.push(() => { section(c, x + 10, sy, w - 20, 76, 'Wristbands', acc); swatches(c, x + 17, sy + 23, acc); }); cy += 82; }
+  const h = cy - y + 6;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 26; c.shadowOffsetY = 10; c.fillStyle = 'rgba(12,14,20,.95)'; rr(c, x, y, w, h, 16); c.fill(); c.restore();
+  let G = c.createLinearGradient(0, y, 0, y + 90); G.addColorStop(0, 'rgba(255,255,255,.035)'); G.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = G; rr(c, x, y, w, h, 16); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 1; rr(c, x - 0.5, y - 0.5, w + 1, h + 1, 16.5); c.stroke(); c.fillStyle = 'rgba(255,255,255,.075)'; c.fillRect(x + 16, y, w - 32, 1);
+  G = c.createLinearGradient(x + 18, 0, x + w - 18, 0); G.addColorStop(0, rgba(acc, 0)); G.addColorStop(0.5, acc); G.addColorStop(1, rgba(acc, 0)); c.save(); c.shadowColor = acc; c.shadowBlur = 10; c.fillStyle = G; c.fillRect(x + 18, y, w - 36, 1.5); c.restore();/* (its power light) */
+  say(c, 'Show control', x + 16, y + 20, 700, 10.5, INK, 'left', 0.9, true); closeX(c, 'conx', x + w - 30, y + 10, INK2, 'rgba(255,255,255,.055)');
+  c.fillStyle = 'rgba(0,0,0,.45)'; rr(c, x + 10, y + 36, w - 20, 44, 12); c.fill(); c.fillStyle = 'rgba(255,255,255,.075)'; c.fillRect(x + 22, y + 79, w - 44, 0.6);
+  const tb = (w - 28 - 8) / 3; TABS.forEach(([n, a, g], i) => { const tx = x + 14 + i * (tb + 4), ty = y + 40, on = CS.tab === i;
+    if (on) { c.save(); c.shadowColor = rgba(a, 0.18); c.shadowBlur = 12; c.fillStyle = rgba(a, 0.13); rr(c, tx, ty, tb, 36, 9); c.fill(); c.restore(); c.fillStyle = a; c.fillRect(tx + 8, ty + 34, tb - 16, 2); }
+    glyph(c, g, tx + tb / 2, ty + 12, on ? a : INK3); say(c, n, tx + tb / 2, ty + 27, 700, 7, on ? a : INK3, 'center', 0.9, true); reg('tab' + i, tx, ty, tb, 36); });
+  for (const f of ops) f(); }
+function builder(c) { const w = 236, rh = 46, h = 40 + BROWS.length * rh + 6, x = VX + 10, y = VY + VH - 48 - h;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 22; c.shadowOffsetY = 8; c.fillStyle = 'rgba(13,13,17,.92)'; rr(c, x, y, w, h, 12); c.fill(); c.restore();
+  c.strokeStyle = rgba(GOLD, CS.applT > 0 ? 0.9 : 0.3); c.lineWidth = 1; rr(c, x + 0.5, y + 0.5, w - 1, h - 1, 12); c.stroke();/* (its gold handshake as the room changes) */
+  glyph(c, 'hex', x + 17, y + 17, GOLD); say(c, 'Builder', x + 27, y + 17.5, 800, 8.5, GOLD, 'left', 1.5, true); closeX(c, 'bldx', x + w - 28, y + 7, '#8a877e');
+  c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(x, y + 33, w, 1);
+  BROWS.forEach(([label, k, opts], r) => { const ry = y + 40 + r * rh, off = k !== 'pos' && CS.cfg.pos === 1, n = opts.length, sw = (w - 28 - 5 * (n - 1)) / n; c.globalAlpha = off ? 0.32 : 1;
+    say(c, label, x + 14, ry + 7, 700, 7.5, '#97917f', 'left', 1.2, true); if (off) { const lw = wid(c, label, 700, 7.5, 1.2, true); c.strokeStyle = 'rgba(242,238,226,.2)'; rr(c, x + 20 + lw, ry + 2, 26, 10, 3); c.stroke(); say(c, 'Auto', x + 33 + lw, ry + 7.5, 700, 6, 'rgba(242,238,226,.45)', 'center', 0.7, true); }
+    opts.forEach((o, j) => { const bx = x + 14 + j * (sw + 5), by = ry + 16, sel = off ? k === 'cat' && j === 0 : CS.cfg[k] === j;/* (locked by a middle stage: no catwalk, its own drum screen) */
+      if (sel) { const G = c.createLinearGradient(0, by, 0, by + 22); G.addColorStop(0, '#e7c37a'); G.addColorStop(1, '#cfa452'); c.save(); c.shadowColor = 'rgba(217,178,96,.3)'; c.shadowBlur = 10; c.shadowOffsetY = 2; c.fillStyle = G; rr(c, bx, by, sw, 22, 8); c.fill(); c.restore(); }
+      else { c.fillStyle = 'rgba(255,255,255,.045)'; rr(c, bx, by, sw, 22, 8); c.fill(); c.strokeStyle = 'rgba(255,255,255,.08)'; rr(c, bx + 0.5, by + 0.5, sw - 1, 21, 8); c.stroke(); }
+      say(c, o, bx + sw / 2, by + 11.5, sel ? 800 : 600, 9, sel ? '#191307' : '#cfcabb', 'center'); if (!off) reg('b' + k + j, bx, by, sw, 22); });
+    c.globalAlpha = 1; }); }
+function topBar(c) { const G = c.createLinearGradient(0, VY, 0, VY + 52); G.addColorStop(0, 'rgba(8,9,13,.85)'); G.addColorStop(0.7, 'rgba(8,9,13,.5)'); G.addColorStop(1, 'rgba(8,9,13,0)'); c.fillStyle = G; c.fillRect(VX, VY, VW, 52);
+  let x = VX + VW - 12; const y = VY + 11, acc = '#FFB000';
+  for (const [id, s] of [['focus', 'Focus'], ['conbtn', 'Console']]) { const w = wid(c, s, 700, 8.5, 1.2, true) + 30, on = id === 'conbtn' && CS.panel === 'con'; x -= w;
+    c.fillStyle = '#05060A'; rr(c, x, y + 3, w, 26, 9); c.fill(); const B = c.createLinearGradient(0, y, 0, y + 26); B.addColorStop(0, '#1B1F2A'); B.addColorStop(1, '#0F121A'); c.fillStyle = B; rr(c, x, y, w, 26, 9); c.fill(); c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x + 9, y, w - 18, 1);
+    if (on) { c.save(); c.shadowColor = rgba(acc, 0.5); c.shadowBlur = 14; c.fillStyle = acc; c.fillRect(x + 7, y + 24, w - 14, 2); c.restore(); }
+    say(c, s, x + w / 2, y + 13.5, 700, 8.5, on ? acc : INK, 'center', 1.2, true); reg(id, x, y, w, 26); x -= 8; }
+  const on = CS.panel === 'build', fy = VY + VH - 38, fw = wid(c, 'Build', 700, 8.5, 1.4, true) + 62, fx = VX + 10, col = on ? '#17130a' : '#e9d9ac';/* the BUILD pill */
+  c.fillStyle = on ? GOLD : 'rgba(16,16,20,.82)'; rr(c, fx, fy, fw, 26, 13); c.fill(); c.strokeStyle = on ? GOLD : rgba(GOLD, 0.45); c.lineWidth = 1; rr(c, fx + 0.5, fy + 0.5, fw - 1, 25, 13); c.stroke();
+  glyph(c, 'hex', fx + 16, fy + 13, col); say(c, 'Build', fx + 27, fy + 13.5, 700, 8.5, col, 'left', 1.4, true);
+  c.globalAlpha = 0.55; c.strokeStyle = col; rr(c, fx + fw - 22, fy + 6.5, 13, 13, 3); c.stroke(); say(c, 'B', fx + fw - 15.5, fy + 13.5, 600, 7.5, col, 'center'); c.globalAlpha = 1; reg('fab', fx, fy, fw, 26); }
+function hitAt(x, y) { for (let i = CS.hits.length - 1; i >= 0; i--) { const [id, hx, hy, w, h] = CS.hits[i]; if (x >= hx && x <= hx + w && y >= hy && y <= hy + h) return id; } return null; }
+function slideTo(x) { const s = CS.slide, [tx, tw] = SL[s.id], v = clamp((x - tx) / tw, 0, 1); if (s.id === 'hue') pickHue(v, s.live); else { CS.gm = v; CS.look = -1; } s.live = true; }
+function act(id) { if (typeof id === 'number') { pickSw(id); return; }
+  if (id === 'conbtn') CS.panel = CS.panel === 'con' ? null : 'con'; else if (id === 'fab') CS.panel = CS.panel === 'build' ? null : 'build'; else if (id === 'conx' || id === 'bldx') CS.panel = null;
+  else if (id === 'focus') setFocus(true); else if (id.startsWith('tab')) CS.tab = +id[3]; else if (id.startsWith('look')) applyLook(+id.slice(4)); else if (id.startsWith('crowd')) crowdTile(+id.slice(5));
+  else if (id.startsWith('mv')) { CS.move = +id[2]; CS.look = -1; } else if (id[0] === 'b') setBuild(id.slice(1, 4), +id[4]); }
 
 export const STAGE_APP = {
   name: 'Creative Stage',
@@ -259,35 +378,28 @@ export const STAGE_APP = {
     for (const [col, u] of [['#ff4ab8', 0.3], ['#22d8e8', 0.5], ['#ffd23a', 0.7]]) { c.globalAlpha = 0.6; c.fillStyle = col; c.beginPath(); c.moveTo(x + s * u, y + s * 0.18); c.lineTo(x + s * (u - 0.16), y + s * 0.64); c.lineTo(x + s * (u + 0.16), y + s * 0.64); c.fill(); }
     c.globalAlpha = 1; c.fillStyle = '#2c2644'; c.fillRect(x + s * 0.14, y + s * 0.62, s * 0.72, s * 0.08);
     for (let r = 0; r < 2; r++) for (let i = 0; i < 7; i++) { c.fillStyle = ['#ff4ab8', '#22d8e8', '#ffd23a'][(i + r) % 3]; c.beginPath(); c.arc(x + s * (0.17 + i * 0.11 + r * 0.05), y + s * (0.79 + r * 0.09), s * 0.025, 0, TAU); c.fill(); } },
-  open() { if (CS.on) return; CS.on = true; CS.t = 0; CS.focus = false; CS.pick = false; CS.W.t = 0; CS.W.m0 = 0; CS.W.c0 = [0.05, 0.05, 0.08]; CS.cheered = false;/* (the lights come up through the crowd as it opens) */
+  open() { if (CS.on) return; CS.on = true; CS.t = 0; CS.focus = false; CS.slide = null; CS.W.t = 0; CS.W.m0 = 0; CS.W.c0 = [0.05, 0.05, 0.08]; CS.cheered = false;/* (the lights come up through the crowd as it opens) */
     try { build(); } catch (e) { console.error('creative stage:', e); CS.on = false; free(); } },
   close() { if (!CS.on) return; setFocus(false); CS.on = false; free(); },
-  update(dt, k) { if (!CS.on || !CS.R) return; const t0 = performance.now(); dt = Math.min(dt, 0.1); CS.t += dt; CS.fps = CS.fps * 0.95 + 0.05 / Math.max(dt, 1e-3);
+  update(dt, k) { if (!CS.on || !CS.R) return; const t0 = performance.now(); dt = Math.min(dt, 0.1); CS.t += dt; CS.applT = Math.max(0, CS.applT - dt); CS.fps = CS.fps * 0.95 + 0.05 / Math.max(dt, 1e-3);
     show(dt); camera(dt); try { frame(k, renderer.getContext()); } catch (e) { console.error('creative stage:', e); this.close(); } CS.ms = CS.ms * 0.9 + (performance.now() - t0) * 0.1; },
-  draw(c) { if (!CS.on) return;
+  draw(c) { if (!CS.on) return; CS.hits.length = 0;
     if (CS.focus) { c.fillStyle = '#000'; c.fillRect(0, 0, LW, LH); if (CS.ok) blit(c, 0, 0, LW, LH, 0, 0, CS.RW, CS.RH);
-      const f = Math.min(CS.shotT, SHOT_T - CS.shotT); if (f < 0.45) { c.fillStyle = `rgba(0,0,0,${1 - f / 0.45})`; c.fillRect(0, 0, LW, LH); } return; }
+      const f = Math.min(CS.shotT, SHOT_T - CS.shotT); if (f < 0.45) { c.fillStyle = `rgba(0,0,0,${1 - f / 0.45})`; c.fillRect(0, 0, LW, LH); }
+      const n = `${CS.shot + 1}/${SHOTS.length}`, nm = SHOT_N[CS.shot], wn = wid(c, n, 300, 9, 1.4), wm = wid(c, nm, 300, 9, 3, true), x0 = (LW - wn - 10 - wm) / 2;/* (its angle readout: bright on the cut, then faint) */
+      c.globalAlpha = clamp(CS.shotT / 0.45, 0, 1) * (CS.shotT < 2.6 ? 1 : 0.34); say(c, n, x0, LH - 22, 300, 9, '#c49632', 'left', 1.4); say(c, nm, x0 + wn + 10, LH - 22, 300, 9, 'rgba(240,236,225,.85)', 'left', 3, true); c.globalAlpha = 1; return; }
     c.fillStyle = '#07080d'; c.fillRect(VX, VY, VW, VH); if (CS.ok) blit(c, VX, VY, VW, VH, 0, 0, CS.RW, CS.RH);
-    c.fillStyle = '#efebe2'; c.fillRect(VX, BAR, VW, VY + VH - BAR); c.fillStyle = 'rgba(31,29,26,.16)'; c.fillRect(VX, BAR, VW, 1);
-    { const [x, y, w, h] = BTN.stage; c.fillStyle = '#e5e0d4'; rr(c, x, y, w, h, 3); c.fill(); c.strokeStyle = 'rgba(31,29,26,.3)'; c.lineWidth = 1; c.stroke();
-      txt(c, 'Stage', x + 12, y + h / 2 + 0.5, '600 13px Inter, sans-serif', '#1f1d1a', 'left'); txt(c, SHAPES[CS.shape], x + w - 11, y + h / 2, 'italic 400 14px Literata, Georgia, serif', '#5f5a52', 'right'); }
-    PAL.forEach((col, i) => { const x = SWX(i), on = !CS.mix && CS.sw === i; if (on) { c.strokeStyle = '#1f1d1a'; c.lineWidth = 2; c.beginPath(); c.arc(x, SWY, 14.5, 0, TAU); c.stroke(); }
-      c.fillStyle = col; c.beginPath(); c.arc(x, SWY, 11, 0, TAU); c.fill(); c.strokeStyle = 'rgba(31,29,26,.25)'; c.lineWidth = 1; c.stroke(); });
-    button(c, 'mix', 'Mix', CS.mix);
-    { const [x, y, w, h] = BTN.pick, cx = x + w / 2, cy = y + h / 2, on = !CS.mix && CS.sw < 0; c.fillStyle = c.createConicGradient ? (() => { const G = c.createConicGradient(0, cx, cy), o = [0, 0, 0]; for (let i = 0; i <= 12; i++) { hsv(i / 12, o, 1); G.addColorStop(i / 12, `rgb(${o[0] * 255 | 0},${o[1] * 255 | 0},${o[2] * 255 | 0})`); } return G; })() : hueGrad(c, cx - 11, cx + 11);
-      c.beginPath(); c.arc(cx, cy, 11, 0, TAU); c.fill(); if (on || CS.pick) { c.strokeStyle = '#1f1d1a'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, 14.5, 0, TAU); c.stroke(); } }
-    button(c, 'pulse', 'Pulse', CS.pulse); button(c, 'focus', 'Focus', false); button(c, 'exit', 'Exit', false);
-    if (CS.pick) { const [x, y, w, h] = HUE; c.fillStyle = '#efebe2'; rr(c, x - 10, y - 8, w + 20, h + 16, 3); c.fill(); c.strokeStyle = 'rgba(31,29,26,.2)'; c.lineWidth = 1; c.stroke();
-      c.fillStyle = hueGrad(c, x, x + w); rr(c, x, y, w, h, 5); c.fill(); const mx = x + CS.hue * w; c.fillStyle = '#efebe2'; c.strokeStyle = '#1f1d1a'; c.lineWidth = 2; c.beginPath(); c.arc(mx, y + h / 2, 7, 0, TAU); c.fill(); c.stroke(); } },
+    c.save(); c.beginPath(); c.rect(VX, VY, VW, VH); c.clip(); topBar(c); if (CS.panel === 'con') consolePanel(c); else if (CS.panel === 'build') builder(c); c.restore(); },
   key(e) { const k = e.code; if (CS.focus) { setFocus(false); return; } if (e.repeat && k !== 'ArrowUp' && k !== 'ArrowDown') return;
-    if (k === 'KeyS') act('stage'); else if (k === 'ArrowRight' || k === 'ArrowLeft') pickSw(((CS.sw < 0 ? 0 : CS.sw) + (k === 'ArrowRight' ? 1 : PAL.length - 1)) % PAL.length);
-    else if (k === 'KeyM') act('mix'); else if (k === 'KeyP') act('pulse'); else if (k === 'KeyF' || k === 'Enter' || k === 'Space') act('focus');
+    if (k === 'KeyS') setShape((CS.shape + 1) % SHAPES.length); else if (k === 'ArrowRight' || k === 'ArrowLeft') pickSw(((CS.sw < 0 ? 0 : CS.sw) + (k === 'ArrowRight' ? 1 : PAL.length - 1)) % PAL.length);
+    else if (k === 'KeyM') { pickMix(); CS.look = -1; } else if (k === 'KeyP') { setBm(CS.bm === 3 ? 1 : 3); CS.look = -1; } else if (k === 'KeyF' || k === 'Enter' || k === 'Space') setFocus(true);
+    else if (k === 'KeyB') act('fab'); else if (k === 'Tab') { e.preventDefault?.(); act('conbtn'); }
     else if (k === 'ArrowUp' || k === 'ArrowDown') CS.dist = clamp(CS.dist * (k === 'ArrowUp' ? 0.95 : 1.05), 14, 95); },
-  back() { if (CS.focus) { setFocus(false); return true; } if (CS.pick) { CS.pick = false; return true; } return false; },
-  click(x, y) { if (CS.focus) { setFocus(false); return; } const id = hit(x, y); if (id === 'hue') { CS.hdrag = true; pickHue((x - HUE[0]) / HUE[2]); return; } if (id !== null) { act(id); return; }
-    if (y < BAR && y > VY) CS.drag = { x, y }; },
-  move(x, y) { if (CS.hdrag) { pickHue((x - HUE[0]) / HUE[2], true); return; } const d = CS.drag; if (!d) return; CS.yaw -= (x - d.x) * 0.01; CS.pitch = clamp(CS.pitch + (y - d.y) * 0.008, 0.04, 1.35); d.x = x; d.y = y; },
-  up() { CS.drag = null; CS.hdrag = false; },
+  back() { if (CS.focus) { setFocus(false); return true; } return false; },
+  click(x, y) { if (CS.focus) { setFocus(false); return; } const id = hitAt(x, y); if (id === 'hue' || id === 'gm') { CS.slide = { id, live: false }; slideTo(x); return; } if (id !== null) { act(id); return; }
+    if (y > VY && y < VY + VH && x > VX && x < VX + VW) CS.drag = { x, y }; },
+  move(x, y) { if (CS.slide) { slideTo(x); return; } const d = CS.drag; if (!d) return; CS.yaw -= (x - d.x) * 0.01; CS.pitch = clamp(CS.pitch + (y - d.y) * 0.008, 0.04, 1.35); d.x = x; d.y = y; },
+  up() { CS.drag = null; CS.slide = null; },
   wheel(dy) { if (!CS.focus) CS.dist = clamp(CS.dist * Math.exp(dy * 0.0012), 14, 95); },
-  hint: () => CS.focus ? '' : 'drag turn · scroll zoom · s stage · arrows colour · m mix · p pulse · f focus · c close' };
-try { window.__mikoStage = { CS, STAGE_APP, setShape, pickSw, pickMix, pickHue, setFocus }; } catch (e) {}/* (for tests) */
+  hint: () => CS.focus ? '' : 'drag turn · scroll zoom · tab console · b build · f focus · c close' };
+try { window.__mikoStage = { CS, STAGE_APP, setShape, pickSw, pickMix, pickHue, setFocus, applyLook, crowdTile, setBuild, act }; } catch (e) {}/* (for tests) */

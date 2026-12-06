@@ -185,7 +185,7 @@ const wirePts=[];
 const B=(x,y,z,w,h,d,col,ry=0,k=1,sway=0,bt=props)=>bt.add(BOXB,mat(x,y,z,0,ry,0,w,h,d),col,k,sway);
 const CY=(x,y,z,r,h,col,bt=props)=>bt.add(CYLB,mat(x,y,z,0,0,0,r,h,r),col);
 const bulb=(x,y,z,col=0xffd08a,s=0.055,k=2.6,sway=0)=>bulbs.add(SPH0,mat(x,y,z,0,0,0,s,s,s),col,k,sway);
-function signPlane(def,x,y,z,ry,w,h,k=1.7,flick=-1,batch=signB,rx=0){const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,lerp(def.u0,def.u1,uv.getX(i)),lerp(def.v0,def.v1,uv.getY(i)));batch.add(g,mat(x,y,z,rx,ry,0),0xffffff,k,flick);}
+function signPlane(def,x,y,z,ry,w,h,k=1.7,flick=-1,batch=signB,rx=0,col=0xffffff){const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,lerp(def.u0,def.u1,uv.getX(i)),lerp(def.v0,def.v1,uv.getY(i)));batch.add(g,mat(x,y,z,rx,ry,0),col,k,flick);}
 /* a flag on a pole angled up off a wall (the bracket at x,y,z, the wall's normal along ry, the pole pl long at a above level): the hoist
    laced along the pole's outer end, the cloth falling out and down from it; two faces, each reading the right way round from its own side */
 const FLAG_A=0.85,FLAG_D=[-0.87,0.5];
@@ -576,7 +576,7 @@ export async function buildWorld(progress){
   await breathe();facAll.build(FACM,{cull:2200});
   await breathe();posterFlush();glassFlush();shopB.build(shopMat,{cull:320});await breathe();if(INTM){DSP.done=true;for(const p of DSP.pages)p.t.needsUpdate=true;intB.build(INTM,{cull:320});}ROOMOFF.clear();props.build(matPropsW,{cull:240});backB.build(matPropsW,{cull:170});await breathe();propsMid.build(matPropsW,{cull:130,freeAll:true});await breathe();propsFine.build(matPropsW,{cull:90,freeAll:true});await breathe();/* (a 16 cm post is half a pixel at 130 m in this art style) */AUDIT.FINE=[props.nFine||0,props.nBig||0];AUDIT.FINE_T=performance.now();glow.build(matGlowW,{cull:500});signB.build(matSign,{cull:600});nameB.build(matNames,{cull:260});
   await breathe();bulbs.build(matGlow,{cull:380});paint.build(matPaint,{cull:220});puddleB.build(matPuddle,{order:1,cull:160});beams.build(matBeam,{order:3,cull:300});holoB.build(matHolo,{order:4,cull:420});
-  await breathe();chalkB.build(matChalk,{order:1,cull:180});muralB.build(MATMURAL,{cull:500});farProps.build(matProps,{cull:5000});farGlow.build(matGlow,{cull:5000});{const fm=matSign.clone();fm.uniforms=matSign.uniforms;fm.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>','').replace('(1.0-fogFactor)','1.0');};fm.customProgramCacheKey=()=>'farSignNoFog';farSign.build(fm,{cull:5000});}// distant landmark letters read through the haze
+  await breathe();chalkB.build(matChalk,{order:1,cull:180});muralB.build(MATMURAL,{cull:500});farProps.build(matProps,{cull:5000});farGlow.build(matGlow,{cull:5000});{const fm=matSign.clone();fm.uniforms=matSign.uniforms;fm.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>','').replace('(1.0-fogFactor)','1.0');};fm.customProgramCacheKey=()=>'farSignNoFog';{const ms=farSign.build(fm,{cull:5000})||[];(SIGNMASK.x||(SIGNMASK.x=[])).push(...ms);if(SIGNMASK.m)SIGNMASK.m.push(...ms);}}/* (2026-12-06, the owner: Farine Five Roses red whatever the glasses, like Fly Jin: the far landmark letters keep their colours, core.js sgKeep) */// distant landmark letters read through the haze
   await breathe();for(let i=0;i<wirePts.length;i+=3)wirePts[i+1]+=OFS(wirePts[i],wirePts[i+2]);
   await breathe();for(const k of ['roofPerch','gull','steam','drip','orb'])for(const q of SPOTS[k])if(q.length>=3)q[1]+=OFS(q[0],q[2]);for(const c of SPOTS.catPerch)c.p[1]+=OFS(c.p[0],c.p[2]);
   await breathe();{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(wirePts),3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x07070a}));l.frustumCulled=false;scene.add(l);}
@@ -6117,7 +6117,7 @@ function buildFiveRoses(x,z){
   for(const [word,Y,lh] of rows){const lw=lh*0.8,sp=1.1,tot=word.length*(lw+sp);
     farProps.add(BOXB,mat(x,Y-lh/2-0.9,z,0,ry,0,tot+2,lh+1.8,0.6),0x1c0d0d);// backing panel
     for(let i=0;i<word.length;i++){const ch=word[i];if(ch===' ')continue;const u=-tot/2+i*(lw+sp)+lw/2;const lx=x+ux*u,lz=z+uz*u;const def=SIGNS.letters[ch];const fl=(i*7+word.length)%11===0?nextFlick(0.3):-1;
-      signPlane(def,lx+fx*0.45,Y,lz+fz*0.45,ry,lw,lh,2.8,fl,farSign);signPlane(def,x-ux*u-fx*0.45,Y,z-uz*u-fz*0.45,ry+PI,lw,lh,2.8,fl,farSign);
+      signPlane(def,lx+fx*0.45,Y,lz+fz*0.45,ry,lw,lh,2.8,fl,farSign,0,0xff3a2c);signPlane(def,x-ux*u-fx*0.45,Y,z-uz*u-fz*0.45,ry+PI,lw,lh,2.8,fl,farSign,0,0xff3a2c);/* (red letters, like the real sign's neon) */
       for(const sd of [1,-1])farProps.add(BOXB,mat(x+ux*u*sd+fx*0.4*sd,Y-lh/2-0.5,z+uz*u*sd+fz*0.4*sd,0,ry,0,lw,0.4,0.3),0x5a1010,1.2);// letter channel lit from inside
       addHalo(lx+fx*2,Y,lz+fz*2,6.5,'#ff2a20',0.22,fl,0,true);addHalo(x-ux*u-fx*2,Y,z-uz*u-fz*2,6.5,'#ff2a20',0.18,fl,0,true);}}
   // scaffold: posts, rails behind each row, X-bracing, all standing on the roof

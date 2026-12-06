@@ -412,6 +412,11 @@ function updateLanterns(dt){if(VIBE.lanterns&&!S.indoor&&dt>0){const cx=camera.p
     if(VIBE.lanterns&&(L.mw===undefined?(L.mw=maskAt(L.x,L.z)===M.WATER):L.mw)){const wy=Wm.waterYAt(L.x,L.z);lanternSys.push(L.x,2*wy-L.y,L.z,0.9,1.0,0.6,0.25,0.5*fl*f);}/* the river holds them too (checked once a lantern: it drifts slowly) */
     if(L.mw!==undefined&&((k+frame)&31)===0)L.mw=undefined;}
   lanternSys.end();}
+/* (2026-12-06, the owner: "if it says make a wish, show the button to make a wish") while the golden star crosses, X (or a tap on the prompt) makes the wish: she keeps looking up, eyes on it, a soft rising chime, then a quiet word */
+let wishEl=null,wishUntil=0;
+function wishPrompt(on){if(!wishEl){wishEl=document.createElement('div');wishEl.id='wishprompt';wishEl.className='mk-prompt';wishEl.innerHTML='<b>X</b>&nbsp;-&nbsp;make a wish';wishEl.style.cssText='position:fixed;left:50%;bottom:24vh;transform:translateX(-50%);z-index:46;opacity:0;transition:opacity .4s;pointer-events:none;cursor:pointer;white-space:nowrap';wishEl.addEventListener('click',e=>{e.stopPropagation();makeWish();});document.body.appendChild(wishEl);}wishEl.style.opacity=on?1:0;wishEl.style.pointerEvents=on?'auto':'none';}
+function makeWish(){if(!wishUntil||performance.now()>wishUntil)return false;wishUntil=0;wishPrompt(false);A.dog.wishT=Math.max(A.dog.wishT||0,4);sfx('wish');showMode('Wish made');return true;}
+addEventListener('keydown',e=>{if(e.code==='KeyX'&&!e.repeat&&wishUntil&&!S.indoor&&!S.cine&&makeWish()){e.preventDefault();e.stopImmediatePropagation();}},true);
 function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors||1);/* (COSMOS: a meteor shower) */if(meteorT<=0){meteorT=R(1.5,5.5);const n=Math.random()<0.15?3:1;
     const ecl=SKY_U.value===14;let fa=0;if(ecl){camera.getWorldDirection(_d);fa=Math.atan2(_d.x,_d.z);}/* (TOTAL ECLIPSE: low, across the way the view looks, where they're seen) */
     for(let i=0;i<n;i++){const az=ecl?fa+R(-1.1,1.1):R(0,TAU),el=ecl?R(0.1,0.42):R(0.6,1.2);const p=new V3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));
@@ -420,7 +425,8 @@ function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors|
   // a rare, slow, golden "wish" star — Miko stops to look up at it
   wishT-=dt;if(wishT<=0){wishT=R(150,300);if(skyClear.value>0.8&&!S.indoor){/* (only outside, where the sky is; silent: the owner found a chime out of nowhere odd) */const fw=new V3();camera.getWorldDirection(fw);const az=Math.atan2(fw.x,fw.z)+R(-0.4,0.4),el=R(0.45,0.75);
       const p=new V3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));const t=new V3(Math.cos(az),-0.35,-Math.sin(az)).multiplyScalar(Math.random()<0.5?1:-1).projectOnPlane(p).normalize();
-      meteors.push({p,t,sp:0.13,age:0,life:5,w:2.4,tl:0.34,wish:true});A.dog.wishT=5;showMode('Make a wish');}}
+      meteors.push({p,t,sp:0.13,age:0,life:5,w:2.4,tl:0.34,wish:true});A.dog.wishT=5;showMode('Make a wish');wishUntil=performance.now()+6000;wishPrompt(true);}}
+  if(wishUntil&&performance.now()>wishUntil){wishUntil=0;wishPrompt(false);}
   meteorSys.begin();
   if(sat.p&&sat.t<sat.dur){const ang=sat.t*0.075;const d=_d.copy(sat.p).applyAxisAngle(sat.a,ang);if(d.y>0.05){const bl=((sat.t*1.3)%2)<0.1?1.6:0.9;meteorSys.push(camera.position.x+d.x*900,camera.position.y+d.y*900,camera.position.z+d.z*900,9,1,0.95,0.85,bl*skyClear.value*Math.min(1,sat.t,sat.dur-sat.t));}}
   for(let k=meteors.length-1;k>=0;k--){const m=meteors[k];m.age+=dt;if(m.age>m.life){meteors.splice(k,1);continue;}if(m.age<0)continue;

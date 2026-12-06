@@ -3042,7 +3042,7 @@ function buildFlyJin(){const r=D.roads.find(q=>q.n==='Impasse Evans');if(!r||!r.
     const SR=1.4;wx+=-tz*SR;wz+=tx*SR;}/* (past the corner it hangs off the wall on steel brackets, below) */
   const g0={tx:-tx,tz:-tz};const nx=-g0.tz,nz=g0.tx,sd=1;const bx=wx-tx*0.45,bz=wz-tz*0.45,ry=Math.atan2(-tx,-tz);// flat on the wall, facing back out to Saint-Paul
   const oL=0,oR=0;
-  const base=OFS(bx,bz);TERR.anchor=base;
+  window.__flyjin={x:bx,z:bz,tx,tz};/* (explore.js: the Flyjin find spot sits in front of the sign, where you can see it) */const base=OFS(bx,bz);TERR.anchor=base;
   /* run the sign from ~4 m up to just under the roof of the wall it hangs on (City model roof height) */
   let roofH=22;if(CROOFY){let m=-99;for(let d=0;d<4;d+=1){const x=wx+tx*d,z=wz+tz*d,i=Math.floor((x-X0)/2),j=Math.floor((z-Z0)/2),k=j*CW+i;if(k>=0&&k<CROOFY.length&&CROOF[k])m=Math.max(m,CROOFY[k]);}if(m>-90)roofH=Math.max(12,m-base);}
   const sTop=roofH-1.2,sBot=4.2,sH=sTop-sBot,sW=Math.max(2.4,sH*0.16);

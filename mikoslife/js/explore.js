@@ -20,7 +20,7 @@ export const PLACES=[
   {id:'secret',name:'Secret Vibe Spot',sub:'Quai de la Pointe-du-Moulin',teaser:'somewhere quiet, by the water',x:540.9,z:558.6,deg:212,g:null},
   {id:'bonjour',name:'The BONJOUR Sign',sub:'the Old Port says hello',teaser:'a word taller than Miko',x:299,z:218.4,deg:77,g:null},
   {id:'gibbys',name:"Gibby's",sub:"the steakhouse in the old stables · Place d'Youville",teaser:'old stone and candlelight',x:115.9,z:359.9,deg:25,g:null,cam:{da:0,back:9,h0:14,h1:22}},
-  {id:'flyjin',name:'Flyjin',sub:'the neon down Impasse Evans',teaser:'a glow at the end of an alley',x:36.8,z:346.4,deg:318,g:null,cam:{da:0,back:22,h0:30,h1:40}},
+  {id:'flyjin',name:'Flyjin',sub:'the neon down Impasse Evans',teaser:'a glow at the end of an alley',x:36.8,z:346.4,rf:7,deg:318,g:null,cam:{da:0,back:22,h0:30,h1:40}},
   {id:'metro',name:'The Métropolitain',sub:'the Guimard entrance · Square-Victoria',teaser:'green iron and an orange glow',x:-397.7,z:337.3,deg:320,g:null,cam:{da:0,back:9,h0:14,h1:22}},
   {id:'armes',name:"Place d'Armes",sub:'by Rue Saint-Pierre',teaser:'an old square of stone',x:-286.9,z:161.7,deg:289,g:null,cam:{da:1,back:22,h0:22,h1:30}},
   {id:'notredame',name:'Notre-Dame Basilica',sub:"twin towers over Place d'Armes",teaser:'two towers and a rose window',x:-44.4,z:-26.0,deg:119,g:null,cam:{da:0,back:14,h0:14,h1:22}},
@@ -31,7 +31,7 @@ export const PLACES=[
   {id:'champ',name:'Champ-de-Mars',sub:'the lawn by the old city walls',teaser:'a lawn under the old walls',x:78.6,z:-402.3,deg:187,g:null},
 ];
 for(const p of PLACES)p.yaw=(180-p.deg)*Math.PI/180;/* the spot tool's compass back to Miko's heading */
-const R_SWIRL=140,R_FIND=26,R_SEE=38,CELL=8,R_HINT=130;let hintSc=1,swc=null,swg=null,swK=0,swD=-1,swT=0,swF=-1;/* (the find radius used to be 30, then 44; 2026-12-06 the owner: smaller, 26, and the swirl starts at 140 m, not 240) */
+let flyAt=0;const R_SWIRL=140,R_FIND=26,R_SEE=38,CELL=8,R_HINT=130;let hintSc=1,swc=null,swg=null,swK=0,swD=-1,swT=0,swF=-1;/* (the find radius used to be 30, then 44; 2026-12-06 the owner: smaller, 26, and the swirl starts at 140 m, not 240) */
 const ST={found:[],seen:null,won:false};
 let fog=null,fg=null,fw=0,fh=0,ready=false,card=null,cardT=null,fx=null,hint=null,hintOn=false;
 
@@ -62,7 +62,7 @@ function objective(){if(objShown)return;objShown=true;objEl=document.createEleme
   document.body.appendChild(objEl);requestAnimationFrame(()=>requestAnimationFrame(()=>objEl.classList.add('on')));const off=()=>{objEl.classList.remove('on');setTimeout(()=>objEl&&objEl.remove(),900);};setTimeout(off,11000);}
 export function initExplore(){
   load();setTimeout(paintChip,0);
-  for(const p of PLACES){let {x,z}=p;
+  for(const p of PLACES){let {x,z}=p;if(p.id==='flyjin'&&window.__flyjin){const f=window.__flyjin;x=f.x-f.tx*9;z=f.z-f.tz*9;flyAt=1;}/* (2026-12-06, the owner: found only in the lane, 9 m in front of the sign, facing it) */
     // keep each spot on open, walkable ground inside the play area
     if(!inPlay(x,z)||maskAt(x,z)===M.WATER||maskAt(x,z)===M.BLD){let best=null;for(let r=2;r<80&&!best;r+=2)for(let a=0;a<6.283&&!best;a+=0.4){const qx=x+Math.cos(a)*r,qz=z+Math.sin(a)*r;const c=maskAt(qx,qz);if(inPlay(qx,qz)&&c!==M.WATER&&c!==M.BLD)best=[qx,qz];}if(best)[x,z]=best;}
     p.x=x;p.z=z;const h=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5);p.hx=x+((h%1)-0.5)*60;p.hz=z+(((h*7)%1)-0.5)*60;/* the map's '?' sits near, not on, the spot */}
@@ -85,8 +85,9 @@ export function updateExplore(dt,pos){/* (the goal note is put up by the opening
   const i0=Math.floor((pos.x-X0)/CELL),j0=Math.floor((pos.z-Z0)/CELL),rc=Math.ceil(R_SEE/CELL);let changed=false;
   for(let j=j0-rc;j<=j0+rc;j++)for(let i=i0-rc;i<=i0+rc;i++){if(i<0||j<0||i>=fw||j>=fh)continue;const k=j*fw+i;if(ST.seen[k])continue;const cx=X0+i*CELL+CELL/2,cz=Z0+j*CELL+CELL/2;if(Math.hypot(cx-pos.x,cz-pos.z)>R_SEE)continue;ST.seen[k]=1;punch(cx,cz,R_SEE*0.55);changed=true;}
   saveT-=dt;if(changed&&saveT<=0){saveT=4;save();}
-  {let nd=1e9;for(const p of PLACES)if(!ST.found.includes(p.id))nd=Math.min(nd,Math.hypot(p.x-pos.x,p.z-pos.z));const on=nd<R_SWIRL&&nd>R_FIND;if(on!==hintOn){hintOn=on;hint.classList.toggle('on',on);if(on)swK=Math.max(0,1-(nd-R_FIND)/(R_SWIRL-R_FIND));}if(on){const k=Math.min(1,Math.max(0,1-(nd-R_FIND)/(R_SWIRL-R_FIND)));swK+=(k-swK)*Math.min(1,dt*1.5);swT+=dt;drawSwirl(swK,Math.floor(swT*8));}}/* (a little bigger as it gets closer, a little smaller as it gets farther: 0.95 at the edge, 1.05 near the find) */
-  for(const p of PLACES){if(ST.found.includes(p.id))continue;if(Math.abs(p.x-pos.x)<R_FIND&&Math.abs(p.z-pos.z)<R_FIND&&Math.hypot(p.x-pos.x,p.z-pos.z)<R_FIND&&openPath(pos.x,pos.z,p.x,p.z))discover(p);}}
+  if(!flyAt&&window.__flyjin){const f=window.__flyjin,p=PLACES.find(q=>q.id==='flyjin');if(p){p.x=f.x-f.tx*9;p.z=f.z-f.tz*9;p.hx=p.x+7;p.hz=p.z-5;}flyAt=1;}/* (if the sign was built after initExplore) */
+  {let nd=1e9,nf=R_FIND;for(const p of PLACES)if(!ST.found.includes(p.id)){const d=Math.hypot(p.x-pos.x,p.z-pos.z);if(d<nd){nd=d;nf=p.rf||R_FIND;}}const on=nd<R_SWIRL&&nd>nf;if(on!==hintOn){hintOn=on;hint.classList.toggle('on',on);if(on)swK=Math.max(0,1-(nd-nf)/(R_SWIRL-nf));}if(on){const k=Math.min(1,Math.max(0,1-(nd-nf)/(R_SWIRL-nf)));swK+=(k-swK)*Math.min(1,dt*1.5);swT+=dt;drawSwirl(swK,Math.floor(swT*8));}}/* (a little bigger as it gets closer, a little smaller as it gets farther: 0.95 at the edge, 1.05 near the find) */
+  for(const p of PLACES){if(ST.found.includes(p.id))continue;{const rf=p.rf||R_FIND;if(Math.abs(p.x-pos.x)<rf&&Math.abs(p.z-pos.z)<rf&&Math.hypot(p.x-pos.x,p.z-pos.z)<rf&&openPath(pos.x,pos.z,p.x,p.z))discover(p);}}}
 /* found along the streets, never through a building: nothing built between Miko and the spot */
 /* the swirl: one pencil-thick line winding out from a little curl, up to five turns; it boils a little (8 fps) like the other hand-drawn lines */
 function drawSwirl(k,f){const n=Math.round(k*400);if(n===swD&&f===swF)return;swD=n;swF=f;const g=swg,W=192,c=W/2;g.clearRect(0,0,W,W);

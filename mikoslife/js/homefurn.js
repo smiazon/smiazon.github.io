@@ -594,9 +594,12 @@ export function furnish() {
   // the back glass; a fine stream off the air stone, caustics on the sand and glass, motes in the light, the surface silver from below.
   // X: look at it up close (home.js)
   {const AU0 = 7.28, AV0 = 4.06,/* centred on the clear counter between the utensil crock (6.85) and the kitchen wall (7.75) */ AY = 0.947, TW = 0.3, TD = 0.16, TH = 0.21, x0 = AU0 - TW / 2, x1 = AU0 + TW / 2, z0 = AV0 - TD / 2, z1 = AV0 + TD / 2, gY = AY + 0.006, wy = gY + TH - 0.02;
-    FURN.tank = [AU0, AV0, gY + TH / 2]; const tnk = [];/* tnk: the gravel, the rocks: lit by the hood light whatever the room's doing */
+    FURN.tank = [AU0, AV0, gY + TH / 2]; const tnk = [], nf0 = g.children.length;/* nf0: all the tank adds from here gets a clear twin (the end) *//* tnk: the gravel, the rocks: lit by the hood light whatever the room's doing */
     add(parts, BX, AU0, AY + 0.003, AV0, TW + 0.02, 0.006, TD + 0.02, 0x1a1a1c);/* the leveling mat */
-    const gm = new THREE.MeshLambertMaterial({ color: 0xc8eee6, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
+    // the glass (2026-12-06, the owner: "more realistic"): clear face-on, greener and denser the more side-on you see it (the light runs
+    // through more of it), and the room laid on it in two soft streaks that slide as you move (a window's reflection); dark when the room is
+    const gm = new THREE.MeshLambertMaterial({ color: 0xdcf4ee, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }); gm.customProgramCacheKey = () => 'aqglass';
+    gm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '{vec3 vd=normalize(vViewPosition);float fr=pow(1.0-abs(dot(vd,normal)),2.5);vec3 r=reflect(-vd,normal);float s=r.x*0.8+r.y*0.55;float sk=smoothstep(0.09,0.0,abs(s-0.32))*0.8+smoothstep(0.035,0.0,abs(s+0.05))*0.5;outgoingLight*=mix(vec3(1.0),vec3(0.5,0.82,0.72),fr);outgoingLight+=outgoingLight*sk*0.9;diffuseColor.a=min(0.8,diffuseColor.a+0.5*fr+0.22*sk);}\n#include <opaque_fragment>'); };
     {const m = new THREE.Mesh(new THREE.BoxGeometry(TW, TH, TD), gm); m.position.set(AU0, FY + gY + TH / 2, AV0); m.renderOrder = 4; g.add(m); }
     for (const [a, b] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { add(lit, BX, a, gY + TH / 2, b, 0.004, TH, 0.004, 0xa4d4c8); add(parts, BX, a + (a < AU0 ? 0.0035 : -0.0035), gY + TH / 2, b + (b < AV0 ? 0.0035 : -0.0035), 0.0016, TH - 0.006, 0.0016, 0x50625c); }/* the glass edges, green as thick glass is; the silicone in each corner */
     for (const y of [gY, gY + TH]) { for (const b of [z0, z1]) add(lit, BX, AU0, y, b, TW, 0.0035, 0.0035, 0xa4d4c8); for (const a of [x0, x1]) add(lit, BX, a, y, AV0, 0.0035, 0.0035, TD, 0xa4d4c8); }
@@ -607,8 +610,12 @@ export function furnish() {
     const CAU = 'float cau(vec2 p,float t){vec2 i=p;float c=1.0;for(int n=0;n<4;n++){float tt=t*(1.0-3.5/float(n+1));i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));c+=1.0/length(vec2(p.x/(sin(i.x+tt)/0.005),p.y/(cos(i.y+tt)/0.005)));}c/=4.0;c=1.17-pow(c,1.4);return pow(abs(c),8.0);}';
     const wfx = (fs, add = false, side = THREE.FrontSide) => new THREE.ShaderMaterial({ uniforms: { uT, uR }, vertexShader: VS, fragmentShader: 'uniform float uT;uniform vec4 uR;varying vec2 vU;' + CAU + 'void main(){' + fs + '}', transparent: true, depthWrite: false, side, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
     const caus = (w, h, k, fade) => wfx(`vec2 p=vU*vec2(${w.toFixed(4)},${h.toFixed(4)})*110.0-250.0;float c=cau(p,uT*0.5+23.0)+0.5*cau(p*1.6+7.0,uT*0.7+5.0);gl_FragColor=vec4(vec3(0.6,0.9,1.0)*c*${k}*${fade},1.0);`, true);
-    {const m = new THREE.Mesh(new THREE.BoxGeometry(TW - 0.006, wy - gY - 0.004, TD - 0.006), new THREE.MeshBasicMaterial({ color: 0x1a7a8a, transparent: true, opacity: 0.2, depthWrite: false })); m.position.set(AU0, FY + (gY + wy) / 2, AV0); m.renderOrder = 3; g.add(m);
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(SW, SD), wfx(`vec2 p=vU*vec2(${SW.toFixed(4)},${SD.toFixed(4)}),a=vec2(${(x1 - 0.03 - AU0 + SW / 2).toFixed(4)},${(SD / 2 - 0.035).toFixed(4)});float w=sin(p.x*260.0+uT*1.7+sin(p.y*170.0-uT*1.1)*1.6)*sin(p.y*240.0-uT*1.3+sin(p.x*140.0+uT)*1.3),da=length(p-a);w+=sin(da*900.0-uT*14.0)*exp(-da*45.0)*0.8;float h=pow(max(0.0,w),5.0),d=length(p-uR.xy),e=uT-uR.z,ring=exp(-pow((d-e*0.07)*600.0,2.0))*max(0.0,1.0-e*0.7);gl_FragColor=vec4(mix(vec3(0.62,0.88,0.9),vec3(1.0),min(1.0,h+ring)),0.2+0.35*h+0.5*ring);`, false, THREE.DoubleSide));
+    /* the water itself: a soft blue-green that deepens toward the sand and the more of it you look through (side-on), clear near the top;
+       the light from the hood falling through it in faint wavering shafts */
+    {const WH = wy - gY - 0.004, wv = new THREE.ShaderMaterial({ uniforms: { uT }, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vP;varying vec3 vN;varying vec3 vV;void main(){vP=position;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.0);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}',
+        fragmentShader: `uniform float uT;varying vec3 vP;varying vec3 vN;varying vec3 vV;void main(){float h=clamp(vP.y/${WH.toFixed(4)}+0.5,0.0,1.0),fr=1.0-abs(dot(normalize(vV),normalize(vN)));vec3 c=mix(vec3(0.04,0.26,0.27),vec3(0.42,0.78,0.76),h*h);float sh=pow(0.5+0.5*sin(vP.x*170.0+vP.z*60.0+sin(uT*0.6+vP.x*40.0)*1.5),6.0)*(0.3+0.7*h);c+=vec3(0.18,0.3,0.28)*sh*0.35;gl_FragColor=vec4(c,mix(0.3,0.09,h)+0.16*fr+0.05*sh);}` });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(TW - 0.006, WH, TD - 0.006), wv); m.position.set(AU0, FY + (gY + wy) / 2, AV0); m.renderOrder = 3; g.add(m);
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(SW, SD), wfx(`vec2 p=vU*vec2(${SW.toFixed(4)},${SD.toFixed(4)}),a=vec2(${(x1 - 0.03 - AU0 + SW / 2).toFixed(4)},${(SD / 2 - 0.035).toFixed(4)});float w=sin(p.x*260.0+uT*1.7+sin(p.y*170.0-uT*1.1)*1.6)*sin(p.y*240.0-uT*1.3+sin(p.x*140.0+uT)*1.3),da=length(p-a);w+=sin(da*900.0-uT*14.0)*exp(-da*45.0)*0.8;{vec2 b=vec2(${(x1 - 0.022 - AU0 + SW / 2).toFixed(4)},${(SD / 2 + 0.01).toFixed(4)});float db=length(p-b);w+=sin(db*650.0-uT*16.0+sin(p.y*300.0+uT*3.0)*0.7)*exp(-db*26.0)*1.2;}float h=pow(max(0.0,w),5.0),d=length(p-uR.xy),e=uT-uR.z,ring=exp(-pow((d-e*0.07)*600.0,2.0))*max(0.0,1.0-e*0.7);gl_FragColor=vec4(mix(vec3(0.62,0.88,0.9),vec3(1.0),min(1.0,h+ring)),0.2+0.35*h+0.5*ring);`, false, THREE.DoubleSide));
       s.rotation.x = -PI / 2; s.position.set(AU0, FY + wy, AV0); s.renderOrder = 3; g.add(s);
       for (const b of [z1 - 0.0035, z0 + 0.0035]) { const ml = new THREE.Mesh(new THREE.PlaneGeometry(SW, 0.005), wfx(`float s=0.55+0.45*sin(vU.x*${(SW * 520).toFixed(1)}+uT*2.3)*sin(vU.x*${(SW * 190).toFixed(1)}-uT*1.4);float y=1.0-abs(vU.y-0.5)*2.0;gl_FragColor=vec4(0.86,0.97,1.0,y*y*s*0.55);`, false, THREE.DoubleSide)); ml.position.set(AU0, FY + wy - 0.0015, b); ml.renderOrder = 3.4; g.add(ml); }
       const bg = new THREE.Mesh(new THREE.PlaneGeometry(SW, wy - gY - 0.03), caus(SW, wy - gY - 0.03, 0.14, 'smoothstep(0.0,0.35,vU.y)*(1.0-0.45*vU.y)')); bg.position.set(AU0, FY + (gY + 0.03 + wy) / 2, z0 + 0.001); bg.renderOrder = 2; g.add(bg); }
@@ -618,8 +625,8 @@ export function furnish() {
       for (let k = 0; k < p.count; k++) { const z = p.getZ(k); p.setY(k, 0.018 + 0.022 * (0.5 - z / (TD - 0.008)) + 0.003 * rn()); cc.set(GV[(rn() * 6) | 0]); cc.toArray(c, k * 3); }
       gg.deleteAttribute('color'); gg.computeVertexNormals();
       const gc = document.createElement('canvas'); gc.width = 512; gc.height = 256; const q2 = gc.getContext('2d'); q2.fillStyle = '#3a3024'; q2.fillRect(0, 0, 512, 256);
-      const GP = [[38, 22, 34], [30, 12, 40], [32, 14, 30], [28, 18, 52], [210, 6, 26], [24, 30, 44], [36, 10, 62], [20, 40, 36], [200, 4, 62]];
-      for (let k = 0; k < 2600; k++) { const x = ar() * 512, y = ar() * 256, r = 2 + ar() * ar() * 7, e = 0.6 + ar() * 0.4, a = ar() * PI, [h, s, l] = GP[(ar() * GP.length) | 0], ll = l * (0.8 + ar() * 0.4);
+      const GP = [[38, 22, 34], [30, 12, 40], [32, 14, 30], [28, 18, 46], [210, 6, 26], [24, 30, 40], [36, 10, 50], [20, 40, 34], [200, 4, 46]];
+      for (let k = 0; k < 4200; k++) { const x = ar() * 512, y = ar() * 256, r = 1.4 + ar() * ar() * 4.5,/* (2026-12-06: finer, so the bed reads calm) */ e = 0.6 + ar() * 0.4, a = ar() * PI, [h, s, l] = GP[(ar() * GP.length) | 0], ll = l * (0.8 + ar() * 0.4);
         for (const [dx, dy] of [[0, 0], [512, 0], [-512, 0], [0, 256], [0, -256]]) { const X = x + dx, Y = y + dy; if (X < -12 || X > 524 || Y < -12 || Y > 268) continue;
           q2.fillStyle = 'rgba(8,6,4,.4)'; q2.beginPath(); q2.ellipse(X + r * 0.25, Y + r * 0.3, r, r * e, a, 0, TAU); q2.fill();
           const gr = q2.createRadialGradient(X - r * 0.35, Y - r * 0.35, r * 0.1, X, Y, r); gr.addColorStop(0, `hsl(${h},${s}%,${Math.min(92, ll + 18)}%)`); gr.addColorStop(1, `hsl(${h},${s}%,${ll * 0.7}%)`);
@@ -631,8 +638,8 @@ export function furnish() {
       {const m = new THREE.Mesh(gg.clone(), caus(TW, TD, 0.2, '1.0')); m.position.set(AU0, FY + gY + 0.0015, AV0); m.renderOrder = 2; g.add(m); }/* caustics, laid on it */
       // a pebble: a lumpy, flattened stone, every one turned and squashed its own way
       const PEB = new THREE.SphereGeometry(1, 9, 7), pp = PEB.attributes.position; for (let k = 0; k < pp.count; k++) { const x = pp.getX(k), y = pp.getY(k), z = pp.getZ(k), f = 0.85 + 0.15 * Math.sin(x * 3.1 + y * 2.3) * Math.cos(z * 2.7 - x); pp.setXYZ(k, x * f, y * f, z * f); } PEB.computeVertexNormals();
-      const PC = [0x8a7a66, 0x5e5448, 0x3a3634, 0xb8ad9a, 0xc8c2b6, 0x8a5a3e, 0x6a6e66, 0xa08a6a, 0x4a4038];
-      for (let k = 0; k < 46; k++) { const px = x0 + 0.01 + rn() * (TW - 0.02), pz = z0 + 0.01 + rn() * (TD - 0.02), s = 0.003 + rn() * 0.004; add(tnk, PEB, px, gY + 0.02 + 0.022 * (0.5 - (pz - AV0) / TD) + s * 0.35, pz, s * (0.8 + ar() * 0.5), s * (0.45 + ar() * 0.3), s, PC[k % PC.length], rn() * 3, ar() * 0.4, ar() * 0.4); }
+      const PC = [0x7a6c5a, 0x5e5448, 0x3a3634, 0x8e8474, 0x9a9488, 0x7a523a, 0x5e625a, 0x8a7860, 0x4a4038];/* (2026-12-06: smaller, quieter; the white ones read as spots) */
+      for (let k = 0; k < 46; k++) { const px = x0 + 0.01 + rn() * (TW - 0.02), pz = z0 + 0.01 + rn() * (TD - 0.02), s = (0.003 + rn() * 0.004) * 0.6; add(tnk, PEB, px, gY + 0.02 + 0.022 * (0.5 - (pz - AV0) / TD) + s * 0.35, pz, s * (0.8 + ar() * 0.5), s * (0.45 + ar() * 0.3), s, PC[k % PC.length], rn() * 3, ar() * 0.4, ar() * 0.4); }
       for (let k = 0; k < 90; k++) { const px = x0 + 0.008 + ar() * (TW - 0.016), pz = z0 + 0.008 + ar() * (TD - 0.016), s = 0.0018 + ar() * ar() * 0.004; add(tnk, PEB, px, gY + 0.0195 + 0.022 * (0.5 - (pz - AV0) / TD) + s * 0.3, pz, s * (0.8 + ar() * 0.5), s * (0.5 + ar() * 0.3), s, PC[(ar() * PC.length) | 0], ar() * 6, ar() * 0.5, ar() * 0.5); } }
     // the rocks: dragon stone (ochre clay, cratered, dark in its pits), the big one the java fern grows on and two smaller; a branch of
     // spider wood rising out from behind them (bark dark, the tips pale where it's worn); a moss ball in the front corner
@@ -671,7 +678,8 @@ export function furnish() {
       pl(TW - 0.008, wh, 0.85, 1.5).position.set(AU0, FY + gY + 0.002 + wh / 2, z0 + 0.0045);/* the back glass */
       pl(TW - 0.03, wh, 0.5, 3.2).position.set(AU0, FY + gY + 0.002 + wh / 2, AV0);/* the shaft, seen from the front */
       {const m = pl(TD - 0.02, wh, 0.5, 3.2); m.position.set(AU0, FY + gY + 0.002 + wh / 2, AV0); m.rotation.y = PI / 2; }/* and from the ends */
-      {const m = new THREE.Mesh(new THREE.PlaneGeometry(TW + 0.5, TD + 0.42), glowMat(glowTex([[0, 'rgba(150,220,240,.9)'], [0.4, 'rgba(110,190,220,.4)'], [1, 'rgba(60,140,180,0)']]), 1)); m.rotation.x = -PI / 2; m.position.set(AU0, FY + AY + 0.0075, AV0); m.renderOrder = 2; g.add(m); } }
+      /* the light out through the glass onto the counter: hugging the tank's foot, rippled with its caustics */
+      {const PW = TW + 0.5, PD = TD + 0.42, m = new THREE.Mesh(new THREE.PlaneGeometry(PW, PD), wfx(`vec2 q=(vU-0.5)*vec2(${PW.toFixed(3)},${PD.toFixed(3)});float d=length(max(abs(q)-vec2(${(TW / 2).toFixed(3)},${(TD / 2).toFixed(3)}),0.0)),f=exp(-d*15.0)*(1.0-smoothstep(0.17,0.24,d));vec2 p=q*150.0-250.0;float c=cau(p,uT*0.45+11.0);gl_FragColor=vec4(vec3(0.5,0.84,0.95)*f*(0.42+0.55*min(c,1.5)*exp(-d*6.0)),1.0);`, true)); m.rotation.x = -PI / 2; m.position.set(AU0, FY + AY + 0.0075, AV0); m.renderOrder = 2; g.add(m); } }
     // plants: one instanced set of leaves, each leaf re-posed every frame (swaying about its base; the stem plant's leaves ride its bend)
     const LF = (() => { const s = new THREE.Shape(); s.absellipse(0, 0.5, 0.5, 0.5, 0, TAU, false, 0); return new THREE.ShapeGeometry(s, 10); })(), LS = [];
     const fern = [x0 + 0.085, gY + 0.085, z0 + 0.05]; for (let k = 0; k < 8; k++) LS.push({ p: fern, yaw: k * 0.8 + 0.3, tilt: 0.25 + 0.35 * (k % 3) / 2, w: 0.014 + 0.004 * rn(), l: 0.075 + 0.03 * rn(), c: k % 2 ? 0x2e5a26 : 0x3e6e2e, ph: rn() * 6, amp: 0.1 });
@@ -680,6 +688,17 @@ export function furnish() {
       LS.push({ stem: st, f: 0, w: 0.0035, l: st.h, c: 0x5a8a3a }); const n = 12; for (let j = 1; j <= n; j++) for (const e of [0, PI]) { const t = j / n; LS.push({ stem: st, f: t, yaw: st.yaw + e + j * PI / 2, tilt: 1.05 - t * 0.35, w: 0.006 + 0.002 * (1 - t), l: 0.011 + 0.004 * (1 - t), c: new THREE.Color(0x5aa03a).lerp(new THREE.Color(0xe06a8a), Math.max(0, t - 0.45) * 1.6).getHex() }); }
       STEMS.push(st); }
     const lm = new THREE.InstancedMesh(LF, selfLit(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, emissive: 0x0c160a }), 1.0), LS.length); LS.forEach((q, i) => lm.setColorAt(i, new THREE.Color(q.c))); lm.instanceColor.needsUpdate = true; lm.frustumCulled = false; g.add(lm);
+    // (2026-12-06) a carpet of Monte Carlo over the open sand, lush in the middle of each patch and thinning at its edge (tiny round leaves in
+    // threes, each tipped its own way), and moss on the stones and up the wood at its forks: all still, merged in with the rocks
+    {let cs = 909; const cr2 = () => (cs = (cs * 16807) % 2147483647) / 2147483647, rk = [[x0 + 0.085, z0 + 0.05, 0.07, 0.055], [x0 + 0.15, z0 + 0.035, 0.036, 0.032], [x1 - 0.03, AV0 + 0.035, 0.016, 0.016], [x0 + 0.04, z0 + 0.088, 0.024, 0.022], [x1 - 0.075, z1 - 0.03, 0.016, 0.016], [x0 + 0.057, z1 - 0.027, 0.02, 0.014], [x1 - 0.044, z0 + 0.043, 0.022, 0.022]];
+      const okC = (u, v) => u > x0 + 0.006 && u < x1 - 0.006 && v > z0 + 0.006 && v < z1 - 0.006 && rk.every(r => ((u - r[0]) / r[2]) ** 2 + ((v - r[1]) / r[3]) ** 2 > 1), sy = (u, v) => gY + 0.0195 + 0.022 * (0.5 - (v - AV0) / (TD - 0.008)), CG = [0x58a83a, 0x4a9a30, 0x6ab848, 0x3e8a2a, 0x76c050];
+      for (const [cu, cv, R, n] of [[AU0 - 0.025, AV0 + 0.025, 0.05, 150], [AU0 + 0.065, AV0 + 0.005, 0.045, 120], [x0 + 0.03, AV0 + 0.035, 0.03, 45], [AU0 + 0.02, z1 - 0.012, 0.03, 60]])
+        for (let k = 0; k < n; k++) { const a = cr2() * TAU, r = R * Math.sqrt(cr2()), u = cu + Math.sin(a) * r, v = cv + Math.cos(a) * r; if (!okC(u, v)) continue; const y = sy(u, v) + 0.0022 + 0.0015 * (1 - r / R);
+          for (let j = 0; j < 3; j++) { const s = (0.0034 + 0.0016 * cr2()) * (1 - 0.3 * r / R); add(tnk, LF, u, y + 0.0008 * cr2(), v, s, s, s, CG[(cr2() * CG.length) | 0], j * 2.1 + cr2(), -PI / 2 + 0.15 + 0.45 * cr2()); } }
+      const MB = new THREE.IcosahedronGeometry(1, 1), MC = [0x2e5a1e, 0x3a6a24, 0x467a2a, 0x2a4e1a];
+      const moss = (u, y, v, s, n) => { for (let k = 0; k < n * 3; k++) { const a = cr2() * TAU, r = s * 1.1 * Math.sqrt(cr2()), q = s * (0.16 + 0.16 * cr2()); add(tnk, MB, u + Math.sin(a) * r, y + 0.35 * s * cr2() * (1 - r / s / 1.1), v + Math.cos(a) * r, q, q * (0.6 + 0.5 * cr2()), q, MC[(cr2() * MC.length) | 0], cr2() * TAU); } };/* (a tuft of little lumps: it reads fuzzy) */
+      moss(x0 + 0.06, gY + 0.08, z0 + 0.06, 0.012, 7); moss(x0 + 0.11, gY + 0.078, z0 + 0.065, 0.01, 6); moss(x0 + 0.15, gY + 0.049, z0 + 0.045, 0.008, 5); moss(x0 + 0.045, gY + 0.037, z0 + 0.095, 0.007, 4);/* on the stones */
+      moss(x0 + 0.13, gY + 0.1, z0 + 0.028, 0.006, 5); moss(x0 + 0.16, gY + 0.13, z0 + 0.024, 0.005, 4); moss(x0 + 0.11, gY + 0.14, z0 + 0.026, 0.0045, 3); moss(x0 + 0.155, gY + 0.085, z0 + 0.042, 0.0045, 3); }/* up the wood */
     g.add(new THREE.Mesh(mergeParts(tnk), selfLit(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0c0a08 }), 1.0)));
     const O = new THREE.Object3D(); O.rotation.order = 'YXZ'; const sd0 = sd;/* (the old four fish drew 100 numbers: put back after, so all built later stays as it was) */
     const sand = (u, v) => FY + gY + 0.0215 + 0.022 * (0.5 - (v - AV0) / (TD - 0.008));/* a cory's centre, sat on the gravel */
@@ -688,27 +707,36 @@ export function furnish() {
     // the fish: a merged body, the fins apart (clear), a tail that wags from its own pivot; forward is +z. FIN: base along -z, tip up
     const tri = v => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); q.computeVertexNormals(); return q; };
     const FIN = tri([0, 0, 0, 0, 1, -0.3, 0, 0, -1]), FORK = tri([0, 0, 0, 0, 1, -1, 0, 0.18, -0.62, 0, 0, 0, 0, -0.18, -0.62, 0, -1, -1]);
-    const bodyM = selfLit(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1a1614 }), 0.8), coryM = selfLit(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2c2224 }), 0.7),/* (the albinos lit through, a little) */
+    // (2026-12-06) a fish's body, one piece: a sphere drawn out deep and thin, full in the belly, blunt at the nose, narrowing to the tail's
+    // root (z: tail -1.08, nose +0.88); col(x, y, z) paints it on the sphere before it's shaped
+    const fishBody = (H, W, col) => { const q = new THREE.SphereGeometry(1, 18, 12).rotateX(PI / 2), p = q.attributes.position, cl = new Float32Array(p.count * 3), cc = new THREE.Color();
+      for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), t = z < 0 ? 1 + z * 0.62 : 1 - z * z * 0.12; p.setXYZ(k, x * W * t, y * H * t * (y < 0 ? 1.12 : 1), z < 0 ? z * 1.08 : z * 0.88); cc.set(col(x, y, z)).toArray(cl, k * 3); }
+      q.setAttribute('color', new THREE.BufferAttribute(cl, 3)); q.computeVertexNormals(); return q; };
+    // a sheen that comes up as the side turns from you (scales catching the light), its colour c
+    const sheen = (m, c, k) => { const o = m.onBeforeCompile, ck = m.customProgramCacheKey; m.onBeforeCompile = (sh, r) => { o(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{float fr=1.0-abs(dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=vec3(${c})*fr*fr*${k.toFixed(2)};}`); }; m.customProgramCacheKey = () => ck() + 'sh' + k; return m; };
+    const bodyM = sheen(selfLit(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x1a1614 }), 0.8), '0.55,0.7,0.8', 0.35), coryM = selfLit(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2c2224 }), 0.7),/* (the albinos lit through, a little) */
       finM = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, emissive: 0x1c2024 }), eyeM = new THREE.MeshBasicMaterial({ vertexColors: true });
     // the neon line: its colour is light it bends, so it runs electric blue to turquoise (a breath of violet) with the angle and the time
     const irM = new THREE.MeshLambertMaterial({ color: 0x0a2440 }); irM.customProgramCacheKey = () => 'neonline';
     irM.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float fr=1.0-abs(dot(normalize(vViewPosition),normal));float h=fr*1.8+uT*0.35+(gl_FragCoord.x+gl_FragCoord.y)*0.003;vec3 c=mix(vec3(0.05,0.35,1.0),vec3(0.0,0.95,0.8),0.5+0.5*sin(h*6.2832));c=mix(c,vec3(0.5,0.3,1.0),0.4*pow(0.5+0.5*sin(h*3.1+1.7),3.0));totalEmissiveRadiance+=c*(0.55+0.7*fr);}'); };
     const part = (L, z) => (geo, x, y, w, sx, sy, sw, c, rx = 0, ry = 0, rz = 0) => L.push({ g: geo, m: mat(x * z, y * z, w * z, rx, ry, rz, sx * z, sy * z, sw * z), c });
     const mk = (L, m, par, ro) => { const o = new THREE.Mesh(mergeParts(L), m); if (ro) o.renderOrder = ro; par.add(o); return o; };
-    const kit = (sz, B, Fi, E, St, m, tl, tc) => { const o = mk(B, m, g); mk(Fi, finM, o, 3.5); mk(E, eyeM, o); if (St) mk(St, irM, o);
+    const kit = (sz, B, Fi, E, St, m, tl, tc) => { const o = mk(B, m, g); mk(Fi, finM, o, 3.5); if (E.length) mk(E, eyeM, o);/* (the eyes now in the body: two draws a fish less) */ if (St) mk(St, irM, o);
       const tail = mk([{ g: FORK, m: mat(0, 0, 0, 0, 0, 0, 1, tl[0] * sz, tl[1] * sz), c: tc }], finM, o, 3.5); tail.position.set(0, tl[2] * sz, tl[3] * sz); return [o, tail]; };
     // two rainbow neon tetras: slim, olive-silver above, the line from the eye to the adipose, red low on the back half, clear fins
-    const N = [], neon = sz => { const B = [], Fi = [], E = [], St = [], b = part(B, sz), fi = part(Fi, sz), e = part(E, sz);
-      b(SP, 0, 0, 0, 0.24, 0.34, 1, 0x8a9a98); b(SP, 0, -0.12, 0.25, 0.25, 0.24, 0.62, 0xeef4f6); b(SP, 0, -0.12, -0.35, 0.25, 0.24, 0.62, 0xe41c28); b(SP, 0, 0.02, 0.6, 0.2, 0.26, 0.42, 0x86948e);
-      part(St, sz)(SP, 0, 0.1, 0.02, 0.254, 0.11, 0.8, 0xffffff);
-      for (const k of [-1, 1]) { e(SP, k * 0.15, 0.08, 0.72, 0.1, 0.11, 0.09, 0x0a0a0c); e(SP, k * 0.21, 0.11, 0.76, 0.035, 0.04, 0.03, 0xe8f6ff); e(SP, k * 0.16, 0.18, 0.72, 0.07, 0.03, 0.06, 0x3a9cff); fi(FIN, k * 0.2, -0.15, 0.42, 1, 0.3, 0.28, 0xeef2f4, 0.3, 0, -k * 1.9); }
+    const NB = fishBody(0.36, 0.21, (x, y, z) => y > 0.78 ? 0x5e6a5a : y > 0.3 ? 0x8a9a8a : y > -0.08 ? 0x2a6aa0 : z < 0.15 ? 0xe41c28 : 0xeef4f6);/* olive back, the line, red behind, silver belly */
+    const N = [], neon = sz => { const B = [], Fi = [], E = [], St = [], b = part(B, sz), fi = part(Fi, sz), e = b;
+      b(NB, 0, 0, 0, 1, 1, 1, null);
+      part(St, sz)(SP, 0, 0.06, 0.05, 0.228, 0.085, 0.72, 0xffffff);
+      for (const k of [-1, 1]) { e(SP, k * 0.1, 0.08, 0.7, 0.085, 0.09, 0.075, 0x0a0a0c); e(SP, k * 0.165, 0.1, 0.73, 0.03, 0.034, 0.026, 0xe8f6ff); e(SP, k * 0.13, 0.16, 0.7, 0.06, 0.028, 0.05, 0x3a9cff); fi(FIN, k * 0.2, -0.15, 0.42, 1, 0.3, 0.28, 0xeef2f4, 0.3, 0, -k * 1.9); }
       fi(FIN, 0, 0.3, 0.08, 1, 0.38, 0.36, 0xdfe6ea); fi(FIN, 0, -0.28, -0.02, 1, -0.3, 0.55, 0xeadcdc); fi(FIN, 0, 0.3, -0.62, 1, 0.12, 0.12, 0xc8d0d4);/* dorsal, the long anal, adipose */
       const [o, tail] = kit(sz, B, Fi, E, St, bodyM, [0.5, 0.6, 0, -0.9], 0xe8dede);
       const f = { o, tail, p: new THREE.Vector3(AU0 + (rn() - 0.5) * 0.12, FY + gY + 0.1 + rn() * 0.04, AV0 + (rn() - 0.5) * 0.05), vel: new THREE.Vector3(rn() - 0.5, 0, rn() - 0.5).multiplyScalar(0.03), dart: 0, pk: 0, li: -1, tg: new THREE.Vector3(), ph: rn() * 6, yaw: 0, pitch: 0 }; o.position.copy(f.p); N.push(f); };
     neon(0.0088); neon(0.0084);
     // two albino pygmy corys: pale pink, the gills pinker, red eyes high on the head, barbels, the tall dorsal and the little adipose
-    const C = [], cory = sz => { const B = [], Fi = [], E = [], b = part(B, sz), fi = part(Fi, sz), e = part(E, sz);
-      b(SP, 0, 0.02, -0.1, 0.33, 0.4, 0.9, 0xf4e6e0); b(SP, 0, 0.16, 0.12, 0.3, 0.3, 0.5, 0xf4e6e0); b(SP, 0, 0.0, 0.45, 0.33, 0.4, 0.45, 0xf2d4cc); b(SP, 0, -0.17, 0.74, 0.22, 0.18, 0.26, 0xf6e4dc); b(SP, 0, -0.2, 0.1, 0.3, 0.2, 0.7, 0xfff8f4);/* body, the hump in front of the dorsal, head (blood through the gill plates), the sloped snout, flat belly */
+    const CB = fishBody(0.4, 0.31, (x, y) => y < -0.5 ? 0xfff8f4 : Math.abs(y - 0.25) < 0.08 ? 0xecc0b8 : 0xf4e6e0);
+    const C = [], cory = sz => { const B = [], Fi = [], E = [], b = part(B, sz), fi = part(Fi, sz), e = b;
+      b(CB, 0, 0.02, -0.12, 1, 1, 0.95, null); b(SP, 0, 0.16, 0.12, 0.3, 0.3, 0.5, 0xf4e6e0); b(SP, 0, 0.0, 0.45, 0.33, 0.4, 0.45, 0xf2d4cc); b(SP, 0, -0.17, 0.74, 0.22, 0.18, 0.26, 0xf6e4dc); b(SP, 0, -0.2, 0.1, 0.3, 0.2, 0.7, 0xfff8f4);/* body, the hump in front of the dorsal, head (blood through the gill plates), the sloped snout, flat belly */
       for (const k of [-1, 1]) { b(SP, k * 0.06, 0.1, -0.12, 0.3, 0.035, 0.72, 0xecc0b8);/* where the two rows of plates meet */
         e(SP, k * 0.25, 0.12, 0.55, 0.075, 0.08, 0.075, 0xff1430); e(SP, k * 0.3, 0.15, 0.58, 0.022, 0.022, 0.02, 0xffffff);
         for (const j of [0, 1]) b(CY8, k * (0.05 + j * 0.07), -0.3, 0.93 - j * 0.06, 0.02, 0.2, 0.02, 0xf4d4cc, -0.9, 0, k * 0.5);/* the barbels */
@@ -733,8 +761,23 @@ export function furnish() {
       for (const k of [-1, 1]) L.push({ g: CY8, m: mat(k * 0.0014, 0.0072, 0.0012, 0, 0, -k * 0.45, 0.0003, 0.0032, 0.0003), c: 0x7a746a });
       const o = new THREE.Mesh(mergeParts(L), bodyM); g.add(o); return { o, u: x0 + 0.2, y: gY + 0.11, a: 0.5, sp: 0, t: 2 }; })();
     // a fine, steady stream off the air stone
-    const BN = 40, bm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: 0xf4feff, transparent: true, opacity: 0.8, depthWrite: false }), BN), BB = []; bm.frustumCulled = false; bm.renderOrder = 4; g.add(bm);
-    for (let k = 0; k < BN; k++) BB.push({ y: gY + 0.042 + (k / BN) * (wy - gY - 0.045), s: 0.0007 + rn() * 0.0008, sp: 0.1 + rn() * 0.05, ph: rn() * 6 });
+    // (2026-12-06) and the filter's: its water spilling off the lip in a thin falling sheet, driving fine bubbles down under the surface that
+    // drift off into the tank and rise again (the last 18 of the set, o)
+    const BN = 58, bm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: 0xf4feff, transparent: true, opacity: 0.8, depthWrite: false }), BN), BB = []; bm.frustumCulled = false; bm.renderOrder = 4; g.add(bm);
+    for (let k = 0; k < BN; k++) BB.push(k < 40 ? { y: gY + 0.042 + (k / BN) * (wy - gY - 0.045), s: 0.0007 + rn() * 0.0008, sp: 0.1 + rn() * 0.05, ph: rn() * 6 } : { o: 1, a: rn(), L: 1.2 + rn(), D: 0.03 + rn() * 0.05, zo: (rn() - 0.5) * 0.05, s: 0.0005 + rn() * 0.0006, ph: rn() * 6 });
+    {const m = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.017), wfx('float s=0.55+0.45*sin(vU.x*120.0+sin(vU.x*41.0)*2.0);float f=fract(vU.y*2.0+uT*3.2+sin(vU.x*37.0)*0.4);float st=smoothstep(0.0,0.3,f)*smoothstep(1.0,0.6,f),e=smoothstep(0.0,0.14,vU.x)*smoothstep(1.0,0.86,vU.x);gl_FragColor=vec4(0.86,0.96,1.0,(0.16+0.34*st*s)*e);', false, THREE.DoubleSide));
+      m.rotation.y = PI / 2; m.position.set(x1 - 0.0195, FY + wy + 0.0065, AV0 - 0.01); m.renderOrder = 3.5; g.add(m); }
+    // three cherry shrimp picking over the sand: red, the carapace and five tail segments arching down to the fan, a pale line down the
+    // back, long feelers, thin legs; one instanced set. They walk a few cm, stop and pick (bobbing), and walk on
+    const SH = [], sp_ = (geo, x, y, z, sx, sy, sz, c, rx = 0) => SH.push({ g: geo, m: mat(x, y, z, rx, 0, 0, sx, sy, sz), c }), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3();
+    const srod = (a, b, r, c) => { _d.subVectors(b, a); const l = _d.length(); SH.push({ g: CY8, m: new THREE.Matrix4().compose(new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, _d.normalize()), new THREE.Vector3(r, l, r)), c }); };
+    sp_(SP, 0, 0.0024, 0.0018, 0.0013, 0.0014, 0.0026, 0xc81c1c); sp_(SP, 0, 0.0037, 0.0012, 0.0005, 0.0002, 0.0014, 0xf0c8b8); srod(_a.set(0, 0.0028, 0.004), _b.set(0, 0.0033, 0.0068), 0.00025, 0xd83030);
+    for (let k = 0; k < 5; k++) sp_(SP, 0, 0.0026 - k * k * 0.00011, -0.0008 - k * 0.0014, 0.0012 - k * 0.00012, 0.0013 - k * 0.00013, 0.0009, k % 2 ? 0xc01818 : 0xd42a2a, 0.15 * k);
+    sp_(SP, 0, 0.0007, -0.0076, 0.0015, 0.00025, 0.0011, 0xe03a3a, 0.3);
+    for (const e of [-1, 1]) { sp_(SP, e * 0.0009, 0.0029, 0.0038, 0.00045, 0.00045, 0.00045, 0x1a0a0a); srod(_a.set(e * 0.0004, 0.003, 0.0045), _b.set(e * 0.003, 0.0055, 0.014), 0.00009, 0xd04040);
+      for (let k = 0; k < 5; k++) srod(_a.set(e * 0.0007, 0.0016, 0.003 - k * 0.0011), _b.set(e * 0.0022, 0, 0.0035 - k * 0.0012), 0.00012, 0xd84040); }
+    const shM = sheen(selfLit(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x200404 }), 0.6), '1.0,0.55,0.5', 0.3), NS = 3, smI = new THREE.InstancedMesh(mergeParts(SH), shM, NS); smI.frustumCulled = false; g.add(smI);
+    const gsy = (u, v) => FY + gY + 0.0195 + 0.022 * (0.5 - (v - AV0) / (TD - 0.008)), SR = [[AU0 + 0.02, AV0 + 0.03], [AU0 + 0.09, AV0 + 0.01], [AU0 - 0.07, AV0 + 0.04]].map(([u, v]) => ({ p: new THREE.Vector3(u, gsy(u, v), v), yaw: rn() * TAU, s: 'pick', t: 1 + rn() * 3, tu: u, tv: v, pitch: 0, ph: rn() * 6 }));
     // motes drifting in the water column, catching the light now and then
     const DN = 70, dp = new Float32Array(DN * 3), dc = new Float32Array(DN * 3), DD = [], dg = new THREE.BufferGeometry();
     for (let k = 0; k < DN; k++) DD.push({ x: x0 + 0.01 + rn() * (TW - 0.02), y: gY + 0.04 + rn() * (wy - gY - 0.05), z: z0 + 0.01 + rn() * (TD - 0.02), ph: rn() * 6, w: 0.3 + rn() });
@@ -757,20 +800,20 @@ export function furnish() {
     // a school of six ember tetras: little glowing orange fish, one instanced set; their bodies flex and their tails beat in the vertex
     // shader (ap: the beat's phase, aw: how hard, both per fish); each picks its own way through the tank, now and then tagging the lead
     {const EB = [], e = (geo, x, y, z, sx, sy, sz, c, rx = 0, ry = 0, rz = 0) => EB.push({ g: geo, m: mat(x, y, z, rx, ry, rz, sx, sy, sz), c });
-      e(SP, 0, 0, 0, 0.22, 0.32, 1, 0xff6a24); e(SP, 0, -0.1, 0.2, 0.2, 0.2, 0.62, 0xffa070); e(SP, 0, 0.05, -0.35, 0.18, 0.24, 0.6, 0xff5418); e(SP, 0, 0.12, 0.05, 0.16, 0.08, 0.75, 0xffc08a);
-      for (const k of [-1, 1]) { e(SP, k * 0.15, 0.07, 0.68, 0.09, 0.1, 0.08, 0x140806); e(SP, k * 0.2, 0.1, 0.72, 0.03, 0.035, 0.03, 0xfff0e0); e(FIN, k * 0.18, -0.15, 0.4, 1, 0.28, 0.26, 0xffb080, 0.3, 0, -k * 1.9); }
+      e(fishBody(0.33, 0.18, (x, y, z) => y > 0.7 ? 0xe0541a : y < -0.45 ? 0xffa070 : Math.abs(y - 0.2) < 0.1 && z > -0.6 ? 0xffb07a : z < -0.7 ? 0xff4a14 : 0xff6a24), 0, 0, 0, 1, 1, 1, null);
+      for (const k of [-1, 1]) { e(SP, k * 0.1, 0.07, 0.68, 0.08, 0.09, 0.07, 0x140806); e(SP, k * 0.16, 0.09, 0.71, 0.028, 0.032, 0.026, 0xfff0e0); e(FIN, k * 0.18, -0.15, 0.4, 1, 0.28, 0.26, 0xffb080, 0.3, 0, -k * 1.9); }
       e(FIN, 0, 0.3, 0.02, 1, 0.42, 0.36, 0xff7a3a); e(FIN, 0, -0.28, -0.1, 1, -0.3, 0.5, 0xff8a4a); e(FORK, 0, 0, -0.85, 1, 0.55, 0.6, 0xff6a2a);
-      const eg = mergeParts(EB), NE = 6, aw = new THREE.InstancedBufferAttribute(new Float32Array(NE), 1), ap = new THREE.InstancedBufferAttribute(new Float32Array(NE), 1); eg.setAttribute('aw', aw); eg.setAttribute('ap', ap);
+      const eg = mergeParts(EB), NE = 8, aw = new THREE.InstancedBufferAttribute(new Float32Array(NE), 1), ap = new THREE.InstancedBufferAttribute(new Float32Array(NE), 1); eg.setAttribute('aw', aw); eg.setAttribute('ap', ap);
       const emt = selfLit(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1006 }), 0.8), o0 = emt.onBeforeCompile;
       emt.onBeforeCompile = (sh, r) => { o0(sh, r); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aw;attribute float ap;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{float bz=clamp(0.3-position.z,0.0,1.8);transformed.x+=sin(ap-position.z*2.4)*aw*bz*bz*0.35;}'); };
-      emt.customProgramCacheKey = () => 'aqember';
+      emt.customProgramCacheKey = () => 'aqember'; sheen(emt, '1.0,0.62,0.3', 0.3);
       const em = new THREE.InstancedMesh(eg, emt, NE); em.frustumCulled = false; g.add(em);
       const lo3 = new THREE.Vector3(x0 + 0.025, FY + gY + 0.06, z0 + 0.022), hi3 = new THREE.Vector3(x1 - 0.03, FY + wy - 0.015, z1 - 0.018), pick = (f, near) => { if (near) f.tg.copy(near).add(w3.set((Math.random() - 0.5) * 0.05, (Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03)); else f.tg.set(lo3.x + Math.random() * (hi3.x - lo3.x), lo3.y + Math.random() * (hi3.y - lo3.y), lo3.z + Math.random() * (hi3.z - lo3.z)); f.tg.clamp(lo3, hi3); f.t = 2 + Math.random() * 5; f.cs = 0.018 + Math.random() * 0.03; };
       const EM = []; for (let k = 0; k < NE; k++) { const f = { p: new THREE.Vector3(AU0 + (ar() - 0.5) * 0.15, FY + gY + 0.09 + ar() * 0.06, AV0 + (ar() - 0.5) * 0.06), vel: new THREE.Vector3(ar() - 0.5, 0, ar() - 0.5).multiplyScalar(0.02), tg: new THREE.Vector3(), t: 0, cs: 0.03, ph: ar() * 6, yaw: 0, pitch: 0, s: 0.0078 + ar() * 0.0015 }; pick(f); EM.push(f); }
-      const dv = new THREE.Vector3(), sv = new THREE.Vector3();
-      FURN.anim.push(dt => { dt = Math.min(dt, 0.05);
+      const dv = new THREE.Vector3(), sv = new THREE.Vector3(), cE = new THREE.Vector3(), aE = new THREE.Vector3(), cw = new THREE.Vector3();
+      FURN.anim.push(dt => { dt = Math.min(dt, 0.05); cE.set(0, 0, 0); aE.set(0, 0, 0); for (const f of EM) { cE.add(f.p); aE.add(f.vel); } cE.multiplyScalar(1 / NE); aE.multiplyScalar(1 / NE);/* (a school: they keep to the others and swim their way) */
         EM.forEach((f, i) => { f.t -= dt; if (f.t <= 0 || f.p.distanceTo(f.tg) < 0.012) pick(f, i && Math.random() < 0.45 ? EM[0].p : null); if (Math.random() < dt * 0.08) { f.cs = 0.09; f.t = Math.min(f.t, 0.5); }/* a dart */
-          dv.copy(f.tg).sub(f.p).normalize().multiplyScalar(f.cs); sv.set(0, 0, 0); for (const o of EM) if (o !== f) { const d = f.p.distanceTo(o.p); if (d < 0.016) sv.addScaledVector(w3.copy(f.p).sub(o.p), (0.016 - d) * 40); }
+          dv.copy(f.tg).sub(f.p).normalize().multiplyScalar(f.cs); sv.set(0, 0, 0); for (const o of EM) if (o !== f) { const d = f.p.distanceTo(o.p); if (d < 0.016) sv.addScaledVector(w3.copy(f.p).sub(o.p), (0.016 - d) * 40); } if (i) sv.addScaledVector(cw.copy(cE).sub(f.p), 0.3).addScaledVector(aE, 0.45);
           const ry = (f.p.x - (x0 + 0.1)) / 0.09, rz = (f.p.z - (z0 + 0.05)) / 0.07; if (ry * ry + rz * rz < 1 && f.p.y < FY + gY + 0.11) sv.y += 0.03;/* over the rocks and the wood, not through them */
           f.vel.addScaledVector(dv.add(sv).sub(f.vel), Math.min(1, dt * 2.2)); f.p.addScaledVector(f.vel, dt); f.p.clamp(lo3, hi3); f.cs += (0.025 - f.cs) * dt * 0.8;
           const sp = f.vel.length(), ty = Math.atan2(f.vel.x, f.vel.z), tp = -Math.atan2(f.vel.y, Math.hypot(f.vel.x, f.vel.z)) * 0.6; let d = ty - f.yaw; d -= Math.round(d / TAU) * TAU; f.yaw += d * Math.min(1, dt * 6); f.pitch += (tp - f.pitch) * Math.min(1, dt * 4);
@@ -817,12 +860,35 @@ export function furnish() {
       {const s = sn; s.t -= dt; if (s.t < 0) { s.t = 3 + Math.random() * 8; s.sp = Math.random() < 0.3 ? 0 : 0.0012 + Math.random() * 0.0008; }/* the nerite: turning slowly, back from the edges */
         s.a += Math.sin(T * 0.23 + 1.3) * dt * 0.25; const cu = (AU0 - s.u) / (TW / 2), cy = (gY + 0.1 - s.y) / 0.06; if (Math.abs(cu) > 0.8 || Math.abs(cy) > 0.85) { let da = Math.atan2(-cu, cy) - s.a; da -= Math.round(da / TAU) * TAU; s.a += da * dt * 0.6; }
         s.u -= Math.sin(s.a) * s.sp * dt; s.y += Math.cos(s.a) * s.sp * dt; s.o.position.set(s.u, FY + s.y, z0 + 0.0016); s.o.rotation.set(0, 0, s.a); }
-      BB.forEach((b, i) => { b.y += b.sp * dt; if (b.y > wy - 0.003) { b.y -= wy - 0.003 - gY - 0.042; b.s = 0.0007 + Math.random() * 0.0008; } const h = b.y - gY, w = Math.sin(T * 11 + b.ph + b.y * 90) * (0.0006 + h * 0.012);
+      BB.forEach((b, i) => { if (b.o) { b.a += dt / b.L; if (b.a >= 1) { b.a -= 1; b.D = 0.03 + Math.random() * 0.05; b.zo = (Math.random() - 0.5) * 0.05; b.s = 0.0005 + Math.random() * 0.0006; } const a = b.a, y = wy - 0.004 - b.D * (a < 0.2 ? Math.sin(a / 0.2 * PI / 2) : 1 - (a - 0.2) / 0.8);
+          O.position.set(x1 - 0.022 - 0.07 * a + Math.sin(T * 9 + b.ph) * 0.001, FY + y, AV0 - 0.01 + b.zo * (0.4 + a) + Math.cos(T * 7 + b.ph) * 0.001); O.rotation.set(0, 0, 0); O.scale.setScalar(b.s * Math.min(1, a * 30) * Math.min(1, (1 - a) * 30)); O.updateMatrix(); bm.setMatrixAt(i, O.matrix); return; }
+        b.y += b.sp * dt; if (b.y > wy - 0.003) { b.y -= wy - 0.003 - gY - 0.042; b.s = 0.0007 + Math.random() * 0.0008; } const h = b.y - gY, w = Math.sin(T * 11 + b.ph + b.y * 90) * (0.0006 + h * 0.012);
         O.position.set(x1 - 0.03 + w, FY + b.y, AV0 + 0.035 + Math.cos(T * 8 + b.ph) * (0.0004 + h * 0.008)); O.rotation.set(0, 0, 0); O.scale.setScalar(b.s * (1 + h * 2.5)); O.updateMatrix(); bm.setMatrixAt(i, O.matrix); }); bm.instanceMatrix.needsUpdate = true;
+      SR.forEach((s, i) => { s.t -= dt; let tp = 0;/* the shrimp */
+        if (s.s === 'walk') { const du = s.tu - s.p.x, dv = s.tv - s.p.z, d = Math.hypot(du, dv); let dy = Math.atan2(du, dv) - s.yaw; dy -= Math.round(dy / TAU) * TAU; s.yaw += dy * Math.min(1, dt * 3);
+          if (d < 0.002 || s.t <= 0) { s.s = 'pick'; s.t = 1.5 + Math.random() * 4; } else { const k = Math.min(d, 0.007 * dt * Math.max(0, Math.cos(dy))); s.p.x += du / d * k; s.p.z += dv / d * k; } tp = 0.05 + Math.sin(T * 14 + s.ph) * 0.03; }
+        else { tp = 0.2 + Math.max(0, Math.sin(T * 7 + s.ph)) * 0.12; if (s.t <= 0) { let u, v, n = 0; do { const a = Math.random() * TAU, r = 0.015 + Math.random() * 0.04; u = s.p.x + Math.sin(a) * r; v = s.p.z + Math.cos(a) * r; } while (!free(u, v) && ++n < 20); if (n < 20) { s.tu = u; s.tv = v; s.s = 'walk'; s.t = 12; } else s.t = 1; } }
+        s.p.y = gsy(s.p.x, s.p.z); s.pitch += (tp - s.pitch) * Math.min(1, dt * 6); O.position.copy(s.p); O.rotation.set(s.pitch, s.yaw, 0, 'YXZ'); O.scale.setScalar(1.5); O.updateMatrix(); smI.setMatrixAt(i, O.matrix); }); smI.instanceMatrix.needsUpdate = true;
       DD.forEach((d, i) => { d.x += Math.sin(T * 0.13 + d.ph) * 0.002 * dt; d.y += (Math.sin(T * 0.17 + d.ph * 1.3) * 0.0015 - 0.0005) * dt; d.z += Math.cos(T * 0.11 + d.ph) * 0.0015 * dt; if (d.y < gY + 0.04) d.y = wy - 0.008;
         d.x = Math.min(x1 - 0.006, Math.max(x0 + 0.006, d.x)); d.z = Math.min(z1 - 0.006, Math.max(z0 + 0.006, d.z)); dp[i * 3] = d.x; dp[i * 3 + 1] = FY + d.y; dp[i * 3 + 2] = d.z;
         const b = (0.12 + 0.88 * Math.pow(Math.max(0, Math.sin(T * d.w + d.ph * 3)), 14)) * (0.45 + 0.55 * (d.y - gY) / TH); dc[i * 3] = b * 0.85; dc[i * 3 + 1] = b * 0.95; dc[i * 3 + 2] = b; });
-      dg.attributes.position.needsUpdate = dg.attributes.color.needsUpdate = true; }); }
+      dg.attributes.position.needsUpdate = dg.attributes.color.needsUpdate = true; });
+    /* IN ITS OWN COLOURS UNDER EVERY LOOK (2026-12-06, the owner: "i wanna see the aquarium in normal colors even in filters"): all of it (the
+       water, the glass, the fish, the plants, the gravel, its light) gets a twin in NOFILT, drawn in the clear pass like the TV and the lava lamp
+       and laid over the look's picture where the tank is (the frame and the counter follow the look). The twins share the meshes' geometry and
+       their world matrices (and the instanced sets their instances); unlit materials are shared, the lit ones copied (the clear pass has no lamps:
+       they light themselves a little more instead). One holder carries them all, its box the tank's, for the view test */
+    {const MC = new Map(), twin = m => { let c = MC.get(m); if (c) return c;
+        if (m.blending === THREE.AdditiveBlending) { c = m.clone(); if (m.isShaderMaterial) c.uniforms = m.uniforms; c.blending = THREE.CustomBlending; c.blendSrc = THREE.SrcAlphaFactor; c.blendDst = THREE.OneFactor; c.blendSrcAlpha = m.isMeshBasicMaterial ? THREE.OneFactor : THREE.ZeroFactor; c.blendDstAlpha = THREE.OneFactor; }/* (light added
+          to what's there, never a sheet of its own: the pool on the counter stays the look's; the glow behind the back glass counts as the tank) */
+        else if (!m.isMeshLambertMaterial) c = m; else { c = m.clone(); const ob = m.onBeforeCompile.bind(m), ck = m.customProgramCacheKey.bind(m);
+        c.onBeforeCompile = (sh, r) => { ob(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*0.42;'); }; c.customProgramCacheKey = () => ck() + 'nf'; } MC.set(m, c); return c; };
+      const hold = new THREE.Mesh(new THREE.BoxGeometry(TW + 0.5, TH + 0.08, TD + 0.42).translate(AU0, FY + gY + TH / 2, AV0), new THREE.MeshBasicMaterial({ visible: false })), TWN = [];
+      hold.matrixAutoUpdate = hold.matrixWorldAutoUpdate = false; hold.matrixWorld = g.matrixWorld;
+      for (const o0 of g.children.slice(nf0)) o0.traverse(o => { if (!o.material) return; const mt = twin(o.material), t = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mt, o.count) : o.isPoints ? new THREE.Points(o.geometry, mt) : new THREE.Mesh(o.geometry, mt);
+        if (o.isInstancedMesh) { t.instanceMatrix = o.instanceMatrix; t.instanceColor = o.instanceColor; }
+        t.matrixAutoUpdate = t.matrixWorldAutoUpdate = false; t.matrixWorld = o.matrixWorld; t.renderOrder = o.renderOrder; t.frustumCulled = false; hold.add(t); TWN.push([o, t]); });
+      NOFILT.add(hold); FURN.anim.push(() => { for (const [o, t] of TWN) { t.visible = o.visible; if (o.isInstancedMesh) t.count = o.count; } }); } }
 
   // ================= guitars on the walls. Each built facing +v (out of a wall that runs along u), body centre at (u, yc), on a wooden hanger
   // under the headstock. Outlines are splines through points (x across, y up the guitar, body centre at 0)

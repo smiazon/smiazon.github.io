@@ -241,7 +241,11 @@ function hot(L, dt = 0) {
   if (FURN.built) { if (inBedroom(L)) tryH('tv2', onBed(L) ? 0.4 : d(...FURN.tv2), 1.1, TVL(1), [FURN.tv2[0] + 0.03, 1.61, FURN.tv2[1]], 0.8, false, [FURN.tv2[0] + 0.07, FURN.tv2[1], 0.1, 0.54, 1.28, 1.95]);/* the bedroom set: from the bed, or up close */
     if (!inDogBed(L) && L.y < 0.3) tryH('dogbed', d(FURN.dog[0], FURN.dog[1]) * 0.5, 0.375, 'X curl up in your bed', [FURN.dog[0], 0.1, FURN.dog[1]], 0.6);/* (same 0.75 m reach, but it wins over the wall map right beside it) */
     if (H.woke && !onBed(L)) H.woke = false;/* (just up from the waking: the bed again once she's been off it) */
-    if (onBed(L) && !H.bedNap && !H.woke) tryH('bed', 0.35, 0.6, 'X get into bed', [0.75, 0.55, (FURN.bed[2] + FURN.bed[3]) / 2], 0.7);/* from on top of it: in, curled up; once in, X is the TV again */
+    /* (2026-12-06, the owner: curling up in bed easier, and the same on the pink blanket on the chaise) both are offered from beside them too, not only from on top; Miko steps up and curls up */
+    const rd = (r, u, v) => Math.hypot(Math.max(r[0] - u, 0, u - r[1]), Math.max(r[2] - v, 0, v - r[3]));
+    if (!onBed(L) && inBedroom(L) && !H.bedNap) { const e = rd(FURN.bed, L.u, L.v); if (e < 0.95) { tryH('bed', 0.3 + e * 0.6, 0.9, 'X curl up in bed', [0.75, 0.55, (FURN.bed[2] + FURN.bed[3]) / 2], 0.7); const c = C[C.length - 1]; if (c && c.k === 'bed') c.disc = [0.75, (FURN.bed[2] + FURN.bed[3]) / 2, 0.6, 0.3]; } }
+    if (!H.chaiseNap && L.v > 7.6) { const e = onChaise(L) ? 0 : rd(APT.chaise, L.u, L.v); if (e < 0.9) { tryH('blanket', 0.3 + e * 0.6, 0.9, 'X curl up on the blanket', [5.6, 0.56, 8.9], 0.6); const c = C[C.length - 1]; if (c && c.k === 'blanket') c.disc = [5.6, 8.9, 0.57, 0.36]; } }
+    if (onBed(L) && !H.bedNap && !H.woke) { tryH('bed', 0.35, 0.6, 'X curl up in bed', [0.75, 0.55, (FURN.bed[2] + FURN.bed[3]) / 2], 0.7); const c = C[C.length - 1]; if (c && c.k === 'bed') c.disc = [0.75, (FURN.bed[2] + FURN.bed[3]) / 2, 0.6, 0.3]; }/* from on top of it: in, curled up; once in, X is the TV again */
     if (FURN.tank) tryH('tank', d(FURN.tank[0], FURN.tank[1] + 0.3), 0.95, 'X look at the fish', [FURN.tank[0], FURN.tank[2], FURN.tank[1]], 0.35, false, [FURN.tank[0], FURN.tank[1], 0.175, 0.1, 0.945, 1.3]);/* (the line: the tank, not the counter under it) */
     if (FURN.piano) { const s = FURN.piano.seat; tryH('piano', L.y > 0.4 ? d(s[0], s[1]) * 0.5 : Math.hypot(L.u - (s[0] - 0.4), (L.v - s[1]) * 0.7), 0.7, 'X play piano', [FURN.piano.bench[0], 0.45, FURN.piano.bench[1]], 0.7, false, [FURN.piano.bench[0], FURN.piano.bench[1], 0.18, 0.48, 0, 0.53]); }/* (its line round the bench) *//* from in front of the bench, or on it */
     if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums', [s[0], 0.42, s[1]], 0.45, false, [s[0], s[1], 0.21, 0, 0.56]); }/* (its line round the throne) */
@@ -263,6 +267,7 @@ function use(h) {
   if (h.k === 'vibe') { startVibe(); return; }
   if (h.k === 'balradio') { tableRadio(); return; }
   if (h.k === 'bed') { const b = FURN.bed; settle(b[0] + 0.55, 0.56, (b[2] + b[3]) / 2, b[1], (b[2] + b[3]) / 2); H.bedNap = true; return; }/* in, by the pillows, facing the TV */
+  if (h.k === 'blanket') { settle(5.6, 0.55, 8.9, 4.4, 8.3); H.chaiseNap = true; return; }/* onto the pink throw, curled, facing the room */
   if (h.k === 'records') { goTo(null, APT.records); openFlow(true); }
   if (h.k === 'map') { const sp = wallMapSpot(); if (sp) goTo(null, [sp[0] + 0.5, sp[1]]); openWallMap(); }
   if (h.k === 'dogbed') { const [u, v] = FURN.dog; settle(u, 0.1, v, u - 1, v + 0.1); H.nap = true; } }/* in, turned round to face the room (the bed's against the map wall now), and down at once */
@@ -270,7 +275,7 @@ function use(h) {
 // ---------------------------------------------------------------- busy: Miko is in the middle of something (an instrument, the TV or the console, the balcony chair,
 // curled up in a bed, in the bath, at the fish, the records, eating): the tools that would break it (the telescope, the camera, the glasses
 // case, the radio, the map, the glasses, home) wait; only the moment's own keys and its way out work. One check, read by every tool's key.
-export function busy() { if (!S.indoor) return false; return !!(S.tvFocus || H.flow || H.tank || PLAY.on || VB.on || H.nap || H.bedNap || (rip && rip.in) || dog.eatT > 0 || wallMapOpen() || actBusy()); }
+export function busy() { if (!S.indoor) return false; return !!(S.tvFocus || H.flow || H.tank || PLAY.on || VB.on || H.nap || H.bedNap || H.chaiseNap || (rip && rip.in) || dog.eatT > 0 || wallMapOpen() || actBusy()); }
 S.busy = busy; window.__mikoBusy = busy;
 // ---------------------------------------------------------------- keys (capture phase, before the game's own handlers)
 addEventListener('keydown', e => {
@@ -313,12 +318,13 @@ export function updateHome(dt) {
   if (indoor) { furnish(); for (const f of FURN.anim) f(dt); }/* the fish, the plants, the bubbles, the plasma ball */
   if (H.nap && !dog.mv && (dog.speed > 0.15 || !inDogBed(L))) H.nap = false;/* (not while she's still getting in) */
   if (H.bedNap && !dog.mv && (dog.speed > 0.15 || !onBed(L))) H.bedNap = false;
+  if (H.chaiseNap && !dog.mv && (dog.speed > 0.15 || !onChaise(L))) H.chaiseNap = false;
   updatePlay(dt, L, indoor); updateVibe(dt, L, indoor); tubRipples(dt, L);
   if (H.tank && (!indoor || (L && Math.hypot(L.u - FURN.tank[0], L.v - FURN.tank[1]) > 1.8))) setTank(false);/* she wandered off */
   // lying flat (lieWant) on the sofa, the chaise or on top of the bed once she's been still a moment; curled up (curlWant, which wins) in
   // her pink bed or once she's got into bed (X); miko.js reads both
   const still = (dog.idleT > 1.5) && !S.tvFocus;
-  dog.curlWant = !!(indoor && ((inDogBed(L) && (dog.idleT > 1.8 || H.nap)) || (H.bedNap && onBed(L))));/* (her pink bed: still for 1.8 s and she curls up in it; any step gets her up) */
+  dog.curlWant = !!(indoor && ((inDogBed(L) && (dog.idleT > 1.8 || H.nap)) || (H.bedNap && onBed(L)) || (H.chaiseNap && onChaise(L))));/* (her pink bed: still for 1.8 s and she curls up in it; any step gets her up) */
   { const T = APT.tub; dog.tubWant = !!(indoor && T && L && L.u > T[0] && L.u < T[1] && L.v > T[2] && L.v < (T[6] || T[3]) && L.y < T[4] + 0.1 && dog.idleT > 0.3); }/* (down in the tub, still: she sits in the water, head and shoulders out) */
   dog.lieWant = !!(indoor && !dog.curlWant && still && (onChaise(L) || onCouch(L) || onBed(L)));
   dog.soft = !!(indoor && L && (onChaise(L) || onCouch(L) || onBed(L) || (inDogBed(L) && L.y > 0.04)));/* (soft underfoot: actors.js sinks her steps a little) */

@@ -45,6 +45,9 @@ function cut(c) { const R = Math.max(0.12, (c.size || 0.4) * 0.62), R2 = R * R, 
       out.push(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z, _c.x, _c.y, _c.z); } };
   APT.group.updateMatrixWorld();
   if (c.box) return cutBox(c.box);
+  if (c.disc) { const [u, v, y, r] = c.disc, N = 40, Y = (APT.fy || 0) + y, o = APT.group.localToWorld(new THREE.Vector3(u, Y, v));/* (2026-12-06, the owner: the bed's spot a little circle, not bits of the duvet) a flat disc in the flat's frame, its outline the circle */
+    for (let i = 0; i < N; i++) { const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2; _b.set(u + Math.cos(a0) * r, Y, v + Math.sin(a0) * r); APT.group.localToWorld(_b); _c.set(u + Math.cos(a1) * r, Y, v + Math.sin(a1) * r); APT.group.localToWorld(_c); out.push(o.x, o.y, o.z, _b.x, _b.y, _b.z, _c.x, _c.y, _c.z); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); return geo; }
   if (c.obj) { c.obj.updateMatrixWorld(true); c.obj.traverse(o => { if (!o.isMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return; const m = o.material; if (m && (m.blending === THREE.AdditiveBlending || m.map === undefined && false)) return;
       const P = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : P.count; for (let t = 0; t < n; t++) { _a.fromBufferAttribute(P, ix ? ix.getX(t) : t).applyMatrix4(o.matrixWorld); out.push(_a.x, _a.y, _a.z); } });
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); return geo; }/* (a thing of its own, not in the flat's meshes: the opening's glasses, the radio) */

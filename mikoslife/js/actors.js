@@ -200,7 +200,20 @@ export function applyCustom(c){
   D.hat.visible=c.hat==='tuque';D.beret.visible=c.hat==='beret';hatMat.color.set(c.hatColor);noseMat.color.set(c.nose);
 }
 applyCustom(custom);
-export const ringFx=new THREE.Mesh(new THREE.RingGeometry(0.9,1,40).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:new THREE.Color(0.6,0.9,1),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:0}));ringFx.renderOrder=8;scene.add(ringFx);export let ringT={v:9};
+/* the bark (2026-12-06, the owner: "more handdrawn like the white line concept"): no blue glow ring now, but white marker strokes round her, the
+   pickline.js way: three broken arcs and a fainter second pass of the pen, wobbling, redrawn 8 times a second (a boil), spreading and fading */
+const ringMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uA:{value:0},uT:{value:0},uS:{value:1}},
+  vertexShader:'varying vec2 vU;void main(){vU=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:`uniform float uA,uT,uS;varying vec2 vU;
+float h1(float x){return fract(sin(x*127.1)*43758.5453);}
+float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(h1(i),h1(i+1.0),f);}
+void main(){float r=length(vU),a=atan(vU.y,vU.x),st=floor(uT*8.0),w=0.022/uS+0.006;
+  float r0=0.86+(n1(a*2.2+st*1.7)-0.5)*0.09,r1=0.8+(n1(a*2.6+st*2.3+9.0)-0.5)*0.11;
+  float gap=step(0.16,fract(a/6.2831853*3.0+0.08+h1(st)*0.06));/* (three strokes, lifted between) */
+  float pr=0.65+0.35*n1(a*9.0+st*3.0);/* (the pen's pressure) */
+  float e=(1.0-smoothstep(w*0.5,w,abs(r-r0)))*gap*pr,e2=(1.0-smoothstep(w*0.35,w*0.7,abs(r-r1)))*step(0.42,fract(a/6.2831853*2.0+0.3))*0.5;
+  float al=max(e,e2)*uA;if(al<0.01)discard;gl_FragColor=vec4(1.0,1.0,1.0,al);}`});
+export const ringFx=new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-PI/2),ringMat);ringFx.onBeforeRender=()=>{ringMat.uniforms.uA.value=ringFx.material.opacity;ringMat.uniforms.uS.value=ringFx.scale.x;ringMat.uniforms.uT.value=performance.now()/1000;};ringFx.renderOrder=8;scene.add(ringFx);export let ringT={v:9};
 
 const GAITS={walk:{off:[0.25,0.75,0,0.5],duty:0.64,A:0.36,K:0.7,stride:0.36},trot:{off:[0,0.5,0.5,0],duty:0.5,A:0.5,K:1.0,stride:0.62},gallop:{off:[0.58,0.48,0.0,0.1],duty:0.32,A:0.95,K:1.4,stride:1.55}};
 const _wp=new V3();

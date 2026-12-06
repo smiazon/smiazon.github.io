@@ -189,8 +189,8 @@ export const STYLES=[
   {name:'SEASONS · winter, spring, summer, fall',mode:21,pal:0,mix:0,fig:0,vibe:'snow',alts:4,altSet:[null,{mode:34,vibe:'spring'},{mode:39,vibe:'summer'},{mode:33,vibe:'autumn'}],lab:1},/* (was WINTER; the only pair whose looks bring their own weather: snow, spring showers, falling leaves) *//* (2026-11-30, round 4, the owner: "get rid of seasons, put it in the dev settings": out of the case, in the Lab (lab:1, dev only) with its four looks; the town's own seasons still turn at dawn) */
   {name:'SILENT FILM · 1925, sixteen frames a second',mode:22,pal:0,mix:0,fig:0,vibe:'film',off:1},
   {name:'CHROME · a city of mirrors',mode:23,pal:0,mix:0,fig:0,vibe:'dawn',alts:2,altSet:[null,{vibe:'rainmirror'}],off:1},
-  {name:'STARRY NIGHT · Van Gogh\'s sky over the town',mode:24,pal:0,mix:0,fig:0,vibe:'starry',pix:3,pss:2},/* (2026-12-01, round 5: in pixels, the default's pixels laid over its own look) *//* (2026-11-30, round 4: Lantern night went, the owner didn't want it) */
-  {name:'NO GLASSES · a dog\'s eyes',mode:35,pal:0,mix:0,fig:0,fov:16,pix:3,pss:2,tod:'dog'},/* (2026-12-01, round 5: the default is the dog's eyes in pixels: Pixel's pipeline, pss twice the grid, no dither, the far town into the air) *//* (Miko's own view, what a new game starts with: blue and yellow, soft far off, a little more in the dark, a wider view) */
+  {name:'STARRY NIGHT · Van Gogh\'s sky over the town',mode:24,pal:0,mix:0,fig:0,vibe:'starry',pix:4,pss:2},/* (2026-12-06, the owner: "more pixelated and not blurry. and gray": a coarser grid, no glow, its own colours rich) *//* (2026-12-01, round 5: in pixels, the default's pixels laid over its own look) *//* (2026-11-30, round 4: Lantern night went, the owner didn't want it) */
+  {name:'NO GLASSES · a dog\'s eyes',mode:35,pal:0,mix:0,fig:0,fov:16,pix:3,pss:2,tod:'dog',mask:1},/* (2026-12-06: the figure mask on, so the people stand out: fig4) *//* (2026-12-01, round 5: the default is the dog's eyes in pixels: Pixel's pipeline, pss twice the grid, no dither, the far town into the air) *//* (Miko's own view, what a new game starts with: blue and yellow, soft far off, a little more in the dark, a wider view) */
   {name:'RED · the whole town under a red moon',mode:25,pal:0,mix:0,fig:0,vibe:'neon',alts:2,altSet:[null,{vibe:'blackout'}],off:1},
   {name:'CYBERPUNK · LED towers like Chongqing, the old port in neon',mode:37,pal:0,mix:0,fig:0,vibe:'cyber',mask:1,off:1},/* (was ECHO: the sonar pulses belonged to its vibe and stay retired with it) */
   {name:'TINY PLANET · a sunny cel-shaded day on a little round world',mode:12,pal:0,mix:0,fig:0,vibe:'tiny',fov:18,curve:0.0085,alts:2,altSet:[null,{curve:-0.0045}],off:1},/* a whole other vibe: daylight, teal sky, ink lines, a fisheye globe; flipped, the ground curves up and the town wraps over your head */
@@ -296,6 +296,8 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
   float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
   float lin(vec2 uv){float d=texture2D(tD,uv).r;return cnear*cfar/(cfar-d*(cfar-cnear));}
   float fig(vec2 uv){return texture2D(tM,uv).r>0.5&&texture2D(tMD,uv).r<=texture2D(tD,uv).r+0.00002?1.0:0.0;}
+  /* (2026-12-06, no glasses) a figure anywhere in the four texels a pixel look's one pixel is made of: a far walker one texel wide still counts */
+  float fig4(vec2 uv){if(texture2D(tM,uv).r<0.01)return 0.0;vec2 h=px*0.5;return max(max(fig(uv+vec2(-h.x,-h.y)),fig(uv+vec2(h.x,-h.y))),max(fig(uv+vec2(-h.x,h.y)),fig(uv+vec2(h.x,h.y))));}
   float b2(vec2 a){a=floor(a);return fract(dot(a,vec2(0.5,a.y*0.75)));}
   float b4(vec2 a){return b2(0.5*a)*0.25+b2(a);}
   /* THE SPECKLE PRINT's grain (2026-11-30, round 4, the owner's risograph reference): grains of a few screen pixels (one grain ~ 1/760 of the
@@ -337,8 +339,6 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
   vec3 sgKeep(vec3 col,vec2 uv,float vg){if(sgK<0.001)return col;vec4 m=texture2D(tM,uv);if(m.g<0.5||m.r>0.5||sgn(uv)<0.5)return col;
     float e=(sgn(uv+vec2(px.x*1.5,0.0))+sgn(uv-vec2(px.x*1.5,0.0))+sgn(uv+vec2(0.0,px.y*1.5))+sgn(uv-vec2(0.0,px.y*1.5)))*0.25;
     vec3 tc=1.0-exp(-(sS(uv)+texture2D(tB,uv).rgb*bloom*0.3)*1.5);tc=mix(tc,todG(tc),0.3)*mix(1.0,vg,0.5);return mix(col,tc,sgK*mix(0.5,1.0,e));}
-  vec3 grade(vec3 c){float l=dot(c,vec3(0.299,0.587,0.114));
-    c=mix(c,c*vec3(0.86,0.96,1.1),(1.0-l)*0.45); c=mix(c,c*vec3(1.16,1.0,0.76),smoothstep(0.35,1.0,l)*0.6); c+=vec3(0.010,0.012,0.016);
   /* FLAT PAINTED THINGS (2026-12-06, the owner: "the graffiti on the floor and other things like that are not visible in nuit claire", "same with
      other filters like ligne claire and minuit"): chalk, murals, road paint and crossings, posters, menu boards, ghost signs lie at the depth and
      normal of what's under them, so the ink (depth, normals) never finds them and the bands flatten their colours away. They are drawn into the
@@ -354,6 +354,8 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
     float ef=max(length(a2-b2),length(d2-e2))*dot(sc,vec3(0.333));ed=max(ed,ef*0.55*smoothstep(0.08,0.17,ed/max(ef,1e-3))*(1.0-smoothstep(0.06,0.14,ed)));/* (close up a mark's edge is soft over many pixels: read wider, only on a slope (a sharp edge two pixels off is no slope here), so the line stays thin) */
     float La=dot(a+b+d+e,W)*0.25,mx=max(c0.r,max(c0.g,c0.b)),st=(mx-min(c0.r,min(c0.g,c0.b)))/max(mx,1e-3);
     return vec3(smoothstep(0.12,0.34,ed),smoothstep(0.08,0.4,st)*smoothstep(0.03,0.2,mx),clamp((L-La)/max(La,0.05),-1.0,1.0));}
+  vec3 grade(vec3 c){float l=dot(c,vec3(0.299,0.587,0.114));
+    c=mix(c,c*vec3(0.86,0.96,1.1),(1.0-l)*0.45); c=mix(c,c*vec3(1.16,1.0,0.76),smoothstep(0.35,1.0,l)*0.6); c+=vec3(0.010,0.012,0.016);
     c=mix(vec3(l),c,mix(0.62,1.05,smoothstep(0.3,0.9,l))); c=clamp((c-0.035)*1.1,0.0,1.0); return pow(c,vec3(1.08));}
   /* a soft shoulder for sun-struck walls: brightness rolls off past 0.7 instead of clipping into one flat colour */
   vec3 shoulder(vec3 g){float L=dot(g,vec3(0.299,0.587,0.114));return L>0.7?g*(0.7+(L-0.7)/(1.0+(L-0.7)*2.6))/L:g;}
@@ -488,7 +490,12 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
           col=mix(col,vec3(0.05,0.05,0.07),smoothstep(0.05,0.12,dedge(vUv,1.2))*0.55*far);col=mix(col,vec3(0.8,0.82,0.86),1.0-exp(-d0*0.004));}
         col=(col+texture2D(tB,vUv).rgb*bloom*(sky?0.3:0.12))*vig;}}
       else if(mode<24.5){ // STARRY NIGHT: the town as it is; only the sky is Van Gogh's painting (LANTERN NIGHT: the same, under a plain night sky)
-        if(sky)col=texture2D(tS,vUv).rgb;else{vec3 g=grade(c);float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.88,0.95,1.12),g*vec3(1.1,1.02,0.82),smoothstep(0.2,0.7,l));col=(g+texture2D(tB,vUv).rgb*bloom*vec3(1.0,0.9,0.5)*(alt>0.5?0.6:0.35))*vig;}col=pxQ(col);}/* (round 5: in pixels) */
+        /* (2026-12-06, the owner: "more pixelated and not blurry. and gray": the glow's soft halo was the blur, and Pixel's tones (pxQ) snapped every
+           quiet colour to grey. Now a coarser grid (pix 4), no glow but a touch on the lamps, the colours pushed to the painting's own: the shade
+           ultramarine, the light chrome yellow, each channel in eight steps, so the hue holds and nothing goes grey) */
+        vec3 g=sky?texture2D(tS,vUv).rgb:1.0-exp(-(sS(vUv)+b*bloom*0.25)*1.5);float l=dot(g,vec3(0.299,0.587,0.114));g=max(mix(vec3(l),g,sky?1.45:1.6),0.0);
+        g=mix(g,g*vec3(0.5,0.72,1.5)+vec3(0.0,0.015,0.07),(1.0-smoothstep(0.06,0.5,l))*0.8);g=mix(g,g*vec3(1.2,1.06,0.5)+vec3(0.07,0.05,0.0),smoothstep(0.42,0.85,l)*0.75);
+        vec3 q=floor(sqrt(clamp(g*(sky?1.0:vig),0.0,1.0))*7.0+0.5)/7.0;col=q*q;}/* (round 5: in pixels) */
       else if(mode<25.5){
         if(alt>0.5){ // FLASHLIGHT: a total blackout; the only light is the little torch Miko carries
           vec3 wp=camPos+camRot*vpos(vUv),v=wp-torchP;float dl=max(length(v),0.01);float cone=sky?0.0:smoothstep(0.83,0.95,dot(v/dl,torchD))*(1.0-smoothstep(7.0,20.0,dl));float spill=sky?0.0:exp(-dl*0.45)*1.8;/* (round Miko the torch's own glow: he never disappears) */
@@ -552,12 +559,16 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
            rather than stretched, and soft at the rim, where a dog's eye sees motion more than detail */
         vec2 dq=vUv-0.5,da=dq*vec2(px.y/px.x,1.0);float r2=dot(da,da)/max(dot(vec2(0.5*px.y/px.x,0.5),vec2(0.5*px.y/px.x,0.5)),1e-4);vec2 du=0.5+dq*(0.9+0.1*r2);du=(floor(du/(2.0*px))+0.5)*2.0*px;sU=du;/* (round 5, in pixels: the lens's read snapped to a screen pixel's middle, where one bilinear read is the mean of its four, so the pixels hold still) */
         b=texture2D(tB,du).rgb;c=1.0-exp(-(sS(du)+b*bloom*1.25)*1.5);d0=lin(du);sky=d0>cfar*0.5;
-        float sb=max(sky?0.45:smoothstep(16.0,120.0,d0),smoothstep(0.45,1.0,r2)*0.7);vec3 g=c;
+        float fg=fig4(du);/* (2026-12-06, the owner: "no glasses makes us see no humans": the people folded into the street's ochre and grey, went soft past 16 m and into the air, and by night into the dark. Now from the figure mask: sharp, out of the air, their colours kept, lifted by night, a dark line round them) */
+        float sb=max(sky?0.45:smoothstep(16.0,120.0,d0),smoothstep(0.45,1.0,r2)*0.7)*(1.0-fg);vec3 g=c;
         if(sb>0.01){vec2 o=px*(1.6+1.4*smoothstep(0.45,1.0,r2));vec3 s4=(texture2D(tS,du+o).rgb+texture2D(tS,du-o).rgb+texture2D(tS,du+vec2(o.x,-o.y)).rgb+texture2D(tS,du+vec2(-o.x,o.y)).rgb)*0.25;g=mix(g,1.0-exp(-(s4+b*bloom*1.25)*1.5),sb*0.75);}/* (no blur near the middle: only the far town and the rim go soft) */
-        if(!sky){float dk=smoothstep(14.0,380.0,d0);g=mix(g,mix(vec3(0.07,0.16,0.21),vec3(0.6,0.72,0.84),lk.x)+g*0.4,dk*0.6);}/* (round 5, Pixel's depth: the far town into the air, its colour by the hour) */
+        if(!sky){float dk=smoothstep(14.0,380.0,d0);g=mix(g,mix(vec3(0.07,0.16,0.21),vec3(0.6,0.72,0.84),lk.x)+g*0.4,dk*0.6*(1.0-fg*0.9));}/* (round 5, Pixel's depth: the far town into the air, its colour by the hour) */
         vec3 L=g*g;vec3 dc=vec3(dot(L.rg,vec2(0.29275,0.70725)));dc.b=L.b+0.02234*(L.g-L.r);dc=sqrt(max(dc,0.0));/* the dichromat's view (Viénot): red and green read as one */
         float l=dot(dc,vec3(0.299,0.587,0.114));dc=mix(vec3(l),dc,0.88);dc=mix(dc,grade(dc),0.35);
         dc+=vec3(0.016,0.018,0.024)*(1.0-smoothstep(0.0,0.3,l));dc=pow(max(dc,0.0),vec3(0.93));/* the dark lifted a little: more rods */
+        if(fg>0.5){float fl=dot(dc,vec3(0.299,0.587,0.114));dc=mix(vec3(fl),dc,1.3);dc=mix(dc,dc*1.5+0.08,1.0-lk.x);}/* (a dog sees people first: their colours fuller, by night out of the dark) */
+        else{vec2 o2=2.0*px;if(texture2D(tM,du+vec2(o2.x,0.0)).r+texture2D(tM,du-vec2(o2.x,0.0)).r+texture2D(tM,du+vec2(0.0,o2.y)).r+texture2D(tM,du-vec2(0.0,o2.y)).r>0.01){
+          float fo=max(max(fig4(du+vec2(o2.x,0.0)),fig4(du-vec2(o2.x,0.0))),max(fig4(du+vec2(0.0,o2.y)),fig4(du-vec2(0.0,o2.y))));dc=mix(dc,vec3(0.035,0.035,0.05),fo*0.85);}}/* (one pixel of ink round them) */
         col=pxQ(dc*mix(1.0,vig,0.45));}/* (round 5: in pixels, Pixel's steps; the rods' moving grain went: no dither, nothing crawls) */
       else if(mode<36.5){ // MINUIT (2026-11-30, was the sepia postcard): a vintage print laid in a running colour gradient, indigo through magenta and rose to peach by
         /* night, teal through coral to cream by day; (round 4) printed in grain like the owner's risograph reference, no static. Its people
@@ -598,6 +609,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         float lc=smoothstep(0.26,0.42,ts)*(1.0-smoothstep(0.6,0.8,ts))*(1.0-sk0*0.7)*(1.0-wm*0.8)*mix(1.0,0.35+0.65*cool,dw);r=mix(r,LIME*mix(0.85,1.0,ts),step(n2,lc*0.05));/* (lime grain in the violet and magenta mids, never over the orange) */
         float fr=smoothstep(0.03,0.28,bl)*(1.0-smoothstep(0.45,1.0,bl+t*0.3));r=mix(r,LIME,step(n2,fr*mix(0.14,0.07,dw)));/* (speckle tuning: the lime sparse) *//* (a lime grain round each light; its core stays gold and cream) */
         r*=0.97+0.04*vn(fc*0.5);/* (the paper's grain) */
+        r=mix(r,mix(A,B,0.3),dk.x*0.85*(1.0-smoothstep(70.0,140.0,dm0)));/* (and drawn in the shade's ink where their colour turns) */
         float f0=fig(vUv);if(f0>0.5){float rim=0.0,eg=0.0,dm=smoothstep(0.35,0.65,dw);for(int i=0;i<8;i++){float an=float(i)*0.7854;vec2 o=vec2(cos(an),sin(an))*px*mix(2.4,3.6,dm);if(fig(vUv+o)<0.5){eg=1.0;rim=max(rim,dot(tone(vUv+o*2.0,1.5),W3)+dot(texture2D(tB,vUv+o*2.0).rgb,W3)*bloom*1.5);}}
           rim+=dot(texture2D(tB,vUv).rgb,W3)*bloom*2.5;/* (a lamp near the figure lights its edge however dark the street behind it) */
           float rk=eg*max(0.4,smoothstep(0.03,0.32,rim));
@@ -609,7 +621,6 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       else if(mode>38.5&&mode<39.5){ // SUMMER: a warm July night: the leaves deep and lush, the air soft, the lights honey (fireflies float over it: VP summer)
         vec3 cs=texture2D(tS,vUv).rgb;vec3 g=grade(tone(vUv,1.5));float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.86,0.97,1.08),g*vec3(1.14,1.02,0.84),smoothstep(0.15,0.7,l));
         if(!sky){float green=smoothstep(1.03,1.22,cs.g/(max(cs.r,cs.b)+0.002))*step(0.003,cs.g);g=mix(g,g*vec3(0.8,1.25,0.78),green*0.6);g=mix(g,vec3(0.16,0.13,0.11),(1.0-exp(-d0*0.003))*0.25);}
-        r=mix(r,mix(A,B,0.3),dk.x*0.85*(1.0-smoothstep(70.0,140.0,dm0)));/* (and drawn in the shade's ink where their colour turns) */
         col=(shoulder(g)+texture2D(tB,vUv).rgb*bloom*vec3(1.0,0.85,0.55)*0.45)*vig;}
       else if(mode>39.5&&mode<40.5){ // PIXEL (2026-11-30): the town drawn small and enlarged square (STYLE_PIX), just enough to feel like another game and keep every
         /* detail: teal in the shade, warm where the lamps and lanterns burn, a hard one-pixel line where shapes part, the figures flat. (Round 3, the
@@ -752,6 +763,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
     else if(mode<1.5||(mode>4.5&&mode<5.5)){ // painted: ink outlines, flat bands of light, paper grain (mode 5 adds the Nuit claire grain)
       float d0=lin(vUv);float dl=lin(vUv-vec2(px.x,0.)),dr=lin(vUv+vec2(px.x,0.)),du=lin(vUv+vec2(0.,px.y)),dd=lin(vUv-vec2(0.,px.y));
       float jump=max(max(abs(dl-d0),abs(dr-d0)),max(abs(du-d0),abs(dd-d0)))/max(d0,0.5);float ink=smoothstep(0.035,0.12,jump)*(1.0-smoothstep(60.0,260.0,d0));
+      vec3 dk=mode>4.5?dcl(vUv,1.0+lk.x):vec3(0.0);ink=max(ink,dk.x*(1.0-smoothstep(70.0,140.0,d0)));/* (Nuit claire: the flat painted things inked where their colour turns, as wide as its figures' line: dcl) */
       float L0=max(dot(c,vec3(0.299,0.587,0.114)),1e-4);float Lq=(floor(L0*7.0)+smoothstep(0.35,0.65,fract(L0*7.0)))/7.0;c*=mix(1.0,Lq/L0,0.55);
       col=grade(mix(c,vec3(0.06,0.055,0.075),ink*0.78))*vig;
       vec2 fc=gl_FragCoord.xy;col*=0.94+0.05*vn(fc*0.35)+0.03*vn(fc*1.7+13.0)-0.025*smoothstep(0.7,1.0,vn(vec2(fc.x*0.08,fc.y*1.1)));
@@ -763,7 +775,6 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
           +dot(1.0-exp(-(texture2D(tS,vUv+vec2(o3.x,-o3.y)).rgb+texture2D(tB,vUv+vec2(o3.x,-o3.y)).rgb*bloom*1.25)*1.5),W)+dot(1.0-exp(-(texture2D(tS,vUv-vec2(o3.x,-o3.y)).rgb+texture2D(tB,vUv-vec2(o3.x,-o3.y)).rgb*bloom*1.25)*1.5),W));
         float x=max(L+(L-Lb)*1.1-lk.y,0.0)/max(lk.z-lk.y,1e-3);float l=clamp((1.0-exp(-2.2*x))/0.936,0.0,1.0);l=clamp(l+dk.z*0.4+dk.y*0.5*(l>0.6?-1.0:1.0),0.0,1.0);/* (a painted mark keeps its tone: lighter or darker than round it as it is, a vivid one lifted out of the shade, sunk a step on the sunlit paper) */l=mix(l,l*l*(3.0-2.0*l),0.5)*mix(vig,1.0,0.6);
         vec2 g2=gl_FragCoord.xy;float n=speck(g2),skC=step(cfar*0.5,d0);/* (round 4: day and night the speckle print's clumped grain, the owner's reference, on everything built; the sky stays a clean gradient, skC) */
-      vec3 dk=mode>4.5?dcl(vUv,1.0+lk.x):vec3(0.0);ink=max(ink,dk.x*(1.0-smoothstep(70.0,140.0,d0)));/* (Nuit claire: the flat painted things inked where their colour turns, as wide as its figures' line: dcl) */
         vec3 duo=mix(cDark,cLight,mix(spk(l,n,0.2,0.66),l,skC));/* (speckle tuning: the paper and the ink each flat, the grain only between; no half-colour) */duo=mix(duo,cDark*0.7,ink*0.6);/* (the ink line keeps the shapes apart) */
         if(lk2.w>0.001){/* NUIT CLAIRE BY DAY (2026-11-30, round 3, the owner: "same with the day time in nuit claire", more dynamic): still the orange
              print, but in more inks: the ink's deep brown in the shade, burnt orange where the sun strikes, a cool teal in the shade's mid-tones (the
@@ -1630,17 +1641,6 @@ const MSC=new THREE.Scene();MSC.matrixWorldAutoUpdate=false;MSC.autoUpdate=false
 /* the business signs' meshes (bizsigns.js rebuild: plates and faces) drawn green into the same mask, for sgKeep. S.noSignKeep: off */
 const SGN=new THREE.Scene();SGN.matrixWorldAutoUpdate=false;SGN.autoUpdate=false;SGN.overrideMaterial=new THREE.MeshBasicMaterial({color:0x00ff00,fog:false,side:THREE.DoubleSide});
 const MSK={t:0,n:-1};
-const FLV=new THREE.Scene(),FLF=new THREE.Scene(),FLK=new THREE.Scene();for(const f of [FLV,FLF,FLK]){f.matrixWorldAutoUpdate=false;f.autoUpdate=false;}FLV.overrideMaterial=maskFlatV;FLF.overrideMaterial=maskFlat;FLK.overrideMaterial=maskInk;/* (Nuit claire's white-all-over figures: figFlat) */
-function maskScene(){const now=performance.now(),R=FIG.roots(),nu=TODS.look==='nuit';if(now>MSK.t||R.length!==MSK.n||nu!==MSK.nu){MSK.t=now+500;MSK.n=R.length;MSK.nu=nu;
-    for(const r of R)r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});
-    const L=[],LV=[],LF=[],LK=[];for(const o of scene.children){if(o.isLight)continue;let hit=0;o.traverse(q=>{if(hit!==15&&(q.isMesh||q.isPoints||q.isLine||q.isSprite)){const m=q.layers.mask;if(m&2)hit|=1;if(m&16)hit|=2;if(m&32)hit|=4;if(m&64)hit|=8;}});if(hit&1)L.push(o);if(nu){if(hit&2)LV.push(o);if(hit&4)LF.push(o);if(hit&8)LK.push(o);}}MSC.children=L;FLV.children=LV;FLF.children=LF;FLK.children=LK;}
-  return MSC;}
-/* one material drawn both instanced and plain (the port track and its sleepers, the crossing's posts and arms, a few models): three keeps one
-   program state per material, so each switch re-derived the program key (~8 a frame, ~0.3 ms). The instanced ones get a twin of their own,
-   kept in step (colour, emissive, opacity, map, visible) every frame. Scanned every 5 s. S.noInstSplit: off */
-const ISP={t:0,tw:new Map()};
-function instSplit(){const T=ISP.tw;if(S.noInstSplit){if(T.size){scene.traverse(o=>{if(o.userData._isp){o.material=o.userData._isp;delete o.userData._isp;}});T.clear();}return;}
-  for(const [m,c] of T){if(c.color&&m.color)c.color.copy(m.color);if(c.emissive&&m.emissive)c.emissive.copy(m.emissive);c.opacity=m.opacity;c.visible=m.visible;if(c.map!==m.map){c.map=m.map;c.needsUpdate=true;}if(c.emissiveIntensity!==undefined)c.emissiveIntensity=m.emissiveIntensity;if(c._v!==m.version){c._v=m.version;c.needsUpdate=true;}}
 /* the flat painted things (the shaders' dcl): every mesh whose material says userData.decal (chalk, murals, road paint, posters, menu boards,
    ghost signs), retaken every 2 s, a pooled batch by its stand-in (its chunks have no arrays of their own), drawn a quarter green into the
    mask, nearer than their own face, for the looks that read it (decalOn: Nuit claire, Minuit, Woodblock, Ligne claire). S.noDecal: off */
@@ -1654,6 +1654,17 @@ const _dcV=[];
 function decalPass(){const V=_dcV;V.length=0;for(const o of DCS.L){let p=o,top=o,on=true;for(;p;p=p.parent){if(!p.visible){on=false;break;}top=p;}if(on&&top===scene)V.push(o);}/* (shown, and still in the town: an event's art taken away since the scan is left out) */
   if(V.length){DCL.children=V;renderer.render(DCL,camera);}
   if(DCS.px.length){V.length=0;for(const x of DCS.px)if(x.userData.pool.n>0){x.visible=true;V.push(x);}if(V.length){DCL.children=V;renderer.render(DCL,camera);}for(const x of V)x.visible=false;}DCL.children=[];}
+const FLV=new THREE.Scene(),FLF=new THREE.Scene(),FLK=new THREE.Scene();for(const f of [FLV,FLF,FLK]){f.matrixWorldAutoUpdate=false;f.autoUpdate=false;}FLV.overrideMaterial=maskFlatV;FLF.overrideMaterial=maskFlat;FLK.overrideMaterial=maskInk;/* (Nuit claire's white-all-over figures: figFlat) */
+function maskScene(){const now=performance.now(),R=FIG.roots(),nu=TODS.look==='nuit';if(now>MSK.t||R.length!==MSK.n||nu!==MSK.nu){MSK.t=now+500;MSK.n=R.length;MSK.nu=nu;
+    for(const r of R)r.traverse(o=>{if(!o.userData.noFig)o.layers.enable(1);});
+    const L=[],LV=[],LF=[],LK=[];for(const o of scene.children){if(o.isLight)continue;let hit=0;o.traverse(q=>{if(hit!==15&&(q.isMesh||q.isPoints||q.isLine||q.isSprite)){const m=q.layers.mask;if(m&2)hit|=1;if(m&16)hit|=2;if(m&32)hit|=4;if(m&64)hit|=8;}});if(hit&1)L.push(o);if(nu){if(hit&2)LV.push(o);if(hit&4)LF.push(o);if(hit&8)LK.push(o);}}MSC.children=L;FLV.children=LV;FLF.children=LF;FLK.children=LK;}
+  return MSC;}
+/* one material drawn both instanced and plain (the port track and its sleepers, the crossing's posts and arms, a few models): three keeps one
+   program state per material, so each switch re-derived the program key (~8 a frame, ~0.3 ms). The instanced ones get a twin of their own,
+   kept in step (colour, emissive, opacity, map, visible) every frame. Scanned every 5 s. S.noInstSplit: off */
+const ISP={t:0,tw:new Map()};
+function instSplit(){const T=ISP.tw;if(S.noInstSplit){if(T.size){scene.traverse(o=>{if(o.userData._isp){o.material=o.userData._isp;delete o.userData._isp;}});T.clear();}return;}
+  for(const [m,c] of T){if(c.color&&m.color)c.color.copy(m.color);if(c.emissive&&m.emissive)c.emissive.copy(m.emissive);c.opacity=m.opacity;c.visible=m.visible;if(c.map!==m.map){c.map=m.map;c.needsUpdate=true;}if(c.emissiveIntensity!==undefined)c.emissiveIntensity=m.emissiveIntensity;if(c._v!==m.version){c._v=m.version;c.needsUpdate=true;}}
   const now=performance.now();if(now<ISP.t)return;ISP.t=now+5000;const plain=new Set(),inst=[];
   scene.traverse(o=>{const m=o.material;if(!o.isMesh||!m||Array.isArray(m)||o.isSkinnedMesh)return;if(o.isInstancedMesh)inst.push(o);else plain.add(m);});
   for(const o of inst){const m=o.material;if(!plain.has(m)||m.isShaderMaterial||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile)continue;/* (a material with a compile hook of its own may keep its shader: left alone) */let c=T.get(m);if(!c){try{c=m.clone();}catch(e){continue;}c.onBeforeCompile=m.onBeforeCompile;if(Object.prototype.hasOwnProperty.call(m,'customProgramCacheKey'))c.customProgramCacheKey=m.customProgramCacheKey;c._v=m.version;T.set(m,c);}

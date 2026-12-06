@@ -2325,7 +2325,7 @@ function buildApartment(){
     {const hu=0.42,hv=0.72,u=5.72,v=4.3+hv;add(woodL,BX,u,0.74,v,hu*2,0.04,hv*2,0xc8935a);for(const su of [-1,1])for(const sv of [-1,1])add(woodL,BX,u+su*(hu-0.06),0.36,v+sv*(hv-0.06),0.05,0.72,0.05,0xb88450);
       add(woodL,BX,u,0.68,v,hu*2-0.1,0.08,hv*2-0.1,0xb88450);obbL(u,v,hu,hv,FY+0.76,FY-0.02);
       add(parts,CY,u,0.765,v,0.07,0.01,0.07,0xd8d4cc);add(parts,CY,u,0.83,v,0.045,0.12,0.045,0xf2ead6);add(parts,CY,u,0.893,v,0.002,0.012,0.002,0x222222);add(lit,SP,u,0.912,v,0.009,0.022,0.009,0xffc060);/* a pillar candle on a little dish */
-      add(parts,CY,u+0.15,0.765,v+0.4,0.03,0.005,0.03,0xe8ecec);add(parts,CY,u+0.15,0.81,v+0.4,0.004,0.08,0.004,0xe8ecec);add(parts,SP,u+0.15,0.89,v+0.4,0.04,0.05,0.04,0x5a0e18);
+      /* (2026-12-06, the owner: the odd wine glass on the dining table is gone) */
       const chair=(cu,cv,a)=>{P(woodL,BX,cu,cv,a,0,0,0.45,0.44,0.04,0.42,0xd2a878);P(fabL,BX,cu,cv,a,0,0.01,0.48,0.4,0.04,0.38,0xb4b0a8);
         for(const lx of [-0.19,0.19])for(const lz of [-0.18,0.18])P(woodL,BX,cu,cv,a,lx,lz,0.22,0.035,0.44,0.035,0xc89a68);
         P(woodL,BX,cu,cv,a,0,-0.2,0.74,0.42,0.18,0.03,0xd2a878,-0.12);for(const lx of [-0.19,0.19])P(woodL,BX,cu,cv,a,lx,-0.2,0.6,0.035,0.3,0.035,0xc89a68);

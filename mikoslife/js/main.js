@@ -17,6 +17,7 @@ import {updatePlane} from './plane.js';
 import {updateShipFX} from './shipfx.js';
 import {updateSailing} from './sailing.js';
 import {updateDetails} from './details.js';
+import {buildFacadeLights,updateFacadeLights} from './facadelights.js';
 import {updateFestival,FEST} from './festival.js';
 import {updateEvents,clearEventGround,EVENTS} from './events.js';import './npclife.js';import './society.js';/* (every street a society: thousands of residents with jobs and days, only those near Miko given a body: 2026-12-05) *//* (the town's small acts, its people's small movements, talking to anyone: 2026-12-01) */
 import {initFauna,updateFauna,faunaRoots} from './fauna.js';
@@ -50,6 +51,7 @@ resize();
 console.info('[boot] menu up',Math.round(performance.now()));let _bm='',_bt=performance.now();
 await buildWorld((msg,p)=>{if(msg!==_bm){console.info('[boot]',_bm,'→',Math.round(performance.now()-_bt),'ms');_bm=msg;_bt=performance.now();}loadMsg.textContent=msg;loadBar.style.width=(p*100)+'%';setLoad(p,msg);});
 console.info('[boot] world built',Math.round(performance.now()));
+buildFacadeLights();/* the old facades' uplights and the far LED towers, at night (facadelights.js) */
 Wm.buildHoles([...PLACES.map(p=>[p.x,p.z,'find '+p.id]),...EVENTS.map(e=>[e.F.x,e.F.z,'event '+e.id])]);/* the cracks and inner plots of the blocks closed, the mapped spots kept open (world.js holes) */
 /* a breath between the last steps of the load: each one is a long task, and a key (N, the music) waits for the one under way */
 let _bk=performance.now(),_bodyDone;const BODY=new Promise(r=>_bodyDone=r);const brk=async n=>{const d=performance.now()-_bk;if(d>120)console.info('[boot]   ',n,Math.round(d),'ms');await (globalThis.scheduler&&scheduler.yield?scheduler.yield():new Promise(r=>setTimeout(r,0)));_bk=performance.now();};
@@ -992,7 +994,7 @@ function tick(){
   if(WATER.tex){WATER.tex.offset.x=T*0.004;WATER.tex.offset.y=T*0.006;}if(WATER.mat)WATER.mat.color.setHex(VIBE.water);/* each pair of glasses has its own river */
   A.updateRipples(dt);A.updatePaws(dt);A.shadowsEnd();pm(5);
   // --- the hour (daytime.js): the clock runs while playing (held on the menu and through the opening's seasons; FROZEN TIME stops it)
-  clockStep(started&&!S.montage&&!S.waking&&!mainMenuOpen()&&!VIBE.freeze?dt:0);applyTOD(TOD);
+  clockStep(started&&!S.montage&&!S.waking&&!mainMenuOpen()&&!VIBE.freeze?dt:0);applyTOD(TOD);updateFacadeLights(TOD,uTime.value);
   {const sd=TOD.d+TOD.g+TOD.b+1e-4;SKYT.uTod.value.set(Math.min(1,TOD.d+TOD.g+0.6*TOD.b),TOD.g/sd,TOD.b/sd,TODS.on?Math.max(TODS.k,SKYKEEP[SKY_U.value]||0):1);SKYT.uSunT.value.copy(TOD.sun);}
   /* TOTAL ECLIPSE (round 3): the black sun low where you look: 15 degrees up, ahead of the view, following its way slowly (a turn
      of the camera brings it round in a few seconds), so it is seen at the camera's own pitch, down the street, not lost behind the roofs */

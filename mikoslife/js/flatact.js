@@ -242,9 +242,10 @@ function updBomb(dt) { if (!BM || !BM.visible || !APT.tub) return; const T = APT
   if (k >= 1) BM.visible = false; }
 
 // ---------------------------------------------------------------- close looks: the paintings, the lava lamp (the camera; C leaves, X too; walking off ends the paintings)
+/* (f[2], when there is one, lifts the camera: a thing lying flat looked down on, the kid's drawing on the dining table: kiddrawing.js) */
 const cap = document.createElement('div'); cap.id = 'flatcap'; document.body.appendChild(cap);
-function lookCam(cam, dt) { const o = ACT.look || LOOKS[0], [u, y, v] = o.p, k = 1 - Math.exp(-dt * 3.2); W(u + o.f[0] * o.D, y - 0.02, v + o.f[1] * o.D, _p); W(u, y, v, _t); cam.position.lerp(_p, k); _w.lerp(_t, k); cam.lookAt(_w); cam.fov = damp(cam.fov, 48, 3, dt); cam.updateProjectionMatrix(); }
-function startLook(o = LOOKS[0]) { if (ACT.on) return; ACT.on = 'look'; ACT.look = o; ACT.t = 0; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lookCam; ACT.hint = 'c leave';
+function lookCam(cam, dt) { const o = ACT.look || LOOKS[0], [u, y, v] = o.p, k = 1 - Math.exp(-dt * 3.2); W(u + o.f[0] * o.D, y - 0.02 + (o.f[2] || 0) * o.D, v + o.f[1] * o.D, _p); W(u, y, v, _t); cam.position.lerp(_p, k); _w.lerp(_t, k); cam.lookAt(_w); cam.fov = damp(cam.fov, 48, 3, dt); cam.updateProjectionMatrix(); }
+export function startLook(o = LOOKS[0]) { if (ACT.on) return; ACT.on = 'look'; ACT.look = o; ACT.t = 0; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lookCam; ACT.hint = 'c leave';
   cap.innerHTML = `<div class="n">${o.n}</div><div class="k">${o.s}</div>`; dog.sitReq = true; muffle(true); blip(900, 0.05, 0.03); }
 // the lava lamp: the camera comes in slowly till the wax fills the view; a low calm hum; any key and it eases back
 const LV0 = { from: new THREE.Vector3() };

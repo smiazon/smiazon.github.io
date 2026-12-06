@@ -22,6 +22,7 @@ import { choose, nextPick, PICK, actCands, showPick, updateActs, actBusy, ACT, g
 import { updateLights } from './flatlights.js';/* the flat's lights: the tablet, the switches, the ceiling lights, scenes */
 import { updatePC } from './flatpc.js';/* the two computers on the desks: Emily's (Sheets, Zoomies, Makko Snacks), Mark's (Beats, Makko Snacks) */
 import './flatplants.js';/* the plants: watered with X, growing over the days, drooping when forgotten */
+import './kiddrawing.js';/* the kid's pencil drawing in a cahier on the dining table: X looks down at it */
 
 const CH = [
   { src: 'assets/tv/ch1.mp4', name: 'SPONGEBOB · THE SECRET BOX' },

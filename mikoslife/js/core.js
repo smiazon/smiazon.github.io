@@ -336,7 +336,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
      into the mask's green (bizsigns.js meshes, SIGNMASK: the figures are white there, so r tells them apart), depth-tested like the figures. On a sign the
      look gives way to the sign's own colours (its glow only lightly: the bloom ran a logo's red and yellow into one orange), with a light touch of the
      hour's grade; sgK how much (each look's own: setStyle), less at the sign's edge so a stylised look still draws its outline */
-  float sgn(vec2 uv){vec4 m=texture2D(tM,uv);return m.g>0.5&&m.r<0.5&&texture2D(tMD,uv).r<=texture2D(tD,uv).r+0.00002?1.0:0.0;}
+  float sgn(vec2 uv){vec4 m=texture2D(tM,uv);float d=texture2D(tD,uv).r;return m.g>0.5&&m.r<0.5&&d<0.9999999&&texture2D(tMD,uv).r<=d+0.00002?1.0:0.0;}/* (never the sky: the basilica show's stand-in is a plane, wow.js) */
   vec3 sgKeep(vec3 col,vec2 uv,float vg){if(sgK<0.001)return col;vec4 m=texture2D(tM,uv);if(m.g<0.5||m.r>0.5||sgn(uv)<0.5)return col;
     float e=(sgn(uv+vec2(px.x*1.5,0.0))+sgn(uv-vec2(px.x*1.5,0.0))+sgn(uv+vec2(0.0,px.y*1.5))+sgn(uv-vec2(0.0,px.y*1.5)))*0.25;
     vec3 tc=1.0-exp(-(sS(uv)+texture2D(tB,uv).rgb*bloom*0.3)*1.5);tc=mix(tc,todG(tc),0.3)*mix(1.0,vg,0.5);return mix(col,tc,sgK*mix(0.5,1.0,e));}

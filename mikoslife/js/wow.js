@@ -9,7 +9,7 @@
 //  water bowl to drink from, the fireworks on their real summer Saturdays and a light show on the basilica at its evening times.
 //  Each on its own flag (WOW.*); WOW.on=0 turns all off.
 // ============================================================================
-import {THREE,S,VIBE,scene,camera,uTime,clamp,lerp,damp,angDiff,PI,TAU,R,LIGHTS,HALOS,groundAt,view,uWind,WIND} from './core.js';
+import {THREE,S,VIBE,scene,camera,uTime,clamp,lerp,damp,angDiff,PI,TAU,R,LIGHTS,HALOS,groundAt,view,uWind,WIND,SIGNMASK} from './core.js';
 import {geo,LANDMARKS,AUDIT,FLAGM,maskAt,M,heightAt,GROUND_SNOW} from './world.js';
 import * as A from './actors.js';
 import {mikoWet} from './miko.js';
@@ -368,9 +368,13 @@ function showInit(){SHOW.init=true;/* the façade's front, measured with the cam
       float t=uTime*0.12,ph=fract(t*0.25);vec3 a=vec3(0.25,0.4,1.0),b=vec3(1.0,0.62,0.25),c=vec3(0.75,0.3,0.95);vec3 col=ph<0.33?mix(a,b,smoothstep(0.2,0.33,ph)):ph<0.66?mix(b,c,smoothstep(0.53,0.66,ph)):mix(c,a,smoothstep(0.86,1.0,ph));
       float climb=smoothstep(0.0,1.0,1.0-abs(fract(q.y/40.0-uTime*0.05)-0.5)*2.0);float cols=0.65+0.35*sin(q.x*0.8+uTime*0.6);
       float base=0.3+0.7*smoothstep(0.0,10.0,q.y)*(1.0-0.45*smoothstep(25.0,70.0,q.y));vec3 o=col*(0.35+0.65*climb)*cols*base;gl_FragColor=vec4(o*edge*uK*0.42,1.0);}`}));
-  m.position.set(c[0]-nx*2.2,y0+H/2,c[1]-nz*2.2);m.rotation.y=Math.atan2(nx,nz);m.renderOrder=2;m.frustumCulled=false;m.visible=false;scene.add(m);SHOW.m=m;SHOW.U=U;SHOW.c=c;SHOW.n=[nx,nz];}
+  m.position.set(c[0]-nx*2.2,y0+H/2,c[1]-nz*2.2);m.rotation.y=Math.atan2(nx,nz);m.renderOrder=2;m.frustumCulled=false;m.visible=false;scene.add(m);SHOW.m=m;
+  /* (2026-12-06, the owner: its colours in every look) the lit stone's stand-in for the signs' mask, just in front of the portico: drawn nowhere
+     itself (no colour, no depth), only green into the mask while the show plays, so core.js sgKeep gives the façade back its own colours */
+  {const k=new THREE.Mesh(new THREE.PlaneGeometry(W+6,H),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));k.position.set(c[0]+nx*0.4,y0+H/2,c[1]+nz*0.4);k.rotation.y=Math.atan2(nx,nz);k.visible=false;k.frustumCulled=false;scene.add(k);
+    (SIGNMASK.x||(SIGNMASK.x=[])).push(k);if(SIGNMASK.m&&!SIGNMASK.m.includes(k))SIGNMASK.m.push(k);SHOW.k=k;}SHOW.U=U;SHOW.c=c;SHOW.n=[nx,nz];}
 function basilica(dt){if(!SHOW.init)showInit();if(!SHOW.m)return;const fr=(camera.position.x-SHOW.c[0])*SHOW.n[0]+(camera.position.z-SHOW.c[1])*SHOW.n[1];const on=WOW.show&&!S.indoor&&!VIBE.day&&WOW.showOn()&&fr>8&&Math.hypot(SHOW.c[0]-camera.position.x,SHOW.c[1]-camera.position.z)<700;/* (from in front of it only: seen from behind or the side the plane's light would fall on the wrong walls) */
-  SHOW.U.uK.value=damp(SHOW.U.uK.value,on?1:0,0.6,dt);SHOW.m.visible=SHOW.U.uK.value>0.01;}
+  SHOW.U.uK.value=damp(SHOW.U.uK.value,on?1:0,0.6,dt);SHOW.m.visible=SHOW.U.uK.value>0.01;if(SHOW.k)SHOW.k.visible=SHOW.m.visible;}
 
 export function updateWow(dt,T){if(!WOW.on){LSH.count=0;if(WET.set!==0){WET.set=0;mikoWet(0);}wowOff();return;}const t0=performance.now();const dog=A.dog;
   dog.hearCd=Math.max(0,(dog.hearCd||0)-dt);if(WOW.hear)hearQ();if(WOW.bells)bells(dt);lampShadows();breath(dt);wet(dt,T);idle(dt);

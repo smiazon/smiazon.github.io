@@ -15,7 +15,7 @@ stereo beds as recorded).
 - CC BY-SA 4.0: `sfx/mr73_1` (Calvin411), `sfx/squeak_*` (grey squirrel, British Library recording), `ambience/fair` (DrTrumpet). Edited
   cuts of CC BY-SA files stay under CC BY-SA 4.0.
 - CC BY 3.0: `sfx/chitter_*` (jnargus), `sfx/oink_1` (erdie). CC BY 4.0: `sfx/boat_*` (Work With Sounds / Werstas).
-- Public domain: `sfx/siren_1` (lezer).
+- Public domain: `sfx/siren_1` (lezer), `sfx/flush_1` (gradha), `sfx/taprun_1` and `sfx/tapoff_1` (stephan).
 
 | File | Used by | Source page | Author | Original file | Licence |
 |---|---|---|---|---|---|
@@ -130,3 +130,6 @@ stereo beds as recorded).
 | ambience/traffic.m4a | street traffic bed | [Street and Roads (#0608)](https://bigsoundbank.com/street-and-roads-s0608.html) | Joseph Sardin (BigSoundBank) | 0608.ogg | CC0 |
 | ambience/underpass.m4a | under the overpass bed | [Under a highway bridge (#0123)](https://bigsoundbank.com/under-a-highway-bridge-s0123.html) | Joseph Sardin (BigSoundBank) | 0123.ogg | CC0 |
 | ambience/wind.m4a | wind on the heights and in storms (audio.js) | [Wind in the Trees (#0904)](https://bigsoundbank.com/forest-wind-in-the-trees-s0904.html) | Joseph Sardin (BigSoundBank) | 0904.ogg | CC0 |
+| sfx/flush_1.m4a | the flat's toilets (flatact.js) | [Flushing the toilet.ogg](https://commons.wikimedia.org/wiki/File:Flushing_the_toilet.ogg) | gradha | Flushing_the_toilet.ogg | Public domain |
+| sfx/taprun_1.m4a | a flat tap running, looped (flatact.js) | [Faucet water into sink.ogg](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) | stephan | Faucet_water_into_sink.ogg | Public domain |
+| sfx/tapoff_1.m4a | a flat tap turned off, the drain (flatact.js) | [Faucet water into sink.ogg](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) | stephan | Faucet_water_into_sink.ogg | Public domain |

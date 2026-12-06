@@ -15,7 +15,7 @@
 import { S, THREE, camera, clamp, damp, angDiff, groundAt, solidAt } from './core.js';
 import { APT } from './world.js';
 import { dog, spawn, fx, softFx, moveToPose } from './actors.js';
-import { AU, recPlay, muffle, occIn } from './audio.js';
+import { AU, recPlay, recBuf, muffle, occIn } from './audio.js';
 import { FURN, onBed } from './homefurn.js';
 import { has as hasMedia } from './media.js';
 import { pickLine } from './pickline.js';/* the hand-drawn line round the chosen thing */
@@ -100,15 +100,15 @@ const near = w => 1 / (1 + Math.max(0, dog.pos.distanceTo(w) - 0.5) ** 2 * 0.5);
 const room = w => { if (!APT.toLocal) return AU.sfx; const [u, v] = APT.toLocal(w.x, w.z); return occIn(u, v); };/* (its room's way to her ears) */
 // a sound that runs (a tap, a machine, the lamp's hum): a looping noise through a filter, maybe a hum under it, its level eased each frame
 function loopSnd(kind, at) { const c = out(); if (!c) return null; const g = c.createGain(); g.gain.value = 0; g.connect(at ? occIn(at[0], at[1]) : AU.sfx);/* at: [u, v] where it runs */ const n = c.createBufferSource(); n.buffer = AU.noise; n.loop = true; const fl = c.createBiquadFilter(); n.connect(fl); fl.connect(g); const o = { g, n, fl, os: [] };
-  if (kind === 'tap') { fl.type = 'bandpass'; fl.frequency.value = 2300; fl.Q.value = 0.5; }
+  if (kind === 'tap') { const b = recBuf('taprun'); if (b) { n.buffer = b; n.loopStart = 0.06; n.loopEnd = b.duration - 0.06; fl.type = 'lowpass'; fl.frequency.value = 16000; o.real = 1; } else { fl.type = 'bandpass'; fl.frequency.value = 2300; fl.Q.value = 0.5; } }/* (a real tap running into a sink, public domain, audio/free/sfx/taprun: looped; the made one if it isn't loaded yet) */
   else if (kind === 'washer' || kind === 'dryer') { fl.type = 'lowpass'; fl.frequency.value = kind === 'washer' ? 260 : 520; fl.Q.value = 1.2;
     const h = c.createOscillator(); h.frequency.value = kind === 'washer' ? 50 : 100; const hg = c.createGain(); hg.gain.value = 0.35; h.connect(hg); hg.connect(g); o.os.push(h);
     const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = kind === 'washer' ? 0.85 : 1.3; lg.gain.value = 0.45; lfo.connect(lg); const am = c.createGain(); am.gain.value = 0.55; lg.connect(am.gain); fl.disconnect(); fl.connect(am); am.connect(g); o.os.push(lfo); }/* (the drum's turn: a slow thump in the rumble) */
   else if (kind === 'calm') { fl.type = 'lowpass'; fl.frequency.value = 180; fl.Q.value = 0.7; for (const [f, a] of [[110, 0.5], [110.7, 0.5], [164.8, 0.22], [220.4, 0.12]]) { const h = c.createOscillator(), hg = c.createGain(); h.frequency.value = f; hg.gain.value = a; h.connect(hg); hg.connect(g); o.os.push(h); } }
-  const t = c.currentTime; n.start(t, Math.random() * 2); for (const x of o.os) x.start(t); return o; }
+  const t = c.currentTime; n.start(t, o.real ? 0.06 + Math.random() * 2 : Math.random() * 2); for (const x of o.os) x.start(t); return o; }
 function loopStop(o) { if (!o) return; const c = AU.ctx; try { const t = c.currentTime; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value, t); o.g.gain.linearRampToValueAtTime(0, t + 0.4); o.n.stop(t + 0.5); for (const x of o.os) x.stop(t + 0.5); } catch (e) {} }
 function flushSnd(w) { const c = out(); if (!c) return; const t = c.currentTime, k = near(w), dst = room(w);
-  blip(900, 0.04, 0.03); hush(c, t + 0.05, 0.5, 'lowpass', 400, 1200, 0.8, 0.09 * k, 0.12, dst); hush(c, t + 0.35, 2.6, 'lowpass', 1100, 260, 0.7, 0.13 * k, 0.3, dst);/* the rush, then down the drain */
+  blip(900, 0.04, 0.03); if (recPlay('flush', { vol: 0.75 * k, dest: dst, vary: 0.02 })) return;/* a real flush, public domain (audio/free/sfx/flush); the made one below if it can't play */ hush(c, t + 0.05, 0.5, 'lowpass', 400, 1200, 0.8, 0.09 * k, 0.12, dst); hush(c, t + 0.35, 2.6, 'lowpass', 1100, 260, 0.7, 0.13 * k, 0.3, dst);/* the rush, then down the drain */
   for (let i = 0; i < 9; i++) hush(c, t + 1.4 + Math.random() * 1.6, 0.12, 'bandpass', 300 + Math.random() * 500, 200 + Math.random() * 300, 7, 0.05 * k, 0.02, dst);/* gurgles */
   hush(c, t + 2.6, 3.4, 'highpass', 3200, 2600, 0.6, 0.018 * k, 0.4, dst); }/* the tank filling */
 function bombSnd(w) { const c = out(); if (!c) return; const t = c.currentTime, k = near(w), dst = room(w);
@@ -180,13 +180,13 @@ function streamMat() { return new THREE.ShaderMaterial({ uniforms: { uT: { value
   vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader: 'uniform float uT;varying vec2 vU;void main(){float s=0.5+0.5*sin(vU.y*90.0+uT*45.0+sin(vU.x*6.2832)*0.6),e=abs(sin(vU.x*6.2832));gl_FragColor=vec4(mix(vec3(0.5,0.6,0.66),vec3(0.86,0.9,0.92),s*0.35+e*0.5),0.42+0.18*s+0.2*e);}' }); }/* (clear water: the room through it, bright at its edges, a flutter running down) */
 function tap(T) { let R = RUN.taps[T.k];
-  if (R) { loopStop(R.snd); R.m.visible = false; delete RUN.taps[T.k]; blip(700, 0.05, 0.03); return; }
+  if (R) { loopStop(R.snd); R.m.visible = false; delete RUN.taps[T.k]; blip(700, 0.05, 0.03); { W(T.from[0], T.to, T.from[2], _w); recPlay('tapoff', { vol: 0.5 * near(_w), dest: room(_w) }); } return; }/* (the last of the water and the drain) */
   const h = T.from[1] - T.to; let m = (RUN.mesh || (RUN.mesh = {}))[T.k];
   if (!m) { m = RUN.mesh[T.k] = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.009, h, 12, 1, true), streamMat()); m.position.set(T.from[0], APT.fy + T.to + h / 2, T.from[2]); m.renderOrder = 3; APT.group.add(m); }
   m.visible = true; RUN.taps[T.k] = { T, m, snd: loopSnd('tap', [T.from[0], T.from[2]]), sp: 0 }; blip(900, 0.05, 0.03);
   m.getWorldPosition(_w); dog.hearT = 1.5; dog.hearX = _w.x; dog.hearZ = _w.z; dog.happyT = Math.max(dog.happyT, 1.4); }
 function updTaps(dt) { for (const k in RUN.taps) { const R = RUN.taps[k], T = R.T; R.m.material.uniforms.uT.value += dt; W(T.from[0], T.to + 0.004, T.from[2], _w);
-  if (R.snd) R.snd.g.gain.value = 0.05 * near(_w);
+  if (R.snd) R.snd.g.gain.value = (R.snd.real ? 0.32 : 0.05) * near(_w);
   fx.push(_w.x, _w.y + 0.005, _w.z, 0.035, 0.85, 0.95, 1, 0.35);/* the splash's sparkle */
   if ((R.sp -= dt) < 0) { R.sp = 0.05; const a = Math.random() * 6.283, s = 0.25 + Math.random() * 0.35; spawn({ type: 'splashp', x: _w.x, y: _w.y, z: _w.z, vx: Math.cos(a) * s, vy: 0.5 + Math.random() * 0.6, vz: Math.sin(a) * s, life: 0.3, t: 0, g: _w.y - 0.002 }); } } }
 

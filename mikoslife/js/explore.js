@@ -91,7 +91,7 @@ function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,1
   if(n===5&&!STATS.telescope){STATS.telescope=true;lines.push('Telescope <kbd>L</kbd>');dispatchEvent(new Event('miko-telescope'));ach.push('scope');}
   if(n===7&&unlockStation(1)){lines.push(`Radio <b>${stationName(1)}</b>`);ach.push('radio');}
   if(n===1)ach.push('first');
-  {let nx=null,nd=1e9;for(const q of PLACES)if(!ST.found.includes(q.id)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<nd){nd=d;nx=q;}}if(nx)lines.push(`Next <i>${nx.teaser}</i>`);}/* the story pulls Miko on */
+  {let nx=null,nd=1e9;for(const q of PLACES)if(!ST.found.includes(q.id)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<nd){nd=d;nx=q;}}void nx;}/* (no "Next ..." line on the find card any more: 2026-12-06, the owner) */
   if(n>=PLACES.length&&!ST.won){ST.won=true;if(unlockStation(3))lines.push(`Radio <b>${stationName(3)}</b>`);ach.push('heart');}
   if(n>=PLACES.length){S.canFly=true;lines.push('You can fly now <kbd>V</kbd>');}/* the last reward: every place found (round 5: its own, no pair needed) */
   save();dispatchEvent(new Event('miko-found'));setTimeout(()=>ach.forEach(a=>achieve(a)),50);/* (after the card is up: the banner waits for it) */showCard(n>=PLACES.length?'Every place':'',p.name,p.sub,lines);/* (the stamp carries the number) */

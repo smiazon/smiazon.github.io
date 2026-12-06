@@ -30,6 +30,7 @@ import {itemActive,toggleCamera,toggleScope} from './items.js';
 import {initMenu,toggleMenu,menuOpen} from './menu.js';
 import {tickStats,countBark} from './progress.js';
 import {updateHome,doorSound} from './home.js';
+import {domoStep} from './domoentrance.js';/* (DOMO's street door on Wellington: walk in and she's home) */
 import {updateRides} from './rides.js';
 import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock} from './daytime.js';import {applyTOD,TODS,LAMP} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
 import {openMenu,setLoad,setLoaded,closeMenu,menuOpen as mainMenuOpen} from './mainmenu.js';
@@ -738,6 +739,10 @@ function doorStep(dt){const P=Wm.APT;if(!S.indoor||!P.toLocal||S.fly||limboT)ret
   if(S.flatDoor&&lv>0.02)return;/* (2026-12-05: a real door, flatdoor.js, swinging open as she comes: out once she's in its frame) */
   dipTo(leaveHome,S.introOut?2:true);}
 function leaveHome(){const P=Wm.APT;P.group.visible=false;S.indoor=false;APTU.aptOn.value=0;const dy=P.doorYaw||0,[x0,z0]=P.door,x=x0+Math.sin(dy)*1.4,z=z0+Math.cos(dy)*1.4;A.dog.pos.set(x,heightAt(x,z)+0.05,z);A.dog.yaw=dy+Math.PI/2;A.dog.vy=0;camYaw=A.dog.yaw+Math.PI;camPitch=0.28;camDist=Math.max(aptDist||2.8,2.8);lastMouse=0;camInit=false;/* (out on the sidewalk, turned to walk along it: the camera behind her has the street, not the building, so it starts in third person) */lastZone='';showMode(' ');}
+/* in by the street door (2026-12-06, domoentrance.js): walking at the lobby's glass on Wellington dips her into the flat at its front door;
+   O from there goes back out to the sidewalk in front of it */
+function walkInHome(){const P=Wm.APT;if(!P||!P.group)return;const dy=P.doorYaw||0,x=P.door[0]+Math.sin(dy)*1.4,z=P.door[1]+Math.cos(dy)*1.4;aptBack={x,y:heightAt(x,z)+0.05,z,yaw:dy};aptDist=Math.max(camDist,2.8);
+  P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;A.dog.pos.set(P.entry[0],P.fy+0.05,P.entry[1]);A.dog.yaw=P.entryYaw||0;A.dog.vy=0;A.dog.speed=0;camDist=Math.min(camDist,2.2);camInit=false;lastZone='';}
 // speech bubbles that follow the speaker: big, warm, easy to read
 const talkEls=[];const _tv=new V3();
 /* (2026-11-30) a speaker's first name, for the looks whose words come in a bar with a name over them (Ligne claire, Minuit: index.html skins) */
@@ -910,6 +915,7 @@ function tick(){
   if(started&&!S.cine)tickStats(dt,A.dog.pos,S.fly||S.mikoFly||!!A.dog.ride);
   // home: walking out of the flat's front door brings Miko down to the street
   doorStep(rdt);/* a step from the front door and she's out (the opening can hold the door: glasses first) */
+  if(domoStep(rdt,started&&!S.fly&&!S.mikoFly&&!S.cine&&!limboT&&!A.dog.ride))dipTo(walkInHome);/* and in by the street door */
   // sniff: a faint scent drifts from Miko's nose toward the nearest place not found yet (a dog's way of pointing; no words)
   if(A.dog.sniff>0.6&&!(A.dog.eatT>0)){A.dog.sniffT=(A.dog.sniffT||0)-dt;/* (not while she drinks: wow.js's water bowl) */if(A.dog.sniffT<0){A.dog.sniffT=0.07;const tgt=S.indoor?null:nearestUnfound(A.dog.pos.x,A.dog.pos.z);
     if(tgt){const ddx=tgt.x-A.dog.pos.x,ddz=tgt.z-A.dog.pos.z,dl=Math.hypot(ddx,ddz)||1;A.spawn({type:'scent',x:A.dog.pos.x+Math.sin(A.dog.yaw)*0.35,y:A.dog.pos.y+0.15,z:A.dog.pos.z+Math.cos(A.dog.yaw)*0.35,vx:ddx/dl*2.4,vy:0.05,vz:ddz/dl*2.4,life:1.8,t:0,ph:Math.random()*10});}}if(Math.random()<dt*2)sfx('sniff');}

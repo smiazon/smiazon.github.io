@@ -2448,6 +2448,7 @@ function buildApartment(){
   // outside: the building's entrance on Rue Wellington — Miko comes out onto the sidewalk there, facing the street
   let doorP=[ex,ez],doorYaw=ROT+PI;{const wg=nearestSeg(bcx,bcz,r=>r.n==='Rue Wellington'&&r.k!=='sidewalk'&&r.k!=='crossing');if(wg){const px=bcx-wg.ax,pz=bcz-wg.az,u=clamp(px*wg.tx+pz*wg.tz,0,wg.l);const qx=wg.ax+wg.tx*u,qz=wg.az+wg.tz*u;let nx=-wg.tz,nz=wg.tx;if((bcx-qx)*nx+(bcz-qz)*nz<0){nx=-nx;nz=-nz;}
       let off=wg.r.w/2+1;while(off<wg.r.w/2+12&&(maskAt(qx+nx*off,qz+nz*off)===M.ROAD))off+=0.5;off+=1.6;if(maskAt(qx+nx*off,qz+nz*off)===M.BLD)off-=1.2;doorP=[qx+nx*off,qz+nz*off];doorYaw=Math.atan2(-nx,-nz);}}
+  APT.doorWall=wallRay(doorP[0],doorP[1],-Math.sin(doorYaw),-Math.cos(doorYaw),14);/* (the Wellington wall behind the door: domoentrance.js sets the lobby doors on it) */
   Object.assign(APT,{group:g,fy:FY,entry:[ex,ez],entryYaw:ROT,start:[sx0,sz0],startYaw:ROT+PI,door:doorP,doorYaw,ox:P0[0],oz:P0[1],
     toLocal:(x,z)=>{const dx=x-P0[0],dz=z-P0[1];return [dx*cR-dz*sR,dx*sR+dz*cR];}});Object.assign(APTP,{g,fy:FY,hw:HW,ox:P0[0],oz:P0[1],cR,sR});/* (core.js: the town outside drawn only through the glazing) */console.info('[apartment] DOMO 650 Wellington, 4th floor, facing Rue King at',Math.round(ex),Math.round(ez),'floor',FY.toFixed(1));}
 

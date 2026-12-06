@@ -14,6 +14,7 @@ import { CLK } from './daytime.js';
 import { addInteraction, goTo } from './flatact.js';
 import { onWipe } from './save.js';
 import { dropPickLines } from './pickline.js';
+import './flatglow.js';/* the moon lamp and the monstera, the candle, the drum corner, the flat's glow */
 
 const KEY = 'miko.plants', MAX = 3;
 const PS = { on: false, st: [], base: [], col: [], tick: 0, pour: null, ok: new Set() };/* st: per plant [stage, last watered (game day), last grew (game day, -1 never)] */

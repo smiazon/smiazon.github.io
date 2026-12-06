@@ -441,16 +441,7 @@ export function furnish() {
   {const u = 8.45, v = 6.12; for (let k = 0; k < 3; k++) { const b = k * TAU / 3 + 0.4; rod(woodL, u + Math.sin(b) * 0.14, 0, v + Math.cos(b) * 0.14, u + Math.sin(b) * 0.1, 0.33, v + Math.cos(b) * 0.1, 0.013, OAK2); } add(woodL, CY, u, 0.34, v, 0.15, 0.025, 0.15, OAK);
     pothos(u, 0.355, v, 0.11, 0.16, 0x8aa88a, [[PI / 2, 0.02, 0.1, 0.45], [PI / 2 + 0.7, 0.02, 0.1, 0.5], [PI / 2 - 0.6, 0.02, 0.1, 0.38], [-PI / 2, 0.02, 0.08, 0.3], [0.1, 0.02, 0.1, 0.48]], 10, 0.07);
     col(u, v, 0.17, 0.17, 1.05); }
-  // --- the sun lamp: a little projector at desk A's near end throwing a warm yellow-orange sun, soft halo and all, onto the wall between the
-  // doorway and the hall; a faint beam through the air, one warm light where it lands
-  {const lu = 7.52, lv = 7.2, hy = 1.04, S0 = [8.0, 1.72, 5.915], d = new THREE.Vector3(S0[0] - lu, S0[1] - hy, S0[2] - lv), L = d.length(); d.normalize(); const q = new THREE.Quaternion().setFromUnitVectors(UP, d);
-    add(parts, CY, lu, 0.775, lv, 0.055, 0.02, 0.055, BLK); rod(parts, lu, 0.78, lv, lu, hy - 0.05, lv, 0.008, BLK); rod(parts, lu - 0.03, hy - 0.05, lv, lu + 0.03, hy - 0.05, lv, 0.006, BLK);
-    addQ(parts, CY, lu, hy, lv, q, 0.042, 0.12, 0.042, 0x2a2a2e); addQ(parts, CY, lu + d.x * 0.05, hy + d.y * 0.05, lv + d.z * 0.05, q, 0.046, 0.02, 0.046, BRASS); addQ(glw, CY, lu + d.x * 0.062, hy + d.y * 0.062, lv + d.z * 0.062, q, 0.032, 0.004, 0.032, 0xffc440);
-    const bg = new THREE.CylinderGeometry(0.4, 0.03, L - 0.07, 24, 1, true).translate(0, (L - 0.07) / 2, 0), beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: 0xff8a20, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-    beam.position.set(lu + d.x * 0.065, FY + hy + d.y * 0.065, lv + d.z * 0.065); beam.quaternion.copy(q); beam.renderOrder = 2; g.add(beam);
-    const st = glowTex([[0, 'rgba(255,240,160,1)'], [0.22, 'rgba(255,214,90,1)'], [0.36, 'rgba(255,170,50,1)'], [0.42, 'rgba(255,120,30,.6)'], [0.5, 'rgba(255,100,30,.28)'], [0.75, 'rgba(255,80,30,.08)'], [1, 'rgba(255,70,30,0)']]);
-    const sun = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.4), glowMat(st, 0.95)); sun.position.set(S0[0], FY + S0[1], S0[2] + 0.004); sun.renderOrder = 2; g.add(sun);
-    lamp(8.0, 1.45, 6.3, 0xffa030, 0.7, 2.6); halo(0.1, lu + d.x * 0.062, hy + d.y * 0.062, lv + d.z * 0.062, 0xffb040); }
+  // --- the sun lamp: moved to the floor behind the drums, its sun up on the corner (2026-12-06, the owner): flatglow.js
 
   // ================= the fridge door: the owner's own photo of it (assets/home, private) — the magnets, polaroids, tickets and drawings
   if (hasMedia('assets/home/fridge_front.jpg')) {const t = new THREE.TextureLoader().load('assets/home/fridge_front.jpg'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;

@@ -2364,7 +2364,8 @@ function buildApartment(){
       LG.heart=new THREE.ShapeGeometry(heart(),8);
       {const s=heart();for(const sd of [-1,1])for(let j=0;j<4;j++){const h=new THREE.Path();h.absellipse(sd*(0.3-j*0.03),0.2+j*0.17,0.14-j*0.02,0.022,0,TAU,false,sd*(0.35+j*0.12));s.holes.push(h);}LG.mon=new THREE.ShapeGeometry(s,8);}
       {const s=new THREE.Shape();s.moveTo(0,0);s.bezierCurveTo(0.3,0.02,0.42,0.42,0.3,0.7);s.bezierCurveTo(0.2,0.9,0.06,0.98,0,1);s.bezierCurveTo(-0.06,0.98,-0.2,0.9,-0.3,0.7);s.bezierCurveTo(-0.42,0.42,-0.3,0.02,0,0);
-        for(const sd of [-1,1])for(let j=0;j<3;j++){const h=new THREE.Path();h.absellipse(sd*0.16,0.25+j*0.2,0.07,0.035,0,TAU,false,sd*0.5);s.holes.push(h);}LG.ada=new THREE.ShapeGeometry(s,8);}}
+        for(const sd of [-1,1])for(let j=0;j<3;j++){const h=new THREE.Path();h.absellipse(sd*0.16,0.25+j*0.2,0.07,0.035,0,TAU,false,sd*0.5);s.holes.push(h);}LG.ada=new THREE.ShapeGeometry(s,8);}
+      /* (2026-12-06) no leaf is a flat card: the tip falls away, the halves cup up from the midrib (+z is down as they're laid) */for(const k in LG){const p=LG[k].attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setZ(i,0.2*y*y-0.16*x*x+0.02*Math.sin(y*9)*x);}LG[k].computeVertexNormals();}}
     const rod=(L,u0,y0,v0,u1,y1,v1,r,c)=>{const du=u1-u0,dy=y1-y0,dv=v1-v0,l=Math.hypot(du,dy,dv)||1e-3;add(L,CY,(u0+u1)/2,(y0+y1)/2,(v0+v1)/2,r,l,r,c,0,Math.atan2(dv,dy),-Math.asin(du/l));};
     const lamp=(u,y,v,c,i,r,halo,ha=0.3)=>{const [x,z]=WR(u,v);TERR.anchor=0;const L=addLight(x,FY+y,z,c,i,r);L.apt=true;if(halo)addHalo(x,FY+y,z,0.5,halo,ha);TERR.anchor=null;return L;};
     const leaf=(geo,u,y,v,s,yaw,pitch,c,roll=0)=>add(dbl,geo,u,y,v,s*0.9,s,s,c,yaw,PI/2-pitch,roll);
@@ -2397,7 +2398,7 @@ function buildApartment(){
     // so there's a clear 1.3 m in front of the aquarium (u 6.46–7.75)
     {const hu=0.42,hv=0.72,u=5.72,v=4.3+hv;add(woodL,BX,u,0.74,v,hu*2,0.04,hv*2,0xc8935a);for(const su of [-1,1])for(const sv of [-1,1])add(woodL,BX,u+su*(hu-0.06),0.36,v+sv*(hv-0.06),0.05,0.72,0.05,0xb88450);
       add(woodL,BX,u,0.68,v,hu*2-0.1,0.08,hv*2-0.1,0xb88450);obbL(u,v,hu,hv,FY+0.76,FY-0.02);
-      add(parts,CY,u,0.765,v,0.07,0.01,0.07,0xd8d4cc);add(parts,CY,u,0.83,v,0.045,0.12,0.045,0xf2ead6);add(parts,CY,u,0.893,v,0.002,0.012,0.002,0x222222);add(lit,SP,u,0.912,v,0.009,0.022,0.009,0xffc060);/* a pillar candle on a little dish */
+      add(parts,CY,u,0.765,v,0.07,0.01,0.07,0xd8d4cc);add(parts,CY,u,0.83,v,0.045,0.12,0.045,0xf2ead6);add(parts,CY,u,0.893,v,0.002,0.012,0.002,0x222222);/* (its flame and melted top: flatglow.js) *//* a pillar candle on a little dish */
       /* (2026-12-06, the owner: the odd wine glass on the dining table is gone) */
       const chair=(cu,cv,a)=>{P(woodL,BX,cu,cv,a,0,0,0.45,0.44,0.04,0.42,0xd2a878);P(fabL,BX,cu,cv,a,0,0.01,0.48,0.4,0.04,0.38,0xb4b0a8);
         for(const lx of [-0.19,0.19])for(const lz of [-0.18,0.18])P(woodL,BX,cu,cv,a,lx,lz,0.22,0.035,0.44,0.035,0xc89a68);
@@ -2431,9 +2432,10 @@ function buildApartment(){
     {const u=3.86,v=8.58;add(woodL,BX,u,0.18,v,0.32,0.36,0.3,0x1c1a1a);add(parts,CY,u+0.161,0.19,v,0.1,0.004,0.1,0x2a2a2e,0,0,PI/2);add(parts,CY,u+0.163,0.19,v,0.04,0.004,0.04,0x3a3a40,0,0,PI/2);obbL(u,v,0.16,0.15,FY+0.36,FY-0.02);APT.sub=[u,v];}
     APT.soundbar={u:3.99,y:0.675,v:7.7};
     // the record shelf in front of the window: records, the turntable, the glowing wavy lamp, guitar pedals, books, a speaker; plants on top
-    {const u=4.95,v=9.75,hu=0.6,hv=0.2,y0=0.16,y1=0.98;for(const [a,b] of [[y0,y0+0.025],[0.56,0.585],[y1-0.025,y1]])add(woodL,BX,u,(a+b)/2,v,hu*2,b-a,hv*2,OAK);
-      for(const du of [-hu+0.012,-0.15,hu-0.012])add(woodL,BX,u+du,(y0+y1)/2,v,0.025,y1-y0,hv*2,OAK);add(woodL,BX,u,(y0+y1)/2,v+hv-0.005,hu*2,y1-y0,0.01,OAK2);
-      for(const su of [-1,1])for(const sv of [-1,1])rod(woodL,u+su*(hu-0.06),y0,v+sv*(hv-0.05),u+su*(hu-0.03),0,v+sv*(hv-0.03),0.016,OAK2);obbL(u,v,hu,hv,FY+y1,FY-0.02);
+    {const u=4.95,v=9.75,hu=0.6,hv=0.2,y0=0.16,y1=0.98,EX=0.2;/* EX: 20 cm more toward the arc lamp, for the moon lamp (2026-12-06, the owner; the things on it keep their places) */for(const [a,b] of [[y0,y0+0.025],[0.56,0.585],[y1-0.025,y1]])add(woodL,BX,u+EX/2,(a+b)/2,v,hu*2+EX,b-a,hv*2,OAK);
+      for(const du of [-hu+0.012,-0.15,hu-0.012,hu+EX-0.012])add(woodL,BX,u+du,(y0+y1)/2,v,0.025,y1-y0,hv*2,OAK);add(woodL,BX,u+EX/2,(y0+y1)/2,v+hv-0.005,hu*2+EX,y1-y0,0.01,OAK2);
+      for(const su of [-1,1])for(const sv of [-1,1])rod(woodL,u+EX/2+su*(hu+EX/2-0.06),y0,v+sv*(hv-0.05),u+EX/2+su*(hu+EX/2-0.03),0,v+sv*(hv-0.03),0.016,OAK2);obbL(u+EX/2,v,hu+EX/2,hv,FY+y1,FY-0.02);
+      for(let k=0;k<6;k++)add(parts,BX,u+hu+0.035+k*0.026,0.75,v,0.02,0.32,0.3,[0x2a2a2e,0xe8c040,0x8a5a3a,0xd8d0c0,0x3a6a9a,0x1a1a1a][k]);for(let k=0;k<4;k++)add(parts,BX,u+hu+0.04+k*0.035,0.31,v,0.03,0.27-k%2*0.03,0.24,[0x6a8a4a,0xd8c8a0,0x8a2a2a,0x2a4a6a][k]);/* (the new bay: records, books) */
       for(let k=0;k<13;k++)add(parts,BX,u-hu+0.05+k*0.03,0.75,v,0.022,0.32,0.3,[0xe8e0d0,0x2a2a2e,0xc84a2a,0x3a6a9a,0xe8c040,0x1a1a1a,0x8a5a3a][k%7]);
       for(let k=0;k<6;k++){const pu=u-0.06+k*0.085;add(parts,BX,pu,0.61,v-0.05,0.07,0.05,0.12,[0xe84a8a,0xf0f0f0,0xe88a2a,0x2a2a2e,0x3ab0d0,0xf0d040][k]);add(parts,CY,pu,0.64,v-0.09,0.012,0.012,0.012,0x2a2a2e);add(lit,SP,pu+0.02,0.64,v-0.02,0.005,0.005,0.005,0xff3020);}
       for(let k=0;k<9;k++){const h=0.28-((k*3)%4)*0.02;add(parts,BX,u-hu+0.05+k*0.045,0.185+h/2,v,0.035,h,0.24,[0x8a2a2a,0x2a4a6a,0xd8c8a0,0x3a3a3a,0x6a8a4a][k%5]);}
@@ -2441,10 +2443,10 @@ function buildApartment(){
       for(let k=0;k<11;k++)add(parts,BX,u-hu+0.05+k*0.028,y1+0.15,v,0.02,0.3,0.3,[0xd8d0c0,0x2a2a2e,0xa83a2a,0x4a6a8a,0xd8b040,0x6a4a3a][k%6]);
       add(parts,BX,u+0.02,y1+0.05,v,0.4,0.1,0.32,0xb8bcc2);add(parts,CY,u-0.02,y1+0.105,v,0.13,0.01,0.13,0x1a1a1a);add(parts,CY,u+0.15,y1+0.12,v-0.08,0.01,0.03,0.01,0xd0d0d0);
       for(let k=0;k<5;k++){const r=0.065-Math.abs(k-2)*0.006;add(lit,SP,u+0.3,y1+0.04+k*0.05,v,r,0.032,r,0xffb070);}lamp(u+0.3,y1+0.2,v-0.1,0xff8a40,0.75,3.2,'#ffa060',0.35);/* the wavy lamp */
-      pot(u+0.5,y1,v+0.02,0.08,0.13);rod(plantS,u+0.5,y1+0.1,v+0.02,u+0.49,y1+0.85,v+0.04,0.008,0x8a6a4a);plant(u+0.5,y1+0.12,v+0.02,7,0.62,0.2,LG.mon,[LEAF3,LEAF,0x356e2c],0.22);/* the monstera on its moss pole */
+      /* the monstera on its moss pole, and the moon lamp beside it: flatglow.js */
       pot(u-0.42,y1+0.3,v,0.06,0.09,0x2a2a2e);plant(u-0.42,y1+0.38,v,7,0.1,0.06,LG.heart,[LEAF2,0x7ab04a],0.07);vines(u-0.42,y1+0.38,v,4,0.35,0.05,LG.heart,-PI/2);}
     add(parts,CY,5.17,2.5,9.99,0.05,2.08,0.05,0xf4f2ee,0,0,PI/2);/* the roller blind, rolled up */
-    pot(5.85,0,9.72,0.13,0.28);plant(5.85,0.26,9.72,9,0.75,0.24,LG.heart,[LEAF3,LEAF,0x356e2c],0.28);obbL(5.85,9.72,0.13,0.13,FY+0.3,FY-0.02);/* the big philodendron behind the chaise */
+    pot(6.0,0,9.72,0.13,0.28);plant(6.0,0.26,9.72,9,0.75,0.24,LG.heart,[LEAF3,LEAF,0x356e2c],0.26);obbL(6.0,9.72,0.13,0.13,FY+0.3,FY-0.02);/* (moved along 15 cm for the longer record shelf) *//* the big philodendron behind the chaise */
     // the arc lamp in the corner behind the sofa: marble base, a chrome arc over the room, the dome glowing pink-red; the plush monkey hanging off its pole
     {const bu=6.82,bv=9.78;add(parts,CY,bu,0.03,bv,0.17,0.06,0.17,0xe6e4e0);rod(parts,bu,0.06,bv,bu,1.55,bv,0.014,CHROME);obbL(bu,bv,0.17,0.17,FY+0.08,FY-0.02);
       const p0=[bu,1.55,bv],p1=[bu-0.05,2.5,bv-0.1],p2=[5.75,2.05,8.75];let q=p0;for(let k=1;k<=10;k++){const t=k/10,a=(1-t)*(1-t),b=2*t*(1-t),c=t*t;const p=[a*p0[0]+b*p1[0]+c*p2[0],a*p0[1]+b*p1[1]+c*p2[1],a*p0[2]+b*p1[2]+c*p2[2]];rod(parts,q[0],q[1],q[2],p[0],p[1],p[2],0.011,CHROME);q=p;}

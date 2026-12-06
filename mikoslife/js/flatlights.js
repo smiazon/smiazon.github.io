@@ -43,13 +43,15 @@ const FXS = [
   { id: 'livB', room: 'liv', name: 'Light bar', L: [[3.92, 1.1, 8.36]], G: [[3.74, 3.86, 0.62, 1.54, 8.3, 8.42]] },
   { id: 'livL', room: 'liv', name: 'Lava lamp', L: [[3.9, 1.2, 5.98]], G: [[3.6, 3.96, 0.82, 1.5, 5.84, 6.12]] },
   { id: 'livG', room: 'liv', name: 'Soft glow', L: [[5.3, 2.2, 7.6]] },
+  { id: 'livM', room: 'liv', name: 'Moon lamp', L: [] },/* (2026-12-06: its light, its moon and its colour are flatglow.js's) */
   { id: 'bedW', room: 'bed', name: 'Bedside, window', L: [[0.43, 0.84, 8.08]], G: [[0.43, 0.82, 8.08, 0.15]] },
   { id: 'bedD', room: 'bed', name: 'Bedside, door', L: [[0.43, 0.84, 5.99]], G: [[0.43, 0.82, 5.99, 0.15]] },
   { id: 'bedG', room: 'bed', name: 'Soft glow', L: [[1.8, 1.4, 6.3]] },
   { id: 'stuM', room: 'stu', name: 'Map light', L: [[9.78, 2.2, 7.6]], G: [[10.32, 2.35, 7.6, 0.3]] },
   { id: 'stuF', room: 'stu', name: 'Fairy lights', L: [[8.1, 1.9, 6.9], [9.5, 1.9, 8.5]], G: [[7.2, 10.46, 2.15, 2.78, 5.95, 10.2]] },
   { id: 'stuD', room: 'stu', name: 'Desk lamp', L: [[7.51, 0.96, 8.04]], G: [[7.51, 1.0, 8.04, 0.07]] },
-  { id: 'stuS', room: 'stu', name: 'Sun lamp', L: [[8.0, 1.45, 6.3]], G: [[7.54, 1.06, 7.17, 0.08], [8.0, 1.72, 5.92, 0.12]] },
+  { id: 'stuS', room: 'stu', name: 'Sun lamp', L: [] },/* (2026-12-06: moved behind the drums, its sun on the corner: flatglow.js) */
+  { id: 'stuK', room: 'stu', name: 'Drum lights', L: [] },
   { id: 'b1L', room: 'b1', name: 'Mirror lights', L: [[0.8, 1.5, 2.6], [1.1, 1.8, 2.2]], G: [[0.25, 1.97, 1.0, 2.4, 0.25, 3.45]] },
   { id: 'b1C', room: 'b1', name: 'Ceiling light', ceil: 1, N: [[1.1, 2.62, 1.85]], c: [1.35, 4.2, 1.5] },
   { id: 'b2L', room: 'b2', name: 'Shelf lights', L: [[8.5, 1.1, 2.0], [8.7, 1.8, 3.4]], G: [[7.88, 10.46, 0.95, 2.4, 1.6, 4.62]] },
@@ -137,8 +139,8 @@ function buildModels() { const g = APT.group, FY = APT.fy, HC = FY + 2.75, body 
   for (const F of LT.fx) { if (!F.ceil) continue;
     if (F.id === 'dinC') { const [u, , v] = F.N[0]; glow.push({ g: CY, m: M4(u, FY + 2.118, v, 0.37, 0.004, 0.37), c: 0xfff4e4, fx: F.idx }, { g: SP, m: M4(u, FY + 2.08, v, 0.045, 0.04, 0.045), c: 0xfff8ec, fx: F.idx }); continue; }/* (the black dome over the table: its mouth and bulb) */
     for (const [u, , v] of F.N) { const r = F.id === 'kitC' ? 0.055 : 0.15;/* (the kitchen's little spots; a flush dome elsewhere) */
-      body.push({ g: CY, m: M4(u, HC - 0.008, v, r + 0.012, 0.016, r + 0.012), c: 0xe8e4dc }); glow.push({ g: DOME, m: M4(u, HC - 0.016, v, r, r * (F.id === 'kitC' ? 0.25 : 0.42), r, 0, PI), c: 0xfff6ea, fx: F.idx });
-      wash.push({ g: DISC, m: M4(u, HC - 0.004, v, r * (F.id === 'kitC' ? 10 : 7), 1, r * (F.id === 'kitC' ? 10 : 7)), c: 0x947a5c, fx: F.idx }); } }/* (and its light on the ceiling round it: the ceiling is lit from below by nothing else) */
+      body.push({ g: CY, m: M4(u, HC - 0.008, v, r + 0.012, 0.016, r + 0.012), c: 0xe8e4dc }); glow.push({ g: DOME, m: M4(u, HC - 0.016, v, r, r * (F.id === 'kitC' ? 0.25 : 0.42), r, 0, PI), c: F.id === 'kitC' ? 0xe8dccb : 0xfff6ea, fx: F.idx });
+      wash.push({ g: DISC, m: M4(u, HC - 0.004, v, r * (F.id === 'kitC' ? 4 : 5), 1, r * (F.id === 'kitC' ? 4 : 5)), c: F.id === 'kitC' ? 0x5a4a38 : 0x7a644c, fx: F.idx }); } }/* (2026-12-06, the owner: the kitchen's spots were a haze: a tight bright ring round each now, the light on the counter doing the rest) *//* (and its light on the ceiling round it: the ceiling is lit from below by nothing else) */
   // switch plates (one rocker each, drawn instanced so it can flip) and the tablet
   const plate = (at, w, h, d, c) => { const [u, y, v, f] = at, ry = FACE[f], nx = Math.sin(ry), nz = Math.cos(ry); body.push({ g: BX, m: M4(u + nx * d / 2, FY + y, v + nz * d / 2, w, h, d, ry), c }); };
   for (const s of SW) { plate(s.at, 0.135, 0.195, 0.005, 0x6a645a); plate(s.at, 0.105, 0.16, 0.012, 0xf6f4ee); }/* (2026-12-05, the owner: the switches more prominent: a bigger plate on a dark frame, seen across the room) */

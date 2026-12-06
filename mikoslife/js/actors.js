@@ -5,7 +5,7 @@ import {Q} from './quality.js';
 import {barkTex,THREE,PI,TAU,R,RI,pick,chance,clamp,lerp,damp,smooth,angDiff,mat,V3,_c,S,scene,camera,viewWedge,inWedge,wedgeMoved,VIEW,
   SPH,SPH0,CYL,CYL6,BOX,CONE,geoFrom,Batch,matProps,matGlow,rimify,uTime,glowTex,petalTex,heartTex,blobTex,PSys,
   moveCircle,groundAt,solidAt,addObb,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat} from './core.js';
-import {shuttleKit} from './boats.js';
+import {shuttleKit} from './boats.js';import {CLK} from './daytime.js';
 import {loadRealTrees,REAL_MID} from './realtrees.js';
 import {lineAt} from './lines.js';
 import {loadModels} from './models.js';
@@ -883,7 +883,9 @@ export function initActors(){
     for(const P of standSpots(DETAILS.caleStand))caleches.push(new Caleche(null,P,ctx));}/* (the stand laid out nose to tail on open ground: the map's three spots all fell on one point, horses on top of each other) */
   people.push({update:(dt,t)=>updatePerformers(dt,t)});/* the performers (performers.js), one entry driving them all */
   paintersGear(DETAILS.painters||[],heightAt,o=>new Performer(o));
-  for(const o of (DETAILS.gym&&DETAILS.gym.spots)||[]){const p=new Performer({...o,scarf:false,sway:0.15,far:70});p.bd.s=1;}/* the outdoor gym under the Bonaventure (world.js): working out at the back, away from the street; full height, so the hands meet the bars */
+  {const G=[];for(const o of (DETAILS.gym&&DETAILS.gym.spots)||[]){const p=new Performer({...o,scarf:false,sway:0.15,far:70});p.bd.s=1;G.push(p);}/* the outdoor gym under the Bonaventure (world.js): working out at the back, away from the street; full height, so the hands meet the bars */
+    /* (open from early morning to late evening: each comes and goes at their own hour, one keen one (the jogger) stays into the night) */
+    if(G.length)people.push({update:()=>{const h=CLK.h;G.forEach((p,i)=>{const a=5.5+((i*1.7)%2.5),b=20.5+((i*1.3)%2);p.vis=i===G.length-1?(h>=5||h<1):(h>=a&&h<b);});}});}
   spawnSquareLife();
   dog.pos.set(START[0],START[1],START[2]);ferry=new Ferry();makeMusicians();placeOrbs();
   /* the real people and animals bake once the city is up, the commonest first; until each is ready the drawn ones stand in */

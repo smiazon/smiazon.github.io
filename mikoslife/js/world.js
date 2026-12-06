@@ -6,7 +6,7 @@
 import {BoatFleet,shuttleKit,hullGeo,mergeParts,boatKits} from './boats.js';
 import {place,roomFor,MODEL_LIST,PLACE} from './models.js';import {truckParts,truckSide,TRADES,TRUCK} from './foodtruck.js';/* (the food trucks on Quai Jacques-Cartier; the festival's share the model) */
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {youvillePark} from './youvillepark.js';
+import {youvillePark} from './youvillepark.js';import {gq,grafFlush,rightOf,grnd} from './graffiti.js';/* (the street graffiti under the Bonaventure: one atlas, one mesh) */
 import {FontLoader} from 'three/addons/loaders/FontLoader.js';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {THREE,PI,TAU,R,RI,rand,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
@@ -58,7 +58,14 @@ export function heightAt(x,z,y){const c=maskAt(x,z);const d=deckAt(x,z);if(d===d
 function groundAt(x,z){const t=terrainAt(x,z);if(QFL){const k=mi(x,z);if(k>=0){const q=QFL[k];if(q>t)return q;}}return t;}
 // ---- playable area: Bonaventure → Robert-Bourassa → Saint-Antoine → Berri → de la Commune (+ the waterfront)
 const BOUND_LINE=[[1360,1887],[1340,1853],[1270,1809],[1181,1778],[1072,1749],[886,1699],[791,1673],[605,1623],[535,1602],[405,1533],[322,1456],[257,1356],[216,1248],[202,1188],[186,1125],[176,1087],[163,1042],[158,1028],[139,990],[128,975],[111,958],[94,945],[70,930],[-18,883],[-52,864],[-119,829],[-166,803],[-240,755],[-283,725],[-321,698],[-364,671],[-398,652],[-431,631],[-462,608],[-516,557],[-530,544],[-505,509],[-490,482],[-449,412],[-427,376],[-393,319],[-360,263],[-317,191],[-294,155],[-233,52],[-159,-70],[-111,-155],[-52,-253],[-18,-319],[22,-398],[58,-468],[87,-522],[120,-586],[134,-622],[157,-685],[168,-711],[193,-771],[217,-833],[259,-816],[318,-787],[370,-765],[386,-758],[436,-741],[482,-727],[511,-717],[600,-790],[700,-870],[800,-915]];
-export const PLAY=BOUND_LINE.concat([[900,-980],[1757,-980],[1757,1960],[1400,1960]]);/* (east: the map's own edge, fenced in buildBlockade) */
+/* (2026-12-06, the owner: the gym on the other side of the construction fence, under the bridge) the play edge steps out round the
+   ground under both decks of the Bonaventure north of Rue de la Commune Ouest: the old line across it is left open (buildBlockade draws
+   nothing there, its dice still rolled), the new one runs along the kerb, the west deck's outer edge and the end of the embankment
+   (GYM_EDGE, gymEdge). The play grid's own line sits a step outside it, so its 4 m cells never cut the walkable side short */
+const GYM_AT=[208,1259];/* (where buildBonaventure looks for the gym's floor) */
+const GYM_EDGE=[[224.3,1270],[204.5,1274.3],[198.3,1252],[216,1248]],GYM_OLD=[[224.3,1270],[216,1248]];
+const PLAY_LINE=(()=>{const k=BOUND_LINE.findIndex(q=>q[0]===257&&q[1]===1356);return k<0?BOUND_LINE:BOUND_LINE.slice(0,k+1).concat([[225,1272.3],[202.8,1276.6],[196.4,1250.5]],BOUND_LINE.slice(k+1));})();
+export const PLAY=PLAY_LINE.concat([[900,-980],[1757,-980],[1757,1960],[1400,1960]]);/* (east: the map's own edge, fenced in buildBlockade) */
 // the land between Rue Mill and Rue Riverside (Pointe-du-Moulin, the road out onto the Cité du Havre) is closed: Habitat 67 is a
 // sight across the water, reached by the water taxi from the Old Port
 const CLOSE_LINE=[[330,1050],[575,1050],[575,1430],[1110,1430]];const CLOSED=CLOSE_LINE.concat([[1110,1960],[330,1960]]);
@@ -1902,14 +1909,40 @@ function buildBonaventure(){const RS=D.roads.filter(r=>r.n==='Autoroute Bonavent
   const S0=[68,960],E1=[1150,1782];const hab=(x,z)=>8.2*Math.min(smooth(0,1,(hyp(x-S0[0],z-S0[1])-25)/280),smooth(0,1,(hyp(x-E1[0],z-E1[1])-20)/220));
   const gm=graffitiMat();const wpos=[],wuv=[];const quad=(x0,z0,x1,z1,y0a,y0b,y1a,y1b,uS,fl)=>{const L=hyp(x1-x0,z1-z0),u0=fl?-uS:uS,u1=fl?-uS-L/40:uS+L/40;/* fl: the face seen from its other side, its lettering run the other way so no tag reads mirrored */wpos.push(x0,y0a,z0, x1,y0b,z1, x1,y1b,z1, x0,y0a,z0, x1,y1b,z1, x0,y1a,z0);wuv.push(u0,0, u1,0, u1,(y1b-y0b)/7, u0,0, u1,(y1b-y0b)/7, u0,(y1a-y0a)/7);};
   const CON=0x8e8a82,CON2=0x7a766e,ASPH=0x37373b;let np=0,nl=0;const Ys=[];const PIERS=[];
+  /* (2026-12-06, the owner: cool graffiti everywhere under it) graffiti.js's pieces on top of the old tagging, wherever it faces into play:
+     every pier column painted round, the retaining walls and the embankment's ends, the girders' and the slab's outer faces, the slab's
+     underside at its edges; the closures and the gym's wall further down. All one mesh */
+  const UPV=[0,1,0],tilt=(R,tx,tz,dy)=>{R[1]=(R[0]*tx+R[2]*tz)*dy;return R;};
+  const grafCol=(cx,cz,tx,tz,g,top)=>{const F=[[tx,tz],[tz,-tx],[-tx,-tz],[-tz,tx]],c=(n,y)=>[cx+n[0]*0.86,y,cz+n[1]*0.86];/* (the faces in turn round the column: each one's right edge meets the next) */
+    if(grnd()<0.5){const cell=Math.floor(grnd()*6),y=g+1.3+grnd()*0.5;F.forEach((n,k)=>gq('piece',c(n,y),rightOf(n[0],n[1]),UPV,1.72,1.72,{cell,crop:0.25,c0:k*0.25,lift:0.03,tint:0.04}));/* one burner wrapped right round */
+      F.forEach(n=>{const r=grnd();if(top>y-g+2.2&&r<0.4)gq(['char','paste'],c(n,y+1.55),rightOf(n[0],n[1]),UPV,1.1,1.1,{lift:0.04});else if(top>y-g+1.6&&r<0.8)gq('tag',c(n,y+1.3),rightOf(n[0],n[1]),UPV,1.6,0,{lift:0.04});});}
+    else F.forEach(n=>{const R=rightOf(n[0],n[1]);if(grnd()<0.35)gq('buff',c(n,g+1.3+grnd()*0.6),R,UPV,1.6,1.5+grnd(),{lift:0.015});
+      gq(['throw','bubble','bubble','roller'],c(n,g+0.95),R,UPV,1.66,1.1,{fill:true,lift:0.03});
+      if(top>2.9)gq(grnd()<0.6?'char':'paste',c(n,g+2.15),R,UPV,1.2,1.2,{lift:0.035});
+      if(top>3.7&&grnd()<0.7)gq('tag',c(n,g+3.2),R,UPV,1.6,0,{lift:0.04});});
+    const n=F[Math.floor(grnd()*4)];gq('sticker',c(n,g+1.5),rightOf(n[0],n[1]),UPV,0.5,0.5,{lift:0.05});};
+  const grafWall=(r,Y,sd,s0,half,gc,kk)=>{const p=grnd(),[kind,W0,mh]=p<0.34?['piece',6.5+grnd()*3,2.6]:p<0.48?['roller',7+grnd()*4,2.0]:p<0.68?['bubble',3.6+grnd()*1.4,2.1]:p<0.84?['throw',2.6+grnd(),1.5]:['char',1.8,1.8];
+    const sb=Math.min(r.L,s0+W0),A=roadAt(r,s0),B=roadAt(r,sb),off=half+0.62,ax_=A.x-A.tz*sd*off,az_=A.z+A.tx*sd*off,bx_=B.x-B.tz*sd*off,bz_=B.z+B.tx*sd*off;
+    const gnd=Math.max(terrainAt(ax_,az_),terrainAt(bx_,bz_)),avail=Math.min(Y(s0),Y(sb))-1.3-gnd;if(avail<1.6||!nearPlay(ax_,az_)){gc[kk]=s0+3;return;}
+    const L=hyp(bx_-ax_,bz_-az_),R0=rightOf(-A.tz*sd,A.tx*sd),R=[R0[0],0,R0[2]],h=Math.min(mh,avail-0.5),cx=(ax_+bx_)/2,cz=(az_+bz_)/2;
+    const yc=kind==='roller'?gnd+avail-0.25-h/2:gnd+0.35+h/2;
+    if(grnd()<0.3)gq('buff',[cx,yc+0.1,cz],R,UPV,L*0.9+0.6,h+0.6,{lift:0.012});gq(kind,[cx,yc,cz],R,UPV,L*0.95,0,{max:h,lift:0.03});
+    if(grnd()<0.45){const u=(grnd()-0.5)*L;gq('tag',[cx+R[0]*u,gnd+0.5+grnd()*(avail-1.2),cz+R[2]*u],R,UPV,1.6,0,{lift:0.045});}
+    if(grnd()<0.2){const u=(grnd()-0.5)*L;gq(['sticker','paste'],[cx+R[0]*u,gnd+1.5,cz+R[2]*u],R,UPV,0.6,0.6,{lift:0.05});}gc[kk]=sb+0.5+grnd()*3;};
+  const grafEnd=(a,Y,s,dir,w)=>{const nx=a.tx*dir,nz=a.tz*dir,bx=a.x+nx*0.03,bz=a.z+nz*0.03,g=terrainAt(bx+nx*0.7,bz+nz*0.7),avail=Y(s)-1.3-g;if(avail<1.6||!nearPlay(bx,bz))return;
+    const R=rightOf(nx,nz),c=(u,y)=>[bx+R[0]*u,y,bz+R[2]*u],h=Math.min(2.8,avail-0.6);
+    gq('buff',c(grnd()*2-1,g+0.3+h*0.5),R,UPV,w*0.75,h+0.4,{lift:0.012});gq('piece',c(0,g+0.35+h/2),R,UPV,w-0.6,0,{max:h,lift:0.03,tint:0});
+    for(const sd of [-1,1])if(grnd()<0.75)gq(['char','throw','paste','bubble'],c(sd*(w/2-0.6),g+0.3+0.75),R,UPV,1.5,1.5,{fill:true,lift:0.045});
+    if(avail>3.6)gq(['tag','tag','roller'],c(grnd()*4-2,g+avail-0.55),R,UPV,2.4,0.6,{fill:true,lift:0.045});};
   for(const r of RS){const L=r.L,w=r.w,half=w/2;const N=Math.max(2,Math.ceil(L/3));const gs=[],hs=[];for(let i=0;i<=N;i++){const q=roadAt(r,i*L/N);gs.push(terrainAt(q.x,q.z));hs.push(hab(q.x,q.z));}
     for(let pass=0;pass<3;pass++){const c=gs.slice();for(let i=0;i<=N;i++){let a=0,k=0;for(let d=-7;d<=7;d++){a+=c[Math.min(N,Math.max(0,i+d))];k++;}gs[i]=a/k;}}
     const Y=s=>{const f=clamp(s/L*N,0,N),i=Math.min(N-1,Math.floor(f)),t=f-i;return lerp(gs[i]+hs[i],gs[i+1]+hs[i+1],t);},H=s=>{const f=clamp(s/L*N,0,N),i=Math.min(N-1,Math.floor(f)),t=f-i;return lerp(hs[i],hs[i+1],t);};Ys.push([r,Y,H]);
     // deck cells so Miko can walk the highway (and still walk under it)
     for(const g of r.seg){const pad=half+0.6;for(let z=Math.floor(Math.min(g.az,g.bz)-pad);z<=Math.max(g.az,g.bz)+pad;z++)for(let x=Math.floor(Math.min(g.ax,g.bx)-pad);x<=Math.max(g.ax,g.bx)+pad;x++){const k=mi(x+0.5,z+0.5);if(k<0)continue;const px=x+0.5-g.ax,pz=z+0.5-g.az;const u=clamp(px*g.tx+pz*g.tz,0,g.l);if(hyp(px-g.tx*u,pz-g.tz*u)>half+0.6)continue;if(H(g.s0+u)<0.4)continue;const y=Y(g.s0+u);if(!(DECK[k]>=y))DECK[k]=y;}}
-    let nextPier=10,nextLamp=8,lampSide=1;TERR.anchor=0;
+    let nextPier=10,nextLamp=8,lampSide=1,nextG=6,prevEmb=null;const gc=[2,5];TERR.anchor=0;
     for(let i=0;i<N;i++){const s0=i*L/N,s1=(i+1)*L/N,sm=(s0+s1)/2,l=s1-s0;const q=roadAt(r,sm),a0=roadAt(r,s0),a1=roadAt(r,s1);const h=H(sm);if(h<0.35)continue;
       const y=Y(sm),ya=Y(s0),yb=Y(s1),ry=Math.atan2(q.tx,q.tz),nx=-q.tz,nz=q.tx,slope=Math.atan2(yb-ya,l),g=terrainAt(q.x,q.z);
+      {const emb=h<5.2||hyp(q.x-S0[0],q.z-S0[1])<322;if(prevEmb!==null&&emb!==prevEmb)grafEnd(a0,Y,s0,emb?-1:1,w+1.2);prevEmb=emb;}/* (the embankment's end, where the open span starts: a wall facing in under the deck) */
       // deck: concrete slab, asphalt, white edge lines + dashed lane lines
       props.add(BOXB,mat(q.x,y-1.3,q.z,-slope,ry,0,w+1.4,1.25,l+0.06),CON);props.add(BOXB,mat(q.x,y-0.06,q.z,-slope,ry,0,w+0.2,0.08,l+0.06),ASPH);
       for(const sd of [-1,1])paint.add(BOXB,mat(q.x+nx*sd*(half-0.5),y+0.025,q.z+nz*sd*(half-0.5),-slope,ry,0,0.15,0.02,l+0.05),0xd8d8d0,0.9);
@@ -1917,16 +1950,22 @@ function buildBonaventure(){const RS=D.roads.filter(r=>r.n==='Autoroute Bonavent
       // jersey parapets with a steel rail; graffiti on the outside face
       for(const sd of [-1,1]){const ex=q.x+nx*sd*(half+0.35),ez=q.z+nz*sd*(half+0.35);props.add(BOXB,mat(ex,y,ez,-slope,ry,0,0.55,0.95,l+0.06),0xa8a49c);props.add(BOXB,mat(ex,y+1.0,ez,-slope,ry,0,0.08,0.1,l+0.06),0x5a5e64);
         if(Math.floor(sm/2.4)!==Math.floor((sm-l)/2.4))props.add(BOXB,mat(ex,y+0.9,ez,0,ry,0,0.06,0.2,0.06),0x5a5e64);
-        addObb(ex,ez,0.3,l/2+0.05,ry,y+1.1,-1);}
+        addObb(ex,ez,0.3,l/2+0.05,ry,y+1.1,y-1.4);}/* (from the slab's underside up: under the open spans she walks right under it, to the gym) */
       // solid (one long tagged wall each side) from Wellington until just before Rue de la Commune passes underneath; open bridge after
       if(h<5.2||hyp(q.x-S0[0],q.z-S0[1])<322){// embankment between retaining walls, tagged all along
         props.add(BOXB,mat(q.x,g-0.5,q.z,0,ry,0,w+1.2,y-1.3-g+0.5,l+0.06),CON2);addObb(q.x,q.z,half+0.6,l/2+0.05,ry,y-1.3,-8);
-        for(const sd of [-1,1]){const fx=nx*sd*(half+0.62),fz=nz*sd*(half+0.62);quad(a0.x+fx,a0.z+fz,a1.x+fx,a1.z+fz,terrainAt(a0.x+fx,a0.z+fz)-0.4,terrainAt(a1.x+fx,a1.z+fz)-0.4,ya-1.3,yb-1.3,(s0/40+0.3)%1,sd<0);}}/* (the lettering measured along the road: each piece carries on where the last one stopped, so no tag stutters) */
+        for(const sd of [-1,1]){const fx=nx*sd*(half+0.62),fz=nz*sd*(half+0.62);quad(a0.x+fx,a0.z+fz,a1.x+fx,a1.z+fz,terrainAt(a0.x+fx,a0.z+fz)-0.4,terrainAt(a1.x+fx,a1.z+fz)-0.4,ya-1.3,yb-1.3,(s0/40+0.3)%1,sd<0);
+          if(s0>=gc[sd>0?1:0])grafWall(r,Y,sd,s0,half,gc,sd>0?1:0);}}/* (the lettering measured along the road: each piece carries on where the last one stopped, so no tag stutters) */
       else{// box girders under the slab; hammerhead piers every ~28 m, their columns tagged at street level
         for(const o of [-0.3,0.3])props.add(BOXB,mat(q.x+nx*o*w,y-2.4,q.z+nz*o*w,-slope,ry,0,w*0.32,1.15,l+0.06),CON2);
         if(sm>nextPier&&sm<L-6){nextPier=sm+28;const ch=y-2.4-g;props.add(BOXB,mat(q.x,y-3.6,q.z,0,ry,0,w+0.6,1.2,2.2),CON);
-          for(const o of [-0.27,0.27]){const cx=q.x+nx*o*w,cz=q.z+nz*o*w;props.add(BOXB,mat(cx,g-0.3,cz,0,ry,0,1.7,ch-0.9,1.7),CON2);addObb(cx,cz,0.85,0.85,ry,y-3.6,-8);PIERS.push([cx,cz]);
-            for(const f of [-1,1]){const fx=q.tx*f*0.87,fz=q.tz*f*0.87;quad(cx+fx-nx*0.85,cz+fz-nz*0.85,cx+fx+nx*0.85,cz+fz+nz*0.85,g,g,g+Math.min(4,ch),g+Math.min(4,ch),((cx+cz)/13)%1,f>0);}}np++;}}
+          for(const o of [-0.27,0.27]){const cx=q.x+nx*o*w,cz=q.z+nz*o*w;props.add(BOXB,mat(cx,g-0.3,cz,0,ry,0,1.7,ch-0.9,1.7),CON2);addObb(cx,cz,0.85,0.85,ry,y-3.6,-8);PIERS.push([cx,cz]);if(nearPlay(cx,cz))grafCol(cx,cz,q.tx,q.tz,terrainAt(cx,cz),ch-1.2);
+            for(const f of [-1,1]){const fx=q.tx*f*0.87,fz=q.tz*f*0.87;quad(cx+fx-nx*0.85,cz+fz-nz*0.85,cx+fx+nx*0.85,cz+fz+nz*0.85,g,g,g+Math.min(4,ch),g+Math.min(4,ch),((cx+cz)/13)%1,f>0);}}np++;}
+        // painted along the deck's edges: the girders' outer faces, the slab's edge up top, its underside between them
+        if(sm>nextG&&nearPlay(q.x,q.z)){nextG=sm+9+grnd()*12;const dy=(yb-ya)/l;for(const sd of [-1,1]){const ox=nx*sd,oz=nz*sd,R=tilt(rightOf(ox,oz),q.tx,q.tz,dy),p=grnd();
+          if(p<0.55)gq(['roller','bubble','piece','throw'],[q.x+ox*0.46*w,y-1.86,q.z+oz*0.46*w],R,UPV,3+grnd()*4,0,{max:0.95,lift:0.03});
+          else if(p<0.8)gq(['throw','bubble','piece'],[q.x+ox*(half+0.7),y-0.68,q.z+oz*(half+0.7)],R,UPV,2.6+grnd()*3,0,{max:1.0,lift:0.03});
+          else{const T=[q.tx*sd,dy*sd,q.tz*sd];gq(['tag','throw','sticker'],[q.x+ox*(0.48*w+0.35),y-1.3,q.z+oz*(0.48*w+0.35)],T,[ox,0,oz],1.0,0,{max:0.6,lift:0.02});}}}}
       // tall highway lamps, single arm over the lanes, alternating sides
       if(sm>nextLamp){nextLamp=sm+38;lampSide=-lampSide;const lx=q.x+nx*lampSide*(half+0.35),lz=q.z+nz*lampSide*(half+0.35);TERR.anchor=y;
         props.add(CYLB,mat(lx,0.9,lz,0,0,0,0.13,10.5,0.13),0x6a6e74);const ax=lx-nx*lampSide*2.6,az=lz-nz*lampSide*2.6;props.add(BOXB,mat((lx+ax)/2,11.25,(lz+az)/2,0,ry+PI/2,0,0.08,0.08,2.7),0x6a6e74);
@@ -1945,15 +1984,18 @@ function buildBonaventure(){const RS=D.roads.filter(r=>r.n==='Autoroute Bonavent
   {const UP=new V3(0,1,0),_d=new V3(),_qq=new THREE.Quaternion();
     const clearAt=(x,z,pl)=>{const c=maskAt(x,z);if(c===M.WATER||c===M.BLD||c===M.BRIDGE||terrainAt(x,z)<WATER_Y+1.5||(pl&&!inPlay(x,z)))return false;/* (pl: in play; the deck side's edge sits on the boundary's own line) */
       const g=nearestSeg(x,z,r=>r.n!=='Autoroute Bonaventure'&&r.k!=='crossing');if(g){const u=clamp((x-g.ax)*g.tx+(z-g.az)*g.tz,0,g.l);if(hyp(x-g.ax-g.tx*u,z-g.az-g.tz*u)<(g.r.w||3)/2+(g.r.veh?2.4:0.4))return false;}return true;};
-    const GW=7.0,GL=8.4,U0=1.3;let best=null;/* (U0: off the axis, clear of the boundary's barriers and cones there; the play area ends at the axis) */
-    for(const [r,Y,H] of Ys)for(let s=GL/2;s<=r.L-GL/2;s+=1){const q=roadAt(r,s);if(hyp(q.x-222,q.z-1258)>45)continue;let ok=true;
-      for(let k=-GL/2;k<=GL/2&&ok;k+=1){const a=roadAt(r,s+k);if(H(s+k)<5.2||hyp(a.x-S0[0],a.z-S0[1])<322)ok=false;}if(!ok)continue;/* (open bridge overhead all along: no embankment) */
-      for(const sd of [1,-1]){const ax=-q.tz*sd,az=q.tx*sd,uc=U0+GW/2,cx=q.x+ax*uc,cz=q.z+az*uc;let fit=true;
-        for(const u of [-GW/2,0,GW/2])for(const v of [-GL/2,-GL/4,0,GL/4,GL/2])if(fit&&!clearAt(cx+ax*u+q.tx*v,cz+az*u+q.tz*v,u>-GW/2))fit=false;
+    const GW=7.0,GL=8.4;let best=null;
+    /* under the deck all over: each point inside an open span of one carriageway or the other (never the embankment's solid end) */
+    const openOver=(x,z)=>{let on=false;for(const [r,,H] of Ys)for(const g of r.seg){const u=(x-g.ax)*g.tx+(z-g.az)*g.tz;if(u<-0.5||u>g.l+0.5)continue;if(Math.abs((x-g.ax)*g.tz-(z-g.az)*g.tx)>r.w/2+0.6)continue;
+      const s=clamp(g.s0+u,0,r.L);if(H(s)<4.5||hyp(g.ax+g.tx*u-S0[0],g.az+g.tz*u-S0[1])<322)return false;on=true;}return on;};
+    /* square to one carriageway: its axis down the middle of the floor (or a step off it), the long side along it, between two piers */
+    for(const [r,Y,H] of Ys)for(let s=GL/2;s<=r.L-GL/2;s+=0.5){const q=roadAt(r,s);if(hyp(q.x-GYM_AT[0],q.z-GYM_AT[1])>40)continue;
+      for(const uc of [0,0.5,-0.5,1,-1,1.5,-1.5,2,-2,2.5,-2.5])for(const sd of [1,-1]){const ax=-q.tz*sd,az=q.tx*sd,cx=q.x+ax*uc,cz=q.z+az*uc;let fit=true;
+        for(const u of [-GW/2,-GW/4,0,GW/4,GW/2])for(const v of [-GL/2,-GL/4,0,GL/4,GL/2]){if(!fit)break;const px=cx+ax*u+q.tx*v,pz=cz+az*u+q.tz*v;if(!clearAt(px,pz,true)||!openOver(px,pz))fit=false;}
         if(fit)for(const [px,pz] of PIERS){const pu=(px-cx)*ax+(pz-cz)*az,pv=(px-cx)*q.tx+(pz-cz)*q.tz;if(Math.abs(pu)<GW/2+1.0&&Math.abs(pv)<GL/2+1.0)fit=false;}
         if(fit){let lo=1e9,hi=-1e9;for(const u of [-GW/2,0,GW/2])for(const v of [-GL/2,0,GL/2]){const t=terrainAt(cx+ax*u+q.tx*v,cz+az*u+q.tz*v);lo=Math.min(lo,t);hi=Math.max(hi,t);}if(hi-lo>1.6)fit=false;}/* (gently sloping at most: the tiles and each station follow the ground) */
-        if(!fit)continue;const g=nearestSeg(cx,cz,r=>r.n==='Rue de la Commune Ouest'&&r.veh);if(!g)continue;const gu=clamp((cx-g.ax)*g.tx+(cz-g.az)*g.tz,0,g.l),gx=g.ax+g.tx*gu,gz=g.az+g.tz*gu,d=hyp(gx-cx,gz-cz)+(hyp(cx-S0[0],cz-S0[1])>hyp(gx-S0[0],gz-S0[1])?25:0);/* (the street's near side, under the deck's climb, before the lawn by the basin) */
-        if(!best||d<best.d){const fs=(gx-cx)*q.tx+(gz-cz)*q.tz>=0?1:-1;best={x:cx,z:cz,ax,az,fx:q.tx*fs,fz:q.tz*fs,fs,d,Y,s,sd};}}}
+        if(!fit)continue;const g=nearestSeg(cx,cz,r=>r.n==='Rue de la Commune Ouest'&&r.veh);if(!g)continue;const gu=clamp((cx-g.ax)*g.tx+(cz-g.az)*g.tz,0,g.l),gx=g.ax+g.tx*gu,gz=g.az+g.tz*gu,d=hyp(gx-cx,gz-cz)+Math.abs(uc)*3;/* (as near the street as it goes, centred if it can be) */
+        if(!best||d<best.d-0.01){const fs=(gx-cx)*q.tx+(gz-cz)*q.tz>=0?1:-1;best={x:cx,z:cz,ax,az,fx:q.tx*fs,fz:q.tz*fs,fs,d,Y,s,sd,uc,w:r.w};}}}
     if(best){const {x,z,ax,az,fx,fz}=best,G=terrainAt(x,z),ryF=Math.atan2(fx,fz),ryU=Math.atan2(ax,az);/* v toward the street, u away from the deck's axis */
       const P=(u,v)=>[x+ax*u+fx*v,z+az*u+fz*v],st=(u,v)=>{const [px,pz]=P(u,v);TERR.anchor=terrainAt(px,pz);};/* (each station level on the ground under its middle) */
       const BX=(u,y,v,su,sy,sv,c,ry=ryF,rx=0,bt=props,k=1)=>{const [px,pz]=P(u,v);bt.add(BOXB,mat(px,y,pz,rx,ry,0,su,sy,sv),c,k);};
@@ -1984,20 +2026,26 @@ function buildBonaventure(){const RS=D.roads.filter(r=>r.n==='Autoroute Bonavent
       {st(0.6,3.6);const [bx,bz]=P(0.6,3.6);props.add(CYLB,mat(bx,0,bz,0,0,0,0.25,0.85,0.25),0x2e4a3a);obb(0.6,3.6,0.26,0.26,0.9);}
       {st(2.6,3.85);const sg=nameSign("Station d'entraînement",'park');for(const su of [-0.75,0.75])rod(2.6+su,0,3.85,2.6+su,1.95,3.85,0.035,0x2a2c30);BX(2.6,1.42,3.85,1.7,0.42,0.04,0x1d5a3a);obb(2.6,3.85,0.85,0.1,2);
         if(sg){const [sx,sz]=P(2.6,3.85);signPlane(sg,sx+fx*0.025,1.63,sz+fz*0.025,ryF,1.6,0.3,1.1,-1,nameB);signPlane(sg,sx-fx*0.025,1.63,sz-fz*0.025,ryF+PI,1.6,0.3,1.1,-1,nameB);}}
-      // two lights on the girder over the floor (the deck's own underside, its height read from the road there)
-      {TERR.anchor=0;for(const v of [-2.2,2.2]){const [lx,lz]=P(-GW/2+0.6,v);const yb=best.Y(best.s+v*best.fs)-2.98;
+      // two lights under the girders over the floor, one each (the deck's own underside, its height read from the road there)
+      {TERR.anchor=0;for(const [o,v] of [[-0.3,-2.2],[0.3,2.2]]){const u=clamp(best.sd*o*best.w-best.uc,-GW/2+0.5,GW/2-0.5),[lx,lz]=P(u,v);const yb=best.Y(best.s+v*best.fs)-2.4;
         props.add(BOXB,mat(lx,yb-0.14,lz,0,ryF,0,0.5,0.14,0.3),0x4a4e54);glow.add(BOXB,mat(lx,yb-0.16,lz,0,ryF,0,0.42,0.03,0.24),0xffe6c0,2.4);addLight(lx,yb-0.6,lz,0xffdcb0,7,13);addHalo(lx,yb-0.25,lz,2.2,'#ffe6c0',0.22);}}
+      // a freestanding wall at the back, painted both sides: a wildstyle piece facing the floor, characters and throw-ups behind
+      {const vb=-GL/2-0.5,n=4;for(let i=0;i<n;i++){const u=-GW/2+(i+0.5)*GW/n;st(u,vb);BX(u,-0.3,vb,GW/n+0.01,2.9,0.24,0x9c978d);BX(u,2.6,vb,GW/n+0.01,0.08,0.3,0x8a857c);}obb(0,vb,GW/2,0.14,2.7);
+        const R=rightOf(fx,fz),Rb=rightOf(-fx,-fz),UPV=[0,1,0],at=(u,dv,y)=>{const [px,pz]=P(u,vb+dv);return [px,terrainAt(px,pz)+y,pz];};
+        gq('buff',at(-1.6,0.12,1.3),R,UPV,3.2,2.0,{lift:0.004});gq('piece',at(0,0.12,1.35),R,UPV,GW-0.5,0,{max:2.1,lift:0.012,tint:0});gq('tag',at(2.4,0.12,2.3),R,UPV,1.4,0,{lift:0.02});gq('sticker',at(-3,0.12,1.0),R,UPV,0.45,0.45,{lift:0.02});
+        gq('char',at(-2.2,-0.12,1.3),Rb,UPV,1.9,1.9,{lift:0.012,tint:0});gq('throw',at(1.0,-0.12,1.15),Rb,UPV,3.4,0,{max:1.7,lift:0.012});gq('tag',at(2.8,-0.12,2.1),Rb,UPV,1.3,0,{lift:0.02});gq('paste',at(-0.6,-0.12,1.9),Rb,UPV,0.8,0.8,{lift:0.02});}
       // where the people go (actors.js): the bar users hang so their hands meet the bar (the clips' hands at 1.72 and 0.76 up)
       const sp=(u,v,yaw,clip,kit,top,bottoms,y=0.04)=>{const [px,pz]=P(u,v);const a=TERR.anchor;DETAILS.gym.spots.push({x:px,z:pz,y:a+y,gy:a+0.04,yaw,clip,kit,look:{top,bottoms,shoes:0xf0f0ee}});addObb(px,pz,0.25,0.25,0,2,-1);};
       DETAILS.gym={x,z,spots:[]};const back=ryF;
       st(-1,-3);sp(-2,-3,back,'pullup','man',0x2a6ad0,0x1a1a1e,2.3-1.76);st(0,-3);sp(0,-3,back,'stretch','woman',0xd04a8a,0x1a1a1e);st(2.4,-3);sp(2.4,-3,back,'dips','man',0xe0402a,0x2a3448,1.2-0.8);
       st(-2.7,-1);sp(-3.3,-1,ryU,'pushup','man',0x3aa05a,0x1a1a1e);st(2.5,-0.9);sp(2.5,-0.9,back,'squat','woman',0xf0c030,0x2a2a30);st(-2.6,1);sp(-2.6,0.9,back,'jog','woman',0x1a1a1e,0x3a3a44,0.36);
-      TERR.anchor=null;addHalo(x,3,z,6,'#ffd8a0',0.1);LANDMARKS.push({name:'De la Commune outdoor gym',x,z});console.info('[gym] under the Bonaventure at',Math.round(x),Math.round(z),'side',best.sd);}else console.info('[gym] no room found');}
+      TERR.anchor=null;addHalo(x,3,z,6,'#ffd8a0',0.1);LANDMARKS.push({name:'De la Commune outdoor gym',x,z});console.info('[gym] under the Bonaventure at',Math.round(x),Math.round(z),'side',best.sd,'off the axis',best.uc,'deck',best.w);}else console.info('[gym] no room found');}
   /* (2026-12-06, the owner: no walking up onto the highway) the ramps closed where they leave the ground: a row of jersey barriers
      straight across each carriageway, a chain-link panel behind it with a no-pedestrians sign, amber flashers at its ends, and a run of
      barriers down both sides, tying it to the parapets */
   {const noPed=nameSign('Interdit aux piétons','noped'),shut=nameSign('FERMÉ','work');const done=[];let nc=0;
-    const JB=(x,z,ry,L)=>{props.add(BOXB,mat(x,0,z,0,ry,0,0.62,0.3,L),0xb8b6b0);props.add(BOXB,mat(x,0.3,z,0,ry,0,0.34,0.52,L),0xc4c2bc);props.add(BOXB,mat(x,0.62,z,0,ry,0,0.35,0.07,L*0.86),0xf2f2ee,1.2);};
+    const JB=(x,z,ry,L)=>{props.add(BOXB,mat(x,0,z,0,ry,0,0.62,0.3,L),0xb8b6b0);props.add(BOXB,mat(x,0.3,z,0,ry,0,0.34,0.52,L),0xc4c2bc);props.add(BOXB,mat(x,0.62,z,0,ry,0,0.35,0.07,L*0.86),0xf2f2ee,1.2);
+      for(const sd of [-1,1])if(grnd()<0.55){const ox=Math.cos(ry)*sd,oz=-Math.sin(ry)*sd;gq(grnd()<0.6?'tag':['throw','sticker','char','bubble'],[x+ox*0.175,terrainAt(x,z)+0.5,z+oz*0.175],rightOf(ox,oz),UPV,Math.min(L,1.6),0,{max:0.4,lift:0.01});}};/* (tagged both sides) */
     for(const [r,Y,H] of Ys){const L=r.L,lv=0.4,cr=[];
       {const q=roadAt(r,0),hb=hab(q.x-q.tx,q.z-q.tz);if((hb-lv)*(H(0)-lv)<0)cr.push([0,H(0)>hb?1:-1]);}
       for(let s=0;s+0.5<=L;s+=0.5){const a=H(s),b=H(s+0.5);if((a-lv)*(b-lv)<=0&&a!==b)cr.push([s+0.25,b>a?1:-1]);}
@@ -2009,12 +2057,13 @@ function buildBonaventure(){const RS=D.roads.filter(r=>r.n==='Autoroute Bonavent
         const np2=Math.ceil(W*2/2.6);for(let i=0;i<=np2;i++){const u=-W+i*W*2/np2,[px,pz]=P(u,0.75);props.add(BOXB,mat(px,0,pz,0,ry,0,0.5,0.12,0.22),0x8e8a82);props.add(CYLB,mat(px,0.1,pz,0,0,0,0.03,2.0,0.03),0x9aa0a6);}
         {const [ax0,az0]=P(0,0.75);for(const y of [0.18,2.08])props.add(BOXB,mat(ax0,y,az0,0,ra,0,0.03,0.03,W*2),0x9aa0a6);for(let y=0.4;y<2.0;y+=0.24)props.add(BOXB,mat(ax0,y,az0,0,ra,0,0.008,0.008,W*2),0x8a9096);
           for(let u=-W+0.12;u<W;u+=0.2){const [px,pz]=P(u,0.75);props.add(BOXB,mat(px,0.18,pz,0,ry,0,0.008,1.9,0.008),0x8a9096);}}
-        {const [sx,sz]=P(0,0.7),fr=ry+PI;if(noPed){signPlane(noPed,sx-tx*0.02,1.3,sz-tz*0.02,fr,1.6,0.3,1.2,-1,nameB);props.add(BOXB,mat(sx,1.12,sz,0,ra,0,0.02,0.36,1.7),0xf4f4f0);}if(shut)signPlane(shut,sx-tx*0.02,1.72,sz-tz*0.02,fr,1.2,0.225,1.2,-1,nameB);}
+        {const [sx,sz]=P(0,0.7),fr=ry+PI;if(noPed){signPlane(noPed,sx-tx*0.02,1.3,sz-tz*0.02,fr,1.6,0.3,1.2,-1,nameB);props.add(BOXB,mat(sx,1.12,sz,0,ra,0,0.02,0.36,1.7),0xf4f4f0);}if(shut)signPlane(shut,sx-tx*0.02,1.72,sz-tz*0.02,fr,1.2,0.225,1.2,-1,nameB);
+          const g0=terrainAt(sx,sz),Rb=rightOf(tx,tz),at=u=>[sx+tx*0.012+Rb[0]*u,g0+1.3,sz+tz*0.012+Rb[2]*u];gq('tag',at(-0.25),Rb,UPV,1.1,0,{max:0.3,lift:0.004});gq('sticker',at(0.6),Rb,UPV,0.3,0.3,{lift:0.006});}/* (the panel's back, up the ramp: tagged, a sticker) */
         for(const sd of [-1,1]){const [fx2,fz2]=P(sd*(W-0.3),0);glow.add(SPH0,mat(fx2,0.98,fz2,0,0,0,0.08,0.08,0.08),0xffb020,2.6);props.add(CYLB,mat(fx2,0.68,fz2,0,0,0,0.04,0.25,0.04),0x2a2a2a);addHalo(fx2,0.98,fz2,1.3,'#ffb020',0.45,nextFlick(1));}
         // the sides: from just before the row to well up the climb, outside the parapets
         for(const sd of [-1,1])for(let v=-1.5;v<11;v+=2.05){const [bx,bz]=P(sd*(half+1.05),v+1.0);JB(bx,bz,ry,2.0);addObb(bx,bz,0.35,1.03,ry,1.6,-1);}}}
     TERR.anchor=null;console.info('[bonaventure] ramps closed',nc);}
-  console.info('[bonaventure]',RS.length,'segments,',np,'piers,',nl,'lamps');
+  console.info('[bonaventure]',RS.length,'segments,',np,'piers,',nl,'lamps,',grafFlush(),'graffiti');
 }
 
 // ---------------------------------------------------------------- ODEA (2023, Lemay with Douglas Cardinal, for the Cree): 26 storeys at
@@ -3835,23 +3884,32 @@ let RRG=null;function nearRail(x,z,r){if(!RRG){RRG=new Map();const L=[];for(cons
 let TKG=null,TKN=-1;function nearTrack(x,z,r){if(TKN!==TRAINLINES.length){TKN=TRAINLINES.length;TKG=new Map();for(const T of TRAINLINES){const P=T.P;for(let i=0;i+1<P.length;i++){const s=[P[i][0],P[i][1],P[i+1][0],P[i+1][1]];for(let gx=Math.floor((Math.min(s[0],s[2])-8)/20);gx<=Math.floor((Math.max(s[0],s[2])+8)/20);gx++)for(let gz=Math.floor((Math.min(s[1],s[3])-8)/20);gz<=Math.floor((Math.max(s[1],s[3])+8)/20);gz++){const k=gx*65536+gz;let a=TKG.get(k);if(!a)TKG.set(k,a=[]);a.push(s);}}}}
   if(r>8){for(const T of TRAINLINES){const P=T.P;for(let i=0;i+1<P.length;i++){const ax=P[i][0],az=P[i][1],bx=P[i+1][0],bz=P[i+1][1],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1,t=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);if(hyp(x-ax-dx*t,z-az-dz*t)<r)return true;}}return false;}
   const a=TKG.get(Math.floor(x/20)*65536+Math.floor(z/20));if(!a)return false;for(const [ax,az,bx,bz] of a){const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1,t=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1);if(hyp(x-ax-dx*t,z-az-dz*t)<r)return true;}return false;}
-function buildBlockade(){
+function buildBlockade(){const PROPS0=props,GLOW0=glow;
   const def=nameSign('ROAD CLOSED','work'),det=nameSign('DETOUR →','work');let nsign=0;
   for(const LINE of [BLOCK_LINE,CLOSE_LINE,[[1757,-980],[1757,Math.min(1960,Z1-2)]]])for(let i=0;i+1<LINE.length;i++){const [ax,az]=LINE[i],[bx,bz]=LINE[i+1];const toRail=LINE[i+1]===BERRI_RAIL;/* (the third: the map's east edge, where the survey ends) */const L=hyp(bx-ax,bz-az);if(L<0.5)continue;const tx=(bx-ax)/L,tz=(bz-az)/L,ry=Math.atan2(tx,tz);
-    let lastSign=-99;
-    for(let t=0;t<L;t+=2.1){const x=ax+tx*t,z=az+tz*t;const c=maskAt(x,z);if(c===M.WATER||c===M.BLD||c===M.BRIDGE)continue;if(!toRail&&QUAYS.length&&nearQuay(x,z,3))continue;if(nearTrack(x,z,2.4)){addObb(x,z,0.4,1.1,ry,1.0,-1);continue;}/* (over the rails: nothing drawn for a train to pass through, but Miko still can't get by) *//* along a quay its railing is the edge (the Berri run goes right up to it: no gap to slip through) */const onRoad=c===M.ROAD||c===M.WALK;
+    let lastSign=-99;const tOpen=(ax===257&&az===1356&&bx===GYM_OLD[1][0]&&bz===GYM_OLD[1][1])?hyp(GYM_OLD[0][0]-ax,GYM_OLD[0][1]-az)-0.6:1e9;/* (the line across the gym's ground: open) */
+    for(let t=0;t<L;t+=2.1){const x=ax+tx*t,z=az+tz*t;const c=maskAt(x,z);if(c===M.WATER||c===M.BLD||c===M.BRIDGE)continue;const op=t>tOpen,props=op?NOB:PROPS0,glow=op?NOB:GLOW0,addHalo=op?NOF:addHalo0,addObb=op?NOF:addObb0;if(!toRail&&QUAYS.length&&nearQuay(x,z,3))continue;if(nearTrack(x,z,2.4)){addObb(x,z,0.4,1.1,ry,1.0,-1);continue;}/* (over the rails: nothing drawn for a train to pass through, but Miko still can't get by) *//* along a quay its railing is the edge (the Berri run goes right up to it: no gap to slip through) */const onRoad=c===M.ROAD||c===M.WALK;
       if(onRoad){// concrete jersey barrier with a reflective orange band
         props.add(BOXB,mat(x,0,z,0,ry,0,0.62,0.32,2.0),0xb8b6b0);props.add(BOXB,mat(x,0.32,z,0,ry,0,0.36,0.5,2.0),0xc8c6c0);props.add(BOXB,mat(x,0.62,z,0,ry,0,0.37,0.1,2.0),0xff6a10,1.3);
         if(Math.floor(t/2.1)%3===0){const ox=x-tz*0.9,oz=z+tx*0.9;props.add(CYLB,mat(ox,0,oz,0,0,0,0.3,1.0,0.3),0xff5a0a,1.15);for(const y of [0.3,0.62])props.add(CYLB,mat(ox,y,oz,0,0,0,0.305,0.1,0.305),0xf0f0f0,1.2);
           if(Math.floor(t/2.1)%6===0){const fl=nextFlick(1);glow.add(SPH0,mat(ox,1.1,oz,0,0,0,0.09,0.09,0.09),0xffb020,2.6);addHalo(ox,1.1,oz,1.4,'#ffb020',0.45,fl);}}
-        const gymB=hyp(x-225,z-1261)<9;/* (the outdoor gym under the Bonaventure, buildBonaventure: no stray cones or signs on its floor) */
+        const gymB=op||hyp(x-GYM_OLD[0][0],z-GYM_OLD[0][1])<7;/* (the way in to the outdoor gym under the Bonaventure: no stray cones or signs) */
+        if(!op&&hyp(x-212,z-1262)<70)for(const sd of [-1,1])if(grnd()<0.55){const nx=-tz*sd,nz=tx*sd;gq(grnd()<0.7?'tag':['throw','sticker','bubble'],[x+nx*0.19,terrainAt(x,z)+0.5,z+nz*0.19],rightOf(nx,nz),[0,1,0],1.5,0,{max:0.42,lift:0.01});}/* (tagged near the bridge) */
         if(t-lastSign>28&&def&&!gymB){lastSign=t;const sx=x-tz*1.6,sz=z+tx*1.6;for(const q of [-0.9,0.9])props.add(BOXB,mat(sx+tx*q,0,sz+tz*q,0,ry,0,0.06,1.1,0.06),0x2a2a2a);props.add(BOXB,mat(sx,0.55,sz,0,ry,0,0.05,0.12,2.0),0xff6a10);
           const sgn=(nsign++%3===2&&det)?det:def;const fr=ry+PI/2;signPlane(sgn,sx+Math.sin(fr)*0.03,1.35,sz+Math.cos(fr)*0.03,fr,1.9,0.36,1.2,-1,nameB);signPlane(sgn,sx-Math.sin(fr)*0.03,1.35,sz-Math.cos(fr)*0.03,fr+PI,1.9,0.36,1.2,-1,nameB);}
         for(let k=0;k<2;k++)if(chance(0.25)){const cx=x-tz*R(1.2,3)+tx*R(-1,1),cz=z+tx*R(1.2,3)+tz*R(-1,1);if(!gymB&&(maskAt(cx,cz)===M.ROAD||maskAt(cx,cz)===M.WALK)){props.add(CONEB,mat(cx,0,cz,0,0,0,0.2,0.75,0.2),0xff5a0a,1.1);props.add(CYL,mat(cx,0.42,cz,0,0,0,0.12,0.09,0.12),0xf0f0f0,1.3);}}}
       else{// construction fence: posts on concrete feet, orange safety mesh
         props.add(BOXB,mat(x,0,z,0,ry,0,0.25,0.12,0.6),0x8a8880);props.add(CYLB,mat(x,0.1,z,0,0,0,0.035,1.8,0.035),0x9a9a9a);props.add(BOXB,mat(x+tx*1.05,0.15,z+tz*1.05,0,ry,0,0.02,1.1,2.05),0xe85a10,0.8);props.add(BOXB,mat(x+tx*1.05,1.85,z+tz*1.05,0,ry,0,0.03,0.03,2.1),0x9a9a9a);}
       addObb(x,z,0.4,1.1,ry,1.0,-1);}}
-}
+  gymEdge();}
+const NOB={add(){}},NOF=()=>{};const addHalo0=(...a)=>addHalo(...a),addObb0=(...a)=>addObb(...a);
+/* the gym's own stretch of the play edge (GYM_EDGE): the same barriers and fence, no dice (the town's own stay as they fell), tagged */
+function gymEdge(){for(let i=0;i+1<GYM_EDGE.length;i++){const [ax,az]=GYM_EDGE[i],[bx,bz]=GYM_EDGE[i+1];const L=hyp(bx-ax,bz-az),tx=(bx-ax)/L,tz=(bz-az)/L,ry=Math.atan2(tx,tz);
+  for(let t=0;t<L-0.3;t+=2.1){const x=ax+tx*t,z=az+tz*t,c=maskAt(x,z);addObb(x,z,0.4,1.1,ry,1.0,-1);if(c===M.WATER||c===M.BLD||c===M.BRIDGE)continue;const l=Math.min(2.0,L-t);
+    if(c===M.ROAD||c===M.WALK){const mx=x+tx*(l-2)/2,mz=z+tz*(l-2)/2;props.add(BOXB,mat(mx,0,mz,0,ry,0,0.62,0.32,l),0xb8b6b0);props.add(BOXB,mat(mx,0.32,mz,0,ry,0,0.36,0.5,l),0xc8c6c0);props.add(BOXB,mat(mx,0.62,mz,0,ry,0,0.37,0.1,l),0xff6a10,1.3);
+      for(const sd of [-1,1])if(grnd()<0.7){const nx=-tz*sd,nz=tx*sd;gq(grnd()<0.6?'tag':['throw','sticker','bubble','char'],[mx+nx*0.19,terrainAt(mx,mz)+0.5,mz+nz*0.19],rightOf(nx,nz),[0,1,0],1.5,0,{max:0.42,lift:0.01});}}
+    else{props.add(BOXB,mat(x,0,z,0,ry,0,0.25,0.12,0.6),0x8a8880);props.add(CYLB,mat(x,0.1,z,0,0,0,0.035,1.8,0.035),0x9a9a9a);if(l>1)props.add(BOXB,mat(x+tx*l/2,0.15,z+tz*l/2,0,ry,0,0.02,1.1,l),0xe85a10,0.8);props.add(BOXB,mat(x+tx*l/2,1.85,z+tz*l/2,0,ry,0,0.03,0.03,l),0x9a9a9a);}}}
+  const [ex,ez]=GYM_EDGE[GYM_EDGE.length-1];props.add(CYLB,mat(ex,0.1,ez,0,0,0,0.035,1.8,0.035),0x9a9a9a);}
 // ---------------------------------------------------------------- real OSM point features
 let ROADSEG=null;
 function segInit(){ROADSEG=new Map();for(const r of D.roads)for(const g of r.seg){g.r=r;const k=Math.floor((g.ax+g.bx)/2/40)*65536+Math.floor((g.az+g.bz)/2/40);let a=ROADSEG.get(k);if(!a){a=[];ROADSEG.set(k,a);}a.push(g);}SEGNB=new Map();return ROADSEG;}

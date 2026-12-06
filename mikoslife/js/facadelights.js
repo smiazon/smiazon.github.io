@@ -4,8 +4,8 @@
 //    washes rising up the piers to the cornice (most), short red or pink pools at the foot of each pier (a few), a rare cool blue.
 //    Newer buildings (glass, towers, the modern blocks) stay as they are. One merged additive mesh, a quad hugging the wall at each pier
 //    (on the dressed skin or the city model's wall where there is one), the light worked out in the fragment shader: no real lights.
-//  · LED TOWERS: five downtown towers behind Place Ville Marie, toward the mountain, wear media facades: a coarse grid of LED points
-//    showing slow content, each its own (colour blobs, a rain of light, a sweeping wave, big pixel shapes, a heartbeat), stepped at
+//  · LED TOWERS: five downtown towers behind Place Ville Marie, toward the mountain, wear media facades: a fine LED mesh over a real
+//    curtain wall (mullions, floors, spandrels, a lit lobby) showing slow content, each its own (colour blobs, a rain of light, a sweeping wave, big pixel shapes, a heartbeat), stepped at
 //    12 frames a second like a real screen. One mesh, one shader; their colours kept in every look (core.js SIGNMASK, like the signs).
 //  Both fade in at dusk with the street lamps (daytime.js TOD.lampK), each building at its own moment, and are hidden by day.
 //  window.__facade: info(), the meshes, and K (an override of the night weight, for tests: __facade.K=1).
@@ -127,7 +127,6 @@ function buildLED() {
     vertexShader: `attribute vec4 fa;attribute vec4 tw;varying vec4 vF;varying vec4 vT;varying float vD;
       void main(){vF=fa;vT=tw;vec4 mv=modelViewMatrix*vec4(position,1.0);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
     fragmentShader: `uniform float uT,uK;varying vec4 vF;varying vec4 vT;varying float vD;
-      #define P 2.4
       float hsh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       vec3 hue(float h){return clamp(abs(fract(h+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0)-1.0,0.0,1.0);}
       float heart(vec2 p){p.y-=0.25;p.x=abs(p.x);float a=atan(p.x,p.y)/3.14159;float r=length(p);float h=abs(a);float d=(13.0*h-22.0*h*h+10.0*h*h*h)/(6.0-5.0*h);return r-d*0.55;}
@@ -137,7 +136,7 @@ function buildLED() {
           for(int i=0;i<5;i++){float fi=float(i);vec2 o=vec2(fract(fi*0.37+t*0.011*(1.0+fi*0.3))*W,(0.5+0.4*sin(t*0.07*(1.0+fi*0.21)+fi*2.1))*H);
             vec2 dd=c-o;dd.x=mod(dd.x+W*0.5,W)-W*0.5;float r=18.0+8.0*fi;col+=hue(fi*0.19+0.02+t*0.004)*exp(-dot(dd,dd)/(r*r))*1.1;}
           return min(col,vec3(1.2));}
-        if(s<1.5){/* rain of light: each column its own speed, a bright head and a fading tail */float col_=floor(c.x/P);float sp=6.0+hsh(vec2(col_,1.0))*10.0,ph=hsh(vec2(col_,2.0))*400.0;
+        if(s<1.5){/* rain of light: each column its own speed, a bright head and a fading tail */float col_=floor(c.x/1.5);/* (each bay of the facade its own drop) */float sp=6.0+hsh(vec2(col_,1.0))*10.0,ph=hsh(vec2(col_,2.0))*400.0;
           float hd=H-mod(t*sp+ph,H+60.0);float dy=c.y-hd;float tail=dy>0.0?exp(-dy/14.0):0.0;float head=exp(-dy*dy/3.0);
           return vec3(0.02,0.05,0.1)+vec3(0.3,0.75,1.0)*tail*0.8+vec3(0.9,1.0,1.0)*head;}
         if(s<2.5){/* a slow wave sweeping up and round */float h=y*0.45-t*0.02+0.08*sin(c.x/W*6.2832+t*0.15);float b=0.55+0.45*sin(y*9.0-t*0.6+c.x/W*6.2832);
@@ -152,13 +151,26 @@ function buildLED() {
         float bt=mod(t,1.6);float r=length(vec2(cf.x-fw*0.5,c.y-H*0.5));float e=0.0;
         for(int i=0;i<2;i++){float t0=float(i)*0.32;float a=bt-t0;if(a>0.0){float R=a*55.0;e+=exp(-pow((r-R)/5.0,2.0))*exp(-a*1.6);}}
         return vec3(0.08,0.0,0.03)+vec3(1.0,0.12,0.25)*e*1.3+vec3(0.25,0.0,0.06)*exp(-r/25.0)*(1.0-smoothstep(0.0,0.6,bt));}
-      void main(){if(vT.x<-0.5||vF.y<0.0||vF.y>vT.z){gl_FragColor=vec4(vec3(0.03,0.035,0.045),1.0);return;}
+      /* a box-filtered row of stripes (width w of each period, x in periods, fw the pixel's footprint in periods): exact cover, so the fine
+         LEDs and the mullions average out at a distance instead of shimmering */
+      float fp(float x,float w,float fw){fw=max(fw*1.5,0.003);float a=x-fw*0.5,b=x+fw*0.5;return ((floor(b)*w+min(fract(b),w))-(floor(a)*w+min(fract(a),w)))/fw;}
+      void main(){vec2 fw=fwidth(vF.xy);float fu=fwidth(vF.z);vec3 metal=vec3(0.03,0.034,0.042);
+        if(vT.x<-0.5){gl_FragColor=vec4(metal*0.7,1.0);return;}/* the roof */
+        float y=vF.y,u=vF.z;
+        /* THE BUILDING: mullions every 1.5 m (20 cm), floors every 3.8 m with a 0.9 m spandrel, glass between, a few offices still lit */
+        float mul=fp(u/1.5+0.067,0.133,fu/1.5),spd=fp(y/3.8,0.237,fw.y/3.8);float fl=floor(y/3.8),bay=floor(u/1.5);
+        float off=step(0.965,hsh(vec2(bay+vT.x*31.0,fl)))*(1.0-smoothstep(0.6,2.0,fw.y/3.8));/* (an office still lit, its pane only while it is bigger than a pixel or two) */
+        vec3 glass=vec3(0.018,0.026,0.04)+vec3(1.0,0.82,0.55)*0.12*off;
+        vec3 o=mix(glass,metal,clamp(mul+spd-mul*spd,0.0,1.0));
+        if(y<0.0){/* the dark base: a lit lobby behind glass at the foot, the podium's dark band above it */float lob=1.0-smoothstep(-5.0,-4.4,y);o=mix(o,vec3(0.5,0.42,0.3)*0.45,lob*(1.0-mul));gl_FragColor=vec4(o,1.0);return;}
+        float top=vT.z;if(y>top){/* the crown: dark, its roof edge caught in a thin line of light */float e=fp((y-top-2.75)/100.0,0.0025,fw.y/100.0);o=metal+vec3(0.55,0.6,0.7)*e*0.6;gl_FragColor=vec4(o,1.0);return;}
+        /* THE SCREEN: an LED mesh at 30 cm pitch over the glass, dimmer over the spandrels, none on the mullions; every 11th floor a plant floor with none */
         float t=floor(uT*12.0)/12.0;/* a screen's own frame rate: the content steps at 12 a second */
-        vec2 g=vF.xy/P,cell=floor(g),fr=fract(g)-0.5;vec2 c=(cell+0.5)*P;float cf=vF.z-(vF.x-c.x);
-        vec3 col=show(vT.x,c,vec2(cf,c.y),vT.y,vT.z,vF.w,t);
-        float px=max(fwidth(g.x),fwidth(g.y));float dr=0.3,r=length(fr);float m=1.0-smoothstep(dr-px*0.7,dr+px*0.7,r);
-        m=mix(m,0.55,smoothstep(0.35,0.9,px));/* (far: each LED smaller than a pixel, the panel's mean glow) */
-        vec3 o=vec3(0.03,0.035,0.045)+col*m*1.15*uK;o*=mix(1.0,0.75,smoothstep(1500.0,4500.0,vD));
+        vec3 col=show(vT.x,vF.xy,vec2(u,y),vT.y,top,vF.w,t);
+        float dots=fp(u/0.3+0.25,0.45,fu/0.3)*fp(y/0.3+0.25,0.45,fw.y/0.3);/* (on each face's own grid: a dot column either side of every mullion) */
+        float plant=step(10.0,mod(fl,11.0));
+        float led=dots*mix(1.0,0.3,spd)*(1.0-mul)*(1.0-plant);
+        o+=col*led*3.6*uK;o*=mix(1.0,0.75,smoothstep(1500.0,4500.0,vD));
         gl_FragColor=vec4(o,1.0);}`
   });
   const me = new THREE.Mesh(g, mat); me.matrixAutoUpdate = false; me.visible = false; me.userData.noFig = true; scene.add(me);

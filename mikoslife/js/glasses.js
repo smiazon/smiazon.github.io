@@ -19,12 +19,13 @@ const LOOK = {/* 2026-11-30, round 3: Golden hour is the clock's now (the last h
   'PIXEL': { frame: 0x0e2430, lens: '#0e2430', pat: 'pixel8', ink: '#ff8a3a', title: 'Pixel' },/* (round 5: no pair now, its pixels are the default's) */
   'LIGNE CLAIRE': { frame: 0x1a1a1a, lens: '#a8d0e0', pat: 'clean', ink: '#121212', title: 'Ligne claire', blurb: "the ninth place found · the clean line, by day and by night" },/* (round 4: the woodblock went; the clock turns it day to night) */
   'MINUIT': { frame: 0x2a0a3a, lens: '#3a1450', pat: 'minuit', ink: '#ff6a9a', title: 'Minuit', blurb: 'the eleventh place found · a vintage print, shadowy figures' },
+  'ATELIER': { frame: 0x3a3a5e, lens: '#efe6d2', pat: 'atelier', ink: '#34407a', title: 'Atelier', blurb: 'with the first pair · the town as it is, printed' },/* (2026-12-06: Human vision's colours, Nuit claire's dots, Woodblock's shade) */
   'HUMAN VISION': { frame: 0xc8ccd4, lens: '#eef2f6', pat: 'clear', ink: '#6a7a8a', title: 'Human vision', blurb: 'the fourteenth place found · the town as it is' },/* (round 5: flying is its own reward now, every place found) */
   'CLASSIC':   { none: true, title: 'No glasses' },
 };
 /* the case's order (and P's): no glasses, then the eight (round 4: Seasons went to the Lab, the developer's). (2026-12-01, round 5: Pixel went,
    its look is no glasses' now; the six come in this order as places are found, Human vision at the fourteenth) */
-const ORDER_KEYS = ['NO GLASSES', 'NUIT CLAIRE', 'TOTAL ECLIPSE', 'STARRY NIGHT', 'WOODBLOCK', 'LIGNE CLAIRE', 'MINUIT', 'HUMAN VISION'];
+const ORDER_KEYS = ['NO GLASSES', 'NUIT CLAIRE', 'ATELIER', 'TOTAL ECLIPSE', 'STARRY NIGHT', 'WOODBLOCK', 'LIGNE CLAIRE', 'MINUIT', 'HUMAN VISION'];
 const keyOf = st => st.name.split(' ·')[0];
 /* a pair's STYLES index by its name (the key, 'NUIT CLAIRE', or its title, 'Nuit claire'); retired pairs and the Lab don't count */
 export const pairIx = n => { const u = String(n).toUpperCase(); return STYLES.findIndex(st => !st.off && !st.lab && !st.og && (keyOf(st) === u || ((LOOK[keyOf(st)] || {}).title || '').toUpperCase() === u)); };
@@ -128,6 +129,10 @@ function paintLens(g, w, h, L, t = 0) {
   else if (p === 'oval') { const gr = g.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, h * 0.5); gr.addColorStop(0, '#d8dde2'); gr.addColorStop(1, '#3a3632'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = L.ink; g.lineWidth = Math.max(2, h / 9); g.beginPath(); g.ellipse(w / 2, h / 2, w * 0.46, h * 0.46, 0, 0, 7); g.stroke(); }
   else if (p === 'pastel') { const C = ['#f8d8a8', '#e89aa0', '#9ac0e8', '#f0f0e0']; g.lineCap = 'round'; for (let i = 0; i < 16; i++) { g.strokeStyle = C[i % 4]; g.globalAlpha = 0.55; g.lineWidth = Math.max(1.5, h / 14); const x = ((i * 37) % 100) / 100 * w, y = ((i * 61) % 100) / 100 * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * 0.18, y - h * 0.2); g.stroke(); } g.globalAlpha = 1; }
   else if (p === 'bands') { ['#1a2a44', '#2a3a5e', '#5a4a6a', '#c87a5a', '#f0a060'].forEach((c, i) => { g.fillStyle = c; g.fillRect(0, i * h / 5, w, h / 5 + 1); }); g.fillStyle = L.ink; g.beginPath(); g.arc(w * 0.68, h * 0.3, h * 0.17, 0, 7); g.fill(); g.fillStyle = '#10182a'; g.fillRect(w * 0.1, h * 0.62, w * 0.16, h * 0.38); g.fillRect(w * 0.3, h * 0.5, w * 0.12, h * 0.5); }
+  else if (p === 'atelier') { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9cc0e4'); gr.addColorStop(0.55, '#f2e2c4'); gr.addColorStop(1, '#c98a5a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e8a050'; g.fillRect(w * 0.12, h * 0.38, w * 0.3, h * 0.62); g.fillStyle = '#6a74b8'; g.fillRect(w * 0.42, h * 0.38, w * 0.16, h * 0.62);/* (a house: its lit side warm, its shade blue) */
+    g.fillStyle = L.ink; const s2 = Math.max(3, w / 14); for (let y = 0; y < h; y += s2) for (let x = 0; x < w; x += s2) { const k = Math.max(0, (y / h) * 0.8 - 0.1) * (x > w * 0.4 && x < w * 0.6 ? 1.6 : 0.8); if (k > 0.05) { g.globalAlpha = 0.55; g.beginPath(); g.arc(x + ((y / s2) % 2) * s2 * 0.5, y, s2 * 0.42 * Math.sqrt(Math.min(1, k)), 0, 7); g.fill(); } } g.globalAlpha = 1;/* (the halftone, denser in the shade) */
+    g.strokeStyle = '#1c1a28'; g.lineWidth = Math.max(1.2, w / 45); g.strokeRect(w * 0.12, h * 0.38, w * 0.46, h * 0.7); g.beginPath(); g.moveTo(w * 0.42, h * 0.38); g.lineTo(w * 0.42, h); g.stroke(); }
   else if (p === 'clean') { g.fillStyle = '#f2e6c8'; g.fillRect(0, h * 0.55, w, h * 0.45); g.fillStyle = '#e8584a'; g.fillRect(w * 0.15, h * 0.3, w * 0.3, h * 0.4); g.lineWidth = Math.max(1.5, w / 40); g.strokeRect(w * 0.15, h * 0.3, w * 0.3, h * 0.4); g.beginPath(); g.moveTo(0, h * 0.55); g.lineTo(w, h * 0.55); g.stroke(); g.fillStyle = '#ffe080'; g.beginPath(); g.arc(w * 0.72, h * 0.25, h * 0.08, 0, 7); g.fill(); g.stroke(); }
   else if (p === 'fog') { const gr = g.createRadialGradient(w * 0.6, h * 0.45, 1, w * 0.6, h * 0.45, h * 0.45); gr.addColorStop(0, L.ink); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.globalAlpha = 0.25; g.fillStyle = '#9ab0c0'; for (let i = 0; i < 6; i++) g.fillRect(0, h * (0.15 + i * 0.14), w, h * 0.04); g.globalAlpha = 1; }
   else if (p === 'tiles') { const n = 7, s2 = w / n; for (let j = 0; j < Math.ceil(h / s2); j++) for (let i = -1; i < n + 1; i++) { const st = ((i * 7 + j * 13) % 11) === 0; g.fillStyle = st ? L.ink : ['#16245a', '#1e3270', '#122050'][(i + j * 2 + 9) % 3]; g.fillRect(i * s2 + (j % 2) * s2 * 0.5 + 1, j * s2 + 1, s2 - 2, s2 - 2); } }
@@ -214,6 +219,11 @@ export function migrateAltsAll(get) { const a6 = get('miko.glassalt.v6'); if (a6
 let MIGRATED = false;
 try { const r = migrateOwned(k => localStorage.getItem(k)); for (const i of r.list) if (STYLES[i] && !STYLES[i].off) UNLOCK.add(i); MIGRATED = r.fresh; } catch (e) {}
 function saveUnlock() { try { localStorage.setItem('miko.glasses.v7', JSON.stringify([...UNLOCK])); } catch (e) {} }
+/* ATELIER (2026-12-06) comes with the first pair, whichever gives it (the coffee table, a find); a save that has any pair already gets it on load.
+   It is given by no find of its own (FIND_PAIRS), so the other pairs keep their turns */
+const ATELIER = pairIx('ATELIER');
+function withFirst() { if (ATELIER < 0 || UNLOCK.has(ATELIER)) return false; for (const i of UNLOCK) if (i !== START_GLASSES && i !== ATELIER) { UNLOCK.add(ATELIER); return true; } return false; }
+if (withFirst()) MIGRATED = true;
 if (MIGRATED) saveUnlock();/* (carried over once; the old keys are left as they were) */
 const G = { open: false, sel: S.pal || 0, worn: S.pal || 0, t: 0, fresh: false, f: 0, last: [0, 0, 0] };/* f: the folder on show (0 glasses, 1 Lab, 2 OG) */
 const has = i => !!STYLES[i] && !STYLES[i].off && (!!STYLES[i].lab || !!STYLES[i].og || UNLOCK.has(i) || !!(window.__mikoDev && window.__mikoDev.glasses));/* (retired pairs are gone for good) */
@@ -334,21 +344,21 @@ export const pairKey = i => { const k = FOLD[fo(i)].filter(has).indexOf(i); retu
 // the next pair you own in either direction (P cycles only through earned glasses)
 export function nextGlasses(dir, from = G.worn) { let i = from; for (let k = 0; k < folder(from).length; k++) { i = step(i, dir); if (has(i)) return i; } return G.worn; }
 const step = (i, d) => { const F = folder(i), k = F.indexOf(i), n = F.length; return F[(((k < 0 ? 0 : k) + d) % n + n) % n]; };/* (within its own folder) */
-export function unlockGlasses(i) { if (i == null || UNLOCK.has(i) || !STYLES[i] || STYLES[i].off) return false; UNLOCK.add(i); saveUnlock(); G.fresh = true; paint(); return true; }
+export function unlockGlasses(i) { if (i == null || UNLOCK.has(i) || !STYLES[i] || STYLES[i].off) return false; UNLOCK.add(i); withFirst(); saveUnlock(); G.fresh = true; paint(); return true; }
 /* a pair given without a place (the tutorial's first pair on the flat's coffee table: grantGlasses('Nuit claire')); true if it was new. opt.wear puts it on */
 export function grantGlasses(name, opt = {}) { const i = pairIx(name); if (i < 0) return false; const n = unlockGlasses(i); if (opt.wear) wear(i, !!opt.quiet); return n; }
 /* (an old save's found places: their pairs, quietly, with no new-pair dot) */
-export function grantQuiet(i) { if (i == null || i < 0 || UNLOCK.has(i) || !STYLES[i] || STYLES[i].off) return; UNLOCK.add(i); saveUnlock(); }
+export function grantQuiet(i) { if (i == null || i < 0 || UNLOCK.has(i) || !STYLES[i] || STYLES[i].off) return; UNLOCK.add(i); withFirst(); saveUnlock(); }
 export const START = START_GLASSES;
 export const HUMAN_VISION = HUMAN;
 /* (2026-12-01, round 5) the pairs come in the case's order as places are found, whichever places: the 1st, 3rd, 5th, 7th, 9th and 11th find give
    the six, the 14th Human vision (the 15th: flying, explore.js). pairForFind(n): the pair the n-th find gives, or null (its postcard) */
-const FIND_PAIRS = VIS.filter(i => i !== HUMAN && i !== START_GLASSES), PAIR_AT = [1, 3, 5, 7, 9, 11], HUMAN_AT = 14;
+const FIND_PAIRS = VIS.filter(i => i !== HUMAN && i !== START_GLASSES && i !== ATELIER), PAIR_AT = [1, 3, 5, 7, 9, 11], HUMAN_AT = 14;
 export const pairForFind = n => { const k = PAIR_AT.indexOf(n); return k >= 0 ? (FIND_PAIRS[k] ?? null) : n === HUMAN_AT ? HUMAN : null; };
 /* with n places found: every pair earned so far that isn't hers yet (an old save's too, quietly: never one taken away). The ones given now */
 export function grantForFinds(n, quiet) { const out = []; for (let k = 1; k <= n; k++) { const i = pairForFind(k); if (i == null || i < 0 || UNLOCK.has(i)) continue; if (quiet) grantQuiet(i); else unlockGlasses(i); out.push(i); } return out; }
 /* (2026-11-30) each pair dresses the HUD, the case, the prompts and people's words in its own way (index.html <style id="skins">): the key on <html data-skin> */
-const SKIN = { 'NO GLASSES': 'pixel', 'NUIT CLAIRE': 'nuit', 'TOTAL ECLIPSE': 'eclipse', 'STARRY NIGHT': 'starry', 'LIGNE CLAIRE': 'ligne', 'MINUIT': 'minuit', 'WOODBLOCK': 'woodblock', 'HUMAN VISION': 'human' };/* (round 5: no glasses is the pixel look now, so it wears Pixel's skin) */
+const SKIN = { 'NO GLASSES': 'pixel', 'NUIT CLAIRE': 'nuit', 'TOTAL ECLIPSE': 'eclipse', 'STARRY NIGHT': 'starry', 'LIGNE CLAIRE': 'ligne', 'MINUIT': 'minuit', 'WOODBLOCK': 'woodblock', 'HUMAN VISION': 'human', 'ATELIER': 'atelier' };/* (round 5: no glasses is the pixel look now, so it wears Pixel's skin) */
 export function skinOf(i) { const st = STYLES[i]; if (i === SEASONS) return ['winter', 'spring', 'summer', 'fall'][ALT[i] || 0] || 'winter';/* (the Lab's Seasons keeps its four papers) */ if (!st || st.lab || st.og) return 'lab'; return SKIN[keyOf(st)] || 'dog'; }
 export const glassesRefresh = () => paint();
 export const glassesTitle = i => looks[i] && !STYLES[i].off ? (looks[i].none ? 'Bare eyes' : looks[i].title) : '';/* (a retired pair has no name to show) */

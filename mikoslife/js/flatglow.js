@@ -193,15 +193,19 @@ function buildGlows() { const g = APT.group, FY = APT.fy, no = o => { o.userData
   // (a disc with a soft rim and a halo, warm in the middle, redder to the edge), added over the paint
   const [WU, WV] = SUNL.W, R = 1.6, pl = [], add = (geo, mm) => { const q = geo.clone(); q.applyMatrix4(mm); pl.push(q); };
   add(new THREE.PlaneGeometry(R, 2.75), new THREE.Matrix4().compose(new THREE.Vector3(WU - 0.004, FY + 1.375, WV - R / 2), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -PI / 2, 0)), new THREE.Vector3(1, 1, 1)));
-  add(new THREE.PlaneGeometry(0.552, 2.75), new THREE.Matrix4().compose(new THREE.Vector3(WU - 0.284, FY + 1.375, WV - 0.004), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, PI, 0)), new THREE.Vector3(1, 1, 1)));/* (the window wall's bit of plaster by the corner) */
+  add(new THREE.PlaneGeometry(0.56, 2.75), new THREE.Matrix4().compose(new THREE.Vector3(WU - 0.28, FY + 1.375, WV - 0.004), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, PI, 0)), new THREE.Vector3(1, 1, 1)));/* (the window wall's bit of plaster by the corner) */
   add(new THREE.PlaneGeometry(R, R), new THREE.Matrix4().compose(new THREE.Vector3(WU - R / 2, FY + 2.745, WV - R / 2), new THREE.Quaternion().setFromEuler(new THREE.Euler(PI / 2, 0, 0)), new THREE.Vector3(1, 1, 1)));
   const pg = new THREE.BufferGeometry(), cat = k => { let n = 0; for (const q of pl) n += q.attributes[k].array.length; const a = new Float32Array(n); let o = 0; for (const q of pl) { const s = q.index ? q.toNonIndexed() : q; a.set(s.attributes[k].array, o); o += s.attributes[k].array.length; } return a; };
   for (const q of pl) { const s = q.toNonIndexed(); q.copy(s); } pg.setAttribute('position', new THREE.BufferAttribute(cat('position'), 3)); pg.setAttribute('normal', new THREE.BufferAttribute(cat('normal'), 3));
-  const H = SUN.head; MK.sunU = { uT: U.t, uL: { value: new THREE.Vector3(H[0], FY + H[1], H[2]) }, uD: { value: SUN.dir.clone() }, uA: { value: 0.2 }, uC: { value: new THREE.Vector3(SUN.tgt[0], FY + SUN.tgt[1], SUN.tgt[2]) }, uP: { value: 0 }, uOn: { value: 1 }, uTc: { value: new THREE.Color(1, 1, 1) }, uTa: { value: 0 } };
+  const H = SUN.head; MK.sunU = { uT: U.t, uL: { value: new THREE.Vector3(H[0], FY + H[1], H[2]) }, uD: { value: SUN.dir.clone() }, uA: { value: 0.2 }, uC: { value: new THREE.Vector3(WU - 0.004, FY + 1.9, WV - 0.004) }, uW: { value: new THREE.Vector2(WU - 0.004, WV - 0.004) }, uP: { value: 0 }, uOn: { value: 1 }, uTc: { value: new THREE.Color(1, 1, 1) }, uTa: { value: 0 } };
   MK.sun = no(new THREE.Mesh(pg, new THREE.ShaderMaterial({ uniforms: MK.sunU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: 'varying vec3 vP;varying vec3 vN;void main(){vP=position;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader: `uniform vec3 uL,uD,uTc,uC;uniform float uA,uP,uOn,uTa;varying vec3 vP;varying vec3 vN;${SUNCOL}
-      void main(){vec3 r=vP-uL;float D=length(r);r/=D;float k=length(vP-uC)/0.4;float lam=max(dot(normalize(vN),-r),0.0);
+    fragmentShader: `uniform vec3 uL,uD,uTc,uC;uniform vec2 uW;uniform float uA,uP,uOn,uTa;varying vec3 vP;varying vec3 vN;${SUNCOL}
+      /* (one projection for the fold: a projector 2 m out from the corner along its bisector, tipped up a little, its cone 40 cm across where it
+         meets the corner; each wall takes what its own plane cuts of the same cone, so the disc bends round the corner whole, a touch longer on
+         the wall it meets more slantwise; each piece trimmed at the corner line, so nothing doubles or gaps there) */
+      void main(){if(vP.x>uW.x+0.0005||vP.z>uW.y+0.0005)discard;vec3 ax=normalize(vec3(0.6,0.28,0.75)),O=uC-ax*2.0,r=vP-O;float D=length(r);r/=D;
+        float k=acos(clamp(dot(r,ax),-1.0,1.0))/atan(0.4/2.0);float lam=max(dot(normalize(vN),-r),0.0);
         float disc=smoothstep(1.0,0.93,k),halo=exp(-max(k-0.95,0.0)*2.6)*0.32*smoothstep(3.5,1.0,k);
         vec3 c=mix(sunCol(uP*0.75),sunCol(min(1.0,uP+0.35)),smoothstep(0.15,1.0,k));c=mix(c,uTc,uTa);
         float fall=0.8;gl_FragColor=vec4(c*(disc*1.25+halo*1.4)*(0.4+0.6*lam)*fall*uOn,1.0);}` })));

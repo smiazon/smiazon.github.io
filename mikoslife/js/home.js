@@ -68,6 +68,9 @@ body.tvhd #tvfull .pic{border-radius:0;box-shadow:none}body.tvhd #tvfull .glass{
 #coverflow .sleeve .face::before{content:'';position:absolute;left:50%;top:50%;width:62%;height:62%;transform:translate(-50%,-50%);border-radius:50%;border:1px dashed rgba(0,0,0,.18)}
 #coverflow .sleeve .face::after{content:'empty';position:absolute;left:0;right:0;bottom:9%;text-align:center;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:rgba(0,0,0,.32)}
 #coverflow .title{position:absolute;left:0;right:0;top:80%;text-align:center}
+#coverflow .note{position:absolute;left:50%;top:22%;transform:translateX(-50%) rotate(-2.2deg);padding:12px 20px 10px;background:#fbf6e4;color:#2a2620;font:400 24px/1.2 'Caveat Brush','Patrick Hand','Bradley Hand','Segoe Print','Comic Sans MS',cursive;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap}
+#coverflow .note::before{content:'';position:absolute;left:50%;top:-9px;width:62px;height:18px;transform:translateX(-50%) rotate(3deg);background:rgba(236,226,190,.75)}
+#coverflow .sleeve .face i{position:absolute;left:9%;top:7%;font:400 30px/1 'Caveat Brush','Patrick Hand','Bradley Hand','Comic Sans MS',cursive;font-style:normal;color:rgba(0,0,0,.55)}
 #coverflow .title b{display:block;font-size:17px;font-weight:600;letter-spacing:.01em}
 #coverflow .title span{display:block;margin-top:6px;font:600 10px/1 var(--mk-caps);letter-spacing:.24em;text-transform:uppercase;color:var(--mk-muted)}
 `; document.head.appendChild(css);
@@ -80,11 +83,13 @@ const full = document.createElement('div'); full.id = 'tvfull'; full.innerHTML =
 const flow = document.createElement('div'); flow.id = 'coverflow';
 flow.innerHTML = `<div class="stage"></div><div class="title"><b>No records yet</b><span></span></div>`;
 document.body.appendChild(flow);
-const NS = 9, sleeves = []; let fi = 4;
-for (let i = 0; i < NS; i++) { const s = document.createElement('div'); s.className = 'sleeve'; s.innerHTML = '<div class="face"></div>'; s.onclick = () => flip(i - fi); flow.querySelector('.stage').appendChild(s); sleeves.push(s); }
+/* (2026-12-06, the owner: ten sleeves, Mark's top 10 albums of all time, counted down from 10 to 1, with his note over them) */
+const NS = 10, sleeves = []; let fi = 0;
+flow.insertAdjacentHTML('afterbegin', `<div class="note">Mark's top 10 favourite albums of all time</div>`);
+for (let i = 0; i < NS; i++) { const s = document.createElement('div'); s.className = 'sleeve'; s.innerHTML = `<div class="face"><i>${NS - i}</i></div>`; s.onclick = () => flip(i - fi); flow.querySelector('.stage').appendChild(s); sleeves.push(s); }
 function layoutFlow() {
   sleeves.forEach((s, i) => { const d = i - fi, a = Math.sign(d); s.style.transform = d === 0 ? 'translateZ(140px)' : `translateX(${a * 34 + d * 9}%) translateX(${a * 14}vh) rotateY(${-a * 72}deg)`; s.style.zIndex = 100 - Math.abs(d); s.style.filter = `brightness(${d === 0 ? 1 : 0.55})`; });
-  flow.querySelector('.title span').textContent = `${fi + 1} / ${NS}`; }
+  flow.querySelector('.title b').textContent = `No. ${NS - fi}`; flow.querySelector('.title span').textContent = `${fi + 1} / ${NS}`; }
 function flip(n) { const f2 = clamp(fi + n, 0, NS - 1); if (f2 === fi) return; fi = f2; layoutFlow(); blip(1800, 0.03, 0.05); }
 function openFlow(v) { if (H.flow === v) return; H.flow = v; S.homeUI = v; S.recFocus = v; flow.classList.toggle('on', v); document.body.classList.toggle('tvfocus', v); if (v) { layoutFlow(); S.camOverride = recCam; blip(900, 0.05, 0.03); } else if (S.camOverride === recCam) S.camOverride = null; }
 function recCam(cam, dt) { const r = APT.records, FY = APT.fy, k = 1 - Math.exp(-dt * 5); APT.group.localToWorld(_p.set(r[0] - 0.04, FY + 1.5, r[1] - 1.55)); APT.group.localToWorld(_t.set(r[0], FY + 0.58, r[1]));

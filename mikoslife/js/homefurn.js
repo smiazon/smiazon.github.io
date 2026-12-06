@@ -667,8 +667,8 @@ export function furnish() {
       const lin = (() => { const c = document.createElement('canvas'); c.width = 8; c.height = 128; const q = c.getContext('2d'), gr = q.createLinearGradient(0, 0, 0, 128); for (const [t, k] of [[0, 'rgba(210,244,255,1)'], [0.25, 'rgba(150,226,244,.6)'], [0.7, 'rgba(70,170,200,.25)'], [1, 'rgba(40,120,160,.08)']]) gr.addColorStop(t, k); q.fillStyle = gr; q.fillRect(0, 0, 8, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
       const wh = wy - gY - 0.004, pl = (w, h, o, ro) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glowMat(lin, o)); m.material.side = THREE.DoubleSide; m.renderOrder = ro; g.add(m); return m; };
       pl(TW - 0.008, wh, 0.85, 1.5).position.set(AU0, FY + gY + 0.002 + wh / 2, z0 + 0.0045);/* the back glass */
-      pl(TW - 0.03, wh, 0.5, 3.2).position.set(AU0, FY + gY + 0.002 + wh / 2, AV0);/* the shaft, seen from the front */
-      {const m = pl(TD - 0.02, wh, 0.5, 3.2); m.position.set(AU0, FY + gY + 0.002 + wh / 2, AV0); m.rotation.y = PI / 2; }/* and from the ends */
+      /* (2026-12-06, the owner: "a random glass in the middle of the fish tank going across": the two glow sheets of the light shaft stood
+         crossed at mid-tank and read as a pane; gone. The back glass and the water's own shafts carry the light) */
       /* the light out through the glass onto the counter: hugging the tank's foot, rippled with its caustics */
       {const PW = TW + 0.5, PD = TD + 0.42, m = new THREE.Mesh(new THREE.PlaneGeometry(PW, PD), wfx(`vec2 q=(vU-0.5)*vec2(${PW.toFixed(3)},${PD.toFixed(3)});float d=length(max(abs(q)-vec2(${(TW / 2).toFixed(3)},${(TD / 2).toFixed(3)}),0.0)),f=exp(-d*15.0)*(1.0-smoothstep(0.17,0.24,d));vec2 p=q*150.0-250.0;float c=cau(p,uT*0.45+11.0);gl_FragColor=vec4(vec3(0.5,0.84,0.95)*f*(0.42+0.55*min(c,1.5)*exp(-d*6.0)),1.0);`, true)); m.rotation.x = -PI / 2; m.position.set(AU0, FY + AY + 0.0075, AV0); m.renderOrder = 2; g.add(m); } }
     // plants: one instanced set of leaves, each leaf re-posed every frame (swaying about its base; the stem plant's leaves ride its bend)

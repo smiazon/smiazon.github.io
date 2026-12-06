@@ -379,7 +379,7 @@ export function busyAt(x,z){const I=IDX.ped;if(!I)return 0.3;const c=I.cell,gx=M
    'Ouest' is told by position: Rue Saint-Paul crosses Saint-Laurent at z≈-107, everything at z>-110 is Saint-Paul Ouest */
 const CROWD=[[/^Place Jacques-Cartier$/,6],[/^Rue McGill$/,6],[/^Rue Saint-Jacques$/,6],[/^Promenade du vieux port$/i,6],
   [/^Rue Saint-Amable$/,5],[/^Impasse Evans$/,5],[/^Rue Wellington$/,5],/* the popular little ones: the painters' lane off the square, Flyjin's neon lane (it opens onto Saint-Paul Ouest), Griffintown's main street */
-  [/^Place (d'Armes|Royale|Jean-Paul-Riopelle|de la Grande-Paix|Vauquelin)$|^Square Victoria$|^Rue du Square Victoria$/,4],[/^Place d'Youville$/,2],/* the squares (d'Youville is mostly a long, calm street) */
+  [/^Place (d'Armes|Royale|Jean-Paul-Riopelle|de la Grande-Paix|Vauquelin)$|^Square Victoria$|^Rue du Square Victoria$/,4],[/^Place d'Youville$/,4],/* the squares (d'Youville as busy as the others since 2026-12-06, the owner: "populate the place youville"; it was 2, a calm street) */
   [/^(Boulevard |Avenue Viger|Rue Notre-Dame|Rue Saint-Antoine|Rue Sainte-Catherine|Rue Peel|Rue Berri|Rue Saint-Denis|Rue De Bleury|Rue Saint-Urbain|Rue University|Côte du Beaver Hall|Rue de La Gauchetière)/,3]];/* the big arteries (3, not more: their sidewalks are mapped as lines of their own with the same name, so they count twice or three times) */
 function pedWeight(r,x,z,prom){const n=r.name||'';if(/^Autoroute/.test(n))return 0.25;/* nobody strolls a motorway shoulder */if(/^Boulevard (Robert-Bourassa|Ville-Marie|Bonaventure)/.test(n))return 1;/* (fast traffic boulevards: hardly anyone on foot) */
   const zn=zoneAt(x,z),old=zn==='old'||zn==='port';

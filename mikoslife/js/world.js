@@ -6,6 +6,7 @@
 import {BoatFleet,shuttleKit,hullGeo,mergeParts,boatKits} from './boats.js';
 import {place,roomFor,MODEL_LIST,PLACE} from './models.js';import {truckParts,truckSide,TRADES,TRUCK} from './foodtruck.js';/* (the food trucks on Quai Jacques-Cartier; the festival's share the model) */
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {youvillePark} from './youvillepark.js';
 import {FontLoader} from 'three/addons/loaders/FontLoader.js';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
 import {THREE,PI,TAU,R,RI,rand,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
@@ -571,6 +572,7 @@ export async function buildWorld(progress){
   await buildGround();await breathe();buildWater();await breathe();buildWalls();await breathe();buildBoats();await breathe();
   await step('Finishing touches…',0.88);
   {const r=settleModels();console.info('[props]',r);AUDIT.settle=r;}clearWheel();
+  try{youvillePark({D,TREES,POSTS,SPOTS,MODEL_LIST,OFS,maskAt,M,props,mat,BOXB,CYLB,SPH0,addObb,place,pushRoad});}catch(e){console.warn('[ypark]',e);}/* the McGill end of Place d'Youville: setts, floor lights, benches, more trees (youvillepark.js) */
   await breathe();dressSites();await breathe();clearTrackTrees();signTrees();cleanTrees();treeLights();/* the trees are final here: their light strings go into the batches built below */
   await breathe();{const gm=buildGroundMask(FACADES,terrainAt,OFS,bz=>bz.cat==='vacant'?0:(BIZ_SPAN[bz.cat]||5)/2+0.8);AUDIT.GF=gm;}/* street storeys dark but for the businesses (core.js GFU) */
   await breathe();facAll.build(FACM,{cull:2200});

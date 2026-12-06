@@ -30,7 +30,7 @@ export const PLACES=[
   {id:'champ',name:'Champ-de-Mars',sub:'the lawn by the old city walls',teaser:'a lawn under the old walls',x:78.6,z:-402.3,deg:187,g:null},
 ];
 for(const p of PLACES)p.yaw=(180-p.deg)*Math.PI/180;/* the spot tool's compass back to Miko's heading */
-const R_SWIRL=240,R_FIND=44,R_SEE=38,CELL=8,R_HINT=130;let hintSc=1,swc=null,swg=null,swK=0,swD=-1,swT=0,swF=-1;/* (the find radius used to be 30) */
+const R_SWIRL=140,R_FIND=26,R_SEE=38,CELL=8,R_HINT=130;let hintSc=1,swc=null,swg=null,swK=0,swD=-1,swT=0,swF=-1;/* (the find radius used to be 30, then 44; 2026-12-06 the owner: smaller, 26, and the swirl starts at 140 m, not 240) */
 const ST={found:[],seen:null,won:false};
 let fog=null,fg=null,fw=0,fh=0,ready=false,card=null,cardT=null,fx=null,hint=null,hintOn=false;
 

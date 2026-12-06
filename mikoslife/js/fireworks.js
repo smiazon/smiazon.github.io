@@ -2,7 +2,23 @@
 //  Fireworks from La Ronde (Île Sainte-Hélène), bursting over the Jacques-Cartier
 //  bridge every 10 seconds — seen from far away, heard a moment later.
 // ============================================================================
-import { THREE, scene, uTime, glowTex, VIBE, Q } from './core.js';
+import { THREE, scene, uTime, glowTex, VIBE, Q, OVL, OVU, OV_LENS } from './core.js';
+
+/* THE SHOW'S OWN COLOURS OVER EVERY LOOK (2026-12-06, the owner: "for the coldplay concert colors of lighting and wristbands and fire works and
+   confetti, we keep the colors actually visible instead of slapping a filter on it"): a light (sparks, beams, lasers, wristbands, confetti) moves
+   out of the scene into core.js OVL, drawn after the look straight onto the screen in its own colours; its material is the same, with three
+   lines more: each pixel checked against the scene's depth (a wall or the stage still hides it), set where dog vision's lens puts its spot, and
+   a point kept at its size on screen (it was sized for the smaller scene picture). The stage, the crowd and the town stay in the look */
+export function toOvl(o) {
+  if (o.parent) o.parent.remove(o); OVL.add(o); const m = o.material, pb = m.onBeforeCompile, pt = !!o.isPoints;
+  m.onBeforeCompile = (sh, r) => { if (pb) pb.call(m, sh, r); Object.assign(sh.uniforms, { tD: OVU.tD, res: OVU.res, sp: OVU.sp, lens: OVU.lens });
+    const end = s => s.lastIndexOf('}'), at = s => s.indexOf('{', s.indexOf('void main')) + 1, vs = sh.vertexShader, fs = sh.fragmentShader;
+    sh.vertexShader = OV_LENS + 'uniform vec2 res;\n' + vs.slice(0, end(vs)) + (pt ? 'gl_PointSize*=res.y*sp.y;' : '') + 'if(lens>0.5&&gl_Position.w>0.0){vec2 s=gl_Position.xy/gl_Position.w*0.5+0.5;gl_Position.xy=(lensI(s)*2.0-1.0)*gl_Position.w;}\n' + vs.slice(end(vs));
+    sh.fragmentShader = OV_LENS + 'uniform sampler2D tD;uniform vec2 res;\n' + fs.slice(0, at(fs)) + 'if(gl_FragCoord.z>texture2D(tD,lensU(gl_FragCoord.xy/res)).r+0.00002)discard;\n' + fs.slice(at(fs)); };
+  m.customProgramCacheKey = () => 'ovl' + (pt ? 1 : 0) + (pb ? pb.toString() : ''); m.needsUpdate = true; return o; }
+/* (a light with nothing to draw sits out: OVL is skipped whole when nothing in it is shown) */
+export function psOvl(ps) { toOvl(ps.pts); ps.pts.visible = false; const e = ps.end; ps.end = function () { e.call(this); this.pts.visible = this.n > 0; }; return ps; }
+
 import { BRIDGE } from './world.js';
 import { sfx, AU } from './audio.js';
 
@@ -12,7 +28,7 @@ const geo = new THREE.BufferGeometry();
 geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
 geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 const mat = new THREE.PointsMaterial({ size: 30, map: glowTex, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; toOvl(pts); pts.visible = false;/* (over the look, in its own colours: toOvl) */
 let head = 0, timer = 3, queue = [], live = 1, SHOW = -1;/* (live: sparks alive last frame; with none and nothing climbing, the 7000-spark loop and its upload are skipped) */
 const shells = [];
 const PAL = [[1, 0.78, 0.35], [1, 0.3, 0.25], [1, 1, 0.95], [0.4, 1, 0.55], [0.75, 0.45, 1], [1, 0.55, 0.9], [0.45, 0.8, 1]];
@@ -64,6 +80,7 @@ export function updateFireworks(dt) {
     spawn(x, y, z, (Math.random() - 0.5) * 2, -4, (Math.random() - 0.5) * 2, [0.3, 0.22, 0.12], 0.5);
     if (k >= 1) { burst(x, y, z); shells.splice(s, 1); }
   }
+  pts.visible = live > 0 || shells.length > 0;
   if (!live && !shells.length) return;
   let n = 0;
   for (let i = 0; i < N; i++) {

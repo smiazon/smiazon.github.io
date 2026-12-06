@@ -13,6 +13,7 @@ import { has as hasMedia } from './media.js';
 import { THREE, scene, camera, PI, TAU, clamp, lerp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, blobTex, PSys, addObb, TERR, addLight, VIBE, skinParts, Q, figFlat } from './core.js';
 import { heightAt, maskAt, M, NO_BARRIER } from './world.js';
 import { AU, recBuf } from './audio.js';
+import { toOvl, psOvl } from './fireworks.js';/* (the show's lights over every look, in their own colours) */
 import { Body, PEOPLE, seeded, PropSet, bake, M4, FLAT } from './people.js';
 import { Performer, seatAt } from './performers.js';
 import { truckParts, truckSide, TRADES, TRUCK } from './foodtruck.js';
@@ -424,19 +425,19 @@ function build() {
   { const hg = new THREE.Group(); const mk = (g, f) => { const B = new Batch({ single: true }); f(B); return B.geometry(); };
     const geo = mk(null, b => { b.add(BOX, mat(0, -0.02, 0, 0, 0, 0, 0.36, 0.06, 0.12), 0x1e1e22); for (const sd of [-1, 1]) b.add(BOX, mat(sd * 0.17, 0.1, 0, 0, 0, 0, 0.04, 0.26, 0.12), 0x1e1e22); b.add(CYL, mat(0, 0.16, 0, 0, 0, 0, 0.13, 0.34, 0.13), 0x26262a); b.add(CYL, mat(0, 0.335, 0, 0, 0, 0, 0.1, 0.01, 0.1), 0x8a8a90); });
     heads = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), FX.length); heads.frustumCulled = false; scene.add(heads); void hg; }
-  { const bg = new THREE.CylinderGeometry(1, 0.03, 1, 20, 1, true).translate(0, 0.5, 0); beams = new THREE.InstancedMesh(bg, beamMat(1.5, 2.2, 0.95), FX.length); beams.frustumCulled = false; beams.renderOrder = 6; for (let i = 0; i < FX.length; i++) beams.setColorAt(i, _c.setRGB(0, 0, 0)); scene.add(beams); }
+  { const bg = new THREE.CylinderGeometry(1, 0.03, 1, 20, 1, true).translate(0, 0.5, 0); beams = new THREE.InstancedMesh(bg, beamMat(1.5, 2.2, 0.95), FX.length); beams.frustumCulled = false; beams.renderOrder = 6; for (let i = 0; i < FX.length; i++) beams.setColorAt(i, _c.setRGB(0, 0, 0)); toOvl(beams); }
   // ---- lasers: three projectors, a dozen beams each
   for (const [lx, y, lz, sky] of [[0, Y0 + RH - 0.45, 0.9], [-15.9, Y0 + 10.2, 1.9], [15.9, Y0 + 10.2, 1.9], [-15.9, Y0 + 13.65, 1.4, 1], [15.9, Y0 + 13.65, 1.4, 1]]) { const [x, z] = W(lx, lz); LZ.push({ p: [x, y, z], lx, lz, sky: !!sky }); put(SB, BOXB, lx, y - 0.1, lz - 0.1, 0.45, 0.22, 0.35, 0x222226); }/* (two more on the tower headers, for the sky) */
 /* and one in the butterfly at the mandala's heart */
   { /* laser beams are crisp lines (always a pixel wide, never broken into dashes far off), bright at the head, fading into the haze */
     const n = LZ.length * NL, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage));
-    lasers = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); lasers.frustumCulled = false; lasers.renderOrder = 7; scene.add(lasers); }
-  glows = new PSys(640, glowTex, true, 8); hazeT = hazeTex(); hazeP = new PSys(260, hazeT, true, 5); bulbP = new PSys(400, glowTex, true, 8);
+    lasers = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); lasers.frustumCulled = false; lasers.renderOrder = 7; toOvl(lasers); }
+  glows = psOvl(new PSys(640, glowTex, true, 8)); hazeT = hazeTex(); hazeP = psOvl(new PSys(260, hazeT, true, 5)); bulbP = new PSys(400, glowTex, true, 8);/* (the rig's glows and the haze it lights: over the look, toOvl; the grounds' string bulbs stay in it) */
   // confetti cannons on the lip of the stage (CO2 tubes, tilted out over the crowd), their paper, and the fireworks behind the stage
   for (const lx of CANNONS) { put(SB, BOXB, lx, DECK, -0.32, 0.42, 0.1, 0.42, 0x1a1a1c); put(SB, CYLB, lx, DECK + 0.08, -0.32, 0.11, 0.85, 0.11, 0x3a3c40, 0.5); put(SB, CYLB, lx, DECK + 0.08 + Math.cos(0.5) * 0.85, -0.32 + Math.sin(0.5) * 0.85, 0.125, 0.06, 0.125, 0x8a8c90, 0.5); }
-  { const N = 3200; confM = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.09, 0.058), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), N); confM.frustumCulled = false; for (let i = 0; i < N; i++) confM.setColorAt(i, _c.setRGB(1, 1, 1)); confM.count = 0; scene.add(confM);
+  { const N = 3200; confM = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.09, 0.058), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), N); confM.frustumCulled = false; for (let i = 0; i < N; i++) confM.setColorAt(i, _c.setRGB(1, 1, 1)); confM.count = 0; toOvl(confM); confM.visible = false;
     CF = { N, next: 0, n: 0, p: new Float32Array(N * 3), v: new Float32Array(N * 3), r: new Float32Array(N * 3), col: new Float32Array(N * 3), s: new Uint8Array(N), life: new Float32Array(N), k: new Float32Array(N) }; }
-  fwP = new PSys(FWN + SHN * 2, glowTex, true, 9); fwP.pts.material.uniforms.fogD = { value: 0 };/* (fireworks cut through the haze, as La Ronde's do: no fog on them) */ puffP = new PSys(240, blobTex, false, 6);
+  fwP = psOvl(new PSys(FWN + SHN * 2, glowTex, true, 9)); fwP.pts.material.uniforms.fogD = { value: 0 };/* (fireworks cut through the haze, as La Ronde's do: no fog on them) */ puffP = new PSys(240, blobTex, false, 6);
   // gobos: the swirls the washes throw on the stage floor (the photos' yellow spirals)
   { goboMat = new THREE.MeshBasicMaterial({ map: canvasTex(swirlCanvas()), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -4 });
     for (const [lx, lz, r] of [[-3.0, -4.6, 1.9], [3.8, -2.2, 1.7], [-0.6, -1.2, 1.5], [6.4, -5.4, 1.6]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), goboMat); const [x, z] = W(lx, lz); m.position.set(x, DECK + 0.012, z); m.rotation.x = -PI / 2; scene.add(m); gobos.push(m); } }
@@ -857,7 +858,7 @@ function buildCrowd() {
     _c.set(sk).multiplyScalar(0.85); armMesh.setColorAt(i * 2, _c); armMesh.setColorAt(i * 2 + 1, _c);
     crowd.push(p); addObb(x, z, 0.17, 0.17, 0, y + 1.75, y - 1); }
   TERR.anchor = ta;
-  WR = new Float32Array(crowd.length * 6); wbPts = new PSys(crowd.length * 2 + 160, wbTex(), true, 8); wbDot = new PSys(crowd.length * 2 + 80, dotTex(), true, 9);
+  WR = new Float32Array(crowd.length * 6); wbPts = psOvl(new PSys(crowd.length * 2 + 160, wbTex(), true, 8)); wbDot = psOvl(new PSys(crowd.length * 2 + 80, dotTex(), true, 9));
   updateCrowd(0, 0, showState(0), true);
 }
 
@@ -1194,7 +1195,7 @@ function updateEffects(dt, S, t) {
       const sc = st === 2 ? clamp((45 - CF.life[i]) / 6, 0, 1) : 1; _q.setFromEuler(_e.set(CF.r[o], CF.r[o + 1], 0, 'XYZ'));
       _m.compose(_p.set(CF.p[o], CF.p[o + 1], CF.p[o + 2]), _q, _s.set(sc, sc, sc)); confM.setMatrixAt(shown, _m);
       const tw = Math.abs(Math.cos(CF.r[o] * 1.3 + CF.r[o + 1])), gl = st === 1 ? (0.45 + 0.55 * tw + 0.9 * Math.pow(tw, 12)) * lit : 0.5 + 0.2 * tw;/* paper turning: a glint when it faces the light */ confM.setColorAt(shown, _c.setRGB(CF.col[o] * gl, CF.col[o + 1] * gl, CF.col[o + 2] * gl)); shown++; }
-    confM.count = shown; confM.instanceMatrix.needsUpdate = true; if (confM.instanceColor) confM.instanceColor.needsUpdate = true; }
+    confM.count = shown; confM.visible = shown > 0; confM.instanceMatrix.needsUpdate = true; if (confM.instanceColor) confM.instanceColor.needsUpdate = true; }
   if (FA.puff > 0) { FA.puff -= dt; const pc = S.pal[0]; for (const lx of CANNONS) for (let q = 0; q < 3; q++) { Wt(lx + (Math.random() - 0.5) * 0.5, 0.4 + Math.random() * 1.5); puffP.push(_w2[0], DECK + 1 + Math.random() * 4 * (1.4 - FA.puff), _w2[1], 1.8 + Math.random() * 2.6, 0.85 + pc[0] * 0.15, 0.87 + pc[1] * 0.13, 0.9 + pc[2] * 0.1, 0.3 * FA.puff); } }
   // fireworks: shells from behind the stage, bursting high over it (the sparks grow with distance, so they still read from across town)
   FA.fwFlash = Math.max(0, (FA.fwFlash || 0) - dt * 2.5);

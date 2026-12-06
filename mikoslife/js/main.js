@@ -7,7 +7,7 @@ import * as Wm from './world.js';
 import {nearestSeg}from './world.js';import {updateHorizon} from './horizon.js';import {startIntro,updateIntro,introDoor,resumeIntro} from './onboard.js';import {freeSceneCopies,uploadAllStatic,atlasSigns,world as coreWorld,freeFarCopies,freeFacadeData,ALT,RES,resDpr,curStylePix} from './core.js';
 import {buildWorld,heightAt,maskAt,M,zoneAt,terrainRaw,ZONE_NAMES,LANDMARKS,STATIONS,ANIM,TRAFFIC,SPOTS,WATER,MAP_LABELS,CHURCHES,SKY_CENTER,nearMain} from './world.js';
 import * as A from './actors.js';
-import {radioOpen,setRadioMute,radioRefresh,toggleRadio} from './radio.js';import './hud.js';/* the HUD's corners and its one message slot */
+import {radioOpen,setRadioMute,radioRefresh,toggleRadio,setRadioDuck} from './radio.js';import './hud.js';/* the HUD's corners and its one message slot */
 setRadioMute(!AU.on);
 import {updateFireworks} from './fireworks.js';
 import {updateWow,skyInit,skyTick,LW,SKYU,WD} from './wow.js';
@@ -36,7 +36,7 @@ import {openMenu,setLoad,setLoaded,closeMenu,menuOpen as mainMenuOpen} from './m
 import {resetProgress} from './progress.js';import {resetGlasses} from './glasses.js';import {resetRadio} from './radio.js';import {resetPet} from './events.js';import {resetExplore} from './explore.js';
 FIG.roots=()=>A.actorRoots().concat(faunaRoots());
 try{S.pal=migrateStyle(localStorage.getItem('miko.style'));}catch(err){S.pal=START_GLASSES;}setStyle(S.pal);/* (an old save's retired pair: its heir, or Miko's own eyes) */
-import {AU,initAudio,sfx,updateAudioMix,setListener} from './audio.js';
+import {AU,initAudio,sfx,updateAudioMix,setListener,muffle} from './audio.js';
 import {Q,freeUploadedImages} from './quality.js';import * as NV from './nav.js';import {readTouch} from './touch.js';
 
 const $=id=>document.getElementById(id);
@@ -586,7 +586,7 @@ function toggleSoundMap(){soundMapOn=!soundMapOn;drawSoundMap();}
 function toggleMap(){ui.map=!ui.map;if(ui.map){if(specsOpen())toggleSpecs(false);if(radioOpen())toggleRadio(false);/* (one page at a time) */$('maptitle').textContent='';if(!mapBuilt)buildMap();mapIn=!!S.indoor&&NV.planReady();$('map').classList.toggle('inplan',mapIn);
     if(mapIn){const B=NV.planBig();mapFit(B.width/B.height);}else mapFit();NAVC.on=false;NAVC.inside=mapIn;
     drawMapOverlay();if(mapIn)drawMapIndoor();drawSoundMap();unlock();if(ui.custom)toggleCustom();}
-  $('map').classList.toggle('open',ui.map);if(ui.map)requestAnimationFrame(()=>mzMiko(2.5));$('maphelp').textContent=S.dev?'Enter or click: waypoint · alt-click: teleport · shift-click: copy a spot · B: sound map':(Q.touch?'Tap waypoint':'Enter waypoint');if(ui.map)paintCarnet();}
+  $('map').classList.toggle('open',ui.map);try{muffle(ui.map);setRadioDuck(ui.map?0.3:1);}catch(_){}/* the town muffled and low while the map holds it still, as at a painting (2026-12-06, the owner) */if(ui.map)requestAnimationFrame(()=>mzMiko(2.5));$('maphelp').textContent=S.dev?'Enter or click: waypoint · alt-click: teleport · shift-click: copy a spot · B: sound map':(Q.touch?'Tap waypoint':'Enter waypoint');if(ui.map)paintCarnet();}
 /* the keyboard's cursor on the map: the arrows move it, Enter sets the waypoint there (or takes it off); a, b: world x, z (at home the flat's u, v) */
 const NAVC={on:false,inside:false,a:0,b:0};
 function navCursorStart(){NAVC.inside=mapIn;const w=NV.NAV.wp;const x=w&&!!w.indoor===mapIn?w.x:A.dog.pos.x,z=w&&!!w.indoor===mapIn?w.z:A.dog.pos.z;if(mapIn)[NAVC.a,NAVC.b]=NV.flatUV(x,z);else{NAVC.a=x;NAVC.b=z;}NAVC.on=true;}

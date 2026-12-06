@@ -5,7 +5,7 @@
 //  actors.js (updateDog) still runs the state machine and drives the joints; poseMiko() then refines them:
 //  planted feet (two-bone IK), the double-suspension gallop, the IG sit, lying down, the donut, eating.
 // ============================================================================
-import {THREE,PI,TAU,clamp,lerp,damp,S,SPH,BOX,rimify,scene,figFlat} from './core.js';
+import {THREE,PI,TAU,clamp,lerp,damp,S,SPH,SPH0,BOX,rimify,scene,figFlat} from './core.js';
 
 /* Miko's one true look (the appearance editor is gone): red fawn, white chest, socks, blaze and tail tip; bare, only her teal collar (2026-11-28:
    the navy sweater and the red tuque are still built, hidden: D.sweater, D.tuque) */
@@ -115,7 +115,7 @@ const JAW=[/* jaw-local (hinge at the cheek): [z, top, bottom, halfWidth] */
 const flatRing=(z,top,bot,W,f,nT,nB,ph)=>{const c=top+(bot-top)*f,D=(top-bot)*f,Vv=(top-bot)*(1-f);return ph.map(a=>{const [y,x]=sec(a,D,Vv,W,nT,nB);return new V(x,c+y,z);});};
 // ------------------------------------------------------------ limbs: rigid lofted bones with ball ends (a joint never shows a seam as it bends)
 /* rows down the bone's local -y: [y, halfWidth, front depth, back depth, fore-aft offset]; rings below `split` are the white sock */
-function limb(K,split=-9,inf=0,sc=1,sw=null){const R=spline(K.map(r=>[r[0],r[1]*sc,r[2]*sc,r[3]*sc,r[4]]),2),ph=ringPhi(0,0,0,16,0).P,rings=[];
+function limb(K,split=-9,inf=0,sc=1,sw=null){const R=spline(K.map(r=>[r[0],r[1]*sc,r[2]*sc,r[3]*sc,r[4]]),2),ph=ringPhi(0,0,0,20,0).P,rings=[];
   const ring=(y,rx,rf,rb,oz,k)=>({p:ph.map(f=>{const [a,b]=sec(f,rf*k+inf,rb*k+inf,rx*k+inf,2.3,2.3);return new V(b,y,oz+a);}),g:ph.map(()=>y<split?1:0),w:sw&&sw(y)});
   const f=R[0],l=R[R.length-1],rt=(f[2]+f[3])*0.42,rbm=(l[2]+l[3])*0.42;
   for(const al of [1.15,0.8,0.42])rings.push(ring(f[0]+rt*Math.sin(al),f[1],f[2],f[3],f[4],Math.cos(al)));
@@ -153,24 +153,25 @@ export function buildMiko(Dref){D=Dref;
   const neck=new THREE.Bone();neck.rotation.x=NA;neckBase.add(neck);D.neck=neck;
   const head=new THREE.Bone();head.position.y=0.15;head.rotation.x=-NA;neck.add(head);D.head=head;
   // -- body + neck, one skinned loft
-  const rows=spline(BODY,3),bph=ringPhi(0,0,0,24,8);
-  const bRings=rows.map(r=>{const ph=ringPhi(0,clamp(r[8],0,1.35),0,24,8);return {p:bodyRing(r,0,ph.P),w:bodyW(r),g:ph.G,k:r[13]};});
+  const rows=spline(BODY,4),bph=ringPhi(0,0,0,30,10);/* (2026-12-06: finer, 4 rings a key and 40 round, so the tuck, the keel and the arm's crease read smooth) */
+  const bRings=rows.map(r=>{const ph=ringPhi(0,clamp(r[8],0,1.35),0,30,10);return {p:bodyRing(r,0,ph.P),w:bodyW(r),g:ph.G,k:r[13]};});
   const r0=rows[0],rl=rows[rows.length-1];
   const bl=loft(bRings,{p:new V(0,(r0[1]+r0[3])/2,r0[0]-0.004)},{p:new V(0,(rl[1]+rl[3])/2+0.004,(rl[0]+rl[2])/2+0.005)},true);
-  paint(bl);const BB=[rear,front,neck,head];skinned(bl.parts[0],coatMat,body,BB);if(bl.parts[2])skinned(bl.parts[2],markMat,body,BB);
+  paint(bl,(p,n)=>{const sd=smt(0.35,0.85,Math.abs(n.x));return sd*(0.1*Math.exp(-(((p.z-0.072)/0.02)**2))*smt(0.06,-0.03,p.y)+0.12*Math.exp(-(((p.z+0.112)/0.022)**2))*smt(0.03,-0.045,p.y));});/* the coat a shade deeper in the groove behind the arm and the flank's fold before the thigh: muscle under thin skin */
+  const BB=[rear,front,neck,head];skinned(bl.parts[0],coatMat,body,BB);if(bl.parts[2])skinned(bl.parts[2],markMat,body,BB);
   R0.bodyRings=bRings;
   // -- the knit sweater: the same loft, a little proud of the coat, chest to loin, with ribbed cuffs
   {const sw=new THREE.Group();body.add(sw);const shell=(k0,k1,off)=>{const rr=rows.filter(r=>r[13]>=k0&&r[13]<=k1);return loft(rr.map(r=>({p:bodyRing(r,off,bph.P),w:bodyW(r)})),null,null,true).geo;};
     skinned(shell(4.9,13.55,0.0042),outfitMat,sw,BB);skinned(shell(4.75,5.15,0.0085),outfitMat,sw,BB);skinned(shell(13.2,13.65,0.0078),outfitMat,sw,BB);/* a snug roll-neck: the opening hugs the neck */D.sweater=sw;sw.visible=false;}
   // -- head
-  {const H=spline(HEAD,2),rings=H.map(r=>{const ph=ringPhi(clamp(r[7],0,1.6),clamp(r[8],0,1.2),6,20,6);return {p:flatRing(r[0],r[1],r[2],r[3],r[4],r[5],r[6],ph.P),g:ph.G};});
+  {const H=spline(HEAD,3),rings=H.map(r=>{const ph=ringPhi(clamp(r[7],0,1.6),clamp(r[8],0,1.2),8,24,8);return {p:flatRing(r[0],r[1],r[2],r[3],r[4],r[5],r[6],ph.P),g:ph.G};});
     const f=H[0],l=H[H.length-1],hl=loft(rings,{p:new V(0,(f[1]+f[2])/2,f[0]-0.003)},{p:new V(0,(l[1]+l[2])/2+0.001,l[0]+0.0035)});
     paint(hl,p=>0.42*smt(0.04,0.11,p.z)-0.12*smt(-0.02,-0.05,p.z));mk(hl.parts[0],coatMat,head);if(hl.parts[1])mk(hl.parts[1],markMat,head);if(hl.parts[2])mk(hl.parts[2],mouthMat,head);}
-  D.nose=mk(new THREE.SphereGeometry(1,14,10),noseMat,head,[0,0.0112,0.1175],[0.35,0,0],[0.0105,0.0082,0.0075]);
-  {const eg=new THREE.SphereGeometry(1,14,10);D.eyes=[-1,1].map(s=>{const e=mk(eg,eyeMat,head,[s*0.0225,0.0318,0.0315],[0.15,s*0.6,0],[0.0092,0.0085,0.0062]);
+  D.nose=mk(new THREE.SphereGeometry(1,20,14),noseMat,head,[0,0.0112,0.1175],[0.35,0,0],[0.0105,0.0082,0.0075]);
+  {const eg=new THREE.SphereGeometry(1,20,14);D.eyes=[-1,1].map(s=>{const e=mk(eg,eyeMat,head,[s*0.0225,0.0318,0.0315],[0.15,s*0.6,0],[0.0092,0.0085,0.0062]);
     mk(SPH,whiteMat,e,[s*0.3,0.42,0.72],null,[0.24,0.24,0.24]);return e;});}/* big, dark, set at the stop, with a catch-light */
   const jaw=new THREE.Group();jaw.position.set(0,-0.0118,0.004);head.add(jaw);D.jaw=jaw;
-  {const J=spline(JAW,2),rings=J.map(r=>{const ph=ringPhi(0.7,0.95,6,20,6);return {p:flatRing(r[0],r[1],r[2],r[3],0.35,2.2,2.0,ph.P),g:ph.G};});
+  {const J=spline(JAW,3),rings=J.map(r=>{const ph=ringPhi(0.7,0.95,8,24,8);return {p:flatRing(r[0],r[1],r[2],r[3],0.35,2.2,2.0,ph.P),g:ph.G};});
     const f=J[0],l=J[J.length-1],jl=loft(rings,{p:new V(0,(f[1]+f[2])/2,f[0]-0.003)},{p:new V(0,(l[1]+l[2])/2,l[0]+0.003)});
     paint(jl,p=>0.3*smt(0.03,0.09,p.z),0.1);mk(jl.parts[0],coatMat,jaw);mk(jl.parts[1],mouthMat,jaw);mk(jl.parts[2],markMat,jaw);}/* white chin and throat, the lip line dark */
   {const T=[[0,0.0005,-0.0012,0.0062],[0.02,0.0008,-0.0012,0.0078],[0.045,0.0006,-0.0012,0.0082],[0.062,-0.0004,-0.0016,0.0068]];/* a long pink tongue, for panting and lapping */
@@ -198,22 +199,24 @@ export function buildMiko(Dref){D=Dref;
   // -- legs: shoulder/hip → elbow/stifle → carpus/hock → paw
   const FRONT={a:0.12,b:0.17,c:0.04,
     up:[[0.012,0.0125,0.0125,0.0125,0],[0.0,0.0145,0.0165,0.0175,0],[-0.025,0.0148,0.018,0.021,-0.002],[-0.06,0.0134,0.015,0.018,-0.003],[-0.095,0.0117,0.0118,0.0155,-0.003],[-0.12,0.0097,0.0095,0.0125,-0.002]],
-    lo:[[0.004,0.0088,0.0088,0.0115,-0.001],[-0.025,0.0106,0.0128,0.0112,0.001],[-0.07,0.0088,0.0098,0.0088,0],[-0.11,0.0076,0.0078,0.0076,0],[-0.15,0.0072,0.0074,0.0074,0],[-0.17,0.0079,0.0081,0.0079,0]],
+    lo:[[0.004,0.009,0.0088,0.0138,-0.0028],[-0.025,0.0106,0.0128,0.0112,0.001],[-0.07,0.0088,0.0098,0.0088,0],[-0.11,0.0076,0.0078,0.0076,0],[-0.15,0.0072,0.0074,0.0074,0],[-0.17,0.0079,0.0081,0.0079,0]],
     pa:[[0.002,0.0068,0.0066,0.0072,0],[-0.02,0.0062,0.006,0.0062,0],[-0.04,0.0068,0.0068,0.007,0.001]],sock:-0.105};
   const HIND={a:0.13,b:0.165,c:0.08,
     up:[[0.012,0.0136,0.022,0.026,-0.002],[-0.004,0.0148,0.028,0.036,-0.004],[-0.035,0.0158,0.033,0.05,-0.01],[-0.07,0.0148,0.026,0.039,-0.01],[-0.105,0.0142,0.0165,0.021,-0.004],[-0.13,0.0118,0.0125,0.0125,0]],/* quads in front, hamstrings fanning out behind */
     lo:[[0.004,0.0092,0.0095,0.0095,0],[-0.025,0.0118,0.0105,0.018,-0.004],[-0.065,0.011,0.0095,0.015,-0.003],[-0.11,0.0082,0.0075,0.0085,-0.001],[-0.15,0.0072,0.0068,0.0085,-0.001],[-0.165,0.0075,0.007,0.0098,-0.002]],
-    pa:[[0.003,0.007,0.0065,0.0085,-0.001],[-0.03,0.0062,0.006,0.0068,0],[-0.065,0.006,0.006,0.0062,0],[-0.08,0.0068,0.0068,0.0068,0.001]],sock:-9};
+    pa:[[0.003,0.0068,0.0062,0.011,-0.0032],[-0.03,0.0062,0.006,0.0068,0],[-0.065,0.006,0.006,0.0062,0],[-0.08,0.0068,0.0068,0.0068,0.001]],sock:-9};
   /* shoulder and haunch: the top of the upper limb stays with the body, the rest follows the joint, so it reads as muscle, not a tube */
   const swF=y=>{const w=smt(-0.04,0.016,y);return wts(w,1-w);},swH=y=>{const w=smt(-0.06,0.014,y);return wts(w,1-w);};
   const G={},pawF=pawGeo(1.15),pawH=pawGeo(1.1);for(const [k,S] of [['f',FRONT],['h',HIND]])G[k]={up:limb(S.up,-9,0,1.08,k==='f'?swF:swH),lo:limb(S.lo,S.sock,0,1.22),pa:limb(S.pa,-9,0,1.25)};/* slender, not spindly */
   const sleeve=limb(FRONT.up.slice(0,4),-9,0.004,1.08,swF);D.sleeves=[];
   function leg(parent,x,y,z,hind){const S=hind?HIND:FRONT,g=G[hind?'h':'f'];
     const hip=new THREE.Group();hip.position.set(x,y,z);parent.add(hip);skinned(g.up[0],coatMat,hip,[parent,hip]);
-    if(!hind)D.sleeves.push(skinned(sleeve[0],outfitMat,hip,[parent,hip]));
+    if(!hind){const sv=skinned(sleeve[0],outfitMat,hip,[parent,hip]);sv.visible=false;D.sleeves.push(sv);}/* (2026-12-06, the owner: the blue under her armpit was this, the sweater's navy sleeve left showing when the sweater went) */
     const knee=new THREE.Group();knee.position.y=-S.a;hip.add(knee);mk(g.lo[0],coatMat,knee);if(g.lo[1])mk(g.lo[1],markMat,knee);
     const ank=new THREE.Group();ank.position.y=-S.b;knee.add(ank);mk(g.pa[0],markMat,ank);
     const paw=new THREE.Group();paw.position.y=-S.c;ank.add(paw);mk(hind?pawH:pawF,markMat,paw);
+    {const k=hind?1.1:1.15;for(const nx of [-0.0052,-0.0017,0.0017,0.0052])mk(SPH0,eyeMat,paw,[nx*k,-0.0086*k,0.0226*k],[0.45,0,0],[0.0011*k,0.0009*k,0.0021*k]);}/* a dark nail on each toe */
+    if(!hind)mk(SPH,markMat,ank,[-Math.sign(x)*0.0058,-0.017,-0.0052],[0.3,0,0],[0.0021,0.0036,0.0023]);/* the dewclaw, inside, up the pastern */
     return {hip,knee,ank,paw,hind,up:0,lo:0,prevP:0,a:S.a,b:S.b,c:S.c,ph:0.0105*(hind?1.1:1.15),side:Math.sign(x),z0:hind?-0.218:0.084,q:[0,0,0,0]};}
   D.legs=[leg(front,0.026,-0.03,0.128,false),leg(front,-0.026,-0.03,0.128,false),leg(rear,0.026,-0.035,-0.112,true),leg(rear,-0.026,-0.035,-0.112,true)];
   // -- the radio and the glasses case, held between the front paws
@@ -232,7 +235,7 @@ export function buildMiko(Dref){D=Dref;
   {const g=new THREE.Group();g.position.set(0,0.0335,0.041);g.rotation.x=-0.06;head.add(g);D.glasses=g;g.userData.pop=0;g.userData.base=1.45;}/* (2026-12-05, the owner: a better fit: on her eyes (±0.0225, y 0.032), back on the bridge, a little smaller; still big enough to read from the follow camera) */
   // -- the tail: one skinned whip over eight bones, long enough to reach the hock
   const tb=new THREE.Group();tb.position.set(0,0.02,-0.164);rear.add(tb);D.tail=[];{let par=tb;for(let i=0;i<8;i++){const g=new THREE.Bone();if(i>0)g.position.z=-0.04;par.add(g);D.tail.push(g);par=g;}}
-  {const ph=ringPhi(0,0,0,10,0).P,rings=[],h=0.011;
+  {const ph=ringPhi(0,0,0,12,0).P,rings=[],h=0.011;
     for(let d=-0.012;d<=0.3201;d+=0.01){const r=0.0088*(1-d/0.36)+0.0011+0.0018*smt(0.02,-0.012,d),k=Math.round(d/0.04),dl=d-0.04*k;let w;
       if(d<-h)w=[[0,1]];else if(Math.abs(dl)<h&&k<=7){const s=smt(-h,h,dl);w=wts(...Array.from({length:9},(_,i)=>i===k?1-s:i===k+1?s:0));}else w=[[clamp(Math.floor(d/0.04)+1,1,8),1]];
       rings.push({p:ph.map(f=>new V(Math.sin(f)*r,Math.cos(f)*r+tb.position.y,tb.position.z-d)),w,g:ph.map(()=>d>0.245?1:0)});}
@@ -284,38 +287,77 @@ function solve(L,tz,ty,thP,thPaw){const par=L.hip.parent;_m.copy(par.matrixWorld
   const t1=L.hind?tT-al:tT+al,t2=L.hind?t1+bend:t1-bend;/* elbows point back, stifles forward */
   return [t1,t2-t1,p3-t2,thPaw+phi-p3];}
 /* gaits (phase from updateDog): per-leg offsets, duty, stride; paw lift, carpus/hock fold, stance push, neutral shift [front,hind] */
-const GA=[{off:[0.25,0.75,0,0.5],duty:0.62,stride:0.36,lift:[0.032,0.028],fold:[0.9,0.5],push:0.12,dz:[0,0.03],sl:0.22,spk:0.3},
-  {off:[0,0.5,0.5,0],duty:0.46,stride:0.62,lift:[0.062,0.05],fold:[1.6,0.8],push:0.3,dz:[0.012,0.04],sl:0.27,spk:0.6},
-  {off:[0.56,0.47,0,0.09],duty:0.27,stride:1.55,lift:[0.085,0.055],fold:[2.1,0.95],push:0.5,dz:[0.075,0.12],sl:0.34,spk:1}];
+/* (2026-12-06: each duty is the stance's share of a stride whose length is the paw's sweep, so a planted paw never slides; the stride
+   itself blends with the gaits and shortens below 0.5 m/s, so the cadence never drops to a crawl with the paws skating) */
+const GA=[{off:[0.25,0.75,0,0.5],duty:0.61,stride:0.36,lift:[0.032,0.028],fold:[0.9,0.5],push:0.12,dz:[0,0.03],sl:0.22,spk:0.3},
+  {off:[0,0.5,0.5,0],duty:0.44,stride:0.62,lift:[0.062,0.05],fold:[1.6,0.8],push:0.3,dz:[0.012,0.04],sl:0.27,spk:0.6},
+  {off:[0.56,0.47,0,0.09],duty:0.22,stride:1.55,lift:[0.085,0.055],fold:[2.1,0.95],push:0.5,dz:[0.075,0.12],sl:0.34,spk:1}];
 const UP0=[0,0,-0.34,-0.34],LO0=[0.05,0.05,0.72,0.72];
-const Z={gal:0,air:0,fly:0,eat:0,eatT:0,kind:'water'};
+const Z={gal:0,air:0,fly:0,eat:0,eatT:0,kind:'water',P:0,bp:0,bend:0,lead:0};export const mikoZ=Z;/* (her pose state, for tests: th, the tail's touches cleared last frame) */
 /* airborne leg sets [shoulder/hip, elbow/stifle, carpus/hock, paw]: front tucked on the way up, reaching on the way down;
    hind stretched back after the push, tucked under to land; and flying, superdog: forelegs out ahead, hind legs streaming */
 const AIR={fu:[-0.55,2.1,1.3,0.6],fd:[-0.8,-0.2,-0.12,0.25],hu:[0.8,0.3,-0.2,1.0],hd:[-1.0,1.6,-1.1,0.3],ff:[-1.5,0.12,0.4,0.7],hf:[1.5,0.2,0.35,1.25]};
 const _p=new V();
 const _g=[0,0,0,0];/* one leg in one gait at phase P: [z, y, its angle, the paw's] (poseMiko blends two) */
-function gaitLeg(G,P,i,L,h,fi){const p=(P+G.off[i])%1,sl=Math.min(G.stride*G.duty,G.sl),z0=L.z0+G.dz[fi],E=h?0.1+G.push:0.3*G.spk;let z,y,a,w;
+function gaitLeg(G,P,i,L,h,fi,st){const p=(P+G.off[i])%1,sl=Math.min(st*G.duty,0.36),z0=L.z0+G.dz[fi],E=h?0.1+G.push:0.3*G.spk;let z,y,a,w;
   if(p<G.duty){const q=p/G.duty;z=z0+sl/2-sl*q;y=L.ph+0.012*G.spk*smt(0.75,1,q);
     a=h?lerp(-0.14,E,smt(0.45,1,q)):-0.28-0.3*G.spk*Math.sin(PI*q)+(E+0.28)*smt(0.7,1,q);w=0.5*G.spk*smt(0.75,1,q);}
   else{const q=(p-G.duty)/(1-G.duty),f=Math.sin(PI*Math.min(1,q/0.78));z=z0-sl/2+sl*smt(0,1,q);y=L.ph+G.lift[fi]*Math.sin(PI*q);
     a=h?lerp(E,-0.14,smt(0,0.4,q))-G.fold[1]*f:lerp(E,-0.28,smt(0,1,q))+G.fold[0]*f;w=lerp(0.5*G.spk,0,smt(0,0.6,q))+(h?0.35:0.7)*f;}
   _g[0]=z;_g[1]=y;_g[2]=a;_g[3]=w;}
 
+// ------------------------------------------------------------ follow-through: the tail a damped chain, the ears a little behind the head
+/* a point's acceleration in her own frame [side, up, forward], smoothed (st: {p,v,a,ok}); a teleport or a hitch starts it over */
+const _t1=new V(),_t2=new V(),_t3=new V(),_t4=new V();
+function accOf(st,o,dog,dt){o.getWorldPosition(_t1);if(!st.ok||dt<=0||dt>0.1||_t1.distanceTo(st.p)>0.6){st.p.copy(_t1);st.v.set(0,0,0);st.a.set(0,0,0);st.ok=true;return null;}
+  _t2.subVectors(_t1,st.p).divideScalar(dt);_t3.subVectors(_t2,st.v).divideScalar(dt).clampLength(0,40);st.v.copy(_t2);st.p.copy(_t1);st.a.lerp(_t3,1-Math.exp(-20*dt));
+  const c=Math.cos(dog.yaw),s=Math.sin(dog.yaw);return [st.a.x*c-st.a.z*s,st.a.y,st.a.x*s+st.a.z*c];}
+/* a damped spring toward a target, sub-stepped so it moves the same at any frame rate: x[i], x[i+1] its offset and speed */
+function spring(x,i,tg,w,z,dt){const n=Math.ceil(dt/0.006),h=dt/n;for(let k=0;k<n;k++){x[i+1]+=(w*w*(tg-x[i])-2*z*w*x[i+1])*h;x[i]+=x[i+1]*h;}x[i]=clamp(x[i],-0.45,0.45);}
+const TD={p:new V(),v:new V(),a:new V(),ok:false,o:new Float32Array(32)};
+/* the tail: each bone swings a little behind the one before (base acceleration in, slower and freer toward the tip), then kept clear of
+   the hind legs (each bone of each leg a capsule): a bone that touches one turns away from it by just as much */
+function tailDyn(dog,dt,OV){const tl=D.tail,a=accOf(TD,tl[0].parent,dog,dt),o=TD.o,fz=Z.fly;
+  for(let i=0;i<8;i++){const w=TAU*lerp(3.4,2.1,i/7),g=0.0035*(0.7+0.12*i)*(1-fz);
+    spring(o,i*4,a?clamp(g*a[0],-0.3,0.3):0,w,0.32,dt);spring(o,i*4+2,a?clamp(-g*a[1]*0.7-g*0.3*a[2],-0.3,0.3):0,w,0.32,dt);
+    tl[i].rotation.y+=o[i*4];tl[i].rotation.x+=o[i*4+2];OV.push(tl[i].rotation,'y',o[i*4],tl[i].rotation,'x',o[i*4+2]);}}
+function tailClear(OV){const tl=D.tail;D.root.updateMatrixWorld(true);const caps=[];Z.th=0;for(const L of [D.legs[2],D.legs[3]]){const J=[L.hip,L.knee,L.ank,L.paw].map(j=>j.getWorldPosition(new V()));
+    caps.push([J[0],J[1],0.019],[J[1],J[2],0.014],[J[2],J[3],0.01]);}
+  /* how far bone i is clear of every leg capsule (negative: into one) */
+  const gap=i=>{const b=tl[i],rt=0.0088*(1-(i+0.5)*0.04/0.36)+0.0013;b.getWorldPosition(_t1);_t2.set(0,0,-0.04);b.localToWorld(_t2);let g=1;for(const [p,q,r] of caps){const d=segSeg(_t1,_t2,p,q)-r-rt-0.002;if(d<g){g=d;gs=SS.s;}}return g;};let gs=0;
+  /* a bone into a leg: it (or, touching near its root, the bone before) turns by small steps whichever way opens the gap most, never more than needed */
+  for(let i=0;i<8;i++){let g=gap(i);if(g>=0)continue;Z.th++;const b=gs<0.35&&i>0?tl[i-1]:tl[i];let st=0.14;
+    for(let k=0;k<10&&g<0;k++){let best=g,ba=null,bd=0;for(const ax of ['y','x'])for(const sg of [1,-1]){b.rotation[ax]+=sg*st;b.updateMatrixWorld(true);const h=gap(i);b.rotation[ax]-=sg*st;if(h>best){best=h;ba=ax;bd=sg*st;}}
+      if(ba){b.rotation[ba]+=bd;OV.push(b.rotation,ba,bd);g=best;}else st*=0.5;b.updateMatrixWorld(true);}}}
+/* closest distance between segments ab and cd; SS.s the parameter on ab, SS.n the unit push from cd toward ab */
+const SS={s:0,n:new V()},_s1=new V(),_s2=new V(),_s3=new V(),_s4=new V(),_s5=new V();
+function segSeg(a,b,c,d){const u=_s1.subVectors(b,a),v=_s2.subVectors(d,c),w=_s3.subVectors(a,c),A=u.dot(u),Bq=u.dot(v),C=v.dot(v),Dd=u.dot(w),E=v.dot(w),den=A*C-Bq*Bq;
+  let s=den>1e-12?clamp((Bq*E-C*Dd)/den,0,1):0,t=C>1e-12?(Bq*s+E)/C:0;if(t<0){t=0;s=clamp(-Dd/A,0,1);}else if(t>1){t=1;s=clamp((Bq-Dd)/A,0,1);}
+  const p=_s4.copy(a).addScaledVector(u,s),q=_s5.copy(c).addScaledVector(v,t);SS.s=s;SS.n.subVectors(p,q);const l=SS.n.length();if(l>1e-6)SS.n.divideScalar(l);else SS.n.set(1,0,0);return l;}
+const ED={p:new V(),v:new V(),a:new V(),ok:false,o:new Float32Array(4)};
+function earDyn(dog,dt){const a=accOf(ED,D.head,dog,dt),k=1-Z.fly;spring(ED.o,0,a?clamp(-0.012*a[1]*k,-0.35,0.35):0,TAU*4,0.3,dt);spring(ED.o,2,a?clamp(-0.008*a[0]*k,-0.3,0.3):0,TAU*3.5,0.3,dt);}
+
 // ------------------------------------------------------------ every frame, after updateDog
 export function poseMiko(dog,dt,t){if(!D)return;
-  const fly=!!S.mikoFly,gr=dog.grounded&&!fly,sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed,gk=sp<0.08?0:sp<1.9?1:sp<5.2?2:3,P=dog.phase,still=sp<0.1&&gr&&!dog.mv;
-  Z.gal=damp(Z.gal,gr&&gk===3?1:0,6,dt);Z.air=damp(Z.air,gr?0:1,18,dt);Z.fly=damp(Z.fly,fly?1:0,6,dt);
+  const fly=!!S.mikoFly,gr=dog.grounded&&!fly,sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed,gk=sp<0.08?0:sp<1.9?1:sp<5.2?2:3,still=sp<0.1&&gr&&!dog.mv;
+  /* her own stride clock (2026-12-06): updateDog's switched its stride at 1.9 and 5.2 m/s while the legs blend the gaits over a band, so in
+     the bands the paws slid; this one runs on the blended stride, and dog.phase is set back to it (paw prints, sounds, updateDog's bob) */
+  const pw=gk>0&&gr?clamp(sp/0.5,0,1):0,gb=sp<3.5?smt(1.6,2.2,sp):1+smt(4.8,5.6,sp),gi=Math.min(2,Math.floor(gb)),G=GA[gi],G2=GA[Math.min(2,gi+1)],gw=gb-gi,stG=lerp(G.stride,G2.stride,gw);
+  if(pw>0)Z.P=(Z.P+sp/(stG*Math.max(pw,0.25))*dt)%1;dog.phase=Z.P;const P=Z.P;
+  Z.gal=damp(Z.gal,gr&&gk===3?1:0,6,dt);Z.air=damp(Z.air,gr?0:1,gr?11:18,dt);/* (lands softer than it leaves) */Z.fly=damp(Z.fly,fly?1:0,6,dt);
   const WK=dog.wk;if(WK){if(WK.curl!=null)dog.curl=WK.curl;}/* (the waking, onboard.js: the scene holds curled and lying itself, at its own slow pace) */
   const curl=dog.curl||0;dog.lie=damp(dog.lie||0,dog.lieWant&&!dog.curlWant&&still?1:0,dog.lieWant?1.6:6,dt);if(WK&&WK.lie!=null)dog.lie=WK.lie;const lie=dog.lie*(1-curl);
   if(dog.eatT>0&&!(Z.eatT>0))Z.kind=dog.eatT<2.8?'water':'food';Z.eatT=dog.eatT;const kind=dog.eatKind||Z.kind;/* home.js: water 2.6 s, food 3 s */
   Z.eat=damp(Z.eat,dog.eatT>0.12&&gr?1:0,dog.eatT>0.12?6:3.5,dt);const eat=Z.eat;
   const radio=dog.radio||0,sit=clamp(dog.sit,0,1)*(1-curl)*(1-lie),ws=Math.max(sit,lie,curl),B=D.body;
+  /* turning: the spine curves into the turn and the head leads it (yawV: updateDog's turn rate) */
+  const yv=gr?(dog.yawV||0):0;Z.bend=damp(Z.bend,-clamp(yv*0.035,-0.16,0.16)*(1-ws),8,dt);Z.lead=damp(Z.lead,clamp(yv*0.07,-0.3,0.3)*(1-ws),8,dt);const OV=[];
   // -- the spine. Gallop: flexed under in the gathered flight, stretched long in the extended one; low at each stance
   const wg=Z.gal*(1-Z.air);if(wg>0.001){D.rear.rotation.x=lerp(D.rear.rotation.x,0.22*Math.cos(TAU*(P-0.40)),wg);B.rotation.x=lerp(B.rotation.x,0.07*Math.sin(TAU*(P-0.3)),wg);
     B.position.y=lerp(B.position.y,0.334-0.016*Math.cos(4*PI*(P-0.12)),wg);}
   if(sit>0.001){B.rotation.x=lerp(B.rotation.x,lerp(-0.84,-0.9,radio),sit);D.rear.rotation.x=lerp(D.rear.rotation.x,-0.32,sit);const k=0.75*sit*(1-radio);D.neck.rotation.x=lerp(D.neck.rotation.x,0.48,k);D.head.rotation.x=lerp(D.head.rotation.x,0.84-0.48-0.05,k);}/* the upright IG sit: pelvis tucked under, chest high */
   if(lie>0.001){B.rotation.x=lerp(B.rotation.x,0.03,lie);B.rotation.z=lerp(B.rotation.z,-0.12,lie);B.position.z=lerp(B.position.z,0,lie);D.rear.rotation.set(lerp(D.rear.rotation.x,-0.05,lie),0.22*lie,-0.55*lie);/* hips rolled over onto one side */}
-  else{D.rear.rotation.y=0;D.rear.rotation.z=0;}
+  else{D.rear.rotation.y=Z.bend;D.rear.rotation.z=0;}
   if(curl>0.001){B.rotation.z=lerp(B.rotation.z,1.2,curl);B.rotation.x=lerp(B.rotation.x,0,curl);D.rear.rotation.set(lerp(D.rear.rotation.x,-1.3,curl),lerp(D.rear.rotation.y,0,curl),lerp(D.rear.rotation.z,0,curl));}/* the donut: down on her side, the whole spine curled round on itself (seen from above, a ring) */
   /* (2026-12-05: laid over the lying pose by its own weight, never instead of it: it was an else, so the first frame she began to uncurl
      (lie past 0.001) the whole curl let go at once, her body rolled from 1.2 to 0.3 and jumped 4 cm in one frame: the waking's jolt) */
@@ -335,6 +377,10 @@ export function poseMiko(dog,dt,t){if(!D)return;
   if(curl>0.001){D.neckBase.rotation.y=lerp(D.neckBase.rotation.y,0.1,curl);D.neck.rotation.x=lerp(D.neck.rotation.x,2.6,curl);D.head.rotation.set(lerp(D.head.rotation.x,-0.8,curl),lerp(D.head.rotation.y,0.2,curl),lerp(D.head.rotation.z,0.25,curl));}/* nose round to the tail */
   if(eat>0.2||lie>0.2||curl>0.2||dog.sniff>0.2){/* the deep reach: bring the nose to the bowl / the paws */D.root.updateMatrixWorld(true);D.nose.getWorldPosition(_p);
     const want=dog.pos.y+(eat>0.2?0.035:lie>0.2?0.03:0.045),k=Math.max(eat,lie,dog.sniff*0.85)*(1-curl);if(k>0.01){const dn=clamp((_p.y-want)/0.24,-0.4,0.6)*k;D.neck.rotation.x+=dn;D.head.rotation.x-=dn*0.8;}}
+  D.neckBase.rotation.y+=Z.lead*(1-eat);
+  /* head steady: the gallop's and trot's pitch and her lean in a turn are mostly taken out at the head, as a running dog's eyes stay level
+     (laid over this frame only, like the waking's: updateDog eases the head from where it is) */
+  {Z.bp=damp(Z.bp,B.rotation.x,3,dt);const hk=(1-ws)*(1-eat)*(1-Z.fly),hx=-0.7*(B.rotation.x-Z.bp)*hk,hz=-0.5*D.root.rotation.z*hk;D.head.rotation.x+=hx;D.head.rotation.z+=hz;OV.push(D.head.rotation,'x',hx,D.head.rotation,'z',hz);}
   // -- waking (the new game's opening, onboard.js dog.wakeT 2.6 s): up on her feet, a long stretch, front low and rump high, then a yawn, head up, jaw wide
   /* (laid over this frame only and taken off again once it's drawn: updateDog eases these joints from where they were, and would pile it up) */
   if(dog.wakeT>0){dog.wakeT=Math.max(0,dog.wakeT-dt);const u=1-dog.wakeT/2.6,st=Math.sin(PI*clamp(u/0.55,0,1))*(1-curl)*(1-lie),yw=Math.sin(PI*clamp((u-0.45)/0.55,0,1))*(1-curl)*(1-lie);
@@ -349,9 +395,8 @@ export function poseMiko(dog,dt,t){if(!D)return;
   D.root.updateMatrixWorld(true);
   /* (2026-12-05: two gaits blended over a band of speed, walk to trot 1.6-2.2 m/s and trot to gallop 4.8-5.6, where it was a switch at 1.9
      and 5.2: the paws jumped to the new gait's phases in one frame, a stumble every time she sped up or slowed through one) */
-  const pw=gk>0&&gr?clamp(sp/0.5,0,1):0,gb=sp<3.5?smt(1.6,2.2,sp):1+smt(4.8,5.6,sp),G=GA[Math.min(2,Math.floor(gb))],G2=GA[Math.min(2,Math.floor(gb)+1)],gw=gb-Math.floor(gb);
   D.legs.forEach((L,i)=>{const h=L.hind,fi=h?1:0;let tz=L.z0+(eat>0.01?(h?0.0:0.02)*eat:0),ty=L.ph,tp=h?-0.12:-0.28,tw=0;
-    if(pw>0){gaitLeg(G,P,i,L,h,fi);if(gw>0.001){const a0=_g[0],a1=_g[1],a2=_g[2],a3=_g[3];gaitLeg(G2,P,i,L,h,fi);_g[0]=lerp(a0,_g[0],gw);_g[1]=lerp(a1,_g[1],gw);_g[2]=lerp(a2,_g[2],gw);_g[3]=lerp(a3,_g[3],gw);}
+    if(pw>0){gaitLeg(G,P,i,L,h,fi,stG);if(gw>0.001){const a0=_g[0],a1=_g[1],a2=_g[2],a3=_g[3];gaitLeg(G2,P,i,L,h,fi,stG);_g[0]=lerp(a0,_g[0],gw);_g[1]=lerp(a1,_g[1],gw);_g[2]=lerp(a2,_g[2],gw);_g[3]=lerp(a3,_g[3],gw);}
       tz=lerp(tz,_g[0],pw);ty=lerp(ty,_g[1],pw);tp=lerp(tp,_g[2],pw);tw=lerp(tw,_g[3],pw);}
     if(dog.slope)ty+=dog.slope*clamp(tz,-0.3,0.3);/* (a ramp: each paw set down on the slope under it, the front ones lower going down) */
     { const M=dog.mv; if(M&&M.hop){/* climbing (actors.js moveToPose): this pair of paws still on the old level, lifted across, then set on the new
@@ -366,12 +411,12 @@ export function poseMiko(dog,dt,t){if(!D)return;
       if(pl&&plant>0.001)q=q.map((v,k)=>lerp(v,pl[k],plant));if(s)q=q.map((v,k)=>lerp(v,s[k],fold));}
     // updateDog's own joint angles (airborne, flying, the radio, the donut), mapped through this rig's stand
     const aw=h?curl:Math.max(radio,curl);if(aw>0.001){const s0=R0.std[i],du=L.up-UP0[i],dl=L.lo-LO0[i];
-      const A=[s0[0]+du,s0[1]+dl,h?s0[2]-0.85*dl:s0[2]+Math.max(0,dl)*0.9,s0[3]];if(curl>0.001&&!h&&radio<0.5){A[0]=1.0;A[1]=-2.5;A[2]=1.8;A[3]=0;}if(curl>0.001&&h){A[0]=-1.35;A[1]=2.2;A[2]=-1.9;A[3]=0.2;}/* legs folded in to the belly */
+      const A=[s0[0]+du,s0[1]+dl,h?s0[2]-0.85*dl:s0[2]+Math.max(0,dl)*0.9,s0[3]];if(curl>0.001&&!h&&radio<0.5){A[0]=0.3;A[1]=-1.9;A[2]=0.9;A[3]=0;}if(curl>0.001&&h){A[0]=-0.85;A[1]=2.3;A[2]=-1.7;A[3]=0.2;}/* (2026-12-06: forearms folded forward under the chest, hind feet kept back: folded toward each other they went through one another) *//* legs folded in to the belly */
       q=q.map((v,k)=>lerp(v,A[k],aw));}
     if(Z.air>0.001){const dn=smt(1.2,-1.6,dog.vy),sw=Math.sin(t*3+(h?1:0))*0.08,U=h?AIR.hu:AIR.fu,Dn=h?AIR.hd:AIR.fd,F=h?AIR.hf:AIR.ff;
       const A=U.map((v,k)=>lerp(lerp(v,Dn[k],dn),F[k]+(k===0?sw:0),Z.fly));q=q.map((v,k)=>lerp(v,A[k],Z.air));}
     L.hip.rotation.x=q[0];L.knee.rotation.x=q[1];L.ank.rotation.x=q[2];L.paw.rotation.x=q[3];
-    L.hip.rotation.z=h?L.side*(0.16*sit+0.12*curl):0;});
+    L.hip.rotation.z=h?L.side*(0.16*sit+0.36*curl+0.15*pw*(1-ws)*smt(0,0.11,tz-L.z0)):0;});/* (reaching forward, a hind paw swings out past the fore one, never through it) */
   // -- tail: the low IG carriage from updateDog; tucked down and curled forward round the feet when sitting; a happy sweep at the bowl
   const tl=D.tail,rp=B.rotation.x+D.rear.rotation.x;
   if(sit>0.001){tl.forEach((s,i)=>{s.rotation.x=lerp(s.rotation.x,i===0?-1.85-rp:-0.3,sit);if(i>1)s.rotation.y+=0.2*sit;});}
@@ -379,12 +424,15 @@ export function poseMiko(dog,dt,t){if(!D)return;
   if(curl>0.001)tl.forEach((s,i)=>{s.rotation.x=lerp(s.rotation.x,i===0?-1.2:-0.42,curl);s.rotation.y=lerp(s.rotation.y,0.05,curl);});/* wrapped round to the nose */
   if(Z.fly>0.001)tl.forEach((s,i)=>{s.rotation.x=lerp(s.rotation.x,(i===0?-0.25:0.03)+Math.sin(t*5-i*0.7)*0.06,Z.fly);});/* streaming out behind */
   if(eat>0.001)tl.forEach((s,i)=>{s.rotation.y+=Math.sin(t*13-i*0.6)*0.32*(0.4+i*0.12)*eat;});
+  tailDyn(dog,dt,OV);
   if(gr){/* never through the floor: a low segment lies down along it, keeping its heading */const gy=dog.pos.y;
     for(let i=0;i<8;i++){const s=tl[i],r=0.0088*(1-(i+1)*0.04/0.36)+0.0013;s.updateMatrixWorld(true);s.getWorldPosition(_w);_v.set(0,0,-0.04);s.localToWorld(_v);
       if(_v.y<gy+r){const a0=Math.asin(clamp((_v.y-_w.y)/0.04,-1,1)),a1=Math.asin(clamp((gy+r-_w.y)/0.04,-1,1)),fw=(_v.x-_w.x)*Math.sin(dog.yaw)+(_v.z-_w.z)*Math.cos(dog.yaw);
         s.rotation.x+=(fw>0?-1:1)*Math.abs(a1-a0);}}}/* forward-pointing (curled under) segments lie forward, the rest back */
+  tailClear(OV);
+  earDyn(dog,dt);
   // -- rose ears: folded back at rest, half-pricked when something catches her eye, pinned flat at the gallop (updateDog's angles read, never written back)
-  D.ears.forEach(e=>{const s=e.userData.s,a=clamp((e.rotation.x+1.25)/0.8,0,1),pin=clamp((-1.25-e.rotation.x)/0.45,0,1),f=e.userData.flap;f.rotation.x=-0.83+0.62*a-0.25*pin;f.rotation.z=s*(-0.78+0.38*a);});
+  D.ears.forEach(e=>{const s=e.userData.s,a=clamp((e.rotation.x+1.25)/0.8,0,1),pin=clamp((-1.25-e.rotation.x)/0.45,0,1),f=e.userData.flap;f.rotation.x=-0.83+0.62*a-0.25*pin+ED.o[0];f.rotation.z=s*(-0.78+0.38*a)+ED.o[2];});
   // -- drowsy eyes lying down
   if(lie>0.3&&!(WK&&WK.eye!=null))D.eyes.forEach(e=>e.scale.y*=lerp(1,0.35,smt(0.3,1,lie)));
   // -- the waking: breath slow and deep asleep, an ear's flick, the eyes as the scene has them; and where her head is, for its camera
@@ -392,4 +440,5 @@ export function poseMiko(dog,dt,t){if(!D)return;
     if(WK.ear)D.ears.forEach(e=>{if(e.userData.s>0){const f=e.userData.flap;f.rotation.x+=0.55*WK.ear;f.rotation.z+=0.35*WK.ear;}});
     if(WK.eye!=null)D.eyes.forEach(e=>e.scale.y=0.0085*Math.max(0.12,WK.eye));
     if(WK.head)D.head.getWorldPosition(WK.head);}
+  if(OV.length)queueMicrotask(()=>{for(let i=0;i<OV.length;i+=3)OV[i][OV[i+1]]-=OV[i+2];});
 }

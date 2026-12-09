@@ -13,7 +13,7 @@ import { makeDog } from './g_pool_dog.js';
 
 const WALK = 3.0, RUN = 1.85, TURN = 2.5, CATCH = 1.8;
 export function pool(K) { const { c, LW, LH, clamp, R } = K;
-  let S = null, W = null, M = null, dog = null, me = null, spot = null, spl = null, G = null;
+  let S = null, W = null, M = null, dog = null, me = null, spot = null, spl = null, G = null, scareL = null; const SC = 1.15;
   const st = { mode: 'play', lv: 0, t: 0, lt: 0, px: 0, pz: 0, py: 0, h: 0, sp: 0, stam: 1, rest: 0, tired: false, bob: 0, stepD: 0, back: 0, toastT: 0, endT: 0, camD: 3.2, roomT: 0,
     threat: 0, heart: 0, breath: 2, whine: 4, drip: 2, buzz: 3, score: 0, deaths: 0, demo: false, spotted: 0, pant: 0, flash: 0 };
   const ai = { st: 'wander', tx: 0, tz: 0, seen: 99, lx: 0, lz: 0, pause: 0, lunge: 0, cool: 0, hitch: 4, grace: 5, wait: 0, goal: -1, think: 0, dist: null, ldx: 0, ldz: 0 };
@@ -23,7 +23,7 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
   // ---------------------------------------------------------------- build (once a game): the stage, the dog, you, the torch, the spray
   function build() { S = stage({ look: 'modern', fog: 0xc4c8cb, sky: 0xd0d4d6, fogN: 2, fogF: 40, fov: 64, far: 140, amb: .9, shadows: false, bloom: .55, th: .85, exposure: 1, vignette: .45 });
     dog = makeDog(S); S.scene.add(dog.root); me = makeMe(); S.scene.add(me);
-    spot = new THREE.SpotLight(S.lin(0xfff2dc), 0, 26, .55, .6, 1.2); S.scene.add(spot, spot.target);
+    spot = new THREE.SpotLight(S.lin(0xfff2dc), 0, 26, .55, .6, 1.2); S.scene.add(spot, spot.target); scareL = new THREE.PointLight(S.lin(0xfff0e4), 0, 9, 1.4); S.scene.add(scareL);
     const g = new THREE.BufferGeometry(), pa = new Float32Array(64 * 3).fill(-50); g.setAttribute('position', new THREE.BufferAttribute(pa, 3));
     spl = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf4f8fa, size: .09, transparent: true, opacity: .85, depthWrite: false })); spl.frustumCulled = false; spl.userData.v = new Float32Array(64 * 3); spl.userData.n = 0; S.scene.add(spl); }
   function makeMe() { const g = new THREE.Group(), m = S.mat({ vc: true, rough: .75 }), B = LP({ jitter: 0 });
@@ -33,7 +33,7 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
 
   // ---------------------------------------------------------------- a maze: its set, its light, you at the start, the dog far off
   function loadLevel(i, again) { const L = LEVELS[i]; if (!again || !W) { if (W) W.dispose(); M = buildMaze(L); W = buildWorld(S, L, M); ai.dist = new Int16Array(M.N * M.N); }
-    S.setSky(L.sky, L.sky, L.fog); S.fog.near = L.fogN; S.fog.far = L.fogF; S.hemi.color.copy(S.lin(L.hemi[0])); S.hemi.groundColor.copy(S.lin(L.hemi[1])); S.hemi.intensity = L.hemiI; S.sun.intensity = L.night ? 0 : .5;
+    S.setSky(L.sky, L.sky, L.fog); S.fog.near = L.fogN; S.fog.far = L.fogF; S.hemi.color.copy(S.lin(L.hemi[0])); S.hemi.groundColor.copy(S.lin(L.hemi[1])); S.hemi.intensity = L.hemiI; S.sun.intensity = L.night ? 0 : .5; scareL.intensity = 0; W.grp.visible = true; dog.faceOnly(false); spl.visible = true;
     Object.assign(S.opts, { bloom: L.bloom, exposure: L.exp, vignette: L.night ? .7 : .45 }); spot.intensity = L.night ? 30 : 0;
     Object.assign(st, { lv: i, lt: 0, px: M.cx(M.start[0]), pz: M.cx(M.start[1]), h: 0, sp: 0, stam: 1, tired: false, stepD: 0, camD: 3.2, roomT: 0, threat: 0, endT: 0, toastT: 3.2, spotted: 0, flash: 0 }); st.py = floorAt(M, st.px, st.pz);
     // the dog: a cell well away from you and not by the door
@@ -60,7 +60,8 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
   function lungeSound() { K.sfx.noise(.5, 600, .14, 0, 'bandpass', .8, 2400); K.sfx.tone(140, .6, 'sawtooth', .1, 0, 60); }
   function scream() { const s = K.sfx; s.kick(0, .3); s.kick(.06, .3); s.noise(1.6, 3200, .3, 0, 'bandpass', .35, 900); s.noise(1.2, 180, .3, 0, 'lowpass', .5);
     for (const [f, f2, ty] of [[1960, 520, 'sawtooth'], [1385, 410, 'square'], [2630, 880, 'sawtooth'], [311, 120, 'sawtooth'], [329, 110, 'square'], [62, 31, 'sawtooth']]) s.tone(f, 1.5, ty, .3, 0, f2, .002);
-    s.tone(3100, .5, 'square', .2, .05, 2300); s.noise(.6, 5000, .25, .4, 'highpass', .7); }
+    s.tone(3100, .5, 'square', .2, .05, 2300); s.noise(.6, 5000, .25, .4, 'highpass', .7);
+    for (const f of [173, 181, 196, 233]) s.tone(f, .8, 'square', .3, .22, f * .45, .002); s.tone(4200, .7, 'sawtooth', .25, .22, 1100, .002); s.noise(.9, 2400, .3, .22, 'bandpass', .3, 600); s.kick(.22, .3); }/* (a second hit as the jaw opens) */
   function ambient(dt) { if ((st.drip -= dt) < 0) { st.drip = R(1.2, 4.5); const f = 1300 + Math.random() * 1500, v = W.L.water ? .016 : .007; K.sfx.tone(f, .09, 'sine', v, 0, f * .55); K.sfx.tone(f, .09, 'sine', v * .35, .22, f * .55); }
     if ((st.buzz -= dt) < 0) { st.buzz = R(4, 11); K.sfx.tone(120, R(.2, .7), 'square', .006, 0, 118); }
     if (st.tired && (st.pant -= dt) < 0) { st.pant = .55; K.sfx.noise(.3, 900, .02, 0, 'bandpass', 1.5, 600); } }
@@ -125,7 +126,7 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
     D.open += ((ai.st === 'chase' ? .3 : .08) + (ai.lunge > 0 ? .4 : 0) - D.open) * Math.min(1, dt * 4);
     if (st.mode === 'play' && !st.demo && (d < CATCH || Math.hypot(D.neck.x - st.px, D.neck.z - st.pz) < 2)) caught(); }
   const passOk = (i, j, a, b) => { const N = M.N; if (a === 1) return !M.V[j * (N + 1) + i + 1]; if (a === -1) return !M.V[j * (N + 1) + i]; if (b === 1) return !M.H[(j + 1) * N + i]; return !M.H[j * N + i]; };
-  function caught() { st.mode = 'scare'; st.endT = 0; st.deaths++; beds(false); scream(); K.shake = 1.3; st.flash = 1; dog.vel.set(0, 0, 0); ai.lunge = ai.pause = 0; }
+  function caught() { st.mode = 'scare'; st.endT = 0; S.fog.color.copy(S.lin(0x070505)); S.fog.near = .5; S.fog.far = 5.5; S.scene.background = new THREE.Color(0x050404); scareL.intensity = 7; W.grp.visible = false; dog.faceOnly(true); spl.visible = me.visible = false; st.deaths++; beds(false); scream(); K.shake = 1.3; st.flash = 1; dog.vel.set(0, 0, 0); ai.lunge = ai.pause = 0; }
 
   // ---------------------------------------------------------------- the world each frame: balls, lights, water, reflections
   function props(dt) { const L = W.L;
@@ -166,15 +167,15 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
       think(dt); dog.update(dt, E); props(dt); sprayStep(dt); const a = st.t * .05, cx = M.cx(M.N >> 1); S.cam.position.set(cx + Math.cos(a) * 15, 7.5, cx + Math.sin(a) * 15); S.cam.lookAt(dog.pos.x, 3, dog.pos.z); me.visible = false; S.draw(K); },
     step(dt) { G = this; st.t += dt; st.lt += dt; E.t = st.t; st.toastT -= dt; st.beatT = (st.beatT ?? 9) + dt; st.flash = Math.max(0, st.flash - dt * 4); st.spotted = Math.max(0, st.spotted - dt);
       if (st.mode === 'play') { walk(dt); if (st.mode === 'play') { think(dt); dread(dt); ambient(dt); } }
-      else if (st.mode === 'scare') { st.endT += dt; if (st.endT > 1.55) { st.mode = 'dead'; st.endT = 0; dog.scareK = 0; } }
+      else if (st.mode === 'scare') { st.endT += dt; if (st.endT > SC + .25) { st.mode = 'dead'; st.endT = 0; dog.scareK = 0; } }
       else if (st.mode === 'dead') { st.endT += dt; if (st.endT > 1.6) { st.mode = 'play'; loadLevel(st.lv, true); } }
       else if (st.mode === 'out') { st.endT += dt; st.pz -= dt * 1.2; if (st.endT > 1.8) { if (st.lv < LEVELS.length - 1) { st.mode = 'play'; loadLevel(st.lv + 1); } else { this.overTitle = 'You got out'; this.score = st.score + Math.max(0, 400 - st.deaths * 50); beds(false); K.end(); return; } } }
-      dog.update(dt, E); props(dt); sprayStep(dt); view(dt); if (st.mode === 'scare') dog.scare(S.cam, st.endT / 1.55); },
+      dog.update(dt, E); props(dt); sprayStep(dt); view(dt); if (st.mode === 'scare') { dog.scare(S.cam, Math.min(1, st.endT / SC)); S.cam.getWorldDirection(_v); scareL.position.copy(S.cam.position).addScaledVector(_v, .6); scareL.position.y -= .8; } },
     draw() { if (!S) return; if (st.mode === 'dead') { c.fillStyle = '#000'; c.fillRect(0, 0, LW, LH); const a = clamp(st.endT * 2, 0, 1) * clamp((1.6 - st.endT) * 3, 0, 1); c.globalAlpha = a; K.serif('It caught you', LW / 2, LH / 2, 16, '#d8d0c4', 1); c.globalAlpha = 1; return; }
       S.draw(K); const m = st.mode;
-      if (m === 'scare') { const k = st.endT; if (k < .07 || (k > .5 && k < .55)) { c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(0, 0, LW, LH); }
-        if (((k * 14) | 0) % 2) { c.fillStyle = 'rgba(150,0,0,.28)'; c.fillRect(0, 0, LW, LH); } for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '0,0,0'},${Math.random() * .25})`; c.fillRect(0, Math.random() * LH, LW, Math.random() * 3); }
-        if (k > 1.25) { c.fillStyle = `rgba(0,0,0,${clamp((k - 1.25) * 3.4, 0, 1)})`; c.fillRect(0, 0, LW, LH); } return; }
+      if (m === 'scare') { const k = st.endT; if (k > SC) { c.fillStyle = '#000'; c.fillRect(0, 0, LW, LH); return; }/* the cut to black */
+        if (k < .06) { c.fillStyle = 'rgba(255,255,255,.92)'; c.fillRect(0, 0, LW, LH); } else if (k > .22 && k < .27) { c.fillStyle = 'rgba(255,240,235,.55)'; c.fillRect(0, 0, LW, LH); }
+        const g = c.createRadialGradient(LW / 2, LH / 2, LH * .35, LW / 2, LH / 2, LW * .6); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(${k > .22 ? 60 : 0},0,0,.85)`); c.fillStyle = g; c.fillRect(0, 0, LW, LH); return; }
       dreadFrame();
       if (st.toastT > 0 && m === 'play') { const a = clamp(st.toastT * 1.4, 0, 1) * clamp((3.2 - st.toastT) * 3, 0, 1), L = W.L; c.globalAlpha = a * .5; c.fillStyle = '#000'; c.fillRect(0, 24, LW, 34); c.globalAlpha = a;
         K.caps(`MAZE ${st.lv + 1} OF ${LEVELS.length}`, LW / 2, 33, 5, 'rgba(243,234,216,.75)', 1, 3); K.serif(L.name, LW / 2, 49, 15, '#f3ead8', 1); c.globalAlpha = 1; }

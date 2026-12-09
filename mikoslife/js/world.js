@@ -2440,7 +2440,7 @@ function buildApartment(){
       add(fabL,BX,u,0.12,v,hu*2-0.08,0.02,hv*2-0.08,RAT);for(let k=-6;k<=6;k++)add(parts,BX,u+k*0.05,0.132,v,0.006,0.004,hv*2-0.1,0xb8945a);obbL(u,v,hu,hv,FY+0.46,FY-0.02);
       {const vg=new THREE.SphereGeometry(1,24,16);const pa=vg.attributes.position;for(let k=0;k<pa.count;k++){const x=pa.getX(k),y=pa.getY(k),z=pa.getZ(k),a=Math.atan2(x,z),f=1+0.06*Math.max(0,Math.sin(a*9))*Math.max(0,Math.sin(y*12));pa.setXYZ(k,x*f,y,z*f);}fastNormals(vg);add(parts,vg,u-0.05,0.58,v+0.1,0.085,0.12,0.085,0xd88a7c);}/* the textured vase */
       add(parts,CY,u-0.05,0.69,v+0.1,0.035,0.04,0.035,0xd08072);/* (no collider for the vase: up on the table Miko walks across, the things on it never stop her: 2026-12-05, the owner) */
-      add(parts,BX,u+0.05,0.468,v-0.2,0.3,0.014,0.22,0xc4c6cc,0.15);add(parts,CY,u-0.2,0.485,v+0.35,0.08,0.04,0.08,0x7a9a3a);add(parts,SP,u+0.22,0.52,v+0.35,0.07,0.06,0.06,0xf0a8b8);add(parts,SP,u+0.22,0.59,v+0.35,0.05,0.045,0.045,0xf0a8b8);}
+      add(parts,BX,u+0.15,0.141,v+0.02,0.3,0.014,0.22,0xc4c6cc,0.15);/* (the laptop, shut, on the shelf under it: up top is the chess board now, chess.js 2026-12-08) */add(parts,CY,u-0.2,0.485,v+0.35,0.08,0.04,0.08,0x7a9a3a);add(parts,SP,u+0.22,0.52,v+0.35,0.07,0.06,0.06,0xf0a8b8);add(parts,SP,u+0.22,0.59,v+0.35,0.05,0.045,0.045,0xf0a8b8);}
     /* the round jute rug: homefurn.js (braided, its own texture) */
     // the pine dining table pushed against the peninsula, its four chairs tucked in; a candle in the middle; the black dome pendant over it.
     // The whole set (colliders, candle, vase, pendant and its light all hang off u) slid 38 cm toward the peninsula's end, under its pothos,

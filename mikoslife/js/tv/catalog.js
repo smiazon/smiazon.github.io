@@ -29,6 +29,7 @@
 import { entry as e_silo } from './c_silo.js';
 import { entry as e_habitat } from './c_habitat.js';
 import { entry as e_makko } from './c_makko.js';
+import { entry as e_pool } from './c_pool.js';
 import { coverFx, COVERFX, drawLogo } from './logo.js';
 import { paintCover } from './covers.js';
 const TAU = Math.PI * 2;
@@ -68,7 +69,7 @@ export function catalog(K, group) { const { c, rect, disc, hash } = K;
     { id: 'pong', name: 'Pong', desc: 'First to seven', keys: [['UP DOWN', 'paddle']], mod: () => import('./classics.js'), make: 'pong', studio: 'miko8', look: 'flat2d',
       cover() { rect(0, 0, 96, 56, '#0a0f24'); for (let y = 3; y < 56; y += 7) rect(47.5, y, 1, 4, 'rgba(243,234,216,.15)'); rect(8, 14, 3, 18, '#e8b664'); rect(85, 26, 3, 18, '#8bbcab'); K.glow(58, 24, 9, .6); disc(58, 24, 2, '#fff6e0'); c.globalAlpha = .3; disc(52, 26, 1.5, '#ffd27a'); c.globalAlpha = .15; disc(46, 28, 1.2, '#ffd27a'); c.globalAlpha = 1; } },
   ];
-  for (const e of [e_silo, e_habitat, e_makko]) { const x = e(K, { sky, poly, lamp }); if (x) PS.push(x); }
+  for (const e of [e_silo, e_habitat, e_makko, e_pool]) { const x = e(K, { sky, poly, lamp }); if (x) PS.push(x); }
   // every cover gets its finish (light, haze, texture, vignette) and its title logo; e.logo(x, y, w) draws the logo alone (for a title screen)
   for (const e of [...PS, ...CL]) { if (e._fx) continue; const f = e.cover; e._fx = true; e.cover = function () { if (!paintCover(c, e.id)) f.call(this); coverFx(c, e.id, COVERFX[e.id] || {}); }; e.logo = (x, y, w, a) => drawLogo(c, e.id, x, y, w, a); }
   return group === 'ps1' ? PS : CL; }

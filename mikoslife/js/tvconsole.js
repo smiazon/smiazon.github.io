@@ -341,21 +341,36 @@ export function createConsole(canvas, audio, host = {}) {
     c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(skyC, 0, LH - 60, LW, 60); c.imageSmoothingEnabled = false; c.globalAlpha = 1; }
   function flies(a = 1) { for (const f of FF) { const x = (f.x + Math.sin(t * .3 + f.p) * 14 + t * f.v * .3) % LW, y = f.y + Math.cos(t * .4 + f.p * 2) * 8, b = (.35 + .65 * Math.max(0, Math.sin(t * 1.3 + f.p))) * a; c.globalAlpha = 1; glow(x, y, 6, b * .45); c.globalAlpha = b * .8; disc(x, y, .7, '#fff2c0'); } c.globalAlpha = 1; }
   // ---- the dashboard's own pictures, made once: the green room (at most 3× the picture: a gradient scales well), the tile faces, the orb, Miko standing
-  const X0 = 20, W0 = 128, H0 = 82, CY = 125, HZ = 112, RW = .62, RH = .8, GG = [0, 0, 0, 0];
+  // the row, measured on the 2008 dashboard (in the 384×216 picture): the focused tile 135×102 at 4.5% in, its top 34% down; each one behind it
+  // narrower and shorter toward a point right of centre, overlapping the one behind a little, the far ones a sliver at the right edge
+  const X0 = 17, W0 = 135, H0 = 102, CY = 125.5, GG = [0, 0, 0, 0];
+  const TX = [17, 148, 245, 303, 341, 368, 385, 395], TW = [135, 100, 60, 40, 28, 18, 11, 6], TH = [102, 77, 61, 51, 44, 39, 35, 32], TC = [125.5, 123, 121.5, 120.5, 120, 119.5, 119, 119];
   let roomC = null, roomS = 0, FACE = null, ORB = null, AVF = null;
   function room() { const s = Math.min(SC, 3); if (!roomC || roomS !== s) { roomS = s; roomC = off(Math.round(LW * s), Math.round(LH * s)); const g = roomC.getContext('2d'); g.scale(s, s);
-      let gr = g.createLinearGradient(0, 0, LW * .55, LH * .75); gr.addColorStop(0, '#a9da3e'); gr.addColorStop(.5, '#72b828'); gr.addColorStop(1, '#3f8a18'); g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
-      gr = g.createLinearGradient(0, 100, 0, LH); gr.addColorStop(0, 'rgba(218,228,210,0)'); gr.addColorStop(.25, 'rgba(218,228,210,.9)'); gr.addColorStop(.36, '#cbcfcb'); gr.addColorStop(1, '#8c908c'); g.fillStyle = gr; g.fillRect(0, 100, LW, LH - 100);
-      g.save(); g.translate(LW * .45, 142); g.scale(1, .16); gr = g.createRadialGradient(0, 0, 0, 0, 0, 280); gr.addColorStop(0, 'rgba(255,255,255,.6)'); gr.addColorStop(.6, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 280, 0, 6.2832); g.fill(); g.restore();/* (the bright curve where the floor meets the green) */
-      g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = .6; for (let i = 1; i < 5; i++) { g.beginPath(); g.ellipse(360, 199, i * 8, i * 2.4, 0, 0, 6.2832); g.stroke(); }/* (rings on the floor under the orb) */
-      g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1; for (const [x, y, r] of [[296, 46, 22], [296, 46, 13], [122, 96, 15], [214, 20, 9], [350, 92, 12], [60, 12, 8]]) { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.stroke(); } }
+      let gr = g.createLinearGradient(0, 0, 0, 140); gr.addColorStop(0, '#6c962a'); gr.addColorStop(.3, '#86ae3e'); gr.addColorStop(.55, '#a9c287'); gr.addColorStop(.8, '#cdd5c8'); gr.addColorStop(1, '#dfe3dc'); g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
+      gr = g.createRadialGradient(30, 0, 0, 30, 0, 230); gr.addColorStop(0, 'rgba(176,214,70,.32)'); gr.addColorStop(1, 'rgba(176,214,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, LW, 150);/* (yellower top left) */
+      g.save(); g.translate(310, 50); g.scale(1.8, .8); gr = g.createRadialGradient(0, 0, 0, 0, 0, 130); gr.addColorStop(0, 'rgba(200,210,198,.5)'); gr.addColorStop(1, 'rgba(214,220,214,0)'); g.fillStyle = gr; g.fillRect(-140, -140, 280, 280); g.restore();/* (a grey-white haze on the right) */
+      // soft rings of light in the green
+      g.save(); g.shadowColor = 'rgba(255,255,255,.55)'; g.shadowBlur = 5 * s; g.lineWidth = 1.2;
+      for (const [x, y, r, a] of [[318, 64, 26, .16], [318, 64, 15, .12], [244, 46, 10, .12], [352, 100, 13, .14], [112, 20, 11, .1], [196, 80, 7, .1], [40, 96, 9, .08], [270, 108, 6, .12]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.stroke(); }
+      g.shadowBlur = 0; for (const [x, y, r] of [[300, 84, 9], [222, 66, 5], [160, 98, 6], [366, 50, 7], [86, 58, 4]]) { gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.2)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); } g.restore();
+      // the floor: a pale band under a gentle curve, greying toward the front
+      g.save(); g.beginPath(); g.ellipse(205, 128 + 700, 1150, 700, 0, 0, 6.2832); gr = g.createLinearGradient(0, 126, 0, LH); gr.addColorStop(0, '#d9dcd8'); gr.addColorStop(.1, '#a8aba9'); gr.addColorStop(.45, '#868987'); gr.addColorStop(1, '#5f6261'); g.fillStyle = gr; g.fill();
+      g.shadowColor = '#ffffff'; g.shadowBlur = 8 * s; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.4; g.stroke(); g.restore();
+      g.save(); g.translate(30, 136); g.scale(1, .3); gr = g.createRadialGradient(0, 0, 0, 0, 0, 170); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(-170, -170, 340, 340); g.restore();/* (the bright streak at the left of the horizon) */
+      g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = .6; for (let i = 1; i < 6; i++) { g.beginPath(); g.ellipse(358, 199, i * 7.5, i * 2.2, 0, 0, 6.2832); g.stroke(); }/* (ripples on the floor round the orb) */ }
     c.imageSmoothingEnabled = true; c.drawImage(roomC, 0, 0, LW, LH); c.imageSmoothingEnabled = false; }
-  function faces() { if (FACE) return; const mk = lime => { const o = off(W0 * 3, H0 * 3), g = o.getContext('2d'); g.scale(3, 3); let gr = g.createLinearGradient(0, 0, 0, H0);
-      if (lime) { gr.addColorStop(0, '#c6ee4c'); gr.addColorStop(.55, '#8fcd2a'); gr.addColorStop(1, '#4f9a16'); } else { gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#dde2dd'); } g.fillStyle = gr; g.fillRect(0, 0, W0, H0);
-      for (const [a, col] of [[0, lime ? 'rgba(255,255,255,.2)' : '#9bd03e'], [12, lime ? 'rgba(30,80,8,.2)' : '#5aa51c']]) { g.fillStyle = col; g.beginPath(); g.moveTo(W0 - 34 + a, H0); g.quadraticCurveTo(W0 - 10 + a * .5, H0 * .45, W0 - 2 + a * .3, 0); g.lineTo(W0, 0); g.lineTo(W0, H0); g.closePath(); g.fill(); }/* (the green sweep down the right edge) */
-      gr = g.createLinearGradient(0, 0, 0, H0 * .5); gr.addColorStop(0, 'rgba(255,255,255,.38)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, W0, H0 * .5); return o; };
-    const sh = off(4, 64), g = sh.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.72)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
-    FACE = { white: mk(false), lime: mk(true), shade: sh }; }
+  // a tile's face (lime to green, a lighter top, a glossy sheen, faint rings), its reflection on the floor, its soft shadow, and a dark soft disc for Miko's
+  function faces() { if (FACE) return; const S = 3, o = off(W0 * S, H0 * S), g = o.getContext('2d'); g.scale(S, S);
+    let gr = g.createLinearGradient(0, 0, 0, H0); gr.addColorStop(0, '#dcf04e'); gr.addColorStop(.25, '#c2e43c'); gr.addColorStop(.65, '#92c42a'); gr.addColorStop(.9, '#5e9c16'); gr.addColorStop(1, '#4a8410'); g.fillStyle = gr; g.fillRect(0, 0, W0, H0);
+    g.lineWidth = 1.1; for (const [x, y, r, a] of [[22, 86, 20, .14], [22, 86, 12, .12], [22, 86, 5, .1], [118, 26, 16, .1], [118, 26, 8, .1], [70, 98, 9, .08], [104, 70, 5, .1], [34, 30, 6, .08]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.stroke(); }
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(W0, 0); g.lineTo(W0, H0 * .3); g.quadraticCurveTo(W0 * .5, H0 * .52, 0, H0 * .42); g.closePath(); gr = g.createLinearGradient(0, 0, 0, H0 * .5); gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,.06)'); g.fillStyle = gr; g.fill();/* (the sheen) */
+    gr = g.createLinearGradient(0, H0 * .8, 0, H0); gr.addColorStop(0, 'rgba(20,60,0,0)'); gr.addColorStop(1, 'rgba(20,60,0,.22)'); g.fillStyle = gr; g.fillRect(0, H0 * .8, W0, H0 * .2);
+    const RH2 = Math.round(H0 * .42), rf = off(W0 * S, RH2 * S), q = rf.getContext('2d'); q.save(); q.translate(0, H0 * S); q.scale(1, -1); q.drawImage(o, 0, 0); q.restore();
+    q.globalCompositeOperation = 'destination-in'; gr = q.createLinearGradient(0, 0, 0, RH2 * S); gr.addColorStop(0, 'rgba(0,0,0,.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = gr; q.fillRect(0, 0, W0 * S, RH2 * S);
+    const sh = off(180, 140), h = sh.getContext('2d'); h.shadowColor = 'rgba(16,36,6,.5)'; h.shadowBlur = 14; h.shadowOffsetY = 4; h.fillStyle = 'rgba(16,36,6,.4)'; h.beginPath(); h.roundRect(20, 20, 140, 100, 6); h.fill();
+    const dk = off(64, 64), d = dk.getContext('2d'); gr = d.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(20,26,22,.55)'); gr.addColorStop(.5, 'rgba(20,26,22,.25)'); gr.addColorStop(1, 'rgba(20,26,22,0)'); d.fillStyle = gr; d.fillRect(0, 0, 64, 64);
+    FACE = { lime: o, refl: rf, rh: RH2 / H0, sh, dk }; }
   // the orb: our own mark, a pearl-white ball with Miko's paw in green on it
   function orbC() { if (ORB) return ORB; const o = off(128, 128), g = o.getContext('2d'); g.translate(64, 64);
     let gr = g.createRadialGradient(-20, -24, 4, 0, 0, 60); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.55, '#dfe4e1'); gr.addColorStop(1, '#8e9893'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 60, 0, 6.2832); g.fill();
@@ -376,14 +391,15 @@ export function createConsole(canvas, audio, host = {}) {
     E(30, 29.8, 2.4, 1.7, 0, '#3a403d', 0); E(25, 23.5, 1.3, 1.5, 0, '#3a403d', 0); E(35, 23.5, 1.3, 1.5, 0, '#3a403d', 0);
     const T = g.createLinearGradient(0, 8, 0, 20); T.addColorStop(0, '#ee4c50'); T.addColorStop(1, '#b8262e'); g.fillStyle = T; g.beginPath(); g.ellipse(30, 19, 13.5, 11, 0, Math.PI, 6.2832); g.closePath(); g.fill(); g.stroke();
     RR(16, 16.5, 28, 4.4, 2.2, '#f4f1ea'); E(30, 7, 3.6, 3.6, 0, '#f4f1ea'); return AVF = o; }
-  function mikoStand(x, y, a) { const w = Math.sin(t * 5) * 3, b = Math.sin(t * 1.6) * .5; c.globalAlpha = a * .2; c.fillStyle = '#26302a'; c.beginPath(); c.ellipse(x, y, 24, 3.6, 0, 0, 6.2832); c.fill(); c.globalAlpha = a;
-    c.strokeStyle = '#d3d8d4'; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + 10, y - 8); c.quadraticCurveTo(x + 24, y - 10, x + 24 + w, y - 22); c.stroke(); c.lineCap = 'butt';/* (her tail, wagging) */
-    c.imageSmoothingEnabled = true; c.drawImage(avFig(), x - 30, y - 86 + b, 60, 86 - b); c.imageSmoothingEnabled = false; c.globalAlpha = 1; }
+  function mikoStand(x, y, a, sc = 1) { const w = Math.sin(t * 5) * 3, b = Math.sin(t * 1.6) * .5; faces(); c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(FACE.dk, x - 30 * sc, y - 5 * sc, 60 * sc, 10 * sc);/* (her soft shadow) */
+    c.strokeStyle = '#d3d8d4'; c.lineWidth = 3.4 * sc; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + 10 * sc, y - 8 * sc); c.quadraticCurveTo(x + 24 * sc, y - 10 * sc, x + (24 + w) * sc, y - 22 * sc); c.stroke(); c.lineCap = 'butt';/* (her tail, wagging) */
+    c.drawImage(avFig(), x - 30 * sc, y - (86 - b) * sc, 60 * sc, (86 - b) * sc); c.imageSmoothingEnabled = false; c.globalAlpha = 1; }
   // "XBOX 360", plain light type (our own lettering)
   const word = (x, y, size, col, al = 1) => txt('XBOX 360', x, y, size, col, al, 300, size > 12 ? 4 : 3);
   // a button as the pad shows it: a round key in its colour, then one word
-  function pad(k, wd, x, y, col, al = 0) { const kw = Math.max(10, mw('700 5.5px Inter, "Helvetica Neue", Arial, sans-serif', k) + 7), tot = kw + 4 + mw('500 7px Inter, "Helvetica Neue", Arial, sans-serif', wd), x0 = al ? x - tot / 2 : x;
-    rr(x0, y - 7.5, kw, 10, 5); c.fillStyle = col; c.fill(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = .5; c.stroke(); txt(k, x0 + kw / 2, y - .4, 5.5, '#ffffff', 1, 700); txt(wd, x0 + kw + 4, y, 7, '#f6f8f6', 0, 500); return tot; }
+  function pad(k, wd, x, y, col, al = 0) { const kw = Math.max(9, mw('700 5.2px Inter, "Helvetica Neue", Arial, sans-serif', k) + 6), tot = kw + 4 + mw('500 7px Inter, "Helvetica Neue", Arial, sans-serif', wd), x0 = al ? x - tot / 2 : x;
+    rr(x0, y - 7.8, kw, 9, 4.5); c.fillStyle = col; c.fill(); c.save(); rr(x0, y - 7.8, kw, 9, 4.5); c.clip(); c.fillStyle = 'rgba(255,255,255,.32)'; c.beginPath(); c.ellipse(x0 + kw / 2, y - 7.8, kw * .55, 4.2, 0, 0, 6.2832); c.fill(); c.restore();/* (glossy, as the pad's buttons) */
+    rr(x0, y - 7.8, kw, 9, 4.5); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = .5; c.stroke(); txt(k, x0 + kw / 2, y - 1.4, 5.2, '#ffffff', 1, 700); lab(wd, x0 + kw + 4, y, 7, 80, 0, 500); return tot; }
   function drawStandby(focused) { rect(0, 0, LW, LH, '#0a0b0a'); const p = .7 + .3 * Math.sin(t * 2.2); glow(LW / 2, 94, 120, .12, 2); glow(LW / 2, 94, 36, .55 * p, 2); orb(LW / 2, 94, 19); word(LW / 2, 140, 12, '#c6ccc7');
     if (focused) { c.globalAlpha = .55 + .45 * Math.sin(t * 3); pad('ENTER', 'Start', LW / 2, 172, '#5aa51c', 1); c.globalAlpha = 1; } }
   // the boot: three ribbons of green light wind in, a flash, the white room with the orb and the name, then the dashboard
@@ -395,7 +411,12 @@ export function createConsole(canvas, audio, host = {}) {
     if (k > 1.75) { const u = eo((k - 1.75) / .55); orb(cx - 64, cy, 18 * (.55 + .45 * u), u); c.globalAlpha = clamp((k - 2.05) / .5, 0, 1); word(cx - 38, cy + 7, 20, '#59605b', 0); c.globalAlpha = 1; }
     if (k > BOOT - .5) { c.globalAlpha = clamp((k - (BOOT - .5)) / .5, 0, 1); room(); c.globalAlpha = 1; } }
   // the dashboard's own sounds, made here: airy for a tile, a wider swish for a section, a soft knock at a row's end, glass for select, falling for back, the boot's swell
-  function dsnd(k) { try { const a = audio && audio.ctx, out = audio && audio.out; if (!a || !out || !cfg.snd) return; const t0 = a.currentTime + .005;
+  /* the real dashboard's own sounds when this copy has them (assets/xbox360: the owner's, personal use only, never published); else the WebAudio ones below */
+  const XS = { move: 'btn_Focus', row: 'tab_Switch', edge: 'btn_focusG', ok: 'btn_Select', back: 'btn_Back', boot: 'HUD_open', note: 'NotifyPopup' }, XB = {}; let xLoad = null;
+  function xLoadAll(a) { if (xLoad) return; xLoad = 1; for (const [k, f] of Object.entries(XS)) fetch(new URL('../assets/xbox360/' + f + '.wav', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && a.decodeAudioData(b)).then(buf => { if (buf) XB[k] = buf; }).catch(() => {}); }
+  try { if (audio && audio.ctx) xLoadAll(audio.ctx); } catch (e) { /* later, on the first sound */ }/* (decoded ahead, so the boot has its own) */
+  function dsnd(k) { try { const a0 = audio && audio.ctx; if (a0) xLoadAll(a0); if (a0 && audio.out && cfg.snd && XB[k]) { const s = a0.createBufferSource(), g = a0.createGain(); s.buffer = XB[k]; g.gain.value = k === 'boot' ? .55 : .7; s.connect(g); g.connect(audio.out); s.start(); if (k !== 'boot') return; } } catch (e) {}
+    try { const a = audio && audio.ctx, out = audio && audio.out; if (!a || !out || !cfg.snd) return; const t0 = a.currentTime + .005;
       const os = (f, f2, d, v, ty = 'sine', at = 0) => { const o = a.createOscillator(), g = a.createGain(), s = t0 + at; o.type = ty; o.frequency.setValueAtTime(f, s); if (f2 !== f) o.frequency.exponentialRampToValueAtTime(f2, s + d);
         g.gain.setValueAtTime(.0001, s); g.gain.linearRampToValueAtTime(v, s + .006); g.gain.exponentialRampToValueAtTime(.0005, s + d); o.connect(g); g.connect(out); o.start(s); o.stop(s + d + .03); };
       const air = (d, f, f2, v, at = 0, q = 1.4) => { const nb = audio.noise; if (!nb) return; const n = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(), s = t0 + at; n.buffer = nb; fl.type = 'bandpass'; fl.Q.value = q;
@@ -460,49 +481,53 @@ export function createConsole(canvas, audio, host = {}) {
     c.fillStyle = '#d8343c'; c.beginPath(); c.ellipse(0, -4.5, 5.8, 4.4, 0, Math.PI, 6.2832); c.fill(); c.fillStyle = '#f4efe6'; c.beginPath(); c.roundRect(-6, -5.4, 12, 2, 1); c.fill(); c.beginPath(); c.arc(0, -9.6, 1.7, 0, 6.2832); c.fill(); c.restore(); }
 
   // ---- the home: the green room, the row of tiles (the focused one big in front, the rest going back), Miko, the sections, the profile, the keys, the orb
-  function geo(p) { if (p >= 0) { const s = Math.pow(RW, p), sh = Math.pow(RH, p), h = H0 * sh; GG[0] = X0 + W0 * (1 - s) / (1 - RW) + p * 3; GG[1] = CY + (HZ - CY) * (1 - sh) - h / 2; GG[2] = W0 * s; GG[3] = h; }
-    else { GG[0] = X0 + p * (W0 + 6); GG[1] = CY - H0 / 2; GG[2] = W0; GG[3] = H0; } return GG; }
+  const li = (A, i, f) => A[i] + (A[i + 1] - A[i]) * f;
+  function geo(p) { if (p < 0) { GG[0] = X0 + p * (W0 + 6); GG[1] = CY - H0 / 2; GG[2] = W0; GG[3] = H0; return GG; }
+    const i = Math.min(6, p | 0), f = p - i, h = li(TH, i, f); GG[0] = li(TX, i, f); GG[2] = li(TW, i, f); GG[3] = h; GG[1] = li(TC, i, f) - h / 2; return GG; }
   const fitTxt = (s, x, y, size, col, maxW, w = 500) => { const m = mw(`${w} ${size}px Inter, "Helvetica Neue", Arial, sans-serif`, s); txt(s, x, y, m > maxW ? size * maxW / m : size, col, 0, w); };
+  // white words with a soft green shadow, shrunk to fit (al 2: right-aligned)
+  function lab(s, x, y, size, maxW, al = 0, w = 500) { const m = mw(`${w} ${size}px Inter, "Helvetica Neue", Arial, sans-serif`, s), z = m > maxW ? size * maxW / m : size, ga = c.globalAlpha;
+    c.globalAlpha = ga * .3; txt(s, x + .5, y + .8, z, '#1c4806', al, w); c.globalAlpha = ga; txt(s, x, y, z, '#ffffff', al, w); }
   // a setting's or a channel's icon, in strokes (centre x, y; s 1: about 30 wide)
-  function sysIcon(e, x, y, s, col) { c.save(); c.translate(x, y); c.scale(s, s); c.strokeStyle = col; c.lineWidth = 2; c.lineCap = c.lineJoin = 'round'; c.beginPath(); const v = !!cfg[e.id];
+  function sysIcon(e, x, y, s, col) { c.save(); c.translate(x, y); c.scale(s, s); c.strokeStyle = col; c.lineWidth = 2.6; c.lineCap = c.lineJoin = 'round'; c.beginPath(); const v = !!cfg[e.id];
     if (e.media) { c.roundRect(-15, -11, 30, 20, 3); c.moveTo(-6, 13); c.lineTo(6, 13); c.stroke(); txt(String(e.ch + 1), 0, 4.5, 12, col, 1, 600); c.restore(); return; }
     if (e.id === 'snd') { c.moveTo(-14, -4); c.lineTo(-9, -4); c.lineTo(-2, -10); c.lineTo(-2, 10); c.lineTo(-9, 4); c.lineTo(-14, 4); c.closePath(); if (v) { c.moveTo(4, -5); c.quadraticCurveTo(9, 0, 4, 5); c.moveTo(8, -9); c.quadraticCurveTo(16, 0, 8, 9); } }
     else if (e.id === 'shake') { for (let i = 0; i < 3; i++) { c.rect(-16 + i * 3, -9 + i * 2, 26, 14); if (!v) break; } }
     else if (e.id === 'intro') { c.moveTo(-10, -10); c.lineTo(12, 0); c.lineTo(-10, 10); c.closePath(); if (!v) { c.moveTo(-16, 14); c.lineTo(16, -14); } }
     else { for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 6; xx++) if (!v || (xx + yy) & 1) c.rect(-15 + xx * 5, -10 + yy * 5, 3, 3); } c.stroke(); c.restore(); }
-  function tile(e, X, Y, w, h, a, on) { if (X > LW || X + w < 0 || a <= .01) return; const r = Math.max(1.5, w * .035), k = w / W0;
-    c.globalAlpha = a * .16; rr(X + 1.5, Y + 2.5, w, h, r); c.fillStyle = '#1a2a10'; c.fill(); c.globalAlpha = a;
-    if (e.set || e.media) { faces(); c.save(); rr(X, Y, w, h, r); c.clip(); c.imageSmoothingEnabled = true; c.drawImage(e.media ? FACE.lime : FACE.white, X, Y, w, h); c.imageSmoothingEnabled = false; c.restore();
-      const off2 = e.set && !cfg[e.id]; sysIcon(e, X + w * .46, Y + h * .42, k * 1.3, e.media ? '#ffffff' : off2 ? '#aab0ac' : '#5b645f');
-      if (w > 44) { const col = e.media ? '#ffffff' : '#46504a';/* (the tiles behind the focused one wear their names top left, clear of Miko) */
-        if (!on) fitTxt(e.media ? e.top : e.name, X + 6 * k, Y + 12 * k, 8.5 * k, col, w * .7);
-        else { fitTxt(e.media ? e.top : e.name, X + 7 * k, Y + h - (e.media && e.sub ? 15 : 8) * k, 9 * k, col, w * .7);
-          if (e.media && e.sub) fitTxt(e.sub, X + 7 * k, Y + h - 6 * k, 6.5 * k, 'rgba(255,255,255,.85)', w * .7, 400); if (e.set) txt(off2 ? 'Off' : 'On', X + 7 * k, Y + 12 * k, 6.5 * k, off2 ? '#8a918c' : '#5aa51c', 0, 600); } } }
-    else { art(e, X, Y, w, h, r); if (!e.logo && w > 44) { c.save(); rr(X, Y, w, h, r); c.clip(); c.imageSmoothingEnabled = true; const sh = FACE ? FACE.shade : (faces(), FACE.shade);
-        if (on) c.drawImage(sh, X, Y + h * .45, w, h * .55); else { c.translate(0, Y + h * .5); c.scale(1, -1); c.drawImage(sh, X, 0, w, h * .5); }
-        c.restore(); c.imageSmoothingEnabled = false; fitTxt(e.name, X + 7 * k, on ? Y + h - 8 * k : Y + 13 * k, (on ? 11 : 10) * k, '#ffffff', w - 14 * k, 600); } }
-    rr(X, Y, w, h, r); c.strokeStyle = on ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.4)'; c.lineWidth = on ? .9 : .5; c.stroke(); c.globalAlpha = 1; }
-  // the sections: the one at hand big with its mark, the ones above it smaller and fading (the one below shows only as it comes up)
-  function drawSections(ap) { for (let i = 0; i < SECT.length; i++) { const d = secP - i; if (d < -.6 || d > 3.7) continue;
-      const y = 68 - (d > 0 ? 16 * Math.min(d, 1) + 11 * Math.max(0, d - 1) : d * 14), size = d < 1 ? lerp(15, 10, clamp(d, 0, 1)) : 10 - (d - 1) * .8, a = ap * (d < 0 ? clamp(1 + d * 1.8, 0, 1) : d < 1 ? lerp(1, .8, d) : clamp(.8 - (d - 1) * .26, 0, 1));
-      c.globalAlpha = a * .35; txt(SECT[i].name, 24.6, y + .7, size, '#2c5a10', 0, 400); c.globalAlpha = a; txt(SECT[i].name, 24, y, size, '#ffffff', 0, 400);
-      const m = clamp(1 - Math.abs(d) * 1.5, 0, 1); if (m > 0) { c.globalAlpha = a * m; rect(18, y - 7, 3, 3, '#ffffff'); } } c.globalAlpha = 1; }
-  function drawProfile(ap) { c.globalAlpha = ap; avatar(352, 22, 11, true); txt('Miko', 336, 21, 9.5, '#ffffff', 2, 500); const s = String(GS); txt(s, 326, 32.5, 7.5, '#ffffff', 2, 500);
-    c.beginPath(); c.arc(331.5, 30, 3.6, 0, 6.2832); c.strokeStyle = '#ffffff'; c.lineWidth = .7; c.stroke(); txt('G', 331.5, 32, 4.6, '#ffffff', 1, 700); c.globalAlpha = 1; }
+  // a tile: its soft shadow and its reflection on the floor, the green face; a setting or a channel wears a big glossy white icon, a game its cover set in
+  // the face; the name bottom left
+  function tile(e, X, Y, w, h, a, on) { if (X > LW || X + w < 0 || a <= .01) return; faces(); const r = Math.max(1.5, w * .045), k = w / W0, sx = w / 140, sy = h / 100;
+    c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(FACE.sh, X - 20 * sx + 1.5 * k, Y - 20 * sy + 2 * k, 180 * sx, 140 * sy); c.drawImage(FACE.refl, X, Y + h + 1.5 * k, w, h * FACE.rh);
+    c.save(); rr(X, Y, w, h, r); c.clip(); c.drawImage(FACE.lime, X, Y, w, h); c.restore(); c.imageSmoothingEnabled = false;
+    const lx = X + (on ? 7 : 11) * k, al = 0, ly = Y + h - 8 * k, big = w > 40;
+    if (e.set || e.media) { const off2 = e.set && !cfg[e.id]; sysIcon(e, X + w * .5 + .9 * k, Y + h * .43 + 1.3 * k, k * 1.75, 'rgba(28,76,4,.32)'); sysIcon(e, X + w * .5, Y + h * .43, k * 1.75, off2 ? 'rgba(255,255,255,.55)' : '#ffffff');
+      if (big) { lab(e.media ? e.top : e.name, lx, on && e.media && e.sub ? ly - 9 * k : ly, 10.5 * k, w * .8, al); if (on && e.media && e.sub) lab(e.sub, lx, ly, 7 * k, w * .8, al, 400); if (on && e.set) lab(off2 ? 'Off' : 'On', X + 7 * k, Y + 14 * k, 7.5 * k, w * .5, 0, 600); } }
+    else { const ix = X + w * .055, iy = Y + h * .065, iw = w * .89, ih = h * .7; art(e, ix, iy, iw, ih, r * .6); rr(ix, iy, iw, ih, r * .6); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = .5; c.stroke();
+      if (big) lab(e.name, lx, ly + 1.5 * k, 9.5 * k, w * .8, al); }
+    rr(X, Y, w, h, r); c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = .5; c.stroke(); c.globalAlpha = 1; }
+  // the sections: the one at hand big and white with its square, the ones above it smaller and fading (the one below shows only as it comes up)
+  const SY = [65, 50, 38, 28.5, 20], SZ = [12.2, 9.6, 7.8, 6.6, 6], SA = [1, .8, .55, .34, .16];
+  function drawSections(ap) { for (let i = 0; i < SECT.length; i++) { const d = secP - i; if (d < -.6 || d > 3.95) continue; let y, z, a;
+      if (d < 0) { y = SY[0] - d * 16; z = SZ[0]; a = clamp(1 + d * 1.8, 0, 1); } else { const j = Math.min(3, d | 0), f = d - j; y = li(SY, j, f); z = li(SZ, j, f); a = li(SA, j, f); } a *= ap; const n = SECT[i].name;
+      c.globalAlpha = a * .14; txt(n, 18.3, y + 1.6, z, '#1c4806', 0, 400); c.globalAlpha = a * .22; txt(n, 17.7, y + .8, z, '#1c4806', 0, 400); c.globalAlpha = a; txt(n, 17.3, y, z, '#ffffff', 0, 400);
+      const m = clamp(1 - Math.abs(d) * 1.5, 0, 1); if (m > 0) { c.globalAlpha = a * m; rect(12.6, y - z * .5, 2.4, 2.4, '#ffffff'); } } c.globalAlpha = 1; }
+  function drawProfile(ap) { c.globalAlpha = ap; avatar(355.5, 26, 9.8, true); lab('Miko', 342.5, 22.8, 9.5, 80, 2); lab(String(GS), 334, 32.6, 8, 40, 2);
+    c.beginPath(); c.arc(339.6, 29.9, 3.5, 0, 6.2832); c.fillStyle = 'rgba(255,255,255,.2)'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = .7; c.stroke(); txt('G', 339.6, 31.8, 4.6, '#ffffff', 1, 700); c.globalAlpha = 1; }
   // news (a new game, a new best): a dark slip that drops in at the top, the orb on it
-  function drawNote(dt) { if (!note && NQ.length && homeT > .8) { note = NQ.shift(); note.t = 0; } if (!note) return; note.t += dt; const k = note.t; if (k > 5.2) { note = null; return; }
+  function drawNote(dt) { if (!note && NQ.length && homeT > .8) { note = NQ.shift(); note.t = 0; if (XB.note) dsnd('note'); } if (!note) return; note.t += dt; const k = note.t; if (k > 5.2) { note = null; return; }
     const sl = Math.min(eo(k / .4), eo((5.2 - k) / .4)), w = 150, h = 22, x = (LW - w) / 2, y = -h - 2 + sl * (h + 10); c.globalAlpha = .94; rr(x, y, w, h, 11); c.fillStyle = '#26292a'; c.fill(); c.globalAlpha = 1; c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = .5; c.stroke();
     orb(x + 11, y + 11, 7); txt(note.k, x + 22, y + 9, 5.5, '#9fd85a', 0, 600); fitTxt((note.e ? note.e.name : '') + (note.s !== undefined ? '  ' + note.s : ''), x + 22, y + 17.5, 7.5, '#ffffff', w - 30); }
   const eo = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
   function drawHome() { const ap = clamp(homeT * 2.5, 0, 1), L = SECT[si].L; sel[si] = clamp(sel[si], 0, L.length - 1); const s = sel[si], e = L[s], dk = Math.min(1, lastDt * 10 || 1);
     secP = lerp(secP, si, dk); if (Math.abs(secP - si) < .002) secP = si; pos[si] = lerp(pos[si], s, Math.min(1, lastDt * 12 || 1));
-    room(); for (const f of FF) { const x = (f.x + t * f.v * .4) % LW, y = f.y * .5; glow(x, y, 3 + f.v * .4, .1 + .06 * Math.sin(t + f.p), 1); }/* (soft lights drifting in the green) */
+    room(); for (const f of FF) { const x = (f.x + t * f.v * .4) % LW, y = f.y * .5; glow(x, y, 3 + f.v * .4, .08 + .05 * Math.sin(t + f.p), 1); }/* (soft lights drifting in the green) */
     const dv = si - secP, oy = dv * 46, ra = ap * clamp(1 - Math.abs(dv) * 1.6, 0, 1), sx = (1 - eo(homeT * 1.6)) * 60;
-    for (let i = L.length - 1; i >= 0; i--) { const p = i - pos[si]; if (p > 7) continue; const G = geo(p); tile(L[i], G[0] + sx * (1 + Math.max(0, p)), G[1] + oy, G[2], G[3], ra * clamp(1 + p * .7, 0, 1) * clamp((7 - p) / 2, 0, 1), i === s); }
-    if (e) { const by = CY + H0 / 2 + 11 + oy; c.globalAlpha = ra; txt((s + 1) + ' of ' + L.length, X0, by, 6.5, '#585f5a', 0, 500);
-      if (!e.set && !e.media && !e.noScore && best(e)) txt('Best ' + best(e), X0 + W0, by, 6.5, '#585f5a', 2, 500); c.globalAlpha = 1; }
-    mikoStand(172, 195, ap); drawSections(ap); drawProfile(ap);
-    c.globalAlpha = ap; const pw = pad('ENTER', 'Select', 20, 205, '#5aa51c'); pad('C', 'Back', 20 + pw + 12, 205, '#c8362e'); orb(360, 195, 10); c.globalAlpha = 1; drawNote(lastDt); }
+    for (let i = L.length - 1; i >= 0; i--) { const p = i - pos[si]; if (p > 7) continue; const G = geo(p); tile(L[i], G[0] + sx * (1 + Math.max(0, p)), G[1] + oy, G[2], G[3], ra * clamp(1 + p * .7, 0, 1) * clamp((7 - p) / 1.5, 0, 1), i === s); }
+    if (e) { const by = 184 + oy; c.globalAlpha = ra * .9; txt((s + 1) + ' of ' + L.length, X0 + .5, by, 6.8, '#dfe2df', 0, 500);
+      if (!e.set && !e.media && !e.noScore && best(e)) txt('Best ' + best(e), X0 + W0, by, 6.8, '#dfe2df', 2, 500); c.globalAlpha = 1; }
+    mikoStand(238, 172, ap, 1.05);/* (in front of the second tile's far side, as the avatar stood) */ drawSections(ap); drawProfile(ap);
+    c.globalAlpha = ap; const pw = pad('ENTER', 'Select', 17.5, 206.5, '#4fae1c'); pad('C', 'Back', 17.5 + pw + 12, 206.5, '#c8362e'); orb(357.6, 198, 8.6); c.globalAlpha = 1; drawNote(lastDt); }
   // ---- a game's title: its studio, name, line, keys and best, over its cover (or its own live picture, attract)
   function drawTitle() { const e = cur, k = eo(titleT * 3); easeTint(e, lastDt);
     const live = e.attract && e.init; if (live) { c.save(); e.attract(lastDt); c.restore(); const g = c.createLinearGradient(0, 0, LW * .75, 0); g.addColorStop(0, 'rgba(4,5,14,.86)'); g.addColorStop(.6, 'rgba(4,5,14,.35)'); g.addColorStop(1, 'rgba(4,5,14,0)'); c.fillStyle = g; c.fillRect(0, 0, LW, LH); }

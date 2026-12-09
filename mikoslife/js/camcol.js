@@ -48,6 +48,8 @@ export function updateCamCol(x, y, z) {
   if (!A || Math.hypot(x - A.cx, z - A.cz) > MOVE || Math.abs(y - A.cy) > 12 || scene.children.length > A.nch + 2) startJob(x, z, y);/* (a few transient sparks don't count) */
 }
 export const camColReady = () => !!A;
+/* the grid round a spot, built at once (the discovery film, behind its black veil: the place it films, not where Miko happens to stand) */
+export function camColAt(x, y, z) { if (A && Math.hypot(x - A.cx, z - A.cz) < 6 && Math.abs(y - A.cy) < 6) return; startJob(x, z, y); while (job) step(1e9); }
 /* how far along unit d from o the camera may go (up to len). Something thin that the ray goes into and straight back out of (a lamp post,
    a railing, a sign's edge) only hides Miko for a moment, it can't put the camera inside anything, so it's let through; anything it goes
    into and doesn't come out of within a metre (a wall, a building, a single panel) stops it there */

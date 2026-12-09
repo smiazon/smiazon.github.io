@@ -1,36 +1,37 @@
 // ============================================================================
 //  The discovery film (2026-12-06, the owner): after a find's stamp, "Tab view discovery". A short film of the place, three or four
 //  shots (wide, its icon, a low look up at it, Miko in front of it), letterboxed, with its story told one line a shot in white
-//  hand-drawn words. The shots are planned when it starts, from where Miko stands and the place's feature (LORE: a landmark's name
-//  or a distance ahead, how tall, how wide): each tries angles round the feature until every point of its path is in open air
-//  (the ground, the colliders, the drawn buildings' tops, camcol rays between the samples) and it can see what it films.
+//  hand-drawn words. The shots are the place's own (LORE: its fixed focus and hand-picked spots round it), kept while their path is in
+//  open air and they still see 70% of the subject; a search round it fills in, held to the same line-of-sight test (2026-12-08).
 //  Any key, a click or a tap skips. The hour, the weather and the glasses stay as they are; nothing is saved.
 // ============================================================================
 import {S,camera,solidAt} from './core.js';
 import {heightAt,flyTopAt,LANDMARKS} from './world.js';
-import {camClear} from './camcol.js';
+import {camClear,camColAt} from './camcol.js';
 import {Q} from './quality.js';
 import {sfx} from './audio.js';
 import {setRadioDuck} from './radio.js';
 
-/* each place: its lines (t), what the film looks at (f: a landmark's name, or d metres ahead of where Miko stands), how tall it is
-   from the ground (h), where its icon starts (b, a sign up on a roof) and how wide (r) */
+/* each place: its lines (t); what the film looks at, a fixed point in the world (at: the landmark itself, measured 2026-12-08, never
+   where Miko stands), the side it is seen from (face: the find spot's side), how tall it is from the ground (h), where its icon starts
+   (b, a sign up on a roof) and how wide (r); cams: hand-picked shots from the open air round it, each [from x,y,z, to x,y,z, look
+   height from, to], checked to see at least 70% of it */
 export const LORE={
-  fiveroses:{f:'Farine Five Roses',b:70,h:118,r:30,t:['Since 1948 these red letters have glowed over the Lachine Canal.','They stand on the roof of an old flour mill at the mouth of the canal.','The sign once ended in the English word Flour, taken down in the late 1970s.','For Montrealers it is part of the skyline, as much as any tower.']},
-  source:{f:'Source (Jaume Plensa)',h:14,r:5,t:['Source is a giant head by the Catalan artist Jaume Plensa.','It is drawn in steel letters from many alphabets, so the light passes right through it.','Its calm face seems to be listening to the city around it.','A face made of words, for a city that lives in more than one language.']},
-  gallery:{d:22,h:14,r:9,t:['A small gallery on a quiet square off Rue Queen.','These blocks were once warehouses and workshops serving the canal and the port.','Artists moved in when the factories moved out, and the walls filled with paintings.','Inside hang works from many times and places, there for anyone who wanders in.']},
-  secret:{d:24,h:10,r:10,t:['A quiet edge of the port, where the city goes still and the water does the talking.','Nearby rises Silo No. 5, a giant grain elevator, empty since the 1990s.','Grain from the prairies once poured through here onto ships bound for Europe.','Few people find this corner, which is why it feels like a secret.']},
-  bonjour:{d:14,h:5,r:6,t:['A word taller than Miko, saying hello to everyone on the quays.','Bonjour is often the first word a visitor hears in Montréal.','The Old Port behind it opened to walkers for the city\'s 350th birthday in 1992.','After three centuries of ships and cargo, the waterfront became a place to wander.']},
-  gibbys:{f:'Gibbys',h:9,r:10,t:['Gibby\'s serves steak inside stone buildings from the early 1800s on Place d\'Youville.','Thick walls, low beams and fireplaces make it feel two hundred years old inside, because it is.','Its courtyard is one of the calmest corners of Old Montréal.','For many families it is the place for a birthday or a big night out.']},
-  flyjin:{f:'FLY JIN',h:6,r:4,t:['Flyjin hides down a narrow lane, a Japanese-inspired bar under old stone.','You find it by following the glow, not the street signs.','Late at night the lane fills with music, neon and low voices.']},
-  metro:{f:'Guimard Métropolitain entrance',h:5,r:4,t:['This green iron entrance is a real piece of the Paris Métro, designed by Hector Guimard around 1900.','Paris gave it to Montréal after the city\'s own métro opened in 1966.','Its curling stems and orange lamps look like plants growing out of the pavement.','A small corner of Paris, standing in a French-speaking city across the ocean.']},
-  armes:{f:'Monument à Maisonneuve',h:10,r:5,t:['Place d\'Armes is one of the oldest squares in Montréal.','At its heart stands Paul de Chomedey de Maisonneuve, who founded the town in 1642.','Around him rise Notre-Dame, the Bank of Montreal and the city\'s first skyscraper.','Three centuries of the city face each other across one square.']},
-  notredame:{d:40,h:62,r:22,t:['Notre-Dame was built between 1824 and 1829, then the largest church in North America.','Its architect, James O\'Donnell, was an Irish Protestant from New York.','He grew so attached to it that he became Catholic and was buried in its crypt.','Inside, a deep blue ceiling is scattered with golden stars.']},
-  roue:{d:40,h:60,r:30,t:['La Grande Roue opened in 2017, the year Montréal turned 375.','At 60 metres, it is the tallest Ferris wheel in Canada.','Its cabins are heated in winter and cooled in summer, so it turns all year.','From the top you can see the river, the bridge and the whole Old Port.']},
-  horloge:{d:30,h:45,r:8,t:['The Clock Tower stands at the end of its pier, built just after the First World War.','It honours the sailors who were lost at sea in that war.','For a century its four faces have greeted ships coming up the St. Lawrence.','Its narrow stairs climb past the clockwork to a wide view of the river.']},
-  brewskey:{d:14,h:12,r:8,t:['Brewskey pours beer brewed right here, under old stone and wooden beams.','Rue Saint-Paul is among the oldest streets in the city, laid out in the 1600s.','Merchants once stored furs, wine and grain in buildings like this one.','Now it is a place for long talks and one more round.']},
-  pjc:{f:'Nelson\'s Column',h:20,r:4,t:['Place Jacques-Cartier slopes down to the port, and began as a market in the early 1800s.','At the top stands Nelson\'s Column, raised in 1809, the oldest monument in the city.','The square is named for Jacques Cartier, who sailed up the St. Lawrence in 1535.','Today it belongs to painters, flower sellers and street musicians.']},
-  champ:{d:20,h:6,r:16,t:['Champ-de-Mars was once a parade ground where soldiers drilled.','The low stones along its edge are what is left of the town walls of the 1700s.','They lay buried under a parking lot until archaeologists found them in the 1980s.','Now it is a quiet lawn where you can trace the edge of the old city.']},
+  fiveroses:{at:[461.9,1403.6],face:-2.16,b:70,h:118,r:30,cams:[[400.9,96,1362.8,407,96.8,1366.9,0.45,0.55],[373.2,96,1344.3,382.1,96.8,1350.2,0.45,0.55],[334.4,96,1318.4,347.1,96.8,1326.9,0.45,0.55],[421.6,96,1342.3,425.6,96.8,1348.4,0.45,0.55]],t:['Since 1948 these red letters have glowed over the Lachine Canal.','They stand on the roof of an old flour mill at the mouth of the canal.','The sign once ended in the English word Flour, taken down in the late 1970s.','For Montrealers it is part of the skyline, as much as any tower.']},
+  source:{at:[92.7,972.3],face:-2.83,h:14,r:5,cams:[[92.7,7.8,989.4,92.7,8.6,987.7,0.45,0.55],[104.8,7.8,984.4,103.6,8.6,983.2,0.45,0.55],[109.8,7.8,972.3,108.1,8.6,972.3,0.45,0.55],[104.8,7.8,960.2,103.6,8.6,961.4,0.45,0.55]],t:['Source is a giant head by the Catalan artist Jaume Plensa.','It is drawn in steel letters from many alphabets, so the light passes right through it.','Its calm face seems to be listening to the city around it.','A face made of words, for a city that lives in more than one language.']},
+  gallery:{at:[2,764],face:-1.19,h:7,r:8,cams:[[-8.8,3.6,780.2,-7.7,4.4,778.6,0.45,0.55],[-20.7,3.6,798,-18.4,4.4,794.6,0.45,0.55],[-11.8,14.7,777.8,-10.4,15.5,776.4,0.45,0.55],[-1.6,3.6,783.2,-1.2,4.4,781.3,0.45,0.55]],t:['A small gallery on a quiet square off Rue Queen.','These blocks were once warehouses and workshops serving the canal and the port.','Artists moved in when the factories moved out, and the walls filled with paintings.','Inside hang works from many times and places, there for anyone who wanders in.']},
+  secret:{at:[475.2,708.3],face:2.73,h:45,r:22,cams:[[487.4,50,599,486.4,50.6,607.7,0.5,0.6],[454.6,30,600.2,456.2,30.6,608.8,0.5,0.6],[478.7,23.7,408.3,478.4,24.3,432.3,0.5,0.6]],t:['A quiet edge of the port, where the city goes still and the water does the talking.','Nearby rises Silo No. 5, a giant grain elevator, empty since the 1990s.','Grain from the prairies once poured through here onto ships bound for Europe.','Few people find this corner, which is why it feels like a secret.']},
+  bonjour:{at:[303.6,210.5],face:-0.52,h:3,r:8,cams:[[292.7,2.2,229.6,293.6,2.8,228.1,0.4,0.5],[283.3,1.6,246,284.9,2.2,243.2,0.4,0.5],[275.3,1.8,259.9,277.6,2.4,255.9,0.4,0.5]],t:['A word taller than Miko, saying hello to everyone on the quays.','Bonjour is often the first word a visitor hears in Montréal.','The Old Port behind it opened to walkers for the city\'s 350th birthday in 1992.','After three centuries of ships and cargo, the waterfront became a place to wander.']},
+  gibbys:{at:[120.1,356.4],face:-0.87,h:9,r:10,cams:[[98.6,1.6,344.7,100.3,2.2,345.6,0.5,0.6],[104.9,1.7,375.6,106.1,2.3,374.1,0.5,0.6],[84.7,1.6,352.9,87.5,2.2,353.2,0.5,0.6]],t:['Gibby\'s serves steak inside stone buildings from the early 1800s on Place d\'Youville.','Thick walls, low beams and fireplaces make it feel two hundred years old inside, because it is.','Its courtyard is one of the calmest corners of Old Montréal.','For many families it is the place for a birthday or a big night out.']},
+  flyjin:{at:[9,328.9],face:1.06,h:10,r:4,cams:[[19.4,3.2,334.8,18.6,3.8,334.3,0.7,0.8],[19.4,4,334.8,18.6,4.6,334.3,0.7,0.8]],t:['Flyjin hides down a narrow lane, a Japanese-inspired bar under old stone.','You find it by following the glow, not the street signs.','Late at night the lane fills with music, neon and low voices.']},
+  metro:{at:[-425.9,321.4],face:1.06,h:5,r:4,cams:[[-425.9,3.7,331.2,-425.9,4.5,330.2,0.45,0.55],[-419,3.7,328.3,-419.7,4.5,327.6,0.45,0.55],[-416.1,3.7,321.4,-417.1,4.5,321.4,0.45,0.55],[-419,3.7,314.5,-419.7,4.5,315.2,0.45,0.55]],t:['This green iron entrance is a real piece of the Paris Métro, designed by Hector Guimard around 1900.','Paris gave it to Montréal after the city\'s own métro opened in 1966.','Its curling stems and orange lamps look like plants growing out of the pavement.','A small corner of Paris, standing in a French-speaking city across the ocean.']},
+  armes:{at:[-51.1,-21.9],face:-0.91,h:10,r:5,cams:[[-51.1,14.1,-9.7,-51.1,14.9,-10.9,0.45,0.55]],t:['Place d\'Armes is one of the oldest squares in Montréal.','At its heart stands Paul de Chomedey de Maisonneuve, who founded the town in 1642.','Around him rise Notre-Dame, the Bank of Montreal and the city\'s first skyscraper.','Three centuries of the city face each other across one square.']},
+  notredame:{at:[8.7,1.2],face:-2.04,h:62,r:23,cams:[[-44.9,42.7,-52.4,-39.5,43.5,-47,0.45,0.55]],t:['Notre-Dame was built between 1824 and 1829, then the largest church in North America.','Its architect, James O\'Donnell, was an Irish Protestant from New York.','He grew so attached to it that he became Catholic and was buried in its crypt.','Inside, a deep blue ceiling is scattered with golden stars.']},
+  roue:{at:[619.6,-430.8],face:-1.54,h:60,r:30,cams:[[546.3,30.6,-428.5,553.6,31.4,-428.7,0.45,0.55],[512.9,30.6,-427.5,523.6,31.4,-427.8,0.45,0.55],[551.2,30.6,-457.3,558,31.4,-454.7,0.45,0.55],[466.3,30.6,-426.1,481.6,31.4,-426.6,0.45,0.55]],t:['La Grande Roue opened in 2017, the year Montréal turned 375.','At 60 metres, it is the tallest Ferris wheel in Canada.','Its cabins are heated in winter and cooled in summer, so it turns all year.','From the top you can see the river, the bridge and the whole Old Port.']},
+  horloge:{at:[850.6,-848.4],face:-0.94,h:45,r:8,cams:[[850.6,24.9,-793.4,850.6,25.7,-798.9,0.45,0.55]],t:['The Clock Tower stands at the end of its pier, built just after the First World War.','It honours the sailors who were lost at sea in that war.','For a century its four faces have greeted ships coming up the St. Lawrence.','Its narrow stairs climb past the clockwork to a wide view of the river.']},
+  brewskey:{at:[405.3,-530.6],face:-1.89,h:12,r:8,cams:[[379.3,25.2,-542.2,381.4,25.8,-541.3,0.2,0.3],[376.9,25.2,-531.1,379.2,25.8,-531.1,0.2,0.3]],t:['Brewskey pours beer brewed right here, under old stone and wooden beams.','Rue Saint-Paul is among the oldest streets in the city, laid out in the 1600s.','Merchants once stored furs, wine and grain in buildings like this one.','Now it is a place for long talks and one more round.']},
+  pjc:{at:[222.4,-393.2],face:1.07,h:20,r:4,cams:[[239.7,21.5,-375.9,238,22.3,-377.6,0.45,0.55]],t:['Place Jacques-Cartier slopes down to the port, and began as a market in the early 1800s.','At the top stands Nelson\'s Column, raised in 1809, the oldest monument in the city.','The square is named for Jacques Cartier, who sailed up the St. Lawrence in 1535.','Today it belongs to painters, flower sellers and street musicians.']},
+  champ:{at:[118,-427.9],face:-0.99,h:6,r:16,cams:[[79.7,25,-416.4,82.8,25.6,-417.3,0.2,0.3],[60,32,-405,64.6,32.6,-406.8,0.2,0.3]],t:['Champ-de-Mars was once a parade ground where soldiers drilled.','The low stones along its edge are what is left of the town walls of the 1700s.','They lay buried under a parking lot until archaeologists found them in the 1980s.','Now it is a quiet lawn where you can trace the edge of the old city.']},
 };
 export const loreText=id=>LORE[id]?LORE[id].t.join(' '):'';
 
@@ -79,31 +80,40 @@ function ray(a,b){const L=dist(a,b);if(L<1e-3)return L;return camClear(a[0],a[1]
 function works(sh,slack,also){let prev=null;for(let i=0;i<=10;i++){const e=i/10,p=sh.p(e),l=sh.l(e);if(!p.every(Number.isFinite)||!airAt(p[0],p[1],p[2]))return false;
     if(prev&&ray(prev,p)<dist(prev,p)-0.05)return false;const L=dist(p,l);if(ray(p,l)<L-slack)return false;if(also&&ray(p,also)<dist(p,also)-0.4)return false;prev=p;}return true;}
 const TRY=[0,0.4,-0.4,0.8,-0.8,1.2,-1.2,1.6,-1.6,2.1,-2.1,2.6,-2.6,3.14];
-function plan(p,lo){const M=dog().pos,m=V(M.x,M.y,M.z);let fx,fz;
-  const lm=lo.f&&LANDMARKS.find(q=>q.name===lo.f);if(lm){fx=lm.x;fz=lm.z;}else{const d=lo.d??26;fx=M.x+Math.sin(p.yaw)*d;fz=M.z+Math.cos(p.yaw)*d;}
-  const gy=heightAt(fx,fz),h=lo.h,r=lo.r,Y=k=>gy+(lo.b||0)+(h-(lo.b||0))*k,top=V(fx,gy+h,fz),mid=V(fx,Y(0.5),fz);/* (b: where the icon starts, a sign up on a roof) */
-  const a0=Math.hypot(M.x-fx,M.z-fz)>4?Math.atan2(M.x-fx,M.z-fz):p.yaw+Math.PI;/* (the camera on the side Miko came from) */
+/* the subject: a fixed point in the world (LORE at), never where Miko stands; r across, from b up to h over its ground */
+function subject(p,lo){let x,z;if(lo.at)[x,z]=lo.at;else{const lm=lo.f&&LANDMARKS.find(q=>q.name===lo.f);x=lm?lm.x:p.x;z=lm?lm.z:p.z;}
+  const gy=lo.y??heightAt(x,z),b=lo.b||0;return {x,z,gy,r:lo.r,y0:gy+b,y1:gy+lo.h,Y:k=>gy+b+(lo.h-b)*k};}
+const inS=(S,x,y,z)=>Math.hypot(x-S.x,z-S.z)<S.r+1.5&&y>S.y0-1.5&&y<S.y1+1.5;
+/* the camera at a sees point b of the subject: nothing drawn stands between (camcol), no drawn building's walls (their roofs' 2 m cells,
+   a metre at a time) and no ground, unless what the line meets first is the subject itself */
+function sight(a,b,S){const L=dist(a,b);if(L<1e-3)return true;const dx=(b[0]-a[0])/L,dy=(b[1]-a[1])/L,dz=(b[2]-a[2])/L,t=camClear(a[0],a[1],a[2],dx,dy,dz,L),end=Math.min(t,L);
+  for(let s=1;s<end;s+=1){const x=a[0]+dx*s,y=a[1]+dy*s,z=a[2]+dz*s;if(inS(S,x,y,z))return true;const top=flyTopAt(x,z);if((top>-1e8&&y<top-0.3)||y<heightAt(x,z)-0.3)return false;}
+  return t>=L-0.3||inS(S,a[0]+dx*t,a[1]+dy*t,a[2]+dz*t);}
+/* how much of the subject a camera sees: 5 points across it by 4 up it, the share with a clear line */
+function seen(c,S){const yw=Math.atan2(S.x-c[0],S.z-c[2]),tx=Math.cos(yw),tz=-Math.sin(yw);let ok=0;
+  for(const u of [-0.7,-0.35,0,0.35,0.7])for(const k of [0.12,0.38,0.64,0.9])if(sight(c,V(S.x+tx*u*S.r,S.Y(k),S.z+tz*u*S.r),S))ok++;return ok/20;}
+/* the film: the place's own hand-picked shots (LORE cams, measured from the streets, squares and quays round it) while they still see it,
+   Miko in front of it last; a search round it only when those fail, and it too must see at least 70% of the subject */
+function plan(p,lo){const M=dog().pos,S=subject(p,lo),fx=S.x,fz=S.z,gy=S.gy,h=lo.h,r=S.r,Y=S.Y,mid=V(fx,Y(0.5),fz);
+  try{camColAt(fx,Y(0.4),fz);}catch(e){}/* (the wall grid round the place itself, not round Miko) */
+  const ok=(sh,q=0.7)=>works(sh,1e9)&&[0,0.5,1].every(e=>seen(sh.p(e),S)>=q);
+  const hand=(lo.cams||[]).map(c=>({p:e=>V(lerp(c[0],c[3],e),lerp(c[1],c[4],e),lerp(c[2],c[5],e)),l:e=>V(fx,Y(lerp(c[6],c[7],e)),fz)})).filter(sh=>ok(sh));
+  const a0=lo.face??(Math.hypot(M.x-fx,M.z-fz)>4?Math.atan2(M.x-fx,M.z-fz):p.yaw+Math.PI);/* (the search starts on the side it faces, or the side Miko came from) */
   const at=(a,d,y)=>V(fx+Math.sin(a)*d,y,fz+Math.cos(a)*d);
-  const pick=(mk,slack)=>{for(const up of [0,1,2])for(const o of TRY){const sh=mk(a0+o,up);if(works(sh,slack))return sh;}return null;};
-  /* 1 · wide: far and high, drifting sideways */
-  const D=Math.max(46,r*3+h*1.3);
-  const wide=pick((a,up)=>({p:e=>at(a-0.16+0.32*e,D*(1-0.06*e),gy+Math.max(16,h*0.8)+up*14+3*e),l:e=>V(fx,Y(0.45),fz)}),r+3);
-  /* 2 · its icon: nearer, a slow push and a little orbit */
-  const d2=Math.max(13,r*1.8+h*0.45);
-  const icon=pick((a,up)=>({p:e=>at(a+0.42-0.22*e,d2*(1-0.18*e)+up*6,gy+h*0.78+up*8),l:e=>V(fx,Y(0.8+0.06*e),fz)}),r+3);
-  /* 3 · low, looking up at it */
-  const d3=Math.max(7,r*1.3+3);
-  const low=pick((a,up)=>({p:e=>{const q=at(a-0.55-0.14*e,d3+up*4,0);q[1]=heightAt(q[0],q[2])+1.3+0.5*e+up*2;return q;},l:e=>V(fx,Y(0.62+0.3*e),fz)}),r+3);
-  /* 4 · Miko in front of it: low behind her, the view split between her and the feature (and the camera's ray to her clear) */
+  const pick=mk=>{for(const up of [0,1,2])for(const o of TRY){const sh=mk(a0+o,up);if(ok(sh))return sh;}return null;};
+  const auto=[/* wide: far and high, drifting sideways */()=>{const D=Math.max(46,r*3+h*1.3);return pick((a,up)=>({p:e=>at(a-0.16+0.32*e,D*(1-0.06*e),gy+Math.max(16,h*0.8)+up*14+3*e),l:e=>V(fx,Y(0.45),fz)}));},
+    /* its icon: nearer, a slow push and a little orbit */()=>{const d2=Math.max(13,r*1.8+h*0.45);return pick((a,up)=>({p:e=>at(a+0.42-0.22*e,d2*(1-0.18*e)+up*6,gy+h*0.78+up*8),l:e=>V(fx,Y(0.8+0.06*e),fz)}));},
+    /* low, looking up at it */()=>{const d3=Math.max(7,r*1.3+3);return pick((a,up)=>({p:e=>{const q=at(a-0.55-0.14*e,d3+up*4,0);q[1]=heightAt(q[0],q[2])+1.3+0.5*e+up*2;return q;},l:e=>V(fx,Y(0.62+0.3*e),fz)}));}];
+  /* Miko in front of it: low behind her, the view split between her and the subject (her ray clear, half the subject seen) */
   const ux=(fx-M.x)/(Math.hypot(fx-M.x,fz-M.z)||1),uz=(fz-M.z)/(Math.hypot(fx-M.x,fz-M.z)||1);let mk=null;
   for(const [bk,sd,y0] of [[3.4,1.1,0.9],[3.4,-1.1,0.9],[2.6,0.7,1.2],[2.6,-0.7,1.2],[4.5,1.6,2.2],[4.5,-1.6,2.2],[2,0,1.6]]){
     const sh={p:e=>V(M.x-ux*(bk-0.7*e)+uz*sd,M.y+y0+0.3*e,M.z-uz*(bk-0.7*e)-ux*sd),l:e=>{const c=sh.p(e),dm=Math.hypot(M.x-c[0],M.z-c[2]),df=Math.hypot(fx-c[0],fz-c[2]),pm=Math.atan2(M.y+0.35-c[1],dm),pf=Math.atan2(Y(0.55)-c[1],df);
       const pt=Math.min(pm+0.22,(pm+pf)/2)/* (she stays in the lower part of the frame, under the letterbox) */,yw=Math.atan2(fx-c[0],fz-c[2]);return V(c[0]+Math.sin(yw)*Math.cos(pt)*10,c[1]+Math.sin(pt)*10,c[2]+Math.cos(yw)*Math.cos(pt)*10);}};
-    if(works(sh,9.5,V(M.x,M.y+0.35,M.z))){mk=sh;break;}}
+    if(Math.hypot(fx-M.x,fz-M.z)<90&&works(sh,1e9,V(M.x,M.y+0.35,M.z))&&seen(sh.p(0),S)>=0.5&&seen(sh.p(1),S)>=0.5){mk=sh;break;}}
   /* nothing found: straight above it, looking down, turning slowly (always open sky) */
   const over=k=>({over:1,p:e=>at(a0+k+0.3*e,r+8,Math.max(gy+h+26,flyTopAt(fx,fz)+20)),l:e=>mid});
-  const L=lo.t.length,out=[wide||over(0),icon||over(1.6)];if(L>=4)out.push(low||over(3.2));out.push(mk||over(4.4));
-  out.forEach(s=>{s.near=s===mk;});void m;void top;return out;}
+  const L=lo.t.length,out=hand.slice(0,L-1);for(let i=0;out.length<L-1;i++){const s=i<auto.length?auto[i]():over(i*1.6);if(s)out.push(s);}
+  out.push(mk||hand[L-1]||auto[2]()||over(4.4));out.forEach(s=>{s.near=s===mk;});return out;}
 
 // ---------------------------------------------------------------- the film
 const F={on:false,shots:null,k:0,t:0,dur:[],out:-1,lo:null};
@@ -135,4 +145,4 @@ function finish(near){if(!F.on)return;F.on=false;removeEventListener('keydown',o
   setTimeout(()=>{if(F.on)return;root.classList.remove('on');veil.style.transition='';},800);try{setRadioDuck(1);}catch(e){}}
 export const filmOn=()=>F.on;
 const place=async id=>(await import('./explore.js')).PLACES.find(q=>q.id===id);
-window.__mikoFilm={play:async id=>{const p=await place(id);if(p)playFilm(p);},offer:async id=>{const p=await place(id);if(p)offerFilm(p);},plan:async id=>{const p=await place(id);return p&&plan(p,LORE[id]);},F};/* (tests) */
+window.__mikoFilm={play:async id=>{const p=await place(id);if(p)playFilm(p);},offer:async id=>{const p=await place(id);if(p)offerFilm(p);},plan:async id=>{const p=await place(id);return p&&plan(p,LORE[id]);},seen:async(id,c)=>{const p=await place(id),S=subject(p,LORE[id]);camColAt(S.x,S.Y(0.4),S.z);return {seen:seen(c,S),air:airAt(c[0],c[1],c[2]),S};},F};/* (tests) */

@@ -10,18 +10,18 @@ import { THREE, LP, psGlowTex, psFree } from './ps1.js';
 export const CS = 3.4, T = .34, RING = 3, FY = [.06, -.42, -1.7], SWIM = -1.15;
 // the mazes: size, seed, walls, the hall's light and haze, the tile colours, the share of deck / shallow / deep, the dog's pace
 export const LEVELS = [
-  { id: 'pool', name: 'The pool', n: 8, seed: 31, wallH: 1.0, ceil: 6.6, fog: 0xc4c8cb, sky: 0xd0d4d6, fogN: 2, fogF: 40, hemi: [0xf4f8ff, 0x90a4a8], hemiI: 2.7,
+  { id: 'pool', name: 'The pool', n: 9, seed: 31, wallH: 1.0, ceil: 6.6, fog: 0xb4babd, sky: 0xc0c6c8, fogN: 1.5, fogF: 25, hemi: [0xf4f8ff, 0x90a4a8], hemiI: 2.7,
     wall: 0xf4f4f0, top: 0xffffff, floor: 0xcfe8ea, deck: 0xecece8, deep: 0x5e9eaa, ceilC: 0xa8acae, hall: 0xe4e6e4, water: 0x9cbcc2, wA: .5, mix: [.3, .5, .2],
-    balls: 12, lights: { sp: 2.3, sz: [.95, .95], col: 2.3, dead: .02, flick: .01 }, dog: 1, sight: 17, bloom: .55, exp: 1, room: 420 },
-  { id: 'locker', name: 'Locker room', n: 9, seed: 77, wallH: 2.6, lockers: true, ceil: 6.4, fog: 0x1a201e, sky: 0x1a201e, fogN: 1, fogF: 23, hemi: [0xd0ecdc, 0x1c2a24], hemiI: 1.2,
+    balls: 12, lights: { sp: 2.3, sz: [.95, .95], col: 2.3, dead: .02, flick: .01 }, dog: 1, sight: 34, bloom: .55, exp: .95, room: 420, outs: 0, peek: 45, howl: 30 },
+  { id: 'locker', name: 'Locker room', n: 10, seed: 77, wallH: 2.6, lockers: true, ceil: 6.4, fog: 0x0e1210, sky: 0x0e1210, fogN: 1, fogF: 18, hemi: [0xc0dccc, 0x141e1a], hemiI: .9,
     wall: 0x8c9e92, top: 0x6c7c72, floor: 0xb8c8c0, deck: 0xb8c8c0, deep: 0x4a6a64, ceilC: 0x4a524e, hall: 0x7a8a80, water: 0x40605a, wA: .62, mix: [0, 1, 0],
-    balls: 3, lights: { sp: 3.4, sz: [2.4, .18], col: 2.1, dead: .3, flick: .22 }, dog: 1.06, sight: 15, bloom: .75, exp: 1.05, room: 300 },
-  { id: 'slide', name: 'Slide hall', n: 10, seed: 123, wallH: 1.35, ceil: 9, fog: 0xe4e0e8, sky: 0xeeeaf2, fogN: 1, fogF: 22, hemi: [0xfff4fa, 0xa0b4c4], hemiI: 2.9,
+    balls: 3, lights: { sp: 3.4, sz: [2.4, .18], col: 2.1, dead: .45, flick: .3 }, dog: 1.07, sight: 28, bloom: .75, exp: .95, room: 300, outs: 34, peek: 30, howl: 24 },
+  { id: 'slide', name: 'Slide hall', n: 11, seed: 123, wallH: 1.35, ceil: 9, fog: 0x3a3840, sky: 0x2c2a32, fogN: .5, fogF: 12, hemi: [0xd8d0e0, 0x404858], hemiI: 1.3,
     wall: 0xc8e4ea, top: 0xf0fafc, floor: 0xb4dce4, deck: 0xe6eef0, deep: 0x5aa0b4, ceilC: 0xc8c4cc, hall: 0xd8e8ec, water: 0xa8ccd6, wA: .5, mix: [.55, .45, 0],
-    balls: 10, slides: 6, lights: { sp: 3, sz: [1.2, 1.2], col: 2.2, dead: .05, flick: .02 }, dog: 1.1, sight: 12, bloom: .5, exp: 1, room: 520 },
-  { id: 'drained', name: 'Drained pool', n: 11, seed: 501, wallH: 1.8, ceil: 7, night: true, fog: 0x030407, sky: 0x020305, fogN: 1, fogF: 24, hemi: [0x8090b0, 0x0c1014], hemiI: .22,
+    balls: 10, slides: 6, lights: { sp: 3, sz: [1.2, 1.2], col: 2.2, dead: .4, flick: .2 }, dog: 1.09, sight: 24, bloom: .6, exp: .85, room: 520, outs: 20, peek: 22, howl: 18 },
+  { id: 'drained', name: 'Drained pool', n: 12, seed: 501, wallH: 1.8, ceil: 7, night: true, fog: 0x010203, sky: 0x010102, fogN: .5, fogF: 7, hemi: [0x6070a0, 0x080a0e], hemiI: .16,
     wall: 0xb4b0a4, top: 0xc8c4b8, floor: 0x8e8a7e, deck: 0x8e8a7e, deep: 0x8e8a7e, ceilC: 0x24282c, hall: 0x6e6a60, water: null, wA: 0, mix: [1, 0, 0],
-    balls: 5, lights: { sp: 3.4, sz: [1, 1], col: 1.5, dead: .86, flick: .5 }, dog: 1.16, sight: 14, bloom: .8, exp: 1.1, room: 260 } ];
+    balls: 5, lights: { sp: 3.4, sz: [1, 1], col: 1.5, dead: .96, flick: .6 }, dog: 1.2, sight: 20, bloom: .8, exp: 1, room: 260, outs: 11, peek: 16, howl: 14 } ];
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 

@@ -87,7 +87,7 @@ function pawGeo() { const L = LP({ jitter: 0 }); L.sph(0, .07, .08, .26, .14, .3
   for (let k = 0; k < 4; k++) { const x = (k - 1.5) * .065, z = .2 + (k === 1 || k === 2 ? .05 : 0); L.sph(x, .1, z, .075, .12, .1, 0xc4bcb2).sph(x, .05, z + .06, .065, .07, .09, 0xa89e94).cyl(x, -.07, z + .12, .018, .26, CLAW, 5, 0, Math.PI / 2 + .45); }
   const g = L.geo(); g.scale(1.5, 1.5, 1.5); return g; }
 
-export function makeDog(S) { const root = new THREE.Group(), mat = S.mat({ vc: true, rough: .72 }), body = new THREE.Group(); root.add(body);
+export function makeDog(S) { const root = new THREE.Group(), mat = S.mat({ vc: true, rough: .72 }), body = new THREE.Group(); root.add(body); body.scale.set(.8, .92, 1.08);/* (starved thinner, drawn out longer) */
   const torso = new THREE.Mesh(torsoGeo(), mat); body.add(torso);
   // the tubes: four legs, the neck, the tail
   const legCol = (t, a) => { K1.set(SKIN); if (t < .42) K1.lerp(K2.set(FAWN), .28 * (Math.sin(a * 6.28 * 2 + t * 9) > 0 ? 1 : .4)); if (t > .86) K1.lerp(K2.set(0x857a70), (t - .86) * 5); K1.multiplyScalar(1 - .16 * bump((t - .5) * 18, 0, 0) - .1 * bump((t - .8) * 20, 0, 0)); };
@@ -96,13 +96,13 @@ export function makeDog(S) { const root = new THREE.Group(), mat = S.mat({ vc: t
   const paws = new THREE.InstancedMesh(pawGeo(), mat, 4); paws.frustumCulled = false; root.add(paws);
   const head = new THREE.Group(); root.add(head); head.add(new THREE.Mesh(skullGeo(), mat));
   const jaw = new THREE.Group(); jaw.position.set(0, tab(SY, .3) - tab(SH, .3) * .55, zAt(.26)); head.add(jaw); jaw.add(new THREE.Mesh(jawGeo(), mat));
-  const eyeM = S.mat({ lit: 0, color: 0xffffff }); eyeM.color.setRGB(2.8, 2.8, 2.7); const EG = LP({ jitter: 0 }); for (const s of [-1, 1]) EG.sph(s * (EYE[0] - .005), EYE[1], EYE[2] + .01, .12, .1, .1, 0xffffff); head.add(new THREE.Mesh(EG.geo(), eyeM));
+  const eyeM = S.mat({ lit: 0, color: 0xffffff, noFog: true });/* (the eyes show through the dark and the haze) */ eyeM.color.setRGB(7, 6.8, 6.2); const EG = LP({ jitter: 0 }); for (const s of [-1, 1]) EG.sph(s * (EYE[0] - .005), EYE[1], EYE[2] + .01, .12, .1, .1, 0xffffff); head.add(new THREE.Mesh(EG.geo(), eyeM));
   head.scale.setScalar(1.25);
   // the legs: hip and rest spot of the foot in the body's frame (x out, z forward), the side, front or rear
   const LEGS = [[-.5, -.15, 1.75, -2.4, 3.1], [.5, -.15, 1.75, 2.4, 3.1], [-.48, -.05, -1.95, -2.3, -2.9], [.48, -.05, -1.95, 2.3, -2.9]].map(([hx, hy, hz, fx, fz], i) => ({ hip: new THREE.Vector3(hx, hy, hz), hin: new THREE.Vector3(hx * .3, hy + .3, hz), rest: new THREE.Vector3(fx, 0, fz), side: Math.sign(hx), front: i < 2,
     f: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), sw: -1, dur: .4, h: 1, stride: 1.6, cool: i * .2, cur: new THREE.Vector3(), P: Array.from({ length: 7 }, () => new THREE.Vector3()) }));
-  const A = 2.9, B = 3.1, ANK = .8, BH = 3.6, LR = [.5, .36, .15, .18, .08, .115, .085], NP = Array.from({ length: 5 }, () => new THREE.Vector3()), NR = [.6, .38, .2, .17, .15], TP = Array.from({ length: 5 }, () => new THREE.Vector3()), TR = [.22, .13, .08, .05, .025];
-  const D = { root, body, head, jaw, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, by: BH, pitch: 0, roll: 0, hy: 0, hYaw: 0, hPitch: 0, tilt: 0, tiltT: 3, tiltW: 0, open: .12, scareK: 0, legs: LEGS,
+  const A = 3.4, B = 3.6, ANK = .8, BH = 4.3, LR = [.42, .3, .12, .15, .065, .1, .075], NP = Array.from({ length: 5 }, () => new THREE.Vector3()), NR = [.6, .38, .2, .17, .15], TP = Array.from({ length: 5 }, () => new THREE.Vector3()), TR = [.22, .13, .08, .05, .025];
+  const D = { root, body, head, jaw, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, by: BH, pitch: 0, roll: 0, hy: 0, hYaw: 0, hPitch: 0, tilt: 0, tiltT: 3, tiltW: 0, hang: 1, jy: 0, jt: 0, jr: 0, open: .12, scareK: 0, legs: LEGS,
     hp: new THREE.Vector3(), neck: new THREE.Vector3(), eyes: new THREE.Vector3(), placed: false };
   const toW = (v, out) => out.copy(v).applyMatrix4(body.matrixWorld);
   const rest = (L, out) => { const c = Math.cos(D.yaw), s = Math.sin(D.yaw); out.set(D.pos.x + L.rest.x * c + L.rest.z * s, 0, D.pos.z - L.rest.x * s + L.rest.z * c); return out; };
@@ -117,9 +117,9 @@ export function makeDog(S) { const root = new THREE.Group(), mat = S.mat({ vc: t
     LEGS.forEach((L, i) => { if (L.sw >= 0) { L.sw += dt / L.dur; const k = Math.min(1, L.sw), e = k * k * (3 - 2 * k); L.cur.lerpVectors(L.from, L.to, e); L.cur.y += Math.sin(Math.PI * Math.min(1, k * 1.15)) * L.h;
         if (k >= 1) { L.sw = -1; L.f.copy(L.to); L.cur.copy(L.f); L.cool = .05 + Math.random() * .22; E.step(L.f, i); } return; }
       L.cool -= dt; rest(L, _a); _a.x += fwdX * Math.min(sp, 6) * .42; _a.z += fwdZ * Math.min(sp, 6) * .42; const d = Math.hypot(_a.x - L.f.x, _a.z - L.f.z);
-      const twitch = sp < .1 && Math.random() < dt * .12, far = d > 4.4;
+      const twitch = sp < .1 && Math.random() < dt * .35, far = d > 4.4;
       if ((d > L.stride && swing < 2 && L.cool <= 0) || far || (twitch && swing === 0)) { swing++; L.from.copy(L.f); L.to.set(_a.x + fwdX * L.stride * .35, 0, _a.z + fwdZ * L.stride * .35); L.to.y = E.ground(L.to.x, L.to.z);
-        L.dur = (.3 + Math.random() * .3) / Math.max(.8, Math.min(2.2, sp / 2.4)); L.h = twitch ? 1.6 + Math.random() : .7 + Math.random() * (Math.random() < .2 ? 2.2 : .9); L.stride = 1.2 + Math.random() * 1.5; L.sw = 0; } });
+        L.dur = (E.charge ? .14 + Math.random() * .3 : .3 + Math.random() * .3) / Math.max(.8, Math.min(2.4, sp / 2.4)); L.h = twitch ? 1.6 + Math.random() : .7 + Math.random() * (Math.random() < .2 ? 2.2 : .9); L.stride = 1.2 + Math.random() * 1.5; L.sw = 0; } });
     // the body: over its feet, sagging while legs swing, pitched with the ground, a shiver
     let fy = 0, ry = 0; for (let i = 0; i < 4; i++) { const y = LEGS[i].sw >= 0 ? LEGS[i].from.y : LEGS[i].f.y; if (i < 2) fy += y / 2; else ry += y / 2; }
     const wantY = (fy + ry) / 2 + BH - swing * .12 + Math.sin(E.t * 1.3) * .08; D.by += (wantY - D.by) * Math.min(1, dt * 5); D.pitch += ((ry - fy) / 3.4 - D.pitch) * Math.min(1, dt * 4);
@@ -137,13 +137,17 @@ export function makeDog(S) { const root = new THREE.Group(), mat = S.mat({ vc: t
     paws.instanceMatrix.needsUpdate = true;
     // the neck to a head that keeps its own level, turned to the target; the tail hanging between the hind legs
     const N0 = toW(_p.set(0, .75, 2.45), D.neck), fx = Math.sin(D.yaw), fz = Math.cos(D.yaw);
-    if (!(D.scareK > 0)) { _a.set(N0.x + fx * 2.1, 0, N0.z + fz * 2.1); const ty = N0.y + 1.5 + Math.sin(E.t * .9) * .1; if (!D.placed) { D.hp.set(_a.x, ty, _a.z); D.hy = ty; D.placed = true; }
-      D.hp.x += (_a.x - D.hp.x) * Math.min(1, dt * 6); D.hp.z += (_a.z - D.hp.z) * Math.min(1, dt * 6); D.hy += (ty - D.hy) * Math.min(1, dt * 1.6); D.hp.y = D.hy;
+    // the head: hanging low while it roams, snapped up the moment it knows; twitching (more when it runs at you)
+    const al = E.alert ? 1 : 0; D.hang += ((1 - al) - D.hang) * Math.min(1, dt * (al ? 14 : .7));
+    if ((D.jt -= dt) < 0) { D.jt = E.charge ? .08 + Math.random() * .25 : sp < .1 ? .3 + Math.random() * 1.6 : .8 + Math.random() * 2; D.jy = (Math.random() - .5) * (E.charge ? .6 : .4); D.jr = (Math.random() - .5) * (E.charge ? .7 : .5); }
+    D.jy *= 1 - Math.min(1, dt * 10); D.jr *= 1 - Math.min(1, dt * 8);
+    if (!(D.scareK > 0)) { _a.set(N0.x + fx * (2.1 - D.hang * .5), 0, N0.z + fz * (2.1 - D.hang * .5)); const ty = N0.y + .7 - D.hang * 2 - (E.charge ? 1.6 : 0) + Math.sin(E.t * .9) * .1;/* (low and forward when it comes) */ if (!D.placed) { D.hp.set(_a.x, ty, _a.z); D.hy = ty; D.placed = true; }
+      D.hp.x += (_a.x - D.hp.x) * Math.min(1, dt * 6); D.hp.z += (_a.z - D.hp.z) * Math.min(1, dt * 6); D.hy += (ty - D.hy) * Math.min(1, dt * (al ? 16 : 1.2)); D.hp.y = D.hy;
       const T = E.target; let wy = D.yaw, wp = 0; if (T) { wy = Math.atan2(T.x - D.hp.x, T.z - D.hp.z); wp = Math.atan2(D.hp.y - T.y, Math.hypot(T.x - D.hp.x, T.z - D.hp.z)); const rel = ang(wy - D.yaw); if (Math.abs(rel) > 2.3) wy = D.yaw + Math.sign(rel) * 2.3; }
-      D.hYaw += ang(wy - D.hYaw) * Math.min(1, dt * 7); D.hPitch += (Math.max(-.6, Math.min(.9, wp)) - D.hPitch) * Math.min(1, dt * 5);
+      D.hYaw += ang(wy - D.hYaw) * Math.min(1, dt * (al ? 14 : 5)); D.hPitch += (Math.max(-.6, Math.min(1.1, wp + D.hang * .55)) - D.hPitch) * Math.min(1, dt * (al ? 12 : 4));
       if ((D.tiltT -= dt) < 0) { D.tiltT = 4 + Math.random() * 6; D.tiltW = Math.random() < .6 ? (Math.random() < .5 ? -1 : 1) * (.35 + Math.random() * .3) : 0; }
       D.tilt += (D.tiltW - D.tilt) * Math.min(1, dt * (Math.abs(D.tiltW) > 0 ? 9 : 3));
-      head.position.copy(D.hp); head.rotation.set(D.hPitch, D.hYaw, D.tilt, 'YXZ'); }
+      head.position.copy(D.hp); head.rotation.set(D.hPitch, D.hYaw + D.jy, D.tilt + D.jr, 'YXZ'); }
     jaw.rotation.x = D.open + Math.sin(E.t * 9) * .02; head.updateMatrixWorld(true);
     toW(_h0.set(0, .35, 1.95), NP[0]); NP[1].copy(N0); _h3.set(0, -.08, -.35).applyMatrix4(head.matrixWorld); NP[3].copy(_h3); NP[2].addVectors(N0, _h3).multiplyScalar(.5).addScaledVector(UP, .45); NP[4].set(0, -.02, -.05).applyMatrix4(head.matrixWorld);
     if (D.scareK > 0) { NP[2].lerpVectors(N0, _h3, .5); }/* (stretched out to the face at the camera) */

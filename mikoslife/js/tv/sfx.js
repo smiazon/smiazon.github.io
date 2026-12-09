@@ -219,7 +219,9 @@ export function createSynth(audio, cfg) {
       if (s.lead && s.lead[i] >= 0) pluck(ch[1 + s.lead[i] % (ch.length - 1)] + 24, st * 2.6, s.leadV || .045, at, 'triangle', G);
       if (s.drums) { if (on(s.drums.k, i)) kick(at, .22, G); if (on(s.drums.s, i)) snare(at, .08, G); if (on(s.drums.h, i)) hat(at, .025, false, G); }
       M.next += st; M.step++; } }
-  const api = { note, chordR, instReady, stingLoad: n => { if (SI[n]) instLoad(SI[n]); }, hz, tone, noise, kick, snare, hat, pluck, chord, sting, step, hit, coin, drone, music, tick, play, loop, preload, log,
+  // raw(): the live context, the TV's output and the noise buffer, for a game that builds its own graph (null when the sound is off)
+  const raw = () => { const a = live(); return a ? { a, dest: audio.out, noise: noiseBuf(a) } : null; };
+  const api = { raw, note, chordR, instReady, stingLoad: n => { if (SI[n]) instLoad(SI[n]); }, hz, tone, noise, kick, snare, hat, pluck, chord, sting, step, hit, coin, drone, music, tick, play, loop, preload, log,
     has: name => !missing(name), get loops() { return Object.keys(LP).map(id => id + ':' + LP[id].name + (LP[id].h ? ' on' : LP[id].gone ? ' missing' : ' waiting')); }, stopAll() { music.stop(); for (const k in DR) drone(k, null); release(); } };
   try { window.__fanalSfx = api; } catch (e) { /* no page */ }/* (for tests: log holds the last recordings asked for) */
   return api;

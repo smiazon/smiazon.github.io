@@ -323,7 +323,7 @@ export function createConsole(canvas, audio, host = {}) {
   // Welcome: the last played (topped up from the list); Games: the 3D ones; Arcade: the flat ones; Media: the set's other channels; My Xbox: the settings.
   // A game catalog.js adds lands in Games or Arcade by its look.
   const tcase = s => s.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
-  const MEDIA = host.channels ? host.channels().map(ch => { const n = tcase(ch.name), p = n.split(' · '); return { id: 'ch' + ch.i, ch: ch.i, name: n, top: p[0], sub: p[1] || '', desc: 'Channel ' + (ch.i + 1), media: true }; }) : [];
+  const MEDIA = host.channels ? host.channels().map(ch => { const n = tcase(ch.name), p = n.split(' · '); return { id: 'ch' + ch.i, ch: ch.i, name: n, top: p[0], sub: p[1] || '', desc: 'Channel ' + (ch.i + 1), media: true, thumb: ch.src ? 'assets/tv/thumbs_media/' + ch.src.split('/').pop().replace(/\.\w+$/, '.jpg') : '' }; }) : [];/* (a channel's still: the owner's own, personal use, never shipped; without it the icon tile) */
   const WEL = [], GAMES = LIST.filter(e => e.look !== 'flat2d'), ARC = LIST.filter(e => e.look === 'flat2d');
   const SECT = [['Welcome', WEL], ['Games', GAMES], ['Arcade', ARC], ['Media', MEDIA], ['My Xbox', SET]].filter(s => s[1] === WEL || s[1].length).map(([name, L]) => ({ name, L }));
   function welcome() { WEL.length = 0; for (const id of hs.recent) if (BYID[id] && WEL.length < 6) WEL.push(BYID[id]); for (const e of LIST) { if (WEL.length >= 4) break; if (!WEL.includes(e)) WEL.push(e); } }
@@ -346,7 +346,13 @@ export function createConsole(canvas, audio, host = {}) {
   const X0 = 17, W0 = 135, H0 = 102, CY = 125.5, GG = [0, 0, 0, 0];
   const TX = [17, 148, 245, 303, 341, 368, 385, 395], TW = [135, 100, 60, 40, 28, 18, 11, 6], TH = [102, 77, 61, 51, 44, 39, 35, 32], TC = [125.5, 123, 121.5, 120.5, 120, 119.5, 119, 119];
   let roomC = null, roomS = 0, FACE = null, ORB = null, AVF = null;
-  function room() { const s = Math.min(SC, 3); if (!roomC || roomS !== s) { roomS = s; roomC = off(Math.round(LW * s), Math.round(LH * s)); const g = roomC.getContext('2d'); g.scale(s, s);
+  /* the dashboard's art as images (assets/xui: the room, the tile's face, the orb, rendered by us; the games' screenshots in xui/thumbs), each loaded the first
+     time it's wanted; a file this copy doesn't list is never asked for, and until one is here the drawn version stands in */
+  const PICS = {}, ROOT = new URL('../', import.meta.url).href;
+  function pic(path) { if (!path) return null; let p = PICS[path]; if (p !== undefined) return p && p.complete && p.naturalWidth ? p : null;
+    const md = window.__mikoMedia; if (md && !md.has(path)) return PICS[path] = null;
+    p = PICS[path] = new Image(); p.onload = () => { if (path === 'assets/xui/tile.jpg') FACE = null; redraw = true; }; p.onerror = () => { PICS[path] = null; }; p.src = ROOT + path; return null; }
+  function room() { const RI = pic('assets/xui/room.jpg'); if (RI) { c.imageSmoothingEnabled = true; c.drawImage(RI, 0, 0, LW, LH); c.imageSmoothingEnabled = false; return; } const s = Math.min(SC, 3); if (!roomC || roomS !== s) { roomS = s; roomC = off(Math.round(LW * s), Math.round(LH * s)); const g = roomC.getContext('2d'); g.scale(s, s);
       let gr = g.createLinearGradient(0, 0, 0, 140); gr.addColorStop(0, '#6c962a'); gr.addColorStop(.3, '#86ae3e'); gr.addColorStop(.55, '#a9c287'); gr.addColorStop(.8, '#cdd5c8'); gr.addColorStop(1, '#dfe3dc'); g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
       gr = g.createRadialGradient(30, 0, 0, 30, 0, 230); gr.addColorStop(0, 'rgba(176,214,70,.32)'); gr.addColorStop(1, 'rgba(176,214,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, LW, 150);/* (yellower top left) */
       g.save(); g.translate(310, 50); g.scale(1.8, .8); gr = g.createRadialGradient(0, 0, 0, 0, 0, 130); gr.addColorStop(0, 'rgba(200,210,198,.5)'); gr.addColorStop(1, 'rgba(214,220,214,0)'); g.fillStyle = gr; g.fillRect(-140, -140, 280, 280); g.restore();/* (a grey-white haze on the right) */
@@ -361,16 +367,18 @@ export function createConsole(canvas, audio, host = {}) {
       g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = .6; for (let i = 1; i < 6; i++) { g.beginPath(); g.ellipse(358, 199, i * 7.5, i * 2.2, 0, 0, 6.2832); g.stroke(); }/* (ripples on the floor round the orb) */ }
     c.imageSmoothingEnabled = true; c.drawImage(roomC, 0, 0, LW, LH); c.imageSmoothingEnabled = false; }
   // a tile's face (lime to green, a lighter top, a glossy sheen, faint rings), its reflection on the floor, its soft shadow, and a dark soft disc for Miko's
-  function faces() { if (FACE) return; const S = 3, o = off(W0 * S, H0 * S), g = o.getContext('2d'); g.scale(S, S);
-    let gr = g.createLinearGradient(0, 0, 0, H0); gr.addColorStop(0, '#dcf04e'); gr.addColorStop(.25, '#c2e43c'); gr.addColorStop(.65, '#92c42a'); gr.addColorStop(.9, '#5e9c16'); gr.addColorStop(1, '#4a8410'); g.fillStyle = gr; g.fillRect(0, 0, W0, H0);
+  function faces() { if (FACE) return; const S = 3, o = off(W0 * S, H0 * S), g = o.getContext('2d'); g.scale(S, S); const TI = pic('assets/xui/tile.jpg');
+    let gr; if (TI) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(TI, 0, 0, W0, H0); } else { gr = g.createLinearGradient(0, 0, 0, H0); gr.addColorStop(0, '#dcf04e'); gr.addColorStop(.25, '#c2e43c'); gr.addColorStop(.65, '#92c42a'); gr.addColorStop(.9, '#5e9c16'); gr.addColorStop(1, '#4a8410'); g.fillStyle = gr; g.fillRect(0, 0, W0, H0);
     g.lineWidth = 1.1; for (const [x, y, r, a] of [[22, 86, 20, .14], [22, 86, 12, .12], [22, 86, 5, .1], [118, 26, 16, .1], [118, 26, 8, .1], [70, 98, 9, .08], [104, 70, 5, .1], [34, 30, 6, .08]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.stroke(); }
     g.beginPath(); g.moveTo(0, 0); g.lineTo(W0, 0); g.lineTo(W0, H0 * .3); g.quadraticCurveTo(W0 * .5, H0 * .52, 0, H0 * .42); g.closePath(); gr = g.createLinearGradient(0, 0, 0, H0 * .5); gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,.06)'); g.fillStyle = gr; g.fill();/* (the sheen) */
-    gr = g.createLinearGradient(0, H0 * .8, 0, H0); gr.addColorStop(0, 'rgba(20,60,0,0)'); gr.addColorStop(1, 'rgba(20,60,0,.22)'); g.fillStyle = gr; g.fillRect(0, H0 * .8, W0, H0 * .2);
+    gr = g.createLinearGradient(0, H0 * .8, 0, H0); gr.addColorStop(0, 'rgba(20,60,0,0)'); gr.addColorStop(1, 'rgba(20,60,0,.22)'); g.fillStyle = gr; g.fillRect(0, H0 * .8, W0, H0 * .2); }
     const RH2 = Math.round(H0 * .42), rf = off(W0 * S, RH2 * S), q = rf.getContext('2d'); q.save(); q.translate(0, H0 * S); q.scale(1, -1); q.drawImage(o, 0, 0); q.restore();
     q.globalCompositeOperation = 'destination-in'; gr = q.createLinearGradient(0, 0, 0, RH2 * S); gr.addColorStop(0, 'rgba(0,0,0,.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = gr; q.fillRect(0, 0, W0 * S, RH2 * S);
     const sh = off(180, 140), h = sh.getContext('2d'); h.shadowColor = 'rgba(16,36,6,.5)'; h.shadowBlur = 14; h.shadowOffsetY = 4; h.fillStyle = 'rgba(16,36,6,.4)'; h.beginPath(); h.roundRect(20, 20, 140, 100, 6); h.fill();
     const dk = off(64, 64), d = dk.getContext('2d'); gr = d.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(20,26,22,.55)'); gr.addColorStop(.5, 'rgba(20,26,22,.25)'); gr.addColorStop(1, 'rgba(20,26,22,0)'); d.fillStyle = gr; d.fillRect(0, 0, 64, 64);
-    FACE = { lime: o, refl: rf, rh: RH2 / H0, sh, dk }; }
+    const sd = off(4, 64), e2 = sd.getContext('2d'); gr = e2.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,.78)'); e2.fillStyle = gr; e2.fillRect(0, 0, 4, 64);/* (under a screenshot's name) */
+    const gl = off(4, 64), e3 = gl.getContext('2d'); gr = e3.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); e3.fillStyle = gr; e3.fillRect(0, 0, 4, 64);/* (a glossy top) */
+    FACE = { lime: o, refl: rf, rh: RH2 / H0, sh, dk, shade: sd, gloss: gl }; }
   // the orb: our own mark, a pearl-white ball with Miko's paw in green on it
   function orbC() { if (ORB) return ORB; const o = off(128, 128), g = o.getContext('2d'); g.translate(64, 64);
     let gr = g.createRadialGradient(-20, -24, 4, 0, 0, 60); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.55, '#dfe4e1'); gr.addColorStop(1, '#8e9893'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 60, 0, 6.2832); g.fill();
@@ -378,7 +386,7 @@ export function createConsole(canvas, audio, host = {}) {
     for (const [x, y, a] of [[-26, -9, -.45], [-10, -24, -.14], [10, -24, .14], [26, -9, .45]]) { g.beginPath(); g.ellipse(x, y, 7.5, 10, a, 0, 6.2832); g.fill(); }
     gr = g.createLinearGradient(0, -60, 0, -4); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -28, 42, 28, 0, 0, 6.2832); g.fill();
     g.strokeStyle = 'rgba(60,70,65,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 59, 0, 6.2832); g.stroke(); return ORB = o; }
-  function orb(x, y, r, a = 1) { const ga = c.globalAlpha; c.globalAlpha = ga * a; c.imageSmoothingEnabled = true; c.drawImage(orbC(), x - r, y - r, r * 2, r * 2); c.imageSmoothingEnabled = false; c.globalAlpha = ga; }
+  function orb(x, y, r, a = 1) { const ga = c.globalAlpha; c.globalAlpha = ga * a; c.imageSmoothingEnabled = true; c.drawImage(pic('assets/xui/orb.png') || orbC(), x - r, y - r, r * 2, r * 2); c.imageSmoothingEnabled = false; c.globalAlpha = ga; }
   // Miko as the dashboard's avatar: sitting up, white as the old avatars were, her red tuque and teal collar (60×86, feet at the bottom)
   function avFig() { if (AVF) return AVF; const S = 4, o = off(60 * S, 86 * S), g = o.getContext('2d'); g.scale(S, S);
     const B = g.createLinearGradient(6, 0, 54, 86); B.addColorStop(0, '#ffffff'); B.addColorStop(.6, '#e2e6e3'); B.addColorStop(1, '#b6bdb8');
@@ -500,8 +508,11 @@ export function createConsole(canvas, audio, host = {}) {
   function tile(e, X, Y, w, h, a, on) { if (X > LW || X + w < 0 || a <= .01) return; faces(); const r = Math.max(1.5, w * .045), k = w / W0, sx = w / 140, sy = h / 100;
     c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(FACE.sh, X - 20 * sx + 1.5 * k, Y - 20 * sy + 2 * k, 180 * sx, 140 * sy); c.drawImage(FACE.refl, X, Y + h + 1.5 * k, w, h * FACE.rh);
     c.save(); rr(X, Y, w, h, r); c.clip(); c.drawImage(FACE.lime, X, Y, w, h); c.restore(); c.imageSmoothingEnabled = false;
-    const lx = X + (on ? 7 : 11) * k, al = 0, ly = Y + h - 8 * k, big = w > 40;
-    if (e.set || e.media) { const off2 = e.set && !cfg[e.id]; sysIcon(e, X + w * .5 + .9 * k, Y + h * .43 + 1.3 * k, k * 1.75, 'rgba(28,76,4,.32)'); sysIcon(e, X + w * .5, Y + h * .43, k * 1.75, off2 ? 'rgba(255,255,255,.55)' : '#ffffff');
+    const lx = X + (on ? 7 : 11) * k, al = 0, ly = Y + h - 8 * k, big = w > 40, th = e.set ? null : pic(e.media ? e.thumb : 'assets/xui/thumbs/' + e.id + '.jpg');
+    if (th) { c.save(); rr(X, Y, w, h, r); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; const s = Math.max(w / th.naturalWidth, h / th.naturalHeight), iw = th.naturalWidth * s, ih = th.naturalHeight * s;
+      c.drawImage(th, X + (w - iw) / 2, Y + (h - ih) / 2, iw, ih); c.drawImage(FACE.shade, X, Y + h * .42, w, h * .58); c.drawImage(FACE.gloss, X, Y, w, h * .45); c.restore(); c.imageSmoothingEnabled = false;/* (the game in play, or the channel's still, its name over it) */
+      if (big) { if (e.media) { lab(e.top, lx, on && e.sub ? ly - 9 * k : ly, 10.5 * k, w * .85, al); if (on && e.sub) lab(e.sub, lx, ly, 7 * k, w * .85, al, 400); } else lab(e.name, lx, ly, 10.5 * k, w * .85, al, 600); } }
+    else if (e.set || e.media) { const off2 = e.set && !cfg[e.id]; sysIcon(e, X + w * .5 + .9 * k, Y + h * .43 + 1.3 * k, k * 1.75, 'rgba(28,76,4,.32)'); sysIcon(e, X + w * .5, Y + h * .43, k * 1.75, off2 ? 'rgba(255,255,255,.55)' : '#ffffff');
       if (big) { lab(e.media ? e.top : e.name, lx, on && e.media && e.sub ? ly - 9 * k : ly, 10.5 * k, w * .8, al); if (on && e.media && e.sub) lab(e.sub, lx, ly, 7 * k, w * .8, al, 400); if (on && e.set) lab(off2 ? 'Off' : 'On', X + 7 * k, Y + 14 * k, 7.5 * k, w * .5, 0, 600); } }
     else { const ix = X + w * .055, iy = Y + h * .065, iw = w * .89, ih = h * .7; art(e, ix, iy, iw, ih, r * .6); rr(ix, iy, iw, ih, r * .6); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = .5; c.stroke();
       if (big) lab(e.name, lx, ly + 1.5 * k, 9.5 * k, w * .8, al); }

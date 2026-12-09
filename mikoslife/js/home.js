@@ -124,7 +124,7 @@ function build() {
   stC = document.createElement('canvas'); stC.width = 160; stC.height = 90; stX = stC.getContext('2d'); stT = new THREE.CanvasTexture(stC); stT.colorSpace = THREE.SRGBColorSpace;
   gameC = document.createElement('canvas'); gameC.width = 768; gameC.height = 432; gameT = new THREE.CanvasTexture(gameC); gameT.colorSpace = THREE.SRGBColorSpace; gameT.generateMipmaps = false; gameT.minFilter = THREE.LinearFilter; gameT.onUpdate = t => { t.userData.up = [t.image.width, t.image.height]; };/* the console's picture: 384×216, twice over */
   const snd = { get ctx() { return AU.ctx; }, get out() { return AU.on ? tvOut() : null; }, get noise() { return AU.noise; } };/* (silent with the sound off) */
-  con = createConsole(gameC, snd, { channels: () => CH.map((c, i) => ({ i, name: c.name })).filter(x => !CH[x.i].con), tune: i => tune(i) });/* (its Media tab: the set's other channels) */
+  con = createConsole(gameC, snd, { channels: () => CH.map((c, i) => ({ i, name: c.name, src: c.src })).filter(x => !CH[x.i].con), tune: i => tune(i) });/* (its Media tab: the set's other channels) */
   scrM = new THREE.MeshBasicMaterial({ map: stT, toneMapped: false });
   screen = new THREE.Mesh(new THREE.PlaneGeometry(tv.w, tv.h), offM); screen.position.set(tv.u, FY + tv.y, tv.v); screen.rotation.y = PI2; g.add(screen);
   hudPlane = new THREE.Mesh(new THREE.PlaneGeometry(tv.w, tv.h), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false })); hudPlane.position.set(tv.u + 0.002, FY + tv.y, tv.v); hudPlane.rotation.y = PI2; hudPlane.visible = false; g.add(hudPlane); NOFILT.add(screen); NOFILT.add(hudPlane);/* (never through the glasses: core.js) *//* the mini game's sharp menu text, over its pixel picture */

@@ -77,7 +77,7 @@ function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { cons
 const KEYS = [
   ['On foot', [['W A S D · ↑ ↓ ← →', 'walk'], ['SHIFT', 'run'], ['C', 'sneak'], ['SPACE', 'jump'], ['X', 'sit · use'], ['E', 'bark'], ['F', 'sniff'], ['T', 'metro · water taxi'], ['B', 'home'], ['+ · −', 'camera nearer · further'], ['U', "Miko's eyes"], ['O', 'camera'], ['T', 'photo, camera up'], ['L', 'telescope']]],
   ['Glasses and radio', [['I', 'glasses case'], ['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['Q', 'radio'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
-  ['At home', [['X', 'use'], ['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Fanal'], ['P', 'pause a game']]],
+  ['At home', [['X', 'use'], ['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Xbox 360'], ['P', 'pause a game']]],
   ['Map', [['M', 'map'], ['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
   ['Anywhere', [['C', 'leave'], ['ESC', 'menu · back'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['V', 'fly', () => S.canFly || S.dev]]],
 ];

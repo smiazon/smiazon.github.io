@@ -1,14 +1,15 @@
 // ============================================================================
-//  Fanal (a harbour lantern): the little game console under the flat's TV (home.js puts it on a channel of both sets). It boots with a
-//  firefly that settles as the lantern's light. Its home is laid out like a modern console's: Miko's profile, the clock and a tab bar
-//  (Games, Media: the set's other channels, Settings) on top, the focused game's art and card, a row of rounded icons with Play and
-//  "···" under the focused one, a background tinted by that game, and a note top right for real news (a new best, a new game). A game
+//  The Xbox 360: the game console under the flat's TV (home.js puts it on a channel of both sets). It boots as the old one did (ribbons of
+//  green light, a flash, the white room, the orb) and its home is the old blades dashboard: sections stacked on the left (Welcome, Games,
+//  Arcade, Media: the set's other channels, My Xbox: the settings), each one a row of tiles going back in perspective, the focused tile big
+//  in front, Miko standing as the avatar, the profile and its score top right, the keys bottom left, the orb (our own mark: a paw) bottom right,
+//  news dropping in at the top. Its moves, selects and backs are its own WebAudio sounds (dsnd). A game
 //  opens with its studio's intro (js/tv/studios.js), then its title, then play. It plays Night Run, Bone Alley and Deep Quay (here),
 //  the classics (js/tv/classics.js), the 3D games (js/tv/g_*.js on js/tv/gfx.js) and the Mini (tvworld.js), each loaded the first
 //  time it's opened; js/tv/catalog.js holds the list and the game contract. Everything is drawn in a 384×216 picture scaled
 //  by `scale` (2 on the TV; the window's own pixels full screen), so text stays sharp at any size. Nothing is allocated per frame:
-//  particles, fish, bones and the rest are pools. The sounds are small blips into the TV's own speakers (audio.out is null when the
-//  sound is off); moving, choosing, going back and a new best are short CC0 recordings (js/tv/sfx.js) when this copy has them. Bests, the recent list and the settings live in localStorage 'miko.arcade'.
+//  particles, fish, bones and the rest are pools. The games' sounds are small blips into the TV's own speakers (audio.out is null when the
+//  sound is off), short CC0 recordings (js/tv/sfx.js) when this copy has them. Bests, the recent list and the settings live in localStorage 'miko.arcade'.
 // ============================================================================
 import { catalog } from './tv/catalog.js';
 import { STUDIOS, studioName, drawIntro } from './tv/studios.js';
@@ -93,8 +94,8 @@ export function createConsole(canvas, audio, host = {}) {
   function banner(s, k, sub) { if (k <= 0) return; const a = Math.min(1, k * 2, (2.6 - k) * 3); c.globalAlpha = clamp(a, 0, 1); c.fillStyle = 'rgba(8,10,22,.6)'; c.fillRect(0, 78, LW, sub ? 42 : 32);
     serif(s, LW / 2, 100, 17, CREAM, 1); if (sub) caps(sub, LW / 2, 113, 6.5, GOLD, 1, 2); c.globalAlpha = 1; }
   const off = (w, h) => { const o = document.createElement('canvas'); o.width = w; o.height = h; return o; };
-  // a soft light (gold, or white): one small radial sprite each, drawn at any size
-  const GLOW = ['255,214,130', '236,240,255'].map(rgb => { const o = off(64, 64), g = o.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(.25, `rgba(${rgb},.5)`); gr.addColorStop(.6, `rgba(${rgb},.14)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return o; });
+  // a soft light (gold, white, or the dashboard's green: 2): one small radial sprite each, drawn at any size
+  const GLOW = ['255,214,130', '236,240,255', '150,235,70'].map(rgb => { const o = off(64, 64), g = o.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(.25, `rgba(${rgb},.5)`); gr.addColorStop(.6, `rgba(${rgb},.14)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return o; });
   function glow(x, y, r, a = 1, white = 0) { const ga = c.globalAlpha; c.globalAlpha = a * ga; c.imageSmoothingEnabled = true; c.drawImage(GLOW[white], x - r, y - r, r * 2, r * 2); c.imageSmoothingEnabled = false; c.globalAlpha = ga; }
 
   // ================================================================ 1. NIGHT RUN
@@ -312,15 +313,23 @@ export function createConsole(canvas, audio, host = {}) {
   const best = e => hs[e.id] || 0;
   const SET = [{ id: 'snd', name: 'Sounds', desc: 'Game sounds' }, { id: 'intro', name: 'Intros', desc: 'Studio intros' }, { id: 'shake', name: 'Shake', desc: 'Screen shake' }, { id: 'dither', name: 'Grain', desc: 'Retro games' }];
   for (const s of SET) { s.set = true; if (cfg[s.id] === undefined) cfg[s.id] = 1; }
-  function load(e) { if (e.init || e.loading || !e.mod) return; e.loading = e.mod().then(m => { Object.defineProperties(e, Object.getOwnPropertyDescriptors(m[e.make](KIT))); redraw = true; })/* (getters stay getters) */.catch(err => { e.loading = null; console.warn('fanal: ' + e.id, err); }); }
+  function load(e) { if (e.init || e.loading || !e.mod) return; e.loading = e.mod().then(m => { Object.defineProperties(e, Object.getOwnPropertyDescriptors(m[e.make](KIT))); redraw = true; })/* (getters stay getters) */.catch(err => { e.loading = null; console.warn('xbox: ' + e.id, err); }); }
   // what's new: a game the console hasn't seen before (the very first run sees them all), a new best
-  const NQ = []; let note = null; { const ids = LIST.map(e => e.id); if (!Array.isArray(hs.seen)) { hs.seen = ids; } else { for (const id of ids) if (!hs.seen.includes(id)) { NQ.push({ k: 'NEW GAME', e: BYID[id] }); hs.seen.push(id); } } if (NQ.length) saveHs(); }
+  const NQ = []; let note = null; { const ids = LIST.map(e => e.id); if (!Array.isArray(hs.seen)) { hs.seen = ids; } else { for (const id of ids) if (!hs.seen.includes(id)) { NQ.push({ k: 'New game', e: BYID[id] }); hs.seen.push(id); } } if (NQ.length) saveHs(); }
 
   // ---------------------------------------------------------------- the console itself: standby, boot, home, a game (its studio, its title, play)
-  let state = 'standby', bootT = 0, homeT = 0, cur = null, mode = 'title', overT = 0, newHi = false, ext = null, redraw = true, focusedNow = false, bgG = null, frame = 0, titleT = 0, introT = 0;
-  const TABS = ['Games', 'Media', 'Settings'].filter(n => n !== 'Media' || (host.channels && host.channels().length)), sel = TABS.map(() => 0), pos = TABS.map(() => 0);
-  let ti = 0, zone = 1, pi = 0, more = false, heroT = 0, heroKey = '', scroll = 0, tabX = 0, pillX = 0;
-  let MEDIA = null; const items = i => { const n = TABS[i]; if (n === 'Games') return LIST; if (n === 'Settings') return SET; return MEDIA || (MEDIA = host.channels().map(ch => ({ id: 'ch' + ch.i, ch: ch.i, name: ch.name.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()), desc: 'Channel ' + (ch.i + 1), media: true }))); };
+  let state = 'standby', bootT = 0, homeT = 0, cur = null, mode = 'title', overT = 0, newHi = false, ext = null, redraw = true, focusedNow = false, frame = 0, titleT = 0, introT = 0;
+  // the home is the old Xbox 360 dashboard: sections stacked on the left (up, down), each one a row of tiles going back to the right (left, right).
+  // Welcome: the last played (topped up from the list); Games: the 3D ones; Arcade: the flat ones; Media: the set's other channels; My Xbox: the settings.
+  // A game catalog.js adds lands in Games or Arcade by its look.
+  const tcase = s => s.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
+  const MEDIA = host.channels ? host.channels().map(ch => { const n = tcase(ch.name), p = n.split(' · '); return { id: 'ch' + ch.i, ch: ch.i, name: n, top: p[0], sub: p[1] || '', desc: 'Channel ' + (ch.i + 1), media: true }; }) : [];
+  const WEL = [], GAMES = LIST.filter(e => e.look !== 'flat2d'), ARC = LIST.filter(e => e.look === 'flat2d');
+  const SECT = [['Welcome', WEL], ['Games', GAMES], ['Arcade', ARC], ['Media', MEDIA], ['My Xbox', SET]].filter(s => s[1] === WEL || s[1].length).map(([name, L]) => ({ name, L }));
+  function welcome() { WEL.length = 0; for (const id of hs.recent) if (BYID[id] && WEL.length < 6) WEL.push(BYID[id]); for (const e of LIST) { if (WEL.length >= 4) break; if (!WEL.includes(e)) WEL.push(e); } }
+  let GS = 0; const gscore = () => { GS = 0; for (const e of LIST) if (!e.noScore && best(e) > 0) GS += 50; };/* (the profile's score: 50 for every game with a best) */
+  welcome(); gscore();
+  let si = Math.max(0, SECT.findIndex(s => s.name === 'Games')), secP = si; const sel = SECT.map(() => 0), pos = SECT.map(() => 0);
   const FF = Array.from({ length: 16 }, (_, i) => ({ x: hash(i * 5 + 2) * LW, y: hash(i * 9 + 4) * LH, p: hash(i) * 6.28, v: 4 + hash(i * 3) * 8 }));
   // the night behind every screen: ink to navy, a far skyline of the port (the basilica's towers, the Clock Tower, the wheel), fireflies
   let skyC = null, skyS = 0;
@@ -331,19 +340,73 @@ export function createConsole(canvas, audio, host = {}) {
       g.fillStyle = 'rgba(255,210,122,.5)'; for (let i = 0; i < 40; i++) g.fillRect(hash(i * 11) * LW, 44 + hash(i * 17) * 14, 1, 1); }
     c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(skyC, 0, LH - 60, LW, 60); c.imageSmoothingEnabled = false; c.globalAlpha = 1; }
   function flies(a = 1) { for (const f of FF) { const x = (f.x + Math.sin(t * .3 + f.p) * 14 + t * f.v * .3) % LW, y = f.y + Math.cos(t * .4 + f.p * 2) * 8, b = (.35 + .65 * Math.max(0, Math.sin(t * 1.3 + f.p))) * a; c.globalAlpha = 1; glow(x, y, 6, b * .45); c.globalAlpha = b * .8; disc(x, y, .7, '#fff2c0'); } c.globalAlpha = 1; }
-  function backdrop() { if (!bgG) { bgG = c.createLinearGradient(0, 0, 0, LH); bgG.addColorStop(0, '#070914'); bgG.addColorStop(.7, '#111834'); bgG.addColorStop(1, '#1a2244'); } c.fillStyle = bgG; c.fillRect(0, 0, LW, LH); skyline(); flies(); }
-  function firefly(x, y, a = 1) { glow(x, y, 13, a * .8); c.globalAlpha = a; disc(x, y, 1.5, '#fff6d0'); c.globalAlpha = 1; }
-  // the name: "fanal" (a harbour lantern), in Fraunces italic, letters coming up one by one; returns where its light hangs
-  function wordmark(x, y, size, k = 1) { const s = 'fanal'; c.font = FONTS['w' + size] || (FONTS['w' + size] = `italic 300 ${size}px Fraunces, Georgia, serif`); if (c.letterSpacing !== undefined) c.letterSpacing = LSP[0]; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    const sp = size * .06; let w = 0; for (let i = 0; i < s.length; i++) w += c.measureText(s[i]).width + (i < s.length - 1 ? sp : 0); let cx = x - w / 2;
-    for (let i = 0; i < s.length; i++) { c.globalAlpha = clamp(k * s.length - i, 0, 1); c.fillStyle = CREAM; c.fillText(s[i], cx, y); cx += c.measureText(s[i]).width + sp; } c.globalAlpha = 1; return cx + size * .12; }
-  function drawStandby(focused) { backdrop(); const ex = wordmark(LW / 2, 112, 34); firefly(ex + Math.sin(t * 1.1) * 1.2, 112 - 30 + Math.cos(t * 1.7) * 1.2, .75 + .25 * Math.sin(t * 2.4));
-    if (focused) { c.globalAlpha = .5 + .5 * Math.sin(t * 3); chip('ENTER', LW / 2, 150, 1); c.globalAlpha = 1; } }
-  function drawBoot() { rect(0, 0, LW, LH, '#05060d'); const k = bootT, x1 = LW / 2 + 44, y1 = 82;
-    if (k < 1.5) { const u = clamp((k - .2) / 1.2, 0, 1), e = 1 - Math.pow(1 - u, 3), x = lerp(-10, x1, e) + Math.sin(e * 9) * 26 * (1 - e), y = lerp(170, y1, e) + Math.cos(e * 7) * 30 * (1 - e);
-      for (let i = 1; i < 10; i++) { const u2 = clamp(u - i * .025, 0, 1), e2 = 1 - Math.pow(1 - u2, 3); c.globalAlpha = (1 - i / 10) * .5; disc(lerp(-10, x1, e2) + Math.sin(e2 * 9) * 26 * (1 - e2), lerp(170, y1, e2) + Math.cos(e2 * 7) * 30 * (1 - e2), .7, GOLD); } c.globalAlpha = 1; firefly(x, y); }
-    if (k > 1.2) { const ex = wordmark(LW / 2, 112, 34, (k - 1.2) / .9); firefly(lerp(x1, ex, clamp((k - 1.5) * 2, 0, 1)), y1, 1); const w = clamp((k - 2) / .5, 0, 1) * 60; rect(LW / 2 - w / 2, 126, w, .5, 'rgba(232,182,100,.7)'); }
-    if (k > 2.7) { c.globalAlpha = clamp((k - 2.7) / .4, 0, 1); rect(0, 0, LW, LH, '#070914'); c.globalAlpha = 1; } }
+  // ---- the dashboard's own pictures, made once: the green room (at most 3× the picture: a gradient scales well), the tile faces, the orb, Miko standing
+  const X0 = 20, W0 = 128, H0 = 82, CY = 125, HZ = 112, RW = .62, RH = .8, GG = [0, 0, 0, 0];
+  let roomC = null, roomS = 0, FACE = null, ORB = null, AVF = null;
+  function room() { const s = Math.min(SC, 3); if (!roomC || roomS !== s) { roomS = s; roomC = off(Math.round(LW * s), Math.round(LH * s)); const g = roomC.getContext('2d'); g.scale(s, s);
+      let gr = g.createLinearGradient(0, 0, LW * .55, LH * .75); gr.addColorStop(0, '#a9da3e'); gr.addColorStop(.5, '#72b828'); gr.addColorStop(1, '#3f8a18'); g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
+      gr = g.createLinearGradient(0, 100, 0, LH); gr.addColorStop(0, 'rgba(218,228,210,0)'); gr.addColorStop(.25, 'rgba(218,228,210,.9)'); gr.addColorStop(.36, '#cbcfcb'); gr.addColorStop(1, '#8c908c'); g.fillStyle = gr; g.fillRect(0, 100, LW, LH - 100);
+      g.save(); g.translate(LW * .45, 142); g.scale(1, .16); gr = g.createRadialGradient(0, 0, 0, 0, 0, 280); gr.addColorStop(0, 'rgba(255,255,255,.6)'); gr.addColorStop(.6, 'rgba(255,255,255,.16)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 280, 0, 6.2832); g.fill(); g.restore();/* (the bright curve where the floor meets the green) */
+      g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = .6; for (let i = 1; i < 5; i++) { g.beginPath(); g.ellipse(360, 199, i * 8, i * 2.4, 0, 0, 6.2832); g.stroke(); }/* (rings on the floor under the orb) */
+      g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 1; for (const [x, y, r] of [[296, 46, 22], [296, 46, 13], [122, 96, 15], [214, 20, 9], [350, 92, 12], [60, 12, 8]]) { g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.stroke(); } }
+    c.imageSmoothingEnabled = true; c.drawImage(roomC, 0, 0, LW, LH); c.imageSmoothingEnabled = false; }
+  function faces() { if (FACE) return; const mk = lime => { const o = off(W0 * 3, H0 * 3), g = o.getContext('2d'); g.scale(3, 3); let gr = g.createLinearGradient(0, 0, 0, H0);
+      if (lime) { gr.addColorStop(0, '#c6ee4c'); gr.addColorStop(.55, '#8fcd2a'); gr.addColorStop(1, '#4f9a16'); } else { gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#dde2dd'); } g.fillStyle = gr; g.fillRect(0, 0, W0, H0);
+      for (const [a, col] of [[0, lime ? 'rgba(255,255,255,.2)' : '#9bd03e'], [12, lime ? 'rgba(30,80,8,.2)' : '#5aa51c']]) { g.fillStyle = col; g.beginPath(); g.moveTo(W0 - 34 + a, H0); g.quadraticCurveTo(W0 - 10 + a * .5, H0 * .45, W0 - 2 + a * .3, 0); g.lineTo(W0, 0); g.lineTo(W0, H0); g.closePath(); g.fill(); }/* (the green sweep down the right edge) */
+      gr = g.createLinearGradient(0, 0, 0, H0 * .5); gr.addColorStop(0, 'rgba(255,255,255,.38)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, W0, H0 * .5); return o; };
+    const sh = off(4, 64), g = sh.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.72)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
+    FACE = { white: mk(false), lime: mk(true), shade: sh }; }
+  // the orb: our own mark, a pearl-white ball with Miko's paw in green on it
+  function orbC() { if (ORB) return ORB; const o = off(128, 128), g = o.getContext('2d'); g.translate(64, 64);
+    let gr = g.createRadialGradient(-20, -24, 4, 0, 0, 60); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.55, '#dfe4e1'); gr.addColorStop(1, '#8e9893'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 60, 0, 6.2832); g.fill();
+    gr = g.createLinearGradient(0, -40, 0, 36); gr.addColorStop(0, '#a2e23c'); gr.addColorStop(1, '#3d8f12'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 17, 19, 15, 0, 0, 6.2832); g.fill();
+    for (const [x, y, a] of [[-26, -9, -.45], [-10, -24, -.14], [10, -24, .14], [26, -9, .45]]) { g.beginPath(); g.ellipse(x, y, 7.5, 10, a, 0, 6.2832); g.fill(); }
+    gr = g.createLinearGradient(0, -60, 0, -4); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -28, 42, 28, 0, 0, 6.2832); g.fill();
+    g.strokeStyle = 'rgba(60,70,65,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 59, 0, 6.2832); g.stroke(); return ORB = o; }
+  function orb(x, y, r, a = 1) { const ga = c.globalAlpha; c.globalAlpha = ga * a; c.imageSmoothingEnabled = true; c.drawImage(orbC(), x - r, y - r, r * 2, r * 2); c.imageSmoothingEnabled = false; c.globalAlpha = ga; }
+  // Miko as the dashboard's avatar: sitting up, white as the old avatars were, her red tuque and teal collar (60×86, feet at the bottom)
+  function avFig() { if (AVF) return AVF; const S = 4, o = off(60 * S, 86 * S), g = o.getContext('2d'); g.scale(S, S);
+    const B = g.createLinearGradient(6, 0, 54, 86); B.addColorStop(0, '#ffffff'); B.addColorStop(.6, '#e2e6e3'); B.addColorStop(1, '#b6bdb8');
+    const E = (x, y, rx, ry, rot, col, st = 1) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 6.2832); g.fill(); if (st) g.stroke(); };
+    const RR = (x, y, w, h, r, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.stroke(); };
+    g.strokeStyle = 'rgba(70,82,76,.3)'; g.lineWidth = .6;
+    E(18, 68, 11, 13, .15, B); E(42, 68, 11, 13, -.15, B); E(13, 82, 7, 3, 0, B); E(47, 82, 7, 3, 0, B); E(30, 57, 14, 22, 0, B);
+    RR(22.5, 58, 6, 25, 3, B); RR(31.5, 58, 6, 25, 3, B); E(25.5, 83, 4.8, 2.4, 0, B); E(34.5, 83, 4.8, 2.4, 0, B); RR(20.5, 37, 19, 3.4, 1.7, '#2fc4b2');
+    E(17, 29, 4.6, 9.5, .35, '#cdd3cf'); E(43, 29, 4.6, 9.5, -.35, '#cdd3cf'); E(30, 26, 13, 12, 0, B); E(30, 32.5, 7, 5, 0, '#ffffff');
+    E(30, 29.8, 2.4, 1.7, 0, '#3a403d', 0); E(25, 23.5, 1.3, 1.5, 0, '#3a403d', 0); E(35, 23.5, 1.3, 1.5, 0, '#3a403d', 0);
+    const T = g.createLinearGradient(0, 8, 0, 20); T.addColorStop(0, '#ee4c50'); T.addColorStop(1, '#b8262e'); g.fillStyle = T; g.beginPath(); g.ellipse(30, 19, 13.5, 11, 0, Math.PI, 6.2832); g.closePath(); g.fill(); g.stroke();
+    RR(16, 16.5, 28, 4.4, 2.2, '#f4f1ea'); E(30, 7, 3.6, 3.6, 0, '#f4f1ea'); return AVF = o; }
+  function mikoStand(x, y, a) { const w = Math.sin(t * 5) * 3, b = Math.sin(t * 1.6) * .5; c.globalAlpha = a * .2; c.fillStyle = '#26302a'; c.beginPath(); c.ellipse(x, y, 24, 3.6, 0, 0, 6.2832); c.fill(); c.globalAlpha = a;
+    c.strokeStyle = '#d3d8d4'; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + 10, y - 8); c.quadraticCurveTo(x + 24, y - 10, x + 24 + w, y - 22); c.stroke(); c.lineCap = 'butt';/* (her tail, wagging) */
+    c.imageSmoothingEnabled = true; c.drawImage(avFig(), x - 30, y - 86 + b, 60, 86 - b); c.imageSmoothingEnabled = false; c.globalAlpha = 1; }
+  // "XBOX 360", plain light type (our own lettering)
+  const word = (x, y, size, col, al = 1) => txt('XBOX 360', x, y, size, col, al, 300, size > 12 ? 4 : 3);
+  // a button as the pad shows it: a round key in its colour, then one word
+  function pad(k, wd, x, y, col, al = 0) { const kw = Math.max(10, mw('700 5.5px Inter, "Helvetica Neue", Arial, sans-serif', k) + 7), tot = kw + 4 + mw('500 7px Inter, "Helvetica Neue", Arial, sans-serif', wd), x0 = al ? x - tot / 2 : x;
+    rr(x0, y - 7.5, kw, 10, 5); c.fillStyle = col; c.fill(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = .5; c.stroke(); txt(k, x0 + kw / 2, y - .4, 5.5, '#ffffff', 1, 700); txt(wd, x0 + kw + 4, y, 7, '#f6f8f6', 0, 500); return tot; }
+  function drawStandby(focused) { rect(0, 0, LW, LH, '#0a0b0a'); const p = .7 + .3 * Math.sin(t * 2.2); glow(LW / 2, 94, 120, .12, 2); glow(LW / 2, 94, 36, .55 * p, 2); orb(LW / 2, 94, 19); word(LW / 2, 140, 12, '#c6ccc7');
+    if (focused) { c.globalAlpha = .55 + .45 * Math.sin(t * 3); pad('ENTER', 'Start', LW / 2, 172, '#5aa51c', 1); c.globalAlpha = 1; } }
+  // the boot: three ribbons of green light wind in, a flash, the white room with the orb and the name, then the dashboard
+  const BOOT = 3.6;
+  function drawBoot() { const k = bootT, cx = LW / 2, cy = 100; rect(0, 0, LW, LH, '#050605');
+    if (k < 2.2) { const fa = k < 1.8 ? 1 : clamp((2.2 - k) / .4, 0, 1); for (let j = 0; j < 3; j++) for (let i = 0; i < 14; i++) { const u = clamp((k - .15 - i * .022) / 1.6, 0, 1); if (u <= 0) continue;
+        const e = 1 - Math.pow(1 - u, 2), an = j * 2.094 + e * 5.2, rd = (1 - e) * 220 + 3; glow(cx - 64 + Math.cos(an) * rd, cy + Math.sin(an) * rd * .55, (i ? 5 : 12) * (1 - e * .4), (1 - i / 14) * fa, 2); } }
+    if (k > 1.6) { const f = clamp((k - 1.6) / .45, 0, 1); c.globalAlpha = f; rect(0, 0, LW, LH, '#eceeec'); glow(cx - 64, cy, 200, .7, 1); c.globalAlpha = 1; }
+    if (k > 1.75) { const u = eo((k - 1.75) / .55); orb(cx - 64, cy, 18 * (.55 + .45 * u), u); c.globalAlpha = clamp((k - 2.05) / .5, 0, 1); word(cx - 38, cy + 7, 20, '#59605b', 0); c.globalAlpha = 1; }
+    if (k > BOOT - .5) { c.globalAlpha = clamp((k - (BOOT - .5)) / .5, 0, 1); room(); c.globalAlpha = 1; } }
+  // the dashboard's own sounds, made here: airy for a tile, a wider swish for a section, a soft knock at a row's end, glass for select, falling for back, the boot's swell
+  function dsnd(k) { try { const a = audio && audio.ctx, out = audio && audio.out; if (!a || !out || !cfg.snd) return; const t0 = a.currentTime + .005;
+      const os = (f, f2, d, v, ty = 'sine', at = 0) => { const o = a.createOscillator(), g = a.createGain(), s = t0 + at; o.type = ty; o.frequency.setValueAtTime(f, s); if (f2 !== f) o.frequency.exponentialRampToValueAtTime(f2, s + d);
+        g.gain.setValueAtTime(.0001, s); g.gain.linearRampToValueAtTime(v, s + .006); g.gain.exponentialRampToValueAtTime(.0005, s + d); o.connect(g); g.connect(out); o.start(s); o.stop(s + d + .03); };
+      const air = (d, f, f2, v, at = 0, q = 1.4) => { const nb = audio.noise; if (!nb) return; const n = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(), s = t0 + at; n.buffer = nb; fl.type = 'bandpass'; fl.Q.value = q;
+        fl.frequency.setValueAtTime(f, s); fl.frequency.exponentialRampToValueAtTime(f2, s + d); g.gain.setValueAtTime(.0001, s); g.gain.linearRampToValueAtTime(v, s + d * .35); g.gain.exponentialRampToValueAtTime(.0005, s + d); n.connect(fl); fl.connect(g); g.connect(out); n.start(s, Math.random()); n.stop(s + d + .03); };
+      if (k === 'move') { air(.09, 1800, 4200, .045); os(2350, 2100, .045, .018); }
+      else if (k === 'row') { air(.2, 600, 3200, .07, 0, 1); os(660, 990, .14, .016, 'triangle'); }
+      else if (k === 'edge') { os(180, 150, .08, .05, 'triangle'); air(.05, 400, 300, .03); }
+      else if (k === 'ok') { os(1318, 1318, .22, .045); os(1976, 1976, .28, .035, 'sine', .035); air(.12, 4000, 8000, .02); }
+      else if (k === 'back') { os(988, 659, .16, .04, 'triangle'); air(.12, 3600, 1200, .03); }
+      else if (k === 'boot') { air(1.7, 200, 3000, .06, .1, .8); for (const [f, at] of [[330, 0], [494, .12], [659, .24], [988, .4]]) os(f, f, 2.4, .03, 'sine', 1.6 + at); os(1976, 1976, 1.4, .012, 'sine', 1.9); air(.5, 6000, 9000, .025, 1.65); }
+    } catch (e) { /* no audio */ } }
   // a key, as a little enamel tile: a hairline box, the key in caps; returns its width (al 1: centred on x)
   function chip(k, x, y, al = 0) { c.font = FONTS.chip || (FONTS.chip = '600 6px "Josefin Sans", "Gill Sans", sans-serif'); if (c.letterSpacing !== undefined) c.letterSpacing = LSP[1]; const w = c.measureText(k).width + 8, x0 = al ? x - w / 2 : x;
     c.fillStyle = 'rgba(243,234,216,.07)'; c.beginPath(); c.roundRect(x0, y - 7.5, w, 10.5, 2.5); c.fill(); c.strokeStyle = 'rgba(232,182,100,.55)'; c.lineWidth = .5; c.stroke(); caps(k, x0 + w / 2, y, 6, CREAM, 1, 1); return w; }
@@ -387,67 +450,65 @@ export function createConsole(canvas, audio, host = {}) {
   let AVC = null;
   try { const md = window.__mikoMedia, src = 'assets/home/miko_avatar.jpg'; if (md && md.has(src)) { const im = new Image(); im.onload = () => { const o = document.createElement('canvas'); o.width = o.height = 256; const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     const s = Math.min(im.naturalWidth, im.naturalHeight) * 0.4, cx = im.naturalWidth * 0.49, cy = im.naturalHeight * 0.4725; g.drawImage(im, cx - s / 2, cy - s / 2, s, s, 0, 0, 256, 256); AVC = o; redraw = true; }; im.src = src; } } catch (e) { /* the drawn one */ }
-  function avatar(x, y, r) { if (AVC) { c.save(); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(AVC, x - r, y - r, r * 2, r * 2); c.restore();
-      c.save(); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.strokeStyle = 'rgba(243,234,216,.55)'; c.lineWidth = .5; c.stroke(); c.restore(); return; }
-    c.save(); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.clip(); const g = c.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, '#2a3a6e'); g.addColorStop(1, '#141c3a'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+  const avP = (x, y, r, sq) => { c.beginPath(); if (sq) c.roundRect(x - r, y - r, r * 2, r * 2, r * .22); else c.arc(x, y, r, 0, 6.2832); };
+  function avatar(x, y, r, sq) { if (AVC) { c.save(); avP(x, y, r, sq); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(AVC, x - r, y - r, r * 2, r * 2); c.restore();
+      c.save(); avP(x, y, r, sq); c.strokeStyle = 'rgba(243,234,216,.55)'; c.lineWidth = .5; c.stroke(); c.restore(); return; }
+    c.save(); avP(x, y, r, sq); c.clip(); const g = c.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, '#2a3a6e'); g.addColorStop(1, '#141c3a'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
     const s = r / 10; c.translate(x, y + s * 1.5); c.scale(s, s); c.fillStyle = '#1c274c'; c.beginPath(); c.ellipse(0, 11, 9, 4, 0, 0, 6.2832); c.fill(); c.fillStyle = '#2fc4b2'; c.fillRect(-5, 6.5, 10, 1.6);
     c.fillStyle = '#7a3a1c'; for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * 6.2, 0, 2.4, 5, sx * -.25, 0, 6.2832); c.fill(); } c.fillStyle = '#c8703a'; c.beginPath(); c.ellipse(0, -.5, 5.6, 6, 0, 0, 6.2832); c.fill();
     c.fillStyle = '#f0d4b4'; c.beginPath(); c.ellipse(0, 2.6, 3.2, 2.6, 0, 0, 6.2832); c.fill(); c.fillStyle = '#16100c'; c.beginPath(); c.ellipse(0, 1.4, 1.3, .9, 0, 0, 6.2832); c.fill(); c.beginPath(); c.arc(-2.2, -1.4, .75, 0, 6.2832); c.arc(2.2, -1.4, .75, 0, 6.2832); c.fill();
     c.fillStyle = '#d8343c'; c.beginPath(); c.ellipse(0, -4.5, 5.8, 4.4, 0, Math.PI, 6.2832); c.fill(); c.fillStyle = '#f4efe6'; c.beginPath(); c.roundRect(-6, -5.4, 12, 2, 1); c.fill(); c.beginPath(); c.arc(0, -9.6, 1.7, 0, 6.2832); c.fill(); c.restore(); }
 
-  // ---- the home: profile, clock and tabs on top, the focused item's hero and card, the row of icons, the notes
-  const GH = 50, GHH = 92, ROWY = 168;
-  function drawTop(ap) { c.globalAlpha = ap;
-    const rec = hs.recent.length && BYID[hs.recent[0]] ? BYID[hs.recent[0]].name : 'Old Port', nw = Math.max(mw('italic 400 9px Fraunces, Georgia, serif', 'Miko'), mw('600 5px "Josefin Sans", "Gill Sans", sans-serif', rec.toUpperCase(), 1)) + 38;
-    rr(10, 9, nw, 24, 12); c.fillStyle = 'rgba(8,10,24,.45)'; c.fill(); c.strokeStyle = 'rgba(243,234,216,.1)'; c.lineWidth = .5; c.stroke(); avatar(22, 21, 9);
-    disc(29, 27.5, 2.6, '#0a0d1c'); disc(29, 27.5, 1.7, '#2fc4b2'); serif('Miko', 36, 20.5, 9, CREAM); caps(rec, 36, 28.5, 5, MUTED, 0, 1);
-    const d = new Date(), hh = d.getHours(), mm = d.getMinutes(); c.font = FONTS.clock || (FONTS.clock = '400 17px "Josefin Sans", "Gill Sans", sans-serif'); if (c.letterSpacing !== undefined) c.letterSpacing = LSP[1]; c.textAlign = 'center'; c.fillStyle = CREAM; c.fillText((hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm, LW / 2, 25);
-    const F = '600 5.6px "Josefin Sans", "Gill Sans", sans-serif', ws = TABS.map(n => mw(F, n.toUpperCase(), 1) + 14), tw = ws.reduce((a, b) => a + b, 0) + 4; let x = LW / 2 - tw / 2 + 2;
-    rr(LW / 2 - tw / 2, 31, tw, 13, 6.5); c.fillStyle = 'rgba(8,10,24,.45)'; c.fill(); c.strokeStyle = 'rgba(243,234,216,.1)'; c.lineWidth = .5; c.stroke();
-    const xs = []; for (let i = 0; i < TABS.length; i++) { xs.push(x); x += ws[i]; } tabX = lerp(tabX || xs[ti], xs[ti], Math.min(1, lastDt * 14 || 1)); const tw2 = ws[ti];
-    rr(tabX, 33, tw2, 9, 4.5); c.fillStyle = CREAM; c.fill(); if (zone === 0) { rr(tabX - 1.6, 31.4, tw2 + 3.2, 12.2, 6.1); c.strokeStyle = GOLD; c.lineWidth = .9; c.stroke(); }
-    for (let i = 0; i < TABS.length; i++) caps(TABS[i], xs[i] + ws[i] / 2, 39.9, 5.6, i === ti ? INK : MUTED, 1, 1); c.globalAlpha = 1; }
-  function drawNote(dt) { if (!note && NQ.length && homeT > .8) { note = NQ.shift(); note.t = 0; } if (!note) return; note.t += dt; const k = note.t, sl = 1 - Math.min(eo(k / .45), eo((5.6 - k) / .45)); if (k > 5.6) { note = null; return; }
-    const w = 118, h = 34, x = LW - 10 - w + sl * (w + 16), y = 9; c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 10 * SC; c.shadowOffsetY = 2 * SC; rr(x, y, w, h, 8); c.fillStyle = 'rgba(16,20,40,.92)'; c.fill(); c.restore(); rr(x, y, w, h, 8); c.strokeStyle = 'rgba(243,234,216,.12)'; c.lineWidth = .5; c.stroke();
-    if (note.e) art(note.e, x + 5, y + 5, 24, 24, 5); caps(note.k, x + 34, y + 12.5, 5, GOLD, 0, 2); fitSerif(note.e ? note.e.name : '', x + 34, y + 22.5, 8.5, CREAM, w - 40); if (note.s !== undefined) txt(String(note.s), x + 34, y + 30.5, 6, MUTED, 0, 600); else caps(studioName(note.e && note.e.studio), x + 34, y + 30, 4.6, FAINT, 0, 1); }
+  // ---- the home: the green room, the row of tiles (the focused one big in front, the rest going back), Miko, the sections, the profile, the keys, the orb
+  function geo(p) { if (p >= 0) { const s = Math.pow(RW, p), sh = Math.pow(RH, p), h = H0 * sh; GG[0] = X0 + W0 * (1 - s) / (1 - RW) + p * 3; GG[1] = CY + (HZ - CY) * (1 - sh) - h / 2; GG[2] = W0 * s; GG[3] = h; }
+    else { GG[0] = X0 + p * (W0 + 6); GG[1] = CY - H0 / 2; GG[2] = W0; GG[3] = H0; } return GG; }
+  const fitTxt = (s, x, y, size, col, maxW, w = 500) => { const m = mw(`${w} ${size}px Inter, "Helvetica Neue", Arial, sans-serif`, s); txt(s, x, y, m > maxW ? size * maxW / m : size, col, 0, w); };
+  // a setting's or a channel's icon, in strokes (centre x, y; s 1: about 30 wide)
+  function sysIcon(e, x, y, s, col) { c.save(); c.translate(x, y); c.scale(s, s); c.strokeStyle = col; c.lineWidth = 2; c.lineCap = c.lineJoin = 'round'; c.beginPath(); const v = !!cfg[e.id];
+    if (e.media) { c.roundRect(-15, -11, 30, 20, 3); c.moveTo(-6, 13); c.lineTo(6, 13); c.stroke(); txt(String(e.ch + 1), 0, 4.5, 12, col, 1, 600); c.restore(); return; }
+    if (e.id === 'snd') { c.moveTo(-14, -4); c.lineTo(-9, -4); c.lineTo(-2, -10); c.lineTo(-2, 10); c.lineTo(-9, 4); c.lineTo(-14, 4); c.closePath(); if (v) { c.moveTo(4, -5); c.quadraticCurveTo(9, 0, 4, 5); c.moveTo(8, -9); c.quadraticCurveTo(16, 0, 8, 9); } }
+    else if (e.id === 'shake') { for (let i = 0; i < 3; i++) { c.rect(-16 + i * 3, -9 + i * 2, 26, 14); if (!v) break; } }
+    else if (e.id === 'intro') { c.moveTo(-10, -10); c.lineTo(12, 0); c.lineTo(-10, 10); c.closePath(); if (!v) { c.moveTo(-16, 14); c.lineTo(16, -14); } }
+    else { for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 6; xx++) if (!v || (xx + yy) & 1) c.rect(-15 + xx * 5, -10 + yy * 5, 3, 3); } c.stroke(); c.restore(); }
+  function tile(e, X, Y, w, h, a, on) { if (X > LW || X + w < 0 || a <= .01) return; const r = Math.max(1.5, w * .035), k = w / W0;
+    c.globalAlpha = a * .16; rr(X + 1.5, Y + 2.5, w, h, r); c.fillStyle = '#1a2a10'; c.fill(); c.globalAlpha = a;
+    if (e.set || e.media) { faces(); c.save(); rr(X, Y, w, h, r); c.clip(); c.imageSmoothingEnabled = true; c.drawImage(e.media ? FACE.lime : FACE.white, X, Y, w, h); c.imageSmoothingEnabled = false; c.restore();
+      const off2 = e.set && !cfg[e.id]; sysIcon(e, X + w * .46, Y + h * .42, k * 1.3, e.media ? '#ffffff' : off2 ? '#aab0ac' : '#5b645f');
+      if (w > 44) { const col = e.media ? '#ffffff' : '#46504a';/* (the tiles behind the focused one wear their names top left, clear of Miko) */
+        if (!on) fitTxt(e.media ? e.top : e.name, X + 6 * k, Y + 12 * k, 8.5 * k, col, w * .7);
+        else { fitTxt(e.media ? e.top : e.name, X + 7 * k, Y + h - (e.media && e.sub ? 15 : 8) * k, 9 * k, col, w * .7);
+          if (e.media && e.sub) fitTxt(e.sub, X + 7 * k, Y + h - 6 * k, 6.5 * k, 'rgba(255,255,255,.85)', w * .7, 400); if (e.set) txt(off2 ? 'Off' : 'On', X + 7 * k, Y + 12 * k, 6.5 * k, off2 ? '#8a918c' : '#5aa51c', 0, 600); } } }
+    else { art(e, X, Y, w, h, r); if (!e.logo && w > 44) { c.save(); rr(X, Y, w, h, r); c.clip(); c.imageSmoothingEnabled = true; const sh = FACE ? FACE.shade : (faces(), FACE.shade);
+        if (on) c.drawImage(sh, X, Y + h * .45, w, h * .55); else { c.translate(0, Y + h * .5); c.scale(1, -1); c.drawImage(sh, X, 0, w, h * .5); }
+        c.restore(); c.imageSmoothingEnabled = false; fitTxt(e.name, X + 7 * k, on ? Y + h - 8 * k : Y + 13 * k, (on ? 11 : 10) * k, '#ffffff', w - 14 * k, 600); } }
+    rr(X, Y, w, h, r); c.strokeStyle = on ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.4)'; c.lineWidth = on ? .9 : .5; c.stroke(); c.globalAlpha = 1; }
+  // the sections: the one at hand big with its mark, the ones above it smaller and fading (the one below shows only as it comes up)
+  function drawSections(ap) { for (let i = 0; i < SECT.length; i++) { const d = secP - i; if (d < -.6 || d > 3.7) continue;
+      const y = 68 - (d > 0 ? 16 * Math.min(d, 1) + 11 * Math.max(0, d - 1) : d * 14), size = d < 1 ? lerp(15, 10, clamp(d, 0, 1)) : 10 - (d - 1) * .8, a = ap * (d < 0 ? clamp(1 + d * 1.8, 0, 1) : d < 1 ? lerp(1, .8, d) : clamp(.8 - (d - 1) * .26, 0, 1));
+      c.globalAlpha = a * .35; txt(SECT[i].name, 24.6, y + .7, size, '#2c5a10', 0, 400); c.globalAlpha = a; txt(SECT[i].name, 24, y, size, '#ffffff', 0, 400);
+      const m = clamp(1 - Math.abs(d) * 1.5, 0, 1); if (m > 0) { c.globalAlpha = a * m; rect(18, y - 7, 3, 3, '#ffffff'); } } c.globalAlpha = 1; }
+  function drawProfile(ap) { c.globalAlpha = ap; avatar(352, 22, 11, true); txt('Miko', 336, 21, 9.5, '#ffffff', 2, 500); const s = String(GS); txt(s, 326, 32.5, 7.5, '#ffffff', 2, 500);
+    c.beginPath(); c.arc(331.5, 30, 3.6, 0, 6.2832); c.strokeStyle = '#ffffff'; c.lineWidth = .7; c.stroke(); txt('G', 331.5, 32, 4.6, '#ffffff', 1, 700); c.globalAlpha = 1; }
+  // news (a new game, a new best): a dark slip that drops in at the top, the orb on it
+  function drawNote(dt) { if (!note && NQ.length && homeT > .8) { note = NQ.shift(); note.t = 0; } if (!note) return; note.t += dt; const k = note.t; if (k > 5.2) { note = null; return; }
+    const sl = Math.min(eo(k / .4), eo((5.2 - k) / .4)), w = 150, h = 22, x = (LW - w) / 2, y = -h - 2 + sl * (h + 10); c.globalAlpha = .94; rr(x, y, w, h, 11); c.fillStyle = '#26292a'; c.fill(); c.globalAlpha = 1; c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = .5; c.stroke();
+    orb(x + 11, y + 11, 7); txt(note.k, x + 22, y + 9, 5.5, '#9fd85a', 0, 600); fitTxt((note.e ? note.e.name : '') + (note.s !== undefined ? '  ' + note.s : ''), x + 22, y + 17.5, 7.5, '#ffffff', w - 30); }
   const eo = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
-  function drawHero(e, ap) { const k = eo(heroT * 3.2), dx = (1 - k) * 8; c.globalAlpha = ap * k;
-    const ax = 16 + dx, aw = 172; c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 14 * SC; c.shadowOffsetY = 4 * SC; rr(ax, GH, aw, GHH, 9); c.fillStyle = '#000'; c.fill(); c.restore(); art(e, ax, GH, aw, GHH, 9);
-    c.save(); rr(ax, GH, aw, GHH, 9); c.clip(); const g = c.createLinearGradient(0, GH + GHH * .45, 0, GH + GHH); g.addColorStop(0, 'rgba(4,5,14,0)'); g.addColorStop(1, 'rgba(4,5,14,.78)'); c.fillStyle = g; c.fillRect(ax, GH, aw, GHH); c.restore();
-    rr(ax, GH, aw, GHH, 9); c.strokeStyle = 'rgba(243,234,216,.14)'; c.lineWidth = .5; c.stroke();
-    if (!e.logo) { c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 6 * SC; fitSerif(e.name, ax + 10, GH + GHH - 11, 19, CREAM, aw - 20); c.restore(); }/* (a catalogue cover carries its own logo) */
-    const cx = 196 + dx * 1.6, cw = 172; rr(cx, GH, cw, GHH, 9); c.fillStyle = 'rgba(243,234,216,.055)'; c.fill(); c.strokeStyle = 'rgba(243,234,216,.1)'; c.lineWidth = .5; c.stroke();
-    if (e.set) { caps('SETTING', cx + 11, GH + 15, 5, GOLD, 0, 2); serif(e.name, cx + 11, GH + 33, 14, CREAM); txt(e.desc, cx + 11, GH + 45, 6.6, MUTED, 0, 400); rect(cx + 11, GH + 55, cw - 22, .5, 'rgba(243,234,216,.12)'); serif(cfg[e.id] ? 'On' : 'Off', cx + 11, GH + 78, 18, cfg[e.id] ? GOLD : MUTED); }
-    else if (e.media) { caps('CHANNEL ' + (e.ch + 1), cx + 11, GH + 15, 5, GOLD, 0, 2); const p = e.name.split(' · '); fitSerif(p[0], cx + 11, GH + 33, 13, CREAM, cw - 22); if (p[1]) caps(p[1], cx + 11, GH + 45, 5.4, MUTED, 0, 1); }
-    else { caps(studioName(e.studio) || 'FANAL', cx + 11, GH + 15, 5, GOLD, 0, 2); fitSerif(e.desc, cx + 11, GH + 30, 10.5, CREAM, cw - 22); rect(cx + 11, GH + 40, cw - 22, .5, 'rgba(243,234,216,.12)');
-      let yy = GH + 54; for (const [kk, w] of (e.keys || []).slice(0, 2)) { keyLine(kk, w, cx + 11, yy, MUTED); yy += 13; }
-      if (!e.noScore) { caps('BEST', cx + cw - 11, GH + 55, 5, FAINT, 2, 2); serif(String(best(e)), cx + cw - 11, GH + 74, 17, best(e) ? GOLD : MUTED, 2); }
-      caps(e.look === 'retro' ? 'RETRO' : e.look === 'flat2d' ? '2D' : '3D', cx + cw - 11, GH + 86, 4.6, FAINT, 2, 2); }
-    c.globalAlpha = 1; }
-  function drawRow(L, s, ap) { pos[ti] = lerp(pos[ti], s, Math.min(1, lastDt * 12 || 1)); const S0 = 28, S1 = 40, G = 8, xs = []; let x = 0;
-    for (let i = 0; i < L.length; i++) { const f = clamp(1 - Math.abs(i - pos[ti]), 0, 1), w = lerp(S0, S1, f); xs.push([x, w]); x += w + G; }
-    const fx = xs[s][0] + xs[s][1] / 2, tgt = clamp(fx - 120, 0, Math.max(0, x - G - (LW - 32))); scroll = lerp(scroll, tgt, Math.min(1, lastDt * 10 || 1));
-    for (let i = 0; i < L.length; i++) { const [x0, w] = xs[i], X = 16 + x0 - scroll; if (X > LW + 4 || X + w < -4) continue; const on = i === s, a = ap * (on ? 1 : .62) * clamp((LW - 4 - X) / 30, 0, 1) * clamp((X + w + 4) / 30, 0, 1); c.globalAlpha = a;
-      const Y = ROWY - w / 2 - (on ? 2 : 0); if (on) { glow(X + w / 2, Y + w / 2, w * .9, .16 * a); c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 8 * SC; c.shadowOffsetY = 3 * SC; rr(X, Y, w, w, w * .22); c.fillStyle = '#000'; c.fill(); c.restore(); }
-      art(L[i], X, Y, w, w, w * .22); rr(X, Y, w, w, w * .22); c.strokeStyle = on ? 'rgba(243,234,216,.4)' : 'rgba(243,234,216,.1)'; c.lineWidth = .5; c.stroke();
-      if (on && zone === 1 && !more) { rr(X - 2, Y - 2, w + 4, w + 4, w * .22 + 2); c.strokeStyle = GOLD; c.lineWidth = 1; c.stroke(); } }
-    c.globalAlpha = ap; const [x0, w] = xs[s], X = 16 + x0 - scroll, PW = L[s].set || L[s].media ? 30 : 26, P2 = 15, py = ROWY + 24, tot = L[s].set || L[s].media ? PW : PW + 4 + P2, px = clamp(X + w / 2 - tot / 2, 12, LW - 12 - tot);
-    pillX = lerp(pillX || px, px, Math.min(1, lastDt * 14 || 1)); const lab = L[s].set ? (cfg[L[s].id] ? 'ON' : 'OFF') : L[s].media ? 'WATCH' : 'PLAY';
-    pill(lab, pillX, py, PW, 10, true, zone === 2 && pi === 0 && !more); if (!L[s].set && !L[s].media) pill('···', pillX + PW + 4, py, P2, 10, false, zone === 2 && pi === 1 && !more);
-    if (L.length > 1) { const rt = pillX + tot > LW - 56; caps((s + 1) + ' / ' + L.length, rt ? 16 : LW - 16, ROWY + 31, 5, FAINT, rt ? 0 : 2, 1); }/* (at the row's end the pills sit where the count was: it moves to the left) */ c.globalAlpha = 1; }
-  function drawMore(e) { c.fillStyle = 'rgba(4,5,12,.62)'; c.fillRect(0, 0, LW, LH); const w = 208, h = 124, x = (LW - w) / 2, y = 46; c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 18 * SC; rr(x, y, w, h, 10); c.fillStyle = 'rgba(16,20,40,.96)'; c.fill(); c.restore();
-    rr(x, y, w, h, 10); c.strokeStyle = 'rgba(243,234,216,.14)'; c.lineWidth = .5; c.stroke(); art(e, x + 12, y + 12, 52, 52, 10);
-    caps(studioName(e.studio) || 'FANAL', x + 74, y + 22, 5, GOLD, 0, 2); fitSerif(e.name, x + 74, y + 38, 14, CREAM, w - 86); txt(e.desc, x + 74, y + 50, 6.4, MUTED, 0, 400);
-    let yy = y + 82; for (const [kk, ww] of e.keys || []) { keyLine(kk, ww, x + 12, yy, MUTED); yy += 13; } if (!e.noScore) { caps('BEST', x + w - 12, y + 82, 5, FAINT, 2, 2); serif(String(best(e)), x + w - 12, y + 100, 16, best(e) ? GOLD : MUTED, 2); }
-    pill('PLAY', x + w - 12 - 30, y + h - 18, 30, 10, true, true); }
-  function drawHome() { const ap = clamp(homeT * 3, 0, 1), L = items(ti); sel[ti] = Math.min(sel[ti], L.length - 1); const e = L[sel[ti]], key = ti + ':' + sel[ti]; if (key !== heroKey) { heroKey = key; heroT = 0; }
-    easeTint(e, lastDt); tinted(ap); skyline(.55); flies(.7); drawTop(ap); drawHero(e, ap); drawRow(L, sel[ti], ap); drawNote(lastDt); if (more) drawMore(e); }
+  function drawHome() { const ap = clamp(homeT * 2.5, 0, 1), L = SECT[si].L; sel[si] = clamp(sel[si], 0, L.length - 1); const s = sel[si], e = L[s], dk = Math.min(1, lastDt * 10 || 1);
+    secP = lerp(secP, si, dk); if (Math.abs(secP - si) < .002) secP = si; pos[si] = lerp(pos[si], s, Math.min(1, lastDt * 12 || 1));
+    room(); for (const f of FF) { const x = (f.x + t * f.v * .4) % LW, y = f.y * .5; glow(x, y, 3 + f.v * .4, .1 + .06 * Math.sin(t + f.p), 1); }/* (soft lights drifting in the green) */
+    const dv = si - secP, oy = dv * 46, ra = ap * clamp(1 - Math.abs(dv) * 1.6, 0, 1), sx = (1 - eo(homeT * 1.6)) * 60;
+    for (let i = L.length - 1; i >= 0; i--) { const p = i - pos[si]; if (p > 7) continue; const G = geo(p); tile(L[i], G[0] + sx * (1 + Math.max(0, p)), G[1] + oy, G[2], G[3], ra * clamp(1 + p * .7, 0, 1) * clamp((7 - p) / 2, 0, 1), i === s); }
+    if (e) { const by = CY + H0 / 2 + 11 + oy; c.globalAlpha = ra; txt((s + 1) + ' of ' + L.length, X0, by, 6.5, '#585f5a', 0, 500);
+      if (!e.set && !e.media && !e.noScore && best(e)) txt('Best ' + best(e), X0 + W0, by, 6.5, '#585f5a', 2, 500); c.globalAlpha = 1; }
+    mikoStand(172, 195, ap); drawSections(ap); drawProfile(ap);
+    c.globalAlpha = ap; const pw = pad('ENTER', 'Select', 20, 205, '#5aa51c'); pad('C', 'Back', 20 + pw + 12, 205, '#c8362e'); orb(360, 195, 10); c.globalAlpha = 1; drawNote(lastDt); }
   // ---- a game's title: its studio, name, line, keys and best, over its cover (or its own live picture, attract)
   function drawTitle() { const e = cur, k = eo(titleT * 3); easeTint(e, lastDt);
     const live = e.attract && e.init; if (live) { c.save(); e.attract(lastDt); c.restore(); const g = c.createLinearGradient(0, 0, LW * .75, 0); g.addColorStop(0, 'rgba(4,5,14,.86)'); g.addColorStop(.6, 'rgba(4,5,14,.35)'); g.addColorStop(1, 'rgba(4,5,14,0)'); c.fillStyle = g; c.fillRect(0, 0, LW, LH); }
     else { tinted(1); skyline(.3); flies(.6); const x = 22, y = 46 + (1 - k) * 8, w = 172, h = 100; c.globalAlpha = k; c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 18 * SC; c.shadowOffsetY = 5 * SC; rr(x, y, w, h, 10); c.fillStyle = '#000'; c.fill(); c.restore(); art(e, x, y, w, h, 10); rr(x, y, w, h, 10); c.strokeStyle = 'rgba(243,234,216,.16)'; c.lineWidth = .5; c.stroke(); }
     const tx = live ? 24 : 210, mx = live ? 200 : LW - tx - 14; c.globalAlpha = k;
-    caps(studioName(e.studio) || 'FANAL', tx, 58, 5.4, GOLD, 0, 2); { const h0 = e.logo ? e.logo(-999, -999, 100, 0) : 0; if (h0) { const lw = Math.min(mx, 150, 26 * 100 / h0); e.logo(tx + lw / 2, 74, lw, 1); } else fitSerif(e.name, tx, 80, live ? 24 : 20, CREAM, mx); }/* (the game's own logo stands for its name) */ txt(e.desc, tx, 93, 6.8, MUTED, 0, 400);
+    caps(studioName(e.studio) || 'XBOX 360', tx, 58, 5.4, GOLD, 0, 2); { const h0 = e.logo ? e.logo(-999, -999, 100, 0) : 0; if (h0) { const lw = Math.min(mx, 150, 26 * 100 / h0); e.logo(tx + lw / 2, 74, lw, 1); } else fitSerif(e.name, tx, 80, live ? 24 : 20, CREAM, mx); }/* (the game's own logo stands for its name) */ txt(e.desc, tx, 93, 6.8, MUTED, 0, 400);
     let yy = 114; for (const [kk, w] of e.keys) { keyLine(kk, w, tx, yy); yy += 13; } if (!e.noScore) { caps('BEST', tx, yy + 8, 5, FAINT, 0, 2); serif(String(best(e)), tx, yy + 23, 15, best(e) ? GOLD : MUTED); }
     c.globalAlpha = k * (e.init ? .75 + .25 * Math.sin(t * 3) : .35); pill('ENTER  PLAY', LW - 18 - 56, 180, 56, 12, true, false); c.globalAlpha = 1; }
   function panel(title, a, b, keys) { c.fillStyle = 'rgba(4,5,12,.6)'; c.fillRect(0, 0, LW, LH); const x = 94, y = 54, w = 196, h = 108; c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 18 * SC; rr(x, y, w, h, 10); c.fillStyle = 'rgba(16,20,40,.95)'; c.fill(); c.restore();
@@ -462,25 +523,25 @@ export function createConsole(canvas, audio, host = {}) {
     else { c.save(); if (shake > 0 && cfg.shake) c.translate(R(-2, 2) * Math.min(1, shake * 4), R(-2, 2) * Math.min(1, shake * 4)); pDrew = false; cur.draw(); if (!pDrew) drawParts(); drawFloats(lastDt, cur === quay ? quay.cam : 0); c.restore();
       if (mode === 'pause') panel('Paused', '', '', focused ? ['P', 'resume', 'C', 'home'] : null); else if (mode === 'over') panel(cur.overTitle || 'Game over', String(cur.score), newHi ? 'NEW BEST' : 'BEST ' + best(cur), overT > .6 ? ['ENTER', 'again', 'C', 'home'] : null); } }
   let lastDt = 0;
-  function end() { if (mode !== 'play') return; mode = 'over'; overT = 0; newHi = !cur.noScore && cur.score > best(cur); if (newHi) { hs[cur.id] = cur.score; saveHs(); NQ.push({ k: 'NEW BEST', e: cur, s: cur.score }); } if (newHi) rec('shared/best', .45, SFX.over); else SFX.over(); synth.music.stop(); for (const k in held) held[k] = false; }
+  function end() { if (mode !== 'play') return; mode = 'over'; overT = 0; newHi = !cur.noScore && cur.score > best(cur); if (newHi) { hs[cur.id] = cur.score; saveHs(); NQ.push({ k: 'New best', e: cur, s: cur.score }); } if (newHi) rec('shared/best', .45, SFX.over); else SFX.over(); synth.music.stop(); for (const k in held) held[k] = false; }
   function play() { if (!cur.init) return; for (const k in held) held[k] = false; clearParts(); shake = 0; cur.overTitle = ''; cur.init(); mode = 'play'; SFX.ok(); const r = hs.recent, i = r.indexOf(cur.id); if (i >= 0) r.splice(i, 1); r.unshift(cur.id); r.length = Math.min(r.length, 6); saveHs(); }
-  function launch(e) { if (e.set) { cfg[e.id] = cfg[e.id] ? 0 : 1; saveHs(); SFX.ok(); return; }
-    if (e.media) { SFX.ok(); if (host.tune) host.tune(e.ch); return; }
-    cur = e; state = 'game'; more = false; load(e); SFX.ok(); if (cfg.intro && e.studio && STUDIOS[e.studio]) { mode = 'intro'; introT = 0; synth.sting(STUDIOS[e.studio].sting); } else { mode = 'title'; titleT = 0; } }
-  function goHome() { if (cur && cur.exit && cur.init) cur.exit(); synth.stopAll(); state = 'home'; ext = null; cur = null; homeT = 1; zone = 1; redraw = true; for (const k in held) held[k] = false; }
+  function launch(e) { if (e.set) { cfg[e.id] = cfg[e.id] ? 0 : 1; saveHs(); dsnd('ok'); return; }
+    if (e.media) { dsnd('ok'); if (host.tune) host.tune(e.ch); return; }
+    cur = e; state = 'game'; load(e); dsnd('ok'); if (cfg.intro && e.studio && STUDIOS[e.studio]) { mode = 'intro'; introT = 0; synth.sting(STUDIOS[e.studio].sting); } else { mode = 'title'; titleT = 0; } }
+  function goHome() { if (cur && cur.exit && cur.init) cur.exit(); synth.stopAll(); state = 'home'; ext = null; cur = null; homeT = 1; welcome(); gscore(); redraw = true; for (const k in held) held[k] = false; }
   const NAV = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Enter', 'Backspace', 'KeyP', 'ShiftLeft', 'ShiftRight', 'KeyZ']);
   const isGo = k => k === 'Enter' || k === 'Space';
-  function homeKey(code) { const L = items(ti), n = L.length, s0 = sel[ti], t0 = ti, z0 = zone, p0 = pi, LFT = code === 'ArrowLeft' || code === 'KeyA', RGT = code === 'ArrowRight' || code === 'KeyD', UP = code === 'ArrowUp' || code === 'KeyW', DN = code === 'ArrowDown' || code === 'KeyS';
-    if (more) { if (isGo(code)) { more = false; launch(L[sel[ti]]); } else if (code === 'Backspace' || UP || DN || LFT || RGT) { more = false; SFX.back(); } return; }
-    if (zone === 0) { if (LFT) ti = Math.max(0, ti - 1); else if (RGT) ti = Math.min(TABS.length - 1, ti + 1); else if (DN || isGo(code)) zone = 1; else if (code === 'Backspace') zone = 1; }
-    else if (zone === 1) { if (LFT) sel[ti] = Math.max(0, sel[ti] - 1); else if (RGT) sel[ti] = Math.min(n - 1, sel[ti] + 1); else if (UP) zone = 0; else if (DN) { zone = 2; pi = 0; } else if (isGo(code)) launch(L[sel[ti]]); else if (code === 'Backspace') { state = 'standby'; SFX.back(); return; } }
-    else { const two = !L[sel[ti]].set && !L[sel[ti]].media; if (LFT) pi = 0; else if (RGT && two) pi = 1; else if (UP || code === 'Backspace') zone = 1; else if (isGo(code)) { if (pi === 1 && two) { more = true; SFX.ok(); } else launch(L[sel[ti]]); } }
-    if (ti !== t0) { scroll = 0; pos[ti] = sel[ti]; }
-    if (ti !== t0 || sel[ti] !== s0 || zone !== z0 || pi !== p0) { SFX.move(); const f = items(ti)[sel[ti]]; if (f && f.studio && STUDIOS[f.studio]) synth.stingLoad(STUDIOS[f.studio].sting); } }/* (the focused game's studio instrument decoded before its intro) */
+  function homeKey(code) { const L = SECT[si].L, n = L.length, s0 = sel[si], t0 = si, LFT = code === 'ArrowLeft' || code === 'KeyA', RGT = code === 'ArrowRight' || code === 'KeyD', UP = code === 'ArrowUp' || code === 'KeyW', DN = code === 'ArrowDown' || code === 'KeyS';
+    if (LFT || RGT) { sel[si] = clamp(sel[si] + (RGT ? 1 : -1), 0, n - 1); if (sel[si] === s0) dsnd('edge'); }
+    else if (UP || DN) { si = clamp(si + (DN ? 1 : -1), 0, SECT.length - 1); if (si === t0) dsnd('edge'); else { dsnd('row'); pos[si] = sel[si]; } }
+    else if (isGo(code)) { if (L[sel[si]]) launch(L[sel[si]]); return; }
+    else if (code === 'Backspace') { state = 'standby'; dsnd('back'); return; }
+    if (sel[si] !== s0 && si === t0) dsnd('move');
+    if (si !== t0 || sel[si] !== s0) { const f = SECT[si].L[sel[si]]; if (f && f.studio && STUDIOS[f.studio]) synth.stingLoad(STUDIOS[f.studio].sting); } }/* (the focused game's studio instrument decoded before its intro) */
 
   return {
     names: LIST.map(e => e.name), ids: LIST.map(e => e.id), list: LIST, kit: KIT,
-    get level() { return state === 'standby' ? 0 : state === 'game' ? 2 : 1; }, get ext() { return ext; }, get state() { return state + (state === 'home' ? ':' + TABS[ti] + ':' + sel[ti] + (zone !== 1 ? ':z' + zone : '') : state === 'game' ? ':' + cur.id + ':' + mode : ''); },
+    get level() { return state === 'standby' ? 0 : state === 'game' ? 2 : 1; }, get ext() { return ext; }, get state() { return state + (state === 'home' ? ':' + SECT[si].name + ':' + sel[si] : state === 'game' ? ':' + cur.id + ':' + mode : ''); },
     get playing() { return state === 'game' && mode === 'play'; }, get dither() { return !!cfg.dither; },
     resize(s) { const w = Math.round(LW * s), h = Math.round(LH * s); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; skyC = null; } SC = w / LW; redraw = true; },
     // true: the picture changed (home.js uploads the texture only then)
@@ -490,29 +551,29 @@ export function createConsole(canvas, audio, host = {}) {
       const frozen = state === 'game' && (mode === 'pause' || (!focused && mode !== 'title' && mode !== 'intro'));
       if (frozen) { if (!redraw) return false; lastDt = 0; draw(focused); redraw = false; return true; }
       if (!focused && (frame & 1) && !redraw) return false;/* idling in the room: half rate */
-      if (!focused) dt *= 2; lastDt = dt; t += dt; shake = Math.max(0, shake - dt); heroT += dt;
-      if (state === 'boot') { bootT += dt; if (bootT > 3.1) { state = 'home'; homeT = 0; } } else if (state === 'home') homeT += dt;
+      if (!focused) dt *= 2; lastDt = dt; t += dt; shake = Math.max(0, shake - dt);
+      if (state === 'boot') { bootT += dt; if (bootT > BOOT) { state = 'home'; homeT = 0; } } else if (state === 'home') homeT += dt;
       else if (state === 'game') { if (mode === 'play') { cur.step(dt); stepParts(dt); } else if (mode === 'over') { overT += dt; stepParts(dt); } else if (mode === 'title') titleT += dt; else if (mode === 'intro') introT += dt; }
       draw(focused); redraw = false; return true; },
     key(code, down) { if (ext) return false;
-      if (state === 'standby') { if (down && isGo(code)) { state = 'boot'; bootT = 0; SFX.boot(); return true; } return false; }
+      if (state === 'standby') { if (down && isGo(code)) { state = 'boot'; bootT = 0; dsnd('boot'); return true; } return false; }
       const playing = state === 'game' && mode === 'play'; if (!playing && !NAV.has(code)) return false; if (!down) { held[code] = false; return true; } redraw = true;
       if (state === 'boot') { if (isGo(code) && bootT > .3) { state = 'home'; homeT = 0; } return true; }
       if (state === 'home') { homeKey(code); return true; }
-      if (code === 'Backspace') { SFX.back(); goHome(); return true; }
+      if (code === 'Backspace') { dsnd('back'); goHome(); return true; }
       if (mode === 'intro') { if (isGo(code) && introT > .15) { mode = 'title'; titleT = 0; } return true; }
       if (mode === 'title') { if (isGo(code)) play(); return true; }
       if (mode === 'pause') { if (isGo(code) || code === 'KeyP') { mode = 'play'; SFX.move(); } return true; }
       if (mode === 'over') { if (isGo(code) && overT > .6) play(); return true; }
       if (code === 'KeyP' || code === 'Enter') { mode = 'pause'; SFX.move(); for (const k in held) held[k] = false; return true; }
       held[code] = true; if (cur.press) cur.press(code); return true; },
-    // one step out: the details card, a row's pills or the tabs, a game → home → standby; false when there is nothing left to step out of
-    back() { redraw = true; if (state === 'game') { SFX.back(); goHome(); return true; } if (state === 'home' && (more || zone !== 1)) { more = false; zone = 1; SFX.back(); return true; }
-      if (state === 'home' || state === 'boot') { state = 'standby'; SFX.back(); return true; } return false; },
+    // one step out: a game → the dashboard → standby; false when there is nothing left to step out of
+    back() { redraw = true; if (state === 'game') { dsnd('back'); goHome(); return true; }
+      if (state === 'home' || state === 'boot') { state = 'standby'; dsnd('back'); return true; } return false; },
     // the set went off, or Miko left the flat: a game in progress is let go (its 3D picture and scene with it)
     sleep() { if (state === 'game') goHome(); synth.stopAll(); },
     exitExt() { if (ext) goHome(); },
     get cur() { return cur; },
-    open(id, o = {}) { const e = BYID[id]; if (e) { state = 'home'; ti = 0; zone = 1; sel[0] = LIST.indexOf(e); const ci = cfg.intro; if (o.intro === false) cfg.intro = 0; launch(e); cfg.intro = ci; redraw = true; } return e ? (e.loading || Promise.resolve()) : null; },/* (for tests and the harness) */
+    open(id, o = {}) { const e = BYID[id]; if (e) { state = 'home'; for (let i = 0; i < SECT.length; i++) { const j = SECT[i].L.indexOf(e); if (j >= 0 && SECT[i].L !== WEL) { si = secP = i; sel[i] = pos[i] = j; break; } } const ci = cfg.intro; if (o.intro === false) cfg.intro = 0; launch(e); cfg.intro = ci; redraw = true; } return e ? (e.loading || Promise.resolve()) : null; },/* (for tests and the harness) */
   };
 }

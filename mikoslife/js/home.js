@@ -2,7 +2,7 @@
 //  Home, interactive: X to use things in the flat (the TV, Miko's water and food, the record shelf). Either TV (the living room's, or
 //  the bedroom's: each its own, on or off, on its own channel, its sound from its own speakers through the flat's walls) is watched up close with C: then the arrows flip the channels (static between) and
 //  turn the sound up and down, F fills the whole window with the picture (F back to the room), and C or walking off
-//  (W A S D) leaves. One channel is the Fanal game console (tvconsole.js): Enter starts it, and inside it the keys are its own, C
+//  (W A S D) leaves. One channel is the Xbox 360 game console (tvconsole.js): Enter starts it, and inside it the keys are its own, C
 //  stepping out one level at a time. The record shelf is looked at the same way (X, the arrows, X or walking off). The LED glow
 //  behind the TV follows the picture, and Miko curls up on the chaise when he keeps still there. The keyboard and the drum kit are played
 //  (homeplay.js: X sits her at them), and the tub's water rings round her when she's in it.
@@ -30,7 +30,7 @@ const CH = [
   { src: 'assets/tv/ch2.mp4', name: 'SPONGEBOB · BAND GEEKS' },
   { src: 'assets/tv/ch3.mp4', name: 'BOJACK · FREE CHURRO' },
   { src: 'assets/tv/ch4.mp4', name: 'BOJACK · THE SHOWSTOPPER' },
-  { con: true, name: 'FANAL' },/* the game console: its own games, the classics, the 3D games and the Mini are all in it */
+  { con: true, name: 'XBOX 360' },/* the game console: its own games, the classics, the 3D games and the Mini are all in it */
   { src: 'assets/tv/ch5.mp4', name: 'WORLD CUP 2026 · COLOMBIA vs PORTUGAL' },/* (the user's own recording, personal use only) */
 ];
 for (let i = CH.length - 1; i >= 0; i--) if (CH[i].src && !hasMedia(CH[i].src)) CH.splice(i, 1);/* (a clip not on this copy: its channel isn't there) */

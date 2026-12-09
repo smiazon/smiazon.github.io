@@ -13,7 +13,7 @@ import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from
 import { markEvent } from './progress.js';
 import { MODEL_LIST } from './models.js';
 import { AU, muffle, recBuf, sfx } from './audio.js';
-import { dog, say, events as AEV } from './actors.js';
+import { dog, say, sayP, talk, events as AEV } from './actors.js';
 import { Body, PEOPLE, seeded, boneAt, LEASH, LIFE, bake, M4 } from './people.js';
 import { flatLook } from './chars2d.js';
 import { LINES } from './npclife.js';
@@ -47,7 +47,7 @@ function kit(F) {
     return { L, add: (B, geo, x, y, z, sx, sy, sz, cl, rx = 0, ry = 0, rz = 0, k = 1) => { const [u, v] = L(x, z); put(B, geo, u, oy + y, v, sx, sy, sz, cl, rx, yaw + ry, rz, k); } }; };
   /* a person: a real body (people.js) standing, clapping, swaying or dancing to the music, on a chair or on the grass; made when it first
      shows, so an event built before the people are baked still gets them (a drawn stand-in merged into PB until then) */
-  const CLIP = { stand: 'idle', sway: 'idle', clap: 'clap', cheer: 'up', dance: 'dance', chair: 'sit', grass: 'sitG' };
+  const CLIP = { stand: 'idle', sway: 'idle', clap: 'clap', cheer: 'up', dance: 'dance', chair: 'sit', grass: 'sitG', look: 'look', pockets: 'idlePockets', talk: 'talk', point: 'lift', wave: 'wave' };/* (the street under the Beatles' roof: looking round, hands in pockets, talking, an arm up at the roof) */
   const person = (u, v, ry, pose = 'stand', o = {}) => {
     /* never two people in one spot: an event's random seats and crowds could put a second body inside the first (the big top's bleachers
        had four such pairs). Taken: slide along the row (sideways to the way they face) to the nearest free place, or leave them out */
@@ -55,9 +55,9 @@ function kit(F) {
       if (!free(u, v)) { let ok = false; for (const d of [0.6, -0.6, 1.2, -1.2]) { const uu = u + Math.cos(ry) * d, vv = v - Math.sin(ry) * d; if (free(uu, vv)) { u = uu; v = vv; ok = true; break; } } if (!ok) return; } }
     const y0 = o.y ?? Y(u, v), sh = o.shirt ?? pick(SHIRTS), pa = o.pants ?? pick(PANTS), sk = o.skin ?? pick(SKIN), ha = o.hair ?? pick(HAIR), s = o.s ?? (0.92 + rnd() * 0.16), b = OBJ(u, y0, v, ry), lh = o.longHair || rnd() < 0.25;/* (the same draws either way: the rest of the event lays out as before) */
     { const seat = pose === 'chair' || pose === 'grass', still = pose === 'stand' || pose === 'sway', fw = pose === 'chair' ? 0.22 * s : 0, [x, z] = W(u + Math.sin(ry) * fw, v + Math.cos(ry) * fw);/* (seated: the hips over the seat, the feet out in front of it) */
-      const mk = (g = 0) => { const r = seeded((Math.floor(x * 131 + z * 977) ^ 0x5bd1) + g * 7919), bd = new Body(r, { ult: seat ? 0 : 0.6, set: 'ev', s, scarf: r() < 0.25, prop: still ? (r() < 0.12 ? 'cup' : r() < 0.1 ? 'phone' : null) : null });/* (seated: the light Modular people only, the Ultimate ones have no sitting clip) */
-        if (o.shirt !== undefined) bd.look.a[2] = o.shirt; if (o.pants !== undefined) bd.look.b[1] = o.pants;/* (the bartender in black, the doorman, the painter's blue) */ return bd; };
-      EVB.cur.push({ mk, bd: null, x, y: y0, z, yaw: F.yaw + ry, clip: CLIP[pose] || 'idle', grass: pose === 'grass', mus: pose === 'stand' || pose === 'chair' || pose === 'clap' ? 0 : o.mus || 0, ph: (x * 7.3 + z * 3.1) % TAU }); }
+      const mk = (g = 0) => { const r = seeded((Math.floor(x * 131 + z * 977) ^ 0x5bd1) + g * 7919), bd = new Body(r, { ult: seat ? 0 : 0.6, set: 'ev', s, kit: o.kit, scarf: r() < 0.25, prop: o.prop !== undefined ? o.prop : still ? (r() < 0.12 ? 'cup' : r() < 0.1 ? 'phone' : null) : null });/* (o.prop: no phones in 1969) *//* (seated: the light Modular people only, the Ultimate ones have no sitting clip) */
+        if (o.shirt !== undefined) bd.look.a[2] = o.shirt; if (o.pants !== undefined) bd.look.b[1] = o.pants;/* (the bartender in black, the doorman, the painter's blue) */ if (o.act) bd.act = o.act;/* (what they talk about: npclife.js LINES[act]) */ return bd; };
+      EVB.cur.push({ mk, bd: null, x, y: y0, z, yaw: F.yaw + ry, clip: CLIP[pose] || 'idle', grass: pose === 'grass', mus: pose === 'stand' || pose === 'chair' || pose === 'clap' ? 0 : o.mus || 0, ph: (x * 7.3 + z * 3.1) % TAU, fr: o.fr }); }
     if (EVB.real()) return;
     const A = (geo, x, y, z, sx, sy, sz, cl, rx = 0, rz = 0) => b.add(PB, geo, x * s, y * s, z * s, sx * s, sy * s, sz * s, cl, rx, 0, rz);
     if (pose !== 'chair' && pose !== 'grass') { for (const d of [-1, 1]) { A(CYLB, d * 0.09, 0, 0, 0.07, 0.9, 0.07, pa); A(BOXB, d * 0.09, 0, 0.04, 0.1, 0.07, 0.24, 0x1a1a1c); } A(CYLB, 0, 0.88, 0, 0.18, 0.56, 0.12, sh);
@@ -84,7 +84,7 @@ function showEventPeople(e, dt) { const L = e.bodies; if (!L || !L.length) retur
       if (q.bd && q.bd.slot >= 0 && (q.stay -= dt) <= 0) { const P = q.p || [q.x, q.y, q.z], cd2 = Math.hypot(P[0] - cx, P[2] - cz);
         if (cd2 > 160) { q.bd.hide(); q.bd = null; q.gen++; q.p = q.grass ? null : q.p; q.stay = 120 + Math.random() * 360; continue; }/* (far off: just someone else next time) */
         if (LIFE.leave(q.bd, P[0], P[1], P[2], q.yaw, q.clip)) { q.p0 = q.p || [q.x, q.y, q.z]; q.bd = null; q.p = null; q.away = 20 + Math.random() * 140; continue; } q.stay = 30; } }
-    if (!q.bd) { if (!ready || !e.vis) continue; q.bd = q.mk(q.gen || 0); q.bd.evk = e.id; } const b = q.bd; if (!e.vis) { b.hide(); continue; } const cd = Math.hypot(q.x - cx, q.y - cy, q.z - cz); if (cd > 160) { b.hide(); continue; }
+    if (!q.bd) { if (!ready || !e.vis) continue; q.bd = q.mk(q.gen || 0); q.bd.evk = e.id; } const b = q.bd; if (!e.vis) { b.hide(); continue; } const cd = Math.hypot(q.x - cx, q.y - cy, q.z - cz); if (cd > (q.fr || 160)) { b.hide(); continue; }/* (q.fr: a street crowd gone sooner) */
     if (q.grass && !q.p) { if (!b.ready) continue; q.p = seatAt(b, 'sitG', q.x, q.y + 0.03, q.z, q.yaw, []); }/* (on the grass: the hips set down on the blanket) */
     /* to the music (q.mus beats a second): the dancers pump on the beat, everyone sways side to side over two beats, the cheering wave along */
     let rate = q.clip === 'clap' ? 1.1 : 1, pitch = 0, roll = 0; if (q.mus) { const ph = t * q.mus * PI + q.ph; roll = Math.sin(ph) * (q.clip === 'dance' ? 0.05 : 0.035); pitch = Math.abs(Math.sin(ph)) * 0.02; if (q.clip === 'dance') rate = q.mus / 2; else if (q.clip === 'up') rate = q.mus / 2.4; }
@@ -940,6 +940,20 @@ function drumKit(o) { const b = new Batch({ single: true }); const W2 = 0xf4f2ec
   b.add(CYLB, mat(0.48, 0, -0.56, 0, 0, 0, 0.012, 1.28, 0.012), CR); b.add(CYLB, mat(0.48, 1.28, -0.56, 0.18, 0, 0, 0.27, 0.01, 0.27), BR);/* ride */ b.add(CYLB, mat(-0.3, 0, -0.75, 0, 0, 0, 0.012, 1.4, 0.012), CR); b.add(CYLB, mat(-0.3, 1.4, -0.75, -0.2, 0, 0, 0.24, 0.01, 0.24), BR);/* crash */
   b.add(CYLB, mat(0, 0, 0, 0, 0, 0, 0.17, 0.5, 0.17), 0x1a1a1c);/* the stool */ return new THREE.Mesh(b.geometry(), PM); }
 function amp(K, u, v, y, ry, big) { const o = K.OBJ(u, y, v, ry), w = big ? 0.7 : 0.6, h = big ? 0.55 : 0.45; o.add(K.SB, BOXB, 0, 0, 0, w, h, 0.28, 0x141416); o.add(K.SB, BOXB, 0, 0.04, 0.141, w - 0.06, h * 0.62, 0.004, 0x9a9a92); o.add(K.SB, BOXB, 0, h - 0.11, 0.141, w - 0.06, 0.07, 0.004, 0xc8c8c0); if (big) { o.add(K.SB, BOXB, 0, h, 0, w * 0.9, 0.24, 0.26, 0x141416); o.add(K.SB, BOXB, 0, h + 0.08, 0.131, w * 0.8, 0.04, 0.004, 0xc8c8c0); } }
+/* the street below, overheard as Miko walks through (2026-12-08, the owner: "have them comment on the performance, like wondering who it was"):
+   a weekday lunchtime crowd, most of them on their break; and the same lines when she stops by one of them (X) */
+const ROOFL = ["Who is that up there?", "Is it really them? It can't be.", "It's the Beatles. On a roof. On a Thursday.", "My boss thinks I'm at the bank.",
+  "Free music at lunch. I'll take it.", "I can't see a thing from here.", "Some of us have work to do, you know.", "Too loud for a weekday, if you ask me.",
+  "Twenty minutes, then back to the office. Maybe thirty.", "I left my sandwich on my desk for this.", "Which one's which? I can only see hair.",
+  "The one in the fur coat, that's John. I think.", "They haven't played live in years. Why a roof?", "My daughter will never believe me.",
+  "It's freezing and nobody's leaving.", "Somebody's called the police. Somebody always does.", "Best lunch break I've ever had.",
+  "Is this for a film? I heard it's for a film.", "There's a piano up there. How did they get a piano up there?", "Do you think they'll come down after?",
+  "My ears are cold but my feet are dancing.", "Stand on the step, you'll see the drums.", "Whoever they are, they're good.", "Shh. I'm listening.",
+  "I came out for stamps. I forgot the stamps.", "The whole office is at the windows.", "Look at the man on the ledge over there!", "Hold my coffee, I want a picture.",
+  "C'est qui, là-haut?", "C'est vraiment eux? Voyons donc.", "Gratuit, en plus!", "Mon patron pense que je suis chez le dentiste.",
+  "Ça joue fort pour un jeudi midi.", "J'ai froid aux oreilles, mais je reste.", "Regarde, sur le toit! Ils sont cinq.", "Ma mère me croira jamais."];
+LINES.beatles = { a: ROOFL };
+const _rl = { i: 0, o: null }; const roofLine = () => { if (!_rl.o || _rl.i >= _rl.o.length) { _rl.o = ROOFL.slice().sort(() => Math.random() - 0.5); _rl.i = 0; } return _rl.o[_rl.i++]; };
 ev('beatles', -192.6, 324.0, 0, 330, K0 => {
   const b = (AUDIT.BLD || []).find(q => q.id === 339908802) || (AUDIT.BLD || []).filter(q => q.p && q.cx !== undefined).sort((a2, c2) => Math.hypot(a2.cx + 184, a2.cz - 342) - Math.hypot(c2.cx + 184, c2.cz - 342))[0]; if (!b) return {};
   // the roof: its height from rays down onto the drawn building; the corner nearest the crossing; a frame looking out over that corner
@@ -982,8 +996,42 @@ ev('beatles', -192.6, 324.0, 0, 330, K0 => {
   if (inRoof(1.5, 1.9, 0.8)) { const u = 1.5, v = 1.9; K.person(u, v, PI + 0.4, 'stand', { y, shirt: 0x5a5a5e }); const o = K.OBJ(u - 0.3, y, v - 0.5, PI); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, [fu, fv] = o.L(Math.cos(a) * 0.34, Math.sin(a) * 0.34), [tu, tv] = o.L(Math.cos(a) * 0.04, Math.sin(a) * 0.04); K.rod(K.SB, CYL6, [fu, y + 0.01, fv], [tu, y + 1.2, tv], 0.012, 0x2a2a2e); }/* (feet out, heads together under the camera) */ o.add(K.SB, BOXB, 0, 1.2, 0, 0.22, 0.25, 0.4, 0x1a1a1c); o.add(K.SB, CYLB, 0, 1.3, 0.2, 0.06, 0.12, 0.06, 0x2a2a2e, PI / 2); }/* the film camera on its tripod */
   for (const [u0, v0] of [[-4.2, 1.2], [4.4, 1.0]]) { let u = u0, v = v0; for (let k = 0; k < 12 && !inRoof(u, v, 0.6); k++) { u *= 0.9; v -= 0.35; }/* pulled in until it's on the roof */ K.put(K.SB, CYLB, u, y, v, 0.025, 2.3, 0.025, 0x2a2a2e); K.put(K.SB, BOXB, u, y + 2.25, v, 0.4, 0.35, 0.25, 0x1a1a1c, -0.4); K.light(u * 0.6, y + 2.4, v - 1.6, 0xffe8c8, 8, 13); }
   K.light(0.3, yb + RZ + 3, -1.6, 0xffd8b0, 6, 11); K.light(0, yb + 2.2, 2.2, 0xfff0e0, 7, 10);/* a key light on the front row from the corner */
-  const [sx, sz] = F.W(0.3, -1); K.flush(); return { F, ringo, paul, john, george, billy, kit: kit3, sx, sz, sy: yb }; },
-  (st, dt, t) => { playGuitar(st.paul, t, 0.7); playGuitar(st.john, t + 0.17, 0.85); playGuitar(st.george, t + 0.41, 0.8); playDrums(st.ringo, st.kit, t);
+  /* the street below (2026-12-08, the owner: "more people near the beatles performance ... like the real crowd in the street"): a lunchtime crowd
+     on the sidewalks round the corner, the nearer the thicker, all turned up to the roof: most just standing and looking, hands in their
+     pockets in the cold, some swaying or dancing, couples talking, an arm up at the roof, a few sat on the kerb, a man with a camera on a
+     tripod; and faces at the windows across the street. Real bodies in the events' own herds (no new draw calls), gone past 110 m */
+  const crowdQ = []; { const [bx, bz] = F.W(0.3, -0.6), LU = (x, z) => { const dx = x - F.x, dz = z - F.z; return [dx * F.fz - dz * F.fx, dx * F.fx + dz * F.fz]; }, n0 = EVB.cur.length, N = QUAL.low ? 34 : 70, pts = [];
+    const okAt = (x, z) => { const m = maskAt(x, z); return (m === M.WALK || m === M.FREE || m === M.PARK) && world.walkable(x, z) && !pip2(b.p, x, z) && !solidAt(x, z, heightAt(x, z) + 0.6, 0.3); };
+    const kerb = (x, z) => { for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (maskAt(x + dx * 0.9, z + dz * 0.9) === M.ROAD) return true; return false; };
+    for (let gx = -26; gx <= 26; gx += 1.1) for (let gz = -26; gz <= 26; gz += 1.1) { const x = cv[0] + gx + (rnd() - 0.5) * 0.8, z = cv[1] + gz + (rnd() - 0.5) * 0.8, d = Math.hypot(x - cv[0], z - cv[1]); if (d < 2.5 || d > 26 || rnd() > clamp(1.3 - d / 22, 0.18, 1) || !okAt(x, z)) continue; pts.push([x, z, d, d + rnd() * 6]); }
+    pts.sort((p, q) => p[3] - q[3]);/* (the nearer first, loosely) */
+    const taken = [], free = (x, z, r = 0.8) => !taken.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < r), face = (x, z) => Math.atan2(bx - x, bz - z) - F.yaw;
+    const one = (x, z, pose, ry, o = {}) => { const [u, v] = LU(x, z); taken.push([x, z]); K.person(u, v, ry, pose, { mus: 1.5, fr: 110, act: 'beatles', prop: pose === 'stand' && rnd() < 0.15 ? 'cup' : null, kit: rnd() < 0.3 ? 'suit' : undefined, ...o }); };
+    let nk = 0, cam = false;
+    for (const [x, z] of pts) { if (taken.length >= N) break; if (!free(x, z)) continue; const k = rnd(), ry = face(x, z) + (rnd() - 0.5) * 0.5;
+      if (!cam && kerb(x, z) && Math.hypot(x - cv[0], z - cv[1]) > 7) { cam = true; one(x, z, 'stand', face(x, z), { prop: null, shirt: 0x3a3a40 });/* the man with the camera, on its tripod in front of him */
+        const fy = face(x, z) + F.yaw, tx = x + Math.sin(fy) * 0.55, tz = z + Math.cos(fy) * 0.55, ty = heightAt(tx, tz); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; K.SB.add(CYL6, new THREE.Matrix4().compose(_p.set(tx + Math.cos(a) * 0.16, ty + 0.6, tz + Math.sin(a) * 0.16), _q.setFromUnitVectors(_up, _v.set(-Math.cos(a) * 0.16, 1.2, -Math.sin(a) * 0.16).normalize()), _s.set(0.012, 1.22, 0.012)), 0x2a2a2e); }
+        K.SB.add(BOXB, mat(tx, ty + 1.2, tz, -0.5, fy, 0, 0.14, 0.11, 0.2), 0x1a1a1c); K.SB.add(CYLB, mat(tx + Math.sin(fy) * 0.1, ty + 1.3, tz + Math.cos(fy) * 0.1, PI / 2 - 0.5, fy, 0, 0.04, 0.1, 0.04), 0x2a2a2e); continue; }/* (a box camera tipped up at the roof) */
+      if (nk < 4 && kerb(x, z) && k < 0.35) { nk++; one(x, z, 'grass', ry); continue; }/* sat on the kerb */
+      if (k < 0.12) { const a = ry + F.yaw + PI / 2, x2 = x + Math.sin(a) * 0.7, z2 = z + Math.cos(a) * 0.7; if (okAt(x2, z2) && free(x2, z2, 0.6)) { const t = Math.atan2(x2 - x, z2 - z) - F.yaw; one(x, z, 'talk', t - 0.5); one(x2, z2, rnd() < 0.5 ? 'talk' : 'point', t + PI + 0.5); continue; } }/* a couple, half to each other, half to the roof */
+      one(x, z, k < 0.3 ? 'stand' : k < 0.44 ? 'pockets' : k < 0.56 ? 'look' : k < 0.7 ? 'sway' : k < 0.84 ? 'dance' : k < 0.9 ? 'clap' : k < 0.95 ? 'point' : 'cheer', ry); }
+    crowdQ.push(...EVB.cur.slice(n0));
+    /* at the windows across the street: someone leaning out on the sill, in a dark open window (all in the static batch) */
+    const wins = []; for (const [x, z] of pts) { if (wins.length >= (QUAL.low ? 2 : 6)) break; const dx = x - bx, dz = z - bz, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl; let wd = null; for (let t = 1; t < 14; t += 0.5) { const m = maskAt(x + ux * t, z + uz * t); if (m === M.BLD) { wd = t; break; } if (m === M.WATER) break; }
+      if (wd === null || dl < 9 || wins.some(w => Math.hypot(w[0] - x, w[1] - z) < 7)) continue; wins.push([x, z, ux, uz, wd]); }
+    if (wins.length) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z, ux, uz, wd] of wins) for (const t of [0, wd + 2]) { x0 = Math.min(x0, x + ux * t); x1 = Math.max(x1, x + ux * t); z0 = Math.min(z0, z + uz * t); z1 = Math.max(z1, z + uz * t); }
+      const meshes = nearCopies([x0 - 1, z0 - 1, x1 + 1, z1 + 1], o => o.visible && o.geometry.attributes.position.count > 300);
+      for (const [x, z, ux, uz, wd] of wins) { const gy = heightAt(x, z), wy = gy + 3.4 + Math.floor(rnd() * 3) * 3.1; _rc.set(new V3(x, wy, z), new V3(ux, 0, uz)); _rc.far = wd + 3; const h = _rc.intersectObjects(meshes, false)[0]; if (!h) continue;
+        const fy = Math.atan2(-ux, -uz), px = h.point.x, pz = h.point.z, o = (f, s2, y2) => [px - ux * f + Math.cos(fy) * s2, wy + y2, pz - uz * f - Math.sin(fy) * s2], sk = pick(SKIN), sh = pick(SHIRTS), ha = pick(HAIR);
+        const P = (geo, f, s2, y2, sx, sy, sz, col, rx = 0) => { const [qx, qy, qz] = o(f, s2, y2); K.SB.add(geo, mat(qx, qy, qz, rx, fy, 0, sx, sy, sz), col); };
+        P(BOXB, 0.02, 0, -0.1, 1.0, 1.5, 0.04, 0x141418); P(BOXB, 0.1, 0, -0.14, 1.1, 0.06, 0.24, 0xd8d2c4);/* the dark open window, the sill */
+        P(BOXB, 0.12, 0, -0.08, 0.4, 0.5, 0.22, sh, 0.35); P(SPH, 0.3, 0, 0.6, 0.11, 0.13, 0.115, sk); P(SPH, 0.29, 0, 0.66, 0.115, 0.1, 0.12, ha); for (const d2 of [-1, 1]) P(CYLB, 0.12, d2 * 0.2, -0.08, 0.05, 0.3, 0.05, sh, 1.3);/* leaning out, elbows on the sill */
+        if (rnd() < 0.5) { P(BOXB, 0.1, 0.42, -0.08, 0.36, 0.44, 0.2, pick(SHIRTS), 0.2); P(SPH, 0.24, 0.42, 0.55, 0.105, 0.125, 0.11, pick(SKIN)); P(SPH, 0.23, 0.42, 0.62, 0.11, 0.1, 0.115, pick(HAIR)); } } }/* (now and then two at one window) */ }
+  const [sx, sz] = F.W(0.3, -1); K.flush(); return { F, ringo, paul, john, george, billy, kit: kit3, sx, sz, sy: yb, crowd: crowdQ, talkT: 3 }; },
+  (st, dt, t) => { if (st.crowd && (st.talkT -= dt) <= 0) { st.talkT = 5 + Math.random() * 4;/* overheard: someone in the crowd near Miko as she walks through (not once she has stopped: the camera frames a talker then) */
+      if (!talk.length && dog.speed > 0.4) { let best = null, bs = 1e9; for (const q of st.crowd) { const b = q.bd; if (!b || b.slot < 0 || b.px === undefined || q === st.lastQ) continue; const dx = b.px - dog.pos.x, dz = b.pz - dog.pos.z, d = Math.hypot(dx, dz); if (d > 5 || Math.abs(b.py - dog.pos.y) > 1.6) continue; const sc = d + Math.random() * 2.5; if (sc < bs) { bs = sc; best = q; } }
+        if (best) { st.lastQ = best; const b = best.bd; sayP({ pos: new V3(b.px, b.py, b.pz), h: b.s || 1, lookT: 0, over: true }, roofLine()); } else st.talkT = 1; } }
+    playGuitar(st.paul, t, 0.7); playGuitar(st.john, t + 0.17, 0.85); playGuitar(st.george, t + 0.41, 0.8); playDrums(st.ringo, st.kit, t);
     { const bl = st.billy; bl.root.updateMatrixWorld(true); const s1 = Math.sin(t * 5.3), s2 = Math.sin(t * 4.1 + 1); _gp.set(-0.12 + 0.05 * s1, 0.36, 0.36); reach(bl.R, _gp, -1); _gq.set(0.14 + 0.05 * s2, 0.36, 0.36); reach(bl.L, _gq, 1); bl.head.rotation.x = 0.25 + 0.05 * Math.sin(t * 2); } });
 function pip2(P, x, z) { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) ins = !ins; } return ins; }
 

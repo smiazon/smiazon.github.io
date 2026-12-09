@@ -19,7 +19,7 @@ import {updateSailing} from './sailing.js';
 import {updateDetails} from './details.js';
 import {buildFacadeLights,updateFacadeLights} from './facadelights.js';
 import {updateFestival,FEST} from './festival.js';
-import {updateEvents,clearEventGround,EVENTS} from './events.js';import './npclife.js';import './society.js';/* (every street a society: thousands of residents with jobs and days, only those near Miko given a body: 2026-12-05) *//* (the town's small acts, its people's small movements, talking to anyone: 2026-12-01) */
+import {updateEvents,clearEventGround,EVENTS} from './events.js';import {PERF} from './performers.js';import './npclife.js';import './society.js';/* (every street a society: thousands of residents with jobs and days, only those near Miko given a body: 2026-12-05) *//* (the town's small acts, its people's small movements, talking to anyone: 2026-12-01) */
 import {initFauna,updateFauna,faunaRoots} from './fauna.js';
 import {updateRocket,launchRocket,ROCKET} from './rocket.js';
 import {updateRealTrees} from './realtrees.js';
@@ -441,7 +441,7 @@ const motes=[];for(let i=0;i<320;i++)motes.push({ox:R(-40,40),oy:R(0.3,6),oz:R(-
 await brk('sky');
 // ---------------------------------------------------------------- input
 try{S.fpv=localStorage.getItem('miko.fpv')==='1';}catch(_){}
-const keys={};let started=false,camYaw=0.6,camPitch=0.28,camDist=2.8,camDistIn=1.45,lastMouse=0,dragging=false;
+const ACTL={w:0,k:0,p:new THREE.Vector3()};/* (the act's own gaze: up to a roof) */const keys={};let actStill=0,started=false,camYaw=0.6,camPitch=0.28,camDist=2.8,camDistIn=1.45,lastMouse=0,dragging=false;
 const fly={pos:new V3(),yaw:0,pitch:-0.3,speed:40};
 const ui={custom:false,map:false,metro:false,dev:false};
 const anyUI=()=>ui.custom||ui.map||ui.metro||menuOpen();
@@ -844,13 +844,20 @@ function updateCamera0(dt,t){
     camera.position.set(A.dog.pos.x+lx*0.45,A.dog.pos.y+0.62,A.dog.pos.z+lz*0.45);camera.lookAt(camera.position.x+lx,camera.position.y+ly,camera.position.z+lz);camera.fov=damp(camera.fov,S.scope?S.scopeFov:S.camPOV?S.camFov:74,10,dt);camera.updateProjectionMatrix();camInit=false;return;}
   if(ui.custom){camYaw+=dt*0.35;}
   if(!started)camYaw+=dt*0.08;
-  if(started&&S.wowSleep&&performance.now()-lastMouse>4000)camYaw+=dt*0.03;/* asleep in the street (wow.js): the camera drifts slowly round her */
+  if(started&&S.wowSleep&&performance.now()-lastMouse>4000)camYaw+=dt*0.03;
+  /* (2026-12-08, the owner: stay a while by a show and the camera slowly turns to it: the Beatles on their roof, the buskers, the solo guitarist, the monkeys' reading,
+     every act: the performers in view (performers.js PERF, the events' own too) within 40 m, the nearest one's band as one target) */
+  ACTL.k=0;if(started&&!S.indoor&&!S.cine&&!S.fly&&!S.wowSleep&&A.dog.speed<0.4&&performance.now()-lastMouse>4000){actStill+=dt;if(actStill>3){const dx=A.dog.pos.x,dz=A.dog.pos.z;let n=null,nd=40;for(const p of PERF){if(!p.on)continue;const d=Math.hypot(p.x-dx,p.z-dz);if(d<nd){nd=d;n=p;}}
+    if(n&&nd>1.5){let sx=0,sy=0,sz=0,k=0;for(const p of PERF){if(!p.on||Math.hypot(p.x-n.x,p.z-n.z)>12)continue;sx+=p.x;sy+=p.y||0;sz+=p.z;k++;}sx/=k;sy/=k;sz/=k;const w=Math.min(1,(actStill-3)/4)*Math.min(1,dt*0.35);ACTL.p.set(sx,sy+1.2,sz);ACTL.k=Math.min(1,(actStill-3)/4);
+      camYaw+=angDiff(camYaw,Math.atan2(sx-dx,sz-dz)+PI)*w;const up=Math.atan2(sy+1.2-(A.dog.pos.y+0.6),Math.hypot(sx-dx,sz-dz));camPitch=damp(camPitch,clamp(0.22-up*0.8,-0.25,0.5),0.25,dt*Math.min(1,(actStill-3)/4));}}}
+  else actStill=0;ACTL.w=damp(ACTL.w,ACTL.k,ACTL.k?0.5:2,dt);/* (the camera sits low behind her: its pitch alone never shows a roof, so the gaze itself lifts to the act, below) */
+  /* asleep in the street (wow.js): the camera drifts slowly round her */
   if(started&&!ui.custom&&performance.now()-lastMouse>2200&&A.dog.speed>(S.indoor?0.3:1.5))camYaw+=angDiff(camYaw,A.dog.yaw+PI)*Math.min(1,dt*(S.indoor?0.6:0.9));/* (2026-12-05: in the flat too, gently: walking she's kept in front of the camera) */if(S.camAimP!=null)camPitch=damp(camPitch,S.camAimP,3,dt);if(S.camAimY!=null)camYaw+=angDiff(camYaw,S.camAimY)*Math.min(1,dt*2);/* (onboard.js: her way down the ramp, the camera rising as she goes down, its line to her clear of the bed) */
   // looking at the radio: over-the-shoulder, a little above, Miko framed above the radio in his paws
   CAMH.st=A.dog.speed<0.15&&!A.dog.ride?(CAMH.st||0)+dt:0;CAMH.k=damp(CAMH.k||0,CAMH.st>4?1:0,1.5,dt);/* (the radio / glasses framing only once Miko has stood still a good while: opening them on the move never swings the camera round) */
   CAMH.rw=A.dog.invWant?((CAMH.rv||0)>0.02?damp(CAMH.rw??1,0,3,dt):0):A.dog.radioWant?damp(CAMH.rw??1,1,2,dt):(CAMH.rw??1);const rv=CAMH.rv=clamp((A.dog.radio||0)*CAMH.k*CAMH.rw,0,1);/* (the radio only: the glasses case never moves the camera) */if(rv>0.02){camYaw+=angDiff(camYaw,A.dog.yaw+0.75)*Math.min(1,dt*2.4*rv);}
   // a conversation: if someone's talking to Miko and Miko stays still, the camera turns to frame them (lets go past 4 m)
-  {let fp=null;if(started&&!S.indoor&&A.dog.speed<0.5&&CAMH.st>1.2){/* (only once she has stopped a moment: a bump in a crowd is no conversation to frame) */let bd=6;for(const it of A.talk){const q=it.p&&it.p.pos;if(!q||!Number.isFinite(q.x+q.y+q.z))continue;/* (a speaker with no place yet: not framed, 2026-12-01) */const d=Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z);if(d<bd){bd=d;fp=it.p;}}}
+  {let fp=null;if(started&&!S.indoor&&A.dog.speed<0.5&&CAMH.st>1.2){/* (only once she has stopped a moment: a bump in a crowd is no conversation to frame) */let bd=6;for(const it of A.talk){const q=it.p&&it.p.pos;if(!q||!Number.isFinite(q.x+q.y+q.z)||it.p.over)continue;/* (overheard in a crowd, events.js: not a talk to frame) *//* (a speaker with no place yet: not framed, 2026-12-01) */const d=Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z);if(d<bd){bd=d;fp=it.p;}}}
     FOC.a=damp(FOC.a,fp?1:0,fp?2.2:3,dt);if(fp)FOC.p=fp;
     if(FOC.a>0.01&&FOC.p&&!Number.isFinite(FOC.p.pos.x+FOC.p.pos.z))FOC.p=null,FOC.a=0;
     if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;const ang=Math.atan2(q.x-A.dog.pos.x,q.z-A.dog.pos.z)+PI+0.55;camYaw+=angDiff(camYaw,ang)*Math.min(1,dt*2.5*FOC.a);}}
@@ -878,6 +885,7 @@ function updateCamera0(dt,t){
   if(room<CAMH.d)CAMH.d=room;else CAMH.d=Math.min(room,damp(CAMH.d,held,held<CAMH.d?10:dist<CAMH.d+0.05?6:1.3,dt));
   const cd=Math.max(0.3,CAMH.d);camPos.set(camTgt.x+dir.x*cd,camTgt.y+dir.y*cd,camTgt.z+dir.z*cd);camPos.y=Math.max(camPos.y,heightAt(camPos.x,camPos.z)+0.12);
   camera.position.copy(camPos);if(CAMH.lift>0.01){const f=Math.min(1,CAMH.lift/0.8)*1.6,hl=Math.hypot(dir.x,dir.z)||1;camera.lookAt(_dl.set(camTgt.x-dir.x/hl*f,camTgt.y+0.2*f,camTgt.z-dir.z/hl*f));}else camera.lookAt(camTgt);
+  if(ACTL.w>0.01&&!IN){camera.getWorldDirection(_dl).multiplyScalar(3).add(camera.position).lerp(ACTL.p,0.35*ACTL.w);camera.lookAt(_dl);}/* (by a show a while: the gaze lifts toward it, the Beatles' roof in view) */
   S.camPitch=camPitch;if(IN&&S.aimW>0.01&&S.aim){_dl.copy(camTgt).lerp(S.aim,S.aimW*0.6);camera.lookAt(_dl);}/* (flatact.js: looking up at something high, the paintings over the bowls, the dryer: the gaze rises to it; the camera stays put) *//* (risen over her: it looks a little ahead of her, the way she faces out from the wall) */
   camera.fov=damp(camera.fov,62+VIBE.fov+clamp((A.dog.speed-5)/4,0,1)*8,4,dt);camera.updateProjectionMatrix();
 }

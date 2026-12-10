@@ -319,7 +319,7 @@ function finish(outside) {
 export function introDoor(key) {
   if (!OB.on || OB.s === 'out') return false;
   if (at(OB.s) >= at('radio')) { if (OB.rWarn) { go('out'); return false; } OB.rWarn = true; }
-  if (!key) { const [u] = APT.toLocal(dog.pos.x, dog.pos.z), uu = Math.max(2.15, Math.min(3.6, u)), a = NV.flatXZ(uu, 0.6), b = NV.flatXZ(uu, 1.6); dog.pos.x = a.x; dog.pos.z = a.z; dog.speed = 0; dog.yaw = Math.atan2(b.x - a.x, b.z - a.z); }/* she stops on the threshold and turns back in */
+  if (!key) { const [u] = APT.toLocal(dog.pos.x, dog.pos.z), a = NV.flatXZ(u, 0.56); dog.pos.x = a.x; dog.pos.z = a.z; }/* (2026-12-10, the owner: no bounce: the shut door is a wall, she stops against it where she is, still facing it, and can walk off along it) */
   if (performance.now() - OB.holdT < 600) return true; OB.holdT = performance.now();
   if (OB.s === 'door') go('find'); else say(OB.s);/* (the note first, then the glasses, the radio: whatever's next, said again) */
   return true;

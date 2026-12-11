@@ -75,6 +75,7 @@ export function poolSound(K) { let A = null; const DUCK = { k: 1 };
         oscV('sine', 80, 20, s, 1.6, { sh: 'soft' }, 1.6 * k, .002); oscV('square', 41, 30, s, 1.2, { f: [['lowpass', 220]], sh: 'hard' }, .9 * k, .002);
         noiseV(s, 1.3, { f: [['highpass', 300]], sh: 'crush', wet: .4 }, .9 * k, .002); for (const f of [173, 181, 196, 233]) oscV('square', f, f * .4, s, 1, { sh: 'crush' }, .45 * k, .002); };
       hit(0, 1); hit(.22, .9); },
+    cut() { if (!live()) return; const t = now(); noiseV(t, .14, { f: [['highpass', 900]], sh: 'crush' }, .9, .002); oscV('square', 233, 110, t, .16, { sh: 'crush' }, .5, .002); oscV('sine', 70, 30, t, .3, {}, 1.1, .002); },
     clunk() { if (!live()) return; const t = now(); oscV('sine', 95, 36, t, .5, { wet: .8 }, 1, .003); noiseV(t, .25, { f: [['lowpass', 700]], wet: .8 }, .6, .003); oscV('sawtooth', 120, 60, t, .6, { f: [['lowpass', 900]], sh: 'hard' }, .2, .003); },
     whisper(pan) { if (!live()) return; const t = now(); for (let k = 0; k < 3; k++) noiseV(t + k * .32, .5, { f: [['bandpass', 2400 + Math.random() * 1600, 1800, 9]], pan, wet: 1.4 }, .12, .1); },
     heart(v) { if (!live()) return; const t = now(); oscV('sine', 62, 34, t, .2, { f: [['lowpass', 180]] }, .25 + v * 1.1, .004); oscV('sine', 58, 32, t + .16, .22, { f: [['lowpass', 160]] }, (.25 + v * 1.1) * .7, .004); },

@@ -14,7 +14,7 @@ import { poolSound } from './g_pool_snd.js';
 
 const WALK = 3.0, RUN = 1.85, TURN = 2.5, CATCH = 1.8;
 export function pool(K) { const { c, LW, LH, clamp, R } = K;
-  let S = null, W = null, M = null, dog = null, me = null, spot = null, spl = null, G = null, scareL = null; const SC = 1.15, P = poolSound(K);
+  let S = null, W = null, M = null, dog = null, me = null, spot = null, spl = null, G = null, scareL = null; const SC = .95, P = poolSound(K);
   const st = { mode: 'play', lv: 0, t: 0, lt: 0, px: 0, pz: 0, py: 0, h: 0, sp: 0, stam: 1, rest: 0, tired: false, bob: 0, stepD: 0, back: 0, toastT: 0, endT: 0, camD: 3.2, roomT: 0,
     threat: 0, heart: 0, breath: 2, whine: 4, drip: 2, buzz: 3, score: 0, deaths: 0, demo: false, spotted: 0, pant: 0, flash: 0,
     bed: false, howl: 20, whisp: 20, quiet: false, quietT: 30, outT: 30, dark: 0, wasDark: false, peekT: 30 };
@@ -93,7 +93,7 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
   //  then it stalks you at the edge of the haze, its head locked on, and charges: freezes, lunges, over the low walls, round the corners
   const inMaze = (x, z) => { const lo = M.ox + (M.N - M.n) / 2 * CS + 1, hi = lo + M.n * CS - 2; return x > lo && x < hi && z > lo && z < hi; };
   function think(dt) { const L = W.L, D = dog, dx = st.px - D.pos.x, dz = st.pz - D.pos.z, d = Math.hypot(dx, dz) || .01; ai.grace -= dt;
-    if (ai.st === 'peek') { D.vel.multiplyScalar(1 - Math.min(1, dt * 8)); E.target.set(st.px, st.py + 1.5, st.pz); E.alert = true; E.charge = false; D.open += (.2 - D.open) * Math.min(1, dt * 4); return; }
+    if (ai.st === 'peek') { D.vel.multiplyScalar(1 - Math.min(1, dt * 8)); E.target.set(st.px, st.py + 1.5, st.pz); E.alert = true; E.charge = false; E.stalk = false; D.open += (.2 - D.open) * Math.min(1, dt * 4); return; }
     // a sense of you every few seconds, nearer the mark each maze
     if ((ai.sense -= dt) < 0) { ai.sense = Math.max(1.2, R(2.5, 5) - st.lv * .5); const r = 7 - st.lv * 1.5; ai.sx = st.px + R(-r, r); ai.sz = st.pz + R(-r, r); }
     // sight: farther than you can see it, unless its head is turned right away; over anything low enough
@@ -126,7 +126,7 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
     if (ai.lunge > 0 && wallTop(M, D.pos.x + D.vel.x * .3, D.pos.z + D.vel.z * .3) > 2) { ai.lunge = 0; ai.cool = .6; }/* (a lunge stops at a tall wall) */
     const lo = M.ox + (M.N - M.n) / 2 * CS + 1, hi = lo + M.n * CS - 2; D.pos.x = clamp(D.pos.x, lo, hi); D.pos.z = clamp(D.pos.z, lo, hi);
     // its head: hanging, nosing towards where it thinks you are; up and locked on you once it knows
-    const aware = sees || ai.st === 'stalk' || ch || (ai.st === 'hunt' && ai.seen < 6); E.alert = aware; E.charge = ch || ai.lunge > 0;
+    const aware = sees || ai.st === 'stalk' || ch || (ai.st === 'hunt' && ai.seen < 6); E.alert = aware; E.charge = ch || ai.lunge > 0; E.stalk = ai.st === 'stalk' && !ch;
     if (aware) E.target.set(st.px, st.py + 1.5, st.pz); else E.target.set(ai.sx, 0, ai.sz);
     D.open += ((ch ? .45 : ai.st === 'stalk' ? .25 : .08) + (ai.lunge > 0 ? .35 : 0) - D.open) * Math.min(1, dt * 4);
     if (st.mode === 'play' && !st.demo && (d < CATCH || Math.hypot(D.neck.x - st.px, D.neck.z - st.pz) < 2)) caught(); }
@@ -140,9 +140,16 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
     for (let k = 0; k < 14; k++) { const a = st.h + (Math.random() - .5) * 1.1, x = st.px + Math.sin(a) * fd, z = st.pz - Math.cos(a) * fd;
       if (!inMaze(x, z) || wallTop(M, x, z) > -9 || !los(M, st.px, st.py + 1.5, st.pz, x, 3.8, z)) continue;
       ai.rx = dog.pos.x; ai.rz = dog.pos.z; ai.ryaw = dog.yaw; dog.place(x, z, Math.atan2(st.px - x, st.pz - z), E); dog.hang = 0; ai.st = 'peek'; ai.peekT = R(1.4, 2.4); return; } }
+  // look back (SPACE) and now and then it is standing right there behind you
+  function behind() { if (st.demo || st.mode !== 'play' || ai.st !== 'roam' || ai.grace > 0 || (st.behindT || 0) > st.t || Math.random() > .4) return; const fx = Math.sin(st.h), fz = -Math.cos(st.h);
+    for (const r of [6.5, 5, 8]) { const x = st.px - fx * r, z = st.pz - fz * r; if (!inMaze(x, z) || wallTop(M, x, z) > -9 || !los(M, st.px, st.py + 1.5, st.pz, x, 3, z)) continue;
+      ai.rx = dog.pos.x; ai.rz = dog.pos.z; ai.ryaw = dog.yaw; dog.place(x, z, Math.atan2(st.px - x, st.pz - z), E); dog.hang = 0; ai.st = 'peek'; ai.peekT = R(.9, 1.5); st.behindT = st.t + R(25, 45); P.breath(1, 0, false); return; } }
   // the lights: out all at once now and then (more often deeper in), back with a clunk
-  function lights(dt) { const L = W.L; if (L.outs && st.mode === 'play' && !st.demo && (st.outT -= dt) < 0) { st.outT = R(.6, 1.4) * L.outs; st.dark = R(.5, 1.6) + st.lv * .35; P.clunk(); }
+  function lights(dt) { const L = W.L; if (L.outs && st.mode === 'play' && !st.demo && (st.outT -= dt) < 0) { st.outT = R(.6, 1.4) * L.outs; st.dark = R(.5, 1.6) + st.lv * .35; P.clunk(); st.cutAt = Math.random() < .45 ? R(.1, st.dark - .15) : -1; }/* (and sometimes, for a frame or two in the dark, its face) */
     const dk = st.dark > 0 && st.mode === 'play'; if (st.dark > 0) st.dark -= dt;
+    if (dk && st.cutAt > 0 && st.dark <= st.cutAt) { st.cutAt = -1; st.cutF = 2; P.cut(); }
+    // standing there in a glimpse, the lights stutter round it
+    if (ai.st === 'peek' && !dk) { if (Math.random() < dt * 9) { const on = Math.random() > .4; W.panels.visible = on; S.hemi.intensity = L.hemiI * (on ? 1 : .2); } st.flk = true; } else if (st.flk && !dk) { st.flk = false; W.panels.visible = true; S.hemi.intensity = L.hemiI; }
     if (dk !== !!st.wasDark) { st.wasDark = dk; W.panels.visible = !dk; if (W.refl) W.refl.visible = !dk; S.hemi.intensity = L.hemiI * (dk ? .1 : 1); S.opts.exposure = L.exp * (dk ? .45 : 1); if (!dk && st.mode === 'play' && !st.demo) P.clunk(); } }
 
   // ---------------------------------------------------------------- the world each frame: balls, lights, water, reflections
@@ -167,7 +174,7 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
   function view(dt) { const cam = S.cam, fx = Math.sin(st.h), fz = -Math.cos(st.h), s = K.H('Space') && st.mode === 'play' ? -1 : 1, hy = st.py + 1.45, want = 3.2, wy = Math.max(st.py + 2.05, W.L.water ? .6 : FY[0] + 1.4);
     const wx = st.px - fx * want * s, wz = st.pz - fz * want * s; let free = want;
     for (let k = 1; k <= 14; k++) { const t = k / 12, x = st.px + (wx - st.px) * t, z = st.pz + (wz - st.pz) * t, y = hy + (wy - hy) * t; if (wallTop(M, x, z) > y - .3) { free = want * t - .45; break; } }
-    if (s !== st.lastS) { st.camD = free; st.lastS = s; } if (free < st.camD) { st.camD = Math.max(.35, free); st.roomT = 0; } else if ((st.roomT += dt) > 1.6) st.camD += (free - st.camD) * Math.min(1, dt * 1.4);
+    if (s !== st.lastS) { st.camD = free; st.lastS = s; if (s < 0) behind(); } if (free < st.camD) { st.camD = Math.max(.35, free); st.roomT = 0; } else if ((st.roomT += dt) > 1.6) st.camD += (free - st.camD) * Math.min(1, dt * 1.4);
     const k = st.camD / want, b = Math.sin(st.bob) * .03; cam.position.set(st.px - fx * st.camD * s, hy + (wy - hy) * k + b, st.pz - fz * st.camD * s);
     // at night, over the shoulder (so you don't stand in your own torch), unless a wall is there
     const shW = W.L.night ? .55 : 0, sx = cam.position.x - fz * shW, sz = cam.position.z + fx * shW, shOk = shW > 0 && wallTop(M, sx, sz) < cam.position.y - .3 && wallTop(M, st.px - fz * shW, st.pz + fx * shW) < cam.position.y - .3;
@@ -176,7 +183,7 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
     const ddx = dog.pos.x - st.px, ddz = dog.pos.z - st.pz, dd = Math.hypot(ddx, ddz) || 1, inF = (ddx * fx + ddz * fz) / dd * s, up = st.mode === 'play' && inF > .3 ? clamp((13 - dd) / 9, 0, 1) * inF : 0;
     st.lift = (st.lift || 0) + (up - (st.lift || 0)) * Math.min(1, dt * 3); const ly = hy - .25 + (s < 0 ? .3 : 0);
     if (st.mode === 'scare') cam.position.set(st.px, hy + .1, st.pz);/* (its face, first person) */
-    if (st.mode === 'scare') { cam.lookAt(dog.hp.x, Math.min(dog.hp.y, hy + 1), dog.hp.z); } else cam.lookAt(st.px + fx * 6 * s, ly + (Math.min(dog.hp.y, ly + 6) - ly) * st.lift * .85, st.pz + fz * 6 * s);
+    if (st.mode === 'scare') { cam.lookAt(dog.hp.x, Math.min(dog.hp.y, hy + 1), dog.hp.z); } else cam.lookAt(st.px + fx * 6 * s, ly + (Math.min(dog.hp.y, ly + 7) - ly) * st.lift, st.pz + fz * 6 * s);
     // you: hidden when the camera is right at you
     me.visible = st.camD > .8 && st.mode !== 'scare'; me.position.set(st.px, st.py, st.pz); me.rotation.y = Math.PI - st.h; const sw = Math.sin(st.bob) * Math.min(1, Math.abs(st.sp) / 3) * .7, Lm = me.userData.limbs;
     Lm[0].rotation.x = sw; Lm[1].rotation.x = -sw; Lm[2].rotation.x = -sw * .8; Lm[3].rotation.x = sw * .8;
@@ -193,7 +200,9 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
       else if (st.mode === 'scare') { st.endT += dt; if (st.endT > SC + .25) { st.mode = 'dead'; st.endT = 0; dog.scareK = 0; } }
       else if (st.mode === 'dead') { st.endT += dt; if (st.endT > 1.6) { st.mode = 'play'; loadLevel(st.lv, true); } }
       else if (st.mode === 'out') { st.endT += dt; st.pz -= dt * 1.2; if (st.endT > 1.8) { if (st.lv < LEVELS.length - 1) { st.mode = 'play'; loadLevel(st.lv + 1); } else { this.overTitle = 'You got out'; this.score = st.score + Math.max(0, 400 - st.deaths * 50); beds(false); P.stop(); K.end(); return; } } }
-      lights(dt); P.frame(dt, { out: !st.demo, on: st.bed && st.mode === 'play', threat: st.threat, quiet: st.quiet, lvl: st.lv }); dog.update(dt, E); props(dt); sprayStep(dt); view(dt); if (st.mode === 'scare') { dog.scare(S.cam, Math.min(1, st.endT / SC)); S.cam.getWorldDirection(_v); scareL.position.copy(S.cam.position).addScaledVector(_v, .6); scareL.position.y -= .8; } },
+      lights(dt); P.frame(dt, { out: !st.demo, on: st.bed && st.mode === 'play', threat: st.threat, quiet: st.quiet, lvl: st.lv }); dog.update(dt, E); props(dt); sprayStep(dt); view(dt);
+      if (st.cutF > 0 && st.mode === 'play') { st.cutF--; dog.faceOnly(true); dog.scare(S.cam, .7); S.cam.getWorldDirection(_v); scareL.position.copy(S.cam.position).addScaledVector(_v, .5); scareL.position.y -= .7; scareL.intensity = 6; if (st.cutF === 0) st.cutEnd = true; }
+      else if (st.cutEnd && st.mode === 'play') { st.cutEnd = false; dog.scareK = 0; dog.faceOnly(false); scareL.intensity = 0; } if (st.mode === 'scare') { dog.scare(S.cam, Math.min(1, st.endT / SC)); S.cam.getWorldDirection(_v); scareL.position.copy(S.cam.position).addScaledVector(_v, .6); scareL.position.y -= .8; } },
     draw() { if (!S) return; if (st.mode === 'dead') { c.fillStyle = '#000'; c.fillRect(0, 0, LW, LH); const a = clamp(st.endT * 2, 0, 1) * clamp((1.6 - st.endT) * 3, 0, 1); c.globalAlpha = a; K.serif('It caught you', LW / 2, LH / 2, 16, '#d8d0c4', 1); c.globalAlpha = 1; return; }
       S.draw(K); const m = st.mode;
       if (m === 'scare') { const k = st.endT; if (k > SC) { c.fillStyle = '#000'; c.fillRect(0, 0, LW, LH); return; }/* the cut to black */

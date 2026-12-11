@@ -771,7 +771,9 @@ function buildCarMeshes(T){_m4.makeScale(0,0,0);const n=T.map(()=>0);cars.forEac
 function carSet(i,c,m){if(CARM)CARM[c.type].im.setMatrixAt(c.slot,m);else carMesh.setMatrixAt(i,m);}
 const cars=[];const CARCOL=[0x1a1a1f,0x3a3c44,0x6a6e76,0xd8dce4,0x5a1a1a,0x1a2a4a,0xe8c020,0xe8c020,0xd8202a,0x2a4a3a,0xf0f0f0];
 for(let i=0;i<CAR_N;i++){const c={road:null,s:0,dir:1,spd:0,max:R(9,14),col:pick(CARCOL),honkT:0,x:1e5,y:0,z:1e5,ry:0};cars.push(c);carMesh.setColorAt(i,new THREE.Color(c.col));}
-function respawnCar(c){const o=IDX.car&&IDX.car.pick(dog.pos.x,dog.pos.z,30,170);if(!o){c.road=null;return;}c.road=o.r;c.s=o.s;c.dir=chance(0.5)?1:-1;c.spd=c.max*0.7;const hw=o.r.kind==='hwy'||o.r.kind==='trench';c.max=hw?R(20,28):R(9,14);c.lane=o.r.w>=20?chance(0.5)?0.3:0.75:0.45;}
+/* a street closed to cars while a crowd stands in it (events.js, the Beatles' roof): {x, z, r, on}; none start inside, the rest stop short of it */
+export const CARZONE=[];const inZone=(x,z,m=0)=>CARZONE.some(q=>q.on&&Math.hypot(x-q.x,z-q.z)<q.r+m);
+function respawnCar(c){const o=IDX.car&&IDX.car.pick(dog.pos.x,dog.pos.z,30,170);if(!o){c.road=null;return;}{const p=roadAt(o.r,o.s);if(inZone(p.x,p.z,12)){c.road=null;return;}}c.road=o.r;c.s=o.s;c.dir=chance(0.5)?1:-1;c.spd=c.max*0.7;const hw=o.r.kind==='hwy'||o.r.kind==='trench';c.max=hw?R(20,28):R(9,14);c.lane=o.r.w>=20?chance(0.5)?0.3:0.75:0.45;}
 export function updateCars(dt,t){
   if(!CAR_ROADS.length){if(!updateCars.hid){carMesh.visible=false;updateCars.hid=true;}return;}
   if(CART&&!CARM)buildCarMeshes(CART);
@@ -781,6 +783,7 @@ export function updateCars(dt,t){
     // right-hand traffic: right side of travel direction = (-tz, tx) rotated... offset to the right
     const rx=-tz,rz=tx;const X=p.x-rx*off,Z=p.z-rz*off;
     let want=c.max;const ddx=dog.pos.x-X,ddz=dog.pos.z-Z;const ahead=ddx*tx+ddz*tz,lat=Math.abs(ddx*rx+ddz*rz);if(ahead>0&&ahead<9&&lat<1.6&&Math.abs(dog.pos.y-c.y)<2){want=0;if(c.honkT<=0&&ahead<6){c.honkT=R(3,6);audioQ.push(['horn',X,Z]);}}
+    if(CARZONE.length&&inZone(X,Z,45)){if(inZone(X,Z)){respawnCar(c);continue;}for(let k=2;k<=34;k+=4){const s2=c.s+c.dir*k;if(s2<0||s2>r.L)break;const p2=roadAt(r,s2);if(inZone(p2.x,p2.z)){want=Math.min(want,Math.max(0,(k-6)*0.9));break;}}}/* (a closed street ahead: stop short of the crowd) */
     for(const q of XSTOP){if(!q.down)continue;const ax=q.x-X,az=q.z-Z,ah=ax*tx+az*tz;if(ah>q.d+1&&ah<q.d+32&&Math.abs(ax*rx+az*rz)<q.w/2+2.5){want=Math.min(want,Math.max(0,(ah-q.d-3.4)*0.9));}}/* a level crossing's arms down: stop short of them (xing.js) */
     // traffic lights (simple global cycle)
     c.honkT-=dt;c.spd=damp(c.spd,want,want<c.spd?3:1,dt);c.s+=c.spd*c.dir*dt;if(c.s<0||c.s>r.L){respawnCar(c);continue;}

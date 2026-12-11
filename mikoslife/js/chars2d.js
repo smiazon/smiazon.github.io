@@ -1203,7 +1203,7 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){const S=FSET,i=b.slot,K=b.h.kit,
   if(K.human&&fl.head>=0){const ph=phi-hy,ah=Math.abs(ph)/(PI/4);let vh=Math.min(4,Math.round(ah)),mh=ph<0;if(b._vh!==undefined&&Math.abs(ah-b._vh)<0.62)vh=b._vh;b._vh=vh;if((vh===0||vh===4)&&b._mh!==undefined)mh=b._mh;b._mh=mh;
     let hc=HK.heads[fl.head][vh];if(!drawn(hc))hc=HK.heads[headBase(fl.head)][vh];const HC=CELLS[hc];
     const hs=HS*(fl.hs||1),hx=hs*(fl.fw||1);if(mh){Hu[o]=HC.u0+HC.du;Hu[o+2]=-HC.du;Hq[o]=-(HC.x0+HC.w)*hx;}else{Hu[o]=HC.u0;Hu[o+2]=HC.du;Hq[o]=HC.x0*hx;}Hu[o+1]=HC.v0;Hu[o+3]=HC.dv;Hq[o+1]=HC.y0*hs;Hq[o+2]=HC.w*hx;Hq[o+3]=HC.h*hs;
-    const ax=(mir?-C.nx:C.nx)*(fl.ws||1),ay=C.ny,ct=cs(tilt),st=sn(tilt);Ha[o]=ax*ct+ay*st;Ha[o+1]=-ax*st+ay*ct;Ha[o+2]=tilt+(mir?-hr:hr);Ha[o+3]=vh+5*v;}
+    const ax=(mir?-C.nx:C.nx)*(fl.ws||1),ay=C.ny,ct=cs(tilt),st=sn(tilt);Ha[o]=ax*ct+ay*st;Ha[o+1]=-ax*st+ay*ct;Ha[o+2]=tilt+(mir?-hr:hr)+(b.lu?b.lu*sn(phi):0);/* (b.lu: looking up, events.js's crowd under the Beatles' roof: the head tipped back, seen most from the side) */Ha[o+3]=vh+5*v;}
   else{Hq[o+2]=0;Hq[o+3]=0;Ha[o+3]=5*v;}
   if(!b._pd){const c0=A.iC0.array,c1=A.iC1.array,c2=A.iC2.array,c3=A.iC3.array,p=fl.pal,h=fl.hp||[0,0,0],k=i*3;c0[k]=p[0];c0[k+1]=p[1];c0[k+2]=p[2];c1[k]=p[3];c1[k+1]=p[4];c1[k+2]=p[5];c2[o]=h[0];c2[o+1]=h[1];c2[o+2]=h[2];c2[o+3]=fl.face||0;
     c3[o]=p[6]||0;c3[o+1]=p[7]||0;c3[o+2]=p[8]||0;c3[o+3]=p[9]||0;b._pd=1;}

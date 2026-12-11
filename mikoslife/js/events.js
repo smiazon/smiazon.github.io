@@ -13,7 +13,7 @@ import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from
 import { markEvent } from './progress.js';
 import { MODEL_LIST } from './models.js';
 import { AU, muffle, recBuf, sfx } from './audio.js';
-import { dog, say, sayP, talk, events as AEV } from './actors.js';
+import { dog, say, sayP, talk, CARZONE, events as AEV } from './actors.js';
 import { Body, PEOPLE, seeded, boneAt, LEASH, LIFE, bake, M4 } from './people.js';
 import { flatLook } from './chars2d.js';
 import { LINES } from './npclife.js';
@@ -57,7 +57,7 @@ function kit(F) {
     { const seat = pose === 'chair' || pose === 'grass', still = pose === 'stand' || pose === 'sway', fw = pose === 'chair' ? 0.22 * s : 0, [x, z] = W(u + Math.sin(ry) * fw, v + Math.cos(ry) * fw);/* (seated: the hips over the seat, the feet out in front of it) */
       const mk = (g = 0) => { const r = seeded((Math.floor(x * 131 + z * 977) ^ 0x5bd1) + g * 7919), bd = new Body(r, { ult: seat ? 0 : 0.6, set: 'ev', s, kit: o.kit, scarf: r() < 0.25, prop: o.prop !== undefined ? o.prop : still ? (r() < 0.12 ? 'cup' : r() < 0.1 ? 'phone' : null) : null });/* (o.prop: no phones in 1969) *//* (seated: the light Modular people only, the Ultimate ones have no sitting clip) */
         if (o.shirt !== undefined) bd.look.a[2] = o.shirt; if (o.pants !== undefined) bd.look.b[1] = o.pants;/* (the bartender in black, the doorman, the painter's blue) */ if (o.act) bd.act = o.act;/* (what they talk about: npclife.js LINES[act]) */ return bd; };
-      EVB.cur.push({ mk, bd: null, x, y: y0, z, yaw: F.yaw + ry, clip: CLIP[pose] || 'idle', grass: pose === 'grass', mus: pose === 'stand' || pose === 'chair' || pose === 'clap' ? 0 : o.mus || 0, ph: (x * 7.3 + z * 3.1) % TAU, fr: o.fr }); }
+      EVB.cur.push({ mk, bd: null, x, y: y0, z, yaw: F.yaw + ry, clip: CLIP[pose] || 'idle', grass: pose === 'grass', mus: pose === 'stand' || pose === 'chair' || pose === 'clap' ? 0 : o.mus || 0, ph: (x * 7.3 + z * 3.1) % TAU, fr: o.fr, lu: o.lu, lean: o.lean, nosay: o.nosay, dyn: o.dyn }); }/* (lu, lean: looking up at a roof; dyn false: they stay put) */
     if (EVB.real()) return;
     const A = (geo, x, y, z, sx, sy, sz, cl, rx = 0, rz = 0) => b.add(PB, geo, x * s, y * s, z * s, sx * s, sy * s, sz * s, cl, rx, 0, rz);
     if (pose !== 'chair' && pose !== 'grass') { for (const d of [-1, 1]) { A(CYLB, d * 0.09, 0, 0, 0.07, 0.9, 0.07, pa); A(BOXB, d * 0.09, 0, 0.04, 0.1, 0.07, 0.24, 0x1a1a1c); } A(CYLB, 0, 0.88, 0, 0.18, 0.56, 0.12, sh);
@@ -88,7 +88,7 @@ function showEventPeople(e, dt) { const L = e.bodies; if (!L || !L.length) retur
     if (q.grass && !q.p) { if (!b.ready) continue; q.p = seatAt(b, 'sitG', q.x, q.y + 0.03, q.z, q.yaw, []); }/* (on the grass: the hips set down on the blanket) */
     /* to the music (q.mus beats a second): the dancers pump on the beat, everyone sways side to side over two beats, the cheering wave along */
     let rate = q.clip === 'clap' ? 1.1 : 1, pitch = 0, roll = 0; if (q.mus) { const ph = t * q.mus * PI + q.ph; roll = Math.sin(ph) * (q.clip === 'dance' ? 0.05 : 0.035); pitch = Math.abs(Math.sin(ph)) * 0.02; if (q.clip === 'dance') rate = q.mus / 2; else if (q.clip === 'up') rate = q.mus / 2.4; }
-    b.play(b.v(q.clip), dt, rate); const p = q.p; if (p) b.show(p[0], p[1], p[2], q.yaw, cd); else b.show(q.x, q.y, q.z, q.yaw, cd, pitch, roll); }
+    b.lu = q.lu || 0; b.play(b.v(q.clip), dt, rate); const p = q.p; if (p) b.show(p[0], p[1], p[2], q.yaw, cd); else b.show(q.x, q.y, q.z, q.yaw, cd, pitch + (q.lean || 0), roll); }
   /* the musicians and the like: real bodies (performers.js) where the drawn figures stand; once theirs is baked the figure goes */
   for (const q of e.perfs || []) { const { f, rp } = q; if (!e.vis || !rp.ready) { rp.hide(); continue; } f.root.updateMatrixWorld(true); f.root.getWorldPosition(_p); _q.setFromRotationMatrix(f.root.matrixWorld); const eu = _eu.setFromQuaternion(_q, 'YXZ');
     rp.x = _p.x; rp.z = _p.z; rp.y = _p.y + q.seat; rp.gy = _p.y; rp.bd.gy = _p.y; rp.yaw = eu.y; rp.pitch = eu.x; rp.roll = eu.z; rp.sp = null; rp.update(dt, FZ.t); f.root.visible = false; } }
@@ -997,24 +997,33 @@ ev('beatles', -192.6, 324.0, 0, 330, K0 => {
   for (const [u0, v0] of [[-4.2, 1.2], [4.4, 1.0]]) { let u = u0, v = v0; for (let k = 0; k < 12 && !inRoof(u, v, 0.6); k++) { u *= 0.9; v -= 0.35; }/* pulled in until it's on the roof */ K.put(K.SB, CYLB, u, y, v, 0.025, 2.3, 0.025, 0x2a2a2e); K.put(K.SB, BOXB, u, y + 2.25, v, 0.4, 0.35, 0.25, 0x1a1a1c, -0.4); K.light(u * 0.6, y + 2.4, v - 1.6, 0xffe8c8, 8, 13); }
   K.light(0.3, yb + RZ + 3, -1.6, 0xffd8b0, 6, 11); K.light(0, yb + 2.2, 2.2, 0xfff0e0, 7, 10);/* a key light on the front row from the corner */
   /* the street below (2026-12-08, the owner: "more people near the beatles performance ... like the real crowd in the street"): a lunchtime crowd
-     on the sidewalks round the corner, the nearer the thicker, all turned up to the roof: most just standing and looking, hands in their
-     pockets in the cold, some swaying or dancing, couples talking, an arm up at the roof, a few sat on the kerb, a man with a camera on a
-     tripod; and faces at the windows across the street. Real bodies in the events' own herds (no new draw calls), gone past 110 m */
-  const crowdQ = []; { const [bx, bz] = F.W(0.3, -0.6), LU = (x, z) => { const dx = x - F.x, dz = z - F.z; return [dx * F.fz - dz * F.fx, dx * F.fx + dz * F.fz]; }, n0 = EVB.cur.length, N = QUAL.low ? 34 : 70, pts = [];
-    const okAt = (x, z) => { const m = maskAt(x, z); return (m === M.WALK || m === M.FREE || m === M.PARK) && world.walkable(x, z) && !pip2(b.p, x, z) && !solidAt(x, z, heightAt(x, z) + 0.6, 0.3); };
-    const kerb = (x, z) => { for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (maskAt(x + dx * 0.9, z + dz * 0.9) === M.ROAD) return true; return false; };
-    for (let gx = -26; gx <= 26; gx += 1.1) for (let gz = -26; gz <= 26; gz += 1.1) { const x = cv[0] + gx + (rnd() - 0.5) * 0.8, z = cv[1] + gz + (rnd() - 0.5) * 0.8, d = Math.hypot(x - cv[0], z - cv[1]); if (d < 2.5 || d > 26 || rnd() > clamp(1.3 - d / 22, 0.18, 1) || !okAt(x, z)) continue; pts.push([x, z, d, d + rnd() * 6]); }
+     gathered out in the street (2026-12-11, the owner: "too close to the building, make them more in the road"), a clear gap from the wall,
+     spilling onto the far pavement, the nearer the thicker. Nearly all of them look up at the band (b.lu, the head tipped back, chars2d.js;
+     the nearest lean back a little too): standing, hands in pockets in the cold, swaying, an arm up at the roof, a few sat on the kerb, a man
+     with a camera on a tripod. About one in twelve look straight ahead: couples talking among themselves (no words shown) and dancers. The
+     street is shut to cars while they're there (actors.js CARZONE). Faces at the windows across. Real bodies in the events' own herds (no
+     new draw calls), gone past 110 m */
+  const crowdQ = [], cz = { x: 0, z: 0, r: 0, on: false }; { const [bx, bz] = F.W(0.3, -0.6), LU = (x, z) => { const dx = x - F.x, dz = z - F.z; return [dx * F.fz - dz * F.fx, dx * F.fx + dz * F.fz]; }, n0 = EVB.cur.length, N = QUAL.low ? 34 : 70, pts = [];
+    const wallD = (x, z) => { let m = 1e9; for (let k = 0; k < b.p.length; k++) { const A2 = b.p[k], B2 = b.p[(k + 1) % b.p.length], ex = B2[0] - A2[0], ez = B2[1] - A2[1], l2 = ex * ex + ez * ez || 1, t = clamp(((x - A2[0]) * ex + (z - A2[1]) * ez) / l2, 0, 1); m = Math.min(m, Math.hypot(x - A2[0] - ex * t, z - A2[1] - ez * t)); } return m; };
+    const okAt = (x, z) => { const m = maskAt(x, z); return (m === M.ROAD || m === M.WALK || m === M.FREE) && (m === M.ROAD || world.walkable(x, z)) && !pip2(b.p, x, z) && wallD(x, z) > 4.5 && !solidAt(x, z, heightAt(x, z) + 0.6, 0.3); };/* (out in the road, several metres off the wall) */
+    const kerb = (x, z) => { if (maskAt(x, z) !== M.WALK) return false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (maskAt(x + dx * 0.9, z + dz * 0.9) === M.ROAD) return true; return false; };
+    for (let gx = -28; gx <= 28; gx += 1.0) for (let gz = -28; gz <= 28; gz += 1.0) { const x = cv[0] + gx + (rnd() - 0.5) * 0.8, z = cv[1] + gz + (rnd() - 0.5) * 0.8, d = Math.hypot(x - cv[0], z - cv[1]); if (d > 28 || rnd() > clamp(1.35 - d / 22, 0.15, 1) || !okAt(x, z)) continue; pts.push([x, z, d, d + rnd() * 6]); }
     pts.sort((p, q) => p[3] - q[3]);/* (the nearer first, loosely) */
     const taken = [], free = (x, z, r = 0.8) => !taken.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < r), face = (x, z) => Math.atan2(bx - x, bz - z) - F.yaw;
-    const one = (x, z, pose, ry, o = {}) => { const [u, v] = LU(x, z); taken.push([x, z]); K.person(u, v, ry, pose, { mus: 1.5, fr: 110, act: 'beatles', prop: pose === 'stand' && rnd() < 0.15 ? 'cup' : null, kit: rnd() < 0.3 ? 'suit' : undefined, ...o }); };
+    /* looking up at the band: the angle from eye height to the stage, the head tipped back up to ~45 degrees, the rest a lean back from the feet */
+    const up = (x, z) => { const a = Math.atan2(yb + 1.4 - (heightAt(x, z) + 1.6), Math.hypot(bx - x, bz - z)); return { lu: Math.min(0.8, a * 0.85), lean: -clamp((a - 0.55) * 0.3, 0, 0.14) }; };
+    const one = (x, z, pose, ry, o = {}) => { const [u, v] = LU(x, z); taken.push([x, z]); K.person(u, v, ry, pose, { mus: 1.5, fr: 110, act: 'beatles', dyn: false, prop: pose === 'stand' && rnd() < 0.15 ? 'cup' : null, kit: rnd() < 0.3 ? 'suit' : undefined, ...up(x, z), ...o }); };
+    const flat = { lu: 0, lean: 0, nosay: true };/* (the ones looking straight ahead) */
     let nk = 0, cam = false;
-    for (const [x, z] of pts) { if (taken.length >= N) break; if (!free(x, z)) continue; const k = rnd(), ry = face(x, z) + (rnd() - 0.5) * 0.5;
-      if (!cam && kerb(x, z) && Math.hypot(x - cv[0], z - cv[1]) > 7) { cam = true; one(x, z, 'stand', face(x, z), { prop: null, shirt: 0x3a3a40 });/* the man with the camera, on its tripod in front of him */
+    for (const [x, z] of pts) { if (taken.length >= N) break; if (!free(x, z)) continue; const k = rnd(), ry = face(x, z) + (rnd() - 0.5) * 0.4;
+      if (!cam && kerb(x, z)) { cam = true; one(x, z, 'stand', face(x, z), { prop: null, shirt: 0x3a3a40, lu: Math.min(0.3, up(x, z).lu) });/* the man with the camera, on its tripod in front of him */
         const fy = face(x, z) + F.yaw, tx = x + Math.sin(fy) * 0.55, tz = z + Math.cos(fy) * 0.55, ty = heightAt(tx, tz); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; K.SB.add(CYL6, new THREE.Matrix4().compose(_p.set(tx + Math.cos(a) * 0.16, ty + 0.6, tz + Math.sin(a) * 0.16), _q.setFromUnitVectors(_up, _v.set(-Math.cos(a) * 0.16, 1.2, -Math.sin(a) * 0.16).normalize()), _s.set(0.012, 1.22, 0.012)), 0x2a2a2e); }
         K.SB.add(BOXB, mat(tx, ty + 1.2, tz, -0.5, fy, 0, 0.14, 0.11, 0.2), 0x1a1a1c); K.SB.add(CYLB, mat(tx + Math.sin(fy) * 0.1, ty + 1.3, tz + Math.cos(fy) * 0.1, PI / 2 - 0.5, fy, 0, 0.04, 0.1, 0.04), 0x2a2a2e); continue; }/* (a box camera tipped up at the roof) */
       if (nk < 4 && kerb(x, z) && k < 0.35) { nk++; one(x, z, 'grass', ry); continue; }/* sat on the kerb */
-      if (k < 0.12) { const a = ry + F.yaw + PI / 2, x2 = x + Math.sin(a) * 0.7, z2 = z + Math.cos(a) * 0.7; if (okAt(x2, z2) && free(x2, z2, 0.6)) { const t = Math.atan2(x2 - x, z2 - z) - F.yaw; one(x, z, 'talk', t - 0.5); one(x2, z2, rnd() < 0.5 ? 'talk' : 'point', t + PI + 0.5); continue; } }/* a couple, half to each other, half to the roof */
-      one(x, z, k < 0.3 ? 'stand' : k < 0.44 ? 'pockets' : k < 0.56 ? 'look' : k < 0.7 ? 'sway' : k < 0.84 ? 'dance' : k < 0.9 ? 'clap' : k < 0.95 ? 'point' : 'cheer', ry); }
+      if (k < 0.06) { const a = ry + F.yaw + PI / 2, x2 = x + Math.sin(a) * 0.7, z2 = z + Math.cos(a) * 0.7; if (okAt(x2, z2) && free(x2, z2, 0.6)) { const t = Math.atan2(x2 - x, z2 - z) - F.yaw; one(x, z, 'talk', t, flat); one(x2, z2, 'talk', t + PI, flat); continue; } }/* a couple talking among themselves */
+      if (k < 0.1) { one(x, z, 'dance', ry, flat); continue; }/* dancing, eyes front */
+      one(x, z, k < 0.36 ? 'stand' : k < 0.56 ? 'pockets' : k < 0.78 ? 'sway' : k < 0.86 ? 'clap' : k < 0.94 ? 'point' : 'cheer', ry); }
+    { const R2 = taken.filter(([x, z]) => maskAt(x, z) === M.ROAD); if (R2.length) { for (const [x, z] of R2) { cz.x += x / R2.length; cz.z += z / R2.length; } for (const [x, z] of R2) cz.r = Math.max(cz.r, Math.hypot(x - cz.x, z - cz.z) + 2.5); CARZONE.push(cz); cz.on = true; } }/* the street shut to cars */
     crowdQ.push(...EVB.cur.slice(n0));
     /* at the windows across the street: someone leaning out on the sill, in a dark open window (all in the static batch) */
     const wins = []; for (const [x, z] of pts) { if (wins.length >= (QUAL.low ? 2 : 6)) break; const dx = x - bx, dz = z - bz, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl; let wd = null; for (let t = 1; t < 14; t += 0.5) { const m = maskAt(x + ux * t, z + uz * t); if (m === M.BLD) { wd = t; break; } if (m === M.WATER) break; }
@@ -1027,9 +1036,9 @@ ev('beatles', -192.6, 324.0, 0, 330, K0 => {
         P(BOXB, 0.02, 0, -0.1, 1.0, 1.5, 0.04, 0x141418); P(BOXB, 0.1, 0, -0.14, 1.1, 0.06, 0.24, 0xd8d2c4);/* the dark open window, the sill */
         P(BOXB, 0.12, 0, -0.08, 0.4, 0.5, 0.22, sh, 0.35); P(SPH, 0.3, 0, 0.6, 0.11, 0.13, 0.115, sk); P(SPH, 0.29, 0, 0.66, 0.115, 0.1, 0.12, ha); for (const d2 of [-1, 1]) P(CYLB, 0.12, d2 * 0.2, -0.08, 0.05, 0.3, 0.05, sh, 1.3);/* leaning out, elbows on the sill */
         if (rnd() < 0.5) { P(BOXB, 0.1, 0.42, -0.08, 0.36, 0.44, 0.2, pick(SHIRTS), 0.2); P(SPH, 0.24, 0.42, 0.55, 0.105, 0.125, 0.11, pick(SKIN)); P(SPH, 0.23, 0.42, 0.62, 0.11, 0.1, 0.115, pick(HAIR)); } } }/* (now and then two at one window) */ }
-  const [sx, sz] = F.W(0.3, -1); K.flush(); return { F, ringo, paul, john, george, billy, kit: kit3, sx, sz, sy: yb, crowd: crowdQ, talkT: 3 }; },
-  (st, dt, t) => { if (st.crowd && (st.talkT -= dt) <= 0) { st.talkT = 5 + Math.random() * 4;/* overheard: someone in the crowd near Miko as she walks through (not once she has stopped: the camera frames a talker then) */
-      if (!talk.length && dog.speed > 0.4) { let best = null, bs = 1e9; for (const q of st.crowd) { const b = q.bd; if (!b || b.slot < 0 || b.px === undefined || q === st.lastQ) continue; const dx = b.px - dog.pos.x, dz = b.pz - dog.pos.z, d = Math.hypot(dx, dz); if (d > 5 || Math.abs(b.py - dog.pos.y) > 1.6) continue; const sc = d + Math.random() * 2.5; if (sc < bs) { bs = sc; best = q; } }
+  const [sx, sz] = F.W(0.3, -1); K.flush(); return { F, ringo, paul, john, george, billy, kit: kit3, sx, sz, sy: yb, crowd: crowdQ, talkT: 3, cz, hide: () => { cz.on = false; } }; },
+  (st, dt, t) => { if (st.cz) st.cz.on = st.cz.r > 0;/* (the street shut while the crowd is in sight) */ if (st.crowd && (st.talkT -= dt) <= 0) { st.talkT = 5 + Math.random() * 4;/* overheard: someone in the crowd near Miko as she walks through (not once she has stopped: the camera frames a talker then) */
+      if (!talk.length && dog.speed > 0.4) { let best = null, bs = 1e9; for (const q of st.crowd) { const b = q.bd; if (!b || b.slot < 0 || b.px === undefined || q === st.lastQ || q.nosay) continue; const dx = b.px - dog.pos.x, dz = b.pz - dog.pos.z, d = Math.hypot(dx, dz); if (d > 5 || Math.abs(b.py - dog.pos.y) > 1.6) continue; const sc = d + Math.random() * 2.5; if (sc < bs) { bs = sc; best = q; } }
         if (best) { st.lastQ = best; const b = best.bd; sayP({ pos: new V3(b.px, b.py, b.pz), h: b.s || 1, lookT: 0, over: true }, roofLine()); } else st.talkT = 1; } }
     playGuitar(st.paul, t, 0.7); playGuitar(st.john, t + 0.17, 0.85); playGuitar(st.george, t + 0.41, 0.8); playDrums(st.ringo, st.kit, t);
     { const bl = st.billy; bl.root.updateMatrixWorld(true); const s1 = Math.sin(t * 5.3), s2 = Math.sin(t * 4.1 + 1); _gp.set(-0.12 + 0.05 * s1, 0.36, 0.36); reach(bl.R, _gp, -1); _gq.set(0.14 + 0.05 * s2, 0.36, 0.36); reach(bl.L, _gq, 1); bl.head.rotation.x = 0.25 + 0.05 * Math.sin(t * 2); } });

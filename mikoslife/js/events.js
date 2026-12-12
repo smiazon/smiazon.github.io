@@ -812,7 +812,7 @@ function shutWall(K, w) { const { F } = K, [ax, az] = w.a, [bx, bz] = w.b, L = M
     const rows = []; let r0 = null; for (let y = 0.4; y < top; y += 0.2) { let br = 0; for (const s of ss) { const h = ray(s, y); if (!h || Math.abs(h.o - f0.o) > 0.03) br++; } if (br >= 2 && r0 === null) r0 = y; else if (br < 2 && r0 !== null) { if (y - r0 > 0.9 && y - r0 < 2.8) rows.push([r0, y]); r0 = null; } }
     const cv = AUDIT.coverAt ? AUDIT.coverAt(ax + tx * ss[0], az + tz * ss[0], gy + 2, nx, nz, 0.6) : []; return { o: f0.o, top, rows, src, t: cv.length && cv[0].t }; };
   const t0 = performance.now(), A = side(-1), B = A && A.t ? null : side(1), N = (A && (!B || A.t || !B.t) ? A : B) || { o: 0, top: 2.6, rows: [], src: null, t: null }; if (w.h) N.top = w.h; if (N.top < 2.4) N.top = 2.6;/* (nothing beside it to carry on, or only a low fence: a gated garden wall, 2.6 m) *//* (the dressed one leads: the far one only probed when the near one isn't) */
-  const face = N.o + 0.002, top = N.top, T = AUDIT.tex ? AUDIT.tex() : null;
+  const face = (w.o != null ? w.o : N.o) + 0.002, top = N.top, T = AUDIT.tex ? AUDIT.tex() : null;
   const m0 = N.src && N.src.material, wm = m0 && !Array.isArray(m0) && m0.map && m0.isMeshLambertMaterial ? m0 : T ? T.walls.ashl : null, tint = N.t || [0.9, 0.86, 0.78];
   const hw = L / 2 + 0.12, gate = L >= 1.6, gw = Math.min(1.5, L - 0.5), gh = Math.min(3.1, (N.rows[0] ? N.rows[0][1] : 3.2) - 0.1, top - 0.4), ww = Math.min(1.1, L - 0.6), wins = N.rows.filter(r => !gate || r[0] > gh + 0.4);
   const [mu, mv] = (() => { const x = (ax + bx) / 2, z = (az + bz) / 2, dx = x - F.x, dz = z - F.z; return [dx * F.fz - dz * F.fx, dx * F.fx + dz * F.fz]; })();

@@ -1310,7 +1310,7 @@ export const SHUT_WAYS=[{why:'the crack off Sainte-Hélène (the old nook)',a:[-
   {why:'the slot off Saint-Antoine Ouest (-470, 483)',a:[-470.03,481.14],b:[-472.18,483.51],p:[[-469.61,480.61],[-472.42,483.7],[-470.29,485.64],[-467.48,482.55]]},
   {why:'the yard off Place Jacques-Cartier (310, -386)',a:[309.3,-384.66],b:[312.03,-387],p:[[308.75,-384.12],[312.29,-387.15],[310.39,-389.38],[306.84,-386.35]]},
   {why:'the yard off Rue du Port (180, 305)',a:[178.22,307.3],b:[182.76,305],p:[[177.82,307.56],[183.05,304.91],[180.69,300.24],[175.46,302.89]]},
-  {why:'the yard off Rue Gosford (168, -506)',a:[164.98,-507.33],b:[169.05,-504.58],p:[[164.69,-507.46],[169.27,-504.37],[170.34,-505.96],[165.76,-509.05]]}];
+  {why:'the yard off Rue Gosford (168, -506)',o:-0.55,h:3.4,a:[164.98,-507.33],b:[169.05,-504.58],p:[[164.69,-507.46],[169.27,-504.37],[170.34,-505.96],[165.76,-509.05]]}];
 /* tests: the town as it was before this pass (no closed holes, no seals, the sunk footprints at their old height, no footprint check) */
 HOLES.setOff=v=>{HOLES.off=v;for(const c of colliders){if(c._top0!==undefined){if(v){c._top2=c.top;c.top=c._top0;}else if(c._top2!==undefined)c.top=c._top2;}if(c.seal)c.top=v?-1e9:c._top1;}};
 export function holeAt(x,z){if(!HOLE||HOLES.off)return false;const i=Math.floor((x-X0)*HG),j=Math.floor((z-Z0)*HG);if(!(i>=0&&j>=0&&i<HOLEW))return false;const k=j*HOLEW+i;return ((HOLE[k>>3]>>(k&7))&1)===1;}

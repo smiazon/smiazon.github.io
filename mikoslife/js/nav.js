@@ -59,27 +59,31 @@ function costAt(x, z) { const m = maskAt(x, z); if (m === M.WATER || m === M.BLD
   return m === M.WALK || m === M.BRIDGE ? 10 : m === M.PARK ? 12 : m === M.ROAD ? 26 : 14; }
 function gridStep(rows) {
   if (G.ready) return; if (!G.cost) { G.x0 = Wm.X0; G.z0 = Wm.Z0; G.w = Math.ceil(Wm.MW / CS); G.h = Math.ceil(Wm.MH / CS); G.cost = new Uint8Array(G.w * G.h); G.q = new Uint8Array(G.w * G.h); }/* q: which quarters of a cell are open (bits, SUB order) */
-  const end = Math.min(G.h, G.row + rows);
-  for (let j = G.row; j < end; j++) for (let i = 0; i < G.w; i++) { const x = G.x0 + i * CS, z = G.z0 + j * CS; let best = 0;
+  const end = Math.min(G.h, G.row + rows), t0 = performance.now();
+  for (let j = G.row; j < end; j++) { if (j > G.row && performance.now() - t0 > GB.ms) { G.row = j; return; }/* (2026-12-12: rows by the clock too, not by the count: dense rows ran 30 ms a frame under the opening's waking) */ for (let i = 0; i < G.w; i++) { const x = G.x0 + i * CS, z = G.z0 + j * CS; let best = 0;
     let qb = 0; SUB.forEach(([ox, oz], b) => { const c = costAt(x + ox, z + oz); if (c) qb |= 1 << b; if (c && (!best || c < best)) best = c; });/* (a cell any quarter of which she can walk) */
-    G.cost[j * G.w + i] = best; G.q[j * G.w + i] = qb; }
+    G.cost[j * G.w + i] = best; G.q[j * G.w + i] = qb; } }
   G.row = end; if (G.row >= G.h) G.ready = true;
 }
 const SUB = [[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]];
 /* then the solid things the mask doesn't know (city buildings over a lawn, fences, kiosks): 32-cell blocks nearest Miko first, a couple of
    milliseconds a frame; a quarter of a cell is shut when something at her height stands within 25 cm of it */
-const BK = 32; let BQ = null; const BD = [];/* BD: blocks round the flat, put off while she's in it (its building's walls stand aside for her then) */
+const BK = 32; let BQ = null; const BD = [], BC = { bk: null, j: 0 };/* BC: the block part read */
+export const GB = { ms: 4 };/* the grid's own time a frame (ms): onboard.js's waking takes it down *//* BD: blocks round the flat, put off while she's in it (its building's walls stand aside for her then) */
 function solidStep(budget) {
   const d = dog(); if (!d) return; if (!BQ) { const bw = Math.ceil(G.w / BK), bh = Math.ceil(G.h / BK), ci = (d.pos.x - G.x0) / CS / BK, cj = (d.pos.z - G.z0) / CS / BK; BQ = [];
     for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) BQ.push([i, j, (i + 0.5 - ci) ** 2 + (j + 0.5 - cj) ** 2]); BQ.sort((a, b) => b[2] - a[2]); }
   if (!S.indoor && BD.length) BQ.push(...BD.splice(0));
   const t0 = performance.now(); let n = 0;
-  while (BQ.length && performance.now() - t0 < budget) { const bk = BQ.pop(), [bi, bj] = bk; n++;
-    if (S.indoor && Math.hypot(G.x0 + (bi + 0.5) * BK * CS - APT.ox, G.z0 + (bj + 0.5) * BK * CS - APT.oz) < 110) { BD.push(bk); continue; }
-    for (let j = bj * BK; j < Math.min(G.h, bj * BK + BK); j++) for (let i = bi * BK; i < Math.min(G.w, bi * BK + BK); i++) { const k = j * G.w + i; if (!G.cost[k]) continue; const x = G.x0 + i * CS, z = G.z0 + j * CS; let open = 0;
+  budget = Math.min(budget, GB.ms);
+  while ((BQ.length || BC.bk) && performance.now() - t0 < budget) { const bk = BC.bk || BQ.pop(), [bi, bj] = bk; if (!BC.bk) { n++; BC.j = bj * BK; }
+    if (!BC.bk && S.indoor && Math.hypot(G.x0 + (bi + 0.5) * BK * CS - APT.ox, G.z0 + (bj + 0.5) * BK * CS - APT.oz) < 110) { BD.push(bk); continue; }
+    BC.bk = bk;/* (a block read a few rows at a time, by the clock: a whole one in a frame was up to 30 ms) */
+    for (let j = BC.j, j0 = BC.j; j < Math.min(G.h, bj * BK + BK); j++, BC.j = j) { if (j > j0 && performance.now() - t0 > budget) break; for (let i = bi * BK; i < Math.min(G.w, bi * BK + BK); i++) { const k = j * G.w + i; if (!G.cost[k]) continue; const x = G.x0 + i * CS, z = G.z0 + j * CS; let open = 0;
       let qb = 0; SUB.forEach(([ox, oz], b) => { const qx = x + ox, qz = z + oz; if (costAt(qx, qz) && !solidAt(qx, qz, heightAt(qx, qz) + 0.45, 0.25)) { open++; qb |= 1 << b; } }); G.q[k] = qb;
       if (!open) G.cost[k] = 0; else if (open < 3) G.cost[k] = Math.min(60, G.cost[k] + 6);/* (half shut: squeeze by, but rather not) */ } }
-  if (!BQ.length && !BD.length) { G.solid = true; NAV.rKey = ''; }/* all read: the route found again on the full grid */
+    if (BC.j >= Math.min(G.h, bj * BK + BK)) BC.bk = null; }
+  if (!BQ.length && !BD.length && !BC.bk) { G.solid = true; NAV.rKey = ''; }/* all read: the route found again on the full grid */
   else if (n) G.solidN = (G.solidN || 0) + n;
 }
 

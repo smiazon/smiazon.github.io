@@ -767,10 +767,12 @@ let aptBack=null,aptDist=2.8;function toggleApartment(){const P=Wm.APT;if(!P||!P
   else{P.group.visible=false;S.indoor=false;APTU.aptOn.value=0;if(aptBack){A.dog.pos.set(aptBack.x,aptBack.y+0.3,aptBack.z);A.dog.yaw=aptBack.yaw;}A.dog.vy=0;camDist=aptDist;camInit=false;showMode(' ');}}
 // the game opens at home; the front door leads out onto Rue Wellington
 function goHome(){const P=Wm.APT;if(!P||!P.group)return;if(S.fly)toggleFly();S.mikoFly=false;P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;const st=P.start||P.entry;A.dog.pos.set(st[0],P.fy+0.05,st[1]);A.dog.yaw=P.startYaw??P.entryYaw??0;A.dog.vy=0;camDist=Math.min(camDist,2.2);camInit=false;}
-let limboT=0,limboEl=null;function limboVeil(){if(!limboEl){limboEl=document.createElement('div');limboEl.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .5s ease;z-index:40';document.body.appendChild(limboEl);}return limboEl;}
+let limboT=0,limboEl=null;function limboVeil(){if(!limboEl){limboEl=document.createElement('div');limboEl.id='limbo';/* (onboard.js's scenes hide all but the picture: never this) */limboEl.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .5s ease;z-index:40';document.body.appendChild(limboEl);}return limboEl;}
 /* the dip: ease to black with a soft door sound, swap worlds while it's dark, the camera settled behind Miko, then fade back up slowly.
    out (2026-12-01, the owner: quick): a shorter dip, and in place of the door's whoosh a small chime (audio.js 'exit') */
-function dipTo(fn,out){if(limboT)return;limboT=1;const f=limboVeil(),slow=out===2,a=slow?0.6:out?0.26:0.55,sw=slow?680:out?290:620;/* (out 2: the opening's first way out, a slower dip into its street shot) */f.style.transition=`opacity ${a}s ease-in`;f.style.opacity=1;try{if(out)sfx('exit');else doorSound();}catch(e){}setTimeout(()=>{fn();camYaw=A.dog.yaw+Math.PI;camPitch=0.16;camInit=false;setTimeout(()=>{f.style.transition=`opacity ${slow?1.3:out?0.7:1}s ease-out`;f.style.opacity=0;setTimeout(()=>{limboT=0;},out?450:700);},slow?260:out?140:380);},sw);}
+function dipTo(fn,out){if(limboT)return;limboT=1;const f=limboVeil(),slow=out===2,a=slow?2.6:out?0.26:0.55,sw=slow?2750:out?290:620;/* (out 2: the opening's first way out: 2026-12-12, the owner: a longer fade to black, 2.6 s down while she walks on out of the door by herself, a held beat of black as the street comes up in the ears, then slow up into its street shot) */f.style.transition=`opacity ${a}s ${slow?'ease-in-out':'ease-in'}`;f.style.opacity=1;try{if(out)sfx('exit');else doorSound();}catch(e){}
+  if(slow){S.camHold=true;S.auto=()=>({dx:Math.sin(A.dog.yaw),dz:Math.cos(A.dog.yaw),mag:0.4});}/* (the keys aren't hers in the dark: she walks on, slowly) */
+  setTimeout(()=>{if(slow){S.camHold=false;S.auto=null;}fn();camYaw=A.dog.yaw+Math.PI;camPitch=0.16;camInit=false;setTimeout(()=>{f.style.transition=`opacity ${slow?2.4:out?0.7:1}s ease-out`;f.style.opacity=0;setTimeout(()=>{limboT=0;},out?450:700);},slow?1200:out?140:380);},sw);}
 /* the front door (2026-12-01, the owner: "1 foot away from the door ... quick", no creak, no flicker): walking at it, a step short of its
    frame (30 cm, local v 0.55: the frame's inside face is at 0.25) and she's out. Gone with it: the doorway's fuzz (an SVG chroma filter put
    on and off the WebGL canvas, a new noise offset every frame and a random jump one frame in twenty: the flicker in the door), the creak,
@@ -786,7 +788,12 @@ function leaveHome(){const P=Wm.APT;P.group.visible=false;S.indoor=false;APTU.ap
 /* in by the street door (2026-12-06, domoentrance.js): through the street doors on Wellington and into the lobby's lift, she's taken up to the flat's front door;
    O from there goes back out to the sidewalk in front of it */
 function walkInHome(){const P=Wm.APT;if(!P||!P.group)return;const dy=P.doorYaw||0,x=P.door[0]+Math.sin(dy)*1.4,z=P.door[1]+Math.cos(dy)*1.4;aptBack={x,y:heightAt(x,z)+0.05,z,yaw:dy};aptDist=Math.max(camDist,2.8);
-  P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;A.dog.pos.set(P.entry[0],P.fy+0.05,P.entry[1]);A.dog.yaw=P.entryYaw||0;A.dog.vy=0;A.dog.speed=0;camDist=Math.min(camDist,2.2);camInit=false;lastZone='';}
+  P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;A.dog.pos.set(P.entry[0],P.fy+0.05,P.entry[1]);A.dog.yaw=P.entryYaw||0;A.dog.vy=0;A.dog.speed=0;camDist=Math.min(camDist,2.2);camInit=false;lastZone='';inCam();}
+/* home from the street (2026-12-12, the owner: "when I come home my camera is through the door"): she's a step further in, and the camera
+   starts behind her in the flat, looking in, never back through the open door on the landing (its line ends 40 cm short of the door's inner
+   face; closer in if that's short of the usual), with no ease from where it was outside */
+function inCam(){const P=Wm.APT;if(!P.toLocal)return;const fx=Math.sin(A.dog.yaw),fz=Math.cos(A.dog.yaw),nx=A.dog.pos.x+fx,nz=A.dog.pos.z+fz;if(!solidAt(nx,nz,A.dog.pos.y+0.3,0.2))A.dog.pos.x=nx,A.dog.pos.z=nz;
+  const lv=P.toLocal(A.dog.pos.x,A.dog.pos.z)[1],room=(lv-0.65)/Math.cos(0.1);camYaw=A.dog.yaw+Math.PI;camPitch=0.16;if(room<camDistIn)camDistIn=Math.max(0.8,room);camInit=false;S.camEase=0;S.camSnap=true;lastMouse=0;}
 // speech bubbles that follow the speaker: big, warm, easy to read
 const talkEls=[];const _tv=new V3();
 /* (2026-11-30) a speaker's first name, for the looks whose words come in a bar with a name over them (Ligne claire, Minuit: index.html skins) */

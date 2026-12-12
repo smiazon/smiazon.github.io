@@ -11,9 +11,9 @@
 //  Only a new game runs it; a save from before it existed (miko.intro unset) never does. The note, the flat's life (flatlife.js) are in
 //  every game: their frame is called from updateIntro.
 // ============================================================================
-import { THREE, S, glowTex, renderer, setStyle, camera } from './core.js';
+import { THREE, S, glowTex, renderer, setStyle, camera, scene, warmNf } from './core.js';
 import { dog, moveToPose } from './actors.js';
-import { APT } from './world.js';
+import { APT, streetAt } from './world.js';
 import { FURN, furnish } from './homefurn.js';
 import { tvSet, bedNap } from './home.js';
 import { setClock, START_HOUR, TOD } from './daytime.js';
@@ -208,7 +208,7 @@ function rainPts() {
   const P = new THREE.Points(g, m); P.frustumCulled = false; P.renderOrder = 1; P.name = 'wakerain'; APT.group.add(P); return P; }
 function dropRain() { const P = WK.pts; if (!P) return; WK.pts = null; P.parent && P.parent.remove(P); P.geometry.dispose(); P.material.dispose(); }
 function waking() {
-  if (!APT.group) return; S.waking = true; WK.on = true; WK.t = 0; WK.fx = {}; WK.fade = 0; OB.hold = true; WK.look.set(0, 0, 0);
+  if (!APT.group) return; S.waking = true; S.portalShut = true; WK.on = true; WK.t = 0; WK.fx = {}; if (WU.q === false) WU.q = null; NV.GB.ms = 1.5;/* (the nav grid's build, still going in a new game's first seconds: a smaller slice a frame while she sleeps) */ WK.fade = 0; OB.hold = true; WK.look.set(0, 0, 0);
   B.add('tlapse', 'tlfade', 'waking'); dropRain(); WK.pts = rainPts(); setClock(START_HOUR);
   const WX = window.__mikoWX; if (WX) WX.force = 'rain'; S.rainOnly = Math.max(S.rainOnly || 0, 0.4);/* (the sky grey and the rain's sound from the start) */
   WK.win = L3(1.45, 1.1, 8.9);/* (out past the glass, a little above her eyes) */
@@ -224,6 +224,7 @@ function stepWake(dt) {
   U.uT.value += dt; U.uRain.value = 0.85 * smooth(0, 1.2, t); U.uLit.value = 0.3 + 0.75 * TOD.dayK; U.uScale.value = renderer.domElement.height * 0.5;
   dog.idleT = 0;/* (still, but never idle: no sitting up, no shiver at the rain, actors.js) */
   if (t >= WK_END) { endWake(); return; }
+  if (t > 1.2) warmStep();/* (the town's programs made ready behind the shut glass, a slice a frame: the hand-over linked ~30 at once, a 0.1 s stall) */
   if (!W) return;
   W.br = 1 - smooth(4.6, 6.6, t);/* asleep: slow and deep */
   W.ear = bump(3.0, 3.38, t) + 0.6 * bump(3.8, 4.1, t);/* an ear flicks, and again */
@@ -240,6 +241,21 @@ function stepWake(dt) {
   once('swell', 9.0, () => TH.swell());/* (her head up: the tune comes in) */
   once('step', WK_STEP, () => { const w = dog.wk; if (w) { w.curl = 0; w.lie = 0; } dog.wk = null; const [x, z] = AP_W()[0];
     moveToPose(dog.pos.x, dog.pos.y, dog.pos.z, Math.atan2(x - dog.pos.x, z - dog.pos.z), { d: 0.62, noArc: true }); });/* on her feet: she turns, in place, to the way down (the ramp) */
+}
+/* the waking draws none of the town (S.portalShut), so whatever of it hadn't been seen yet (signs and lit parts built near the flat since
+   the boot's warm-up) was linked the moment the follow camera first looked out, ~30 programs in one frame. Through the waking it's made
+   ready a few sets a frame (renderer.compileAsync: linked off the main thread), with a target bound so the keys match the main pass */
+const WU = { q: null, rt: null, i: 0, nf: -1 }; window.__mikoWU = WU;/* (tests) */
+function warmStep() {
+  if (WU.nf >= 0 && WU.q === false) { try { WU.nf = warmNf(WU.nf); } catch (e) { WU.nf = -1; } return; }/* (then the clear pass's, a few a frame) */
+  if (WU.q === false) return; if (!WU.q) { WU.q = scene.children.slice(); WU.i = 0; WU.rt = new THREE.WebGLRenderTarget(1, 1); }
+  const t0 = performance.now(), prev = renderer.getRenderTarget(), P = renderer.info.programs, p0 = P.length, L = [];
+  scene.traverseVisible(o => { if (o.isLight && o.layers.test(camera.layers)) L.push(o); });
+  const TS = { isScene: true, fog: scene.fog, environment: scene.environment, background: scene.background, traverseVisible: cb => { for (const l of L) cb(l); } };/* (the scene's lights alone, gathered once a frame: three walks its target scene for lights on every compile, the whole town each time) */
+  renderer.setRenderTarget(WU.rt);
+  try { while (WU.i < WU.q.length && performance.now() - t0 < 1.5 && P.length - p0 < 4) { const o = WU.q[WU.i++]; if (o.isLight || o.name === 'miko') continue; if (o.children.length) { for (const c of o.children) WU.q.push(c); if (!o.material) continue; }/* (a set: its parts one by one, so a big one's programs don't all come in one frame) */ renderer.compileAsync(o, camera, TS).catch(() => {}); } }/* (four new programs a frame at most: their linking is spread too) */
+  catch (e) { WU.i = WU.q.length; } finally { renderer.setRenderTarget(prev); }
+  if (WU.i >= WU.q.length) { WU.q = false; WU.nf = 0; const rt = WU.rt; WU.rt = null; setTimeout(() => rt.dispose(), 5000); }
 }
 /* the camera (2026-12-05: one long slow move, ending where the follow camera will be, so the hand-over is no move at all): low and close by
    her face asleep, the window soft behind; drawing back and up as she stirs, circling slowly round the foot of the bed (the rain at the
@@ -269,7 +285,7 @@ function skipWake() {
    keys are the player's; and she walks herself down off the bed by her ramp (S.auto, main.js), slowly, the camera holding its angle
    behind her the whole way (no swing); any key of the player's and she's theirs at once. Then the fridge */
 function endWake(ease, skipped) {
-  if (!WK.on) return; WK.on = false; S.waking = false; S.keyGate = null; OB.hold = false; dog.wk = null; dog.idleT = -5; WK.fade = 1;
+  if (!WK.on) return; WK.on = false; S.waking = false; S.portalShut = false; NV.GB.ms = 4; S.keyGate = null; OB.hold = false; dog.wk = null; dog.idleT = -5; WK.fade = 1;
   if (S.camOverride === wakeCam) S.camOverride = null;
   try { if (skipped) window.__miko.setCam(dog.yaw + Math.PI, 0.32, 1.45); else window.__miko.setCam(yawTo(...APT.toLocal(dog.pos.x, dog.pos.z), ...CAM_DIR), CAM_P, CAM_D); } catch (e) {}
   S.camEase = ease ?? 1.2;
@@ -309,7 +325,7 @@ function finish(outside) {
   B.remove('intro', 'intro1', 'ob-glass', 'ob-radio', 'ob-noradio', 'ob-near');
   if (RVL.on) endReveal();
   S.introOut = false;
-  if (outside) { const n = nearestUnfound(dog.pos.x, dog.pos.z); if (n) dog.yaw = Math.atan2(n.x - dog.pos.x, n.z - dog.pos.z); TH.resolve(); startTitle(n);/* the street held a moment, the title over it (below) */
+  if (outside) { const n = nearestUnfound(dog.pos.x, dog.pos.z); if (n) dog.yaw = Math.atan2(n.x - dog.pos.x, n.z - dog.pos.z); startTitle(n);/* the street held a moment, the title over it (below; the tune resolves as the picture comes up) */
     let n2 = 0; const iv = setInterval(() => { if (++n2 > 60 || (n2 > 6 && !TT.on && !B.contains('areaon') && !B.contains('discovering') && !B.contains('menuon'))) { clearInterval(iv); showObjective(); } }, 400); }/* out on the street, facing the nearest place; the night's goal on paper once the title and the street's name have gone */
   else TH.stop(2);
 }
@@ -380,16 +396,17 @@ addEventListener('miko-note', () => { if (OB.on && OB.s === 'note') go('find'); 
 /* ---------------------------------------------------------------- the scenes' frame: nothing on screen but the picture (and the line, the
    overlays, the title); letterbox bars for the street */
 const cssS = document.createElement('style'); cssS.textContent = `
-body.obscene>*:not(#c):not(#menu):not(#mainmenu):not(#wakebars):not(#obline):not(#obreveal):not(#obring):not(#obtitle){opacity:0!important;pointer-events:none!important;transition:opacity .6s ease!important}
+body.obscene>*:not(#c):not(#menu):not(#mainmenu):not(#wakebars):not(#limbo):not(#obline):not(#obreveal):not(#obring):not(#obtitle){opacity:0!important;pointer-events:none!important;transition:opacity .6s ease!important}
 #obreveal{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none;image-rendering:crisp-edges;image-rendering:pixelated}
 #obring{position:fixed;inset:0;z-index:2;pointer-events:none;display:none}
 #obtitle{position:fixed;left:0;right:0;top:36%;z-index:32;text-align:center;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity 1.2s ease,transform 1.8s ease}
 #obtitle.on{opacity:1;transform:none}
+#obtitle p{margin:.9em 0 0;font:italic 400 clamp(15px,1.35vw,21px)/1.2 var(--mk-serif);letter-spacing:.02em;color:var(--ek-paper,#efebe2);opacity:.82;text-shadow:0 1px 2px rgba(0,0,0,.4),0 2px 18px rgba(0,0,0,.55)}
 #obtitle h1{margin:0;font:italic 300 clamp(46px,6.2vw,92px)/.92 var(--mk-serif);font-variation-settings:'SOFT' 100,'WONK' 1;letter-spacing:-.015em;color:var(--ek-paper,#efebe2);text-shadow:0 1px 2px rgba(0,0,0,.35),0 2px 30px rgba(0,0,0,.5)}/* (the paper's own colour, over the street) */`;
 document.head.appendChild(cssS);
 const rvCv = document.createElement('canvas'); rvCv.id = 'obreveal'; document.body.appendChild(rvCv);
 const rvRing = document.createElement('div'); rvRing.id = 'obring'; document.body.appendChild(rvRing);
-const titleEl = document.createElement('div'); titleEl.id = 'obtitle'; titleEl.innerHTML = "<h1>Miko's Life</h1>"; document.body.appendChild(titleEl);
+const titleEl = document.createElement('div'); titleEl.id = 'obtitle'; titleEl.innerHTML = "<h1>Miko's Life</h1><p></p>"; document.body.appendChild(titleEl);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 /* THE REVEAL (2026-12-05): the first time Miko wears Nuit claire in the opening. The case closes and her old eyes stay a moment longer
@@ -447,32 +464,41 @@ function endReveal() {
   if (OB.on && OB.s === 'ack') go('rfind');
 }
 
-/* THE STREET (2026-12-05): the first time the door lets her out. She's on the sidewalk turned along it toward the nearest place; the camera
-   holds the street, low and a little out over the road behind her, looking down it (the facades, the people, the evening) and drifts in
-   slowly; the title comes up over it, stays, goes; at 5.6 s the follow camera eases in behind her (main.js S.camBack) and the keys are hers.
-   Any key after 1.5 s cuts it short */
-const TT_END = 5.6, TT = { on: false, t: 0, p: new THREE.Vector3(), a: new THREE.Vector3(), o: new THREE.Vector3(), cur: new THREE.Vector3(), title: 0 };
+/* THE STREET (2026-12-05; 2026-12-12, the owner: "a more dramatic intro when leaving the apartment for the first time"): the first time
+   the door lets her out. Out of the long dip to black (main.js dipTo, out 2) the camera is high and wide over the street at her door, the old
+   town in the light of the hour; it glides down in one long slow move, round and in, to her on the sidewalk turned along it toward the
+   nearest place, and ends where the follow camera will be (so the hand-over is no move at all). The tune's last chord as the picture comes
+   up (the street's own sounds rising under it as she's outdoors), the title and the street's name in and out, the bars easing away as the
+   keys come back. About 9 s. Any key after 1.5 s cuts it short */
+const TT_END = 9.0, TT = { on: false, t: 0, p: new THREE.Vector3(), a: new THREE.Vector3(), o: new THREE.Vector3(), cur: new THREE.Vector3(), title: 0, res: 0 };
 function startTitle(n) {
   if (TT.on || S.indoor) return; const dy = APT.doorYaw || 0; TT.o.set(Math.sin(dy), 0, Math.cos(dy)); TT.a.set(Math.cos(dy), 0, -Math.sin(dy));/* (out of the door; along the sidewalk, as leaveHome turns her) */
   if (n && (n.x - dog.pos.x) * TT.a.x + (n.z - dog.pos.z) * TT.a.z < 0) TT.a.negate();/* (the way that leads toward the nearest place) */
-  dog.yaw = Math.atan2(TT.a.x, TT.a.z); dog.speed = 0; TT.p.copy(dog.pos); TT.on = true; TT.t = 0; TT.title = 0;
+  dog.yaw = Math.atan2(TT.a.x, TT.a.z); dog.speed = 0; TT.p.copy(dog.pos); TT.on = true; TT.t = 0; TT.title = 0; TT.res = 0;
+  { let sn = ''; try { sn = streetAt(dog.pos.x, dog.pos.z) || ''; } catch (e) {} titleEl.querySelector('p').textContent = sn; }/* (under the title, where she is) */
   S.waking = true; S.camOut = titleCam; S.camOutTgt = TT.cur; B.add('obscene', 'waking');
   S.keyGate = e => { if (e.code === 'Escape' || S.menuOpen || B.contains('menuon') || B.contains('pausemenu')) return false; if (TT.t > 1.5 && !e.repeat) TT.t = Math.max(TT.t, TT_END - 0.05); return true; };
 }
 addEventListener('pointerdown', e => { if (TT.on && TT.t > 1.5 && e.target === renderer.domElement) TT.t = Math.max(TT.t, TT_END - 0.05); });
 const ttAt = (out, back, side, up) => out.copy(TT.p).addScaledVector(TT.a, back).addScaledVector(TT.o, side).setY(TT.p.y + up);
+const smoother = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * t * (t * (t * 6 - 15) + 10); };
+/* the move: (back along the sidewalk, out over the road, up) for the lens and its aim, from high and wide to the follow camera's own place.
+   The height comes down a little ahead of the swing in, so it reads as one glide down and round, not a slide */
+const TT_C0 = [-15, 4.5, 15], TT_C1 = [-2.3, 0.55, 1.05], TT_A0 = [7, 0.5, 0.2], TT_A1 = [5, 0, 0.55];
 function titleCam(cam, dt) {
-  const e = smooth(0, TT_END, TT.t); ttAt(cam.position, -3.6 + 1.3 * e, 1.5 - 0.95 * e, 1.5 - 0.45 * e);
-  ttAt(TT.cur, 14 - 9 * e, 1.0 - 1.0 * e, 2.4 - 1.85 * e); cam.lookAt(TT.cur); cam.fov = 50 + 6 * e; cam.updateProjectionMatrix();
+  const e = smoother(0.3, TT_END, TT.t), ey = smoother(0.1, TT_END - 0.8, TT.t), L = (a, b, k) => a + (b - a) * k;
+  ttAt(cam.position, L(TT_C0[0], TT_C1[0], e), L(TT_C0[1], TT_C1[1], e), L(TT_C0[2], TT_C1[2], ey));
+  ttAt(TT.cur, L(TT_A0[0], TT_A1[0], e), L(TT_A0[1], TT_A1[1], e), L(TT_A0[2], TT_A1[2], e)); cam.lookAt(TT.cur); cam.fov = 44 + 12 * e; cam.updateProjectionMatrix();
 }
 function stepTitle(dt) {
   if (B.contains('pausemenu') || B.contains('menuon')) return; TT.t += dt; dog.idleT = 0;
-  if (!TT.title && TT.t > 0.8) { TT.title = 1; titleEl.classList.add('on'); }
-  if (TT.title === 1 && TT.t > 4.0) { TT.title = 2; titleEl.classList.remove('on'); }
+  if (!TT.res && TT.t > 2.2) { TT.res = 1; TH.resolve(); }/* (the picture coming up out of the black: the tune's last open chord) */
+  if (!TT.title && TT.t > 3.4) { TT.title = 1; titleEl.classList.add('on'); }
+  if (TT.title === 1 && TT.t > 6.9) { TT.title = 2; titleEl.classList.remove('on'); }
   if (TT.t >= TT_END || S.indoor) endTitle();
 }
 function endTitle() {
-  if (!TT.on) return; TT.on = false; titleEl.classList.remove('on'); S.waking = false; S.keyGate = null; B.remove('obscene', 'waking');
+  if (!TT.on) return; TT.on = false; titleEl.classList.remove('on'); if (!TT.res) { TT.res = 1; TH.resolve(); } S.waking = false; S.keyGate = null; B.remove('obscene', 'waking');
   if (S.camOut === titleCam) { S.camOut = null; S.camOutTgt = null; try { window.__miko.setCam(dog.yaw + Math.PI, 0.28, 2.8); window.__miko.camFree(); } catch (e) {} S.camEase = 1.8; }/* (eased from the shot's last frame, main.js camEase: it used to cut to the follow camera, looking from 5 m down the street back to her) */
 }
 

@@ -141,7 +141,7 @@ export function tune(n) {
 function setVol(v) { R.vol = Math.max(0, Math.min(1, v)); if (R.audio) R.audio.volume = rVol(); save(); paint(); }
 /* (2026-12-12, the mix: audio.js) the stations come in near -14 LUFS, louder than the whole game: trimmed to sit with it (~-21 at the default
    volume), then the player's Master and Music levels (AU.mixRadio), and the dips under a reward or a memory (R.dip: audio.js duck) */
-const TRIM = 0.56, mixK = () => { const m = window.__mikoMix; return m && m.mixRadio !== undefined ? m.mixRadio : 1; };
+const TRIM = 0.8,/* (2026-12-12, the owner: a little louder, +3 dB) */ mixK = () => { const m = window.__mikoMix; return m && m.mixRadio !== undefined ? m.mixRadio : 1; };
 const rVol = () => Math.max(0, Math.min(1, R.vol * (R.duck ?? 1) * (R.room ?? 1) * (R.dip ?? 1) * mixK() * TRIM));
 window.__mikoRadioVol = () => { if (R.audio && !R.ducking) R.audio.volume = rVol(); };
 window.__mikoRadioDip = (k, ms) => { const d0 = R.dip ?? 1, t0 = performance.now(), id = R.dipId = (R.dipId || 0) + 1; const f = () => { if (R.dipId !== id) return; const u = Math.min(1, (performance.now() - t0) / ms); R.dip = d0 + (k - d0) * u * u * (3 - 2 * u); if (R.audio && !R.ducking) R.audio.volume = rVol(); if (u < 1) requestAnimationFrame(f); }; f(); };

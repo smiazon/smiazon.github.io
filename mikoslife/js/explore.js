@@ -35,7 +35,7 @@ let flyAt=0;const R_SWIRL=140,R_FIND=26,R_SEE=38,CELL=8,R_HINT=130;let hintSc=1,
 const ST={found:[],seen:null,won:false};
 let fog=null,fg=null,fw=0,fh=0,ready=false,card=null,cardT=null,fx=null,hint=null,hintOn=false;
 
-function load(){try{const s=JSON.parse(localStorage.getItem('miko.explore.v2')||'{}');ST.found=Array.isArray(s.found)?s.found.filter(id=>PLACES.some(p=>p.id===id)):[];ST.won=!!s.won;
+function load(){try{const raw=localStorage.getItem('miko.explore.v2')||'{}';let s;try{s=JSON.parse(raw);}catch(e){ST.bad=raw;s={};}/* (2026-12-12: a save that won't parse is kept aside, never written over with an empty list) */ST.found=Array.isArray(s.found)?s.found.filter(id=>PLACES.some(p=>p.id===id)):[];ST.won=!!s.won;
     const seen=s.seen||JSON.parse(localStorage.getItem('miko.explore')||'{}').seen;/* the fog Miko already walked off stays off */if(seen){const b=atob(seen);ST.seen=new Uint8Array(b.length);for(let i=0;i<b.length;i++)ST.seen[i]=b.charCodeAt(i);}}catch(e){}}
 load();/* (read at once: the menus show the count before the city is built) */
 /* which pair each find gave (round 5: by its turn, glasses.js pairForFind), and flying once all fifteen are found (saved as the finds are: miko.explore.v2) */
@@ -48,7 +48,7 @@ grantForFinds(ST.found.length,true);
 S.canFly=flyEarned()||DEVF();
 // a new game: no places found, the whole map under fog again
 export function resetExplore(){ST.found=[];ST.won=false;gaveG();S.canFly=DEVF();S.mikoFly=false;if(ST.seen)ST.seen.fill(0);if(fg&&fog){fg.fillStyle='#d3cdc0';fg.fillRect(0,0,fog.width,fog.height);}}
-let saveT=0;function save(){try{let b='';for(let i=0;i<ST.seen.length;i++)b+=String.fromCharCode(ST.seen[i]);localStorage.setItem('miko.explore.v2',JSON.stringify({found:ST.found,won:ST.won,seen:btoa(b)}));}catch(e){}}
+let saveT=0;function save(){if(ST.bad){try{localStorage.setItem('miko.explore.v2.broken',ST.bad);}catch(e){}ST.bad=null;}try{let b='';for(let i=0;i<ST.seen.length;i++)b+=String.fromCharCode(ST.seen[i]);localStorage.setItem('miko.explore.v2',JSON.stringify({found:ST.found,won:ST.won,seen:btoa(b)}));}catch(e){}}
 
 /* the carnet chip (top-left, first of the corner chips): the fifteen, as gilt diamonds — the one thing the night is about. Click: the map */
 let chip=null,objT=0,objShown=false,objEl=null;

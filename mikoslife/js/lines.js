@@ -6,16 +6,16 @@ const SPOTS=[
   {lm:/Grande Roue/,ll:[45.5082,-73.5492],r:70,lines:[
     "My daughter's at Osheaga across the water. She just texted me a heart. Then you walked by. Good night.",
     "I rode that wheel on my first date. We're divorced now, but I still love that wheel.",
-    "If you stop talking you can hear the festival from here. Try it. See? Life's good.",
+    "If you stop talking you can hear the festival from here. Try it.",
     "I've lived here my whole life and never once rode it. Maybe tonight's the night."]},
   {lm:/Horloge/,ll:[45.5122,-73.5449],r:60,lines:[
     "My grandfather worked these docks. He would've loved you. He loved anything that didn't complain.",
-    "I come out here when I need to remember the river just keeps going. You're a good reminder too.",
-    "Everybody's always rushing. Then a dog walks by and we all just stop for a second. I love that.",
+    "I come out here to watch the river keep going. It always does.",
+    "Everybody's rushing. Then a dog walks by and we all stop for a second.",
     "I climbed that tower when I was nine and thought I could see the whole world. Still kind of feels that way here."]},
   {ll:[45.5109,-73.5462],r:45,lines:[
     "They put sand here so we'd feel like we're on vacation. Honestly, it works.",
-    "It's ten at night and I'm sitting on a beach in the middle of the city. Life's funny.",
+    "It's ten at night and I'm on a beach in the middle of the city. Funny town.",
     "I came here to think about my problems. Forgot them the second I sat down."]},
   {ll:[45.5118,-73.5440],r:55,lines:[
     "Saturdays they do fireworks over that bridge. I always say I'll go. This year I'm actually going.",

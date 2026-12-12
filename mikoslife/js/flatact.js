@@ -372,7 +372,7 @@ async function buildPages(j) { BK.title = j.title || BK.title; BK.author = j.aut
     BK.chapters.push({ title: c.title, at: P.length }); for (const p of layChapter(c, col, hl)) P.push({ kind: 'text', ch: ci, first: p.first, h: p.h });
     await new Promise(r => setTimeout(r, 0)); }/* (a chapter at a time: the game keeps running) */
   col.innerHTML = ''; let n = 0; for (const p of P) p.no = p.kind === 'text' || p.kind === 'blank' ? ++n : 0; BK.pages = P; }
-const PLACEHOLDER = { chapters: ['Chapter one', 'Chapter two', 'Chapter three'].map(t => ({ title: t, pages: ['Page text goes here.', 'Page text goes here.', 'Page text goes here.'] })) };
+const PLACEHOLDER = { chapters: ['Chapter one', 'Chapter two', 'Chapter three'].map(t => ({ title: t, pages: ['A blank page.', 'Another blank page.', 'Still blank. Miko sniffs it anyway.'] })) };
 function loadCover() { if (BK.imgT || !hasMedia(BOOKC)) return; BK.imgT = 1; const im = new Image(); im.onload = () => { BK.img = im; if (ACT.on === 'book' && !TN.c) render(); coverOnBook(); }; im.src = BOOKC; }
 /* the real cover on the book in the flat too: one small quad on the top book of the stack on the bedside table (homefurn.js stand(8.08)) */
 function coverOnBook() { if (!BK.img || BK.mesh || !APT.group || !FURN.built) return; const tx = new THREE.Texture(BK.img); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.needsUpdate = true;

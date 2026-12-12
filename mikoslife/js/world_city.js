@@ -52,7 +52,7 @@ export function zoneAt(x,z){
   if(x>=720)return 'east';
   return 'down';
 }
-export const ZONE_NAMES={old:['Vieux-Montréal','Old Montréal'],down:['Centre-Ville','Downtown'],plat:['Le Plateau','Plateau Mont-Royal'],china:['Quartier Chinois','Chinatown'],village:['Le Village','Gay Village'],multi:['Cité Multimédia','Cité Multimédia'],canal:['Canal de Lachine','Lachine Canal'],res:['Notre-Dame-de-Grâce','NDG / Westmount'],ind:['Pointe-Saint-Charles','Industrial South-West'],east:['Hochelaga','Hochelaga-Maisonneuve'],air:['YUL','Montréal–Trudeau Airport'],island:['Parc Jean-Drapeau','Île Sainte-Hélène · Cité du Havre'],mount:['Mont Royal','Mount Royal']};
+export const ZONE_NAMES={old:['Vieux-Montréal','Old Montréal'],down:['Centre-Ville','Downtown'],plat:['Le Plateau','Plateau Mont-Royal'],china:['Quartier Chinois','Chinatown'],village:['Le Village','Gay Village'],multi:['Cité Multimédia','Cité Multimédia'],canal:['Canal de Lachine','Lachine Canal'],res:['Notre-Dame-de-Grâce','NDG / Westmount'],ind:['Pointe-Saint-Charles','Industrial South-West'],east:['Hochelaga','Hochelaga-Maisonneuve'],air:['YUL','Montréal-Trudeau Airport'],island:['Parc Jean-Drapeau','Île Sainte-Hélène · Cité du Havre'],mount:['Mont Royal','Mount Royal']};
 const STY={
   old:{h:[12,24],w:[10,20],d:[14,30],fac:['stone','stone','stone2'],tint:[[0.95,0.92,0.88],[0.8,0.78,0.75],[0.9,0.85,0.78]],roof:'mansard',shop:[0,1],sw:3},
   down:{h:[25,70],w:[18,42],d:[16,44],fac:['glass','glass','glass2','ribs','office'],tint:[[1,1,1],[0.9,0.95,1.05],[1.05,1,0.95]],roof:'future',shop:[2,3],sw:4},

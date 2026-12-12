@@ -6,7 +6,7 @@
 //  New game resets in place. The pages (achievements, settings…) are the ESC menu's own views (js/menu.js), in a wider card.
 // ============================================================================
 import { readSave, hasProgress, fmtPlay, fmtAgo } from './save.js';
-import { VIEWS, fillView, viewSide, makeNav, photoOpen, photoKey, closePhoto, SETTINGS, stepSetting } from './menu.js';
+import { VIEWS, fillView, viewSide, makeNav, photoOpen, photoKey, closePhoto, SETTINGS, stepSetting, uiSnd } from './menu.js';
 import { exploreProgress } from './explore.js';
 import { ACH, achieved } from './progress.js';
 
@@ -62,7 +62,7 @@ document.head.appendChild(css);
 
 const MM = { el: null, armed: false, done: false, loadP: 0, loaded: false, pending: false, mode: 'boot', resolve: null, onNew: null, onCont: null, card: null, tab: null, focus: 'nav' };
 const $q = s => MM.el && MM.el.querySelector(s);
-const NAV = makeNav(() => $q('nav')), CN = makeNav(() => $q('.card .body'));
+const NAV = makeNav(() => $q('nav'), { mark: true }), CN = makeNav(() => $q('.card .body'));
 const PAGES = { ach: { k: '', tabs: [['places', 'Places'], ['ach', 'Achievements'], ['album', 'Album']] }, settings: { k: '' }, keys: { k: '' }, credits: { k: '' } };
 
 // open: mode 'boot' (page start: the menu waits for setLoaded, then resolves with the choice) or 'game' (from the ESC menu: onCont / onNew)
@@ -79,7 +79,8 @@ function build() {
   const lead = game || any ? 'cont' : 'new';
   const el = MM.el = document.createElement('div'); el.id = 'mainmenu'; el.className = MM.mode; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Main menu');
   el.innerHTML = `<div class="shade"></div>
-    <div class="mk-brand"><h1>Miko's Life</h1>
+    <div class="vig" aria-hidden="true"></div>
+    <div class="mk-brand"><h1>Miko's Life</h1><svg class="uline" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 9.5C40 6.2 92 5.1 150 5.6C200 6 246 4.9 297 3.6"/></svg>
     <nav aria-label="Main menu">
       <button data-nav data-a="cont" class="${lead === 'cont' ? 'lead' : ''}" ${any || game ? '' : 'hidden'}>Continue<em></em>${!game && sv ? `<small>${where}</small>` : ''}</button>
       <button data-nav data-a="new" class="${lead === 'new' ? 'lead' : ''}">${lead === 'new' ? 'Wake Miko' : 'New game'}<em></em></button>
@@ -91,7 +92,7 @@ function build() {
     <div class="confirm" role="status"></div><div class="wake"><b></b></div></div>
     <section class="card" aria-live="polite"><header><div><div class="k"></div><h2></h2></div><button class="x" aria-label="close">×</button></header><div class="tabs" role="tablist"></div><div class="ssub"></div><div class="body"></div>
       <footer><span class="tabkeys"><b class="lr"></b></span></footer></section>
-    <div class="foot"><div class="keys"></div><button class="snd"></button></div>`;
+    <div class="foot"><div class="keys"></div><button class="snd"></button></div><div class="sig" aria-hidden="true">Limitless Gaming</div>`;
   document.body.appendChild(el); document.body.classList.add('menuon'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
   NAV.i = 0; NAV.paint(); NAV.hover($q('nav')); CN.hover($q('.card .body')); requestAnimationFrame(() => el.classList.add('miko-in'));
   el.querySelectorAll('nav button').forEach(b => b.onclick = () => { NAV.i = NAV.items().indexOf(b); NAV.paint(); act(b.dataset.a); });
@@ -102,7 +103,7 @@ function build() {
 /* Miko is the cursor: the little gilt greyhound of the title trots to whichever line is picked (and runs on the spot while the city finishes) */
 const HOUND = 'M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18';
 const paint0 = NAV.paint; NAV.paint = s => { paint0(s); placeMiko(); };
-addEventListener('resize', () => placeMiko(true)); if (document.fonts) document.fonts.ready.then(() => placeMiko(true));/* (the lines change height with the window and once Fraunces arrives) */
+const replace = () => { placeMiko(true); if (MM.el) NAV.paint(); }; addEventListener('resize', replace); if (document.fonts) document.fonts.ready.then(replace);/* (the lines change height with the window and once Fraunces arrives) */
 function placeMiko(still) {
   const m = $q('nav .miko'), b = NAV.cur(); if (!m || !b) return; if (still) m._y = undefined; const sm = b.querySelector('small'), y = b.offsetTop + (sm ? sm.offsetTop / 2 + 2 : b.offsetHeight / 2) - m.getBoundingClientRect().height / 2;/* (beside the name, not the line under it) */
   if (m._y !== undefined && Math.abs(m._y - y) > 1) { m.classList.remove('trot'); void m.getBoundingClientRect(); m.classList.add('trot'); clearTimeout(m._t); m._t = setTimeout(() => m.classList.remove('trot'), 520); }
@@ -123,7 +124,7 @@ function act(a) {
   if (MM.done) return; const cf = $q('.confirm'), any = hasProgress();
   if (PAGES[a]) return openCard(a);
   if (a === 'new' && any && !MM.armed) { MM.armed = true; cf.textContent = 'Press again to erase your save'; cf.classList.add('on'); return; }
-  MM.done = true; cf.classList.remove('on');
+  MM.done = true; cf.classList.remove('on'); uiSnd('ok');
   if (MM.mode === 'game') { close(); if (a === 'new' && MM.onNew) MM.onNew(); else if (MM.onCont) MM.onCont(); return; }
   MM.el.classList.add('chosen'); cf.textContent = !MM.loaded ? 'Loading' : ''; cf.classList.add('on');
   MM.resolve && MM.resolve(a);
@@ -132,21 +133,21 @@ function disarm() { if (!MM.armed) return; MM.armed = false; const cf = $q('.con
 
 // ---------------------------------------------------------------- the card
 function openCard(name) {
-  disarm(); const P = PAGES[name]; MM.card = name; MM.focus = 'card';
+  disarm(); uiSnd('ok'); const P = PAGES[name]; MM.card = name; MM.focus = 'card';
   $q('.card .k').textContent = P.k; const tabs = $q('.tabs');
   tabs.innerHTML = P.tabs ? P.tabs.map(([t, n]) => `<button role="tab" data-tab="${t}">${n}</button>`).join('') : '';
   tabs.querySelectorAll('button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
   showTab(P.tabs ? P.tabs[0][0] : name); MM.el.dataset.card = name; MM.el.classList.add('incard');
 }
 function showTab(t) {
-  MM.tab = t; const body = $q('.card .body'), v = fillView(t, body), P = PAGES[MM.card];
+  if (MM.tab && MM.tab !== t) uiSnd('move'); MM.tab = t; const body = $q('.card .body'), v = fillView(t, body), P = PAGES[MM.card];
   $q('.card h2').textContent = P.tabs ? 'Carnet' : v.title; $q('.card .ssub').textContent = v.sub();
   $q('.tabs').querySelectorAll('button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $q('.card footer .tabkeys').style.display = P.tabs || t === 'settings' ? '' : 'none'; $q('.card footer .lr').textContent = t === 'settings' ? 'change' : 'switch';
   CN.i = 0; CN.paint();
 }
 function stepTab(d) { const P = PAGES[MM.card]; if (!P || !P.tabs) return false; const k = P.tabs.findIndex(([t]) => t === MM.tab), n = P.tabs.length; showTab(P.tabs[(k + d + n) % n][0]); return true; }
-function closeCard() { if (!MM.el) return; closePhoto(); MM.card = null; MM.focus = 'nav'; MM.el.classList.remove('incard'); delete MM.el.dataset.card; NAV.paint(); }
+function closeCard() { if (!MM.el) return; if (MM.card) uiSnd('back'); closePhoto(); MM.card = null; MM.focus = 'nav'; MM.el.classList.remove('incard'); delete MM.el.dataset.card; NAV.paint(); }
 
 export function closeMenu() { close(); }
 function close() { const el = MM.el; if (!el) return; closePhoto(); drift(false); el.classList.add('out'); MM.el = null; setTimeout(() => { el.remove(); if (!MM.el) document.body.classList.remove('menuon'); }, 650); }

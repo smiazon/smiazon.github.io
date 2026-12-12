@@ -6,7 +6,7 @@
 //  his photos, the credits roll, a personal message, then "explore more" or "exit to menu".
 // ============================================================================
 import { has as hasMedia } from './media.js';
-import { S, setStyle, compMat, STYLES, RES, setRes } from './core.js';
+import { S, setStyle, compMat, STYLES, RES, setRes, renderFrame } from './core.js';
 import { AU } from './audio.js';
 import { setRadioMute } from './radio.js';
 import { heightAt } from './world.js';
@@ -92,7 +92,7 @@ export const VIEWS = {
     html: () => { const pr = exploreProgress(), st = [[`${pr.found}<small>/${pr.total}</small>`, 'places'], [`${achN()}<small>/${ACH.length}</small>`, 'pins'], [(STATS.dist / 1000).toFixed(1) + '<small>km</small>', 'walked'], [fmtDur(STATS.time || 0).replace(/ (h|min)/g, '<small>$1</small>'), 'time'], [`${STATS.barks || 0}`, 'barks'], [`${ALBUM.length}`, 'photos']];
       return `<div class="stats">${st.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('')}</div><div class="achs">${ACH.map(a => `<div class="ach ${achieved(a.id) ? 'on' : ''}" data-a="${a.id}"><canvas width="176" height="176"></canvas><div class="nm">${esc(a.name)}</div><div class="ds">${esc(a.desc)}</div><div class="dt">${achieved(a.id) ? fmtDate(STATS.ach[a.id]) : ''}</div></div>`).join('')}</div>`; },
     init: body => body.querySelectorAll('.ach').forEach(d => { const a = ACH.find(q => q.id === d.dataset.a); drawBadge(d.querySelector('canvas'), a, achieved(a.id)); }) },
-  col: { title: 'Collectibles', sub: () => 'six little treasures hidden around town · coming soon',
+  col: { title: 'Collectibles', sub: () => 'six little things hidden around town',
     html: () => `<div class="cols">${COLLECTIBLES.map(c => `<div class="colb ${collected(c.id) ? 'on' : ''}">${collected(c.id) ? `<b>★</b><span>${esc(c.name)}</span>` : `<b>?</b><span>${esc(c.hint)}</span>`}</div>`).join('')}</div>`
       + `<h3>Gifts from the ninja</h3><div class="note">${gifts().length ? gifts().map(esc).join(' · ') : 'someone in a dark alley off Rue des Récollets has something for Miko…'}</div>` },
   album: { title: 'Photo album', sub: () => '',
@@ -117,14 +117,42 @@ export const viewSide = (body, item, d) => { const v = VIEWS[body.dataset.view];
 /* (not scrollIntoView: on a panel still sliding in from off-screen it would scroll the page itself sideways) */
 function reveal(b) { for (let p = b.parentElement; p && p !== document.body; p = p.parentElement) { if (p.scrollHeight <= p.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(p).overflowY)) continue;
   const r = b.getBoundingClientRect(), q = p.getBoundingClientRect(); if (r.top < q.top) p.scrollTop -= q.top - r.top + 8; else if (r.bottom > q.bottom) p.scrollTop += r.bottom - q.bottom + 8; return; } }
-export function makeNav(rootFn) {
+export function makeNav(rootFn, o = {}) {
   const N = { i: 0 };
   N.items = () => { const r = rootFn(); return r ? [...r.querySelectorAll('[data-nav]')].filter(b => !b.hidden && b.offsetParent !== null) : []; };
-  N.paint = scroll => { const it = N.items(); N.i = Math.max(0, Math.min(it.length - 1, N.i)); it.forEach((b, k) => b.classList.toggle('sel', k === N.i)); if (scroll && it[N.i]) reveal(it[N.i]); };
-  N.move = d => { const n = N.items().length; if (!n) return false; N.i = (N.i + d + n) % n; N.paint(true); return true; };
+  N.paint = scroll => { const it = N.items(); N.i = Math.max(0, Math.min(it.length - 1, N.i)); it.forEach((b, k) => b.classList.toggle('sel', k === N.i)); if (scroll && it[N.i]) reveal(it[N.i]); if (o.mark) placeMark(it[N.i]); };
+  N.move = d => { const n = N.items().length; if (!n) return false; N.i = (N.i + d + n) % n; N.paint(true); uiSnd('move'); return true; };
   N.cur = () => N.items()[N.i];
   N.hover = root => root.addEventListener('mousemove', e => { const b = e.target.closest && e.target.closest('[data-nav]'); if (!b) return; const k = N.items().indexOf(b); if (k >= 0 && k !== N.i) { N.i = k; N.paint(); } });
   return N;
+}
+
+/* the chosen line's marker (2026-12-12): one inked swash under the words, in the pair's ink. It slides to the next line and is drawn again
+   there (a quick wipe from the left). It lives in the list itself, so it scrolls with it; its look is index.html <style id="aaa"> */
+const MARK = '<svg viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden="true"><path d="M2 7.6C14 5.4 30 4.6 48 5.1C66 5.5 86 4.2 104 4.6C110 4.7 115 5.3 118 6.2C116 7.5 111 8.1 104 8.3C86 8.7 68 9.2 50 8.9C32 8.6 16 9.4 4 9.8C2.4 9.6 1.6 8.6 2 7.6Z"/></svg>';
+function labelBox(b) {/* the words of a line (its first text), relative to the line's list */
+  const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !n.parentElement.closest('small,em,kbd,.mkmark') ? 1 : 3 }), t = w.nextNode(); if (!t) return null;
+  const r = document.createRange(); r.selectNodeContents(t); const q = r.getBoundingClientRect(), p = b.parentElement.getBoundingClientRect(); return { x: q.left - p.left + b.parentElement.scrollLeft, y: q.bottom - p.top + b.parentElement.scrollTop, w: q.width };
+}
+function placeMark(b) {
+  if (!b || !b.parentElement) return; const host = b.parentElement; let m = host.querySelector(':scope>.mkmark'); if (!m) { m = document.createElement('i'); m.className = 'mkmark'; m.innerHTML = MARK; host.appendChild(m); }
+  const L = labelBox(b); if (!L || !L.w) return; const x = Math.round(L.x - 3), y = Math.round(L.y - 5), w = Math.round(L.w + 6);
+  if (m._k === x + ',' + y + ',' + w) return; const first = m._k === undefined; m._k = x + ',' + y + ',' + w;
+  m.style.width = w + 'px'; m.style.transform = `translate(${x}px,${y}px)`; if (first) return; m.classList.remove('draw'); void m.offsetWidth; m.classList.add('draw');
+}
+/* the UI's own sounds (2026-12-12): paper and pencil, made here (no files), quiet, and only when the sound is on */
+let UA = null, UN = null;
+export function uiSnd(k) {
+  try { if (!soundOn()) return; if (!UA) { UA = new (window.AudioContext || window.webkitAudioContext)(); const n = UA.sampleRate * 0.4 | 0, b = UA.createBuffer(1, n, UA.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; UN = b; }
+    if (UA.state === 'suspended') UA.resume(); const t = UA.currentTime + 0.005;
+    const stroke = (at, dur, f0, f1, g, q = 1.4) => { const s = UA.createBufferSource(), f = UA.createBiquadFilter(), a = UA.createGain(); s.buffer = UN; f.type = 'bandpass'; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + dur); a.gain.setValueAtTime(0.0001, at); a.gain.exponentialRampToValueAtTime(g, at + Math.min(0.012, dur / 3)); a.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      s.connect(f).connect(a).connect(UA.destination); s.start(at, Math.random() * 0.3); s.stop(at + dur + 0.02); };
+    if (k === 'move') stroke(t, 0.045, 3400, 2600, 0.035, 2.2);/* a page edge under the thumb */
+    else if (k === 'ok') { stroke(t, 0.07, 1900, 3200, 0.05); stroke(t + 0.075, 0.11, 2600, 1500, 0.04); }/* a quick pencil tick */
+    else if (k === 'back') stroke(t, 0.12, 2400, 900, 0.035, 1.1);/* a page let go */
+    else if (k === 'open') { stroke(t, 0.22, 700, 2200, 0.03, 0.8); }/* a page turned */
+  } catch (e) {}
 }
 
 // ---------------------------------------------------------------- the photo lightbox (its own layer: both menus open it)
@@ -154,8 +182,12 @@ el.innerHTML = `<div class="scrim"></div><aside class="side" role="dialog" aria-
   <div class="vw sub"><div class="sh"><button class="back" aria-label="back">←</button><h2></h2></div><div class="ssub"></div><div class="body"></div></div>
 </aside>`;
 document.body.appendChild(el);
+/* the paused town behind the page: one frame, copied small and softened once (a still, not a live blur over the 3D every frame) */
+const stillC = document.createElement('canvas'); stillC.className = 'still'; stillC.width = 320; stillC.height = 180; el.prepend(stillC);
+function still() { try { const c = document.getElementById('c') || document.querySelector('canvas'); if (!c || !c.width) return; renderFrame(); const g = stillC.getContext('2d'); stillC.height = Math.round(320 * c.height / c.width) || 180; g.drawImage(c, 0, 0, stillC.width, stillC.height);
+  const px = g.getImageData(stillC.width >> 1, stillC.height >> 1, 1, 1).data; el.classList.toggle('hasstill', px[0] + px[1] + px[2] > 6); } catch (e) { el.classList.remove('hasstill'); } }
 const $ = s => el.querySelector(s), body = $('.vw.sub .body');
-const RN = makeNav(() => $('.vw.root')), SN = makeNav(() => body);
+const RN = makeNav(() => $('.vw.root'), { mark: true }), SN = makeNav(() => body);
 RN.hover($('.vw.root')); SN.hover(body);
 
 const css = document.createElement('style'); css.textContent = `
@@ -258,8 +290,8 @@ function paintRoot() {
   el.querySelectorAll('nav .mk-item').forEach(b => { const s = b.querySelector('small'); if (s) s.textContent = ''; void meta; });
   RN.paint(true);
 }
-function openView(t) { M.view = t; const v = fillView(t, body); $('.sh h2').textContent = v.title; $('.ssub').textContent = v.sub(); el.classList.add('insub'); SN.i = 0; SN.paint(); }
-function back() { M.view = null; el.classList.remove('insub'); paintRoot(); }
+function openView(t) { uiSnd('ok'); M.view = t; const v = fillView(t, body); $('.sh h2').textContent = v.title; $('.ssub').textContent = v.sub(); el.classList.add('insub'); SN.i = 0; SN.paint(); }
+function back() { M.view = null; el.classList.remove('insub'); paintRoot(); uiSnd('back'); }
 function act(t) {
   if (t === 'resume') return toggleMenu(false);
   if (t === 'title') { toggleMenu(false); if (window.__mikoMenu) window.__mikoMenu(); return; }
@@ -273,7 +305,7 @@ el.querySelectorAll('nav .mk-item').forEach(b => b.onclick = () => { RN.i = RN.i
 $('.back').onclick = back;
 $('.scrim').onclick = () => toggleMenu(false);
 
-export function toggleMenu(v) { M.open = v === undefined ? !M.open : v; S.menuOpen = M.open; el.classList.toggle('open', M.open); document.body.classList.toggle('pausemenu', M.open); closePhoto();
+export function toggleMenu(v) { const was = M.open; M.open = v === undefined ? !M.open : v; if (M.open !== was) { uiSnd(M.open ? 'open' : 'back'); if (M.open) still(); } S.menuOpen = M.open; el.classList.toggle('open', M.open); document.body.classList.toggle('pausemenu', M.open); closePhoto();
   if (M.open) { M.view = null; el.classList.remove('insub'); RN.i = 0; paintRoot(); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} if (M.onOpen) M.onOpen(); } return M.open; }
 export const menuOpen = () => M.open;
 /* while the menu is up, the keys are its own: ↑↓ choose, ↵ open, ←→ change a setting (or go back), ESC back / close */

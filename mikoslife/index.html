@@ -1424,6 +1424,124 @@ html:root body #obline b{font:600 15px/1 var(--ek-sans)!important;font-style:nor
 html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt){z-index:45!important}
 html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt).slotover{bottom:calc(var(--slot-lift,var(--slot-b)) + var(--slot-over,0px))!important}
 </style>
+<style id="aaa">
+/* =====================================================================================================================
+   AAA (2026-12-12, the owner: "an AAA game-of-the-year indie ... clever and classy, not AI"). The same paper, ink and boil, set with more care.
+   - type: Literata at its display optical size for names, Literata text for lines, Inter caps for the odd label.
+     The HUD keeps three sizes: --t1 13 px (keys, labels), --t2 17 px (every line), --t3 display (a district's name)
+   - space: an 8 px grid, the HUD sits in a 32 px safe area on a big screen (22 on a laptop or smaller)
+   - motion: one ease-out (--ui-out) at 180 / 240 / 320 ms, lists come in 30 ms apart, a page is laid down with a wipe from the left,
+     the chosen line's marker slides and is drawn again (js/menu.js placeMark), nothing bounces
+   - colour: paper #efebe2, ink #1f1d1a, second ink #5f5a52, one accent ink per pair (--ek-acc), white ink over the town
+   - sound: paper and pencil made in js/menu.js uiSnd (move, ok, back, open), quiet, only with the sound on
+   ===================================================================================================================== */
+:root{--t1:13px;--t2:17px;--t3:clamp(40px,4.4vw,64px);--g:8px;--ui-out:cubic-bezier(.22,.61,.36,1);--ui-q:180ms;--ui-m:240ms;--ui-s:320ms;--mm-page:min(100vw,calc(2 * clamp(20px,7vw,104px) + 400px))}
+@media (min-width:1100px) and (min-height:640px){:root{--sa-t:max(32px,calc(env(safe-area-inset-top) + 12px));--sa-r:max(32px,calc(env(safe-area-inset-right) + 12px));--sa-b:max(32px,calc(env(safe-area-inset-bottom) + 12px));--sa-l:max(32px,calc(env(safe-area-inset-left) + 12px))}}
+@keyframes uiWipe{from{clip-path:polygon(-12px -12px,-12px -12px,-60px calc(100% + 12px),-12px calc(100% + 12px))}to{clip-path:polygon(-12px -12px,calc(100% + 60px) -12px,calc(100% + 12px) calc(100% + 12px),-12px calc(100% + 12px))}}
+@keyframes uiRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes uiFade{from{opacity:0}to{opacity:1}}
+@keyframes uiDraw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes uiInk{to{stroke-dashoffset:0}}
+
+/* ---- the chosen line's marker: an inked swash under the words, the pair's ink, multiplied into the paper ---- */
+.mkmark{position:absolute;left:0;top:0;height:10px;pointer-events:none;color:var(--ek-acc);z-index:0;mix-blend-mode:multiply;transition:transform var(--ui-m) var(--ui-out),width var(--ui-m) var(--ui-out);filter:url(#mkwob)}
+.mkmark svg{display:block;width:100%;height:100%;overflow:visible}.mkmark path{fill:currentColor;opacity:.78}
+.mkmark.draw svg{animation:uiDraw var(--ui-s) var(--ui-out) both}
+
+/* ---- the main menu: a title set with care, a short list, the film breathing beside the page ---- */
+html:root body #mainmenu .vig{position:absolute;top:0;bottom:0;right:0;left:var(--mm-page);pointer-events:none;background:radial-gradient(130% 100% at 62% 48%,transparent 48%,rgba(8,7,6,.5) 100%),var(--ek-grain)}
+html:root body #mainmenu .mk-brand{top:max(14vh,84px)!important}
+html:root body #mainmenu .mk-brand h1{font:italic 300 clamp(56px,6vw,96px)/.86 var(--ek-serif)!important;font-variation-settings:'opsz' 72!important;letter-spacing:-.03em!important;margin:0!important;animation:uiRise .5s var(--ui-out) backwards}
+html:root body #mainmenu .uline{display:block;width:calc(clamp(56px,6vw,96px) * 4.2);max-width:100%;height:14px;margin:12px 0 0 2px;overflow:visible;filter:url(#mkwob)}
+html:root body #mainmenu .uline path{fill:none;stroke:var(--ek-acc);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:uiInk .8s .3s var(--ui-out) forwards}
+html:root body #mainmenu nav{margin-top:clamp(40px,7vh,64px)!important}
+html:root body #mainmenu nav button{z-index:1;font:400 21px/1.2 var(--ek-serif)!important;color:var(--ek-ink-2)!important;padding:8px 0 8px 48px!important;transition:color var(--ui-q) var(--ui-out),opacity var(--ui-m) var(--ui-out)!important;animation:uiRise var(--ui-s) var(--ui-out) backwards!important}
+html:root body #mainmenu nav button.lead{font-size:28px!important;padding-top:10px!important;padding-bottom:10px!important}
+html:root body #mainmenu nav button:is(.sel,:focus-visible){color:var(--ek-ink)!important;font-style:italic!important;outline:0}
+html:root body #mainmenu nav button small{font:italic 400 14px/1.35 var(--ek-serif)!important;color:var(--ek-ink-2)!important;letter-spacing:0!important;text-transform:none!important;margin-top:4px!important}
+html:root body #mainmenu nav button:nth-of-type(1){animation-delay:.12s!important}html:root body #mainmenu nav button:nth-of-type(2){animation-delay:.15s!important}html:root body #mainmenu nav button:nth-of-type(3){animation-delay:.18s!important}html:root body #mainmenu nav button:nth-of-type(4){animation-delay:.21s!important}html:root body #mainmenu nav button:nth-of-type(5){animation-delay:.24s!important}html:root body #mainmenu nav button:nth-of-type(6){animation-delay:.27s!important}
+html:root body #mainmenu nav button em::before{color:var(--ek-ink-2)!important;border-color:var(--ek-rule-2)!important;background:transparent!important;font:600 10px/1.3 var(--ek-sans)!important}
+html:root body #mainmenu nav .sep{height:30px!important}
+html:root body #mainmenu nav .sep::after{right:auto!important;width:40px!important;left:48px!important}
+html:root body #mainmenu .confirm{margin-left:48px}
+html:root body #mainmenu .wake{margin-left:48px}
+html:root body #mainmenu .foot{left:clamp(20px,7vw,104px)!important;bottom:var(--sa-b)!important;font:400 var(--t1)/1 var(--ek-sans)!important;letter-spacing:.02em!important;color:var(--ek-ink-2)!important}
+html:root body #mainmenu .snd{font:400 var(--t1)/1 var(--ek-sans)!important;color:var(--ek-ink-2)!important}
+html:root body #mainmenu .sig{position:absolute;right:var(--sa-r);bottom:var(--sa-b);z-index:4;pointer-events:none;font:500 11px/1 var(--ek-sans);letter-spacing:.24em;text-transform:uppercase;color:rgba(247,244,236,.62);text-shadow:0 1px 6px rgba(0,0,0,.5)}
+html:root body #mainmenu.incard .sig{opacity:0}
+/* a page laid down beside the list: a wipe from the left, then its words */
+html:root body #mainmenu .card{transition:opacity var(--ui-q) var(--ui-out),transform var(--ui-q) var(--ui-out)!important;transform:none!important}
+html:root body #mainmenu.incard .card{animation:uiWipe var(--ui-s) var(--ui-out) backwards!important}
+html:root body #mainmenu .card header{padding:28px 32px 12px!important}
+html:root body #mainmenu .card h2,html:root body #menu .sh h2{font:italic 300 36px/1 var(--ek-serif)!important;font-variation-settings:'opsz' 72!important;letter-spacing:-.02em!important}
+html:root body #mainmenu .tabs{padding:0 32px!important;gap:8px!important}
+html:root body #mainmenu .card .body{padding:20px 32px 32px!important}
+html:root body #mainmenu .card .body>*{animation:uiFade var(--ui-m) .12s var(--ui-out) backwards}
+html:root body #mainmenu .card footer{padding:12px 32px!important;font:400 var(--t1)/1 var(--ek-sans)!important;color:var(--ek-ink-2)!important}
+
+/* ---- the pause menu: a strong left column, the paused town still and soft behind it ---- */
+html:root body #menu .still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(3px) saturate(.75) brightness(.78);transform:scale(1.03);opacity:0;transition:opacity var(--ui-m) var(--ui-out);pointer-events:none}
+html:root body #menu.open.hasstill .still{opacity:1}
+html:root body #menu .scrim{background:linear-gradient(90deg,rgba(20,18,15,.42),rgba(20,18,15,.16) 60%,rgba(20,18,15,.28))!important;transition:opacity var(--ui-m) var(--ui-out)!important}
+html:root body #menu .side{width:min(400px,100vw)!important}
+html:root body #menu.open .side{animation:uiWipe var(--ui-s) var(--ui-out) backwards!important}
+html:root body #menu .hd{padding:32px 32px 24px!important}
+html:root body #menu .logo{font:italic 300 40px/.9 var(--ek-serif)!important;font-variation-settings:'opsz' 72!important;letter-spacing:-.025em!important;margin-top:0!important}
+html:root body #menu .pr{gap:24px!important;margin-top:24px!important}
+html:root body #menu .pr div{font:500 11px/1 var(--ek-sans)!important;letter-spacing:.16em!important;text-transform:uppercase;color:var(--ek-ink-2)!important}
+html:root body #menu .pr b{font:400 var(--t2)/1 var(--ek-serif)!important;letter-spacing:0!important;color:var(--ek-ink)!important;margin-bottom:8px!important}
+html:root body #menu .pr i{height:2px!important;background:var(--ek-rule)!important;margin-bottom:8px!important}html:root body #menu .pr i u{background:var(--ek-acc)!important}
+html:root body #menu .vw.root{padding:16px 0!important}
+html:root body #menu nav{position:relative}
+html:root body #menu nav .mk-item{position:relative;z-index:1;padding:9px 32px!important;font:400 19px/1.2 var(--ek-serif)!important;color:var(--ek-ink-2)!important;background:transparent!important;box-shadow:none!important;transition:color var(--ui-q) var(--ui-out)!important}
+html:root body #menu nav .mk-item:is(.sel,:focus-visible){color:var(--ek-ink)!important;font-style:italic!important;outline:0}
+html:root body #menu nav .mk-item kbd{opacity:.75}
+html:root body #menu nav .sep{margin:8px 32px!important;width:40px}
+html:root body #menu.open nav>*{animation:uiRise var(--ui-s) var(--ui-out) backwards}
+html:root body #menu.open nav>:nth-child(2){animation-delay:30ms}html:root body #menu.open nav>:nth-child(3){animation-delay:60ms}html:root body #menu.open nav>:nth-child(4){animation-delay:90ms}html:root body #menu.open nav>:nth-child(5){animation-delay:120ms}html:root body #menu.open nav>:nth-child(6){animation-delay:150ms}html:root body #menu.open nav>:nth-child(7){animation-delay:180ms}html:root body #menu.open nav>:nth-child(8){animation-delay:210ms}html:root body #menu.open nav>:nth-child(9){animation-delay:240ms}html:root body #menu.open nav>:nth-child(10){animation-delay:270ms}html:root body #menu.open nav>:nth-child(11){animation-delay:300ms}html:root body #menu.open nav>:nth-child(n+12){animation-delay:330ms}
+html:root body #menu .sh{padding:32px 32px 8px!important;gap:16px!important}
+html:root body #menu .ssub{padding:0 32px 16px!important}
+html:root body #menu .body{padding:16px 32px 32px!important}
+html:root body #menu.insub .vw.sub{animation:uiFade var(--ui-m) var(--ui-out) backwards}
+/* the pages' rows on the 8 px grid, the less important words in the second ink, never a pale grey */
+html:root body .mkv{font-size:14px!important}
+html:root body .mkv h3{font:500 11px/1 var(--ek-sans)!important;letter-spacing:.16em!important;text-transform:uppercase!important;color:var(--ek-ink-2)!important;margin:32px 0 12px!important}
+html:root body .mkv h3:first-child{margin-top:0!important}
+html:root body .mkv .set{padding:12px 8px!important;font:400 var(--t2)/1.2 var(--ek-serif)!important;box-shadow:none!important;background:transparent!important}
+html:root body .mkv .set:is(.sel,:hover,:focus-visible) .nm{font-style:italic}
+html:root body .mkv .set:is(.sel,:focus-visible){box-shadow:inset 2px 0 0 var(--ek-acc)!important}
+html:root body .mkv .set .val{font:500 var(--t1)/1 var(--ek-sans)!important;letter-spacing:.02em}
+html:root body .mkv .keys{gap:8px 24px!important}html:root body .mkv .keys>span{font:400 15px/1.3 var(--ek-serif)!important}
+html:root body .mkv :is(.ach .dt,.stats span,.album figcaption){color:var(--ek-ink-2)!important}
+html:root body :is(#menu,#mainmenu) :is(button,[data-nav]):focus-visible{outline:1.5px solid var(--ek-acc)!important;outline-offset:2px}
+
+/* ---- the HUD: three sizes, one curve ---- */
+html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt){font:400 var(--t2)/1 var(--ek-serif)!important;padding:10px 16px!important}
+/* a prompt is a key and a verb: the key drawn as a little cap, no dash */
+html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt) b{display:inline-block!important;min-width:1.2em!important;box-sizing:border-box;padding:.3em .45em .22em!important;margin:0 .6em 0 0!important;border:1.2px solid currentColor!important;border-radius:3px 5px 4px 4px!important;font:600 var(--t1)/1 var(--ek-sans)!important;text-align:center;vertical-align:1px}
+html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt) b::after{content:none!important}
+html:root body #toast{font:italic 400 var(--t2)/1.3 var(--ek-serif)!important;padding:10px 16px!important;transition:opacity var(--ui-m) var(--ui-out)}
+html:root body #mode{font:italic 400 var(--t2)/1.3 var(--ek-serif)!important;padding:8px 12px!important;transition:opacity var(--ui-m) var(--ui-out)}
+html:root body #street b{font:400 var(--t2)/1 var(--ek-serif)!important;padding:8px 12px!important}
+html:root body #street span{font:500 var(--t1)/1 var(--ek-sans)!important;letter-spacing:.06em}
+html:root body :is(#scent,#dhint,#keycap,#tvhint){font-size:var(--t2)!important}
+html:root body :is(.mk-chip,#itemchips span,#radiochip,#specschip){font-size:var(--t1)!important;padding:8px 12px!important}
+html:root body #hudstack{gap:8px!important}
+/* a district's name: a title card, set wide and big, that settles smaller before it goes, an inked line drawn under it */
+html:root body #area{top:max(17%,112px)!important;transition:opacity var(--ui-s) var(--ui-out)!important}
+html:root body #area .n{font:italic 300 var(--t3)/1 var(--ek-serif)!important;font-variation-settings:'opsz' 72!important;letter-spacing:-.015em!important;transform-origin:50% 0}
+html:root body.areaon #area .n{animation:uiCard 3.5s var(--ui-out) both}
+html:root body #area::after{content:'';display:block;margin:16px auto 0;width:min(200px,40vw);height:12px;background:var(--mkhA) 0 50%/100% 12px no-repeat;filter:invert(1);clip-path:inset(0 50% 0 50%)}
+html:root body.areaon #area::after{animation:uiDrawC .6s .3s var(--ui-out) forwards}
+@keyframes uiCard{0%{opacity:0;letter-spacing:.1em;transform:scale(1.04)}14%{opacity:1}30%{letter-spacing:-.015em;transform:none}72%{transform:none}100%{transform:translateY(-8px) scale(.82)}}
+@keyframes uiDrawC{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 0 0 0)}}
+
+@media (prefers-reduced-motion:reduce){
+  .mkmark{transition:none!important}.mkmark.draw svg{animation:none!important}
+  html:root body :is(#mainmenu .mk-brand h1,#mainmenu nav button,#mainmenu.incard .card,#mainmenu .card .body>*,#menu.open .side,#menu.open nav>*,#menu.insub .vw.sub){animation:none!important}
+  html:root body #mainmenu .uline path{animation:none!important;stroke-dashoffset:0}
+  html:root body.areaon #area .n{animation:uiFade var(--ui-m) both!important}html:root body.areaon #area::after{animation:none!important;clip-path:none}}
+</style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="mkwob" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence id="mkwobT" type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter><filter id="mkink" x="-4%" y="-15%" width="108%" height="130%"><feTurbulence id="mkinkT" type="fractalNoise" baseFrequency="0.022" numOctaves="1" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.5"/></filter></svg>
 <script>/* the prompts' pencil line boils a little (8 a second, like the focus line), and their words are cut to the few that matter: "X - read note" */
 (()=>{const T=document.getElementById('mkwobT'),I=document.getElementById('mkinkT'),H=document.documentElement,RM=matchMedia('(prefers-reduced-motion: reduce)');let k=1;setInterval(()=>{if(document.hidden||RM.matches)return;k=k%6+1;T&&T.setAttribute('seed',k);I&&I.setAttribute('seed',(k*5)%7+1);H.classList.remove('mkb0','mkb1','mkb2');H.classList.add('mkb'+k%3);},125);/* (the words boil too: #mkink; reduced motion keeps both still) */

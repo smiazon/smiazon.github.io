@@ -6433,7 +6433,7 @@ async function buildGround(){
      sidewalk outline (where the curbs stand) instead of a 1 m staircase */
   const wk=new Uint8Array(GW*GH*4);for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){const k=j*GW+i,o=((GH-1-j)*GW+i)*4;const m=MASK[k];wk[o]=(m===M.ROAD||(m===M.FREE&&COB[k]===SF.ASPHALT))?0:m===M.WALK?255:128;/* a parking lot meets the sidewalk with a kerb line too */wk[o+3]=255;}
   const wkTex=new THREE.DataTexture(wk,GW,GH);wkTex.magFilter=THREE.LinearFilter;wkTex.minFilter=THREE.LinearFilter;wkTex.generateMipmaps=false;wkTex.needsUpdate=true;
-  if(QUAL.low){for(const t of [idTex,wkTex,flowTex])t.onUpdate=()=>{t.onUpdate=null;t.image.data=null;};tex.onUpdate=()=>{tex.onUpdate=null;c.width=c.height=1;};}/* (low: the ground's 1 m maps live on the GPU only once they are there, ~90 MB a phone gets back) */
+  if(QUAL.lowDev){for(const t of [idTex,wkTex,flowTex])t.onUpdate=()=>{t.onUpdate=null;t.image.data=null;};tex.onUpdate=()=>{tex.onUpdate=null;c.width=c.height=1;};}/* (low: the ground's 1 m maps live on the GPU only once they are there, ~90 MB a phone gets back) */
   // ---- detail textures (tileable, ~0.7 mean luminance), drawn from the Mapillary reference photos
   const T=(S,fn)=>{const cc=mkCanvas(S,S),gg=cc.getContext('2d');fn(gg,S);const t=toTex(cc);t.anisotropy=8;return t;};
   const speck=(gg,S,n,lo,hi,a=1,sz=[1,2],tint=[1,1,1])=>{for(let i=0;i<n;i++){const v=RI(lo,hi);gg.fillStyle=`rgba(${v*tint[0]|0},${v*tint[1]|0},${v*tint[2]|0},${a})`;const w=RI(sz[0],sz[1]);gg.fillRect(RI(0,S),RI(0,S),w,w);}};

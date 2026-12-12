@@ -15,27 +15,38 @@ const mem = +navigator.deviceMemory || 0;
 const why = [];
 if (iOS) why.push('ios'); if (coarse && small) why.push('small touch screen'); if (mem && mem <= 4) why.push('memory ' + mem + ' GB');
 const qp = (qs.get('quality') || '').toLowerCase(), tp = qs.get('touch');
-const low = qp === 'low' ? true : qp === 'high' ? false : why.length > 0;
+const lowDev = qp === 'low' ? true : qp === 'high' ? false : why.length > 0;/* (the device itself: phones and small memory) */
 const touch = tp === '1' ? true : tp === '0' ? false : (coarse || (iOS && (navigator.maxTouchPoints || 0) > 0));
+/* Settings → Graphics (2026-12-12, js/graphics.js), a setting kept in miko.graphics: high is the game as it was, balanced draws a little less far
+   and fewer people, light is the low tier's town on a desktop (fewer props, people and trees, no far city, lamp shadows off) at a smaller picture.
+   The town is built once, so light's fewer things come at the next start; its picture, range and shadows change at once. A phone is light,
+   always: its memory knobs never follow the setting */
+const GFX = ['high', 'balanced', 'light'];
+let gfx = (qs.get('graphics') || '').toLowerCase(); if (!GFX.includes(gfx)) try { gfx = localStorage.getItem('miko.graphics'); } catch (e) { }/* (?graphics=high|balanced|light: this load only, for tests) */
+if (!GFX.includes(gfx)) gfx = lowDev ? 'light' : 'high';
+const low = lowDev || gfx === 'light', bal = !low && gfx === 'balanced';
+/* the knobs that can change while playing (graphics.js setGfx); the rest are read as the town is built */
+export const gfxKnobs = g => { const lo = lowDev || g === 'light', b = !lo && g === 'balanced';
+  return { viewMul: lowDev ? 0.8 : lo ? 1.4 : b ? 2.5 : 4, trees: lo ? 0.55 : b ? 0.8 : 1, sparks: lo ? 0.35 : b ? 0.7 : 1, drones: !lo }; };
 
 export const Q = {
-  low, touch, iOS, why: qp ? 'url' : why.join(', ') || 'desktop',
+  low, lowDev, gfx, touch, iOS, why: qp ? 'url' : why.join(', ') || (gfx !== 'high' ? 'graphics ' + gfx : 'desktop'),
   /* the knobs: every place that reads one keeps its desktop value when high */
-  viewMul: low ? 0.8 : 4,        // core.js S.viewMul: far draw distance multiplier
-  texMax: low ? 1024 : 0,        // largest side of a loaded photo texture (0: as is)
+  viewMul: lowDev ? 0.8 : low ? 1.4 : bal ? 2.5 : 4,        // core.js S.viewMul: far draw distance multiplier
+  texMax: lowDev ? 1024 : 0,     // largest side of a loaded photo texture (0: as is)
   farCity: !low,                 // world.js buildFarCity: the city past the map (Mount Royal, far towers)
-  people: low ? 0.5 : 1,         // walkers, idle people, animals
-  trees: low ? 0.55 : 1,         // tree draw ranges
-  sparks: low ? 0.35 : 1,        // fireworks
+  people: low ? 0.5 : bal ? 0.75 : 1,         // walkers, idle people, animals
+  trees: low ? 0.55 : bal ? 0.8 : 1,          // tree draw ranges
+  sparks: low ? 0.35 : bal ? 0.7 : 1,         // fireworks
   drones: !low,                  // the drone show
-  freeImages: low,               // let loaded images go once on the GPU
-  weld: low,                     // core.js Batch: props, glows and paint share corner vertices (flat shaded: the same picture, a third the vertices)
-  texCap: low ? 2048 : 0,        // core.js: any image or canvas texture drawn down to this on its long side as it goes to the GPU (1024 blurred the paths' ground map)
+  freeImages: lowDev,            // let loaded images go once on the GPU
+  weld: lowDev,                  // core.js Batch: props, glows and paint share corner vertices (flat shaded: the same picture, a third the vertices; off on a desktop: the pools need the full formats)
+  texCap: lowDev ? 2048 : 0,     // core.js: any image or canvas texture drawn down to this on its long side as it goes to the GPU (1024 blurred the paths' ground map)
 };
 try { window.__mikoQ = Q; } catch (e) { }
 document.documentElement.classList.toggle('q-low', low);
 document.documentElement.classList.toggle('touch', touch);
-console.info('[quality]', low ? 'low' : 'high', '(' + Q.why + ')', touch ? '· touch' : '');
+console.info('[quality]', low ? 'low' : 'high', '(' + Q.why + ')', 'graphics ' + gfx, touch ? '· touch' : '');
 
 /* a photo texture, read from a file: on low it is drawn down to Q.texMax on its long side, so neither the decoded image nor the
    GPU copy is ever full size (the downtown photo pages are 4096 px: 67 MB each decoded). Desktop: THREE.TextureLoader as before. */

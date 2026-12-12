@@ -1521,8 +1521,13 @@ export const view={W:4,H:4,oW:4,oH:4,pW:4,pH:4};
 export const RES={key:'balanced',scale:0.85,min:0.6,max:1,tgt:90,dpr:1.5,dprMin:1,dprNow:1.5,sharp:0.55};
 export const RES_KEYS={quality:{tgt:60,dpr:2,dprMin:2,min:0.75,max:1,sharp:0.4},balanced:{tgt:90,dpr:1.5,dprMin:1,min:0.6,max:1,sharp:0.55},fps:{tgt:120,dpr:1,dprMin:1,min:0.5,max:0.9,sharp:0.7}};
 if(typeof location!=='undefined'&&/[?&]nodyndpr/.test(location.search))S.noDynDpr=true;
-export function setRes(k){const p=RES_KEYS[k]||RES_KEYS.balanced;RES.key=RES_KEYS[k]?k:'balanced';Object.assign(RES,p);RES.dprNow=RES.dpr;RES.scale=Math.min(RES.max,Math.max(RES.min,RES.scale));resize();}
-try{const k=localStorage.getItem('miko.picture');if(RES_KEYS[k]){RES.key=k;Object.assign(RES,RES_KEYS[k]);RES.dprNow=RES.dpr;}}catch(e){}
+export function setRes(k){const p=RES_KEYS[k]||RES_KEYS.balanced;RES.key=RES_KEYS[k]?k:'balanced';Object.assign(RES,p);RES.dprNow=RES.dpr;resCap();RES.scale=Math.min(RES.max,Math.max(RES.min,RES.scale));resize();}
+/* Settings → Graphics (quality.js Q.gfx, graphics.js) caps the picture over whichever Picture is chosen: balanced, the screen at 1.25 pixels a
+   CSS pixel; light (slow laptops), the screen at 1 and the town at most 0.85 of it, down to 0.5 when frames are missed. High: as Picture says */
+const RES_CAP={balanced:{dpr:1.25},light:{dpr:1,max:0.85,min:0.5}};
+export function resCap(){const c=RES_CAP[Q.gfx];if(!c)return;RES.dpr=Math.min(RES.dpr,c.dpr);RES.dprMin=Math.min(RES.dprMin??RES.dpr,RES.dpr);RES.dprNow=Math.min(RES.dprNow??RES.dpr,RES.dpr);
+  if(c.max)RES.max=Math.min(RES.max,c.max);if(c.min)RES.min=Math.min(RES.min,c.min);RES.scale=Math.min(RES.max,Math.max(RES.min,RES.scale));}
+try{const k=localStorage.getItem('miko.picture');if(RES_KEYS[k]){RES.key=k;Object.assign(RES,RES_KEYS[k]);RES.dprNow=RES.dpr;}}catch(e){}resCap();
 /* the screen's scale this moment (Balanced: dprNow; the others their own) */
 export const resDpr=()=>S.noDynDpr?RES.dpr:Math.min(RES.dpr,Math.max(RES.dprMin??RES.dpr,RES.dprNow??RES.dpr));
 export function resize(){

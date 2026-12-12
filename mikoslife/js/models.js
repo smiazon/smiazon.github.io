@@ -2,6 +2,7 @@
 // assets/props/*.glb). World code calls place() while it builds; loadModels() then instances every kind and
 // updateModels() shows each placement only within its kind's draw distance of the camera.
 import {THREE,scene,camera,ofs,viewWedge,inWedge,wedgeMoved} from './core.js';
+import {Q} from './quality.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 // per kind: draw distance (m) and the turn that makes the model face +z (its "front" toward ry)
@@ -47,7 +48,7 @@ export async function loadModels(){const by=new Map();for(const p of MODEL_LIST)
         const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));mg.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));mg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));mg.computeBoundingSphere();
         parts=parts.filter(p=>!pl.includes(p));parts.push({g:mg,m:new THREE.MeshLambertMaterial({vertexColors:true,emissive:pl[0].m.emissive}),name:'plain'});}}
     const ims=parts.map(({g,m,name})=>{const tint=tinted&&(TINTPART[k]?TINTPART[k](name||''):true);if(tint&&m.color)m.color.set(0xffffff);const im=new THREE.InstancedMesh(g,m,items.length);im.count=0;im.frustumCulled=false;if(tint)im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(items.length*3).fill(1),3);scene.add(im);return im;});
-    MK.kinds.push({k,items,mats,ims,cols,r2:r*r,m2:(KIND[k][2]||0)**2});}));
+    MK.kinds.push({k,items,mats,ims,cols,r2:(Q.low?r*0.7:r)**2,/* (low and Settings → Graphics Light: props to 70% of their range) */m2:(KIND[k][2]||0)**2});}));
   MK.ready=true;MK.lx=1e9;
   console.info('[models] real props:',[...by].map(([k,a])=>k+' '+a.length).join(', '));}
 

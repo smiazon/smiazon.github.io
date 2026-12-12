@@ -15,7 +15,7 @@ const op = e => parseFloat(e.style.opacity || 0) > 0.05;
 const on = e => e.classList.contains('on');
 /* the line, in order; a prompt is anything with a key cap the action button can press */
 const LINE = [
-  ['obline', on], ['keycap', on],
+  ['obline', on], ['keycap', on], ['gfxhint', on],/* (graphics.js: the one Light suggestion) */
   ['obprompt', on, 1], ['rideprompt', op, 1], ['homeprompt', on, 1], ['.mk-prompt', op, 1], ['prompt', op, 1],
   ['tvhint', e => on(e) && !e.classList.contains('rest')], ['scent', op],
 ];

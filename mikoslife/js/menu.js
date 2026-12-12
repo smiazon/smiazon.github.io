@@ -16,6 +16,7 @@ import { glassesTitle, wear } from './glasses.js';
 import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
 import { STORY_VIEW } from './story.js';/* (2026-12-12: the Story page, chapters and what done means) */
 import { CTL_SETTINGS, bindHTML, bindInit, bindSide, shownKey } from './controls.js';/* (2026-12-12: look speed, invert, run, subtitles, motion, contrast; the keys and the pad's buttons) */
+import { GFX_SETTING } from './graphics.js';/* (2026-12-12: High, Balanced, Light) */
 
 // the message at the very end — edit freely
 export const CREDITS_MESSAGE = [
@@ -68,6 +69,7 @@ export const SETTINGS = [
   { id: 'grain', name: 'Film grain', key: 'G', vals: [false, true], lab: v => v ? 'On' : 'Off', get: () => { wxReady(); return !!S.grain; }, set: v => { wxReady(); S.grain = v; compMat.uniforms.grain.value = v ? 1 : 0; LS('miko.grain', v ? '1' : '0'); } },
   { id: 'fpv', name: 'Camera', key: 'U', vals: [false, true], lab: v => v ? "Miko's eyes" : 'Behind Miko', get: () => !!S.fpv, set: v => { S.fpv = v; LS('miko.fpv', v ? '1' : '0'); } },
   { id: 'picture', name: 'Picture', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Quality' : v === 'fps' ? 'Max fps' : 'Balanced', get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
+  GFX_SETTING,
   { id: 'hud', name: 'HUD', key: 'H', vals: [true, false], lab: v => v ? 'Shown' : 'Hidden', get: () => S.hud !== false, set: v => { S.hud = v; document.body.classList.toggle('nohud', !v); } },
   ...CTL_SETTINGS,
 ];

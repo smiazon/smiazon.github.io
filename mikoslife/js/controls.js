@@ -53,6 +53,12 @@ function onKey(e) {
   e.stopImmediatePropagation(); e.preventDefault(); const d = m[e.code]; DOWN[e.code] = d; if (d) fire('keydown', d, { repeat: e.repeat, target: t, shift: e.shiftKey });
 }
 addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true);
+/* the métro's stations by keys (and so by the pad): up and down choose, Enter rides; Esc stays main.js's (it closes) */
+addEventListener('keydown', e => { const m = document.getElementById('metro'); if (!m || !m.classList.contains('open') || B().contains('pausemenu')) return; const st = [...m.querySelectorAll('.st')]; if (!st.length) return;
+  let i = st.findIndex(b => b.classList.contains('sel')); if (i < 0) i = Math.max(0, st.findIndex(b => b.classList.contains('cur'))); const c = e.code, d = c === 'ArrowDown' || c === 'KeyS' || c === 'ArrowRight' ? 1 : c === 'ArrowUp' || c === 'KeyW' || c === 'ArrowLeft' ? -1 : 0;
+  if (d) i = (i + d + st.length) % st.length; else if (c === 'Enter' || c === 'NumpadEnter' || c === 'Space') { const b = st.find(b => b.classList.contains('sel')); if (b) b.click(); } else return;
+  st.forEach((b, k) => b.classList.toggle('sel', k === i)); const L2 = m.querySelector('.line'), r = st[i].getBoundingClientRect(), q = L2 && L2.getBoundingClientRect(); if (q && (r.top < q.top || r.bottom > q.bottom)) L2.scrollTop += r.top < q.top ? r.top - q.top - 8 : r.bottom - q.bottom + 8;
+  e.preventDefault(); e.stopImmediatePropagation(); }, true);
 addEventListener('blur', () => { for (const k of Object.keys(DOWN)) { if (DOWN[k]) fire('keyup', DOWN[k]); delete DOWN[k]; } });
 function setKey(id, code) { const old = keyOf(id), o = ACTIONS.find(a => a[0] !== id && keyOf(a[0]) === code); if (o) C.key[o[0]] = old; C.key[id] = code; tidy(); stopListen(); }
 function setPad(id, b) { const old = padOf(id), o = ACTIONS.find(a => a[0] !== id && padOf(a[0]) === b); if (o) C.pad[o[0]] = old; C.pad[id] = b; tidy(); stopListen(); }
@@ -82,8 +88,9 @@ function codeFor(i, w) {
     const on = document.querySelector('#radio .st.on'), n = [0, ...[...document.querySelectorAll('#radio .st:not(.locked)')].map(b => +b.dataset.s).filter(s => s)], j = Math.max(0, n.indexOf(on ? +on.dataset.s : 0));
     return 'Digit' + n[(j + (i === 15 ? 1 : -1) + n.length) % n.length]; }
   if (ARR[i]) return ARR[i];
-  if (w === 'menu') { if (i === 0) return 'Enter'; if (i === 1) return 'Escape'; if (open('map')) { if (i === 6) return 'Minus'; if (i === 7) return 'Equal'; if (i === 3) return 'Digit0'; } }
-  if (w === 'specs' || w === 'radio') { if (i === 1) return 'Escape'; if (i === 0 && w === 'specs') return 'Enter'; }
+  if (w === 'menu') { if (i === 0) return 'Enter'; if (i === 1) return 'Escape'; if (open('map')) { if (i === 6) return 'Minus'; if (i === 7) return 'Equal'; if (i === 3) return 'Digit0'; } else if (i === 3 && !open('metro')) return 'KeyN'; }/* (Y: the map back to Miko; in the menus the sound, as N) */
+  if (w === 'specs' || w === 'radio') { if (i === 1) return 'Escape'; if (w === 'specs') { if (i === 0) return 'Enter'; if (i === padOf('glasses')) return 'ArrowRight'; } }/* (the case open: its button again puts on the next pair) */
+  if (w === 'walk' && i === 3) { const d = document.getElementById('dprompt'); if (d && d.style.opacity === '1') return 'Tab'; }/* (Y while "Tab view discovery" is up: the film) */
   if (w === 'moment') { if (i === 1) return 'KeyC'; if (i === 0 && B().contains('tvfocus')) return 'Enter'; if (i === 2 && B().contains('tvfocus')) return 'KeyX'; }
   const a = ACTIONS.find(a => padOf(a[0]) === i); return a && w !== 'menu' ? a[2] : i === 8 ? 'KeyM' : null;
 }
@@ -116,18 +123,18 @@ sched(); setInterval(() => { if (!document.hidden && performance.now() - (P.last
 addEventListener('mousedown', () => padMode(false), true); addEventListener('wheel', () => padMode(false), { capture: true, passive: true });
 
 // ---------------------------------------------------------------- key caps on the prompts: your key, or the pad's button
-const CAP = { X: 'KeyX', C: 'KeyC', E: 'KeyE', F: 'KeyF', T: 'KeyT', I: 'KeyI', Q: 'KeyQ', M: 'KeyM', B: 'KeyB', O: 'KeyO', U: 'KeyU', SPACE: 'Space', SHIFT: 'ShiftLeft', ENTER: 'Enter', ESC: 'Escape' };
+const CAP = { X: 'KeyX', C: 'KeyC', E: 'KeyE', F: 'KeyF', T: 'KeyT', I: 'KeyI', Q: 'KeyQ', M: 'KeyM', B: 'KeyB', O: 'KeyO', U: 'KeyU', SPACE: 'Space', SHIFT: 'ShiftLeft', ENTER: 'Enter', ESC: 'Escape', TAB: 'Tab', N: 'KeyN' };
 function capLabel(o) {
   const t = o.trim(), u = t.toUpperCase();
   if (u === 'WASD') return P.on ? 'L stick' : ['up', 'left', 'down', 'right'].map(id => keyLabel(keyOf(id))).join('');
-  if (P.on && /^[1-9]$/.test(t)) return '→';/* (the glasses case: right puts on the next pair) */
+  if (P.on && /^[1-9]$/.test(t)) return padLabel(padOf('glasses')) || '→';/* (the glasses case: its button again puts on the next pair) */
   const code = CAP[u]; if (!code) return o; const a = ACTIONS.find(a => a[2] === code);
-  if (P.on) { if (code === 'Enter') return 'A'; if (code === 'Escape') return 'Menu'; if (code === 'KeyC') return 'B'; const p = a ? padOf(a[0]) : -1; return p >= 0 ? padLabel(p) : o; }
+  if (P.on) { if (code === 'Enter') return 'A'; if (code === 'Escape') return 'Menu'; if (code === 'KeyC') return 'B'; if (code === 'Tab' || code === 'KeyN') return 'Y'; const p = a ? padOf(a[0]) : -1; return p >= 0 ? padLabel(p) : o; }
   return a ? (keyOf(a[0]) === code ? o : keyLabel(keyOf(a[0]))) : o;
 }
 /* the reference list on the Controls page: the same, for the keys only */
 export const shownKey = t => { if (t === 'W A S D') return ['up', 'left', 'down', 'right'].map(id => keyLabel(keyOf(id))).join(' '); const code = CAP[t.toUpperCase()], a = code && ACTIONS.find(a => a[2] === code); return a && keyOf(a[0]) !== code ? keyLabel(keyOf(a[0])).toUpperCase() : t; };
-const SEL = '.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#keycap,#obline';
+const SEL = '.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#keycap,#obline,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav';/* (the menus' footers and their row keys too, never a page's own list) */
 function relabel(el) { for (const n of el.querySelectorAll('b,kbd')) { if (n.children.length) continue; const cur = n.textContent; if (n._k0 === undefined || cur !== n._k1) n._k0 = cur; const l = capLabel(n._k0); n._k1 = l; if (l !== cur) n.textContent = l; } }
 const seen = new WeakSet();
 function watch(el) { if (seen.has(el)) return; seen.add(el); relabel(el); new MutationObserver(() => relabel(el)).observe(el, { subtree: true, childList: true, characterData: true }); }
@@ -180,7 +187,9 @@ html.hicon:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#m
 html.hicon:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#keycap,#obline) :is(b,kbd){border:1.5px solid #fff!important;color:#fff!important;background:#000!important}
 html.hicon:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt)::before{display:none!important}
 html.hicon #maphelp{color:#fff!important;font-weight:600!important;filter:none!important}
-#maphelp.once{color:#f7f4ec!important;font-size:15px!important;font-style:italic;text-shadow:0 1px 6px rgba(10,10,14,.8)}/* (under the paper, on the dark) */
+html:root body #maphelp{color:rgba(247,244,236,.82)!important;text-shadow:0 1px 6px rgba(10,10,14,.8)}/* (the map's footer line sits under the paper, on the dark: light ink) */
+#metro .st.sel{color:var(--mk-gold);background:var(--mk-wash);border-left-color:var(--mk-gold)}
+html:root body #maphelp.once{color:#f7f4ec!important;font-size:15px!important;font-style:italic;text-shadow:0 1px 6px rgba(10,10,14,.8)}/* (under the paper, on the dark) */
 `; document.head.appendChild(css);
 function apply() { H.classList.toggle('calm', !!C.calm); H.classList.toggle('hicon', !!C.hc); H.dataset.subs = C.subs; H.style.setProperty('--subk', SUBK[C.subs] || 1); calmCSS(); }
 apply(); setTimeout(calmCSS, 3000); setTimeout(calmCSS, 12000);

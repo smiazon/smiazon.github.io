@@ -437,8 +437,8 @@ function moveOn(s,m,dt,clip){const ro=m.ro,p=m.p,b=m.b;if(!m.mo){m.mo={t:0,dir:1
     o.u+=o.dir*(ro.mv==='creep'?0.55:sp)*dt;if(Math.abs(o.u)>len/2||!open(p.x+lx*o.u,p.z+lz*o.u)){o.dir*=-1;o.u=clamp(o.u,-len/2,len/2);if(ro.mv==='pace')o.hold=R(1.5,5);if(ro.mv==='skate')o.ol=0.8;}
     const tx=p.x+lx*o.u,tz=p.z+lz*o.u,ty=Math.atan2(lx*o.dir,lz*o.dir);x=tx;z=tz;yaw=m.yaw+angDiff(m.yaw,ro.mv==='creep'?p.yaw:ty)*Math.min(1,dt*5);m.x=x;m.z=z;m.yaw=yaw;
     if(ro.mv==='pace')clip=ro.mc,rate=sp/stride(b);if(ro.mv==='creep')clip='walk',rate=0.55/stride(b);if(ro.mv==='skate'){clip=o.ol>0?'ollie':'skate';o.ol=(o.ol||0)-dt;}}
-  else if(ro.mv==='tag'){/* kids: run to a spot near the middle, stop, run again (it's somebody's turn) */if(!o.tg||hyp(o.tg[0]-m.x,o.tg[1]-m.z)<0.4){if((o.w=(o.w??R(0,2))-dt)>0)return {x,z,yaw,clip:'laugh',rate};o.w=R(0.4,2.4);for(let k=0;k<6;k++){const a=Math.random()*TAU,r=Math.random()*4.5,tx=s.x+Math.sin(a)*r,tz=s.z+Math.cos(a)*r;if(open(tx,tz)){o.tg=[tx,tz];break;}}if(!o.tg)o.tg=[s.x,s.z];}
-    walkTo(m,o.tg[0],o.tg[1],dt,2.6);x=m.x;z=m.z;yaw=m.yaw;clip='run';const K=PEOPLE.kits[b.kit];rate=m.mv/((K&&K.runStride)||2.6);}
+  else if(ro.mv==='tag'){/* kids: run to a spot near the middle, stop, run again (it's somebody's turn) */if(!o.tg||hyp(o.tg[0]-m.x,o.tg[1]-m.z)<0.4){if((o.w=(o.w??R(0,2))-dt)>0)return {x,z,yaw,clip:'laugh',rate};o.w=R(0.4,2.4);for(let k=0;k<6;k++){const a=Math.random()*TAU,r=Math.random()*4.5,tx=s.x+Math.sin(a)*r,tz=s.z+Math.cos(a)*r;if(open(tx,tz)&&pathOk(m.x,m.z,tx,tz)){o.tg=[tx,tz];break;}}if(!o.tg)o.tg=[s.x,s.z];}
+    walkTo(m,o.tg[0],o.tg[1],dt,2.6);if(m.stuck>0.4){m.stuck=0;o.tg=null;m.mv=0;}/* (2026-12-12: a wall in the way: another spot, not running on the spot into it) */x=m.x;z=m.z;yaw=m.yaw;clip='run';const K=PEOPLE.kits[b.kit];rate=m.mv/((K&&K.runStride)||2.6);}
   return {x,z,yaw,clip,rate};}
 /* the dogs: on a lead a metre ahead (pulling, sniffing), or out after the ball and back */
 function dogUpd(s,m,dt,x,y,z,yaw){const D=m.dog;if(!D.ready){D.hide();return;}const K=PEOPLE.kits.shiba,fx=Math.sin(yaw),fz=Math.cos(yaw),b=m.b;let tx,tz,clip='idle',rate=1;

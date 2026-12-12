@@ -11,7 +11,7 @@ import {lineAt} from './lines.js';
 import {loadModels} from './models.js';
 import {loadCarModels,pickType} from './cars3d.js';
 import {spawnAnimal} from './animals3d.js';
-import {Body,PEOPLE,loadKits,updateBodies,herdRoots,seeded,SPECS} from './people.js';
+import {Body,PEOPLE,loadKits,updateBodies,herdRoots,seeded,SPECS,SHOWN} from './people.js';
 import {makeParkLife} from './parklife.js';
 import {buildMiko,poseMiko} from './miko.js';
 import {Caleche,caleches,standSpots,CAL} from './caleche.js';
@@ -897,8 +897,8 @@ export function initActors(){
 
 // Place Jacques-Cartier and the Saint-Vincent corner: performers, their crowds, kids, strollers
 function spawnSquareLife(){const L=DETAILS.pjcLife;const isOpenNPC=(x,z)=>{const m=maskAt(x,z);return m!==M.BLD&&m!==M.WATER&&!solidAt(x,z,heightAt(x,z)+0.3,0.2)&&!npcBody(x,z);};/* the square's paving counts as open ground */const add=(x,z,face,o={})=>{const p=new Person({idle:true,zone:'old',face,...o});p.pos.set(x,heightAt(x,z)+(o.y||0),z);p.yaw=face;p.g.position.copy(p.pos);p.g.rotation.y=face;people.push(p);return p;};
-  if(L){for(const c of L.crowd)if(isOpenNPC(c.x,c.z))add(c.x,c.z,c.face,chance(0.3)?{clip:'clap'}:{});/* some of the crowd round a show clap along */
-    for(const k of L.kids)if(isOpenNPC(k.x,k.z)){const p=add(k.x,k.z,k.face,{anim:(q,dt,t)=>{q.body.position.y=Math.abs(Math.sin(t*5+q.ph))*0.05;},clip:'clap',body:{s:0.62,ult:0}});p.g.scale.setScalar(0.62);/* kids: clapping at the show */}
+  if(L){const put=[];for(const c of L.crowd)if(isOpenNPC(c.x,c.z)&&!put.some(q=>Math.hypot(q[0]-c.x,q[1]-c.z)<0.55)){put.push([c.x,c.z]);add(c.x,c.z,c.face,chance(0.3)?{clip:'clap'}:{});}/* (never two on one spot: 2026-12-12) *//* some of the crowd round a show clap along */
+    for(const k0 of L.kids){let k=null;for(const o of [0,0.5,-0.5,1,-1]){const x=k0.x+Math.cos(k0.face)*o,z=k0.z-Math.sin(k0.face)*o;if(isOpenNPC(x,z)&&!put.some(q=>Math.hypot(q[0]-x,q[1]-z)<0.42)){k={x,z,face:k0.face};break;}}if(!k)continue;/* (side by side, never on one spot) */put.push([k.x,k.z]);const p=add(k.x,k.z,k.face,{anim:(q,dt,t)=>{q.body.position.y=Math.abs(Math.sin(t*5+q.ph))*0.05;},clip:'clap',body:{s:0.62,ult:0}});p.g.scale.setScalar(0.62);/* kids: clapping at the show */}
     for(const f of L.perf){const gy=heightAt(f.x,f.z);if(f.kind==='juggler')new Performer({x:f.x,y:gy,z:f.z,yaw:f.face,clip:'juggle',inst:'juggle',kit:'man',look:{top:0xc83a2a,layer:0xf0d040},sway:0.4,bob:5});/* three balls in a cascade, from hand to hand */
       else if(f.kind==='statue'){const p=add(f.x,f.z,f.face,{y:f.y||0,still:true,body:{kit:'man',prop:null,scarf:false,look:{a:[0xc8a048,0xb08a3a,0xc8a048],b:[0xc8a048,0xb89440,0xa88838]}}});/* the living statue: gold from head to toe, never a twitch */const gold=new THREE.MeshLambertMaterial({color:0xc8a048,emissive:0x2a1e08});p.g.traverse(o=>{if(o.isMesh)o.material=gold;});p.opts.anim=(q)=>{q.body.position.y=0;q.yaw=f.face;};}
       else if(f.kind==='violin')new Performer({x:f.x,y:gy,z:f.z,yaw:f.face,clip:'violin',inst:'violin',kit:'woman',look:{top:0x2a2a34,layer:0xe8e0d0,bottoms:0x2a2a30},sway:0.8});/* the violinist by the kiosk, her case open for coins */
@@ -909,6 +909,8 @@ function spawnSquareLife(){const L=DETAILS.pjcLife;const isOpenNPC=(x,z)=>{const
       p.opts.anim=(q,dt,t)=>{q.opts.face=undefined;if(wait>0){wait-=dt;cur=damp(cur,0,3,dt);if(cur<0.05){q.opts.clip=q.lookAround?'look':undefined;return;}}else if(!tgt){const [x,z]=L.spot(R(0.1,0.88),R(-0.3,0.3));if(isOpenNPC(x,z))tgt=[x,z];return;}
         q.opts.clip=undefined;const dx=(tgt?tgt[0]:q.pos.x+Math.sin(q.yaw))-q.pos.x,dz=(tgt?tgt[1]:q.pos.z+Math.cos(q.yaw))-q.pos.z,d=Math.hypot(dx,dz);if(tgt&&d<0.5){tgt=null;wait=R(1.5,7);q.lookAround=chance(0.55);return;}
         if(wait<=0)cur=damp(cur,Math.min(pace,d*0.8+0.2),1.4,dt);q.yaw+=clamp(angDiff(q.yaw,Math.atan2(dx,dz))*dt*2.2,-dt*1.6,dt*1.6);const k=Math.max(0,Math.cos(angDiff(q.yaw,Math.atan2(dx,dz))));/* (they turn, then go) */
+        {let od=0.8,ox=0,oz=0;const hx=Math.sin(q.yaw),hz=Math.cos(q.yaw);for(const b of SHOWN){if(b===q.bd)continue;const sp=SPECS[b.kit];if(!sp||!(sp.h>1.3)||sp.quad)continue;const ax=b.px-q.pos.x,az=b.pz-q.pos.z,dd=Math.hypot(ax,az);if(dd<od&&ax*hx+az*hz>0){od=dd;ox=ax;oz=az;}}
+          if(od<0.8){q.yaw+=(ox*hz-oz*hx>0?-1:1)*dt*2.4;if(od<0.5){cur=damp(cur,0,4,dt);if(cur<0.05)wait=R(0.4,1.2);}}}/* (2026-12-12) round whoever is in the way, or wait for them: never through them */
         {const nx=q.pos.x+Math.sin(q.yaw)*cur*k*dt,nz=q.pos.z+Math.cos(q.yaw)*cur*k*dt;if(npcBody(nx,nz)){tgt=null;wait=R(0.5,2);return;}q.pos.x=nx;q.pos.z=nz;}/* (never into a wall: they stop and pick another spot) */q.pos.y=heightAt(q.pos.x,q.pos.z);q.ph+=dt*5;q.legs[0].rotation.x=Math.sin(q.ph)*0.4;q.legs[1].rotation.x=-Math.sin(q.ph)*0.4;};}}
   // the busker at the Saint-Vincent corner: an accordion (bellows breathing in and out) and a slow sway
   const B=DETAILS.busker;if(B){const gy=heightAt(B.x,B.z),P=[];crateParts(P,B.x,gy,B.z,B.face);gearMesh(P);/* (round the map's plain box) */

@@ -20,8 +20,8 @@
 //  The old anonymous street walkers (actors.js) are these residents now; npclife.js's acts and events.js/festival.js are left as they are.
 // ============================================================================
 import {THREE,S,scene,camera,clamp,angDiff,PI,TAU,VIBE} from './core.js';
-import {dog,people,sayP,talk,pedW} from './actors.js';
-import {Body,PEOPLE,seeded,FLAT,LIFE,PropSet,bake,M4,SHOWN} from './people.js';
+import {dog,people,sayP,talk,pedW,caleches} from './actors.js';
+import {Body,PEOPLE,seeded,FLAT,LIFE,PropSet,bake,M4,SHOWN,SPECS} from './people.js';
 import {flatLook,flatHas,FKITS,HK} from './chars2d.js';
 import {heightAt,maskAt,M,PED_ROADS,roadAt,roadRoom,zoneAt,inPlay,npcBody,BIZSIGNS,STATIONS,CHURCHES} from './world.js';
 import {CLK,dow} from './daytime.js';
@@ -488,10 +488,19 @@ function upd(o,dt){const i=o.i,b=o.b,r=D.roles[P_ROLE[i]];if(!b.ready){b.hide();
   /* talking with Miko (npclife.js set b.rT): they stop where they are and turn to her (LIFE.fn does the turning and the gesture) */
   if(b.rT>0){tx=o.x;tz=o.z;clip=clip==='walk'||clip==='cartPush'?'idle':clip;if(!/^(idle|idle2|look|talk|talk2|nod|tilt|armsX|hips|leanW|sip|idlePhone)$/.test(clip))clip='idle';tyaw=o.yaw;}
   if(o.chat>0){o.chat-=dt;tx=o.x;tz=o.z;clip='talk2';if(o.chatYaw!==undefined)tyaw=o.chatYaw;}
+  /* (2026-12-12) round whoever is in the way: a walker steps aside a shoulder's width (an offset on their point that eases back once
+     past), never through them; two standing on one spot step apart; the seated stay put */
+  {const ek=Math.exp(-dt*0.9);o.ax=(o.ax||0)*ek;o.az=(o.az||0)*ek;if(!(o.chat>0)&&!(b.rT>0)&&b.slot>=0&&!/^sit/.test(o.clip||'')){const hx=Math.sin(o.yaw),hz=Math.cos(o.yaw),mv=o.moving;
+    const lx=o.x+(mv?hx*0.7:0),lz=o.z+(mv?hz*0.7:0),push=(qx,qz,R,K)=>{let ax=lx-qx,az=lz-qz,qd=hyp(ax,az);if(qd>R)return;if(qd<1e-3){const a=i*2.399;ax=Math.sin(a)*1e-3;az=Math.cos(a)*1e-3;qd=1e-3;}const k=(R-qd)*K*dt,sd=mv?(ax*hz-az*hx>0?1:-1):0;o.ax+=(ax/qd*(mv?0.4:1)+hz*sd)*k;o.az+=(az/qd*(mv?0.4:1)-hx*sd)*k;};
+    for(const q of SHOWN){if(q===b)continue;const sp=SPECS[q.kit];if(!sp||!(sp.h>1.3)||sp.quad||Math.abs(q.px-o.x)>1.8||Math.abs(q.pz-o.z)>1.8)continue;if(mv)push(q.px,q.pz,1.0,/^(walk|run)/.test(q.c)?4:7);else push(q.px,q.pz,0.55,4);}/* (anyone drawn: the town's own, the square's crowds, the seated) */
+    if(mv)for(const c of caleches)if(c.vis){push(c.hp.x,c.hp.z,1.6,4);push(c.cp.x,c.cp.z,1.7,4);}/* (and round a calèche) */
+    const al=hyp(o.ax,o.az),am=1.6;if(al>am){o.ax*=am/al;o.az*=am/al;}}
+    if(o.ax||o.az){tx+=o.ax;tz+=o.az;if(npcBody(tx,tz)){tx-=o.ax;tz-=o.az;o.ax*=0.5;o.az*=0.5;}}}
   /* follow the schedule's point: walk there (no teleports), a long way off and out of view: put there */
   const dx=tx-o.x,dz=tz-o.z,d=hyp(dx,dz);let mv=0;
   if(d>25&&!o.vis&&!inView(o.x,heightAt(o.x,o.z),o.z)&&!inView(tx,heightAt(tx,tz),tz)){o.x=tx;o.z=tz;}/* (put there only unseen at both ends, now: vis is the last stream's, and the camera turns between) */
-  else if(d>0.04){const sp=Math.min(d/dt,(P_SPD[i]*(_x.runK||1)*(d>3?1.5:1.08))),st=sp*dt;let nx=o.x+dx/d*st,nz=o.z+dz/d*st;if(npcBody(nx,nz)&&!npcBody(o.x,o.z)){/* (a wall: slide along it, or wait) */if(!npcBody(nx,o.z))nz=o.z;else if(!npcBody(o.x,nz))nx=o.x;else{nx=o.x;nz=o.z;o.stuck=(o.stuck||0)+dt;if(o.stuck>3&&!o.vis){nx=tx;nz=tz;o.stuck=0;}}}
+  else if(d>0.04){const sp=Math.min(d/dt,(P_SPD[i]*(_x.runK||1)*(d>3?1.5:1.08))),st=sp*dt;let nx=o.x+dx/d*st,nz=o.z+dz/d*st;
+    if(npcBody(nx,nz)&&!npcBody(o.x,o.z)){/* (a wall: slide along it, or wait) */if(!npcBody(nx,o.z))nz=o.z;else if(!npcBody(o.x,nz))nx=o.x;else{nx=o.x;nz=o.z;o.stuck=(o.stuck||0)+dt;if(o.stuck>3&&!o.vis){nx=tx;nz=tz;o.stuck=0;}}}
     mv=hyp(nx-o.x,nz-o.z)/Math.max(dt,1e-3);o.x=nx;o.z=nz;}
   o.moving=mv>0.2;
   const wantYaw=o.moving?Math.atan2(dx,dz):tyaw;o.yaw+=angDiff(o.yaw,wantYaw)*Math.min(1,dt*(o.moving?5:3));

@@ -7,7 +7,7 @@
 //  one waits, or turns back, when another is in its way).
 // ============================================================================
 import {THREE,scene,camera,solidAt,angDiff,damp,clamp} from './core.js';
-import {Body,PEOPLE,seeded,bake,M4,LEASH,HOOK} from './people.js';
+import {Body,PEOPLE,seeded,bake,M4,LEASH,HOOK,SHOWN,SPECS} from './people.js';
 import {seatAt} from './performers.js';
 import {roadAt,heightAt,maskAt,M} from './world.js';
 
@@ -75,7 +75,10 @@ export class Caleche{
   /* a point d metres back along the horse's track */
   back(d,out){let left=d,prev=this.hp;for(const q of this.trail){const l=prev.distanceTo(q);if(l>=left){return out.copy(prev).lerp(q,l>0?left/l:0);}left-=l;prev=q;}return out.copy(prev);}
   others(){for(const o of caleches){if(o===this)continue;_v.set(o.cp.x-this.hp.x,0,o.cp.z-this.hp.z);const d=_v.length();if(d>8.5)continue;const f=(_v.x*Math.sin(this.hy)+_v.z*Math.cos(this.hy))/(d||1);if(f>0.55||d<3.2)return true;
-      _v.set(o.hp.x-this.hp.x,0,o.hp.z-this.hp.z);const d2=_v.length();if(d2<6&&(_v.x*Math.sin(this.hy)+_v.z*Math.cos(this.hy))/(d2||1)>0.55)return true;}return false;}
+      _v.set(o.hp.x-this.hp.x,0,o.hp.z-this.hp.z);const d2=_v.length();if(d2<6&&(_v.x*Math.sin(this.hy)+_v.z*Math.cos(this.hy))/(d2||1)>0.55)return true;}
+    /* (2026-12-12) nor through people: someone just ahead of the horse, in its path, and it waits for them to pass */
+    const fx=Math.sin(this.hy),fz=Math.cos(this.hy);for(const b of SHOWN){if(b===this.coach||this.pass.includes(b))continue;const sp=SPECS[b.kit];if(!sp||!(sp.h>1.3)||sp.quad)continue;const ax=b.px-this.hp.x,az=b.pz-this.hp.z,ah=ax*fx+az*fz;if(ah>-0.4&&ah<2.4&&Math.abs(ax*fz-az*fx)<1.0)return true;}
+    return false;}
   update(dt,t){const {dog}=this.ctx,dd=Math.hypot(this.cp.x-dog.pos.x,this.cp.z-dog.pos.z);
     if(!this.parked){/* walk mostly; now and then a trot down a straight; a wait when another calèche is in the way, a U-turn if it doesn't clear */
       this.gaitT-=dt;if(this.gaitT<0){this.gaitT=12+this.r()*25;this.want=this.r()<0.22?2.9+this.r()*0.5:1.25+this.r()*0.5;}

@@ -27,6 +27,9 @@
 //   av.outfit               what she wears { coat, chest, eyes, top, shoes, glasses, hat, costume } (read only)
 //   av.editing              true while the editor is open
 //   av.free()               drops the GL context (when a game opens or the console turns off); the next update makes it again
+//                           (the context comes back a frame or two later: update returns false until then). av.freeOk is true.
+//   createAvatar({ locked: ['banana', ...] })  item ids shown with a padlock in the editor (previewed, not worn); av.unlock(id) frees one,
+//                           av.locked is the live Set. Ids: banana, monkey, party (hat), stars (glasses), boots (shoes), hotdog.
 // ============================================================================
 import * as THREE from 'three';
 
@@ -189,7 +192,8 @@ function buildDog() {
 export function createAvatar(opts = {}) {
   let W = opts.w || 256, H = opts.h || 320, homeW = W, homeH = H; const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* none yet */ }
-  const outfit = Object.assign({}, DEF, saved.o && typeof saved.o === 'object' ? saved.o : {}); for (const s of SLOTS) if (!findItem(s, outfit[s])) outfit[s] = DEF[s];
+  const locked = new Set(Array.isArray(opts.locked) ? opts.locked : []), isLocked = (cat, it) => cat.id !== 'colours' && cat.id !== 'pic' && locked.has(it[0]);
+  const outfit = Object.assign({}, DEF, saved.o && typeof saved.o === 'object' ? saved.o : {}); for (const s of SLOTS) if (!findItem(s, outfit[s]) || locked.has(outfit[s])) outfit[s] = DEF[s];
   for (const g of ['coat', 'chest', 'eyes']) if (!/^#[0-9a-f]{6}$/i.test(outfit[g])) outfit[g] = DEF[g];
   let pose0 = POSES.some(p => p[0] === saved.pose) ? saved.pose : 'smile';
   const R = buildDog(), cam = new THREE.PerspectiveCamera(30, W / H, .1, 20); let GL = null;
@@ -206,7 +210,10 @@ export function createAvatar(opts = {}) {
   wear(look);
 
   // ---- the GL side
-  function gl() { if (GL) return GL; const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+  // free() loses the context on purpose (its memory goes at once); the next gl() asks it back and waits for it (null until then)
+  let LX = null, lost = false, lostEv = false, restoring = 0; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lostEv = true; });/* (so it can come back) */
+  canvas.addEventListener('webglcontextrestored', () => { lost = lostEv = false; restoring = 0; dirty = true; });
+  function gl() { if (GL) return GL; if (lost) { const now = performance.now(); if (lostEv && LX && now > restoring) { restoring = now + 1000; try { LX.restoreContext(); } catch (e) { /* asked again in a second */ } } return null; }/* (only once the loss has landed; again if it didn't take) */ const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
     r.setPixelRatio(1); r.setSize(W, H, false); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setClearColor(0x000000, 0); return GL = r; }
   function setSize(w, h) { w = Math.max(16, Math.round(w)); h = Math.max(16, Math.round(h)); if (!E.open) { homeW = w; homeH = h; } if (w === W && h === H) return; W = w; H = h; if (GL) GL.setSize(W, H, false); else { canvas.width = W; canvas.height = H; } dirty = true; }
   const _t = new THREE.Vector3();
@@ -253,24 +260,25 @@ export function createAvatar(opts = {}) {
   // ---- the profile picture: 64×64, her head and shoulders on the pose's colour
   const pic = document.createElement('canvas'); pic.width = pic.height = 64; let picTaken = false, picPending = false;
   if (saved.pic && typeof saved.pic === 'string' && saved.pic.startsWith('data:image/')) { picPending = true; const im = new Image(); im.onload = () => { pic.getContext('2d').drawImage(im, 0, 0, 64, 64); picTaken = true; picPending = false; if (opts.onPic) opts.onPic(pic); }; im.onerror = () => { picPending = false; }; im.src = saved.pic; }
-  function snapPic(pz, ctx = pic.getContext('2d'), sz = 64) { gl(); const s = 128, big = W < s || H < s, w0 = W, h0 = H; if (big) { W = Math.max(W, s); H = Math.max(H, s); GL.setSize(W, H, false); }
+  function snapPic(pz, ctx = pic.getContext('2d'), sz = 64) { if (!gl()) return false; const s = 128, big = W < s || H < s, w0 = W, h0 = H; if (big) { W = Math.max(W, s); H = Math.max(H, s); GL.setSize(W, H, false); }
     const P = POSES.find(p => p[0] === pz) || POSES[0], g = ctx.createLinearGradient(0, 0, 0, sz); g.addColorStop(0, P[2]); g.addColorStop(1, shade(P[2], .55)); ctx.fillStyle = g; ctx.fillRect(0, 0, sz, sz);
     ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(sz * .5, sz * .42, sz * .42, 0, TAU); ctx.fill();
     R.shadow.visible = false; setPose(0, true, pz); frameCam('head', 1, .3); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; snapInto(ctx, s, 0, 0, sz, sz); R.shadow.visible = true;
-    if (big) { W = w0; H = h0; GL.setSize(W, H, false); } dirty = true; }
+    if (big) { W = w0; H = h0; GL.setSize(W, H, false); } dirty = true; return true; }
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16); return `rgb(${((n >> 16) & 255) * k | 0},${((n >> 8) & 255) * k | 0},${(n & 255) * k | 0})`; }
-  function takePic(pz) { pose0 = pz; snapPic(pz); picTaken = true; save(); if (opts.onPic) opts.onPic(pic); }
-  function profilePic() { if (!picTaken && !picPending && !pic.autoDone) { snapPic(pose0); pic.autoDone = true; } return pic; }
+  function takePic(pz) { if (!snapPic(pz)) return; pose0 = pz; picTaken = true; save(); if (opts.onPic) opts.onPic(pic); }
+  function profilePic() { if (!picTaken && !picPending && !pic.autoDone) pic.autoDone = snapPic(pose0); return pic; }
 
   // ---- the editor
   const E = { open: false, cat: 0, focus: 'cat', idx: CATS.map(() => 0), scroll: CATS.map(() => 0), host: null, sc: 2, k: 1, w: 384, h: 216, drag: false, dx: 0, grads: null, gctx: null };
   const TH = new Map(), TQ = [];/* (item thumbnails, made a few a frame while the editor shows their row) */
   function thumb(cat, it) { const key = cat.id + ':' + it[0]; let o = TH.get(key); if (!o) { o = document.createElement('canvas'); o.width = o.height = 96; o.ready = false; TH.set(key, o); } if (!o.ready && !o.queued) { o.queued = true; TQ.push([cat, it, o]); } return o.ready ? o : null; }
   const TMP = {};
-  function makeThumb(cat, it, o) { const g = o.getContext('2d'); g.clearRect(0, 0, 96, 96); o.queued = false;
+  function makeThumb(cat, it, o) { if (!gl()) { o.queued = false; return; } const g = o.getContext('2d'); g.clearRect(0, 0, 96, 96); o.queued = false;
     Object.assign(TMP, look, { top: 'none', shoes: 'none', glasses: 'none', hat: 'none', costume: 'none' }); let pz = null; if (cat.id === 'pic') pz = it[0]; else TMP[cat.id] = it[0]; wear(TMP);
-    if (pz) { snapPic(pz, g, 96); } else { setPose(0, true, null); R.shadow.visible = cat.id === 'shoes' || cat.id === 'top' || cat.id === 'costume'; frameCam(cat.id === 'shoes' ? 'feet' : cat.id === 'glasses' || cat.id === 'hat' ? 'head' : 'full', 1, cat.id === 'shoes' ? .9 : .55);
-      if (cat.id === 'top' || cat.id === 'costume') { cam.position.set(0, .78, 2.7); cam.lookAt(0, .66, 0); } g.imageSmoothingEnabled = true; snapInto(g, Math.min(96, W, H), 0, 0, 96, 96); R.shadow.visible = true; }
+    if (pz) { snapPic(pz, g, 96); } else { setPose(0, true, null); R.shadow.visible = cat.id === 'shoes' || cat.id === 'top' || cat.id === 'costume'; frameCam(cat.id === 'shoes' ? 'feet' : cat.id === 'glasses' || cat.id === 'hat' ? 'head' : 'full', 1, cat.id === 'shoes' ? .9 : cat.id === 'glasses' ? .25 : .3);
+      if (cat.id === 'hat') { cam.position.y += .12; _t.y += .1; cam.position.z += .25; cam.lookAt(_t); } else if (cat.id === 'shoes') { cam.position.set(.42, .3, 1.15); cam.lookAt(0, .08, 0); }
+      if (cat.id === 'top') { cam.position.set(0, .78, 2.7); cam.lookAt(0, .66, 0); } else if (cat.id === 'costume') { cam.position.set(0, .86, 3.05); cam.lookAt(0, .72, 0); } g.imageSmoothingEnabled = true; snapInto(g, Math.min(96, W, H), 0, 0, 96, 96); R.shadow.visible = true; }
     o.ready = true; wear(look); }
   const thumbsStale = () => { for (const o of TH.values()) o.ready = false; };
   function openEditor(host) { if (E.open) return; E.open = true; E.focus = 'cat'; E.host = host || null; Object.assign(look, outfit); preview = null; thumbsStale();
@@ -282,7 +290,7 @@ export function createAvatar(opts = {}) {
   // the highlighted thing, shown on her (not kept until Enter)
   function showItem() { const cat = CATS[E.cat], it = catItems(cat)[E.idx[E.cat]]; Object.assign(look, outfit); preview = null; if (!it) return;
     if (cat.id === 'colours') look[it.g] = it.c; else if (cat.id === 'pic') preview = it[0]; else look[cat.id] = it[0]; wear(look); dirty = true; }
-  function keep() { const cat = CATS[E.cat], it = catItems(cat)[E.idx[E.cat]]; if (!it) return;
+  function keep() { const cat = CATS[E.cat], it = catItems(cat)[E.idx[E.cat]]; if (!it || isLocked(cat, it)) return;
     if (cat.id === 'pic') { takePic(it[0]); dance(1, 0); return; }
     const before = outfit.coat + outfit.chest + outfit.eyes; if (cat.id === 'colours') outfit[it.g] = it.c; else outfit[cat.id] = it[0]; Object.assign(look, outfit); wear(look);
     if (before !== outfit.coat + outfit.chest + outfit.eyes) thumbsStale(); if (!picTaken) { pic.autoDone = false; } save(); dance(1, 0); }
@@ -315,6 +323,8 @@ export function createAvatar(opts = {}) {
   const FN = {}, font = (w, s) => FN[w * 100 + s] || (FN[w * 100 + s] = `${w} ${s}px Inter, "Helvetica Neue", Arial, sans-serif`);
   const INK = '#2a302c', MUTE = '#7b837e', GREEN = '#4fae1c', RED = '#c8362e';
   function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+  // a padlock (centre x, y)
+  function lock(c, x, y) { c.beginPath(); c.arc(x, y - 3, 3.6, PI, 0); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke(); rr(c, x - 5.5, y - 3, 11, 9, 1.8); c.fillStyle = INK; c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y + 1, 1.2, 0, TAU); c.fill(); }
   function txt(c, s, x, y, size, col, w = 600, al = 'left', ls = '0px') { c.font = font(w, size); c.textAlign = al; c.textBaseline = 'alphabetic'; if (c.letterSpacing !== undefined) c.letterSpacing = ls; c.fillStyle = col; c.fillText(s, x, y); }
   function pad(c, k, wd, x, y, col) { c.font = font(700, 5.2); const kw = Math.max(9, c.measureText(k).width + 6); rr(c, x, y - 7.8, kw, 9, 4.5); c.fillStyle = col; c.fill(); c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.ellipse(x + kw / 2, y - 7.8, kw * .5, 3.6, 0, 0, PI); c.fill();
     txt(c, k, x + kw / 2, y - 1.4, 5.2, '#ffffff', 700, 'center'); txt(c, wd, x + kw + 4, y, 7, INK, 500); c.font = font(500, 7); return kw + 4 + c.measureText(wd).width; }
@@ -343,22 +353,24 @@ export function createAvatar(opts = {}) {
         if (on) { c.shadowColor = 'rgba(40,80,20,.35)'; c.shadowBlur = 6 * E.sc; } rr(c, x - g, y - g, TS + g * 2, TS + g * 2, 5); c.fillStyle = 'rgba(255,255,255,.82)'; c.fill(); c.shadowBlur = 0; c.shadowColor = 'transparent';
         const th = thumb(cat, it); if (th) { c.save(); rr(c, x - g + .5, y - g + .5, TS + g * 2 - 1, TS + g * 2 - 1, 4.5); c.clip(); c.drawImage(th, x - g, y - g, TS + g * 2, TS + g * 2); c.restore(); }
         rr(c, x - g, y - g, TS + g * 2, TS + g * 2, 5); c.strokeStyle = on ? GREEN : 'rgba(42,48,44,.14)'; c.lineWidth = on ? 1.6 : .5; c.stroke();
+        if (isLocked(cat, it)) { c.fillStyle = 'rgba(236,240,237,.55)'; rr(c, x - g, y - g, TS + g * 2, TS + g * 2, 5); c.fill(); lock(c, x + TS / 2, y + TS / 2); }
         if (worn2(cat, it)) { c.beginPath(); c.arc(x + TS - 5, y + 5, 2.6, 0, TAU); c.fillStyle = GREEN; c.fill(); } }
       if (sc > 0) { c.fillStyle = MUTE; c.beginPath(); c.moveTo(GX + 68, GY - 4.5); c.lineTo(GX + 65, GY - 1.5); c.lineTo(GX + 71, GY - 1.5); c.fill(); }
       if (sc + 3 < rows) { const yb = GY + 3 * (TS + TG) - 1; c.fillStyle = MUTE; c.beginPath(); c.moveTo(GX + 68, yb + 3.5); c.lineTo(GX + 65, yb + .5); c.lineTo(GX + 71, yb + .5); c.fill(); }
       if (cat.id === 'pic') { const y = GY + 2 * (TS + TG) + 4; c.save(); rr(c, GX, y, 36, 36, 5); c.clip(); c.imageSmoothingEnabled = true; c.drawImage(profilePic(), GX, y, 36, 36); c.restore(); rr(c, GX, y, 36, 36, 5); c.strokeStyle = 'rgba(42,48,44,.25)'; c.lineWidth = .5; c.stroke(); } }
-    const wd = E.focus === 'cat' ? 'Select' : cat.id === 'pic' ? 'Take' : 'Wear'; const pw = pad(c, 'ENTER', wd, 14, 206.5, GREEN); pad(c, 'C', 'Back', 14 + pw + 12, 206.5, RED);
+    const wd = E.focus === 'cat' ? 'Select' : cat.id === 'pic' ? 'Take' : 'Wear', lk = E.focus === 'item' && L[fi] && isLocked(cat, L[fi]); c.globalAlpha = lk ? .35 : 1; const pw = pad(c, 'ENTER', wd, 14, 206.5, GREEN); c.globalAlpha = 1; pad(c, 'C', 'Back', 14 + pw + 12, 206.5, RED);
     c.restore(); }
 
   // ---- the loop
   const fps = opts.fps || 30;
-  function update(dt) { dt = Math.min(dt || 0, .1); step(dt); if (acc < 1 / fps && !dirty) return false; const rdt = acc; acc = 0; dirty = false; const r = gl();
+  function update(dt) { dt = Math.min(dt || 0, .1); step(dt); if (acc < 1 / fps && !dirty) return false; const r = gl(); if (!r) return false; const rdt = acc; acc = 0; dirty = false;
     if (E.open) { for (let n = 0; n < 2 && TQ.length; n++) { const [cat, it, o] = TQ.shift(); if (CATS[E.cat] === cat) makeThumb(cat, it, o); else o.queued = false; } }
     setPose(rdt, false, preview); const yaw = E.open ? .35 + Math.sin(t * .35) * .3 + userYaw : (opts.yaw ?? .45); frameCam('full', W / H, yaw);
     if (D.on) { const i = Math.min(D.n - 1, (D.t / MOVE) | 0); if (DM[D.list[i]] === 'spin') R.root.rotation.y = yaw + ease((D.t - i * MOVE) / MOVE) * TAU; }
     r.setViewport(0, 0, W, H); r.render(R.scene, cam); return true; }
-  function free() { if (!GL) return; GL.dispose(); try { GL.forceContextLoss(); } catch (e) { /* gone already */ } GL = null; thumbsStale(); dirty = true; }
+  function free() { if (!GL) return; LX = GL.getContext().getExtension('WEBGL_lose_context'); GL.dispose(); GL = null; if (LX) { lost = true; lostEv = false; restoring = 0; LX.loseContext(); } thumbsStale(); dirty = true; }
 
-  return { canvas, update, setSize, dance: () => dance(), openEditor, closeEditor, editorKey, editorPointer, drawEditor, profilePic, outfit, free,
+  function unlock(id) { if (locked.delete(id)) dirty = true; }
+  return { canvas, update, setSize, dance: () => dance(), openEditor, closeEditor, editorKey, editorPointer, drawEditor, profilePic, outfit, free, unlock, locked, freeOk: true,
     get editing() { return E.open; } };
 }

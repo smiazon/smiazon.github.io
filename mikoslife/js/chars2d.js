@@ -1003,7 +1003,11 @@ float okT=step(vY.y-1e-4,vY.x),okB=step(vY.x,vY.z+1e-4)*step(-0.002,vBx)*step(vB
 float cT=dot(ta,vec4(1.))+tb.x+tb.y+tb.z,cB=ba.x+ba.z+ba.w+bb.x+bb.y+bb.z,vT=tb.w/max(cT,1e-3),fT=smoothstep(0.42,0.52,vT)*(1.-vY.w);
 float aT=min(cT,1.),aB=min(cB,1.),kT=mix(1.,1.-aB,fT),kB=mix(1.-aT,1.,fT),cov=kT*cT+kB*cB;if(cov<0.5)discard;
 bool mem=mod(floor(vM.x/8.0+0.01),2.0)>0.5;/* (2026-12-12, story.js: a memory, Mark and Emily faded over the street: see-through by an ordered dither, its strength in the flags' bits from 16 up) */
-if(mem){vec2 q=mod(floor(gl_FragCoord.xy),4.0),q2=mod(q,2.0),q4=floor(q/2.0);float by=(4.0*(2.0*q2.x+3.0*q2.y-4.0*q2.x*q2.y)+(2.0*q4.x+3.0*q4.y-4.0*q4.x*q4.y)+0.5)/16.0;if(by>floor(vM.x/16.0+0.01)/15.0)discard;}
+if(mem){vec2 q=mod(floor(gl_FragCoord.xy),4.0),q2=mod(q,2.0),q4=floor(q/2.0);float by=(4.0*(2.0*q2.x+3.0*q2.y-4.0*q2.x*q2.y)+(2.0*q4.x+3.0*q4.y-4.0*q4.x*q4.y)+0.5)/16.0;if(by>floor(vM.x/16.0+0.01)/15.0)
+#ifdef F2_MASK
+if(uMode.z<0.5)
+#endif
+discard;}/* (in the white looks' mask a memory is whole, not dithered: its holes were each outlined, a black and grey check; the compositor fades it instead, by the green: core.js) */
 ${FS_W}
 #ifdef F2_MASK
 if(uMode.z<0.5&&mod(floor(vM.x/2.0),2.0)>0.5)discard;/* (the sets' people, the festival crowd and the events', kept out; Nuit claire (uMode.z) takes them in: white with a line like everyone) */
@@ -1017,6 +1021,7 @@ if(uMode.z>0.5&&uNcF>0.5){float mI=smoothstep(0.3,0.7,W2.z/qs),sm=W0.x/qs,hw=fwi
     if(fS>0.01&&k>0.01)mI=max(mI,faceS(pp,th,vM.w,px)*fS*k);
     mI=max(mI,(1.-smoothstep(0.6,1.6,abs(sm-0.5)/max(hw,1e-3)))*step(0.02,hw)*(fN+fS)*0.85);}/* (the hair's edge on the face, a pen line) */
   diffuseColor.rgb=vec3(1.,0.,mI);}
+if(mem&&uMode.z>0.5)diffuseColor.rgb=vec3(1.,0.06+0.3*floor(vM.x/16.0+0.01)/15.0,uNcF>0.5?diffuseColor.b:0.);/* (2026-12-12: a memory's strength in the green, 0.06..0.36, under the 3D white's) */
 #else
 vec3 P0=unpk(vC0.x),P1,P2,P3,P4,P5=unpk(vC1.z),P6=unpk(vC3.x),P7=unpk(vC3.y),P8=unpk(vC3.z),P9=unpk(vC3.w);float dkS=smoothstep(0.16,0.05,dot(P0,vec3(0.2126,0.7152,0.0722))),eGl=0.;
 vec2 pp=vG.xy;float mpp=max(fwidth(pp.x),fwidth(pp.y)),pf=1.-smoothstep(0.005,0.014,mpp);
@@ -1077,7 +1082,7 @@ class FlatSet{
     this.A={iP:ia(4),iX:ia(4),iB:ia(4),iBb:ia(4),iBq:ia(4),iL:ia(4),iH:ia(4),iHq:ia(4),iHa:ia(4),iC0:ia(3),iC1:ia(3),iC2:ia(4),iC3:ia(4)};for(const k in this.A)g.setAttribute(k,this.A[k]);
     g.instanceCount=0;g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e9);this.g=g;this.n=0;this.own=[];this.dirty=false;
     this.mesh=new THREE.Mesh(g,flatMat(T,false));this.mesh.frustumCulled=false;this.mesh.visible=false;this.mesh.name='flat-people';
-    this.grp=new THREE.Group();this.grp.add(this.mesh);scene.add(this.grp);
+    this.grp=new THREE.Group();this.grp.userData.noTiny=true;/* (its box is the one unit quad at the origin: core.js tinyCull took the whole crowd for a far speck past ~1.7 km from it) */this.grp.add(this.mesh);scene.add(this.grp);
     /* the figure mask (the outlined, flat-white looks): drawn again with a white stand-in, in that pass only (as people.js's herds) */
     this.maskMat=flatMat(T,true);const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));pg.setDrawRange(0,0);
     this.proxy=new THREE.Mesh(pg,new THREE.MeshBasicMaterial());this.proxy.frustumCulled=false;const me=this.mesh;

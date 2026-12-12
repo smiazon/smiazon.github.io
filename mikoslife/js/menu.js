@@ -15,6 +15,7 @@ import { loreText } from './discovery.js';/* (a found place's story, the same li
 import { glassesTitle, wear } from './glasses.js';
 import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
 import { STORY_VIEW } from './story.js';/* (2026-12-12: the Story page, chapters and what done means) */
+import { CTL_SETTINGS, bindHTML, bindInit, bindSide, shownKey } from './controls.js';/* (2026-12-12: look speed, invert, run, subtitles, motion, contrast; the keys and the pad's buttons) */
 
 // the message at the very end — edit freely
 export const CREDITS_MESSAGE = [
@@ -67,6 +68,7 @@ export const SETTINGS = [
   { id: 'fpv', name: 'Camera', key: 'U', vals: [false, true], lab: v => v ? "Miko's eyes" : 'Behind Miko', get: () => !!S.fpv, set: v => { S.fpv = v; LS('miko.fpv', v ? '1' : '0'); } },
   { id: 'picture', name: 'Picture', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Quality' : v === 'fps' ? 'Max fps' : 'Balanced', get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
   { id: 'hud', name: 'HUD', key: 'H', vals: [true, false], lab: v => v ? 'Shown' : 'Hidden', get: () => S.hud !== false, set: v => { S.hud = v; document.body.classList.toggle('nohud', !v); } },
+  ...CTL_SETTINGS,
 ];
 export function stepSetting(id, d = 1) { const s = SETTINGS.find(q => q.id === id); if (!s) return; const n = s.vals.length, i = Math.max(0, s.vals.indexOf(s.get())); s.set(s.vals[(i + d + n) % n]); }
 function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { const s = SETTINGS.find(q => q.id === b.dataset.set), v = s.get();
@@ -82,7 +84,7 @@ const KEYS = [
   ['Map', [['M', 'map'], ['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
   ['Anywhere', [['C', 'leave'], ['ESC', 'menu · back'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['V', 'fly', () => S.canFly || S.dev]]],
 ];
-const chips = k => k.split(' · ').map(x => `<span>${x.split(' + ').map(y => `<kbd>${y}</kbd>`).join('')}</span>`).join('');/* (' · ' between choices, ' + ' held together) */
+const chips = k => k.split(' · ').map(x => `<span>${x.split(' + ').map(y => `<kbd>${shownKey(y)}</kbd>`).join('')}</span>`).join('');/* (a key you changed shows as yours) *//* (' · ' between choices, ' + ' held together) */
 const gifts = () => (STATS.gifts || []).map(g => ({ smoke: 'a smoke bomb', crane: 'a paper crane', flies: 'a jar of fireflies', map: 'a secret map', spark: 'a shuriken sparkler', fortune: 'a fortune scroll', boom: 'pocket fireworks' }[g] || g));
 const achN = () => ACH.filter(a => achieved(a.id)).length;
 export const VIEWS = {
@@ -103,8 +105,9 @@ export const VIEWS = {
     html: () => `<div class="sets">${SETTINGS.map(s => `<button class="set" data-nav data-set="${s.id}"><span class="nm">${s.name}</span><span class="val">${s.vals.length === 2 ? '<span class="sw"></span>' : '<i class="ar">‹</i>'}<b></b>${s.vals.length === 2 ? '' : '<i class="ar">›</i>'}</span></button>`).join('')}</div>`,
     init: body => { body.querySelectorAll('.set').forEach(b => b.onclick = () => { stepSetting(b.dataset.set, 1); paintSettings(body); }); paintSettings(body); },
     side: (body, item, d) => { if (item && item.dataset.set) { stepSetting(item.dataset.set, d); paintSettings(body); return true; } return false; } },
-  keys: { title: 'Controls', sub: () => '',
-    html: () => KEYS.map(([h, L]) => `<h3>${h}</h3><div class="keys">${L.filter(r => !r[2] || r[2]()).map(([k, v]) => `<b>${chips(k)}</b><span>${v}</span>`).join('')}</div>`).join('') },
+  keys: { title: 'Controls', sub: () => '',/* (first the actions, each with its key and its pad button: Enter or a click to change one, left and right for which) */
+    init: bindInit, side: bindSide,
+    html: () => bindHTML() + KEYS.map(([h, L]) => `<h3>${h}</h3><div class="keys">${L.filter(r => !r[2] || r[2]()).map(([k, v]) => `<b>${chips(k)}</b><span>${v}</span>`).join('')}</div>`).join('') },
   credits: { title: 'Credits', sub: () => '',
     html: () => `<div class="cred">${CREDITS_ROLL().map(([h, l]) => `<h3>${esc(h)}</h3>${l.map(x => `<p>${esc(x)}</p>`).join('')}`).join('')}<h3>Thank you</h3></div>` },
 };

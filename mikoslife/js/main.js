@@ -1,6 +1,7 @@
 // ============================================================================
 //  MIKO — main: boot, loop, camera, fly-cam, HUD, customization, dev tools, map, métro
 // ============================================================================
+import {CTL,padMove,runOf} from './controls.js';/* (first: its key listener runs before every other; rebinding, the pad, the access settings) */
 import {en,VIBE,SKY_U,SUN_U,THREE,PI,TAU,R,clamp,lerp,damp,angDiff,V3,_c,S,scene,camera,renderer,canvas,resize,renderFrame,ERAS,compMat,fogD,uTime,
   updateFlicker,updateCull,updateSmallCull,updateLightPool,forHalosNear,HALOS,PSys,glowTex,extraLight,solidAt,groundAt,CULLED,colliders,LIGHTS,flickArr,FIG,setStyle,STYLES,APTU,RAIN_U} from './core.js';
 import * as Wm from './world.js';
@@ -480,7 +481,7 @@ addEventListener('keyup',e=>{keys[e.code]=false;});
 canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas)lockPointer();});
 addEventListener('mouseup',()=>dragging=false);
 S.camYP=(y,p)=>{if(y!=null)camYaw=y;if(p!=null)camPitch=p;};/* (instantcam.js: level for the lens, the old pitch back after) */
-function lookBy(mx,my){if(S.waking)return;/* (the new game's waking: the camera is the scene's) */if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else{camYaw-=mx*0.0028;camPitch=clamp(camPitch+my*0.0022,-0.3,1.3);}lastMouse=performance.now();}
+function lookBy(mx,my){if(S.waking)return;mx*=CTL.look;my*=CTL.look*(CTL.inv?-1:1);/* (Settings: look speed, invert) *//* (the new game's waking: the camera is the scene's) */if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else{camYaw-=mx*0.0028;camPitch=clamp(camPitch+my*0.0022,-0.3,1.3);}lastMouse=performance.now();}
 addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===canvas||(dragging&&!anyUI()))lookBy(e.movementX,e.movementY);});
 /* touch (touch.js): a finger's drag turns the camera as the mouse does; what's on screen, for which buttons show */
 window.__mikoLook=(mx,my)=>{if(started&&!anyUI())lookBy(mx,my);};
@@ -903,12 +904,12 @@ function updateCamera0(dt,t){
   camera.position.copy(camPos);if(CAMH.lift>0.01){const f=Math.min(1,CAMH.lift/0.8)*1.6,hl=Math.hypot(dir.x,dir.z)||1;camera.lookAt(_dl.set(camTgt.x-dir.x/hl*f,camTgt.y+0.2*f,camTgt.z-dir.z/hl*f));}else camera.lookAt(camTgt);
   if(ACTL.w>0.01&&!IN){camera.getWorldDirection(_dl).multiplyScalar(3).add(camera.position).lerp(ACTL.p,0.35*ACTL.w);camera.lookAt(_dl);}/* (by a show a while: the gaze lifts toward it, the Beatles' roof in view) */
   S.camPitch=camPitch;if(IN&&S.aimW>0.01&&S.aim){_dl.copy(camTgt).lerp(S.aim,S.aimW*0.6);camera.lookAt(_dl);}/* (flatact.js: looking up at something high, the paintings over the bowls, the dryer: the gaze rises to it; the camera stays put) *//* (risen over her: it looks a little ahead of her, the way she faces out from the wall) */
-  camera.fov=damp(camera.fov,62+VIBE.fov-(S.fovPush||0)/* (a find's push in: discovery.js celebrate) */+clamp((A.dog.speed-5)/4,0,1)*8,4,dt);camera.updateProjectionMatrix();
+  camera.fov=damp(camera.fov,62+VIBE.fov-(CTL.calm?0:S.fovPush||0)/* (a find's push in: discovery.js celebrate) */+(CTL.calm?0:clamp((A.dog.speed-5)/4,0,1)*8)/* (reduce motion: no push, no widening at a gallop) */,4,dt);camera.updateProjectionMatrix();
 }
 
 // ---------------------------------------------------------------- gamepad
-let padPrev={};
-function readPad(){const gp=navigator.getGamepads?navigator.getGamepads()[0]:null;if(!gp)return null;const dz=v=>Math.abs(v)<0.15?0:v;return {x:dz(gp.axes[0]),y:dz(gp.axes[1]),cx:dz(gp.axes[2]||0),cy:dz(gp.axes[3]||0),jump:gp.buttons[0]?.pressed,bark:gp.buttons[1]?.pressed,sniff:gp.buttons[2]?.pressed,sit:gp.buttons[3]?.pressed,run:gp.buttons[7]?.pressed||gp.buttons[5]?.pressed,sneak:gp.buttons[6]?.pressed||gp.buttons[4]?.pressed};}
+/* the sticks (controls.js: dead zones, a soft curve, speed and invert from Settings); its buttons arrive as the keys they stand for */
+function readPad(){return padMove();}
 
 await brk('camera');
 // ---------------------------------------------------------------- main loop
@@ -963,9 +964,9 @@ function tick(){
   // --- input -> Miko
   let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!S.camHold&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
   if(k.KeyW||k.ArrowUp)iy+=1;if(k.KeyS||k.ArrowDown)iy-=1;if(k.KeyA||k.ArrowLeft)ix-=1;if(k.KeyD||k.ArrowRight)ix+=1;
-  let run=k.ShiftLeft||k.ShiftRight,sneak=k.KeyC||k.ControlLeft,jump=k.Space,sniff=k.KeyF;
+  let run=runOf(!!(k.ShiftLeft||k.ShiftRight),A.dog.speed,rdt),sneak=k.KeyC||k.ControlLeft,jump=k.Space,sniff=k.KeyF;
   const tp=started&&!anyUI()&&!S.waking&&!S.camHold&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
-  const gp=started&&!anyUI()&&!S.waking?readPad():null;if(gp){ix+=gp.x;iy-=gp.y;camYaw-=gp.cx*rdt*2.4;camPitch=clamp(camPitch+gp.cy*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();run=run||gp.run;sneak=sneak||gp.sneak;jump=jump||gp.jump;sniff=sniff||gp.sniff;if(gp.bark&&!padPrev.bark&&A.dog.barkT<=0){A.doBark();countBark();}if(gp.sit&&!padPrev.sit)A.dog.sitReq=!A.dog.sitReq;padPrev=gp;}
+  const gp=started&&!anyUI()&&!S.waking?readPad():null;if(gp){ix+=gp.x;iy-=gp.y;camYaw-=gp.cx*rdt*2.4;camPitch=clamp(camPitch+gp.cy*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();}
   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);let dx=fx*iy+(-fz)*ix,dz=fz*iy+fx*ix;const il=Math.hypot(dx,dz);if(il>1){dx/=il;dz/=il;}
   let mg=Math.min(1,il);if(S.auto){if(il>0.05||jump)S.auto=null;else if(started&&!anyUI()&&!S.waking){const a=S.auto(dt);if(a){dx=a.dx;dz=a.dz;mg=a.mag;}else S.auto=null;}}/* (onboard.js: her own way down from the bed after the waking; a key of yours and she's yours) */
   A.updateDog(dt,T,{dx,dz,mag:mg,run,sneak,jump,sniff});pm(1);

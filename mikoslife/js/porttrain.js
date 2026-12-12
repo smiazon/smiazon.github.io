@@ -104,7 +104,7 @@ function atlas() {
 // ---------------------------------------------------------------- building kits (local frame: +Z forward, rail top y=0, x across)
 const _m = new THREE.Matrix4(), _nm = new THREE.Matrix3(), _v = new V3(), _col = new THREE.Color(), _e = new THREE.Euler(), _qq = new THREE.Quaternion();
 const kit = () => ({ p: [], n: [], u: [], c: [] }), lkit = () => ({ p: [], c: [] }), hkit = () => ({ p: [], k: [], s: [], c: [], h: [], f: [] });
-const BXG = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), SPHG = new THREE.SphereGeometry(1, 10, 7).toNonIndexed(), OCT = new THREE.OctahedronGeometry(1, 0).toNonIndexed();
+const BXG = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), SPHG = new THREE.SphereGeometry(1, 10, 7).toNonIndexed(), OCT = new THREE.OctahedronGeometry(1, 0);/* (polyhedra come non-indexed: toNonIndexed only warned) */
 const cylG = {}; const CYLG = (seg, open) => cylG[seg + '' + open] || (cylG[seg + '' + open] = new THREE.CylinderGeometry(1, 1, 1, seg, 1, !!open).toNonIndexed());
 function M4(x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) { _e.set(rx, ry, rz, 'YXZ'); _qq.setFromEuler(_e); return _m.compose(_v.set(x, y, z), _qq, new V3(sx, sy, sz)); }
 /* put a geometry into a kit: uvf(face) gives a region for a box face (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z), else white */

@@ -269,7 +269,7 @@ let BREC=[];let V=null,DEMB=null,ORTHO=null,DEMHOLE=null,DEMNV=null;const GUIMAR
 let _yT=0;async function breathe(){if(performance.now()-_yT<30||document.hidden)return;/* (a hidden tab has nothing to animate, and its yields are throttled to ~1 s each: build straight through) */await (globalThis.scheduler&&scheduler.yield?scheduler.yield():new Promise(r=>setTimeout(r,0)));_yT=performance.now();}
 export async function buildWorld(progress){
   let _mt=performance.now();const _M=n=>{const d=performance.now()-_mt;_mt=performance.now();if(d>250)console.info('[boot]   ',n,Math.round(d),'ms');};
-  const step=async(msg,p)=>{progress(msg,p);await new Promise(r=>setTimeout(r,0));_yT=performance.now();};
+  const step=async(msg,p)=>{progress(msg,p);/* (p: the share of the load's measured time gone by when the stage starts, 2026-12-12: an honest line) */await new Promise(r=>setTimeout(r,0));_yT=performance.now();};
   await step('Loading the map (OpenStreetMap)…',0.02);
   D=await (await fetch('data/oldport.json')).json();_M('oldport.json');
   await mergeReal(D);_M('realdata');/* open data (city survey, Overture, OSM, city trees and fixtures) into D.points / D.mly before anything is placed */
@@ -414,7 +414,7 @@ export async function buildWorld(progress){
       if(MASK[nk]!==M.FREE||!inZ(X0+ni+0.5,Z0+nj+0.5))continue;MASK[nk]=M.WATER;CANALW[nk]=0;n++;q.push(nk);}}
     console.info('[water] pier gaps reflooded',n,'m²');}
   _M('rest of stage 1');
-  await step('Laying cobblestones…',0.1);_mt=performance.now();
+  await step('Laying cobblestones…',0.045);_mt=performance.now();
   if(V&&V.geobase)(()=>{const norm=t=>(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(rue|boulevard|avenue|place|cote|chemin|square|autoroute|ruelle|allee|promenade|passage|quai|est|ouest|nord|sud|de|du|des|la|le|les|d|l)\b/g,'').replace(/[^a-z0-9]/g,'');
     const G=new Map(),C=24;const segs=[];for(const it of V.geobase){if(it.k!=='line')continue;const nm=norm(it.nom_voie);for(let i=0;i+1<it.p.length;i++){const [ax,az]=it.p[i],[bx,bz]=it.p[i+1];const sg={ax,az,bx,bz,nm};segs.push(sg);
       for(let gx=Math.floor(Math.min(ax,bx)/C);gx<=Math.floor(Math.max(ax,bx)/C);gx++)for(let gz=Math.floor(Math.min(az,bz)/C);gz<=Math.floor(Math.max(az,bz)/C);gz++){const k=gx*65536+gz;let a=G.get(k);if(!a)G.set(k,a=[]);a.push(sg);}}}
@@ -470,7 +470,7 @@ export async function buildWorld(progress){
   await breathe();{const agg=new Map();for(const [x,z] of D.points.biz||[]){const g=nearestSeg(x,z,r=>!!r.n);if(!g)continue;const key=g.r.n.replace(/ (Est|Ouest)$/,'');agg.set(key,(agg.get(key)||0)+1);}
     const len=new Map();for(const r of D.roads){if(!r.n)continue;const key=r.n.replace(/ (Est|Ouest)$/,'');len.set(key,(len.get(key)||0)+r.L);}
     for(const r of D.roads){if(!r.n)continue;const key=r.n.replace(/ (Est|Ouest)$/,'');const c=agg.get(key)||0,L=len.get(key)||1;r.bizDensity=c/L*100;if(c>=5&&r.bizDensity>=2.2)r.main=true;}}
-  await step('Surveying buildings…',0.2);_mt=performance.now();
+  await step('Surveying buildings…',0.13);_mt=performance.now();
   // smooth the ground people walk on: the surveyed model keeps sharp steps (old retaining walls, triangulation seams) that
   // read as sudden ramps on sidewalks and squares. A land-only blur (water and the expressway trench don't bleed in),
   // ~5 m wide, run twice — quay edges keep their height because only land is averaged.
@@ -539,7 +539,7 @@ export async function buildWorld(progress){
     const score=b=>(b.n?100:0)+(b.h?20:0)+(b.addr?10:0)+(b.lv?5:0)+(b.t&&b.t!=='yes'?3:0)+b.area*0.001;let nd=0;
     for(const [k,n] of pair){const i=Math.floor(k/1048576),j=k%1048576;const A=BLD[i],B=BLD[j];if(A.skip||B.skip)continue;if(n<Math.min(A.area,B.area)*0.6)continue;(score(A)>=score(B)?B:A).skip=true;nd++;}
     console.info('[buildings] duplicate map outlines dropped:',nd);})();_M('duplicate outlines');await breathe();
-  await step('Drawing the districts…',0.28);
+  await step('Drawing the districts…',0.295);
   (()=>{const dist=new Int16Array(ZW*ZH).fill(-1),lab=new Uint8Array(ZW*ZH),q=[];
     for(let j=0;j<ZH;j++)for(let i=0;i<ZW;i++){const x=X0+i*4+2,z=Z0+j*4+2;const k=mi(x,z);if(k>=0&&MASK[k]===M.WATER){const id=j*ZW+i;dist[id]=0;lab[id]=ISC[k]?4:1;q.push(id);}}
     for(let h=0;h<q.length;h++){const id=q[h];const d=dist[id];if(d>=45)continue;const i=id%ZW,j=(id/ZW)|0;for(let e=0;e<4;e++){const di=e===0?1:e===1?-1:0,dj=e===2?1:e===3?-1:0;const a=i+di,b=j+dj;if(a<0||b<0||a>=ZW||b>=ZH)continue;const n=b*ZW+a;if(dist[n]<0){dist[n]=d+1;lab[n]=lab[id];q.push(n);}}}
@@ -551,7 +551,7 @@ export async function buildWorld(progress){
           if(e(s[0],line[line.length-1]))line=line.concat(s.slice(1));else if(e(s[s.length-1],line[line.length-1]))line=line.concat(s.slice().reverse().slice(1));else if(e(s[s.length-1],line[0]))line=s.slice(0,-1).concat(line);else if(e(s[0],line[0]))line=s.slice().reverse().slice(0,-1).concat(line);else continue;segs.splice(i,1);ch=true;break;}}
         pushRoad(line,rs[0],name);}}}
   {const sp=D.extra&&D.extra.silo;if(sp){SILOZ=growPoly(sp,5);SILOM=siloMask(sp);{const CW=Math.ceil(MW/2);for(const [x,z] of SILOZ){SILOBB[0]=Math.min(SILOBB[0],x);SILOBB[1]=Math.max(SILOBB[1],x);SILOBB[2]=Math.min(SILOBB[2],z);SILOBB[3]=Math.max(SILOBB[3],z);}if(SILOM)for(let k=0;k<SILOM.length;k++)if(SILOM[k]){const x=X0+(k%CW)*2+1,z=Z0+((k/CW)|0)*2+1;SILOBB[0]=Math.min(SILOBB[0],x-1);SILOBB[1]=Math.max(SILOBB[1],x+1);SILOBB[2]=Math.min(SILOBB[2],z-1);SILOBB[3]=Math.max(SILOBB[3],z+1);}}for(const b of BLD){if(pip(sp,b.cx,b.cz))b.skip=true;if(b.p&&siloShare(b.p)>0.5){b.skip=true;b.silo=true;}/* (a site outline only partly over it keeps its record for the buildings beyond; the silo zone itself is never dressed) */}rasterPoly(sp,k=>{MASK[k]=M.BLD;});}}/* every outline of the silo complex, even one whose centre falls outside it (a LiDAR piece got an office record and windows) */
-  await step('Carving greystone facades…',0.36);
+  await step('Carving greystone facades…',0.3);
   console.info('[buildings] skipped as standing in water:',SKIPPED_WET.length,SKIPPED_WET.slice(0,10).join(', '));
   buildCityBlock();await breathe();
   for(const b of BLD){buildBuilding(b);await breathe();}
@@ -574,15 +574,15 @@ export async function buildWorld(progress){
   PGW=Math.ceil(MW/4);PGH=Math.ceil(MH/4);PLAYG=new Uint8Array(PGW*PGH);(()=>{for(let j=0;j<PGH;j++)for(let i=0;i<PGW;i++)PLAYG[j*PGW+i]=pip(PLAY,X0+i*4+2,Z0+j*4+2)?1:0;})();(()=>{const N=PGW*PGH,d=new Uint8Array(N).fill(255),q=new Int32Array(N);let qh=0,qt=0;for(let k=0;k<N;k++)if(PLAYG[k]){d[k]=0;q[qt++]=k;}while(qh<qt){const k=q[qh++],i=k%PGW,j=(k/PGW)|0;if(d[k]>=12)continue;for(let e=0;e<8;e++){const di=D8I[e],dj=D8J[e];const a=i+di,b=j+dj;if(a<0||b<0||a>=PGW||b>=PGH)continue;const kk=b*PGW+a;if(d[kk]>d[k]+1){d[kk]=d[k]+1;q[qt++]=kk;}}}NEARG=new Uint8Array(N);for(let k=0;k<N;k++)NEARG[k]=d[k]<=12?1:0;})();
   await breathe();attachRecords();/* street-photo records first: a building that gets its photo skin keeps the generic decoration off its walls */
   assignBusinesses();assignEntrances();await breathe();for(const F of FACADES){decorate(F);await breathe();}TERR.anchor=null;
-  await step('Stringing fairy lights…',0.5);
+  await step('Stringing fairy lights…',0.34);
   const _T=(n,f)=>{const t=performance.now();const r=f();const d=performance.now()-t;if(d>250)console.info('[boot]   ',n,Math.round(d),'ms');return r;};
   const _TA=async(n,f)=>{const t=performance.now();const r=await f();const d=performance.now()-t;if(d>250)console.info('[boot]   ',n,Math.round(d),'ms');return r;};/* (an async pass that breathes inside) */
   _T('sthClear',()=>sthClear());await breathe();_T('paintCrossings',()=>paintCrossings());await breathe();_T('decorateStreets',()=>decorateStreets());await breathe();await _TA('buildCurbs',()=>buildCurbs());await breathe();console.info('[old port]',buildPromenade());await breathe();_T('placePoints',()=>placePoints());await breathe();_T('placeMapillary',()=>placeMapillary());await breathe();_T('buildParks',()=>buildParks());await breathe();_T('buildRails',()=>buildRails());await breathe();_T('buildBlockade',()=>buildBlockade());await breathe();/* (the Habitat 67 water taxi, buildTaxi, was removed at the user's request) */_T('buildSteps',()=>buildSteps());await breathe();_T('buildBridges',()=>buildBridges());await breathe();_T('buildBonaventure',()=>buildBonaventure());await breathe();_T('buildSource',()=>buildSource());await breathe();_T('buildFlyJin',()=>buildFlyJin());await breathe();_T('buildDetails',()=>buildDetails());await breathe();_T('buildOldTown',()=>buildOldTown());await breathe();await _TA('buildSteHelene',()=>buildSteHelene());await breathe();_T('runSkinQ',()=>runSkinQ());await breathe();_T('finishSigns',()=>finishSigns());_T('flushLamps',()=>flushLamps());_T('pjcAlive',()=>pjcAlive());LATEQ.splice(0).forEach(f=>f());_T('siloDetails',()=>siloDetails());await breathe();_T('buildFlags',()=>buildFlags());await breathe();_T('buildIcons',()=>buildIcons());await breathe();LATEQ.splice(0).forEach(f=>f());/* (the street-name plates are queued in buildIcons) */_T('buildApartment',()=>buildApartment());await breathe();_T('buildBarriers',()=>buildBarriers());await breathe();_T('buildPlots',()=>buildPlots());await breathe();_T('buildOldPortDetail',()=>buildOldPortDetail());await breathe();_T('buildPierDetail',()=>buildPierDetail());await breathe();_T('buildCanalEntrance',()=>buildCanalEntrance());await breathe();_T('buildCity',()=>buildCity());await breathe();await _T('buildFarCity',()=>buildFarCity());await breathe();
-  await step('Raising Old Port landmarks…',0.62);
+  await step('Raising Old Port landmarks…',0.68);
   buildLandmarks(BLD);await breathe();buildPortPark();await breathe();buildCargoYard();await breathe();console.info('[old port]',_T('buildPond',()=>buildPond()));await breathe();console.info('[old port]',_T('promenadePark',()=>promenadePark()));
-  await step('Filling the basins…',0.74);
+  await step('Filling the basins…',0.69);
   await buildGround();await breathe();buildWater();await breathe();buildWalls();await breathe();buildBoats();await breathe();
-  await step('Finishing touches…',0.88);
+  await step('Finishing touches…',0.845);
   {const r=settleModels();console.info('[props]',r);AUDIT.settle=r;}clearWheel();
   try{youvillePark({D,TREES,POSTS,SPOTS,MODEL_LIST,OFS,maskAt,M,props,mat,BOXB,CYLB,SPH0,addObb,place,pushRoad});}catch(e){console.warn('[ypark]',e);}/* the McGill end of Place d'Youville: setts, floor lights, benches, more trees (youvillepark.js) */
   await breathe();dressSites();await breathe();clearTrackTrees();signTrees();cleanTrees();treeLights();/* the trees are final here: their light strings go into the batches built below */
@@ -596,7 +596,7 @@ export async function buildWorld(progress){
   await breathe();{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(wirePts),3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x07070a}));l.frustumCulled=false;scene.add(l);}
   await breathe();buildStreaks();
   await breathe();MAP_LABELS.push(['OLD MONTRÉAL',60,-160],['OLD PORT',560,-440],['ST. LAWRENCE RIVER',1000,-100],['CITÉ DU HAVRE',950,650],['INTERNATIONAL DISTRICT',-360,-300],['LACHINE CANAL',-250,800]);
-  await breathe();await step('Good night…',0.97);
+  await breathe();await step('Good night…',0.885);
   return {BLD};
 }
 function pushRoad(line,src,name){const r=prep({name,pts:line,w:src.w,kind:src.veh?(src.w>=12?'blvd':'street'):(src.k==='pier'||src.k==='pedestrian'?'ped':'alley'),sw:src.sw,veh:src.veh,core:src.core,main:src.main});if(r.L<20)return;
@@ -6065,7 +6065,7 @@ function centaurFront(){const b=D.buildings.find(q=>q.id===1082007381);if(!b)ret
   A(BOXB,props,BX,BY0,BZ,0.44,BY1-BY0,1.5,RED);A(BOXB,props,BX,BY1,BZ,0.5,0.16,1.6,GOLD);A(BOXB,props,BX,BY0-0.16,BZ,0.5,0.16,1.6,GOLD);
   for(const sd of [-1,1]){rect(BZ-0.7,BZ+0.7,BY0+0.12,BY1-0.12,BX+sd*0.25,1,0.17,1);for(let i=0;i<7;i++)for(const dz of [-0.18,0,0.18])add(BX+sd*0.27,BY1-0.6-i*((BY1-BY0-0.9)/6.6)+(dz?-0.18:0.12),BZ+dz,3,i*3+dz*10,0.045);}
   // the bulb mesh
-  {const base=new THREE.IcosahedronGeometry(1,0).toNonIndexed(),bp=base.attributes.position,bn=base.attributes.normal,n=bp.count,P=new Float32Array(BP.length*n*3),N=new Float32Array(BP.length*n*3),PH=new Float32Array(BP.length*n),MO=new Float32Array(BP.length*n);
+  {const base=new THREE.IcosahedronGeometry(1,0)/* (polyhedra come non-indexed) */,bp=base.attributes.position,bn=base.attributes.normal,n=bp.count,P=new Float32Array(BP.length*n*3),N=new Float32Array(BP.length*n*3),PH=new Float32Array(BP.length*n),MO=new Float32Array(BP.length*n);
     BP.forEach(([x,y,z,mo,ph,r],i)=>{const [wx,wz]=W(x,z);for(let j=0;j<n;j++){const o=(i*n+j)*3;P[o]=wx+bp.getX(j)*r;P[o+1]=g0+y+bp.getY(j)*r;P[o+2]=wz+bp.getZ(j)*r;N[o]=bn.getX(j);N[o+1]=bn.getY(j);N[o+2]=bn.getZ(j);PH[i*n+j]=ph;MO[i*n+j]=mo;}});
     const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.BufferAttribute(P,3));ge.setAttribute('normal',new THREE.BufferAttribute(N,3));ge.setAttribute('aPh',new THREE.BufferAttribute(PH,1));ge.setAttribute('aMode',new THREE.BufferAttribute(MO,1));ge.computeBoundingSphere();
     const me=new THREE.Mesh(ge,centaurBulbMat());me.matrixAutoUpdate=false;scene.add(me);AUDIT.centaurBulbs=BP.length;}

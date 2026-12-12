@@ -201,7 +201,7 @@ export function v5to6(list) { const out = new Set(); for (const i of list || [])
 /* (2026-12-01, round 5) v6 to v7: Pixel is no pair now (its look is no glasses'): a save that owned it just drops it; the rest carry over (and
    explore.js gives every pair the places already found have earned under the new order, Human vision at 14: never one taken away). v6 is left as it was */
 export function v6to7(list) { return v5to6(list); }/* (Pixel is off now: the same filter drops it) */
-export function migrateOwned(get) { const v7 = get('miko.glasses.v7'); if (v7) return { list: JSON.parse(v7), fresh: false };
+export function migrateOwned(get) { const v7 = get('miko.glasses.v7'); if (v7) try { const l = JSON.parse(v7); if (Array.isArray(l)) return { list: l, fresh: false }; } catch (e) {}/* (2026-12-12: a v7 that won't parse falls back to the older keys, never to no glasses at all) */
   const v6 = get('miko.glasses.v6'); if (v6) return { list: v6to7(JSON.parse(v6)), fresh: true };
   const v5 = get('miko.glasses.v5'); if (v5) return { list: v5to6(JSON.parse(v5)), fresh: true };
   const v4 = get('miko.glasses.v4'); if (v4) return { list: v5to6(v4to5(JSON.parse(v4))), fresh: true };

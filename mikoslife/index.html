@@ -1404,6 +1404,10 @@ html.mkb2{--mkhA:var(--mkh2);--mkhB:var(--mkh0);--mkhC:var(--mkh1);--mkvA:var(--
 /* the town: the HUD's words boil like their line */
 html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#keycap,#street,#achtoast,#objective,#wallmap .close,#viewfinder .tip,#scopeview .tip,#coverflow .title){filter:url(#mkink)}
 html:root body #area .j{filter:url(#mkink)}
+/* (2026-12-12, the owner: "if the white moving text has a white background behind it, make the text inverted colour but still wiggle"): the white ink
+   over the town is drawn as a difference with what's behind it: over the dark street it stays white, over a white wall or the snow it turns dark,
+   and it still boils through #mkink (the filter is applied first, then the blend) */
+html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#street,#achtoast,#objective,#area,#discover,.mk-chip,#itemchips span,#radiochip,#specschip){mix-blend-mode:difference}
 /* the find card: no paper, white words in a white line (the stamp keeps its red) */
 html:root body #discover{background:transparent!important;border:1.2px solid #f7f4ec!important;border-radius:3px 6px 4px 5px!important;box-shadow:0 0 1.5px rgba(10,10,14,.55)!important;color:#f7f4ec!important;text-shadow:0 0 3px rgba(10,10,14,.75),0 1px 8px rgba(10,10,14,.45)!important;filter:url(#mkink)}
 html:root body #discover :is(.k,.n,.s,.u,.u b,.u i){color:#f7f4ec!important;text-shadow:0 0 3px rgba(10,10,14,.75),0 1px 8px rgba(10,10,14,.45)!important}

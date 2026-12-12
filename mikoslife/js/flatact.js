@@ -99,8 +99,8 @@ function blip(f, d, g) { const c = out(); if (!c) return; if (recPlay('click', {
 const near = w => 1 / (1 + Math.max(0, dog.pos.distanceTo(w) - 0.5) ** 2 * 0.5);/* (softer across the flat) */
 const room = w => { if (!APT.toLocal) return AU.sfx; const [u, v] = APT.toLocal(w.x, w.z); return occIn(u, v); };/* (its room's way to her ears) */
 // a sound that runs (a tap, a machine, the lamp's hum): a looping noise through a filter, maybe a hum under it, its level eased each frame
-function loopSnd(kind, at) { const c = out(); if (!c) return null; const g = c.createGain(); g.gain.value = 0; g.connect(at ? occIn(at[0], at[1]) : AU.sfx);/* at: [u, v] where it runs */ const n = c.createBufferSource(); n.buffer = AU.noise; n.loop = true; const fl = c.createBiquadFilter(); n.connect(fl); fl.connect(g); const o = { g, n, fl, os: [] };
-  if (kind === 'tap') { const b = recBuf('taprun'); if (b) { n.buffer = b; n.loopStart = 0.06; n.loopEnd = b.duration - 0.06; fl.type = 'lowpass'; fl.frequency.value = 16000; o.real = 1; } else { fl.type = 'bandpass'; fl.frequency.value = 2300; fl.Q.value = 0.5; } }/* (a real tap running into a sink, public domain, audio/free/sfx/taprun: looped; the made one if it isn't loaded yet) */
+function loopSnd(kind, at) { const c = out(); if (!c) return null; const g = c.createGain(); g.gain.value = 0; g.connect(at ? occIn(at[0], at[1]) : AU.sfx);/* at: [u, v] where it runs */ const n = c.createBufferSource(); const rb = kind === 'tap' ? recBuf('taprun') : null; n.buffer = rb || AU.noise; n.loop = true;/* (2026-12-12: a source's buffer can be set once only: the tap's real one is chosen before, or a quick tap threw) */ const fl = c.createBiquadFilter(); n.connect(fl); fl.connect(g); const o = { g, n, fl, os: [] };
+  if (kind === 'tap') { const b = rb; if (b) { n.loopStart = 0.06; n.loopEnd = b.duration - 0.06; fl.type = 'lowpass'; fl.frequency.value = 16000; o.real = 1; } else { fl.type = 'bandpass'; fl.frequency.value = 2300; fl.Q.value = 0.5; } }/* (a real tap running into a sink, public domain, audio/free/sfx/taprun: looped; the made one if it isn't loaded yet) */
   else if (kind === 'washer' || kind === 'dryer') { fl.type = 'lowpass'; fl.frequency.value = kind === 'washer' ? 260 : 520; fl.Q.value = 1.2;
     const h = c.createOscillator(); h.frequency.value = kind === 'washer' ? 50 : 100; const hg = c.createGain(); hg.gain.value = 0.35; h.connect(hg); hg.connect(g); o.os.push(h);
     const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = kind === 'washer' ? 0.85 : 1.3; lg.gain.value = 0.45; lfo.connect(lg); const am = c.createGain(); am.gain.value = 0.55; lg.connect(am.gain); fl.disconnect(); fl.connect(am); am.connect(g); o.os.push(lfo); }/* (the drum's turn: a slow thump in the rumble) */
@@ -129,10 +129,12 @@ const ART = { p: [3.65, 1.48, 4.07], st: [4.25, 4.07] };
 const LOOKS = [{ k: 'paintings', n: 'Three paintings', s: 'THE HALL WALL', p: ART.p, f: [1, 0], w: 0.9, h: 0.75, st: ART.st, D: 1.38 },
   { k: 'p2001', n: '2001: A Space Odyssey', s: 'THE LIVING ROOM', p: [7.05, 1.7, 7.795], f: [-1, 0], w: 0.58, h: 0.85, couch: 1, st: [4.85, 7.795] },
   { k: 'precords', n: 'Two records', s: 'THE LIVING ROOM', p: [7.05, 1.7, 8.565], f: [-1, 0], w: 0.46, h: 0.74, couch: 1, st: [4.85, 8.565] },
-  { k: 'phouse', n: 'The house', s: 'THE LIVING ROOM', p: [6.62, 1.5, 9.94], f: [0, -1], w: 0.38, h: 0.48 },
+  { k: 'phouse', n: "Emily's first street corner", s: 'IN THE SEVENTIES', p: [6.62, 1.5, 9.94], f: [0, -1], w: 0.38, h: 0.48 },
   { k: 'pband', n: 'The band collage', s: 'OVER THE TV', p: [3.66, 1.92, 7.7], f: [1, 0], w: 1.42, h: 0.44 },
   { k: 'ppaul', n: 'Paul McCartney, Got Back', s: 'THE LIVING ROOM', p: [3.66, 2.06, 5.9], f: [1, 0], w: 0.5, h: 0.66 },
-  { k: 'pdraw', n: 'Three drawings', s: 'THE LIVING ROOM', p: [3.66, 1.44, 5.9], f: [1, 0], w: 0.72, h: 0.3 },
+  { k: 'pdrawL', n: "Mark's sketch", s: 'A GOOD NIGHT ON THE MOUNTAIN', p: [3.66, 1.44, 6.16], f: [1, 0], w: 0.2, h: 0.26 },/* (2026-12-12, the owner's real three over the lava lamp: world.js) */
+  { k: 'pjoint', n: 'His first one', s: 'FRAMED', p: [3.66, 1.44, 5.9], f: [1, 0], w: 0.2, h: 0.26 },
+  { k: 'pdrawR', n: "Mark's sketch", s: 'A GOOD NIGHT ON THE MOUNTAIN', p: [3.66, 1.44, 5.64], f: [1, 0], w: 0.2, h: 0.26 },
   { k: 'gmartin', n: 'The Martin', s: 'THE BEDROOM', p: [2.62, 1.34, 4.6], f: [0, 1], w: 0.45, h: 1.15, g: 1, box: [2.62, 4.515, 0.22, 0.1, 0.76, 1.93] },
   { k: 'gbass', n: 'The P bass', s: 'THE BEDROOM', p: [3.18, 1.36, 4.53], f: [0, 1], w: 0.45, h: 1.25, g: 1, box: [3.18, 4.515, 0.21, 0.1, 0.72, 2.0] },
   { k: 'gtele', n: 'The Telecaster', s: 'THE STUDIO', p: [9.86, 1.49, 6.0], f: [0, 1], w: 0.4, h: 1.05, g: 1, box: [9.86, 5.99, 0.19, 0.09, 0.96, 2.03] },

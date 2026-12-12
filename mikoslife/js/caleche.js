@@ -87,15 +87,17 @@ export class Caleche{
       this.wheelA+=d;this.passT-=dt;if(this.turn>=0&&this.passT<0&&this.r()<0.25){this.passT=60;this.newFares();}/* (new fares now and then, at a turn) */}
     const vis=dd<110;if(!vis){if(this.vis){this.hide();this.vis=false;}return;}this.vis=true;
     const gy=heightAt(this.cp.x,this.cp.z),hy=heightAt(this.hp.x,this.hp.z),cx=camera.position.x,cz=camera.position.z,cd=Math.hypot(this.cp.x-cx,this.cp.z-cz);
+    // the horse: walk or trot at the pace it really goes (the clip's stride matched), or standing about
+    const K=PEOPLE.kits.horse;if(K){const H=this.horse;if(this.spd>2.2)H.play('trot',dt,this.spd/(K.trotStride||5));else if(this.spd>0.12)H.play('walk',dt,this.spd/(K.stride||1.6));
+      else{this.lt-=dt;if(this.lt<0){this.lt=4+this.r()*8;this.idle=['idle','idle','idle2','low','eat'][Math.floor(this.r()*5)];}H.play(this.parked?this.idle||'idle':'idle',dt);}
+      this.hOk=H.show(this.hp.x,hy,this.hp.z,this.hy,Math.hypot(this.hp.x-cx,this.hp.z-cz))!==false;}
+    /* (2026-12-12, the owner: carriages rolled on alone: when the horse can't be drawn (its kit not loaded, or no slot free in the crowd), the whole calèche waits hidden) */
+    if(!K||!this.hOk){this.hide();return;}
     // the carriage and its wheels (pitched with the street's slope)
     const C=cal(),pitch=Math.atan2(gy-heightAt(this.cp.x+Math.sin(this.cy)*1.4,this.cp.z+Math.cos(this.cy)*1.4),1.4);
     _q.setFromEuler(_e.set(pitch,this.cy,0,'YXZ'));if(CAL.n<8){_m.compose(_v.set(this.cp.x,gy,this.cp.z),_q,_s.set(1,1,1));C.car.setMatrixAt(CAL.n++,_m);}
     for(const [sx,z,r] of [[-1,RA,RR],[1,RA,RR],[-1,FA,FR],[1,FA,FR]]){if(CAL.wn>=32)break;_v.set(sx*(TRACK+0.06),r,z).applyQuaternion(_q);_v.x+=this.cp.x;_v.y+=gy;_v.z+=this.cp.z;
       const m=new THREE.Matrix4().makeRotationX(this.wheelA/r);_m.compose(_v,_q,_s.set(r,r,r)).multiply(m);C.wheel.setMatrixAt(CAL.wn++,_m);}
-    // the horse: walk or trot at the pace it really goes (the clip's stride matched), or standing about
-    const K=PEOPLE.kits.horse;if(K){const H=this.horse;if(this.spd>2.2)H.play('trot',dt,this.spd/(K.trotStride||5));else if(this.spd>0.12)H.play('walk',dt,this.spd/(K.stride||1.6));
-      else{this.lt-=dt;if(this.lt<0){this.lt=4+this.r()*8;this.idle=['idle','idle','idle2','low','eat'][Math.floor(this.r()*5)];}H.play(this.parked?this.idle||'idle':'idle',dt);}
-      H.show(this.hp.x,hy,this.hp.z,this.hy,Math.hypot(this.hp.x-cx,this.hp.z-cz));}
     // the coachman on the box, reins to the bit; the fares on the seat
     const fx=Math.sin(this.cy),fz=Math.cos(this.cy),lx=Math.cos(this.cy),lz=-Math.sin(this.cy),Q=(x,y,z,o)=>o.set(this.cp.x+lx*x+fx*z,gy+y-z*Math.sin(pitch),this.cp.z+lz*x+fz*z);
     const cb=this.coach;if(cb.ready){cb.play('reins',dt,this.spd>0.1?1:0.4);Q(0,1.6,0.58,_v);const p=seatAt(cb,'reins',_v.x,_v.y,_v.z,this.cy,[]);if(cb.show(p[0],p[1],p[2],this.cy,cd)&&K&&this.horse.slot>=0){this.horse.hand(0,_w);cb.reinTo=(cb.reinTo||new V3()).copy(_w).addScaledVector(_v.set(Math.sin(this.hy),0,Math.cos(this.hy)),0.28).add(_v.set(0,-0.18,0));}}

@@ -311,8 +311,13 @@ export function createConsole(canvas, audio, host = {}) {
     GOLD, CREAM, MUTED, FAINT, INK, sfx: synth, get t() { return t; }, get shake() { return shake; }, set shake(v) { shake = v; }, end: () => end(), get dt() { return lastDt; }, get hd() { return SC > 2.6; }, get SC() { return SC; } };
   const LIST = [...catalog(KIT, 'ps1'), run, alley, quay, ...catalog(KIT, 'classic')].filter(e => !(e.town && host.noTown)), BYID = {}; for (const e of LIST) BYID[e.id] = e;
   const best = e => hs[e.id] || 0;
-  const SET = [{ id: 'snd', name: 'Sounds', desc: 'Game sounds' }, { id: 'intro', name: 'Intros', desc: 'Studio intros' }, { id: 'shake', name: 'Shake', desc: 'Screen shake' }, { id: 'dither', name: 'Grain', desc: 'Retro games' }];
+  const SET = [{ id: 'snd', name: 'Sounds', desc: 'Game sounds' }, { id: 'intro', name: 'Intros', desc: 'Studio intros' }, { id: 'shake', name: 'Shake', desc: 'Screen shake' }, { id: 'dither', name: 'Grain', desc: 'Retro games' }, { id: 'theme', name: 'Theme', desc: 'Colours' }];
   for (const s of SET) { s.set = true; if (cfg[s.id] === undefined) cfg[s.id] = 1; }
+  // the themes (My Xbox): the wallpaper and the tiles' green turned to another hue, cached with them (cfg.theme 1..4)
+  const THEMES = [null, { n: 'Lime' }, { n: 'Ocean', hue: '#1f86d8' }, { n: 'Berry', hue: '#d02a7c' }, { n: 'Night', hue: '#3156b8', dim: 'rgba(14,18,40,.62)' }];
+  const thm = () => THEMES[cfg.theme] || THEMES[1];
+  function tintTheme(g, x, y, w, h) { const T = thm(); if (!T.hue) return; g.save(); g.globalCompositeOperation = 'hue'; g.fillStyle = T.hue; g.fillRect(x, y, w, h);
+    if (T.dim) { g.globalCompositeOperation = 'multiply'; g.fillStyle = T.dim; g.fillRect(x, y, w, h); } g.restore(); }
   function load(e) { if (e.init || e.loading || !e.mod) return; e.loading = e.mod().then(m => { Object.defineProperties(e, Object.getOwnPropertyDescriptors(m[e.make](KIT))); redraw = true; })/* (getters stay getters) */.catch(err => { e.loading = null; console.warn('xbox: ' + e.id, err); }); }
   // what's new: a game the console hasn't seen before (the very first run sees them all), a new best
   const NQ = []; let note = null; { const ids = LIST.map(e => e.id); if (!Array.isArray(hs.seen)) { hs.seen = ids; } else { for (const id of ids) if (!hs.seen.includes(id)) { NQ.push({ k: 'New game', e: BYID[id] }); hs.seen.push(id); } } if (NQ.length) saveHs(); }
@@ -325,11 +330,35 @@ export function createConsole(canvas, audio, host = {}) {
   const tcase = s => s.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
   const MEDIA = host.channels ? host.channels().map(ch => { const n = tcase(ch.name), p = n.split(' · '); return { id: 'ch' + ch.i, ch: ch.i, name: n, top: p[0], sub: p[1] || '', desc: 'Channel ' + (ch.i + 1), media: true, thumb: ch.src ? 'assets/tv/thumbs_media/' + ch.src.split('/').pop().replace(/\.\w+$/, '.jpg') : '' }; }) : [];/* (a channel's still: the owner's own, personal use, never shipped; without it the icon tile) */
   const WEL = [], GAMES = LIST.filter(e => e.look !== 'flat2d'), ARC = LIST.filter(e => e.look === 'flat2d');
-  const SECT = [['Welcome', WEL], ['Games', GAMES], ['Arcade', ARC], ['Media', MEDIA], ['My Xbox', SET]].filter(s => s[1] === WEL || s[1].length).map(([name, L]) => ({ name, L }));
-  function welcome() { WEL.length = 0; for (const id of hs.recent) if (BYID[id] && WEL.length < 6) WEL.push(BYID[id]); for (const e of LIST) { if (WEL.length >= 4) break; if (!WEL.includes(e)) WEL.push(e); } }
-  let GS = 0; const gscore = () => { GS = 0; for (const e of LIST) if (!e.noScore && best(e) > 0) GS += 50; };/* (the profile's score: 50 for every game with a best) */
+  // the user tile (Welcome's second): Miko's picture, name and gamerscore, her avatar standing in it; Enter opens her profile
+  const USER = { id: 'user', user: true, name: 'Miko' };
+  // her friends from the town (the flat's two, the Makko Snacks dogs), as the old list had them: online, playing something, away
+  const FRIENDS = [['Emily', 'Online', 'Sheets', 'Dinner at seven', '#e9b994', 1], ['Mark', 'Online', 'Beats', 'New beat soon', '#9c6a48', 1], ['Biscuit', 'Online', 'Playing Makko Snacks', 'Snack race later?', '#e8c48e'],
+    ['Kumo', 'Online', 'Playing The Deep End', 'Found the exit yet?', '#e2843a'], ['Gaston', 'Away', 'Napping', 'Zzz', '#e8913a'], ['Rosie', 'Offline', 'Last seen 3 hours ago', 'Back later', '#fbe0ea']]
+    .map(([name, st, doing, say, col, hum]) => ({ id: 'f_' + name.toLowerCase(), friend: true, name, st, doing, say, col, hum: !!hum }));
+  // the Marketplace: a few silly avatar items, free, that unlock in the avatar editor
+  const MARKET = [['Banana suit', 'banana'], ['Monkey suit', 'monkey'], ['Party hat', 'party'], ['Star glasses', 'stars'], ['Rain boots', 'boots'], ['Hot dog suit', 'hotdog']]/* (the editor's own item ids) */
+    .map(([name, av]) => ({ id: 'm_' + av, mk: true, name, av }));
+  hs.owned = Array.isArray(hs.owned) ? hs.owned : []; const owned = e => hs.owned.includes(e.av);
+  // the 3D avatar (js/tv/avatar3d.js, its own module): it stands in the user tile, its editor opens from it, its snapshot can be the profile picture
+  let AV = null, avLive = false; const avFree = () => { if (AV && avLive && AV.freeOk) { avLive = false; try { AV.free(); } catch (err) { /* gone already */ } } };/* (2026-12-12: its free() loses the context for good, the canvas stays blank after: only when it says it can come back) */
+  import('./tv/avatar3d.js').then(m => { try { AV = m.createAvatar({ w: 192, h: 240, locked: MARKET.filter(e => !owned(e)).map(e => e.av),
+    onPic() { if (AV && AV.editing) { cfg.pic = 2; saveHs(); } userV++; redraw = true; }, onClose() { ov = null; userV++; redraw = true; } }); userV++; redraw = true; } catch (err) { console.warn('xbox: avatar', err); } }).catch(() => { /* not in this copy: the drawn Miko */ });
+  const SECT = [['Welcome', WEL], ['Games', GAMES], ['Arcade', ARC], ['Media', MEDIA], ['Friends', FRIENDS], ['Marketplace', MARKET], ['My Xbox', SET]].filter(s => s[1] === WEL || s[1].length).map(([name, L]) => ({ name, L }));
+  function welcome() { WEL.length = 0; for (const id of hs.recent) if (BYID[id] && WEL.length < 5) WEL.push(BYID[id]); for (const e of LIST) { if (WEL.length >= 4) break; if (!WEL.includes(e)) WEL.push(e); } WEL.splice(1, 0, USER); }
+  // achievements: each game's first play and first best, getting out of The Deep End, a few for the console itself; the gamerscore adds them up
+  const ACH = [], AB = {}, addA = (id, name, desc, g, e) => { const a = { id, name, desc, g, e }; ACH.push(a); AB[id] = a; };
+  for (const e of LIST) { addA(e.id + '.play', 'First play', 'Play ' + e.name, 5, e); if (!e.noScore) addA(e.id + '.best', 'On the board', 'Set a best in ' + e.name, 10, e); }
+  if (BYID.pool) addA('pool.out', 'Out of the deep end', 'Find the way out of The Deep End', 50, BYID.pool);
+  addA('five', 'Regular', 'Play five games', 20); addA('friend', 'Good friend', 'Say hi to a friend', 5); addA('shop', 'Window shopper', 'Get an item', 5); addA('theme', 'New look', 'Change the theme', 5); addA('guide', 'Guide dog', 'Open the guide', 5);
+  hs.ach = hs.ach && typeof hs.ach === 'object' ? hs.ach : {};
+  for (const e of LIST) { if (hs.recent.includes(e.id) || best(e) > 0) hs.ach[e.id + '.play'] = hs.ach[e.id + '.play'] || 1; if (AB[e.id + '.best'] && best(e) > 0) hs.ach[e.id + '.best'] = hs.ach[e.id + '.best'] || 1; }/* (earned before they existed: given quietly) */
+  let GS = 0, userV = 0; const gscore = () => { let n = 0; for (const a of ACH) if (hs.ach[a.id]) n += a.g; if (n !== GS) { GS = n; userV++; } };
+  const TQ = []; let toast = null;
+  function unlock(id) { const a = AB[id]; if (!a || hs.ach[a.id]) return; hs.ach[a.id] = Date.now(); TQ.push(a);
+    if (id.endsWith('.play') && LIST.filter(e => hs.ach[e.id + '.play']).length >= 5 && !hs.ach.five) { hs.ach.five = Date.now(); TQ.push(AB.five); } saveHs(); gscore(); redraw = true; }
   welcome(); gscore();
-  let si = Math.max(0, SECT.findIndex(s => s.name === 'Games')), secP = si; const sel = SECT.map(() => 0), pos = SECT.map(() => 0);
+  let si = Math.max(0, SECT.findIndex(s => s.name === 'Welcome')), secP = si; const sel = SECT.map(() => 0), pos = SECT.map(() => 0);
   const FF = Array.from({ length: 16 }, (_, i) => ({ x: hash(i * 5 + 2) * LW, y: hash(i * 9 + 4) * LH, p: hash(i) * 6.28, v: 4 + hash(i * 3) * 8 }));
   // the night behind every screen: ink to navy, a far skyline of the port (the basilica's towers, the Clock Tower, the wheel), fireflies
   let skyC = null, skyS = 0;
@@ -348,11 +377,11 @@ export function createConsole(canvas, audio, host = {}) {
   let roomC = null, roomS = 0, FACE = null, ORB = null, AVF = null;
   /* the dashboard's art as images (assets/xui: the room, the tile's face, the orb, rendered by us; the games' screenshots in xui/thumbs), each loaded the first
      time it's wanted; a file this copy doesn't list is never asked for, and until one is here the drawn version stands in */
-  const PICS = {}, ROOT = new URL('../', import.meta.url).href;
+  const PICS = {}, PUSE = {}, ROOT = new URL('../', import.meta.url).href;
   function pic(path) { if (!path) return null; let p = PICS[path]; if (p !== undefined) return p && p.complete && p.naturalWidth ? p : null;
     const md = window.__mikoMedia; if (md && !md.has(path)) return PICS[path] = null;
-    p = PICS[path] = new Image(); p.onload = () => { if (path === 'assets/xui/tile.jpg') FACE = null; redraw = true; }; p.onerror = () => { PICS[path] = null; }; p.src = ROOT + path; return null; }
-  function room() { const RI = pic('assets/xui/room.jpg'); if (RI) { c.imageSmoothingEnabled = true; c.drawImage(RI, 0, 0, LW, LH); c.imageSmoothingEnabled = false; return; } const s = Math.min(SC, 3); if (!roomC || roomS !== s) { roomS = s; roomC = off(Math.round(LW * s), Math.round(LH * s)); const g = roomC.getContext('2d'); g.scale(s, s);
+    p = PICS[path] = new Image(); p.onload = () => { if (/tile\.jpg|panel\.png/.test(path)) FACE = null; const id = PUSE[path]; if (id) { for (const k of TCACHE.keys()) if (k.startsWith(id + '+') || k.startsWith(id + '-')) TCACHE.delete(k); } else if (path !== WALL && path !== ROOMJ) TCACHE.clear(); else bgK = ''; redraw = true; }; p.onerror = () => { PICS[path] = null; }; p.src = ROOT + path; return null; }
+  function roomDrawn() { const s = 3; if (!roomC || roomS !== s) { roomS = s; roomC = off(Math.round(LW * s), Math.round(LH * s)); const g = roomC.getContext('2d'); g.scale(s, s);
       let gr = g.createLinearGradient(0, 0, 0, 140); gr.addColorStop(0, '#6c962a'); gr.addColorStop(.3, '#86ae3e'); gr.addColorStop(.55, '#a9c287'); gr.addColorStop(.8, '#cdd5c8'); gr.addColorStop(1, '#dfe3dc'); g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
       gr = g.createRadialGradient(30, 0, 0, 30, 0, 230); gr.addColorStop(0, 'rgba(176,214,70,.32)'); gr.addColorStop(1, 'rgba(176,214,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, LW, 150);/* (yellower top left) */
       g.save(); g.translate(310, 50); g.scale(1.8, .8); gr = g.createRadialGradient(0, 0, 0, 0, 0, 130); gr.addColorStop(0, 'rgba(200,210,198,.5)'); gr.addColorStop(1, 'rgba(214,220,214,0)'); g.fillStyle = gr; g.fillRect(-140, -140, 280, 280); g.restore();/* (a grey-white haze on the right) */
@@ -365,9 +394,16 @@ export function createConsole(canvas, audio, host = {}) {
       g.shadowColor = '#ffffff'; g.shadowBlur = 8 * s; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.4; g.stroke(); g.restore();
       g.save(); g.translate(30, 136); g.scale(1, .3); gr = g.createRadialGradient(0, 0, 0, 0, 0, 170); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(-170, -170, 340, 340); g.restore();/* (the bright streak at the left of the horizon) */
       g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = .6; for (let i = 1; i < 6; i++) { g.beginPath(); g.ellipse(358, 199, i * 7.5, i * 2.2, 0, 0, 6.2832); g.stroke(); }/* (ripples on the floor round the orb) */ }
-    c.imageSmoothingEnabled = true; c.drawImage(roomC, 0, 0, LW, LH); c.imageSmoothingEnabled = false; }
+    return roomC; }
+  /* the background, made once at the picture's size (up to 6x) in the theme's colours: the owner's own wallpaper where this copy has it (assets/xbox360,
+     personal use only), else our room (assets/xui), else the drawn one; every frame it is one copy */
+  let bgC = null, bgK = ''; const WALL = 'assets/xbox360/wallpaper_src.jpg', ROOMJ = 'assets/xui/room.jpg'; pic(WALL); pic(ROOMJ);
+  function bgLayer() { const src = pic(WALL) || pic(ROOMJ), BS = Math.min(SC, 6), w = Math.round(LW * BS), h = Math.round(LH * BS), k = w + '|' + cfg.theme + '|' + (src ? src.src : '-');
+    if (bgK !== k) { bgK = k; if (!bgC || bgC.width !== w || bgC.height !== h) bgC = off(w, h); const g = bgC.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(src || roomDrawn(), 0, 0, w, h); tintTheme(g, 0, 0, w, h); } return bgC; }
+  function room() { const B = bgLayer(); c.imageSmoothingEnabled = true; if (B.width === canvas.width && B.height === canvas.height) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(B, 0, 0); c.restore(); } else c.drawImage(B, 0, 0, LW, LH); c.imageSmoothingEnabled = false; }
   // a tile's face (lime to green, a lighter top, a glossy sheen, faint rings), its reflection on the floor, its soft shadow, and a dark soft disc for Miko's
-  function faces() { if (FACE) return; const S = 3, o = off(W0 * S, H0 * S), g = o.getContext('2d'); g.scale(S, S); const TI = pic('assets/xui/tile.jpg');
+  function faces() { if (FACE) return; const S = 3, o = off(W0 * S, H0 * S), g = o.getContext('2d'); g.scale(S, S); const TI = pic('assets/xbox360/panel.png') || pic('assets/xui/tile.jpg');/* (the owner's panel, personal use only, where this copy has it) */
     let gr; if (TI) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(TI, 0, 0, W0, H0); } else { gr = g.createLinearGradient(0, 0, 0, H0); gr.addColorStop(0, '#dcf04e'); gr.addColorStop(.25, '#c2e43c'); gr.addColorStop(.65, '#92c42a'); gr.addColorStop(.9, '#5e9c16'); gr.addColorStop(1, '#4a8410'); g.fillStyle = gr; g.fillRect(0, 0, W0, H0);
     g.lineWidth = 1.1; for (const [x, y, r, a] of [[22, 86, 20, .14], [22, 86, 12, .12], [22, 86, 5, .1], [118, 26, 16, .1], [118, 26, 8, .1], [70, 98, 9, .08], [104, 70, 5, .1], [34, 30, 6, .08]]) { g.strokeStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.stroke(); }
     g.beginPath(); g.moveTo(0, 0); g.lineTo(W0, 0); g.lineTo(W0, H0 * .3); g.quadraticCurveTo(W0 * .5, H0 * .52, 0, H0 * .42); g.closePath(); gr = g.createLinearGradient(0, 0, 0, H0 * .5); gr.addColorStop(0, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,.06)'); g.fillStyle = gr; g.fill();/* (the sheen) */
@@ -408,11 +444,19 @@ export function createConsole(canvas, audio, host = {}) {
   function pad(k, wd, x, y, col, al = 0) { const kw = Math.max(9, mw('700 5.2px Inter, "Helvetica Neue", Arial, sans-serif', k) + 6), tot = kw + 4 + mw('500 7px Inter, "Helvetica Neue", Arial, sans-serif', wd), x0 = al ? x - tot / 2 : x;
     rr(x0, y - 7.8, kw, 9, 4.5); c.fillStyle = col; c.fill(); c.save(); rr(x0, y - 7.8, kw, 9, 4.5); c.clip(); c.fillStyle = 'rgba(255,255,255,.32)'; c.beginPath(); c.ellipse(x0 + kw / 2, y - 7.8, kw * .55, 4.2, 0, 0, 6.2832); c.fill(); c.restore();/* (glossy, as the pad's buttons) */
     rr(x0, y - 7.8, kw, 9, 4.5); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = .5; c.stroke(); txt(k, x0 + kw / 2, y - 1.4, 5.2, '#ffffff', 1, 700); lab(wd, x0 + kw + 4, y, 7, 80, 0, 500); return tot; }
-  function drawStandby(focused) { rect(0, 0, LW, LH, '#0a0b0a'); const p = .7 + .3 * Math.sin(t * 2.2); glow(LW / 2, 94, 120, .12, 2); glow(LW / 2, 94, 36, .55 * p, 2); orb(LW / 2, 94, 19); word(LW / 2, 140, 12, '#c6ccc7');
+  // the ring of light round the power button: four green quarters (made once), the first lit for player one
+  let RING = null;
+  function ringQ() { if (RING) return RING; RING = [0, 1, 2, 3].map(q => { const o = off(128, 128), g = o.getContext('2d'); g.translate(64, 64); g.shadowColor = 'rgba(120,255,60,.9)'; g.shadowBlur = 10; g.strokeStyle = '#9dff5a'; g.lineWidth = 7; g.lineCap = 'round';
+      g.beginPath(); g.arc(0, 0, 44, Math.PI + q * Math.PI / 2 + .16, Math.PI + (q + 1) * Math.PI / 2 - .16); g.stroke(); g.shadowBlur = 0; g.strokeStyle = 'rgba(240,255,230,.85)'; g.lineWidth = 2.4; g.stroke(); return o; }); return RING; }
+  function ring(x, y, r, lit, a = 1) { const R4 = ringQ(), ga = c.globalAlpha; c.imageSmoothingEnabled = true; for (let q = 0; q < 4; q++) { c.globalAlpha = ga * a * (lit[q] || 0); if (c.globalAlpha > .01) c.drawImage(R4[q], x - r * 64 / 44, y - r * 64 / 44, r * 128 / 44, r * 128 / 44); } c.globalAlpha = ga; c.imageSmoothingEnabled = false; }
+  function drawStandby(focused) { avFree(); rect(0, 0, LW, LH, '#0a0b0a'); const p = .7 + .3 * Math.sin(t * 2.2); glow(LW / 2, 94, 120, .12, 2); glow(LW / 2, 94, 36, .55 * p, 2); ring(LW / 2, 94, 27, [.85 * p + .15, .16, .16, .16]); orb(LW / 2, 94, 19); word(LW / 2, 140, 12, '#c6ccc7');
     if (focused) { c.globalAlpha = .55 + .45 * Math.sin(t * 3); pad('ENTER', 'Start', LW / 2, 172, '#5aa51c', 1); c.globalAlpha = 1; } }
   // the boot: three ribbons of green light wind in, a flash, the white room with the orb and the name, then the dashboard
   const BOOT = 3.6;
+  const RL = [0, 0, 0, 0];
   function drawBoot() { const k = bootT, cx = LW / 2, cy = 100; rect(0, 0, LW, LH, '#050605');
+    if (k < 1.9) { for (let q = 0; q < 4; q++) { const sp = clamp(1 - Math.abs(((k * 2.6 - q / 4) % 1 + 1) % 1 - .1) * 3, 0, 1); RL[q] = k < 1.1 ? sp : clamp((k - 1.1) * 3, 0, 1); } const fa = clamp((1.9 - k) / .3, 0, 1);
+      glow(cx - 64, cy, 46, .35 * fa * (k < 1.1 ? .6 : 1), 2); ring(cx - 64, cy, 30, RL, fa); }
     if (k < 2.2) { const fa = k < 1.8 ? 1 : clamp((2.2 - k) / .4, 0, 1); for (let j = 0; j < 3; j++) for (let i = 0; i < 14; i++) { const u = clamp((k - .15 - i * .022) / 1.6, 0, 1); if (u <= 0) continue;
         const e = 1 - Math.pow(1 - u, 2), an = j * 2.094 + e * 5.2, rd = (1 - e) * 220 + 3; glow(cx - 64 + Math.cos(an) * rd, cy + Math.sin(an) * rd * .55, (i ? 5 : 12) * (1 - e * .4), (1 - i / 14) * fa, 2); } }
     if (k > 1.6) { const f = clamp((k - 1.6) / .45, 0, 1); c.globalAlpha = f; rect(0, 0, LW, LH, '#eceeec'); glow(cx - 64, cy, 200, .7, 1); c.globalAlpha = 1; }
@@ -420,7 +464,7 @@ export function createConsole(canvas, audio, host = {}) {
     if (k > BOOT - .5) { c.globalAlpha = clamp((k - (BOOT - .5)) / .5, 0, 1); room(); c.globalAlpha = 1; } }
   // the dashboard's own sounds, made here: airy for a tile, a wider swish for a section, a soft knock at a row's end, glass for select, falling for back, the boot's swell
   /* the real dashboard's own sounds when this copy has them (assets/xbox360: the owner's, personal use only, never published); else the WebAudio ones below */
-  const XS = { move: 'btn_Focus', row: 'tab_Switch', edge: 'btn_focusG', ok: 'btn_Select', back: 'btn_Back', boot: 'HUD_open', note: 'NotifyPopup' }, XB = {}; let xLoad = null;
+  const XS = { move: 'btn_Focus', row: 'tab_Switch', edge: 'btn_focusG', ok: 'btn_Select', back: 'btn_Back', boot: 'HUD_open', note: 'NotifyPopup', ach: 'Feature_unlocked', gopen: 'HUD_open', gclose: 'HUD_close' }, XB = {}; let xLoad = null;
   function xLoadAll(a) { if (xLoad) return; xLoad = 1; for (const [k, f] of Object.entries(XS)) fetch(new URL('../assets/xbox360/' + f + '.wav', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && a.decodeAudioData(b)).then(buf => { if (buf) XB[k] = buf; }).catch(() => {}); }
   try { if (audio && audio.ctx) xLoadAll(audio.ctx); } catch (e) { /* later, on the first sound */ }/* (decoded ahead, so the boot has its own) */
   function dsnd(k) { try { const a0 = audio && audio.ctx; if (a0) xLoadAll(a0); if (a0 && audio.out && cfg.snd && XB[k]) { const s = a0.createBufferSource(), g = a0.createGain(); s.buffer = XB[k]; g.gain.value = k === 'boot' ? .55 : .7; s.connect(g); g.connect(audio.out); s.start(); if (k !== 'boot') return; } } catch (e) {}
@@ -434,6 +478,9 @@ export function createConsole(canvas, audio, host = {}) {
       else if (k === 'edge') { os(180, 150, .08, .05, 'triangle'); air(.05, 400, 300, .03); }
       else if (k === 'ok') { os(1318, 1318, .22, .045); os(1976, 1976, .28, .035, 'sine', .035); air(.12, 4000, 8000, .02); }
       else if (k === 'back') { os(988, 659, .16, .04, 'triangle'); air(.12, 3600, 1200, .03); }
+      else if (k === 'ach') { os(1046, 1046, .3, .03); os(1568, 1568, .4, .03, 'sine', .09); os(2093, 2093, .5, .022, 'sine', .18); }
+      else if (k === 'gopen') { air(.22, 500, 3600, .06, 0, 1); os(880, 1320, .12, .014, 'triangle'); }
+      else if (k === 'gclose') { air(.18, 3200, 600, .05, 0, 1); }
       else if (k === 'boot') { air(1.7, 200, 3000, .06, .1, .8); for (const [f, at] of [[330, 0], [494, .12], [659, .24], [988, .4]]) os(f, f, 2.4, .03, 'sine', 1.6 + at); os(1976, 1976, 1.4, .012, 'sine', 1.9); air(.5, 6000, 9000, .025, 1.65); }
     } catch (e) { /* no audio */ } }
   // a key, as a little enamel tile: a hairline box, the key in caps; returns its width (al 1: centred on x)
@@ -465,22 +512,34 @@ export function createConsole(canvas, audio, host = {}) {
     if (mx !== mn) { const d = mx - mn; h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } s = Math.min(1, s * 1.3 + .12);
     const q = L < .5 ? L * (1 + s) : L + s - L * s, p = 2 * L - q, f = tt => { tt = (tt + 1) % 1; return tt < 1 / 6 ? p + (q - p) * 6 * tt : tt < .5 ? q : tt < 2 / 3 ? p + (q - p) * (2 / 3 - tt) * 6 : p; };
     return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255]; }
+  let tintRd = null;
   function tintOf(e) { if (e._tint) return e._tint; const hx2 = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
     if (e.tint) return e._tint = e.tint.map(hx2); if (e.set) return e._tint = [[34, 42, 84], [16, 20, 44]]; if (e.media) return e._tint = [[58, 36, 96], [20, 16, 46]];
-    try { c.save(); c.setTransform(.5, 0, 0, .5, 0, 0); e.cover(); c.restore(); const d = c.getImageData(0, 0, 48, 28).data, A = [0, 0, 0], B = [0, 0, 0];
+    try { c.save(); c.setTransform(.5, 0, 0, .5, 0, 0); e.cover(); c.restore(); if (!tintRd) tintRd = off(48, 28).getContext('2d', { willReadFrequently: true }); tintRd.clearRect(0, 0, 48, 28); tintRd.drawImage(canvas, 0, 0, 48, 28, 0, 0, 48, 28);/* (read through a small canvas of its own: the console's is never read back) */
+      const d = tintRd.getImageData(0, 0, 48, 28).data, A = [0, 0, 0], B = [0, 0, 0];
       for (let y = 0; y < 28; y++) for (let x = 0; x < 48; x++) { const i = (y * 48 + x) * 4, T = y < 14 ? A : B; T[0] += d[i]; T[1] += d[i + 1]; T[2] += d[i + 2]; } const n = 48 * 14;
       return e._tint = [tone2(A[0] / n / 255, A[1] / n / 255, A[2] / n / 255, .3), tone2(B[0] / n / 255, B[1] / n / 255, B[2] / n / 255, .2)]; } catch (err) { return e._tint = [[34, 42, 84], [16, 20, 44]]; } }
-  function tinted(k = 1) { rect(0, 0, LW, LH, '#05060e'); const ga = (x, y, r, T, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${T[0] | 0},${T[1] | 0},${T[2] | 0},${a})`); g.addColorStop(1, `rgba(${T[0] | 0},${T[1] | 0},${T[2] | 0},0)`); c.fillStyle = g; c.fillRect(0, 0, LW, LH); };
-    ga(96, 70, 300, tA, .85 * k); ga(340, 220, 240, tB, .9 * k); const v = c.createLinearGradient(0, 0, 0, LH); v.addColorStop(0, 'rgba(4,5,12,.55)'); v.addColorStop(.3, 'rgba(4,5,12,0)'); v.addColorStop(.75, 'rgba(4,5,12,.1)'); v.addColorStop(1, 'rgba(4,5,12,.6)'); c.fillStyle = v; c.fillRect(0, 0, LW, LH); }
+  // (made into its own canvas only when the colours move, at most 3x: gradients scale well)
+  let tinC = null, tinK = '';
+  function tinted(k = 1) { const TS = Math.min(SC, 3), key = (tA[0] | 0) + ',' + (tA[1] | 0) + ',' + (tA[2] | 0) + ',' + (tB[0] | 0) + ',' + (tB[1] | 0) + ',' + (tB[2] | 0) + ',' + k + ',' + TS;
+    if (key !== tinK) { tinK = key; if (!tinC || tinC.width !== Math.round(LW * TS)) tinC = off(Math.round(LW * TS), Math.round(LH * TS)); const g = tinC.getContext('2d'); g.setTransform(TS, 0, 0, TS, 0, 0); g.fillStyle = '#05060e'; g.fillRect(0, 0, LW, LH);
+      const ga = (x, y, r, T, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${T[0] | 0},${T[1] | 0},${T[2] | 0},${a})`); gr.addColorStop(1, `rgba(${T[0] | 0},${T[1] | 0},${T[2] | 0},0)`); g.fillStyle = gr; g.fillRect(0, 0, LW, LH); };
+      ga(96, 70, 300, tA, .85 * k); ga(340, 220, 240, tB, .9 * k); const v = g.createLinearGradient(0, 0, 0, LH); v.addColorStop(0, 'rgba(4,5,12,.55)'); v.addColorStop(.3, 'rgba(4,5,12,0)'); v.addColorStop(.75, 'rgba(4,5,12,.1)'); v.addColorStop(1, 'rgba(4,5,12,.6)'); g.fillStyle = v; g.fillRect(0, 0, LW, LH); }
+    c.imageSmoothingEnabled = true; c.drawImage(tinC, 0, 0, LW, LH); c.imageSmoothingEnabled = false; }
+  // a soft shadow under a box, from the one sprite (no blur per frame)
+  function shadowSpr(x, y, w, h, a = 1) { faces(); const sx = w / 140, sy = h / 100, ga = c.globalAlpha; c.globalAlpha = ga * a; c.imageSmoothingEnabled = true; c.drawImage(FACE.sh, x - 20 * sx, y - 20 * sy + 3, 180 * sx, 140 * sy); c.imageSmoothingEnabled = false; c.globalAlpha = ga; }
   function easeTint(e, dt) { const T = tintOf(e), k = Math.min(1, dt * 5 || 1); for (let i = 0; i < 3; i++) { tA[i] += (T[0][i] - tA[i]) * k; tB[i] += (T[1][i] - tB[i]) * k; } }
 
   // ---- Miko's avatar: the owner's photo of her (assets/home, private: only where the file is, the town's media list says so), cropped to
   // her face and made once into a small round-ready square; without it, the drawn portrait (fawn face, drooping ears, the red tuque)
   let AVC = null;
   try { const md = window.__mikoMedia, src = 'assets/home/miko_avatar.jpg'; if (md && md.has(src)) { const im = new Image(); im.onload = () => { const o = document.createElement('canvas'); o.width = o.height = 256; const g = o.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    const s = Math.min(im.naturalWidth, im.naturalHeight) * 0.4, cx = im.naturalWidth * 0.49, cy = im.naturalHeight * 0.4725; g.drawImage(im, cx - s / 2, cy - s / 2, s, s, 0, 0, 256, 256); AVC = o; redraw = true; }; im.src = src; } } catch (e) { /* the drawn one */ }
+    const s = Math.min(im.naturalWidth, im.naturalHeight) * 0.4, cx = im.naturalWidth * 0.49, cy = im.naturalHeight * 0.4725; g.drawImage(im, cx - s / 2, cy - s / 2, s, s, 0, 0, 256, 256); AVC = o; userV++; redraw = true; }; im.src = src; } } catch (e) { /* the drawn one */ }
   const avP = (x, y, r, sq) => { c.beginPath(); if (sq) c.roundRect(x - r, y - r, r * 2, r * 2, r * .22); else c.arc(x, y, r, 0, 6.2832); };
-  function avatar(x, y, r, sq) { if (AVC) { c.save(); avP(x, y, r, sq); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(AVC, x - r, y - r, r * 2, r * 2); c.restore();
+  /* the profile picture: her photo (cfg.pic 1), the 3D avatar's snapshot (2), the drawn one (3) */
+  if (cfg.pic === undefined) cfg.pic = 1; let ppC = null, ppV = -1;
+  function ppic() { if (cfg.pic === 2 && AV && AV.profilePic) { if (ppV !== userV) { ppV = userV; try { ppC = AV.profilePic(); } catch (e) { ppC = null; } } if (ppC) return ppC; } return cfg.pic === 3 ? null : AVC; }
+  function avatar(x, y, r, sq) { const P = ppic(); if (P) { c.save(); avP(x, y, r, sq); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(P, x - r, y - r, r * 2, r * 2); c.restore();
       c.save(); avP(x, y, r, sq); c.strokeStyle = 'rgba(243,234,216,.55)'; c.lineWidth = .5; c.stroke(); c.restore(); return; }
     c.save(); avP(x, y, r, sq); c.clip(); const g = c.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, '#2a3a6e'); g.addColorStop(1, '#141c3a'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
     const s = r / 10; c.translate(x, y + s * 1.5); c.scale(s, s); c.fillStyle = '#1c274c'; c.beginPath(); c.ellipse(0, 11, 9, 4, 0, 0, 6.2832); c.fill(); c.fillStyle = '#2fc4b2'; c.fillRect(-5, 6.5, 10, 1.6);
@@ -501,69 +560,183 @@ export function createConsole(canvas, audio, host = {}) {
     if (e.media) { c.roundRect(-15, -11, 30, 20, 3); c.moveTo(-6, 13); c.lineTo(6, 13); c.stroke(); txt(String(e.ch + 1), 0, 4.5, 12, col, 1, 600); c.restore(); return; }
     if (e.id === 'snd') { c.moveTo(-14, -4); c.lineTo(-9, -4); c.lineTo(-2, -10); c.lineTo(-2, 10); c.lineTo(-9, 4); c.lineTo(-14, 4); c.closePath(); if (v) { c.moveTo(4, -5); c.quadraticCurveTo(9, 0, 4, 5); c.moveTo(8, -9); c.quadraticCurveTo(16, 0, 8, 9); } }
     else if (e.id === 'shake') { for (let i = 0; i < 3; i++) { c.rect(-16 + i * 3, -9 + i * 2, 26, 14); if (!v) break; } }
+    else if (e.id === 'theme') { c.arc(0, 0, 13, 0, 6.2832); c.moveTo(-1.6, -6); c.arc(-4, -6, 2.4, 0, 6.2832); c.moveTo(8.4, -2); c.arc(6, -2, 2.4, 0, 6.2832); c.moveTo(1.4, 6); c.arc(-1, 6, 2.4, 0, 6.2832); }
     else if (e.id === 'intro') { c.moveTo(-10, -10); c.lineTo(12, 0); c.lineTo(-10, 10); c.closePath(); if (!v) { c.moveTo(-16, 14); c.lineTo(16, -14); } }
     else { for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 6; xx++) if (!v || (xx + yy) & 1) c.rect(-15 + xx * 5, -10 + yy * 5, 3, 3); } c.stroke(); c.restore(); }
   // a tile: its soft shadow and its reflection on the floor, the green face; a setting or a channel wears a big glossy white icon, a game its cover set in
   // the face; the name bottom left
-  function tile(e, X, Y, w, h, a, on) { if (X > LW || X + w < 0 || a <= .01) return; faces(); const r = Math.max(1.5, w * .045), k = w / W0, sx = w / 140, sy = h / 100;
-    c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(FACE.sh, X - 20 * sx + 1.5 * k, Y - 20 * sy + 2 * k, 180 * sx, 140 * sy); c.drawImage(FACE.refl, X, Y + h + 1.5 * k, w, h * FACE.rh);
-    c.save(); rr(X, Y, w, h, r); c.clip(); c.drawImage(FACE.lime, X, Y, w, h); c.restore(); c.imageSmoothingEnabled = false;
-    const lx = X + (on ? 7 : 11) * k, al = 0, ly = Y + h - 8 * k, big = w > 40, th = e.set ? null : pic(e.media ? e.thumb : 'assets/xui/thumbs/' + e.id + '.jpg');
-    if (th) { c.save(); rr(X, Y, w, h, r); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; const s = Math.max(w / th.naturalWidth, h / th.naturalHeight), iw = th.naturalWidth * s, ih = th.naturalHeight * s;
+  const thumbOf = e => { const p = e.media ? e.thumb : 'assets/xui/thumbs/' + e.id + '.jpg'; if (p) PUSE[p] = e.id; return p; };
+  function face(e, X, Y, w, h, on) { faces(); const r = Math.max(1.5, w * .045), k = w / W0;
+    c.save(); rr(X, Y, w, h, r); c.clip(); c.imageSmoothingEnabled = true; c.drawImage(FACE.lime, X, Y, w, h); tintTheme(c, X, Y, w, h); c.restore(); c.imageSmoothingEnabled = false;
+    const lx = X + (on ? 7 : 11) * k, al = 0, ly = Y + h - 8 * k, big = w > 40, th = e.set || e.user || e.friend || e.mk ? null : pic(thumbOf(e));
+    if (e.user) userFace(X, Y, w, h, k, on); else if (e.friend) friendFace(e, X, Y, w, h, k, on); else if (e.mk) mkFace(e, X, Y, w, h, k, on);
+    else if (th) { c.save(); rr(X, Y, w, h, r); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; const s = Math.max(w / th.naturalWidth, h / th.naturalHeight), iw = th.naturalWidth * s, ih = th.naturalHeight * s;
       c.drawImage(th, X + (w - iw) / 2, Y + (h - ih) / 2, iw, ih); c.drawImage(FACE.shade, X, Y + h * .42, w, h * .58); c.drawImage(FACE.gloss, X, Y, w, h * .45); c.restore(); c.imageSmoothingEnabled = false;/* (the game in play, or the channel's still, its name over it) */
       if (big) { if (e.media) { lab(e.top, lx, on && e.sub ? ly - 9 * k : ly, 10.5 * k, w * .85, al); if (on && e.sub) lab(e.sub, lx, ly, 7 * k, w * .85, al, 400); } else lab(e.name, lx, ly, 10.5 * k, w * .85, al, 600); } }
     else if (e.set || e.media) { const off2 = e.set && !cfg[e.id]; sysIcon(e, X + w * .5 + .9 * k, Y + h * .43 + 1.3 * k, k * 1.75, 'rgba(28,76,4,.32)'); sysIcon(e, X + w * .5, Y + h * .43, k * 1.75, off2 ? 'rgba(255,255,255,.55)' : '#ffffff');
-      if (big) { lab(e.media ? e.top : e.name, lx, on && e.media && e.sub ? ly - 9 * k : ly, 10.5 * k, w * .8, al); if (on && e.media && e.sub) lab(e.sub, lx, ly, 7 * k, w * .8, al, 400); if (on && e.set) lab(off2 ? 'Off' : 'On', X + 7 * k, Y + 14 * k, 7.5 * k, w * .5, 0, 600); } }
+      if (big) { lab(e.media ? e.top : e.name, lx, on && e.media && e.sub ? ly - 9 * k : ly, 10.5 * k, w * .8, al); if (on && e.media && e.sub) lab(e.sub, lx, ly, 7 * k, w * .8, al, 400); if (on && e.set) lab(e.id === 'theme' ? thm().n : off2 ? 'Off' : 'On', X + 7 * k, Y + 14 * k, 7.5 * k, w * .5, 0, 600); } }
     else { const ix = X + w * .055, iy = Y + h * .065, iw = w * .89, ih = h * .7; art(e, ix, iy, iw, ih, r * .6); rr(ix, iy, iw, ih, r * .6); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = .5; c.stroke();
       if (big) lab(e.name, lx, ly + 1.5 * k, 9.5 * k, w * .8, al); }
     rr(X, Y, w, h, r); c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = .5; c.stroke(); c.globalAlpha = 1; }
+  /* every tile is made once at the size of the focused one (in the picture's pixels, up to 6x), with its reflection, then only copied: on the main canvas's
+     top left before the frame is drawn (the games' covers draw on it), into its own canvas; a frame only builds what it is about to show */
+  const TCACHE = new Map(); let tPend = false;
+  const tKey = (e, on) => e.id + (on ? '+' : '-') + (e.set ? cfg[e.id] : '') + (e.user ? GS + '.' + userV + '.' + cfg.pic : '') + (e.mk && owned(e) ? 'o' : '') + (e.loading && !e.init ? 'l' : '');
+  function tcGet(e, on) { const TS = Math.min(SC, 6), key = tKey(e, on); let T = TCACHE.get(key); if (T && T.ts === TS) return T; if (TCACHE.size > 64) TCACHE.clear();
+    const w = Math.ceil(W0 * TS), h = Math.ceil(H0 * TS); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, w + 2, h + 2); c.setTransform(TS, 0, 0, TS, 0, 0); face(e, 0, 0, W0, H0, on); c.restore();
+    const o = off(w, h); o.getContext('2d').drawImage(canvas, 0, 0, w, h, 0, 0, w, h);
+    const rh = Math.round(h * .42), rf = off(w, rh), q = rf.getContext('2d'); q.translate(0, h); q.scale(1, -1); q.drawImage(o, 0, 0); q.setTransform(1, 0, 0, 1, 0, 0);
+    q.globalCompositeOperation = 'destination-in'; const gr = q.createLinearGradient(0, 0, 0, rh); gr.addColorStop(0, 'rgba(0,0,0,.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = gr; q.fillRect(0, 0, w, rh);
+    TCACHE.set(key, T = { c: o, r: rf, ts: TS }); return T; }
+  function tile(e, X, Y, w, h, a, on) { if (X > LW || X + w < 0 || a <= .01) return; const T = TCACHE.get(tKey(e, on)); if (!T || T.ts !== Math.min(SC, 6)) { tPend = true; return; }
+    const k = w / W0, sx = w / 140, sy = h / 100; faces(); c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(FACE.sh, X - 20 * sx + 1.5 * k, Y - 20 * sy + 2 * k, 180 * sx, 140 * sy);
+    c.drawImage(T.r, X, Y + h + 1.5 * k, w, h * .42); c.drawImage(T.c, X, Y, w, h); c.imageSmoothingEnabled = false; c.globalAlpha = 1; }
+  // the user tile: her picture, her name, her gamerscore; she stands in its lower part (drawn over it, every frame)
+  function gcoin(x, y, r) { c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = 'rgba(255,255,255,.2)'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = r * .2; c.stroke(); txt('G', x, y + r * .54, r * 1.3, '#ffffff', 1, 700); }
+  function userFace(X, Y, w, h, k, on) { const ps = 34 * k; c.save(); c.shadowColor = 'rgba(16,40,4,.35)'; c.shadowBlur = 3 * k * SC; c.shadowOffsetY = 1 * k * SC; avatar(X + 8 * k + ps / 2, Y + 8 * k + ps / 2, ps / 2, true); c.restore();
+    lab('Miko', X + 48 * k, Y + 22 * k, 13 * k, w * .5, 0, 600); gcoin(X + 52 * k, Y + 34.5 * k, 3.8 * k); lab(String(GS), X + 58.5 * k, Y + 37.5 * k, 9 * k, w * .4, 0, 500);
+    disc(X + 50.5 * k, Y + 47 * k, 1.8 * k, '#8ff05a'); lab('Online', X + 55 * k, Y + 49.2 * k, 6.5 * k, w * .4, 0, 500); lab(on ? 'Edit profile' : 'Profile', X + (on ? 7 : 11) * k, Y + h - 8 * k, 10.5 * k, w * .5, 0, 600); }
+  // a friend's picture: a dog's head in its coat, or a person's, on a dark square
+  function friendPic(e, x, y, s) { c.save(); rr(x, y, s, s, s * .14); c.fillStyle = 'rgba(20,34,12,.55)'; c.fill(); c.clip(); const k = s / 40, cx = x + s / 2, cy = y + s * .56;
+    if (e.hum) { disc(cx, y + s * 1.02, 15 * k, e.name === 'Mark' ? '#4a6a8a' : '#c8566a'); disc(cx, cy - 4 * k, 8.5 * k, e.col); c.fillStyle = e.name === 'Mark' ? '#3a2a1e' : '#6a3a1e'; c.beginPath(); c.ellipse(cx, cy - 9 * k, 9 * k, e.name === 'Mark' ? 4.5 * k : 6 * k, 0, Math.PI, 6.2832); c.fill(); if (e.name === 'Emily') { c.fillRect(cx - 9 * k, cy - 9 * k, 3 * k, 13 * k); c.fillRect(cx + 6 * k, cy - 9 * k, 3 * k, 13 * k); } }
+    else { const dk = 'rgba(0,0,0,.25)'; for (const sx of [-1, 1]) { c.fillStyle = e.col; c.beginPath(); c.ellipse(cx + sx * 8.5 * k, cy - 7 * k, 3.6 * k, 7 * k, sx * .4, 0, 6.2832); c.fill(); c.fillStyle = dk; c.fill(); }
+      disc(cx, cy, 10 * k, e.col); c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.ellipse(cx, cy + 4.5 * k, 5.5 * k, 4 * k, 0, 0, 6.2832); c.fill();
+      disc(cx - 3.8 * k, cy - 2 * k, 1.4 * k, '#20160f'); disc(cx + 3.8 * k, cy - 2 * k, 1.4 * k, '#20160f'); disc(cx, cy + 2.6 * k, 1.6 * k, '#20160f'); }
+    c.restore(); }
+  const STC = { Online: '#8ff05a', Away: '#f2c94c', Offline: 'rgba(255,255,255,.45)' };
+  function friendFace(e, X, Y, w, h, k, on) { const ps = 46 * k; friendPic(e, X + w / 2 - ps / 2, Y + 9 * k, ps); const lx = X + (on ? 7 : 11) * k, ly = Y + h - 8 * k;
+    lab(e.name, lx, ly - 10 * k, 10.5 * k, w * .85, 0, 600); disc(lx + 2 * k, ly - 2.6 * k, 1.8 * k, STC[e.st]); lab(on ? e.doing : e.st, lx + 6.5 * k, ly, 6.8 * k, w * .8, 0, 500); }
+  // a Marketplace item: its little picture in white, its name, Free or Owned
+  function mkIcon(av, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = '#ffffff'; c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; c.lineCap = c.lineJoin = 'round'; c.beginPath();
+    if (av === 'banana') { c.moveTo(-14, -6); c.quadraticCurveTo(-6, 14, 14, 4); c.quadraticCurveTo(-2, 8, -10, -8); c.closePath(); c.fill(); c.fillRect(-15, -10, 3, 4); }
+    else if (av === 'monkey') { c.arc(0, 0, 11, 0, 6.2832); c.moveTo(-11, 0); c.arc(-13, 0, 4.5, 0, 6.2832); c.moveTo(17.5, 0); c.arc(13, 0, 4.5, 0, 6.2832); c.fill(); c.fillStyle = 'rgba(60,110,20,.55)'; c.beginPath(); c.ellipse(0, 3.5, 6.5, 5, 0, 0, 6.2832); c.fill(); c.beginPath(); c.arc(-3.5, -3, 1.6, 0, 6.2832); c.arc(3.5, -3, 1.6, 0, 6.2832); c.fill(); }
+    else if (av === 'party') { c.moveTo(0, -14); c.lineTo(10, 10); c.lineTo(-10, 10); c.closePath(); c.fill(); c.beginPath(); c.arc(0, -15, 3, 0, 6.2832); c.fill(); c.strokeStyle = 'rgba(60,110,20,.5)'; c.beginPath(); c.moveTo(-5, -2); c.lineTo(6, 2); c.moveTo(-8, 6); c.lineTo(8, 9); c.stroke(); }
+    else if (av === 'stars') { const st = (cx) => { for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i & 1 ? 3.6 : 8; c.lineTo(cx + Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); }; st(-9); c.moveTo(18, 0); st(9); c.fill(); c.beginPath(); c.moveTo(-2, -1); c.lineTo(2, -1); c.stroke(); }
+    else if (av === 'boots') { for (const ox of [-8, 6]) { c.moveTo(ox - 4, -12); c.lineTo(ox + 3, -12); c.lineTo(ox + 3, 4); c.lineTo(ox + 8, 6); c.lineTo(ox + 8, 11); c.lineTo(ox - 4, 11); c.closePath(); } c.fill(); }
+    else { c.ellipse(0, 0, 16, 6.5, 0, 0, 6.2832); c.fill(); c.fillStyle = 'rgba(60,110,20,.55)'; c.beginPath(); c.ellipse(0, -1, 13, 3.2, 0, 0, 6.2832); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-10, -1); for (let i = -10; i <= 10; i += 4) c.lineTo(i + 2, i % 8 ? -3 : 1); c.stroke(); }
+    c.restore(); }
+  function mkFace(e, X, Y, w, h, k, on) { mkIcon(e.av, X + w / 2, Y + h * .42, k * 1.9);
+    const lx = X + (on ? 7 : 11) * k, ly = Y + h - 8 * k, own = owned(e); lab(e.name, lx, ly, 10.5 * k, w * .7, 0, 600);
+    rr(X + w - 33 * k, Y + 7 * k, 26 * k, 10 * k, 5 * k); c.fillStyle = own ? 'rgba(20,50,6,.45)' : 'rgba(255,255,255,.88)'; c.fill(); txt(own ? 'Owned' : 'Free', X + w - 20 * k, Y + 14.2 * k, 6 * k, own ? '#ffffff' : '#3c7a12', 1, 700); }
   // the sections: the one at hand big and white with its square, the ones above it smaller and fading (the one below shows only as it comes up)
   const SY = [65, 50, 38, 28.5, 20], SZ = [12.2, 9.6, 7.8, 6.6, 6], SA = [1, .8, .55, .34, .16];
   function drawSections(ap) { for (let i = 0; i < SECT.length; i++) { const d = secP - i; if (d < -.6 || d > 3.95) continue; let y, z, a;
       if (d < 0) { y = SY[0] - d * 16; z = SZ[0]; a = clamp(1 + d * 1.8, 0, 1); } else { const j = Math.min(3, d | 0), f = d - j; y = li(SY, j, f); z = li(SZ, j, f); a = li(SA, j, f); } a *= ap; const n = SECT[i].name;
       c.globalAlpha = a * .14; txt(n, 18.3, y + 1.6, z, '#1c4806', 0, 400); c.globalAlpha = a * .22; txt(n, 17.7, y + .8, z, '#1c4806', 0, 400); c.globalAlpha = a; txt(n, 17.3, y, z, '#ffffff', 0, 400);
-      const m = clamp(1 - Math.abs(d) * 1.5, 0, 1); if (m > 0) { c.globalAlpha = a * m; rect(12.6, y - z * .5, 2.4, 2.4, '#ffffff'); } } c.globalAlpha = 1; }
+      const m = clamp(1 - Math.abs(d) * 1.5, 0, 1); if (m > 0) { c.globalAlpha = a * m; rect(12.6, y - z * .5, 2.4, 2.4, '#ffffff'); txt(String(SECT[i].L.length), 17.3 + mw(`400 ${z}px Inter, "Helvetica Neue", Arial, sans-serif`, n) + 4, y, z * .55, 'rgba(255,255,255,.72)', 0, 500); } } c.globalAlpha = 1; }
   function drawProfile(ap) { c.globalAlpha = ap; avatar(355.5, 26, 9.8, true); lab('Miko', 342.5, 22.8, 9.5, 80, 2); lab(String(GS), 334, 32.6, 8, 40, 2);
     c.beginPath(); c.arc(339.6, 29.9, 3.5, 0, 6.2832); c.fillStyle = 'rgba(255,255,255,.2)'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = .7; c.stroke(); txt('G', 339.6, 31.8, 4.6, '#ffffff', 1, 700); c.globalAlpha = 1; }
   // news (a new game, a new best): a dark slip that drops in at the top, the orb on it
   function drawNote(dt) { if (!note && NQ.length && homeT > .8) { note = NQ.shift(); note.t = 0; if (XB.note) dsnd('note'); } if (!note) return; note.t += dt; const k = note.t; if (k > 5.2) { note = null; return; }
     const sl = Math.min(eo(k / .4), eo((5.2 - k) / .4)), w = 150, h = 22, x = (LW - w) / 2, y = -h - 2 + sl * (h + 10); c.globalAlpha = .94; rr(x, y, w, h, 11); c.fillStyle = '#26292a'; c.fill(); c.globalAlpha = 1; c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = .5; c.stroke();
-    orb(x + 11, y + 11, 7); txt(note.k, x + 22, y + 9, 5.5, '#9fd85a', 0, 600); fitTxt((note.e ? note.e.name : '') + (note.s !== undefined ? '  ' + note.s : ''), x + 22, y + 17.5, 7.5, '#ffffff', w - 30); }
+    orb(x + 11, y + 11, 7); txt(note.k, x + 22, y + 9, 5.5, '#9fd85a', 0, 600); fitTxt(note.line || (note.e ? note.e.name : '') + (note.s !== undefined ? '  ' + note.s : ''), x + 22, y + 17.5, 7.5, '#ffffff', w - 30); }
   const eo = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+  // the home, drawn in full only while something moves; once it's still, its picture is kept and copied, and only the live bits drawn over it
+  let layer = null, layerOK = false, dl = null;
   function drawHome() { const ap = clamp(homeT * 2.5, 0, 1), L = SECT[si].L; sel[si] = clamp(sel[si], 0, L.length - 1); const s = sel[si], e = L[s], dk = Math.min(1, lastDt * 10 || 1);
-    secP = lerp(secP, si, dk); if (Math.abs(secP - si) < .002) secP = si; pos[si] = lerp(pos[si], s, Math.min(1, lastDt * 12 || 1));
-    room(); for (const f of FF) { const x = (f.x + t * f.v * .4) % LW, y = f.y * .5; glow(x, y, 3 + f.v * .4, .08 + .05 * Math.sin(t + f.p), 1); }/* (soft lights drifting in the green) */
+    secP = lerp(secP, si, dk); if (Math.abs(secP - si) < .002) secP = si; pos[si] = lerp(pos[si], s, Math.min(1, lastDt * 12 || 1)); if (Math.abs(pos[si] - s) < .002) pos[si] = s;
     const dv = si - secP, oy = dv * 46, ra = ap * clamp(1 - Math.abs(dv) * 1.6, 0, 1), sx = (1 - eo(homeT * 1.6)) * 60;
-    for (let i = L.length - 1; i >= 0; i--) { const p = i - pos[si]; if (p > 7) continue; const G = geo(p); tile(L[i], G[0] + sx * (1 + Math.max(0, p)), G[1] + oy, G[2], G[3], ra * clamp(1 + p * .7, 0, 1) * clamp((7 - p) / 1.5, 0, 1), i === s); }
-    if (e) { const by = 184 + oy; c.globalAlpha = ra * .9; txt((s + 1) + ' of ' + L.length, X0 + .5, by, 6.8, '#dfe2df', 0, 500);
-      if (!e.set && !e.media && !e.noScore && best(e)) txt('Best ' + best(e), X0 + W0, by, 6.8, '#dfe2df', 2, 500); c.globalAlpha = 1; }
-    mikoStand(238, 172, ap, 1.05);/* (in front of the second tile's far side, as the avatar stood) */ drawSections(ap); drawProfile(ap);
-    c.globalAlpha = ap; const pw = pad('ENTER', 'Select', 17.5, 206.5, '#4fae1c'); pad('C', 'Back', 17.5 + pw + 12, 206.5, '#c8362e'); orb(357.6, 198, 8.6); c.globalAlpha = 1; drawNote(lastDt); }
+    const settled = homeT > 1 && secP === si && pos[si] === s && !dl && SC <= 6;
+    if (settled && layerOK) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(layer, 0, 0); c.restore(); }
+    else { for (let i = L.length - 1; i >= 0; i--) { const p = i - pos[si]; if (p <= 7 && p > -1.3) tcGet(L[i], i === s); }/* (made before the frame: they're drawn on its top left) */
+      tPend = false; room();
+      for (let i = L.length - 1; i >= 0; i--) { const p = i - pos[si]; if (p > 7) continue; const G = geo(p); tile(L[i], G[0] + sx * (1 + Math.max(0, p)), G[1] + oy, G[2], G[3], ra * clamp(1 + p * .7, 0, 1) * clamp((7 - p) / 1.5, 0, 1), i === s); }
+      if (e) { const by = 184 + oy; c.globalAlpha = ra * .9; lab((s + 1) + ' of ' + L.length, X0 + .5, by, 7, 60, 0, 600);
+        if (!e.set && !e.media && !e.user && !e.friend && !e.mk && !e.noScore && best(e)) lab('Best ' + best(e), X0 + W0, by, 7, 60, 2, 600); c.globalAlpha = 1; }
+      drawSections(ap); drawProfile(ap);
+      c.globalAlpha = ap; const pw = pad('ENTER', 'Select', 17.5, 206.5, '#4fae1c'), pw2 = pad('C', 'Back', 17.5 + pw + 12, 206.5, '#c8362e'); pad('G', 'Guide', 17.5 + pw + pw2 + 24, 206.5, '#3a3d3b'); orb(357.6, 198, 8.6); c.globalAlpha = 1;
+      if (settled && !tPend) { if (!layer || layer.width !== canvas.width || layer.height !== canvas.height) layer = off(canvas.width, canvas.height); const g = layer.getContext('2d'); g.clearRect(0, 0, layer.width, layer.height); g.drawImage(canvas, 0, 0); layerOK = true; } }
+    // live: Miko standing in the user tile (Welcome only, moving with it), a download's bar, the clock, the news
+    if (L === WEL) { const ui = WEL.indexOf(USER), p = ui - pos[si]; if (ui >= 0 && p > -1.4 && p < 6) { const G = geo(p), k = G[2] / W0, a = ra * clamp(1 + p * .7, 0, 1) * clamp((6 - p) / 1.5, 0, 1);
+      if (a > .01) userStand(G[0] + sx * (1 + Math.max(0, p)) + G[2] * .74, G[1] + oy + G[3] + 7 * k, a, k); } }
+    if (dl) { dl.t += lastDt; const i = L.indexOf(dl.e); if (i >= 0) { const G = geo(i - pos[si]), k = G[2] / W0, X = G[0] + 8 * k, Y = G[1] + oy + G[3] - 27 * k, w = G[2] - 16 * k, f = clamp(dl.t / 1.6, 0, 1);
+        rr(X, Y, w, 5 * k, 2.5 * k); c.fillStyle = 'rgba(16,40,4,.55)'; c.fill(); rr(X, Y, Math.max(5 * k, w * f), 5 * k, 2.5 * k); c.fillStyle = '#ffffff'; c.fill(); lab('Downloading', X, Y - 3 * k, 6.5 * k, w, 0, 500); }
+      if (dl.t > 1.6) { const it = dl.e; dl = null; if (!owned(it)) hs.owned.push(it.av); saveHs(); try { if (AV && AV.unlock) AV.unlock(it.av); } catch (err) { /* the editor shows it anyway */ } NQ.push({ k: 'Item unlocked', line: it.name }); unlock('shop'); redraw = true; } }
+    c.globalAlpha = ap; lab(clk(), 345.5, 201, 7, 40, 2, 500); c.globalAlpha = 1; drawNote(lastDt); }
+  // her avatar in the user tile: the 3D one (js/tv/avatar3d.js) where it has come, else the drawn Miko
+  function userStand(x, y, a, k) { if (AV && AV.canvas) { const AS = Math.min(SC, 3); avLive = true; try { AV.setSize(Math.round(94 * AS), Math.round(118 * AS)); AV.update(lastDt); } catch (err) { /* keep the last picture */ } const cv = AV.canvas, h = 118 * k, w = h * .8; faces();/* (one size, the focused tile's: drawn smaller as it goes back; her feet at 90%) */
+      c.globalAlpha = a; c.imageSmoothingEnabled = true; c.drawImage(FACE.dk, x - 30 * k, y - 5 * k, 60 * k, 10 * k); c.drawImage(cv, x - w / 2, y - h * .9, w, h); c.imageSmoothingEnabled = false; c.globalAlpha = 1; return; }
+    mikoStand(x, y, a, k * .98); }
+  // the clock: the town's hour (daytime.js) where there's a town, else the real one
+  let DTM = null; import('./daytime.js').then(m => { DTM = m; }).catch(() => {});
+  const clk = () => { try { if (DTM && !host.noTown) return DTM.fmtClock(DTM.CLK.h); } catch (e) { /* the real one */ } const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   // ---- a game's title: its studio, name, line, keys and best, over its cover (or its own live picture, attract)
   function drawTitle() { const e = cur, k = eo(titleT * 3); easeTint(e, lastDt);
     const live = e.attract && e.init; if (live) { c.save(); e.attract(lastDt); c.restore(); const g = c.createLinearGradient(0, 0, LW * .75, 0); g.addColorStop(0, 'rgba(4,5,14,.86)'); g.addColorStop(.6, 'rgba(4,5,14,.35)'); g.addColorStop(1, 'rgba(4,5,14,0)'); c.fillStyle = g; c.fillRect(0, 0, LW, LH); }
-    else { tinted(1); skyline(.3); flies(.6); const x = 22, y = 46 + (1 - k) * 8, w = 172, h = 100; c.globalAlpha = k; c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 18 * SC; c.shadowOffsetY = 5 * SC; rr(x, y, w, h, 10); c.fillStyle = '#000'; c.fill(); c.restore(); art(e, x, y, w, h, 10); rr(x, y, w, h, 10); c.strokeStyle = 'rgba(243,234,216,.16)'; c.lineWidth = .5; c.stroke(); }
+    else { tinted(1); skyline(.3); flies(.6); const x = 22, y = 46 + (1 - k) * 8, w = 172, h = 100; c.globalAlpha = k; shadowSpr(x, y, w, h, 1.6); art(e, x, y, w, h, 10); rr(x, y, w, h, 10); c.strokeStyle = 'rgba(243,234,216,.16)'; c.lineWidth = .5; c.stroke(); }
     const tx = live ? 24 : 210, mx = live ? 200 : LW - tx - 14; c.globalAlpha = k;
     caps(studioName(e.studio) || 'XBOX 360', tx, 58, 5.4, GOLD, 0, 2); { const h0 = e.logo ? e.logo(-999, -999, 100, 0) : 0; if (h0) { const lw = Math.min(mx, 150, 26 * 100 / h0); e.logo(tx + lw / 2, 74, lw, 1); } else fitSerif(e.name, tx, 80, live ? 24 : 20, CREAM, mx); }/* (the game's own logo stands for its name) */ txt(e.desc, tx, 93, 6.8, MUTED, 0, 400);
     let yy = 114; for (const [kk, w] of e.keys) { keyLine(kk, w, tx, yy); yy += 13; } if (!e.noScore) { caps('BEST', tx, yy + 8, 5, FAINT, 0, 2); serif(String(best(e)), tx, yy + 23, 15, best(e) ? GOLD : MUTED); }
     c.globalAlpha = k * (e.init ? .75 + .25 * Math.sin(t * 3) : .35); pill('ENTER  PLAY', LW - 18 - 56, 180, 56, 12, true, false); c.globalAlpha = 1; }
-  function panel(title, a, b, keys) { c.fillStyle = 'rgba(4,5,12,.6)'; c.fillRect(0, 0, LW, LH); const x = 94, y = 54, w = 196, h = 108; c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 18 * SC; rr(x, y, w, h, 10); c.fillStyle = 'rgba(16,20,40,.95)'; c.fill(); c.restore();
+  function panel(title, a, b, keys) { c.fillStyle = 'rgba(4,5,12,.6)'; c.fillRect(0, 0, LW, LH); const x = 94, y = 54, w = 196, h = 108; shadowSpr(x, y, w, h, 1.4); rr(x, y, w, h, 10); c.fillStyle = 'rgba(16,20,40,.95)'; c.fill();
     rr(x, y, w, h, 10); c.strokeStyle = 'rgba(243,234,216,.14)'; c.lineWidth = .5; c.stroke();
     serif(title, LW / 2, y + 30, 18, CREAM, 1); if (a) serif(a, LW / 2, y + 52, 14, CREAM, 1); if (b) caps(b, LW / 2, y + 66, 6, newHi ? GOLD : MUTED, 1, 2);
     if (keys) { let tw = 0; for (let i = 0; i < keys.length; i += 2) tw += mw(FONTS.chip || '600 6px "Josefin Sans"', keys[i], 1) + 8 + 5 + mw('600 6px "Josefin Sans", "Gill Sans", sans-serif', keys[i + 1].toUpperCase(), 1) + 14; let kx = LW / 2 - tw / 2 + 7;
       for (let i = 0; i < keys.length; i += 2) kx += keyLine(keys[i], keys[i + 1], kx, y + 90, MUTED) + 5; } }
-  function draw(focused) { c.setTransform(SC, 0, 0, SC, 0, 0); c.imageSmoothingEnabled = false; c.globalAlpha = 1;
-    if (state === 'standby') drawStandby(focused); else if (state === 'boot') drawBoot(); else if (state === 'home') drawHome();
+  function draw(focused) { if (redraw) layerOK = false; c.setTransform(SC, 0, 0, SC, 0, 0); c.imageSmoothingEnabled = false; c.globalAlpha = 1;
+    if (state === 'standby') drawStandby(focused); else if (state === 'boot') drawBoot(); else if (state === 'home') { if (ov !== 'editor') drawHome(); }/* (the editor covers it, and sizes the avatar its own way) */
     else if (mode === 'intro') { if (drawIntro(c, cur.studio, introT)) { mode = 'title'; titleT = 0; c.fillStyle = '#000'; c.fillRect(0, 0, LW, LH); } }
     else if (mode === 'title') drawTitle();
     else { c.save(); if (shake > 0 && cfg.shake) c.translate(R(-2, 2) * Math.min(1, shake * 4), R(-2, 2) * Math.min(1, shake * 4)); pDrew = false; cur.draw(); if (!pDrew) drawParts(); drawFloats(lastDt, cur === quay ? quay.cam : 0); c.restore();
-      if (mode === 'pause') panel('Paused', '', '', focused ? ['P', 'resume', 'C', 'home'] : null); else if (mode === 'over') panel(cur.overTitle || 'Game over', String(cur.score), newHi ? 'NEW BEST' : 'BEST ' + best(cur), overT > .6 ? ['ENTER', 'again', 'C', 'home'] : null); } }
+      if (mode === 'pause') panel('Paused', '', '', focused && !GD.on && !ov ? ['P', 'resume', 'C', 'home'] : null); else if (mode === 'over') panel(cur.overTitle || 'Game over', String(cur.score), newHi ? 'NEW BEST' : 'BEST ' + best(cur), overT > .6 ? ['ENTER', 'again', 'C', 'home'] : null); }
+    if (state === 'home' || state === 'game') { drawOv(); drawGuide(lastDt); } drawToast(lastDt); }
   let lastDt = 0;
-  function end() { if (mode !== 'play') return; mode = 'over'; overT = 0; newHi = !cur.noScore && cur.score > best(cur); if (newHi) { hs[cur.id] = cur.score; saveHs(); NQ.push({ k: 'New best', e: cur, s: cur.score }); } if (newHi) rec('shared/best', .45, SFX.over); else SFX.over(); synth.music.stop(); for (const k in held) held[k] = false; }
-  function play() { if (!cur.init) return; for (const k in held) held[k] = false; clearParts(); shake = 0; cur.overTitle = ''; cur.init(); mode = 'play'; SFX.ok(); const r = hs.recent, i = r.indexOf(cur.id); if (i >= 0) r.splice(i, 1); r.unshift(cur.id); r.length = Math.min(r.length, 6); saveHs(); }
-  function launch(e) { if (e.set) { cfg[e.id] = cfg[e.id] ? 0 : 1; saveHs(); dsnd('ok'); return; }
+  // ---- achievements as the old toast: a dark capsule rising at the bottom, the orb, what was earned and its score
+  function drawToast(dt) { if (!toast && TQ.length && (state === 'home' || state === 'game')) { toast = { a: TQ.shift(), t: 0 }; dsnd('ach'); } if (!toast) return; toast.t += dt; const k = toast.t; if (k > 4.6) { toast = null; return; }
+    const sl = Math.min(eo(k / .35), eo((4.6 - k) / .35)), w = 172, h = 26, x = (LW - w) / 2, y = LH - 6 - h * sl; c.globalAlpha = .95 * clamp(sl * 3, 0, 1); rr(x, y, w, h, h / 2); c.fillStyle = '#1f2221'; c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = .5; c.stroke(); orb(x + 13, y + 13, 8.5); txt('Achievement unlocked', x + 27, y + 10.5, 5.8, '#9fd85a', 0, 600); fitTxt(toast.a.g + 'G  ' + toast.a.name, x + 27, y + 20, 7.6, '#ffffff', w - 36); c.globalAlpha = 1; }
+  // ---- the guide (G): a blade from the left over whatever's on, her picture, the clock, a short menu
+  const GD = { on: false, t: 0, sel: 0 }, GIT = ['Home', 'Achievements', 'Friends', 'Marketplace', 'Profile', 'Turn off'];
+  let ov = null, ovS = 0, ovL = [], bladeC = null, bladeS = 0;
+  function blade() { const BS = Math.min(SC, 6); if (bladeC && bladeS === BS) return bladeC; bladeS = BS; const w = 128, o = off(Math.ceil(140 * BS), Math.ceil(LH * BS)), g = o.getContext('2d'); g.scale(BS, BS);
+    g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 8 * BS; g.shadowOffsetX = 2 * BS; const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#3c403e'); gr.addColorStop(1, '#2a2d2c'); g.fillStyle = gr; g.fillRect(0, 0, w, LH); g.restore();
+    const hd = g.createLinearGradient(0, 0, 0, 46); hd.addColorStop(0, '#62b022'); hd.addColorStop(1, '#3d7e12'); g.fillStyle = hd; g.fillRect(0, 0, w, 46); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(0, 46, w, .6); g.fillRect(w - .6, 0, .6, LH); return bladeC = o; }
+  function drawGuide(dt) { GD.t = clamp(GD.t + (GD.on ? dt : -dt) * 7, 0, 1); if (GD.t <= 0) return; const k = eo(GD.t), x0 = -140 * (1 - k);
+    c.globalAlpha = .4 * k; rect(0, 0, LW, LH, '#000'); c.globalAlpha = 1; c.imageSmoothingEnabled = true; c.drawImage(blade(), x0, 0, 140, LH); c.imageSmoothingEnabled = false;
+    avatar(x0 + 21, 23, 12, true); lab('Miko', x0 + 39, 21.5, 9.5, 54, 0, 600); gcoin(x0 + 42, 30.6, 2.8); lab(String(GS), x0 + 47, 33.2, 7, 40, 0, 500); lab(clk(), x0 + 121, 13, 6.5, 30, 2, 500);
+    for (let i = 0; i < GIT.length; i++) { const y = 68 + i * 17, on = i === GD.sel; if (on) { rr(x0 + 6, y - 11, 116, 15, 3); c.fillStyle = '#5aa51c'; c.fill(); } txt(GIT[i], x0 + 14, y, 8.5, on ? '#ffffff' : '#dfe3df', 0, on ? 600 : 500); }
+    const pw = pad('ENTER', 'Select', x0 + 10, 206.5, '#4fae1c'); pad('G', 'Close', x0 + 10 + pw + 10, 206.5, '#5c605e'); }
+  function guide(on) { if (on === GD.on) return; GD.on = on; redraw = true; if (on) { GD.sel = 0; if (state === 'game' && mode === 'play') { mode = 'pause'; for (const k in held) held[k] = false; } unlock('guide'); dsnd('gopen'); } else dsnd('gclose'); }
+  function goSect(n) { const i = SECT.findIndex(x => x.name === n); if (i < 0) return; if (state === 'game') goHome(); si = i; pos[si] = sel[si]; }
+  function guideKey(code) { const UP = code === 'ArrowUp' || code === 'KeyW', DN = code === 'ArrowDown' || code === 'KeyS';
+    if (UP || DN) { const n = clamp(GD.sel + (DN ? 1 : -1), 0, GIT.length - 1); dsnd(n === GD.sel ? 'edge' : 'move'); GD.sel = n; return; }
+    if (code === 'Backspace' || code === 'KeyG') { guide(false); return; }
+    if (!isGo(code)) return; const it = GIT[GD.sel]; GD.on = false; dsnd('ok');
+    if (it === 'Home') goSect('Welcome'); else if (it === 'Friends') goSect('Friends'); else if (it === 'Marketplace') goSect('Marketplace');
+    else if (it === 'Achievements') openOv('ach'); else if (it === 'Profile') openProfile(); else if (it === 'Turn off') { if (state === 'game') goHome(); state = 'standby'; } }
+  // ---- the sheets over the dashboard: the achievements, the profile picture; the avatar editor (avatar3d.js) draws its own
+  function openOv(k) { ov = k; ovS = 0; redraw = true; if (k === 'ach') ovL = ACH.slice().sort((a, b) => (+hs.ach[b.id] || 0) - (+hs.ach[a.id] || 0)); }
+  const PICS3 = () => [1, 2, 3].filter(v => (v !== 1 || AVC) && (v !== 2 || (AV && AV.profilePic))), PNAME = { 1: 'Photo', 2: 'Avatar', 3: 'Drawn' };
+  function openProfile() { if (AV && AV.openEditor) { try { AV.openEditor(); ov = 'editor'; GD.on = false; redraw = true; return; } catch (e) { /* the small one */ } } openOv('prof'); ovS = Math.max(0, PICS3().indexOf(cfg.pic)); }
+  function closeOv() { if (ov === 'editor') { try { AV.closeEditor(); } catch (e) { /* closed */ } userV++; } ov = null; dsnd('back'); redraw = true; }
+  function ovKey(code) { const LFT = code === 'ArrowLeft' || code === 'KeyA', RGT = code === 'ArrowRight' || code === 'KeyD', UP = code === 'ArrowUp' || code === 'KeyW', DN = code === 'ArrowDown' || code === 'KeyS';
+    if (ov === 'editor') { let r; try { r = AV.editorKey(code); } catch (e) { r = 'close'; } if (r === 'close') { ov = null; userV++; dsnd('back'); } else if (r) dsnd(code === 'Enter' || code === 'Space' ? 'ok' : 'move'); return; }
+    if (code === 'Backspace') { closeOv(); return; }
+    if (ov === 'ach') { if (UP || DN) { const n = clamp(ovS + (DN ? 1 : -1), 0, Math.max(0, ovL.length - 8)); dsnd(n === ovS ? 'edge' : 'move'); ovS = n; } else if (isGo(code)) closeOv(); return; }
+    if (ov === 'prof') { const P = PICS3(); if (LFT || RGT) { const n = clamp(ovS + (RGT ? 1 : -1), 0, P.length - 1); dsnd(n === ovS ? 'edge' : 'move'); ovS = n; } else if (isGo(code)) { cfg.pic = P[ovS]; saveHs(); userV++; dsnd('ok'); ov = null; redraw = true; } } }
+  function sheet(x, y, w, h) { rr(x, y, w, h, 6); c.fillStyle = '#2a2d2c'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = .5; c.stroke(); c.save(); rr(x, y, w, h, 6); c.clip(); rect(x, y, w, 27, '#3a3e3c'); rect(x, y + 27, w, .6, '#5aa51c'); c.restore(); }
+  function drawOv() { if (!ov) return; if (ov !== 'editor') { c.globalAlpha = .55; rect(0, 0, LW, LH, '#000'); c.globalAlpha = 1; }
+    if (ov === 'editor') { try { AV.update(lastDt); AV.drawEditor(c, LW, LH, SC); } catch (e) { /* nothing to show */ } return; }
+    const x = 54, y = 16, w = 276, h = 184; sheet(x, y, w, h);
+    if (ov === 'ach') { txt('Achievements', x + 12, y + 18, 10, '#ffffff', 0, 600); const got = ACH.filter(a => hs.ach[a.id]).length; gcoin(x + w - 44, y + 14.6, 3.4); txt(String(GS), x + w - 38.5, y + 17.4, 7.5, '#ffffff', 0, 600); txt(got + ' of ' + ACH.length, x + w - 52, y + 17.4, 6.5, '#b8beb9', 2, 500);
+      for (let i = 0; i < 8; i++) { const a = ovL[ovS + i]; if (!a) break; const yy = y + 32 + i * 17, on = !!hs.ach[a.id]; rr(x + 8, yy, w - 18, 15, 2); c.fillStyle = on ? 'rgba(90,165,28,.2)' : 'rgba(255,255,255,.04)'; c.fill();
+        if (on) orb(x + 17, yy + 7.5, 5.2); else { rr(x + 12.2, yy + 2.7, 9.6, 9.6, 2); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = .6; c.stroke(); }
+        txt(a.name, x + 27, yy + 6.6, 6.6, on ? '#ffffff' : '#9aa09b', 0, 600); fitTxt(a.desc, x + 27, yy + 12.8, 5.3, on ? '#cfd6cf' : '#7d837e', w - 76); txt(a.g + 'G', x + w - 16, yy + 9.8, 7, on ? '#ffffff' : '#7d837e', 2, 600); }
+      if (ovL.length > 8) rect(x + w - 6, y + 32 + (ovS / (ovL.length - 8)) * 120, 1.6, 16, 'rgba(255,255,255,.4)');
+      pad('C', 'Back', x + 10, y + h + 0, '#c8362e'); return; }
+    txt('Profile picture', x + 12, y + 18, 10, '#ffffff', 0, 600); const P = PICS3(), n = P.length, sz = 54, gap = 20, x1 = x + w / 2 - (n * sz + (n - 1) * gap) / 2, keep = cfg.pic;
+    for (let i = 0; i < n; i++) { const xx = x1 + i * (sz + gap), yy = y + 50; cfg.pic = P[i]; avatar(xx + sz / 2, yy + sz / 2, sz / 2, true); cfg.pic = keep;
+      if (i === ovS) { rr(xx - 3, yy - 3, sz + 6, sz + 6, 8); c.strokeStyle = '#8ff05a'; c.lineWidth = 1.4; c.stroke(); } txt(PNAME[P[i]], xx + sz / 2, yy + sz + 15, 7.5, i === ovS ? '#ffffff' : '#b8beb9', 1, 600); }
+    const pw = pad('ENTER', 'Choose', x + 10, y + h - 8, '#4fae1c'); pad('C', 'Back', x + 10 + pw + 12, y + h - 8, '#c8362e'); }
+  function end() { if (mode !== 'play') return; mode = 'over'; overT = 0; newHi = !cur.noScore && cur.score > best(cur); if (newHi) { hs[cur.id] = cur.score; saveHs(); NQ.push({ k: 'New best', e: cur, s: cur.score }); } if (newHi) rec('shared/best', .45, SFX.over); else SFX.over(); synth.music.stop(); for (const k in held) held[k] = false; if (newHi) unlock(cur.id + '.best'); if (cur.id === 'pool' && /got out/i.test(cur.overTitle || '')) unlock('pool.out'); }
+  function play() { if (!cur.init) return; for (const k in held) held[k] = false; clearParts(); shake = 0; cur.overTitle = ''; cur.init(); mode = 'play'; SFX.ok(); const r = hs.recent, i = r.indexOf(cur.id); if (i >= 0) r.splice(i, 1); r.unshift(cur.id); r.length = Math.min(r.length, 6); saveHs(); unlock(cur.id + '.play'); }
+  function launch(e) { if (e.set) { if (e.id === 'theme') { cfg.theme = cfg.theme % 4 + 1; unlock('theme'); } else cfg[e.id] = cfg[e.id] ? 0 : 1; saveHs(); dsnd('ok'); return; }
+    if (e.user) { dsnd('ok'); openProfile(); return; }
+    if (e.friend) { dsnd('ok'); NQ.push({ k: e.name, line: e.say }); unlock('friend'); return; }
+    if (e.mk) { if (owned(e)) { dsnd('ok'); openProfile(); } else if (!dl) { dl = { e, t: 0 }; dsnd('ok'); } return; }
     if (e.media) { dsnd('ok'); if (host.tune) host.tune(e.ch); return; }
-    cur = e; state = 'game'; load(e); dsnd('ok'); if (cfg.intro && e.studio && STUDIOS[e.studio]) { mode = 'intro'; introT = 0; synth.sting(STUDIOS[e.studio].sting); } else { mode = 'title'; titleT = 0; } }
+    avFree(); cur = e; state = 'game'; load(e); dsnd('ok'); if (cfg.intro && e.studio && STUDIOS[e.studio]) { mode = 'intro'; introT = 0; synth.sting(STUDIOS[e.studio].sting); } else { mode = 'title'; titleT = 0; } }
+  let thumbsAsked = false; const askThumbs = () => { if (thumbsAsked) return; thumbsAsked = true; for (const e of [...LIST, ...MEDIA]) pic(thumbOf(e)); };
   function goHome() { if (cur && cur.exit && cur.init) cur.exit(); synth.stopAll(); state = 'home'; ext = null; cur = null; homeT = 1; welcome(); gscore(); redraw = true; for (const k in held) held[k] = false; }
   const NAV = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Enter', 'Backspace', 'KeyP', 'ShiftLeft', 'ShiftRight', 'KeyZ']);
   const isGo = k => k === 'Enter' || k === 'Space';
@@ -585,14 +758,17 @@ export function createConsole(canvas, audio, host = {}) {
       if (synth.music.on && !(state === 'game' && mode === 'play' && focused)) synth.music.stop();
       if (state === 'game' && !focused && mode === 'play') { mode = 'pause'; redraw = true; for (const k in held) held[k] = false; }
       const frozen = state === 'game' && (mode === 'pause' || (!focused && mode !== 'title' && mode !== 'intro'));
-      if (frozen) { if (!redraw) return false; lastDt = 0; draw(focused); redraw = false; return true; }
+      const live = GD.on || GD.t > 0 || ov || toast || TQ.length; if (frozen && !live) { if (!redraw) return false; lastDt = 0; draw(focused); redraw = false; return true; }
+      if (frozen) { lastDt = dt; t += dt; draw(focused); redraw = false; return true; }
       if (!focused && (frame & 1) && !redraw) return false;/* idling in the room: half rate */
       if (!focused) dt *= 2; lastDt = dt; t += dt; shake = Math.max(0, shake - dt);
-      if (state === 'boot') { bootT += dt; if (bootT > BOOT) { state = 'home'; homeT = 0; } } else if (state === 'home') homeT += dt;
+      if (state === 'boot') { askThumbs(); bootT += dt; if (bootT > BOOT) { state = 'home'; homeT = 0; } } else if (state === 'home') homeT += dt;
       else if (state === 'game') { if (mode === 'play') { cur.step(dt); stepParts(dt); } else if (mode === 'over') { overT += dt; stepParts(dt); } else if (mode === 'title') titleT += dt; else if (mode === 'intro') introT += dt; }
       draw(focused); redraw = false; return true; },
     key(code, down) { if (ext) return false;
       if (state === 'standby') { if (down && isGo(code)) { state = 'boot'; bootT = 0; dsnd('boot'); return true; } return false; }
+      if ((state === 'home' || state === 'game') && (code === 'KeyG' || GD.on || ov)) { if (!down) return true; redraw = true;/* (the guide, and the sheets over the dashboard: theirs, every key) */
+        if (GD.on) guideKey(code); else if (ov) { if (code === 'KeyG' && ov !== 'editor') { ov = null; guide(true); } else ovKey(code); } else guide(true); return true; }
       const playing = state === 'game' && mode === 'play'; if (!playing && !NAV.has(code)) return false; if (!down) { held[code] = false; return true; } redraw = true;
       if (state === 'boot') { if (isGo(code) && bootT > .3) { state = 'home'; homeT = 0; } return true; }
       if (state === 'home') { homeKey(code); return true; }
@@ -604,7 +780,7 @@ export function createConsole(canvas, audio, host = {}) {
       if (code === 'KeyP' || code === 'Enter') { mode = 'pause'; SFX.move(); for (const k in held) held[k] = false; return true; }
       held[code] = true; if (cur.press) cur.press(code); return true; },
     // one step out: a game → the dashboard → standby; false when there is nothing left to step out of
-    back() { redraw = true; if (state === 'game') { dsnd('back'); goHome(); return true; }
+    back() { redraw = true; if (ov === 'editor') { ovKey('KeyC'); return true; } if (ov) { closeOv(); return true; } if (GD.on) { guide(false); return true; } if (state === 'game') { dsnd('back'); goHome(); return true; }
       if (state === 'home' || state === 'boot') { state = 'standby'; dsnd('back'); return true; } return false; },
     // the set went off, or Miko left the flat: a game in progress is let go (its 3D picture and scene with it)
     sleep() { if (state === 'game') goHome(); synth.stopAll(); },

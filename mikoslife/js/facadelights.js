@@ -171,7 +171,7 @@ function buildLED() {
 export function buildFacadeLights() {
   const t0 = performance.now();
   try { WASH = buildWash(); } catch (e) { console.warn('[facade] uplights', e); }
-  try { LED = buildLED(); } catch (e) { console.warn('[facade] led towers', e); }
+  /* (2026-12-12, the owner: no media facades on the far towers: they keep their own city texture) */
   console.info('[facade]', INFO.lit + '/' + INFO.buildings, 'old buildings lit,', INFO.quads, 'washes,', TOWERS.length, 'LED towers,', Math.round(performance.now() - t0), 'ms');
 }
 /* each frame: the night weight from the lamps' switch; hidden (no draw) by day */

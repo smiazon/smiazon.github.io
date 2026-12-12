@@ -15,8 +15,10 @@ AU.held=!/[?&]nointrohold\b/.test(location.search);
 export function releaseAudio(sec=1.5){AU.held=false;AU.heldEnd=performance.now();const c=AU.ctx,g=AU.gate;if(!c||!g)return;const t=c.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+sec);}
 export function initAudio(){
   if(AU.ctx)return;const ctx=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=ctx;
-  const master=ctx.createGain();master.gain.value=AU.on?0.9:0;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=20000;lp.Q.value=0.8;master.connect(lp);lp.connect(comp);const gate=ctx.createGain();gate.gain.value=AU.held?0:1;comp.connect(gate);gate.connect(ctx.destination);AU.gate=gate;/* (the intro's hold: releaseAudio) */AU.master=master;AU.lp=lp;/* (the muffle: see muffle()) */
-  AU.music=ctx.createGain();AU.music.connect(master);AU.outside=ctx.createGain();AU.outLP=ctx.createBiquadFilter();AU.outLP.type='lowpass';AU.outLP.frequency.value=20000;AU.outLP.Q.value=0.5;AU.outside.connect(AU.outLP);AU.outLP.connect(master);/* (in the flat the street comes through its glass: occlusion below) */AU.amb=ctx.createGain();AU.amb.connect(AU.outside);/* (outside: the city's beds and the stages, silenced in the flat) */AU.sfx=ctx.createGain();AU.sfx.connect(master);window.__mikoAudioCtx=ctx;window.__mikoAudioOut=AU.sfx;/* (for small UI sounds in modules that don't import audio: they still go through the master, so mute holds) */
+  const master=ctx.createGain();master.gain.value=AU.on?0.9:0;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=20000;lp.Q.value=0.8;master.connect(lp);lp.connect(comp);const gate=ctx.createGain();gate.gain.value=AU.held?0:1;
+  /* (2026-12-12, the mix) the player's Master level, then a brick-wall limiter last, so a pile of loud things never clips */const mixG=ctx.createGain(),lim=ctx.createDynamicsCompressor();lim.threshold.value=-2;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.002;lim.release.value=0.15;comp.connect(mixG);mixG.connect(lim);lim.connect(gate);AU.mixG=mixG;AU.lim=lim;gate.connect(ctx.destination);AU.gate=gate;/* (the intro's hold: releaseAudio) */AU.master=master;AU.lp=lp;/* (the muffle: see muffle()) */
+  /* (2026-12-12, the mix) two dips (duck): the street and the music step back under a reward or a memory; AU.mus is the music bus (the opening's theme) */AU.duckA=ctx.createGain();AU.duckA.connect(master);AU.duckM=ctx.createGain();AU.duckM.connect(master);AU.mus=ctx.createGain();AU.mus.connect(AU.duckM);
+  AU.music=ctx.createGain();AU.music.connect(AU.duckM);AU.outside=ctx.createGain();AU.outLP=ctx.createBiquadFilter();AU.outLP.type='lowpass';AU.outLP.frequency.value=20000;AU.outLP.Q.value=0.5;AU.outside.connect(AU.outLP);AU.outLP.connect(AU.duckA);/* (in the flat the street comes through its glass: occlusion below) */AU.amb=ctx.createGain();AU.amb.connect(AU.outside);/* (outside: the city's beds and the stages, silenced in the flat) */AU.sfx=ctx.createGain();AU.sfx.connect(master);window.__mikoAudioCtx=ctx;window.__mikoAudioOut=AU.sfx;/* (for small UI sounds in modules that don't import audio: they still go through the master, so mute holds) */
   // reverb
   const rev=ctx.createConvolver();const len=ctx.sampleRate*2.8,ib=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){const d=ib.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);}rev.buffer=ib;const revG=ctx.createGain();revG.gain.value=0.35;rev.connect(revG);revG.connect(master);AU.rev=rev;
   // noise buffers
@@ -41,8 +43,35 @@ export function initAudio(){
   if(hasMedia('audio/loops/rain.mp3')){const el=new Audio('audio/loops/rain.mp3');el.loop=true;el.preload='none';const g=ctx.createGain();g.gain.value=0;ctx.createMediaElementSource(el).connect(g);g.connect(AU.amb);AU.rainRec={el,g,ok:true,quiet:0};el.addEventListener('error',()=>{AU.rainRec.ok=false;});}
   /* the wind: a recording of wind in trees (audio/free/ambience/wind.m4a, CC0) in place of the band of noise, the same way */
   if(hasMedia('audio/free/ambience/wind.m4a')){const el=new Audio('audio/free/ambience/wind.m4a');el.loop=true;el.preload='none';const g=ctx.createGain();g.gain.value=0;ctx.createMediaElementSource(el).connect(g);g.connect(AU.amb);AU.windRec={el,g,ok:true,quiet:0};el.addEventListener('error',()=>{AU.windRec.ok=false;});}
+  applyMix();
   loadSfxFiles();
 }
+/* ------------------------------------------------------------------ the mix (2026-12-12, measured: scratchpad SOUND_MIX.md)
+   Where each kind of sound sits, by loudness at the speakers (momentary max, LUFS, at the source): the find fanfare on top (-16), the big rewards
+   under it (all the lights -17, unlock and wish -23, the lights' chime and the stamp -26), Miko's bark (-22), the world's loudest at the source (trains,
+   the ship, the bell, fireworks: -17 to -21), the soft pickup jingle (-35, the owner's), her paws (-41 to -43), the street's beds round them (-30 to
+   -44 at full weight, they were -18 to -37), the menus' pencil sounds quietest (-45 to -52). The radio is trimmed to sit with the game (-21). The
+   player's four levels (Settings) scale
+   the buses: Master (after the master's compressor, before the limiter), Music and radio (AU.mus, the radio), Effects (AU.sfx, the menus' sounds),
+   Ambience (AU.amb). Kept in miko.mix, a setting (New game keeps it). */
+const AMB_TRIM=0.5;/* (the street's beds and layers, 6 dB down, so her paws come through) */
+export const MIX={master:100,music:100,sfx:100,amb:100};try{const m=JSON.parse(localStorage.getItem('miko.mix')||'{}');for(const k in MIX)if(m[k]>=0&&m[k]<=100)MIX[k]=m[k];}catch(e){}
+const lvl=v=>Math.pow(Math.max(0,Math.min(100,v))/100,2);/* (a slider's step to a gain: halfway is about 12 dB down) */
+export function applyMix(){AU.mixRadio=lvl(MIX.master)*lvl(MIX.music);AU.uiK=2*lvl(MIX.master)*lvl(MIX.sfx);/* (the menus' sounds: their own context, so the master's level by hand; 6 dB up from before) */
+  try{window.__mikoMix=AU;window.__mikoRadioVol&&window.__mikoRadioVol();}catch(e){}const c=AU.ctx;if(!c||!AU.mixG)return;const t=c.currentTime,to=(g,v)=>{g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(v,t,0.05);};
+  to(AU.mixG,lvl(MIX.master));to(AU.mus,lvl(MIX.music));to(AU.sfx,lvl(MIX.sfx));to(AU.amb,AMB_TRIM*lvl(MIX.amb));}
+const STEPS=[0,10,20,30,40,50,60,70,80,90,100];
+export const SND_SETTINGS=[['master','Master'],['music','Music and radio'],['sfx','Effects'],['amb','Ambience']].map(([k,name])=>({id:'mix_'+k,name,key:'',vals:STEPS,stop:true,lab:v=>String(v),get:()=>MIX[k],
+  set:v=>{MIX[k]=v;applyMix();try{localStorage.setItem('miko.mix',JSON.stringify(MIX));}catch(e){}}}));
+/* the dips: duck(k, sec) takes the street, the music and the radio down to k for sec seconds (the deepest of several wins, the longest holds);
+   a memory on screen holds them down too. Down in ~0.2 s, back up over ~1.5 s (duckTick, every frame from updateAudioMix) */
+const DK={k:1,until:0,cur:1};
+export function duck(k,sec){const now=performance.now();DK.k=now<DK.until?Math.min(DK.k,k):k;DK.until=Math.max(DK.until,now+sec*1000);duckTick();}
+function duckTick(){const now=performance.now(),st=window.__mikoStory,mem=st&&((st.MEM&&st.MEM.on)||(st.END&&st.END.on));let k=now<DK.until?DK.k:1;if(mem)k=Math.min(k,0.6);
+  if(Math.abs(k-DK.cur)<1e-3)return;const down=k<DK.cur;DK.cur=k;const c=AU.ctx;
+  if(c&&AU.duckA){const t=c.currentTime;for(const g of [AU.duckA.gain,AU.duckM.gain]){g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.setTargetAtTime(k,t,down?0.06:0.5);}}
+  try{window.__mikoRadioDip&&window.__mikoRadioDip(k,down?200:1600);}catch(e){}}
+AU.duck=duck;applyMix();/* (the menus' sound level and the radio's, before the game's audio starts) */
 
 // --------------------------------------------------------------- jazz generator
 const PROGS=[
@@ -115,12 +144,12 @@ export async function loadSfxFiles(){if(!AU.ctx)return;if(sfxLists++)await refre
   if(!own.discover)delete SFX_FILES.discover;/* (2026-12-12: a place found plays our own fanfare, not the free glockenspiel take: the two fought) */
   for(const f of listMedia('audio/tv/shared'))if(/^kit_\w+\.m4a$/.test(f)&&!SFX_FILES[nm(f)])SFX_FILES[nm(f)]=['audio/tv/shared/'+f];/* (the flat's drum kit: the Fanal's kit samples, Virtuosity Drums, CC0) */
   if(!own.crunch&&!free.crunch&&hasMedia('audio/tv/shared/snow_1.m4a'))SFX_FILES.crunch=[1,2,3,4].map(i=>'audio/tv/shared/snow_'+i+'.m4a').filter(hasMedia);/* (a paw in the snow: the Fanal's snow steps, Corsica_S, CC0) */
-  if(Q.low)for(const k in SFX_FILES)SFX_FILES[k]=SFX_FILES[k].slice(0,3);
+  if(Q.lowDev)for(const k in SFX_FILES)SFX_FILES[k]=SFX_FILES[k].slice(0,3);
   if(files.length)console.info('[sfx] your recordings:',Object.keys(SFX_FILES).join(', '));
   for(const k of SFX_WARM)if(SFX_FILES[k])sfxLoad(k);return SFX_FILES;}
 function toMono(b){if(b.numberOfChannels<2)return b;const m=AU.ctx.createBuffer(1,b.length,b.sampleRate),o=m.getChannelData(0),n=b.numberOfChannels;for(let c=0;c<n;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)o[i]+=d[i]/n;}return m;}
 function sfxLoad(type){if(SFX_PEND[type])return SFX_PEND[type];const L=SFX_FILES[type]||[];
-  return SFX_PEND[type]=Promise.all(L.map(async f=>{try{const r=await fetch(f);if(!r.ok)return null;let b=await AU.ctx.decodeAudioData(await r.arrayBuffer());if(Q.low)b=toMono(b);return b;}catch(e){console.info('[sfx] could not decode',f);return null;}}))
+  return SFX_PEND[type]=Promise.all(L.map(async f=>{try{const r=await fetch(f);if(!r.ok)return null;let b=await AU.ctx.decodeAudioData(await r.arrayBuffer());if(Q.lowDev)b=toMono(b);return b;}catch(e){console.info('[sfx] could not decode',f);return null;}}))
     .then(B=>{B=B.filter(Boolean);if(B.length)SFX_BUF[type]=B;else delete SFX_FILES[type];return B.length;});}
 /* for the modules with sounds of their own (the flat, the radio, the pig, the festival...): a take of a recording, decoded, or null (and it starts
    loading, so the next time it's there); the caller makes its synth sound instead when null */
@@ -139,8 +168,12 @@ let playerPos={x:0,z:0};
 export function setListener(p){playerPos=p;AU.listener=p;}
 /* the real recordings (audio/oneshots, cut from field recordings) arrive normalised: each one's level in the mix, how much its pitch wanders
    from take to take (so a bark is never the same bark twice), and how much of it goes to the reverb (far things are wetter) */
-const FILE_GAIN={bark:0.42,sniff:0.22,pant:0.2,gull:0.14,flap:0.26,coo:0.14,bell:0.4,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.24,meow:0.22,fwboom:0.7,trainhorn:0.4,shiphorn:0.42,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22,
-  /* the free ones (audio/free/sfx), near the synth's own level */splash:0.5,step_soil:0.5,step_stone:0.5,step_wood:0.5,step_grass:0.5,step_soft:0.5,jet:0.35,crunch:0.8,discover:0.16,unlock:0.15,stamp:0.35,arrive:0.1,clink:0.08,wish:0.14,mr73:0.3,scan:0.8,squeak:0.1,chitter:0.12,siren:0.06,crackle:0.12,chimes:0.08,rustle:0.08,buzz:0.035,boat:0.12,clack:0.8,thunder:0.45};
+const FILE_GAIN={bark:0.32,sniff:0.13,pant:0.14,gull:0.14,flap:0.26,coo:0.14,bell:0.28,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.15,meow:0.15,fwboom:0.7,trainhorn:0.25,shiphorn:0.3,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22,
+  /* the free ones (audio/free/sfx), near the synth's own level */splash:0.7,step_soil:4.2,step_stone:3.4,step_wood:4,step_grass:2,step_soft:3.4,jet:0.35,crunch:0.8,discover:0.16,unlock:0.2,stamp:0.35,arrive:0.1,clink:0.08,wish:0.18,mr73:0.3,scan:0.3,squeak:0.1,chitter:0.12,siren:0.06,crackle:0.12,chimes:0.08,rustle:0.08,buzz:0.035,boat:0.12,clack:0.45,thunder:0.45,
+  /* (2026-12-12, the mix: measured, SOUND_MIX.md) the loud ones at the source down to the world's ceiling (~-18 LUFS: the trains, the ship, the clack, the bell, the
+     drone's scan), Miko's bark a little down (-22) and her sniff, hiss, pant and jump (a hot take, peak -5 dB) under it, the earned ones (unlock,
+     wish) up a little, the lights' chime (a take at full level, peak -5 dB, over the rewards) down to sit with them. Her paws: the ground's takes came in 15 to 20 dB under her own step,
+     lost under the street; now every paw sits at about -42 LUFS (her own step 2 dB up, still soft) with the street's beds 6 dB down under them (AMB_TRIM) */jump:0.5,step:1.2,chime:0.6};
 /* (2026-12-06, the owner: Miko's bark a little higher, an Italian greyhound's) */const FILE_PITCH={bark:1.22};/* (hers only: the town's dogs bark from a place, x given) */
 const FILE_RATE={chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01,splash:0.08,step_soil:0.06,step_stone:0.06,step_wood:0.06,step_grass:0.06,step_soft:0.06,jet:0.04,crunch:0.06,clink:0.08,squeak:0.06,chitter:0.06,crackle:0.05,rustle:0.06,boat:0.04,clack:0.05,thunder:0.1,drip:0.1,discover:0,unlock:0,arrive:0,wish:0,mr73:0};
 const FILE_WET={chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12,discover:0.3,unlock:0.3,arrive:0.3,wish:0.35,clink:0.2,chimes:0.3,siren:0.3,boat:0.2,thunder:0.3,mr73:0.1,jet:0.2};
@@ -153,9 +186,12 @@ const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer
 const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
 /* how far each placed sound carries (m, to silence): most die out within a street (26); the big ones carry, the small ones only close */
 const RANGE={terrmusic:38,xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18,clapper:34,bullhorn:48,crewchat:22};
+/* the rewards the rest steps back for: [down to, for seconds] (the find's fanfare the deepest and longest) */
+const DUCK={discover:[0.35,2.6],win:[0.45,3.4],wish:[0.6,2.6],unlock:[0.6,2.2],jingle:[0.7,1.8],chime:[0.75,1.4]};
 const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE[type]||26;
 export function sfx(type,x,z,extra){
   const ctx=AU.ctx;if(!ctx||!AU.on)return;
+  if(x===undefined&&DUCK[type])duck(...DUCK[type]);/* (a reward: the street, the music and the radio dip under it: the mix) */
   if(AU.log&&x!==undefined)AU.log.push([type,+x.toFixed(1),+z.toFixed(1),+Math.hypot(x-playerPos.x,z-playerPos.z).toFixed(1),rangeOf(type,extra)]);/* (tests: what played where) */
   if(SFX_FILES[type]&&!SFX_BUF[type]&&!AU.synthOnly){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&(type==='thunder'||performance.now()-t1<600))sfx(type,x,z,extra);});return;}/* (first time: fetched and decoded, then played if that took under 0.6 s; thunder may come late) */
   if(AU.indoor&&x!==undefined&&Math.hypot(x-playerPos.x,z-playerPos.z)>4)return;/* in the flat: nothing from outside (Miko's own sounds still play) */
@@ -302,7 +338,7 @@ function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone,
 }
 AU.tick=ambientOneShots;/* (tests: a tick by hand) */
 export function updateAudioMix(dt){
-  if(!AU.ctx)return;const L=AU.L,k=Math.min(1,dt*1.5),set=(g,v)=>{g.gain.value+=(v-g.gain.value)*k;};
+  if(!AU.ctx)return;duckTick();const L=AU.L,k=Math.min(1,dt*1.5),set=(g,v)=>{g.gain.value+=(v-g.gain.value)*k;};
   const a=AU.vol.amb,RR=AU.rainRec,rec=RR&&RR.ok;set(L.rain,rec?0:0.05*AU.rainAmt*a);
   if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){RR.el.play().then(()=>{if(isFinite(RR.el.duration))RR.el.currentTime=Math.random()*(RR.el.duration-20);}).catch(()=>{});}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}const WR=AU.windRec,wrec=WR&&WR.ok;if(wrec){const v=AU.on?Math.min(1,AU.wind||0)*0.55*a:0;set(WR.g,v);if(v>0.005){WR.quiet=0;if(WR.el.paused){WR.el.play().then(()=>{if(isFinite(WR.el.duration))WR.el.currentTime=Math.random()*Math.max(0,WR.el.duration-10);}).catch(()=>{});}}else if((WR.quiet+=dt)>6&&!WR.el.paused)WR.el.pause();}
   set(L.hum,AU.bedRec&&AU.bedRec.city?0:0.22*a);/* (the hum gives way to a recorded city bed) */set(L.water,AU.water*0.6*a);set(L.traffic,AU.traffic*0.5*a);set(L.wind,wrec?0:AU.wind*0.12*a);set(L.crickets,AU.crickets*0.5*a);set(L.crowd,AU.crowd*0.18*a);set(L.highway,AU.highway*0.25*a);

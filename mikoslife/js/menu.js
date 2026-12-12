@@ -7,7 +7,7 @@
 // ============================================================================
 import { has as hasMedia } from './media.js';
 import { S, setStyle, compMat, STYLES, RES, setRes, renderFrame } from './core.js';
-import { AU } from './audio.js';
+import { AU, SND_SETTINGS } from './audio.js';
 import { setRadioMute } from './radio.js';
 import { heightAt } from './world.js';
 import { PLACES, exploreProgress, isFound } from './explore.js';
@@ -64,13 +64,14 @@ function setSound(on) { AU.on = on; if (AU.master) AU.master.gain.value = on ? 0
   const im = intro(); if (im) { im.muted = !on; if (on && im.paused && !playing()) im.play().catch(() => {}); } LS('miko.introSound', on ? '1' : '0'); LS('miko.sound', on ? '1' : '0'); }
 export const SETTINGS = [
   { id: 'sound', name: 'Sound', key: 'N', vals: [false, true], lab: v => v ? 'On' : 'Off', get: soundOn, set: setSound },
+  ...SND_SETTINGS,/* (2026-12-12: Master, Music and radio, Effects, Ambience: audio.js, kept in miko.mix) */
   { id: 'grain', name: 'Film grain', key: 'G', vals: [false, true], lab: v => v ? 'On' : 'Off', get: () => { wxReady(); return !!S.grain; }, set: v => { wxReady(); S.grain = v; compMat.uniforms.grain.value = v ? 1 : 0; LS('miko.grain', v ? '1' : '0'); } },
   { id: 'fpv', name: 'Camera', key: 'U', vals: [false, true], lab: v => v ? "Miko's eyes" : 'Behind Miko', get: () => !!S.fpv, set: v => { S.fpv = v; LS('miko.fpv', v ? '1' : '0'); } },
   { id: 'picture', name: 'Picture', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Quality' : v === 'fps' ? 'Max fps' : 'Balanced', get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
   { id: 'hud', name: 'HUD', key: 'H', vals: [true, false], lab: v => v ? 'Shown' : 'Hidden', get: () => S.hud !== false, set: v => { S.hud = v; document.body.classList.toggle('nohud', !v); } },
   ...CTL_SETTINGS,
 ];
-export function stepSetting(id, d = 1) { const s = SETTINGS.find(q => q.id === id); if (!s) return; const n = s.vals.length, i = Math.max(0, s.vals.indexOf(s.get())); s.set(s.vals[(i + d + n) % n]); }
+export function stepSetting(id, d = 1) { const s = SETTINGS.find(q => q.id === id); if (!s) return; const n = s.vals.length, i = Math.max(0, s.vals.indexOf(s.get())); s.set(s.vals[s.stop ? Math.max(0, Math.min(n - 1, i + d)) : (i + d + n) % n]); }/* (stop: a level stops at its ends, no wrap from loud to silent) */
 function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { const s = SETTINGS.find(q => q.id === b.dataset.set), v = s.get();
   b.querySelector('.val b').textContent = s.lab(v); const sw = b.querySelector('.sw'); if (sw) sw.classList.toggle('on', !!v); b.setAttribute('aria-label', `${s.name}: ${s.lab(v)}`); }); }
 
@@ -103,7 +104,7 @@ export const VIEWS = {
     init: body => { body.querySelectorAll('figure').forEach(f => f.onclick = () => openPhoto(+f.dataset.i, () => refill(body))); } },
   settings: { title: 'Settings', sub: () => '',
     html: () => `<div class="sets">${SETTINGS.map(s => `<button class="set" data-nav data-set="${s.id}"><span class="nm">${s.name}</span><span class="val">${s.vals.length === 2 ? '<span class="sw"></span>' : '<i class="ar">‹</i>'}<b></b>${s.vals.length === 2 ? '' : '<i class="ar">›</i>'}</span></button>`).join('')}</div>`,
-    init: body => { body.querySelectorAll('.set').forEach(b => b.onclick = () => { stepSetting(b.dataset.set, 1); paintSettings(body); }); paintSettings(body); },
+    init: body => { body.querySelectorAll('.set').forEach(b => b.onclick = e => { const ar = e && e.target.closest && e.target.closest('.ar'); stepSetting(b.dataset.set, ar && ar.textContent === '‹' ? -1 : 1); paintSettings(body); });/* (the ‹ arrow by mouse: one step down) */ paintSettings(body); },
     side: (body, item, d) => { if (item && item.dataset.set) { stepSetting(item.dataset.set, d); paintSettings(body); return true; } return false; } },
   keys: { title: 'Controls', sub: () => '',/* (first the actions, each with its key and its pad button: Enter or a click to change one, left and right for which) */
     init: bindInit, side: bindSide,
@@ -150,7 +151,7 @@ export function uiSnd(k) {
   try { if (!soundOn()) return; if (!UA) { UA = new (window.AudioContext || window.webkitAudioContext)(); const n = UA.sampleRate * 0.4 | 0, b = UA.createBuffer(1, n, UA.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; UN = b; }
     if (UA.state === 'suspended') UA.resume(); const t = UA.currentTime + 0.005;
     const stroke = (at, dur, f0, f1, g, q = 1.4) => { const s = UA.createBufferSource(), f = UA.createBiquadFilter(), a = UA.createGain(); s.buffer = UN; f.type = 'bandpass'; f.Q.value = q;
-      f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + dur); a.gain.setValueAtTime(0.0001, at); a.gain.exponentialRampToValueAtTime(g, at + Math.min(0.012, dur / 3)); a.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + dur); a.gain.setValueAtTime(0.0001, at); a.gain.exponentialRampToValueAtTime(Math.max(1e-4, g * (AU.uiK ?? 1)), at + Math.min(0.012, dur / 3));/* (AU.uiK: the Master and Effects levels, audio.js) */ a.gain.exponentialRampToValueAtTime(0.0001, at + dur);
       s.connect(f).connect(a).connect(UA.destination); s.start(at, Math.random() * 0.3); s.stop(at + dur + 0.02); };
     if (k === 'move') stroke(t, 0.045, 3400, 2600, 0.035, 2.2);/* a page edge under the thumb */
     else if (k === 'ok') { stroke(t, 0.07, 1900, 3200, 0.05); stroke(t + 0.075, 0.11, 2600, 1500, 0.04); }/* a quick pencil tick */

@@ -46,6 +46,14 @@ export const BED_INFO = {
   underpass: { label: 'Under the overpass',        col: '#9a9a9a', gain: 0.80 },
 };
 const EXT = /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
+/* (2026-12-12, the mix: audio.js) each recording's own loudness (EBU R128, integrated, measured: scratchpad SOUND_MIX.md): they came in from -28 to -14 LUFS,
+   so a bed's level said more about its file than its place. Each is brought to -22 (down as far as it needs, up 2 dB at most), then BED_INFO's gain
+   and the map do the rest. A new file not listed here plays as it is */
+const BED_LUFS = { 'audio/ambience/canal.mp3': -25.4, 'audio/ambience/city.mp3': -20.2, 'audio/ambience/cobble.mp3': -24.7, 'audio/ambience/open.mp3': -14.0, 'audio/ambience/park.mp3': -15.4,
+  'audio/ambience/plaza.mp3': -27.7, 'audio/ambience/port.mp3': -23.1, 'audio/ambience/water.mp3': -25.4, 'audio/free/ambience/cafe.m4a': -22.1, 'audio/free/ambience/city.m4a': -21.1,
+  'audio/free/ambience/fair.m4a': -22.1, 'audio/free/ambience/highway.m4a': -21.1, 'audio/free/ambience/marina.m4a': -22.5, 'audio/free/ambience/park.m4a': -24.0,
+  'audio/free/ambience/traffic.m4a': -21.1, 'audio/free/ambience/underpass.m4a': -21.1 };
+const bedTrim = path => { const L = BED_LUFS[path]; return L === undefined ? 1 : Math.max(0.3, Math.min(1.26, Math.pow(10, (-22 - L) / 20))); };
 const beds = {};            // id -> { el, g, quiet }
 const shots = {};           // one-shot id -> url
 let found = false, probeT = 0, W = null, hornT = 40, LOUD = 0.3;
@@ -62,7 +70,7 @@ async function discover() {
   for (const [dir, f] of files) { const id = f.replace(EXT, '').toLowerCase(); if (!SOUND_BEDS.includes(id) || beds[id]) continue;
     const el = new Audio(dir + encodeURIComponent(f)); el.loop = true; el.preload = 'metadata'; el.crossOrigin = 'anonymous';
     const src = AU.ctx.createMediaElementSource(el), g = AU.ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(AU.amb);
-    beds[id] = { el, g, quiet: 99 }; }
+    beds[id] = { el, g, quiet: 99, trim: bedTrim(dir + f) }; }
   AU.bedRec = beds;/* (audio.js: the always-on synth hum gives way to a recorded city bed) */
   for (const f of await listDir('audio/oneshots')) shots[f.replace(EXT, '').toLowerCase()] = 'audio/oneshots/' + encodeURIComponent(f);
   const ids = Object.keys(beds); console.info('[ambience] recorded beds:', ids.length ? ids.join(', ') : 'none yet (using synthesized layers)', Object.keys(shots).length ? '· one-shots: ' + Object.keys(shots).join(', ') : '');
@@ -96,7 +104,7 @@ export function updateAmbience(dt, x, z, y) {
   for (const id in beds) tot += W[id] * BED_INFO[id].gain;
   const norm = tot > 1.3 ? 1.3 / tot : 1;
   for (const id in beds) {
-    const lb = LOUD_BED[id], b = beds[id]; let target = AU.on ? W[id] * BED_INFO[id].gain * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) * todBed(id) : 0;
+    const lb = LOUD_BED[id], b = beds[id]; let target = AU.on ? W[id] * BED_INFO[id].gain * b.trim * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) * todBed(id) : 0;
     if (RARE[id] && b.el.src.includes('audio/ambience/')) { if (target > 0.004) { if (b.off === undefined) { b.off = Math.random() >= RARE[id]; probeT = 0; } b.away = 0; } else if ((b.away = (b.away || 0) + dt) > 20) b.off = undefined;/* (a new visit, a new roll) */
       if (b.off) target = 0; }
     b.g.gain.setTargetAtTime(target, t, 0.8);

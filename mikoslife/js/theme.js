@@ -27,7 +27,7 @@ function ensureBus() {
   const c = AU.ctx; if (!c || TH.bus) return !!TH.bus;
   TH.bus = c.createGain(); TH.bus.gain.value = 0; TH.duckG = c.createGain(); TH.duckG.gain.value = 1;
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; lp.Q.value = 0.4;
-  TH.bus.connect(lp); lp.connect(TH.duckG); TH.duckG.connect(AU.master || c.destination);
+  TH.bus.connect(lp); lp.connect(TH.duckG); TH.duckG.connect(AU.mus || AU.master || c.destination);/* (the music bus: the Music level and the dips, audio.js) */
   if (AU.rev) { const s = c.createGain(); s.gain.value = 0.55; lp.connect(s); s.connect(AU.rev); }/* (the flat's air: the game's own reverb) */
   return true;
 }
@@ -35,7 +35,7 @@ function ensureBus() {
 function piano(c, t, m, v, dur) {
   const f = hz(m), g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(4200, f * 5); lp.Q.value = 0.3;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(v * 0.32, t + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 2.2);
-  const parts = Q.low ? [[1, 'sine', 1]] : [[1, 'sine', 1], [2, 'triangle', 0.22], [3, 'sine', 0.06]];
+  const parts = Q.lowDev ? [[1, 'sine', 1]] : [[1, 'sine', 1], [2, 'triangle', 0.22], [3, 'sine', 0.06]];
   for (const [k, ty, a] of parts) { const o = c.createOscillator(), og = c.createGain(); o.type = ty; o.frequency.value = f * k; o.detune.value = (Math.random() - 0.5) * 4; og.gain.value = a; o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + 2.4); }
   lp.connect(g); g.connect(TH.bus);
 }
@@ -43,7 +43,7 @@ function piano(c, t, m, v, dur) {
 function pad(c, t, tones, len, v) {
   const g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 760; lp.Q.value = 0.5;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + Math.min(1.8, len * 0.45)); g.gain.setValueAtTime(v, t + len); g.gain.linearRampToValueAtTime(0.0001, t + len + 2.2);
-  for (const m of tones) for (const d of Q.low ? [0] : [-7, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + len + 2.4); }
+  for (const m of tones) for (const d of Q.lowDev ? [0] : [-7, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + len + 2.4); }
   lp.connect(g); g.connect(TH.bus);
 }
 function playStep(c, s, t) {

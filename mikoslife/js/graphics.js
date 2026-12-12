@@ -47,6 +47,8 @@ function offer() { if (LG('miko.gfxAsked') === '1') return; LS('miko.gfxAsked', 
 /* the first 20 s of real play: frames counted only while the town is on screen and moving (not under a menu, the map, a hidden tab); a gap
    over a quarter second (a tab switch, a load) is left out */
 const W = { t: 0, n: 0, last: 0, done: Q.gfx === 'light' || LG('miko.gfxAsked') === '1' };
+/* the opening (onboard.js: miko.intro holds its step till it's 'done') isn't play yet: the 20 s start at the hand-over, once she's out on her own */
+let obT = 0, obV = false; const opening = () => { const n = performance.now(); if (n - obT > 1000) { obT = n; const v = LG('miko.intro'); obV = v !== null && v !== 'done'; } return obV; };
 function watch(now) {
   const B = document.body.classList;
   if (Q.gfx === 'light') W.done = true;
@@ -54,7 +56,7 @@ function watch(now) {
   if (W.done && W.applied) return;
   requestAnimationFrame(watch);
   if (W.done) return;
-  const live = B.contains('playing') && !document.hidden && !S.menuOpen && !B.contains('menuon') && !B.contains('tvfull') && !(document.getElementById('map') || {}).classList?.contains('open');
+  const live = B.contains('playing') && !B.contains('waking') && !B.contains('obscene') && !B.contains('tlapse') && !opening() && !document.hidden && !S.menuOpen && !B.contains('menuon') && !B.contains('tvfull') && !(document.getElementById('map') || {}).classList?.contains('open');
   const dt = now - W.last; W.last = now;
   if (!live || dt > 250 || dt <= 0) return;
   W.t += dt; W.n++;

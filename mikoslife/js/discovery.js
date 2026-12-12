@@ -205,7 +205,7 @@ function celTick(now){if(!C.on)return;const dt=Math.min(0.05,(now-C.last)/1000)|
   if(C.on)requestAnimationFrame(celTick);}
 function celEnd(){if(!C.on||C.out)return;C.out=true;S.slowMo=1;S.fovPush=0;C.el.classList.add('out');C.el.classList.remove('in');C.T.push(setTimeout(celStop,520));}
 function celStop(){if(!C.on)return;C.on=false;C.T.forEach(clearTimeout);C.T=[];removeEventListener('keydown',celKey,true);removeEventListener('pointerdown',celKey,true);
-  S.slowMo=1;S.fovPush=0;C.el.classList.remove('on','in','out');C.P.length=0;C.g.clearRect(0,0,C.cv.width,C.cv.height);const d=C.done;C.done=null;if(d)try{d();}catch(e){console.warn('[discovery] after the find',e);}}
+  S.slowMo=1;S.fovPush=0;document.body.classList.remove('celebrating');C.el.classList.remove('on','in','out');C.P.length=0;C.g.clearRect(0,0,C.cv.width,C.cv.height);const d=C.done;C.done=null;if(d)try{d();}catch(e){console.warn('[discovery] after the find',e);}}
 /* any key (not one held from before, not in the first half second) or a tap: it ends sooner; the key still does its own thing */
 function celKey(e){if(!C.on||e.repeat||performance.now()-C.t0<600)return;celEnd();}
 export function celebrate(p,n,total,done){if(C.on)celStop();
@@ -213,7 +213,7 @@ export function celebrate(p,n,total,done){if(C.on)celStop();
   C.dpr=Math.min(1.5,devicePixelRatio||1);C.el.querySelector('.n').textContent=p.name;C.el.querySelector('.c').textContent=`${n} of ${total} places`;
   C.el.querySelector('.d').innerHTML=Array.from({length:total},(_,i)=>`<i class="${i<n-1?'on':i===n-1?'nw':''}"></i>`).join('');
   const [x,y]=placeXY(p);C.el.style.setProperty('--x',x+'px');C.el.style.setProperty('--y',y+'px');
-  C.on=true;C.out=false;C.done=done;C.P.length=0;C.t0=C.last=performance.now();burst(x,y);C.el.classList.remove('in','out');void C.el.offsetWidth;C.el.classList.add('on');
+  C.on=true;C.out=false;C.done=done;document.body.classList.add('celebrating');C.P.length=0;C.t0=C.last=performance.now();burst(x,y);C.el.classList.remove('in','out');void C.el.offsetWidth;C.el.classList.add('on');
   C.T.push(setTimeout(()=>{if(C.on&&!C.out)C.el.classList.add('in');},60));C.T.push(setTimeout(celEnd,3600));
   addEventListener('keydown',celKey,true);addEventListener('pointerdown',celKey,true);requestAnimationFrame(celTick);}
 export const celebrating=()=>C.on;

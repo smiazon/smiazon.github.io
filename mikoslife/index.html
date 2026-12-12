@@ -570,7 +570,7 @@ body.areaon #street{transition:none!important;opacity:0!important}
 
 /* ---- 1 · one message at a time (the visibility rules) ---- */
 /* a place found: the gilt frame runs round the whole screen, so nothing else stays in its corners or under the postcard */
-body.discovering :is(#hudstack,#street,#mode,#prompt,#homeprompt,.mk-prompt,#scent,#toast,#msg,#objective,#petcard,#tvhint){visibility:hidden!important}
+body:is(.discovering,.celebrating) :is(#hudstack,#street,#mode,#prompt,#homeprompt,.mk-prompt,#scent,#toast,#msg,#objective,#petcard,#tvhint,#minimap,#gfxhint){visibility:hidden!important}/* (a find: the ribbon alone; discovery.js sets .celebrating for its own moment too) */
 /* the glasses case and the radio come up from the bottom: the bottom-centre notes step aside (the prompts stay, riding over the panel: js/hud.js, 2026-12-06 the owner) */
 body:has(#specs.open) :is(#scent,#objective,#petcard,#tvhint),
 body:has(#radio.open) :is(#scent,#objective,#petcard,#tvhint){visibility:hidden!important}
@@ -1169,7 +1169,8 @@ body.playing #minimap.on{opacity:1!important}
 #mainmenu .card .x,#specs .x,#menu .back{color:var(--ek-ink)!important;background:transparent!important;border-color:transparent!important;text-shadow:none!important}
 #mainmenu .card .x:hover,#specs .x:hover,#menu .back:hover{background:var(--ek-wash)!important}
 @media (max-width:980px){#mainmenu.incard .shade{width:100vw!important;background:rgba(20,18,15,.4)!important;box-shadow:none!important}}
-@media (max-width:600px) and (orientation:portrait){#mainmenu.boot .shade,#mainmenu .shade{width:100vw!important;top:auto!important;height:62%;box-shadow:0 -1px 0 var(--ek-rule),0 -14px 36px rgba(10,8,6,.22)!important}}
+/* narrow windows (a phone, a slim pane): the paper is the whole page, top to bottom, so the title and every line sit on it (2026-12-12 QA: it used to cover the lower 62% only, the title ink on the night) */
+@media (max-width:700px){#mainmenu.boot .shade,#mainmenu .shade,#mainmenu.game .shade{width:100vw!important;top:0!important;bottom:0!important;height:auto!important;box-shadow:none!important}html:root body #mainmenu .vig{display:none}html:root body #mainmenu .sig.sig{color:var(--ek-ink-3);text-shadow:none}}
 
 /* ---- the ESC menu: a page held open at the left, fading in like a page turned ---- */
 #menu .scrim{background:rgba(20,18,15,.32)!important}
@@ -1391,7 +1392,7 @@ html.mkb2{--mkhA:var(--mkh2);--mkhB:var(--mkh0);--mkhC:var(--mkh1);--mkvA:var(--
 /* the stats and the badge grid: drawn, not printed (the grid's gaps were its lines) */
 .mkv .stats{position:relative;border-color:transparent!important}.mkv .stats div{position:relative;border-right-color:transparent!important}
 .mkv .stats::after{content:'';position:absolute;inset:-6px 0;background:var(--mkhA) 0 0/100% 12px no-repeat,var(--mkhB) 0 100%/100% 12px no-repeat;pointer-events:none}
-.mkv .stats div:nth-child(odd)::after{content:'';position:absolute;top:4px;bottom:4px;right:-6px;width:12px;background:var(--mkvA) 0 0/12px 100% no-repeat;opacity:.6;pointer-events:none}
+.mkv .stats div:nth-child(odd):not(:last-child)::after{content:'';position:absolute;top:4px;bottom:4px;right:-6px;width:12px;background:var(--mkvA) 0 0/12px 100% no-repeat;opacity:.6;pointer-events:none}
 .mkv .achs{position:relative;background:transparent!important;border-color:transparent!important}.mkv .ach{position:relative}
 .mkv .achs::after{content:'';position:absolute;inset:-6px;background:var(--mkhA) 0 0/100% 12px no-repeat,var(--mkvB) 0 0/12px 100% no-repeat;pointer-events:none}
 .mkv .ach::after{content:'';position:absolute;inset:0 -6px -6px 0;background:var(--mkhB) 0 100%/100% 12px no-repeat,var(--mkvA) 100% 0/12px 100% no-repeat;pointer-events:none}
@@ -1408,6 +1409,11 @@ html:root body #area .j{filter:url(#mkink)}
    over the town is drawn as a difference with what's behind it: over the dark street it stays white, over a white wall or the snow it turns dark,
    and it still boils through #mkink (the filter is applied first, then the blend) */
 html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#street,#achtoast,#objective,#area,#discover,.mk-chip,#itemchips span,#radiochip,#specschip){mix-blend-mode:difference}
+/* (2026-12-12 QA) on the bright looks (Nuit claire by day, no glasses' pixel print, Total eclipse's sepia) the difference ink sank into the
+   mid tones: there the prompts, chips, plaque and the night's card sit on a soft sheet of paper, dark ink, no blend */
+html:root:is([data-skin=nuit].skday,[data-skin=pixel],[data-skin=eclipse]) body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#street,#objective,.mk-chip,#mode,#scent){mix-blend-mode:normal!important;background:rgba(244,239,228,.86)!important;color:#2a241c!important;text-shadow:none!important;border-color:rgba(42,36,28,.4)!important;box-shadow:0 1px 10px rgba(20,16,12,.18)!important}
+html:root:is([data-skin=nuit].skday,[data-skin=pixel],[data-skin=eclipse]) body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#street,#objective,.mk-chip,#mode,#scent) *{color:#2a241c!important;text-shadow:none!important;border-color:rgba(42,36,28,.5)!important}
+html:root:is([data-skin=nuit].skday,[data-skin=pixel],[data-skin=eclipse]) body #objective .k{color:var(--ek-acc)!important}
 /* the find card: no paper, white words in a white line (the stamp keeps its red) */
 html:root body #discover{background:transparent!important;border:1.2px solid #f7f4ec!important;border-radius:3px 6px 4px 5px!important;box-shadow:0 0 1.5px rgba(10,10,14,.55)!important;color:#f7f4ec!important;text-shadow:0 0 3px rgba(10,10,14,.75),0 1px 8px rgba(10,10,14,.45)!important;filter:url(#mkink)}
 html:root body #discover :is(.k,.n,.s,.u,.u b,.u i){color:#f7f4ec!important;text-shadow:0 0 3px rgba(10,10,14,.75),0 1px 8px rgba(10,10,14,.45)!important}

@@ -68,7 +68,7 @@ export const SETTINGS = [
   ...SND_SETTINGS,/* (2026-12-12: Master, Music and radio, Effects, Ambience: audio.js, kept in miko.mix) */
   { id: 'grain', name: 'Film grain', key: 'G', vals: [false, true], lab: v => v ? 'On' : 'Off', get: () => { wxReady(); return !!S.grain; }, set: v => { wxReady(); S.grain = v; compMat.uniforms.grain.value = v ? 1 : 0; LS('miko.grain', v ? '1' : '0'); } },
   { id: 'fpv', name: 'Camera', key: 'U', vals: [false, true], lab: v => v ? "Miko's eyes" : 'Behind Miko', get: () => !!S.fpv, set: v => { S.fpv = v; LS('miko.fpv', v ? '1' : '0'); } },
-  { id: 'picture', name: 'Picture', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Quality' : v === 'fps' ? 'Max fps' : 'Balanced', get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
+  { id: 'picture', name: 'Picture', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Sharp' : v === 'fps' ? 'Smooth' : 'Even'/* (never the Graphics row's Balanced) */, get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
   GFX_SETTING,
   { id: 'hud', name: 'HUD', key: 'H', vals: [true, false], lab: v => v ? 'Shown' : 'Hidden', get: () => S.hud !== false, set: v => { S.hud = v; document.body.classList.toggle('nohud', !v); } },
   ...CTL_SETTINGS,
@@ -87,7 +87,7 @@ const KEYS = [
   ['Map', [['M', 'map'], ['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
   ['Anywhere', [['C', 'leave'], ['ESC', 'menu · back'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['V', 'fly', () => S.canFly || S.dev]]],
 ];
-const chips = k => k.split(' · ').map(x => `<span>${x.split(' + ').map(y => `<kbd>${shownKey(y)}</kbd>`).join('')}</span>`).join('');/* (a key you changed shows as yours) *//* (' · ' between choices, ' + ' held together) */
+const chips = k => k.split(' · ').map(x => `<span>${x.split(' + ').map(y => `<kbd data-k="${y}">${shownKey(y)}</kbd>`).join('')}</span>`).join('');/* (a key you changed shows as yours) *//* (' · ' between choices, ' + ' held together) */
 const gifts = () => (STATS.gifts || []).map(g => ({ smoke: 'a smoke bomb', crane: 'a paper crane', flies: 'a jar of fireflies', map: 'a secret map', spark: 'a shuriken sparkler', fortune: 'a fortune scroll', boom: 'pocket fireworks' }[g] || g));
 const achN = () => ACH.filter(a => achieved(a.id)).length;
 export const VIEWS = {

@@ -134,7 +134,7 @@ function capLabel(o) {
 }
 /* the reference list on the Controls page: the same, for the keys only */
 export const shownKey = t => { if (t === 'W A S D') return ['up', 'left', 'down', 'right'].map(id => keyLabel(keyOf(id))).join(' '); const code = CAP[t.toUpperCase()], a = code && ACTIONS.find(a => a[2] === code); return a && keyOf(a[0]) !== code ? keyLabel(keyOf(a[0])).toUpperCase() : t; };
-const SEL = '.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#keycap,#obline,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav';/* (the menus' footers and their row keys too, never a page's own list) */
+const SEL = '.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#keycap,#obline,#pcview .ph,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav';/* (the menus' footers and their row keys too, never a page's own list) */
 function relabel(el) { for (const n of el.querySelectorAll('b,kbd')) { if (n.children.length) continue; const cur = n.textContent; if (n._k0 === undefined || cur !== n._k1) n._k0 = cur; const l = capLabel(n._k0); n._k1 = l; if (l !== cur) n.textContent = l; } }
 const seen = new WeakSet();
 function watch(el) { if (seen.has(el)) return; seen.add(el); relabel(el); new MutationObserver(() => relabel(el)).observe(el, { subtree: true, childList: true, characterData: true }); }
@@ -148,7 +148,7 @@ function listen(id) { if (L.col === 'p' && A_(id)[3] < 0 && ['up', 'down', 'left
 export function bindHTML() { return `<div class="sets binds">${ACTIONS.map(([id, nm]) => `<button class="set bind" data-nav data-b="${id}"><span class="nm">${nm}</span><span class="val"><kbd data-c="k"></kbd><kbd data-c="p"></kbd></span></button>`).join('')}<button class="set bind rs" data-nav data-reset="1"><span class="nm">Reset to default</span></button></div>`; }
 export function bindInit(body) { L.body = body; stopListen(); body.querySelectorAll('.bind').forEach(b => b.onclick = e => { if (b.dataset.reset) { resetBinds(); return paintBinds(body); } const k = e.target.closest && e.target.closest('kbd'); if (k) L.col = k.dataset.c; listen(b.dataset.b); }); paintBinds(body); }
 export function bindSide(body, item, d) { if (!item || !item.dataset.b || L.id) return !!L.id; const c = d < 0 ? 'k' : 'p'; if (L.col === c) return false; L.col = c; paintBinds(body); return true; }
-function paintBinds(body) { if (!body || !body.isConnected) return; body.querySelectorAll('.bind[data-b]').forEach(b => { const id = b.dataset.b, k = b.querySelector('[data-c=k]'), p = b.querySelector('[data-c=p]'), w = L.id === id;
+function paintBinds(body) { if (!body || !body.isConnected) return; body.querySelectorAll('.keys kbd[data-k]').forEach(k => { const t = shownKey(k.dataset.k); if (k.textContent !== t) k.textContent = t; });/* (the list under the rows: a key you just changed shows as yours at once) */ body.querySelectorAll('.bind[data-b]').forEach(b => { const id = b.dataset.b, k = b.querySelector('[data-c=k]'), p = b.querySelector('[data-c=p]'), w = L.id === id;
   k.textContent = w && L.col === 'k' ? 'press a key' : keyLabel(keyOf(id)); p.textContent = w && L.col === 'p' ? 'press a button' : ['up', 'down', 'left', 'right'].includes(id) ? 'L stick' : padLabel(padOf(id)) || '·';
   k.classList.toggle('on', L.col === 'k'); p.classList.toggle('on', L.col === 'p'); k.classList.toggle('wait', w && L.col === 'k'); p.classList.toggle('wait', w && L.col === 'p');
   b.setAttribute('aria-label', `${b.querySelector('.nm').textContent}: ${k.textContent}, ${p.textContent}`); }); }

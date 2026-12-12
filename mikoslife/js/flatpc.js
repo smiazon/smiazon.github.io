@@ -60,10 +60,13 @@ const css = document.createElement('style'); css.textContent = `
 #pcview.on{display:flex}#pcview.in{opacity:1}
 #pcview .scr{position:relative;padding:9px;background:#101114;border-radius:7px;box-shadow:0 1px 2px rgba(0,0,0,.4),0 22px 60px rgba(0,0,0,.45)}
 #pcview canvas{display:block;border-radius:2px;cursor:default}
+#pcview .ph span{display:inline-flex;align-items:center;gap:7px;margin:0 9px}#pcview .ph b{font:600 10.5px/1 var(--ek-sans,sans-serif);letter-spacing:.06em;padding:4px 6px 3px;border:1px solid currentColor;border-radius:3px 5px 4px 4px}
 #pcview .ph{font:400 12px/1 var(--ek-sans,sans-serif);letter-spacing:.04em;color:var(--ek-ink,#1f1d1a);background:var(--ek-sheet,#efebe2);border:1px solid var(--ek-rule);box-shadow:var(--ek-slip);border-radius:2px;padding:8px 13px;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
 `; document.head.appendChild(css);
 const VIEW = document.createElement('div'); VIEW.id = 'pcview'; VIEW.innerHTML = '<div class="scr"><canvas width="960" height="540"></canvas></div><div class="ph"></div>'; document.body.appendChild(VIEW);
 const CV = VIEW.querySelector('canvas'), CX = CV.getContext('2d'), PH = VIEW.querySelector('.ph');
+/* the hint as key caps, a word after each ('c leave' → [C] leave), so controls.js turns them into the pad's buttons while the pad is in hand */
+const capsHint = s => s.split(' · ').map(p => { const i = p.indexOf(' '), k = i < 0 ? p : p.slice(0, i), w = i < 0 ? '' : p.slice(i + 1); return `<span><b>${k === 'arrows' ? '↑ ↓ ← →' : k.toUpperCase()}</b>${w}</span>`; }).join('');
 function sizeView() { const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(Math.max(280, Math.min(innerWidth - 50, (innerHeight - 110) * 16 / 9, 1400))), h = Math.round(w * 9 / 16);
   CV.style.width = w + 'px'; CV.style.height = h + 'px'; const bw = Math.round(w * dpr), bh = Math.round(h * dpr); if (CV.width !== bw || CV.height !== bh) { CV.width = bw; CV.height = bh; } PC.k = bw / LW; PC.dirty = true; }
 addEventListener('resize', () => { if (PC.open) sizeView(); });
@@ -1106,7 +1109,7 @@ export function updatePC(dt, L, indoor) { if (!PC.built) { build(); if (!PC.buil
     if (P.win === 'dev') { devUpdate(dt); PC.dirty = true; } if (P.win === 'stage') { STAGE_APP.update(dt, PC.k); PC.dirty = true; } if (P.win === 'term' || (P.win === 'keys' && (BT.play || KY.lit.some(v => v > 0)))) PC.dirty = true;
     if (P.win === 'makko' && MK.con && !MK.err) { const s = clamp(WW * PC.k / 384, 2, 8); if (Math.abs(MK.con.kit.SC - s) > 0.01) MK.con.resize(s); if (MK.con.update(dt, true)) PC.dirty = true; }
     if (P.win === 'beats' && BT.play) PC.dirty = true;
-    const mac = isMac(P), ph = SM.open && !mac ? 'arrows choose · enter open · c close' : P.win ? APPS[P.win].hint() : mac ? 'arrows choose · enter open · c leave' : 'arrows choose · enter open · s start · c leave'; if (PH.textContent !== ph) PH.textContent = ph;
+    const mac = isMac(P), ph = SM.open && !mac ? 'arrows choose · enter open · c close' : P.win ? APPS[P.win].hint() : mac ? 'arrows choose · enter open · c leave' : 'arrows choose · enter open · s start · c leave'; if (PH.dataset.raw !== ph) { PH.dataset.raw = ph; PH.innerHTML = capsHint(ph); }
     if (mac) dockTick(P, dt); const cs = clk(); if (cs !== PC.cs) { PC.cs = cs; PC.dirty = true; }/* (the clock in the bar ticks) */
     if (PC.dirty) { PC.dirty = false; DK.dirty = false; drawPC(P, CX, PC.k, true); } else if (DK.dirty) { DK.dirty = false; if (P.win) drawPC(P, CX, PC.k, true); else drawDockOnly(P); }/* (only the dock while it moves) */
     if ((P.mir.t -= dt) < 0) { P.mir.t = 0.1; drawMirror(P); } }

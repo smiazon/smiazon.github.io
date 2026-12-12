@@ -606,10 +606,11 @@ function drawMiniMap(){const c=MM.c;if(!c)return;const inn=!!S.indoor;const on=s
     for(const [n,uu,vv] of NV.planRooms()){const p=NV.flatXZ(uu,vv),[x,y]=scr(p.x,p.z);if(Math.hypot(x-r,y-r)<r*0.74)g.fillText(n.toUpperCase(),x,y);}g.restore();}
   /* the pin and the objective: where they are, or held on the rim pointing the way; the one just reached pops away */
   const pp=NV.NAV.pop;if(pp&&!!pp.indoor===inn){const kk=(T-pp.t)/0.5;if(kk<1){const [x,y]=scr(pp.x,pp.z);if(Math.hypot(x-r,y-r)<r*0.84)MA.drawPin(g,x,y,7*u,T,kk);}}
+  const rimA=[];/* (where pins sit near the rim: the N keeps clear of them) */
   for(const [t,kd] of [[NV.NAV.obj,'obj'],[NV.NAV.wp,'wp']]){if(!t)continue;let x=t.x,z=t.z;if(!inn&&t.indoor&&Wm.APT.door)[x,z]=Wm.APT.door;
-    const [sx,sy]=scr(x,z),dd=Math.hypot(sx-r,sy-r),rm=r*0.8,rd=6.5*u;if(dd<rm&&!(inn&&!t.indoor)){if(kd==='wp')MA.drawPin(g,sx,sy,rd,T);else MA.drawObj(g,sx,sy,rd*0.8,T);}else MA.drawEdge(g,r,r,rm-rd*0.4,Math.atan2(sy-r,sx-r),rd,T,kd==='wp');}
+    const [sx,sy]=scr(x,z),dd=Math.hypot(sx-r,sy-r),rm=r*0.8,rd=6.5*u;if(dd>r*0.55)rimA.push(Math.atan2(sy-r,sx-r));if(dd<rm&&!(inn&&!t.indoor)){if(kd==='wp')MA.drawPin(g,sx,sy,rd,T);else MA.drawObj(g,sx,sy,rd*0.8,T);}else MA.drawEdge(g,r,r,rm-rd*0.4,Math.atan2(sy-r,sx-r),rd,T,kd==='wp');}
   /* north: a small N riding the rim */
-  {g.save();g.translate(r,r);g.rotate(th);g.translate(0,-r*0.84);g.rotate(-th);const n=px*0.07;g.fillStyle='rgba(242,234,218,.94)';g.beginPath();g.arc(0,0,n*0.85,0,TAU);g.fill();g.fillStyle=MA.INK;g.font=`600 ${Math.round(n)}px Inter, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,n*0.06);g.restore();}
+  {let na=th-PI/2;for(const ea of rimA){const d=angDiff(na,ea);if(Math.abs(d)<0.42)na=ea-Math.sign(d||1)*0.42;}g.save();g.translate(r+Math.cos(na)*r*0.84,r+Math.sin(na)*r*0.84);const n=px*0.07;g.fillStyle='rgba(242,234,218,.94)';g.beginPath();g.arc(0,0,n*0.85,0,TAU);g.fill();g.fillStyle=MA.INK;g.font=`600 ${Math.round(n)}px Inter, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,n*0.06);g.restore();}
   MA.pawArrow(g,r,r,th-A.dog.yaw+PI,6.2*u);/* Miko, in the middle */
   if(rt&&NV.NAV.wp)MA.turnHint(g,r,r*1.62,MA.nextTurn(rt),9*u);/* the next turn, at the foot */
   g.restore();
@@ -764,7 +765,7 @@ function festInfo(t){const e=$('d_festinfo');if(e)e.textContent=`${mmss(t)} / ${
 // DOMO, 650 Wellington: O takes Miko home to the apartment, O again brings her back to where she was
 let aptBack=null,aptDist=2.8;function toggleApartment(){const P=Wm.APT;if(!P||!P.group)return;if(S.fly)toggleFly();
   if(!S.indoor){aptBack={x:A.dog.pos.x,y:A.dog.pos.y,z:A.dog.pos.z,yaw:A.dog.yaw};aptDist=camDist;P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;
-    A.dog.pos.set(P.entry[0],P.fy+0.05,P.entry[1]);A.dog.yaw=P.entryYaw||0;A.dog.vy=0;camDist=Math.min(camDist,2.2);camInit=false;showMode('Home');}
+    A.dog.pos.set(P.entry[0],P.fy+0.05,P.entry[1]);A.dog.yaw=P.entryYaw||0;A.dog.vy=0;camDist=Math.min(camDist,2.2);camInit=false;inCam();/* (B home: the same way in as the lobby's, the camera inside) */showMode('Home');}
   else{P.group.visible=false;S.indoor=false;APTU.aptOn.value=0;if(aptBack){A.dog.pos.set(aptBack.x,aptBack.y+0.3,aptBack.z);A.dog.yaw=aptBack.yaw;}A.dog.vy=0;camDist=aptDist;camInit=false;showMode(' ');}}
 // the game opens at home; the front door leads out onto Rue Wellington
 function goHome(){const P=Wm.APT;if(!P||!P.group)return;if(S.fly)toggleFly();S.mikoFly=false;P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;const st=P.start||P.entry;A.dog.pos.set(st[0],P.fy+0.05,st[1]);A.dog.yaw=P.startYaw??P.entryYaw??0;A.dog.vy=0;camDist=Math.min(camDist,2.2);camInit=false;}
@@ -793,7 +794,7 @@ function walkInHome(){const P=Wm.APT;if(!P||!P.group)return;const dy=P.doorYaw||
 /* home from the street (2026-12-12, the owner: "when I come home my camera is through the door"): she's a step further in, and the camera
    starts behind her in the flat, looking in, never back through the open door on the landing (its line ends 40 cm short of the door's inner
    face; closer in if that's short of the usual), with no ease from where it was outside */
-function inCam(){const P=Wm.APT;if(!P.toLocal)return;const fx=Math.sin(A.dog.yaw),fz=Math.cos(A.dog.yaw),nx=A.dog.pos.x+fx,nz=A.dog.pos.z+fz;if(!solidAt(nx,nz,A.dog.pos.y+0.3,0.2))A.dog.pos.x=nx,A.dog.pos.z=nz;
+function inCam(){const P=Wm.APT;if(!P.toLocal)return;const fx=Math.sin(A.dog.yaw),fz=Math.cos(A.dog.yaw);for(let k=0;k<12&&P.toLocal(A.dog.pos.x,A.dog.pos.z)[1]<1.5;k++){const nx=A.dog.pos.x+fx*0.15,nz=A.dog.pos.z+fz*0.15;if(solidAt(nx,nz,A.dog.pos.y+0.3,0.2))break;A.dog.pos.x=nx;A.dog.pos.z=nz;}/* (in far enough that the camera's 0.8 m behind her stays inside: lv 1.45 and up) */
   const lv=P.toLocal(A.dog.pos.x,A.dog.pos.z)[1],room=(lv-0.65)/Math.cos(0.1);camYaw=A.dog.yaw+Math.PI;camPitch=0.16;if(room<camDistIn)camDistIn=Math.max(0.8,room);camInit=false;S.camEase=0;S.camSnap=true;lastMouse=0;}
 // speech bubbles that follow the speaker: big, warm, easy to read
 const talkEls=[];const _tv=new V3();
@@ -830,7 +831,9 @@ const FOC={a:0,p:null},_f2=new V3();
 /* how far the camera can back away from p along unit dir (up to max) before touching anything: the ground and the map's walls along the
    centre line, and the drawn town along five rays (the centre and a ring the camera's own size round it) */
 const CAMH={d:3,h:[],lift:0,want:0,k:0},_dl=new V3(),_cr=new V3(),_cu=new V3(),_cv=new V3();const CAM_R=0.26,CAM_GAP=0.22;
-function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+dir.x*s,py=p.y+dir.y*s,pz=p.z+dir.z*s;if(py<heightAt(px,pz)+0.08||solidAt(px,pz,py,0.14)||(S.mikoFly&&Wm.bldSolid(px,pz,py))){d=Math.max(0.3,s-0.15);break;}}/* (round 5: in the air, every drawn building solid to the camera too, its roof as well: world.js bldSolid) */
+/* the flat's front doorway is a wall to the camera from inside (the leaf, open or shut, and the landing past it): never a view back through it */
+const doorShut=(x,z)=>{if(!S.indoor)return false;const P=Wm.APT;if(!P||!P.toLocal)return false;const [u,v]=P.toLocal(x,z);return v<0.3&&v>-3&&u>2.25&&u<3.5;};
+function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+dir.x*s,py=p.y+dir.y*s,pz=p.z+dir.z*s;if(py<heightAt(px,pz)+0.08||solidAt(px,pz,py,0.14)||doorShut(px,pz)||(S.mikoFly&&Wm.bldSolid(px,pz,py))){d=Math.max(0.3,s-0.15);break;}}/* (round 5: in the air, every drawn building solid to the camera too, its roof as well: world.js bldSolid) */
   if(camColReady()){_cu.set(-dir.z,0,dir.x).normalize();_cv.crossVectors(dir,_cu).normalize();
     for(let k=0;k<5;k++){const a=k*1.5708,r=k===4?0:CAM_R;_cr.copy(dir).multiplyScalar(max).addScaledVector(_cu,Math.cos(a)*r).addScaledVector(_cv,Math.sin(a)*r);const L=_cr.length();_cr.divideScalar(L);/* (a cone: from Miko out to the lens's rim) */
       const h=camClear(p.x,p.y,p.z,_cr.x,_cr.y,_cr.z,L+CAM_GAP);if(h<L+CAM_GAP)d=Math.min(d,Math.max(0.3,h*(max/L)-CAM_GAP));}}

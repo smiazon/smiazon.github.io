@@ -29,7 +29,7 @@ const B = document.body.classList;
 
 // ---------------------------------------------------------------- the look: the line, the chapter card, the ending's letterbox
 const css = document.createElement('style'); css.textContent = `
-#stline{position:fixed;left:0;right:0;bottom:calc(var(--slot-b,96px) + 40px);z-index:46;pointer-events:none;text-align:center;opacity:0;transition:opacity .6s;padding:0 8vw}
+#stline{position:fixed;left:0;right:0;bottom:max(calc(var(--slot-b,96px) + 40px),calc(var(--slot-lift,0px) + 40px));z-index:46;pointer-events:none;text-align:center;opacity:0;transition:opacity .6s;padding:0 8vw}
 #stline.on{opacity:1}
 #stline .w{display:block;font:600 10px/1 var(--mk-caps,'Josefin Sans',sans-serif);letter-spacing:.28em;text-transform:uppercase;color:rgba(247,244,236,.78);margin-bottom:9px;text-shadow:0 1px 6px rgba(10,10,14,.7)}
 #stline .t{display:inline-block;font:italic 400 min(5.2vw,26px)/1.3 var(--ek-serif,Georgia,serif);color:#f7f4ec;text-shadow:0 0 3px rgba(10,10,14,.75),0 2px 18px rgba(10,10,14,.55);filter:url(#mkink)}
@@ -205,7 +205,7 @@ function endFinish() {
   B.remove('storyend'); endEl.classList.remove('in'); const cr = endEl.querySelector('.cr'); cr.classList.remove('on'); delete cr.dataset.k; veil(0); setTimeout(() => { if (!END.on) endEl.classList.remove('on'); }, 900);
   if (!END.climbed) { const s = SP.mikoSeat; placeMiko(s[0], s[2], s[0] - 1, s[2], s[1]); END.climbed = true; }/* (skipped: she's up there anyway) */
   END.after = true; END.afterAt = dog.pos.clone(); dog.curlWant = true;
-  try { window.__miko.setCam(dog.yaw + Math.PI, 0.3, 1.8); window.__miko.camFree(); } catch (e) {} S.camEase = 1.6;
+  try { window.__miko.setCam(dog.yaw, 0.5, 2.6); window.__miko.camFree(); } catch (e) {} S.camEase = 1.6;/* (out in the room, a little above them, looking back at the couch: the three of them together. Behind her the wall is a hand away and the lens sat between their heads) */
   if (!END.replay) { const s = story(); s.end = Date.now(); s.ch = 5; saveProgress(); }
   dispatchEvent(new Event('miko-ending')); }
 /* again, from the Story page: home first (B, the usual dip) if she's out */

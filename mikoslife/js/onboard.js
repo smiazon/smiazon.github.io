@@ -401,7 +401,7 @@ body.obscene>*:not(#c):not(#menu):not(#mainmenu):not(#wakebars):not(#limbo):not(
 #obring{position:fixed;inset:0;z-index:2;pointer-events:none;display:none}
 #obtitle{position:fixed;left:0;right:0;top:36%;z-index:32;text-align:center;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity 1.2s ease,transform 1.8s ease}
 #obtitle.on{opacity:1;transform:none}
-#obtitle p{margin:.9em 0 0;font:italic 400 clamp(15px,1.35vw,21px)/1.2 var(--mk-serif);letter-spacing:.02em;color:var(--ek-paper,#efebe2);opacity:.82;text-shadow:0 1px 2px rgba(0,0,0,.4),0 2px 18px rgba(0,0,0,.55)}
+#obtitle p{margin:.8em 0 0;font:italic 400 clamp(20px,2vw,30px)/1.2 var(--mk-serif);letter-spacing:.02em;color:var(--ek-paper,#efebe2);opacity:.92;text-shadow:0 1px 2px rgba(0,0,0,.4),0 2px 18px rgba(0,0,0,.55)}
 #obtitle h1{margin:0;font:italic 300 clamp(46px,6.2vw,92px)/.92 var(--mk-serif);font-variation-settings:'SOFT' 100,'WONK' 1;letter-spacing:-.015em;color:var(--ek-paper,#efebe2);text-shadow:0 1px 2px rgba(0,0,0,.35),0 2px 30px rgba(0,0,0,.5)}/* (the paper's own colour, over the street) */`;
 document.head.appendChild(cssS);
 const rvCv = document.createElement('canvas'); rvCv.id = 'obreveal'; document.body.appendChild(rvCv);

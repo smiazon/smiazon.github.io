@@ -58,9 +58,9 @@ function paintChip(){if(!chip){const hs=document.getElementById('hudstack');if(!
 addEventListener('miko-found',()=>paintChip());
 /* the first night's note: what the walk is for, said once, on paper */
 export function showObjective(){objShown=false;objective();}
-function objective(){if(objShown)return;objShown=true;objEl=document.createElement('div');objEl.id='objective';
+function objective(){if(objShown)return;objShown=true;if(objEl)objEl.remove();const el=objEl=document.createElement('div');objEl.id='objective';
   objEl.innerHTML=`<div class="k">Tonight</div><div class="n">Find the 15 places</div>`;
-  document.body.appendChild(objEl);requestAnimationFrame(()=>requestAnimationFrame(()=>objEl.classList.add('on')));const off=()=>{objEl.classList.remove('on');setTimeout(()=>objEl&&objEl.remove(),900);};setTimeout(off,11000);}
+  document.body.appendChild(objEl);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));const off=()=>{el.classList.remove('on');setTimeout(()=>el.remove(),900);};/* (its own card: a second call never strands the first on screen) */setTimeout(off,11000);}
 export function initExplore(){
   load();setTimeout(paintChip,0);
   for(const p of PLACES){let {x,z}=p;if(p.id==='flyjin'&&window.__flyjin){const f=window.__flyjin;x=f.x-f.tx*9;z=f.z-f.tz*9;flyAt=1;}/* (2026-12-06, the owner: found only in the lane, 9 m in front of the sign, facing it) */

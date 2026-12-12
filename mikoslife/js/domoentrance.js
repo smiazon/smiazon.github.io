@@ -22,12 +22,13 @@ const LD = 6.4, LH = 3.1, EX = -0.6, EW = 0.6, VF = 0.42;/* the lobby: depth, he
 const DE = { built: false, x: 0, z: 0, nx: 0, nz: 1, tx: 1, tz: 0, gy: 0, ry: 0, a: 0, ea: 1, ew: 1, arm: true, lit: null, inl: null, glow: null, leaves: [], lifts: [], dcol: null, out: false };
 const _c = new THREE.Color(), PF = '"Josefin Sans", "Helvetica Neue", Arial, sans-serif';
 const sm = t => t * t * (3 - 2 * t);
+const OLD = /[?&]lobbyold/.test(location.search);/* (the lobby as it was before its dressing, 2026-12-12: for comparing) */
 /* geometry: everything merged non-indexed, uv gone, a colour per vertex */
 function put(L, g, col) { if (g.attributes.uv && !g.userData.uv) g.deleteAttribute('uv'); if (g.index) g = g.toNonIndexed(); if (col !== undefined) { _c.set(col); const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = _c.r; c[i * 3 + 1] = _c.g; c[i * 3 + 2] = _c.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); } L.push(g); return g; }
 const box = (L, w, h, d, x, y, z, col) => put(L, new THREE.BoxGeometry(w, h, d).translate(x, y, z), col);
 const merge = L => { const g = mergeGeometries(L); L.forEach(x => x.dispose()); return g; };
 /* the lobby's light, baked into its vertex colours: a warm fill and its lamps (u, y, v, strength, rgb) */
-const LAMPS = [[0, 2.95, -1.3, 1.0, [1, 0.86, 0.66]], [0, 2.95, -3.2, 1.0, [1, 0.86, 0.66]], [0, 2.95, -5.0, 1.0, [1, 0.86, 0.66]], [-1.55, 1.45, -2.75, 0.7, [1, 0.74, 0.46]], [EX, 1.3, -6.9, 0.8, [1, 0.9, 0.72]], [1.3, 2.6, -5.6, 0.35, [1, 0.8, 0.6]]];
+const LAMPS = [[0, 2.95, -1.3, 1.0, [1, 0.86, 0.66]], [0, 2.95, -3.2, 1.0, [1, 0.86, 0.66]], [0, 2.95, -5.0, 1.0, [1, 0.86, 0.66]], [-1.55, 1.45, -2.75, 0.7, [1, 0.74, 0.46]], [EX, 1.3, -6.9, 0.8, [1, 0.9, 0.72]], [1.3, 2.6, -5.6, 0.35, [1, 0.8, 0.6]], [0.1, 2.5, -3.4, OLD ? 0 : 0.45, [1, 0.84, 0.6]]];
 function bake(g, col, amb = 0.5) {
   _c.set(col); const p = g.attributes.position, n = g.attributes.normal, N = p.count, c = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i); let r = amb, gg = amb * 0.94, b = amb * 0.86;
@@ -57,6 +58,7 @@ function paintAtlas() {
     g.font = `700 112px ${PF}`; g.fillText('650', 128, 330); g.fillStyle = '#c9a774'; g.fillRect(58, 396, 140, 4); g.fillStyle = '#f6efe2'; g.font = `400 40px ${PF}`; if ('letterSpacing' in g) g.letterSpacing = '8px'; g.fillText('DOMO', 134, 452); if ('letterSpacing' in g) g.letterSpacing = '0px';
     g.font = `400 24px ${PF}`; g.fillStyle = '#d8cfc0'; g.fillText('rue Wellington', 128, 516);
     g.fillStyle = '#fff1d6'; g.fillRect(440, 140, 100, 100);
+    paintSigns(g);
   }; draw();
   const T = new THREE.CanvasTexture(C); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 4;
   if (document.fonts) Promise.all([document.fonts.load(`700 130px ${PF}`), document.fonts.load(`400 92px ${PF}`)]).then(() => { draw(); T.needsUpdate = true; }).catch(() => {});
@@ -102,10 +104,10 @@ export function buildDomoEntrance() {
   lbox(E, 2 * GW, 0.025, 0.12, 0, HT - 0.013, 0.68, 0xffe2b8);
   lbox(E, 2 * CW - 0.3, 0.02, 0.08, 0, HD - 0.01, CD - 0.18, 0xfff0d4);
   for (const u of [-1.2, 0, 1.2]) lbox(E, 0.16, 0.02, 0.16, u, HD - 0.01, CD * 0.55, 0xfff4e0);
-  for (const [u, , v] of LAMPS.slice(0, 3)) lbox(E, 0.2, 0.02, 0.2, u, LH - 0.01, v, 0xfff6e6);
+  if (OLD) for (const [u, , v] of LAMPS.slice(0, 3)) lbox(E, 0.2, 0.02, 0.2, u, LH - 0.01, v, 0xfff6e6);
   lbox(E, 2 * GW - 0.6, 0.02, 0.06, 0, LH - 0.01, -0.5, 0xffe6c4);/* (a slot of light over the doors, inside) */
   lbox(E, 0.07, 0.12, 0.02, EX + EW + 0.32, 1.12, -LD + 0.012, 0xfff0c8); lbox(E, 0.05, 0.05, 0.01, EX + EW + 0.32, 1.12, -LD + 0.024, 0xff9a40);/* (the call button, lit) */
-  lbox(E, 0.5, 0.06, 0.02, EX, 2.42, -LD + 0.012, 0xffb860);/* (the floor lamp over the lift) */
+  if (OLD) lbox(E, 0.5, 0.06, 0.02, EX, 2.42, -LD + 0.012, 0xffb860);/* (the floor lamp over the lift: the floor indicator now, dressLobby) */
   lbox(E, 0.26, 0.22, 0.26, -1.55, 1.28, -2.75, 0xffd8a0);/* (the desk lamp's shade) */
   // the cabin: lit, a mirror at its back
   lbox(E, 2 * EW, 2.2, 0.02, EX, 1.1, -LD - 1.35, 0xcfc6b6); lbox(E, 0.02, 2.2, 1.35, EX - EW, 1.1, -LD - 0.675, 0xb89a74); lbox(E, 0.02, 2.2, 1.35, EX + EW, 1.1, -LD - 0.675, 0xb89a74);
@@ -114,8 +116,8 @@ export function buildDomoEntrance() {
   const em = new THREE.Mesh(merge(E), lm); em.name = 'domoLit'; grp.add(em); DE.lit = lm;
   // ---- the lobby: floor, rug, walls, ceiling, the desk, the mailboxes, the bench, the plant, the lift's surround
   const I = [], MID = -LD / 2;
-  iplane(I, 2 * GW, LD, 0.6, -Math.PI / 2, 0, 0, 0.0, MID, 0xd2c4ad, 0.08);
-  iplane(I, 1.5, 3.6, 0.5, -Math.PI / 2, 0, 0.1, 0.012, -3.4, 0x3b4a44, 0.0);/* (the rug) */
+  iplane(I, 2 * GW, LD, 0.6, -Math.PI / 2, 0, 0, 0.0, MID, OLD ? 0xd2c4ad : 0x3e3b37, OLD ? 0.08 : 0.03);/* (the floor: under the terrazzo tiles it's their dark border and joints, dressLobby) */
+  if (OLD) iplane(I, 1.5, 3.6, 0.5, -Math.PI / 2, 0, 0.1, 0.012, -3.4, 0x3b4a44, 0.0);/* (the rug) */
   iplane(I, LD, LH, 0.6, 0, Math.PI / 2, -GW, LH / 2, MID, 0x7d5636, 0, 0.42);/* (left: walnut) */
   iplane(I, LD, LH, 0.6, 0, -Math.PI / 2, GW, LH / 2, MID, 0xe0d5c2, 0, 0.5);/* (right: pale stone) */
   iplane(I, 2 * GW, LD, 0.8, Math.PI / 2, 0, 0, LH, MID, 0xeee4d2, 0, 0.55);/* (the ceiling) */
@@ -129,13 +131,13 @@ export function buildDomoEntrance() {
   ibox(I, 0.7, 1.02, 1.7, -GW + 0.4, 0.51, -2.75, 0x6b4428); ibox(I, 0.8, 0.05, 1.8, -GW + 0.42, 1.045, -2.75, 0xe6ddd0); ibox(I, 0.04, 0.32, 0.5, -GW + 0.35, 1.25, -2.5, 0x222326);
   ibox(I, 0.03, 0.22, 0.03, -1.55, 1.15, -2.75, 0xc8a050);
   // the mailboxes on the right wall: a bronze bank of little doors
-  ibox(I, 0.08, 1.2, 1.8, GW - 0.04, 1.15, -1.7, 0x6e5634); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) ibox(I, 0.02, 0.25, 0.26, GW - 0.085, 0.67 + j * 0.3, -2.45 + i * 0.3, 0x8a6c40, 0.55);
+  ibox(I, 0.08, 1.2, 1.8, GW - 0.04, 1.15, -1.7, 0x6e5634); if (OLD) for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) ibox(I, 0.02, 0.25, 0.26, GW - 0.085, 0.67 + j * 0.3, -2.45 + i * 0.3, 0x8a6c40, 0.55);
   // the bench, the plant
-  ibox(I, 0.45, 0.06, 1.3, GW - 0.27, 0.45, -4.1, 0x7a5232); for (const z of [-4.6, -3.6]) ibox(I, 0.4, 0.42, 0.06, GW - 0.27, 0.21, z, 0x2a2b2e);
-  ibox(I, 0.5, 0.6, 0.5, 1.4, 0.3, -5.8, 0x2e2a28); for (let k = 0; k < 7; k++) { const a = k * 0.9, r = 0.18 + (k % 3) * 0.06; ibox(I, 0.22, 0.75 + (k % 2) * 0.3, 0.22, 1.4 + Math.cos(a) * r, 1.0 + (k % 3) * 0.2, -5.8 + Math.sin(a) * r, k % 2 ? 0x3f6a3a : 0x2f5530, 0.6); }
+  if (OLD) { ibox(I, 0.45, 0.06, 1.3, GW - 0.27, 0.45, -4.1, 0x7a5232); for (const z of [-4.6, -3.6]) ibox(I, 0.4, 0.42, 0.06, GW - 0.27, 0.21, z, 0x2a2b2e); }
+  if (OLD) ibox(I, 0.5, 0.6, 0.5, 1.4, 0.3, -5.8, 0x2e2a28); if (OLD) for (let k = 0; k < 7; k++) { const a = k * 0.9, r = 0.18 + (k % 3) * 0.06; ibox(I, 0.22, 0.75 + (k % 2) * 0.3, 0.22, 1.4 + Math.cos(a) * r, 1.0 + (k % 3) * 0.2, -5.8 + Math.sin(a) * r, k % 2 ? 0x3f6a3a : 0x2f5530, 0.6); }
   // a big picture on the left wall past the desk
-  ibox(I, 0.04, 1.0, 1.4, -GW + 0.02, 1.75, -4.9, 0x1e1e20); ibox(I, 0.02, 0.86, 1.26, -GW + 0.05, 1.75, -4.9, 0xb86a40, 0.7);
-  const im = new THREE.MeshBasicMaterial({ vertexColors: true }); const imesh = new THREE.Mesh(merge(I), im); imesh.name = 'domoLobby'; grp.add(imesh); DE.inl = im;
+  if (OLD) { ibox(I, 0.04, 1.0, 1.4, -GW + 0.02, 1.75, -4.9, 0x1e1e20); ibox(I, 0.02, 0.86, 1.26, -GW + 0.05, 1.75, -4.9, 0xb86a40, 0.7); }
+  const im = new THREE.MeshBasicMaterial({ vertexColors: true }); const imesh = new THREE.Mesh(merge(I), im); imesh.name = 'domoLobby'; grp.add(imesh); DE.inl = im; DE.inner = [];
   // ---- the glass: the side lights and the transom (fixed); the two leaves slide behind the side lights
   const gm = new THREE.MeshPhongMaterial({ color: 0xa6bcc6, specular: 0xffffff, shininess: 90, transparent: true, opacity: 0.12, depthWrite: false });
   const G = []; for (const s of [-1, 1]) G.push(new THREE.PlaneGeometry(GW - 0.95, DH).translate(s * (GW + 0.95) / 2, DH / 2, SZ)); G.push(new THREE.PlaneGeometry(2 * GW, HT - DH).translate(0, (HT + DH) / 2, SZ));
@@ -153,12 +155,12 @@ export function buildDomoEntrance() {
   grp.traverse(o => { o.userData.noFig = true; }); grp.updateMatrixWorld(true); scene.add(grp);
   // ---- colliders (absolute heights): the piers, the side lights, the doors (open only while they're open), the lobby's walls and its furniture
   const ry = DE.ry, ob = (u, v, hu, hv, top) => { const [cx, cz] = W(u, v); return addObb(cx, cz, hu, hv, ry, gy + top + FL(u, v), gy - 1); };
-  TERR.anchor = 0;
+  TERR.anchor = 0; DE.ob = ob;
   for (const s of [-1, 1]) { ob(s * (GW + PW / 2), PD / 2, PW / 2, PD / 2, HD); ob(s * (GW + 0.95) / 2, SZ, (GW - 0.95) / 2, 0.06, HT); ob(s * (GW + PW + 0.55), 0.3, 0.4, 0.28, 0.6);/* (and the planters) */
     ob(s * (GW + 0.15), -LD / 2, 0.15, LD / 2, LH); }
   DE.dcol = ob(0, DZ, 0.95, 0.08, DH);
   ob(0, -LD - 0.15, GW, 0.15, LH);/* (the back wall, the lift too: she's taken up before it) */
-  ob(-GW + 0.4, -2.75, 0.38, 0.88, 1.06); ob(GW - 0.27, -4.1, 0.23, 0.66, 0.5); ob(1.4, -5.8, 0.3, 0.3, 1.6); ob(GW - 0.05, -1.7, 0.08, 0.92, 1.8);
+  ob(-GW + 0.4, -2.75, 0.38, 0.88, 1.06); ob(GW - 0.27, OLD ? -4.1 : -4.25, 0.23, 0.66, 0.5); ob(1.4, -5.8, 0.3, 0.3, 1.6); ob(GW - 0.05, -1.7, 0.08, 0.92, 1.8);
   { const [lx, lz] = W(0, CD - 0.4); const L1 = addLight(lx, gy + HD - 0.2, lz, 0xffc890, 1.6, 8); L1.p = 2; }/* (the canopy's light: off by day) */
   { const [lx, lz] = W(0, -1.0); const L2 = addLight(lx, gy + 2.6, lz, 0xffd0a0, 1.4, 9); L2.p = 1; }/* (the lobby's, spilling out of the doors) */
   TERR.anchor = null;
@@ -218,6 +220,131 @@ function clipScan() {
 }
 const _I = new THREE.Matrix4(), _v = new THREE.Vector3();
 function clipMat(m) { for (const mm of [].concat(m)) { if (!mm || mm.isShaderMaterial || mm.isRawShaderMaterial || DE.mats.has(mm)) continue; DE.mats.add(mm); mm.clippingPlanes = DE.planes; mm.clipIntersection = true; mm.needsUpdate = true; } }
+/* ---- the lobby's dressing (2026-12-12, the owner: "detail the apartment lobby, use real models"): terrazzo tiles in a dark border, stone
+   slabs on the right wall and walnut slats on the left, a dropped soffit with a warm cove and round downlights, a ring pendant over the rug,
+   numbered mailboxes, a parcel shelf with boxes, the recycling bin, the bench under a tall mirror, an armchair and a side table, a print,
+   the extinguisher's cabinet, the lift's brushed doors and floor indicator, "Sortie" over the doors, the intercom outside, a walk-off mat,
+   a bike by the door and real potted plants (assets/props). Built the first time she's near, in three merged meshes and the plants' few. */
+const AR = (x0, y0, x1, y1) => [(x0 + 2) / 1024, 1 - (y1 - 2) / 1024, (x1 - 2) / 1024, 1 - (y0 + 2) / 1024];
+/* the street atlas's signs (paintAtlas): "Sortie", the lift's floor indicator, the intercom's face */
+function paintSigns(g) {
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#0f7a3c'; g.fillRect(560, 260, 440, 120); g.fillStyle = '#f4fff6'; g.font = `700 74px ${PF}`; if ('letterSpacing' in g) g.letterSpacing = '6px'; g.fillText('SORTIE', 800, 324); if ('letterSpacing' in g) g.letterSpacing = '0px';
+  g.fillStyle = '#111214'; g.fillRect(560, 400, 200, 80); g.fillStyle = '#ffb040'; g.font = `600 52px ${PF}`; g.fillText('RC', 680, 444);
+  g.beginPath(); g.moveTo(600, 458); g.lineTo(624, 422); g.lineTo(648, 458); g.closePath(); g.fill();
+  g.fillStyle = '#2c2e31'; g.fillRect(800, 400, 100, 180); g.fillStyle = '#9fd2e8'; g.fillRect(814, 414, 72, 44); g.fillStyle = '#1c2a33'; g.fillRect(820, 420, 60, 32);
+  g.fillStyle = '#c9ccd0'; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { g.beginPath(); g.arc(824 + c * 26, 484 + r * 22, 7, 0, 7); g.fill(); }
+  g.fillStyle = '#5a5e63'; for (let k = 0; k < 9; k++) g.fillRect(830 + (k % 3) * 8, 566 + Math.floor(k / 3) * 4, 3, 2);
+}
+const SORT = AR(560, 260, 1000, 380), FLR = AR(560, 400, 760, 480), ICOM = AR(800, 400, 900, 580);
+/* the lobby's own atlas: terrazzo, pale stone, the mailboxes' bank, the rug, the mirror, the print, brushed steel, the mat, a label */
+function lobbyAtlas() {
+  const C = document.createElement('canvas'); C.width = C.height = 1024; const g = C.getContext('2d'); let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#e4ddd0'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 5200; i++) { const r = rnd(), c = r < 0.4 ? '#a8a197' : r < 0.6 ? '#5d5953' : r < 0.75 ? '#c9b9a0' : r < 0.87 ? '#b07a5a' : r < 0.95 ? '#8a9a8c' : '#f4f1ea'; g.fillStyle = c; const s = 1 + rnd() * (rnd() < 0.1 ? 7 : 3); g.save(); g.translate(rnd() * 512, rnd() * 512); g.rotate(rnd() * 3); g.fillRect(-s / 2, -s / 3, s, s * (0.4 + rnd() * 0.5)); g.restore(); }
+  { const gr = g.createLinearGradient(512, 0, 1024, 512); gr.addColorStop(0, '#e9e1d4'); gr.addColorStop(1, '#ddd3c4'); g.fillStyle = gr; g.fillRect(512, 0, 512, 512);
+    g.lineCap = 'round'; for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(${120 + rnd() * 40},${112 + rnd() * 30},${100 + rnd() * 30},${0.08 + rnd() * 0.18})`; g.lineWidth = 0.6 + rnd() * 2.4; g.beginPath(); let x = 512 + rnd() * 512, y = rnd() * 80; g.moveTo(x, y);
+      for (let k = 0; k < 6; k++) { const nx = x + (rnd() - 0.35) * 170, ny = y + 60 + rnd() * 90; g.quadraticCurveTo(x + (rnd() - 0.5) * 120, (y + ny) / 2, nx, ny); x = nx; y = ny; } g.stroke(); } }
+  g.fillStyle = '#5c4630'; g.fillRect(0, 512, 384, 256);/* the mailboxes: 6 by 4 bronze doors, a number and a lock each */
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) { const x = 4 + c * 63.3, y = 516 + r * 62.5, gr = g.createLinearGradient(x, y, x + 60, y + 58); gr.addColorStop(0, '#9c7c4c'); gr.addColorStop(0.5, '#87683c'); gr.addColorStop(1, '#a3845a'); g.fillStyle = gr; g.fillRect(x, y, 59, 58);
+    g.fillStyle = '#2a2018'; g.fillRect(x + 8, y + 8, 30, 11); g.fillStyle = '#f2e6cf'; g.font = `600 10px ${PF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String((5 - r) * 100 + c + 1), x + 23, y + 14);
+    g.fillStyle = '#3a2c1c'; g.beginPath(); g.arc(x + 47, y + 40, 4, 0, 7); g.fill(); g.fillStyle = '#d8c59c'; g.fillRect(x + 46, y + 37, 2, 6); }
+  g.fillStyle = '#26343a'; g.fillRect(384, 512, 256, 256); g.strokeStyle = '#c9b48c'; g.lineWidth = 5; g.strokeRect(398, 526, 228, 228); g.strokeStyle = '#7d8f86'; g.lineWidth = 2; g.strokeRect(410, 538, 204, 204);/* the rug */
+  for (let k = 0; k < 6; k++) { g.strokeStyle = k % 2 ? 'rgba(201,180,140,0.55)' : 'rgba(125,143,134,0.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(420, 560 + k * 32); g.lineTo(512, 548 + k * 32 + 16); g.lineTo(604, 560 + k * 32); g.stroke(); }
+  { const gr = g.createLinearGradient(640, 512, 768, 768); gr.addColorStop(0, '#d9dee0'); gr.addColorStop(0.45, '#9aa4a8'); gr.addColorStop(0.7, '#b9b1a4'); gr.addColorStop(1, '#6d675f'); g.fillStyle = gr; g.fillRect(640, 512, 128, 256);/* the mirror: a soft room in it */
+    g.fillStyle = 'rgba(255,248,232,0.35)'; g.fillRect(660, 512, 10, 256); g.fillRect(676, 512, 4, 256); g.fillStyle = 'rgba(70,52,36,0.35)'; g.fillRect(724, 600, 44, 168); g.fillStyle = 'rgba(255,236,200,0.5)'; g.fillRect(700, 530, 30, 6); }
+  g.fillStyle = '#efe9de'; g.fillRect(768, 512, 256, 256); g.fillStyle = '#c4643c'; g.beginPath(); g.arc(860, 630, 58, 0, 7); g.fill();/* the print: a terracotta sun, a blue hill, a line */
+  g.fillStyle = '#2e4a6a'; g.beginPath(); g.moveTo(790, 740); g.quadraticCurveTo(900, 610, 1004, 700); g.lineTo(1004, 740); g.closePath(); g.fill(); g.fillStyle = '#d9b45a'; g.fillRect(930, 560, 46, 46); g.strokeStyle = '#1d1d1f'; g.lineWidth = 3; g.beginPath(); g.moveTo(800, 560); g.lineTo(990, 680); g.stroke();
+  g.fillStyle = '#b8b5af'; g.fillRect(0, 768, 256, 256); for (let i = 0; i < 700; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(60,60,60,0.12)'; g.fillRect(rnd() * 256, 768, 1, 256); }/* brushed steel, vertical grain */
+  g.fillStyle = '#2b2b2a'; g.fillRect(256, 768, 256, 256); g.fillStyle = '#3c3b39'; for (let y = 776; y < 1016; y += 10) g.fillRect(264, y, 240, 4);/* the walk-off mat */
+  g.fillStyle = '#b2202a'; g.fillRect(512, 768, 256, 64); g.fillStyle = '#fff'; g.font = `700 34px ${PF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EXTINCTEUR', 640, 802);
+  g.fillStyle = '#ffffff'; g.fillRect(992, 992, 32, 32);
+  const T = new THREE.CanvasTexture(C); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 4; return T;
+}
+const TER = [0, 0, 512, 512], STN = [512, 0, 1024, 512], MBX = AR(0, 512, 384, 768), RUG = AR(384, 512, 640, 768), MIR = AR(640, 512, 768, 768), PRT = AR(768, 512, 1024, 768), STL = AR(0, 768, 256, 1024), MAT = AR(256, 768, 512, 1024), EXT = AR(512, 768, 768, 832), WHT = AR(992, 992, 1024, 1024);
+/* a textured lobby quad: w×h turned (rx, ry) at (x, y, z), its atlas rect R; on the floor it follows FL, on a wall it rises with it; lit by bake */
+function tq(L, w, h, rx, ry, x, y, z, R, col = 0xffffff, amb = 0.5, seg = 1) { let g = new THREE.PlaneGeometry(w, h, seg, seg); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); g.translate(x, y, z); const p = g.attributes.position, a = g.attributes.uv;
+  for (let i = 0; i < a.count; i++) a.setXY(i, R[0] + (R[2] - R[0]) * a.getX(i), R[1] + (R[3] - R[1]) * a.getY(i));
+  if (rx === -Math.PI / 2) for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + FL(p.getX(i), p.getZ(i))); else g.translate(0, FL(x, z), 0);
+  g = g.toNonIndexed(); L.push(bake(g, col, amb)); }
+/* a box all over one atlas rect (brushed steel), lit by bake */
+function tbox(L, w, h, d, x, y, z, R, col = 0xffffff, amb = 0.5) { let g = new THREE.BoxGeometry(w, h, d).translate(x, y + FL(x, z), z); const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, R[0] + (R[2] - R[0]) * a.getX(i), R[1] + (R[3] - R[1]) * a.getY(i)); g = g.toNonIndexed(); L.push(bake(g, col, amb)); }
+/* any shape, untextured, standing on the lobby's floor at (x, y, z), lit by bake */
+function igeo(L, g, x, y, z, col, amb) { g.translate(x, y + FL(x, z), z); g.deleteAttribute('uv'); if (g.index) g = g.toNonIndexed(); L.push(bake(g, col, amb)); }
+/* a lit shape (the downlights' discs, the pendant's ring) on the street atlas's white */
+function lgeo(L, g, col) { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, 0.47, 0.82); g.userData.uv = 1; put(L, g, col); }
+
+function dressLobby() {
+  DE.dressed = true; TERR.anchor = 0; const t0 = performance.now(), D = [], T = [], E = [], grp = DE.grp, H = Math.PI / 2;
+  // ---- the floor: terrazzo tiles inside a dark border (the shell's floor shows between them as joints); a walk-off mat inside the doors; the rug
+  { const nu = 5, nv = 8, u0 = -GW + 0.2, v0 = -0.1, tw = (2 * GW - 0.4) / nu, th = (LD - 0.3) / nv;
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const k = (i * 5 + j * 3) % 4, R = AR(TER[0] + (k % 2) * 256, TER[1] + (k >> 1) * 256, TER[0] + (k % 2) * 256 + 256, TER[1] + (k >> 1) * 256 + 256);
+      tq(T, tw - 0.012, th - 0.012, -H, 0, u0 + (i + 0.5) * tw, 0.004, v0 - (j + 0.5) * th, R, 0xffffff, 0.5, 2); } }
+  tq(T, 1.9, 0.9, -H, 0, 0, 0.03, -0.55, MAT, 0xffffff, 0.55, 4);
+  tq(T, 1.5, 2.9, -H, 0, 0.1, 0.035, -3.45, RUG, 0xffffff, 0.5, 8);/* (fine enough to follow the floor's rise over the tiles) */
+  // ---- the walls: pale stone slabs on the right (joints between), walnut slats on the left, a steel base
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const k = (i + j * 2) % 3, R = AR(STN[0] + k * 160, STN[1] + j * 150, STN[0] + k * 160 + 190, STN[1] + j * 150 + 200);
+    tq(T, LD / 5 - 0.01, 1.03, 0, -H, GW - 0.004, 0.53 + j * 1.04, -(i + 0.5) * LD / 5, R, 0xffffff, 0.5, 2); }
+  for (let v = -0.12; v > -LD + 0.06; v -= 0.09) ibox(D, 0.035, LH - 0.24, 0.045, -GW + 0.02, (LH - 0.24) / 2, v, ((v * 100) | 0) % 3 ? 0x6e4a2c : 0x80583a, 0.42);
+  ibox(D, 0.012, 0.07, LD, GW - 0.01, 0.035, -LD / 2, 0x3a3b3e);
+  // ---- the ceiling: a dropped soffit along both long walls with a warm cove on its inner edge; round downlights; the pendant's ring
+  for (const s of [-1, 1]) { ibox(D, 0.34, 0.2, LD, s * (GW - 0.17), LH - 0.1 - FL(s * GW, -LD / 2), -LD / 2, 0xe8dfcf, 0.55); lbox(E, 0.02, 0.025, LD - 0.1, s * (GW - 0.35), LH - 0.19, -LD / 2, 0xffd9a0); }
+  for (const u of [-0.75, 0.85]) for (const v of [-1.1, -2.6, -4.3, -5.6]) { lgeo(E, new THREE.CircleGeometry(0.085, 14).rotateX(H).translate(u, LH - 0.006, v), 0xfff4e2); lgeo(E, new THREE.RingGeometry(0.085, 0.105, 14).rotateX(H).translate(u, LH - 0.005, v), 0x8a8780); }
+  lgeo(E, new THREE.TorusGeometry(0.42, 0.028, 6, 36).rotateX(H).translate(0.1, 2.55, -3.45), 0xfff0d4);
+  for (let k = 0; k < 3; k++) { const a = k * 2.094; ibox(D, 0.008, LH - 2.55, 0.008, 0.1 + Math.cos(a) * 0.42, (LH + 2.55) / 2 - FL(0.1, -3.45), -3.45 + Math.sin(a) * 0.42, 0x1c1c1e, 0.6); }
+  igeo(D, new THREE.CylinderGeometry(0.08, 0.08, 0.02, 14), 0.1, LH - 0.01 - FL(0.1, -3.45), -3.45, 0x2a2a2c, 0.6);
+  // ---- "Sortie" over the street doors, inside; the intercom on the right pier outside
+  ibox(D, 0.6, 0.2, 0.06, 0, 2.78 - FL(0, -0.3), -0.3, 0xf2f0ea, 0.7); ibox(D, 0.015, LH - 2.88, 0.015, 0, (LH + 2.88) / 2 - FL(0, -0.3), -0.3, 0x9a9a9a, 0.6);
+  aquad(E, 0.55, 0.15, 0, 2.78, -0.335, SORT, Math.PI);
+  aquad(E, 0.18, 0.324, GW + PW / 2, 1.35, PD + 0.006, ICOM);
+  // ---- the lift: brushed doors (its two leaves), a steel portal, the floor indicator over it, the call buttons' up arrow
+  for (const s of [-1, 1]) tbox(T, 0.1, 2.3, 0.08, EX + s * (EW + 0.05), 1.15, -LD + 0.04, STL, 0xffffff, 0.6);
+  tbox(T, 2 * EW + 0.3, 0.1, 0.08, EX, 2.31, -LD + 0.04, STL, 0xffffff, 0.6);
+  ibox(D, 0.4, 0.16, 0.03, EX, 2.55, -LD + 0.015, 0x1a1b1d); aquad(E, 0.3, 0.12, EX, 2.55 + FL(EX, -LD), -LD + 0.032, FLR);
+  for (const [g, s] of DE.lifts) { g.remove(g.children[0]); const F = []; tbox(F, EW, 2.2, 0.04, s * EW / 2, 1.1, 0, STL, 0xffffff, 0.62); tbox(F, 0.01, 2.2, 0.045, s * 0.004, 1.1, 0, STL, 0x6a6660, 0.5); g.add(new THREE.Mesh(merge(F), DE.tmat || (DE.tmat = new THREE.MeshBasicMaterial({ map: lobbyAtlas(), vertexColors: true })))); }
+  // ---- the mailboxes' numbered doors; under them the blue recycling bin
+  tq(T, 1.8, 1.2, 0, -H, GW - 0.085, 1.15, -1.7, MBX, 0xffffff, 0.55);
+  ibox(D, 0.34, 0.52, 0.42, GW - 0.27, 0.26, -2.3, 0x1f5fa8, 0.5); ibox(D, 0.36, 0.04, 0.44, GW - 0.27, 0.54, -2.3, 0x1a4f8c, 0.5); ibox(D, 0.005, 0.12, 0.12, GW - 0.442, 0.3, -2.3, 0xe8eef4, 0.7);
+  // ---- the parcel shelf: a black steel frame, three shelves, a few boxes on them
+  { const u = GW - 0.24, v = -3.05; for (const a of [-0.34, 0.34]) for (const b of [-0.19, 0.19]) ibox(D, 0.025, 1.5, 0.025, u + b, 0.75, v + a, 0x1e1f21);
+    for (const y of [0.12, 0.6, 1.08, 1.48]) ibox(D, 0.4, 0.025, 0.7, u, y, v, 0x2a2b2d);
+    const BX = [[0.12, 0.3, 0.22, 0.26, -0.18, 0xb38a5c], [0.12, 0.28, 0.18, 0.2, 0.15, 0xa67e50], [0.6, 0.34, 0.2, 0.3, -0.12, 0xbf9868], [0.6, 0.2, 0.14, 0.24, 0.2, 0xe9e5dc], [1.08, 0.26, 0.16, 0.36, 0.05, 0xae8656], [0.12, 0.32, 0.12, 0.24, 0.0, 0x9c7448]];
+    for (const [y, w, h, d, dv, c] of BX) { ibox(D, w, h, d, u - 0.02, y + 0.013 + h / 2, v + dv, c, 0.55); ibox(D, w + 0.004, 0.004, 0.05, u - 0.02, y + 0.015 + h, v + dv, 0xd6c49a, 0.6); }
+    DE.ob(u, v, 0.21, 0.36, 1.5); }
+  // ---- the bench under a tall mirror in a brass frame
+  { const v = -4.25; ibox(D, 0.42, 0.34, 1.3, GW - 0.27, 0.21, v, 0x6b4428); ibox(D, 0.44, 0.08, 1.28, GW - 0.27, 0.42, v, 0x4f5d66, 0.5); ibox(D, 0.36, 0.04, 1.2, GW - 0.27, 0.02, v, 0x1e1f21);
+    ibox(D, 0.04, 1.5, 0.9, GW - 0.025, 1.68, v, 0x9a7a44, 0.55); tq(T, 0.8, 1.4, 0, -H, GW - 0.048, 1.68, v, MIR, 0xffffff, 0.75); }
+  // ---- the armchair (cognac leather, walnut legs) and a round side table with a lamp-lit vase; the print over them
+  { const u = -GW + 0.5, v = -4.35, L = 0x8a5a36; ibox(D, 0.62, 0.16, 0.7, u + 0.04, 0.36, v, L, 0.5); ibox(D, 0.16, 0.5, 0.74, u - 0.27, 0.62, v, 0x7c5030, 0.5);
+    for (const s of [-1, 1]) ibox(D, 0.62, 0.2, 0.1, u + 0.02, 0.52, v + s * 0.36, 0x7c5030, 0.5); for (const a of [-1, 1]) for (const b of [-1, 1]) ibox(D, 0.04, 0.28, 0.04, u + a * 0.26, 0.14, v + b * 0.3, 0x3a2616);
+    ibox(D, 0.5, 0.06, 0.6, u + 0.06, 0.47, v, 0x9a6a42, 0.55); DE.ob(u, v, 0.36, 0.42, 0.8);
+    const tu = -GW + 0.42, tv = -5.25; igeo(D, new THREE.CylinderGeometry(0.24, 0.24, 0.03, 16), tu, 0.56, tv, 0x6b4428, 0.55); igeo(D, new THREE.CylinderGeometry(0.03, 0.03, 0.55, 8), tu, 0.28, tv, 0x1e1f21); igeo(D, new THREE.CylinderGeometry(0.16, 0.16, 0.02, 14), tu, 0.01, tv, 0x1e1f21);
+    igeo(D, new THREE.CylinderGeometry(0.05, 0.07, 0.24, 10), tu + 0.06, 0.695, tv - 0.05, 0xd8d0c2, 0.6); ibox(D, 0.16, 0.03, 0.22, tu - 0.06, 0.59, tv + 0.06, 0x2e4a6a, 0.55); DE.ob(tu, tv, 0.25, 0.25, 0.6);
+    ibox(D, 0.03, 1.12, 0.92, -GW + 0.075, 1.72, v, 0x1c1c1e); tq(T, 0.76, 0.98, 0, H, -GW + 0.092, 1.72, v, PRT, 0xffffff, 0.62); }
+  // ---- the extinguisher's cabinet on the back wall, left of the lift: a white box, a red one inside, its label over it
+  { const u = -1.5, v = -LD; ibox(D, 0.46, 0.78, 0.08, u, 1.15, v + 0.04, 0xeeeae2, 0.55); ibox(D, 0.38, 0.7, 0.02, u, 1.15, v + 0.082, 0x6a1418, 0.5);
+    igeo(D, new THREE.CylinderGeometry(0.075, 0.075, 0.44, 12), u, 1.04, v + 0.16, 0xc0202a, 0.6); igeo(D, new THREE.CylinderGeometry(0.03, 0.04, 0.08, 8), u, 1.3, v + 0.16, 0x1e1f21); ibox(D, 0.1, 0.02, 0.03, u + 0.03, 1.35, v + 0.16, 0x1e1f21);
+    tq(T, 0.32, 0.08, 0, 0, u, 1.64, v + 0.012, EXT, 0xffffff, 0.65); }
+  // ---- the desk: a fluted walnut front, a tray of letters
+  for (let v = -1.95; v > -3.56; v -= 0.07) ibox(D, 0.025, 0.96, 0.035, -GW + 0.765, 0.49, v, ((v * 100) | 0) % 2 ? 0x5c3a22 : 0x6e4630, 0.42);
+  ibox(D, 0.22, 0.03, 0.3, -GW + 0.4, 1.085, -3.2, 0x1e1f21); ibox(D, 0.2, 0.02, 0.26, -GW + 0.4, 1.105, -3.2, 0xf2ede2, 0.65);
+  const tmat = DE.tmat || (DE.tmat = new THREE.MeshBasicMaterial({ map: lobbyAtlas(), vertexColors: true }));
+  const dm = new THREE.Mesh(merge(D), DE.inl), tm = new THREE.Mesh(merge(T), tmat), em = new THREE.Mesh(merge(E), DE.lit); dm.name = 'domoDress'; tm.name = 'domoDressT'; em.name = 'domoDressLit';
+  for (const m of [dm, tm, em]) { m.userData.noFig = true; grp.add(m); DE.inner.push(m); }
+  // ---- colliders round the bike and the plants (bench, desk, mailboxes and the back plant already have theirs)
+  DE.ob(-GW + 0.28, -1.0, 0.22, 0.88, 0.9); DE.ob(GW - 0.5, -0.4, 0.3, 0.3, 1.2); DE.ob(GW - 0.27, -2.3, 0.2, 0.23, 0.6); TERR.anchor = null;
+  // ---- the real models (assets/props): two potted plants, a succulent on the desk, a bike by the door; baked like the rest
+  const PL = [['potted_plant', 1.3, -5.8, 0.4, 1.5], ['potted_plant', GW - 0.5, -0.4, 2.1, 1.25], ['succulent_pot', -GW + 0.42, -2.0, 0.6, 1.3, 1.07], ['bicycle', -GW + 0.28, -1.0, 0.0, 1.0]];
+  import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => { const ld = new GLTFLoader(), by = {};
+    for (const [k] of PL) by[k] = by[k] || ld.loadAsync('assets/props/' + k + '.glb?v=7');
+    return Promise.all(PL.map(async ([k, u, v, ry, s, y = 0]) => { const gl = await by[k]; gl.scene.updateMatrixWorld(true); const M = new THREE.Matrix4().compose(new THREE.Vector3(u, y + FL(u, v), v), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s));
+      gl.scene.traverse(o => { if (!o.isMesh) return; const m = o.material, cut = m.alphaTest > 0 || m.transparent || /leaf|leaves|plant/i.test(m.name || '') && !/pot$/i.test(m.name || ''); let g = o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(M); if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal) g.computeVertexNormals();
+        const col = m.map ? (cut ? 0xf2fff0 : 0xffffff) : /FF5722/i.test(m.name || '') ? 0x2a6a74 : m.color.getHex(); bake(g, col, 0.55); if (!m.map) g.deleteAttribute('uv');
+        const mm = new THREE.MeshBasicMaterial({ map: m.map || null, vertexColors: true, alphaTest: cut ? 0.45 : 0, side: cut ? THREE.DoubleSide : THREE.FrontSide }); if (mm.map) mm.map.colorSpace = THREE.SRGBColorSpace;
+        const me = new THREE.Mesh(g, mm); me.name = 'domoProp_' + k; me.userData.noFig = true; me.visible = DE.inner[0].visible; grp.add(me); me.updateMatrixWorld(true); DE.inner.push(me); }); }));
+  }).catch(e => console.warn('[domo] lobby props', e));
+  console.info('[domo] lobby dressed in', Math.round(performance.now() - t0), 'ms');
+}
 /* out of the flat (main.js leaveHome): in the lobby, stepping out of the lift, turned to the street (not for the opening's first way out) */
 export function domoOut() {
   if (!DE.built || S.introOut) return null; const [x, z] = W(EX, -LD + 0.75); DE.ea = 0; DE.closing = false; DE.arm = false; DE.a = 0;
@@ -226,6 +353,7 @@ export function domoOut() {
 /* every frame: the hour's light, the street doors and the lift's; true once she walks into the lift (main.js dips her into the flat) */
 export function domoStep(dt, ok) {
   if (!DE.built) { if (APT.door && APT.group) buildDomoEntrance(); else return false; }
+  { const dd = Math.hypot(dog.pos.x - DE.x, dog.pos.z - DE.z), on = !S.indoor && dd < 60; if (on && !DE.dressed && !OLD) try { dressLobby(); } catch (e) { console.warn('[domo] lobby dressing', e); TERR.anchor = null; } for (const m of DE.inner) m.visible = on; }/* (the lobby's dressing: built the first time she's near, hidden when she's not; its shell stays, the wall is cut there) */
   if ((DE.scanT = (DE.scanT || 0) - dt) < 0) { DE.scanT = 3; if (!S.indoor && Math.hypot(dog.pos.x - DE.x, dog.pos.z - DE.z) < 70) clipScan(); }/* (anything built near since) */
   const nk = TOD.lampK || 0; DE.lit.color.setScalar(1 + 0.15 * nk); DE.glow.opacity = 0.12 + 0.78 * nk; DE.glass.opacity = 0.12 - 0.05 * nk;
   const [u, v] = LOC(dog.pos.x, dog.pos.z), near = !S.indoor && Math.abs(dog.pos.y - DE.gy) < 1.5;

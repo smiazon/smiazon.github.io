@@ -1281,8 +1281,18 @@ function buildPlots(){
    nearest open ground (main.js holeOut). ?holes tints the closed ones red and the kept ones green on the ground */
 const HG=2;let HOLE=null,HOLEW=0;
 export const HOLES={off:false,ms:0,stats:null,comps:[]};
-/* exceptions: [x, z, r, why] — HOLE_KEEP always open, HOLE_SHUT always closed (walkable ground only) */
+/* exceptions: [x, z, r, why] — HOLE_KEEP always open, HOLE_SHUT always closed (walkable ground only). SHUT_WAYS: narrow ways walled off
+   (2026-12-12, the owner: "i dont want small little alley ways that users can get stuck in"): each an outline of open ground closed for good,
+   reached from the streets or not, mapped spot or not, and a wall across its mouth a to b (events.js 'ninja' draws it, the collider is here) */
 export const HOLE_KEEP=[[-102,314,10,'the western film set'],[-82,334,6,'the film set\'s trailers']],HOLE_SHUT=[];
+export const SHUT_WAYS=[{why:'the crack off Sainte-Hélène (the old nook)',a:[-172.7,343.3],b:[-170.9,344.4],p:[[-172.7,343.3],[-170.9,344.4],[-174,348.9],[-173.4,349.4],[-181.5,361.5],[-182.7,360.8],[-183.7,360.1],[-178.2,352]]},
+  /* the dead-end gaps between two buildings found by HOLES.narrow (under 2.5 m, one way in, no mapped way, no door, find or event in them) with a clean mouth: two corners on one street line */
+  {why:'the gap off Rue Saint-Pierre (0, 369)',a:[3.5,362.7],b:[5.6,364.2],p:[[2.96,362.25],[5.95,364.39],[-2.05,375.58],[-5.04,373.45]]},
+  {why:'the gap off Rue Saint-Maurice (-218, 542)',a:[-211.2,544.4],b:[-212.7,545.6],p:[[-210.93,544.25],[-213.22,546.08],[-221.94,535.17],[-219.66,533.34]]},
+  {why:'the gap off Rue Marguerite-D\'Youville (175, 632)',a:[172,632],b:[173.6,629.8],p:[[171.78,632.21],[173.97,629.2],[178.36,632.39],[176.17,635.4]]},
+  {why:'the gap off Rue McGill (230, 640)',a:[229.9,636.9],b:[232.3,638],p:[[229.55,636.69],[232.59,638.08],[230.41,642.83],[227.37,641.44]]},
+  {why:'the gap off Rue Saint-Louis (242, -715)',a:[238.7,-715.7],b:[239.7,-717.8],p:[[238.35,-715.09],[239.78,-718.09],[244.77,-715.72],[243.34,-712.72]]},
+  {why:'the slot off Rue Saint-Pierre (180, 478)',a:[182.2,475.5],b:[181.1,475.2],p:[[182.5,475.53],[180.44,474.97],[178.69,481.39],[180.75,481.95]]}];
 /* tests: the town as it was before this pass (no closed holes, no seals, the sunk footprints at their old height, no footprint check) */
 HOLES.setOff=v=>{HOLES.off=v;for(const c of colliders){if(c._top0!==undefined){if(v){c._top2=c.top;c.top=c._top0;}else if(c._top2!==undefined)c.top=c._top2;}if(c.seal)c.top=v?-1e9:c._top1;}};
 export function holeAt(x,z){if(!HOLE||HOLES.off)return false;const i=Math.floor((x-X0)*HG),j=Math.floor((z-Z0)*HG);if(!(i>=0&&j>=0&&i<HOLEW))return false;const k=j*HOLEW+i;return ((HOLE[k>>3]>>(k&7))&1)===1;}
@@ -1345,6 +1355,11 @@ export function buildHoles(pts=[]){const t0=performance.now();HOLES.comps.length
   const ov=typeof location!=='undefined'&&/[?&]holes\b/.test(location.search),OV={red:[],green:[]};
   const B=new Uint8Array((N+7)>>3);let nh=0,nc=0,nk=0,am=0,ak=0;const why={};
   const shut=(x,z)=>HOLE_SHUT.some(([sx,sz,r])=>hyp(x-sx,z-sz)<r);
+  {let ns=0;for(const w of SHUT_WAYS){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of w.p){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+    for(let j=Math.max(0,Math.floor((z0-Z0)*HG));j<=Math.min(H-1,Math.ceil((z1-Z0)*HG));j++)for(let i=Math.max(0,Math.floor((x0-X0)*HG));i<=Math.min(W-1,Math.ceil((x1-X0)*HG));i++){const k=j*W+i;if(F[k]&2||!pip(w.p,X0+(i+0.5)/HG,Z0+(j+0.5)/HG))continue;B[k>>3]|=1<<(k&7);R[k]=6;ns++;}
+    /* and solid at the mouth: the wall's own collider, 0.45 m deep behind the line a-b (into the way), up to its neighbours' roofs */
+    if(!w.col){const [ax,az]=w.a,[bx,bz]=w.b,L=hyp(bx-ax,bz-az),nx=(bz-az)/L,nz=-(bx-ax)/L,sg=pip(w.p,(ax+bx)/2+nx*0.5,(az+bz)/2+nz*0.5)?1:-1,d=0.45*sg,g=terrainAt((ax+bx)/2,(az+bz)/2);
+      w.col=addPoly([[ax-(bx-ax)/L*0.1,az-(bz-az)/L*0.1],[bx+(bx-ax)/L*0.1,bz+(bz-az)/L*0.1],[bx+nx*d,bz+nz*d],[ax+nx*d,az+nz*d]],g+30,g-3);w.in=[nx*sg,nz*sg];}}HOLES.shutCells=ns;}
   for(let s0=0;s0<N;s0++){if(R[s0]||(F[s0]&3))continue;/* one hole: its cells, what it touches */
     let a=0,b=0;q[b++]=s0;R[s0]=4;let wall=0,edge=0,neck=0,spot=null,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
     while(a<b){const k=q[a++],i=k%W,j=(k/W)|0;if(i<x0)x0=i;if(i>x1)x1=i;if(j<z0)z0=j;if(j>z1)z1=j;if((F[k]&16)&&!spot)spot=SP.get(k);let touch=false;
@@ -1379,6 +1394,22 @@ HOLES.reach=(pts)=>{const G=holeGrid([]),{W,H,N,F}=G;if(HOLE)for(let k=0;k<N;k++
   for(let h=0;h<t;h++){const k=q[h],i=k%W;for(const n of [i>0?k-1:-1,i<W-1?k+1:-1,k-W,k+W]){if(n<0||n>=N||R[n]||(F[n]&3))continue;R[n]=1;q[t++]=n;}}
   const out=[];for(const [x,z,why] of pts){let ok=false;for(let dz=-2;dz<=2&&!ok;dz+=0.5)for(let dx=-2;dx<=2&&!ok;dx+=0.5){const i=Math.floor((x+dx-X0)*HG),j=Math.floor((z+dz-Z0)*HG);if(i>=0&&j>=0&&i<W&&j<H&&R[j*W+i])ok=true;}if(!ok)out.push([+x.toFixed(1),+z.toFixed(1),why]);}return {n:pts.length,fail:out};};
 HOLES.spots=()=>{const P=[];for(const l of LANDMARKS)P.push([l.x,l.z,'landmark '+l.name]);for(const s of STATIONS)P.push([s.x,s.z,'métro '+s.name]);for(const F of FACADES){for(const e of F.ents||[])P.push([F.ax+F.tx*e.s+F.nx*0.8,F.az+F.tz*e.s+F.nz*0.8,'door']);for(const b of F.biz||[])if(b.s!==undefined)P.push([F.ax+F.tx*b.s+F.nx*0.8,F.az+F.tz*b.s+F.nz*0.8,'shop '+(b.name||'')]);}return P;};
+/* tests (2026-12-12, the owner: "i dont want small little alley ways that users can get stuck in"): every narrow way she can walk into from
+   the streets, walls (footprints, city blocks, lots, closed holes) on both sides less than wmax apart, as runs: centre, widths, length, m²,
+   mouths (1: a dead end), mapped share (a footway through it) */
+HOLES.narrow=(wmax=2.5,min=6,full=false)=>{const G=holeGrid([]),{W,H,N,F}=G;if(HOLE)for(let k=0;k<N;k++)if((HOLE[k>>3]>>(k&7))&1)F[k]|=1;
+  const R=new Uint8Array(N),q=new Int32Array(N);let t=0;for(let k=0;k<N;k++)if((F[k]&7)===4&&MASK[((k/W/HG)|0)*GW+((k%W)/HG|0)]===M.ROAD){R[k]=1;q[t++]=k;}
+  for(let h=0;h<t;h++){const k=q[h],i=k%W;for(const n of [i>0?k-1:-1,i<W-1?k+1:-1,k-W,k+W]){if(n<0||n>=N||R[n]||(F[n]&3))continue;R[n]=1;q[t++]=n;}}
+  const MX=Math.ceil(wmax*HG)+1,WD=new Float32Array(N).fill(99);
+  const run=(k,di,dj)=>{let i=k%W,j=(k/W)|0;for(let s=1;s<=MX;s++){i+=di;j+=dj;if(i<0||j<0||i>=W||j>=H)return -1;const n=j*W+i;if(F[n]&1)return s;if(F[n]&2)return -1;}return -1;};
+  for(let k=0;k<N;k++){if(!R[k])continue;for(const [di,dj] of [[1,0],[0,1],[1,1],[1,-1]]){const a=run(k,di,dj);if(a<0)continue;const b=run(k,-di,-dj);if(b<0)continue;const w=(a+b-1)/HG*(di&&dj?Math.SQRT1_2:1);if(w<WD[k])WD[k]=w;}}
+  const seen=new Uint8Array(N),out=[];for(let s0=0;s0<N;s0++){if(WD[s0]>=wmax||seen[s0])continue;let a=0,b=0;q[b++]=s0;seen[s0]=1;const ws=[],mouth=[];let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,mp=0;
+    while(a<b){const k=q[a++],i=k%W,j=(k/W)|0;ws.push(WD[k]);if(F[k]&4)mp++;if(i<x0)x0=i;if(i>x1)x1=i;if(j<z0)z0=j;if(j>z1)z1=j;
+      for(let e=0;e<8;e++){const n=k+D8J[e]*W+D8I[e];if(n<0||n>=N)continue;if(WD[n]<wmax){if(!seen[n]){seen[n]=1;q[b++]=n;}}else if(R[n])mouth.push(n);}}
+    if(b<min)continue;const mset=new Set(mouth);let nm=0;const ms=new Set();for(const m of mset){if(ms.has(m))continue;nm++;const st=[m];ms.add(m);while(st.length){const k=st.pop();for(let e=0;e<8;e++){const n=k+D8J[e]*W+D8I[e];if(mset.has(n)&&!ms.has(n)){ms.add(n);st.push(n);}}}}
+    ws.sort((p,r)=>p-r);const cx=X0+(x0+x1+1)/2/HG,cz=Z0+(z0+z1+1)/2/HG;const sg=nearestSeg(cx,cz,r=>!!r.n);
+    out.push({x:+cx.toFixed(1),z:+cz.toFixed(1),wMin:+ws[0].toFixed(2),wMed:+ws[ws.length>>1].toFixed(2),len:+(hyp(x1-x0+1,z1-z0+1)/HG).toFixed(1),m2:b/(HG*HG),mouths:nm,mapped:+(mp/b).toFixed(2),st:sg&&sg.r?sg.r.n:''});if(full){const o=out[out.length-1],cw=k=>[X0+(k%W+0.5)/HG,Z0+(((k/W)|0)+0.5)/HG];o.cells=Array.from(q.subarray(0,b),cw);o.mouth=[...mset].map(cw);}}
+  return out.sort((p,r)=>r.m2-p.m2);};
 
 /* Mount Royal's cover: 0 the green woods, 1 winter snow; main.js eases it with the season (setMountSnow) */
 const MOUNT_SNOW={value:0},MOUNT_TREES=[],_MTG=new THREE.Color(0x1c3a22),_MTW=new THREE.Color(0x8a96a4);

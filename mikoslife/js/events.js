@@ -8,7 +8,7 @@
 // ============================================================================
 import { has as hasMedia } from './media.js';
 import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE, noFilt, figFlat } from './core.js';
-import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack } from './world.js';
+import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack, SHUT_WAYS } from './world.js';
 import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from './festival.js';
 import { markEvent } from './progress.js';
 import { MODEL_LIST } from './models.js';
@@ -109,7 +109,7 @@ function nearCopies([x0, z0, x1, z1], keep) { const out = [], W = new Float64Arr
         if (id) { W[k * 3] = x; W[k * 3 + 1] = y; W[k * 3 + 2] = z; } else { W[k * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; W[k * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; W[k * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } }
       if (Math.max(W[0], W[3], W[6]) < x0 || Math.min(W[0], W[3], W[6]) > x1 || Math.max(W[2], W[5], W[8]) < z0 || Math.min(W[2], W[5], W[8]) > z1) continue;
       if (flip) q.push(W[0], W[1], W[2], W[6], W[7], W[8], W[3], W[4], W[5]); else q.push(W[0], W[1], W[2], W[3], W[4], W[5], W[6], W[7], W[8]); }/* (a mirrored mesh: its winding turned back, so front faces stay front) */
-    if (!q.length) continue; const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); const m = o.material; out.push(new THREE.Mesh(gg, _LSM[Array.isArray(m) ? 2 : m.side])); }
+    if (!q.length) continue; const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); const m = o.material, cp = new THREE.Mesh(gg, _LSM[Array.isArray(m) ? 2 : m.side]); cp.userData.src = o; out.push(cp); }/* (src: the drawn mesh it copies, for its material) */
   return out; }
 function wallFit(F, u0, u1, h = 3, maxD = 60, own = []) {
   const meshes = nearCopies(frameBox(F, u0, u1, 0, maxD), o => o.visible && !own.includes(o) && o.geometry.attributes.position.count > 300);
@@ -198,7 +198,7 @@ export function updateEvents(dt, t) { if (!VIBE.freeze) FZ.t = t;
     if (!e.built) continue; const vis = d < e.R * 1.5; if (vis !== e.vis) { e.vis = vis; for (const o of e.objs) o.visible = vis; if (!vis && e.st && e.st.hide) e.st.hide(); }/* (bodies an event moves itself go too) */
     showEventPeople(e, VIBE.freeze ? 0 : dt);
     if (vis && e.update && !e.st.failed) e.update(e.st, VIBE.freeze ? 0 : dt, VIBE.freeze ? FZ.t : t, d, e.F);/* (FROZEN TIME: every performer holds still) */
-    if (e.id !== 'youville' && e.id !== 'pjc' && e.id !== 'chsq' && Math.hypot(e.F.x - dog.pos.x, e.F.z - dog.pos.z) < 30) markEvent(e.id); }/* (the memorial is no sight to tick off) */
+    if (e.id !== 'youville' && e.id !== 'pjc' && e.id !== 'chsq' && !e.id.startsWith('shut') && Math.hypot(e.F.x - dog.pos.x, e.F.z - dog.pos.z) < 30) markEvent(e.id); }/* (the memorial is no sight to tick off) */
   for (const id in STAGE_SOUND) { const e = EV.find(q => q.id === id); if (e && e.built && e.st && !e.st.failed) stageAudio(id, ...STAGE_SOUND[id].slice(0, 2), e.st, ...STAGE_SOUND[id].slice(2)); }/* (every frame, so it also stops when Miko is whisked away) */
   if (FEST && FEST.O && Math.hypot(FEST.O[0] - dog.pos.x, FEST.O[1] - dog.pos.z) < 70) markEvent('festival');
   updateBizSigns(dt);/* every business's lit sign round Miko (bizsigns.js) */
@@ -676,7 +676,7 @@ ev('web', -181.5, 41.7, 104, 300, K0 => {
     for (const L of sp.legs) { const ph = s.gait + (((L.k + (L.sd > 0 ? 0 : 1)) % 2) ? PI : 0); L.hip.rotation.y = L.base + (moving ? Math.sin(ph) * 0.26 : Math.sin(t * 3 + L.k) * 0.03); L.femur.rotation.x = moving ? Math.max(0, Math.cos(ph)) * 0.3 * -L.sd : 0; }/* (each side's legs on its own side, fanning front to back) */
     sp.g.children[0].scale.y = 0.26 + Math.sin(t * 2) * 0.008; });
 
-// ================================================================ ♡ · the crack off Rue des Récollets: a cozy little hidden nook, and a piglet asleep in a basket halfway down it
+// ================================================================ ♡ · Truffle the piglet asleep in her basket on the corner of Rue des Récollets (the crack she slept in is walled up)
 /* little effects: smoke puffs, hearts */
 const smokeP = new PSys(700, glowTex, false, 7), GFX = { parts: [] };
 function smokeBurst(x, y, z, n = 60, col = [0.55, 0.45, 0.7]) { for (let i = 0; i < n; i++) { const a = rnd() * TAU, s = 0.6 + rnd() * 2.2; GFX.parts.push({ x, y: y + rnd() * 0.6, z, vx: Math.cos(a) * s, vy: 0.4 + rnd() * 1.2, vz: Math.sin(a) * s, life: 1.4 + rnd() * 1.4, l0: 2.8, s0: 0.5 + rnd() * 0.5, c: col, smoke: true }); } }
@@ -780,122 +780,67 @@ function bubble3d(lines, w, h, tail = true) { const g = new THREE.Group(), body 
   const tx = cvTex(512, Math.round(512 * h / w), (c, W, H) => { c.textAlign = 'center'; c.textBaseline = 'middle'; const lh = H / (lines.length + 0.6); lines.forEach((l, i) => { c.fillStyle = l.c || '#3a3238'; c.font = l.f; c.fillText(l.t, W / 2, lh * (i + 0.8)); }); });
   const tm = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, h * 0.86), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); tm.position.z = Math.min(w, h) * 0.23 + 0.01; body.add(tm);
   g.userData.ph = Math.random() * 6; return g; }
+/* (2026-12-12, the owner: "please remove and cover the pig alley and block it off. i dont want that there.") The crack is walled up now
+   (world.js SHUT_WAYS: its ground closed, a collider across its mouth, the wall drawn by shutWall below). Truffle's basket is out on the
+   wide corner of Rue des Récollets at Sainte-Hélène, against the wall by the kerb's rounded corner, in the open */
 ev('ninja', -182.0, 360.0, 20, 220, K => {
-  const { F } = K, open = (u, v) => { const [x, z] = F.W(u, v); return maskAt(x, z) !== M.BLD && world.walkable(x, z); };
-  const cen = v => { let u0 = null; for (let d = 0; d <= 6 && u0 === null; d += 0.25) for (const sg of [1, -1]) if (u0 === null && open(sg * d, v)) u0 = sg * d; if (u0 === null) return 0; let a = u0, b = u0; while (a < u0 + 8 && open(a + 0.25, v)) a += 0.25; while (b > u0 - 8 && open(b - 0.25, v)) b -= 0.25; return (a + b) / 2; };/* the alley's own middle at each step (it jinks sideways) */
-  const near = scene.children.filter(o => { if (!o.isMesh || o.userData.freeAll || !(o.visible || o.userData.cull !== undefined) || !o.geometry || !o.geometry.attributes.position || o.geometry.attributes.position.count < 300 || !o.geometry.attributes.position.array.length || (o.geometry.index && !o.geometry.index.array.length)) return false;/* (not the meshes whose arrays went after upload: their counts stay, their arrays are empty, and reading them filled the copy with NaN for 80 s) */ const gg = o.geometry; if (!gg.boundingSphere) gg.computeBoundingSphere(); _v.copy(gg.boundingSphere.center).applyMatrix4(o.matrixWorld); return Math.hypot(_v.x - F.x, _v.z - F.z) < gg.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() + 30; });
-  const loc = (() => { const pos = [], P = [new V3(), new V3(), new V3()]; for (const o of near) { if (o.isInstancedMesh || o.isSkinnedMesh) continue; const pa = o.geometry.attributes.position, ix = o.geometry.index, T = ix ? ix.count : pa.count, idm = o.matrixWorld.equals(_IDM);
-      const A = pa.isInterleavedBufferAttribute ? null : pa.array, I = ix && ix.array, e = o.matrixWorld.elements;/* (read straight from the arrays: the Vector3 path took ~0.4 s over the town's big meshes) */
-      for (let t = 0; t + 2 < T; t += 3) { let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let k = 0; k < 3; k++) { const j = I ? I[t + k] : t + k, q = P[k]; if (A) { q.x = A[j * 3]; q.y = A[j * 3 + 1]; q.z = A[j * 3 + 2]; } else q.fromBufferAttribute(pa, j);
-          if (!idm) { const x = q.x, y = q.y, z = q.z; q.x = e[0] * x + e[4] * y + e[8] * z + e[12]; q.y = e[1] * x + e[5] * y + e[9] * z + e[13]; q.z = e[2] * x + e[6] * y + e[10] * z + e[14]; }
-          const dx = q.x - F.x, dz = q.z - F.z, u = dx * F.fz - dz * F.fx, v = dx * F.fx + dz * F.fz; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; }
-        if (v1 < -2 || v0 > 22 || u1 < -12 || u0 > 7) continue; for (const q of P) pos.push(q.x, q.y, q.z); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeBoundingSphere(); const me = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); me.updateMatrixWorld(); return me; })();/* (just the triangles round the alley, so the rays below are cheap) */
-  const hit = (c, v, sd, h, far = 4.5) => { const [x, z] = F.W(c, v); _rc.set(new V3(x, K.Y(c, v) + h, z), new V3(F.fz * sd, 0, -F.fx * sd)); _rc.far = far; const r = _rc.intersectObject(loc, false)[0]; return r ? r.distance : null; };
-  // the two walls, every half metre: how near (the nearest bit of sill or frame), how tall
-  const WL = { 1: [], '-1': [] }, V0 = -0.5, DV = 0.5;
-  for (let v = V0; v <= 20; v += DV) { const c = cen(v); for (const sd of [1, -1]) { let d0 = null; for (const h of [1.5, 0.6, 2.6, 4, 6]) { d0 = hit(c, v, sd, h); if (d0 !== null) break; } if (d0 === null || d0 > 2.6 || v > 19.2) { WL[sd].push(null); continue; }/* (one height can look straight through a window; and past the alley's own walls — the building across the street at its far end — is not the alley) */
-      let d = d0; for (const h of [0.5, 3, 5]) { const q = hit(c, v, sd, h); if (q !== null && q < d && q > d0 - 0.6) d = q; }
-      let lo = 1.5, hi = 30; for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2; if (hit(c, v, sd, m, d + 1.5) !== null) lo = m; else hi = m; }
-      WL[sd].push({ v, c, d, top: hi, y: K.Y(c, v) }); } }
-  for (const sd of [1, -1]) { const A = WL[sd]; for (let i = 0; i < A.length; i++) { if (A[i]) continue; let p = i - 1, q = i + 1; while (q < A.length && !A[q] && q - i < 5) q++; if (p < 0 || !A[p] || q >= A.length || !A[q]) continue; const f = (i - p) / (q - p), P0 = A[p], Q0 = A[q], v = V0 + i * DV, c = cen(v); A[i] = { v, c, d: lerp(P0.c + sd * P0.d, Q0.c + sd * Q0.d, f) * sd - c * sd, top: Math.min(P0.top, Q0.top), y: K.Y(c, v) }; } }/* (short gaps — a doorway, a deep window — are bridged) */
-  for (const sd of [1, -1]) { const A = WL[sd], w = A.map(s => s && s.c + sd * s.d); A.forEach((s, i) => { if (s) s.u = [w[i - 1], w[i], w[i + 1]].filter(q => q !== undefined && q !== null).reduce((m, q) => sd > 0 ? Math.min(m, q) : Math.max(m, q), w[i]) - sd * 0.05; }); }/* (proud of the nearest wall either side, so the corners where the alley jinks stay behind it) */
-  const wallAt = (v, sd) => WL[sd][Math.round((v - V0) / DV)] || null;
-  // whatever of the old façades sticks out into the alley (sills, frames, pipes) is pressed back flat behind the new skin — only bits wholly
-  // inside the alley's walls, never a big face that runs off elsewhere
-  { const iw = new THREE.Matrix4(), P = new V3(); for (const o of near) { if (o.isInstancedMesh || o.isSkinnedMesh) continue; const pa = o.geometry.attributes.position, nr = o.geometry.attributes.normal, ix = o.geometry.index, N = pa.count; iw.copy(o.matrixWorld).invert();
-      const st = new Int8Array(N), nu = new Float32Array(N);/* 0 outside, 1 in the slab just behind the skin, 2 in front of it */
-      for (let i = 0; i < N; i++) { P.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const dx = P.x - F.x, dz = P.z - F.z, u = dx * F.fz - dz * F.fx, v = dx * F.fx + dz * F.fz; if (v < V0 || v > 20) continue;
-        const k = Math.round((v - V0) / DV), a = WL[1][k], b = WL[-1][k]; if (!a && !b) continue; const sd = u > (a || b).c ? 1 : -1, s = WL[sd][k]; if (!s) continue;
-        if (P.y > s.y + s.top + 0.5 || P.y < s.y - 0.6 || (P.y < s.y + 0.15 && nr && nr.getY(i) > 0.7)) continue;/* (not the pavement itself) */
-        const into = sd * (s.u - u); if (into < -0.6 || into > 1.2) continue; st[i] = into > -0.02 ? 2 : 1; nu[i] = s.u + sd * 0.05; }
-      const T = ix ? ix.count : N; for (let t = 0; t + 2 < T; t += 3) { const a = ix ? ix.getX(t) : t, b = ix ? ix.getX(t + 1) : t + 1, c = ix ? ix.getX(t + 2) : t + 2; if (!st[a] || !st[b] || !st[c]) { if (st[a] === 2) st[a] = -1; if (st[b] === 2) st[b] = -1; if (st[c] === 2) st[c] = -1; } }
-      let n = 0; for (let i = 0; i < N; i++) { if (st[i] !== 2) continue; P.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const v = (P.x - F.x) * F.fx + (P.z - F.z) * F.fz; P.x = F.x + nu[i] * F.fz + v * F.fx; P.z = F.z - nu[i] * F.fx + v * F.fz; P.applyMatrix4(iw); pa.setXYZ(i, P.x, P.y, P.z); n++; }
-      if (n) { pa.needsUpdate = true; o.geometry.computeBoundingSphere(); } } }
-  // the skins: no brick, no stone in here — warm plaster over a wooden wainscot, rosier the higher it goes
-  const SKIN = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), _c = new THREE.Color();
-  const cW = new THREE.Color(0x7a5238), cR = new THREE.Color(0x5e3c28), cA = new THREE.Color(0xf2dcbc), cB = new THREE.Color(0xeebc98), cC = new THREE.Color(0xcf9e98);
-  const tint = y => y < 0.92 ? _c.copy(cW) : y < 1.08 ? _c.copy(cR) : y < 8 ? _c.copy(cA).lerp(cB, (y - 1.08) / 6.92) : _c.copy(cB).lerp(cC, Math.min(1, (y - 8) / 14));
-  const HS = [-0.4, 0.92, 0.92, 1.08, 1.08, 2.5, 4, 5.5, 7, 8.5, 10, 11.5, 13, 14.5, 16, 17.5, 19, 20.5, 22, 23.5, 25, 26.5, 28, 29.5, 31], R = HS.length;
-  const skin = run => { const pos = [], col = [], idx = []; for (const s of run) { const [x, z] = F.W(s.u, s.v); for (let j = 0; j < R; j++) { const up = j > 0 && HS[j] === HS[j - 1]; pos.push(x, s.y + Math.min(HS[j], s.top + 0.6), z); const c3 = tint(HS[j] + (up ? 0.001 : -0.001)); col.push(c3.r, c3.g, c3.b); } }
-    for (let i = 0; i < run.length - 1; i++) for (let j = 0; j < R - 1; j++) { const a = i * R + j, b = (i + 1) * R + j; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals(); scene.add(new THREE.Mesh(geo, SKIN)); };
-  for (const sd of [1, -1]) { let run = []; for (const s of WL[sd].concat([null])) { if (s) { run.push(s); continue; } if (run.length > 1) { skin(run); for (let i = 0; i < run.length - 1; i++) { const a = run[i], b = run[i + 1]; K.rod(K.SB, CYL6, [a.u - sd * 0.03, a.y + 1.0, a.v], [b.u - sd * 0.03, b.y + 1.0, b.v], 0.028, 0x8a5e3e); } } run = []; } }/* (and a rail along the wainscot) */
-  // a runner rug down the middle: cream border, terracotta, a mustard stripe
-  { const mids = []; for (let i = 0; i < WL[1].length; i++) { const a = WL[1][i], b = WL[-1][i]; if (a && b) mids.push({ v: a.v, u: (a.u + b.u) / 2, w: Math.abs(a.u - b.u), y: K.Y((a.u + b.u) / 2, a.v) + 0.035 }); }
-    const sm = mids.map((m, i) => { const n = mids.slice(Math.max(0, i - 5), i + 6); return { v: m.v, u: n.reduce((s, q) => s + q.u, 0) / n.length, w: Math.min(...n.map(q => q.w)), y: n.reduce((s, q) => s + q.y, 0) / n.length }; }).filter(m => m.v > 0.2 && m.v < 18.8);
-    const OFF = [-1, -0.84, -0.84, -0.14, -0.14, 0.14, 0.14, 0.84, 0.84, 1], COL = [0xeedcb8, 0xeedcb8, 0xa8443a, 0xa8443a, 0xe0a848, 0xe0a848, 0xa8443a, 0xa8443a, 0xeedcb8, 0xeedcb8].map(h => new THREE.Color(h)), N = OFF.length, pos = [], col = [], idx = [];
-    for (const m of sm) { const hw = Math.min(0.5, m.w / 2 - 0.45); for (let j = 0; j < N; j++) { const u = m.u + OFF[j] * hw, [x, z] = F.W(u, m.v); pos.push(x, m.y, z); col.push(COL[j].r, COL[j].g, COL[j].b); } }
-    for (let i = 0; i < sm.length - 1; i++) for (let j = 0; j < N - 1; j++) { const a = i * N + j, b = (i + 1) * N + j; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals(); scene.add(new THREE.Mesh(geo, SKIN)); }
-  const bubbles = [], bul = [], lan = [], haze = [], cand = [], onWall = (v, sd) => { const s = wallAt(v, sd); return s ? { s, o: K.OBJ(s.u, s.y, s.v, sd > 0 ? -PI / 2 : PI / 2) } : null; };/* (on a wall: x along it, +z out into the alley) */
-  const at = (o, x, y, z, s) => { const [u, v] = o.L(x, z), [wx, wz] = F.W(u, v); return [wx, s.y + y, wz]; };
-  // windows lit from inside, with open shutters and a box of flowers under each
-  const BLOOM = [0xff8aa8, 0xfff2f0, 0xff5a6a, 0xffc8d8, 0xf8d860, 0xc8a0e8];
-  const win = (v, sd, h, w = 0.86, ht = 1.1) => { const q = onWall(v, sd); if (!q || q.s.top < h + ht + 0.3) return; const { o, s } = q;
-    o.add(K.GB, BOXB, 0, h, 0.02, w, ht, 0.02, 0xffd49a, 0, 0, 0, 1.2); for (const sx of [-1, 1]) o.add(K.GB, BOXB, sx * w * 0.32, h, 0.032, w * 0.3, ht, 0.01, 0xf2b890, 0, 0, 0, 0.9);/* the glow, curtains drawn back */
-    o.add(K.SB, BOXB, 0, h + ht, 0.04, w + 0.14, 0.07, 0.08, 0x4a3020); for (const sx of [-1, 1]) o.add(K.SB, BOXB, sx * (w / 2 + 0.035), h, 0.04, 0.07, ht, 0.08, 0x4a3020);
-    o.add(K.SB, BOXB, 0, h, 0.045, 0.035, ht, 0.03, 0x4a3020); o.add(K.SB, BOXB, 0, h + ht * 0.56, 0.045, w, 0.035, 0.03, 0x4a3020); o.add(K.SB, BOXB, 0, h - 0.06, 0.07, w + 0.24, 0.06, 0.16, 0xece0cc);
-    for (const sx of [-1, 1]) o.add(K.SB, BOXB, sx * (w / 2 + 0.07 + w * 0.22), h, 0.12, w * 0.46, ht, 0.03, 0x6a9484, 0, sx * 0.55);/* the shutters, swung open */
-    o.add(K.SB, BOXB, 0, h - 0.27, 0.15, w + 0.1, 0.2, 0.22, 0x8a5a3a); for (let i = 0; i < 11; i++) { const x = -w / 2 + 0.02 + i * (w - 0.04) / 10; o.add(K.SB, SPH, x, h - 0.06 + (i % 2) * 0.03, 0.15 + (i % 3 - 1) * 0.05, 0.055, 0.045, 0.055, i % 3 ? pick(BLOOM) : 0x4a8a3a); }
-    for (let i = 0; i < 4; i++) o.add(K.SB, SPH, -w / 2 + 0.1 + i * w / 3.3, h - 0.3 - i % 2 * 0.1, 0.26, 0.05, 0.13, 0.04, 0x3f7a3a);/* (trailing over the edge) */
-    haze.push([...at(o, 0, h + ht / 2, 0.3, s), 1.0, 1, 0.72, 0.4, 0.13]); };
-  for (const [v, sd, h] of [[3.5, -1, 1.65], [8.8, 1, 1.75], [12.6, -1, 1.65], [2.6, 1, 5.3], [6.5, -1, 5.3], [11.5, 1, 5.3], [15.4, -1, 5.3], [5, 1, 8.6], [9.5, -1, 8.6], [14, 1, 8.6], [7.5, -1, 11.8], [3, -1, 15], [12, -1, 18.2]]) win(v, sd, h);
-  // overhead: wooden beams across, warm string lights zigzagging between them, rice-paper lanterns and hanging plants
-  const beams = []; for (let v = 1.4; v < 18.5; v += 2.3) { const a = wallAt(v, 1), b = wallAt(v, -1); if (!a || !b || a.top < 5 || b.top < 5) continue; const y = Math.max(a.y, b.y) + 4.2; K.rod(K.SB, CYL6, [a.u, y, v], [b.u, y, v], 0.06, 0x6a4630); beams.push({ v, a, b, y }); }
-  const string = (p, q, sag) => { let prev = null; for (let i = 0; i <= 10; i++) { const f = i / 10, pt = [lerp(p[0], q[0], f), lerp(p[1], q[1], f) - Math.sin(f * PI) * sag, lerp(p[2], q[2], f)]; if (prev) K.rod(K.SB, CYL6, prev, pt, 0.005, 0x2a2420); if (i % 2 === 0 || i === 5) { const [x, z] = F.W(pt[0], pt[2]); bul.push([x, pt[1] - 0.04, z]); } prev = pt; } };
-  for (let k = 0; k < beams.length - 1; k++) { const B0 = beams[k], B1 = beams[k + 1], vm = (B0.v + B1.v) / 2, m = wallAt(vm, -1); if (!m) continue; string([B0.a.u - 0.1, B0.y - 0.05, B0.v], [m.u + 0.1, B0.y - 0.15, vm], 0.5); string([m.u + 0.1, B0.y - 0.15, vm], [B1.a.u - 0.1, B1.y - 0.05, B1.v], 0.5); }
-  beams.forEach((B, k) => { const u = (B.a.u + B.b.u) / 2, y = B.y; if (k % 2 === 0) { K.rod(K.SB, CYL6, [u, y, B.v], [u, y - 0.55, B.v], 0.006, 0x2a2420); K.put(K.GB, SPH, u, y - 0.75, B.v, 0.2, 0.22, 0.2, 0xffe2b0, 0, 0, 0, 1.05); K.put(K.SB, CYLB, u, y - 0.56, B.v, 0.06, 0.04, 0.06, 0x3a2a20); const [x, z] = F.W(u, B.v); lan.push([x, y - 0.75, z]); }
-    else { K.rod(K.SB, CYL6, [u, y, B.v], [u, y - 0.7, B.v], 0.006, 0x2a2420); K.put(K.SB, CYLB, u, y - 0.9, B.v, 0.13, 0.17, 0.13, 0xb8643a); K.put(K.SB, SPH, u, y - 0.72, B.v, 0.16, 0.08, 0.16, 0x3f7a3a); for (let i = 0; i < 9; i++) { const a = i * 0.7, r = 0.12; K.put(K.SB, SPH, u + Math.cos(a) * r, y - 0.95 - (i % 4) * 0.12, B.v + Math.sin(a) * r, 0.05, 0.08, 0.05, i % 2 ? 0x4a8a3a : 0x5aa04a); } } });
-  // ivy up two stretches of wall, fairy lights through it
-  for (const [v0, sd] of [[3, 1], [13.8, 1]]) { const q = onWall(v0, sd); if (!q) continue; const { o, s } = q; for (let i = 0; i < 190; i++) { const y = Math.pow(rnd(), 1.5) * 4.4, x = (rnd() - 0.5) * (1.9 - y * 0.28); o.add(K.SB, SPH0, x, y, 0.04, 0.045 + rnd() * 0.02, 0.035, 0.012, pick([0x3f7a3a, 0x4f8f42, 0x2f6a34, 0x5a9a4a, 0x6aa850]), 0, 0, rnd() * PI); }
-    for (let i = 0; i < 14; i++) bul.push([...at(o, -0.75 + i * 0.11, 0.6 + i * 0.22 + Math.sin(i * 1.3) * 0.25, 0.09, s), 'vine']); }
-  // a bench against the wall with cushions, a blanket and a ginger cat asleep on it
-  { const q = onWall(5.6, 1); if (q) { const { o } = q; o.add(K.SB, BOXB, 0, 0.42, 0.24, 1.4, 0.06, 0.42, 0x8a5e3e); for (const x of [-0.6, 0.6]) for (const z of [0.08, 0.4]) o.add(K.SB, BOXB, x, 0, z, 0.06, 0.42, 0.06, 0x6a4630); o.add(K.SB, BOXB, 0, 0.5, 0.05, 1.4, 0.45, 0.05, 0x8a5e3e);
-    o.add(K.SB, SPH, -0.38, 0.6, 0.12, 0.22, 0.18, 0.08, 0xe8a0a0); o.add(K.SB, SPH, 0.32, 0.6, 0.12, 0.2, 0.17, 0.08, 0xa8c8d8); o.add(K.SB, SPH, -0.05, 0.56, 0.14, 0.17, 0.14, 0.07, 0xf2e2b8);
-    o.add(K.SB, BOXB, -0.05, 0.48, 0.3, 0.4, 0.05, 0.32, 0xc84a3a); for (const x of [-0.17, 0.07]) o.add(K.SB, BOXB, x, 0.485, 0.3, 0.03, 0.05, 0.325, 0xf0e2c8); o.add(K.SB, BOXB, -0.05, 0.485, 0.24, 0.405, 0.05, 0.03, 0xf0e2c8);
-    o.add(K.SB, SPH, 0.42, 0.55, 0.26, 0.17, 0.09, 0.14, 0xe0883a); o.add(K.SB, SPH, 0.29, 0.56, 0.32, 0.08, 0.065, 0.075, 0xe0883a); for (const x of [0.25, 0.33]) o.add(K.SB, CONEB, x, 0.6, 0.33, 0.02, 0.045, 0.02, 0xd07830); o.add(K.SB, SPH, 0.4, 0.5, 0.39, 0.16, 0.03, 0.035, 0xd07830); o.add(K.SB, SPH, 0.42, 0.6, 0.24, 0.1, 0.035, 0.08, 0xf0b070); } }
-  // big pots: a lemon tree, a monstera, lavender, ferns
-  const pot = (v, sd, kind) => { const q = onWall(v, sd); if (!q) return; const { o } = q; o.add(K.SB, CYLB, 0, 0, 0.26, 0.2, 0.36, 0.2, 0xb8643a); o.add(K.SB, CYLB, 0, 0.33, 0.26, 0.22, 0.05, 0.22, 0xa85834);
-    if (kind === 'lemon') { o.add(K.SB, CYLB, 0, 0.36, 0.26, 0.025, 0.7, 0.025, 0x6a4a30); o.add(K.SB, SPH, 0, 1.25, 0.26, 0.36, 0.34, 0.3, 0x3f7a3a); for (let i = 0; i < 9; i++) { const a = i * 2.3; o.add(K.SB, SPH, Math.cos(a) * 0.3, 1.1 + (i % 3) * 0.12, 0.26 + Math.sin(a) * 0.22, 0.045, 0.04, 0.045, 0xf6d84a); } }
-    else if (kind === 'lav') { for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.05 + (i % 4) * 0.04, h = 0.35 + rnd() * 0.2; o.add(K.SB, CYLB, Math.cos(a) * r, 0.36, 0.26 + Math.sin(a) * r, 0.008, h, 0.008, 0x6a8a5a); o.add(K.SB, SPH, Math.cos(a) * r, 0.36 + h, 0.26 + Math.sin(a) * r, 0.022, 0.06, 0.022, 0x9a7ad0); } }
-    else for (let i = 0; i < 9; i++) { const a = i * 0.7 + rnd() * 0.3, l = 0.3 + rnd() * 0.25; o.add(K.SB, SPH, Math.cos(a) * l * 0.7, 0.5 + l * 0.5, 0.26 + Math.sin(a) * l * 0.5, kind === 'fern' ? 0.06 : 0.14, 0.05, kind === 'fern' ? 0.22 : 0.16, i % 2 ? 0x3a7a3a : 0x2f6a34, 0.4, a); } };
-  pot(1.3, -1, 'monstera'); pot(1.6, 1, 'fern'); pot(7.2, -1, 'lemon'); pot(7.3, 1, 'lav'); pot(9.7, -1, 'fern'); pot(14.6, -1, 'lav'); pot(17.6, 1, 'monstera');
-  // a sage-green door, light under it, a wreath, a mat
-  { const q = onWall(10.8, -1); if (q) { const { o, s } = q; o.add(K.SB, BOXB, 0, 0, 0.04, 1.0, 2.1, 0.08, 0x5e8270); o.add(K.SB, BOXB, 0, 2.1, 0.05, 1.16, 0.08, 0.1, 0x4a3020); for (const sx of [-1, 1]) o.add(K.SB, BOXB, sx * 0.54, 0, 0.05, 0.08, 2.1, 0.1, 0x4a3020);
-    for (const y of [0.35, 1.2]) o.add(K.SB, BOXB, 0, y, 0.085, 0.8, 0.6, 0.02, 0x6a9280); o.add(K.GB, BOXB, 0, 0.0, 0.1, 0.94, 0.025, 0.02, 0xffc070, 0, 0, 0, 1.4); o.add(K.SB, SPH, 0.38, 1.05, 0.1, 0.03, 0.03, 0.03, 0xc8a050);
-    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; o.add(K.SB, SPH, Math.cos(a) * 0.17, 1.62 + Math.sin(a) * 0.17, 0.11, 0.05, 0.05, 0.03, i % 4 ? 0x3f7a3a : 0xc8303a); } o.add(K.SB, BOXB, 0, 0, 0.45, 0.8, 0.02, 0.45, 0xb08850);
-    cand.push([...at(o, -0.75, 0.12, 0.3, s), 1]); o.add(K.SB, CYLB, -0.75, 0, 0.3, 0.07, 0.12, 0.07, 0x3a3a3e); o.add(K.GB, SPH, -0.75, 0.15, 0.3, 0.012, 0.024, 0.012, 0xffc060, 0, 0, 0, 1.7); } }
-  // a little wall shelf of books and a candle, further down
-  { const q = onWall(16.2, -1); if (q) { const { o, s } = q; o.add(K.SB, BOXB, 0, 1.45, 0.11, 0.9, 0.04, 0.22, 0x8a5e3e); let x = -0.4; for (let i = 0; i < 9; i++) { const w = 0.04 + rnd() * 0.03, h = 0.16 + rnd() * 0.08; o.add(K.SB, BOXB, x, 1.49, 0.12, w, h, 0.16, pick([0x8a3a3a, 0x3a5a7a, 0xc8a050, 0x4a6a4a, 0xe8dcc8, 0x6a4a7a]), 0, 0, i === 7 ? 0.25 : 0); x += w + 0.008; }
-    o.add(K.SB, CYLB, 0.3, 1.49, 0.12, 0.04, 0.09, 0.04, 0xf2ead8); o.add(K.GB, SPH, 0.3, 1.6, 0.12, 0.01, 0.022, 0.01, 0xffc060, 0, 0, 0, 1.7); cand.push([...at(o, 0.3, 1.6, 0.12, s), 0.7]); } }
-  // a wooden sign at the mouth of it
-  { const q = onWall(0.7, -1); if (q) { const { o, s } = q; const tx = cvTex(512, 192, (g, w, h) => { g.fillStyle = '#6a4630'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3a2618'; g.lineWidth = 14; g.strokeRect(7, 7, w - 14, h - 14); g.fillStyle = '#f6e6cc'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 64px Georgia,serif'; g.fillText('the little nook', w / 2, h / 2 - 8); g.fillStyle = '#ff9ab8'; g.font = '38px Georgia,serif'; g.fillText('♡', w / 2, h / 2 + 52); });
-    void tx; const [u, v] = o.L(0, 0.9); const b = bubble3d([{ t: 'the little nook', f: 'italic 92px Georgia,serif' }, { t: '♡', f: '64px Georgia,serif', c: '#ff7ea4' }], 1.25, 0.62, false); K.place(b, u, s.y + 2.7, v); bubbles.push([b, s.y + 2.7]); } }/* (a floating bubble, not a board) */
-  // the basket under the window, and Truffle asleep in it
-  { const q = onWall(8.8, 1); if (q) { const { o, s } = q, z0 = 0.42, RIM = new THREE.TorusGeometry(1, 0.1, 6, 22).rotateX(PI / 2);
+  const { F } = K, bubbles = [], cand = [], toF = (x, z) => { const dx = x - F.x, dz = z - F.z; return [dx * F.fz - dz * F.fx, dx * F.fx + dz * F.fz]; };
+  // the basket against the corner building's Récollets face, 2.5 m from the corner: its foot on the wall line, local +z out to the street
+  const WX = -156.5, WZ = 356.6, NX = 0.84, NZ = 0.54, [ou, ov] = toF(WX, WZ), yaw = Math.atan2(NX * F.fz - NZ * F.fx, NX * F.fx + NZ * F.fz), gy = heightAt(WX + NX * 0.6, WZ + NZ * 0.6);
+  const o = K.OBJ(ou, gy, ov, yaw), at = (x, y, z) => { const [u, v] = o.L(x, z), [wx, wz] = F.W(u, v); return [wx, gy + y, wz]; };
+  { const z0 = 0.42, RIM = new THREE.TorusGeometry(1, 0.1, 6, 22).rotateX(PI / 2);
     o.add(K.SB, CYLB, 0, 0, z0, 0.42, 0.2, 0.34, 0xb98a52); for (const y of [0.05, 0.12]) o.add(K.SB, CYLB, 0, y, z0, 0.425, 0.018, 0.345, 0x8a6236); o.add(K.SB, RIM, 0, 0.2, z0, 0.42, 0.34, 0.34, 0xa07440);
-    o.add(K.SB, CYLB, 0, 0.1, z0, 0.38, 0.08, 0.3, 0xf2e6d0); o.add(K.SB, BOXB, 0, 0.04, z0 + 0.34, 0.46, 0.17, 0.03, 0xf0a0b4); for (const x of [-0.14, 0.02, 0.16]) o.add(K.SB, BOXB, x, 0.04, z0 + 0.355, 0.025, 0.17, 0.005, 0xfff0f4); o.add(K.SB, BOXB, 0, 0.1, z0 + 0.355, 0.46, 0.025, 0.005, 0xfff0f4);
-    o.add(K.SB, CYLB, 0.62, 0, 0.32, 0.11, 0.06, 0.11, 0x7aa0c8); for (const [x, z] of [[0.59, 0.3], [0.65, 0.35]]) o.add(K.SB, SPH, x, 0.08, z, 0.04, 0.038, 0.04, 0xd8303a); o.add(K.SB, SPH, 0.74, 0.035, 0.52, 0.04, 0.038, 0.04, 0xd8303a);
+    o.add(K.SB, CYLB, 0, 0.1, z0, 0.38, 0.08, 0.3, 0xf2e6d0); o.add(K.SB, BOXB, 0, 0.04, z0 + 0.34, 0.46, 0.17, 0.03, 0xf0a0b4); for (const x of [-0.14, 0.02, 0.16]) o.add(K.SB, BOXB, x, 0.04, z0 + 0.355, 0.025, 0.17, 0.005, 0xfff0f4);/* the cushion, a little pink blanket hung over the rim */
+    o.add(K.SB, CYLB, 0.62, 0, 0.32, 0.11, 0.06, 0.11, 0x7aa0c8); for (const [x, z] of [[0.59, 0.3], [0.65, 0.35]]) o.add(K.SB, SPH, x, 0.08, z, 0.04, 0.038, 0.04, 0xd8303a); o.add(K.SB, SPH, 0.74, 0.035, 0.52, 0.04, 0.038, 0.04, 0xd8303a);/* her bowl of apples, one rolled off */
     for (let i = 0; i < 18; i++) { const a = rnd() * TAU, r = 0.38 + rnd() * 0.3; o.add(K.SB, BOXB, Math.cos(a) * r * 0.9, 0.0, z0 + Math.sin(a) * r * 0.6, 0.012, 0.006, 0.16, 0xe8c870, 0, rnd() * PI); }/* straw */
-    { const tx = cvTex(256, 160, (g, w, h) => { g.fillStyle = '#2a2a2e'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a6a48'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = '#f4f0e8'; g.textAlign = 'center'; g.font = 'italic 40px Georgia,serif'; g.fillText('shh…', w / 2, 66); g.font = '26px Georgia,serif'; g.fillStyle = '#ffb8c8'; g.fillText('piglet sleeping', w / 2, 112); });
-      void tx; const [u, v] = o.L(-0.25, z0 + 0.15); PIG.sign = bubble3d([{ t: 'shh…', f: 'italic 120px Georgia,serif' }, { t: 'piglet sleeping', f: '70px Georgia,serif', c: '#e86a92' }], 0.66, 0.42); K.place(PIG.sign, u, s.y + 1.05, v); bubbles.push([PIG.sign, s.y + 1.05]); if (PIG.adopted) PIG.sign.visible = false; }/* a thought bubble over the basket */
-    const [bx, by, bz] = at(o, 0, 0.17, z0, s), [ax, , az] = at(o, 1, 0, z0, s), [ox, , oz] = at(o, 0, 0, z0 + 1, s), gy = s.y; PIG.bed = { x: bx, y: by, z: bz, gy, yaw: Math.atan2(ax - bx, az - bz), out: Math.atan2(ox - bx, oz - bz) };
-    const [lu, lv] = o.L(0, 1.1); K.light(lu, s.y + 2.1, lv, 0xffc080, 0.55, 4.5); } }
-  { const ends = [F.W(cen(0.5), 0.5), F.W(cen(18.5), 18.5)]; for (const l of LIGHTS) { if (l.f === -1) continue; const dx = l.x - F.x, dz = l.z - F.z, v = dx * F.fx + dz * F.fz, u = dx * F.fz - dz * F.fx;
-    if (v > -0.5 && v < 20 && Math.abs(u - cen(v)) < 3.5) l.i = Math.min(l.i, 1.6); else if (ends.some(([x, z]) => Math.hypot(l.x - x, l.z - z) < 16)) l.i *= 0.6; } }/* (the street's own wall lamps turned down in here, and a little dimmer on the street outside each end, so the nook's glow reads from there) */
-  // fairy lights along both rooftops and strung across the top, so from the street (and from above) you can see there's something in here
-  for (const sd of [1, -1]) WL[sd].forEach((s, i) => { if (!s || i % 2) return; const y = s.y + Math.min(s.top, 14) - 0.35 - (i % 4 ? 0.18 : 0); const [x, z] = F.W(s.u - sd * 0.15, s.v); bul.push([x, y, z]); });
-  for (let i = 2; i + 4 < WL[1].length; i += 6) { const a = WL[1][i], b = WL[-1][i + 3]; if (!a || !b) continue; const ya = a.y + Math.min(a.top, 14) - 0.4, yb = b.y + Math.min(b.top, 14) - 0.4;
-    for (let k = 1; k < 8; k++) { const f = k / 8, u = lerp(a.u - 0.15, b.u + 0.15, f), v = lerp(a.v, b.v, f), [x, z] = F.W(u, v); bul.push([x, lerp(ya, yb, f) - Math.sin(f * PI) * 0.9, z]); } }
-  K.light(cen(3.5), K.Y(cen(3.5), 3.5) + 3.2, 3.5, 0xffb070, 2.8, 8); K.light(cen(11.5), K.Y(cen(11.5), 11.5) + 3.4, 11.5, 0xffb47a, 2.2, 7); K.light(cen(16), K.Y(cen(16), 16) + 3.2, 16, 0xffa878, 2.4, 8);
-  K.flush(); return { bul, lan, haze, cand, bubbles }; },
+    o.add(K.SB, CYLB, -0.72, 0, 0.26, 0.2, 0.36, 0.2, 0xb8643a); o.add(K.SB, CYLB, -0.72, 0.33, 0.26, 0.22, 0.05, 0.22, 0xa85834); for (let i = 0; i < 9; i++) { const a = i * 0.7 + rnd() * 0.3, l = 0.3 + rnd() * 0.25; o.add(K.SB, SPH, -0.72 + Math.cos(a) * l * 0.7, 0.5 + l * 0.5, 0.26 + Math.sin(a) * l * 0.5, 0.06, 0.05, 0.22, i % 2 ? 0x3f7a3a : 0x4a8a44, rnd() * 0.6, a); }/* a fern in a pot beside it */
+    const [u, v] = o.L(-0.25, z0 + 0.15); PIG.sign = bubble3d([{ t: 'shh…', f: 'italic 120px Georgia,serif' }, { t: 'piglet sleeping', f: '70px Georgia,serif', c: '#e86a92' }], 0.66, 0.42); K.place(PIG.sign, u, gy + 1.05, v); bubbles.push([PIG.sign, gy + 1.05]); if (PIG.adopted) PIG.sign.visible = false;/* a thought bubble over the basket */
+    const [bx, by, bz] = at(0, 0.17, z0), [ax, , az] = at(1, 0, z0), [qx, , qz] = at(0, 0, z0 + 1); PIG.bed = { x: bx, y: by, z: bz, gy, yaw: Math.atan2(ax - bx, az - bz), out: Math.atan2(qx - bx, qz - bz) };
+    const [lu, lv] = o.L(0, 0.9); K.light(lu, gy + 2.1, lv, 0xffc080, 0.55, 4.5); }
+  K.flush(); return { bubbles, cand }; },
   (st, dt, t, d) => { if (d > 160) return;
-    for (const [b, y] of st.bubbles) { b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z); b.position.y = y + Math.sin(t * 1.3 + b.userData.ph) * 0.035; }/* (the bubbles face you and bob) */
-    for (const b of st.bul) glowP.push(b[0], b[1], b[2], b[3] ? 0.17 : 0.26, 1, b[3] ? 0.88 : 0.8, b[3] ? 0.62 : 0.5, 0.85 + 0.15 * Math.sin(t * 2.3 + b[0] * 3));
-    for (const l of st.lan) { glowP.push(l[0], l[1], l[2], 1.1, 1, 0.7, 0.38, 0.4); glowP.push(l[0], l[1], l[2], 0.42, 1, 0.9, 0.65, 0.85); }
-    for (const h of st.haze) glowP.push(h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
-    for (const c of st.cand) glowP.push(c[0], c[1], c[2], (0.16 + 0.03 * Math.sin(t * 13 + c[0])) * c[3], 1, 0.66, 0.28, 0.9); });
+    for (const [b, y] of st.bubbles) { b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z); b.position.y = y + Math.sin(t * 1.3 + b.userData.ph) * 0.035; } });/* (the bubble faces you and bobs) */
+
+/* a narrow way walled up (world.js SHUT_WAYS): the wall across its mouth carries on the neighbour's front, its own dressed stone where it has
+   one (the same material and tint, the same 2 m tile), its face as far out, its top as high, a window at each of its window rows, and at
+   the street a carriage gate, shut (a way that wide had one). The ground behind is closed and the collider stands in world.js */
+function shutWall(K, w) { const { F } = K, [ax, az] = w.a, [bx, bz] = w.b, L = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / L, tz = (bz - az) / L, nx = -w.in[0], nz = -w.in[1], gy = heightAt(F.x + nx * 1.2, F.z + nz * 1.2);
+  const meshes = nearCopies([Math.min(ax, bx) - 6, Math.min(az, bz) - 6, Math.max(ax, bx) + 6, Math.max(az, bz) + 6], o => o.visible && o.geometry.attributes.position.count > 60);
+  const ray = (s, y) => { const x = ax + tx * s + nx * 2, z = az + tz * s + nz * 2; _rc.set(new V3(x, gy + y, z), new V3(-nx, 0, -nz)); _rc.far = 3.5; const h = _rc.intersectObjects(meshes, false)[0]; return h ? { o: 2 - h.distance, src: h.object.userData.src } : null; };
+  /* each neighbour: its face (the median offset out from the line), how high it stands, which rows hold windows (the face broken by more than 3 cm) */
+  const side = sd => { const ss = sd < 0 ? [-0.4, -0.9, -1.4] : [L + 0.4, L + 0.9, L + 1.4], f0 = ray(ss[0], 1.6); if (!f0) return null; let top = 0, src = f0.src; for (let y = 1.6; y < 40; y += 0.2) { const h = ray(ss[0], y); if (h && Math.abs(h.o - f0.o) < 0.3) top = y; else if (y - top > 1) break; }
+    const rows = []; let r0 = null; for (let y = 0.4; y < top; y += 0.2) { let br = 0; for (const s of ss) { const h = ray(s, y); if (!h || Math.abs(h.o - f0.o) > 0.03) br++; } if (br >= 2 && r0 === null) r0 = y; else if (br < 2 && r0 !== null) { if (y - r0 > 0.9 && y - r0 < 2.8) rows.push([r0, y]); r0 = null; } }
+    const cv = AUDIT.coverAt ? AUDIT.coverAt(ax + tx * ss[0], az + tz * ss[0], gy + 2, nx, nz, 0.6) : []; return { o: f0.o, top, rows, src, t: cv.length && cv[0].t }; };
+  const t0 = performance.now(), A = side(-1), B = A && A.t ? null : side(1), N = A && (!B || A.t || !B.t) ? A : B; if (!N) return;/* (the dressed one leads: the far one only probed when the near one isn't) */
+  const face = N.o + 0.002, top = N.top, T = AUDIT.tex ? AUDIT.tex() : null;
+  const m0 = N.src && N.src.material, wm = m0 && !Array.isArray(m0) && m0.map && m0.isMeshLambertMaterial ? m0 : T ? T.walls.ashl : null, tint = N.t || [0.9, 0.86, 0.78];
+  const hw = L / 2 + 0.12, gate = L >= 1.6, gw = Math.min(1.5, L - 0.5), gh = Math.min(3.1, (N.rows[0] ? N.rows[0][1] : 3.2) - 0.1), ww = Math.min(1.1, L - 0.6), wins = N.rows.filter(r => !gate || r[0] > gh + 0.4);
+  const [mu, mv] = (() => { const x = (ax + bx) / 2, z = (az + bz) / 2, dx = x - F.x, dz = z - F.z; return [dx * F.fz - dz * F.fx, dx * F.fx + dz * F.fz]; })();
+  const yawL = Math.atan2(nx * F.fz - nz * F.fx, nx * F.fx + nz * F.fz), o = K.OBJ(mu, gy, mv, yawL), lx = [Math.cos(yawL), -Math.sin(yawL)], flipX = (tx * F.fz - tz * F.fx) * lx[0] + (tx * F.fx + tz * F.fz) * lx[1] < 0 ? -1 : 1;
+  // the stone: one quad per strip round the openings, uv in metres / 2 as the dressed walls have it, the face's own tint
+  if (wm) { const pos = [], uv = [], nor = [], col = [], P = (x, y) => [(ax + bx) / 2 + tx * x + nx * face, gy + y, (az + bz) / 2 + tz * x + nz * face], uo = (ax * 0.37 + az * 0.21) % 2;
+    const q = (x0, x1, y0, y1) => { if (x1 - x0 < 0.01 || y1 - y0 < 0.01) return; const c = [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y0), P(x1, y1), P(x0, y1)], U = [[x0, y0], [x1, y0], [x1, y1], [x0, y0], [x1, y1], [x0, y1]];
+      const fl = (tx * nz - tz * nx) > 0;/* (front faces out to the street) */ for (const i of fl ? [0, 1, 2, 3, 4, 5] : [0, 2, 1, 3, 5, 4]) { pos.push(...c[i]); uv.push((U[i][0] + hw) / 2 + uo, (gy + U[i][1]) / 2); nor.push(nx, 0, nz); col.push(...tint); } };
+    const cuts = []; if (gate) cuts.push([-gw / 2, gw / 2, -0.3, gh]); for (const r of wins) cuts.push([-ww / 2, ww / 2, r[0], r[1]]);
+    const ys = [-0.3, top, ...cuts.flatMap(c => [c[2], c[3]])].filter((y, i, a) => a.indexOf(y) === i).sort((p, r) => p - r);
+    for (let i = 0; i + 1 < ys.length; i++) { const y0 = ys[i], y1 = ys[i + 1], c = cuts.find(c => c[2] <= y0 && c[3] >= y1); if (c) { q(-hw, c[0], y0, y1); q(c[1], hw, y0, y1); } else q(-hw, hw, y0, y1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingSphere(); scene.add(new THREE.Mesh(g, wm)); }
+  else o.add(K.SB, BOXB, 0, -0.3, face - 0.1, L + 0.24, top + 0.3, 0.2, 0xb8ae98);
+  const X = x => x * flipX, STN = 0xd8d0bc, CRM = 0xe8e2d4, WOOD = 0x3a2a1e, WOOD2 = 0x4a3628, IRON = 0x16181a, GLS = 0x060708;
+  o.add(K.SB, BOXB, 0, -0.3, face - 0.48, L + 0.2, top + 0.25, 0.46, 0x8a8274);/* the wall's thickness behind its face, so from above it is a wall, not a sheet */
+  o.add(K.SB, BOXB, 0, top - 0.05, face - 0.42, L + 0.24, 0.12, 0.5, STN);/* its coping */
+  if (gate) { const d = 0.24;/* the gate, set back in its stone reveal: two leaves of panelled wood, an iron ring on each, a stone lintel and keystone */
+    for (const s of [-1, 1]) { o.add(K.SB, BOXB, s * (gw / 2 + 0.11), 0, face + 0.03, 0.22, gh, 0.07, STN); o.add(K.SB, BOXB, s * (gw / 2 - 0.02), 0, face - d / 2, 0.04, gh, d, STN); }
+    o.add(K.SB, BOXB, 0, gh, face + 0.03, gw + 0.44, 0.32, 0.08, STN); o.add(K.SB, BOXB, 0, gh - 0.06, face + 0.06, 0.24, 0.42, 0.06, CRM); o.add(K.SB, BOXB, 0, gh - 0.04, face - d / 2, gw, 0.04, d, STN);
+    for (const s of [-1, 1]) { const cx = s * gw / 4; o.add(K.SB, BOXB, cx, 0, face - d, gw / 2 - 0.01, gh - 0.04, 0.06, WOOD); for (const [y0, h] of [[0.25, 0.9], [1.35, Math.max(0.6, gh - 1.65)]]) o.add(K.SB, BOXB, cx, y0, face - d + 0.035, gw / 2 - 0.2, h, 0.02, WOOD2);
+      o.add(K.SB, CYLB, X(s * 0.12), 1.15, face - d + 0.06, 0.05, 0.012, 0.05, IRON, PI / 2); }
+    o.add(K.SB, BOXB, 0, 0, face - d + 0.035, 0.03, gh - 0.04, 0.02, IRON);/* (where the leaves meet) */
+    o.add(K.SB, BOXB, 0, 0, face + 0.02, gw + 0.6, 0.12, 0.2, 0x8a8478); }/* a worn stone sill across the foot of it */
+  for (const [y0, y1] of wins) { const h = y1 - y0, d = 0.16;/* each window: dark glass set back, a cream frame, a cross of glazing bars, a sill */
+    o.add(K.SB, BOXB, 0, y0, face - d, ww, h, 0.03, GLS); for (const s of [-1, 1]) { o.add(K.SB, BOXB, s * (ww / 2 + 0.06), y0 - 0.04, face + 0.02, 0.12, h + 0.1, 0.06, CRM); o.add(K.SB, BOXB, s * (ww / 2 - 0.015), y0, face - d / 2, 0.03, h, d, STN); }
+    o.add(K.SB, BOXB, 0, y1, face + 0.02, ww + 0.26, 0.12, 0.07, CRM); o.add(K.SB, BOXB, 0, y0 - 0.1, face + 0.04, ww + 0.3, 0.08, 0.16, CRM); o.add(K.SB, BOXB, 0, y0 + h * 0.6, face - d + 0.03, ww, 0.035, 0.03, CRM); o.add(K.SB, BOXB, 0, y0, face - d + 0.03, 0.035, h, 0.03, CRM); }
+  K.flush(); console.info('[events] walled up', w.why, { w: +L.toFixed(2), top: +top.toFixed(1), rows: wins.map(r => r.map(y => +y.toFixed(1))), gate, dressed: !!N.t, ms: Math.round(performance.now() - t0) }); return {}; }
+SHUT_WAYS.forEach((w, i) => { const x = (w.a[0] + w.b[0]) / 2, z = (w.a[1] + w.b[1]) / 2, nx = w.a[1] - w.b[1], nz = w.b[0] - w.a[0]; ev('shut' + i, x, z, 180 - Math.atan2(nx, nz) * 180 / PI, 160, K => shutWall(K, w)); });
 
 // ================================================================ 🏮 · Rue Saint-Vincent at Saint-Paul: red lanterns across the lane, and people out enjoying it
 ev('stvincent', 296.0, -256.0, 0, 240, K0 => {

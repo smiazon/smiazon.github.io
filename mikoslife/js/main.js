@@ -866,7 +866,7 @@ function updateCamera0(dt,t){
   const tgt=_a.set(A.dog.pos.x,(IN&&A.dog.ry!=null?A.dog.ry:A.dog.pos.y)+(IN?0.36:0.42)-A.dog.sit*0.05-rv*(IN?0.12:0.2)-CAMH.dg*0.1,A.dog.pos.z);
   if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;tgt.lerp(_f2.set((q.x+A.dog.pos.x)/2,q.y+1.35*(FOC.p.h||1),(q.z+A.dog.pos.z)/2),0.7*FOC.a);}
   {const w=clamp((A.dog.speed-4)/5,0,1);CAMH.sk=damp(CAMH.sk||0,w,w>(CAMH.sk||0)?1.5:0.3,dt);}/* (the run's pull-back eases in, and lets go slowly: a bump that stops her dead no longer zooms the camera in) */
-  const dist=lerp(lerp(ui.custom?1.25:started?(IN?camDistIn:camDist*(1+CAMH.sk*0.35)):3.4,IN?1.4:2.1,rv),3.6,FOC.a*0.8);const pitch=lerp(ui.custom?0.12:IN?Math.max(0.02,camPitch-0.1):camPitch-CAMH.dg*0.06,IN?0.18:0.26,rv);
+  const dist=lerp(lerp(ui.custom?1.25:started?(IN?camDistIn:camDist*(1+CAMH.sk*0.35)):3.4,IN?1.4:2.1,rv),3.6,FOC.a*0.8);const pitch=lerp(ui.custom?0.12:IN?Math.max(-0.2,camPitch-0.1)/* (2026-12-12, the owner: in the flat, room to look up a little: the camera may sink below her head and tilt up, not all the way) */:camPitch-CAMH.dg*0.06,IN?0.18:0.26,rv);
   const dir=_b.set(Math.sin(camYaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(camYaw)*Math.cos(pitch));
   if(S.camSnap){S.camSnap=false;camInit=false;}/* (a cut back from a close look: no glide through walls) */
   if(!camInit){camTgt.copy(tgt);}

@@ -71,7 +71,7 @@ function pourSnd(P) { const c = AU.ctx; if (!c || !AU.on || !AU.noise || !AU.sfx
   s.connect(fl); fl.connect(g); g.connect(occIn(P.u, P.v)); s.start(t + 0.05, Math.random() * 2); s.stop(t + 1.9); }/* (a soft trickle, under everything) */
 /* the jingle: four soft high notes, rising, quiet, through the room's walls */
 function chime(P) { const c = AU.ctx; if (!c || !AU.on || !AU.sfx) return; const t = c.currentTime, dst = occIn(P.u, P.v);
-  [1568, 1976, 2349, 3136].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t0 = t + i * 0.075; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.009 - i * 0.0012, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6); o.connect(g); g.connect(dst); o.start(t0); o.stop(t0 + 0.65); }); }
+  [1568, 1976, 2349, 3136].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t0 = t + i * 0.075; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime((0.009 - i * 0.0012) * 1.5, t0 + 0.01)/* (2026-12-12, the owner: slightly louder) */; g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6); o.connect(g); g.connect(dst); o.start(t0); o.stop(t0 + 0.65); }); }
 function water(i) { const P = FURN.plants[i], s = PS.st[i]; if (!P || !s || PS.pour) return; goTo(null, [P.u, P.v]);
   const t = now(); s[1] = t; if (s[2] < 0) s[2] = t; save(); show(i); dropPickLines();/* (fresh at once: no droop) */
   PS.pour = { i, t: 0, chimed: false };/* (2026-12-05, the owner: no trickle: it read as white noise; only the jingle at the end) */ dog.happyT = Math.max(dog.happyT || 0, 1.2); }

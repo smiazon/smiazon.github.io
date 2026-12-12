@@ -1,0 +1,267 @@
+// ============================================================================
+//  The paper map, drawn by hand (2026-12-12, the owner: "the map system like GTA 6 with a pink/purple icon ... clean and add clever AAA map
+//  design, but keep it simple and iconic. and human and artsy (hand-made feeling) like Life is Strange"). Our own page, nothing copied:
+//  cream paper, soft watercolour washes (water, lawns, blocks, a faint tint per district: painted once, in a worker, off the main thread),
+//  ink street lines that boil a little (vector, at the map's own zoom, so they stay crisp), small inked icons for the fifteen places (a faint
+//  pencil question for the ones not found), Miko as a little paw arrow, and one accent only: the pink-purple of the player's own waypoint and
+//  its route. The mini map reads the same page from a cached raster with the ink baked in; per frame only the live marks are drawn.
+// ============================================================================
+import { S, en } from './core.js';
+import * as Wm from './world.js';
+import { LANDMARKS, MAP_LABELS, zoneAt } from './world.js';
+import { carnetList, exploreFog } from './explore.js';
+
+const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const PAPER = '#f2eada', INK = '#2b2622', INK2 = '#6e655a', ACC = '#b8379f', ACC2 = '#e35fcf';/* ACC: the waypoint's ink on paper; ACC2: its glow */
+const HALO = 'rgba(242,234,218,.94)', HAND = '"Caveat Brush", "Caveat", cursive', SERIF = 'Literata, Georgia, serif', SANS = 'Inter, system-ui, sans-serif';
+const now = () => performance.now() / 1000;
+
+// ---------------------------------------------------------------- tiny noise (the hand's wobble)
+const hsh = (i, j, s) => { let h = (i * 374761393 + j * 668265263 + s * 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const vn = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), a = hsh(i, j, s), b = hsh(i + 1, j, s), c = hsh(i, j + 1, s), d = hsh(i + 1, j + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+/* the boil: three hands, swapped four times a second (the UI's own boils eight; a map is calmer) */
+export const boil = () => Math.floor(now() * 4) % 3;
+/* a wobbly polyline through screen points (each point nudged by the noise of where it is and the boil); long runs get extra knots */
+function wob(g, Q, amp, seed, close) { const n = Q.length; if (n < 2) return;
+  for (let i = 0; i < n; i++) { const [x, y] = Q[i], ox = (vn(x * 0.031, y * 0.031, seed) - 0.5) * 2 * amp, oy = (vn(x * 0.031 + 17, y * 0.031 + 5, seed) - 0.5) * 2 * amp;
+    if (!i) { g.moveTo(x + ox, y + oy); continue; } const [px, py] = Q[i - 1], L = Math.hypot(x - px, y - py), k = Math.min(8, Math.floor(L / 36));
+    for (let j = 1; j <= k; j++) { const t = j / (k + 1), mx = px + (x - px) * t, my = py + (y - py) * t; g.lineTo(mx + (vn(mx * 0.031, my * 0.031, seed) - 0.5) * 2 * amp, my + (vn(mx * 0.031 + 17, my * 0.031 + 5, seed) - 0.5) * 2 * amp); }
+    g.lineTo(x + ox, y + oy); }
+  if (close) g.closePath(); }
+/* a hand-drawn circle (a little open at the end, the pen lifted) */
+function hcirc(g, x, y, r, seed, open = 0.12) { const n = Math.max(10, Math.round(r * 1.4)), a0 = hsh(seed, 3, 9) * TAU; g.beginPath();
+  for (let i = 0; i <= n; i++) { const a = a0 + i / n * (TAU + open), rr = r * (1 + (vn(Math.cos(a) * 2 + seed, Math.sin(a) * 2, seed) - 0.5) * 0.09); i ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } }
+
+// ---------------------------------------------------------------- the streets (data/mapstreets.json: centrelines from the town's own OSM roads)
+let ST = null, stLoading = false;
+/* c: 0 big roads, 1 streets, 2 lanes / service / piers / pedestrian, 3 paths */
+function loadStreets() { if (ST || stLoading) return; stLoading = true;
+  fetch('data/mapstreets.json').then(r => r.json()).then(J => { const out = [];
+    for (const s of J.s) { const P = []; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < s.p.length; i += 2) { const x = s.p[i], z = s.p[i + 1]; P.push([x, z]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      out.push({ n: s.n ? en(s.n) : '', c: s.c, w: s.w, P, b: [x0, z0, x1, z1] }); }
+    ST = out; NAMES = null; if (PAPERS.wash) bakeInk(); DIRTY.ink = true; }).catch(() => { stLoading = false; }); }
+/* each named street's longest straight piece, for its name */
+let NAMES = null;
+function streetNames() { if (NAMES || !ST) return NAMES; const by = new Map();
+  for (const s of ST) { if (!s.n || s.c > 1) continue; for (let i = 0; i + 1 < s.P.length; i++) { const [ax, az] = s.P[i], [bx, bz] = s.P[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 30) continue; let a = by.get(s.n); if (!a) by.set(s.n, a = []); a.push([ax, az, bx, bz, L]); } }
+  NAMES = [...by.entries()].map(([n, segs]) => ({ n, segs: segs.sort((a, b) => b[4] - a[4]).slice(0, 6) })); return NAMES; }
+
+// ---------------------------------------------------------------- the page: watercolour washes, painted once in a worker
+export const PAPERS = { wash: null, ink: null, busy: false };
+const WORKER = `onmessage=e=>{const {K,W,H,ZG,zw,zh}=e.data,hw=W>>1,hh=H>>1,N=hw*hh;
+const hs=(i,j,s)=>{let h=(i*374761393+j*668265263+s*982451653)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296;};
+const vn=(x,y,s)=>{const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),a=hs(i,j,s),b=hs(i+1,j,s),c=hs(i,j+1,s),d=hs(i+1,j+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;};
+const blur=(a,r)=>{const t=new Float32Array(N),o=new Float32Array(N),k=1/(2*r+1);for(let j=0;j<hh;j++){const row=j*hw;let s=0;for(let i=-r;i<=r;i++)s+=a[row+Math.min(hw-1,Math.max(0,i))];for(let i=0;i<hw;i++){t[row+i]=s*k;s+=a[row+Math.min(hw-1,i+r+1)]-a[row+Math.max(0,i-r)];}}
+  for(let i=0;i<hw;i++){let s=0;for(let j=-r;j<=r;j++)s+=t[Math.min(hh-1,Math.max(0,j))*hw+i];for(let j=0;j<hh;j++){o[j*hw+i]=s*k;s+=t[Math.min(hh-1,j+r+1)*hw+i]-t[Math.max(0,j-r)*hw+i];}}return o;};
+/* the layers, at half size: how much of each 2x2 is water, lawn, building, open ground (roads and sidewalks are left as bare paper) */
+const Lw=new Float32Array(N),Lp=new Float32Array(N),Lb=new Float32Array(N),Lo=new Float32Array(N);
+for(let j=0;j<hh;j++)for(let i=0;i<hw;i++){let w=0,p=0,b=0,o=0;for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const m=K[(2*j+dy)*W+2*i+dx];if(m===3)w++;else if(m===4)p++;else if(m===5)b++;else if(m===0||m===6||m===7||m===8)o++;}const k=j*hw+i;Lw[k]=w/4;Lp[k]=p/4;Lb[k]=b/4;Lo[k]=o/4;}
+/* the district's tint, smoothed: old town warm, the port neutral, downtown cool, the island and the canal greener */
+const ZC=[[224,194,146],[196,188,174],[176,184,196],[184,194,166],[180,190,190]],zr=new Float32Array(N),zg=new Float32Array(N),zb=new Float32Array(N);
+for(let j=0;j<hh;j++)for(let i=0;i<hw;i++){const zi=Math.min(zw-1,(i/4)|0),zj=Math.min(zh-1,(j/4)|0),c=ZC[ZG[zj*zw+zi]]||ZC[1],k=j*hw+i;zr[k]=c[0];zg[k]=c[1];zb[k]=c[2];}
+const ZR=blur(blur(zr,8),8),ZGg=blur(blur(zg,8),8),ZB=blur(blur(zb,8),8);
+/* noise fields shared by every layer: blots (big, soft), the bleed's push, and the fine granulation */
+const blot=new Float32Array(N),pdx=new Int8Array(N),pdy=new Int8Array(N);
+for(let j=0;j<hh;j++)for(let i=0;i<hw;i++){const k=j*hw+i;blot[k]=vn(i*0.018,j*0.018,1)*0.6+vn(i*0.05,j*0.05,2)*0.3+vn(i*0.14,j*0.14,3)*0.1;pdx[k]=Math.round((vn(i*0.06,j*0.06,4)-0.5)*5);pdy[k]=Math.round((vn(i*0.06,j*0.06,5)-0.5)*5);}
+const F=[new Float32Array(N).fill(1),new Float32Array(N).fill(1),new Float32Array(N).fill(1)];
+const wash=(L,col,str,pool,seed)=>{const s1=blur(L,1),s4=blur(blur(L,3),3);for(let j=0;j<hh;j++)for(let i=0;i<hw;i++){const k=j*hw+i,ii=Math.min(hw-1,Math.max(0,i+pdx[k])),jj=Math.min(hh-1,Math.max(0,j+pdy[k])),q=jj*hw+ii,m=s1[q];if(m<0.004&&s4[q]<0.004)continue;
+  const edge=Math.max(0,m-s4[q])*pool,bl=blot[(k+seed*7919)%N],gr=hs(i,j,seed)*0.14;let a=str*(m*(0.62+0.55*bl)+edge-gr);a=a<0?0:a>1?1:a;
+  const c=col||[ZR[k],ZGg[k],ZB[k]];for(let ch=0;ch<3;ch++)F[ch][k]*=1-a*(1-c[ch]/255);}};
+wash(Lo,null,0.34,0.5,11);wash(Lp,[150,172,118],0.62,1.5,23);wash(Lw,[128,158,174],0.7,1.7,37);wash(Lb,[198,180,152],0.62,1.1,53);
+/* up to full size, on paper with its grain; then the pencil: block edges, the shore */
+const out=new Uint8ClampedArray(W*H*4),P0=[243,235,220];
+for(let y=0;y<H;y++){const fy=Math.min(hh-1.001,Math.max(0,y/2-0.25)),j=fy|0,v=fy-j;for(let x=0;x<W;x++){const fx=Math.min(hw-1.001,Math.max(0,x/2-0.25)),i=fx|0,u=fx-i,k=j*hw+i,o=(y*W+x)*4;
+  const gr=(hs(x,y,77)-0.5)*7+(vn(x*0.4,y*0.09,78)-0.5)*5;
+  for(let ch=0;ch<3;ch++){const f=F[ch],a=f[k]+(f[k+1]-f[k])*u,b=f[k+hw]+(f[k+hw+1]-f[k+hw])*u;out[o+ch]=(P0[ch]+gr)*(a+(b-a)*v);}out[o+3]=255;}}
+for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const k=y*W+x,m=K[k];if(m!==5&&m!==3)continue;const L=K[k-1],R=K[k+1],U=K[k-W],D=K[k+W];
+  let a=0;if(m===5&&(L!==5||R!==5||U!==5||D!==5))a=0.34*(0.45+0.55*vn(x*0.09,y*0.09,91));else if(m===3&&((L!==3&&L!==9)||(R!==3&&R!==9)||(U!==3&&U!==9)||(D!==3&&D!==9)))a=0.5*(0.5+0.5*vn(x*0.05,y*0.05,92));
+  if(a>0){const o=k*4;out[o]+=(43-out[o])*a;out[o+1]+=(38-out[o+1])*a;out[o+2]+=(34-out[o+2])*a;}}
+postMessage(out,[out.buffer]);};`;
+/* paint the page into `into` (the map's own canvas, MW×MH); done(): when it is there */
+export function buildPaper(into, done) {
+  loadStreets(); if (PAPERS.busy || PAPERS.wash) return; const K = Wm.MASK, W = Wm.MW, H = Wm.MH; if (!K || K.length < W * H) return; PAPERS.busy = true;
+  const zw = Math.ceil(W / 8), zh = Math.ceil(H / 8), ZG = new Uint8Array(zw * zh), ZI = { old: 0, port: 1, down: 2, island: 3, canal: 4 };
+  for (let j = 0; j < zh; j++) for (let i = 0; i < zw; i++) ZG[j * zw + i] = ZI[zoneAt(Wm.X0 + i * 8 + 4, Wm.Z0 + j * 8 + 4)] ?? 1;
+  let w; try { w = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }))); } catch (e) { PAPERS.busy = false; return; }
+  w.onmessage = e => { w.terminate(); const img = new ImageData(new Uint8ClampedArray(e.data.buffer || e.data), W, H); into.width = W; into.height = H; into.getContext('2d').putImageData(img, 0, 0);
+    PAPERS.wash = into; PAPERS.busy = false; if (ST) bakeInk(); DIRTY.ink = true; done && done(); };
+  w.onerror = () => { PAPERS.busy = false; w.terminate(); };
+  w.postMessage({ K: K.slice(0, W * H), W, H, ZG, zw, zh });
+}
+/* the mini map's page: the washes with the streets inked in at a metre a pixel */
+function bakeInk() { const W = Wm.MW, H = Wm.MH, c = PAPERS.ink || document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(PAPERS.wash, 0, 0);
+  const P = (x, z) => [x - Wm.X0, z - Wm.Z0]; inkStreets(g, P, 1, 0, [Wm.X0, Wm.Z0, Wm.X0 + W, Wm.Z0 + H], true); PAPERS.ink = c; }
+export const miniPage = () => PAPERS.ink;
+
+/* the street ink: one path per kind (four strokes), each line nudged by the hand; ppm: screen pixels a metre; box: the world seen */
+const SW = [2.4, 1.6, 1.05, 0.8], SA = [0.92, 0.82, 0.62, 0.42];
+export function inkStreets(g, P, ppm, seed, box, mini) {
+  if (!ST) return; g.save(); g.lineCap = g.lineJoin = 'round'; const pad = 20 / ppm;
+  for (let c = 0; c < 4; c++) { if (!mini && ((c === 3 && ppm < 1.1) || (c === 2 && ppm < 0.55))) continue;
+    const k = mini ? 1 : clamp(0.8 + ppm * 0.22, 0.85, 2.1); g.beginPath(); let any = false;
+    for (const s of ST) { if (s.c !== c) continue; const b = s.b; if (b[2] < box[0] - pad || b[0] > box[2] + pad || b[3] < box[1] - pad || b[1] > box[3] + pad) continue;
+      wob(g, s.P.map(([x, z]) => P(x, z)), mini ? 0.35 : 0.75, seed); any = true; }
+    if (!any) continue; g.strokeStyle = `rgba(43,38,34,${SA[c]})`; g.lineWidth = SW[c] * k * (mini ? 0.75 : 1); if (c === 3) g.setLineDash([2.5 * k, 3.2 * k]); g.stroke(); g.setLineDash([]); }
+  g.restore(); }
+
+// ---------------------------------------------------------------- the big map's two screen layers: ink (streets, names) and live marks
+export const DIRTY = { ink: true, live: true };
+/* V: {W, H, z, x, y, dpr}: the map's frame in css pixels and its zoom / pan; P: world → css pixels */
+export const viewP = V => { const sx = V.W * V.z / Wm.MW, sz = V.H * V.z / Wm.MH; return (x, z) => [(x - Wm.X0) * sx + V.x, (z - Wm.Z0) * sz + V.y]; };
+const viewBox = V => { const ppm = V.W * V.z / Wm.MW; return [Wm.X0 - V.x / ppm, Wm.Z0 - V.y / ppm, Wm.X0 + (V.W - V.x) / ppm, Wm.Z0 + (V.H - V.y) / ppm]; };
+function sizeTo(c, V) { const w = Math.round(V.W * V.dpr), h = Math.round(V.H * V.dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const g = c.getContext('2d'); g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); g.clearRect(0, 0, V.W, V.H); return g; }
+export function drawInk(c, V) { const g = sizeTo(c, V), P = viewP(V), ppm = V.W * V.z / Wm.MW, box = viewBox(V), sd = boil();
+  inkStreets(g, P, ppm, sd, box, false);
+  if (ppm > 1.05) streetLabels(g, P, ppm, box);
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';/* the districts, faint and spaced, only while the whole town is in view */
+  if (ppm < 1.6) { g.font = `italic 400 ${Math.round(clamp(13 + ppm * 6, 14, 22))}px ${SERIF}`; try { g.letterSpacing = '3px'; } catch (e) {} g.fillStyle = `rgba(43,38,34,${(0.42 * clamp((1.6 - ppm) / 0.5, 0, 1)).toFixed(3)})`;
+    for (const [n, x, z] of MAP_LABELS) { const [px, py] = P(x, z); g.fillText(n.charAt(0) + n.slice(1).toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()), px, py); } }
+  g.restore(); DIRTY.ink = false; }
+function streetLabels(g, P, ppm, box) { const N = streetNames(); if (!N) return; const fs = Math.round(clamp(11 + ppm * 2.2, 13, 19)), placed = [];
+  g.save(); g.font = `${fs}px ${HAND}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  for (const { n, segs } of N) { const tw = g.measureText(n).width; for (const [ax, az, bx, bz, L] of segs) { if (L * ppm < tw + 28) break; const mx = (ax + bx) / 2, mz = (az + bz) / 2; if (mx < box[0] || mx > box[2] || mz < box[1] || mz > box[3]) continue;
+      const [px, py] = P(mx, mz), r = tw / 2 + 6; if (placed.some(([qx, qy, qr]) => Math.hypot(qx - px, qy - py) < qr + r)) continue; placed.push([px, py, r]);
+      let a = Math.atan2(bz - az, bx - ax); if (a > Math.PI / 2) a -= Math.PI; else if (a < -Math.PI / 2) a += Math.PI;
+      g.save(); g.translate(px, py); g.rotate(a); g.lineWidth = 4; g.strokeStyle = 'rgba(242,234,218,.85)'; g.strokeText(n, 0, 0); g.fillStyle = 'rgba(70,62,54,.9)'; g.fillText(n, 0, 0); g.restore(); break; } }
+  g.restore(); }
+
+/* the fog: the page not walked yet, bare and pencil-hatched (explore.js keeps where she has been) */
+let fogT = null, hatch = null;
+function fogLayer() { const f = exploreFog && exploreFog(); if (!f) return null; if (!fogT) fogT = document.createElement('canvas'); if (fogT.width !== f.width || fogT.height !== f.height) { fogT.width = f.width; fogT.height = f.height; }
+  const g = fogT.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, fogT.width, fogT.height); g.drawImage(f, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ece3d0'; g.fillRect(0, 0, fogT.width, fogT.height);
+  if (!hatch) { const h = document.createElement('canvas'); h.width = h.height = 24; const q = h.getContext('2d'); q.strokeStyle = 'rgba(110,101,90,.13)'; q.lineWidth = 0.6; q.beginPath(); for (let i = -24; i < 48; i += 8) { q.moveTo(i, 24); q.lineTo(i + 24, 0); } q.stroke(); hatch = h; }
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = g.createPattern(hatch, 'repeat'); g.fillRect(0, 0, fogT.width, fogT.height); g.globalCompositeOperation = 'source-over'; return fogT; }
+
+// ---------------------------------------------------------------- icons: the fifteen places, drawn in ink in a 1-unit box (y down)
+const ICON = {
+  fiveroses: g => { g.rect(-0.62, -0.5, 1.24, 0.42); g.moveTo(-0.4, -0.08); g.lineTo(-0.4, 0.62); g.moveTo(0.4, -0.08); g.lineTo(0.4, 0.62); g.moveTo(-0.4, 0.25); g.lineTo(0.4, 0.25); g.moveTo(-0.45, -0.3); g.lineTo(0.45, -0.3); },
+  source: g => { g.arc(0, -0.1, 0.42, Math.PI * 0.85, Math.PI * 2.55); g.moveTo(-0.2, 0.28); g.lineTo(-0.24, 0.6); g.moveTo(0.18, 0.3); g.lineTo(0.22, 0.6); g.moveTo(-0.14, -0.14); g.lineTo(-0.06, -0.14); g.moveTo(0.1, -0.14); g.lineTo(0.18, -0.14); g.moveTo(-0.08, 0.08); g.lineTo(0.1, 0.08); },
+  gallery: g => { g.rect(-0.55, -0.45, 1.1, 0.9); g.rect(-0.36, -0.27, 0.72, 0.54); g.moveTo(-0.3, 0.2); g.lineTo(-0.05, -0.08); g.lineTo(0.1, 0.07); g.lineTo(0.3, -0.12); },
+  secret: g => { g.moveTo(0, -0.6); g.quadraticCurveTo(0.08, -0.08, 0.6, 0); g.quadraticCurveTo(0.08, 0.08, 0, 0.6); g.quadraticCurveTo(-0.08, 0.08, -0.6, 0); g.quadraticCurveTo(-0.08, -0.08, 0, -0.6); },
+  bonjour: g => { g.moveTo(-0.55, -0.42); g.lineTo(0.55, -0.42); g.lineTo(0.55, 0.22); g.lineTo(-0.05, 0.22); g.lineTo(-0.3, 0.52); g.lineTo(-0.28, 0.22); g.lineTo(-0.55, 0.22); g.closePath(); g.moveTo(-0.32, -0.12); g.lineTo(0.32, -0.12); },
+  gibbys: g => { g.rect(-0.16, -0.05, 0.32, 0.62); g.moveTo(0, -0.05); g.lineTo(0, -0.2); g.moveTo(0, -0.62); g.quadraticCurveTo(0.2, -0.38, 0, -0.24); g.quadraticCurveTo(-0.2, -0.38, 0, -0.62); },
+  flyjin: g => { g.ellipse(0, 0.02, 0.36, 0.48, 0, 0, TAU); g.moveTo(-0.34, -0.16); g.lineTo(0.34, -0.16); g.moveTo(-0.34, 0.2); g.lineTo(0.34, 0.2); g.moveTo(0, -0.46); g.lineTo(0, -0.66); g.moveTo(0, 0.5); g.lineTo(0, 0.66); },
+  metro: g => { g.moveTo(-0.5, 0.6); g.lineTo(-0.5, -0.1); g.quadraticCurveTo(0, -0.6, 0.5, -0.1); g.lineTo(0.5, 0.6); g.moveTo(-0.5, -0.1); g.arc(-0.5, -0.32, 0.1, 0, TAU); g.moveTo(0.6, -0.32); g.arc(0.5, -0.32, 0.1, 0, TAU); },
+  armes: g => { g.rect(-0.38, 0.22, 0.76, 0.34); g.moveTo(-0.24, 0.22); g.lineTo(-0.24, 0.02); g.lineTo(0.24, 0.02); g.lineTo(0.24, 0.22); g.moveTo(0.1, -0.3); g.arc(0, -0.3, 0.1, 0, TAU); g.moveTo(0, -0.2); g.lineTo(0, 0.02); g.moveTo(-0.16, -0.12); g.lineTo(0.18, -0.2); },
+  notredame: g => { g.rect(-0.55, -0.2, 0.32, 0.8); g.rect(0.23, -0.2, 0.32, 0.8); g.moveTo(-0.55, -0.2); g.lineTo(-0.39, -0.52); g.lineTo(-0.23, -0.2); g.moveTo(0.23, -0.2); g.lineTo(0.39, -0.52); g.lineTo(0.55, -0.2); g.moveTo(-0.23, 0.6); g.lineTo(-0.23, 0.05); g.lineTo(0.23, 0.05); g.lineTo(0.23, 0.6); g.moveTo(0.11, 0.28); g.arc(0, 0.28, 0.11, 0, TAU); },
+  roue: g => { g.arc(0, -0.12, 0.48, 0, TAU); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; g.moveTo(Math.cos(a) * 0.48, -0.12 + Math.sin(a) * 0.48); g.lineTo(-Math.cos(a) * 0.48, -0.12 - Math.sin(a) * 0.48); } g.moveTo(-0.3, 0.62); g.lineTo(0, -0.12); g.lineTo(0.3, 0.62); },
+  horloge: g => { g.rect(-0.22, -0.3, 0.44, 0.92); g.moveTo(-0.22, -0.3); g.lineTo(0, -0.64); g.lineTo(0.22, -0.3); g.moveTo(0.14, -0.04); g.arc(0, -0.04, 0.14, 0, TAU); g.moveTo(0, -0.04); g.lineTo(0, -0.14); g.moveTo(0, -0.04); g.lineTo(0.08, 0); },
+  brewskey: g => { g.moveTo(-0.32, -0.42); g.lineTo(-0.26, 0.55); g.lineTo(0.22, 0.55); g.lineTo(0.28, -0.42); g.moveTo(-0.32, -0.42); g.quadraticCurveTo(-0.16, -0.62, 0, -0.46); g.quadraticCurveTo(0.16, -0.62, 0.28, -0.42); g.moveTo(0.27, -0.2); g.quadraticCurveTo(0.58, -0.16, 0.5, 0.12); g.quadraticCurveTo(0.44, 0.28, 0.24, 0.24); },
+  pjc: g => { g.rect(-0.3, 0.38, 0.6, 0.22); g.moveTo(-0.1, 0.38); g.lineTo(-0.08, -0.42); g.moveTo(0.1, 0.38); g.lineTo(0.08, -0.42); g.moveTo(-0.18, -0.42); g.lineTo(0.18, -0.42); g.moveTo(0.07, -0.55); g.arc(0, -0.55, 0.07, 0, TAU); },
+  champ: g => { g.moveTo(-0.62, 0.5); g.lineTo(0.62, 0.5); g.moveTo(-0.4, 0.5); g.lineTo(-0.4, -0.05); g.moveTo(-0.55, -0.05); g.arc(-0.4, -0.2, 0.2, Math.PI * 0.75, Math.PI * 2.25); g.moveTo(0.2, 0.5); g.lineTo(0.2, 0.1); g.lineTo(0.58, 0.1); g.lineTo(0.58, 0.5); g.moveTo(0.2, 0.1); g.lineTo(0.2, 0); g.lineTo(0.3, 0); g.lineTo(0.3, 0.1); g.moveTo(0.48, 0.1); g.lineTo(0.48, 0); g.lineTo(0.58, 0); g.lineTo(0.58, 0.1); },
+};
+/* a place on the map: found, its icon in ink on a paper disc with a hand-drawn ring; not yet, a faint pencil question */
+export function placeIcon(g, id, x, y, s, found, seed = 0) {
+  g.save(); g.translate(x, y); g.lineJoin = g.lineCap = 'round';
+  if (found) { hcirc(g, 0, 0, s, seed + id.length); g.fillStyle = 'rgba(242,234,218,.96)'; g.fill(); g.strokeStyle = INK; g.lineWidth = Math.max(1.1, s * 0.09); g.stroke();
+    const f = ICON[id]; if (f) { g.save(); const k = s * 0.62; g.scale(k, k); g.rotate((hsh(id.length, seed, 5) - 0.5) * 0.08); g.beginPath(); f(g); g.lineWidth = Math.max(1.05, s * 0.085) / k; g.strokeStyle = INK; g.stroke(); g.restore(); } }
+  else { g.setLineDash([s * 0.18, s * 0.22]); hcirc(g, 0, 0, s * 0.92, seed + 7, 0); g.strokeStyle = 'rgba(110,101,90,.5)'; g.lineWidth = Math.max(0.8, s * 0.06); g.stroke(); g.setLineDash([]);
+    g.font = `italic 400 ${Math.round(s * 1.25)}px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(110,101,90,.72)'; g.fillText('?', 0, s * 0.06); }
+  g.restore(); }
+/* home: a small inked house; word: its name under it */
+export function homeIcon(g, x, y, s, word, seed = 0) { g.save(); g.translate(x, y); g.lineJoin = g.lineCap = 'round';
+  const house = () => { g.beginPath(); wob(g, [[-0.62 * s, 0.55 * s], [-0.62 * s, -0.08 * s], [0, -0.68 * s], [0.62 * s, -0.08 * s], [0.62 * s, 0.55 * s]], s * 0.03, seed, true); };
+  house(); g.fillStyle = 'rgba(242,234,218,.96)'; g.fill(); g.lineWidth = Math.max(1.2, s * 0.12); g.strokeStyle = INK; g.stroke(); g.fillStyle = INK; g.fillRect(-0.14 * s, 0.12 * s, 0.28 * s, 0.43 * s);
+  if (word) { g.font = `italic 500 ${Math.round(clamp(s * 0.95, 11, 15))}px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineWidth = 3.5; g.strokeStyle = HALO; g.strokeText(word, 0, s * 0.78); g.fillStyle = INK; g.fillText(word, 0, s * 0.78); }
+  g.restore(); }
+/* Miko: a little paw arrow (ang: the screen angle she faces, 0 = up) */
+export function pawArrow(g, x, y, ang, s) { g.save(); g.translate(x, y); g.rotate(ang); g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(0, -1.15 * s); g.quadraticCurveTo(0.55 * s, -0.2 * s, 0.78 * s, 0.62 * s); g.quadraticCurveTo(0, 0.3 * s, -0.78 * s, 0.62 * s); g.quadraticCurveTo(-0.55 * s, -0.2 * s, 0, -1.15 * s); g.closePath();
+  g.fillStyle = INK; g.strokeStyle = HALO; g.lineWidth = Math.max(1.5, s * 0.22); g.stroke(); g.fill();
+  g.fillStyle = PAPER; g.beginPath(); g.ellipse(0, 0.12 * s, 0.2 * s, 0.16 * s, 0, 0, TAU); g.fill();/* the pad, and three toes */
+  for (const [tx, ty] of [[-0.2, -0.18], [0, -0.28], [0.2, -0.18]]) { g.beginPath(); g.arc(tx * s, ty * s, 0.07 * s, 0, TAU); g.fill(); }
+  g.restore(); }
+
+// ---------------------------------------------------------------- the waypoint: a pink-purple pin, a route of the same ink
+/* the pin: a drop on its point (x, y: the spot), a paper heart in it, a soft ring breathing under it; k: 0..1 how far it has popped away */
+export function drawPin(g, x, y, s, T, k = 0) { g.save(); g.translate(x, y); const a = 1 - k, sc = 1 + k * 0.9; g.globalAlpha = a;
+  const br = 0.5 + 0.5 * Math.sin(T * 2.6); g.fillStyle = `rgba(227,95,207,${(0.16 + 0.1 * br) * a})`; g.beginPath(); g.ellipse(0, 0, s * (0.9 + 0.25 * br) * sc, s * (0.4 + 0.1 * br) * sc, 0, 0, TAU); g.fill();
+  g.scale(sc, sc); g.translate(0, -s * 0.15 * k * 6);
+  g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-s * 0.35, -s * 0.6, -s * 0.8, -s * 1.0, -s * 0.8, -s * 1.45); g.arc(0, -s * 1.45, s * 0.8, Math.PI, 0); g.bezierCurveTo(s * 0.8, -s * 1.0, s * 0.35, -s * 0.6, 0, 0); g.closePath();
+  g.lineJoin = 'round'; g.strokeStyle = HALO; g.lineWidth = s * 0.34; g.stroke(); g.fillStyle = ACC; g.fill(); g.strokeStyle = 'rgba(60,14,52,.55)'; g.lineWidth = Math.max(0.8, s * 0.08); g.stroke();
+  g.fillStyle = PAPER; g.beginPath(); const hy = -s * 1.5, hs = s * 0.36; g.moveTo(0, hy + hs * 0.9); g.bezierCurveTo(-hs * 1.3, hy - hs * 0.1, -hs * 0.6, hy - hs * 1.1, 0, hy - hs * 0.35); g.bezierCurveTo(hs * 0.6, hy - hs * 1.1, hs * 1.3, hy - hs * 0.1, 0, hy + hs * 0.9); g.fill();
+  g.restore(); }
+/* the game's own objective (the tutorial's): an ink ring with a dot */
+export function drawObj(g, x, y, s, T) { g.save(); const br = 0.5 + 0.5 * Math.sin(T * 3); g.strokeStyle = `rgba(43,38,34,${0.3 + 0.2 * br})`; g.lineWidth = s * 0.18; hcirc(g, x, y, s * (1.3 + 0.2 * br), 5); g.stroke();
+  g.fillStyle = INK; g.strokeStyle = HALO; g.lineWidth = s * 0.3; g.beginPath(); g.arc(x, y, s * 0.55, 0, TAU); g.stroke(); g.fill(); g.restore(); }
+/* the route: a soft wash of the colour, the line itself drawn by hand over it, and small paper dashes flowing the way to go; Q: screen points */
+export function drawRoute(g, Q, w, T, col = ACC) { if (!Q || Q.length < 2) return; g.save(); g.lineJoin = g.lineCap = 'round'; const sd = boil(), wp = col === ACC;
+  g.beginPath(); wob(g, Q, w * 0.25, sd + 3); g.strokeStyle = wp ? 'rgba(227,95,207,.26)' : 'rgba(43,38,34,.14)'; g.lineWidth = w * 3.2; g.stroke();
+  g.strokeStyle = HALO; g.lineWidth = w * 1.7; g.stroke();
+  g.strokeStyle = col; g.lineWidth = w; g.stroke();
+  g.setLineDash([w * 0.9, w * 3.4]); g.lineDashOffset = -T * w * 6; g.strokeStyle = 'rgba(255,240,252,.9)'; g.lineWidth = w * 0.42; g.stroke(); g.setLineDash([]);
+  g.restore(); }
+/* off the mini map: the pin held on its rim, a small point toward it */
+export function drawEdge(g, cx, cy, R, ang, s, T, wp) { const x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R; g.save(); g.translate(x, y); g.rotate(ang);
+  g.fillStyle = wp ? ACC : INK; g.strokeStyle = HALO; g.lineWidth = s * 0.25; g.beginPath(); g.moveTo(s * 1.5, 0); g.lineTo(s * 0.55, -s * 0.75); g.lineTo(s * 0.55, s * 0.75); g.closePath(); g.stroke(); g.fill(); g.restore();
+  if (wp) drawPin(g, x, y + s * 0.55, s * 0.62, T); else drawObj(g, x, y, s * 0.6, T); }
+/* a distance as the map says it */
+export const distWords = d => d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.max(5, Math.round(d / 5) * 5) + ' m';
+export function routeLength(R) { let L = 0; if (R) for (let i = 1; i < R.length; i++) L += Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); return L; }
+/* a small paper slip with a few words (the distance by the pin) */
+export function slip(g, x, y, txt, s = 12) { g.save(); g.font = `italic 500 ${s}px ${SERIF}`; const w = g.measureText(txt).width + s * 0.9, h = s * 1.5; g.translate(x, y); g.rotate(-0.025);
+  g.fillStyle = 'rgba(242,234,218,.96)'; g.shadowColor = 'rgba(30,20,10,.25)'; g.shadowBlur = 4; g.shadowOffsetY = 1; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent';
+  g.strokeStyle = 'rgba(43,38,34,.55)'; g.lineWidth = 1; g.beginPath(); wob(g, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], 0.6, boil(), true); g.stroke();
+  g.fillStyle = ACC; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, s * 0.05); g.restore(); }
+/* the next turn along the route ahead (first point: Miko): how far to it, and which way (-1 left, 1 right, 0 straight on to the end) */
+export function nextTurn(R) { if (!R || R.length < 2) return null; let d = 0;
+  for (let i = 1; i < R.length; i++) { const [ax, az] = R[i - 1], [bx, bz] = R[i]; d += Math.hypot(bx - ax, bz - az); if (i + 1 >= R.length) break; const [cx, cz] = R[i + 1];
+    const a1 = Math.atan2(bz - az, bx - ax), a2 = Math.atan2(cz - bz, cx - bx); let da = a2 - a1; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+    if (Math.abs(da) > 0.55 && d > 4 && Math.hypot(cx - bx, cz - bz) > 3) return { d, dir: da > 0 ? 1 : -1, L: d }; }
+  return { d, dir: 0 }; }
+/* the turn sign: a hand-drawn arrow bending the way, and the metres */
+export function turnHint(g, x, y, t, s) { if (!t) return; const txt = distWords(t.d); g.save(); g.font = `600 ${Math.round(s)}px ${SANS}`; const tw = g.measureText(txt).width, w = tw + s * 2.6, h = s * 1.7; g.translate(x, y);
+  g.fillStyle = 'rgba(242,234,218,.95)'; g.beginPath(); g.roundRect ? g.roundRect(-w / 2, -h / 2, w, h, h / 2) : g.rect(-w / 2, -h / 2, w, h); g.fill(); g.strokeStyle = 'rgba(43,38,34,.6)'; g.lineWidth = 1; g.stroke();
+  const ax = -w / 2 + s * 1.05, k = s * 0.5; g.strokeStyle = ACC; g.lineWidth = Math.max(1.4, s * 0.17); g.lineCap = g.lineJoin = 'round'; g.beginPath();
+  if (!t.dir) { g.moveTo(ax, k); g.lineTo(ax, -k); g.moveTo(ax - k * 0.6, -k * 0.4); g.lineTo(ax, -k); g.lineTo(ax + k * 0.6, -k * 0.4); }
+  else { const sg = t.dir; g.moveTo(ax - sg * k * 0.5, k); g.lineTo(ax - sg * k * 0.5, 0); g.quadraticCurveTo(ax - sg * k * 0.5, -k * 0.55, ax + sg * k * 0.2, -k * 0.55); g.lineTo(ax + sg * k * 0.75, -k * 0.55); g.moveTo(ax + sg * k * 0.35, -k * 1.0); g.lineTo(ax + sg * k * 0.8, -k * 0.55); g.lineTo(ax + sg * k * 0.35, -k * 0.1); }
+  g.stroke(); g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(txt, ax + s * 0.95, s * 0.05); g.restore(); }
+
+// ---------------------------------------------------------------- the big map's live layer
+/* o: {dog: {x, z, yaw}, home: [x, z] | null, orbs, route (world points ahead), wp, obj, pop, cursor (screen [x, y] | null), T} */
+export function drawLive(c, V, o) { const g = sizeTo(c, V), P = viewP(V), ppm = V.W * V.z / Wm.MW, T = o.T, s = clamp(7 + ppm * 2.2, 8, 13);
+  const fg = fogLayer(); if (fg) { const [ax, ay] = P(Wm.X0, Wm.Z0), [bx, by] = P(Wm.X0 + Wm.MW, Wm.Z0 + Wm.MH); g.save(); g.globalAlpha = 0.9; g.imageSmoothingEnabled = true; g.drawImage(fg, ax, ay, bx - ax, by - ay); g.restore(); }
+  /* landmarks: the métro's stations as a small ringed dot, the rest only up close */
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.font = `500 ${Math.round(clamp(9 + ppm, 10, 12))}px ${SANS}`; try { g.letterSpacing = '0.5px'; } catch (e) {}
+  for (const L of LANDMARKS) { if (!L.station && ppm < 1.5) continue; const [px, py] = P(L.x, L.z); if (px < -40 || py < -40 || px > V.W + 40 || py > V.H + 40) continue;
+    g.fillStyle = INK; g.beginPath(); g.arc(px, py, L.station ? 3.6 : 2.4, 0, TAU); g.fill(); if (L.station) { g.fillStyle = PAPER; g.beginPath(); g.arc(px, py, 1.5, 0, TAU); g.fill(); }
+    if (ppm >= 1.5) { const n = en(L.name).replace('Ⓜ ', ''); g.lineWidth = 3; g.strokeStyle = HALO; g.strokeText(n, px, py - 5); g.fillStyle = INK2; g.fillText(n, px, py - 5); } }
+  g.restore();
+  if (o.orbs) for (const b of o.orbs) { const [px, py] = P(b.x, b.z); g.strokeStyle = b.got ? 'rgba(43,38,34,.2)' : INK; g.lineWidth = 1.4; hcirc(g, px, py, 4.5, 2); g.stroke(); }
+  if (o.home) { const [hx, hy] = P(o.home[0], o.home[1]); homeIcon(g, hx, hy, s * 1.05, 'Home', boil()); }
+  /* the fifteen */
+  const L = carnetList(); g.save(); g.textAlign = 'center'; g.textBaseline = 'bottom';
+  for (const p of L) { const [px, py] = P(p.x, p.z); if (px < -60 || py < -60 || px > V.W + 60 || py > V.H + 60) continue; placeIcon(g, p.id, px, py, s * 1.35, p.found, boil());
+    if (p.found && ppm > 0.9) { g.font = `italic 500 ${Math.round(clamp(10 + ppm * 2, 12, 16))}px ${SERIF}`; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = HALO; g.strokeText(p.name, px, py - s * 1.6); g.fillStyle = INK; g.fillText(p.name, px, py - s * 1.6); } }
+  g.restore();
+  if (o.route) drawRoute(g, o.route.map(([x, z]) => P(x, z)), clamp(3 + ppm * 0.9, 3.4, 6.5), T, o.wp ? ACC : INK);
+  if (o.obj) { const [px, py] = P(o.obj.x, o.obj.z); drawObj(g, px, py, s * 0.8, T); if (o.obj.label) { g.save(); g.font = `italic 500 13px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = HALO; g.strokeText(o.obj.label, px + s * 1.6, py); g.fillStyle = INK; g.fillText(o.obj.label, px + s * 1.6, py); g.restore(); } }
+  if (o.pop) { const k = clamp((now() - o.pop.t) / 0.5, 0, 1); if (k < 1) { const [px, py] = P(o.pop.x, o.pop.z); drawPin(g, px, py, s * 1.3, T, k); } }
+  if (o.wp) { const [px, py] = P(o.wp.x, o.wp.z); drawPin(g, px, py, s * 1.3, T); if (o.route) slip(g, px, py - s * 3.6, distWords(routeLength(o.route)), 12); if (o.wp.label) { g.save(); g.font = `italic 500 13px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = HALO; g.strokeText(o.wp.label, px + s * 1.4, py - s * 1.9); g.fillStyle = ACC; g.fillText(o.wp.label, px + s * 1.4, py - s * 1.9); g.restore(); } }
+  { const [dx, dy] = P(o.dog.x, o.dog.z); pawArrow(g, dx, dy, -o.dog.yaw + Math.PI, s * 1.05); }
+  if (o.cursor) { const [cx, cy] = o.cursor, r = 11; g.save(); g.strokeStyle = HALO; g.lineWidth = 4; const cr = () => { hcirc(g, cx, cy, r, boil(), 0); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(cx + a * r * 0.55, cy + b * r * 0.55); g.lineTo(cx + a * r * 1.6, cy + b * r * 1.6); } g.stroke(); }; cr(); g.strokeStyle = ACC; g.lineWidth = 1.6; cr(); g.restore(); }
+  /* the corner marks: north, and a hand-drawn scale */
+  g.save(); g.translate(26, 30); g.strokeStyle = INK; g.fillStyle = INK; g.lineWidth = 1.3; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, -13); g.lineTo(5, 6); g.lineTo(0, 2.5); g.lineTo(-5, 6); g.closePath(); g.fill();
+  g.font = `600 10px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText('N', 0, 9); g.restore();
+  { const steps = [25, 50, 100, 200, 250, 500, 1000]; let m = steps[0]; for (const q of steps) if (q * ppm <= 120) m = q; const w = m * ppm, x0 = 18, y0 = V.H - 22; g.save(); g.strokeStyle = INK; g.lineWidth = 1.4; g.lineCap = 'round'; g.beginPath(); wob(g, [[x0, y0], [x0 + w, y0]], 0.5, boil()); g.moveTo(x0, y0 - 4); g.lineTo(x0, y0 + 3); g.moveTo(x0 + w, y0 - 4); g.lineTo(x0 + w, y0 + 3); g.stroke();
+    g.font = `500 10px ${SANS}`; g.fillStyle = INK2; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', x0, y0 - 5); g.restore(); }
+  g.save(); g.fillStyle = 'rgba(43,38,34,.45)'; g.font = `400 9px ${SANS}`; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('© OpenStreetMap contributors', V.W - 12, V.H - 8); g.restore();
+  DIRTY.live = false; }
+/* what was clicked: a place's icon near the spot (css px), else nothing */
+export function placeAt(V, cx, cy) { const P = viewP(V), ppm = V.W * V.z / Wm.MW, s = clamp(7 + ppm * 2.2, 8, 13) * 1.35; let best = null, bd = s + 6;
+  for (const p of carnetList()) { const [px, py] = P(p.x, p.z), d = Math.hypot(px - cx, py - cy); if (d < bd) { bd = d; best = p; } } return best; }
+
+// ---------------------------------------------------------------- the page's own look (styles for the map and the mini map)
+{ const st = document.createElement('style'); st.id = 'mapart'; st.textContent = `
+html:root body #map{background:radial-gradient(ellipse at center,rgba(24,20,18,.78),rgba(10,8,7,.92))!important}
+html:root body #mapwrap{background:${PAPER}!important;border:0!important;outline:0!important;border-radius:2px!important;box-shadow:0 2px 3px rgba(20,14,8,.35),0 28px 70px rgba(0,0,0,.55)!important}
+html:root body #mapwrap::before{content:'';position:absolute;inset:7px;border:1.2px solid rgba(43,38,34,.72);border-radius:3px 6px 4px 5px;filter:url(#mkwob);pointer-events:none;z-index:3}
+html:root body #mapwrap::after{content:'';position:absolute;inset:0;background:var(--ek-grain,none);mix-blend-mode:multiply;opacity:.55;pointer-events:none;z-index:3}
+html:root body #mapc{image-rendering:auto!important;filter:none!important}
+html:root body #mapwrap>#mapk,html:root body #mapwrap>#mapo{pointer-events:none;z-index:1}
+html:root body #map.inplan #mapk{display:none!important}
+html:root body #mapzbtn{z-index:4!important;background:rgba(242,234,218,.94)!important;border:0!important;border-radius:3px!important;box-shadow:0 1px 3px rgba(20,14,8,.3)!important;top:16px!important;right:16px!important}
+html:root body #mapzbtn button{color:${INK}!important;background:transparent!important;border-bottom:1px solid rgba(43,38,34,.18)!important;font:400 18px/1 ${SERIF}!important}
+html:root body #mapzbtn button:hover,html:root body #mapzbtn button:focus-visible{color:${ACC}!important}
+html:root body #minimap{box-shadow:0 3px 14px rgba(0,0,0,.45)!important;outline:0!important;background:transparent!important}
+`; document.head.appendChild(st); }

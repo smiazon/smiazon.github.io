@@ -15,9 +15,9 @@ import { FURN } from './homefurn.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const NAV = { obj: null, wp: null, route: null, rIn: false, rKey: '', rT: 0, rAge: 9, near: 0, cur: null };
-export const OBJ_COL = '#5ff2ff', WP_COL = '#c08cff';/* cyan: the game's; violet: the player's own */
+export const OBJ_COL = '#5ff2ff', WP_COL = '#f06ae0';/* cyan: the game's; pink-purple: the player's own (2026-12-12, the owner: "a pink/purple icon") */
 /* on the maps (paper, 2026-12-01 e-ink): the game's in ink, the player's own in the red second ink */
-const MAP_OBJ = '#1f1d1a', MAP_WP = '#9b3b2a', PAPER = 'rgba(239,235,226,.95)';
+const MAP_OBJ = '#1f1d1a', MAP_WP = '#b8379f', PAPER = 'rgba(239,235,226,.95)';
 const dog = () => window.__miko && window.__miko.A && window.__miko.A.dog;
 
 // ---------------------------------------------------------------- the flat's frame (u across, v deep; world.js buildApartment)
@@ -47,10 +47,10 @@ export function setObjective(o) {
   NAV.obj = { x: +o.x, z: +o.z, y: o.y, label: o.label || '', indoor: o.indoor ?? inFlat(o.x, o.z) }; NAV.rKey = ''; mk.obj.show(NAV.obj); return NAV.obj;
 }
 export function clearObjective() { NAV.obj = null; NAV.rKey = ''; mk.obj.hide(); }
-export function setWaypoint(o) { if (!o) return clearWaypoint(); NAV.wp = { x: +o.x, z: +o.z, y: o.y, indoor: o.indoor ?? (S.indoor && inFlat(o.x, o.z)) }; NAV.rKey = ''; mk.wp.show(NAV.wp); return NAV.wp; }
+export function setWaypoint(o) { if (!o) return clearWaypoint(); NAV.wp = { x: +o.x, z: +o.z, y: o.y, label: o.label || '', indoor: o.indoor ?? (S.indoor && inFlat(o.x, o.z)) }; NAV.rKey = ''; mk.wp.show(NAV.wp); return NAV.wp; }
 export function clearWaypoint() { NAV.wp = null; NAV.rKey = ''; mk.wp.hide(); }
 /* the map's click / Enter: a waypoint there, or (on the one already there) none */
-export function toggleWaypointAt(x, z, indoor, near) { const w = NAV.wp; if (w && !!w.indoor === !!indoor && Math.hypot(w.x - x, w.z - z) < near) { clearWaypoint(); return false; } setWaypoint({ x, z, indoor }); return true; }
+export function toggleWaypointAt(x, z, indoor, near, label) { const w = NAV.wp; if (w && !!w.indoor === !!indoor && Math.hypot(w.x - x, w.z - z) < near) { clearWaypoint(); return false; } setWaypoint({ x, z, indoor, label }); return true; }
 export const navTarget = () => NAV.wp || NAV.obj;
 
 // ---------------------------------------------------------------- the town's walk grid (2 m cells), read a few rows a frame after start
@@ -246,12 +246,13 @@ function marker(col) {
   const glow = new THREE.Mesh(FAN, prMat(0, col, 0.6)); glow.renderOrder = 1;/* (the halo and the fan show through walls too: where it is, even behind a building) */
   for (const m of [glow, solid]) { m.frustumCulled = false; grp.add(m); }
   OVL.add(grp); let tgt = null; const gu = glow.material.uniforms, su = solid.material.uniforms;
-  return { grp, show(t) { tgt = t; }, hide() { tgt = null; grp.visible = false; },
-    tick(T, ph) { if (!tgt) return; const on = !S.cine && !!tgt.indoor === !!S.indoor; grp.visible = on; if (!on) return;
+  let popT = -1;
+  return { grp, show(t) { tgt = t; popT = -1; }, hide() { tgt = null; grp.visible = false; }, pop() { if (tgt) popT = -2; },/* (arrived: it swells and fades away, half a second) */
+    tick(T, ph) { if (!tgt) return; if (popT === -2) popT = T; const pk = popT >= 0 ? clamp((T - popT) / 0.5, 0, 1) : 0; if (pk >= 1) { tgt = null; grp.visible = false; popT = -1; return; } const on = !S.cine && !!tgt.indoor === !!S.indoor; grp.visible = on; if (!on) return;
       const y0 = tgt.y ?? (tgt.indoor ? APT.fy : heightAt(tgt.x, tgt.z)), d = Math.hypot(camera.position.x - tgt.x, camera.position.y - y0, camera.position.z - tgt.z);
       const s = clamp(d * (tgt.indoor ? 0.032 : 0.062), tgt.indoor ? 0.16 : 0.4, 48), lift = tgt.indoor ? 0.95 : 1.6 + s * 0.9;/* (the same size on screen out to ~770 m) */
-      grp.position.set(tgt.x, y0 + lift + Math.sin(T * 2.1 + ph) * 0.12 * s, tgt.z); grp.scale.setScalar(s); solid.rotation.y = T * 0.45 + ph; solid.rotation.z = Math.sin(T * 0.7 + ph) * 0.08;/* (a slow turn, a little sway) */
-      gu.al.value = 0.52 + 0.14 * Math.sin(T * 3 + ph); su.uT.value = Math.floor(T * 8) * 0.37; gu.uS.value = su.uS.value = T + ph * 3; } };
+      grp.position.set(tgt.x, y0 + lift + Math.sin(T * 2.1 + ph) * 0.12 * s + pk * s * 0.8, tgt.z); grp.scale.setScalar(s * (1 + pk * 0.9)); solid.rotation.y = T * 0.45 + ph; solid.rotation.z = Math.sin(T * 0.7 + ph) * 0.08;/* (a slow turn, a little sway) */
+      gu.al.value = (0.52 + 0.14 * Math.sin(T * 3 + ph)) * (1 - pk); su.al.value = 1 - pk; su.uT.value = Math.floor(T * 8) * 0.37; gu.uS.value = su.uS.value = T + ph * 3; } };
 }
 const mk = { obj: marker(OBJ_COL), wp: marker(WP_COL) };
 
@@ -259,13 +260,15 @@ const mk = { obj: marker(OBJ_COL), wp: marker(WP_COL) };
 let started = false;
 export function updateNav(dt, T) {
   if (!started) { started = true; } if (!S.cine) { if (!G.ready) gridStep(S.indoor ? 14 : 8); else if (!G.solid) solidStep(S.indoor ? 4 : 2); }
-  mk.obj.tick(T, 0); mk.wp.tick(T, 1.7);
+  mk.obj.tick(T, 0); mk.wp.tick(T, 1.7); trailTick(T);
+  if (window.__miko && !window.__miko.route) window.__miko.route = ROUTE;
   const d = dog(); if (!d) return; const tg = navTarget(); if (!tg) { NAV.route = null; return; }
   NAV.rT -= dt; NAV.rAge += dt; if (NAV.rT > 0) return; NAV.rT = 0.5;
   const px = d.pos.x, pz = d.pos.z, inn = !!S.indoor;
   // arrived: the waypoint goes (a soft sound); an objective stays until its owner clears it
   const dd = Math.hypot(tg.x - px, tg.z - pz), arr = tg.indoor ? 0.7 : 6; NAV.near = dd;
-  if (!!tg.indoor === inn && dd < arr) { if (tg === NAV.wp) { clearWaypoint(); try { sfx('arrive'); } catch (e) {} NAV.route = null; return; } NAV.route = null; return; }
+  if (!!tg.indoor === inn && dd < arr) { if (tg === NAV.wp) { const w = NAV.wp; NAV.wp = null; NAV.rKey = ''; mk.wp.pop(); NAV.pop = { x: w.x, z: w.z, indoor: !!w.indoor, t: performance.now() / 1000 }; try { sfx('arrive'); } catch (e) {}
+      try { dispatchEvent(new CustomEvent('miko-arrived', { detail: { x: w.x, z: w.z, label: w.label || '' } })); } catch (e) {} NAV.route = null; return; }/* (the marker pops away; window 'miko-arrived' for the story) */ NAV.route = null; return; }
   const key = (tg === NAV.wp ? 'w' : 'o') + (inn ? 'i' : 't') + tg.x.toFixed(1) + ',' + tg.z.toFixed(1);
   if (key === NAV.rKey && NAV.route && NAV.rAge < (G.solid || inn ? 30 : 4)) {/* (while the grid is still being read: found again every few seconds) */ const off = onRoute(px, pz); if (off < (inn ? 0.9 : 9)) return; if (NAV.rAge < 1) return; }/* still on it */
   NAV.rKey = key; NAV.rAge = 0; NAV.rIn = inn;
@@ -310,4 +313,37 @@ export function drawEdge(g, cx, cy, R, ang, r, kind) {
   g.fillStyle = col; g.strokeStyle = PAPER; g.lineWidth = r * 0.3; g.beginPath(); g.moveTo(r * 1.9, 0); g.lineTo(r * 0.5, -r * 1.1); g.lineTo(r * 0.5, r * 1.1); g.closePath(); g.stroke(); g.fill(); g.restore();
   drawDot(g, x, y, r * 0.8, kind);
 }
-window.__mikoNav = { setObjective, clearObjective, setWaypoint, clearWaypoint, flatXZ, flatSpot, flatSpots, NAV, G, PLAN };
+// ---------------------------------------------------------------- the way in the world: a few hand-drawn chevrons floating just over the ground ahead of Miko
+/* (2026-12-12: the route of the player's own waypoint only, pink-purple, in every look: OVL like the prism, fainter behind a wall; one instanced draw) */
+const TN = 6, TR_VS = `attribute float ia;varying vec2 vU;varying float vA;varying vec3 vP;void main(){vU=uv;vA=ia;vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.0);vP=mv.xyz;
+  gl_Position=projectionMatrix*mv;if(lens>0.5&&gl_Position.w>0.0){vec2 s=gl_Position.xy/gl_Position.w*0.5+0.5;gl_Position.xy=(lensI(s)*2.0-1.0)*gl_Position.w;}}`;
+const TR_FS = `uniform sampler2D tD;uniform vec2 res;uniform vec3 col;uniform float uT;varying vec2 vU;varying float vA;varying vec3 vP;
+float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float sg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0));}
+void main(){vec2 q=vU-0.5;q.x+=(n2(vU*6.0+uT)-0.5)*0.05;q.y+=(n2(vU*5.0+vec2(3.1,7.7)+uT)-0.5)*0.05;/* the hand: the stroke nudged, boiled eight times a second */
+  float d=min(sg(q,vec2(-0.3,-0.1),vec2(0.0,0.2)),sg(q,vec2(0.3,-0.1),vec2(0.0,0.2)));float w=0.07*(0.8+0.4*n2(vU*9.0+uT*1.7));
+  float ln=1.0-smoothstep(w,w+0.02,d),ink=(1.0-smoothstep(w+0.015,w+0.045,d))*0.5,gl=exp(-d*9.0)*0.5;
+  vec3 c=mix(vec3(0.16,0.04,0.14),col,clamp(ln+gl,0.0,1.0));c=mix(c,vec3(1.0,0.93,0.99),ln*0.3);float a=max(max(ln,ink*(1.0-ln)),gl)*vA;
+  vec2 mu=lensU(gl_FragCoord.xy/res);if(gl_FragCoord.z>texture2D(tD,mu).r+0.00002)a*=0.35;if(a<0.01)discard;gl_FragColor=vec4(c,a);}`;
+const trail = (() => { const g = new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2), h = parseInt(WP_COL.slice(1), 16);
+  const m = new THREE.ShaderMaterial({ uniforms: { ...OVU, col: { value: new THREE.Vector3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255) }, uT: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    vertexShader: OV_LENS + TR_VS, fragmentShader: OV_LENS + TR_FS });
+  const ia = new THREE.InstancedBufferAttribute(new Float32Array(TN), 1); g.setAttribute('ia', ia);
+  const im = new THREE.InstancedMesh(g, m, TN); im.frustumCulled = false; im.visible = false; im.renderOrder = 3; im.name = 'navtrail'; OVL.add(im); return { im, ia, m, o: new THREE.Object3D(), a: 0 }; })();
+function trailTick(T) { const d = dog(), R = NAV.wp && !S.cine ? routeAhead() : null; const want = R && R.length > 1 ? 1 : 0; trail.a += (want - trail.a) * 0.08;
+  if (trail.a < 0.02 || !R) { trail.im.visible = false; return; } trail.im.visible = true; const inn = !!S.indoor, gap = inn ? 0.75 : 2.8, d0 = inn ? 0.8 : 3.2, sc = inn ? 0.5 : 1.4, ph = (T * (inn ? 0.5 : 0.9)) % 1;
+  const cum = [0]; for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1])); const L = cum[cum.length - 1]; let j = 0;
+  for (let k = 0; k < TN; k++) { const s = d0 + (k + ph) * gap; let a = 0; const o = trail.o;
+    if (s < L - 1) { while (j + 1 < cum.length - 1 && cum[j + 1] < s) j++; const f = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), [ax, az] = R[j], [bx, bz] = R[j + 1], x = ax + (bx - ax) * f, z = az + (bz - az) * f;
+      const y = inn ? APT.fy : heightAt(x, z, d.pos.y + 0.6); o.position.set(x, y + (inn ? 0.05 : 0.14) + Math.sin(T * 2 + k) * 0.03, z); o.rotation.set(0, Math.atan2(bx - ax, bz - az), 0); o.scale.setScalar(sc);
+      a = Math.min(1, (k + ph) / 0.8, (TN - k - ph) / 1.2, (L - s) / (gap * 1.5)) * trail.a; } else o.scale.setScalar(0);
+    o.updateMatrix(); trail.im.setMatrixAt(k, o.matrix); trail.ia.array[k] = Math.max(0, a); }
+  trail.im.instanceMatrix.needsUpdate = true; trail.ia.needsUpdate = true; trail.m.uniforms.uT.value = Math.floor(T * 8) * 0.37; }
+
+// ---------------------------------------------------------------- the route, for others (the story's ending: window.__miko.route.home())
+/* set(x, z, {label}) a waypoint and its route; clear(); home(): the flat's street door; get(); on(fn): fn({x, z, label}) on arriving (window 'miko-arrived') */
+export const ROUTE = { set(x, z, o = {}) { return setWaypoint({ x, z, label: o.label, indoor: o.indoor }); }, clear() { clearWaypoint(); },
+  home(o = {}) { if (!APT.door) return null; return setWaypoint({ x: APT.door[0], z: APT.door[1], label: o.label ?? 'Home', indoor: false }); },
+  get: () => NAV.wp, on(fn) { const h = e => fn(e.detail); addEventListener('miko-arrived', h); return () => removeEventListener('miko-arrived', h); } };
+window.__mikoNav = { ROUTE, setObjective, clearObjective, setWaypoint, clearWaypoint, flatXZ, flatSpot, flatSpots, NAV, G, PLAN };

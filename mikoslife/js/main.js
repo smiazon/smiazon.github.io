@@ -39,7 +39,7 @@ import {resetProgress} from './progress.js';import {resetGlasses} from './glasse
 FIG.roots=()=>A.actorRoots().concat(faunaRoots());
 try{S.pal=migrateStyle(localStorage.getItem('miko.style'));}catch(err){S.pal=START_GLASSES;}setStyle(S.pal);/* (an old save's retired pair: its heir, or Miko's own eyes) */
 import {AU,initAudio,sfx,updateAudioMix,setListener,muffle,releaseAudio} from './audio.js';
-import {Q,freeUploadedImages} from './quality.js';import * as NV from './nav.js';import {readTouch} from './touch.js';
+import {Q,freeUploadedImages} from './quality.js';import * as NV from './nav.js';import * as MA from './mapart.js';import {readTouch} from './touch.js';
 
 const $=id=>document.getElementById(id);
 const loadBar=$('loadbar'),loadMsg=$('loadmsg');
@@ -549,32 +549,29 @@ const mapC=$('mapc'),mapO=$('mapo');let mapBuilt=false;
 function buildMap(){const MW=Wm.MW,MH=Wm.MH,MASK=Wm.MASK;mapFit();mapC.width=MW;mapC.height=MH;mapO.width=MW;mapO.height=MH;const g=mapC.getContext('2d'),img=g.createImageData(MW,MH),d=img.data;
   /* ink on paper (2026-12-01, e-ink): the page for the ground, roads left white, lawns and the river a grey wash, buildings a mid grey pressed in with an inked edge */
   const COL={0:[232,227,216],1:[247,244,237],2:[223,218,206],3:[193,198,201],4:[212,212,197],5:[184,178,168],6:[214,207,194],7:[228,223,212],8:[203,204,188],9:[222,212,190]},EDGE=[74,69,62];
-  for(let k=0;k<MASK.length;k++){const m=MASK[k];let c=COL[m]||COL[0];if(m===5){const x=k%MW;if((x>0&&MASK[k-1]!==5)||(x<MW-1&&MASK[k+1]!==5)||(k>=MW&&MASK[k-MW]!==5)||(k+MW<MASK.length&&MASK[k+MW]!==5))c=EDGE;}const o=k*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255;}g.putImageData(img,0,0);mapBuilt=true;}
+  for(let k=0;k<MASK.length;k++){const m=MASK[k];let c=COL[m]||COL[0];if(m===5){const x=k%MW;if((x>0&&MASK[k-1]!==5)||(x<MW-1&&MASK[k+1]!==5)||(k>=MW&&MASK[k-MW]!==5)||(k+MW<MASK.length&&MASK[k+MW]!==5))c=EDGE;}const o=k*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255;}g.putImageData(img,0,0);mapBuilt=true;
+  MA.buildPaper(mapC);/* (meanwhile the flat page above; the hand-painted one, mapart.js, comes from a worker in a second or so) */}
 /* the map's frame fits the town, or (at home) the flat's plan */
 let mapIn=false;const mapIC=document.createElement('canvas');mapIC.id='mapin';$('mapzoom').appendChild(mapIC);
 {const st=document.createElement('style');st.textContent='#mapin{display:none}#map.inplan #mapc,#map.inplan #mapo,#map.inplan #maps{display:none!important}#map.inplan #mapin{display:block}#map.inplan #mapwrap{background:#e4dfd3}';document.head.appendChild(st);}
 function mapFit(asp){asp=asp||Wm.MW/Wm.MH;const w=$('mapwrap');w.style.aspectRatio=String(asp);w.style.width=`min(calc(94vw - var(--mkcw,0px)),calc(82vh*${asp.toFixed(3)}))`;}
-function drawMapOverlay(){const MW=Wm.MW,MH=Wm.MH,X0=Wm.X0,Z0=Wm.Z0;const g=mapO.getContext('2d');g.clearRect(0,0,MW,MH);const P=(x,z)=>[x-X0,z-Z0];
-  g.textAlign='center';g.fillStyle='rgba(31,29,26,0.42)';g.font='italic 400 30px Literata, Georgia, serif';for(const [n,x,z] of MAP_LABELS){const [px,pz]=P(x,z);g.fillText(n,px,pz);}
-  g.fillStyle='rgba(31,29,26,0.5)';g.font='400 14px Inter, sans-serif';g.fillText('© OpenStreetMap contributors',MW-150,MH-14);
-  g.font='500 15px Inter, sans-serif';
-  for(const L of LANDMARKS){const [px,pz]=P(L.x,L.z);g.fillStyle='#1f1d1a';g.beginPath();g.arc(px,pz,L.station?7:5,0,TAU);g.fill();if(L.station){g.fillStyle='#efebe2';g.beginPath();g.arc(px,pz,3,0,TAU);g.fill();}g.fillStyle='rgba(31,29,26,0.78)';g.fillText(en(L.name).replace('Ⓜ ',''),px,pz-10);}
-  drawExploreMap(g,S.time);
-  if(Wm.APT.door){const [hx,hz]=P(Wm.APT.door[0],Wm.APT.door[1]);homeMark(g,hx,hz,1.6,true);}/* (home, always there: not a place to find) */
-  for(const o of A.orbs){const [px,pz]=P(o.x,o.z);g.strokeStyle=o.got?'rgba(31,29,26,0.2)':'#1f1d1a';g.lineWidth=3;g.beginPath();g.arc(px,pz,9,0,TAU);g.stroke();}
-  const [dx,dz]=P(A.dog.pos.x,A.dog.pos.z);g.save();g.translate(dx,dz);g.rotate(-A.dog.yaw+PI);g.fillStyle='#9b3b2a';g.strokeStyle='#efebe2';g.lineWidth=3;g.lineJoin='round';g.beginPath();g.moveTo(0,-18);g.lineTo(11,12);g.lineTo(0,6);g.lineTo(-11,12);g.closePath();g.stroke();g.fill();g.restore();
-  if(S.fly){const [fx,fz]=P(fly.pos.x,fly.pos.z);g.strokeStyle='#7ff3ff';g.lineWidth=3;g.strokeRect(fx-10,fz-10,20,20);}
-  navMapLayer(g,P,1,S.indoor?null:NV.routeAhead(),false);
-}
+/* the paper map (2026-12-12, mapart.js): the washes stay in the zoomed frame; the ink and the live marks are drawn at the screen's own size over it, so lines and icons stay crisp at any zoom */
+const mapK=document.createElement('canvas');mapK.id='mapk';$('mapwrap').insertBefore(mapK,$('mapzbtn'));$('mapwrap').insertBefore(mapO,$('mapzbtn'));
+function mapView(){const w=$('mapwrap');return {W:w.clientWidth,H:w.clientHeight,z:MZD.z,x:MZD.x,y:MZD.y,dpr:Math.min(2,devicePixelRatio||1)};}
+let inkSeed=-1;
+function drawMapOverlay(){const V=mapView();if(!V.W)return;const sd=MA.boil();if(MA.DIRTY.ink||sd!==inkSeed){inkSeed=sd;MA.drawInk(mapK,V);}
+  const rt=S.indoor?null:NV.routeAhead(),o=NV.NAV.obj,w=NV.NAV.wp,P=MA.viewP(V);let cur=null;if(NAVC.on&&!NAVC.inside)cur=P(NAVC.a,NAVC.b);
+  const at=t=>t&&(t.indoor&&Wm.APT.door?{x:Wm.APT.door[0],z:Wm.APT.door[1],label:t.label}:t);const pop=NV.NAV.pop&&!NV.NAV.pop.indoor?NV.NAV.pop:null;
+  MA.drawLive(mapO,V,{dog:{x:A.dog.pos.x,z:A.dog.pos.z,yaw:A.dog.yaw},home:Wm.APT.door||null,orbs:A.orbs,route:rt,wp:at(w),obj:at(o),pop,cursor:cur,T:performance.now()/1000});}
 /* home on the maps (2026-12-06, the owner: "a permanent marker on the map saying (home)"): a small inked house, the word under it */
 function homeMark(g,x,y,s,word){g.save();g.translate(x,y);g.scale(s,s);g.lineJoin='round';g.lineWidth=2.4;g.strokeStyle='rgba(239,235,226,.95)';g.fillStyle='#9b3b2a';
   const house=()=>{g.beginPath();g.moveTo(-8,7);g.lineTo(-8,-2);g.lineTo(0,-9.5);g.lineTo(8,-2);g.lineTo(8,7);g.closePath();};g.lineWidth=4.5;house();g.stroke();g.lineWidth=1.6;g.strokeStyle='#1f1d1a';house();g.fill();g.stroke();g.fillStyle='#efebe2';g.fillRect(-2.2,1,4.4,6);
   if(word){g.font='italic 600 13px Literata, Georgia, serif';g.textAlign='center';g.textBaseline='top';g.lineWidth=3.5;g.strokeStyle='rgba(239,235,226,.92)';g.strokeText('Home',0,10);g.fillStyle='#1f1d1a';g.fillText('Home',0,10);}g.restore();}
 /* the route, the objective and the waypoint (and the keyboard cursor) on a map; P: world → that map's pixels, u: its pixels per metre-ish */
-function navMapLayer(g,P,u,route,inside){const zs=Math.sqrt(MZ.z),T=S.time;const s=inside?u:1;
-  if(route)NV.drawRoute(g,route,(inside?0.09*u:7)/zs,(inside?0.7*u:60)/zs,P);
+function navMapLayer(g,P,u,route,inside){const zs=Math.sqrt(MZ.z),T=performance.now()/1000;const s=inside?u:1;
+  if(route)MA.drawRoute(g,route.map(([x,z])=>P(x,z)),(inside?0.07*u:7)/zs,T,NV.NAV.wp?MA.ACC:MA.INK);
   const o=NV.NAV.obj,w=NV.NAV.wp;
-  for(const [t,k] of [[o,'obj'],[w,'wp']]){if(!t||!!t.indoor!==!!inside&&inside)continue;let x=t.x,z=t.z;if(!inside&&t.indoor&&Wm.APT.door)[x,z]=Wm.APT.door;const [px,pz]=P(x,z);NV.drawDot(g,px,pz,(inside?0.13*u:11)/zs,k,T);
+  for(const [t,k] of [[o,'obj'],[w,'wp']]){if(!t||!!t.indoor!==!!inside&&inside)continue;let x=t.x,z=t.z;if(!inside&&t.indoor&&Wm.APT.door)[x,z]=Wm.APT.door;const [px,pz]=P(x,z);const ds=(inside?0.13*u:11)/zs;if(k==='wp')MA.drawPin(g,px,pz,ds,T);else MA.drawObj(g,px,pz,ds,T);
     if(k==='obj'&&t.label){g.save();g.font=`italic 500 ${Math.round((inside?0.2*u:26)/zs)}px Literata, Georgia, serif`;g.textAlign='left';g.textBaseline='middle';g.lineWidth=(inside?0.05*u:5)/zs;g.strokeStyle='rgba(239,235,226,.92)';const tx=px+(inside?0.24*u:20)/zs;g.strokeText(t.label,tx,pz);g.fillStyle='#1f1d1a';g.fillText(t.label,tx,pz);g.restore();}}
   if(NAVC.on&&!!NAVC.inside===!!inside){const q=NAVC.inside?NV.flatXZ(NAVC.a,NAVC.b):{x:NAVC.a,z:NAVC.b},[cx,cz]=P(q.x,q.z);const r=(inside?0.22*u:18)/zs;g.save();g.strokeStyle='rgba(8,10,20,.9)';g.lineWidth=r*0.42;
     const cross=()=>{g.beginPath();g.arc(cx,cz,r,0,TAU);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){g.moveTo(cx+a*r*0.55,cz+b*r*0.55);g.lineTo(cx+a*r*1.6,cz+b*r*1.6);}g.stroke();};cross();g.strokeStyle='#f7f2e6';g.lineWidth=r*0.18;cross();g.restore();}}
@@ -583,7 +580,7 @@ function drawMapIndoor(){const B=NV.planReady()&&NV.planBig();if(!B)return;if(ma
   const L=NV.PLAN,u=B.width/(L.PU1-L.PU0),P=(x,z)=>{const [a,b]=NV.flatUV(x,z);return [(a-L.PU0)*u,(b-L.PV0)*u];};
   navMapLayer(g,P,u,S.indoor?NV.routeAhead():null,true);
   if(S.indoor){const [dx,dz]=P(A.dog.pos.x,A.dog.pos.z),fx=Math.sin(A.dog.yaw),fz=Math.cos(A.dog.yaw),[c,s]=[Math.cos(Wm.APT.entryYaw||0),Math.sin(Wm.APT.entryYaw||0)],lu=fx*c-fz*s,lv=fx*s+fz*c;
-    g.save();g.translate(dx,dz);g.rotate(Math.atan2(lu,-lv));const a=0.27*u;g.fillStyle='#9b3b2a';g.strokeStyle='#efebe2';g.lineWidth=a*0.16;g.beginPath();g.moveTo(0,-a);g.lineTo(a*0.66,a*0.66);g.lineTo(0,a*0.33);g.lineTo(-a*0.66,a*0.66);g.closePath();g.fill();g.stroke();g.restore();}
+    MA.pawArrow(g,dx,dz,Math.atan2(lu,-lv),0.24*u);}
   {/* north, in the corner: the plan is drawn the flat's way up */const [c,s]=[Math.cos(Wm.APT.entryYaw||0),Math.sin(Wm.APT.entryYaw||0)],nu=s,nv=-c,x=B.width-0.55*u,y=0.55*u,r=0.28*u;g.save();g.translate(x,y);g.rotate(Math.atan2(nu,-nv));g.fillStyle='rgba(31,29,26,.8)';g.beginPath();g.moveTo(0,-r);g.lineTo(r*0.45,r*0.3);g.lineTo(-r*0.45,r*0.3);g.closePath();g.fill();g.rotate(-Math.atan2(nu,-nv));g.font=`600 ${Math.round(r*0.8)}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,r*1.35);g.restore();}}
 
 /* the mini map (top right): the town map's own picture, turned so the way the camera looks is up, Miko's arrow in the middle, the
@@ -592,26 +589,30 @@ function drawMapIndoor(){const B=NV.planReady()&&NV.planBig();if(!B)return;if(ma
 const MM={c:$('minimap'),g:null,px:0,R:120,RI:6.5,f:0},_mmv=new V3();
 function drawMiniMap(){const c=MM.c;if(!c)return;const inn=!!S.indoor;const on=started&&!S.cine&&!ui.map&&(!inn||NV.planReady());c.classList.toggle('on',on);if(!on||(++MM.f&1))return;
   const px=Math.round(c.clientWidth*(devicePixelRatio||1));if(!px)return;if(px!==MM.px){MM.px=c.width=c.height=px;MM.g=c.getContext('2d');}if(!mapBuilt)buildMap();
-  const g=MM.g,r=px/2,R=inn?MM.RI:MM.R,k=r/R,wx=A.dog.pos.x,wz=A.dog.pos.z;camera.getWorldDirection(_mmv);const th=-PI/2-Math.atan2(_mmv.z,_mmv.x),s1=(px/148)/k,cs=Math.cos(th),sn=Math.sin(th);
+  const g=MM.g,r=px/2,R=inn?MM.RI:MM.R,k=r/R,wx=A.dog.pos.x,wz=A.dog.pos.z,T=performance.now()/1000;camera.getWorldDirection(_mmv);const th=-PI/2-Math.atan2(_mmv.z,_mmv.x),s1=(px/148)/k,cs=Math.cos(th),sn=Math.sin(th),u=px/148;
   const scr=(x,z)=>{const ox=(x-wx)*k,oz=(z-wz)*k;return [r+cs*ox-sn*oz,r+sn*ox+cs*oz];};
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,px,px);g.save();g.beginPath();g.arc(r,r,r,0,TAU);g.clip();g.fillStyle='#e4dfd3';g.fillRect(0,0,px,px);
-  g.translate(r,r);g.rotate(th);g.scale(k,k);g.translate(-wx,-wz);g.imageSmoothingEnabled=true;
+  /* the page, heading-up (the way she walks is up), clipped to a hand-drawn round */
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,px,px);g.save();const sd=MA.boil(),rim=a=>r*(0.965+0.025*Math.sin(a*3+sd*2.1)+0.012*Math.sin(a*7+sd*4.3));
+  g.beginPath();for(let i=0;i<=48;i++){const a=i/48*TAU,rr=rim(a);i?g.lineTo(r+Math.cos(a)*rr,r+Math.sin(a)*rr):g.moveTo(r+Math.cos(a)*rr,r+Math.sin(a)*rr);}g.closePath();g.clip();g.fillStyle=MA.PAPER;g.fillRect(0,0,px,px);
+  g.save();g.translate(r,r);g.rotate(th);g.scale(k,k);g.translate(-wx,-wz);g.imageSmoothingEnabled=true;
   if(inn){const L=NV.PLAN,ca=Math.cos(Wm.APT.entryYaw||0),sa=Math.sin(Wm.APT.entryYaw||0);g.save();g.transform(ca,-sa,sa,ca,Wm.APT.ox,Wm.APT.oz);g.translate(L.PU0,L.PV0);g.scale(1/L.PX,1/L.PX);g.drawImage(L.c,0,0);g.restore();}
-  else{g.save();g.translate(Wm.X0,Wm.Z0);g.drawImage(mapC,0,0);g.restore();
-    for(const L of LANDMARKS){if(Math.abs(L.x-wx)>R*1.5||Math.abs(L.z-wz)>R*1.5)continue;g.fillStyle='#1f1d1a';g.beginPath();g.arc(L.x,L.z,3.2*s1,0,TAU);g.fill();}}
-  const rt=NV.routeAhead();if(rt)NV.drawRoute(g,rt,(inn?3.2:3.4)*s1,(inn?20:24)*s1);
+  else{g.save();g.translate(Wm.X0,Wm.Z0);g.drawImage(MA.miniPage()||mapC,0,0);g.restore();}
   g.restore();
-  if(!inn&&Wm.APT.door){const [hx,hy]=scr(Wm.APT.door[0],Wm.APT.door[1]),dd=Math.hypot(hx-r,hy-r),rim=r*0.8,q=dd>rim?rim/dd:1;homeMark(g,r+(hx-r)*q,r+(hy-r)*q,px/190,q===1);}/* (home: on the map, or held on its rim) */
-  if(inn){g.save();g.font=`600 ${Math.max(9,Math.round(px*0.06))}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(31,29,26,.5)';
-    for(const [n,u,v] of NV.planRooms()){const p=NV.flatXZ(u,v),[x,y]=scr(p.x,p.z);if(Math.hypot(x-r,y-r)<r*0.78)g.fillText(n.toUpperCase(),x,y);}g.restore();}
-  /* north: a small mark on the rim */
-  {g.save();g.translate(r,r);g.rotate(th);g.translate(0,-r*0.85);g.rotate(-th);const n=px*0.075;g.fillStyle='rgba(239,235,226,.92)';g.beginPath();g.arc(0,0,n*0.85,0,TAU);g.fill();g.fillStyle='#1f1d1a';g.font=`600 ${Math.round(n)}px Josefin Sans, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,n*0.06);g.restore();}
-  /* the dots: on the map where they are, or held on its rim pointing the way */
+  if(!inn){for(const p of carnetList()){if(!p.found)continue;const [x,y]=scr(p.x,p.z);if(Math.hypot(x-r,y-r)<r*0.8)MA.placeIcon(g,p.id,x,y,7.5*u,true,sd);}}
+  const rt=NV.routeAhead();if(rt)MA.drawRoute(g,rt.map(([x,z])=>scr(x,z)),(inn?3.4:3.6)*u,T,NV.NAV.wp?MA.ACC:MA.INK);
+  if(!inn&&Wm.APT.door){const [hx,hy]=scr(Wm.APT.door[0],Wm.APT.door[1]),dd=Math.hypot(hx-r,hy-r),rm=r*0.8,q=dd>rm?rm/dd:1;MA.homeIcon(g,r+(hx-r)*q,r+(hy-r)*q,8*u,q===1?'Home':'',sd);}/* (home: on the map, or held on its rim) */
+  if(inn){g.save();g.font=`600 ${Math.max(9,Math.round(px*0.055))}px Inter, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(43,38,34,.45)';
+    for(const [n,uu,vv] of NV.planRooms()){const p=NV.flatXZ(uu,vv),[x,y]=scr(p.x,p.z);if(Math.hypot(x-r,y-r)<r*0.74)g.fillText(n.toUpperCase(),x,y);}g.restore();}
+  /* the pin and the objective: where they are, or held on the rim pointing the way; the one just reached pops away */
+  const pp=NV.NAV.pop;if(pp&&!!pp.indoor===inn){const kk=(T-pp.t)/0.5;if(kk<1){const [x,y]=scr(pp.x,pp.z);if(Math.hypot(x-r,y-r)<r*0.84)MA.drawPin(g,x,y,7*u,T,kk);}}
   for(const [t,kd] of [[NV.NAV.obj,'obj'],[NV.NAV.wp,'wp']]){if(!t)continue;let x=t.x,z=t.z;if(!inn&&t.indoor&&Wm.APT.door)[x,z]=Wm.APT.door;
-    const [sx,sy]=scr(x,z),dd=Math.hypot(sx-r,sy-r),rim=r*0.84,rd=Math.max(3.2,px*0.032);if(dd<rim&&!(inn&&!t.indoor))NV.drawDot(g,sx,sy,rd,kd,S.time);else NV.drawEdge(g,r,r,rim-rd,Math.atan2(sy-r,sx-r),rd,kd);}
-  /* Miko's arrow, in the middle */
-  {g.save();g.translate(r,r);g.rotate(th-A.dog.yaw+PI);const s=px/148;g.fillStyle='#9b3b2a';g.strokeStyle='#efebe2';g.lineWidth=1.5*s;g.beginPath();g.moveTo(0,-9*s);g.lineTo(6*s,6*s);g.lineTo(0,3*s);g.lineTo(-6*s,6*s);g.closePath();g.fill();g.stroke();g.restore();}
-  g.strokeStyle='rgba(31,29,26,.85)';g.lineWidth=Math.max(1,px/148);g.beginPath();g.arc(r,r,r-g.lineWidth/2,0,TAU);g.stroke();}/* (an inked rim, no vignette: paper) */
+    const [sx,sy]=scr(x,z),dd=Math.hypot(sx-r,sy-r),rm=r*0.8,rd=6.5*u;if(dd<rm&&!(inn&&!t.indoor)){if(kd==='wp')MA.drawPin(g,sx,sy,rd,T);else MA.drawObj(g,sx,sy,rd*0.8,T);}else MA.drawEdge(g,r,r,rm-rd*0.4,Math.atan2(sy-r,sx-r),rd,T,kd==='wp');}
+  /* north: a small N riding the rim */
+  {g.save();g.translate(r,r);g.rotate(th);g.translate(0,-r*0.84);g.rotate(-th);const n=px*0.07;g.fillStyle='rgba(242,234,218,.94)';g.beginPath();g.arc(0,0,n*0.85,0,TAU);g.fill();g.fillStyle=MA.INK;g.font=`600 ${Math.round(n)}px Inter, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,n*0.06);g.restore();}
+  MA.pawArrow(g,r,r,th-A.dog.yaw+PI,6.2*u);/* Miko, in the middle */
+  if(rt&&NV.NAV.wp)MA.turnHint(g,r,r*1.62,MA.nextTurn(rt),9*u);/* the next turn, at the foot */
+  g.restore();
+  g.strokeStyle='rgba(43,38,34,.88)';g.lineWidth=Math.max(1.2,1.5*u);g.lineJoin='round';g.beginPath();for(let i=0;i<=48;i++){const a=i/48*TAU,rr=rim(a)-g.lineWidth/2;i?g.lineTo(r+Math.cos(a)*rr,r+Math.sin(a)*rr):g.moveTo(r+Math.cos(a)*rr,r+Math.sin(a)*rr);}g.stroke();/* (the rim in ink, by hand) */}
 let soundMapOn=false;
 function drawSoundMap(){const sc=$('maps');if(!soundMapOn){sc.style.display='none';$('maplegend').style.display='none';return;}
   const cv=soundMapCanvas(Wm.MW,Wm.MH,Wm.X0,Wm.Z0,()=>{if(soundMapOn)drawSoundMap();});sc.style.display='block';const lg=$('maplegend');lg.style.display='block';
@@ -621,7 +622,7 @@ function toggleSoundMap(){soundMapOn=!soundMapOn;drawSoundMap();}
 function toggleMap(){ui.map=!ui.map;if(ui.map){if(specsOpen())toggleSpecs(false);if(radioOpen())toggleRadio(false);/* (one page at a time) */$('maptitle').textContent='';if(!mapBuilt)buildMap();mapIn=!!S.indoor&&NV.planReady();$('map').classList.toggle('inplan',mapIn);
     if(mapIn){const B=NV.planBig();mapFit(B.width/B.height);}else mapFit();NAVC.on=false;NAVC.inside=mapIn;
     drawMapOverlay();if(mapIn)drawMapIndoor();drawSoundMap();unlock();if(ui.custom)toggleCustom();}
-  $('map').classList.toggle('open',ui.map);try{muffle(ui.map);setRadioDuck(ui.map?0.3:1);}catch(_){}/* the town muffled and low while the map holds it still, as at a painting (2026-12-06, the owner) */if(ui.map)requestAnimationFrame(()=>mzMiko(2.5));$('maphelp').textContent=S.dev?'Enter or click: waypoint · alt-click: teleport · shift-click: copy a spot · B: sound map':(Q.touch?'Tap waypoint':'Enter waypoint');if(ui.map)paintCarnet();}
+  $('map').classList.toggle('open',ui.map);try{muffle(ui.map);setRadioDuck(ui.map?0.3:1);}catch(_){}/* the town muffled and low while the map holds it still, as at a painting (2026-12-06, the owner) */if(ui.map)requestAnimationFrame(()=>{mzMiko(2.5);mzSnap();});$('maphelp').textContent=S.dev?'Enter or click: waypoint · alt-click: teleport · shift-click: copy a spot · B: sound map':(Q.touch?'Tap waypoint':'Click waypoint');if(ui.map)paintCarnet();}
 /* the keyboard's cursor on the map: the arrows move it, Enter sets the waypoint there (or takes it off); a, b: world x, z (at home the flat's u, v) */
 const NAVC={on:false,inside:false,a:0,b:0};
 function navCursorStart(){NAVC.inside=mapIn;const w=NV.NAV.wp;const x=w&&!!w.indoor===mapIn?w.x:A.dog.pos.x,z=w&&!!w.indoor===mapIn?w.z:A.dog.pos.z;if(mapIn)[NAVC.a,NAVC.b]=NV.flatUV(x,z);else{NAVC.a=x;NAVC.b=z;}NAVC.on=true;}
@@ -637,8 +638,14 @@ function paintCarnet(){const el=$('mapcarnet');if(!el)return;const L=carnetList(
   el.innerHTML=`<h3>Carnet</h3><ol>${L.map((p,i)=>`<li class="${p.found?'on':''}" data-i="${i}">${p.found?`<b>${p.name}</b>`:`<span>${p.teaser}</span>`}</li>`).join('')}</ol>`;
   el.querySelectorAll('li').forEach(li=>li.addEventListener('click',()=>{const p=L[+li.dataset.i];mzWorld(p.x,p.z,Math.max(MZ.z,3));}));}
 // zoom & pan: scroll wheel zooms toward the cursor, drag moves, + / − / 0 keys and the buttons too
-const MZ={z:1,x:0,y:0,drag:null,moved:0};
-function mzApply(){const w=$('mapwrap'),W=w.clientWidth,H=w.clientHeight;MZ.z=Math.max(1,Math.min(7,MZ.z));MZ.x=Math.min(0,Math.max(W-W*MZ.z,MZ.x));MZ.y=Math.min(0,Math.max(H-H*MZ.z,MZ.y));$('mapzoom').style.transform=`translate(${MZ.x}px,${MZ.y}px) scale(${MZ.z})`;}
+const MZ={z:1,x:0,y:0,drag:null,moved:0},MZD={z:1,x:0,y:0};/* MZ: where the view is going; MZD: where it is drawn, easing after it (2026-12-12: zoom and pan smooth) */
+function mzApply(){const w=$('mapwrap'),W=w.clientWidth,H=w.clientHeight;MZ.z=Math.max(1,Math.min(7,MZ.z));MZ.x=Math.min(0,Math.max(W-W*MZ.z,MZ.x));MZ.y=Math.min(0,Math.max(H-H*MZ.z,MZ.y));if(MZ.drag)mzSnap();}
+function mzSnap(){MZD.z=MZ.z;MZD.x=MZ.x;MZD.y=MZ.y;mzShow();}
+function mzShow(){$('mapzoom').style.transform=`translate(${MZD.x}px,${MZD.y}px) scale(${MZD.z})`;MA.DIRTY.ink=true;}
+function mzStep(dt){const d=Math.abs(MZD.z-MZ.z)+Math.abs(MZD.x-MZ.x)+Math.abs(MZD.y-MZ.y);if(d<0.01)return false;if(d<0.4){mzSnap();return true;}const f=1-Math.exp(-dt*16),lz=Math.log(MZD.z)+(Math.log(MZ.z)-Math.log(MZD.z))*f,nz=Math.exp(lz),t=(nz-MZD.z)/(MZ.z-MZD.z||1);
+  MZD.x+=(MZ.x-MZD.x)*(Math.abs(MZ.z-MZD.z)>1e-4?t:f);MZD.y+=(MZ.y-MZD.y)*(Math.abs(MZ.z-MZD.z)>1e-4?t:f);MZD.z=nz;mzShow();return true;}
+/* the map open: the view eases, the ink redrawn when it moved or boils, the live marks every other frame */
+function mapTick(dt){const mv=mzStep(dt);if(mapIn){if(mv||frame%10===0)drawMapIndoor();return;}if(mv||(frame&1)===0||MA.DIRTY.ink)drawMapOverlay();}
 function mzAt(f,cx,cy){const nz=Math.max(1,Math.min(7,MZ.z*f));MZ.x=cx-(cx-MZ.x)*nz/MZ.z;MZ.y=cy-(cy-MZ.y)*nz/MZ.z;MZ.z=nz;mzApply();}
 function mzMid(f){const w=$('mapwrap');mzAt(f,w.clientWidth/2,w.clientHeight/2);}
 function mzWorld(x,y,z){const w=$('mapwrap'),W=w.clientWidth,H=w.clientHeight;if(z)MZ.z=z;const px=(x-Wm.X0)/Wm.MW*W,pz=(y-Wm.Z0)/Wm.MH*H;MZ.x=W/2-px*MZ.z;MZ.y=H/2-pz*MZ.z;mzApply();}
@@ -654,7 +661,9 @@ $('mapwrap').addEventListener('click',e=>{if(e.target.closest('#mapzbtn')||MZ.mo
     const on=NV.toggleWaypointAt(p.x,p.z,true,0.45);NAVC.on=false;try{if(on)sfx('clink');}catch(_){}drawMapIndoor();return;}
   const r=mapC.getBoundingClientRect();const x=Wm.X0+(e.clientX-r.left)/r.width*Wm.MW,z=Wm.Z0+(e.clientY-r.top)/r.height*Wm.MH;
   if(e.shiftKey){copySpot(x,z);return;}if(S.dev&&e.altKey){teleport(x,z);drawMapOverlay();return;}/* (dev: alt-click teleports) */
-  const on=NV.toggleWaypointAt(x,z,false,14*Wm.MW/r.width);NAVC.on=false;try{if(on)sfx('clink');}catch(_){}drawMapOverlay();});
+  const wr=$('mapwrap').getBoundingClientRect(),V=mapView(),pl=MA.placeAt(V,e.clientX-wr.left,e.clientY-wr.top),near=20*Wm.MW/r.width,w=NV.NAV.wp;
+  let on;if(w&&!w.indoor&&Math.hypot(w.x-x,w.z-z)<near){NV.clearWaypoint();on=false;}/* (the pin itself: off) */else if(pl)on=NV.toggleWaypointAt(pl.x,pl.z,false,1,pl.found?pl.name:'');/* (a place's icon: to it, its name on the pin) */else on=NV.toggleWaypointAt(x,z,false,near);
+  NAVC.on=false;try{if(on)sfx('clink');}catch(_){}drawMapOverlay();});
 function teleport(x,z){for(let r=0;r<60;r+=1){const a=r*2.4;const px=x+Math.cos(a)*r*0.5,pz=z+Math.sin(a)*r*0.5;const c=maskAt(px,pz);if(c!==M.WATER&&c!==M.TRENCH&&c!==M.BLD&&!Wm.holeAt(px,pz)&&!solidAt(px,pz,heightAt(px,pz)+0.3,0.2)){A.dog.pos.set(px,heightAt(px,pz)+0.5,pz);A.dog.vy=0;camInit=false;if(S.fly){fly.pos.set(px,heightAt(px,pz)+40,pz+40);}return;}}}
 
 /* Stuck (2026-12-06, the owner: "a stuck button, that makes you teleport to the main street you're on, if you're stuck inside a wall"): out of
@@ -941,8 +950,8 @@ function autoRes(f){const g=GT.n?GT.sum/GT.n:0;GT.avg=g;GT.sum=0;GT.n=0;const cp
 const PF=window.__mikoPF={on:false,acc:new Float64Array(12),n:0,names:['pre','dog','world','npc','fx','anim','cam','lights','audio','cull','render']};let pft=0;function pm(i){if(!PF.on)return;const n=performance.now();if(i>=0)PF.acc[i]+=n-pft;else PF.n++;pft=n;}
 function tick(){
   requestAnimationFrame(tick);pm(-1);const tk0=performance.now();
-  if(ui.map&&started){const r=Math.min(clock.getDelta(),0.05);frame++;if(!radioOpen())navCursorTick(r);if(frame%10===0){if(mapIn)drawMapIndoor();else drawMapOverlay();}return;}/* the map is open: the town holds still (no updates, no new frame), only the map keeps drawing; the last frame stays blurred behind it */
-  const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale;S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
+  if(ui.map&&started){const r=Math.min(clock.getDelta(),0.05);frame++;if(!radioOpen())navCursorTick(r);mapTick(r);return;}/* the map is open: the town holds still (no updates, no new frame), only the map keeps drawing; the last frame stays blurred behind it */
+  const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale*(S.slowMo||1);/* (S.slowMo: a find's moment, discovery.js) */S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);
   // --- input -> Miko
   let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!S.camHold&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
@@ -1084,7 +1093,7 @@ function tick(){
 }
 const LDV=$('loading'),FILMV=$('introVid');function filmUp(){if(S.filmHold)return S.filmHold===1;/* (enterGame's hold: holdFilm) */return !started&&LDV&&LDV.style.display!=='none'&&LDV.style.opacity!=='0'&&FILMV&&FILMV.dataset.ok==='1'&&!REC;}/* the film fully covers the canvas (opaque, z 50) until enterGame fades it */
 function fxBegin(){A.fx.begin();A.softFx.begin();A.leafFx.begin();A.heartFx.begin();}
-window.__miko={clock:{CLK,TOD,setClock,TODS},nav:NV,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;if(S.indoor)camDistIn=d;camInit=false;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
+window.__miko={clock:{CLK,TOD,setClock,TODS},nav:NV,route:NV.ROUTE,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;if(S.indoor)camDistIn=d;camInit=false;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},walkIn:()=>{if(!S.indoor)dipTo(walkInHome);},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
 await brk('main loop');{const t=performance.now(),tx=new Set(),see=v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture)tx.add(v);};scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m)see(m[k]);if(m.uniforms)for(const k in m.uniforms)see(m.uniforms[k]&&m.uniforms[k].value);}});
   let n=0;for(const x of tx){if(!x.image)continue;try{renderer.initTexture(x);n++;}catch(e){}await brk('texture '+(x.name||n));}
   {const hid=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hid.push(o);o.visible=true;}});/* (never the lights: the pool's 10 spare point lights shown made every program for 17 lights, and the first frame of play then compiled ~120 more for the real 7, a 1.7 s freeze as the film faded) *//* (the culled parts too: their programs would be linked the first time they show) */const c=compileRT();for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}

@@ -132,6 +132,7 @@ export function carnetList(){const D=DEV().places,f=id=>D||ST.found.includes(id)
 export const foundIds=()=>DEV().places?PLACES.map(p=>p.id):ST.found.slice();/* in the order Miko found them (the map at home strings them together) */
 export const exploreProgress=()=>DEV().places?{found:PLACES.length,total:PLACES.length,won:true}:{found:ST.found.length,total:PLACES.length,won:ST.won};
 export const exploreWon=()=>ST.won;
+export const exploreFog=()=>ready?fog:null;/* (the paper map, mapart.js, hatches it in its own hand) */
 /* the nearest place not found yet (its true spot): what Miko's nose follows when she sniffs */
 export function nearestUnfound(x,z){let best=null,bd=1e9;for(const p of PLACES){if(ST.found.includes(p.id))continue;const d=Math.hypot(p.x-x,p.z-z);if(d<bd){bd=d;best=p;}}return best?{id:best.id,x:best.x,z:best.z,d:bd}:null;}
 export const isFound=id=>ST.found.includes(id);

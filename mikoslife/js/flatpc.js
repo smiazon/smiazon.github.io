@@ -14,6 +14,8 @@
 //  Mark's got Keys (a synth and a piano roll on Beats' clock), Miko's Life (dev) (the console's Mini, in an editor, with dev tools: teleport,
 //  time, speed, fly, size, gravity, wireframe, colliders, weather, spawning), Pixels (a pixel painter: his wallpaper) and a Terminal.
 //  Round 3 (2026-12-05): Background on both, six wallpapers each, drawn here and different per desk; saved (miko.desks), on the room's monitor too.
+//  Round 4 (2026-12-12, the owner): Mark's is a late-2000s Mac (a menu bar, a glass dock that swells under the pointer, an aurora), Emily's a 2001 XP
+//  (the blue taskbar, a start menu, a green hill); the owner's two pictures when they're here (assets/desktops), our own painted ones when not.
 // ============================================================================
 import { S, THREE, camera, clamp, damp, FLATU, renderer, scene } from './core.js';
 import { APT, maskAt, M as MM, LANDMARKS } from './world.js';
@@ -37,7 +39,7 @@ const PCS = {
   emily: { id: 'emily', owner: 'Emily', mon: [7.2955, 1.1, 8.95], w: 0.56, h: 0.31, chair: [8.18, 8.95], icons: ['sheets', 'zoomies', 'makko', 'a4', 'bg'], win: null, sel: 0, winT: 0 },
   mark: { id: 'mark', owner: 'Mark', mon: [7.2965, 1.12, 7.85], w: 0.53, h: 0.3, chair: [8.18, 7.65], icons: ['beats', 'keys', 'dev', 'pixels', 'term', 'stage', 'a4', 'bg'], win: null, sel: 0, winT: 0 } };
 const NAME = { stage: 'Creative Stage', a4: 'A4', sheets: 'Sheets', zoomies: 'Zoomies', beats: 'Beats', makko: 'Makko Snacks', keys: 'Keys', dev: "Miko's Life (dev)", pixels: 'Pixels', term: 'Terminal', bg: 'Background' };
-const ipos = (P, i) => P.icons.length > 5 ? [36 + ((i / 5) | 0) * 100, 38 + (i % 5) * 98] : P.icons.length > 4 ? [36, 38 + i * 98] : [36, 46 + i * 104];/* (an icon's place on its desktop) */
+const ipos = (P, i) => [8, 10 + i * 84];/* (an icon's cell on Emily's desktop, 76 wide: Mark's live in his dock) */
 const MONO = '"SF Mono", Menlo, Consolas, monospace';/* (code, the log and the terminal only: they're the screen's own content) */
 export const PC = { open: false, cur: null, t: 0, built: false, from: null, k: 1, dirty: true, toast: '', toastT: 0, inT: 0 };
 // a window: where it sits on the 960×540 desktop
@@ -96,27 +98,140 @@ function icon(c, id, x, y, s) { c.save(); rr(c, x, y, s, s, s * 0.22); c.clip();
     else { c.fillStyle = '#c8282e'; c.fillRect(x, y, s, s); txt(c, 'M', x + s / 2, y + s * 0.47, `italic 600 ${s * 0.56}px Fraunces, Georgia, serif`, '#fff3e0', 'center'); c.fillStyle = '#fff3e0'; rr(c, x + s * 0.3, y + s * 0.74, s * 0.4, s * 0.07, s * 0.035); c.fill(); for (const e of [0.3, 0.7]) for (const f of [-1, 1]) { ell(c, x + s * e, y + s * (0.775 + f * 0.035), s * 0.045, s * 0.045); c.fill(); } } }
   c.restore(); }
 
-// ---------------------------------------------------------------- the desktops: wallpaper, the bar, the icons (cached a size at a time), the window, a note
+// ---------------------------------------------------------------- the desktops: the wallpaper (cached a size at a time), Mark's menu bar and dock, Emily's icons, taskbar and
+//  start menu, the window, a note. Our own art throughout (a paw for a logo); system faces only (Lucida Grande on his, Tahoma on hers)
+const MACF = '"Lucida Grande", "Lucida Sans Unicode", "Helvetica Neue", Helvetica, Arial, sans-serif', XPF = 'Tahoma, Verdana, "Segoe UI", sans-serif';
+const isMac = P => P.id === 'mark', XDY = 16, wdy = P => isMac(P) ? 0 : XDY;/* (Emily's windows sit 16 higher, clear of her taskbar) */
+const MB = 22, TB = 30, TBY = LH - TB, DKR = 398;/* the menu bar, the taskbar, the top of the dock's strip (redrawn alone while it moves) */
 const BGC = {};
 function wallpaper(P, c) { WPS[P.id][WP[P.id]][1](c); }/* (the one chosen in Background, below) */
 function bgLayer(P) { const k = PC.k, key = P.id + CV.width + 'x' + CV.height + (LOGO.ok ? 'L' : '') + 'w' + WP[P.id] + wpVer(P.id, WP[P.id]); if (BGC[P.id] && BGC[P.id].key === key) return BGC[P.id].cv;
-  const cv = document.createElement('canvas'); cv.width = CV.width; cv.height = CV.height; const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); wallpaper(P, c);
-  P.icons.forEach((id, i) => { const [x, y] = ipos(P, i); icon(c, id, x, y, 64); c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 4; txt(c, NAME[id], x + 32, y + 80, '500 12px Inter, sans-serif', '#fff', 'center'); c.restore(); });
+  const cv = document.createElement('canvas'); cv.width = CV.width; cv.height = CV.height; const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); wallpaper(P, c); if (!isMac(P)) xpDesk(c, P);
   BGC[P.id] = { key, cv }; return cv; }
-function drawPC(P, c, k, live) { c.setTransform(1, 0, 0, 1, 0, 0); if (live) c.drawImage(bgLayer(P), 0, 0); c.setTransform(k, 0, 0, k, 0, 0); if (!live) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(wpCv(P.id, WP[P.id], c.canvas.width, c.canvas.height, 'm'), 0, 0); c.setTransform(k, 0, 0, k, 0, 0); P.icons.forEach((id, i) => { const [x, y] = ipos(P, i); icon(c, id, x, y, 64); txt(c, NAME[id], x + 32, y + 80, '500 12px Inter, sans-serif', '#fff', 'center'); }); }
-  // the bar along the top
-  const dark = P.id === 'mark'; c.fillStyle = dark ? 'rgba(8,8,14,.62)' : 'rgba(255,250,244,.62)'; c.fillRect(0, 0, LW, 24); const ink = dark ? '#ece8f4' : '#1f1d1a';
-  c.fillStyle = ink; ell(c, 18, 12, 5, 5); c.fill(); txt(c, P.owner, 32, 12.5, '700 12px Inter, sans-serif', ink); txt(c, P.win ? NAME[P.win] : 'Desktop', 32 + c.measureText(P.owner).width + 14, 12.5, '400 12px Inter, sans-serif', ink);
-  txt(c, clockStr(), LW - 14, 12.5, '500 12px Inter, sans-serif', ink, 'right');
-  // the icons: the chosen one
-  if (!P.win && live) { const [x, y] = ipos(P, P.sel); c.fillStyle = 'rgba(255,255,255,.2)'; c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; rr(c, x - 10, y - 8, 84, 100, 8); c.fill(); c.stroke(); }
-  if (P.win) { const a = clamp(P.winT / 0.18, 0, 1); c.globalAlpha = a; chrome(c, NAME[P.win]); APPS[P.win].draw(c, P, k); c.globalAlpha = 1; }
-  if (ZM.slip && P.id === 'emily' && P.win === 'zoomies') drawPaw(c);
-  if (PC.toastT > 0 && live) { c.font = 'italic 400 15px Literata, Georgia, serif'; const w = c.measureText(PC.toast).width + 32; c.globalAlpha = clamp(PC.toastT / 0.4, 0, 1); c.fillStyle = '#efebe2'; c.fillRect(LW / 2 - w / 2, LH - 62, w, 34); c.strokeStyle = 'rgba(31,29,26,.2)'; c.strokeRect(LW / 2 - w / 2 + 0.5, LH - 61.5, w - 1, 33); txt(c, PC.toast, LW / 2, LH - 45, 'italic 400 15px Literata, Georgia, serif', '#1f1d1a', 'center'); c.globalAlpha = 1; } }
-// a window's frame: a sheet of paper, its name in the book face, "C close" on the right
-function chrome(c, title) { c.save(); c.shadowColor = 'rgba(10,8,6,.4)'; c.shadowBlur = 26; c.shadowOffsetY = 10; c.fillStyle = '#efebe2'; c.fillRect(WX, WY, WW, WH); c.restore();
-  c.fillStyle = 'rgba(31,29,26,.14)'; c.fillRect(WX, WY + 30, WW, 1); txt(c, title, WX + 16, WY + 16, 'italic 400 15px Literata, Georgia, serif', '#1f1d1a');
-  const bx = WX + WW - 74; c.fillStyle = '#e5e0d4'; c.strokeStyle = 'rgba(31,29,26,.3)'; rr(c, bx, WY + 7, 18, 17, 3); c.fill(); c.stroke(); txt(c, 'C', bx + 9, WY + 16, '600 10px Inter, sans-serif', '#1f1d1a', 'center'); txt(c, 'close', bx + 24, WY + 16, '400 12px Inter, sans-serif', '#5f5a52'); }
+const clk = () => clockStr().toUpperCase();
+function paw(c, x, y, r, col) { c.fillStyle = col; ell(c, x, y + r * 0.32, r * 0.6, r * 0.48); c.fill(); for (const [dx, dy] of [[-0.66, -0.2], [-0.24, -0.62], [0.24, -0.62], [0.66, -0.2]]) { ell(c, x + dx * r, y + dy * r, r * 0.22, r * 0.27); c.fill(); } }
+
+// Mark's menu bar: a paw for a logo, the app in bold, the menus; on the right a few status marks, his name, the game's hour
+function macBar(c, P) { c.fillStyle = grad(c, 0, 0, 0, MB, [[0, 'rgba(248,248,250,.92)'], [1, 'rgba(214,214,220,.88)']]); c.fillRect(0, 0, LW, MB); c.fillStyle = 'rgba(40,40,50,.45)'; c.fillRect(0, MB, LW, 1);
+  paw(c, 21, 11, 8, '#26262c'); let x = 42; const f = w => `${w} 13px ${MACF}`, ink = '#141418', cy = MB / 2 + 0.5;
+  for (const [s, w] of [[P.win ? NAME[P.win] : 'Desktop', 700], ...['File', 'Edit', 'View', 'Go', 'Window', 'Help'].map(m => [m, 400])]) { txt(c, s, x, cy, f(w), ink); x += c.measureText(s).width + 19; }
+  let r = LW - 14; const t = clk(); txt(c, t, r, cy, f(400), ink, 'right'); r -= c.measureText(t).width + 18; txt(c, P.owner, r, cy, f(400), ink, 'right'); r -= c.measureText(P.owner).width + 20;
+  c.strokeStyle = c.fillStyle = '#26262c'; c.lineWidth = 1.3; c.lineCap = 'round';
+  c.strokeRect(r - 22.5, 6.5, 19, 9); c.fillRect(r - 3, 9, 2, 4); c.fillRect(r - 21, 8, 12, 6); r -= 36;/* (a battery) */
+  c.beginPath(); c.moveTo(r - 14, 9); c.lineTo(r - 11, 9); c.lineTo(r - 7, 5.5); c.lineTo(r - 7, 16.5); c.lineTo(r - 11, 13); c.lineTo(r - 14, 13); c.closePath(); c.fill(); for (const q of [3.5, 6.5]) { c.beginPath(); c.arc(r - 6, 11, q, -0.8, 0.8); c.stroke(); } r -= 30;/* (a speaker) */
+  for (const q of [3, 6.5, 10]) { c.beginPath(); c.arc(r - 9, 16, q, -PI * 0.75, -PI * 0.25); c.stroke(); } c.lineCap = 'butt'; c.lineWidth = 1; }/* (a signal fan) */
+
+// Mark's dock: a glass shelf, his apps standing on it, swelling round the pointer (or the chosen one, from the keys: a cosine over two neighbours, the
+// nearest 1.5×, eased), a glowing dot under what's open, each icon's reflection in the glass; a click or Enter bounces it open. It slides away under a window.
+const DK = { S: 44, G: 9, m: [], mx: null, kb: true, hide: 0, bi: -1, bt: 0, dirty: false }, DKY = LH - 14;/* (DKY: where the icons stand) */
+const dkC = (P, i) => LW / 2 + (i - (P.icons.length - 1) / 2) * (DK.S + DK.G);/* (an icon's centre at rest) */
+function dockLay(P) { const n = P.icons.length; if (DK.m.length !== n) DK.m = Array(n).fill(1); let tot = DK.G * (n - 1); for (const m of DK.m) tot += DK.S * m; let x = LW / 2 - tot / 2; const L = [];
+  for (let i = 0; i < n; i++) { const s = DK.S * DK.m[i]; L.push([x + s / 2, s]); x += s + DK.G; } return { L, x0: LW / 2 - tot / 2, x1: LW / 2 + tot / 2 }; }
+function dockTick(P, dt) { const n = P.icons.length; if (DK.m.length !== n) DK.m = Array(n).fill(1); let ch = false; const to = P.win ? 1 : 0, h0 = DK.hide; DK.hide = Math.abs(DK.hide - to) < 0.004 ? to : damp(DK.hide, to, 11, dt); if (DK.hide !== h0) ch = true;
+  const fx = DK.bi >= 0 ? dkC(P, DK.bi) : DK.mx !== null ? DK.mx : DK.kb && !P.win ? dkC(P, P.sel) : null;
+  for (let i = 0; i < n; i++) { const d = fx === null ? 9 : Math.abs(fx - dkC(P, i)) / (DK.S + DK.G), t = 1 + (d < 2.5 ? 0.25 * (1 + Math.cos(PI * d / 2.5)) : 0), m0 = DK.m[i];
+    DK.m[i] = Math.abs(m0 - t) < 0.003 ? t : damp(m0, t, 14, dt); if (DK.m[i] !== m0) ch = true; }
+  if (DK.bi >= 0) { DK.bt += dt; ch = true; if (DK.bt > 0.55) { const id = P.icons[DK.bi]; DK.bi = -1; openWin(P, id); } }/* (the bounce, then the window) */
+  if (ch) DK.dirty = true; }
+function dockLaunch(P, i) { if (DK.bi >= 0 || P.win) return; P.sel = i; DK.bi = i; DK.bt = 0; }
+function dockAt(P, x, y) { if (DK.hide > 0.5) return -1; const { L } = dockLay(P); for (let i = 0; i < L.length; i++) { const [cx, s] = L[i]; if (Math.abs(x - cx) < s / 2 + DK.G / 2 && y > DKY - s - 4 && y < LH) return i; } return -1; }
+const dockOpen = (P, id) => id === P.win || (id === 'beats' && BT.play) || (DK.bi >= 0 && P.icons[DK.bi] === id);
+function drawDock(c, P, live) { const hide = live ? DK.hide : P.win ? 1 : 0; if (hide >= 1) return; const { L, x0, x1 } = dockLay(P), bk = DKY - 10, fr = LH - 5, ax = x0 - 14, bx = x1 + 14, sp = 12;
+  const bo = i => DK.bi === i && live ? Math.abs(Math.sin(DK.bt / 0.55 * PI * 2)) * 18 * (1 - DK.bt / 0.7) : 0;
+  const shelf = () => { c.beginPath(); c.moveTo(ax, bk); c.lineTo(bx, bk); c.lineTo(bx + sp, fr); c.lineTo(ax - sp, fr); c.closePath(); };
+  c.save(); c.translate(0, hide * 96);
+  shelf(); c.fillStyle = grad(c, 0, bk, 0, fr, [[0, 'rgba(236,238,246,.5)'], [1, 'rgba(176,182,200,.62)']]); c.fill();
+  c.fillStyle = grad(c, 0, fr, 0, LH, [[0, 'rgba(150,154,170,.85)'], [1, 'rgba(90,94,110,.85)']]); c.fillRect(ax - sp, fr, bx - ax + sp * 2, LH - fr);
+  c.save(); shelf(); c.clip(); c.globalAlpha = 0.3; c.translate(0, DKY * 2); c.scale(1, -1); L.forEach(([cx, s], i) => icon(c, P.icons[i], cx - s / 2, DKY - s - bo(i), s)); c.restore();/* (the reflections, flipped about the shelf's line) */
+  c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, bk + 0.5); c.lineTo(bx, bk + 0.5); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.moveTo(ax - sp, fr + 0.5); c.lineTo(bx + sp, fr + 0.5); c.stroke();
+  L.forEach(([cx, s], i) => { const y = DKY - s - bo(i); c.save(); c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 5; c.shadowOffsetY = 2; c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, cx - s / 2 + 1, y + 1, s - 2, s - 2, s * 0.22); c.fill(); c.restore();
+    icon(c, P.icons[i], cx - s / 2, y, s); c.fillStyle = 'rgba(255,255,255,.15)'; rr(c, cx - s / 2, y, s, s * 0.45, [s * 0.22, s * 0.22, 0, 0]); c.fill();/* (a gloss) */
+    if (dockOpen(P, P.icons[i])) { blob(c, cx, LH - 3.5, 7, 'rgba(150,210,255,.9)'); c.fillStyle = '#f4fbff'; ell(c, cx, LH - 3.5, 1.8, 1.8); c.fill(); } });
+  const tip = live && !P.win ? (DK.mx !== null ? dockAt(P, DK.mx, DKY - 2) : DK.kb ? P.sel : -1) : -1;
+  if (tip >= 0 && hide < 0.05) { const [cx, s] = L[tip], n = NAME[P.icons[tip]]; c.font = `400 13px ${MACF}`; const w = c.measureText(n).width + 24, y = DKY - s - bo(tip) - 32;
+    c.fillStyle = 'rgba(34,34,40,.8)'; rr(c, cx - w / 2, y, w, 21, 10.5); c.fill(); txt(c, n, cx, y + 11, `400 13px ${MACF}`, '#fff', 'center'); }
+  c.restore(); }
+function drawDockOnly(P) { const k = PC.k, y0 = Math.floor(DKR * k); CX.setTransform(1, 0, 0, 1, 0, 0); CX.drawImage(bgLayer(P), 0, y0, CV.width, CV.height - y0, 0, y0, CV.width, CV.height - y0); CX.setTransform(k, 0, 0, k, 0, 0); drawDock(CX, P, true); }
+
+// Emily's: icons down the left (white names with a shadow, the chosen one in blue), a bin bottom right, the blue taskbar, the start menu
+function binIcon(c, x, y, s) { c.fillStyle = grad(c, x, y, x + s, y, [[0, '#9fb4c8'], [0.45, '#eef4fa'], [1, '#8aa0b8']]); c.strokeStyle = 'rgba(40,60,90,.7)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(x + s * 0.18, y + s * 0.2); c.lineTo(x + s * 0.82, y + s * 0.2); c.lineTo(x + s * 0.74, y + s * 0.96); c.lineTo(x + s * 0.26, y + s * 0.96); c.closePath(); c.fill(); c.stroke();
+  c.strokeStyle = 'rgba(60,80,110,.45)'; for (const u of [0.36, 0.5, 0.64]) { c.beginPath(); c.moveTo(x + s * u, y + s * 0.3); c.lineTo(x + s * (0.5 + (u - 0.5) * 0.8), y + s * 0.9); c.stroke(); }
+  c.fillStyle = '#dfe8f2'; c.strokeStyle = 'rgba(40,60,90,.7)'; ell(c, x + s * 0.5, y + s * 0.2, s * 0.33, s * 0.08); c.fill(); c.stroke(); c.fillStyle = '#7a8ea6'; ell(c, x + s * 0.5, y + s * 0.2, s * 0.26, s * 0.045); c.fill();
+  paw(c, x + s * 0.5, y + s * 0.6, s * 0.16, 'rgba(50,140,80,.85)'); }
+function xpLabel(c, s, cx, y, sel) { const f = `400 11px ${XPF}`; c.font = f; const w = c.measureText(s).width + 6;
+  if (sel) { c.fillStyle = '#316ac5'; c.fillRect(cx - w / 2, y - 7, w, 14); c.strokeStyle = 'rgba(255,255,255,.6)'; c.setLineDash([1, 1]); c.strokeRect(cx - w / 2 + 0.5, y - 6.5, w - 1, 13); c.setLineDash([]); txt(c, s, cx, y + 0.5, f, '#fff', 'center'); }
+  else { txt(c, s, cx + 1, y + 1.5, f, 'rgba(0,0,0,.85)', 'center'); txt(c, s, cx, y + 0.5, f, '#fff', 'center'); } }
+function xpIcon(c, P, i, sel) { const [x, y] = ipos(P, i), id = P.icons[i]; icon(c, id, x + 18, y + 4, 40); if (sel) { c.fillStyle = 'rgba(49,106,197,.42)'; rr(c, x + 18, y + 4, 40, 40, 8.8); c.fill(); } xpLabel(c, NAME[id], x + 38, y + 58, sel); }
+function xpDesk(c, P) { P.icons.forEach((_, i) => xpIcon(c, P, i, false)); binIcon(c, LW - 58, TBY - 80, 40); xpLabel(c, 'Bin', LW - 38, TBY - 24, false); }
+const QL = ['a4', 'zoomies', 'sheets'], QLX = 112;/* (her quick launch, by the start button) */
+function xpBar(c, P) { const y = TBY;
+  c.fillStyle = grad(c, 0, y, 0, LH, [[0, '#3a7bea'], [0.1, '#5a98f2'], [0.22, '#2f6de0'], [0.85, '#255fd8'], [1, '#1c4fc0']]); c.fillRect(0, y, LW, TB);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 4; c.shadowOffsetX = 2; c.fillStyle = grad(c, 0, y, 0, LH, [[0, '#3f9a3f'], [0.14, '#72c86a'], [0.4, '#3fa53c'], [1, '#2c7d2a']]); rr(c, -16, y, 114, TB, 14); c.fill(); c.restore();
+  if (SM.open) { c.fillStyle = 'rgba(0,40,0,.25)'; rr(c, -16, y, 114, TB, 14); c.fill(); }
+  c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 2; c.shadowOffsetX = 1; c.shadowOffsetY = 1; paw(c, 20, y + 16, 9, '#fff'); txt(c, 'start', 35, y + 14.5, `italic 700 19px ${XPF}`, '#fff'); c.restore();
+  QL.forEach((id, i) => icon(c, id, QLX + i * 24, y + 6, 18)); const qe = QLX + QL.length * 24 + 2;
+  for (const xx of [QLX - 7, qe]) { c.fillStyle = 'rgba(10,30,90,.55)'; c.fillRect(xx, y + 4, 1, TB - 8); c.fillStyle = 'rgba(140,180,250,.5)'; c.fillRect(xx + 1, y + 4, 1, TB - 8); }
+  if (P.win) { const bx = qe + 8; c.fillStyle = '#1d4fb8'; rr(c, bx, y + 3, 168, 24, 3); c.fill(); c.strokeStyle = 'rgba(0,0,40,.5)'; c.stroke(); icon(c, P.win, bx + 6, y + 7, 16);
+    c.save(); c.beginPath(); c.rect(bx + 26, y, 136, TB); c.clip(); txt(c, NAME[P.win], bx + 28, y + 15.5, `700 11px ${XPF}`, '#fff'); c.restore(); }/* (the open window's button) */
+  const tx = LW - 104; c.fillStyle = grad(c, 0, y, 0, LH, [[0, '#18a0f6'], [0.12, '#3ab4fa'], [0.3, '#1598f0'], [1, '#0f7ee0']]); c.fillRect(tx, y, LW - tx, TB); c.fillStyle = '#0a4fb0'; c.fillRect(tx, y, 1, TB); c.fillStyle = 'rgba(120,200,255,.7)'; c.fillRect(tx + 1, y, 1, TB);
+  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(tx + 10, y + 13); c.lineTo(tx + 13, y + 13); c.lineTo(tx + 17, y + 9); c.lineTo(tx + 17, y + 21); c.lineTo(tx + 13, y + 17); c.lineTo(tx + 10, y + 17); c.closePath(); c.fill();
+  paw(c, tx + 30, y + 15.5, 6, '#ffd86a'); txt(c, clk(), LW - 10, y + 15.5, `400 11px ${XPF}`, '#fff', 'right'); }/* (the tray: a speaker, a paw, the clock) */
+// the start menu: her name and picture on blue, her apps on white, a few places on light blue, Log off and Turn off (Turn off: away from the desk)
+export const SM = { open: false, sel: 0 };
+const SMW = 388, SMH = 392, SMY = TBY - SMH, SMP = [['Documents', 'sheets'], ['Pictures', 'bg'], ['Games', 'makko']];
+function smItems(P) { const L = []; P.icons.forEach((id, i) => L.push({ x: 6, y: SMY + 68 + i * 42, w: 198, h: 40, id, k: 'app', s: NAME[id] })); SMP.forEach(([s, id], i) => L.push({ x: 212, y: SMY + 70 + i * 30, w: 170, h: 28, id, k: 'place', s }));
+  L.push({ x: SMW - 204, y: SMY + SMH - 36, w: 92, h: 30, k: 'logoff', s: 'Log off' }, { x: SMW - 104, y: SMY + SMH - 36, w: 96, h: 30, k: 'off', s: 'Turn off' }); return L; }
+const smAt = (P, x, y) => smItems(P).findIndex(it => x > it.x && x < it.x + it.w && y > it.y && y < it.y + it.h);
+function smAct(P, it) { SM.open = false; PC.dirty = true; if (it.k === 'off') { click(); stopAct(); return; } if (it.k === 'logoff') { if (P.win) closeWin(P); else click(); return; }
+  if (P.win === it.id) return; if (P.win) closeWin(P, true); P.sel = Math.max(0, P.icons.indexOf(it.id)); openWin(P, it.id); }
+function smKey(e, P) { const k = e.code, L = smItems(P), n = L.length, na = P.icons.length;
+  if (k === 'ArrowDown') SM.sel = (SM.sel + 1) % n; else if (k === 'ArrowUp') SM.sel = (SM.sel + n - 1) % n;
+  else if (k === 'ArrowRight' || k === 'ArrowLeft') SM.sel = SM.sel < na ? na : SM.sel < na + SMP.length ? 0 : SM.sel === n - 1 ? n - 2 : n - 1;
+  else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) { smAct(P, L[SM.sel]); return; } else return; click(); }
+function emilyPic(c, x, y, s) { c.save(); rr(c, x, y, s, s, 3); c.clip(); c.fillStyle = grad(c, 0, y, 0, y + s, [[0, '#f6d7a8'], [1, '#e8a870']]); c.fillRect(x, y, s, s);
+  c.fillStyle = '#5a3a26'; ell(c, x + s * 0.5, y + s * 0.52, s * 0.3, s * 0.34); c.fill(); c.fillStyle = '#3d7a8a'; ell(c, x + s * 0.5, y + s * 1.06, s * 0.4, s * 0.3); c.fill();
+  c.fillStyle = '#e8b994'; ell(c, x + s * 0.5, y + s * 0.54, s * 0.2, s * 0.23); c.fill(); c.fillStyle = '#5a3a26'; c.beginPath(); c.ellipse(x + s * 0.5, y + s * 0.44, s * 0.23, s * 0.16, 0, PI, PI * 2); c.fill();
+  c.fillStyle = '#2a1d16'; for (const e of [-1, 1]) { ell(c, x + s * (0.5 + e * 0.08), y + s * 0.55, s * 0.022, s * 0.028); c.fill(); }
+  c.strokeStyle = '#a0584a'; c.lineWidth = s * 0.03; c.beginPath(); c.arc(x + s * 0.5, y + s * 0.6, s * 0.06, 0.3, PI - 0.3); c.stroke(); c.restore(); c.lineWidth = 1; }/* (her picture: our own drawing) */
+function folder(c, x, y, s) { c.fillStyle = '#e8b830'; rr(c, x, y + s * 0.1, s * 0.45, s * 0.2, 2); c.fill(); c.fillStyle = grad(c, 0, y + s * 0.2, 0, y + s * 0.9, [[0, '#ffe58a'], [1, '#f0c040']]); rr(c, x, y + s * 0.22, s, s * 0.68, 2); c.fill(); c.strokeStyle = 'rgba(150,100,10,.6)'; c.stroke(); }
+function startMenu(c, P) { const L = smItems(P), y = SMY, bh = SMH - 102;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 10; c.shadowOffsetX = 3; c.shadowOffsetY = 3; c.fillStyle = '#1f5fd8'; rr(c, 0, y, SMW, SMH, [8, 8, 0, 0]); c.fill(); c.restore();
+  c.fillStyle = grad(c, 0, y, 0, y + 58, [[0, '#5a9af0'], [0.12, '#1f63d8'], [0.8, '#1c5ad0'], [1, '#1850c0']]); rr(c, 0, y, SMW, 58, [8, 8, 0, 0]); c.fill();
+  c.fillStyle = '#fff'; rr(c, 7, y + 6, 46, 46, 5); c.fill(); emilyPic(c, 9, y + 8, 42);
+  c.save(); c.shadowColor = 'rgba(0,0,40,.6)'; c.shadowOffsetX = 1; c.shadowOffsetY = 1; c.shadowBlur = 1; txt(c, P.owner, 64, y + 30, `700 15px ${XPF}`, '#fff'); c.restore();
+  c.fillStyle = grad(c, 0, 0, SMW, 0, [[0, 'rgba(230,140,50,0)'], [0.5, '#f0a040'], [1, 'rgba(230,140,50,0)']]); c.fillRect(0, y + 58, SMW, 2);
+  c.fillStyle = '#fff'; c.fillRect(3, y + 60, 205, bh); c.fillStyle = '#d3e5fa'; c.fillRect(208, y + 60, SMW - 211, bh); c.fillStyle = '#95bdee'; c.fillRect(208, y + 60, 1, bh);
+  c.fillStyle = grad(c, 0, y + SMH - 42, 0, y + SMH, [[0, '#3a80e8'], [0.5, '#1f5fd8'], [1, '#1a52c4']]); c.fillRect(0, y + SMH - 42, SMW, 42);
+  L.forEach((it, i) => { const on = SM.sel === i;
+    if (it.k === 'app' || it.k === 'place') { if (on) { c.fillStyle = '#316ac5'; c.fillRect(it.x, it.y, it.w, it.h); } if (it.k === 'app') icon(c, it.id, it.x + 6, it.y + 5, 30); else folder(c, it.x + 6, it.y + 4, 20);
+      txt(c, it.s, it.x + (it.k === 'app' ? 46 : 34), it.y + it.h / 2 + 0.5, `700 12px ${XPF}`, on ? '#fff' : it.k === 'app' ? '#111' : '#0b2a6e'); return; }
+    if (on) { c.fillStyle = 'rgba(255,255,255,.22)'; rr(c, it.x, it.y, it.w, it.h, 3); c.fill(); } const gx = it.x + 14, gy = it.y + it.h / 2;
+    c.fillStyle = it.k === 'off' ? grad(c, 0, gy - 9, 0, gy + 9, [[0, '#f08a6a'], [1, '#c8381c']]) : grad(c, 0, gy - 9, 0, gy + 9, [[0, '#ffd86a'], [1, '#e0a020']]); rr(c, gx - 9, gy - 9, 18, 18, 4); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 1.8; c.lineCap = 'round'; c.beginPath(); if (it.k === 'off') { c.arc(gx, gy + 1, 5, -PI * 0.3, PI * 1.3); c.moveTo(gx, gy - 5.5); c.lineTo(gx, gy); } else { c.moveTo(gx - 4, gy); c.lineTo(gx + 4, gy); c.moveTo(gx + 1, gy - 3); c.lineTo(gx + 4, gy); c.lineTo(gx + 1, gy + 3); }
+    c.stroke(); c.lineCap = 'butt'; c.lineWidth = 1; txt(c, it.s, gx + 15, gy + 0.5, `400 12px ${XPF}`, '#fff'); }); }
+
+// the screen: the wallpaper, his bar or her icons, the window, his dock or her taskbar (and start menu), a note
+function drawPC(P, c, k, live) { const mac = isMac(P); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(live ? bgLayer(P) : wpCv(P.id, WP[P.id], c.canvas.width, c.canvas.height, 'm'), 0, 0); c.setTransform(k, 0, 0, k, 0, 0);
+  if (mac) macBar(c, P); else if (!live) xpDesk(c, P); else if (!P.win) xpIcon(c, P, P.sel, true);/* (her chosen icon over its cached self) */
+  if (P.win) { c.save(); c.translate(0, -wdy(P)); c.globalAlpha = clamp(P.winT / 0.18, 0, 1); chrome(c, P, P.win); APPS[P.win].draw(c, P, k); c.globalAlpha = 1; if (ZM.slip && P.id === 'emily' && P.win === 'zoomies') drawPaw(c); c.restore(); }
+  if (mac) drawDock(c, P, live); else { xpBar(c, P); if (SM.open && live) startMenu(c, P); }
+  if (PC.toastT > 0 && live) { const ty = mac ? LH - 150 : LH - 96; c.font = 'italic 400 15px Literata, Georgia, serif'; const w = c.measureText(PC.toast).width + 32; c.globalAlpha = clamp(PC.toastT / 0.4, 0, 1); c.fillStyle = '#efebe2'; c.fillRect(LW / 2 - w / 2, ty, w, 34); c.strokeStyle = 'rgba(31,29,26,.2)'; c.strokeRect(LW / 2 - w / 2 + 0.5, ty + 0.5, w - 1, 33); txt(c, PC.toast, LW / 2, ty + 17, 'italic 400 15px Literata, Georgia, serif', '#1f1d1a', 'center'); c.globalAlpha = 1; }
+  if (live && P.win === 'a4') { const r = VIEW.querySelector('#a4'), t = `calc(9px + (100% - 18px) * ${(BY + 1 - wdy(P)) / LH})`; if (r && r._t !== t) { r._t = t; r.style.top = t; } } }/* (the browser's page over the canvas: up with her window) */
+// a window's frame: his, a grey bar with three round buttons and the name in the middle; hers, a blue bar, the name on the left, three square buttons
+function chrome(c, P, id) { const t = NAME[id], mac = isMac(P); c.save(); c.shadowColor = 'rgba(10,8,6,.45)'; c.shadowBlur = 26; c.shadowOffsetY = 10; c.fillStyle = mac ? '#e8e8e8' : '#0a3fcf';
+  if (mac) rr(c, WX, WY, WW, WH, [6, 6, 0, 0]); else rr(c, WX - 4, WY, WW + 8, WH + 4, [8, 8, 0, 0]); c.fill(); c.restore();
+  if (mac) { c.fillStyle = grad(c, 0, WY, 0, WY + 30, [[0, '#f0f0f0'], [0.5, '#d9d9d9'], [1, '#bdbdbd']]); rr(c, WX, WY, WW, 30, [6, 6, 0, 0]); c.fill(); c.fillStyle = '#8a8a8a'; c.fillRect(WX, WY + 29.5, WW, 1);
+    [['#ff8a80', '#e0443a'], ['#ffe07a', '#dea21c'], ['#b0e48a', '#4aa02c']].forEach(([a, b], i) => { const x = WX + 16 + i * 21, y = WY + 15, g = c.createRadialGradient(x - 2, y - 3, 1, x, y, 7.5); g.addColorStop(0, a); g.addColorStop(1, b);
+      c.fillStyle = g; ell(c, x, y, 6.5, 6.5); c.fill(); c.strokeStyle = 'rgba(0,0,0,.3)'; c.stroke(); c.fillStyle = 'rgba(255,255,255,.55)'; ell(c, x, y - 3.2, 3.6, 2); c.fill(); });
+    txt(c, t, WX + WW / 2, WY + 16, `400 13px ${MACF}`, 'rgba(255,255,255,.7)', 'center'); txt(c, t, WX + WW / 2, WY + 15, `400 13px ${MACF}`, '#2a2a2a', 'center'); c.strokeStyle = 'rgba(0,0,0,.3)'; c.strokeRect(WX - 0.5, WY - 0.5, WW + 1, WH + 1); return; }
+  c.fillStyle = grad(c, 0, WY, 0, WY + 30, [[0, '#5d9cff'], [0.1, '#2c72f0'], [0.45, '#0058e6'], [0.85, '#0053da'], [1, '#0040b8']]); rr(c, WX - 4, WY, WW + 8, 30, [8, 8, 0, 0]); c.fill();
+  icon(c, id, WX + 4, WY + 7, 16); c.save(); c.shadowColor = 'rgba(0,0,30,.7)'; c.shadowOffsetX = 1; c.shadowOffsetY = 1; c.shadowBlur = 1; txt(c, t, WX + 27, WY + 15.5, `700 13px ${XPF}`, '#fff'); c.restore();
+  for (let i = 0; i < 3; i++) { const x = WX + WW - 72 + i * 24, y = WY + 4.5; c.fillStyle = i === 2 ? grad(c, 0, y, 0, y + 21, [[0, '#f09272'], [0.5, '#e0502c'], [1, '#c23818']]) : grad(c, 0, y, 0, y + 21, [[0, '#6aa6ff'], [0.5, '#2a6cf0'], [1, '#1a52d0']]);
+    rr(c, x, y, 21, 21, 3); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke(); c.lineWidth = 2; c.beginPath();
+    if (i === 0) { c.moveTo(x + 6, y + 15); c.lineTo(x + 12, y + 15); } else if (i === 1) { c.rect(x + 5.5, y + 5.5, 10, 10); c.moveTo(x + 5.5, y + 7); c.lineTo(x + 15.5, y + 7); } else { c.moveTo(x + 6, y + 6); c.lineTo(x + 15, y + 15); c.moveTo(x + 15, y + 6); c.lineTo(x + 6, y + 15); }
+    c.stroke(); c.lineWidth = 1; } }
+const closeHit = (P, x, y) => y > WY && y < WY + 30 && (isMac(P) ? x > WX + 6 && x < WX + 50 : (x > WX + WW - 74 && x < WX + WW - 50) || (x > WX + WW - 26 && x < WX + WW + 4));/* (his red and yellow, her minimise and X: all close) */
 
 // ---------------------------------------------------------------- Beats (Mark's): 8 sounds, 16 steps, a tempo, presets
 const ROWS = [['Kick', '#f07a5a'], ['Snare', '#f2c628'], ['Clap', '#f0a0b8'], ['Hat', '#5ac8c0'], ['Open hat', '#7ac0f0'], ['Perc', '#b08af0'], ['Bass', '#7ac860'], ['Chord', '#e8a050']];
@@ -824,10 +939,32 @@ function leaf(c, x, y, L, rot, col, slits, bg) { c.save(); c.translate(x, y); c.
   if (slits) { c.strokeStyle = bg; c.lineWidth = L * 0.035; c.lineCap = 'round'; for (let i = 1; i < 6; i++) for (const s of [-1, 1]) { const yy = -L * (0.15 + i * 0.13); c.beginPath(); c.moveTo(s * W2 * 1.2, yy - L * 0.05); c.lineTo(s * W2 * 0.35, yy + L * 0.03); c.stroke(); } c.lineCap = 'butt'; }
   else { c.strokeStyle = 'rgba(255,255,240,.16)'; c.lineWidth = 1; for (let i = 1; i < 6; i++) for (const s of [-1, 1]) { const yy = -L * (0.12 + i * 0.14); c.beginPath(); c.moveTo(0, yy); c.quadraticCurveTo(s * W2 * 0.5, yy - L * 0.04, s * W2 * 0.8, yy - L * 0.12); c.stroke(); } }
   c.restore(); }
+// the owner's two pictures (assets/desktops: personal use, never published), each cropped to the screen once; without them (the public copy) our own painted ones
+const IMG = { v: 0, mac: null, xp: null };
+function wallImg(key, src, crop) { try { if (!hasMedia(src)) return; const im = new Image(); im.onload = () => { const cv = mkc(LW, LH); crop(cv.getContext('2d'), im, im.width / 640); IMG[key] = cv; IMG.v++; PC.dirty = true; for (const P of Object.values(PCS)) drawMirror(P); }; im.src = src; } catch (e) {} }
+wallImg('mac', 'assets/desktops/mac_wall.jpg', (c, im) => { const sh = im.width * 9 / 16; c.drawImage(im, 0, (im.height - sh) / 2, im.width, sh, 0, 0, LW, LH); });
+wallImg('xp', 'assets/desktops/xp_ref.jpg', (c, im, u) => { const sh = im.width * 9 / 16, sy = 30 * u, s = LW / im.width; c.drawImage(im, 0, sy, im.width, sh, 0, 0, LW, LH);
+  c.drawImage(im, 305 * u, 228 * u, 13 * u, 24 * u, 318 * u * s, (228 * u - sy) * s, 13 * u * s, 24 * u * s); });/* (its picture above the taskbar; the pointer in it painted out with the sky beside it) */
+function aurora(c) { c.fillStyle = grad(c, 0, 0, 0, LH, [[0, '#0e0a26'], [0.45, '#2a1352'], [1, '#13081f']]); c.fillRect(0, 0, LW, LH);
+  blob(c, 600, 200, 440, 'rgba(190,50,180,.5)'); blob(c, 680, 140, 260, 'rgba(255,110,200,.4)'); blob(c, 220, 380, 320, 'rgba(110,60,210,.38)'); blob(c, 500, 360, 240, 'rgba(255,170,235,.3)');
+  c.globalCompositeOperation = 'lighter';/* (soft rays fanning up from low in the middle: each three wedges, narrower and brighter inside) */
+  for (const [a, len, w, al] of [[-1.32, 460, 60, 0.16], [-1.1, 380, 46, 0.12], [-0.42, 420, 40, 0.14], [-0.08, 470, 52, 0.22], [0.12, 520, 60, 0.26], [0.32, 500, 50, 0.2], [0.55, 430, 44, 0.16], [0.95, 360, 50, 0.13], [1.25, 300, 60, 0.12]])
+    for (const q of [1, 0.6, 0.3]) { c.save(); c.translate(440, 390); c.rotate(a); const g = c.createLinearGradient(0, 0, 0, -len); g.addColorStop(0, 'rgba(255,200,245,0)'); g.addColorStop(0.3, `rgba(255,190,240,${al * 0.6})`); g.addColorStop(1, 'rgba(240,140,230,0)'); c.fillStyle = g;
+      c.beginPath(); c.moveTo(-w * q * 0.12, 0); c.lineTo(-w * q, -len); c.lineTo(w * q, -len); c.lineTo(w * q * 0.12, 0); c.closePath(); c.fill(); c.restore(); }
+  c.globalCompositeOperation = 'source-over'; const R = srnd(71);
+  for (let i = 0; i < 170; i++) { const x = R() * LW, y = R() * LH, b = R(); c.fillStyle = `rgba(255,255,255,${0.25 + b * 0.6})`; c.fillRect(x, y, b > 0.92 ? 2 : 1.2, b > 0.92 ? 2 : 1.2); if (b > 0.96) blob(c, x + 1, y + 1, 5, 'rgba(255,240,255,.5)'); } }
+function hill(c) { c.fillStyle = grad(c, 0, 0, 0, 340, [[0, '#1c56d6'], [0.55, '#4a8ced'], [1, '#a9cdf5']]); c.fillRect(0, 0, LW, LH); const R = srnd(29);
+  for (const [x, y, w, n] of [[110, 40, 150, 7], [640, 50, 180, 8], [250, 150, 80, 4], [500, 250, 150, 7], [760, 270, 200, 9], [300, 300, 120, 5], [860, 150, 90, 4], [80, 220, 110, 5]])
+    for (let i = 0; i < n; i++) blob(c, x + (R() - 0.5) * w, y + (R() - 0.5) * w * 0.22, w * (0.12 + R() * 0.12), 'rgba(255,255,255,.75)');
+  c.fillStyle = '#7088aa'; c.beginPath(); c.moveTo(800, 400); c.quadraticCurveTo(900, 376, LW, 384); c.lineTo(LW, 430); c.lineTo(800, 430); c.fill();
+  c.fillStyle = grad(c, 0, 320, 0, LH, [[0, '#6ab43c'], [0.35, '#4f9a26'], [1, '#2f7212']]); c.beginPath(); c.moveTo(0, 380); c.bezierCurveTo(150, 335, 300, 318, 470, 330); c.bezierCurveTo(660, 345, 850, 385, LW, 405); c.lineTo(LW, LH); c.lineTo(0, LH); c.fill();
+  blob(c, 330, 400, 280, 'rgba(190,235,110,.28)'); c.fillStyle = 'rgba(30,70,10,.35)'; c.beginPath(); c.moveTo(0, 492); c.quadraticCurveTo(480, 462, LW, 486); c.lineTo(LW, LH); c.lineTo(0, LH); c.fill();
+  for (let i = 0; i < 900; i++) { c.fillStyle = R() < 0.5 ? 'rgba(200,240,120,.18)' : 'rgba(20,60,10,.18)'; c.fillRect(R() * LW, 360 + R() * 180, 1.2, 2.4); } }
+const WP_HILL = ['Hill', c => IMG.xp ? c.drawImage(IMG.xp, 0, 0, LW, LH) : hill(c)], WP_AUR = ['Aurora', c => IMG.mac ? c.drawImage(IMG.mac, 0, 0, LW, LH) : aurora(c)];
 const MIKO_PX = ['........ww........', '......rrrrrr......', '.....rrrrrrrr.....', '....rrrrrrrrrr....', '.oo.wwwwwwwwww.oo.', '.oooooooooooooooo.', '.oooooooooooooooo.', '.ooookooooookoooo.', '.oowwoooooooowwoo.', '..owwwwwkkwwwwwo..',
   '..owwwwwwwwwwwwo..', '...owwwkkkkwwwo...', '....owwwwwwwwo....', '.....oooooooo.....', '....oooowwoooo....', '...oooowwwwoooo...', '...oooowwwwoooo...', '...owwoooooowwo...'];
 const WPS = {
-  emily: [
+  emily: [WP_HILL, WP_AUR,
     ['Dusk', c => { c.fillStyle = grad(c, 0, 0, 0, LH, [[0, '#f4c4a4'], [0.55, '#e8b4b4'], [1, '#a99ccc']]); c.fillRect(0, 0, LW, LH);
       c.fillStyle = 'rgba(255,240,210,.85)'; ell(c, 690, 250, 54, 54); c.fill(); c.fillStyle = 'rgba(255,240,210,.25)'; ell(c, 690, 250, 84, 84); c.fill();
       for (const [y0, col, a, f] of [[330, '#b98fb0', 40, 0.006], [380, '#8f7aa8', 34, 0.009], [430, '#6d6494', 30, 0.012], [480, '#4f4a76', 22, 0.017]]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, LH); for (let x = 0; x <= LW; x += 16) c.lineTo(x, y0 - Math.sin(x * f + y0) * a - Math.sin(x * f * 2.3) * a * 0.3); c.lineTo(LW, LH); c.fill(); } }],
@@ -857,7 +994,7 @@ const WPS = {
     ['Riso', c => { c.fillStyle = '#f2ebde'; c.fillRect(0, 0, LW, LH); c.globalCompositeOperation = 'multiply';
       for (const [x, y, r, col] of [[330, 260, 170, '#f28ca8'], [470, 300, 150, '#5fa8e0'], [610, 240, 130, '#f6cf4a'], [180, 420, 80, '#5fa8e0'], [800, 420, 90, '#f28ca8']]) { c.fillStyle = col; ell(c, x, y, r, r); c.fill(); }
       c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(31,29,26,.12)'; for (let y = 0; y < LH; y += 9) for (let x = (y / 9) % 2 * 4.5; x < LW; x += 9) { ell(c, x, y, 1.1, 1.1); c.fill(); } grain(c, 4000, 0.05, 3); }] ],
-  mark: [
+  mark: [WP_AUR, WP_HILL,
     ['Waves', c => { c.fillStyle = grad(c, 0, 0, LW, LH, [[0, '#0d0f1e'], [1, '#22163a']]); c.fillRect(0, 0, LW, LH);
       c.strokeStyle = 'rgba(255,255,255,.04)'; c.lineWidth = 1; for (let x = 0; x < LW; x += 40) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, LH); c.stroke(); } for (let y = 0; y < LH; y += 40) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(LW, y + 0.5); c.stroke(); }
       for (const [col, a, f, ph] of [['rgba(240,122,170,.75)', 70, 0.018, 0], ['rgba(90,200,192,.7)', 50, 0.026, 1.7], ['rgba(242,198,40,.5)', 34, 0.04, 3.1]]) { c.strokeStyle = col; c.lineWidth = 2.2; c.beginPath(); for (let x = 0; x <= LW; x += 4) { const e = Math.sin(x / LW * PI); c.lineTo(x, 300 + Math.sin(x * f + ph) * a * e * (0.6 + 0.4 * Math.sin(x * 0.07 + ph))); } c.stroke(); } }],
@@ -884,18 +1021,18 @@ const WPS = {
 const PXI = WPS.mark.length - 1;/* (his own pixel picture) */
 export const WP = { emily: 0, mark: 0, sel: 0, th: {} };
 function wpSet(id, i, quiet) { WP[id] = clamp(i | 0, 0, WPS[id].length - 1); if (id === 'mark') { PX.wall = WP.mark === PXI; PX.ver++; } PC.dirty = true; if (PCS[id] && PCS[id].mir) drawMirror(PCS[id]);
-  if (!quiet) { try { localStorage.setItem(WPKEY, JSON.stringify({ v: 1, e: WP.emily, m: WP.mark })); } catch (e) {} PC.toast = 'Wallpaper set'; PC.toastT = 2; } }
-try { const j = JSON.parse(localStorage.getItem(WPKEY) || 'null'); if (j && j.v === 1) { wpSet('emily', j.e, true); wpSet('mark', j.m, true); } } catch (e) {}
+  if (!quiet) { try { localStorage.setItem(WPKEY, JSON.stringify({ v: 2, e: WP.emily, m: WP.mark })); } catch (e) {} PC.toast = 'Wallpaper set'; PC.toastT = 2; } }
+try { const j = JSON.parse(localStorage.getItem(WPKEY) || 'null'); if (j && j.v === 2) {/* (a v1 choice, from before the Aurora and the Hill, gives way to them) */ wpSet('emily', j.e, true); wpSet('mark', j.m, true); } } catch (e) {}
 onWipe.push(() => { wpSet('emily', 0, true); wpSet('mark', 0, true); });/* (a new game: the first of each) */
-const wpVer = (id, i) => id === 'mark' && i === PXI ? 'p' + PX.ver : '';
+const wpVer = (id, i) => (id === 'mark' && i === PXI ? 'p' + PX.ver : '') + 'i' + IMG.v;
 function wpCv(id, i, w, h, key) { const k = i + ':' + w + 'x' + h + wpVer(id, i), C = WP.th[id + key]; if (C && C.k === k) return C.cv; const cv = C && C.cv.width === w && C.cv.height === h ? C.cv : document.createElement('canvas'); cv.width = w; cv.height = h;
   const c = cv.getContext('2d'); c.setTransform(w / LW, 0, 0, h / LH, 0, 0); WPS[id][i][1](c); WP.th[id + key] = { k, cv }; return cv; }/* (each painted once a size: the monitor and the thumbnails reuse it) */
-const TW = 224, TH = 126, TX0 = WX + (WW - 3 * TW - 60) / 2, TY0 = BY + 30, tpos = i => [TX0 + (i % 3) * (TW + 30), TY0 + ((i / 3) | 0) * (TH + 56)];
+const NC = 4, TW = 170, TH = 96, TX0 = WX + (WW - NC * TW - (NC - 1) * 24) / 2, TY0 = BY + 36, tpos = i => [TX0 + (i % NC) * (TW + 24), TY0 + ((i / NC) | 0) * (TH + 62)];
 APPS.bg = {
   draw(c, P) { WPS[P.id].forEach(([n], i) => { const [x, y] = tpos(i), on = WP[P.id] === i, sel = WP.sel === i; c.drawImage(wpCv(P.id, i, TW * 2, TH * 2, 't' + i), x, y, TW, TH);
       c.strokeStyle = sel ? '#1f1d1a' : 'rgba(31,29,26,.2)'; c.lineWidth = sel ? 2 : 1; c.strokeRect(x - (sel ? 4 : 0.5), y - (sel ? 4 : 0.5), TW + (sel ? 8 : 1), TH + (sel ? 8 : 1)); c.lineWidth = 1;
       txt(c, n, x, y + TH + 20, on ? 'italic 600 15px Literata, Georgia, serif' : 'italic 400 15px Literata, Georgia, serif', on ? '#1f1d1a' : '#5f5a52'); if (on) { c.fillStyle = '#1f1d1a'; ell(c, x + TW - 6, y + TH + 20, 4, 4); c.fill(); } }); },
-  key(e, P) { const k = e.code, n = WPS[P.id].length; if (k === 'ArrowRight') WP.sel = (WP.sel + 1) % n; else if (k === 'ArrowLeft') WP.sel = (WP.sel + n - 1) % n; else if (k === 'ArrowDown' || k === 'ArrowUp') WP.sel = (WP.sel + 3) % n;
+  key(e, P) { const k = e.code, n = WPS[P.id].length; if (k === 'ArrowRight') WP.sel = (WP.sel + 1) % n; else if (k === 'ArrowLeft') WP.sel = (WP.sel + n - 1) % n; else if (k === 'ArrowDown' || k === 'ArrowUp') WP.sel = (WP.sel + (k === 'ArrowDown' ? NC : n - NC)) % n;
     else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) { if (WP[P.id] !== WP.sel) wpSet(P.id, WP.sel); } else return; click(); },
   click(x, y, P) { WPS[P.id].forEach((_, i) => { const [tx, ty] = tpos(i); if (x > tx && x < tx + TW && y > ty && y < ty + TH + 30) { WP.sel = i; if (WP[P.id] !== i) wpSet(P.id, i); click(); } }); },
   hint: () => 'arrows choose · enter set · c close' };
@@ -907,8 +1044,9 @@ export function openPC(P) { if (typeof P === 'string') P = PCS[P]; if (!P || ACT
   camera.getWorldDirection(_l).multiplyScalar(2).add(camera.position); S.camOverride = pcCam;
   W(P.chair[0], SEAT_Y, P.chair[1], _p); W(P.mon[0], 0, P.mon[2], _t); PC.from = dog.pos.distanceTo(_p) < 1.8 && dog.pos.y < APT.fy + 0.3 ? dog.pos.clone() : null;
   moveToPose(_p.x, _p.y, _p.z, Math.atan2(_t.x - _p.x, _t.z - _p.z)); dog.sitReq = true;
+  SM.open = false; DK.mx = null; DK.kb = true; DK.bi = -1; DK.hide = P.win ? 1 : 0;
   P.mir.m.visible = true; sizeView(); PC.dirty = true; VIEW.classList.add('on'); click(); }
-function closePC() { const P = PC.cur; PC.open = false; VIEW.classList.remove('in'); setTimeout(() => { if (!PC.open) VIEW.classList.remove('on'); }, 460);
+function closePC() { const P = PC.cur; PC.open = false; SM.open = false; DK.bi = -1; DK.mx = null; DK.m.fill(1); VIEW.classList.remove('in'); setTimeout(() => { if (!PC.open) VIEW.classList.remove('on'); }, 460);
   if (S.camOverride === pcCam) S.camOverride = null; camera.near = 0.05; camera.updateProjectionMatrix();
   if (P) { if (P.win === 'makko' || P.win === 'zoomies' || P.win === 'dev' || P.win === 'stage') closeWin(P, true); if (P.win && APPS[P.win].leave) APPS[P.win].leave(); dog.sitReq = false;
     if (PC.from) moveToPose(PC.from.x, PC.from.y, PC.from.z, Math.atan2(PC.from.x - dog.pos.x, PC.from.z - dog.pos.z)); else { W(P.chair[0] + 0.5, 0, P.chair[1], _p); moveToPose(_p.x, _p.y, _p.z, dog.yaw); }
@@ -920,19 +1058,29 @@ function closeWin(P, quiet) { const w = P.win; if (!w) return; if (APPS[w].close
 
 // ---------------------------------------------------------------- keys and the pointer while it's open (capture: before home.js and the game)
 addEventListener('keydown', e => { if (!PC.open || ACT.on !== 'pc' || S.menuOpen || APPS.a4.owns(e)) return; const k = e.code; if (k === 'Escape' || e.metaKey || e.ctrlKey) return;/* (ESC: the menu's) */
-  e.preventDefault(); e.stopImmediatePropagation(); const P = PC.cur; PC.dirty = true;
+  e.preventDefault(); e.stopImmediatePropagation(); const P = PC.cur, mac = isMac(P); PC.dirty = true;
+  if (SM.open && !mac) { if ((k === 'KeyC' || k === 'KeyS') && !e.repeat) { SM.open = false; click(); } else smKey(e, P); return; }/* (her start menu, over everything) */
   if (P.win === 'sheets' && SH.edit !== null) { APPS.sheets.key(e); return; }/* (typing: C is a letter) */
   if (P.win === 'term' && !(k === 'KeyC' && TM.line === '')) { APPS.term.key(e); return; }/* (the terminal: C closes it on an empty line) */
   if (k === 'KeyC' || (k === 'Backspace' && P.win === 'makko')) { if (!e.repeat) { if (P.win) { if (!(APPS[P.win].back && APPS[P.win].back())) closeWin(P); } else stopAct(); } return; }
   if (P.win) { APPS[P.win].key(e, P); return; }
-  const n = P.icons.length; if (k === 'ArrowDown' || k === 'ArrowRight') { P.sel = (P.sel + 1) % n; click(); } else if (k === 'ArrowUp' || k === 'ArrowLeft') { P.sel = (P.sel + n - 1) % n; click(); }
-  else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) openWin(P, P.icons[P.sel]); }, true);
+  const n = P.icons.length; if (!mac && k === 'KeyS' && !e.repeat) { SM.open = true; SM.sel = 0; click(); return; }
+  if (/^Arrow/.test(k)) { if (DK.bi >= 0) return; P.sel = (P.sel + (k === 'ArrowDown' || k === 'ArrowRight' ? 1 : n - 1)) % n; click(); DK.kb = true; DK.mx = null; }
+  else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) { if (mac) dockLaunch(P, P.sel); else openWin(P, P.icons[P.sel]); } }, true);
 addEventListener('keyup', e => { if (!PC.open || ACT.on !== 'pc') return; const w = PC.cur && PC.cur.win; if (w === 'makko' && MK.con) MK.con.key(e.code, false); else if (w && APPS[w].keyup) APPS[w].keyup(e); else if (w === 'pixels') APPS.pixels.up(e); }, true);
 function at(e) { const r = CV.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * LW, (e.clientY - r.top) / r.height * LH]; }
-CV.addEventListener('pointerdown', e => { if (!PC.open) return; e.preventDefault(); const [x, y] = at(e), P = PC.cur; PC.dirty = true;
-  if (P.win) { if (y > WY && y < WY + 30 && x > WX + WW - 80 && x < WX + WW) { closeWin(P); return; } if (x < WX || x > WX + WW || y < WY || y > WY + WH) return; if (APPS[P.win].click) APPS[P.win].click(x, y, P); return; }
-  P.icons.forEach((id, i) => { const [ix, iy] = ipos(P, i); if (x > ix - 10 && x < ix + 74 && y > iy - 8 && y < iy + 92) { P.sel = i; openWin(P, id); } }); });
-CV.addEventListener('pointermove', e => { if (!PC.open || !(e.buttons & 1)) return; const P = PC.cur; if (P.win && APPS[P.win].move) { const [x, y] = at(e); APPS[P.win].move(x, y); PC.dirty = true; } });
+CV.addEventListener('pointerdown', e => { if (!PC.open) return; e.preventDefault(); const [x, y] = at(e), P = PC.cur, mac = isMac(P), wy = y + wdy(P); PC.dirty = true;
+  if (!mac) { if (SM.open) { const i = smAt(P, x, y); if (i >= 0) smAct(P, smItems(P)[i]); else if (!(x < SMW && y > SMY && y < TBY)) SM.open = false; return; }/* (her start menu: an item, or a click off it closes it) */
+    if (y > TBY) { if (x < 100) { SM.open = true; SM.sel = 0; click(); return; } const q = Math.floor((x - QLX + 3) / 24), id = QL[q];
+      if (id && x > QLX - 3 && P.win !== id) { if (P.win) closeWin(P, true); P.sel = Math.max(0, P.icons.indexOf(id)); openWin(P, id); } return; } }/* (the taskbar: start, the quick launch) */
+  if (P.win) { if (closeHit(P, x, wy)) { closeWin(P); return; } if (x < WX || x > WX + WW || wy < WY || wy > WY + WH) return; if (APPS[P.win].click) APPS[P.win].click(x, wy, P); return; }
+  if (mac) { const i = dockAt(P, x, y); if (i >= 0) dockLaunch(P, i); return; }
+  P.icons.forEach((id, i) => { const [ix, iy] = ipos(P, i); if (x > ix && x < ix + 76 && y > iy && y < iy + 70) { P.sel = i; openWin(P, id); } }); });
+CV.addEventListener('pointermove', e => { if (!PC.open) return; const P = PC.cur, [x, y] = at(e);
+  if (e.buttons & 1) { if (P.win && APPS[P.win].move) { APPS[P.win].move(x, y + wdy(P)); PC.dirty = true; } return; }
+  if (isMac(P)) { const { x0, x1 } = dockLay(P); if (!P.win && y > DKY - 72 && x > x0 - 24 && x < x1 + 24) { DK.mx = x; DK.kb = false; } else DK.mx = null; }/* (the pointer over his dock) */
+  else if (SM.open) { const i = smAt(P, x, y); if (i >= 0 && i !== SM.sel) { SM.sel = i; PC.dirty = true; } } });
+CV.addEventListener('pointerleave', () => { DK.mx = null; });
 addEventListener('pointerup', () => { if (!PC.open) return; const P = PC.cur; if (P && P.win && APPS[P.win].up) { APPS[P.win].up(); PC.dirty = true; } });
 CV.addEventListener('wheel', e => { if (!PC.open) return; e.preventDefault(); const P = PC.cur; if (P.win && APPS[P.win].wheel) { APPS[P.win].wheel(e.deltaY); PC.dirty = true; } }, { passive: false });
 VIEW.addEventListener('pointerdown', e => { if (e.target === VIEW && PC.open && ACT.on === 'pc') stopAct(); });/* (a tap off the screen: away) */
@@ -958,8 +1106,9 @@ export function updatePC(dt, L, indoor) { if (!PC.built) { build(); if (!PC.buil
     if (P.win === 'dev') { devUpdate(dt); PC.dirty = true; } if (P.win === 'stage') { STAGE_APP.update(dt, PC.k); PC.dirty = true; } if (P.win === 'term' || (P.win === 'keys' && (BT.play || KY.lit.some(v => v > 0)))) PC.dirty = true;
     if (P.win === 'makko' && MK.con && !MK.err) { const s = clamp(WW * PC.k / 384, 2, 8); if (Math.abs(MK.con.kit.SC - s) > 0.01) MK.con.resize(s); if (MK.con.update(dt, true)) PC.dirty = true; }
     if (P.win === 'beats' && BT.play) PC.dirty = true;
-    const ph = P.win ? APPS[P.win].hint() : 'arrows choose · enter open · c leave'; if (PH.textContent !== ph) PH.textContent = ph;
-    if (PC.dirty) { PC.dirty = false; drawPC(P, CX, PC.k, true); }
+    const mac = isMac(P), ph = SM.open && !mac ? 'arrows choose · enter open · c close' : P.win ? APPS[P.win].hint() : mac ? 'arrows choose · enter open · c leave' : 'arrows choose · enter open · s start · c leave'; if (PH.textContent !== ph) PH.textContent = ph;
+    if (mac) dockTick(P, dt); const cs = clk(); if (cs !== PC.cs) { PC.cs = cs; PC.dirty = true; }/* (the clock in the bar ticks) */
+    if (PC.dirty) { PC.dirty = false; DK.dirty = false; drawPC(P, CX, PC.k, true); } else if (DK.dirty) { DK.dirty = false; if (P.win) drawPC(P, CX, PC.k, true); else drawDockOnly(P); }/* (only the dock while it moves) */
     if ((P.mir.t -= dt) < 0) { P.mir.t = 0.1; drawMirror(P); } }
   else if (BT.play) { const M = PCS.mark.mir; M.m.visible = true; if ((M.t -= dt) < 0) { M.t = 0.16; drawMirror(PCS.mark); } } }
 try { window.__mikoPC = { PC, PCS, BT, SH, ZM, MK, DV, KY, PX, TM, SELF, WP, wpSet, devTool, tmRun, open: openPC, openWin: (id, w) => openWin(PCS[id], w), closeWin: id => closeWin(PCS[id]), preset, btPlay, zmBark, zmConnect, formula: s => formula(s, SH.books[SH.si], new Set()) }; } catch (e) {}/* (for tests) */

@@ -16,7 +16,7 @@ export const ACTIONS = [
   ['up', 'Forward', 'KeyW', -1], ['down', 'Back', 'KeyS', -1], ['left', 'Left', 'KeyA', -1], ['right', 'Right', 'KeyD', -1],
   ['run', 'Run', 'ShiftLeft', 7], ['sneak', 'Sneak · leave', 'KeyC', 6], ['jump', 'Jump', 'Space', 2], ['use', 'Sit · use', 'KeyX', 0],
   ['bark', 'Bark', 'KeyE', 1], ['sniff', 'Sniff', 'KeyF', 3], ['glasses', 'Glasses', 'KeyI', 4], ['radio', 'Radio', 'KeyQ', 10],
-  ['metro', 'Metro · photo', 'KeyT', 5], ['eyes', "Miko's eyes", 'KeyU', 11], ['camera', 'Camera', 'KeyO', -1], ['map', 'Map', 'KeyM', 8], ['home', 'Home', 'KeyB', -1],
+  ['metro', 'Métro · photo', 'KeyT', 5], ['eyes', "Miko's eyes", 'KeyU', 11], ['camera', 'Camera', 'KeyO', -1], ['map', 'Map', 'KeyM', 8], ['home', 'Home', 'KeyB', -1],
 ];
 const A_ = id => ACTIONS.find(a => a[0] === id);
 const PADN = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', '↑', '↓', '←', '→', 'Home'];

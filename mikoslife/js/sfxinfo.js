@@ -13,7 +13,7 @@ export const SFX_GROUPS = [
   { title: 'Game moments', items: [
     ['discover', 'Place discovered', 'Fanfare', 'Finding one of the 15 places (with the gold card)'],
     ['unlock', 'Item unlocked', 'Bright little fanfare', 'Right after a discovery that earns glasses or a radio station'],
-    ['wish', 'Shooting star', 'Twinkling rising notes', 'A shooting star crosses the sky: make a wish'],
+    ['wish', 'Shooting star', 'Twinkling rising notes', 'A shooting star'],
     ['mr73', 'Métro departure', 'The three rising notes of the MR-73', 'Riding the métro from a station'],
     ['scan', 'Drone scan', 'Three beeps', 'A police drone scans Miko downtown'],
     ['chime', 'Light orb (unused)', 'Sparkly chime', 'Was the orb game, now removed'],

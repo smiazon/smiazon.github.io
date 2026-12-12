@@ -1001,7 +1001,7 @@ function tick(){
   for(const o of A.orbs){if(o.got&&o.t>1.2)continue;const bob=Math.sin(T*2+o.ph)*0.08;
     if(!o.got){if(Math.hypot(o.x-camera.position.x,o.z-camera.position.z)<260){A.fx.push(o.x,o.y+bob,o.z,0.35,1,0.9,0.6,1);A.fx.push(o.x,o.y+bob,o.z,1.6,1,0.7,0.3,0.35);A.fx.push(o.x,o.y+bob+3,o.z,0.8,1,0.85,0.5,0.25);for(let j=0;j<3;j++){const a=T*2.5+j*2.09+o.ph;A.fx.push(o.x+Math.cos(a)*0.28,o.y+bob+Math.sin(a*1.3)*0.1,o.z+Math.sin(a)*0.28,0.08,1,1,0.8,1);}}
       const d=Math.hypot(o.x-A.dog.pos.x,o.y-(A.dog.pos.y+0.3),o.z-A.dog.pos.z);if(d<0.6){o.got=true;o.t=0;A.saveOrbs();updateCount();sfx('chime');A.dog.happyT=2.5;compMat.uniforms.flash.value=0.08;const n=A.orbs.filter(q=>q.got).length;toast(`<b>${en(o.name)}</b> ${n} / ${A.orbs.length}`,3500);for(let j=0;j<40;j++)A.spawn({type:'spark',x:o.x,y:o.y,z:o.z,vx:R(-2,2),vy:R(0,3),vz:R(-2,2),life:R(0.6,1.4),t:0});
-        if(n===A.orbs.length){sfx('win');const m=$('msg');m.textContent='All the lights are found. Montréal shines a little brighter tonight.';m.style.opacity=1;setTimeout(()=>m.style.opacity=0,9000);}}}
+        if(n===A.orbs.length){sfx('win');const m=$('msg');m.textContent='Every light found.';m.style.opacity=1;setTimeout(()=>m.style.opacity=0,9000);}}}
     else{o.t+=dt;const kk=o.t/1.2;A.fx.push(lerp(o.x,A.dog.pos.x,kk),lerp(o.y,A.dog.pos.y+0.4,kk)+Math.sin(kk*PI)*0.6,lerp(o.z,A.dog.pos.z,kk),0.4*(1-kk),1,0.9,0.6,1);}}
   compMat.uniforms.flash.value=damp(compMat.uniforms.flash.value,0,4,dt);
   // --- particles & emitters

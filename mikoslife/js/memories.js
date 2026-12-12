@@ -34,7 +34,7 @@ export const MEMORIES = {
   horloge:   { pose: 'hug', steps: [['pat', 'pat', 3.6]], say: ['Emily', 'Five more minutes.'], sayAt: 1.4 },
   brewskey:  { pose: 'face', steps: [['talk', 'laugh', 2.2], ['lift', 'lift', 2.0]], say: ['Mark', 'One more round, then home.'] },
   pjc:       { pose: 'side', steps: [['walk', 'walk', 2.2, 0.9], ['point', 'photo', 2.2]], say: ['Emily', "Let's get a painting of us."], sayAt: 2.0 },
-  champ:     { pose: 'sit', steps: [['grassLie', 'grassTalk', 2.2], ['grassLaugh', 'grassLaugh', 2.2]], say: ['Emily', 'We should get a dog.'], sayAt: 0.9 },
+  champ:     { pose: 'sit', steps: [['grassLie', 'grassTalk', 2.2], ['grassLaugh', 'grassLaugh', 2.2]], say: ['Mark', 'We should get a dog.'], sayAt: 0.9 },
 };
 
 /* the ending, at home: the door opens, they come in tired, sit on the couch and tell each other how they met; Miko climbs up between them.

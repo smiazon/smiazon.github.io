@@ -708,7 +708,7 @@ function defineLandmarks(lm){
   lm('Marché Atwater',-740,-660,448,466,()=>{facadeBox('brick',-700,0,457,80,9,18,0,new THREE.Color(1,0.95,0.85));B(-700,0,457,8,32,8,0x9a9080);props.add(CONE4B,mat(-700,32,457,0,0,0,8,5,8),0x3a4a48);glow.add(CYL,mat(-700,26,452.9,PI/2,0,0,2.4,0.1,2.4),0xfff4d8,1.5);signPlane(SIGNS.icon.atwater,-700,10.5,447.8,PI,16,4,1.6);addCol(-740,448,-660,466,32);addLight(-700,6,442,0xffd8a0,18,24);});
   lm('Écluses du canal',-340,-305,500,540,()=>{for(const x of [-335,-315]){B(x,-3,520,2,3.8,30,0x5a3a22);for(let k=0;k<3;k++)B(x,0.8,508+k*12,0.3,1.2,0.3,0x1a1a1f);}glow.add(SPH0,mat(-325,2,505,0,0,0,0.2,0.2,0.2),0x40ff60,3);glow.add(SPH0,mat(-325,2,535,0,0,0,0.2,0.2,0.2),0xff2030,3);},true);
   // ===== Airport (right next to the Julep & Décarie)
-  lm('YUL — Aéroport Montréal-Trudeau',-1090,-985,-330,20,()=>{buildAirport();});
+  lm('YUL · Aéroport Montréal-Trudeau',-1090,-985,-330,20,()=>{buildAirport();});
   // ===== Olympic park
   lm('Stade olympique',860,1060,-620,-420,()=>{ANIM.stadium=buildStadium(955,-520);});
   lm('Pont Jacques-Cartier',575,625,300,1100,()=>{ANIM.bridge=buildJCBridge(600);},true);

@@ -375,21 +375,21 @@ const LINES = {/* the hour's lines (she's surprised, sees the dog, jokes about t
   dawn: [["Good morning? It's {t}. The birds aren't even up.", "Oh. It's the dog. Of course it's the dog.", 'I love a surprise call. Not before coffee.', 'Did you just invite me to a meeting? What is on the agenda, breakfast?'],
     ["Hey! I'm up, I'm up. Sort of.", 'Who is this little face? Is that the dog?', 'This is the earliest anyone has ever randomly invited me to anything.', 'You get one minute. Then I need toast.'],
     ['Hello from my kitchen at {t}. What a surprise.', 'Hi, dog. Did you press every button again?', "You're the only one who would call me this early. And you can't even talk."]],
-  morning: [["Oh! Hi! I wasn't expecting a call this morning.", "Is that... a dog? On Emily's computer?", 'Did you just randomly invite me to a video call? Bold.', "I respect it. I'm making eggs. You can watch."],
+  morning: [["Oh! Hi! I wasn't expecting a call this morning.", "Is that... a dog? On Emily's computer?", 'Did you just invite me to a video call? Bold.', "I respect it. I'm making eggs. You can watch."],
     ["Morning! Hang on, my camera's crooked.", 'Hello? Oh. A dog called me. What a surprise.', 'Emily, if you can hear me, your dog is booking meetings.', "It's fine. My half past nine got cancelled anyway."],
-    ['Hey you! What a nice surprise. Wait.', "That's a nose. A big wet nose, right on the camera.", 'Did the dog call me? Out of everyone in that phone?', "I'm honoured. Truly. Hi, sweet pea."]],
+    ['Hey you! What a nice surprise. Wait.', "That's a nose. A big wet nose, right on the camera.", 'Did the dog call me? Out of everyone in that phone?', "I'm honoured. Hi, sweet pea."]],
   lunch: [["Hi! You caught me mid sandwich.", 'Is that the dog? Are you here for the sandwich?', "You can't just invite me to a random lunch call. Okay, you can.", 'No, you cannot have any. Not through the screen.'],
     ['Oh, a surprise lunch date! Who is it?', "It's the dog. My lunch date is the dog.", "Best random invite I've had all week, honestly.", 'Tell Emily I said hi. And to lock her computer.'],
     ["Hello? I'm on my break. What's up?", 'Oh! A dog. Hello! What a surprise.', "Did you call me on purpose? You look like you didn't.", 'Lunch with a dog beats lunch with my boss.']],
   afternoon: [["Hi! I'm at work, I have like two minutes.", 'Wait. Is the dog calling me?', 'A random invite in the middle of the day. Everyone saw it pop up.', 'My boss is right there. Hi, dog. Okay, one more minute.'],
     ['Oh! This is a surprise. Is everything okay?', "That's a dog. That is very clearly a dog.", 'I told my whole team I had an urgent call. It is a dog.', 'Worth it. Look at those ears.'],
-    ["Hey! I'm in the middle of a spreadsheet. Oh, it's you.", 'Hi, dog! Did you sit on the keyboard?', 'Randomly inviting people to calls. Very office of you.', "You'd make a great manager."]],
-  evening: [['Hey! What a nice surprise. I was just making dinner.', "Oh, it's the dog! Hi, cutie!", "Did you just randomly invite me to a call? I'm in my socks.", "Okay, I'm staying. This is better than my show."],
+    ["Hey! I'm in the middle of a spreadsheet. Oh, it's you.", 'Hi, dog! Did you sit on the keyboard?', 'Calling people out of nowhere. Very office of you.', "You'd make a great manager."]],
+  evening: [['Hey! What a nice surprise. I was just making dinner.', "Oh, it's the dog! Hi, cutie!", "Did you just call me? I'm in my socks.", "Okay, I'm staying. This is better than my show."],
     ['Hello? Emily? Oh. Hi, dog.', 'A surprise call, on a quiet evening, from a dog.', "I don't even get invites from people. Thank you.", 'Do you want to see my plants? No? Fair.'],
-    ['Oh! Hi! I almost didn\'t pick up. Unknown dog.', 'Is that you, little one? You found the call button.', 'Of everyone you could randomly call, you picked me.', "I'm telling everyone about this."]],
+    ['Oh! Hi! I almost didn\'t pick up. Unknown dog.', 'Is that you, little one? You found the call button.', 'Of everyone you could call, you picked me.', "I'm telling everyone about this."]],
   lateeve: [["Hi? It's {t}. Is everything okay?", "Oh, it's a dog. Everything is okay.", "You don't just invite someone to a call at {t}. Unless you're a dog, I guess.", 'I was about to sleep. Now I am wide awake. Thanks.'],
-    ["Hello? I'm in bed. What a surprise.", 'Hi, dog. Are you up late too?', 'A random late night call from a dog. Going in my diary.', 'Okay, a little longer. Then we both go to bed.']] };
-const BARK = ['Did you just bark at me?', 'Woof to you too.', 'Okay, that was loud. Hi.', "I don't speak dog. But I agree.", "Is that a yes? I'll take it as a yes.", 'Bless you. Was that a sneeze?'], BARK_N = ['Shh! My neighbours are asleep!', 'Shh! Inside voice! It is the middle of the night!'];
+    ["Hello? I'm in bed. What a surprise.", 'Hi, dog. Are you up late too?', 'A late night call from a dog. Going in my diary.', 'Okay, a little longer. Then we both go to bed.']] };
+const BARK = ['Did you just bark at me?', 'Woof to you too.', 'Okay, that was loud. Hi.', "I don't speak dog. But I agree.", "Is that a yes? I'll take it as a yes.", 'Bless you. Was that a sneeze?'], BARK_N = ['Shh! My neighbours are asleep!', "Shh. Inside voice. It's the middle of the night."];
 const BYE = { late: ['Okay. Goodnight, dog.', 'Bye, dog. Go back to sleep.'], dawn: ['Okay, coffee time. Bye, dog.', 'Bye, little one. Have a good day.'], morning: ['Okay, bye, dog.', 'I have to go. Bye, sweet pea.'],
   lunch: ['Break is over. Bye, dog.', 'Okay, bye, dog. Enjoy your day.'], afternoon: ['Okay, I have to go. Bye, dog.', 'My meeting is starting. Bye, dog.'], evening: ['Dinner is burning. Bye, dog!', 'Okay, bye, dog.'], lateeve: ['Okay. Bye, dog. Sleep well.', 'Goodnight, dog.'] };
 const bucket = h => h < 5 ? 'late' : h < 8 ? 'dawn' : h < 12 ? 'morning' : h < 14 ? 'lunch' : h < 18 ? 'afternoon' : h < 22 ? 'evening' : 'lateeve';
@@ -792,7 +792,7 @@ function devTool(id) { const D = DV.D; if (!D || !D.S) return; DV.hot = id; DV.h
   else if (id === 'size') { DV.sz = (DV.sz + 1) % 3; D.size = SIZES[DV.sz][0]; dlog(`dev.size = ${D.size}  ${SIZES[DV.sz][1].toLowerCase()} Miko`, 1); }
   else if (id === 'grav') { DV.gv = (DV.gv + 1) % 3; D.grav = GRAVS[DV.gv][0]; dlog(`dev.grav = ${D.grav}${DV.gv === 2 ? '  space to float' : ''}`, 1); }
   else if (id === 'wire') { DV.wire = !DV.wire; devWire(); dlog(`wireframe(${DV.wire})`, 1); }
-  else if (id === 'coll') { DV.coll = !DV.coll; devColl(); dlog(`colliders(${DV.coll})`, 1); if (DV.coll) dlog('red: walls   blue: water   green: Miko', 0); }
+  else if (id === 'coll') { DV.coll = !DV.coll; devColl(); dlog(`colliders(${DV.coll})`, 1); if (DV.coll) dlog('red walls · blue water · green Miko', 0); }
   else if (id === 'wx') { DV.wx = (DV.wx + 1) % 3; devWx(); dlog(`weather('${WXS[DV.wx].toLowerCase()}')`, 1); }
   else if (id === 'reset') { DV.hour = 19.5; DV.sp = DV.sz = DV.gv = DV.wx = 0; DV.fly = DV.wire = DV.coll = DV.map = false; Object.assign(D, { speed: 1, fly: false, size: 1, grav: 1, y: 0, vy: 0, fogK: 1 });
     for (const o of [...DV.balls.map(b => b.m), ...DV.birds.map(b => b.g)]) D.S.scene.remove(o); DV.balls.length = DV.birds.length = 0; if (DV.conf) DV.conf.P.forEach(p => p.life = 0);

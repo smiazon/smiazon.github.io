@@ -259,7 +259,9 @@ function lobbyAtlas() {
   g.fillStyle = '#2b2b2a'; g.fillRect(256, 768, 256, 256); g.fillStyle = '#3c3b39'; for (let y = 776; y < 1016; y += 10) g.fillRect(264, y, 240, 4);/* the walk-off mat */
   g.fillStyle = '#b2202a'; g.fillRect(512, 768, 256, 64); g.fillStyle = '#fff'; g.font = `700 34px ${PF}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EXTINCTEUR', 640, 802);
   g.fillStyle = '#ffffff'; g.fillRect(992, 992, 32, 32);
-  const T = new THREE.CanvasTexture(C); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 4; return T;
+  const T = new THREE.CanvasTexture(C); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 4;
+  for (const [f, x] of [['terrazzo', 0], ['stone', 512]]) { const im = new Image(); im.onload = () => { g.drawImage(im, x, 0, 512, 512); T.needsUpdate = true; }; im.src = 'assets/props/lobby/' + f + '.jpg'; }/* (the real CC0 photos, ambientCG: the painted ones stay if they're missing) */
+  return T;
 }
 const TER = [0, 0, 512, 512], STN = [512, 0, 1024, 512], MBX = AR(0, 512, 384, 768), RUG = AR(384, 512, 640, 768), MIR = AR(640, 512, 768, 768), PRT = AR(768, 512, 1024, 768), STL = AR(0, 768, 256, 1024), MAT = AR(256, 768, 512, 1024), EXT = AR(512, 768, 768, 832), WHT = AR(992, 992, 1024, 1024);
 /* a textured lobby quad: w×h turned (rx, ry) at (x, y, z), its atlas rect R; on the floor it follows FL, on a wall it rises with it; lit by bake */
@@ -276,6 +278,7 @@ function lgeo(L, g, col) { const a = g.attributes.uv; for (let i = 0; i < a.coun
 
 function dressLobby() {
   DE.dressed = true; TERR.anchor = 0; const t0 = performance.now(), D = [], T = [], E = [], grp = DE.grp, H = Math.PI / 2;
+  const ALT = {}, al = (k, L) => ((ALT[k] = ALT[k] || { D: [], E: [] })[L]);/* (the stand-ins for the real models: built, but only drawn when their model doesn't load) */
   // ---- the floor: terrazzo tiles inside a dark border (the shell's floor shows between them as joints); a walk-off mat inside the doors; the rug
   { const nu = 5, nv = 8, u0 = -GW + 0.2, v0 = -0.1, tw = (2 * GW - 0.4) / nu, th = (LD - 0.3) / nv;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const k = (i * 5 + j * 3) % 4, R = AR(TER[0] + (k % 2) * 256, TER[1] + (k >> 1) * 256, TER[0] + (k % 2) * 256 + 256, TER[1] + (k >> 1) * 256 + 256);
@@ -290,9 +293,9 @@ function dressLobby() {
   // ---- the ceiling: a dropped soffit along both long walls with a warm cove on its inner edge; round downlights; the pendant's ring
   for (const s of [-1, 1]) { ibox(D, 0.34, 0.2, LD, s * (GW - 0.17), LH - 0.1 - FL(s * GW, -LD / 2), -LD / 2, 0xe8dfcf, 0.55); lbox(E, 0.02, 0.025, LD - 0.1, s * (GW - 0.35), LH - 0.19, -LD / 2, 0xffd9a0); }
   for (const u of [-0.75, 0.85]) for (const v of [-1.1, -2.6, -4.3, -5.6]) { lgeo(E, new THREE.CircleGeometry(0.085, 14).rotateX(H).translate(u, LH - 0.006, v), 0xfff4e2); lgeo(E, new THREE.RingGeometry(0.085, 0.105, 14).rotateX(H).translate(u, LH - 0.005, v), 0x8a8780); }
-  lgeo(E, new THREE.TorusGeometry(0.42, 0.028, 6, 36).rotateX(H).translate(0.1, 2.55, -3.45), 0xfff0d4);
-  for (let k = 0; k < 3; k++) { const a = k * 2.094; ibox(D, 0.008, LH - 2.55, 0.008, 0.1 + Math.cos(a) * 0.42, (LH + 2.55) / 2 - FL(0.1, -3.45), -3.45 + Math.sin(a) * 0.42, 0x1c1c1e, 0.6); }
-  igeo(D, new THREE.CylinderGeometry(0.08, 0.08, 0.02, 14), 0.1, LH - 0.01 - FL(0.1, -3.45), -3.45, 0x2a2a2c, 0.6);
+  lgeo(al('pendant', 'E'), new THREE.TorusGeometry(0.42, 0.028, 6, 36).rotateX(H).translate(0.1, 2.55, -3.45), 0xfff0d4);
+  for (let k = 0; k < 3; k++) { const a = k * 2.094; ibox(al('pendant', 'D'), 0.008, LH - 2.55, 0.008, 0.1 + Math.cos(a) * 0.42, (LH + 2.55) / 2 - FL(0.1, -3.45), -3.45 + Math.sin(a) * 0.42, 0x1c1c1e, 0.6); }
+  igeo(al('pendant', 'D'), new THREE.CylinderGeometry(0.08, 0.08, 0.02, 14), 0.1, LH - 0.01 - FL(0.1, -3.45), -3.45, 0x2a2a2c, 0.6);
   // ---- "Sortie" over the street doors, inside; the intercom on the right pier outside
   ibox(D, 0.6, 0.2, 0.06, 0, 2.78 - FL(0, -0.3), -0.3, 0xf2f0ea, 0.7); ibox(D, 0.015, LH - 2.88, 0.015, 0, (LH + 2.88) / 2 - FL(0, -0.3), -0.3, 0x9a9a9a, 0.6);
   aquad(E, 0.55, 0.15, 0, 2.78, -0.335, SORT, Math.PI);
@@ -309,21 +312,21 @@ function dressLobby() {
   { const u = GW - 0.24, v = -3.05; for (const a of [-0.34, 0.34]) for (const b of [-0.19, 0.19]) ibox(D, 0.025, 1.5, 0.025, u + b, 0.75, v + a, 0x1e1f21);
     for (const y of [0.12, 0.6, 1.08, 1.48]) ibox(D, 0.4, 0.025, 0.7, u, y, v, 0x2a2b2d);
     const BX = [[0.12, 0.3, 0.22, 0.26, -0.18, 0xb38a5c], [0.12, 0.28, 0.18, 0.2, 0.15, 0xa67e50], [0.6, 0.34, 0.2, 0.3, -0.12, 0xbf9868], [0.6, 0.2, 0.14, 0.24, 0.2, 0xe9e5dc], [1.08, 0.26, 0.16, 0.36, 0.05, 0xae8656], [0.12, 0.32, 0.12, 0.24, 0.0, 0x9c7448]];
-    for (const [y, w, h, d, dv, c] of BX) { ibox(D, w, h, d, u - 0.02, y + 0.013 + h / 2, v + dv, c, 0.55); ibox(D, w + 0.004, 0.004, 0.05, u - 0.02, y + 0.015 + h, v + dv, 0xd6c49a, 0.6); }
+    for (const [y, w, h, d, dv, c] of BX) { const P = al('parcel', 'D'); ibox(P, w, h, d, u - 0.02, y + 0.013 + h / 2, v + dv, c, 0.55); ibox(P, w + 0.004, 0.004, 0.05, u - 0.02, y + 0.015 + h, v + dv, 0xd6c49a, 0.6); }
     DE.ob(u, v, 0.21, 0.36, 1.5); }
   // ---- the bench under a tall mirror in a brass frame
   { const v = -4.25; ibox(D, 0.42, 0.34, 1.3, GW - 0.27, 0.21, v, 0x6b4428); ibox(D, 0.44, 0.08, 1.28, GW - 0.27, 0.42, v, 0x4f5d66, 0.5); ibox(D, 0.36, 0.04, 1.2, GW - 0.27, 0.02, v, 0x1e1f21);
     ibox(D, 0.04, 1.5, 0.9, GW - 0.025, 1.68, v, 0x9a7a44, 0.55); tq(T, 0.8, 1.4, 0, -H, GW - 0.048, 1.68, v, MIR, 0xffffff, 0.75); }
   // ---- the armchair (cognac leather, walnut legs) and a round side table with a lamp-lit vase; the print over them
-  { const u = -GW + 0.5, v = -4.35, L = 0x8a5a36; ibox(D, 0.62, 0.16, 0.7, u + 0.04, 0.36, v, L, 0.5); ibox(D, 0.16, 0.5, 0.74, u - 0.27, 0.62, v, 0x7c5030, 0.5);
-    for (const s of [-1, 1]) ibox(D, 0.62, 0.2, 0.1, u + 0.02, 0.52, v + s * 0.36, 0x7c5030, 0.5); for (const a of [-1, 1]) for (const b of [-1, 1]) ibox(D, 0.04, 0.28, 0.04, u + a * 0.26, 0.14, v + b * 0.3, 0x3a2616);
-    ibox(D, 0.5, 0.06, 0.6, u + 0.06, 0.47, v, 0x9a6a42, 0.55); DE.ob(u, v, 0.36, 0.42, 0.8);
-    const tu = -GW + 0.42, tv = -5.25; igeo(D, new THREE.CylinderGeometry(0.24, 0.24, 0.03, 16), tu, 0.56, tv, 0x6b4428, 0.55); igeo(D, new THREE.CylinderGeometry(0.03, 0.03, 0.55, 8), tu, 0.28, tv, 0x1e1f21); igeo(D, new THREE.CylinderGeometry(0.16, 0.16, 0.02, 14), tu, 0.01, tv, 0x1e1f21);
-    igeo(D, new THREE.CylinderGeometry(0.05, 0.07, 0.24, 10), tu + 0.06, 0.695, tv - 0.05, 0xd8d0c2, 0.6); ibox(D, 0.16, 0.03, 0.22, tu - 0.06, 0.59, tv + 0.06, 0x2e4a6a, 0.55); DE.ob(tu, tv, 0.25, 0.25, 0.6);
+  { const u = -GW + 0.5, v = -4.35, L = 0x8a5a36, C = al('armchair', 'D'); ibox(C, 0.62, 0.16, 0.7, u + 0.04, 0.36, v, L, 0.5); ibox(C, 0.16, 0.5, 0.74, u - 0.27, 0.62, v, 0x7c5030, 0.5);
+    for (const s of [-1, 1]) ibox(C, 0.62, 0.2, 0.1, u + 0.02, 0.52, v + s * 0.36, 0x7c5030, 0.5); for (const a of [-1, 1]) for (const b of [-1, 1]) ibox(C, 0.04, 0.28, 0.04, u + a * 0.26, 0.14, v + b * 0.3, 0x3a2616);
+    ibox(C, 0.5, 0.06, 0.6, u + 0.06, 0.47, v, 0x9a6a42, 0.55); DE.ob(u, v, 0.36, 0.42, 0.8);
+    const tu = -GW + 0.42, tv = -5.25, B = al('side_table', 'D'); igeo(B, new THREE.CylinderGeometry(0.24, 0.24, 0.03, 16), tu, 0.56, tv, 0x6b4428, 0.55); igeo(B, new THREE.CylinderGeometry(0.03, 0.03, 0.55, 8), tu, 0.28, tv, 0x1e1f21); igeo(B, new THREE.CylinderGeometry(0.16, 0.16, 0.02, 14), tu, 0.01, tv, 0x1e1f21);
+    igeo(al('vase', 'D'), new THREE.CylinderGeometry(0.05, 0.07, 0.24, 10), tu + 0.06, 0.695, tv - 0.05, 0xd8d0c2, 0.6); ibox(B, 0.16, 0.03, 0.22, tu - 0.06, 0.59, tv + 0.06, 0x2e4a6a, 0.55); DE.ob(tu, tv, 0.25, 0.25, 0.6);
     ibox(D, 0.03, 1.12, 0.92, -GW + 0.075, 1.72, v, 0x1c1c1e); tq(T, 0.76, 0.98, 0, H, -GW + 0.092, 1.72, v, PRT, 0xffffff, 0.62); }
   // ---- the extinguisher's cabinet on the back wall, left of the lift: a white box, a red one inside, its label over it
-  { const u = -1.5, v = -LD; ibox(D, 0.46, 0.78, 0.08, u, 1.15, v + 0.04, 0xeeeae2, 0.55); ibox(D, 0.38, 0.7, 0.02, u, 1.15, v + 0.082, 0x6a1418, 0.5);
-    igeo(D, new THREE.CylinderGeometry(0.075, 0.075, 0.44, 12), u, 1.04, v + 0.16, 0xc0202a, 0.6); igeo(D, new THREE.CylinderGeometry(0.03, 0.04, 0.08, 8), u, 1.3, v + 0.16, 0x1e1f21); ibox(D, 0.1, 0.02, 0.03, u + 0.03, 1.35, v + 0.16, 0x1e1f21);
+  { const u = -1.5, v = -LD, X = al('extinguisher', 'D'); for (const s of [-1, 1]) ibox(D, 0.03, 0.78, 0.3, u + s * 0.215, 1.15, v + 0.15, 0xeeeae2, 0.55); for (const y of [0.775, 1.525]) ibox(D, 0.46, 0.03, 0.3, u, y, v + 0.15, 0xeeeae2, 0.55); ibox(D, 0.4, 0.72, 0.02, u, 1.15, v + 0.012, 0x6a1418, 0.5);/* (a deep box, open: the real extinguisher stands in it) */
+    igeo(X, new THREE.CylinderGeometry(0.075, 0.075, 0.44, 12), u, 1.04, v + 0.16, 0xc0202a, 0.6); igeo(X, new THREE.CylinderGeometry(0.03, 0.04, 0.08, 8), u, 1.3, v + 0.16, 0x1e1f21); ibox(X, 0.1, 0.02, 0.03, u + 0.03, 1.35, v + 0.16, 0x1e1f21);
     tq(T, 0.32, 0.08, 0, 0, u, 1.64, v + 0.012, EXT, 0xffffff, 0.65); }
   // ---- the desk: a fluted walnut front, a tray of letters
   for (let v = -1.95; v > -3.56; v -= 0.07) ibox(D, 0.025, 0.96, 0.035, -GW + 0.765, 0.49, v, ((v * 100) | 0) % 2 ? 0x5c3a22 : 0x6e4630, 0.42);
@@ -333,15 +336,25 @@ function dressLobby() {
   for (const m of [dm, tm, em]) { m.userData.noFig = true; grp.add(m); DE.inner.push(m); }
   // ---- colliders round the bike and the plants (bench, desk, mailboxes and the back plant already have theirs)
   DE.ob(-GW + 0.28, -1.0, 0.22, 0.88, 0.9); DE.ob(GW - 0.5, -0.4, 0.3, 0.3, 1.2); DE.ob(GW - 0.27, -2.3, 0.2, 0.23, 0.6); TERR.anchor = null;
-  // ---- the real models (assets/props): two potted plants, a succulent on the desk, a bike by the door; baked like the rest
-  const PL = [['potted_plant', 1.3, -5.8, 0.4, 1.5], ['potted_plant', GW - 0.5, -0.4, 2.1, 1.25], ['succulent_pot', -GW + 0.42, -2.0, 0.6, 1.3, 1.07], ['bicycle', -GW + 0.28, -1.0, 0.0, 1.0]];
-  import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => { const ld = new GLTFLoader(), by = {};
-    for (const [k] of PL) by[k] = by[k] || ld.loadAsync('assets/props/' + k + '.glb?v=7');
-    return Promise.all(PL.map(async ([k, u, v, ry, s, y = 0]) => { const gl = await by[k]; gl.scene.updateMatrixWorld(true); const M = new THREE.Matrix4().compose(new THREE.Vector3(u, y + FL(u, v), v), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s));
-      gl.scene.traverse(o => { if (!o.isMesh) return; const m = o.material, cut = m.alphaTest > 0 || m.transparent || /leaf|leaves|plant/i.test(m.name || '') && !/pot$/i.test(m.name || ''); let g = o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(M); if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal) g.computeVertexNormals();
-        const col = m.map ? (cut ? 0xf2fff0 : 0xffffff) : /FF5722/i.test(m.name || '') ? 0x2a6a74 : m.color.getHex(); bake(g, col, 0.55); if (!m.map) g.deleteAttribute('uv');
-        const mm = new THREE.MeshBasicMaterial({ map: m.map || null, vertexColors: true, alphaTest: cut ? 0.45 : 0, side: cut ? THREE.DoubleSide : THREE.FrontSide }); if (mm.map) mm.map.colorSpace = THREE.SRGBColorSpace;
-        const me = new THREE.Mesh(g, mm); me.name = 'domoProp_' + k; me.userData.noFig = true; me.visible = DE.inner[0].visible; grp.add(me); me.updateMatrixWorld(true); DE.inner.push(me); }); }));
+  // ---- the real models, baked like the rest, every copy of a material merged: assets/props (two potted plants, a bike by the door) and
+  //      assets/props/lobby (CC0, Poly Haven, 2026-12-12: the armchair, the side table and its vase, the pendant, the extinguisher, three
+  //      parcels, a calathea on the desk, the clock over it); a lobby model that doesn't load leaves its stand-in (ALT) drawn instead
+  const PL = [['potted_plant', 1.3, -5.8, 0.4, 1.5], ['potted_plant', GW - 0.5, -0.4, 2.1, 1.25], ['bicycle', -GW + 0.28, -1.0, 0.0, 1.0],
+    ['lobby/armchair', -GW + 0.5, -4.35, H, 1], ['lobby/side_table', -GW + 0.42, -5.25, 0.3, 1], ['lobby/vase', -GW + 0.46, -5.3, 0, 0.75, 0.55],
+    ['lobby/pendant', 0.1, -3.45, 0, 1, LH - 0.95, 1], ['lobby/extinguisher', -1.5, -LD + 0.17, 0, 0.85, 0.79], ['lobby/calathea', -GW + 0.42, -2.0, 0.6, 1.1, 1.07], ['lobby/wall_clock', -GW + 0.072, -2.75, H, 1, 2.15],
+    ['lobby/parcel', GW - 0.26, -2.93, 0, 0.8, 0.133], ['lobby/parcel', GW - 0.26, -3.2, 0.2, 0.62, 0.613], ['lobby/parcel', GW - 0.26, -2.95, -0.25, 0.55, 1.093]];
+  const tmp = ALT; import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => { const ld = new GLTFLoader(), by = {}, G = new Map(), bad = new Set();
+    for (const [k] of PL) by[k] = by[k] || ld.loadAsync('assets/props/' + k + '.glb?v=7').catch(e => { bad.add(k); return null; });
+    return Promise.all(PL.map(async ([k, u, v, ry, s, y = 0, noFL]) => { const gl = await by[k]; if (!gl) return; gl.scene.updateMatrixWorld(true); const M = new THREE.Matrix4().compose(new THREE.Vector3(u, y + (noFL ? 0 : FL(u, v)), v), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s));
+      gl.scene.traverse(o => { if (!o.isMesh) return; const m = o.material, cut = m.alphaTest > 0 || /leaf|leaves|plant|calathea/i.test(m.name || '') && !/pot$/i.test(m.name || ''), glow = /glass|globe/i.test(m.name || ''); let g = o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(M); if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal) g.computeVertexNormals();
+        if (glow) { g.deleteAttribute('uv'); bake(g, 0xffffff, 1.3); }/* (the pendant's glass: lit from inside) */
+        else { const col = m.map ? (cut ? 0xf2fff0 : 0xffffff) : /FF5722/i.test(m.name || '') ? 0x2a6a74 : m.color.getHex(); bake(g, col, 0.55); if (!m.map) g.deleteAttribute('uv'); }
+        const key = k + '|' + (m.name || '') + (glow ? '|glow' : ''); let e = G.get(key); if (!e) G.set(key, e = { L: [], m, cut, glow, k }); e.L.push(g); }); }))
+      .then(() => { for (const e of G.values()) { const { m, cut, glow, k } = e, mm = glow ? new THREE.MeshBasicMaterial({ color: 0xfff0d8, vertexColors: true, toneMapped: false }) : new THREE.MeshBasicMaterial({ map: m.map || null, vertexColors: true, alphaTest: cut ? 0.45 : 0, side: cut ? THREE.DoubleSide : THREE.FrontSide }); if (mm.map) mm.map.colorSpace = THREE.SRGBColorSpace;
+          const me = new THREE.Mesh(e.L.length > 1 ? merge(e.L) : e.L[0], mm); me.name = 'domoProp_' + k; me.userData.noFig = true; me.visible = DE.inner[0].visible; grp.add(me); me.updateMatrixWorld(true); DE.inner.push(me); }
+        for (const [k, a] of Object.entries(tmp)) { if (!bad.has('lobby/' + k)) { a.D.concat(a.E).forEach(g => g.dispose()); continue; }/* (its model's here: the stand-in goes) */
+          for (const [L, mat] of [[a.D, DE.inl], [a.E, DE.lit]]) if (L.length) { const me = new THREE.Mesh(merge(L), mat); me.name = 'domoAlt_' + k; me.userData.noFig = true; me.visible = DE.inner[0].visible; grp.add(me); me.updateMatrixWorld(true); DE.inner.push(me); } }
+        if (bad.size) console.warn('[domo] lobby models missing, stand-ins drawn:', [...bad].join(', ')); });
   }).catch(e => console.warn('[domo] lobby props', e));
   console.info('[domo] lobby dressed in', Math.round(performance.now() - t0), 'ms');
 }

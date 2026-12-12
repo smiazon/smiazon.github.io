@@ -25,3 +25,22 @@ normal/roughness maps dropped, textures ≤512 px, base centred at the origin.
 | wall_lantern | Poly Haven street_lamp_02 (CC0) | façade lanterns |
 | bicycle | “Bicycle” by jeremy — https://poly.pizza/m/axc03j3xKfz — **CC BY 3.0** (credited in-game) | bikes at racks / shops |
 | parasol | “Parasol” by Zsky — https://poly.pizza/m/FLEbO2jluO — **CC BY 3.0** (credited in-game) | terrace & café umbrellas |
+
+## lobby/ (DOMO's lobby, domoentrance.js; all CC0, downloaded 2026-12-12)
+
+Poly Haven 1k glTF, cut down with a small script (base colour map only, resized to 512 px or 256 px for the small ones, normal and
+roughness maps dropped, base centred at the origin, glass dropped where it sat over something; the parcel, the extinguisher, the vase
+and the armchair vertex-clustered to fewer triangles). ambientCG: the colour map only, resized to 512 px.
+
+| game file | from | used for |
+|---|---|---|
+| lobby/armchair.glb | Poly Haven ArmChair_01, https://polyhaven.com/a/ArmChair_01 (CC0) | the armchair |
+| lobby/side_table.glb | Poly Haven side_table_01, https://polyhaven.com/a/side_table_01 (CC0) | side table by the armchair |
+| lobby/pendant.glb | Poly Haven modern_ceiling_lamp_01, https://polyhaven.com/a/modern_ceiling_lamp_01 (CC0) | pendant over the rug |
+| lobby/extinguisher.glb | Poly Haven korean_fire_extinguisher_01, https://polyhaven.com/a/korean_fire_extinguisher_01 (CC0) | in the extinguisher's cabinet |
+| lobby/parcel.glb | Poly Haven cardboard_box_01, https://polyhaven.com/a/cardboard_box_01 (CC0) | parcels on the shelf |
+| lobby/calathea.glb | Poly Haven calathea_orbifolia_01 (one of its five plants), https://polyhaven.com/a/calathea_orbifolia_01 (CC0) | plant on the desk |
+| lobby/vase.glb | Poly Haven ceramic_vase_03, https://polyhaven.com/a/ceramic_vase_03 (CC0) | vase on the side table |
+| lobby/wall_clock.glb | Poly Haven wall_clock, https://polyhaven.com/a/wall_clock (CC0) | clock over the desk |
+| lobby/terrazzo.jpg | ambientCG Terrazzo013, https://ambientcg.com/view?id=Terrazzo013 (CC0) | floor tiles |
+| lobby/stone.jpg | ambientCG Marble012, https://ambientcg.com/view?id=Marble012 (CC0) | right wall's stone slabs |

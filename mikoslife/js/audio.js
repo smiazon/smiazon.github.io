@@ -186,6 +186,9 @@ export function sfx(type,x,z,extra){
       [523.25,659.25,783.99,987.77,1318.51].forEach((f,i)=>{osc('triangle',f,f,0.9,0.055/(1+i*0.25),i*0.1);osc('sine',f*2,f*2,0.7,0.018,i*0.1+0.02);});
       for(let i=0;i<6;i++)osc('sine',2093+i*331,2093+i*331,0.25,0.008,0.5+i*0.06);
       [261.63,392,523.25,659.25].forEach((f,i)=>{osc('sine',f,f*1.003,2.4,0.035,0.18+i*0.04);osc('triangle',f/2,f/2,2.0,0.012,0.2);});break;}/* + a warm chord swelling underneath */
+    case 'jingle':{/* (2026-12-10, the owner: the glasses and the radio picked up: a softer, pleasant jingle) a music box: four sine bells rising, soft, round, in the room's reverb, and a quiet warm chord under the last */out.connect(AU.rev);
+      [659.25,783.99,987.77,1318.51].forEach((f,i)=>{osc('sine',f,f*0.999,1.3,0.026/(1+i*0.15),i*0.11);osc('sine',f*2,f*2,0.5,0.004,i*0.11+0.005);});
+      [329.63,493.88,659.25].forEach(f=>osc('sine',f,f*1.001,1.8,0.011,0.36));break;}
     case 'unlock':{/* an item earned: a bright little fanfare that resolves on a held chord (original) */out.connect(AU.rev);
       [587.33,739.99,880,1174.66].forEach((f,i)=>{osc('triangle',f,f*0.998,0.22,0.06,i*0.13);osc('square',f,f,0.12,0.012,i*0.13);});
       [880,1108.73,1479.98].forEach(f=>{osc('triangle',f,f*1.002,1.6,0.045,0.56);osc('sine',f*2,f*2,1.2,0.012,0.6);});break;}

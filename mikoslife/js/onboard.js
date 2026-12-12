@@ -325,9 +325,9 @@ export function introDoor(key) {
   return true;
 }
 function pickup() {
-  if (OB.near === 'r') { if (!OB.r) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near'); OB.rgone = 0.0001; dog.happyT = 2.5; try { sfx('unlock'); } catch (e) {} go('radio'); return; }
+  if (OB.near === 'r') { if (!OB.r) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near'); OB.rgone = 0.0001; dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {} go('radio'); return; }
   if (!OB.g) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near');
-  OB.gone = 0.0001;/* (a little lift and gone, in updateIntro) */ dog.happyT = 2.5; try { sfx('unlock'); } catch (e) {}
+  OB.gone = 0.0001;/* (a little lift and gone, in updateIntro) */ dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {}
   grantGlasses('Nuit claire'); go('case');
 }
 

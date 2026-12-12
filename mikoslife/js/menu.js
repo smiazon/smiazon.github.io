@@ -14,6 +14,7 @@ import { PLACES, exploreProgress, isFound } from './explore.js';
 import { loreText } from './discovery.js';/* (a found place's story, the same lines as its film) */
 import { glassesTitle, wear } from './glasses.js';
 import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
+import { STORY_VIEW } from './story.js';/* (2026-12-12: the Story page, chapters and what done means) */
 
 // the message at the very end — edit freely
 export const CREDITS_MESSAGE = [
@@ -94,7 +95,7 @@ export const VIEWS = {
     init: body => body.querySelectorAll('.ach').forEach(d => { const a = ACH.find(q => q.id === d.dataset.a); drawBadge(d.querySelector('canvas'), a, achieved(a.id)); }) },
   col: { title: 'Collectibles', sub: () => 'six little things hidden around town',
     html: () => `<div class="cols">${COLLECTIBLES.map(c => `<div class="colb ${collected(c.id) ? 'on' : ''}">${collected(c.id) ? `<b>★</b><span>${esc(c.name)}</span>` : `<b>?</b><span>${esc(c.hint)}</span>`}</div>`).join('')}</div>`
-      + `<h3>Gifts from the ninja</h3><div class="note">${gifts().length ? gifts().map(esc).join(' · ') : 'someone in a dark alley off Rue des Récollets has something for Miko…'}</div>` },
+      + (gifts().length ? `<h3>Gifts from the ninja</h3><div class="note">${gifts().map(esc).join(' · ')}</div>` : '') },/* (no hint at the alley: it is walled up, 2026-12-12) */
   album: { title: 'Photo album', sub: () => '',
     html: () => ALBUM.length ? `<div class="album">${ALBUM.map((p, i) => `<figure data-nav data-i="${i}" tabindex="-1"><img src="${p.img}" alt=""><figcaption>${p.where ? esc(p.where) + ' · ' : ''}${fmtDate(p.t)}</figcaption></figure>`).join('')}</div>` : `<div class="empty">No photos yet</div>`,
     init: body => { body.querySelectorAll('figure').forEach(f => f.onclick = () => openPhoto(+f.dataset.i, () => refill(body))); } },
@@ -174,7 +175,7 @@ lb.querySelector('.del').onclick = () => { if (LB.i < 0) return; if (!LB.armed) 
 lb.addEventListener('click', e => { if (e.target === lb) closePhoto(); });
 
 // ---------------------------------------------------------------- the side panel
-const ROOT = [['resume', 'Resume'], ['map', 'Map', 'M'], ['stuck', 'Stuck'], ['-'], ['places', 'Places'], ['ach', 'Achievements'], ['album', 'Album'], ['-'], ['settings', 'Settings'], ['keys', 'Controls'], ['credits', 'Credits'], ['-'], ['title', 'Main menu']];
+const ROOT = [['resume', 'Resume'], ['map', 'Map', 'M'], ['stuck', 'Stuck'], ['-'], ['story', 'Story'], ['places', 'Places'], ['ach', 'Achievements'], ['album', 'Album'], ['-'], ['settings', 'Settings'], ['keys', 'Controls'], ['credits', 'Credits'], ['-'], ['title', 'Main menu']];
 const el = document.createElement('div'); el.id = 'menu';
 el.innerHTML = `<div class="scrim"></div><aside class="side" role="dialog" aria-modal="true" aria-label="Menu">
   <header class="hd"><div class="logo">Miko's Life</div><div class="pr"></div></header>
@@ -290,6 +291,7 @@ function paintRoot() {
   el.querySelectorAll('nav .mk-item').forEach(b => { const s = b.querySelector('small'); if (s) s.textContent = ''; void meta; });
   RN.paint(true);
 }
+VIEWS.story = { ...STORY_VIEW, init: body => STORY_VIEW.init(body, () => toggleMenu(false)) };
 function openView(t) { uiSnd('ok'); M.view = t; const v = fillView(t, body); $('.sh h2').textContent = v.title; $('.ssub').textContent = v.sub(); el.classList.add('insub'); SN.i = 0; SN.paint(); }
 function back() { M.view = null; el.classList.remove('insub'); paintRoot(); uiSnd('back'); }
 function act(t) {

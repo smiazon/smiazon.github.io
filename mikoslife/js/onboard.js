@@ -72,14 +72,14 @@ function uncap() { OB.capKey = ''; capEl.classList.remove('on'); }
 const k = s => `<b>${s}</b>`;
 const LINES = {
   note: ['Something on the fridge.'],
-  door: ['Go explore the world.'],
+  door: ['The note smells like them. And somewhere else.'],/* (2026-12-12, the story: their anniversary, the scent) */
   find: ['Your glasses are on the coffee table.'],
   case: [T ? 'Your new glasses are in their case. Tap Glasses.' : `Your new glasses are in their case. Press ${k('I')}.`],
   get choose() { return [T ? 'Tap Nuit claire to wear it.' : `Press ${k(pairKey(PAIR) || '1')} to wear Nuit claire.`]; },/* (the case's own number for it: the pairs she has, in order) */
   ack: ['There. Now you can see the city.'],
   rfind: ['Your radio is by the TV.'],
   radio: [T ? 'Tap Radio.' : `Press ${k('Q')} for your radio.`],
-  out: ['Now go explore.'],
+  out: ['Follow the scent.'],
 };
 function say(id, ms) {
   const L = LINES[id]; if (!L) return; clearTimeout(OB.lineT);

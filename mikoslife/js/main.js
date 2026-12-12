@@ -896,7 +896,7 @@ function updateCamera0(dt,t){
   camera.position.copy(camPos);if(CAMH.lift>0.01){const f=Math.min(1,CAMH.lift/0.8)*1.6,hl=Math.hypot(dir.x,dir.z)||1;camera.lookAt(_dl.set(camTgt.x-dir.x/hl*f,camTgt.y+0.2*f,camTgt.z-dir.z/hl*f));}else camera.lookAt(camTgt);
   if(ACTL.w>0.01&&!IN){camera.getWorldDirection(_dl).multiplyScalar(3).add(camera.position).lerp(ACTL.p,0.35*ACTL.w);camera.lookAt(_dl);}/* (by a show a while: the gaze lifts toward it, the Beatles' roof in view) */
   S.camPitch=camPitch;if(IN&&S.aimW>0.01&&S.aim){_dl.copy(camTgt).lerp(S.aim,S.aimW*0.6);camera.lookAt(_dl);}/* (flatact.js: looking up at something high, the paintings over the bowls, the dryer: the gaze rises to it; the camera stays put) *//* (risen over her: it looks a little ahead of her, the way she faces out from the wall) */
-  camera.fov=damp(camera.fov,62+VIBE.fov+clamp((A.dog.speed-5)/4,0,1)*8,4,dt);camera.updateProjectionMatrix();
+  camera.fov=damp(camera.fov,62+VIBE.fov-(S.fovPush||0)/* (a find's push in: discovery.js celebrate) */+clamp((A.dog.speed-5)/4,0,1)*8,4,dt);camera.updateProjectionMatrix();
 }
 
 // ---------------------------------------------------------------- gamepad

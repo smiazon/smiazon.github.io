@@ -11,7 +11,7 @@ export const SFX_GROUPS = [
     ['love', 'Bump hearts', 'Round thump then bubbly blips', 'Bumping into a person (with the hearts)'],
   ]},
   { title: 'Game moments', items: [
-    ['discover', 'Place discovered', 'Rising shimmer', 'Finding one of the 15 places (with the gold card)'],
+    ['discover', 'Place discovered', 'Fanfare', 'Finding one of the 15 places (with the gold card)'],
     ['unlock', 'Item unlocked', 'Bright little fanfare', 'Right after a discovery that earns glasses or a radio station'],
     ['wish', 'Shooting star', 'Twinkling rising notes', 'A shooting star crosses the sky: make a wish'],
     ['mr73', 'Métro departure', 'The three rising notes of the MR-73', 'Riding the métro from a station'],

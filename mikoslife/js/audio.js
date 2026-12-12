@@ -3,6 +3,7 @@
 // ============================================================================
 import {camera,clamp,V3,Q} from './core.js';
 import {has as hasMedia,list as listMedia,refreshMedia} from './media.js';
+import {fanfare} from './fanfare.js';/* (a place found: the game's own found-it fanfare) */
 export const AU={ctx:null,on:(()=>{try{return localStorage.getItem('miko.sound')!=='0';}catch(e){return true;}})(),vol:{music:0,amb:0.9,sfx:1},zone:'old',jazzBoost:0,club:0,drums:0,water:0,traffic:0,wind:0,crickets:0,crowd:0,highway:0};
 const rnd=(a,b)=>a+(b-a)*Math.random();const RI=(a,b)=>Math.floor(rnd(a,b+1));const pick=a=>a[Math.floor(Math.random()*a.length)];
 const midi=n=>440*Math.pow(2,(n-69)/12);
@@ -111,6 +112,7 @@ export async function loadSfxFiles(){if(!AU.ctx)return;if(sfxLists++)await refre
   for(const f of files){const name=nm(f);const name2=name==='ship_horn'?'shiphorn':KIDS.test(f)?'kids':name;(SFX_FILES[name2]=SFX_FILES[name2]||[]).push('audio/oneshots/'+encodeURIComponent(f));if(!MADE.test(f))own[name2]=1;}
   const free={};for(const f of listMedia(FREE).filter(f=>SFX_EXT.test(f)))(free[nm(f)]=free[nm(f)]||[]).push(FREE+encodeURIComponent(f));
   for(const k in free)if(!own[k])SFX_FILES[k]=free[k];
+  if(!own.discover)delete SFX_FILES.discover;/* (2026-12-12: a place found plays our own fanfare, not the free glockenspiel take: the two fought) */
   for(const f of listMedia('audio/tv/shared'))if(/^kit_\w+\.m4a$/.test(f)&&!SFX_FILES[nm(f)])SFX_FILES[nm(f)]=['audio/tv/shared/'+f];/* (the flat's drum kit: the Fanal's kit samples, Virtuosity Drums, CC0) */
   if(!own.crunch&&!free.crunch&&hasMedia('audio/tv/shared/snow_1.m4a'))SFX_FILES.crunch=[1,2,3,4].map(i=>'audio/tv/shared/snow_'+i+'.m4a').filter(hasMedia);/* (a paw in the snow: the Fanal's snow steps, Corsica_S, CC0) */
   if(Q.low)for(const k in SFX_FILES)SFX_FILES[k]=SFX_FILES[k].slice(0,3);
@@ -182,10 +184,11 @@ export function sfx(type,x,z,extra){
     case 'step_soil':pawRec('lowpass',1200,0.9,0.55);nz(0.06,'bandpass',rnd(1500,2400),0.35,1.2);nz(0.045,'lowpass',520,0.25,1,0.012);break;/* gravel and dust: a small crunch */
     case 'step_soft':pawRec('lowpass',600,0.9,0.6);osc('sine',120,70,0.06,0.25);break;/* playground rubber: a dull pat */
     case 'splash':nz(0.08,'bandpass',rnd(900,1500),0.06,1.5);break;
-    case 'discover':{/* a place found: a soft rising shimmer (original, Zelda-ish) */out.connect(AU.rev);
+    case 'discover':{/* a place found (2026-12-12, the owner: louder, iconic, a celebration): the fanfare (fanfare.js), the same motif every time, ~2.5x the old peak, through its own limiter */fanfare(ctx,out,AU.rev,t0+0.02);break;}
+    case 'shimmer':{/* the old find sound, kept for the discovery film's opening: a soft rising shimmer, a warm chord swelling underneath */out.connect(AU.rev);
       [523.25,659.25,783.99,987.77,1318.51].forEach((f,i)=>{osc('triangle',f,f,0.9,0.055/(1+i*0.25),i*0.1);osc('sine',f*2,f*2,0.7,0.018,i*0.1+0.02);});
       for(let i=0;i<6;i++)osc('sine',2093+i*331,2093+i*331,0.25,0.008,0.5+i*0.06);
-      [261.63,392,523.25,659.25].forEach((f,i)=>{osc('sine',f,f*1.003,2.4,0.035,0.18+i*0.04);osc('triangle',f/2,f/2,2.0,0.012,0.2);});break;}/* + a warm chord swelling underneath */
+      [261.63,392,523.25,659.25].forEach((f,i)=>{osc('sine',f,f*1.003,2.4,0.035,0.18+i*0.04);osc('triangle',f/2,f/2,2.0,0.012,0.2);});break;}
     case 'jingle':{/* (2026-12-10, the owner: the glasses and the radio picked up: a softer, pleasant jingle) a music box: four sine bells rising, soft, round, in the room's reverb, and a quiet warm chord under the last */out.connect(AU.rev);
       [659.25,783.99,987.77,1318.51].forEach((f,i)=>{osc('sine',f,f*0.999,1.3,0.026/(1+i*0.15),i*0.11);osc('sine',f*2,f*2,0.5,0.004,i*0.11+0.005);});
       [329.63,493.88,659.25].forEach(f=>osc('sine',f,f*1.001,1.8,0.011,0.36));break;}

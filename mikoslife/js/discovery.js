@@ -135,7 +135,7 @@ export function playFilm(p){const lo=LORE[p.id];if(F.on||!lo||!dog()||!free())re
   S.cine=true;S.camOut=filmCam;document.body.classList.add('dfilm');root.classList.add('on');$('.veil').style.opacity=1;$('.ti').textContent=p.name;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{root.classList.add('in');$('.ti').classList.add('on');}));say(0);
   addEventListener('keydown',onKey,true);addEventListener('keyup',onKey,true);addEventListener('pointerdown',onTap,true);
-  try{setRadioDuck(0.45);sfx('discover');}catch(e){}/* (a soft swell, the radio dipped under it: both follow the sound setting) */
+  try{setRadioDuck(0.45);sfx('shimmer');}catch(e){}/* (a soft swell, the radio dipped under it: both follow the sound setting) */
   console.info('[discovery] film of',p.id,shots.map(s=>s.p(0).map(v=>+v.toFixed(1))));}
 /* back to Miko: from the shot beside her the follow camera eases in (main.js camEase); from afar a dip to black and a cut */
 function finish(near){if(!F.on)return;F.on=false;removeEventListener('keydown',onKey,true);removeEventListener('keyup',onKey,true);removeEventListener('pointerdown',onTap,true);
@@ -146,3 +146,75 @@ function finish(near){if(!F.on)return;F.on=false;removeEventListener('keydown',o
 export const filmOn=()=>F.on;
 const place=async id=>(await import('./explore.js')).PLACES.find(q=>q.id===id);
 window.__mikoFilm={play:async id=>{const p=await place(id);if(p)playFilm(p);},offer:async id=>{const p=await place(id);if(p)offerFilm(p);},plan:async id=>{const p=await place(id);return p&&plan(p,LORE[id]);},seen:async(id,c)=>{const p=await place(id),S=subject(p,LORE[id]);camColAt(S.x,S.Y(0.4),S.z);return {seen:seen(c,S),air:airAt(c[0],c[1],c[2]),S};},F};/* (tests) */
+
+// ---------------------------------------------------------------- the find itself (2026-12-12, the owner: "make the screen sorta feel like an
+//  accomplishment"): a flash of warm light and a burst of paper confetti and sparkles from the place, a soft vignette, the world slowing a
+//  moment as the camera pushes in (main.js: S.slowMo, S.fovPush), and a ribbon sliding in: "New place", the name, "12 of 15 places". ~3.6 s,
+//  any key or a tap ends it sooner. Drawn on the page over the game (never through the glasses' looks). done() then chains the rest: the
+//  postcard when the find gave something (glasses, the telescope, a station), the film's prompt.
+const ccss=document.createElement('style');ccss.textContent=`
+#dcel{position:fixed;inset:0;z-index:50;pointer-events:none;display:none}#dcel.on{display:block}
+#dcel canvas{position:absolute;inset:0;width:100%;height:100%}
+#dcel .fl{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at var(--x,50%) var(--y,45%),rgba(255,248,226,.92) 0,rgba(255,222,160,.5) 16%,rgba(255,196,130,.16) 42%,rgba(255,190,120,0) 70%)}
+#dcel.on .fl{animation:dcFlash .9s cubic-bezier(.2,.7,.3,1) both}
+@keyframes dcFlash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+#dcel .vg{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 75% 70% at 50% 46%,rgba(12,9,6,0) 52%,rgba(12,9,6,.58) 100%);transition:opacity .7s ease}
+#dcel.in .vg{opacity:1}
+#dcel .bn{position:absolute;left:50%;top:14vh;transform:translate(calc(-50% - 70px),0);opacity:0;transition:transform .7s cubic-bezier(.16,1.18,.3,1),opacity .35s ease;text-align:center;filter:drop-shadow(0 10px 24px rgba(10,8,6,.38))}
+#dcel.in .bn{transform:translate(-50%,0);opacity:1}
+#dcel.out .bn{transform:translate(-50%,-18px);opacity:0;transition:transform .5s ease-in,opacity .45s ease-in}
+#dcel.out .vg{opacity:0;transition-duration:.5s}
+#dcel .rb{position:relative;padding:15px 62px 13px;min-width:min(360px,80vw);max-width:calc(100vw - 40px);box-sizing:border-box;background:var(--ek-sheet,#efebe2);color:var(--ek-ink,#1f1d1a);
+  clip-path:polygon(0 0,100% 0,calc(100% - 22px) 50%,100% 100%,0 100%,22px 50%)}
+#dcel .rb::before,#dcel .rb::after{content:'';position:absolute;left:30px;right:30px;height:1px;background:var(--ek-acc,#b5541f);opacity:.75}#dcel .rb::before{top:6px}#dcel .rb::after{bottom:6px}
+#dcel .k{font:600 11px/1 var(--ek-sans,Inter,sans-serif);letter-spacing:.34em;padding-left:.34em;text-transform:uppercase;color:var(--ek-acc,#b5541f)}
+#dcel .n{font:italic 500 min(8.4vw,54px)/1.08 var(--ek-serif,Georgia,serif);letter-spacing:-.01em;margin:7px 0 5px;white-space:nowrap}
+#dcel.in .n{animation:dcName .8s cubic-bezier(.2,.9,.3,1) .18s both}
+@keyframes dcName{0%{opacity:0;transform:scale(1.12);letter-spacing:.06em}100%{opacity:1;transform:none;letter-spacing:-.01em}}
+#dcel .c{font:500 13px/1 var(--ek-sans,Inter,sans-serif);letter-spacing:.08em;color:var(--ek-ink-2,#5f5a52);font-variant-numeric:lining-nums tabular-nums}
+#dcel .d{display:flex;justify-content:center;gap:5px;margin-top:9px}
+#dcel .d i{width:7px;height:7px;transform:rotate(45deg);border:1px solid var(--ek-ink-2,#5f5a52);box-sizing:border-box}
+#dcel .d i.on{background:var(--ek-ink,#1f1d1a);border-color:var(--ek-ink,#1f1d1a)}
+#dcel .d i.nw{background:var(--ek-acc,#b5541f);border-color:var(--ek-acc,#b5541f)}
+#dcel.in .d i.nw{animation:dcPop .5s cubic-bezier(.3,1.8,.4,1) .55s both}
+@keyframes dcPop{0%{transform:rotate(45deg) scale(0)}100%{transform:rotate(45deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){#dcel .bn{transition:opacity .3s}#dcel.in .n{animation:none}}
+`;document.head.appendChild(ccss);
+const C={on:false,el:null,cv:null,g:null,P:[],t0:0,last:0,done:null,T:[],end:0,out:false};
+const RM=()=>matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* where the place is on screen (its landmark, half way up), kept inside the frame; behind the camera: up the middle */
+function placeXY(p){const lo=LORE[p.id];let x=p.x,z=p.z,y;if(lo&&lo.at){[x,z]=lo.at;y=heightAt(x,z)+(lo.h||4)*0.5;}else{const d=dog();y=(d?d.pos.y:heightAt(x,z))+1.5;}
+  const v=camera.position.clone().set(x,y,z).project(camera),W=innerWidth,H=innerHeight;if(!(v.z<1)||!Number.isFinite(v.x))return [W*0.5,H*0.42];
+  return [Math.min(0.88,Math.max(0.12,v.x*0.5+0.5))*W,Math.min(0.8,Math.max(0.18,0.5-v.y*0.5))*H];}
+/* paper confetti in the page's inks and the pair's accent, and gold four-point sparkles */
+function burst(x,y){const W=innerWidth,acc=getComputedStyle(document.documentElement).getPropertyValue('--ek-acc').trim()||'#b5541f',cols=['#e8b664','#e8b664','#b9573f','#efebe2','#2f7d7a',acc,acc],n=RM()?40:150;
+  for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()*2-1)*1.25,v=320+Math.random()*700;C.P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,w:5+Math.random()*6,h:3+Math.random()*4,r:Math.random()*6.3,vr:(Math.random()*2-1)*9,f:Math.random()*6.3,vf:5+Math.random()*9,c:cols[i%cols.length],life:2.6+Math.random()*1.1,age:0,k:0});}
+  for(let i=0;i<(RM()?10:34);i++){const a=Math.random()*6.283,v=120+Math.random()*420;C.P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-120,s:5+Math.random()*9,tw:Math.random()*6.3,life:1.1+Math.random()*1.2,age:0,k:1});}
+  if(!RM())for(let i=0;i<46;i++)C.P.push({x:Math.random()*W,y:-20-Math.random()*160,vx:(Math.random()*2-1)*40,vy:60+Math.random()*120,w:5+Math.random()*6,h:3+Math.random()*4,r:Math.random()*6.3,vr:(Math.random()*2-1)*7,f:Math.random()*6.3,vf:4+Math.random()*7,c:cols[i%cols.length],life:3.4,age:-0.25-Math.random()*0.5,k:0});}
+function star(g,x,y,s){g.beginPath();for(let k=0;k<8;k++){const a=k*Math.PI/4,r=k%2?s*0.22:s;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);}g.closePath();g.fill();}
+function celTick(now){if(!C.on)return;const dt=Math.min(0.05,(now-C.last)/1000)||0.016;C.last=now;const t=(now-C.t0)/1000,g=C.g,dpr=C.dpr;
+  const W=innerWidth,H=innerHeight;if(C.cv.width!==Math.round(W*dpr)||C.cv.height!==Math.round(H*dpr)){C.cv.width=Math.round(W*dpr);C.cv.height=Math.round(H*dpr);}
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  for(const q of C.P){q.age+=dt;if(q.age<0)continue;if(q.k===0){q.vx*=Math.exp(-1.6*dt);q.vy=q.vy*Math.exp(-1.6*dt)+620*dt;q.x+=q.vx*dt+Math.sin(q.f)*24*dt;q.y+=q.vy*dt;q.r+=q.vr*dt;q.f+=q.vf*dt;
+      const al=Math.min(1,(q.life-q.age)/0.5);if(al<=0)continue;g.globalAlpha=al;g.fillStyle=q.c;g.save();g.translate(q.x,q.y);g.rotate(q.r);g.scale(1,Math.cos(q.f));g.fillRect(-q.w/2,-q.h/2,q.w,q.h);g.restore();}
+    else{q.vx*=Math.exp(-2.2*dt);q.vy=q.vy*Math.exp(-2.2*dt)+90*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.tw+=dt*14;const al=Math.max(0,Math.min(1,(q.life-q.age)/0.4))*(0.55+0.45*Math.sin(q.tw));if(al<=0)continue;
+      g.globalAlpha=al;g.fillStyle='#fff3cf';star(g,q.x,q.y,q.s*(0.7+0.3*Math.sin(q.tw*0.7)));g.fillStyle='#e8b664';g.globalAlpha=al*0.8;star(g,q.x,q.y,q.s*0.45);}}
+  g.globalAlpha=1;
+  /* the world slows a moment as the camera pushes in, then eases back (both back to normal by the end) */
+  if(!RM()){const sm=t<0.12?1-0.65*(t/0.12):t<0.75?0.35:t<1.7?0.35+0.65*ease((t-0.75)/0.95):1;S.slowMo=C.out?1:sm;S.fovPush=C.out?0:7*ease(Math.min(1,t/1.1));}
+  if(C.on)requestAnimationFrame(celTick);}
+function celEnd(){if(!C.on||C.out)return;C.out=true;S.slowMo=1;S.fovPush=0;C.el.classList.add('out');C.el.classList.remove('in');C.T.push(setTimeout(celStop,520));}
+function celStop(){if(!C.on)return;C.on=false;C.T.forEach(clearTimeout);C.T=[];removeEventListener('keydown',celKey,true);removeEventListener('pointerdown',celKey,true);
+  S.slowMo=1;S.fovPush=0;C.el.classList.remove('on','in','out');C.P.length=0;C.g.clearRect(0,0,C.cv.width,C.cv.height);const d=C.done;C.done=null;if(d)try{d();}catch(e){console.warn('[discovery] after the find',e);}}
+/* any key (not one held from before, not in the first half second) or a tap: it ends sooner; the key still does its own thing */
+function celKey(e){if(!C.on||e.repeat||performance.now()-C.t0<600)return;celEnd();}
+export function celebrate(p,n,total,done){if(C.on)celStop();
+  if(!C.el){C.el=document.createElement('div');C.el.id='dcel';C.el.innerHTML='<div class="vg"></div><div class="fl"></div><canvas></canvas><div class="bn"><div class="rb"><div class="k">New place</div><div class="n"></div><div class="c"></div><div class="d"></div></div></div>';document.body.appendChild(C.el);C.cv=C.el.querySelector('canvas');C.g=C.cv.getContext('2d');}
+  C.dpr=Math.min(1.5,devicePixelRatio||1);C.el.querySelector('.n').textContent=p.name;C.el.querySelector('.c').textContent=`${n} of ${total} places`;
+  C.el.querySelector('.d').innerHTML=Array.from({length:total},(_,i)=>`<i class="${i<n-1?'on':i===n-1?'nw':''}"></i>`).join('');
+  const [x,y]=placeXY(p);C.el.style.setProperty('--x',x+'px');C.el.style.setProperty('--y',y+'px');
+  C.on=true;C.out=false;C.done=done;C.P.length=0;C.t0=C.last=performance.now();burst(x,y);C.el.classList.remove('in','out');void C.el.offsetWidth;C.el.classList.add('on');
+  C.T.push(setTimeout(()=>{if(C.on&&!C.out)C.el.classList.add('in');},60));C.T.push(setTimeout(celEnd,3600));
+  addEventListener('keydown',celKey,true);addEventListener('pointerdown',celKey,true);requestAnimationFrame(celTick);}
+export const celebrating=()=>C.on;
+window.__mikoCel={C,celebrate,end:celEnd,tick:celTick};/* (tests) */

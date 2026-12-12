@@ -7,7 +7,8 @@ import {glassesTitle,wear,grantForFinds,pairForFind} from './glasses.js';
 import {unlockStation,stationName} from './radio.js';
 import {sfx} from './audio.js';
 import {markFound,achieve,STATS} from './progress.js';
-import {offerFilm} from './discovery.js';/* (after the stamp: Tab, the place's short film) */
+import {offerFilm,celebrate} from './discovery.js';/* (after the stamp: Tab, the place's short film) */
+import {playMemory} from './story.js';/* (2026-12-12: between the two, Mark and Emily's memory of the place) */
 
 // name · line under it · teaser (on the map before it's found) · where Miko stands (x, z) and which way he looks (the spot tool's
 // compass degrees) · g: the glasses that place gave (2026-12-01, round 5: by the order of the finds, not the place: the 1st, 3rd, 5th, 7th, 9th and 11th
@@ -105,11 +106,16 @@ function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,1
   {let nx=null,nd=1e9;for(const q of PLACES)if(!ST.found.includes(q.id)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<nd){nd=d;nx=q;}}void nx;}/* (no "Next ..." line on the find card any more: 2026-12-06, the owner) */
   if(n>=PLACES.length&&!ST.won){ST.won=true;if(unlockStation(3))lines.push(`Radio <b>${stationName(3)}</b>`);ach.push('heart');}
   if(n>=PLACES.length){S.canFly=true;lines.push('You can fly now <kbd>V</kbd>');}/* the last reward: every place found (round 5: its own, no pair needed) */
-  save();dispatchEvent(new Event('miko-found'));setTimeout(()=>ach.forEach(a=>achieve(a)),50);/* (after the card is up: the banner waits for it) */showCard(n>=PLACES.length?'Every place':'',p.name,p.sub,lines);/* (the stamp carries the number) */
-  if(n<PLACES.length)offerFilm(p);/* (not the last find: the end credits film every place) */
-  sfx('discover');if(lines.length)setTimeout(()=>sfx('unlock'),3000);/* (after the stamp, as the new things appear on the card) */
-  if(n>=PLACES.length)setTimeout(()=>dispatchEvent(new Event('miko-win')),7600);
-  if(n===1&&p.g)setTimeout(()=>{try{wear(p.g);}catch(e){}},7600);/* the very first find: its glasses go on by themselves once the card has gone, so the player sees what glasses do (I takes them off) *//* the card, then the end credits */}
+  save();dispatchEvent(new Event('miko-found'));document.body.classList.add('discovering');setTimeout(()=>ach.forEach(a=>achieve(a)),50);/* (the banner waits for the find's moments: body.discovering) */
+  /* (2026-12-12) first the moment itself (discovery.js celebrate: the burst, the ribbon, the count, the fanfare), then, chained, the postcard
+     when the find gave something (its stamp carries the number), the film's prompt, and last the first pair going on / the end credits */
+  sfx('discover');celebrate(p,n,PLACES.length,()=>playMemory(p,()=>{
+    if(lines.length){showCard(n>=PLACES.length?'Every place':'',p.name,p.sub,lines);setTimeout(()=>sfx('unlock'),3000);}/* (as the new things appear on the card) */
+    else document.body.classList.remove('discovering');
+    if(n<PLACES.length)offerFilm(p);/* (not the last find: the end credits film every place) */
+    const tail=lines.length?7600:600;
+    if(n>=PLACES.length)setTimeout(()=>dispatchEvent(new Event('miko-allfound')),tail);/* (2026-12-12, the story: not the credits now, the way home and the ending, story.js; the credits stay in the menu) */
+    if(n===1&&p.g)setTimeout(()=>{try{wear(p.g);}catch(e){}},tail);}));/* the very first find: its glasses go on by themselves once the card has gone, so the player sees what glasses do (I takes them off) */}
 
 function showCard(k,n,s,lines){card.querySelector('.stamp em').textContent=String(ST.found.length);card.querySelector('.k').textContent=k;card.querySelector('.n').textContent=n;card.querySelector('.s').textContent=s;card.querySelector('.u').innerHTML=lines.map(l=>`<div>${l}</div>`).join('');
   /* three beats: the border traces round the screen, the postcard comes up (0.9 s), the stamp lands on it (2.1 s) and the card jolts */

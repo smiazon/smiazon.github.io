@@ -50,7 +50,7 @@ export function updateDoor(dt, held) {
   const d = dog;
   const [lu, lv] = APT.toLocal(d.pos.x, d.pos.z), cu = Math.max(U0 + 0.15, Math.min(U1 - 0.15, lu)), dist = Math.hypot(lu - cu, lv - 0.1);
   const f = APT.toLocal(d.pos.x + Math.sin(d.yaw), d.pos.z + Math.cos(d.yaw)), hu = f[0] - lu, hv = f[1] - lv, at = (hu * (cu - lu) + hv * (0.1 - lv)) / Math.max(0.05, dist);
-  const want = !held && (dist < 0.75 || (dist < 1.7 && at > 0.45 && d.speed > 0.15)) ? OPEN : 0;
+  const want = S.doorWant !== undefined ?/* (story.js's ending opens and shuts it: S.doorWant) */ (S.doorWant ? OPEN : 0) : !held && (dist < 0.45 || (dist < 1.0 + Math.min(0.25, d.speed * 0.06) && at > 0.45 && d.speed > 0.15)) ? OPEN : 0;/* (2026-12-12, the owner: it opened when she was still far-ish: ~60% of the old 1.7 m, a touch more at a run so she never meets it shut) */
   const k = want ? 38 : 22;/* (swung open briskly, closed a little gentler) */
   DR.v += (k * (want - DR.a) - 2 * Math.sqrt(k) * 0.95 * DR.v) * Math.min(dt, 0.05); DR.a += DR.v * Math.min(dt, 0.05);
   if (DR.a < 0) { DR.a = 0; DR.v = Math.max(0, DR.v) * -0.2; }/* (shut: against its stop, a small settle) */

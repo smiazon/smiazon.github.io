@@ -945,13 +945,13 @@ float cvg(float d,float px){return clamp(0.5-d/px,0.,1.);}
 float hs1(float n){return fract(sin(n*12.9898+4.1)*43758.5453);}
 float blinkK(float t,float sd,float sl){float T=t+sd*97.,k=floor(T/4.),l=T-k*4.-(1.+2.*hs1(k+sd*31.)),d=0.065*sl;
   float b=clamp(1.-abs(l-d)/d,0.,1.);if(hs1(k*1.7+sd*13.)<0.22)b=max(b,clamp(1.-abs(l-0.3*sl-d)/d,0.,1.));return b*b*(3.-2.*b);}
-void moodP(float m,float t,float sd,out vec4 P,out vec2 X){P=vec4(0.04,0.,0.003,0.);X=vec2(1.,0.);/* P: upper lid, lower lid, brows up, their inner ends up; X: size, laughing arcs */
+void moodP(float m,float t,float sd,out vec4 P,out vec2 X){P=vec4(0.04,0.,0.006,0.0015);X=vec2(1.,0.);/* P: upper lid, lower lid, brows up, their inner ends up; X: size, laughing arcs */
   if(m<0.5){}else if(m<1.5){P=vec4(0.,0.,0.005,0.);X.y=1.;}else if(m<2.5)P=vec4(0.04,0.1,0.007,0.003);else if(m<3.5){P=vec4(0.,0.,0.01,0.001);X.x=1.12;}
   else if(m<4.5)P=vec4(0.5,0.06,-0.002,0.);else if(m<5.5)P=vec4(0.3,0.05,0.001,0.008);else if(m<6.5)P=vec4(1.,0.,-0.002,0.);
   else{float f=pow(max(0.,sin(t*2.3+sd*20.)),10.);P=vec4(0.04-0.04*f,0.,0.004+0.006*f,0.001*f);}}
 vec2 gazeOf(float st,float sd,float t){float tg=bitf(st,11.,1.),k=floor(t*1.2+sd*5.3),k2=floor(t*0.37+sd*2.1);
   vec2 sc=(vec2(hs1(k+sd*7.),hs1(k*1.37+sd*3.))-0.5)*(tg>0.5?vec2(0.22,0.12):vec2(0.45,0.25))+(vec2(hs1(k2+sd),hs1(k2*2.1+sd))-0.5)*(tg>0.5?0.:0.5);
-  return clamp(vec2((bitf(st,3.,4.)-7.)/7.,(bitf(st,7.,3.)-3.)/3.)+sc,vec2(-1.,-0.55),vec2(1.));}/* (round 2: never looking so far down the eyes read shut) */
+  return clamp(vec2((bitf(st,3.,4.)-7.)/7.,(bitf(st,7.,3.)-3.)/3.)+sc,vec2(-1.,-0.35),vec2(1.));}/* (round 2: never looking so far down the eyes read shut) */
 void faceF(vec2 h,float th,float F,float px,inout vec3 col,inout float ink,vec3 hair,vec3 dye,vec3 P0,float wm,inout float eg,vec4 EZ){
   float et=bitf(F,0.,3.),bt=bitf(F,3.,3.),nt=bitf(F,6.,2.),mt=bitf(F,8.,3.),es=bitf(F,11.,2.),eh=bitf(F,13.,2.),frk=bitf(F,15.,1.),bl=bitf(F,16.,1.),mo=bitf(F,17.,1.),gl=bitf(F,18.,2.),bd=bitf(F,20.,3.),er=bitf(F,23.,1.);
   vec3 W=vec3(0.95,0.94,0.9);float lw=max(px*0.9,0.0026),dk=smoothstep(0.16,0.05,dot(P0,vec3(0.2126,0.7152,0.0722)));/* (dk: the darkest skins, whose eyes get bigger catchlights, 2026-12-01) */
@@ -1108,6 +1108,8 @@ const FS_OUT=`outgoingLight=mix(diffuseColor.rgb*0.85,outgoingLight,uMode.y);
 /* (2026-12-01) faces readable on every skin in dim light: the darkest skins keep a floor of light (as a medium skin would show), the eyes'
    catchlights and whites a faint light of their own, so the ink features always stand off the skin; by day nothing changes */
 if(uMode.x<0.5){outgoingLight=mix(outgoingLight,max(outgoingLight,diffuseColor.rgb*1.4*dkS),skW*(1.-mInk));outgoingLight=max(outgoingLight,vec3(0.045+0.08*dkS)*eGl);}
+/* (2026-12-13, the owner: faces read at night) a soft fill on the face only: a floor of light under the skin, the eyes' whites and catchlights of the head */
+{float fF=step(0.5,vY.w)*max(skW,eGl)*(1.-mInk);outgoingLight=mix(outgoingLight,max(outgoingLight,diffuseColor.rgb*0.6),fF);}
 outgoingLight=mix(outgoingLight,uInk,mInk);
 if(mod(vM.x,2.0)>0.5)outgoingLight+=P5*m5*1.4;
 {vec2 o=vec2(vM.y,0.);float cR=covAt(vUv2.xy+o)*okT+covAt(vUv2.zw+o)*okB,cL=covAt(vUv2.xy-o)*okT+covAt(vUv2.zw-o)*okB;outgoingLight+=min((rimR*clamp(1.-cR,0.,1.)+rimL*clamp(1.-cL,0.,1.))*uRim.rgb*uRim.w*mix(1.0-mInk,1.0,uMode.w)*(1.+1.2*dkS*skW),vec3(1.5));}

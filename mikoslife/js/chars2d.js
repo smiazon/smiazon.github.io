@@ -945,13 +945,13 @@ float cvg(float d,float px){return clamp(0.5-d/px,0.,1.);}
 float hs1(float n){return fract(sin(n*12.9898+4.1)*43758.5453);}
 float blinkK(float t,float sd,float sl){float T=t+sd*97.,k=floor(T/4.),l=T-k*4.-(1.+2.*hs1(k+sd*31.)),d=0.065*sl;
   float b=clamp(1.-abs(l-d)/d,0.,1.);if(hs1(k*1.7+sd*13.)<0.22)b=max(b,clamp(1.-abs(l-0.3*sl-d)/d,0.,1.));return b*b*(3.-2.*b);}
-void moodP(float m,float t,float sd,out vec4 P,out vec2 X){P=vec4(0.1,0.,0.,0.);X=vec2(1.,0.);/* P: upper lid, lower lid, brows up, their inner ends up; X: size, laughing arcs */
-  if(m<0.5){}else if(m<1.5){P=vec4(0.,0.,0.005,0.);X.y=1.;}else if(m<2.5)P=vec4(0.18,0.22,0.003,0.003);else if(m<3.5){P=vec4(0.,0.,0.01,0.001);X.x=1.12;}
+void moodP(float m,float t,float sd,out vec4 P,out vec2 X){P=vec4(0.04,0.,0.003,0.);X=vec2(1.,0.);/* P: upper lid, lower lid, brows up, their inner ends up; X: size, laughing arcs */
+  if(m<0.5){}else if(m<1.5){P=vec4(0.,0.,0.005,0.);X.y=1.;}else if(m<2.5)P=vec4(0.04,0.1,0.007,0.003);else if(m<3.5){P=vec4(0.,0.,0.01,0.001);X.x=1.12;}
   else if(m<4.5)P=vec4(0.5,0.06,-0.002,0.);else if(m<5.5)P=vec4(0.3,0.05,0.001,0.008);else if(m<6.5)P=vec4(1.,0.,-0.002,0.);
-  else{float f=pow(max(0.,sin(t*2.3+sd*20.)),10.);P=vec4(0.08-0.06*f,0.,0.001+0.006*f,0.001*f);}}
+  else{float f=pow(max(0.,sin(t*2.3+sd*20.)),10.);P=vec4(0.04-0.04*f,0.,0.004+0.006*f,0.001*f);}}
 vec2 gazeOf(float st,float sd,float t){float tg=bitf(st,11.,1.),k=floor(t*1.2+sd*5.3),k2=floor(t*0.37+sd*2.1);
   vec2 sc=(vec2(hs1(k+sd*7.),hs1(k*1.37+sd*3.))-0.5)*(tg>0.5?vec2(0.22,0.12):vec2(0.45,0.25))+(vec2(hs1(k2+sd),hs1(k2*2.1+sd))-0.5)*(tg>0.5?0.:0.5);
-  return clamp(vec2((bitf(st,3.,4.)-7.)/7.,(bitf(st,7.,3.)-3.)/3.)+sc,-1.,1.);}
+  return clamp(vec2((bitf(st,3.,4.)-7.)/7.,(bitf(st,7.,3.)-3.)/3.)+sc,vec2(-1.,-0.55),vec2(1.));}/* (round 2: never looking so far down the eyes read shut) */
 void faceF(vec2 h,float th,float F,float px,inout vec3 col,inout float ink,vec3 hair,vec3 dye,vec3 P0,float wm,inout float eg,vec4 EZ){
   float et=bitf(F,0.,3.),bt=bitf(F,3.,3.),nt=bitf(F,6.,2.),mt=bitf(F,8.,3.),es=bitf(F,11.,2.),eh=bitf(F,13.,2.),frk=bitf(F,15.,1.),bl=bitf(F,16.,1.),mo=bitf(F,17.,1.),gl=bitf(F,18.,2.),bd=bitf(F,20.,3.),er=bitf(F,23.,1.);
   vec3 W=vec3(0.95,0.94,0.9);float lw=max(px*0.9,0.0026),dk=smoothstep(0.16,0.05,dot(P0,vec3(0.2126,0.7152,0.0722)));/* (dk: the darkest skins, whose eyes get bigger catchlights, 2026-12-01) */
@@ -970,13 +970,13 @@ void faceF(vec2 h,float th,float F,float px,inout vec3 col,inout float ink,vec3 
   /* eyes, brows, glasses (2026-12-13, the owner: "revamp ALL THE npc eyes and make them have soul": a white, a warm iris and its pupil, two
      catchlights, an upper lid whose line carries the mood, blinks, glances, brows that move; far off, a dot that still blinks) */
   float ex=0.047+(es-1.)*0.0065,ey=0.137+(eh-1.)*0.006,zm=bitf(EZ.x,0.,3.),sd=EZ.z;vec4 MP;vec2 MX;moodP(zm,uET,sd,MP,MX);
-  if(et>1.5&&et<2.5&&zm<5.5)MP.x=min(1.,MP.x+0.17);/* (the sleepy eyes: heavy, kind lids) */
+  if(et>1.5&&et<2.5&&zm>3.5&&zm<4.5)MP.x=min(1.,MP.x+0.17);/* (2026-12-13 round 2: open and bright by default, heavy only when sleepy) *//* (the sleepy eyes: heavy, kind lids) */
   float bk=zm>5.5?0.:blinkK(uET,sd,zm>3.5&&zm<4.5?1.8:1.),lidU=mix(MP.x,1.,bk),lidL=MP.y*(1.-bk);vec2 gz=gazeOf(EZ.x,sd,uET);
   if(zm>4.5&&zm<5.5)gz.y=min(gz.y,-0.4);
   for(int i=0;i<2;i++){float s=i==0?-1.:1.;vec3 e=prj(s*ex,ey,th);if(e.z<0.2)continue;float k=clamp(e.z,0.4,1.);vec2 q=h-e.xy;
     if(dk>0.01)col=mix(col,col*2.2+0.03,dk*0.8*cvg(eS(q,vec2(0.,0.001),vec2(0.027*k,0.03)),px*2.));/* (a soft lighter rim round the eye on dark skin: it reads off the skin in dim light) */
     float ew=0.021,eh2=0.022,ir=0.0135;if(et<0.5){ew=0.018;eh2=0.021;ir=0.0158;}else if(et<1.5){}else if(et<2.5){eh2=0.02;ir=0.0118;}else if(et<3.5){ew=0.022;eh2=0.0155;ir=0.0115;}else if(et<4.5){eh2=0.026;ir=0.0158;}else{ew=0.019;eh2=0.021;ir=0.0145;}
-    ew*=MX.x;eh2*=MX.x;if(zm>2.5&&zm<3.5)ir*=0.8;
+    ew*=MX.x;eh2*=MX.x;ir*=1.14;if(zm>2.5&&zm<3.5)ir*=0.8;
     vec2 u=vec2(q.x/k,q.y);if(et>2.5&&et<3.5){float a=s*0.22;u=vec2(u.x*cos(a)-u.y*sin(a),u.x*sin(a)+u.y*cos(a));}
     float xr=clamp(u.x/ew,-1.,1.),sq=sqrt(max(0.,1.-xr*xr)),yT=eh2*(1.-2.*lidU)*sq,yB=-eh2*(1.-2.*lidL)*sq,inX=cvg(abs(u.x)-ew*1.02,px),hi=0.;
     if(px>0.0042){/* far: a dot, squashed shut by the blink, a laughing arc */float oy=max(0.1,1.-max(0.,lidU-0.1)*1.05-lidL*0.5);vec2 cc=vec2(gz.x*ew*0.25,-eh2*(1.-oy)*0.5);
@@ -988,7 +988,7 @@ void faceF(vec2 h,float th,float F,float px,inout vec3 col,inout float ink,vec3 
       vec3 irs=mix(vec3(0.07,0.045,0.035),vec3(0.42,0.27,0.15),0.7*smoothstep(ir*0.8,-ir,u.y-c.y));
       col=mix(col,vec3(0.97,0.96,0.93),op);col=mix(col,irs,iC);eg=max(eg,op*0.45);
       ink=max(ink,cvg(length(u-c)-ir*0.5,px)*op);ink=max(ink,cvg(abs(dI)-0.0007,px)*op*0.75);
-      hi=max(cvg(length(u-c-vec2(-0.36,0.4)*ir)-ir*0.32,px),0.9*cvg(length(u-c-vec2(0.42,-0.36)*ir)-ir*0.15,px))*op;
+      hi=max(cvg(length(u-c-vec2(-0.34,0.38)*ir)-ir*0.36,px),0.9*cvg(length(u-c-vec2(0.42,-0.36)*ir)-ir*0.17,px))*op;
       /* the lids: the upper a firm line, heavier as it closes, with a flick at the outer corner; the lower a soft crease when it rises */
       float wl=0.0011+0.0013*sq+0.0005*smoothstep(0.5,1.,lidU);ink=max(ink,cvg(abs(u.y-yT)-wl,px)*inX);
       vec2 fa=vec2(s*ew*0.86,0.0012),fb=et>4.5?vec2(s*(ew+0.0062),lidU>0.7?-0.003:0.0052):vec2(s*(ew+0.0028),lidU>0.7?-0.0015:0.0022);ink=max(ink,cvg(sgS(u,fa,fb)-0.0012,px));
@@ -1065,7 +1065,8 @@ vec2 pp=vG.xy;float mpp=max(fwidth(pp.x),fwidth(pp.y)),pf=1.-smoothstep(0.005,0.
 if(vY.w<0.5){P1=unpk(vC0.y);P2=unpk(vC0.z);P3=unpk(vC1.x);P4=unpk(vC1.y);
   float pt=vM.z;if(pt>0.5){P1=patT(P1,P5,P3,bitf(pt,0.,4.),pp,pf);if(vC0.z==vC0.y)P2=P1;float bk=bitf(pt,4.,3.);P7=patB(P7,P5,bk,pp,pf);P6=patB(P6,P5,bk,pp,pf);}}
 else{P1=unpk(vC2.x);P2=unpk(vC2.y);P3=unpk(vC2.z);P4=vec3(0.93,0.91,0.87);P5=mix(P0,vec3(0.86,0.24,0.26),0.42);}
-float sI=qs-W2.z;vec3 fcol=(W0.x*P0+W0.y*P1+W0.z*P2+W0.w*P3+W1.x*P4+W1.y*P5+W1.z*P6+W1.w*P7+W2.x*P8+W2.y*P9)/max(sI,1e-6);float mInk=W2.z/qs,m5=W1.y/qs;
+float sI=qs-W2.z;vec3 fcol=(W0.x*P0+W0.y*P1+W0.z*P2+W0.w*P3+W1.x*P4+W1.y*P5+W1.z*P6+W1.w*P7+W2.x*P8+W2.y*P9)/max(sI,1e-6);if(vY.w>0.5&&mpp<0.0032){float hk=W0.y/max(sI,1e-6);if(hk>0.2){float wv=pp.x+0.012*sin(pp.y*52.+pp.x*14.),fi=floor(wv*72.),ln=cvg(abs(fract(wv*72.)-0.5)/72.-0.0011,mpp)*step(h21(vec2(fi,3.7)),0.42);/* (2026-12-13, the owner: hair with waves and light strands, not a dark blob) */
+  fcol=mix(fcol,P1*1.55+vec3(0.09,0.065,0.045),ln*hk*0.75);fcol=mix(fcol,P1*0.78,hk*0.35*cvg(abs(fract(wv*72.+0.5)-0.5)/72.-0.0007,mpp)*step(0.7,h21(vec2(fi,8.1))));}}float mInk=W2.z/qs,m5=W1.y/qs;
 float shT=clamp((vT-0.6*step(0.47,vT))/0.35,0.,1.),vB=bb.w/max(cB,1e-3),shB=clamp((vB-0.6*step(0.47,vB))/0.35,0.,1.);
 float shd=clamp(((kT*cT*shT+kB*cB*shB)/cov-0.5)*mix(7.0,1.0,smoothstep(0.7,1.8,fp))+0.5,0.,1.);
 if(vY.w<0.5){float pt=vM.z,tm=(W0.y+W0.z+(bitf(pt,13.,1.)>0.5&&pp.y>-0.1&&pp.y<0.0?W0.x:0.))/qs,vw=vG.w;

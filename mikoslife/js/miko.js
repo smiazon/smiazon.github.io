@@ -385,7 +385,7 @@ export function poseMiko(dog,dt,t){if(!D)return;
      pushed her up a metre a frame against updateDog's damp — the float. dog.softY (home.js): the cushion or duvet's top over dog.pos.y, the
      collider's; lying and curled she sinks 3 cm into it) */
   if(ws>0.001){D.root.updateMatrixWorld(true);let mn=Infinity;for(const s of R0.under){_p.copy(s.p).applyMatrix4(s.b.matrixWorld);mn=Math.min(mn,_p.y);}
-    if(mn<Infinity)B.position.y+=ws*(dog.pos.y+0.004-mn)+Math.max(lie,curl)*((dog.softY||0)-0.03);}
+    if(mn<Infinity)B.position.y+=ws*(dog.pos.y+0.004-mn)+Math.max(lie,curl)*((dog.softY||0)-(dog.noSink?-0.01:0.03));}/* (dog.noSink, story.js's ending: curled on top of the cushion, not in it) */
   // -- head and neck: down into the bowl, steady, lapping or crunching; resting on the paws when lying
   if(eat>0.001){const lap=kind==='water';D.neckBase.rotation.y=lerp(D.neckBase.rotation.y,0,eat);
     D.neck.rotation.x=lerp(D.neck.rotation.x,2.0+(lap?0:0.04*Math.max(0,Math.sin(t*22))),eat);D.head.rotation.x=lerp(D.head.rotation.x,-0.95,eat);D.head.rotation.y=lerp(D.head.rotation.y,0,eat);D.head.rotation.z=lerp(D.head.rotation.z,0,eat);

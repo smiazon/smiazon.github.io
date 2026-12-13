@@ -181,7 +181,7 @@ const yawL = (u, v, du, dv) => { const a = W(u, 0, v), b = W(u + du, 0, v + dv);
 /* (2026-12-13, the owner: "they both are sorta choppy and like are overlapping") one after the other through the door, side by side in the hall, never in
    line from the lens. On the couch Mark sits at the doorway end; Emily lies along it under a blanket, feet toward him, head up on the far arm; Miko's
    place between them (emily: her feet [u, v, height of her middle there]; mikoIn: where she creeps up from) */
-const SP = { mikoHall: [3.12, 1.55], emIn: [[2.7, -1.5], [2.62, 1.12]], mkIn: [[3.02, -1.9], [3.36, 0.42]], mark: [6.4, 7.5], emily: [6.42, 8.2, 0.6], mikoFloor: [5.92, 8.05], mikoIn: [6.18, 7.74], mikoSeat: [6.52, 0.52, 7.98],
+const SP = { mikoHall: [3.12, 1.55], emIn: [[2.7, -1.5], [2.62, 1.12]], mkIn: [[3.02, -1.9], [3.36, 0.42]], mark: [6.4, 7.5], emily: [6.42, 8.2, 0.6], mikoFloor: [5.92, 8.05], mikoIn: [6.18, 7.74], mikoSeat: [6.34, 0.52, 7.86],
   camA: [2.75, 1.1, 3.7, 2.92, 0.9, 0.0], camB: [4.0, 1.5, 8.45, 6.5, 0.64, 8.45] };
 const T_DOOR = 7.4, T_LINE = 8.6, DL = 2.7;
 export function startEnding(o = {}) {
@@ -252,17 +252,24 @@ function seat(dt, clip) { const a = SP.mark, b = SP.emily, pa = W(a[0], 0, a[1])
 let BLK = null;
 function blanket(on) { if (!on) { if (BLK) BLK.visible = false; return; } if (!APT.group) return;
   if (!BLK || BLK.parent !== APT.group) { if (BLK) { BLK.parent && BLK.parent.remove(BLK); BLK.geometry.dispose(); BLK.material.dispose(); }
-    /* (2026-12-13, the owner: a soft draped knit, not a box) across the seat: [u, height, how much of her is under it]; the first rows hang down the seat's front */
-    const e = SP.emily, v0 = e[1] - 0.12, v1 = e[1] + 0.7, NV = 26, PR = [[6.08, 0.27, 0], [6.085, 0.35, 0], [6.095, 0.43, 0], [6.115, 0.5, 0.1], [6.17, 0.545, 0.4], [6.25, 0.575, 0.78], [6.33, 0.59, 1], [6.42, 0.59, 1], [6.5, 0.58, 0.85], [6.58, 0.56, 0.55], [6.66, 0.54, 0.22], [6.74, 0.53, 0]], NU = PR.length;
-    const pos = [], col = [], idx = [], c0 = new THREE.Color(0x4f6f9c), c1 = new THREE.Color(0x3a5480), c2 = new THREE.Color(0xf0e2c8), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    for (let i = 0; i <= NV; i++) { const a = i / NV, v = v0 + (v1 - v0) * a, bump = 0.12 + 0.09 * sm(0.25, 0.95, a) + 0.025 * Math.exp(-(((a - 0.12) / 0.07) ** 2)), tp = sm(0, 0.09, a) * sm(0, 0.07, 1 - a);
-      for (let j = 0; j < NU; j++) { const [u0, y0, w] = PR[j], hang = j < 3, lump = 0.012 * Math.sin(v * 23 + u0 * 9) + 0.008 * Math.sin(v * 41 - u0 * 17) + 0.006 * Math.sin(u0 * 37 + v * 7);
-        let y = y0 + w * bump + lump * (hang ? 0.3 : 1), u = u0 + (hang ? 0.014 * Math.sin(v * 34) * (3 - j) / 3 : 0); if (!hang) y = 0.525 + (y - 0.525) * tp; else y += (1 - tp) * 0.04 * (3 - j);
-        pos.push(u, FYo() + y, v); const st = a > 0.9 || a < 0.04 ? c2 : (i % 5 === 2 ? c1 : c0), sh = 0.92 + 0.08 * Math.sin(i * 1.7 + j * 2.3); col.push(st.r * sh, st.g * sh, st.b * sh); } }
-    for (let i = 0; i < NV; i++) for (let j = 0; j < NU - 1; j++) { const p = i * NU + j; idx.push(p, p + 1, p + NU, p + 1, p + NU + 1, p + NU); }
+    /* (2026-12-13, the owner: "make the blanket softer") a puffy knit over her: across the seat a rounded edge, the front spilling over the seat's
+       edge in soft folds, puffed over her legs and hips, the ends rounded down onto the cushion, the near corner flopped toward Miko; smooth
+       normals, knit ribs in the vertex colour, a light fuzzy rim in the shader */
+    const e = SP.emily, v0 = e[1] - 0.24, v1 = e[1] + 0.72, NV = 46, NU = 22, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const pos = [], col = [], idx = [], c0 = new THREE.Color(0x56769f), c1 = new THREE.Color(0x46628a), c2 = new THREE.Color(0xf0e4cc);
+    for (let i = 0; i <= NV; i++) { const a = i / NV, v = v0 + (v1 - v0) * a, tp = sm(0, 0.22, a) * sm(0, 0.14, 1 - a), flop = 1 - sm(0, 0.2, a),
+        bump = (0.11 + 0.09 * sm(0.3, 0.95, a) + 0.03 * Math.exp(-(((a - 0.3) / 0.08) ** 2))) * tp;
+      for (let j = 0; j <= NU; j++) { const b = j / NU; let u, y;
+        if (b < 0.3) { const k = b / 0.3, hl = (0.13 + 0.06 * Math.sin(v * 9.0 + 1.3)) * (0.06 + 0.94 * Math.pow(tp, 0.8)); u = 6.1 - 0.012 * Math.sin(v * 31) * (1 - k) - 0.03 * flop * (1 - k); y = 0.49 - hl * (1 - k) ** 1.4; }/* the spill down the seat's front, in folds */
+        else if (b < 0.42) { const k = (b - 0.3) / 0.12, an = Math.PI * (1 - 0.5 * k); u = 6.17 + 0.07 * Math.cos(an); y = 0.49 + 0.07 * Math.sin(an) * (0.5 + 0.5 * tp); }/* the rounded edge */
+        else { const k = (b - 0.42) / 0.58; u = 6.17 + 0.6 * k; const w = Math.exp(-(((u - 6.4) / 0.2) ** 2)); y = 0.53 + (0.03 + bump * w) * (0.25 + 0.75 * tp) * (1 - 0.6 * sm(0.75, 1, k)); }/* over her, down to the back cushion */
+        y += (0.008 * Math.sin(v * 19 + u * 11) + 0.006 * Math.sin(v * 37 - u * 23)) * tp; if (flop > 0 && b >= 0.3) { u -= 0.05 * flop * (1 - b); }
+        pos.push(u, FYo() + y, v); const rib = i % 2 ? 0.93 : 1, st = a > 0.93 || a < 0.05 ? c2 : (i % 8 === 3 || i % 8 === 4 ? c1 : c0); col.push(st.r * rib, st.g * rib, st.b * rib); } }
+    for (let i = 0; i < NV; i++) for (let j = 0; j < NU; j++) { const p = i * (NU + 1) + j, q = p + NU + 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     BLK = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); BLK.name = 'story-blanket';
-    BLK.material.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.xyz*=max(0.05,1.0-0.32/length(mvPosition.xyz));gl_Position=projectionMatrix*mvPosition;'); };/* (drawn 32 cm nearer, the same on screen: over her legs, she is drawn 20 cm nearer to be over the cushions) */
+    BLK.material.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.xyz*=max(0.05,1.0-0.32/length(mvPosition.xyz));gl_Position=projectionMatrix*mvPosition;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*0.45*pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),2.0);\n#include <opaque_fragment>'); };/* (drawn 32 cm nearer, the same on screen, over her legs; the fuzzy light rim of a knit) */
     APT.group.add(BLK); }
   BLK.visible = true; }
 /* Miko's creep (moveToPose legs, each slow; dog.crawl, miko.js, keeps her belly low): to the seat's edge, up, in between them, round, then she curls up */
@@ -272,7 +279,7 @@ function creep() { const f = SP.mikoFloor, n = SP.mikoIn, s = SP.mikoSeat, at = 
   moveToPose(p1.x, p1.y, p1.z, Y(f[0], f[1], 1, 0), { d: 1.4, noArc: true, done: () => { if (!END.on) return; END.crawlK = 0.55;
     moveToPose(p2.x, p2.y, p2.z, Y(n[0], n[1], 1, 0.75), { d: 1.2, done: () => { if (!END.on) return; END.crawlK = 1;
       moveToPose(p3.x, p3.y, p3.z, Y(n[0], n[1], s[0] - n[0], s[2] - n[1]), { d: 3.8, noArc: true, done: () => { if (!END.on) return; END.crawlK = 0.4;
-        moveToPose(p3.x, p3.y, p3.z, Y(s[0], s[2], -1, 0.2), { d: 1.3, noArc: true, done: () => { END.crept = true; dog.crawl = 0; } }); } }); } }); } }); }
+        moveToPose(p3.x, p3.y, p3.z, Y(s[0], s[2], -1, 0.35), { d: 1.3, noArc: true, done: () => { END.crept = true; dog.crawl = 0; } }); } }); } }); } }); }
 function endFinish() {
   if (!END.on) return; END.on = false; hush(); holdUp(); S.doorWant = undefined; if (S.camOverride === endCam) S.camOverride = null; S.keyGate = null; S.cine = false;
   B.remove('storyend'); endEl.classList.remove('in'); const cr = endEl.querySelector('.cr'); cr.classList.remove('on'); delete cr.dataset.k; veil(0); setTimeout(() => { if (!END.on) endEl.classList.remove('on'); }, 900);
@@ -297,6 +304,7 @@ function tick() { const now = performance.now(), dt = S.menuOpen ? 0 : Math.min(
     if (END.on) endStep(dt);
     else if (homeStep(dt, END, person)) {}/* (2026-12-13, the owner: home life after the ending: Mark and Emily live in the flat, js/homelife.js; false out of the flat, then the line below hides them) */
     else if (END.after) { if (!S.indoor) { END.after = false; hideBoth(); } else { P.Mark.mood = P.Emily.mood = 6; P.Mark.lookAt = P.Emily.lookAt = null; seat(dt, () => 'doze'); if (END.afterAt && dog.pos.distanceTo(END.afterAt) < 0.35 && dog.speed < 0.15) dog.curlWant = true; } }
+    dog.noSink = !!((END.on && END.crept) || END.after);/* (2026-12-13, the owner: Miko seen curled up between them, on the cushion) */
     if (FSET) FSET.grp.userData.portalKeep = !!(END.on || END.after);/* (the flat's portal culling leaves every set outside the flat out when the glazing isn't in view: the people's one draw stays in while they're home) */
     chapters(dt); homeward(dt);
   } catch (e) { console.warn('[story]', e); MEM.on && memEnd(); } }

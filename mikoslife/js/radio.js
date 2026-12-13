@@ -173,6 +173,7 @@ export function toggleRadio(v) {
 export const radioOpen = () => R.open;
 export const radioRefresh = () => paint();
 export const radioStation = () => R.st;
+export const radioEl = () => R.audio;/* (2026-12-13, the owner: dream sound: dreamsound.js hears the station through the dream) */
 export const radioOn = () => !!R.live && R.st > 0;/* (playing: a station tuned this session, not only the one remembered: the balcony radio's dial, homevibe.js) */
 /* the opening hands Miko her radio: its chip shows, with the new dot, until she opens it */
 export function giveRadio() { R.fresh = true; R.gift = true; paint(); }

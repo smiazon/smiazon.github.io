@@ -913,7 +913,7 @@ function updateSound(dt) {
   const ctx = AU.ctx; if (!ctx) return; if (!FA.el) initSound(); if (!FA.bus) return;
   if (FA.retry && ctx.state === 'running') { FA.retry = false; FA.el.play().then(() => { FA.ok = true; }).catch(() => { FA.retry = true; }); }
   if (ctx.state !== 'running') return;/* (a held context's clock stands still: every frame's ramps would pile up on its timeline, ~3 ms a frame after a few minutes) */
-  const now = ctx.currentTime, cam = camera.position, L = ctx.listener;
+  const now = ctx.currentTime, cam = AU.dreamEar || camera.position, L = ctx.listener;/* (2026-12-13, the owner: dream sound: her ears stay in bed while she dreams, so the flat's TV and the street sound as they did at bedtime) */
   const fw = _v.set(0, 0, -1).applyQuaternion(camera.quaternion); if (!Number.isFinite(cam.x + cam.y + cam.z + fw.x + fw.y + fw.z)) return;/* (a camera caught mid-cut with no position yet: skip a frame rather than throw out of the whole frame) */
   if (L.positionX) { L.positionX.setTargetAtTime(cam.x, now, 0.03); L.positionY.setTargetAtTime(cam.y, now, 0.03); L.positionZ.setTargetAtTime(cam.z, now, 0.03); L.forwardX.setTargetAtTime(fw.x, now, 0.03); L.forwardY.setTargetAtTime(fw.y, now, 0.03); L.forwardZ.setTargetAtTime(fw.z, now, 0.03); L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
   else { L.setPosition(cam.x, cam.y, cam.z); L.setOrientation(fw.x, fw.y, fw.z, 0, 1, 0); }

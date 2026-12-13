@@ -172,7 +172,7 @@ function stopAll() { for (const o of vids) if (o && !o.el.paused) o.el.pause(); 
 // the channel on screen and its two neighbours keep playing (silently) while the set is on, so flipping either way is instant —
 // seeking into the long 1080p episodes takes seconds; the others pause where they are and pick up from there
 function warm() { const live = new Set(); for (const T of TVS) if (T.on) for (const d of [0, 1, CH.length - 1]) live.add((T.ch + d) % CH.length);/* (each set's channel and its neighbours) */
-  for (let i = 0; i < CH.length; i++) { if (CH[i].con) continue; if (live.has(i) && S.indoor) { const o = vid(i); route(o); if (o.el.paused) o.el.play().catch(() => {}); } else if (vids[i] && !vids[i].el.paused) vids[i].el.pause(); } }
+  for (let i = 0; i < CH.length; i++) { if (CH[i].con) continue; if (live.has(i) && (S.indoor || S.dreamOn)) { const o = vid(i); route(o); if (o.el.paused) o.el.play().catch(() => {}); } else if (vids[i] && !vids[i].el.paused) vids[i].el.pause(); } }
 function tune(i, quiet) {
   H.ch = (i + CH.length) % CH.length; H.staticT = 0.55; H.waitT = 0; if (!quiet) staticSound(); warm();
   const c = CH[H.ch]; toast(`${H.ch + 1} · ${c.name}`); }
@@ -368,7 +368,8 @@ export function updateHome(dt) {
   // the sets: each its own picture and its own sound; the LED strip behind the living room's follows its picture
   hudPlane.visible = false; if (hud2) hud2.visible = false;
   if (!TVS[0].on && !TVS[1].on) { for (const o of vids) if (o) { if (o.gain) o.gain.gain.value = 0; if (o.gain2) o.gain2.gain.value = 0; } for (const m of glowM) m.color.setRGB(0, 0, 0); glowL.i = 0; if (H.full) setFull(false); return; }
-  if (!indoor) { if (H.warmIn) { stopAll(); H.warmIn = false; } } else if (!H.warmIn || (H.wk = (H.wk || 0) + 1) % 60 === 0) { warm(); H.warmIn = true; }
+  const tvIn = indoor || !!S.dreamOn;/* (2026-12-13, the owner: dream sound: a set left on at bedtime keeps playing through the dream) */
+  if (!tvIn) { if (H.warmIn) { stopAll(); H.warmIn = false; } } else if (!H.warmIn || (H.wk = (H.wk || 0) + 1) % 60 === 0) { warm(); H.warmIn = true; }
   const fr = H.frame++, R = [null, null]; let conDone = false;
   for (let k = 0; k < 2; k++) { const T = TVS[k], mesh = k ? FURN.screen2 : screen; if (!mesh) continue; if (!T.on) { mesh.material = k ? FURN.off : offM; continue; }
     const c = CH[T.ch], ov = !c.con ? vids[T.ch] : null, loading = !!ov && (ov.el.readyState < 3 || ov.el.seeking) && (T.waitT = (T.waitT || 0) + dt) < 12;/* static until the picture is really there */
@@ -380,7 +381,7 @@ export function updateHome(dt) {
     R[k] = { col, fEl, fAsp, px: fEl === T.stC }; }
   { const F = R[H.tv === 2 ? 1 : 0]; if (H.full && F && F.fEl) fullFrame(F.fEl, F.fAsp, F.px); }
   // the picture's sound: from each set showing it, through the flat's walls (audio.js), silent outside it
-  for (let i = 0; i < vids.length; i++) { const o = vids[i]; if (!o) continue; const w = T => indoor && AU.on && T.on && i === T.ch && T.staticT <= 0 && !CH[i].con ? 0.85 : 0, w0 = w(TVS[0]), w1 = w(TVS[1]);
+  for (let i = 0; i < vids.length; i++) { const o = vids[i]; if (!o) continue; const w = T => tvIn && AU.on && T.on && i === T.ch && T.staticT <= 0 && !CH[i].con ? 0.85 : 0, w0 = w(TVS[0]), w1 = w(TVS[1]);
     if (o.gain) o.gain.gain.value = damp(o.gain.gain.value, w0, 6, dt); if (o.gain2) o.gain2.gain.value = damp(o.gain2.gain.value, w1, 6, dt); if (!o.gain) o.el.volume = clamp(Math.max(w0, w1) * H.vol, 0, 1); }
   // LED glow follows the living room's picture (dark with it off)
   const col = TVS[0].on ? R[0] && R[0].col : ZONES.map(() => [0, 0, 0]);

@@ -13,6 +13,7 @@ import { S, THREE, camera, renderer, sceneDepth, setStyle, APTU, damp, scene, FI
 import { APT, heightAt } from './world.js';
 import { dog, D, fx, softFx, setGlasses } from './actors.js';
 import { AU, sfx } from './audio.js';
+import { dreamSound, prepDreamSound } from './dreamsound.js';/* (2026-12-13, the owner: what was playing goes on, dreamy) */
 import { HUMAN_VISION, wear } from './glasses.js';
 import { setRadioDuck } from './radio.js';
 import { napEnd } from './home.js';
@@ -254,7 +255,7 @@ function toDream() {
   try { window.__miko.setCam(dog.yaw + Math.PI, 0.22, 3.2); window.__miko.camFree(); } catch (e) {}
   Z.pal = S.pal || 0; try { setStyle(HUMAN_VISION >= 0 ? HUMAN_VISION : 0); setGlasses(null); } catch (e) {}/* (no glasses: the town as it is, then the dream's own colour over it) */
   Z.flyWas = !!S.mikoFly; S.mikoFly = false; S.dreamOn = true; Z.fly = 0; Z.glide = false; Z.air = 0; Z.runT = 0; Z.biped = 0; dog.biped = 0; Z.jumpQ = 0; Z.float = false; Z.floatT = 0;
-  setRadioDuck(0); duckStreet(0.12); lp(20000, 1.5); padOn(); crowd(true); return true;
+  setRadioDuck(1); duckStreet(0.85);/* (2026-12-13, the owner: the station and the street go on into the dream, through dreamsound.js) */ lp(20000, 1.5); padOn(); crowd(true); return true;
 }
 function toBed() {
   const P = APT, b = Z.back; if (!P || !P.group || !b) return;
@@ -303,6 +304,10 @@ function powers(dt) {
 // ---------------------------------------------------------------- every frame (main.js, after updateHome)
 S.dreamTick = (rdt, dt) => {
   chain(); const now = performance.now() / 1000; Z.t += rdt;
+  { const st = Z.st, sk = st === 'reveal' ? sm(0, REVEAL * 0.85, Z.t) : st === 'dream' ? 1 : st === 'wake' ? Math.max(0, 1 - Z.t / 1.5) : 0;/* (in over the reveal, out as she wakes) */
+    if (st === 's1' || st === 's2' || st === 'close' || st === 'outline') { prepDreamSound(); AU.dreamEar = camera.position.clone(); }/* (her ears stay in bed: festival.js sets the listener there) */
+    else if (st === 'idle' || st === 'stretch') AU.dreamEar = null;
+    dreamSound(sk, rdt); }
   let prompt = '', fill = 0;
   switch (Z.st) {
     case 'idle': {

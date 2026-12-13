@@ -361,4 +361,4 @@ export const ROUTE = { set(x, z, o = {}) { return setWaypoint({ x, z, label: o.l
   home(o = {}) { if (!APT.door) return null; return setWaypoint({ x: APT.door[0], z: APT.door[1], label: o.label ?? 'Home', indoor: false }); },
   get: () => NAV.wp, on(fn) { const h = e => fn(e.detail); addEventListener('miko-arrived', h); return () => removeEventListener('miko-arrived', h); } };
 window.__mikoNav = { ROUTE, setObjective, clearObjective, setWaypoint, clearWaypoint, flatXZ, flatSpot, flatSpots, NAV, G, PLAN };
-export const walkRoute = (sx, sz, tx, tz) => G.ready ? townRoute(sx, sz, tx, tz) : null;/* (2026-12-13, the owner: the walk with Mark and Emily: its way along the streets, js/homewalk.js) */
+export const walkRoute = (sx, sz, tx, tz) => G.ready ? townRoute(sx, sz, tx, tz) : null, walkGrid = () => { if (!G.ready) { const k = GB.ms; GB.ms = 45; gridStep(2000); GB.ms = k; } return G.ready; };/* (read fast while the screen is black) *//* (2026-12-13, the owner: the walk with Mark and Emily: its way along the streets, js/homewalk.js) */

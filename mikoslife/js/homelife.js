@@ -19,13 +19,15 @@ import { AU, recPlay, occIn } from './audio.js';
 import { FURN } from './homefurn.js';
 import { CLK } from './daytime.js';
 import { has as hasMedia } from './media.js';
-import { TO_MIKO, ASK, CHAT } from './homelines.js';
+import { TO_MIKO, ASK, CHAT, TOPICS, MIKO_NAMES, WALK_YES } from './homelines.js';
 
 const PI = Math.PI, TAU = PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, rnd = (a, b) => a + Math.random() * (b - a), pick = A => A[Math.floor(Math.random() * A.length)];
 const angD = (a, b) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
 const turn = (a, b, k) => { const d = angD(a, b); return Math.abs(d) <= k ? b : a + Math.sign(d) * k; };
 let HM = null, FA = null, HP = null, HV = null;/* home.js (the TVs), flatact.js (the X choice, the taps), homeplay.js, homevibe.js: loaded late (story.js is in their import tree) */
 Promise.all([import('./home.js'), import('./flatact.js'), import('./homeplay.js'), import('./homevibe.js')]).then(([a, b, c, d]) => { HM = a; FA = b; HP = c; HV = d; regTalk(); }).catch(e => console.warn('[homelife]', e));
+let WALKF = null;/* homewalk.js: the walk, the three of them (2026-12-13, the owner) */
+import('./homewalk.js').then(m => { WALKF = m.makeWalk({ PPL, LIVE, say: (p, t) => say(p, t), log: (w, e) => log(w, e), fillM: th => fillM(th), abortAll: () => abortAll(), hideAll: () => hideAll(), home: () => homeAgain(), both: () => [PPL.Mark, PPL.Emily] }); }).catch(e => console.warn('[homelife] walk', e));
 
 const FY = () => APT.fy || 0;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _h = new THREE.Vector3();
@@ -280,11 +282,24 @@ function say(p, txt, life) { const d = bubbleEl(p.who); d.lastChild.textContent 
 function bubbles(dt) { const hide = !LIVE.shown || S.tvFocus || document.body.classList.contains('tvfocus') || document.body.classList.contains('storyend') || document.body.classList.contains('pausemenu') || S.menuOpen;
   for (const who in BUB.els) { const d = BUB.els[who]; if (!d) continue; d._t += dt; const p = PPL[who]; if (hide || d._t > d._life || !p.vis) { d.style.opacity = 0; continue; }
     if (p.b && p.b.slot >= 0 && p.b.hand) { p.b.hand(2, _h); _h.y += 0.32; } else W(p.u, p.y + 1.9, p.v, _h); const far = _h.distanceTo(camera.position); _h.project(camera);
-    if (_h.z > 1 || far > 14) { d.style.opacity = 0; continue; } const x = (_h.x * 0.5 + 0.5) * innerWidth, y = (-_h.y * 0.5 + 0.5) * innerHeight, hw = (d.offsetWidth || 240) / 2 + 12;
+    if (_h.z > 1 || far > (WALKF && WALKF.on() ? 45 : 14)) { d.style.opacity = 0; continue; } const x = (_h.x * 0.5 + 0.5) * innerWidth, y = (-_h.y * 0.5 + 0.5) * innerHeight, hw = (d.offsetWidth || 240) / 2 + 12;
     d.style.left = clamp(x, hw, innerWidth - hw) + 'px'; d.style.top = Math.max(80, y) + 'px'; const a = Math.min(1, d._t / 0.3, (d._life - d._t) / 0.5); d.style.opacity = a; d.style.transform = `translate(-50%,-100%) scale(${0.92 + 0.08 * Math.min(1, d._t / 0.3)})`; } }
 /* a thread of small talk while they sit together: every 5-9 s the next line, the speaker talking, the other nodding or laughing */
-function chatStart(kind) { const T = CHAT[kind] || CHAT.tv, used = LIVE.used || (LIVE.used = {}); let th = pick(T), n = 0; while (used[kind] === th && n++ < 6) th = pick(T); used[kind] = th; LIVE.chat = { th, i: 0, t: rnd(1.5, 3), kind, n: 0 }; }
-function chatStep(dt) { const C = LIVE.chat; if (!C) return; C.t -= dt; if (C.t > 0) return; if (C.i >= C.th.length) { C.n++; if (C.n > 3) { LIVE.chat = null; return; } const T = CHAT[C.kind] || CHAT.tv; let th = pick(T), k = 0; while (th === C.th && k++ < 5) th = pick(T); C.th = th; C.i = 0; C.t = rnd(9, 16); return; }
+/* (2026-12-13, the owner: more to talk about) the next conversation: the moment's own (tea, TV...) or, as often, a topic one of them brings up.
+   Each pool is a shuffled bag: nothing comes round again till the rest of its pool has been said; a topic that comes back takes its next wording */
+const BAGS = {}, TOPN = {};
+function fromBag(k, list) { let b = BAGS[k]; if (!b || !b.length) { b = BAGS[k] = list.map((_, i) => i); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } } return b.pop(); }
+export const mikoName = () => pick(MIKO_NAMES);
+export const fillM = th => th.map(([w, t]) => [w, t.replace(/\{m\}/g, () => mikoName())]);/* ({m}: a pet name for her, a fresh one each line) */
+function nextThread(kind) { if (Math.random() < 0.5) { const tp = TOPICS[fromBag('topics', TOPICS)], n = TOPN[tp.k] = (TOPN[tp.k] || 0) + 1, th = fillM(tp.v[(n - 1) % tp.v.length]); if (tp.walk) th.walk = true; return th; }
+  const T = CHAT[kind] || CHAT.tv; return fillM(T[fromBag('c_' + kind, T)]); }
+function chatStart(kind) { LIVE.chat = { th: nextThread(kind), i: 0, t: rnd(1.5, 3), kind, n: 0 }; }
+function chatStep(dt) { const C = LIVE.chat; if (!C) return; C.t -= dt; if (C.t > 0) return;
+  if (C.i >= C.th.length) {
+    /* "should we walk her together?" ... "maybe later": half the time Emily wins, and they go (homewalk.js) */
+    if (C.th.walk && !C.th.yes && Math.random() < 0.5 && WALKF && WALKF.can()) { const y = fillM(pick(WALK_YES)); y.yes = true; y.go = true; C.th = y; C.i = 0; C.t = 1.6; return; }
+    if (C.th.go) { LIVE.chat = null; WALKF.start(); return; }
+    C.n++; if (C.n > 3) { LIVE.chat = null; return; } C.th = nextThread(C.kind); C.i = 0; C.t = rnd(9, 16); return; }
   const [who, txt] = C.th[C.i++]; say(PPL[who], txt); C.t = clamp(2.2 + txt.length * 0.06, 2.6, 5) + rnd(0.6, 1.6); }
 const chatStop = () => { LIVE.chat = null; };
 /* the seated clip while talking: talking when it's their line, else what they're doing */
@@ -507,9 +522,18 @@ function init() { LIVE.init = true; if (!G.built) buildGrid(); buildProps(); con
   else { place(M, SEAT.pcM, 'sitLean'); place(E, SEAT.couchE, 'book'); start(M, 'pc', A.pc(M)); start(E, 'readCouch', (function* () { try { let t = 0; const T = rnd(30, 60); while (t < T) { t += yield; E.clip = talking(E) ? 'sitTalk' : 'book'; } E.carry = 'book'; yield* go(E, SPOT.standE.u, SPOT.standE.v, { a: SPOT.standE.a }); yield* hold(E, 'lift', 0.8); } finally { E.carry = null; } })()); LIVE.sh = rnd(50, 90); }
   LIVE.fromEnd = false; log('both', 'home life begins'); }
 addEventListener('miko-ending', () => { LIVE.fromEnd = true; LIVE.init = false; LIVE.dozeT = rnd(30, 50); for (const p of [PPL.Mark, PPL.Emily]) { if (p.co) try { p.co.return(); } catch (e) {} p.co = null; p.seat = null; p.next.length = 0; } LIVE.shared = null; chatStop(); });
+/* everything they're doing, stopped (the walk's way out) */
+function abortAll() { for (const p of [PPL.Mark, PPL.Emily]) { if (p.co) try { p.co.return(); } catch (e) {} p.co = null; for (const k of [...p.locks]) unlock(p, k); p.seat = null; p.carry = null; p.react = 0; p.next.length = 0; p.done = true; } LIVE.shared = null; chatStop(); gtrMusic(false); }
+/* back in from the walk: the two of them just inside the front door, Miko in the hall; then on with their day */
+function homeAgain() { const ey = APT.entryYaw || 0, ex = APT.entry ? APT.entry[0] : 0, ez = APT.entry ? APT.entry[1] : 0;/* (ahead of Miko as she comes in, so the camera behind her never starts inside one of them) */
+  const at = (f, l) => { const [u, v] = APT.toLocal(ex + Math.sin(ey) * f + Math.cos(ey) * l, ez + Math.cos(ey) * f - Math.sin(ey) * l); return nearestFree(u, v, 1.2) || [u, v]; };
+  const ang = Math.atan2(Math.sin(ey - APT.group.rotation.y), Math.cos(ey - APT.group.rotation.y));
+  for (const [p, [u, v]] of [[PPL.Emily, at(1.7, -0.45)], [PPL.Mark, at(2.1, 0.5)]]) { p.co = null; p.seat = null; p.carry = null; p.react = 0; p.u = u; p.v = v; p.y = 0; p.a = ang; p.look = 0; p.clip = 'idle'; p.reset = true; p.next.length = 0; p.last = ''; p.vis = false; }
+  LIVE.shared = null; chatStop(); LIVE.sh = rnd(80, 140); LIVE.init = true; log('both', 'home from the walk'); }
 const dreaming = () => { const z = window.__mikoDream; return !!(z && z.st && z.st !== 'idle'); };
 export function step(dt, END, person) {
   if (!APT.group || !APT.toLocal) return false; const st = window.__mikoStory, s = st && st.story && st.story(); if (!s || !s.end) return false;
+  if (WALKF && WALKF.on()) { const M = person('Mark'), E = person('Emily'); if (!M || !E || !M.ready || !E.ready) return false; END.after = true; LIVE.on = true; LIVE.shown = true; WALKF.step(dt, M, E); return true; }/* (out on the walk: homewalk.js has them) */
   if (!S.indoor) { if (LIVE.shown) { LIVE.shown = false; pauseOut(); } LIVE.on = false; return false; }/* (out: story.js hides them, END.after) */
   if (LIVE.dozeT > 0 && END.after) { LIVE.dozeT -= dt * LIVE.spd; LIVE.on = false; return false; }/* (just after the ending: story.js's own dozing pose a while) */
   const M = person('Mark'), E = person('Emily'); if (!M || !E || !M.ready || !E.ready) return false; PPL.Mark.b = M; PPL.Emily.b = E; END.after = true; LIVE.on = true;
@@ -525,7 +549,7 @@ HOOK.ends.push(() => { const now = performance.now(), dt = Math.min(0.05, (now -
   bubbles(S.menuOpen ? 0 : dt); });
 
 // ---------------------------------------------------------------- the dev API (tests): force a thing, speed time up, see the locks and the log
-window.__mikoHome = { PPL, LOCKS, LOG, LIVE, G, SEAT, SPOT, BATH, PR, step, lockOut, buildGrid, route, nearestFree, hideBox,
+window.__mikoHome = { PPL, LOCKS, LOG, LIVE, G, SEAT, SPOT, BATH, PR, step, walk: () => WALKF ? WALKF.start() : false, walkState: () => WALKF && WALKF.WK, topics: () => ({ BAGS, TOPN }), lockOut, buildGrid, route, nearestFree, hideBox,
   force: (who, act) => { const p = PPL[who]; if (!p) return false; return startSolo(p, act); },
   shared: (name, who) => startShared(name, who ? PPL[who] : undefined),
   speed: k => { LIVE.spd = k || 1; return LIVE.spd; }, talk: who => talkTo(who), say: (who, t) => say(PPL[who], t),

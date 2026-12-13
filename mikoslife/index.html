@@ -977,6 +977,10 @@ html.touch .mk-brand{left:max(20px,calc(env(safe-area-inset-left) + 16px))}
 #achtoast,body.pausemenu #achtoast{left:var(--sa-l)!important;right:auto!important;transform:translateX(calc(-100% - 60px))!important;transition:transform .5s var(--mk-ease,ease)!important}
 #achtoast.on,body.pausemenu #achtoast.on{transform:none!important}
 body.pausemenu #achtoast{left:auto!important;right:var(--sa-r)!important;transform:translateX(calc(100% + 60px))!important}
+/* (2026-12-13, the owner: "i see an achievement box closing first" when the menu closes) the waiting toast swaps sides with the ESC menu (right while it's up,
+   left after), so its .5s slide crossed the whole screen on every open and close. Hidden while it waits; visibility goes .5s late so its own slide out still shows */
+html body #achtoast:not(.on){visibility:hidden;transition:transform .5s var(--mk-ease,ease),visibility 0s linear .5s!important}
+html body #achtoast.on{visibility:visible;transition:transform .5s var(--mk-ease,ease),visibility 0s!important}
 /* the message slot: one anchor for all of them */
 #obline,#keycap,#obprompt,#homeprompt,#prompt,#rideprompt,.mk-prompt,#tvhint,#scent{bottom:var(--slot-lift,var(--slot-b))!important}
 .slotm:not(.slotwin){opacity:0!important;pointer-events:none!important}

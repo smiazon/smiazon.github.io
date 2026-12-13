@@ -135,6 +135,7 @@ function townRoute(sx, sz, tx, tz) {
   if (!G.ready) return [[sx, sz], [tx, tz]];/* (the grid still being read: a straight line meanwhile) */
   const W = G.w, H = G.h, s = snap(G.cost, W, H, Math.floor((sx - G.x0) / CS), Math.floor((sz - G.z0) / CS), 8), t = snap(G.cost, W, H, Math.floor((tx - G.x0) / CS), Math.floor((tz - G.z0) / CS), 25);
   if (s < 0 || t < 0) return [[sx, sz], [tx, tz]]; const p = astar(G.cost, W, H, s, t, 10, 600000, 8); if (!p) return [[sx, sz], [tx, tz]];
+  NAV.end = cellPt(t);/* (2026-12-13, the owner: waypoint goes on arriving) the reachable spot nearest the pin: a pin on a roof snaps up to 50 m away */
   const P = pull(G.cost, W, p, 80, G.q).map(cellPt); P[0] = [sx, sz]; P.push([tx, tz]); return P;/* (no corner rounding: a rounded corner would cut into the building it goes round) */
 }
 
@@ -198,6 +199,7 @@ export function planBig() {
 function flatRoute(su, sv, tu, tv) {
   if (!PLAN.cost) return null; const W = PW, H = PH, s = snap(PLAN.cost, W, H, Math.floor((su - PU0) / PC), Math.floor((sv - PV0) / PC), 6), t = snap(PLAN.cost, W, H, Math.floor((tu - PU0) / PC), Math.floor((tv - PV0) / PC), 12);
   if (s < 0 || t < 0) return null; const p = astar(PLAN.cost, W, H, s, t, 1, 60000); if (!p) return null;
+  { const e = flatXZ(PU0 + (t % W + 0.5) * PC, PV0 + (((t / W) | 0) + 0.5) * PC); NAV.end = [e.x, e.z]; }/* (2026-12-13: the open floor nearest a pin dropped on furniture) */
   const P = p.map(c => [PU0 + (c % W + 0.5) * PC, PV0 + (((c / W) | 0) + 0.5) * PC]); P[0] = [su, sv]; P.push([tu, tv]);
   return chaikin(chaikin(simplify(P, 0.08))).map(([u, v]) => { const w = flatXZ(u, v); return [w.x, w.z]; });
 }
@@ -276,11 +278,14 @@ export function updateNav(dt, T) {
   const px = d.pos.x, pz = d.pos.z, inn = !!S.indoor;
   // arrived: the waypoint goes (a soft sound); an objective stays until its owner clears it
   const dd = Math.hypot(tg.x - px, tg.z - pz), arr = tg.indoor ? 0.7 : 6; NAV.near = dd;
-  if (!!tg.indoor === inn && dd < arr) { if (tg === NAV.wp) { const w = NAV.wp; NAV.wp = null; NAV.rKey = ''; mk.wp.pop(); NAV.pop = { x: w.x, z: w.z, indoor: !!w.indoor, t: performance.now() / 1000 }; try { sfx('arrive'); } catch (e) {}
+  /* (2026-12-13, the owner: "when you reach your waypoint the waypoint disappears") a pin on a building, a roof or the sofa can't be reached within arr: the route
+     ends at the nearest open spot (NAV.end, up to 50 m off outside), so standing there counts as arriving too. Only the route made for this pin (NAV.endKey) */
+  const ek = (tg === NAV.wp ? 'w' : 'o') + (inn ? 'i' : 't') + tg.x.toFixed(1) + ',' + tg.z.toFixed(1), atEnd = NAV.end && NAV.endKey === ek && Math.hypot(NAV.end[0] - px, NAV.end[1] - pz) < (inn ? 0.6 : 4);
+  if (!!tg.indoor === inn && (dd < arr || atEnd)) { if (tg === NAV.wp) { const w = NAV.wp; NAV.wp = null; NAV.rKey = ''; mk.wp.pop(); NAV.pop = { x: w.x, z: w.z, indoor: !!w.indoor, t: performance.now() / 1000 }; try { sfx('arrive'); } catch (e) {}
       try { dispatchEvent(new CustomEvent('miko-arrived', { detail: { x: w.x, z: w.z, label: w.label || '' } })); } catch (e) {} NAV.route = null; return; }/* (the marker pops away; window 'miko-arrived' for the story) */ NAV.route = null; return; }
   const key = (tg === NAV.wp ? 'w' : 'o') + (inn ? 'i' : 't') + tg.x.toFixed(1) + ',' + tg.z.toFixed(1);
   if (key === NAV.rKey && NAV.route && NAV.rAge < (G.solid || inn ? 30 : 4)) {/* (while the grid is still being read: found again every few seconds) */ const off = onRoute(px, pz); if (off < (inn ? 0.9 : 9)) return; if (NAV.rAge < 1) return; }/* still on it */
-  NAV.rKey = key; NAV.rAge = 0; NAV.rIn = inn;
+  NAV.rKey = key; NAV.rAge = 0; NAV.rIn = inn; NAV.end = null; NAV.endKey = key;/* (townRoute / flatRoute fill NAV.end when they find a way) */
   if (inn) { if (!planReady()) { NAV.route = null; return; } const [su, sv] = flatUV(px, pz); let tu, tv; if (tg.indoor) [tu, tv] = flatUV(tg.x, tg.z); else[tu, tv] = [2.88, -1.0];/* outside: out the front door first */ NAV.route = flatRoute(su, sv, tu, tv); }
   else { let tx = tg.x, tz = tg.z; if (tg.indoor && APT.door) [tx, tz] = APT.door;/* home: to the street door */ NAV.route = townRoute(px, pz, tx, tz); }
   NAV.seg = 0;
@@ -356,3 +361,4 @@ export const ROUTE = { set(x, z, o = {}) { return setWaypoint({ x, z, label: o.l
   home(o = {}) { if (!APT.door) return null; return setWaypoint({ x: APT.door[0], z: APT.door[1], label: o.label ?? 'Home', indoor: false }); },
   get: () => NAV.wp, on(fn) { const h = e => fn(e.detail); addEventListener('miko-arrived', h); return () => removeEventListener('miko-arrived', h); } };
 window.__mikoNav = { ROUTE, setObjective, clearObjective, setWaypoint, clearWaypoint, flatXZ, flatSpot, flatSpots, NAV, G, PLAN };
+export const walkRoute = (sx, sz, tx, tz) => G.ready ? townRoute(sx, sz, tx, tz) : null;/* (2026-12-13, the owner: the walk with Mark and Emily: its way along the streets, js/homewalk.js) */

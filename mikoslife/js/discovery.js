@@ -11,6 +11,7 @@ import {camClear,camColAt} from './camcol.js';
 import {Q} from './quality.js';
 import {sfx} from './audio.js';
 import {setRadioDuck} from './radio.js';
+import {tip,learn} from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 
 /* each place: its lines (t); what the film looks at, a fixed point in the world (at: the landmark itself, measured 2026-12-08, never
    where Miko stands), the side it is seen from (face: the find spot's side), how tall it is from the ground (h), where its icon starts
@@ -64,9 +65,13 @@ const free=()=>document.body.classList.contains('playing')&&!S.cine&&!S.fly&&!S.
 export function offerFilm(p){if(!LORE[p.id])return;if(!pr){pr=document.createElement('div');pr.id='dprompt';pr.style.opacity=0;
     if(Q.touch){pr.className='tap';pr.textContent='View discovery';pr.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(prPlace&&free())playFilm(prPlace);});}
     else{pr.className='mk-prompt';pr.innerHTML='<b>Tab</b>view discovery';}document.body.appendChild(pr);}
-  prPlace=p;clearTimeout(prT);clearTimeout(prOff);prT=setTimeout(()=>{if(prPlace===p)pr.style.opacity=1;},2600);prOff=setTimeout(hidePrompt,10600);}
-function hidePrompt(){clearTimeout(prT);clearTimeout(prOff);prPlace=null;if(pr)pr.style.opacity=0;}
-addEventListener('keydown',e=>{if(e.code!=='Tab'||!prPlace||!pr||pr.style.opacity==='0'||e.repeat)return;if(!free())return;e.preventDefault();e.stopImmediatePropagation();playFilm(prPlace);},true);
+  prPlace=p;clearTimeout(prT);clearInterval(prOff);prLeft=8000;prT=setTimeout(()=>{if(prPlace!==p)return;
+    /* (2026-12-13, the owner: learn-by-doing tips) the prompt's 8 s are counted only while it can be used: the glasses case, the map or a page first holds it, never loses the film. The tip only for the case: the map hides lines, and once it shuts the prompt is back */
+    prOff=setInterval(()=>{if(prPlace!==p){clearInterval(prOff);return;}const f=free();pr.style.opacity=f?1:0;if(f&&(prLeft-=250)<=0)hidePrompt();
+      else if(!f&&open('specs')&&!Q.touch)tip('tab-film-case','Close the case, then {film}',{keys:true,ttl:8,ok:()=>!!prPlace});},250);},2600);}
+function hidePrompt(){clearTimeout(prT);clearInterval(prOff);prPlace=null;if(pr)pr.style.opacity=0;}
+let prLeft=0;
+addEventListener('keydown',e=>{if(e.code!=='Tab'||!prPlace||!pr||e.repeat)return;if(!free()){if(open('specs'))tip('tab-film-case','Close the case, then {film}',{keys:true,ttl:8,ok:()=>!!prPlace});return;}/* (2026-12-13, the owner: learn-by-doing tips) */if(pr.style.opacity==='0')return;e.preventDefault();e.stopImmediatePropagation();learn('tab-film-case');playFilm(prPlace);},true);
 
 // ---------------------------------------------------------------- the shots
 const V=(x,y,z)=>[x,y,z],dist=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
@@ -142,7 +147,8 @@ function finish(near){if(!F.on)return;F.on=false;removeEventListener('keydown',o
   S.camOut=null;S.cine=false;if(near)S.camEase=1.3;else S.camSnap=true;
   const veil=$('.veil');if(near)veil.style.opacity=0;else{veil.style.transition='opacity .45s';requestAnimationFrame(()=>{veil.style.opacity=0;});}
   root.classList.remove('in');$('.ti').classList.remove('on');$('.sub').classList.remove('on');document.body.classList.remove('dfilm');
-  setTimeout(()=>{if(F.on)return;root.classList.remove('on');veil.style.transition='';},800);try{setRadioDuck(1);}catch(e){}}
+  setTimeout(()=>{if(F.on)return;root.classList.remove('on');veil.style.transition='';},800);try{setRadioDuck(1);}catch(e){}
+  if(window.__mikoLock)window.__mikoLock();}/* (2026-12-13, the owner: learn-by-doing tips) back to Miko: the mouse back to looking round (a key that skipped is a gesture; a film that ran out is not: then the click tip) */
 export const filmOn=()=>F.on;
 const place=async id=>(await import('./explore.js')).PLACES.find(q=>q.id===id);
 window.__mikoFilm={play:async id=>{const p=await place(id);if(p)playFilm(p);},offer:async id=>{const p=await place(id);if(p)offerFilm(p);},plan:async id=>{const p=await place(id);return p&&plan(p,LORE[id]);},seen:async(id,c)=>{const p=await place(id),S=subject(p,LORE[id]);camColAt(S.x,S.Y(0.4),S.z);return {seen:seen(c,S),air:airAt(c[0],c[1],c[2]),S};},F};/* (tests) */

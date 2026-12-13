@@ -16,7 +16,8 @@ import { glassesTitle, wear } from './glasses.js';
 import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
 import { STORY_VIEW } from './story.js';/* (2026-12-12: the Story page, chapters and what done means) */
 import { CTL_SETTINGS, bindHTML, bindInit, bindSide, shownKey } from './controls.js';/* (2026-12-12: look speed, invert, run, subtitles, motion, contrast; the keys and the pad's buttons) */
-import { GFX_SETTING } from './graphics.js';/* (2026-12-12: High, Balanced, Light) */
+import { GFX_SETTING } from './graphics.js';
+import { tipsOn, setTipsOn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* (2026-12-12: High, Balanced, Light) */
 
 // the message at the very end — edit freely
 export const CREDITS_MESSAGE = [
@@ -71,6 +72,7 @@ export const SETTINGS = [
   { id: 'picture', name: 'Picture', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Sharp' : v === 'fps' ? 'Smooth' : 'Even'/* (never the Graphics row's Balanced) */, get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
   GFX_SETTING,
   { id: 'hud', name: 'HUD', key: 'H', vals: [true, false], lab: v => v ? 'Shown' : 'Hidden', get: () => S.hud !== false, set: v => { S.hud = v; document.body.classList.toggle('nohud', !v); } },
+  { id: 'tips', name: 'Tips', key: '', vals: [true, false], lab: v => v ? 'On' : 'Off', get: tipsOn, set: setTipsOn },/* (2026-12-13, the owner: learn-by-doing tips) a setting: kept by New game */
   ...CTL_SETTINGS,
 ];
 export function stepSetting(id, d = 1) { const s = SETTINGS.find(q => q.id === id); if (!s) return; const n = s.vals.length, i = Math.max(0, s.vals.indexOf(s.get())); s.set(s.vals[s.stop ? Math.max(0, Math.min(n - 1, i + d)) : (i + d + n) % n]); }/* (stop: a level stops at its ends, no wrap from loud to silent) */
@@ -313,14 +315,14 @@ el.querySelectorAll('nav .mk-item').forEach(b => b.onclick = () => { RN.i = RN.i
 $('.back').onclick = back;
 $('.scrim').onclick = () => toggleMenu(false);
 
-export function toggleMenu(v) { const was = M.open; M.open = v === undefined ? !M.open : v; if (M.open !== was) { uiSnd(M.open ? 'open' : 'back'); if (M.open) still(); } S.menuOpen = M.open; el.classList.toggle('open', M.open); document.body.classList.toggle('pausemenu', M.open); closePhoto();
+export function toggleMenu(v) { const was = M.open; M.open = v === undefined ? !M.open : v; if (M.open !== was) { uiSnd(M.open ? 'open' : 'back'); if (M.open) { still(); M.at = performance.now(); } else if (window.__mikoLock) window.__mikoLock(); }/* (2026-12-13, the owner: learn-by-doing tips) closed by Resume, the scrim or Enter: the mouse back to looking round (main.js) */ S.menuOpen = M.open; el.classList.toggle('open', M.open); document.body.classList.toggle('pausemenu', M.open); closePhoto();
   if (M.open) { M.view = null; el.classList.remove('insub'); RN.i = 0; paintRoot(); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} if (M.onOpen) M.onOpen(); } return M.open; }
 export const menuOpen = () => M.open;
 /* while the menu is up, the keys are its own: ↑↓ choose, ↵ open, ←→ change a setting (or go back), ESC back / close */
 addEventListener('keydown', e => { if (!M.open) return; e.stopImmediatePropagation();
   if (photoOpen()) { photoKey(e); e.preventDefault(); return; }
   const c = e.code, sub = !!M.view, N = sub ? SN : RN;
-  if (c === 'Escape' || c === 'Backspace') { if (sub) back(); else toggleMenu(false); }
+  if (c === 'Escape' || c === 'Backspace') { if (sub) back(); else if (!(c === 'Escape' && performance.now() - (M.at || 0) < 300)) toggleMenu(false); }/* (2026-12-13, the owner: learn-by-doing tips) (the Esc that let the mouse go opened it: never closed again by that same press) */
   else if (c === 'ArrowDown' || c === 'KeyS') { if (!N.move(1) && sub) body.scrollBy(0, 70); }
   else if (c === 'ArrowUp' || c === 'KeyW') { if (!N.move(-1) && sub) body.scrollBy(0, -70); }
   else if (c === 'ArrowLeft' || c === 'KeyA') { if (sub && !viewSide(body, SN.cur(), -1)) back(); }

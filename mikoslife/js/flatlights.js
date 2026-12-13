@@ -21,6 +21,7 @@ import { onWipe } from './save.js';
 import { FURN } from './homefurn.js';
 import { TOD } from './daytime.js';
 import { ACCU } from './core.js';
+import { tip, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 
 const KEY = 'miko.lights', NF = 32, PI = Math.PI;
 // ---------------------------------------------------------------- the rooms and their lights (the flat's frame: u across, y over the floor, v deep)
@@ -261,6 +262,7 @@ const hsl = (h, s, l) => _c2.setHSL(((h % 1) + 1) % 1, s, l);
 export function updateLights(dt, L, indoor, tvOn) { if (!LT.built) { if (APT.group && APT.toLocal) build(); if (!LT.built) return; }
   LT.t += dt; const t = LT.t, sc = LT.sc, music = radioOn() || !!tvOn, ph = (t * 2) % 1;/* (Party: 120 a minute when something's playing) */
   if (music && ph < LT.beat) LT.bn = (LT.bn || 0) + 1; LT.beat = ph;
+  LT.music = music; LT.pm = sc === 'party' && music ? (LT.pm || 0) + dt : 0; if (LT.pm > 5) learn('party-music');/* (2026-12-13, the owner: learn-by-doing tips) */
   if (LT.saveT > 0 && (LT.saveT -= dt) <= 0) writeSave();
   const fast = sc === 'party' || sc === 'horror';
   for (const F of LT.fx) { let lv = F.on ? F.lvl : 0, tc = F.col >= 0 ? PC[F.col] : null, ri = ROOMS.findIndex(r => r[0] === F.room);
@@ -373,7 +375,8 @@ PG.addEventListener('change', e => { if (e.target.type === 'range' && LT.open) r
 export function openApp() { if (ACT.on || !LT.built) return; ACT.on = 'lights'; ACT.t = 0; ACT.hint = ''; ACT.onStop = hideApp; S.homeUI = true; LT.open = true; LT.view = 'home'; LT.room = null;
   document.body.classList.add('tvfocus'); try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
   render(); APP.classList.add('on'); requestAnimationFrame(() => APP.classList.add('in')); setTimeout(() => APP.classList.add('in'), 30); click(true); }
-function hideApp() { LT.open = false; APP.classList.remove('in'); if (document.activeElement && APP.contains(document.activeElement)) document.activeElement.blur(); setTimeout(() => { if (!LT.open) APP.classList.remove('on'); }, 320); }
+function hideApp() { if (LT.sc === 'party' && !LT.music) tip('party-music', 'Party dances to music. Try {radio}', { ttl: 10, ok: () => LT.sc === 'party' && !LT.music });/* (2026-12-13, the owner: learn-by-doing tips) without music the Party scene only drifts */
+  LT.open = false; APP.classList.remove('in'); if (document.activeElement && APP.contains(document.activeElement)) document.activeElement.blur(); setTimeout(() => { if (!LT.open) APP.classList.remove('on'); }, 320); }
 export function closeApp() { if (ACT.on === 'lights') stopAct(); else hideApp(); }
 function back() { if (LT.view === 'room') { const r = LT.room; LT.view = 'home'; render(); const f = PG.querySelector(`[data-key="o${r}"]`); if (f) f.focus({ preventScroll: true }); } else closeApp(); }
 // keys while it's open (capture, before home.js and the game): C back a page (then away), X away; Tab, the arrows, Enter and Space are the page's

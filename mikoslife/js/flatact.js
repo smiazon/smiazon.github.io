@@ -260,7 +260,8 @@ function startLava() { if (ACT.on || !FURN.lava) return; ACT.on = 'lava'; ACT.t 
 export function stopAct() { const a = ACT.on; if (!a) return; ACT.on = null; S.homeUI = false; document.body.classList.remove('tvfocus'); dog.sitReq = false;
   if (S.camOverride === lookCam || S.camOverride === lavaCam) S.camOverride = null; S.camSnap = true; camera.near = 0.05; camera.updateProjectionMatrix(); cap.style.opacity = 0;
   if (a === 'look') muffle(false); if (a === 'lava') { loopStop(RUN.calm); RUN.calm = null; dog.hearT = 0; } if (a === 'book') closeBook();
-  if (ACT.onStop) { const f = ACT.onStop; ACT.onStop = null; f(a); } }/* (another module's moment: the lights tablet, flatlights.js) */
+  if (ACT.onStop) { const f = ACT.onStop; ACT.onStop = null; f(a); }/* (another module's moment: the lights tablet, flatlights.js) */
+  if (window.__mikoLock) window.__mikoLock(); }/* (2026-12-13, the owner: learn-by-doing tips) a moment left (the book, a look, the lava lamp, chess, the PC, the lights): the mouse back to looking round, main.js */
 
 // ---------------------------------------------------------------- the book: The Anthropocene Reviewed, on Mark's bedside table. Its text is NOT in the game (it is
 // copyrighted): the reader loads data/book/anthropocene.json, a file kept on the owner's Mac only (git-ignored, never published:

@@ -21,6 +21,7 @@ import { exploreProgress } from './explore.js';
 import { UNLOCK, START, pairForFind } from './glasses.js';
 import { setObjective, clearObjective, NAV } from './nav.js';
 import { MEMORIES, ENDING, CHAPTERS } from './memories.js';
+import { tip, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
 /* the save: filled in with safe defaults, never reset here (a new game clears STATS itself, progress.js resetProgress) */
@@ -56,6 +57,19 @@ const endEl = document.createElement('div'); endEl.id = 'storyend'; endEl.innerH
 let lineT = 0;
 function say(L, ms = 3200) { if (!L) return; lineEl.querySelector('.w').textContent = L[0] || ''; lineEl.querySelector('.t').textContent = L[1] || ''; lineEl.classList.add('on'); clearTimeout(lineT); lineT = setTimeout(hush, ms); }
 function hush() { clearTimeout(lineT); lineEl.classList.remove('on'); }
+/* (2026-12-13, the owner: learn-by-doing tips) skipping a memory or the ending: Enter or Space (the ending: Esc too) HELD 0.6 s, a small ring filling as you
+   hold. Walking, a look round, a click never cut them short any more */
+const HOLD = { k: '', t: 0 }, HOLD_T = 0.6, SKIPK = ['Enter', 'NumpadEnter', 'Space'];
+const holdEl = document.createElement('div'); holdEl.id = 'skiphold'; holdEl.setAttribute('aria-hidden', 'true');
+holdEl.innerHTML = '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" pathLength="1"/><circle class="f" cx="20" cy="20" r="16" pathLength="1"/></svg>';
+{ const st = document.createElement('style'); st.textContent = `#skiphold{position:fixed;right:max(4vw,22px);bottom:max(4vh,22px);z-index:47;width:34px;height:34px;pointer-events:none;opacity:0;transition:opacity .2s}
+#skiphold.on{opacity:1}#skiphold svg{width:100%;height:100%;transform:rotate(-90deg)}#skiphold circle{fill:none;stroke:rgba(247,244,236,.25);stroke-width:2.5}
+#skiphold circle.f{stroke:#f7f4ec;stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:round}`; document.head.appendChild(st); }
+function ring(k) { if (k > 0 && holdEl.parentNode !== (END.on ? endEl : document.body)) (END.on ? endEl : document.body).appendChild(holdEl); holdEl.classList.toggle('on', k > 0); holdEl.querySelector('.f').style.strokeDashoffset = String(1 - Math.min(1, k)); }
+function holdDown(e, esc) { if (e.repeat || !(SKIPK.includes(e.code) || esc && e.code === 'Escape')) return false; if (!HOLD.k) { HOLD.k = e.code; HOLD.t = 0; } return true; }
+function holdUp() { HOLD.k = ''; HOLD.t = 0; ring(0); }
+function holdStep(dt) { if (!HOLD.k) return false; HOLD.t += dt; ring(HOLD.t / HOLD_T); if (HOLD.t < HOLD_T) return false; holdUp(); return true; }
+addEventListener('keyup', e => { if (e.code === HOLD.k) holdUp(); }, true); addEventListener('blur', holdUp);
 
 // ---------------------------------------------------------------- Mark and Emily: two flat people (chars2d.js), dressed the same every time
 const CLIPS = ['walk', 'run', 'idle', 'talk', 'talk2', 'nod', 'laugh', 'point', 'wave', 'clap', 'pat', 'shrug', 'armsX', 'hips', 'hair', 'stretch', 'lift', 'photo', 'dance', 'dance2',
@@ -97,12 +111,12 @@ export function playMemory(p, done) {
   const m = MEMORIES[p && p.id]; if (!m || MEM.on || S.indoor || !peopleReady() || !person('Mark') || !person('Emily')) { if (done) done(); return; }
   const sp = spot(m); Object.assign(MEM, { on: true, m, p, t: 0, out: -1, off: 0, said: false, done, x: sp.x, z: sp.z, y: heightAt(sp.x, sp.z), fx: sp.fx, fz: sp.fz, rx: sp.fz, rz: -sp.fx, t0: performance.now() });
   MEM.T = m.steps.reduce((a, s) => a + s[2], 0); const go = m.steps.reduce((a, s) => a + (s[3] || 0) * s[2], 0); MEM.off = -go / 2;/* (walking across: they start half the way to one side) */
-  dog.sitReq = true; addEventListener('keydown', memKey, true); addEventListener('pointerdown', memKey, true);
+  dog.sitReq = true; holdUp(); addEventListener('keydown', memKey, true);
   const s = story(); s.mem[p.id] = s.mem[p.id] || Date.now(); saveProgress(); }
-function memKey(e) { if (!MEM.on || e.repeat || MEM.t < 1 || MEM.out >= 0) return; MEM.out = 0; MEM.fade = 0.6; }
+function memKey(e) { if (!MEM.on || MEM.t < 1 || MEM.out >= 0) return; if (SKIPK.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); holdDown(e); } }/* (2026-12-13, the owner: learn-by-doing tips) (Esc stays the menu's: the memory waits under it) */
 function memStep(dt) {
   const m = MEM.m; MEM.t += dt; let tt = MEM.t, st = m.steps[m.steps.length - 1]; for (const s of m.steps) { if (tt < s[2]) { st = s; break; } tt -= s[2]; }
-  if (MEM.out < 0 && MEM.t >= MEM.T) { MEM.out = 0; MEM.fade = 1.3; } if (MEM.out >= 0) MEM.out += dt;
+  if (MEM.out < 0 && MEM.t >= MEM.T) { MEM.out = 0; MEM.fade = 1.3; } if (MEM.out < 0 && holdStep(dt)) { MEM.out = 0; MEM.fade = 0.6; } if (MEM.out >= 0) MEM.out += dt;
   if (!MEM.said && m.say && MEM.t >= (m.sayAt ?? 1) && MEM.out < 0) { MEM.said = true; say(m.say, Math.max(1800, (MEM.T - MEM.t) * 1000 + 600)); }
   const sp = MEM.out < 0 ? st[3] || 0 : 0; MEM.off += sp * dt;
   const a = Math.min(1, MEM.t / 0.9) * (MEM.out >= 0 ? Math.max(0, 1 - MEM.out / MEM.fade) : 1), k = a * 0.66 * (1 + 0.12 * Math.sin(MEM.t * 2.6));/* (see-through at its fullest, breathing a little: the shimmer) */
@@ -115,7 +129,7 @@ function memStep(dt) {
   ['Mark', 'Emily'].forEach((w, i) => { const x = MEM.x + rx * o[i][0] + fx * o[i][1], z = MEM.z + rz * o[i][0] + fz * o[i][1], c = st[i], y = heightAt(x, z);
     put(P[w], c, dt, STRIDE[c] && sp ? sp / STRIDE[c] : 1, x, Number.isFinite(y) ? y : MEM.y, z, f[i], k); });
   if (MEM.out >= 0 && MEM.out >= MEM.fade) memEnd(); }
-function memEnd() { if (!MEM.on) return; MEM.on = false; hideBoth(); hush(); removeEventListener('keydown', memKey, true); removeEventListener('pointerdown', memKey, true); if (dog.speed < 0.2) dog.sitReq = false;
+function memEnd() { if (!MEM.on) return; MEM.on = false; hideBoth(); hush(); holdUp(); removeEventListener('keydown', memKey, true); if (dog.speed < 0.2) dog.sitReq = false;
   const d = MEM.done; MEM.done = null; if (d) try { d(); } catch (e) { console.warn('[story] after the memory', e); } }
 export const memoryOn = () => MEM.on;
 
@@ -137,10 +151,14 @@ function doorOut() { if (!APT.door) return null; const dy = APT.doorYaw || 0; re
 const routeApi = () => { const r = window.__miko && window.__miko.route; return r && r.set ? { to: d => r.set(d.x, d.z, { label: d.label || 'Home' }), clear: () => r.clear() } : null; };/* (the map's route: window.__miko.route) */
 function homeRoute(on) { const R = routeApi(); if (on) { const d = doorOut(); if (!d) return; if (R && R.to) R.to(d); else setObjective(d); homeSet = true; }
   else if (homeSet) { homeSet = false; if (R && R.clear) R.clear(); else if (NAV.obj && NAV.obj.label === 'Home') clearObjective(); } }
-let inT = 0;
+let inT = 0, homeT = 0;
+/* (2026-12-13, the owner: learn-by-doing tips) every place found (explore.js 'miko-allfound', heard nowhere before): a few seconds after the chapter's card, the one key
+   that takes her home, where the ending starts by itself. Learned once she's home in this chapter */
+addEventListener('miko-allfound', () => { homeT = 0; });
 function homeward(dt) { const n = chapterNow(); if (n !== 4 || END.on) { if (homeSet) homeRoute(false); return; }
-  if (!S.indoor) { inT = 0; if (!homeSet || !NAV.obj && !routeApi()) homeRoute(true); return; }
-  if (homeSet) homeRoute(false);
+  if (!S.indoor) { inT = 0; if (!homeSet || !NAV.obj && !routeApi()) homeRoute(true);
+    homeT = chEl.classList.contains('on') || B.contains('discovering') || S.cine ? 0 : homeT + dt; if (homeT > 4) tip('b-home-ending', '{home} takes you straight home', { ttl: 20, ok: () => !S.indoor && chapterNow() === 4 }); return; }
+  learn('b-home-ending'); if (homeSet) homeRoute(false);
   /* home first: a moment in, nothing else going on, and they're at the door */
   const busy = (window.__mikoBusy && window.__mikoBusy()) || S.cine || S.menuOpen || S.waking || B.contains('pausemenu') || !B.contains('playing') || (document.getElementById('limbo') && +document.getElementById('limbo').style.opacity > 0.05);
   inT = busy ? Math.min(inT, 0.5) : inT + dt; if (inT > 2.2) startEnding(); }
@@ -159,7 +177,7 @@ export function startEnding(o = {}) {
   if (END.on || !APT.group || !APT.toLocal || !S.indoor || !peopleReady() || !person('Mark') || !person('Emily')) return false;
   Object.assign(END, { on: true, t: -0.7, replay: !!o.replay, after: false, skip: -1, climbed: false, ph: 'black', said: -1, cr: -1 });
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  S.cine = true; S.keyGate = e => { if (e.code === 'Escape' || S.menuOpen || B.contains('pausemenu')) return false; if (!e.repeat && END.t > 2 && END.skip < 0) END.skip = 0; return true; };
+  holdUp(); S.cine = true; S.keyGate = e => { if (S.menuOpen || B.contains('pausemenu')) return false; if (END.t > 2 && END.skip < 0) holdDown(e, true); return e.code !== 'Escape'; };/* (2026-12-13, the owner: learn-by-doing tips) a held Enter, Space or Esc skips, no other key */
   endEl.classList.add('on'); endEl.querySelector('.veil').style.opacity = 0; B.add('storyend'); requestAnimationFrame(() => endEl.classList.add('in'));
   console.info('[story] the ending', END.replay ? '(again)' : ''); return true; }
 function endCam(cam) { const c = END.cam; if (!c) return; const k = END.ph === 'couch' ? ease(clamp((END.t - T_DOOR) / 26, 0, 1)) : ease(clamp(END.t / T_DOOR, 0, 1));
@@ -169,6 +187,7 @@ function placeMiko(u, v, fu, fv, y = 0) { const p = W(u, y, v); dog.mv = null; d
 function veil(a) { endEl.querySelector('.veil').style.opacity = a.toFixed(3); }
 function endStep(dt) {
   const prev = END.t; END.t += dt; const t = END.t, crossed = x => prev < x && t >= x;
+  if (END.skip < 0 && holdStep(dt)) END.skip = 0;
   if (END.skip >= 0) { END.skip += dt; veil(Math.min(1, END.skip / 0.4)); if (END.skip >= 0.45) return endFinish(); return; }
   if (t < 0) { veil(1 + t / 0.7); return; }
   if (END.ph === 'black') {/* the hall: Miko waiting by the door, the camera on it */END.ph = 'door'; END.cam = SP.camA; S.camOverride = endCam; placeMiko(SP.mikoHall[0], SP.mikoHall[1], 2.9, 0); dog.sitReq = true; dog.happyT = 4; }
@@ -201,7 +220,7 @@ function endStep(dt) {
 function seat(dt, clip) { const a = SP.mark, b = SP.emily, pa = W(a[0], 0, a[1]), pb = W(b[0], 0, b[1]), y = yawL(a[0], a[1], -1, 0);
   put(P.Mark, clip('Mark'), dt, 1, pa.x, pa.y, pa.z, y + 0.08); put(P.Emily, clip('Emily'), dt, 1, pb.x, pb.y, pb.z, y - 0.08); }
 function endFinish() {
-  if (!END.on) return; END.on = false; hush(); S.doorWant = undefined; if (S.camOverride === endCam) S.camOverride = null; S.keyGate = null; S.cine = false;
+  if (!END.on) return; END.on = false; hush(); holdUp(); S.doorWant = undefined; if (S.camOverride === endCam) S.camOverride = null; S.keyGate = null; S.cine = false;
   B.remove('storyend'); endEl.classList.remove('in'); const cr = endEl.querySelector('.cr'); cr.classList.remove('on'); delete cr.dataset.k; veil(0); setTimeout(() => { if (!END.on) endEl.classList.remove('on'); }, 900);
   if (!END.climbed) { const s = SP.mikoSeat; placeMiko(s[0], s[2], s[0] - 1, s[2], s[1]); END.climbed = true; }/* (skipped: she's up there anyway) */
   END.after = true; END.afterAt = dog.pos.clone(); dog.curlWant = true;

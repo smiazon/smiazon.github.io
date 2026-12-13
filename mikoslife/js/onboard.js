@@ -79,7 +79,7 @@ const LINES = {
   ack: ['There. Now you can see the city.'],
   rfind: ['Your radio is by the TV.'],
   radio: [T ? 'Tap Radio.' : `Press ${k('Q')} for your radio.`],
-  out: ['Follow the scent.'],
+  out: [T ? 'Tap Sniff to follow the scent.' : `Hold ${k('F')} to follow the scent.`],/* (2026-12-13, the owner: learn-by-doing tips: the line names its key, as the radio's does; controls.js relabels it) */
 };
 function say(id, ms) {
   const L = LINES[id]; if (!L) return; clearTimeout(OB.lineT);

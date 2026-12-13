@@ -8,7 +8,8 @@ import {unlockStation,stationName} from './radio.js';
 import {sfx} from './audio.js';
 import {markFound,achieve,STATS} from './progress.js';
 import {offerFilm,celebrate} from './discovery.js';/* (after the stamp: Tab, the place's short film) */
-import {playMemory} from './story.js';/* (2026-12-12: between the two, Mark and Emily's memory of the place) */
+import {playMemory} from './story.js';
+import {tip,learn,ev as tipEv} from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* (2026-12-12: between the two, Mark and Emily's memory of the place) */
 
 // name · line under it · teaser (on the map before it's found) · where Miko stands (x, z) and which way he looks (the spot tool's
 // compass degrees) · g: the glasses that place gave (2026-12-01, round 5: by the order of the finds, not the place: the 1st, 3rd, 5th, 7th, 9th and 11th
@@ -34,7 +35,7 @@ export const PLACES=[
 for(const p of PLACES)p.yaw=(180-p.deg)*Math.PI/180;/* the spot tool's compass back to Miko's heading */
 let flyAt=0;const R_SWIRL=140,R_FIND=26,R_SEE=38,CELL=8,R_HINT=130;let hintSc=1,swc=null,swg=null,swK=0,swD=-1,swT=0,swF=-1;/* (the find radius used to be 30, then 44; 2026-12-06 the owner: smaller, 26, and the swirl starts at 140 m, not 240) */
 const ST={found:[],seen:null,won:false};
-let fog=null,fg=null,fw=0,fh=0,ready=false,card=null,cardT=null,fx=null,hint=null,hintOn=false;
+let fog=null,fg=null,fw=0,fh=0,ready=false,card=null,cardT=null,fx=null,hint=null,hintOn=false,blockT=0;
 
 function load(){try{const raw=localStorage.getItem('miko.explore.v2')||'{}';let s;try{s=JSON.parse(raw);}catch(e){ST.bad=raw;s={};}/* (2026-12-12: a save that won't parse is kept aside, never written over with an empty list) */ST.found=Array.isArray(s.found)?s.found.filter(id=>PLACES.some(p=>p.id===id)):[];ST.won=!!s.won;
     const seen=s.seen||JSON.parse(localStorage.getItem('miko.explore')||'{}').seen;/* the fog Miko already walked off stays off */if(seen){const b=atob(seen);ST.seen=new Uint8Array(b.length);for(let i=0;i<b.length;i++)ST.seen[i]=b.charCodeAt(i);}}catch(e){}}
@@ -87,7 +88,7 @@ export function updateExplore(dt,pos){/* (the goal note is put up by the opening
   for(let j=j0-rc;j<=j0+rc;j++)for(let i=i0-rc;i<=i0+rc;i++){if(i<0||j<0||i>=fw||j>=fh)continue;const k=j*fw+i;if(ST.seen[k])continue;const cx=X0+i*CELL+CELL/2,cz=Z0+j*CELL+CELL/2;if(Math.hypot(cx-pos.x,cz-pos.z)>R_SEE)continue;ST.seen[k]=1;punch(cx,cz,R_SEE*0.55);changed=true;}
   saveT-=dt;if(changed&&saveT<=0){saveT=4;save();}
   if(!flyAt&&window.__flyjin){const f=window.__flyjin,p=PLACES.find(q=>q.id==='flyjin');if(p){p.x=f.x-f.tx*9;p.z=f.z-f.tz*9;p.hx=p.x+7;p.hz=p.z-5;}flyAt=1;}/* (if the sign was built after initExplore) */
-  {let nd=1e9,nf=R_FIND;for(const p of PLACES)if(!ST.found.includes(p.id)){const d=Math.hypot(p.x-pos.x,p.z-pos.z);if(d<nd){nd=d;nf=p.rf||R_FIND;}}const on=nd<R_SWIRL&&nd>nf;if(on!==hintOn){hintOn=on;hint.classList.toggle('on',on);if(on)swK=Math.max(0,1-(nd-nf)/(R_SWIRL-nf));}if(on){const k=Math.min(1,Math.max(0,1-(nd-nf)/(R_SWIRL-nf)));swK+=(k-swK)*Math.min(1,dt*1.5);swT+=dt;drawSwirl(swK,Math.floor(swT*8));}}/* (a little bigger as it gets closer, a little smaller as it gets farther: 0.95 at the edge, 1.05 near the find) */
+  {let nd=1e9,nf=R_FIND,np=null;for(const p of PLACES)if(!ST.found.includes(p.id)){const d=Math.hypot(p.x-pos.x,p.z-pos.z);if(d<nd){nd=d;nf=p.rf||R_FIND;np=p;}}const blocked=!!np&&nd<=nf&&!openPath(pos.x,pos.z,np.x,np.z);/* (2026-12-13, the owner: learn-by-doing tips) right there but a building between: the swirl stays up, full, never a find that looks lost */blockT=blocked?blockT+dt:0;if(blockT>4)tip('find-open-view','So close. See it from the street',{ttl:6,ok:()=>blockT>0});const on=nd<R_SWIRL&&(nd>nf||blocked);if(on!==hintOn){hintOn=on;hint.classList.toggle('on',on);if(on)swK=Math.min(1,Math.max(0,1-(nd-nf)/(R_SWIRL-nf)));if(on){if(ST.found.length)learn('swirl-meaning');else tip('swirl-meaning','The swirl grows as you get close',{ttl:10,ok:()=>hintOn});}}tipEv('explore',{dt,hint:hintOn});if(on){const k=Math.min(1,Math.max(0,1-(nd-nf)/(R_SWIRL-nf)));swK+=(k-swK)*Math.min(1,dt*1.5);swT+=dt;drawSwirl(swK,Math.floor(swT*8));}}/* (a little bigger as it gets closer, a little smaller as it gets farther: 0.95 at the edge, 1.05 near the find) */
   for(const p of PLACES){if(ST.found.includes(p.id))continue;{const rf=p.rf||R_FIND;if(Math.abs(p.x-pos.x)<rf&&Math.abs(p.z-pos.z)<rf&&Math.hypot(p.x-pos.x,p.z-pos.z)<rf&&openPath(pos.x,pos.z,p.x,p.z))discover(p);}}}
 /* found along the streets, never through a building: nothing built between Miko and the spot */
 /* the swirl: one pencil-thick line winding out from a little curl, up to five turns; it boils a little (8 fps) like the other hand-drawn lines */
@@ -106,7 +107,7 @@ function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,1
   {let nx=null,nd=1e9;for(const q of PLACES)if(!ST.found.includes(q.id)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<nd){nd=d;nx=q;}}void nx;}/* (no "Next ..." line on the find card any more: 2026-12-06, the owner) */
   if(n>=PLACES.length&&!ST.won){ST.won=true;if(unlockStation(3))lines.push(`Radio <b>${stationName(3)}</b>`);ach.push('heart');}
   if(n>=PLACES.length){S.canFly=true;lines.push('You can fly now <kbd>V</kbd>');}/* the last reward: every place found (round 5: its own, no pair needed) */
-  save();dispatchEvent(new Event('miko-found'));document.body.classList.add('discovering');setTimeout(()=>ach.forEach(a=>achieve(a)),50);/* (the banner waits for the find's moments: body.discovering) */
+  save();dispatchEvent(new Event('miko-found'));tipEv('found');/* (2026-12-13, the owner: learn-by-doing tips) */document.body.classList.add('discovering');setTimeout(()=>ach.forEach(a=>achieve(a)),50);/* (the banner waits for the find's moments: body.discovering) */
   /* (2026-12-12) first the moment itself (discovery.js celebrate: the burst, the ribbon, the count, the fanfare), then, chained, the postcard
      when the find gave something (its stamp carries the number), the film's prompt, and last the first pair going on / the end credits */
   sfx('discover');celebrate(p,n,PLACES.length,()=>playMemory(p,()=>{

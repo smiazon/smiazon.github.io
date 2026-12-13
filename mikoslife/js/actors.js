@@ -2,6 +2,7 @@
 //  MIKO — actors: Miko herself, the city's creatures, traffic, planes, effects
 // ============================================================================
 import {Q} from './quality.js';
+import {ev as tipEv,learn as tipLearn} from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 import {barkTex,THREE,PI,TAU,R,RI,pick,chance,clamp,lerp,damp,smooth,angDiff,mat,V3,_c,S,scene,camera,viewWedge,inWedge,wedgeMoved,VIEW,
   SPH,SPH0,CYL,CYL6,BOX,CONE,geoFrom,Batch,matProps,matGlow,rimify,uTime,glowTex,petalTex,heartTex,blobTex,PSys,
   moveCircle,groundAt,solidAt,addObb,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat} from './core.js';
@@ -432,11 +433,11 @@ class Critter{
     const dx=this.pos.x-dog.pos.x,dz=this.pos.z-dog.pos.z,d=Math.hypot(dx,dz);
     if(d>75){this.respawn();this.g.visible=false;return;}this.g.visible=d<45;if(!this.g.visible)return;
     const rac=this.kind==='raccoon';const alertR=dog.sneak?0.7:(dog.speed>1.6?(rac?2.2:3.3):(rac?0.9:1.5));
-    if(this.state!=='flee'&&((d<alertR&&Math.abs(dog.pos.y-this.pos.y)<0.6)||(events.bark&&d<9))){this.state='flee';this.timer=R(1.6,3);this.fd.set(dx,0,dz).normalize();this.fd.x+=R(-0.4,0.4);this.fd.z+=R(-0.4,0.4);this.fd.normalize();if(Math.random()<0.6)audioQ.push([rac?'chitter':'squeak',this.pos.x,this.pos.z]);}
+    if(this.state!=='flee'&&((d<alertR&&Math.abs(dog.pos.y-this.pos.y)<0.6)||(events.bark&&d<9))){if(!(events.bark&&d<9))tipEv('critter-flee');/* (2026-12-13, the owner: learn-by-doing tips) too close, not a bark: sitting brings shy ones (tips.js) */this.state='flee';this.timer=R(1.6,3);this.fd.set(dx,0,dz).normalize();this.fd.x+=R(-0.4,0.4);this.fd.z+=R(-0.4,0.4);this.fd.normalize();if(Math.random()<0.6)audioQ.push([rac?'chitter':'squeak',this.pos.x,this.pos.z]);}
     this.timer-=dt;let want=0;
     switch(this.state){
       case 'wander':{const tx=this.target.x-this.pos.x,tz=this.target.z-this.pos.z,td=Math.hypot(tx,tz);want=rac?0.55:0.75;this.yaw+=angDiff(this.yaw,Math.atan2(tx,tz))*Math.min(1,dt*8);if(td<0.15||this.timer<0){const r=Math.random();this.state=r<0.4?'pause':r<0.65?'nibble':r<0.8?'groom':'wander';this.timer=R(0.8,3.5);if(this.state==='wander')this.pickTarget();}break;}
-      case 'pause':case 'nibble':case 'groom':if(this.timer<0){this.state='wander';this.timer=R(2,6);this.pickTarget();if(dog.sit>0.8&&d<5&&Math.random()<0.5){this.state='curious';this.timer=8;}}break;
+      case 'pause':case 'nibble':case 'groom':if(this.timer<0){this.state='wander';this.timer=R(2,6);this.pickTarget();if(dog.sit>0.8&&d<5&&Math.random()<0.5){this.state='curious';this.timer=8;tipLearn('critter-sit');}}break;
       case 'curious':{const tx=dog.pos.x-this.pos.x,tz=dog.pos.z-this.pos.z;want=d>0.5?0.45:0;this.yaw+=angDiff(this.yaw,Math.atan2(tx,tz))*Math.min(1,dt*6);if(d<0.55&&this.heartT<=0){this.heartT=4;spawn({type:'heart',x:this.pos.x,y:this.pos.y+(rac?0.45:0.2),z:this.pos.z,vy:0.35,life:1.6,t:0});audioQ.push([rac?'chitter':'squeak',this.pos.x,this.pos.z]);}if(this.timer<0||dog.sit<0.5){this.state='wander';this.pickTarget();}break;}
       case 'flee':{want=rac?3.4:4.4;const ax=dx/(d+0.01),az=dz/(d+0.01);this.fd.x=lerp(this.fd.x,ax,dt*2);this.fd.z=lerp(this.fd.z,az,dt*2);this.yaw+=angDiff(this.yaw,Math.atan2(this.fd.x,this.fd.z))*Math.min(1,dt*12);if(this.timer<0&&d>4){this.state='pause';this.timer=R(1,3);this.home.copy(this.pos);}break;}
     }

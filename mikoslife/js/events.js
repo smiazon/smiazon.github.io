@@ -22,6 +22,7 @@ import { Q as QUAL } from './quality.js';
 import { setRadioMute, setRadioDuck } from './radio.js';
 import { updateBizSigns } from './bizsigns.js';
 import { CLK } from './daytime.js';
+import { tip, learn as tipLearn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 
 let FAUNA = null; import('./fauna.js').then(m => { FAUNA = m; }).catch(() => {});
 const V3 = THREE.Vector3, _eu = new THREE.Euler(), _v = new V3(), _q = new THREE.Quaternion(), _up = new V3(0, 1, 0), _p = new V3(), _s = new V3();
@@ -1757,7 +1758,8 @@ function wstUpdate(st, dt, t, d) { const { R, HS, TW, F, W, G, face } = st, h = 
   const quiet = on => { for (const k in R) { const P = R[k]; P.b.noLife = on && k !== 'cat' && k !== 'pa' && k !== 'scr'; P.b.act = on && P.act0 !== 'guard' ? 'rolling' : P.act0; } };
   // ---- the phases
   if (day) { WST.t += dt; const T = WST.t, ph = WST.ph, dir = R.dir;
-    if ((ph === 'roll' || ph === 'action') && inShot) { WST.ph = 'dog'; WST.t = 0; call('dir', "Cut! There's a dog on set!", 2.6); SFX('bullhorn', -6.4, 4.4, { n: 4 }); quiet(false);
+    if ((ph === 'quiet' || ph === 'roll' || ph === 'action') && near && !inShot) tipLearn('film-set');/* (2026-12-13, the owner: learn-by-doing tips) watched from behind the camera */
+    if ((ph === 'roll' || ph === 'action') && inShot) { WST.ph = 'dog'; WST.t = 0; call('dir', "Cut! There's a dog on set!", 2.6); tip('film-set', 'Step behind the camera to watch', { ttl: 12 }); SFX('bullhorn', -6.4, 4.4, { n: 4 }); quiet(false);
       for (const k in R) { const b = R[k].b; b.rk = k === 'dir' ? 'wave' : 'laugh'; b.rT = k === 'dir' ? 3.4 : 2.2 + Math.random(); } }
     else if (ph === 'dog') { if (T > 2.6 && !WST.said) { WST.said = 1; call('dir', 'Off you go, little one.', 2.6); if (R.dir) { R.dir.b.rk = 'wave'; R.dir.b.rT = 2.2; } } if (T > 5) { WST.ph = 'reset'; WST.t = 0; WST.said = 0; } }
     else if (ph === 'reset') { if (T < dt * 1.5) { WST.dv0 = WST.dv; for (const k of ['ex1', 'thr', 'mu', 'pa', 'gaf', 'clap', 'boom', 'grip', 'op', 'fp']) home(k); go('grip', -5.6, 16.15, 0, 'idleBox'); HS.gv = 32.6; R.villain && go('villain', -1.2, 14.2, 0.35, 'idle'); go('hero', -1.2, 26.0, PI - 0.4, 'idle'); }
@@ -1771,7 +1773,7 @@ function wstUpdate(st, dt, t, d) { const { R, HS, TW, F, W, G, face } = st, h = 
       if (TW.s === 'held' && at('thr')) { TW.s = 'rest'; TW.u = R.thr.u + 0.35; TW.v = R.thr.v + 0.4; R.thr.wc = 'walk'; }
       WST.dv = Math.max(17.5, WST.dv - dt * 0.6);
       if ((WST.chat -= dt) < 0) { WST.chat = 2.5 + Math.random() * 4; SFX('crewchat', -4, 18); }
-      if (T > 24 && TW.s === 'rest' && Math.hypot(TW.u - R.thr.home[0], TW.v - R.thr.home[1]) < 1.3 && Math.abs(HS.v - 32.6) < 0.3 && at('ex1')) { if (inShot) { if ((WST.wait -= dt) < 0) { WST.wait = 11; call('dir', "We're waiting on the dog.", 2.6); } } else { WST.ph = 'places'; WST.t = 0; go('boom', -3.6, 20.0, PI / 2); go('clap', -4.15, WST.dv + 0.1, -PI / 2); for (const k of ['mu', 'pa', 'gaf']) home(k); } } }
+      if (T > 24 && TW.s === 'rest' && Math.hypot(TW.u - R.thr.home[0], TW.v - R.thr.home[1]) < 1.3 && Math.abs(HS.v - 32.6) < 0.3 && at('ex1')) { if (inShot) { if ((WST.wait -= dt) < 0) { WST.wait = 11; call('dir', "We're waiting on the dog.", 2.6); if (near) tip('film-set', 'Step behind the camera to watch', { ttl: 12 }); } } else { WST.ph = 'places'; WST.t = 0; go('boom', -3.6, 20.0, PI / 2); go('clap', -4.15, WST.dv + 0.1, -PI / 2); for (const k of ['mu', 'pa', 'gaf']) home(k); } } }
     else if (ph === 'places') { if (T < dt * 1.5) go('grip', -5.6, WST.dv - 1.35, 0, 'idleBox'); if ((T > 4 && ['boom', 'clap', 'mu', 'pa'].every(at)) || T > 14) { WST.ph = 'quiet'; WST.t = 0; call('dir', 'Quiet on set!', 2.2); SFX('bullhorn', -6.4, 4.4, { n: 4 }); quiet(true); go('villain', -1.2, 14.2, 0, 'hips'); go('hero', -1.2, 26.0, PI, 'hips'); } }
     else if (ph === 'quiet') { if (T > 2.6) { WST.ph = 'roll'; WST.t = 0; call('op', 'Rolling.', 1.6); } }
     else if (ph === 'roll') { if (T > 1 && T < 1.1) call('boom', 'Speed.', 1.4); if (T > 1.6 && T < 1.7) { call('clap', 'Scene ' + WST.sc + ', take ' + WST.take + '.', 1.8); R.clap.clip = 'clap'; R.clap.b.play('clap', 0, 1, true); }

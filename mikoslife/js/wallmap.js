@@ -7,6 +7,7 @@
 import { THREE, S, addLight, TERR, noFilt } from './core.js';
 import { maskAt, M, ROADS, APT } from './world.js';
 import { PLACES, foundIds, exploreProgress } from './explore.js';
+import { tipInto, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 
 const ZB = [-950, 1380], XB = [-520, 950], CW = 1800, CH = 1200;/* the map lies on its side: the long way round the city runs across the board */
 const SC = Math.min(1680 / (ZB[1] - ZB[0]), 1000 / (XB[1] - XB[0])), OX = 60 + (1680 - (ZB[1] - ZB[0]) * SC) / 2, OY = 150 + (1000 - (XB[1] - XB[0]) * SC) / 2;
@@ -102,13 +103,14 @@ const css = document.createElement('style'); css.textContent = `
 document.head.appendChild(css);
 export function openWallMap() { if (W.open || !W.cv) return; if (W.target && !W.ringDone) W.ringT = 0; redraw(); W.open = true; setTimeout(ringIn, 450);
   const ov = W.ov = document.createElement('div'); ov.id = 'wallmap'; ov.appendChild(W.cv); const tip = W.tip = document.createElement('div'); tip.className = 'tip'; ov.appendChild(tip);
-  const cl = document.createElement('div'); cl.className = 'close'; cl.innerHTML = '<b>C</b> leave'; ov.appendChild(cl); document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
+  const cl = document.createElement('div'); cl.className = 'close'; cl.innerHTML = '<b>C</b> leave'; ov.appendChild(cl);
+  W.hov = false; setTimeout(() => { if (W.open && W.ov === ov && !W.hov && exploreProgress().found < exploreProgress().total) tipInto('wallmap-notes', cl, 'Hover a yellow note to read it', { touch: 'Touch a yellow note to read it', ms: 5000 }); }, 5000);/* (2026-12-13, the owner: learn-by-doing tips) the rumours only show on hover */ document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
   W.cv.onmousemove = e => { const rc = W.cv.getBoundingClientRect(), x = (e.clientX - rc.left) / rc.width * CW, y = (e.clientY - rc.top) / rc.height * CH; let best = null, bd = 1e9;
     for (const p of W.pins) { const d = Math.hypot(p.x - x, p.y - y); if (d < p.r && d < bd) { bd = d; best = p; } }
-    if (best) { tip.innerHTML = `<b>${best.t}</b>${best.d}`; tip.style.left = (e.clientX + 18) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.style.opacity = 1; } else tip.style.opacity = 0; };
+    if (best) { if (!best.found) { W.hov = true; learn('wallmap-notes'); }/* (2026-12-13, the owner: learn-by-doing tips) */ tip.innerHTML = `<b>${best.t}</b>${best.d}`; tip.style.left = (e.clientX + 18) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.style.opacity = 1; } else tip.style.opacity = 0; };
   ov.onclick = e => { if (e.target === ov) closeWallMap(); };
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} }
-export function closeWallMap() { if (!W.open) return; W.open = false; dispatchEvent(new Event('miko-wallmap-closed')); const ov = W.ov; ov.classList.remove('on'); setTimeout(() => ov.remove(), 450); }
+export function closeWallMap() { if (!W.open) return; W.open = false; dispatchEvent(new Event('miko-wallmap-closed')); const ov = W.ov; ov.classList.remove('on'); setTimeout(() => ov.remove(), 450); if (window.__mikoLock) window.__mikoLock(); }/* (2026-12-13, the owner: learn-by-doing tips) the mouse back to looking round, main.js */
 addEventListener('keydown', e => { if (!W.open || S.menuOpen) return; if (['KeyX', 'KeyC', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyM'].includes(e.code)) { closeWallMap(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
 // ---------------------------------------------------------------- each frame at home: redraw when there's news, and on a fresh start point Miko at it once

@@ -50,6 +50,9 @@ function onKey(e) {
   if (e.type === 'keyup' && DOWN[e.code] !== undefined) { const d = DOWN[e.code]; delete DOWN[e.code]; e.stopImmediatePropagation(); e.preventDefault(); if (d) fire('keyup', d, { target: e.target }); return; }
   const m = tmap(); if (!(e.code in m) || e.type !== 'keydown' || e.metaKey || e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight' || !live()) return;
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (m[e.code] === null && !e.repeat) { const a = ACTIONS.find(q => q[2] === e.code), TP = window.__mikoTips;/* (2026-12-13, the owner: learn-by-doing tips) the old habit key, left free by a rebinding: say where its action went */
+    if (a && TP) TP.tip('rebind-old-key', `${a[1].split(' · ')[0]} is on <span class="k">${keyLabel(keyOf(a[0])).toUpperCase()}</span> now`, { max: 3, keys: true }); }/* (its new key as it is: never relabelled) */
+  else if (m[e.code] && window.__mikoTips && window.__mikoTips.ST.s['rebind-old-key'] && window.__mikoTips.count('rebind-used:' + m[e.code]) >= 2) window.__mikoTips.learn('rebind-old-key');/* (the new key used twice: learned) */
   e.stopImmediatePropagation(); e.preventDefault(); const d = m[e.code]; DOWN[e.code] = d; if (d) fire('keydown', d, { repeat: e.repeat, target: t, shift: e.shiftKey });
 }
 addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true);
@@ -134,7 +137,7 @@ function capLabel(o) {
 }
 /* the reference list on the Controls page: the same, for the keys only */
 export const shownKey = t => { if (t === 'W A S D') return ['up', 'left', 'down', 'right'].map(id => keyLabel(keyOf(id))).join(' '); const code = CAP[t.toUpperCase()], a = code && ACTIONS.find(a => a[2] === code); return a && keyOf(a[0]) !== code ? keyLabel(keyOf(a[0])).toUpperCase() : t; };
-const SEL = '.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#keycap,#obline,#pcview .ph,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav';/* (the menus' footers and their row keys too, never a page's own list) */
+const SEL = '.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#keycap,#obline,#tipline,#pcview .ph,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav';/* (the menus' footers and their row keys too, never a page's own list) */
 function relabel(el) { for (const n of el.querySelectorAll('b,kbd')) { if (n.children.length) continue; const cur = n.textContent; if (n._k0 === undefined || cur !== n._k1) n._k0 = cur; const l = capLabel(n._k0); n._k1 = l; if (l !== cur) n.textContent = l; } }
 const seen = new WeakSet();
 function watch(el) { if (seen.has(el)) return; seen.add(el); relabel(el); new MutationObserver(() => relabel(el)).observe(el, { subtree: true, childList: true, characterData: true }); }

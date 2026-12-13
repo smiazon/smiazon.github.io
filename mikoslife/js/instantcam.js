@@ -20,6 +20,7 @@ import { dog, D } from './actors.js';
 import { AU, recPlay } from './audio.js';
 import { addPhoto, STATS, ALBUM, saveProgress } from './progress.js';
 import { FURN } from './homefurn.js';
+import { tip } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 import { addInteraction, goTo } from './flatact.js';
 import { camClear, camColReady } from './camcol.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -200,7 +201,7 @@ const can = () => document.body.classList.contains('playing') && !S.cine && !win
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
   const k = e.code, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-  if (IC.st === 'off') { if (k === 'KeyO' && !e.repeat && can() && camOwned()) { if (raise()) eat(); } return; }
+  if (IC.st === 'off') { if (k === 'KeyO' && !e.repeat && can() && camOwned()) { if (raise()) eat(); } else if (k === 'KeyO' && !e.repeat && can() && !camOwned()) tip('camera-not-yet', 'Your camera waits on the desk', { ttl: 6 });/* (2026-12-13, the owner: learn-by-doing tips) the key was silent till then */ return; }
   if (S.menuOpen) return;
   if (k === 'Escape' || k === 'KeyC') { lower(); return eat(); }
   if (k === 'KeyO' || k === 'KeyT' || k === 'Space') { if (!e.repeat) { if (IC.st === 'big') lower(); else if (IC.st !== 'raise') snap(); } return eat(); }

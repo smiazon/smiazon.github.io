@@ -71,7 +71,7 @@ export function openNote() {
 }
 export function closeNote() {
   if (!NOTE.open) return; NOTE.open = false; NOTE.read++; S.homeUI = false; el.classList.remove('on'); document.body.classList.remove('tvfocus', 'noteon'); dog.sitReq = false; rustle();
-  dispatchEvent(new Event('miko-note'));
+  dispatchEvent(new Event('miko-note')); if (window.__mikoLock) window.__mikoLock();/* (2026-12-13, the owner: learn-by-doing tips) */
 }
 export const noteOpen = () => NOTE.open;
 addEventListener('keydown', e => { if (!NOTE.open || S.menuOpen) return; const k = e.code; if (k === 'Escape' || e.metaKey || e.ctrlKey) return;

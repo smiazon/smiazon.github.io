@@ -8,6 +8,7 @@ import { STYLES, setStyle, S, ALT, warmLab, warmOG, compMat, TODS } from './core
 import { setGlasses, dog } from './actors.js';
 import { toggleRadio } from './radio.js';
 import { TOD } from './daytime.js';
+import { ev } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 
 // look of each pair, by filter name (first word)
 const LOOK = {/* 2026-11-30, round 3: Golden hour is the clock's now (the last hour before sunset, for every look); Cut-outs and Pixel are two pairs. 2026-11-30: nine pairs (and no glasses: Miko's own dog's eyes). Eight are found round town; Human vision is the last reward (every place, every pair), and with it Miko flies */
@@ -332,8 +333,9 @@ export function advanceSeason() { const i = STYLES.findIndex(s => s.vibe === 'sn
   if (G.worn !== i) { paint(); return null; } setStyle(i); document.documentElement.dataset.skin = skinOf(i); dispatchEvent(new Event('miko-skin')); paint(); return nameOf(i) + ' · ' + altName(i); }
 /* open or close: no pointer release, no camera move (the owner: pressing I never moves the camera) */
 export function toggleSpecs(v) {
-  G.open = v === undefined ? !G.open : v; el.classList.toggle('open', G.open);
-  if (G.open) { toggleRadio(false); G.fresh = false; G.f = fo(G.worn); if (G.f === 1) warmLab(); if (G.f === 2) warmOG(); G.sel = G.worn; }
+  const was = G.open; G.open = v === undefined ? !G.open : v; el.classList.toggle('open', G.open);
+  if (G.open) { toggleRadio(false); G.fresh = false; G.f = fo(G.worn); if (G.f === 1) warmLab(); if (G.f === 2) warmOG(); G.sel = G.worn; if (!was) G.w0 = G.worn; }
+  else if (was && G.w0 !== undefined && G.w0 !== G.worn) ev('case-swap', { owned: UNLOCK.size });/* (2026-12-13, the owner: learn-by-doing tips) the third swap through the case: P does it on the go (tips.js) */
   paint(); return G.open;
 }
 export const specsOpen = () => G.open;
@@ -371,7 +373,7 @@ setInterval(() => { const L = TODS.look, day = L ? compMat.uniforms.lk.value.x >
 const uiBlocked = () => { const c = document.body.classList; return !G.open && (!c.contains('playing') || c.contains('menuon') || c.contains('pausemenu')); };
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-  if (e.code === 'KeyI' && !window.__mikoFly && !uiBlocked() && !(S.busy && S.busy())) { toggleSpecs(); e.stopImmediatePropagation(); return; }
+  if (e.code === 'KeyI' && !window.__mikoFly && !uiBlocked() && !(S.busyCore ? S.busyCore() : S.busy && S.busy())) {/* (2026-12-13, the owner: learn-by-doing tips: the case opens from a nap, home.js busyCore) */ toggleSpecs(); e.stopImmediatePropagation(); return; }
   if (e.code === 'KeyQ' && G.open) { toggleSpecs(false); return; }
   if (!G.open) return;
   const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); }, dg = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);

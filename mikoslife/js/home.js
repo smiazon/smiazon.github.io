@@ -17,7 +17,7 @@ import { createConsole } from './tvconsole.js';
 import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } from './wallmap.js';
 import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
 import { PLAY, PLAY_HINT, startPlay, playKey, updatePlay } from './homeplay.js';/* the keyboard and the drum kit, played */
-import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint, tableRadio } from './homevibe.js';import { radioOn } from './radio.js';/* the balcony table: sit, smoke, look out */
+import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint, tableRadio } from './homevibe.js';import { radioOn } from './radio.js';import { tip, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* the balcony table: sit, smoke, look out */
 import { choose, nextPick, PICK, actCands, showPick, updateActs, actBusy, ACT, goTo } from './flatact.js';/* choosing what X does; the small things to do (taps, toilets, laundry, bath bomb, paintings, lava lamp, book) */
 import { updateLights } from './flatlights.js';/* the flat's lights: the tablet, the switches, the ceiling lights, scenes */
 import { updatePC } from './flatpc.js';/* the two computers on the desks: Emily's (Sheets, Zoomies, Makko Snacks), Mark's (Beats, Makko Snacks) */
@@ -276,8 +276,11 @@ function use(h) {
 // ---------------------------------------------------------------- busy: Miko is in the middle of something (an instrument, the TV or the console, the balcony chair,
 // curled up in a bed, in the bath, at the fish, the records, eating): the tools that would break it (the telescope, the camera, the glasses
 // case, the radio, the map, the glasses, home) wait; only the moment's own keys and its way out work. One check, read by every tool's key.
-export function busy() { if (!S.indoor) return false; return !!(S.tvFocus || H.flow || H.tank || PLAY.on || VB.on || H.nap || H.bedNap || H.chaiseNap || (rip && rip.in) || dog.eatT > 0 || wallMapOpen() || actBusy()); }
-S.busy = busy; window.__mikoBusy = busy;
+export function busy() { return busyCore() || !!(S.indoor && (H.nap || H.bedNap || H.chaiseNap)); }
+/* (2026-12-13, the owner: learn-by-doing tips) the same without the naps: curled up in a bed, Q (the radio), M (the map) and I (the glasses)
+   still work, with nothing to break (music in bed is what a player wants). The other keys still wait */
+export function busyCore() { if (!S.indoor) return false; return !!(S.tvFocus || H.flow || H.tank || PLAY.on || VB.on || (rip && rip.in) || dog.eatT > 0 || wallMapOpen() || actBusy()); }
+S.busy = busy; window.__mikoBusy = busy; S.busyCore = busyCore; window.__mikoBusyCore = busyCore;
 // ---------------------------------------------------------------- keys (capture phase, before the game's own handlers)
 addEventListener('keydown', e => {
   if (!S.indoor || !document.body.classList.contains('playing') || S.menuOpen || (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) return;/* (the ESC menu over a moment: its keys are the menu's) */
@@ -319,6 +322,8 @@ export function updateHome(dt) {
   if (indoor) { furnish(); for (const f of FURN.anim) f(dt); }/* the fish, the plants, the bubbles, the plasma ball */
   if (H.nap && !dog.mv && (dog.speed > 0.15 || !inDogBed(L))) H.nap = false;/* (not while she's still getting in) */
   if (H.bedNap && !dog.mv && (dog.speed > 0.15 || !onBed(L))) H.bedNap = false;
+  H.bedT = H.bedNap && dog.curl > 0.3 ? (H.bedT || 0) + dt : 0; if (H.bedT > 2 && !TVS[1].on && !S.tvFocus) tip('tv-from-bed', 'From bed, {use} turns on the TV', { ttl: 8, ok: () => H.bedNap && !TVS[1].on });/* (2026-12-13, the owner: learn-by-doing tips) */
+  if (H.bedNap && S.tvFocus) learn('tv-from-bed');
   if (H.chaiseNap && !dog.mv && (dog.speed > 0.15 || !onChaise(L))) H.chaiseNap = false;
   updatePlay(dt, L, indoor); updateVibe(dt, L, indoor); tubRipples(dt, L);
   if (H.tank && (!indoor || (L && Math.hypot(L.u - FURN.tank[0], L.v - FURN.tank[1]) > 1.8))) setTank(false);/* she wandered off */

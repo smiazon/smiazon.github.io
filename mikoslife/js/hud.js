@@ -3,7 +3,7 @@
 //    top left    the chips (carnet, glasses, radio), an achievement under them
 //    top right   the mini map, the street plaque under it, the status toast (#mode) under that
 //    top centre  names: a district, a landmark, a place found (one at a time: index.html)
-//    bottom      ONE line: the opening's line > its key cap > a prompt (X, T, Enter) > the TV hint > the scent
+//    bottom      ONE line: the opening's line > its key cap > a tip (tips.js) > a prompt (X, T, Enter) > the TV hint > the scent
 //  Every module still says what it wants (its .on class or its opacity); this only picks who is seen. The losers fade
 //  (opacity, never display), so nothing jumps, and the moment the winner goes the next one in line comes back.
 //  On touch the prompts never show: the action button wears the winner's words (touch.js reads window.__hudPrompt).
@@ -15,7 +15,7 @@ const op = e => parseFloat(e.style.opacity || 0) > 0.05;
 const on = e => e.classList.contains('on');
 /* the line, in order; a prompt is anything with a key cap the action button can press */
 const LINE = [
-  ['obline', on], ['keycap', on], ['gfxhint', on],/* (graphics.js: the one Light suggestion) */
+  ['obline', on], ['keycap', on], ['gfxhint', on],/* (graphics.js: the one Light suggestion) */ ['tipline', on],/* (2026-12-13, the owner: learn-by-doing tips, tips.js; under a prompt, which sits on top of it) */
   ['obprompt', on, 1], ['rideprompt', op, 1], ['homeprompt', on, 1], ['.mk-prompt', op, 1], ['prompt', op, 1],
   ['tvhint', e => on(e) && !e.classList.contains('rest')], ['scent', op],
 ];

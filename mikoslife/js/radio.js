@@ -5,6 +5,7 @@
 //  Drop audio files in /audio: station1.mp3, station2.mp3, station3.mp3 (.ogg/.m4a/.wav also work).
 // ============================================================================
 import { has as hasMedia } from './media.js';
+import { tip } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 export const STATIONS = [
   { n: 1, name: 'STATION 1', freq: '88.1', tag: 'Luiz Bonfá · Introspection', hue: '#ff9a3c' },
   { n: 2, name: "MARK'S RADIO SHOW", freq: '94.7', tag: 'Mark, live from Old Montréal', hue: '#8fd0ff' },
@@ -161,8 +162,12 @@ function paint() {
   el.classList.toggle('playing', !!s && R.ok[R.st] !== false);
 }
 export function toggleRadio(v) {
-  R.open = v === undefined ? !R.open : v; el.classList.toggle('open', R.open);
-  if (R.open) { R.fresh = false; R.gift = false; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} ctx(); if (R.st && !R.audio) loadStation(R.st); R.live = !!R.st; }
+  const was = R.open; R.open = v === undefined ? !R.open : v; el.classList.toggle('open', R.open);
+  if (R.open) { R.fresh = false; R.gift = false; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} ctx(); if (R.st && !R.audio) loadStation(R.st); R.live = !!R.st;
+    if (!was && R.st) { const mx = window.__mikoMix;/* (2026-12-13, the owner: learn-by-doing tips) the dial turns and nothing plays: say why */
+      if (R.muted) tip('sound-off-radio', 'Sound is off. {sound} turns it on', { touch: 'Sound is off. Turn it on in Settings', ok: () => R.muted && R.open });
+      else if (mx && mx.mixRadio === 0) tip('sound-off-radio', 'Music is at zero in Settings', { ok: () => R.open }); } }
+  else if (was && window.__mikoLock) window.__mikoLock();/* (2026-12-13, the owner: learn-by-doing tips) Q again: the mouse back to looking round (main.js) */
   paint(); return R.open;
 }
 export const radioOpen = () => R.open;
@@ -195,7 +200,7 @@ $('.vol').addEventListener('input', e => setVol(+e.target.value));
 el.addEventListener('wheel', e => { e.preventDefault(); setVol(R.vol - Math.sign(e.deltaY) * 0.06); }, { passive: false });
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-  if (e.code === 'KeyQ' && !window.__mikoFly && !uiBlocked() && !(window.__mikoBusy && window.__mikoBusy())) { toggleRadio(); return; }/* (busy at home: home.js) */
+  if (e.code === 'KeyQ' && !window.__mikoFly && !uiBlocked() && !(window.__mikoBusyCore ? window.__mikoBusyCore() : window.__mikoBusy && window.__mikoBusy())) { toggleRadio(); return; }/* (2026-12-13, the owner: learn-by-doing tips) (curled up for a nap: music in bed works, home.js busyCore) *//* (busy at home: home.js) */
   if (!R.open) return;
   if (e.code === 'Escape') { toggleRadio(false); e.stopImmediatePropagation(); }
   else if (/^Digit[0-3]$/.test(e.code)) tune(+e.code.slice(5));

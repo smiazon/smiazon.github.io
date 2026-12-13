@@ -27,7 +27,7 @@ import {updateRealTrees} from './realtrees.js';
 import {updateModels} from './models.js';
 import {updateAmbience,soundMapCanvas,BED_INFO} from './ambience.js';
 import {wear,specsOpen,toggleSpecs,nextGlasses,flipGlasses,UNLOCK,START as START_GLASSES,glassesRefresh,migrateStyle} from './glasses.js';import {bodyBlocked} from './camcol.js';import {updateCamCol,camClear,camColReady} from './camcol.js';
-import {PLACES,initExplore,updateExplore,drawExploreMap,exploreProgress,exploreWon,carnetList,nearestUnfound,flyEarned} from './explore.js';
+import {PLACES,initExplore,updateExplore,drawExploreMap,exploreProgress,exploreWon,carnetList,nearestUnfound,flyEarned,isFound} from './explore.js';
 import {itemActive,toggleCamera,toggleScope} from './items.js';
 import {initMenu,toggleMenu,menuOpen} from './menu.js';
 import {tickStats,countBark} from './progress.js';
@@ -41,6 +41,7 @@ FIG.roots=()=>A.actorRoots().concat(faunaRoots());
 try{S.pal=migrateStyle(localStorage.getItem('miko.style'));}catch(err){S.pal=START_GLASSES;}setStyle(S.pal);/* (an old save's retired pair: its heir, or Miko's own eyes) */
 import {AU,initAudio,sfx,updateAudioMix,setListener,muffle,releaseAudio} from './audio.js';
 import {Q,freeUploadedImages} from './quality.js';import * as NV from './nav.js';import * as MA from './mapart.js';import {readTouch} from './touch.js';
+import * as TIP from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 
 const $=id=>document.getElementById(id);
 const loadBar=$('loadbar'),loadMsg=$('loadmsg');
@@ -454,7 +455,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(e.code==='Escape'){if(ui.custom||ui.map||ui.metro)closeAll();else if(!S.cine)toggleMenu(true);}/* ESC: close what's open, or the menu */
   /* (Miko's look is Miko's: the appearance editor is gone, at the owner's wish) */
   const busy=!!(S.busy&&S.busy());/* at home in the middle of something (home.js busy): the tools that would break it wait */
-  if(e.code==='KeyM'&&!busy){toggleMap();}
+  if(e.code==='KeyM'&&!(S.busyCore?S.busyCore():busy)){toggleMap();}/* (2026-12-13, the owner: learn-by-doing tips) curled up for a nap, the map still opens (home.js busyCore) */
   if(started&&!ui.map&&!anyUI()&&!radioOpen()&&!specsOpen()&&!S.tvFocus&&!S.scope&&!S.camPOV&&!menuOpen()){if(e.code==='Equal'||e.code==='NumpadAdd')zoomCam(1/1.25);else if(e.code==='Minus'||e.code==='NumpadSubtract')zoomCam(1.25);}/* - and =: the camera back and in */
   if(ui.map&&!radioOpen()&&(e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();navCursorSet();}
   if(ui.map&&!radioOpen()&&/^Arrow/.test(e.code))e.preventDefault();
@@ -464,25 +465,26 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(e.code==='Backquote'||e.code==='F2'){toggleDev();}
   if(e.code==='KeyV'){if((S.canFly||S.mikoFly)&&!S.indoor){if(S.mikoFly&&!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))showMode('No landing here');/* (over the river, or out past the edge of town) */else{S.mikoFly=!S.mikoFly;A.dog.vy=S.mikoFly?3:0;showMode(S.mikoFly?'Flying':'Walking');}}else if(S.dev)toggleFly();}/* (V is nothing until flying is hers) */
   if(anyUI()||busy&&/^Key[PUXEFT]$/.test(e.code))return;
-  if(e.code==='KeyP'){const nm=e.shiftKey?flipGlasses():wear(nextGlasses(1));showMode(nm||'');}
+  if(e.code==='KeyP'){const nm=e.shiftKey?flipGlasses():wear(nextGlasses(1));showMode(nm||'');if(!e.shiftKey)TIP.learn('p-next-pair');/* (2026-12-13, the owner: learn-by-doing tips) */}
   if(e.code==='KeyR'&&S.dev){const i=WXS.indexOf(WX.force);WX.force=i+1<WXS.length?WXS[i+1]:null;showMode(WX.force?WXN[WX.force]:'Weather on its own');}/* (dev only: the weather is the sky's own) */
   if(e.code==='KeyG'&&!S.fly){S.grain=!S.grain;compMat.uniforms.grain.value=S.grain?1:0;showMode(S.grain?'Grain on':'Grain off');try{localStorage.setItem('miko.grain',S.grain?'1':'0');}catch(_){}}
   if(e.code==='KeyN'){const im0=$('introMusic');if(im0&&im0.muted&&AU.on&&!im0.paused){/* sound is on but the intro was muted: N just brings the intro back */im0.muted=false;try{localStorage.setItem('miko.introSound','1');}catch(_){}showMode('Sound on');return;}
     AU.on=!AU.on;if(AU.master)AU.master.gain.value=AU.on?0.9:0;setRadioMute(!AU.on);{const im=$('introMusic');if(im)im.muted=!AU.on;try{localStorage.setItem('miko.introSound',AU.on?'1':'0');}catch(_){}}/* the intro music follows, and remembers */try{localStorage.setItem('miko.sound',AU.on?'1':'0');}catch(_){}showMode(AU.on?'Sound on':'Sound off');}
   if(e.code==='KeyY'&&S.dev){if(S.fly)copySpot(fly.pos.x,fly.pos.z,fly.yaw);else copySpot(A.dog.pos.x,A.dog.pos.z,A.dog.yaw);}
   if(e.code==='KeyU'&&!S.fly)setFpv(!S.fpv);
-  if(e.code==='KeyH'){S.hud=!S.hud;document.body.classList.toggle('nohud',!S.hud);}
+  if(e.code==='KeyH'){S.hud=!S.hud;document.body.classList.toggle('nohud',!S.hud);showMode(S.hud?'HUD on':'HUD hidden · H');}/* (2026-12-13, the owner: learn-by-doing tips) H said nothing and every prompt went with it */
   if(e.code==='KeyX')A.dog.sitReq=!A.dog.sitReq;
   if(e.code==='KeyE'&&A.dog.barkT<=0&&!S.fly){A.doBark();countBark();}
   if(e.code==='KeyT'){if(nearStation)openMetro();else if(taxi)taxi.el=Math.max(taxi.el,taxi.T-1.2);/* T again: skip to the landing */else if(nearTaxi)rideTaxi(nearTaxi);}
   if(e.code==='KeyG'&&S.fly){dropMiko();}
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
-canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas)lockPointer();});
+canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas){lockPointer();if(performance.now()-LK.closeAt<10000)TIP.ev('relocked');/* (2026-12-13, the owner: learn-by-doing tips) */}});
 addEventListener('mouseup',()=>dragging=false);
 S.camYP=(y,p)=>{if(y!=null)camYaw=y;if(p!=null)camPitch=p;};/* (instantcam.js: level for the lens, the old pitch back after) */
 function lookBy(mx,my){if(S.waking)return;mx*=CTL.look;my*=CTL.look*(CTL.inv?-1:1);/* (Settings: look speed, invert) *//* (the new game's waking: the camera is the scene's) */if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else{camYaw-=mx*0.0028;camPitch=clamp(camPitch+my*0.0022,-0.3,1.3);}lastMouse=performance.now();}
-addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===canvas||(dragging&&!anyUI()))lookBy(e.movementX,e.movementY);});
+addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===canvas||(dragging&&!anyUI()))lookBy(e.movementX,e.movementY);
+  else if(!dragging&&LK.want&&!Q.touch&&relockFree()){const a=performance.now()-LK.closeAt;if(a>250&&a<2500)TIP.tip('look-click','Click anywhere to look around',{keys:true,ttl:4,ok:()=>document.pointerLockElement!==canvas});}});/* (2026-12-13, the owner: learn-by-doing tips) a page closed and the mouse is still free (an Esc close, or the browser said no): say so */
 /* touch (touch.js): a finger's drag turns the camera as the mouse does; what's on screen, for which buttons show */
 window.__mikoLook=(mx,my)=>{if(started&&!anyUI())lookBy(mx,my);};
 window.__mikoTouch=()=>({started,cine:!!S.cine,mainMenu:mainMenuOpen(),panel:anyUI()||radioOpen(),ownClose:radioOpen(),/* (the glasses case is not a panel: the stick and buttons stay, she walks on with it open) */item:S.camPOV?'cam':S.scope?'scope':'',tv:!!(S.tvFocus||S.recFocus),indoor:!!S.indoor,sitting:A.dog.sitReq});
@@ -497,8 +499,19 @@ function zoomCam(f){if(S.fly){fly.speed=clamp(fly.speed/f,5,400);return;}
   camDist=clamp(camDist*f,1.1,24);}
 addEventListener('wheel',e=>{if(e.ctrlKey&&document.body.classList.contains('playing'))e.preventDefault();/* (a trackpad pinch: the camera, never the page) */
   if(ui.map||ui.custom||radioOpen()||specsOpen()||S.scope||S.camPOV||menuOpen()||S.waking)return;const dy=e.deltaY*(e.deltaMode===1?40:1)*(e.ctrlKey?8:1);zoomCam(Math.exp(clamp(dy,-300,300)*0.001));},{passive:false});
-function lockPointer(){try{const r=canvas.requestPointerLock?.();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+function lockPointer(){try{const r=canvas.requestPointerLock?.();if(r&&r.catch)r.catch(()=>{LK.failAt=performance.now();});}catch(e){}}
 function unlock(){try{document.exitPointerLock();}catch(e){}}
+/* (2026-12-13, the owner: learn-by-doing tips): the mouse taken back when a page closes. A key or a click that closes a page is a user gesture, so the browser
+   allows it (an Esc close is not: then "Click anywhere to look around"). Only once the player has looked round with the mouse this session
+   (LK.want), never on touch. Every module's exitPointerLock is marked as ours, so a lock lost by Esc alone opens the pause menu at once */
+const LK={want:false,closeAt:-1e9,failAt:-1e9,ours:-1e9,had:false};
+{const xp=document.exitPointerLock&&document.exitPointerLock.bind(document);if(xp)document.exitPointerLock=function(){LK.ours=performance.now();return xp();};}
+const relockFree=()=>started&&!anyUI()&&!radioOpen()&&!specsOpen()&&!S.tvFocus&&!S.homeUI&&!S.waking&&!S.cine&&!S.scope&&!S.camPOV&&!mainMenuOpen()&&!document.getElementById('wallmap')&&!document.body.classList.contains('tvfocus');
+function relock(){LK.closeAt=performance.now();if(!LK.want||Q.touch)return;setTimeout(()=>{if(relockFree()&&document.pointerLockElement!==canvas)lockPointer();},30);}
+window.__mikoLock=relock;
+document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===canvas;if(on){LK.want=true;LK.had=true;return;}if(!LK.had)return;LK.had=false;
+  if(performance.now()-LK.ours<400)return;/* (a page or a moment let it go on purpose) */
+  if(started&&!anyUI()&&!S.tvFocus&&!S.cine&&!S.waking&&!mainMenuOpen()&&!document.hidden&&document.body.classList.contains('playing'))toggleMenu(true);});/* (Esc: the mouse free and the menu up, one press) */
 const title=$('title');
 $('startBtn').addEventListener('click',()=>start());
 
@@ -623,7 +636,8 @@ function drawSoundMap(){const sc=$('maps');if(!soundMapOn){sc.style.display='non
 function toggleSoundMap(){soundMapOn=!soundMapOn;drawSoundMap();}
 function toggleMap(){ui.map=!ui.map;if(ui.map){if(specsOpen())toggleSpecs(false);if(radioOpen())toggleRadio(false);/* (one page at a time) */$('maptitle').textContent='';if(!mapBuilt)buildMap();mapIn=!!S.indoor&&NV.planReady();$('map').classList.toggle('inplan',mapIn);
     if(mapIn){const B=NV.planBig();mapFit(B.width/B.height);}else mapFit();NAVC.on=false;NAVC.inside=mapIn;
-    drawMapOverlay();if(mapIn)drawMapIndoor();drawSoundMap();unlock();if(ui.custom)toggleCustom();}
+    drawMapOverlay();if(mapIn)drawMapIndoor();drawSoundMap();unlock();if(ui.custom)toggleCustom();MAPT.t0=performance.now();MAPT.li=false;}
+  else relock();/* (2026-12-13, the owner: learn-by-doing tips) M again: the mouse back to looking round */
   $('map').classList.toggle('open',ui.map);try{muffle(ui.map);setRadioDuck(ui.map?0.3:1);}catch(_){}/* the town muffled and low while the map holds it still, as at a painting (2026-12-06, the owner) */if(ui.map)requestAnimationFrame(()=>{mzMiko(2.5);mzSnap();});$('maphelp').textContent=S.dev?'Enter or click: waypoint · alt-click: teleport · shift-click: copy a spot · B: sound map':(Q.touch?'Tap waypoint':'Click waypoint');if(ui.map)paintCarnet();}
 /* the keyboard's cursor on the map: the arrows move it, Enter sets the waypoint there (or takes it off); a, b: world x, z (at home the flat's u, v) */
 const NAVC={on:false,inside:false,a:0,b:0};
@@ -638,7 +652,7 @@ function navCursorSet(){if(!NAVC.on){navCursorStart();}else{let x=NAVC.a,z=NAVC.
 /* the carnet beside the map: what's been found, and what's still whispered about; a row takes the map there */
 function paintCarnet(){const el=$('mapcarnet');if(!el)return;const L=carnetList(),pr=exploreProgress();
   el.innerHTML=`<h3>Carnet</h3><ol>${L.map((p,i)=>`<li class="${p.found?'on':''}" data-i="${i}">${p.found?`<b>${p.name}</b>`:`<span>${p.teaser}</span>`}</li>`).join('')}</ol>`;
-  el.querySelectorAll('li').forEach(li=>li.addEventListener('click',()=>{const p=L[+li.dataset.i];mzWorld(p.x,p.z,Math.max(MZ.z,3));}));}
+  el.querySelectorAll('li').forEach(li=>li.addEventListener('click',()=>{const p=L[+li.dataset.i];mzWorld(p.x,p.z,Math.max(MZ.z,3));MAPT.li=true;TIP.learn('carnet-locates');/* (2026-12-13, the owner: learn-by-doing tips) */}));}
 // zoom & pan: scroll wheel zooms toward the cursor, drag moves, + / − / 0 keys and the buttons too
 const MZ={z:1,x:0,y:0,drag:null,moved:0},MZD={z:1,x:0,y:0};/* MZ: where the view is going; MZD: where it is drawn, easing after it (2026-12-12: zoom and pan smooth) */
 function mzApply(){const w=$('mapwrap'),W=w.clientWidth,H=w.clientHeight;MZ.z=Math.max(1,Math.min(7,MZ.z));MZ.x=Math.min(0,Math.max(W-W*MZ.z,MZ.x));MZ.y=Math.min(0,Math.max(H-H*MZ.z,MZ.y));if(MZ.drag)mzSnap();}
@@ -647,7 +661,7 @@ function mzShow(){$('mapzoom').style.transform=`translate(${MZD.x}px,${MZD.y}px)
 function mzStep(dt){const d=Math.abs(MZD.z-MZ.z)+Math.abs(MZD.x-MZ.x)+Math.abs(MZD.y-MZ.y);if(d<0.01)return false;if(d<0.4){mzSnap();return true;}const f=1-Math.exp(-dt*16),lz=Math.log(MZD.z)+(Math.log(MZ.z)-Math.log(MZD.z))*f,nz=Math.exp(lz),t=(nz-MZD.z)/(MZ.z-MZD.z||1);
   MZD.x+=(MZ.x-MZD.x)*(Math.abs(MZ.z-MZD.z)>1e-4?t:f);MZD.y+=(MZ.y-MZD.y)*(Math.abs(MZ.z-MZD.z)>1e-4?t:f);MZD.z=nz;mzShow();return true;}
 /* the map open: the view eases, the ink redrawn when it moved or boils, the live marks every other frame */
-function mapTick(dt){const mv=mzStep(dt);if(mapIn){if(mv||frame%10===0)drawMapIndoor();return;}if(mv||(frame&1)===0||MA.DIRTY.ink)drawMapOverlay();}
+function mapTick(dt){mapTips();const mv=mzStep(dt);if(mapIn){if(mv||frame%10===0)drawMapIndoor();return;}if(mv||(frame&1)===0||MA.DIRTY.ink)drawMapOverlay();}
 function mzAt(f,cx,cy){const nz=Math.max(1,Math.min(7,MZ.z*f));MZ.x=cx-(cx-MZ.x)*nz/MZ.z;MZ.y=cy-(cy-MZ.y)*nz/MZ.z;MZ.z=nz;mzApply();}
 function mzMid(f){const w=$('mapwrap');mzAt(f,w.clientWidth/2,w.clientHeight/2);}
 function mzWorld(x,y,z){const w=$('mapwrap'),W=w.clientWidth,H=w.clientHeight;if(z)MZ.z=z;const px=(x-Wm.X0)/Wm.MW*W,pz=(y-Wm.Z0)/Wm.MH*H;MZ.x=W/2-px*MZ.z;MZ.y=H/2-pz*MZ.z;mzApply();}
@@ -677,16 +691,27 @@ function unstick(){if(!started||S.waking||S.cine||A.dog.ride)return false;const 
   const g=nearestSeg(p.x,p.z,r=>r.veh&&!!r.n&&r.k!=='service'&&r.k!=='crossing')||nearestSeg(p.x,p.z,r=>r.k!=='crossing');if(!g){teleport(p.x,p.z);return true;}
   const u=clamp((p.x-g.ax)*g.tx+(p.z-g.az)*g.tz,0,g.l),qx=g.ax+g.tx*u,qz=g.az+g.tz*u;let nx=-g.tz,nz=g.tx;if((p.x-qx)*nx+(p.z-qz)*nz<0){nx=-nx;nz=-nz;}
   const off=g.r.veh?(g.r.w||8)/2+1.4:0;teleport(qx+nx*off,qz+nz*off);A.dog.yaw=Math.atan2(g.tx,g.tz);return true;}
-window.__mikoUnstick=unstick;
+window.__mikoUnstick=()=>{const r=unstick();if(r)TIP.learn('stuck');return r;};/* (2026-12-13, the owner: learn-by-doing tips) */
 // ---------------------------------------------------------------- métro
 let nearStation=null;
 function openMetro(){ui.metro=true;unlock();const el=$('metro');const cur=nearStation;
   el.innerHTML=`<div class="mh"><b>Métro</b></div><div class="line">${STATIONS.map((s,i)=>`<div class="st ${s===cur?'cur':''}" data-i="${i}"><i></i><span>${en(s.name)}</span></div>`).join('')}</div><div class="vt mf"><kbd>ESC</kbd></div>`;
   el.classList.add('open');el.querySelectorAll('.st').forEach(d=>d.onclick=()=>{const s=STATIONS[+d.dataset.i];if(s!==cur)ride(s);});}
-function closeMetro(){ui.metro=false;$('metro').classList.remove('open');}
-function ride(s){closeMetro();sfx('mr73');const f=$('ride');f.classList.add('on');$('ridename').textContent=en(s.name);compMat.uniforms.fade.value=0.2;
+function closeMetro(){ui.metro=false;$('metro').classList.remove('open');relock();}
+function ride(s){closeMetro();sfx('mr73');relock();TIP.learn('metro-far-pin');/* (2026-12-13, the owner: learn-by-doing tips) */const f=$('ride');f.classList.add('on');$('ridename').textContent=en(s.name);compMat.uniforms.fade.value=0.2;
   setTimeout(()=>{A.dog.pos.set(s.x,s.y+0.3,s.z);A.dog.vy=0;camInit=false;},1800);setTimeout(()=>{f.classList.remove('on');toast(en(s.name),3000);},3300);}
 
+/* (2026-12-13, the owner: learn-by-doing tips) the tips that watch the walk and the map: pushing into something and not moving, a pin far off with the Métro right
+   here, the end of a route to a '?' (which sits up to 30 m off the real spot), and the map open a while with nothing clicked */
+const MAPT={t0:0,li:false},TF={stT:0,stX:0,stZ:0};
+function tipFrame(dt,il){const p=A.dog.pos,out=!S.indoor&&!S.fly&&!S.mikoFly,w=NV.NAV.wp;
+  if(il>0.3&&out&&!A.dog.ride&&!A.dog.mv&&!A.dog.sitReq&&!S.cine&&!S.auto&&!anyUI()&&!taxi&&!limboT){if(TF.stT===0){TF.stX=p.x;TF.stZ=p.z;}TF.stT+=dt;
+    if(TF.stT>4){if(Math.hypot(p.x-TF.stX,p.z-TF.stZ)<0.3)TIP.tip('stuck','Stuck? {esc}, then Stuck',{ttl:6});TF.stT=0;}}else TF.stT=0;
+  if(frame%20===0&&out&&nearStation&&!ui.metro&&w&&!w.indoor){const d=Math.hypot(w.x-p.x,w.z-p.z);if(d>500&&STATIONS.some(s=>s!==nearStation&&Math.hypot(s.x-w.x,s.z-w.z)<d/2))TIP.tip('metro-far-pin','Long way? {metro} hops the Métro',{touch:'Long way? Take the Métro from here',ttl:6,ok:()=>!!nearStation});}
+  if(frame%30===0&&out&&w&&!w.indoor&&Math.hypot(w.x-p.x,w.z-p.z)<6){const q=PLACES.find(q=>!isFound(q.id)&&q.hx!==undefined&&Math.hypot(q.hx-w.x,q.hz-w.z)<40);if(q&&Math.hypot(q.x-p.x,q.z-p.z)>(q.rf||26))TIP.tip('map-question-near','Near here. Follow the swirl now',{ttl:8});}}
+function mapTips(){if(mapIn||S.dev||!started)return;const h=$('maphelp');if(!h||TIP.intoBusy(h))return;const t=performance.now()-MAPT.t0,ch=window.__mikoStory?window.__mikoStory.chapterNow():0;
+  if(t>4000&&!NV.NAV.wp&&(ch===2||ch===3)&&!TIP.seen('map-click-route'))TIP.tipInto('map-click-route',h,'Click a ? to draw the way',{touch:'Tap a ? to draw the way'});
+  else if(t>6000&&!MAPT.li&&!NV.NAV.wp&&!TIP.seen('carnet-locates')&&($('mapcarnet')?.getClientRects().length)&&carnetList().some(q=>!q.found))/* (a narrow window folds the Carnet away: no line to click, no tip) */TIP.tipInto('carnet-locates',h,'Click a Carnet line to find it',{touch:'Tap a Carnet line to find it'});}
 // ---------------------------------------------------------------- water taxi: Quai King-Edward ↔ Habitat 67 (the land way past Rue Mill is
 // closed): Miko sits in a runabout that races across the harbour, the camera riding along behind, swinging out as Habitat comes in
 let nearTaxi=null,taxi=null;
@@ -981,6 +1006,7 @@ function tick(){
   doorStep(rdt);/* a step from the front door and she's out (the opening can hold the door: glasses first) */
   if(domoStep(rdt,started&&!S.fly&&!S.mikoFly&&!S.cine&&!limboT&&!A.dog.ride))dipTo(walkInHome);/* and in by the street door */
   // sniff: a faint scent drifts from Miko's nose toward the nearest place not found yet (a dog's way of pointing; no words)
+  if(A.dog.sniff>0.6&&!S.indoor&&!A.dog.sniffOn)TIP.ev('sniff');A.dog.sniffOn=A.dog.sniff>0.6;/* (2026-12-13, the owner: learn-by-doing tips) */
   if(A.dog.sniff>0.6&&!(A.dog.eatT>0)){A.dog.sniffT=(A.dog.sniffT||0)-dt;/* (not while she drinks: wow.js's water bowl) */if(A.dog.sniffT<0){A.dog.sniffT=0.07;const tgt=S.indoor?null:nearestUnfound(A.dog.pos.x,A.dog.pos.z);
     if(tgt){const ddx=tgt.x-A.dog.pos.x,ddz=tgt.z-A.dog.pos.z,dl=Math.hypot(ddx,ddz)||1;A.spawn({type:'scent',x:A.dog.pos.x+Math.sin(A.dog.yaw)*0.35,y:A.dog.pos.y+0.15,z:A.dog.pos.z+Math.cos(A.dog.yaw)*0.35,vx:ddx/dl*2.4,vy:0.05,vz:ddz/dl*2.4,life:1.8,t:0,ph:Math.random()*10});}}if(Math.random()<dt*2)sfx('sniff');}
   $('scent').style.opacity=0;
@@ -1076,6 +1102,7 @@ function tick(){
   nearStation=null;if(!S.fly)for(const s of STATIONS){if(Math.hypot(s.x-A.dog.pos.x,s.z-A.dog.pos.z)<5){nearStation=s;break;}}
   nearTaxi=null;if(!S.fly&&!S.indoor&&!taxi)for(const t of Wm.TAXI){if(Math.hypot(t.land[0]-A.dog.pos.x,t.land[1]-A.dog.pos.z)<4.5){nearTaxi=t;break;}}
   const pr=$('prompt');if(nearStation&&!ui.metro){pr.innerHTML=`<b>T</b> Metro ${en(nearStation.name)}`;pr.style.opacity=1;}else if(nearTaxi){pr.innerHTML=`<b>T</b> Water taxi ${nearTaxi.to}`;pr.style.opacity=1;}else pr.style.opacity=0;
+  if(started)tipFrame(dt,il);/* (2026-12-13, the owner: learn-by-doing tips) */
   // --- audio mix by district
   if(AU.ctx){const z=currentZone();AU.zone=z;AU.indoor=!!S.indoor;setListener({x:A.dog.pos.x,z:A.dog.pos.z});
     let wat=0;for(let i=0;i<8;i++){const a=i*TAU/8;if(maskAt(A.dog.pos.x+Math.cos(a)*25,A.dog.pos.z+Math.sin(a)*25)===M.WATER)wat++;}AU.water=wat/8;

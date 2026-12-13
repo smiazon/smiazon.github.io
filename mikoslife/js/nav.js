@@ -12,6 +12,7 @@ import { maskAt, M, APT, heightAt } from './world.js';
 import * as Wm from './world.js';
 import { sfx } from './audio.js';
 import { FURN } from './homefurn.js';
+import { tip, learn, tipInto, intoBusy } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const NAV = { obj: null, wp: null, route: null, rIn: false, rKey: '', rT: 0, rAge: 9, near: 0, cur: null };
@@ -50,7 +51,11 @@ export function clearObjective() { NAV.obj = null; NAV.rKey = ''; mk.obj.hide();
 export function setWaypoint(o) { if (!o) return clearWaypoint(); NAV.wp = { x: +o.x, z: +o.z, y: o.y, label: o.label || '', indoor: o.indoor ?? (S.indoor && inFlat(o.x, o.z)) }; NAV.rKey = ''; mk.wp.show(NAV.wp); return NAV.wp; }
 export function clearWaypoint() { NAV.wp = null; NAV.rKey = ''; mk.wp.hide(); }
 /* the map's click / Enter: a waypoint there, or (on the one already there) none */
-export function toggleWaypointAt(x, z, indoor, near, label) { const w = NAV.wp; if (w && !!w.indoor === !!indoor && Math.hypot(w.x - x, w.z - z) < near) { clearWaypoint(); return false; } setWaypoint({ x, z, indoor, label }); return true; }
+export function toggleWaypointAt(x, z, indoor, near, label) { const w = NAV.wp; if (w && !!w.indoor === !!indoor && Math.hypot(w.x - x, w.z - z) < near) { clearWaypoint(); learn('waypoint-hides-story'); return false; }
+  setWaypoint({ x, z, indoor, label }); learn('map-click-route');/* (2026-12-13, the owner: learn-by-doing tips) a pin set: the map's route is known; one over the story's cyan route hides it, so say how to clear it */
+  if (NAV.obj && !indoor) { const h = document.getElementById('maphelp'), mo = document.getElementById('map'), o = { touch: 'Tap your pin again to clear it', ttl: 25 };
+    if (mo && mo.classList.contains('open') && h && !intoBusy(h)) tipInto('waypoint-hides-story', h, 'Click your pin again to clear it', o); else tip('waypoint-hides-story', 'Click your pin again to clear it', o); }
+  return true; }
 export const navTarget = () => NAV.wp || NAV.obj;
 
 // ---------------------------------------------------------------- the town's walk grid (2 m cells), read a few rows a frame after start

@@ -16,15 +16,21 @@ export const ACTIONS = [
   ['up', 'Forward', 'KeyW', -1], ['down', 'Back', 'KeyS', -1], ['left', 'Left', 'KeyA', -1], ['right', 'Right', 'KeyD', -1],
   ['run', 'Run', 'ShiftLeft', 7], ['sneak', 'Sneak · leave', 'KeyC', 6], ['jump', 'Jump', 'Space', 2], ['use', 'Sit · use', 'KeyX', 0],
   ['bark', 'Bark', 'KeyE', 1], ['sniff', 'Sniff', 'KeyF', 3], ['glasses', 'Glasses', 'KeyI', 4], ['radio', 'Radio', 'KeyQ', 10],
-  ['metro', 'Métro · photo', 'KeyT', 5], ['eyes', "Miko's eyes", 'KeyU', 11], ['camera', 'Camera', 'KeyO', -1], ['map', 'Map', 'KeyM', 8], ['home', 'Home', 'KeyB', -1],
+  ['metro', 'Métro · photo', 'KeyT', 5], ['eyes', "Miko's eyes", 'KeyU', 11], ['camera', 'Camera', 'KeyO', -1], ['map', 'Map', 'KeyM', 8], ['home', 'Home', 'KeyB', -1], ['sleep', 'Sleep', 'KeyG', -1],/* (2026-12-13, the owner: sleep and the dream, dream.js: held, lying in a bed) */
+  ['tool1', 'Tool one', 'F13', 14], ['tool2', 'Tool two', 'F14', 15], ['tooluse', 'Use tool', 'F16', 12], ['bag', 'Bag', 'F15', 13],/* (2026-12-13, the owner: "e tool shouldnt action with e, it should be g": Q and E take a tool out, Use tool (G, shared with Sleep) acts) *//* (the pad: the d-pad's left, right and down) *//* (2026-12-13, the owner: inventory, inventory.js listens to these codes) */
 ];
+/* (2026-12-13, the owner: inventory) the two tools take Q and E, so Radio and Bark move: keys chosen by default, rebindable like any other.
+   While a home moment is busy (the piano, the drums) only the player's own choices are handed on, never these, so its keys stay its own */
+const DEF = { radio: 'KeyR', bark: 'KeyZ', tool1: 'KeyQ', tool2: 'KeyE', tooluse: 'KeyG', bag: 'KeyJ' };
+/* Use tool and Sleep may share a key (G, both by default): in bed it sleeps, up and about it uses the tool in hand (inventory.js) */
+const PAIR = (a, b) => a !== b && (a === 'tooluse' || a === 'sleep') && (b === 'tooluse' || b === 'sleep');
 const A_ = id => ACTIONS.find(a => a[0] === id);
 const PADN = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', '↑', '↓', '←', '→', 'Home'];
 const C = { key: {}, pad: {}, look: 1, stick: 1, inv: false, runT: false, subs: 'm', calm: false, hc: false, seen: {} };
 try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j === 'object') for (const k of Object.keys(C)) if (j[k] !== undefined && typeof j[k] === typeof C[k]) C[k] = j[k]; } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch (e) {} }
 export const CTL = C;
-export const keyOf = id => C.key[id] || A_(id)[2], padOf = id => C.pad[id] ?? A_(id)[3];
+export const keyOf = id => C.key[id] || DEF[id] || A_(id)[2], padOf = id => C.pad[id] ?? A_(id)[3];
 
 // ---------------------------------------------------------------- names of keys
 const NICE = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', CapsLock: 'Caps',
@@ -37,7 +43,9 @@ const BINDABLE = /^(Key[A-Z]|Space|Shift(Left|Right)|Control(Left|Right)|Alt(Lef
 
 // ---------------------------------------------------------------- the keys, as chosen
 let TM = null;/* your key → the code's key (null: a key left free, which does nothing) */
-function tmap() { if (TM) return TM; TM = {}; for (const [id, , d] of ACTIONS) if (keyOf(id) !== d) TM[d] = null; for (const [id, , d] of ACTIONS) { const k = keyOf(id); if (k !== d) TM[k] = d; } return TM; }
+let TMU = null;/* (the same, the player's own choices only: while a home moment is busy) */
+function mk(kf) { const M = {}; for (const [id, , d] of ACTIONS) if (kf(id) !== d) M[d] = null; for (const [id, , d] of ACTIONS) { const k = kf(id); if (k !== d && !(id === 'tooluse' && k === kf('sleep'))) M[k] = d; } return M; }/* (sharing Sleep's key: the key goes on as Sleep's, inventory.js knows it) */
+function tmap() { if (window.__mikoBusy && window.__mikoBusy()) return TMU || (TMU = mk(id => C.key[id] || A_(id)[2])); return TM || (TM = mk(keyOf)); }
 const live = () => { const c = B(); if (!c.contains('playing') || c.contains('menuon') || c.contains('pausemenu')) return false; const pc = document.getElementById('pcview'); return !(pc && pc.classList.contains('on')); };
 function fire(type, code, o = {}) { const ev = new KeyboardEvent(type, { code, key: keyName(code), bubbles: true, cancelable: true, repeat: !!o.repeat, shiftKey: /^Shift/.test(code) || !!o.shift, ctrlKey: !!o.ctrl });
   (o.target || document.body).dispatchEvent(ev); }
@@ -63,9 +71,9 @@ addEventListener('keydown', e => { const m = document.getElementById('metro'); i
   st.forEach((b, k) => b.classList.toggle('sel', k === i)); const L2 = m.querySelector('.line'), r = st[i].getBoundingClientRect(), q = L2 && L2.getBoundingClientRect(); if (q && (r.top < q.top || r.bottom > q.bottom)) L2.scrollTop += r.top < q.top ? r.top - q.top - 8 : r.bottom - q.bottom + 8;
   e.preventDefault(); e.stopImmediatePropagation(); }, true);
 addEventListener('blur', () => { for (const k of Object.keys(DOWN)) { if (DOWN[k]) fire('keyup', DOWN[k]); delete DOWN[k]; } });
-function setKey(id, code) { const old = keyOf(id), o = ACTIONS.find(a => a[0] !== id && keyOf(a[0]) === code); if (o) C.key[o[0]] = old; C.key[id] = code; tidy(); stopListen(); }
+function setKey(id, code) { const old = keyOf(id), o = ACTIONS.find(a => a[0] !== id && !PAIR(id, a[0]) && keyOf(a[0]) === code); if (o) C.key[o[0]] = old; C.key[id] = code; tidy(); stopListen(); }
 function setPad(id, b) { const old = padOf(id), o = ACTIONS.find(a => a[0] !== id && padOf(a[0]) === b); if (o) C.pad[o[0]] = old; C.pad[id] = b; tidy(); stopListen(); }
-function tidy() { for (const [id, , d, p] of ACTIONS) { if (C.key[id] === d) delete C.key[id]; if (C.pad[id] === p) delete C.pad[id]; } TM = null; save(); relabelAll(); }
+function tidy() { for (const [id, , d, p] of ACTIONS) { if (C.key[id] === (DEF[id] || d)) delete C.key[id]; if (C.pad[id] === p) delete C.pad[id]; } TM = TMU = null; save(); relabelAll(); }
 export function resetBinds() { C.key = {}; C.pad = {}; tidy(); }
 
 // ---------------------------------------------------------------- run: held, or a tap on and a tap (or a stop) off
@@ -80,7 +88,7 @@ function pad() { const L0 = navigator.getGamepads ? navigator.getGamepads() : []
 const open = (id, c = 'open') => { const e = document.getElementById(id); return !!(e && e.classList.contains(c)); };
 const SS = () => (window.__miko && window.__miko.S) || {};
 /* where the pad is: a menu (the stick steps), the radio, the glasses case, a moment (B leaves), or out walking */
-function where() { const c = B(); if (!c.contains('playing') || c.contains('menuon') || c.contains('pausemenu') || c.contains('incredits') || open('map') || open('metro')) return 'menu';
+function where() { const c = B(); if (!c.contains('playing') || c.contains('menuon') || c.contains('pausemenu') || c.contains('incredits') || open('map') || open('metro') || c.contains('bagon')) return 'menu';/* (the bag: inventory.js) */
   if (open('radio')) return 'radio'; if (open('specs')) return 'specs';
   const S = SS(); if (S.tvFocus || S.homeUI || S.scope || S.camPOV || c.contains('tvfocus') || open('wallmap', 'on') || (S.busy && S.busy())) return 'moment';
   const p = window.__hudPrompt; if (p && [...p.querySelectorAll('b')].some(b => (b._k0 || b.textContent).trim() === 'C')) return 'moment';/* (a painting: "C leave") */
@@ -90,6 +98,8 @@ function codeFor(i, w) {
   if (w === 'radio' && i >= 12 && i <= 15) { if (i < 14) return i === 12 ? 'Equal' : 'Minus';/* (up / down: louder, softer; left / right: the stations, off among them) */
     const on = document.querySelector('#radio .st.on'), n = [0, ...[...document.querySelectorAll('#radio .st:not(.locked)')].map(b => +b.dataset.s).filter(s => s)], j = Math.max(0, n.indexOf(on ? +on.dataset.s : 0));
     return 'Digit' + n[(j + (i === 15 ? 1 : -1) + n.length) % n.length]; }
+  if (i >= 12 && (w === 'walk' || w === 'moment')) { const a = ACTIONS.find(a => padOf(a[0]) === i); if (a) return a[2]; }/* (2026-12-13, the owner: inventory) the d-pad: the two pockets and the bag */
+  if (w === 'menu' && B().contains('bagon') && !ARR[i]) { if (i === 0) return 'F13'; if (i === 2 || i === 3) return 'F14'; if (i === 1) return 'Escape'; }/* (in the bag: A pockets in the first, X or Y in the second) */
   if (ARR[i]) return ARR[i];
   if (w === 'menu') { if (i === 0) return 'Enter'; if (i === 1) return 'Escape'; if (open('map')) { if (i === 6) return 'Minus'; if (i === 7) return 'Equal'; if (i === 3) return 'Digit0'; } else if (i === 3 && !open('metro')) return 'KeyN'; }/* (Y: the map back to Miko; in the menus the sound, as N) */
   if (w === 'specs' || w === 'radio') { if (i === 1) return 'Escape'; if (w === 'specs') { if (i === 0) return 'Enter'; if (i === padOf('glasses')) return 'ArrowRight'; } }/* (the case open: its button again puts on the next pair) */
@@ -126,7 +136,7 @@ sched(); setInterval(() => { if (!document.hidden && performance.now() - (P.last
 addEventListener('mousedown', () => padMode(false), true); addEventListener('wheel', () => padMode(false), { capture: true, passive: true });
 
 // ---------------------------------------------------------------- key caps on the prompts: your key, or the pad's button
-const CAP = { X: 'KeyX', C: 'KeyC', E: 'KeyE', F: 'KeyF', T: 'KeyT', I: 'KeyI', Q: 'KeyQ', M: 'KeyM', B: 'KeyB', O: 'KeyO', U: 'KeyU', SPACE: 'Space', SHIFT: 'ShiftLeft', ENTER: 'Enter', ESC: 'Escape', TAB: 'Tab', N: 'KeyN' };
+const CAP = { Z: 'KeyE', R: 'KeyQ', J: 'F15', TOOL1: 'F13', TOOL2: 'F14', USE: 'F16',/* (2026-12-13, the owner: inventory: the keys as pressed now, bark Z, radio R, the bag J, the pockets) */ G: 'KeyG', V: 'KeyV', X: 'KeyX', C: 'KeyC', E: 'KeyE', F: 'KeyF', T: 'KeyT', I: 'KeyI', Q: 'KeyQ', M: 'KeyM', B: 'KeyB', O: 'KeyO', U: 'KeyU', SPACE: 'Space', SHIFT: 'ShiftLeft', ENTER: 'Enter', ESC: 'Escape', TAB: 'Tab', N: 'KeyN' };
 function capLabel(o) {
   const t = o.trim(), u = t.toUpperCase();
   if (u === 'WASD') return P.on ? 'L stick' : ['up', 'left', 'down', 'right'].map(id => keyLabel(keyOf(id))).join('');
@@ -137,7 +147,7 @@ function capLabel(o) {
 }
 /* the reference list on the Controls page: the same, for the keys only */
 export const shownKey = t => { if (t === 'W A S D') return ['up', 'left', 'down', 'right'].map(id => keyLabel(keyOf(id))).join(' '); const code = CAP[t.toUpperCase()], a = code && ACTIONS.find(a => a[2] === code); return a && keyOf(a[0]) !== code ? keyLabel(keyOf(a[0])).toUpperCase() : t; };
-const SEL = '.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#keycap,#obline,#tipline,#pcview .ph,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav';/* (the menus' footers and their row keys too, never a page's own list) */
+const SEL = '.mk-prompt,#prompt,#homeprompt,#sleepprompt,#rideprompt,#obprompt,#keycap,#obline,#tipline,#pcview .ph,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav';/* (the menus' footers and their row keys too, never a page's own list) */
 function relabel(el) { for (const n of el.querySelectorAll('b,kbd')) { if (n.children.length) continue; const cur = n.textContent; if (n._k0 === undefined || cur !== n._k1) n._k0 = cur; const l = capLabel(n._k0); n._k1 = l; if (l !== cur) n.textContent = l; } }
 const seen = new WeakSet();
 function watch(el) { if (seen.has(el)) return; seen.add(el); relabel(el); new MutationObserver(() => relabel(el)).observe(el, { subtree: true, childList: true, characterData: true }); }

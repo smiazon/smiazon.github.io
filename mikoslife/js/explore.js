@@ -7,8 +7,9 @@ import {glassesTitle,wear,grantForFinds,pairForFind} from './glasses.js';
 import {unlockStation,stationName} from './radio.js';
 import {sfx} from './audio.js';
 import {markFound,achieve,STATS} from './progress.js';
-import {offerFilm,celebrate} from './discovery.js';/* (after the stamp: Tab, the place's short film) */
+import {offerFilm,celebrate,playFilm} from './discovery.js';/* (after the stamp: Tab, the place's short film) */
 import {playMemory} from './story.js';
+import {cineHeld,cineRelease} from './memcine.js';/* (2026-12-13, the owner: memory and tour one film) */
 import {tip,learn,ev as tipEv} from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* (2026-12-12: between the two, Mark and Emily's memory of the place) */
 
 // name · line under it · teaser (on the map before it's found) · where Miko stands (x, z) and which way he looks (the spot tool's
@@ -101,7 +102,7 @@ function openPath(ax,az,bx,bz){const L=Math.hypot(bx-ax,bz-az),n=Math.ceil(L/1.5
 
 function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,110);markFound(p.id);p.g=pairForFind(n);
   const lines=[],ach=[];for(const i of grantForFinds(n))lines.push(`<b>${glassesTitle(i)}</b> glasses <kbd>I</kbd>`);/* (round 5: the pairs by the finds' order) */
-  if(n===5&&!STATS.telescope){STATS.telescope=true;lines.push('Telescope <kbd>L</kbd>');dispatchEvent(new Event('miko-telescope'));ach.push('scope');}
+  if(n===5&&!STATS.telescope){STATS.telescope=true;lines.push('Telescope')/* (2026-12-13, the owner: inventory: it goes in the bag, inventory.js) */;dispatchEvent(new Event('miko-telescope'));ach.push('scope');}
   if(n===7&&unlockStation(1)){lines.push(`Radio <b>${stationName(1)}</b>`);ach.push('radio');}
   if(n===1)ach.push('first');
   {let nx=null,nd=1e9;for(const q of PLACES)if(!ST.found.includes(q.id)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<nd){nd=d;nx=q;}}void nx;}/* (no "Next ..." line on the find card any more: 2026-12-06, the owner) */
@@ -111,9 +112,12 @@ function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,1
   /* (2026-12-12) first the moment itself (discovery.js celebrate: the burst, the ribbon, the count, the fanfare), then, chained, the postcard
      when the find gave something (its stamp carries the number), the film's prompt, and last the first pair going on / the end credits */
   sfx('discover');celebrate(p,n,PLACES.length,()=>playMemory(p,()=>{
+    /* (2026-12-13, the owner: the memory and the tour one film) the memory's film held on black: the tour opens straight from it, then the rest */
+    if(n<PLACES.length&&cineHeld()&&playFilm(p,{cont:true,after:()=>{if(lines.length){showCard('',p.name,p.sub,lines);setTimeout(()=>sfx('unlock'),3000);}else document.body.classList.remove('discovering');}})){}
+    else{cineRelease(false);
     if(lines.length){showCard(n>=PLACES.length?'Every place':'',p.name,p.sub,lines);setTimeout(()=>sfx('unlock'),3000);}/* (as the new things appear on the card) */
     else document.body.classList.remove('discovering');
-    if(n<PLACES.length)offerFilm(p);/* (not the last find: the end credits film every place) */
+    if(n<PLACES.length)offerFilm(p);}/* (not the last find: the end credits film every place) */
     const tail=lines.length?7600:600;
     if(n>=PLACES.length)setTimeout(()=>dispatchEvent(new Event('miko-allfound')),tail);/* (2026-12-12, the story: not the credits now, the way home and the ending, story.js; the credits stay in the menu) */
     if(n===1&&p.g)setTimeout(()=>{try{wear(p.g);}catch(e){}},tail);}));/* the very first find: its glasses go on by themselves once the card has gone, so the player sees what glasses do (I takes them off) */}

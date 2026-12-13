@@ -7,7 +7,7 @@ import { camOwned, camActive, toggleCamera, lower as lowerCam } from './instantc
 export { toggleCamera };
 
 S.scope = false; S.scopeFov = 62 / 5; S.camPOV = false; S.camFov = 62;
-const has = k => (k === 'camera' && camOwned()) || (k === 'telescope' && (STATS.telescope || (window.__mikoDev && window.__mikoDev.places)));
+const has = k => (k === 'camera' && camOwned()) || (k === 'telescope' && ((window.__mikoInv && window.__mikoInv.has('telescope')) ||/* (2026-12-13, the owner: inventory) */ STATS.telescope || (window.__mikoDev && window.__mikoDev.places)));
 export const itemActive = () => camActive() || S.scope;
 
 // ---------------------------------------------------------------- markup
@@ -29,8 +29,8 @@ const css = document.createElement('style'); css.textContent = `
 #itemchips span.new{animation:chipnew 1.4s ease-in-out 4}@keyframes chipnew{50%{background:var(--mk-wash);border-color:var(--mk-hair-gold);color:var(--mk-gold)}}
 body.nohud #itemchips{visibility:hidden}
 `; document.head.appendChild(css);
-function paintChips(fresh, camNew) { chips.innerHTML = (has('camera') ? `<span class="${camNew ? 'new' : ''}">Camera <kbd>O</kbd></span>` : '') + (has('telescope') ? `<span class="${fresh ? 'new' : ''}">Telescope <kbd>L</kbd></span>` : ''); }
-paintChips(); addEventListener('miko-telescope', () => paintChips(true)); addEventListener('miko-camera', () => paintChips(false, true)); setInterval(() => { if (!!chips.querySelector('span') !== (has('camera') || has('telescope'))) paintChips(); }, 2000);/* (a new game takes the camera back to the desk) */
+function paintChips() { chips.innerHTML = ''; }/* (2026-12-13, the owner: inventory: the camera and the telescope are in the bag now, their pockets shown by inventory.js) */
+paintChips(); addEventListener('miko-telescope', () => paintChips(true)); addEventListener('miko-camera', () => paintChips(false, true)); /* (a new game takes the camera back to the desk) */
 
 // ---------------------------------------------------------------- the telescope
 export function toggleScope(v) { const want = v === undefined ? !S.scope : v; if (want && !has('telescope')) return false; S.scope = want; if (want && camActive()) lowerCam(); sc.classList.toggle('on', S.scope); if (want) S.scopeFov = 62 / 5;/* opens at 5× */ return S.scope; }
@@ -41,6 +41,7 @@ addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
   if (!document.body.classList.contains('playing') || S.cine || window.__mikoFly || S.menuOpen) return;
   if (e.code === 'KeyL' && S.busy && S.busy()) return;/* (busy at home, home.js: the key is the moment's, e.g. a piano key) */
+  if (e.code === 'KeyL' && window.__mikoInv && has('telescope')) { window.__mikoInv.useItem('telescope'); e.stopImmediatePropagation(); return; }/* (2026-12-13, the owner: inventory: the old key goes through the bag's telescope, the balcony rule and all) */
   if (e.code === 'KeyL') { if (!toggleScope() && !has('telescope')) { const m = document.getElementById('mode'); if (m) { m.textContent = '5 places'; m.style.opacity = 1; setTimeout(() => m.style.opacity = 0, 2200); } } e.stopImmediatePropagation(); return; }
   if (e.code === 'KeyC' && S.scope) { toggleScope(false); e.stopImmediatePropagation(); }
 }, true);

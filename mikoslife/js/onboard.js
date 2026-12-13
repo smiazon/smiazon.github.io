@@ -78,7 +78,7 @@ const LINES = {
   get choose() { return [T ? 'Tap Nuit claire to wear it.' : `Press ${k(pairKey(PAIR) || '1')} to wear Nuit claire.`]; },/* (the case's own number for it: the pairs she has, in order) */
   ack: ['There. Now you can see the city.'],
   rfind: ['Your radio is by the TV.'],
-  radio: [T ? 'Tap Radio.' : `Press ${k('Q')} for your radio.`],
+  radio: [T ? 'Tap Radio.' : `Press ${k('R')} for your radio.`],
   out: [T ? 'Tap Sniff to follow the scent.' : `Hold ${k('F')} to follow the scent.`],/* (2026-12-13, the owner: learn-by-doing tips: the line names its key, as the radio's does; controls.js relabels it) */
 };
 function say(id, ms) {

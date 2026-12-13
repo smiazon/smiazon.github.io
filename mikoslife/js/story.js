@@ -22,6 +22,8 @@ import { UNLOCK, START, pairForFind } from './glasses.js';
 import { setObjective, clearObjective, NAV } from './nav.js';
 import { MEMORIES, ENDING, CHAPTERS } from './memories.js';
 import { tip, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
+import { cineStart, cineHold } from './memcine.js';/* (2026-12-13, the owner: the memory as a film, flowing into the tour) */
+import { step as homeStep } from './homelife.js';/* (2026-12-13, the owner: home life after the ending) */
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
 /* the save: filled in with safe defaults, never reset here (a new game clears STATS itself, progress.js resetProgress) */
@@ -75,24 +77,28 @@ addEventListener('keyup', e => { if (e.code === HOLD.k) holdUp(); }, true); addE
 const CLIPS = ['walk', 'run', 'idle', 'talk', 'talk2', 'nod', 'laugh', 'point', 'wave', 'clap', 'pat', 'shrug', 'armsX', 'hips', 'hair', 'stretch', 'lift', 'photo', 'dance', 'dance2',
   'sitG', 'grassTalk', 'grassLaugh', 'grassHug', 'grassLie', 'sit', 'sitTalk', 'sitLaugh', 'sitNod', 'sitLean', 'doze'];
 /* pal: skin, top, hem, upper sleeve, lower sleeve, layer, waist, legs, shoes, soles; hp: hair, hat, hat band; hair: the heads it may wear */
+/* (2026-12-13, the owner: as the hand-drawn portrait has them) Mark: a dark curly mop, dotted stubble, blush, calm heavy-lidded eyes, thin brows, a white
+   button-up (collar, placket, a pocket: chars2d.js print 9), his skin a touch more tan. Emily: long dark-brown waves, fair, rosy cheeks, big lashed eyes,
+   a small nose, coral lips, a black top with a red trim. face: [eyes, brows, nose, mouth] (chars2d.js faceOf's bits), blush always */
 const LOOK = {
-  Mark: { kit: 'man', s: 1.0, seed: 51217, pal: [0xe0b48e, 0x2e3a52, 0x2e3a52, 0x2e3a52, 0x2e3a52, 0xf0eee8, 0x1e1e22, 0x3a4a64, 0x5c3c28, 0x1a1818], hp: [0x2e1e14, 0, 0x2e1e14], hair: ['crop', 'part', 'curly'], beard: 1 },
-  Emily: { kit: 'woman', s: 0.98, seed: 80731, pal: [0xf2d6c0, 0x7a2a3a, 0x7a2a3a, 0x7a2a3a, 0x7a2a3a, 0xe8dcc4, 0x1a1818, 0x1e1e22, 0x1a1616, 0x1a1616], hp: [0x8c3a1e, 0, 0x8c3a1e], hair: ['wavy', 'long', 'bob'], beard: 0 } };
+  Mark: { kit: 'man', s: 1.0, seed: 51217, pal: [0xd9aa82, 0xeeece6, 0xeeece6, 0xeeece6, 0xeeece6, 0xf4f2ec, 0x2a2220, 0x34425a, 0x5c3c28, 0x1a1818], hp: [0x17110d, 0, 0x17110d], hair: ['curly', 'mop', 'crop'], beard: 1, face: [2, 1, 0, 0], pr: 9 },
+  Emily: { kit: 'woman', s: 0.98, seed: 80731, pal: [0xf4dccb, 0x181618, 0xb3222c, 0x181618, 0x181618, 0xb3222c, 0x181618, 0x1e1e22, 0x1a1616, 0x1a1616], hp: [0x5e3a22, 0, 0x5e3a22], hair: ['wavy', 'long', 'curlylong'], beard: 0, face: [5, 3, 3, 0], lips: 1 } };
 const P = { Mark: null, Emily: null };
 const peopleReady = () => ['man', 'woman'].every(k => PEOPLE.kits[k]);
 function person(who) {
   let b = P[who]; if (b && b.dressed) return b; const L = LOOK[who];
   if (!b) { b = P[who] = new Body(seeded(L.seed), { kit: L.kit, ult: 0, s: L.s, scarf: false, prop: null, glove: false }); b.s = L.s; }
   const fl = flatLook(b, { noB: true, clips: CLIPS }); if (!fl) return b;
-  fl.top = 'tee'; fl.bot = 'slim'; fl.pat = 0; fl.pal = L.pal.slice(); fl.hp = L.hp.slice();
-  const h = HEADS.findIndex(H => !H.hat && !H.ph && L.hair.includes(H.k)); if (h >= 0) fl.head = h;
-  fl.face = (fl.face & ~((3 << 18) | (7 << 20))) | (L.beard << 20);/* (no glasses; Mark a little stubble) */
+  fl.top = 'tee'; fl.bot = 'slim'; fl.pat = (L.pr || 0) << 7; fl.pal = L.pal.slice(); fl.hp = L.hp.slice(); fl.lips = L.lips || 0;
+  for (const k of L.hair) { const h = HEADS.findIndex(H => !H.hat && !H.ph && H.k === k); if (h >= 0) { fl.head = h; break; } }/* (the first style there is, in order) */
+  const F = L.face; fl.face = (fl.face & ((3 << 6) | (15 << 11))) | F[0] | (F[1] << 3) | (F[2] << 6) | (F[3] << 8) | (1 << 16) | (L.beard << 20);/* (no glasses, earrings, freckles or mole; Mark dotted stubble) */
   b._pd = 0; b.dressed = true; return b; }
 /* drawn this frame: k 0..1 how present (1 solid; under it, a memory: chars2d.js flag 8, its strength in the bits above) */
-function put(b, clip, dt, rate, x, y, z, yaw, k = 1) {
+function put(b, clip, dt, rate, x, y, z, yaw, k = 1, pitch = 0, roll = 0) {
   if (!b || !b.ready) return; b.play(clip, dt, rate); if (b.fl) b.fl.flags = k >= 1 ? 0 : 8 + 16 * clamp(Math.round(k * 15), 1, 15);
-  if (k <= 0.02) { b.hide(); return; } b.show(x, y, z, yaw, camera.position.distanceTo(new THREE.Vector3(x, y, z))); if (b.fl) b.fl.flags = k >= 1 ? 0 : 8 + 16 * clamp(Math.round(k * 15), 1, 15); }
-const hideBoth = () => { for (const k in P) if (P[k]) { P[k].hide(); if (P[k].fl) P[k].fl.flags = 0; } };
+  if (k <= 0.02) { b.hide(); return; } b.show(x, y, z, yaw, camera.position.distanceTo(_cp.set(x, y, z)), pitch, roll); if (b.fl) b.fl.flags = k >= 1 ? 0 : 8 + 16 * clamp(Math.round(k * 15), 1, 15); }
+const _cp = new THREE.Vector3();
+const hideBoth = () => { for (const k in P) if (P[k]) { P[k].hide(); if (P[k].fl) P[k].fl.flags = 0; P[k].pull = 0; P[k].lookAt = null; P[k].mood = undefined; } blanket(false); };/* (the ending's staging off them: a memory sees them plain) */
 const STRIDE = { walk: 1.3, run: 2.6 };
 
 // ---------------------------------------------------------------- a memory at a find
@@ -112,6 +118,7 @@ export function playMemory(p, done) {
   const sp = spot(m); Object.assign(MEM, { on: true, m, p, t: 0, out: -1, off: 0, said: false, done, x: sp.x, z: sp.z, y: heightAt(sp.x, sp.z), fx: sp.fx, fz: sp.fz, rx: sp.fz, rz: -sp.fx, t0: performance.now() });
   MEM.T = m.steps.reduce((a, s) => a + s[2], 0); const go = m.steps.reduce((a, s) => a + (s[3] || 0) * s[2], 0); MEM.off = -go / 2;/* (walking across: they start half the way to one side) */
   dog.sitReq = true; holdUp(); addEventListener('keydown', memKey, true);
+  cineStart(MEM, p, dog);/* (2026-12-13, the owner: shot like the Tab film, memcine.js) */
   const s = story(); s.mem[p.id] = s.mem[p.id] || Date.now(); saveProgress(); }
 function memKey(e) { if (!MEM.on || MEM.t < 1 || MEM.out >= 0) return; if (SKIPK.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); holdDown(e); } }/* (2026-12-13, the owner: learn-by-doing tips) (Esc stays the menu's: the memory waits under it) */
 function memStep(dt) {
@@ -130,6 +137,7 @@ function memStep(dt) {
     put(P[w], c, dt, STRIDE[c] && sp ? sp / STRIDE[c] : 1, x, Number.isFinite(y) ? y : MEM.y, z, f[i], k); });
   if (MEM.out >= 0 && MEM.out >= MEM.fade) memEnd(); }
 function memEnd() { if (!MEM.on) return; MEM.on = false; hideBoth(); hush(); holdUp(); removeEventListener('keydown', memKey, true); if (dog.speed < 0.2) dog.sitReq = false;
+  cineHold();/* (2026-12-13: the bars and the black stay for the tour, explore.js) */
   const d = MEM.done; MEM.done = null; if (d) try { d(); } catch (e) { console.warn('[story] after the memory', e); } }
 export const memoryOn = () => MEM.on;
 
@@ -170,12 +178,15 @@ const FYo = () => APT.fy || 0;
 const W = (u, y, v) => APT.group.localToWorld(new THREE.Vector3(u, FYo() + y, v));
 const yawL = (u, v, du, dv) => { const a = W(u, 0, v), b = W(u + du, 0, v + dv); return Math.atan2(b.x - a.x, b.z - a.z); };
 /* the flat's spots (its u, v metres): the hall facing the front door; the couch's seat (its back at u 6.96, facing the TV, -u) */
-const SP = { mikoHall: [3.12, 1.55], emIn: [[2.78, -1.5], [2.8, 1.05]], mkIn: [[3.1, -2.1], [3.18, 0.55]], mark: [6.5, 7.55], emily: [6.5, 8.82], mikoFloor: [5.93, 7.95], mikoSeat: [6.47, 0.52, 8.18],
-  camA: [2.75, 1.1, 3.7, 2.92, 0.9, 0.0], camB: [4.05, 1.42, 8.15, 6.5, 0.7, 8.15] };
+/* (2026-12-13, the owner: "they both are sorta choppy and like are overlapping") one after the other through the door, side by side in the hall, never in
+   line from the lens. On the couch Mark sits at the doorway end; Emily lies along it under a blanket, feet toward him, head up on the far arm; Miko's
+   place between them (emily: her feet [u, v, height of her middle there]; mikoIn: where she creeps up from) */
+const SP = { mikoHall: [3.12, 1.55], emIn: [[2.7, -1.5], [2.62, 1.12]], mkIn: [[3.02, -1.9], [3.36, 0.42]], mark: [6.4, 7.5], emily: [6.42, 8.2, 0.5], mikoFloor: [5.92, 8.05], mikoIn: [6.18, 7.74], mikoSeat: [6.52, 0.52, 7.98],
+  camA: [2.75, 1.1, 3.7, 2.92, 0.9, 0.0], camB: [4.05, 1.42, 8.3, 6.5, 0.68, 8.4] };
 const T_DOOR = 7.4, T_LINE = 8.6, DL = 2.7;
 export function startEnding(o = {}) {
   if (END.on || !APT.group || !APT.toLocal || !S.indoor || !peopleReady() || !person('Mark') || !person('Emily')) return false;
-  Object.assign(END, { on: true, t: -0.7, replay: !!o.replay, after: false, skip: -1, climbed: false, ph: 'black', said: -1, cr: -1 });
+  Object.assign(END, { on: true, t: -0.7, replay: !!o.replay, after: false, skip: -1, climbed: false, crept: false, crawlK: 0, ph: 'black', said: -1, cr: -1 }); for (const k in P) if (P[k]) { P[k]._yw = undefined; P[k].pull = 0; P[k].mood = undefined; P[k].lookAt = null; }
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   holdUp(); S.cine = true; S.keyGate = e => { if (S.menuOpen || B.contains('pausemenu')) return false; if (END.t > 2 && END.skip < 0) holdDown(e, true); return e.code !== 'Escape'; };/* (2026-12-13, the owner: learn-by-doing tips) a held Enter, Space or Esc skips, no other key */
   endEl.classList.add('on'); endEl.querySelector('.veil').style.opacity = 0; B.add('storyend'); requestAnimationFrame(() => endEl.classList.add('in'));
@@ -194,9 +205,12 @@ function endStep(dt) {
   if (END.ph === 'door') {
     veil(t < 0.8 ? 1 - t / 0.8 : t > T_DOOR - 0.6 ? Math.min(1, (t - (T_DOOR - 0.6)) / 0.6) : 0);
     S.doorWant = t > 0.9 && t < T_DOOR - 0.2; dog.sitReq = true;
-    const walk = (b, path, t0, sp, endClip) => { const [a, z] = path, L = Math.hypot(z[0] - a[0], z[1] - a[1]), d = clamp((t - t0) * sp, 0, L), f = d / L, u = a[0] + (z[0] - a[0]) * f, v = a[1] + (z[1] - a[1]) * f, p = W(u, 0, v);
-      const moving = t > t0 && d < L; put(b, moving ? 'walk' : t < t0 ? 'idle' : endClip, dt, moving ? sp / STRIDE.walk : 1, p.x, p.y, p.z, moving || t < t0 ? yawL(u, v, z[0] - a[0], z[1] - a[1]) : yawL(u, v, SP.mikoHall[0] - u, SP.mikoHall[1] - v)); };
-    walk(P.Emily, SP.emIn, 1.2, 0.85, t > 4.4 && t < 6.2 ? 'wave' : 'idle'); walk(P.Mark, SP.mkIn, 1.7, 0.8, t > 5 ? 'stretch' : 'idle');
+    /* (2026-12-13: eased in and out, the legs at the kit's own stride for the speed they have this frame, so the feet never skate; the turn to Miko eased) */
+    const walk = (b, path, t0, sp, endClip) => { const [a, z] = path, L = Math.hypot(z[0] - a[0], z[1] - a[1]), Tw = L / sp * 1.25, f = clamp((t - t0) / Tw, 0, 1), e = f * f * (3 - 2 * f), u = a[0] + (z[0] - a[0]) * e, v = a[1] + (z[1] - a[1]) * e, p = W(u, 0, v);
+      const vel = L * 6 * f * (1 - f) / Tw, moving = vel > 0.12, K = PEOPLE.kits[b.kit], st = (K && K.stride || 0.94) * (b.s || 1);
+      const want = t < t0 || f < 0.97 ? yawL(u, v, z[0] - a[0], z[1] - a[1]) : yawL(u, v, SP.mikoHall[0] - u, SP.mikoHall[1] - v); b._yw = b._yw === undefined || t < t0 ? want : b._yw + Math.atan2(Math.sin(want - b._yw), Math.cos(want - b._yw)) * Math.min(1, dt * 5);
+      b.lookAt = f > 0.5 ? dog.pos : null; put(b, moving ? 'walk' : t < t0 ? 'idle' : endClip, dt, moving ? vel / st : 1, p.x, p.y, p.z, b._yw); };
+    walk(P.Emily, SP.emIn, 1.1, 0.95, t > 4.4 && t < 6.2 ? 'wave' : 'idle'); walk(P.Mark, SP.mkIn, 2.3, 0.9, t > 5.6 ? 'stretch' : 'idle');
     if (crossed(4.3)) say(ENDING.door, 2600);
     if (t >= T_DOOR) {/* the couch: they're sitting, Miko on the floor in front, looking up at them */END.ph = 'couch'; END.cam = SP.camB; S.doorWant = false; hush(); placeMiko(SP.mikoFloor[0], SP.mikoFloor[1], 6.5, 8.15); }
     return; }
@@ -204,11 +218,17 @@ function endStep(dt) {
     const L = ENDING.couch, i = Math.floor((t - T_LINE) / DL), cl = ENDING.climb ?? 5, tEnd = T_LINE + L.length * DL + 1.2;
     if (t < T_DOOR + 0.8) veil(1 - (t - T_DOOR) / 0.8); else if (END.cr < 0) veil(0);
     if (i >= 0 && i < L.length && i !== END.said) { END.said = i; say(L[i], DL * 1000 - 250); }
-    /* Miko: up between them after the climb line, then curled up asleep */
-    if (!END.climbed && i >= cl) { END.climbed = true; const s = SP.mikoSeat, p = W(s[0], s[1], s[2]); dog.sitReq = false; moveToPose(p.x, p.y, p.z, yawL(s[0], s[2], -1, 0)); }
-    if (END.climbed) { dog.sitReq = false; if (!dog.mv) dog.curlWant = true; } else { dog.sitReq = true; dog.yaw = yawL(SP.mikoFloor[0], SP.mikoFloor[1], 1, 0.15); }
+    /* Miko: (2026-12-13, the owner: "miko should SLOWLY crawl in the middle") from the line before the climb line, belly low: a slow creep to the seat, a
+       soft scramble up, a long creep in between them, a turn, then curled up asleep */
+    if (!END.climbed && i >= cl - 1) { END.climbed = true; creep(); }
+    if (END.climbed) { dog.sitReq = false; if (END.crept) dog.curlWant = true; } else { dog.sitReq = true; dog.yaw = yawL(SP.mikoFloor[0], SP.mikoFloor[1], 1, 0.15); }
+    dog.crawl = (dog.crawl || 0) + ((END.climbed && !END.crept ? END.crawlK : 0) - (dog.crawl || 0)) * Math.min(1, dt * 3);
     const spk = i >= 0 && i < L.length ? L[i][0] : '', after = t > tEnd - 0.6, laugh = i === 2;
     const clip = w => after ? 'doze' : spk === w ? 'sitTalk' : laugh && w === 'Mark' ? 'sitLaugh' : t < T_LINE ? 'sit' : 'sitNod';
+    /* where they look and how: at whoever is talking, at Miko once she's coming up; softer as it goes on, asleep at the end */
+    const mk = P.Mark, em = P.Emily, onMiko = END.climbed, tender = i >= 4;
+    mk.lookAt = onMiko && spk !== 'Mark' ? dog.pos : headAt('Emily'); em.lookAt = onMiko && spk !== 'Emily' ? dog.pos : headAt('Mark');
+    for (const [b, w] of [[mk, 'Mark'], [em, 'Emily']]) b.mood = after ? 6 : spk === w ? undefined : tender || onMiko ? 2 : undefined;
     seat(dt, clip);
     /* the soft cards over them asleep, then back to the game */
     const C = ENDING.credits || [], cT = tEnd + 1.5, k = Math.floor((t - cT) / 3.4);
@@ -217,12 +237,43 @@ function endStep(dt) {
         if ((t - cT) % 3.4 > 2.9) cr.classList.remove('on'); }
       else { cr.classList.remove('on'); veil(Math.max(0, 0.5 - (t - cT - C.length * 3.4) / 1.2)); if (t - cT - C.length * 3.4 > 1.2) endFinish(); } } } }
 /* the two of them on the couch (also after the ending, dozing, till Miko goes out) */
-function seat(dt, clip) { const a = SP.mark, b = SP.emily, pa = W(a[0], 0, a[1]), pb = W(b[0], 0, b[1]), y = yawL(a[0], a[1], -1, 0);
-  put(P.Mark, clip('Mark'), dt, 1, pa.x, pa.y, pa.z, y + 0.08); put(P.Emily, clip('Emily'), dt, 1, pb.x, pb.y, pb.z, y - 0.08); }
+/* (2026-12-13, the owner: "marks legs should look like they are sitting and not going through the couch", "emily should be laying down with the blanket over
+   her") Mark: hips on the seat (its top 0.52, his 0.56), thighs out over the front edge, shins down to the floor; drawn 0.36 m nearer the lens (chars2d.js
+   pull) so his shins are in front of the seat's face, not inside it. Emily: her sitting-curled picture laid on its side along the seat, feet toward him,
+   head up on the far arm (80 degrees over), under the blanket */
+const headAt = w => w === 'Mark' ? W(SP.mark[0], 1.25, SP.mark[1]) : W(SP.emily[0] - 0.05, SP.emily[2] + 0.2, SP.emily[1] + 1.05);
+function seat(dt, clip) { const a = SP.mark, b = SP.emily, pa = W(a[0], 0, a[1]), pb = W(b[0], b[2], b[1]), y = yawL(a[0], a[1], -1, 0);
+  P.Mark.pull = 0.36; put(P.Mark, clip('Mark'), dt, 1, pa.x, pa.y, pa.z, y + 0.08);
+  const o = W(b[0], 0, b[1]), hv = W(b[0], 0, b[1] + 1); const lx = Math.cos(y), lz = -Math.sin(y), r = -(lx * (hv.x - o.x) + lz * (hv.z - o.z)) > 0 ? 1.3 : -1.3;
+  P.Emily.pull = 0.2; put(P.Emily, clip('Emily'), dt, 1, pb.x, pb.y, pb.z, y, 1, 0, r); blanket(true); }
+/* the blanket over her: a soft knit, flat-shaded, draped from the back cushion over her to the seat's front edge and a little down it; one mesh, kept */
+let BLK = null;
+function blanket(on) { if (!on) { if (BLK) BLK.visible = false; return; } if (!APT.group) return;
+  if (!BLK || BLK.parent !== APT.group) { if (BLK) { BLK.parent && BLK.parent.remove(BLK); BLK.geometry.dispose(); BLK.material.dispose(); }
+    const e = SP.emily, v0 = e[1] - 0.1, v1 = e[1] + 0.66, NV = 18, prof = [[6.64, 0.55], [6.55, 0.05], [6.45, 0.1], [6.34, 0.11], [6.24, 0.07], [6.15, 0.02], [6.09, -0.06], [6.075, -0.2]], NU = prof.length;
+    const pos = [], col = [], idx = [], c0 = new THREE.Color(0xd9a043), c1 = new THREE.Color(0xb9772c), c2 = new THREE.Color(0xf1e2c4);
+    for (let i = 0; i <= NV; i++) { const a = i / NV, v = v0 + (v1 - v0) * a, mid = e[2] + 0.12 + Math.tan(0.06) * (v - e[1]), end = Math.min(1, a / 0.14) ** 0.6, wob = 0.012 * Math.sin(a * 23) + 0.008 * Math.sin(a * 41 + 1);
+      for (let j = 0; j < NU; j++) { const [u, h] = prof[j], k = j === 0 ? 0 : 1, base = 0.53, top = j >= 1 && j <= 4 ? mid + h : base + h;
+        const yy = j === 0 ? base + 0.02 : j >= 5 ? (j === 5 ? base + 0.03 : base + h + 0.03) * (end > 0.99 ? 1 : 1) : base + (top - base) * end + wob * k;
+        pos.push(j >= 5 ? u + (1 - end) * 0.05 : u, FYo() + yy, v); const st = a > 0.86 ? c2 : ((i + (j > 3 ? 1 : 0)) % 6 < 1 ? c1 : c0); col.push(st.r, st.g, st.b); } }
+    for (let i = 0; i < NV; i++) for (let j = 0; j < NU - 1; j++) { const p = i * NU + j; idx.push(p, p + 1, p + NU, p + 1, p + NU + 1, p + NU); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    BLK = new THREE.Mesh(g.toNonIndexed(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); g.dispose(); BLK.geometry.computeVertexNormals(); BLK.name = 'story-blanket';
+    BLK.material.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.xyz*=max(0.05,1.0-0.32/length(mvPosition.xyz));gl_Position=projectionMatrix*mvPosition;'); };/* (drawn 32 cm nearer, the same on screen: over her legs, she is drawn 20 cm nearer to be over the cushions) */ APT.group.add(BLK); }
+  BLK.visible = true; }
+/* Miko's creep (moveToPose legs, each slow; dog.crawl, miko.js, keeps her belly low): to the seat's edge, up, in between them, round, then she curls up */
+function creep() { const f = SP.mikoFloor, n = SP.mikoIn, s = SP.mikoSeat, at = (u, y, v) => W(u, y, v), Y = (u, v, du, dv) => yawL(u, v, du, dv);
+  END.crept = false; END.crawlK = 1; dog.sitReq = false; dog.curlWant = false;
+  const p1 = at(f[0] + 0.03, 0, n[1]), p2 = at(n[0], s[1], n[1]), p3 = at(s[0], s[1], s[2]);
+  moveToPose(p1.x, p1.y, p1.z, Y(f[0], f[1], 1, 0), { d: 1.4, noArc: true, done: () => { if (!END.on) return; END.crawlK = 0.55;
+    moveToPose(p2.x, p2.y, p2.z, Y(n[0], n[1], 1, 0.75), { d: 1.2, done: () => { if (!END.on) return; END.crawlK = 1;
+      moveToPose(p3.x, p3.y, p3.z, Y(n[0], n[1], s[0] - n[0], s[2] - n[1]), { d: 3.8, noArc: true, done: () => { if (!END.on) return; END.crawlK = 0.4;
+        moveToPose(p3.x, p3.y, p3.z, Y(s[0], s[2], -1, 0.2), { d: 1.3, noArc: true, done: () => { END.crept = true; dog.crawl = 0; } }); } }); } }); } }); }
 function endFinish() {
   if (!END.on) return; END.on = false; hush(); holdUp(); S.doorWant = undefined; if (S.camOverride === endCam) S.camOverride = null; S.keyGate = null; S.cine = false;
   B.remove('storyend'); endEl.classList.remove('in'); const cr = endEl.querySelector('.cr'); cr.classList.remove('on'); delete cr.dataset.k; veil(0); setTimeout(() => { if (!END.on) endEl.classList.remove('on'); }, 900);
-  if (!END.climbed) { const s = SP.mikoSeat; placeMiko(s[0], s[2], s[0] - 1, s[2], s[1]); END.climbed = true; }/* (skipped: she's up there anyway) */
+  if (!END.climbed || !END.crept) { const s = SP.mikoSeat; placeMiko(s[0], s[2], s[0] - 1, s[2], s[1]); END.climbed = END.crept = true; }/* (skipped: she's up there anyway) */
+  dog.crawl = 0; for (const k in P) if (P[k]) { P[k].pull = 0; P[k].lookAt = null; P[k].mood = undefined; } blanket(false);/* (home life, homelife.js, may take them on from here: the couch's staging off them; the dozing below puts it back) */
   END.after = true; END.afterAt = dog.pos.clone(); dog.curlWant = true;
   try { window.__miko.setCam(dog.yaw, 0.5, 2.6); window.__miko.camFree(); } catch (e) {} S.camEase = 1.6;/* (out in the room, a little above them, looking back at the couch: the three of them together. Behind her the wall is a hand away and the lens sat between their heads) */
   if (!END.replay) { const s = story(); s.end = Date.now(); s.ch = 5; saveProgress(); }
@@ -240,7 +291,8 @@ function tick() { const now = performance.now(), dt = S.menuOpen ? 0 : Math.min(
   try {
     if (MEM.on) { if (S.indoor) MEM.out = MEM.out < 0 ? (MEM.fade = 0.3, 0) : MEM.out; memStep(dt); }
     if (END.on) endStep(dt);
-    else if (END.after) { if (!S.indoor) { END.after = false; hideBoth(); } else { seat(dt, () => 'doze'); if (END.afterAt && dog.pos.distanceTo(END.afterAt) < 0.35 && dog.speed < 0.15) dog.curlWant = true; } }
+    else if (homeStep(dt, END, person)) {}/* (2026-12-13, the owner: home life after the ending: Mark and Emily live in the flat, js/homelife.js; false out of the flat, then the line below hides them) */
+    else if (END.after) { if (!S.indoor) { END.after = false; hideBoth(); } else { P.Mark.mood = P.Emily.mood = 6; P.Mark.lookAt = P.Emily.lookAt = null; seat(dt, () => 'doze'); if (END.afterAt && dog.pos.distanceTo(END.afterAt) < 0.35 && dog.speed < 0.15) dog.curlWant = true; } }
     if (FSET) FSET.grp.userData.portalKeep = !!(END.on || END.after);/* (the flat's portal culling leaves every set outside the flat out when the glazing isn't in view: the people's one draw stays in while they're home) */
     chapters(dt); homeward(dt);
   } catch (e) { console.warn('[story]', e); MEM.on && memEnd(); } }

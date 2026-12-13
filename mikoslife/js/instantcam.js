@@ -20,6 +20,7 @@ import { dog, D } from './actors.js';
 import { AU, recPlay } from './audio.js';
 import { addPhoto, STATS, ALBUM, saveProgress } from './progress.js';
 import { FURN } from './homefurn.js';
+import { keyOf } from './controls.js';
 import { tip } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 import { addInteraction, goTo } from './flatact.js';
 import { camClear, camColReady } from './camcol.js';
@@ -103,8 +104,10 @@ const css = document.createElement('style'); css.id = 'icamcss'; css.textContent
 .icprint.big{transform:translate(-50%,calc(-46vh + 50%)) scale(var(--k,2.4)) rotate(-.6deg);transition:transform .55s cubic-bezier(.3,.9,.3,1)}
 .icprint.tuck{transform:translate(-50%,calc(100% + 6vh)) rotate(-4deg);opacity:0;transition:transform .5s ease-in,opacity .5s}
 .icprint .icp-img{position:relative;aspect-ratio:1;overflow:hidden;background:#cfd1c8}
-.icprint canvas{display:block;width:100%;height:100%;filter:saturate(.1) brightness(1.12) contrast(.7);transition:filter 3.2s cubic-bezier(.4,0,.6,1)}
-.icprint .icp-milk{position:absolute;inset:0;background:#c9cbc0;opacity:.96;transition:opacity 3s cubic-bezier(.5,0,.7,1)}
+.icprint canvas{display:block;width:100%;height:100%;filter:saturate(0) brightness(.55) contrast(.6);transition:filter 5.5s cubic-bezier(.45,0,.55,1)}
+.icprint .icp-milk{position:absolute;inset:0;background:linear-gradient(160deg,#3c3f46,#2e3036);opacity:1;transition:opacity 4.8s cubic-bezier(.55,0,.75,1)}/* (2026-12-13, the owner: a polaroid: the print comes out blank, a dark grey-blue, and the picture rises through it over a few seconds) */
+#icam .icam-film{position:absolute;left:calc(50% + min(50vh,62vw) / 2 - 52px);top:calc(7vh + min(50vh,62vw) + 10px);min-width:22px;padding:3px 6px;border-radius:3px;background:#2a1a12;color:#ff9a3c;font:600 13px/1 var(--mk-mono,monospace);text-align:center;box-shadow:inset 0 0 0 1px #000,0 0 0 2px #3a2e26;letter-spacing:.05em}
+#icam .icam-film:empty{display:none}#icam .icam-film.out{color:#d8382a;animation:icfilm .5s 3}@keyframes icfilm{50%{opacity:.3}}
 .icprint.dev canvas{filter:none}.icprint.dev .icp-milk{opacity:0}
 .icprint .icp-cap{position:absolute;left:0;right:0;bottom:0;height:calc(var(--pw) * .24);display:flex;align-items:center;justify-content:center;font:700 calc(var(--pw) * .085)/1 "Caveat",cursive;color:#2a2c3c;opacity:0;transition:opacity .4s}
 .icprint.big .icp-cap{opacity:.85}
@@ -118,8 +121,10 @@ const el = document.createElement('div'); el.id = 'icam';
 el.innerHTML = `<div class="icam-win"><div class="icam-shut"></div></div><div class="icam-hints"><span class="icam-hint a"></span><span class="icam-hint b"></span></div>`;
 document.body.appendChild(el);
 const flash = document.createElement('div'); flash.id = 'icflash'; document.body.appendChild(flash);
+el.insertAdjacentHTML('beforeend', '<div class="icam-film"></div>'); const filmEl = el.querySelector('.icam-film');
 const win = el.querySelector('.icam-win'), shut = el.querySelector('.icam-shut'), hA = el.querySelector('.icam-hint.a'), hB = el.querySelector('.icam-hint.b');
-function hints() { const [a, b] = IC.st === 'big' ? [['C', 'back'], null] : IC.st === 'print' ? [['X', 'look'], ['C', 'back']] : [['O', 'snap'], ['C', 'back']];
+function hints() { const [a, b] = IC.st === 'big' ? [['C', 'back'], null] : IC.st === 'print' ? [['X', 'look'], ['C', 'back']] : [[IC.snapKey || 'O', 'snap'], ['C', 'back']];/* (the pocket's key when it came out of the bag: tools/camera.js) */
+  if (IC.film) IC.film(filmEl);
   hA.innerHTML = a ? `<kbd>${a[0]}</kbd>${a[1]}` : ''; hB.innerHTML = b ? `<kbd>${b[0]}</kbd>${b[1]}` : ''; el.classList.toggle('big', IC.st === 'big'); el.classList.toggle('dim', IC.st === 'big'); }
 
 /* the film: warm, the blacks lifted a little, a soft vignette, a fine grain; drawn over the frame, the print only */
@@ -139,20 +144,20 @@ function cropOn() { const r = win.getBoundingClientRect(), Wv = innerWidth, Hv =
 function grab() { const cv = renderer.domElement, s = Math.min(cv.width, cv.height), n = Math.min(1024, s), c = document.createElement('canvas'); c.width = c.height = n;
   const q = c.getContext('2d'); q.filter = 'saturate(0.92) contrast(0.95) blur(0.35px)'; q.drawImage(cv, (cv.width - s) / 2, (cv.height - s) / 2, s, s, 0, 0, n, n); q.filter = 'none'; film(c); return c; }
 function snap() {
-  if (IC.snapT > 0 || S.snapPending) return; IC.snapT = 0.7; if (IC.print) tuck(); IC.snap = 'pending'; S.snapPending = true;
+  if (IC.snapT > 0 || S.snapPending) return; if (IC.canSnap && !IC.canSnap()) { filmEl.classList.remove('out'); void filmEl.offsetWidth; filmEl.classList.add('out'); click(0.05, 700); return; }/* (out of film: tools/camera.js) */ IC.snapT = 0.7; if (IC.print) tuck(); IC.snap = 'pending'; S.snapPending = true;
   shut.classList.remove('go'); void shut.offsetWidth; shut.classList.add('go'); shutter(); }
 /* (main.js: right after the frame is drawn, before the buffer is cleared) */
 function afterFrame() { if (IC.snap !== 'drawn') return; IC.snap = null; S.snapPending = false; camera.clearViewOffset();
   try { const c = grab(); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
     const sm = document.createElement('canvas'); sm.width = sm.height = 720; sm.getContext('2d').drawImage(c, 0, 0, 720, 720);
     let where = ''; try { where = S.indoor ? 'Home' : (streetAt(dog.pos.x, dog.pos.z) || ''); } catch (e) {}
-    addPhoto(sm.toDataURL('image/jpeg', 0.8), where); showPrint(c, where); } catch (e) { console.warn('[instantcam]', e); } }
+    addPhoto(sm.toDataURL('image/jpeg', 0.8), where); showPrint(c, where); if (IC.onPrint) IC.onPrint(c, where);/* (the polaroid's own store and its film: tools/camera.js) */ } catch (e) { console.warn('[instantcam]', e); } }
 function showPrint(c, where) { const p = document.createElement('div'); p.className = 'icprint'; p.innerHTML = `<div class="icp-img"></div><div class="icp-milk"></div><div class="icp-cap"></div>`;
   p.querySelector('.icp-img').appendChild(c); p.querySelector('.icp-img').appendChild(p.querySelector('.icp-milk')); p.querySelector('.icp-cap').textContent = where || '';
   p.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; e.preventDefault(); e.stopPropagation(); if (IC.st === 'print') look(); else if (IC.st === 'big') lower(); });
   document.body.appendChild(p); IC.print = p; IC.st = 'print'; hints();
   setTimeout(() => { if (IC.print !== p) return; whirr(); p.classList.add('out'); }, 260);
-  setTimeout(() => { if (IC.print === p) p.classList.add('dev'); }, 700); }
+  setTimeout(() => { if (IC.print === p) p.classList.add('dev'); }, 1100); }
 function tuck() { const p = IC.print; if (!p) return; IC.print = null; p.classList.remove('big'); p.classList.add('tuck'); setTimeout(() => p.remove(), 650); }
 function look() { const p = IC.print; if (!p) return; const r = p.getBoundingClientRect(); p.style.setProperty('--k', Math.min(innerHeight * 0.82 / r.height, innerWidth * 0.86 / r.width).toFixed(3)); p.classList.add('big', 'dev'); IC.st = 'big'; hints(); click(0.06, 2400); }
 
@@ -204,7 +209,8 @@ addEventListener('keydown', e => {
   if (IC.st === 'off') { if (k === 'KeyO' && !e.repeat && can() && camOwned()) { if (raise()) eat(); } else if (k === 'KeyO' && !e.repeat && can() && !camOwned()) tip('camera-not-yet', 'Your camera waits on the desk', { ttl: 6 });/* (2026-12-13, the owner: learn-by-doing tips) the key was silent till then */ return; }
   if (S.menuOpen) return;
   if (k === 'Escape' || k === 'KeyC') { lower(); return eat(); }
-  if (k === 'KeyO' || k === 'KeyT' || k === 'Space') { if (!e.repeat) { if (IC.st === 'big') lower(); else if (IC.st !== 'raise') snap(); } return eat(); }
+  const useK = k === 'F16' || k === 'KeyG' && keyOf('tooluse') === keyOf('sleep');/* (2026-12-13, the owner: G, the tool key, snaps) */
+  if (k === 'KeyO' || k === 'KeyT' || k === 'Space' || useK) { if (!e.repeat) { if (IC.st === 'big') lower(); else if (IC.st !== 'raise') snap(); } return eat(); }
   if (k === 'KeyX' || k === 'Enter') { if (!e.repeat) { if (IC.st === 'print') look(); else if (IC.st === 'big') lower(); } return eat(); }
   if (/^(Key[WASDQEFRGIJKLMNPBVZY]|Arrow|Shift|Tab|Digit)/.test(k)) eat();/* (she holds still: the other keys wait) */
 }, true);

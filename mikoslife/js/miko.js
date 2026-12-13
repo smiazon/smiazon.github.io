@@ -337,6 +337,25 @@ function segSeg(a,b,c,d){const u=_s1.subVectors(b,a),v=_s2.subVectors(d,c),w=_s3
 const ED={p:new V(),v:new V(),a:new V(),ok:false,o:new Float32Array(4)};
 function earDyn(dog,dt){const a=accOf(ED,D.head,dog,dt),k=1-Z.fly;spring(ED.o,0,a?clamp(-0.012*a[1]*k,-0.35,0.35):0,TAU*4,0.3,dt);spring(ED.o,2,a?clamp(-0.008*a[0]*k,-0.3,0.3):0,TAU*3.5,0.3,dt);}
 
+/* (2026-12-13, the owner: "miko running on two legs like a human, swinging her arms") dream.js dog.biped 0..1: the whole of her pitched up
+   onto her hind legs (root order YXZ: the pitch her own, under the yaw), leaning into the run with speed; the hind legs from their stand,
+   swinging, the knee folding through the swing; the front legs as arms, elbows bent, against the legs; the neck takes most of the pitch
+   back so she still looks ahead; set down on her hind paws. Laid over the frame's own pose; BPK for tuning */
+const BP={P:0,on:false,k:0,ph:0},BPK=window.__mikoBPK={th:1.36,lean:0.1,leg:0.5,knee:0.95,arm:0.75,elb:1.1,neck:0.85,hs:1,ks:1,as:1,es:1,hz:2.3,hzs:0.24,bob:0.045,nod:0.14};
+/* (2026-12-13, the owner: "make the running cuter") a bouncy little upright trot: short quick steps, the front paws swinging happily,
+   the head bobbing, a hop in every step (the ears flopping and the tail wagging: poseMiko, after the ears) */
+function biped(dog,dt,sp,gr){const k=clamp(dog.biped||0,0,1),R=D.root;BP.k=k;
+  if(k<0.001){if(BP.on){R.rotation.x=0;BP.on=false;}return;}if(!BP.on){R.rotation.order='YXZ';BP.on=true;}const K=BPK;
+  const run=clamp(sp/7,0,1),mv=clamp(sp/0.5,0,1);if(sp>0.08)BP.P=(BP.P+dt*(K.hz+sp*K.hzs))%1;const ph=TAU*BP.P;BP.ph=ph;
+  const th=(K.th-K.lean*run)*k;R.rotation.x=-th;
+  D.legs.forEach((L,i)=>{const h=L.hind,s0=R0.std[i],pp=ph+(L.side>0?0:PI);let q;
+    if(h){const sw=Math.sin(pp)*K.leg*(0.5+0.5*run)*mv,kn=(0.25+0.75*Math.max(0,Math.sin(pp+1.1)))*K.knee*mv+(gr?0:0.5);q=[s0[0]+K.hs*(th+sw-0.12*kn),s0[1]+K.ks*kn,s0[2]-K.ks*kn*0.6,s0[3]];}/* (knees up, little steps) */
+    else{const sw=-Math.sin(pp)*K.arm*(0.5+0.5*run)*mv-(gr?0:0.6);q=[s0[0]+K.as*(th+sw-0.35),s0[1]+K.es*K.elb,s0[2]+0.35,s0[3]];}/* (paws up by the chest, swinging) */
+    L.hip.rotation.x=lerp(L.hip.rotation.x,q[0],k);L.knee.rotation.x=lerp(L.knee.rotation.x,q[1],k);L.ank.rotation.x=lerp(L.ank.rotation.x,q[2],k);L.paw.rotation.x=lerp(L.paw.rotation.x,q[3],k);
+    if(!h)L.hip.rotation.z=lerp(L.hip.rotation.z,L.side*0.18,k);});
+  const nx=th*K.neck+Math.sin(2*ph)*K.nod*mv*k;D.neck.rotation.x+=nx;queueMicrotask(()=>{D.neck.rotation.x-=nx;});/* (the head bobbing with each step) */
+  R.updateMatrixWorld(true);let mn=Infinity;for(const L of D.legs)if(L.hind){L.paw.getWorldPosition(_p);mn=Math.min(mn,_p.y);}
+  if(mn<Infinity)R.position.y+=(dog.pos.y+0.012-mn)*k+K.bob*Math.abs(Math.sin(ph))*mv*k;R.updateMatrixWorld(true);}
 // ------------------------------------------------------------ every frame, after updateDog
 export function poseMiko(dog,dt,t){if(!D)return;
   const fly=!!S.mikoFly,gr=dog.grounded&&!fly,sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed,gk=sp<0.08?0:sp<1.9?1:sp<5.2?2:3,still=sp<0.1&&gr&&!dog.mv;
@@ -391,6 +410,10 @@ export function poseMiko(dog,dt,t){if(!D)return;
   if(WK){const st=WK.st||0,yw=WK.yw||0,up=WK.up||0,lk=WK.lk||0,W=[-0.5*st-0.55*yw-1.05*up,0.35*st+0.3*yw+0.85*up,Math.max(0,0.62*yw-Math.max(0,D.jaw.rotation.x)),lk*0.6,lk*0.4,-0.06*st];
     D.neck.rotation.x+=W[0];D.head.rotation.x+=W[1];D.jaw.rotation.x+=W[2];D.neckBase.rotation.y+=W[3];D.head.rotation.y+=W[4];B.rotation.x+=W[5];
     queueMicrotask(()=>{D.neck.rotation.x-=W[0];D.head.rotation.x-=W[1];D.jaw.rotation.x-=W[2];D.neckBase.rotation.y-=W[3];D.head.rotation.y-=W[4];B.rotation.x-=W[5];});}
+  // -- creeping (2026-12-13, the owner: "miko should SLOWLY crawl", story.js's ending, dog.crawl 0..1): the body low, belly near the floor, the head low and
+  //    forward; the legs below solve to their paws, so they fold under her. Laid over this frame only, as the waking's
+  {const cr=dog.crawl||0;if(cr>0.001){const W=[-0.16*cr,0.5*cr,-0.36*cr,-0.1*cr];B.position.y+=W[0];D.neck.rotation.x+=W[1];D.head.rotation.x+=W[2];B.rotation.x+=W[3];
+    OV.push(B.position,'y',W[0],D.neck.rotation,'x',W[1],D.head.rotation,'x',W[2],B.rotation,'x',W[3]);}}
   // -- legs
   D.root.updateMatrixWorld(true);
   /* (2026-12-05: two gaits blended over a band of speed, walk to trot 1.6-2.2 m/s and trot to gallop 4.8-5.6, where it was a switch at 1.9
@@ -417,6 +440,7 @@ export function poseMiko(dog,dt,t){if(!D)return;
       const A=U.map((v,k)=>lerp(lerp(v,Dn[k],dn),F[k]+(k===0?sw:0),Z.fly));q=q.map((v,k)=>lerp(v,A[k],Z.air));}
     L.hip.rotation.x=q[0];L.knee.rotation.x=q[1];L.ank.rotation.x=q[2];L.paw.rotation.x=q[3];
     L.hip.rotation.z=h?L.side*(0.16*sit+0.36*curl+0.15*pw*(1-ws)*smt(0,0.11,tz-L.z0)):0;});/* (reaching forward, a hind paw swings out past the fore one, never through it) */
+  if(dog.biped>0.001||BP.on)biped(dog,dt,sp,gr);/* (2026-12-13, the owner: the dream's two-legged run, dream.js) */
   // -- tail: the low IG carriage from updateDog; tucked down and curled forward round the feet when sitting; a happy sweep at the bowl
   const tl=D.tail,rp=B.rotation.x+D.rear.rotation.x;
   if(sit>0.001){tl.forEach((s,i)=>{s.rotation.x=lerp(s.rotation.x,i===0?-1.85-rp:-0.3,sit);if(i>1)s.rotation.y+=0.2*sit;});}
@@ -433,6 +457,8 @@ export function poseMiko(dog,dt,t){if(!D)return;
   earDyn(dog,dt);
   // -- rose ears: folded back at rest, half-pricked when something catches her eye, pinned flat at the gallop (updateDog's angles read, never written back)
   D.ears.forEach(e=>{const s=e.userData.s,a=clamp((e.rotation.x+1.25)/0.8,0,1),pin=clamp((-1.25-e.rotation.x)/0.45,0,1),f=e.userData.flap;f.rotation.x=-0.83+0.62*a-0.25*pin+ED.o[0];f.rotation.z=s*(-0.78+0.38*a)+ED.o[2];});
+  if(BP.on&&BP.k>0.01){const k=BP.k,ph=BP.ph;D.ears.forEach(e=>{const f=e.userData.flap,s=e.userData.s;f.rotation.x+=Math.sin(2*ph+s)*0.35*k;f.rotation.z+=s*Math.sin(2*ph+0.8)*0.25*k;});/* (2026-12-13, the owner: cuter) on two legs: the ears flopping, */
+    tl.forEach((b,i)=>{const w=Math.sin(t*13-i*0.55)*(0.18+i*0.05)*k;b.rotation.y+=w;OV.push(b.rotation,'y',w);});}/* and the tail wagging */
   // -- drowsy eyes lying down
   if(lie>0.3&&!(WK&&WK.eye!=null))D.eyes.forEach(e=>e.scale.y*=lerp(1,0.35,smt(0.3,1,lie)));
   // -- the waking: breath slow and deep asleep, an ear's flick, the eyes as the scene has them; and where her head is, for its camera

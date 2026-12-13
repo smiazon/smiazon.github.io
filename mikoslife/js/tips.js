@@ -25,9 +25,9 @@ export function setTipsOn(v) { ON = !!v; try { localStorage.setItem(ONK, ON ? '1
 onWipe.push(() => { ST.s = {}; ST.l = {}; ST.n = {}; Qd.length = 0; end(); SES.crit = 0; SES.cases = 0; });
 
 // ---------------------------------------------------------------- the words: {action} is that action's key (or its button's name on touch)
-const KEYS = { up: 'W', down: 'S', left: 'A', right: 'D', run: 'Shift', sneak: 'C', jump: 'Space', use: 'X', act: 'X', bark: 'E', sniff: 'F', glasses: 'I', radio: 'Q',
-  metro: 'T', eyes: 'U', camera: 'O', map: 'M', home: 'B', film: 'Tab', glasses_next: 'P', sound: 'N', esc: 'Esc' };
-const TAPS = { use: 'Sit', act: 'Sit', sniff: 'Sniff', glasses: 'Glasses', radio: 'Radio', metro: 'Métro', camera: 'Camera', map: 'Map', home: 'Home', bark: 'Bark', jump: 'Jump', esc: 'Menu' };
+const KEYS = { up: 'W', down: 'S', left: 'A', right: 'D', run: 'Shift', sneak: 'C', jump: 'Space', use: 'X', act: 'X', bark: 'Z', sniff: 'F', glasses: 'I', radio: 'R',/* (2026-12-13, the owner: inventory: Q and E are the tools now, controls.js DEF) */
+  metro: 'T', eyes: 'U', camera: 'O', map: 'M', home: 'B', film: 'Tab', glasses_next: 'P', sound: 'N', esc: 'Esc', bag: 'J', tool1: 'TOOL1', tool2: 'TOOL2', tooluse: 'USE' };
+const TAPS = { use: 'Sit', act: 'Sit', sniff: 'Sniff', glasses: 'Glasses', radio: 'Radio', metro: 'Métro', camera: 'Camera', map: 'Map', home: 'Home', bag: 'Bag', bark: 'Bark', jump: 'Jump', esc: 'Menu' };
 const fill = s => s.replace(/\{(\w+)\}/g, (_, k) => T ? (TAPS[k] ? `<b>${TAPS[k]}</b>` : '') : `<b>${KEYS[k] || k}</b>`);
 
 // ---------------------------------------------------------------- the line

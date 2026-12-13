@@ -3,7 +3,7 @@
 // ============================================================================
 import {camera,clamp,V3,Q} from './core.js';
 import {has as hasMedia,list as listMedia,refreshMedia} from './media.js';
-import {fanfare} from './fanfare.js';/* (a place found: the game's own found-it fanfare) */
+import {knowledge} from './knowledge.js';/* (2026-12-13, the owner: a cozy "knowledge obtained" sound for a find) */
 export const AU={ctx:null,on:(()=>{try{return localStorage.getItem('miko.sound')!=='0';}catch(e){return true;}})(),vol:{music:0,amb:0.9,sfx:1},zone:'old',jazzBoost:0,club:0,drums:0,water:0,traffic:0,wind:0,crickets:0,crowd:0,highway:0};
 const rnd=(a,b)=>a+(b-a)*Math.random();const RI=(a,b)=>Math.floor(rnd(a,b+1));const pick=a=>a[Math.floor(Math.random()*a.length)];
 const midi=n=>440*Math.pow(2,(n-69)/12);
@@ -187,7 +187,7 @@ const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,
 /* how far each placed sound carries (m, to silence): most die out within a street (26); the big ones carry, the small ones only close */
 const RANGE={terrmusic:38,xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18,clapper:34,bullhorn:48,crewchat:22};
 /* the rewards the rest steps back for: [down to, for seconds] (the find's fanfare the deepest and longest) */
-const DUCK={discover:[0.35,2.6],win:[0.45,3.4],wish:[0.6,2.6],unlock:[0.6,2.2],jingle:[0.7,1.8],chime:[0.75,1.4]};
+const DUCK={discover:[0.6,1.8],/* (2026-12-13, the owner: the find a soft chime now, the street only steps back a little) */win:[0.45,3.4],wish:[0.6,2.6],unlock:[0.6,2.2],jingle:[0.7,1.8],chime:[0.75,1.4]};
 const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE[type]||26;
 export function sfx(type,x,z,extra){
   const ctx=AU.ctx;if(!ctx||!AU.on)return;
@@ -220,7 +220,7 @@ export function sfx(type,x,z,extra){
     case 'step_soil':pawRec('lowpass',1200,0.9,0.55);nz(0.06,'bandpass',rnd(1500,2400),0.35,1.2);nz(0.045,'lowpass',520,0.25,1,0.012);break;/* gravel and dust: a small crunch */
     case 'step_soft':pawRec('lowpass',600,0.9,0.6);osc('sine',120,70,0.06,0.25);break;/* playground rubber: a dull pat */
     case 'splash':nz(0.08,'bandpass',rnd(900,1500),0.06,1.5);break;
-    case 'discover':{/* a place found (2026-12-12, the owner: louder, iconic, a celebration): the fanfare (fanfare.js), the same motif every time, ~2.5x the old peak, through its own limiter */fanfare(ctx,out,AU.rev,t0+0.02);break;}
+    case 'discover':{/* a place found (2026-12-13, the owner: not a celebration, "knowledge obtained", cozy and cute): a little music box (knowledge.js): four soft tines rising over a felt pad, one glass ting */knowledge(ctx,out,AU.rev,t0+0.02);break;}
     case 'shimmer':{/* the old find sound, kept for the discovery film's opening: a soft rising shimmer, a warm chord swelling underneath */out.connect(AU.rev);
       [523.25,659.25,783.99,987.77,1318.51].forEach((f,i)=>{osc('triangle',f,f,0.9,0.055/(1+i*0.25),i*0.1);osc('sine',f*2,f*2,0.7,0.018,i*0.1+0.02);});
       for(let i=0;i<6;i++)osc('sine',2093+i*331,2093+i*331,0.25,0.008,0.5+i*0.06);

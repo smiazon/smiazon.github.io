@@ -555,10 +555,10 @@ function post(w, h, dst) { const R = CS.R, M = R.mip, ws = [w >> 1, w >> 2, w >>
   for (let i = 3; i > 0; i--) { R.pU.uniforms.uK.value = i === 3 ? 0.9 : 0.8; pass(R.pU, M[i].texture, M[i - 1], ws[i], hs[i]); }
   const C = R.pC.uniforms; C.tB.value = M[0].texture; C.uBS.value = (0.38 + 0.12 * (1 - clamp(CS.gme, 0, 1))) * 1.21; R.quad.material = R.pC; C.tS.value = R.hdr.texture;
   if (dst) renderer.setRenderTarget(dst); else { renderer.setRenderTarget(null); renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.setScissorTest(true); } renderer.render(R.qs, R.qc); }
-function frame(k, gl) { const R = CS.R, cv = renderer.domElement, gpu = !VIBE.fps;
+function frame(k, gl) { const R = CS.R, cv = renderer.domElement, gpu = !VIBE.fps && !CS.rb;/* (CS.rb: read back, never through the screen: the phone runs it after the town's frame. 2026-12-13, the owner: smiphone) */
   if (CS.pend) { const r = gl.clientWaitSync(CS.fence, 0, 0); if (r === gl.TIMEOUT_EXPIRED) return; gl.deleteSync(CS.fence); CS.fence = null;
     if (!CS.up) { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, CS.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, CS.u8); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); CS.cx.putImageData(CS.img, 0, 0); CS.ok = true; } CS.pend = false; }
-  const asp = CS.focus ? 9 / 16 : VH / VW; let w = Math.round(Math.min((CS.focus ? LW : VW) * k, Q.low ? 560 : 960)); if (gpu) w = Math.min(w, cv.width, Math.floor(cv.height / asp)); const h = Math.round(w * asp);
+  const asp = CS.asp || (CS.focus ? 9 / 16 : VH / VW);/* (CS.asp: the phone's portrait picture, h / w) */ let w = Math.round(Math.min((CS.focus ? LW : VW) * k, Q.low ? 560 : 960)); if (gpu) w = Math.min(w, cv.width, Math.floor(cv.height / asp)); const h = Math.round(w * asp);
   if (w < 64) return;
   if (w !== CS.RW || h !== CS.RH || gpu !== CS.up) { CS.RW = w; CS.RH = h; CS.up = gpu; if (!CS.cv) CS.cv = document.createElement('canvas'); CS.cv.width = w; CS.cv.height = h; CS.cx = CS.cv.getContext('2d'); CS.ok = false;
     R.hdr.setSize(w, h); R.mip.forEach((m, i) => m.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
@@ -790,4 +790,5 @@ export const STAGE_APP = {
   up() { CS.drag = null; CS.slide = null; },
   wheel(dy) { if (!CS.focus) CS.dist = clamp(CS.dist * Math.exp(dy * 0.0012), 14, 150); },
   hint: () => CS.focus ? '' : 'drag turn · scroll zoom · tab show · f focus · c close' };
+export { NODE, COMBOS, KINDS, GRID, UNIFY, GROUP, FXI };/* (the phone's Creative Stage reads its names and colours: js/phone/app_stage.js. 2026-12-13, the owner: smiphone) */
 try { window.__mikoStage = { CS, STAGE_APP, groundAt, TIERS, setShape, setFocus, setBuild, act, fireFx, pickPre, pickNode, pickCombo }; } catch (e) {}/* (for tests) */

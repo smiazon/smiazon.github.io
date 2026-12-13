@@ -28,11 +28,11 @@ import {updateModels} from './models.js';
 import {updateAmbience,soundMapCanvas,BED_INFO} from './ambience.js';
 import {wear,specsOpen,toggleSpecs,nextGlasses,flipGlasses,UNLOCK,START as START_GLASSES,glassesRefresh,migrateStyle} from './glasses.js';import {bodyBlocked} from './camcol.js';import {updateCamCol,camClear,camColReady} from './camcol.js';
 import {PLACES,initExplore,updateExplore,drawExploreMap,exploreProgress,exploreWon,carnetList,nearestUnfound,flyEarned,isFound} from './explore.js';
-import {itemActive,toggleCamera,toggleScope} from './items.js';
+import {itemActive,toggleCamera,toggleScope} from './items.js';import './inventory.js';/* (2026-12-13, the owner: inventory: the bag, the two pockets, the tools in js/tools/) */
 import {initMenu,toggleMenu,menuOpen} from './menu.js';
 import {tickStats,countBark} from './progress.js';
-import {updateHome,doorSound} from './home.js';
-import {domoStep,domoOut} from './domoentrance.js';/* (DOMO's street door on Wellington: walk in and she's home) */
+import {updateHome,doorSound} from './home.js';import './dream.js';/* (2026-12-13, the owner: sleep and the dream) */
+import './quests.js';/* (2026-12-13, the owner: quests) ten animal friends, ten quests: questnpc.js, questdata.js */import {domoStep,domoOut} from './domoentrance.js';/* (DOMO's street door on Wellington: walk in and she's home) */
 import {updateRides} from './rides.js';
 import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock} from './daytime.js';import {applyTOD,TODS,LAMP} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
 import {openMenu,setLoad,setLoaded,closeMenu,menuOpen as mainMenuOpen} from './mainmenu.js';
@@ -122,7 +122,7 @@ function restoreSave(sv){{const c=sv&&sv.clock;if(c&&isFinite(c[0]))setClock(c[0
   setTimeout(()=>{if(sv.indoor){A.dog.pos.set(x,y+0.05,z);}else{leaveHome();A.dog.pos.set(x,y+0.4,z);}A.dog.yaw=sv.yaw||0;A.dog.vy=0;camYaw=A.dog.yaw+Math.PI;camInit=false;lastZone='';
     showMode(sv.indoor?'Home':(sv.street||'Vieux-Montréal'));},60);}
 // the save: every 5 s while playing, and when the page goes away
-function saveNow(){if(!started||S.cine||S.fly)return;const p=A.dog.pos;if(![p.x,p.y,p.z].every(Number.isFinite))return;let street='';try{street=S.indoor?'':(Wm.streetAt(p.x,p.z)||'');}catch(e){}
+function saveNow(){if(!started||S.cine||S.fly||S.dreamOn)return;/* (2026-12-13, the owner: sleep and the dream) never saved in a dream: she is still in bed */const p=A.dog.pos;if(![p.x,p.y,p.z].every(Number.isFinite))return;let street='';try{street=S.indoor?'':(Wm.streetAt(p.x,p.z)||'');}catch(e){}
   const r=A.dog.ride?(window.__rideFrom||null):null;/* (on the wheel: saved where Miko got on) */let pos=[p.x,p.y,p.z];if(S.indoor&&Wm.APT.toLocal&&Wm.APT.entry){const [lu,lv]=Wm.APT.toLocal(p.x,p.z);if(lv<0.3)pos=[Wm.APT.entry[0],Wm.APT.fy,Wm.APT.entry[1]];}/* (never saved in the doorway: a Continue starts just inside) */
   writeSave({pos:r||pos,yaw:A.dog.yaw,indoor:!!S.indoor,street,play:Math.round(PLAY),clock:[+CLK.h.toFixed(3),CLK.day]});}/* (the hour and the days gone: daytime.js) */
 window.__mikoSave=saveNow;
@@ -576,7 +576,7 @@ let inkSeed=-1;
 function drawMapOverlay(){const V=mapView();if(!V.W)return;const sd=MA.boil();if(MA.DIRTY.ink||sd!==inkSeed){inkSeed=sd;MA.drawInk(mapK,V);}
   const rt=S.indoor?null:NV.routeAhead(),o=NV.NAV.obj,w=NV.NAV.wp,P=MA.viewP(V);let cur=null;if(NAVC.on&&!NAVC.inside)cur=P(NAVC.a,NAVC.b);
   const at=t=>t&&(t.indoor&&Wm.APT.door?{x:Wm.APT.door[0],z:Wm.APT.door[1],label:t.label}:t);const pop=NV.NAV.pop&&!NV.NAV.pop.indoor?NV.NAV.pop:null;
-  MA.drawLive(mapO,V,{dog:{x:A.dog.pos.x,z:A.dog.pos.z,yaw:A.dog.yaw},home:Wm.APT.door||null,orbs:A.orbs,route:rt,wp:at(w),obj:at(o),pop,cursor:cur,T:performance.now()/1000});}
+  MA.drawLive(mapO,V,{dog:{x:A.dog.pos.x,z:A.dog.pos.z,yaw:A.dog.yaw},home:Wm.APT.door||null,orbs:A.orbs,route:rt,wp:at(w),obj:at(o),pop,cursor:cur,T:performance.now()/1000});if(S.questMap)S.questMap(P,V);/* (2026-12-13, the owner: quests) clickable quest marks, quests.js */}
 /* home on the maps (2026-12-06, the owner: "a permanent marker on the map saying (home)"): a small inked house, the word under it */
 function homeMark(g,x,y,s,word){g.save();g.translate(x,y);g.scale(s,s);g.lineJoin='round';g.lineWidth=2.4;g.strokeStyle='rgba(239,235,226,.95)';g.fillStyle='#9b3b2a';
   const house=()=>{g.beginPath();g.moveTo(-8,7);g.lineTo(-8,-2);g.lineTo(0,-9.5);g.lineTo(8,-2);g.lineTo(8,7);g.closePath();};g.lineWidth=4.5;house();g.stroke();g.lineWidth=1.6;g.strokeStyle='#1f1d1a';house();g.fill();g.stroke();g.fillStyle='#efebe2';g.fillRect(-2.2,1,4.4,6);
@@ -622,6 +622,7 @@ function drawMiniMap(){const c=MM.c;if(!c)return;const inn=!!S.indoor;const on=s
   const rimA=[];/* (where pins sit near the rim: the N keeps clear of them) */
   for(const [t,kd] of [[NV.NAV.obj,'obj'],[NV.NAV.wp,'wp']]){if(!t)continue;let x=t.x,z=t.z;if(!inn&&t.indoor&&Wm.APT.door)[x,z]=Wm.APT.door;
     const [sx,sy]=scr(x,z),dd=Math.hypot(sx-r,sy-r),rm=r*0.8,rd=6.5*u;if(dd>r*0.55)rimA.push(Math.atan2(sy-r,sx-r));if(dd<rm&&!(inn&&!t.indoor)){if(kd==='wp')MA.drawPin(g,sx,sy,rd,T);else MA.drawObj(g,sx,sy,rd*0.8,T);}else MA.drawEdge(g,r,r,rm-rd*0.4,Math.atan2(sy-r,sx-r),rd,T,kd==='wp');}
+  if(!inn&&S.questMini)S.questMini(g,scr,r,u,T);/* (2026-12-13, the owner: quests) quest marks by type colour, quests.js */
   /* north: a small N riding the rim */
   {let na=th-PI/2;for(const ea of rimA){const d=angDiff(na,ea);if(Math.abs(d)<0.42)na=ea-Math.sign(d||1)*0.42;}g.save();g.translate(r+Math.cos(na)*r*0.84,r+Math.sin(na)*r*0.84);const n=px*0.07;g.fillStyle='rgba(242,234,218,.94)';g.beginPath();g.arc(0,0,n*0.85,0,TAU);g.fill();g.fillStyle=MA.INK;g.font=`600 ${Math.round(n)}px Inter, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,n*0.06);g.restore();}
   MA.pawArrow(g,r,r,th-A.dog.yaw+PI,6.2*u);/* Miko, in the middle */
@@ -885,7 +886,7 @@ function updateCamera0(dt,t){
   if(S.fly){const k=keys;const sp=fly.speed*(k.ShiftLeft||k.ShiftRight?5:1)*dt;const fw=_a.set(-Math.sin(fly.yaw)*Math.cos(fly.pitch),Math.sin(fly.pitch),-Math.cos(fly.yaw)*Math.cos(fly.pitch));const rt=_b.set(Math.cos(fly.yaw),0,-Math.sin(fly.yaw));
     if(!anyUI()){if(k.KeyW||k.ArrowUp)fly.pos.addScaledVector(fw,sp);if(k.KeyS||k.ArrowDown)fly.pos.addScaledVector(fw,-sp);if(k.KeyD||k.ArrowRight)fly.pos.addScaledVector(rt,sp);if(k.KeyA||k.ArrowLeft)fly.pos.addScaledVector(rt,-sp);if(k.Space||k.KeyE)fly.pos.y+=sp;if(k.KeyQ||k.KeyC)fly.pos.y-=sp;}
     camera.position.copy(fly.pos);camera.lookAt(_d.copy(fly.pos).add(fw));camera.fov=damp(camera.fov,70,4,dt);camera.updateProjectionMatrix();return;}
-  if((S.scope||S.camPOV||S.fpv)&&!S.indoor){/* the telescope, Miko's camera, or first-person walking: from Miko's eyes, along the mouse */const cp=Math.cos(camPitch),lx=-Math.sin(camYaw)*cp,ly=-Math.sin(camPitch),lz=-Math.cos(camYaw)*cp;A.dog.yaw=Math.atan2(lx,lz);
+  if((S.scope||S.camPOV||S.fpv)&&(!S.indoor||S.scope&&S.scopeIn)){/* (2026-12-13, the owner: inventory: the telescope from the balcony too, tools/telescope.js S.scopeIn) *//* the telescope, Miko's camera, or first-person walking: from Miko's eyes, along the mouse */const cp=Math.cos(camPitch),lx=-Math.sin(camYaw)*cp,ly=-Math.sin(camPitch),lz=-Math.cos(camYaw)*cp;A.dog.yaw=Math.atan2(lx,lz);
     camera.position.set(A.dog.pos.x+lx*0.45,A.dog.pos.y+0.62,A.dog.pos.z+lz*0.45);camera.lookAt(camera.position.x+lx,camera.position.y+ly,camera.position.z+lz);camera.fov=damp(camera.fov,S.scope?S.scopeFov:S.camPOV?S.camFov:74,10,dt);camera.updateProjectionMatrix();camInit=false;return;}
   if(ui.custom){camYaw+=dt*0.35;}
   if(!started)camYaw+=dt*0.08;
@@ -990,21 +991,21 @@ function tick(){
   const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale*(S.slowMo||1);/* (S.slowMo: a find's moment, discovery.js) */S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);
   // --- input -> Miko
-  let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!S.camHold&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
+  let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!S.dreamLock&&!S.camHold&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
   if(k.KeyW||k.ArrowUp)iy+=1;if(k.KeyS||k.ArrowDown)iy-=1;if(k.KeyA||k.ArrowLeft)ix-=1;if(k.KeyD||k.ArrowRight)ix+=1;
   let run=runOf(!!(k.ShiftLeft||k.ShiftRight),A.dog.speed,rdt),sneak=k.KeyC||k.ControlLeft,jump=k.Space,sniff=k.KeyF;
-  const tp=started&&!anyUI()&&!S.waking&&!S.camHold&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
+  const tp=started&&!anyUI()&&!S.waking&&!S.dreamLock&&!S.camHold&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
   const gp=started&&!anyUI()&&!S.waking?readPad():null;if(gp){ix+=gp.x;iy-=gp.y;camYaw-=gp.cx*rdt*2.4;camPitch=clamp(camPitch+gp.cy*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();}
   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);let dx=fx*iy+(-fz)*ix,dz=fz*iy+fx*ix;const il=Math.hypot(dx,dz);if(il>1){dx/=il;dz/=il;}
   let mg=Math.min(1,il);if(S.auto){if(il>0.05||jump)S.auto=null;else if(started&&!anyUI()&&!S.waking){const a=S.auto(dt);if(a){dx=a.dx;dz=a.dz;mg=a.mag;}else S.auto=null;}}/* (onboard.js: her own way down from the bed after the waking; a key of yours and she's yours) */
   A.updateDog(dt,T,{dx,dz,mag:mg,run,sneak,jump,sniff});pm(1);
   if(started&&!S.indoor&&!S.fly&&!S.mikoFly&&!S.cine){const p=A.dog.pos;if(p.y<heightAt(p.x,p.z)+2&&Wm.mikoTrapped(p.x,p.z,p.y)){const o=Wm.holeOut(p.x,p.z);if(o){p.set(o[0],heightAt(o[0],o[1])+0.05,o[1]);A.dog.vy=0;console.info('[holes] Miko set down out of a closed place at',o.map(v=>+v.toFixed(1)));}}}/* (an old save, a teleport, a landing: never left in a closed hole) */
-  if(started){updateHome(rdt);updateRides(rdt);}
-  if(started&&!S.cine)updateExplore(dt,A.dog.pos);/* (it keeps to itself indoors, but the first night's note can show at home) */
-  if(started&&!S.cine)tickStats(dt,A.dog.pos,S.fly||S.mikoFly||!!A.dog.ride);
+  if(started){updateHome(rdt);updateRides(rdt);}if(started&&S.dreamTick)S.dreamTick(rdt,dt);if(started&&S.questTick)S.questTick(rdt,dt);/* (2026-12-13, the owner: quests) the ten friends and their quests, quests.js *//* (2026-12-13, the owner: sleep and the dream, dream.js) */
+  if(started&&!S.cine&&!S.dreamOn)updateExplore(dt,A.dog.pos);/* (2026-12-13, the owner: sleep and the dream: no finds in a dream) *//* (it keeps to itself indoors, but the first night's note can show at home) */
+  if(started&&!S.cine&&!S.dreamOn)tickStats(dt,A.dog.pos,S.fly||S.mikoFly||!!A.dog.ride);
   // home: walking out of the flat's front door brings Miko down to the street
   doorStep(rdt);/* a step from the front door and she's out (the opening can hold the door: glasses first) */
-  if(domoStep(rdt,started&&!S.fly&&!S.mikoFly&&!S.cine&&!limboT&&!A.dog.ride))dipTo(walkInHome);/* and in by the street door */
+  if(domoStep(rdt,started&&!S.fly&&!S.mikoFly&&!S.dreamOn&&!S.cine&&!limboT&&!A.dog.ride))dipTo(walkInHome);/* and in by the street door */
   // sniff: a faint scent drifts from Miko's nose toward the nearest place not found yet (a dog's way of pointing; no words)
   if(A.dog.sniff>0.6&&!S.indoor&&!A.dog.sniffOn)TIP.ev('sniff');A.dog.sniffOn=A.dog.sniff>0.6;/* (2026-12-13, the owner: learn-by-doing tips) */
   if(A.dog.sniff>0.6&&!(A.dog.eatT>0)){A.dog.sniffT=(A.dog.sniffT||0)-dt;/* (not while she drinks: wow.js's water bowl) */if(A.dog.sniffT<0){A.dog.sniffT=0.07;const tgt=S.indoor?null:nearestUnfound(A.dog.pos.x,A.dog.pos.z);
@@ -1134,6 +1135,7 @@ function coverUp(){return document.body.classList.contains('tvfull')||(menuOpen(
 const LDV=$('loading'),FILMV=$('introVid');function filmUp(){if(S.filmHold)return S.filmHold===1;/* (enterGame's hold: holdFilm) */return !started&&LDV&&LDV.style.display!=='none'&&LDV.style.opacity!=='0'&&FILMV&&FILMV.dataset.ok==='1'&&!REC;}/* the film fully covers the canvas (opaque, z 50) until enterGame fades it */
 function fxBegin(){A.fx.begin();A.softFx.begin();A.leafFx.begin();A.heartFx.begin();}
 window.__miko={clock:{CLK,TOD,setClock,TODS},nav:NV,route:NV.ROUTE,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;if(S.indoor)camDistIn=d;camInit=false;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},walkIn:()=>{if(!S.indoor)dipTo(walkInHome);},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
+window.__miko.dbg.phone=async()=>(await import('./phone/phone.js')).openPhone();/* (2026-12-13, the owner: smiphone) the phone, loaded the first time it's asked for (the inventory opens it in play) */
 await brk('main loop');{const t=performance.now(),tx=new Set(),see=v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture)tx.add(v);};scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m)see(m[k]);if(m.uniforms)for(const k in m.uniforms)see(m.uniforms[k]&&m.uniforms[k].value);}});
   let n=0;for(const x of tx){if(!x.image)continue;try{renderer.initTexture(x);n++;}catch(e){}await brk('texture '+(x.name||n));}
   {const hid=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hid.push(o);o.visible=true;}});/* (never the lights: the pool's 10 spare point lights shown made every program for 17 lights, and the first frame of play then compiled ~120 more for the real 7, a 1.7 s freeze as the film faded) *//* (the culled parts too: their programs would be linked the first time they show) */const c=compileRT();for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}

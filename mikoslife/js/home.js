@@ -252,7 +252,7 @@ function hot(L, dt = 0) {
     if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums', [s[0], 0.42, s[1]], 0.45, false, [s[0], s[1], 0.21, 0, 0.56]); }/* (its line round the throne) */
     if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe', [V.seat[0], 0.5, V.seat[1]], 0.6, false, [V.seat[0], V.seat[1], 0.23, 0.23, 0, 0.95]);
       const R = FURN.radio; if (R) { const on = radioOn(); tryH('balradio', d(R.u, R.v) - (on ? 0.25 : -0.1), 0.95, on ? 'X turn off the radio' : 'X turn on the radio', [R.u, R.y, R.v], 0.2, false); } }/* the table radio, standing beside it (2026-12-06, the owner: "turn off the radio from the balcony without sitting on the chair"); while it plays it comes first */ }/* (its line round the whole chair) *//* (out on the balcony only: never through the bedroom window) */
-  actCands(L, C); return choose(C, dt); }
+  actCands(L, C); if (window.__mikoHome) window.__mikoHome.lockOut(C);/* (2026-12-13, the owner: home life: what Mark or Emily is using isn't offered, js/homelife.js) */ return choose(C, dt); }
 /* into place (2026-12-01): every thing here has Miko walk, turn, step up into its spot in 0.3-0.6 s (flatact.js goTo, actors.js moveToPose),
    never a jump and a snap; the thing works from the moment X is pressed. lie: lying or curled on the sofa or a bed, she only turns her head */
 const lying = () => dog.lie > 0.3 || dog.curl > 0.3;
@@ -281,6 +281,8 @@ export function busy() { return busyCore() || !!(S.indoor && (H.nap || H.bedNap 
    still work, with nothing to break (music in bed is what a player wants). The other keys still wait */
 export function busyCore() { if (!S.indoor) return false; return !!(S.tvFocus || H.flow || H.tank || PLAY.on || VB.on || (rip && rip.in) || dog.eatT > 0 || wallMapOpen() || actBusy()); }
 S.busy = busy; window.__mikoBusy = busy; S.busyCore = busyCore; window.__mikoBusyCore = busyCore;
+/* (2026-12-13, the owner: sleep and the dream, dream.js) woken from a dream: out of the nap, so she doesn't curl straight back up */
+export function napEnd() { H.nap = H.bedNap = H.chaiseNap = false; H.woke = true; }
 // ---------------------------------------------------------------- keys (capture phase, before the game's own handlers)
 addEventListener('keydown', e => {
   if (!S.indoor || !document.body.classList.contains('playing') || S.menuOpen || (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) return;/* (the ESC menu over a moment: its keys are the menu's) */

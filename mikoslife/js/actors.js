@@ -275,7 +275,7 @@ export function updateDog(dt,t,inp){
   if(dog.mv){mvStep(dt);dog.jumpHeld=jump;}else{
   const target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95)*(1-0.14*(dog.softK||0))*(1-0.5*clamp((Math.abs(dog.slope||0)-0.12)/0.2,0,1)):(run?9.2:sneak?1.05:3.4))*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
   if(mag>0.05)dog.sitReq=false;
-  dog.speed=damp(dog.speed,target,target>dog.speed?(run?3.2:5):7,dt);
+  dog.speed=damp(dog.speed,target*(dog.spdK||1),target>dog.speed?(run?3.2:5):7,dt);/* (2026-12-13, the owner: inventory: dog.spdK, the skateboard's roll, tools/skateboard.js) */
   /* turning (2026-12-05): a turn rate that builds up and settles (damped, at most 9 rad/s), never the whole angle's tenth in the first frame:
      a key pressed sideways no longer flicks her round */
   {const tr=dog.speed>5?5:10,want=mag>0.05?clamp(angDiff(dog.yaw,Math.atan2(dx,dz))*tr,-9,9):0;dog.yawV=damp(dog.yawV||0,want,mag>0.05?22:40,dt);dog.yaw+=dog.yawV*dt;}
@@ -761,13 +761,13 @@ class Drone{
 export const drones=[];
 
 // ============================================================ traffic
-const CAR_N=110;const carMesh=new THREE.InstancedMesh(carGeo(),new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),CAR_N);carMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);carMesh.frustumCulled=false;scene.add(carMesh);
+const CAR_N=110;const carMesh=new THREE.InstancedMesh(carGeo(),new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}),CAR_N);carMesh.userData.car=1;carMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);carMesh.frustumCulled=false;scene.add(carMesh);
 // real models: one instanced mesh per car type, each car drawn in its own type's mesh
 let CARM=null;const CARS_READY=loadCarModels().catch(()=>null);
 let CART=null;CARS_READY.then(T=>{CART=T;});
 // built on first use, and only where there is traffic (a map without car lanes draws no moving cars at all)
 function buildCarMeshes(T){_m4.makeScale(0,0,0);const n=T.map(()=>0);cars.forEach(c=>{c.type=pickType(T,'wt');c.slot=n[c.type]++;c.taxi=T[c.type].name==='taxi';});
-  CARM=T.map((t,k)=>{if(!n[k])return null;const im=new THREE.InstancedMesh(t.geo,t.mat,n[k]);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.frustumCulled=false;for(let i=0;i<n[k];i++)im.setMatrixAt(i,_m4);scene.add(im);return {...t,im};});carMesh.visible=false;}
+  CARM=T.map((t,k)=>{if(!n[k])return null;const im=new THREE.InstancedMesh(t.geo,t.mat,n[k]);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.frustumCulled=false;im.userData.car=1;/* (2026-12-13, the owner: no cars in a dream, dream.js) */for(let i=0;i<n[k];i++)im.setMatrixAt(i,_m4);scene.add(im);return {...t,im};});carMesh.visible=false;}
 // each car type draws only its own cars (slot = the car's index within its type)
 function carSet(i,c,m){if(CARM)CARM[c.type].im.setMatrixAt(c.slot,m);else carMesh.setMatrixAt(i,m);}
 const cars=[];const CARCOL=[0x1a1a1f,0x3a3c44,0x6a6e76,0xd8dce4,0x5a1a1a,0x1a2a4a,0xe8c020,0xe8c020,0xd8202a,0x2a4a3a,0xf0f0f0];

@@ -72,7 +72,7 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
   el.innerHTML = `<div class="zone zl"></div><div class="zone zr"></div><div class="ghost"></div><div class="stick"><div class="knob"></div></div>
 <button class="b big b-jump" data-k="Space" data-hold="1">Jump</button><button class="b act b-bark" data-k="KeyE">Bark</button><button class="b mid b-sniff" data-k="KeyF" data-hold="1">Sniff</button>
 <button class="b mid b-run" data-run="1">Run</button><button class="b b-act" data-act="1">Sit</button>
-<div class="side"><button data-k="Escape">Menu</button><button data-k="KeyM">Map</button><button data-k="KeyI">Glasses</button><button data-k="KeyQ">Radio</button><button data-k="KeyB">Home</button><button data-k="KeyO">Camera</button></div>
+<div class="side"><button data-k="Escape">Menu</button><button data-k="KeyM">Map</button><button data-k="KeyI">Glasses</button><button data-k="KeyQ">Radio</button><button data-k="KeyB">Home</button><button data-k="F15">Bag</button><button data-k="F16">Use</button></div>
 <div class="tvrow"><button data-k="ArrowLeft">Prev</button><button data-k="ArrowRight">Next</button><button data-k="Enter">OK</button><button data-k="KeyX">Full</button><button data-k="KeyC">Back</button></div>
 <button class="back" data-k="Escape">Back</button>`;
   document.body.appendChild(el);

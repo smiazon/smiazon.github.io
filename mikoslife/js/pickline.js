@@ -30,9 +30,11 @@ float ring(vec2 q,float r){float c=m(q),mx=0.0;for(int i=0;i<8;i++){float a=floa
 void main(){vec2 s=vU*vec2(asp,1.0);
   vec2 w=vec2(n2(s*6.0+uT*3.1),n2(s*6.0+vec2(5.2,1.3)+uT*2.7))-0.5;/* the hand's wobble: a few pixels, slow along the line */
   vec2 w2=vec2(n2(s*9.0+vec2(2.7,8.1)+uT*1.9),n2(s*9.0+vec2(7.7,3.3)+uT*3.7))-0.5;
-  vec2 lu=lensU(vU);float e=ring(lu+w*px*7.0,1.7),e2=ring(lu+w2*px*6.0+px*1.2,1.0)*0.45;/* the line, and a fainter second pass of the pen beside it */
-  float pr=0.6+0.4*n2(s*70.0+uT*9.0);/* the pressure: lighter here and there */
-  float a=max(e*pr,e2)*uA;if(a<0.01)discard;gl_FragColor=vec4(1.0,1.0,1.0,a);}` });
+  vec2 lu=lensU(vU);float e=ring(lu+w*px*7.0,2.6),e2=ring(lu+w2*px*6.0+px*1.2,1.4)*0.55;/* the line, and a fainter second pass of the pen beside it */
+  float pr=0.78+0.22*n2(s*70.0+uT*9.0);/* the pressure: lighter here and there */
+  /* (2026-12-13, the owner: "the thin moving lines sometimes are not too visible") a little thicker and brighter, with a faint dark halo
+     outside the white, so it reads over a pale wall and in a dark room alike */
+  float L=max(e*pr,e2)*uA,h=ring(lu+w*px*7.0,5.5)*0.34*uA,a=max(L,h);if(a<0.01)discard;gl_FragColor=vec4(mix(vec3(0.05,0.04,0.07),vec3(1.0),L/max(a,1e-4)),a);}` });
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lineMat); quad.frustumCulled = false; qScene.add(quad);
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _im = new THREE.Matrix4(), _sz = new THREE.Vector2(), _cc = new THREE.Color();
 

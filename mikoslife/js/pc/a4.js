@@ -183,4 +183,5 @@ export function a4App(kit) { K = kit; return {
   owns: e => A4.shown && !!e.target && !!e.target.closest && !!e.target.closest('#a4'),
   key(e) { const k = e.code; if (!A4.url && A4.root && !e.repeat) { if (k === 'ArrowLeft') { artPrev(); return; } if (k === 'ArrowRight') { artNext(); return; } if (k === 'KeyF' && A4.focus) { setFocus(false); return; } } if (A4.focus) return; if ((k === 'Enter' || k === 'KeyX' || k === 'KeyL' || k === 'Slash' || k === 'NumpadEnter') && !e.repeat && A4.root) (A4.url ? A4.ad : A4.sq).focus(); },
   hint: () => A4.focus ? 'esc back' : A4.url || !ART.length ? 'enter go · esc close' : 'arrows paintings · esc close' }; }
+export { toUrl, refuses, host, SHORT, ART as A4_ART, SEARCH };/* (the phone's A4 shares these: js/phone/app_a4.js. 2026-12-13, the owner: smiphone) */
 try { window.__mikoA4 = { A4, toUrl, refuses, nav, ART, artNext, artPrev, setFocus }; } catch (e) {}/* (for tests) */

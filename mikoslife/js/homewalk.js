@@ -10,8 +10,10 @@
 //  A held Enter or Space skips home. Back inside, life goes on (homelife.js).
 //  __mikoHome.walk() forces it.
 // ============================================================================
-import { THREE, S, camera } from './core.js';
-import { APT, heightAt, maskAt, M as MK } from './world.js';
+import { THREE, S, camera, solidAt } from './core.js';
+import { APT, heightAt, maskAt, M as MK, TREES } from './world.js';
+import { camRay } from './camcol.js';
+import { SHOWN } from './people.js';
 import { dog } from './actors.js';
 import { walkRoute, walkGrid, NAV } from './nav.js';
 import { TOPICS, WALK_SMALL, WALK_SPOT, WALK_DEEP } from './homelines.js';
@@ -76,7 +78,7 @@ function goOut() {
 /* at black, out on the street: the town's walking grid read (a few seconds after coming out), then the way */
 function wayOut() {
   if (!build()) { HL.log('both', 'the walk: no way found'); WK.ph = 'in'; WK.t = 0; return; }
-  WK.s = 0; at(0.8, _p0); const y = head(0.8); for (const p of HL.both()) { p.wu = 0; p.wa = y; } const d = dogAnchor(0.8, _pb); dog.mv = null; dog.vy = 0; dog.pos.set(d[0], heightAt(d[0], d[1]) + 0.05, d[1]); dog.yaw = y;
+  WK.s = 0; WK.lay = undefined; WK.cand = -1; at(0.8, _p0); const y = head(0.8); for (const p of HL.both()) { p.wu = 0; p.wa = y; } const d = dogAnchor(0.8, _pb); dog.mv = null; dog.vy = 0; dog.pos.set(d[0], heightAt(d[0], d[1]) + 0.05, d[1]); dog.yaw = y;
   S.camOut = camFn; WK.ph = 'walk'; WK.t = 0; fade(0, 1.6); HL.log('both', 'the walk: ' + WK.L.toFixed(0) + ' m, ' + WK.P.length + ' points'); }
 function finish() { WK.ph = 'in'; WK.t = 0; WK.hold = 0; if (ring) ring.style.opacity = 0; fade(1, 0.9); }
 function goIn() { if (!S.indoor && window.__miko && window.__miko.dbg) window.__miko.dbg.walkIn(); WK.ph = 'wait'; WK.t = 0; }
@@ -86,7 +88,8 @@ function done() { S.camOut = null; S.auto = null; if (S.keyGate === keyGate) S.k
 // ---------------------------------------------------------------- every frame while it's on (homelife.js step hands over)
 const LEASH = { slot: 0, px: 0, pz: 0, hand(k, out) { const f = 0.3; return out.set(dog.pos.x + Math.sin(dog.yaw) * f, dog.pos.y + 0.36, dog.pos.z + Math.cos(dog.yaw) * f); } };
 const _pa = [0, 0], _pb = [0, 0];
-function dogAnchor(s, out) { const y = head(s + 1.2); at(s + 1.2, out); out[0] += Math.cos(y) * 0.95; out[1] -= Math.sin(y) * 0.95; return out; }/* (a step ahead, on Emily's outer side) */
+function dogAnchor(s, out) { if (WK.stopT > 0 && WK.lay !== undefined) { const y = WK.lay; at(s, out); out[0] += Math.sin(y) * 0.8 + Math.cos(y) * 1.0; out[1] += Math.cos(y) * 0.8 - Math.sin(y) * 1.0; return out; }
+  const y = head(s + 1.2); at(s + 1.2, out); out[0] += Math.cos(y) * 0.95; out[1] -= Math.sin(y) * 0.95; return out; }/* (a step ahead, on Emily's outer side) */
 export function step(dt, Mb, Eb) {
   const paused = S.menuOpen || document.body.classList.contains('pausemenu'); if (paused) dt = 0; WK.t += dt;
   const PP = HL.PPL; PP.Mark.b = Mb; PP.Emily.b = Eb;
@@ -105,8 +108,9 @@ export function step(dt, Mb, Eb) {
   /* C: the game's own camera a while, to look round (the mouse); let go and the film's comes back */
   const keys = window.__miko && window.__miko.keys, look = !!(keys && keys.KeyC); if (look && S.camOut === camFn) S.camOut = null; else if (!look && S.camOut !== camFn) { S.camOut = camFn; WK.camInit = false; } }
 function drawAll(dt, v = 0) {
-  const PP = HL.PPL, s = WK.s; at(s, _p0); const y = head(s), cy = Math.cos(y), sy = Math.sin(y), water = WK.stopT > 0;
-  const look = water ? waterYaw() : y;
+  const PP = HL.PPL, s = WK.s; at(s, _p0); const water = WK.stopT > 0, look = water ? waterYaw() : head(s);
+  /* (the line they stand along turns with them: at the water they stand side by side facing it, not one behind the other) */
+  WK.lay = WK.lay === undefined ? look : WK.lay + angD(WK.lay, look) * Math.min(1, dt * 1.5); const y = WK.lay, cy = Math.cos(y), sy = Math.sin(y);
   [['Mark', -0.42], ['Emily', 0.42]].forEach(([who, off]) => { const p = PP[who], b = p.b; if (!b || !b.ready) return;
     const x = _p0[0] + cy * off, z = _p0[1] - sy * off; p.wa = p.wa === undefined ? look : p.wa + angD(p.wa, look) * Math.min(1, dt * 4);
     const talking = p.talkT > 0; let clip = v > 0 ? (who === 'Emily' ? 'walkLeash' : 'walk') : (talking ? 'talk' : 'idle');
@@ -136,24 +140,50 @@ function talkStep(dt) {
   const [who, txt] = T.th[T.i++]; HL.say(HL.PPL[who], txt); T.t = clamp(2.2 + txt.length * 0.06, 2.6, 5) + rnd(0.7, 1.6); }
 
 // ---------------------------------------------------------------- the camera: the film's, a few kinds of shot; C looks round (the game's own camera)
-function clearTo(gx, gy, gz, c) { /* from the group out to the wanted spot, stopped short of a wall */ const n = 12; let ok = 0;
-  for (let i = 1; i <= n; i++) { const k = i / n, x = gx + (c.x - gx) * k, z = gz + (c.z - gz) * k, y = gy + (c.y - gy) * k; if (maskAt(x, z) === MK.BLD || heightAt(x, z) > y - 0.4) break; ok = k; }
-  c.set(gx + (c.x - gx) * ok, gy + (c.y - gy) * ok, gz + (c.z - gz) * ok); return ok; }
+/* each kind of shot has a few places it can stand (along the way: f ahead, r to Emily's side, h up; at the water: back from it, along it).
+   The first that sees all three of them (both their heads and Miko) is taken, and kept until something comes between: then the next */
+const SHOTS = {
+  front: [[5.5, 0.7, 1.5], [5.5, -1.3, 1.5], [4.2, 1.9, 1.4], [7, 0.2, 2.3], [3.8, -0.5, 1.3], [8.5, 1.6, 3.2], [6.5, -2.4, 2.4]],
+  behind: [[-5, 0.6, 2.0], [-5, -1.3, 2.0], [-4, 1.8, 1.8], [-6.5, 0, 2.9], [-3.6, -0.5, 1.7], [-8, 1.2, 3.6]],
+  side: [[3.4, 3.8, 1.6], [3.4, -3.8, 1.6], [5, 2.6, 1.8], [2.4, 4.6, 1.5], [5, -2.6, 1.8], [6, 0.5, 2.3], [-4, 2.5, 2]],
+  wide: [[-6.5, 1.2, 1.9], [-6.5, -1.2, 1.9], [-5, 3.2, 1.7], [-5, -3.2, 1.7], [-8.5, 0, 2.8], [-4, 0.4, 1.6]] };
+SHOTS.home = SHOTS.front;
+const TG = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _c = new THREE.Vector3(), _d = new THREE.Vector3(); let NEART = [], nearAt = [0, 0];
+function nearTrees(gx, gz) { if (Math.hypot(gx - nearAt[0], gz - nearAt[1]) < 8 && NEART.length !== undefined && WK.ntOk) return; WK.ntOk = true; nearAt = [gx, gz];
+  NEART = TREES.filter(t => Math.abs(t.x - gx) < 34 && Math.abs(t.z - gz) < 34); }
+/* is p inside a tree (trunk or crown)? */
+function inTree(x, y, z) { for (const t of NEART) { const dx = x - t.x, dz = z - t.z, d2 = dx * dx + dz * dz; if (d2 < 0.3 && y < t.y + t.h * 0.6) return true;
+    const cy = t.y + t.h * 0.62, rr = (t.r || 2) * 0.9, dy = (y - cy) * 1.25; if (d2 + dy * dy < rr * rr && y > t.y + t.h * 0.3) return true; } return false; }
+/* nothing between the camera and any of the three: walls, the ground, posts and trunks (the town's colliders), the drawn town (camcol), tree crowns */
+/* and the passers-by: one walking across the lens fills half the frame */
+let PEDS = [];
+function nearPeds(gx, gz) { PEDS.length = 0; const M = HL.PPL.Mark.b, E = HL.PPL.Emily.b; for (const b of SHOWN) if (b !== M && b !== E && b.slot >= 0 && Math.abs(b.px - gx) < 30 && Math.abs(b.pz - gz) < 30) PEDS.push(b); }
+const inPed = (x, y, z, r) => { for (const b of PEDS) if ((x - b.px) ** 2 + (z - b.pz) ** 2 < r * r && y < b.py + 1.85) return true; return false; };
+function seesAll(c) { if (inTree(c.x, c.y, c.z) || inPed(c.x, c.y, c.z, 1.1) || solidAt(c.x, c.z, c.y, 0.3) || maskAt(c.x, c.z) === MK.BLD || heightAt(c.x, c.z) > c.y - 0.3) return false;
+  for (const t of TG) { _d.subVectors(t, c); const L = _d.length(); if (L < 0.5) return false; _d.multiplyScalar(1 / L);
+    for (let k = 0.35; k < L - 0.55; k += 0.35) { const x = c.x + _d.x * k, y = c.y + _d.y * k, z = c.z + _d.z * k;
+      if (maskAt(x, z) === MK.BLD || heightAt(x, z) > y - 0.05 || solidAt(x, z, y, 0.08) || inTree(x, y, z) || inPed(x, y, z, 0.4)) return false; }
+    if (camRay(c.x, c.y, c.z, _d.x, _d.y, _d.z, L - 0.6) < L - 0.6) return false; }
+  return true; }
+function spot(shot, i, gx, gy, gz, y, out) { const L = SHOTS[shot], [F, Rr, h] = L[i]; let fx = Math.sin(y), fz = Math.cos(y), rx = Math.cos(y), rz = -Math.sin(y);
+  return out.set(gx + fx * F + rx * Rr, gy + h, gz + fz * F + rz * Rr); }
 function shotFor() { const tg = tagAt(WK.s); if (WK.stopT > 0) return 'wide'; if (WK.s < 14) return 'front'; if (WK.L - WK.s < 16) return 'home';
   /* within a long stretch, now and then from behind for a while */
   const k = Math.floor((WK.s - tg.s) / 26); return tg.shot !== 'behind' && k % 3 === 2 ? 'behind' : tg.shot; }
 function camFn(cam, dt) {
-  at(WK.s, _p0); const y = head(WK.s), fx = Math.sin(y), fz = Math.cos(y), rx = Math.cos(y), rz = -Math.sin(y), gx = _p0[0], gz = _p0[1], gy = heightAt(gx, gz);
-  const shot = shotFor(); if (shot !== WK.shot) { WK.shot = shot; WK.camInit = false; WK.side = 0; WK.wide = null; }
-  const c = _a, l = _b;
-  if (shot === 'front' || shot === 'home') { c.set(gx + fx * 5.5 - rx * 1.2, gy + 1.45, gz + fz * 5.5 - rz * 1.2); l.set(gx, gy + 1.0, gz); }
-  else if (shot === 'behind') { c.set(gx - fx * 4.8 + rx * 0.9, gy + 2.1, gz - fz * 4.8 + rz * 0.9); l.set(gx + fx * 3, gy + 0.8, gz + fz * 3); }
-  else if (shot === 'side') { if (!WK.side) { WK.side = 1; for (const sd of [-1, 1]) { const x = gx + rx * 5 * sd, z = gz + rz * 5 * sd; if (maskAt(x, z) !== MK.BLD) { WK.side = sd; break; } } }
-    c.set(gx + rx * 5 * WK.side + fx * 0.6, gy + 1.35, gz + rz * 5 * WK.side + fz * 0.6); l.set(gx + fx * 0.6, gy + 1.0, gz + fz * 0.6); }
-  else { /* wide, at the water: back from them on the land side, the three of them small against the river */
-    const a = waterYaw(), wx = Math.sin(a), wz = Math.cos(a); if (!WK.wide) WK.wide = 0; WK.wide += dt * 0.12;/* (a slow drift sideways) */
-    c.set(gx - wx * 7.5 + wz * (1.6 + WK.wide), gy + 2.3, gz - wz * 7.5 - wx * (1.6 + WK.wide)); l.set(gx + wx * 14, gy + 0.9, gz + wz * 14); }
-  clearTo(gx, gy + 1.2, gz, c);
+  const M = HL.PPL.Mark, E = HL.PPL.Emily; if (M.wx === undefined) return false;
+  const gx = (M.wx + E.wx) / 2, gz = (M.wz + E.wz) / 2, gy = heightAt(gx, gz), shot = shotFor(), y = shot === 'wide' ? (WK.lay ?? head(WK.s)) : head(WK.s);
+  TG[0].set(M.wx, heightAt(M.wx, M.wz) + 1.4, M.wz); TG[1].set(E.wx, heightAt(E.wx, E.wz) + 1.4, E.wz); TG[2].set(dog.pos.x, dog.pos.y + 0.3, dog.pos.z); nearTrees(gx, gz);
+  if (shot !== WK.shot) { WK.shot = shot; WK.camInit = false; WK.cand = -1; }
+  /* every quarter second: is the shot in use still clear? if not, the first one that is (a cut) */
+  WK.chk = (WK.chk || 0) - dt; WK.sinceCut = (WK.sinceCut || 0) + dt; if (WK.cand < 0 || (WK.chk <= 0 && WK.sinceCut > 2)) {/* (a shot held at least 2 s: no flicker of cuts) */ WK.chk = 0.25; nearPeds(gx, gz); const n = SHOTS[shot].length;
+    const ok = WK.cand >= 0 && seesAll(spot(shot, WK.cand, gx, gy, gz, y, _c)) && seesAll(WK.cam);
+    if (!ok) { let pickI = -1; for (let i = 0; i < n; i++) if (i !== WK.cand && seesAll(spot(shot, i, gx, gy, gz, y, _c))) { pickI = i; break; }
+      if (pickI < 0) pickI = WK.cand >= 0 ? WK.cand : 0; if (pickI !== WK.cand) { WK.cand = pickI; WK.camInit = false; WK.cuts = (WK.cuts || 0) + 1; WK.sinceCut = 0; } } }
+  const c = spot(shot, WK.cand, gx, gy, gz, y, _a), l = _b;
+  if (shot === 'wide') l.set(gx + Math.sin(y) * 12, gy + 1.5, gz + Math.cos(y) * 12);/* (out over the river, the far shore behind them) */
+  else if (shot === 'behind') l.set(gx + Math.sin(y) * 2.5, gy + 0.85, gz + Math.cos(y) * 2.5);
+  else l.set((M.wx + E.wx + dog.pos.x) / 3, gy + 0.95, (M.wz + E.wz + dog.pos.z) / 3);/* (the middle of the three of them, Miko on the lead in frame) */
   if (!WK.camInit) { WK.cam.copy(c); WK.look.copy(l); WK.camInit = true; } else { const k = Math.min(1, dt * 2.2); WK.cam.lerp(c, k); WK.look.lerp(l, Math.min(1, dt * 3)); }
-  cam.position.copy(WK.cam); cam.lookAt(WK.look); cam.fov = shot === 'wide' ? 52 : 46; cam.near = 0.1; cam.updateProjectionMatrix(); return true; }
+  cam.position.copy(WK.cam); cam.lookAt(WK.look); cam.fov = shot === 'wide' ? 55 : 48; cam.near = 0.1; cam.updateProjectionMatrix(); return true; }
 window.__mikoWalk = WK;

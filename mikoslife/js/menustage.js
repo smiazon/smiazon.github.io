@@ -2,14 +2,15 @@
 //  The main menu's own stage (2026-12-14, the owner: the menu its own scene, not the game showing through). The flat at dusk,
 //  painted on one small 2D canvas: Miko asleep, curled on the window seat, breathing; rain on the glass, drops running down;
 //  the city out there soft and out of focus, a car's lights passing below; the lamp's warm glow, a string of little lights.
-//  It is up from the first frame (index.html loads this before main.js) under the title and the menu (inside #loading, where
-//  the film was), and the game loop idles while it shows (main.js tick: __mstageIdle). It fades out with #loading as the
-//  game starts and lets go of everything. From inside the game (ESC menu → Main menu) it comes up on its own layer over the
-//  town. Its music: js/menumusic.js. ?film brings back the old film and song behind the title instead.
+//  (2026-12-14, the owner: "bring back the loading screen with the music ... then the main menu, full screen") the film and the
+//  intro song are the loading screen again; the first key brings the menu, and this scene fades up over the film (inside
+//  #loading) while the guitar takes over from the song. The game loop idles while it shows (main.js tick: __mstageIdle). It fades
+//  out with #loading as the game starts and lets go of everything. From inside the game (ESC menu → Main menu) it comes up on
+//  its own layer over the town. Its music: js/menumusic.js.
 // ============================================================================
 import { startMenuMusic, stopMenuMusic } from './menumusic.js';
 
-const OFF = /[?&](film|record)\b/.test(location.search);
+const OFF = /[?&]record\b/.test(location.search);
 const VW = 1600, VH = 900;/* (the painting's own size: it covers the screen, kept on the window) */
 const PANES = [[792, 152, 316, 466], [1132, 152, 316, 466]];/* x, y, w, h: the two panes */
 const WIN = [760, 120, 720, 520];
@@ -19,7 +20,8 @@ const css = document.createElement('style'); css.textContent = `
 #mstage{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block;transform:scale(1.035) translate(var(--px,0),var(--py,0));transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
 #mstagewrap{position:fixed;inset:0;z-index:59;background:#0b0c18;opacity:0;transition:opacity .6s ease;pointer-events:none}
 #mstagewrap.on{opacity:1}#mstagewrap.out{opacity:0;transition:opacity 1.2s ease}
-#mstagewrap #mstage{transform:none}
+#mstagewrap:not(.boot) #mstage{transform:none}
+#mstagewrap.boot{position:absolute;z-index:3;transition:opacity 1.6s ease}/* (over the film and its bars, under the title as it fades) */
 body.mstageon #achtoast,body.mstageon #toast{visibility:hidden!important}
 @media (prefers-reduced-motion:reduce){#mstage{transform:none;transition:none}}`;
 document.head.appendChild(css);
@@ -99,8 +101,8 @@ function sprite(col) { const c = layer(64, 64), g = c.getContext('2d'), rg = g.c
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function build() {
-  const cv = ST.cv, w = ST.w, h = ST.h, s = ST.s = Math.max(w / VW, h / VH);
-  ST.ox = Math.min(0, Math.max(w - VW * s, w * 0.62 - 1120 * s)); ST.oy = Math.min(0, Math.max(h - VH * s, h * 0.56 - 500 * s));
+  const cv = ST.cv, w = ST.w, h = ST.h, s = ST.s = Math.max(w / VW, h / VH) * 1.08, wide = w / h > 1.1;/* (the menu is full screen: on a wide screen it sits on the wall, left; the window keeps the right half. On a tall one Miko is centred under it) */
+  ST.ox = Math.min(0, Math.max(w - VW * s, wide ? w * 0.52 - 760 * s : w * 0.5 - 1150 * s)); ST.oy = Math.min(0, Math.max(h - VH * s, h * 0.56 - 500 * s));
   cv.width = w; cv.height = h; const L = ST.L || (ST.L = {});
   const set = g => g.setTransform(s, 0, 0, s, ST.ox, ST.oy);
   /* outside: painted sharp, then laid down through a blur (the focus is on the room) */
@@ -237,15 +239,15 @@ function dispose() {
   if (ST.wrap) { ST.wrap.remove(); ST.wrap = null; } document.body.classList.remove('mstageon');
 }
 /* (from inside the game: ESC menu → Main menu) its own layer over the town, the game held still under it */
-export function showStage() {
-  if (OFF) return; if (ST.wrap) { ST.wrap.classList.remove('out'); ST.wrap.classList.add('on'); ST.idle = true; startMenuMusic(); return; }
+export function showStage(mode = 'game') {
+  if (OFF) return; if (mode === 'boot') return bootStage(); if (ST.wrap && ST.mode === 'boot') return; if (ST.wrap) { ST.wrap.classList.remove('out'); ST.wrap.classList.add('on'); ST.idle = true; startMenuMusic(); return; }
   if (ST.mode) return;
   const w = ST.wrap = document.createElement('div'); w.id = 'mstagewrap'; document.body.appendChild(w); begin(w, 'game');
   requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('on'))); setTimeout(() => { if (ST.wrap === w && !w.classList.contains('out')) ST.idle = true; }, 650);
   startMenuMusic(); duckGame(true);
 }
 export function hideStage() {
-  const w = ST.wrap; if (!w || w.classList.contains('out')) return; ST.idle = false; w.classList.add('out'); stopMenuMusic(1.2); duckGame(false);
+  const w = ST.wrap; if (!w || ST.mode === 'boot' || w.classList.contains('out')) return; ST.idle = false;/* (the start's scene goes with #loading) */ w.classList.add('out'); stopMenuMusic(1.2); duckGame(false);
   setTimeout(() => { if (ST.wrap === w && w.classList.contains('out')) dispose(); }, 1300);
 }
 /* the game's own sound steps back under the menu's song, and comes back after */
@@ -256,10 +258,18 @@ export function stageIdle(started) { return ST.mode === 'boot' ? !started : ST.m
 window.__mstageIdle = stageIdle;
 window.__mstage = { stageUp, showStage, hideStage, state: () => ({ mode: ST.mode, idle: ST.idle, w: ST.w, h: ST.h, runners: ST.L ? ST.L.run.length : 0 }) };
 
-/* the page's first frame: under the title, where the film was */
-if (!OFF) {
-  const ld = document.getElementById('loading');
-  if (ld) begin(ld, 'boot');
-  const go = () => { if (ST.mode === 'boot' && !document.body.classList.contains('playing')) startMenuMusic(); };
-  if (window.__titleDone) go(); else addEventListener('miko-title-done', go, { once: true });/* (the first key: browsers let sound start with it) */
+/* the menu at the start (the first key): the scene fades up over the film, inside #loading (so it fades with it into the game), and the
+   guitar comes in as the intro song bows out (the song let go for good: no key or switch can start it again under the menu) */
+function bootStage() {
+  const ld = document.getElementById('loading'); if (ST.mode || !ld || ld.style.display === 'none' || document.body.classList.contains('playing')) return;
+  const w = ST.wrap = document.createElement('div'); w.id = 'mstagewrap'; w.className = 'boot'; ld.appendChild(w); begin(w, 'boot');
+  requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('on')));
+  const v = document.getElementById('introVid'); setTimeout(() => { if (ST.wrap === w && v && !document.body.classList.contains('playing')) v.pause(); }, 1900);/* (the film under a covered scene: no need to decode it) */
+  startMenuMusic(); songOut(2.6);
+}
+function songOut(sec) {
+  const a = document.getElementById('introMusic'); if (!a) return; window.__introOver = true;/* (a late media.json answer won't set it again: index.html) */
+  const bye = () => { a.pause(); a.removeAttribute('src'); try { a.load(); } catch (e) {} };
+  if (a.paused || !a.currentSrc) return bye(); const v0 = a.volume, t0 = performance.now();
+  const iv = setInterval(() => { const u = Math.min(1, (performance.now() - t0) / (sec * 1000)); a.volume = Math.max(0, v0 * Math.cos(u * Math.PI / 2)); if (u >= 1) { clearInterval(iv); bye(); a.volume = v0; } }, 40);
 }

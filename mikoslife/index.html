@@ -251,7 +251,7 @@ body #petcard .seal{border-radius:2px}body #petcard .k{font:600 11px var(--mk-sa
 <div id="loading"><video id="introVid" poster="assets/intro.jpg" muted autoplay playsinline loop preload="auto" disablepictureinpicture disableremoteplayback oncanplay="this.dataset.ok='1'" onerror="if(!this.dataset.fb&&!this.dataset.low){this.dataset.fb=1;this.src='assets/intro.webm';}else{this.dataset.ok='0';this.style.display='none'}"></video><script>{/* phones (the same test as js/quality.js, which loads later): the small film, 960×540 at 30 fps (5 MB, not 54); without it, the poster */
 const v=document.getElementById('introVid'),u=navigator.userAgent||'',q=(new URLSearchParams(location.search).get('quality')||'').toLowerCase(),m=s=>{try{return matchMedia(s).matches}catch(e){return false}};
 const low=q==='low'?true:q==='high'?false:(/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&(navigator.maxTouchPoints||0)>1)||(m('(pointer: coarse)')&&Math.min(screen.width||9999,screen.height||9999)<=900)||((+navigator.deviceMemory||0)&&navigator.deviceMemory<=4));
-if(low)v.dataset.low='1';if(/[?&](film|record)\b/.test(location.search))v.src=low?'assets/intro_m.mp4':'assets/intro.mp4';else{v.removeAttribute('poster');v.removeAttribute('autoplay');v.preload='none';v.dataset.ok='0';v.style.display='none';}/* (2026-12-14, the owner: the menu its own scene, js/menustage.js; ?film brings the film back) */}</script><div class="lb t"></div><div class="lb b"></div>
+if(low)v.dataset.low='1';v.src=low?'assets/intro_m.mp4':'assets/intro.mp4';/* (2026-12-14, the owner: the film and the song are the loading screen again; the menu's own scene comes after the first key, js/menustage.js) */}</script><div class="lb t"></div><div class="lb b"></div>
   <div class="ttl">
     <svg class="hound" id="houndSvg" viewBox="0 0 150 84" aria-hidden="true"><path pathLength="1" d="M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18"/></svg>
     <canvas class="houndc" id="houndCv" aria-hidden="true"></canvas>
@@ -273,7 +273,7 @@ if(low)v.dataset.low='1';if(/[?&](film|record)\b/.test(location.search))v.src=lo
   <div class="ld" aria-hidden="true"><div class="bar"><div id="loadbar"></div></div><div class="row"><span id="loadmsg">waking up the city</span><span id="loadpct">0%</span></div></div>
   <div class="ldhint"><kbd>N</kbd> sound</div></div>
 <audio id="introMusic" preload="auto"></audio>
-<script>{const a=document.getElementById('introMusic');a.volume=0.85;/* the song only if it is on this copy (data/media.json: the owner's own music is never published) */fetch('data/media.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&(j.files||[]).includes('audio/intro.mp3')&&!window.__introOver&&/[?&]film\b/.test(location.search)){/* (2026-12-14, the owner: the menu has its own song now, js/menumusic.js; ?film: the old film and song) */a.src='audio/intro.mp3';if(window.__titleDone&&!a.muted)a.play().catch(()=>{});}}).catch(()=>{});try{a.muted=localStorage.getItem('miko.introSound')==='0';}catch(e){a.muted=false;}/* the intro music plays (from the first key: browsers wait for a gesture); N mutes it */
+<script>{const a=document.getElementById('introMusic');a.volume=0.85;/* the song only if it is on this copy (data/media.json: the owner's own music is never published) */fetch('data/media.json').then(r=>r.ok?r.json():null).then(j=>{if(j&&(j.files||[]).includes('audio/intro.mp3')&&!window.__introOver){a.src='audio/intro.mp3';if(window.__titleDone&&!a.muted)a.play().catch(()=>{});}}).catch(()=>{});try{a.muted=localStorage.getItem('miko.introSound')==='0';}catch(e){a.muted=false;}/* the intro music plays (from the first key: browsers wait for a gesture); N mutes it */
 const hint=()=>{const h=document.querySelector('#loading .ldhint');if(h)h.innerHTML=a.muted?'<kbd>N</kbd> sound off':'<kbd>N</kbd> sound on';};hint();/* (the loading screen says which way N goes) */
 addEventListener('keydown',e=>{if(e.code!=='KeyN'||window.__keysReady)return;a.muted=!a.muted;hint();try{localStorage.setItem('miko.introSound',a.muted?'0':'1');}catch(_){}if(!a.muted&&a.paused)a.play().catch(()=>{});});/* N works from the very first frame, before the game's keys are ready */const go=()=>{a.play().catch(()=>{});removeEventListener('pointerdown',go);removeEventListener('keydown',go);};a.play().catch(()=>{addEventListener('pointerdown',go);addEventListener('keydown',go);});
 /* the title screen: up from the very first frame; any key or click (but N) takes it away and brings the main menu, and since that's a gesture the music can start with it */
@@ -1562,5 +1562,70 @@ const trim=el=>{for(const n of el.childNodes){if(n.nodeType!==3)continue;const t
 const seen=new WeakSet(),watch=el=>{if(seen.has(el))return;seen.add(el);trim(el);new MutationObserver(()=>trim(el)).observe(el,{subtree:true,childList:true,characterData:true});};/* (one small watcher per prompt, not the whole page) */
 const go=()=>{document.querySelectorAll(SEL).forEach(watch);new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1&&n.matches&&n.matches(SEL))watch(n);}).observe(document.body,{childList:true});};
 document.readyState==='loading'?addEventListener('DOMContentLoaded',go):go();})();</script>
+<style id="bigwalk">
+/* =====================================================================================================================
+   THE MAIN MENU, FULL SCREEN (2026-12-14, the owner: "make it full screen, make it inspired by the bigwalk"). The menu's own scene
+   (js/menustage.js) fills the window; the menu is laid over it on the wall, left (on a tall screen: centred, Miko under it). The title
+   on three soft round blobs of flat paint, the list in serif capitals between two thin rules, the chosen word on a blob of its own that
+   slides along (js/mainmenu.js placeBlob). Our colours: the lamp's yellow, a red-orange, a warm blue, the night's navy for ink.
+   ===================================================================================================================== */
+#mainmenu.bw{--bw-ink:#16183a;--bw-cream:#f4ecdb;--bw-y:#f2c351;--bw-o:#e5643f;--bw-b:#4f7ec6;--bw-sel:#f3d98a;--bw-caps:'Cormorant Garamond','Literata',Georgia,serif}
+html:root body #mainmenu.bw,html:root body #mainmenu.bw .mk-brand{color:var(--bw-cream)!important;text-shadow:none!important}
+html:root body #mainmenu.bw::before{display:none!important}
+html:root body #mainmenu.bw .shade{inset:0!important;width:auto!important;right:0!important;box-shadow:none!important;background:radial-gradient(ellipse 44% 72% at 25% 50%,rgba(7,8,22,.62) 0,rgba(7,8,22,.34) 58%,rgba(7,8,22,0) 100%),linear-gradient(0deg,rgba(5,6,16,.45),rgba(5,6,16,0) 26%)!important}
+html:root body #mainmenu.bw .shade::before,html:root body #mainmenu.bw .shade::after{display:none!important}
+html:root body #mainmenu.bw .vig{left:0!important;background:radial-gradient(130% 110% at 50% 48%,transparent 58%,rgba(3,3,10,.5) 100%)!important}
+html:root body #mainmenu.bw.incard .shade{background:rgba(6,7,18,.5)!important;transition:background .3s}
+html:root body #mainmenu.bw .mk-brand{position:absolute!important;inset:0 auto 0 0!important;top:0!important;bottom:0!important;width:50vw!important;max-width:none!important;box-sizing:border-box;padding:max(6vh,24px) 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;filter:none!important}
+html:root body #mainmenu.bw .uline,html:root body #mainmenu.bw .carnet{display:none!important}
+/* the title on its three blobs */
+html:root body #mainmenu.bw .bwt{position:relative;display:inline-block;padding:0 .12em;animation:uiRise .7s var(--ui-out) backwards}
+html:root body #mainmenu.bw .bwt .blobs{position:absolute;left:-15%;top:-56%;width:130%;height:212%;z-index:0;overflow:visible;pointer-events:none}
+html:root body #mainmenu.bw .bwt .blobs path{opacity:.95}
+html:root body #mainmenu.bw .bwt .b1{fill:var(--bw-y)}html:root body #mainmenu.bw .bwt .b2{fill:var(--bw-o)}html:root body #mainmenu.bw .bwt .b3{fill:var(--bw-b)}
+html:root body #mainmenu.bw .bwt h1{position:relative;z-index:1;margin:0!important;font:italic 600 clamp(52px,6.4vw,104px)/1.02 'Fraunces',var(--ek-serif)!important;font-variation-settings:'SOFT' 100,'WONK' 1,'opsz' 144!important;letter-spacing:-.025em!important;color:var(--bw-ink)!important;text-shadow:none!important;white-space:nowrap;filter:url(#mkwob);animation:none!important}
+/* the list between two thin rules */
+html:root body #mainmenu.bw .bwr{display:block;width:min(280px,64vw);height:6px;margin:clamp(44px,9vh,84px) auto 0}
+html:root body #mainmenu.bw .bwr.b{margin-top:10px}
+html:root body #mainmenu.bw .bwr svg{display:block;width:100%;height:100%;overflow:visible;filter:url(#mkwob)}
+html:root body #mainmenu.bw .bwr path{fill:none;stroke:rgba(244,236,219,.5);stroke-width:1.2;vector-effect:non-scaling-stroke}
+html:root body #mainmenu.bw nav{position:relative;display:flex!important;flex-direction:column;align-items:center;gap:0!important;margin:10px auto 0!important;width:auto!important;min-width:260px;max-width:90vw}
+html:root body #mainmenu.bw nav button{position:relative;z-index:1;display:block!important;width:auto!important;text-align:center!important;padding:7px 20px!important;font:500 21px/1.2 var(--bw-caps)!important;letter-spacing:.22em!important;text-transform:uppercase!important;font-style:normal!important;color:rgba(244,236,219,.86)!important;background:transparent!important;text-shadow:0 1px 10px rgba(0,0,0,.5);transition:color .25s,opacity .3s!important}
+html:root body #mainmenu.bw nav button[hidden]{display:none!important}
+html:root body #mainmenu.bw nav button.lead{font-size:21px!important;padding:7px 20px!important}
+html:root body #mainmenu.bw nav button.sel{color:var(--bw-ink)!important;text-shadow:none!important;font-style:normal!important}
+html:root body #mainmenu.bw nav button:focus-visible{outline:1px solid rgba(244,236,219,.5)!important;outline-offset:2px}
+html:root body #mainmenu.bw nav button small{display:block;margin-top:3px!important;font:italic 400 15px/1.2 var(--bw-caps)!important;letter-spacing:.03em!important;text-transform:none!important;color:rgba(244,236,219,.62)!important;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+html:root body #mainmenu.bw nav button em,html:root body #mainmenu.bw nav .miko,html:root body #mainmenu.bw nav .mkmark{display:none!important}
+html:root body #mainmenu.bw nav .sep{height:8px!important}html:root body #mainmenu.bw nav .sep::after{display:none!important}
+/* the chosen word's blob */
+html:root body #mainmenu.bw .bwsel{position:absolute;left:0;top:0;z-index:0;pointer-events:none;opacity:0;transform-origin:50% 50%;transition:transform .38s cubic-bezier(.3,.8,.3,1),width .38s cubic-bezier(.3,.8,.3,1),height .38s,opacity .3s}
+html:root body #mainmenu.bw .bwsel.on{opacity:1}
+html:root body #mainmenu.bw .bwsel svg{display:block;width:100%;height:100%;overflow:visible}
+html:root body #mainmenu.bw .bwsel path{fill:var(--bw-sel)}
+html:root body #mainmenu.bw.chosen .bwsel{opacity:.85}
+html:root body #mainmenu.bw .confirm{margin:16px auto 0!important;width:auto!important;text-align:center;font:italic 400 18px/1.3 var(--bw-caps)!important;color:var(--bw-sel)!important;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+html:root body #mainmenu.bw .wake{margin:12px auto 0!important;width:180px}
+html:root body #mainmenu.bw .wake b{background:rgba(244,236,219,.7)!important}
+/* the corners: the sound switch, the studio, the version */
+html:root body #mainmenu.bw .foot{left:var(--sa-l)!important;right:auto!important;bottom:var(--sa-b)!important;width:auto!important;filter:none!important}
+html:root body #mainmenu.bw .snd{font:500 13px/1 var(--bw-caps)!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:rgba(244,236,219,.62)!important;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+html:root body #mainmenu.bw .snd:hover,html:root body #mainmenu.bw .snd:focus-visible{color:var(--bw-cream)!important}
+html:root body #mainmenu.bw .snd kbd{color:var(--bw-cream)!important;border-color:rgba(244,236,219,.4)!important;background:transparent!important}
+html:root body #mainmenu.bw .sig{font:500 12px/1 var(--bw-caps)!important;letter-spacing:.26em;color:rgba(244,236,219,.55)!important}
+html:root body #mainmenu.bw .ver{position:absolute;top:var(--sa-t);right:var(--sa-r);z-index:4;pointer-events:none;font:500 12px/1 var(--bw-caps);letter-spacing:.2em;color:rgba(244,236,219,.42);text-shadow:0 1px 6px rgba(0,0,0,.5)}
+html:root body #mainmenu.bw.incard .ver{opacity:0}
+/* a page (Carnet, Settings...) takes the right half, over the window */
+@media (min-width:981px){html:root body #mainmenu.bw .card{left:52vw!important;right:var(--sa-r)!important;top:max(8vh,40px)!important;bottom:max(8vh,48px)!important}
+  html:root body #mainmenu.bw[data-card=settings] .card,html:root body #mainmenu.bw[data-card=keys] .card{bottom:auto!important;max-height:calc(100vh - 2 * max(8vh,44px))}}
+/* a tall or narrow window: the menu centred, high, Miko asleep under it */
+@media (max-aspect-ratio:11/10){
+  html:root body #mainmenu.bw .mk-brand{width:100vw!important;justify-content:flex-start;padding-top:max(9vh,36px)}
+  html:root body #mainmenu.bw .shade{background:radial-gradient(ellipse 80% 52% at 50% 34%,rgba(7,8,22,.66) 0,rgba(7,8,22,.3) 62%,rgba(7,8,22,0) 100%),linear-gradient(0deg,rgba(5,6,16,.4),rgba(5,6,16,0) 24%)!important}
+  html:root body #mainmenu.bw .bwr{margin-top:clamp(40px,7vh,64px)}}
+@media (max-height:600px){html:root body #mainmenu.bw .mk-brand{justify-content:flex-start;padding-top:16px}html:root body #mainmenu.bw .bwt h1{font-size:44px!important}html:root body #mainmenu.bw .bwr{margin-top:28px}html:root body #mainmenu.bw nav button{padding:4px 18px!important;font-size:17px!important}}
+@media (max-width:980px){html:root body #mainmenu.bw.incard .mk-brand{opacity:0;pointer-events:none}}
+@media (prefers-reduced-motion:reduce){html:root body #mainmenu.bw .bwsel{transition:opacity .2s!important}html:root body #mainmenu.bw .bwt{animation:none}}
+</style>
 </body>
 </html>

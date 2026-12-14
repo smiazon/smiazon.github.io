@@ -78,37 +78,62 @@ function build() {
   MM.pending = false; MM.card = null; MM.tab = null; MM.focus = 'nav';
   const game = MM.mode === 'game', sv = readSave(), any = hasProgress(), where = sv ? (sv.indoor ? 'Home' : (sv.street || 'Old Montréal')) : '';
   const lead = game || any ? 'cont' : 'new';
-  const el = MM.el = document.createElement('div'); el.id = 'mainmenu'; el.className = MM.mode; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Main menu');
+  const el = MM.el = document.createElement('div'); el.id = 'mainmenu'; el.className = MM.mode + ' bw'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Main menu');
   el.innerHTML = `<div class="shade"></div>
     <div class="vig" aria-hidden="true"></div>
-    <div class="mk-brand"><h1>Miko's Life</h1><svg class="uline" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 9.5C40 6.2 92 5.1 150 5.6C200 6 246 4.9 297 3.6"/></svg>
-    <nav aria-label="Main menu">
+    <div class="mk-brand"><div class="bwt">${BLOBS}<h1>Miko's Life</h1></div><svg class="uline" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 9.5C40 6.2 92 5.1 150 5.6C200 6 246 4.9 297 3.6"/></svg>
+    <i class="bwr" aria-hidden="true">${RULE}</i><nav aria-label="Main menu"><i class="bwsel" aria-hidden="true">${SELB}</i>
       <button data-nav data-a="cont" class="${lead === 'cont' ? 'lead' : ''}" ${any || game ? '' : 'hidden'}>Continue<em></em>${!game && sv ? `<small>${where}</small>` : ''}</button>
       <button data-nav data-a="new" class="${lead === 'new' ? 'lead' : ''}">${lead === 'new' ? 'Wake Miko' : 'New game'}<em></em></button>
       <i class="sep"></i>
       <button data-nav data-a="ach">Carnet<em></em></button>
       <button data-nav data-a="settings">Settings<em></em></button>
       <button data-nav data-a="keys">Controls<em></em></button>
-      <button data-nav data-a="credits">Credits<em></em></button><svg class="miko" viewBox="0 0 150 84" aria-hidden="true"><path d="${HOUND}"/></svg></nav>
+      <button data-nav data-a="credits">Credits<em></em></button><svg class="miko" viewBox="0 0 150 84" aria-hidden="true"><path d="${HOUND}"/></svg></nav><i class="bwr b" aria-hidden="true">${RULE}</i>
     <div class="confirm" role="status"></div><div class="wake"><b></b></div></div>
     <section class="card" aria-live="polite"><header><div><div class="k"></div><h2></h2></div><button class="x" aria-label="close">×</button></header><div class="tabs" role="tablist"></div><div class="ssub"></div><div class="body"></div>
       <footer><span class="tabkeys"><b class="lr"></b></span></footer></section>
-    <div class="foot"><div class="keys"></div><button class="snd"></button></div><div class="sig" aria-hidden="true">Limitless Gaming</div>`;
+    <div class="foot"><div class="keys"></div><button class="snd"></button></div><div class="sig" aria-hidden="true">Limitless Gaming</div><div class="ver" aria-hidden="true">${VERSION}</div>${ROUGH}`;
   document.body.appendChild(el); document.body.classList.add('menuon'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
   NAV.i = 0; NAV.paint(); NAV.hover($q('nav')); CN.hover($q('.card .body')); requestAnimationFrame(() => el.classList.add('miko-in'));
   el.querySelectorAll('nav button').forEach(b => b.onclick = () => { NAV.i = NAV.items().indexOf(b); NAV.paint(); act(b.dataset.a); });
   $q('.card .x').onclick = closeCard; $q('.shade').onclick = () => { if (MM.card) closeCard(); };
   $q('.snd').onclick = () => { stepSetting('sound', 1); paintSound(); }; $q('.card .body').addEventListener('click', () => paintSnd());/* (Settings → Sound by mouse) */
-  paintSound(); paintWake(); drift(!game); if (game) showStage();/* (from the game: the menu's own stage over the town, the town held still) */
+  paintSound(); paintWake(); drift(!game); setTimeout(() => { if (MM.el === el) placeBlob(true); }, 760);/* (once the lines have risen in) */ showStage(MM.mode);/* (the menu's own scene, full screen: over the film at the start, over the town held still from the game) */
 }
 /* Miko is the cursor: the little gilt greyhound of the title trots to whichever line is picked (and runs on the spot while the city finishes) */
 const HOUND = 'M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18';
-const paint0 = NAV.paint; NAV.paint = s => { paint0(s); placeMiko(); };
-const replace = () => { placeMiko(true); if (MM.el) NAV.paint(); }; addEventListener('resize', replace); if (document.fonts) document.fonts.ready.then(replace);/* (the lines change height with the window and once Fraunces arrives) */
+const paint0 = NAV.paint; NAV.paint = s => { paint0(s); placeMiko(); placeBlob(); };
+const replace = () => { placeMiko(true); placeBlob(true); if (MM.el) NAV.paint(); }; addEventListener('resize', replace); if (document.fonts) document.fonts.ready.then(replace);/* (the lines change height with the window and once Fraunces arrives) */
 function placeMiko(still) {
   const m = $q('nav .miko'), b = NAV.cur(); if (!m || !b) return; if (still) m._y = undefined; const sm = b.querySelector('small'), y = b.offsetTop + (sm ? sm.offsetTop / 2 + 2 : b.offsetHeight / 2) - m.getBoundingClientRect().height / 2;/* (beside the name, not the line under it) */
   if (m._y !== undefined && Math.abs(m._y - y) > 1) { m.classList.remove('trot'); void m.getBoundingClientRect(); m.classList.add('trot'); clearTimeout(m._t); m._t = setTimeout(() => m.classList.remove('trot'), 520); }
   m._y = y; m.style.transform = `translateY(${Math.round(y)}px)`;
+}
+/* (2026-12-14, the owner: the menu full screen, "inspired by the bigwalk") the title on three soft round blobs of flat paint, the list in
+   serif capitals between two thin rules, the chosen word on its own little blob of paint that slides to the next; the look: index.html
+   <style id="bigwalk">. Painted shapes: a loose ring of points round a centre, smoothed, then roughened at the edge (#bwrough) */
+const VERSION = 'v0.1';
+function blobPath(cx, cy, rx, ry, seed, n = 9) {
+  let a = seed * 9301 + 49297; const r = () => ((a = (a * 9301 + 49297) % 233280) / 233280);
+  const P = []; for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.3, k = 0.9 + r() * 0.16; P.push([cx + Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k]); }
+  let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
+  for (let i = 0; i < n; i++) { const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n];
+    d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }
+  return d + 'Z';
+}
+const BLOBS = `<svg class="blobs" viewBox="0 0 520 220" preserveAspectRatio="none" aria-hidden="true"><g filter="url(#bwrough)"><path class="b1" d="${blobPath(150, 116, 104, 92, 3)}"/><path class="b2" d="${blobPath(268, 100, 108, 96, 7)}"/><path class="b3" d="${blobPath(382, 118, 100, 88, 12)}"/></g></svg>`;
+const SELB = `<svg viewBox="0 0 200 64" preserveAspectRatio="none"><path filter="url(#bwrough)" d="${blobPath(100, 32, 92, 26, 5, 10)}"/></svg>`;
+const RULE = `<svg viewBox="0 0 300 6" preserveAspectRatio="none"><path d="M2 3.4C60 2.6 120 3.8 170 3.1C220 2.5 262 3.6 298 3.0"/></svg>`;
+const ROUGH = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="bwrough" x="-8%" y="-12%" width="116%" height="124%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter></svg>`;
+function placeBlob(still) {
+  const nav = $q('nav'), m = $q('nav .bwsel'), b = NAV.cur(); if (!nav || !m || !b) return;
+  const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !n.parentElement.closest('small,em,kbd') ? 1 : 3 }), t = w.nextNode(); if (!t) return;
+  const rg = document.createRange(); rg.selectNodeContents(t); const q = rg.getBoundingClientRect(); if (!q.width || b.offsetParent !== nav) return;
+  /* (laid out from the line's own box, not the screen: the lines rise in with a transform, the word sits centred in its line) */
+  const k = NAV.i, pad = 26, cs = getComputedStyle(b), x = b.offsetLeft + (b.offsetWidth - q.width) / 2 - pad, y = b.offsetTop + parseFloat(cs.paddingTop) - 10, bw = q.width + pad * 2, bh = q.height + 20;
+  if (still) m.style.transition = 'none'; m.style.width = bw + 'px'; m.style.height = bh + 'px'; m.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${[-1.6, 1.2, -0.8, 1.8, -1.2, 0.9][k % 6]}deg)`;
+  m.classList.add('on'); if (still) { void m.offsetWidth; m.style.transition = ''; }
 }
 /* the film leans a touch with the mouse (fine pointers only, never with reduced motion) */
 const RM = matchMedia('(prefers-reduced-motion: reduce)'), FINE = matchMedia('(pointer: fine)');

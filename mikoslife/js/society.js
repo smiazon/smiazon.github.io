@@ -566,7 +566,7 @@ function crewTalk(dt){chatT-=dt;
 // ---------------------------------------------------------------- the dev overlay (S.dev): counts, the rings, labels
 let DEV=null,ringG=null;const LBL=[];
 function devTick(){if(!S.dev){if(DEV)DEV.style.display='none';if(ringG)ringG.visible=false;for(const l of LBL)l.style.display='none';return;}
-  if(!DEV){DEV=document.createElement('div');DEV.id='socdev';DEV.style.cssText='position:fixed;left:12px;top:120px;z-index:60;background:rgba(239,235,226,0.92);color:#1f1d1a;font:11px Inter,system-ui,sans-serif;padding:8px 10px;max-width:250px;border:1px solid #1f1d1a;pointer-events:auto;line-height:1.45';
+  if(!DEV){DEV=document.createElement('div');DEV.id='socdev';/* (2026-12-13, the owner: it sat over the dev panel; #dev is 300 px wide at left 16, so this sits just right of it) */DEV.style.cssText='position:fixed;left:332px;top:60px;z-index:60;background:rgba(239,235,226,0.92);color:#1f1d1a;font:11px Inter,system-ui,sans-serif;padding:8px 10px;max-width:250px;border:1px solid #1f1d1a;pointer-events:auto;line-height:1.45';
     DEV.innerHTML='<div id="socdevT"></div><label><input type="checkbox" id="socdevR"> rings</label> <label><input type="checkbox" id="socdevL"> labels</label>';document.body.appendChild(DEV);
     DEV.querySelector('#socdevR').onchange=e=>{SOC.rings=e.target.checked;};DEV.querySelector('#socdevL').onchange=e=>{SOC.labels=e.target.checked;};}
   DEV.style.display='block';DEV.querySelector('#socdevR').checked=SOC.rings;DEV.querySelector('#socdevL').checked=SOC.labels;

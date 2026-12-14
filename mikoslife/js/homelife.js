@@ -508,7 +508,12 @@ function smokeStep(dt) { for (let i = SMK.length - 1; i >= 0; i--) { const q = S
 function draw(p, dt) { const b = p.b; if (!b || !b.ready) return; if (p.reset) { b.play(p.clip, 0, p.rate, true); p.reset = false; }
   const clip = p.react > 0 && p.reactClip ? p.reactClip : p.clip; b.play(clip, dt, p.react > 0 ? 1 : p.rate); if (b.fl) b.fl.flags = 0;
   const inBed = p.seat && p.seat.bed, flat = inBed && (clip === 'grassLie' || p.act === 'sleep'); let want = 0;
-  if (p.react > 0 && p.lookA !== undefined && !flat) want = inBed ? clamp(angD(p.a, p.lookA), -0.55, 0.55) : p.seat ? clamp(angD(p.a, p.lookA), -1.3, 1.3) : angD(p.a, p.lookA);/* (sat up in bed: a little turn of the shoulders, the eyes do the rest) */ p.look += (want - p.look) * Math.min(1, dt * 7);/* (standing, they turn right round to her) */
+  if (p.react > 0 && p.lookA !== undefined && !flat) want = inBed ? clamp(angD(p.a, p.lookA), -0.55, 0.55) : p.seat ? clamp(angD(p.a, p.lookA), -1.3, 1.3) : angD(p.a, p.lookA);/* (sat up in bed: a little turn of the shoulders, the eyes do the rest) */ 
+  /* talking together (2026-12-13, the owner: "make them look at each other"): a turn toward the other, the shoulders when sat, more when standing still; the eyes do the rest */
+  let ease = 7; const q0 = other(p);
+  if (!(p.react > 0) && !flat && !p.moving && q0.vis && (LIVE.chat || p.talkT > 0 || q0.talkT > 0) && Math.hypot(q0.u - p.u, q0.v - p.v) < 2.6 && !(WALKF && WALKF.on())) {
+    const lim = inBed ? 0.5 : p.seat ? 0.8 : 1.1; want = clamp(angD(p.a, Math.atan2(q0.u - p.u, q0.v - p.v)), -lim, lim); ease = 3; }
+  p.look += (want - p.look) * Math.min(1, dt * ease);/* (standing, they turn right round to her) */
   /* the eyes (chars2d.js): on Miko while they answer her, on each other while they talk together, else their own (Miko when she's near) */
   b.pull = 0; b.mood = clip === 'grassLie' && (p.act === 'nap' || p.act === 'sleep') && !(p.react > 0) || clip === 'doze' ? 6 : undefined; const q = other(p);
   if (p.react > 0) b.lookAt = (p.eyeM || (p.eyeM = new THREE.Vector3())).set(dog.pos.x, dog.pos.y + 0.3, dog.pos.z); else if (LIVE.chat && LIVE.shared && q.vis && Math.hypot(q.u - p.u, q.v - p.v) < 2.2) { const e = p.eye || (p.eye = new THREE.Vector3()); b.lookAt = W(q.u, q.y + (q.seat ? (q.seat.bed ? 0.75 : 1.15) : 1.55), q.v, e); } else b.lookAt = null;

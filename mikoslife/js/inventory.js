@@ -37,7 +37,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify({ own: [...INV.
 import('./save.js').then(m => m.onWipe && m.onWipe.push(() => { INV.own.clear(); INV.slot = ['radio', null]; INV.init = false; INV.film = 10; INV.filmDay = -1; INV.hand = -1; INV.fresh.clear(); stopAll(); paint(); })).catch(() => {});/* (a new game: the radio in the first pocket, as at the start) */
 const ids = () => ORDER.filter(i => DEFS.has(i));
 
-export const has = id => (id = al(id), INV.own.has(id)) || !!(DEFS.get(id) && DEFS.get(id).owned && safe(() => DEFS.get(id).owned()));
+export const has = id => (id = al(id), INV.own.has(id)) || !!(window.__mikoDev && window.__mikoDev.tools && DEFS.has(id))/* (dev: every tool, layered over the save) */ || !!(DEFS.get(id) && DEFS.get(id).owned && safe(() => DEFS.get(id).owned()));
 const safe = (f, d = false) => { try { return f(); } catch (e) { return d; } };
 const isOn = d => !!(d && d.active && safe(() => d.active()));
 const clash = (a, b) => a !== b && (a.takes || []).some(t => (b.takes || []).includes(t));
@@ -224,7 +224,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { for (const d of DEFS.values()) if (d.keyup) safe(() => d.keyup(e, phys(e.code)));/* (never eaten: a walk key let go reaches main.js) */
   if (!isUseKey(e.code)) return; const id = inHand(), d = id && DEFS.get(id); if (d && d.up) safe(() => d.up()); });
 
-window.__mikoInv = { give, has, equip, register, take, giveAll, use, useItem, hold, act, inHand, onUse, isActive, open: openBag, list: () => owned().map(id => ({ id, name: DEFS.get(id).name, slot: INV.slot.indexOf(id) })), INV, DEFS, SPARE };
+window.__mikoInv = { refresh: () => paint(), give, has, equip, register, take, giveAll, use, useItem, hold, act, inHand, onUse, isActive, open: openBag, list: () => owned().map(id => ({ id, name: DEFS.get(id).name, slot: INV.slot.indexOf(id) })), INV, DEFS, SPARE };
 { const dbg = () => { if (window.__miko && window.__miko.dbg) window.__miko.dbg.giveAll = () => { giveAll(); chime(); return owned(); }; else setTimeout(dbg, 1500); }; dbg(); }/* (dev: every thing in the bag) */
 /* touch: a tap on a pocket uses it, a long press opens the bag */
 hot.addEventListener('pointerdown', e => { const w = e.target.closest('.w'); if (!w) return; e.preventDefault(); e.stopPropagation(); const s = [...hot.children].indexOf(w), t0 = performance.now();

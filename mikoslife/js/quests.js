@@ -262,7 +262,9 @@ function abort() { if (!RUN) return; RUN.alive = false; for (const w of WAITS.sp
 
 // ---------------------------------------------------------------- the calls: each friend's own way of saying hey
 const CALL = { f: null, q: null, t: 0, i: 0, cool: {}, nearT: 0 };
-const questOf = npcId => QUESTS.find(q => q.npc === npcId && !QS.done[q.id] && !QS.failed[q.id]);
+/* dev: every quest done, layered over the save (main.js dev panel, 'all quests done'): never written to it */
+const isDone = id => QS.done[id] || (window.__mikoDev && window.__mikoDev.quests ? 'one' : undefined);
+const questOf = npcId => QUESTS.find(q => q.npc === npcId && !isDone(q.id) && !QS.failed[q.id]);
 function canCall() { return !RUN && !S.indoor && !S.cine && !S.dream && !S.dreamOn && !S.fly && !S.mikoFly && !dog.ride && document.body.classList.contains('playing'); }
 function startCall(f, q) { CALL.f = f; CALL.q = q; CALL.t = 0; CALL.i = -1; CALL.next = 0; const k = f.n.call.kind;
   if ((k === 'chase' || k === 'tug') && !onScreen(f)) { const b = behind(k === 'tug' ? 7 : 16); place(f.n.id, b[0], b[1]); }
@@ -305,7 +307,7 @@ addEventListener('keydown', e => { if (e.repeat && e.code !== 'ArrowUp' && e.cod
 // ---------------------------------------------------------------- the maps
 function marks() { const out = []; if (RUN && RUN.q && RUN.obj) out.push({ q: RUN.q, x: RUN.obj.x, z: RUN.obj.z, kind: 'now' });
   else if (RUN && RUN.q) { const f = friend(RUN.q.npc); if (f) out.push({ q: RUN.q, x: f.x, z: f.z, kind: 'now' }); }
-  for (const q of QUESTS) { if (RUN && RUN.q === q) continue; if (QS.done[q.id]) out.push({ q, x: q.start[0], z: q.start[1], kind: 'done' }); else if (S.dev) out.push({ q, x: q.start[0], z: q.start[1], kind: 'dev' }); }
+  for (const q of QUESTS) { if (RUN && RUN.q === q) continue; if (isDone(q.id)) out.push({ q, x: q.start[0], z: q.start[1], kind: 'done' }); else if (S.dev) out.push({ q, x: q.start[0], z: q.start[1], kind: 'dev' }); }
   return out; }
 function diamond(g, x, y, s, col, a = 1) { g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = '#f3ead8'; g.fillRect(-s - 1.6, -s - 1.6, 2 * s + 3.2, 2 * s + 3.2); g.fillStyle = col; g.fillRect(-s, -s, 2 * s, 2 * s); g.restore(); }
 S.questMini = (g, scr, r, u, T) => { for (const m of marks()) { if (m.kind === 'done') continue; const col = TYPE_COL[m.q.type]; let [x, y] = scr(m.x, m.z); const dd = Math.hypot(x - r, y - r), rm = r * 0.8;
@@ -320,7 +322,7 @@ S.questMap = (P, V) => { const wrap = document.getElementById('mapwrap'); if (!w
     mk.querySelectorAll('button').forEach(b => { for (const ev of ['pointerdown', 'dblclick']) b.addEventListener(ev, e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); openCard(questById(b.dataset.q)); }); }); }
   const bs = mk.querySelectorAll('button'); list.forEach((m, i) => { const [x, y] = P(m.x, m.z), b = bs[i]; if (b) { b.style.left = x.toFixed(1) + 'px'; b.style.top = y.toFixed(1) + 'px'; } });
   if (cardQ && !document.getElementById('map').classList.contains('open')) closeCard(); };
-function openCard(q) { if (!q || !mcard) return; cardQ = q; const n = npcById(q.npc), col = TYPE_COL[q.type], now = RUN && RUN.q === q, done = QS.done[q.id], failed = QS.failed[q.id];
+function openCard(q) { if (!q || !mcard) return; cardQ = q; const n = npcById(q.npc), col = TYPE_COL[q.type], now = RUN && RUN.q === q, done = isDone(q.id), failed = QS.failed[q.id];
   const st = now ? (RUN.obj && RUN.obj.label ? 'Now: ' + RUN.obj.label : 'Now') : done ? 'Done' : failed ? 'Not this time' : 'Somewhere round ' + q.area;
   mcard.style.setProperty('--qc', col);
   { const w = document.getElementById('mapwrap'), m = mcard.offsetParent || document.getElementById('map'); if (w && m) { const wr = w.getBoundingClientRect(), mr = m.getBoundingClientRect(); mcard.style.left = (wr.left - mr.left + 18).toFixed(0) + 'px'; mcard.style.top = (wr.bottom - mr.top - 22).toFixed(0) + 'px'; } }/* (pinned in the map's own lower corner: never over the carnet) */
@@ -338,4 +340,4 @@ S.questTick = (rdt, dt) => { if (!inited) { inited = true; initFriends(); }
   if (RUN && TK.on && RUN.talkTo) { const f = friend(RUN.talkTo); if (f) { const a = Math.atan2(f.x - dog.pos.x, f.z - dog.pos.z); dog.yaw += Math.atan2(Math.sin(a - dog.yaw), Math.cos(a - dog.yaw)) * Math.min(1, rdt * 4); } }
   tickFriends(rdt, S.time); tickCall(rdt); if (RUN) trackEl.classList.toggle('on', !!RUN.q && !TK.on && !S.indoor); };
 
-window.__mikoQuests = { QS, QUESTS, FRIENDS, start: id => runQuest(questById(id)), abort, reset: id => { abort(); if (id) { delete QS.done[id]; delete QS.failed[id]; } else { QS.done = {}; QS.failed = {}; } QS.active = null; save(); }, RUN: () => RUN, CALL, TK, CN };
+window.__mikoQuests = { isDone, QS, QUESTS, FRIENDS, start: id => runQuest(questById(id)), abort, reset: id => { abort(); if (id) { delete QS.done[id]; delete QS.failed[id]; } else { QS.done = {}; QS.failed = {}; } QS.active = null; save(); }, RUN: () => RUN, CALL, TK, CN };

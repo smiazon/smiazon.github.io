@@ -739,8 +739,8 @@ function endTaxi(){const tx=taxi;if(!tx)return;taxi=null;S.preFrame=null;S.cine=
 await brk('map, metro, taxi');
 // ---------------------------------------------------------------- dev tools
 // dev switches: layered over the save, so turning one off puts everything back the way it was
-const DEV_SW=[['glasses','all glasses'],['radio','all radio stations'],['places','all places found'],['nofog','no fog on the map'],['fly','flight (V)'],['talk','everyone talks']];
-function applyDev(){const D=window.__mikoDev;try{localStorage.setItem('miko.dev',JSON.stringify(D));}catch(e){}S.canFly=!!(D.fly||D.places||flyEarned());/* (flying: every place found, 2026-12-01 round 5; the dev's fly / places flags too) */if(!S.canFly&&S.mikoFly){S.mikoFly=false;if(!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))teleport(A.dog.pos.x,A.dog.pos.z);}glassesRefresh();radioRefresh();if(ui.map){$('maptitle').textContent=`MONTRÉAL · ${exploreProgress().found} / ${exploreProgress().total} places`;drawMapOverlay();}}
+const DEV_SW=[['glasses','all glasses'],['radio','all radio stations'],['places','all places found'],['nofog','no fog on the map'],['fly','flight (V)'],['talk','everyone talks'],['tools','all tools'],['quests','all quests done']];
+function applyDev(){const D=window.__mikoDev;if(window.__mikoInv&&window.__mikoInv.refresh)window.__mikoInv.refresh();try{localStorage.setItem('miko.dev',JSON.stringify(D));}catch(e){}S.canFly=!!(D.fly||D.places||flyEarned());/* (flying: every place found, 2026-12-01 round 5; the dev's fly / places flags too) */if(!S.canFly&&S.mikoFly){S.mikoFly=false;if(!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))teleport(A.dog.pos.x,A.dog.pos.z);}glassesRefresh();radioRefresh();if(ui.map){$('maptitle').textContent=`MONTRÉAL · ${exploreProgress().found} / ${exploreProgress().total} places`;drawMapOverlay();}}
 /* dev: the season (the WINTER pair's looks laid over whatever is worn) and the weather, at once; neither is saved */
 const SEASONS=[['No season',-1],['Fall',3],['Winter',0],['Spring',1],['Summer',2]],WXS=['clear','cloudy','rain','storm','snow'],WXN={clear:'Clear night',cloudy:'Cloudy',rain:'Rain',storm:'Storm',snow:'Snow'};let seasonI=0,seasonAlt;
 function setSeason(i){const w=STYLES.findIndex(s=>s.vibe==='snow'&&s.altSet&&!s.off);if(w<0)return;if(seasonAlt===undefined)seasonAlt=ALT[w]||0;seasonI=i%SEASONS.length;const a=SEASONS[seasonI][1];
@@ -754,6 +754,7 @@ function buildDev(){const el=$('dev');
   <div class="dr"><button id="d_season">${SEASONS[seasonI][0]}</button><button id="d_wx">${WX.force?WXN[WX.force]:'Weather'}</button></div>
   <div class="dh2">UNLOCK FOR TESTING (your real progress is kept)</div>
   ${DEV_SW.map(([k,l])=>`<label class="sw"><span>${l}</span><input type="checkbox" data-k="${k}" ${window.__mikoDev[k]?'checked':''}><i></i></label>`).join('')}
+  <label>play a quest <select id="d_q"><option value="">— quest —</option>${((window.__mikoQuests||{}).QUESTS||[]).map(q=>`<option value="${q.id}">${en(q.title)}</option>`).join('')}</select></label>
   <div class="dr"><button id="d_wipe">reset all progress</button><button id="d_sfx">sound board ↗</button></div>
   <div class="dh2">SPOTS · press Y where you stand, or shift-click the map</div>
   <div class="dr"><button id="d_spot">📍 copy my spot</button><button id="d_spots">copy all (${SPOTLIST.length})</button><button id="d_spclr">clear</button></div>
@@ -780,6 +781,8 @@ function buildDev(){const el=$('dev');
   el.querySelector('#d_wipe').onclick=()=>{if(!confirm('Erase all discovered places, glasses and radio stations?'))return;for(const k of ['miko.explore','miko.glasses','miko.radio','miko.dev'])try{localStorage.removeItem(k);}catch(e){}location.reload();};
   el.querySelector('#d_fog').oninput=e=>S.fogBase=+e.target.value;el.querySelector('#d_view').oninput=e=>S.viewMul=+e.target.value;el.querySelector('#d_ts').oninput=e=>timeScale=+e.target.value;el.querySelector('#d_hr').oninput=e=>{setClock(+e.target.value);$('d_hrv').textContent=fmtClock(CLK.h);};el.querySelector('#d_dsp').oninput=e=>CLK.rate=+e.target.value;/* (the hour, and the day hurried: 60 = a day in 24 s) */
   el.querySelector('#d_amb').oninput=e=>AU.vol.amb=+e.target.value;
+  /* (any quest, now: whatever runs is stopped, Miko is taken to where it starts, then it begins; done or not) */
+  el.querySelector('#d_q').onchange=e=>{const Q=window.__mikoQuests,q=Q&&Q.QUESTS.find(x=>x.id===e.target.value);e.target.blur();if(!q)return;Q.abort();if(S.fly)toggleFly();if(S.indoor)leaveHome();teleport(q.start[0],q.start[1]);setTimeout(()=>Q.start(q.id),1500);e.target.value='';};
   el.querySelector('#d_tp').onchange=e=>{const l=LANDMARKS[+e.target.value];if(l)teleport(l.x,l.z+ (l.station?0:0));e.target.blur();};
   /* the festival scrubber: drag through the concert, the music and every light / laser / wristband cue follow */
   {const fs=el.querySelector('#d_fest');let lastSeek=0;fs.oninput=()=>{fs.dataset.drag='1';const now=performance.now();if(now-lastSeek>140){lastSeek=now;FEST.seek(+fs.value);}festInfo(+fs.value);};fs.onchange=()=>{FEST.seek(+fs.value);fs.dataset.drag='';fs.blur();};

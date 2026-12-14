@@ -113,7 +113,7 @@ function placeMiko(still) {
 /* (2026-12-14, the owner: the menu full screen, "inspired by the bigwalk") the title on three soft round blobs of flat paint, the list in
    serif capitals between two thin rules, the chosen word on its own little blob of paint that slides to the next; the look: index.html
    <style id="bigwalk">. Painted shapes: a loose ring of points round a centre, smoothed, then roughened at the edge (#bwrough) */
-const VERSION = 'v0.1';
+const VERSION = 'v1.0';
 function blobPath(cx, cy, rx, ry, seed, n = 9) {
   let a = seed * 9301 + 49297; const r = () => ((a = (a * 9301 + 49297) % 233280) / 233280);
   const P = []; for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2 + (r() - 0.5) * 0.3, k = 0.9 + r() * 0.16; P.push([cx + Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k]); }

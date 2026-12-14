@@ -9,6 +9,7 @@ import { readSave, hasProgress, fmtPlay, fmtAgo } from './save.js';
 import { VIEWS, fillView, viewSide, makeNav, photoOpen, photoKey, closePhoto, SETTINGS, stepSetting, uiSnd } from './menu.js';
 import { exploreProgress } from './explore.js';
 import { ACH, achieved } from './progress.js';
+import { showStage, hideStage } from './menustage.js';/* (2026-12-14, the owner: the menu its own scene) */
 
 const css = document.createElement('style'); css.textContent = `
 #mainmenu{position:fixed;inset:0;z-index:60;color:var(--mk-cream);font-family:var(--mk-sans);opacity:0;transition:opacity .6s ease}
@@ -98,7 +99,7 @@ function build() {
   el.querySelectorAll('nav button').forEach(b => b.onclick = () => { NAV.i = NAV.items().indexOf(b); NAV.paint(); act(b.dataset.a); });
   $q('.card .x').onclick = closeCard; $q('.shade').onclick = () => { if (MM.card) closeCard(); };
   $q('.snd').onclick = () => { stepSetting('sound', 1); paintSound(); }; $q('.card .body').addEventListener('click', () => paintSnd());/* (Settings → Sound by mouse) */
-  paintSound(); paintWake(); drift(!game);
+  paintSound(); paintWake(); drift(!game); if (game) showStage();/* (from the game: the menu's own stage over the town, the town held still) */
 }
 /* Miko is the cursor: the little gilt greyhound of the title trots to whichever line is picked (and runs on the spot while the city finishes) */
 const HOUND = 'M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18';
@@ -150,7 +151,7 @@ function stepTab(d) { const P = PAGES[MM.card]; if (!P || !P.tabs) return false;
 function closeCard() { if (!MM.el) return; if (MM.card) uiSnd('back'); closePhoto(); MM.card = null; MM.focus = 'nav'; MM.el.classList.remove('incard'); delete MM.el.dataset.card; NAV.paint(); }
 
 export function closeMenu() { close(); }
-function close() { const el = MM.el; if (!el) return; closePhoto(); drift(false); el.classList.add('out'); MM.el = null; setTimeout(() => { el.remove(); if (!MM.el) document.body.classList.remove('menuon'); }, 650); }
+function close() { const el = MM.el; if (!el) return; closePhoto(); drift(false); if (MM.mode === 'game') hideStage(); el.classList.add('out'); MM.el = null; setTimeout(() => { el.remove(); if (!MM.el) document.body.classList.remove('menuon'); }, 650); }
 export const menuOpen = () => !!MM.el;
 
 // the loading screen's numbers (main.js writes the bar and the stage message itself; the percentage is ours)

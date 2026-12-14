@@ -998,7 +998,7 @@ const PF=window.__mikoPF={on:false,acc:new Float64Array(12),n:0,names:['pre','do
    advanced: her stride and the camera shook at speed). S.noRafDt: the old clock */
 const RAFT={ts:-1};function stepDt(ts){const g=clock.getDelta();let d=g;if(!S.noRafDt&&typeof ts==='number'&&RAFT.ts>=0&&ts>RAFT.ts)d=(ts-RAFT.ts)/1000;RAFT.ts=typeof ts==='number'?ts:-1;return Math.min(d,0.05);}
 function tick(ts){
-  requestAnimationFrame(tick);pm(-1);const tk0=performance.now();
+  requestAnimationFrame(tick);if(window.__mstageIdle&&window.__mstageIdle(started))return;/* (2026-12-14, the owner: the menu its own scene) nothing updated or drawn while the menu's stage hides the town (js/menustage.js) */pm(-1);const tk0=performance.now();
   if(ui.map&&started){const r=stepDt(ts);frame++;if(!radioOpen())navCursorTick(r);mapTick(r);return;}/* the map is open: the town holds still (no updates, no new frame), only the map keeps drawing; the last frame stays blurred behind it */
   const rdt0=stepDt(ts),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale*(S.slowMo||1);/* (S.slowMo: a find's moment, discovery.js) */S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);

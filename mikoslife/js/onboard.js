@@ -29,6 +29,7 @@ import { Q } from './quality.js';
 import { sfx } from './audio.js';
 import { pickLineObj } from './pickline.js';
 import { updateDoor } from './flatdoor.js';
+import { EVENTS } from './events.js';
 
 const KEY = 'miko.intro', PAIR = pairIx('Nuit claire'), T = !!Q.touch;
 const OB = { on: false, s: '', t: 0, st: 0, start: null, capKey: '', near: '', g: null, gone: 0, r: null, rgone: 0, rWarn: false, holdT: 0, lineId: '', lineT: null, saved: '' };
@@ -201,16 +202,18 @@ window.__mikoWake = startIntro;/* (tests: the waking from the console, in the fl
    in and the keys are hers. About 13 s. Any key after 2 s (or a tap) skips to her on her feet; Esc still opens the menu, and the scene
    holds while it's open. Nothing of it is saved */
 const WK_SKIP = 2, WK_STEP = 10.72, WK_END = 11.4;
-const WK = { on: false, t: 0, pts: null, fx: null, look: new THREE.Vector3(), win: null, end: null, fade: 0 };
+const WK = { on: false, t: 0, pts: null, fx: null, look: new THREE.Vector3(), win: null, end: null, fade: 0, warm: false, wt: 0, nb: -1 };
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const bump = (a, b, x) => x <= a || x >= b ? 0 : Math.sin(Math.PI * (x - a) / (b - a));
 const cssW = document.createElement('style'); cssW.textContent = `
 #wakebars{position:fixed;inset:0;z-index:30;pointer-events:none}
 #wakebars::before,#wakebars::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height 1.4s ease}
 #wakebars::before{top:0}#wakebars::after{bottom:0}
-body.waking #wakebars::before,body.waking #wakebars::after{height:6vh}`;
+body.waking #wakebars::before,body.waking #wakebars::after{height:6vh}
+#wakebars .blk{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1.3s ease}#wakebars .blk.on{opacity:1;transition:none}`;
 document.head.appendChild(cssW);
 const barsEl = document.createElement('div'); barsEl.id = 'wakebars'; document.body.appendChild(barsEl);
+const blkEl = document.createElement('div'); blkEl.className = 'blk'; barsEl.appendChild(blkEl);/* (the dark she wakes out of: the town's programs are made ready under it, wakeWarm below) */
 /* the rain beyond the bedroom window: one set of streaks (in the flat's frame) falling through a box over the balcony and wrapping. One draw,
    only while the waking is on and fading out after it */
 function rainPts() {
@@ -228,7 +231,7 @@ function rainPts() {
   const P = new THREE.Points(g, m); P.frustumCulled = false; P.renderOrder = 1; P.name = 'wakerain'; APT.group.add(P); return P; }
 function dropRain() { const P = WK.pts; if (!P) return; WK.pts = null; P.parent && P.parent.remove(P); P.geometry.dispose(); P.material.dispose(); }
 function waking() {
-  if (!APT.group) return; S.waking = true; S.portalShut = true; WK.on = true; WK.t = 0; WK.fx = {}; if (WU.q === false) WU.q = null; NV.GB.ms = 1.5;/* (the nav grid's build, still going in a new game's first seconds: a smaller slice a frame while she sleeps) */ WK.fade = 0; OB.hold = true; WK.look.set(0, 0, 0);
+  if (!APT.group) return; S.waking = true; S.portalShut = true; WK.on = true; WK.t = 0; WK.fx = {}; if (WU.q === false) WU.q = null; NV.GB.ms = 1.5;/* (the nav grid's build, still going in a new game's first seconds: a smaller slice a frame while she sleeps) */ WK.fade = 0; OB.hold = true; WK.look.set(0, 0, 0); WK.warm = true; WK.wt = 0; WK.nb = -1; blkEl.classList.add('on');
   B.add('tlapse', 'tlfade', 'waking'); dropRain(); WK.pts = rainPts(); setClock(START_HOUR);
   const WX = window.__mikoWX; if (WX) WX.force = 'rain'; S.rainOnly = Math.max(S.rainOnly || 0, 0.4);/* (the sky grey and the rain's sound from the start) */
   WK.win = L3(1.45, 1.1, 8.9);/* (out past the glass, a little above her eyes) */
@@ -240,11 +243,13 @@ function waking() {
 addEventListener('pointerdown', e => { if (WK.on && WK.t > WK_SKIP && e.target === renderer.domElement && !S.menuOpen && !B.contains('menuon')) skipWake(); });/* (a tap skips too) */
 const once = (k, at, fn) => { if (WK.t >= at && !WK.fx[k]) { WK.fx[k] = 1; fn(); } };
 function stepWake(dt) {
+  if (WK.warm && wakeWarm(dt)) { dog.idleT = 0; return; }/* (in the dark first: the scene's clock waits) */
   const t = WK.t += dt, W = dog.wk, U = WK.pts.material.uniforms;
   U.uT.value += dt; U.uRain.value = 0.85 * smooth(0, 1.2, t); U.uLit.value = 0.3 + 0.75 * TOD.dayK; U.uScale.value = renderer.domElement.height * 0.5;
   dog.idleT = 0;/* (still, but never idle: no sitting up, no shiver at the rain, actors.js) */
   if (t >= WK_END) { endWake(); return; }
-  if (t > 1.2) warmStep();/* (the town's programs made ready behind the shut glass, a slice a frame: the hand-over linked ~30 at once, a 0.1 s stall) */
+  if (t > 3.2) warmStep();/* (the town's programs made ready behind the shut glass, a slice a frame: the hand-over linked ~30 at once, a 0.1 s stall; now
+     most of them in the dark before (wakeWarm), this pass only what the town built near the flat since) */
   if (!W) return;
   W.br = 1 - smooth(4.6, 6.6, t);/* asleep: slow and deep */
   W.ear = bump(3.0, 3.38, t) + 0.6 * bump(3.8, 4.1, t);/* an ear flicks, and again */
@@ -266,14 +271,25 @@ function stepWake(dt) {
    the boot's warm-up) was linked the moment the follow camera first looked out, ~30 programs in one frame. Through the waking it's made
    ready a few sets a frame (renderer.compileAsync: linked off the main thread), with a target bound so the keys match the main pass */
 const WU = { q: null, rt: null, i: 0, nf: -1 }; window.__mikoWU = WU;/* (tests) */
-function warmStep() {
-  if (WU.nf >= 0 && WU.q === false) { try { WU.nf = warmNf(WU.nf); } catch (e) { WU.nf = -1; } return; }/* (then the clear pass's, a few a frame) */
+/* (2026-12-14, the owner: the waking at 60. Measured: its frames were fine once every program was made, but a new game made ~90 of them
+   (the town's, in the flat's light) through the sleeping shot, and each slice stalled the frame 15 to 110 ms. So the scene opens out of the
+   dark: the picture black a moment while they are made in big slices, then it fades up and the clock starts. ~0.5 to 1.5 s, at most 2.6) */
+function wakeWarm(dt) {
+  WK.wt += dt; if (WK.wt < 0.1) return true;/* (the black drawn before the first slice) */
+  const cx = camera.position.x, cz = camera.position.z, ev = EVENTS.filter(e => Math.hypot(e.F.x - cx, e.F.z - cz) < e.R), nb = ev.filter(e => e.built).length;
+  let done = WU.q === false && WU.nf < 0; if (done && nb !== WK.nb) { WU.q = null; done = false; }/* (the town's sights near the flat build one every 0.25 s (events.js), 40 to 80 ms each: in the dark too, then their programs) */
+  if (!done) { if (WU.q === null) WK.nb = nb; warmStep(14, 48); }
+  if (WK.wt < 2.6 && (!done || nb < ev.length)) return true;
+  WK.warm = false; blkEl.classList.remove('on'); if (done) WU.q = null;/* (a second, light pass later on: stepWake) */ return false;
+}
+function warmStep(ms = 1.5, max = 4) {
+  if (WU.nf >= 0 && WU.q === false) { try { WU.nf = warmNf(WU.nf, max); } catch (e) { WU.nf = -1; } return; }/* (then the clear pass's, a few a frame) */
   if (WU.q === false) return; if (!WU.q) { WU.q = scene.children.slice(); WU.i = 0; WU.rt = new THREE.WebGLRenderTarget(1, 1); }
   const t0 = performance.now(), prev = renderer.getRenderTarget(), P = renderer.info.programs, p0 = P.length, L = [];
   scene.traverseVisible(o => { if (o.isLight && o.layers.test(camera.layers)) L.push(o); });
   const TS = { isScene: true, fog: scene.fog, environment: scene.environment, background: scene.background, traverseVisible: cb => { for (const l of L) cb(l); } };/* (the scene's lights alone, gathered once a frame: three walks its target scene for lights on every compile, the whole town each time) */
   renderer.setRenderTarget(WU.rt);
-  try { while (WU.i < WU.q.length && performance.now() - t0 < 1.5 && P.length - p0 < 4) { const o = WU.q[WU.i++]; if (o.isLight || o.name === 'miko') continue; if (o.children.length) { for (const c of o.children) WU.q.push(c); if (!o.material) continue; }/* (a set: its parts one by one, so a big one's programs don't all come in one frame) */ renderer.compileAsync(o, camera, TS).catch(() => {}); } }/* (four new programs a frame at most: their linking is spread too) */
+  try { while (WU.i < WU.q.length && performance.now() - t0 < ms && P.length - p0 < max) { const o = WU.q[WU.i++]; if (o.isLight || o.name === 'miko') continue; if (o.children.length) { for (const c of o.children) WU.q.push(c); if (!o.material) continue; }/* (a set: its parts one by one, so a big one's programs don't all come in one frame) */ renderer.compileAsync(o, camera, TS).catch(() => {}); } }/* (four new programs a frame at most: their linking is spread too) */
   catch (e) { WU.i = WU.q.length; } finally { renderer.setRenderTarget(prev); }
   if (WU.i >= WU.q.length) { WU.q = false; WU.nf = 0; const rt = WU.rt; WU.rt = null; setTimeout(() => rt.dispose(), 5000); }
 }
@@ -305,7 +321,7 @@ function skipWake() {
    keys are the player's; and she walks herself down off the bed by her ramp (S.auto, main.js), slowly, the camera holding its angle
    behind her the whole way (no swing); any key of the player's and she's theirs at once. Then the fridge */
 function endWake(ease, skipped) {
-  if (!WK.on) return; WK.on = false; S.waking = false; S.portalShut = false; NV.GB.ms = 4; S.keyGate = null; OB.hold = false; dog.wk = null; dog.idleT = -5; WK.fade = 1;
+  if (!WK.on) return; WK.on = false; WK.warm = false; blkEl.classList.remove('on'); S.waking = false; S.portalShut = false; NV.GB.ms = 4; S.keyGate = null; OB.hold = false; dog.wk = null; dog.idleT = -5; WK.fade = 1;
   if (S.camOverride === wakeCam) S.camOverride = null;
   try { if (skipped) window.__miko.setCam(dog.yaw + Math.PI, 0.32, 1.45); else window.__miko.setCam(yawTo(...APT.toLocal(dog.pos.x, dog.pos.z), ...CAM_DIR), CAM_P, CAM_D); } catch (e) {}
   S.camEase = ease ?? 1.2;

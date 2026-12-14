@@ -395,7 +395,9 @@ export function poseMiko(dog,dt,t){if(!D)return;
     if(lap){D.tongue.visible=eat>0.5;D.tongue.position.z=0.012+0.012*Math.sin(t*20);D.tongue.rotation.x=0.25+0.35*Math.sin(t*20+1);}else if(eat>0.5)D.tongue.visible=false;}
   else{D.tongue.position.z=0.012;D.tongue.rotation.x=0;}
   if(lie>0.001){const rest=smt(0.6,1,lie);D.neckBase.rotation.y=lerp(D.neckBase.rotation.y,0.12,rest);D.neck.rotation.x=lerp(D.neck.rotation.x,1.62,lie);D.head.rotation.x=lerp(D.head.rotation.x,-1.62+0.08,lie);D.head.rotation.z=lerp(D.head.rotation.z,0.1,lie);}
-  if(curl>0.001){D.neckBase.rotation.y=lerp(D.neckBase.rotation.y,0.1,curl);D.neck.rotation.x=lerp(D.neck.rotation.x,2.6,curl);D.head.rotation.set(lerp(D.head.rotation.x,-0.8,curl),lerp(D.head.rotation.y,0.2,curl),lerp(D.head.rotation.z,0.25,curl));}/* nose round to the tail */
+  /* (2026-12-14, the owner: "mikos legs are through her snout" asleep: the head came round low, between the forelegs folded out in front, and
+     they crossed the muzzle. Turned up off the bed at the neck's root (0.1 to 0.5, her side being down), the chin rests on the forelegs) */
+  if(curl>0.001){D.neckBase.rotation.y=lerp(D.neckBase.rotation.y,0.5,curl);D.neck.rotation.x=lerp(D.neck.rotation.x,2.6,curl);D.head.rotation.set(lerp(D.head.rotation.x,-0.8,curl),lerp(D.head.rotation.y,0.2,curl),lerp(D.head.rotation.z,0.25,curl));}/* nose round to the tail */
   /* the deep reach: bring the nose to the bowl / the paws / the ground she sniffs. (2026-12-14, the owner: the sniff "jittery and buggy": the reach
      was added to the neck and kept, so updateDog eased on from it and the next frame added more; sniffing, where the nose can't touch the
      ground, it wound the neck round past 4.5 rad against the ease, shaking a little every frame. Now worked out each frame from the pose

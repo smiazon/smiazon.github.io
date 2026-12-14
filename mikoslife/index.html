@@ -1888,5 +1888,59 @@ html:root body #menu .ssub:empty{padding-bottom:6px!important}
 html:root body #menu .mkv[data-view=settings] .set .val{min-width:0!important}html:root body #menu .mkv[data-view=settings] .set .islide{width:64px}
 @media (max-width:520px){html:root body .mkv[data-view=settings] .set .val{min-width:0!important}html:root body .mkv[data-view=settings] .set .islide{width:72px}html:root body .mkv:is([data-view=settings],[data-view=keys]) .set .nm{font-size:17px!important}}
 </style>
+<style id="creditsink">
+/* =====================================================================================================================
+   THE CREDITS IN INK (2026-12-14, the owner: "restyle the credits page in ink too"). The Credits page (the main menu's card) and the end
+   roll (menu.js playCredits) on the menu's paper: section names in IM Fell italic, every name and licence line in Cormorant, unchanged
+   and dark enough to read, drawn rules between the sections and a small doodle at each break (Miko, a leaf, a star) that the pen draws
+   as it comes into view (mainmenu.js inkCred). The roll is a long sheet of paper going up over the town; Miko's letter after it is a
+   note card; the places and numbers before it are in the light ink of the title. The song, the timing, Esc and the buttons: menu.js's.
+   ===================================================================================================================== */
+@keyframes cdDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.cdood{display:block;margin:30px auto 0;width:62px;height:34px;pointer-events:none}
+.cdood svg{display:block;width:100%;height:100%;overflow:visible;filter:url(#mkwob)}
+.cdood path{fill:none;stroke:#1d1b18;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 1;stroke-dashoffset:1;vector-effect:non-scaling-stroke}
+.cdood.on path{animation:cdDraw 1.5s cubic-bezier(.4,.1,.3,1) forwards}
+/* ---- the Credits page */
+html:root body .mkv[data-view=credits] .cred{max-width:600px!important;padding-bottom:20px!important}
+html:root body .mkv[data-view=credits] .cred h3{position:relative;display:block!important;margin:16px 0 10px!important;padding-top:16px;font:italic 400 24px/1.15 var(--cif)!important;letter-spacing:0!important;text-transform:none!important;color:var(--ci)!important}
+html:root body .mkv[data-view=credits] .cred h3::before{display:block!important;content:''!important;position:absolute;left:30%;right:30%;top:0;height:10px;background:var(--mkhA) 0 0/100% 10px no-repeat!important;opacity:.45}
+html:root body .mkv[data-view=credits] .cred h3::after{display:none!important}
+html:root body .mkv[data-view=credits] .cred h3:first-child{padding-top:0;margin-top:2px!important}html:root body .mkv[data-view=credits] .cred h3:first-child::before{display:none!important}
+html:root body .mkv[data-view=credits] .cred p{font:400 17px/1.5 var(--cic)!important;color:#2a2621!important;margin:2px 0!important}
+html:root body .mkv[data-view=credits] .cred h3:first-child+p{font:italic 400 20px/1.4 var(--cic)!important;color:var(--ci)!important}
+html:root body .mkv[data-view=credits] .cred h3:last-child{margin-top:20px!important;font-size:28px!important}
+html:root body .mkv[data-view=credits] .cdood{margin-top:34px}
+/* ---- the end roll: a long sheet going up over the town */
+html:root body #credits .roll{left:0!important;right:0!important;margin:0 auto;width:min(640px,92vw);box-sizing:border-box;padding:64px 40px 30px!important;color:#1d1b18!important;text-shadow:none!important;
+  background:var(--ek-grain,none),#f3ede2;box-shadow:0 0 0 1px rgba(29,27,24,.25),0 24px 70px rgba(0,0,0,.5);
+  clip-path:polygon(0 4px,6% 0,13% 3px,21% 0,30% 4px,38% 1px,47% 3px,55% 0,63% 4px,72% 1px,80% 3px,88% 0,95% 4px,100% 1px,100% 100%,0 100%)}
+html:root body #credits .roll .h{font:400 min(11vw,70px)/1 var(--cif)!important;letter-spacing:-.005em!important;color:#1d1b18!important;filter:url(#mminkT)}
+html:root body #credits .roll .h+.l{font:italic 400 20px/1.4 var(--cic)!important;color:#57514a!important;margin-top:12px!important}
+html:root body #credits .roll .t{position:relative;margin:22px 0 10px!important;padding-top:18px;font:italic 400 25px/1.15 var(--cif)!important;letter-spacing:0!important;text-transform:none!important;color:#1d1b18!important}
+html:root body #credits .roll .t::before{content:'';position:absolute;left:32%;right:32%;top:0;height:10px;background:var(--mkhA) 0 0/100% 10px no-repeat;opacity:.45}
+html:root body #credits .roll .l{font:400 18px/1.5 var(--cic)!important;color:#2a2621!important;max-width:560px!important}
+html:root body #credits .roll .cdood{margin-top:40px}
+/* ---- before it: the places and Miko's numbers in the title's light ink over the town */
+html:root body #credits .cap{text-shadow:0 2px 3px rgba(0,0,0,.4),0 0 30px rgba(0,0,0,.55)!important}
+html:root body #credits .cap .k,html:root body #credits .cap .g{font:500 13px var(--cic)!important;letter-spacing:.24em!important;color:#f6f0e3!important}
+html:root body #credits .cap .n{font:400 min(8vw,64px)/1.02 var(--cif)!important;letter-spacing:0!important;color:#f6f0e3!important;filter:url(#mminkT)}
+html:root body #credits .cap .s{font:italic 400 19px/1.4 var(--cic)!important;color:#f6f0e3!important}
+html:root body #credits .stats h3{font:italic 400 26px var(--cif)!important;letter-spacing:0!important;text-transform:none!important;color:#f6f0e3!important}
+html:root body #credits .stats .it b{font:500 min(7vw,58px)/1 var(--cic)!important;font-variant-numeric:lining-nums!important;color:#f6f0e3!important}
+html:root body #credits .stats .it span{font:italic 400 16px var(--cic)!important;letter-spacing:.02em!important;text-transform:none!important;color:rgba(246,240,227,.85)!important}
+html:root body #credits .stats{text-shadow:0 2px 3px rgba(0,0,0,.4),0 0 30px rgba(0,0,0,.55)}
+/* ---- Miko's letter: a note card */
+html:root body #credits .msg{inset:auto!important;left:50%!important;top:45%!important;transform:translate(-50%,-50%) rotate(-.8deg);width:min(560px,90vw);max-height:74vh;box-sizing:border-box;padding:28px clamp(18px,5vw,44px)!important;
+  font:italic 400 clamp(15px,4vw,20px)/1.5 var(--cic)!important;color:#1d1b18!important;text-shadow:none!important;background:var(--ek-grain,none),#f3ede2;box-shadow:0 0 0 1px rgba(29,27,24,.25),0 20px 60px rgba(0,0,0,.5)}
+html:root body #credits .msg:empty{display:none}
+html:root body #credits .end{bottom:max(5vh,20px)!important}
+/* ---- the choice after it, and Esc */
+html:root body #credits .end button{font:500 15px/1 var(--cic)!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:#1d1b18!important;background:#f3ede2!important;border:0!important;border-radius:2px!important;box-shadow:0 0 0 1px rgba(29,27,24,.4),0 8px 22px rgba(0,0,0,.4)!important}
+html:root body #credits .end button.more{color:#f3ede2!important;background:#1d1b18!important;box-shadow:0 0 0 1px rgba(243,237,226,.3),0 8px 22px rgba(0,0,0,.4)!important}
+html:root body #credits .end button:is(:hover,:focus-visible){outline:1px solid rgba(243,237,226,.8)!important;outline-offset:4px}
+html:root body #credits .skip{font:500 13px var(--cic)!important;letter-spacing:.2em!important;color:#f6f0e3!important;opacity:.8}
+@media (prefers-reduced-motion:reduce){.cdood path{stroke-dashoffset:0}.cdood.on path{animation:none}}
+</style>
 </body>
 </html>

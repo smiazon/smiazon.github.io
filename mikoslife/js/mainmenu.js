@@ -222,6 +222,7 @@ function inkPaint(body) {
     else if (!on && r) r.remove(); });
   else if (v === 'settings') { body.querySelectorAll('.set[data-set^="mix_"]').forEach(inkSlide);
     body.querySelectorAll('.set').forEach(r => { const b = r.querySelector('.val b'), t = !!(b && r.querySelector('.sw') && /^(On|Off)$/.test(b.textContent)); if (r.classList.contains('tick') !== t) r.classList.toggle('tick', t); }); }/* (an On / Off row: the inked box and its tick say it) */
+  else if (v === 'credits') inkCred(body.querySelector('.cred'), 'h3');
   else if (v === 'ach') body.querySelectorAll('.ach.on').forEach((a, i) => { if (!a.querySelector(':scope>.ink-ring')) a.insertAdjacentHTML('afterbegin', ringSvg(ringD(31 + i * 7), true)); });
 }
 /* the sound levels (0..100 in tens): an ink line, the part up to the level darker, a drawn knob on it (index.html <style id="pagesink">) */
@@ -231,6 +232,15 @@ function inkSlide(row) {
   if (sl._n === n) return; sl._n = n; const x = 4 + n / 100 * 92;
   sl.innerHTML = `<svg viewBox="0 0 100 18" preserveAspectRatio="none"><path class="ln0" d="M3 9.4C30 8.6 62 9.8 97 8.9"/><path class="ln1" d="M3 9.4C${(x * 0.4).toFixed(1)} 8.9 ${(x * 0.75).toFixed(1)} 9.5 ${x.toFixed(1)} 9.1"/><ellipse class="kn" cx="${x.toFixed(1)}" cy="9.1" rx="4.6" ry="5.1" transform="rotate(-8 ${x.toFixed(1)} 9.1)"/></svg>`;
 }
+/* the credits' breaks (index.html <style id="creditsink">): a small doodle before each section, Miko, a leaf, a star in turn, drawn by
+   the pen when it comes into view (the Credits page, and the end roll's sheet as it goes up) */
+const DOOD = [['0 0 150 84', HOUND], ['0 0 70 40', 'M6 32C18 10 44 3 64 6C56 24 32 36 6 32ZM6 32C22 24 38 16 58 9M24 27L22 19M38 21L37 12'], ['0 0 60 56', 'M30 4L36.5 21.5L55 22.5L40.5 33.5L46 52L30 41.5L14 52L19.5 33.5L5 22.5L23.5 21.5Z']];
+let credIO = null;
+function inkCred(root, sel, all) {
+  if (!root || root.querySelector('.cdood')) return; if (!credIO) credIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('on'); credIO.unobserve(e.target); } }), { threshold: 0.9 });
+  [...root.querySelectorAll(sel)].forEach((h, i) => { if (!i && !all) return; const [vb, d] = DOOD[(all ? i : i - 1) % 3]; h.insertAdjacentHTML('beforebegin', `<i class="cdood" aria-hidden="true"><svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet"><path pathLength="1" d="${d}"/></svg></i>`); credIO.observe(h.previousElementSibling); });
+}
+{ const cr = document.getElementById('credits'); if (cr) new MutationObserver(() => { const r = cr.querySelector('.roll'); if (r && r.children.length) inkCred(r, '.t', true); }).observe(cr, { childList: true, subtree: true });/* (nodes only, never attributes: the moving roll never wakes it) */ }
 function inkWatch(body) {
   if (!body || INKW.has(body)) return; INKW.add(body);
   new MutationObserver(() => inkPaint(body)).observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-view'] });

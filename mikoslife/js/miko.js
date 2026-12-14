@@ -400,12 +400,15 @@ export function poseMiko(dog,dt,t){if(!D)return;
      was added to the neck and kept, so updateDog eased on from it and the next frame added more; sniffing, where the nose can't touch the
      ground, it wound the neck round past 4.5 rad against the ease, shaking a little every frame. Now worked out each frame from the pose
      as updateDog left it, eased (Z.rch) and laid over this frame only, as the head's steadying) */
-  {let rT=0;const sn=dog.sniff||0;if(eat>0.2||lie>0.2||curl>0.2||sn>0.002){const want=dog.pos.y+(eat>0.2?0.035:lie>0.2?0.03:0.05),k=Math.max(eat,lie,sn*0.85)*(1-curl);
-      if(k>0.01){const n=eat>0.2||lie>0.2?1:4;for(let i=0;i<n;i++){D.root.updateMatrixWorld(true);D.nose.getWorldPosition(_p);const dn=clamp((_p.y-want)/0.24,-0.4,0.6)*k;rT+=dn;D.neck.rotation.x+=dn;D.head.rotation.x-=dn*0.8;}
-        D.neck.rotation.x-=rT;D.head.rotation.x+=rT*0.8;rT=clamp(rT,-0.4,eat>0.2||lie>0.2?0.6:1.3*sn);}}/* (sniffing a few steps of it: one step of the old reach went only part way, and kept, it crept the rest) */
-    Z.rch=damp(Z.rch,rT,rT!==0?14:9,dt);if(Math.abs(Z.rch)>1e-5){D.neck.rotation.x+=Z.rch;D.head.rotation.x-=Z.rch*0.8;OV.push(D.neck.rotation,'x',Z.rch,D.head.rotation,'x',-Z.rch*0.8);}
-    /* and the sniffs: quick small dips of the nose in bursts, a breath or two apart, over this frame only */
-    if(sn>0.01&&eat<0.2){const bu=smt(0.25,0.65,0.5+0.5*Math.sin(t*2.3)),sb=sn*bu*0.05*(0.5-0.5*Math.cos(t*TAU*5.5));D.head.rotation.x+=sb;D.jaw.rotation.x+=sb*0.4;OV.push(D.head.rotation,'x',sb,D.jaw.rotation,'x',sb*0.4);}}
+  {let rT=0;const sn=dog.sniff||0,so=eat<=0.2&&lie<=0.2&&curl<=0.2,hf=so?1:0.8;if(!so||sn>0.002){const want=dog.pos.y+(eat>0.2?0.035:lie>0.2?0.03:0.19),k=Math.max(eat,lie,sn)*(1-curl);
+      if(k>0.01){const n=so?2:1;for(let i=0;i<n;i++){D.root.updateMatrixWorld(true);D.nose.getWorldPosition(_p);const dn=clamp((_p.y-want)/0.24,-0.4,0.6)*k;rT+=dn;D.neck.rotation.x+=dn;D.head.rotation.x-=dn*hf;}
+        D.neck.rotation.x-=rT;D.head.rotation.x+=rT*hf;rT=so?clamp(rT,-0.2*sn,Math.max(0,Math.min(0.15*sn,2.4-D.neck.rotation.x))):clamp(rT,-0.4,0.6);}}
+    /* (2026-12-14, the owner: sniffing "mikos neck goes too down": the reach took the neck to 80 degrees below level with the head bent back
+       up at its end, a fold. Sniffing now holds a greyhound's nose-down pose from updateDog (neck ~36 degrees down from the shoulders, head
+       ~63, a gentle curve the same way, nose ~19 cm up), and the reach only trims it a little, the head kept at its angle, never past 2.4) */
+    Z.rch=damp(Z.rch,rT,rT!==0?14:9,dt);if(Math.abs(Z.rch)>1e-5){D.neck.rotation.x+=Z.rch;D.head.rotation.x-=Z.rch*hf;OV.push(D.neck.rotation,'x',Z.rch,D.head.rotation,'x',-Z.rch*hf);}
+    /* and the sniffs: a quick dip of the nose with each breath of a burst (dog.snB, actors.js; the sound is the same burst), still between */
+    if(sn>0.01&&eat<0.2&&dog.snB){const b=dog.snB,ph=b.t/b.iv,f=ph-Math.floor(ph),sb=sn*0.07*Math.pow(Math.sin(Math.PI*f),2);D.head.rotation.x+=sb;D.neck.rotation.x+=sb*0.25;D.jaw.rotation.x+=sb*0.3;OV.push(D.head.rotation,'x',sb,D.neck.rotation,'x',sb*0.25,D.jaw.rotation,'x',sb*0.3);}}
   D.neckBase.rotation.y+=Z.lead*(1-eat);
   /* head steady: the gallop's and trot's pitch and her lean in a turn are mostly taken out at the head, as a running dog's eyes stay level
      (laid over this frame only, like the waking's: updateDog eases the head from where it is) */

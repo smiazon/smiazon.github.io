@@ -131,7 +131,7 @@ export const SFX_FILES={};const SFX_BUF={};const SFX_PEND={};const SFX_EXT=/\.(m
 /* the list comes from data/media.json (media.js): no directory listing, so it works on any static host. Each sound is fetched and
    decoded the first time it plays (decoded, the ~100 takes were ~97 MB held from the start); Miko's own sounds are warmed at once.
    On low quality: at most three takes a sound, kept mono. */
-const SFX_WARM=['bark','sniff','step','jump','step_stone','step_wood','step_grass','step_soil','step_soft'];
+const SFX_WARM=['bark','step','jump','step_stone','step_wood','step_grass','step_soil','step_soft'];
 /* the chatter takes with children's voices (the highest pitched, the 'mama' one among them): set apart under their own name and never played */
 const KIDS=/^chatter_[12]\./i,MADE=/^(drip|clack|scan|crunch)_\d+\.ogg$/i,FREE='audio/free/sfx/';
 let sfxLists=0;
@@ -190,12 +190,28 @@ const RANGE={terrmusic:38,xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn
 const DUCK={discover:[0.6,1.8],/* (2026-12-13, the owner: the find a soft chime now, the street only steps back a little) */win:[0.45,3.4],wish:[0.6,2.6],unlock:[0.6,2.2],jingle:[0.7,1.8],chime:[0.75,1.4]};
 const DREAM_MUTE=new Set(['bird','gull','coo','flap','owl']);/* (the town's birds: not in the dream, dream.js S.dreamOn) */
 const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE[type]||26;
+/* Miko's sniff (2026-12-14, the owner: "when smelling the sound is not good"): the recordings were 0.75 s of hiss each, fired at random
+   about twice a second and piling up. Now a little burst of 2 or 3 short nasal sniffs, a breath a sniff (actors.js times them with her
+   nose's dips): noise through a nasal band, a smooth rise and a quick fall (a curve, so no clicks), each burst a touch different */
+const SNZ=new WeakMap();
+export function sniffVoice(ctx,dest,t0,o={}){let nb=SNZ.get(ctx);if(!nb){nb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=nb.getChannelData(0);let b=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b=b*0.55+w*0.45;d[i]=w*0.7+b*0.3;}SNZ.set(ctx,nb);}
+  const n=o.n||2,iv=o.iv||0.17,v=(o.vol??1)*0.09,p=rnd(0.9,1.1);let t=t0,end=t0;
+  const env=(a,k)=>{const c=new Float32Array(48);for(let i=0;i<48;i++){const x=i/47;c[i]=a*(x<k?Math.pow(Math.sin(Math.PI/2*x/k),2):Math.pow(Math.cos(Math.PI/2*(x-k)/(1-k)),1.6));}return c;};
+  const one=(t,dur,a,f,nas)=>{const s=ctx.createBufferSource();s.buffer=nb;const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=420;hp.Q.value=0.7;
+    const air=ctx.createBiquadFilter();air.type='bandpass';air.frequency.setValueAtTime(f*0.85,t);air.frequency.linearRampToValueAtTime(f*1.12,t+dur);air.Q.value=1.2;
+    const nose=ctx.createBiquadFilter();nose.type='bandpass';nose.frequency.value=f*0.46;nose.Q.value=5;const ng=ctx.createGain();ng.gain.value=nas;
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;lp.Q.value=0.5;const g=ctx.createGain();g.gain.value=0;
+    s.connect(hp);hp.connect(air);hp.connect(nose);nose.connect(ng);air.connect(lp);ng.connect(lp);lp.connect(g);g.connect(dest);
+    g.gain.setValueCurveAtTime(env(a,0.22),t,dur);s.start(t,Math.random()*0.5);s.stop(t+dur+0.02);end=Math.max(end,t+dur);};
+  for(let i=0;i<n;i++){const last=i===n-1&&n>2;one(t,rnd(0.07,0.095)*(last?0.85:1),v*rnd(0.78,1)*(i===0?1:0.92)*(last?0.8:1),2300*p*rnd(0.97,1.03),0.9);if(i<n-1)t+=iv*rnd(0.92,1.08);}
+  if(Math.random()<0.5)one(end+0.05,rnd(0.09,0.12),v*0.32,1500*p,1.3);/* (now and then the soft puff out after) */
+  return end;}
 export function sfx(type,x,z,extra){
   const ctx=AU.ctx;if(!ctx||!AU.on)return;
   if(S.dreamOn&&DREAM_MUTE.has(type))return;/* (2026-12-13, the owner: no birds in the dream, so none heard) */
   if(x===undefined&&DUCK[type])duck(...DUCK[type]);/* (a reward: the street, the music and the radio dip under it: the mix) */
   if(AU.log&&x!==undefined)AU.log.push([type,+x.toFixed(1),+z.toFixed(1),+Math.hypot(x-playerPos.x,z-playerPos.z).toFixed(1),rangeOf(type,extra)]);/* (tests: what played where) */
-  if(SFX_FILES[type]&&!SFX_BUF[type]&&!AU.synthOnly){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&(type==='thunder'||performance.now()-t1<600))sfx(type,x,z,extra);});return;}/* (first time: fetched and decoded, then played if that took under 0.6 s; thunder may come late) */
+  if(SFX_FILES[type]&&!SFX_BUF[type]&&!AU.synthOnly&&type!=='sniff'){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&(type==='thunder'||performance.now()-t1<600))sfx(type,x,z,extra);});return;}/* (first time: fetched and decoded, then played if that took under 0.6 s; thunder may come late) */
   if(AU.indoor&&x!==undefined&&Math.hypot(x-playerPos.x,z-playerPos.z)>4)return;/* in the flat: nothing from outside (Miko's own sounds still play) */
   const t0=ctx.currentTime;let vol=1,pan=0;
   if(x!==undefined){const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);const range=rangeOf(type,extra);vol=clamp(1-d/range,0,1);if(extra&&extra.range)vol=Math.min(1,Math.pow(vol,1.7)*1.4);/* (the hour from the basilica: heard far, much softer far off) */if(vol<=0)return;const fwd=new V3();camera.getWorldDirection(fwd);pan=clamp((dx*-fwd.z+dz*fwd.x)/(d+0.1),-1,1)*0.8;}
@@ -206,7 +222,7 @@ export function sfx(type,x,z,extra){
   const pawRec=(ft,f,rate,g,gain=0)=>{const L=!AU.synthOnly&&SFX_BUF.step;if(!L){nz(0.035,'highpass',rnd(1800,3000),0.3*g);return;}const s=ctx.createBufferSource();s.buffer=bag('step');s.playbackRate.value=rate*(1+(Math.random()*2-1)*0.04);
     const fl=ctx.createBiquadFilter();fl.type=ft;fl.frequency.value=f;fl.gain.value=gain;const gg=ctx.createGain();gg.gain.value=g;s.connect(fl);fl.connect(gg);gg.connect(out);s.start(t0);};
   if(type==='thunder'&&!(SFX_BUF.thunder&&!AU.synthOnly)){const k=extra||1;nz(2.6,'lowpass',150,0.8*k,0.7,0);nz(1.4,'lowpass',380,0.35*k,0.8,0.04);nz(3.6,'lowpass',85,0.65*k,0.5,0.35);nz(2.2,'lowpass',120,0.4*k,0.6,1.2);return;}/* a storm's thunder: low rolls of noise, a crack in front */
-  if(SFX_BUF[type]&&!AU.synthOnly){if(BUSY[type]>t0)return;if(COOL[type]){if((NEXT[type]||0)>t0)return;NEXT[type]=t0+COOL[type]*(0.7+Math.random()*0.6);}const s=ctx.createBufferSource();s.buffer=bag(type);const r=FILE_RATE[type]||0.02;s.playbackRate.value=(x==null?FILE_PITCH[type]||1:1)*(1+(Math.random()*2-1)*r);
+  if(SFX_BUF[type]&&!AU.synthOnly&&type!=='sniff'){if(BUSY[type]>t0)return;if(COOL[type]){if((NEXT[type]||0)>t0)return;NEXT[type]=t0+COOL[type]*(0.7+Math.random()*0.6);}const s=ctx.createBufferSource();s.buffer=bag(type);const r=FILE_RATE[type]||0.02;s.playbackRate.value=(x==null?FILE_PITCH[type]||1:1)*(1+(Math.random()*2-1)*r);
     out.gain.value*=FILE_GAIN[type]??1;if(type==='fwboom')out.gain.value*=clamp(1.3-(extra||1500)/3200,0.25,1);if(type==='thunder')out.gain.value*=extra||1;/* (a far bolt: softer, as the synth) */if(FILE_WET[type]){const w=ctx.createGain();w.gain.value=FILE_WET[type];out.connect(w);w.connect(AU.rev);}
     if(ONE_AT_A_TIME.has(type))BUSY[type]=t0+s.buffer.duration/s.playbackRate.value;s.connect(out);s.start();return;}
   switch(type){
@@ -244,7 +260,7 @@ export function sfx(type,x,z,extra){
       s.connect(bp);bp.connect(g);g.connect(out);s.start(t0,Math.random()*2);s.stop(t0+1.85);osc('sine',560,900,0.42,0.01,0.12);osc('sine',900,420,0.75,0.008,0.5);break;}
     case 'sigh':nz(1.4,'lowpass',620,0.03,0.7);nz(0.9,'bandpass',900,0.012,1.2,0.1);break;/* (a long breath out, settling) */
     case 'buzz':osc('sawtooth',120,119,extra||0.22,0.02);osc('square',240,240,(extra||0.22)*0.8,0.006);nz(extra||0.22,'bandpass',2400,0.015,4);break;/* a tired lamp's ballast (wow.js) */
-    case 'sniff':nz(0.08,'bandpass',1400,0.08,3);nz(0.08,'bandpass',1500,0.07,3,0.13);break;
+    case 'sniff':sniffVoice(ctx,out,t0+0.005,extra&&typeof extra==='object'?extra:{});break;/* (hers, a burst timed by actors.js; a find's or the glass's: two) */
     case 'scan':out.connect(AU.rev);osc('square',1200,1200,0.06,0.04);osc('square',1600,1600,0.06,0.04,0.1);osc('square',2000,2000,0.12,0.04,0.2);break;
     case 'jump':nz(0.04,'lowpass',rnd(380,460),0.07);nz(0.11,'bandpass',rnd(900,1100),0.05,1.6,0.015);osc('sine',rnd(4700,5100),4600,0.16,0.012,0.03);osc('sine',rnd(6200,6600),6100,0.12,0.008,0.06);break;/* a push off the paws, a short huff of breath and a tiny jingle of her collar tag */
     case 'gull':{out.connect(AU.rev);for(let i=0;i<3;i++){const dl=i*0.28;osc('sawtooth',rnd(1300,1600),rnd(700,900),0.22,0.05,dl);osc('sine',rnd(2600,3000),rnd(1400,1800),0.2,0.04,dl);}break;}

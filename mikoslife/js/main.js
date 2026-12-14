@@ -626,7 +626,7 @@ function drawMiniMap(){const c=MM.c;if(!c)return;const inn=!!S.indoor;const on=s
     const [sx,sy]=scr(x,z),dd=Math.hypot(sx-r,sy-r),rm=r*0.8,rd=6.5*u;if(dd>r*0.55)rimA.push(Math.atan2(sy-r,sx-r));if(dd<rm&&!(inn&&!t.indoor)){if(kd==='wp')MA.drawPin(g,sx,sy,rd,T);else MA.drawObj(g,sx,sy,rd*0.8,T);}else MA.drawEdge(g,r,r,rm-rd*0.4,Math.atan2(sy-r,sx-r),rd,T,kd==='wp');}
   if(!inn&&S.questMini)S.questMini(g,scr,r,u,T);/* (2026-12-13, the owner: quests) quest marks by type colour, quests.js */
   /* north: a small N riding the rim */
-  {let na=th-PI/2;for(const ea of rimA){const d=angDiff(na,ea);if(Math.abs(d)<0.42)na=ea-Math.sign(d||1)*0.42;}g.save();g.translate(r+Math.cos(na)*r*0.84,r+Math.sin(na)*r*0.84);const n=px*0.07;g.fillStyle='rgba(242,234,218,.94)';g.beginPath();g.arc(0,0,n*0.85,0,TAU);g.fill();g.fillStyle=MA.INK;g.font=`600 ${Math.round(n)}px Inter, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,n*0.06);g.restore();}
+  {let na=th-PI/2;for(const ea of rimA){const d=angDiff(na,ea);if(Math.abs(d)<0.42)na=ea-Math.sign(d||1)*0.42;}MA.northMark(g,r+Math.cos(na)*r*0.8,r+Math.sin(na)*r*0.8,px*0.075,na);}/* (2026-12-14, the owner: the mini map's labels in ink: a drawn N with a tiny arrow, no disc) */
   MA.pawArrow(g,r,r,th-A.dog.yaw+PI,6.2*u);/* Miko, in the middle */
   if(rt&&NV.NAV.wp)MA.turnHint(g,r,r*1.62,MA.nextTurn(rt),9*u);/* the next turn, at the foot */
   g.restore();

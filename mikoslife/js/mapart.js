@@ -265,13 +265,26 @@ export function nextTurn(R) { if (!R || R.length < 2) return null; let d = 0;
     const a1 = Math.atan2(bz - az, bx - ax), a2 = Math.atan2(cz - bz, cx - bx); let da = a2 - a1; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
     if (Math.abs(da) > 0.55 && d > 4 && Math.hypot(cx - bx, cz - bz) > 3) return { d, dir: da > 0 ? 1 : -1, L: d }; }
   return { d, dir: 0 }; }
-/* the turn sign: a hand-drawn arrow bending the way, and the metres */
-export function turnHint(g, x, y, t, s) { if (!t) return; const txt = distWords(t.d); g.save(); g.font = `600 ${Math.round(s)}px ${SANS}`; const tw = g.measureText(txt).width, w = tw + s * 2.6, h = s * 1.7; g.translate(x, y);
-  g.fillStyle = 'rgba(242,234,218,.95)'; g.beginPath(); g.roundRect ? g.roundRect(-w / 2, -h / 2, w, h, h / 2) : g.rect(-w / 2, -h / 2, w, h); g.fill(); g.strokeStyle = 'rgba(43,38,34,.6)'; g.lineWidth = 1; g.stroke();
-  const ax = -w / 2 + s * 1.05, k = s * 0.5; g.strokeStyle = ACC; g.lineWidth = Math.max(1.4, s * 0.17); g.lineCap = g.lineJoin = 'round'; g.beginPath();
-  if (!t.dir) { g.moveTo(ax, k); g.lineTo(ax, -k); g.moveTo(ax - k * 0.6, -k * 0.4); g.lineTo(ax, -k); g.lineTo(ax + k * 0.6, -k * 0.4); }
-  else { const sg = t.dir; g.moveTo(ax - sg * k * 0.5, k); g.lineTo(ax - sg * k * 0.5, 0); g.quadraticCurveTo(ax - sg * k * 0.5, -k * 0.55, ax + sg * k * 0.2, -k * 0.55); g.lineTo(ax + sg * k * 0.75, -k * 0.55); g.moveTo(ax + sg * k * 0.35, -k * 1.0); g.lineTo(ax + sg * k * 0.8, -k * 0.55); g.lineTo(ax + sg * k * 0.35, -k * 0.1); }
-  g.stroke(); g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(txt, ax + s * 0.95, s * 0.05); g.restore(); }
+/* the turn sign (2026-12-14, the owner: "restyle the minimap labels in ink too"): no pill. A hand-drawn arrow bending the way and the metres
+   in the italic hand, both inked straight on the page with a little paper cleared under them */
+export function turnHint(g, x, y, t, s) { if (!t) return; const txt = distWords(t.d); g.save(); g.font = `italic 500 ${Math.round(s * 1.15)}px ${SERIF}`; const tw = g.measureText(txt).width, w = tw + s * 1.9; g.translate(x, y);
+  const ax = -w / 2 + s * 0.55, k = s * 0.55; g.lineCap = g.lineJoin = 'round';
+  const arrow = () => { g.beginPath(); if (!t.dir) { g.moveTo(ax + k * 0.04, k); g.quadraticCurveTo(ax - k * 0.08, 0, ax, -k); g.moveTo(ax - k * 0.55, -k * 0.38); g.lineTo(ax, -k); g.lineTo(ax + k * 0.5, -k * 0.42); }
+    else { const sg = t.dir; g.moveTo(ax - sg * k * 0.45, k); g.lineTo(ax - sg * k * 0.47, 0); g.quadraticCurveTo(ax - sg * k * 0.5, -k * 0.58, ax + sg * k * 0.2, -k * 0.56); g.lineTo(ax + sg * k * 0.78, -k * 0.52);
+      g.moveTo(ax + sg * k * 0.34, -k * 0.98); g.lineTo(ax + sg * k * 0.8, -k * 0.52); g.lineTo(ax + sg * k * 0.36, -k * 0.08); } g.stroke(); };
+  g.strokeStyle = HALO; g.lineWidth = Math.max(3, s * 0.5); arrow(); g.strokeStyle = ACC; g.lineWidth = Math.max(1.4, s * 0.17); arrow();
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = Math.max(3, s * 0.42); g.strokeStyle = HALO; g.strokeText(txt, ax + s * 0.85, s * 0.04); g.fillStyle = INK; g.fillText(txt, ax + s * 0.85, s * 0.04); g.restore(); }
+/* north on the mini map: an N drawn in three strokes (no disc), a tiny arrow over it pointing out the way north lies; n: its size, ang: north's
+   screen angle from the middle (the arrow points along it). Still: no boil */
+export function northMark(g, x, y, n, ang) { g.save(); g.translate(x, y); g.lineCap = g.lineJoin = 'round'; const h = n * 0.42, w = n * 0.3, ox = Math.cos(ang), oy = Math.sin(ang);
+  const draw = () => { g.beginPath(); g.moveTo(-w, h); g.lineTo(-w * 0.96, -h); g.lineTo(w * 0.94, h * 0.98); g.lineTo(w * 1.02, -h * 1.04);
+    const a0 = n * 0.62, a1 = n * 0.98, tx = ox * a1, ty = oy * a1, hk = n * 0.2; g.moveTo(ox * a0, oy * a0); g.lineTo(tx, ty);
+    g.moveTo(tx - ox * hk + oy * hk * 0.75, ty - oy * hk - ox * hk * 0.75); g.lineTo(tx, ty); g.lineTo(tx - ox * hk - oy * hk * 0.75, ty - oy * hk + ox * hk * 0.75); g.stroke(); };
+  g.strokeStyle = HALO; g.lineWidth = Math.max(3, n * 0.3); draw(); g.strokeStyle = INK; g.lineWidth = Math.max(1.2, n * 0.1); draw(); g.restore(); }
+/* a few words by a mark on the mini map (the quest it points at): the italic hand inked on the page, paper cleared under it, kept inside the round */
+export function inkTag(g, x, y, t, u, r) { if (!t) return; g.save(); g.font = `italic 500 ${Math.round(11 * u)}px ${SERIF}`; const w = g.measureText(t).width, h = 12 * u;
+  const tx = clamp(x - w / 2, r * 0.2, r * 1.8 - w); let ty = y - 10 * u - h / 2; if (ty < r * 0.24) ty = y + 10 * u + h / 2;
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = Math.max(3, 3.2 * u); g.strokeStyle = HALO; g.strokeText(t, tx, ty); g.fillStyle = INK; g.fillText(t, tx, ty); g.restore(); }
 
 // ---------------------------------------------------------------- the big map's live layer
 /* o: {dog: {x, z, yaw}, home: [x, z] | null, orbs, route (world points ahead), wp, obj, pop, cursor (screen [x, y] | null), T} */
@@ -332,6 +345,17 @@ html:root body #qmarks button.dev i{opacity:.6;inset:9px}
 html:root body #qmarks button .ink-ring{left:-9px;top:-9px;width:44px;height:44px;filter:none}
 html:root body #qmarks button .ink-ring path{stroke:${ACC};stroke-width:1.8}
 html:root body #qmarks button.sel i{transform:rotate(45deg) translate(.5px,-.5px) scale(1.12)}
+/* the street's name under the mini map, in ink (2026-12-14, the owner: "restyle the minimap labels in ink too"): no box. Over the town white
+   ink on a soft shadow wash with a drawn line under it; by day (the same switch as the quest's line in uiink.js: .skday, pixel, eclipse) a small
+   paper slip with drawn edges and ink words. hud.js still places it */
+html:root body #street#street{mix-blend-mode:normal!important;animation:none!important;padding:2px 3px 5px!important;background:transparent!important;color:#f7f4ec!important;text-shadow:0 0 3px rgba(10,10,14,.75),0 1px 8px rgba(10,10,14,.45)!important}
+html:root body #street#street::before{inset:-10px -14px -10px -24px;border:0!important;border-radius:0;filter:none!important;background:radial-gradient(closest-side,rgba(10,10,14,.4),rgba(10,10,14,.2) 62%,transparent)}
+html:root body #street#street::after{content:'';position:absolute;left:28%;right:1px;bottom:0;border-bottom:1.2px solid currentColor;border-radius:2px;opacity:.75;filter:url(#mkwob);pointer-events:none}
+html:root body #street#street b{font:italic 400 17px/1.15 var(--ek-serif)!important;letter-spacing:0!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;color:inherit!important;text-shadow:inherit!important}
+html:root:is(.skday,[data-skin=pixel],[data-skin=eclipse]) body #street#street{color:#2a241c!important;text-shadow:none!important;background:rgba(244,239,228,.9)!important;border-radius:2px!important;box-shadow:0 1px 10px rgba(20,16,12,.18)!important;padding:6px 12px 7px!important}
+html:root:is(.skday,[data-skin=pixel],[data-skin=eclipse]) body #street#street::before{inset:-5px;background:var(--mkhA) 0 0/100% 10px no-repeat,var(--mkhB) 0 100%/100% 10px no-repeat,var(--mkvA) 0 0/10px 100% no-repeat,var(--mkvB) 100% 0/10px 100% no-repeat;opacity:.7}
+html:root:is(.skday,[data-skin=pixel],[data-skin=eclipse]) body #street#street::after{display:none}
+@media (max-width:600px){html:root body #street#street b{font-size:15px!important}}
 html:root body #minimap{box-shadow:0 3px 14px rgba(0,0,0,.45)!important;outline:0!important;background:transparent!important}
 `; document.head.appendChild(st); }
 /* the quest picked on the map (2026-12-14, the owner: the map in the ink style): the pen draws its circle round it once, and it stays, still,

@@ -122,10 +122,12 @@ function footP(ph,G,s,px,py){ph=((ph%1)+1)%1;let z,y=0,fp;
   else{const t=(ph-G.d)/(1-G.d);z=-G.S/2+G.S*(1-cs(PI*t))/2;y=G.lift*Math.pow(Math.max(0,sn(PI*Math.min(1,Math.pow(t,G.k)*1.1))),1.2);fp=t<0.35?-0.75*(1-t/0.35):t>0.6?0.28*(t-0.6)/0.4:0;}
   if(fp<0){y-=0.11*sn(fp);z+=LN.ft*(1-cs(fp));}/* (up on the toe: the ankle rises round it) */
   return {ik:[s*G.fx-px,0.097+y-py,z],fp};}
-function gaitP(u,G,o){const p=u*TAU,py=G.run?G.y0+G.yb*(0.5-0.5*cs(2*p-TAU*G.d)):G.y0+G.yb*(0.5+0.5*cs(2*p-PI)),px=0.018*sn(p);
-  return {y:py,x:px,lean:o.lean,side:-0.012*sn(p),tw:o.tw*cs(p),htw:-o.tw*1.1*cs(p),L:footP(u,G,1,px,py),R:footP(u+0.5,G,-1,px,py),head:[o.hp||0,o.hy||0,0.012*sn(p)]};}
-function walkP(u,o={}){const f=0.3*cs(TAU*(u-0.04)),P=gaitP(u,GAIT.walk,{lean:0.05,tw:0.09,hp:0.015*cs(2*u*TAU),hy:o.hy});
-  P.aL=o.aL||[0.03-f,0.09,0.18+0.32*Math.max(0,-f)/0.3];P.aR=o.aR||[0.03+f,0.09,0.18+0.32*Math.max(0,f)/0.3];return P;}
+/* (2026-12-13, the owner: "more human animations") the walk with weight: the hips sink just after each heel lands (the knee takes it), sway a
+   little further over the foot that holds them and drop on the free side; the head rides it level */
+function gaitP(u,G,o){const p=u*TAU,py=G.run?G.y0+G.yb*(0.5-0.5*cs(2*p-TAU*G.d)):G.y0+G.yb*1.12*(0.5+0.5*cs(2*p-PI-0.55)),px=(G.run?0.018:0.026)*sn(p);
+  return {y:py,x:px,lean:o.lean,side:(G.run?-0.012:-0.022)*sn(p),tw:o.tw*cs(p),htw:-o.tw*1.1*cs(p),L:footP(u,G,1,px,py),R:footP(u+0.5,G,-1,px,py),head:[o.hp||0,o.hy||0,0.012*sn(p)]};}
+function walkP(u,o={}){const f=0.32*cs(TAU*(u-0.07)),g=0.06*cs(TAU*(u-0.16)),P=gaitP(u,GAIT.walk,{lean:0.05+0.012*cs(2*u*TAU-0.55),tw:0.1,hp:0.018*cs(2*u*TAU-0.55),hy:o.hy});/* (the arms a beat behind the legs, the forearms later still: they follow through; the right a touch fuller than the left) */
+  P.aL=o.aL||[0.03-f*0.92,0.09,0.2+0.34*Math.max(0,-f)/0.32-g];P.aR=o.aR||[0.03+f,0.1,0.2+0.34*Math.max(0,f)/0.32+g];return P;}
 function runP(u,o={}){const f=0.6*cs(TAU*(u-0.03)),P=gaitP(u,GAIT.run,{lean:0.18,tw:0.14,hp:-0.12});
   P.aL=o.aL||[-f+0.1,0.14,1.4+0.2*Math.max(0,-f)];P.aR=o.aR||[f+0.1,0.14,1.4+0.2*Math.max(0,f)];return P;}
 const idleP=(o={})=>({plant:1,...STAND,side:0.015,aL:HANGL,aR:HANGL,...o});
@@ -133,6 +135,11 @@ const idleP=(o={})=>({plant:1,...STAND,side:0.015,aL:HANGL,aR:HANGL,...o});
    the arms hanging with it; held a moment at each side (few frames, long holds: the BoJack way) */
 const idleW=(u,o={})=>{const w=sn(u*TAU),a=0.5+0.5*w;return {plant:1,x:0.024*w,side:-0.018*w,L:[0.03,0.04+0.13*(1-a),0.06+0.02*a,0],R:[-0.04,0.04+0.13*a,0.08-0.02*a,0],
   aL:[0.04,0.11+0.025*w,0.2],aR:[0.04,0.11-0.025*w,0.2],head:[0,0,0.02*w],...o};};
+/* (2026-12-13, the owner: "more human animations") talking hands: four beats a phrase, each its own (an open hand at the chest, both palms out,
+   a point made higher up, the hands settling), the head tipping with them and the weight moving; seated, the same from the lap (lo) */
+const TALKK=[{aR:[-0.19,0.3,0.27],aL:[0.17,0.02,0.1],hd:[0,0.06,0.05],x:0.012,ln:0.02},{aR:[-0.27,0.22,0.3],aL:[0.26,0.21,0.29],hd:[0,0,-0.04],x:0,ln:0.05},
+  {aR:[-0.15,0.43,0.3],aL:[0.19,0.12,0.18],hd:[0,-0.08,0.08],x:-0.012,ln:0.03},{aR:[-0.2,0.16,0.2],aL:[0.15,0.07,0.14],hd:[0,0.03,-0.02],x:0.006,ln:0.01}];
+const talkK=(u,lo=0)=>{const K=TALKK[Math.floor(u*4+1e-6)%4],d=lo?[0,0.05,0.06]:[0,0,0];return {aR:{ik:add(K.aR,d)},aL:{ik:add(K.aL,lo?[0,0.1,0.18]:[0,0,0])},head:K.hd,x:lo?0:K.x,lean:K.ln,side:lo?0:-K.x*0.8};};
 const seatP=(o={})=>({...SEAT,aL:{ik:[0.13,0.03,0.3]},aR:{ik:[-0.13,0.03,0.3]},...o});
 /* (2026-12-01) the town's small acts (npclife.js): sitting on a kerb or a step, on the grass, kneeling; every pose on the same skeleton, so a new
    look for the bodies carries them. Hand targets from the pelvis (x its left, y up, z ahead) */
@@ -141,8 +148,13 @@ const curbP=(o={})=>({...CURB,lean:0.2,aL:{ik:[0.14,0.2,0.32]},aR:{ik:[-0.14,0.2
 const grassP=(o={})=>({...GRASS,aL:{ik:[0.22,-0.07,-0.28]},aR:{ik:[-0.22,-0.07,-0.28]},...o});
 const kneelP=(o={})=>({...KNEEL,aL:{ik:[0.14,-0.05,0.28]},aR:{ik:[-0.14,-0.05,0.28]},...o});
 /* standing up from a seat (and, played backwards, sitting down): the hips rise and come forward over the feet, which stay put; the last frame stands */
-const RISE=(from,feet,lean0)=>u=>{const k=Math.min(1,u*4/3),e=k*k*(3-2*k),py=from.y+(0.79-from.y)*e,pz=from.z+(feet[2]-0.01-from.z)*e,ln=lean0*(1-e)+0.45*sn(PI*e);
-  const lg=s=>({ik:[s*0.09-0,0.097-py,(s>0?feet[2]:feet[2]-0.02)-pz]});return {y:py,z:pz,lean:ln,L:lg(1),R:lg(-1),aL:{ik:[0.15,0.04+0.1*e,0.28-0.28*e]},aR:{ik:[-0.15,0.04+0.1*e,0.28-0.28*e]}};};
+/* (2026-12-13, the owner: sitting down and standing up that read) the chest leans out over the knees first, the hands go to the seat beside the
+   hips and push, then the hips lift and come forward and the body straightens, the arms falling to the sides last. Played backwards: a look
+   down, the hands reach back for the seat, the hips lower onto it */
+const SM=(a,b,x)=>{const t=cl((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const RISE=(from,feet,lean0,n=4)=>u=>{const k=Math.min(1,u*n/(n-1)),e=SM(0,1,k),eh=SM(0.18,1,k),py=from.y+(0.79-from.y)*eh,pz=from.z+(feet[2]-0.01-from.z)*e,ln=lean0*(1-e)+0.52*sn(PI*Math.min(1,k*1.15));
+  const lg=s=>({ik:[s*0.09-0,0.097-py,(s>0?feet[2]:feet[2]-0.02)-pz]}),ha=SM(0.45,0.95,k),hd=s=>({ik:[s*0.19*(1-ha)+s*0.16*ha,(from.y-py-0.02)*(1-ha)+(-0.3)*ha,(from.z-pz+0.07)*(1-ha)+0.03*ha]});
+  return {y:py,z:pz,lean:ln,L:lg(1),R:lg(-1),aL:hd(1),aR:hd(-1),head:[0.12*sn(PI*k),0,0]};};
 function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*TAU)),LK=u=>[0,0.55*sn(u*TAU)*Math.min(1,sn(u*PI)*3),0];
   const talkA=(u,k=1)=>({aR:{ik:[-0.2-0.06*W(u),0.27+0.09*W2(u)*k,0.3+0.04*W(u+0.3)]},aL:{ik:[0.16+0.05*W(u+0.4),0.16+0.06*W(u+0.2)*k,0.26]}});
   const mouth=[-0.03,0.66,0.17],ear=[-0.12,0.72,0.04];
@@ -150,11 +162,11 @@ function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*
   /* ---- the idle life: standing (talking, listening, laughing, a shrug, a sip, arms folded...) */
   talk2:{n:4,dur:1.8,tpl:'AB',f:u=>idleP({...talkA(u),head:[0,0.1*W(u),0.05*W(u+0.25)]})},
   nod:{n:2,dur:1.1,tpl:'AB',f:u=>idleP({lean:u<0.5?0.02:0.11,aL:HANGL,aR:HANGL,head:[0,0,0.04]})},
-  laugh:{n:4,dur:0.5,tpl:'AB',f:u=>idleP({lean:-0.08+0.05*B(u),side:0.04*W(u),aR:{ik:[-0.05,0.17,0.15]},aL:[0.1,0.12,0.4+0.2*B(u)],head:[0,0,0.12*W(u)]})},
+  laugh:{n:4,dur:0.5,tpl:'AB',f:u=>idleP({y:LN.py-0.012*B(u*2),lean:-0.1+0.07*B(u),side:0.035*W(u),aR:{ik:[-0.06,0.14+0.02*B(u*2),0.17]},aL:{ik:[0.2,0.24+0.06*B(u),0.2]},head:[0,0.04*W(u),0.1*W(u)+0.04]})},
   shrug:{n:2,dur:1.6,tpl:'AB',f:u=>u<0.5?idleP():idleP({aL:{ik:[0.26,0.2,0.2]},aR:{ik:[-0.26,0.2,0.2]},head:[0,0,0.18]})},
   point:{n:2,dur:2,tpl:'A',f:u=>idleP({aR:{ik:[-0.27,0.55+0.03*u,0.4]},head:[0,-0.25,0]})},
   thumb:{n:1,dur:1,tpl:'A',f:u=>idleP({aR:{ik:[-0.12,0.42,0.3]}})},
-  sip:{n:2,dur:3,tpl:'AB',prop:'cup',f:u=>idleP(u<0.5?{aR:A(ARM.cup,u).aR}:{aR:{ik:mouth},head:[0,0,0.05]})},
+  sip:{n:3,dur:3.6,tpl:'AB',prop:'cup',f:u=>idleP(u<0.33?{aR:A(ARM.cup,u).aR}:u<0.66?{aR:{ik:mouth},lean:-0.04,head:[-0.12,0,0.05]}:{aR:{ik:[-0.12,0.32,0.22]},aL:{ik:[0.08,0.28,0.24]},head:[0,0.05,0.03]})},
   hair:{n:2,dur:2.2,tpl:'A',f:u=>idleP({aR:{ik:[-0.12,0.86+0.03*u,0.02]},head:[0,0,0.12]})},
   armsX:{n:1,dur:1,tpl:'AB',f:u=>idleP({aL:{ik:[-0.06,0.3,0.15]},aR:{ik:[0.06,0.28,0.17]}})},
   hips:{n:1,dur:1,tpl:'AB',f:u=>idleP({aL:{ik:[0.2,0.1,0.02]},aR:{ik:[-0.2,0.1,0.02]}})},
@@ -163,14 +175,14 @@ function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*
   pat:{n:2,dur:1.5,tpl:'A',f:u=>idleP({y:0.66,lean:0.55,L:{ik:[0.1,-0.56,0.05]},R:{ik:[-0.1,-0.56,0.02]},aR:{ik:[-0.06,-0.12-0.04*u,0.48]},aL:{ik:[0.16,0.02,0.22]}})},
   call:{n:2,dur:2.4,tpl:'A',prop:'phone',f:u=>idleP({aR:{ik:ear},aL:u<0.5?HANGL:{ik:[0.2,0.25,0.25]},head:[0,0,0.12]})},
   /* ---- seated on a bench or a chair */
-  sitTalk:{n:4,dur:1.8,tpl:'AB',f:u=>seatP({...talkA(u),lean:0.04})},
+  sitTalk:{n:4,dur:1.8,tpl:'AB',f:u=>{const t=talkK(u,1);return seatP({...t,lean:0.04+t.lean})}},
   sitNod:{n:2,dur:1.2,tpl:'AB',f:u=>seatP({lean:u<0.5?0.0:0.1,head:[0,0,0.05]})},
-  sitLaugh:{n:4,dur:0.5,tpl:'AB',f:u=>seatP({lean:-0.12+0.06*B(u),side:0.04*W(u),aR:{ik:[-0.05,0.18,0.13]},head:[0,0,0.12*W(u)]})},
+  sitLaugh:{n:4,dur:0.5,tpl:'AB',f:u=>seatP({lean:-0.14+0.1*B(u),side:0.035*W(u),aR:{ik:[-0.05,0.3,0.14]},aL:{ik:[0.11,0.02+0.05*B(u),0.33]},head:[0,0.04*W(u),0.1*W(u)+0.04]})},
   sitShrug:{n:2,dur:1.6,tpl:'A',f:u=>u<0.5?seatP():seatP({aL:{ik:[0.25,0.2,0.24]},aR:{ik:[-0.25,0.2,0.24]},head:[0,0,0.18]})},
   sitPoint:{n:1,dur:1,tpl:'A',f:u=>seatP({aR:{ik:[-0.27,0.52,0.42]},head:[0,-0.25,0]})},
   sitWave:{n:4,dur:1.2,tpl:'A',f:u=>seatP({aR:A(ARM.wave,u).aR})},
   sitPhone:{n:1,dur:1,tpl:'AB',prop:'phone2',f:u=>seatP({lean:0.12,aL:{ik:[0.04,0.3,0.3]},aR:{ik:[-0.04,0.3,0.3]}})},
-  sitSip:{n:2,dur:3,tpl:'AB',prop:'cup',f:u=>seatP(u<0.5?{aR:{ik:[-0.13,0.18,0.3]}}:{aR:{ik:mouth}})},
+  sitSip:{n:3,dur:3.6,tpl:'AB',prop:'cup',f:u=>seatP(u<0.33?{aR:{ik:[-0.13,0.18,0.3]},aL:{ik:[0.08,0.16,0.31]}}:u<0.66?{aR:{ik:mouth},lean:-0.06,head:[-0.12,0,0.05]}:{aR:{ik:[-0.1,0.3,0.24]},aL:{ik:[0.07,0.27,0.26]},head:[0,0.05,0.03]})},
   sitLean:{n:1,dur:1,tpl:'AB',f:u=>seatP({lean:-0.2,aL:{ik:[0.13,0.74,-0.1]},aR:{ik:[-0.13,0.74,-0.1]},head:[0,0,0.06]})},
   sitCross:{n:1,dur:1,tpl:'A',f:u=>seatP({R:[1.52,1.25,-0.32,0.25],aL:{ik:[0.08,0.12,0.34]},aR:{ik:[-0.02,0.14,0.36]}})},
   sitStretch:{n:2,dur:3,tpl:'A',f:u=>seatP({lean:-0.08,aL:{ik:[0.05,0.98,0.02]},aR:{ik:[-0.05,0.98,0.02]},side:0.08*(u<0.5?1:-1)})},
@@ -184,7 +196,7 @@ function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*
   chess:{n:2,dur:3,tpl:'A',under:'stool',f:u=>seatP({lean:0.18,aR:u<0.5?{ik:[-0.13,0.05,0.3]}:{ik:[-0.04,0.12,0.44]},aL:{ik:[0.13,0.05,0.3]}})},
   chessB:{n:2,dur:3,tpl:'A',prop:'chess',under:'stool',f:u=>seatP({lean:0.18,aR:u<0.5?{ik:[-0.13,0.05,0.3]}:{ik:[-0.04,0.12,0.44]},aL:{ik:[0.13,0.05,0.3]}})},
   cards:{n:2,dur:2.5,tpl:'A',prop:'cards',f:u=>seatP({lean:0.1,aL:{ik:[0.06,0.28,0.26]},aR:{ik:[-0.06,0.27+0.04*u,0.27+0.08*u]}})},
-  rise:{n:4,dur:1.1,tpl:'AB',f:RISE(SEAT,[0,0.097,0.36],0)},
+  rise:{n:6,dur:1.1,tpl:'AB',f:RISE(SEAT,[0,0.097,0.36],0,6)},
   /* ---- on a kerb or a step */
   curb:{n:1,dur:1,tpl:'A',f:u=>curbP()},
   curbTalk:{n:3,dur:1.6,tpl:'A',f:u=>curbP({...talkA(u,0.7),lean:0.12})},
@@ -194,7 +206,7 @@ function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*
   curbEat:{n:2,dur:2.6,tpl:'A',prop:'bite',f:u=>curbP(u<0.5?{aR:{ik:[-0.1,0.24,0.3]}}:{aR:{ik:mouth},lean:0.1})},
   curbWave:{n:4,dur:1.2,tpl:'A',f:u=>curbP({aR:A(ARM.wave,u).aR})},
   fishS:{n:2,dur:4,tpl:'A',prop:'rod',pts:J=>[add(J.pel,[0,1.5,1.9]),add(J.pel,[0,-0.3,2.1])],f:u=>curbP({lean:0.1,aL:{ik:[0.02,0.22,0.34]},aR:{ik:[-0.06,0.18+0.03*u,0.26]}})},
-  riseC:{n:4,dur:1.2,tpl:'A',f:RISE({y:0.24,z:0},[0,0.097,0.4],0.2)},
+  riseC:{n:4,dur:1.2,tpl:'A',f:RISE({y:0.24,z:0},[0,0.097,0.4],0.2,4)},
   /* ---- on the grass */
   grassTalk:{n:3,dur:1.6,tpl:'A',f:u=>grassP({lean:-0.12,aR:{ik:[-0.2-0.05*W(u),0.22+0.08*W2(u),0.25]}})},
   grassLaugh:{n:4,dur:0.5,tpl:'A',f:u=>grassP({lean:-0.34+0.08*B(u),side:0.04*W(u),head:[0,0,0.12*W(u)]})},
@@ -298,7 +310,7 @@ function humanClips(){const A=(f,u)=>AD(f,u);return {
   idlePhone:{n:4,dur:7,tpl:'A',prop:'phone2',f:u=>idleW(u,{aR:A(ARM.phone,u).aR,aL:A(ARM.phone,u).aL})},
   idleUmb:{n:4,dur:7,tpl:'AB',prop:'umb',f:u=>idleW(u,{aR:A(ARM.umb,u).aR})},
   idlePockets:{n:4,dur:7,tpl:'A',pockets:1,f:u=>idleW(u,{aR:A(ARM.pockets,u).aR,aL:A(ARM.pockets,u).aL})},
-  talk:{n:4,dur:1.6,tpl:'AB',f:u=>idleP({aR:[0.55+0.25*sn(u*TAU),0.22,1.15+0.35*sn(u*TAU*2)],aL:[0.15+0.1*sn(u*TAU+1),0.12,0.5],head:[0,0,0.05*sn(u*TAU)]})},
+  talk:{n:4,dur:1.6,tpl:'AB',f:u=>idleP(talkK(u))},
   wave:{n:4,dur:1.2,tpl:'AB',f:u=>idleP({aR:A(ARM.wave,u).aR})},
   clap:{n:2,dur:0.42,tpl:'AB',f:u=>{const k=u<0.5?1:0;return idleP({aL:{ik:[0.03+0.12*k,0.42,0.3]},aR:{ik:[-0.03-0.12*k,0.42,0.3]}});}},
   dance:{n:4,dur:1,tpl:'AB',f:u=>{const b=Math.abs(sn(u*TAU));return {plant:1,L:[0.08,0.3+0.3*b,0.1,0],R:[-0.05,0.25+0.3*(1-b),0.1,0],side:0.07*sn(u*TAU),...A(ARM.dance,u),head:[0,0.12*sn(u*TAU),0.08*sn(u*TAU)]};}},
@@ -431,6 +443,7 @@ function drawBody(J,th,o){const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=
     blob(q,hull(pts),0.6);part(q,TOP,{sh:0.8});if(c<-0.3){const l=NP();seg2(l,P(add(hc,T([0,0.075,-0.03]))),P(add(hc,T([0,-0.05,-0.03]))));g2clip(q,()=>inkL(l,D.ink*0.5));}return q;});}
   T_(0,()=>{const q=torsoQ();part(q,TOP,{sh:1.5});sub(halfP(pc,up2,0.1,-1),2,q);
     const fr=c>0.3,bk=c<-0.3;
+    if(!tg.quilt&&Math.abs(c)>0.3){const l=NP(),zf=c>0?1:-1;for(const sd of [-1,1]){const a=P(add(J.ch,T([sd*0.085,-0.05,zf*0.09]))),b=P(add(waT,T([sd*0.035,0.07,zf*0.1])));l.moveTo(a[0],a[1]);l.quadraticCurveTo((a[0]+b[0])/2+sd*0.014,(a[1]+b[1])/2,b[0],b[1]);}g2clip(q,()=>inkL(l,D.ink*0.36));}/* (2026-12-13, the owner: clothes with a little life: the cloth's soft folds from under the arms toward the waist) */
     if(tg.quilt){const l=NP();for(const y of [-0.06,0.02,0.1,0.18,0.26]){const a=P(add(J.pel,T([-0.3,y,0.13]))),b=P(add(J.pel,T([0.3,y,0.13])));const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];const w=0.3;seg2(l,[m[0]-up2[1]*w,m[1]+up2[0]*w],[m[0]+up2[1]*w,m[1]-up2[0]*w]);}
       if(fr)seg2(l,P(add(J.nb,T([0,-0.06,0.1]))),P(add(waT,T([0,-0.14,0.12]))));g2clip(q,()=>inkL(l,D.ink*0.5));}
     if(fr&&!tg.quilt){if(tg.tails){/* (a coat: lapels open on the layer under it, buttons down the front) */
@@ -603,12 +616,12 @@ function headPrims(H){const L=[],hl=HL[H.k],[jc,jr]=JAWS[H.jaw||'r'],hatted=!!H.
   if(!noEars)for(const s of [-1,1])L.push(E([s*0.114,0.142,-0.005],[0.021,0.027,0.02],SKN,s>0?2:3));
   const n0=L.length;
   /* the cap of hair: the second tone on a short style's fringe (long ones: their ends, below) */
-  if(hl){const k=hl[3],frost=!LONGH.has(H.k);L.push(E([0,SKC[1]+0.01*k,SKC[2]-0.004],[SKR[0]*k,SKR[1]*k*1.02,SKR[2]*k],n=>hair(n,hl)?(frost&&n[2]>0.45&&n[1]>0.25?t2:HAIR):-1,4));}/* (frosted: the fringe's tips, seen from the front) */
+  if(hl&&H.k!=='wavy'){const k=hl[3],frost=!LONGH.has(H.k);L.push(E([0,SKC[1]+0.01*k,SKC[2]-0.004],[SKR[0]*k,SKR[1]*k*1.02,SKR[2]*k],n=>hair(n,hl)?(frost&&n[2]>0.45&&n[1]>0.25?t2:HAIR):-1,4));}/* (frosted: the fringe's tips, seen from the front) */
   const P_=[];/* (the old styles' parts, made for the taller skull: carried over by OLDH) */
   if(H.k==='afro')L.push(E([0,0.21,-0.015],[0.155,0.155,0.155],n=>{const a=Math.atan2(n[0],n[2]);return Math.abs(a)<0.95&&n[1]<0.5?-1:n[1]>0.8?t2:HAIR;},4));
   if(H.k==='curly')for(let i=0;i<7;i++){const a=i/7*TAU;P_.push(E([cs(a)*0.07,0.27+0.012*sn(a*3),sn(a)*0.07-0.01],[0.04,0.035,0.04],n=>n[1]>0.6?t2:HAIR,4));}
   const ends=n=>n[1]<-0.55?t2:HAIR;
-  if(H.k==='long'||H.k==='wavy'){const w=H.k==='wavy'?1.15:1;P_.push(E([0,0.06,-0.05],[0.12*w,0.2,0.075*w],ends,4));for(const s of [-1,1])P_.push(E([s*0.088*w,0.1,0.005],[0.036*w,0.15,0.07],ends,4));}
+  if(H.k==='long'){const w=1;P_.push(E([0,0.06,-0.05],[0.12*w,0.2,0.075*w],ends,4));for(const s of [-1,1])P_.push(E([s*0.088*w,0.1,0.005],[0.036*w,0.15,0.07],ends,4));}
   if(H.k==='bob'){P_.push(E([0,0.12,-0.03],[0.128,0.095,0.1],ends,4));for(const s of [-1,1])P_.push(E([s*0.094,0.12,0.03],[0.032,0.075,0.06],ends,4));}
   if(H.k==='mop')P_.push(E([0,0.13,-0.05],[0.115,0.1,0.085],HAIR,4));
   if(H.k==='bun')P_.push(E([0,0.27,-0.09],[0.055,0.052,0.055],t2,4));
@@ -623,6 +636,18 @@ function headPrims(H){const L=[],hl=HL[H.k],[jc,jr]=JAWS[H.jaw||'r'],hatted=!!H.
   if(H.k==='pigtails')for(const s of [-1,1]){L.push(E([s*0.128,0.165,-0.04],[0.03,0.03,0.03],HAIR,4));L.push(E([s*0.145,0.095,-0.045],[0.038,0.075,0.038],ends,4));}
   if(H.k==='braids')for(const s of [-1,1])for(let i=0;i<5;i++)L.push(E([s*(0.105+i*0.004),0.125-i*0.042,-0.04+i*0.004],[0.03,0.026,0.03],i>2?t2:HAIR,4));
   if(H.k==='locs')for(let i=0;i<11;i++){const a=PI*0.32+i/10*PI*1.36,x=sn(a)*0.112,z=cs(a)*0.1-0.012;L.push(E([x,0.085,z],[0.024,0.12,0.024],n=>n[1]<-0.6?t2:HAIR,4));}
+  /* (2026-12-13, the owner: "make the girl hair better, it looks like a hijab") the waves (Emily's, and everyone's wavy), as the owner's portrait has her: a centre parting, the
+     forehead bare in a soft arch, the hair down past the shoulders in loose locks either side, waving out and in; the neck and shoulders seen
+     between them. CUT (role -2): the body's neck and shoulders, nothing drawn there, so what hangs behind them hides as it should and no hair
+     closes under the chin */
+  if(H.k==='wavy'){const k=1.12;
+    L.push(E([0,SKC[1]+0.012,SKC[2]-0.006],[SKR[0]*k,SKR[1]*k*1.03,SKR[2]*k],n=>{if(n[1]>0.3&&Math.abs(n[0])<0.05&&n[2]>-0.3)return -1;/* (the parting: the scalp's line) */
+      const e=Math.asin(cl(n[1],-1,1)),a=Math.abs(Math.atan2(n[0],n[2])),h=a<PI/2?-0.42+1.04*cs(a)**3:-0.42-0.55*(a-PI/2)/(PI/2);return e>h?HAIR:-1;},4));
+    for(const s of [-1,1]){
+      for(const [x,y,z,rx,ry,rz,t] of [[0.118,0.155,0.014,0.036,0.078,0.068,-0.1],[0.136,0.066,0.004,0.043,0.07,0.06,0.14],[0.13,-0.022,0.026,0.041,0.064,0.05,-0.12],[0.142,-0.098,0.03,0.034,0.054,0.04,0.18],
+        [0.142,0.09,-0.05,0.05,0.12,0.06,0.06],[0.15,-0.04,-0.045,0.042,0.08,0.05,-0.1]])L.push(E([s*x,y,z],[rx,ry,rz],HAIR,4,{rz:s*t}));}
+    L.push(E([0,0.1,-0.07],[0.125,0.13,0.07],HAIR,4));L.push(E([0,-0.04,-0.078],[0.11,0.1,0.05],HAIR,4));
+    const CUT=-2;L.push(E([0,0.02,0.002],[0.03,0.075,0.03],CUT,9));L.push(E([0,-0.12,0],[0.092,0.105,0.062],CUT,9));for(const s of [-1,1])L.push(E([s*0.072,-0.038,0],[0.04,0.04,0.04],CUT,9));}
   if(H.k==='curlylong'){L.push(E([0,0.08,-0.05],[0.135,0.19,0.085],ends,4));for(let i=0;i<8;i++){const a=PI*0.4+i/7*PI*1.2;L.push(E([sn(a)*0.12,0.05+0.06*(i%2),cs(a)*0.09-0.03],[0.05,0.06,0.05],ends,4));}}
   /* hats */
   if(H.hat==='tuque'){P_.push(E([0,0.205,-0.008],[0.113,0.118,0.123],n=>n[1]<-0.08?-1:n[1]<0.22?HAT2:HAT,5));P_.push(E([0,0.335,-0.02],[0.04,0.04,0.04],HAT2,6));}
@@ -647,7 +672,7 @@ function drawHead(H,prims,th){const c=D.c,p=D.p,W=Math.max(1,Math.round(c.w*p)),
       const ox=rt[0]*sx+dv[0]*2-q.c[0],oy=sy-q.c[1],oz=rt[2]*sx+dv[2]*2-q.c[2];
       if(q.t==='e'){let qx=ox,qy=oy,qz=oz,dx=-dv[0],dy=0,dz=-dv[2];if(q.rz){const cr=cs(-q.rz),sr=sn(-q.rz);let t=qx*cr-qy*sr;qy=qx*sr+qy*cr;qx=t;t=dx*cr-dy*sr;dy=dx*sr+dy*cr;dx=t;}
         qx/=q.r[0];qy/=q.r[1];qz/=q.r[2];dx/=q.r[0];dy/=q.r[1];dz/=q.r[2];const a=dx*dx+dy*dy+dz*dz,b=2*(qx*dx+qy*dy+qz*dz),cc=qx*qx+qy*qy+qz*qz-1,ds=b*b-4*a*cc;if(ds<0)continue;
-        const t=(-b-Math.sqrt(ds))/(2*a);if(t>=bt)continue;const n=[qx+t*dx,qy+t*dy,qz+t*dz],r=typeof q.role==='function'?q.role(n):q.role;if(r<0)continue;
+        const t=(-b-Math.sqrt(ds))/(2*a);if(t>=bt)continue;const n=[qx+t*dx,qy+t*dy,qz+t*dz],r=typeof q.role==='function'?q.role(n):q.role;if(r<0){if(r===-2){bt=t;bg=-1;}continue;}/* (-2: a cut, the body in front: nothing drawn) */
         let nw=[n[0]/q.r[0],n[1]/q.r[1],n[2]/q.r[2]];if(q.rz){const cr=cs(q.rz),sr=sn(q.rz);nw=[nw[0]*cr-nw[1]*sr,nw[0]*sr+nw[1]*cr,nw[2]];}
         bt=t;bg=q.gs?(Math.abs(cs(th))>0.7?q.g:q.gs):q.g;br=r;bn=nw;}
       else{const dx=-dv[0],dz=-dv[2],a=dx*dx+dz*dz,b=2*(ox*dx+oz*dz),cc=ox*ox+oz*oz-q.r*q.r,ds=b*b-4*a*cc;if(ds<0||oy<0||oy>q.h)continue;const t=(-b-Math.sqrt(ds))/(2*a);if(t>=bt)continue;
@@ -818,7 +843,7 @@ const ANI={};
 
 // ================================================================ the kits: clips, tracked points, cells per frame and side
 export const FKITS={};
-const HCELL={};let HTRK=null,HHY=null,HHR=null;const HK={clips:{}};
+const HCELL={};let HTRK=null,HHY=null,HHR=null,HSEAT=null;const HK={clips:{}};
 const VIEWS=[0,PI/4,PI/2,PI*3/4,PI];
 /* the clips every garment is drawn for (the town's walkers and talkers); the rest (npclife.js's acts, the players, rarer moves) only in
    the plain tee and slim trousers, worn by whoever does them (flatHas) */
@@ -832,8 +857,8 @@ function buildHumans(){const CL=humanClips(),frames=[];let s=0;
   for(const k in CL){const c=CL[k],src=c.alias?plan.find(p=>p[0]===c.alias):plan.find(p=>p[0]===k);if(!src)continue;const n=c.n||src[2].length,Js=src[2];
     HK.clips[k]={s,n,fps:n/(c.dur||CL[src[0]].dur),dur:c.dur||CL[src[0]].dur,src:src[0]};
     for(let f=0;f<n;f++){const J=Js[Math.floor(f/n*Js.length)],hd=c.head?c.head(f/n):null;frames.push({J,hy:hd?hd[1]:J.hy,hr:hd?hd[2]:J.hr});}s+=n;}
-  HTRK=new Float32Array(s*9*3);HHY=new Float32Array(s);HHR=new Float32Array(s);
-  frames.forEach((F,i)=>{TRK_H(F.J).forEach((p,k)=>HTRK.set(p,(i*9+k)*3));HHY[i]=F.hy;HHR[i]=F.hr;});
+  HTRK=new Float32Array(s*9*3);HHY=new Float32Array(s);HHR=new Float32Array(s);HSEAT=new Uint8Array(s);
+  frames.forEach((F,i)=>{TRK_H(F.J).forEach((p,k)=>HTRK.set(p,(i*9+k)*3));HHY[i]=F.hy;HHR[i]=F.hr;const J=F.J;HSEAT[i]=J.pel[1]<0.7&&Math.max(J.knL[2],J.knR[2])-J.pel[2]>0.18?1:0;});/* (seated: hips low, knees out in front) */
   /* cells (2026-12-01): each clip's tops (every garment for the town's clips, the tee for the rest), with each instrument it's played
      with; its bottoms, one per garment, shared by every clip, frame and side whose legs stand the same (most acts stand, sit or kneel
      alike); five sides. A top's box: across, round the whole body (so a bottom always fits inside it), from under the hands to over the
@@ -893,7 +918,7 @@ else{lc=iBq.xy+position.xy*iBq.zw;float ty1=iBq.y+iBq.w;vEp=vec4(lc-iH.xy,lc-iH.
   vY=vec4(lc.y,iL.x,iBb.z>0.?iL.y:-1e9,0.);vG=vec4(lc.x-iHa.x*mir/max(iX.y,1e-3),lc.y-iHa.y,mod(iHa.w,5.),floor(iHa.w/5.+0.01));du=iB.z*mir;
   lc.x*=mir*iX.y;float c=cos(iX.x),s=sin(iX.x);lc=vec2(lc.x*c+lc.y*s,-lc.x*s+lc.y*c);}
 vec3 transformed=iP.xyz+(Rt*lc.x+vec3(0.,lc.y,0.))*iP.w+vec3(hz.x,0.,hz.y)*(hd?0.05:0.0)*iP.w;
-if(iC1.w>0.001&&iC1.w<50.)transformed=cameraPosition+(transformed-cameraPosition)*max(0.05,1.-iC1.w/max(length(toC),1e-3));/* (2026-12-13: drawn as if so many metres nearer, the same size on screen: someone on the couch in front of its cushions, not through them) */
+if(iC1.w>0.001&&iC1.w<50.){float pl=iC1.w>19.5?(iC1.w-20.)*(hd?0.:clamp(1.-lc.y,0.,1.)):iC1.w;transformed=cameraPosition+(transformed-cameraPosition)*max(0.05,1.-pl/max(length(toC),1e-3));}/* (2026-12-13: drawn as if so many metres nearer, the same size on screen: someone on the couch in front of its cushions, not through them) */
 vUv2=vec4(uvT,uvB);float qw=hd?iHq.z:iBq.z*iX.y;vM=vec4(iX.w,sign(du)*min(0.03*abs(du)/max(qw,1e-3),2.5/${AW}.0),iX.z,iC2.w);
 vC0=iC0.xyz;vC1=iC1.xyz;vC2=iC2.xyz;vC3=iC3;`;
 const FS_PARS=`uniform sampler2D tA0,tA1;uniform vec4 uMode,uRim;uniform vec3 uInk,uShd;uniform float uBloom,uNcF,uET;varying vec4 vUv2,vY,vM,vG,vC3,vE,vEp;varying vec3 vC0,vC1,vC2;varying float vBx;
@@ -1066,7 +1091,8 @@ if(vY.w<0.5){P1=unpk(vC0.y);P2=unpk(vC0.z);P3=unpk(vC1.x);P4=unpk(vC1.y);
   float pt=vM.z;if(pt>0.5){P1=patT(P1,P5,P3,bitf(pt,0.,4.),pp,pf);if(vC0.z==vC0.y)P2=P1;float bk=bitf(pt,4.,3.);P7=patB(P7,P5,bk,pp,pf);P6=patB(P6,P5,bk,pp,pf);}}
 else{P1=unpk(vC2.x);P2=unpk(vC2.y);P3=unpk(vC2.z);P4=vec3(0.93,0.91,0.87);P5=mix(P0,vec3(0.86,0.24,0.26),0.42);}
 float sI=qs-W2.z;vec3 fcol=(W0.x*P0+W0.y*P1+W0.z*P2+W0.w*P3+W1.x*P4+W1.y*P5+W1.z*P6+W1.w*P7+W2.x*P8+W2.y*P9)/max(sI,1e-6);if(vY.w>0.5&&mpp<0.0032){float hk=W0.y/max(sI,1e-6);if(hk>0.2){float wv=pp.x+0.012*sin(pp.y*52.+pp.x*14.),fi=floor(wv*72.),ln=cvg(abs(fract(wv*72.)-0.5)/72.-0.0011,mpp)*step(h21(vec2(fi,3.7)),0.42);/* (2026-12-13, the owner: hair with waves and light strands, not a dark blob) */
-  fcol=mix(fcol,P1*1.55+vec3(0.09,0.065,0.045),ln*hk*0.75);fcol=mix(fcol,P1*0.78,hk*0.35*cvg(abs(fract(wv*72.+0.5)-0.5)/72.-0.0007,mpp)*step(0.7,h21(vec2(fi,8.1))));}}float mInk=W2.z/qs,m5=W1.y/qs;
+  fcol=mix(fcol,P1*1.55+vec3(0.09,0.065,0.045),ln*hk*0.75);fcol=mix(fcol,P1*0.78,hk*0.35*cvg(abs(fract(wv*72.+0.5)-0.5)/72.-0.0007,mpp)*step(0.7,h21(vec2(fi,8.1))));
+  float rr=length((pp-vec2(0.,0.165))*vec2(0.92,1.)),gl=cvg(abs(rr-0.112)-0.009,mpp)*smoothstep(0.17,0.24,pp.y)*(0.55+0.45*step(0.35,h21(vec2(fi,5.9))));fcol=mix(fcol,P1*1.7+vec3(0.12,0.1,0.08),gl*hk*0.55);/* (2026-12-13, the owner: hair with shine: a broken ring of light round the crown, cut by the strands) */}}float mInk=W2.z/qs,m5=W1.y/qs;
 float shT=clamp((vT-0.6*step(0.47,vT))/0.35,0.,1.),vB=bb.w/max(cB,1e-3),shB=clamp((vB-0.6*step(0.47,vB))/0.35,0.,1.);
 float shd=clamp(((kT*cT*shT+kB*cB*shB)/cov-0.5)*mix(7.0,1.0,smoothstep(0.7,1.8,fp))+0.5,0.,1.);
 if(vY.w<0.5){float pt=vM.z,tm=(W0.y+W0.z+(bitf(pt,13.,1.)>0.5&&pp.y>-0.1&&pp.y<0.0?W0.x:0.))/qs,vw=vG.w;
@@ -1256,6 +1282,8 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){const S=FSET,i=b.slot,K=b.h.kit,
   else C=CELLS[cells.cells[fr*5+v]];if(!C)return;
   /* the lean: the body's own up (pitch and roll, YXZ as people.js's), seen from here */
   let tilt=0;if(pitch||roll){const sr=sn(roll),cr=cs(roll),sp=sn(pitch),cpp=cs(pitch),ux=-sr*cy+cr*sp*sy,uy=cr*cpp,uz=sr*sy+cr*sp*cy,dl=Math.hypot(dx,dz)||1;tilt=Math.atan2((ux*dz-uz*dx)/dl,uy);}
+  /* (2026-12-13, the owner: "more human") never quite still: a seated body sways with its breath, every head drifts a little, each on its own time */
+  const lt=performance.now()/1000+(b._es||hh(i*131))*60,seat=K.human&&HSEAT&&HSEAT[q.s+f];if(seat)tilt+=0.011*sn(lt*1.3);const hdr=K.human?(seat?0.03:0.02)*sn(lt*0.55)+0.012*sn(lt*1.7):0;
   const P=A.iP.array,X=A.iX.array,Bq=A.iBq.array,Bu=A.iB.array,Bb=A.iBb.array,Lq=A.iL.array,o=i*4;P[o]=x;P[o+1]=y;P[o+2]=z;P[o+3]=s;
   X[o]=tilt;X[o+1]=fl.ws||1;X[o+2]=fl.pat||0;X[o+3]=(fl.flags||0)+(mir?4:0);
   Bu[o]=C.u0;Bu[o+1]=C.v0;Bu[o+2]=C.du;Bu[o+3]=C.dv;
@@ -1265,10 +1293,10 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){const S=FSET,i=b.slot,K=b.h.kit,
   if(K.human&&fl.head>=0){const ph=phi-hy,ah=Math.abs(ph)/(PI/4);let vh=Math.min(4,Math.round(ah)),mh=ph<0;if(b._vh!==undefined&&Math.abs(ah-b._vh)<0.62)vh=b._vh;b._vh=vh;if((vh===0||vh===4)&&b._mh!==undefined)mh=b._mh;b._mh=mh;
     let hc=HK.heads[fl.head][vh];if(!drawn(hc))hc=HK.heads[headBase(fl.head)][vh];const HC=CELLS[hc];
     const hs=HS*(fl.hs||1),hx=hs*(fl.fw||1);if(mh){Hu[o]=HC.u0+HC.du;Hu[o+2]=-HC.du;Hq[o]=-(HC.x0+HC.w)*hx;}else{Hu[o]=HC.u0;Hu[o+2]=HC.du;Hq[o]=HC.x0*hx;}Hu[o+1]=HC.v0;Hu[o+3]=HC.dv;Hq[o+1]=HC.y0*hs;Hq[o+2]=HC.w*hx;Hq[o+3]=HC.h*hs;
-    const ax=(mir?-C.nx:C.nx)*(fl.ws||1),ay=C.ny,ct=cs(tilt),st=sn(tilt);Ha[o]=ax*ct+ay*st;Ha[o+1]=-ax*st+ay*ct;Ha[o+2]=tilt+(mir?-hr:hr)+(b.lu?b.lu*sn(phi):0);/* (b.lu: looking up, events.js's crowd under the Beatles' roof: the head tipped back, seen most from the side) */Ha[o+3]=vh+5*v;}
+    const ax=(mir?-C.nx:C.nx)*(fl.ws||1),ay=C.ny,ct=cs(tilt),st=sn(tilt);Ha[o]=ax*ct+ay*st;Ha[o+1]=-ax*st+ay*ct;Ha[o+2]=tilt+(mir?-hr:hr)+hdr+(b.lu?b.lu*sn(phi):0);/* (b.lu: looking up, events.js's crowd under the Beatles' roof: the head tipped back, seen most from the side) */Ha[o+3]=vh+5*v;}
   else{Hq[o+2]=0;Hq[o+3]=0;Ha[o+3]=5*v;const ey=C.eyes;if(ey){Hu[o]=ey[0];Hu[o+1]=ey[1];Hu[o+2]=ey.length>3?ey[3]:ey[0];Hu[o+3]=ey.length>3?ey[4]:ey[1];}}
   {const c0=A.iC0.array,c1=A.iC1.array,hu=K.human,th=(hu?(b._vh||0):v)*PI/4,mr=hu?b._mh:mir;if(b._es===undefined)b._es=hh((b.slot+1)*977+Math.round(x*13))*0.999;
-    c0[o+3]=eyeState(b,x,y+(hu?1.5*s:(K.spec&&K.spec.H||0.3)*1.2),z,cy,sy,th,mr,hu)+(!hu&&C.em?4096:0)+Math.floor(b._es*64)*8192;c1[o+3]=!hu&&C.eyes?(C.eg?-1:1)*(100+C.eyes[2]):Math.min(40,b.pull||0);}
+    c0[o+3]=eyeState(b,x,y+(hu?1.5*s:(K.spec&&K.spec.H||0.3)*1.2),z,cy,sy,th,mr,hu)+(!hu&&C.em?4096:0)+Math.floor(b._es*64)*8192;c1[o+3]=!hu&&C.eyes?(C.eg?-1:1)*(100+C.eyes[2]):b.pull?Math.min(19,b.pull):hu&&HSEAT&&HSEAT[q.s+f]?20+1.1*cl(0.6+1.6*cs(phi),0,1):0;}/* (2026-12-13, the owner: "i dont see there legs or feet when they sit": anyone seated is drawn leaning toward the lens, the feet 1.1 m nearer, the knees 0.65, the chest a quarter, the head not at all (20 + the pull: the shader tapers it up the body), so the legs come out in front of the seat's cushions and front, as a seated person's do; none from behind) */
   if(!b._pd){const c0=A.iC0.array,c1=A.iC1.array,c2=A.iC2.array,c3=A.iC3.array,p=fl.pal,h=fl.hp||[0,0,0],k=i*4;c0[k]=p[0];c0[k+1]=p[1];c0[k+2]=p[2];c1[k]=p[3];c1[k+1]=p[4];c1[k+2]=p[5];c2[o]=h[0];c2[o+1]=h[1];c2[o+2]=h[2];c2[o+3]=fl.face||0;
     c3[o]=p[6]||0;c3[o+1]=p[7]||0;c3[o+2]=p[8]||0;c3[o+3]=p[9]||0;b._pd=1;}
   b._q=q;b._f=f;S.dirty=true;}

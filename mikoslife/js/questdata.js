@@ -86,7 +86,7 @@ export const NPCS = [
   { id: 'pique', name: 'Pique', species: 'hedgehog', colour: 0x8a6a4a, size: 0.2,
     gait: { walk: 0.9, run: 2.4, style: 'shuffling scurry, rolls into a ball when surprised' },
     call: { kind: 'hum', from: 'ground', steps: 'a rustle and a little sneeze', lines: ['Hm hm hmm.', 'Oh. Do you hear that too.'] },
-    home: [2.6, 761.9], bonds: [{ id: 'nonna', how: 'she owes him a song' }],
+    home: [-36, 488], bonds: [{ id: 'nonna', how: 'she owes him a song' }],
     personality: 'Shy, dreamy, a collector of small sounds.',
     story: 'Pique falls asleep to a song of small sounds. The last one, far away, was always a dog barking on the way home.' },
   { id: 'remi', name: 'Rémi', species: 'raccoon kit', colour: 0x8a8a90, size: 0.35,
@@ -199,7 +199,7 @@ export const QUESTS = [
       { t: 'give', item: 'kite' },
       { t: 'end', ending: 'one', card: 'Slow is better' }] },
 
-  { id: 'q_pique', title: 'The Last Note', type: 'pearls', npc: 'pique', start: [89.5, 738.6], goal: 'Pique\'s bush', reward: 'recorder',
+  { id: 'q_pique', title: 'The Last Note', type: 'pearls', npc: 'pique', start: [-37, 489], goal: 'Pique\'s bush', reward: 'recorder',
     hook: 'I lost my sleepy song.', turn: 'The last sound of his lullaby, far away every night, was Miko barking on her way home.',
     offer: [['pique', 'Hm hm hmm.', 0], ['pique', 'Oh. Hello. I lost my sleepy song.', 1000], ['pique', 'It ends with a sound. I can not remember it.', 1100], ['pique', 'Meet me at my bush.', 900]],
     beats: [

@@ -77,6 +77,6 @@ onFrame((dt, t, add) => { if (!D.legs) return; const L = D.legs;
     if (!air && F.air2 <= 0 && !F.leap) F.jt = -1; }
   if (F.snap > 0) { F.snap -= dt; const w = Math.sin((1 - F.snap / 0.22) * Math.PI); add(D.head.rotation, 'x', 0.32 * w); } });/* (the flick on the game's own clock, not a timer: it waits through a pause) */
 register({ id: 'frisbee', name: 'Frisbee', takes: ['mouth', 'paws'],
-  icon: '<ellipse cx="24" cy="26" rx="17" ry="7"/><path d="M7 26c0 4 7.6 7 17 7s17-3 17-7"/><ellipse cx="24" cy="24.6" rx="8" ry="3"/><path d="M33 13c3 1 5 2.6 6 4.5M29 10.5c1.5.3 2.8.8 4 1.4"/>',
+  icon: '<path d="M6.8 26.2c.2-4.1 7.8-7.4 17.2-7.4s17 3.3 17 7.3-7.6 7-17 7S7 30 7 25.6"/><path d="M7.4 27.6c1.3 3.5 8.2 5.9 16.6 5.9s15.4-2.4 16.6-5.9"/><path d="M16.6 24.6c1.5-1.4 4.2-2.1 7.4-2.1s5.9.7 7.4 2.1"/><path d="M33 12.8c3 1 5 2.6 6 4.5M29 10.3c1.5.3 2.8.8 4 1.4"/>',/* (drawn in ink, 2026-12-14) */
   active: () => F.out, use, stop: () => { if (F.out) home(true, false); F.rel = 0; } });
 window.__mikoFris = F;/* (tests; tools/held.js: in her mouth unless it's out) */

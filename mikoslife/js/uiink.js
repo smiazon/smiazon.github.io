@@ -38,6 +38,8 @@ html:root body #invbag .sub{display:none}
 html:root body #invbag .grid{grid-template-columns:repeat(4,1fr);gap:2px 8px}
 html:root body #invbag .it{aspect-ratio:auto;height:92px;border:0;border-radius:0;background:none;gap:7px;color:var(--ek-ink-2,#5f5a52);transform:none;transition:color .2s}
 html:root body #invbag .it svg:not(.ink-ring){position:relative;z-index:1;width:38px;height:38px;stroke-width:1.7;filter:url(#mkwob);transition:transform .3s var(--ui-out,ease)}
+html:root body :is(#invbag .it svg:not(.ink-ring),#invbag .pk svg,#invhot .w svg,#invget svg){filter:url(#mkwob)!important;overflow:visible}
+html:root body :is(#invbag .it svg:not(.ink-ring),#invbag .pk svg,#invhot .w svg,#invget svg) :is(path,circle,rect,ellipse){vector-effect:non-scaling-stroke;stroke-width:1.6px}/* (one pen for every tool, at every size: 2026-12-14) */
 html:root body #invbag .it span{position:relative;z-index:1;font:italic 400 15px/1.1 var(--ek-serif,serif);letter-spacing:0;filter:url(#mkink)}
 html:root body #invbag .it.sel{background:none;color:var(--ek-ink,#1f1d1a);transform:none}
 html:root body #invbag .it.sel svg:not(.ink-ring){transform:rotate(-5deg)}

@@ -110,7 +110,7 @@ let gen = 0; function tick(g = ++gen) { if (!R.out || g !== gen) return; request
   if (R.blow && R.hint === 2 && R.note >= 0) { R.hint = 3; setTimeout(() => { if (R.out && !R.lock) hintEl.classList.add('off'); }, 1600); } }
 
 register({ id: 'recorder', name: 'Recorder', takes: ['mouth', 'paws', 'music'],
-  icon: '<path d="M12 38L36 10"/><path d="M33 8l5 4-2 2-5-4z"/><path d="M10 36l4 4-3 3c-2 0-4-2-4-4z"/><circle cx="29" cy="18" r="1" /><circle cx="25.5" cy="22" r="1"/><circle cx="22" cy="26" r="1"/><circle cx="18.5" cy="30" r="1"/>',
+  icon: '<path d="M12.4 37.7L35.6 10.4"/><path d="M32.6 8.2l5.2 3.9-2.1 2.3-5.1-3.9z"/><path d="M10.6 35.6l4.1 3.9-3 3.1c-2 .1-4-1.9-4.1-4z"/><g fill="currentColor" stroke="none"><circle cx="29" cy="18" r="1.1"/><circle cx="25.5" cy="22" r="1.1"/><circle cx="22" cy="26" r="1.1"/><circle cx="18.5" cy="30" r="1.1"/></g>',/* (drawn in ink, 2026-12-14) */
   active: () => R.out, use: () => R.out ? away() : up(), stop: away,
   key(e, p) { if (!R.out) return false;
     if (p === 'Space') { R.sp = true; if (!e.repeat) startBlow(); return true; }

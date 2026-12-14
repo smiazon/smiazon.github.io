@@ -63,7 +63,7 @@ function react(dt) {
 }
 
 register({ id: 'laser', name: 'Laser pointer', takes: ['paws'],
-  icon: '<rect x="8" y="22" width="22" height="7" rx="3.5" transform="rotate(-20 19 25)"/><path d="M31 20l9-3"/><circle cx="41" cy="16.5" r="2.4"/><path d="M14 26l2-1"/>',
+  icon: '<path d="M8.8 30.2l19.9-7.3M10.7 35.4l20-7.3M8.8 30.2c-1.7.7-2.5 2.3-1.9 3.5s2 2.3 3.8 1.7M28.7 22.9c1.6-.6 3.2.3 3.6 1.4s-.1 3.1-1.6 3.7"/><path d="M14.6 31.6l2-.8"/><path d="M33.6 21.6l6.4-2.4"/><path d="M39.8 19.1Q39.5 18.4 39.8 17.7Q40.0 17.1 40.7 16.8Q41.3 16.4 42.0 16.5Q42.7 16.7 43.1 17.3Q43.6 17.8 43.4 18.5Q43.5 19.3 43.0 19.8Q42.4 20.3 41.7 20.3Q41.0 20.4 40.5 19.8Q39.8 19.5 39.7 18.8"/>',/* (drawn in ink, 2026-12-14) */
   active: () => L.on, use: () => L.on ? off() : on(), stop: off });
 window.__mikoLaser = L;
 /* (2026-12-13: a frame chain that stopped, a skipped frame, a hidden tab: started again, the old chain retired by its generation) */

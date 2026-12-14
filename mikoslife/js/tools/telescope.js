@@ -36,7 +36,7 @@ function tick() { raf = 0; lastT = performance.now(); if (!ST) return; const nig
 function say(t) { const m = document.getElementById('mode'); if (!m) return; m.textContent = t; m.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => { m.style.opacity = 0; }, 2200); }
 function up(v) { if (v && S.indoor && !onBalcony()) { say('From the balcony'); return false; } S.scopeIn = !!(v && S.indoor); stars(); const r = toggleScope(v); if (r && !raf) raf = requestAnimationFrame(tick); if (!r) S.scopeIn = false; return r; }
 register({ id: 'telescope', name: 'Telescope', takes: ['eyes', 'paws'],
-  icon: '<path d="M8 22l26-9 3 8-26 9z"/><path d="M34 13l5-2 3 8-5 2"/><path d="M8 22l-2 1 2 6 2-1"/><path d="M22 26l-6 14M24 25l6 15M23 26v14"/>',
+  icon: '<path d="M8.2 22.1l25.7-9 3.1 7.9-25.8 9.1-3.1-8.3"/><path d="M34 13.2l5-2 3 8-5 2"/><path d="M8.1 22.3l-2.1.9 2.1 6 2.1-.8"/><path d="M22 26.3l-6 13.9M24 25.3l6 14.8M23 26.2v13.9"/>',/* (drawn in ink, 2026-12-14) */
   owned: () => !!STATS.telescope, onGive: () => { if (!STATS.telescope) { STATS.telescope = true; saveProgress(); } },
   active: () => !!S.scope, use: () => up(!S.scope), stop: () => up(false) });
 addEventListener('miko-telescope', () => give('telescope'));/* (5 places: into the bag, its card, a free pocket) */

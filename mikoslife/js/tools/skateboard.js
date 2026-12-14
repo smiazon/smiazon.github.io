@@ -96,6 +96,6 @@ onFrame((dt, t, add) => { if (!K.on && K.k <= 0) return; const now = performance
     K.d += dog.speed * dt; if (K.d >= K.seamAt && dog.grounded) { const step = surf === 'wood' ? 0.6 : surf === 'stone' ? 7 : surf === 'soft' ? 99 : 1.5; K.d = 0; K.seamAt = step * (0.85 + Math.random() * 0.3); v.seam(); } } });
 /* (no frame chain of its own: tools/held.js runs it inside the dog's frame, actors.js) */
 register({ id: 'skateboard', name: 'Skateboard', takes: ['paws', 'feet'],
-  icon: '<path d="M5 22c1.5 0 2.5 1.6 4.5 1.6h29c2 0 3-1.6 4.5-1.6"/><path d="M14 27v-3.4M34 27v-3.4"/><circle cx="14" cy="30.5" r="3.2"/><circle cx="34" cy="30.5" r="3.2"/><path d="M19 21.5h10"/>',
+  icon: '<path d="M4.8 21.8c1.6 0 2.6 1.7 4.7 1.7h29c2.1 0 3.1-1.7 4.7-1.7"/><path d="M14 27.2v-3.5M34 27.2v-3.5"/><path d="M15.9 28.1Q16.9 28.8 17.2 30.0Q17.4 31.2 16.8 32.3Q16.2 33.3 14.9 33.5Q13.8 34.1 12.7 33.6Q11.5 33.1 11.0 31.9Q10.5 30.8 11.1 29.7Q11.3 28.4 12.3 27.8Q13.4 27.2 14.6 27.4Q15.8 27.7 16.5 28.7"/><path d="M37.0 29.7Q37.5 30.9 37.0 32.0Q36.4 33.1 35.2 33.5Q34.1 34.1 33.0 33.6Q31.8 33.3 31.1 32.2Q30.6 31.1 30.9 29.9Q31.1 28.7 32.2 28.0Q33.1 27.2 34.4 27.3Q35.6 27.5 36.3 28.5Q37.2 29.4 37.1 30.6"/><path d="M19 21.4c3.4.2 6.7-.2 10 0"/>',/* (drawn in ink, 2026-12-14) */
   active: () => K.on, use: () => K.on ? off() : on(), stop: () => off() });
 window.__mikoSkate = Object.assign(K, { carry, build });/* (tests; tools/held.js: the board in her mouth) */

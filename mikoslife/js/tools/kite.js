@@ -63,6 +63,6 @@ let gen = 0; function loop(g = ++gen) { if (!(K.on || K.reel > 0) || g !== gen) 
     ta.setXYZ(i * 2, x - side.x * w, y, z - side.z * w); ta.setXYZ(i * 2 + 1, x + side.x * w, y, z + side.z * w); } ta.needsUpdate = true; K.tail.geometry.computeVertexNormals(); }
 setInterval(() => { if ((K.on || K.reel > 0) && performance.now() - K.last > 400) loop(); }, 400);/* (a stopped frame chain started again) */
 register({ id: 'kite', name: 'Kite', takes: ['paws', 'mouth'],
-  icon: '<path d="M24 5 L36 17 L24 37 L12 17 Z"/><path d="M24 5 V37 M12 17 H36"/><path d="M24 37c-3 2.5 3 4 0 6.5"/><path d="M21 40.5l-2 1.2 2 1.2M27 40.5l2 1.2-2 1.2"/>',
+  icon: '<path d="M24.4 5.2L36.2 17.1 24 37.2 11.8 17.2l12.9-12.4"/><path d="M24 6.2c-.3 10.2.2 20.3 0 30.6M12.6 17.3c7.6-.4 15.3.3 23-.3"/><path d="M24 37.2c-3 2.5 3 4 0 6.5"/><path d="M21 40.4l-2.1 1.3 2.1 1.2M27 40.4l2.1 1.3-2.1 1.2"/>',/* (drawn in ink, 2026-12-14) */
   active: () => K.on, use: () => K.on ? off() : on(), stop: () => off() });
 window.__mikoKite = Object.assign(K, { openSky, carry });/* (tests; tools/held.js: the folded kite and the spool) */

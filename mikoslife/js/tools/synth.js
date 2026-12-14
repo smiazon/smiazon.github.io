@@ -55,7 +55,7 @@ kEls.forEach((k, i) => { k.addEventListener('pointerdown', e => { e.preventDefau
 function up() { Y.out = true; Y.hold = S.camHold; S.camHold = true; el.classList.add('on'); paint(); try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} }
 function away() { if (!Y.out) return; Y.out = false; allOff(); el.classList.remove('on'); if (!document.body.classList.contains('icamon')) S.camHold = false; if (window.__mikoLock) window.__mikoLock(); }
 register({ id: 'synth', name: 'Pocket synth', takes: ['paws', 'music'],
-  icon: '<rect x="5" y="14" width="38" height="22" rx="3"/><path d="M5 22h38M12 22v14M19 22v14M26 22v14M33 22v14"/><circle cx="12" cy="18" r="1.4"/><circle cx="18" cy="18" r="1.4"/><path d="M28 18h10"/>',
+  icon: '<path d="M5.6 16.6c0-1.6 1-2.6 2.6-2.6h31.6c1.6 0 2.6 1 2.6 2.6v17c0 1.6-1 2.6-2.6 2.6H8.2c-1.6 0-2.6-1-2.6-2.6l-.1-17.8"/><path d="M5.8 22.2c12.2-.3 24.3.2 36.4-.1"/><path d="M12 22.3v13.6M19 22.1v13.8M26 22.3v13.6M33 22.1v13.8"/><path d="M13.3 18.5Q13.1 19.0 12.7 19.3Q12.2 19.5 11.7 19.3Q11.2 19.3 10.8 18.8Q10.5 18.4 10.6 17.9Q10.6 17.3 11.1 17.0Q11.4 16.6 11.9 16.6Q12.5 16.6 12.9 16.9Q13.3 17.2 13.3 17.8Q13.5 18.3 13.2 18.7"/><path d="M18.8 19.2Q18.3 19.5 17.8 19.4Q17.2 19.3 16.9 18.9Q16.6 18.5 16.6 18.0Q16.6 17.4 17.0 17.1Q17.3 16.6 17.8 16.6Q18.4 16.5 18.8 16.8Q19.2 17.1 19.3 17.7Q19.5 18.2 19.2 18.6Q19.0 19.1 18.5 19.3"/><path d="M28 18.1h10"/>',/* (drawn in ink, 2026-12-14) */
   active: () => Y.out, use: () => Y.out ? away() : up(), stop: away,
   key(e, p) { if (!Y.out) return false; if (e.code === 'F13' || e.code === 'F14') return false;
     if (p === 'Escape' || p === 'KeyC') { away(); return true; }

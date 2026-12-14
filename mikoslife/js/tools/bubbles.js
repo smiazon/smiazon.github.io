@@ -41,6 +41,6 @@ let gen = 0; function loop(g = ++gen) { if (g !== gen) return; if (!B.length) { 
   const G = K.pts.geometry; G.setDrawRange(0, n); G.attributes.position.needsUpdate = G.attributes.sz.needsUpdate = G.attributes.al.needsUpdate = true; react(dt); }
 setInterval(() => { if (B.length && performance.now() - K.last > 400) loop(); }, 400);/* (a stopped frame chain started again) */
 register({ id: 'bubbles', name: 'Bubbles', takes: ['mouth', 'paws'],
-  icon: '<circle cx="18" cy="26" r="9"/><circle cx="32" cy="15" r="6"/><circle cx="34" cy="33" r="4"/><path d="M14 23 a4 4 0 0 1 4 -3"/>',
+  icon: '<path d="M26.3 21.9Q27.8 25.2 26.4 28.5Q25.7 32.0 22.6 33.7Q19.6 35.7 16.1 35.1Q12.6 34.2 10.9 31.1Q8.5 28.4 9.1 24.9Q9.4 21.3 12.0 18.9Q14.9 16.7 18.4 17.3Q22.0 17.0 24.4 19.7Q27.0 22.1 27.3 25.7"/><path d="M37.9 16.2Q37.5 18.5 35.5 19.6Q33.8 21.3 31.5 21.1Q29.1 20.9 27.6 19.1Q26.0 17.4 26.2 15.1Q25.9 12.8 27.3 11.0Q28.9 9.2 31.3 9.0Q33.6 8.7 35.3 10.2Q37.4 11.4 38.0 13.6Q38.5 15.9 37.3 17.9"/><path d="M36.6 35.9Q35.6 37.0 34.0 37.0Q32.5 37.1 31.3 36.1Q30.2 35.0 30.1 33.5Q29.8 32.0 30.7 30.8Q31.5 29.4 33.0 29.0Q34.5 28.7 35.8 29.5Q37.2 30.1 37.7 31.6Q38.3 33.0 37.9 34.4Q37.3 35.9 35.8 36.4"/><path d="M13.6 23.4c.8-1.7 2.3-2.8 4.2-3.1"/><path d="M30 13.2c.5-.8 1.3-1.3 2.2-1.4"/>',/* (drawn in ink, 2026-12-14) */
   active: () => B.length > 0, use: () => blow(), stop: () => clear() });
 window.__mikoBubbles = Object.assign(K, { B });/* (tests) */

@@ -62,6 +62,6 @@ onFrame((dt, t) => { L.k += ((L.on ? 1 : 0) - L.k) * Math.min(1, dt * (L.on ? 5 
   L.moths.visible = dark > 0.5 && !S.indoor; if (L.moths.visible) { const a = L.moths.geometry.attributes.position; for (let i = 0; i < 5; i++) { const ph = t * (1.7 + i * 0.37) + i * 2.1, r = 0.09 + 0.05 * Math.sin(t * 2.3 + i);
       a.setXYZ(i, L.w.x + Math.cos(ph) * r, L.w.y + 0.02 + Math.sin(ph * 1.6 + i) * 0.05, L.w.z + Math.sin(ph) * r); } a.needsUpdate = true; } });
 register({ id: 'lantern', name: 'Lantern', takes: ['mouth'],
-  icon: '<path d="M19 12a5 5 0 0 1 10 0"/><path d="M17 17h14l-2-4h-10z"/><path d="M18 17v17M30 17v17"/><path d="M16 34h16v3H16z"/><path d="M24 22c-2 2.4-2 5 0 6.5 2-1.5 2-4.1 0-6.5z"/>',
+  icon: '<path d="M19 12.6c0-3 2.2-5.1 5-5.1s5 2.1 5 5.1"/><path d="M16.6 17.4h14.9l-2.3-4.5H18.8l-2.4 4.7"/><path d="M18.1 17.6c-.3 5.5.2 11 0 16.6M29.9 17.6c.3 5.5-.2 11 0 16.6"/><path d="M15.6 34.2h16.9v3.1H15.5v-3.3"/><path d="M24 22.2c-2 2.4-2.1 5-.1 6.6 2-1.6 2.1-4.2.1-6.6z" fill="currentColor" fill-opacity=".3"/>',/* (drawn in ink, 2026-12-14) */
   active: () => L.on, use: () => light(!L.on), stop: () => light(false) });
 window.__mikoLantern = L;/* (tests) */

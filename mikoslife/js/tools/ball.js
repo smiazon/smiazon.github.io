@@ -67,7 +67,7 @@ function place() { const m = B.m; m.position.copy(B.p); const sh = m.userData.sh
 
 /* (2026-12-13, the owner: G is the tools' key now: inventory.js act() kicks it when it's at her paws, calls it back from afar) */
 register({ id: 'ball', name: 'Soccer ball', takes: ['feet'],
-  icon: '<circle cx="24" cy="24" r="16"/><path d="M24 17l6 4.5-2.3 7h-7.4l-2.3-7z"/><path d="M24 17V8M30 21.5l8.5-3M27.7 28.5l5 7.5M20.3 28.5l-5 7.5M18 21.5l-8.5-3"/>',
+  icon: '<path d="M31.5 9.3Q37.0 12.4 39.0 18.4Q41.4 24.3 38.3 29.9Q36.6 36.0 31.0 38.9Q25.1 41.4 19.1 39.3Q13.0 37.5 10.5 31.7Q6.7 26.5 7.9 20.3Q9.6 14.2 15.0 10.8Q20.1 7.0 26.2 8.6Q32.6 8.9 36.8 13.6"/><path d="M24 17.3l6 4.4-2.2 6.9h-7.5l-2.2-6.9z"/><path d="M24 17.3V8.4M30 21.7l8.3-2.9M27.8 28.6l4.8 7.2M20.3 28.6l-4.8 7.2M18 21.7l-8.4-3"/>',/* (drawn in ink, 2026-12-14) */
   active: () => B.out, near: () => B.out && B.call <= 0 && dist() < 1.3,
   use: () => { if (!B.out) { drop(); thud(0.1, 180); return; } if (B.call > 0) return; if (dist() < 1.3) kick(); else callBack(); },
   stop: () => { if (B.out && B.call <= 0) callBack(); } });

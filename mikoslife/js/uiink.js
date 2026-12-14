@@ -186,3 +186,4 @@ function hookQuest() { const t = document.getElementById('qtrack'); if (!t) retu
   new MutationObserver(() => { const now = { ti: ti.textContent, L: lines() }; if (now.ti === was.ti && now.ti) { const gone = was.L.filter(x => !now.L.includes(x)); if (gone.length && +getComputedStyle(t).opacity > 0.05) strike(gone[0]); } was = now; })
     .observe(t, { childList: true, subtree: true, characterData: true }); }
 hook(); hookQuest();
+import('./uiink_phone.js').catch(() => {});/* (2026-12-14, the owner: the smiphone in ink too) */

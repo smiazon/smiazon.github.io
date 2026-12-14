@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Literata (the e-ink page's book face) · Inter (UI) · JetBrains Mono (keys, numbers, terminal bits) · Fredoka (the radio only) · Cormorant + VT323 stay for the canvas-drawn maps -->
-<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,300..600;1,7..72,300..600&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Josefin+Sans:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300;1,500&family=VT323&family=Silkscreen&family=Caveat+Brush&family=Zen+Old+Mincho:wght@400;700&family=Nunito:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,300..600;1,7..72,300..600&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Josefin+Sans:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Fredoka:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300;1,500&family=VT323&family=Silkscreen&family=Caveat+Brush&family=Zen+Old+Mincho:wght@400;700&family=IM+Fell+English:ital@0;1&family=Nunito:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ---- Miko UI system: clean and sharp, one look over all the worlds ----
    flat dark glass, 1px hairlines, 2–4 px corners, one accent (amber), Inter for words, JetBrains Mono for keys and numbers.
@@ -247,6 +247,7 @@ body #petcard .seal{border-radius:2px}body #petcard .k{font:600 11px var(--mk-sa
 <style>#loading .press .pt{display:none}html.touch #loading .press .pk{display:none}html.touch #loading .press .pt{display:inline}</style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><!-- (2026-12-14, the owner: paper and ink) the pressed ink of the titles (#mminkT: a rough edge, a hair of bleed, patchy) and of the menu's blot (#mminkS) --><filter id="mminkT" x="-3%" y="-8%" width="106%" height="116%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation=".45" result="b"/><feComponentTransfer in="b" result="c"><feFuncA type="table" tableValues="0 0 .55 1 1"/></feComponentTransfer><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="3" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.62" result="m"/><feComposite in="c" in2="m" operator="in"/></filter><filter id="mminkS" x="-8%" y="-14%" width="116%" height="128%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6" result="c"/><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="9" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.62" result="m"/><feComposite in="c" in2="m" operator="in"/></filter></svg>
 <canvas id="c"></canvas>
 <div id="loading"><video id="introVid" poster="assets/intro.jpg" muted autoplay playsinline loop preload="auto" disablepictureinpicture disableremoteplayback oncanplay="this.dataset.ok='1'" onerror="if(!this.dataset.fb&&!this.dataset.low){this.dataset.fb=1;this.src='assets/intro.webm';}else{this.dataset.ok='0';this.style.display='none'}"></video><script>{/* phones (the same test as js/quality.js, which loads later): the small film, 960×540 at 30 fps (5 MB, not 54); without it, the poster */
 const v=document.getElementById('introVid'),u=navigator.userAgent||'',q=(new URLSearchParams(location.search).get('quality')||'').toLowerCase(),m=s=>{try{return matchMedia(s).matches}catch(e){return false}};
@@ -258,13 +259,13 @@ if(low)v.dataset.low='1';v.src=low?'assets/intro_m.mp4':'assets/intro.mp4';/* (2
     <script>/* the greyhound draws itself on a canvas run by a worker: its frames never wait on the main thread, which is busy building the city
        (the CSS stroke animation stuttered under it). Same pen line, timing and glow; the SVG stays where workers can't draw. */
     try{const sv=document.getElementById('houndSvg'),cv=document.getElementById('houndCv'),pa=sv.querySelector('path');if(!cv.transferControlToOffscreen||!window.Worker)throw 0;
-      const dpr=Math.min(3,window.devicePixelRatio||1),W=Math.round(138*dpr),H=Math.round(86*dpr);cv.width=W;cv.height=H;const L=pa.getTotalLength(),col=(getComputedStyle(document.documentElement).getPropertyValue('--mk-gold')||'#e8b664').trim();
+      const dpr=Math.min(3,window.devicePixelRatio||1),W=Math.round(138*dpr),H=Math.round(86*dpr);cv.width=W;cv.height=H;const L=pa.getTotalLength(),col='#1d1b18';/* (2026-12-14, the owner: the intro in ink on paper, like the menu) */
       const src=`let c,W,H,P,L,col,dpr,t0;const raf=self.requestAnimationFrame?f=>requestAnimationFrame(f):f=>setTimeout(()=>f(performance.now()),16);
       const bz=x=>{let t=x;for(let i=0;i<10;i++){const e=3*.45*t*(1-t)*(1-t)+3*.35*t*t*(1-t)+t*t*t-x,d=3*.45*(1-t)*(1-t)+6*(.35-.45)*t*(1-t)+3*(1-.35)*t*t;if(Math.abs(d)<1e-6)break;t=Math.min(1,Math.max(0,t-e/d));}return 3*.05*t*(1-t)*(1-t)+3*t*t*(1-t)+t*t*t;};
       onmessage=e=>{const d=e.data;c=d.c.getContext('2d');W=d.W;H=d.H;dpr=d.dpr;P=new Path2D(d.p);L=d.L;col=d.col;t0=performance.now();raf(f);};
       function f(now){const s=(now-t0)/1000,p=bz(Math.min(1,Math.max(0,(s-0.6)/3.2)));let gb=0,ga=0;if(s>3.6){const g=Math.min(1,(s-3.6)/1.4);if(g<.5){gb=18*g;ga=1.5*g;}else{gb=9-12*(g-.5);ga=.75-.8*(g-.5);}}
-        c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);const k=118*dpr/150;c.setTransform(k,0,0,k,10*dpr,10*dpr);c.lineWidth=1.4;c.lineCap='round';c.lineJoin='round';c.strokeStyle=col;
-        if(gb>0.05){c.shadowColor='rgba(232,182,100,'+ga.toFixed(3)+')';c.shadowBlur=gb*dpr;}else c.shadowBlur=0;if(p>0){c.setLineDash([L*p+0.01,L+2]);c.stroke(P);}if(s<5.3)raf(f);}`;
+        c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);const k=118*dpr/150;c.setTransform(k,0,0,k,10*dpr,10*dpr);c.lineWidth=2.1;c.lineCap='round';c.lineJoin='round';c.strokeStyle=col;
+        if(gb>0.05&&col!=='#1d1b18'){c.shadowColor='rgba(232,182,100,'+ga.toFixed(3)+')';c.shadowBlur=gb*dpr;}else c.shadowBlur=0;if(p>0){c.setLineDash([L*p+0.01,L+2]);c.stroke(P);}if(s<5.3)raf(f);}`;
       const wk=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'}))),oc=cv.transferControlToOffscreen();wk.postMessage({c:oc,W,H,dpr,p:pa.getAttribute('d'),L,col},[oc]);document.documentElement.classList.add('hcv');}catch(e){}</script>
     <h1>Miko's Life</h1>
     <div class="press"><span class="pk">press any key</span><span class="pt">tap to start</span></div>
@@ -1564,68 +1565,86 @@ const go=()=>{document.querySelectorAll(SEL).forEach(watch);new MutationObserver
 document.readyState==='loading'?addEventListener('DOMContentLoaded',go):go();})();</script>
 <style id="bigwalk">
 /* =====================================================================================================================
-   THE MAIN MENU, FULL SCREEN (2026-12-14, the owner: "make it full screen, make it inspired by the bigwalk"). The menu's own scene
-   (js/menustage.js) fills the window; the menu is laid over it on the wall, left (on a tall screen: centred, Miko under it). The title
-   on three soft round blobs of flat paint, the list in serif capitals between two thin rules, the chosen word on a blob of its own that
-   slides along (js/mainmenu.js placeBlob). Our colours: the lamp's yellow, a red-orange, a warm blue, the night's navy for ink.
+   THE MAIN MENU ON PAPER (2026-12-14, the owner: "inspired by the bigwalk", then "white paper or ink pressed vibe instead"). The menu's
+   own page (js/menustage.js) fills the window: warm paper, a little living ink. Laid over it, centred: the title pressed in black ink
+   (IM Fell English, roughened and left patchy by #mminkT), the list in serif capitals between two thin debossed rules, the chosen word
+   in paper on a blot of ink that slides along (js/mainmenu.js placeBlob). A page (Carnet, Settings...) opens on its own sheet to the
+   right and the menu steps left to make room. Once a choice is made the menu lifts off and the page draws the loading line.
    ===================================================================================================================== */
-#mainmenu.bw{--bw-ink:#16183a;--bw-cream:#f4ecdb;--bw-y:#f2c351;--bw-o:#e5643f;--bw-b:#4f7ec6;--bw-sel:#f3d98a;--bw-caps:'Cormorant Garamond','Literata',Georgia,serif}
-html:root body #mainmenu.bw,html:root body #mainmenu.bw .mk-brand{color:var(--bw-cream)!important;text-shadow:none!important}
+#mainmenu.bw{--pp:#f1ece1;--pi:#1d1b18;--pi2:#57514a;--pi3:#8c857a;--bw-caps:'Cormorant Garamond','Literata',Georgia,serif;--bw-title:'IM Fell English','Cormorant Garamond',Georgia,serif;--bw-mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+html:root body #mainmenu.bw,html:root body #mainmenu.bw .mk-brand{color:var(--pi)!important;text-shadow:none!important}
 html:root body #mainmenu.bw::before{display:none!important}
-html:root body #mainmenu.bw .shade{inset:0!important;width:auto!important;right:0!important;box-shadow:none!important;background:radial-gradient(ellipse 44% 72% at 25% 50%,rgba(7,8,22,.62) 0,rgba(7,8,22,.34) 58%,rgba(7,8,22,0) 100%),linear-gradient(0deg,rgba(5,6,16,.45),rgba(5,6,16,0) 26%)!important}
-html:root body #mainmenu.bw .shade::before,html:root body #mainmenu.bw .shade::after{display:none!important}
-html:root body #mainmenu.bw .vig{left:0!important;background:radial-gradient(130% 110% at 50% 48%,transparent 58%,rgba(3,3,10,.5) 100%)!important}
-html:root body #mainmenu.bw.incard .shade{background:rgba(6,7,18,.5)!important;transition:background .3s}
-html:root body #mainmenu.bw .mk-brand{position:absolute!important;inset:0 auto 0 0!important;top:0!important;bottom:0!important;width:50vw!important;max-width:none!important;box-sizing:border-box;padding:max(6vh,24px) 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;filter:none!important}
+html:root body #mainmenu.bw .shade{inset:0!important;width:auto!important;right:0!important;box-shadow:none!important;background:transparent!important}
+html:root body #mainmenu.bw .shade::before,html:root body #mainmenu.bw .shade::after,html:root body #mainmenu.bw .vig{display:none!important}
+html:root body #mainmenu.bw .mk-brand{position:absolute!important;inset:0 auto 0 0!important;top:0!important;bottom:0!important;width:100vw!important;max-width:none!important;box-sizing:border-box;padding:max(6vh,24px) 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;filter:none!important;transition:width .55s cubic-bezier(.3,.7,.2,1),opacity .6s ease!important}
 html:root body #mainmenu.bw .uline,html:root body #mainmenu.bw .carnet{display:none!important}
-/* the title on its three blobs */
-html:root body #mainmenu.bw .bwt{position:relative;display:inline-block;padding:0 .12em;animation:uiRise .7s var(--ui-out) backwards}
-html:root body #mainmenu.bw .bwt .blobs{position:absolute;left:-15%;top:-56%;width:130%;height:212%;z-index:0;overflow:visible;pointer-events:none}
-html:root body #mainmenu.bw .bwt .blobs path{opacity:.95}
-html:root body #mainmenu.bw .bwt .b1{fill:var(--bw-y)}html:root body #mainmenu.bw .bwt .b2{fill:var(--bw-o)}html:root body #mainmenu.bw .bwt .b3{fill:var(--bw-b)}
-html:root body #mainmenu.bw .bwt h1{position:relative;z-index:1;margin:0!important;font:italic 600 clamp(52px,6.4vw,104px)/1.02 'Fraunces',var(--ek-serif)!important;font-variation-settings:'SOFT' 100,'WONK' 1,'opsz' 144!important;letter-spacing:-.025em!important;color:var(--bw-ink)!important;text-shadow:none!important;white-space:nowrap;filter:url(#mkwob);animation:none!important}
-/* the list between two thin rules */
-html:root body #mainmenu.bw .bwr{display:block;width:min(280px,64vw);height:6px;margin:clamp(44px,9vh,84px) auto 0}
+/* the title, pressed */
+html:root body #mainmenu.bw .bwt{position:relative;display:inline-block;padding:0 .1em;animation:uiRise .7s var(--ui-out) backwards}
+html:root body #mainmenu.bw .bwt h1{position:relative;margin:0!important;font:400 clamp(54px,7vw,112px)/1.05 var(--bw-title)!important;font-variation-settings:normal!important;letter-spacing:-.005em!important;color:var(--pi)!important;text-shadow:none!important;white-space:nowrap;filter:url(#mminkT);animation:none!important}
+/* the list between two thin rules, pressed into the paper */
+html:root body #mainmenu.bw .bwr{display:block;width:min(280px,64vw);height:6px;margin:clamp(40px,8vh,76px) auto 0}
 html:root body #mainmenu.bw .bwr.b{margin-top:10px}
-html:root body #mainmenu.bw .bwr svg{display:block;width:100%;height:100%;overflow:visible;filter:url(#mkwob)}
-html:root body #mainmenu.bw .bwr path{fill:none;stroke:rgba(244,236,219,.5);stroke-width:1.2;vector-effect:non-scaling-stroke}
+html:root body #mainmenu.bw .bwr svg{display:block;width:100%;height:100%;overflow:visible;filter:url(#mkwob) drop-shadow(0 1px 0 rgba(255,255,255,.9))}
+html:root body #mainmenu.bw .bwr path{fill:none;stroke:rgba(29,27,24,.62);stroke-width:1.1;vector-effect:non-scaling-stroke}
 html:root body #mainmenu.bw nav{position:relative;display:flex!important;flex-direction:column;align-items:center;gap:0!important;margin:10px auto 0!important;width:auto!important;min-width:260px;max-width:90vw}
-html:root body #mainmenu.bw nav button{position:relative;z-index:1;display:block!important;width:auto!important;text-align:center!important;padding:7px 20px!important;font:500 21px/1.2 var(--bw-caps)!important;letter-spacing:.22em!important;text-transform:uppercase!important;font-style:normal!important;color:rgba(244,236,219,.86)!important;background:transparent!important;text-shadow:0 1px 10px rgba(0,0,0,.5);transition:color .25s,opacity .3s!important}
+html:root body #mainmenu.bw nav button{position:relative;z-index:1;display:block!important;width:auto!important;text-align:center!important;padding:7px 20px!important;font:500 21px/1.2 var(--bw-caps)!important;letter-spacing:.22em!important;text-transform:uppercase!important;font-style:normal!important;color:var(--pi)!important;background:transparent!important;text-shadow:0 1px 0 rgba(255,255,255,.7);transition:color .25s,opacity .3s!important}
 html:root body #mainmenu.bw nav button[hidden]{display:none!important}
 html:root body #mainmenu.bw nav button.lead{font-size:21px!important;padding:7px 20px!important}
-html:root body #mainmenu.bw nav button.sel{color:var(--bw-ink)!important;text-shadow:none!important;font-style:normal!important}
-html:root body #mainmenu.bw nav button:focus-visible{outline:1px solid rgba(244,236,219,.5)!important;outline-offset:2px}
-html:root body #mainmenu.bw nav button small{display:block;margin-top:3px!important;font:italic 400 15px/1.2 var(--bw-caps)!important;letter-spacing:.03em!important;text-transform:none!important;color:rgba(244,236,219,.62)!important;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+html:root body #mainmenu.bw nav button.sel{color:var(--pp)!important;text-shadow:none!important;font-style:normal!important}
+html:root body #mainmenu.bw nav button:focus-visible{outline:1px solid rgba(29,27,24,.4)!important;outline-offset:2px}
+html:root body #mainmenu.bw nav button small{display:block;margin-top:3px!important;font:italic 400 15px/1.2 var(--bw-caps)!important;letter-spacing:.03em!important;text-transform:none!important;color:var(--pi2)!important;text-shadow:0 1px 0 rgba(255,255,255,.6)}
 html:root body #mainmenu.bw nav button em,html:root body #mainmenu.bw nav .miko,html:root body #mainmenu.bw nav .mkmark{display:none!important}
 html:root body #mainmenu.bw nav .sep{height:8px!important}html:root body #mainmenu.bw nav .sep::after{display:none!important}
-/* the chosen word's blob */
+/* the chosen word's blot of ink */
 html:root body #mainmenu.bw .bwsel{position:absolute;left:0;top:0;z-index:0;pointer-events:none;opacity:0;transform-origin:50% 50%;transition:transform .38s cubic-bezier(.3,.8,.3,1),width .38s cubic-bezier(.3,.8,.3,1),height .38s,opacity .3s}
 html:root body #mainmenu.bw .bwsel.on{opacity:1}
 html:root body #mainmenu.bw .bwsel svg{display:block;width:100%;height:100%;overflow:visible}
-html:root body #mainmenu.bw .bwsel path{fill:var(--bw-sel)}
-html:root body #mainmenu.bw.chosen .bwsel{opacity:.85}
-html:root body #mainmenu.bw .confirm{margin:16px auto 0!important;width:auto!important;text-align:center;font:italic 400 18px/1.3 var(--bw-caps)!important;color:var(--bw-sel)!important;text-shadow:0 1px 8px rgba(0,0,0,.6)}
-html:root body #mainmenu.bw .wake{margin:12px auto 0!important;width:180px}
-html:root body #mainmenu.bw .wake b{background:rgba(244,236,219,.7)!important}
+html:root body #mainmenu.bw .bwsel path{fill:var(--pi)}
+html:root body #mainmenu.bw .confirm{margin:16px auto 0!important;width:auto!important;text-align:center;font:italic 400 18px/1.3 var(--bw-caps)!important;color:var(--pi)!important;text-shadow:none!important}
+html:root body #mainmenu.bw .wake{margin:14px auto 0!important;width:120px}
+html:root body #mainmenu.bw .wake b{height:1px;background:rgba(29,27,24,.45)!important}
 /* the corners: the sound switch, the studio, the version */
-html:root body #mainmenu.bw .foot{left:var(--sa-l)!important;right:auto!important;bottom:var(--sa-b)!important;width:auto!important;filter:none!important}
-html:root body #mainmenu.bw .snd{font:500 13px/1 var(--bw-caps)!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:rgba(244,236,219,.62)!important;text-shadow:0 1px 6px rgba(0,0,0,.6)}
-html:root body #mainmenu.bw .snd:hover,html:root body #mainmenu.bw .snd:focus-visible{color:var(--bw-cream)!important}
-html:root body #mainmenu.bw .snd kbd{color:var(--bw-cream)!important;border-color:rgba(244,236,219,.4)!important;background:transparent!important}
-html:root body #mainmenu.bw .sig{font:500 12px/1 var(--bw-caps)!important;letter-spacing:.26em;color:rgba(244,236,219,.55)!important}
-html:root body #mainmenu.bw .ver{position:absolute;top:var(--sa-t);right:var(--sa-r);z-index:4;pointer-events:none;font:500 12px/1 var(--bw-caps);letter-spacing:.2em;color:rgba(244,236,219,.42);text-shadow:0 1px 6px rgba(0,0,0,.5)}
+html:root body #mainmenu.bw .foot{left:var(--sa-l)!important;right:auto!important;bottom:var(--sa-b)!important;width:auto!important;filter:none!important;transition:opacity .5s}
+html:root body #mainmenu.bw .snd{font:500 13px/1 var(--bw-caps)!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:var(--pi2)!important;text-shadow:none!important;border:0!important;padding:6px 0!important}
+html:root body #mainmenu.bw .snd:hover,html:root body #mainmenu.bw .snd:focus-visible{color:var(--pi)!important}
+html:root body #mainmenu.bw .snd kbd{color:var(--pi)!important;border-color:rgba(29,27,24,.45)!important;background:transparent!important;box-shadow:none!important}
+html:root body #mainmenu.bw .sig{font:500 12px/1 var(--bw-caps)!important;letter-spacing:.26em;color:var(--pi2)!important;text-shadow:none!important;transition:opacity .5s}
+html:root body #mainmenu.bw .ver{position:absolute;top:var(--sa-t);right:var(--sa-r);z-index:4;pointer-events:none;font:400 11px/1 var(--bw-mono);letter-spacing:.04em;color:var(--pi2);transition:opacity .4s}
 html:root body #mainmenu.bw.incard .ver{opacity:0}
-/* a page (Carnet, Settings...) takes the right half, over the window */
-@media (min-width:981px){html:root body #mainmenu.bw .card{left:52vw!important;right:var(--sa-r)!important;top:max(8vh,40px)!important;bottom:max(8vh,48px)!important}
+/* chosen: the menu lifts off the page, the loading line takes it (js/menustage.js) */
+html:root body #mainmenu.bw.chosen .mk-brand,html:root body #mainmenu.bw.chosen .foot,html:root body #mainmenu.bw.chosen .sig,html:root body #mainmenu.bw.chosen .ver{opacity:0!important;pointer-events:none}
+/* a page (Carnet, Settings...) on its own sheet, the menu stepping left */
+html:root body #mainmenu.bw .card{background:var(--ek-grain),#f7f3eb!important;box-shadow:0 1px 2px rgba(29,27,24,.14),0 14px 36px rgba(80,62,34,.12)!important}
+html:root body #mainmenu.bw .bwt h1{transition:transform .55s cubic-bezier(.3,.7,.2,1)}
+@media (min-width:981px){html:root body #mainmenu.bw.incard .mk-brand{width:50vw!important}html:root body #mainmenu.bw.incard .bwt h1{transform:scale(.8)}
+  html:root body #mainmenu.bw .card{left:52vw!important;right:var(--sa-r)!important;top:max(8vh,40px)!important;bottom:max(8vh,48px)!important}
   html:root body #mainmenu.bw[data-card=settings] .card,html:root body #mainmenu.bw[data-card=keys] .card{bottom:auto!important;max-height:calc(100vh - 2 * max(8vh,44px))}}
-/* a tall or narrow window: the menu centred, high, Miko asleep under it */
-@media (max-aspect-ratio:11/10){
-  html:root body #mainmenu.bw .mk-brand{width:100vw!important;justify-content:flex-start;padding-top:max(9vh,36px)}
-  html:root body #mainmenu.bw .shade{background:radial-gradient(ellipse 80% 52% at 50% 34%,rgba(7,8,22,.66) 0,rgba(7,8,22,.3) 62%,rgba(7,8,22,0) 100%),linear-gradient(0deg,rgba(5,6,16,.4),rgba(5,6,16,0) 24%)!important}
-  html:root body #mainmenu.bw .bwr{margin-top:clamp(40px,7vh,64px)}}
-@media (max-height:600px){html:root body #mainmenu.bw .mk-brand{justify-content:flex-start;padding-top:16px}html:root body #mainmenu.bw .bwt h1{font-size:44px!important}html:root body #mainmenu.bw .bwr{margin-top:28px}html:root body #mainmenu.bw nav button{padding:4px 18px!important;font-size:17px!important}}
+/* a tall or narrow window: the menu a little higher */
+@media (max-aspect-ratio:11/10){html:root body #mainmenu.bw .mk-brand{padding-bottom:max(12vh,48px)}}
+@media (max-height:600px){html:root body #mainmenu.bw .mk-brand{justify-content:flex-start;padding-top:16px}html:root body #mainmenu.bw .bwt h1{font-size:46px!important}html:root body #mainmenu.bw .bwr{margin-top:22px}html:root body #mainmenu.bw nav button{padding:4px 18px!important;font-size:17px!important}}
 @media (max-width:980px){html:root body #mainmenu.bw.incard .mk-brand{opacity:0;pointer-events:none}}
-@media (prefers-reduced-motion:reduce){html:root body #mainmenu.bw .bwsel{transition:opacity .2s!important}html:root body #mainmenu.bw .bwt{animation:none}}
+@media (prefers-reduced-motion:reduce){html:root body #mainmenu.bw .bwsel{transition:opacity .2s!important}html:root body #mainmenu.bw .bwt{animation:none}html:root body #mainmenu.bw .mk-brand{transition:opacity .3s!important}}
+/* =====================================================================================================================
+   THE INTRO ON PAPER (2026-12-14, the owner: "re do the intro so it uses different filters ... the colors of the miko's life and
+   press any key and sound on (n) and the miko icon drawing, to match ... the main menu"). The film is printed in ink on the menu's paper:
+   grey, turned over (the night sky is the paper, the city's lights the ink), hard, a little warm, multiplied onto the sheet, a fine dot screen over it like a riso print, its
+   edges bleeding into the page (no black bars). The greyhound draws itself in black ink and boils a little (#mkwob); the title is
+   the menu's pressed ink, "press any key" and the sound hint in the menu's capitals. After the first key the menu's page simply
+   comes up over it (js/menustage.js): one sheet, no dark flash.
+   ===================================================================================================================== */
+html:root body #loading{background:#f1ece1;--mk-cream:#1d1b18;--mk-gold:#1d1b18;--mk-muted:#57514a;--mk-faint:#8c857a;--mk-hair:rgba(29,27,24,.2);--mk-hair-2:rgba(29,27,24,.3);--mk-hair-gold:rgba(29,27,24,.5)}
+html:root body #loading .lb{display:none!important}
+html:root body #introVid{filter:grayscale(1) invert(1) contrast(1.5) brightness(1.06) sepia(.14);opacity:.62;mix-blend-mode:multiply;transform:none!important;transition:none}
+html:root body #loading::before,html:root body.titledone #loading::before{background:radial-gradient(circle at 50% 50%,rgba(241,236,225,0) 40%,rgba(241,236,225,.16) 48%) 0 0/3px 3px,radial-gradient(ellipse 72% 66% at 50% 50%,rgba(241,236,225,0) 52%,rgba(241,236,225,.82) 86%,#f1ece1 100%)!important}
+html:root body #loading::after{mix-blend-mode:multiply;opacity:.12}
+html:root body #loading .ttl h1{font:400 clamp(60px,9vw,132px)/1.05 'IM Fell English','Cormorant Garamond',Georgia,serif!important;font-variation-settings:normal!important;letter-spacing:-.005em;color:#1d1b18!important;text-shadow:none!important;filter:url(#mminkT)}
+html:root body #loading .ttl .hound{stroke:#1d1b18!important;stroke-width:2!important;filter:url(#mkwob)}
+html:root body #loading .ttl .houndc{filter:url(#mkwob)}
+html:root body #loading .ttl .press span{font:500 14px/1.2 'Cormorant Garamond','Literata',Georgia,serif!important;letter-spacing:.3em!important;text-transform:uppercase!important;color:#3a3631!important;text-shadow:0 0 3px #f1ece1,0 0 10px #f1ece1,0 0 18px #f1ece1}
+html:root body #loading .ldhint{font:500 13px/1 'Cormorant Garamond','Literata',Georgia,serif!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:#3a3631!important;text-shadow:0 0 3px #f1ece1,0 0 10px #f1ece1!important}
+html:root body #loading kbd{color:#1d1b18!important;background:transparent!important;border-color:rgba(29,27,24,.45)!important;box-shadow:none!important}
+html:root body #loading #loadbar{background:rgba(29,27,24,.5)!important;opacity:1}
+@media (prefers-reduced-motion:reduce){html:root body #loading .ttl .hound,html:root body #loading .ttl .houndc{filter:none}}
 </style>
 </body>
 </html>

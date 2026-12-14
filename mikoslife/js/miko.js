@@ -341,12 +341,12 @@ function earDyn(dog,dt){const a=accOf(ED,D.head,dog,dt),k=1-Z.fly;spring(ED.o,0,
    onto her hind legs (root order YXZ: the pitch her own, under the yaw), leaning into the run with speed; the hind legs from their stand,
    swinging, the knee folding through the swing; the front legs as arms, elbows bent, against the legs; the neck takes most of the pitch
    back so she still looks ahead; set down on her hind paws. Laid over the frame's own pose; BPK for tuning */
-const BP={P:0,on:false,k:0,ph:0},BPK=window.__mikoBPK={th:1.36,lean:0.1,leg:0.5,knee:0.95,arm:0.75,elb:1.1,neck:0.85,hs:1,ks:1,as:1,es:1,hz:2.3,hzs:0.24,bob:0.045,nod:0.14};
+const BP={P:0,on:false,k:0,ph:0},BPK=window.__mikoBPK={th:1.36,lean:0.1,leg:0.5,knee:0.95,arm:0.75,elb:1.1,neck:0.85,hs:1,ks:1,as:1,es:1,hz:2.3,hzs:0.24,hzMax:3.3,setK:28,bob:0.045,nod:0.14};
 /* (2026-12-13, the owner: "make the running cuter") a bouncy little upright trot: short quick steps, the front paws swinging happily,
    the head bobbing, a hop in every step (the ears flopping and the tail wagging: poseMiko, after the ears) */
 function biped(dog,dt,sp,gr){const k=clamp(dog.biped||0,0,1),R=D.root;BP.k=k;
-  if(k<0.001){if(BP.on){R.rotation.x=0;BP.on=false;}return;}if(!BP.on){R.rotation.order='YXZ';BP.on=true;}const K=BPK;
-  const run=clamp(sp/7,0,1),mv=clamp(sp/0.5,0,1);if(sp>0.08)BP.P=(BP.P+dt*(K.hz+sp*K.hzs))%1;const ph=TAU*BP.P;BP.ph=ph;
+  if(k<0.001){if(BP.on){R.rotation.x=0;BP.on=false;BP.on2=false;}return;}if(!BP.on){R.rotation.order='YXZ';BP.on=true;}const K=BPK;
+  const run=clamp(sp/7,0,1),mv=clamp(sp/0.5,0,1);if(sp>0.08)BP.P=(BP.P+dt*Math.min(K.hz+sp*K.hzs,K.hzMax))%1;/* (2026-12-13, the owner: the jitter: at a full run the steps came 9 a second, a buzz; the cadence capped, the stride longer instead) */const ph=TAU*BP.P;BP.ph=ph;
   const th=(K.th-K.lean*run)*k;R.rotation.x=-th;
   D.legs.forEach((L,i)=>{const h=L.hind,s0=R0.std[i],pp=ph+(L.side>0?0:PI);let q;
     if(h){const sw=Math.sin(pp)*K.leg*(0.5+0.5*run)*mv,kn=(0.25+0.75*Math.max(0,Math.sin(pp+1.1)))*K.knee*mv+(gr?0:0.5);q=[s0[0]+K.hs*(th+sw-0.12*kn),s0[1]+K.ks*kn,s0[2]-K.ks*kn*0.6,s0[3]];}/* (knees up, little steps) */
@@ -355,7 +355,9 @@ function biped(dog,dt,sp,gr){const k=clamp(dog.biped||0,0,1),R=D.root;BP.k=k;
     if(!h)L.hip.rotation.z=lerp(L.hip.rotation.z,L.side*0.18,k);});
   const nx=th*K.neck+Math.sin(2*ph)*K.nod*mv*k;D.neck.rotation.x+=nx;queueMicrotask(()=>{D.neck.rotation.x-=nx;});/* (the head bobbing with each step) */
   R.updateMatrixWorld(true);let mn=Infinity;for(const L of D.legs)if(L.hind){L.paw.getWorldPosition(_p);mn=Math.min(mn,_p.y);}
-  if(mn<Infinity)R.position.y+=(dog.pos.y+0.012-mn)*k+K.bob*Math.abs(Math.sin(ph))*mv*k;R.updateMatrixWorld(true);}
+  /* (2026-12-13, the jitter) set down on the lower hind paw, eased over a few hundredths of a second (the lower paw changing hands at each
+     crossing was a kink a frame), and the hop a smooth rise and fall (sin², softer at a run), not a bounce with a corner at the bottom */
+  if(mn<Infinity){const off=(dog.pos.y+0.012-mn)*k;BP.off=BP.on2?damp(BP.off,off,K.setK,dt):off;BP.on2=true;const hs=Math.sin(ph);R.position.y+=BP.off+K.bob*(1-0.4*run)*hs*hs*mv*k;}else BP.on2=false;R.updateMatrixWorld(true);}
 // ------------------------------------------------------------ every frame, after updateDog
 export function poseMiko(dog,dt,t){if(!D)return;
   const fly=!!S.mikoFly,gr=dog.grounded&&!fly,sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed,gk=sp<0.08?0:sp<1.9?1:sp<5.2?2:3,still=sp<0.1&&gr&&!dog.mv;

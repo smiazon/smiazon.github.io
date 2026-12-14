@@ -1,7 +1,7 @@
 // ============================================================================
 //  MIKO — audio: generative late-night jazz + district soundscapes + sfx
 // ============================================================================
-import {camera,clamp,V3,Q} from './core.js';
+import {camera,clamp,V3,Q,S} from './core.js';
 import {has as hasMedia,list as listMedia,refreshMedia} from './media.js';
 import {knowledge} from './knowledge.js';/* (2026-12-13, the owner: a cozy "knowledge obtained" sound for a find) */
 export const AU={ctx:null,on:(()=>{try{return localStorage.getItem('miko.sound')!=='0';}catch(e){return true;}})(),vol:{music:0,amb:0.9,sfx:1},zone:'old',jazzBoost:0,club:0,drums:0,water:0,traffic:0,wind:0,crickets:0,crowd:0,highway:0};
@@ -168,7 +168,7 @@ let playerPos={x:0,z:0};
 export function setListener(p){playerPos=p;AU.listener=p;}
 /* the real recordings (audio/oneshots, cut from field recordings) arrive normalised: each one's level in the mix, how much its pitch wanders
    from take to take (so a bark is never the same bark twice), and how much of it goes to the reverb (far things are wetter) */
-const FILE_GAIN={bark:0.32,sniff:0.13,pant:0.14,gull:0.14,flap:0.26,coo:0.14,bell:0.28,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.15,meow:0.15,fwboom:0.7,trainhorn:0.25,shiphorn:0.3,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22,
+const FILE_GAIN={bark:0.32,sniff:0.13,pant:0.14,gull:0.14,flap:0.13/* (2026-12-13, the owner: the flock's wings a little loud: half) */,coo:0.14,bell:0.28,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.15,meow:0.15,fwboom:0.7,trainhorn:0.25,shiphorn:0.3,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22,
   /* the free ones (audio/free/sfx), near the synth's own level */splash:0.7,step_soil:4.2,step_stone:3.4,step_wood:4,step_grass:2,step_soft:3.4,jet:0.35,crunch:0.8,discover:0.16,unlock:0.2,stamp:0.35,arrive:0.1,clink:0.08,wish:0.18,mr73:0.3,scan:0.3,squeak:0.1,chitter:0.12,siren:0.06,crackle:0.12,chimes:0.08,rustle:0.08,buzz:0.035,boat:0.12,clack:0.45,thunder:0.45,
   /* (2026-12-12, the mix: measured, SOUND_MIX.md) the loud ones at the source down to the world's ceiling (~-18 LUFS: the trains, the ship, the clack, the bell, the
      drone's scan), Miko's bark a little down (-22) and her sniff, hiss, pant and jump (a hot take, peak -5 dB) under it, the earned ones (unlock,
@@ -188,9 +188,11 @@ const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,
 const RANGE={terrmusic:38,xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18,clapper:34,bullhorn:48,crewchat:22};
 /* the rewards the rest steps back for: [down to, for seconds] (the find's fanfare the deepest and longest) */
 const DUCK={discover:[0.6,1.8],/* (2026-12-13, the owner: the find a soft chime now, the street only steps back a little) */win:[0.45,3.4],wish:[0.6,2.6],unlock:[0.6,2.2],jingle:[0.7,1.8],chime:[0.75,1.4]};
+const DREAM_MUTE=new Set(['bird','gull','coo','flap','owl']);/* (the town's birds: not in the dream, dream.js S.dreamOn) */
 const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE[type]||26;
 export function sfx(type,x,z,extra){
   const ctx=AU.ctx;if(!ctx||!AU.on)return;
+  if(S.dreamOn&&DREAM_MUTE.has(type))return;/* (2026-12-13, the owner: no birds in the dream, so none heard) */
   if(x===undefined&&DUCK[type])duck(...DUCK[type]);/* (a reward: the street, the music and the radio dip under it: the mix) */
   if(AU.log&&x!==undefined)AU.log.push([type,+x.toFixed(1),+z.toFixed(1),+Math.hypot(x-playerPos.x,z-playerPos.z).toFixed(1),rangeOf(type,extra)]);/* (tests: what played where) */
   if(SFX_FILES[type]&&!SFX_BUF[type]&&!AU.synthOnly){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&(type==='thunder'||performance.now()-t1<600))sfx(type,x,z,extra);});return;}/* (first time: fetched and decoded, then played if that took under 0.6 s; thunder may come late) */
@@ -235,7 +237,7 @@ export function sfx(type,x,z,extra){
       osc('sine',560,300,0.2,0.2);osc('sine',190,110,0.22,0.16);osc('triangle',280,160,0.14,0.06);osc('sine',880,1240,0.08,0.07,0.09);osc('sine',1180,1620,0.07,0.055,0.17);osc('sine',1500,1980,0.06,0.04,0.24);break;}
     case 'arrive':out.connect(AU.rev);osc('sine',784,783,0.9,0.05);osc('sine',1174.7,1174,1.2,0.04,0.11);break;/* the waypoint reached: two soft notes */
     case 'chime':out.connect(AU.rev);[880,1318.5,1760,2637].forEach((f,i)=>osc('sine',f,f*0.999,2.2,0.12/(i+1),i*0.07));break;
-    case 'flap':for(let i=0;i<7;i++)nz(0.05,'lowpass',900,0.18,1,i*0.07);break;
+    case 'flap':for(let i=0;i<7;i++)nz(0.025,'lowpass',900,0.18,1,i*0.07);break;/* (half, as the take's) */
     case 'hiss':nz(0.7,'highpass',3500,0.12);break;
     case 'yawn':{/* the waking (onboard.js): a dog's yawn, a breath drawn up into a little squeak and let go, low and soft */const s=ctx.createBufferSource();s.buffer=AU.noise;const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.Q.value=2.4;
       bp.frequency.setValueAtTime(380,t0);bp.frequency.exponentialRampToValueAtTime(1250,t0+0.55);bp.frequency.exponentialRampToValueAtTime(360,t0+1.6);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.045,t0+0.3);g.gain.exponentialRampToValueAtTime(0.025,t0+1.0);g.gain.exponentialRampToValueAtTime(0.0001,t0+1.75);
@@ -370,9 +372,9 @@ function occW(x,z){if(!OCC.toLocal||!OCC.best)return AU.sfx;const [u,v]=OCC.toLo
 /* what reaches Miko now from a sound at (u, v): { g, f } (the radio on the balcony table eases its own volume by it: homevibe.js) */
 export function occAt(u,v){if(!OCC.best||OCC.lis<0)return {g:1,f:20000};const r=roomAt(u,v);return r<0?{g:1,f:20000}:OCC.best[r][OCC.lis];}
 /* every frame (home.js): the listener's room, and each chain eased toward it; the street's bed through the glass */
-export function updateOcc(dt,lu,lv,indoor){if(!OCC.best)return;const li=indoor?roomAt(lu,lv):-1;if(li>=0)OCC.lis=li;const k=1-Math.exp(-dt*5);
-  for(const o of OCC.ch.values()){const b=li>=0?OCC.best[o.r][li]:null,tg=indoor?(b?b.g:o.cg):0,tf=b?b.f:o.cf;o.cg+=(tg-o.cg)*k;o.cf*=Math.pow(tf/o.cf,k);o.g.gain.value=o.cg;o.lp.frequency.value=o.cf;}
-  const bo=li>=0&&OCC.out>=0?OCC.best[OCC.out][li]:null;OCC.outG=bo?0.45*bo.g:0;OCC.outF=indoor&&bo?bo.f:20000;if(AU.outLP)AU.outLP.frequency.value=indoor?Math.max(OCC.outF,(AU.balcony||0)>0?16000:0):20000;
+export function updateOcc(dt,lu,lv,indoor){if(!OCC.best)return;const ear=indoor||!!(S.dreamOn&&AU.dreamEar);/* (2026-12-13, the owner: the TV heard in the dream: her ears stay in bed, dream.js AU.dreamEar, so the flat's sounds keep the room she lies in) */const li=indoor?roomAt(lu,lv):ear?OCC.lis??-1:-1;if(indoor&&li>=0)OCC.lis=li;const k=1-Math.exp(-dt*5);
+  for(const o of OCC.ch.values()){const b=li>=0?OCC.best[o.r][li]:null,tg=ear?(b?b.g:o.cg):0,tf=b?b.f:o.cf;o.cg+=(tg-o.cg)*k;o.cf*=Math.pow(tf/o.cf,k);o.g.gain.value=o.cg;o.lp.frequency.value=o.cf;}
+  const bo=li>=0&&OCC.out>=0?OCC.best[OCC.out][li]:null;OCC.outG=indoor&&bo?0.45*bo.g:0;OCC.outF=indoor&&bo?bo.f:20000;if(AU.outLP)AU.outLP.frequency.value=indoor?Math.max(OCC.outF,(AU.balcony||0)>0?16000:0):20000;
   if(OCC.log&&li>=0)OCC.log.push([OCC.R[li][0],...[...OCC.ch.values()].map(o=>OCC.R[o.r][0]+':'+o.cg.toFixed(3)+'/'+Math.round(o.cf))]);}
 
 // passing trains: one looped low diesel rumble + wheel roar, its level and pan set every frame by trains.js

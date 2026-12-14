@@ -284,7 +284,10 @@ function air(dt, now) {
   for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.t += dt; if (p.t > p.life) { P.splice(i, 1); continue; } const k = p.t / p.life; p.vy -= 1.2 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 0.96; p.vz *= 0.96;
     fx.push(p.x, p.y, p.z, p.s * (1 - k * 0.6), p.c[0], p.c[1], p.c[2], (1 - k)); }
 }
-function powers(dt) {
+function powers(dt) { const y0 = dog.pos.y; powers0(dt); follow(y0); }
+/* (2026-12-13, the owner: the jitter) the float moves her after updateDog has placed her model (actors.js D.root): the model follows at once, not a frame late while the camera went on */
+function follow(y0) { const dy = dog.pos.y - y0; if (dy && D && D.root) D.root.position.y += dy; }
+function powers0(dt) {
   const q = Z.jumpQ || 0; Z.jumpQ = 0;
   if (dog.grounded && !S.mikoFly) { if (Z.air > 0.25) burst(10, dog.pos.x, dog.pos.y + 0.05, dog.pos.z, 1.5); Z.air = 0; Z.glide = false; }
   if (q > 0 && !Z.float) {
@@ -333,7 +336,7 @@ S.dreamTick = (rdt, dt) => {
       if (lt > 2) clk.classList.add('on'); drawClock(k, now);
       if (k >= 1 || d > LEASH) { Z.wakeWhy = d > LEASH ? 'far' : 'time'; go('wake'); clk.classList.remove('on'); chime(659.3, 0.05, 2.5); }
       break; }
-    case 'wake': if (Z.float) { dog.vy = 0; dog.pos.y += 3 * rdt; dog.grounded = false; air(rdt, now); }/* (still rising as it whitens) */
+    case 'wake': if (Z.float) { dog.vy = 0; dog.pos.y += 3 * rdt; follow(dog.pos.y - 3 * rdt); dog.grounded = false; air(rdt, now); }/* (still rising as it whitens) */
       if (Z.t > 1.5) { toBed(); go('stretch'); B.remove('dreaming'); lp(20000, 1); } break;
     case 'stretch': {
       const t = Z.t, W = dog.wk; if (W) { W.br = 1 - sm(0.2, 1.2, t); W.eye = t < 2.6 ? 0.1 + 0.9 * sm(0.5, 1.1, t) * (1 - 0.9 * bump(1.6, 1.8, t)) : null; W.st = bump(0.7, 2.6, t); W.yw = bump(2.0, 3.4, t); W.up = sm(2.9, 3.6, t) * (1 - sm(3.6, 4.3, t));

@@ -1067,7 +1067,7 @@ float aT=min(cT,1.),aB=min(cB,1.),kT=mix(1.,1.-aB,fT),kB=mix(1.-aT,1.,fT),cov=kT
 bool mem=mod(floor(vM.x/8.0+0.01),2.0)>0.5;/* (2026-12-12, story.js: a memory, Mark and Emily faded over the street: see-through by an ordered dither, its strength in the flags' bits from 16 up) */
 if(mem){vec2 q=mod(floor(gl_FragCoord.xy),4.0),q2=mod(q,2.0),q4=floor(q/2.0);float by=(4.0*(2.0*q2.x+3.0*q2.y-4.0*q2.x*q2.y)+(2.0*q4.x+3.0*q4.y-4.0*q4.x*q4.y)+0.5)/16.0;if(by>floor(vM.x/16.0+0.01)/15.0)
 #ifdef F2_MASK
-if(uMode.z<0.5)
+if(uMode.z<0.75)
 #endif
 discard;}/* (in the white looks' mask a memory is whole, not dithered: its holes were each outlined, a black and grey check; the compositor fades it instead, by the green: core.js) */
 ${FS_W}

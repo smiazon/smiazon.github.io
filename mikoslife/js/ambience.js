@@ -6,6 +6,7 @@
 // ============================================================================
 import { list as listMedia } from './media.js';
 import { AU, sfx } from './audio.js';
+import { S } from './core.js';
 import { soundProbe, SOUND_BEDS, nearestSeg, WATER, zoneAt } from './world.js';
 
 /* the loudness of the old town, after the acoustic survey the owner gave (Old Port & Cité du Multimédia sound map):
@@ -105,6 +106,7 @@ export function updateAmbience(dt, x, z, y) {
   const norm = tot > 1.3 ? 1.3 / tot : 1;
   for (const id in beds) {
     const lb = LOUD_BED[id], b = beds[id]; let target = AU.on ? W[id] * BED_INFO[id].gain * b.trim * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) * todBed(id) : 0;
+    if (id === 'park' && S.dreamOn) target = 0;/* (2026-12-13, the owner: the park's birds not in the dream: dream.js) */
     if (RARE[id] && b.el.src.includes('audio/ambience/')) { if (target > 0.004) { if (b.off === undefined) { b.off = Math.random() >= RARE[id]; probeT = 0; } b.away = 0; } else if ((b.away = (b.away || 0) + dt) > 20) b.off = undefined;/* (a new visit, a new roll) */
       if (b.off) target = 0; }
     b.g.gain.setTargetAtTime(target, t, 0.8);

@@ -2833,7 +2833,7 @@ function lookTOD(T){if(!T)return;const L=TODS.look,u=compMat.uniforms,F=FLATU;le
   else if(L==='cut'){u.lk.value.set(TODS.on?dw:1,0,0,0);}/* (CUT-OUTS, round 4: its day share, the ground's sheet and the lit paper by it) */
   else if(L==='lw'){u.lk.value.set(dw,TODS.on?Math.min(1,T.g*1.1):0,0,0);if(dw>0.5){F.uMode.value.set(0,1,0,0);F.uInk.value.setRGB(0.02,0.02,0.025);}else{F.uMode.value.set(0,0,0,0);F.uInk.value.setRGB(0.015,0.02,0.06);F.uShd.value.set(0.62,0.68,0.92);}/* (speckle tuning: by night the figures flat, unlit, their shade one cool tone; the compositor cools them and lines them, from the figure mask) */
     VIBE.mask=dw<0.99?1:0;u.lk.value.z=dw<0.99?1:0;}
-  else if(L==='minuit'){u.lk.value.set(dw,0,0,0);if(dw>0.5){F.uMode.value.set(1,0.25,0,1);F.uRim.value.set(-1.2,-1.2,-1.1,1.4);}else{F.uMode.value.set(2,0,0,1);F.uRim.value.set(1,1,1,1.6);}}}
+  else if(L==='minuit'){u.lk.value.set(dw,0,0,0);if(dw>0.5){F.uMode.value.set(1,0.25,0.5,1);F.uRim.value.set(-1.2,-1.2,-1.1,1.4);}else{F.uMode.value.set(2,0,0.5,1);F.uRim.value.set(1,1,1,1.6);}}}/* (2026-12-13, the owner: "make the people white in the filters that they are normally white": z 0.5, the sets' people (the festival crowd, the events', the squares') in the figure mask too, white by day and black by night like everyone; Nuit claire's face ink and memory green (z 1) stay its own) */
 /* the lamps' switch: a street lamp comes on at its own moment of the dusk (L.th, from where it stands), a shop's light and a sign's stay on low by day */
 export const LAMP={k:1};
 const lampOf=L=>{if(L.apt||LAMP.k>=0.999)return 1;if(L.th===undefined){const h=Math.sin(L.x*12.9898+L.z*78.233)*43758.5453;L.th=(h-Math.floor(h))*0.35;}

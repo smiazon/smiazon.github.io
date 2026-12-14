@@ -166,10 +166,10 @@ function inkMain(post) {
     g.globalAlpha = 1;
   }
   function size(m) { P.W = m.w; P.H = m.h; P.dpr = m.dpr; P.cv.width = Math.max(1, Math.round(m.w * m.dpr)); P.cv.height = Math.max(1, Math.round(m.h * m.dpr));
-    if (P.paper) P.paper.width = P.paper.height = 0; P.paper = makePaper(); P.pat = inkTile([29, 27, 24], 11); P.acc = inkTile([46, 127, 122], 23); P.hist = []; }
+    if (P.paper) P.paper.width = P.paper.height = 0; P.paper = makePaper(); P.pat = inkTile([29, 27, 24], 11); P.acc = inkTile(P.accRGB || [46, 127, 122], 23); P.hist = []; }
   return m => {
     switch (m.k) {
-      case 'init': P.cv = m.cv; P.g = P.cv.getContext('2d', { alpha: false }); P.rm = !!m.rm; P.t0 = performance.now(); sd = 1 + Math.floor(Math.random() * 1e6); size(m); P.on = true; raf(frame); break;
+      case 'init': P.cv = m.cv; P.g = P.cv.getContext('2d', { alpha: false }); P.rm = !!m.rm; P.accRGB = m.acc; P.t0 = performance.now(); sd = 1 + Math.floor(Math.random() * 1e6); size(m); P.on = true; raf(frame); break;
       case 'size': if (P.cv) size(m); break;
       case 'rects': P.title = m.title; P.avoid = m.avoid || []; P.hideT = !!m.hideT; break;
       case 'path': { const pts = m.pts; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); y0 = Math.min(y0, pts[i + 1]); y1 = Math.max(y1, pts[i + 1]); }
@@ -245,7 +245,7 @@ const dims = () => { const p = ST.cv && ST.cv.parentElement; return { w: (p && p
 let szT = 0; const onSize = () => { clearTimeout(szT); szT = setTimeout(() => { if (ST.send) { ST.send(Object.assign({ k: 'size' }, dims())); stageLayout(); } }, 120); };
 function begin(parent, mode) {
   const cv = ST.cv = document.createElement('canvas'); cv.id = 'mstage'; cv.setAttribute('aria-hidden', 'true'); parent.prepend(cv); ST.mode = mode; ST.musicOut = false;
-  const init = Object.assign({ k: 'init', rm: RM }, dims());
+  const ac = window.__introPal && window.__introPal.acc, init = Object.assign({ k: 'init', rm: RM, acc: ac ? [1, 3, 5].map(k => parseInt(ac.substr(k, 2), 16)) : null }, dims());/* (the blooms' one colour: this session's print's mid ink, index.html) */
   try {
     if (!cv.transferControlToOffscreen || !window.Worker) throw 0;
     const url = URL.createObjectURL(new Blob([`const H=(${inkMain})(m=>postMessage(m));onmessage=e=>H(e.data);`], { type: 'text/javascript' }));

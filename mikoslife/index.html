@@ -247,8 +247,26 @@ body #petcard .seal{border-radius:2px}body #petcard .k{font:600 11px var(--mk-sa
 <style>#loading .press .pt{display:none}html.touch #loading .press .pk{display:none}html.touch #loading .press .pt{display:inline}</style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><!-- (2026-12-14, the owner: paper and ink) the pressed ink of the titles (#mminkT: a rough edge, a hair of bleed, patchy) and of the menu's blot (#mminkS) --><filter id="mminkT" x="-3%" y="-8%" width="106%" height="116%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation=".45" result="b"/><feComponentTransfer in="b" result="c"><feFuncA type="table" tableValues="0 0 .55 1 1"/></feComponentTransfer><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="3" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.62" result="m"/><feComposite in="c" in2="m" operator="in"/></filter><filter id="mminkS" x="-8%" y="-14%" width="116%" height="128%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6" result="c"/><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="9" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.62" result="m"/><feComposite in="c" in2="m" operator="in"/></filter></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><!-- (2026-12-14, the owner: paper and ink) the pressed ink of the titles (#mminkT: a rough edge, a hair of bleed, patchy) and of the menu's blot (#mminkS) --><filter id="mminkT" x="-3%" y="-8%" width="106%" height="116%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation=".45" result="b"/><feComponentTransfer in="b" result="c"><feFuncA type="table" tableValues="0 0 .55 1 1"/></feComponentTransfer><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="3" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.62" result="m"/><feComposite in="c" in2="m" operator="in"/></filter><filter id="ipal" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".3 .59 .11 0 0  .3 .59 .11 0 0  .3 .59 .11 0 0  0 0 0 1 0"/><feComponentTransfer><feFuncR id="ipalG" type="gamma" amplitude="1.3" exponent=".56" offset="0"/><feFuncG type="gamma" amplitude="1.3" exponent=".56" offset="0"/><feFuncB type="gamma" amplitude="1.3" exponent=".56" offset="0"/></feComponentTransfer><feComponentTransfer><feFuncR id="ipalR" type="table" tableValues="0 1"/><feFuncG id="ipalGg" type="table" tableValues="0 1"/><feFuncB id="ipalB" type="table" tableValues="0 1"/></feComponentTransfer></filter><filter id="mminkS" x="-8%" y="-14%" width="116%" height="128%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6" result="c"/><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="9" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.62" result="m"/><feComposite in="c" in2="m" operator="in"/></filter></svg>
 <canvas id="c"></canvas>
+<script>{/* (2026-12-14, the owner: "the intro video shouldnt be black and white ... random versions of the nuit claire, around night time ... aesthetic colors")
+   the film printed in three inks on the paper, a different print each time the page opens: the game's own night inks (core.js PALETTES,
+   the looks) and a few new ones. Each: dark ink (the night), mid ink, light ink (the lamps); ink = the title and the greyhound, acc = the
+   menu's one accent colour for the session (js/menustage.js) */
+const P=[
+ {n:'Nuit claire',d:'#13215a',m:'#3c55ad',l:'#ff9a3c',ink:'#141a3c'},
+ {n:'Vieux-Port',d:'#3e0b3f',m:'#b2497a',l:'#ffd6a6',ink:'#33102f'},
+ {n:'Hiver',d:'#162a4c',m:'#5e9ac6',l:'#ffeccb',ink:'#16202f'},
+ {n:'Minuit',d:'#211140',m:'#8b4cb4',l:'#ffc66e',ink:'#1d1330'},
+ {n:'Pine and gold',d:'#0d3527',m:'#2c8a66',l:'#ffd866',ink:'#11281f'},
+ {n:'Wine and apricot',d:'#3a0f1e',m:'#8e2f3c',l:'#ffb070',ink:'#2e0f19'},
+ {n:'Indigo and coral',d:'#1b1d55',m:'#5b4fa2',l:'#ff7f6b',ink:'#191a40'},
+ {n:'Ink blue and rose',d:'#132d55',m:'#4d709c',l:'#f5aebd',ink:'#13243f'},
+ {n:'Teal and peach',d:'#0a3a48',m:'#3a8a8c',l:'#ffbd90',ink:'#0c2c36'}];
+const q=new URLSearchParams(location.search).get('pal'),i=q!==null&&P[+q]?+q:Math.floor(Math.random()*P.length),p=P[i];window.__introPal=Object.assign({i},p,{acc:p.m});
+const h=c=>[1,3,5].map(k=>(parseInt(c.substr(k,2),16)/255).toFixed(3)),D=h(p.d),M=h(p.m),L=h(p.l);
+['ipalR','ipalGg','ipalB'].forEach((id,k)=>{const e=document.getElementById(id);if(e)e.setAttribute('tableValues',`${D[k]} ${D[k]} ${M[k]} ${L[k]} ${L[k]}`);});
+const r=document.documentElement.style;r.setProperty('--ip-d',p.d);r.setProperty('--ip-m',p.m);r.setProperty('--ip-l',p.l);r.setProperty('--ip-ink',p.ink);}</script>
 <div id="loading"><video id="introVid" poster="assets/intro.jpg" muted autoplay playsinline loop preload="auto" disablepictureinpicture disableremoteplayback oncanplay="this.dataset.ok='1'" onerror="if(!this.dataset.fb&&!this.dataset.low){this.dataset.fb=1;this.src='assets/intro.webm';}else{this.dataset.ok='0';this.style.display='none'}"></video><script>{/* phones (the same test as js/quality.js, which loads later): the small film, 960×540 at 30 fps (5 MB, not 54); without it, the poster */
 const v=document.getElementById('introVid'),u=navigator.userAgent||'',q=(new URLSearchParams(location.search).get('quality')||'').toLowerCase(),m=s=>{try{return matchMedia(s).matches}catch(e){return false}};
 const low=q==='low'?true:q==='high'?false:(/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&(navigator.maxTouchPoints||0)>1)||(m('(pointer: coarse)')&&Math.min(screen.width||9999,screen.height||9999)<=900)||((+navigator.deviceMemory||0)&&navigator.deviceMemory<=4));
@@ -259,13 +277,13 @@ if(low)v.dataset.low='1';v.src=low?'assets/intro_m.mp4':'assets/intro.mp4';/* (2
     <script>/* the greyhound draws itself on a canvas run by a worker: its frames never wait on the main thread, which is busy building the city
        (the CSS stroke animation stuttered under it). Same pen line, timing and glow; the SVG stays where workers can't draw. */
     try{const sv=document.getElementById('houndSvg'),cv=document.getElementById('houndCv'),pa=sv.querySelector('path');if(!cv.transferControlToOffscreen||!window.Worker)throw 0;
-      const dpr=Math.min(3,window.devicePixelRatio||1),W=Math.round(138*dpr),H=Math.round(86*dpr);cv.width=W;cv.height=H;const L=pa.getTotalLength(),col='#1d1b18';/* (2026-12-14, the owner: the intro in ink on paper, like the menu) */
+      const dpr=Math.min(3,window.devicePixelRatio||1),W=Math.round(138*dpr),H=Math.round(86*dpr);cv.width=W;cv.height=H;const L=pa.getTotalLength(),col=(window.__introPal&&window.__introPal.ink)||'#1d1b18';/* (2026-12-14, the owner: the intro in ink on paper, like the menu) */
       const src=`let c,W,H,P,L,col,dpr,t0;const raf=self.requestAnimationFrame?f=>requestAnimationFrame(f):f=>setTimeout(()=>f(performance.now()),16);
       const bz=x=>{let t=x;for(let i=0;i<10;i++){const e=3*.45*t*(1-t)*(1-t)+3*.35*t*t*(1-t)+t*t*t-x,d=3*.45*(1-t)*(1-t)+6*(.35-.45)*t*(1-t)+3*(1-.35)*t*t;if(Math.abs(d)<1e-6)break;t=Math.min(1,Math.max(0,t-e/d));}return 3*.05*t*(1-t)*(1-t)+3*t*t*(1-t)+t*t*t;};
       onmessage=e=>{const d=e.data;c=d.c.getContext('2d');W=d.W;H=d.H;dpr=d.dpr;P=new Path2D(d.p);L=d.L;col=d.col;t0=performance.now();raf(f);};
       function f(now){const s=(now-t0)/1000,p=bz(Math.min(1,Math.max(0,(s-0.6)/3.2)));let gb=0,ga=0;if(s>3.6){const g=Math.min(1,(s-3.6)/1.4);if(g<.5){gb=18*g;ga=1.5*g;}else{gb=9-12*(g-.5);ga=.75-.8*(g-.5);}}
         c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);const k=118*dpr/150;c.setTransform(k,0,0,k,10*dpr,10*dpr);c.lineWidth=2.1;c.lineCap='round';c.lineJoin='round';c.strokeStyle=col;
-        if(gb>0.05&&col!=='#1d1b18'){c.shadowColor='rgba(232,182,100,'+ga.toFixed(3)+')';c.shadowBlur=gb*dpr;}else c.shadowBlur=0;if(p>0){c.setLineDash([L*p+0.01,L+2]);c.stroke(P);}if(s<5.3)raf(f);}`;
+        if(gb>0.05&&!col.startsWith('#')){c.shadowColor='rgba(232,182,100,'+ga.toFixed(3)+')';c.shadowBlur=gb*dpr;}else c.shadowBlur=0;if(p>0){c.setLineDash([L*p+0.01,L+2]);c.stroke(P);}if(s<5.3)raf(f);}`;
       const wk=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'}))),oc=cv.transferControlToOffscreen();wk.postMessage({c:oc,W,H,dpr,p:pa.getAttribute('d'),L,col},[oc]);document.documentElement.classList.add('hcv');}catch(e){}</script>
     <h1>Miko's Life</h1>
     <div class="press"><span class="pk">press any key</span><span class="pt">tap to start</span></div>
@@ -1626,24 +1644,28 @@ html:root body #mainmenu.bw .bwt h1{transition:transform .55s cubic-bezier(.3,.7
 @media (prefers-reduced-motion:reduce){html:root body #mainmenu.bw .bwsel{transition:opacity .2s!important}html:root body #mainmenu.bw .bwt{animation:none}html:root body #mainmenu.bw .mk-brand{transition:opacity .3s!important}}
 /* =====================================================================================================================
    THE INTRO ON PAPER (2026-12-14, the owner: "re do the intro so it uses different filters ... the colors of the miko's life and
-   press any key and sound on (n) and the miko icon drawing, to match ... the main menu"). The film is printed in ink on the menu's paper:
-   grey, turned over (the night sky is the paper, the city's lights the ink), hard, a little warm, multiplied onto the sheet, a fine dot screen over it like a riso print, its
-   edges bleeding into the page (no black bars). The greyhound draws itself in black ink and boils a little (#mkwob); the title is
+   press any key and sound on (n) and the miko icon drawing, to match ... the main menu"). The film is a print on the menu's paper, set
+   above the title: three inks (a different set each time the page opens: the palette script at #loading, filter #ipal), multiplied onto
+   the sheet, a fine dot screen in its own dark ink a hair off register, its edges bleeding into the page (no black bars). The greyhound draws itself in black ink and boils a little (#mkwob); the title is
    the menu's pressed ink, "press any key" and the sound hint in the menu's capitals. After the first key the menu's page simply
    comes up over it (js/menustage.js): one sheet, no dark flash.
    ===================================================================================================================== */
 html:root body #loading{background:#f1ece1;--mk-cream:#1d1b18;--mk-gold:#1d1b18;--mk-muted:#57514a;--mk-faint:#8c857a;--mk-hair:rgba(29,27,24,.2);--mk-hair-2:rgba(29,27,24,.3);--mk-hair-gold:rgba(29,27,24,.5)}
 html:root body #loading .lb{display:none!important}
-html:root body #introVid{filter:grayscale(1) invert(1) contrast(1.5) brightness(1.06) sepia(.14);opacity:.62;mix-blend-mode:multiply;transform:none!important;transition:none}
-html:root body #loading::before,html:root body.titledone #loading::before{background:radial-gradient(circle at 50% 50%,rgba(241,236,225,0) 40%,rgba(241,236,225,.16) 48%) 0 0/3px 3px,radial-gradient(ellipse 72% 66% at 50% 50%,rgba(241,236,225,0) 52%,rgba(241,236,225,.82) 86%,#f1ece1 100%)!important}
+html:root body #introVid{inset:auto!important;left:7vw!important;right:7vw;top:6vh!important;width:86vw!important;height:52vh!important;object-fit:cover;filter:url(#ipal);opacity:.94;mix-blend-mode:multiply;transform:none!important;transition:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(transparent,#000 9%,#000 91%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent),linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}
+html:root body #loading::before,html:root body.titledone #loading::before{left:7vw!important;right:7vw!important;top:6vh!important;bottom:auto!important;height:52vh!important;inset:auto;mix-blend-mode:multiply;opacity:.16;background:radial-gradient(circle at 50% 50%,var(--ip-d,#1d1b18) 0 .7px,transparent 1.1px) 1px 1px/3px 3px!important;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}/* (the print's dot screen in its own dark ink, a hair off register) */
 html:root body #loading::after{mix-blend-mode:multiply;opacity:.12}
-html:root body #loading .ttl h1{font:400 clamp(60px,9vw,132px)/1.05 'IM Fell English','Cormorant Garamond',Georgia,serif!important;font-variation-settings:normal!important;letter-spacing:-.005em;color:#1d1b18!important;text-shadow:none!important;filter:url(#mminkT)}
-html:root body #loading .ttl .hound{stroke:#1d1b18!important;stroke-width:2!important;filter:url(#mkwob)}
+html:root body #loading .ttl{top:auto!important;bottom:max(7vh,28px);transform:none!important}html:root body.titledone #loading .ttl{transform:translateY(-10px)!important}
+html:root body #loading .ttl h1{margin-top:4px!important;font:400 clamp(52px,7vw,112px)/1.05 'IM Fell English','Cormorant Garamond',Georgia,serif!important;font-variation-settings:normal!important;letter-spacing:-.005em;color:var(--ip-ink,#1d1b18)!important;text-shadow:none!important;filter:url(#mminkT)}
+html:root body #loading .ttl .hound{stroke:var(--ip-ink,#1d1b18)!important;stroke-width:2!important;filter:url(#mkwob)}
 html:root body #loading .ttl .houndc{filter:url(#mkwob)}
 html:root body #loading .ttl .press span{font:500 14px/1.2 'Cormorant Garamond','Literata',Georgia,serif!important;letter-spacing:.3em!important;text-transform:uppercase!important;color:#3a3631!important;text-shadow:0 0 3px #f1ece1,0 0 10px #f1ece1,0 0 18px #f1ece1}
 html:root body #loading .ldhint{font:500 13px/1 'Cormorant Garamond','Literata',Georgia,serif!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:#3a3631!important;text-shadow:0 0 3px #f1ece1,0 0 10px #f1ece1!important}
 html:root body #loading kbd{color:#1d1b18!important;background:transparent!important;border-color:rgba(29,27,24,.45)!important;box-shadow:none!important}
 html:root body #loading #loadbar{background:rgba(29,27,24,.5)!important;opacity:1}
+html:root body #loading .ttl .press{margin-top:clamp(16px,3.5vh,36px)!important}
+@media (max-aspect-ratio:1/1){html:root body #introVid,html:root body #loading::before,html:root body.titledone #loading::before{left:5vw!important;right:5vw!important;width:90vw!important;top:7vh!important;height:50vh!important}html:root body #loading .ttl{bottom:max(9vh,40px)}}
 @media (prefers-reduced-motion:reduce){html:root body #loading .ttl .hound,html:root body #loading .ttl .houndc{filter:none}}
 </style>
 </body>

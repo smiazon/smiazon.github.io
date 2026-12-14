@@ -14,11 +14,14 @@
 //   visit  {spots:[[dx,dz]..], look:'lantern', goal}  go to each and X
 //   bark   {goal}  bark (Z)
 //   tow    {to:[dx,dz], goal}  the friend runs for once, pulled by the kite: keep up
+//   callback {at:[x,z] world, r, goal, label}  far across town one of the town's own dogs (fauna.js): bark, it barks back, trots off, gone
+//   reveal {p:[dx,dz], look:'branch', word, goal, label, after}  a thing that scratches and sways: walk up to it and X
 //  Every [dx,dz] is from the quest's own start (q.start), moved onto open ground if it falls on a wall.
 // ============================================================================
 import { S, THREE, scene, camera, clamp, damp, SPH, BOX, CYL, CONE, world as coreWorld } from './core.js';
 import { heightAt, maskAt, M } from './world.js';
-import { dog, events } from './actors.js';
+import { dog, events, say as bubble } from './actors.js';
+import { FAUNA } from './fauna.js';/* (2026-12-14, the owner: Pique's last note: one of the town's own dogs) */
 import { sfx } from './audio.js';
 import { keyOf, keyLabel } from './controls.js';
 
@@ -28,7 +31,7 @@ const lBark = () => { try { return keyLabel(keyOf('bark')); } catch (e) { return
 
 // ---------------------------------------------------------------- open ground
 export const open = (x, z) => { const m = maskAt(x, z); return m !== M.BLD && m !== M.WATER && m !== M.TRENCH && coreWorld.walkable(x, z); };
-export function snap(x, z, R = 7) { if (open(x, z)) return [x, z]; for (let r = 0.6; r <= R; r += 0.6) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (open(px, pz)) return [px, pz]; } return [x, z]; }
+export function snap(x, z, R = 12) { if (open(x, z)) return [x, z]; for (let r = 0.6; r <= R; r += 0.6) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (open(px, pz)) return [px, pz]; } return [x, z]; }
 
 // ---------------------------------------------------------------- props (a handful of shapes each, gone when the activity ends)
 const MC = new Map(); const lam = c => { if (!MC.has(c)) MC.set(c, new THREE.MeshLambertMaterial({ color: c })); return MC.get(c); };
@@ -57,6 +60,8 @@ const LOOK = {
   socket(g, c) { P(g, BOX, 0x5a5a60, 0, 0.4, 0, 0.7, 0.8, 0.45); P(g, BOX, c, 0, 0.82, 0, 0.74, 0.06, 0.49); g.userData.light = P(g, SPH, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5 }), 0, 1.0, 0, 0.22, 0.22, 0.22); g.userData.light.material.userData.own = true; P(g, CYL, 0x0e0e10, 0, 0.5, 0.23, 0.1, 0.02, 0.1, Math.PI / 2); },
   plug(g, c) { P(g, BOX, c, 0, 0.18, 0, 0.32, 0.32, 0.46); P(g, BOX, 0xc0c0c4, 0, 0.18, 0.28, 0.07, 0.07, 0.14); P(g, SPH, bas(c), 0, 0.42, 0, 0.1, 0.1, 0.1); },
   none() {},
+  branch(g) { P(g, CYL, 0x5a4030, 0, 1.1, 0, 0.09, 2.2, 0.09); const a = new THREE.Group(); a.position.set(0, 2.0, 0); g.add(a); P(a, CYL, 0x5a4030, 0.7, 0, 0, 0.04, 1.5, 0.04, 0, 0, Math.PI / 2 - 0.25); P(a, CYL, 0x5a4030, 1.2, 0.2, 0.1, 0.02, 0.6, 0.02, 0.3, 0, 0.6);
+    for (let i = 0; i < 6; i++) P(a, SPH, [0x3f7a3c, 0x4a8a44, 0x36703a][i % 3], 0.4 + i * 0.22, 0.12 + Math.sin(i * 2.1) * 0.12, Math.cos(i * 1.7) * 0.15, 0.2, 0.15, 0.2); P(g, SPH, 0x3f7a3c, 0, 2.25, 0, 0.5, 0.4, 0.5); g.userData.arm = a; },
   spool(g) { P(g, CYL, 0x2a2a2e, 0, 0.45, 0, 0.45, 0.9, 0.45); P(g, CYL, 0x1a1a1c, 0, 0.92, 0, 0.5, 0.04, 0.5); },
 };
 /* a ring on the ground and a soft light standing up out of it: where to go, seen from far */
@@ -250,6 +255,30 @@ const KINDS = {
   async bark(s, ctx, K) { ctx.goal(s.goal || 'Bark', 0, 0); clearObjQuiet(ctx); const m = K.el('qmeter', `<div class="pad"><b>${lBark()}</b>${s.word || 'Bark'}</div>`); m.style.setProperty('--qc', ctx.col);
     await ctx.until(() => !!events.bark); },
 
+  // ---- far across town: one of the town's dogs. Bark, it barks back and trots off (2026-12-14, the owner: Pique's last note)
+  async callback(s, ctx, K) { const [x, z] = snap(s.at[0], s.at[1], 14), R = s.r || 14; let d = null, st = 'go', t = 0, barkP = dog.barkT, farT = 0;
+    ctx.goal(s.goal, 0, 0); objTo(ctx, x, z, s.label || 'A dog'); lastT = 0;
+    try { await ctx.until(() => { const dt = dtNow(), dm = dist(x, z), barked = events.bark || dog.barkT > barkP + 1e-3; barkP = dog.barkT;
+        if (!d) { if (dm < 150) d = holdDog(x, z); if (!d) return false; }
+        if (!d.held) return true;/* (let go: out of sight already) */
+        const H = d.q, dd = dist(d.pos.x, d.pos.z), y = d.pos.y + (d.top || 0.6) + 0.9;
+        if (st === 'go') { if (dd < 18) prompt({ x: d.pos.x, y, z: d.pos.z, key: lBark(), word: s.word || 'Bark' }); else prompt(null);
+          if (barked) { if (dd < R) { st = 'hear'; H.st = 'hear'; t = 0.8; prompt(null); } else if (dd < 45 && farT <= 0) { farT = 3; ctx.toast('Closer'); } } farT -= dt; }
+        else if (st === 'hear') { t -= dt; if (t <= 0) { bubble(d.pos.x, y - 0.2, d.pos.z, 'WOOF'); d.jawT = 0.8; sfx('bark', d.pos.x, d.pos.z, { pitch: 0.74 }); ctx.toast(s.after || 'It barked back'); ctx.clearObj(); ctx._ok = null; st = 'turn'; t = 1.6; } }
+        else if (st === 'turn') { t -= dt; if (t <= 0) { const ax = d.pos.x - dog.pos.x, az = d.pos.z - dog.pos.z, al = Math.hypot(ax, az) || 1, [gx, gz] = snap(d.pos.x + ax / al * 45, d.pos.z + az / al * 45, 14);
+            let Rt = null; try { Rt = ctx.route(d.pos.x, d.pos.z, gx, gz); } catch (e) {} H.run = Rt && Rt.length > 1 ? Rt.slice(1) : [[gx, gz]]; H.ri = 0; H.st = 'off'; st = 'off'; t = 2.4; } }
+        else if (st === 'off') { t -= dt; if (t <= 0) return true; }/* (it is on its way: Pique is waiting) */
+        return false; }); }
+    finally { if (d && d.held && (!d.q || d.q.st !== 'off')) letGo(d); } },
+
+  // ---- a thing that scratches and sways: walk up to it, X (2026-12-14, the owner: Sol's monster is a branch)
+  async reveal(s, ctx, K) { const [x, z] = K.at(s.p), g = K.prop(s.look || 'branch', x, z); g.rotation.y = s.rot || 0; let nextT = S.time + 1; PL.want = 'use'; ctx.goal(s.goal, 0, 0); lastT = 0;
+    await ctx.until(() => { const T = S.time, a = g.userData.arm; if (a) a.rotation.z = Math.sin(T * 1.3) * 0.16 + Math.sin(T * 3.3) * 0.05;
+      if (T > nextT) { nextT = T + 2 + Math.random() * 1.6; sfx('rustle', x, z); } objTo(ctx, x, z, s.label || 'The scratching');
+      if (dist(x, z) < 2.8) { prompt({ x, y: heightAt(x, z) + 2.6, z, key: lUse(), word: s.word || 'Look' }); if (pressed()) { prompt(null); ctx.toast(s.after || 'Just a branch'); sfx('rustle', x, z); return true; } }
+      else { prompt(null); PL.x = false; }
+      return false; }); },
+
   // ---- the friend runs, pulled by its kite: keep up
   async tow(s, ctx, K) { const f = ctx.friend(ctx.q.npc); if (!f) return; const [tx, tz] = K.at(s.to), kite = K.prop('kite', f.x, f.z), kl = K.line(10, 0xf3ead8); beacon(K.prop('none', tx, tz), ctx.col, 1.4);
     ctx.goal(s.goal, 0, 0); lastT = 0; const L0 = Math.hypot(tx - f.x, tz - f.z) || 1;
@@ -259,5 +288,23 @@ const KINDS = {
       const a = kl.geometry.attributes.position; for (let i = 0; i < 10; i++) { const t = i / 9; a.setXYZ(i, f.x + (kx - f.x) * t, f.y + 0.4 + (ky - f.y - 0.4) * t - Math.sin(t * Math.PI) * 0.6, f.z + (kz - f.z) * t); } a.needsUpdate = true;
       ctx.goal(s.goal, Math.round((1 - d / L0) * 10), 10); return d < 1.2; }); },
 };
+/* (2026-12-14, the owner: Pique's last note) one of the town's own dogs held at a spot far across town: fauna.js skips its own walk and
+   respawn while d.held is set and calls it each frame instead. It sits, looks up when she comes, barks back once, trots off down the
+   street and is let go (gone, back to the town's pool) once out of sight */
+const _dv = new THREE.Vector3();
+const seen = (x, y, z) => { _dv.set(x, y, z).project(camera); return _dv.z < 1 && Math.abs(_dv.x) < 1.1 && Math.abs(_dv.y) < 1.1; };
+function letGo(d) { if (!d) return; d.held = null; d.road = null; d.spd = 0; d.state = 'walk'; d.pos.set(1e5, 0, 1e5); d.retryT = 6; }
+function holdDog(x, z) { const free = FAUNA.dogs.filter(o => !o.held && !o.lead && !o.pack.length), pool = free.length ? free : FAUNA.dogs.filter(o => !o.held && !o.pack.length);
+  pool.sort((a, b) => (a.shown ? 1 : 0) - (b.shown ? 1 : 0)); const d = pool[0]; if (!d) return null;
+  const H = { st: 'sit', run: null, ri: 0, t: 0 }; d.q = H; d.pos.set(x, heightAt(x, z), z); d.spd = 0; d.state = 'sit'; d.timer = 99; d.yaw = Math.atan2(dog.pos.x - x, dog.pos.z - z);
+  d.held = (d, dt, dm) => { const toM = Math.atan2(dog.pos.x - d.pos.x, dog.pos.z - d.pos.z);
+    if (H.st === 'sit') { d.state = dm < 20 ? 'greet' : 'sit'; d.gsit = true; d.spd = 0; if (dm < 20) d.yaw += angD(d.yaw, toM) * Math.min(1, dt * 3); }
+    else if (H.st === 'hear') { d.state = 'greet'; d.gsit = false; d.spd = 0; d.yaw += angD(d.yaw, toM) * Math.min(1, dt * 5); }
+    else if (H.st === 'off') { const R = H.run; d.state = 'walk'; d.timer = 99; d.spd = damp(d.spd, 2.6, 3, dt);
+      if (R && H.ri < R.length) { const [tx, tz] = R[H.ri], ex = tx - d.pos.x, ez = tz - d.pos.z, ed = Math.hypot(ex, ez); if (ed < 0.6) H.ri++; else { d.yaw += angD(d.yaw, Math.atan2(ex, ez)) * Math.min(1, dt * 6); d.pos.x += Math.sin(d.yaw) * d.spd * dt; d.pos.z += Math.cos(d.yaw) * d.spd * dt; } }
+      else { d.spd = 0; d.state = 'sniff'; }
+      if ((dm > 26 && !seen(d.pos.x, d.pos.y + 0.4, d.pos.z)) || dm > 70) letGo(d); } };/* (gone once out of sight) */
+  return d; }
+const angD = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 function clearObjQuiet(ctx) { ctx._ok = null; ctx.clearObj(); }
 window.__mikoPlay = { PL, KINDS, snap, open };

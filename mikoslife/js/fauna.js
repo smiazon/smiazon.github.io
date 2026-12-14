@@ -188,8 +188,9 @@ function updateDogs(dt,t,barked){
   if(S.indoor||S.cine||S.npcs===false){if(dogMesh.visible)dogMesh.visible=false;return;}
   const cx=camera.position.x,cz=camera.position.z;let anyShown=false;
   for(const d of DOGS){let dm=Math.hypot(dog.pos.x-d.pos.x,dog.pos.z-d.pos.z);
-    if(!d.lead&&(dm>165||!d.road)){d.retryT-=dt;if(d.retryT<=0){respawnDog(d,30,150);dm=Math.hypot(dog.pos.x-d.pos.x,dog.pos.z-d.pos.z);}}
-    if(d.pos.x<1e4)think(d,dt,dm,barked);
+    if(d.held)d.held(d,dt,dm);/* (2026-12-14, the owner: Pique's last note: a dog the quest holds (questplay.js callback) walks its way, not the town's) */
+    else{if(!d.lead&&(dm>165||!d.road)){d.retryT-=dt;if(d.retryT<=0){respawnDog(d,30,150);dm=Math.hypot(dog.pos.x-d.pos.x,dog.pos.z-d.pos.z);}}
+    if(d.pos.x<1e4)think(d,dt,dm,barked);}
     const dc=Math.hypot(cx-d.pos.x,cz-d.pos.z),show=dc<90;if(show!==d.shown){d.shown=show;d.root.scale.setScalar(show?1:0);}
     if(!show){if(d.fb)d.fb.hide();continue;}anyShown=true;
     d.pos.y=heightAt(d.pos.x,d.pos.z,d.pos.y+0.5);d.root.position.copy(d.pos);d.root.rotation.y=d.yaw;d.acc+=dt;

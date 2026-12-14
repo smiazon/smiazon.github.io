@@ -12,6 +12,7 @@ import { register } from '../inventory.js';
 import { S, THREE, scene, groundAt, solidAt } from '../core.js';
 import { AU } from '../audio.js';
 import { dog } from '../actors.js';
+import { mouthWorld, onFrame, pawKick } from './held.js';
 
 const RAD = 0.11, IDLE = 30, B = { out: false, m: null, p: new THREE.Vector3(), v: new THREE.Vector3(), touch: 0, call: 0, fade: 0, last: 0, spin: new THREE.Vector3() };
 function tex() { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const q = c.getContext('2d'); q.fillStyle = '#f4f1ea'; q.fillRect(0, 0, 256, 128);
@@ -31,11 +32,12 @@ function pop() { const c = AU.ctx; if (!c || !AU.on) return; const t = c.current
   g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.connect(g); g.connect(AU.sfx || AU.master || c.destination); o.start(t); o.stop(t + 0.22); }
 
 // ---------------------------------------------------------------- out, kicked, called, back
-function drop() { const m = mesh(); const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw); B.p.set(dog.pos.x + fx * 0.45, dog.pos.y + 0.55, dog.pos.z + fz * 0.45); B.v.set(fx * 0.6, 0.4, fz * 0.6);
+function drop() { const m = mesh(); const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw); mouthWorld(B.p); B.p.x += fx * 0.06; B.p.z += fz * 0.06; B.p.y -= 0.02; B.v.set(fx * 0.9, 0.6, fz * 0.9);/* (2026-12-14: let go from her mouth, tools/held.js) */
   m.scale.setScalar(1); scene.add(m); scene.add(m.userData.sh); B.out = true; B.call = 0; B.fade = 0; B.touch = performance.now(); B.last = 0; loop(); }
 function home(quiet) { if (!B.m) return; scene.remove(B.m); scene.remove(B.m.userData.sh); B.out = false; B.call = 0; B.fade = 0; if (!quiet) pop(); }
 const dist = () => Math.hypot(B.p.x - dog.pos.x, B.p.z - dog.pos.z);
-function kick() { const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw), run = dog.speed > 3, sp = run ? 9 : 6.2; B.v.set(fx * sp + B.v.x * 0.2, run ? 3.4 : 1.2, fz * sp + B.v.z * 0.2); B.touch = performance.now(); thud(run ? 0.32 : 0.24); }
+function kick() { B.kick = 1; setTimeout(kickNow, 110); }/* (the paw swings, then the ball goes) */
+function kickNow() { const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw), run = dog.speed > 3, sp = run ? 9 : 6.2; B.v.set(fx * sp + B.v.x * 0.2, run ? 3.4 : 1.2, fz * sp + B.v.z * 0.2); B.touch = performance.now(); thud(run ? 0.32 : 0.24); }
 function callBack() { if (!B.out) return; B.call = 0.0001; B.touch = performance.now(); B.from = B.p.clone(); B.callT = Math.min(1.4, 0.5 + dist() * 0.05); }
 let last = 0;
 let gen = 0; function loop(g = ++gen) { if (!B.out || g !== gen) return; requestAnimationFrame(() => loop(g)); const now = performance.now(), dt = Math.min(0.05, (now - (last || now)) / 1000); last = now; if (!dt) return; step(dt, now); }
@@ -69,6 +71,8 @@ register({ id: 'ball', name: 'Soccer ball', takes: ['feet'],
   active: () => B.out, near: () => B.out && B.call <= 0 && dist() < 1.3,
   use: () => { if (!B.out) { drop(); thud(0.1, 180); return; } if (B.call > 0) return; if (dist() < 1.3) kick(); else callBack(); },
   stop: () => { if (B.out && B.call <= 0) callBack(); } });
-window.__mikoBall = B;/* (for tests) */
+window.__mikoBall = Object.assign(B, { mesh });/* (for tests; tools/held.js: the ball in her mouth, the same mesh's geometry) */
+/* (2026-12-14, the owner: "revamp all tool animations") the kick: a fore paw swung through it */
+onFrame((dt, t, add) => { if (!(B.kick > 0)) return; B.kick = Math.max(0, B.kick - dt / 0.32); pawKick(add, 1 - B.kick); });
 /* (2026-12-13: a frame chain that stopped, a skipped frame, a hidden tab: started again, the old chain retired by its generation) */
 setInterval(() => { if (B.out && performance.now() - last > 400) loop(); }, 400);

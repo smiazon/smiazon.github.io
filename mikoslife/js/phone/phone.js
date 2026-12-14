@@ -1,7 +1,7 @@
 // ============================================================================
 //  The smiphone (2026-12-13, the owner: "basically a modern phone, you can use this anywhere. Make the UI similar to iOS 7 but without the
 //  apps being squares with round edges: call them bubs and make the apps be like bubbles that move; make the icons all liquid glass").
-//  Our own phone: light, flat, thin type, frosted layers. It slides up in the lower right (centred and bigger on a touch screen). A lock
+//  Miko holds it while it's up (phonepose.js). Our own phone: light, flat, thin type, frosted layers. It slides up in the lower right (centred and bigger on a touch screen). A lock
 //  screen with the game's clock (swipe up, or Enter); the home screen's bubs float, wobble, bump and pop open (js/phone/bubs.js); a dock of four.
 //  The apps are their own modules, loaded when first opened and let go when closed (js/phone/app_*.js); Games is a folder of bubs.
 //  While it's up the mouse is free and the game gets no keys (Miko stands still); Esc goes home, then puts it away; a click on the town too.
@@ -16,8 +16,9 @@ import { glyph } from './icons.js';
 import { has as hasMedia, list as listMedia } from '../media.js';
 import { bubField } from './bubs.js';
 import { CSS } from './phone_css.js';
+import { PP, tap } from './phonepose.js';/* (2026-12-14, the owner: Miko holds it, a paw tap per key, an ear twitch per sound) */
 
-// ---------------------------------------------------------------- the apps (each its own module; Map just opens the game's map)
+// ---------------------------------------------------------------- the apps (each its own module)
 export const APPS = {
   photos: { name: 'Photos', hue: 38, mod: () => import('./app_photos.js') },
   camera: { name: 'Camera', hue: 205, mod: () => import('./app_camera.js'), instant: () => { const C = window.__mikoCam; if (PH.ownCam || !C || !C.owned || !C.owned()) { PH.ownCam = false; return false; } closePhone(); setTimeout(() => { if (!C.raise()) { PH.ownCam = true; openPhone('camera'); } }, 80); } },/* (the polaroid when Miko has it; the phone's own camera otherwise) */
@@ -27,7 +28,7 @@ export const APPS = {
   stage: { name: 'Stage', hue: 300, mod: () => import('./app_stage.js') },
   games: { name: 'Games', hue: 258, mod: () => import('./app_games.js') },
   notes: { name: 'Notes', hue: 48, mod: () => import('./app_notes.js') },
-  map: { name: 'Map', hue: 150, instant: () => { closePhone(); setTimeout(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM', key: 'm' })), 60); } },
+  map: { name: 'Map', hue: 150, mod: () => import('./app_map.js') },/* (2026-12-14, the owner: "make the map app show in the phone": its own app now, the big map's page inside the phone) */
   weather: { name: 'Weather', hue: 196, mod: () => import('./app_weather.js') },
   clock: { name: 'Clock', hue: 226, mod: () => import('./app_clock.js') },
   settings: { name: 'Settings', hue: 220, mod: () => import('./app_settings.js') },
@@ -54,7 +55,7 @@ export const clockStr = () => fmtClock(CLK.h);
 export const dayStr = () => DAYS[dow()];
 
 // ---------------------------------------------------------------- small sounds: a glass plip, a pop, a hush; through the game's sfx bus (silent with the sound off)
-export function blip(kind = 'tick') { const c = AU.ctx; if (!c || !AU.on || !AU.sfx || c.state !== 'running') return; const t = c.currentTime;
+export function blip(kind = 'tick') { PP.ear = 1; const c = AU.ctx; if (!c || !AU.on || !AU.sfx || c.state !== 'running') return; const t = c.currentTime;
   const tone = (f0, f1, d, v, at = 0, type = 'sine') => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + d);
     g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(v, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + d); o.connect(g); g.connect(AU.sfx); o.start(t + at); o.stop(t + at + d + 0.03); };
   if (kind === 'pop') { tone(420, 1150, 0.09, 0.07); tone(1600, 1500, 0.12, 0.02, 0.05); } else if (kind === 'back') tone(1000, 560, 0.1, 0.04);
@@ -99,6 +100,7 @@ function build() {
   for (const t of ['keydown', 'keyup', 'keypress']) R.addEventListener(t, e => { if (e.code !== 'Escape') e.stopPropagation(); });
   R.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
   R.addEventListener('contextmenu', e => e.preventDefault());
+  R.addEventListener('pointerdown', () => tap(), true);/* (a touch on the glass: her paw taps too) */
 }
 export function wall() { if (!PH.root) return; const w = WALLS[SET.wall] || WALLS[0]; PH.root.querySelector('.sp-wall').style.background = w[1]; }
 
@@ -141,7 +143,7 @@ function kit() { return { SET, saveSet, blip, glyph, home: goHome, close: closeP
 function onKey(e) { if (!PH.open) return; const k = e.code, t = e.target, field = t && t.closest && PH.root.contains(t) && (t.closest('input,textarea') || t.isContentEditable);
   if (k === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (field) { t.blur(); return; } if (!e.repeat) back(); return; }
   if (field) return;/* (typed into a field: the field's, and the phone's own listener keeps it from the game) */
-  e.stopImmediatePropagation(); if (e.metaKey || e.ctrlKey) return;
+  e.stopImmediatePropagation(); if (e.metaKey || e.ctrlKey) return; if (!e.repeat) tap();
   if (/^(Arrow|Space|Tab|Backspace)/.test(k)) e.preventDefault();
   if (PH.st === 'lock') { if ((k === 'Enter' || k === 'Space' || k === 'ArrowUp' || k === 'KeyW' || k === 'NumpadEnter') && !e.repeat) unlock(); return; }
   if (PH.st === 'app') { const a = PH.app; if (a && a.key && a.key(e)) { e.preventDefault(); return; } if (k === 'Backspace' && !e.repeat) back(); return; }

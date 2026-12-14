@@ -16,6 +16,12 @@ const G = {
   settings: '<path d="M11 15h26M11 24h26M11 33h26" opacity=".5"/><circle cx="18" cy="15" r="3"/><circle cx="31" cy="24" r="3"/><circle cx="21" cy="33" r="3"/>',
   bubpop: '<circle cx="16" cy="30" r="7"/><circle cx="30" cy="31" r="6"/><circle cx="23" cy="18" r="6.5"/><path d="M33 11l2-4M37 15l4-2M36 20l4 1" opacity=".7"/>',
   roofhop: '<path d="M6 38l10-8 8 6 10-10 8 6"/><path d="M22 18c0-3 2-5 5-5s4 2 4 4-2 3-4 3"/><path d="M24 10l1-3M30 10l1-3" opacity=".7"/><path d="M20 22v-4" opacity=".5"/>',
+  // (2026-12-14, the owner: more games) Treat Rain, Sniff Trail, Pigeon Dash, Fetch, Sun Nap
+  treats: '<path d="M8 12h32l-3 5H11z"/><rect x="15" y="22" width="7" height="5" rx="1.5"/><path d="M28 27l4-4M27.5 22.5a1.6 1.6 0 1 0 1 1M33.5 28.5a1.6 1.6 0 1 0-1-1"/><path d="M14 40c3-4 7-4 10 0 3-4 7-4 10 0" opacity=".6"/>',
+  sniff: '<path d="M9 9h30v30H9z" opacity=".5"/><path d="M9 19h12M27 9v12M17 29h14M31 29v10" opacity=".8"/><path d="M14 14c4 2 6 6 9 9s6 4 10 3" stroke-dasharray="2 2.5"/><circle cx="14" cy="14" r="2"/>',
+  pigeons: '<path d="M6 38h12v-8h10v8h14" opacity=".6"/><path d="M16 22c2-5 8-7 13-5l4-3 1 3-3 2c0 5-4 8-9 8-3 0-5-1-6-2"/><path d="M22 20l-4-6M26 18l1-6" opacity=".7"/><circle cx="31" cy="16" r=".8" fill="currentColor"/>',
+  fetch: '<path d="M8 38h32" opacity=".6"/><path d="M33 38V14l6 3-6 3"/><path d="M10 30c6-14 14-18 20-16" stroke-dasharray="2 2.5" opacity=".8"/><path d="M26 11l6 3"/>',
+  nap: '<rect x="12" y="10" width="24" height="16" rx="1"/><path d="M24 10v16M12 18h24" opacity=".5"/><path d="M10 38l6-8h20l6 8z" opacity=".6"/><path d="M30 31h5l-5 5h5" stroke-width="1.6"/>',
   // the controls
   back: '<path d="M29 12L17 24l12 12"/>', fwd: '<path d="M19 12l12 12-12 12"/>', play: '<path d="M17 12v24l19-12z" fill="currentColor"/>',
   pause: '<path d="M17 12v24M31 12v24" stroke-width="5"/>', next: '<path d="M12 13v22l14-11zM26 13v22l14-11z" fill="currentColor"/>', prev: '<path d="M36 13v22L22 24zM22 13v22L8 24z" fill="currentColor"/>',

@@ -56,7 +56,9 @@ function breathOut() { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; 
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.07, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75); n.connect(bp); bp.connect(g); g.connect(AU.sfx || AU.master || c.destination); n.start(t, Math.random()); n.stop(t + 0.8); }
 
 // ---------------------------------------------------------------- the recorder at her muzzle
-function mesh() { if (R.mesh || !D.head) return R.mesh; const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0xf0e6cf }), dk = new THREE.MeshLambertMaterial({ color: 0x3a2e26 });
+/* (2026-12-14, the owner: "revamp all tool models": the recorder at her lips is tools/held.js SPEC.recorder now, one draw, with its own breath and fingering moves; this old one is not built) */
+function mesh() { return null; }
+function meshOld() { if (R.mesh || !D.head) return R.mesh; const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0xf0e6cf }), dk = new THREE.MeshLambertMaterial({ color: 0x3a2e26 });
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.011, 0.2, 10), m); body.position.y = -0.1; g.add(body);
   const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.0105, 0.03, 10), m); bell.position.y = -0.205; g.add(bell);
   const head = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.01, 0.045, 10), m); head.position.y = 0.0; g.add(head);

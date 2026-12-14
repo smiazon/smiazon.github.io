@@ -14,7 +14,7 @@ import {loadCarModels,pickType} from './cars3d.js';
 import {spawnAnimal} from './animals3d.js';
 import {Body,PEOPLE,loadKits,updateBodies,herdRoots,seeded,SPECS,SHOWN} from './people.js';
 import {makeParkLife} from './parklife.js';
-import {buildMiko,poseMiko} from './miko.js';
+import {buildMiko,poseMiko} from './miko.js';import {phonePose} from './phone/phonepose.js';/* (2026-12-14, the owner: Miko using the smiphone) */
 import {Caleche,caleches,standSpots,CAL} from './caleche.js';
 import {Performer,updatePerformers,gearMesh,stoolParts,pianoParts,drumParts,crateParts,paintersGear} from './performers.js';
 import {ICE,heightAt,maskAt,surfaceAt,M,isOpenNPC,npcBody,roadRoom,zoneAt,terrainRaw,ROADS,roadAt,PED_ROADS,CAR_ROADS,SPOTS,TREES,PARKED,TRAFFIC,XSTOP,ANIM,STATIONS,X0,X1,Z0,Z1,WATER,ORB_DEFS as WORLD_ORBS,START,FERRY_PATH,BELUGA,WATER_Y,DETAILS,APT} from './world.js';
@@ -276,7 +276,7 @@ export function updateDog(dt,t,inp){
   let target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95)*(1-0.14*(dog.softK||0))*(1-0.5*clamp((Math.abs(dog.slope||0)-0.12)/0.2,0,1)):(run?9.2:sneak?1.05:3.4))*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
   if(mag>0.05)dog.sitReq=false;
   if(sniff&&!fl)target=Math.min(target,(S.indoor?0.4:1.05)*mag);/* (2026-12-14, the owner: the sniff "jittery and buggy": nose down she walks on at a slow steady pace; it was a second damp to 0 fighting the walk's every frame, a pace that hung on the frame rate) */
-  dog.speed=damp(dog.speed,target*(dog.spdK||1),target>dog.speed?(run?3.2:5):7,dt);/* (2026-12-13, the owner: inventory: dog.spdK, the skateboard's roll, tools/skateboard.js) */
+  dog.speed=damp(dog.speed,target*(dog.spdK||1),target>dog.speed?(run?3.2:5):dog.skate?1.1:7,dt);/* (2026-12-14, the owner: tools: on the board she glides to a stop) *//* (2026-12-13, the owner: inventory: dog.spdK, the skateboard's roll, tools/skateboard.js) */
   /* turning (2026-12-05): a turn rate that builds up and settles (damped, at most 9 rad/s), never the whole angle's tenth in the first frame:
      a key pressed sideways no longer flicks her round */
   {const tr=dog.speed>5?5:10,want=mag>0.05?clamp(angDiff(dog.yaw,Math.atan2(dx,dz))*tr,-9,9):0;dog.yawV=damp(dog.yawV||0,want,mag>0.05?22:40,dt);dog.yaw+=dog.yawV*dt;}
@@ -292,12 +292,12 @@ export function updateDog(dt,t,inp){
   const moved=Math.hypot(dog.pos.x-ox,dog.pos.z-oz)/Math.max(dt,1e-4);if(dog.speed>1&&moved<dog.speed*0.3)dog.speed=damp(dog.speed,moved,8,dt);
   if(fl){/* flight: Space climbs, C dives, no gravity; never below the ground */dog.vy=damp(dog.vy,(jump?7.5:0)-(sneak?7.5:0),3,dt);dog.pos.y+=dog.vy*dt;const gf=Math.max(groundAt(dog.pos.x,dog.pos.z,dog.pos.y,0.07),world.flyFloor?world.flyFloor(dog.pos.x,dog.pos.z):-1e9);if(dog.pos.y<gf+0.25){dog.pos.y=S.noFlyEase?gf+0.25:Math.max(gf+0.03,damp(dog.pos.y,gf+0.25,18,dt));dog.vy=Math.max(0,dog.vy);}/* (2026-12-13, the owner: the jitter in flight: over a roof's edge or a kerb she rose its height in one frame; now eased up the last 22 cm, never under it) */dog.pos.y=Math.min(dog.pos.y,420);dog.grounded=false;dog.airT=1;}
   else{dog.vy-=15*dt;dog.pos.y+=dog.vy*dt;}if(dog.ride){/* aboard: sitting in the water taxi as it goes */const r=dog.ride();dog.pos.set(r.x,r.y,r.z);dog.yaw=r.yaw;dog.vy=0;dog.speed=0;dog.sitReq=true;}const gh=groundAt(dog.pos.x,dog.pos.z,dog.pos.y,0.07);
-  if(dog.ride){dog.grounded=true;dog.airT=0;}else if(fl){}else if(dog.pos.y<=gh){if(!dog.grounded&&dog.airT>0.15)audioQ.push(['step']);dog.pos.y=gh;dog.vy=0;dog.grounded=true;dog.airT=0;}else{if(dog.grounded&&dog.pos.y-gh<0.35&&dog.vy<=0){dog.pos.y=gh;dog.vy=0;}else{dog.grounded=false;dog.airT+=dt;}}
+  if(dog.ride){dog.grounded=true;dog.airT=0;}else if(fl){}else if(dog.pos.y<=gh){if(!dog.grounded&&dog.airT>0.15&&!dog.skate)audioQ.push(['step']);/* (2026-12-14: no paw on the board) */dog.pos.y=gh;dog.vy=0;dog.grounded=true;dog.airT=0;}else{if(dog.grounded&&dog.pos.y-gh<0.35&&dog.vy<=0){dog.pos.y=gh;dog.vy=0;}else{dog.grounded=false;dog.airT+=dt;}}
   if(!fl&&jump&&dog.grounded&&!dog.jumpHeld){dog.vy=4.8;dog.grounded=false;dog.sitReq=false;audioQ.push(['jump']);}dog.jumpHeld=jump;
   }
   const moving=dog.speed>0.08||!!dog.mv;if(moving||!dog.grounded)dog.idleT=0;else dog.idleT+=dt;
-  const lookWant=dog.radioWant||dog.invWant;dog.radio=damp(dog.radio||0,lookWant&&!moving&&dog.grounded?1:0,lookWant?6:9,dt);dog.radioWalk=damp(dog.radioWalk||0,dog.radioWant&&moving?1:0,8,dt);dog.glance=Math.max(0,(dog.glance||0)-dt);
-  const wantSit=(dog.sitReq||dog.idleT>8||dog.tubWant||(dog.radioWant&&!moving))&&dog.grounded&&!moving;dog.sit=damp(dog.sit,wantSit?1:0,wantSit?3.5:9,dt);
+  const lookWant=dog.radioWant||dog.invWant||dog.toolWant||dog.phoneWant;/* (2026-12-14, the owner: Miko using the smiphone, phone/phonepose.js) *//* (2026-12-14, the owner: tools: the synth between her paws, tools/held.js) */dog.radio=damp(dog.radio||0,lookWant&&!moving&&dog.grounded?1:0,lookWant?6:9,dt);dog.radioWalk=damp(dog.radioWalk||0,dog.radioWant&&moving?1:0,8,dt);dog.glance=Math.max(0,(dog.glance||0)-dt);
+  const wantSit=(dog.sitReq||dog.idleT>8||dog.tubWant||((dog.radioWant||dog.toolWant||dog.phoneWant)&&!moving))&&dog.grounded&&!moving;dog.sit=damp(dog.sit,wantSit?1:0,wantSit?3.5:9,dt);
   dog.eatT=Math.max(0,(dog.eatT||0)-dt);{const w=(sniff||dog.eatT>0)&&dog.grounded?1:0;dog.snL=clamp((dog.snL??dog.sniff)+(w?dt/0.42:-dt/0.34),0,1);dog.sniff=dog.snL*dog.snL*(3-2*dog.snL);}/* (eased in and out, no kick at either end: the nose goes down and comes up in ~0.4 s) */
   /* the sniffs themselves (2026-12-14): bursts of 2 or 3 quick breaths, ~0.17 s apart, then a pause; dog.snB drives the nose's dips in
      miko.js and dog.snBurst asks main.js for the sound of the same burst, so the two go together */
@@ -305,7 +305,7 @@ export function updateDog(dt,t,inp){
   if(dog.snB){dog.snB.t+=dt;if(dog.snB.t>=dog.snB.n*dog.snB.iv)dog.snB=null;}
   if(dog.speed>6)dog.pant=Math.min(1,dog.pant+dt*0.15);else dog.pant=Math.max(0,dog.pant-dt*0.05);
   dog.barkT-=dt;dog.happyT-=dt;
-  const sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed;const gait=sp<0.08?null:sp<1.9?GAITS.walk:sp<5.2?GAITS.trot:GAITS.gallop;
+  const sp=dog.skate?0:dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed;/* (2026-12-14, the owner: "no walking sound while skating": on the board no stride, no step) */const gait=sp<0.08?null:sp<1.9?GAITS.walk:sp<5.2?GAITS.trot:GAITS.gallop;
   if(gait)dog.phase=(dog.phase+sp/gait.stride*dt)%1;const P=dog.phase;
   let bodyY=0.345,pitch=0,flex=0;
   D.legs.forEach((L,i)=>{let up=0,lo=0;
@@ -335,8 +335,8 @@ export function updateDog(dt,t,inp){
   if(dog.wishT>0){dog.wishT-=dt;ly=0;}dog.wishA=damp(dog.wishA||0,dog.wishT>0?1:0,dog.wishT>0?3:1.5,dt);dog.lookY=damp(dog.lookY,ly,5,dt);dog.lookP=damp(dog.lookP,lp,5,dt);D.neckBase.rotation.y=dog.lookY*0.6;
   const neckX=0.72+dog.sniff*1.48-dog.sit*0.3+(gait===GAITS.gallop?0.35:0)-(dog.barkT>0?0.25:0)-dog.wishA*0.45;D.neck.rotation.x=damp(D.neck.rotation.x,neckX,10,dt);
   const bob=Math.sin(t*3.3)*0.06*dog.radio,tilt=dog.glance>0?Math.sin(dog.glance*PI/0.8)*0.35:0;
-  D.head.rotation.x=damp(D.head.rotation.x,-neckX-dog.lookP*0.5*(1-dog.radio)+(dog.respect||0)*0.95/* a bowed head at the memorial */+dog.sniff*1.35/* (sniffing: the nose tipped down to the ground: neck ~36 degrees down, head ~63, miko.js) */+dog.sit*0.2+dog.radio*0.95+bob-dog.wishA*0.7,10,dt);D.head.rotation.y=dog.lookY*0.4*(1-dog.radio);D.head.rotation.z=damp(D.head.rotation.z,tilt+Math.sin(t*1.65)*0.05*dog.radio,8,dt);
-  if(D.radioHeld){const par=D.radioHeld.parent;par.updateWorldMatrix(true,false);_qa.setFromRotationMatrix(par.matrixWorld).invert();_qb.setFromEuler(_eu.set(-0.55,dog.yaw+PI,0,'YXZ'));D.radioHeld.quaternion.copy(_qa.multiply(_qb));D.radioHeld.visible=dog.radio>0.25&&!dog.invWant;D.radioHeld.scale.setScalar(D.radioHeld.userData.sc*clamp((dog.radio-0.25)/0.5,0.01,1));if(D.caseHeld){D.caseHeld.quaternion.copy(D.radioHeld.quaternion);D.caseHeld.visible=dog.radio>0.25&&!!dog.invWant;D.caseHeld.scale.setScalar(D.caseHeld.userData.sc*clamp((dog.radio-0.25)/0.5,0.01,1));if(D.caseLid)D.caseLid.rotation.x=-1.9*clamp((dog.radio-0.5)/0.4,0,1);}if(D.glasses){const gp=D.glasses.userData;gp.pop=Math.max(0,(gp.pop||0)-dt*2.5);const k=gp.base||1;D.glasses.scale.setScalar(k);/* (2026-12-05, the owner: no bounce when a pair is swapped: they just sit there) */}D.radioMouth.visible=dog.radioWalk>0.3;}
+  D.head.rotation.x=damp(D.head.rotation.x,-neckX-dog.lookP*0.5*(1-dog.radio)+(dog.respect||0)*0.95/* a bowed head at the memorial */+dog.sniff*1.35/* (sniffing: the nose tipped down to the ground: neck ~36 degrees down, head ~63, miko.js) */+dog.sit*0.2+dog.radio*0.95+(dog.phoneWant?dog.radio*0.45:0)/* (bowed lower over the smiphone) */+bob-dog.wishA*0.7,10,dt);D.head.rotation.y=dog.lookY*0.4*(1-dog.radio);D.head.rotation.z=damp(D.head.rotation.z,tilt+Math.sin(t*1.65)*0.05*dog.radio,8,dt);
+  if(D.radioHeld){const par=D.radioHeld.parent;par.updateWorldMatrix(true,false);_qa.setFromRotationMatrix(par.matrixWorld).invert();_qb.setFromEuler(_eu.set(-0.55,dog.yaw+PI,0,'YXZ'));D.radioHeld.quaternion.copy(_qa.multiply(_qb));D.radioHeld.visible=dog.radio>0.25&&!dog.invWant&&!dog.toolWant&&!dog.phoneWant;D.radioHeld.scale.setScalar(D.radioHeld.userData.sc*clamp((dog.radio-0.25)/0.5,0.01,1));if(D.caseHeld){D.caseHeld.quaternion.copy(D.radioHeld.quaternion);D.caseHeld.visible=dog.radio>0.25&&!!dog.invWant;D.caseHeld.scale.setScalar(D.caseHeld.userData.sc*clamp((dog.radio-0.25)/0.5,0.01,1));if(D.caseLid)D.caseLid.rotation.x=-1.9*clamp((dog.radio-0.5)/0.4,0,1);}if(D.glasses){const gp=D.glasses.userData;gp.pop=Math.max(0,(gp.pop||0)-dt*2.5);const k=gp.base||1;D.glasses.scale.setScalar(k);/* (2026-12-05, the owner: no bounce when a pair is swapped: they just sit there) */}D.radioMouth.visible=dog.radioWalk>0.3;}
   const jawT=dog.barkT>0?0.45:(dog.pant>0.15?0.18+Math.sin(t*9)*0.1*dog.pant:0);D.jaw.rotation.x=damp(D.jaw.rotation.x,jawT,20,dt);D.tongue.visible=D.jaw.rotation.x>0.12&&dog.barkT<=0;
   const alert=(best&&bd<4)||dog.barkT>0||dog.radio>0.5?1:0,gal=gait===GAITS.gallop?1:0;
   D.ears.forEach(e=>{const s=e.userData.s;const tx=lerp(lerp(-1.25,-0.45,alert),-1.7,gal)+(gal?Math.sin(t*30+s)*0.15:0);const tz=s*lerp(lerp(0.55,0.3,alert),0.2,gal);e.rotation.x=damp(e.rotation.x,tx,12,dt);e.rotation.z=damp(e.rotation.z,tz,12,dt);});
@@ -370,7 +370,8 @@ export function updateDog(dt,t,inp){
   {const gd=!S.indoor&&dog.grounded&&!fl&&!dog.mv&&!dog.ride,dy=dog.pos.y-(dog.py??dog.pos.y);if(gd&&dog.gdWas&&!S.noStepEase&&Math.abs(dy)>0.03&&Math.abs(dy)<0.4)dog.yOff=(dog.yOff||0)-dy;dog.py=dog.pos.y;dog.gdWas=gd;
     if(!gd&&!dog.grounded)dog.yOff=0;dog.yOff=dog.yOff?damp(dog.yOff,0,14,dt):0;if(Math.abs(dog.yOff)<1e-4)dog.yOff=0;if(dog.yOff&&!S.indoor)D.root.position.y+=dog.yOff;}/* (a small step up or down, the flat's: eased, never a pop) */D.root.rotation.y=dog.yaw;
   const lean=gait?clamp(angDiff(dog.yaw,dog.prevYaw)/Math.max(dt,1e-4)*-0.04,-0.25,0.25):0;dog.prevYaw=dog.yaw;D.root.rotation.z=damp(D.root.rotation.z,lean,6,dt);
-  poseMiko(dog,dt,t);/* js/miko.js: planted feet, the IG gallop, sit, lie, curl, eating */
+  poseMiko(dog,dt,t);/* js/miko.js: planted feet, the IG gallop, sit, lie, curl, eating */phonePose(dog,D,dt,t);/* (2026-12-14, the owner: the smiphone held, its taps and ear twitches) */
+  if(dog.toolPose)dog.toolPose(dt,t);/* (2026-12-14, the owner: tools: what's in her mouth or paws, the board under her: tools/held.js) */
   shadowAt(dog.pos.x,groundAt(dog.pos.x,dog.pos.z,dog.pos.y+0.01,0.05),dog.pos.z,0.28,0.5,dog.yaw);
 }
 export function doBark(){dog.barkT=0.32;events.bark=true;ringT.v=0;ringFx.position.set(dog.pos.x,dog.pos.y+0.03,dog.pos.z);audioQ.push(['bark']);}

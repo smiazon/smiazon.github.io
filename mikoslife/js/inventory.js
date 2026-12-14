@@ -28,11 +28,11 @@ const KEY = 'miko.inv.v1';
 const DEFS = new Map();
 /* the bag's order: the tools, then three spare places a quest fills with things of its own (register a new id) */
 export const SPARE = ['spare1', 'spare2', 'spare3'];
-const ORDER = ['radio', 'camera', 'recorder', 'ball', 'laser', 'telescope', 'synth', 'phone', 'skateboard', 'kite', 'bubbles', ...SPARE];
+const ORDER = ['radio', 'camera', 'recorder', 'ball', 'frisbee', 'telescope', 'synth', 'phone', 'skateboard', 'kite', 'lantern', ...SPARE];
 /* the quests' names for things (the smiphone is the phone) */
-const AL = { smiphone: 'phone' }, al = id => AL[id] || id;
+const AL = { smiphone: 'phone', laser: 'frisbee', bubbles: 'lantern' }, al = id => AL[id] || id;/* (2026-12-14, the owner: "change the tool of the laser pointer or also the bubbles, they're useless": the frisbee and the lantern take their places, under their old names too) */
 export const INV = { own: new Set(), slot: ['radio', null], open: false, sel: 0, since: new Map(), fresh: new Set(), init: false, cbs: new Map(), film: 10, filmDay: -1, hand: -1 };/* (hand: the pocket whose thing is in hand, -1 none) *//* (film: the polaroid's shots left in the pack, tools/camera.js) */
-try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) { (j.own || []).forEach(i => INV.own.add(i)); if (Array.isArray(j.slot)) INV.slot = [j.slot[0] || null, j.slot[1] || null]; INV.init = !!j.init; if (j.film >= 0) INV.film = j.film | 0; if (j.filmDay !== undefined) INV.filmDay = j.filmDay | 0; if (j.hand === 0 || j.hand === 1) INV.hand = j.hand; } } catch (e) {}
+try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) { (j.own || []).forEach(i => INV.own.add(al(i))); if (Array.isArray(j.slot)) INV.slot = [j.slot[0] ? al(j.slot[0]) : null, j.slot[1] ? al(j.slot[1]) : null];/* (a save with the laser or the bubbles: the frisbee, the lantern) */ INV.init = !!j.init; if (j.film >= 0) INV.film = j.film | 0; if (j.filmDay !== undefined) INV.filmDay = j.filmDay | 0; if (j.hand === 0 || j.hand === 1) INV.hand = j.hand; } } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ own: [...INV.own], slot: INV.slot, init: INV.init, film: INV.film, filmDay: INV.filmDay, hand: INV.hand })); } catch (e) {} }
 import('./save.js').then(m => m.onWipe && m.onWipe.push(() => { INV.own.clear(); INV.slot = ['radio', null]; INV.init = false; INV.film = 10; INV.filmDay = -1; INV.hand = -1; INV.fresh.clear(); stopAll(); paint(); })).catch(() => {});/* (a new game: the radio in the first pocket, as at the start) */
 const ids = () => ORDER.filter(i => DEFS.has(i));
@@ -181,8 +181,8 @@ const getQ = []; let getT = 0;
 function card(id) { getQ.push(id); if (!getT) nextCard(); }
 function nextCard() { const id = getQ.shift(); if (!id) { getT = 0; return; } const d = DEFS.get(id); getEl.innerHTML = `${svg(d)}<div><b>${d ? d.name : id}</b><small>In your bag · ${kl('bag')}</small></div>`;
   getEl.classList.add('on'); getT = setTimeout(() => { getEl.classList.remove('on'); getT = setTimeout(nextCard, 600); }, 3800); }
-let tT = 0; function toast(name) { tst.textContent = name; tst.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => tst.classList.remove('on'), 2600); }
-function hint(slot) { if ((document.getElementById('obline') || {}).classList?.contains('on')) return;/* (2026-12-14: the opening's line says it already) */ toast(INV.own.size || ORDER.some(has) ? `${kl('bag')} to fill your pockets` : 'Nothing in your pockets yet'); }
+let tT = 0; function toast(name, key) { if (key) tst.innerHTML = `<b>${key}</b> ${name}`; else tst.textContent = name;/* (the key as the prompts' small mark, uiink_prompt.js) */ tst.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => tst.classList.remove('on'), 2600); }
+function hint(slot) { if ((document.getElementById('obline') || {}).classList?.contains('on')) return;/* (2026-12-14: the opening's line says it already) */ if (INV.own.size || ORDER.some(has)) toast('to fill your pockets', kl('bag')); else toast('Nothing in your pockets yet'); }
 function pop(i) { for (const e of [hot.children[i], pk.children[i]]) if (e) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
 const owned = () => ids().filter(has);
 function paint() {
@@ -235,5 +235,5 @@ window.__mikoInv = { refresh: () => paint(), give, has, equip, register, take, g
 hot.addEventListener('pointerdown', e => { const w = e.target.closest('.w'); if (!w) return; e.preventDefault(); e.stopPropagation(); const s = [...hot.children].indexOf(w), t0 = performance.now();
   const up = () => { removeEventListener('pointerup', up, true); if (performance.now() - t0 > 450) openBag(true); else if (canUse()) { if (s === INV.hand && inHand()) act(); else hold(s); } };/* (the pocket in hand: a tap uses it; the other: in hand) */ addEventListener('pointerup', up, true); });
 paint();
-// the tools (each registers itself)
-import('./tools/camera.js'); import('./tools/telescope.js'); import('./tools/radio.js'); import('./tools/recorder.js'); import('./tools/ball.js'); import('./tools/laser.js'); import('./tools/synth.js'); import('./tools/phone.js'); import('./tools/skateboard.js'); import('./tools/kite.js'); import('./tools/bubbles.js');
+// the tools (each registers itself); what she holds and how (tools/held.js) first
+import('./tools/held.js'); import('./tools/camera.js'); import('./tools/telescope.js'); import('./tools/radio.js'); import('./tools/recorder.js'); import('./tools/ball.js'); import('./tools/frisbee.js'); import('./tools/synth.js'); import('./tools/phone.js'); import('./tools/skateboard.js'); import('./tools/kite.js'); import('./tools/lantern.js');

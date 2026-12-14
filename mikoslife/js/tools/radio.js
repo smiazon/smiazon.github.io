@@ -1,6 +1,6 @@
 // ============================================================================
 //  The radio (2026-12-13, the owner: "radio becomes an item"). The boombox of radio.js as a thing in the bag: in hand, G turns it on or
-//  off, G held opens the dial (2026-12-14). Its old key (R) still opens the dial, taught nowhere. Music only: it goes with the ball, the camera, the telescope, the laser.
+//  off, G held opens the dial (2026-12-14). Its old key (R) still opens the dial, taught nowhere. Music only: it goes with the ball, the camera, the telescope, the frisbee.
 // ============================================================================
 import { register, INV } from '../inventory.js';
 import { toggleRadio, radioOn, radioOpen, tune, radioStation } from '../radio.js';

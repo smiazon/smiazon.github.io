@@ -360,7 +360,7 @@ function biped(dog,dt,sp,gr){const k=clamp(dog.biped||0,0,1),R=D.root;BP.k=k;
   if(mn<Infinity){const off=(dog.pos.y+0.012-mn)*k;BP.off=BP.on2?damp(BP.off,off,K.setK,dt):off;BP.on2=true;const hs=Math.sin(ph);R.position.y+=BP.off+K.bob*(1-0.4*run)*hs*hs*mv*k;}else BP.on2=false;R.updateMatrixWorld(true);}
 // ------------------------------------------------------------ every frame, after updateDog
 export function poseMiko(dog,dt,t){if(!D)return;
-  const fly=!!S.mikoFly,gr=dog.grounded&&!fly,sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed,gk=sp<0.08?0:sp<1.9?1:sp<5.2?2:3,still=sp<0.1&&gr&&!dog.mv;
+  const fly=!!S.mikoFly,gr=dog.grounded&&!fly,sp=dog.skate?0:dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed,gk=sp<0.08?0:sp<1.9?1:sp<5.2?2:3,still=sp<0.1&&gr&&!dog.mv;
   /* her own stride clock (2026-12-06): updateDog's switched its stride at 1.9 and 5.2 m/s while the legs blend the gaits over a band, so in
      the bands the paws slid; this one runs on the blended stride, and dog.phase is set back to it (paw prints, sounds, updateDog's bob) */
   const pw=gk>0&&gr?clamp(sp/0.5,0,1):0,gb=sp<3.5?smt(1.6,2.2,sp):1+smt(4.8,5.6,sp),gi=Math.min(2,Math.floor(gb)),G=GA[gi],G2=GA[Math.min(2,gi+1)],gw=gb-gi,stG=lerp(G.stride,G2.stride,gw);
@@ -429,6 +429,7 @@ export function poseMiko(dog,dt,t){if(!D)return;
   //    forward; the legs below solve to their paws, so they fold under her. Laid over this frame only, as the waking's
   {const cr=dog.crawl||0;if(cr>0.001){const W=[-0.16*cr,0.5*cr,-0.36*cr,-0.1*cr];B.position.y+=W[0];D.neck.rotation.x+=W[1];D.head.rotation.x+=W[2];B.rotation.x+=W[3];
     OV.push(B.position,'y',W[0],D.neck.rotation,'x',W[1],D.head.rotation,'x',W[2],B.rotation,'x',W[3]);}}
+  if(dog.skate&&dog.skate.k>0.001){const k=dog.skate.k,W=[-0.028*k,0.05*k,-0.1*k];B.position.y+=W[0];B.rotation.x+=W[1];D.neck.rotation.x+=W[2];OV.push(B.position,'y',W[0],B.rotation,'x',W[1],D.neck.rotation,'x',W[2]);}/* (the board: a soft crouch, chest a touch low, head up and forward) */
   // -- legs
   D.root.updateMatrixWorld(true);
   /* (2026-12-05: two gaits blended over a band of speed, walk to trot 1.6-2.2 m/s and trot to gallop 4.8-5.6, where it was a switch at 1.9
@@ -441,6 +442,10 @@ export function poseMiko(dog,dt,t){if(!D)return;
         one (the front first); planted where they land while the body goes on over them (a few cm of give, then they slide) */
       const a=M.ph[h?2:0],b=M.ph[h?3:1],q0=clamp((M.k-a)/(b-a),0,1),qs=q0*q0*(3-2*q0),sw=Math.sin(PI*q0),s=M.e*M.dist,sL=M.eb[fi]*M.dist+0.04;
       ty+=M.y0+M.dy*qs-dog.pos.y+sw*(M.dy>0?0.05+0.05*M.sat:0.03);tz+=clamp(lerp(-s,sL-s,qs),-0.1,0.1)+sw*0.04;tp+=sw*(h?0.35:-0.6);tw+=sw*0.4; } }
+    /* (2026-12-14, the owner: tools: on the skateboard, tools/skateboard.js dog.skate {k, push 0..1, h deck height}): front paws forward, hind ones back
+       and a little apart, knees soft; now and then the hind paw goes down to the street and pushes back */
+    if(dog.skate&&dog.skate.k>0.001){const K=dog.skate,k=K.k;tz+=(h?-0.016:0.034)*k;if(h)L.hip.rotation.z=0;
+      if(i===3&&K.push>0){const pu=K.push,s=Math.sin(PI*pu),dn=Math.min(1,s*1.8);ty-=(K.h||0.07)*dn;tz+=lerp(0.07,-0.2,pu)*Math.min(1,s*2.2);tp+=0.5*s;tw+=0.2*s;}}
     let q=solve(L,tz,ty,tp,tw);
     // sitting / lying: front paws planted under the chest (stretched out in front when lying); hocks down on the floor, rear pasterns flat
     const fold=h?Math.max(sit,lie)*(1-curl):lie,plant=h?0:sit;

@@ -288,7 +288,9 @@ function endFinish() {
   END.after = true; END.afterAt = dog.pos.clone(); dog.curlWant = true;
   try { window.__miko.setCam(dog.yaw, 0.5, 2.6); window.__miko.camFree(); } catch (e) {} S.camEase = 1.6;/* (out in the room, a little above them, looking back at the couch: the three of them together. Behind her the wall is a hand away and the lens sat between their heads) */
   if (!END.replay) { const s = story(); s.end = Date.now(); s.ch = 5; saveProgress(); }
-  dispatchEvent(new Event('miko-ending')); }
+  dispatchEvent(new Event('miko-ending'));
+  /* (2026-12-14, the owner) then the end credits: the pre-credits on paper with the guitar, the roll over the film with the song; "Keep walking" comes back here, on the couch (menu.js playCredits) */
+  setTimeout(() => import('./menu.js').then(m => m.playCredits()).catch(() => {}), 1200); }
 /* again, from the Story page: home first (B, the usual dip) if she's out */
 export async function replayEnding() { if (END.on || !story().end) return; if (!S.indoor) { const k = { code: 'KeyB', key: 'b', bubbles: true }; dispatchEvent(new KeyboardEvent('keydown', k)); dispatchEvent(new KeyboardEvent('keyup', k));
     const t0 = performance.now(); while (!S.indoor && performance.now() - t0 < 5000) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 1300)); }

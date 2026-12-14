@@ -15,6 +15,7 @@ import { camClear, camColAt } from './camcol.js';
 import { dog } from './actors.js';
 import { sfx } from './audio.js';
 import * as NV from './nav.js';
+import * as MA from './mapart.js';
 import { TYPE_COL, ITEMS, NPCS, QUESTS, questById, npcById } from './questdata.js';
 import { initFriends, tickFriends, friend, setMode, place, behind, onScreen, distMiko, hop, headY, FRIENDS } from './questnpc.js';
 import { give as invGive, has as invHas } from './inventory.js';
@@ -26,7 +27,8 @@ const QS = { done: {}, failed: {}, active: null, flags: {}, met: {}, offered: {}
 try { Object.assign(QS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 /* (2026-12-13, quests round 2: the stories were rewritten, the ids kept: done stays done. A quest half way through starts again from
    its first step, and one that failed (the old sneak could end it) may be tried again) */
-if (QS.v !== 2) { QS.v = 2; if (QS.active) { QS.active.i = 0; QS.active.flags = {}; } QS.failed = {}; } QS.offered = QS.offered || {};
+/* (2026-12-14, the owner's revised stories: the step lists changed again (v3): a quest half way through starts again from its first step) */
+if (QS.v !== 3) { QS.v = 3; if (QS.active) { QS.active.i = 0; QS.active.flags = {}; } QS.failed = {}; } QS.offered = QS.offered || {};
 function save() { try { localStorage.setItem(KEY, JSON.stringify(QS)); } catch (e) {} }
 import('./save.js').then(m => m.onWipe && m.onWipe.push(() => { abort(); QS.done = {}; QS.failed = {}; QS.active = null; QS.flags = {}; QS.met = {}; QS.offered = {}; for (const f of FRIENDS.values()) { setMode(f.n.id, 'home'); place(f.n.id, f.n.home[0], f.n.home[1]); } })).catch(() => {});
 
@@ -130,9 +132,14 @@ function showLine(who, text, col) { const nm = nameOf(who); talkEl.classList.tog
   talkEl.style.setProperty('--qc', col); talkEl.querySelector('.w').textContent = nm; const s = talkEl.querySelector('.s'); s.textContent = ''; talkEl.querySelector('.c').innerHTML = ''; talkEl.classList.remove('ready');
   talkEl.querySelector('.nx').textContent = useKey(); return s; }
 function typingDots(who, col) { const s = showLine(who, '', col); s.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>'; }
-async function say(who, text, col) { const s = showLine(who, text, col); TK.adv = false; TK.typing = true; let n = 0; const t0 = S.time;
-  await until(() => { if (TK.adv) { n = text.length; TK.adv = false; } else n = Math.min(text.length, Math.floor((S.time - t0) * 42)); s.textContent = text.slice(0, n); return n >= text.length; });
-  TK.typing = false; talkEl.classList.add('ready'); const hold = Math.max(1.5, text.length * 0.05 + 0.8), t1 = S.time;
+/* (2026-12-14, the owner: "make the dialogue slower ... more unique pauses. like ugh.."): slower typing, a little stop on each . and , and
+   a | in a line is a held breath (the typing stops a moment, the | never shows). Each line stays up longer, by its length */
+const CPS = 24, PAUSE = 0.8;
+function typeTimes(raw) { const T = []; let t = 0; String(raw).split('|').forEach((part, k) => { if (k) t += PAUSE; for (const ch of part) { t += ch === '.' ? 0.16 : ch === ',' || ch === '?' ? 0.12 : 1 / CPS; T.push(t); } }); return T; }
+const plain = raw => String(raw).replace(/\|/g, '');
+async function say(who, raw, col) { const text = plain(raw), T = typeTimes(raw), s = showLine(who, text, col); TK.adv = false; TK.typing = true; let n = 0; const t0 = S.time;
+  await until(() => { if (TK.adv) { n = text.length; TK.adv = false; } else { const e = S.time - t0; while (n < T.length && T[n] <= e) n++; } s.textContent = text.slice(0, n); return n >= text.length; });
+  TK.typing = false; talkEl.classList.add('ready'); const hold = Math.max(2.2, text.length * 0.06 + 1.2), t1 = S.time;
   await until(() => TK.adv || S.time - t1 > hold); TK.adv = false; live(); }
 function faceTalk(id) { const f = friend(id); if (!f) return; if (distMiko(f) > 12) { const b = behind(3.5); place(id, b[0], b[1]); } setMode(id, 'face'); }
 async function talk(s, q) { const col = TYPE_COL[q.type]; TK.on = true; lockMiko(true); talkEl.style.setProperty('--qc', col); talkEl.classList.add('on');
@@ -140,7 +147,7 @@ async function talk(s, q) { const col = TYPE_COL[q.type]; TK.on = true; lockMiko
   try {
     for (const [who, text, delay] of s.lines) { live();
       if (who !== 'miko' && who !== 'p' && friend(who)) { if (!used.has(who)) { used.add(who); faceTalk(who); if (who !== q.npc) hop(who); } RUN.talkTo = who; }
-      if (delay > 350) { typingDots(who, col); await sleep(delay / 1000); }
+      if (delay > 350) { typingDots(who, col); await sleep(delay * 1.25 / 1000); } else await sleep(0.35);/* (a real beat between lines) */
       await say(who, text, col); }
     if (s.choices) { live(); const c = talkEl.querySelector('.c'); talkEl.querySelector('.w').textContent = 'Miko'; talkEl.classList.add('miko'); talkEl.querySelector('.s').textContent = '';
       c.innerHTML = s.choices.map((o, i) => `<button data-i="${i}"><b>${i + 1}</b>${esc(o.say)}</button>`).join(''); TK.sel = 0; TK.choice = -1;
@@ -175,7 +182,7 @@ async function cine(s, q, first) { let at = s.at ? s.at.slice() : spot({ p: s.p 
   try { camColAt(at[0], CN.gy + 1.5, at[1]); } catch (e) {} lockMiko(true); S.cine = true; S.camOut = cineCam; document.body.classList.add('qcine'); if (s.lb !== false) barsEl.classList.add('on');
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   const sub = barsEl.querySelector('#qsub'); let len = s.dur || 3;
-  try { if (s.lines) { for (const [who, text, delay] of s.lines) { await sleep((delay || 0) / 1000); live(); const nm = nameOf(who); sub.innerHTML = (nm ? `<b>${esc(nm)}</b>` : '') + esc(text); sub.style.opacity = 1; await sleep(Math.max(1.6, text.length * 0.055)); sub.style.opacity = 0; await sleep(0.3); } }
+  try { if (s.lines) { for (const [who, text, delay] of s.lines) { await sleep((delay || 0) / 1000); live(); const nm = nameOf(who); const tx = plain(text); sub.innerHTML = (nm ? `<b>${esc(nm)}</b>` : '') + esc(tx); sub.style.opacity = 1; await sleep(Math.max(2.4, tx.length * 0.08 + 0.8)); sub.style.opacity = 0; await sleep(0.3); } }
     await until(() => CN.t >= len); live();
   } finally { sub.style.opacity = 0; CN.on = false; if (S.camOut === cineCam) S.camOut = null; S.cine = false; S.camSnap = true; barsEl.classList.remove('on'); document.body.classList.remove('qcine'); lockMiko(false); if (CN.fov) { camera.fov = 62; camera.updateProjectionMatrix(); }
     if (window.__mikoLock) try { window.__mikoLock(); } catch (e) {} } }
@@ -349,8 +356,7 @@ function marks() { const out = []; if (RUN && RUN.q && RUN.obj) out.push({ q: RU
   for (const q of QUESTS) { if (RUN && RUN.q === q) continue; if (isDone(q.id)) out.push({ q, x: q.start[0], z: q.start[1], kind: 'done' }); else if (QS.offered[q.id]) out.push({ q, x: q.start[0], z: q.start[1], kind: 'offer', main: !RUN && offerNow() === q }); else if (S.dev) out.push({ q, x: q.start[0], z: q.start[1], kind: 'dev' }); }
   return out; }
 /* a small paper tag with ink words (the mini map's label for the quest it points at) */
-function tag(g, x, y, t, u, r) { if (!t) return; g.save(); g.font = `600 ${Math.round(9.5 * u)}px Inter, sans-serif`; const w = g.measureText(t).width + 8 * u, h = 15 * u; let tx = clamp(x - w / 2, r * 0.18, r * 1.82 - w), ty = y - 9 * u - h; if (ty < r * 0.2) ty = y + 9 * u;
-  g.fillStyle = 'rgba(239,235,226,.95)'; g.fillRect(tx, ty, w, h); g.strokeStyle = 'rgba(31,29,26,.8)'; g.lineWidth = Math.max(1, u * 0.8); g.strokeRect(tx, ty, w, h); g.fillStyle = '#1f1d1a'; g.textBaseline = 'middle'; g.fillText(t, tx + 4 * u, ty + h / 2 + 0.5); g.restore(); }
+function tag(g, x, y, t, u, r) { MA.inkTag(g, x, y, t, u, r); }/* (2026-12-14, the owner: "restyle the minimap labels in ink too": mapart.js inks it, no box) */
 function diamond(g, x, y, s, col, a = 1) { g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(Math.PI / 4); g.fillStyle = '#f3ead8'; g.fillRect(-s - 1.6, -s - 1.6, 2 * s + 3.2, 2 * s + 3.2); g.fillStyle = col; g.fillRect(-s, -s, 2 * s, 2 * s); g.restore(); }
 S.questMini = (g, scr, r, u, T) => { for (const m of marks()) { if (m.kind === 'done') continue; const col = TYPE_COL[m.q.type]; let [x, y] = scr(m.x, m.z); const dd = Math.hypot(x - r, y - r), rm = r * 0.8;
     if (m.kind === 'dev') { if (dd < rm) diamond(g, x, y, 3 * u, col, 0.55); continue; }

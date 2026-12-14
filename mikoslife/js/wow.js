@@ -138,7 +138,7 @@ function wet(dt,T){const dog=A.dog;if(!WOW.wet){if(WET.set!==0){WET.set=0;mikoWe
 
 // ---------------------------------------------------------------- left alone: a sit (actors.js, 8 s), a yawn, lying down, a nap
 const ID={yawn:-1,next:18};
-function idle(dt){const dog=A.dog;S.wowSleep=false;if(!WOW.idle||S.indoor||S.fly||S.mikoFly||dog.ride||S.cine||dog.radioWant||dog.invWant){ID.yawn=-1;return;}
+function idle(dt){const dog=A.dog;S.wowSleep=false;if(!WOW.idle||S.indoor||S.fly||S.mikoFly||dog.ride||S.cine||dog.radioWant||dog.invWant||dog.phoneWant/* (2026-12-14: busy on the smiphone) */){ID.yawn=-1;return;}
   const t=dog.idleT;if(t<1)ID.next=R(16,24);
   dog.curlWant=t>120;dog.lieWant=t>40&&t<=120;S.wowSleep=(dog.curl||0)>0.7;
   if(ID.yawn<0&&t>ID.next&&(dog.curl||0)<0.1&&WET.sh<0){ID.yawn=0;ID.next=t+R(35,70);}

@@ -86,6 +86,9 @@ export function act() { const id = inHand(), d = id && DEFS.get(id), ball = DEFS
   if (bo && id !== 'ball' && ball.near && safe(() => ball.near())) return run(ball);
   if (d) { run(d); pop(INV.hand); return true; }
   if (bo) return run(ball);
+  /* (2026-12-14, the owner: "none of the items work") hands empty, a thing in a pocket: G takes it out (the first pocket first) and uses it */
+  const s = [0, 1].find(i => INV.slot[i] && DEFS.has(INV.slot[i]) && has(INV.slot[i]));
+  if (s !== undefined && hold(s)) { const h = DEFS.get(INV.slot[s]); if (!h.draw) run(h); return true; }/* (the polaroid: out is raised, the next G snaps) */
   return false; }
 /* in bed (lying down, or the sleep begun): G is the sleep's, and the tools are put away */
 export const inBed = () => { const z = window.__mikoDream; return !!(z && z.st && z.st !== 'idle') || !!S.indoor && ((dog.lie || 0) > 0.55 || (dog.curl || 0) > 0.55); };
@@ -178,7 +181,7 @@ function card(id) { getQ.push(id); if (!getT) nextCard(); }
 function nextCard() { const id = getQ.shift(); if (!id) { getT = 0; return; } const d = DEFS.get(id); getEl.innerHTML = `${svg(d)}<div><b>${d ? d.name : id}</b><small>In your bag · ${kl('bag')}</small></div>`;
   getEl.classList.add('on'); getT = setTimeout(() => { getEl.classList.remove('on'); getT = setTimeout(nextCard, 600); }, 3800); }
 let tT = 0; function toast(name) { tst.textContent = name; tst.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => tst.classList.remove('on'), 2600); }
-function hint(slot) { toast(INV.own.size || ORDER.some(has) ? `${kl('bag')} to fill your pockets` : 'Nothing in your pockets yet'); }
+function hint(slot) { if ((document.getElementById('obline') || {}).classList?.contains('on')) return;/* (2026-12-14: the opening's line says it already) */ toast(INV.own.size || ORDER.some(has) ? `${kl('bag')} to fill your pockets` : 'Nothing in your pockets yet'); }
 function pop(i) { for (const e of [hot.children[i], pk.children[i]]) if (e) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
 const owned = () => ids().filter(has);
 function paint() {

@@ -41,7 +41,7 @@ let gen = 0; function loop(g = ++gen) { if (!L.on || g !== gen) return; requestA
 /* the look's ray: the walls by camcol.js's grid, the ground (kerbs, steps, tops) marched out to it; in the flat, a ray against the flat */
 const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _v = new THREE.Vector3(), _h = new THREE.Vector3(), RC = new THREE.Raycaster(); let cf = 0, chit = false;
 function cast() { if (S.indoor && (cf++ & 1)) return chit; camera.getWorldPosition(_o); camera.getWorldDirection(_d); let tMax = 40; chit = false;
-  if (S.indoor) { if (!APT.group) return false; RC.set(_o, _d); RC.near = 0.3; RC.far = 14; const h = RC.intersectObject(APT.group, true).find(i => i.object.visible && !i.object.userData.noFig);
+  if (S.indoor) { if (!APT.group) return false; RC.set(_o, _d); RC.near = 0.3; RC.far = 14; RC.camera = camera;/* (2026-12-14: the flat's sprites need it, or every frame threw and the dot never moved) */ const h = RC.intersectObject(APT.group, true).find(i => i.object.visible && !i.object.userData.noFig);
     if (!h) return false; _h.copy(h.point).addScaledVector(_d, -0.03); return chit = true; }
   if (camColReady()) tMax = Math.min(tMax, camRay(_o.x, _o.y, _o.z, _d.x, _d.y, _d.z, tMax));
   let t0 = 0.4, st = 0.2; for (let t = t0; t <= tMax; t += st) { _v.copy(_o).addScaledVector(_d, t);

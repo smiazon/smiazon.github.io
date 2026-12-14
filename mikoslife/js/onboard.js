@@ -5,9 +5,9 @@
 //  They sit on the coffee table (a small pair, glinting); X there (or Enter) and they go into her
 //  case, the glasses chip lights, the case opens on the new pair, she puts them on: the reveal (the camera turns to the window and the
 //  town, Nuit claire blooms out across the frame from her, a chord, "There. Now you can see the city."). Then her radio, on the subwoofer
-//  by the TV: X picks it up, Q opens it and it plays Station 1 by itself. Then the door lets her out: the street held a moment under the
+//  by the TV: X picks it up, J opens the bag, Q or E pockets it, G turns it on (2026-12-14). Then the door lets her out: the street held a moment under the
 //  title, the theme resolving, and that's the opening done (saved: Continue never sees it again).
-//  ORDER: wake, note, find, case, choose, ack, rfind, radio, out ('door' only for a save from before: it goes on to the glasses).
+//  ORDER: wake, note, find, case, choose, ack, rfind, bag, pocket, radio, out ('door' only for a save from before: it goes on to the glasses).
 //  Only a new game runs it; a save from before it existed (miko.intro unset) never does. The note, the flat's life (flatlife.js) are in
 //  every game: their frame is called from updateIntro.
 // ============================================================================
@@ -32,7 +32,10 @@ import { updateDoor } from './flatdoor.js';
 
 const KEY = 'miko.intro', PAIR = pairIx('Nuit claire'), T = !!Q.touch;
 const OB = { on: false, s: '', t: 0, st: 0, start: null, capKey: '', near: '', g: null, gone: 0, r: null, rgone: 0, rWarn: false, holdT: 0, lineId: '', lineT: null, saved: '' };
-const ORDER = ['wake', 'note', 'door', 'find', 'case', 'choose', 'ack', 'rfind', 'radio', 'out'], at = s => ORDER.indexOf(s);
+const ORDER = ['wake', 'note', 'door', 'find', 'case', 'choose', 'ack', 'rfind', 'bag', 'pocket', 'radio', 'out'], at = s => ORDER.indexOf(s);
+/* (2026-12-14, the owner: "after getting the radio ... you need to move the radio to your active inventory Q OR E, also before you leave")
+   rfind, then 'bag' (J opens it), 'pocket' (Q or E there; the bag closes by itself), then 'radio' (G turns it on). The door holds till it's
+   pocketed; the flat's other things (firstplay.js 'things') wait for the opening's lines to be done */
 const css = document.createElement('style'); css.textContent = `
 #keycap{position:fixed;left:50%;bottom:13vh;transform:translate(-50%,8px);z-index:21;pointer-events:none;opacity:0;transition:opacity .5s ease,transform .5s ease;display:flex;align-items:center;gap:10px;font:600 10px var(--mk-caps,'Josefin Sans',sans-serif);letter-spacing:.24em;text-transform:uppercase;color:rgba(243,234,216,.8)}
 #keycap.on{opacity:1;transform:translate(-50%,0)}
@@ -45,6 +48,7 @@ body.tlfade>*:not(#c):not(#menu):not(#mainmenu):not(#wakebars){transition:opacit
 /* the line: one at a time, low in the middle, lifted over the glasses case or the radio while one is open */
 #obline{position:fixed;left:50%;bottom:max(13vh,146px);transform:translate(-50%,8px);z-index:31;pointer-events:none;opacity:0;transition:opacity .45s ease,transform .45s ease;width:max-content;max-width:min(560px,calc(100vw - 32px));text-align:center;color:var(--mk-cream);text-shadow:0 1px 12px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.7)}
 #obline.on{opacity:1;transform:translate(-50%,0)}
+body.bagon #obline{z-index:35!important;bottom:auto!important;top:max(5vh,20px)!important;height:auto!important}/* (2026-12-14: over the open bag, above its page) */
 #obline .m{display:block;font:italic 400 20px/1.35 var(--mk-serif)}
 #obline small{display:block;margin-top:8px;font:600 9.5px/1.9 var(--mk-caps);letter-spacing:.2em;text-transform:uppercase;color:rgba(243,234,216,.72)}
 #obline b{display:inline-block;min-width:22px;height:22px;box-sizing:border-box;padding:0 6px;margin:0 2px;border:1px solid var(--mk-hair-gold);border-radius:11px;font:600 11px/21px var(--mk-caps);font-style:normal;letter-spacing:.04em;text-align:center;color:var(--mk-gold);text-shadow:none;background:rgba(9,12,24,.55);vertical-align:2px}
@@ -78,7 +82,10 @@ const LINES = {
   get choose() { return [T ? 'Tap Nuit claire to wear it.' : `Press ${k(pairKey(PAIR) || '1')} to wear Nuit claire.`]; },/* (the case's own number for it: the pairs she has, in order) */
   ack: ['There. Now you can see the city.'],
   rfind: ['Your radio is by the TV.'],
-  radio: [T ? 'Tap Radio.' : `Press ${k('R')} for your radio.`],
+  bag: [T ? 'Tap Bag.' : `Press ${k('J')} for your bag.`],
+  pocket: [T ? 'Tap a pocket for your radio.' : `Put your radio in ${k('TOOL1')} or ${k('TOOL2')}.`],
+  rdoor: ['Pocket your radio first.'],
+  radio: [T ? 'Tap Use to turn it on.' : `Press ${k('USE')} to turn it on.`],/* (controls.js's names: the keys as they are now) */
   out: [T ? 'Tap Sniff to follow the scent.' : `Hold ${k('F')} to follow the scent.`],/* (2026-12-13, the owner: learn-by-doing tips: the line names its key, as the radio's does; controls.js relabels it) */
 };
 function say(id, ms) {
@@ -130,11 +137,11 @@ function radioWorld() { const p = new THREE.Vector3(); OB.r.getWorldPosition(p);
 
 // ---------------------------------------------------------------- the stages
 function store(s) { if (OB.saved === s) return; OB.saved = s; try { localStorage.setItem(KEY, s); } catch (e) {} }
-const coarse = s => s === 'wake' ? 'note' : at(s) >= at('case') && at(s) <= at('ack') ? 'case' : s;/* (a reload mid-waking: the note; mid-case: the case) */
+const coarse = s => s === 'wake' ? 'note' : at(s) >= at('case') && at(s) <= at('ack') ? 'case' : s === 'pocket' ? 'bag' : s;/* (a reload mid-waking: the note; mid-case: the case) */
 const B = document.body.classList;
 function go(s) {
   OB.s = s; OB.st = 0; store(coarse(s)); S.introOut = OB.on;/* (main.js: the first way out dips slower, into the street's shot) */
-  B.toggle('ob-glass', s === 'case'); B.toggle('ob-radio', s === 'radio'); B.toggle('ob-noradio', at(s) < at('radio'));
+  B.toggle('ob-glass', s === 'case'); B.remove('ob-radio');/* (G now, not the dial's chip) */ B.toggle('ob-noradio', at(s) < at('bag'));
   if (at(s) >= at('door')) { B.remove('intro', 'intro1'); uncap(); }
   switch (s) {
     case 'note': OB.start = { x: dog.pos.x, z: dog.pos.z }; NV.setObjective({ u: NOTE.st[0], v: NOTE.st[1] }); say('note'); break;/* (the fridge: fridgenote.js) */
@@ -144,10 +151,20 @@ function go(s) {
     case 'choose': selectPair(PAIR); say('choose'); break;
     case 'ack': if (!RVL.on) say('ack', 3200); break;/* (the reveal says it in its own time) */
     case 'rfind': NV.setObjective({ u: RU + 0.45, v: RV }); say('rfind'); break;
-    case 'radio': NV.clearObjective(); giveRadio(); say('radio'); break;
+    case 'bag': NV.clearObjective(); pockets(true); say('bag'); break;
+    case 'pocket': OB.pk = 0; pockets(); say('pocket'); break;
+    case 'radio': NV.clearObjective(); inHand(); say('radio'); break;
     case 'out': NV.setObjective('door'); say('out', 9000); try { window.__mikoFP.said('fp-sniff'); } catch (e) {} break;/* (2026-12-13, the owner: the first play: the scent said, firstplay.js never says it again) */
   }
 }
+/* the bag (inventory.js, through window.__mikoInv): 'bag' empties the pockets so the radio goes in by her own key; 'pocket' points the bag
+   at the radio; 'radio' has it in hand, pocketed first if a save came back without it (so G turns it on) */
+const IV = () => window.__mikoInv;
+function pockets(empty) { const I = IV(); if (!I) return; try { if (empty && !I.INV.slot.some(x => x && x !== 'radio')) { I.INV.slot = [null, null]; I.INV.hand = -1; }
+  const L = I.list(), j = L.findIndex(x => x.id === 'radio'); if (j >= 0) I.INV.sel = j; I.refresh(); } catch (e) {} }
+const pocketed = () => { const I = IV(); return !!I && I.INV.slot.includes('radio'); };
+function inHand() { const I = IV(); if (!I) return; try { if (!pocketed()) I.equip(0, 'radio'); const j = I.INV.slot.indexOf('radio'); if (j >= 0) I.INV.hand = j; I.refresh(); } catch (e) {}
+  try { window.__mikoFP.said('fp-bag'); window.__mikoFP.said('fp-tools'); } catch (e) {} }/* (the bag and the pockets are known now: the pockets show at the foot) */
 function begin(s) {
   if (!APT || !APT.toLocal) return; OB.on = true; OB.t = 0; OB.rWarn = false; OB.pal0 = undefined; OB.saved = ''; OB.near = ''; OB.gone = OB.rgone = 0; uncap(); hush();
   OB.start = { x: dog.pos.x, z: dog.pos.z }; OB.freed = true;/* (a resumed opening: no walking keys; the waking sets its own) */
@@ -157,8 +174,10 @@ function begin(s) {
   go(s);
 }
 export const introOn = () => OB.on;
-/* the door stays shut on her while the opening still has something for her first (flatdoor.js); the radio's second try lets her out */
-export const introHeld = () => OB.on && OB.s !== 'out' && !(at(OB.s) >= at('radio') && OB.rWarn);
+/* the door stays shut on her while the opening still has something for her first (flatdoor.js): open once the radio is in a pocket */
+export const introHeld = () => OB.on && at(OB.s) < at('radio');/* (2026-12-14: pocketed, she may go) */
+/* the flat's other things may be offered (firstplay.js): no opening, or its lines all said */
+export const introLets = () => !OB.on || at(OB.s) >= at('out') && !lineEl.classList.contains('on');
 const BEDU = 1.5, BEDV = 7.0;/* (the middle of the duvet) */
 /* the flat's (u, height over its floor, v) in the world, and the yaw that faces (du, dv) there */
 const L3 = (u, y, v) => APT.group.localToWorld(new THREE.Vector3(u, (APT.fy || 0) + y, v));
@@ -333,15 +352,15 @@ function finish(outside) {
 /* the door (main.js asks as Miko steps onto the landing, or presses B): held while the glasses are still to come. True if it held her.
    The radio only asks once: a second try at the door goes out, the radio still hers */
 export function introDoor(key) {
-  if (!OB.on || OB.s === 'out') return false;
-  if (at(OB.s) >= at('radio')) { if (OB.rWarn) { go('out'); return false; } OB.rWarn = true; }
+  if (!OB.on || at(OB.s) >= at('radio')) return false;/* (the radio pocketed: out she goes) */
   if (!key) { const [u] = APT.toLocal(dog.pos.x, dog.pos.z), a = NV.flatXZ(u, 0.56); dog.pos.x = a.x; dog.pos.z = a.z; }/* (2026-12-10, the owner: no bounce: the shut door is a wall, she stops against it where she is, still facing it, and can walk off along it) */
   if (performance.now() - OB.holdT < 600) return true; OB.holdT = performance.now();
-  if (OB.s === 'door') go('find'); else say(OB.s);/* (the note first, then the glasses, the radio: whatever's next, said again) */
+  if (OB.s === 'door') go('find'); else if (OB.s === 'bag' || OB.s === 'pocket') { const s0 = OB.s; say('rdoor'); clearTimeout(OB.dT); OB.dT = setTimeout(() => { if (OB.on && OB.lineId === 'rdoor' && OB.s === s0) say(s0); }, 2600); }/* (one plain line, then the step's own again) */
+  else say(OB.s);/* (the note first, then the glasses, the radio: whatever's next, said again) */
   return true;
 }
 function pickup() {
-  if (OB.near === 'r') { if (!OB.r) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near'); OB.rgone = 0.0001; dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {} go('radio'); return; }
+  if (OB.near === 'r') { if (!OB.r) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near'); OB.rgone = 0.0001; dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {} go('bag'); return; }/* (2026-12-14: the bag next, then a pocket, then G) */
   if (!OB.g) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near');
   OB.gone = 0.0001;/* (a little lift and gone, in updateIntro) */ dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {}
   grantGlasses('Nuit claire'); go('case');
@@ -381,7 +400,10 @@ export function updateIntro(dt) {
     case 'case': if (worn) startReveal(); else if (specsOpen()) go('choose'); break;
     case 'choose': if (worn) startReveal(); else if (!specsOpen()) go('case'); break;
     case 'ack': if (RVL.on) break; if (OB.st > 1.5 && specsOpen()) toggleSpecs(false); if (OB.st > 3.4) go('rfind'); break;/* (a save from mid-case: the case closes, the city seen) */
-    case 'radio': if (radioOpen()) { if (!radioStation()) tune(1); go('out'); } break;/* (open: Station 1 plays by itself, and that's the radio learned) */
+    case 'bag': { const I = IV(); if (I && I.INV.open) go('pocket'); break; }/* (J: the bag open on the radio) */
+    case 'pocket': { const I = IV(); if (!I) break; if (pocketed()) { if (!OB.pk) OB.pk = OB.st; if (OB.st - OB.pk > 0.7) { OB.pk = 0; if (I.INV.open) I.open(false); go('radio'); } }/* (in a pocket: a beat to see it, the bag closes, G next) */
+      else if (!I.INV.open) go('bag'); break; }/* (closed without it: J again) */
+    case 'radio': if (radioOn()) go('out'); break;/* (G, or the dial on R: it plays, and that's the radio learned) */
   }
   if (!S.indoor) finish(true);/* out of the door: the opening is over */
 }
@@ -389,6 +411,7 @@ export function updateIntro(dt) {
 addEventListener('keydown', e => {
   if (!OB.on || !B.contains('playing') || B.contains('menuon') || B.contains('pausemenu')) return;
   if (e.code === 'KeyQ' && at(OB.s) < at('radio') && !specsOpen()) { e.stopImmediatePropagation(); return; }
+  if (e.code === 'KeyG' && (OB.s === 'bag' || OB.s === 'pocket') && !(window.__mikoInv && window.__mikoInv.INV.open)) { e.preventDefault(); e.stopImmediatePropagation(); return; }/* (2026-12-14: not yet: no grain, no other line) */
   if ((e.code === 'KeyX' || e.code === 'Enter' || e.code === 'NumpadEnter') && OB.near && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); pickup(); }
 }, true);
 addEventListener('miko-note', () => { if (OB.on && OB.s === 'note') go('find'); });/* (read: then the glasses) */

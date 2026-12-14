@@ -19,7 +19,7 @@
 import { S } from './core.js';
 import { ST, tip, learn, seen, tipsOn, setN, mark } from './tips.js';
 import { onWipe } from './save.js';
-import { introOn } from './onboard.js';
+import { introOn, introLets } from './onboard.js';
 
 const B = () => document.body.classList, $ = id => document.getElementById(id);
 const GAP = 9000;/* (ms between the end of one first-play line and the next) */
@@ -35,12 +35,12 @@ document.head.appendChild(css);
 const outT = () => FP.out, inv = () => { try { return window.__mikoInv.list().filter(i => i.id !== 'radio').length; } catch (e) { return 0; } };
 const STEPS = [
   { id: 'fp-look', line: 'Move the mouse to look around', touch: 'Drag to look around', op: true, when: () => FP.walked > 1.5 && FP.walkT > 2.5 },
-  { id: 'fp-things', cls: 'fp-things', line: 'Walk up to things. {use} to use them', when: () => !introOn() && performance.now() - FP.want < 1500 },
+  { id: 'fp-things', cls: 'fp-things', line: 'Walk up to things. {use} to use them', when: () => introLets() && performance.now() - FP.want < 1500 },/* (2026-12-14, the owner: in the flat once the radio is pocketed and the opening's lines are said) */
   { id: 'fp-map', cls: 'fp-map', line: '{map} for your map', touch: 'Tap Map for your map', when: () => !introOn() && !S.indoor && outT() > 25 },
   { id: 'fp-sniff', line: 'Hold {sniff} to follow the scent', touch: 'Hold Sniff to follow the scent', when: () => !introOn() && !S.indoor && outT() > 40 },
   { id: 'fp-bark', line: '{bark} to bark', touch: 'Tap Bark to bark', when: () => !S.indoor && outT() > 90 && FP.sinceFp > 40000 },
-  { id: 'fp-bag', line: '{bag} opens your bag', touch: 'Tap Bag to open it', when: () => inv() > 0 },
-  { id: 'fp-tools', cls: 'fp-tools', line: '{tool1} and {tool2} hold your things', touch: 'Your things wait at the bottom', when: () => inv() > 0 && seen('fp-bag') && FP.sinceFp > 20000 },
+  { id: 'fp-bag', line: '{bag} opens your bag', touch: 'Tap Bag to open it', when: () => inv() > 0 && introLets() },
+  { id: 'fp-tools', cls: 'fp-tools', line: '{tool1} and {tool2} hold your things', touch: 'Your things wait at the bottom', when: () => inv() > 0 && seen('fp-bag') && FP.sinceFp > 20000 && introLets() },
   { id: 'fp-sleep', cls: 'fp-sleep', when: () => { const p = $('sleepprompt'); return !!(p && p.classList.contains('on')); } },/* (its prompt says G sleep: no line) */
 ];
 /* the code's key (after controls.js) that shows a thing is known */

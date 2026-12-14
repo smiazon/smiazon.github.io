@@ -24,11 +24,14 @@ IC.onPrint = (c, where) => { INV.film = Math.max(0, INV.film - 1); saveInv(); IC
 IC.film = el => { if (!el) return; const t = String(INV.film); if (el.textContent !== t) el.textContent = t; el.title = INV.film ? '' : 'Out of film'; };
 setInterval(() => { if (camActive()) IC.film(document.querySelector('#icam .icam-film')); }, 400);
 addEventListener('miko-camera', () => give('camera'));/* (taken from the desk: into the bag, a free pocket) */
+/* in the bag but still on the desk (the dev's every tool, a quest's give before the flat was built): taken now, or raise() refuses it
+   (2026-12-14, the owner: "none of the items work": the polaroid never came up) */
+const mine = () => { if (!camOwned() && window.__mikoCam) window.__mikoCam.take(); };
 register({ id: 'camera', name: 'Polaroid', takes: ['eyes', 'paws'],
   icon: '<rect x="7" y="13" width="34" height="26" rx="5"/><path d="M7 21h34"/><circle cx="26" cy="29" r="6.5"/><circle cx="26" cy="29" r="2.2"/><rect x="11" y="15.5" width="7" height="3" rx="1"/><path d="M13 35h6"/><path d="M15 39v3h18v-3"/>',
   owned: camOwned, active: camActive,
   onGive: () => { if (!camOwned() && window.__mikoCam) window.__mikoCam.take(); },
-  draw: () => { IC.snapKey = keyLabel(keyOf('tooluse')); raise(); },/* (in hand: raised; G snaps, 2026-12-13, the owner) */
-  use: () => { IC.snapKey = keyLabel(keyOf('tooluse'));
-    if (!camActive()) { raise(); return; } if ((IC.st === 'aim' || IC.st === 'print') && window.__mikoCam) window.__mikoCam.snap(); else lower(); },
+  draw: () => { IC.snapKey = keyLabel(keyOf('tooluse')); mine(); raise(); },/* (in hand: raised; G snaps, 2026-12-13, the owner) */
+  use: () => { IC.snapKey = keyLabel(keyOf('tooluse')); mine();
+    if (!camActive()) { raise(); return; } if ((IC.st === 'aim' || IC.st === 'print') && window.__mikoCam) window.__mikoCam.snap(); else if (IC.st !== 'raise') lower(); },/* (still coming up: G waits for it) */
   stop: () => lower() });

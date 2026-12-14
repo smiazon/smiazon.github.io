@@ -293,7 +293,7 @@ const GA=[{off:[0.25,0.75,0,0.5],duty:0.61,stride:0.36,lift:[0.032,0.028],fold:[
   {off:[0,0.5,0.5,0],duty:0.44,stride:0.62,lift:[0.062,0.05],fold:[1.6,0.8],push:0.3,dz:[0.012,0.04],sl:0.27,spk:0.6},
   {off:[0.56,0.47,0,0.09],duty:0.22,stride:1.55,lift:[0.085,0.055],fold:[2.1,0.95],push:0.5,dz:[0.075,0.12],sl:0.34,spk:1}];
 const UP0=[0,0,-0.34,-0.34],LO0=[0.05,0.05,0.72,0.72];
-const Z={gal:0,air:0,fly:0,eat:0,eatT:0,kind:'water',P:0,bp:0,bend:0,lead:0};export const mikoZ=Z;/* (her pose state, for tests: th, the tail's touches cleared last frame) */
+const Z={gal:0,air:0,fly:0,eat:0,eatT:0,kind:'water',P:0,bp:0,bend:0,lead:0,rch:0};export const mikoZ=Z;/* (her pose state, for tests: th, the tail's touches cleared last frame) */
 /* airborne leg sets [shoulder/hip, elbow/stifle, carpus/hock, paw]: front tucked on the way up, reaching on the way down;
    hind stretched back after the push, tucked under to land; and flying, superdog: forelegs out ahead, hind legs streaming */
 const AIR={fu:[-0.55,2.1,1.3,0.6],fd:[-0.8,-0.2,-0.12,0.25],hu:[0.8,0.3,-0.2,1.0],hd:[-1.0,1.6,-1.1,0.3],ff:[-1.5,0.12,0.4,0.7],hf:[1.5,0.2,0.35,1.25]};
@@ -396,8 +396,16 @@ export function poseMiko(dog,dt,t){if(!D)return;
   else{D.tongue.position.z=0.012;D.tongue.rotation.x=0;}
   if(lie>0.001){const rest=smt(0.6,1,lie);D.neckBase.rotation.y=lerp(D.neckBase.rotation.y,0.12,rest);D.neck.rotation.x=lerp(D.neck.rotation.x,1.62,lie);D.head.rotation.x=lerp(D.head.rotation.x,-1.62+0.08,lie);D.head.rotation.z=lerp(D.head.rotation.z,0.1,lie);}
   if(curl>0.001){D.neckBase.rotation.y=lerp(D.neckBase.rotation.y,0.1,curl);D.neck.rotation.x=lerp(D.neck.rotation.x,2.6,curl);D.head.rotation.set(lerp(D.head.rotation.x,-0.8,curl),lerp(D.head.rotation.y,0.2,curl),lerp(D.head.rotation.z,0.25,curl));}/* nose round to the tail */
-  if(eat>0.2||lie>0.2||curl>0.2||dog.sniff>0.2){/* the deep reach: bring the nose to the bowl / the paws */D.root.updateMatrixWorld(true);D.nose.getWorldPosition(_p);
-    const want=dog.pos.y+(eat>0.2?0.035:lie>0.2?0.03:0.045),k=Math.max(eat,lie,dog.sniff*0.85)*(1-curl);if(k>0.01){const dn=clamp((_p.y-want)/0.24,-0.4,0.6)*k;D.neck.rotation.x+=dn;D.head.rotation.x-=dn*0.8;}}
+  /* the deep reach: bring the nose to the bowl / the paws / the ground she sniffs. (2026-12-14, the owner: the sniff "jittery and buggy": the reach
+     was added to the neck and kept, so updateDog eased on from it and the next frame added more; sniffing, where the nose can't touch the
+     ground, it wound the neck round past 4.5 rad against the ease, shaking a little every frame. Now worked out each frame from the pose
+     as updateDog left it, eased (Z.rch) and laid over this frame only, as the head's steadying) */
+  {let rT=0;const sn=dog.sniff||0;if(eat>0.2||lie>0.2||curl>0.2||sn>0.002){const want=dog.pos.y+(eat>0.2?0.035:lie>0.2?0.03:0.05),k=Math.max(eat,lie,sn*0.85)*(1-curl);
+      if(k>0.01){const n=eat>0.2||lie>0.2?1:4;for(let i=0;i<n;i++){D.root.updateMatrixWorld(true);D.nose.getWorldPosition(_p);const dn=clamp((_p.y-want)/0.24,-0.4,0.6)*k;rT+=dn;D.neck.rotation.x+=dn;D.head.rotation.x-=dn*0.8;}
+        D.neck.rotation.x-=rT;D.head.rotation.x+=rT*0.8;rT=clamp(rT,-0.4,eat>0.2||lie>0.2?0.6:1.3*sn);}}/* (sniffing a few steps of it: one step of the old reach went only part way, and kept, it crept the rest) */
+    Z.rch=damp(Z.rch,rT,rT!==0?14:9,dt);if(Math.abs(Z.rch)>1e-5){D.neck.rotation.x+=Z.rch;D.head.rotation.x-=Z.rch*0.8;OV.push(D.neck.rotation,'x',Z.rch,D.head.rotation,'x',-Z.rch*0.8);}
+    /* and the sniffs: quick small dips of the nose in bursts, a breath or two apart, over this frame only */
+    if(sn>0.01&&eat<0.2){const bu=smt(0.25,0.65,0.5+0.5*Math.sin(t*2.3)),sb=sn*bu*0.05*(0.5-0.5*Math.cos(t*TAU*5.5));D.head.rotation.x+=sb;D.jaw.rotation.x+=sb*0.4;OV.push(D.head.rotation,'x',sb,D.jaw.rotation,'x',sb*0.4);}}
   D.neckBase.rotation.y+=Z.lead*(1-eat);
   /* head steady: the gallop's and trot's pitch and her lean in a turn are mostly taken out at the head, as a running dog's eyes stay level
      (laid over this frame only, like the waking's: updateDog eases the head from where it is) */

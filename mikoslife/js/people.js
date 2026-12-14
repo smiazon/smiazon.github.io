@@ -6,9 +6,9 @@
 //  curated palette. No SkinnedMesh or mixer per person, and near and far are the same mesh, so nothing ever pops; the
 //  far ones may draw a vertex-clustered index of the same vertices (same texture, a quarter of the triangles).
 // ============================================================================
-import {THREE,scene,S,heapGate} from './core.js';
+import {THREE,scene,S,heapGate,FLATU} from './core.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {buildFlat,FKITS,F2,flatAlloc,flatPut,flatFree,flatTrack,flatFlush,flatRoots,LIFE_FALL} from './chars2d.js';
+import {buildFlat,FKITS,F2,flatAlloc,flatPut,flatFree,flatTrack,flatFlush,flatRoots,LIFE_FALL,maskFresh} from './chars2d.js';
 /* (2026-11-30: everyone is drawn flat, chars2d.js; ?people3d brings back the baked 3D bodies below) */
 export const FLAT=!/[?&]people3d/.test(location.search);
 
@@ -395,10 +395,10 @@ const VH=(s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;retu
 function vatMat(kit,mask,plain=false){const smooth=!mask&&!plain&&kit.smooth&&!kit.spec.flap,face=!mask&&!plain&&kit.face;
   const m=mask?new THREE.MeshBasicMaterial({color:0xffffff,fog:false}):new THREE.MeshLambertMaterial({flatShading:!smooth,map:kit.tex||null});
   m.defines={};if(kit.spec.flap)m.defines.VAT_FLAP='';if(face)m.defines.VAT_FACE='';if(smooth)m.defines.VAT_SMOOTH='';
-  m.onBeforeCompile=sh=>{sh.uniforms.tVat={value:kit.vt};sh.uniforms.uNV={value:kit.nv};sh.uniforms.uSpan={value:kit.spec.span||1};
+  m.onBeforeCompile=sh=>{sh.uniforms.tVat={value:kit.vt};sh.uniforms.uNV={value:kit.nv};sh.uniforms.uSpan={value:kit.spec.span||1};if(mask)sh.uniforms.uMode=FLATU.uMode;
     let vs=sh.vertexShader.replace('#include <begin_vertex>',VAT_POS+VAT_COL);if(smooth)vs=vs.replace('#include <beginnormal_vertex>',VAT_NRM);
     sh.vertexShader=VAT_PARS+'\nuniform float uSpan;\n'+vs;
-    sh.fragmentShader='varying vec3 vPal;\n'+(face?'varying vec3 vFace;varying float vSkin;\n':'')+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+(mask?'':'diffuseColor.rgb*=vPal;'+VAT_FACEF));};
+    sh.fragmentShader='varying vec3 vPal;\n'+(mask?'uniform vec4 uMode;\n':'')+(face?'varying vec3 vFace;varying float vSkin;\n':'')+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+(mask?'if(uMode.z>0.75)diffuseColor.rgb=vec3(1.,0.,1.-smoothstep(0.05,0.12,dot(vPal,vec3(0.333))));':'diffuseColor.rgb*=vPal;'+VAT_FACEF));};/* (2026-12-14, the owner: people and animals white in Nuit claire by day and by night: the 3D ones (the leashed dogs, the birds, the horses) drawn red into the mask, white all over, only their darkest parts ink (the compositor, core.js), never read off how dark the night left them) */
   m.customProgramCacheKey=()=>'vat3'+VH+(mask?'m':'')+(kit.tex?'t':'')+(smooth?'s':'')+(face?'f':'')+(kit.spec.flap?'w':'');return m;}
 export class Herd{
   constructor(kit,cap,{lod=false,fig=true}={}){this.kit=kit;this.cap=cap;this.n=0;this.own=[];
@@ -411,7 +411,7 @@ export class Herd{
     // only, draws this herd again with the same animation, so the white figures move with the real ones
     this.maskMat=vatMat(kit,true);if(fig){const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));pg.setDrawRange(0,0);
       this.proxy=new THREE.Mesh(pg,new THREE.MeshBasicMaterial());this.proxy.frustumCulled=false;const me=this.mesh;
-      this.proxy.onBeforeRender=(r,s,cam)=>{if(!s.overrideMaterial||!me.count||!me.visible||!this.grp.visible)return;me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,this.maskMat,me,null);};
+      this.proxy.onBeforeRender=(r,s,cam)=>{if(!s.overrideMaterial||!me.count||!me.visible||!this.grp.visible)return;maskFresh(r,this.maskMat);me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,this.maskMat,me,null);};
       this.proxy.layers.set(1);/* (only the mask pass, which draws layer 1, needs it: in the main pass it was an empty draw call per herd) */this.grp.add(this.proxy);}
     this.dirty=false;this.atts=[this.mesh.instanceMatrix,this.aA,this.aB,this.pA,this.pB];}
   /* a slot for an owner (an object that keeps its .slot), -1 when full; freeing moves the last one into the hole */

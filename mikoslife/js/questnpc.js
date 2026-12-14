@@ -8,7 +8,7 @@
 //  Never seen through a wall for long: far and out of sight, a friend catches up (warps behind Miko on her own trail).
 //  Draw calls: only the friends within 90 m are shown, each ~15 parts.
 // ============================================================================
-import { THREE, S, scene, camera, angDiff, clamp, damp, SPH, BOX, CYL, CONE, HEMI } from './core.js';
+import { THREE, S, scene, camera, angDiff, clamp, damp, SPH, BOX, CYL, CONE, HEMI, figFlat } from './core.js';
 import { heightAt } from './world.js';
 import { dog, shadowAt } from './actors.js';
 import { sfx } from './audio.js';
@@ -120,7 +120,7 @@ function make(n) { const g = new THREE.Group(), R = (BUILD[n.species] || BUILD.m
   const st = STYLE[n.species] || STYLE.monkey; const [hx, hz] = n.home;
   return { n, g, R, st, s, x: hx, z: hz, y: heightAt(hx, hz), yaw: Math.random() * 6.28, v: 0, ph: Math.random() * 10, t: Math.random() * 10,
     mode: 'home', tgt: null, pace: 'walk', wT: 0, wx: hx, wz: hz, look: 0, sit: 0, ball: 0, air: 0, hop: 0, stepT: 0, frz: 0, wave: 0, say: 0 }; }
-export function initFriends() { if (root) return; root = new THREE.Group(); root.name = 'questfriends'; scene.add(root); for (const n of NPCS) FRIENDS.set(n.id, make(n)); }
+export function initFriends() { if (root) return; root = new THREE.Group(); root.name = 'questfriends'; scene.add(root); for (const n of NPCS) FRIENDS.set(n.id, make(n)); figFlat(root);/* (2026-12-14, the owner: the people white in Nuit claire by day and night: the friends too, white all over with the ink line, their eyes ink) */ }
 export const friend = id => FRIENDS.get(id);
 export function setMode(id, mode, o = {}) { const f = FRIENDS.get(id); if (!f) return; f.mode = mode; f.tgt = o.tgt || null; f.pace = o.pace || 'walk'; f.lead = o.lead || null; f.spd = o.speed || 0;/* (questplay: a turtle towed by its kite) */ if (mode === 'home') { f.wx = f.n.home[0]; f.wz = f.n.home[1]; } }
 export function place(id, x, z) { const f = FRIENDS.get(id); if (!f) return; f.x = x; f.z = z; f.y = heightAt(x, z); f.v = 0; }

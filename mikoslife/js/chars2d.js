@@ -1166,11 +1166,16 @@ class FlatSet{
     /* the figure mask (the outlined, flat-white looks): drawn again with a white stand-in, in that pass only (as people.js's herds) */
     this.maskMat=flatMat(T,true);const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));pg.setDrawRange(0,0);
     this.proxy=new THREE.Mesh(pg,new THREE.MeshBasicMaterial());this.proxy.frustumCulled=false;const me=this.mesh;
-    this.proxy.onBeforeRender=(r,s,cam)=>{if(!s.overrideMaterial||!this.n||!me.visible)return;me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,this.maskMat,me,null);};
+    this.proxy.onBeforeRender=(r,s,cam)=>{if(!s.overrideMaterial||!this.n||!me.visible)return;maskFresh(r,this.maskMat);me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,this.maskMat,me,null);};
     this.proxy.layers.set(1);this.grp.add(this.proxy);}
   alloc(o){if(this.n>=CAP)return -1;const i=this.n++;this.own[i]=o;this.g.instanceCount=this.n;this.mesh.visible=true;return i;}
   free(i){const l=--this.n;if(i!==l){const o=this.own[l];this.own[i]=o;o.slot=i;for(const k in this.A){const a=this.A[k],s=a.itemSize;a.array.copyWithin(i*s,l*s,l*s+s);}}this.own[l]=null;this.g.instanceCount=this.n;this.mesh.visible=this.n>0;this.dirty=true;}
   flush(){if(!this.dirty)return;this.dirty=false;for(const k in this.A){const a=this.A[k];a.clearUpdateRanges();a.addUpdateRange(0,Math.max(1,this.n)*a.itemSize);a.needsUpdate=true;}}}
+/* (2026-12-14, the owner: "make the people white in the filters" in Nuit claire: once, after a load, the 2D crowd was missing from the figure mask
+   altogether (orange or black like the town, never white) while Miko was white: the mask material itself drew nothing, even drawn alone, a fresh
+   copy of it drew, and the material flagged for an update drew again. Not seen again in five loads; whatever left it stale, its upload list is
+   rebuilt every mask draw (a few entries) and the material refreshed whenever the look changes (people.js's herds the same) */
+export function maskFresh(r,m){const p=r.properties.get(m);if(p)p.uniformsList=null;const md=FLATU.uMode.value.x*7+FLATU.uMode.value.z;if(m.userData._mf!==md){m.userData._mf=md;if(m.userData._mf0)m.needsUpdate=true;m.userData._mf0=1;}}
 export let FSET=null;
 
 // ---------------------------------------------------------------- per body: its look (body, head, palette), placing it each frame

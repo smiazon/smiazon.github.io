@@ -273,13 +273,14 @@ export function updateDog(dt,t,inp){
   if(dog.mv&&(fl||dog.ride||dog.mv.indoor!==!!S.indoor))dog.mv=null;/* (out the door, aboard, up in the air: let go) */
   if(!dog.mv&&S.indoor&&!fl&&!dog.ride&&dog.grounded&&mag>0.05&&dog.speed>0.2&&Math.abs(angDiff(dog.yaw,Math.atan2(dx,dz)))<0.6)climbProbe();/* (the flat: up onto the sofa, off the bed, as she walks) */
   if(dog.mv){mvStep(dt);dog.jumpHeld=jump;}else{
-  const target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95)*(1-0.14*(dog.softK||0))*(1-0.5*clamp((Math.abs(dog.slope||0)-0.12)/0.2,0,1)):(run?9.2:sneak?1.05:3.4))*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
+  let target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95)*(1-0.14*(dog.softK||0))*(1-0.5*clamp((Math.abs(dog.slope||0)-0.12)/0.2,0,1)):(run?9.2:sneak?1.05:3.4))*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
   if(mag>0.05)dog.sitReq=false;
+  if(sniff&&!fl)target=Math.min(target,(S.indoor?0.4:1.05)*mag);/* (2026-12-14, the owner: the sniff "jittery and buggy": nose down she walks on at a slow steady pace; it was a second damp to 0 fighting the walk's every frame, a pace that hung on the frame rate) */
   dog.speed=damp(dog.speed,target*(dog.spdK||1),target>dog.speed?(run?3.2:5):7,dt);/* (2026-12-13, the owner: inventory: dog.spdK, the skateboard's roll, tools/skateboard.js) */
   /* turning (2026-12-05): a turn rate that builds up and settles (damped, at most 9 rad/s), never the whole angle's tenth in the first frame:
      a key pressed sideways no longer flicks her round */
   {const tr=dog.speed>5?5:10,want=mag>0.05?clamp(angDiff(dog.yaw,Math.atan2(dx,dz))*tr,-9,9):0;dog.yawV=damp(dog.yawV||0,want,mag>0.05?22:40,dt);dog.yaw+=dog.yawV*dt;}
-  if(dog.sit>0.3||sniff)dog.speed=damp(dog.speed,0,10,dt);
+  if(dog.sit>0.3)dog.speed=damp(dog.speed,0,10,dt);
   const vx=Math.sin(dog.yaw)*dog.speed*dt,vz=Math.cos(dog.yaw)*dog.speed*dt;const ox=dog.pos.x,oz=dog.pos.z;moveCircle(dog.pos,vx,vz,0.13,dog.pos.y);
   /* people are heavy and Miko light (2026-11-30): run into someone and she's pushed off round them and loses her pace, a hard knock bouncing
      her back a little; they hardly give (a sway: Person.realize). Several at once: the overlaps summed, most of it taken a frame, so no jitter */
@@ -297,7 +298,7 @@ export function updateDog(dt,t,inp){
   const moving=dog.speed>0.08||!!dog.mv;if(moving||!dog.grounded)dog.idleT=0;else dog.idleT+=dt;
   const lookWant=dog.radioWant||dog.invWant;dog.radio=damp(dog.radio||0,lookWant&&!moving&&dog.grounded?1:0,lookWant?6:9,dt);dog.radioWalk=damp(dog.radioWalk||0,dog.radioWant&&moving?1:0,8,dt);dog.glance=Math.max(0,(dog.glance||0)-dt);
   const wantSit=(dog.sitReq||dog.idleT>8||dog.tubWant||(dog.radioWant&&!moving))&&dog.grounded&&!moving;dog.sit=damp(dog.sit,wantSit?1:0,wantSit?3.5:9,dt);
-  dog.eatT=Math.max(0,(dog.eatT||0)-dt);dog.sniff=damp(dog.sniff,(sniff||dog.eatT>0)&&dog.grounded?1:0,8,dt);
+  dog.eatT=Math.max(0,(dog.eatT||0)-dt);{const w=(sniff||dog.eatT>0)&&dog.grounded?1:0;dog.snL=clamp((dog.snL??dog.sniff)+(w?dt/0.42:-dt/0.34),0,1);dog.sniff=dog.snL*dog.snL*(3-2*dog.snL);}/* (eased in and out, no kick at either end: the nose goes down and comes up in ~0.4 s) */
   if(dog.speed>6)dog.pant=Math.min(1,dog.pant+dt*0.15);else dog.pant=Math.max(0,dog.pant-dt*0.05);
   dog.barkT-=dt;dog.happyT-=dt;
   const sp=dog.mv?(dog.mv.hop?0:dog.mvSp):dog.speed;const gait=sp<0.08?null:sp<1.9?GAITS.walk:sp<5.2?GAITS.trot:GAITS.gallop;
@@ -326,11 +327,11 @@ export function updateDog(dt,t,inp){
   let best=null,bd=6;const look=c=>{const ddx=c.x-dog.pos.x,ddz=c.z-dog.pos.z,d=Math.hypot(ddx,ddz);if(d<bd){const a=angDiff(dog.yaw,Math.atan2(ddx,ddz));if(Math.abs(a)<1.6){bd=d;best={a,p:Math.atan2((c.y||0)-0.45-dog.pos.y,d)};}}};
   for(const r of critters)if(r.g.visible)look(r.pos);for(const c of cats)look(c.g.position);for(const o of orbs)if(!o.got)look(o);
   if(dog.hearT>0){dog.hearT-=dt;if(!best&&dog.speed<6){best={a:angDiff(dog.yaw,Math.atan2(dog.hearX-dog.pos.x,dog.hearZ-dog.pos.z)),p:0.12};bd=3;}}/* a bark, a bell, a horn (wow.js): head and ears turn to it */
-  let ly=best?clamp(best.a,-1,1):Math.sin(t*0.4)*0.5*(dog.idleT>1?1:0.1),lp=best?clamp(best.p,-0.5,0.6):0;if(dog.sniff>0.1){ly=Math.sin(t*3)*0.3;lp=0;}
+  let ly=best?clamp(best.a,-1,1):Math.sin(t*0.4)*0.5*(dog.idleT>1?1:0.1),lp=best?clamp(best.p,-0.5,0.6):0;if(dog.sniff>0.001){const k=dog.sniff;ly=lerp(ly,Math.sin(t*1.9)*0.2+Math.sin(t*0.71+1)*0.1,k);lp=lerp(lp,0,k);}/* (sniffing: the nose sweeps slowly side to side, blended in by the sniff's own weight, never switched) */
   if(dog.wishT>0){dog.wishT-=dt;ly=0;}dog.wishA=damp(dog.wishA||0,dog.wishT>0?1:0,dog.wishT>0?3:1.5,dt);dog.lookY=damp(dog.lookY,ly,5,dt);dog.lookP=damp(dog.lookP,lp,5,dt);D.neckBase.rotation.y=dog.lookY*0.6;
   const neckX=0.72+dog.sniff*0.95-dog.sit*0.3+(gait===GAITS.gallop?0.35:0)-(dog.barkT>0?0.25:0)-dog.wishA*0.45;D.neck.rotation.x=damp(D.neck.rotation.x,neckX,10,dt);
   const bob=Math.sin(t*3.3)*0.06*dog.radio,tilt=dog.glance>0?Math.sin(dog.glance*PI/0.8)*0.35:0;
-  D.head.rotation.x=damp(D.head.rotation.x,-neckX-dog.lookP*0.5*(1-dog.radio)+(dog.respect||0)*0.95/* a bowed head at the memorial */+dog.sniff*0.25+(dog.sniff>0.5?Math.sin(t*28)*0.04:0)+dog.sit*0.2+dog.radio*0.95+bob-dog.wishA*0.7,10,dt);D.head.rotation.y=dog.lookY*0.4*(1-dog.radio);D.head.rotation.z=damp(D.head.rotation.z,tilt+Math.sin(t*1.65)*0.05*dog.radio,8,dt);
+  D.head.rotation.x=damp(D.head.rotation.x,-neckX-dog.lookP*0.5*(1-dog.radio)+(dog.respect||0)*0.95/* a bowed head at the memorial */+dog.sniff*0.42/* (sniffing: the nose tipped down to the ground) */+dog.sit*0.2+dog.radio*0.95+bob-dog.wishA*0.7,10,dt);D.head.rotation.y=dog.lookY*0.4*(1-dog.radio);D.head.rotation.z=damp(D.head.rotation.z,tilt+Math.sin(t*1.65)*0.05*dog.radio,8,dt);
   if(D.radioHeld){const par=D.radioHeld.parent;par.updateWorldMatrix(true,false);_qa.setFromRotationMatrix(par.matrixWorld).invert();_qb.setFromEuler(_eu.set(-0.55,dog.yaw+PI,0,'YXZ'));D.radioHeld.quaternion.copy(_qa.multiply(_qb));D.radioHeld.visible=dog.radio>0.25&&!dog.invWant;D.radioHeld.scale.setScalar(D.radioHeld.userData.sc*clamp((dog.radio-0.25)/0.5,0.01,1));if(D.caseHeld){D.caseHeld.quaternion.copy(D.radioHeld.quaternion);D.caseHeld.visible=dog.radio>0.25&&!!dog.invWant;D.caseHeld.scale.setScalar(D.caseHeld.userData.sc*clamp((dog.radio-0.25)/0.5,0.01,1));if(D.caseLid)D.caseLid.rotation.x=-1.9*clamp((dog.radio-0.5)/0.4,0,1);}if(D.glasses){const gp=D.glasses.userData;gp.pop=Math.max(0,(gp.pop||0)-dt*2.5);const k=gp.base||1;D.glasses.scale.setScalar(k);/* (2026-12-05, the owner: no bounce when a pair is swapped: they just sit there) */}D.radioMouth.visible=dog.radioWalk>0.3;}
   const jawT=dog.barkT>0?0.45:(dog.pant>0.15?0.18+Math.sin(t*9)*0.1*dog.pant:0);D.jaw.rotation.x=damp(D.jaw.rotation.x,jawT,20,dt);D.tongue.visible=D.jaw.rotation.x>0.12&&dog.barkT<=0;
   const alert=(best&&bd<4)||dog.barkT>0||dog.radio>0.5?1:0,gal=gait===GAITS.gallop?1:0;

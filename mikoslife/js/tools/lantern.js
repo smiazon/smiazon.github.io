@@ -30,7 +30,7 @@ function build() { if (L.pool) return;
   const paw = tex((q, s) => { q.fillStyle = '#fff'; q.filter = 'blur(2px)'; const e = (x, y, rx, ry) => { q.beginPath(); q.ellipse(x * s, y * s, rx * s, ry * s, 0, 0, Math.PI * 2); q.fill(); };
     e(0.5, 0.62, 0.17, 0.14); e(0.3, 0.38, 0.065, 0.085); e(0.43, 0.28, 0.065, 0.085); e(0.57, 0.28, 0.065, 0.085); e(0.7, 0.38, 0.065, 0.085); }, 64);
   const mm = new THREE.MeshBasicMaterial({ map: paw, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, color: 0xffffff });
-  L.marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.11, 0.11).rotateX(-Math.PI / 2), mm, L.n); L.marks.renderOrder = 5; L.marks.frustumCulled = false; L.marks.userData.noFig = true;
+  L.marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.19, 0.19).rotateX(-Math.PI / 2), mm, L.n); L.marks.renderOrder = 5; L.marks.frustumCulled = false; L.marks.userData.noFig = true;
   for (let i = 0; i < L.n; i++) L.marks.setColorAt(i, new THREE.Color(0, 0, 0));
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(15), 3));
   L.moths = new THREE.Points(mg, new THREE.PointsMaterial({ color: 0xfff2dc, size: 0.022, transparent: true, opacity: 0.85, depthWrite: false })); L.moths.frustumCulled = false; L.moths.userData.noFig = true; }
@@ -53,10 +53,10 @@ onFrame((dt, t) => { L.k += ((L.on ? 1 : 0) - L.k) * Math.min(1, dt * (L.on ? 5 
   if ((L.mt -= dt) <= 0) { L.mt = 0.5; L.tgt = S.indoor ? null : nearestUnfound(dog.pos.x, dog.pos.z); }
   const T = L.tgt; let n = 0; if (T && T.d > 3) { const dx = T.x - dog.pos.x, dz = T.z - dog.pos.z, d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d, yaw = Math.atan2(ux, uz);
     const s0 = Math.floor((dog.pos.x * ux + dog.pos.z * uz) / 0.5) * 0.5;/* (pinned to the ground, not to her: they stay put as she walks over them) */
-    for (let i = 0; i < L.n; i++) { const along = s0 + 0.6 + i * 0.5 - (dog.pos.x * ux + dog.pos.z * uz), side = (Math.round((s0 + i * 0.5) / 0.5) & 1 ? 1 : -1) * 0.07;
+    for (let i = 0; i < L.n; i++) { const along = s0 + 0.6 + i * 0.5 - (dog.pos.x * ux + dog.pos.z * uz), side = (Math.round((s0 + i * 0.5) / 0.5) & 1 ? 1 : -1) * 0.09;
       if (along > d - 1) break; const x = dog.pos.x + ux * along + uz * side, z = dog.pos.z + uz * along - ux * side, y = groundAt(x, z, dog.pos.y + 0.6, 0.05) + 0.03;
       const r = Math.hypot(x - L.w.x, z - L.w.z), a = Math.max(0, 1 - r / (2.5 * L.pool.scale.x)) * k * (0.35 + 0.65 * dark) * Math.min(1, along / 0.8);
-      _o.position.set(x, y, z); _o.rotation.set(0, yaw, 0); _o.updateMatrix(); L.marks.setMatrixAt(n, _o.matrix); L.marks.setColorAt(n, _c.setRGB(0.55 * a, 0.95 * a, 0.85 * a)); n++; } }/* (sea-glass green: not the lantern's own colour) */
+      _o.position.set(x, y, z); _o.rotation.set(0, yaw, 0); _o.updateMatrix(); L.marks.setMatrixAt(n, _o.matrix); L.marks.setColorAt(n, _c.setRGB(0.8 * a, 1.35 * a, 1.2 * a)); n++; } }/* (sea-glass green: not the lantern's own colour) */
   L.marks.count = n; L.marks.instanceMatrix.needsUpdate = true; if (L.marks.instanceColor) L.marks.instanceColor.needsUpdate = true;
   // moths, at night
   L.moths.visible = dark > 0.5 && !S.indoor; if (L.moths.visible) { const a = L.moths.geometry.attributes.position; for (let i = 0; i < 5; i++) { const ph = t * (1.7 + i * 0.37) + i * 2.1, r = 0.09 + 0.05 * Math.sin(t * 2.3 + i);

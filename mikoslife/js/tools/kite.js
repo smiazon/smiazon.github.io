@@ -36,7 +36,7 @@ function tailMesh() { const n = NT * 2, g = new THREE.BufferGeometry(); g.setAtt
 function build() { if (K.g) return; K.g = new THREE.Mesh(kiteGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); K.g.userData.noFig = true; K.g.frustumCulled = false;
   K.tail = tailMesh(); K.str = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(NS * 3), 3)), new THREE.LineBasicMaterial({ color: 0xe8e2d4, transparent: true, opacity: 0.75 })); K.str.frustumCulled = false; K.str.userData.noFig = true; }
 /* folded in her mouth (tools/held.js): the same kite, small, by the cross of its spars */
-function carry() { const g = new THREE.Group(), m = new THREE.Mesh(kiteGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.scale.setScalar(0.26); g.add(m); return g; }
+function carry() { const g = new THREE.Group(), m = new THREE.Mesh(kiteGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.scale.set(0.09, 0.24, 0.24); g.add(m); return g; }/* (folded: the wings drawn in along the spine, a slim bundle in her mouth) */
 function say(t) { const m = document.getElementById('mode'); if (!m) return; m.textContent = t; m.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => { m.style.opacity = 0; }, 2200); }
 /* a gust as it goes up; the spool's soft whirr paying out (or reeling in) */
 function whoosh(up = true) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; const t = c.currentTime, out = AU.sfx || AU.master || c.destination, n = c.createBufferSource(), f = c.createBiquadFilter(), l = c.createBiquadFilter(), g = c.createGain(); n.buffer = AU.noise; f.type = 'bandpass'; f.Q.value = 0.6;

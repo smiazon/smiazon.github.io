@@ -74,8 +74,22 @@ html:root body #hudstack>#invhot:not(.peek) .w.hand :is(kbd,em){display:none}
 html:root body #hudstack>#invhot .w.pop{animation:none}
 html:root body:is(.nohud,.menuon,.pausemenu,.cinematic,.intro,.waking,.storyend,.icamon,.tvfull,.dream,.bagon) #hudstack>#invhot,html:root body:not(.playing) #hudstack>#invhot,html:root body:has(#map.open,#scopeview.on,#specs.open) #hudstack>#invhot,html:root body #hudstack>#invhot.hide{opacity:0!important}
 /* the thing's name, under the pockets */
-html:root body #hudstack>#invtoast{position:relative;left:auto;bottom:auto;transform:translateX(-4px);order:21;margin:4px 0 0 2px;opacity:0;font:italic 400 15px/1.3 var(--ek-serif,serif);filter:url(#mkink);transition:opacity .5s,transform .5s}
+html:root body #hudstack>#invtoast{position:relative;left:auto;bottom:auto;transform:translateX(-4px);order:22;margin:4px 0 0 2px;opacity:0;font:italic 400 15px/1.3 var(--ek-serif,serif);filter:url(#mkink);transition:opacity .5s,transform .5s}
 html:root body #hudstack>#invtoast.on{opacity:1;transform:none}
+/* ---- a new thing (2026-12-14, the owner: "restyle the in your bag card too"): a small paper slip under the pockets, its drawing circled by the pen, its name, the bag's key */
+html:root body #hudstack>#invget{position:relative;left:auto;bottom:auto;order:21;z-index:auto;margin:10px 0 0 4px;padding:9px 18px 9px 9px;gap:10px;border-radius:2px;background:var(--ek-sheet,#efebe2);color:var(--ek-ink,#1f1d1a);box-shadow:var(--ek-slip,0 6px 18px rgba(0,0,0,.25));opacity:0;transform:translateX(-8px) rotate(-.8deg);transition:opacity .5s var(--ui-out,ease),transform .6s var(--ui-out,ease)}
+html:root body #hudstack>#invget.on{opacity:1;transform:rotate(-.8deg)}
+html:root body.areaon #hudstack>#invget.on{opacity:1!important;transform:rotate(-.8deg)!important}
+html:root body #hudstack>#invget::after{content:'';position:absolute;inset:-5px;background:var(--mkhA) 0 0/100% 10px no-repeat,var(--mkhB) 0 100%/100% 10px no-repeat,var(--mkvA) 0 0/10px 100% no-repeat,var(--mkvB) 100% 0/10px 100% no-repeat;opacity:.75;pointer-events:none}
+html:root body #hudstack>#invget .gi{position:relative;flex:none;width:46px;height:42px;display:flex;align-items:center;justify-content:center}
+html:root body #hudstack>#invget .gi svg:not(.ink-ring){width:27px;height:27px;stroke-width:1.8;filter:url(#mkwob)}
+html:root body #hudstack>#invget .gi .ink-ring{left:0;top:0;width:100%;height:100%}
+html:root body #hudstack>#invget .ink-ring path{animation-delay:.28s}
+html:root body #hudstack>#invget>div{filter:url(#mkink)}
+html:root body #hudstack>#invget b{font:italic 400 18px/1.15 var(--ek-serif,serif)}
+html:root body #hudstack>#invget small{margin-top:3px;font:italic 400 12.5px/1.1 var(--ek-serif,serif);letter-spacing:0;text-transform:none;color:var(--ek-ink-3,#8e887d)}
+html.touch:root body #hudstack>#invget{position:fixed;left:50%;top:calc(var(--sa-t,14px) + 48px);margin:0;transform:translate(-50%,-6px) rotate(-.8deg)}
+html.touch:root body #hudstack>#invget.on{transform:translate(-50%,0) rotate(-.8deg)}
 ${BRIGHT} body #hudstack>#invhot{background:rgba(244,239,228,.86);border-radius:3px;padding:6px 10px 6px 9px;margin-left:0;box-shadow:0 1px 10px rgba(20,16,12,.18)}
 ${BRIGHT} body #hudstack>#invhot:has(.w.hand):not(.peek){background:none;box-shadow:none}
 ${BRIGHT} body #hudstack>#invhot:not(.peek) .w.hand{background:rgba(244,239,228,.86);border-radius:3px;padding:5px 7px;margin:-5px -7px;filter:none}
@@ -122,9 +136,10 @@ function hook() { const bag = document.getElementById('invbag'), hot = document.
     const it = grid.querySelector('.it.sel'); if (!it || it.querySelector('.ink-ring')) return; const k = (it.querySelector('span') || {}).textContent || '', same = k === G.sel && !fresh;
     if (!same) { G.sel = k; G.d = ringD(); } it.insertAdjacentHTML('afterbegin', ringSvg(G.d, same)); };
   new MutationObserver(ring).observe(grid, { childList: true }); ring();
-  hs.appendChild(hot); if (tst) hs.appendChild(tst);/* (the top left, under the chips: the stack keeps them from overlapping) */
+  const gt = document.getElementById('invget');
+  hs.appendChild(hot); if (gt) hs.appendChild(gt); if (tst) hs.appendChild(tst);/* (the top left, under the chips: the stack keeps them from overlapping) */
   /* clear of the quest's line and the dev panel when they're up there too */
-  const place = () => { if (document.documentElement.classList.contains('touch')) return; hot.style.marginTop = ''; const r = hot.getBoundingClientRect(); let y = 0;
+  const place = () => { if (document.documentElement.classList.contains('touch')) return; hot.style.marginTop = ''; const r = hot.getBoundingClientRect().toJSON(), gc = document.getElementById('invget'); if (gc && gc.classList.contains('on') && gc.parentElement === hs) { const q = gc.getBoundingClientRect(); r.bottom = Math.max(r.bottom, q.bottom); r.right = Math.max(r.right, q.right); }/* (the new thing's card under them moves with them) */ let y = 0;
     for (const id of ['qtrack', 'dev']) { const o = document.getElementById(id); if (!o) continue; const cs = getComputedStyle(o); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) continue;
       const q = o.getBoundingClientRect(); if (q.width && q.height && q.left < r.right + 8 && q.right > r.left && q.top < r.bottom + 40 && q.bottom > r.top) y = Math.max(y, q.bottom + 10 - r.top); }
     if (y > 0) hot.style.marginTop = Math.round(y) + 'px'; };
@@ -133,6 +148,9 @@ function hook() { const bag = document.getElementById('invbag'), hot = document.
   const sig = () => [...hot.children].map(w => w.className.replace(/\s*\bpop\b/g, '') + w.innerHTML).join('|'); let s0 = sig();
   new MutationObserver(() => { const s = sig(); if (s !== s0) { s0 = s; peek(); } }).observe(hot, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   if (tst) new MutationObserver(() => { if (tst.classList.contains('on')) peek(2800); }).observe(tst, { attributes: true, attributeFilter: ['class'] });
+  /* the new thing's card: its drawing wrapped, the pen drawing round it once the slip is in */
+  if (gt) { const wrap = () => { const v = gt.querySelector(':scope>svg'); if (!v) return; const w = document.createElement('span'); w.className = 'gi'; gt.insertBefore(w, v); w.appendChild(v); w.insertAdjacentHTML('beforeend', ringSvg()); };
+    new MutationObserver(wrap).observe(gt, { childList: true }); wrap(); }
   addEventListener('miko-item', () => peek(4200)); addEventListener('miko-use', () => peek());
   addEventListener('keydown', e => { if ((e.code === 'F13' || e.code === 'F14') && !e.repeat) peek(); }, true);
   /* the bag: open, the next circle is new; shut, the pockets show what's in them now */

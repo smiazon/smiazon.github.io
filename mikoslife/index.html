@@ -1369,7 +1369,7 @@ html:root body :is(#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#keycap,#obje
 @keyframes mkJit{0%{translate:0 0}25%{translate:.5px -.4px}50%{translate:-.4px .3px}75%{translate:.3px .5px}100%{translate:0 0}}
 html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#keycap,#objective,#wallmap .close,#viewfinder .tip,#scopeview .tip,#coverflow .title){animation:mkJit .5s steps(1,end) infinite!important}
 @media (prefers-reduced-motion:reduce){html:root body :is(.mk-prompt,#prompt,#homeprompt,#rideprompt,#obprompt,#mode,#dhint,#toast,#msg,#tvhint,#scent,#obline,#keycap,#objective,#wallmap .close,#viewfinder .tip,#scopeview .tip,#coverflow .title){animation:none!important}}
-html:root body #homeprompt[data-alt]::after{color:rgba(247,244,236,.78)!important;border-left:1px solid rgba(247,244,236,.45)!important;background:none!important;text-shadow:0 0 3px rgba(10,10,14,.75)!important}
+html:root body #homeprompt[data-alt]::after{color:inherit!important;opacity:.8;border-left:1px solid currentColor!important;background:none!important;text-shadow:none!important}/* (2026-12-14, the owner: "Tab next" in the same dark ink as the prompt's own words) */
 
 /* the place title (2026-12-06, the owner: "why is the text black in the game, like in the house"): white ink straight on the scene like the other slips, no paper card */
 html:root body #area{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
@@ -1667,6 +1667,177 @@ html:root body #loading #loadbar{background:rgba(29,27,24,.5)!important;opacity:
 html:root body #loading .ttl .press{margin-top:clamp(16px,3.5vh,36px)!important}
 @media (max-aspect-ratio:1/1){html:root body #introVid,html:root body #loading::before,html:root body.titledone #loading::before{left:5vw!important;right:5vw!important;width:90vw!important;top:7vh!important;height:50vh!important}html:root body #loading .ttl{bottom:max(9vh,40px)}}
 @media (prefers-reduced-motion:reduce){html:root body #loading .ttl .hound,html:root body #loading .ttl .houndc{filter:none}}
+</style>
+<style id="carnetink">
+/* =====================================================================================================================
+   THE CARNET IN INK (2026-12-14, the owner: "restyle the carnet in the ink style too"). Miko's journal (the main menu's Carnet page,
+   the Esc menu's Places / Achievements / Album, the list beside the map) on the same paper as the menu: IM Fell for names, Cormorant
+   for the small words, the hand's boiling rules drawn lighter, the tabs as written labels with a pen line under the open one, found
+   places a dot of ink, badges pressed into the page, photos as prints taped in with an ink edge; the chosen print gets the pen's ring
+   (mainmenu.js, from uiink.js). Every view, key and click is menu.js's and mainmenu.js's, unchanged. Last on the page: it wins.
+   ===================================================================================================================== */
+:root{--ci:#1d1b18;--ci2:#57514a;--ci3:#8c857a;--cif:'IM Fell English','Cormorant Garamond',Georgia,serif;--cic:'Cormorant Garamond','IM Fell English',Georgia,serif}
+/* the page and its head */
+html:root body #mainmenu[data-card=ach] .card{background:var(--ek-grain),#f6f2e9!important}
+html:root body #mainmenu:is([data-card=ach],[data-card=settings],[data-card=keys],[data-card=credits]) .card::after{opacity:.62}
+html:root body #mainmenu[data-card=ach] .card h2{font:400 38px/1 var(--cif)!important;letter-spacing:-.005em!important;color:var(--ci)!important}
+html:root body #mainmenu[data-card=ach] .card .ssub:empty{display:none}
+/* the tabs: written labels, the open one underlined by a pen that draws itself */
+html:root body #mainmenu[data-card=ach] .tabs{gap:26px!important}
+html:root body #mainmenu[data-card=ach] .tabs::after{opacity:.4!important}
+html:root body #mainmenu[data-card=ach] .tabs button{position:relative;font:500 14px/1 var(--cic)!important;letter-spacing:.22em!important;text-transform:uppercase!important;font-style:normal!important;color:var(--ci3)!important;border-bottom:0!important;padding:12px 1px 12px!important;transition:color .25s}
+html:root body #mainmenu[data-card=ach] .tabs button:hover{color:var(--ci2)!important}
+html:root body #mainmenu[data-card=ach] .tabs button.on{color:var(--ci)!important}
+html:root body #mainmenu[data-card=ach] .tabs button.on::after{content:'';position:absolute;left:-3px;right:-3px;bottom:2px;height:10px;background:var(--mkhA) 0 0/100% 10px no-repeat;transform-origin:0 50%;animation:ciPen .42s cubic-bezier(.3,.6,.2,1) both;pointer-events:none}
+@keyframes ciPen{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+html:root body #mainmenu[data-card=ach] .card footer{font:italic 400 14px/1 var(--cic)!important;color:var(--ci3)!important}
+html:root body #mainmenu[data-card=ach] .card footer :is(b,kbd){font:italic 400 14px/1 var(--cic)!important;color:var(--ci2)!important;background:transparent!important;box-shadow:none!important}
+/* the Esc menu's head when it shows a Carnet page */
+html:root body #menu .vw.sub:has(.body:is([data-view=places],[data-view=ach],[data-view=album])) .sh h2{font:400 27px/1 var(--cif)!important;letter-spacing:0!important;color:var(--ci)!important}
+/* places: a dot of ink for each one found, a ring of ink for the rest; names in IM Fell, the rest in Cormorant */
+.mkv[data-view=places] .plist{column-gap:40px!important}
+.mkv[data-view=places] .pl{padding:12px 0 11px 24px!important}
+.mkv[data-view=places] .pl::after{opacity:.32!important}
+.mkv[data-view=places] .pl::before{content:'';position:absolute;left:3px;top:19px;width:7px;height:7px;border-radius:52% 46% 50% 48%;box-sizing:border-box;border:1.1px solid var(--ci3);opacity:.75}
+.mkv[data-view=places] .pl.f::before{background:var(--ci);border-color:var(--ci);opacity:.9;width:8px;height:8px;top:18px}
+.mkv[data-view=places] .pl .nm{font:400 19px/1.15 var(--cif)!important;color:var(--ci)!important;font-style:normal!important}
+.mkv[data-view=places] .pl .ds{font:italic 400 15.5px/1.35 var(--cic)!important;color:var(--ci2)!important;margin-top:3px!important}
+.mkv[data-view=places] .pl:not(.f) .ds{font:italic 400 16.5px/1.3 var(--cif)!important;color:var(--ci3)!important;margin-top:0!important}
+.mkv[data-view=places] .pl:not(.f) .ds i{font-style:italic}
+.mkv[data-view=places] .pl .gl{font:500 11.5px/1 var(--cic)!important;letter-spacing:.2em!important;text-transform:uppercase!important;font-style:normal!important;color:var(--ci2)!important;margin-top:7px!important}
+.mkv[data-view=places] .pl .lo{font:italic 400 14.5px/1.4 var(--cic)!important;color:var(--ci2)!important;margin-top:5px}
+/* achievements: the numbers written, the badges pressed into the paper (a lock is only a faint print) */
+.mkv[data-view=ach] .stats{background:none!important;margin-bottom:26px!important}
+.mkv[data-view=ach] .stats::after{opacity:.42!important}
+.mkv[data-view=ach] .stats div{background:none!important}
+.mkv[data-view=ach] .stats div::after{opacity:.28!important}
+.mkv[data-view=ach] .stats b{font:500 31px/1 var(--cic)!important;font-variant-numeric:lining-nums tabular-nums!important;color:var(--ci)!important;font-style:normal!important}
+.mkv[data-view=ach] .stats b small{font:italic 400 14px var(--cic)!important;letter-spacing:0!important;color:var(--ci3)!important;margin-left:2px!important}
+.mkv[data-view=ach] .stats span{font:italic 400 14.5px var(--cic)!important;letter-spacing:.01em!important;text-transform:none!important;color:var(--ci2)!important}
+.mkv[data-view=ach] .achs{background:none!important;border:0!important;gap:10px 14px!important}
+html:root body .mkv[data-view=ach] .achs::after,html:root body .mkv[data-view=ach] .achs::before{display:none!important}
+.mkv[data-view=ach] .ach{position:relative;background:none!important;border:0!important;box-shadow:none!important;padding:12px 8px 10px!important}
+.mkv[data-view=ach] .ach::before,.mkv[data-view=ach] .ach::after{display:none!important}
+.mkv[data-view=ach] .ach :is(canvas,img){position:relative;z-index:1;filter:grayscale(1) contrast(1.25) brightness(1.02);mix-blend-mode:multiply;opacity:.28}
+.mkv[data-view=ach] .ach.on :is(canvas,img){filter:grayscale(.15) sepia(.25) contrast(1.05);opacity:.95}
+.mkv[data-view=ach] .ach .ink-ring{inset:auto;left:50%;top:3px;width:min(102px,84%);height:auto;aspect-ratio:1;transform:translateX(-50%)}
+.mkv[data-view=ach] .ach .ink-ring path{stroke:var(--ci);stroke-width:1.4;opacity:.8}
+.mkv[data-view=ach] .ach .nm{font:400 17px/1.15 var(--cif)!important;color:var(--ci)!important;font-style:normal!important}
+.mkv[data-view=ach] .ach:not(.on) .nm{color:var(--ci3)!important}
+.mkv[data-view=ach] .ach .ds{font:italic 400 14px/1.35 var(--cic)!important;color:var(--ci2)!important}
+.mkv[data-view=ach] .ach .dt{font:italic 400 13px var(--cic)!important;letter-spacing:0!important;text-transform:none!important;color:var(--ci3)!important}
+/* the album: prints taped in, an ink edge, a little askew; the chosen one ringed by the pen */
+.mkv[data-view=album] .album{gap:26px 22px!important;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important;padding:14px 6px 10px}
+.mkv[data-view=album] .album figure{position:relative;overflow:visible!important;background:#fbf8f1!important;padding:7px 7px 0!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:0 0 0 1px rgba(29,27,24,.5),0 2px 3px rgba(60,45,25,.16),0 8px 16px rgba(60,45,25,.1)!important;transform:rotate(-1.1deg);transition:transform .3s var(--ui-out,ease)}
+.mkv[data-view=album] .album figure:nth-child(3n+2){transform:rotate(.9deg)}.mkv[data-view=album] .album figure:nth-child(3n){transform:rotate(-.4deg)}
+.mkv[data-view=album] .album figure::before{content:'';position:absolute;z-index:2;left:50%;top:-8px;width:52px;height:15px;margin-left:-26px;background:rgba(232,224,203,.78);box-shadow:0 0 0 .6px rgba(29,27,24,.18);transform:rotate(-3deg);clip-path:polygon(2% 8%,98% 0,100% 50%,97% 100%,1% 94%,0 45%)}
+.mkv[data-view=album] .album figure:nth-child(2n)::before{transform:rotate(4deg);margin-left:-22px}
+.mkv[data-view=album] .album figure:hover,.mkv[data-view=album] .album figure.sel{transform:rotate(0) translateY(-2px)!important;outline:0!important}
+.mkv[data-view=album] .album img{position:relative;z-index:1;filter:sepia(.12) contrast(1.02);box-shadow:inset 0 0 0 1px rgba(29,27,24,.25)}
+.mkv[data-view=album] .album figcaption{font:italic 400 14px/1.3 var(--cic)!important;color:var(--ci2)!important;background:none!important;padding:7px 2px 8px!important}
+.mkv[data-view=album] .album .ink-ring{inset:auto;left:-16px;top:-16px;width:calc(100% + 32px);height:calc(100% + 32px);z-index:3}
+.mkv[data-view=album] .album .ink-ring path{stroke:var(--ci);stroke-width:1.6}
+.mkv:is([data-view=album],[data-view=places],[data-view=ach]) .empty{font:italic 400 20px/1.3 var(--cif)!important;color:var(--ci3)!important;text-align:center;padding:40px 0}
+/* the Carnet beside the map: the same page */
+html:root body #mapcarnet{background:var(--ek-grain),#f6f2e9!important;box-shadow:0 1px 2px rgba(29,27,24,.14),0 14px 36px rgba(60,45,25,.16),inset 0 0 0 1px rgba(29,27,24,.42)!important}
+html:root body #mapcarnet h3{font:400 28px/1 var(--cif)!important;color:var(--ci)!important;font-style:normal!important}
+html:root body #mapcarnet h3::after{opacity:.4!important}
+html:root body #mapcarnet li{border-bottom:1px solid rgba(29,27,24,.1)!important;padding:7px 2px 6px 16px!important;position:relative}
+html:root body #mapcarnet li::before{display:block!important;content:''!important;position:absolute;left:1px;top:13px;width:6px;height:6px;border-radius:50%;box-sizing:border-box;border:1px solid var(--ci3);flex:none}
+html:root body #mapcarnet li.on::before{background:var(--ci);border-color:var(--ci)}
+html:root body #mapcarnet li.on::after{display:none!important}
+html:root body #mapcarnet li b{font:400 16px/1.2 var(--cif)!important;color:var(--ci)!important;font-style:normal!important}
+html:root body #mapcarnet li span{font:italic 400 15px/1.3 var(--cic)!important;color:var(--ci3)!important}
+html:root body #mapcarnet li:hover{background:rgba(29,27,24,.04)!important}
+@media (max-width:520px){html:root body #mainmenu[data-card=ach] .tabs{gap:14px!important}html:root body #mainmenu[data-card=ach] .tabs button{font-size:13px!important;letter-spacing:.13em!important}}
+@media (prefers-reduced-motion:reduce){html:root body #mainmenu[data-card=ach] .tabs button.on::after{animation:none}}
+</style>
+<style id="pagesink">
+/* =====================================================================================================================
+   SETTINGS, CONTROLS AND THE PAUSE MENU IN INK (2026-12-14, the owner: "restyle the settings and controls pages in ink too",
+   "restyle the pause menu in ink too"). The same paper and ink as the main menu and the Carnet: rows on the hand's boiling rules
+   drawn light, names in IM Fell, values and small words in Cormorant, the chosen row underlined by a pen that draws itself,
+   switches as small inked boxes with a hand tick, the four sound levels as an ink line with a drawn knob (mainmenu.js adds it),
+   keys as small hand-drawn key outlines, the key being changed written in the pair's ink. The pause menu: a paper page at the left
+   over the softly dimmed town, the name in IM Fell, the choices in serif capitals between two drawn rules, the ink blot behind
+   the chosen one as on the main menu. Every row, key, click, the rebinding and the scrolling are menu.js's and controls.js's.
+   ===================================================================================================================== */
+@keyframes piPen{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes piBlot{from{opacity:0;transform:scale(.7,.5)}to{opacity:1;transform:none}}
+@keyframes piWait{0%,100%{opacity:1}50%{opacity:.45}}
+/* ---- the rows (settings and the Controls page's keys) */
+html:root body .mkv:is([data-view=settings],[data-view=keys]) .sets{gap:0!important;border-top:0!important}
+html:root body .mkv:is([data-view=settings],[data-view=keys]) .set{position:relative;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;outline:0!important;padding:12px 4px 11px!important;color:var(--ci)!important}
+html:root body .mkv:is([data-view=settings],[data-view=keys]) .set::after{opacity:.3!important}
+html:root body .mkv:is([data-view=settings],[data-view=keys]) .set .nm{position:relative;flex:0 1 auto!important;margin-right:auto;font:400 18.5px/1.2 var(--cif)!important;font-style:normal!important;color:var(--ci2)!important;transition:color .2s}
+html:root body .mkv:is([data-view=settings],[data-view=keys]) .set:is(:hover,.sel,:focus-visible){background:none!important}
+html:root body .mkv:is([data-view=settings],[data-view=keys]) .set:is(.sel,:focus-visible) .nm{color:var(--ci)!important;font-style:normal!important}
+html:root body .mkv:is([data-view=settings],[data-view=keys]) .set:is(.sel,:focus-visible) .nm::after{content:'';position:absolute;left:-3px;right:-4px;bottom:-7px;height:10px;background:var(--mkhA) 0 0/100% 10px no-repeat;animation:piPen .4s cubic-bezier(.3,.6,.2,1) both;pointer-events:none}
+html:root body .mkv:is([data-view=settings],[data-view=keys]) .set:hover:not(.sel) .nm{color:var(--ci)!important}
+html:root body .mkv[data-view=settings] .set .val{min-width:150px!important;gap:9px!important;justify-content:flex-end!important;font:italic 400 17px/1 var(--cic)!important;color:var(--ci)!important}
+html:root body .mkv[data-view=settings] .set .val b{font:italic 400 17px/1 var(--cic)!important;color:var(--ci)!important;min-width:0}
+html:root body .mkv[data-view=settings] .set .ar{font:400 19px/1 var(--cic)!important;color:var(--ci3)!important;padding:0 2px;cursor:pointer}
+html:root body .mkv[data-view=settings] .set.sel .ar{color:var(--ci)!important}
+html:root body .mkv[data-view=settings] .set kbd{display:none}
+/* a switch: a small inked box, a hand tick when on */
+html:root body .mkv[data-view=settings] .set.tick .val b{display:none!important}
+html:root body .mkv[data-view=settings] .set .sw{display:none!important}
+html:root body .mkv[data-view=settings] .set.tick .sw{display:block!important;order:2;width:14px!important;height:14px!important;margin-left:4px;border:1.3px solid rgba(29,27,24,.78)!important;border-radius:2px 3px 2px 4px!important;background:transparent!important;transform:rotate(-2deg)!important;box-shadow:none!important;filter:url(#mkwob)}
+html:root body .mkv[data-view=settings] .set .sw::after{display:none!important}
+html:root body .mkv[data-view=settings] .set .sw.on{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2.6 8.4C3.9 9.3 5 10.6 6 12.4C8 8.2 10.6 4.6 14.6 1.2' fill='none' stroke='%231d1b18' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>") 1px -2px/17px 17px no-repeat!important;border-color:rgba(29,27,24,.78)!important}
+/* the sound levels: an ink line, a drawn knob where the level is (mainmenu.js inkSlide) */
+html:root body .mkv[data-view=settings] .set .islide{display:block;width:110px;height:18px;flex:0 0 auto;order:0}
+html:root body .mkv[data-view=settings] .set .islide svg{display:block;width:100%;height:100%;overflow:visible;filter:url(#mkwob)}
+html:root body .mkv[data-view=settings] .set .islide .ln0{fill:none;stroke:rgba(29,27,24,.3);stroke-width:1.1;stroke-linecap:round}
+html:root body .mkv[data-view=settings] .set .islide .ln1{fill:none;stroke:var(--ci);stroke-width:2;stroke-linecap:round}
+html:root body .mkv[data-view=settings] .set .islide .kn{fill:#f6f2e9;stroke:var(--ci);stroke-width:1.5}
+html:root body .mkv[data-view=settings] .set.sel .islide .kn{fill:var(--ci)}
+html:root body .mkv[data-view=settings] .set:has(.islide) .val b{min-width:2.2em!important;text-align:right;font-style:normal!important;font-variant-numeric:lining-nums tabular-nums}
+/* ---- the Controls page: section names in the italic serif, keys as hand-drawn outlines */
+html:root body .mkv[data-view=keys] h3{margin:30px 0 6px!important;font:italic 400 22px/1.1 var(--cif)!important;letter-spacing:0!important;text-transform:none!important;color:var(--ci)!important;display:block!important}
+html:root body .mkv[data-view=keys] h3::before,html:root body .mkv[data-view=keys] h3::after{display:none!important}
+html:root body .mkv[data-view=keys] kbd{min-width:1.9em;padding:.3em .5em .2em!important;margin:0 .12em!important;font:600 12.5px/1.15 var(--cic)!important;letter-spacing:.08em!important;color:var(--ci)!important;background:transparent!important;border:1.2px solid rgba(29,27,24,.66)!important;border-bottom-width:2px!important;border-radius:3px 4px 3px 5px!important;box-shadow:none!important;text-shadow:none!important;filter:url(#mkwob)}
+html:root body .mkv[data-view=keys] .keys>span{font:italic 400 16.5px/1.4 var(--cic)!important;color:var(--ci2)!important}
+html:root body .mkv[data-view=keys] .keys>b,html:root body .mkv[data-view=keys] .keys>span{border-bottom:0!important}
+html:root body .mkv[data-view=keys] .keys>b::after,html:root body .mkv[data-view=keys] .keys>span::after{opacity:.22!important}
+html:root body .mkv[data-view=keys] .binds .val{gap:8px!important}
+html:root body .mkv[data-view=keys] .binds .val kbd{min-width:4em;opacity:.45}
+html:root body .mkv[data-view=keys] .binds .set.sel .val kbd.on{opacity:1;box-shadow:none!important;border-color:var(--ci)!important;border-width:1.6px 1.6px 2.4px!important}
+html:root body .mkv[data-view=keys] .binds .val kbd.wait{opacity:1;min-width:8.5em;font:italic 500 14px/1.15 var(--cic)!important;letter-spacing:.01em!important;text-transform:none!important;color:var(--ek-acc,#9b3b2a)!important;border-color:var(--ek-acc,#9b3b2a)!important;border-style:dashed!important;animation:piWait 1.2s ease-in-out infinite}
+html:root body .mkv[data-view=keys] .binds .rs .nm{font-style:italic!important}
+/* ---- the heads of these pages */
+html:root body #mainmenu:is([data-card=settings],[data-card=keys],[data-card=credits]) .card{background:var(--ek-grain),#f6f2e9!important}
+html:root body #mainmenu:is([data-card=settings],[data-card=keys],[data-card=credits]) .card h2{font:400 38px/1 var(--cif)!important;letter-spacing:-.005em!important;color:var(--ci)!important;font-style:normal!important}
+html:root body #mainmenu:is([data-card=settings],[data-card=keys],[data-card=credits]) .card .ssub:empty{display:none}
+html:root body #mainmenu:is([data-card=settings],[data-card=keys]) .card footer{font:italic 400 14px/1 var(--cic)!important;color:var(--ci3)!important}
+html:root body #mainmenu:is([data-card=settings],[data-card=keys]) .card footer :is(b,kbd){font:italic 400 14px/1 var(--cic)!important;color:var(--ci2)!important;background:transparent!important;box-shadow:none!important;border:0!important}
+/* ---- the pause menu: a paper page over the softly dimmed town */
+html:root body #menu .scrim{background:linear-gradient(90deg,rgba(24,21,17,.36),rgba(24,21,17,.16) 60%,rgba(24,21,17,.1))!important}
+html:root body #menu .side{background:var(--ek-grain),#f3eee4!important;box-shadow:1px 0 2px rgba(29,27,24,.12),18px 0 44px rgba(20,16,10,.22)!important;color:var(--ci)!important}
+html:root body #menu .hd{border-bottom-color:transparent!important;padding:30px 24px 6px!important;text-align:center}
+html:root body #menu .hd::after{display:none!important}
+html:root body #menu .logo{font:400 40px/1.05 var(--cif)!important;font-style:normal!important;letter-spacing:-.005em!important;color:var(--ci)!important;filter:url(#mminkT);margin-top:0!important}
+html:root body #menu:not(.insub) .side{justify-content:center}
+html:root body #menu .vw.root{flex:0 1 auto!important;padding:4px 0 18px!important}
+html:root body #menu:not(.insub) .hd{padding-top:0!important}
+html:root body #menu .vw.root nav{position:relative;align-items:center;margin:26px auto 0;width:min(260px,80%);padding:14px 0}
+html:root body #menu .vw.root nav::before,html:root body #menu .vw.root nav::after{content:'';position:absolute;left:0;right:0;height:10px;background:var(--mkhA) 0 0/100% 10px no-repeat;opacity:.55;pointer-events:none}
+html:root body #menu .vw.root nav::before{top:-5px}html:root body #menu .vw.root nav::after{bottom:-5px;background-image:var(--mkhB)}
+html:root body #menu nav .sep{height:8px!important;background:none!important;margin:0!important}html:root body #menu nav .sep::after{display:none!important}
+html:root body #menu nav .mkmark{display:none!important}
+html:root body #menu nav .mk-item{justify-content:center!important;width:auto!important;padding:7px 22px!important;font:500 19px/1.2 var(--cic)!important;letter-spacing:.22em!important;text-transform:uppercase!important;font-style:normal!important;color:var(--ci)!important;transition:color .25s!important}
+html:root body #menu nav .mk-item small,html:root body #menu nav .mk-item kbd{display:none!important}
+html:root body #menu nav .mk-item span{position:relative;z-index:0;display:inline-block;padding-left:.22em}
+html:root body #menu nav .mk-item:is(.sel,:focus-visible){color:#f1ece1!important;font-style:normal!important}
+html:root body #menu nav .mk-item:is(.sel,:focus-visible) span::before{content:'';position:absolute;z-index:-1;left:-17px;right:-15px;top:-6px;bottom:-6px;background:#1d1b18;border-radius:50% 46% 52% 48%/56% 50% 50% 44%;filter:url(#mminkS);animation:piBlot .3s cubic-bezier(.3,.8,.3,1) both}
+html:root body #menu .sh{padding:22px 24px 8px!important}
+html:root body #menu .sh h2{font:400 28px/1 var(--cif)!important;font-style:normal!important;letter-spacing:0!important;color:var(--ci)!important}
+html:root body #menu .back{font-size:0!important;color:var(--ci)!important}html:root body #menu .back::before{font:400 22px/1 var(--cic)!important}
+html:root body #menu .ssub{font:italic 400 15px/1.4 var(--cic)!important;color:var(--ci2)!important}
+html:root body #menu .ssub:empty{padding-bottom:6px!important}
+@media (prefers-reduced-motion:reduce){html:root body .mkv .set .nm::after,html:root body #menu nav .mk-item span::before{animation:none!important}html:root body .mkv[data-view=keys] .binds .val kbd.wait{animation:none}}
+html:root body #menu .mkv[data-view=settings] .set .val{min-width:0!important}html:root body #menu .mkv[data-view=settings] .set .islide{width:64px}
+@media (max-width:520px){html:root body .mkv[data-view=settings] .set .val{min-width:0!important}html:root body .mkv[data-view=settings] .set .islide{width:72px}html:root body .mkv:is([data-view=settings],[data-view=keys]) .set .nm{font-size:17px!important}}
 </style>
 </body>
 </html>

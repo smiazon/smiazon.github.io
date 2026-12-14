@@ -2,11 +2,11 @@
 //  The main menu's own page (2026-12-14, the owner: "remove the main menu background we have and make it white paper or ink pressed
 //  vibe instead ... swirls and moving lines ... and when you press new game or load game, the same white background but with a unique
 //  clever way to tell the loading time"). The painted window scene is gone: the menu now sits on one sheet of warm paper (grain,
-//  fibres, uneven tone), and a little living ink moves on it: an oval brush stroke drawn round the title that ends in a curl, breathes,
-//  lifts and is drawn again; one thin line that wanders round the edge of the page and loops now and then; ink blooming in the margin
-//  (one in three in Miko's collar teal). After New game / Continue the same paper stays and the loading is one ink line: a walk that
-//  winds across the page and turns into Miko, drawn as far as the real load has got (stageBoot / window.__ldStep below). When she is
-//  whole the page fades into the game.
+//  fibres, uneven tone), and a little living ink moves on it (the oval once drawn round the title went, 2026-12-14, the owner: "i dont
+//  like the wrapping around the mikos life"; the title stands alone): one thin line that wanders round the edge of the page and loops now and then; ink blooming in the margin
+//  (one in three in Miko's collar teal). After New game / Continue the same paper stays and the loading is one ink spiral, from the
+//  centre out, drawn as far as the real load has got (stageBoot / window.__ldStep below), the word Loading under it with its dots
+//  stepping in. When the spiral is whole the page fades into the game.
 //  All the drawing runs in a worker on an OffscreenCanvas (inkMain), so the ink keeps moving while the city builds on the main thread;
 //  where a worker can't draw, the same code runs here. As before: at the start the page comes up inside #loading after the first key
 //  (the film and the song before it are untouched) and fades with it into the game; from inside the game (ESC menu, Main menu) it has
@@ -21,6 +21,13 @@ const css = document.createElement('style'); css.textContent = `
 #mstagewrap{position:fixed;inset:0;z-index:59;background:#f1ece1;opacity:0;transition:opacity .6s ease;pointer-events:none}
 #mstagewrap.on{opacity:1}#mstagewrap.out{opacity:0;transition:opacity 1.2s ease}
 #mstagewrap.boot{position:absolute;z-index:3;transition:opacity 1.6s ease}/* (over the film and its bars, under the title as it fades) */
+/* the word under the spiral: "Loading", then one dot, two, three, then none again (0.4 s a step, CSS so it steps while the city builds) */
+#mstagewrap .mword{position:absolute;left:0;right:0;top:calc(46% + min(40vw, 18vh, 140px) + 30px);text-align:center;font:italic 400 19px/1 'IM Fell English','Cormorant Garamond',Georgia,serif;letter-spacing:.02em;color:#1d1b18;opacity:0;transition:opacity .6s ease;pointer-events:none;z-index:1}
+#mstagewrap.ld .mword{opacity:.8;transition-delay:.45s}
+#mstagewrap .mword span{display:inline-block;width:22px;text-align:left;margin-left:1px}
+#mstagewrap .mword i{display:inline-block;width:3.4px;height:3.2px;margin-right:3.6px;border-radius:50% 46% 52% 48%;background:#1d1b18;opacity:0;animation:mwd1 1.6s step-end infinite}
+#mstagewrap .mword i:nth-child(2){animation-name:mwd2;border-radius:46% 52% 48% 50%}#mstagewrap .mword i:nth-child(3){animation-name:mwd3}
+@keyframes mwd1{0%{opacity:0}25%{opacity:1}100%{opacity:1}}@keyframes mwd2{0%{opacity:0}50%{opacity:1}100%{opacity:1}}@keyframes mwd3{0%{opacity:0}75%{opacity:1}100%{opacity:1}}
 body.mstageon #achtoast,body.mstageon #toast{visibility:hidden!important}
 body.mstageon #loading .ld,body.mstageon #loading .place,body.mstageon #loading .ldhint{opacity:0!important}`;
 document.head.appendChild(css);
@@ -79,25 +86,6 @@ function inkMain(post) {
     g.fillStyle = fill; g.fill();
   }
 
-  /* 1. the oval round the title, one gesture: most of a turn, then a curl outward, the brush drying as it goes */
-  function newE(t) { const sw = Math.PI * 2 * 0.9, te = -Math.PI * (0.18 + rnd() * 0.64); P.E = { born: t, a0: te - sw, sw, sv: rnd() * 50 }; }
-  function enso(g, t, dt) {
-    P.eA = clamp(P.eA + (P.hideT || !P.title ? -dt / 0.3 : dt / 0.6), 0, 1); if (!P.title) return;
-    if (!P.tc) P.tc = Object.assign({}, P.title); const k = 1 - Math.exp(-dt * 5); for (const q of ['x', 'y', 'w', 'h']) P.tc[q] += (P.title[q] - P.tc[q]) * k;
-    if (!P.E) newE(t); const E = P.E, e = t - E.born, D = 3.6, HD = 15, U = 2.8;
-    let u0 = 0, u1 = 1; if (!P.rm) { u1 = ease(e / D); u0 = ease((e - D - HD) / U); if (e > D + HD + U + 1.4) { newE(t); return; } }
-    if (u1 - u0 < 0.004 || P.eA <= 0) return;
-    const T = P.tc, S = clamp(T.h / 100, 0.55, 1.3), tt = P.rm ? 0 : t, cx = T.x + T.w / 2 + (nz(tt * 0.05 + E.sv) - 0.5) * 10, cy = T.y + T.h / 2 + (nz(tt * 0.05 + E.sv + 7) - 0.5) * 6;
-    const rx = T.w / 2 + Math.max(24, T.h * 0.5), ry = T.h / 2 + Math.max(16, T.h * 0.34);
-    const oval = v => { const th = E.a0 + v * E.sw, kk = 1 + 0.07 * v + (nz(v * 5 + E.sv) - 0.5) * 0.05; return [cx + Math.cos(th) * rx * kk, cy + Math.sin(th) * ry * kk, th, kk]; };
-    const pe = oval(1), th = pe[2]; let tx = -rx * Math.sin(th), ty = ry * Math.cos(th), nx = Math.cos(th) / rx, ny = Math.sin(th) / ry; const tl = Math.hypot(tx, ty), nl = Math.hypot(nx, ny); tx /= tl; ty /= tl; nx /= nl; ny /= nl;
-    const r0 = clamp(ry * 0.3, 9, 24), C = [pe[0] + nx * r0, pe[1] + ny * r0], f0 = Math.atan2(-ny, -nx), sg = Math.sign((-nx) * ty - (-ny) * tx) || 1;
-    const at = u => { if (u <= 0.8) return oval(u / 0.8); const v = (u - 0.8) / 0.2, f = f0 + sg * v * Math.PI * 2 * 1.3, r = r0 * (1 - 0.72 * v); return [C[0] + Math.cos(f) * r, C[1] + Math.sin(f) * r]; };
-    const n = 220, pts = [], us = []; for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, p = at(u); pts.push(p[0], p[1]); us.push(u); }
-    const br = P.rm ? 1 : 1 + 0.07 * Math.sin(t * Math.PI * 2 / 5.5), base = 6.4 * S * br;
-    g.globalAlpha = P.mA * P.eA * 0.94;
-    ribbon(g, pts, (i, _, a) => { const u = us[i]; return base * nib(a) * (0.72 + 0.5 * nz(u * 7 + E.sv)) * Math.min(1, (u - u0) / 0.035 + 0.12) * Math.min(1, (u1 - u) / 0.02 + 0.5) * (1 - 0.78 * ease((u - 0.8) / 0.2)); }, P.pat, 1.6);
-  }
   /* 2. one thin line going round the page by its edges, looping now and then; it slips under the words rather than over them */
   function edgeAt(s) {
     const W = P.W, H = P.H, m = Math.max(24, Math.min(W, H) * 0.07), w = W - 2 * m, h = H - 2 * m, r = Math.min(w, h) * 0.22, a = w - 2 * r, b = h - 2 * r, q = Math.PI * r / 2, per = 2 * (a + b) + 4 * q;
@@ -131,20 +119,22 @@ function inkMain(post) {
       g.fillStyle = pat; g.globalAlpha = P.mA * al; shape(b.R * k); g.fill(); g.globalAlpha = P.mA * al * 1.2; g.lineWidth = 0.9; g.strokeStyle = pat; g.stroke();
       g.globalAlpha = P.mA * al * 1.1; shape(b.R * k * 0.5); g.fill(); }
   }
-  /* the loading line: as far along as the load has got; a dot of ink at the pen; when she's whole, her eye */
+  /* the loading line: one spiral from the centre out, as far along as the load has got; a dot of ink at the pen; the nib lifts at 100% */
   function loader(g, t) {
-    const Q = P.path, S = Math.min(P.W * 0.8 / Q.bw, P.H * 0.4 / Q.bh, 1.6), ox = P.W / 2 - (Q.x0 + Q.bw / 2) * S, oy = P.H / 2 - (Q.y0 + Q.bh / 2) * S, base = 3.4 * clamp(S, 0.5, 1.3), D = P.f * Q.L;
+    const Q = P.path, S = Math.min(P.W * 0.8 / Q.bw, P.H * 0.36 / Q.bh, 1.4), ox = P.W / 2 - (Q.x0 + Q.bw / 2) * S, oy = P.H * 0.46 - (Q.y0 + Q.bh / 2) * S, base = 3.4 * clamp(S, 0.5, 1.3), D = P.f * Q.L;
+    const tb = P.rm ? 0 : Math.floor(t * 7) * 7.31, bo = 0.8 * clamp(S, 0.6, 1.3);/* (the boil: the line redrawn a hair off, seven times a second) */
     g.globalAlpha = P.lA; let seg = [], cs = [];
     const flush = head => { if (seg.length >= 4) { const c0 = cs[0], c1 = cs[cs.length - 1];
-      ribbon(g, seg, (i, u, a) => base * nib(a) * (0.78 + 0.42 * nz(cs[i] * 0.012 + 3)) * Math.min(1, (cs[i] - c0) / 10 + 0.25) * (head ? Math.min(1, (c1 - cs[i]) / 12 + 0.55) : 1), P.pat, 1.4); } seg = []; cs = []; };
+      for (let i = 0; i < cs.length; i++) { seg[i * 2] += (nz(cs[i] * 0.03 + tb) - 0.5) * 2 * bo; seg[i * 2 + 1] += (nz(cs[i] * 0.03 + tb + 57) - 0.5) * 2 * bo; }
+      if (head) { P.hx = seg[seg.length - 2]; P.hy = seg[seg.length - 1]; }
+      ribbon(g, seg, (i, u, a) => base * nib(a) * (0.78 + 0.42 * nz(cs[i] * 0.012 + 3)) * Math.min(1, (cs[i] - c0) / 10 + 0.25) * (head ? Math.min(1, (c1 - cs[i]) / 14 + (P.f < 1 ? 0.55 : 0.12)) : 1), P.pat, 1.4); } seg = []; cs = []; };
     for (let i = 0; i < Q.n; i++) { const c = Q.cum[i]; if (Q.lift[i]) flush(false);
       if (c > D) { if (i > 0 && !Q.lift[i]) { const c0 = Q.cum[i - 1], k = (D - c0) / Math.max(1e-6, c - c0); seg.push(ox + (Q.pts[i * 2 - 2] + (Q.pts[i * 2] - Q.pts[i * 2 - 2]) * k) * S, oy + (Q.pts[i * 2 - 1] + (Q.pts[i * 2 + 1] - Q.pts[i * 2 - 1]) * k) * S); cs.push(D); } break; }
       seg.push(ox + Q.pts[i * 2] * S, oy + Q.pts[i * 2 + 1] * S); cs.push(c); }
-    const hx = seg[seg.length - 2], hy = seg[seg.length - 1]; flush(P.f < 1);
+    P.hx = undefined; flush(true);
     g.fillStyle = P.pat;
-    if (P.f < 1 && hx !== undefined) { g.beginPath(); g.arc(hx, hy, base * 0.62 * (P.rm ? 1 : 1 + 0.22 * Math.sin(t * 5)), 0, 7); g.fill(); }
-    if (P.f >= 1) { if (P.fin < 0) P.fin = t; const e = ease((t - P.fin) / 0.4); if (e > 0) { g.beginPath(); g.arc(ox + Q.eye[0] * S, oy + Q.eye[1] * S, base * 0.85 * e, 0, 7); g.fill(); }
-      if (!P.sent && t - P.fin > 0.5) { P.sent = true; post({ k: 'drawn' }); } }
+    if (P.f < 1 && P.hx !== undefined) { g.beginPath(); g.arc(P.hx, P.hy, base * 0.5 * (P.rm ? 1 : 1 + 0.22 * Math.sin(t * 5)), 0, 7); g.fill(); }
+    if (P.f >= 1) { if (P.fin < 0) P.fin = t; if (!P.sent && t - P.fin > 0.5) { P.sent = true; post({ k: 'drawn' }); } }
     g.globalAlpha = 1;
   }
   /* the shown progress: the measured value, a slow creep inside the step under way (never still), eased, never backwards */
@@ -161,7 +151,7 @@ function inkMain(post) {
     const dt = Math.min(0.1, (now - (P.last || now)) / 1000), t = (now - P.t0) / 1000; P.last = now; progress(dt);
     const g = P.g; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(P.paper, 0, 0); g.setTransform(P.dpr, 0, 0, P.dpr, 0, 0);
     P.mA = clamp(P.mA + (ld ? -dt / 0.6 : dt / 1.2), 0, 1); P.lA = ld ? (P.mA < 0.5 ? Math.min(1, P.lA + dt / 0.5) : P.lA) : 0;
-    if (P.mA > 0.003) { blooms(g, t); wander(g, t, dt); enso(g, t, dt); }
+    if (P.mA > 0.003) { blooms(g, t); wander(g, t, dt); }
     if (P.lA > 0.003 && P.path) loader(g, t);
     g.globalAlpha = 1;
   }
@@ -182,17 +172,15 @@ function inkMain(post) {
   };
 }
 
-// ------------------------------------------------------------------ the loading line: a walk that turns into Miko (the title's greyhound)
-const WALK = 'M40 300 C110 302 140 244 200 252 C262 260 268 332 322 322 C372 312 352 250 312 262 C272 274 300 342 372 332 C432 324 470 282 520 284 C560 286 586 262 610 270';
-const HOUND = 'M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18';
-const HS = 3.7, HX = 610 - 10 * HS, HY = 270 - 40 * HS;/* (the greyhound drawn big, her tail where the walk ends) */
+// ------------------------------------------------------------------ the loading line: one hand-drawn spiral, from the centre out
+/* (2026-12-14, the owner: "in the loading screen id rather see a spiral") four and a half turns, the radius a touch uneven as a hand
+   makes it, a little wider than tall; sampled every ~2 units so the progress runs along its length */
 function samplePath() {
-  if (ST.path) return ST.path; const NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), a = document.createElementNS(NS, 'path'), b = document.createElementNS(NS, 'path');
-  sv.setAttribute('width', '0'); sv.setAttribute('height', '0'); sv.style.position = 'absolute'; a.setAttribute('d', WALK); b.setAttribute('d', HOUND); sv.append(a, b); document.body.appendChild(sv);
-  const P = [], F = []; const la = a.getTotalLength(); for (let s = 0; s < la; s += 2) { const p = a.getPointAtLength(s); P.push(p.x, p.y); F.push(0); }
-  const lb = b.getTotalLength(); let px = null, py = null; for (let s = 0; s <= lb + 0.01; s += 0.7) { const p = b.getPointAtLength(Math.min(s, lb)), x = HX + p.x * HS, y = HY + p.y * HS; F.push(px !== null && Math.hypot(x - px, y - py) > 6 ? 1 : 0); P.push(x, y); px = x; py = y; }/* (the jump to the ear is a pen lift) */
-  sv.remove(); const n = P.length / 2, cum = new Float32Array(n); for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + (F[i] ? 0 : Math.hypot(P[i * 2] - P[i * 2 - 2], P[i * 2 + 1] - P[i * 2 - 1]));
-  return (ST.path = { pts: new Float32Array(P), lift: new Uint8Array(F), cum, eye: [HX + 117 * HS, HY + 18.5 * HS] });
+  if (ST.path) return ST.path; const P = [], TT = Math.PI * 2 * 4.5, R0 = 3, R1 = 100;
+  const hz = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }, nzz = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hz(i) * (1 - u) + hz(i + 1) * u; };
+  for (let th = 0; th <= TT;) { const r = (R0 + (R1 - R0) * th / TT) * (1 + (nzz(th * 0.9 + 4) - 0.5) * 0.07), a = th - Math.PI / 2; P.push(Math.cos(a) * r * 1.06, Math.sin(a) * r * 0.97); th += 2 / Math.max(r, 6); }
+  const n = P.length / 2, cum = new Float32Array(n); for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(P[i * 2] - P[i * 2 - 2], P[i * 2 + 1] - P[i * 2 - 1]);
+  return (ST.path = { pts: new Float32Array(P), lift: new Uint8Array(n), cum, eye: null });
 }
 
 // ------------------------------------------------------------------ how far the load has got (0..1 over the whole start, from real signals)
@@ -218,20 +206,20 @@ window.__ldStep = (k, u = 0) => {
     case 'done': prog(9, 1, 1, 0.1); break;
   }
 };
-/* main.js enterGame waits on this before it fades the page: the line finishes, her eye goes in */
+/* main.js enterGame waits on this before it fades the page: the spiral finishes, the nib lifts */
 window.__inkDone = () => { window.__ldStep('done'); if (!ST.send || ST.mode !== 'boot') return Promise.resolve(); return new Promise(r => { const to = setTimeout(() => { ST.onDrawn = null; r(); }, 2500); ST.onDrawn = () => { clearTimeout(to); ST.onDrawn = null; r(); }; }); };
 /* the choice made (boot): the menu's ink lifts and the loading line begins from nothing */
-export function stageLoad() { if (ST.send) ST.send({ k: 'load' }); }
+export function stageLoad() { if (ST.send) ST.send({ k: 'load' }); if (ST.wrap) ST.wrap.classList.add('ld'); }
 /* (from the game: New game or Continue) the same line, over the real work left: the reset, then the town drawn again till it runs smooth */
 export async function stageLoadGame() {
-  if (!ST.wrap || ST.mode !== 'game' || !ST.send) return; Object.assign(PR, { rank: 0, lo: 0, hi: 0, tau: 1, log: [] }); ST.send({ k: 'load', reset: true }); prog(1, 0.05, 0.5, 0.4);
+  if (!ST.wrap || ST.mode !== 'game' || !ST.send) return; Object.assign(PR, { rank: 0, lo: 0, hi: 0, tau: 1, log: [] }); ST.send({ k: 'load', reset: true }); ST.wrap.classList.add('ld'); prog(1, 0.05, 0.5, 0.4);
   ST.idle = false; const t0 = performance.now(); let ok = 0, tp = t0;
   await new Promise(r => setTimeout(r, 60));
   for (let i = 0; i < 120 && ok < 3 && performance.now() - t0 < 3000; i++) { await new Promise(r => requestAnimationFrame(() => r())); const tn = performance.now(); ok = tn - tp < 45 ? ok + 1 : 0; tp = tn; prog(2, 0.5 + 0.5 * ok / 3, 1, 0.3); }
   prog(9, 1, 1, 0.1); await new Promise(r => { const to = setTimeout(r, 2500); ST.onDrawn = () => { clearTimeout(to); ST.onDrawn = null; r(); }; });
   hideStage();
 }
-/* where the title and the words are (mainmenu.js calls this when they move): the oval goes round the title, the wandering line under the words */
+/* where the title and the words are (mainmenu.js calls this when they move): the wandering line slips under the words */
 export function stageLayout() {
   if (!ST.send) return; const m = document.getElementById('mainmenu'); if (!m) return;
   const r = e => { if (!e) return null; const q = e.getBoundingClientRect(); return q.width && q.height ? { x: q.left, y: q.top, w: q.width, h: q.height } : null; };
@@ -244,7 +232,8 @@ function got(m) { if (m.k === 'drawn' && ST.onDrawn) ST.onDrawn(); if (m.k === '
 const dims = () => { const p = ST.cv && ST.cv.parentElement; return { w: (p && p.clientWidth) || innerWidth, h: (p && p.clientHeight) || innerHeight, dpr: Math.min(1.5, devicePixelRatio || 1) }; };
 let szT = 0; const onSize = () => { clearTimeout(szT); szT = setTimeout(() => { if (ST.send) { ST.send(Object.assign({ k: 'size' }, dims())); stageLayout(); } }, 120); };
 function begin(parent, mode) {
-  const cv = ST.cv = document.createElement('canvas'); cv.id = 'mstage'; cv.setAttribute('aria-hidden', 'true'); parent.prepend(cv); ST.mode = mode; ST.musicOut = false;
+  const cv = ST.cv = document.createElement('canvas'); cv.id = 'mstage'; cv.setAttribute('aria-hidden', 'true'); parent.prepend(cv);
+  const wd = document.createElement('div'); wd.className = 'mword'; wd.setAttribute('aria-live', 'off'); wd.innerHTML = 'Loading<span aria-hidden="true"><i></i><i></i><i></i></span>'; parent.appendChild(wd); ST.mode = mode; ST.musicOut = false;
   const ac = window.__introPal && window.__introPal.acc, init = Object.assign({ k: 'init', rm: RM, acc: ac ? [1, 3, 5].map(k => parseInt(ac.substr(k, 2), 16)) : null }, dims());/* (the blooms' one colour: this session's print's mid ink, index.html) */
   try {
     if (!cv.transferControlToOffscreen || !window.Worker) throw 0;

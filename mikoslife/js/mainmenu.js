@@ -10,6 +10,7 @@ import { VIEWS, fillView, viewSide, makeNav, photoOpen, photoKey, closePhoto, SE
 import { exploreProgress } from './explore.js';
 import { ACH, achieved } from './progress.js';
 import { showStage, hideStage, stageBoot, stageLoad, stageLoadGame, stageLayout } from './menustage.js';/* (2026-12-14, the owner: the menu its own page: paper and ink) */
+import { ringD, ringSvg } from './uiink.js';/* (2026-12-14, the owner: the Carnet in ink: the pen's ring round the chosen print and the badges earned) */
 
 const css = document.createElement('style'); css.textContent = `
 #mainmenu{position:fixed;inset:0;z-index:60;color:var(--mk-cream);font-family:var(--mk-sans);opacity:0;transition:opacity .6s ease}
@@ -95,7 +96,7 @@ function build() {
       <footer><span class="tabkeys"><b class="lr"></b></span></footer></section>
     <div class="foot"><div class="keys"></div><button class="snd"></button></div><div class="sig" aria-hidden="true">Limitless Gaming</div><div class="ver" aria-hidden="true">${VERSION}</div>${ROUGH}`;
   document.body.appendChild(el); document.body.classList.add('menuon'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
-  NAV.i = 0; NAV.paint(); NAV.hover($q('nav')); CN.hover($q('.card .body')); requestAnimationFrame(() => el.classList.add('miko-in'));
+  NAV.i = 0; NAV.paint(); NAV.hover($q('nav')); CN.hover($q('.card .body')); inkWatch($q('.card .body')); requestAnimationFrame(() => el.classList.add('miko-in'));
   el.querySelectorAll('nav button').forEach(b => b.onclick = () => { NAV.i = NAV.items().indexOf(b); NAV.paint(); act(b.dataset.a); });
   $q('.card .x').onclick = closeCard; $q('.shade').onclick = () => { if (MM.card) closeCard(); };
   $q('.snd').onclick = () => { stepSetting('sound', 1); paintSound(); }; $q('.card .body').addEventListener('click', () => paintSnd());/* (Settings → Sound by mouse) */
@@ -209,3 +210,31 @@ function kd(e) {
   e.preventDefault();
 }
 addEventListener('keydown', kd, true);
+
+/* ---- the Carnet's pen (index.html <style id="carnetink">): the chosen print in the album is circled by a pen that draws itself, each
+   earned badge has its ring drawn once. Watches only the page bodies (this card, and the Esc menu's page once it exists), never the
+   whole document; idempotent, so its own rings don't feed it */
+const INKW = new WeakSet();
+function inkPaint(body) {
+  const v = body.dataset.view;
+  if (v === 'album') body.querySelectorAll('.album figure').forEach(f => { const r = f.querySelector(':scope>.ink-ring'), on = f.classList.contains('sel');
+    if (on && !r) f.insertAdjacentHTML('beforeend', ringSvg(ringD()));
+    else if (!on && r) r.remove(); });
+  else if (v === 'settings') { body.querySelectorAll('.set[data-set^="mix_"]').forEach(inkSlide);
+    body.querySelectorAll('.set').forEach(r => { const b = r.querySelector('.val b'), t = !!(b && r.querySelector('.sw') && /^(On|Off)$/.test(b.textContent)); if (r.classList.contains('tick') !== t) r.classList.toggle('tick', t); }); }/* (an On / Off row: the inked box and its tick say it) */
+  else if (v === 'ach') body.querySelectorAll('.ach.on').forEach((a, i) => { if (!a.querySelector(':scope>.ink-ring')) a.insertAdjacentHTML('afterbegin', ringSvg(ringD(31 + i * 7), true)); });
+}
+/* the sound levels (0..100 in tens): an ink line, the part up to the level darker, a drawn knob on it (index.html <style id="pagesink">) */
+function inkSlide(row) {
+  const val = row.querySelector('.val'), b = val && val.querySelector('b'); if (!b) return; const n = Math.max(0, Math.min(100, parseFloat(b.textContent) || 0));
+  let sl = val.querySelector('.islide'); if (!sl) { sl = document.createElement('i'); sl.className = 'islide'; sl.setAttribute('aria-hidden', 'true'); const ar = val.querySelector('.ar'); ar ? ar.after(sl) : val.prepend(sl); }
+  if (sl._n === n) return; sl._n = n; const x = 4 + n / 100 * 92;
+  sl.innerHTML = `<svg viewBox="0 0 100 18" preserveAspectRatio="none"><path class="ln0" d="M3 9.4C30 8.6 62 9.8 97 8.9"/><path class="ln1" d="M3 9.4C${(x * 0.4).toFixed(1)} 8.9 ${(x * 0.75).toFixed(1)} 9.5 ${x.toFixed(1)} 9.1"/><ellipse class="kn" cx="${x.toFixed(1)}" cy="9.1" rx="4.6" ry="5.1" transform="rotate(-8 ${x.toFixed(1)} 9.1)"/></svg>`;
+}
+function inkWatch(body) {
+  if (!body || INKW.has(body)) return; INKW.add(body);
+  new MutationObserver(() => inkPaint(body)).observe(body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-view'] });
+  inkPaint(body);
+}
+(function waitEsc(n) { const b = document.querySelector('#menu .vw.sub .body'); if (b) inkWatch(b); else if (n < 60) setTimeout(() => waitEsc(n + 1), 2000); })(0);
+

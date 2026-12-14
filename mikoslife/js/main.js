@@ -41,7 +41,7 @@ FIG.roots=()=>A.actorRoots().concat(faunaRoots());
 try{S.pal=migrateStyle(localStorage.getItem('miko.style'));}catch(err){S.pal=START_GLASSES;}setStyle(S.pal);/* (an old save's retired pair: its heir, or Miko's own eyes) */
 import {AU,initAudio,sfx,updateAudioMix,setListener,muffle,releaseAudio} from './audio.js';
 import {Q,freeUploadedImages} from './quality.js';import * as NV from './nav.js';import * as MA from './mapart.js';import {readTouch} from './touch.js';
-import * as TIP from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
+import * as TIP from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */import './firstplay.js';/* (2026-12-13, the owner: the first play, one thing at a time) */
 
 const $=id=>document.getElementById(id);
 const loadBar=$('loadbar'),loadMsg=$('loadmsg');
@@ -855,7 +855,7 @@ function updateZone(dt){const z=currentZone();if(z!==zoneCand){zoneCand=z;zoneT=
 
 await brk('dev tools, HUD');
 // ---------------------------------------------------------------- camera
-const camPos=new V3(),camTgt=new V3();let camInit=false;const _a=new V3(),_b=new V3(),_d=new V3();
+const camPos=new V3(),camTgt=new V3(),camTP=new V3();let camInit=false;const _a=new V3(),_b=new V3(),_d=new V3();
 const FOC={a:0,p:null},_f2=new V3();
 /* how far the camera can back away from p along unit dir (up to max) before touching anything: the ground and the map's walls along the
    centre line, and the drawn town along five rays (the centre and a ring the camera's own size round it) */
@@ -896,7 +896,7 @@ function updateCamera0(dt,t){
   if(started&&S.wowSleep&&performance.now()-lastMouse>4000)camYaw+=dt*0.03;
   /* (2026-12-08, the owner: stay a while by a show and the camera slowly turns to it: the Beatles on their roof, the buskers, the solo guitarist, the monkeys' reading,
      every act: the performers in view (performers.js PERF, the events' own too) within 40 m, the nearest one's band as one target) */
-  ACTL.k=0;if(started&&!S.indoor&&!S.cine&&!S.fly&&!S.wowSleep&&A.dog.speed<0.4&&performance.now()-lastMouse>4000){actStill+=dt;if(actStill>3){const dx=A.dog.pos.x,dz=A.dog.pos.z;let n=null,nd=40;for(const p of PERF){if(!p.on)continue;const d=Math.hypot(p.x-dx,p.z-dz);if(d<nd){nd=d;n=p;}}
+  ACTL.k=0;if(started&&!S.indoor&&!S.cine&&!(window.__mikoFP&&window.__mikoFP.gate())&&!S.fly&&!S.wowSleep&&A.dog.speed<0.4&&performance.now()-lastMouse>4000){actStill+=dt;if(actStill>3){const dx=A.dog.pos.x,dz=A.dog.pos.z;let n=null,nd=40;for(const p of PERF){if(!p.on)continue;const d=Math.hypot(p.x-dx,p.z-dz);if(d<nd){nd=d;n=p;}}
     if(n&&nd>1.5){let sx=0,sy=0,sz=0,k=0;for(const p of PERF){if(!p.on||Math.hypot(p.x-n.x,p.z-n.z)>12)continue;sx+=p.x;sy+=p.y||0;sz+=p.z;k++;}sx/=k;sy/=k;sz/=k;const w=Math.min(1,(actStill-3)/4)*Math.min(1,dt*0.35);ACTL.p.set(sx,sy+1.2,sz);ACTL.k=Math.min(1,(actStill-3)/4);
       camYaw+=angDiff(camYaw,Math.atan2(sx-dx,sz-dz)+PI)*w;const up=Math.atan2(sy+1.2-(A.dog.pos.y+0.6),Math.hypot(sx-dx,sz-dz));camPitch=damp(camPitch,clamp(0.22-up*0.8,-0.25,0.5),0.25,dt*Math.min(1,(actStill-3)/4));}}}
   else actStill=0;ACTL.w=damp(ACTL.w,ACTL.k,ACTL.k?0.5:2,dt);/* (the camera sits low behind her: its pitch alone never shows a roof, so the gaze itself lifts to the act, below) */
@@ -906,20 +906,25 @@ function updateCamera0(dt,t){
   CAMH.st=A.dog.speed<0.15&&!A.dog.ride?(CAMH.st||0)+dt:0;CAMH.k=damp(CAMH.k||0,CAMH.st>4?1:0,1.5,dt);/* (the radio / glasses framing only once Miko has stood still a good while: opening them on the move never swings the camera round) */
   CAMH.rw=A.dog.invWant?((CAMH.rv||0)>0.02?damp(CAMH.rw??1,0,3,dt):0):A.dog.radioWant?damp(CAMH.rw??1,1,2,dt):(CAMH.rw??1);const rv=CAMH.rv=clamp((A.dog.radio||0)*CAMH.k*CAMH.rw,0,1);/* (the radio only: the glasses case never moves the camera) */if(rv>0.02){camYaw+=angDiff(camYaw,A.dog.yaw+0.75)*Math.min(1,dt*2.4*rv);}
   // a conversation: if someone's talking to Miko and Miko stays still, the camera turns to frame them (lets go past 4 m)
-  {let fp=null;if(started&&!S.indoor&&A.dog.speed<0.5&&CAMH.st>1.2){/* (only once she has stopped a moment: a bump in a crowd is no conversation to frame) */let bd=6;for(const it of A.talk){const q=it.p&&it.p.pos;if(!q||!Number.isFinite(q.x+q.y+q.z)||it.p.over)continue;/* (overheard in a crowd, events.js: not a talk to frame) *//* (a speaker with no place yet: not framed, 2026-12-01) */const d=Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z);if(d<bd){bd=d;fp=it.p;}}}
+  {let fp=null;if(started&&!S.indoor&&A.dog.speed<0.5&&CAMH.st>1.2&&!(window.__mikoFP&&window.__mikoFP.gate())){/* (2026-12-13: a first play, not before looking at things is shown) *//* (only once she has stopped a moment: a bump in a crowd is no conversation to frame) */let bd=6;for(const it of A.talk){const q=it.p&&it.p.pos;if(!q||!Number.isFinite(q.x+q.y+q.z)||it.p.over)continue;/* (overheard in a crowd, events.js: not a talk to frame) *//* (a speaker with no place yet: not framed, 2026-12-01) */const d=Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z);if(d<bd){bd=d;fp=it.p;}}}
     FOC.a=damp(FOC.a,fp?1:0,fp?2.2:3,dt);if(fp)FOC.p=fp;
     if(FOC.a>0.01&&FOC.p&&!Number.isFinite(FOC.p.pos.x+FOC.p.pos.z))FOC.p=null,FOC.a=0;
-    if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;const ang=Math.atan2(q.x-A.dog.pos.x,q.z-A.dog.pos.z)+PI+0.55;camYaw+=angDiff(camYaw,ang)*Math.min(1,dt*2.5*FOC.a);}}
+    if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;const ang=Math.atan2(q.x-A.dog.pos.x,q.z-A.dog.pos.z)+PI+0.55;camYaw+=angDiff(camYaw,ang)*Math.min(1,dt*1.3*FOC.a);}}/* (2026-12-13, the owner: softer snapping: half the turn rate) */
   {const m=compMat.uniforms.mode.value;CAMH.dg=damp(CAMH.dg||0,m>34.5&&m<35.5?1:0,2,dt);}/* no glasses, a dog's eyes: the camera a little lower, nearer her own height */
   const IN=S.indoor&&started;/* in the flat: low and close, a dog's-eye framing (her height, the rooms round her), never in the furniture (camRoom) */
-  const tgt=_a.set(A.dog.pos.x,(IN&&A.dog.ry!=null?A.dog.ry:A.dog.pos.y)+(IN?0.36:0.42)-A.dog.sit*0.05-rv*(IN?0.12:0.2)-CAMH.dg*0.1,A.dog.pos.z);
+  const tgt=_a.set(A.dog.pos.x,(IN&&A.dog.ry!=null?A.dog.ry:A.dog.pos.y+(A.dog.yOff||0)/* (a kerb eased: actors.js yOff) */)+(IN?0.36:0.42)-A.dog.sit*0.05-rv*(IN?0.12:0.2)-CAMH.dg*0.1,A.dog.pos.z);
   if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;tgt.lerp(_f2.set((q.x+A.dog.pos.x)/2,q.y+1.35*(FOC.p.h||1),(q.z+A.dog.pos.z)/2),0.7*FOC.a);}
   {const w=clamp((A.dog.speed-4)/5,0,1);CAMH.sk=damp(CAMH.sk||0,w,w>(CAMH.sk||0)?1.5:0.3,dt);}/* (the run's pull-back eases in, and lets go slowly: a bump that stops her dead no longer zooms the camera in) */
   const dist=lerp(lerp(ui.custom?1.25:started?(IN?camDistIn:camDist*(1+CAMH.sk*0.35)):3.4,IN?1.4:2.1,rv),3.6,FOC.a*0.8);const pitch=lerp(ui.custom?0.12:IN?Math.max(-0.2,camPitch-0.1)/* (2026-12-12, the owner: in the flat, room to look up a little: the camera may sink below her head and tilt up, not all the way) */:camPitch-CAMH.dg*0.06,IN?0.18:0.26,rv);
   const dir=_b.set(Math.sin(camYaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(camYaw)*Math.cos(pitch));
   if(S.camSnap){S.camSnap=false;camInit=false;}/* (a cut back from a close look: no glide through walls) */
-  if(!camInit){camTgt.copy(tgt);}
-  camTgt.x=damp(camTgt.x,tgt.x,camK*1.5,dt);camTgt.y=damp(camTgt.y,tgt.y,camK*1.5,dt);camTgt.z=damp(camTgt.z,tgt.z,camK*1.5,dt);
+  if(!camInit){camTgt.copy(tgt);camTP.copy(tgt);}
+  /* (2026-12-13, the owner: "the jitteryness of the model, especially when miko is flying and running") the follow eased toward her as she
+     moves through the frame, not as if she had jumped there at its start: a plain ease left her v/k + v·dt/2 behind, so every frame a little
+     longer or shorter than the last moved her on screen (26 m/s in flight: centimetres a frame); this one holds her exactly v/k behind
+     whatever the frame's length. S.noCamLin: the old ease */
+  {const kk=camK*1.5;if(S.noCamLin){camTgt.x=damp(camTgt.x,tgt.x,kk,dt);camTgt.y=damp(camTgt.y,tgt.y,kk,dt);camTgt.z=damp(camTgt.z,tgt.z,kk,dt);}
+    else{const kd=kk*dt,a=Math.exp(-kd),b=kd>1e-6?(1-a)/kd:1;for(const c of ['x','y','z'])camTgt[c]=tgt[c]+(camTgt[c]-camTP[c])*a-(tgt[c]-camTP[c])*b;}camTP.copy(tgt);}
   /* the camera has a body: how far back it can sit along this exact direction before it would touch anything — the ground, the map's walls,
      or anything drawn (a ring of rays the size of the lens, so no corner of the view ever pokes through) */
   let room=camRoom(camTgt,dir,dist);
@@ -934,7 +939,7 @@ function updateCamera0(dt,t){
   if(room<CAMH.d)CAMH.d=room;else CAMH.d=Math.min(room,damp(CAMH.d,held,held<CAMH.d?10:dist<CAMH.d+0.05?6:1.3,dt));
   const cd=Math.max(0.3,CAMH.d);camPos.set(camTgt.x+dir.x*cd,camTgt.y+dir.y*cd,camTgt.z+dir.z*cd);camPos.y=Math.max(camPos.y,heightAt(camPos.x,camPos.z)+0.12);
   camera.position.copy(camPos);if(CAMH.lift>0.01){const f=Math.min(1,CAMH.lift/0.8)*1.6,hl=Math.hypot(dir.x,dir.z)||1;camera.lookAt(_dl.set(camTgt.x-dir.x/hl*f,camTgt.y+0.2*f,camTgt.z-dir.z/hl*f));}else camera.lookAt(camTgt);
-  if(ACTL.w>0.01&&!IN){camera.getWorldDirection(_dl).multiplyScalar(3).add(camera.position).lerp(ACTL.p,0.35*ACTL.w);camera.lookAt(_dl);}/* (by a show a while: the gaze lifts toward it, the Beatles' roof in view) */
+  if(ACTL.w>0.01&&!IN){camera.getWorldDirection(_dl).multiplyScalar(3).add(camera.position).lerp(ACTL.p,0.22*ACTL.w);/* (2026-12-13: softer) */camera.lookAt(_dl);}/* (by a show a while: the gaze lifts toward it, the Beatles' roof in view) */
   S.camPitch=camPitch;if(IN&&S.aimW>0.01&&S.aim){_dl.copy(camTgt).lerp(S.aim,S.aimW*0.6);camera.lookAt(_dl);}/* (flatact.js: looking up at something high, the paintings over the bowls, the dryer: the gaze rises to it; the camera stays put) *//* (risen over her: it looks a little ahead of her, the way she faces out from the wall) */
   camera.fov=damp(camera.fov,62+VIBE.fov-(CTL.calm?0:S.fovPush||0)/* (a find's push in: discovery.js celebrate) */+(CTL.calm?0:clamp((A.dog.speed-5)/4,0,1)*8)/* (reduce motion: no push, no widening at a gallop) */,4,dt);camera.updateProjectionMatrix();
 }
@@ -988,10 +993,14 @@ function autoRes(f){const g=GT.n?GT.sum/GT.n:0;GT.avg=g;GT.sum=0;GT.n=0;const cp
   else if(highN>=10&&S.resMul>1){S.resMul=Math.max(1,S.resMul-0.1);resize();resCool=3;highN=0;}}
 /* frame profiler (off unless __mikoPF.on): CPU ms per stage of the frame, summed until read */
 const PF=window.__mikoPF={on:false,acc:new Float64Array(12),n:0,names:['pre','dog','world','npc','fx','anim','cam','lights','audio','cull','render']};let pft=0;function pm(i){if(!PF.on)return;const n=performance.now();if(i>=0)PF.acc[i]+=n-pft;else PF.n++;pft=n;}
-function tick(){
+/* (2026-12-13, the owner: "fix the jitteryness of the model") the step is the display's own: the frame's rAF timestamp, not the clock read
+   whenever the callback happens to run (a millisecond or two late or early each frame, Miko moved by that much more or less than the screen
+   advanced: her stride and the camera shook at speed). S.noRafDt: the old clock */
+const RAFT={ts:-1};function stepDt(ts){const g=clock.getDelta();let d=g;if(!S.noRafDt&&typeof ts==='number'&&RAFT.ts>=0&&ts>RAFT.ts)d=(ts-RAFT.ts)/1000;RAFT.ts=typeof ts==='number'?ts:-1;return Math.min(d,0.05);}
+function tick(ts){
   requestAnimationFrame(tick);pm(-1);const tk0=performance.now();
-  if(ui.map&&started){const r=Math.min(clock.getDelta(),0.05);frame++;if(!radioOpen())navCursorTick(r);mapTick(r);return;}/* the map is open: the town holds still (no updates, no new frame), only the map keeps drawing; the last frame stays blurred behind it */
-  const rdt0=Math.min(clock.getDelta(),0.05),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale*(S.slowMo||1);/* (S.slowMo: a find's moment, discovery.js) */S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
+  if(ui.map&&started){const r=stepDt(ts);frame++;if(!radioOpen())navCursorTick(r);mapTick(r);return;}/* the map is open: the town holds still (no updates, no new frame), only the map keeps drawing; the last frame stays blurred behind it */
+  const rdt0=stepDt(ts),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale*(S.slowMo||1);/* (S.slowMo: a find's moment, discovery.js) */S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);
   // --- input -> Miko
   let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!S.dreamLock&&!S.camHold&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};

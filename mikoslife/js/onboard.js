@@ -145,7 +145,7 @@ function go(s) {
     case 'ack': if (!RVL.on) say('ack', 3200); break;/* (the reveal says it in its own time) */
     case 'rfind': NV.setObjective({ u: RU + 0.45, v: RV }); say('rfind'); break;
     case 'radio': NV.clearObjective(); giveRadio(); say('radio'); break;
-    case 'out': NV.setObjective('door'); say('out', 9000); break;
+    case 'out': NV.setObjective('door'); say('out', 9000); try { window.__mikoFP.said('fp-sniff'); } catch (e) {} break;/* (2026-12-13, the owner: the first play: the scent said, firstplay.js never says it again) */
   }
 }
 function begin(s) {

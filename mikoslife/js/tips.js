@@ -15,7 +15,7 @@ import { Q } from './quality.js';
 import { onWipe } from './save.js';
 
 const KEY = 'miko.tips.v1', ONK = 'miko.tips.on', T = !!Q.touch, B = () => document.body.classList, $ = id => document.getElementById(id);
-const ST = { s: {}, l: {}, n: {} };/* s: times shown, l: learned, n: counts kept across sessions */
+export const ST = { s: {}, l: {}, n: {} };/* s: times shown, l: learned, n: counts kept across sessions */
 function load() { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j === 'object') for (const k of ['s', 'l', 'n']) if (j[k] && typeof j[k] === 'object') ST[k] = j[k]; } catch (e) {} }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} }
 load();
@@ -38,6 +38,7 @@ html:root body #tipline .m{display:block;font:italic 400 19px/1.35 var(--mk-seri
 html:root body #tipline :is(b,.k){display:inline-block;font:600 15px/1 var(--ek-sans,var(--mk-sans));font-style:normal;padding:0 .15em;color:var(--mk-gold,#e8b664);text-shadow:0 0 3px rgba(10,10,14,.75)}
 body:is(.menuon,.pausemenu,.discovering,.nohud,.tvfocus,.intro,.storyend,.dfilm,.tlapse,.waking,.incredits,.tvfull,.respect) #tipline,
 body:has(#map.open,#metro.open,#viewfinder.on,#scopeview.on,#wallmap,#coverflow.on) #tipline{visibility:hidden!important}
+body.tipyield #obline,body.tipyield #keycap{visibility:hidden!important}/* (a first-play line in the opening: the opening's own line steps aside while it's up, firstplay.js) */
 html.hicon:root body #tipline{background:rgba(8,8,12,.86);border-radius:6px;padding:4px 10px}`;
 document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'tipline'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el);
@@ -45,11 +46,12 @@ const el = document.createElement('div'); el.id = 'tipline'; el.setAttribute('ro
 // ---------------------------------------------------------------- when a line may be seen
 const introOpen = () => { try { const v = localStorage.getItem('miko.intro'); return v !== null && v !== 'done'; } catch (e) { return false; } };
 const isOpen = (id, c = 'open') => { const e = $(id); return !!(e && e.classList.contains(c)); };
-export function free() { const c = B(); if (!c.contains('playing')) return false;
-  for (const k of ['intro', 'intro1', 'menuon', 'pausemenu', 'discovering', 'storyend', 'dfilm', 'tlapse', 'waking', 'incredits', 'tvfocus', 'nohud', 'tvfull', 'respect']) if (c.contains(k)) return false;
-  if (S.cine || S.waking || introOpen() || isOpen('map') || isOpen('metro') || $('wallmap')) return false;
+/* op: a first-play line (firstplay.js) may come in the opening too, the opening's own line stepping aside for it while it's up */
+export function free(op) { const c = B(); if (!c.contains('playing')) return false;
+  for (const k of [op ? 'intro1' : 'intro', 'intro1', 'menuon', 'pausemenu', 'discovering', 'storyend', 'dfilm', 'tlapse', 'waking', 'incredits', 'tvfocus', 'nohud', 'tvfull', 'respect']) if (c.contains(k)) return false;
+  if (S.cine || S.waking || (!op && introOpen()) || isOpen('map') || isOpen('metro') || $('wallmap')) return false;
   const st = window.__mikoStory; if (st && st.MEM && st.MEM.on) return false;
-  const ob = $('obline'), gx = $('gfxhint'); if (ob && ob.classList.contains('on') || gx && gx.classList.contains('on')) return false;
+  const ob = $('obline'), gx = $('gfxhint'); if (!op && ob && ob.classList.contains('on') || gx && gx.classList.contains('on')) return false;
   return true; }
 
 // ---------------------------------------------------------------- the queue: one line at a time
@@ -60,19 +62,21 @@ export const seen = id => done(id);
 /* ask for a tip: once (or max times) ever; waits for a free moment, up to ttl seconds, while ok() still holds */
 export function tip(id, line, o = {}) { if (!ON || done(id, o.max || 1) || (o.keys && T)) return false; if (cur && cur.id === id || Qd.some(q => q.id === id)) return false;
   if (T && o.touch) line = o.touch;/* (touch: its own words) */
-  Qd.push({ id, html: fill(line), at: performance.now(), ttl: (o.ttl ?? 12) * 1000, ok: o.ok || null, max: o.max || 1, ms: o.ms || 4600 }); return true; }
+  Qd.push({ id, html: fill(line), at: performance.now(), ttl: (o.ttl ?? 12) * 1000, ok: o.ok || null, max: o.max || 1, ms: o.ms || 4600, op: !!o.op, onshow: o.onshow || null }); return true; }
 /* learned: never shown again (and gone at once if it's up) */
 export function learn(id) { if (ST.l[id]) return; ST.l[id] = Date.now(); save(); if (cur && cur.id === id) cur.left = Math.min(cur.left, 400); const i = Qd.findIndex(q => q.id === id); if (i >= 0) Qd.splice(i, 1); }
+export const setN = (k, v) => { ST.n[k] = v; save(); };/* (firstplay.js: its own state, kept with the tips) */
+export const mark = id => { ST.s[id] = (ST.s[id] || 0) + 1; save(); };/* (said by something else, the opening's own line: never said again) */
 export const count = (k, d = 1) => { ST.n[k] = (ST.n[k] || 0) + d; save(); return ST.n[k]; };
-function show(q) { cur = { id: q.id, left: q.ms, max: q.max, marked: false, hidT: 0 }; el.innerHTML = `<span class="m">${q.html}</span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
-function end() { if (cur) gapTo = performance.now() + 1300; cur = null; el.classList.remove('on'); }
+function show(q) { cur = { id: q.id, left: q.ms, max: q.max, marked: false, hidT: 0, op: q.op, onshow: q.onshow }; B().toggle('tipyield', !!q.op); el.innerHTML = `<span class="m">${q.html}</span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
+function end() { if (cur) gapTo = performance.now() + 1300; cur = null; el.classList.remove('on'); B().remove('tipyield'); }
 function step() { const now = performance.now(), dt = Math.min(500, now - lastT); lastT = now;
-  if (cur) { const vis = free() && (el.classList.contains('slotwin') || !el.classList.contains('slotm'));
-    if (vis) { if (!cur.marked) { cur.marked = true; ST.s[cur.id] = (ST.s[cur.id] || 0) + 1; save(); } cur.left -= dt; cur.hidT = 0; if (cur.left <= 0) end(); }
+  if (cur) { const vis = free(cur.op) && (el.classList.contains('slotwin') || !el.classList.contains('slotm'));
+    if (vis) { if (!cur.marked) { cur.marked = true; ST.s[cur.id] = (ST.s[cur.id] || 0) + 1; save(); if (cur.onshow) try { cur.onshow(); } catch (e) {} } cur.left -= dt; cur.hidT = 0; if (cur.left <= 0) end(); }
     else if ((cur.hidT += dt) > (cur.marked ? 6000 : 15000)) end();/* (a page took the screen a long while: the moment has passed; never seen at all, it may come again) */
     return; }
-  if (!ON || now < gapTo || !Qd.length || !free()) { for (let i = Qd.length - 1; i >= 0; i--) if (now - Qd[i].at > Qd[i].ttl) Qd.splice(i, 1); return; }
-  while (Qd.length) { const q = Qd.shift(); if (now - q.at > q.ttl || done(q.id, q.max)) continue; if (q.ok && !q.ok()) continue; show(q); break; } }
+  if (!ON || now < gapTo || !Qd.length || !(free() || Qd.some(q => q.op) && free(true))) { for (let i = Qd.length - 1; i >= 0; i--) if (now - Qd[i].at > Qd[i].ttl) Qd.splice(i, 1); return; }
+  while (Qd.length) { const q = Qd.shift(); if (now - q.at > q.ttl || done(q.id, q.max)) continue; if (q.ok && !q.ok()) continue; if (!free(q.op)) { Qd.unshift(q); break; } show(q); break; } }
 setInterval(step, 150);
 
 /* a page's own help line, for a moment: the words swapped in, then back (the map's #maphelp, the wall map's foot) */
@@ -103,4 +107,4 @@ export function ev(k, d) {
     case 'relocked': if (cur && cur.id === 'look-click') cur.left = Math.min(cur.left, 400);/* (clicked: done saying it) */ if (count('relock') >= 3) learn('look-click'); break;
   }
 }
-window.__mikoTips = { ST, tip, learn, ev, tipInto, free, seen, tipsOn, setTipsOn, count, cur: () => cur, queue: Qd };/* (tests, and controls.js, which loads before everything) */
+window.__mikoTips = { ST, tip, learn, setN, mark, ev, tipInto, free, seen, tipsOn, setTipsOn, count, cur: () => cur, queue: Qd };/* (tests, and controls.js, which loads before everything) */

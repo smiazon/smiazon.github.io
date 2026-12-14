@@ -38,20 +38,32 @@ export function goTo(st, fc, o = {}) { if (!APT.group) return null; const p = do
 // hi (up high: defaults to p[1] > 1.2), use() (optional: else home.js's own), box (optional: the room its line is cut from, pickline.js) }
 export const PICK = { cur: null, list: [], look: 0, man: null, manAt: new THREE.Vector3(), k: null };
 S.aim = new THREE.Vector3(); S.aimW = 0;
+/* (2026-12-13, the owner: "its too intense in the apartment, lets reduce the snapping to thing movement, sometimes its hard to move or
+   talk to emily and mark") softer: a shorter reach, things behind her drop away while she walks, a new pick has to lead a moment before
+   it takes over, Mark and Emily come first when they're close, and the gaze only rises once she has stopped, never as far.
+   And a first play offers nothing but what the opening has shown so far (firstplay.js fpAllow) */
+const moving = () => dog.speed > 0.5 || !!dog.mv;
 export function choose(C, dt = 0) {
-  const P = PICK; let hiFaced = false;
+  const P = PICK; let hiFaced = false; const FP = window.__mikoFP;
+  if (FP && C.length) C = FP.allow(C);
+  if (C.length) { const mv = moving(), fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw);
+    C = C.filter(c => { if (/^talk_/.test(c.k) || c.k === P.man) return true; if (c.d >= c.r * 0.85) return false;/* (a little nearer than before) */
+      if (!mv || c.d < 0.35) return true; const w = W(c.p[0], c.p[1], c.p[2], _t), dx = w.x - dog.pos.x, dz = w.z - dog.pos.z, dd = Math.hypot(dx, dz) || 1; return (dx * fx + dz * fz) / dd > -0.1; }); }/* (walking: what's behind her lets go) */
   if (!C.length) { P.cur = null; P.list = C; P.man = null; P.k = null; P.look = damp(P.look, 0, 5, dt); S.aimW = damp(S.aimW, 0, 4, dt); return null; }
   const fx0 = Math.sin(dog.yaw), fz0 = Math.cos(dog.yaw);
   for (const c of C) { const w = c.w = W(c.p[0], c.p[1], c.p[2], c.w), dx = w.x - dog.pos.x, dz = w.z - dog.pos.z, dd = Math.hypot(dx, dz), fa = dd < 0.22 ? 1 : (dx * fx0 + dz * fz0) / dd;
     _v.copy(w).project(camera); const scr = _v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05 ? 1.2 : Math.min(1.2, Math.hypot(_v.x, _v.y * 0.75));
     if (c.hi === undefined) c.hi = c.p[1] > 1.2; c.fa = fa; if (c.hi && fa > 0.6 && c.d < c.r * 0.95) hiFaced = true;
-    c.s = c.d / c.r + 0.4 * (1 - fa) + 0.3 * scr + (c.hi ? 0.7 * (1 - P.look) : 0.4 * P.look) - (c.k === P.k ? 0.08 : 0); }/* (the one already chosen holds a little: no flicker between two) */
+    c.s = c.d / c.r + 0.4 * (1 - fa) + 0.3 * scr + (c.hi ? 0.7 * (1 - P.look) : 0.4 * P.look) - (c.k === P.k ? 0.18 : 0) - (/^talk_/.test(c.k) ? (c.d < 1.15 ? 0.6 : 0.25) : 0); }/* (the one already chosen holds a little: no flicker between two) (2026-12-13: Mark and Emily first) */
   C.sort((a, b) => a.s - b.s); const seen = new Set(); C = C.filter(c => !seen.has(c.k) && seen.add(c.k));/* (one per thing: both TVs are 'tv') */
   if (P.man && (!C.some(c => c.k === P.man) || dog.pos.distanceTo(P.manAt) > 0.7)) P.man = null;/* (Tab's pick holds until she walks off) */
-  const cur = (P.man && C.find(c => c.k === P.man)) || C[0], pitchUp = (S.camPitch ?? 1) < 0.05;
-  const want = (P.man ? cur.hi : hiFaced && ((dog.idleT > 1.2 && dog.speed < 0.2) || pitchUp)) ? 1 : 0;
-  P.look = damp(P.look, want, want ? 2.2 : 5, dt);
-  if (cur.hi) S.aim.copy(cur.w); S.aimW = damp(S.aimW, cur.hi ? Math.max(P.look, P.man ? 1 : 0) : 0, 3, dt);
+  let cur = (P.man && C.find(c => c.k === P.man)) || C[0]; const pitchUp = (S.camPitch ?? 1) < 0.05, mv = moving();
+  /* (2026-12-13) a new best has to lead a moment (longer on the move) before the prompt and the corners go to it */
+  { const held = !P.man && P.k && cur.k !== P.k && !/^talk_/.test(cur.k) ? C.find(c => c.k === P.k) : null;
+    if (held) { if (P.pk !== cur.k) { P.pk = cur.k; P.pt = 0; } P.pt += dt; if (P.pt < (mv ? 0.5 : 0.22)) cur = held; else P.pk = null; } else P.pk = null; }
+  const want = (P.man ? cur.hi : hiFaced && !mv && ((dog.idleT > 1.8 && dog.speed < 0.2) || pitchUp)) ? 1 : 0;
+  P.look = damp(P.look, want, want ? 1.4 : 5, dt);
+  if (cur.hi) S.aim.copy(cur.w); S.aimW = damp(S.aimW, cur.hi && !mv && !(FP && FP.gate()) ? Math.max(P.look, P.man ? 1 : 0) * 0.6 : 0, want ? 1.6 : 4, dt);/* (softer, and never while she walks) */
   P.cur = cur; P.k = cur.k; P.list = C; return cur; }
 export function nextPick() { const C = PICK.list; if (C.length < 2) return false; const P = PICK;/* (Tab steps round a ring fixed at the first press, so it never ping-pongs as the scores move) */
   if (!P.man || !P.ring) P.ring = C.map(c => c.k); for (const c of C) if (!P.ring.includes(c.k)) P.ring.push(c.k);
@@ -80,7 +92,7 @@ const mark = document.createElement('div'); mark.id = 'actmark'; mark.innerHTML 
 const MK = { x: 0, y: 0, s: 60, on: false };
 export function showPick(c, on, dt) {
   pickLine(on ? c : null);
-  if (!on || !c || !c.w) { if (MK.on) { mark.classList.remove('on'); MK.on = false; } return; }
+  if (!on || !c || !c.w || moving()) { if (MK.on) { mark.classList.remove('on'); MK.on = false; } return; }/* (2026-12-13, the owner: less snapping: no corners chasing things while she walks past them; the prompt stays) */
   _v.copy(c.w).project(camera); if (_v.z > 1 || Math.abs(_v.x) > 1.2 || Math.abs(_v.y) > 1.2) { if (MK.on) { mark.classList.remove('on'); MK.on = false; } return; }
   const x = (_v.x * 0.5 + 0.5) * innerWidth, y = (0.5 - _v.y * 0.5) * innerHeight, dist = Math.max(0.3, camera.position.distanceTo(c.w)),
     s = clamp((c.size || 0.4) / dist * (innerHeight / 2) / Math.tan(camera.fov * PI / 360), 26, Math.min(260, innerHeight * 0.45)), k = MK.on ? 1 - Math.exp(-dt * 14) : 1;

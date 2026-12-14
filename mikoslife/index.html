@@ -301,7 +301,7 @@ if(low)v.dataset.low='1';v.src=low?'assets/intro_m.mp4':'assets/intro.mp4';/* (2
         /* (2026-12-14, the owner: no arrow to the title) the sparks just off its top right corner */
         const ax=Math.min(x+w+10*k,mx-40),ay=y+h*.16;
         const sp=(cx,cy,r,t)=>{S.push({t,d:.12,p:[[cx,cy-r],[cx+r*.08,cy+r]],lw:1.8});S.push({t:t+.12,d:.12,p:[[cx-r,cy+r*.06],[cx+r,cy-r*.04]],lw:1.8});};
-        sp(ax+16*k,ay-14*k,9*Math.max(.8,k),6.4);sp(ax+40*k,ay+10*k,5.5*Math.max(.8,k),6.7);sp(ax+2*k,ay-40*k,4.5*Math.max(.8,k),6.95);
+        /* (2026-12-14, the owner: "dont have sparks") */
         return S;}
       function draw(now){const s=(now-st)/1000;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);if(!G){raf(draw);return;}
         const S=shapes(),b=rm?0:Math.floor(s*6);g.setTransform(dpr,0,0,dpr,0,0);g.lineCap='round';g.lineJoin='round';g.strokeStyle='#f6f0e3';g.shadowColor='rgba(0,0,0,.34)';g.shadowBlur=4*dpr;g.shadowOffsetY=1;let busy=false;

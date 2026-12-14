@@ -9,6 +9,7 @@ import { setGlasses, dog } from './actors.js';
 import { toggleRadio } from './radio.js';
 import { TOD } from './daytime.js';
 import { ev } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
+import { ringD, ringSvg, redraw } from './uiink.js';/* (2026-12-14, the owner: the case and the bag drawn in ink, the pockets top left) */
 
 // look of each pair, by filter name (first word)
 const LOOK = {/* 2026-11-30, round 3: Golden hour is the clock's now (the last hour before sunset, for every look); Cut-outs and Pixel are two pairs. 2026-11-30: nine pairs (and no glasses: Miko's own dog's eyes). Eight are found round town; Human vision is the last reward (every place, every pair), and with it Miko flies */
@@ -166,6 +167,22 @@ function drawGlasses(c, L, t = 0) {
   g.beginPath(); g.moveTo(W / 2 - gap / 2 - lw * 1.0, cy - lh * 0.3); g.lineTo(W * 0.02, cy - lh * 0.42); g.moveTo(W / 2 + gap / 2 + lw * 1.0, cy - lh * 0.3); g.lineTo(W * 0.98, cy - lh * 0.42); g.stroke();
   g.setLineDash([]);
 }
+/* (2026-12-14, the owner: "the life is strange diy moving lines vibe") a pair drawn by hand for the case: two wobbly lenses, their look laid in
+   like a wash, the ink round them twice; bare eyes: the ink only; a pair not found yet (lock): a faint dotted outline. Its own hand per pair */
+const INK = '#1f1d1a';
+function drawPair(c, L, lock) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, s = W / 84; g.clearRect(0, 0, W, H);
+  let sd = 7; for (const ch of (L.title || 'x')) sd = (sd * 31 + ch.charCodeAt(0)) % 99991; const rn = () => (sd = (sd * 16807 + 11) % 2147483647) / 2147483647 - 0.5;
+  const lw = 31 * s, lh = 23 * s, cy = H * 0.55, gap = 8 * s;
+  const lens = cx => { const P = []; for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); P.push([cx + Math.sign(ca) * Math.sqrt(Math.abs(ca)) * lw / 2 + rn() * 1.1 * s, cy + Math.sign(sa) * Math.sqrt(Math.abs(sa)) * lh / 2 + rn() * 1.1 * s]); } return P; };
+  const loop = P => { const n = P.length, m = i => [(P[i % n][0] + P[(i + 1) % n][0]) / 2, (P[i % n][1] + P[(i + 1) % n][1]) / 2]; let q = m(0); g.beginPath(); g.moveTo(q[0], q[1]); for (let i = 1; i <= n; i++) { const p = P[i % n]; q = m(i); g.quadraticCurveTo(p[0], p[1], q[0], q[1]); } };
+  const A = lens(W / 2 - gap / 2 - lw / 2), B = lens(W / 2 + gap / 2 + lw / 2);
+  if (!lock && !L.none) for (const P of [A, B]) { g.save(); loop(P); g.clip(); g.globalAlpha = 0.88; g.translate(Math.min(...P.map(p => p[0])) - s, Math.min(...P.map(p => p[1])) - s); paintLens(g, lw + 4 * s, lh + 4 * s, L); g.restore(); }
+  const pen = () => { for (const P of [A, B]) { loop(P); g.stroke(); } g.beginPath(); g.moveTo(W / 2 - gap / 2 - s, cy - lh * 0.2); g.quadraticCurveTo(W / 2, cy - lh * 0.46, W / 2 + gap / 2 + s, cy - lh * 0.2);
+    g.moveTo(W / 2 - gap / 2 - lw, cy - lh * 0.3); g.lineTo(2.5 * s, cy - lh * 0.44 + rn() * s); g.moveTo(W / 2 + gap / 2 + lw, cy - lh * 0.3); g.lineTo(W - 2.5 * s, cy - lh * 0.44 + rn() * s); g.stroke(); };
+  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = INK;
+  if (lock) { g.globalAlpha = 0.42; g.setLineDash([0.2 * s, 3.4 * s]); g.lineWidth = 1.4 * s; pen(); g.setLineDash([]); return; }
+  g.lineWidth = 1.5 * s; pen(); g.globalAlpha = 0.32; g.lineWidth = 0.9 * s; g.translate(0.7 * s, -0.5 * s); pen(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; }
 
 // ---------------------------------------------------------------- markup: a leather glasses case held in the paws, opened like a book
 // glasses are earned by discovering places: start with Navy & amber (NUIT), unlock the rest one by one
@@ -286,9 +303,14 @@ const looks = STYLES.map(lookOf);
 const lensTex = looks.map(L => (L.none ? null : lensCanvas(L)));
 const nameOf = i => (looks[i].title || STYLES[i].name.split(' ·')[0]);
 /* one tile per pair, made once (the Lab's too); paint() shows the ones she has, in the case's order */
-const tiles = STYLES.map((st, i) => { const b = document.createElement('button'); b.className = 'pr'; b.style.display = 'none'; b.innerHTML = `<span class="k"></span><canvas width="84" height="48"></canvas><b></b><small></small>`;
-  b.querySelector('b').textContent = looks[i].none ? 'No glasses' : nameOf(i); drawGlasses(b.querySelector('canvas'), looks[i]);
+const tiles = STYLES.map((st, i) => { const b = document.createElement('button'); b.className = 'pr'; b.style.display = 'none'; b.innerHTML = `<span class="k"></span><canvas width="168" height="80"></canvas><b></b><small></small>`;
+  b.querySelector('b').textContent = looks[i].none ? 'No glasses' : nameOf(i); drawPair(b.querySelector('canvas'), looks[i]);/* (2026-12-14: drawn by hand, uiink.js dresses the case) */
   b.addEventListener('click', e => { e.stopPropagation(); wear(i); }); row.appendChild(b); return b; });
+/* (2026-12-14) the case's pairs not found yet: a faint dotted outline in their place, no name */
+const ghosts = new Map(VIS.map(i => { const b = document.createElement('span'); b.className = 'pr lock'; b.setAttribute('aria-hidden', 'true'); b.style.display = 'none'; b.innerHTML = `<canvas width="168" height="80"></canvas><b>&nbsp;</b><small></small>`;
+  drawPair(b.querySelector('canvas'), looks[i], true); row.appendChild(b); return [i, b]; }));
+/* the worn pair circled: one pen ring, moved to the pair worn and drawn again when it changes or the case opens */
+const tmp = document.createElement('div'); tmp.innerHTML = ringSvg(); const ringEl = tmp.firstChild;
 el.querySelectorAll('.tb').forEach(t => t.addEventListener('click', e => { e.stopPropagation(); if (S.dev) showFolder(+t.dataset.f); }));
 chip.addEventListener('click', e => { e.stopPropagation(); toggleSpecs(true); });
 row.addEventListener('wheel', e => { if (G.f && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
@@ -303,7 +325,10 @@ function paint() {
   el.classList.toggle('lab', G.f > 0); el.classList.toggle('dev', !!S.dev);
   el.querySelectorAll('.tb').forEach(t => { const on = +t.dataset.f === G.f; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
   const list = shown();
-  tiles.forEach((b, i) => { const k = list.indexOf(i); if (k < 0) { b.style.display = 'none'; return; } b.style.display = ''; b.style.order = k;
+  const vo = i => G.f === 0 && VIS.includes(i) ? VIS.indexOf(i) : list.indexOf(i);/* (the case: each pair in its own place, found or not) */
+  for (const [i, b] of ghosts) { const on = G.f === 0 && !has(i); b.style.display = on ? '' : 'none'; if (on) b.style.order = VIS.indexOf(i); }
+  if (G.ring !== G.worn && tiles[G.worn]) { G.ring = G.worn; tiles[G.worn].appendChild(ringEl); redraw(ringEl, ringD()); }
+  tiles.forEach((b, i) => { const k = list.indexOf(i); if (k < 0) { b.style.display = 'none'; return; } b.style.display = ''; b.style.order = vo(i);
     b.querySelector('.k').textContent = k <= 9 ? String(k) : ''; b.classList.toggle('worn', i === G.worn); b.classList.toggle('sel', i === G.sel && i !== G.worn);
     const sm = b.querySelector('small'), a = i === G.worn ? altName(i) : ''; if (sm.textContent !== a) sm.textContent = a; });
   const n = Math.min(list.length - 1, 3), flips = list.some(i => STYLES[i].alts);
@@ -334,7 +359,7 @@ export function advanceSeason() { const i = STYLES.findIndex(s => s.vibe === 'sn
 /* open or close: no pointer release, no camera move (the owner: pressing I never moves the camera) */
 export function toggleSpecs(v) {
   const was = G.open; G.open = v === undefined ? !G.open : v; el.classList.toggle('open', G.open);
-  if (G.open) { toggleRadio(false); G.fresh = false; G.f = fo(G.worn); if (G.f === 1) warmLab(); if (G.f === 2) warmOG(); G.sel = G.worn; if (!was) G.w0 = G.worn; }
+  if (G.open) { toggleRadio(false); G.fresh = false; if (!was) G.ring = -1;/* (opened: the pen circles the pair worn again) */ G.f = fo(G.worn); if (G.f === 1) warmLab(); if (G.f === 2) warmOG(); G.sel = G.worn; if (!was) G.w0 = G.worn; }
   else if (was && G.w0 !== undefined && G.w0 !== G.worn) ev('case-swap', { owned: UNLOCK.size });/* (2026-12-13, the owner: learn-by-doing tips) the third swap through the case: P does it on the go (tips.js) */
   paint(); return G.open;
 }

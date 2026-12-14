@@ -299,12 +299,15 @@ function bootStage() {
   w.classList.add('on');
   filmOut();/* (2026-12-14, the owner: "the intro video and audio should stop instantly when we change to the main menu, so they don't blend over each other") */
   ST.iv = setInterval(() => { if (document.body.classList.contains('playing') && !ST.musicOut) { ST.musicOut = true; stopMenuMusic(2.4); } if (!ld.isConnected || ld.style.display === 'none') dispose(); }, 250);/* (the guitar bows out as the game starts; all of it let go once #loading is gone) */
-  songOut(); startMenuMusic();
+  songOut(() => startMenuMusic());/* (2026-12-14, the owner: "when you click any key, the music should fade, instead of cutting": the song fades, then the guitar) */
 }
 /* the cut: the owner's song and the film stop at once, their sources let go (nothing of them can start again under the menu) */
-function songOut() {
-  const a = document.getElementById('introMusic'); if (!a) return; window.__introOver = true;/* (a late media.json answer won't set it again: index.html) */
-  try { a.pause(); a.currentTime = 0; } catch (e) {} a.removeAttribute('src'); try { a.load(); } catch (e) {}
+function songOut(then) {
+  const a = document.getElementById('introMusic'); window.__introOver = true;/* (a late media.json answer won't set it again: index.html) */
+  const bye = () => { if (a) { try { a.pause(); a.currentTime = 0; } catch (e) {} a.removeAttribute('src'); try { a.load(); } catch (e) {} } if (then) then(); };
+  if (!a || a.paused || !a.getAttribute('src')) { bye(); return; }
+  const v0 = a.volume, t0 = performance.now(), D = 1400;/* a soft 1.4 s fade, eased, then let go */
+  const iv = setInterval(() => { const u = Math.min(1, (performance.now() - t0) / D); try { a.volume = v0 * (1 - u) * (1 - u); } catch (e) {} if (u >= 1) { clearInterval(iv); bye(); } }, 30);
 }
 function filmOut() {
   const v = document.getElementById('introVid'); if (!v) return; v.onerror = null; v.dataset.fb = '1';/* (no fallback source when it is let go) */

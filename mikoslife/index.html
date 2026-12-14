@@ -298,13 +298,10 @@ if(low)v.dataset.low='1';v.src=low?'assets/intro_m.mp4':'assets/intro.mp4';/* (2
       function shapes(){const {x,y,w,h,mx}=G,S=[],k=Math.min(1,w/420);
         const yb=y+h*1.02;S.push({t:4.5,d:.55,p:qb([x+2,yb+2],[x+w*.97,yb-3],x+w*.5,yb+9*k,40),lw:2.6});
         S.push({t:5.0,d:.32,p:qb([x+w*.5,yb+11*k],[x+w*.93,yb+6*k],x+w*.72,yb+14*k,24),lw:1.9});
-        let ax=Math.min(x+w+150*k+40,mx),ay=y-74*k;const ex=Math.min(x+w+14,mx-30),ey=y+h*.28;
-        if(ax-ex<60*k){ax=ex+20;ay=y-120*k;}
-        const ar=qb([ax,ay],[ex,ey],ax-10*k,ey-46*k,36);S.push({t:5.5,d:.6,p:ar,lw:2.2});
-        const n=ar.length,an=Math.atan2(ar[n-1][1]-ar[n-4][1],ar[n-1][0]-ar[n-4][0]),L=15*Math.max(.7,k);
-        S.push({t:6.1,d:.14,p:[[ex+Math.cos(an+2.55)*L,ey+Math.sin(an+2.55)*L],[ex,ey],[ex+Math.cos(an-2.45)*L*.9,ey+Math.sin(an-2.45)*L*.9]],lw:2.2});
+        /* (2026-12-14, the owner: no arrow to the title) the sparks just off its top right corner */
+        const ax=Math.min(x+w+10*k,mx-40),ay=y+h*.16;
         const sp=(cx,cy,r,t)=>{S.push({t,d:.12,p:[[cx,cy-r],[cx+r*.08,cy+r]],lw:1.8});S.push({t:t+.12,d:.12,p:[[cx-r,cy+r*.06],[cx+r,cy-r*.04]],lw:1.8});};
-        sp(ax+22*k,ay-26*k,9*Math.max(.8,k),6.4);sp(ax+48*k,ay+4*k,5.5*Math.max(.8,k),6.7);sp(ax-6*k,ay-50*k,4.5*Math.max(.8,k),6.95);
+        sp(ax+16*k,ay-14*k,9*Math.max(.8,k),6.4);sp(ax+40*k,ay+10*k,5.5*Math.max(.8,k),6.7);sp(ax+2*k,ay-40*k,4.5*Math.max(.8,k),6.95);
         return S;}
       function draw(now){const s=(now-st)/1000;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);if(!G){raf(draw);return;}
         const S=shapes(),b=rm?0:Math.floor(s*6);g.setTransform(dpr,0,0,dpr,0,0);g.lineCap='round';g.lineJoin='round';g.strokeStyle='#f6f0e3';g.shadowColor='rgba(0,0,0,.34)';g.shadowBlur=4*dpr;g.shadowOffsetY=1;let busy=false;
@@ -1702,12 +1699,12 @@ html:root body #loading .ttl h1{position:relative;z-index:1;margin:2px 0 0!impor
 html:root body #loading .ttl .hound{stroke:var(--li)!important;stroke-width:2!important;filter:url(#mkwob) drop-shadow(0 1px 2px rgba(0,0,0,.35))}
 html:root body #loading .ttl .houndc{position:relative;z-index:1;margin:-10px 0 -10px -12px;filter:url(#mkwob) drop-shadow(0 1px 2px rgba(0,0,0,.35))}
 html:root body #loading .ttl .annot{position:absolute;left:-60px;top:-200px;width:calc(100% + 380px);height:calc(100% + 240px);z-index:0;pointer-events:none}
-/* "press any key" on a torn strip of paper, a bit of tape at its corner */
+/* "press any key" on a torn strip of paper */
 html:root body #loading .ttl .press{position:relative;z-index:2;margin-top:clamp(18px,3.6vh,34px)!important;margin-left:6px}
 html:root body #loading .ttl .press span{position:relative;padding:8px 20px 7px 18px!important;font:500 14px/1.2 'Cormorant Garamond','Literata',Georgia,serif!important;letter-spacing:.3em!important;text-transform:uppercase!important;color:#2a2621!important;text-shadow:none!important;border:0!important;
   background:var(--ek-grain,none),#efe8da;box-shadow:0 2px 6px rgba(0,0,0,.32);transform:rotate(1.6deg);
   clip-path:polygon(0 6%,4% 0,9% 5%,15% 1%,22% 4%,30% 0,37% 3%,45% 1%,52% 5%,60% 0,68% 4%,75% 1%,83% 5%,90% 1%,96% 4%,100% 0,99% 50%,100% 100%,94% 96%,87% 100%,80% 95%,72% 99%,64% 95%,56% 100%,48% 96%,40% 100%,33% 95%,25% 99%,17% 95%,10% 100%,4% 96%,0 100%,1% 50%)}
-html:root body #loading .ttl .press::before{content:'';position:absolute;z-index:3;left:-10px;top:-9px;width:44px;height:14px;background:rgba(236,228,206,.72);box-shadow:0 0 0 .6px rgba(0,0,0,.12);transform:rotate(-24deg)}
+html:root body #loading .ttl .press::before{display:none;/* (2026-12-14, the owner: no tape) */content:'';position:absolute;z-index:3;left:-10px;top:-9px;width:44px;height:14px;background:rgba(236,228,206,.72);box-shadow:0 0 0 .6px rgba(0,0,0,.12);transform:rotate(-24deg)}
 html:root body #loading .ldhint{font:500 13px/1 'Cormorant Garamond','Literata',Georgia,serif!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:var(--li)!important;text-shadow:0 1px 2px rgba(0,0,0,.5),0 0 12px color-mix(in srgb,var(--ip-d,#14182c) 80%,transparent)!important}
 html:root body #loading kbd{color:var(--li)!important;background:transparent!important;border-color:rgba(246,240,227,.6)!important;box-shadow:none!important}
 html:root body #loading #loadbar{background:rgba(246,240,227,.6)!important;opacity:1}

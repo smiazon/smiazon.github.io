@@ -71,8 +71,9 @@ function stopAll() { for (const d of DEFS.values()) if (isOn(d)) safe(() => d.st
 /* use: put away what it clashes with, then the tool's own use (a toggle, a kick, a call) */
 export function use(slot) { const id = INV.slot[slot ? 1 : 0], d = id && DEFS.get(id); if (!d || !has(id)) { hint(slot); return false; } run(d); pop(slot ? 1 : 0); return true; }
 /* Q / E: that pocket's thing in hand (it comes out: the polaroid is raised), the one before put away; the same key again: hands empty.
-   The radio and the ball carry on when they leave the hand */
-const KEEP = d => d.id === 'radio' || d.id === 'ball';
+   (2026-12-14, the owner: "we change the tool it still plays, the tool should cancel out": whatever leaves the hand stops, the radio, the
+   ball and the phone's music too) */
+const KEEP = d => false;
 export function hold(slot) { const s = slot ? 1 : 0, was = INV.hand, pid = was >= 0 ? INV.slot[was] : null, prev = pid && DEFS.get(pid);
   if (was === s) { INV.hand = -1; if (prev && isOn(prev) && !KEEP(prev)) safe(() => prev.stop()); save(); paint(); pop(s); return true; }
   const id = INV.slot[s], d = id && DEFS.get(id); if (!d || !has(id)) { hint(s); return false; }
@@ -102,8 +103,8 @@ export const dreaming = () => { const z = window.__mikoDream; return !!z && (z.a
 setInterval(() => { const on = [...DEFS.values()].filter(isOn); for (const d of on) if (!INV.since.has(d.id) || !INV.since.get(d.id)) INV.since.set(d.id, performance.now());
   for (const d of DEFS.values()) if (!isOn(d)) INV.since.set(d.id, 0);
   for (const a of on) for (const b of on) if (clash(a, b) && INV.since.get(a.id) < INV.since.get(b.id) && isOn(a)) safe(() => a.stop());
-  const dr = dreaming(), held = S.cine || S.waking || S.fly || window.__mikoFly || S.tvFocus;
-  for (const d of on) if ((dr || inBed()) && d.id !== 'radio' || held && (d.takes || []).some(t => t === 'paws' || t === 'eyes' || t === 'mouth') && d.id !== 'phone') safe(() => d.stop());
+  const dr = dreaming(), held = S.cine || S.waking || S.fly || window.__mikoFly || S.tvFocus || !!(S.busyCore && S.busyCore());/* (a home moment too, 2026-12-14) */
+  for (const d of on) if ((dr || inBed()) && d.id !== 'radio' && !(d.id === 'phone' && !S.phone)/* (music in bed: the radio's or the phone's) */ || held && (d.takes || []).some(t => t === 'paws' || t === 'eyes' || t === 'mouth') && d.id !== 'phone') safe(() => d.stop());
   if (dr && INV.open) openBag(false); document.body.classList.toggle('dream', dr);
   paintOn(); }, 200);
 
@@ -222,6 +223,7 @@ addEventListener('keydown', e => {
     if (k === 'KeyG' && S.dev && !e.repeat) { giveAll(); chime(); }
     return eat();/* (she waits while you look) */ }
   if ((k === 'F13' || k === 'F14') && !e.repeat) { if (canUse()) { hold(k === 'F14' ? 1 : 0); eat(); } }
+  if (k === 'KeyC' && !e.repeat && canUse()) { const id = inHand(), d = id && DEFS.get(id); if (d && isOn(d) && !(id === 'phone' && S.phone)) { hold(INV.hand); return eat(); } }/* (the phone open keeps its own keys) *//* (2026-12-14: C puts the thing in use away, stopped; otherwise C is the sneak) */
   if (isUseKey(k) && !inBed()) { if (e.repeat) { if (inHand()) eat(); return; } INV.useDown = true;/* (held: a tool may wait for the let go, the radio's stations) */ if (canUse() && act()) eat(); }
 }, true);
 addEventListener('keyup', e => { for (const d of DEFS.values()) if (d.keyup) safe(() => d.keyup(e, phys(e.code)));/* (never eaten: a walk key let go reaches main.js) */

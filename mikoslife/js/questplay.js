@@ -1,0 +1,263 @@
+// ============================================================================
+//  The quests' small activities (2026-12-13, the owner: "make the quest lines have activities ... be creative like helping connect
+//  cables back stage ... but make it obvious what to do"). Each is a quest step {t:'play', kind, ...} that quests.js hands here.
+//  One line of goal and a count in the tracker (top left), the next thing on the mini map as the objective, a key cap on the thing
+//  itself when a key is wanted. Forgiving: a miss is only "almost", nothing fails. One to two minutes each.
+//  Kinds
+//   carry  {items:[[dx,dz]..], to:[dx,dz], place?:[[dx,dz]..], look, target, goal}  walk into a thing to pick it up, walk it to the ring
+//   cables {n, to:[dx,dz], goal}  coloured plugs on the ground, a row of sockets: each plug to the socket of its colour
+//   beat   {n, tempo (s), look:'drum'|'star'|'note', goal}  a ring closes on a dot: X as it lands
+//   swing  {n, look:'goal'|'stack'|'gust', at:[dx,dz], goal}  an arrow swings over a bar: X while it is in the light
+//   scent  {to:[dx,dz], goal}  little warm puffs along the way: walk through them
+//   seek   {who, spots:[[dx,dz]..], n, goal}  a friend hides in a bush, the one that rustles: walk up to it
+//   photo  {things:[{look, p:[dx,dz], name}], goal}  the thing in the frame, close enough: X (or the polaroid)
+//   visit  {spots:[[dx,dz]..], look:'lantern', goal}  go to each and X
+//   bark   {goal}  bark (Z)
+//   tow    {to:[dx,dz], goal}  the friend runs for once, pulled by the kite: keep up
+//  Every [dx,dz] is from the quest's own start (q.start), moved onto open ground if it falls on a wall.
+// ============================================================================
+import { S, THREE, scene, camera, clamp, damp, SPH, BOX, CYL, CONE, world as coreWorld } from './core.js';
+import { heightAt, maskAt, M } from './world.js';
+import { dog, events } from './actors.js';
+import { sfx } from './audio.js';
+import { keyOf, keyLabel } from './controls.js';
+
+const kUse = () => { try { return keyOf('use') || 'KeyX'; } catch (e) { return 'KeyX'; } };
+const lUse = () => { try { return keyLabel(kUse()); } catch (e) { return 'X'; } };
+const lBark = () => { try { return keyLabel(keyOf('bark')); } catch (e) { return 'Z'; } };
+
+// ---------------------------------------------------------------- open ground
+export const open = (x, z) => { const m = maskAt(x, z); return m !== M.BLD && m !== M.WATER && m !== M.TRENCH && coreWorld.walkable(x, z); };
+export function snap(x, z, R = 7) { if (open(x, z)) return [x, z]; for (let r = 0.6; r <= R; r += 0.6) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (open(px, pz)) return [px, pz]; } return [x, z]; }
+
+// ---------------------------------------------------------------- props (a handful of shapes each, gone when the activity ends)
+const MC = new Map(); const lam = c => { if (!MC.has(c)) MC.set(c, new THREE.MeshLambertMaterial({ color: c })); return MC.get(c); };
+const BC = new Map(); const bas = (c, o = 1) => { const k = c + ':' + o; if (!BC.has(k)) BC.set(k, new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o >= 1 })); return BC.get(k); };
+function P(g, geo, m, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(geo, typeof m === 'number' ? lam(m) : m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); g.add(o); return o; }
+const RING = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2), BEAM = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).translate(0, 0.5, 0);
+const TOR = new THREE.TorusGeometry(1, 0.28, 6, 14).rotateX(Math.PI / 2), WEDGE = new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, 0, Math.PI / 3);
+const LOOK = {
+  balloon(g, c = 0xe8423a) { P(g, SPH, bas(c), 0, 1.25, 0, 0.26, 0.32, 0.26); P(g, CYL, 0xf3ead8, 0, 0.75, 0, 0.006, 0.7, 0.006); g.userData.float = 1; },
+  pole(g) { P(g, CYL, 0xf3ead8, 0, 1.2, 0, 0.05, 2.4, 0.05); P(g, SPH, bas(0xffc23a), 0, 2.45, 0, 0.12, 0.12, 0.12); for (let i = 0; i < 6; i++) P(g, CONE, [0xe8423a, 0x3aa0e8, 0xffc23a][i % 3], Math.cos(i) * 0.5, 1.9 - i * 0.12, Math.sin(i) * 0.5, 0.08, 0.16, 0.02, Math.PI, i, 0); },
+  post(g) { P(g, CYL, 0xf3f0ea, 0, 0.6, 0, 0.06, 1.2, 0.06); P(g, CYL, 0xd8423a, 0, 0.9, 0, 0.065, 0.14, 0.065); P(g, CYL, 0xd8423a, 0, 0.5, 0, 0.065, 0.14, 0.065); },
+  crate(g) { P(g, BOX, 0x9a6a3c, 0, 0.3, 0, 0.6, 0.6, 0.6); P(g, BOX, 0x7a5030, 0, 0.3, 0.301, 0.6, 0.08, 0.01); },
+  slice(g) { P(g, WEDGE, 0xe2b26a, 0, 0.1, 0, 0.3, 0.1, 0.3); P(g, WEDGE, 0xb8343a, 0, 0.16, 0, 0.27, 0.03, 0.27); },
+  pie(g) { P(g, BOX, 0x8a6a4a, 0, 0.42, 0, 0.9, 0.84, 0.6); P(g, CYL, 0xe2b26a, 0, 0.9, 0, 0.36, 0.1, 0.36); P(g, CYL, 0xb8343a, 0, 0.96, 0, 0.3, 0.02, 0.3); },
+  box(g) { P(g, BOX, 0xc49a62, 0, 0.3, 0, 0.9, 0.6, 0.7); for (const s of [-1, 1]) { const h = P(g, SPH, 0x8a8a90, s * 0.2, 0.66, 0.1, 0.13, 0.12, 0.12); P(g, SPH, 0x2a2626, s * 0.2, 0.68, 0.2, 0.1, 0.03, 0.04); P(g, CONE, 0x8a8a90, s * 0.2 - 0.08, 0.8, 0.06, 0.04, 0.08, 0.03); P(g, CONE, 0x8a8a90, s * 0.2 + 0.08, 0.8, 0.06, 0.04, 0.08, 0.03); h.userData.bob = s; } },
+  stick(g) { P(g, CYL, 0xb08a5a, 0, 0.08, 0, 0.025, 1.1, 0.025, 0, 0, Math.PI / 2); },
+  paper(g) { P(g, BOX, 0xe8423a, 0, 0.06, 0, 0.7, 0.02, 0.5, 0, 0.4, 0); },
+  string(g) { P(g, CYL, 0xf3ead8, 0, 0.1, 0, 0.12, 0.16, 0.12); },
+  flower(g) { P(g, CYL, 0x4f8a3a, 0, 0.3, 0, 0.02, 0.6, 0.02); for (let i = 0; i < 5; i++) P(g, SPH, 0xf08ab4, Math.cos(i * 1.256) * 0.09, 0.62, Math.sin(i * 1.256) * 0.09, 0.07, 0.03, 0.07); P(g, SPH, bas(0xffd23a), 0, 0.63, 0, 0.05, 0.04, 0.05); },
+  cat(g) { P(g, SPH, 0xe08a3a, 0, 0.18, 0, 0.32, 0.18, 0.24); const h = P(g, SPH, 0xe08a3a, 0.24, 0.24, 0.08, 0.13, 0.12, 0.12); for (const s of [-1, 1]) P(g, CONE, 0xe08a3a, 0.26, 0.37, 0.08 + s * 0.07, 0.04, 0.08, 0.03); P(g, TOR, 0xe08a3a, -0.05, 0.08, 0, 0.3, 0.3, 0.3); h.userData.breath = 1; },
+  nest(g) { P(g, TOR, 0x7a5a3a, 0, 0.12, 0, 0.36, 0.4, 0.36); P(g, SPH, 0xf6f2e8, 0, 0.18, 0, 0.12, 0.15, 0.12); },
+  lantern(g) { P(g, CYL, 0x3a3430, 0, 0.5, 0, 0.03, 1.0, 0.03); P(g, CYL, 0x3a3430, 0, 1.02, 0, 0.12, 0.04, 0.12); g.userData.glow = P(g, SPH, bas(0xffcf6a), 0, 1.18, 0, 0.12, 0.15, 0.12); P(g, CONE, 0x3a3430, 0, 1.38, 0, 0.14, 0.12, 0.14); },
+  bush(g) { P(g, SPH, 0x3f7a3c, 0, 0.45, 0, 0.6, 0.5, 0.6); P(g, SPH, 0x4a8a44, 0.35, 0.35, 0.2, 0.42, 0.38, 0.42); P(g, SPH, 0x36703a, -0.3, 0.38, -0.15, 0.45, 0.4, 0.45); },
+  ball(g) { P(g, SPH, 0xf6f2ea, 0, 0.16, 0, 0.16, 0.16, 0.16); P(g, SPH, 0x1f1d1a, 0, 0.2, 0.12, 0.06, 0.06, 0.05); },
+  kite(g) { const d = new THREE.Group(); g.add(d); P(d, BOX, 0xe8423a, 0, 0, 0, 0.7, 0.7, 0.02, 0, 0, Math.PI / 4); P(d, BOX, 0xffc23a, 0, 0, 0.012, 0.5, 0.02, 0.01); P(d, BOX, 0xffc23a, 0, 0, 0.012, 0.02, 0.98, 0.01); g.userData.kite = d; },
+  socket(g, c) { P(g, BOX, 0x5a5a60, 0, 0.4, 0, 0.7, 0.8, 0.45); P(g, BOX, c, 0, 0.82, 0, 0.74, 0.06, 0.49); g.userData.light = P(g, SPH, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5 }), 0, 1.0, 0, 0.22, 0.22, 0.22); g.userData.light.material.userData.own = true; P(g, CYL, 0x0e0e10, 0, 0.5, 0.23, 0.1, 0.02, 0.1, Math.PI / 2); },
+  plug(g, c) { P(g, BOX, c, 0, 0.18, 0, 0.32, 0.32, 0.46); P(g, BOX, 0xc0c0c4, 0, 0.18, 0.28, 0.07, 0.07, 0.14); P(g, SPH, bas(c), 0, 0.42, 0, 0.1, 0.1, 0.1); },
+  none() {},
+  spool(g) { P(g, CYL, 0x2a2a2e, 0, 0.45, 0, 0.45, 0.9, 0.45); P(g, CYL, 0x1a1a1c, 0, 0.92, 0, 0.5, 0.04, 0.5); },
+};
+/* a ring on the ground and a soft light standing up out of it: where to go, seen from far */
+function beacon(g, col, r = 1.1) { const own = o => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col), transparent: true, opacity: o, depthWrite: false }); m.userData.own = true; return m; };
+  const ring = P(g, RING, own(0.75), 0, 0.05, 0, r, 1, r); const bm = P(g, BEAM, own(0.14), 0, 0, 0, r * 0.8, 3.2, r * 0.8); ring.renderOrder = bm.renderOrder = 2; return { ring, bm }; }
+
+class Kit {/* what one activity put in the world, cleared at its end */
+  constructor(ctx) { this.ctx = ctx; this.root = new THREE.Group(); this.root.name = 'questplay'; scene.add(this.root); this.geos = []; this.els = []; }
+  at(p) { const q = this.ctx.q.start; return snap(q[0] + p[0], q[1] + p[1]); }
+  prop(look, x, z, arg) { const g = new THREE.Group(); (LOOK[look] || LOOK.crate)(g, arg); g.position.set(x, heightAt(x, z), z); this.root.add(g); return g; }
+  line(n = 12, col = 0x1f1f22) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const l = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col })); l.frustumCulled = false; this.root.add(l); this.geos.push(geo, l.material); return l; }
+  el(cls, html) { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; document.body.appendChild(d); this.els.push(d); return d; }
+  ui() { for (const d of this.els) d.remove(); this.els = []; PL.want = null; PL.x = false; prompt(null); }
+  done() { this.ui(); if (!this.root) return; scene.remove(this.root); this.root.traverse(o => { if (o.material && o.material.userData.own) o.material.dispose(); }); for (const g of this.geos) g.dispose(); this.root = null; }
+}
+/* the thing in her mouth: just over her nose */
+function carryAt(g, dt) { const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw); g.position.x = damp(g.position.x, dog.pos.x + fx * 0.42, 18, dt); g.position.z = damp(g.position.z, dog.pos.z + fz * 0.42, 18, dt); g.position.y = damp(g.position.y, dog.pos.y + 0.32, 18, dt); g.rotation.y = dog.yaw; }
+const dist = (x, z) => Math.hypot(dog.pos.x - x, dog.pos.z - z);
+
+// ---------------------------------------------------------------- the page: a key cap over a thing, the meters, the frame
+const css = document.createElement('style'); css.textContent = `
+#qprompt{position:fixed;left:0;top:0;z-index:6;pointer-events:none;opacity:0;transition:opacity .25s;font:600 12px/1 Inter,sans-serif;letter-spacing:.08em;color:#1f1d1a;background:#efebe2;padding:6px 10px 6px 6px;border-radius:3px;box-shadow:0 3px 10px rgba(0,0,0,.25);white-space:nowrap;text-transform:uppercase}
+#qprompt b{display:inline-block;min-width:16px;padding:2px 4px;margin-right:7px;border:1.5px solid #1f1d1a;border-radius:3px;text-align:center}
+.qmeter{position:fixed;left:50%;bottom:18vh;z-index:7;transform:translateX(-50%);pointer-events:none;font:600 11px/1 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#1f1d1a;text-align:center}
+.qmeter .pad{background:rgba(239,235,226,.94);padding:14px 18px 12px;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.qmeter .ring{position:relative;width:92px;height:92px;margin:0 auto 10px}
+.qmeter .ring i{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
+.qmeter .ring .dot{width:30px;height:30px;background:var(--qc,#ffb547);box-shadow:0 0 0 2px #1f1d1a}
+.qmeter .ring .cl{width:30px;height:30px;border:2.5px solid #1f1d1a}
+.qmeter .bar{position:relative;width:260px;height:16px;margin:2px auto 10px;background:#d9d3c6;border:1.5px solid #1f1d1a;border-radius:9px;overflow:hidden}
+.qmeter .bar .z{position:absolute;top:0;bottom:0;background:var(--qc,#ffb547)}
+.qmeter .bar .m{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#1f1d1a}
+.qmeter b{display:inline-block;min-width:16px;padding:2px 4px;margin-right:7px;border:1.5px solid #1f1d1a;border-radius:3px}
+.qmeter.hit .pad{animation:qhit .35s}.qmeter.miss .pad{animation:qmiss .35s}
+@keyframes qhit{0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes qmiss{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.qframe{position:fixed;left:50%;top:46%;width:min(42vw,420px);height:min(30vw,300px);transform:translate(-50%,-50%);z-index:6;pointer-events:none}
+.qframe i{position:absolute;width:34px;height:34px;border:3px solid rgba(239,235,226,.8);transition:border-color .2s}
+.qframe i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}.qframe i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+.qframe i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}.qframe i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
+.qframe.ok i{border-color:var(--qc,#7fd6c2)}
+.qframe .k{position:absolute;left:50%;bottom:-34px;transform:translateX(-50%);font:600 11px/1 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#1f1d1a;background:#efebe2;padding:6px 10px 6px 6px;border-radius:3px;opacity:0;transition:opacity .2s;white-space:nowrap}
+.qframe.ok .k{opacity:1}.qframe .k b{display:inline-block;min-width:16px;padding:2px 4px;margin-right:7px;border:1.5px solid #1f1d1a;border-radius:3px;text-align:center}
+.qflash{position:fixed;inset:0;z-index:8;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s}
+body.qcine #qprompt,body.qcine .qmeter,body.qcine .qframe{opacity:0!important}
+`; document.head.appendChild(css);
+const promptEl = document.createElement('div'); promptEl.id = 'qprompt'; document.body.appendChild(promptEl);
+const _v = new THREE.Vector3();
+/* a key cap and a word over a spot in the world (null: none) */
+function prompt(o) { if (!o) { promptEl.style.opacity = 0; return; } _v.set(o.x, o.y, o.z).project(camera); if (_v.z > 1 || Math.abs(_v.x) > 1 || Math.abs(_v.y) > 1) { promptEl.style.opacity = 0; return; }
+  const h = `<b>${o.key}</b>${o.word}`; if (promptEl._h !== h) { promptEl._h = h; promptEl.innerHTML = h; }
+  promptEl.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth - promptEl.offsetWidth / 2).toFixed(0)}px,${((-_v.y * 0.5 + 0.5) * innerHeight - 40).toFixed(0)}px)`; promptEl.style.opacity = 1; }
+function bump(el, ok) { el.classList.remove('hit', 'miss'); void el.offsetWidth; el.classList.add(ok ? 'hit' : 'miss'); }
+
+// ---------------------------------------------------------------- keys: X while an activity wants it (before the game's own)
+export const PL = { want: null, x: false, on: false };
+addEventListener('keydown', e => { if (!PL.want || e.repeat || S.menuOpen) return; if (e.code === kUse() || (PL.want === 'any' && (e.code === 'Space' || e.code === 'Enter'))) { PL.x = true; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+const pressed = () => { const k = PL.x; PL.x = false; return k; };
+
+// ---------------------------------------------------------------- the runner
+export async function play(s, ctx) { const K = new Kit(ctx); PL.on = true; ctx.col = ctx.col || '#ffb547';
+  try { await (KINDS[s.kind] || KINDS.bark)(s, ctx, K); await ctx.sleep(0.9);/* (the full count stays a moment) */ }
+  finally { if (s.keep && ctx.kept) { K.ui(); ctx.kept.push(K); } else K.done(); PL.on = false; ctx.goal('', 0, 0); clearObjQuiet(ctx); } }/* (keep: the stack stays up till the quest ends) */
+/* the objective follows the next thing (only set again when it changes: a new one means a new route) */
+function objTo(ctx, x, z, label) { const k = x.toFixed(1) + ',' + z.toFixed(1) + label; if (ctx._ok === k) return; ctx._ok = k; ctx.obj(x, z, label); }
+let lastT = 0; const dtNow = () => { const t = S.time, d = clamp(t - (lastT || t), 0, 0.1); lastT = t; return d; };
+
+const KINDS = {
+  // ---- walk into a thing to pick it up, walk it to the ring
+  async carry(s, ctx, K) { const [tx, tz] = K.at(s.to); if (s.target) K.prop(s.target, tx, tz); if (s.pie) { const [px, pz] = K.at(s.pie); K.prop('pie', px, pz); }/* (Rémi's pie, the slices beside it) */ const B = beacon(K.prop('none', tx, tz), ctx.col, 1.3);
+    const items = s.items.map((p, i) => { const [x, z] = K.at(p), look = Array.isArray(s.look) ? s.look[i % s.look.length] : s.look; const g = K.prop(look, x, z, s.colours && s.colours[i]); return { g, x, z, done: false, y0: g.position.y }; });
+    let held = null, n = 0; const N = items.length; ctx.goal(s.goal, 0, N); lastT = 0;
+    await ctx.until(() => { const dt = dtNow(), T = S.time;
+      for (const it of items) if (!it.done && it !== held) { it.g.position.y = it.y0 + 0.08 + Math.sin(T * 3 + it.x) * 0.06; it.g.rotation.y += dt * 0.8; }
+      B.ring.scale.setScalar(1.3 * (1 + 0.06 * Math.sin(T * 4))); B.bm.material.opacity = held ? 0.22 : 0.1;
+      if (held) { carryAt(held.g, dt); objTo(ctx, tx, tz, s.toLabel || 'Bring it here');
+        if (dist(tx, tz) < 2.2) { held.done = true; n++; const pl = s.place && s.place[n - 1]; let px = tx, pz = tz; if (pl) [px, pz] = K.at(pl); else { const a = n * 2.1; px += Math.cos(a) * 0.55; pz += Math.sin(a) * 0.55; }
+          held.g.position.set(px, heightAt(px, pz), pz); held.g.rotation.y = n; held = null; sfx('chime'); ctx.goal(s.goal, n, N); if (ctx.hop) ctx.hop(); } }
+      else { let best = null, bd = 1e9; for (const it of items) if (!it.done) { const d = dist(it.x, it.z); if (d < bd) { bd = d; best = it; } }
+        if (best) { objTo(ctx, best.x, best.z, s.itemLabel || 'Pick it up'); if (bd < 1.5) { held = best; sfx('clink'); } } }
+      return n >= N; }); },
+
+  // ---- backstage: each coloured plug to the socket of its colour
+  async cables(s, ctx, K) { const COLS = [[0x2f6bff, 'blue'], [0xffd21a, 'yellow'], [0xf6f4ee, 'white'], [0x1c1a20, 'black']].slice(0, s.n || 4)/* (colours a dog tells apart: Miko's own eyes see no red or green) */, N = COLS.length;
+    const [ox, oz] = K.at(s.to), ang = s.ang || 0, ax = Math.cos(ang), az = -Math.sin(ang);
+    const order = [2, 0, 3, 1].filter(i => i < N);/* (the sockets not in the plugs' order: a little thinking) */
+    const socks = order.map((ci, k) => { const off = (k - (N - 1) / 2) * 2.4, [x, z] = snap(ox + ax * off, oz + az * off); const g = K.prop('socket', x, z, COLS[ci][0]); g.rotation.y = ang; return { ci, x, z, g, on: false }; });
+    const spool = (() => { const [x, z] = snap(ox - az * 3, oz + ax * 3); return { g: K.prop('spool', x, z), x, z }; })();
+    const plugs = COLS.map(([c], ci) => { const p = s.plugs && s.plugs[ci] || [Math.cos(ci * 1.7 + 0.6) * 7, Math.sin(ci * 1.7 + 0.6) * 7]; const [x, z] = K.at(p); const g = K.prop('plug', x, z, c); const l = K.line(12, c === 0x1c1a20 ? 0x3a3840 : c);
+      return { ci, x, z, g, l, done: false }; });
+    for (const sk of socks) beacon(sk.g, '#' + COLS[sk.ci][0].toString(16).padStart(6, '0'), 0.7);
+    let held = null, n = 0, wrongT = 0; ctx.goal(s.goal, 0, N); lastT = 0;
+    const lay = p => { const a = p.l.geometry.attributes.position, sx = spool.x, sz = spool.z, sy = heightAt(sx, sz) + 0.6, ex = p.g.position.x, ez = p.g.position.z, ey = p.g.position.y + 0.12;
+      for (let i = 0; i < 12; i++) { const t = i / 11, x = sx + (ex - sx) * t, z = sz + (ez - sz) * t, gy = heightAt(x, z) + 0.03; a.setXYZ(i, x, Math.max(gy, sy + (ey - sy) * t - Math.sin(t * Math.PI) * 0.8), z); } a.needsUpdate = true; };
+    await ctx.until(() => { const dt = dtNow(), T = S.time; wrongT -= dt;
+      for (const p of plugs) { if (p === held) carryAt(p.g, dt); else if (!p.done) p.g.position.y = heightAt(p.x, p.z) + 0.04 + Math.abs(Math.sin(T * 3 + p.ci)) * 0.12; lay(p); }
+      for (const sk of socks) sk.g.userData.light.material.opacity = sk.on ? 1 : held && held.ci === sk.ci ? 0.55 + 0.4 * Math.sin(T * 8) : 0.35;
+      if (held) { const sk = socks.find(o => o.ci === held.ci); objTo(ctx, sk.x, sk.z, 'The ' + COLS[held.ci][1] + ' socket');
+        for (const o of socks) { if (o.on || dist(o.x, o.z) > 1.3) continue;
+          if (o.ci === held.ci) { o.on = true; held.done = true; held.g.position.set(o.x, heightAt(o.x, o.z) + 0.55, o.z); held.g.rotation.set(-Math.PI / 2, 0, 0); held = null; n++; sfx('chime'); ctx.goal(s.goal, n, N); ctx.toast('Click'); }
+          else if (wrongT <= 0) { wrongT = 2; ctx.toast('That one is ' + COLS[o.ci][1]); sfx('clack'); } break; } }
+      else { let best = null, bd = 1e9; for (const p of plugs) if (!p.done) { const d = dist(p.x, p.z); if (d < bd) { bd = d; best = p; } }
+        if (best) { objTo(ctx, best.x, best.z, 'A loose plug'); if (bd < 1.5) { held = best; sfx('clink'); ctx.toast('The ' + COLS[best.ci][1] + ' plug'); } } }
+      return n >= N; }); },
+
+  // ---- a ring closes on a dot: X as it lands
+  async beat(s, ctx, K) { const N = s.n || 6, P = s.tempo || 1.0, word = s.word || 'On the beat'; const m = K.el('qmeter', `<div class="pad"><div class="ring"><i class="dot"></i><i class="cl"></i></div><b>${lUse()}</b>${word}</div>`); m.style.setProperty('--qc', ctx.col);
+    const cl = m.querySelector('.cl'), dot = m.querySelector('.dot'); let n = 0, t0 = S.time + 0.6, lastB = -1, hitB = -9; PL.want = 'any'; ctx.goal(s.goal, 0, N); clearObjQuiet(ctx);
+    await ctx.until(() => { const t = S.time - t0; if (t < 0) { cl.style.opacity = 0; return false; } cl.style.opacity = 1; const ph = (t % P) / P, b = Math.floor(t / P);
+      const sc = 1 + 2.1 * (1 - ph); cl.style.width = cl.style.height = (30 * sc).toFixed(1) + 'px'; dot.style.transform = `translate(-50%,-50%) scale(${(1 + 0.25 * Math.max(0, 1 - ph * 6)).toFixed(3)})`;
+      if (b !== lastB) { lastB = b; try { sfx(s.look === 'star' ? 'chimes' : 'clack'); } catch (e) {} }
+      if (pressed()) { const off = Math.min(ph, 1 - ph) * P, nb = ph < 0.5 ? b : b + 1; if (nb === hitB) return false;/* (one count a beat) */ if (off < 0.2) { hitB = nb; n++; bump(m, true); sfx('clink'); ctx.goal(s.goal, n, N); if (ctx.hop) ctx.hop(); } else { bump(m, false); ctx.toast('Almost'); } }
+      return n >= N; }); },
+
+  // ---- an arrow swings over a bar: X while it is in the light
+  async swing(s, ctx, K) { const N = s.n || 3, word = s.word || 'Now'; const m = K.el('qmeter', `<div class="pad"><div class="bar"><i class="z"></i><i class="m"></i></div><b>${lUse()}</b>${word}</div>`); m.style.setProperty('--qc', ctx.col);
+    const zEl = m.querySelector('.z'), mk = m.querySelector('.m'); let n = 0, zc = 0.5, zw = s.width || 0.3, ph = 0, sp = s.speed || 0.9, cool = 0;/* (slow and wide: about a second each way across, the light a third of the bar) */ PL.want = 'any'; ctx.goal(s.goal, 0, N); clearObjQuiet(ctx);
+    const [ax, az] = K.at(s.at || [0, 0]); const look = s.look; let stack = [], ball = null, kite = null, kl = null, ballT = -1, ballFrom = null, ballTo = null, kh = 1.5;
+    if (look === 'stack') { const b = K.prop('crate', ax, az); stack.push(b); beacon(b, ctx.col, 1.1); }
+    if (look === 'goal') { ball = K.prop('ball', dog.pos.x, dog.pos.z); }
+    if (look === 'gust') { kite = K.prop('kite', dog.pos.x, dog.pos.z); kl = K.line(10, 0xf3ead8); }
+    const place = () => { zc = 0.2 + Math.random() * 0.6; zEl.style.left = ((zc - zw / 2) * 100).toFixed(1) + '%'; zEl.style.width = (zw * 100).toFixed(1) + '%'; }; place(); lastT = 0;
+    await ctx.until(() => { const dt = dtNow(), T = S.time; cool -= dt; ph += dt * sp; const u = 0.5 + 0.5 * Math.sin(ph * Math.PI); mk.style.left = (u * 100).toFixed(1) + '%';
+      if (ball && ballT < 0) { ball.position.set(dog.pos.x + Math.sin(dog.yaw) * 0.6, heightAt(dog.pos.x, dog.pos.z), dog.pos.z + Math.cos(dog.yaw) * 0.6); }
+      if (ball && ballT >= 0) { ballT += dt / 0.7; const k = Math.min(1, ballT); ball.position.set(ballFrom[0] + (ballTo[0] - ballFrom[0]) * k, heightAt(ballFrom[0], ballFrom[1]) + Math.sin(k * Math.PI) * 0.9, ballFrom[1] + (ballTo[1] - ballFrom[1]) * k); if (ballT > 1.6) ballT = -1; }
+      if (kite) { const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw); kh = damp(kh, 1.5 + n * 2.6, 2, dt); const kx = dog.pos.x - fx * (2 + n * 1.5) + Math.sin(T * 1.3) * 0.5, kz = dog.pos.z - fz * (2 + n * 1.5), ky = dog.pos.y + kh + Math.sin(T * 2) * 0.2;
+        kite.position.set(kx, ky, kz); kite.userData.kite.rotation.z = Math.sin(T * 2.2) * 0.25; kite.lookAt(dog.pos.x, ky, dog.pos.z); const a = kl.geometry.attributes.position;
+        for (let i = 0; i < 10; i++) { const t = i / 9; a.setXYZ(i, dog.pos.x + (kx - dog.pos.x) * t, dog.pos.y + 0.35 + (ky - dog.pos.y - 0.35) * t - Math.sin(t * Math.PI) * 0.4, dog.pos.z + (kz - dog.pos.z) * t); } a.needsUpdate = true; }
+      if (n >= N) { PL.x = false; m.style.opacity = 0; }/* (done: no more counting while the last ball flies) */
+      else if (cool <= 0 && pressed()) { cool = 0.45; const hit = Math.abs(u - zc) < zw / 2 + 0.04;
+        if (hit) { n++; bump(m, true); sfx('chime'); ctx.goal(s.goal, n, N); place(); sp *= 1.05;
+          if (look === 'stack') { const top = stack[stack.length - 1]; const c = K.prop('crate', ax + (Math.random() - 0.5) * 0.12, az + (Math.random() - 0.5) * 0.12); c.position.y = top.position.y + 0.6; c.rotation.y = Math.random() * 0.4 - 0.2; stack.push(c); }
+          if (look === 'goal') { ballFrom = [ball.position.x, ball.position.z]; const [gx, gz] = K.at(s.goalAt || [0, 7]); ballTo = [gx + (Math.random() - 0.5) * 1.6, gz]; ballT = 0; sfx('clack'); ctx.toast(s.hitWords ? s.hitWords[(n - 1) % s.hitWords.length] : 'Yes'); if (ctx.dive) ctx.dive(ballTo); }
+          if (look === 'gust') { sfx('flap'); ctx.toast('Up'); } }
+        else { bump(m, false); ctx.toast(s.missWord || 'Almost'); sfx('clack');
+          if (look === 'stack') { const top = stack[stack.length - 1]; top.rotation.z = 0.15; setTimeout(() => { top.rotation.z = 0; }, 300); }
+          if (look === 'goal' && ballT < 0) { ballFrom = [ball.position.x, ball.position.z]; const [gx, gz] = K.at(s.goalAt || [0, 7]); ballTo = [gx + (Math.random() < 0.5 ? -3.5 : 3.5), gz + 1]; ballT = 0; } } }
+      return n >= N && ballT < 0; });
+  },
+
+  // ---- a scent: warm puffs along the way, walk through them
+  async scent(s, ctx, K) { const [tx, tz] = K.at(s.to); let R = ctx.route(dog.pos.x, dog.pos.z, tx, tz); if (!R || R.length < 2) R = [[dog.pos.x, dog.pos.z], [tx, tz]];
+    const pts = []; let acc = 2.5; for (let i = 1; i < R.length; i++) { const [ax, az] = R[i - 1], [bx, bz] = R[i], L = Math.hypot(bx - ax, bz - az); while (acc < L) { pts.push([ax + (bx - ax) * acc / L, az + (bz - az) * acc / L]); acc += 3.2; } acc -= L; } pts.push([tx, tz]);
+    const SH = 6, M0 = bas(0xffb86a, 0.7), puffs = []; for (let i = 0; i < SH; i++) { const o = P(K.root, SPH, M0.clone(), 0, -99, 0, 0.18, 0.18, 0.18); o.renderOrder = 3; K.geos.push(o.material); puffs.push(o); }
+    const N = pts.length; let k = 0; ctx.goal(s.goal, 0, N); lastT = 0;
+    await ctx.until(() => { const T = S.time;
+      for (let j = k; j < Math.min(N, k + 4); j++) if (dist(pts[j][0], pts[j][1]) < 2.4) { k = j + 1; sfx('sniff'); ctx.goal(s.goal, k, N); }
+      for (let i = 0; i < SH; i++) { const j = k + i, o = puffs[i]; if (j >= N) { o.visible = false; continue; } o.visible = true; const [x, z] = pts[j]; o.position.set(x, heightAt(x, z) + 0.35 + Math.sin(T * 2.4 + j) * 0.12, z); const sc = 0.16 + 0.05 * Math.sin(T * 5 + j); o.scale.setScalar(sc * (1 - i * 0.08)); o.material.opacity = (0.85 - i * 0.12) * (0.75 + 0.25 * Math.sin(T * 4 + j)); }
+      if (k < N) objTo(ctx, pts[Math.min(N - 1, k + 3)][0], pts[Math.min(N - 1, k + 3)][1], 'The smell');
+      return k >= N; }); },
+
+  // ---- hide and seek: the bush that rustles
+  async seek(s, ctx, K) { const bushes = s.spots.map(p => { const [x, z] = K.at(p); return { x, z, g: K.prop('bush', x, z) }; }); const N = s.n || 3, f = ctx.friend(s.who);
+    let n = 0, cur = 1 % bushes.length, shake = 0, nextT = S.time + 1.5, emptyT = 0, lastE = null; ctx.goal(s.goal, 0, N); clearObjQuiet(ctx);
+    const hide = () => { const b = bushes[cur]; if (f) { ctx.place(s.who, b.x, b.z); f.hide = true; ctx.setMode(s.who, 'wait', { tgt: [b.x, b.z] }); } };
+    hide(); lastT = 0;
+    try { await ctx.until(() => { const dt = dtNow(), T = S.time; emptyT -= dt; const b = bushes[cur];
+        if (T > nextT) { nextT = T + 2.6 + Math.random(); shake = 0.6; sfx('rustle', b.x, b.z); }
+        shake = Math.max(0, shake - dt); b.g.rotation.z = Math.sin(T * 40) * 0.08 * shake / 0.6; b.g.scale.y = 1 + Math.sin(T * 30) * 0.05 * shake / 0.6;
+        if (dist(b.x, b.z) < 2.0) { n++; ctx.goal(s.goal, n, N); sfx('squeak', b.x, b.z);
+          if (n >= N) { if (f) { f.hide = false; ctx.place(s.who, b.x + 0.8, b.z + 0.8); ctx.hop && ctx.hop(s.who); } return true; }
+          ctx.toast(s.runWords ? s.runWords[(n - 1) % s.runWords.length] : 'It ran'); let nx = cur, nd = -1; bushes.forEach((o, j) => { const dd = dist(o.x, o.z) + Math.random() * 2; if (j !== cur && dd > nd) { nd = dd; nx = j; } }); cur = nx;/* (off to a far bush) */ hide(); nextT = T + 0.8; }
+        else for (const o of bushes) if (o !== b && dist(o.x, o.z) < 1.8 && emptyT <= 0 && lastE !== o) { emptyT = 2.5; lastE = o; ctx.toast('Empty'); o.g.rotation.z = 0.05; }
+        if (lastE && dist(lastE.x, lastE.z) > 3) lastE = null;
+        return false; }); }
+    finally { if (f) f.hide = false; } },
+
+  // ---- a photo: the thing in the frame and close: X
+  async photo(s, ctx, K) { const things = s.things.map(t => { const [x, z] = K.at(t.p); const g = K.prop(t.look, x, z); return Object.assign({ x, z, g, done: false }, t); });
+    const fr = K.el('qframe', `<i></i><i></i><i></i><i></i><div class="k"><b>${lUse()}</b>Snap</div>`); fr.style.setProperty('--qc', ctx.col); const fl = K.el('qflash', '');
+    let n = 0, i = 0, snapReq = false; const N = things.length; PL.want = 'use'; let off = null; try { off = window.__mikoInv && window.__mikoInv.onUse('camera', () => { snapReq = true; }); } catch (e) {}
+    const say = () => ctx.goal(s.goal + ' ' + things[i].name, n, N); say(); lastT = 0;
+    try { await ctx.until(() => { const T = S.time, t = things[i]; objTo(ctx, t.x, t.z, t.name.charAt(0).toUpperCase() + t.name.slice(1));
+        for (const o of things) { const h = o.g.children.find(c => c.userData.breath); if (h) h.scale.y = 0.12 * (1 + 0.05 * Math.sin(T * 2)); if (o.look === 'balloon') o.g.position.y = heightAt(o.x, o.z) + 0.25 + Math.sin(T * 1.4) * 0.12; }
+        _v.set(t.x, heightAt(t.x, t.z) + (t.look === 'balloon' ? 1.5 : 0.4), t.z).project(camera); const d = dist(t.x, t.z), inF = _v.z < 1 && Math.abs(_v.x) < 0.5 && Math.abs(_v.y + 0.05) < 0.6 && d < 16;/* (forgiving: near the middle is enough) */
+        fr.classList.toggle('ok', inF); const p = pressed() || snapReq; snapReq = false;
+        if (p) { fl.style.transition = 'none'; fl.style.opacity = 0.85; void fl.offsetWidth; fl.style.transition = 'opacity .5s'; fl.style.opacity = 0; sfx('shutter');
+          if (inF) { t.done = true; n++; sfx('chime'); ctx.toast(t.after || 'Got it'); if (n >= N) return true; i++; say(); }
+          else ctx.toast(d >= 16 ? 'Closer' : 'Not in the frame'); }
+        return false; }); }
+    finally { if (off) off(); } },
+
+  // ---- go to each and X
+  async visit(s, ctx, K) { const sp = s.spots.map(p => { const [x, z] = K.at(p); const g = K.prop(s.look || 'lantern', x, z); return { x, z, g, on: true }; }); const N = sp.length; let n = 0; PL.want = 'use'; ctx.goal(s.goal, 0, N); lastT = 0;
+    await ctx.until(() => { const T = S.time; let best = null, bd = 1e9; for (const o of sp) { if (o.g.userData.glow) o.g.userData.glow.visible = o.on; if (!o.on) continue; const d = dist(o.x, o.z); if (d < bd) { bd = d; best = o; } }
+      if (!best) return true; objTo(ctx, best.x, best.z, s.spotLabel || 'A lantern');
+      if (bd < 2.2) { prompt({ x: best.x, y: heightAt(best.x, best.z) + 1.7, z: best.z, key: lUse(), word: s.word || 'Blow' }); if (pressed()) { best.on = false; n++; sfx('wish'); ctx.goal(s.goal, n, N); } } else { prompt(null); PL.x = false; }
+      return n >= N; }); },
+
+  // ---- bark
+  async bark(s, ctx, K) { ctx.goal(s.goal || 'Bark', 0, 0); clearObjQuiet(ctx); const m = K.el('qmeter', `<div class="pad"><b>${lBark()}</b>${s.word || 'Bark'}</div>`); m.style.setProperty('--qc', ctx.col);
+    await ctx.until(() => !!events.bark); },
+
+  // ---- the friend runs, pulled by its kite: keep up
+  async tow(s, ctx, K) { const f = ctx.friend(ctx.q.npc); if (!f) return; const [tx, tz] = K.at(s.to), kite = K.prop('kite', f.x, f.z), kl = K.line(10, 0xf3ead8); beacon(K.prop('none', tx, tz), ctx.col, 1.4);
+    ctx.goal(s.goal, 0, 0); lastT = 0; const L0 = Math.hypot(tx - f.x, tz - f.z) || 1;
+    await ctx.until(() => { const dt = dtNow(), T = S.time, d = Math.hypot(tx - f.x, tz - f.z), wait = dist(f.x, f.z) > 9 && dist(tx, tz) > d;/* (he waits only for her when she's behind him) */
+      ctx.setMode(ctx.q.npc, 'wait', { tgt: wait ? [f.x, f.z] : [tx, tz], speed: s.speed || 2.6 }); objTo(ctx, tx, tz, s.toLabel || 'Keep up');
+      const kx = f.x + (tx - f.x) / (d || 1) * 3, kz = f.z + (tz - f.z) / (d || 1) * 3, ky = f.y + 5 + Math.sin(T * 1.7) * 0.4; kite.position.set(kx, ky, kz); kite.userData.kite.rotation.z = Math.sin(T * 2.4) * 0.3; kite.lookAt(f.x, ky, f.z);
+      const a = kl.geometry.attributes.position; for (let i = 0; i < 10; i++) { const t = i / 9; a.setXYZ(i, f.x + (kx - f.x) * t, f.y + 0.4 + (ky - f.y - 0.4) * t - Math.sin(t * Math.PI) * 0.6, f.z + (kz - f.z) * t); } a.needsUpdate = true;
+      ctx.goal(s.goal, Math.round((1 - d / L0) * 10), 10); return d < 1.2; }); },
+};
+function clearObjQuiet(ctx) { ctx._ok = null; ctx.clearObj(); }
+window.__mikoPlay = { PL, KINDS, snap, open };

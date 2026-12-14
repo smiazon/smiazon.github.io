@@ -113,13 +113,16 @@ const TRAIL = [];/* Miko's own path (every 1.2 m), the safe way for a friend to 
 const _v = new THREE.Vector3();
 let root = null;
 
-function make(n) { const g = new THREE.Group(), R = (BUILD[n.species] || BUILD.monkey)(g, n.colour); const s = n.size || 0.5; g.scale.setScalar(s); g.visible = false; root.add(g);
+/* (2026-12-13, the owner: "make the animals bigger": about 1.8 times, the big ones (Lin, Bobo) a little less. The rigs stand on y 0,
+   so a bigger scale keeps the feet on the ground; headY and the calls read f.s) */
+const GROW = { panda: 1.6, monkey: 1.65 };
+function make(n) { const g = new THREE.Group(), R = (BUILD[n.species] || BUILD.monkey)(g, n.colour); const s = (n.size || 0.5) * (GROW[n.species] || 1.85); g.scale.setScalar(s); g.visible = false; root.add(g);
   const st = STYLE[n.species] || STYLE.monkey; const [hx, hz] = n.home;
   return { n, g, R, st, s, x: hx, z: hz, y: heightAt(hx, hz), yaw: Math.random() * 6.28, v: 0, ph: Math.random() * 10, t: Math.random() * 10,
     mode: 'home', tgt: null, pace: 'walk', wT: 0, wx: hx, wz: hz, look: 0, sit: 0, ball: 0, air: 0, hop: 0, stepT: 0, frz: 0, wave: 0, say: 0 }; }
 export function initFriends() { if (root) return; root = new THREE.Group(); root.name = 'questfriends'; scene.add(root); for (const n of NPCS) FRIENDS.set(n.id, make(n)); }
 export const friend = id => FRIENDS.get(id);
-export function setMode(id, mode, o = {}) { const f = FRIENDS.get(id); if (!f) return; f.mode = mode; f.tgt = o.tgt || null; f.pace = o.pace || 'walk'; f.lead = o.lead || null; if (mode === 'home') { f.wx = f.n.home[0]; f.wz = f.n.home[1]; } }
+export function setMode(id, mode, o = {}) { const f = FRIENDS.get(id); if (!f) return; f.mode = mode; f.tgt = o.tgt || null; f.pace = o.pace || 'walk'; f.lead = o.lead || null; f.spd = o.speed || 0;/* (questplay: a turtle towed by its kite) */ if (mode === 'home') { f.wx = f.n.home[0]; f.wz = f.n.home[1]; } }
 export function place(id, x, z) { const f = FRIENDS.get(id); if (!f) return; f.x = x; f.z = z; f.y = heightAt(x, z); f.v = 0; }
 /* somewhere behind Miko on her own path, at least d metres back (and out of sight if it can be) */
 export function behind(d = 8) { let acc = 0, px = dog.pos.x, pz = dog.pos.z; for (let i = TRAIL.length - 1; i >= 0; i--) { const p = TRAIL[i]; acc += Math.hypot(p[0] - px, p[1] - pz); px = p[0]; pz = p[1]; if (acc >= d) return [px, pz]; }
@@ -130,15 +133,16 @@ export function hop(id) { const f = FRIENDS.get(id); if (f && f.air <= 0) f.hop 
 export function headY(f) { return f.y + f.s * (f.st.sitter && f.sit > 0.5 ? 0.85 : 1.05) + f.air; }
 
 function speedOf(f, pace) { const g = f.n.gait; return pace === 'run' ? g.run : pace === 'slow' ? g.walk * 0.8 : g.walk; }
-function stepSound(f) { const sm = f.s < 0.35; sfx(f.st.flier ? 'step_soft' : sm ? 'step_soft' : 'step', f.x, f.z); }
+/* (2026-12-13, the owner: "dont make the footsteps of the animal npcs super loud": a soft tick, heard only close) */
+function stepSound(f) { sfx('step_soft', f.x, f.z, { range: 7, vol: 0.22 }); }
 
 /* where the friend wants to be this frame: [x, z, speed] or null (stand) */
 function want(f, dt) { const dx = dog.pos.x - f.x, dz = dog.pos.z - f.z, d = Math.hypot(dx, dz);
   switch (f.mode) {
     case 'home': { f.wT -= dt; if (f.wT <= 0) { f.wT = 3 + Math.random() * 6; const a = Math.random() * 6.28, r = Math.random() * (f.n.species === 'turtle' ? 1.5 : 4); f.wx = f.n.home[0] + Math.cos(a) * r; f.wz = f.n.home[1] + Math.sin(a) * r; }
       const w = Math.hypot(f.wx - f.x, f.wz - f.z); if (d < 6 && dog.speed < 0.5) { f.look = 1; return null; } return w > 0.3 ? [f.wx, f.wz, f.n.gait.walk * 0.6] : null; }
-    case 'face': f.look = 1; return d > 2.6 ? [dog.pos.x - dx / d * 1.6, dog.pos.z - dz / d * 1.6, f.n.gait.walk * 1.4] : null;
-    case 'wait': f.look = d < 10 ? 1 : 0; if (!f.tgt) return null; return Math.hypot(f.tgt[0] - f.x, f.tgt[1] - f.z) > 0.6 ? [f.tgt[0], f.tgt[1], Math.max(1.2, f.n.gait.walk)] : null;
+    case 'face': { f.look = 1; const k = 1.6 + f.s * 0.6; return d > k + 1 ? [dog.pos.x - dx / d * k, dog.pos.z - dz / d * k, f.n.gait.walk * 1.4] : null; }
+    case 'wait': f.look = d < 10 ? 1 : 0; if (!f.tgt) return null; return Math.hypot(f.tgt[0] - f.x, f.tgt[1] - f.z) > 0.6 ? [f.tgt[0], f.tgt[1], f.spd || Math.max(1.2, f.n.gait.walk)] : null;
     case 'call': { f.look = 1; const k = f.n.call.kind;
       if (k === 'chase' || k === 'tug') { const stop = k === 'tug' ? 0.8 : 2.2; if (d < stop) return null; const p = trailNear(f, 2); return [p[0], p[1], d > 6 ? f.n.gait.run : f.n.gait.walk * 1.3]; }
       if (k === 'slow') return d > 1.5 ? [dog.pos.x, dog.pos.z, f.n.gait.walk] : null;
@@ -181,7 +185,7 @@ let tSnd = 0;
 export function tickFriends(dt, T) { if (!root) return; root.visible = !S.indoor;
   const L = TRAIL[TRAIL.length - 1]; if (!S.indoor && (!L || Math.hypot(L[0] - dog.pos.x, L[1] - dog.pos.z) > 1.2)) { TRAIL.push([dog.pos.x, dog.pos.z]); if (TRAIL.length > 240) TRAIL.shift(); }
   if (S.indoor) return; const cx = camera.position.x, cz = camera.position.z;
-  for (const f of FRIENDS.values()) { const near = Math.hypot(f.x - cx, f.z - cz) < 90 || f.mode !== 'home'; f.g.visible = near && Math.hypot(f.x - cx, f.z - cz) < 140; if (!near) continue;
+  for (const f of FRIENDS.values()) { const near = Math.hypot(f.x - cx, f.z - cz) < 90 || f.mode !== 'home'; f.g.visible = near && Math.hypot(f.x - cx, f.z - cz) < 140 && !f.hide; if (!near) continue;/* (hide: in a bush, questplay's hide and seek) */
     f.look = 0; let w = want(f, dt);
     /* far and not in sight: catch up on her trail */
     if ((f.mode === 'follow' || f.mode === 'lead' || f.mode === 'face') && distMiko(f) > 28 && !onScreen(f)) { const b = behind(7); place(f.n.id, b[0], b[1]); w = null; }
@@ -200,9 +204,9 @@ export function tickFriends(dt, T) { if (!root) return; root.visible = !S.indoor
     if (f.st.roller) f.ball = damp(f.ball, dog.speed > 6 && distMiko(f) < 4 && f.mode === 'home' ? 1 : 0, 6, dt);
     f.wave = Math.max(0, f.wave - dt);
     /* steps, heard (she hears them before she sees them) */
-    if (f.v > 0.2 && f.air < 0.1 && distMiko(f) < 30) { f.stepT -= dt * f.v / (f.st.stride * f.s * 1.6); if (f.stepT <= 0) { f.stepT = 1; stepSound(f); } }
+    if (f.v > 0.2 && f.air < 0.1 && !f.hide && distMiko(f) < 8) { f.stepT -= dt * f.v / (f.st.stride * f.s * 1.6); if (f.stepT <= 0) { f.stepT = 1; stepSound(f); } }
     if (!R0.has(f)) { R0.add(f); f.R.body.userData.y0 = f.R.body.position.y; f.R.head.userData.z0 = f.R.head.position.z; }
-    animate(f, dt, T); if (f.g.visible) shadowAt(f.x, f.y, f.z, f.s * 0.6, f.s * 0.8, f.yaw); }
+    animate(f, dt, T); if (f.g.visible && !f.hide) shadowAt(f.x, f.y, f.z, f.s * 0.6, f.s * 0.8, f.yaw); }
 }
 const R0 = new Set();
 export function disposeFriends() { if (!root) return; scene.remove(root); root.traverse(o => { if (o.isMesh && o.geometry && ![SPH, BOX, CYL, CONE, HEMI].includes(o.geometry)) o.geometry.dispose(); }); root = null; FRIENDS.clear(); }

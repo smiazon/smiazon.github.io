@@ -118,7 +118,7 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
     for (const k in arr) if (want[k] !== arr[k]) { arr[k] = want[k]; sendKey(k, want[k]); } }
 
   /* buttons: a tap is a key press; held ones (jump, sniff) hold their key; Run holds the gallop */
-  let actKey = 'KeyX';
+  let actKey = 'F17';/* (2026-12-14: nothing near, the button sits: Sit's own code, controls.js) */
   el.querySelectorAll('button').forEach(b => {
     const press = e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) { } b.classList.add('down');
       if (b.dataset.run) { TOUCH.run = true; return; }
@@ -144,7 +144,7 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
     B.classList.toggle('tc-play', play);B.classList.toggle('tc-own', panel && !!s.ownClose); B.classList.toggle('tc-panel', panel); B.classList.toggle('tc-item', item); B.classList.toggle('tc-tv', !!(s && s.tv && play));
     TOUCH.on = play; if (!TOUCH.on && st.id !== null) stickEnd(); if (!play && !item && P.size) { P.clear(); pinch = 0; }
     const pk = play ? promptKey() : null;
-    actKey = pk ? pk[0] : 'KeyX'; const word = pk ? (pk[1] || 'Go') : (s && s.sitting ? 'Stand' : 'Sit');
+    actKey = pk ? pk[0] : 'F17'; const word = pk ? (pk[1] || 'Go') : (s && s.sitting ? 'Stand' : 'Sit');
     if (actB.textContent !== word) actB.textContent = word;
     if (camB) camB.hidden = !(window.__mikoCam && window.__mikoCam.owned());/* (the instant camera: once it's taken from the desk, indoors too, instantcam.js) */
     const back = el.querySelector('.back'); const bw = s && s.item === 'cam' ? 'Close' : 'Back'; if (back.textContent !== bw) back.textContent = bw; back.dataset.k = item ? 'KeyC' : 'Escape';/* (a page backs out with ESC, the camera and the telescope with C) */

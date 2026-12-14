@@ -83,12 +83,12 @@ function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { cons
 /* Controls: every key as it is, by where it works (2026-11-28 audit). One key, one meaning where it can: X does the thing in front
    of Miko, Enter confirms in a list, C leaves a moment (the TV, a ride, a painting, the piano...), Esc is the menu and backs out of a page */
 const KEYS = [
-  ['On foot', [['W A S D · ↑ ↓ ← →', 'walk'], ['SHIFT', 'run'], ['C', 'sneak'], ['SPACE', 'jump'], ['X', 'sit · use'], ['Z', 'bark'], ['F', 'sniff'], ['T', 'metro · water taxi'], ['B', 'home'], ['+ · −', 'camera nearer · further'], ['U', "Miko's eyes"], ['O', 'camera'], ['T', 'photo, camera up'], ['L', 'telescope']]],
+  ['On foot', [['W A S D · ↑ ↓ ← →', 'walk'], ['SHIFT', 'run'], ['C', 'sneak'], ['SPACE', 'jump'], ['X', 'use'], ['SIT', 'sit'],/* (2026-12-14, the owner: sit off X) */ ['Z', 'bark'], ['F', 'sniff'], ['T', 'metro · water taxi'], ['B', 'home'], ['+ · −', 'camera nearer · further'], ['U', "Miko's eyes"], ['O', 'camera'], ['T', 'photo, camera up'], ['L', 'telescope']]],
   ['Bag and tools', [['J', 'bag'], ['TOOL1 · TOOL2', 'take out a pocket'], ['USE', 'use it · kick or call the ball'], ['SPACE + A … K', 'recorder'], ['A … K', 'pocket synth'], ['C', 'put away']]],/* (2026-12-13, the owner: inventory.js) */
-  ['Glasses and radio', [['I', 'glasses case'], ['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['R', 'radio'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
+  ['Glasses and radio', [['I', 'glasses case'], ['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['USE', 'radio, hold for stations'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
   ['At home', [['X', 'use'], ['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Xbox 360'], ['P', 'pause a game']]],
   ['Map', [['M', 'map'], ['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
-  ['Anywhere', [['C', 'leave'], ['ESC', 'menu · back'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['V', 'fly', () => S.canFly || S.dev]]],
+  ['Anywhere', [['C', 'leave'], ['ESC', 'menu · back'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['SIT', 'hold to fly', () => S.canFly || S.dev]]],
 ];
 const chips = k => k.split(' · ').map(x => `<span>${x.split(' + ').map(y => `<kbd data-k="${y}">${shownKey(y)}</kbd>`).join('')}</span>`).join('');/* (a key you changed shows as yours) *//* (' · ' between choices, ' + ' held together) */
 const gifts = () => (STATS.gifts || []).map(g => ({ smoke: 'a smoke bomb', crane: 'a paper crane', flies: 'a jar of fireflies', map: 'a secret map', spark: 'a shuriken sparkler', fortune: 'a fortune scroll', boom: 'pocket fireworks' }[g] || g));

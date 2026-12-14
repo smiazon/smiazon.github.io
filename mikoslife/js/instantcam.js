@@ -60,6 +60,7 @@ function camMesh() { if (!GEO) { GEO = camGeo(); MAT = new THREE.MeshLambertMate
 function strap(r, tube, c = 0x2bb8b0) { const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, 28), new THREE.MeshLambertMaterial({ color: c })); m.userData.noFig = true; return m; }
 
 function buildDesk() {
+  return;/* (2026-12-14, the owner: "a camera (secret item) on top of marks desk ... lets replace it": the polaroid comes from Colette's quest only, Mark's desk is bare. A save that took it keeps it: camOwned) */
   if (IC.desk || !APT.group || !FURN.built) return; const FY = APT.fy || 0, g = new THREE.Group(); g.name = 'instantcam';
   const m = camMesh(); m.rotation.y = Math.PI / 2 + 0.25;/* (the lens to the room, a little turned) */ g.add(m);
   const s = strap(0.07, 0.004); s.rotation.x = Math.PI / 2; s.scale.set(0.75, 0.55, 0.75); s.position.set(0.035, 0.003, 0.07); g.add(s);
@@ -206,7 +207,7 @@ const can = () => document.body.classList.contains('playing') && !S.cine && !win
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
   const k = e.code, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-  if (IC.st === 'off') { if (k === 'KeyO' && !e.repeat && can() && camOwned()) { if (raise()) eat(); } else if (k === 'KeyO' && !e.repeat && can() && !camOwned()) tip('camera-not-yet', 'Your camera waits on the desk', { ttl: 6 });/* (2026-12-13, the owner: learn-by-doing tips) the key was silent till then */ return; }
+  if (IC.st === 'off') { if (k === 'KeyO' && !e.repeat && can() && camOwned()) { if (raise()) eat(); } else if (k === 'KeyO' && !e.repeat && can() && !camOwned()) tip('camera-not-yet', 'No camera yet', { ttl: 6 });/* (2026-12-13, the owner: learn-by-doing tips) the key was silent till then */ return; }
   if (S.menuOpen) return;
   if (k === 'Escape' || k === 'KeyC') { lower(); return eat(); }
   const useK = k === 'F16' || k === 'KeyG' && keyOf('tooluse') === keyOf('sleep');/* (2026-12-13, the owner: G, the tool key, snaps) */

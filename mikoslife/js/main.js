@@ -93,7 +93,7 @@ function fadeMusic(){const m=$('introMusic');if(!m)return;if(!AU.held){/* (?noin
   if(m.paused||m.muted||m.volume<0.01)return bye();const v0=m.volume,t0=performance.now(),T=1400;
   const iv=setInterval(()=>{const u=Math.min(1,(performance.now()-t0)/T);m.volume=Math.max(0,v0*Math.cos(u*Math.PI/2));if(u>=1){clearInterval(iv);bye();}},40);}
 function enterGame(){const ld=$('loading');wear(UNLOCK.has(S.pal)?S.pal:START_GLASSES,true);S.filmHold=1;start();
-  holdFilm().then(()=>{S.filmHold=0;ld.style.opacity=0;setTimeout(()=>{ld.style.display='none';const v=$('introVid');if(v){v.pause();if(Q.low){v.removeAttribute('src');v.load();}/* (low: the film's buffers go too) */}},2500);fadeMusic();});}
+  holdFilm().then(()=>window.__inkDone?window.__inkDone():0).then(()=>{S.filmHold=0;ld.style.opacity=0;/* (2026-12-14, the owner: ink loader) the loading line finishes first (js/menustage.js) */setTimeout(()=>{ld.style.display='none';const v=$('introVid');if(v){v.pause();if(Q.low){v.removeAttribute('src');v.load();}/* (low: the film's buffers go too) */}},2500);fadeMusic();});}
 /* 2026-12-06 (the owner: "it lags sometimes, in the intro"): the first frame of play froze 1.2-1.7 s as the film faded (the flat's and the
    game's own materials compiled on the spot, the flat's buffers and textures sent up, the camera grid, the sound graph). Now the film holds a
    moment after the choice (2-3.5 s measured, never over 5): the updates run under it (S.filmHold 1: nothing drawn), the programs for what play will draw are
@@ -101,10 +101,10 @@ function enterGame(){const ld=$('loading');wear(UNLOCK.has(S.pal)?S.pal:START_GL
 /* compileAsync keys every program on the target bound when it is called: the town is drawn into the compositor's target (linear, no tone
    mapping), so compiled for the screen they were all made again at first sight. Called with a target bound, they match */
 function compileRT(){const rt=new THREE.WebGLRenderTarget(1,1),prev=renderer.getRenderTarget();renderer.setRenderTarget(rt);let c;try{c=renderer.compileAsync(scene,camera);}finally{renderer.setRenderTarget(prev);}return c.finally(()=>rt.dispose());}
-async function holdFilm(){if(/[?&]nofilmhold\b/.test(location.search))return;const t0=performance.now(),w=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(()=>r()));
+async function holdFilm(){window.__ldStep?.('hold');if(/[?&]nofilmhold\b/.test(location.search))return;const t0=performance.now(),w=ms=>new Promise(r=>setTimeout(r,ms)),raf=()=>new Promise(r=>requestAnimationFrame(()=>r()));
   try{await w(400);/* (restoreSave / the opening place her at 60 / 200 ms) */
     if(renderer.compileAsync){const c=compileRT();c.catch(()=>{});await Promise.race([c,w(3500)]);}
-    S.filmHold=2;let ok=0,tp=performance.now();for(let i=0;i<40&&ok<3&&performance.now()-t0<5000;i++){await raf();const tn=performance.now();ok=tn-tp<45?ok+1:0;tp=tn;}/* (drawn under the film till three frames in a row come in under 45 ms: the first sight's uploads done) */}catch(e){console.warn('[intro] hold',e);}
+    S.filmHold=2;let ok=0,tp=performance.now();for(let i=0;i<40&&ok<3&&performance.now()-t0<5000;i++){await raf();const tn=performance.now();ok=tn-tp<45?ok+1:0;tp=tn;window.__ldStep?.('frames',ok/3);}/* (drawn under the film till three frames in a row come in under 45 ms: the first sight's uploads done) */}catch(e){console.warn('[intro] hold',e);}
   console.info('[intro] the film held',Math.round(performance.now()-t0),'ms while play was made ready');}
 /* (the live fly-over intro is gone: the menu shows over the film while the city loads) */
 async function recordIntro(){const ld=$('loading');ld.style.display='none';const m=$('introMusic');if(m)m.pause();
@@ -463,7 +463,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
 
   if(e.code==='KeyB'){if(ui.map)toggleSoundMap();else if(started&&!ui.custom&&!busy&&!(S.indoor&&introDoor(1)))dipTo(toggleApartment);}/* (not out of the flat while the opening holds the door) *//* B: home (through the same dip to black) (or the sound map while the map is open) */
   if(e.code==='Backquote'||e.code==='F2'){toggleDev();}
-  if(e.code==='KeyV'){if((S.canFly||S.mikoFly)&&!S.indoor){if(S.mikoFly&&!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))showMode('No landing here');/* (over the river, or out past the edge of town) */else{S.mikoFly=!S.mikoFly;A.dog.vy=S.mikoFly?3:0;showMode(S.mikoFly?'Flying':'Walking');}}else if(S.dev)toggleFly();}/* (V is nothing until flying is hers) */
+  if(e.code==='F17'&&!e.repeat){clearTimeout(SIT.tm);SIT.tm=setTimeout(()=>{SIT.tm=0;if(!S.mikoFly&&!S.fly&&(S.canFly&&!S.indoor||S.dev)&&!anyUI())vFly();},400);}/* (2026-12-14, the owner: "another button for sit, instead of x") Sit (V, controls.js 'sit' as F17): held 0.4 s, up she flies where flying is hers; a tap (the keyup, below) sits, stands or lands */
   if(anyUI()||busy&&/^Key[PUXEFT]$/.test(e.code))return;
   if(e.code==='KeyP'){const nm=e.shiftKey?flipGlasses():wear(nextGlasses(1));showMode(nm||'');if(!e.shiftKey)TIP.learn('p-next-pair');/* (2026-12-13, the owner: learn-by-doing tips) */}
   if(e.code==='KeyR'&&S.dev){const i=WXS.indexOf(WX.force);WX.force=i+1<WXS.length?WXS[i+1]:null;showMode(WX.force?WXN[WX.force]:'Weather on its own');}/* (dev only: the weather is the sky's own) */
@@ -473,12 +473,14 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(e.code==='KeyY'&&S.dev){if(S.fly)copySpot(fly.pos.x,fly.pos.z,fly.yaw);else copySpot(A.dog.pos.x,A.dog.pos.z,A.dog.yaw);}
   if(e.code==='KeyU'&&!S.fly)setFpv(!S.fpv);
   if(e.code==='KeyH'){S.hud=!S.hud;document.body.classList.toggle('nohud',!S.hud);showMode(S.hud?'HUD on':'HUD hidden · H');}/* (2026-12-13, the owner: learn-by-doing tips) H said nothing and every prompt went with it */
-  if(e.code==='KeyX')A.dog.sitReq=!A.dog.sitReq;
   if(e.code==='KeyE'&&A.dog.barkT<=0&&!S.fly){A.doBark();countBark();}
   if(e.code==='KeyT'){if(nearStation)openMetro();else if(taxi)taxi.el=Math.max(taxi.el,taxi.T-1.2);/* T again: skip to the landing */else if(nearTaxi)rideTaxi(nearTaxi);}
   if(e.code==='KeyG'&&S.fly){dropMiko();}
 });
-addEventListener('keyup',e=>{keys[e.code]=false;});
+addEventListener('keyup',e=>{keys[e.code]=false;
+  if(e.code==='F17'&&SIT.tm){clearTimeout(SIT.tm);SIT.tm=0;if(!started)return;if(S.mikoFly||S.fly)vFly();else if(!anyUI()&&!(S.busy&&S.busy()))A.dog.sitReq=!A.dog.sitReq;}});/* (a tap of Sit: down or up; flying, it lands) */
+const SIT={tm:0};
+function vFly(){if((S.canFly||S.mikoFly)&&!S.indoor){if(S.mikoFly&&!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))showMode('No landing here');/* (over the river, or out past the edge of town) */else{S.mikoFly=!S.mikoFly;A.dog.vy=S.mikoFly?3:0;showMode(S.mikoFly?'Flying':'Walking');}}else if(S.dev)toggleFly();}/* (nothing until flying is hers) */
 canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas){lockPointer();if(performance.now()-LK.closeAt<10000)TIP.ev('relocked');/* (2026-12-13, the owner: learn-by-doing tips) */}});
 addEventListener('mouseup',()=>dragging=false);
 S.camYP=(y,p)=>{if(y!=null)camYaw=y;if(p!=null)camPitch=p;};/* (instantcam.js: level for the lens, the old pitch back after) */
@@ -1021,7 +1023,8 @@ function tick(ts){
   // sniff: a faint scent drifts from Miko's nose toward the nearest place not found yet (a dog's way of pointing; no words)
   if(A.dog.sniff>0.6&&!S.indoor&&!A.dog.sniffOn)TIP.ev('sniff');A.dog.sniffOn=A.dog.sniff>0.6;/* (2026-12-13, the owner: learn-by-doing tips) */
   if(A.dog.sniff>0.6&&!(A.dog.eatT>0)){A.dog.sniffT=(A.dog.sniffT||0)-dt;/* (not while she drinks: wow.js's water bowl) */if(A.dog.sniffT<0){A.dog.sniffT=0.07;const tgt=S.indoor?null:nearestUnfound(A.dog.pos.x,A.dog.pos.z);
-    if(tgt){const ddx=tgt.x-A.dog.pos.x,ddz=tgt.z-A.dog.pos.z,dl=Math.hypot(ddx,ddz)||1;A.spawn({type:'scent',x:A.dog.pos.x+Math.sin(A.dog.yaw)*0.35,y:A.dog.pos.y+0.15,z:A.dog.pos.z+Math.cos(A.dog.yaw)*0.35,vx:ddx/dl*2.4,vy:0.05,vz:ddz/dl*2.4,life:1.8,t:0,ph:Math.random()*10});}}if(Math.random()<dt*2)sfx('sniff');}
+    if(tgt){const ddx=tgt.x-A.dog.pos.x,ddz=tgt.z-A.dog.pos.z,dl=Math.hypot(ddx,ddz)||1;A.spawn({type:'scent',x:A.dog.pos.x+Math.sin(A.dog.yaw)*0.35,y:A.dog.pos.y+0.15,z:A.dog.pos.z+Math.cos(A.dog.yaw)*0.35,vx:ddx/dl*2.4,vy:0.05,vz:ddz/dl*2.4,life:1.8,t:0,ph:Math.random()*10});}}}
+  if(A.dog.snBurst){if(A.dog.sniff>0.6)sfx('sniff',undefined,undefined,A.dog.snBurst);A.dog.snBurst=null;}/* (2026-12-14: her sniffs in bursts, as her nose dips: actors.js) */
   $('scent').style.opacity=0;
   // --- NPCs
   A.dog.radioWant=radioOpen();A.dog.invWant=specsOpen();
@@ -1149,10 +1152,10 @@ function fxBegin(){A.fx.begin();A.softFx.begin();A.leafFx.begin();A.heartFx.begi
 window.__miko={clock:{CLK,TOD,setClock,TODS},nav:NV,route:NV.ROUTE,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;if(S.indoor)camDistIn=d;camInit=false;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},walkIn:()=>{if(!S.indoor)dipTo(walkInHome);},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
 window.__miko.dbg.phone=async()=>(await import('./phone/phone.js')).openPhone();/* (2026-12-13, the owner: smiphone) the phone, loaded the first time it's asked for (the inventory opens it in play) */
 await brk('main loop');{const t=performance.now(),tx=new Set(),see=v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture)tx.add(v);};scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m)see(m[k]);if(m.uniforms)for(const k in m.uniforms)see(m.uniforms[k]&&m.uniforms[k].value);}});
-  let n=0;for(const x of tx){if(!x.image)continue;try{renderer.initTexture(x);n++;}catch(e){}await brk('texture '+(x.name||n));}
-  {const hid=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hid.push(o);o.visible=true;}});/* (never the lights: the pool's 10 spare point lights shown made every program for 17 lights, and the first frame of play then compiled ~120 more for the real 7, a 1.7 s freeze as the film faded) *//* (the culled parts too: their programs would be linked the first time they show) */const c=compileRT();for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}
+  let n=0;for(const x of tx){if(!x.image)continue;try{renderer.initTexture(x);n++;}catch(e){}window.__ldStep?.('tex',n/tx.size);await brk('texture '+(x.name||n));}
+  window.__ldStep?.('compile');{const hid=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hid.push(o);o.visible=true;}});/* (never the lights: the pool's 10 spare point lights shown made every program for 17 lights, and the first frame of play then compiled ~120 more for the real 7, a 1.7 s freeze as the film faded) *//* (the culled parts too: their programs would be linked the first time they show) */const c=compileRT();for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}
   {/* then the town drawn once from where the camera stands into a 1×1 target, a slice of it per task: whatever the first real frame would still have uploaded or linked happens here, between keys */
     const rt=new THREE.WebGLRenderTarget(1,1),all=scene.children.slice(),st=all.map(o=>[o.visible]),prev=renderer.getRenderTarget();
     for(const o of all)if(!o.isLight)o.visible=false;/* (the lights stay as they are in every slice: the programs are keyed on how many there are) */for(let i=0,n=4;i<all.length;i+=n,n=Math.min(48,n*2)){const sl=all.slice(i,i+n);sl.forEach((o,j)=>{o.visible=st[i+j][0];});
-      renderer.setRenderTarget(rt);try{renderer.render(scene,camera);}catch(e){}renderer.setRenderTarget(prev);for(const o of sl)if(!o.isLight)o.visible=false;await brk('warm '+i);}
-    all.forEach((o,i)=>{o.visible=st[i][0];});rt.dispose();}console.info('[boot] textures uploaded one by one:',n,'and shaders compiled off the main thread',Math.round(performance.now()-t),'ms');}/* (the first frame used to upload and compile it all in one go: a ~1.7 s freeze under the menu) */_bodyDone();tick();
+      renderer.setRenderTarget(rt);try{renderer.render(scene,camera);}catch(e){}renderer.setRenderTarget(prev);for(const o of sl)if(!o.isLight)o.visible=false;window.__ldStep?.('warm',(i+n)/all.length);await brk('warm '+i);}
+    all.forEach((o,i)=>{o.visible=st[i][0];});rt.dispose();}console.info('[boot] textures uploaded one by one:',n,'and shaders compiled off the main thread',Math.round(performance.now()-t),'ms');}/* (the first frame used to upload and compile it all in one go: a ~1.7 s freeze under the menu) */window.__ldStep?.('body');_bodyDone();tick();

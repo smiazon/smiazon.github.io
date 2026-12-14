@@ -25,9 +25,9 @@ export function setTipsOn(v) { ON = !!v; try { localStorage.setItem(ONK, ON ? '1
 onWipe.push(() => { ST.s = {}; ST.l = {}; ST.n = {}; Qd.length = 0; end(); SES.crit = 0; SES.cases = 0; });
 
 // ---------------------------------------------------------------- the words: {action} is that action's key (or its button's name on touch)
-const KEYS = { up: 'W', down: 'S', left: 'A', right: 'D', run: 'Shift', sneak: 'C', jump: 'Space', use: 'X', act: 'X', bark: 'Z', sniff: 'F', glasses: 'I', radio: 'R',/* (2026-12-13, the owner: inventory: Q and E are the tools now, controls.js DEF) */
+const KEYS = { up: 'W', down: 'S', left: 'A', right: 'D', run: 'Shift', sneak: 'C', jump: 'Space', use: 'X', act: 'X', sit: 'SIT', bark: 'Z', sniff: 'F', glasses: 'I', radio: 'R',/* (2026-12-13, the owner: inventory: Q and E are the tools now, controls.js DEF) */
   metro: 'T', eyes: 'U', camera: 'O', map: 'M', home: 'B', film: 'Tab', glasses_next: 'P', sound: 'N', esc: 'Esc', bag: 'J', tool1: 'TOOL1', tool2: 'TOOL2', tooluse: 'USE' };
-const TAPS = { use: 'Sit', act: 'Sit', sniff: 'Sniff', glasses: 'Glasses', radio: 'Radio', metro: 'Métro', camera: 'Camera', map: 'Map', home: 'Home', bag: 'Bag', bark: 'Bark', jump: 'Jump', esc: 'Menu' };
+const TAPS = { use: 'Sit', act: 'Sit', sit: 'Sit', sniff: 'Sniff', glasses: 'Glasses', radio: 'Radio', metro: 'Métro', camera: 'Camera', map: 'Map', home: 'Home', bag: 'Bag', bark: 'Bark', jump: 'Jump', esc: 'Menu' };
 const fill = s => s.replace(/\{(\w+)\}/g, (_, k) => T ? (TAPS[k] ? `<b>${TAPS[k]}</b>` : '') : `<b>${KEYS[k] || k}</b>`);
 
 // ---------------------------------------------------------------- the line
@@ -99,7 +99,7 @@ export function ev(k, d) {
     case 'sniff': { const now = performance.now(); if (now - SES.sniffAt > 2500) { SES.sniffN++; if (SES.sniffN >= 2) learn('sniff-lost'); } SES.sniffAt = now; break; }
     /* actors.js: a rat or raccoon ran because Miko came too close (not a bark) */
     case 'critter-flee': if (S.indoor || done('critter-sit')) break; SES.crit++; if (SES.crit >= 2 && !SES.critWait) { SES.critWait = 1;
-      const wait = setInterval(() => { const g = dog(); if (!g || S.indoor) return; if (g.speed < 0.5) { clearInterval(wait); SES.critWait = 0; tip('critter-sit', 'Sit with {use}. Shy ones come to you', { ok: () => !S.indoor }); } }, 400);
+      const wait = setInterval(() => { const g = dog(); if (!g || S.indoor) return; if (g.speed < 0.5) { clearInterval(wait); SES.critWait = 0; tip('critter-sit', 'Sit with {sit}. Shy ones come to you', { ok: () => !S.indoor }); } }, 400);
       setTimeout(() => { clearInterval(wait); SES.critWait = 0; }, 20000); } break;
     /* glasses.js: the case closed after a different pair went on in it */
     case 'case-swap': if (++SES.cases >= 3 && d.owned >= 3) tip('p-next-pair', '{glasses_next} swaps pairs on the go', { keys: true }); break;

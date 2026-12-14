@@ -185,7 +185,7 @@ function hint(slot) { if ((document.getElementById('obline') || {}).classList?.c
 function pop(i) { for (const e of [hot.children[i], pk.children[i]]) if (e) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
 const owned = () => ids().filter(has);
 function paint() {
-  const L = owned(), n = Math.max(12, Math.ceil(L.length / 4) * 4);/* (room in the bag: the empty places show) */ if (INV.sel >= L.length) INV.sel = Math.max(0, L.length - 1);
+  const L = owned(), n = Math.max(8, Math.ceil((L.length + 1) / 4) * 4);/* (room in the bag: the empty places show, a faint dot each, uiink.js) */ if (INV.sel >= L.length) INV.sel = Math.max(0, L.length - 1);
   let h = ''; for (let i = 0; i < n; i++) { const id = L[i], d = id && DEFS.get(id), sl = id ? INV.slot.indexOf(id) : -1;
     h += id ? `<div class="it${i === INV.sel ? ' sel' : ''}${INV.fresh.has(id) ? ' new' : ''}" data-i="${i}">${svg(d)}<span>${d.name}</span>${sl >= 0 ? `<i>${kl(sl ? 'tool2' : 'tool1')}</i>` : ''}</div>` : `<div class="it none"></div>`; }
   grid.innerHTML = h;
@@ -222,10 +222,10 @@ addEventListener('keydown', e => {
     if (k === 'KeyG' && S.dev && !e.repeat) { giveAll(); chime(); }
     return eat();/* (she waits while you look) */ }
   if ((k === 'F13' || k === 'F14') && !e.repeat) { if (canUse()) { hold(k === 'F14' ? 1 : 0); eat(); } }
-  if (isUseKey(k) && !inBed()) { if (e.repeat) { if (inHand()) eat(); return; } if (canUse() && act()) eat(); }
+  if (isUseKey(k) && !inBed()) { if (e.repeat) { if (inHand()) eat(); return; } INV.useDown = true;/* (held: a tool may wait for the let go, the radio's stations) */ if (canUse() && act()) eat(); }
 }, true);
 addEventListener('keyup', e => { for (const d of DEFS.values()) if (d.keyup) safe(() => d.keyup(e, phys(e.code)));/* (never eaten: a walk key let go reaches main.js) */
-  if (!isUseKey(e.code)) return; const id = inHand(), d = id && DEFS.get(id); if (d && d.up) safe(() => d.up()); });
+  if (!isUseKey(e.code)) return; INV.useDown = false; const id = inHand(), d = id && DEFS.get(id); if (d && d.up) safe(() => d.up()); });
 
 window.__mikoInv = { refresh: () => paint(), give, has, equip, register, take, giveAll, use, useItem, hold, act, inHand, onUse, isActive, open: openBag, list: () => owned().map(id => ({ id, name: DEFS.get(id).name, slot: INV.slot.indexOf(id) })), INV, DEFS, SPARE };
 { const dbg = () => { if (window.__miko && window.__miko.dbg) window.__miko.dbg.giveAll = () => { giveAll(); chime(); return owned(); }; else setTimeout(dbg, 1500); }; dbg(); }/* (dev: every thing in the bag) */

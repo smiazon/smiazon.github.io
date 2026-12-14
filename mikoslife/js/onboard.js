@@ -143,6 +143,7 @@ function go(s) {
   OB.s = s; OB.st = 0; store(coarse(s)); S.introOut = OB.on;/* (main.js: the first way out dips slower, into the street's shot) */
   B.toggle('ob-glass', s === 'case'); B.remove('ob-radio');/* (G now, not the dial's chip) */ B.toggle('ob-noradio', at(s) < at('bag'));
   if (at(s) >= at('door')) { B.remove('intro', 'intro1'); uncap(); }
+  if (at(s) >= at('bag')) try { window.__mikoFP.said('fp-x'); window.__mikoFP.said('fp-things'); } catch (e) {}/* (2026-12-14, the owner: "interact with things right after we pick up the radio": X on the flat's things from here, no line of its own) */
   switch (s) {
     case 'note': OB.start = { x: dog.pos.x, z: dog.pos.z }; NV.setObjective({ u: NOTE.st[0], v: NOTE.st[1] }); say('note'); break;/* (the fridge: fridgenote.js) */
     case 'door': NV.setObjective('door'); say('door', 8000); break;/* (then the map's marker carries it, and the slot is free for the flat's own prompts) */

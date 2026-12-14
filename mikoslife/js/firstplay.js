@@ -35,7 +35,7 @@ document.head.appendChild(css);
 const outT = () => FP.out, inv = () => { try { return window.__mikoInv.list().filter(i => i.id !== 'radio').length; } catch (e) { return 0; } };
 const STEPS = [
   { id: 'fp-look', line: 'Move the mouse to look around', touch: 'Drag to look around', op: true, when: () => FP.walked > 1.5 && FP.walkT > 2.5 },
-  { id: 'fp-things', cls: 'fp-things', line: 'Walk up to things. {use} to use them', when: () => introLets() && performance.now() - FP.want < 1500 },/* (2026-12-14, the owner: in the flat once the radio is pocketed and the opening's lines are said) */
+  { id: 'fp-things', cls: 'fp-things', line: 'Walk up to things. {use} to use them', when: () => introLets() && performance.now() - FP.want < 1500 },/* (2026-12-14, the owner: the opening opens it itself once the radio is picked up, onboard.js go) */
   { id: 'fp-map', cls: 'fp-map', line: '{map} for your map', touch: 'Tap Map for your map', when: () => !introOn() && !S.indoor && outT() > 25 },
   { id: 'fp-sniff', line: 'Hold {sniff} to follow the scent', touch: 'Hold Sniff to follow the scent', when: () => !introOn() && !S.indoor && outT() > 40 },
   { id: 'fp-bark', line: '{bark} to bark', touch: 'Tap Bark to bark', when: () => !S.indoor && outT() > 90 && FP.sinceFp > 40000 },

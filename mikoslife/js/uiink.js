@@ -18,7 +18,8 @@ export const ringSvg = (d, still) => `<svg class="ink-ring${still ? ' still' : '
 /* the same ring drawn again (a new circle, the pen from the start) */
 export function redraw(svg, d) { const p = svg.querySelector('path'); if (!p) return; p.setAttribute('d', d || ringD()); svg.classList.remove('still'); p.style.animation = 'none'; void p.getBoundingClientRect(); p.style.animation = ''; }
 
-const BRIGHT = 'html:root:is([data-skin=nuit].skday,[data-skin=pixel],[data-skin=eclipse])';/* (the bright looks: ink on a paper slip, as the chips do there) */
+const BRIGHT = 'html:root:is([data-skin=nuit].skday,[data-skin=pixel],[data-skin=eclipse])';
+const BRIGHTQ = 'html:root:is(.skday,[data-skin=pixel],[data-skin=eclipse])';/* (the quest's line, longer words: on paper by day in every look, white ink only at night) *//* (the bright looks: ink on a paper slip, as the chips do there) */
 const css = document.createElement('style'); css.id = 'uiink'; css.textContent = `
 /* ---- the pen's circle */
 .ink-ring{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0;filter:url(#mkwob)}
@@ -123,7 +124,27 @@ html:root body #specs .pr.lock{cursor:default;pointer-events:none}
 html:root body #specs .pr.lock b,html:root body #specs .pr.lock small{visibility:hidden}
 html:root body #specs .hint{margin-top:4px!important}
 @media (max-width:560px){html:root body #specs .pr{width:78px!important}html:root body #specs .pr canvas{width:70px!important;height:33px!important}html:root body #specs .pr b{font-size:12.5px!important}}
-@media (prefers-reduced-motion:reduce){.ink-ring path{animation:none;stroke-dashoffset:0}}
+/* ---- the quest's line (2026-12-14, the owner: "restyle the quest tracker to match the ink style too"): no dark box. Over the town white ink on a soft
+   shadow wash with a drawn rule down its side; on the bright looks a small paper slip with drawn edges. The name in the italic hand, the step one
+   line, the count small and underlined by hand; a step done is struck through by the pen, then fades */
+html:root body #qtrack{left:var(--sa-l,22px);max-width:min(250px,calc(100vw - 2 * var(--sa-l,22px) - 120px));padding:8px 14px 9px 13px;isolation:isolate;font-family:var(--ek-serif,serif);color:#f7f4ec;text-shadow:0 0 3px rgba(10,10,14,.75),0 1px 8px rgba(10,10,14,.45)}
+html:root body #qtrack::before{content:'';position:absolute;inset:-14px -26px -14px -12px;background:radial-gradient(closest-side,rgba(10,10,14,.5),rgba(10,10,14,.3) 62%,transparent);z-index:-1;pointer-events:none}
+html:root body #qtrack::after{content:'';position:absolute;left:0;top:7px;bottom:7px;border-left:1.4px solid currentColor;border-radius:2px;filter:url(#mkwob) drop-shadow(0 0 1.5px rgba(10,10,14,.6));pointer-events:none}
+html:root body #qtrack .h{gap:7px;font:500 10px/1 var(--ek-sans,sans-serif);letter-spacing:.12em;opacity:.7}
+html:root body #qtrack .h i{width:6px;height:6px}
+html:root body #qtrack .ti{font:italic 400 18px/1.2 var(--ek-serif,serif);margin-top:5px;filter:url(#mkink)}
+html:root body #qtrack .o{font:400 14px/1.35 var(--ek-serif,serif);opacity:.92;margin-top:3px;filter:url(#mkink)}
+html:root body #qtrack .n{position:relative;display:inline-block;font:italic 400 14px/1 var(--ek-serif,serif);letter-spacing:.02em;margin-top:6px;padding-bottom:4px;opacity:.9}
+html:root body #qtrack .n::after{content:'';position:absolute;left:-2px;right:-3px;bottom:0;border-bottom:1.2px solid currentColor;border-radius:2px;filter:url(#mkwob)}
+html:root body #qtrack .gone{position:relative;display:block;width:max-content;max-width:100%;font:400 14px/1.35 var(--ek-serif,serif);margin-top:3px;opacity:.75;transition:opacity .6s .9s}
+html:root body #qtrack .gone.out{opacity:0}
+html:root body #qtrack .gone svg{position:absolute;left:-3px;top:0;width:calc(100% + 6px);height:100%;overflow:visible;filter:url(#mkwob)}
+html:root body #qtrack .gone path{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-dasharray:1 1;stroke-dashoffset:1;animation:inkDraw .45s cubic-bezier(.3,.55,.25,1) forwards}
+${BRIGHTQ} body #qtrack{color:#2a241c;text-shadow:none;background:rgba(244,239,228,.9);border-radius:2px;box-shadow:0 1px 10px rgba(20,16,12,.18);padding-left:14px}
+${BRIGHTQ} body #qtrack::before{display:none}
+${BRIGHTQ} body #qtrack::after{inset:-5px;left:-5px;top:-5px;bottom:-5px;border:0;filter:none;background:var(--mkhA) 0 0/100% 10px no-repeat,var(--mkhB) 0 100%/100% 10px no-repeat,var(--mkvA) 0 0/10px 100% no-repeat,var(--mkvB) 100% 0/10px 100% no-repeat;opacity:.7}
+${BRIGHTQ} body #qtrack .gone{color:var(--ek-acc,#b5541f)}
+@media (prefers-reduced-motion:reduce){.ink-ring path,#qtrack .gone path{animation:none;stroke-dashoffset:0}}
 `; document.head.appendChild(css);
 
 // ---------------------------------------------------------------- the bag and the pockets (made by inventory.js: dressed once they're there)
@@ -150,9 +171,18 @@ function hook() { const bag = document.getElementById('invbag'), hot = document.
   if (tst) new MutationObserver(() => { if (tst.classList.contains('on')) peek(2800); }).observe(tst, { attributes: true, attributeFilter: ['class'] });
   /* the new thing's card: its drawing wrapped, the pen drawing round it once the slip is in */
   if (gt) { const wrap = () => { const v = gt.querySelector(':scope>svg'); if (!v) return; const w = document.createElement('span'); w.className = 'gi'; gt.insertBefore(w, v); w.appendChild(v); w.insertAdjacentHTML('beforeend', ringSvg()); };
-    new MutationObserver(wrap).observe(gt, { childList: true }); wrap(); }
+    new MutationObserver(wrap).observe(gt, { childList: true }); wrap();
+    new MutationObserver(() => { if (gt.classList.contains('on')) peek(4000); }).observe(gt, { attributes: true, attributeFilter: ['class'] }); }/* (a queued card comes in on its own clock: the pockets come with it, both clear of the quest's line) */
+  { const qt = document.getElementById('qtrack'); if (qt) new MutationObserver(() => { if (hot.classList.contains('peek')) place(); }).observe(qt, { attributes: true, attributeFilter: ['class'] }); }
   addEventListener('miko-item', () => peek(4200)); addEventListener('miko-use', () => peek());
   addEventListener('keydown', e => { if ((e.code === 'F13' || e.code === 'F14') && !e.repeat) peek(); }, true);
   /* the bag: open, the next circle is new; shut, the pockets show what's in them now */
   new MutationObserver(() => { const b = document.body.classList.contains('bagon'); if (b === G.bag) return; G.bag = b; if (!b) peek(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
-hook();
+/* the quest's line: a step gone from it (the same quest still on) is struck through where it was, then fades (quests.js keeps writing the rest) */
+function hookQuest() { const t = document.getElementById('qtrack'); if (!t) return void setTimeout(hookQuest, 600); const ti = t.querySelector('.ti'), o = t.querySelector('.o'); if (!ti || !o) return;
+  const lines = () => (o.innerText || o.textContent || '').split('\n').map(x => x.trim()).filter(Boolean); let was = { ti: ti.textContent, L: lines() };
+  const strike = txt => { const g = document.createElement('div'); g.className = 'gone'; g.textContent = txt; g.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" vector-effect="non-scaling-stroke" d="M0 ${(5.5 + Math.random()).toFixed(1)} Q50 ${(3.5 + Math.random() * 2).toFixed(1)} 100 ${(5 + Math.random()).toFixed(1)}"/></svg>`);
+    t.insertBefore(g, o); requestAnimationFrame(() => g.classList.add('out')); setTimeout(() => g.classList.add('out'), 60); setTimeout(() => g.remove(), 1800); };
+  new MutationObserver(() => { const now = { ti: ti.textContent, L: lines() }; if (now.ti === was.ti && now.ti) { const gone = was.L.filter(x => !now.L.includes(x)); if (gone.length && +getComputedStyle(t).opacity > 0.05) strike(gone[0]); } was = now; })
+    .observe(t, { childList: true, subtree: true, characterData: true }); }
+hook(); hookQuest();

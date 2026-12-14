@@ -327,33 +327,41 @@ export function drawEdge(g, cx, cy, R, ang, r, kind) {
   g.fillStyle = col; g.strokeStyle = PAPER; g.lineWidth = r * 0.3; g.beginPath(); g.moveTo(r * 1.9, 0); g.lineTo(r * 0.5, -r * 1.1); g.lineTo(r * 0.5, r * 1.1); g.closePath(); g.stroke(); g.fill(); g.restore();
   drawDot(g, x, y, r * 0.8, kind);
 }
-// ---------------------------------------------------------------- the way in the world: a few hand-drawn chevrons floating just over the ground ahead of Miko
-/* (2026-12-12: the route of the player's own waypoint only, pink-purple, in every look: OVL like the prism, fainter behind a wall; one instanced draw) */
-const TN = 6, TR_VS = `attribute float ia;varying vec2 vU;varying float vA;varying vec3 vP;void main(){vU=uv;vA=ia;vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.0);vP=mv.xyz;
+// ---------------------------------------------------------------- the way in the world: a few hand-drawn chevrons on the ground ahead of Miko
+/* (2026-12-12: the route of the player's own waypoint only, pink-purple, in every look: OVL like the prism, fainter behind a wall; one instanced draw)
+   (2026-12-14, the owner: "make the lines that guide you not move and be more ink style") still: each chevron is set down on the ground at a
+   whole number of gaps back from the end of the route, so it stays where it is as she walks (the near one fades as she reaches it, a new one
+   comes in far off); no float, no boil. Inked: a nib's stroke, fuller at the point, a fainter second pass a hair off, a little paper round it */
+const TN = 6, TR_VS = `attribute float ia;varying vec2 vU;varying float vA;varying float vS;varying vec3 vP;void main(){vU=uv;vA=ia;vS=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
+  vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.0);vP=mv.xyz;
   gl_Position=projectionMatrix*mv;if(lens>0.5&&gl_Position.w>0.0){vec2 s=gl_Position.xy/gl_Position.w*0.5+0.5;gl_Position.xy=(lensI(s)*2.0-1.0)*gl_Position.w;}}`;
-const TR_FS = `uniform sampler2D tD;uniform vec2 res;uniform vec3 col;uniform float uT;varying vec2 vU;varying float vA;varying vec3 vP;
+const TR_FS = `uniform sampler2D tD;uniform vec2 res;uniform vec3 col;uniform float uT;varying vec2 vU;varying float vA;varying float vS;varying vec3 vP;
 float h2(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n2(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-float sg(vec2 p,vec2 a,vec2 b){vec2 pa=p-a,ba=b-a;return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0));}
-void main(){vec2 q=vU-0.5;q.x+=(n2(vU*6.0+uT)-0.5)*0.05;q.y+=(n2(vU*5.0+vec2(3.1,7.7)+uT)-0.5)*0.05;/* the hand: the stroke nudged, boiled eight times a second */
-  float d=min(sg(q,vec2(-0.3,-0.1),vec2(0.0,0.2)),sg(q,vec2(0.3,-0.1),vec2(0.0,0.2)));float w=0.07*(0.8+0.4*n2(vU*9.0+uT*1.7));
-  float ln=1.0-smoothstep(w,w+0.02,d),ink=(1.0-smoothstep(w+0.015,w+0.045,d))*0.5,gl=exp(-d*9.0)*0.5;
-  vec3 c=mix(vec3(0.16,0.04,0.14),col,clamp(ln+gl,0.0,1.0));c=mix(c,vec3(1.0,0.93,0.99),ln*0.3);float a=max(max(ln,ink*(1.0-ln)),gl)*vA;
+float sg(vec2 p,vec2 a,vec2 b,out float t){vec2 pa=p-a,ba=b-a;t=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0);return length(pa-ba*t);}
+void main(){vec2 q=vU-0.5;q.x+=(n2(vU*5.0+vS*17.0)-0.5)*0.035;q.y+=(n2(vU*4.0+vec2(3.1,7.7)+vS*11.0)-0.5)*0.035;/* the hand: each one its own, and still */
+  vec2 A=vec2(-0.3,-0.1),B=vec2(0.3,-0.1),C=vec2(0.0,0.2);float t1,t2,t3,t4;float d1=sg(q,A,C,t1),d2=sg(q,B,C,t2);
+  float w1=0.03+0.045*t1*(0.75+0.5*n2(vec2(t1*4.0,vS*9.0))),w2=0.03+0.045*t2*(0.75+0.5*n2(vec2(t2*4.0,vS*7.0+3.0)));/* the nib: thin where it starts, full at the point */
+  float ln=max(1.0-smoothstep(w1,w1+0.014,d1),1.0-smoothstep(w2,w2+0.014,d2));
+  vec2 q2=q-vec2(0.028,-0.026);float e=min(sg(q2,A,C,t3),sg(q2,B,C,t4)),ln2=(1.0-smoothstep(0.016,0.03,e))*0.42;/* the second pass */
+  float halo=(1.0-smoothstep(0.085,0.13,min(d1,d2)))*0.5;
+  vec3 ink=mix(vec3(0.2,0.05,0.17),col,0.5),c=mix(vec3(0.96,0.93,0.87),ink,clamp(ln+ln2,0.0,1.0));float a=max(max(ln,ln2),halo)*vA;
   vec2 mu=lensU(gl_FragCoord.xy/res);if(gl_FragCoord.z>texture2D(tD,mu).r+0.00002)a*=0.35;if(a<0.01)discard;gl_FragColor=vec4(c,a);}`;
 const trail = (() => { const g = new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2), h = parseInt(WP_COL.slice(1), 16);
   const m = new THREE.ShaderMaterial({ uniforms: { ...OVU, col: { value: new THREE.Vector3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255) }, uT: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide,
     vertexShader: OV_LENS + TR_VS, fragmentShader: OV_LENS + TR_FS });
   const ia = new THREE.InstancedBufferAttribute(new Float32Array(TN), 1); g.setAttribute('ia', ia);
   const im = new THREE.InstancedMesh(g, m, TN); im.frustumCulled = false; im.visible = false; im.renderOrder = 3; im.name = 'navtrail'; OVL.add(im); return { im, ia, m, o: new THREE.Object3D(), a: 0 }; })();
-function trailTick(T) { const d = dog(), R = NAV.wp && !S.cine ? routeAhead() : null; const want = R && R.length > 1 ? 1 : 0; trail.a += (want - trail.a) * 0.08;
-  if (trail.a < 0.02 || !R) { trail.im.visible = false; return; } trail.im.visible = true; const inn = !!S.indoor, gap = inn ? 0.75 : 2.8, d0 = inn ? 0.8 : 3.2, sc = inn ? 0.5 : 1.4, ph = (T * (inn ? 0.5 : 0.9)) % 1;
-  const cum = [0]; for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1])); const L = cum[cum.length - 1]; let j = 0;
-  for (let k = 0; k < TN; k++) { const s = d0 + (k + ph) * gap; let a = 0; const o = trail.o;
-    if (s < L - 1) { while (j + 1 < cum.length - 1 && cum[j + 1] < s) j++; const f = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), [ax, az] = R[j], [bx, bz] = R[j + 1], x = ax + (bx - ax) * f, z = az + (bz - az) * f;
-      const y = inn ? APT.fy : heightAt(x, z, d.pos.y + 0.6); o.position.set(x, y + (inn ? 0.05 : 0.14) + Math.sin(T * 2 + k) * 0.03, z); o.rotation.set(0, Math.atan2(bx - ax, bz - az), 0); o.scale.setScalar(sc);
-      a = Math.min(1, (k + ph) / 0.8, (TN - k - ph) / 1.2, (L - s) / (gap * 1.5)) * trail.a; } else o.scale.setScalar(0);
+function trailTick(T) { const d = dog(), R0 = NAV.wp && !S.cine ? routeAhead() : null; const want = R0 && R0.length > 1 ? 1 : 0; trail.a += (want - trail.a) * 0.08;
+  if (trail.a < 0.02 || !R0) { trail.im.visible = false; return; } trail.im.visible = true; const inn = !!S.indoor, gap = inn ? 0.75 : 2.8, d0 = inn ? 0.8 : 3.2, sc = inn ? 0.5 : 1.4;
+  const R = R0.length > 2 ? R0.slice(1) : R0;/* (from her spot on the route, not from her: a step aside doesn't slide them) */
+  const cum = [0]; for (let i = 1; i < R.length; i++) cum.push(cum[i - 1] + Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1])); const L = cum[cum.length - 1], far = d0 + TN * gap, mT = Math.floor((L - d0) / gap); let j = 0;
+  for (let k = 0; k < TN; k++) { const mm = mT - k, s = L - mm * gap; let a = 0; const o = trail.o;
+    if (mm >= 1 && s >= d0 - 0.01) { while (j + 1 < cum.length - 1 && cum[j + 1] < s) j++; const f = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]), [ax, az] = R[j], [bx, bz] = R[j + 1], x = ax + (bx - ax) * f, z = az + (bz - az) * f;
+      const y = inn ? APT.fy : heightAt(x, z, d.pos.y + 0.6); o.position.set(x, y + (inn ? 0.05 : 0.14), z); o.rotation.set(0, Math.atan2(bx - ax, bz - az), 0); o.scale.setScalar(sc);
+      a = clamp(Math.min((s - d0) / (gap * 0.7), (far - s) / gap, 1), 0, 1) * trail.a; } else o.scale.setScalar(0);
     o.updateMatrix(); trail.im.setMatrixAt(k, o.matrix); trail.ia.array[k] = Math.max(0, a); }
-  trail.im.instanceMatrix.needsUpdate = true; trail.ia.needsUpdate = true; trail.m.uniforms.uT.value = Math.floor(T * 8) * 0.37; }
+  trail.im.instanceMatrix.needsUpdate = true; trail.ia.needsUpdate = true; }
 
 // ---------------------------------------------------------------- the route, for others (the story's ending: window.__miko.route.home())
 /* set(x, z, {label}) a waypoint and its route; clear(); home(): the flat's street door; get(); on(fn): fn({x, z, label}) on arriving (window 'miko-arrived') */

@@ -10,6 +10,7 @@ import { S, en } from './core.js';
 import * as Wm from './world.js';
 import { LANDMARKS, MAP_LABELS, zoneAt } from './world.js';
 import { carnetList, exploreFog } from './explore.js';
+import { ringD, ringSvg } from './uiink.js';/* (2026-12-14: the pen's circle round the quest picked on the map) */
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const PAPER = '#f2eada', INK = '#2b2622', INK2 = '#6e655a', ACC = '#b8379f', ACC2 = '#e35fcf';/* ACC: the waypoint's ink on paper; ACC2: its glow */
@@ -90,7 +91,30 @@ export function buildPaper(into, done) {
 }
 /* the mini map's page: the washes with the streets inked in at a metre a pixel */
 function bakeInk() { const W = Wm.MW, H = Wm.MH, c = PAPERS.ink || document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(PAPERS.wash, 0, 0);
-  const P = (x, z) => [x - Wm.X0, z - Wm.Z0]; inkStreets(g, P, 1, 0, [Wm.X0, Wm.Z0, Wm.X0 + W, Wm.Z0 + H], true); PAPERS.ink = c; }
+  const P = (x, z) => [x - Wm.X0, z - Wm.Z0]; inkStreets(g, P, 1, 0, [Wm.X0, Wm.Z0, Wm.X0 + W, Wm.Z0 + H], true); PAPERS.ink = c; decorate(PAPERS.wash); }
+/* the big map's page, once (2026-12-14, the owner: "restyle the map in the ink style too (i love the mini map tho)"): over the washes, the
+   lawns lightly hatched by hand, the water given a few drawn wave strokes and an engraver's second shore line. Done after the mini map's
+   page is baked from the same washes, so the mini map keeps its own look */
+let decorated = false;
+function decorate(c) { const K = Wm.MASK, W = Wm.MW, H = Wm.MH; if (decorated || !c || !K) return; decorated = true; const g = c.getContext('2d');
+  const m = document.createElement('canvas'); m.width = W; m.height = H; const mg = m.getContext('2d'), im = mg.createImageData(W, H), d = im.data;
+  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x; if (K[k] === 4 && K[k - 2] === 4 && K[k + 2] === 4 && K[k - 2 * W] === 4 && K[k + 2 * W] === 4) d[k * 4 + 3] = 255; }
+  mg.putImageData(im, 0, 0); mg.globalCompositeOperation = 'source-in'; mg.lineCap = 'round';
+  /* the hatch: short strokes leaning the same way, a little uneven in length, spacing and slant, as a hand does them */
+  mg.strokeStyle = 'rgba(62,76,50,.32)'; mg.lineWidth = 0.7; mg.beginPath();
+  for (let i = -H, r = 0; i < W; i += 4.2 + hsh(r, 2, 71) * 2.2, r++) { let t = hsh(r, 3, 71) * 12; const sl = 0.62 + (hsh(r, 4, 71) - 0.5) * 0.08;
+    while (t < H * 1.2) { const L = 9 + hsh(r, t | 0, 72) * 16, x = i + t * sl, y = H - t; mg.moveTo(x, y); mg.lineTo(x + L * sl, y - L); t += L + 2 + hsh(t | 0, r, 73) * 5; } }
+  mg.stroke(); g.drawImage(m, 0, 0);
+  /* the water: a second line along the shore a few metres out, then small wave strokes in open water */
+  mg.globalCompositeOperation = 'source-over'; mg.clearRect(0, 0, W, H); const im2 = mg.createImageData(W, H), e = im2.data, wt = k => K[k] === 3;
+  for (let y = 6; y < H - 6; y++) for (let x = 6; x < W - 6; x++) { const k = y * W + x; if (!wt(k)) continue; const far = !wt(k - 5) || !wt(k + 5) || !wt(k - 5 * W) || !wt(k + 5 * W), near = !wt(k - 3) || !wt(k + 3) || !wt(k - 3 * W) || !wt(k + 3 * W);
+    if (far && !near && vn(x * 0.08, y * 0.08, 81) > 0.3) { e[k * 4] = 52; e[k * 4 + 1] = 74; e[k * 4 + 2] = 92; e[k * 4 + 3] = 70; } }
+  mg.putImageData(im2, 0, 0); g.drawImage(m, 0, 0);
+  g.save(); g.strokeStyle = 'rgba(48,72,92,.5)'; g.lineWidth = 0.9; g.lineCap = 'round'; g.beginPath();
+  for (let y = 10, r = 0; y < H - 10; y += 19, r++) for (let x = 10 + (r & 1) * 13; x < W - 10; x += 27) { const jx = x + (hsh(x, y, 83) - 0.5) * 16, jy = y + (hsh(x, y, 84) - 0.5) * 10, cx = jx | 0, cy = jy | 0;
+    if (hsh(cx, cy, 85) < 0.35) continue; let ok = true; for (const [dx, dy] of [[0, 0], [-12, 0], [12, 0], [0, -8], [0, 8]]) if (!wt((cy + dy) * W + cx + dx)) { ok = false; break; } if (!ok) continue;
+    const s = 4 + hsh(cx, cy, 86) * 3; g.moveTo(jx - 2 * s, jy); g.quadraticCurveTo(jx - s, jy - s * 0.6, jx, jy); g.quadraticCurveTo(jx + s, jy - s * 0.6, jx + 2 * s, jy); }
+  g.stroke(); g.restore(); }
 export const miniPage = () => PAPERS.ink;
 
 /* the street ink: one path per kind (four strokes), each line nudged by the hand; ppm: screen pixels a metre; box: the world seen */
@@ -101,8 +125,16 @@ export function inkStreets(g, P, ppm, seed, box, mini) {
     const k = mini ? 1 : clamp(0.8 + ppm * 0.22, 0.85, 2.1); g.beginPath(); let any = false;
     for (const s of ST) { if (s.c !== c) continue; const b = s.b; if (b[2] < box[0] - pad || b[0] > box[2] + pad || b[3] < box[1] - pad || b[1] > box[3] + pad) continue;
       wob(g, s.P.map(([x, z]) => P(x, z)), mini ? 0.35 : 0.75, seed); any = true; }
-    if (!any) continue; g.strokeStyle = `rgba(43,38,34,${SA[c]})`; g.lineWidth = SW[c] * k * (mini ? 0.75 : 1); if (c === 3) g.setLineDash([2.5 * k, 3.2 * k]); g.stroke(); g.setLineDash([]); }
+    if (!any) continue; g.strokeStyle = `rgba(43,38,34,${SA[c]})`; g.lineWidth = SW[c] * k * (mini ? 0.75 : 1); if (c === 3) g.setLineDash([2.5 * k, 3.2 * k]); g.stroke(); g.setLineDash([]);
+    if (!mini && c < 3) pressure(g, c, k, box, pad, P); }
   g.restore(); }
+/* the big map's hand (2026-12-14, the owner: the map in the ink style): over the even line, some streets pressed harder, a few lighter,
+   and the big roads gone over twice a hair off. Still: the same streets every time (by their own index), no boil */
+function pressure(g, c, k, box, pad, P) { const B = [[], []];
+  for (let i = 0; i < ST.length; i++) { const s = ST[i]; if (s.c !== c) continue; const b = s.b; if (b[2] < box[0] - pad || b[0] > box[2] + pad || b[3] < box[1] - pad || b[1] > box[3] + pad) continue; const h = hsh(i, c, 61); if (h < 0.42) B[0].push(s); else if (h > 0.7) B[1].push(s); }
+  for (let q = 0; q < 2; q++) { if (!B[q].length) continue; g.beginPath(); for (const s of B[q]) wob(g, s.P.map(([x, z]) => P(x, z)), 0.75, 0); g.strokeStyle = q ? 'rgba(242,234,218,.5)' : `rgba(43,38,34,${(SA[c] * 0.55).toFixed(2)})`; g.lineWidth = SW[c] * k * (q ? 0.35 : 1.45); g.stroke(); }
+  if (c === 0) { g.beginPath(); for (let i = 0; i < ST.length; i++) { const s = ST[i]; if (s.c) continue; const b = s.b; if (b[2] < box[0] - pad || b[0] > box[2] + pad || b[3] < box[1] - pad || b[1] > box[3] + pad) continue; wob(g, s.P.map(([x, z]) => { const [a, y] = P(x, z); return [a + 1.1 * k, y + 0.8 * k]; }), 1.1, 3); }
+    g.strokeStyle = 'rgba(43,38,34,.3)'; g.lineWidth = 0.7 * k; g.stroke(); } }
 
 // ---------------------------------------------------------------- the big map's two screen layers: ink (streets, names) and live marks
 export const DIRTY = { ink: true, live: true };
@@ -110,7 +142,9 @@ export const DIRTY = { ink: true, live: true };
 export const viewP = V => { const sx = V.W * V.z / Wm.MW, sz = V.H * V.z / Wm.MH; return (x, z) => [(x - Wm.X0) * sx + V.x, (z - Wm.Z0) * sz + V.y]; };
 const viewBox = V => { const ppm = V.W * V.z / Wm.MW; return [Wm.X0 - V.x / ppm, Wm.Z0 - V.y / ppm, Wm.X0 + (V.W - V.x) / ppm, Wm.Z0 + (V.H - V.y) / ppm]; };
 function sizeTo(c, V) { const w = Math.round(V.W * V.dpr), h = Math.round(V.H * V.dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const g = c.getContext('2d'); g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); g.clearRect(0, 0, V.W, V.H); return g; }
-export function drawInk(c, V) { const g = sizeTo(c, V), P = viewP(V), ppm = V.W * V.z / Wm.MW, box = viewBox(V), sd = boil();
+let inkKey = '';/* (2026-12-14: the printed map is still: the ink is drawn again only when the view or the data changes, never to boil) */
+export function drawInk(c, V) { const key = [V.W, V.H, V.z, V.x, V.y, V.dpr, !!ST].join(); if (!DIRTY.ink && key === inkKey) return; inkKey = key;
+  const g = sizeTo(c, V), P = viewP(V), ppm = V.W * V.z / Wm.MW, box = viewBox(V), sd = 0;
   inkStreets(g, P, ppm, sd, box, false);
   if (ppm > 1.05) streetLabels(g, P, ppm, box);
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';/* the districts, faint and spaced, only while the whole town is in view */
@@ -184,12 +218,34 @@ export function drawPin(g, x, y, s, T, k = 0) { g.save(); g.translate(x, y); con
 /* the game's own objective (the tutorial's): an ink ring with a dot */
 export function drawObj(g, x, y, s, T) { g.save(); const br = 0.5 + 0.5 * Math.sin(T * 3); g.strokeStyle = `rgba(43,38,34,${0.3 + 0.2 * br})`; g.lineWidth = s * 0.18; hcirc(g, x, y, s * (1.3 + 0.2 * br), 5); g.stroke();
   g.fillStyle = INK; g.strokeStyle = HALO; g.lineWidth = s * 0.3; g.beginPath(); g.arc(x, y, s * 0.55, 0, TAU); g.stroke(); g.fill(); g.restore(); }
-/* the route: a soft wash of the colour, the line itself drawn by hand over it, and small paper dashes flowing the way to go; Q: screen points */
-export function drawRoute(g, Q, w, T, col = ACC) { if (!Q || Q.length < 2) return; g.save(); g.lineJoin = g.lineCap = 'round'; const sd = boil(), wp = col === ACC;
-  g.beginPath(); wob(g, Q, w * 0.25, sd + 3); g.strokeStyle = wp ? 'rgba(227,95,207,.26)' : 'rgba(43,38,34,.14)'; g.lineWidth = w * 3.2; g.stroke();
-  g.strokeStyle = HALO; g.lineWidth = w * 1.7; g.stroke();
-  g.strokeStyle = col; g.lineWidth = w; g.stroke();
-  g.setLineDash([w * 0.9, w * 3.4]); g.lineDashOffset = -T * w * 6; g.strokeStyle = 'rgba(255,240,252,.9)'; g.lineWidth = w * 0.42; g.stroke(); g.setLineDash([]);
+/* the route (2026-12-14, the owner: "make the lines that guide you not move and be more ink style"): still, inked by hand. A nib's line
+   (its width swelling and thinning along the way), a fainter second pass a hair off (the pen gone over it twice), small drawn arrowheads
+   every so often pointing on, a pen circle round the end. All of it is measured back from the end, so as Miko walks every mark keeps its
+   place on the page (and on the turning mini map): nothing crawls, nothing boils. Q: screen points (the first: Miko); w: the nib; T: unused */
+export function drawRoute(g, Q, w, T, col = ACC) { const n = Q ? Q.length : 0; if (n < 2) return;
+  const D = new Float32Array(n); for (let i = n - 2; i >= 0; i--) D[i] = D[i + 1] + Math.hypot(Q[i + 1][0] - Q[i][0], Q[i + 1][1] - Q[i][1]); const L = D[0]; if (L < 1) return;
+  /* samples every st along (where the distance to the end is a whole number of st), and both sides of each corner: [x, y, s (to the end), tx, ty] */
+  const st = Math.max(3, w * 1.4), S = [];
+  for (let i = 0; i + 1 < n; i++) { const [ax, ay] = Q[i], l = D[i] - D[i + 1]; if (l < 1e-3) continue; const tx = (Q[i + 1][0] - ax) / l, ty = (Q[i + 1][1] - ay) / l; S.push([ax, ay, D[i], tx, ty]);
+    for (let s = Math.ceil(D[i] / st - 1) * st; s > D[i + 1] + 0.5; s -= st) { const f = D[i] - s; S.push([ax + tx * f, ay + ty * f, s, tx, ty]); }
+    S.push([Q[i + 1][0], Q[i + 1][1], D[i + 1], tx, ty]); }
+  if (S.length < 2) return; const amp = w * 0.3, sd = 41;
+  /* the hand: a slow sideways drift, and the nib's half width (fuller mid-stroke, lifting at both ends) */
+  const off = s => (vn(s * 0.018, 3.7, sd) - 0.5) * 2 * amp, half = s => w * 0.5 * (0.66 + 0.62 * vn(s * 0.03, 1.3, sd + 1)) * Math.min(1, 0.45 + s / (w * 5) * 0.55, 0.5 + (L - s) / (w * 4) * 0.5);
+  const line = (k, ex) => { g.beginPath(); for (let i = 0; i < S.length; i++) { const [x, y, s, tx, ty] = S[i], o = off(s) * k + ex; i ? g.lineTo(x - ty * o, y + tx * o) : g.moveTo(x - ty * o, y + tx * o); } };
+  g.save(); g.lineJoin = g.lineCap = 'round';
+  line(1, 0); g.strokeStyle = HALO; g.lineWidth = w * 1.75; g.stroke();/* (a little paper cleared under it, so it reads over the streets) */
+  line(-0.8, w * 0.55); g.globalAlpha = 0.3; g.strokeStyle = col; g.lineWidth = w * 0.42; g.stroke(); g.globalAlpha = 1;/* the pen's second pass */
+  g.beginPath(); for (let i = 0; i < S.length; i++) { const [x, y, s, tx, ty] = S[i], o = off(s) + half(s); i ? g.lineTo(x - ty * o, y + tx * o) : g.moveTo(x - ty * o, y + tx * o); }
+  for (let i = S.length - 1; i >= 0; i--) { const [x, y, s, tx, ty] = S[i], o = off(s) - half(s); g.lineTo(x - ty * o, y + tx * o); } g.closePath(); g.fillStyle = col; g.fill();
+  /* the arrowheads: every gap back from the end, a small open V pointing on, each a little different */
+  const gap = Math.max(36, w * 11), a = w * 1.25; g.strokeStyle = col; g.lineWidth = Math.max(1, w * 0.42); let j = S.length - 1;
+  for (let m = 1; m * gap < L - gap * 0.45; m++) { const s = m * gap; while (j > 0 && S[j - 1][2] <= s) j--; const p = S[j - 1] || S[0], q = S[j], f = (s - q[2]) / Math.max(1e-6, p[2] - q[2]);
+    const tx = q[3], ty = q[4], o = off(s), x = q[0] + (p[0] - q[0]) * f - ty * o, y = q[1] + (p[1] - q[1]) * f + tx * o, r = hsh(m, 7, sd), aa = a * (0.85 + 0.3 * r), sp = 0.85 + 0.25 * hsh(m, 9, sd);
+    g.beginPath(); g.moveTo(x - tx * aa * 0.7 - ty * aa * sp, y - ty * aa * 0.7 + tx * aa * sp); g.quadraticCurveTo(x - tx * aa * 0.1 - ty * aa * 0.3, y - ty * aa * 0.1 + tx * aa * 0.3, x + tx * aa * 0.55, y + ty * aa * 0.55);
+    g.quadraticCurveTo(x - tx * aa * 0.1 + ty * aa * 0.3 * (0.8 + r * 0.4), y - ty * aa * 0.1 - tx * aa * 0.3, x - tx * aa * 0.62 + ty * aa * sp, y - ty * aa * 0.62 - tx * aa * sp); g.stroke(); }
+  /* the end: a pen circle round it, drawn twice */
+  const [ex, ey] = Q[n - 1], er = Math.max(6, w * 2.3); hcirc(g, ex, ey, er, sd, 0.32); g.lineWidth = Math.max(1.1, w * 0.48); g.stroke(); hcirc(g, ex + w * 0.2, ey - w * 0.15, er * 1.1, sd + 5, 0.5); g.globalAlpha = 0.3; g.lineWidth = Math.max(0.8, w * 0.3); g.stroke();
   g.restore(); }
 /* off the mini map: the pin held on its rim, a small point toward it */
 export function drawEdge(g, cx, cy, R, ang, s, T, wp) { const x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R; g.save(); g.translate(x, y); g.rotate(ang);
@@ -201,7 +257,7 @@ export function routeLength(R) { let L = 0; if (R) for (let i = 1; i < R.length;
 /* a small paper slip with a few words (the distance by the pin) */
 export function slip(g, x, y, txt, s = 12) { g.save(); g.font = `italic 500 ${s}px ${SERIF}`; const w = g.measureText(txt).width + s * 0.9, h = s * 1.5; g.translate(x, y); g.rotate(-0.025);
   g.fillStyle = 'rgba(242,234,218,.96)'; g.shadowColor = 'rgba(30,20,10,.25)'; g.shadowBlur = 4; g.shadowOffsetY = 1; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent';
-  g.strokeStyle = 'rgba(43,38,34,.55)'; g.lineWidth = 1; g.beginPath(); wob(g, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], 0.6, boil(), true); g.stroke();
+  g.strokeStyle = 'rgba(43,38,34,.55)'; g.lineWidth = 1; g.beginPath(); wob(g, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], 0.6, 0, true); g.stroke();
   g.fillStyle = ACC; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, s * 0.05); g.restore(); }
 /* the next turn along the route ahead (first point: Miko): how far to it, and which way (-1 left, 1 right, 0 straight on to the end) */
 export function nextTurn(R) { if (!R || R.length < 2) return null; let d = 0;
@@ -228,22 +284,22 @@ export function drawLive(c, V, o) { const g = sizeTo(c, V), P = viewP(V), ppm = 
     if (ppm >= 1.5) { const n = en(L.name).replace('Ⓜ ', ''); g.lineWidth = 3; g.strokeStyle = HALO; g.strokeText(n, px, py - 5); g.fillStyle = INK2; g.fillText(n, px, py - 5); } }
   g.restore();
   if (o.orbs) for (const b of o.orbs) { const [px, py] = P(b.x, b.z); g.strokeStyle = b.got ? 'rgba(43,38,34,.2)' : INK; g.lineWidth = 1.4; hcirc(g, px, py, 4.5, 2); g.stroke(); }
-  if (o.home) { const [hx, hy] = P(o.home[0], o.home[1]); homeIcon(g, hx, hy, s * 1.05, 'Home', boil()); }
+  if (o.home) { const [hx, hy] = P(o.home[0], o.home[1]); homeIcon(g, hx, hy, s * 1.05, 'Home', 0); }
   /* the fifteen */
   const L = carnetList(); g.save(); g.textAlign = 'center'; g.textBaseline = 'bottom';
-  for (const p of L) { const [px, py] = P(p.x, p.z); if (px < -60 || py < -60 || px > V.W + 60 || py > V.H + 60) continue; placeIcon(g, p.id, px, py, s * 1.35, p.found, boil());
+  for (const p of L) { const [px, py] = P(p.x, p.z); if (px < -60 || py < -60 || px > V.W + 60 || py > V.H + 60) continue; placeIcon(g, p.id, px, py, s * 1.35, p.found, 0);
     if (p.found && ppm > 0.9) { g.font = `italic 500 ${Math.round(clamp(10 + ppm * 2, 12, 16))}px ${SERIF}`; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = HALO; g.strokeText(p.name, px, py - s * 1.6); g.fillStyle = INK; g.fillText(p.name, px, py - s * 1.6); } }
   g.restore();
   if (o.route) drawRoute(g, o.route.map(([x, z]) => P(x, z)), clamp(3 + ppm * 0.9, 3.4, 6.5), T, o.wp ? ACC : INK);
-  if (o.obj) { const [px, py] = P(o.obj.x, o.obj.z); drawObj(g, px, py, s * 0.8, T); if (o.obj.label) { g.save(); g.font = `italic 500 13px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = HALO; g.strokeText(o.obj.label, px + s * 1.6, py); g.fillStyle = INK; g.fillText(o.obj.label, px + s * 1.6, py); g.restore(); } }
-  if (o.pop) { const k = clamp((now() - o.pop.t) / 0.5, 0, 1); if (k < 1) { const [px, py] = P(o.pop.x, o.pop.z); drawPin(g, px, py, s * 1.3, T, k); } }
-  if (o.wp) { const [px, py] = P(o.wp.x, o.wp.z); drawPin(g, px, py, s * 1.3, T); if (o.route) slip(g, px, py - s * 3.6, distWords(routeLength(o.route)), 12); if (o.wp.label) { g.save(); g.font = `italic 500 13px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = HALO; g.strokeText(o.wp.label, px + s * 1.4, py - s * 1.9); g.fillStyle = ACC; g.fillText(o.wp.label, px + s * 1.4, py - s * 1.9); g.restore(); } }
+  if (o.obj) { const [px, py] = P(o.obj.x, o.obj.z); drawObj(g, px, py, s * 0.8, 0); if (o.obj.label) { g.save(); g.font = `italic 500 13px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = HALO; g.strokeText(o.obj.label, px + s * 1.6, py); g.fillStyle = INK; g.fillText(o.obj.label, px + s * 1.6, py); g.restore(); } }
+  if (o.pop) { const k = clamp((now() - o.pop.t) / 0.5, 0, 1); if (k < 1) { const [px, py] = P(o.pop.x, o.pop.z); drawPin(g, px, py, s * 1.3, 0, k); } }
+  if (o.wp) { const [px, py] = P(o.wp.x, o.wp.z); drawPin(g, px, py, s * 1.3, 0); if (o.route) slip(g, px, py - s * 3.6, distWords(routeLength(o.route)), 12); if (o.wp.label) { g.save(); g.font = `italic 500 13px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = HALO; g.strokeText(o.wp.label, px + s * 1.4, py - s * 1.9); g.fillStyle = ACC; g.fillText(o.wp.label, px + s * 1.4, py - s * 1.9); g.restore(); } }
   { const [dx, dy] = P(o.dog.x, o.dog.z); pawArrow(g, dx, dy, -o.dog.yaw + Math.PI, s * 1.05); }
-  if (o.cursor) { const [cx, cy] = o.cursor, r = 11; g.save(); g.strokeStyle = HALO; g.lineWidth = 4; const cr = () => { hcirc(g, cx, cy, r, boil(), 0); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(cx + a * r * 0.55, cy + b * r * 0.55); g.lineTo(cx + a * r * 1.6, cy + b * r * 1.6); } g.stroke(); }; cr(); g.strokeStyle = ACC; g.lineWidth = 1.6; cr(); g.restore(); }
+  if (o.cursor) { const [cx, cy] = o.cursor, r = 11; g.save(); g.strokeStyle = HALO; g.lineWidth = 4; const cr = () => { hcirc(g, cx, cy, r, 0, 0); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(cx + a * r * 0.55, cy + b * r * 0.55); g.lineTo(cx + a * r * 1.6, cy + b * r * 1.6); } g.stroke(); }; cr(); g.strokeStyle = ACC; g.lineWidth = 1.6; cr(); g.restore(); }
   /* the corner marks: north, and a hand-drawn scale */
   g.save(); g.translate(26, 30); g.strokeStyle = INK; g.fillStyle = INK; g.lineWidth = 1.3; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, -13); g.lineTo(5, 6); g.lineTo(0, 2.5); g.lineTo(-5, 6); g.closePath(); g.fill();
   g.font = `600 10px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText('N', 0, 9); g.restore();
-  { const steps = [25, 50, 100, 200, 250, 500, 1000]; let m = steps[0]; for (const q of steps) if (q * ppm <= 120) m = q; const w = m * ppm, x0 = 18, y0 = V.H - 22; g.save(); g.strokeStyle = INK; g.lineWidth = 1.4; g.lineCap = 'round'; g.beginPath(); wob(g, [[x0, y0], [x0 + w, y0]], 0.5, boil()); g.moveTo(x0, y0 - 4); g.lineTo(x0, y0 + 3); g.moveTo(x0 + w, y0 - 4); g.lineTo(x0 + w, y0 + 3); g.stroke();
+  { const steps = [25, 50, 100, 200, 250, 500, 1000]; let m = steps[0]; for (const q of steps) if (q * ppm <= 120) m = q; const w = m * ppm, x0 = 18, y0 = V.H - 22; g.save(); g.strokeStyle = INK; g.lineWidth = 1.4; g.lineCap = 'round'; g.beginPath(); wob(g, [[x0, y0], [x0 + w, y0]], 0.5, 0); g.moveTo(x0, y0 - 4); g.lineTo(x0, y0 + 3); g.moveTo(x0 + w, y0 - 4); g.lineTo(x0 + w, y0 + 3); g.stroke();
     g.font = `500 10px ${SANS}`; g.fillStyle = INK2; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', x0, y0 - 5); g.restore(); }
   g.save(); g.fillStyle = 'rgba(43,38,34,.45)'; g.font = `400 9px ${SANS}`; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('© OpenStreetMap contributors', V.W - 12, V.H - 8); g.restore();
   DIRTY.live = false; }
@@ -255,13 +311,34 @@ export function placeAt(V, cx, cy) { const P = viewP(V), ppm = V.W * V.z / Wm.MW
 { const st = document.createElement('style'); st.id = 'mapart'; st.textContent = `
 html:root body #map{background:radial-gradient(ellipse at center,rgba(24,20,18,.78),rgba(10,8,7,.92))!important}
 html:root body #mapwrap{background:${PAPER}!important;border:0!important;outline:0!important;border-radius:2px!important;box-shadow:0 2px 3px rgba(20,14,8,.35),0 28px 70px rgba(0,0,0,.55)!important}
-html:root body #mapwrap::before{content:'';position:absolute;inset:7px;border:1.2px solid rgba(43,38,34,.72);border-radius:3px 6px 4px 5px;filter:url(#mkwob);pointer-events:none;z-index:3}
-html:root body #mapwrap::after{content:'';position:absolute;inset:0;background:var(--ek-grain,none);mix-blend-mode:multiply;opacity:.55;pointer-events:none;z-index:3}
+/* (2026-12-14, the owner: the map in the ink style) a printed sheet: still (no boil), a neat line drawn twice a hair apart, its edges aged a little */
+html:root body #mapwrap::before{content:'';position:absolute;inset:8px;border:1.3px solid rgba(43,38,34,.78);border-radius:2px 3px 2px 3px;box-shadow:inset 0 0 0 3px rgba(242,234,218,0),inset 0 0 0 3.6px rgba(43,38,34,.3);pointer-events:none;z-index:3}
+html:root body #mapwrap::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 9% 88%,rgba(150,110,60,.12),transparent 7%),radial-gradient(circle at 93% 6%,rgba(150,110,60,.1),transparent 6%),radial-gradient(circle at 71% 97%,rgba(150,110,60,.08),transparent 5%),radial-gradient(ellipse at center,transparent 60%,rgba(140,104,58,.13) 84%,rgba(110,78,38,.3) 100%),var(--ek-grain,none);mix-blend-mode:multiply;opacity:.8;pointer-events:none;z-index:3}
+html:root body #mapwrap{box-shadow:0 2px 3px rgba(20,14,8,.35),0 28px 70px rgba(0,0,0,.55),inset 0 0 0 1px rgba(120,90,50,.25)!important}
 html:root body #mapc{image-rendering:auto!important;filter:none!important}
 html:root body #mapwrap>#mapk,html:root body #mapwrap>#mapo{pointer-events:none;z-index:1}
 html:root body #map.inplan #mapk{display:none!important}
 html:root body #mapzbtn{z-index:4!important;background:rgba(242,234,218,.94)!important;border:0!important;border-radius:3px!important;box-shadow:0 1px 3px rgba(20,14,8,.3)!important;top:16px!important;right:16px!important}
 html:root body #mapzbtn button{color:${INK}!important;background:transparent!important;border-bottom:1px solid rgba(43,38,34,.18)!important;font:400 18px/1 ${SERIF}!important}
 html:root body #mapzbtn button:hover,html:root body #mapzbtn button:focus-visible{color:${ACC}!important}
+/* the quests on the map, in ink: a small drawn diamond, its colour a wash a hair off the line (as a print's second colour), no pulse;
+   the one picked has the pen's circle round it (uiink.js's ring, still once drawn) */
+html:root body #qmarks button i{inset:8px;border-radius:1px 3px 1px 2px;background:color-mix(in srgb,var(--qc) 62%,#f2eada);box-shadow:none;border:1.4px solid ${INK};transform:rotate(45deg) translate(.5px,-.5px)}
+html:root body #qmarks button i::after{content:'';position:absolute;inset:-4px -2px -2px -4px;border:1px solid rgba(43,38,34,.32);border-radius:2px 1px 3px 1px}
+html:root body #qmarks button:hover i{transform:rotate(45deg) translate(.5px,-.5px) scale(1.2)}
+html:root body #qmarks button.now::after{content:'';position:absolute;inset:1px;border:1.2px solid ${INK};border-radius:48% 52% 50% 46%;animation:none;opacity:.8}
+html:root body #qmarks button.done i{opacity:1;inset:9px;background:#f2eada;border-color:rgba(43,38,34,.55)}html:root body #qmarks button.done i::after{display:none}
+html:root body #qmarks button.dev i{opacity:.6;inset:9px}
+html:root body #qmarks button .ink-ring{left:-9px;top:-9px;width:44px;height:44px;filter:none}
+html:root body #qmarks button .ink-ring path{stroke:${ACC};stroke-width:1.8}
+html:root body #qmarks button.sel i{transform:rotate(45deg) translate(.5px,-.5px) scale(1.12)}
 html:root body #minimap{box-shadow:0 3px 14px rgba(0,0,0,.45)!important;outline:0!important;background:transparent!important}
 `; document.head.appendChild(st); }
+/* the quest picked on the map (2026-12-14, the owner: the map in the ink style): the pen draws its circle round it once, and it stays, still,
+   while its card is open (quests.js makes the marks and the card; this only dresses them) */
+{ const Q = { sel: '', d: '', obs: null }; const ring = still => { const mk = document.getElementById('qmarks'); if (!mk) return;
+    for (const b of mk.querySelectorAll('button')) { const on = !!Q.sel && b.dataset.q === Q.sel, r = b.querySelector('.ink-ring'); b.classList.toggle('sel', on); if (on && !r) b.insertAdjacentHTML('beforeend', ringSvg(Q.d, still)); else if (!on && r) r.remove(); } };
+  const watch = () => { const mk = document.getElementById('qmarks'), cd = document.getElementById('qmapcard'); if (!mk || Q.obs) return;
+    Q.obs = new MutationObserver(() => ring(true)); Q.obs.observe(mk, { childList: true });
+    if (cd) new MutationObserver(() => { if (!cd.classList.contains('on') && Q.sel) { Q.sel = ''; ring(true); } }).observe(cd, { attributes: true, attributeFilter: ['class'] }); };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#qmarks button'); if (!b) return; watch(); if (b.dataset.q !== Q.sel) { Q.sel = b.dataset.q; Q.d = ringD(); ring(false); } }, true); }

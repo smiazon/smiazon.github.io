@@ -20,21 +20,21 @@
 // ============================================================================
 
 export const MEMORIES = {
-  fiveroses: { pose: 'side', steps: [['walk', 'walk', 2.6, 1.0], ['point', 'idle', 2.4]], say: ['Mark', "One day I'll buy you that sign."], sayAt: 2.2 },
-  source:    { pose: 'away', steps: [['idle', 'point', 1.8], ['laugh', 'laugh', 2.4]], say: ['Emily', "He looks like he's listening."] },
-  gallery:   { pose: 'away', steps: [['armsX', 'idle', 2.2], ['shrug', 'laugh', 2.2]], say: ['Mark', "I don't get it. I love it."], sayAt: 1.6 },
-  secret:    { pose: 'sit', steps: [['grassTalk', 'grassHug', 2.6], ['grassLaugh', 'grassLaugh', 2.0]], say: ['Emily', "Don't tell anyone about this spot."] },
+  fiveroses: { pose: 'side', steps: [['walk', 'walk', 2.6, 1.0], ['point', 'idle', 2.4]], say: ['Mark', "One day I'll buy you that sign"], sayAt: 2.2 },
+  source:    { pose: 'away', steps: [['idle', 'point', 1.8], ['laugh', 'laugh', 2.4]], say: ['Emily', "He looks like he's listening"] },
+  gallery:   { pose: 'away', steps: [['armsX', 'idle', 2.2], ['shrug', 'laugh', 2.2]], say: ['Mark', "I don't get it. I love it"], sayAt: 1.6 },
+  secret:    { pose: 'sit', steps: [['grassTalk', 'grassHug', 2.6], ['grassLaugh', 'grassLaugh', 2.0]], say: ['Emily', "Don't tell anyone about this spot"] },
   bonjour:   { pose: 'front', steps: [['laugh', 'wave', 2.4], ['clap', 'laugh', 2.0]], say: ['Emily', 'Bonjour!'], sayAt: 0.8 },
-  gibbys:    { pose: 'face', steps: [['talk', 'hair', 2.2], ['laugh', 'laugh', 2.2]], say: ['Mark', 'I wore a tie. For you.'] },
-  flyjin:    { pose: 'face', steps: [['dance', 'dance2', 4.4]], say: ['Emily', "You can't dance. Keep going."], sayAt: 1.6 },
+  gibbys:    { pose: 'face', steps: [['talk', 'hair', 2.2], ['laugh', 'laugh', 2.2]], say: ['Mark', 'I wore a tie. For you'] },
+  flyjin:    { pose: 'face', steps: [['dance', 'dance2', 4.4]], say: ['Emily', "You can't dance. Keep going"], sayAt: 1.6 },
   metro:     { pose: 'side', steps: [['run', 'run', 2.0, 2.6], ['hips', 'laugh', 2.2]], say: ['Mark', 'Missed it. Want to walk?'], sayAt: 2.2 },
   armes:     { pose: 'front', steps: [['talk2', 'nod', 2.2], ['pat', 'laugh', 2.0]], say: ['Emily', 'Same time next year?'] },
-  notredame: { pose: 'away', steps: [['idle', 'idle', 1.6], ['point', 'armsX', 2.6]], say: ['Emily', "It's like the sky in there."], sayAt: 1.4 },
+  notredame: { pose: 'away', steps: [['idle', 'idle', 1.6], ['point', 'armsX', 2.6]], say: ['Emily', "It's like the sky in there"], sayAt: 1.4 },
   roue:      { pose: 'away', steps: [['point', 'idle', 2.0], ['nod', 'clap', 2.4]], say: ['Mark', 'So. Want to go up?'] },
-  horloge:   { pose: 'hug', steps: [['pat', 'pat', 3.6]], say: ['Emily', 'Five more minutes.'], sayAt: 1.4 },
-  brewskey:  { pose: 'face', steps: [['talk', 'laugh', 2.2], ['lift', 'lift', 2.0]], say: ['Mark', 'One more round, then home.'] },
-  pjc:       { pose: 'side', steps: [['walk', 'walk', 2.2, 0.9], ['point', 'photo', 2.2]], say: ['Emily', "Let's get a painting of us."], sayAt: 2.0 },
-  champ:     { pose: 'sit', steps: [['grassLie', 'grassTalk', 2.2], ['grassLaugh', 'grassLaugh', 2.2]], say: ['Mark', 'We should get a dog.'], sayAt: 0.9 },
+  horloge:   { pose: 'hug', steps: [['pat', 'pat', 3.6]], say: ['Emily', 'Five more minutes'], sayAt: 1.4 },
+  brewskey:  { pose: 'face', steps: [['talk', 'laugh', 2.2], ['lift', 'lift', 2.0]], say: ['Mark', 'One more round, then home'] },
+  pjc:       { pose: 'side', steps: [['walk', 'walk', 2.2, 0.9], ['point', 'photo', 2.2]], say: ['Emily', "Let's get a painting of us"], sayAt: 2.0 },
+  champ:     { pose: 'sit', steps: [['grassLie', 'grassTalk', 2.2], ['grassLaugh', 'grassLaugh', 2.2]], say: ['Mark', 'We should get a dog'], sayAt: 0.9 },
 };
 
 /* the ending, at home: the door opens, they come in tired, sit on the couch and tell each other how they met; Miko climbs up between them.
@@ -42,14 +42,15 @@ export const MEMORIES = {
    cards at the end, one after another (big line, small line) */
 export const ENDING = {
   door: ['Emily', 'Hi, you. Did you wait up?'],
+  door2: ['Mark', "Hey monkey, we're home"],
   couch: [
     ['Emily', 'Where did we meet again?'],
-    ['Mark', 'The BONJOUR sign. You said it first.'],
-    ['Emily', 'I was talking to the sign.'],
-    ['Mark', 'Then the wheel. You said yes before the top.'],
-    ['Emily', "Champ-de-Mars. You said, let's get a dog."],
-    ['Mark', 'Best idea I ever had.'],
-    ['Emily', 'Happy anniversary, you two.'],
+    ['Mark', 'The BONJOUR sign. You said it first'],
+    ['Emily', 'I was talking to the sign'],
+    ['Mark', 'Then the wheel. You said yes before the top'],
+    ['Emily', "Champ-de-Mars. You said, let's get a dog"],
+    ['Mark', 'Best idea I ever had'],
+    ['Emily', 'Happy anniversary, you two'],
   ],
   climb: 5,
   credits: [["Miko's Life", ''], ['Happy anniversary', 'Mark and Emily'], ['Thank you for walking with Miko', '']],

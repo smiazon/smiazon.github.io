@@ -17,13 +17,14 @@ import { SHOWN } from './people.js';
 import { dog } from './actors.js';
 import { walkRoute, walkGrid, NAV } from './nav.js';
 import { TOPICS, WALK_SMALL, WALK_SPOT, WALK_DEEP } from './homelines.js';
+import { ffMark } from './homebark.js';/* (2026-12-13, the owner: G held hurries the walk, a small mark says so) */
 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, rnd = (a, b) => a + Math.random() * (b - a), pick = A => A[Math.floor(Math.random() * A.length)];
 const sm = t => t * t * (3 - 2 * t), angD = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 /* the loop's corners (the game's own street data, data/mapstreets.json), and the shot for the stretch from each */
 const WP = [[112, 622, 'side'], [156, 644, 'behind'], [179, 599, 'side'], [251, 482, 'behind', 'commune'], [306, 456, 'behind', 'water'], [296, 560, 'side'], [297, 636, 'behind'],
   [291, 648, 'side', 'mcgill'], [179, 599, 'behind'], [132, 576, 'front'], [112, 622, 'front', 'home']];
-const SPEED = 1.3, KEYS_OK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyC', 'Escape', 'ShiftLeft', 'ShiftRight']);
+const SPEED = 1.0,/* (2026-12-13, the owner: a slow walking pace) */ KEYS_OK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyC', 'Escape', 'ShiftLeft', 'ShiftRight']);
 const WK = { on: false, ph: '', t: 0, P: null, C: null, L: 0, s: 0, tags: [], stopT: 0, stopped: {}, shot: '', shotT: 0, cam: new THREE.Vector3(), look: new THREE.Vector3(), camInit: false,
   talk: null, gap: 0, deep: null, di: 0, small: 0, hold: 0, n: 0, log: [] };
 let HL = null, veil = null, ring = null;
@@ -64,8 +65,10 @@ function veilEl() { if (veil) return veil; veil = document.createElement('div');
   document.body.appendChild(ring); return veil; }
 const fade = (a, s = 0.9) => { const v = veilEl(); v.style.transition = `opacity ${s}s ease`; v.style.opacity = String(a); };
 const SKIPK = ['Enter', 'NumpadEnter', 'Space'];
-function keyGate(e) { if (!WK.on) return false; if (SKIPK.includes(e.code)) { if (!e.repeat && WK.ph === 'walk') WK.hold = WK.hold || 0.0001; return true; } return !KEYS_OK.has(e.code); }
-addEventListener('keyup', e => { if (SKIPK.includes(e.code)) { WK.hold = 0; if (ring) ring.style.opacity = 0; } }, true);
+function keyGate(e) { if (!WK.on) return false; if (e.code === 'KeyG') { if (WK.ph === 'walk') WK.ff = true; return true; }/* (held: fast forward) */ if (SKIPK.includes(e.code)) { if (!e.repeat && WK.ph === 'walk') WK.hold = WK.hold || 0.0001; return true; } return !KEYS_OK.has(e.code); }
+addEventListener('keyup', e => { if (SKIPK.includes(e.code)) { WK.hold = 0; if (ring) ring.style.opacity = 0; } if (e.code === 'KeyG' && WK.on) { ffOff(); e.stopImmediatePropagation(); } }, true);
+addEventListener('blur', () => ffOff());
+function ffOff() { if (!WK.ff) return; WK.ff = false; S.slowMo = 1; ffMark(false); }
 
 function start() { if (WK.on || !APT.door) return false; Object.assign(WK, { on: true, ph: 'out', t: 0, hold: 0, stopped: {}, talk: null, gap: rnd(6, 10), small: 0, di: 0, shot: '', camInit: false, n: (WK.n || 0) + 1 });
   /* this walk's deeper talk: the next of the sets, never the last one again (kept as a count: miko.walks) */
@@ -80,14 +83,17 @@ function wayOut() {
   if (!build()) { HL.log('both', 'the walk: no way found'); WK.ph = 'in'; WK.t = 0; return; }
   WK.s = 0; WK.lay = undefined; WK.cand = -1; at(0.8, _p0); const y = head(0.8); for (const p of HL.both()) { p.wu = 0; p.wa = y; } const d = dogAnchor(0.8, _pb); dog.mv = null; dog.vy = 0; dog.pos.set(d[0], heightAt(d[0], d[1]) + 0.05, d[1]); dog.yaw = y;
   S.camOut = camFn; WK.ph = 'walk'; WK.t = 0; fade(0, 1.6); HL.log('both', 'the walk: ' + WK.L.toFixed(0) + ' m, ' + WK.P.length + ' points'); }
-function finish() { WK.ph = 'in'; WK.t = 0; WK.hold = 0; if (ring) ring.style.opacity = 0; fade(1, 0.9); }
+function finish() { ffOff(); WK.ph = 'in'; WK.t = 0; WK.hold = 0; if (ring) ring.style.opacity = 0; fade(1, 0.9); }
 function goIn() { if (!S.indoor && window.__miko && window.__miko.dbg) window.__miko.dbg.walkIn(); WK.ph = 'wait'; WK.t = 0; }
-function done() { S.camOut = null; S.auto = null; if (S.keyGate === keyGate) S.keyGate = null; S.cine = false; WK.on = false; WK.ph = ''; const E = HL.PPL.Emily.b; if (E) { E.prop = E._propWas; E.leash = null; }
+function done() { ffOff(); S.camOut = null; S.auto = null; if (S.keyGate === keyGate) S.keyGate = null; S.cine = false; WK.on = false; WK.ph = ''; const E = HL.PPL.Emily.b; if (E) { E.prop = E._propWas; E.leash = null; E._leashed = false; }
   try { localStorage.setItem('miko.walks', String((WK.k || 0) + 1)); } catch (e) {} HL.home(); fade(0, 1.4); HL.log('both', 'the walk: home'); }
 
 // ---------------------------------------------------------------- every frame while it's on (homelife.js step hands over)
 const LEASH = { slot: 0, px: 0, pz: 0, hand(k, out) { const f = 0.3; return out.set(dog.pos.x + Math.sin(dog.yaw) * f, dog.pos.y + 0.36, dog.pos.z + Math.cos(dog.yaw) * f); } };
 const _pa = [0, 0], _pb = [0, 0];
+/* (2026-12-13, the owner: clipped on in the hall before they go) Emily's lead on Miko while home life still has them (homelife.js draw) */
+export function leashOn(b, on) { if (!b) return; if (on) { if (!b._leashed) { b._leashed = true; b._propHome = b.prop; } b.prop = 'leash'; b.leash = LEASH; LEASH.px = dog.pos.x; LEASH.pz = dog.pos.z; }
+  else if (b._leashed) { b._leashed = false; b.prop = b._propHome; b.leash = null; } }
 function dogAnchor(s, out) { if (WK.stopT > 0 && WK.lay !== undefined) { const y = WK.lay; at(s, out); out[0] += Math.sin(y) * 0.8 + Math.cos(y) * 1.0; out[1] += Math.cos(y) * 0.8 - Math.sin(y) * 1.0; return out; }
   const y = head(s + 1.2); at(s + 1.2, out); out[0] += Math.cos(y) * 0.95; out[1] -= Math.sin(y) * 0.95; return out; }/* (a step ahead, on Emily's outer side) */
 export function step(dt, Mb, Eb) {
@@ -98,6 +104,8 @@ export function step(dt, Mb, Eb) {
   if (WK.ph === 'wait') { if (S.indoor && WK.t > 0.4) done(); else if (WK.t > 6) done(); HL.hideAll(); return; }
   if (WK.ph === 'in') { if (WK.t > 1.0) goIn(); drawAll(0); return; }
   if (WK.ph !== 'walk') return;
+  /* G held: the walk and the world hurry (S.slowMo, main.js: Miko keeps up), never past ~0.05 s a step */
+  if (WK.ff) { const k = clamp(0.05 / Math.max(dt, 0.008), 1, 3); S.slowMo = k; dt *= k; ffMark(true); }
   /* the skip: Enter or Space held 0.6 s */
   if (WK.hold > 0) { WK.hold += dt; if (ring) { ring.style.opacity = 1; ring.querySelector('.f').style.strokeDashoffset = String(1 - Math.min(1, WK.hold / 0.6)); } if (WK.hold > 0.6) { finish(); return; } }
   /* along the way; a pause at the water (and a moment by the door at the end) */
@@ -114,7 +122,7 @@ function drawAll(dt, v = 0) {
   [['Mark', -0.42], ['Emily', 0.42]].forEach(([who, off]) => { const p = PP[who], b = p.b; if (!b || !b.ready) return;
     const x = _p0[0] + cy * off, z = _p0[1] - sy * off; p.wa = p.wa === undefined ? look : p.wa + angD(p.wa, look) * Math.min(1, dt * 4);
     const talking = p.talkT > 0; let clip = v > 0 ? (who === 'Emily' ? 'walkLeash' : 'walk') : (talking ? 'talk' : 'idle');
-    if (who === 'Emily') { if (b._propWas === undefined) b._propWas = b.prop; b.prop = 'leash'; b.leash = LEASH; LEASH.px = dog.pos.x; LEASH.pz = dog.pos.z; }
+    if (who === 'Emily') { if (b._propWas === undefined) b._propWas = b._leashed ? b._propHome : b.prop; b.prop = 'leash'; b.leash = LEASH; LEASH.px = dog.pos.x; LEASH.pz = dog.pos.z; }
     b.play(clip, dt, v > 0 ? v / 1.15 : 1); b.pull = 0; b.mood = undefined;
     const q = PP[who === 'Mark' ? 'Emily' : 'Mark']; b.lookAt = WK.talk && q.b && q.b.slot >= 0 ? q.b.hand(2, p.eye || (p.eye = new THREE.Vector3())) : null;
     _g.set(x, heightAt(x, z), z); b.show(_g.x, _g.y, _g.z, p.wa, camera.position.distanceTo(_g), 0, 0); if (b.fl) b.fl.flags = 0; p.vis = true; p.wx = x; p.wz = z; }); }
@@ -124,7 +132,7 @@ function waterYaw() { const y = head(WK.s); for (const sd of [1, -1]) { const a 
 function leashMiko(dt, v) { const A = dogAnchor(WK.s, _pa), dx = A[0] - dog.pos.x, dz = A[1] - dog.pos.z, d = Math.hypot(dx, dz);
   const vx = dx * 1.4 + (v > 0 ? Math.sin(head(WK.s)) * v : 0), vz = dz * 1.4 + (v > 0 ? Math.cos(head(WK.s)) * v : 0), sp = Math.hypot(vx, vz);
   S.auto = sp > 0.15 ? () => ({ dx: vx / sp, dz: vz / sp, mag: clamp(sp / 3.2, 0.12, 1) }) : () => ({ dx: 0, dz: 0, mag: 0 });
-  if (d > 1.7) { const k = (d - 1.7) / d; dog.pos.x += dx * k; dog.pos.z += dz * k; dog.pos.y = Math.max(dog.pos.y, heightAt(dog.pos.x, dog.pos.z)); } }
+  if (d > 1.3) { const k = (d - 1.3) / d;/* (the lead holds her: she can't pull away) */ dog.pos.x += dx * k; dog.pos.z += dz * k; dog.pos.y = Math.max(dog.pos.y, heightAt(dog.pos.x, dog.pos.z)); } }
 
 // ---------------------------------------------------------------- talk: a few words, then a long quiet
 function spotLine(k) { const L = WALK_SPOT[k]; if (L) begin(HL.fillM(pick(L)), true); }

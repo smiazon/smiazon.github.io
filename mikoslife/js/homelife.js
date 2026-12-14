@@ -19,15 +19,17 @@ import { AU, recPlay, occIn } from './audio.js';
 import { FURN } from './homefurn.js';
 import { CLK } from './daytime.js';
 import { has as hasMedia } from './media.js';
-import { TO_MIKO, ASK, CHAT, TOPICS, MIKO_NAMES, WALK_YES } from './homelines.js';
+import { TO_MIKO, ASK, CHAT, TOPICS, MIKO_NAMES, WALK_YES, TREAT, WALK_ASKED, WALK_DOOR, WALK_CLIP, WALK_LATE } from './homelines.js';
+import { moveToPose } from './actors.js';
+import { BK, FF, offer as barkOffer, barkStep, ffMark } from './homebark.js';/* (2026-12-13, the owner: the secret ask after a bark, a treat or a walk) */
 
 const PI = Math.PI, TAU = PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, rnd = (a, b) => a + Math.random() * (b - a), pick = A => A[Math.floor(Math.random() * A.length)];
 const angD = (a, b) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
 const turn = (a, b, k) => { const d = angD(a, b); return Math.abs(d) <= k ? b : a + Math.sign(d) * k; };
 let HM = null, FA = null, HP = null, HV = null;/* home.js (the TVs), flatact.js (the X choice, the taps), homeplay.js, homevibe.js: loaded late (story.js is in their import tree) */
 Promise.all([import('./home.js'), import('./flatact.js'), import('./homeplay.js'), import('./homevibe.js')]).then(([a, b, c, d]) => { HM = a; FA = b; HP = c; HV = d; regTalk(); }).catch(e => console.warn('[homelife]', e));
-let WALKF = null;/* homewalk.js: the walk, the three of them (2026-12-13, the owner) */
-import('./homewalk.js').then(m => { WALKF = m.makeWalk({ PPL, LIVE, say: (p, t) => say(p, t), log: (w, e) => log(w, e), fillM: th => fillM(th), abortAll: () => abortAll(), hideAll: () => hideAll(), home: () => { try { homeAgain(); } catch (e) { console.warn('[homelife] home again', e); } }, both: () => [PPL.Mark, PPL.Emily] }); }).catch(e => console.warn('[homelife] walk', e));
+let WALKF = null, LEASHF = null;/* homewalk.js: the walk, the three of them (2026-12-13, the owner); LEASHF: its lead, clipped on in the hall */
+import('./homewalk.js').then(m => { LEASHF = m.leashOn; WALKF = m.makeWalk({ PPL, LIVE, say: (p, t) => say(p, t), log: (w, e) => log(w, e), fillM: th => fillM(th), abortAll: () => abortAll(), hideAll: () => hideAll(), home: () => { try { homeAgain(); } catch (e) { console.warn('[homelife] home again', e); } }, both: () => [PPL.Mark, PPL.Emily] }); }).catch(e => console.warn('[homelife] walk', e));
 
 const FY = () => APT.fy || 0;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _h = new THREE.Vector3();
@@ -105,8 +107,8 @@ const mk = who => ({ who, b: null, u: 0, v: 0, y: 0, a: 0, clip: 'idle', rate: 1
   locks: new Set(), react: 0, reactClip: '', stepT: 0, wait: 0, last: '', vis: false, bag: [], lastLine: '' });
 const PPL = { Mark: mk('Mark'), Emily: mk('Emily') };
 const other = p => p === PPL.Mark ? PPL.Emily : PPL.Mark;
-const CARRY_WALK = { cup: 'walkCup', tray: 'walkTray', plate: 'walkTray', two: 'walkTray', gtr: 'gtr', book: 'walk', bottle: 'walkCup' };
-const CARRY_IDLE = { cup: 'idleCup', tray: 'tray', plate: 'tray', two: 'tray', gtr: 'gtr', book: 'idle', bottle: 'idleCup' };
+const CARRY_WALK = { treat: 'walk', cup: 'walkCup', tray: 'walkTray', plate: 'walkTray', two: 'walkTray', gtr: 'gtr', book: 'walk', bottle: 'walkCup' };
+const CARRY_IDLE = { treat: 'idle', cup: 'idleCup', tray: 'tray', plate: 'tray', two: 'tray', gtr: 'gtr', book: 'idle', bottle: 'idleCup' };
 const walkClip = p => CARRY_WALK[p.carry] || 'walk', idleClip = p => CARRY_IDLE[p.carry] || 'idle';
 
 // ---------------------------------------------------------------- locks: what they're on, kept from Miko (and what Miko's on, kept from them)
@@ -209,6 +211,9 @@ function buildProps() {
   const bookOf = (col) => { const q = new THREE.Group(); const cv = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.028, 0.21), LM(col)); q.add(cv); const pg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.2), LM(0xf2ecdc)); pg.position.set(0.006, 0, 0); q.add(pg); return q; };
   PR.ebook = bookOf(0x3a6a4a); PR.ebook.position.set(0.6, fy + 0.62, 5.93); PR.ebook.rotation.y = 0.3; grp.add(PR.ebook);
   PR.hbook = [0x8a2a2a, 0x3a6a4a].map(c => { const q = bookOf(c); q.rotation.z = 0; q.children.forEach(m => m.rotation.x = Math.PI / 2); q.visible = false; grp.add(q); return q; });
+  /* (2026-12-13, the owner: the treat, from the kitchen) a little biscuit bone, in a hand while it's carried and held out */
+  PR.treat = (() => { const q = new THREE.Group(), m = LM(0xc8925a), k = new THREE.SphereGeometry(0.014, 7, 5); const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.07, 7), m); bar.rotation.z = PI / 2; q.add(bar);
+    for (const [x, z] of [[-0.036, -0.01], [-0.036, 0.01], [0.036, -0.01], [0.036, 0.01]]) { const b = new THREE.Mesh(k, m); b.position.set(x, 0, z); q.add(b); } q.visible = false; grp.add(q); return q; })();
   grp.traverse(o => { o.userData.noFig = true; }); }
 const putAt = (o, u, y, v) => { o.position.set(u, FY() + y, v); o.visible = true; };
 function propsStep(dt) {
@@ -245,13 +250,13 @@ function* hold(p, clip, s, rate = 1) { let t = 0; p.clip = clip; p.rate = rate; 
 function* face(p, a) { let n = 0; while (Math.abs(angD(p.a, a)) > 0.04 && n++ < 200) { const dt = yield; p.a = turn(p.a, a, dt * 5); if (!p.seat) p.clip = idleClip(p); } p.a = a; }
 function* until(p, fn, clip, rate = 1, max = 600) { let t = 0; while (!fn() && t < max) { if (clip) { p.clip = clip; p.rate = rate; } t += yield; } }
 /* walking there: the grid's way round everything, slowing for each other and for Miko, a step aside if one of them stands in the way */
-const SCOOT = { Mark: ['Scoot over, baby iggy.', 'Excuse me, monkey.', 'Coming through, little princess.'], Emily: ['Excuse me, little princess.', 'Scoot, skinny bunny.', 'Let me by, baby princess.'] };
+const SCOOT = { Mark: ['Scoot over, baby iggy', 'Excuse me, monkey', 'Coming through, little princess'], Emily: ['Excuse me, little princess', 'Scoot, skinny bunny', 'Let me by, baby princess'] };
 function* go(p, u, v, o = {}) { p.detour = false;
   if (!G.built) buildGrid(); if (p.seat) yield* standUp(p);
   const s = freeAt(p.u, p.v) ? [p.u, p.v] : nearestFree(p.u, p.v) || [p.u, p.v];
   let path = route(s, [u, v]) || [[u, v]]; const e = path[path.length - 1]; if (Math.hypot(e[0] - u, e[1] - v) > 0.02) path.push([u, v]); if (Math.hypot(s[0] - p.u, s[1] - p.v) > 0.02) path.unshift(s);
   const sp = o.speed || 0.95; let stuck = 0;
-  while (path.length) { const dt = yield; const [tu, tv] = path[0], du = tu - p.u, dv = tv - p.v, d = Math.hypot(du, dv); if (d < 0.03) { path.shift(); p.detour = false; continue; }
+  while (path.length) { const dt = yield; if (o.stop && o.stop()) break;/* (a moving goal: Miko) */ const [tu, tv] = path[0], du = tu - p.u, dv = tv - p.v, d = Math.hypot(du, dv); if (d < 0.03) { path.shift(); p.detour = false; continue; }
     const want = Math.atan2(du, dv); p.a = turn(p.a, want, dt * 7); const L = mikoL(), q = other(p), nu = p.u + du / d * 0.45, nv = p.v + dv / d * 0.45;
     const byMiko = Math.hypot(L.u - nu, L.v - nv) < 0.42 && L.y < 0.4, block = byMiko || (!q.seat && Math.hypot(q.u - nu, q.v - nv) < 0.42 && (q.co && q.moving ? p.who === 'Emily' || stuck > 0.4 : true));
     if (block && stuck < 8) { stuck += dt; p.moving = false; p.clip = idleClip(p); p.rate = 1;
@@ -417,6 +422,58 @@ A.nap = function* (p) { yield* sitDown(p, SEAT[p.who === 'Mark' ? 'bedM' : 'bedE
 A.cookiesSolo = function* (p) { yield* bake(p, null); };
 A.dozeCouch = function* (p) { /* (right after the ending they doze on as story.js left them, a while; then they wake, sit up a moment, and get on with it) */ p.seat = SEAT[p.who === 'Mark' ? 'couchM' : 'couchE']; yield* hold(p, 'doze', rnd(1.5, 4)); yield* hold(p, 'sitStretch', 3); };
 
+// ---------------------------------------------------------------- the secret ask (2026-12-13, the owner): a bark at one of them, G held, a treat or a walk
+const fill1 = t => t.replace(/\{m\}/g, () => mikoName());
+/* the crunch: the kibble recording a few times over (the flat's bowl, home.js), else small bright noise bursts */
+function crunch(u, v) { if (rp('kibble', u, v, 0.2)) { rp('kibble', u, v, 0.16, { at: 0.5 }); rp('kibble', u, v, 0.13, { at: 1.0 }); return; }
+  for (let i = 0; i < 9; i++) hush(u, v, i * 0.14 + Math.random() * 0.05, 0.05, 'bandpass', 1900 + Math.random() * 1500, 2600, 1.2, 0.06, 0.004); }
+/* Miko eats it from the hand: her own eating pose (miko.js dog.eatT, 'food'), turned to them */
+function mikoEats(p) { W(p.u, 0, p.v, _w); dog.mv = null; dog.yaw = Math.atan2(_w.x - dog.pos.x, _w.z - dog.pos.z); dog.eatT = 1.9; dog.eatKind = 'food'; dog.happyT = Math.max(dog.happyT || 0, 4); const L = mikoL(); crunch(L.u, L.v); }
+/* the treat: to the kitchen, the cupboard, one biscuit; "Miko come get a treat", toward her; held out low: by them, she eats it; else a nudge now and
+   then, and after 25 s it goes back in the pocket and they carry on with what they were doing */
+A.treat = function* (p) { const C = SPOT.counter, cu0 = C.u - 0.4; LIVE.treat = { p, ate: false, out: 0 }; log(p.who, 'treat: asked');
+  try { say(p, pick(TREAT.yes[p.who])); yield* hold(p, p.seat ? (p.seat.bed ? p.clip : 'sitTalk') : 'talk', 1.3);
+    yield* go(p, cu0, C.v, { a: C.a }); yield* hold(p, 'lift', 0.6); SND.latch(cu0, 1.95); yield* hold(p, 'lift', 0.6); p.carry = 'treat'; SND.click(cu0, 1.95); log(p.who, 'treat: in hand');
+    let L = mikoL(); yield* face(p, Math.atan2(L.u - p.u, L.v - p.v)); say(p, fill1(pick(TREAT.call))); yield* hold(p, 'idle', 1.0);
+    /* toward her, the goal moved along as she goes, 10 s at most */
+    let t = 0; while (t < 10) { L = mikoL(); const d = Math.hypot(L.u - p.u, L.v - p.v); if (d < 1.0) break; const k = (d - 0.72) / d, tu = p.u + (L.u - p.u) * k, tv = p.v + (L.v - p.v) * k, t0 = LIVE.t;
+      yield* go(p, tu, tv, { stop: () => { const M = mikoL(); return Math.hypot(M.u - tu, M.v - tv) > 1.0 || Math.hypot(M.u - p.u, M.v - p.v) < 0.95 || LIVE.t - t0 > 2.5; } }); t += LIVE.t - t0 + 0.02; }
+    /* held out */
+    log(p.who, 'treat: held out'); let nud = rnd(5, 7), w = 0;
+    while (w < 25) { const dt = yield; w += dt; LIVE.treat.out = w; L = mikoL(); const d = Math.hypot(L.u - p.u, L.v - p.v); p.a = turn(p.a, Math.atan2(L.u - p.u, L.v - p.v), dt * 4);
+      p.clip = talking(p) ? 'talk' : d < 2.2 ? 'pat' : 'idle'; p.rate = 1;
+      if (d < 1.15 && L.y < 0.45) { LIVE.treat.ate = true; p.clip = 'pat'; mikoEats(p); p.carry = null; log(p.who, 'treat: eaten'); yield* hold(p, 'pat', 1.4); say(p, fill1(pick(TREAT.good))); yield* hold(p, 'idle', 1.6); return; }
+      nud -= dt; if (nud <= 0) { nud = rnd(5, 7.5); say(p, fill1(pick(TREAT.nudge))); } }
+    say(p, pick(TREAT.none)); log(p.who, 'treat: none'); yield* hold(p, 'shrug', 1.6); p.carry = null; yield* hold(p, 'idle', 0.8); }
+  finally { p.carry = null; if (PR.treat) PR.treat.visible = false; LIVE.lastTreat = LIVE.treat; LIVE.treat = null; } };
+/* the walk asked for: both to the hall by the front door, Emily calls her over, crouches, the lead clicks on; then out (homewalk.js) */
+const HALL = { em: [2.62, 1.12], mk: [3.3, 0.55], miko: [2.98, 1.52] };
+function* toDoor(p, j) {
+  try { const H = p === PPL.Emily ? HALL.em : HALL.mk; yield* go(p, H[0], H[1]); let L = mikoL(); yield* face(p, Math.atan2(L.u - p.u, L.v - p.v)); j.n++;
+    if (p !== PPL.Emily) { yield* until(p, () => j.clipped || j.abort, 'idle', 1, 60); return; }
+    yield* until(p, () => j.n >= 2, 'idle', 1, 15); say(p, fill1(pick(WALK_DOOR))); log(p.who, 'walk: at the door');
+    let t = 0, nud = 6; while (t < 14) { const dt = yield; t += dt; L = mikoL(); p.a = turn(p.a, Math.atan2(L.u - p.u, L.v - p.v), dt * 4); p.clip = talking(p) ? 'talk' : 'idle';
+      if (Math.hypot(L.u - HALL.miko[0], L.v - HALL.miko[1]) < 1.4 && L.y < 0.4) break; nud -= dt; if (nud <= 0) { nud = 6; say(p, fill1(pick(WALK_DOOR))); } }
+    /* Miko to Emily's feet (a few steps, or there at once from far off) */
+    const m = W(HALL.miko[0], 0, HALL.miko[1], new THREE.Vector3()), e = W(p.u, 0, p.v, new THREE.Vector3()), my = Math.atan2(e.x - m.x, e.z - m.z);
+    if (Math.hypot(dog.pos.x - m.x, dog.pos.z - m.z) < 3) moveToPose(m.x, m.y, m.z, my, { d: 0.9, noArc: true }); else { dog.mv = null; dog.pos.set(m.x, m.y + 0.02, m.z); dog.yaw = my; }
+    yield* hold(p, 'idle', 1.0); yield* face(p, Math.atan2(HALL.miko[0] - p.u, HALL.miko[1] - p.v)); yield* hold(p, 'pat', 1.1); LIVE.leash = true; SND.latch(HALL.miko[0], HALL.miko[1]); log(p.who, 'walk: lead on');
+    say(p, fill1(pick(WALK_CLIP))); dog.happyT = Math.max(dog.happyT || 0, 4); yield* hold(p, 'idle', 1.8); j.clipped = true; LIVE.walkGo = true; }
+  finally { if (p === PPL.Emily) { if (!j.clipped) LIVE.leash = false; LIVE.prep = null; } } }
+function askWalk(who) { if (!WALKF || !WALKF.can()) { const p = PPL[who]; say(p, pick(WALK_LATE[who])); p.react = 2.2; p.reactClip = p.seat ? 'sitTalk' : 'talk'; return; }
+  const j = { n: 0, clipped: false }; LIVE.prep = j; LIVE.chat = null; LIVE.shared = null; const th = fillM(pick(WALK_ASKED)); const first = PPL[th[0][0]];
+  for (const p of [PPL.Mark, PPL.Emily]) { p.react = 0; p.next.length = 0; p.last = 'walk'; start(p, 'walkPrep', (function* () { if (p === first) { say(p, th[0][1]); yield* hold(p, p.seat ? 'sitTalk' : 'talk', 1.6); } else { yield* hold(p, p.seat ? 'sit' : 'idle', 1.9); if (th[1]) say(p, th[1][1]); yield* hold(p, p.seat ? 'sitNod' : 'nod', 1.0); } yield* toDoor(p, j); })()); }
+  log('both', 'walk: asked by a bark'); }
+function askTreat(who) { const p = PPL[who]; const was = p.act; p.react = 0; p.next.length = 0; if (A[was] && was !== 'treat' && was !== 'bathroom' && was !== 'sleep') p.next.push(was);/* (then back to what they were doing) */
+  if (LIVE.shared && (LIVE.shared.ask === p || LIVE.shared.ans === p)) chatStop(); p.last = 'treat'; start(p, 'treat', A.treat(p)); }
+/* a bark: the nearest of them within 3 m, awake, not in the bathroom, nothing else asked */
+let barkWas = 0;
+function barkSeen() { const b = dog.barkT || 0, hit = b > barkWas + 0.1; barkWas = b; if (!hit) return; if (LIVE.treat || LIVE.prep || (WALKF && WALKF.on()) || S.cine || S.tvFocus) return;
+  const L = mikoL(); let best = null, bd = 3.0; for (const p of [PPL.Mark, PPL.Emily]) { if (!p.vis || p.bath || p.act === 'sleep' || p.act === 'nap') continue; const d = Math.hypot(L.u - p.u, L.v - p.v); if (d < bd) { bd = d; best = p; } }
+  if (!best) return; log(best.who, 'barked at'); best.lookA = Math.atan2(L.u - best.u, L.v - best.v); best.react = Math.max(best.react, 1.2); best.reactClip = best.seat ? (best.seat.bed ? 'grassWave' : 'sitWave') : 'wave';
+  barkOffer(best.who, (k, w) => { log(w, 'asked: ' + k); if (k === 'treat') askTreat(w); else askWalk(w); }); }
+FF.want = () => S.indoor && LIVE.shown && !!(LIVE.treat || LIVE.prep);
+
 // ---------------------------------------------------------------- shared moments: one asks, the other answers, they do it together
 const SH = {};
 /* who sits where on the couch for a shared thing */
@@ -492,7 +549,8 @@ function sim(dt) {
     if (p.co) { let r; try { r = p.co.next(dt); } catch (e) { console.warn('[homelife]', p.who, p.act, e); r = { done: true }; } if (r.done) { log(p.who, 'done ' + p.act); p.co = null; p.done = true; for (const k of [...p.locks]) unlock(p, k); if (LIVE.shared && (LIVE.shared.ask === p || LIVE.shared.ans === p)) { const j = LIVE.shared; if (j.ask.done && j.ans.done || !j.ask.co && !j.ans.co) LIVE.shared = null; } } }
     if (!p.co) { const q = other(p); if (p.next.length) { const n = p.next.shift(); if (!startSolo(p, n)) continue; continue; }
       if (LIVE.sh <= 0 && !LIVE.shared && !night() && (!q.co || q.brk) && !q.bath && !q.carry && !q.react) { LIVE.sh = rnd(110, 220); if (startShared(pickW(SH_W), p)) continue; }
-      const n = choose(p); if (Math.random() < 0.08) { p.next.push(n); startSolo(p, 'bathroom'); } else startSolo(p, n); } } }
+      const n = choose(p); if (Math.random() < 0.08) { p.next.push(n); startSolo(p, 'bathroom'); } else startSolo(p, n); } }
+  if (LIVE.walkGo) { LIVE.walkGo = false; if (WALKF) WALKF.start(); else LIVE.leash = false; } }
 function pickW(W) { let tot = 0; for (const k in W) tot += W[k]; let r = Math.random() * tot; for (const k in W) { r -= W[k]; if (r <= 0) return k; } return Object.keys(W)[0]; }
 
 // ---------------------------------------------------------------- the smoke: soft puffs from a head (actors.js softFx, as the balcony's)
@@ -520,8 +578,11 @@ function draw(p, dt) { const b = p.b; if (!b || !b.ready) return; if (p.reset) {
   W(p.u, p.y, p.v, _w); b.show(_w.x, _w.y, _w.z, p.a + APT.group.rotation.y + p.look, camera.position.distanceTo(_w), 0, 0); if (b.fl) b.fl.flags = 0; p.vis = true;
   /* a book in hand while walking or standing (reading clips draw their own) */
   const hb = PR.hbook && PR.hbook[p.who === 'Mark' ? 0 : 1]; if (hb) { const on = p.carry === 'book' && (clip === 'walk' || clip === 'idle' || clip === 'lift'); hb.visible = on;
-    if (on) { b.hand(0, _h); APT.group.worldToLocal(_h); hb.position.copy(_h); hb.rotation.set(0, p.a + p.look, 0); } } }
-function hideAll() { for (const p of [PPL.Mark, PPL.Emily]) { if (p.b) { p.b.hide(); p.b.lookAt = null; p.b.mood = undefined; } p.vis = false; } if (PR.hbook) for (const h of PR.hbook) h.visible = false; }
+    if (on) { b.hand(0, _h); APT.group.worldToLocal(_h); hb.position.copy(_h); hb.rotation.set(0, p.a + p.look, 0); } }
+  /* (2026-12-13, the owner) the treat in the hand; Emily's lead on Miko once it's clipped in the hall */
+  if (PR.treat && LIVE.treat && LIVE.treat.p === p) { const on = p.carry === 'treat'; PR.treat.visible = on; if (on) { b.hand(0, _h); APT.group.worldToLocal(_h); PR.treat.position.copy(_h); PR.treat.rotation.set(0, p.a + p.look, 0.3); } }
+  if (p === PPL.Emily && LEASHF) LEASHF(b, !!LIVE.leash); }
+function hideAll() { if (PR.treat) PR.treat.visible = false; for (const p of [PPL.Mark, PPL.Emily]) { if (p.b) { p.b.hide(); p.b.lookAt = null; p.b.mood = undefined; } p.vis = false; } if (PR.hbook) for (const h of PR.hbook) h.visible = false; }
 function place(p, S, clip) { p.u = S.u; p.v = S.v; p.y = S.y || 0; p.a = S.a; p.seat = S; p.clip = clip; }
 function init() { LIVE.init = true; if (!G.built) buildGrid(); buildProps(); const M = PPL.Mark, E = PPL.Emily;
   if (LIVE.fromEnd) { place(M, SEAT.couchM, 'doze'); place(E, SEAT.couchE, 'doze'); start(M, 'dozeCouch', A.dozeCouch(M)); start(E, 'dozeCouch', A.dozeCouch(E)); LIVE.sh = rnd(60, 100); if (window.__mikoStory && window.__mikoStory.SP) {} }
@@ -535,17 +596,19 @@ function homeAgain() { const ey = APT.entryYaw || 0, ex = APT.entry ? APT.entry[
   const at = (f, l) => { const [u, v] = APT.toLocal(ex + Math.sin(ey) * f + Math.cos(ey) * l, ez + Math.cos(ey) * f - Math.sin(ey) * l); return ((OK || G.ok) && nearestFree(u, v, 1.2)) || [u, v]; };
   const ang = Math.atan2(Math.sin(ey - APT.group.rotation.y), Math.cos(ey - APT.group.rotation.y));
   for (const [p, [u, v]] of [[PPL.Emily, at(1.7, -0.45)], [PPL.Mark, at(2.1, 0.5)]]) { p.co = null; p.seat = null; p.carry = null; p.react = 0; p.u = u; p.v = v; p.y = 0; p.a = ang; p.look = 0; p.clip = 'idle'; p.reset = true; p.next.length = 0; p.last = ''; p.vis = false; }
-  LIVE.shared = null; chatStop(); LIVE.sh = rnd(80, 140); LIVE.init = true; log('both', 'home from the walk'); }
+  LIVE.shared = null; chatStop(); LIVE.sh = rnd(80, 140); LIVE.init = true; LIVE.leash = false; LIVE.prep = null; log('both', 'home from the walk'); }
 const dreaming = () => { const z = window.__mikoDream; return !!(z && z.st && z.st !== 'idle'); };
 export function step(dt, END, person) {
   if (!APT.group || !APT.toLocal) return false; const st = window.__mikoStory, s = st && st.story && st.story(); if (!s || !s.end) return false;
+  if (BK.on && (!S.indoor || WALKF && WALKF.on())) barkStep(dt, false);
   if (WALKF && WALKF.on()) { const M = person('Mark'), E = person('Emily'); if (!M || !E || !M.ready || !E.ready) return false; END.after = true; LIVE.on = true; LIVE.shown = true; WALKF.step(dt, M, E); return true; }/* (out on the walk: homewalk.js has them) */
   if (!S.indoor) { if (LIVE.shown) { LIVE.shown = false; pauseOut(); } LIVE.on = false; return false; }/* (out: story.js hides them, END.after) */
   if (LIVE.dozeT > 0 && END.after) { LIVE.dozeT -= dt * LIVE.spd; LIVE.on = false; return false; }/* (just after the ending: story.js's own dozing pose a while) */
   const M = person('Mark'), E = person('Emily'); if (!M || !E || !M.ready || !E.ready) return false; PPL.Mark.b = M; PPL.Emily.b = E; END.after = true; LIVE.on = true;
   if (dreaming()) { if (LIVE.shown) { hideAll(); LIVE.shown = false; pauseOut(); } return true; }
   if (!LIVE.init) init(); LIVE.shown = true; LIVE.paused = S.menuOpen || dt === 0;
-  const d = dt * LIVE.spd; if (d > 0) { sim(d); propsStep(d); smokeStep(dt); } for (const p of [PPL.Mark, PPL.Emily]) draw(p, d); gtrLevel(); return true; }
+  barkSeen(); barkStep(dt, !S.cine && !S.tvFocus && !S.menuOpen); const ff = FF.held && FF.want() ? FF.k : 1; ffMark(ff > 1);/* (G held through a treat or the walk's start: time hurries) */
+  const d = dt * LIVE.spd * ff; if (d > 0) { sim(d); propsStep(d); smokeStep(dt); } for (const p of [PPL.Mark, PPL.Emily]) draw(p, d); gtrLevel(); return true; }
 function pauseOut() { hideAll(); if (GTR.el) GTR.el.pause(); for (const d of Object.values(BUB.els)) if (d) d.style.opacity = 0; }
 /* (the ending replayed, or the bubbles' frame clock): a small hook of its own after the people update */
 let lastB = performance.now();
@@ -558,6 +621,6 @@ HOOK.ends.push(() => { const now = performance.now(), dt = Math.min(0.05, (now -
 window.__mikoHome = { PPL, LOCKS, LOG, LIVE, G, SEAT, SPOT, BATH, PR, step, walk: () => WALKF ? WALKF.start() : false, walkAsk: () => { const tp = TOPICS.find(t => t.walk); const th = fillM(tp.v[0]); th.walk = true; LIVE.chat = { th, i: 0, t: 0.3, kind: 'tv', n: 3 }; return th.length; },/* (the walk's question asked now: the 50% roll after it) */ walkState: () => WALKF && WALKF.WK, topics: () => ({ BAGS, TOPN }), lockOut, buildGrid, route, nearestFree, hideBox,
   force: (who, act) => { const p = PPL[who]; if (!p) return false; return startSolo(p, act); },
   shared: (name, who) => startShared(name, who ? PPL[who] : undefined),
-  speed: k => { LIVE.spd = k || 1; return LIVE.spd; }, talk: who => talkTo(who), say: (who, t) => say(PPL[who], t),
+  speed: k => { LIVE.spd = k || 1; return LIVE.spd; }, treat: who => askTreat(who || 'Emily'), walkAsk2: who => askWalk(who || 'Emily'), bark: BK, ff: FF, talk: who => talkTo(who), say: (who, t) => say(PPL[who], t),
   state: () => ['Mark', 'Emily'].map(w => { const p = PPL[w]; return { who: w, act: p.act, clip: p.clip, u: +p.u.toFixed(2), v: +p.v.toFixed(2), y: +p.y.toFixed(2), seat: !!p.seat, carry: p.carry, locks: [...p.locks] }; }),
   acts: () => ({ solo: Object.keys(A), shared: Object.keys(SH) }) };

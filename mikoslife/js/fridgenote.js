@@ -12,7 +12,7 @@ import { addInteraction, goTo } from './flatact.js';
 import { AU } from './audio.js';
 
 export const NOTE = { u: 4.42, y: 1.08, v: 2.304, st: [4.42, 2.78], mesh: null, open: false, t: 0, read: 0 };
-const LINES = ['At work.', 'Be good.', 'Back tonight.'], SIG = 'M + E';
+const LINES = ['At work', 'Be good', 'Back tonight']/* (2026-12-13, the owner: they never end a line with a period) */, SIG = 'M + E';
 const HAND = '"Caveat", "Bradley Hand", "Segoe Print", cursive';
 /* the hand font: Google Fonts' Caveat, asked for once */
 if (!document.querySelector('link[data-caveat]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.caveat = '1'; l.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap'; document.head.appendChild(l); }

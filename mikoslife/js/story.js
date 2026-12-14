@@ -169,7 +169,7 @@ function homeward(dt) { const n = chapterNow(); if (n !== 4 || END.on) { if (hom
   learn('b-home-ending'); if (homeSet) homeRoute(false);
   /* home first: a moment in, nothing else going on, and they're at the door */
   const busy = (window.__mikoBusy && window.__mikoBusy()) || S.cine || S.menuOpen || S.waking || B.contains('pausemenu') || !B.contains('playing') || (document.getElementById('limbo') && +document.getElementById('limbo').style.opacity > 0.05);
-  inT = busy ? Math.min(inT, 0.5) : inT + dt; if (inT > 2.2) startEnding(); }
+  inT = busy ? Math.min(inT, 0.5) : inT + dt; if (inT > 4.2) startEnding(); }/* (2026-12-13, the owner: "he comes home and then he sees mark and emily come in shortly after": a few seconds home alone first) */
 
 // ---------------------------------------------------------------- the ending
 const END = { on: false, t: 0, replay: false, after: false, cam: null, lines: [], skip: -1, climbed: false, cr: -1 };
@@ -213,7 +213,7 @@ function endStep(dt) {
       const want = t < t0 || f < 0.97 ? yawL(u, v, z[0] - a[0], z[1] - a[1]) : yawL(u, v, SP.mikoHall[0] - u, SP.mikoHall[1] - v); b._yw = b._yw === undefined || t < t0 ? want : b._yw + Math.atan2(Math.sin(want - b._yw), Math.cos(want - b._yw)) * Math.min(1, dt * 5);
       b.lookAt = f > 0.5 ? dog.pos : null; put(b, moving ? 'walk' : t < t0 ? 'idle' : endClip, dt, moving ? vel / st : 1, p.x, p.y, p.z, b._yw); };
     walk(P.Emily, SP.emIn, 1.1, 0.95, t > 4.4 && t < 6.2 ? 'wave' : 'idle'); walk(P.Mark, SP.mkIn, 2.3, 0.9, t > 5.6 ? 'stretch' : 'idle');
-    if (crossed(4.3)) say(ENDING.door, 2600);
+    if (crossed(4.3)) say(ENDING.door, ENDING.door2 ? 1650 : 2600); if (ENDING.door2 && crossed(6.0)) say(ENDING.door2, 1500);/* (2026-12-13, the owner: both greet her) */
     if (t >= T_DOOR) {/* the couch: they're sitting, Miko on the floor in front, looking up at them */END.ph = 'couch'; END.cam = SP.camB; S.doorWant = false; hush(); placeMiko(SP.mikoFloor[0], SP.mikoFloor[1], 6.5, 8.15); }
     return; }
   if (END.ph === 'couch') {

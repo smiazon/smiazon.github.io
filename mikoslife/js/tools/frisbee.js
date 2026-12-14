@@ -10,10 +10,11 @@
 import { register } from '../inventory.js';
 import { S, THREE, scene, groundAt, solidAt } from '../core.js';
 import { AU } from '../audio.js';
-import { dog, people, birds } from '../actors.js';
+import { D, dog, people, birds } from '../actors.js';
 import { meshFor, pulse, mouthWorld, snapIn, onFrame } from './held.js';
 
-const F = { out: false, m: null, p: new THREE.Vector3(), v: new THREE.Vector3(), spin: 0, curve: 0, air: false, t: 0, lie: 0, streak: 0, best: 0, last: 0, rel: 0 };
+const F = { out: false, m: null, p: new THREE.Vector3(), v: new THREE.Vector3(), spin: 0, curve: 0, air: false, t: 0, lie: 0, streak: 0, best: 0, last: 0, rel: 0, leap: false, g: 0, jt: -1, snap: 0 };
+const JV = 5.0, JG = 15, JTOP = JV / JG, GATHER = 0.09, CATCH_H = 0.54 + JV * JV / (2 * JG);/* (her leap: 5 m/s up against actors.js's gravity 15, the top a third of a second up and 0.83 m high; the mouth there 1.37 m off the ground) */
 const _m = new THREE.Vector3();
 function mesh() { if (F.m) return F.m; const h = meshFor('frisbee'); F.m = new THREE.Mesh(h.geometry, h.material); F.m.userData.noFig = true; F.m.name = 'frisbee'; return F.m; }
 function say(t) { const m = document.getElementById('mode'); if (!m) return; m.textContent = t; m.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => { m.style.opacity = 0; }, 2000); }
@@ -35,8 +36,8 @@ function canThrow() { return !S.indoor && !S.fly && !window.__mikoFly && !dog.ri
 function use() { if (F.out) { if (!F.air && F.lie > 0) { F.lie = 99; } return; }/* (out and lying: G leaves it, it comes back by itself; nothing to do mid-air) */
   if (!canThrow()) { say(S.indoor ? 'Not in the flat' : 'Not here'); return; }
   pulse('frisbee', 0.42); F.rel = 0.17; }/* (the head winds back, then the flick: it leaves at the snap) */
-function release() { if (F.out) return; const m = mesh(); mouthWorld(F.p); const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw), sp = 8 + Math.min(3, dog.speed * 0.5);
-  F.v.set(fx * sp + fx * dog.speed * 0.4, 2.0, fz * sp + fz * dog.speed * 0.4); F.curve = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.8); F.spin = 0; F.air = true; F.out = true; F.t = 0; F.lie = 0;
+function release() { if (F.out) return; const m = mesh(); mouthWorld(F.p); const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw), sp = 6.2 + Math.min(2, dog.speed * 0.3);
+  F.v.set(fx * sp + fx * dog.speed * 0.3, 4.2, fz * sp + fz * dog.speed * 0.3);/* (up and gentle: an arc that hangs, then floats down to leaping height for her to run under) */ F.curve = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.8); F.spin = 0; F.air = true; F.out = true; F.t = 0; F.lie = 0;
   m.rotation.set(0, 0, 0); m.scale.setScalar(1); if (!m.parent) scene.add(m); m.visible = true; air(); F.last = performance.now(); loop(); }
 function home(quiet, snap = true) { if (snap) snapIn(); F.out = false; F.air = false; if (F.m) F.m.visible = false; if (!quiet) tock(0.05, 200); }
 function caught() { home(true); tock(0.09, 240); F.streak++; F.best = Math.max(F.best, F.streak); dog.happyT = Math.max(dog.happyT || 0, 2.2);
@@ -45,18 +46,19 @@ function caught() { home(true); tock(0.09, 240); F.streak++; F.best = Math.max(F
 let gen = 0; function loop(g = ++gen) { if (!F.out || g !== gen) return; requestAnimationFrame(() => loop(g)); const now = performance.now(), dt = Math.min(0.05, (now - F.last) / 1000); F.last = now; if (!dt) return; step(dt); }
 function step(dt) { const m = F.m; F.t += dt;
   if (F.air) { const hs = Math.hypot(F.v.x, F.v.z), lift = Math.min(9.4, 0.135 * hs * hs);/* (lift with the speed: it glides, then sinks as it slows) */
-    F.v.y += (lift - 9.8) * dt; F.v.y *= Math.exp(-dt * 0.6); F.v.y = Math.max(F.v.y, hs > 1.5 ? -1.4 : -4);/* (a spinning disc going forward floats down: time to run under it) */ const dr = Math.exp(-dt * 0.32); F.v.x *= dr; F.v.z *= dr;
+    F.v.y += (lift - 9.8) * dt; F.v.y *= Math.exp(-dt * 0.6); F.v.y = Math.max(F.v.y, hs > 1.2 ? -1.15 : -4);/* (a spinning disc going forward floats down: time to run under it) */ const dr = Math.exp(-dt * 0.32); F.v.x *= dr; F.v.z *= dr;
     const sx = -F.v.z / (hs || 1), sz = F.v.x / (hs || 1); F.v.x += sx * F.curve * dt * Math.min(1, F.t); F.v.z += sz * F.curve * dt * Math.min(1, F.t);/* (the curve, as the spin goes) */
     const nx = F.p.x + F.v.x * dt, nz = F.p.z + F.v.z * dt, ny = F.p.y + F.v.y * dt;
     if (solidAt(nx, nz, ny, 0.1)) { F.v.x *= -0.25; F.v.z *= -0.25; F.v.y = Math.min(F.v.y, 0); tock(0.04, 160); } else { F.p.x = nx; F.p.z = nz; } F.p.y = ny;
     F.spin += dt * 19; m.rotation.set(0, 0, 0); m.rotateY(F.spin); const bank = F.curve * 0.12, pitch = Math.atan2(F.v.y, hs) * 0.4; m.rotation.x = pitch; m.rotation.z = bank;
     // she leaps for it, and catches it near her mouth
     mouthWorld(_m); const d3 = _m.distanceTo(F.p), dx = F.p.x - dog.pos.x, dz = F.p.z - dog.pos.z, dh = Math.hypot(dx, dz), hy = F.p.y - dog.pos.y, ahead = (dx * Math.sin(dog.yaw) + dz * Math.cos(dog.yaw)) / (dh || 1);
-    if (dog.grounded) F.leap = false;
-    if (F.t > 0.35 && d3 < (F.leap ? 0.62 : 0.46)) { caught(); return; }/* (a generous mouth: a game, not a test; wider mid-leap) */
-    const hd = Math.sin(dog.yaw), hz = Math.cos(dog.yaw), close = Math.max(0.5, (dog.speed || 0) - (F.v.x * hd + F.v.z * hz)), tc = Math.min(0.45, Math.max(0.12, (dh - 0.27) / close));
-    if (F.t > 0.35 && dog.grounded && !F.leap && ahead > 0.3 && dh < 0.5 + close * 0.45 && hy > 0.6 && hy < 1.9 && F.v.y < 0.5 && !dog.ride) {
-      const need = hy + F.v.y * tc - 0.54; if (need > 0.08) { dog.vy = Math.min(6, Math.max(2.4, (need + 7.5 * tc * tc) / tc)); dog.grounded = false; F.leap = true; } }/* (the leap, timed: up to where the disc will be when she gets there, gravity 15 as in actors.js) */
+    if (F.leap && dog.grounded && F.g <= 0 && F.jt > 0.1) { F.leap = false; F.jt = -1; }/* (landed without it) */
+    if (F.leap && F.jt >= 0) { const w = Math.min(1, F.jt / JTOP); F.p.lerp(_m, Math.min(1, dt * (3 + 22 * w * w))); if (F.jt >= JTOP - 0.04 && _m.distanceTo(F.p) < 0.5) { F.snap = 0.22; caught(); return; } }/* (in the air she meets it: the disc drawn the last bit into her mouth, taken at the top) */
+    else if (!F.leap && F.t > 0.35 && d3 < 0.46) { caught(); return; }/* (low throws: taken on the ground, the fallback) */
+    if (!F.leap && F.t > 0.5 && F.v.y < 0 && dog.grounded && !dog.ride && !dog.skate) { const T = GATHER + JTOP, hd = Math.sin(dog.yaw), hz = Math.cos(dog.yaw), run = Math.min(dog.speed || 0, 9) * 0.85;
+      const px = F.p.x + F.v.x * T, pz = F.p.z + F.v.z * T, py = F.p.y + F.v.y * T, mx = dog.pos.x + hd * (run * T + 0.3), mz = dog.pos.z + hz * (run * T + 0.3), gap = Math.hypot(px - mx, pz - mz), up = py - dog.pos.y;
+      if (gap < 1.1 && up > CATCH_H - 0.35 && up < CATCH_H + 0.45) { F.leap = true; F.g = GATHER; F.jt = -1; } }/* (she reads it: where it will be when she is at the top, close enough and at leaping height: she gathers) */
     const gy = groundAt(F.p.x, F.p.z, F.p.y + 0.3, 0.05); if (F.p.y <= gy + 0.012) { F.p.y = gy + 0.012; F.air = false; F.lie = 0.0001; F.streak = 0; F.v.y = 0; tock(0.035, 150); }/* (missed: it lands, the streak is over) */
     for (const b of birds || []) { if (b.kind !== 'pigeon' || b.state !== 'ground' || !b.g || !b.g.visible) continue; if (Math.hypot(b.pos.x - F.p.x, b.pos.z - F.p.z) < 1.5 && F.p.y - b.pos.y < 1) { if (!(b.scare > 0)) b.scare = 0.05 + Math.random() * 0.25; } }/* (pigeons under it lift off) */ }
   else {/* sliding to a stop, flat, then lying there */ const f = Math.exp(-dt * 4); F.v.x *= f; F.v.z *= f; const nx = F.p.x + F.v.x * dt, nz = F.p.z + F.v.z * dt; if (!solidAt(nx, nz, F.p.y + 0.05, 0.1)) { F.p.x = nx; F.p.z = nz; }
@@ -65,7 +67,15 @@ function step(dt) { const m = F.m; F.t += dt;
     if (F.lie > 30 || Math.hypot(F.p.x - dog.pos.x, F.p.z - dog.pos.z) > 150 || S.indoor) { home(false, false); return; }/* (left: back by itself, with its toss) */ }
   m.position.copy(F.p); }
 setInterval(() => { if (F.out && performance.now() - F.last > 400) loop(); }, 400);/* (a stopped frame chain started again) */
-onFrame(dt => { if (F.rel > 0 && (F.rel -= dt) <= 0) { F.rel = 0; release(); } });/* (the flick on the game's own clock, not a timer: it waits through a pause) */
+onFrame(dt => { if (F.rel > 0 && (F.rel -= dt) <= 0) { F.rel = 0; release(); } });
+/* the leap's body: a quick gather (down on her haunches), the spring, front paws up and tucked, hind legs long, nose up; the head snaps on the bite */
+onFrame((dt, t, add) => { if (!D.legs) return; const L = D.legs;
+  if (F.g > 0) { F.g -= dt; const c = Math.sin(Math.min(1, 1 - F.g / GATHER) * Math.PI * 0.5); add(D.body.rotation, 'x', 0.12 * c); add(L[2].hip.rotation, 'x', -0.35 * c); add(L[3].hip.rotation, 'x', -0.35 * c); add(L[2].knee.rotation, 'x', 0.5 * c); add(L[3].knee.rotation, 'x', 0.5 * c);
+    if (F.g <= 0) { if (F.leap && dog.grounded) { dog.vy = JV; dog.grounded = false; F.jt = 0; } else F.leap = false; } }
+  else if (F.jt >= 0 || F.air2 > 0) { if (F.jt >= 0) F.jt += dt; const air = !dog.grounded; if (!air && F.jt > 0.1) F.leap = false; const k = air ? Math.min(1, (F.jt >= 0 ? F.jt : JTOP) / 0.12) : 0; F.air2 = air ? 1 : Math.max(0, (F.air2 || 0) - dt * 6); const s = air ? k : F.air2;
+    add(D.body.rotation, 'x', -0.26 * s); for (const i of [0, 1]) { add(L[i].hip.rotation, 'x', -1.3 * s); add(L[i].knee.rotation, 'x', 1.55 * s); } for (const i of [2, 3]) { add(L[i].hip.rotation, 'x', 0.55 * s); add(L[i].knee.rotation, 'x', -0.2 * s); }
+    if (!air && F.air2 <= 0 && !F.leap) F.jt = -1; }
+  if (F.snap > 0) { F.snap -= dt; const w = Math.sin((1 - F.snap / 0.22) * Math.PI); add(D.head.rotation, 'x', 0.32 * w); } });/* (the flick on the game's own clock, not a timer: it waits through a pause) */
 register({ id: 'frisbee', name: 'Frisbee', takes: ['mouth', 'paws'],
   icon: '<ellipse cx="24" cy="26" rx="17" ry="7"/><path d="M7 26c0 4 7.6 7 17 7s17-3 17-7"/><ellipse cx="24" cy="24.6" rx="8" ry="3"/><path d="M33 13c3 1 5 2.6 6 4.5M29 10.5c1.5.3 2.8.8 4 1.4"/>',
   active: () => F.out, use, stop: () => { if (F.out) home(true, false); F.rel = 0; } });

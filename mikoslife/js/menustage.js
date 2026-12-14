@@ -20,7 +20,7 @@ const css = document.createElement('style'); css.textContent = `
 #mstage{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block}
 #mstagewrap{position:fixed;inset:0;z-index:59;background:#f1ece1;opacity:0;transition:opacity .6s ease;pointer-events:none}
 #mstagewrap.on{opacity:1}#mstagewrap.out{opacity:0;transition:opacity 1.2s ease}
-#mstagewrap.boot{position:absolute;z-index:3;transition:opacity 1.6s ease}/* (over the film and its bars, under the title as it fades) */
+#mstagewrap.boot{position:absolute;z-index:3;opacity:1;transition:none}/* (over the film and its bars, there at once: 2026-12-14, the owner: the film and the song stop the moment the menu comes) */
 /* the word under the spiral: "Loading", then one dot, two, three, then none again (0.4 s a step, CSS so it steps while the city builds) */
 #mstagewrap .mword{position:absolute;left:0;right:0;top:calc(46% + min(40vw, 18vh, 140px) + 30px);text-align:center;font:italic 400 19px/1 'IM Fell English','Cormorant Garamond',Georgia,serif;letter-spacing:.02em;color:#1d1b18;opacity:0;transition:opacity .6s ease;pointer-events:none;z-index:1}
 #mstagewrap.ld .mword{opacity:.8;transition-delay:.45s}
@@ -105,13 +105,14 @@ function inkMain(post) {
   function wander(g, t, dt) {
     const H = P.hist; if (P.rm) { if (!H.length) for (let s = 0; s < 760; s += 3) { const p = wanderAt(s + 300); H.push(p[0], p[1]); } }
     else { P.s += 36 * dt; const p = wanderAt(P.s); const n = H.length; if (!n || Math.hypot(p[0] - H[n - 2], p[1] - H[n - 1]) > 2.5) { H.push(p[0], p[1]); if (H.length > 560) H.splice(0, 2); } }
-    const n = H.length / 2; if (n < 3) return; const vis = new Float32Array(n); for (let i = 0; i < n; i++) vis[i] = clamp(outside(H[i * 2], H[i * 2 + 1]) / 22, 0, 1);
+    const n = H.length / 2; if (n < 3) return; const vis = new Float32Array(n), yT = P.title ? P.title.y + P.title.h * 0.3 : P.H * 0.24;
+    for (let i = 0; i < n; i++) vis[i] = clamp(outside(H[i * 2], H[i * 2 + 1]) / 22, 0, 1) * clamp((H[i * 2 + 1] - yT + 60) / 60, 0, 1);/* (nothing drawn above the title: 2026-12-14, the owner: "in the main menu i dont like the drawing in the top"; the line slips out of sight up there) */
     const S = clamp(Math.min(P.W, P.H) / 800, 0.7, 1.2); g.globalAlpha = P.mA * 0.82;
     ribbon(g, H, (i, u, a) => 2.2 * S * (0.55 + 0.45 * Math.abs(Math.sin(a + 0.75))) * Math.pow(u, 0.8) * vis[i] * (0.8 + 0.3 * nz(i * 0.05 + t * 0.1)), P.pat, 0);
   }
   /* 3. ink blooming in the margin: a pale wash that spreads, a darker heart, a tide line at its edge, then it fades back into the paper */
   function blooms(g, t) {
-    if (!P.rm && t > P.nextBl && P.bl.length < 3 && P.W > 0) { for (let k = 0; k < 14; k++) { const x = 30 + rnd() * (P.W - 60), y = 30 + rnd() * (P.H - 60), R = 12 + rnd() * 26; if (outside(x, y) < R + 30) continue;
+    if (!P.rm && t > P.nextBl && P.bl.length < 3 && P.W > 0) { for (let k = 0; k < 14; k++) { const x = 30 + rnd() * (P.W - 60), y = 30 + rnd() * (P.H - 60), R = 12 + rnd() * 26; if (outside(x, y) < R + 30 || (P.title && y < P.title.y + P.title.h + R)) continue;
       P.bl.push({ x, y, R, born: t, acc: rnd() < 0.34, p: [rnd() * 7, rnd() * 7, rnd() * 7], a: 0.06 + rnd() * 0.05 }); break; } P.nextBl = t + 6 + rnd() * 6; }
     for (let i = P.bl.length - 1; i >= 0; i--) { const b = P.bl[i], e = t - b.born, life = 15; if (e > life) { P.bl.splice(i, 1); continue; }
       const k = 1 - Math.pow(1 - Math.min(1, e / 3.2), 3), al = b.a * Math.min(1, e / 0.6) * (1 - ease((e - 9) / 6)), pat = b.acc ? P.acc : P.pat;
@@ -159,7 +160,9 @@ function inkMain(post) {
     if (P.paper) P.paper.width = P.paper.height = 0; P.paper = makePaper(); P.pat = inkTile([29, 27, 24], 11); P.acc = inkTile(P.accRGB || [46, 127, 122], 23); P.hist = []; }
   return m => {
     switch (m.k) {
-      case 'init': P.cv = m.cv; P.g = P.cv.getContext('2d', { alpha: false }); P.rm = !!m.rm; P.accRGB = m.acc; P.t0 = performance.now(); sd = 1 + Math.floor(Math.random() * 1e6); size(m); P.on = true; raf(frame); break;
+      case 'init': P.cv = m.cv; P.g = P.cv.getContext('2d', { alpha: false }); P.rm = !!m.rm; P.accRGB = m.acc; P.t0 = performance.now(); sd = 1 + Math.floor(Math.random() * 1e6); size(m);
+        { const mm = Math.max(24, Math.min(P.W, P.H) * 0.07), w = P.W - 2 * mm, h = P.H - 2 * mm, r = Math.min(w, h) * 0.22; P.s = (w - 2 * r) + Math.PI * r / 2 + (h - 2 * r) * 0.3; }/* (the line starts on the right side, below the title, and draws in at once) */
+        P.on = true; raf(frame); break;
       case 'size': if (P.cv) size(m); break;
       case 'rects': P.title = m.title; P.avoid = m.avoid || []; P.hideT = !!m.hideT; break;
       case 'path': { const pts = m.pts; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); y0 = Math.min(y0, pts[i + 1]); y1 = Math.max(y1, pts[i + 1]); }
@@ -275,14 +278,17 @@ window.__mstage = { stageUp, showStage, hideStage, stageLoad, stageLayout, send:
 function bootStage() {
   const ld = document.getElementById('loading'); if (ST.mode || !ld || ld.style.display === 'none' || document.body.classList.contains('playing')) return;
   const w = ST.wrap = document.createElement('div'); w.id = 'mstagewrap'; w.className = 'boot'; ld.appendChild(w); begin(w, 'boot');
-  requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('on')));
-  const v = document.getElementById('introVid'); setTimeout(() => { if (ST.wrap === w && v && !document.body.classList.contains('playing')) v.pause(); }, 1900);/* (the film under a covered page: no need to decode it) */
+  w.classList.add('on');
+  filmOut();/* (2026-12-14, the owner: "the intro video and audio should stop instantly when we change to the main menu, so they don't blend over each other") */
   ST.iv = setInterval(() => { if (document.body.classList.contains('playing') && !ST.musicOut) { ST.musicOut = true; stopMenuMusic(2.4); } if (!ld.isConnected || ld.style.display === 'none') dispose(); }, 250);/* (the guitar bows out as the game starts; all of it let go once #loading is gone) */
-  startMenuMusic(); songOut(2.6);
+  songOut(); startMenuMusic();
 }
-function songOut(sec) {
+/* the cut: the owner's song and the film stop at once, their sources let go (nothing of them can start again under the menu) */
+function songOut() {
   const a = document.getElementById('introMusic'); if (!a) return; window.__introOver = true;/* (a late media.json answer won't set it again: index.html) */
-  const bye = () => { a.pause(); a.removeAttribute('src'); try { a.load(); } catch (e) {} };
-  if (a.paused || !a.currentSrc) return bye(); const v0 = a.volume, t0 = performance.now();
-  const iv = setInterval(() => { const u = Math.min(1, (performance.now() - t0) / (sec * 1000)); a.volume = Math.max(0, v0 * Math.cos(u * Math.PI / 2)); if (u >= 1) { clearInterval(iv); bye(); a.volume = v0; } }, 40);
+  try { a.pause(); a.currentTime = 0; } catch (e) {} a.removeAttribute('src'); try { a.load(); } catch (e) {}
+}
+function filmOut() {
+  const v = document.getElementById('introVid'); if (!v) return; v.onerror = null; v.dataset.fb = '1';/* (no fallback source when it is let go) */
+  try { v.pause(); } catch (e) {} v.removeAttribute('src'); try { v.load(); } catch (e) {} v.style.visibility = 'hidden';
 }

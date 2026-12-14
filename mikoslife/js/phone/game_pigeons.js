@@ -9,7 +9,7 @@ export function pigeons(cv, P) {
   const MX = 24;/* (where she runs, in units from the left; the screen is 100 wide) */
   const U = () => cv.width / 100, GH = () => cv.height / U();
   function reset() { st = 'play'; X = 0; sp = 34; y = 0; vy = 0; air = 0; jumps = 0; roofs = [{ x: -10, w: 90, h: 0 }]; birds = []; feathers = []; endK = 0; while (roofs[roofs.length - 1].x < 300) addRoof(); }
-  function addRoof() { const L = roofs[roofs.length - 1], lvl = Math.min(1, X / 3000), gap = R(9, 16 + lvl * 10), w = R(40, 80) - lvl * 15, h = Math.max(-8, Math.min(10, L.h + R(-6, 6)));
+  function addRoof() { const L = roofs[roofs.length - 1], lvl = Math.min(1, X / 3000), gap = R(9, 16 + lvl * 10), w = R(40, 80) - lvl * 15, h = Math.max(-8, Math.min(10, L.h + R(-1, 1) * (2 + 4 * lvl)));/* (gentle steps at first) */
     const r = { x: L.x + L.w + gap, w, h, hue: [14, 28, 200, 340, 40][Math.floor(Math.random() * 5)] }; roofs.push(r);
     if (Math.random() < 0.55 + lvl * 0.3) birds.push({ x: r.x + R(15, w - 10), y: r.h, fly: 0, ph: R(0, 6), gone: 0 });
     if (Math.random() < 0.2 + lvl * 0.35) birds.push({ x: r.x + R(0, w), y: r.h + R(13, 17), fly: 1, ph: R(0, 6), gone: 0 }); }
@@ -47,7 +47,7 @@ export function pigeons(cv, P) {
     for (const b of birds) { if (b.gone > 0.5) continue; b.ph += dt * 4; pigeon((b.x - X) * u, sy(b.y), u * 1.3, b.fly, b.ph, b.gone ? 1 - b.gone * 2 : 1); }
     c.fillStyle = '#c8ccd8'; for (const f of feathers) { c.globalAlpha = 1 - f.t / 1.2; c.fillRect((f.x - X) * u, sy(f.y), u * 0.9, u * 0.4); } c.globalAlpha = 1;
     dogSide(c, MX * u, sy(y), u * 1.3, 1, t, { run: air ? 0.2 : 1, rate: 8 + sp * 0.2, sq });
-    hud(c, W, H, Math.floor(X / 4), best, 'm');
+    hud(c, W, H, Math.floor(X / 4), best);
     if (st === 'title') title(c, W, H, 'Pigeon Dash', 'Jump the gaps and the pigeons'); else if (st === 'over') card(c, W, H, Math.floor(X / 4), line, endK); }
   const off = listen(cv, { pointerdown: () => { if (st !== 'play') { if (st === 'title' || endK > 0.6) reset(); return; } jump(); }, pointerup: () => { hold = 0; }, pointercancel: () => { hold = 0; } });
   return { tick: draw, key(code, d) { const j = code === 'Space' || code === 'ArrowUp' || code === 'KeyW' || code === 'Enter'; if (!j) return; if (!d) { hold = 0; return; }

@@ -418,8 +418,8 @@ export function createConsole(canvas, audio, host = {}) {
   // the Dogbox mark (2026-12-14, the owner: "change the xbox360 to dogbox360"): Miko's face, our own: a round amber head, floppy brown ears,
   // a cream muzzle, a dark nose and two bright eyes, a red tuque's band across the brow
   function orbC() { if (ORB) return ORB; const o = off(128, 128), g = o.getContext('2d'); g.translate(64, 66);
-    g.fillStyle = '#6a3a1e'; for (const s of [-1, 1]) { g.save(); g.translate(s * 40, -22); g.rotate(s * 0.55); g.beginPath(); g.ellipse(0, 22, 13, 30, 0, 0, 6.2832); g.fill(); g.restore(); }
-    let gr = g.createRadialGradient(-14, -22, 6, 0, 0, 52); gr.addColorStop(0, '#ffc477'); gr.addColorStop(.6, '#e08a3a'); gr.addColorStop(1, '#a85a22'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, 44, 46, 0, 0, 6.2832); g.fill();
+    g.fillStyle = '#8a4a24'; for (const s of [-1, 1]) { g.save(); g.translate(s * 44, -10); g.rotate(s * 0.28); g.beginPath(); g.ellipse(0, 16, 13, 28, 0, 0, 6.2832); g.fill(); g.restore(); }/* (her floppy ears, out past the head) */
+    let gr = g.createRadialGradient(-14, -22, 6, 0, 0, 52); gr.addColorStop(0, '#ffc477'); gr.addColorStop(.6, '#e08a3a'); gr.addColorStop(1, '#a85a22'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, 38, 44, 0, 0, 6.2832); g.fill();
     g.fillStyle = '#d8343c'; g.beginPath(); g.ellipse(0, -36, 36, 14, 0, Math.PI, 6.2832); g.closePath(); g.fill(); g.fillStyle = '#f4efe4'; g.fillRect(-36, -38, 72, 7);
     g.fillStyle = '#f6e6cc'; g.beginPath(); g.ellipse(0, 22, 24, 18, 0, 0, 6.2832); g.fill();
     g.fillStyle = '#20140e'; g.beginPath(); g.ellipse(0, 12, 9, 6.5, 0, 0, 6.2832); g.fill(); for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 17, -8, 5.5, 0, 6.2832); g.fill(); }

@@ -33,7 +33,8 @@ export function treats(cv, P) {
     const W = cv.width, H = cv.height, u = U();
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#f0a06a'); g.addColorStop(0.55, '#c86a7a'); g.addColorStop(1, '#4a3a6a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
     // the bakery: a striped awning across the top, a window glow, the pavement
-    c.fillStyle = '#3a2a3a'; c.fillRect(0, H * 0.22, W, H * 0.5); c.fillStyle = 'rgba(255,200,120,.35)'; c.fillRect(W * 0.12, H * 0.3, W * 0.3, H * 0.25); c.fillRect(W * 0.58, H * 0.3, W * 0.3, H * 0.25);
+    c.fillStyle = '#3a2a3a'; c.fillRect(0, H * 0.22, W, H * 0.5); for (const wx of [0.12, 0.58]) { const gw = c.createLinearGradient(0, H * 0.3, 0, H * 0.55); gw.addColorStop(0, '#ffd890'); gw.addColorStop(1, '#e89a50'); c.fillStyle = gw; c.fillRect(W * wx, H * 0.3, W * 0.3, H * 0.25);
+      c.fillStyle = '#a8642e'; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(W * (wx + 0.06 + i * 0.09), H * 0.5, W * 0.04, H * 0.014, 0, 0, 7); c.fill(); } c.fillStyle = '#6a3a2a'; c.fillRect(W * wx, H * 0.515, W * 0.3, H * 0.006); c.fillRect(W * (wx + 0.148), H * 0.3, W * 0.006, H * 0.25); }/* (the bakery's windows: warm, loaves on the sill) */
     for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#f4ece0' : '#d8443c'; c.beginPath(); c.moveTo(i * W / 10, H * 0.14); c.lineTo((i + 1) * W / 10, H * 0.14); c.lineTo((i + 1) * W / 10, H * 0.21); c.quadraticCurveTo((i + 0.5) * W / 10, H * 0.24, i * W / 10, H * 0.21); c.fill(); }
     c.fillStyle = '#6a5a6a'; c.fillRect(0, H - 12 * u, W, 12 * u); c.fillStyle = '#5a4a5a'; for (let x = 0; x < 100; x += 12) c.fillRect(x * u, H - 12 * u, 0.4 * u, 12 * u);
     for (const o of items) treat(o.x * u, o.y * u, u * 1.4, o.k, o.r);

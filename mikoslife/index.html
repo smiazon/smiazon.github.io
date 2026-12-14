@@ -263,7 +263,7 @@ const P=[
  {n:'Indigo and coral',d:'#1b1d55',m:'#5b4fa2',l:'#ff7f6b',ink:'#191a40'},
  {n:'Ink blue and rose',d:'#132d55',m:'#4d709c',l:'#f5aebd',ink:'#13243f'},
  {n:'Teal and peach',d:'#0a3a48',m:'#3a8a8c',l:'#ffbd90',ink:'#0c2c36'}];
-const q=new URLSearchParams(location.search).get('pal'),i=q!==null&&P[+q]?+q:Math.floor(Math.random()*P.length),p=P[i];window.__introPal=Object.assign({i},p,{acc:p.m});
+const q=new URLSearchParams(location.search).get('pal'),i=q!==null&&P[+q]?+q:Math.floor(Math.random()*P.length),p=P[i];window.__introPal=Object.assign({i},p,{acc:p.m});window.__introPals=P;/* (the end roll prints the film again in another of these: js/menu.js filmPrint) */
 const h=c=>[1,3,5].map(k=>(parseInt(c.substr(k,2),16)/255).toFixed(3)),D=h(p.d),M=h(p.m),L=h(p.l);
 ['ipalR','ipalGg','ipalB'].forEach((id,k)=>{const e=document.getElementById(id);if(e)e.setAttribute('tableValues',`${D[k]} ${D[k]} ${M[k]} ${L[k]} ${L[k]}`);});
 const r=document.documentElement.style;r.setProperty('--ip-d',p.d);r.setProperty('--ip-m',p.m);r.setProperty('--ip-l',p.l);r.setProperty('--ip-ink',p.ink);}</script>
@@ -1940,6 +1940,19 @@ html:root body #credits .end button{font:500 15px/1 var(--cic)!important;letter-
 html:root body #credits .end button.more{color:#f3ede2!important;background:#1d1b18!important;box-shadow:0 0 0 1px rgba(243,237,226,.3),0 8px 22px rgba(0,0,0,.4)!important}
 html:root body #credits .end button:is(:hover,:focus-visible){outline:1px solid rgba(243,237,226,.8)!important;outline-offset:4px}
 html:root body #credits .skip{font:500 13px var(--cic)!important;letter-spacing:.2em!important;color:#f6f0e3!important;opacity:.8}
+/* ---- the pre-credits title card (menu.js playCredits, under the guitar): the paper, the hound drawn, the name in ink */
+html:root body #credits .pre{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--ek-grain,none),#f1ece1;color:#1d1b18;opacity:0;transition:opacity 1.4s ease;pointer-events:none;text-align:center;padding:0 20px}
+html:root body #credits .pre.on{opacity:1}
+html:root body #credits .pre svg{width:min(150px,34vw);height:auto;overflow:visible;filter:url(#mkwob);margin-bottom:10px}
+html:root body #credits .pre path{fill:none;stroke:#1d1b18;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 1;stroke-dashoffset:1;vector-effect:non-scaling-stroke}
+html:root body #credits .pre.on path{animation:cdDraw 2.6s .5s cubic-bezier(.4,.1,.3,1) forwards}
+html:root body #credits .pre h2{margin:0;font:400 min(14vw,92px)/1 var(--cif);letter-spacing:-.005em;filter:url(#mminkT);opacity:0;transition:opacity 1.6s 1.6s}
+html:root body #credits .pre p{margin:10px 0 0;font:italic 400 min(5.4vw,24px)/1.3 var(--cic);color:#57514a;opacity:0;transition:opacity 1.6s 2.6s}
+html:root body #credits .pre.on :is(h2,p){opacity:1}
+/* ---- the roll's film: the intro film printed again in the intro's inks, full frame under the sheet */
+html:root body #credits video.film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:url(#ipal);opacity:0;transition:opacity 2.4s ease;pointer-events:none}
+html:root body #credits video.film.on{opacity:1}
+@media (prefers-reduced-motion:reduce){html:root body #credits .pre path{stroke-dashoffset:0;animation:none}}
 @media (prefers-reduced-motion:reduce){.cdood path{stroke-dashoffset:0}.cdood.on path{animation:none}}
 </style>
 </body>

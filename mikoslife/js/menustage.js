@@ -28,6 +28,15 @@ const css = document.createElement('style'); css.textContent = `
 #mstagewrap .mword i{display:inline-block;width:3.4px;height:3.2px;margin-right:3.6px;border-radius:50% 46% 52% 48%;background:#1d1b18;opacity:0;animation:mwd1 1.6s step-end infinite}
 #mstagewrap .mword i:nth-child(2){animation-name:mwd2;border-radius:46% 52% 48% 50%}#mstagewrap .mword i:nth-child(3){animation-name:mwd3}
 @keyframes mwd1{0%{opacity:0}25%{opacity:1}100%{opacity:1}}@keyframes mwd2{0%{opacity:0}50%{opacity:1}100%{opacity:1}}@keyframes mwd3{0%{opacity:0}75%{opacity:1}100%{opacity:1}}
+/* the tips under "Loading" (2026-12-14, the owner: the loading screen tips in ink too): one short line at a time, a pen mark drawn before it, a slow fade between */
+#mstagewrap .mtip{position:absolute;left:24px;right:24px;top:calc(46% + min(40vw, 18vh, 140px) + 74px);display:flex;justify-content:center;align-items:center;gap:10px;font:italic 400 17px/1.3 'Cormorant Garamond',Georgia,serif;color:#3a3530;opacity:0;transition:opacity .9s ease;pointer-events:none;z-index:1;text-align:center}
+#mstagewrap .mtip.on{opacity:.85}
+#mstagewrap .mtip svg{flex:none;width:22px;height:10px;overflow:visible}
+#mstagewrap .mtip path{fill:none;stroke:#1d1b18;stroke-width:1.3;stroke-linecap:round;stroke-dasharray:1 1;stroke-dashoffset:1}
+#mstagewrap .mtip.on path{animation:mtipd .8s .15s cubic-bezier(.4,.1,.3,1) forwards}
+@keyframes mtipd{to{stroke-dashoffset:0}}
+@media (max-height:560px){#mstagewrap .mtip{display:none}}
+@media (prefers-reduced-motion:reduce){#mstagewrap .mtip path{stroke-dashoffset:0;animation:none!important}}
 body.mstageon #achtoast,body.mstageon #toast{visibility:hidden!important}
 body.mstageon #loading .ld,body.mstageon #loading .place,body.mstageon #loading .ldhint{opacity:0!important}`;
 document.head.appendChild(css);
@@ -212,10 +221,19 @@ window.__ldStep = (k, u = 0) => {
 /* main.js enterGame waits on this before it fades the page: the spiral finishes, the nib lifts */
 window.__inkDone = () => { window.__ldStep('done'); if (!ST.send || ST.mode !== 'boot') return Promise.resolve(); return new Promise(r => { const to = setTimeout(() => { ST.onDrawn = null; r(); }, 2500); ST.onDrawn = () => { clearTimeout(to); ST.onDrawn = null; r(); }; }); };
 /* the choice made (boot): the menu's ink lifts and the loading line begins from nothing */
-export function stageLoad() { if (ST.send) ST.send({ k: 'load' }); if (ST.wrap) ST.wrap.classList.add('ld'); }
+export function stageLoad() { if (ST.send) ST.send({ k: 'load' }); if (ST.wrap) ST.wrap.classList.add('ld'); tipsGo(); }
+/* the tips: short, true whatever the keys are bound to, never the same twice in a row */
+const TIPS = ['Lost? Sniff and follow your nose.', 'Sit still. Shy ones come closer.', 'Find places, earn new glasses.', 'Long way? Take the Métro.', 'Stuck? Esc, then Stuck.', 'Photos go in the album.'];
+function tipsGo() {
+  const w = ST.wrap; if (!w || w.querySelector('.mtip')) return; const el = document.createElement('div'); el.className = 'mtip'; el.setAttribute('aria-live', 'off'); w.appendChild(el);
+  let i = Math.floor(Math.random() * TIPS.length);
+  const show = () => { if (!el.isConnected) return clearInterval(ST.tipIv); i = (i + 1) % TIPS.length; el.classList.remove('on');
+    setTimeout(() => { if (!el.isConnected) return; el.innerHTML = `<svg viewBox="0 0 22 10" aria-hidden="true"><path pathLength="1" d="M1 6.5C4 3.5 6.5 3 9 5.2S14 8 16.5 5.4 20 3.2 21 3.6"/></svg><span></span>`; el.lastChild.textContent = TIPS[i]; void el.offsetWidth; el.classList.add('on'); }, el.textContent ? 950 : 0); };
+  clearInterval(ST.tipIv); setTimeout(show, 1400); ST.tipIv = setInterval(show, 6200);
+}
 /* (from the game: New game or Continue) the same line, over the real work left: the reset, then the town drawn again till it runs smooth */
 export async function stageLoadGame() {
-  if (!ST.wrap || ST.mode !== 'game' || !ST.send) return; Object.assign(PR, { rank: 0, lo: 0, hi: 0, tau: 1, log: [] }); ST.send({ k: 'load', reset: true }); ST.wrap.classList.add('ld'); prog(1, 0.05, 0.5, 0.4);
+  if (!ST.wrap || ST.mode !== 'game' || !ST.send) return; Object.assign(PR, { rank: 0, lo: 0, hi: 0, tau: 1, log: [] }); ST.send({ k: 'load', reset: true }); ST.wrap.classList.add('ld'); tipsGo(); prog(1, 0.05, 0.5, 0.4);
   ST.idle = false; const t0 = performance.now(); let ok = 0, tp = t0;
   await new Promise(r => setTimeout(r, 60));
   for (let i = 0; i < 120 && ok < 3 && performance.now() - t0 < 3000; i++) { await new Promise(r => requestAnimationFrame(() => r())); const tn = performance.now(); ok = tn - tp < 45 ? ok + 1 : 0; tp = tn; prog(2, 0.5 + 0.5 * ok / 3, 1, 0.3); }
@@ -248,7 +266,7 @@ function begin(parent, mode) {
   addEventListener('resize', onSize); stageLayout(); document.body.classList.add('mstageon');
 }
 function dispose() {
-  clearInterval(ST.iv); ST.iv = 0; removeEventListener('resize', onSize);
+  clearInterval(ST.iv); ST.iv = 0; clearInterval(ST.tipIv); ST.tipIv = 0; removeEventListener('resize', onSize);
   if (ST.send) try { ST.send({ k: 'stop' }); } catch (e) {} if (ST.wk) ST.wk.terminate(); ST.wk = null; ST.send = null; ST.onDrawn = null;
   if (ST.cv) ST.cv.remove(); ST.cv = null; ST.mode = ''; ST.idle = false;
   if (ST.wrap) { ST.wrap.remove(); ST.wrap = null; } document.body.classList.remove('mstageon');

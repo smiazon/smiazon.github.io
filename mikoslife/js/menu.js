@@ -6,6 +6,7 @@
 //  his photos, the credits roll, a personal message, then "explore more" or "exit to menu".
 // ============================================================================
 import { has as hasMedia } from './media.js';
+import { startMenuMusic, stopMenuMusic } from './menumusic.js';/* (2026-12-14, the owner: the ending's guitar, the menu's own) */
 import { S, setStyle, compMat, STYLES, RES, setRes, renderFrame } from './core.js';
 import { AU, SND_SETTINGS } from './audio.js';
 import { setRadioMute } from './radio.js';
@@ -86,7 +87,7 @@ const KEYS = [
   ['On foot', [['W A S D · ↑ ↓ ← →', 'walk'], ['SHIFT', 'run'], ['C', 'sneak'], ['SPACE', 'jump'], ['X', 'use'], ['SIT', 'sit'],/* (2026-12-14, the owner: sit off X) */ ['Z', 'bark'], ['F', 'sniff'], ['T', 'metro · water taxi'], ['B', 'home'], ['+ · −', 'camera nearer · further'], ['U', "Miko's eyes"], ['O', 'camera'], ['T', 'photo, camera up'], ['L', 'telescope']]],
   ['Bag and tools', [['J', 'bag'], ['TOOL1 · TOOL2', 'take out a pocket'], ['USE', 'use it · kick or call the ball'], ['SPACE + A … K', 'recorder'], ['A … K', 'pocket synth'], ['C', 'put away']]],/* (2026-12-13, the owner: inventory.js) */
   ['Glasses and radio', [['I', 'glasses case'], ['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['USE', 'radio, hold for stations'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
-  ['At home', [['X', 'use'], ['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Xbox 360'], ['P', 'pause a game']]],
+  ['At home', [['X', 'use'], ['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Dogbox 360'], ['P', 'pause a game']]],
   ['Map', [['M', 'map'], ['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
   ['Anywhere', [['C', 'leave'], ['ESC', 'menu · back'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['SIT', 'hold to fly', () => S.canFly || S.dev]]],
 ];
@@ -364,19 +365,43 @@ export function initMenu({ fly }) { M.fly = fly; addEventListener('miko-win', ()
 const wait = ms => new Promise(r => { const t0 = performance.now(); const f = () => { if (C.skip || performance.now() - t0 >= ms) r(); else setTimeout(f, 60); }; f(); });
 function camTo(px, py, pz, tx, ty, tz) { const f = M.fly; if (!f) return; f.pos.set(px, py, pz); const dx = tx - px, dy = ty - py, dz = tz - pz; f.yaw = Math.atan2(-dx, -dz); f.pitch = Math.atan2(dy, Math.hypot(dx, dz)); }
 const ease = t => t * t * (3 - 2 * t);
-/* the end credits' own song (the user's file, personal use only): fades in as they begin and plays once through, the town's sound and the radio
-   dipped beneath it, then fades away when you choose to keep going or leave */
-let creditSong = null;
+/* the ending's sound (2026-12-14, the owner: "the intro with the song as the end credits and the one before with the guitar as the pre end
+   credits"): the menu's guitar (menumusic.js, fresh) under the pre-credits (the title card on paper, the places, the numbers, the photos,
+   Miko's letter); then the roll over the intro film in a new print with the intro song, the roll exactly as long as the song; the guitar again
+   for the choice. No song or no film on this copy (the owner's media is never published): the guitar the whole way, the roll over the town.
+   (audio/outro/credits.mp3 is no longer played here; the file stays) */
 function songFade(a, to, ms, then) { const v0 = a.volume, t0 = performance.now(); const f = () => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = v0 + (to - v0) * k; if (k < 1) requestAnimationFrame(f); else if (then) then(); }; f(); }
-function creditsMusic(on) {
-  if (on) { if (!hasMedia('audio/outro/credits.mp3')) return;/* (no song on this copy: the credits roll in silence) */ if (!creditSong) { creditSong = new Audio('audio/outro/credits.mp3'); creditSong.loop = false; }/* (once through, no repeat) */ creditSong.currentTime = 0; creditSong.volume = 0; creditSong.muted = !AU.on;
-    creditSong.play().catch(() => {}); songFade(creditSong, 0.9, 2500); setRadioMute(true); if (AU.master && AU.ctx) AU.master.gain.setTargetAtTime(AU.on ? 0.9 * 0.12 : 0, AU.ctx.currentTime, 1.0); }
-  else if (creditSong) { const a = creditSong; songFade(a, 0, 1800, () => a.pause()); setRadioMute(!AU.on); if (AU.master && AU.ctx) AU.master.gain.setTargetAtTime(AU.on ? 0.9 : 0, AU.ctx.currentTime, 1.2); } }
+function gameDip(on) { setRadioMute(on ? true : !AU.on); if (AU.master && AU.ctx) AU.master.gain.setTargetAtTime(AU.on ? (on ? 0.9 * 0.12 : 0.9) : 0, AU.ctx.currentTime, on ? 1.0 : 1.2); }
+const END_SONG = 'audio/intro.mp3';
+const endFilm = () => { const v = document.getElementById('introVid'), f = v && v.dataset.low ? 'assets/intro_m.mp4' : 'assets/intro.mp4'; return hasMedia(f) ? f : null; };
+/* a new print of the film for the roll: another of the intro's inks (index.html window.__introPals), never the one the night opened with */
+function filmPrint() { const P = window.__introPals; if (!P || !P.length) return; const cur = window.__introPal ? window.__introPal.i : -1; let i = Math.floor(Math.random() * P.length); if (i === cur && P.length > 1) i = (i + 1) % P.length;
+  const h = c => [1, 3, 5].map(k => (parseInt(c.substr(k, 2), 16) / 255).toFixed(3)), p = P[i], D = h(p.d), Mi = h(p.m), L = h(p.l);
+  ['ipalR', 'ipalGg', 'ipalB'].forEach((id, k) => { const e = document.getElementById(id); if (e) e.setAttribute('tableValues', `${D[k]} ${D[k]} ${Mi[k]} ${L[k]} ${L[k]}`); }); return i; }
+/* the roll over the film with the song: false (and nothing changed) if either is missing or the song will not play */
+const ROLL = { song: null, film: null }; try { window.__mikoEndRoll = ROLL; } catch (e) {}/* (tests: the song, the film, the roll's length) */
+export async function filmRoll(cr, roll, skip = () => false) {
+  const film = endFilm(); if (!hasMedia(END_SONG) || !film) return false;
+  const song = new Audio(); song.preload = 'auto'; song.loop = false; song.src = END_SONG;
+  const ok = await new Promise(r => { const to = setTimeout(() => r(false), 8000); song.onloadedmetadata = () => { clearTimeout(to); r(isFinite(song.duration) && song.duration > 20); }; song.onerror = () => { clearTimeout(to); r(false); }; });
+  const drop = () => { song.pause(); song.removeAttribute('src'); song.load(); };
+  if (!ok || skip()) { drop(); return false; }
+  const v = document.createElement('video'); v.className = 'film'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('aria-hidden', 'true'); v.src = film;
+  const pal = filmPrint(); cr.querySelector('.veil').after(v); v.play().catch(() => {});
+  song.volume = 0; song.muted = !AU.on; try { await song.play(); } catch (e) { drop(); v.pause(); v.removeAttribute('src'); v.load(); v.remove(); return false; }/* (it would not play: the guitar carries on) */
+  ROLL.song = song; ROLL.film = v; stopMenuMusic(2.4); songFade(song, 0.85, 2400); requestAnimationFrame(() => v.classList.add('on'));
+  const dur = song.duration, H = roll.offsetHeight + window.innerHeight; let back = false; ROLL.dur = dur; ROLL.H = H; ROLL.pal = pal;
+  await new Promise(r => { const f = () => { const t = song.ended ? dur : song.currentTime, k = Math.min(1, t / dur); roll.style.transform = `translateY(${-k * H}px)`;
+    if (!back && dur - t < 2.5) { back = true; startMenuMusic(); }/* (the guitar comes back under the song's last bars: never a silence) */
+    if (k >= 1 || skip()) r(); else requestAnimationFrame(f); }; f(); });
+  if (!song.ended) songFade(song, 0, 1200, () => song.pause()); startMenuMusic(); return true;
+}
+function filmGone() { const { song, film } = ROLL; ROLL.song = ROLL.film = null; if (song) { song.pause(); song.removeAttribute('src'); song.load(); } if (film) { film.pause(); film.removeAttribute('src'); film.load(); film.remove(); } }
 export async function playCredits(o = {}) {
   if (C.on || !M.fly) return; C.on = true; C.skip = false; const keepPal = S.pal;
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  S.cine = true; S.fly = true; window.__mikoFly = true; document.body.classList.add('incredits'); creditsMusic(true);
-  cr.innerHTML = `<div class="veil"></div><div class="photos"></div><div class="stats"></div><div class="roll"></div><div class="msg"></div><div class="cap"><div class="k"></div><div class="n"></div><div class="s"></div><div class="g"></div></div><div class="lb t"></div><div class="lb b"></div><div class="end"><button class="more mk-btn">Keep walking</button><button class="exit mk-btn">Exit to menu</button></div><div class="skip"><kbd>ESC</kbd> skip</div>`;
+  S.cine = true; S.fly = true; window.__mikoFly = true; document.body.classList.add('incredits'); startMenuMusic(); gameDip(true);/* (the pre-credits: the menu's guitar) */
+  cr.innerHTML = `<div class="veil"></div><div class="pre"><svg viewBox="0 0 150 84" aria-hidden="true"><path pathLength="1" d="M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18"/></svg><h2>Miko's Life</h2><p>one night in Old Montréal</p></div><div class="photos"></div><div class="stats"></div><div class="roll"></div><div class="msg"></div><div class="cap"><div class="k"></div><div class="n"></div><div class="s"></div><div class="g"></div></div><div class="lb t"></div><div class="lb b"></div><div class="end"><button class="more mk-btn">Keep walking</button><button class="exit mk-btn">Exit to menu</button></div><div class="skip"><kbd>ESC</kbd> skip</div>`;
   cr.classList.add('on'); const $ = s => cr.querySelector(s), veil = $('.veil');
   const onKey = e => { if (e.code === 'Escape') { C.skip = true; e.stopImmediatePropagation(); } else if (!$('.end').classList.contains('on')) e.stopImmediatePropagation(); };
   addEventListener('keydown', onKey, true);
@@ -384,7 +409,7 @@ export async function playCredits(o = {}) {
   const setShot = (f) => { shot = f; shotT = 0; };
   // 1 · the recap: every place, in the order Miko found them, each through the glasses he found there
   const order = STATS.found.map(f => PLACES.find(p => p.id === f.id)).filter(Boolean); const list = order.length ? order : PLACES;
-  veil.style.opacity = 1; await wait(1200);
+  veil.style.opacity = 1; const pre = $('.pre'); await wait(250); pre.classList.add('on'); await wait(5600); pre.classList.remove('on'); await wait(1500);/* (0 · the title card on paper, the hound drawn by the pen) */
   for (let i = 0; i < list.length && !C.skip; i++) { const p = list[i], cm = p.cam || {}, yw = p.yaw + (cm.da || 0), fx = Math.sin(yw), fz = Math.cos(yw), sx = fz, sz = -fx, bk = cm.back ?? 12, h0 = cm.h0 ?? 6, h1 = cm.h1 ?? 12, fd = STATS.found.find(q => q.id === p.id);/* (cam: each place's shot, moved clear of whatever stood in front of it — see explore.js) */
     const tx = p.x + fx * 26, tz = p.z + fz * 26, ty = heightAt(tx, tz) + 7, g0 = heightAt(p.x, p.z);
     setStyle(STYLES[p.g] && !STYLES[p.g].off ? p.g : 2); setShot(t => { const e = ease(Math.min(1, t / 4.6)); camTo(p.x - fx * bk + sx * 7 * (1 - e) - sx * 5 * e, g0 + lerp(h0, h1, e), p.z - fz * bk + sz * 7 * (1 - e) - sz * 5 * e, tx, ty, tz); });
@@ -399,23 +424,25 @@ export async function playCredits(o = {}) {
   // 3 · his photos
   if (!C.skip && ALBUM.length) { const ph = $('.photos'), n = Math.min(12, ALBUM.length); for (let i = 0; i < n && !C.skip; i++) { const im = document.createElement('img'); im.src = ALBUM[n - 1 - i].img; im.style.left = `${18 + (i % 4) * 21 + ((i * 13) % 7 - 3)}%`; im.style.top = `${30 + Math.floor(i / 4) * 22 + ((i * 7) % 5 - 2)}%`; im.style.setProperty('--r', `${((i * 37) % 13 - 6)}deg`); ph.appendChild(im); void im.offsetWidth; im.classList.add('on'); await wait(650); }
     await wait(3200); ph.style.transition = 'opacity 1.2s'; ph.style.opacity = 0; await wait(1300); }
-  // 4 · the credits roll, over a slow drift above the Old Port
+  // 4 · the message, still under the guitar (Esc before here skips to it; Esc again goes to the end)
+  C.skip = false; veil.style.opacity = 0.8; const msg = $('.msg'); msg.innerHTML = CREDITS_MESSAGE.map(l => `<div>${l || '&nbsp;'}</div>`).join(''); await wait(1600);
+  for (const d of msg.children) { d.classList.add('on'); if (d.textContent.trim()) await wait(1300); } await wait(2600);
+  msg.style.transition = 'opacity 1.2s'; msg.style.opacity = 0; await wait(1300); msg.innerHTML = ''; msg.style.opacity = '';
+  // 5 · the credits roll: over the intro film with the intro song, as long as the song; else over a slow drift above the Old Port, the guitar on
   setStyle(6); setShot(t => { const a = -0.9 + t * 0.012; camTo(380 + Math.cos(a) * 520, 160, -150 + Math.sin(a) * 520, 260, 20, -250); });
-  try { const R = await import('./rocket.js'); if (R.launchRocket) R.launchRocket(); } catch (e) {}/* a Saturn V goes up during the credits, if it's around */
   const roll = $('.roll'); const L = (h, arr) => `<div class="t">${h}</div>` + arr.map(x => `<div class="l">${x}</div>`).join('');
   roll.innerHTML = `<div class="h">Miko's Life</div><div class="l">one night in Old Montréal</div>` + CREDITS_ROLL().map(([h, l]) => L(h, l)).join('') + `<div class="t">Thank you for walking with Miko</div><div style="height:30vh"></div>`;
-  if (!C.skip) { veil.style.opacity = 0.25; const H = roll.offsetHeight + window.innerHeight, dur = Math.max(32000, H * 26); const t0 = performance.now();
+  const filmed = !C.skip && await filmRoll(cr, roll, () => C.skip);
+  if (!filmed && !C.skip) { try { const R = await import('./rocket.js'); if (R.launchRocket) R.launchRocket(); } catch (e) {}/* a Saturn V goes up during the credits, if it's around */
+    veil.style.opacity = 0.25; const H = roll.offsetHeight + window.innerHeight, dur = Math.max(32000, H * 26); const t0 = performance.now();
     await new Promise(r => { const f = () => { const k = (performance.now() - t0) / dur; roll.style.transform = `translateY(${-k * H}px)`; if (k >= 1 || C.skip) r(); else requestAnimationFrame(f); }; f(); }); }
   roll.style.display = 'none';
-  // 5 · the message
-  C.skip = false; veil.style.opacity = 0.8; const msg = $('.msg'); msg.innerHTML = CREDITS_MESSAGE.map(l => `<div>${l || '&nbsp;'}</div>`).join(''); await wait(1600);
-  for (const d of msg.children) { d.classList.add('on'); if (d.textContent.trim()) await wait(1300); } await wait(1800);
   // 6 · and then: keep going, or the menu
   $('.end').classList.add('on'); $('.skip').style.display = 'none'; try { $('.more').focus({ preventScroll: true }); } catch (e) {}
   const choice = await new Promise(r => { $('.more').onclick = () => r('more'); $('.exit').onclick = () => r('menu'); });
-  removeEventListener('keydown', onKey, true); creditsMusic(false);
+  removeEventListener('keydown', onKey, true); stopMenuMusic(1.8); gameDip(false); if (ROLL.film) ROLL.film.classList.remove('on');
   veil.style.opacity = 1; await new Promise(r => setTimeout(r, 900));
-  S.preFrame = null; S.fly = false; S.cine = false; window.__mikoFly = false; document.body.classList.remove('incredits'); cr.classList.remove('on'); cr.innerHTML = ''; wear(keepPal, true); C.on = false;
+  S.preFrame = null; S.fly = false; S.cine = false; window.__mikoFly = false; document.body.classList.remove('incredits'); filmGone(); cr.classList.remove('on'); cr.innerHTML = ''; wear(keepPal, true); C.on = false;
   if (choice === 'menu') toggleMenu(true);
   else if (S.canFly || o.sim) flyNotice();/* back in the game after beating it: the reward, flight (round 5: its own, no pair needed) */
 }

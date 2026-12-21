@@ -11,7 +11,7 @@
 // ============================================================================
 import {THREE,S,camera,R,clamp,angDiff,PI,TAU,solidAt,VIBE} from './core.js';
 import {dog,people,sayP,talk} from './actors.js';
-import {Body,PEOPLE,SHOWN,seeded,LIFE,FLAT} from './people.js';
+import {Body,PEOPLE,SHOWN,seeded,LIFE,FLAT,STROLLER,STROLLC} from './people.js';
 import {flatLook,flatHas} from './chars2d.js';
 import {heightAt,maskAt,M,npcBody,zoneAt,waterYAt} from './world.js';
 import {camRay,camColReady} from './camcol.js';
@@ -20,6 +20,7 @@ import {CLK} from './daytime.js';
 import {lineAt} from './lines.js';
 import {Q} from './quality.js';
 import {seatAt} from './performers.js';
+import {behindFace} from './society.js';
 
 const V3=THREE.Vector3,_v=new V3(),_w=new V3(),hyp=Math.hypot,pick=a=>a[Math.floor(Math.random()*a.length)];
 export const NL={n:0,ms:0,acts:0,sits:0,bodies:0,said:0};window.__mikoLife=NL;
@@ -33,6 +34,7 @@ post('seat','sit sitTalk sitNod sitLaugh sitShrug sitPoint sitWave sitPhone sitS
 post('grass','sitG grassTalk grassLaugh grassEat grassHug grassLie grassPhone grassRead grassWave grassLook lotus');
 post('curb','curb curbTalk curbPhone curbHug curbSip curbEat curbWave curbLook fishS');
 post('stand','idle idle2 look idleCup idlePhone idlePockets idleUmb talk talk2 nod laugh shrug point thumb sip hair armsX hips stretch bow pat call tilt wave clap leanW smoke pose film photo mapH mapPt binoc vendor tray idleBox carryKid');
+post('stand','watch yawn scratch lookUp browse greet eat lick feedBirds bop barista wipeT setBoard idleBags idlePizza cartIdle');/* (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations") */
 /* the base poses that get a life of their own, and what that life is made of (weights) */
 const FAM={sit:'seat',sitG:'grass',idle:'stand',idle2:'stand',curb:'curb',look:'stand'};
 const W8=s=>s.split(' ').map(t=>{const [c,w]=t.split(':');return [c,+(w||1)];});
@@ -40,7 +42,7 @@ const LIFE_SET={
   seat:{solo:W8('sit:4 sitLook:3 sitTilt sitPhone:2 sitSip sitLean:2 sitCross:2 sitStretch:0.6 sitHair:0.6 sitNod:0.5 dozeNod:0.3'),speak:W8('sitTalk:5 sitShrug sitPoint:0.7'),listen:W8('sit:2 sitNod:3 sitTilt:2 sitLean sitCross sitSip:0.7 sitLook'),laugh:W8('sitLaugh')},
   grass:{solo:W8('sitG:3 grassLook:2 grassHug:2 grassLie:2 grassPhone:1.5 grassRead:0.8'),speak:W8('grassTalk:4'),listen:W8('sitG:3 grassHug:1.5 grassLie grassLook'),laugh:W8('grassLaugh')},
   curb:{solo:W8('curb:3 curbLook:3 curbHug:2 curbPhone:2 curbSip'),speak:W8('curbTalk'),listen:W8('curb:2 curbLook curbHug'),laugh:W8('curbTalk')},
-  stand:{solo:W8('idle:4 look:3 tilt:2 armsX hips hair:0.6 stretch:0.5 sip:0.5'),speak:W8('talk:3 talk2:3 shrug point:0.6'),listen:W8('idle:2 nod:3 tilt:2 armsX hips:0.6 sip:0.4'),laugh:W8('laugh')},
+  stand:{solo:W8('idle:4 look:3 tilt:2 armsX hips hair:0.6 stretch:0.5 sip:0.5 watch:0.8 scratch:0.5 yawn:0.3 lookUp:0.4 idlePhone:0.8'),speak:W8('talk:3 talk2:3 shrug point:0.6'),listen:W8('idle:2 nod:3 tilt:2 armsX hips:0.6 sip:0.4 scratch:0.3'),laugh:W8('laugh')},/* (2026-12-21: the time, an itch, a yawn, the fronts above, the phone) */
 };
 /* reactions to Miko by posture (non-verbal: a wave, a shrug, pointing somewhere, a pat offered, a thumbs up, a laugh, a little bow) */
 const REACT={stand:{wave:'wave',shrug:'shrug',point:'point',pat:'pat',thumb:'thumb',laugh:'laugh',bow:'bow',nod:'nod',talk:'talk2'},
@@ -59,12 +61,19 @@ function lifePick(b,fam){const L=LIFE_SET[fam],gn=b._gn||1;let c,d;
   if(!flatHas(b,c))c=fam==='seat'?(Math.random()<0.5?'sitLook':'sitTilt'):fam==='stand'?(Math.random()<0.5?'look':'tilt'):fam==='grass'?'sitG':'curb';
   b._lc=c;b._lT=d;b._lf=fam;}
 LIFE.fn=(b,c,dt)=>{if(!FLAT||!b.h||!b.h.kit.human)return c;
+  headTurn(b,dt);
   if(b.rT>0){b.rT-=dt;const p=POST[c]||(c.startsWith('walk')?'stand':null),r=p&&REACT[p]&&REACT[p][b.rk];
     if(p==='stand'&&b.px!==undefined){const ta=angDiff(b.yaw-(b.yo||0),Math.atan2(dog.pos.x-b.px,dog.pos.z-b.pz));b.yo=(b.yo||0)+(clamp(ta,-1.4,1.4)-(b.yo||0))*Math.min(1,dt*4);}/* (turned to her, standing) */
     if(r&&flatHas(b,r)&&!c.startsWith('walk'))return r;}
   else if(b.yo){b.yo*=Math.max(0,1-dt*2.5);if(Math.abs(b.yo)<0.01)b.yo=0;}
   const fam=b.noLife?null:FAM[c];if(!fam)return c;
   if(b._lf!==fam||(b._lT-=dt)<=0)lifePick(b,fam);return b._lc;};
+/* (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations") the head turned a moment (chars2d.js flatPut reads b.hyo): to a bark within 20 m (2 s or so), to Miko
+   passing within 5 m in front of them (three in five do), easing back after; none past 45 m, none while they turn their whole body to her */
+function headTurn(b,dt){if(b.px===undefined||!(b.cd<45)){b.hyo=0;return;}if(b.lk===undefined)b.lk=Math.random()<0.6;
+  const dx=dog.pos.x-b.px,dz=dog.pos.z-b.pz,d2=dx*dx+dz*dz;if(dog.barkT>0&&d2<400)b.hb=1.8+Math.random();if(b.hb>0)b.hb-=dt;let want=0;
+  if((b.hb>0||(b.lk&&d2<25))&&!(b.rT>0)){const a=angDiff(b.yaw,Math.atan2(dx,dz));if(Math.abs(a)<(b.hb>0?2.3:1.5))want=clamp(a,-1.1,1.1);}
+  const h=b.hyo||0;b.hyo=h+(want-h)*Math.min(1,dt*(want?4:2.2));if(!want&&Math.abs(b.hyo)<0.005)b.hyo=0;}
 /* who's with whom (twice a second): people within 1.9 m of each other at one height make a group; each knows its size, its place in
    it and the group's seed (so they take turns) */
 const GR=new Map(),gk=(x,z)=>(Math.floor(x/2)+4096)*8192+Math.floor(z/2)+4096;
@@ -181,6 +190,19 @@ const ACTS=[
   A('chalkArt',{at:'square walk',h:[9,19],n:[1,2],lay:'show',r:[{c:'chalk',b:'kneel'},{c:['look','nod','armsX'],b:'stand'}],L:'chalk'}),
   A('sketchStand',{at:'square quay',h:[9,19],r:[{c:['sketch','look','sketch'],b:'stand',lay:PAPER}],L:'sketch'}),
   A('dogWalkersNight',{at:'walk',h:[21,1],r:[{c:'pullDog',b:'stand',dog:'pull'}],L:'night'}),
+  // ---- (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations")
+  A('iceCream',{at:'square quay walk park',h:[11,22],sun:1,n:[1,2],lay:'pair',r:[{c:['lick','lick','look'],b:'stand'},{c:['lick','talk2','lick'],b:'stand'}],L:'icecream',w:1.3}),
+  A('feedPigeons',{at:'square quay park',h:[7,19],r:[{c:['feedBirds','feedBirds','look'],b:'stand',old:1,lay:0xd8c49a}],L:'pigeons',w:1.1}),
+  A('streetLunch',{at:'walk wall curb square',h:[11,15],r:[{c:['eat','eat','look','eat'],b:'stand',lay:0xd8b070}],L:'eat'}),
+  A('waitWatch',{at:'walk wall square',r:[{c:['watch','look','idlePhone','watch','yawn'],b:'stand'}],L:'wait'}),
+  A('sightseers',{at:'square walk quay',h:[9,20],n:[1,3],lay:'line',r:[{c:['lookUp','point','lookUp','photo'],b:'stand'},{c:['lookUp','nod','lookUp'],b:'stand'}],L:'photo',w:1.2}),
+  A('windowShop',{at:'wall',h:[9,21],fw:1,n:[1,2],lay:'line',r:[{c:['browse','browse','point'],b:'stand'},{c:['browse','talk2','browse'],b:'stand'}],L:'shop',w:1.4}),
+  A('shopBags',{at:'walk wall square',h:[10,20],r:[{c:'idleBags',b:'stand',mv:'pace',mc:'walkBags'}],L:'shop'}),
+  A('pizzaRun',{at:'walk wall',h:[17,23],r:[{c:['idlePizza','look'],b:'stand',mv:'pace',mc:'walkPizza'}],L:'delivery'}),
+  A('handInHand',{at:'walk square quay park',h:[9,24],n:[2,2],lay:'hand',r:[{c:['idle','talk2'],b:'stand',mv:'hand'}],L:'couple',w:1.8}),
+  A('stroller',{at:'walk square quay park',h:[9,18],r:[{c:'cartIdle',b:'stand',mv:'pace',mc:'cartPush',stroller:1}],L:'stroller',w:1.4}),
+  A('kidsSkip',{at:'square park walk',h:[9,19],n:[1,2],lay:'line',r:[{c:'laugh',b:'stand',kid:1,mv:'pace',mc:'skip'}],L:'kids',nv:0.6}),
+  A('buskerBop',{at:'square walk wall',h:[12,24],n:[3,5],lay:'show',r:[{c:'gtr',b:'stand',inst:'gtr'},{c:['bop','clap','bop'],b:'stand'},{c:['bop','idle','clap'],b:'stand'}],L:'busker',aud:'audience',w:1.3}),
 ];
 NL.acts=ACTS.length;
 
@@ -248,6 +270,9 @@ const LINES={
   crowd:{a:["Did you see that? Amazing.","I came for one song. It's been two hours.","Stay close, it's crowded."]},
   festival:{a:["This band is so good!","I lost my friends an hour ago. Having a great time.","Woo! Sorry, did I scare you?"]},
   rider:{a:["Next stop, the clock tower!","Best seat on the whole train.","Wave at the people! They always wave back."]},
+  icecream:{a:["Maple walnut. Every time.","It's melting faster than I can eat it.","No, you can't have a lick. Okay, maybe the cone."]},
+  shop:{a:["I came in for socks. Look at me now.","Just looking. That's what I always say.","Do you think this comes in blue?","My card needs a nap."]},
+  stroller:{a:["Shh, she finally fell asleep.","He only naps if we keep moving.","Want to say hi? Gently."]},
 };
 /* THE CONCERT CROWD's own lines (2026-12-01, the owner: "please add more dialogue in the concert since there are many people in the crowd,
    its easy to repeat"): each fan is one kind of fan for good (their seed), and says that kind's lines or the crowd's common ones; the whole
@@ -306,6 +331,9 @@ function gestureFor(b){const k=actOf(b);if(b.phones)return Math.random()<0.25?'w
 const SITS=[];const _fr=new THREE.Frustum(),_pm=new THREE.Matrix4();
 const inView=(x,y,z)=>{_v.set(x,y+1,z);return _fr.containsPoint(_v)&&_v.distanceTo(camera.position)<95;};
 const open=(x,z)=>{const m=maskAt(x,z);return (m===M.WALK||m===M.PARK||m===M.FREE||m===M.RES||m===M.BRIDGE)&&!npcBody(x,z)&&!solidAt(x,z,heightAt(x,z)+0.6,0.22);};
+/* (2026-12-21, the owner: "dont make NPCS walk through the buildings") how much of a straight walk is out on the roadway: the ways in and out
+   that keep to the sidewalks and squares are taken first */
+const roadOn=(x0,z0,x1,z1)=>{const d=hyp(x1-x0,z1-z0),n=Math.ceil(d/0.9);let k=0;for(let i=1;i<n;i++)if(maskAt(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n)===M.ROAD)k++;return k;};
 const pathOk=(x0,z0,x1,z1)=>{const d=hyp(x1-x0,z1-z0),n=Math.ceil(d/0.9);for(let i=1;i<n;i++){const x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n,m=maskAt(x,z);if(m===M.BLD||m===M.WATER||npcBody(x,z))return false;}return true;};
 /* what kind of place a point is, and which way someone there would face */
 const DIRS=[...Array(12)].map((_,i)=>[Math.sin(i*TAU/12),Math.cos(i*TAU/12)]);
@@ -373,12 +401,13 @@ function layout(a,n,x,z,yaw,bench){const L=[],fx=Math.sin(yaw),fz=Math.cos(yaw),
   else if(lay==='shoot'){L.push({x:x-fx*1.6,z:z-fz*1.6,yaw});L.push({x:x+fx*0.6,z:z+fz*0.6,yaw:yaw+PI});}
   else if(lay==='chess'){L.push({x:x-fx*0.45,z:z-fz*0.45,yaw,ch:1});L.push({x:x+fx*0.45,z:z+fz*0.45,yaw:yaw+PI,ch:1});for(let i=2;i<n;i++){const s=i%2?1:-1,px=x+lx*s*0.85,pz=z+lz*s*0.85;L.push({x:px,z:pz,yaw:Math.atan2(x-px,z-pz)});}}
   else if(lay==='show'){L.push({x,z,yaw});for(let i=1;i<n;i++){const t=(i-1)/Math.max(1,n-2)*1.6-0.8+(Math.random()-0.5)*0.25,rr=2.1+Math.random()*0.7,px=x+Math.sin(yaw+t)*rr,pz=z+Math.cos(yaw+t)*rr;L.push({x:px,z:pz,yaw:Math.atan2(x-px,z-pz)});}}
+  else if(lay==='hand'){/* (2026-12-21) two side by side for a walk along the spot's sideways (moveOn 'hand') */for(let i=0;i<n;i++){const sd=i?1:-1;L.push({x:x+fx*0.28*sd,z:z+fz*0.28*sd,yaw:yaw+PI/2});}}
   else if(lay==='line'){for(let i=0;i<n;i++){const o=(i-(n-1)/2)*(a.r[0].b==='stand'?0.95:0.75);L.push({x:x+lx*o,z:z+lz*o,yaw:yaw+(a.r[0].b==='stand'?(Math.random()-0.5)*0.3:0)});}}
   else for(let i=0;i<n;i++)L.push({x:x+(i?(Math.random()-0.5)*2:0),z:z+(i?(Math.random()-0.5)*2:0),yaw:yaw+(Math.random()-0.5)*0.6});
   return L;}
 /* a way in (or out) from out of sight: a point 12-24 m off with a clear straight walk to the spot */
-function wayOff(x,z,away){let best=null,bs=-1e9;for(let k=0;k<14;k++){const t=Math.random()*TAU,d=R(12,24),ex=x+Math.sin(t)*d,ez=z+Math.cos(t)*d;if(!open(ex,ez)||!pathOk(ex,ez,x,z))continue;
-    const vis=inView(ex,heightAt(ex,ez),ez),dm=hyp(ex-dog.pos.x,ez-dog.pos.z),sc=(vis?-50:0)+dm*0.3+(away?0:Math.random()*4);if(sc>bs){bs=sc;best=[ex,ez,vis];}}return best;}
+function wayOff(x,z,away){let best=null,bs=-1e9;for(let k=0;k<14;k++){const t=Math.random()*TAU,d=R(12,24),ex=x+Math.sin(t)*d,ez=z+Math.cos(t)*d;if(!open(ex,ez)||!pathOk(ex,ez,x,z)||behindFace(ex,ez))continue;
+    const vis=inView(ex,heightAt(ex,ez),ez),dm=hyp(ex-dog.pos.x,ez-dog.pos.z),sc=(vis?-50:0)+dm*0.3+(away?0:Math.random()*4)-roadOn(x,z,ex,ez)*1.5;if(sc>bs){bs=sc;best=[ex,ez,vis];}}return best;}
 function spawn(direct){const a0=performance.now();let x,z,cl,bench=null;
   const rr=direct?R(6,70):R(18,72),t=Math.random()*TAU;
   if(Math.random()<0.35){const B=benches(dog.pos.x,dog.pos.z,direct?5:16,72);if(B.length){bench=pick(B);x=bench.x;z=bench.z;cl={p:'bench',yaw:bench.ry};
@@ -386,7 +415,7 @@ function spawn(direct){const a0=performance.now();let x,z,cl,bench=null;
   if(!cl){x=dog.pos.x+Math.sin(t)*rr;z=dog.pos.z+Math.cos(t)*rr;cl=classify(x,z);if(!cl)return false;if(cl.x!==undefined){x=cl.x;z=cl.z;}if(SITS.some(s=>hyp(s.x-x,s.z-z)<7))return false;}
   const C=ACTS.filter(a=>fits(a,cl.p));if(!C.length)return false;let tw=0;for(const a of C)tw+=a.w;let u=Math.random()*tw,a=C[0];for(const c of C){u-=c.w;if(u<=0){a=c;break;}}
   const n=bench?Math.min(a.n[1],a.front?1:3):a.n[0]+Math.floor(Math.random()*(a.n[1]-a.n[0]+1));const L=layout(a,n,x,z,cl.yaw+(a.fw?PI:0),bench);/* (fw: facing the wall, a window cleaner) */
-  for(const p of L){if(!p.seat&&(!open(p.x,p.z)||!dryAt(p.x,p.z)))return false;for(const b of SHOWN)if(hyp(b.px-p.x,b.pz-p.z)<0.55)return false;}
+  for(const p of L){if(!p.seat&&(!open(p.x,p.z)||!dryAt(p.x,p.z)||behindFace(p.x,p.z)))return false;/* (2026-12-21: and not behind a dressed front, which stands out past its footprint) */for(const b of SHOWN)if(hyp(b.px-p.x,b.pz-p.z)<0.55)return false;}
   const way=direct?null:wayOff(x,z,false);if(!direct&&(!way||way[2]))return false;/* (nowhere to come from unseen: not here, not now) */
   const s={a,x,z,yaw:cl.yaw,pl:cl.p,y:heightAt(x,z),t:0,dur:a.dur?R(a.dur[0],a.dur[1]):R(70,260),mem:[],bench,st:'on'};if(bench)bench.used=s;
   L.forEach((p,i)=>{const ro=a.r[Math.min(i,a.r.length-1)],b=mkBody(a,ro);const m={b,ro,i,p,own:1,y:p.seat?p.seat[1]:heightAt(p.x,p.z),cs:Array.isArray(ro.c)?ro.c:[ro.c],ci:Math.floor(Math.random()*9),cT:R(5,14),st:'on',x:p.x,z:p.z,yaw:p.yaw,wait:i*R(0.4,0.9)};
@@ -407,7 +436,7 @@ const turnTo=(m,yaw,dt)=>{m.yaw+=angDiff(m.yaw,yaw)*Math.min(1,dt*4);return Math
 function seatPos(m,s){const b=m.b,p=m.p;if(m.ro.b==='sit'&&p.seat){const o=seatAt(b,'sit',p.seat[0],p.seat[1],p.seat[2],p.yaw,[]);return o||[p.x,m.y,p.z];}if(m.ro.b==='grass'){const o=seatAt(b,'sitG',p.x,heightAt(p.x,p.z)+0.03,p.z,p.yaw,[]);return o||[p.x,m.y,p.z];}
   if(p.ch){/* chess: a seat brought along (a folding stool, seen as sitting on air no more than a café chair) */const y=heightAt(p.x,p.z);return [p.x,y,p.z];}return s&&s.pl?placeOn(p.x,p.z,s.yaw,s.pl,m.ro.b==='stand'?0.36:0.3,m.ro.b==='curb',s.mem.length===1):[p.x,heightAt(p.x,p.z),p.z];}
 function updMem(s,m,dt){const b=m.b,ro=m.ro,sb=SEATR[ro.b]||(m.p.ch?SEATR.sit:null);let clip=null,x=m.x,y,z=m.z,yaw=m.yaw,rate=1;
-  if(!b.ready){b.hide();return;}if(m.own&&!b.fl){if(!flatLook(b,{noB:true,lay:ro.lay,waiter:ro.waiter,clips:[].concat(ro.c,ro.mc||'walk',sb?sb[0]:'idle',BASE_STAND[ro.b]||'idle',ro.carry?['walkKid','carryKid']:[])}))return;}
+  if(!b.ready){b.hide();return;}if(m.own&&!b.fl){if(!flatLook(b,{noB:true,lay:ro.lay,waiter:ro.waiter,clips:[].concat(ro.c,ro.mc||'walk',sb?sb[0]:'idle',BASE_STAND[ro.b]||'idle',ro.carry?['walkKid','carryKid']:[],ro.mv==='hand'?['walkHandR','walkHandL']:[])}))return;}
   if(m.st==='in'){if((m.wait-=dt)>0){b.hide();if(m.dog)m.dog.hide();return;}const sp=ro.kid?1.4:1.15;m.mv=0;
     /* walking in to the spot (a seated one: to just in front of the seat, then sits down) */const so=sb;const ps=m.ps||(m.ps=seatPos(m,s));const fo=so?so[1]*b.s:0,tx=ps[0]+Math.sin(m.p.yaw)*fo,tz=ps[2]+Math.cos(m.p.yaw)*fo;
     if(walkTo(m,tx,tz,dt,sp)||m.stuck>4){m.x=tx;m.z=tz;m.st=so?'down':'turn';m.sT=0;}clip=ro.carry?'walkKid':ro.mc&&ro.mv!=='pace'&&ro.mv!=='creep'?ro.mc:'walk';rate=m.mv/stride(b);y=heightAt(m.x,m.z);}
@@ -423,10 +452,11 @@ function updMem(s,m,dt){const b=m.b,ro=m.ro,sb=SEATR[ro.b]||(m.p.ch?SEATR.sit:nu
   if(m.st==='out'){if(!m.ex){const w=wayOff(m.x,m.z,true);m.ex=w?[w[0],w[1]]:[m.x+Math.sin(m.yaw+PI)*20,m.z+Math.cos(m.yaw+PI)*20];m.leg=0;}
     const done=walkTo(m,m.ex[0],m.ex[1],dt,ro.kid?1.4:1.2)||(m.stuck||0)>3;x=m.x;z=m.z;y=heightAt(x,z);yaw=m.yaw;clip=ro.carry?'walkKid':ro.mc&&ro.mv!=='pace'&&ro.mv!=='creep'?ro.mc:'walk';rate=m.mv/stride(b);
     if(done){const seen=inView(x,y,z);if(!seen||m.leg>40){/* (2026-12-01, the owner: "fix the bug where the people just disappear": they were let go in plain sight after four legs, or once 55 m off; now only out of view (or past 95 m), and on and on until then) */m.st='gone';b.hide();if(m.dog)m.dog.hide();if(m.kid)m.kid.hide();return;}
-      m.leg++;m.stuck=0;const t=m.yaw+(Math.random()-0.5)*0.8;let ok=false;for(let k=0;k<6&&!ok;k++){const a=t+(k?(Math.random()-0.5)*2:0),ex=m.x+Math.sin(a)*12,ez=m.z+Math.cos(a)*12;if(open(ex,ez)&&pathOk(m.x,m.z,ex,ez)){m.ex=[ex,ez];ok=true;}}if(!ok)m.ex=[m.x+Math.sin(t)*12,m.z+Math.cos(t)*12];}}/* (still in sight: on a little further) */
+      m.leg++;m.stuck=0;const t=m.yaw+(Math.random()-0.5)*0.8;let ok=false,br=1e9;for(let k=0;k<8&&br>0;k++){const a=t+(k?(Math.random()-0.5)*2.4:0),ex=m.x+Math.sin(a)*12,ez=m.z+Math.cos(a)*12;if(open(ex,ez)&&pathOk(m.x,m.z,ex,ez)){const rc=roadOn(m.x,m.z,ex,ez);if(rc<br){br=rc;m.ex=[ex,ez];ok=true;}}}if(!ok)m.ex=[m.x+Math.sin(t)*12,m.z+Math.cos(t)*12];}}/* (2026-12-21: of the ways on, the one with the least roadway) *//* (still in sight: on a little further) */
   if(m.st==='gone')return;
   if(y===undefined)y=heightAt(x,z);
   b.play(clip,dt,rate);if(!showB(b,x,y,z,yaw)){if(m.dog)m.dog.hide();if(m.kid)m.kid.hide();return;}
+  if(ro.stroller&&(clip==='cartPush'||clip==='cartIdle')){const px=x+Math.sin(yaw)*0.98,pz=z+Math.cos(yaw)*0.98;STROLLER.add(px,heightAt(px,pz),pz,yaw,0,0,1,STROLLC[(m.b.sid||PS)%STROLLC.length]);}/* (2026-12-21: the pram ahead of them) */
   if(m.kid&&m.kid.ready){m.kid.play('onShoulders',dt);b.hand(5,_w);const KK=PEOPLE.kits[m.kid.kit],ks=m.kid.s*((KK&&KK.ks)||1);m.kid.show(_w.x-Math.sin(yaw)*0.06,_w.y+0.3-0.56*ks,_w.z-Math.cos(yaw)*0.06,yaw,hyp(_w.x-camera.position.x,_w.z-camera.position.z));}
   if(m.dog)dogUpd(s,m,dt,x,y,z,yaw);}
 /* moving acts: pacing on the phone, carrying boxes to and fro, creeping along with a broom, skating, kids playing tag */
@@ -434,9 +464,17 @@ function moveOn(s,m,dt,clip){const ro=m.ro,p=m.p,b=m.b;if(!m.mo){m.mo={t:0,dir:1
   if(ro.mv==='pace'||ro.mv==='creep'||ro.mv==='skate'){const len=ro.mv==='creep'?7:ro.mv==='skate'?9:4.5,sp=ro.mv==='creep'?0.22:ro.mv==='skate'?2.1:1.0,lx=Math.cos(p.yaw),lz=-Math.sin(p.yaw);
     if(ro.mv==='pace'&&o.hold>0){o.hold-=dt;return {x,z,yaw,clip,rate};}
     const stp=ro.mv==='creep'?((o.t%4.5)>3.6?1:0):1;if(!stp)return {x,z,yaw,clip,rate};
-    o.u+=o.dir*(ro.mv==='creep'?0.55:sp)*dt;if(Math.abs(o.u)>len/2||!open(p.x+lx*o.u,p.z+lz*o.u)){o.dir*=-1;o.u=clamp(o.u,-len/2,len/2);if(ro.mv==='pace')o.hold=R(1.5,5);if(ro.mv==='skate')o.ol=0.8;}
+    o.u+=o.dir*(ro.mv==='creep'?0.55:sp)*dt;if(Math.abs(o.u)>len/2||!open(p.x+lx*o.u,p.z+lz*o.u)||behindFace(p.x+lx*o.u,p.z+lz*o.u)){o.dir*=-1;o.u=clamp(o.u,-len/2,len/2);if(ro.mv==='pace')o.hold=R(1.5,5);if(ro.mv==='skate')o.ol=0.8;}
     const tx=p.x+lx*o.u,tz=p.z+lz*o.u,ty=Math.atan2(lx*o.dir,lz*o.dir);x=tx;z=tz;yaw=m.yaw+angDiff(m.yaw,ro.mv==='creep'?p.yaw:ty)*Math.min(1,dt*5);m.x=x;m.z=z;m.yaw=yaw;
     if(ro.mv==='pace')clip=ro.mc,rate=sp/stride(b);if(ro.mv==='creep')clip='walk',rate=0.55/stride(b);if(ro.mv==='skate'){clip=o.ol>0?'ollie':'skate';o.ol=(o.ol||0)-dt;}}
+  else if(ro.mv==='hand'){/* (2026-12-21, the owner: "...more animations") hand in hand: the first sets the pace along the spot's sideways
+      (along the street or the quay), the other a shoulder beside; a stop now and then to talk; back the other way at a wall or after 6 m */
+    const L0=s.mem[0],lx=Math.cos(s.yaw),lz=-Math.sin(s.yaw),fx=Math.sin(s.yaw),fz=Math.cos(s.yaw);let H=s.hand;if(!H)H=s.hand={u:0,dir:1,hold:R(1,3)};
+    const at=(u,sd)=>[s.x+lx*u+fx*0.28*sd,s.z+lz*u+fz*0.28*sd];
+    if(m===L0){if(H.hold>0)H.hold-=dt;else{const nu=H.u+H.dir*0.95*dt,a=at(nu,-1),c=at(nu,1);if(Math.abs(nu)>6||!open(a[0],a[1])||!open(c[0],c[1])||behindFace(a[0],a[1])||behindFace(c[0],c[1])){H.dir*=-1;H.hold=R(2,7);}else H.u=nu;}}
+    const sd=m===L0?-1:1,P=at(H.u,sd),k=Math.min(1,dt*4);x=m.x+(P[0]-m.x)*k;z=m.z+(P[1]-m.z)*k;m.x=x;m.z=z;
+    const hx=lx*H.dir,hz=lz*H.dir,hd=Math.atan2(hx,hz),walking=H.hold<=0;yaw=m.yaw+angDiff(m.yaw,walking?hd:hd+sd*0.9)*Math.min(1,dt*4);m.yaw=yaw;/* (stopped: half turned to each other) */
+    if(walking){const px=-fx*sd,pz=-fz*sd,rx=-Math.cos(hd),rz=Math.sin(hd);clip=px*rx+pz*rz>0?'walkHandR':'walkHandL';rate=0.95/stride(b);}}
   else if(ro.mv==='tag'){/* kids: run to a spot near the middle, stop, run again (it's somebody's turn) */if(!o.tg||hyp(o.tg[0]-m.x,o.tg[1]-m.z)<0.4){if((o.w=(o.w??R(0,2))-dt)>0)return {x,z,yaw,clip:'laugh',rate};o.w=R(0.4,2.4);for(let k=0;k<6;k++){const a=Math.random()*TAU,r=Math.random()*4.5,tx=s.x+Math.sin(a)*r,tz=s.z+Math.cos(a)*r;if(open(tx,tz)&&pathOk(m.x,m.z,tx,tz)){o.tg=[tx,tz];break;}}if(!o.tg)o.tg=[s.x,s.z];}
     walkTo(m,o.tg[0],o.tg[1],dt,2.6);if(m.stuck>0.4){m.stuck=0;o.tg=null;m.mv=0;}/* (2026-12-12: a wall in the way: another spot, not running on the spot into it) */x=m.x;z=m.z;yaw=m.yaw;clip='run';const K=PEOPLE.kits[b.kit];rate=m.mv/((K&&K.runStride)||2.6);}
   return {x,z,yaw,clip,rate};}

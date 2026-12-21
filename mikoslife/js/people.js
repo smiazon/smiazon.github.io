@@ -543,6 +543,15 @@ const PR={
   bag:new PropSet(bake([[BOX,M4(0,-0.2,0.02,0,0,0,0.07,0.33,0.31),0xffffff],[new THREE.TorusGeometry(0.07,0.008,4,10,Math.PI),M4(0,-0.04,0.02,0,Math.PI/2,0),0xffffff]]),LM(),120),/* a canvas tote, its strap in the hand */
   scarf:new PropSet(bake([[new THREE.TorusGeometry(0.07,0.032,6,12),M4(0,0,0.0,Math.PI/2+0.25,0,0,1,1.15,1),0xffffff],[BOX,M4(0.045,-0.13,0.06,0.15,0,0.12,0.075,0.24,0.025),0xffffff]]),LM(),360),/* wound twice, one end hanging */
 };
+/* (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations") a baby's stroller pushed ahead of a walker (the cartPush and
+   cartIdle clips' hands on its bar): the pram in the instance's colour, the hood, the bar, four small wheels; origin on the ground under it, its
+   bar 0.5 m back at hand height. One draw for the town, the flat set's walkers (society.js, npclife.js) add theirs each frame */
+export const STROLLER=new PropSet(bake([[BOX,M4(0,0.56,0.02,0,0,0,0.4,0.28,0.56),0xffffff],[BOX,M4(0,0.43,0.02,0,0,0,0.36,0.04,0.5),0xd8d8d8],
+  [new THREE.SphereGeometry(0.25,10,6,0,Math.PI*2,0,Math.PI/2),M4(0,0.68,-0.1,0,0,0,0.86,0.9,0.9),0xe8e8e8],
+  [BOX,M4(0.17,0.78,-0.36,-0.55,0,0,0.025,0.5,0.025),0x2a2a2a],[BOX,M4(-0.17,0.78,-0.36,-0.55,0,0,0.025,0.5,0.025),0x2a2a2a],[BOX,M4(0,0.99,-0.5,0,0,0,0.42,0.035,0.035),0x1a1a1a],
+  [BOX,M4(0.17,0.27,0.18,0.35,0,0,0.02,0.34,0.02),0x2a2a2a],[BOX,M4(-0.17,0.27,0.18,0.35,0,0,0.02,0.34,0.02),0x2a2a2a],[BOX,M4(0.17,0.27,-0.14,-0.35,0,0,0.02,0.34,0.02),0x2a2a2a],[BOX,M4(-0.17,0.27,-0.14,-0.35,0,0,0.02,0.34,0.02),0x2a2a2a],
+  ...[[0.19,0.27],[-0.19,0.27],[0.19,-0.24],[-0.19,-0.24]].map(([x,z])=>[CYL,M4(x,0.09,z,0,0,Math.PI/2,0.09,0.035,0.09),0x161616])]),LM(),40);
+export const STROLLC=[0x2a3448,0x4a2a34,0x3a4a3a,0x5a5a62,0x8a6a4a,0x1e1e22,0x7a8aa0];
 /* hats and hair, in head units (the head's half width 1; origin on the crown, over the puffed hair; +z ahead): these big heads run
    deep, the skull's centre 1.5 down and half a unit back. A knit tuque with its turned-up brim and pompom, a tweed flat cap, a beret
    worn to one side; hair for the cropped Woman (a pixie that read as a bald nape): a bob to the jaw, a bun, a ponytail */
@@ -582,7 +591,7 @@ export function updateBodies(){
     else if(p==='bag'){b.hand(0,_a);PR.bag.add(_a.x,_a.y,_a.z,y,0,0,hs,BAG[(b.look.b[0]>>4)%BAG.length]);}
     if(p==='leash'&&b.leash&&b.leash.slot>=0){b.hand((b.leash.px-b.px)*Math.cos(y)-(b.leash.pz-b.pz)*Math.sin(y)>0.15?1:0,_a);/* (the lead in the hand on the dog's side: from the other it ran across the walker's front) */b.leash.hand(1,_b);_b.y+=0.04;for(let k=0;k<6;k++){const u0=k/6,u1=(k+1)/6;LEASH.seg(_a,_b,u0,u1);}}/* hand to collar, sagging */
     if(b.scarf){b.hand(5,_a);PR.scarf.add(_a.x,_a.y-0.03*hs,_a.z,y,0,0,hs,b.look.b[0]);}}
-  for(const f of HOOK.ends)f();for(const k in PR)PR[k].end();for(const k in HAT)HAT[k].end();LEASH.end();flushHerds();flatFlush();}
+  for(const f of HOOK.ends)f();for(const k in PR)PR[k].end();for(const k in HAT)HAT[k].end();STROLLER.end();LEASH.end();flushHerds();flatFlush();}
 /* instruments and the like: performers.js draws them from the bodies' hands (inst(b) per body shown); ends: once a frame, after them all */
 export const HOOK={inst:null,ends:[]};
 export const LEASH=(()=>{const N=40*6,P=new Float32Array(N*6),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3).setUsage(THREE.DynamicDrawUsage));g.setDrawRange(0,0);

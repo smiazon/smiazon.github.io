@@ -19,17 +19,18 @@
 //  5. UNIQUE: the same seed every time: the same face and clothes, name, height, gait, quirks, the same day tomorrow.
 //  The old anonymous street walkers (actors.js) are these residents now; npclife.js's acts and events.js/festival.js are left as they are.
 // ============================================================================
-import {THREE,S,scene,camera,clamp,angDiff,PI,TAU,VIBE} from './core.js';
+import {THREE,S,scene,camera,clamp,angDiff,PI,TAU,VIBE,solidAt} from './core.js';
 import {dog,people,sayP,talk,pedW,caleches} from './actors.js';
-import {Body,PEOPLE,seeded,FLAT,LIFE,PropSet,bake,M4,SHOWN,SPECS} from './people.js';
+import {Body,PEOPLE,seeded,FLAT,LIFE,PropSet,bake,M4,SHOWN,SPECS,STROLLER,STROLLC} from './people.js';
 import {flatLook,flatHas,FKITS,HK} from './chars2d.js';
-import {heightAt,maskAt,M,PED_ROADS,roadAt,roadRoom,zoneAt,inPlay,npcBody,BIZSIGNS,STATIONS,CHURCHES} from './world.js';
+import {heightAt,maskAt,M,PED_ROADS,roadAt,roadRoom,zoneAt,inPlay,npcBody,npcWall,AUDIT,BIZSIGNS,STATIONS,CHURCHES} from './world.js';
 import {CLK,dow} from './daytime.js';
 import {Q} from './quality.js';
 
 const V3=THREE.Vector3,hyp=Math.hypot;
 export const SOC={on:!/[?&]nosociety/.test(location.search),ready:false,src:'',pop:0,awake:0,onMap:0,cap:Q.low?16:40,wakeR:60,sleepR:90,inViewK:1.9,
-  groups:0,roles:0,arch:0,quirks:0,lines:0,ms:0,seedMs:0,rings:false,labels:false,byRole:{},said:0};
+  groups:0,roles:0,arch:0,quirks:0,lines:0,ms:0,seedMs:0,rings:false,labels:false,byRole:{},said:0,
+  legacy:/[?&]npcold/.test(location.search)};/* (2026-12-21: ?npcold, the walkers' old ways (paths, spots, no idle beats), to compare) */
 window.__mikoSoc=SOC;
 const TARGET=Q.low?8000:16000;/* the town's population (residents and workers together) */
 
@@ -115,8 +116,16 @@ const CLIP_ALIAS={kneelSet:'hammer',trowel:'hammer',chisel:'hammer',saw:'hammer'
   smoke:'smoke',lean:'leanW',sit:'leanW',bench:'leanW',rest:'leanW',map:'mapH',read:'mapH',newspaper:'mapH',binoculars:'binoc',birds:'binoc',fish:'fish',fishing:'fish',
   feed:'scoop',pigeons:'scoop',pet:'pat',dog:'pullDog',skate:'skate',skateboard:'skate',bike:'fixBike',chalk:'chalk',tie:'tieShoe',
   wave:'wave',greet:'wave',bow:'bow',clap:'clap',nod:'nod',shrug:'shrug',hips:'hips',armsX:'armsX',idle:'idle',look:'look'};
+/* (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations") the data's words for the new clips (chars2d.js: the
+   shop work and the street's small doings) */
+Object.assign(CLIP_ALIAS,{eat:'eat',sandwich:'eat',lunch:'eat',icecream:'lick',iceCream:'lick',cone:'lick',feed:'feedBirds',pigeons:'feedBirds',crumbs:'feedBirds',
+  wipeTable:'wipeT',table:'wipeT',bus:'wipeT',barista:'barista',espresso:'barista',pour:'barista',latte:'barista',tamp:'barista',
+  sandwichBoard:'setBoard',aframe:'setBoard',boardOut:'setBoard',carryBoard:'walkBoard',checkWatch:'watch',wristwatch:'watch',yawn:'yawn',scratch:'scratch',
+  lookUp:'lookUp',sightsee:'lookUp',gawk:'lookUp',browse:'browse',windowShop:'browse',handshake:'greet',shake:'greet',bop:'bop',groove:'bop',skip:'skip',
+  bags:'idleBags',shopping:'idleBags',pizza:'idlePizza'});
 /* seated or on the grass in the data: they stand here (no seat with them), the nearest standing clip */
 const SEAT2STAND={sit:'leanW',sitTalk:'talk2',sitPhone:'idlePhone',sitSip:'sip',sitEat:'sip',sitLook:'look',sitG:'leanW',curb:'leanW',book:'mapH',sitSketch:'sketch',sitKnit:'idle',doze:'leanW',accordion:'gtr',piano:'gtr',drum:'clap',djembe:'clap',paint:'easel',reins:'idle',chess:'look',chessB:'look',cards:'look'};
+Object.assign(SEAT2STAND,{sitEat:'eat',sitFeed:'feedBirds'});/* (2026-12-21) */
 const clipMemo=new Map();
 function clipFor(c){let m=clipMemo.get(c);if(m)return m;const K=HK.clips;
   let k=c;if(SEAT2STAND[k])k=SEAT2STAND[k];if(!K[k]||OURS_C[k]){const a=CLIP_ALIAS[k]||CLIP_ALIAS[String(k).toLowerCase()];if(a)k=a;else if(NEWC[k])k=NEWC[k];}
@@ -171,11 +180,45 @@ const nameOf=seed=>FN[hu(seed*7+1)%FN.length]+' '+LN[hu(seed*13+5)%LN.length];
 const ST={n:0,road:[],s0:null,s1:null,x:null,z:null,w:null,kinds:[],spots:[],name:[]};
 const K_SITE=new Set(['shopfront','terrace','market','metro','church','construction']);
 /* the people: one slot each in typed arrays */
-let N=0,P_ROLE,P_ARCH,P_SEED,P_ST,P_X,P_Z,P_YAW,P_S,P_LAT,P_WS,P_WE,P_CREW,P_MEM,P_CN,P_Q0,P_Q1,P_KIND,P_SPD;
+let N=0,P_ROLE,P_ARCH,P_SEED,P_ST,P_X,P_Z,P_YAW,P_S,P_LAT,P_WS,P_WE,P_CREW,P_MEM,P_CN,P_Q0,P_Q1,P_KIND,P_SPD,P_COK=null;
 const KINDS=[...ONMAP];const KIX=Object.fromEntries(KINDS.map((k,i)=>[k,i]));
-function sidePt(r,s,lat,out){const p=roadAt(r,s);let o=lat;const RM=[0,0];if(roadRoom(r,s,RM))o=clamp(o,RM[0]+0.35,RM[1]-0.35);out[0]=p.x-p.tz*o;out[1]=p.z+p.tx*o;out[2]=p.tx;out[3]=p.tz;out[4]=o;return out;}
+/* (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations") a point beside a street at offset lat, kept in the
+   street's room (world.js roadRoom: the open band, off the footprints) trimmed to the drawn fronts (faceRoom: a dressed front can stand out
+   past its footprint, and a walker at the room's edge walked inside it). A metre with no room (walled in) borrows the nearest one's, within
+   6 m; none: the centreline */
+const RM_=[0,0];
+function sidePt(r,s,lat,out){const p=roadAt(r,s);let o=lat;
+  if(SOC.legacy){if(roadRoom(r,s,RM_))o=clamp(o,RM_[0]+0.35,RM_[1]-0.35);out[0]=p.x-p.tz*o;out[1]=p.z+p.tx*o;out[2]=p.tx;out[3]=p.tz;out[4]=o;return out;}/* (?npcold: the way it was, to compare) */
+  let ok=roomTrim(r,s,RM_);for(let d=1;d<=6&&!ok;d++)ok=roomTrim(r,Math.min(r.L,s+d),RM_)||roomTrim(r,Math.max(0,s-d),RM_);
+  if(r.veh){const F=faceArr(r),i=clamp(Math.floor(s),0,F.lo.length-1);if(F.cl[i]!==F.cl[i])kerbs(r,i,F);/* (off the carriageway: the asphalt's own edge on their side, from the map's road cells; none found within reach, a side street's mouth, crossed on the line) */
+    if(o>=0&&F.cr[i]<90)o=Math.max(o,F.cr[i]+0.45);else if(o<0&&F.cl[i]>-90)o=Math.min(o,F.cl[i]-0.45);
+    /* the first open footing past that edge (a planter, a bike rack, a terrace on the sidewalk cuts the street's room down to the asphalt;
+       the walk goes past them, on the sidewalk, and the wall-slide takes them round) */
+    const w0=o>=0?F.wr[i]:F.wl[i];if(Math.abs(w0)<90){let q=o;if(o>=0){const b=ok?Math.max(w0,RM_[1]-0.35):w0;q=clamp(o,w0,b);}else{const a=ok?Math.min(w0,RM_[0]+0.35):w0;q=clamp(o,a,w0);}
+      const x=p.x-p.tz*q,z=p.z+p.tx*q;if(okAt(x,z)){out[0]=x;out[1]=z;out[2]=p.tx;out[3]=p.tz;out[4]=q;return out;}}}/* (checked where they stand: the footing was found at the whole metre, and a front can angle in between) */
+  if(ok){const a=RM_[0]+0.35,b=RM_[1]-0.35;o=a<=b?clamp(o,a,b):(RM_[0]+RM_[1])/2;}else o=0;
+  out[0]=p.x-p.tz*o;out[1]=p.z+p.tx*o;out[2]=p.tx;out[3]=p.tz;out[4]=o;return out;}
+const faceArr=r=>{let F=r._face;if(!F){const n=Math.floor(r.L)+2;F=r._face={lo:new Float32Array(n).fill(NaN),hi:new Float32Array(n).fill(NaN),cl:new Float32Array(n).fill(NaN),cr:new Float32Array(n).fill(NaN),wl:new Float32Array(n),wr:new Float32Array(n)};}return F;};
+function roomTrim(r,s,out){if(!roadRoom(r,s,out))return false;const F=faceArr(r),i=clamp(Math.floor(s),0,F.lo.length-1);if(F.lo[i]!==F.lo[i])faceRoom(r,i,F);
+  out[0]=Math.max(out[0],F.lo[i]);out[1]=Math.min(out[1],F.hi[i]);return out[0]<=out[1];}
+/* each side's nearest drawn face at metre i (world.js COVER, through AUDIT.coverAt: every dressed wall quad, facing the street), looked for
+   every 3 m out from the centreline; none: no limit */
+function faceRoom(r,i,F){const p=roadAt(r,i),nx=-p.tz,nz=p.tx,W=Math.min(30,r.w/2+(r.sw||3)+2.5),y=heightAt(p.x,p.z)+1;let lo=-1e9,hi=1e9;
+  if(AUDIT.coverAt)for(const sd of [1,-1]){let best=1e9;for(let k=0;k<=W+1e-6;k+=3){for(const e of AUDIT.coverAt(p.x+nx*sd*k,p.z+nz*sd*k,y,-nx*sd,-nz*sd,3.5)){const d=k-e.o;if(d>0.3&&d<best)best=d;}}
+    if(best<1e9){if(sd>0)hi=best;else lo=-best;}}
+  F.lo[i]=lo;F.hi[i]=hi;}
+/* the carriageway's edges at metre i: out from the centreline each way, the first half metre clear of road cells (world.js mask: the City's
+   own roadway polygons, often wider than the street's mapped width); still road at the street's half width + 4 m: a crossing street, no edge */
+function kerbs(r,i,F){const p=roadAt(r,i),nx=-p.tz,nz=p.tx,W=r.w/2+4;for(const sd of [1,-1]){let e=99;for(let o=0,run=0;o<=W;o+=0.25){if(maskAt(p.x+nx*sd*o,p.z+nz*sd*o)!==M.ROAD){if(++run>=2){e=o-0.25;break;}}else run=0;}
+    if(sd>0)F.cr[i]=e;else F.cl[i]=-e;
+    let w=99;if(e<90)for(let o=e+0.45;o<=e+3.5;o+=0.25){if(okStand(p.x+nx*sd*o,p.z+nz*sd*o)){w=o;break;}}if(sd>0)F.wr[i]=w;else F.wl[i]=-w;}}
+/* where (x, z) falls along road r: its s and its offset across (+ the left, as sidePt's) */
+function projRoad(r,x,z,out){let bd=1e9;out[0]=0;out[1]=0;for(const g of r.seg){const u=clamp((x-g.ax)*g.tx+(z-g.az)*g.tz,0,g.l),px=g.ax+g.tx*u,pz=g.az+g.tz*u,d=hyp(x-px,z-pz);
+    if(d<bd){bd=d;out[0]=g.s0+u;out[1]=(x-px)*-g.tz+(z-pz)*g.tx;}}return out;}
 const latFor=(r,side,u)=>r.kind==='ped'||r.kind==='alley'?side*(r.w/2-0.8)*u*1.2:side*(r.w/2+(r.sw||3)*(0.2+u*0.6)+0.3);
-const okAt=(x,z)=>{const m=maskAt(x,z);return m!==M.BLD&&m!==M.WATER&&m!==M.ROAD&&!npcBody(x,z);};
+const okAt=(x,z)=>{const m=maskAt(x,z);return m!==M.BLD&&m!==M.WATER&&m!==M.ROAD&&!npcBody(x,z)&&(SOC.legacy||!behindFace(x,z));};
+/* (2026-12-21) a place to stand a while: open ground (okAt) and in no small solid either (a bench, a bin, a post) */
+const okStand=(x,z)=>okAt(x,z)&&!solidAt(x,z,heightAt(x,z)+0.6,0.12);const _pr=[0,0];
 async function buildStretches(){const _o=[0,0,0,0,0];const xs=[],zs=[],s0=[],s1=[],ws=[];
   for(const r of PED_ROADS){if(!r||r.L<20)continue;const nm=r.name||'';if(/^Autoroute|^Boulevard (Robert-Bourassa|Ville-Marie|Bonaventure)/.test(nm))continue;
     await yieldIf();const n=Math.max(1,Math.round(r.L/100));for(let k=0;k<n;k++){const a=r.L*k/n,b=r.L*(k+1)/n,m=roadAt(r,(a+b)/2);if(!inPlay(m.x,m.z))continue;
@@ -235,7 +278,10 @@ async function seedTown(){const t0=performance.now();tS=t0;await buildStretches(
     let x,z,yaw,s,lat;const side=hf(seed,1)<0.5?-1:1;
     s=ST.s0[si]+hf(seed,2)*(ST.s1[si]-ST.s0[si]);lat=latFor(road,side,hf(seed,3));
     if(sp&&sp.length){const o=sp[hu(seed*3+1)%sp.length];x=o.x;z=o.z;yaw=o.wall!==undefined&&r.acts.some(a=>/wipe|clean|window|wash|polish/.test(a.clip))?o.wall:o.yaw;
-      if(kind==='construction')yaw=Math.atan2(o.tz*o.sd,-o.tx*o.sd);/* (the works face the street: the crew spread along the kerb) */}
+      if(kind==='construction')yaw=Math.atan2(o.tz*o.sd,-o.tx*o.sd);/* (the works face the street: the crew spread along the kerb) */
+      if(!SOC.legacy){projRoad(road,x,z,_pr);s=_pr[0];lat=latFor(road,_pr[1]>=0?1:-1,hf(seed,3));
+        if(kind!=='construction'&&maskAt(x,z)===M.ROAD){const p=roadAt(road,s),sg=_pr[1]>=0?1:-1,nx=-p.tz*sg,nz=p.tx*sg;for(let d=0.5;d<=6;d+=0.5){const qx=x+nx*d,qz=z+nz*d;if(okAt(qx,qz)){x=qx;z=qz;break;}}}/* (a spot out on the asphalt: stepped back onto the sidewalk) */
+        else if(behindFace(x,z)||maskAt(x,z)===M.BLD){const p=roadAt(road,s),sg=_pr[1]>=0?-1:1,nx=-p.tz*sg,nz=p.tx*sg;for(let d=0.25;d<=4;d+=0.25){const qx=x+nx*d,qz=z+nz*d;if(okAt(qx,qz)){x=qx;z=qz;break;}}}/* (one inside a front: out toward the street) */}/* (2026-12-21: on their way in and out, the side of the street their spot is on, from its place along it: they crossed the road to it before, anywhere) */}
     else{let ok=false;for(let t=0;t<6&&!ok;t++){const ss=ST.s0[si]+hf(seed,20+t)*(ST.s1[si]-ST.s0[si]);sidePt(road,ss,latFor(road,side,hf(seed,30+t)),_o);if(okAt(_o[0],_o[1])){ok=true;s=ss;}}
       x=_o[0];z=_o[1];lat=_o[4];yaw=Math.atan2(_o[3]*(_o[4]>0?1:-1),-_o[2]*(_o[4]>0?1:-1));/* (facing the street) */}
     /* work hours: one of the role's windows; a long one is cut to a shift of 6 to 9 hours; a little early or late */
@@ -278,28 +324,35 @@ function blockOf(i,h){const r=D.roles[P_ROLE[i]],ws=P_WS[i]/10,we=P_WE[i]/10,ok=
 const _sp=[0,0,0,0,0];
 /* pingpong down their street: s at time t, with the way they face */
 function walkPos(i,t,out,k=1){const si=P_ST[i],r=ST.road[si],a=Math.max(0,ST.s0[si]-60),b=Math.min(r.L,ST.s1[si]+60),L=Math.max(5,b-a),u=((t*P_SPD[i]*k+hf(P_SEED[i],60)*2*L)%(2*L)+2*L)%(2*L),fw=u<L,s=fw?a+u:a+2*L-u;
-  sidePt(r,s,P_LAT[i],_sp);out.x=_sp[0];out.z=_sp[1];out.yaw=Math.atan2(_sp[2]*(fw?1:-1),_sp[3]*(fw?1:-1));out.mv=1;out.clip='walk';return out;}
+  sidePt(r,s,P_LAT[i],_sp);out.x=_sp[0];out.z=_sp[1];out.yaw=Math.atan2(_sp[2]*(fw?1:-1),_sp[3]*(fw?1:-1));out.mv=1;out.clip='walk';
+  const sg=_sp[4]>=0?1:-1,F=r._face,fi=clamp(Math.floor(s),0,F?F.lo.length-1:0);out.fy=Math.atan2(-_sp[3]*sg,_sp[2]*sg);out.fe=F?(sg>0?F.hi[fi]-_sp[4]:_sp[4]-F.lo[fi]):99;/* (2026-12-21: the fronts on their side, which way and how far: a shop window to stop at) */return out;}
 /* a work slot's target (where they go for activity k) */
 const _t={x:0,z:0,yaw:0,a:null};
 function slotT(i,k,out){const r=D.roles[P_ROLE[i]],seed=P_SEED[i],u=hf(seed^(k*2654435761),71),a=pickW(r.acts,u),m=P_MEM[i],n=P_CN[i];
   let x=P_X[i],z=P_Z[i],yaw=P_YAW[i];
   if(n>1){/* a crew round their spot: spread along it, alternate sides; facing in */const t=(m-(n-1)/2)*1.5,fx=Math.sin(P_YAW[i]),fz=Math.cos(P_YAW[i]);x+=fz*t+fx*(m%2?0.9:-0.3);z+=-fx*t+fz*(m%2?0.9:-0.3);
-    if(Math.abs(t)>0.3||m%2)yaw=Math.atan2(P_X[i]-x,P_Z[i]-z);}
+    if(Math.abs(t)>0.3||m%2)yaw=Math.atan2(P_X[i]-x,P_Z[i]-z);
+    if(!SOC.legacy){/* (2026-12-21) a member's place in a wall, a front or a bench: mirrored across the spot, else on it (the crowding steps them apart) */
+      if(!P_COK)P_COK=new Uint8Array(N);let c=P_COK[i];if(!c){c=okStand(x,z)?1:okStand(2*P_X[i]-x,2*P_Z[i]-z)?2:3;P_COK[i]=c;}
+      if(c===2){x=2*P_X[i]-x;z=2*P_Z[i]-z;}else if(c===3){x=P_X[i];z=P_Z[i];}if(c>1)yaw=P_YAW[i];}}
   if(a.move==='wander'){const ang=hf(seed,k*3+1)*TAU,rr=0.6+hf(seed,k*3+2)*2.6;const nx=x+Math.sin(ang)*rr,nz=z+Math.cos(ang)*rr;if(okAt(nx,nz)){x=nx;z=nz;}}
   else if(a.move==='patrol'){const si=P_ST[i],rd=ST.road[si],s=clamp(P_S[i]+(hf(seed,k*5+3)-0.5)*36,0,rd.L);sidePt(rd,s,P_LAT[i],_sp);if(okAt(_sp[0],_sp[1])){x=_sp[0];z=_sp[1];}}
   out.x=x;out.z=z;out.yaw=yaw;out.a=a;return out;}
 const _p={x:0,z:0,yaw:0,a:null};
 /* the moment: {st, x, z, yaw, clip, mv (walking between)} */
 const RUNC=/^(run|jog|runBall)$/;
+const ERRC=['look','idlePhone','sip','idle','leanW','armsX','watch','browse','lookUp','idlePhone','feedBirds','eat'];
 function where(i,o){const h=CLK.hold!==null?CLK.hold:CLK.h,st=blockOf(i,h);o.st=st;o.mv=0;o.a=null;o.runK=1;
   if(st===OFF)return o;
   if(st===WALK)return walkPos(i,gT,o);
   if(st===ERR){/* out nearby: a spot on their street, standing about (a look, the phone, a coffee) */const seed=P_SEED[i],si=P_ST[i],rd=ST.road[si],k=Math.floor((gT+hf(seed,80)*600)/600);
     const s=ST.s0[si]+hf(seed,k*7+81)*(ST.s1[si]-ST.s0[si]);sidePt(rd,s,P_LAT[i]*1.15,_sp);o.x=_sp[0];o.z=_sp[1];o.yaw=Math.atan2(_sp[3]*Math.sign(_sp[4]||1),-_sp[2]*Math.sign(_sp[4]||1));
-    const T=(gT+hf(seed,80)*600)%600;if(T<40){/* (walking to it) */return walkPos(i,gT,o);}o.clip=['look','idlePhone','sip','idle','leanW','armsX'][hu(seed+k)%6];return o;}
+    const T=(gT+hf(seed,80)*600)%600;if(T<40){/* (walking to it) */return walkPos(i,gT,o);}if(SOC.legacy){o.clip=['look','idlePhone','sip','idle','leanW','armsX'][hu(seed+k)%6];return o;}
+    o.clip=ERRC[hu(seed+k)%ERRC.length];if(o.clip==='browse')o.yaw+=PI;/* (2026-12-21: the time, a shop window (their back to the street), the fronts above, a bite, the pigeons) */return o;}
   /* at work */const r=D.roles[P_ROLE[i]],L=r.slot,lead=P_CREW[i]>=0?P_CREW[i]:i,ph=hf(P_SEED[lead],90)*L,k=Math.floor((gT+ph)/L),tin=(gT+ph)-k*L;
   slotT(i,k,_t);const a=_t.a;
-  if(a.move==='route'||(clipFor(a.clip)==='walk'&&a.move!=='stay')){/* on their route: down the street and back (a crew behind its leader) */if(lead!==i){walkPos(lead,gT,o);const fx=Math.sin(o.yaw),fz=Math.cos(o.yaw),m=P_MEM[i];o.x-=fx*(0.9*Math.ceil(m/2))-fz*(m%2?0.55:-0.55);o.z-=fz*(0.9*Math.ceil(m/2))+fx*(m%2?0.55:-0.55);return o;}
+  if(a.move==='route'||(clipFor(a.clip)==='walk'&&a.move!=='stay')){/* on their route: down the street and back (a crew behind its leader) */if(lead!==i){walkPos(lead,gT,o);const fx=Math.sin(o.yaw),fz=Math.cos(o.yaw),m=P_MEM[i];o.x-=fx*(0.9*Math.ceil(m/2))-fz*(m%2?0.55:-0.55);o.z-=fz*(0.9*Math.ceil(m/2))+fx*(m%2?0.55:-0.55);
+      if(!SOC.legacy&&!okAt(o.x,o.z))walkPos(lead,gT-0.9*Math.ceil(m/2)/Math.max(0.5,P_SPD[lead]),o);/* (2026-12-21: beside the leader a wall or the road: in the leader's own footsteps instead) */return o;}
     if(RUNC.test(clipFor(a.clip))){walkPos(i,gT,o,2.4);o.clip='run';o.runK=2.4;return o;}/* (joggers jog) */
     walkPos(i,gT,o);if(r.sets.cart)o.clip='cartPush';return o;}
   slotT(i,k-1,_p);const d=hyp(_t.x-_p.x,_t.z-_p.z),sp=P_SPD[i]*1.05,arr=d/sp;
@@ -319,8 +372,15 @@ function mkBody(i){const seed=P_SEED[i],r=D.roles[P_ROLE[i]],R=seeded(seed),u=hf
   const b=new Body(R,{kit,prop:r.inst?null:prop,scarf:hf(seed,101)<0.3,inst:r.inst||null,s:sc,age:ag==='old'?0.95:ag==='kid'||ag==='young'?0.1:undefined});
   b.hatK=hatOf(r)||undefined;if(b.hatK)b.cap=0;const sty=r.outfit&&(typeof r.outfit.style==='string'?r.outfit.style:null);if(sty)b.styK=sty;if(ag==='old')b.old=true;
   b.soc={i};b.act='soc';b.noLife=false;return b;}
-function wake(i,x,z,yaw,w){const b=mkBody(i);const o={i,b,x,z,yaw,tx:w.x,tz:w.z,clip:'idle',v:0,dressed:false,dogB:null,leaving:false,born:TT,vis:w.vis,d:w.d,sc:w.sc};/* (vis, d, sc: the candidate's till the next stream: counted out of sight, a new one was the first made room for by the next) */AW.set(i,o);return o;}
+function wake(i,x,z,yaw,w){const b=mkBody(i);const o={i,b,x,z,yaw,tx:w.x,tz:w.z,clip:'idle',v:0,dressed:false,dogB:null,leaving:false,born:TT,vis:w.vis,d:w.d,sc:w.sc,carry:SOC.legacy||b.prop?null:carryFor(i)};/* (vis, d, sc: the candidate's till the next stream: counted out of sight, a new one was the first made room for by the next) */AW.set(i,o);return o;}
 function sleep(o){if(o.dr)freeDoor(o);o.b.hide();if(o.dogB)o.dogB.hide();o.b.leash=null;AW.delete(o.i);}
+/* (2026-12-21) what some carry on the street (not at work): two shopping bags (10 to 20 h), a stroller (9 to 18 h, dry), lunch (11 to 14 h),
+   an ice cream (summer, or a clear afternoon), a pizza (17 to 22 h); their walking and standing clips (chars2d.js), the stroller a set piece
+   (people.js STROLLER) pushed ahead */
+const CARRY={bags2:['walkBags','idleBags'],cone:['walkCone','lick'],bite:['walkEat','eat'],pizza:['walkPizza','idlePizza'],stroller:['cartPush','cartIdle']};
+function carryFor(i){const r=D.roles[P_ROLE[i]];if(r.inst||r.sets.cart||r.sets.stall||r.age==='kid')return null;const h=CLK.hold!==null?CLK.hold:CLK.h,u=hf(P_SEED[i],620+CLK.day);
+  if(h>=10&&h<20&&u<0.07)return 'bags2';if(h>=9&&h<18&&u<0.1&&!WXN.wet&&!WXN.snow)return u>=0.07?'stroller':null;if(h>=11&&h<14&&u<0.13)return u>=0.1?'bite':null;
+  if(u>=0.13&&u<0.16&&!WXN.snow&&(WXN.sea==='summer'||(h>=12&&h<19&&(S.weather||'clear')==='clear')))return 'cone';if(h>=17&&h<22&&u>=0.16&&u<0.175)return 'pizza';return null;}
 /* a way in for someone due on a spot in plain sight: a point 10-30 m off along their street (or round the corner), out of view */
 function wayIn(i,w){const si=P_ST[i],r=ST.road[si];for(const ds of [14,-14,22,-22,30,-30,40,-40]){const s=clamp(P_S[i]+ds,0,r.L);sidePt(r,s,P_LAT[i],_sp);const x=_sp[0],z=_sp[1];
     if(!okAt(x,z))continue;if(inView(x,heightAt(x,z),z)&&hyp(x-camera.position.x,z-camera.position.z)<70)continue;return [x,z];}return null;}
@@ -365,13 +425,16 @@ function drawSets(){const done=new Set();
     const working=o.st===WORK;if(st.cart&&!st.stall&&working&&(o.clip==='cartPush'||o.clip==='cartIdle'||o.moving)){/* pushed: in front of them */const fx=Math.sin(o.yaw),fz=Math.cos(o.yaw),x=o.x+fx*0.75,z=o.z+fz*0.75;SETP.cart.add(x,heightAt(x,z),z,o.yaw);}
     if(done.has(lead))continue;done.add(lead);if(!working)continue;
     const x=P_X[lead],z=P_Z[lead],yaw=P_YAW[lead],fx=Math.sin(yaw),fz=Math.cos(yaw),gy=heightAt(x,z);
-    if(st.cone){const tx=fz,tz=-fx;for(const [a,c] of [[-2.9,-1],[2.9,-1],[-2.9,1.4],[2.9,1.4],[0,-1.1]]){const px=x+tx*a+fx*c,pz=z+tz*a+fz*c;SETP.cone.add(px,heightAt(px,pz),pz,yaw);}}
-    if(st.barrier){const px=x+fx*1.5,pz=z+fz*1.5;SETP.barrier.add(px,heightAt(px,pz),pz,yaw);if(P_CN[lead]>2){const qx=px+fz*1.9,qz=pz-fx*1.9;SETP.barrier.add(qx,heightAt(qx,qz),qz,yaw);}}
-    if(st.stall){const px=x+fx*0.95,pz=z+fz*0.95;SETP.stall.add(px,heightAt(px,pz),pz,yaw);}
-    else if(st.cart&&!r.moving){const px=x+fx*0.9+fz*0.5,pz=z+fz*0.9-fx*0.5;SETP.cart.add(px,heightAt(px,pz),pz,yaw+PI/2);}
-    if(st.ladder){const px=x+fx*0.3+fz*0.9,pz=z+fz*0.3-fx*0.9;SETP.ladder.add(px,gy,pz,yaw,0.2);}
-    if(st.board){const px=x+fx*1.2-fz*1.1,pz=z+fz*1.2+fx*1.1;SETP.board.add(px,heightAt(px,pz),pz,yaw);}
-    if(st.box){const px=x-fz*0.7,pz=z+fx*0.7;SETP.box.add(px,heightAt(px,pz),pz,yaw+0.4);}}
+    /* (2026-12-21, the owner: "every street in old port sweeped") a set piece stands round its own crew: never in a wall or a building, never on the
+       water, and never out in the roadway when the crew itself works on the pavement */
+    const onRd=maskAt(x,z)===M.ROAD,fits=(px,pz)=>!npcWall(px,pz)&&(onRd||maskAt(px,pz)!==M.ROAD);
+    if(st.cone){const tx=fz,tz=-fx;for(const [a,c] of [[-2.9,-1],[2.9,-1],[-2.9,1.4],[2.9,1.4],[0,-1.1]]){const px=x+tx*a+fx*c,pz=z+tz*a+fz*c;if(fits(px,pz))SETP.cone.add(px,heightAt(px,pz),pz,yaw);}}
+    if(st.barrier){const px=x+fx*1.5,pz=z+fz*1.5;if(fits(px,pz))SETP.barrier.add(px,heightAt(px,pz),pz,yaw);if(P_CN[lead]>2){const qx=px+fz*1.9,qz=pz-fx*1.9;if(fits(qx,qz))SETP.barrier.add(qx,heightAt(qx,qz),qz,yaw);}}
+    if(st.stall){const px=x+fx*0.95,pz=z+fz*0.95;if(fits(px,pz))SETP.stall.add(px,heightAt(px,pz),pz,yaw);}
+    else if(st.cart&&!r.moving){const px=x+fx*0.9+fz*0.5,pz=z+fz*0.9-fx*0.5;if(fits(px,pz))SETP.cart.add(px,heightAt(px,pz),pz,yaw+PI/2);}
+    if(st.ladder){const px=x+fx*0.3+fz*0.9,pz=z+fz*0.3-fx*0.9;if(fits(px,pz))SETP.ladder.add(px,gy,pz,yaw,0.2);}
+    if(st.board){const px=x+fx*1.2-fz*1.1,pz=z+fz*1.2+fx*1.1;if(fits(px,pz))SETP.board.add(px,heightAt(px,pz),pz,yaw);}
+    if(st.box){const px=x-fz*0.7,pz=z+fx*0.7;if(fits(px,pz))SETP.box.add(px,heightAt(px,pz),pz,yaw+0.4);}}
   for(const k in SETP)SETP[k].end();}
 
 // ---------------------------------------------------------------- doors: in and out of the buildings by a real door (2026-12-05, the owner: "also if humans are
@@ -465,7 +528,7 @@ function doorStep(o,dt,st){const D=o.dr,d=D.d,b=o.b,i=o.i;D.t+=dt;
   if(hasDog(i)){if(show)dogWalk(o,dt);else if(o.dogB)o.dogB.hide();}
   return true;}
 SOC.doors=()=>({drawn:DRS.reg,added:DRS.added.length,moving:DU.filter(u=>u.d).length,pool:DU.length,uses:DRS.uses,ins:DRS.ins,outs:DRS.outs,at:[...AW.values()].filter(o=>o.dr).map(o=>[o.i,o.dr.ph,+o.dr.d.x.toFixed(1),+o.dr.d.z.toFixed(1)])});
-SOC.DRS=DRS;SOC.DU=DU;
+SOC.DRS=DRS;SOC.DU=DU;SOC.unitFor=unitFor;/* (2026-12-21, the owner: "make each storefront alive, loud and exciting": shoplife.js's customers open the same doors) */
 /* (tests) send someone awake in by door d; bring someone out of it */
 SOC.goIn=(i,d)=>{const o=AW.get(i);if(!o)return false;if(o.dr)freeDoor(o);o.dr={d,ph:'go',t:0,test:1};return true;};
 SOC.comeOut=(i,d)=>{if(AW.has(i))sleep(AW.get(i));where(i,_w);const U=unitFor(d);if(!U)return false;const o=wake(i,d.x-d.nx*0.7,d.z-d.nz*0.7,Math.atan2(d.nx,d.nz),{..._w,vis:true,d:0,sc:0});d.user=o;U.want=1;o.dr={d,ph:'out0',t:0,out:true};return true;};
@@ -473,21 +536,42 @@ SOC.comeOut=(i,d)=>{if(AW.has(i))sleep(AW.get(i));where(i,_w);const U=unitFor(d)
 // ---------------------------------------------------------------- each awake person, each frame
 const stride=b=>{const K=PEOPLE.kits[b.kit];return (K&&K.stride)||1.3;};
 const _x={st:0,x:0,z:0,yaw:0,clip:'idle',mv:0,a:null};
+/* (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations") a walker's small stops: now and then (half as often on
+   the low tier) a few seconds at a shop window (their side's fronts within 3 m), the phone, the time, the fronts above, a yawn; a carried
+   thing eaten or set down a moment; and someone they know coming the other way: both stop, a wave or a hand out, then a few words (npclife's
+   pairs take the talk on from there). Beats in the clips every garment has (chars2d.js FASH) */
+const BEATS=['browse','idlePhone','watch','lookUp','browse','idlePhone','watch','yawn'];
+function beat(o,i,dt){if(o.bt>0){o.bt-=dt;return;}const sd=P_SEED[i];if(o.bw===undefined)o.bw=4+hf(sd,(o.born|0)+811)*30;o.bw-=dt;if(o.bw>0)return;
+  const k=o.bk=(o.bk||0)+1;o.bw=(Q.low?80:38)+hf(sd,k*7+800)*(Q.low?120:60);o.hiT=0;
+  if(o.vis===false&&o.d>60)return;
+  for(const q of AW.values()){if(q===o||q.st!==WALK||!q.moving||q.bt>0||q.chat>0||!q.dressed)continue;const dx=q.x-o.x,dz=q.z-o.z,d=hyp(dx,dz);if(d>3.2||d<0.6)continue;
+    const lo=Math.min(i,q.i),hi=Math.max(i,q.i);if(hf(lo*7919+hi,830)>0.22)continue;/* (they know each other) */
+    const t=3.5+hf(lo+hi,831)*4,yo=Math.atan2(dx,dz);for(const [a,y,c] of [[o,yo,'wave'],[q,yo+PI,hf(hi,832)<0.5&&flatHas(q.b,'greet')?'greet':'wave']]){a.bt=t;a.by=y;a.bc='talk2';a.hiT=1.6;a.hiC=c;a.bw=Math.max(a.bw||0,40);}
+    SOC.greets=(SOC.greets||0)+1;return;}
+  if(hf(sd,k*7+801)<0.4)return;
+  let c=o.carry&&o.carry!=='stroller'?CARRY[o.carry][1]:BEATS[hu(sd*7+k)%BEATS.length];
+  if(c==='browse'&&!(_x.fe<3))c='look';if(c==='look')c=hf(sd,k*7+803)<0.5?'watch':'idlePhone';if(o.carry==='stroller')c='cartIdle';
+  o.bc=c;o.bt=c==='browse'?4+hf(sd,k*7+802)*6:2.6+hf(sd,k*7+802)*3;o.by=c==='browse'?_x.fy:o.yaw;SOC.beats=(SOC.beats||0)+1;}
 function upd(o,dt){const i=o.i,b=o.b,r=D.roles[P_ROLE[i]];if(!b.ready){b.hide();return;}
-  if(!o.dressed&&FLAT){if(!FKITS[b.kit])return;const clips=[...new Set(r.acts.map(a=>clipFor(a.clip)).concat(['walk','idle','talk2','look','cartPush','cartIdle']))];if(!flatLook(b,{noB:true,clips}))return;dress(b,r,P_SEED[i]);o.dressed=true;}
+  if(!o.dressed&&FLAT){if(!FKITS[b.kit])return;const clips=[...new Set(r.acts.map(a=>clipFor(a.clip)).concat(['walk','idle','talk2','look','cartPush','cartIdle'],o.carry?CARRY[o.carry]:[]))];if(!flatLook(b,{noB:true,clips}))return;dress(b,r,P_SEED[i]);o.dressed=true;}
   where(i,_x);o.st=_x.st;
   /* going in (their day says inside): by a door near them; coming out: through the one they woke behind (doors) */
   if(_x.st!==OFF)o.noDoor=false;
   if(o.dr||(_x.st===OFF&&!o.evict&&!o.noDoor&&DON()&&doorIn(o))){if(doorStep(o,dt,_x.st))return;}
   let tx=_x.x,tz=_x.z,tyaw=_x.yaw,clip=_x.clip;
-  if(_x.st===OFF||o.evict){/* their day says they're gone (or the cap needs them elsewhere): off down the street, out of sight, then to sleep */if(!o.leaving){o.leaving=true;o.lyaw=o.yaw;if(o.vis){const a=Math.atan2(o.x-camera.position.x,o.z-camera.position.z);camera.getWorldDirection(_v);o.lyaw=a+(angDiff(Math.atan2(_v.x,_v.z),a)<0?-0.7:0.7);}}/* (seen: away from the camera and out by the nearer side of the picture, not back past it) */const fx=Math.sin(o.lyaw),fz=Math.cos(o.lyaw);tx=o.x+fx*3;tz=o.z+fz*3;if(npcBody(tx,tz)){o.lyaw+=PI*0.6;}clip='walk';tyaw=o.lyaw;}
-  else o.leaving=false;
+  if(_x.st===OFF||o.evict){/* their day says they're gone (or the cap needs them elsewhere): off down the street, out of sight, then to sleep */if(!o.leaving){o.leaving=true;o.lyaw=o.yaw;if(o.vis){const a=Math.atan2(o.x-camera.position.x,o.z-camera.position.z);camera.getWorldDirection(_v);o.lyaw=a+(angDiff(Math.atan2(_v.x,_v.z),a)<0?-0.7:0.7);}}/* (seen: away from the camera and out by the nearer side of the picture, not back past it) */const fx=Math.sin(o.lyaw),fz=Math.cos(o.lyaw);tx=o.x+fx*3;tz=o.z+fz*3;if(npcBody(tx,tz)){o.lyaw+=PI*0.6;}clip='walk';tyaw=o.lyaw;
+    if(!SOC.legacy){/* (2026-12-21) along their street, the way nearer the camera's away, on its sidewalk: they struck off across the road and through the fronts before */
+      const rd=ST.road[P_ST[i]];projRoad(rd,o.x,o.z,_pr);if(o.ldir===undefined){const p=roadAt(rd,_pr[0]);o.ldir=(fx*p.tx+fz*p.tz)>=0?1:-1;}
+      let s2=_pr[0]+o.ldir*3;if(s2<0.5||s2>rd.L-0.5){o.ldir=-o.ldir;s2=_pr[0]+o.ldir*3;}sidePt(rd,clamp(s2,0,rd.L),_pr[1],_sp);tx=_sp[0];tz=_sp[1];tyaw=Math.atan2(tx-o.x,tz-o.z);}}
+  else{o.leaving=false;o.ldir=undefined;}
   /* performers' audience: a stroller near a player stops to watch a while */
   if(_x.st===WALK&&AUD.length){const k=Math.floor(gT/150),sd=P_SEED[i];if(hf(sd,k+300)<0.45)for(const p of AUD){const d=hyp(p.x-o.x,p.z-o.z);if(d<22&&d>1){const ang=p.yaw+(hf(sd,k+301)-0.5)*1.9,rr=2.3+hf(sd,k+302)*1.4;const ax=p.x+Math.sin(ang)*rr,az=p.z+Math.cos(ang)*rr;
       if(okAt(ax,az)){tx=ax;tz=az;tyaw=Math.atan2(p.x-ax,p.z-az);clip=hf(sd,k+303)<0.4?'clap':'idle';_x.mv=0;}break;}}}
   /* talking with Miko (npclife.js set b.rT): they stop where they are and turn to her (LIFE.fn does the turning and the gesture) */
   if(b.rT>0){tx=o.x;tz=o.z;clip=clip==='walk'||clip==='cartPush'?'idle':clip;if(!/^(idle|idle2|look|talk|talk2|nod|tilt|armsX|hips|leanW|sip|idlePhone)$/.test(clip))clip='idle';tyaw=o.yaw;}
   if(o.chat>0){o.chat-=dt;tx=o.x;tz=o.z;clip='talk2';if(o.chatYaw!==undefined)tyaw=o.chatYaw;}
+  if(!SOC.legacy&&o.dressed){if(_x.st===WALK&&!o.leaving&&!(o.chat>0)&&!(b.rT>0)&&clip==='walk'&&!hasDog(i))beat(o,i,dt);else o.bt=0;
+    if(o.bt>0){tx=o.x;tz=o.z;tyaw=o.by;clip=o.hiT>0?(o.hiT-=dt,o.hiC):o.bc;}}
   /* (2026-12-12) round whoever is in the way: a walker steps aside a shoulder's width (an offset on their point that eases back once
      past), never through them; two standing on one spot step apart; the seated stay put */
   {const ek=Math.exp(-dt*0.9);o.ax=(o.ax||0)*ek;o.az=(o.az||0)*ek;if(!(o.chat>0)&&!(b.rT>0)&&b.slot>=0&&!/^sit/.test(o.clip||'')){const hx=Math.sin(o.yaw),hz=Math.cos(o.yaw),mv=o.moving;
@@ -498,20 +582,22 @@ function upd(o,dt){const i=o.i,b=o.b,r=D.roles[P_ROLE[i]];if(!b.ready){b.hide();
     if(o.ax||o.az){tx+=o.ax;tz+=o.az;if(npcBody(tx,tz)){tx-=o.ax;tz-=o.az;o.ax*=0.5;o.az*=0.5;}}}
   /* follow the schedule's point: walk there (no teleports), a long way off and out of view: put there */
   const dx=tx-o.x,dz=tz-o.z,d=hyp(dx,dz);let mv=0;
-  if(d>25&&!o.vis&&!inView(o.x,heightAt(o.x,o.z),o.z)&&!inView(tx,heightAt(tx,tz),tz)){o.x=tx;o.z=tz;}/* (put there only unseen at both ends, now: vis is the last stream's, and the camera turns between) */
+  if(d>25&&!o.vis&&!inView(o.x,heightAt(o.x,o.z),o.z)&&!inView(tx,heightAt(tx,tz),tz)&&(SOC.legacy||!npcBody(tx,tz))){o.x=tx;o.z=tz;}/* (put there only unseen at both ends, now: vis is the last stream's, and the camera turns between) */
   else if(d>0.04){const sp=Math.min(d/dt,(P_SPD[i]*(_x.runK||1)*(d>3?1.5:1.08))),st=sp*dt;let nx=o.x+dx/d*st,nz=o.z+dz/d*st;
-    if(npcBody(nx,nz)&&!npcBody(o.x,o.z)){/* (a wall: slide along it, or wait) */if(!npcBody(nx,o.z))nz=o.z;else if(!npcBody(o.x,nz))nx=o.x;else{nx=o.x;nz=o.z;o.stuck=(o.stuck||0)+dt;if(o.stuck>3&&!o.vis){nx=tx;nz=tz;o.stuck=0;}}}
+    if(npcBody(nx,nz)&&!npcBody(o.x,o.z)){/* (a wall: slide along it, or wait) */if(!npcBody(nx,o.z))nz=o.z;else if(!npcBody(o.x,nz))nx=o.x;else{nx=o.x;nz=o.z;o.stuck=(o.stuck||0)+dt;if(o.stuck>3&&!o.vis&&(SOC.legacy||!npcBody(tx,tz))){nx=tx;nz=tz;o.stuck=0;}}}
     mv=hyp(nx-o.x,nz-o.z)/Math.max(dt,1e-3);o.x=nx;o.z=nz;}
   o.moving=mv>0.2;
   const wantYaw=o.moving?Math.atan2(dx,dz):tyaw;o.yaw+=angDiff(o.yaw,wantYaw)*Math.min(1,dt*(o.moving?5:3));
   if(o.moving){clip=clip==='cartPush'||clip==='cartIdle'?'cartPush':clip==='run'?'run':(clip==='walkTray'?'walkTray':b.v('walk'));if(o.glT>0&&clip==='walk')clip='walkLook';}
   else if(clip==='walk')clip=b.v('idle');else if(clip==='cartPush')clip='cartIdle';
+  if(o.carry&&o.st!==WORK){const C=CARRY[o.carry];if(o.moving&&/^walk/.test(clip))clip=C[0];else if(!o.moving&&/^idle/.test(clip))clip=C[1];}/* (2026-12-21) */
   if(!flatHas(b,clip)&&FLAT&&o.dressed)clip=o.moving?'walk':'idle';
   o.glT=(o.glT||0)-dt;if(o.glT<-R2(i,TT))o.glT=1.6;
   const rate=o.moving?mv/stride(b):1;b.play(clip,dt,rate);o.clip=clip;
   const y=heightAt(o.x,o.z),cd=hyp(o.x-camera.position.x,y-camera.position.y,o.z-camera.position.z);
   if(cd<0.45){b.hide();return;}/* (never the camera inside someone) */
   b.show(o.x,y,o.z,o.yaw,cd);
+  if(o.carry==='stroller'&&(clip==='cartPush'||clip==='cartIdle')){const fx=Math.sin(o.yaw),fz=Math.cos(o.yaw),px=o.x+fx*0.98,pz=o.z+fz*0.98;STROLLER.add(px,heightAt(px,pz),pz,o.yaw,0,0,1,STROLLC[P_SEED[i]%STROLLC.length]);}
   if(hasDog(i)&&o.st!==WORK)dogWalk(o,dt);else if(o.dogB){o.dogB.hide();b.leash=null;if(b.prop==='leash')b.prop=o.prop0??null;}}/* (no dog on the job) */
 const R2=(i,t)=>6+hf(i,Math.floor(t/9))*20;
 /* the quirk "walks a dog": a shiba on a lead, a little ahead */
@@ -601,3 +687,32 @@ SOC.who=i=>({i,name:nameOf(P_SEED[i]),role:D.roles[P_ROLE[i]].id,roleName:D.role
 SOC.awakeList=()=>[...AW.values()].map(o=>({i:o.i,name:nameOf(P_SEED[o.i]),role:D.roles[P_ROLE[o.i]].id,st:o.st,d:+(o.d||0).toFixed(1),vis:o.vis,clip:o.clip,x:+o.x.toFixed(1),z:+o.z.toFixed(1),slot:o.b.slot}));
 SOC.find=(roleId,x,z,R=400)=>{const out=[];for(let i=0;i<N;i++){if(D.roles[P_ROLE[i]].id!==roleId)continue;const d=hyp(P_X[i]-x,P_Z[i]-z);if(d<R)out.push([i,+d.toFixed(0),ST.name[P_ST[i]]]);}return out.sort((a,b)=>a[1]-b[1]).slice(0,20);};
 SOC.spot=i=>[P_X[i],P_Z[i],P_YAW[i]];SOC.sleepAll=()=>{for(const o of [...AW.values()])sleep(o);fill=true;};SOC.D=D;SOC.ST=ST;SOC.AW=AW;SOC.where=i=>where(i,{});
+
+// ---------------------------------------------------------------- the walls audit (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations")
+/* what a point is: 'bld' in a building (the map's footprint cell, the city model's block, a big solid at body height), 'face' behind a dressed
+   wall's face (a drawn front stands out past its footprint), 'water', 'road' on the carriageway off a crossing, 'touch' open ground with a wall
+   within a shoulder (not inside), else '' (open ground) */
+let XWG=null;
+function onXw(x,z){if(!XWG){XWG=new Map();for(const q of AUDIT.xw?AUDIT.xw():[]){const k=(Math.floor(q[0]/16)+4096)*8192+Math.floor(q[1]/16)+4096;let a=XWG.get(k);if(!a)XWG.set(k,a=[]);a.push(q);}}
+  const gx=Math.floor(x/16),gz=Math.floor(z/16);for(let a=gx-1;a<=gx+1;a++)for(let c=gz-1;c<=gz+1;c++)for(const q of XWG.get((a+4096)*8192+c+4096)||[]){const dx=x-q[0],dz=z-q[1],al=dx*q[4]+dz*q[5],ac=-dx*q[5]+dz*q[4];if(Math.abs(al)<2.3&&Math.abs(ac)<(q[3]||8)/2+0.6)return true;}return false;}
+const FCACHE=new Map(),D8=[...Array(8)].map((_,k)=>[Math.sin(k*PI/4),Math.cos(k*PI/4)]);
+export function behindFace(x,z){const k=Math.round(x*4)*1e6+Math.round(z*4);let v=FCACHE.get(k);if(v!==undefined)return v;v=0;
+  if(AUDIT.coverAt){const y=heightAt(x,z)+1;for(const [nx,nz] of D8){for(const e of AUDIT.coverAt(x,z,y,nx,nz,1.2))if(e.o>0.03){v=1;break;}if(v)break;}}
+  if(FCACHE.size>4e5)FCACHE.clear();FCACHE.set(k,v);return v;}
+export function spotKind(x,z){const m=maskAt(x,z);if(m===M.BLD)return 'bld';if(m===M.WATER||m===M.TRENCH)return npcWall(x,z)?'water':'';if(npcWall(x,z))return 'bld';
+  if(behindFace(x,z))return 'face';if(m===M.ROAD&&!onXw(x,z))return 'road';if(solidAt(x,z,heightAt(x,z)+0.6,0.05))return 'prop';return npcBody(x,z)?'touch':'';}
+SOC.spotKind=spotKind;
+/* (tests) the schedule audit: everyone whose street is within R of (x, z), where their day puts them every `step` s of the game clock from hour h
+   for `hours` game hours (a game hour is a minute: a walker covers some 70 m of it), counted by what they stand in and their state (work,
+   walk, out; ~ between two places); the works' crews on the kerb don't count as on the road. In slices; the result also in SOC.auditR */
+SOC.audit=async(o={})=>{const cx=o.x??dog.pos.x,cz=o.z??dog.pos.z,R=o.R??300,h0=o.h??10,hours=o.hours??1,step=o.step??1,keepG=gT,keepH=CLK.hold;
+  const out={people:0,n:0,bld:0,face:0,water:0,road:0,prop:0,touch:0,st:{},ex:[],ms:0};SOC.auditR=out;const t0=performance.now();tS=t0;
+  const ids=[];for(let si=0;si<ST.n;si++){if(hyp(ST.x[si]-cx,ST.z[si]-cz)>R)continue;for(let i=ST.p0[si];i<ST.p1[si];i++)ids.push(i);}out.people=ids.length;
+  const W={st:0,x:0,z:0,yaw:0,clip:'idle',mv:0,a:null},SN=['off','work','walk','out'];
+  try{for(let s=0;s<=hours*60;s+=step){CLK.hold=(h0+s/60)%24;gT=(CLK.day*24+h0)*60+s;
+      for(const i of ids){where(i,W);if(W.st===OFF)continue;out.n++;const k=spotKind(W.x,W.z);if(!k)continue;if(k==='road'&&KINDS[P_KIND[i]]==='construction')continue;
+        const key=SN[W.st]+(W.mv?'~':'');out[k]++;const S2=out.st[key]||(out.st[key]={});S2[k]=(S2[k]||0)+1;
+        if(k!=='touch'&&out.ex.length<60)out.ex.push([i,D.roles[P_ROLE[i]].id,key,k,+W.x.toFixed(1),+W.z.toFixed(1)]);}
+      await yieldIf();}}
+  finally{gT=keepG;CLK.hold=keepH;}
+  out.ms=Math.round(performance.now()-t0);return out;};

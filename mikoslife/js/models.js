@@ -4,6 +4,8 @@
 import {THREE,scene,camera,ofs,viewWedge,inWedge,wedgeMoved} from './core.js';
 import {Q} from './quality.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {woodParts} from './woodgrain.js';/* (2026-12-21, the owner: "perfect the nature vibe": grain and worn edges on the wooden parts) */
+import {folPatch,crownOf} from './foliage.js';/* (2026-12-21, the owner: "perfect the nature vibe": the leaf and flower cards cut soft, lit through by the sun, the sky and the lawn) */
 
 // per kind: draw distance (m) and the turn that makes the model face +z (its "front" toward ry)
 /* draw distances (m): the art style is a few hundred pixels across, so a bench past ~70 m is a speck; instances grow with the square of these */
@@ -33,12 +35,13 @@ function prep(gltf){const parts=[];gltf.scene.updateMatrixWorld(true);
     if(/bulb/i.test(m.name||'')){parts.push({g,m:new THREE.MeshBasicMaterial({color:0xfff0c8})});return;}
     const cut=m.alphaTest>0||m.transparent||/leaf|leaves|flower|petal|plant|shrub|periwinkle|gazania|empodium/i.test(m.name||'');
     const lm=new THREE.MeshLambertMaterial({map:m.map||null,color:m.map?(cut?new THREE.Color(1.5,1.55,1.45):new THREE.Color(1.25,1.25,1.25)):(m.color||0x888888),vertexColors:!!g.attributes.color,
-      alphaTest:cut?0.45:0,side:cut?THREE.DoubleSide:THREE.FrontSide,emissive:cut?0x0b120a:0x0a0908});if(lm.map)lm.map.colorSpace=THREE.SRGBColorSpace;parts.push({g,m:lm,name:m.name||''});});
+      alphaTest:cut?0.45:0,side:cut?THREE.DoubleSide:THREE.FrontSide,emissive:cut?0x0b120a:0x0a0908});if(lm.map)lm.map.colorSpace=THREE.SRGBColorSpace;if(cut)folPatch(lm,{alpha:true,light:true,crown:crownOf(g),k:[0.35,0.7,0.85]});/* (2026-12-21, foliage.js) */parts.push({g,m:lm,name:m.name||''});});
   return parts;}
 
 export async function loadModels(){const by=new Map();for(const p of MODEL_LIST){let a=by.get(p.k);if(!a)by.set(p.k,a=[]);a.push(p);}
   const ld=new GLTFLoader();
   await Promise.all([...by].map(async([k,items])=>{let parts;try{parts=prep(await ld.loadAsync('assets/props/'+k+'.glb?v=7'));}catch(e){console.warn('[models] failed',k,e);return;}
+    woodParts(k,parts);/* (2026-12-21, the owner: "perfect the nature vibe": the bench slats, picnic tables, crates, tables in procedural grain, edges worn) */
     const [r,turn]=KIND[k];const mats=items.map(p=>new THREE.Matrix4().compose(new THREE.Vector3(p.x,p.y,p.z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),p.ry+turn),new THREE.Vector3(p.s,p.s,p.s)));
     const tinted=items.some(p=>p.tint!==undefined);const cols=tinted?items.map(p=>new THREE.Color(p.tint??0xffffff)):null;
     /* the plain-coloured parts (no texture, solid, untinted) as one mesh in vertex colours: a bench or a lamp was a draw call per part */

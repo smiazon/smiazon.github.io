@@ -8,7 +8,7 @@
 // ============================================================================
 import { has as hasMedia } from './media.js';
 import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE, noFilt, figFlat } from './core.js';
-import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack, SHUT_WAYS } from './world.js';
+import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack, SHUT_WAYS, npcWall } from './world.js';
 import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from './festival.js';
 import { markEvent } from './progress.js';
 import { MODEL_LIST } from './models.js';
@@ -52,7 +52,7 @@ function kit(F) {
   const person = (u, v, ry, pose = 'stand', o = {}) => {
     /* never two people in one spot: an event's random seats and crowds could put a second body inside the first (the big top's bleachers
        had four such pairs). Taken: slide along the row (sideways to the way they face) to the nearest free place, or leave them out */
-    { const fw0 = pose === 'chair' ? 0.22 : 0, free = (uu, vv) => { const [x, z] = W(uu + Math.sin(ry) * fw0, vv + Math.cos(ry) * fw0), yy = o.y ?? Y(uu, vv); return !EVB.cur.some(q => Math.abs(q.y - yy) < 0.6 && Math.hypot(q.x - x, q.z - z) < 0.52); };
+    { const fw0 = pose === 'chair' ? 0.22 : 0, free = (uu, vv) => { const [x, z] = W(uu + Math.sin(ry) * fw0, vv + Math.cos(ry) * fw0), yy = o.y ?? Y(uu, vv); if (o.y === undefined && (maskAt(x, z) === M.BLD || npcWall(x, z))) return false;/* (2026-12-21, the owner: "dont make NPCS walk through the buildings": never one standing inside a building; slid along the row, or left out) */ return !EVB.cur.some(q => Math.abs(q.y - yy) < 0.6 && Math.hypot(q.x - x, q.z - z) < 0.52); };
       if (!free(u, v)) { let ok = false; for (const d of [0.6, -0.6, 1.2, -1.2]) { const uu = u + Math.cos(ry) * d, vv = v - Math.sin(ry) * d; if (free(uu, vv)) { u = uu; v = vv; ok = true; break; } } if (!ok) return; } }
     const y0 = o.y ?? Y(u, v), sh = o.shirt ?? pick(SHIRTS), pa = o.pants ?? pick(PANTS), sk = o.skin ?? pick(SKIN), ha = o.hair ?? pick(HAIR), s = o.s ?? (0.92 + rnd() * 0.16), b = OBJ(u, y0, v, ry), lh = o.longHair || rnd() < 0.25;/* (the same draws either way: the rest of the event lays out as before) */
     { const seat = pose === 'chair' || pose === 'grass', still = pose === 'stand' || pose === 'sway', fw = pose === 'chair' ? 0.22 * s : 0, [x, z] = W(u + Math.sin(ry) * fw, v + Math.cos(ry) * fw);/* (seated: the hips over the seat, the feet out in front of it) */

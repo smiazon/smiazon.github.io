@@ -8,10 +8,11 @@ import {THREE,TAU,scene,camera,viewWedge,inWedge,wedgeMoved,barkTex,uTime,uWind}
 import {Q} from './quality.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {TREES,inPlay} from './world.js';
-import {TREE_SNOW} from './actors.js';
+import {TREE_SNOW,TREE_LEAF} from './actors.js';
+import {FOL,folPatch,crownOf} from './foliage.js';import {ATLAS_AVG} from './fractaltrees.js';/* (2026-12-21, the owner: "perfect the nature vibe") */
 
 const NEAR=Q.low?16:22,MID=Math.round(260*Q.trees),FAR=Math.round(80*Q.trees);/* (low: shorter ranges, quality.js) *//* (past FAR the mid copy thins again: every fourteenth cluster, grown to cover; a tree there is a few dozen pixels tall) */
-const RT={kinds:[],lx:1e9,lz:1e9,ready:false};
+const RT={kinds:[],lx:1e9,lz:1e9,ready:false};window.__mikoRT=RT;/* (2026-12-21, the owner: "perfect the nature vibe": a handle for measuring the trees' cost) */
 
 function eligible(t){if(t.t!==0&&t.t!==2)return false;if(inPlay(t.x,t.z))return true;
   for(let a=0;a<TAU;a+=TAU/8)if(inPlay(t.x+Math.cos(a)*60,t.z+Math.sin(a)*60))return true;return false;}
@@ -27,7 +28,7 @@ function prep(gltf){const root=gltf.scene;root.updateMatrixWorld(true);const par
     const bark=!leaf&&!m.map&&!!g.attributes.uv;/* a hand-modelled trunk in flat brown: the furrowed bark */
     const lm=new THREE.MeshLambertMaterial({map:m.map||(bark?barkTex():null),color:m.map?new THREE.Color(leaf?1.45:1.25,leaf?1.45:1.25,leaf?1.4:1.25):bark?new THREE.Color(0xd0c0b0):(m.color||new THREE.Color(0x556644)),emissive:leaf?0x0b120a:0x0a0806,vertexColors:!!g.attributes.color,
       alphaTest:leaf?0.45:0,side:leaf?THREE.DoubleSide:THREE.FrontSide,transparent:false});
-    if(lm.map)lm.map.colorSpace=THREE.SRGBColorSpace;if(leaf)windCrown(lm);return {geo:g,mat:lm,leaf,name:m.name||'',img:leaf&&m.map?m.map.image:null};});out.kr=kr;return out;}
+    if(lm.map)lm.map.colorSpace=THREE.SRGBColorSpace;if(leaf&&FOL.off)windCrown(lm);/* (foliage.js carries the sway now: loadRealTrees) */return {geo:g,mat:lm,leaf,name:m.name||'',img:leaf&&m.map?m.map.image:null};});out.kr=kr;return out;}
 /* the crowns lean and stir in the shared wind (core.js uWind, steered by wow.js): only above the old breeze (uWind.z 0.5), so with the wind off they
    stand as still as ever. The scan is one unit tall, so the bend grows with the square of the height up the tree; each tree its own phase */
 function windCrown(m){m.onBeforeCompile=sh=>{sh.uniforms.uTime=uTime;sh.uniforms.uWind=uWind;sh.vertexShader='uniform float uTime;uniform vec4 uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -54,7 +55,12 @@ function leafAvg(parts){for(const p of parts){if(!p.img||!p.mat.map)continue;try
       for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;const q=new THREE.Color().setRGB(d[i]/255,d[i+1]/255,d[i+2]/255,THREE.SRGBColorSpace);r+=q.r;g+=q.g;b+=q.b;w++;}if(w)return new THREE.Color(r/w*p.mat.color.r,g/w*p.mat.color.g,b/w*p.mat.color.b);}catch(e){}}return null;}
 /* the procedural trees' shared leaf material (actors.js), found by its make-up: tinted so its average matches the scans', and given the
    scans' night glow. Done only when exactly one material fits, so nothing else in the scene is ever touched. */
-function matchProcedural(avg){if(!avg)return;const found=new Set();/* each near set is added wood, leaf, snow: the leaf mesh is the one just before its snow mesh */
+function matchProcedural(avg){if(!avg)return;
+  /* (2026-12-21) the fractal trees' leaf materials, listed by actors.js: carded ones carry the atlas's own colour and ~0.88 of vertex shade */
+  if(TREE_LEAF.length){let r=0,g=0,b=0,n=0;for(const t of TREES){if(!t.c)continue;r+=t.c.r;g+=t.c.g;b+=t.c.b;n++;}if(!n)return;
+    for(const L of TREE_LEAF){const k=1.35*(L.near?0.88:0.9)/n,tx=L.near?ATLAS_AVG:{r:1,g:1,b:1};L.m.color.setRGB(avg.r/(r*k*tx.r),avg.g/(g*k*tx.g),avg.b/(b*k*tx.b));L.m.emissive.setHex(0x0b120a);}
+    console.info('[trees] fractal leaves matched to the scans:',TREE_LEAF[0].m.color.toArray().map(v=>+v.toFixed(2)).join(','));return;}
+  const found=new Set();/* each near set is added wood, leaf, snow: the leaf mesh is the one just before its snow mesh */
   for(const sn of TREE_SNOW){const i=scene.children.indexOf(sn),o=i>0?scene.children[i-1]:null,m=o&&o.material;if(!o||!o.isInstancedMesh||!o.instanceColor||!m||m.type!=='MeshLambertMaterial'||!m.vertexColors||m.map||m.emissive.getHex()!==0)continue;found.add(m);}
   if(found.size!==1){console.warn('[trees] procedural leaf material not found:',found.size);return;}
   let r=0,g=0,b=0,n=0;for(const t of TREES){if(!t.c)continue;r+=t.c.r;g+=t.c.g;b+=t.c.b;n++;}if(!n)return;const k=1.35*0.9/n;/* (actors.js: instance colour t.c × 1.35, leaf shading ~0.9) */
@@ -64,7 +70,12 @@ export async function loadRealTrees(handover){
   const list=TREES.filter(eligible);if(!list.length)return;
   const ld=new GLTFLoader();const get=u=>ld.loadAsync(u).then(prep).catch(e=>{console.warn('[trees] failed',u,e);return null;});
   const near=(await Promise.all(['assets/trees/tree_small_02.glb?v=2','assets/trees/island_tree_02.glb?v=2'].map(get))).filter(Boolean);
-  if(!near.length)return;const mid=near.map(p=>thin(p,8,2.3)),far=near.map(p=>thin(p,14,3.0));near.splice(0,near.length,...near.map(p=>thin(p,2,1.3,true)));/* (near: every second leaf cluster, grown a third, branches kept: the scans were 20-32k triangles a tree) */
+  if(!near.length)return;const mid=near.map(p=>thin(p,8,2.3)),far=near.map(p=>thin(p,14,3.0));near.splice(0,near.length,...near.map(p=>thin(p,2,1.45,true)));/* (near: every second leaf cluster, grown by nearly half, branches kept: the scans were 20-32k triangles a tree) *//* (2026-12-21, the owner: "perfect the nature vibe": 1.3 to 1.45, the crowns read full; same vertices) */
+  /* (2026-12-21, the owner: "perfect the nature vibe") every scan's bark and leaves through foliage.js: the leaves cut soft, lit through by the
+     sun, by the sky and the lawn; every tree its own lean, twist and lobed crown (bark and leaves alike; a crown narrowed for a facade only loses lobes) */
+  FOL.time=uTime;FOL.wind=uWind;
+  for(const parts of near){const lp=parts.find(p=>p.leaf);if(!lp)continue;const cr=crownOf(lp.geo),o={warp:true,crown:cr,h:1,narrow:[0.45,0.9],lobe:0.13,lean:0.03};
+    for(const p of parts)folPatch(p.mat,p.leaf?{...o,alpha:true,light:true,wind:true,k:[0.55,0.5,1]}:o);}
   // each tree gets one scan (near and its thinned copy at mid range), one height rule from its mapped height, a turn and a slight tint
   /* a crown fitted clear of a facade (t.r) narrows the model's crown to fit (the tree keeps its height: columnar); a poplar is always columnar */
   /* a lush tree (the promenade's groves, world.js t.lush) keeps a round crown, never squeezed past half its natural width, and gets a second

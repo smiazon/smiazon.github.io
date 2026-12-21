@@ -6,6 +6,15 @@
 //  (hair, hats, noses, ears), riding the neck, so any head goes on any body. One instanced draw for the town: cylindrical
 //  billboards, feet on the ground, lit by the scene (lamps, the light map, fog). Glasses restyle them by uniforms (FLATU).
 // ============================================================================
+//  CLIP NAMES for other modules (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations"):
+//    shop work: sweep (broom), wipe (a window), wipeT (a table), tray, walkTray, barista (tamp, pour, hand over), setBoard (a sandwich
+//      board set out on the street), walkBoard (carried under the arm), callOut, vendor, idleBox, walkBox, cartPush, cartIdle
+//    street beats: watch, yawn, scratch, lookUp, browse (a shop window), greet (a hand held out), eat, lick (an ice cream), feedBirds,
+//      bop (a little dance to a busker), skip (a child), walkEat, walkCone, walkBags, idleBags, walkPizza, idlePizza, walkHandR,
+//      walkHandL (hand in hand: the partner on the right, on the left), walkWave
+//    already here: talk, talk2, nod, laugh, shrug, point, wave, clap, call, walkCall, idlePhone, walkPhone, sip, walkCup, stretch,
+//      tieShoe, photo, leanW, curb (a step), jog, run, dance2, carryKid, walkKid
+// ============================================================================
 import {THREE,scene,camera,FLATU,renderer,S,VIBE} from './core.js';
 import {Q} from './quality.js';
 
@@ -277,6 +286,36 @@ function lifeClips(A){const W=u=>sn(u*TAU),W2=u=>sn(u*TAU*2),B=u=>Math.abs(sn(u*
   cartIdle:{n:1,dur:1,tpl:'A',f:u=>idleP({lean:0.08,aL:{ik:[0.17,0.2,0.4]},aR:{ik:[-0.17,0.2,0.4]}})},
   hammer:{n:3,dur:0.7,tpl:'A',f:u=>kneelP({lean:0.5,aR:{ik:[-0.1,-0.22+0.26*B(u),0.44]},aL:{ik:[0.14,-0.33,0.36]},head:[0,-0.3,0]})},
   callOut:{n:2,dur:2.2,tpl:'A',f:u=>idleP({lean:-0.05,aR:{ik:[-0.08,0.66,0.17]},aL:u<0.5?HANGL:{ik:[0.28,0.42,0.3]},head:[0,0,-0.08]})},
+  /* ---- (2026-12-21, the owner: "dont make NPCS walk through the buildings, more animations") the street's small doings: the time on a
+     watch, a yawn, a scratch of the head, a look up at the buildings (a hand over the eyes), a look in a shop window (hands behind the back),
+     a hand held out, a bite, an ice cream, crumbs for the pigeons, a little dance to a busker, a child skipping; on the move with two bags,
+     a pizza, a sandwich board, hand in hand, a wave; and shop work: a table wiped, a coffee made, the board set out. The first four are
+     drawn in every garment (FASH: the walkers' idle beats; their lean kept under 0.04 so their legs are the ones already drawn) */
+  watch:{n:2,dur:2.4,tpl:'A',f:u=>idleP({aL:{ik:[0.03,0.33,0.27]},aR:u<0.5?{ik:[-0.01,0.31,0.25]}:HANGL,head:[0.32,0.06,0.02]})},
+  yawn:{n:3,dur:3.2,tpl:'A',f:u=>u<0.33?idleP({aR:{ik:[-0.06,0.56,0.18]},head:[-0.08,0,0]}):u<0.66?idleP({lean:-0.035,aR:{ik:mouth},aL:{ik:[0.3,0.52,0.06]},head:[-0.3,0,0.06]}):idleP({lean:-0.02,aR:{ik:[-0.04,0.66,0.14]},aL:{ik:[0.24,0.22,0.06]},head:[-0.18,0,0.03]})},
+  scratch:{n:2,dur:0.7,tpl:'A',f:u=>idleP({aR:{ik:u<0.5?[-0.1,0.88,0.0]:[-0.06,0.9,0.03]},head:[0.05,0,0.1]})},
+  lookUp:{n:2,dur:5,tpl:'A',f:u=>idleP({lean:-0.035,aR:{ik:[-0.05,0.8,0.15]},head:[-0.4,u<0.5?0.1:-0.08,0]})},
+  browse:{n:2,dur:5,tpl:'A',f:u=>idleP({lean:0.035,aL:{ik:[-0.04,0.03,-0.13]},aR:{ik:[0.05,0.05,-0.13]},head:[0.1,u<0.5?0.16:-0.12,0]})},
+  greet:{n:2,dur:0.9,tpl:'A',f:u=>idleP({lean:0.035,aR:{ik:[-0.07,u<0.5?0.23:0.18,0.42]},head:[0.06,0,0.02]})},
+  eat:{n:2,dur:2.6,tpl:'A',prop:'bite',f:u=>idleP(u<0.5?{aR:{ik:[-0.1,0.3,0.24]}}:{aR:{ik:mouth},head:[0.05,0,0]})},
+  lick:{n:2,dur:2.2,tpl:'A',prop:'cone',f:u=>idleP(u<0.5?{aR:{ik:[-0.08,0.48,0.24]}}:{aR:{ik:[-0.04,0.6,0.2]},head:[0.08,0,0.05]})},
+  feedBirds:{n:3,dur:2.2,tpl:'A',prop:'bite',f:u=>idleP({lean:0.12,aL:{ik:[0.12,0.3,0.24]},aR:{ik:u<0.34?[-0.06,0.3,0.26]:u<0.67?[-0.18,0.26,0.4]:[-0.3,0.12,0.45]},head:[0.25,-0.1,0]})},
+  bop:{n:4,dur:0.9,tpl:'A',f:u=>{const w=W(u),d=B(u*2),py=LN.py-0.03*d;return {y:py,side:0.04*w,L:{ik:[0.1,0.097-py,0.03]},R:{ik:[-0.1,0.097-py,-0.01]},aL:{ik:[0.2,0.18+0.06*B(u),0.2]},aR:{ik:[-0.2,0.18+0.06*B(u+0.5),0.2]},head:[0.08*d,0,0.06*w]};}},
+  skip:{n:6,dur:0.66,tpl:'A',f:u=>{const s=u<0.5?1:-1,k=(u*2)%1,h=sn(PI*k),up={ik:[s*0.09,-0.42+0.05*h,0.2]},dn={ik:[-s*0.08,-0.7+0.04*(1-h),-0.06+0.08*k]};
+    return {plant:1,lift:0.1*h,lean:0.06,L:s>0?up:dn,R:s>0?dn:up,aL:[-s*0.4*h+0.05,0.14,0.5],aR:[s*0.4*h+0.05,0.14,0.5],head:[0,0,0.04*s]};}},
+  walkEat:{n:NF(8),dur:1,tpl:'A',prop:'bite',f:u=>walkP(u,{aR:{ik:[-0.1,0.3,0.24]}})},
+  walkCone:{n:NF(8),dur:1,tpl:'A',prop:'cone',f:u=>walkP(u,{aR:{ik:[-0.08,0.48,0.24]}})},
+  walkBags:{n:NF(8),dur:1,tpl:'A',prop:'bags2',f:u=>walkP(u,{aL:{ik:[0.21,-0.06,0.03+0.03*W(u)]},aR:{ik:[-0.21,-0.06,0.03-0.03*W(u)]}})},
+  idleBags:{n:1,dur:1,tpl:'A',prop:'bags2',f:u=>idleP({aL:{ik:[0.21,-0.06,0.03]},aR:{ik:[-0.21,-0.06,0.03]}})},
+  walkPizza:{n:NF(8),dur:1,tpl:'A',prop:'pizza',f:u=>walkP(u,{aL:{ik:[0.17,0.24,0.3]},aR:{ik:[-0.17,0.24,0.3]}})},
+  idlePizza:{n:1,dur:1,tpl:'A',prop:'pizza',f:u=>idleP({aL:{ik:[0.17,0.24,0.3]},aR:{ik:[-0.17,0.24,0.3]}})},
+  walkBoard:{n:NF(8),dur:1,tpl:'A',prop:'aboard',pts:J=>[[J.haR[0]-0.08,1.04,J.haR[2]+0.32],[J.haR[0]-0.08,0.2,J.haR[2]-0.32]],f:u=>walkP(u,{aR:{ik:[-0.22,0.0,0.05]}})},
+  setBoard:{n:2,dur:1.6,tpl:'A',prop:'aboardS',pts:J=>[[0.3,0.9,0.7],[-0.3,0,0.3]],f:u=>u<0.5?idleP({lean:0.42,aL:{ik:[0.2,0.08,0.44]},aR:{ik:[-0.2,0.08,0.44]},head:[0.3,0,0]}):idleP({lean:0.08,aL:{ik:[0.2,0.16,0.3]},aR:{ik:[-0.2,0.2,0.32]},head:[0.15,0,0]})},
+  walkHandR:{n:NF(8),dur:1,tpl:'A',f:u=>walkP(u,{aR:{ik:[-0.32,0.0,0.06+0.04*W(u)]}})},
+  walkHandL:{n:NF(8),dur:1,tpl:'A',f:u=>walkP(u,{aL:{ik:[0.32,0.0,0.06+0.04*W(u)]}})},
+  walkWave:{n:NF(8),dur:1,tpl:'A',f:u=>walkP(u,{aR:A(ARM.wave,u).aR})},
+  wipeT:{n:4,dur:1.4,tpl:'A',prop:'rag',f:u=>idleP({lean:0.32,aR:{ik:[-0.1+0.12*cs(u*TAU),-0.02,0.44+0.08*sn(u*TAU)]},aL:{ik:[0.22,-0.03,0.36]},head:[0.3,0,0]})},
+  barista:{n:4,dur:2.4,tpl:'A',prop:'cup',f:u=>{const k=Math.floor(u*4+1e-6);return idleP(k===0?{lean:0.1,aL:{ik:[0.08,0.18,0.34]},aR:{ik:[-0.08,0.18,0.34]},head:[0.3,0,0]}:k===1?{lean:0.12,aL:{ik:[0.1,0.16,0.33]},aR:{ik:[-0.04,0.12,0.32]},head:[0.3,0,0]}:k===2?{lean:0.06,aL:{ik:[0.12,0.2,0.34]},aR:{ik:[-0.14,0.34,0.3]},head:[0.2,0.1,0]}:{aR:{ik:[-0.12,0.3,0.42]},head:[0,0,0]});}},
   /* (and turning the head, for nothing: the same pictures, the head's own) */
   sitLook:{alias:'sit',n:12,dur:7,head:LK},sitTilt:{alias:'sit',n:2,dur:4,head:u=>[0,0.15,0.16]},tilt:{alias:'idle',n:6,dur:7,head:u=>[0,0.12,0.15]},
   curbLook:{alias:'curb',n:12,dur:7,head:LK},grassLook:{alias:'grassHug',n:12,dur:8,head:LK},dozeNod:{alias:'doze',n:4,dur:6,head:u=>[0,0,0.32+0.08*sn(u*TAU)]},
@@ -287,7 +326,10 @@ export const LIFE_FALL={cartPush:'walk',cartIdle:'idle',hammer:'chalk',callOut:'
   curb:'sitG',curbTalk:'curb',curbPhone:'curb',curbHug:'curb',curbSip:'curb',curbEat:'curb',curbWave:'curb',fishS:'curb',riseC:'idle',grassTalk:'sitG',grassLaugh:'sitG',grassEat:'sitG',grassHug:'sitG',grassLie:'sitG',grassPhone:'sitG',grassRead:'sitG',grassWave:'sitG',lotus:'sitG',riseG:'idle',
   tieShoe:'idle',chalk:'idle',pullup:'hang',dips:'idle',fixBike:'idle',scoop:'idle',jog:'run',jacks:'up',squat:'idle',pushup:'idle',rope:'idle',yogaT:'up',yogaW:'idle',taichi:'idle',quad:'idle',calf:'idle',puff:'idle',dance2:'dance',dance3:'dance',danceP:'dance',throw:'wave',
   photo:'lift',film:'idlePhone',pose:'idle',mapH:'idle',mapPt:'wave',binoc:'idle',easel:'paintS',sketch:'idle',sweep:'idle',shovel:'idle',wipe:'idle',vendor:'idle',tray:'idle',walkTray:'walk',walkBox:'walk',idleBox:'idle',walkCall:'walkPhone',
-  leanW:'idlePockets',smoke:'idle',fish:'idle',skate:'idle',ollie:'idle',hop:'run',pullDog:'idle',carryKid:'up',walkKid:'walk',onShoulders:'sit',sitLook:'sit',sitTilt:'sit',tilt:'idle',curbLook:'curb',grassLook:'sitG',dozeNod:'doze'};
+  leanW:'idlePockets',smoke:'idle',fish:'idle',skate:'idle',ollie:'idle',hop:'run',pullDog:'idle',carryKid:'up',walkKid:'walk',onShoulders:'sit',sitLook:'sit',sitTilt:'sit',tilt:'idle',curbLook:'curb',grassLook:'sitG',dozeNod:'doze',
+  /* (2026-12-21) the street's small doings and the shop work */
+  watch:'idle',yawn:'stretch',scratch:'hair',lookUp:'look',browse:'idle',greet:'wave',eat:'sip',lick:'sip',feedBirds:'scoop',bop:'dance',skip:'hop',walkEat:'walk',walkCone:'walk',walkBags:'walkBag',idleBags:'idle',
+  walkPizza:'walkBox',idlePizza:'idleBox',walkBoard:'walk',setBoard:'scoop',walkHandR:'walk',walkHandL:'walk',walkWave:'walk',wipeT:'wipe',barista:'vendor'};
 /* a clip: frames, seconds, which bodies (A trousers, B skirt or long coat), the pose over u, the instrument drawn, the hand-held prop */
 let ARM=null,IKT=null;const IKS=1.06;
 const ik=(f,u)=>{const o=f(u),r={};for(const k in o)r['a'+k]={ik:o[k].map(v=>v*IKS)};return r;};
@@ -467,7 +509,8 @@ function drawBody(J,th,o){const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=
       const ms=mix(sh,el,0.55),rm=(ua[0]+ua[1])/2;sub(limb(NP(),[P(ms),P(el),P(wr)],[rm+0.002,ua[1]+0.002,ua[2]+0.002]),4,q);sub(limb(NP(),[P(add(sh,T([0,0.03,0]))),P(sh),P(ms)],[ua[0]+0.002,ua[0]+0.002,rm+0.002]),3,q);
       if(tg.quilt){const l=NP();for(const [a,b,f] of [[sh,el,0.5],[el,wr,0.35],[el,wr,0.7]]){const m2=P(mix(a,b,f)),n2=P(mix(a,b,f+0.05)),dx=n2[0]-m2[0],dy=n2[1]-m2[1],dl=Math.hypot(dx,dy)||1;seg2(l,[m2[0]-dy/dl*0.1,m2[1]+dx/dl*0.1],[m2[0]+dy/dl*0.1,m2[1]-dx/dl*0.1]);}g2clip(q,()=>inkL(l,D.ink*0.45));}
       return q;});}
-  if(o.prop&&o.prop!=='umb'&&o.prop!=='board'){const h=o.prop==='phone2'?mix(J.haR,J.haL,0.5):J.haR,zk=PROPZ[o.prop];T_(zk?zk(J,Z,o.u||0):Z(h)+0.09,()=>{prop(o.prop,J,P,Z,o.u||0);return null;});}
+  if(o.prop==='bags2'){T_(Z(J.haR)+0.05,()=>{bagAt(J.haR,P,LAY);return null;});T_(Z(J.haL)+0.05,()=>{bagAt(J.haL,P,TOP);return null;});}/* (2026-12-21: a bag in each hand, each at its own depth) */
+  else if(o.prop&&o.prop!=='umb'&&o.prop!=='board'){const h=o.prop==='phone2'?mix(J.haR,J.haL,0.5):J.haR,zk=PROPZ[o.prop];T_(zk?zk(J,Z,o.u||0):Z(h)+0.09,()=>{prop(o.prop,J,P,Z,o.u||0);return null;});}
   L.push(...IN);
   if(o.prop==='umb')T_(9,()=>{umbrella(J,P);return null;});
   L.sort((a,b)=>a[0]-b[0]);const F=G[3],out=[];for(const e of L)out.push([e[0],e[1]()]);
@@ -500,8 +543,20 @@ const tube=(P,a,b,r,role)=>{const q=NP();cap(q,P(a),r,P(b),r);part(q,role,{sh:0.
 const ring3=(P,c,r,n=18)=>{const q=NP();for(let i=0;i<=n;i++){const a=i/n*TAU,p=P(add(c,[0,r*sn(a),r*cs(a)]));i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]);}inkL(q,D.ink*2.2);};
 const ROPE=(J,u)=>{const a=u*TAU,m=mix(J.haR,J.haL,0.5);return [add(m,[0,0,0]),[m[0],Math.max(0.02,J.pel[1]+0.15+1.0*cs(a)),m[2]+0.38*sn(a)]];};
 const PROPZ={board:()=>-9,bike:(J,Z)=>Z([-0.55,0.5,0]),easel:(J,Z)=>Z([0,1,0.85]),rope:(J,Z,u)=>Z(ROPE(J,u)[1]),rod:(J,Z)=>Z(add(J.pel,[0,0.8,1])),chess:(J,Z)=>Z(add(J.pel,[0,0.1,0.45])),
-  broom:(J,Z)=>Z([J.haR[0]*0.5,0.05,0.62])+0.05,shovel:(J,Z)=>Z([0,0.05,0.7])+0.05,map:(J,Z)=>Z(mix(J.haR,J.haL,0.5))+0.1,box:(J,Z)=>Z(mix(J.haR,J.haL,0.5))+0.15};
+  broom:(J,Z)=>Z([J.haR[0]*0.5,0.05,0.62])+0.05,shovel:(J,Z)=>Z([0,0.05,0.7])+0.05,map:(J,Z)=>Z(mix(J.haR,J.haL,0.5))+0.1,box:(J,Z)=>Z(mix(J.haR,J.haL,0.5))+0.15,
+  /* (2026-12-21) a pizza box on both hands, a sandwich board under the arm or stood out in front */
+  pizza:(J,Z)=>Z(mix(J.haR,J.haL,0.5))+0.15,aboard:(J,Z)=>Z(J.haR)+0.04,aboardS:(J,Z)=>Z([0,0.45,0.5])};
+/* (2026-12-21) a shopping bag from a hand (paper, a little shorter than the tote) */
+function bagAt(h,P,role){const q=NP(),pts=[];for(const x of [-0.05,0.05])for(const z of [-0.13,0.13])for(const y of [-0.07,-0.36])pts.push(P(add(h,[x,y,z])));
+  blob(q,hull(pts),0.2);part(q,role,{sh:1});const st=NP(),a=P(add(h,[0,-0.08,-0.07])),b=P(h),d=P(add(h,[0,-0.08,0.07]));st.moveTo(a[0],a[1]);st.lineTo(b[0],b[1]);st.lineTo(d[0],d[1]);inkL(st,D.ink*0.9);}
 const LPROP={
+  /* (2026-12-21) an ice cream (the cone the skin's warm tone, the scoop the layer's), a pizza box, a sandwich board carried at the side and
+     one stood out on the street (two black panels, the chalk face the layer's) */
+  cone:(J,P)=>{const h=J.haR,t=add(h,[0,0.05,0.02]),q=NP();poly(q,[P(add(h,[0,-0.05,0.02])),P(add(t,[0.032,0,0])),P(add(t,[-0.032,0,0]))]);part(q,SKN,{sh:0.5});const s=NP();circ(s,P(add(t,[0,0.03,0])),0.036);part(s,LAY,{sh:0.6});},
+  pizza:(J,P)=>{const m=add(mix(J.haR,J.haL,0.5),[0,0.035,0.02]);solid(P,box8(m,[0.21,0,0],[0,0.03,0],[0,0,0.21]),LAY,{sh:0.3});line3(P,add(m,[-0.21,0.03,0.21]),add(m,[0.21,0.03,0.21]),D.ink*0.7);},
+  aboard:(J,P)=>{const x=J.haR[0]-0.06,z=J.haR[2];solid(P,box8([x,0.62,z],[0.02,0,0],[0,0.4,0],[0,0,0.3]),-1);solid(P,box8([x,0.64,z],[0.024,0,0],[0,0.31,0],[0,0,0.23]),LAY,{sh:0.4,ink:0});},
+  aboardS:(J,P)=>{solid(P,[[0.27,0,0.32],[-0.27,0,0.32],[-0.27,0.86,0.5],[0.27,0.86,0.5]],-1);solid(P,[[0.27,0,0.68],[-0.27,0,0.68],[-0.27,0.86,0.5],[0.27,0.86,0.5]],-1);
+    solid(P,[[0.21,0.1,0.665],[-0.21,0.1,0.665],[-0.21,0.78,0.52],[0.21,0.78,0.52]],LAY,{sh:0.3,ink:0});},
   cam:(J,P)=>{const m=add(mix(J.haR,J.haL,0.5),[0,0.01,0.035]);solid(P,box8(m,[0.07,0,0],[0,0.045,0],[0,0,0.03]),-1);const l=NP();circ(l,P(add(m,[0,0,0.04])),0.02);part(l,LAY,{sh:0});},
   binoc:(J,P)=>{const m=add(mix(J.haR,J.haL,0.5),[0,0.02,0.05]);for(const x of [-0.035,0.035]){const q=NP();cap(q,P(add(m,[x,0,-0.04])),0.022,P(add(m,[x,0,0.06])),0.026);inkF(q);}},
   map:(J,P)=>{const L2=J.haL,R2=J.haR,q=solid(P,[add(L2,[0.04,0.17,-0.05]),add(R2,[-0.04,0.17,-0.05]),add(R2,[-0.04,-0.1,0.06]),add(L2,[0.04,-0.1,0.06])],LAY,{sh:0.6});
@@ -847,7 +902,8 @@ const HCELL={};let HTRK=null,HHY=null,HHR=null,HSEAT=null;const HK={clips:{}};
 const VIEWS=[0,PI/4,PI/2,PI*3/4,PI];
 /* the clips every garment is drawn for (the town's walkers and talkers); the rest (npclife.js's acts, the players, rarer moves) only in
    the plain tee and slim trousers, worn by whoever does them (flatHas) */
-export const FASH=new Set(['walk','walkPhone','walkPockets','run','idle','idlePhone','idlePockets','talk','talk2','wave','clap','sit','sitTalk','sitPhone','nod','laugh','armsX','hips','dance']);
+export const FASH=new Set(['walk','walkPhone','walkPockets','run','idle','idlePhone','idlePockets','talk','talk2','wave','clap','sit','sitTalk','sitPhone','nod','laugh','armsX','hips','dance',
+  'watch','yawn','lookUp','browse']);/* (2026-12-21: the walkers' idle beats, in their own clothes) */
 const JK=J=>{let s='';for(const k of ['pel','hipL','hipR','knL','knR','anL','anR','toeL','toeR'])for(const v of J[k])s+=Math.round(v*2000)+',';const u=J.T([0,1,0]);return s+Math.round(u[0]*12)+','+Math.round(u[2]*12);};/* (the body's lean to a few degrees: the waist moves under a centimetre) */
 function buildHumans(){const CL=humanClips(),frames=[];let s=0;
   /* frame data first (tracks, head turn and roll), then the cells */
@@ -867,7 +923,7 @@ function buildHumans(){const CL=humanClips(),frames=[];let s=0;
   const BK=new Map(),onlyL=k=>/^(pel|hip|kn|an|toe)/.test(k);plan.sort((a,b)=>(FASH.has(b[0])?1:0)-(FASH.has(a[0])?1:0));
   for(const [k,c,Js] of plan){const insts=c.inst||[''],fa=FASH.has(k);
     let y1=0,y0=0;for(const J of Js)for(const key in J){const p=J[key];if(!Array.isArray(p)||key==='head'||key==='top'||key==='mid'||key==='pel')continue;y1=Math.max(y1,p[1]);y0=Math.min(y0,p[1]);}
-    const held=!!(c.inst&&c.inst[0])||(!!c.prop&&c.prop!=='umb'&&c.prop!=='board'),mx=held?0.2+(c.inst&&c.inst[0]?(/ubass|bass|hofner|gtr/.test(c.inst[0])?0.45:0.28):0)+(c.prop==='bag'?0.12:0):0.17;
+    const held=!!(c.inst&&c.inst[0])||(!!c.prop&&c.prop!=='umb'&&c.prop!=='board'),mx=held?0.2+(c.inst&&c.inst[0]?(/ubass|bass|hofner|gtr/.test(c.inst[0])?0.45:0.28):0)+(c.prop==='bag'||c.prop==='bags2'?0.12:0):0.17;
     const top=c.prop==='umb'?2.3:Math.max(y1+0.14,(c.inst||[''])[0]==='ubass'?1.95:0)+(c.inst&&c.inst[0]?0.12:0);
     if(c.pts)for(const J of Js)for(const p of c.pts(J))y1=Math.max(y1,p[1]);/* (a big thing held: a fishing rod, a bike, an easel) */
     const xr=(J,th,legs)=>{const C=cs(th),S=sn(th);let lo=1e9,hi=-1e9;for(const key in J){const p=J[key];if(!Array.isArray(p)||key==='head'||key==='top'||key==='mid'||(legs&&!onlyL(key)))continue;const x=p[0]*C-p[2]*S;lo=Math.min(lo,x);hi=Math.max(hi,x);}
@@ -1276,7 +1332,7 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){const S=FSET,i=b.slot,K=b.h.kit,
   if(!Number.isFinite(x+y+z+yaw+(pitch||0)+(roll||0)+b.t)||!Number.isFinite(camera.position.x+camera.position.z))return;/* (2026-12-01: a body or camera with no finite place is skipped this frame; one NaN used to throw here and stop everyone drawing) */
   const cp=camera.position,dx=cp.x-x,dz=cp.z-z,cy=cs(yaw),sy=sn(yaw),lx=dx*cy-dz*sy,fz=dx*sy+dz*cy,phi=Math.atan2(lx,fz);
   const [q,f,src]=frameOf(K,b.c,b.t);let E=null,cells=null,hy=0,hr=0;
-  if(K.human){E=humanCells(fl,src);if(!E)return;hy=HHY[q.s+f];hr=HHR[q.s+f];}else{cells=K.cells[src]||K.cells.idle||K.cells.still;if(!cells)return;}
+  if(K.human){E=humanCells(fl,src);if(!E)return;hy=HHY[q.s+f]+(b.hyo||0);hr=HHR[q.s+f];}/* (2026-12-21: b.hyo, the head turned a moment toward Miko or a sound: npclife.js) */else{cells=K.cells[src]||K.cells.idle||K.cells.still;if(!cells)return;}
   const nn=E?E.n:cells.n;let fr=Math.floor(f*nn/q.n);if(K.flapN&&b.fa!==undefined)fr=cl(Math.round((b.fa+1)/2*(nn-1)),0,nn-1);
   /* the side drawn, with a little hysteresis (2026-11-30): a figure turning near the line between two sides, or facing almost straight
      at the camera (where the mirror flips), no longer flickers between them */
@@ -1288,7 +1344,7 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){const S=FSET,i=b.slot,K=b.h.kit,
   /* the lean: the body's own up (pitch and roll, YXZ as people.js's), seen from here */
   let tilt=0;if(pitch||roll){const sr=sn(roll),cr=cs(roll),sp=sn(pitch),cpp=cs(pitch),ux=-sr*cy+cr*sp*sy,uy=cr*cpp,uz=sr*sy+cr*sp*cy,dl=Math.hypot(dx,dz)||1;tilt=Math.atan2((ux*dz-uz*dx)/dl,uy);}
   /* (2026-12-13, the owner: "more human") never quite still: a seated body sways with its breath, every head drifts a little, each on its own time */
-  const lt=performance.now()/1000+(b._es||hh(i*131))*60,seat=K.human&&HSEAT&&HSEAT[q.s+f];if(seat)tilt+=0.011*sn(lt*1.3);const hdr=K.human?(seat?0.03:0.02)*sn(lt*0.55)+0.012*sn(lt*1.7):0;
+  const lt=performance.now()/1000+(b._es||hh(i*131))*60,seat=K.human&&HSEAT&&HSEAT[q.s+f];if(seat)tilt+=0.011*sn(lt*1.3);else if(K.human)tilt+=0.0045*sn(lt*1.05);/* (2026-12-21: standing too, a breath's sway) */const hdr=K.human?(seat?0.03:0.02)*sn(lt*0.55)+0.012*sn(lt*1.7):0;
   const P=A.iP.array,X=A.iX.array,Bq=A.iBq.array,Bu=A.iB.array,Bb=A.iBb.array,Lq=A.iL.array,o=i*4;P[o]=x;P[o+1]=y;P[o+2]=z;P[o+3]=s;
   X[o]=tilt;X[o+1]=fl.ws||1;X[o+2]=fl.pat||0;X[o+3]=(fl.flags||0)+(mir?4:0);
   Bu[o]=C.u0;Bu[o+1]=C.v0;Bu[o+2]=C.du;Bu[o+3]=C.dv;

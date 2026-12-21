@@ -161,6 +161,17 @@ const brightMat=new THREE.ShaderMaterial({uniforms:{t:{value:null},px:{value:new
 const blurMat=new THREE.ShaderMaterial({uniforms:{t:{value:null},dir:{value:new THREE.Vector2()}},vertexShader:VQ,depthTest:false,depthWrite:false,
   fragmentShader:`uniform sampler2D t;uniform vec2 dir;varying vec2 vUv;
   void main(){vec3 c=texture2D(t,vUv).rgb*0.227;c+=texture2D(t,vUv+dir*1.38).rgb*0.316;c+=texture2D(t,vUv-dir*1.38).rgb*0.316;c+=texture2D(t,vUv+dir*3.23).rgb*0.07;c+=texture2D(t,vUv-dir*3.23).rgb*0.07;gl_FragColor=vec4(c,1.);}`});
+/* THE SUN'S SHAFTS (2026-12-21, the owner: "volumetric lighting through the trees"): drawn at a quarter size after the glow, into the glow's spare
+   target (blB). From each point the light is gathered on the way to the sun across the picture: open sky round the sun lights the way, buildings
+   and leaves stop it, so the sun seen through a crown's gaps throws rays and one behind a roof throws none; the more leaves on the way, the
+   stronger they are (they belong to the trees). r the light, g the leaves met. The compositor lays them on (natL) */
+const rayMat=new THREE.ShaderMaterial({uniforms:{tS:{value:null},tD:{value:null},sunUV:{value:new THREE.Vector2()},asp:{value:1},cnear:{value:0.05},cfar:{value:4000}},vertexShader:VQ,depthTest:false,depthWrite:false,
+  fragmentShader:`uniform sampler2D tS,tD;uniform vec2 sunUV;uniform float asp,cnear,cfar;varying vec2 vUv;
+  float lin(vec2 uv){float d=texture2D(tD,uv).r;return cnear*cfar/(cfar-d*(cfar-cnear));}
+  void main(){vec2 dl=sunUV-vUv;float L=length(dl*vec2(asp,1.0));vec2 st=dl*min(1.0,1.1/max(L,1e-3))/32.0;
+    float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));vec2 q=vUv+st*j;float s=0.0,fo=0.0,w=1.0,ws=0.0;
+    for(int i=0;i<32;i++){vec2 qc=clamp(q,0.001,0.999),dq=(q-sunUV)*vec2(asp,1.0);float d=lin(qc);if(d>cfar*0.5)s+=w*exp(-dot(dq,dq)*14.0);else if(d<260.0){vec3 c=texture2D(tS,qc).rgb;fo+=step(c.b*1.12,c.g)*step(c.r*0.8,c.g)*w;}ws+=w;w*=0.97;q+=st;}
+    float f=fo/ws;gl_FragColor=vec4(min(s/ws*2.5,1.0)*mix(0.45,1.0,smoothstep(0.02,0.2,f)),f,0.0,1.0);}`});
 // Art styles (P cycles). Duotones à la Despelote at different strengths (mixed with the real colours),
 // the painted ink-and-paper look, and a classic cold winter grade.
 export const PALETTES=[
@@ -277,8 +288,14 @@ const FIG_INKV=[0x101014,0x0c0806,0x141010,0x0a0606,0x120a06,0x3a1a18,0x121216,0
 const maskFlatV=new THREE.MeshBasicMaterial({color:0xffffff,fog:false,vertexColors:true});maskFlatV.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{float ik=step(distance(vColor,vec3(0.1412,0.102,0.0863)),0.01)+step(distance(vColor,vec3(0.3529,0.1725,0.1569)),0.01)'+FIG_INKV.map(h=>`+step(distance(vColor,vec3(${(((h>>16)&255)/255).toFixed(4)},${(((h>>8)&255)/255).toFixed(4)},${((h&255)/255).toFixed(4)})),0.005)`).join('')+';diffuseColor.rgb=vec3(1.0,0.0,min(ik,1.0));}');};maskFlatV.customProgramCacheKey=()=>'maskFlatV2';
 const maskFlat=new THREE.MeshBasicMaterial({color:0xff0000,fog:false}),maskInk=new THREE.MeshBasicMaterial({color:0xff00ff,fog:false});
 export function figFlat(root){root.traverse(o=>{if(!o.isMesh||o.userData.noFig||!o.material||Array.isArray(o.material)||o.material.isMeshBasicMaterial||o.material.isShaderMaterial)return;/* (a figure's basic bits, a cat's eyes, a blob, keep to the ink rule) */o.layers.enable(o.material.isMeshPhongMaterial?6:o.geometry.attributes.color&&o.material.vertexColors?4:5);});}/* (6: the shiny ones, Miko's nose and eyes: ink at every hour, the nuit light caught them pale) */export const SIGNMASK={m:[],k:0.92};/* (the signs' meshes for the mask, and each look's sgK: sgKeep) */
+/* NATURE LIGHT (2026-12-21, the owner: "perfect the nature vibe"): the sun through the trees, laid on the picture by the compositor (natL). tRay the
+   sun's shafts (rayMat, at a quarter size), tCan the trees' shade seen from above (naturelight.js), canB its corner (xy) and scale (z); natK each look's
+   share (x the leaf shade, y the shafts, z the dust in them, w the sky's cool fill in the shade: setStyle NATK); natC the sun's colour and its strength
+   now (w); natS: xy the sun's lean (its run over its rise), z the shafts drawn this frame, w the shade map ready. S.noNat: all of it off */
+export const NATU={tRay:{value:null},tCan:{value:null},canB:{value:new THREE.Vector4()},natK:{value:new THREE.Vector4()},natC:{value:new THREE.Vector4()},natS:{value:new THREE.Vector4()},uWind};
+export const NATL={tod:null,pre:null};/* (naturelight.js's hooks: after the hour's light is set, and before the frame is drawn) */
 export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{value:0},tS:{value:null},tB:{value:null},tD:{value:null},tM:{value:null},tMD:{value:null},px:{value:new THREE.Vector2(1,1)},cnear:{value:0.05},cfar:{value:4000},uTime,alt:{value:0},echoP:{value:Array.from({length:10},()=>new THREE.Vector4(0,0,0,-99))},echoS:{value:new Array(10).fill(0)},paws:{value:Array.from({length:16},()=>new THREE.Vector4(0,0,0,-99))},torchP:{value:new THREE.Vector3()},torchD:{value:new THREE.Vector3(0,0,1)},cloudY:{value:0},waterY:{value:-7},dith:{value:1},lev:{value:32},bloom:{value:1},flash:{value:0},fade:{value:0},
-    cDark:{value:new THREE.Vector3(...PALETTES[0].dark)},cLight:{value:new THREE.Vector3(...PALETTES[0].light)},mode:{value:2},dmix:{value:0.45},figA:{value:0.8},sgK:{value:0.92},tanH:{value:0.6},camRot:{value:new THREE.Matrix3()},camPos:{value:new THREE.Vector3()},tGlyph:{value:null},sunW:{value:new THREE.Vector3(0,1,0)},sunUV:{value:new THREE.Vector2(0.5,0.5)},sunOn:{value:0},tGnd:{value:null},gndB:{value:new THREE.Vector4(0,0,0,0)},todT:{value:new THREE.Vector3(1,1,1)},todL:{value:new THREE.Vector3()},todS:{value:1},lk:{value:new THREE.Vector4()},lk2:{value:new THREE.Vector4()},cMid:{value:new THREE.Vector3()},cWarm:{value:new THREE.Vector3()},sny:{value:0},gold:{value:new THREE.Vector4()},goldC:{value:new THREE.Vector4(1.2,0.97,0.66,0)},accA:{value:new THREE.Vector4()},accN:{value:0},accC0:{value:new THREE.Vector3()},accC1:{value:new THREE.Vector3()},accC2:{value:new THREE.Vector3()},accC3:{value:new THREE.Vector3()}},vertexShader:VQ,depthTest:false,depthWrite:false,
+    cDark:{value:new THREE.Vector3(...PALETTES[0].dark)},cLight:{value:new THREE.Vector3(...PALETTES[0].light)},mode:{value:2},dmix:{value:0.45},figA:{value:0.8},sgK:{value:0.92},tanH:{value:0.6},camRot:{value:new THREE.Matrix3()},camPos:{value:new THREE.Vector3()},tGlyph:{value:null},sunW:{value:new THREE.Vector3(0,1,0)},sunUV:{value:new THREE.Vector2(0.5,0.5)},sunOn:{value:0},tGnd:{value:null},gndB:{value:new THREE.Vector4(0,0,0,0)},todT:{value:new THREE.Vector3(1,1,1)},todL:{value:new THREE.Vector3()},todS:{value:1},lk:{value:new THREE.Vector4()},lk2:{value:new THREE.Vector4()},cMid:{value:new THREE.Vector3()},cWarm:{value:new THREE.Vector3()},sny:{value:0},gold:{value:new THREE.Vector4()},goldC:{value:new THREE.Vector4(1.2,0.97,0.66,0)},accA:{value:new THREE.Vector4()},accN:{value:0},accC0:{value:new THREE.Vector3()},accC1:{value:new THREE.Vector3()},accC2:{value:new THREE.Vector3()},accC3:{value:new THREE.Vector3()},...NATU},vertexShader:VQ,depthTest:false,depthWrite:false,
   fragmentShader:`uniform sampler2D tS,tB,tD,tM,tMD;uniform vec2 px;uniform float alt,grain,cnear,cfar,uTime,dith,lev,bloom,flash,fade,mode,dmix,figA,sgK;uniform vec3 cDark,cLight;varying vec2 vUv;
   /* the hour on every look (applyTOD): its night, blue-hour, golden-hour and day variant blended into a tint, a lift and a saturation */
   uniform vec3 todT,todL;uniform float todS;
@@ -429,6 +446,28 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
     if(accN>1.5){vec3 s=texture2D(tS,vUv).rgb,sp=s-dot(s,W);float sl=length(sp),bs=-9.0,pk=floor(h21(floor((camPos+camRot*vpos(vUv)).xz/2.4))*accN);
       for(int i=0;i<4;i++){if(float(i)>accN-0.5)break;vec3 C=i==0?accC0:i==1?accC1:i==2?accC2:accC3,cp=C-dot(C,W);float sc=dot(sp,cp)/max(sl*length(cp),1e-4)*smoothstep(0.02,0.1,sl)+(float(i)==pk?0.4:0.0);if(sc>bs){bs=sc;T=C;}}}
     vec3 tp=T-dot(T,W);return mix(col,clamp(lc+tp*(pl/al),0.0,1.0),w);}
+  /* NATURE LIGHT (2026-12-21, the owner: "perfect the nature vibe"): the sun in the parks and under the tree rows, laid on a look's toned picture c.
+     THE LEAF SHADE: the trees' shade map (tCan, seen from above: r a crown's shade, g the ground it stands on, b how crisp, a a trunk's) read where
+     this point's ray to the sun crosses the crowns, so a bench, a wall or a passer-by under a tree takes it too. In it the sun comes through in flecks
+     that stir with the wind, crisp by the trunk and soft out at the crown's edge, drawn out when the sun is low; the shade loses only the sun's part
+     of the light (more on what faces the sun) and is filled by the sky's cool light. THE SHAFTS: the sun's rays through the gaps in the crowns (tRay:
+     rayMat), more in deep air than on what stands close, warm at the golden hour, soft at noon, a few motes of dust and pollen catching them */
+  uniform sampler2D tRay,tCan;uniform vec4 canB,natK,natC,natS,uWind;
+  vec3 natL(vec3 c,vec2 uv,float d0){if(natC.w<0.004||natK.x+natK.y<0.001)return c;bool sk=d0>cfar*0.5;
+    if(!sk&&natK.x>0.001&&natS.w>0.5&&d0<150.0){vec3 wp=camPos+camRot*vpos(uv);vec2 cu=(wp.xz-canB.xy)*canB.z;
+      if(cu.x>0.002&&cu.y>0.002&&cu.x<0.998&&cu.y<0.998){vec4 m=texture2D(tCan,cu);
+        if(m.r+m.a>0.004){float dh=wp.y-(m.g-100.0);if(dh>0.25&&dh<4.5)m=texture2D(tCan,cu-natS.xy*(dh*canB.z));/* (above the ground: where its own ray to the sun meets the crowns) */
+          vec2 sl=natS.xy;float sL=length(sl);vec2 sd=sL>1e-3?sl/sL:vec2(1.0,0.0);vec2 sp=wp.xz-sl*max(dh,0.0);float al=dot(sp,sd);vec2 pp=sp-sd*al+sd*al/(1.0+0.5*sL);/* (a fleck is an image of the sun: long when it is low) */
+          float wt=uTime*(0.7+0.9*uWind.z);vec2 q=pp*1.3+uWind.xy*(0.08+0.2*uWind.z)*(sin(wt*1.3+sp.x*0.23)+0.6*sin(wt*2.3+sp.y*0.19));
+          float n=vn(q)*0.55+vn(q*2.6+vec2(5.2,1.3))*0.3+vn(q*6.3+vec2(1.7,8.4)+wt*0.05)*0.15;
+          float sf=mix(0.035,0.2,1.0-m.b),th=0.5+0.26*m.r,lit=smoothstep(th-sf,th+sf,n);
+          float sh=max(m.r*(1.0-lit)*(1.0-smoothstep(2.6,4.5,dh)),dh<0.35?m.a:0.0);
+          if(sh>0.004){vec3 wn=camRot*vnrm(uv);float ndl=max(dot(wn,sunW),0.0),sr=ndl*natC.w*3.0,df=sr/(sr+1.0);/* (df: the sun's part of the light there) */
+            vec3 sc=c*(1.0-df*0.94)*mix(vec3(1.0),vec3(0.86,1.0,1.13),natK.w);c=mix(c,sc,min(sh*natK.x,1.0));}}}}
+    if(natS.z>0.5&&natK.y>0.001){float r=texture2D(tRay,uv).r;if(r>0.002){float air=sk?0.15:smoothstep(1.0,28.0,d0);vec3 rl=min(natC.rgb*r*natK.y*air,vec3(0.85));c=1.0-(1.0-c)*(1.0-rl);
+      if(natK.z>0.001&&!sk&&d0>2.0&&d0<80.0){float gs=max(1.5,1.0/(fwidth(vUv.y)*140.0));vec2 g=gl_FragCoord.xy/gs+vec2(uTime*0.21,uTime*0.08)+uWind.xy*uTime*0.12;vec2 ci=floor(g),f=fract(g);float h=h21(ci);
+        if(h>0.94){vec2 pq=vec2(h21(ci+3.1),h21(ci+7.7))*0.6+0.2;float dd=length(f-pq);float tw=0.5+0.5*sin(uTime*(1.5+h*3.0)+h*40.0);c+=natC.rgb*exp(-dd*dd*70.0)*tw*min(r*3.0,1.0)*natK.z*0.5;}}}}
+    return c;}
   void main(){
     float fK=0.0,fE=0.0;vec3 fW=vec3(1.0);vec2 sU=vUv;/* (where the sign mask is read: the dog's lens draws the picture in a little) *//* (a figure kept out of the hour's grade: its share, its edge's, its colour) */
     vec3 c=sS(vUv); vec3 b=texture2D(tB,vUv).rgb;
@@ -564,6 +603,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         float fg=fig4(du);/* (2026-12-06, the owner: "no glasses makes us see no humans": the people folded into the street's ochre and grey, went soft past 16 m and into the air, and by night into the dark. Now from the figure mask: sharp, out of the air, their colours kept, lifted by night, a dark line round them) */
         float sb=max(sky?0.45:smoothstep(16.0,120.0,d0),smoothstep(0.45,1.0,r2)*0.7)*(1.0-fg);vec3 g=c;
         if(sb>0.01){vec2 o=px*(1.6+1.4*smoothstep(0.45,1.0,r2));vec3 s4=(texture2D(tS,du+o).rgb+texture2D(tS,du-o).rgb+texture2D(tS,du+vec2(o.x,-o.y)).rgb+texture2D(tS,du+vec2(-o.x,o.y)).rgb)*0.25;g=mix(g,1.0-exp(-(s4+b*bloom*1.25)*1.5),sb*0.75);}/* (no blur near the middle: only the far town and the rim go soft) */
+        g=natL(g,du,d0);/* (2026-12-21, the owner: "perfect the nature vibe": the leaf shade and the shafts, natL) */
         if(!sky){float dk=smoothstep(14.0,380.0,d0);g=mix(g,mix(vec3(0.07,0.16,0.21),vec3(0.6,0.72,0.84),lk.x)+g*0.4,dk*0.6*(1.0-fg*0.9));}/* (round 5, Pixel's depth: the far town into the air, its colour by the hour) */
         vec3 L=g*g;vec3 dc=vec3(dot(L.rg,vec2(0.29275,0.70725)));dc.b=L.b+0.02234*(L.g-L.r);dc=sqrt(max(dc,0.0));/* the dichromat's view (Viénot): red and green read as one */
         float l=dot(dc,vec3(0.299,0.587,0.114));dc=mix(vec3(l),dc,0.88);dc=mix(dc,grade(dc),0.35);
@@ -619,7 +659,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         col=r;}
       else if(mode>37.5&&mode<38.5){ // HUMAN VISION: the game's own original look (what no glasses used to be: the night grade), only sharper and cleaner: no dither banding, a light unsharp mask for an HD crispness
         vec3 nb=(tone(vUv+vec2(px.x,0.0),1.5)+tone(vUv-vec2(px.x,0.0),1.5)+tone(vUv+vec2(0.0,px.y),1.5)+tone(vUv-vec2(0.0,px.y),1.5))*0.25;
-        vec3 sh=clamp(c+(c-nb)*0.6,0.0,1.0);col=grade(sh)*vig;}
+        vec3 sh=clamp(natL(c,vUv,d0)+(c-nb)*0.6,0.0,1.0);col=grade(sh)*vig;}/* (2026-12-21, the owner: "perfect the nature vibe": the leaf shade and the shafts, natL) */
       else if(mode>38.5&&mode<39.5){ // SUMMER: a warm July night: the leaves deep and lush, the air soft, the lights honey (fireflies float over it: VP summer)
         vec3 cs=texture2D(tS,vUv).rgb;vec3 g=grade(tone(vUv,1.5));float l=dot(g,vec3(0.299,0.587,0.114));g=mix(g*vec3(0.86,0.97,1.08),g*vec3(1.14,1.02,0.84),smoothstep(0.15,0.7,l));
         if(!sky){float green=smoothstep(1.03,1.22,cs.g/(max(cs.r,cs.b)+0.002))*step(0.003,cs.g);g=mix(g,g*vec3(0.8,1.25,0.78),green*0.6);g=mix(g,vec3(0.16,0.13,0.11),(1.0-exp(-d0*0.003))*0.25);}
@@ -648,7 +688,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
            warm at night. The figures and Miko keep their own colours, no dots, a thin ink line round them. lk.x the day, lk.y the golden hour, lk.z the night (lookTOD 'atl') */
         const vec3 W=vec3(0.299,0.587,0.114);float dw=lk.x,gh=lk.y,nt=lk.z;
         vec3 nb=(tone(vUv+vec2(px.x,0.0),1.5)+tone(vUv-vec2(px.x,0.0),1.5)+tone(vUv+vec2(0.0,px.y),1.5)+tone(vUv-vec2(0.0,px.y),1.5))*0.25;
-        vec3 g=grade(clamp(c+(c-nb)*0.5,0.0,1.0));float L=dot(g,W);g=max(mix(vec3(L),g,1.12+0.08*dw),0.0);g*=1.0+0.22*nt*(1.0-smoothstep(0.0,0.35,L));L=dot(g,W);vec3 g0=g;/* (a touch richer than Human vision; the night's shade lifted a little: the print reads in it) */
+        vec3 g=grade(clamp(natL(c,vUv,d0)+(c-nb)*0.5,0.0,1.0));/* (2026-12-21: natL) */float L=dot(g,W);g=max(mix(vec3(L),g,1.12+0.08*dw),0.0);g*=1.0+0.22*nt*(1.0-smoothstep(0.0,0.35,L));L=dot(g,W);vec3 g0=g;/* (a touch richer than Human vision; the night's shade lifted a little: the print reads in it) */
         vec3 SH=mix(mix(vec3(0.84,0.93,1.22),vec3(0.97,0.83,1.2),gh),vec3(0.76,0.86,1.38),nt),LT=mix(mix(vec3(1.09,1.01,0.86),vec3(1.14,0.98,0.78),gh),vec3(1.08,0.97,0.84),nt);/* (the hour's shade ink and light, each about the picture's own lightness) */
         vec3 DOT=mix(mix(vec3(0.54,0.6,0.82),vec3(0.66,0.54,0.8),gh),vec3(0.5,0.56,0.86),nt),INKL=mix(vec3(0.07,0.065,0.1),vec3(0.03,0.04,0.11),nt);
         float gs=max(3.0,1.0/(fwidth(vUv.y)*190.0)),sk=sky?1.0:0.0;/* (the screen: ~190 dots up the picture, whatever the screen) */
@@ -800,6 +840,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
       float d0=lin(vUv);float dl=lin(vUv-vec2(px.x,0.)),dr=lin(vUv+vec2(px.x,0.)),du=lin(vUv+vec2(0.,px.y)),dd=lin(vUv-vec2(0.,px.y));
       float jump=max(max(abs(dl-d0),abs(dr-d0)),max(abs(du-d0),abs(dd-d0)))/max(d0,0.5);float ink=smoothstep(0.035,0.12,jump)*(1.0-smoothstep(60.0,260.0,d0));
       vec3 dk=mode>4.5?dcl(vUv,1.0+lk.x):vec3(0.0);ink=max(ink,dk.x*(1.0-smoothstep(70.0,140.0,d0)));/* (Nuit claire: the flat painted things inked where their colour turns, as wide as its figures' line: dcl) */
+      c=natL(c,vUv,d0);/* (2026-12-21, the owner: "perfect the nature vibe": the leaf shade in the print, natL) */
       float L0=max(dot(c,vec3(0.299,0.587,0.114)),1e-4);float Lq=(floor(L0*7.0)+smoothstep(0.35,0.65,fract(L0*7.0)))/7.0;c*=mix(1.0,Lq/L0,0.55);
       col=grade(mix(c,vec3(0.06,0.055,0.075),ink*0.78))*vig;
       vec2 fc=gl_FragCoord.xy;col*=0.94+0.05*vn(fc*0.35)+0.03*vn(fc*1.7+13.0)-0.025*smoothstep(0.7,1.0,vn(vec2(fc.x*0.08,fc.y*1.1)));
@@ -1394,7 +1435,7 @@ export const ogMat=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexSha
 let labWarm=false;export function warmLab(){if(labWarm)return;labWarm=true;try{const pm=postQuad.material;for(const lm of [labMat,labMat2]){postQuad.material=lm;if(renderer.compileAsync)renderer.compileAsync(postScene,postCam).catch(()=>{});else renderer.compile(postScene,postCam);}postQuad.material=pm;}catch(e){console.warn('[lab] warm',e);}}
 let ogWarm=false;export function warmOG(){if(ogWarm)return;ogWarm=true;try{const pm=postQuad.material;postQuad.material=ogMat;if(renderer.compileAsync)renderer.compileAsync(postScene,postCam).catch(()=>{});else renderer.compile(postScene,postCam);postQuad.material=pm;}catch(e){console.warn('[og] warm',e);}}/* (only when the OG folder opens) */
 /* the compositor's own programs (bright pass, blur, the look) built off the main thread at load, like the town's: the first frame used to link them all in one go */
-export async function warmPost(){if(!renderer.compileAsync)return;const pm=postQuad.material;try{for(const m of [brightMat,blurMat,compMat,wetMat]){postQuad.material=m;await renderer.compileAsync(postScene,postCam);}}catch(e){}postQuad.material=pm;}
+export async function warmPost(){if(!renderer.compileAsync)return;const pm=postQuad.material;try{for(const m of [brightMat,blurMat,compMat,wetMat,rayMat]){postQuad.material=m;await renderer.compileAsync(postScene,postCam);}}catch(e){}postQuad.material=pm;}
 /* a style can carry a whole vibe, not just a filter: daylight and a teal sky, a wider camera. All of it switches in the same frame. */
 export const SUN_U={value:new THREE.Vector3(0,1,0)};/* the sky's sun (sunrise, eclipse): the same direction as the light */
 export const VIBE={key:'night',day:0,fov:0,curve:0,mask:0,fogMul:1,water:0x070a12,meteors:1,motes:null,snow:0},SKY_U={value:0};
@@ -1404,8 +1445,12 @@ let gndBusy=false;function cyGround(){if(gndBusy)return;gndBusy=true;import('./w
   if(hi-lo<0.5){gndBusy=false;return;}/* (the terrain isn't in yet: try again next time) */
   const tx=new THREE.DataTexture(a,N,N,THREE.RedFormat,THREE.UnsignedByteType);tx.magFilter=tx.minFilter=THREE.LinearFilter;tx.needsUpdate=true;const u=compMat.uniforms;u.tGnd.value=tx;u.gndB.value.set(x0,z0,1/sx,1/sz);}).catch(e=>{gndBusy=false;console.warn('[cyber] ground',e);});}
 let STYLE_PIX=0,STYLE_SS=1;export const curStylePix=()=>STYLE_PIX;export const ALT={};/* each pair's second look (pressing it again flips it), by index */
+/* (2026-12-21, the owner: "perfect the nature vibe") each look's share of the nature light (natL), by compositor mode: [the leaf shade, the shafts, the
+   dust in them, the sky's cool fill]. Human vision all of it; a dog's eyes most of it, in their own two colours; Nuit claire's print the shade a
+   little (it reads the light against its own range); Atelier between. The rest none, and none on the low tier */
+const NATK={38:[1,1,1,1],35:[0.85,0.7,0.5,0.7],5:[0.45,0.3,0,0],41:[0.8,0.55,0.4,0.8]},NATK0=[0,0,0,0];
 export function setStyle(i){i=((i%STYLES.length)+STYLES.length)%STYLES.length;const st0=STYLES[i],alt=ALT[i]||0,ov=alt&&st0.altSet&&st0.altSet[alt],st=ov?Object.assign({},st0,ov):st0;compMat.uniforms.alt.value=alt;/* (a pair's other looks override its mode, world, curve…) */
-  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX||(st.pss||1)!==STYLE_SS){STYLE_PIX=st.pix||0;STYLE_SS=st.pss||1;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;u.sgK.value=SIGNMASK.k=st.mode===5||st.mode===35||st.mode===36||st.mode===40||st.mode===112?0.8:st.mode===140?0.85:0.92;/* (the signs' own colours: sgKeep) */
+  {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX||(st.pss||1)!==STYLE_SS){STYLE_PIX=st.pix||0;STYLE_SS=st.pss||1;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;NATU.natK.value.fromArray(Q.low?NATK0:(NATK[st.mode]||NATK0));/* (2026-12-21: the nature light's share) */if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;u.sgK.value=SIGNMASK.k=st.mode===5||st.mode===35||st.mode===36||st.mode===40||st.mode===112?0.8:st.mode===140?0.85:0.92;/* (the signs' own colours: sgKeep) */
   TODS.look=st.tod||'';u.sny.value=TODS.look==='starry'?1:0;FLAT0();u.lk.value.set(0,0,0,0);u.lk2.value.set(0,0,0,0);if(TODS.look)lookTOD(LAST_T);/* (the looks that turn with the hour: their state at once, not at the next frame) */return st.name;}
 export const setPalette=setStyle;
 export const FIG={roots:()=>[]};
@@ -1716,7 +1761,7 @@ function instSplit(){const T=ISP.tw;if(S.noInstSplit){if(T.size){scene.traverse(
   for(const o of inst){const m=o.material;if(!plain.has(m)||m.isShaderMaterial||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile)continue;/* (a material with a compile hook of its own may keep its shader: left alone) */let c=T.get(m);if(!c){try{c=m.clone();}catch(e){continue;}c.onBeforeCompile=m.onBeforeCompile;if(Object.prototype.hasOwnProperty.call(m,'customProgramCacheKey'))c.customProgramCacheKey=m.customProgramCacheKey;c._v=m.version;T.set(m,c);}
     o.userData._isp=m;o.material=c;}}
 function staticRestore(){for(const o of SC.hid)o.visible=true;for(const o of SC.pass)o.frustumCulled=true;SC.hid.length=0;SC.pass.length=0;}
-export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-lastRF<1000/VIBE.fps-2)return;lastRF=now;}/* (SILENT FILM: the picture itself holds each frame) */lpRender();syncCurve();lpBind();updateCurveFit();occPoll();HIZU.uHiZI.value.x=OC.ok&&HIZU.uHiZ.value?1:0;HIZU.uHiZI.value.w=OC.slack+(OC.mv||0)*30;camera.updateMatrixWorld();HIZU.uInvVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert();
+export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-lastRF<1000/VIBE.fps-2)return;lastRF=now;}/* (SILENT FILM: the picture itself holds each frame) */if(NATL.pre)NATL.pre();/* (2026-12-21: the trees' shade map, naturelight.js) */lpRender();syncCurve();lpBind();updateCurveFit();occPoll();HIZU.uHiZI.value.x=OC.ok&&HIZU.uHiZ.value?1:0;HIZU.uHiZI.value.w=OC.slack+(OC.mv||0)*30;camera.updateMatrixWorld();HIZU.uInvVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert();
   freezeStatic();instSplit();tinyCull();portalSet();staticCull();emptyCull();renderer.setRenderTarget(sceneRT);PT.live=PT.on;renderer.render(scene,camera);PT.live=false;portalRestore();occCapture();
   // figure mask: characters only, flat white, with their own depth to test against the scene. Only the styles that outline
   // figures read it; the scene's matrices were just brought up to date by the main pass, so this pass skips that walk
@@ -1740,6 +1785,8 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
     blurMat.uniforms.t.value=blA.texture;blurMat.uniforms.dir.value.set((1+i)/bw,0);renderer.setRenderTarget(blB);renderer.render(postScene,postCam);
     blurMat.uniforms.t.value=blB.texture;blurMat.uniforms.dir.value.set(0,(1+i)/bh);renderer.setRenderTarget(blA);renderer.render(postScene,postCam);
   }
+  {const N=NATU,on=N.natK.value.y>0.001&&N.natC.value.w>0.004&&compMat.uniforms.sunOn.value>0.5&&compMat.uniforms.mode.value<99.5;N.natS.value.z=on?1:0;/* (2026-12-21, the owner: "volumetric lighting through the trees": the sun's shafts, a quarter size, into the glow's spare target: rayMat) */
+    if(on){const u=rayMat.uniforms;u.tS.value=src.texture;u.tD.value=sceneRT.depthTexture;u.sunUV.value.copy(compMat.uniforms.sunUV.value);u.asp.value=view.W/view.H;u.cnear.value=camera.near;u.cfar.value=camera.far;postQuad.material=rayMat;renderer.setRenderTarget(blB);renderer.render(postScene,postCam);N.tRay.value=blB.texture;NATL.rayRT=blB;}}
   postQuad.material=compVar(compMat.uniforms.mode.value>199.5?ogMat:compMat.uniforms.mode.value>119.5?labMat2:compMat.uniforms.mode.value>99.5?labMat:compMat);/* (a Lab look: its own compositor) */compMat.uniforms.tS.value=src.texture;compMat.uniforms.tB.value=blA.texture;compMat.uniforms.tD.value=sceneRT.depthTexture;compMat.uniforms.tM.value=maskRT.texture;compMat.uniforms.tMD.value=maskRT.depthTexture;compMat.uniforms.px.value.set(1/sceneRT.width,1/sceneRT.height);compMat.uniforms.cnear.value=camera.near;compMat.uniforms.cfar.value=camera.far;
   const px=view.oW!==view.pW;renderer.setRenderTarget(px?pxRT:null);renderer.render(postScene,postCam);
   if(px){postQuad.material=pxMat;renderer.setRenderTarget(null);renderer.render(postScene,postCam);}/* (a pixel look, enlarged square) */
@@ -2249,11 +2296,52 @@ export const FAC={};
 // lit windows that differ façade by façade: window size & floor height, how busy the building is, whole office floors
 // left on or dark, warm / neutral / cool / fluorescent light, brightness, the odd half-drawn blind
 export const APTU={aptOn:{value:0},aptC:{value:new THREE.Vector3()},aptH:{value:new THREE.Vector3(1,1,1)},aptR:{value:0}};
+/* (2026-12-21, the owner: windows deeper, interior mapping, stained glass) a lit window at night is a room, not a sticker: the view ray
+   goes into a box behind the pane (back wall, side walls, floor, ceiling, shifting as the camera moves) lit by one lamp (a pendant, a
+   standard lamp in a back corner, a table lamp, or a screen's cool flicker), so the light is strongest at the back and falls off toward
+   the frame; one shape at most on the back wall (a shelf of books, a picture, a doorway) and now and then a plant against the light, all
+   soft and dim, then frosted by the glass. ro: the point on the glass (x from the pane's middle, y up from the room's floor, z 0), rd: the
+   view ray in the same frame (z into the room), pm: the pane in metres, fk: the flat's number. Returns the room's light (about 1 on
+   average) in rgb and the lamp's hot core in a. wCover: what hangs at the glass (a sheer, a blind part way down, drapes), x how much of
+   the room shows, y the light let through. wrTemp: the flat's bulbs (tungsten, warm LED, neutral, a cool LED). winDeep 0 turns it off */
+export const WROOM_GLSL=`
+#ifndef MIKO_WDEEP
+#define MIKO_WDEEP
+uniform float winDeep;uniform float winT;
+float wrH(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}
+vec3 wrTemp(float fk){float t=fract(fk*5.31);return t<0.45?vec3(1.0,0.8,0.58):t<0.8?vec3(1.0,0.9,0.76):t<0.93?vec3(0.97,0.96,0.93):vec3(0.86,0.93,1.0);}
+vec2 wCover(vec2 pq,vec2 pm,float fk){float cv=fract(fk*23.7);
+  if(cv<0.16)return vec2(0.3,0.86+0.14*sin(pq.x*pm.x*26.0+sin(pq.y*4.0)*1.5));
+  if(cv<0.3){float b=0.42+0.4*fract(fk*7.9),bl=smoothstep(b-0.012,b+0.012,pq.y);return vec2(1.0-bl,mix(1.0,0.5+0.1*pq.y,bl)*(1.0-0.6*(1.0-smoothstep(0.0,0.035,abs(pq.y-b)))));}
+  if(cv<0.44){float dr=1.0-smoothstep(0.12,0.2,min(pq.x,1.0-pq.x));return vec2(1.0-dr,mix(1.0,0.2+0.08*sin(pq.x*pm.x*30.0),dr));}
+  return vec2(1.0);}
+vec4 wRoom(vec3 ro,vec3 rd,vec2 pm,float fk,float sill){
+  float h1=fract(fk*91.7),h2=fract(fk*13.37),h3=fract(fk*71.13),h4=fract(fk*37.91),sd=h3<0.5?-1.0:1.0;
+  float RW=max(pm.x*1.8,2.4),RH=max(2.7,sill+pm.y+0.3),RD=3.0+1.8*h2;rd+=vec3(1e-5);
+  vec3 tb=(mix(vec3(-0.5*RW,0.0,0.0),vec3(0.5*RW,RH,RD),step(0.0,rd))-ro)/rd;float th=min(min(tb.x,tb.y),tb.z);vec3 hp=ro+rd*th;
+  vec3 fn=th==tb.z?vec3(0.0,0.0,-1.0):th==tb.x?vec3(-sign(rd.x),0.0,0.0):vec3(0.0,-sign(rd.y),0.0);
+  vec3 Lp=h1<0.4?vec3((h2-0.5)*RW*0.4,RH-0.55,RD*(0.45+0.2*h3)):h1<0.7?vec3(sd*RW*0.33,1.45,RD*0.8):h1<0.92?vec3((h3-0.5)*RW*0.5,0.95,RD*0.68):vec3(sd*RW*0.2,0.85,RD-0.25);
+  float scr=step(0.92,h1),fl=1.0-scr*(0.3+0.22*sin(winT*7.3+fk*40.0)*sin(winT*2.1+fk*17.0)+0.18*(wrH(vec3(floor(winT*4.0),fk,1.0))-0.5));
+  vec3 dl=Lp-hp;float d2=dot(dl,dl),ir=(0.3+0.7*max(dot(fn,dl*inversesqrt(d2)),0.0))/(0.5+d2*0.32);
+  float pk=fract(fk*3.77);vec3 wc=pk<0.4?vec3(0.86,0.8,0.7):pk<0.6?vec3(0.68,0.74,0.64):pk<0.8?vec3(0.66,0.7,0.8):vec3(0.84,0.66,0.56);
+  vec3 alb=fn.y>0.5?vec3(0.5,0.34,0.22):fn.y<-0.5?vec3(0.9,0.88,0.84):wc*(fn.z<-0.5?1.0:0.88);float sh=1.0;
+  if(fn.z<-0.5){vec2 b=hp.xy;float sx=(h4-0.5)*RW*0.45;
+    if(h2<0.4){float sy=1.45+0.4*h3,inx=1.0-smoothstep(0.5,0.56,abs(b.x-sx));sh-=0.55*inx*(1.0-smoothstep(0.015,0.04,abs(b.y-sy)));
+      sh-=0.35*inx*step(sy,b.y)*(1.0-smoothstep(0.17,0.24,b.y-sy+0.05*sin(b.x*31.0)))*step(0.3,fract(b.x*8.0+h1*5.0));}
+    else if(h2<0.7){vec2 q=abs(b-vec2(-sx,1.6))-vec2(0.34,0.24);float pf=max(q.x,q.y);sh-=0.4*(1.0-smoothstep(0.0,0.03,abs(pf+0.02)))+0.12*step(pf,-0.04);}
+    else{sh-=0.6*(1.0-smoothstep(-0.03,0.03,max(abs(b.x+sx*1.3)-0.45,b.y-2.05)));}}
+  if(h4>0.55){float zp=0.9+0.5*h3;if(zp<th*rd.z){vec2 c=(ro+rd*(zp/rd.z)).xy-vec2(-sd*RW*0.3,0.0);
+    float leaf=1.0-smoothstep(0.24,0.32,length((c-vec2(0.0,1.05))*vec2(1.0,1.3))+0.06*sin(atan(c.y-1.05,c.x)*7.0));sh-=0.7*max(leaf,(1.0-smoothstep(0.14,0.17,abs(c.x)))*step(c.y,0.55));}}
+  vec3 rf=alb*ir*max(sh,0.08)*2.6*fl;vec3 lr=Lp-ro;float ls=dot(lr,rd)/dot(rd,rd);vec3 lc=ro+rd*ls-Lp;float core=(ls>0.0&&ls<th)?exp(-dot(lc,lc)*120.0):0.0;
+  return vec4(mix(rf,rf*vec3(0.62,0.76,1.1),scr),core*fl);}
+#endif
+`;
 export const WINGLSL=`
 #ifndef MIKO_WINN
 #define MIKO_WINN
 uniform float winN;
 #endif
+${WROOM_GLSL}
 float wh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}
 vec3 winLight(vec3 wp,vec3 n,float ppl){
   vec2 nn=normalize(n.xz+vec2(1e-4));float fid=wh3(vec3(floor(dot(wp.xz,nn)*0.5+0.25),nn*7.0));float bid=wh3(vec3(floor(wp.x/45.0),floor(wp.z/45.0),3.1));
@@ -2275,17 +2363,24 @@ vec3 winLight(vec3 wp,vec3 n,float ppl){
     else{float hy=sl+(pr<0.034?0.95:1.3);sil=max(1.0-smoothstep(0.08,0.14,length(vec2(lx-pc,(ly-hy)*0.85))),(1.0-smoothstep(0.75,1.1,length(vec2((lx-pc)/0.27,(ly-hy+0.45)/0.34))))*step(ly,hy-0.2));
       sil=max(sil,(1.0-smoothstep(0.16,0.24,abs(lx-pc)))*step(ly,hy-0.42));}
     col*=1.0-0.62*sil;}}
+  /* (2026-12-21, the owner: windows deeper, interior mapping, stained glass) the flat's own bulbs, a room behind the glass up close (wRoom), its light on the sill below */
+  float pool=0.0;if(winDeep>0.5&&on*winN>0.02){float fk=wh3(vec3(floor(cell.x*0.5)+0.5,cell.y,fid*53.0+bid+0.7));col=mix(col,dot(col,vec3(0.3,0.59,0.11))*wrTemp(fk)*1.1,0.5);
+    vec3 vI=wp-cameraPosition;float cd=length(vI);vI/=max(cd,1e-3);
+    if(frame>0.5&&cd<90.0){vec2 fr2=vec2(fx,fy),pm=vec2(ww,fh)*(1.0-2.0*fr2),pq=(f-fr2)/(1.0-2.0*fr2);float fd=1.0-smoothstep(45.0,90.0,cd);
+      vec4 rm=wRoom(vec3((pq.x-0.5)*pm.x,f.y*fh,0.0),vec3(dot(vI.xz,vec2(-nn.y,nn.x)),vI.y,max(abs(dot(vI.xz,nn)),0.05)),pm,fk,fy*fh);
+      col=col*mix(vec3(1.0),rm.rgb,fd*0.85)+dot(col,vec3(0.3,0.59,0.11))*wrTemp(fk)*rm.a*1.8*fd;}
+    pool=(1.0-frame)*step(fx,f.x)*step(f.x,1.0-fx)*step(f.y,fy)*exp(-(fy-f.y)*fh*7.0)*0.45;}
   // unlit rooms aren't pitch black: tinted glass with the sky in it (brighter up the pane and at a glancing angle), a sheen sliding by
   vec3 V=normalize(cameraPosition-wp);float fr=pow(1.0-abs(dot(V.xz,nn)),3.0),st=pow(max(0.0,sin(u*0.55+wp.y*0.9+(V.x+V.z)*6.0)),14.0);
   vec3 refl=vec3(0.026,0.032,0.046)*(0.7+0.6*f.y)+vec3(0.045,0.06,0.09)*fr*(0.5+0.5*f.y)+vec3(0.04,0.048,0.064)*st;
-  return col*on*frame*bright*blind*winN+refl*frame*(1.0-on*winN)*(1.0+4.0*(1.0-winN));}/* (by day (winN 0) the rooms go dark behind the glass and the sky in the panes is a day's) */
+  return col*on*(frame*blind+pool)*bright*winN+refl*frame*(1.0-on*winN)*(1.0+4.0*(1.0-winN));}/* (by day (winN 0) the rooms go dark behind the glass and the sky in the panes is a day's) */
 vec3 winLight(vec3 wp,vec3 n){return winLight(wp,n,1.0);}
 `;
 /* street level reads dark except where a business is: a map of the town's ground storeys, 2 m a texel (built once by world.js from its
    façades): R,G the pavement height (dm, +100 m), B 255 a business front (or one of the ~15% of plain fronts left lit), 100 a plain
    front, 0 no façade known (then 12 m cells pick, 15% lit). gfLit(wp) is 0 for a window in a dark street storey, 1 elsewhere;
    gfUp(wp) is 1 above the street storey (window people only up there) */
-export const GFU={gfMap:{value:null},gfBox:{value:new THREE.Vector4(0,0,1,1)},gfOn:{value:0},winN:{value:1}};/* winN: the windows' night, 1 lit as ever, 0 by day (applyTOD) */
+export const GFU={gfMap:{value:null},gfBox:{value:new THREE.Vector4(0,0,1,1)},gfOn:{value:0},winN:{value:1},winDeep:{value:Q.low?0:1},winT:uTime};/* (winDeep, winT: the rooms behind lit panes and their clock, WROOM_GLSL; off on the low tier) *//* winN: the windows' night, 1 lit as ever, 0 by day (applyTOD) */
 export const GFGLSL=`
 #ifndef MIKO_WINN
 #define MIKO_WINN
@@ -2311,13 +2406,18 @@ export function buildGroundMask(facs,groundAt,fineAt,spanOf,step=2){let x0=1e9,x
   t.onUpdate=()=>{t.onUpdate=null;t.image.data=null;};/* (the page sits near the heap limit: the GPU keeps the only copy) */
   GFU.gfMap.value=t;GFU.gfBox.value.set(x0,z0,1/(W*step),1/(H*step));GFU.gfOn.value=1;return {W,H,lucky,plain,bizN};}
 /* a room behind street-level glass on a plain (not a business) front: its lights off, the room barely seen */
-export function gfDim(m){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);Object.assign(sh.uniforms,GFU,APTWIN);
+export function gfDim(m,nc=0){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);Object.assign(sh.uniforms,GFU,APTWIN);
     sh.vertexShader='varying vec3 vGfW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvGfW=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    /* and every room is seen through glass: frosted (a lower mip of the room, softer upstairs than in a shop window, capped so a room
-       never bleeds into the next one in the atlas, a fine grain up close, a touch milky), the sky in the pane at a glancing angle and a sheen */
-    sh.fragmentShader='varying vec3 vGfW;uniform vec4 aptWB,aptWL,aptWS;\n'+GFGLSL+sh.fragmentShader.replace('#include <map_fragment>',`vec3 gRefl=vec3(0.0);float gAptL=0.5;
+    /* (2026-12-21, the owner: windows deeper, interior mapping, stained glass) nc, the atlas's cells a side: the painted room stands a third
+       of a metre behind the glass, so it slides behind the frame as the view turns (held to its own cell, darker where the view runs past it, as a
+       room's side wall would be). 0: flat as before */
+    const px=nc>0?`{vec3 qx=dFdx(vGfW),qy=dFdy(vGfW);vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv);float det=ux.x*uy.y-uy.x*ux.y;det=abs(det)<1e-14?1e-14:det;
+       vec3 dU=(qx*uy.y-qy*ux.y)/det,dV=(qy*ux.x-qx*uy.x)/det;float mu=max(length(dU),1e-4),mv=max(length(dV),1e-4);vec3 tU=dU/mu,tV=dV/mv,nO=cross(tU,tV),vI=normalize(vGfW-cameraPosition);if(dot(nO,vI)>0.0)nO=-nO;
+       vec2 c0=floor(vMapUv*${nc.toFixed(1)})/${nc.toFixed(1)},su=vMapUv+vec2(dot(vI,tU),dot(vI,tV))/max(-dot(vI,nO),0.2)*0.3/vec2(mu,mv)*winDeep;gUv=clamp(su,c0+0.01/${nc.toFixed(1)},c0+0.99/${nc.toFixed(1)});
+       gSide=1.0-0.45*smoothstep(0.0,0.3,length((su-gUv)*vec2(mu,mv)));}`:'';
+    sh.fragmentShader='varying vec3 vGfW;uniform vec4 aptWB,aptWL,aptWS;\n'+GFGLSL+(nc>0?WROOM_GLSL:'')+sh.fragmentShader.replace('#include <map_fragment>',`vec3 gRefl=vec3(0.0);float gAptL=0.5;vec2 gUv=vMapUv;float gSide=1.0;${px}
       {vec2 gs=gfState(vGfW);vec2 tz=vMapUv*vec2(textureSize(map,0)),dx=dFdx(tz),dy=dFdy(tz);float l0=0.5*log2(max(max(dot(dx,dx),dot(dy,dy)),1e-6));
-       vec4 sc=textureLod(map,vMapUv,max(l0,min(l0+mix(1.3,3.0,gs.y),4.6)));float cd=length(cameraPosition-vGfW);
+       vec4 sc=textureLod(map,gUv,max(l0,min(l0+mix(1.3,3.0,gs.y),4.6)));sc.rgb*=gSide;float cd=length(cameraPosition-vGfW);
        sc.rgb*=1.0+(fract(sin(dot(floor(vGfW*48.0),vec3(12.9898,78.233,45.164)))*43758.5453)-0.5)*0.16*(1.0-smoothstep(3.0,12.0,cd));
        sc.rgb=mix(sc.rgb,vec3(dot(sc.rgb,vec3(0.3,0.59,0.11))),0.18*gs.y);diffuseColor*=sc;
        float gl=gfLit(vGfW);diffuseColor.rgb=mix(diffuseColor.rgb*0.2+vec3(0.012,0.016,0.024),diffuseColor.rgb,gl);
@@ -2328,10 +2428,10 @@ export function gfDim(m){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>
       if(aptWS.w>0.5){vec2 aw=vGfW.xz-aptWB.xy;float au=aw.x*aptWB.z-aw.y*aptWB.w,av=aw.x*aptWB.w+aw.y*aptWB.z,ay=vGfW.y-aptWL.w;/* the flat's own panes on Rue King, at night from the town: what its rooms give (flatlights.js) */
         if(au>3.6&&au<10.7&&av>9.6&&av<12.5&&ay>-0.2&&ay<2.9)diffuseColor.rgb=(au<7.1?aptWL.rgb:aptWS.rgb)*(0.45+0.6*gAptL);}`)
       .replace('#include <envmap_fragment>','#include <envmap_fragment>\noutgoingLight+=gRefl;');};
-  const ck=m.customProgramCacheKey;m.customProgramCacheKey=()=>(ck?ck.call(m):'')+'|gf';return m;}
+  const ck=m.customProgramCacheKey;m.customProgramCacheKey=()=>(ck?ck.call(m):'')+'|gf'+(nc||'');return m;}
 /* every pane painted also gets a number (128 + n, in paint order: neighbours on a floor run on) on a third canvas, which goes into the
    emissive layer's alpha: the shader turns most of them off per copy of the tile, a flat (two panes) at a time, and knows glass from wall */
-let _wc=null,_wn=0;const wid=(x,y,w,h)=>{if(!_wc)return;const x0=Math.floor(x),y0=Math.floor(y);_wc.fillStyle=`rgb(${128+(_wn++%127)},0,0)`;_wc.fillRect(x0,y0,Math.ceil(x+w)-x0,Math.ceil(y+h)-y0);};
+let _wc=null,_wn=0,_wr=null;const wid=(x,y,w,h)=>{if(!_wc)return;const x0=Math.floor(x),y0=Math.floor(y);if(_wr){const k=(_wn%127)*4;_wr[k]=Math.max(0,x0);_wr[k+1]=Math.max(0,y0);_wr[k+2]=Math.min(255,Math.ceil(x+w));_wr[k+3]=Math.min(255,Math.ceil(y+h));}/* (2026-12-21, the owner: windows deeper, interior mapping, stained glass) each pane's box too, so the shader knows where in its pane a texel sits */_wc.fillStyle=`rgb(${128+(_wn++%127)},0,0)`;_wc.fillRect(x0,y0,Math.ceil(x+w)-x0,Math.ceil(y+h)-y0);};
 function winDraw(g,e,x,y,w,h,lit,cols,{arch=false,blinds=true,frame=null}={}){wid(x,y,w,h);
   const path=(c)=>{c.beginPath();if(arch){c.moveTo(x,y+h);c.lineTo(x,y+w/2);c.arc(x+w/2,y+w/2,w/2,PI,0);c.lineTo(x+w,y+h);c.closePath();}else c.rect(x,y,w,h);};
   if(frame){g.fillStyle=frame;g.fillRect(x-2,y-2,w+4,h+4);}
@@ -2346,12 +2446,12 @@ function winDraw(g,e,x,y,w,h,lit,cols,{arch=false,blinds=true,frame=null}={}){wi
 const FAC_SURR=new Set(['triplex','triplex2','painted','loft','brick','duplex']);
 function mkFac(key,draw,emI=0.95,o={}){
   const S=256,cm=mkCanvas(S,S),ce=mkCanvas(S,S),ci=mkCanvas(S,S),g=cm.getContext('2d'),e=ce.getContext('2d'),wc0=_wc;e.fillStyle='#000';e.fillRect(0,0,S,S);
-  _wc=ci.getContext('2d');_wc.fillStyle='#000';_wc.fillRect(0,0,S,S);_wn=0;
+  _wc=ci.getContext('2d');_wc.fillStyle='#000';_wc.fillRect(0,0,S,S);_wn=0;const wr0=_wr;_wr=new Uint8Array(512);
   const w0=winDraw,s0=sash;let n=0;if(o.blank){winDraw=()=>{};sash=()=>{};}else if(o.sparse&&!FAC_SURR.has(o.base)){winDraw=(...a)=>{if(n++%3===0)w0(...a);};sash=(...a)=>{if(n++%3===0){const wd=winDraw;winDraw=w0;s0(...a);winDraw=wd;}};}
-  try{draw(g,e,S);}finally{winDraw=w0;sash=s0;_wc=wc0;}
+  const wr=_wr;try{draw(g,e,S);}finally{winDraw=w0;sash=s0;_wc=wc0;_wr=wr0;}
   if(o.blank&&FAC_SURR.has(o.base)){const wl=g.__wall||'#8a7a6a';if(o.base==='painted'){g.fillStyle=wl;g.fillRect(0,0,S,S);noiseFill(g,S,S,3000,0.1);}else brick(g,S,wl,'rgba(40,20,15,0.3)');e.fillStyle='#000';e.fillRect(0,0,S,S);}
   g.fillStyle=g.__wall||'#555';g.fillRect(0,S-3,3,3);e.fillStyle='#000';e.fillRect(0,S-3,3,3);
-  FAC[key]=new THREE.MeshLambertMaterial({map:toTex(cm),emissiveMap:toTex(ce),emissive:0xffffff,emissiveIntensity:emI,vertexColors:true});FAC[key].userData.idc=ci;
+  FAC[key]=new THREE.MeshLambertMaterial({map:toTex(cm),emissiveMap:toTex(ce),emissive:0xffffff,emissiveIntensity:emI,vertexColors:true});FAC[key].userData.idc=ci;FAC[key].userData.wr=wr;
   // break up the repeating tile: every copy of the tile on every façade gets its own mood — some dark, some dimmer or
   // brighter, warmer or cooler — so whole streets of buildings stop lighting up in the same pattern
   FAC[key].onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vFW;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFW=(modelMatrix*vec4(position,1.0)).xyz;');
@@ -2422,7 +2522,9 @@ mkFac('neoclassic',(g,e,S)=>{g.__wall='#b3ab9d';ashlar(g,S,'#b3ab9d',14,10);for(
 /* the flat's windows on Rue King from outside (flatlights.js sets them, gfDim's panes read them): the flat's frame (x, z, cos, sin), the
    living room's light (rgb, floor y), the studio's (rgb, on) */
 export const APTWIN={aptWB:{value:new THREE.Vector4()},aptWL:{value:new THREE.Vector4()},aptWS:{value:new THREE.Vector4()}};
-export const FACI={};export const FACM=(()=>{const keys=Object.keys(FAC),S=256,n=keys.length,A=new Uint8Array(S*S*4*n),E=new Uint8Array(S*S*4*n),em=new Float32Array(64);
+export const FACI={};export const FACM=(()=>{const keys=Object.keys(FAC),S=256,n=keys.length,A=new Uint8Array(S*S*4*(n+1)),E=new Uint8Array(S*S*4*n),em=new Float32Array(64);
+  /* (2026-12-21, the owner: windows deeper, interior mapping, stained glass) one more layer of the wall array holds every pane's box (x0, y0, x1, y1 on the canvas), a row per tile, a column per pane number */
+  keys.forEach((k,i)=>{const wr=FAC[k].userData.wr;if(wr){A.set(wr.subarray(0,127*4),((n*S+i)*S)*4);delete FAC[k].userData.wr;}});
   keys.forEach((k,i)=>{FACI[k]=i;const m=FAC[k];em[i]=m.emissiveIntensity;for(const [t,D] of [[m.map,A],[m.emissiveMap,E]]){const d=t.image.getContext('2d').getImageData(0,0,S,S).data;
     for(let y=0;y<S;y++)D.set(d.subarray((S-1-y)*S*4,(S-y)*S*4),(i*S+y)*S*4);}
     {const ci=m.userData.idc,d=ci.getContext('2d').getImageData(0,0,S,S).data,a=new Uint8Array(S*S),b=new Uint8Array(S*S);for(let k=0;k<S*S;k++)a[k]=d[k*4];
@@ -2430,13 +2532,13 @@ export const FACI={};export const FACM=(()=>{const keys=Object.keys(FAC),S=256,n
       for(let y=0;y<S;y++)for(let x=0;x<S;x++){let v=a[y*S+x];if(!v)for(let q=-3;q<=3;q++){const xx=x+q;if(xx>=0&&xx<S&&a[y*S+xx]>v)v=a[y*S+xx];}b[y*S+x]=v;}
       for(let y=0;y<S;y++)for(let x=0;x<S;x++){let v=b[y*S+x];if(!a[y*S+x])for(let q=-3;q<=3;q++){const yy=y+q;if(yy>=0&&yy<S&&b[yy*S+x]>v)v=b[yy*S+x];}a[y*S+x]=v;}
       for(let y=0;y<S;y++){const r=(S-1-y)*S,o=(i*S+y)*S*4;for(let x=0;x<S;x++)E[o+x*4+3]=a[r+x];}ci.width=ci.height=1;delete m.userData.idc;}});/* (rows flipped: a canvas texture is uploaded upside down, an array layer can't be; the panes' numbers into the emissive alpha) */
-  const mk=D=>{const t=new THREE.DataArrayTexture(D,S,S,n);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;};
-  const tA=mk(A),tE=mk(E),one=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);one.needsUpdate=true;
+  const mk=(D,d=n)=>{const t=new THREE.DataArrayTexture(D,S,S,d);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;};
+  const tA=mk(A,n+1),tE=mk(E),one=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);one.needsUpdate=true;
   const m=new THREE.MeshLambertMaterial({map:one,emissiveMap:one,emissive:0xffffff,emissiveIntensity:1,vertexColors:true});/* (the 1×1 maps only switch on the uv varyings) */
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{facA:{value:tA},facE:{value:tE},facEm:{value:em}},GFU,APTWIN);
     /* vFK: one number for the whole wall plane (its line and which way it faces), so each copy of a tile on each wall picks its own lit panes */
     sh.vertexShader='attribute float sway;varying float vLay;varying vec3 vFW;varying float vFK;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLay=sway;vFW=(modelMatrix*vec4(position,1.0)).xyz;{vec3 wn=normalize(mat3(modelMatrix)*objectNormal);vec2 nh=wn.xz/max(length(wn.xz),1e-3);vFK=floor(dot(nh,vFW.xz)*0.25+0.5)+floor(nh.x*4.0+0.5)*977.0+floor(nh.y*4.0+0.5)*331.0;}');
-    sh.fragmentShader='uniform highp sampler2DArray facA;uniform highp sampler2DArray facE;uniform float facEm[64];uniform vec4 aptWB,aptWL,aptWS;varying float vLay;varying vec3 vFW;varying float vFK;\nfloat fh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}\n'+GFGLSL+sh.fragmentShader
+    sh.fragmentShader='uniform highp sampler2DArray facA;uniform highp sampler2DArray facE;uniform float facEm[64];uniform vec4 aptWB,aptWL,aptWS;varying float vLay;varying vec3 vFW;varying float vFK;\nfloat fh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}\n'+GFGLSL+WROOM_GLSL+sh.fragmentShader
       /* lights off in most flats: the pane's number (texel-exact at the mip being drawn) and the tile copy pick it; three flats in ten
          have someone home (most of their panes lit), the rest nearly all dark: 22% of the panes that used to glow still do */
       .replace('#include <map_fragment>',`float fLay=floor(vLay+0.5);vec4 fA=texture(facA,vec3(vMapUv,fLay)),fE=texture(facE,vec3(vMapUv,fLay));
@@ -2446,11 +2548,21 @@ export const FACI={};export const FACM=(()=>{const keys=Object.keys(FAC),S=256,n
       float wKeep=fId<0.5?1.0:step(fh3(vec3(floor(fId),fCp.x*1.31+vFK*0.071,fCp.y+fLay*0.29+7.0)),mix(0.035,0.62,fHome));
       float fLit=step(0.04,dot(fE.rgb,vec3(0.333))),fGl=smoothstep(0.3,0.5,fE.a)*max(fLit,1.0-smoothstep(0.1,0.28,dot(fA.rgb,vec3(0.3,0.59,0.11))));
       fA.rgb=mix(fA.rgb,vec3(0.075,0.085,0.11),fGl*fLit*(1.0-wKeep)*0.85);/* (a pane turned off loses its painted lamplight too) */
-      diffuseColor*=fA;`)
+      diffuseColor*=fA;vec3 wDx=dFdx(vFW),wDy=dFdy(vFW);vec2 wUx=dFdx(vMapUv),wUy=dFdy(vMapUv);float wLc=0.5*log2(max(max(dot(wUx,wUx),dot(wUy,wUy))*65536.0,1e-6));`)
       /* the glass: lit panes frosted (a softer copy of the light over the sharp one: blinds and bars smear, the glow falls off to the
          frame, a fine grain up close); dark panes a tinted pane with the sky in it, stronger at a glancing angle, a sheen sliding by */
       .replace('#include <emissivemap_fragment>',`{vec3 fB=texture(facE,vec3(vMapUv,fLay),1.7).rgb;float fM=smoothstep(0.3,0.5,fE.a);vec3 em=mix(fE.rgb,fB*1.12,0.62*fM);
        em*=1.0+(fh3(vec3(floor(fTp*0.5),fLay))-0.5)*0.22*(1.0-smoothstep(0.0,1.5,fLod))*fM;
+       if(winDeep>0.5&&winN>0.02&&fId>127.5&&wKeep>0.5&&wLc<3.0&&dot(em,vec3(1.0))>0.004){/* (2026-12-21, the owner: windows deeper, interior mapping, stained glass) a lit pane: the room behind it, the flat's bulbs, its light on the sill and the reveal (WROOM_GLSL) */
+         vec4 pr=texelFetch(facA,ivec3(int(fId)-128,int(fLay),${n}),0)*255.0;vec2 pa=vec2(pr.r,256.0-pr.a),ps=max(vec2(pr.b,256.0-pr.g)-pa,vec2(1.0)),pq=(fract(vMapUv)*256.0-pa)/ps;
+         float fk=fh3(vec3(floor(max(fId-128.0,0.0)*0.5)+0.5,fCp.x*1.7+vFK*0.13,fCp.y+fLay*0.41)),lm=dot(em,vec3(0.3,0.59,0.11)),fd=(1.0-smoothstep(1.0,2.6,wLc))*winN;vec3 tk=wrTemp(fk);
+         if(pq.x>=0.0&&pq.x<=1.0&&pq.y>=0.0&&pq.y<=1.0){float det=wUx.x*wUy.y-wUy.x*wUx.y;det=abs(det)<1e-14?1e-14:det;
+           vec3 dU=(wDx*wUy.y-wDy*wUx.y)/det,dV=(wDy*wUx.x-wDx*wUy.x)/det;float mu=length(dU),mv=length(dV);vec3 tU=dU/max(mu,1e-5),tV=dV/max(mv,1e-5),nO=cross(tU,tV),vI=normalize(vFW-cameraPosition);if(dot(nO,vI)>0.0)nO=-nO;
+           vec2 pm=ps/256.0*vec2(mu,mv);float sill=clamp(2.3-pm.y,0.2,0.95);
+           vec4 rm=wRoom(vec3((pq.x-0.5)*pm.x,sill+pq.y*pm.y,0.0),vec3(dot(vI,tU),dot(vI,tV),max(-dot(vI,nO),0.05)),pm,fk,sill);vec2 cv=wCover(pq,pm,fk);
+           em=mix(em,lm*tk*1.08,0.5*winN);em=em*mix(vec3(1.0),rm.rgb,cv.x*fd*0.85)*mix(1.0,cv.y,fd)+lm*tk*rm.a*1.8*cv.x*fd;}
+         else if(fd>0.01){vec3 pc=textureLod(facE,vec3(fCp+(pa+ps*0.5)/256.0,fLay),2.0).rgb;vec2 od=max(max(-pq,pq-1.0),0.0)*ps*0.0625;
+           em+=pc*tk*fd*step(pq.y,1.0)*(pq.y<0.0?exp(-od.y*7.0)*(1.0-smoothstep(0.0,0.04,od.x))*0.5:exp(-od.x*9.0)*0.22*(1.0-0.5*clamp(pq.y,0.0,1.0)));}}
        totalEmissiveRadiance*=em*facEm[int(fLay)]*wKeep;
        if(aptWS.w>0.5){vec2 aw=vFW.xz-aptWB.xy;float au=aw.x*aptWB.z-aw.y*aptWB.w,av=aw.x*aptWB.w+aw.y*aptWB.z,ay=vFW.y-aptWL.w;
          if(au>3.6&&au<10.7&&av>9.6&&av<12.5&&ay>-0.2&&ay<2.9)totalEmissiveRadiance=fM*(au<7.1?aptWL.rgb:aptWS.rgb)*0.9;}}/* (the flat's own panes, from the town at night: flatlights.js, as gfDim's) */
@@ -2811,7 +2923,8 @@ export function applyTOD(T){LAST_T=T;if(VIBE.key==='sun')sunVP(T);const p=VP[VIB
   /* the windows: rooms lit at night, dark by day */
   GFU.winN.value=T.winK;LAMP.k=T.lampK;if(TODS.look)lookTOD(T);
   {const u=compMat.uniforms,ac=ACCENT[TODS.look==='starry'?'st':u.mode.value],ind=S.indoor&&!S.vibeOut;u.accN.value=ind&&ac?ACCU.n:0;u.accA.value.w=ind&&ac?ACCU.k:0;if(ac)u.accA.value.set(ac[0],ac[1],ac[2],u.accA.value.w);
-    ['accC0','accC1','accC2','accC3'].forEach((k,i)=>{const c=ACCU.c[i];u[k].value.set(c.r,c.g,c.b);});}}
+    ['accC0','accC1','accC2','accC3'].forEach((k,i)=>{const c=ACCU.c[i];u[k].value.set(c.r,c.g,c.b);});}
+  if(NATL.tod)NATL.tod(T,moonL);}/* (2026-12-21, the owner: "perfect the nature vibe": the lawn's and the stone's bounce, the sun's strength for natL: naturelight.js) */
 /* (2026-11-30) THE LOOKS THAT TURN WITH THE HOUR. GOLDEN HOUR (VP sun): the sunrise in the morning, the golden hour, the sunset, and a warm night of
    its own, blended by where the sun stands. NUIT CLAIRE: a two-tone print at every hour (one ink and the paper; by day everyone white with a black
    line): burnt orange by day, plum and amber at the golden hour, navy and cool blue by night (NUITK). LIGNE CLAIRE /

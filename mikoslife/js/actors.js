@@ -5,11 +5,13 @@ import {Q} from './quality.js';
 import {ev as tipEv,learn as tipLearn} from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 import {barkTex,THREE,PI,TAU,R,RI,pick,chance,clamp,lerp,damp,smooth,angDiff,mat,V3,_c,S,scene,camera,viewWedge,inWedge,wedgeMoved,VIEW,
   SPH,SPH0,CYL,CYL6,BOX,CONE,geoFrom,Batch,matProps,matGlow,rimify,uTime,glowTex,petalTex,heartTex,blobTex,PSys,
-  moveCircle,groundAt,solidAt,addObb,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat} from './core.js';
+  moveCircle,groundAt,solidAt,addObb,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat,NATU} from './core.js';
+import './naturelight.js';/* (2026-12-21, the owner: "perfect the nature vibe": the trees' shade map, the shafts' sun, the lawn's bounce) */
 import {shuttleKit} from './boats.js';import {CLK} from './daytime.js';
 import {loadRealTrees,REAL_MID} from './realtrees.js';
+import {fractalTree,leafAtlas,ATLAS_AVG} from './fractaltrees.js';import {folPatch} from './foliage.js';/* (2026-12-21, the owner: "perfect the nature vibe") */
 import {lineAt} from './lines.js';
-import {loadModels} from './models.js';
+import {loadModels,MODEL_LIST} from './models.js';
 import {loadCarModels,pickType} from './cars3d.js';
 import {spawnAnimal} from './animals3d.js';
 import {Body,PEOPLE,loadKits,updateBodies,herdRoots,seeded,SPECS,SHOWN} from './people.js';
@@ -30,7 +32,18 @@ export const leafFx=new PSys(500,petalTex,false,6);
 export const heartFx=new PSys(400,heartTex,false,7);
 export const particles=[];
 export function spawn(o){if(particles.length<2400)particles.push(o);}
-const SH_N=260;export const shadows=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-PI/2),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),SH_N);
+/* SOFT SHADOWS (2026-12-21, the owner: "perfect the nature vibe"): the blob under whatever stands or flies has a penumbra. aSh per instance: x how
+   soft (0 on the ground: a dark contact core and a soft rim; 1 high over it: wide and faint), y how square (0 round, 1 a soft rounded box: a bench, a
+   table, a planter). shadowAt's h: how high the thing is over the ground (its shadow grows and softens with it); the props' own (benches, picnic
+   tables, bins, planters, lamp posts, bushes, parasols: models.js) round the camera, in the same draw */
+const SH_N=420;const shGeo=new THREE.PlaneGeometry(1,1).rotateX(-PI/2),shA=new THREE.InstancedBufferAttribute(new Float32Array(SH_N*2),2);shA.setUsage(THREE.DynamicDrawUsage);shGeo.setAttribute('aSh',shA);
+const shMat=new THREE.MeshBasicMaterial({color:0x000000,map:blobTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
+shMat.onBeforeCompile=sh=>{sh.uniforms.natC=NATU.natC;sh.vertexShader='attribute vec2 aSh;varying vec2 vSh;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSh=aSh;');
+  sh.fragmentShader='varying vec2 vSh;uniform vec4 natC;\n'+sh.fragmentShader.replace('#include <map_fragment>',`{vec2 u=vMapUv*2.0-1.0;float p=mix(2.0,5.0,vSh.y),r=pow(pow(abs(u.x),p)+pow(abs(u.y),p),1.0/p);
+    float a0=0.7*pow(1.0-smoothstep(0.15,1.0,r),1.3)+0.15*(1.0-smoothstep(0.0,0.4,r)),a1=0.3*(1.0-smoothstep(0.0,1.0,r))*(1.0-0.3*smoothstep(0.0,1.0,r));
+    diffuseColor.a*=mix(a0,a1,vSh.x)*(0.82+0.18*natC.w);}`);};/* (a little darker under the sun) */
+shMat.customProgramCacheKey=()=>'blobSoft';
+export const shadows=new THREE.InstancedMesh(shGeo,shMat,SH_N);
 shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);shadows.frustumCulled=false;shadows.renderOrder=1;shadows.userData.portalKeep=true;/* (Miko's own is one of them, in the flat too: core.js portalSet) */scene.add(shadows);let shN=0;
 /* the paw step for the ground under Miko: snow crunches, a wet street splashes now and then, the flat's floor is wood, and outside the
    map's own surface picks it (on a bench, a step or a roof she stands above the ground: a hard tap) */
@@ -38,9 +51,16 @@ function pawSound(dog){if(S.indoor)return 'step_wood';if(S.rainAmt>0.5&&S.weathe
   const s=dog.pos.y-heightAt(dog.pos.x,dog.pos.z,dog.pos.y)>0.3?'hard':surfaceAt(dog.pos.x,dog.pos.z);
   if((S.rainOnly||0)>0.5&&(s==='hard'||s==='stone')&&Math.random()<0.5)return 'splash';
   return s==='hard'?'step':'step_'+s;}
-export function shadowAt(x,y,z,sx,sz,ry=0){if(shN>=SH_N)return;_m4.compose(_v1.set(x,y+0.015,z),_q.setFromAxisAngle(_v2.set(0,1,0),ry),_v3.set(sx,1,sz));shadows.setMatrixAt(shN++,_m4);}
+export function shadowAt(x,y,z,sx,sz,ry=0,h=0,sq=0){if(shN>=SH_N)return;const hh=h>0?Math.min(h,8):0,g=1+hh*0.2;_m4.compose(_v1.set(x,y+0.015,z),_q.setFromAxisAngle(_v2.set(0,1,0),ry),_v3.set(sx*g,1,sz*g));shA.setXY(shN,Math.min(1,hh/2.5),sq);shadows.setMatrixAt(shN++,_m4);}
 export function shadowsBegin(){shN=0;}
-export function shadowsEnd(){updateBodies();/* (every frame: the real people's props, and their instances up to the GPU) */for(let i=shN;i<SH_N;i++){_m4.makeScale(0,0,0);shadows.setMatrixAt(i,_m4);}shadows.instanceMatrix.needsUpdate=true;}
+/* the props' contact shadows (2026-12-21): [width, depth, square, soft] per model kind, times its scale; the list round the camera kept every 10 m */
+const PSH={street_bench:[1.9,0.78,0.75,0.15],picnic_table:[2.1,1.9,0.7,0.1],trash_can:[0.75,0.75,0,0],planter_flowers:[1.4,1.4,0.8,0],heritage_lamp:[0.7,0.7,0,0],parasol:[2.6,2.6,0,0.85],terrace_table:[1.0,1.0,0.3,0.1],cafe_table:[0.9,0.9,0,0.1],
+  bush_a:[1.5,1.5,0,0.2],bush_b:[1.5,1.5,0,0.2],bush_c:[1.5,1.5,0,0.2],bush_d:[1.5,1.5,0,0.2],bush_full_a:[1.1,1.1,0,0.2],bush_full_b:[1.1,1.1,0,0.2],bush_full_c:[1.1,1.1,0,0.2],ground_shrub:[0.9,0.9,0,0.2]};
+const PSL={x:1e9,z:1e9,n:-1,list:[]};
+function propShadows(){if(S.indoor&&!S.vibeOut)return;const cx=camera.position.x,cz=camera.position.z;
+  if((cx-PSL.x)**2+(cz-PSL.z)**2>100||MODEL_LIST.length!==PSL.n){PSL.x=cx;PSL.z=cz;PSL.n=MODEL_LIST.length;PSL.list.length=0;for(const p of MODEL_LIST){const k=PSH[p.k];if(k&&(p.x-cx)**2+(p.z-cz)**2<3600)PSL.list.push(p);}}
+  for(const p of PSL.list){if(shN>=SH_N-40)break;/* (room kept for the creatures) */const d2=(p.x-cx)**2+(p.z-cz)**2;if(d2>1600)continue;const k=PSH[p.k],s=p.s||1;shadowAt(p.x,p.y,p.z,k[0]*s,k[1]*s,p.ry||0,k[3]*2.5,k[2]);}}
+export function shadowsEnd(){updateBodies();/* (every frame: the real people's props, and their instances up to the GPU) */propShadows();shadows.count=shN;shadows.instanceMatrix.needsUpdate=true;shA.needsUpdate=true;}
 const PAW_N=320;export const PAWK={life:7,n:140,sz:1};/* (how long a print lasts and how many are kept: the snow keeps more, longer: wow.js) */const paws=new THREE.InstancedMesh(new THREE.CircleGeometry(0.03,6).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.45,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),PAW_N);paws.frustumCulled=false;paws.renderOrder=1;paws.userData.portalKeep=true;scene.add(paws);PAWK.m=paws;
 const pawData=[];let pawI=0;for(let i=0;i<PAW_N;i++)pawData.push({x:0,y:-50,z:0,t:99,ry:0});
 function stampPaw(x,y,z,ry){const p=pawData[pawI];pawI=(pawI+1)%Math.min(PAW_N,PAWK.n);p.x=x;p.y=y;p.z=z;p.t=0;p.ry=ry;}
@@ -123,21 +143,34 @@ function oakLow(){const leaf=[{g:TCYL,m:mat(0,0,0,0,0,0,0.03,0.5,0.03),c:0x5a4a4
 function poplarLow(){return {leaf:mergeC([{g:TCYL,m:mat(0,0,0,0,0,0,0.02,0.4,0.02),c:0x5a4a40},{g:LBLOB,m:mat(0,0.58,0,0,0,0,0.11,0.4,0.11),c:0xffffff}]),snow:mergeC([{g:SNOWB,m:mat(0,0.97,0,0,0,0,0.06,0.04,0.06),c:0xffffff}])};}
 function pineLow(){return {leaf:mergeC([{g:TCONE,m:mat(0,0.1,0,0,0,0,0.3,0.55,0.3),c:0xffffff},{g:TCONE,m:mat(0,0.45,0,0,0,0,0.2,0.5,0.2),c:0xf0f0f0}]),snow:mergeC([{g:TCONE,m:mat(0,0.62,0,0,0,0,0.15,0.35,0.15),c:0xffffff}])};}
 export const TREE_SNOW=[];
-const TR={kinds:[],lx:1e9,lz:1e9};
+/* (2026-12-21, the owner: "perfect the nature vibe") the procedural trees are grown fractally now (fractaltrees.js: oak, maple, elm, spruce,
+   white pine, Lombardy poplar), leaf cards in a canvas atlas, foliage.js shading, each tree warped by its own seed; ?oldtrees: the old blobs.
+   TREE_LEAF: their leaf materials, {m, near (carded) or far}, for realtrees.js matchProcedural */
+export const TREE_LEAF=[];const OLDTREES=/[?&]oldtrees/.test(location.search);
+const TR={kinds:[],lx:1e9,lz:1e9};window.__mikoTR=TR;/* (2026-12-21, the owner: "perfect the nature vibe": a handle for measuring the trees' cost) */
 function buildTrees(){
   const woodMat=new THREE.MeshLambertMaterial({map:barkTex(),color:0xc8b8a8,vertexColors:true,emissive:0x070504});/* furrowed bark */
   const leafMat=new THREE.MeshLambertMaterial({vertexColors:true});
   const snowMat=new THREE.MeshLambertMaterial({color:0xe8eef6,emissive:0x1a1e28});
   const OL=oakLow(),PL=pineLow(),QL=poplarLow();
-  const kinds=[[0,oakVariant(1)],[0,oakVariant(2)],[0,oakVariant(3)],[1,pineVariant(4)],[1,pineVariant(5)],[2,poplarVariant(6)],[2,poplarVariant(7)]];
+  const kinds=OLDTREES?[[0,oakVariant(1)],[0,oakVariant(2)],[0,oakVariant(3)],[1,pineVariant(4)],[1,pineVariant(5)],[2,poplarVariant(6)],[2,poplarVariant(7)]]
+    :[[0,'oak',1],[0,'maple',2],[0,'elm',3],[1,'spruce',4],[1,'pine',5],[2,'poplar',6],[2,'poplar',7]].map(([t,k,s])=>[t,fractalTree(k,s)]);
   const groups=kinds.map(()=>[]);
   TREES.forEach(t=>{const opts=kinds.map((k,i)=>i).filter(i=>kinds[i][0]===t.t);const vi=opts[(t.rk!==undefined?t.rk:Math.abs(Math.floor(t.x*7.3+t.z*3.1)))%opts.length];groups[vi].push(t);});
+  const leafy=new Set([leafMat]);
+  /* one set of materials per variant (no more draws: each variant is its own instanced set already), so its bark, leaves and snow warp alike */
+  const fol=V=>{const lc=1/Math.max(0.3,(ATLAS_AVG.r+ATLAS_AVG.g*2+ATLAS_AVG.b)/4)**0.5,o={warp:true,crown:V.crown,h:1,narrow:[0.78,0.98],lobe:0.12,lean:0.03};
+    const near=folPatch(new THREE.MeshLambertMaterial({map:leafAtlas(),color:new THREE.Color(lc,lc,lc),vertexColors:true,alphaTest:0.5,side:THREE.DoubleSide}),{...o,alpha:true,light:true,k:[0.6,0.5,1]});
+    const far=folPatch(new THREE.MeshLambertMaterial({vertexColors:true}),{...o,light:true,k:[0.5,0.6,0.8]});
+    TREE_LEAF.push({m:near,near:true,c0:near.color.clone()},{m:far,near:false,c0:far.color.clone()});leafy.add(near);leafy.add(far);
+    return {wood:folPatch(woodMat.clone(),o),leaf:near,snow:folPatch(snowMat.clone(),o),far,farSnow:folPatch(snowMat.clone(),o)};};
   kinds.forEach(([type,V],vi)=>{const list=groups[vi];if(!list.length)return;const pine=type===1;
     const mats=list.map(t=>{const h=type?t.h:t.h*1.15,w=h*(type===2?1:clamp((t.r/t.h)/0.3,0.75,1.5));return new THREE.Matrix4().compose(new V3(t.x,t.y-0.15,t.z),new THREE.Quaternion().setFromAxisAngle(new V3(0,1,0),(t.x*1.7+t.z)%TAU),new V3(w,h,w));});
     const cols=list.map(t=>t.c.clone().multiplyScalar(1.35));
-    const mk=(g,m,snow)=>{const im=new THREE.InstancedMesh(g,m,list.length);im.count=0;im.frustumCulled=false;if(!snow&&m===leafMat)im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(list.length*3),3);scene.add(im);if(snow)TREE_SNOW.push(im);return im;};
-    const L=type===2?QL:pine?PL:OL;
-    TR.kinds.push({list,mats,cols,near:[mk(V.wood,woodMat),mk(V.leaf,leafMat),mk(V.snow,snowMat,true)],far:[mk(L.leaf,leafMat),mk(L.snow,snowMat,true)]});});
+    const mk=(g,m,snow)=>{const im=new THREE.InstancedMesh(g,m,list.length);im.count=0;im.frustumCulled=false;if(!snow&&leafy.has(m))im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(list.length*3),3);scene.add(im);if(snow)TREE_SNOW.push(im);return im;};
+    if(OLDTREES){const L=type===2?QL:pine?PL:OL;TR.kinds.push({list,mats,cols,near:[mk(V.wood,woodMat),mk(V.leaf,leafMat),mk(V.snow,snowMat,true)],far:[mk(L.leaf,leafMat),mk(L.snow,snowMat,true)]});return;}
+    const F=fol(V);TR.kinds.push({list,mats,cols,near:[mk(V.wood,F.wood),mk(V.leaf,F.leaf),mk(V.snow,F.snow,true)],far:[mk(V.low.leaf,F.far),mk(V.low.snow,F.farSnow,true)]});});
+  if(!OLDTREES)console.info('[trees] fractal variants, vertices (wood, leaves, far):',kinds.map(k=>k[1].verts.join('/')).join(' · '));
 }
 let REAL_R2=0;export function handoverTrees(set,r){REAL_R2=r*r;for(const k of TR.kinds)k.real=k.list.map(t=>set.has(t));TR.lx=1e9;}
 // swap detailed / simple trees around the camera (re-sorted every ~8 m of movement)
@@ -372,7 +405,7 @@ export function updateDog(dt,t,inp){
   const lean=gait?clamp(angDiff(dog.yaw,dog.prevYaw)/Math.max(dt,1e-4)*-0.04,-0.25,0.25):0;dog.prevYaw=dog.yaw;D.root.rotation.z=damp(D.root.rotation.z,lean,6,dt);
   poseMiko(dog,dt,t);/* js/miko.js: planted feet, the IG gallop, sit, lie, curl, eating */phonePose(dog,D,dt,t);/* (2026-12-14, the owner: the smiphone held, its taps and ear twitches) */
   if(dog.toolPose)dog.toolPose(dt,t);/* (2026-12-14, the owner: tools: what's in her mouth or paws, the board under her: tools/held.js) */
-  shadowAt(dog.pos.x,groundAt(dog.pos.x,dog.pos.z,dog.pos.y+0.01,0.05),dog.pos.z,0.28,0.5,dog.yaw);
+  {const gy=groundAt(dog.pos.x,dog.pos.z,dog.pos.y+0.01,0.05);shadowAt(dog.pos.x,gy,dog.pos.z,0.28,0.5,dog.yaw,Math.max(0,dog.pos.y-gy));}/* (2026-12-21: a jump or a flight softens and spreads it) */
 }
 export function doBark(){dog.barkT=0.32;events.bark=true;ringT.v=0;ringFx.position.set(dog.pos.x,dog.pos.y+0.03,dog.pos.z);audioQ.push(['bark']);}
 
@@ -509,7 +542,7 @@ class Bird{
     else if(this.state==='return'){const tx=this.target.x-this.pos.x,ty=this.target.y-this.pos.y,tz=this.target.z-this.pos.z,td=Math.hypot(tx,ty,tz)||1;const sp=Math.min(5,td*2+0.5);
       this.pos.x+=tx/td*sp*dt;this.pos.y+=ty/td*sp*dt;this.pos.z+=tz/td*sp*dt;this.yaw=Math.atan2(tx,tz);const f=Math.sin(t*(td<1?10:24)+this.ph);this.w.forEach((w,i)=>w.rotation.z=f*(td<1?0.5:1)*(i?-1:1));if(td<0.08){this.state='ground';this.timer=1;}this.g.position.copy(this.pos);}
     this.g.rotation.y=this.yaw;
-    const gh=heightAt(this.pos.x,this.pos.z);if(this.state!=='perch'&&this.pos.y-gh<6)shadowAt(this.pos.x,gh,this.pos.z,0.2,0.28,this.yaw);
+    const gh=heightAt(this.pos.x,this.pos.z);if(this.state!=='perch'&&this.pos.y-gh<6)shadowAt(this.pos.x,gh,this.pos.z,0.2,0.28,this.yaw,this.pos.y-gh);/* (2026-12-21: soft and wide as it rises) */
   }
   circle(){this.state='circle';this.cC=new V3(this.pos.x,this.pos.y+R(8,20),this.pos.z);this.cR=R(6,18);this.cA=0;this.timer=R(8,20);}
 }

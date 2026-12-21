@@ -1175,7 +1175,7 @@ class FlatSet{
    altogether (orange or black like the town, never white) while Miko was white: the mask material itself drew nothing, even drawn alone, a fresh
    copy of it drew, and the material flagged for an update drew again. Not seen again in five loads; whatever left it stale, its upload list is
    rebuilt every mask draw (a few entries) and the material refreshed whenever the look changes (people.js's herds the same) */
-export function maskFresh(r,m){const p=r.properties.get(m);if(p)p.uniformsList=null;const md=FLATU.uMode.value.x*7+FLATU.uMode.value.z;if(m.userData._mf!==md){m.userData._mf=md;if(m.userData._mf0)m.needsUpdate=true;m.userData._mf0=1;}}
+export function maskFresh(r,m){const p=r.properties.get(m);if(p)p.uniformsList=null;const md=FLATU.uMode.value.x*7+FLATU.uMode.value.z,now=performance.now();if(m.userData._mf!==md||now>(m.userData._mt||0)){m.userData._mf=md;m.userData._mt=now+4000;if(m.userData._mf0)m.needsUpdate=true;m.userData._mf0=1;}}/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter": should the stale state above come back (people and animals not white, Miko white), the material is also flagged every 4 s, so it heals itself within seconds; the program is cached, so this is only a lookup) */
 export let FSET=null;
 
 // ---------------------------------------------------------------- per body: its look (body, head, palette), placing it each frame

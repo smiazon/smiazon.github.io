@@ -429,7 +429,7 @@ const tailMat=new THREE.MeshLambertMaterial({color:0xc98088});
 class Critter{
   constructor(kind){this.kind=kind;const rac=kind==='raccoon';this.g=new THREE.Group();this.b=new THREE.Mesh(rac?RAC_BODY:RAT_BODY,npcMat);this.g.add(this.b);this.b.add(new THREE.Mesh(rac?RAC_EYES:RAT_EYES,rac?eyeMats[3]:pick(eyeMats.slice(0,3))));
     this.t=new THREE.Group();this.t.position.set(0,rac?0.15:0.03,rac?-0.22:-0.065);this.t.add(new THREE.Mesh(rac?RAC_TAIL:RAT_TAIL,rac?npcMat:tailMat));this.b.add(this.t);this.g.scale.setScalar(rac?R(0.9,1.1):R(0.8,1.25));scene.add(this.g);
-    this.pos=new V3(1e5,0,1e5);this.home=new V3();this.state='pause';this.timer=0;this.target=new V3();this.yaw=Math.random()*TAU;this.spd=0;this.ph=Math.random()*10;this.fd=new V3();this.heartT=0;this.g.visible=false;}
+    this.pos=new V3(1e5,0,1e5);this.home=new V3();this.state='pause';this.timer=0;this.target=new V3();this.yaw=Math.random()*TAU;this.spd=0;this.ph=Math.random()*10;this.fd=new V3();this.heartT=0;this.g.visible=false;figFlat(this.g);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter": the old drawn rat or raccoon, while it stands in for the real one, white all over in Nuit claire by night too, its eyes ink: core.js FIG_INKV) */}
   respawn(){const idx=this.kind==='raccoon'?IDX.rac:IDX.rat;const s=idx&&idx.pick(dog.pos.x,dog.pos.z,12,60);if(!s){this.pos.set(1e5,0,1e5);return;}this.pos.set(s[0]+R(-0.3,0.3),0,s[1]+R(-0.3,0.3));this.home.copy(this.pos);this.state='pause';this.timer=R(0,3);}
   pickTarget(r=3.5){for(let k=0;k<6;k++){const a=Math.random()*TAU,d=R(0.5,r);const x=this.home.x+Math.cos(a)*d,z=this.home.z+Math.sin(a)*d;if(isOpenNPC(x,z)&&!solidAt(x,z,heightAt(x,z)+0.05,0.08)){this.target.set(x,0,z);return;}}this.target.copy(this.home);}
   update(dt,t){this._u(dt,t);this.realize(dt,t);}
@@ -470,7 +470,7 @@ const GULL_BODY=geoFrom(b=>{b.add(SMS,mat(0,0.12,0,0,0,0,0.075,0.07,0.16),0xf0f0
 class Bird{
   constructor(kind){this.kind=kind;const gull=kind==='gull';this.g=new THREE.Group();this.b=new THREE.Mesh(gull?GULL_BODY:PIG_BODY,npcMat);this.g.add(this.b);const wm=new THREE.MeshLambertMaterial({color:gull?0xc8ccd4:0x5a6070,flatShading:true});
     const wg=new THREE.BoxGeometry(gull?0.26:0.12,0.012,gull?0.14:0.14).translate(gull?0.13:0.06,0,-0.01);this.w=[-1,1].map(s=>{const w=new THREE.Mesh(wg,wm);w.position.set(s*0.045,gull?0.15:0.11,0);w.scale.x=s;this.g.add(w);return w;});scene.add(this.g);
-    this.home=new V3();this.pos=new V3(1e5,0,1e5);this.state='ground';this.timer=R(1,4);this.yaw=Math.random()*TAU;this.vel=new V3();this.target=new V3();this.ph=Math.random()*10;this.g.visible=false;}
+    this.home=new V3();this.pos=new V3(1e5,0,1e5);this.state='ground';this.timer=R(1,4);this.yaw=Math.random()*TAU;this.vel=new V3();this.target=new V3();this.ph=Math.random()*10;this.g.visible=false;figFlat(this.g);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter": the old drawn pigeon or gull standing in, white all over) */}
   respawn(){if(this.kind==='gull'){const s=IDX.gull&&IDX.gull.pick(dog.pos.x,dog.pos.z,10,90);if(!s){this.pos.set(1e5,0,1e5);return;}this.pos.set(s[0],s[1],s[2]);this.home.copy(this.pos);this.state='perch';this.timer=R(5,30);return;}
     const s=IDX.pig&&IDX.pig.pick(dog.pos.x,dog.pos.z,12,70);if(!s){this.pos.set(1e5,0,1e5);return;}this.home.set(s[0]+R(-1,1),0,s[1]+R(-1,1));if(!isOpenNPC(this.home.x,this.home.z)){this.pos.set(1e5,0,1e5);return;}this.pos.copy(this.home);this.pos.y=heightAt(this.pos.x,this.pos.z);this.home.y=this.pos.y;this.state='ground';}
   flyTo(){if(this.kind==='pigeon')for(const o of birds)if(o!==this&&o.kind==='pigeon'&&o.state==='ground'&&!(o.scare>0)&&Math.hypot(o.pos.x-this.pos.x,o.pos.z-this.pos.z)<4)o.scare=R(0.08,0.45);/* the flock goes up together, a beat apart */
@@ -643,7 +643,7 @@ class Person{
       b.add(new THREE.CylinderGeometry(0.04,0.05,0.3*h,10).translate(0,-0.49*h,0),new THREE.Matrix4(),legC);b.add(SMS,mat(0,-0.665*h,0.035,0,0,0,0.055,0.048,0.115),bootC);
       b.add(BOX,mat(0,-0.705*h,0.035,0,0,0,0.105,0.022,0.23),0x101012);b.add(SMS,mat(0,-0.63*h,0,0,0,0,0.048,0.06,0.05),bootC);});
     this.legs=[-1,1].map(sd=>{const l=new THREE.Group();l.position.set(sd*0.078,0.72*h,0);l.add(new THREE.Mesh(legG,npcMat));
-      this.g.add(l);return l;});
+      this.g.add(l);return l;});figFlat(this.body);for(const l of this.legs)figFlat(l);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter": the old drawn person standing in until the real ones are baked, white all over in Nuit claire by night too, the eyes ink; not the umbrella) */
     this.umb=null;this.cam=zone==='old'&&chance(0.35);
     if(S.weather==='rain'&&chance(0.6)){this.umb=new THREE.Group();this.umb.position.set(0.12,1.02*h,0.05);this.g.add(this.umb);const clear=chance(0.45);const col=clear?new THREE.Color(0.25,0.3,0.36):new THREE.Color(pick([0x111118,0x3a1a2a,0x1a2a3a,0x5a1a1a,0x2a2a2a,0xd8c020]));
       this.umb.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.95,4).translate(0,0.47,0),darkMat));

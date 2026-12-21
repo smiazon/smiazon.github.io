@@ -4,7 +4,7 @@
 //  Every animal is rigid-skinned: each part rides one bone, and a whole herd shares one SkinnedMesh with one
 //  bone texture — one draw call for all the dogs, one for all the monkeys. Far animals pose less often.
 // ============================================================================
-import {THREE,PI,TAU,R,clamp,lerp,damp,angDiff,mat,V3,_c,S,scene,camera,SPH,SPH0,SPH2,CYL,CONE,solidAt,inWedge} from './core.js';
+import {THREE,PI,TAU,R,clamp,lerp,damp,angDiff,mat,V3,_c,S,scene,camera,SPH,SPH0,SPH2,CYL,CONE,solidAt,inWedge,figFlat} from './core.js';
 import {dog,events,say,audioQ,shadowAt} from './actors.js';
 import {heightAt,maskAt,M,isOpenNPC,npcBody,roadRoom,PED_ROADS,roadAt,LANDMARKS} from './world.js';
 import {Body,seeded,FLAT,PEOPLE} from './people.js';
@@ -179,7 +179,7 @@ function buildDogs(){const rig=new Rig();
   BREEDS.forEach((B,i)=>{B.seed=i*7.3;DOGS.push(Object.assign(buildDog(rig,B),{i,pos:new V3(1e5,0,1e5),yaw:R(0,TAU),tyaw:0,spd:0,pace:R(0.85,1.3),ph:R(0,TAU),wph:R(0,TAU),state:'walk',timer:R(3,10),
     woofT:R(0,3),jawT:0,sitK:0,snK:0,look:0,acc:0,shown:true,lead:null,pack:[],road:null,s:0,dir:1,side:1,lat:0.5,retryT:0,gsit:false}));});
   for(const P of PACKS){const L=DOGS[P[0]];L.pace=R(1.7,2.05);P.slice(1).forEach((j,k)=>{const f=DOGS[j];f.lead=L;f.gap=1.3+k*1.1;f.lat2=(k%2?-1:1)*R(0.25,0.5);L.pack.push(f);});}
-  dogMesh=rig.build(furMat);dogMesh.name='fauna-dogs';scene.add(dogMesh);
+  dogMesh=rig.build(furMat);dogMesh.name='fauna-dogs';scene.add(dogMesh);figFlat(dogMesh);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter") the skinned dogs, while they stand in for the drawn ones, white all over in Nuit claire, eyes and nose ink: core.js FIG_INKV */
   /* flat (chars2d.js): each breed drawn by the nearest of three dogs (pricked ears, floppy ears, short legs), at its size, in its coat */
   /* (2026-11-30: cuter kits, shorter legs and big heads: ref is the kit's own H + L; the pug, the poodle and the corgi have kits of their own) */
   if(FLAT)for(const d of DOGS){const B=d.B,low=B.H<0.2,own={pug:['dogPug',0.52],poodle:['dogFluff',0.72],corgi:['dogCorgi',0.53]}[B.n],k=own?own[0]:low?'dogLow':/prick|semi/.test(B.ear)?'dogP':'dogF',ref=own?own[1]:low?0.54:0.72;
@@ -290,9 +290,9 @@ const LEASE=new Set();let leaseF=0;const _lp=new THREE.Vector3(),_lq=new THREE.Q
 function flatStill(kit,opts,clip){const root=new THREE.Group(),b=new Body(seeded(Math.floor((opts.seed??Math.random()*1e4)*97)+3),{kit,scarf:false,s:opts.baby?(kit==='monkey'?0.55:0.6):1,look:{a:[0,0,opts.fur??opts.color??0],b:[opts.face??0,0,0]}});
   const o={root,mesh:root,bd:b,lt:-9,pose(t,mode='sit'){if(!b.ready)return;root.updateWorldMatrix(true,false);root.matrixWorld.decompose(_lp,_lq,_ls);_le.setFromQuaternion(_lq,'YXZ');b.play(clip(mode),1/60);
     if(b.show(_lp.x,_lp.y,_lp.z,_le.y,Math.hypot(_lp.x-camera.position.x,_lp.z-camera.position.z))){o.lt=leaseF;LEASE.add(o);}}};return o;}
-export function makeMonkey(opts={}){if(FLAT)return flatStill('monkey',opts,m=>MCLIP[m]||'sit');const rig=new Rig(),g=buildMonkey(rig,{fur:opts.baby?0x9a8670:undefined,face:opts.baby?0xdea494:undefined,...opts}),mesh=rig.build(furMat),root=new THREE.Group();root.add(mesh);
+export function makeMonkey(opts={}){if(FLAT)return flatStill('monkey',opts,m=>MCLIP[m]||'sit');const rig=new Rig(),g=buildMonkey(rig,{fur:opts.baby?0x9a8670:undefined,face:opts.baby?0xdea494:undefined,...opts}),mesh=rig.build(furMat),root=new THREE.Group();root.add(mesh);figFlat(mesh);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter") */
   const o={ph:opts.seed??Math.random()*10,baby:!!opts.baby,armS:opts.armS||1,lean:opts.lean||0};return {root,mesh,bones:g,pose(t,mode='sit',look=null){poseMonkey(g,t,mode,look,o);}};}
-export function makeBunny(opts={}){if(FLAT)return flatStill('bunny',opts,m=>m==='hop'||m==='sleep'?m:'sit');const rig=new Rig(),g=buildBunny(rig,opts),mesh=rig.build(furMat),root=new THREE.Group();root.add(mesh);
+export function makeBunny(opts={}){if(FLAT)return flatStill('bunny',opts,m=>m==='hop'||m==='sleep'?m:'sit');const rig=new Rig(),g=buildBunny(rig,opts),mesh=rig.build(furMat),root=new THREE.Group();root.add(mesh);figFlat(mesh);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter") */
   const o={ph:opts.seed??Math.random()*10,baby:!!opts.baby};return {root,mesh,bones:g,pose(t,mode='sit',look=null){poseBunny(g,t,mode,look,o);}};}
 
 // ---------------------------------------------------------------- the monkeys of Quai des Convoyeurs
@@ -347,7 +347,7 @@ function buildMonkeys(){const st=MK.site,rig=new Rig(),place=[];const FUR=[0x7a6
     const lx=Math.cos(yaw),lz=-Math.sin(yaw),armS=(n[0]*P.sd*lx+n[1]*P.sd*lz)>0?1:-1;
     place.push({g,mode:P.mode,x,y,z,yaw,ph:R(0,10),look:0,lw:0,lean:P.lean||0,armS,baby:!!P.baby,fb:FLAT?new Body(seeded(i*53+11),{kit:'monkey',scarf:false,s:P.baby?0.55:1,look:{a:[0,0,P.baby?0x9a8670:FUR[i%FUR.length]],b:[P.baby?0xdea494:FACE[i%FACE.length],0,0]}}):null});});
   MK.built=true;if(FLAT){MK.mesh=new THREE.Group();for(const m of place)MK.list.push(m);FAUNA.monkeys=MK;return;}/* (flat: no skinned troop at all) */
-  MK.mesh=rig.build(furMat);MK.mesh.name='fauna-monkeys';scene.add(MK.mesh);
+  MK.mesh=rig.build(furMat);MK.mesh.name='fauna-monkeys';scene.add(MK.mesh);figFlat(MK.mesh);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter") */
   for(const m of place){m.g.root.position.set(m.x,m.y,m.z);m.g.root.rotation.y=m.yaw;MK.list.push(m);}/* placed only after binding: the rest pose is at the origin */
   FAUNA.monkeys=MK;}
 const _mkF=new THREE.Frustum(),_mkM=new THREE.Matrix4(),_mkS=new THREE.Sphere();

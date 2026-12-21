@@ -121,7 +121,7 @@ register({ id: 'recorder', name: 'Recorder', takes: ['mouth', 'paws', 'music'],
   keyup(e, p) { if (!R.out) return false; if (p === 'Space') { R.sp = false; stopBlow(); return true; } const i = noteOf(p); if (i < 0) return false;
     const j = R.held.indexOf(i); if (j >= 0) R.held.splice(j, 1); if (R.blow && R.note === i) { const b = R.held[R.held.length - 1]; if (b !== undefined) { sound(b); finger(b); } else { hush(); finger(-1); } } return true; } });
 addEventListener('blur', () => { R.sp = false; if (R.blow) stopBlow(); });
-window.__mikoRec = R;/* (for tests) */
+window.__mikoRecorder = R;/* (for tests and held.js; 2026-12-21: no longer window.__mikoRec, which is audio.js recPlay, so the wall map pencil plays again) */
 export { dispose };
 /* (2026-12-13: a frame chain that stopped, a skipped frame, a hidden tab: started again, the old chain retired by its generation) */
 setInterval(() => { if (R.out && performance.now() - last > 400) tick(); }, 400);

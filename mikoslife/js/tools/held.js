@@ -195,7 +195,7 @@ const USE = {
   radio: Q => { const on = window.__mikoInv && window.__mikoInv.isActive('radio'); if (on) { const b = Math.sin(Q.t * TAU * 1.6); Q.add(Q.D.head.rotation, 'x', b * 0.035); Q.add(Q.D.head.rotation, 'z', Math.sin(Q.t * TAU * 0.8) * 0.04); }/* (a little bob to it) */
     if (Q.u > 0) { Q.add(Q.D.head.rotation, 'x', Math.sin(Q.u * Math.PI) * 0.16); Q.kick = _kk.set(Math.sin(dog.yaw + 1.2), 0, Math.cos(dog.yaw + 1.2)).multiplyScalar(Q.u * 0.25); } },/* (the knob: a nod, and it swings) */
   lantern: Q => { if (Q.u > 0) { Q.add(Q.D.neck.rotation, 'x', -Math.sin(Q.u * Math.PI) * 0.3); Q.add(Q.D.head.rotation, 'x', Math.sin(Q.u * Math.PI) * 0.12); } },/* (lifted to light it) */
-  recorder: Q => { const R = window.__mikoRec; if (!R) return; const b = R.blow ? 1 : 0; Hd.rb = lerp(Hd.rb || 0, b, Math.min(1, Q.dt * 8)); const n = R.note >= 0 ? R.note : 3;
+  recorder: Q => { const R = window.__mikoRecorder; if (!R) return; const b = R.blow ? 1 : 0; Hd.rb = lerp(Hd.rb || 0, b, Math.min(1, Q.dt * 8)); const n = R.note >= 0 ? R.note : 3;
     Hd.rn = lerp(Hd.rn ?? n, n, Math.min(1, Q.dt * 10)); Q.rx = Hd.rb * (0.12 - Hd.rn * 0.025);/* (the bell rises a little as the notes go up, the way a player's does) */ Q.rz = Math.sin(Q.t * 1.3) * 0.03 * (1 - Hd.rb);
     Q.add(Q.D.head.rotation, 'x', -Hd.rb * 0.12); if (R.note >= 0) Q.add(Q.D.head.rotation, 'z', Math.sin(Q.t * 5.1) * 0.012); },
   telescope: Q => { if (Q.u > 0) Q.add(Q.D.head.rotation, 'x', -Math.sin(Q.u * Math.PI) * 0.3); },

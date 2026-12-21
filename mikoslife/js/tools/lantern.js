@@ -10,7 +10,7 @@
 // ============================================================================
 import { register } from '../inventory.js';
 import { S, THREE, scene, groundAt } from '../core.js';
-import { AU } from '../audio.js';
+import { AU, recPlay } from '../audio.js';
 import { dog } from '../actors.js';
 import { TOD } from '../daytime.js';
 import { nearestUnfound } from '../explore.js';
@@ -36,7 +36,7 @@ function build() { if (L.pool) return;
   L.moths = new THREE.Points(mg, new THREE.PointsMaterial({ color: 0xfff2dc, size: 0.022, transparent: true, opacity: 0.85, depthWrite: false })); L.moths.frustumCulled = false; L.moths.userData.noFig = true; }
 
 // ---------------------------------------------------------------- sound: the flame taking (a soft breath of air, the glass door's tick), the puff out
-function flame(on) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; const t = c.currentTime, out = AU.sfx || AU.master || c.destination, n = c.createBufferSource(); n.buffer = AU.noise;
+function flame(on) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; if (recPlay(on ? 'lighter' : 'blow', { vol: on ? 0.08 : 0.05, rate: on ? 1 : 1.1, vary: 0.04 })) return;/* (2026-12-21: real first, BigSoundBank CC0: a lighter's flame taking, a breath blowing it out) */ const t = c.currentTime, out = AU.sfx || AU.master || c.destination, n = c.createBufferSource(); n.buffer = AU.noise;
   const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 0.7; b.frequency.setValueAtTime(on ? 1800 : 900, t); b.frequency.exponentialRampToValueAtTime(on ? 700 : 400, t + 0.35); const l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 2200;
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(on ? 0.05 : 0.035, t + (on ? 0.03 : 0.06)); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45); n.connect(b); b.connect(l); l.connect(g); g.connect(out); n.start(t, Math.random() * 2); n.stop(t + 0.5);
   const o = c.createOscillator(), og = c.createGain(); o.type = 'sine'; o.frequency.value = on ? 2400 : 1900; og.gain.setValueAtTime(0.0001, t + 0.02); og.gain.linearRampToValueAtTime(0.012, t + 0.024); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.08); o.connect(og); og.connect(out); o.start(t + 0.02); o.stop(t + 0.1); }

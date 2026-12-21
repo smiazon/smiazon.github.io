@@ -11,11 +11,16 @@ page), and the CC0 sample libraries of Versilian Studios on GitHub (VCSL, VSCO 2
 faded, peak-normalised (beds loudness-matched and cut to loop seamlessly) and re-encoded to AAC (.m4a, 44.1 kHz; mono effects, mono or
 stereo beds as recorded).
 
+Added on 2026-12-21 (the last sounds made in code, swapped for real ones), downloaded without any login from BigSoundBank.com (CC0) and
+Wikimedia Commons, cut the same way; seamless loops (washer, dryer, fridgehum, kettle, skateroll) carry 0.06 s of wrap at each end, so they play
+with loopStart 0.06 and loopEnd at the duration minus 0.06. A few are Kenney's CC0 foley (audio/library/kenney), re-encoded. Pitched: shimmer (0.89x),
+sigh (1.2x), and second takes of a few at 0.9-1.15x. The originals stay in data/raw/sfx_src (git-ignored).
+
 **Not CC0 (credit needed, also in the game's Credits):**
-- CC BY-SA 4.0: `sfx/mr73_1` (Calvin411), `sfx/squeak_*` (grey squirrel, British Library recording), `ambience/fair` (DrTrumpet). Edited
+- CC BY-SA 4.0: `sfx/mr73_1` (Calvin411), `sfx/squeak_*` (grey squirrel, British Library recording), `ambience/fair` (DrTrumpet), `sfx/xbell_*` (VincentLR, a level crossing's bell). Edited
   cuts of CC BY-SA files stay under CC BY-SA 4.0.
 - CC BY 3.0: `sfx/chitter_*` (jnargus), `sfx/oink_1` (erdie). CC BY 4.0: `sfx/boat_*` (Work With Sounds / Werstas).
-- Public domain: `sfx/siren_1` (lezer), `sfx/flush_1` (gradha), `sfx/taprun_1` and `sfx/tapoff_1` (stephan).
+- Public domain: `sfx/siren_1` (lezer), `sfx/flush_1` (gradha), `sfx/taprun_1` and `sfx/tapoff_1` (stephan), `sfx/sigh_*` (soerena, pdsounds.org).
 
 | File | Used by | Source page | Author | Original file | Licence |
 |---|---|---|---|---|---|
@@ -133,3 +138,145 @@ stereo beds as recorded).
 | sfx/flush_1.m4a | the flat's toilets (flatact.js) | [Flushing the toilet.ogg](https://commons.wikimedia.org/wiki/File:Flushing_the_toilet.ogg) | gradha | Flushing_the_toilet.ogg | Public domain |
 | sfx/taprun_1.m4a | a flat tap running, looped (flatact.js) | [Faucet water into sink.ogg](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) | stephan | Faucet_water_into_sink.ogg | Public domain |
 | sfx/tapoff_1.m4a | a flat tap turned off, the drain (flatact.js) | [Faucet water into sink.ogg](https://commons.wikimedia.org/wiki/File:Faucet_water_into_sink.ogg) | stephan | Faucet_water_into_sink.ogg | Public domain |
+| sfx/bag_1.m4a | the bag opened and closed (inventory.js) | [Canvas bag on floor (#0576)](https://bigsoundbank.com/canvas-bag-on-floor-s0576.html) | Joseph Sardin (BigSoundBank) | 0576.ogg | CC0 |
+| sfx/bag_2.m4a | the bag opened and closed (inventory.js) | [Canvas bag on floor (#0576)](https://bigsoundbank.com/canvas-bag-on-floor-s0576.html) | Joseph Sardin (BigSoundBank) | 0576.ogg | CC0 |
+| sfx/bag_3.m4a | the bag opened and closed (inventory.js) | [Canvas bag on floor (#0576)](https://bigsoundbank.com/canvas-bag-on-floor-s0576.html) | Joseph Sardin (BigSoundBank) | 0576.ogg | CC0 |
+| sfx/blow_1.m4a | blowing the bubble wand, the lantern out (tools/bubbles.js, tools/lantern.js) | [Blow hard #1 (#1602)](https://bigsoundbank.com/blow-hard-1-s1602.html) | Joseph Sardin (BigSoundBank) | 1602.flac | CC0 |
+| sfx/blow_2.m4a | blowing the bubble wand, the lantern out (tools/bubbles.js, tools/lantern.js) | [Blow hard #1 (#1602)](https://bigsoundbank.com/blow-hard-1-s1602.html) | Joseph Sardin (BigSoundBank) | 1602.flac | CC0 |
+| sfx/bounce_1.m4a | the ball bouncing (tools/ball.js) | [Ball Rebounds (#1045)](https://bigsoundbank.com/ball-rebounds-s1045.html) | Joseph Sardin (BigSoundBank) | 1045.flac | CC0 |
+| sfx/bounce_2.m4a | the ball bouncing (tools/ball.js) | [Ball Rebounds (#1045)](https://bigsoundbank.com/ball-rebounds-s1045.html) | Joseph Sardin (BigSoundBank) | 1045.flac | CC0 |
+| sfx/bounce_3.m4a | the ball bouncing (tools/ball.js) | [Ball Rebounds (#1045)](https://bigsoundbank.com/ball-rebounds-s1045.html) | Joseph Sardin (BigSoundBank) | 1045.flac | CC0 |
+| sfx/chess_1.m4a | a chess piece set down (chess.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactWood_light_000-003.ogg | CC0 |
+| sfx/chess_2.m4a | a chess piece set down (chess.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactWood_light_000-003.ogg | CC0 |
+| sfx/chess_3.m4a | a chess piece set down (chess.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactWood_light_000-003.ogg | CC0 |
+| sfx/chess_4.m4a | a chess piece set down (chess.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactWood_light_000-003.ogg | CC0 |
+| sfx/clapper_1.m4a | the western film set's slate (audio.js) | [Clapperboard (#1011)](https://bigsoundbank.com/clapperboard-s1011.html) | Joseph Sardin (BigSoundBank) | 1011.flac | CC0 |
+| sfx/clapper_2.m4a | the western film set's slate (audio.js) | [Clapperboard (#1011)](https://bigsoundbank.com/clapperboard-s1011.html) | Joseph Sardin (BigSoundBank) | 1011.flac | CC0 |
+| sfx/clapper_3.m4a | the western film set's slate (audio.js) | [Clapperboard (#1011)](https://bigsoundbank.com/clapperboard-s1011.html) | Joseph Sardin (BigSoundBank) | 1011.flac | CC0 |
+| sfx/claps_1.m4a | onlookers clapping a frisbee streak (tools/frisbee.js) | [Applause #1 (#1765)](https://bigsoundbank.com/applause-1-s1765.html) | Joseph Sardin (BigSoundBank) | 1765.ogg | CC0 |
+| sfx/claps_2.m4a | onlookers clapping a frisbee streak (tools/frisbee.js) | [Applause #1 (#1765)](https://bigsoundbank.com/applause-1-s1765.html) | Joseph Sardin (BigSoundBank) | 1765.ogg | CC0 |
+| sfx/cloth_1.m4a | a toy out of the pouch, tucked away (tools/held.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | cloth1-4.ogg | CC0 |
+| sfx/cloth_2.m4a | a toy out of the pouch, tucked away (tools/held.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | cloth1-4.ogg | CC0 |
+| sfx/cloth_3.m4a | a toy out of the pouch, tucked away (tools/held.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | cloth1-4.ogg | CC0 |
+| sfx/cloth_4.m4a | a toy out of the pouch, tucked away (tools/held.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | cloth1-4.ogg | CC0 |
+| sfx/crewchat_1.m4a | the film crew's murmur (audio.js) | [Crowd of 50-60 People #1 (#3515)](https://bigsoundbank.com/crowd-of-50-60-people-1-s3515.html) | Joseph Sardin (BigSoundBank) | 3515.ogg | CC0 |
+| sfx/crewchat_2.m4a | the film crew's murmur (audio.js) | [Crowd of 50-60 People #1 (#3515)](https://bigsoundbank.com/crowd-of-50-60-people-1-s3515.html) | Joseph Sardin (BigSoundBank) | 3515.ogg | CC0 |
+| sfx/crewchat_3.m4a | the film crew's murmur (audio.js) | [Crowd of 50-60 People #1 (#3515)](https://bigsoundbank.com/crowd-of-50-60-people-1-s3515.html) | Joseph Sardin (BigSoundBank) | 3515.ogg | CC0 |
+| sfx/drag_1.m4a | a drag on a joint (homelife.js, homevibe.js) | [Cigarette #1 (#2132)](https://bigsoundbank.com/cigarette-1-s2132.html) | Joseph Sardin (BigSoundBank) | 2132.flac | CC0 |
+| sfx/drag_2.m4a | a drag on a joint (homelife.js, homevibe.js) | [Cigarette #2 (#2133)](https://bigsoundbank.com/cigarette-2-s2133.html) | Joseph Sardin (BigSoundBank) | 2133.flac | CC0 |
+| sfx/dreamchime_1.m4a | the dream: two-legged, floating, waking (dream.js) | [Chimes "butterfly" #1 (#2087)](https://bigsoundbank.com/chimes-butterfly-1-s2087.html) | Joseph Sardin (BigSoundBank) | 2087.flac | CC0 |
+| sfx/dreamchime_2.m4a | the dream: two-legged, floating, waking (dream.js) | [Chimes "butterfly" #1 (#2087)](https://bigsoundbank.com/chimes-butterfly-1-s2087.html) | Joseph Sardin (BigSoundBank) | 2087.flac | CC0 |
+| sfx/dryer_1.m4a | the flat's dryer running, a seamless loop (flatact.js) | [Washing machine in drying mode (#0106)](https://bigsoundbank.com/washing-machine-in-drying-mode-s0106.html) | Joseph Sardin (BigSoundBank) | 0106.ogg | CC0 |
+| sfx/exhale_1.m4a | the breath out after (homelife.js, homevibe.js) | [Sigh by the Mouth (#1405)](https://bigsoundbank.com/sigh-by-the-mouth-s1405.html) | Joseph Sardin (BigSoundBank) | 1405.flac | CC0 |
+| sfx/exhale_2.m4a | the breath out after (homelife.js, homevibe.js) | [Sigh by the Mouth (#1405)](https://bigsoundbank.com/sigh-by-the-mouth-s1405.html) | Joseph Sardin (BigSoundBank) | 1405.flac | CC0 |
+| sfx/exit_1.m4a | out of the door, a soft high ting (audio.js) | [Chimes "butterfly" #1 (#2087)](https://bigsoundbank.com/chimes-butterfly-1-s2087.html) | Joseph Sardin (BigSoundBank) | 2087.flac | CC0 |
+| sfx/fizz_1.m4a | the bath bomb fizzing (flatact.js) | [Sparkling water (#0230)](https://bigsoundbank.com/sparkling-water-s0230.html) | Joseph Sardin (BigSoundBank) | 0230.ogg | CC0 |
+| sfx/flick_1.m4a | menu move (menu.js) | [Turned Page (#0164)](https://bigsoundbank.com/turned-page-s0164.html) | Joseph Sardin (BigSoundBank) | 0164.ogg | CC0 |
+| sfx/fork_1.m4a | a fork on a plate (homelife.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactPlate_light_000-002.ogg | CC0 |
+| sfx/fork_2.m4a | a fork on a plate (homelife.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactPlate_light_000-002.ogg | CC0 |
+| sfx/fork_3.m4a | a fork on a plate (homelife.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactPlate_light_000-002.ogg | CC0 |
+| sfx/fridgeclick_1.m4a | the fridge's compressor stopping (flatlife.js) | [Fridge (#1157)](https://bigsoundbank.com/fridge-s1157.html) | Joseph Sardin (BigSoundBank) | 1157.ogg | CC0 |
+| sfx/fridgehum_1.m4a | the fridge's hum, a seamless loop (flatlife.js); the lava lamp's hum, low-passed (flatact.js) | [Fridge (#1157)](https://bigsoundbank.com/fridge-s1157.html) | Joseph Sardin (BigSoundBank) | 1157.ogg | CC0 |
+| sfx/fridgeopen_1.m4a | the fridge opened (homelife.js) | [Fridge door (#1158)](https://bigsoundbank.com/fridge-door-s1158.html) | Joseph Sardin (BigSoundBank) | 1158.ogg | CC0 |
+| sfx/fridgeopen_2.m4a | the fridge opened (homelife.js) | [Fridge door (#1158)](https://bigsoundbank.com/fridge-door-s1158.html) | Joseph Sardin (BigSoundBank) | 1158.ogg | CC0 |
+| sfx/fridgeshut_1.m4a | the fridge shut (homelife.js) | [Fridge door (#1158)](https://bigsoundbank.com/fridge-door-s1158.html) | Joseph Sardin (BigSoundBank) | 1158.ogg | CC0 |
+| sfx/fridgeshut_2.m4a | the fridge shut (homelife.js) | [Fridge door (#1158)](https://bigsoundbank.com/fridge-door-s1158.html) | Joseph Sardin (BigSoundBank) | 1158.ogg | CC0 |
+| sfx/heater_1.m4a | the baseboard heater ticking as it warms (flatlife.js) | [Heat expansion (#3093)](https://bigsoundbank.com/heat-expansion-s3093.html) | Joseph Sardin (BigSoundBank) | 3093.ogg | CC0 |
+| sfx/heater_2.m4a | the baseboard heater ticking as it warms (flatlife.js) | [Heat expansion (#3093)](https://bigsoundbank.com/heat-expansion-s3093.html) | Joseph Sardin (BigSoundBank) | 3093.ogg | CC0 |
+| sfx/heater_3.m4a | the baseboard heater ticking as it warms (flatlife.js) | [Heat expansion (#3093)](https://bigsoundbank.com/heat-expansion-s3093.html) | Joseph Sardin (BigSoundBank) | 3093.ogg | CC0 |
+| sfx/heater_4.m4a | the baseboard heater ticking as it warms (flatlife.js) | [Heat expansion (#3093)](https://bigsoundbank.com/heat-expansion-s3093.html) | Joseph Sardin (BigSoundBank) | 3093.ogg | CC0 |
+| sfx/icam_1.m4a | the instant camera's clicks (instantcam.js) | [Instamatic, Triggering #1 (#2821)](https://bigsoundbank.com/instamatic-triggering-1-s2821.html) | Joseph Sardin (BigSoundBank) | 2821.flac | CC0 |
+| sfx/icam_2.m4a | the instant camera's clicks (instantcam.js) | [Instamatic, Triggering #1 (#2821)](https://bigsoundbank.com/instamatic-triggering-1-s2821.html) | Joseph Sardin (BigSoundBank) | 2821.flac | CC0 |
+| sfx/icamwhirr_1.m4a | the instant camera's print coming out (instantcam.js) | [Calculator-printer #1 (#3553)](https://bigsoundbank.com/calculator-printer-1-s3553.html) | Joseph Sardin (BigSoundBank) | 3553.flac | CC0 |
+| sfx/kettle_1.m4a | the kettle heating, a seamless loop (homelife.js) | [Electric kettle #2 (#1154)](https://bigsoundbank.com/electric-kettle-2-s1154.html) | Joseph Sardin (BigSoundBank) | 1154.ogg | CC0 |
+| sfx/key_1.m4a | the bag's selection tick (inventory.js) | [Typewriter, Key (#2842)](https://bigsoundbank.com/typewriter-key-s2842.html) | Joseph Sardin (BigSoundBank) | 2842.flac | CC0 |
+| sfx/kick_1.m4a | the ball kicked, the phone fetch toy landing (tools/ball.js, phone/gamekit.js) | [Ball Kicked (#1044)](https://bigsoundbank.com/ball-kicked-s1044.html) | Joseph Sardin (BigSoundBank) | 1044.flac | CC0 |
+| sfx/kick_2.m4a | the ball kicked, the phone fetch toy landing (tools/ball.js, phone/gamekit.js) | [Ball Kicked (#1044)](https://bigsoundbank.com/ball-kicked-s1044.html) | Joseph Sardin (BigSoundBank) | 1044.flac | CC0 |
+| sfx/kick_3.m4a | the ball kicked, the phone fetch toy landing (tools/ball.js, phone/gamekit.js) | [Ball Kicked (#1044)](https://bigsoundbank.com/ball-kicked-s1044.html) | Joseph Sardin (BigSoundBank) | 1044.flac | CC0 |
+| sfx/kick_4.m4a | the ball kicked, the phone fetch toy landing (tools/ball.js, phone/gamekit.js) | [Ball Kicked (#1044)](https://bigsoundbank.com/ball-kicked-s1044.html) | Joseph Sardin (BigSoundBank) | 1044.flac | CC0 |
+| sfx/kick_5.m4a | the ball kicked, the phone fetch toy landing (tools/ball.js, phone/gamekit.js) | [Ball Kicked (#1044)](https://bigsoundbank.com/ball-kicked-s1044.html) | Joseph Sardin (BigSoundBank) | 1044.flac | CC0 |
+| sfx/land_1.m4a | the phone pigeons game, a landing (phone/gamekit.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactSoft_heavy_000-001.ogg | CC0 |
+| sfx/land_2.m4a | the phone pigeons game, a landing (phone/gamekit.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactSoft_heavy_000-001.ogg | CC0 |
+| sfx/latch_1.m4a | a door shut in the flat (homelife.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | doorClose_1-4.ogg | CC0 |
+| sfx/latch_2.m4a | a door shut in the flat (homelife.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | doorClose_1-4.ogg | CC0 |
+| sfx/latch_3.m4a | a door shut in the flat (homelife.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | doorClose_1-4.ogg | CC0 |
+| sfx/latch_4.m4a | a door shut in the flat (homelife.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | doorClose_1-4.ogg | CC0 |
+| sfx/lighter_1.m4a | a lighter (homelife.js, homevibe.js, tools/lantern.js) | [Lighter (#0049)](https://bigsoundbank.com/lighter-s0049.html) | Joseph Sardin (BigSoundBank) | 0049.ogg | CC0 |
+| sfx/lighter_2.m4a | a lighter (homelife.js, homevibe.js, tools/lantern.js) | [Lighter (#0049)](https://bigsoundbank.com/lighter-s0049.html) | Joseph Sardin (BigSoundBank) | 0049.ogg | CC0 |
+| sfx/mbox_as.m4a | a music box, A#4 (as mbox_gs) | [Music box, A# #1 (#1866)](https://bigsoundbank.com/music-box-ad-1-s1866.html) | Joseph Sardin (BigSoundBank) | 1866.flac | CC0 |
+| sfx/mbox_c.m4a | a music box, C5 (as mbox_gs) | [Music box, C #1 (#1867)](https://bigsoundbank.com/music-box-c-1-s1867.html) | Joseph Sardin (BigSoundBank) | 1867.flac | CC0 |
+| sfx/mbox_ds.m4a | a music box, D#5 (as mbox_gs) | [Music box, D# #1 (#1869)](https://bigsoundbank.com/music-box-dd-1-s1869.html) | Joseph Sardin (BigSoundBank) | 1869.flac | CC0 |
+| sfx/mbox_f.m4a | a music box, F5 (as mbox_gs) | [Music box, F #1 (#1870)](https://bigsoundbank.com/music-box-f-1-s1870.html) | Joseph Sardin (BigSoundBank) | 1870.flac | CC0 |
+| sfx/mbox_g.m4a | a music box, G5 (as mbox_gs) | [Music box, G #1 (#1871)](https://bigsoundbank.com/music-box-g-1-s1871.html) | Joseph Sardin (BigSoundBank) | 1871.flac | CC0 |
+| sfx/mbox_gs.m4a | a music box, G#4: the jingle, small rewards, the call tones, the phone games, the console (audio.js, flatact.js, flatplants.js, inventory.js, flatpc.js, phone/gamekit.js, tvconsole.js) | [Music box, G# #1 (#1865)](https://bigsoundbank.com/music-box-gd-1-s1865.html) | Joseph Sardin (BigSoundBank) | 1865.flac | CC0 |
+| sfx/nose_1.m4a | Miko's sniffs, short single puffs (audio.js sniffVoice) | [Dogs Breathing (#1547)](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547 (cut from the Fanal's tv/shared/sniff_2, _3) | CC0 |
+| sfx/nose_2.m4a | Miko's sniffs, short single puffs (audio.js sniffVoice) | [Dogs Breathing (#1547)](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547 (cut from the Fanal's tv/shared/sniff_2, _3) | CC0 |
+| sfx/nose_3.m4a | Miko's sniffs, short single puffs (audio.js sniffVoice) | [Dogs Breathing (#1547)](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547 (cut from the Fanal's tv/shared/sniff_2, _3) | CC0 |
+| sfx/nose_4.m4a | Miko's sniffs, short single puffs (audio.js sniffVoice) | [Dogs Breathing (#1547)](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547 (cut from the Fanal's tv/shared/sniff_2, _3) | CC0 |
+| sfx/nose_5.m4a | Miko's sniffs, short single puffs (audio.js sniffVoice) | [Dogs Breathing (#1547)](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547 (cut from the Fanal's tv/shared/sniff_2, _3) | CC0 |
+| sfx/nose_6.m4a | Miko's sniffs, short single puffs (audio.js sniffVoice) | [Dogs Breathing (#1547)](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547 (cut from the Fanal's tv/shared/sniff_2, _3) | CC0 |
+| sfx/nose_7.m4a | Miko's sniffs, short single puffs (audio.js sniffVoice) | [Dogs Breathing (#1547)](https://bigsoundbank.com/dogs-breathing-s1547.html) | Joseph Sardin (BigSoundBank) | 1547 (cut from the Fanal's tv/shared/sniff_2, _3) | CC0 |
+| sfx/ovending_1.m4a | the oven timer (homelife.js) | [Microwave Bell (#1631)](https://bigsoundbank.com/microwave-bell-s1631.html) | Joseph Sardin (BigSoundBank) | 1631.flac | CC0 |
+| sfx/page_1.m4a | a page turned (flatact.js, homelife.js, menu.js) | [Pages that Turn #5 (#2212)](https://bigsoundbank.com/pages-that-turn-5-s2212.html) | Joseph Sardin (BigSoundBank) | 2212.flac | CC0 |
+| sfx/page_2.m4a | a page turned (flatact.js, homelife.js, menu.js) | [Pages that Turn #5 (#2212)](https://bigsoundbank.com/pages-that-turn-5-s2212.html) | Joseph Sardin (BigSoundBank) | 2212.flac | CC0 |
+| sfx/page_3.m4a | a page turned (flatact.js, homelife.js, menu.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | bookFlip1.ogg | CC0 |
+| sfx/page_4.m4a | a page turned (flatact.js, homelife.js, menu.js) | [Turned Page (#0164)](https://bigsoundbank.com/turned-page-s0164.html) | Joseph Sardin (BigSoundBank) | 0164.ogg | CC0 |
+| sfx/paper_1.m4a | the fridge note (fridgenote.js); menu back (menu.js) | [Paper (#0785)](https://bigsoundbank.com/paper-s0785.html) | Joseph Sardin (BigSoundBank) | 0785.ogg | CC0 |
+| sfx/paper_2.m4a | the fridge note (fridgenote.js); menu back (menu.js) | [Paper (#0785)](https://bigsoundbank.com/paper-s0785.html) | Joseph Sardin (BigSoundBank) | 0785.ogg | CC0 |
+| sfx/paper_3.m4a | the fridge note (fridgenote.js); menu back (menu.js) | [Paper (#0785)](https://bigsoundbank.com/paper-s0785.html) | Joseph Sardin (BigSoundBank) | 0785.ogg | CC0 |
+| sfx/paper_4.m4a | the fridge note (fridgenote.js); menu back (menu.js) | [Paper (#0785)](https://bigsoundbank.com/paper-s0785.html) | Joseph Sardin (BigSoundBank) | 0785.ogg | CC0 |
+| sfx/penclick_1.m4a | the laser pointer on and off (tools/laser.js) | [Pen click (#0613)](https://bigsoundbank.com/pen-click-s0613.html) | Joseph Sardin (BigSoundBank) | 0613.ogg | CC0 |
+| sfx/penclick_2.m4a | the laser pointer on and off (tools/laser.js) | [Pen click (#0613)](https://bigsoundbank.com/pen-click-s0613.html) | Joseph Sardin (BigSoundBank) | 0613.ogg | CC0 |
+| sfx/penclick_3.m4a | the laser pointer on and off (tools/laser.js) | [Pen click (#0613)](https://bigsoundbank.com/pen-click-s0613.html) | Joseph Sardin (BigSoundBank) | 0613.ogg | CC0 |
+| sfx/pocket_1.m4a | a pocket's click (inventory.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | metalClick.ogg, beltHandle1-2.ogg | CC0 |
+| sfx/pocket_2.m4a | a pocket's click (inventory.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | metalClick.ogg, beltHandle1-2.ogg | CC0 |
+| sfx/pocket_3.m4a | a pocket's click (inventory.js) | [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney (kenney.nl) | metalClick.ogg, beltHandle1-2.ogg | CC0 |
+| sfx/pop_1.m4a | bubbles, the ball put away, the phone (tools/bubbles.js, tools/ball.js, phone/phone.js) | [Bubbles Burst (#1074)](https://bigsoundbank.com/bubbles-burst-s1074.html) | Joseph Sardin (BigSoundBank) | 1074.flac | CC0 |
+| sfx/pop_2.m4a | bubbles, the ball put away, the phone (tools/bubbles.js, tools/ball.js, phone/phone.js) | [Bubbles Burst (#1074)](https://bigsoundbank.com/bubbles-burst-s1074.html) | Joseph Sardin (BigSoundBank) | 1074.flac | CC0 |
+| sfx/pop_3.m4a | bubbles, the ball put away, the phone (tools/bubbles.js, tools/ball.js, phone/phone.js) | [Bubbles Burst (#1074)](https://bigsoundbank.com/bubbles-burst-s1074.html) | Joseph Sardin (BigSoundBank) | 1074.flac | CC0 |
+| sfx/pop_4.m4a | bubbles, the ball put away, the phone (tools/bubbles.js, tools/ball.js, phone/phone.js) | [Bubbles Burst (#1074)](https://bigsoundbank.com/bubbles-burst-s1074.html) | Joseph Sardin (BigSoundBank) | 1074.flac | CC0 |
+| sfx/pop_5.m4a | bubbles, the ball put away, the phone (tools/bubbles.js, tools/ball.js, phone/phone.js) | [Bubbles Burst (#1074)](https://bigsoundbank.com/bubbles-burst-s1074.html) | Joseph Sardin (BigSoundBank) | 1074.flac | CC0 |
+| sfx/pop_6.m4a | bubbles, the ball put away, the phone (tools/bubbles.js, tools/ball.js, phone/phone.js) | [Bubbles Burst (#1074)](https://bigsoundbank.com/bubbles-burst-s1074.html) | Joseph Sardin (BigSoundBank) | 1074.flac | CC0 |
+| sfx/pour_1.m4a | tea poured (homelife.js) | [Hot water in mug #1 (#1155)](https://bigsoundbank.com/hot-water-in-mug-s1155.html) | Joseph Sardin (BigSoundBank) | 1155.flac | CC0 |
+| sfx/pour_2.m4a | tea poured (homelife.js) | [Hot water in mug #1 (#1155)](https://bigsoundbank.com/hot-water-in-mug-s1155.html) | Joseph Sardin (BigSoundBank) | 1155.flac | CC0 |
+| sfx/pourwine_1.m4a | wine poured (homelife.js) | [Serving Wine #1 (#1721)](https://bigsoundbank.com/serving-wine-1-s1721.html) | Joseph Sardin (BigSoundBank) | 1721.flac | CC0 |
+| sfx/pourwine_2.m4a | wine poured (homelife.js) | [Serving Wine #1 (#1721)](https://bigsoundbank.com/serving-wine-1-s1721.html) | Joseph Sardin (BigSoundBank) | 1721.flac | CC0 |
+| sfx/shimmer_1.m4a | the discovery film's opening swell (audio.js), pitched down | [Chimes "Dream" #1 (#2079)](https://bigsoundbank.com/chimes-dream-1-s2079.html) | Joseph Sardin (BigSoundBank) | 2079.flac | CC0 |
+| sfx/sigh_1.m4a | Miko's sigh, settling (audio.js: onboard.js, dream.js), pitched up | [Dog.ogg](https://commons.wikimedia.org/wiki/File:Dog.ogg) | soerena (pdsounds.org) | Dog.ogg | Public domain (PD-pdsounds) |
+| sfx/sigh_2.m4a | Miko's sigh, settling (audio.js: onboard.js, dream.js), pitched up | [Dog.ogg](https://commons.wikimedia.org/wiki/File:Dog.ogg) | soerena (pdsounds.org) | Dog.ogg | Public domain (PD-pdsounds) |
+| sfx/sit_1.m4a | a flatmate sitting; a toy caught (homelife.js, tools/held.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactSoft_medium_000-002.ogg | CC0 |
+| sfx/sit_2.m4a | a flatmate sitting; a toy caught (homelife.js, tools/held.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactSoft_medium_000-002.ogg | CC0 |
+| sfx/sit_3.m4a | a flatmate sitting; a toy caught (homelife.js, tools/held.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactSoft_medium_000-002.ogg | CC0 |
+| sfx/skateknock_1.m4a | the skateboard set down and picked up (tools/skateboard.js) | [Parisian Skate Park Ambience #2 (#3544)](https://bigsoundbank.com/parisian-skate-park-ambience-2-s3544.html) | Joseph Sardin (BigSoundBank) | 3544.ogg | CC0 |
+| sfx/skateknock_2.m4a | the skateboard set down and picked up (tools/skateboard.js) | [Parisian Skate Park Ambience #2 (#3544)](https://bigsoundbank.com/parisian-skate-park-ambience-2-s3544.html) | Joseph Sardin (BigSoundBank) | 3544.ogg | CC0 |
+| sfx/skateroll_1.m4a | the skateboard's roll, a seamless loop under its soft low-pass (tools/skatesound.js) | [Trash can rolling on a road #1 (#1287)](https://bigsoundbank.com/trash-can-rolling-on-a-road-1-s1287.html) | Joseph Sardin (BigSoundBank) | 1287.ogg | CC0 |
+| sfx/sparkle_1.m4a | the dream's double jump (dream.js) | [Chimes "Dream" #1 (#2079)](https://bigsoundbank.com/chimes-dream-1-s2079.html) | Joseph Sardin (BigSoundBank) | 2079.flac | CC0 |
+| sfx/sparkle_2.m4a | the dream's double jump (dream.js) | [Chimes "Dream" #1 (#2079)](https://bigsoundbank.com/chimes-dream-1-s2079.html) | Joseph Sardin (BigSoundBank) | 2079.flac | CC0 |
+| sfx/sprinkle_1.m4a | sprinkled on the dough (homelife.js) | [Cereal in bowl #1 (#2071)](https://bigsoundbank.com/cereal-in-bowl-1-s2071.html) | Joseph Sardin (BigSoundBank) | 2071.flac | CC0 |
+| sfx/sprinkle_2.m4a | sprinkled on the dough (homelife.js) | [Cereal in bowl #1 (#2071)](https://bigsoundbank.com/cereal-in-bowl-1-s2071.html) | Joseph Sardin (BigSoundBank) | 2071.flac | CC0 |
+| sfx/stir_1.m4a | cookie dough stirred (homelife.js) | [Spoon into a Mug of Coffee (#0410)](https://bigsoundbank.com/spoon-into-a-mug-of-coffee-s0410.html) | Joseph Sardin (BigSoundBank) | 0410.ogg | CC0 |
+| sfx/stir_2.m4a | cookie dough stirred (homelife.js) | [Spoon into a Mug of Coffee (#0410)](https://bigsoundbank.com/spoon-into-a-mug-of-coffee-s0410.html) | Joseph Sardin (BigSoundBank) | 0410.ogg | CC0 |
+| sfx/stir_3.m4a | cookie dough stirred (homelife.js) | [Spoon into a Mug of Coffee (#0410)](https://bigsoundbank.com/spoon-into-a-mug-of-coffee-s0410.html) | Joseph Sardin (BigSoundBank) | 0410.ogg | CC0 |
+| sfx/swish_1.m4a | the frisbee and the phone fetch throw, the dream's jump, the kite (tools/frisbee.js, phone/gamekit.js, dream.js, tools/kite.js) | [Whoosh #3 (#1795)](https://bigsoundbank.com/whoosh-3-s1795.html) | Joseph Sardin (BigSoundBank) | 1795.flac | CC0 |
+| sfx/swish_2.m4a | the frisbee and the phone fetch throw, the dream's jump, the kite (tools/frisbee.js, phone/gamekit.js, dream.js, tools/kite.js) | [Whoosh #3 (#1795)](https://bigsoundbank.com/whoosh-3-s1795.html) | Joseph Sardin (BigSoundBank) | 1795.flac | CC0 |
+| sfx/swish_3.m4a | the frisbee and the phone fetch throw, the dream's jump, the kite (tools/frisbee.js, phone/gamekit.js, dream.js, tools/kite.js) | [Whoosh #4 (#1796)](https://bigsoundbank.com/whoosh-4-s1796.html) | Joseph Sardin (BigSoundBank) | 1796.flac | CC0 |
+| sfx/swish_4.m4a | the frisbee and the phone fetch throw, the dream's jump, the kite (tools/frisbee.js, phone/gamekit.js, dream.js, tools/kite.js) | [Whoosh #4 (#1796)](https://bigsoundbank.com/whoosh-4-s1796.html) | Joseph Sardin (BigSoundBank) | 1796.flac | CC0 |
+| sfx/swoosh_1.m4a | the phone's open, close and back; the console's rows and guide (phone/phone.js, tvconsole.js) | [Whoosh #5 (#1797)](https://bigsoundbank.com/whoosh-5-s1797.html) | Joseph Sardin (BigSoundBank) | 1797.flac | CC0 |
+| sfx/swoosh_2.m4a | the phone's open, close and back; the console's rows and guide (phone/phone.js, tvconsole.js) | [Whoosh #5 (#1797)](https://bigsoundbank.com/whoosh-5-s1797.html) | Joseph Sardin (BigSoundBank) | 1797.flac | CC0 |
+| sfx/tap_1.m4a | the phone: moving through icons and lists (phone/phone.js) | [Finger on Smartphone (#2650)](https://bigsoundbank.com/finger-on-smartphone-s2650.html) | Joseph Sardin (BigSoundBank) | 2650.ogg | CC0 |
+| sfx/tap_2.m4a | the phone: moving through icons and lists (phone/phone.js) | [Finger on Smartphone (#2650)](https://bigsoundbank.com/finger-on-smartphone-s2650.html) | Joseph Sardin (BigSoundBank) | 2650.ogg | CC0 |
+| sfx/tap_3.m4a | the phone: moving through icons and lists (phone/phone.js) | [Finger on Smartphone (#2650)](https://bigsoundbank.com/finger-on-smartphone-s2650.html) | Joseph Sardin (BigSoundBank) | 2650.ogg | CC0 |
+| sfx/tap_4.m4a | the phone: moving through icons and lists (phone/phone.js) | [Finger on Smartphone (#2650)](https://bigsoundbank.com/finger-on-smartphone-s2650.html) | Joseph Sardin (BigSoundBank) | 2650.ogg | CC0 |
+| sfx/ticktock_1.m4a | the hall clock (flatlife.js) | [Clock (#0007)](https://bigsoundbank.com/clock-s0007.html) | Joseph Sardin (BigSoundBank) | 0007.ogg | CC0 |
+| sfx/ticktock_2.m4a | the hall clock (flatlife.js) | [Clock (#0007)](https://bigsoundbank.com/clock-s0007.html) | Joseph Sardin (BigSoundBank) | 0007.ogg | CC0 |
+| sfx/tock_1.m4a | the frisbee caught, hitting a wall, landing (tools/frisbee.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactPlate_light_003-004.ogg, impactGeneric_light_000.ogg | CC0 |
+| sfx/tock_2.m4a | the frisbee caught, hitting a wall, landing (tools/frisbee.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactPlate_light_003-004.ogg, impactGeneric_light_000.ogg | CC0 |
+| sfx/tock_3.m4a | the frisbee caught, hitting a wall, landing (tools/frisbee.js) | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney (kenney.nl) | impactPlate_light_003-004.ogg, impactGeneric_light_000.ogg | CC0 |
+| sfx/vacuum_1.m4a | the phone nap game's robot vacuum (phone/gamekit.js) | [Robot vacuum, back to the base (#1624)](https://bigsoundbank.com/robot-vacuum-s1624.html) | Joseph Sardin (BigSoundBank) | 1624.ogg | CC0 |
+| sfx/warm_1.m4a | the phone nap game, a contented breath (phone/gamekit.js) | [Sigh by the nose (#1404)](https://bigsoundbank.com/sigh-by-the-nose-s1404.html) | Joseph Sardin (BigSoundBank) | 1404.ogg | CC0 |
+| sfx/warm_2.m4a | the phone nap game, a contented breath (phone/gamekit.js) | [Sigh by the nose (#1404)](https://bigsoundbank.com/sigh-by-the-nose-s1404.html) | Joseph Sardin (BigSoundBank) | 1404.ogg | CC0 |
+| sfx/washer_1.m4a | the flat's washer running, a seamless loop (flatact.js) | [Washing machine in drying mode (#0106)](https://bigsoundbank.com/washing-machine-in-drying-mode-s0106.html) | Joseph Sardin (BigSoundBank) | 0106.ogg | CC0 |
+| sfx/xbell_1.m4a | the level crossing's bell (audio.js: xing.js) | [Il segnale acustico di un passaggio a livello automatico.wav](https://commons.wikimedia.org/wiki/File:Il_segnale_acustico_di_un_passaggio_a_livello_automatico.wav) | VincentLR | Il_segnale_acustico_di_un_passaggio_a_livello_automatico.wav | CC BY-SA 4.0 (these cuts stay CC BY-SA 4.0) |
+| sfx/xbell_2.m4a | the level crossing's bell (audio.js: xing.js) | [Il segnale acustico di un passaggio a livello automatico.wav](https://commons.wikimedia.org/wiki/File:Il_segnale_acustico_di_un_passaggio_a_livello_automatico.wav) | VincentLR | Il_segnale_acustico_di_un_passaggio_a_livello_automatico.wav | CC BY-SA 4.0 (these cuts stay CC BY-SA 4.0) |
+| sfx/xbell_3.m4a | the level crossing's bell (audio.js: xing.js) | [Il segnale acustico di un passaggio a livello automatico.wav](https://commons.wikimedia.org/wiki/File:Il_segnale_acustico_di_un_passaggio_a_livello_automatico.wav) | VincentLR | Il_segnale_acustico_di_un_passaggio_a_livello_automatico.wav | CC BY-SA 4.0 (these cuts stay CC BY-SA 4.0) |
+| ambience/plaza.m4a | the squares' crowd, when the owner's rare plaza bed sits out (ambience.js), a seamless loop | [Crowd of 50-60 People #1 (#3515)](https://bigsoundbank.com/crowd-of-50-60-people-1-s3515.html) | Joseph Sardin (BigSoundBank) | 3515.ogg | CC0 |

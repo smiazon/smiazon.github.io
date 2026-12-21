@@ -114,31 +114,34 @@ export function metro(K) { const { c, LW, LH, clamp, R } = K;
   const flk = () => st.flick > 0 ? (Math.random() < .55 ? 0 : .6) : 1;
 
   // ---------------------------------------------------------------- sounds (the synth when the files aren't here; silent when the TV is)
-  const crackle = () => { K.sfx.noise(.22, 2400, .03, 0, 'bandpass', 1.4); K.sfx.tone(1250, .05, 'square', .012, .02); };
-  const sting = () => { K.sfx.tone(49, 1.6, 'sawtooth', .045, 0, 44, .02); K.sfx.tone(52, 1.6, 'sawtooth', .035, 0, 46, .02); K.sfx.noise(1.2, 260, .05, 0, 'lowpass', .7); };
+  /* (2026-12-21: real recordings, BigSoundBank CC0 and the Fanal's own, audio/tv/CREDITS.md; the made sounds while they load) */
+  const crackle = () => K.sfx.play('metro/squelch', { vol: .2, rate: R(.97, 1.03), fb: () => { K.sfx.noise(.22, 2400, .03, 0, 'bandpass', 1.4); K.sfx.tone(1250, .05, 'square', .012, .02); } });/* (the walkie's key-up) */
+  const sting = () => K.sfx.play('silo/stinger', { vol: .7, rate: R(.82, .9), fb: () => { K.sfx.tone(49, 1.6, 'sawtooth', .045, 0, 44, .02); K.sfx.tone(52, 1.6, 'sawtooth', .035, 0, 46, .02); K.sfx.noise(1.2, 260, .05, 0, 'lowpass', .7); } });
   const rumble = () => K.sfx.play('souterrain/rumble', { vol: .7, fb: () => K.sfx.noise(2.4, 90, .14, 0, 'lowpass', .7) });
-  const knock = () => { for (let i = 0; i < 3; i++) K.sfx.tone(72, .14, 'triangle', .12, i * .34, 50); };
+  const knock = () => K.sfx.play('metro/knock', { vol: .5, fb: () => { for (let i = 0; i < 3; i++) K.sfx.tone(72, .14, 'triangle', .12, i * .34, 50); } });/* (three knocks on the cab) */
   function ambient(dt) { if ((st.sfxT -= dt) > 0) return; st.sfxT = R(2.5, 6); const r = Math.random();
-    if (r < .35) K.sfx.tone(1700 + Math.random() * 900, .05, 'sine', .012); else if (r < .55) K.sfx.tone(85, 2.4, 'sawtooth', .012, 0, 58, .9); else if (r < .7) K.sfx.noise(.6, 600, .02, 0, 'bandpass', 3, 300);
-    else if (r < .8 && st.passed > 1) { for (let i = 0; i < 4; i++) K.sfx.step(.012, true); } }
+    if (r < .35) K.sfx.play('free/drip', { vol: .1, rate: R(.8, 1.15), pan: R(-.7, .7), fb: () => K.sfx.tone(1700 + Math.random() * 900, .05, 'sine', .012) });/* (a drip) */
+    else if (r < .55) K.sfx.play('metro/groan', { vol: .3, rate: R(.85, 1.05), pan: R(-.6, .6), fb: () => K.sfx.tone(85, 2.4, 'sawtooth', .012, 0, 58, .9) });/* (metal far off) */
+    else if (r < .7) K.sfx.play('silo/whoosh', { vol: .1, rate: R(.5, .65), fb: () => K.sfx.noise(.6, 600, .02, 0, 'bandpass', 3, 300) });/* (a breath of air down the tunnel) */
+    else if (r < .8 && st.passed > 1) { const pn = R(-.8, .8); for (let i = 0; i < 4; i++) K.sfx.play('shared/shoe', { vol: .06, rate: R(.78, .88), at: i * .42, pan: pn, fb: () => K.sfx.step(.012, true) }); } }/* (steps, somewhere) */
 
   // ---------------------------------------------------------------- the game
   function reset() { if (!S) build(); unlayout(); for (const h of HZ) dropObj(h); HZ.length = 0; W.figure.visible = false; st.fig = null;
     const tr = pickTrip(); Object.assign(st, { mode: 'cab', t: 0, v: 0, pOff: 0, idle: 0, foot: 0, passed: 0, exit: tr.exit, start: tr.start, known: false, toast: tr.start, toastT: 3, toastC: '#f3ead8', map: 0, autoMap: 0, endT: 0, endK: '',
       shock: 0, shockT: R(40, 60), flick: 0, figT: 0, r7: false, r9: false, prompt: '', board: null, dustA: .35, demo: false, lever: 0, runs: 0, sfxT: 3, steps: 0 });
     const on = ST[tr.start].on, [li, i0] = on[Math.random() * on.length | 0]; let dir = Math.random() < .5 ? 1 : -1; if (!LINES[li].st[i0 + dir]) dir = -dir;
-    startRun(li, i0, dir, { x: 0, z: 0, s: 1 }); radio.q.length = 0; radio.cur = null; radio.gap = 1.4; for (const s of RADIO) say(s); }
+    startRun(li, i0, dir, { x: 0, z: 0, s: 1 }); radio.q.length = 0; radio.cur = null; radio.gap = 1.4; if (radio.st) { radio.st = false; K.sfx.loop('mRadio', null); } for (const s of RADIO) say(s); }
 
   function stopZone() { const k = Math.round(st.p / D), zn = k * D - st.p; return k >= 0 && k <= run.kEnd && zn >= -6 && zn <= 50 ? k : -1; }
   function getOut() { const F = comp(run.F, { x: 0, z: -st.p, s: 1 }); place(mine, F, 0, 0, 0); mine.userData.F = F; st.mode = 'foot'; st.foot = 0;
-    st.px = F.x + F.s * 2.5; st.pz = F.z + F.s * 1.6; st.py = 1.1; st.h = (F.s > 0 ? 0 : Math.PI) + Math.PI * .62; K.sfx.noise(.25, 700, .04, 0, 'bandpass', 1.2); K.sfx.loop('metro/hum', { vol: .03, rate: .7 }); }
+    st.px = F.x + F.s * 2.5; st.pz = F.z + F.s * 1.6; st.py = 1.1; st.h = (F.s > 0 ? 0 : Math.PI) + Math.PI * .62; K.sfx.play('metro/door_out', { vol: .3, fb: () => K.sfx.noise(.25, 700, .04, 0, 'bandpass', 1.2) }); K.sfx.loop('metro/hum', { vol: .03, rate: .7 }); }
   function board(t) { if (t === mine) { st.mode = 'cab'; st.idle = 0; return; }
     // another train: the station's layout stays as it is (it's k 0 of the new ride); the old train waits at its platform
     const Lo = L, T = Lo.trains.find(x => x.o === t); Lo.trains = Lo.trains.filter(x => x !== T); Lo.trains.push({ o: mine, F: mine.userData.F }); mine = t;
-    startRun(T.li, T.idx, T.dir, T.F); Lo.k = 0; L = Lo; st.mode = 'cab'; st.idle = 0; st.foot = 0; K.sfx.noise(.3, 900, .04, 0, 'bandpass', 1.2); K.sfx.tone(660, .2, 'sine', .03, .1); }
+    startRun(T.li, T.idx, T.dir, T.F); Lo.k = 0; L = Lo; st.mode = 'cab'; st.idle = 0; st.foot = 0; K.sfx.play('metro/door_board', { vol: .3, fb: () => { K.sfx.noise(.3, 900, .04, 0, 'bandpass', 1.2); K.sfx.tone(660, .2, 'sine', .03, .1); } }); }
   function crash() { if (st.mode !== 'cab') return; st.mode = 'crash'; st.endT = 0; st.endK = 'crash'; st.v = 0; K.shake = 1.4; K.sfx.play('expo/crash', { vol: .7, fb: () => K.sfx.hit(.2) }); K.sfx.play('shared/crack', { vol: .6 }); G.overTitle = 'Derailed in the dark'; }
   function caught(where) { if (st.mode === 'dying') return; st.endK = where; st.mode = 'dying'; st.endT = 0; st.v = 0; st.grab = where === 'foot' ? behind([1.7, 1.3, 1.0]) : null; st.h0 = st.h; sting(); G.overTitle = "You weren't alone"; }
-  function finish() { K.sfx.loop('metro/hum', null); K.sfx.drone('mDark', null); K.sfx.drone('mAir', null); G.score = st.passed * 10 + (st.endK === 'won' ? Math.max(100, 900 - Math.round(st.t)) : 0); K.end(); }
+  function finish() { K.sfx.loop('metro/hum', null); K.sfx.loop('mDark', null); K.sfx.loop('mAir', null); K.sfx.loop('mRadio', null); radio.st = false; G.score = st.passed * 10 + (st.endK === 'won' ? Math.max(100, 900 - Math.round(st.t)) : 0); K.end(); }
   function shock() { st.shock = 1.6; st.flick = 1.4; K.shake = .9; rumble(); st.dustA = .7;
     if (st.mode === 'cab' && st.v > 3) { const p = st.p + Math.max(70, st.v + st.v * st.v / (2 * BRK) + 30), k = Math.round(p / D); if (!(p > k * D - 70 && p < k * D + 20) && p < run.kEnd * D + 50) HZ.push({ t: 'deb', p }); } }
 
@@ -148,11 +151,11 @@ export function metro(K) { const { c, LW, LH, clamp, R } = K;
   function walk(dt) { const turn = (K.H('ArrowLeft') || K.H('KeyA') ? -1 : 0) + (K.H('ArrowRight') || K.H('KeyD') ? 1 : 0), mv = (K.H('ArrowUp') || K.H('KeyW') ? 1 : 0) - (K.H('ArrowDown') || K.H('KeyS') ? .6 : 0), run2 = K.H('ShiftLeft') || K.H('ShiftRight');
     st.h += turn * 2.1 * dt; const sp = mv * (run2 ? 5.2 : 3.3) * dt; if (sp) { const nx = st.px + Math.sin(st.h) * sp, nz = st.pz - Math.cos(st.h) * sp; let y = floorAt(nx, nz, st.py);
       if (y != null) { st.px = nx; st.pz = nz; st.py = y; } else if ((y = floorAt(nx, st.pz, st.py)) != null) { st.px = nx; st.py = y; } else if ((y = floorAt(st.px, nz, st.py)) != null) { st.pz = nz; st.py = y; }
-      st.bob += Math.abs(sp) * 2.4; if ((st.stepT -= Math.abs(sp)) < 0) { st.stepT = run2 ? 1.5 : 1.1; K.sfx.step(.03); } }
+      st.bob += Math.abs(sp) * 2.4; if ((st.stepT -= Math.abs(sp)) < 0) { st.stepT = run2 ? 1.5 : 1.1; K.sfx.play('shared/shoe', { vol: run2 ? .2 : .14, rate: R(.92, 1.06), fb: () => K.sfx.step(.03) }); } }
     // a train's cab door within reach
     st.board = null; st.prompt = ''; if (L) for (const t of [...L.trains.map(x => x.o), mine]) { const F = t === mine ? mine.userData.F : L.trains.find(x => x.o === t).F; if (!F) continue;
       const dx = F.x + F.s * 2.3 - st.px, dz = F.z + F.s * 1.5 - st.pz; if (dx * dx + dz * dz < 4.8 && Math.abs(st.py - 1.1) < .2) { st.board = t; st.prompt = 'board'; } }
-    if (L && L.open) { toL(L.F, st.px, st.pz, _v); if (_v.x < -21.5 && st.py > 8.5) { st.mode = 'won'; st.endK = 'won'; st.endT = 0; G.overTitle = 'Up into the night'; K.sfx.noise(3, 500, .05, 0, 'lowpass', .5); } } }
+    if (L && L.open) { toL(L.F, st.px, st.pz, _v); if (_v.x < -21.5 && st.py > 8.5) { st.mode = 'won'; st.endK = 'won'; st.endT = 0; G.overTitle = 'Up into the night'; K.sfx.play('shared/wind', { vol: .5, fb: () => K.sfx.noise(3, 500, .05, 0, 'lowpass', .5) }); } } }
 
   // the thing: on the track ahead, at the side, behind you on a platform; gone when the light finds it
   function figAt(x, y, z, face) { const f = W.figure; f.position.set(x, y, z); f.rotation.set(0, face, 0); f.visible = true; }
@@ -165,22 +168,24 @@ export function metro(K) { const { c, LW, LH, clamp, R } = K;
       else if (g.k === 'idle') { g.p -= dt * 1.2; const F = run.F; f.position.set(F.x + F.s * 0, 0, F.z + F.s * -g.p); } }
     if (st.mode === 'cab' && !st.fig) for (const h of HZ) if (h.t === 'fig' && !h.done && st.p > h.p - (h.side ? 70 : 100)) { h.done = true; const F = run.F;
       if (h.side) { figAt(F.x + F.s * 2.75, .9, F.z + F.s * -h.p, F.s > 0 ? 0 : Math.PI); st.fig = { k: 'side', p: h.p, t: 0 }; }
-      else { figAt(F.x, 0, F.z + F.s * -h.p, F.s > 0 ? 0 : Math.PI); st.fig = { k: 'ahead', p: h.p, t: 0 }; } K.sfx.tone(41, 2, 'sine', .05, 0, 38, .5); break; } }
+      else { figAt(F.x, 0, F.z + F.s * -h.p, F.s > 0 ? 0 : Math.PI); st.fig = { k: 'ahead', p: h.p, t: 0 }; } K.sfx.play('shared/boom', { vol: .45, rate: .8, fb: () => K.sfx.tone(41, 2, 'sine', .05, 0, 38, .5) }); break; } }
   // a place on the same floor behind the player, as far round as it can be
   function behind(ds) { for (const d of ds) for (let k = 0; k < 9; k++) { const a = st.h + Math.PI + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .28, x = st.px + Math.sin(a) * d, z = st.pz - Math.cos(a) * d, y = floorAt(x, z, st.py); if (y != null) return [x, y, z]; } return null; }
-  function foot(dt) { st.foot += dt; if (st.foot > 34 && st.foot - dt <= 34) { for (let i = 0; i < 5; i++) K.sfx.step(.014, true); }
-    for (const [T, ds] of [[44, [15, 12, 9]], [57, [8, 6, 4.5]]]) if (st.foot > T && st.foot - dt <= T && !st.fig) { const q = behind(ds); if (q) { figAt(q[0], q[1], q[2], Math.atan2(st.px - q[0], st.pz - q[2])); st.fig = { k: 'foot', t: 0 }; K.sfx.kick(0, .12); } }
-    if (st.foot > 52 && (st.hb = (st.hb || 0) - dt) < 0) { st.hb = st.foot > 62 ? .5 : .85; K.sfx.kick(0, .09); K.sfx.kick(.16, .06); }
+  function foot(dt) { st.foot += dt; if (st.foot > 34 && st.foot - dt <= 34) { const pn = R(-.6, .6); for (let i = 0; i < 5; i++) K.sfx.play('shared/shoe', { vol: .07, rate: R(.78, .86), at: i * .4, pan: pn, fb: () => K.sfx.step(.014, true) }); }/* (steps behind, not hers) */
+    for (const [T, ds] of [[44, [15, 12, 9]], [57, [8, 6, 4.5]]]) if (st.foot > T && st.foot - dt <= T && !st.fig) { const q = behind(ds); if (q) { figAt(q[0], q[1], q[2], Math.atan2(st.px - q[0], st.pz - q[2])); st.fig = { k: 'foot', t: 0 }; K.sfx.play('silo/thud', { vol: .3, rate: R(.5, .6), fb: () => K.sfx.kick(0, .12) }); } }
+    if (st.foot > 52 && (st.hb = (st.hb || 0) - dt) < 0) { st.hb = st.foot > 62 ? .5 : .85; K.sfx.play(st.foot > 62 ? 'silo/heart_fast' : 'silo/heart_slow', { vol: .4, fb: () => { K.sfx.kick(0, .09); K.sfx.kick(.16, .06); } }); }
     if (st.foot > 70) caught('foot'); }
 
   const this_ = {
     overTitle: '', score: 0,
-    init() { G = this; reset(); K.sfx.drone('mDark', { note: 29, type: 'sine', vol: .035, filter: 200 }); K.sfx.drone('mAir', { noise: true, filter: 380, vol: .012 }); K.sfx.preload(['metro/hum', 'metro/depart', 'souterrain/rumble', 'souterrain/brake', 'expo/crash', 'shared/crack']); this.score = 0; },
+    init() { G = this; reset(); K.sfx.loop('souterrain/rumble', { id: 'mDark', vol: .16, rate: .8, xf: 1.2, fb: { note: 29, type: 'sine', vol: .035, filter: 200 } }); K.sfx.loop('souterrain/air', { id: 'mAir', vol: .1, fb: { noise: true, filter: 380, vol: .012 } });/* (the dark and the air: real beds, the made drones while they load) */
+      K.sfx.preload(['metro/squelch', 'metro/knock', 'metro/groan', 'metro/door_out', 'metro/door_board', 'metro/rubble', 'metro/bigsplash', 'metro/water', 'silo/stinger', 'silo/whoosh', 'silo/thud', 'silo/heart_slow', 'silo/heart_fast', 'shared/shoe', 'shared/wind', 'shared/boom', 'shared/breaker', 'free/drip']); K.sfx.preload(['metro/hum', 'metro/depart', 'souterrain/rumble', 'souterrain/brake', 'expo/crash', 'shared/crack']); this.score = 0; },
     attract(dt) { G = this; if (!S) build(); if (!st.demo) { reset(); st.demo = true; st.mode = 'attract'; radio.q.length = 0; st.toastT = 0; for (const h of HZ) if (h.t !== 'crack' && h.t !== 'water' && h.t !== 'board') h.gone = true; st.p = 30; }
       st.t += dt; st.v = 9; st.p += st.v * dt; if (st.p > run.kEnd * D - 30) st.p = 30; sync(st.p); view(dt); lights(); S.draw(K); },
     step(dt) { G = this; st.t += dt; st.toastT -= dt; st.flick -= dt; st.shock = Math.max(0, st.shock - dt); st.dustA += (.35 - st.dustA) * dt * .3; st.autoMap -= dt;
       // the radio: one line at a time, typed, then held
-      if (radio.cur) { const done = radio.n >= radio.cur.length; radio.n += dt * 34; if ((radio.n | 0) % 3 === 0 && !done && Math.random() < .3) K.sfx.noise(.02, 3200, .006); if (done && (radio.hold += dt) > 2.4) { radio.cur = null; radio.gap = .7; } }
+      if (radio.cur) { const done = radio.n >= radio.cur.length; radio.n += dt * 34; if (K.sfx.has('free/radiostatic')) { if (!done !== !!radio.st) { radio.st = !done; if (done) K.sfx.loop('mRadio', null); else K.sfx.loop('free/radiostatic', { id: 'mRadio', vol: .05, xf: .5 }); } }/* (the walkie's hiss under the words: real radio static) */
+        else if ((radio.n | 0) % 3 === 0 && !done && Math.random() < .3) K.sfx.noise(.02, 3200, .006); if (done && (radio.hold += dt) > 2.4) { radio.cur = null; radio.gap = .7; } }
       else if (radio.q.length && (radio.gap -= dt) <= 0) { radio.cur = radio.q.shift(); radio.n = 0; radio.hold = 0; crackle(); if (radio.cur.indexOf(st.exit) >= 0 && st.known !== true) { st.known = true; st.autoMap = 4; if (L && L.name === st.exit) { const k = L.k; if (st.mode !== 'foot') { unlayout(); L = layout(k); } else L.open = true; } } }
       if (!st.known && !radio.cur && !radio.q.length && st.t > 6) { radio.gap = 5; say(`Night crew. ${st.exit} is open. The stairs held.`); say(`Get to ${st.exit}. Mind the tunnels.`); st.known = 'soon'; }
       if (st.known === true && !st.r7 && (st.passed >= 3 || st.t > 120)) { st.r7 = true; say('Cameras show someone on the tracks near you.'); say('We have nobody else down there.'); for (let k = 0; k < run.kEnd; k++) if (Math.random() < .35) HZ.push({ t: 'fig', p: k * D + 60 + Math.random() * 60, side: Math.random() < .5 }); }
@@ -195,11 +200,11 @@ export function metro(K) { const { c, LW, LH, clamp, R } = K;
           if (st.known === true && nm === st.exit && !st.r9) { st.r9 = true; say('We see your lamp. Keep coming.'); } }
         // the track: fallen concrete, cracks, water, the end
         for (const h of HZ) { if (h.gone) continue;
-          if (h.t === 'deb' && !h.hit && st.p >= h.p - 2.2) { if (st.v > SLOW) return crash(); h.hit = 1; st.v = Math.min(st.v, 1.4); K.shake = .5; K.sfx.play('shared/crack', { vol: .5 }); K.sfx.noise(1.2, 400, .06, 0, 'lowpass', .8); }
+          if (h.t === 'deb' && !h.hit && st.p >= h.p - 2.2) { if (st.v > SLOW) return crash(); h.hit = 1; st.v = Math.min(st.v, 1.4); K.shake = .5; K.sfx.play('shared/crack', { vol: .5 }); K.sfx.play('metro/rubble', { vol: .55, fb: () => K.sfx.noise(1.2, 400, .06, 0, 'lowpass', .8) }); }
           if (h.t === 'deb' && h.hit && st.p > h.p + 2) { h.gone = true; dropObj(h); }
           if (h.t === 'deb' && h.hit && st.p >= h.p - 2.2 && st.p < h.p + 2) st.v = Math.min(st.v, 1.6);
           if (h.t === 'crack' && !h.fell && st.p > h.p && st.p < h.p + 40 && st.v > SLOW) { h.fell = true; const p = st.p + 24 + st.v * .9; HZ.push({ t: 'deb', p }); K.shake = .6; rumble(); st.dustA = .8; }
-          if (h.t === 'water' && !h.trip && st.p > h.p && st.p < h.p + 40) { if (st.v > SLOW) { h.trip = true; st.pOff = 4.5; st.flick = .5; K.shake = .4; K.sfx.noise(1.4, 1200, .08, 0, 'bandpass', .6); K.sfx.tone(120, .3, 'square', .04, .1, 40); } else if (st.v > 1 && (st.sw = (st.sw || 0) - dt) < 0) { st.sw = .5; K.sfx.noise(.4, 700, .02, 0, 'bandpass', 1); } } }
+          if (h.t === 'water' && !h.trip && st.p > h.p && st.p < h.p + 40) { if (st.v > SLOW) { h.trip = true; st.pOff = 4.5; st.flick = .5; K.shake = .4; K.sfx.play('metro/bigsplash', { vol: .55, fb: () => K.sfx.noise(1.4, 1200, .08, 0, 'bandpass', .6) }); K.sfx.play('shared/breaker', { vol: .4, at: .12, fb: () => K.sfx.tone(120, .3, 'square', .04, .1, 40) }); }/* (the water trips the power) */ else if (st.v > 1 && (st.sw = (st.sw || 0) - dt) < 0) { st.sw = .5; K.sfx.play('metro/water', { vol: .16, rate: R(.9, 1.05), gap: 2.3, fb: () => K.sfx.noise(.4, 700, .02, 0, 'bandpass', 1) }); } } }
         const pEnd = run.kEnd * D + 69; if (st.p >= pEnd) { if (st.v > SLOW) return crash(); st.p = pEnd; st.v = 0; K.shake = .3; }
         // standing still in a tunnel: knocks, then something in the light, coming
         if (st.v < .3 && stopZone() < 0) { st.idle += dt; if (st.idle > 12 && st.idle - dt <= 12) knock(); if (st.idle > 22 && !st.fig) { st.fig = { k: 'idle', p: st.p + 30, t: 0 }; figAt(0, 0, 0, run.F.s > 0 ? 0 : Math.PI); sting(); } if (st.idle > 36) caught('cab'); }

@@ -4,7 +4,7 @@
 //  Miko's ears twitch, phonepose.js), the score and best at the top, the end card, a best kept in the phone's settings, and Miko drawn
 //  in code from the side and from above. Nothing here is allocated per frame but the odd gradient.
 // ============================================================================
-import { AU } from '../audio.js';
+import { AU, recPlay, recSeq, MBOX } from '../audio.js';
 import { PP } from './phonepose.js';
 
 export const FONT = (w, px) => `${w} ${Math.round(px)}px Inter, "Helvetica Neue", Arial, sans-serif`;
@@ -17,6 +17,16 @@ export function sfx(kind) { PP.ear = 1; const c = AU.ctx; if (!c || !AU.on || !A
     g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(v, t + at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + at + d); o.connect(g); g.connect(AU.sfx); o.start(t + at); o.stop(t + at + d + 0.03); };
   const puff = (d, f, v, at = 0) => { const nb = AU.noise; if (!nb) return; const n = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); n.buffer = nb; fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = 1.2;
     g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(v, t + at + d * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + at + d); n.connect(fl); fl.connect(g); g.connect(AU.sfx); n.start(t + at, Math.random()); n.stop(t + at + d + 0.03); };
+  /* (2026-12-21: real takes first, the made ones while they load or where there is none (yuck): BigSoundBank CC0 and Kenney CC0, the music box's notes for the
+     little tunes; the game's own takes for her bark, steps, jump and the pigeons) */
+  const M = MBOX, rp = (n, vol, o = {}) => recPlay(n, { vol, vary: 0.05, ...o }), sq = (L, vol) => recSeq(L, { vol, wet: 0.2 });
+  const real = { catch: () => rp('kibble', 0.12), gold: () => sq([[M.c5, 0, 1, 2], [M.ds5, 0.05, 0.9, 2], [M.f5, 0.1, 0.85, 2], [M.g5, 0.15, 0.8, 2]], 0.03),
+    jump: () => rp('jump', 0.3), land: () => rp('land', 0.08), coo: () => rp('coo', 0.1), step: () => rp('step', 0.8, { vary: 0.08 }),
+    sniff: () => rp('nose', 0.09, { rate: 1.05 }) && (rp('nose', 0.08, { at: 0.1 }), rp('nose', 0.07, { at: 0.2, rate: 0.95 }), true),
+    find: () => sq([[M.c5, 0], [M.ds5, 0.08], [M.g5, 0.16]], 0.05), throw: () => rp('swish', 0.06, { rate: 1.1 }), thud: () => rp('kick', 0.12),
+    bark: () => rp('bark', 0.16, { rate: 1.22 }), warm: () => rp('warm', 0.05), hum: () => rp('vacuum', 0.04),
+    over: () => sq([[M.g5, 0], [M.ds5, 0.14], [M.c5, 0.28]], 0.05), best: () => sq([[M.c5, 0], [M.ds5, 0.07], [M.f5, 0.14], [M.g5, 0.21], [M.gs4, 0.28, 1, 2]], 0.05) }[kind];
+  if (kind !== 'yuck' && (real ? real() : rp('tap', 0.05))) return;
   switch (kind) {
     case 'catch': tone(660, 990, 0.08, 0.05); tone(990, 1320, 0.1, 0.03, 0.05); break;
     case 'gold': for (let i = 0; i < 4; i++) tone(880 * Math.pow(1.26, i), 880 * Math.pow(1.26, i), 0.12, 0.03, i * 0.05); break;

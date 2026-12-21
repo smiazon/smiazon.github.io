@@ -6,7 +6,7 @@
 // ============================================================================
 import { register } from '../inventory.js';
 import { S, THREE, scene, camera, groundAt } from '../core.js';
-import { AU } from '../audio.js';
+import { AU, recPlay } from '../audio.js';
 import { dog, cats, critters, birds } from '../actors.js';
 import { APT } from '../world.js';
 import { camRay, camColReady } from '../camcol.js';
@@ -20,7 +20,7 @@ function build() { if (L.g) return L.g; const g = new THREE.Group(); g.userData.
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
   const beam = new THREE.Line(bg, new THREE.LineBasicMaterial({ color: 0xff4038, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending })); beam.frustumCulled = false; g.add(beam); L.beam = beam;
   return L.g = g; }
-function click(f = 2600) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; const t = c.currentTime, n = c.createBufferSource(); n.buffer = AU.noise; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 4;
+function click(f = 2600) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; if (recPlay('penclick', { vol: 0.08, rate: f > 2000 ? 1.08 : 0.94, vary: 0.03 })) return;/* (2026-12-21: a real pen-light's click first, BigSoundBank CC0) */ const t = c.currentTime, n = c.createBufferSource(); n.buffer = AU.noise; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 4;
   const g = c.createGain(); g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03); n.connect(bp); bp.connect(g); g.connect(AU.sfx || AU.master || c.destination); n.start(t, Math.random()); n.stop(t + 0.04); }
 function on() { build(); scene.add(L.g); L.on = true; click(); loop(); }
 function off() { if (!L.on) return; L.on = false; if (L.g) scene.remove(L.g); click(1800); }

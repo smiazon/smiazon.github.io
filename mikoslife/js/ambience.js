@@ -53,12 +53,13 @@ const EXT = /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
 const BED_LUFS = { 'audio/ambience/canal.mp3': -25.4, 'audio/ambience/city.mp3': -20.2, 'audio/ambience/cobble.mp3': -24.7, 'audio/ambience/open.mp3': -14.0, 'audio/ambience/park.mp3': -15.4,
   'audio/ambience/plaza.mp3': -27.7, 'audio/ambience/port.mp3': -23.1, 'audio/ambience/water.mp3': -25.4, 'audio/free/ambience/cafe.m4a': -22.1, 'audio/free/ambience/city.m4a': -21.1,
   'audio/free/ambience/fair.m4a': -22.1, 'audio/free/ambience/highway.m4a': -21.1, 'audio/free/ambience/marina.m4a': -22.5, 'audio/free/ambience/park.m4a': -24.0,
-  'audio/free/ambience/traffic.m4a': -21.1, 'audio/free/ambience/underpass.m4a': -21.1 };
+  'audio/free/ambience/traffic.m4a': -21.1, 'audio/free/ambience/underpass.m4a': -21.1, 'audio/free/ambience/plaza.m4a': -18.9 };
 const bedTrim = path => { const L = BED_LUFS[path]; return L === undefined ? 1 : Math.max(0.3, Math.min(1.26, Math.pow(10, (-22 - L) / 20))); };
 const beds = {};            // id -> { el, g, quiet }
 const shots = {};           // one-shot id -> url
 let found = false, probeT = 0, W = null, hornT = 40, LOUD = 0.3;
-/* the owner's squares recording (plaza) has children's voices in it: it plays on 1 visit in 20, otherwise the synth crowd stands in */
+/* the owner's squares recording (plaza) has children's voices in it: it plays on 1 visit in 20, otherwise a real crowd stands in (2026-12-21: audio/free/ambience/plaza,
+   a crowd of 50-60 people, BigSoundBank CC0; the synth crowd only if neither is there) */
 const RARE = { plaza: 0.05 };
 const SYN = { water: 0, traffic: 0, highway: 0, crowd: 0, crickets: 1 };
 
@@ -68,10 +69,11 @@ async function discover() {
   found = true;
   /* the owner's own beds first, then the free ones that ship with the game (audio/free/ambience, CC0 / CC BY: audio/free/CREDITS.md) */
   const files = [...(await listDir('audio/ambience')).map(f => ['audio/ambience/', f]), ...(await listDir('audio/free/ambience')).map(f => ['audio/free/ambience/', f])];
-  for (const [dir, f] of files) { const id = f.replace(EXT, '').toLowerCase(); if (!SOUND_BEDS.includes(id) || beds[id]) continue;
-    const el = new Audio(dir + encodeURIComponent(f)); el.loop = true; el.preload = 'metadata'; el.crossOrigin = 'anonymous';
-    const src = AU.ctx.createMediaElementSource(el), g = AU.ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(AU.amb);
-    beds[id] = { el, g, quiet: 99, trim: bedTrim(dir + f) }; }
+  const bed = (dir, f) => { const el = new Audio(dir + encodeURIComponent(f)); el.loop = true; el.preload = 'metadata'; el.crossOrigin = 'anonymous';
+    const src = AU.ctx.createMediaElementSource(el), g = AU.ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(AU.amb); return { el, g, quiet: 99, trim: bedTrim(dir + f) }; };
+  for (const [dir, f] of files) { const id = f.replace(EXT, '').toLowerCase(); if (!SOUND_BEDS.includes(id)) continue;
+    if (beds[id]) { if (RARE[id] && dir === 'audio/free/ambience/' && !beds[id].alt) beds[id].alt = bed(dir, f); continue; }/* (the free one stands in on the visits the owner's rare one sits out) */
+    beds[id] = bed(dir, f); }
   AU.bedRec = beds;/* (audio.js: the always-on synth hum gives way to a recorded city bed) */
   for (const f of await listDir('audio/oneshots')) shots[f.replace(EXT, '').toLowerCase()] = 'audio/oneshots/' + encodeURIComponent(f);
   const ids = Object.keys(beds); console.info('[ambience] recorded beds:', ids.length ? ids.join(', ') : 'none yet (using synthesized layers)', Object.keys(shots).length ? '· one-shots: ' + Object.keys(shots).join(', ') : '');
@@ -89,7 +91,7 @@ export function updateAmbience(dt, x, z, y) {
   if (probeT <= 0 || !W) {
     probeT = 0.25; W = soundProbe(x, z, y); LOUD = loudAt(x, z, W);
     // synthesized fallback layers follow the same map, muted wherever a recording covers that sound
-    const has = id => !!beds[id] && !beds[id].off, v = (...ids) => Math.max(0, ...ids.filter(i => !has(i)).map(i => W[i]));
+    const has = id => !!beds[id] && (!beds[id].off || !!beds[id].alt), v = (...ids) => Math.max(0, ...ids.filter(i => !has(i)).map(i => W[i]));
     AU.water = v('water', 'open', 'canal', 'marina');
     AU.traffic = v('traffic') * 0.6 * (0.35 + 1.4 * LOUD); AU.loud = LOUD; AU.art = artAt(x, z); AU.W = W;
     AU.highway = v('highway');
@@ -108,6 +110,7 @@ export function updateAmbience(dt, x, z, y) {
     const lb = LOUD_BED[id], b = beds[id]; let target = AU.on ? W[id] * BED_INFO[id].gain * b.trim * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) * todBed(id) : 0;
     if (id === 'park' && S.dreamOn) target = 0;/* (2026-12-13, the owner: the park's birds not in the dream: dream.js) */
     if (RARE[id] && b.el.src.includes('audio/ambience/')) { if (target > 0.004) { if (b.off === undefined) { b.off = Math.random() >= RARE[id]; probeT = 0; } b.away = 0; } else if ((b.away = (b.away || 0) + dt) > 20) b.off = undefined;/* (a new visit, a new roll) */
+      const A = b.alt; if (A) { const at = b.off ? target * A.trim / b.trim : 0; A.g.gain.setTargetAtTime(at, t, 0.8); if (at > 0.004) { A.quiet = 0; if (A.el.paused) { if (isFinite(A.el.duration) && A.el.duration > 30) A.el.currentTime = Math.random() * (A.el.duration - 20); A.el.play().catch(() => {}); } } else if ((A.quiet += dt) > 8 && !A.el.paused) A.el.pause(); }
       if (b.off) target = 0; }
     b.g.gain.setTargetAtTime(target, t, 0.8);
     if (target > 0.004) { b.quiet = 0; if (b.el.paused) { if (isFinite(b.el.duration) && b.el.duration > 30) b.el.currentTime = Math.random() * (b.el.duration - 20); b.el.play().catch(() => {}); } }

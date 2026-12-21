@@ -426,7 +426,7 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
   function crumb() { if (trail.n >= TR.length) { for (let i = 0; i < TR.length - 100; i++) Object.assign(TR[i], TR[i + 100]); trail.n -= 100; pr.i = Math.max(0, pr.i - 100); } const c = TR[trail.n++]; c.x = P.x; c.z = P.z; c.s = P.s; c.yaw = P.yaw; }
   const atS = s => { for (let i = trail.n - 1; i >= 0; i--) if (TR[i].s <= s) return TR[i]; return TR[0]; };
   // the recordings (CC0, audio/tv/silo and shared): the bins' air, the horror bed, her breath, a heart, doors, metal steps, creaks and thuds
-  const REC = ['silo/drone', 'silo/breath', 'silo/heart_slow', 'silo/heart_fast', 'silo/stinger', 'silo/door_open', 'silo/door_close', 'silo/step', 'silo/creak', 'silo/thud', 'shared/switch', 'shared/wind', 'silo/blower', 'silo/match', 'silo/whisper', 'silo/whoosh', 'silo/bowed', 'silo/glass', 'shared/chime_d5'];
+  const REC = ['shared/pant', 'free/drip', 'silo/chair', 'shared/breaker', 'shared/flicker', 'silo/drone', 'silo/breath', 'silo/heart_slow', 'silo/heart_fast', 'silo/stinger', 'silo/door_open', 'silo/door_close', 'silo/step', 'silo/creak', 'silo/thud', 'shared/switch', 'shared/wind', 'silo/blower', 'silo/match', 'silo/whisper', 'silo/whoosh', 'silo/bowed', 'silo/glass', 'shared/chime_d5'];
   const quiet = () => { X.music.stop(); X.loop('silo/drone', null); X.loop('silo/breath', null); };
   function lose(self) { if (st.ph !== 'play') return; st.ph = 'lose'; st.pt = 0; self.overTitle = 'Caught'; st.jolt = 1; E.mode = 'catch'; X.play('silo/stinger', { vol: 1, rate: .85, fb: () => { X.noise(2.4, 2400, .1, 0, 'bandpass', .5, 300); X.tone(220, 2.4, 'sine', .06, 0, 40); } }); quiet(); X.loop('silo_hum', null); }
   function win(self) { st.ph = 'win'; st.pt = 0; self.overTitle = 'Outside'; const bonus = 1000 + Math.max(0, 300 - Math.round(st.t)) * 4; self.score += bonus; X.play('silo/door_open', { vol: .7, rate: .7, fb: () => { X.noise(1.2, 500, .08, 0, 'lowpass'); X.kick(0, .2); } }); quiet(); X.loop('silo_hum', null); X.loop('shared/wind', { vol: .45, xf: 1.2, fb: { noise: true, filter: 900, vol: .03 } }); }
@@ -465,7 +465,7 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
       // the steps that are not hers: a beat behind, and two more after she stops
       if (echo.tail > 0 && echo.n <= 0 && !P.moving && echo.q.every(q => q === 0)) { echo.q[0] = st.t + .45; echo.q[1] = st.t + 1.05; echo.tail = 0; }
       for (let i = 0; i < 4; i++) if (echo.q[i] && st.t >= echo.q[i]) { echo.q[i] = 0; X.play('silo/step', { vol: .1, rate: R(.74, .82), pan: R(-.25, .25), fb: () => X.step(.012, true) }); }
-      if (P.stam < .25 && (st.pant -= dt) < 0) { st.pant = .42; X.noise(.2, 1300, .018, 0, 'bandpass', 1.4, 900); }
+      if (P.stam < .25 && (st.pant -= dt) < 0) { st.pant = .42; X.play('shared/pant', { vol: .16, rate: R(1.02, 1.12), gap: 2.1, fb: () => X.noise(.2, 1300, .018, 0, 'bandpass', 1.4, 900) }); }/* (out of breath: a real man panting, CC0; one take at a time) */
       P.cover = nearCover(); P.hidden = P.still > .8 && (!P.torch || P.cover);
       P.noise = P.hidden ? 0 : P.run ? 13 : Math.abs(P.spd) > .3 ? (P.cover ? 3.4 : 4.6) : 0; P.warm = P.torch ? (P.cover ? 3 : 6.5) : 0;
       // the torch on the floor, the notes, the way down, the door
@@ -477,7 +477,7 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
         st.push = (st.push || 0) + dt; for (const d of B.door) d.rotation.y = (d.position.z > 0 ? 1 : -1) * st.push * .12; if (st.push > 1.5) return win(this); } else if (st.push > 0) { st.push = Math.max(0, st.push - dt * .5); for (const d of B.door) d.rotation.y = (d.position.z > 0 ? 1 : -1) * st.push * .12; }
       director(dt, this); if (st.ph !== 'play') return;
       // the building: drips, far groans of steel, creaks, thuds, her heartbeat when she nears
-      if ((st.drip -= dt) < 0) { st.drip = R(1.2, 3.6); const f0 = R(1500, 2600); X.tone(f0, .05, 'sine', .016, 0, f0 * .55, .002); X.tone(f0 * .9, .04, 'sine', .006, .16, f0 * .5, .002); X.noise(.04, 4000, .004, 0, 'highpass'); }
+      if ((st.drip -= dt) < 0) { st.drip = R(1.2, 3.6); const f0 = R(1500, 2600); X.play('free/drip', { vol: .1, rate: R(.75, 1.15), pan: R(-.8, .8), fb: () => { X.tone(f0, .05, 'sine', .016, 0, f0 * .55, .002); X.tone(f0 * .9, .04, 'sine', .006, .16, f0 * .5, .002); X.noise(.04, 4000, .004, 0, 'highpass'); } }); }
       if ((st.groan -= dt) < 0) { st.groan = R(8, 16); X.play('silo/bowed', { vol: .1, rate: R(.32, .45), pan: R(-.9, .9), fb: () => X.tone(R(48, 70), 2.4, 'sawtooth', .008, 0, R(36, 46), .6) }); }
       if ((st.creak -= dt) < 0) { st.creak = R(4, 11); X.play('silo/creak', { vol: .16, rate: R(.6, .9), pan: R(-.8, .8), fb: () => { X.tone(R(60, 110), R(.5, 1.1), 'sawtooth', .01, 0, R(40, 70), .25); X.noise(.6, R(200, 500), .012, .1, 'bandpass', 3); } }); }
       if ((st.thud -= dt) < 0) { st.thud = R(9, 20); X.play('silo/thud', { vol: .26, rate: R(.45, .6), pan: R(-.6, .6), fb: () => { X.kick(0, .1); X.noise(.5, 140, .05, 0, 'lowpass'); } }); }
@@ -506,7 +506,7 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
     if (F.her === 'none') { // ---------- the gallery: nothing to see; her steps answered, a chair moved
       if (P.x > 11 && !st.echo0) { st.echo0 = 1; echo.n = 7; }
       if (P.x > 18 && !st.moved) { const cx = P.x - 6, cz = clamp(P.z, -4, 1.6); if (look(cx, cz) < -.3 && look(3.2, 1.6) < -.2 && !blocked(cx, cz)) { st.moved = 1; B.chair.position.set(cx, 0, cz); B.chair.rotation.set(0, Math.atan2(cx - P.x, cz - P.z), 0); B.sun.shadow.needsUpdate = true;/* (his chair, behind her now, facing her) */
-        X.play('silo/creak', { vol: .22, rate: 1.35, pan: panOf(cx, cz), fb: () => X.noise(.7, 420, .05, 0, 'bandpass', 2, 260) }); X.noise(.6, 380, .03, .05, 'bandpass', 3, 240); } } }
+        X.play('silo/creak', { vol: .22, rate: 1.35, pan: panOf(cx, cz), fb: () => X.noise(.7, 420, .05, 0, 'bandpass', 2, 260) }); X.play('silo/chair', { vol: .3, at: .05, pan: panOf(cx, cz), fb: () => X.noise(.6, 380, .03, .05, 'bandpass', 3, 240) }); } } }/* (his chair dragged on the floor, CC0) */
     if (F.her === 'glimpse') { // ---------- the conveyors: a shape at the far end, gone when lit; others at the edge of the light; prints behind
       if (!st.stand && ft > 1.2 && P.x < 30.5) { st.stand = 1; appear(F.stand[0], F.stand[1], 'stand', .05); E.a = 0; }
       if (E.on && E.mode === 'stand') { const d = Math.hypot(E.x - P.x, E.z - P.z); if (lit(E.x, E.z, 12) || d < 6) dissolve(true); else if (look(E.x, E.z) < .2 && E.t > 4 && E.seen) dissolve(false); if (look(E.x, E.z) > .7) E.seen = 1; }
@@ -532,7 +532,7 @@ export function silo(K) { const { c, LW, LH, clamp, lerp, R, hash } = K, X = K.s
   // ---------- the ground floor: the lamps go, she is there, then she hunts
   function huntStep(dt, self) { const ft = st.ft;
     if (st.lampsOut < 0 && (P.x < 30 || ft > 12)) { st.lampsOut = 0; st.lo = 0; }
-    if (st.lampsOut >= 0 && st.lampsOut < 3 && (st.lo -= dt) < 0) { const order = [0, 1, 2], i = order[st.lampsOut++]; B.lights[i].userData.base = 0; st.lo = .32; X.kick(0, .05); X.noise(.25, 900, .03, 0, 'bandpass', 2); X.tone(120, .3, 'sawtooth', .01, 0, 50); if (st.lampsOut === 3) st.lo = .5; }
+    if (st.lampsOut >= 0 && st.lampsOut < 3 && (st.lo -= dt) < 0) { const order = [0, 1, 2], i = order[st.lampsOut++]; B.lights[i].userData.base = 0; st.lo = .32; X.play('shared/breaker', { vol: .3, rate: R(.9, 1.05), fb: () => X.kick(0, .05) }); X.play('shared/flicker', { vol: .2, at: .04, fb: () => { X.noise(.25, 900, .03, 0, 'bandpass', 2); X.tone(120, .3, 'sawtooth', .01, 0, 50); } });/* (a lamp's breaker, its bulb dying, CC0) */ if (st.lampsOut === 3) st.lo = .5; }
     if (st.lampsOut === 3 && !st.scare && (st.lo -= dt) < 0) { // the one real scare: she rises at the edge of the light
       let placed = false; for (const [a, r] of [[.3, 4.4], [-.3, 4.4], [.5, 3.6], [-.5, 3.6], [0, 5]]) { const x = P.x + Math.sin(P.yaw + a) * r, z = P.z + Math.cos(P.yaw + a) * r; if (!blocked(x, z)) { appear(x, z, 'rise', .18); placed = true; break; } }
       if (!placed) appear(P.x - Math.sin(P.yaw) * 4, P.z - Math.cos(P.yaw) * 4, 'rise', .18);

@@ -21,7 +21,7 @@ import { S, THREE, camera, clamp, damp, FLATU, renderer, scene } from './core.js
 import { APT, maskAt, M as MM, LANDMARKS } from './world.js';
 import { dog, moveToPose, doBark } from './actors.js';
 import { countBark } from './progress.js';
-import { AU, recPlay, occIn } from './audio.js';
+import { AU, recPlay, recSeq, MBOX, occIn } from './audio.js';
 import { FURN } from './homefurn.js';
 import { addInteraction, ACT, stopAct } from './flatact.js';
 import { TOD } from './daytime.js';
@@ -53,6 +53,8 @@ function env(c, g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exp
 function tone(f, d, peak, type = 'triangle', at = 0, f1 = f, dest) { const c = AU.ctx, o0 = out(); if (!o0) return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f1 !== f) o.frequency.exponentialRampToValueAtTime(f1, t + d);
   env(c, g, t, Math.min(0.01, d * 0.2), peak, d); o.connect(g); g.connect(dest || o0); o.start(t); o.stop(t + d + 0.05); }
 const click = () => { if (!recPlay('click', { vol: 0.06, rate: 1.25, vary: 0.04 })) tone(1700, 0.03, 0.02); };
+/* (2026-12-21: the call's ring, its connect and its hang-up on a real music box, BigSoundBank CC0; the tones while it loads) */
+const mb = (L, vol = 0.03) => { const o = out(); return !!o && recSeq(L, { vol, dest: o }); };/* (through the studio's walls, as the tones) */
 
 // ---------------------------------------------------------------- the view: the desktop over the room
 const css = document.createElement('style'); css.textContent = `
@@ -403,12 +405,12 @@ export const ZM = { ph: 'list', t: 0, slip: false, b: 'evening', q: [], line: nu
 const pick = (A, not) => { if (A.length < 2) return 0; let i; do i = (Math.random() * A.length) | 0; while (i === not); return i; };
 function zmStart() { Object.assign(ZM, { ph: 'list', t: 0, slip: true, q: [], line: null, barkT: 0, surpT: 0, ringN: 0, callT: 0, ripple: -1, bye: false, endT: 0, laughT: 0, leanT: 0 }); ZM.b = bucket(hourNow()); }
 function zmConnect() { ZM.ph = 'call'; ZM.callT = 0; ZM.sleepy = ZM.b === 'late' ? 6 : ZM.b === 'lateeve' || ZM.b === 'dawn' ? 2.5 : 0; ZM.bye = false; ZM.endT = 0; ZM.leanT = 2.6; ZM.hic = 0; ZM.hicT = 5 + Math.random() * 5;
-  const V = LINES[ZM.b], vi = pick(V, ZM.last[ZM.b] ?? -1); ZM.last[ZM.b] = vi; const t = spoken(); ZM.q = V[vi].map(s => s.replaceAll('{t}', t)); ZM.lt = -1.1; ZM.surpT = 1.2; tone(660, 0.12, 0.03, 'sine'); tone(990, 0.16, 0.03, 'sine', 0.1); }
+  const V = LINES[ZM.b], vi = pick(V, ZM.last[ZM.b] ?? -1); ZM.last[ZM.b] = vi; const t = spoken(); ZM.q = V[vi].map(s => s.replaceAll('{t}', t)); ZM.lt = -1.1; ZM.surpT = 1.2; if (!mb([[MBOX.c5, 0, 1], [MBOX.g5, 0.1, 0.9]])) { tone(660, 0.12, 0.03, 'sine'); tone(990, 0.16, 0.03, 'sine', 0.1); } }
 function zmSay(s, front) { if (front) ZM.q.unshift(s); else ZM.q.push(s); }
 function zmBark() { if (ZM.ph !== 'call' || ZM.barkT > 0.4) return; ZM.barkT = 1; dog.happyT = Math.max(dog.happyT || 0, 1.5); doBark(); countBark();/* (the game's own bark: her jaw, ears and head in the live view, the ring, the sound) */
   const night = ZM.b === 'late' || ZM.b === 'lateeve', A = night && Math.random() < 0.6 ? BARK_N : BARK, i = pick(A, A === BARK ? ZM.lastB : -1); if (A === BARK) ZM.lastB = i; ZM.surpT = 0.9; ZM.leanT = 1.1; if (A === BARK && Math.random() < 0.7) ZM.laughT = 1.4; zmSay(A[i], true); }
 // the call ends (she hangs up after her goodbye, or C / the red button): the call-ended card, then back to the list; quiet when the window's closing anyway
-function zmHang(show, who = 'you') { const s = Math.floor(ZM.callT), had = ZM.ph === 'call'; ZM.slip = false; ZM.q = []; ZM.line = null; ZM.mouth = 0; tone(520, 0.14, 0.03, 'sine'); tone(390, 0.18, 0.03, 'sine', 0.12); selfFree();
+function zmHang(show, who = 'you') { const s = Math.floor(ZM.callT), had = ZM.ph === 'call'; ZM.slip = false; ZM.q = []; ZM.line = null; ZM.mouth = 0; if (!mb([[MBOX.ds5, 0, 1], [MBOX.as4, 0.12, 0.9]])) { tone(520, 0.14, 0.03, 'sine'); tone(390, 0.18, 0.03, 'sine', 0.12); } selfFree();
   if (show) { ZM.ph = 'ended'; ZM.endT = 0; ZM.endS = had ? s : -1; ZM.who = who; } else ZM.ph = 'list'; return had ? s : -1; }
 function zmTick(dt) { ZM.t += dt; ZM.barkT = Math.max(0, ZM.barkT - dt); ZM.surpT = Math.max(0, ZM.surpT - dt); ZM.sleepy = Math.max(0, ZM.sleepy - dt);
   if (ZM.ph === 'list' && ZM.slip) {/* the paw: drifting to the corner, a slip, a click on Nadia's call */
@@ -416,7 +418,7 @@ function zmTick(dt) { ZM.t += dt; ZM.barkT = Math.max(0, ZM.barkT - dt); ZM.surp
     if (t < 1.1) { const e = t / 1.1, s = e * e * (3 - 2 * e); p = [A[0] + (B[0] - A[0]) * s, A[1] + (B[1] - A[1]) * s + Math.sin(e * PI) * 30]; }
     else if (t < 1.35) { const e = (t - 1.1) / 0.25; p = [B[0] + (C[0] - B[0]) * e * e, B[1] + (C[1] - B[1]) * e * e]; } else p = C;
     ZM.paw = p; if (t > 1.38 && ZM.ripple < 0) { ZM.ripple = 0; click(); } if (ZM.ripple >= 0) ZM.ripple += dt; if (t > 1.9) { ZM.ph = 'ring'; ZM.t = 0; ZM.slip = false; } }
-  else if (ZM.ph === 'ring') { if (ZM.t > ZM.ringN * 1.6 + 0.15) { ZM.ringN++; tone(880, 0.22, 0.03, 'sine'); tone(660, 0.3, 0.03, 'sine', 0.24); } if (ZM.t > 4.4) zmConnect(); }
+  else if (ZM.ph === 'ring') { if (ZM.t > ZM.ringN * 1.6 + 0.15) { ZM.ringN++; if (!mb([[MBOX.g5, 0, 1], [MBOX.ds5, 0.24, 0.9]])) { tone(880, 0.22, 0.03, 'sine'); tone(660, 0.3, 0.03, 'sine', 0.24); } } if (ZM.t > 4.4) zmConnect(); }
   else if (ZM.ph === 'ended') { ZM.endT += dt; if (ZM.endT > 2.8) ZM.ph = 'list'; }
   else if (ZM.ph === 'call') { ZM.callT += dt;
     if ((ZM.blinkT -= dt) < 0) { ZM.blink = 0.16; ZM.blinkT = 2.2 + Math.random() * 3.4; if (Math.random() < 0.15) ZM.blinkT = 0.25; } ZM.blink = Math.max(0, ZM.blink - dt);
@@ -1056,7 +1058,7 @@ function closePC() { const P = PC.cur; PC.open = false; SM.open = false; DK.bi =
     P.mir.m.visible = true; drawMirror(P, true); } }
 function openWin(P, id) { P.win = id; P.winT = 0; PC.dirty = true; click(); if (id === 'zoomies') zmStart(); if (id === 'makko') makkoOpen(); if (id === 'dev') devOpen(); if (id === 'bg') WP.sel = WP[P.id]; if (APPS[id].open) APPS[id].open(P); }
 function closeWin(P, quiet) { const w = P.win; if (!w) return; if (APPS[w].close) APPS[w].close(); if (w === 'zoomies' && (ZM.ph === 'call' || ZM.ph === 'ring')) { const s = zmHang(false); if (!quiet) { PC.toast = s >= 0 ? `Call ended  ${durS(s)}` : 'Call cancelled'; PC.toastT = 2.4; } }
-  P.win = null; if (!quiet) tone(700, 0.05, 0.015); if (w === 'zoomies') { ZM.slip = false; ZM.ph = 'list'; selfFree(); }
+  P.win = null; if (!quiet && !recPlay('click', { vol: 0.05, rate: 0.9, vary: 0.04 })) tone(700, 0.05, 0.015); if (w === 'zoomies') { ZM.slip = false; ZM.ph = 'list'; selfFree(); }
   if (w === 'sheets') shCommit(); if (w === 'makko' && MK.con) MK.con.sleep(); if (w === 'dev') devClose(); if (w === 'pixels') APPS.pixels.up(); PC.dirty = true; }
 
 // ---------------------------------------------------------------- keys and the pointer while it's open (capture: before home.js and the game)

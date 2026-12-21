@@ -15,7 +15,7 @@
 import { S, THREE, camera, clamp, damp, angDiff, groundAt, solidAt } from './core.js';
 import { APT } from './world.js';
 import { dog, spawn, fx, softFx, moveToPose } from './actors.js';
-import { AU, recPlay, recBuf, muffle, occIn } from './audio.js';
+import { AU, recPlay, recBuf, recSeq, MBOX, muffle, occIn } from './audio.js';
 import { FURN, onBed } from './homefurn.js';
 import { has as hasMedia } from './media.js';
 import { pickLine } from './pickline.js';/* the hand-drawn line round the chosen thing */
@@ -110,9 +110,13 @@ function tone(c, t0, f, dur, peak, type = 'sine', f1 = f, dest = AU.sfx) { const
 function blip(f, d, g) { const c = out(); if (!c) return; if (recPlay('click', { vol: g * 1.6, rate: f > 1500 ? 1.2 : 1, vary: 0.04 })) return; tone(c, c.currentTime, f, d, g, 'triangle'); }
 const near = w => 1 / (1 + Math.max(0, dog.pos.distanceTo(w) - 0.5) ** 2 * 0.5);/* (softer across the flat) */
 const room = w => { if (!APT.toLocal) return AU.sfx; const [u, v] = APT.toLocal(w.x, w.z); return occIn(u, v); };/* (its room's way to her ears) */
+/* (2026-12-21) the running ones recorded too, each a seamless loop (0.06 s of wrap at each end): the washer and the dryer from a real machine, the lava lamp's
+   hum from a fridge's, low-passed (BigSoundBank CC0, audio/free/sfx); k: each one's level against the made one's */
+const RLOOP = { tap: 'taprun', washer: 'washer', dryer: 'dryer', calm: 'fridgehum' }, RK = { washer: 0.6, dryer: 0.6, calm: 0.5 };
 // a sound that runs (a tap, a machine, the lamp's hum): a looping noise through a filter, maybe a hum under it, its level eased each frame
-function loopSnd(kind, at) { const c = out(); if (!c) return null; const g = c.createGain(); g.gain.value = 0; g.connect(at ? occIn(at[0], at[1]) : AU.sfx);/* at: [u, v] where it runs */ const n = c.createBufferSource(); const rb = kind === 'tap' ? recBuf('taprun') : null; n.buffer = rb || AU.noise; n.loop = true;/* (2026-12-12: a source's buffer can be set once only: the tap's real one is chosen before, or a quick tap threw) */ const fl = c.createBiquadFilter(); n.connect(fl); fl.connect(g); const o = { g, n, fl, os: [] };
+function loopSnd(kind, at) { const c = out(); if (!c) return null; const g = c.createGain(); g.gain.value = 0; g.connect(at ? occIn(at[0], at[1]) : AU.sfx);/* at: [u, v] where it runs */ const n = c.createBufferSource(); const rb = RLOOP[kind] ? recBuf(RLOOP[kind]) : null; n.buffer = rb || AU.noise; n.loop = true;/* (2026-12-12: a source's buffer can be set once only: the tap's real one is chosen before, or a quick tap threw) */ const fl = c.createBiquadFilter(); n.connect(fl); fl.connect(g); const o = { g, n, fl, os: [] };
   if (kind === 'tap') { const b = rb; if (b) { n.loopStart = 0.06; n.loopEnd = b.duration - 0.06; fl.type = 'lowpass'; fl.frequency.value = 16000; o.real = 1; } else { fl.type = 'bandpass'; fl.frequency.value = 2300; fl.Q.value = 0.5; } }/* (a real tap running into a sink, public domain, audio/free/sfx/taprun: looped; the made one if it isn't loaded yet) */
+  else if (rb) { n.loopStart = 0.06; n.loopEnd = rb.duration - 0.06; fl.type = 'lowpass'; fl.frequency.value = kind === 'calm' ? 420 : 9000; fl.Q.value = 0.7; o.real = 1; o.k = RK[kind] || 1; }
   else if (kind === 'washer' || kind === 'dryer') { fl.type = 'lowpass'; fl.frequency.value = kind === 'washer' ? 260 : 520; fl.Q.value = 1.2;
     const h = c.createOscillator(); h.frequency.value = kind === 'washer' ? 50 : 100; const hg = c.createGain(); hg.gain.value = 0.35; h.connect(hg); hg.connect(g); o.os.push(h);
     const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = kind === 'washer' ? 0.85 : 1.3; lg.gain.value = 0.45; lfo.connect(lg); const am = c.createGain(); am.gain.value = 0.55; lg.connect(am.gain); fl.disconnect(); fl.connect(am); am.connect(g); o.os.push(lfo); }/* (the drum's turn: a slow thump in the rumble) */
@@ -125,9 +129,10 @@ function flushSnd(w) { const c = out(); if (!c) return; const t = c.currentTime,
   hush(c, t + 2.6, 3.4, 'highpass', 3200, 2600, 0.6, 0.018 * k, 0.4, dst); }/* the tank filling */
 function bombSnd(w) { const c = out(); if (!c) return; const t = c.currentTime, k = near(w), dst = room(w);
   if (!recPlay('splash', { vol: 0.12 * k, dest: dst })) { hush(c, t, 0.3, 'lowpass', 900, 200, 0.9, 0.12 * k, 0.01, dst); tone(c, t, 240, 0.18, 0.03 * k, 'sine', 110, dst); }
-  hush(c, t + 0.2, 9, 'highpass', 5200, 4200, 0.5, 0.028 * k, 0.4, dst);/* the fizz */ for (let i = 0; i < 40; i++) hush(c, t + 0.3 + Math.random() * 8.5, 0.02, 'highpass', 6000, 5800, 1, (0.01 + Math.random() * 0.02) * k, 0.003, dst);
-  [784, 988, 1175, 1568].forEach((f, i) => tone(c, t + 0.5 + i * 0.16, f, 1.6, 0.022 * k, 'triangle', f, dst)); }/* and a sweet little chime */
-function pageSnd() { const c = out(); if (!c) return; hush(c, c.currentTime, 0.22, 'bandpass', 2600, 1100, 0.8, 0.05, 0.03); }
+  /* (2026-12-21: the fizz and the chime real: a tablet fizzing in water and a music box, BigSoundBank CC0) */
+  if (!recPlay('fizz', { vol: 0.35 * k, dest: dst, at: 0.2, vary: 0.02 })) { hush(c, t + 0.2, 9, 'highpass', 5200, 4200, 0.5, 0.028 * k, 0.4, dst);/* the fizz */ for (let i = 0; i < 40; i++) hush(c, t + 0.3 + Math.random() * 8.5, 0.02, 'highpass', 6000, 5800, 1, (0.01 + Math.random() * 0.02) * k, 0.003, dst); }
+  if (!recSeq([[MBOX.c5, 0.5, 1], [MBOX.ds5, 0.66, 0.9], [MBOX.g5, 0.82, 0.85], [MBOX.c5, 0.98, 0.75, 2]], { vol: 0.035 * k, dest: dst })) [784, 988, 1175, 1568].forEach((f, i) => tone(c, t + 0.5 + i * 0.16, f, 1.6, 0.022 * k, 'triangle', f, dst)); }/* and a sweet little chime */
+function pageSnd() { const c = out(); if (!c) return; if (recPlay('page', { vol: 0.1, vary: 0.06 })) return;/* (2026-12-21: a real page, BigSoundBank CC0 / Kenney CC0) */ hush(c, c.currentTime, 0.22, 'bandpass', 2600, 1100, 0.8, 0.05, 0.03); }
 
 // ---------------------------------------------------------------- the things, where they are (the flat's frame: world.js / homefurn.js)
 const TOIL = [{ k: 'flush1', at: [0.52, 3.0], a: PI / 2, st: [0.98, 3.0] }, { k: 'flush2', at: [9.4, 2.95], a: -PI / 2, st: [8.92, 2.95] }];
@@ -234,7 +239,7 @@ function laundry(M) { buildLaundry(); const R = RUN.laun[M.k];
 function updLaundry(dt) { if (!laundryBuilt) return; for (const M of LAUN) { const L = LM[M.k], R = RUN.laun[M.k], u = L.win.material.uniforms;
   u.uOn.value = damp(u.uOn.value, R ? 1 : 0, R ? 0.8 : 1.6, dt); u.uT.value += dt * u.uOn.value;
   if (R) { R.t += dt; const sh = 0.0016 * u.uOn.value * (0.6 + 0.4 * Math.sin(R.t * (M.k === 'washer' ? 5.3 : 8.1))); L.g.position.set(L.base.x + (Math.random() - 0.5) * sh, L.base.y + (Math.random() - 0.5) * sh, L.base.z + (Math.random() - 0.5) * sh);
-    if (R.snd) { L.g.getWorldPosition(_w); R.snd.g.gain.value = (M.k === 'washer' ? 0.09 : 0.06) * near(_w) * u.uOn.value; } }
+    if (R.snd) { L.g.getWorldPosition(_w); R.snd.g.gain.value = (M.k === 'washer' ? 0.09 : 0.06) * near(_w) * u.uOn.value * (R.snd.k || 1); } }
   else L.g.position.copy(L.base); } }
 
 // ---------------------------------------------------------------- the bath bomb: dropped in, it fizzes and spins, the colour swirls out through the water, foam;
@@ -521,7 +526,7 @@ export function updateActs(dt, L, indoor) {
   if (indoor && !ACT.wasIn) ACT.bombUsed = false;/* (in from the town: a new bath bomb) */ ACT.wasIn = indoor;
   if (!indoor) { if (ACT.on) stopAct(); for (const k in RUN.taps) tap(RUN.taps[k].T); for (const k in RUN.laun) { loopStop(RUN.laun[k].snd); delete RUN.laun[k]; } return; }/* (out of the flat: the taps off, the machines stop) */
   if (ACT.on) { ACT.t += dt; if (ACT.on === 'look') { dog.wishT = 0.3; dog.sitReq = true; if (ACT.t > 1.4) cap.style.opacity = 1; }
-    if (ACT.on === 'lava' && RUN.calm) RUN.calm.g.gain.value = 0.05 * clamp(ACT.t / 2.5, 0, 1);
+    if (ACT.on === 'lava' && RUN.calm) RUN.calm.g.gain.value = 0.05 * clamp(ACT.t / 2.5, 0, 1) * (RUN.calm.k || 1);
     if (ACT.on === 'book' && L && !onBed(L)) stopAct(); }
   updFlush(dt); updTaps(dt); updLaundry(dt); updBomb(dt); }
 try { window.__mikoFlat = { LOOKS, PICK, ACT, RUN, book, addInteraction, startLook, startLava, stopAct, flush: i => flush(TOIL[i]), tap: i => tap(TAPS[i]), laundry: i => laundry(LAUN[i]), bomb, nextPick }; } catch (e) {}/* (for tests) */

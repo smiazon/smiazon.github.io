@@ -101,14 +101,14 @@ export function plow(K) { const { c, LW, LH, clamp, lerp, R, RI, SFX, float, rec
   function go(d) { if (st.moving || st.done > 0) return; const di = [1, -1, 0, 0][d], dj = [0, 0, 1, -1][d]; let i = st.i, j = st.j; while (true) { const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= W || nj >= H || G[nj * W + ni] === 2) break; i = ni; j = nj; }
     if (i === st.i && j === st.j) { SFX.land(); return; } st.dx = di; st.dz = dj; st.i = i; st.j = j; st.tx = wx(i); st.tz = wz(j); st.moving = true; st.moves++; st.a = Math.atan2(di, dj); SFX.move(); }
   return { overTitle: '',
-    init() { if (!S) build(); st.lv = 0; st.lives = 3; this.lives = 3; this.score = 0; st.done = 0; street(); },
+    init() { if (!S) build(); K.sfx.preload(['shared/snow']); st.lv = 0; st.lives = 3; this.lives = 3; this.score = 0; st.done = 0; street(); },
     press(k) { const d = k === 'ArrowRight' || k === 'KeyD' ? 0 : k === 'ArrowLeft' || k === 'KeyA' ? 1 : k === 'ArrowDown' || k === 'KeyS' ? 2 : k === 'ArrowUp' || k === 'KeyW' ? 3 : k === 'Space' ? 9 : -1;
       if (d === 9) { if (!st.moving && st.done <= 0) { place(); SFX.back(); } } else if (d >= 0) go(d); },
     step(dt) { st.ban -= dt; for (const p of SP) if (p.l > 0) { p.l -= dt; p.x += p.vx * dt; p.vy -= 9 * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
       if (st.done > 0) { if ((st.done -= dt) <= 0) street(); return; }
       if (st.moving) { const sp = 16 * dt, ex = st.tx - st.x, ez = st.tz - st.z, d = Math.hypot(ex, ez); if (d <= sp) { st.x = st.tx; st.z = st.tz; st.moving = false; K.shake = .08; SFX.land(); } else { st.x += ex / d * sp; st.z += ez / d * sp; }
         const ci = Math.round(st.x / T + W / 2 - .5), cj = Math.round(st.z / T + H / 2 - .5), k = cj * W + ci;
-        if (ci >= 0 && cj >= 0 && ci < W && cj < H && G[k] === 1) { G[k] = 0; st.left--; this.score += 5; dm.position.set(0, -50, 0); dm.updateMatrix(); snow.setMatrixAt(k, dm.matrix); snow.instanceMatrix.needsUpdate = true; K.tone(300 + RI(200), .05, 'triangle', .02);
+        if (ci >= 0 && cj >= 0 && ci < W && cj < H && G[k] === 1) { G[k] = 0; st.left--; this.score += 5; dm.position.set(0, -50, 0); dm.updateMatrix(); snow.setMatrixAt(k, dm.matrix); snow.instanceMatrix.needsUpdate = true; K.sfx.play('shared/snow', { vol: .14, rate: R(.9, 1.12), gap: .05, fb: () => K.tone(300 + RI(200), .05, 'triangle', .02) });/* (the blade through a drift: real snow, CC0) */
           for (let n = 0; n < 5; n++) for (const p of SP) if (p.l <= 0) { p.l = R(.4, .8); p.x = wx(ci) + st.dx * .9; p.y = .4; p.z = wz(cj) + st.dz * .9; p.vx = -st.dz * R(-4, 4) + st.dx * R(1, 3); p.vy = R(2, 4); p.vz = st.dx * R(-4, 4) + st.dz * R(1, 3); break; } }
         if (!st.moving) { if (st.left <= 0) { const p = 100 + Math.max(0, st.par + 3 - st.moves) * 25 + st.lv * 20; this.score += p; float(LW / 2, 70, 'CLEAR +' + p); SFX.level(); st.done = 1.6; }
           else if (st.moves >= st.par + 3) { st.lives--; this.lives = st.lives; K.shake = .3; SFX.hit(); float(LW / 2, 70, 'OUT OF MOVES', '#e8455a'); if (st.lives <= 0) { this.overTitle = 'Snowed in'; return K.end(); } place(); } } } },

@@ -10,7 +10,7 @@ import { THREE, S } from './core.js';
 import { APT } from './world.js';
 import { FURN } from './homefurn.js';
 import { dog } from './actors.js';
-import { AU, occIn } from './audio.js';
+import { AU, occIn, recPlay, recBuf } from './audio.js';
 import { TOD, CLK } from './daytime.js';
 
 const FRIDGE = [4.67, 2.45], CLOCK = [3.70, 4.22], HEAT = [5.3, 9.75], PLUG = [3.65, 0.3, 3.34];
@@ -40,7 +40,11 @@ function build() {
 }
 
 // ---------------------------------------------------------------- the sounds
+/* (2026-12-21: the fridge, the clock and the heater recorded: a fridge's hum, a seamless loop, and its compressor's click; a wall clock's tick; a radiator's
+   ticks as it warms. BigSoundBank CC0, audio/free/sfx. The made ones only while they load) */
 function humStart(c) {
+  const rb = recBuf('fridgehum'); if (rb) { const src = c.createBufferSource(); src.buffer = rb; src.loop = true; src.loopStart = 0.06; src.loopEnd = rb.duration - 0.06; const k = c.createGain(); k.gain.value = 0.35;
+    const g = c.createGain(); g.gain.value = 0; src.connect(k); k.connect(g); g.connect(occIn(FRIDGE[0], FRIDGE[1])); src.start(0, 0.06 + Math.random() * 8); LF.hum = { g, nodes: [src], real: 1 }; return; }
   const src = c.createBufferSource(); src.buffer = AU.brown; src.loop = true; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180;
   const o = c.createOscillator(); o.frequency.value = 120; const og = c.createGain(); og.gain.value = 0.18; const o2 = c.createOscillator(); o2.frequency.value = 240; const og2 = c.createGain(); og2.gain.value = 0.04;
   const g = c.createGain(); g.gain.value = 0; src.connect(lp); lp.connect(g); o.connect(og); og.connect(g); o2.connect(og2); og2.connect(g);
@@ -52,7 +56,7 @@ function click(c, u, v, f, peak, d = 0.03) {
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
   n.connect(bp); bp.connect(g); g.connect(occIn(u, v)); n.start(t, Math.random() * 2); n.stop(t + d + 0.02);
 }
-function ping(c, u, v, f, peak) {
+function ping(c, u, v, f, peak) { if (recPlay('heater', { vol: peak * 1.6, rate: f / 2400, vary: 0.04, dest: occIn(u, v) })) return;
   const t = c.currentTime + 0.01, o = c.createOscillator(); o.frequency.value = f; const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
   o.connect(g); g.connect(occIn(u, v)); o.start(t); o.stop(t + 0.1); click(c, u, v, 1500, peak * 0.8, 0.02);
 }
@@ -65,10 +69,11 @@ export function updateFlatLife(dt) {
     LF.scrT -= dt; if (LF.scrT <= 0) { LF.scrT = 40 + Math.random() * 70; LF.scrK = 4; } if (LF.scrK > 0) { LF.scrK -= dt; const s = Math.max(0, Math.min(1, LF.scrK)) * Math.min(1, (4 - LF.scrK) * 4); LF.scr.material.color.setRGB(0.05 + 0.5 * s, 0.055 + 0.55 * s, 0.07 + 0.6 * s); } }
   const c = AU.ctx; if (!c || !AU.on || c.state !== 'running' || !AU.brown || !APT.toLocal) return;
   // the fridge: on a while (25-50 s), off a while (15-35 s), the hum easing in and out
-  if (!LF.hum) humStart(c); LF.humT -= dt; if (LF.humT <= 0) { LF.humOn = !LF.humOn; LF.humT = LF.humOn ? 25 + Math.random() * 25 : 15 + Math.random() * 20; if (!LF.humOn) click(c, FRIDGE[0], FRIDGE[1], 900, 0.05 * near(...FRIDGE, 1.6), 0.08); }
+  if (LF.hum && !LF.hum.real && !LF.humOn && LF.hum.g.gain.value < 0.001 && recBuf('fridgehum')) humStop();/* (the recording's in: swap the made hum for it, while the fridge rests) */
+  if (!LF.hum) humStart(c); LF.humT -= dt; if (LF.humT <= 0) { LF.humOn = !LF.humOn; LF.humT = LF.humOn ? 25 + Math.random() * 25 : 15 + Math.random() * 20; if (!LF.humOn && !recPlay('fridgeclick', { vol: 0.06 * near(...FRIDGE, 1.6), dest: occIn(FRIDGE[0], FRIDGE[1]), vary: 0.04 })) click(c, FRIDGE[0], FRIDGE[1], 900, 0.05 * near(...FRIDGE, 1.6), 0.08); }
   { const v = +(LF.humOn ? 0.09 * near(...FRIDGE, 1.6) : 0).toFixed(3); if (v !== LF.humV) { LF.humV = v; const g = LF.hum.g.gain, t = c.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + (LF.humOn ? 1.5 : 2.5)); } }
   // the clock: tick, tock, once a second, heard from a few metres
-  LF.tick -= dt; if (LF.tick <= 0) { LF.tick += 1; if (LF.tick < 0) LF.tick = 1; const a = near(...CLOCK, 1.3); if (a > 0.04) { LF.tock = !LF.tock; click(c, CLOCK[0], CLOCK[1], LF.tock ? 2700 : 3300, 0.06 * a); } }
+  LF.tick -= dt; if (LF.tick <= 0) { LF.tick += 1; if (LF.tick < 0) LF.tick = 1; const a = near(...CLOCK, 1.3); if (a > 0.04) { LF.tock = !LF.tock; if (!recPlay('ticktock', { vol: 0.05 * a, rate: LF.tock ? 0.94 : 1, vary: 0.01, dest: occIn(CLOCK[0], CLOCK[1]) })) click(c, CLOCK[0], CLOCK[1], LF.tock ? 2700 : 3300, 0.06 * a); } }
   // the baseboard heater on a cold evening (after sunset, or before it's up): a tick, sometimes two, as the metal warms
   const cold = TOD.dayK < 0.5 || CLK.h < 8 || CLK.h > 17; LF.heatT -= dt;
   if (LF.heatT <= 0) { LF.heatT = 5 + Math.random() * 14; if (cold) { const a = near(...HEAT, 1.8); if (a > 0.03) { ping(c, HEAT[0], HEAT[1], 2100 + Math.random() * 700, 0.035 * a); if (Math.random() < 0.4) setTimeout(() => { if (S.indoor && AU.ctx && AU.ctx.state === 'running') ping(AU.ctx, HEAT[0], HEAT[1], 1900 + Math.random() * 600, 0.025 * a); }, 140 + Math.random() * 300); } } }

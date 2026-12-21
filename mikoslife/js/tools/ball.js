@@ -10,7 +10,7 @@
 // ============================================================================
 import { register } from '../inventory.js';
 import { S, THREE, scene, groundAt, solidAt } from '../core.js';
-import { AU } from '../audio.js';
+import { AU, recPlay } from '../audio.js';
 import { dog } from '../actors.js';
 import { mouthWorld, onFrame, pawKick } from './held.js';
 
@@ -25,10 +25,11 @@ function mesh() { if (B.m) return B.m; const m = new THREE.Mesh(new THREE.Sphere
   return B.m = m; }
 
 // ---------------------------------------------------------------- sound: the thump of a kick, a bounce's knock
-function thud(vol, f = 140) { const c = AU.ctx; if (!c || !AU.on) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.09);
+/* (2026-12-21: real takes first, BigSoundBank CC0: a ball kicked (the hard ones), a ball bouncing (the rest), a pop as it's put away; the made ones while they load) */
+function thud(vol, f = 140) { const c = AU.ctx; if (!c || !AU.on) return; if (recPlay(vol >= 0.2 ? 'kick' : 'bounce', { vol: vol * (vol >= 0.2 ? 0.55 : 0.8), rate: f > 220 ? 1.1 : 1, vary: 0.05 })) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.09);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14); o.connect(g); g.connect(AU.sfx || AU.master || c.destination); o.start(t); o.stop(t + 0.16);
   if (AU.noise) { const n = c.createBufferSource(); n.buffer = AU.noise; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; const ng = c.createGain(); ng.gain.setValueAtTime(vol * 0.5, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); n.connect(bp); bp.connect(ng); ng.connect(AU.sfx || AU.master || c.destination); n.start(t, Math.random()); n.stop(t + 0.06); } }
-function pop() { const c = AU.ctx; if (!c || !AU.on) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(1300, t + 0.12);
+function pop() { const c = AU.ctx; if (!c || !AU.on) return; if (recPlay('pop', { vol: 0.07, vary: 0.06 })) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(1300, t + 0.12);
   g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.connect(g); g.connect(AU.sfx || AU.master || c.destination); o.start(t); o.stop(t + 0.22); }
 
 // ---------------------------------------------------------------- out, kicked, called, back

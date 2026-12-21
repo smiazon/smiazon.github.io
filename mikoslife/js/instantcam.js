@@ -75,13 +75,15 @@ function buildCarry() {
 addInteraction({ k: 'icam', label: 'X take the camera', r: 0.85, p: [DESK.u, 0.8, DESK.v], size: 0.2, hi: false,
   ok: L => !!IC.desk && IC.desk.visible && !camOwned() && L.y < 0.35, near: L => Math.hypot(L.u - DESK.st[0], (L.v - DESK.st[1]) * 0.85),
   use: () => { goTo(DESK.st, [DESK.u, DESK.v]); IC.grab = 0.45; } });
-function takeIt() { STATS.cam = true; saveProgress(); if (IC.desk) IC.desk.visible = false; click(0.18, 900); dispatchEvent(new Event('miko-camera')); }
+function takeIt() { STATS.cam = true; saveProgress(); if (IC.desk) IC.desk.visible = false; ck(0.18, 900); dispatchEvent(new Event('miko-camera')); }
 
 // ---------------------------------------------------------------- sound: the shutter (a real one if it's there), the print's whirr
 function click(vol = 0.3, f = 3200) { const ctx = AU.ctx; if (!ctx || !AU.on || !AU.noise) return; const t = ctx.currentTime, n = ctx.createBufferSource(); n.buffer = AU.noise; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 1.2;
   const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); n.connect(bp); bp.connect(g); g.connect(AU.sfx || AU.master || ctx.destination); n.start(t); n.stop(t + 0.07); }
+/* (2026-12-21: the camera's own clicks real now, a camera button pressed, BigSoundBank CC0; the print's motor too: the made ones while they load) */
+function ck(vol, f) { if (!recPlay('icam', { vol: vol * 0.45, rate: f < 1000 ? 0.85 : f > 2000 ? 1.12 : 1, vary: 0.04 })) click(vol, f); }
 function shutter() { const ctx = AU.ctx; if (!ctx || !AU.on) return; if (!recPlay('camshutter', { vol: 0.3, vary: 0.02 })) { click(0.8, 3200); setTimeout(() => click(0.5, 1400), 60); } }
-function whirr() { const ctx = AU.ctx; if (!ctx || !AU.on || !AU.noise) return; const t = ctx.currentTime, n = ctx.createBufferSource(); n.buffer = AU.noise; n.loop = true; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 2.5;
+function whirr() { const ctx = AU.ctx; if (!ctx || !AU.on || !AU.noise) return; if (recPlay('icamwhirr', { vol: 0.14, vary: 0.02 })) return; const t = ctx.currentTime, n = ctx.createBufferSource(); n.buffer = AU.noise; n.loop = true; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 2.5;
   const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12, t + 0.06); g.gain.setValueAtTime(0.12, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9); n.connect(bp); bp.connect(g); g.connect(AU.sfx || AU.master || ctx.destination); n.start(t); n.stop(t + 0.95); }
 
 // ---------------------------------------------------------------- the view through it, and the print
@@ -145,7 +147,7 @@ function cropOn() { const r = win.getBoundingClientRect(), Wv = innerWidth, Hv =
 function grab() { const cv = renderer.domElement, s = Math.min(cv.width, cv.height), n = Math.min(1024, s), c = document.createElement('canvas'); c.width = c.height = n;
   const q = c.getContext('2d'); q.filter = 'saturate(0.92) contrast(0.95) blur(0.35px)'; q.drawImage(cv, (cv.width - s) / 2, (cv.height - s) / 2, s, s, 0, 0, n, n); q.filter = 'none'; film(c); return c; }
 function snap() {
-  if (IC.snapT > 0 || S.snapPending) return; if (IC.canSnap && !IC.canSnap()) { filmEl.classList.remove('out'); void filmEl.offsetWidth; filmEl.classList.add('out'); click(0.05, 700); return; }/* (out of film: tools/camera.js) */ IC.snapT = 0.7; if (IC.print) tuck(); IC.snap = 'pending'; S.snapPending = true;
+  if (IC.snapT > 0 || S.snapPending) return; if (IC.canSnap && !IC.canSnap()) { filmEl.classList.remove('out'); void filmEl.offsetWidth; filmEl.classList.add('out'); ck(0.05, 700); return; }/* (out of film: tools/camera.js) */ IC.snapT = 0.7; if (IC.print) tuck(); IC.snap = 'pending'; S.snapPending = true;
   shut.classList.remove('go'); void shut.offsetWidth; shut.classList.add('go'); shutter(); }
 /* (main.js: right after the frame is drawn, before the buffer is cleared) */
 function afterFrame() { if (IC.snap !== 'drawn') return; IC.snap = null; S.snapPending = false; camera.clearViewOffset();
@@ -160,7 +162,7 @@ function showPrint(c, where) { const p = document.createElement('div'); p.classN
   setTimeout(() => { if (IC.print !== p) return; whirr(); p.classList.add('out'); }, 260);
   setTimeout(() => { if (IC.print === p) p.classList.add('dev'); }, 1100); }
 function tuck() { const p = IC.print; if (!p) return; IC.print = null; p.classList.remove('big'); p.classList.add('tuck'); setTimeout(() => p.remove(), 650); }
-function look() { const p = IC.print; if (!p) return; const r = p.getBoundingClientRect(); p.style.setProperty('--k', Math.min(innerHeight * 0.82 / r.height, innerWidth * 0.86 / r.width).toFixed(3)); p.classList.add('big', 'dev'); IC.st = 'big'; hints(); click(0.06, 2400); }
+function look() { const p = IC.print; if (!p) return; const r = p.getBoundingClientRect(); p.style.setProperty('--k', Math.min(innerHeight * 0.82 / r.height, innerWidth * 0.86 / r.width).toFixed(3)); p.classList.add('big', 'dev'); IC.st = 'big'; hints(); ck(0.06, 2400); }
 
 // ---------------------------------------------------------------- up and down
 export function raise() {
@@ -168,7 +170,7 @@ export function raise() {
   IC.from.p.copy(camera.position); IC.from.q.copy(camera.quaternion); IC.from.fov = camera.fov; IC.u = 0; IC.t = 0; IC.st = 'raise'; IC.p0 = S.camPitch ?? 0.28;
   if (D.head && D.root) { D.root.updateMatrixWorld(true); D.head.getWorldPosition(_v); const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw); IC.eyeH = clamp(_v.y - dog.pos.y + 0.03, 0.25, 0.9); IC.eyeF = clamp((_v.x - dog.pos.x) * fx + (_v.z - dog.pos.z) * fz, 0.05, 0.5); }
   document.body.classList.add('icamon'); S.camPOV = true; S.camHold = true; S.camFov = IC.fov; S.camEase = 0; if (S.camYP) S.camYP(null, 0.06);/* (level, a touch down: the follow camera's pitch is kept for the way back) */
-  IC.mv = IC.mvy = IC.ox = IC.oy = 0; hints(); click(0.08, 1800); return true; }
+  IC.mv = IC.mvy = IC.ox = IC.oy = 0; hints(); ck(0.08, 1800); return true; }
 export function lower() {
   if (IC.st === 'off') return; tuck(); el.classList.remove('on'); if (IC.snap) { IC.snap = null; S.snapPending = false; camera.clearViewOffset(); }
   IC.st = 'off'; document.body.classList.remove('icamon'); S.camPOV = false; S.camHold = false; S.camEase = 0.55; if (S.camYP) S.camYP(null, IC.p0); if (D.root) D.root.visible = true; }

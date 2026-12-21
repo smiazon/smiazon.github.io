@@ -10,7 +10,7 @@
 // ============================================================================
 import { S, renderer } from '../core.js';
 import { CLK, fmtClock, dow } from '../daytime.js';
-import { AU } from '../audio.js';
+import { AU, recPlay } from '../audio.js';
 import { Q } from '../quality.js';
 import { glyph } from './icons.js';
 import { has as hasMedia, list as listMedia } from '../media.js';
@@ -55,9 +55,13 @@ export const clockStr = () => fmtClock(CLK.h);
 export const dayStr = () => DAYS[dow()];
 
 // ---------------------------------------------------------------- small sounds: a glass plip, a pop, a hush; through the game's sfx bus (silent with the sound off)
+const R0 = ['tap', 0.07, 1];
 export function blip(kind = 'tick') { PP.ear = 1; const c = AU.ctx; if (!c || !AU.on || !AU.sfx || c.state !== 'running') return; const t = c.currentTime;
   const tone = (f0, f1, d, v, at = 0, type = 'sine') => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + d);
     g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(v, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + d); o.connect(g); g.connect(AU.sfx); o.start(t + at); o.stop(t + at + d + 0.03); };
+  /* (2026-12-21: real takes first, BigSoundBank CC0: a fingertip on glass, a pop, a swoosh, the shutter; the made ones while they load) */
+  const R = { tick: ['tap', 0.07, 1], pop: ['pop', 0.09, 1.1], up: ['swoosh', 0.06, 1.05], down: ['swoosh', 0.05, 0.9], back: ['swoosh', 0.045, 1.15], shut: ['camshutter', 0.22, 1] }[kind] || R0;
+  if (recPlay(R[0], { vol: R[1], rate: R[2], vary: 0.04 })) return;
   if (kind === 'pop') { tone(420, 1150, 0.09, 0.07); tone(1600, 1500, 0.12, 0.02, 0.05); } else if (kind === 'back') tone(1000, 560, 0.1, 0.04);
   else if (kind === 'up') { tone(520, 880, 0.18, 0.035); tone(880, 1320, 0.22, 0.02, 0.12); } else if (kind === 'down') tone(780, 420, 0.2, 0.03);
   else if (kind === 'shut') { tone(2200, 900, 0.05, 0.05, 0, 'triangle'); tone(180, 90, 0.08, 0.05, 0.03, 'triangle'); } else tone(2300, 2200, 0.025, 0.018, 0, 'triangle'); }

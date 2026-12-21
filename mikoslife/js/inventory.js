@@ -20,7 +20,7 @@
 //  (2026-12-13, merged: the side session's start, finished here: the dream and the menus put tools away, the phone, the pocket synth.)
 // ============================================================================
 import { S } from './core.js';
-import { AU } from './audio.js';
+import { AU, recPlay, recSeq, MBOX } from './audio.js';
 import { keyOf, keyLabel, ACTIONS } from './controls.js';
 import { dog } from './actors.js';
 
@@ -111,11 +111,12 @@ setInterval(() => { const on = [...DEFS.values()].filter(isOn); for (const d of 
 // ---------------------------------------------------------------- sound: the bag's soft rustle, a pocket's click, a new thing's chime
 function tone(f, t0, dur, vol, type = 'sine') { const c = AU.ctx; if (!c || !AU.on) return; const t = c.currentTime + t0, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f;
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(AU.sfx || AU.master || c.destination); o.start(t); o.stop(t + dur + 0.05); }
-function rustle(vol = 0.09, len = 0.22) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; const t = c.currentTime, n = c.createBufferSource(); n.buffer = AU.noise; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.7;
+/* (2026-12-21: real ones, the made ones only while they load: a bag's zip and rustle, BigSoundBank CC0; a buckle's click, Kenney CC0; a music box, BigSoundBank CC0; a key's tick, BigSoundBank CC0) */
+function rustle(vol = 0.09, len = 0.22) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; if (recPlay('bag', { vol: vol * 1.5, rate: len < 0.2 ? 1.12 : 1, vary: 0.05 })) return; const t = c.currentTime, n = c.createBufferSource(); n.buffer = AU.noise; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.7;
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); for (let i = 0; i < 4; i++) { const a = t + i * len / 4; g.gain.linearRampToValueAtTime(vol * (0.5 + Math.random() * 0.5), a + 0.015); g.gain.linearRampToValueAtTime(vol * 0.15, a + len / 4); }
   g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.05); n.connect(bp); bp.connect(g); g.connect(AU.sfx || AU.master || c.destination); n.start(t, Math.random()); n.stop(t + len + 0.1); }
-const pocket = () => { tone(1760, 0, 0.05, 0.035, 'triangle'); tone(1174.7, 0.03, 0.09, 0.03, 'triangle'); };
-function chime() { [659.3, 987.8, 1318.5].forEach((f, i) => tone(f, i * 0.09, 0.9 - i * 0.15, 0.04)); }
+const pocket = () => { if (recPlay('pocket', { vol: 0.12, vary: 0.05 })) return; tone(1760, 0, 0.05, 0.035, 'triangle'); tone(1174.7, 0.03, 0.09, 0.03, 'triangle'); };
+function chime() { if (recSeq([[MBOX.ds5, 0, 1], [MBOX.g5, 0.09, 0.9], [MBOX.ds5, 0.18, 0.85, 2]], { vol: 0.06, wet: 0.2 })) return; [659.3, 987.8, 1318.5].forEach((f, i) => tone(f, i * 0.09, 0.9 - i * 0.15, 0.04)); }
 
 // ---------------------------------------------------------------- the look: a carnet page and two pockets
 const css = document.createElement('style'); css.id = 'invcss'; css.textContent = `
@@ -196,7 +197,7 @@ function paint() {
   [0, 1].forEach(s => { const w = hot.children[s], id = INV.slot[s], d = id && DEFS.get(id); w.classList.toggle('empty', !d); w.innerHTML = `<kbd>${kl(s ? 'tool2' : 'tool1')}</kbd>${svg(d)}${s === INV.hand && d ? `<em>${kl('tooluse')}</em>` : ''}`; w.classList.toggle('hand', s === INV.hand && !!d); });
   hot.classList.toggle('hide', !INV.slot[0] && !INV.slot[1]); paintOn(); }
 function paintOn() { [0, 1].forEach(s => { const d = INV.slot[s] && DEFS.get(INV.slot[s]); hot.children[s].classList.toggle('on', isOn(d)); }); }
-grid.addEventListener('click', e => { const it = e.target.closest('.it[data-i]'); if (!it) return; INV.sel = +it.dataset.i; tone(1320, 0, 0.04, 0.02, 'triangle'); paint(); });
+grid.addEventListener('click', e => { const it = e.target.closest('.it[data-i]'); if (!it) return; INV.sel = +it.dataset.i; if (!recPlay('key', { vol: 0.05, rate: 1.3, vary: 0.04 })) tone(1320, 0, 0.04, 0.02, 'triangle'); paint(); });
 grid.addEventListener('dblclick', e => { const it = e.target.closest('.it[data-i]'); if (!it) return; const id = owned()[+it.dataset.i]; equip(id, INV.slot[0] ? (INV.slot[1] ? 0 : 1) : 0); pocket(); });
 pk.addEventListener('click', e => { const b = e.target.closest('b[data-s]'); if (!b) return; const id = owned()[INV.sel]; if (id) { equip(id, +b.dataset.s); pocket(); } });
 allEl.addEventListener('click', () => { if (S.dev) { giveAll(); chime(); } });

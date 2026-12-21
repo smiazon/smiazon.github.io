@@ -23,14 +23,23 @@ export function makko(K) { const { c, LW, LH, clamp, lerp, R, RI } = K; let A = 
     bass: 'x..x..x.x..x..x.', bassV: .1, arp: 'x.x.x.x.x.x.x.x.', arpV: .016, arpType: 'triangle', lead: [0, -1, 1, -1, 2, -1, 1, 2, 3, -1, 2, -1, 1, -1, -1, -1], leadV: .022,
     drums: { k: 'x.....x.x.......', s: '....x.......x...', h: '..x...x...x...x.' } };
   const GOLD0 = .56, GOLD1 = .71, BURN = .82;
-  // ---- sound: the synth only
-  const S = () => K.sfx;
-  const SND = { pop: () => S().tone(520, .08, 'sine', .07, 0, 1150), ding: () => { S().pluck(88, .5, .05, 0, 'sine'); S().pluck(95, .7, .04, .08, 'sine'); }, bonk: () => S().tone(210, .16, 'square', .05, 0, 110),
-    squish: () => S().noise(.09, 500 + R(0, 700), .07, 0, 'bandpass', 2.5, 250), roll: () => S().noise(.16, 260, .06, 0, 'lowpass', .7), cut: () => { S().tone(1500, .04, 'square', .03, 0, 500); S().noise(.05, 4200, .04, 0, 'highpass'); },
-    thump: () => { S().kick(0, .2); S().noise(.06, 900, .05); }, tick: () => S().tone(2400, .015, 'square', .02), open: () => { S().noise(.4, 1400, .05, 0, 'bandpass', 1, 300); S().tone(180, .2, 'triangle', .04, 0, 120); },
-    sizzle: () => S().noise(.3, 5200, .025, 0, 'highpass'), bark: () => { S().tone(560, .08, 'square', .07, 0, 320); S().tone(610, .1, 'square', .07, .14, 340); }, coin: () => S().coin(.05),
-    fan: () => [72, 76, 79, 84].forEach((n, i) => S().pluck(n, .22, .05, i * .09, 'triangle')), sad: () => [67, 63, 60].forEach((n, i) => S().pluck(n, .25, .045, i * .12, 'triangle')),
-    zip: () => S().noise(.25, 3000, .04, 0, 'bandpass', 2, 6000), pipe: () => S().noise(.06, 1800, .02, 0, 'bandpass', 3), timer: () => { for (let i = 0; i < 3; i++) S().tone(1760, .06, 'square', .04, i * .12); } };
+  // ---- sound: real recordings (2026-12-21: BigSoundBank CC0, audio/tv/CREDITS.md), the synth while they load or on a copy without them; the rolling pin stays made (no recording)
+  const S = () => K.sfx, RV = (a, b) => ({ rate: R(a, b) });
+  const P1 = (n, v, fb, o) => S().play(n, Object.assign({ vol: v, fb }, o || {}));
+  const SND = { pop: () => P1('makko/pop', .2, () => S().tone(520, .08, 'sine', .07, 0, 1150), RV(.95, 1.1)), ding: () => P1('makko/ding', .2, () => { S().pluck(88, .5, .05, 0, 'sine'); S().pluck(95, .7, .04, .08, 'sine'); }),
+    bonk: () => P1('shared/wood', .2, () => S().tone(210, .16, 'square', .05, 0, 110), { rate: .55 }),
+    squish: () => P1('makko/squish', .2, () => S().noise(.09, 500 + R(0, 700), .07, 0, 'bandpass', 2.5, 250), { rate: R(.9, 1.12), gap: .09 }), roll: () => S().noise(.16, 260, .06, 0, 'lowpass', .7),
+    cut: () => P1('makko/cut', .26, () => { S().tone(1500, .04, 'square', .03, 0, 500); S().noise(.05, 4200, .04, 0, 'highpass'); }, RV(.95, 1.06)),
+    thump: () => P1('expo/stamp', .32, () => { S().kick(0, .2); S().noise(.06, 900, .05); }, RV(.92, 1.05)), tick: () => P1('makko/tick', .12, () => S().tone(2400, .015, 'square', .02)),
+    open: () => P1('makko/ovenopen', .3, () => { S().noise(.4, 1400, .05, 0, 'bandpass', 1, 300); S().tone(180, .2, 'triangle', .04, 0, 120); }),
+    sizzle: () => P1('makko/sizzle', .14, () => S().noise(.3, 5200, .025, 0, 'highpass')), bark: () => P1('shared/bark', .3, () => { S().tone(560, .08, 'square', .07, 0, 320); S().tone(610, .1, 'square', .07, .14, 340); }),
+    coin: () => P1('shared/coin', .25, () => S().coin(.05)),
+    fan: () => S().chordR('glock', [72, 76, 79, 84], { v: .05, arp: .09, fb: () => [72, 76, 79, 84].forEach((n, i) => S().pluck(n, .22, .05, i * .09, 'triangle')) }),
+    sad: () => S().chordR('marimba', [67, 63, 60], { v: .045, arp: .12, fb: () => [67, 63, 60].forEach((n, i) => S().pluck(n, .25, .045, i * .12, 'triangle')) }),
+    zip: () => P1('makko/zip', .22, () => S().noise(.25, 3000, .04, 0, 'bandpass', 2, 6000)), pipe: () => P1('makko/pipe', .1, () => S().noise(.06, 1800, .02, 0, 'bandpass', 3), { gap: .5, rate: R(.95, 1.08) }),
+    timer: () => P1('makko/timer', .2, () => { for (let i = 0; i < 3; i++) S().tone(1760, .06, 'square', .04, i * .12); }),
+    tally: i => S().note('glock', 76 + i * 4, { v: .05, fb: () => S().pluck(76 + i * 4, .25, .05, 0, 'triangle') }) };
+  const SREC = ['shared/ui_move', 'makko/pop', 'makko/ding', 'makko/squish', 'makko/cut', 'makko/tick', 'makko/ovenopen', 'makko/sizzle', 'makko/zip', 'makko/pipe', 'makko/timer', 'expo/stamp', 'shared/wood', 'shared/bark', 'shared/coin', 'glock', 'marimba'];
 
   // ---- state (the pools are made once)
   const st = { ph: 'order', pt: 0, wait: 0, di: 0, score: 0, tips: 0, bones: 0, spDown: false, hold: 0, msg: '', msgT: 0 };
@@ -126,7 +135,7 @@ export function makko(K) { const { c, LW, LH, clamp, lerp, R, RI } = K; let A = 
       if (P.tau >= DECO_END) { const iced = mean(LET.map(l => l.ice > .7 ? 1 : l.ice / .7)); o.sc.deco = clamp(iced - P.blobs * .025, 0, 1); label(o.sc.deco > .85 ? 'Lovely' : o.sc.deco > .5 ? 'Nice' : 'Messy', o.sc.deco > .85 ? '#fff2a0' : '#fff6ea'); if (o.sc.deco > .85) { SND.fan(); sparkle(CK.x, CK.y, 14, 110); } else SND.ding(); st.wait = .9; } }
     if (ph === 'pack' && st.wait === 0) { if (o.Rc.deco) { if (P.tie > 0) { P.tie = Math.min(1, P.tie + dt * 1.3); if (P.tie >= 1) { SND.ding(); sparkle(222, 150, 10, 60); st.wait = .9; } } }
       else { if (P.pkT >= 0) { P.pkT += dt * 3; if (P.pkT >= 1) { P.pkT = -1; P.pk++; SND.squish(); K.burst(318, 118, '#fff6ea', 4, 40); if (P.pk >= o.Rc.n) { P.seal = .001; SND.zip(); } } } if (P.seal > 0) { P.seal = Math.min(1, P.seal + dt * 2); if (P.seal >= 1) { sparkle(318, 100, 10, 50); SND.ding(); st.wait = .6; } } } }
-    if (ph === 'serve') { for (let i = 0; i < 3; i++) { const t0 = .8 + i * .28; if (i < o.res.bones && st.pt >= t0 && st.pt - dt < t0) { S().pluck(76 + i * 4, .25, .05, 0, 'triangle'); sparkle(190 + i * 30, 92, 4, 16); } } if (st.pt >= 1.8 && st.pt - dt < 1.8) SND.coin(); } }
+    if (ph === 'serve') { for (let i = 0; i < 3; i++) { const t0 = .8 + i * .28; if (i < o.res.bones && st.pt >= t0 && st.pt - dt < t0) { SND.tally(i); sparkle(190 + i * 30, 92, 4, 16); } } if (st.pt >= 1.8 && st.pt - dt < 1.8) SND.coin(); } }
   // the piping bag's place on the cookie at time tau: along the arcs, from letter to letter
   const BP = { x: 0, y: 0 };
   function letPos(l) { const rr = CK.r * .76; return [CK.x + Math.cos(l.a) * rr, CK.y + Math.sin(l.a) * rr]; }
@@ -304,11 +313,11 @@ export function makko(K) { const { c, LW, LH, clamp, lerp, R, RI } = K; let A = 
 
   let self = null;/* (the catalogue entry this game is merged into: the console reads score and overTitle there) */
   const game = { score: 0, overTitle: '',
-    init() { self = this; if (!A) A = makkoArt(K); A.askLogo(); st.score = st.tips = st.bones = 0; st.msgT = 0; this.score = 0; for (const s of SPK) s.l = 0; newDay(); go('order'); },
+    init() { self = this; S().preload(SREC); if (!A) A = makkoArt(K); A.askLogo(); st.score = st.tips = st.bones = 0; st.msgT = 0; this.score = 0; for (const s of SPK) s.l = 0; newDay(); go('order'); },
     press(code) { if (!o) return; if (code === 'Space') { if (st.spDown) return; st.spDown = true; act(); return; }
       if (st.ph === 'pick' && st.wait === 0) { const col = P.cur % 4, row = P.cur >> 2; if (code === 'ArrowLeft' || code === 'KeyA') P.cur = row * 4 + (col + 3) % 4; else if (code === 'ArrowRight' || code === 'KeyD') P.cur = row * 4 + (col + 1) % 4;
-        else if (code === 'ArrowUp' || code === 'KeyW' || code === 'ArrowDown' || code === 'KeyS') P.cur = (1 - row) * 4 + col; else return; S().tone(880, .03, 'triangle', .04); }
-      else if (st.ph === 'cut' && !P.chose) { if (code === 'ArrowLeft' || code === 'KeyA') P.sel = (P.sel + CUTS.length - 1) % CUTS.length; else if (code === 'ArrowRight' || code === 'KeyD') P.sel = (P.sel + 1) % CUTS.length; else return; S().tone(880, .03, 'triangle', .04); } },
+        else if (code === 'ArrowUp' || code === 'KeyW' || code === 'ArrowDown' || code === 'KeyS') P.cur = (1 - row) * 4 + col; else return; P1('shared/ui_move', .25, () => S().tone(880, .03, 'triangle', .04)); }
+      else if (st.ph === 'cut' && !P.chose) { if (code === 'ArrowLeft' || code === 'KeyA') P.sel = (P.sel + CUTS.length - 1) % CUTS.length; else if (code === 'ArrowRight' || code === 'KeyD') P.sel = (P.sel + 1) % CUTS.length; else return; P1('shared/ui_move', .25, () => S().tone(880, .03, 'triangle', .04)); } },
     step, draw, attract, dbg: () => ({ st, P, o, SLOT, LET, SHELF, CUTS, ringR, bagPos }),/* (for tests) */
     exit() { K.sfx.music.stop(); } };
   return game; }

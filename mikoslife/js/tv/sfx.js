@@ -16,7 +16,8 @@
 //   - music.play('<game>/music', { vol, fb: SONG }) plays a recording as the game's music (fb, the synth song, when it's missing);
 //     a long one streams from an <audio> element instead of being decoded; music.stop() fades it and it resumes where it was
 //   - note(inst, midi, { v, at, rate, pan, fb }) / chordR(inst, [midi], { v, at, arp, fb }) play a sampled instrument (INST: glock, chime, vibes, marimba, harp, kalimba,
-//     piano, tbell, vbow, organ, pizz, psalt), the nearest sample at another rate; v is the level a synth pluck would have; the stings and the synth songs use them too
+//     piano, tbell, vbow, organ, pizz, psalt, mbox), the nearest sample at another rate; v is the level a synth pluck would have; the stings and the synth songs use them too
+//   - buf(name): a decoded take (an AudioBuffer) for a game that plays it through its own graph (g_pool_snd.js), or null (and it starts loading)
 //   - preload([names]) decodes ahead (a game's init()); decoding is lazy otherwise. An instrument's name preloads all its notes. Buffers are cached; a game's are let go on stopAll().
 // ============================================================================
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -41,6 +42,13 @@ const LIB = {
   'souterrain/air': 1, 'souterrain/brake': 1, 'souterrain/rumble': 1, 'habitat/ratchet': 1, 'expo/screech': 1, 'expo/clack': 5, 'bigo/cymbal': 1, 'bigo/chain': 1,
   'bells/tick': 1, 'bells/foghorn': 1, 'deadwinter/song': 1, 'ruelle/beep': 1, 'ruelle/meow': 1, 'traite/clock': 1, 'traite/loon': 3, 'traite/step': 4,
   'verglas/skid': 1, 'verglas/tink': 1, 'verglas/arc': 2,
+  // (2026-12-21, the owner: real sounds for the last made ones: BigSoundBank CC0, Wikimedia Commons public domain; audio/tv/CREDITS.md)
+  'makko/ding': 2, 'makko/timer': 1, 'makko/tick': 3, 'makko/cut': 3, 'makko/sizzle': 1, 'makko/pipe': 2, 'makko/squish': 4, 'makko/pop': 2, 'makko/zip': 2, 'makko/ovenopen': 1,
+  'metro/squelch': 3, 'metro/knock': 1, 'metro/groan': 2, 'metro/door_out': 1, 'metro/door_board': 1, 'metro/rubble': 2, 'metro/bigsplash': 1, 'metro/water': 1,
+  'pool/ball': 1, 'pool/exit': 1, 'pool/wet': 2, 'pool/swim': 3, 'pool/wade': 3, 'pool/snarl': 2, 'pool/whimper': 1, 'pool/breath': 2, 'pool/crack': 3, 'pool/howl': 1,
+  'shared/key': 1, 'shared/boom': 1, 'shared/breaker': 3, 'shared/flicker': 1, 'shared/pant': 2, 'silo/chair': 1,
+  // a few of the flat's own free recordings, as free/<name> (audio/free/sfx, credits in audio/free/CREDITS.md): swooshes, the light's buzz, a drip, the radio's and the TV's static
+  'free/swoosh': 2, 'free/swish': 4, 'free/buzz': 3, 'free/drip': 4, 'free/radiostatic': 1, 'free/tvstatic_1': 1,
 };
 // the sampled instruments: one file a note (<dir>/<inst>_<note>.m4a), the notes between played from the nearest by playbackRate; k: its level against the synth's v
 const INST = {
@@ -49,7 +57,8 @@ const INST = {
   harp: { dir: 'shared', k: 2, n: { fs3: 54, c4: 60, e4: 64 } }, kalimba: { dir: 'shared', k: 1.8, n: { gs3: 56, cs4: 61, ds4: 63, fs4: 66, a4: 69, b4: 71 } },
   piano: { dir: 'shared', k: 1.8, n: { c4: 60 } }, tbell: { dir: 'shared', k: 1.4, n: { c4: 60, e4: 64 } }, vbow: { dir: 'shared', k: 2, n: { a2: 45, e3: 52 } },
   organ: { dir: 'bells', k: 1.6, n: { c3: 48, ds3: 51, fs3: 54, a3: 57, c4: 60 } }, pizz: { dir: 'deadwinter', k: 2, n: { a3: 57, a4: 69, a5: 81 } },
-  psalt: { dir: 'traite', k: 2, n: { c4: 60, d4: 62, fs4: 66, c5: 72, d5: 74 } } };
+  psalt: { dir: 'traite', k: 2, n: { c4: 60, d4: 62, fs4: 66, c5: 72, d5: 74 } },
+  mbox: { dir: 'free', k: 2, n: { gs: 68, as: 70, c: 72, ds: 75, f: 77, g: 79 } } };/* (a music box's notes, BigSoundBank CC0: audio/free/sfx/mbox_*) */
 const INAMES = {}; for (const i in INST) { INAMES[i] = []; for (const k in INST[i].n) { const nm = `${INST[i].dir}/${i}_${k}`; LIB[nm] = 1; INAMES[i].push([nm, INST[i].n[k]]); } }
 // what loops: its exact length in samples at 44.1 kHz (the AAC file is padded to a whole frame, so a pass ends here, not at the padding)
 const LEN = { 'shared/wind': 262805, 'silo/drone': 363117, 'silo/breath': 275796, 'souterrain/music': 1116360, 'souterrain/hum': 250149, 'habitat/music': 2048517,
@@ -59,13 +68,14 @@ const span = (name, b) => LEN[name] ? Math.min(b.duration, LEN[name] / 44100) : 
 // long music streams from an <audio> element (a few MB of PCM each if decoded)
 const STREAM = new Set(['silo/music', 'bigo/music', 'traite/music', 'deadwinter/music', 'bells/bed', 'deadwinter/song']);
 const ROOT = new URL('../../', import.meta.url);
+const path = f => f.startsWith('free/') ? 'audio/free/sfx/' + f.slice(5) : 'audio/tv/' + f;/* (free/<name>: the flat's recordings) */
 const files = name => { const n = LIB[name] || 0; return n === 1 ? [name + '.m4a'] : Array.from({ length: n }, (_, i) => `${name}_${i + 1}.m4a`); };
 // which files this copy has (data/media.json, as media.js reads it; the page may be the flat or the bench in tv/)
 let MAN, MANP = null, MOK = false;
 function manifest() { if (MANP) return MANP;
   try { const m = window.__mikoMedia; if (m && m.MEDIA && m.MEDIA.count) { MAN = m.has; MOK = true; return MANP = Promise.resolve(); } } catch (e) { /* no page */ }
   return MANP = fetch(new URL('data/media.json', ROOT), { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.files)) { const s = new Set(j.files); MAN = p => s.has(p); } }).catch(() => { /* unknown: ask for them */ }).then(() => { MOK = true; }); }
-const here = f => !MAN || MAN('audio/tv/' + f);
+const here = f => !MAN || MAN(path(f));
 let OFF = null;/* (decoding before the TV's audio exists: an offline context, the buffers play in any context) */
 export function createSynth(audio, cfg) {
   let nz = null, bus = null, busOut = null; const DR = {};
@@ -142,7 +152,7 @@ export function createSynth(audio, cfg) {
     try { return OFF || (OFF = new OfflineAudioContext(1, 1, 44100)); } catch (e) { return null; } }
   function load(name) { let s = SB[name]; if (s) return s.p; s = SB[name] = { st: 1, bufs: null };
     s.p = (async () => { await manifest(); const fs = files(name).filter(here), dc = decoder(); if (!fs.length || !dc) { s.st = 3; return null; }
-      const bufs = (await Promise.all(fs.map(async f => { try { const r = await fetch(new URL('audio/tv/' + f, ROOT)); if (!r.ok) return null; return await dc.decodeAudioData(await r.arrayBuffer()); } catch (e) { return null; } }))).filter(Boolean);
+      const bufs = (await Promise.all(fs.map(async f => { try { const r = await fetch(new URL(path(f), ROOT)); if (!r.ok) return null; return await dc.decodeAudioData(await r.arrayBuffer()); } catch (e) { return null; } }))).filter(Boolean);
       s.bufs = bufs; s.st = bufs.length ? 2 : 3; return s.st === 2 ? bufs : null; })(); return s.p; }
   const ready = name => SB[name] && SB[name].st === 2;
   const missing = name => !LIB[name] || (SB[name] && SB[name].st === 3) || (MAN && !files(name).some(here));
@@ -195,7 +205,7 @@ export function createSynth(audio, cfg) {
       if (L.h && L.h.a !== a) stopNode(L, .05); if (L.h && sgBus !== out(a)) { stopNode(L, .05); }
       if (!L.h) { if (STREAM.has(L.name) ? MOK && !missing(L.name) : ready(L.name)) startLoop(L, a); continue; }
       if (L.h.b) xfFill(L); } }
-  function release() { for (const id in LP) unloop(id, .4); for (const n in EL) setTimeout(() => dropEl(n), 1200); for (const n in SB) if (!n.startsWith('shared/') && SB[n].st !== 1) delete SB[n]; for (const n in RES) delete RES[n]; }
+  function release() { for (const id in LP) unloop(id, .4); for (const n in EL) setTimeout(() => dropEl(n), 1200); for (const n in SB) if (!n.startsWith('shared/') && !n.startsWith('free/') && SB[n].st !== 1) delete SB[n]; for (const n in RES) delete RES[n]; }
   /* a synth song played on real instruments once they're decoded (s.rec false keeps it synthesized): the drums from the Virtuosity kit, the bass on
      marimba, the arpeggio and the lead on kalimba, the pad struck on vibraphone */
   const KIT = ['shared/kit_kick', 'shared/kit_snare', 'shared/kit_hat'];
@@ -222,7 +232,7 @@ export function createSynth(audio, cfg) {
   // raw(): the live context, the TV's output and the noise buffer, for a game that builds its own graph (null when the sound is off)
   const raw = () => { const a = live(); return a ? { a, dest: audio.out, noise: noiseBuf(a) } : null; };
   const api = { raw, note, chordR, instReady, stingLoad: n => { if (SI[n]) instLoad(SI[n]); }, hz, tone, noise, kick, snare, hat, pluck, chord, sting, step, hit, coin, drone, music, tick, play, loop, preload, log,
-    has: name => !missing(name), get loops() { return Object.keys(LP).map(id => id + ':' + LP[id].name + (LP[id].h ? ' on' : LP[id].gone ? ' missing' : ' waiting')); }, stopAll() { music.stop(); for (const k in DR) drone(k, null); release(); } };
+    has: name => !missing(name), buf: name => { if (ready(name)) return take(name); if (!missing(name)) load(name); return null; },/* (a decoded take for a game's own graph, or null while it loads) */ get loops() { return Object.keys(LP).map(id => id + ':' + LP[id].name + (LP[id].h ? ' on' : LP[id].gone ? ' missing' : ' waiting')); }, stopAll() { music.stop(); for (const k in DR) drone(k, null); release(); } };
   try { window.__fanalSfx = api; } catch (e) { /* no page */ }/* (for tests: log holds the last recordings asked for) */
   return api;
 }

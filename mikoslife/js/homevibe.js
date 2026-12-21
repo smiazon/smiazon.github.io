@@ -32,11 +32,12 @@ function out() { const c = AU.ctx; return c && AU.on && AU.noise && AU.sfx ? c :
 function hush(c, t0, dur, type, f0, f1, q, peak, att, dest = AU.sfx) { const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = AU.noise; fl.type = type; fl.Q.value = q;
   fl.frequency.setValueAtTime(f0, t0); fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   s.connect(fl); fl.connect(g); g.connect(dest); s.start(t0, Math.random() * 2); s.stop(t0 + dur + 0.05); }
-function lighter() { const c = out(); if (!c) return; const t = c.currentTime; if (!recPlay('click', { vol: 0.32, rate: 0.72, vary: 0.04 })) hush(c, t, 0.03, 'bandpass', 3200, 3000, 4, 0.08, 0.002);
+/* (2026-12-21: real ones, the made ones only while they load: a lighter struck, a drag through the paper, a slow breath out; BigSoundBank CC0) */
+function lighter() { const c = out(); if (!c) return; const t = c.currentTime; if (recPlay('lighter', { vol: 0.2, vary: 0.04 })) return; if (!recPlay('click', { vol: 0.32, rate: 0.72, vary: 0.04 })) hush(c, t, 0.03, 'bandpass', 3200, 3000, 4, 0.08, 0.002);
   hush(c, t + 0.06, 0.5, 'highpass', 1400, 1100, 0.7, 0.025, 0.04);/* the flame catching */ }
-function inhale(d) { const c = out(); if (!c) return; const t = c.currentTime; hush(c, t, d, 'bandpass', 900, 1500, 0.8, 0.03, d * 0.85);
+function inhale(d) { const c = out(); if (!c) return; const t = c.currentTime; if (recPlay('drag', { vol: 0.08, rate: d < 1.1 ? 1.15 : 1, vary: 0.04 })) return; hush(c, t, d, 'bandpass', 900, 1500, 0.8, 0.03, d * 0.85);
   for (let i = 0; i < 6; i++) hush(c, t + 0.15 + Math.random() * (d - 0.3), 0.02, 'highpass', 3500, 3400, 1, 0.012 + Math.random() * 0.01, 0.003);/* the paper crackling as it draws */ }
-function exhale(d) { const c = out(); if (!c) return; const t = c.currentTime; hush(c, t, d, 'bandpass', 700, 320, 0.6, 0.04, 0.1); hush(c, t, d * 0.7, 'lowpass', 500, 260, 0.7, 0.025, 0.08); }
+function exhale(d) { const c = out(); if (!c) return; const t = c.currentTime; if (recPlay('exhale', { vol: 0.1, rate: d < 1.6 ? 1.1 : 1, vary: 0.04 })) return; hush(c, t, d, 'bandpass', 700, 320, 0.6, 0.04, 0.1); hush(c, t, d * 0.7, 'lowpass', 500, 260, 0.7, 0.025, 0.08); }
 
 // ---------------------------------------------------------------- in and out
 const L2W = (u, y, v, o) => APT.group.localToWorld(o.set(u, APT.fy + y, v));

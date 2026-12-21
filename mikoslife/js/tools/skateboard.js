@@ -15,7 +15,7 @@
 // ============================================================================
 import { register } from '../inventory.js';
 import { S, THREE, scene, groundAt } from '../core.js';
-import { AU } from '../audio.js';
+import { AU, recPlay, recBuf } from '../audio.js';
 import { dog, D } from '../actors.js';
 import { maskAt, surfaceAt, M } from '../world.js';
 import { kit, MAT, PAL, onFrame } from './held.js';
@@ -60,10 +60,10 @@ function mergeTwo(a, b) { const n = a.attributes.position.count + b.attributes.p
 function carry() { build(); const g = new THREE.Group(); g.add(new THREE.Mesh(DECK, MAT)); for (const s of [-1, 1]) { const w = new THREE.Mesh(WHEEL, MAT); w.position.set(0, -0.028, s * AX); g.add(w); } return g; }
 
 // ---------------------------------------------------------------- the sound (skatesound.js) and the two knocks
-function knock(vol = 0.06, f = 150) { const c = AU.ctx; if (!c || !AU.on) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; o.type = 'sine';
+function knock(vol = 0.06, f = 150) { const c = AU.ctx; if (!c || !AU.on) return; if (recPlay('skateknock', { vol: vol * 1.1, rate: f / 150, vary: 0.04 })) return;/* (2026-12-21: a real deck set down first, from a skate park, BigSoundBank CC0, low-passed) */ const t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; o.type = 'sine';
   o.frequency.setValueAtTime(f * 1.4, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.04); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
   o.connect(lp); lp.connect(g); g.connect(AU.sfx || AU.master || c.destination); o.start(t); o.stop(t + 0.2); }
-function voice() { const c = AU.ctx; if (!c || !AU.on) return null; if (!K.snd) K.snd = makeRoll(c, AU.sfx || AU.master || c.destination); return K.snd; }
+function voice() { const c = AU.ctx; if (!c || !AU.on) return null; const rb = recBuf('skateroll'); if (!K.snd) K.snd = makeRoll(c, AU.sfx || AU.master || c.destination, rb); else if (rb) K.snd.useRoll(rb); return K.snd; }/* (2026-12-21: the real roll, skatesound.js; null the first time while it loads, swapped in when ready) */
 function say(t) { const m = document.getElementById('mode'); if (!m) return; m.textContent = t; m.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => { m.style.opacity = 0; }, 2000); }
 
 // ---------------------------------------------------------------- on, off, each frame

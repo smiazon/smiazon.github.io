@@ -9,7 +9,7 @@ import { APT } from './world.js';
 import { FURN } from './homefurn.js';
 import { dog } from './actors.js';
 import { addInteraction, goTo } from './flatact.js';
-import { AU } from './audio.js';
+import { AU, recPlay } from './audio.js';
 
 export const NOTE = { u: 4.42, y: 1.08, v: 2.304, st: [4.42, 2.78], mesh: null, open: false, t: 0, read: 0 };
 const LINES = ['At work', 'Be good', 'Back tonight']/* (2026-12-13, the owner: they never end a line with a period) */, SIG = 'M + E';
@@ -63,7 +63,7 @@ document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'fnote'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Note');
 el.innerHTML = `<div class="sheet"><div class="pin"></div><p class="h">${LINES.map(t => `<span>${t}</span>`).join('')}</p><p class="sig">${SIG}<svg viewBox="-30 -30 60 60"><path d="M0 26C-34 3-22-21-1-6 20-22 35 2 2 27" fill="none" stroke="#23263a" stroke-width="5" stroke-linecap="round"/></svg></p></div><div class="leave"><b>C</b>leave</div>`;
 document.body.appendChild(el);
-function rustle() { const c = AU.ctx; if (!c || !AU.on || !AU.noise || c.state !== 'running') return; const t = c.currentTime, n = c.createBufferSource(); n.buffer = AU.noise; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.9;
+function rustle() { const c = AU.ctx; if (!c || !AU.on || !AU.noise || c.state !== 'running') return; if (recPlay('paper', { vol: 0.09, vary: 0.05 })) return;/* (2026-12-21: real paper first, BigSoundBank CC0) */ const t = c.currentTime, n = c.createBufferSource(); n.buffer = AU.noise; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.9;
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.07, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); n.connect(f); f.connect(g); g.connect(AU.sfx || AU.master); n.start(t, Math.random() * 2); n.stop(t + 0.3); }
 export function openNote() {
   if (NOTE.open) return; NOTE.open = true; NOTE.t = 0; S.homeUI = true; el.classList.add('on'); document.body.classList.add('tvfocus', 'noteon'); dog.sitReq = true; rustle();

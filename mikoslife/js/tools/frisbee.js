@@ -9,7 +9,7 @@
 // ============================================================================
 import { register } from '../inventory.js';
 import { S, THREE, scene, groundAt, solidAt } from '../core.js';
-import { AU } from '../audio.js';
+import { AU, recPlay } from '../audio.js';
 import { D, dog, people, birds } from '../actors.js';
 import { meshFor, pulse, mouthWorld, snapIn, onFrame } from './held.js';
 
@@ -20,13 +20,14 @@ function mesh() { if (F.m) return F.m; const h = meshFor('frisbee'); F.m = new T
 function say(t) { const m = document.getElementById('mode'); if (!m) return; m.textContent = t; m.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => { m.style.opacity = 0; }, 2000); }
 
 // ---------------------------------------------------------------- sound: the flick's air, the catch, a landing, a little applause
-function air(vol = 0.05) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; const t = c.currentTime, n = c.createBufferSource(); n.buffer = AU.noise; const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 0.8;
+/* (2026-12-21: real takes first: a swish through the air and claps, BigSoundBank CC0; the catch, a wall and the landing a light plate's tock, Kenney CC0; the made ones while they load) */
+function air(vol = 0.05) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; if (recPlay('swish', { vol: vol * 1.3, vary: 0.06 })) return; const t = c.currentTime, n = c.createBufferSource(); n.buffer = AU.noise; const b = c.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 0.8;
   b.frequency.setValueAtTime(600, t); b.frequency.exponentialRampToValueAtTime(1500, t + 0.25); const l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 2200; const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); n.connect(b); b.connect(l); l.connect(g); g.connect(AU.sfx || AU.master || c.destination); n.start(t, Math.random() * 2); n.stop(t + 0.45); }
-function tock(vol = 0.08, f = 230) { const c = AU.ctx; if (!c || !AU.on) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
+function tock(vol = 0.08, f = 230) { const c = AU.ctx; if (!c || !AU.on) return; if (recPlay('tock', { vol: vol * 1.1, rate: f / 220, vary: 0.04 })) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200;
   o.type = 'sine'; o.frequency.setValueAtTime(f * 1.3, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.03); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
   o.connect(lp); lp.connect(g); g.connect(AU.sfx || AU.master || c.destination); o.start(t); o.stop(t + 0.15); }
-function claps(n) { const c = AU.ctx; if (!c || !AU.on || !AU.noise || !n) return; const t0 = c.currentTime + 0.25, out = AU.sfx || AU.master || c.destination;/* (a few soft claps from who saw it, far and warm) */
+function claps(n) { const c = AU.ctx; if (!c || !AU.on || !AU.noise || !n) return; if (recPlay('claps', { vol: Math.min(0.05, 0.02 + n * 0.008), at: 0.25, vary: 0.05, wet: 0.2 })) return; const t0 = c.currentTime + 0.25, out = AU.sfx || AU.master || c.destination;/* (a few soft claps from who saw it, far and warm) */
   for (let i = 0; i < Math.min(14, 4 + n * 3); i++) { const t = t0 + Math.random() * 1.2, s = c.createBufferSource(); s.buffer = AU.noise; const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 900 + Math.random() * 700; b.Q.value = 1.2;
     const l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 2000; const g = c.createGain(), v = 0.012 + Math.random() * 0.012; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
     s.connect(b); b.connect(l); l.connect(g); g.connect(out); s.start(t, Math.random() * 2); s.stop(t + 0.08); } }

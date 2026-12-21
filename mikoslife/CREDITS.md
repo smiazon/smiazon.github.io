@@ -21,9 +21,11 @@ Fonts for these signs are Google Fonts (SIL Open Font License / Apache 2.0), loa
 Real recordings that replace the town's and the flat's synthesized sounds (paws in puddles, the stamp and chimes, animals, street sounds,
 fireworks, thunder, the radio static, the keyboard, the beds for traffic, the highway, café terraces, the park, the marina, the fair, the
 underpass, the city hum and the wind). Most are CC0 (BigSoundBank by Joseph Sardin; VCSL and VSCO 2 CE by Versilian Studios; a freight
-train by Extemporalist); some need credit: the MR-73 by Calvin411, a grey squirrel (British Library) and the Prater fair by DrTrumpet
-(CC BY-SA 4.0), raccoon chatter by jnargus and a pig grunt by erdie (CC BY 3.0), the motorboat Tähti by Work With Sounds / Werstas
-(CC BY 4.0); a police siren by lezer is public domain. Every file is listed in `audio/free/CREDITS.md`.
+train by Extemporalist); some need credit: the MR-73 by Calvin411, a grey squirrel (British Library), the Prater fair by DrTrumpet
+and a level crossing's bell by VincentLR (CC BY-SA 4.0), raccoon chatter by jnargus and a pig grunt by erdie (CC BY 3.0), the motorboat Tähti by Work With Sounds / Werstas
+(CC BY 4.0); a police siren by lezer and an old dog's sigh by soerena (pdsounds.org) are public domain. Since 2026-12-21 the last
+sounds still made in code are real too: the flat's machines, doors and kitchen, the bag, the phone, the toys, the dream's chimes, a music box,
+Miko's sniffs, mostly BigSoundBank (CC0) with some Kenney foley (CC0). Every file is listed in `audio/free/CREDITS.md`.
 
 ## Fanal game sounds (audio/tv)
 
@@ -31,6 +33,7 @@ The Fanal console's games play short recordings from OpenGameArt.org, all CC0 (p
 clicks and jingles by Juhani Junkala (SubspaceAudio), Kenney, rubberduck, qubodup, Holizna, congusbongus, Kistol, RandomMind and others;
 and, since 2026-11-29, real instruments and recordings in place of their synthesized blips: Versilian Studios' VCSL, VSCO 2 CE and
 Virtuosity Drums (with Karoryfer Samples) and BigSoundBank (Joseph Sardin), all CC0, plus a few from Wikimedia Commons (the MR-73 by
-Calvin411, CC BY-SA 4.0; Isidore Soucy's 1927 quadrille and the Yellowstone loons, public domain).
+Calvin411, CC BY-SA 4.0; Isidore Soucy's 1927 quadrille and the Yellowstone loons, public domain). Since 2026-12-21 the games'
+last synthesized effects are BigSoundBank recordings too (CC0), with a wolf's howl from the US Fish and Wildlife Service (public domain).
 Every file, its source page and its author are listed in `audio/tv/CREDITS.md` (with a note on one track, Spy Loop, whose CC0 status a
 comment on its page disputes).

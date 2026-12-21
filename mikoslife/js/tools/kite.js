@@ -10,7 +10,7 @@
 // ============================================================================
 import { register } from '../inventory.js';
 import { S, THREE, scene, solidAt, WIND } from '../core.js';
-import { AU } from '../audio.js';
+import { AU, recPlay } from '../audio.js';
 import { dog } from '../actors.js';
 import { maskAt, M } from '../world.js';
 import { PAL, Hd, mouthWorld, pulse } from './held.js';
@@ -39,7 +39,9 @@ function build() { if (K.g) return; K.g = new THREE.Mesh(kiteGeo(), new THREE.Me
 function carry() { const g = new THREE.Group(), m = new THREE.Mesh(kiteGeo(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.scale.set(0.09, 0.24, 0.24); g.add(m); return g; }/* (folded: the wings drawn in along the spine, a slim bundle in her mouth) */
 function say(t) { const m = document.getElementById('mode'); if (!m) return; m.textContent = t; m.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => { m.style.opacity = 0; }, 2200); }
 /* a gust as it goes up; the spool's soft whirr paying out (or reeling in) */
-function whoosh(up = true) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; const t = c.currentTime, out = AU.sfx || AU.master || c.destination, n = c.createBufferSource(), f = c.createBiquadFilter(), l = c.createBiquadFilter(), g = c.createGain(); n.buffer = AU.noise; f.type = 'bandpass'; f.Q.value = 0.6;
+function whoosh(up = true) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; const t = c.currentTime, out = AU.sfx || AU.master || c.destination, n = c.createBufferSource(), f = c.createBiquadFilter(), l = c.createBiquadFilter(), g = c.createGain(); n.buffer = AU.noise;
+  const real = recPlay('swish', { vol: 0.07, rate: up ? 0.8 : 0.7, vary: 0.04 });/* (2026-12-21: the gust a real swish slowed, BigSoundBank CC0; the spool's ratchet stays as it was) */
+  if (real) { for (let i = 0; i < 9; i++) { const o = c.createOscillator(), og = c.createGain(), tt = t + 0.1 + i * 0.075; o.type = 'sine'; o.frequency.value = 380 + (up ? i : 9 - i) * 6; og.gain.setValueAtTime(0.0001, tt); og.gain.linearRampToValueAtTime(0.006, tt + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, tt + 0.04); o.connect(og); og.connect(out); o.start(tt); o.stop(tt + 0.05); } return; } f.type = 'bandpass'; f.Q.value = 0.6;
   f.frequency.setValueAtTime(up ? 400 : 900, t); f.frequency.exponentialRampToValueAtTime(up ? 1100 : 420, t + 0.7); l.type = 'lowpass'; l.frequency.value = 1800;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.045, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95); n.connect(f); f.connect(l); l.connect(g); g.connect(out); n.start(t); n.stop(t + 1);
   for (let i = 0; i < 9; i++) { const o = c.createOscillator(), og = c.createGain(), tt = t + 0.1 + i * 0.075; o.type = 'sine'; o.frequency.value = 380 + (up ? i : 9 - i) * 6; og.gain.setValueAtTime(0.0001, tt); og.gain.linearRampToValueAtTime(0.006, tt + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, tt + 0.04); o.connect(og); og.connect(out); o.start(tt); o.stop(tt + 0.05); } }/* (the spool's ratchet, very soft) */

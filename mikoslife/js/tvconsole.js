@@ -307,7 +307,7 @@ export function createConsole(canvas, audio, host = {}) {
   // ---------------------------------------------------------------- the catalogue: the 3D games (js/tv: their code loads the first time one is opened, the Mini among
   // them), the three above, the classics. host: what the console can reach outside itself (home.js: the TV's channels; the harness: no town)
   run.studio = 'moonbark'; alley.studio = 'miko8'; quay.studio = 'mikomori'; for (const e of [run, alley, quay]) { e.look = 'flat2d'; const f = e.cover; e.cover = function () { if (!paintCover(c, e.id)) f.call(this); }; }/* (their painted covers: tv/covers.js) */
-  const synth = createSynth(audio, cfg); REC = synth; synth.preload(['shared/ui_move', 'shared/ui_ok', 'shared/ui_back', 'shared/best', 'vibes', 'shared/wood', 'shared/kalimba_b4', 'shared/cajon', 'shared/glock_g6', 'shared/gold', 'shared/punch', 'shared/bark', 'shared/flex', 'shared/plop', 'shared/reel', 'shared/snap', 'shared/chime_e5']);
+  const synth = createSynth(audio, cfg); REC = synth; synth.preload(['shared/ui_move', 'shared/ui_ok', 'shared/ui_back', 'shared/best', 'vibes', 'shared/wood', 'shared/kalimba_b4', 'shared/cajon', 'shared/glock_g6', 'shared/gold', 'shared/punch', 'shared/bark', 'shared/flex', 'shared/plop', 'shared/reel', 'shared/snap', 'shared/chime_e5', 'shared/key', 'free/swoosh', 'mbox']);
   const KIT = { c, LW, LH, R, RI, clamp, lerp, hash, rect, disc, txt, serif, caps, glow, SFX, tone, hiss, spark, burst, drawParts, float, H, hx, hy, blink, miko, bone, heart, off, hud, banner, hs, cfg,
     GOLD, CREAM, MUTED, FAINT, INK, sfx: synth, get t() { return t; }, get shake() { return shake; }, set shake(v) { shake = v; }, end: () => end(), get dt() { return lastDt; }, get hd() { return SC > 2.6; }, get SC() { return SC; } };
   const LIST = [...catalog(KIT, 'ps1'), run, alley, quay, ...catalog(KIT, 'classic')].filter(e => !(e.town && host.noTown)), BYID = {}; for (const e of LIST) BYID[e.id] = e;
@@ -465,11 +465,22 @@ export function createConsole(canvas, audio, host = {}) {
     if (k > 1.6) { const f = clamp((k - 1.6) / .45, 0, 1); c.globalAlpha = f; rect(0, 0, LW, LH, '#eceeec'); glow(cx - 64, cy, 200, .7, 1); c.globalAlpha = 1; }
     if (k > 1.75) { const u = eo((k - 1.75) / .55); orb(cx - 64, cy, 18 * (.55 + .45 * u), u); c.globalAlpha = clamp((k - 2.05) / .5, 0, 1); word(cx - 38, cy + 7, 20, '#59605b', 0); c.globalAlpha = 1; }
     if (k > BOOT - .5) { c.globalAlpha = clamp((k - (BOOT - .5)) / .5, 0, 1); room(); c.globalAlpha = 1; } }
-  // the dashboard's own sounds, made here: airy for a tile, a wider swish for a section, a soft knock at a row's end, glass for select, falling for back, the boot's swell
-  const XS = { move: 'btn_Focus', row: 'tab_Switch', edge: 'btn_focusG', ok: 'btn_Select', back: 'btn_Back', boot: 'HUD_open', note: 'NotifyPopup', ach: 'Feature_unlocked', gopen: 'HUD_open', gclose: 'HUD_close' }, XB = {}; let xLoad = null;
-  function xLoadAll(a) { xLoad = 1; }/* (2026-12-14, the owner: Dogbox 360: the old dashboard's recorded sounds are gone, only our own below) */
-  try { if (audio && audio.ctx) xLoadAll(audio.ctx); } catch (e) { /* later, on the first sound */ }/* (decoded ahead, so the boot has its own) */
-  function dsnd(k) { try { const a0 = audio && audio.ctx; if (a0) xLoadAll(a0); if (a0 && audio.out && cfg.snd && XB[k]) { const s = a0.createBufferSource(), g = a0.createGain(); s.buffer = XB[k]; g.gain.value = k === 'boot' ? .55 : .7; s.connect(g); g.connect(audio.out); s.start(); if (k !== 'boot') return; } } catch (e) {}
+  // the dashboard's sounds (2026-12-21, the owner: real ones; the boot stays our music): a typewriter key for a tile, a swoosh for a section and the guide,
+  // a soft wood knock at a row's end, two music-box notes up for select and down for back, three for an achievement (BigSoundBank, CC0: audio/tv/CREDITS.md,
+  // audio/free/CREDITS.md). The made ones below play while those load, and on a copy without them.
+  const XB = {};/* (the notification's old recorded sound: gone, 2026-12-14) */
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function dsnd(k) { if (k !== 'boot' && REC && cfg.snd) { const fb = () => dsyn(k);
+      if (k === 'move') return rec('shared/key', .1, fb, { rate: rnd(.95, 1.07) });
+      if (k === 'row') return rec('free/swoosh', .1, fb, { rate: rnd(1.05, 1.15) });
+      if (k === 'edge') return rec('shared/wood', .07, fb, { rate: .7 });
+      if (k === 'ok') return notes('mbox', [75, 79], .04, .07, fb);
+      if (k === 'back') return notes('mbox', [77, 72], .035, .08, fb);
+      if (k === 'ach') return notes('mbox', [72, 75, 79], .04, .09, fb);
+      if (k === 'gopen') return rec('free/swoosh', .09, fb, { rate: .95 });
+      if (k === 'gclose') return rec('free/swoosh', .08, fb, { rate: .8 }); }
+    dsyn(k); }
+  function dsyn(k) {
     try { const a = audio && audio.ctx, out = audio && audio.out; if (!a || !out || !cfg.snd) return; const t0 = a.currentTime + .005;
       const os = (f, f2, d, v, ty = 'sine', at = 0) => { const o = a.createOscillator(), g = a.createGain(), s = t0 + at; o.type = ty; o.frequency.setValueAtTime(f, s); if (f2 !== f) o.frequency.exponentialRampToValueAtTime(f2, s + d);
         g.gain.setValueAtTime(.0001, s); g.gain.linearRampToValueAtTime(v, s + .006); g.gain.exponentialRampToValueAtTime(.0005, s + d); o.connect(g); g.connect(out); o.start(s); o.stop(s + d + .03); };

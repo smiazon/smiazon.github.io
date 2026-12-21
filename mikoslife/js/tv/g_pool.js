@@ -50,14 +50,14 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
     for (const b of W.bl) { b.vx = b.vz = 0; } if (!st.demo) beds(true); }
 
   // ---------------------------------------------------------------- sound: its own loud graph (g_pool_snd.js); your steps and the room's small sounds through K.sfx
-  function beds(on) { st.bed = !!on; K.sfx.drone('pBuzz', null); if (on && W && !W.L.night) K.sfx.drone('pBuzz', { note: 46, type: 'sawtooth', vol: .004, filter: 300 }); if (on) P.silence(false); }
+  function beds(on) { st.bed = !!on; K.sfx.loop('pBuzz', null); if (on && W && !W.L.night) K.sfx.loop('free/buzz', { id: 'pBuzz', vol: .025, xf: .2, fb: { note: 46, type: 'sawtooth', vol: .004, filter: 300 } }); if (on) P.silence(false); }/* (the lights' hum: a real fluorescent buzz, CC0; the made one while it loads) */
   const prox = d => clamp(1 - d / 50, 0, 1);
   const panOf = (x, z) => { const dx = x - st.px, dz = z - st.pz, d = Math.hypot(dx, dz) || 1; return clamp((dx * Math.cos(st.h) + dz * Math.sin(st.h)) / d, -1, 1) * .85; };
   function footfall(f) { if (st.demo || st.mode === 'title') return; const d = Math.hypot(f.x - st.px, f.z - st.pz), p = prox(d), wet = W.L.water && f.y < .1 && f.y > -5;
     P.step(p, panOf(f.x, f.z), wet); if (wet && d < 34) spray(f.x, 0, f.z, 10, 2.4);
     if (p > .65) K.shake = Math.max(K.shake || 0, (p - .65) * 1.1); }
-  function ambient(dt) { if ((st.drip -= dt) < 0) { st.drip = R(1.2, 4.5); const f = 1300 + Math.random() * 1500, v = W.L.water ? .03 : .014; K.sfx.tone(f, .09, 'sine', v, 0, f * .55); K.sfx.tone(f, .09, 'sine', v * .35, .22, f * .55); }
-    if (st.tired && (st.pant -= dt) < 0) { st.pant = .55; K.sfx.noise(.3, 900, .04, 0, 'bandpass', 1.5, 600); } }
+  function ambient(dt) { if ((st.drip -= dt) < 0) { st.drip = R(1.2, 4.5); const f = 1300 + Math.random() * 1500, v = W.L.water ? .03 : .014; K.sfx.play('free/drip', { vol: v * 4, rate: R(.75, 1.2), pan: R(-.8, .8), fb: () => { K.sfx.tone(f, .09, 'sine', v, 0, f * .55); K.sfx.tone(f, .09, 'sine', v * .35, .22, f * .55); } }); }
+    if (st.tired && (st.pant -= dt) < 0) { st.pant = .55; K.sfx.play('shared/pant', { vol: .2, rate: R(1.02, 1.12), gap: 2.1, fb: () => K.sfx.noise(.3, 900, .04, 0, 'bandpass', 1.5, 600) }); } }
   function dread(dt) { const d = Math.hypot(dog.pos.x - st.px, dog.pos.z - st.pz), p = prox(d), on = ai.st === 'charge' || ai.st === 'stalk', pan = panOf(dog.pos.x, dog.pos.z), lv = st.lv;
     const thr = Math.max(p * p, ai.st === 'charge' ? .65 + p * .35 : ai.st === 'stalk' ? .4 + p * .4 : 0); st.threat += (thr - st.threat) * Math.min(1, dt * 2.2);
     if ((st.breath -= dt) < 0) { st.breath = on ? R(.9, 1.3) : R(1.9, 2.8); if (ai.st !== 'peek') P.breath(p, pan, ai.st === 'charge'); }
@@ -82,12 +82,12 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
     collide(M, st.px + Math.sin(st.h) * st.sp * dt, st.pz - Math.cos(st.h) * st.sp * dt, .3, _o); st.px = _o.x; st.pz = _o.z;
     st.py += ((swim ? SWIM : L.water ? FY[ty] : FY[0]) - st.py) * Math.min(1, dt * 7); st.bob += Math.abs(st.sp) * dt * 3.4;
     if ((st.stepD += Math.abs(st.sp) * dt) > (swim ? 1.6 : sprint ? 1.5 : 1.05)) { st.stepD = 0;
-      if (ty === 0) { K.sfx.step(sprint ? .035 : .018); hear(st.px, st.pz, sprint ? 13 : 4); }
-      else if (swim) { K.sfx.noise(.45, 650, .035, 0, 'lowpass', .7); K.sfx.noise(.3, 1500, .02, .15, 'bandpass', 1); spray(st.px, 0, st.pz, 5, 1.4); hear(st.px, st.pz, 16); }
-      else { K.sfx.noise(.22, 1000 + Math.random() * 500, sprint ? .06 : .035, 0, 'bandpass', .9, 420); spray(st.px, 0, st.pz, sprint ? 7 : 4, sprint ? 2.2 : 1.6); hear(st.px, st.pz, sprint ? 21 : 11); } }
+      if (ty === 0) { K.sfx.play('shared/shoe', { vol: sprint ? .22 : .11, rate: R(.92, 1.08), fb: () => K.sfx.step(sprint ? .035 : .018) }); hear(st.px, st.pz, sprint ? 13 : 4); }
+      else if (swim) { K.sfx.play('pool/swim', { vol: .3, rate: R(.9, 1.08), fb: () => { K.sfx.noise(.45, 650, .035, 0, 'lowpass', .7); K.sfx.noise(.3, 1500, .02, .15, 'bandpass', 1); } }); spray(st.px, 0, st.pz, 5, 1.4); hear(st.px, st.pz, 16); }
+      else { K.sfx.play('pool/wade', { vol: sprint ? .36 : .22, rate: R(.92, 1.1), fb: () => K.sfx.noise(.22, 1000 + Math.random() * 500, sprint ? .06 : .035, 0, 'bandpass', .9, 420) }); spray(st.px, 0, st.pz, sprint ? 7 : 4, sprint ? 2.2 : 1.6); hear(st.px, st.pz, sprint ? 21 : 11); } }
     // the door
     const b = W.exitBox; if (st.px > b[0] + .2 && st.px < b[1] - .2 && st.pz < b[2] + CS * .62) { st.mode = 'out'; st.endT = 0; dog.vel.set(0, 0, 0); st.score += Math.max(100, 600 - Math.round(st.lt) * 2); G.score = st.score; beds(false);
-      K.sfx.chord([57, 64, 69, 76], 2.6, .03, 0, 'sine', .6); K.sfx.noise(2.4, 900, .03, 0, 'lowpass', .5); } }
+      K.sfx.play('pool/exit', { vol: .35, fb: () => K.sfx.chord([57, 64, 69, 76], 2.6, .03, 0, 'sine', .6) }); K.sfx.play('shared/wind', { vol: .3, fb: () => K.sfx.noise(2.4, 900, .03, 0, 'lowpass', .5) }); } }/* (out: a shimmer, the night air) */
 
   // ---------------------------------------------------------------- it: always drifting to where you are, hearing you, seeing you from far off;
   //  then it stalks you at the edge of the haze, its head locked on, and charges: freezes, lunges, over the low walls, round the corners
@@ -154,7 +154,7 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
 
   // ---------------------------------------------------------------- the world each frame: balls, lights, water, reflections
   function props(dt) { const L = W.L;
-    if (W.balls) { W.bl.forEach((b, bi) => { const dx = b.x - st.px, dz = b.z - st.pz, d = Math.hypot(dx, dz); if (d < .75 && st.mode === 'play') { b.vx += dx / (d || 1) * 2.6; b.vz += dz / (d || 1) * 2.6; if (!st.demo && Math.abs(st.sp) > .5 && (b.hit || 0) <= 0) { b.hit = .6; K.sfx.noise(.12, 700, .04, 0, 'bandpass', 1.2); K.sfx.tone(180, .12, 'sine', .04, 0, 120); hear(b.x, b.z, 10); } }
+    if (W.balls) { W.bl.forEach((b, bi) => { const dx = b.x - st.px, dz = b.z - st.pz, d = Math.hypot(dx, dz); if (d < .75 && st.mode === 'play') { b.vx += dx / (d || 1) * 2.6; b.vz += dz / (d || 1) * 2.6; if (!st.demo && Math.abs(st.sp) > .5 && (b.hit || 0) <= 0) { b.hit = .6; K.sfx.play('pool/ball', { vol: .3, rate: R(.9, 1.1), fb: () => { K.sfx.noise(.12, 700, .04, 0, 'bandpass', 1.2); K.sfx.tone(180, .12, 'sine', .04, 0, 120); } }); hear(b.x, b.z, 10); } }
         b.hit = (b.hit || 0) - dt; b.vx *= 1 - Math.min(1, dt * .9); b.vz *= 1 - Math.min(1, dt * .9); collide(M, b.x + b.vx * dt, b.z + b.vz * dt, .33, _o); if (_o.x !== b.x + b.vx * dt) b.vx *= -.6; if (_o.z !== b.z + b.vz * dt) b.vz *= -.6; b.x = _o.x; b.z = _o.z;
         const fl = floorAt(M, b.x, b.z), wet = L.water && fl < 0; b.spin += Math.hypot(b.vx, b.vz) * dt * 3; const y = (wet ? .14 + Math.sin(st.t * 1.4 + b.ph) * .04 : fl + .33);
         _m.compose(_v.set(b.x, y, b.z), _q.setFromEuler(_e.set(Math.sin(b.ph + st.t * .3) * .3 + b.spin, b.ph, .2)), _s.set(1, 1, 1)); W.balls.setMatrixAt(bi, _m); });
@@ -192,7 +192,8 @@ export function pool(K) { const { c, LW, LH, clamp, R } = K;
   // ---------------------------------------------------------------- the round
   const self = {
     overTitle: '', score: 0,
-    init() { G = this; if (!S) build(); const warm = st.demo && W && W.L.id === 'pool'; st.demo = false; st.score = 0; st.deaths = 0; this.score = 0; st.mode = 'play'; st.t = 0; loadLevel(0, warm); },
+    init() { G = this; if (!S) build(); K.sfx.preload(['free/buzz', 'free/drip', 'shared/pant', 'shared/shoe', 'pool/swim', 'pool/wade', 'pool/exit', 'shared/wind', 'pool/ball', 'pool/crack', 'pool/wet', 'pool/breath', 'pool/snarl', 'pool/whimper', 'pool/howl',
+      'silo/stinger', 'expo/screech', 'shared/boom', 'free/tvstatic_1', 'shared/breaker', 'shared/flicker', 'silo/whisper', 'silo/heart_slow', 'silo/heart_fast', 'souterrain/rumble', 'souterrain/air']); const warm = st.demo && W && W.L.id === 'pool'; st.demo = false; st.score = 0; st.deaths = 0; this.score = 0; st.mode = 'play'; st.t = 0; loadLevel(0, warm); },
     attract(dt) { G = this; if (!S) build(); if (!st.demo) { st.demo = true; beds(false); loadLevel(0, !!W && W.L.id === 'pool'); st.mode = 'title'; ai.grace = 1e9; } st.t += dt; E.t = st.t;
       think(dt); dog.update(dt, E); props(dt); sprayStep(dt); const a = st.t * .05, cx = M.cx(M.N >> 1); S.cam.position.set(cx + Math.cos(a) * 15, 7.5, cx + Math.sin(a) * 15); S.cam.lookAt(dog.pos.x, 3, dog.pos.z); me.visible = false; S.draw(K); },
     step(dt) { G = this; st.t += dt; st.lt += dt; E.t = st.t; st.toastT -= dt; st.beatT = (st.beatT ?? 9) + dt; st.flash = Math.max(0, st.flash - dt * 4); st.spotted = Math.max(0, st.spotted - dt);

@@ -15,7 +15,7 @@
 //  window.__mikoHeld: { H, SPEC, pulse, mouthWorld } for tests and tuning.
 // ============================================================================
 import { S, THREE } from '../core.js';
-import { AU } from '../audio.js';
+import { AU, recPlay } from '../audio.js';
 import { D, dog } from '../actors.js';
 import { inHand } from '../inventory.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -132,6 +132,10 @@ function snd(kind) { const c = AU.ctx; if (!c || !AU.on || !AU.noise) return; co
     g.gain.setValueAtTime(0.0001, t + t0); g.gain.linearRampToValueAtTime(vol, t + t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t + t0 + a + d); n.connect(b); b.connect(g); g.connect(out); n.start(t + t0, Math.random() * 2); n.stop(t + t0 + a + d + 0.05); };
   const tk = (f, vol, d, t0 = 0) => { const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; o.type = 'sine'; o.frequency.setValueAtTime(f * 1.25, t + t0); o.frequency.exponentialRampToValueAtTime(f, t + t0 + 0.03);
     g.gain.setValueAtTime(0.0001, t + t0); g.gain.linearRampToValueAtTime(vol, t + t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + t0 + d); o.connect(lp); lp.connect(g); g.connect(out); o.start(t + t0); o.stop(t + t0 + d + 0.03); };
+  /* (2026-12-21: real first, Kenney CC0: cloth as it comes out and goes away, a soft impact in the teeth; the made ones while they load) */
+  if (kind === 'out' && recPlay('cloth', { vol: 0.06, vary: 0.06 })) return;
+  if (kind === 'catch' && recPlay('sit', { vol: 0.07, rate: 1.4, vary: 0.06 })) return;
+  if (kind === 'away' && recPlay('cloth', { vol: 0.05, rate: 0.92, vary: 0.06 })) { recPlay('sit', { vol: 0.035, rate: 1.25, at: 0.16, vary: 0.06 }); return; }
   if (kind === 'out') { nz(1800, 0.6, 0.035, 0.03, 0.16); nz(900, 0.8, 0.02, 0.02, 0.12, 0.08); }/* (fabric, as it comes out) */
   else if (kind === 'catch') { tk(210, 0.07, 0.09); nz(1200, 1.2, 0.02, 0.003, 0.05); }/* (a soft tock in the teeth) */
   else if (kind === 'away') { nz(1500, 0.6, 0.03, 0.04, 0.2); tk(170, 0.035, 0.08, 0.16); } }

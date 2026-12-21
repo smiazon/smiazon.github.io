@@ -16,6 +16,12 @@ Service) are **public domain**.
 Nicole Marie T (https://opengameart.org/content/spy-16bit-8bit-chiptune-retro-style-song-for-your-games, which could not be opened to check).
 To be safe it is credited to her as well: music by Nicole Marie T (CC BY), uploaded as Spy Loop by wipics. Swap it out before publishing if in doubt.
 
+**Added 2026-12-21** (the last made-in-code sounds of Makko Snacks, Métro, Silo No. 5, The Deep End and the console): cut from the
+downloaded originals, trimmed, faded, peak-normalised (about -1 dBFS) and encoded to mono AAC. Pitched down: pool/snarl (0.6x),
+pool/breath (0.7x), pool/wet (0.85x), metro/groan (0.6x, 0.45x); ding_2, pipe_2 are the same strike a little higher. pool/howl.m4a
+(US Fish and Wildlife Service) is **public domain**. The console also plays a few of the flat's own free recordings (audio/free/sfx:
+the music-box notes, swooshes, buzz, drip, radio and TV static), credited in audio/free/CREDITS.md.
+
 | File | Used by | Source page | Author | Original file | Licence |
 |---|---|---|---|---|---|
 | bells/bed.m4a | Les Cloches de Bonsecours | [JRPG Pack 4 Calm](https://opengameart.org/content/jrpg-pack-4-calm) | Juhani Junkala (SubspaceAudio) | Calm4 - Sand Castles.ogg | CC0 |
@@ -115,18 +121,75 @@ To be safe it is credited to her as well: music by Nicole Marie T (CC BY), uploa
 | expo/clack_5.m4a | Expo 67 | [Freight train passes Phelan, startles Canadian geese](https://commons.wikimedia.org/wiki/File:Freight_train_passes_Phelan,_startles_Canadian_geese.flac) | Extemporalist | Freight_train_passes_Phelan,_startles_Canadian_geese.flac | CC0 |
 | expo/screech.m4a | Expo 67 | [Metro: Stopping and starting #2](https://bigsoundbank.com/metro-stopping-and-starting-2-s3041.html) | Joseph Sardin (BigSoundBank) | 3041.flac | CC0 |
 | habitat/ratchet.m4a | Habitat 67 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Ratchet1_Crank_rr1_Mid.wav | CC0 |
+| makko/cut_1.m4a | Makko Snacks | [Cutting board, zucchini #1](https://bigsoundbank.com/cutting-board-zucchini-1-s2068.html) | Joseph Sardin (BigSoundBank) | 2068.flac | CC0 |
+| makko/cut_2.m4a | Makko Snacks | [Cutting board, zucchini #1](https://bigsoundbank.com/cutting-board-zucchini-1-s2068.html) | Joseph Sardin (BigSoundBank) | 2068.flac | CC0 |
+| makko/cut_3.m4a | Makko Snacks | [Cutting board, zucchini #1](https://bigsoundbank.com/cutting-board-zucchini-1-s2068.html) | Joseph Sardin (BigSoundBank) | 2068.flac | CC0 |
+| makko/ding_1.m4a | Makko Snacks | [Counter bell #1](https://bigsoundbank.com/counter-bell-s0479.html) | Joseph Sardin (BigSoundBank) | 0479.flac | CC0 |
+| makko/ding_2.m4a | Makko Snacks | [Counter bell #1](https://bigsoundbank.com/counter-bell-s0479.html) | Joseph Sardin (BigSoundBank) | 0479.flac | CC0 |
+| makko/ovenopen.m4a | Makko Snacks | [Metal box lid](https://bigsoundbank.com/metal-box-lid-s0053.html) | Joseph Sardin (BigSoundBank) | 0053.ogg | CC0 |
+| makko/pipe_1.m4a | Makko Snacks | [Shaving foam #1](https://bigsoundbank.com/shaving-foam-1-s3069.html) | Joseph Sardin (BigSoundBank) | 3069.flac | CC0 |
+| makko/pipe_2.m4a | Makko Snacks | [Shaving foam #1](https://bigsoundbank.com/shaving-foam-1-s3069.html) | Joseph Sardin (BigSoundBank) | 3069.flac | CC0 |
+| makko/pop_1.m4a | Makko Snacks | [Bubbles Burst](https://bigsoundbank.com/bubbles-burst-s1074.html) | Joseph Sardin (BigSoundBank) | 1074.flac | CC0 |
+| makko/pop_2.m4a | Makko Snacks | [Bubbles Burst](https://bigsoundbank.com/bubbles-burst-s1074.html) | Joseph Sardin (BigSoundBank) | 1074.flac | CC0 |
+| makko/sizzle.m4a | Makko Snacks | [Frying pan #2](https://bigsoundbank.com/frying-pan-2-s0144.html) | Joseph Sardin (BigSoundBank) | 0144.ogg | CC0 |
+| makko/squish_1.m4a | Makko Snacks | [Steps in the Mud](https://bigsoundbank.com/steps-in-the-mud-s0495.html) | Joseph Sardin (BigSoundBank) | 0495.ogg | CC0 |
+| makko/squish_2.m4a | Makko Snacks | [Steps in the Mud](https://bigsoundbank.com/steps-in-the-mud-s0495.html) | Joseph Sardin (BigSoundBank) | 0495.ogg | CC0 |
+| makko/squish_3.m4a | Makko Snacks | [Steps in the Mud](https://bigsoundbank.com/steps-in-the-mud-s0495.html) | Joseph Sardin (BigSoundBank) | 0495.ogg | CC0 |
+| makko/squish_4.m4a | Makko Snacks | [Steps in the Mud](https://bigsoundbank.com/steps-in-the-mud-s0495.html) | Joseph Sardin (BigSoundBank) | 0495.ogg | CC0 |
+| makko/tick_1.m4a | Makko Snacks | [Timer #2](https://bigsoundbank.com/timer-2-s0082.html) | Joseph Sardin (BigSoundBank) | 0082.ogg | CC0 |
+| makko/tick_2.m4a | Makko Snacks | [Timer #2](https://bigsoundbank.com/timer-2-s0082.html) | Joseph Sardin (BigSoundBank) | 0082.ogg | CC0 |
+| makko/tick_3.m4a | Makko Snacks | [Timer #2](https://bigsoundbank.com/timer-2-s0082.html) | Joseph Sardin (BigSoundBank) | 0082.ogg | CC0 |
+| makko/timer.m4a | Makko Snacks | [Microwave Bell](https://bigsoundbank.com/microwave-bell-s1631.html) | Joseph Sardin (BigSoundBank) | 1631.flac | CC0 |
+| makko/zip_1.m4a | Makko Snacks | [Zip #1](https://bigsoundbank.com/zip-1-s0014.html) | Joseph Sardin (BigSoundBank) | 0014.ogg | CC0 |
+| makko/zip_2.m4a | Makko Snacks | [Zip #1](https://bigsoundbank.com/zip-1-s0014.html) | Joseph Sardin (BigSoundBank) | 0014.ogg | CC0 |
+| metro/bigsplash.m4a | Métro | [Splash, Big #1](https://bigsoundbank.com/splash-big-1-s1519.html) | Joseph Sardin (BigSoundBank) | 1519.flac | CC0 |
 | metro/depart.m4a | Métro | [MR-73 depart Metro de Montreal.ogg](https://commons.wikimedia.org/wiki/File:MR-73_depart_Metro_de_Montreal.ogg) | Calvin411 | MR-73_depart_Metro_de_Montreal.ogg | **CC BY-SA 4.0** |
+| metro/door_board.m4a | Métro | [Metro, Paris #1](https://bigsoundbank.com/metro-paris-1-s0090.html) | Joseph Sardin (BigSoundBank) | 0090.ogg | CC0 |
+| metro/door_out.m4a | Métro | [Metro, Paris #1](https://bigsoundbank.com/metro-paris-1-s0090.html) | Joseph Sardin (BigSoundBank) | 0090.ogg | CC0 |
+| metro/groan_1.m4a | Métro | [Grinding Metal Gate #1](https://bigsoundbank.com/grinding-metal-gate-1-s0303.html) | Joseph Sardin (BigSoundBank) | 0303.ogg | CC0 |
+| metro/groan_2.m4a | Métro | [Grinding Metal Gate #1](https://bigsoundbank.com/grinding-metal-gate-1-s0303.html) | Joseph Sardin (BigSoundBank) | 0303.ogg | CC0 |
 | metro/hum.m4a | Métro | [Old metro, interior](https://bigsoundbank.com/old-metro-interior-s3040.html) | Joseph Sardin (BigSoundBank) | 3040.ogg | CC0 |
+| metro/knock.m4a | Métro | [Door Knock](https://bigsoundbank.com/door-knock-s0095.html) | Joseph Sardin (BigSoundBank) | 0095.ogg | CC0 |
+| metro/rubble_1.m4a | Métro | [Fall of Stone](https://bigsoundbank.com/fall-of-stone-s1022.html) | Joseph Sardin (BigSoundBank) | 1022.flac | CC0 |
+| metro/rubble_2.m4a | Métro | [Fall of Stone](https://bigsoundbank.com/fall-of-stone-s1022.html) | Joseph Sardin (BigSoundBank) | 1022.flac | CC0 |
+| metro/squelch_1.m4a | Métro | [Walkie talkie: Start](https://bigsoundbank.com/walkie-talkie-start-s0589.html) | Joseph Sardin (BigSoundBank) | 0589.ogg | CC0 |
+| metro/squelch_2.m4a | Métro | [Walkie talkie: Start](https://bigsoundbank.com/walkie-talkie-start-s0589.html) | Joseph Sardin (BigSoundBank) | 0589.ogg | CC0 |
+| metro/squelch_3.m4a | Métro | [Walkie talkie: Start](https://bigsoundbank.com/walkie-talkie-start-s0589.html) | Joseph Sardin (BigSoundBank) | 0589.ogg | CC0 |
+| metro/water.m4a | Métro | [Stir in water #2](https://bigsoundbank.com/stir-in-water-2-s0651.html) | Joseph Sardin (BigSoundBank) | 0651.ogg | CC0 |
+| pool/ball.m4a | The Deep End | [Balloon against wall #1](https://bigsoundbank.com/balloon-against-wall-1-s1825.html) | Joseph Sardin (BigSoundBank) | 1825.flac | CC0 |
+| pool/breath_1.m4a | The Deep End | [Grunts](https://bigsoundbank.com/grunts-s0486.html) | Joseph Sardin (BigSoundBank) | 0486.ogg | CC0 |
+| pool/breath_2.m4a | The Deep End | [Grunts](https://bigsoundbank.com/grunts-s0486.html) | Joseph Sardin (BigSoundBank) | 0486.ogg | CC0 |
+| pool/crack_1.m4a | The Deep End | [Bones cracking #1](https://bigsoundbank.com/bones-cracking-s0596.html) | Joseph Sardin (BigSoundBank) | 0596.ogg | CC0 |
+| pool/crack_2.m4a | The Deep End | [Bones cracking #1](https://bigsoundbank.com/bones-cracking-s0596.html) | Joseph Sardin (BigSoundBank) | 0596.ogg | CC0 |
+| pool/crack_3.m4a | The Deep End | [Bones cracking #1](https://bigsoundbank.com/bones-cracking-s0596.html) | Joseph Sardin (BigSoundBank) | 0596.ogg | CC0 |
+| pool/exit.m4a | The Deep End | [Chimes "Dream" #1](https://bigsoundbank.com/chimes-dream-1-s2079.html) | Joseph Sardin (BigSoundBank) | 2079.flac | CC0 |
+| pool/howl.m4a | The Deep End | [Wolf howls](https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg) | US Fish and Wildlife Service | Wolf_howls.ogg | Public domain (PD-USGov-FWS) |
+| pool/snarl_1.m4a | The Deep End | [2 small dogs bark and growl](https://bigsoundbank.com/small-dogs-bark-growl-s1060.html) | Joseph Sardin (BigSoundBank) | 1060.ogg | CC0 |
+| pool/snarl_2.m4a | The Deep End | [2 small dogs bark and growl](https://bigsoundbank.com/small-dogs-bark-growl-s1060.html) | Joseph Sardin (BigSoundBank) | 1060.ogg | CC0 |
+| pool/swim_1.m4a | The Deep End | [Stir in water #2](https://bigsoundbank.com/stir-in-water-2-s0651.html) | Joseph Sardin (BigSoundBank) | 0651.ogg | CC0 |
+| pool/swim_2.m4a | The Deep End | [Stir in water #2](https://bigsoundbank.com/stir-in-water-2-s0651.html) | Joseph Sardin (BigSoundBank) | 0651.ogg | CC0 |
+| pool/swim_3.m4a | The Deep End | [Stir in water #2](https://bigsoundbank.com/stir-in-water-2-s0651.html) | Joseph Sardin (BigSoundBank) | 0651.ogg | CC0 |
+| pool/wade_1.m4a | The Deep End | [Stir in water #2](https://bigsoundbank.com/stir-in-water-2-s0651.html) | Joseph Sardin (BigSoundBank) | 0651.ogg | CC0 |
+| pool/wade_2.m4a | The Deep End | [Stir in water #2](https://bigsoundbank.com/stir-in-water-2-s0651.html) | Joseph Sardin (BigSoundBank) | 0651.ogg | CC0 |
+| pool/wade_3.m4a | The Deep End | [Stir in water #2](https://bigsoundbank.com/stir-in-water-2-s0651.html) | Joseph Sardin (BigSoundBank) | 0651.ogg | CC0 |
+| pool/wet_1.m4a | The Deep End | [Steps in the Mud](https://bigsoundbank.com/steps-in-the-mud-s0495.html) | Joseph Sardin (BigSoundBank) | 0495.ogg | CC0 |
+| pool/wet_2.m4a | The Deep End | [Steps in the Mud](https://bigsoundbank.com/steps-in-the-mud-s0495.html) | Joseph Sardin (BigSoundBank) | 0495.ogg | CC0 |
+| pool/whimper.m4a | The Deep End | [Dogs barking and crying #1](https://bigsoundbank.com/dogs-barking-and-crying-1-s1544.html) | Joseph Sardin (BigSoundBank) | 1544.ogg | CC0 |
 | ruelle/beep.m4a | La Ruelle | [Reverse beeping #9](https://bigsoundbank.com/reverse-beeping-9-s2984.html) | Joseph Sardin (BigSoundBank) | 2984.flac | CC0 |
 | ruelle/meow.m4a | La Ruelle | [Meow Cat #2](https://bigsoundbank.com/meow-cat-2-s1890.html) | Joseph Sardin (BigSoundBank) | 1890.flac | CC0 |
 | shared/bark.m4a | the console blips, the studio intros and several games | [Barking of a Spitz](https://bigsoundbank.com/barking-of-a-spitz-s0682.html) | Joseph Sardin (BigSoundBank) | 0682.ogg | CC0 |
 | shared/bdrum.m4a | Expo 67, Les Cloches de Bonsecours | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | BDrumNew_hit_v3_rr1_Sum.wav | CC0 |
+| shared/boom.m4a | Métro, The Deep End | [Explosion far Away #1](https://bigsoundbank.com/explosion-far-away-s1023.html) | Joseph Sardin (BigSoundBank) | 1023.flac | CC0 |
+| shared/breaker_1.m4a | Métro, Silo No. 5, The Deep End | [Electric circuit breaker](https://bigsoundbank.com/electric-circuit-breaker-s1092.html) | Joseph Sardin (BigSoundBank) | 1092.flac | CC0 |
+| shared/breaker_2.m4a | Métro, Silo No. 5, The Deep End | [Electric circuit breaker](https://bigsoundbank.com/electric-circuit-breaker-s1092.html) | Joseph Sardin (BigSoundBank) | 1092.flac | CC0 |
+| shared/breaker_3.m4a | Métro, Silo No. 5, The Deep End | [Electric circuit breaker](https://bigsoundbank.com/electric-circuit-breaker-s1092.html) | Joseph Sardin (BigSoundBank) | 1092.flac | CC0 |
 | shared/cajon.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Cajon_hit2_pp_rr1.wav | CC0 |
 | shared/chime_d5.m4a | Silo No. 5, Dead of Winter | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | sus_D5_r01_main.wav | CC0 |
 | shared/chime_e5.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | sus_E5_r01_main.wav | CC0 |
 | shared/claves.m4a | Habitat 67 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Claves1_Hit_v2_rr1_Mid.wav | CC0 |
 | shared/crack.m4a | La Ruelle, Verglas 98 | [Cracking ice #1](https://bigsoundbank.com/cracking-ice-1-s2205.html) | Joseph Sardin (BigSoundBank) | 2205.flac | CC0 |
 | shared/flex.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | flexatone_slap1.wav | CC0 |
+| shared/flicker.m4a | Silo No. 5, The Deep End | [Flashing light bulb #1](https://bigsoundbank.com/flashing-light-bulb-1-s2143.html) | Joseph Sardin (BigSoundBank) | 2143.flac | CC0 |
 | shared/glock_c5.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | glock_medium_C5_01.wav | CC0 |
 | shared/glock_c6.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | glock_medium_C6_01.wav | CC0 |
 | shared/glock_g5.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | glock_medium_G5_01.wav | CC0 |
@@ -145,6 +208,7 @@ To be safe it is credited to her as well: music by Nicole Marie T (CC BY), uploa
 | shared/kalimba_ds4.m4a | the synth songs, Bagel Oven, Habitat 67, jump | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Mbira6_Normal_MainSpirit_D#4_k13_vl3_rr2.wav | CC0 |
 | shared/kalimba_fs4.m4a | the synth songs, Bagel Oven, Habitat 67, jump | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Mbira6_Normal_MainSpirit_F#4_k14_vl3_rr2.wav | CC0 |
 | shared/kalimba_gs3.m4a | the synth songs, Bagel Oven, Habitat 67, jump | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Mbira6_Normal_MainSpirit_G#3_k11_vl3_rr2.wav | CC0 |
+| shared/key.m4a | the console (tile move) | [Typewriter, Key](https://bigsoundbank.com/typewriter-key-s2842.html) | Joseph Sardin (BigSoundBank) | 2842.flac | CC0 |
 | shared/kit_crash.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_crash_crash_vl2_rr1.flac | CC0 |
 | shared/kit_hat.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_hh_closed_vl3_rr3.flac | CC0 |
 | shared/kit_htom.m4a | Bagel Oven, the synth songs (Mini music) | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | Versilian Studios & Karoryfer Samples (drummer Austin McMahon) | mid_htom_center_vl10.flac | CC0 |
@@ -160,6 +224,8 @@ To be safe it is credited to her as well: music by Nicole Marie T (CC BY), uploa
 | shared/marimba_f3.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_F3_loud_01.wav | CC0 |
 | shared/marimba_f5.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_F5_loud_01.wav | CC0 |
 | shared/marimba_g4.m4a | game over, Habitat 67, the synth songs | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Marimba_hit_Outrigger_G4_loud_01.wav | CC0 |
+| shared/pant_1.m4a | Silo No. 5, The Deep End | [Breathless Man](https://bigsoundbank.com/breathless-man-s1103.html) | Joseph Sardin (BigSoundBank) | 1103.ogg | CC0 |
+| shared/pant_2.m4a | Silo No. 5, The Deep End | [Breathless Man](https://bigsoundbank.com/breathless-man-s1103.html) | Joseph Sardin (BigSoundBank) | 1103.ogg | CC0 |
 | shared/piano_c4.m4a | the console blips, the studio intros and several games | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Versilian Studios | UR1_C4_mf_RR1.wav | CC0 |
 | shared/plop.m4a | the console blips, the studio intros and several games | [Splash, small #4](https://bigsoundbank.com/splash-small-4-s1532.html) | Joseph Sardin (BigSoundBank) | 1532.flac | CC0 |
 | shared/punch.m4a | the console blips, the studio intros and several games | [Punch #5](https://bigsoundbank.com/punch-5-s2460.html) | Joseph Sardin (BigSoundBank) | 2460.flac | CC0 |
@@ -187,6 +253,7 @@ To be safe it is credited to her as well: music by Nicole Marie T (CC BY), uploa
 | shared/wood.m4a | the console blips, the studio intros and several games | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | wood_click_mp.wav | CC0 |
 | silo/blower.m4a | Silo No. 5 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | Rode_Blower.wav | CC0 |
 | silo/bowed.m4a | Silo No. 5 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | susCymb1_bow_7.wav | CC0 |
+| silo/chair.m4a | Silo No. 5 | [Chair](https://bigsoundbank.com/chair-s0666.html) | Joseph Sardin (BigSoundBank) | 0666.ogg | CC0 |
 | silo/glass.m4a | Silo No. 5 | [VCSL](https://github.com/sgossner/VCSL) | Versilian Studios | glass1_D#4_Slow_1_Main.wav | CC0 |
 | silo/match_1.m4a | Silo No. 5 | [Match #1](https://bigsoundbank.com/match-s0004.html) | Joseph Sardin (BigSoundBank) | 0004.ogg | CC0 |
 | silo/match_2.m4a | Silo No. 5 | [Match #1](https://bigsoundbank.com/match-s0004.html) | Joseph Sardin (BigSoundBank) | 0004.ogg | CC0 |

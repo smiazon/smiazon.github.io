@@ -12,7 +12,7 @@
 import { S, THREE, camera, renderer, sceneDepth, setStyle, APTU, damp, scene, FIG, compMat } from './core.js';
 import { APT, heightAt } from './world.js';
 import { dog, D, fx, softFx, setGlasses } from './actors.js';
-import { AU, sfx } from './audio.js';
+import { AU, sfx, recPlay } from './audio.js';
 import { dreamSound, prepDreamSound } from './dreamsound.js';/* (2026-12-13, the owner: what was playing goes on, dreamy) */
 import { HUMAN_VISION, wear } from './glasses.js';
 import { setRadioDuck } from './radio.js';
@@ -213,7 +213,10 @@ function padStep(dt) { const p = Z.pad, c = AU.ctx; if (!p || !c) return; p.t +=
 function chime(hz, v, dur) { const c = AU.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = 'sine'; o.frequency.value = hz; g.gain.value = 0;
   try { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); } catch (e) {}
   o.connect(g); g.connect(AU.sfx || AU.master); if (AU.rev) g.connect(AU.rev); o.start(t); o.stop(t + dur + 0.1); }
-function whoosh(v = 0.12, up = true) { const c = AU.ctx; if (!c || !AU.noise) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = AU.noise; f.type = 'bandpass'; f.Q.value = 1.6;
+/* (2026-12-21) the dream's own moments on real takes, the made ones while they load: a soft high chime (two-legged, floating, waking), a whoosh and a
+   sparkle for the double jump (BigSoundBank CC0). The pad and its random pings stay as they are: the dream's music */
+function dchime(hz, v, dur) { if (!recPlay('dreamchime', { vol: v * 1.5, rate: hz < 1000 ? 0.9 : 1, wet: 0.6, vary: 0.02 })) chime(hz, v, dur); }
+function whoosh(v = 0.12, up = true) { const c = AU.ctx; if (!c || !AU.noise) return; if (recPlay('swish', { vol: v * 0.9, rate: up ? 1.05 : 0.9, wet: 0.3 })) { recPlay('sparkle', { vol: 0.04, at: 0.06, wet: 0.5 }); return; } const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = AU.noise; f.type = 'bandpass'; f.Q.value = 1.6;
   try { f.frequency.setValueAtTime(up ? 500 : 2400, t); f.frequency.exponentialRampToValueAtTime(up ? 3200 : 400, t + 0.7); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.9); } catch (e) {}
   s.connect(f); f.connect(g); g.connect(AU.sfx || AU.master); if (AU.rev) g.connect(AU.rev); s.start(t); s.stop(t + 1); [1318.5, 1760, 2349.3].forEach((hz, i) => setTimeout(() => chime(hz, 0.03, 1.2), 60 + i * 70)); }
 function padOff() { const p = Z.pad, c = AU.ctx; Z.pad = null; if (!p || !c) return; try { p.out.gain.setTargetAtTime(0, c.currentTime, 0.5); } catch (e) {} setTimeout(() => { for (const { o, l } of p.os) { try { o.stop(); l.stop(); } catch (e) {} } try { p.out.disconnect(); } catch (e) {} }, 3000); }
@@ -300,7 +303,7 @@ function powers0(dt) {
   if (S.mikoFly && Z.fly > 0) { Z.fly -= dt; if (Math.random() < dt * 30) burst(1, dog.pos.x - Math.sin(dog.yaw) * 0.3, dog.pos.y + 0.2, dog.pos.z - Math.cos(dog.yaw) * 0.3, 0.4); if (Z.fly <= 0) { S.mikoFly = false; Z.glide = true; dog.vy = 0; } }
   if (Z.glide && !dog.grounded) { dog.vy = Math.max(dog.vy, -1.35); if (Math.random() < dt * 14) burst(1, dog.pos.x, dog.pos.y + 0.1, dog.pos.z, 0.3); }/* down slowly, like a leaf */
   /* six seconds of running, never stopping: up on two legs, kept till she wakes */
-  if (!Z.biped) { if (dog.speed > 6.2 && !S.mikoFly) Z.runT += dt; else if (dog.speed < 4.5) Z.runT = 0; if (Z.runT > BIPED_RUN) { Z.biped = 1; burst(40, dog.pos.x, dog.pos.y + 0.4, dog.pos.z, 2.6); chime(880, 0.05, 1.6); chime(1318.5, 0.04, 2); } }
+  if (!Z.biped) { if (dog.speed > 6.2 && !S.mikoFly) Z.runT += dt; else if (dog.speed < 4.5) Z.runT = 0; if (Z.runT > BIPED_RUN) { Z.biped = 1; burst(40, dog.pos.x, dog.pos.y + 0.4, dog.pos.z, 2.6); dchime(880, 0.05, 1.6); dchime(1318.5, 0.04, 2); } }
   dog.biped = damp(dog.biped || 0, Z.biped && !S.mikoFly ? 1 : 0, 2.6, dt);
 }
 
@@ -329,12 +332,12 @@ S.dreamTick = (rdt, dt) => {
     case 'outline': if (Z.t > OUTLINE) { if (toDream()) go('reveal'); else { stir(); } } break;
     case 'reveal': case 'dream': {
       if (Z.st === 'reveal' && Z.t > REVEAL) go('dream');
-      { const lt0 = Z.st === 'reveal' ? Z.t : Z.t + REVEAL; if (!Z.float && lt0 > DREAM - 5) { Z.float = true; Z.floatT = 0; S.mikoFly = false; burst(30, dog.pos.x, dog.pos.y + 0.1, dog.pos.z, 1.6, [1, 0.85, 0.65]); chime(1046.5, 0.04, 2.4); } }
+      { const lt0 = Z.st === 'reveal' ? Z.t : Z.t + REVEAL; if (!Z.float && lt0 > DREAM - 5) { Z.float = true; Z.floatT = 0; S.mikoFly = false; burst(30, dog.pos.x, dog.pos.y + 0.1, dog.pos.z, 1.6, [1, 0.85, 0.65]); dchime(1046.5, 0.04, 2.4); } }
       powers(rdt); air(rdt, now); padStep(rdt);
       const lt = Z.st === 'reveal' ? Z.t : Z.t + REVEAL, k = Math.min(1, lt / DREAM), d = Math.hypot(dog.pos.x - Z.home.x, dog.pos.z - Z.home.z);
       Z.leash = sm(LEASH - 40, LEASH, d);
       if (lt > 2) clk.classList.add('on'); drawClock(k, now);
-      if (k >= 1 || d > LEASH) { Z.wakeWhy = d > LEASH ? 'far' : 'time'; go('wake'); clk.classList.remove('on'); chime(659.3, 0.05, 2.5); }
+      if (k >= 1 || d > LEASH) { Z.wakeWhy = d > LEASH ? 'far' : 'time'; go('wake'); clk.classList.remove('on'); dchime(659.3, 0.05, 2.5); }
       break; }
     case 'wake': if (Z.float) { dog.vy = 0; dog.pos.y += 3 * rdt; follow(dog.pos.y - 3 * rdt); dog.grounded = false; air(rdt, now); }/* (still rising as it whitens) */
       if (Z.t > 1.5) { toBed(); go('stretch'); B.remove('dreaming'); lp(20000, 1); } break;

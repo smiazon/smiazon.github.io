@@ -8,7 +8,10 @@
 //  - seams: a tiny rounded tick, front wheels then back, over the joints (every ~1.5 m of pavement, each plank of a pier);
 //  - a push: a soft scuff of a paw on the street; the stop: the roll's filter closing as it slows, so it fades down, never cut.
 //  Loops are built seamless (the ends cross-faded), every gain moves by setTargetAtTime: no clicks.
-//  makeRoll(ctx, out) -> { set(speed, surface), seam(), push(), stop(), dispose() }
+//  makeRoll(ctx, out, roll?) -> { set(speed, surface), seam(), push(), stop(), dispose(), useRoll(buffer) }
+//  (2026-12-21: the roll's texture a real one when given: wheels rolling on asphalt, BigSoundBank #1287 CC0, audio/free/sfx/skateroll, a seamless loop
+//  (loopStart 0.06, loopEnd its length less 0.06); through the same soft low-pass, so it stays as gentle. useRoll swaps it in mid-ride, cross-faded.
+//  The grit, the cobbles, the seams and the push stay made here: there are no clean takes of them)
 // ============================================================================
 const BUF = new WeakMap();
 function loops(ctx) { if (BUF.has(ctx)) return BUF.get(ctx); const sr = ctx.sampleRate, n = Math.floor(sr * 4), fade = Math.floor(sr * 0.25);
@@ -19,13 +22,14 @@ function loops(ctx) { if (BUF.has(ctx)) return BUF.get(ctx); const sr = ctx.samp
   const white = mk(d => { for (let i = 0; i < d.length; i++) d[i] = rnd() * 0.5; });
   const r = { brown, white }; BUF.set(ctx, r); return r; }
 
-export function makeRoll(ctx, out) { const B = loops(ctx), t0 = ctx.currentTime;
+export function makeRoll(ctx, out, roll = null) { const B = loops(ctx), t0 = ctx.currentTime;
   const src = b => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.start(t0, Math.random() * 3); return s; };
   const bq = (type, f, q = 0.7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
   const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
   const bus = gain(1), ceil = bq('lowpass', 2400, 0.5), hp = bq('highpass', 38, 0.5); bus.connect(ceil); ceil.connect(hp); hp.connect(out);
   // the roll
-  const sb = src(B.brown), rlp = bq('lowpass', 180, 0.4), rg = gain(0); sb.connect(rlp); rlp.connect(rg); rg.connect(bus);
+  const realSrc = b => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0.06; s.loopEnd = Math.max(0.2, b.duration - 0.06); s.start(ctx.currentTime, 0.06 + Math.random() * Math.max(0, b.duration - 0.3)); return s; };
+  let real = !!roll, sbg = gain(real ? 2.4 : 1), sb = real ? realSrc(roll) : src(B.brown); const rlp = bq('lowpass', 180, 0.4), rg = gain(0); sb.connect(sbg); sbg.connect(rlp); rlp.connect(rg); rg.connect(bus);/* (the real take is lighter in the lows: 2.4x, measured against the brown after the same low-pass) */
   // the grit, soft
   const sw = src(B.white), gbp = bq('bandpass', 1100, 0.6), glp = bq('lowpass', 1800, 0.5), gg = gain(0); sw.connect(gbp); gbp.connect(glp); glp.connect(gg); gg.connect(bus);
   // the cobbles: very low noise, fluttered at the stones' rate
@@ -35,7 +39,7 @@ export function makeRoll(ctx, out) { const B = loops(ctx), t0 = ctx.currentTime;
   const T = (p, v, tc = 0.12) => p.setTargetAtTime(v, ctx.currentTime, tc);
   function set(speed, surface) { if (dead) return; sp = Math.max(0, speed); surf = surface || 'hard'; const k = Math.min(1, sp / 9), on = sp > 0.15 ? 1 : 0, cob = surf === 'stone' ? 1 : 0, wood = surf === 'wood' ? 1 : 0, soft = surf === 'soft' ? 1 : 0;
     T(rg.gain, on * (0.05 + 0.12 * Math.sqrt(k)) * (soft ? 0.55 : 1) * (wood ? 0.85 : 1), 0.18);
-    T(rlp.frequency, 160 + 760 * Math.pow(k, 0.8) + cob * 60, 0.25);/* (it opens as she goes, closes as she slows: the stop's fade) */
+    T(rlp.frequency, 160 + 760 * Math.pow(k, 0.8) + cob * 60 + (real ? 200 : 0), 0.25);/* (it opens as she goes, closes as she slows: the stop's fade) */
     T(gg.gain, on * 0.018 * k * (1 + cob * 0.6) * (soft ? 0.3 : 1), 0.2); T(gbp.frequency, 800 + 700 * k, 0.3);
     T(cg.gain, on * cob * (0.12 + 0.2 * k), 0.2); T(ld.gain, on * cob * 0.45, 0.2); T(lfo.frequency, 4 + sp * 5.5, 0.15); }
   function tick(when, vol, f) { const o = ctx.createOscillator(), g = ctx.createGain(), lp = bq('lowpass', 900, 0.4); o.type = 'sine'; o.frequency.setValueAtTime(f * 1.3, when); o.frequency.exponentialRampToValueAtTime(f, when + 0.025);
@@ -47,9 +51,11 @@ export function makeRoll(ctx, out) { const B = loops(ctx), t0 = ctx.currentTime;
     tick(t, v, f); tick(t + gap, v * 0.8, f * 0.94); }
   function push() { if (dead) return; const t = ctx.currentTime, n = ctx.createBufferSource(); n.buffer = B.brown; const b = bq('bandpass', 520, 0.7), l = bq('lowpass', 1400, 0.5), g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.07); g.gain.setTargetAtTime(0.0001, t + 0.12, 0.09); n.connect(b); b.connect(l); l.connect(g); g.connect(bus); n.start(t, Math.random() * 3); n.stop(t + 0.6); }
+  function useRoll(b) { if (dead || real || !b) return; real = true; const t = ctx.currentTime, s = realSrc(b), g = gain(0); s.connect(g); g.connect(rlp); g.gain.setTargetAtTime(2.4, t, 0.3); sbg.gain.setTargetAtTime(0, t, 0.3);
+    const old = sb; sb = s; all.push(s); setTimeout(() => { try { old.stop(); } catch (e) {} }, 1500); set(sp, surf); }
   function stop() { set(0, surf); }
   function dispose() { if (dead) return; dead = true; const t = ctx.currentTime; bus.gain.setTargetAtTime(0, t, 0.12); setTimeout(() => { for (const s of all) try { s.stop(); } catch (e) {} try { hp.disconnect(); } catch (e) {} }, 900); }
-  return { set, seam, push, stop, dispose, get speed() { return sp; } }; }
+  return { set, seam, push, stop, dispose, useRoll, get speed() { return sp; } }; }
 
 /* a ride for the owner to hear (the test writes it to a wav): push, roll on paving with its joints, onto cobbles, onto a pier's planks, a
    push, a glide to a stop. renderRide() -> AudioBuffer */

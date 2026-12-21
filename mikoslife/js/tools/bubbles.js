@@ -6,7 +6,7 @@
 // ============================================================================
 import { register } from '../inventory.js';
 import { S, THREE, scene, WIND } from '../core.js';
-import { AU } from '../audio.js';
+import { AU, recPlay } from '../audio.js';
 import { dog, cats, critters, birds, people } from '../actors.js';
 
 const N = 48, B = [], K = { pts: null, last: 0, puffs: 0 };
@@ -16,12 +16,12 @@ function build() { if (K.pts) return; const g = new THREE.BufferGeometry(); g.se
     vertexShader: 'attribute float sz;attribute float al;varying float vA;varying float vH;uniform float uT;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=sz*900./max(.5,-mv.z);vA=al;vH=fract(position.x*.7+position.y*.3+uT*.15);}',
     fragmentShader: 'varying float vA;varying float vH;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);if(r>1.)discard;float rim=smoothstep(.62,.95,r)*(1.-smoothstep(.95,1.,r));vec3 c=.6+.4*cos(6.283*(vH+r*.6+vec3(0.,.33,.67)));float hi=smoothstep(.3,0.,length(p-vec2(-.35,.4)));gl_FragColor=vec4(mix(c,vec3(1.),hi),(rim*.75+hi*.8+.05)*vA);}' });
   K.pts = new THREE.Points(g, m); K.pts.frustumCulled = false; K.pts.renderOrder = 5; }
-function pop(b) { b.life = 0; const c = AU.ctx; if (!c || !AU.on || Math.random() > 0.5) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1800 + Math.random() * 900, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.04);
+function pop(b) { b.life = 0; const c = AU.ctx; if (!c || !AU.on || Math.random() > 0.5) return; if (recPlay('pop', { vol: 0.035, rate: 1.25, vary: 0.12 })) return;/* (2026-12-21: a real little pop first, BigSoundBank CC0) */ const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(1800 + Math.random() * 900, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.04);
   g.gain.setValueAtTime(0.035, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g); g.connect(AU.sfx || AU.master || c.destination); o.start(t); o.stop(t + 0.06); }
 function blow() { build(); if (!K.pts.parent) scene.add(K.pts); const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw);
   for (let i = 0; i < 12; i++) { if (B.length >= N) B.shift(); const s = 0.05 + Math.random() * 0.07;
     B.push({ x: dog.pos.x + fx * 0.45, y: dog.pos.y + 0.45, z: dog.pos.z + fz * 0.45, vx: fx * (0.6 + Math.random() * 0.9) + (Math.random() - 0.5) * 0.5, vy: 0.15 + Math.random() * 0.35, vz: fz * (0.6 + Math.random() * 0.9) + (Math.random() - 0.5) * 0.5, s, age: -i * 0.05, life: 3 + Math.random() * 4, ph: Math.random() * 6 }); }
-  K.puffs++; const c = AU.ctx; if (c && AU.on && AU.noise) { const t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = AU.noise; f.type = 'lowpass'; f.frequency.value = 900;
+  K.puffs++; const c = AU.ctx; if (c && AU.on && AU.noise && !recPlay('blow', { vol: 0.06, vary: 0.05 })) {/* (2026-12-21: a real breath through the wand first, BigSoundBank CC0) */ const t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = AU.noise; f.type = 'lowpass'; f.frequency.value = 900;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); n.connect(f); f.connect(g); g.connect(AU.sfx || AU.master || c.destination); n.start(t); n.stop(t + 0.55); }
   loop(); }
 function clear() { B.length = 0; if (K.pts && K.pts.parent) scene.remove(K.pts); }

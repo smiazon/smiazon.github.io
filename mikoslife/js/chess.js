@@ -11,7 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { APT } from './world.js';
 import { FURN } from './homefurn.js';
 import { dog } from './actors.js';
-import { AU } from './audio.js';
+import { AU, recPlay } from './audio.js';
 import { addInteraction, ACT, stopAct, goTo } from './flatact.js';
 import { startPos, moves, make, status, bestMove, inCheck, kingSq } from './chessai.js';
 
@@ -72,7 +72,7 @@ addInteraction({ k: 'chess', label: 'X play chess', r: 0.85, size: 0.3, hi: fals
 FURN.anim.push(() => { if (!CH.g) build(); });
 
 // ---------------------------------------------------------------- the sound: a soft wooden knock (a short filtered tap and a low thud), quiet
-function knock(hard) { const ctx = AU.ctx; if (!ctx || !AU.on || !AU.noise) return; const t = ctx.currentTime, out = AU.sfx || AU.master || ctx.destination;
+function knock(hard) { const ctx = AU.ctx; if (!ctx || !AU.on || !AU.noise) return; if (recPlay('chess', { vol: hard ? 0.16 : 0.11, rate: hard ? 0.92 : 1.05, vary: 0.05 })) return;/* (2026-12-21: a real wooden knock first, Kenney CC0) */ const t = ctx.currentTime, out = AU.sfx || AU.master || ctx.destination;
   const n = ctx.createBufferSource(); n.buffer = AU.noise; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500 + Math.random() * 300; bp.Q.value = 2.2;
   const g = ctx.createGain(); g.gain.setValueAtTime(hard ? 0.16 : 0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.035); n.connect(bp); bp.connect(g); g.connect(out); n.start(t, Math.random()); n.stop(t + 0.05);
   const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(hard ? 300 : 360, t); o.frequency.exponentialRampToValueAtTime(170, t + 0.06);

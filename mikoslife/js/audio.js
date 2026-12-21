@@ -131,7 +131,9 @@ export const SFX_FILES={};const SFX_BUF={};const SFX_PEND={};const SFX_EXT=/\.(m
 /* the list comes from data/media.json (media.js): no directory listing, so it works on any static host. Each sound is fetched and
    decoded the first time it plays (decoded, the ~100 takes were ~97 MB held from the start); Miko's own sounds are warmed at once.
    On low quality: at most three takes a sound, kept mono. */
-const SFX_WARM=['bark','step','jump','step_stone','step_wood','step_grass','step_soil','step_soft'];
+const SFX_WARM=['bark','step','jump','step_stone','step_wood','step_grass','step_soil','step_soft','nose'];
+/* (and a few seconds later, the small ones a reward plays in a row: the music box's notes, real ones, BigSoundBank CC0) */
+const SFX_LATER=['mbox_gs','mbox_as','mbox_c','mbox_ds','mbox_f','mbox_g'];
 /* the chatter takes with children's voices (the highest pitched, the 'mama' one among them): set apart under their own name and never played */
 const KIDS=/^chatter_[12]\./i,MADE=/^(drip|clack|scan|crunch)_\d+\.ogg$/i,FREE='audio/free/sfx/';
 let sfxLists=0;
@@ -146,7 +148,7 @@ export async function loadSfxFiles(){if(!AU.ctx)return;if(sfxLists++)await refre
   if(!own.crunch&&!free.crunch&&hasMedia('audio/tv/shared/snow_1.m4a'))SFX_FILES.crunch=[1,2,3,4].map(i=>'audio/tv/shared/snow_'+i+'.m4a').filter(hasMedia);/* (a paw in the snow: the Fanal's snow steps, Corsica_S, CC0) */
   if(Q.lowDev)for(const k in SFX_FILES)SFX_FILES[k]=SFX_FILES[k].slice(0,3);
   if(files.length)console.info('[sfx] your recordings:',Object.keys(SFX_FILES).join(', '));
-  for(const k of SFX_WARM)if(SFX_FILES[k])sfxLoad(k);return SFX_FILES;}
+  for(const k of SFX_WARM)if(SFX_FILES[k])sfxLoad(k);setTimeout(()=>{for(const k of SFX_LATER)if(SFX_FILES[k])sfxLoad(k);},4000);return SFX_FILES;}
 function toMono(b){if(b.numberOfChannels<2)return b;const m=AU.ctx.createBuffer(1,b.length,b.sampleRate),o=m.getChannelData(0),n=b.numberOfChannels;for(let c=0;c<n;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)o[i]+=d[i]/n;}return m;}
 function sfxLoad(type){if(SFX_PEND[type])return SFX_PEND[type];const L=SFX_FILES[type]||[];
   return SFX_PEND[type]=Promise.all(L.map(async f=>{try{const r=await fetch(f);if(!r.ok)return null;let b=await AU.ctx.decodeAudioData(await r.arrayBuffer());if(Q.lowDev)b=toMono(b);return b;}catch(e){console.info('[sfx] could not decode',f);return null;}}))
@@ -159,6 +161,13 @@ export function recPlay(type,o={}){if(!AU.synthOnly&&AU.ctx&&SFX_FILES[type]&&!S
   const b=recBuf(type);if(!b||!AU.on)return !!b;const c=AU.ctx,t=c.currentTime+(o.at||0),s=c.createBufferSource(),g=c.createGain();s.buffer=b;s.playbackRate.value=(o.rate||1)*(1+(Math.random()*2-1)*(o.vary??0.03));g.gain.value=(o.vol??1)*AU.vol.sfx;
   s.connect(g);g.connect(o.dest||AU.sfx);if(o.wet&&AU.rev){const w=c.createGain();w.gain.value=o.wet;g.connect(w);w.connect(AU.rev);}s.start(t);return true;}
 try{window.__mikoRec=recPlay;}catch(e){}/* (wallmap.js has no import of this module) */
+/* a few takes in a row at set times (a music box's phrase): all or nothing, so the notes never come in late one by one; false while any is still
+   loading (they start loading: the caller plays its synth this once). L: [[name, at (s), vol, rate], ...]; o: vol, dest, wet */
+export function recSeq(L,o={}){if(AU.synthOnly||!AU.ctx)return false;let ok=true;for(const [k] of L){if(!SFX_FILES[k])return false;if(!SFX_BUF[k]){sfxLoad(k);ok=false;}}if(!ok)return false;if(!AU.on)return true;
+  const c=AU.ctx,t0=c.currentTime,g=c.createGain();g.gain.value=(o.vol??1)*AU.vol.sfx;g.connect(o.dest||AU.sfx);if(o.wet&&AU.rev){const w=c.createGain();w.gain.value=o.wet;g.connect(w);w.connect(AU.rev);}
+  for(const [k,at=0,v=1,r=1] of L){const s=c.createBufferSource(),gg=c.createGain();s.buffer=bag(k);s.playbackRate.value=r;gg.gain.value=v;s.connect(gg);gg.connect(g);s.start(t0+at);}return true;}
+/* the music box's notes by name (G#4 A#4 C5 D#5 F5 G5: A-flat pentatonic) */
+export const MBOX={gs4:'mbox_gs',as4:'mbox_as',c5:'mbox_c',ds5:'mbox_ds',f5:'mbox_f',g5:'mbox_g'};
 
 /* a quiet moment (paying respect, looking closely at a painting): the world's sound goes muffled and low, like music through a club-bathroom wall, then opens back up */
 export function muffle(on){const c=AU.ctx;if(!c||!AU.lp||!AU.master)return;const t=c.currentTime;AU.lp.frequency.cancelScheduledValues(t);AU.lp.frequency.setValueAtTime(AU.lp.frequency.value,t);AU.lp.frequency.setTargetAtTime(on?480:20000,t,on?0.45:0.35);
@@ -173,15 +182,16 @@ const FILE_GAIN={bark:0.32,sniff:0.13,pant:0.14,gull:0.14,flap:0.13/* (2026-12-1
   /* (2026-12-12, the mix: measured, SOUND_MIX.md) the loud ones at the source down to the world's ceiling (~-18 LUFS: the trains, the ship, the clack, the bell, the
      drone's scan), Miko's bark a little down (-22) and her sniff, hiss, pant and jump (a hot take, peak -5 dB) under it, the earned ones (unlock,
      wish) up a little, the lights' chime (a take at full level, peak -5 dB, over the rewards) down to sit with them. Her paws: the ground's takes came in 15 to 20 dB under her own step,
-     lost under the street; now every paw sits at about -42 LUFS (her own step 2 dB up, still soft) with the street's beds 6 dB down under them (AMB_TRIM) */jump:0.5,step:1.2,chime:0.6};
+     lost under the street; now every paw sits at about -42 LUFS (her own step 2 dB up, still soft) with the street's beds 6 dB down under them (AMB_TRIM) */jump:0.5,step:1.2,chime:0.6,
+  /* (2026-12-21: the last made-in-code ones swapped for real takes, BigSoundBank CC0 and Commons: set by their RMS against the synth they replace) */xbell:0.2,clapper:0.5,crewchat:0.07,sigh:0.035,shimmer:0.35,exit:0.12};
 /* (2026-12-06, the owner: Miko's bark a little higher, an Italian greyhound's) */const FILE_PITCH={bark:1.22};/* (hers only: the town's dogs bark from a place, x given) */
-const FILE_RATE={chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01,splash:0.08,step_soil:0.06,step_stone:0.06,step_wood:0.06,step_grass:0.06,step_soft:0.06,jet:0.04,crunch:0.06,clink:0.08,squeak:0.06,chitter:0.06,crackle:0.05,rustle:0.06,boat:0.04,clack:0.05,thunder:0.1,drip:0.1,discover:0,unlock:0,arrive:0,wish:0,mr73:0};
-const FILE_WET={chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12,discover:0.3,unlock:0.3,arrive:0.3,wish:0.35,clink:0.2,chimes:0.3,siren:0.3,boat:0.2,thunder:0.3,mr73:0.1,jet:0.2};
+const FILE_RATE={xbell:0.01,clapper:0.04,crewchat:0.05,sigh:0.05,shimmer:0,exit:0.02,chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01,splash:0.08,step_soil:0.06,step_stone:0.06,step_wood:0.06,step_grass:0.06,step_soft:0.06,jet:0.04,crunch:0.06,clink:0.08,squeak:0.06,chitter:0.06,crackle:0.05,rustle:0.06,boat:0.04,clack:0.05,thunder:0.1,drip:0.1,discover:0,unlock:0,arrive:0,wish:0,mr73:0};
+const FILE_WET={shimmer:0.3,exit:0.3,xbell:0.25,sigh:0.1,chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12,discover:0.3,unlock:0.3,arrive:0.3,wish:0.35,clink:0.2,chimes:0.3,siren:0.3,boat:0.2,thunder:0.3,mr73:0.1,jet:0.2};
 /* some sounds are rare by nature: a tourist's shutter at most every ~15 s however many cameras are about, a car horn every ~8 s */
 const COOL={kids:75,shutter:15,horn:8,carpass:5,meow:20,owl:12},NEXT={};
 /* takes come out of a shuffled bag: every recording plays once before any plays again, and never the same one twice running */
 const BAGS={};function bag(type){const L=SFX_BUF[type];if(L.length<2)return L[0];let b=BAGS[type];if(!b||!b.q.length){const q=L.map((_,i)=>i);for(let i=q.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[q[i],q[j]]=[q[j],q[i]];}if(b&&q[q.length-1]===b.last)[q[0],q[q.length-1]]=[q[q.length-1],q[0]];b=BAGS[type]={q,last:-1};}const i=b.q.pop();b.last=i;return L[i];}
-const ONE_AT_A_TIME=new Set(['accordion','trainhorn','shiphorn','carpass','cheer','pant','siren','boat','chimes','jet']),BUSY={};/* (long takes never pile on top of themselves) */
+const ONE_AT_A_TIME=new Set(['crewchat','accordion','trainhorn','shiphorn','carpass','cheer','pant','siren','boat','chimes','jet']),BUSY={};/* (long takes never pile on top of themselves) */
 // quieted at the user's request: Miko's paw steps (and their snow / puddle versions) and the rain
 const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
 /* how far each placed sound carries (m, to silence): most die out within a street (26); the big ones carry, the small ones only close */
@@ -196,6 +206,11 @@ const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE
 const SNZ=new WeakMap();
 export function sniffVoice(ctx,dest,t0,o={}){let nb=SNZ.get(ctx);if(!nb){nb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=nb.getChannelData(0);let b=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b=b*0.55+w*0.45;d[i]=w*0.7+b*0.3;}SNZ.set(ctx,nb);}
   const n=o.n||2,iv=o.iv||0.17,v=(o.vol??1)*0.09,p=rnd(0.9,1.1);let t=t0,end=t0;
+  /* (2026-12-21: real sniffs now, short and crisp: single puffs cut from a dog breathing, BigSoundBank #1547 CC0, audio/free/sfx/nose_*; the same
+     burst, the same timing; the made one below only until they're decoded) */
+  if(ctx===AU.ctx&&!AU.synthOnly&&SFX_FILES.nose){if(!SFX_BUF.nose)sfxLoad('nose');else{const one=(t,a,r)=>{const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=bag('nose');s.playbackRate.value=r;g.gain.value=a;s.connect(g);g.connect(dest);s.start(t);end=Math.max(end,t+s.buffer.duration/r);};
+    const a=(o.vol??1)*0.11;for(let i=0;i<n;i++){const last=i===n-1&&n>2;one(t,a*rnd(0.78,1)*(i===0?1:0.92)*(last?0.8:1),p*rnd(0.96,1.04)*(last?0.94:1));if(i<n-1)t+=iv*rnd(0.92,1.08);}
+    if(Math.random()<0.5)one(end+0.05,a*0.28,p*0.72);/* (now and then the soft puff out after) */return end;}}
   const env=(a,k)=>{const c=new Float32Array(48);for(let i=0;i<48;i++){const x=i/47;c[i]=a*(x<k?Math.pow(Math.sin(Math.PI/2*x/k),2):Math.pow(Math.cos(Math.PI/2*(x-k)/(1-k)),1.6));}return c;};
   const one=(t,dur,a,f,nas)=>{const s=ctx.createBufferSource();s.buffer=nb;const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=420;hp.Q.value=0.7;
     const air=ctx.createBiquadFilter();air.type='bandpass';air.frequency.setValueAtTime(f*0.85,t);air.frequency.linearRampToValueAtTime(f*1.12,t+dur);air.Q.value=1.2;
@@ -243,7 +258,10 @@ export function sfx(type,x,z,extra){
       [523.25,659.25,783.99,987.77,1318.51].forEach((f,i)=>{osc('triangle',f,f,0.9,0.055/(1+i*0.25),i*0.1);osc('sine',f*2,f*2,0.7,0.018,i*0.1+0.02);});
       for(let i=0;i<6;i++)osc('sine',2093+i*331,2093+i*331,0.25,0.008,0.5+i*0.06);
       [261.63,392,523.25,659.25].forEach((f,i)=>{osc('sine',f,f*1.003,2.4,0.035,0.18+i*0.04);osc('triangle',f/2,f/2,2.0,0.012,0.2);});break;}
-    case 'jingle':{/* (2026-12-10, the owner: the glasses and the radio picked up: a softer, pleasant jingle) a music box: four sine bells rising, soft, round, in the room's reverb, and a quiet warm chord under the last */out.connect(AU.rev);
+    case 'jingle':{/* (2026-12-10, the owner: the glasses and the radio picked up: a softer, pleasant jingle) a music box: four sine bells rising, soft, round, in the room's reverb, and a quiet warm chord under the last */
+      /* (2026-12-21: a real music box now, its notes BigSoundBank CC0: A-flat, C, E-flat, G rising, and the chord's three under the last) */
+      if(recSeq([[MBOX.gs4,0,1],[MBOX.c5,0.11,0.9],[MBOX.ds5,0.22,0.85],[MBOX.g5,0.33,0.85],[MBOX.gs4,0.36,0.3],[MBOX.c5,0.37,0.26],[MBOX.ds5,0.38,0.22]],{vol:0.08,wet:0.35}))break;
+      out.connect(AU.rev);
       [659.25,783.99,987.77,1318.51].forEach((f,i)=>{osc('sine',f,f*0.999,1.3,0.026/(1+i*0.15),i*0.11);osc('sine',f*2,f*2,0.5,0.004,i*0.11+0.005);});
       [329.63,493.88,659.25].forEach(f=>osc('sine',f,f*1.001,1.8,0.011,0.36));break;}
     case 'unlock':{/* an item earned: a bright little fanfare that resolves on a held chord (original) */out.connect(AU.rev);

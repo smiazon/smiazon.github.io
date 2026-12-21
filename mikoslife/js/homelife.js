@@ -15,7 +15,7 @@ import { THREE, S, camera, solidAt, groundAt } from './core.js';
 import { APT } from './world.js';
 import { HOOK } from './people.js';
 import { dog, softFx } from './actors.js';
-import { AU, recPlay, occIn } from './audio.js';
+import { AU, recPlay, recBuf, occIn } from './audio.js';
 import { FURN } from './homefurn.js';
 import { CLK } from './daytime.js';
 import { has as hasMedia } from './media.js';
@@ -137,28 +137,31 @@ function hush(u, v, dt0, dur, type, f0, f1, q, peak, att = 0.02) { const c = sOu
   s.connect(fl); fl.connect(g); g.connect(occIn(u, v)); s.start(t0, Math.random() * 2); s.stop(t0 + dur + 0.05); }
 function tone(u, v, dt0, f, dur, peak, type = 'sine') { const c = sOut(); if (!c) return; const t0 = c.currentTime + dt0, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f;
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * near(u, v)), t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); o.connect(g); g.connect(occIn(u, v)); o.start(t0); o.stop(t0 + dur + 0.05); }
+/* (2026-12-21) the flatmates' things on real takes, the made ones only while they load: tea and wine poured, the fridge's door, a door's latch, a cushion,
+   a lighter, a joint's drag and the breath out, the oven's bell, a page, a fork on a plate, dough stirred and sprinkled, the kettle (BigSoundBank CC0; latch, cushion and fork Kenney CC0) */
 const SND = {
   click: (u, v) => { if (!rp('click', u, v, 0.18, { rate: 0.9 })) tone(u, v, 0, 1800, 0.04, 0.03, 'triangle'); },
   clink: (u, v) => { if (!rp('clink', u, v, 0.22)) { tone(u, v, 0, 2600, 0.25, 0.03); tone(u, v, 0.01, 3900, 0.2, 0.015); } },
-  pour: (u, v, d = 1.6) => { hush(u, v, 0, d, 'bandpass', 700, 1500, 1.2, 0.05, 0.08); hush(u, v, 0.1, d * 0.9, 'highpass', 3000, 2400, 0.6, 0.012, 0.1); },
-  fridgeOpen: (u, v) => { hush(u, v, 0, 0.35, 'lowpass', 300, 140, 0.8, 0.09, 0.01); hush(u, v, 0.05, 0.6, 'highpass', 2500, 1800, 0.5, 0.015, 0.1); },
-  fridgeShut: (u, v) => { hush(u, v, 0, 0.25, 'lowpass', 220, 90, 1, 0.14, 0.005); SND.click(u, v); },
+  pour: (u, v, d = 1.6, wine) => { if (rp(wine ? 'pourwine' : 'pour', u, v, 0.09, { vary: 0.04 })) return; hush(u, v, 0, d, 'bandpass', 700, 1500, 1.2, 0.05, 0.08); hush(u, v, 0.1, d * 0.9, 'highpass', 3000, 2400, 0.6, 0.012, 0.1); },
+  fridgeOpen: (u, v) => { if (rp('fridgeopen', u, v, 0.14)) return; hush(u, v, 0, 0.35, 'lowpass', 300, 140, 0.8, 0.09, 0.01); hush(u, v, 0.05, 0.6, 'highpass', 2500, 1800, 0.5, 0.015, 0.1); },
+  fridgeShut: (u, v) => { if (rp('fridgeshut', u, v, 0.16)) return; hush(u, v, 0, 0.25, 'lowpass', 220, 90, 1, 0.14, 0.005); SND.click(u, v); },
   door: (u, v) => { if (!rp('squeak', u, v, 0.05, { rate: 0.8 })) hush(u, v, 0, 0.5, 'bandpass', 500, 380, 3, 0.02, 0.1); },
-  latch: (u, v) => { hush(u, v, 0, 0.12, 'lowpass', 900, 300, 1, 0.12, 0.004); SND.click(u, v); },
+  latch: (u, v) => { if (rp('latch', u, v, 0.12, { vary: 0.05 })) return; hush(u, v, 0, 0.12, 'lowpass', 900, 300, 1, 0.12, 0.004); SND.click(u, v); },
   flush: (u, v) => { if (!rp('flush', u, v, 0.6)) { hush(u, v, 0, 2.6, 'lowpass', 500, 1300, 0.8, 0.09, 0.15); hush(u, v, 2.4, 3.2, 'highpass', 3200, 2600, 0.6, 0.02, 0.4); } },
   step: (u, v) => { if (!rp('step_soft', u, v, 0.035, { vary: 0.1 })) hush(u, v, 0, 0.07, 'lowpass', 260, 120, 0.7, 0.025, 0.005); },
-  sit: (u, v) => hush(u, v, 0, 0.4, 'lowpass', 420, 160, 0.7, 0.05, 0.03),
-  lighter: (u, v) => { if (!rp('click', u, v, 0.25, { rate: 0.72 })) tone(u, v, 0, 3100, 0.03, 0.03, 'triangle'); hush(u, v, 0.06, 0.5, 'highpass', 1400, 1100, 0.7, 0.025, 0.04); },
-  puff: (u, v) => { hush(u, v, 0, 1.4, 'bandpass', 900, 1500, 0.8, 0.02, 1.0); hush(u, v, 1.6, 1.4, 'bandpass', 700, 320, 0.6, 0.03, 0.1); },
-  ding: (u, v) => { tone(u, v, 0, 1568, 1.6, 0.05, 'triangle'); tone(u, v, 0.02, 2349, 1.2, 0.02); },
+  sit: (u, v) => { if (!rp('sit', u, v, 0.1, { rate: 0.8, vary: 0.06 })) hush(u, v, 0, 0.4, 'lowpass', 420, 160, 0.7, 0.05, 0.03); },
+  lighter: (u, v) => { if (rp('lighter', u, v, 0.12, { vary: 0.04 })) return; if (!rp('click', u, v, 0.25, { rate: 0.72 })) tone(u, v, 0, 3100, 0.03, 0.03, 'triangle'); hush(u, v, 0.06, 0.5, 'highpass', 1400, 1100, 0.7, 0.025, 0.04); },
+  puff: (u, v) => { if (rp('drag', u, v, 0.07, { vary: 0.04 })) { rp('exhale', u, v, 0.06, { at: 1.6, vary: 0.04 }); return; } hush(u, v, 0, 1.4, 'bandpass', 900, 1500, 0.8, 0.02, 1.0); hush(u, v, 1.6, 1.4, 'bandpass', 700, 320, 0.6, 0.03, 0.1); },
+  ding: (u, v) => { if (rp('ovending', u, v, 0.08, { vary: 0.01 })) return; tone(u, v, 0, 1568, 1.6, 0.05, 'triangle'); tone(u, v, 0.02, 2349, 1.2, 0.02); },
   plate: (u, v) => { if (!rp('clink', u, v, 0.14, { rate: 0.7 })) tone(u, v, 0, 1300, 0.2, 0.03, 'triangle'); },
-  page: (u, v) => hush(u, v, 0, 0.22, 'bandpass', 2600, 1100, 0.8, 0.04, 0.03),
-  fork: (u, v) => { tone(u, v, 0, 3400, 0.06, 0.012, 'triangle'); },
-  bowl: (u, v) => { hush(u, v, 0, 1.2, 'bandpass', 600, 900, 2, 0.02, 0.1); },
-  sprinkle: (u, v) => { for (let i = 0; i < 6; i++) hush(u, v, i * 0.08, 0.05, 'highpass', 5000, 4800, 1, 0.012, 0.004); } };
+  page: (u, v) => { if (!rp('page', u, v, 0.08, { vary: 0.06 })) hush(u, v, 0, 0.22, 'bandpass', 2600, 1100, 0.8, 0.04, 0.03); },
+  fork: (u, v) => { if (rp('fork', u, v, 0.03, { rate: 1.3, vary: 0.06 })) return; tone(u, v, 0, 3400, 0.06, 0.012, 'triangle'); },
+  bowl: (u, v) => { if (rp('stir', u, v, 0.05, { vary: 0.05 })) return; hush(u, v, 0, 1.2, 'bandpass', 600, 900, 2, 0.02, 0.1); },
+  sprinkle: (u, v) => { if (rp('sprinkle', u, v, 0.05, { vary: 0.05 })) return; for (let i = 0; i < 6; i++) hush(u, v, i * 0.08, 0.05, 'highpass', 5000, 4800, 1, 0.012, 0.004); } };
 /* a running sound (the kettle, the oven's fan): its gain eased; stop() fades it */
-function loopSnd(u, v, f0, f1, dur, peak, type = 'bandpass') { const c = sOut(); if (!c) return null; const t0 = c.currentTime, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
-  s.buffer = AU.brown || AU.noise; s.loop = true; fl.type = type; fl.Q.value = 0.9; fl.frequency.setValueAtTime(f0, t0); fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+function loopSnd(u, v, f0, f1, dur, peak, type = 'bandpass', rec) { const c = sOut(); if (!c) return null; const t0 = c.currentTime, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+  const rb = rec && recBuf(rec); if (rb) { s.buffer = rb; s.loopStart = 0.06; s.loopEnd = rb.duration - 0.06; type = 'lowpass'; f0 *= 3; f1 = 14000; peak *= 0.6; }/* (a real one, a seamless loop: its low-pass opens as it heats) */ else s.buffer = AU.brown || AU.noise;
+  s.loop = true; fl.type = type; fl.Q.value = rb ? 0.5 : 0.9; fl.frequency.setValueAtTime(f0, t0); fl.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
   g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * near(u, v)), t0 + dur * 0.9); s.connect(fl); fl.connect(g); g.connect(occIn(u, v)); s.start(t0, Math.random());
   return { u, v, peak, g, stop() { try { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); s.stop(t + 0.35); } catch (e) {} } }; }
 /* the guitar: Luiz Bonfá (the radio's Station 1, audio/station1.*) from the bed, only if this copy has it */
@@ -349,11 +352,11 @@ A.fridge = function* (p) { const back = p.seat || pick([SEAT[p.who === 'Mark' ? 
   finally { PR.fridge.want = 0; p.carry = null; } };
 /* a glass of wine from the bar cart */
 A.wine = function* (p) { const S = SEAT[p.who === 'Mark' ? 'couchM' : 'couchE'], B = SPOT.bar;
-  yield* go(p, B.u, B.v, { a: B.a }); yield* hold(p, 'lift', 0.8); SND.clink(3.9, 5.85); yield* hold(p, 'idleCup', 0.6); SND.pour(3.9, 5.85, 1.8); yield* hold(p, 'sip', 1.8); p.carry = 'cup';
+  yield* go(p, B.u, B.v, { a: B.a }); yield* hold(p, 'lift', 0.8); SND.clink(3.9, 5.85); yield* hold(p, 'idleCup', 0.6); SND.pour(3.9, 5.85, 1.8, 1); yield* hold(p, 'sip', 1.8); p.carry = 'cup';
   try { yield* sitDown(p, S, 'sitSip'); p.carry = null; yield* sitWith(p, 'sitSip', rnd(30, 50), 'sit'); p.carry = 'cup'; yield* go(p, SPOT.sink.u, SPOT.sink.v, { a: 0 }); yield* hold(p, 'idleCup', 0.8); SND.clink(6.5, 3.5); } finally { p.carry = null; } };
 /* tea for one: the kettle (~30 s), a mug, the couch */
 function* brew(p, n) { const K = SPOT.kettle; yield* go(p, K.u, K.v, { a: K.a }); yield* hold(p, 'lift', 0.7); SND.click(6.34, 1.98); LIVE.kettle = true; log(p.who, 'kettle on');
-  const ls = loopSnd(6.34, 1.98, 180, 900, 26, 0.05); let t = 0; const T = 30; try { while (t < T) { const s = rnd(3, 6); yield* hold(p, t > 12 && t < 18 ? 'idlePhone' : pick(['idle', 'idle', 'look', 'hips']), Math.min(s, T - t)); t += s; } }
+  const ls = loopSnd(6.34, 1.98, 180, 900, 26, 0.05, 'bandpass', 'kettle'); let t = 0; const T = 30; try { while (t < T) { const s = rnd(3, 6); yield* hold(p, t > 12 && t < 18 ? 'idlePhone' : pick(['idle', 'idle', 'look', 'hips']), Math.min(s, T - t)); t += s; } }
   finally { if (ls) ls.stop(); LIVE.kettle = false; } SND.click(6.34, 1.98); log(p.who, 'kettle clicked off, pouring');
   for (let i = 0; i < n; i++) putAt(PR.mug[i], 6.0 - i * 0.12, 0.92, 1.98); SND.clink(6.0, 1.98); yield* hold(p, 'lift', 0.8); SND.pour(6.0, 1.98, 2.2); yield* hold(p, 'idleCup', 2.2); yield* hold(p, 'wipe', 1.2);
   for (const m of PR.mug) m.visible = false; p.carry = n > 1 ? 'two' : 'cup'; }
@@ -499,7 +502,7 @@ SH.games = duo('games', null, (p) => SEAT[p.who === 'Mark' ? 'couchM' : 'couchE'
 SH.nap = duo('nap', function* (j, p, S) { yield* sitDown(p, S, 'grassLie'); }, p => SEAT[p.who === 'Mark' ? 'bedM' : 'bedE'], null);
 /* wine: the asker pours two glasses at the bar cart and brings them */
 SH.wine = duo('wine', function* (j, p, S) { if (p === j.ask) { const B = SPOT.bar; yield* go(p, B.u, B.v, { a: B.a }); yield* hold(p, 'lift', 0.8); putAt(PR.glass[0], 3.9, 0.86, 5.7); putAt(PR.glass[1], 3.9, 0.86, 5.98); SND.clink(3.9, 5.85);
-    SND.pour(3.9, 5.7, 1.6); yield* hold(p, 'idleCup', 1.7); SND.pour(3.9, 5.98, 1.6); yield* hold(p, 'idleCup', 1.7); for (const g of PR.glass) g.visible = false; p.carry = 'two'; const q = j.ans;
+    SND.pour(3.9, 5.7, 1.6, 1); yield* hold(p, 'idleCup', 1.7); SND.pour(3.9, 5.98, 1.6, 1); yield* hold(p, 'idleCup', 1.7); for (const g of PR.glass) g.visible = false; p.carry = 'two'; const q = j.ans;
     yield* until(p, () => q.seat, 'tray', 1, 20); const f = handTo(q.seat || S); yield* go(p, f[0], f[1]); yield* face(p, Math.atan2(q.u - p.u, q.v - p.v)); yield* hold(p, 'tray', 0.7); SND.clink(q.u, q.v); j.given = true; p.carry = 'cup'; yield* sitDown(p, S, 'sitSip'); p.carry = null; }
   else { yield* sitDown(p, S, 'sit'); yield* until(p, () => j.given, 'sit', 1, 60); } }, couchSeat, 'tv');
 /* cookies: both in the kitchen, the dough, the oven (its window glows), a wait together talking, the tray to the coffee table, eaten on the couch */

@@ -21,6 +21,7 @@ import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod,cellSplit,noFilt,SIGNMASK
 import {RICH_CELLS,RICH_COLS,RICH_PER,RICH_PAGES,paintRichPage,richKind,bizFam,initBiz,softFigure} from './interiors.js';
 import {mergeReal,REAL,realBiz} from './realdata.js';
 import {waterShade,initWaterFX} from './waterrefl.js';/* (2026-12-21, the owner: "perfect the nature vibe": the water's shader and mirror) */
+import {shineList,shineBuild,SH as SHK} from './flatprobe.js';/* (2026-12-21, the owner: "reflection probe on the arc lamp with the monkey hanging") the arc lamp's chrome, dome and marble shine: flatprobe.js */
 import {woodAdd,woodBatch,WOOD} from './woodgrain.js';/* (2026-12-21, the owner: "perfect the nature vibe"): wood grain and worn edges on the props' wooden pieces */
 
 const LAT0=45.5046,LON0=-73.5566,KX=Math.cos(LAT0*PI/180)*111320,KZ=111132;
@@ -2602,9 +2603,10 @@ function buildApartment(){
     add(parts,CY,5.17,2.5,9.99,0.05,2.08,0.05,0xf4f2ee,0,0,PI/2);/* the roller blind, rolled up */
     pot(6.0,0,9.72,0.13,0.28);plant(6.0,0.26,9.72,9,0.75,0.24,LG.heart,[LEAF3,LEAF,0x356e2c],0.26);obbL(6.0,9.72,0.13,0.13,FY+0.3,FY-0.02);/* (moved along 15 cm for the longer record shelf) *//* the big philodendron behind the chaise */
     // the arc lamp in the corner behind the sofa: marble base, a chrome arc over the room, the dome glowing pink-red; the plush monkey hanging off its pole
-    {const bu=6.82,bv=9.78;add(parts,CY,bu,0.03,bv,0.17,0.06,0.17,0xe6e4e0);rod(parts,bu,0.06,bv,bu,1.55,bv,0.014,CHROME);obbL(bu,bv,0.17,0.17,FY+0.08,FY-0.02);
-      const p0=[bu,1.55,bv],p1=[bu-0.05,2.5,bv-0.1],p2=[5.75,2.05,8.75];let q=p0;for(let k=1;k<=10;k++){const t=k/10,a=(1-t)*(1-t),b=2*t*(1-t),c=t*t;const p=[a*p0[0]+b*p1[0]+c*p2[0],a*p0[1]+b*p1[1]+c*p2[1],a*p0[2]+b*p1[2]+c*p2[2]];rod(parts,q[0],q[1],q[2],p[0],p[1],p[2],0.011,CHROME);q=p;}
-      add(parts,DOME,5.75,1.92,8.75,0.22,0.16,0.22,CHROME);add(lit,CY,5.75,1.925,8.75,0.2,0.008,0.2,0xff6080);lamp(5.75,1.8,8.75,0xff4a64,2.0,6.5,'#ff6a86',0.5);
+    {const bu=6.82,bv=9.78,SHC=shineList(SHK.CHROME),SHD=shineList(SHK.DOME),SHM=shineList(SHK.MARBLE);/* (2026-12-21, the owner: "reflection probe on the arc lamp with the monkey hanging") its chrome, dome and marble in the flat's one shining mesh, lit and reflecting the room: flatprobe.js */
+      add(SHM,CY,bu,0.03,bv,0.17,0.06,0.17,0xe6e4e0);rod(SHC,bu,0.06,bv,bu,1.55,bv,0.014,CHROME);obbL(bu,bv,0.17,0.17,FY+0.08,FY-0.02);
+      const p0=[bu,1.55,bv],p1=[bu-0.05,2.5,bv-0.1],p2=[5.75,2.05,8.75];let q=p0;for(let k=1;k<=10;k++){const t=k/10,a=(1-t)*(1-t),b=2*t*(1-t),c=t*t;const p=[a*p0[0]+b*p1[0]+c*p2[0],a*p0[1]+b*p1[1]+c*p2[1],a*p0[2]+b*p1[2]+c*p2[2]];rod(SHC,q[0],q[1],q[2],p[0],p[1],p[2],0.011,CHROME);q=p;}
+      add(SHD,DOME,5.75,1.92,8.75,0.22,0.16,0.22,CHROME);add(lit,CY,5.75,1.925,8.75,0.2,0.008,0.2,0xff6080);lamp(5.75,1.8,8.75,0xff4a64,2.0,6.5,'#ff6a86',0.5);
       const mu=bu-0.07,mv=bv-0.05,MK=0x8a4a22;add(fabL,SP,mu,1.28,mv,0.1,0.14,0.085,MK);add(fabL,SP,mu-0.02,1.47,mv,0.085,0.08,0.08,MK);add(fabL,SP,mu-0.08,1.45,mv,0.045,0.04,0.05,0xd8a070);add(fabL,SP,mu-0.02,1.47,mv+0.075,0.03,0.035,0.012,0xd8a070);add(fabL,SP,mu-0.02,1.47,mv-0.075,0.03,0.035,0.012,0xd8a070);
       add(parts,SP,mu-0.095,1.48,mv+0.02,0.008,0.008,0.008,0x111111);add(parts,SP,mu-0.095,1.48,mv-0.02,0.008,0.008,0.008,0x111111);
       for(const sd of [-1,1]){rod(fabL,mu,1.36,mv+sd*0.07,bu-0.01,1.62,bv+sd*0.02,0.025,MK);rod(fabL,mu,1.18,mv+sd*0.05,mu-0.03,0.95,mv+sd*0.08,0.028,MK);add(fabL,SP,mu-0.05,0.93,mv+sd*0.08,0.035,0.03,0.04,0xd8a070);add(fabL,SP,mu-0.01,1.52,mv+sd*0.07,0.03,0.03,0.025,0x6a3a1a);}}
@@ -2658,6 +2660,7 @@ function buildApartment(){
   // ceiling (faces down) + recessed pot lights
   {const cg=new THREE.PlaneGeometry(10.8,10.32).rotateX(PI/2);const cm=new THREE.Mesh(cg,new THREE.MeshLambertMaterial({map:canvasTex(1024,1024,(q,w,h)=>{q.fillStyle='#a8a49c';q.fillRect(0,0,w,h);let r=11;const rn=()=>{r=(r*16807)%2147483647;return r/2147483647;};for(let k=0;k<2600;k++){const x=rn()*w,y=rn()*h,s=2+rn()*26;q.fillStyle=`rgba(${rn()<0.5?70:200},${rn()<0.5?68:196},${rn()<0.5?62:188},${0.04+rn()*0.07})`;q.beginPath();q.arc(x,y,s,0,7);q.fill();}for(let k=0;k<26;k++){q.fillStyle='rgba(90,84,76,0.35)';q.beginPath();q.arc(rn()*w,rn()*h,2+rn()*3,0,7);q.fill();}q.strokeStyle='rgba(70,66,60,0.55)';q.lineWidth=3;for(let k=1;k<5;k++){q.beginPath();q.moveTo(k*w/4.3,0);q.lineTo(k*w/4.3+6,h);q.stroke();q.beginPath();q.moveTo(0,k*h/3.6);q.lineTo(w,k*h/3.6-5);q.stroke();}})}));/* raw concrete, its form-panel seams showing */cm.position.set(5.37,FY+HW,5.1);g.add(cm);}
   /* no bright pot lights in the ceiling: the flat is lit low and warm, by lamps */
+  shineBuild(g,FY);/* (2026-12-21, the owner: "reflection probe on the arc lamp with the monkey hanging") */
   g.add(new THREE.Mesh(mergeParts(parts),patMat(0)));g.add(new THREE.Mesh(mergeParts(woodL),patMat(1)));g.add(new THREE.Mesh(mergeParts(fabL),patMat(2)));g.add(new THREE.Mesh(mergeParts(dbl),patMat(3,true)));g.add(new THREE.Mesh(mergeParts(plantS),patMat(3)));g.add(new THREE.Mesh(mergeParts(lit),new THREE.MeshBasicMaterial({vertexColors:true,color:0x9a8a78})));
   const gm=new THREE.MeshLambertMaterial({color:GLASS,transparent:true,opacity:0.18,depthWrite:false});for(const [u,v,su,sv,y0,y1] of glassList){const m=new THREE.Mesh(new THREE.BoxGeometry(su,y1-y0,sv),gm);m.position.set(u,FY+(y0+y1)/2,v);g.add(m);}
   // the light: low and warm, orange and pink, from lamps; nothing white overhead

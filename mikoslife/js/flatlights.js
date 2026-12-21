@@ -22,6 +22,7 @@ import { FURN } from './homefurn.js';
 import { TOD } from './daytime.js';
 import { ACCU } from './core.js';
 import { tip, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
+import { fgFrame, fgArea } from './flatgi.js';/* (2026-12-21, the owner: "cove lighting in the aparmtnet" / "an area light" / "global illumination inside the aparmtnet to bounce the life out": flatgi.js) */
 
 const KEY = 'miko.lights', NF = 32, PI = Math.PI;
 // ---------------------------------------------------------------- the rooms and their lights (the flat's frame: u across, y over the floor, v deep)
@@ -45,9 +46,11 @@ const FXS = [
   { id: 'livL', room: 'liv', name: 'Lava lamp', L: [[3.9, 1.2, 5.98]], G: [[3.6, 3.96, 0.82, 1.5, 5.84, 6.12]] },
   { id: 'livG', room: 'liv', name: 'Soft glow', L: [[5.3, 2.2, 7.6]] },
   { id: 'livM', room: 'liv', name: 'Moon lamp', L: [] },/* (2026-12-06: its light, its moon and its colour are flatglow.js's) */
+  { id: 'livV', room: 'liv', name: 'Cove light', L: [] },/* (2026-12-21, the owner: "cove lighting in the aparmtnet": the strip hidden on the ledge round the top of the walls; its light is the light map's, flatgi.js) */
   { id: 'bedW', room: 'bed', name: 'Bedside, window', L: [[0.43, 0.84, 8.08]], G: [[0.43, 0.82, 8.08, 0.15]] },
   { id: 'bedD', room: 'bed', name: 'Bedside, door', L: [[0.43, 0.84, 5.99]], G: [[0.43, 0.82, 5.99, 0.15]] },
   { id: 'bedG', room: 'bed', name: 'Soft glow', L: [[1.8, 1.4, 6.3]] },
+  { id: 'bedV', room: 'bed', name: 'Cove light', L: [] },/* (2026-12-21, the owner: "cove lighting in the aparmtnet": over the bed and the window) */
   { id: 'stuM', room: 'stu', name: 'Map light', L: [[9.78, 2.2, 7.6]], G: [[10.32, 2.35, 7.6, 0.3]] },
   { id: 'stuF', room: 'stu', name: 'Fairy lights', L: [[8.1, 1.9, 6.9], [9.5, 1.9, 8.5]], G: [[7.2, 10.46, 2.15, 2.78, 5.95, 10.2]] },
   { id: 'stuD', room: 'stu', name: 'Desk lamp', L: [[7.51, 0.96, 8.04]], G: [[7.51, 1.0, 8.04, 0.07]] },
@@ -211,7 +214,7 @@ function updDrama(dt, indoor) { if (!indoor) return; DR.t += dt; const t = DR.t,
 // panes: [axis the wall runs along, from, to, the wall's place, its outward way (u, v), sill, head, share]
 const PANES = [['u', 4.12, 5.02, 10.12, [0, 1], 0.15, 2.6, 1], ['u', 5.32, 6.22, 10.12, [0, 1], 0.15, 2.6, 1], ['u', 7.63, 8.525, 10.12, [0, 1], 0.15, 2.6, 1], ['u', 8.825, 9.72, 10.12, [0, 1], 0.15, 2.6, 1],
   ['u', 0.43, 1.33, 8.46, [0, 1], 0.15, 2.6, 0.7], ['u', 1.63, 2.52, 8.46, [0, 1], 0.15, 2.6, 0.7], ['v', 8.74, 9.84, 3.47, [-1, 0], 0.02, 2.1, 0.75]];/* (the bedroom's and the balcony door's under the balcony's roof: less) */
-const DAYL = [[5.17, 1.6, 9.35, [0, 1], 0], [8.68, 1.6, 9.35, [0, 1], 0], [1.48, 1.6, 7.75, [0, 1], 0.7], [4.15, 1.4, 9.3, [-1, 0], 0.75]];/* [u, y, v, the window's outward way, under the balcony] */
+const DAYL = [[5.17, 1.6, 9.35, [0, 1], 0, [5.17, 1.375, 9.965, 1.05, 1.225]], [8.68, 1.6, 9.35, [0, 1], 0, [8.675, 1.375, 9.965, 1.045, 1.225]], [1.48, 1.6, 7.75, [0, 1], 0.7, [1.475, 1.375, 8.36, 1.045, 1.225]], [4.15, 1.4, 9.3, [-1, 0], 0.75, [3.63, 1.06, 9.29, 0.55, 1.04]]];/* [u, y, v, the window's outward way, under the balcony, its opening on the room's side: centre u, y, v, half width, half height (2026-12-21, the owner: "an area light": the window's light a rectangle of sky in the light map, flatgi.js)] */
 const DAY = { m: null, lights: [], i: 2.2 };
 function buildDay() { const g = APT.group, FY = APT.fy, n = PANES.length, P = new Float32Array(n * 12), C = new Float32Array(n * 12), U = new Float32Array(n * 8), I = [];
   for (let k = 0; k < n; k++) { U.set([0, 0, 1, 0, 1, 1, 0, 1], k * 8); I.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); }
@@ -219,7 +222,7 @@ function buildDay() { const g = APT.group, FY = APT.fy, n = PANES.length, P = ne
   const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); q.filter = 'blur(5px)'; q.fillStyle = '#fff'; q.fillRect(9, 9, 46, 46);
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   m.userData.noFx = true; m.frustumCulled = false; m.renderOrder = 2; m.visible = false; g.add(m); DAY.m = m;
-  TERR.anchor = 0; for (const d of DAYL) { const w = g.localToWorld(_v.set(d[0], FY + d[1], d[2])), L = addLight(w.x, w.y, w.z, 0xdfe8ff, 0, 5.2); L.apt = true; L.k = 1; L.dk = 1.25; L.p = 0; DAY.lights.push({ L, d }); } TERR.anchor = null; }
+  TERR.anchor = 0; for (const d of DAYL) { const w = g.localToWorld(_v.set(d[0], FY + d[1], d[2])), L = addLight(w.x, w.y, w.z, 0xdfe8ff, 0, 5.2); L.apt = true; L.k = 1; L.dk = 1.25; L.p = 0; DAY.lights.push({ L, d }); const a = d[5]; fgArea(L, g, a, [-d[3][0], -d[3][1]], a[3], a[4]); }/* (2026-12-21, the owner: "an area light") */ TERR.anchor = null; }
 const _sc = new THREE.Color();
 function updDay(dt, indoor) { if (!DAY.m) return; const sn = TOD.sun, cR = APTP.cR, sR = APTP.sR, su = sn.x * cR - sn.z * sR, sv = sn.x * sR + sn.z * cR, sy = sn.y, dk = S.dayK || 0;
   const up = clamp((sy - 0.03) / 0.12, 0, 1), sun = dk * up * up * (3 - 2 * up), on = indoor && dk > 0.01;
@@ -278,7 +281,7 @@ export function updateLights(dt, L, indoor, tvOn) { if (!LT.built) { if (APT.gro
     for (const h of F.halos) { h.h.a = h.a0 * F.cur; _c.copy(h.c0).lerp(F.tc, F.tA); h.h.r = _c.r; h.h.g = _c.g; h.h.b = _c.b; }
     for (const x of F.extra) x.m.color.copy(x.c0).lerp(F.tc, F.tA).multiplyScalar(x.off + (1 - x.off) * F.cur);
     FXU.c.value[F.idx].set(F.tc.r, F.tc.g, F.tc.b, F.tA); FXU.l.value[F.idx] = F.cur; }
-  updDrama(dt, indoor); updDay(dt, indoor); updAcc(dt, indoor);
+  updDrama(dt, indoor); updDay(dt, indoor); updAcc(dt, indoor); fgFrame(dt, indoor, LT, DAY);/* (2026-12-21, the owner: "cove lighting in the aparmtnet / ... global illumination inside the aparmtnet": the coves take their fixture's colour, flatgi.js) */
   // the rockers ease to their room's state
   for (const s of SW) { const w = ceilOf(s.room).some(F => F.on) ? 1 : 0; if (s.flip !== w) { s.flip = clamp(s.flip + Math.sign(w - s.flip) * dt * 14, 0, 1); setRock(s); } }
   if (MOD.led && indoor) { const dk = clamp(1 - (S.dayK || 0) * 1.6, 0, 1);/* (the pilot amber while the room's dark, a faint white once it's lit; the glow round the plate only in the dark) */

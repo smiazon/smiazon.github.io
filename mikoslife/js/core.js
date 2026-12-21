@@ -27,26 +27,50 @@ THREE.ShaderChunk.sprite_vert = THREE.ShaderChunk.sprite_vert.replace(/gl_Positi
    of a point light each. Map 1: the irradiance on the ground (rgb) and the lamps' height (a, weighted by it); map 2: what a wall at a lamp's
    own height gets facing +x, -x, +z, -z (an ambient cube's four sides). Ground gets map 1 as is; a wall its sides along its normal, most at
    the lamp's height and less above and below; everything a faint bounce; wet ground a glint of each lamp. uLPK: on, bounce, -, wet */
+/* (2026-12-21, the owner: "cove lighting in the aparmtnet / contact shadows on the furnature so it grounds it / penumbra on the shadows please to
+   soften them / an area light / global illumination inside the aparmtnet to bounce the life out": map 1 is now four maps in one (1024²): Q0 the
+   lamps on the ground (bottom left, as before, and in the flat lit at the top of whatever stands there, each lamp's shadow in it), Q1 the light
+   bounced off the floor, the rugs and the lit ceiling (rgb) and the contact shadow at the floor (a), Q2 the lamps on the floor itself under a
+   table (rgb) and how high that table is (a), Q3 the coves' colour (rgb) and how far the cove's wall is (a). Q1-Q3 only in the flat (uLPG.y:
+   flatgi.js builds them). uLPG: floor, on, bounce, contact; uLPC: cove strength, ledge, strip, ceiling (over the floor)) */
 const LP_GLSL=`#ifndef MIKO_LP
 #define MIKO_LP
-uniform sampler2D uLPMap,uLPMap2;uniform vec4 uLPBox,uLPK;
+uniform sampler2D uLPMap,uLPMap2;uniform vec4 uLPBox,uLPK,uLPG,uLPC;
 float lpL(vec3 c){return dot(c,vec3(0.3,0.5,0.2));}
-vec3 lpIrr(vec3 wp,vec3 wn,vec3 wv){vec2 uv=(wp.xz+wn.xz*0.35-uLPBox.xy)*uLPBox.z+0.5;if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0)return vec3(0.0);
-  vec4 t=texture2D(uLPMap,uv);float g=lpL(t.rgb);if(g<1e-5)return vec3(0.0);vec4 f=texture2D(uLPMap2,uv);
-  float yL=t.a/g,dy=(yL-wp.y)*0.5;vec3 c=t.rgb/g;
+vec3 lpIrr(vec3 wp,vec3 wn,vec3 wv,inout float ao){vec2 uv=(wp.xz+wn.xz*0.35-uLPBox.xy)*uLPBox.z+0.5;if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0)return vec3(0.0);
+  vec2 q=clamp(uv,vec2(0.001),vec2(0.999))*0.5;vec4 t=texture2D(uLPMap,q);vec4 f=texture2D(uLPMap2,uv);float g=lpL(t.rgb);vec3 x=vec3(0.0);float yL=g>1e-5?t.a/g:wp.y;
+  float hy=wp.y-uLPG.x;bool gi=uLPG.y>0.5&&hy>-0.3&&hy<3.0;
+  if(gi){vec4 fl=texture2D(uLPMap,q+vec2(0.0,0.5));if(hy<fl.a-0.03){t.rgb=fl.rgb;g=lpL(t.rgb);}/* (under a table: the floor's own light, not the table top's) */
+    vec4 gb=texture2D(uLPMap,q+vec2(0.5,0.0));float ga=texture2D(uLPMap,clamp((wp.xz+wn.xz*0.05-uLPBox.xy)*uLPBox.z+0.5,vec2(0.001),vec2(0.999))*0.5+vec2(0.5,0.0)).a;ao=mix(1.0,ga,uLPG.w*(1.0-smoothstep(0.03,0.8,hy))*(wn.y>0.5&&hy>0.12?0.0:1.0));/* (the contact shadow: at the floor, fading up walls and the sides of things; none on their tops) */
+    x+=gb.rgb*uLPG.z*ao*(wn.y<0.0?mix(0.65,0.62,-wn.y):mix(0.65,0.3,wn.y));/* (the bounce: the ceiling sees the whole floor, a wall half of it, the floor the little the walls and ceiling send back) */
+    vec4 cv=texture2D(uLPMap,q+vec2(0.5,0.5));if(cv.a<1.9&&cv.r+cv.g+cv.b>0.0005){float d=cv.a;/* (the cove: its ceiling washed from the wall out, and its wall, bright over the ledge and fading down under it) */
+      float ce=(1.0-smoothstep(-0.85,-0.4,wn.y))*smoothstep(uLPC.w-0.08,uLPC.w-0.03,hy),pc=(1.0-smoothstep(1.0,2.2,d))/(1.0+d*d/0.25);
+      float wa=(1.0-smoothstep(0.25,0.5,abs(wn.y)))*(1.0-smoothstep(0.06,0.16,abs(d-0.35))),ab=smoothstep(uLPC.y-0.02,uLPC.z,hy);
+      x+=cv.rgb*uLPC.x*(ce*pc*1.8+wa*(ab*(1.15-0.6*clamp((hy-uLPC.z)/max(uLPC.w-uLPC.z,0.01),0.0,1.0))+(1.0-ab)*0.4*exp(-max(uLPC.y-hy,0.0)/0.55))+smoothstep(0.3,0.6,wn.y)*ab*(1.0-smoothstep(0.15,0.3,d))*0.8);}}/* (and what's up in the cove with the strip, the ledge's top, a blind's box: lit by it) */
+  vec3 e=vec3(0.0);if(g>1e-5){float dy=(yL-wp.y)*0.5;vec3 c=t.rgb/g;
   float side=dot(f,vec4(max(wn.x,0.0),max(-wn.x,0.0),max(wn.z,0.0),max(-wn.z,0.0)));
-  vec3 e=t.rgb*max(wn.y,0.0)*smoothstep(-1.0,0.5,yL-wp.y)+c*side*0.85*pow(1.0+dy*dy,-1.2)+t.rgb*uLPK.y;
+  e=t.rgb*max(wn.y,0.0)*smoothstep(-1.0,0.5,yL-wp.y)+c*side*0.85*pow(1.0+dy*dy,-1.2)+(gi?vec3(0.0):t.rgb*uLPK.y);
   if(uLPK.w>0.01&&wn.y>0.7){vec3 r=reflect(-wv,wn);vec2 F=vec2(f.x-f.y,f.z-f.w)/max(dot(f,vec4(1.0)),1e-4);float s=min(length(F),0.95);vec3 Lv=normalize(vec3(F.x,sqrt(1.0-s*s),F.y));
     e+=c*g*pow(max(dot(r,Lv),0.0),30.0)*uLPK.w*3.0;}
-  return e*uLPK.x;}
+  if(gi)e*=mix(1.0,ao,0.55);}
+  return (e+x)*uLPK.x;}
+vec3 lpIrr(vec3 wp,vec3 wn,vec3 wv){float a=1.0;return lpIrr(wp,wn,wv,a);}/* (the three-argument reader other shaders call, fabric.js) */
+vec4 lpTex(vec2 uv){return texture2D(uLPMap,clamp(uv,vec2(0.001),vec2(0.999))*0.5);}/* (map 1's lamps quarter at a map uv) */
 #endif
 `;
 THREE.ShaderChunk.lights_pars_begin = LP_GLSL + THREE.ShaderChunk.lights_pars_begin.replace('pow( lightDistance, decayExponent )', 'pow( decayExponent > 1.9 ? max( lightDistance, 0.6 ) : lightDistance, decayExponent )');/* (the flat's hard lamps, core.js APTL: full strength out to 60 cm, a bulb's glow, not a white-hot spot on the counter it sits on) */
 THREE.ShaderChunk.lights_fragment_end = THREE.ShaderChunk.lights_fragment_end + `
 #ifdef MIKO_LP
-{mat3 lpR=transpose(mat3(viewMatrix));vec3 lpW=cameraPosition+lpR*geometryPosition;if(uLPK.x>0.0)reflectedLight.directDiffuse+=BRDF_Lambert(material.diffuseColor)*lpIrr(lpW,normalize(lpR*geometryNormal),normalize(lpR*geometryViewDir));}
+{mat3 lpR=transpose(mat3(viewMatrix));vec3 lpW=cameraPosition+lpR*geometryPosition;if(uLPK.x>0.0){float lpAO=1.0;reflectedLight.directDiffuse+=BRDF_Lambert(material.diffuseColor)*lpIrr(lpW,normalize(lpR*geometryNormal),normalize(lpR*geometryViewDir),lpAO);reflectedLight.indirectDiffuse*=lpAO;}}
 #endif
 `;
+/* (2026-12-21, the owner: "contact shadows on the furnature so it grounds it / penumbra on the shadows please to soften them": in the flat the
+   light map carries every lamp's light on whatever faces up, with its shadow; so the few real point lights there (updateLightPool) give
+   only the sides of things their light: their diffuse on a face turned up is left to the map (their highlights stay theirs)) */
+{const ch=THREE.ShaderChunk.lights_fragment_begin,a='#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )',re=/(getPointLightInfo\( pointLight, geometryPosition, directLight \);)([\s\S]*?)(RE_Direct\([^;]*\);)/;
+  if(ch.includes(a)&&re.test(ch))THREE.ShaderChunk.lights_fragment_begin=ch.replace(a,'float lpPtK=1.0;vec3 lpDD;\n#ifdef MIKO_LP\nif(uLPG.y>0.5){lpPtK=1.0-smoothstep(0.5,0.9,dot(geometryNormal,normalize(viewMatrix[1].xyz)));}\n#endif\n'+a)
+    .replace(re,'$1 lpDD=reflectedLight.directDiffuse;$2$3 reflectedLight.directDiffuse=lpDD+(reflectedLight.directDiffuse-lpDD)*lpPtK;');
+  else console.warn('[flatgi] lights_fragment_begin not as expected: point lights keep lighting the floor');}
 
 // ---------------------------------------------------------------- helpers
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
@@ -1599,8 +1623,8 @@ let curveSet=-1,snapSet=-1,curveN=-1;/* (uSnap: SYNTHWAVE's PS1 wobble — verti
 let lpSet=-1;/* (the light map's place and switches go the same way: on a change, or when a new program appears) */
 function syncCurve(){const v=VIBE.curve||0,sn=VIBE.snap||0,P=renderer.info.programs;if(!P||(v===curveSet&&sn===snapSet&&P.length===curveN&&LP.ver===lpSet))return;const gl=renderer.getContext();
   for(const p of P){const m=p.getUniforms().map;if(m.uCurve||m.uSnap||m.uLPK){gl.useProgram(p.program);if(m.uCurve)m.uCurve.setValue(gl,v);if(m.uSnap)m.uSnap.setValue(gl,sn);
-    if(m.uLPK){const pr=p.program;if(!p._lpl)p._lpl=[gl.getUniformLocation(pr,'uLPMap'),gl.getUniformLocation(pr,'uLPMap2'),gl.getUniformLocation(pr,'uLPBox'),gl.getUniformLocation(pr,'uLPK')];const l=p._lpl;
-      gl.uniform1i(l[0],14);gl.uniform1i(l[1],S.lpOld?13:15);gl.uniform4f(l[2],LP.box.x,LP.box.y,LP.box.z,LP.box.w);gl.uniform4f(l[3],LP.k.x,LP.k.y,LP.k.z,LP.k.w);}}}
+    if(m.uLPK){const pr=p.program;if(!p._lpl)p._lpl=[gl.getUniformLocation(pr,'uLPMap'),gl.getUniformLocation(pr,'uLPMap2'),gl.getUniformLocation(pr,'uLPBox'),gl.getUniformLocation(pr,'uLPK'),gl.getUniformLocation(pr,'uLPG'),gl.getUniformLocation(pr,'uLPC')];const l=p._lpl;
+      gl.uniform1i(l[0],14);gl.uniform1i(l[1],S.lpOld?13:15);gl.uniform4f(l[2],LP.box.x,LP.box.y,LP.box.z,LP.box.w);gl.uniform4f(l[3],LP.k.x,LP.k.y,LP.k.z,LP.k.w);if(l[4])gl.uniform4f(l[4],LP.g.x,LP.g.y,LP.g.z,LP.g.w);if(l[5])gl.uniform4f(l[5],LP.c.x,LP.c.y,LP.c.z,LP.c.w);}}}/* (uLPG, uLPC: the flat's bounce, contact shadow and cove, 2026-12-21, flatgi.js) */
   renderer.resetState();curveSet=v;snapSet=sn;curveN=P.length;lpSet=LP.ver;}
 let lastRF=0;const _sunP=new THREE.Vector3(),_sunF=new THREE.Vector3();
 /* far and tiny: a top-level prop, figure or group (a busker 1 km off, a bench across the river) whose whole extent would cover less than about a
@@ -2985,38 +3009,62 @@ export function updateLightPool(fx,fz){LP.fx=fx;LP.fz=fz;
    window at its range, times the cosine), map 2 what it gives a wall at its own height on each of four sides. The lit materials read them (LP_GLSL, bound on
    texture units 14 and 15 and set in each program by syncCurve). Rebuilt every frame from the lamp grid (a few hundred quads into 512²: ~0.1 ms) */
 const LPS=512,LPW=256,LPN=4096;
-export const LP={on:1,bounce:0.06,cx:0,cz:0,ver:0,n:0,k:new THREE.Vector4(),box:new THREE.Vector4()};
+export const LP={on:1,bounce:0.06,cx:0,cz:0,ver:0,n:0,k:new THREE.Vector4(),box:new THREE.Vector4(),g:new THREE.Vector4(),c:new THREE.Vector4()};
+/* (2026-12-21, the owner: "global illumination inside the aparmtnet to bounce the life out / an area light / penumbra on the shadows please to
+   soften them"): flatgi.js's hand in the map. ready: built for the flat's box (cx, cz, w); occ: what stands where (top, bottom); atl: each lamp's
+   shadow, worked out once (L._fgT: its tile); pre / post: the map's other three quarters, drawn before and after the lamps; g, c: uLPG, uLPC */
+export const LPX={ready:false,gi:false,cx:0,cz:0,w:0,occ:null,atl:null,pre:null,post:null,g:new THREE.Vector4(),c:new THREE.Vector4(),lR};
 const lpOpt={type:THREE.HalfFloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,generateMipmaps:false};
-const lpRT1=new THREE.WebGLRenderTarget(LPS,LPS,lpOpt),lpRT2=new THREE.WebGLRenderTarget(LPS,LPS,lpOpt);LP.rt=[lpRT1,lpRT2];
+const lpRT1=new THREE.WebGLRenderTarget(LPS*2,LPS*2,lpOpt),lpRT2=new THREE.WebGLRenderTarget(LPS,LPS,lpOpt);LP.rt=[lpRT1,lpRT2];LP.S=LPS;/* (map 1: four quarters, LP_GLSL; outdoors only its first) */
 const lpGeo=new THREE.InstancedBufferGeometry();lpGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));lpGeo.setIndex([0,1,2,0,2,3]);
-const lpA=new Float32Array(LPN*4),lpC=new Float32Array(LPN*4),lpH=new Float32Array(LPN*2);/* x, z, range, height (world) | r,g,b ×intensity×weight, flicker | height over the ground */
-const lpAA=new THREE.InstancedBufferAttribute(lpA,4).setUsage(THREE.DynamicDrawUsage),lpCA=new THREE.InstancedBufferAttribute(lpC,4).setUsage(THREE.DynamicDrawUsage),lpHA=new THREE.InstancedBufferAttribute(lpH,2).setUsage(THREE.DynamicDrawUsage);
-lpGeo.setAttribute('lA',lpAA);lpGeo.setAttribute('lC',lpCA);lpGeo.setAttribute('lH',lpHA);lpGeo.instanceCount=0;
-const lpMat=new THREE.ShaderMaterial({uniforms:{box:{value:new THREE.Vector4()},flick:{value:flickArr},pass:{value:0}},depthTest:false,depthWrite:false,transparent:true,
+const lpA=new Float32Array(LPN*4),lpC=new Float32Array(LPN*4),lpH=new Float32Array(LPN*2),lpT=new Float32Array(LPN*4),lpW=new Float32Array(LPN*4);/* x, z, range, height (world) | r,g,b ×intensity, flicker | height over the ground | its shadow's tile (u, v, size, reach) | its share in the point lights, a window's half width, half height, the way it faces */
+const lpAA=new THREE.InstancedBufferAttribute(lpA,4).setUsage(THREE.DynamicDrawUsage),lpCA=new THREE.InstancedBufferAttribute(lpC,4).setUsage(THREE.DynamicDrawUsage),lpHA=new THREE.InstancedBufferAttribute(lpH,2).setUsage(THREE.DynamicDrawUsage),lpTA=new THREE.InstancedBufferAttribute(lpT,4).setUsage(THREE.DynamicDrawUsage),lpWA=new THREE.InstancedBufferAttribute(lpW,4).setUsage(THREE.DynamicDrawUsage);
+lpGeo.setAttribute('lA',lpAA);lpGeo.setAttribute('lC',lpCA);lpGeo.setAttribute('lH',lpHA);lpGeo.setAttribute('lT',lpTA);lpGeo.setAttribute('lW',lpWA);lpGeo.instanceCount=0;
+/* pass 0: what faces up (in the flat at the top of whatever stands there: occ), 1: the walls at the lamp's height, 2: the floor under things. In the flat
+   (fg.x) each lamp's light is cut by its shadow (atl: r on top of things, g on the floor, b at its own height) and every lamp is in passes 0 and 2
+   whole (the point lights then leave what faces up to the map); a window (lW.y) is a rectangle: its light the form factor of its pane */
+const lpMat=new THREE.ShaderMaterial({uniforms:{box:{value:new THREE.Vector4()},flick:{value:flickArr},pass:{value:0},fg:{value:new THREE.Vector4()},occ:{value:null},atl:{value:null}},depthTest:false,depthWrite:false,transparent:true,
   blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneFactor,
-  vertexShader:`attribute vec4 lA;attribute vec4 lC;attribute vec2 lH;uniform vec4 box;uniform float flick[16];varying vec2 vRel;varying vec4 vC;varying vec2 vRH;varying float vY,vK;
-  void main(){vec2 w=lA.xy+position.xy*lA.z;vRel=position.xy*lA.z;float f=lC.w<0.0?1.0:flick[int(lC.w)];vC=vec4(lC.rgb*f,1.0);vRH=vec2(lA.z,max(lH.x,0.3));vY=lA.w;vK=lH.y;gl_Position=vec4((w-box.xy)*box.z*2.0,0.0,1.0);}`,
-  fragmentShader:`uniform float pass;varying vec2 vRel;varying vec4 vC;varying vec2 vRH;varying float vY,vK;
-  void main(){float D=sqrt(dot(vRel,vRel)+vRH.y*vRH.y),x=D/vRH.x,win=clamp(1.0-x*x*x*x,0.0,1.0);win*=win;vec3 e=vC.rgb*win/max(pow(D,vK),0.01);
-    if(pass<0.5){vec3 g=e*vRH.y/D;float l=dot(g,vec3(0.3,0.5,0.2));if(l<1e-6)discard;gl_FragColor=vec4(g,l*vY);}
-    else{float d=max(length(vRel),vK>1.9?0.75:0.5),x2=d/vRH.x,w2=clamp(1.0-x2*x2*x2*x2,0.0,1.0);float l=dot(vC.rgb,vec3(0.3,0.5,0.2))*w2*w2/pow(d,vK);if(l<1e-6)discard;vec2 q=-vRel/d;
+  vertexShader:`attribute vec4 lA;attribute vec4 lC;attribute vec2 lH;attribute vec4 lT;attribute vec4 lW;uniform vec4 box;uniform float flick[16];varying vec2 vRel,vP;varying vec4 vC,vT,vW;varying vec2 vRH;varying float vY,vK;
+  void main(){vec2 w=lA.xy+position.xy*lA.z;vRel=position.xy*lA.z;vP=w;float f=lC.w<0.0?1.0:flick[int(lC.w)];vC=vec4(lC.rgb*f,1.0);vRH=vec2(lA.z,max(lH.x,0.3));vY=lA.w;vK=lH.y;vT=lT;vW=lW;gl_Position=vec4((w-box.xy)*box.z*2.0,0.0,1.0);}`,
+  fragmentShader:`uniform float pass;uniform vec4 box,fg;uniform sampler2D occ,atl;varying vec2 vRel,vP;varying vec4 vC,vT,vW;varying vec2 vRH;varying float vY,vK;
+  float lum(vec3 c){return dot(c,vec3(0.3,0.5,0.2));}
+  vec3 ffe(vec3 a,vec3 b){float d=clamp(dot(a,b),-0.9999,0.9999);vec3 c=cross(a,b);float l=length(c);return l>1e-6?acos(d)*c/l:vec3(0.0);}
+  vec3 ffv(vec3 p,vec3 c,vec3 t,float hw,float hh){vec3 u=vec3(0.0,hh,0.0),a=t*hw;vec3 v0=normalize(c-a-u-p),v1=normalize(c+a-u-p),v2=normalize(c+a+u-p),v3=normalize(c-a+u-p);
+    vec3 F=(ffe(v0,v1)+ffe(v1,v2)+ffe(v2,v3)+ffe(v3,v0))*0.15915494;return dot(F,c-p)<0.0?-F:F;}
+  void main(){bool gi=fg.x>0.5,wall=pass>0.5&&pass<1.5;float pw=vW.x,wgt=(wall&&vW.y<=0.0)||!gi?1.0-pw:1.0;if(wgt<0.004)discard;/* (2026-12-21, the owner: "an area light") a window's whole light is the map's indoors: its point light is left out of the pool */
+    float vv=1.0;if(vT.z>0.0){vec2 r=vRel/vT.w;if(abs(r.x)<1.0&&abs(r.y)<1.0){vec4 s=texture2D(atl,vT.xy+(r*0.5+0.5)*vT.z);vv=pass<0.5?s.r:wall?s.b:s.g;}}
+    if(vv<0.002)discard;vec3 C=vC.rgb*wgt*vv;float rt=0.0;if(gi&&!wall){vec4 oc=texture2D(occ,(vP-box.xy)*box.z+0.5);float tp=pass<0.5?oc.r:oc.b;rt=tp>0.05?tp:0.0;}/* (pass 2: under what hangs over, at the top of what's under it) */
+    if(vW.y>0.0){vec3 n=vec3(sin(vW.w),0.0,cos(vW.w));if(dot(vRel,n.xz)<0.02)discard;float x=length(vRel)/vRH.x,win=clamp(1.0-x*x*x*x,0.0,1.0);win*=win;
+      vec3 c=vec3(vP.x-vRel.x,vRH.y,vP.y-vRel.y),p=vec3(vP.x,wall?vRH.y:rt+0.01,vP.y);vec3 F=ffv(p,c,vec3(n.z,0.0,-n.x),vW.y,vW.z)*win;
+      if(wall){float l=lum(C);gl_FragColor=vec4(max(F.x,0.0),max(-F.x,0.0),max(F.z,0.0),max(-F.z,0.0))*l;}else{vec3 g=C*max(F.y,0.0);float l=lum(g);if(l<1e-6)discard;gl_FragColor=vec4(g,pass>1.5?0.0:l*vY);}return;}
+    if(!wall){float h=vRH.y-rt;if(h<0.02)discard;float D=sqrt(dot(vRel,vRel)+h*h),x=D/vRH.x,win=clamp(1.0-x*x*x*x,0.0,1.0);win*=win;vec3 e=C*win/(gi?pow(max(D,vK>1.9?0.6:0.3),vK):max(pow(D,vK),0.01));
+      vec3 g=e*h/D;float l=lum(g);if(l<1e-6)discard;gl_FragColor=vec4(g,pass>1.5?0.0:l*vY);}
+    else{float d=max(length(vRel),vK>1.9?0.75:0.5),x2=d/vRH.x,w2=clamp(1.0-x2*x2*x2*x2,0.0,1.0);float l=lum(C)*w2*w2/pow(d,vK);if(l<1e-6)discard;vec2 q=-vRel/d;
       gl_FragColor=vec4(max(q.x,0.0),max(-q.x,0.0),max(q.y,0.0),max(-q.y,0.0))*l;}}`});
 const lpMesh=new THREE.Mesh(lpGeo,lpMat);lpMesh.frustumCulled=false;const lpScene=new THREE.Scene();lpScene.add(lpMesh);lpScene.matrixAutoUpdate=false;const lpCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 /* indoors the map covers the flat alone (APTL.lpw metres, ~5 cm a texel, not 50): a lamp's pool keeps its hard edge instead of a half-metre blur */
-function lpBuild(fx,fz){const ind=S.indoor&&!S.vibeOut&&APTU.aptOn.value>0,lw=ind?APTL.lpw:LPW,cx=ind?APTU.aptC.value.x:Math.round(fx/8)*8,cz=ind?APTU.aptC.value.z:Math.round(fz/8)*8,h=lw/2;if(cx!==LP.cx||cz!==LP.cz||lw!==LP.w){LP.cx=cx;LP.cz=cz;LP.w=lw;LP.ver++;}
+function lpBuild(fx,fz,gi){const ind=S.indoor&&!S.vibeOut&&APTU.aptOn.value>0,lw=ind?APTL.lpw:LPW,cx=ind?APTU.aptC.value.x:Math.round(fx/8)*8,cz=ind?APTU.aptC.value.z:Math.round(fz/8)*8,h=lw/2;if(cx!==LP.cx||cz!==LP.cz||lw!==LP.w){LP.cx=cx;LP.cz=cz;LP.w=lw;LP.ver++;}
   let n=0;const off=VIBE.blackout||VIBE.echo;if(!off){const g0=Math.floor((cx-h)/LG),g1=Math.floor((cx+h)/LG),k0=Math.floor((cz-h)/LG),k1=Math.floor((cz+h)/LG);
-  for(let i=g0;i<=g1;i++)for(let j=k0;j<=k1;j++){const a=lgrid.get(i*65536+j);if(!a)continue;for(const L of a){if(n>=LPN)break;if(L.apt&&(!S.indoor||!indoorK))continue;const w=1-(L.pw||0);if(w<0.01||!(lI(L)>0))continue;
+  for(let i=g0;i<=g1;i++)for(let j=k0;j<=k1;j++){const a=lgrid.get(i*65536+j);if(!a)continue;for(const L of a){if(n>=LPN)break;if(L.apt&&(!S.indoor||!indoorK))continue;const pw=L.pw||0;if((!gi&&pw>0.99)||!(lI(L)>0))continue;
     if(Math.abs(L.x-cx)>h+L.r||Math.abs(L.z-cz)>h+L.r)continue;if(L.gh===undefined)L.gh=Math.min(12,Math.max(0.3,L.y-(L.apt?APTU.aptC.value.y-1.4:TERR.fn?TERR.fn(L.x,L.z):0)));/* (over the flat's floor, or the street) */
-    const o=n*4;lpA[o]=L.x;lpA[o+1]=L.z;lpA[o+2]=lR(L);lpA[o+3]=L.y;const k=lI(L)*w;lpC[o]=L.color.r*k;lpC[o+1]=L.color.g*k;lpC[o+2]=L.color.b*k;lpC[o+3]=L.f;lpH[n*2]=L.gh;lpH[n*2+1]=lK(L);n++;}}}
-  LP.n=n;lpGeo.instanceCount=n;for(const at of [lpAA,lpCA,lpHA]){at.clearUpdateRanges();at.addUpdateRange(0,Math.max(1,n*at.itemSize));at.needsUpdate=true;}
+    const o=n*4,T=gi?L._fgT:null,ar=gi?L.area:null;lpA[o]=ar?ar.x:L.x;lpA[o+1]=ar?ar.z:L.z;lpA[o+2]=ar?ar.r:lR(L);lpA[o+3]=ar?ar.y:L.y;const k=lI(L)*(ar?ar.k:1);lpC[o]=L.color.r*k;lpC[o+1]=L.color.g*k;lpC[o+2]=L.color.b*k;lpC[o+3]=L.f;lpH[n*2]=ar?ar.gh:L.gh;lpH[n*2+1]=lK(L);
+    lpT[o]=T?T[0]:0;lpT[o+1]=T?T[1]:0;lpT[o+2]=T?T[2]:0;lpT[o+3]=T?T[3]:1;lpW[o]=pw;lpW[o+1]=ar?ar.hw:0;lpW[o+2]=ar?ar.hh:0;lpW[o+3]=ar?ar.a:0;n++;}}}
+  LP.n=n;lpGeo.instanceCount=n;for(const at of [lpAA,lpCA,lpHA,lpTA,lpWA]){at.clearUpdateRanges();at.addUpdateRange(0,Math.max(1,n*at.itemSize));at.needsUpdate=true;}
   lpMat.uniforms.box.value.set(cx,cz,1/lw,0);LP.box.set(cx,cz,1/lw,1/LPS);}
 const _lpCC=new THREE.Color();
 function lpRender(){const on=LP.on&&!S.legacyLP;const k1=on&&!(VIBE.blackout||VIBE.echo)?1:0,wet=Math.round(WET_U.value*20)/20;
-  if(LP.k.x!==k1||LP.k.y!==LP.bounce||LP.k.w!==wet){LP.k.set(k1,LP.bounce,0,wet);LP.ver++;}if(!k1)return;
-  lpBuild(LP.fx,LP.fz);const prt=renderer.getRenderTarget(),cc=renderer.getClearColor(_lpCC),ca=renderer.getClearAlpha();renderer.setClearColor(0x000000,0);
-  for(let p=0;p<2;p++){lpMat.uniforms.pass.value=p;renderer.setRenderTarget(p?lpRT2:lpRT1);renderer.clear(true,false,false);if(LP.n)renderer.render(lpScene,lpCam);}
-  renderer.setClearColor(cc,ca);renderer.setRenderTarget(prt);}
-/* (two samplers in every lit shader: the ground's own shader is near the 16 a pixel may use, so nothing more goes in) */
+  const ind=S.indoor&&!S.vibeOut&&APTU.aptOn.value>0,gi=!!(k1&&ind&&LPX.ready&&!S.noFlatGI&&LPX.w===APTL.lpw&&Math.abs(LPX.cx-APTU.aptC.value.x)<0.01&&Math.abs(LPX.cz-APTU.aptC.value.z)<0.01);LPX.gi=gi;
+  if(LP.k.x!==k1||LP.k.y!==LP.bounce||LP.k.w!==wet){LP.k.set(k1,LP.bounce,0,wet);LP.ver++;}
+  if(gi?!LP.g.equals(LPX.g)||!LP.c.equals(LPX.c):LP.g.y!==0){if(gi){LP.g.copy(LPX.g);LP.c.copy(LPX.c);}else LP.g.set(0,0,0,0);LP.ver++;}if(!k1)return;
+  lpBuild(LP.fx,LP.fz,gi);const prt=renderer.getRenderTarget(),cc=renderer.getClearColor(_lpCC),ca=renderer.getClearAlpha(),ac=renderer.autoClear;renderer.setClearColor(0x000000,0);renderer.autoClear=false;
+  const u=lpMat.uniforms;u.fg.value.set(gi?1:0,APTU.aptC.value.y-1.4,0,0);u.occ.value=gi?LPX.occ:null;u.atl.value=gi?LPX.atl:null;
+  lpRT1.viewport.set(0,0,LPS*2,LPS*2);renderer.setRenderTarget(lpRT1);if(gi&&LPX.pre)LPX.pre(renderer,lpRT1);else renderer.clear(true,false,false);
+  u.pass.value=0;lpRT1.viewport.set(0,0,LPS,LPS);renderer.setRenderTarget(lpRT1);if(LP.n)renderer.render(lpScene,lpCam);
+  if(gi){u.pass.value=2;lpRT1.viewport.set(0,LPS,LPS,LPS);renderer.setRenderTarget(lpRT1);if(LP.n)renderer.render(lpScene,lpCam);}
+  lpRT1.viewport.set(0,0,LPS*2,LPS*2);u.pass.value=1;renderer.setRenderTarget(lpRT2);renderer.clear(true,false,false);if(LP.n)renderer.render(lpScene,lpCam);
+  if(gi&&LPX.post)LPX.post(renderer,lpRT1);
+  renderer.autoClear=ac;renderer.setClearColor(cc,ca);renderer.setRenderTarget(prt);}
 function lpBind(){const gl=renderer.getContext(),st=renderer.state;if(!LP.k.x)return;const t1=renderer.properties.get(lpRT1.texture).__webglTexture,t2=renderer.properties.get(lpRT2.texture).__webglTexture;
   st.bindTexture(gl.TEXTURE_2D,t2,S.lpOld?gl.TEXTURE13:gl.TEXTURE15);st.bindTexture(gl.TEXTURE_2D,t1,gl.TEXTURE14);st.activeTexture(gl.TEXTURE0);}
 /* (units 14 and 15: three hands out units from 0 per draw, and the street ground takes fourteen (0-13) of its own. Map 2 on 13 was overwritten

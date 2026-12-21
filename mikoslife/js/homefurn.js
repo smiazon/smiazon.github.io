@@ -13,6 +13,8 @@ import { has as hasMedia } from './media.js';
 import { THREE, PI, TAU, mat, addObb, addLight, TERR, NOFILT } from './core.js';
 import { APT } from './world.js';
 import { mergeParts } from './boats.js';
+import { FL, fabricMat, mergeFab, cushion, pillow, tube, channel, sheetOver } from './fabric.js';/* (2026-12-21, the owner: "boucle texture on the sofa and bed" / "sheen shader on the sofa and bed too") the cloth's weaves and relief */
+import { shineList, shineBuild, SH as SHK, WEAR } from './flatprobe.js';/* (2026-12-21, the owner: "microfacet shading on the leather highlights. (maybe the drum chair and office chairs)") the leather's own shine: flatprobe.js */
 
 // the flat's own materials (a copy of world.js's patMat: same shader, same program cache key, so the programs are shared, not recompiled)
 const PAT=['diffuseColor.rgb*=0.93+0.1*fb(vLP*5.0)-0.035*fb(vLP*31.0);',
@@ -57,21 +59,8 @@ function mergeUV(L) { let n = 0; const gs = L.map(p => { const q = p.g.index ? p
 // the pothos leaf: a heart, tip along +y (the living room's own shape, a little coarser: there are ~700 of them)
 const HEART = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.34, -0.14, 0.62, 0.28, 0.44, 0.6); s.bezierCurveTo(0.32, 0.8, 0.1, 0.94, 0, 1); s.bezierCurveTo(-0.1, 0.94, -0.32, 0.8, -0.44, 0.6); s.bezierCurveTo(-0.62, 0.28, -0.34, -0.14, 0, 0); return new THREE.ShapeGeometry(s, 5); })();
 
-// cloth: a weave drawn on a canvas in greys (the part's own colour tints it), laid on by position from whichever side faces most
-// (triplanar), so the thread is the same size on a cushion, a duvet or a towel; `k`: repeats a metre
-const cloth = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n; const q = c.getContext('2d'); f(q, n); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; return t; };
-const wrapDraw = (n, x, y, r, f) => { for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) if (x + dx > -r && x + dx < n + r && y + dy > -r && y + dy < n + r) f(x + dx, y + dy); };
+/* (2026-12-21) cloth: its weaves, sheen and relief are fabric.js's now (the canvas weaves that were here: gone). cr: the old dice, still the leaves' */
 let _cr = 5; const cr = () => (_cr = (_cr * 16807) % 2147483647) / 2147483647;
-const WEAVE = {
-  boucle: () => cloth(256, (q, n) => { q.fillStyle = '#b4b4b4'; q.fillRect(0, 0, n, n); q.lineWidth = 1.3; for (let k = 0; k < 2600; k++) { const x = cr() * n, y = cr() * n, r = 1.4 + cr() * 2.4, l = 150 + cr() * 105 | 0; wrapDraw(n, x, y, r + 2, (X, Y) => { q.strokeStyle = 'rgba(40,40,40,.35)'; q.beginPath(); q.arc(X + 0.8, Y + 0.9, r, 0, TAU); q.stroke(); q.strokeStyle = `rgb(${l},${l},${l})`; q.beginPath(); q.arc(X, Y, r, 0, TAU); q.stroke(); }); } }),
-  linen: () => cloth(256, (q, n) => { q.fillStyle = '#d0d0d0'; q.fillRect(0, 0, n, n); for (let k = 0; k < n; k += 2) { const a = 0.08 + cr() * 0.14, sl = cr() < 0.08 ? 1.6 : 1; q.fillStyle = `rgba(255,255,255,${a})`; q.fillRect(0, k, n, sl); q.fillStyle = `rgba(0,0,0,${a * 0.8})`; q.fillRect(k, 0, sl, n); }
-    for (let k = 0; k < 400; k++) { const x = cr() * n, y = cr() * n; q.fillStyle = `rgba(${cr() < 0.5 ? '0,0,0' : '255,255,255'},.12)`; q.fillRect(x, y, 6 + cr() * 14, 1); } }),
-  knit: () => cloth(128, (q, n) => { q.fillStyle = '#6e6e6e'; q.fillRect(0, 0, n, n); q.lineCap = 'round'; for (let y = 0; y < n; y += 16) for (let x = 0; x < n; x += 16) for (const [w, c] of [[7, '#c4c4c4'], [3, '#f4f4f4']]) { q.lineWidth = w; q.strokeStyle = c; q.beginPath(); q.moveTo(x + 2, y + 1); q.lineTo(x + 8, y + 15); q.lineTo(x + 14, y + 1); q.stroke(); } }),
-  terry: () => cloth(128, (q, n) => { q.fillStyle = '#9a9a9a'; q.fillRect(0, 0, n, n); for (let k = 0; k < 2400; k++) { const x = cr() * n, y = cr() * n, r = 0.9 + cr() * 0.9, l = 170 + cr() * 85 | 0; wrapDraw(n, x, y, r, (X, Y) => { q.fillStyle = `rgb(${l},${l},${l})`; q.beginPath(); q.arc(X, Y, r, 0, TAU); q.fill(); }); } }) };
-const clothMat = (tex, k, key) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0c0a08 });
-  m.onBeforeCompile = sh => { sh.uniforms.tW = { value: tex }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;varying vec3 vWN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=position;vWN=normal;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tW;varying vec3 vWP;varying vec3 vWN;').replace('#include <color_fragment>', `#include <color_fragment>\n{vec3 w=pow(abs(normalize(vWN)),vec3(4.0));w/=w.x+w.y+w.z;vec3 p=vWP*${k.toFixed(1)};vec3 t=texture2D(tW,p.zy).rgb*w.x+texture2D(tW,p.xz).rgb*w.y+texture2D(tW,p.xy).rgb*w.z;diffuseColor.rgb*=0.25+t*1.0;}`); };
-  m.customProgramCacheKey = () => 'aptcloth' + key; return m; };
 
 export function furnish() {
   if (FURN.built || !APT.group) return; FURN.built = true; const t0 = performance.now();
@@ -144,10 +133,14 @@ export function furnish() {
     // the bed: oak base on little feet, the grey upholstered headboard, a grey-sheeted mattress, the white duvet rumpled, two pillows
     add(woodL, rbox(1.98, 0.2, 1.62, 0.03), 1.31, 0.19, BV, 1, 1, 1, OAK); for (const su of [0.38, 2.24]) for (const sv of [-0.74, 0.74]) add(woodL, LEG, su, 0.05, BV + sv, 0.035, 0.1, 0.035, OAK2);
     {const s = new THREE.Shape(); s.moveTo(-0.84, 0); s.lineTo(0.84, 0); s.lineTo(0.84, 0.92); s.lineTo(0.68, 1.08); s.lineTo(-0.68, 1.08); s.lineTo(-0.84, 0.92); s.lineTo(-0.84, 0);/* its top corners cut off, like theirs */
-      add(fabL, new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 2 }), 0.255, 0.12, BV, 1, 1, 1, HB, PI / 2);
-      for (const e of [-1, 1]) add(parts, BX, 0.333, 0.66, BV + e * 0.29, 0.006, 0.98, 0.01, 0x6e6c72);/* the panel seams */ }
+      /* (2026-12-21, the owner: "boucle texture on the sofa and bed" / "displacement mapping on the sofa and bed") the grey
+         headboard in boucle, and on its face a channel-tufted panel (fabric.js channel()): six soft channels standing out of it, real relief,
+         its top corners cut like the board's (the flat panel seams it had before: gone) */
+      add(BC, new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 2 }), 0.255, 0.12, BV, 1, 1, 1, HB, PI / 2);
+      add(BC, channel(1.6, 1.0, 0.17, 6, 0.035), 0.331, 0.16, BV, 1, 1, 1, HB, PI / 2); }
     add(fabL, rbox(1.9, 0.22, 1.52, 0.06), 1.33, 0.4, BV, 1, 1, 1, 0xb0b0b6);
-    add(fabL, rbox(0.22, 0.1, 1.66, 0.045), 1.0, 0.53, BV, 1, 1, 1, 0xf6f6f8);/* the top sheet folded back (the duvet and the pillows: the cloth further down) */
+    add(LN, rbox(0.22, 0.1, 1.66, 0.045), 1.0, 0.53, BV, 1, 1, 1, 0xf6f6f8);/* the top sheet folded back (the duvet and the pillows: the cloth further down) */
+    LN.push({ g: tube([[1.097, FY + 0.567, BV - 0.8, 0.7, 0.7, 0], [1.097, FY + 0.567, BV, 0.7, 0.7, 0], [1.097, FY + 0.567, BV + 0.8, 0.7, 0.7, 0]], 0.005, false), m: null, c: 0xa8462a });/* (2026-12-21) its hem piped in rust */
     col(1.31, BV, 0.99, 0.81, 0.56); col(0.28, BV, 0.06, 0.86, 1.6);
     FURN.bed = [0.33, 2.3, BV - 0.81, BV + 0.81];
     // the bedside tables: walnut, a drawer; on each a little lamp, three oak legs splayed under a white drum shade (a real light each)
@@ -337,7 +330,7 @@ export function furnish() {
       seg(pcl, KM, [-0.09, 0.18, 0.38], [0.05, 0.18, 0.38], 0.006, CHR); put(pcl, KM, CY, -0.02, 0.18, 0.37, 0.025, 0.02, 0.025, CHR, 0, 0, PI / 2); seg(parts, KM, [-0.02, 0.085, 0.31], [-0.02, 0.16, 0.355], 0.004, 0x3a3a3e);
       seg(pcl, KM, [-0.02, 0.18, 0.37], [-0.02, 0.33, 0.405], 0.004, CHR); put(fabL, KM, CY, -0.02, 0.335, 0.405, 0.028, 0.035, 0.028, 0xf2f0ea, PI / 2 - 0.2); put(pcl, KM, CY, 0.06, 0.12, 0.38, 0.008, 0.12, 0.008, CHR); }
     // the throne: a round black padded seat on a chrome tube and tripod
-    {const x = 0, z = -0.05; tripod(x, z, 0.44, 0.2, 0.8); put(fabL, KM, CY, x, 0.49, z, 0.15, 0.085, 0.15, 0x161618); put(fabL, KM, DONUT, x, 0.49, z, 0.14, 0.14, 0.14, 0x161618, PI / 2); put(pcl, KM, CY, x, 0.445, z, 0.12, 0.014, 0.12, CHR); }
+    {const x = 0, z = -0.05; tripod(x, z, 0.44, 0.2, 0.8); put(shineList(SHK.LEATHER, WEAR.cap), KM, CY, x, 0.49, z, 0.15, 0.085, 0.15, 0x161618); put(shineList(SHK.LEATHER, WEAR.rim), KM, DONUT, x, 0.49, z, 0.14, 0.14, 0.14, 0x161618, PI / 2);/* (2026-12-21, the owner: "microfacet shading on the leather highlights. (maybe the drum chair and office chairs)") the throne's leather: flatprobe.js */ put(pcl, KM, CY, x, 0.445, z, 0.12, 0.014, 0.12, CHR); }
     // the snare: 14"×5½", ten tube lugs, the strainer and its butt, on a basket stand; the sticks laid across it
     {const x = 0.27, z = 0.28, y = 0.6, H = 0.14, R = 0.178, SN = F(KM, x, y, z, -0.08, 0.3, 0.05); drum(SN, R, H, 10, 0.4, 0.62); flash('snare', SN, R * 0.95, H / 2 + 0.008);
       put(pcl, SN, rbox(0.025, 0.06, 0.03, 0.006), Math.sin(-0.35) * (R + 0.02), 0, Math.cos(-0.35) * (R + 0.02), 1, 1, 1, CHR, 0, -0.35); put(parts, SN, BX, Math.sin(-0.35) * (R + 0.034), 0.01, Math.cos(-0.35) * (R + 0.034), 0.01, 0.03, 0.008, BLK, 0, -0.35);
@@ -389,9 +382,10 @@ export function furnish() {
   // lamp at its end) and a black one (the big monitor with a song open in the DAW, keyboard, speakers); the black office chair and the white
   // gaming chair, both turned to the desks
   const office = (cu, cv, a, C, head) => { for (let k = 0; k < 5; k++) { const b = k * TAU / 5; rod(parts, cu, 0.07, cv, cu + Math.sin(b) * 0.27, 0.05, cv + Math.cos(b) * 0.27, 0.014, BLK); add(parts, SP, cu + Math.sin(b) * 0.27, 0.025, cv + Math.cos(b) * 0.27, 0.025, 0.025, 0.025, 0x2a2a2e); }
-    add(parts, CY, cu, 0.26, cv, 0.025, 0.38, 0.025, CHR); P(fabL, rbox(0.48, 0.08, 0.46, 0.035), cu, cv, a, 0, 0.02, 0.48, 1, 1, 1, C); P(fabL, rbox(0.44, 0.5, 0.07, 0.035), cu, cv, a, 0, -0.23, 0.8, 1, 1, 1, C, -0.1);
-    if (head) { P(fabL, rbox(0.28, 0.13, 0.07, 0.035), cu, cv, a, 0, -0.27, 1.17, 1, 1, 1, C, -0.1); P(parts, BX, cu, cv, a, 0, -0.27, 1.07, 0.04, 0.1, 0.02, 0xd8d8dc, -0.1); }
-    P(parts, BX, cu, cv, a, 0, -0.21, 0.56, 0.06, 0.12, 0.03, BLK); for (const e of [-1, 1]) { P(parts, BX, cu, cv, a, e * 0.25, 0, 0.66, 0.04, 0.025, 0.26, head ? 0xe8e8ea : BLK); P(parts, BX, cu, cv, a, e * 0.25, -0.02, 0.58, 0.02, 0.16, 0.02, BLK); } col(cu, cv, 0.26, 0.26, 0.52); };/* (a seat: X at a desk sits Miko on it, flatpc.js) */
+    add(parts, CY, cu, 0.26, cv, 0.025, 0.38, 0.025, CHR); const LS = shineList(SHK.LEATHER, WEAR.seat(0.48, 0.46)), LB = shineList(SHK.LEATHER, WEAR.back(0.44, 0.5)), LA = shineList(SHK.LEATHER, WEAR.arm);/* (2026-12-21, the owner: "microfacet shading on the leather highlights. (maybe the drum chair and office chairs)") the seat, back, headrest and arm pads: flatprobe.js */
+    P(LS, rbox(0.48, 0.08, 0.46, 0.035), cu, cv, a, 0, 0.02, 0.48, 1, 1, 1, C); P(LB, rbox(0.44, 0.5, 0.07, 0.035), cu, cv, a, 0, -0.23, 0.8, 1, 1, 1, C, -0.1);
+    if (head) { P(shineList(SHK.LEATHER, WEAR.edge(0.8)), rbox(0.28, 0.13, 0.07, 0.035), cu, cv, a, 0, -0.27, 1.17, 1, 1, 1, C, -0.1); P(parts, BX, cu, cv, a, 0, -0.27, 1.07, 0.04, 0.1, 0.02, 0xd8d8dc, -0.1); }
+    P(parts, BX, cu, cv, a, 0, -0.21, 0.56, 0.06, 0.12, 0.03, BLK); for (const e of [-1, 1]) { P(LA, BX, cu, cv, a, e * 0.25, 0, 0.66, 0.04, 0.025, 0.26, head ? 0xe8e8ea : BLK); P(parts, BX, cu, cv, a, e * 0.25, -0.02, 0.58, 0.02, 0.16, 0.02, BLK); } col(cu, cv, 0.26, 0.26, 0.52); };/* (a seat: X at a desk sits Miko on it, flatpc.js) */
   const desk = (v0, v1, top) => { const u0 = 7.21, u1 = 7.86, uc = (u0 + u1) / 2, vc = (v0 + v1) / 2; add(woodL, rbox(u1 - u0, 0.035, v1 - v0, 0.01), uc, 0.745, vc, 1, 1, 1, top);
     for (const e of [-1, 1]) { for (const b of [-1, 1]) add(parts, BX, uc + b * ((u1 - u0) / 2 - 0.03), 0.365, vc + e * ((v1 - v0) / 2 - 0.03), 0.035, 0.73, 0.035, BLK); add(parts, BX, uc, 0.06, vc + e * ((v1 - v0) / 2 - 0.03), u1 - u0 - 0.06, 0.03, 0.035, BLK); }
     add(parts, BX, 7.24, 0.68, vc, 0.025, 0.08, v1 - v0 - 0.06, BLK); col(uc, vc, (u1 - u0) / 2, (v1 - v0) / 2, 1.05); };
@@ -1245,37 +1239,66 @@ void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
       rod(GL, x1 - 0.018, gY + TH + 0.01, AV0 + 0.02, x1 - 0.018, gY + 0.05, AV0 + 0.02, 0.006, 0xc8dcdc); add(parts, CY, x1 - 0.018, gY + 0.055, AV0 + 0.02, 0.008, 0.03, 0.008, 0x2a2a2e);
       add(lit, BX, x1 - 0.02, gY + TH - 0.02, AV0 - 0.01, 0.004, 0.03, 0.06, 0xd8f4ff); }
 
-    // ---- soft things, sewn: the white sectional (boucle, rounded cushions on a dark plinth, its back cushions, rolled arms, pillows);
+    // ---- soft things, sewn: the white sectional (boucle, rounded cushions up on walnut legs, its back cushions, rolled arms, pillows);
     // the pink knit throw draped over the chaise's end and down; in the bedroom the duvet, rumpled and hanging over the sides, linen
-    // pillows plumped, a mustard knit throw across the foot. Cloth: BC LN KN TY (their weave: cloth() at the end)
+    // pillows plumped, a mustard knit throw across the foot. Cloth: BC LN KN TY (one mesh, fabric.js: each list its weave, a part's .w its own)
     // a cloth draped: flat on top over [ua,ub]×[va,vb] at y, rumpled; hanging down the sides by hu0 hu1 hv0 hv1, folding as it falls
-    const drape = (L, c, ua, ub, va, vb, y, hu0, hu1, hv0, hv1, rum = 0.01, fold = 0.02, n = 44, out = 0.012) => { const A0 = ua - hu0, A1 = ub + hu1, B0 = va - hv0, B1 = vb + hv1, q = new THREE.PlaneGeometry(1, 1, n, n).rotateX(-PI / 2), p = q.attributes.position, uv = q.attributes.uv;
+    /* (2026-12-21, the owner: "displacement mapping on the sofa and bed") o.quilt [size, depth]: sewn through in squares that puff between
+       the seams (the duvet), round its mean height; o.w: a weave of its own */
+    const drape = (L, c, ua, ub, va, vb, y, hu0, hu1, hv0, hv1, rum = 0.01, fold = 0.02, n = 44, out = 0.012, o = {}) => { const A0 = ua - hu0, A1 = ub + hu1, B0 = va - hv0, B1 = vb + hv1, q = new THREE.PlaneGeometry(1, 1, n, n).rotateX(-PI / 2), p = q.attributes.position, uv = q.attributes.uv, QS = o.quilt;
       for (let k = 0; k < p.count; k++) { const a = A0 + uv.getX(k) * (A1 - A0), b = B0 + (1 - uv.getY(k)) * (B1 - B0), du = a < ua ? a - ua : a > ub ? a - ub : 0, dv = b < va ? b - va : b > vb ? b - vb : 0, d = Math.hypot(du, dv), t = Math.min(1, d * 8);
-        const r = rum * (Math.sin(a * 9 + b * 3) * Math.cos(b * 7 - a * 2) * 0.8 + Math.sin(a * 23 + b * 17) * 0.35) * (1 - t), fu = du ? Math.sign(du) * (out + fold * t * (0.5 + 0.5 * Math.sin(b * 38 + a * 5))) : 0, fv = dv ? Math.sign(dv) * (out + fold * t * (0.5 + 0.5 * Math.sin(a * 38 + b * 5))) : 0;
-        p.setXYZ(k, Math.min(ub, Math.max(ua, a)) + fu, FY + y + r - d * (d > 0.04 ? 1 : d / 0.04), Math.min(vb, Math.max(va, b)) + fv); }
-      q.computeVertexNormals(); L.push({ g: q, m: null, c }); };
-    // a pillow: plump in the middle, thin at the seams (its thin axis along x)
-    const PILLOW = (() => { const q = new THREE.BoxGeometry(1, 1, 1, 4, 10, 10), p = q.attributes.position; for (let k = 0; k < p.count; k++) { const y = p.getY(k) * 2, z = p.getZ(k) * 2, f = (1 - 0.75 * y ** 4) * (1 - 0.75 * z ** 4); p.setX(k, p.getX(k) * f); p.setY(k, p.getY(k) * (1 - 0.06 * z * z)); p.setZ(k, p.getZ(k) * (1 - 0.06 * y * y)); } q.computeVertexNormals(); return q; })();
-    {const u0 = 6.12, u1 = 7.06, v0 = 6.95, v1 = 9.35, cu0 = 5.1, cv0 = 8.45, va = v0 + 0.24, vb = v1 + 0.24, CRM = 0xeee8da, CRM2 = 0xe6dfd0;
-      add(parts, BX, (u0 + u1) / 2, 0.04, (v0 + v1) / 2, u1 - u0 - 0.06, 0.08, v1 - v0 - 0.06, 0x2a2622); add(parts, BX, (cu0 + u0) / 2, 0.04, (cv0 + v1) / 2, u0 - cu0, 0.08, v1 - cv0 - 0.06, 0x2a2622);
-      add(BC, rbox(u1 - u0, 0.3, v1 - v0, 0.03), (u0 + u1) / 2, 0.25, (v0 + v1) / 2, 1, 1, 1, CRM); add(BC, rbox(u0 - cu0 + 0.04, 0.3, v1 - cv0, 0.03), (cu0 + u0) / 2 + 0.02, 0.25, (cv0 + v1) / 2, 1, 1, 1, CRM);
-      for (const [a, b] of [[va + 0.02, 8.29], [8.29, 9.33]]) add(BC, rbox(6.86 - u0 - 0.02, 0.13, b - a - 0.025, 0.05), (u0 + 6.86) / 2, 0.46, (a + b) / 2, 1, 1, 1, CRM2);
-      add(BC, rbox(u0 - cu0 - 0.03, 0.13, v1 - cv0 - 0.04, 0.05), (cu0 + u0) / 2, 0.46, (cv0 + v1) / 2, 1, 1, 1, CRM2);
-      add(BC, rbox(0.2, 0.84, v1 - v0, 0.05), 6.96, 0.42, (v0 + v1) / 2, 1, 1, 1, CRM);
-      for (const [a, b] of [[v0, va], [v1, vb]]) { add(BC, rbox(u1 - u0, 0.6, b - a, 0.05), (u0 + u1) / 2, 0.3, (a + b) / 2, 1, 1, 1, CRM); add(BC, CY, (u0 + u1) / 2 - 0.02, 0.61, (a + b) / 2, 0.07, u1 - u0 - 0.04, (b - a) / 2 + 0.004, CRM2, 0, 0, PI / 2); }/* the arms, their tops rolled */
-      for (const [a, b] of [[va + 0.03, 8.29], [8.29, 9.33]]) add(BC, rbox(0.24, 0.46, b - a - 0.04, 0.09), 6.74, 0.7, (a + b) / 2, 1, 1, 1, CRM2, 0, 0, -0.12);
-      add(LN, PILLOW, 6.62, 0.72, va + 0.32, 0.17, 0.4, 0.42, 0xf6f2ea, 0, 0, -0.2); add(KN, PILLOW, 6.6, 0.71, 8.28, 0.15, 0.36, 0.38, 0xd8a848, 0.12, 0, -0.18); add(LN, PILLOW, 6.5, 0.68, 9.07, 0.15, 0.32, 0.36, 0xe8d8b8, -0.1, 0, -0.25);
+        const qz = QS ? QS[1] * (Math.pow(Math.abs(Math.sin(PI * (a - ua) / QS[0]) * Math.sin(PI * ((b - (va + vb) / 2) / QS[0] + 0.5))), 0.6) - 0.5) : 0;
+        const r = rum * (Math.sin(a * 9 + b * 3) * Math.cos(b * 7 - a * 2) * 0.8 + Math.sin(a * 23 + b * 17) * 0.35) * (1 - t), fu = du ? Math.sign(du) * (out + qz * t + fold * t * (0.5 + 0.5 * Math.sin(b * 38 + a * 5))) : 0, fv = dv ? Math.sign(dv) * (out + qz * t + fold * t * (0.5 + 0.5 * Math.sin(a * 38 + b * 5))) : 0;
+        p.setXYZ(k, Math.min(ub, Math.max(ua, a)) + fu, FY + y + r + qz * (1 - t) - d * (d > 0.04 ? 1 : d / 0.04), Math.min(vb, Math.max(va, b)) + fv); }
+      q.computeVertexNormals(); L.push({ g: q, m: null, c, w: o.w }); };
+    /* a pillow: plump in the middle, thin at the seams, its thin axis along x. (2026-12-21) at its real size, finer, with its piping if it
+       has one (fabric.js pillow()): w its weave, pc pw the cord's colour and weave */
+    const PIL = (L, w, t, h, wd, o, u, y, v, c, ry, rz, pc, pw = FL.linen) => { const pl = pillow(t, h, wd, o), m = mat(u, FY + y, v, 0, ry, rz); L.push({ g: pl.g, m, c, w }); if (pl.pipe) L.push({ g: pl.pipe, m, c: pc, w: pw }); };
+    {const u0 = 6.12, u1 = 7.06, v0 = 6.95, v1 = 9.35, cu0 = 5.1, cv0 = 8.45, va = v0 + 0.24, vb = v1 + 0.24, CRM = 0xeee8da, CRM2 = 0xe6dfd0, CREAM = 0xeee4d0;
+      /* (2026-12-21, the owner: "sectional sofa the way we currently have it with the same size, but with texture layering on the sofa and
+         pillows, mid century modern vibe too" / "displacement mapping on the sofa and bed") the same footprint, seat and arms, now up on six
+         tapered walnut legs, splayed a little, brass shoes (for the dark plinth it stood on); every cushion a real soft shape (fabric.js
+         cushion()): the base bellied, the seats crowned and piped round the top, the back cushions diamond-tufted with covered buttons and
+         piped round the face, the arm rolls piped round their fronts; four pillows in four weaves (teal velvet piped in cream, olive linen,
+         mustard chunky knit, a rust and mustard diamond print piped in rust); a striped throw over the doorway arm. The sofa stays white */
+      const M4 = new THREE.Matrix4(), V3 = new THREE.Vector3(), Q4 = new THREE.Quaternion(), S3 = new THREE.Vector3(), X1 = new THREE.Vector3(1, 0, 0), N3 = new THREE.Vector3();
+      const sew = (cu, u, y, v, c, o = {}) => { const m = mat(u, FY + y, v, 0, 0, o.rz || 0); BC.push({ g: cu.g, m, c });
+        for (const pp of cu.pipes) BC.push({ g: pp, m, c });/* (self piping) */
+        for (const [x, yy, z, nx, ny, nz] of cu.buttons) BC.push({ g: SP, m: m.clone().multiply(M4.compose(V3.set(x, yy, z), Q4.setFromUnitVectors(X1, N3.set(nx, ny, nz)), S3.set(0.007, 0.013, 0.013))), c, k: 0.84 }); };
+      for (const [lu, lv, du, dv] of [[6.17, 7.0, -1, -1], [7.01, 7.0, 1, -1], [7.01, 9.54, 1, 1], [6.17, 9.54, -1, 1], [5.15, 8.5, -1, -1], [5.15, 9.3, -1, 1]]) {
+        add(woodL, LEG, lu, 0.05, lv, 0.021, 0.1, 0.021, WAL, 0, -dv * 0.12, du * 0.12); add(parts, LEG, lu + du * 0.0055, 0.008, lv + dv * 0.0055, 0.0135, 0.016, 0.0135, BRASS, 0, -dv * 0.12, du * 0.12); }
+      sew(cushion(u1 - u0, 0.3, v1 - v0, 0.03, { bulge: 0.008 }), (u0 + u1) / 2, 0.25, (v0 + v1) / 2, CRM); sew(cushion(u0 - cu0 + 0.04, 0.3, v1 - cv0, 0.03, { bulge: 0.008 }), (cu0 + u0) / 2 + 0.02, 0.25, (cv0 + v1) / 2, CRM);
+      for (const [a, b] of [[va + 0.02, 8.29], [8.29, 9.33]]) sew(cushion(6.86 - u0 - 0.02, 0.13, b - a - 0.025, 0.05, { sag: 0.012, bulge: 0.01, dimple: [[-0.06, 0, 0.2, 0.006]], pipe: ['y'] }), (u0 + 6.86) / 2, 0.46, (a + b) / 2, CRM2);
+      sew(cushion(u0 - cu0 - 0.03, 0.13, v1 - cv0 - 0.04, 0.05, { sag: 0.012, bulge: 0.01, pipe: ['y'] }), (cu0 + u0) / 2, 0.46, (cv0 + v1) / 2, CRM2);
+      sew(cushion(0.2, 0.74, v1 - v0, 0.05, { bulge: 0.004, step: 0.05 }), 6.96, 0.47, (v0 + v1) / 2, CRM);
+      for (const [a, b] of [[v0, va], [v1, vb]]) { const m = (a + b) / 2, rv = (b - a) / 2 + 0.004, pts = [];
+        sew(cushion(u1 - u0, 0.5, b - a, 0.05, { bulge: 0.006 }), (u0 + u1) / 2, 0.35, m, CRM); add(BC, CY, (u0 + u1) / 2 - 0.02, 0.61, m, 0.07, u1 - u0 - 0.04, rv, CRM2, 0, 0, PI / 2);
+        for (let i = 0; i < 40; i++) { const t = i / 40 * TAU, cs = Math.cos(t), sn = Math.sin(t); pts.push([u0, FY + 0.61 + 0.07 * sn, m + rv * cs, -0.7, 0.7 * sn, 0.7 * cs]); } BC.push({ g: tube(pts, 0.005), m: null, c: CRM2 }); }/* the arms, their tops rolled, piped round the front */
+      for (const [a, b] of [[va + 0.03, 8.29], [8.29, 9.33]]) { const L = b - a - 0.04, q = L / 2 - 0.17;
+        sew(cushion(0.24, 0.46, L, 0.09, { step: 0.018, bulge: 0.01, pipe: ['-x'], tuft: { f: '-x', b: [[0.075, 0], [0.075, -q], [0.075, q], [-0.075, -q / 2], [-0.075, q / 2]], depth: 0.016, r: 0.03, link: 0.3, puff: 0.004 } }), 6.74, 0.7, (a + b) / 2, CRM2, { rz: -0.12 }); }
+      PIL(LN, FL.velvet, 0.16, 0.42, 0.44, { pipe: 0.005 }, 6.62, 0.72, va + 0.32, 0x50b0aa, 0, -0.2, CREAM);/* teal velvet, cream piping (light enough to stay teal under the warm night lamps) */
+      PIL(LN, FL.linen, 0.12, 0.3, 0.34, {}, 6.47, 0.675, va + 0.52, 0x80aa4c, 0.3, -0.32);/* olive linen, leaning on it (its green above its red: olive, not brown, at night) */
+      PIL(KN, FL.chunky, 0.15, 0.38, 0.4, {}, 6.6, 0.71, 8.28, 0xd6a03e, 0.12, -0.18);/* mustard chunky knit */
+      PIL(LN, FL.print, 0.15, 0.34, 0.38, { pipe: 0.005 }, 6.5, 0.68, 9.07, CREAM, -0.1, -0.25, 0xa8462a);/* the diamond print, rust piping */
+      /* the striped throw (cream, rust and olive) over the doorway arm: up its outside, over the roll, down inside to the seat, fringed */
+      {const P = [[v0 - 0.002, 0.3], [v0 - 0.002, 0.52]]; for (let i = 0; i <= 14; i++) { const t = PI - i / 14 * PI; P.push([(v0 + va) / 2 + 0.126 * Math.cos(t), 0.612 + 0.072 * Math.sin(t)]); } P.push([va + 0.006, 0.55]);
+        BC.push({ g: sheetOver(P, 6.3, 6.78, { th: 0.008, fold: 0.01, fringe: 0.03, top: 0.375 }), m: new THREE.Matrix4().makeTranslation(0, FY, 0), c: CREAM, w: FL.stripe }); }
       // the pink throw over the chaise, falling over its end and down the window side
       drape(KN, 0xe8a2b8, 5.12, 6.05, 8.47, 9.33, 0.535, 0.4, 0, 0, 0.36, 0.016, 0.03); }
     {const BV = 7.03, DUV = 0xf2f2f4;
-      drape(LN, DUV, 0.96, 2.3, BV - 0.82, BV + 0.82, 0.545, 0, 0.25, 0.25, 0.25, 0.012, 0.018);
+      /* (2026-12-21, the owner: "boucle texture on the sofa and bed" / "displacement mapping on the sofa and bed") the bed layered: the
+         duvet box-quilted, over its foot half a cream coverlet woven with teal and mustard arcs (its head edge turned back), the mustard
+         throw a chunky knit; the pillows finer, the small one velvet piped in cream */
+      drape(LN, DUV, 0.96, 2.3, BV - 0.82, BV + 0.82, 0.545, 0, 0.25, 0.25, 0.25, 0.012, 0.018, 64, 0.012, { quilt: [0.27, 0.014] });
+      drape(LN, 0xece4d2, 1.42, 2.3, BV - 0.82, BV + 0.82, 0.566, 0, 0.22, 0.03, 0.2, 0.006, 0.006, 40, 0.034, { w: FL.arcs });
+      LN.push({ g: CY, m: mat(1.425, FY + 0.562, BV, PI / 2, 0, 0, 0.018, 1.66, 0.012), c: 0xece4d2, w: FL.arcs });/* the coverlet's turned-back edge */
       /* (2026-12-05, the owner: they slanted outward and Miko went through them) the two big ones stood up square against the headboard, leaning
          back 30° from upright, their backs on it (u 0.335) and their feet on the mattress (0.51); the small one leaning on them. Under them a
          stair of soft colliders (0.74, then 0.95 against the headboard): she climbs them a little sunk in, never through */
-      for (const e of [-1, 1]) add(LN, PILLOW, 0.51, 0.73, BV + e * 0.34, 0.15, 0.44, 0.62, e > 0 ? 0xf6f6f4 : 0xeeedea, 0, 0, PI / 2 - 1.05);
-      add(LN, PILLOW, 0.734, 0.654, BV + 0.3, 0.12, 0.3, 0.42, 0x9aa8b8, 0.06, 0, PI / 2 - 0.9);/* a smaller one in front, blue-grey */
+      for (const e of [-1, 1]) PIL(LN, FL.linen, 0.15, 0.44, 0.62, {}, 0.51, 0.73, BV + e * 0.34, e > 0 ? 0xf6f6f4 : 0xeeedea, 0, PI / 2 - 1.05);
+      PIL(LN, FL.velvet, 0.12, 0.3, 0.42, { pipe: 0.0045 }, 0.734, 0.654, BV + 0.3, 0x9aa8b8, 0.06, PI / 2 - 0.9, 0xeee4d0);/* a smaller one in front, blue-grey */
       col(0.415, BV, 0.085, 0.64, 0.95); col(0.56, BV, 0.06, 0.64, 0.74); col(0.72, BV + 0.3, 0.09, 0.2, 0.64);
-      drape(KN, 0xc89a48, 1.86, 2.3, BV - 0.86, BV + 0.86, 0.585, 0, 0.27, 0.22, 0.22, 0.006, 0.02, 30, 0.042); }/* the knit throw across the foot */
+      drape(KN, 0xc89a48, 1.86, 2.3, BV - 0.86, BV + 0.86, 0.585, 0, 0.27, 0.22, 0.22, 0.006, 0.02, 30, 0.042, { w: FL.chunky }); }/* the knit throw across the foot */
     // ---- the living room's TV (world.js: the panel, its screen home.js's): the slim back housing, the neck on its stand, a silver
     // badge and the standby light on the chin; the game console beside it, white shells round a black core, its blue strip; a controller
     {const v = 7.7; add(parts, rbox(0.045, 0.46, 0.84, 0.012), 3.748, 0.99, v, 1, 1, 1, 0x1e1e22); add(parts, BX, 3.78, 0.695, v, 0.03, 0.06, 0.08, 0x141416); add(parts, rbox(0.14, 0.012, 0.32, 0.005), 3.8, 0.676, v, 1, 1, 1, 0x26262a);
@@ -1307,9 +1330,13 @@ void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
   // ---------------------------------------------------------------- merge: one mesh per material, the flat's own textures
   for (const [L, m] of [[parts, patMat(0)], [woodL, patMat(1)], [fabL, patMat(2)], [dbl, patMat(3, true)], [plantS, swayMat()]]) if (L.length) g.add(new THREE.Mesh(mergeParts(L), m));
   FURN.anim.push(dt => { SWAY.value += Math.min(dt, 0.05); });/* (the plants' clock) */
-  for (const [L, w, k] of [[BC, 'boucle', 9], [LN, 'linen', 14], [KN, 'knit', 11], [TY, 'terry', 18]]) if (L.length) g.add(new THREE.Mesh(mergeParts(L), clothMat(WEAVE[w](), k, w)));
+  /* (2026-12-21, the owner: "boucle texture on the sofa and bed" / "sheen shader on the sofa and bed too") every cloth one mesh, one
+     draw (it was four): fabric.js's weaves, sheen and relief, each list its weave (boucle, linen, knit, terry), a part's .w its own */
+  g.add(new THREE.Mesh(mergeFab([[BC, FL.boucle], [LN, FL.linen], [KN, FL.knit], [TY, FL.terry]]), fabricMat()));
+  for (let k = 0; k < 21856; k++) cr();/* (the old canvas weaves' dice: the leaves' marbling below stays as it was) */
   if (lit.length) g.add(new THREE.Mesh(mergeParts(lit), new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x9a8a78, side: THREE.DoubleSide })));
   if (pcl.length) g.add(new THREE.Mesh(mergeParts(pcl), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x555555, side: THREE.DoubleSide })));
+  shineBuild(g);/* (2026-12-21, the owner: "microfacet shading on the leather highlights. (maybe the drum chair and office chairs)") the leather joins the arc lamp's shining mesh: one draw */
   if (glw.length) g.add(new THREE.Mesh(mergeParts(glw), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
   /* the pothos leaves: a canvas of veins (the midrib, curved side veins, a paler marbling) on the heart, tinted by each leaf's own green */
   const veins = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'); q.fillStyle = '#ececec'; q.fillRect(0, 0, 128, 128);

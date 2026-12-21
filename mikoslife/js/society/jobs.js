@@ -631,3 +631,33 @@ export const NEW_PROPS={
   roll:'',tripod:'',mask:'',glassPane:'',suction:'',loupe:'',ticket:'pad',paddle:'',book:'pad',cable:'',flag:'',glasses:'',hammer:'',kite:'',mirror:'',plant:'',shoe:''};
 /* props that are really instruments or held by a clip of their own (chars2d.js draws them with the clip): known, not new */
 export const CLIP_PROPS=['gtr','violin','sax','accordion','trumpet','ubass','djembe','drum','piano','dj','poi','juggle','balloon','reins','leash','umb','easel'];
+
+// ---------------------------------------------------------------- the Old Port's storefronts (2026-12-21, the owner: "make each storefront alive, loud and exciting")
+/* the people of each trade's front: js/shoplife.js puts them at their own business (by its trade, its door, its hours), so the street
+   seeding leaves them out (count 0). Their outfits, activities and lines (js/society/lines.js, key = id) are read from here */
+const SHOP0={count:[0,0],wx:'any'};
+GROUPS.push(G('storefronts','Old Port storefronts',[
+  R('shopBarista','Barista at the door','shopfront terrace',[[6,19]],{...SHOP0,age:'young',fit:'indie|apron|black brown',props:'cup rag',acts:'barista 6-12 stay 4, callOut 3-6 stay 2, greet 2-3 stay 1, sip 3-6 stay 1, armsX 4-8 stay 1, watch 2-4 stay 1',with:'shopWaiter shopRegular'}),
+  R('shopBaker','Baker with a tray','shopfront',[[5,18]],{...SHOP0,fit:'work|chef apron|white',props:'tray bread',acts:'tray 6-12 stay 3, callOut 3-6 stay 3, greet 2-3 stay 1, armsX 4-8 stay 1, wipe 4-8 stay 1, yawn 3-4 stay 1',with:'shopBarista'}),
+  R('shopWaiter','Waiter on the terrace','terrace shopfront',[[10,24]],{...SHOP0,fit:'smart|apron waiter|black white',props:'tray',acts:'walkTray 6-12 patrol 4, tray 4-8 stay 2, wipeT 4-8 stay 2, nod 2-3 stay 1, talk2 3-6 stay 1',with:'shopHost shopDiner'}),
+  R('shopHost','Host at the door','shopfront terrace',[[11,24]],{...SHOP0,fit:'smart|formal|black',props:'menu',acts:'present 5-10 stay 3, wave 2-4 stay 1, idle 4-8 stay 2, nod 2-3 stay 1',with:'shopWaiter'}),
+  R('shopDoorman','Doorman','bar shopfront',[[19,4]],{...SHOP0,fit:'smart|uniform-black|black',props:'',acts:'armsX 15-40 stay 5, nod 2-4 stay 1, look 4-8 stay 2, watch 2-4 stay 1, idle 6-12 stay 2',with:'shopBargoer shopSmoker'}),
+  R('shopBartender','Bartender out for air','bar alley',[[16,4]],{...SHOP0,fit:'alt|apron|black',props:'rag',acts:'leanW 6-12 stay 3, smoke 5-10 stay 2, idlePhone 4-8 stay 1, laugh 2-4 stay 1',with:'shopDoorman shopBargoer'}),
+  R('shopKeeper','Shopkeeper on the step','shopfront',[[8,19]],{...SHOP0,age:'any',fit:'classic||',props:'',acts:'armsX 6-12 stay 3, greet 2-3 stay 1, watch 3-5 stay 1, look 4-8 stay 2, wipe 5-10 stay 1, hips 3-6 stay 1',with:'shopShopper shopTourist'}),
+  R('shopScooper','Ice cream scooper','shopfront',[[11,23]],{...SHOP0,age:'young',fit:'indie|apron cap|pink white',props:'cup',acts:'vendor 5-10 stay 3, callOut 3-6 stay 2, greet 2-3 stay 1, lick 3-5 stay 1, wipe 4-8 stay 1',with:'shopShopper'}),
+  R('shopCook','Counter cook','shopfront',[[10,3]],{...SHOP0,age:'young',fit:'work|cap apron|red white',props:'',acts:'vendor 5-10 stay 3, callOut 3-6 stay 2, idlePizza 4-8 stay 1, smoke 4-8 stay 1, eat 3-5 stay 1',with:'shopShopper'}),
+  R('shopDepClerk','Dépanneur clerk','shopfront',[[7,24]],{...SHOP0,age:'any',fit:'street|vest|navy',props:'phone',acts:'idlePhone 6-12 stay 3, armsX 4-8 stay 2, idleBox 4-8 stay 1, smoke 4-8 stay 1',with:'shopShopper'}),
+  R('shopFlorist','Florist with her buckets','shopfront',[[8,18]],{...SHOP0,fit:'classic|apron|green',props:'',acts:'scoop 6-12 stay 3, wipe 4-8 stay 2, look 3-6 stay 1, wave 2-3 stay 1',with:'shopShopper'}),
+  R('shopConcierge','Hotel doorman','shopfront',[[0,24]],{...SHOP0,fit:'smart|uniform-navy cap|navy gold',props:'',acts:'idle 6-12 stay 3, nod 2-3 stay 1, wave 2-3 stay 1, point 2-4 stay 1, armsX 6-12 stay 2',with:'shopTourist'}),
+  R('shopGuard','Bank guard','shopfront',[[8,18]],{...SHOP0,fit:'work|uniform-black|black',props:'',acts:'armsX 10-20 stay 4, look 4-8 stay 2, nod 2-3 stay 1',with:'shopOffice'}),
+  R('shopGallerist','Gallerist at the door','shopfront',[[10,18]],{...SHOP0,age:'any',fit:'smart||black',props:'',acts:'armsX 6-12 stay 3, look 4-8 stay 2, talk2 4-8 stay 1, hips 3-6 stay 1',with:'shopTourist'}),
+  R('shopStylist','Stylist on a break','shopfront alley',[[9,20]],{...SHOP0,age:'young',fit:'indie|apron|black',props:'phone',acts:'idlePhone 6-12 stay 3, leanW 6-12 stay 2, smoke 4-8 stay 1, laugh 2-3 stay 1',with:'shopShopper'}),
+  R('shopBusker','Busker by a shop','shopfront terrace',[[10,22]],{...SHOP0,wx:'dry',fit:'indie||',props:'gtr',acts:'gtr 30-90 stay 5',with:'shopTourist'}),
+  R('shopRegular','Regular at the wall','shopfront terrace',[[7,24]],{...SHOP0,age:'any',fit:'classic||',props:'cup',acts:'sip 6-12 stay 3, leanW 8-16 stay 3, watch 3-5 stay 1, look 4-8 stay 1, laugh 2-3 stay 1',with:'shopBarista shopKeeper'}),
+  R('shopShopper','Shopper','shopfront street',[[8,22]],{...SHOP0,age:'any',fit:'street||',props:'bag',acts:'browse 5-10 stay 4, point 2-4 stay 1, tilt 3-6 stay 1, idlePhone 3-6 stay 1, idleBags 3-5 stay 1',with:'shopKeeper'}),
+  R('shopDiner','Terrace diner','terrace',[[11,24]],{...SHOP0,age:'any',fit:'indie||',props:'cup',acts:'sitEat 10-30 stay 3, sitTalk 10-30 stay 3, sitSip 6-12 stay 2, sitLaugh 2-4 stay 1',with:'shopWaiter'}),
+  R('shopBargoer','Out front of the bar','bar terrace',[[17,3]],{...SHOP0,fit:'y2k||',props:'glass',acts:'sip 8-16 stay 3, talk2 10-20 stay 3, laugh 3-6 stay 2, bop 3-6 stay 1, point 2-3 stay 1',with:'shopDoorman shopBartender'}),
+  R('shopTourist','Tourist at the window','shopfront square',[[9,21]],{...SHOP0,age:'any',fit:'sporty|backpack|',props:'phone',acts:'browse 4-8 stay 3, photo 3-6 stay 2, lookUp 4-6 stay 1, point 2-4 stay 1, mapH 4-8 stay 1',with:'shopKeeper shopConcierge'}),
+  R('shopSmoker','Smoker by the door','bar shopfront',[[12,4]],{...SHOP0,fit:'alt||',props:'',acts:'smoke 8-16 stay 3, idlePhone 4-8 stay 2, look 3-6 stay 1',with:'shopDoorman'}),
+  R('shopQueuer','In line','shopfront',[[6,24]],{...SHOP0,age:'any',fit:'street||',props:'phone',acts:'idlePhone 6-12 stay 3, watch 2-4 stay 1, yawn 3-4 stay 1, look 3-6 stay 2, talk2 4-8 stay 1, tilt 3-6 stay 1',with:'shopQueuer'}),
+  R('shopOffice','Office worker out front','shopfront',[[7,19]],{...SHOP0,days:'week',fit:'smart|suit lanyard|navy grey',props:'cup',acts:'sip 6-12 stay 3, call 6-12 patrol 2, idlePhone 4-8 stay 1, smoke 4-8 stay 1',with:'shopGuard'})]));

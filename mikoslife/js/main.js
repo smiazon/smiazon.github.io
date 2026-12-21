@@ -20,7 +20,7 @@ import {updateSailing} from './sailing.js';
 import {updateDetails} from './details.js';
 import {buildFacadeLights,updateFacadeLights} from './facadelights.js';
 import {updateFestival,FEST} from './festival.js';
-import {updateEvents,clearEventGround,EVENTS} from './events.js';import {PERF} from './performers.js';import './npclife.js';import './society.js';/* (every street a society: thousands of residents with jobs and days, only those near Miko given a body: 2026-12-05) *//* (the town's small acts, its people's small movements, talking to anyone: 2026-12-01) */
+import {updateEvents,clearEventGround,EVENTS} from './events.js';import {PERF} from './performers.js';import './npclife.js';import './society.js';import('./shoplife.js').catch(e=>console.warn('[shops]',e));/* (2026-12-21, the owner: "make each storefront alive, loud and exciting": the old town's storefronts staged, shoplife.js) *//* (every street a society: thousands of residents with jobs and days, only those near Miko given a body: 2026-12-05) *//* (the town's small acts, its people's small movements, talking to anyone: 2026-12-01) */
 import {initFauna,updateFauna,faunaRoots} from './fauna.js';
 import {updateRocket,launchRocket,ROCKET} from './rocket.js';
 import {updateRealTrees} from './realtrees.js';

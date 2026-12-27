@@ -32,5 +32,5 @@ export function rocket(g, m, sz, o = {}) {
 
 /** somebody puts a foot in. She is not there any more */
 export function dodge(g, o, m, slide) {
-  if (slide && m.action) m.action.done = true; if (rnd() < 0.03) return false; m.tcd = 1.5; if (!slide) { m.action = null; m.stun = 0.95; } if (g.time - (o.hop || -9) > 0.6) { o.hop = g.time; g.on('magic', { k: 'dodge', man: o, by: m }); g.fx('touch', o.x); } return true;
+  if (slide && m.action) m.action.done = true; if (rnd() < 0.03) return false; m.tcd = 1.5; if (!slide) { m.action = null; m.knock(rnd() < 0.5 ? 'spin' : 'wrong', rnd() < 0.5 ? 1 : -1, 0.95); } if (g.time - (o.hop || -9) > 0.6) { o.hop = g.time; g.on('magic', { k: 'dodge', man: o, by: m }); g.fx('touch', o.x); } return true;
 }

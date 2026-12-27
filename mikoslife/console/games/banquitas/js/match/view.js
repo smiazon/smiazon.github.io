@@ -4,6 +4,7 @@ import { openGround } from '../gfx/court.js';
 import { fieldOf } from '../gfx/fields.js';
 import { Lens, FANS } from './lens.js';
 import { Aura } from '../gfx/aura.js';
+import { Flair, TIER } from '../gfx/flair.js';
 import { Figures } from '../art/puppets.js';
 import { ZERO, NJ, runPose, walkPose, idlePose, actPose, joints, KEYS } from '../art/pose.js';
 import { SPECIES } from '../art/head.js';
@@ -13,13 +14,14 @@ import { Tape } from './tape.js';
 import { clamp, diff } from './man.js';
 const REF_KIT = { c1: '#26262c', c2: '#e8f03a', pattern: 'plain', shorts: '#26262c', socks: '#26262c', num: '#26262c', trim: '#e8f03a' }, REF_LOOK = { sp: 'owl', coat: 1, style: '', tint: '' }, LINE_LOOK = { sp: 'pigeon', coat: 0, style: '', tint: '' };
 const V = new THREE.Vector3(), sm = (u) => u * u * (3 - 2 * u);
+const BLADE = [0.24, 0.5, 0.2];
 export class View {
   constructor(renderer, figs) { this.r = renderer; this.f = figs; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(24, 16 / 9, 0.5, 900); this.pos = new THREE.Vector3(0, 24, 58); this.at = new THREE.Vector3(); this.fov = 24; this.tape = new Tape(); this.shot = { k: 'live' }; this.lookX = this.lookZ = 0; this.lead = 0; this.quat = new THREE.Quaternion(); this.shake = 0; this.men = []; this.lens = new Lens(renderer, figs); }
   async open(o, step) { // {home, away, stand, time, weather, looks}
-    this.close(); this.scene.add(this.f.mesh, this.f.shadow); { const F = fieldOf(o.field); setPitch(o.n || 11, F.n ? F : {}); this.st = openGround(o, F); this.court = F.n ? F : null; const q = this.f.smat; q.depthTest = !!this.court; q.polygonOffset = !!this.court; q.polygonOffsetFactor = -2; q.polygonOffsetUnits = -40; } this.scene.add(this.st.group); const T = this.st.T; this.f.lights = o.weather === 'clear' ? T.lights : [[0.1, 0.1, 0.22]]; this.f.u.uTint.value.copy(this.st.tint); this.scene.background = null; await step?.(); await this.f.bake([...o.looks, REF_LOOK, LINE_LOOK, ...FANS], step); this.orange = o.weather === 'snow'; this.fp = { ...ZERO }; this.rJ = new Float64Array(NJ * 3); this.lJ = [new Float64Array(NJ * 3), new Float64Array(NJ * 3)]; this.lm = [{ x: 0 }, { x: 0 }]; this.refB = { x: 0, z: 0, yaw: 0, J: this.rJ, mood: 'calm' }; this.refPh = 0; this.refS = { ...ZERO };
+    this.close(); this.scene.add(this.f.mesh, this.f.shadow); { const F = fieldOf(o.field); setPitch(o.n || 11, F.n ? F : {}); this.st = openGround(o, F); this.court = F.n ? F : null; { const n = parseInt((F.c?.[0] || '#4f8f42').slice(1), 16), q = [n >> 16, n >> 8 & 255, n & 255].map((v) => v / 255); this.turf = q.map((v) => 0.45 * v + 0.5); BLADE.splice(0, 3, ...q.map((v) => v * 0.72)); } const q = this.f.smat; q.depthTest = !!this.court; q.polygonOffset = !!this.court; q.polygonOffsetFactor = -2; q.polygonOffsetUnits = -40; } this.scene.add(this.st.group); const T = this.st.T; this.f.lights = o.weather === 'clear' ? T.lights : [[0.1, 0.1, 0.22]]; this.f.u.uTint.value.copy(this.st.tint); this.scene.background = null; await step?.(); await this.f.bake([...o.looks, REF_LOOK, LINE_LOOK, ...FANS], step); this.orange = o.weather === 'snow'; this.fp = { ...ZERO }; this.rJ = new Float64Array(NJ * 3); this.lJ = [new Float64Array(NJ * 3), new Float64Array(NJ * 3)]; this.lm = [{ x: 0 }, { x: 0 }]; this.refB = { x: 0, z: 0, yaw: 0, J: this.rJ, mood: 'calm' }; this.refPh = 0; this.refS = { ...ZERO };
   }
-  close() { this.aura?.dispose(); this.aura = null; if (this.st) { this.st.dispose(); this.st = null; this.lens.dispose(); } this.scene.clear(); this.tape.clear(); }
-  start(g) { this.g = g; this.aura?.dispose(); this.aura = null; if (g.men.some((m) => m.magic)) this.aura = new Aura(this.scene); this.tape.clear(); this.shot = { k: 'live' }; this.snap = true; }
+  close() { this.aura?.dispose(); this.aura = null; this.flair?.dispose(); this.flair = null; if (this.st) { this.st.dispose(); this.st = null; this.lens.dispose(); } this.scene.clear(); this.tape.clear(); }
+  start(g) { this.g = g; this.aura?.dispose(); this.flair?.dispose(); this.aura = new Aura(this.scene); this.flair = new Flair(this.scene); this.punch = 0; this.star = null; this.tape.clear(); this.shot = { k: 'live' }; this.snap = true; }
   /** which way up is, for the hands */
   get dir() { const d = this.cam.getWorldDirection(V), l = Math.hypot(d.x, d.z) || 1; if (this.shot.k === 'live') return [0, -1]; return [d.x / l, d.z / l]; }
 
@@ -28,7 +30,17 @@ export class View {
     const g = this.g, t = g.time; for (const m of g.men) { if (m.off) continue; m.pose(dt, t); m.bones(); } const r = g.ref, P = this.fp, sp = Math.hypot(r.vx, r.vz); this.refPh += dt * (sp < 2.2 ? sp * 3.1 : 5.2 + sp * 1.18); const dead = g.phase === 'dead' && g.pt < 1.1 && g.next && g.next.type !== 'throwin'; if (g.carded && g.carded.t < 0.5) actPose(P, { type: 'card' }, 0.5, t); else if (sp > 2.2) runPose(P, this.refPh, Math.min(1, sp / 8), false); else if (sp > 0.25) walkPose(P, this.refPh); else idlePose(P, t); if (dead && !g.carded) { P.armR = 2.4; P.armRs = 0.3; P.elbowR = 0.2; }
     const S = this.refS, q = 1 - Math.exp(-dt * 14); for (const k of KEYS) S[k] += (P[k] - S[k]) * q; const R = this.refB; R.x = r.x; R.z = r.z; const w = g.carded ? Math.atan2(g.carded.m.z - r.z, g.carded.m.x - r.x) : sp > 1.5 ? Math.atan2(r.vz, r.vx) : Math.atan2(g.ball.z - r.z, g.ball.x - r.x); R.face = (R.face || 0) + diff(R.face || 0, w) * Math.min(1, dt * 7); R.yaw = Math.PI / 2 - R.face; joints(S, R.yaw, SPECIES.owl, this.rJ);
     if (g.n === 11) for (let i = 0; i < 2; i++) { const n = this.lm[i], off = g.offLine(i === 0 ? (g.dir[0] > 0 ? 0 : 1) : (g.dir[0] > 0 ? 1 : 0)) * (i === 0 ? 1 : -1), tx = clamp(off, i ? -L / 2 : 0, i ? 0 : L / 2), dx = tx - n.x, v = clamp(dx * 2, -6, 6); n.x += v * dt; n.ph = (n.ph || 0) + dt * (Math.abs(v) > 0.3 ? 5.2 + Math.abs(v) * 1.1 : 0); if (Math.abs(v) > 2) runPose(P, n.ph, Math.min(1, Math.abs(v) / 8), false); else if (Math.abs(v) > 0.3) walkPose(P, n.ph); else idlePose(P, t + i); P.armR = 0.1; const s = i ? 1 : -1; n.z = s * (W / 2 + 1.3); n.yaw = Math.abs(v) > 0.6 ? (v > 0 ? Math.PI / 2 : -Math.PI / 2) : s < 0 ? 0 : Math.PI; joints(P, n.yaw, SPECIES.pigeon, this.lJ[i]); }
-    const B = this.men; B.length = 0; for (const m of g.men) B.push(m); R.off = !g.rule.ref; B.push(R); this.tape.put(t, B, g.ball);
+    const B = this.men; B.length = 0; for (const m of g.men) B.push(m); R.off = !g.rule.ref; B.push(R); this.tape.put(t, B, g.ball); this.trails(dt);
+  }
+
+  /** a move begins: from here on the ball and the foot draw behind them */
+  show(d) { const m = d.man, s = d.move.stars, mine = m === this.g.me; if (this.star && this.star.mine && !mine && this.g.time < this.star.until) return; this.star = { m, s, mine, until: this.g.time + d.move.dur + 0.35, foot: d.move.foot || 0 }; this.flair.ring(m.x, m.z, s, 0.9 + s * 0.22, 0.42); if (s > 5) this.aura.burst(m.x, 0.3, m.z, 14, true); }
+  /** somebody bought it */
+  beaten(d) { const s = d.move.stars, c = TIER[s], n = 5 + s * 3; for (const o of d.hits || []) { this.flair.ring(o.x, o.z, s, 1.5 + s * 0.15, 0.5); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 1.2 + Math.random() * 2.6; this.aura.add(o.x, 0.4 + Math.random() * 0.6, o.z, 1, 0.13 + Math.random() * 0.13 + s * 0.012, s > 5 ? TIER[1 + (i % 6)] : i % 3 ? c : [1, 0.98, 0.9], 0.5 + Math.random() * 0.5, Math.cos(a) * v, 1.2 + Math.random() * 2.4, Math.sin(a) * v, (Math.random() - 0.5) * 4); } } }
+  /** what the feet kick up, and the ribbons of whoever is showing off */
+  trails(dt) {
+    const g = this.g, F = this.flair, k = this.star; if (k && g.time < k.until && dt) { const m = k.m, b = g.ball, w = k.s > 4 ? 1.15 : 0.7 + k.s * 0.08, own = b.owner === m || (m.skill && m.skill.out) || g.time < k.until - 0.2; if (own) F.add(0, b.x, b.y, b.z, k.s, w); if (m.skill && k.s > 1) { const a = (n) => [m.x + m.J[n * 3], m.J[n * 3 + 1], m.z + m.J[n * 3 + 2]]; F.add(1, ...a(17), k.s, w * 0.5); F.add(2, ...a(13), k.s, w * 0.5); } }
+    const gc = this.turf ||= [0.72, 0.8, 0.6]; for (const m of g.men) { if (m.off) continue; if (m.dust) { const n = m.dust > 1 ? 12 : 7; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 0.5 + Math.random() * 1.3, bit = i % 3 > 0; this.aura.add(m.x + Math.cos(a) * 0.15, 0.06, m.z + Math.sin(a) * 0.15, bit ? 5 : 4, bit ? 0.07 + Math.random() * 0.06 : 0.2 + Math.random() * 0.14, bit ? BLADE : gc, 0.35 + Math.random() * 0.3, m.vx * 0.3 + Math.cos(a) * v, 0.4 + Math.random() * 0.7, m.vz * 0.3 + Math.sin(a) * v); } m.dust = 0; } const st = Math.floor(m.phase / Math.PI); if (m.boost && m.gear > 0.6 && st !== m.stp && dt) for (let i = 0; i < 5; i++) { const bit = i > 1; this.aura.add(m.x - m.cos * 0.25 + (Math.random() - 0.5) * 0.2, 0.05, m.z - m.sin * 0.25 + (Math.random() - 0.5) * 0.2, bit ? 5 : 4, bit ? 0.07 + Math.random() * 0.06 : 0.16 + Math.random() * 0.12, bit ? BLADE : gc, 0.3 + Math.random() * 0.25, -m.cos * (0.8 + Math.random() * 1.6), 0.7 + Math.random() * 1.3, -m.sin * (0.8 + Math.random() * 1.6), bit ? 8 : 0); } m.stp = st; }
   }
 
   // ---- cameras. shot: {k, ...}
@@ -54,7 +66,7 @@ export class View {
     else { px = b.x - s.d * 13; py = 11; pz = b.z * 0.5 + 9; ax = b.x + s.d * 5; ay = 0.5; az = b.z * 0.8; fov = 34; ease = 4; }
     if (this.court && s.k !== 'live') { const q = (this.keepV ||= {}); q.x = px; q.y = py; q.z = pz; this.st.keep(q); px = q.x; py = q.y; pz = q.z; }
     const e = this.snap ? 1 : 1 - Math.exp(-dt * ease); this.snap = false; this.pos.x += (px - this.pos.x) * e; this.pos.y += (py - this.pos.y) * e; this.pos.z += (pz - this.pos.z) * e; this.at.x += (ax - this.at.x) * e; this.at.y += (ay - this.at.y) * e; this.at.z += (az - this.at.z) * e; this.fov += (fov - this.fov) * e;
-    const c = this.cam; c.position.copy(this.pos); if (this.shake > 0.001) { this.shake *= Math.exp(-dt * 6); c.position.y += Math.sin(g.time * 70) * this.shake; } c.lookAt(this.at); const asp = c.aspect; c.fov = asp < 1.6 ? this.fov * clamp(1.6 / asp, 1, 1.5) : this.fov; c.updateProjectionMatrix();
+    const c = this.cam; c.position.copy(this.pos); if (this.shake > 0.001) { this.shake *= Math.exp(-dt * 6); c.position.y += Math.sin(g.time * 70) * this.shake; } c.lookAt(this.at); const asp = c.aspect; this.punch = Math.max(0, (this.punch || 0) - dt * 1.7); this.wide = (this.wide || 0) + ((g.me && g.me.boost && g.me.gear > 0.5 ? 1 : 0) - (this.wide || 0)) * Math.min(1, dt * 3); const zz = s.k === 'live' ? (1 - 0.1 * Math.sin(Math.PI * Math.min(1, this.punch)) ) * (1 + 0.035 * this.wide) : 1; c.fov = (asp < 1.6 ? this.fov * clamp(1.6 / asp, 1, 1.5) : this.fov) * zz; c.updateProjectionMatrix();
   }
 
   // ---- one frame. tapeT: replay time, or undefined for now
@@ -70,7 +82,7 @@ export class View {
     if (!rep && g.n === 11) for (let i = 0; i < 2; i++) { const n = this.lm[i], o = this.lo?.[i] || ((this.lo ||= [])[i] = { kit: REF_KIT, num: 0, boot: '#26262c' }); o.time = g.time; f.man(LINE_LOOK, this.lJ[i], n.x, 0, n.z, n.yaw, o); }
     f.ball(ball.x, ball.y, ball.z, 0.115 * (this.shot.k === 'live' ? 1.18 : 1), ball.q, this.orange ? '#ff8a2a' : '#fdfcf6', this.orange ? '#7a2a10' : '#22202a');
     if (!rep && this.shot.k === 'live' && g.human && g.me && g.phase !== 'goal' && !g.me.off) { const m = g.me, h = 2.25 * (m.size.tall || 1) + (m.size.neck || 0) * 0.3; f.mark(m.x, h + 0.12 * Math.sin(g.time * 5), m.z, 0.42, '#9be32f'); if (this.hint && this.hint !== m) f.mark(this.hint.x, 2.3, this.hint.z, 0.24, '#f4f6f2'); }
-    if (this.aura || her) (this.aura ||= new Aura(this.scene)).update(dt, cam, her, ball, ball.hot || 0);
+    this.aura?.update(dt, cam, her, ball, ball.hot || 0); this.flair?.update(dt, cam);
     f.end();
   }
   size(w, h) { this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }

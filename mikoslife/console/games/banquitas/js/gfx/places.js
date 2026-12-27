@@ -1,7 +1,8 @@
-// The ten small places, two for every size below eleven. Each has its own length and width (metres), its own floor, and is built here from the
+// The small places: two for every size below eleven here, one odd one more for each in quirky2.js. Each has its own length and width (metres), its own floor, and is built here from the
 // same bricks as the big grounds: k is what always stands there, near is the side next to the camera, lid is what hangs overhead.
 // The camera of the match looks in from the near side and from above, so near and lid are only drawn when a camera is inside.
 import { GOAL } from '../match/pitch.js';
+import { ODD } from './quirky2.js';
 const rnd = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647, PI = Math.PI;
 /** floor: ice cobble tile plank clay parquet metro tar pool canvas. room: how far a camera may go {x, z0 far, z1 near, y}. span: metres the match camera sees */
 export const PLACES = {
@@ -15,6 +16,7 @@ export const PLACES = {
   carpark: { n: 2, L: 21, W: 11.6, name: 'The Night Car Park', where: 'Headlights on', floor: 'tar', c: ['#4c5058', '#454850', '#5a5e66'], ln: '#f2d23c', sky: 'towers', time: 'night', wx: ['clear', 'rain'], ball: [0.98, 0.98], span: 24, el: 0.47, room: { x: 19, z0: 13, z1: 13, y: 9 }, build: carpark, ground: '#3a3d46', plane: [70, 60], pic: ['#4c5058', '#f2d23c'] },
   pool: { n: 1, lip: 1.9, L: 16, W: 9.2, name: 'The Empty Pool', where: 'Closed for the winter', floor: 'pool', c: ['#a9dbe4', '#93ced9', '#2f7fa8'], ln: '#ffffff', sky: 'hills', wx: ['clear'], ball: [1.05, 1.04], span: 18.5, el: 0.58, room: { x: 13, z0: 10, z1: 9.5, y: 8 }, build: pool, ground: '', plane: [17.4, 9.2], pic: ['#a9dbe4', '#2f7fa8'] },
   ring: { n: 1, L: 14, W: 9, name: 'The Boxing Ring', where: 'An old gym, one bulb', floor: 'canvas', c: ['#dcd6c6', '#d2cbb9', '#b8402a'], ln: '#1d3566', inside: 'dim', wx: ['clear'], ball: [0.94, 1.08], span: 17.5, el: 0.52, room: { x: 11.4, z0: 9.6, z1: 9, y: 6.4 }, build: ring, ground: '#4a3a30', deck: -1, plane: [15.6, 10.4], pic: ['#dcd6c6', '#b8402a'] },
+  ...ODD,
 };
 export const placesFor = (n) => Object.keys(PLACES).filter((k) => PLACES[k].n === n);
 

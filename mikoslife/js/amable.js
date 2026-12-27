@@ -174,7 +174,7 @@ export function updateAmable(dt){
     A.SO.set(!S.noAlive);const v=!S.noAlive&&!S.indoor&&d<90;if(v!==A.on)setOn(v);if(!v)return;
     K.tickU(dt);A.t+=dt;A.at.tick();for(const k in A.T)A.T[k].tick(dt);for(const k in A.A)A.A[k].tick(dt);for(const a of A.vis)if(a.on)a.tick(dt);else if(a.b&&a.b.slot>=0)a.hide();
     lines(dt);prints(dt);canvas(dt);board(dt);
-    /* the pencil while he draws */if(A.pen||A.mk>3){A.pt=(A.pt||0)-dt;if(A.pt<0){A.pt=0.5+Math.random()*0.9;const a=A.A.ca;snd(Math.random()<0.4?'pencil':'scratch',a.x,a.z,{made:0,vol:0.07,range:9,...(Math.random()<0.6?{made:1}:null)});}}
+    /* the pencil while he draws */if(A.pen||A.mk>3){A.pt=(A.pt||0)-dt;if(A.pt<0){A.pt=0.5+Math.random()*0.9;const a=A.A.ca;const p=Math.random()<0.5;snd(p?'pencil':'scratch',a.x,a.z,{made:p?0:1,vol:0.07,range:9});}}
     /* Miko sits down by the chair: she is drawn too */if(!A.who&&K.dog.sit>0.55&&near(62.9,-2.3,2.0)&&open(8,20.6)&&S.weather!=='rain'){A.mk+=dt;if(A.mk>1)A.A.ca.clip=A.mk%6>4.6?'sitLook':'sitSketch';if(A.mk>9&&A.big.L!=='miko'&&!A.big.st&&!A.next){A.next={L:'miko',sd:7};note('miko');}}else A.mk=0;
     /* the clock's own moments */nc-=dt;if(nc<0){nc=5;const h=CLK.h;if(Math.abs(h-12.05)<0.06)note('noon');if(Math.abs(h-7.3)<0.06)note('morning');if(near(50,0,16)&&A.t>150&&!A.vs){A.vs=1;note('miko');}}
     /* the parasol: folded down its pole, open in the rain */{const m=A.mats[7],w=S.weather==='rain'?1:0;if(m.k!==w||!m.s){m.s=1;m.k+=clamp(w-m.k,-dt*0.7,dt*0.7);const e=smooth(m.k);A.mov.material.userData.uB.value[7].compose(_v.set(m.x,m.y,m.z),_q.identity(),_s.set(0.1+0.9*e,2.3-1.3*e,0.1+0.9*e));}}

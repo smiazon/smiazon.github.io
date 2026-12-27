@@ -1,8 +1,9 @@
-// Ten places to play. Each one says what the ground is made of, how big the stands are, what stands around them and what is on the horizon.
+// The big places to play, ten here and the odd ones in quirky.js. Each one says what the ground is made of, how big the stands are, what stands around them and what is on the horizon.
 // Everything solid around a field is one coloured mesh, built here from boxes, tubes, cones and balls.
 import * as THREE from 'three';
 import { L, W } from '../match/pitch.js';
 import { PLACES } from './places.js';
+import { QUIRKY } from './quirky.js';
 const B = [[14, 11], [11, 0], [14, 11], [14, 11]]; // rows: far, near, left, right (lower, upper)
 /** surf 0 grass 1 sand 2 painted court 3 red earth 4 moon dust. pat 0 stripes 1 squares 2 rings 3 slanted 4 none. c: two ground colours, one accent */
 export const FIELDS = {
@@ -16,13 +17,20 @@ export const FIELDS = {
   snowpark: { name: 'The Mountain Park', where: 'Pines and peaks', surf: 0, pat: 1, rows: [[6, 0], [5, 0], [6, 0], [6, 0]], sky: 'peaks', build: park, ground: '#dfe8ee', c: ['#4f9a58', '#5ca866'] },
   desert: { name: 'The Red Desert', where: 'Warm wind, long shadows', surf: 3, pat: 4, rows: [[5, 0], [4, 0], [5, 0], [5, 0]], sky: 'mesa', build: desert, c: ['#c8643a', '#b8552e', '#8a3a20'], ln: '#fff3dc', ground: '#c06038', wx: ['clear'], ball: [1.08, 1.05] },
   moon: { name: 'The Moon', where: 'Very quiet away fans', surf: 4, pat: 4, rows: [[6, 0], [4, 0], [6, 0], [6, 0]], sky: 'space', build: moon, c: ['#a9abb4', '#9a9ca6', '#74767f'], ln: '#f2d23c', ground: '#8f919a', wx: ['clear'], time: 'night', ball: [1.1, 1.3] },
+  ...QUIRKY,
 };
 export const fieldOf = (id) => PLACES[id] || FIELDS[id] || FIELDS.port;
 
 // ---- the box of bricks
+/** the few things that move, all worked out on the graphics card. 1 bobs on water, 2 turns like a top, 3 rocks from side to side, 4 rises, grows and is gone,
+ *  5 blinks, 6 turns like a wheel, 7 flickers like a flame, 8 flicks and rests, 9 runs down and starts again */
+const MOVE = `attribute vec3 color, aP; attribute vec4 aM; uniform float uT; varying vec3 vC; vec2 rt(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }
+void main() { vec3 p = position, q = p - aP; vC = color; float k = aM.x, a = aM.y, t = uT * aM.z + aM.w;
+  if (k > 0.5) { if (k < 1.5) { q.xy = rt(q.xy, sin(t * 0.8 + 1.0) * min(0.09, a * 0.16)); q.y += sin(t) * a; } else if (k < 2.5) q.xz = rt(q.xz, t); else if (k < 3.5) q.xy = rt(q.xy, sin(t) * a); else if (k < 4.5) { float u = fract(t); q *= pow(max(0.0, sin(u * 3.1416)), 0.7); q.y += a * u; } else if (k < 5.5) vC *= sin(t) > 0.0 ? 1.0 : a; else if (k < 6.5) q.xy = rt(q.xy, t); else if (k < 7.5) { q.y *= 1.0 + a * (sin(t * 7.0) * 0.6 + sin(t * 11.3) * 0.4); q.x += q.y * a * 0.5 * sin(t * 5.0); } else if (k < 8.5) q.xz = rt(q.xz, a * smoothstep(0.86, 0.93, sin(t))); else q.y -= a * fract(t); p = aP + q; }
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`;
 export class Kit {
   constructor(tint, k) { this.v = []; this.c = []; this.t = tint; this.k = k; this.signs = []; }
-  tri(a, b, c, col, k = 1, glow) { const q = new THREE.Color().setStyle(col, THREE.LinearSRGBColorSpace), m = glow ? 1 : this.k * k; for (const p of [a, b, c]) { this.v.push(p[0], p[1], p[2]); this.c.push(q.r * m * this.t.r, q.g * m * this.t.g, q.b * m * this.t.b); } }
+  tri(a, b, c, col, k = 1, glow) { const q = new THREE.Color().setStyle(col, THREE.LinearSRGBColorSpace), m = glow ? 1 : this.k * k; for (const p of [a, b, c]) { this.v.push(p[0], p[1], p[2]); this.c.push(q.r * m * this.t.r, q.g * m * this.t.g, q.b * m * this.t.b); } if (this.mv) (this.mo ||= []).push(this.v.length / 3 - 3, this.mv); }
   quad(a, b, c, d, col, k, glow) { this.tri(a, b, c, col, k, glow); this.tri(a, c, d, col, k, glow); }
   /** x, z the middle, y the bottom */
   box(x, y, z, w, h, d, col, ry = 0, glow = 0) { const s = Math.sin(ry), c = Math.cos(ry), p = (u, v, n) => [x + u * w / 2 * c + n * d / 2 * s, y + v * h, z - u * w / 2 * s + n * d / 2 * c]; const f = [[[-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1], 0.94], [[1, 0, -1], [-1, 0, -1], [-1, 1, -1], [1, 1, -1], 0.62], [[1, 0, 1], [1, 0, -1], [1, 1, -1], [1, 1, 1], 0.72], [[-1, 0, -1], [-1, 0, 1], [-1, 1, 1], [-1, 1, -1], 0.82], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1], 1.08]]; for (const [a, b, e, g, k] of f) this.quad(p(...a), p(...b), p(...e), p(...g), col, k, glow); }
@@ -31,7 +39,9 @@ export class Kit {
   /** a beam between two points */
   bar(a, b, r, col) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), u = new THREE.Vector3(0, 1, 0).cross(d); if (u.length() < 0.1) u.set(1, 0, 0); u.normalize().multiplyScalar(r); const w = d.clone().cross(u), c = [[1, 1], [1, -1], [-1, -1], [-1, 1]], p = (q, [i, j]) => [q[0] + u.x * i + w.x * j, q[1] + u.y * i + w.y * j, q[2] + u.z * i + w.z * j]; for (let i = 0; i < 4; i++) this.quad(p(a, c[i]), p(a, c[(i + 1) % 4]), p(b, c[(i + 1) % 4]), p(b, c[i]), col, 0.75 + (i % 2) * 0.2); }
   sign(text, x, y, z, w, h, bg, fg, ry = 0) { this.signs.push([text, x, y, z, w, h, bg, fg, ry]); }
-  mesh() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.v, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.toneMapped = false; return [g, m]; }
+  /** everything built inside f moves by itself. kind: see MOVE. x y z the point it turns or grows about */
+  go(kind, x, y, z, amp, speed, phase, f) { this.mv = [x, y, z, kind, amp, speed, phase]; f(); this.mv = null; }
+  mesh(time) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.v, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); if (this.mo && time) { const n = this.v.length / 3, P = new Float32Array(n * 3), M = new Float32Array(n * 4); for (let i = 0; i < this.mo.length; i += 2) for (let j = this.mo[i]; j < this.mo[i] + 3; j++) { const q = this.mo[i + 1]; P.set([q[0], q[1], q[2]], j * 3); M.set([q[3], q[4], q[5], q[6]], j * 4); } g.setAttribute('aP', new THREE.BufferAttribute(P, 3)); g.setAttribute('aM', new THREE.BufferAttribute(M, 4)); return [g, new THREE.ShaderMaterial({ uniforms: { uT: time }, side: THREE.DoubleSide, vertexShader: MOVE, fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.0); }' })]; } const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.toneMapped = false; return [g, m]; }
   signMesh(lit) {
     const N = this.signs.length; if (!N) return null; const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d'), v = [], uv = [], R = Math.max(4, Math.ceil(N / 2)), ch = 1024 / R; this.signs.forEach(([t, x, y, z, w, h, bg, fg, ry], i) => { const cx = (i % 2) * 512, cy = (i >> 1) * ch; g.fillStyle = bg; g.fillRect(cx, cy, 512, ch); g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(cx + 10, cy + 8, 492, ch - 16); g.fillStyle = fg; g.font = `italic 900 ${Math.round(ch * 0.56)}px "Avenir Next Condensed", "Arial Narrow", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(cx + 256, cy + ch * 0.53); const mw = g.measureText(t).width, asp = (w / h) / (512 / ch); g.scale(Math.min(1, 450 / (mw / asp)) / asp, 1); g.fillText(t, 0, 0); g.restore(); const s = Math.sin(ry), k = Math.cos(ry), p = (a, b) => [x + a * w / 2 * k, y + b * h, z - a * w / 2 * s]; const u0 = cx / 1024 + 0.002, u1 = (cx + 512) / 1024 - 0.002, v0 = 1 - (cy + ch) / 1024 + 0.002, v1 = 1 - cy / 1024 - 0.002; for (const [a, b, uu, vv] of [[-1, 0, u0, v0], [1, 0, u1, v0], [1, 1, u1, v1], [-1, 0, u0, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) { v.push(...p(a, b)); uv.push(uu, vv); } });
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; const m = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, color: new THREE.Color(1, 1, 1).multiplyScalar(lit) }); m.toneMapped = false; return [geo, m, t];

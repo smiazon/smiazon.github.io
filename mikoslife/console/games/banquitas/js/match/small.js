@@ -4,7 +4,7 @@ import { L, HL, HW, GOAL, SPOT, WALLS } from './pitch.js';
 import { LINE } from '../data/formations.js';
 import { diff, clamp } from './man.js';
 import { MOVE_BY_ID } from './skills.js';
-const rnd = Math.random, ANY = ['stepover', 'feint', 'shuffle', 'ballroll', 'roulette', 'heelchop', 'flipflap', 'nutmeg', 'spinescape', 'elastico', 'fakeshot'];
+const rnd = Math.random, ANY = ['stepover', 'feint', 'shuffle', 'ballroll', 'doublestep', 'roulette', 'heelchop', 'flipflap', 'nutmeg', 'spinescape', 'pivot', 'elastico', 'revelastico', 'fakeshot', 'rabona', 'halo'];
 const inX = (x, e = 0.9) => clamp(x, -HL + e, HL - e), inZ = (z, e = 0.8) => clamp(z, -HW + e, HW - e);
 /** how far away a goal is worth a try */
 export const RANGE = { 7: 17, 5: 11.5, 3: 9.5, 2: 8, 1: 5.6 };

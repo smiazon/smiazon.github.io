@@ -3,6 +3,7 @@
 //   drawHead(ctx, {sp, coat, style, tint}, yaw, {s, pitch, mood})   origin = middle of the skull, one unit = s pixels
 // yaw 0 looks at you, +90 degrees looks to the right of the picture. x is the picture's right when the animal faces you, y up, z out of the face.
 import { BEASTS } from './beasts.js';
+import { ICON_HEADS } from './icons.js'; // private specials; the public copy has an empty list
 export const INK = '#1b1822';
 const N = 44, CA = [], SA = []; for (let i = 0; i < N; i++) { CA.push(Math.cos(i / N * 6.2831853)); SA.push(Math.sin(i / N * 6.2831853)); }
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -39,6 +40,8 @@ class Head {
   both(f) { f(-1); f(1); return this; }
   fn(d, f) { this.L.push({ k: 'f', d, f }); return this; }
   /** a pair of eyes: x,y,z on the head, r size, lid 0..1 how far the lid hangs */
+  /** a ribbon round the head, only in the round (solid.js) */
+  strap() { return this; }
   eyes(x, y, z, r, o = {}) {
     for (const s of [-1, 1]) {
       const P = this.pen, l = Math.hypot(x, z - (o.cz || 0)), nx = s * x / l * (o.side ?? 1), nz = (z - (o.cz || 0)) / l, f = P.D(nx, 0, nz) / Math.hypot(nx, nz);
@@ -171,7 +174,8 @@ export const SPECIES = {
     q.group([[[[0, 0.25, -0.05, 0.78, 0.7, 0.72]], k.a], [[[0, 0, 0.3, 0.62, 0.5, 0.4], [0, -0.42, 0.9, 0.82, 0.5, 0.44]], k.a]], { marks: [[[[0, -0.72, 1.0, 0.92, 0.34, 0.6]], k.b, { d: -9 }]] }); q.both((s) => { round(q, s, 0.56, 0.88, -0.1, 0.19, k.a, k.b); q.part([[s * 0.32, 0.0, 1.05, 0.17, 0.12, 0.14]], k.a, { b: 0.25 }); q.dot(s * 0.32, 0.02, 1.2, 0.07, 0.05); q.part([[s * 0.4, -0.62, 1.28, 0.08, 0.06, 0.04], [s * 0.4, -0.78, 1.28, 0.07, 0.05, 0.04]], '#fbf3e0', { b: 0.25, shade: 0 }); }); q.mouth(0.74, -0.6, 0.55, 1.34, { up: 0.06, gape: 0.44 }); q.eyes(0.44, 0.44, 0.58, 0.22, { lidc: k.c, lid: 0.48 }); } },
 };
 Object.assign(SPECIES, BEASTS);
-export const SPECIES_IDS = Object.keys(SPECIES);
+export const SPECIES_IDS = Object.keys(SPECIES); // the specials are not in the list: they never sit in the crowd
+Object.assign(SPECIES, ICON_HEADS);
 
 // ---- what a player does with their hair
 export const STYLES = {
@@ -185,7 +189,7 @@ export const STYLES = {
   tuft(q, k, t) { q.group([[[[0, 0.82, 0.1, 0.14], [-0.22, 1.3, 0.12, 0.04]], t], [[[0, 0.82, 0.1, 0.14], [0.06, 1.42, 0.1, 0.04]], t], [[[0, 0.82, 0.1, 0.14], [0.32, 1.22, 0.1, 0.04]], t]], { b: 0, shade: 0 }); },
 };
 export const STYLE_IDS = Object.keys(STYLES).filter((s) => s !== 'crown'); // there is one crown and it is taken
-export const NOHAIR = new Set(['heron', 'horse', 'porcupine', 'sheep', 'hare', 'crow', 'pelican', 'goose', 'giraffe', 'moose', 'elephant', 'croc', 'frog', 'sturgeon', 'goat', 'bull']);
+export const NOHAIR = new Set(['heron', 'horse', 'porcupine', 'sheep', 'hare', 'crow', 'pelican', 'goose', 'giraffe', 'moose', 'elephant', 'croc', 'frog', 'sturgeon', 'goat', 'bull', ...Object.keys(ICON_HEADS)]);
 
 export function coatOf(look) { const S = SPECIES[look.sp] || SPECIES.fox, c = S.coats[(look.coat || 0) % S.coats.length]; return { a: c[0], b: c[1], c: c[2], d: c[3] || c[2] }; }
 let SOLID = null; /** solid.js paints them in the round; without it they stay a drawing */ export const useSolid = (f) => { SOLID = f; };

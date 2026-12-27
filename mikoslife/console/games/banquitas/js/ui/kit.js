@@ -52,11 +52,15 @@ export const clubBadge = (id, cls) => { if (id === 'miko') return badge({ icon: 
 const FLAG = [['#1d4f9c', '#ffffff', 0], ['#3a3e48', '#e0a030', 1], ['#c62c3a', '#ffffff', 2], ['#2f9fd0', '#f7e3a1', 0], ['#e2632c', '#fff3dc', 1], ['#5a3f8c', '#f2d23c', 2], ['#1c1c22', '#d03a40', 0], ['#2e7d4a', '#ffffff', 1]];
 /** the flag of the quarter of town a player comes from */
 export const flag = (q) => { if (!q) return ''; const f = FLAG[Math.max(0, QUARTERS.indexOf(q))]; return `<svg class="fl" viewBox="0 0 30 20"><path fill="${f[0]}" d="M0 0h30v20H0z"/><path fill="${f[1]}" d="${f[2] === 0 ? 'M0 7h30v6H0z' : f[2] === 1 ? 'M11 0h8v20h-8z' : 'M0 0l30 20h-9L0 6zM30 0L0 20h9L30 6z'}"/></svg>`; };
+/** his stars: skill moves, and the weak foot */
+export const STAR = '<svg viewBox="0 0 20 20"><path d="M10 1.300l2.700 5.500 6 .9-4.350 4.200 1 6L10 15.100 4.650 17.900l1-6L1.300 7.700l6-.9z"/></svg>';
+export const starline = (n, t = '') => `<span class="str${n > 5 ? ' six' : ''}"${t ? ` title="${t}"` : ''}>${Array.from({ length: Math.max(5, n) }, (_, i) => STAR.replace('<svg', `<svg class="${i < n ? 'y' : ''}"`)).join('')}</span>`;
+export const starRow = (p) => (p.pos === 'GK' && !p.magic ? (p.legend ? 'Old days' : '') : `<span class="two2"><u>${p.skill}${STAR} Skill</u><u>${p.weak || 3}${STAR} Weak</u></span>`);
 /** a player's card. back: starts face down, turn it with flip() */
 export function card(p, o = {}) {
   if (p.magic) return royal(o);
-  const c = el('div', `card t-${p.tier}${p.rare ? ' rare' : ''} ${o.cls || ''}`); if (o.f) c.classList.add('f'); if (o.back) c.classList.add('down'); const nm = p.pos === 'GK' ? GKNAME : STATNAME;
-  c.innerHTML = `<div class="ci"><div class="fr"><div class="cbg"><i></i></div>${pic(p)}<div class="ov"><b>${p.ovr}</b><span>${o.pos || p.pos}</span>${clubBadge(p.club)}${flag(p.quarter)}</div><div class="cn">${esc(p.name)}</div><div class="cs">${[0, 3, 1, 4, 2, 5].map((i) => `<span><b>${p.st[STATS[i]]}</b>${nm[STATS[i]]}</span>`).join('')}</div><div class="cf">${p.legend ? 'Old days' : p.tier === 'hour' ? 'Golden hour' : '&#9733;'.repeat(p.skill)}</div><u class="sh"></u></div><div class="bk"><div class="cbg"><i></i></div><img src="art/ball.webp" alt=""></div></div>`; c.p = p; return c;
+  const c = el('div', `card t-${p.tier}${p.icon === 'king' ? ' king' : ''}${p.rare ? ' rare' : ''} ${o.cls || ''}`); if (o.f) c.classList.add('f'); if (o.back) c.classList.add('down'); const nm = p.pos === 'GK' ? GKNAME : STATNAME;
+  c.innerHTML = `<div class="ci"><div class="fr"><div class="cbg"><i></i></div>${pic(p)}<div class="ov"><b>${p.ovr}</b><span>${o.pos || p.pos}</span>${clubBadge(p.club)}${flag(p.quarter)}</div><div class="cn">${esc(p.name)}</div><div class="cs">${[0, 3, 1, 4, 2, 5].map((i) => `<span><b>${p.st[STATS[i]]}</b>${nm[STATS[i]]}</span>`).join('')}</div><div class="cf">${starRow(p)}</div>${p.icon && p.line ? `<i class="ln">${esc(p.line)}</i>` : ''}<u class="sh"></u></div><div class="bk"><div class="cbg"><i></i></div><img src="art/ball.webp" alt=""></div></div>`; c.p = p; return c;
 }
 export function flip(c, loud = 1) { if (!c.classList.contains('down')) return; if (c.turn) { c.classList.remove('down'); c.turn(0); c.burst(60); if (loud) SFX.flip(); return; } c.classList.remove('down'); c.classList.add('turned'); if (loud) SFX.flip(); }
 /** a small card for the pitch and the bench */

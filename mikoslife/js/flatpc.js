@@ -16,6 +16,9 @@
 //  Round 3 (2026-12-05): Background on both, six wallpapers each, drawn here and different per desk; saved (miko.desks), on the room's monitor too.
 //  Round 4 (2026-12-12, the owner): Mark's is a late-2000s Mac (a menu bar, a glass dock that swells under the pointer, an aurora), Emily's a 2001 XP
 //  (the blue taskbar, a start menu, a green hill); the owner's two pictures when they're here (assets/desktops), our own painted ones when not.
+//  Round 5 (2026-12-27, the owner: "simpler and better, maybe glossy with liquid glass"): every window, icon, bar, menu and app on both is one kit of glass
+//  (js/pc/glass.js: panes showing the wallpaper soft behind them, a lit rim, pill buttons, coloured glass tiles), light on hers, dark on his. Fewer controls, one main action an app
+//  (key names wait in the tips). The controls name themselves as they're drawn (G.hits) and the pointer reads that; the glass is painted once and kept.
 // ============================================================================
 import { S, THREE, camera, clamp, damp, FLATU, renderer, scene } from './core.js';
 import { APT, maskAt, M as MM, LANDMARKS } from './world.js';
@@ -29,6 +32,8 @@ import { createConsole } from './tvconsole.js';
 import { has as hasMedia } from './media.js';
 import { onWipe } from './save.js';
 import { a4App, a4Icon } from './pc/a4.js';
+import { G, shade, TILES, SANS, MONO, begin, wallOf, lumAt, ink, ez, ezSet, hit, hitAt, say, wid, clip, dropPanes, panel, panelSlide, edge, film, pane, gelS, soft, button, round, seg, stepper, slider, field, card, swatch, ring, tips, tipBox, paw, glyph, tile, grad, mix, fade, mkc, rr } from './pc/glass.js';/* (the glass both computers are made of) */
+import './flatkeep.js';/* (the flat's things keep their colours under every look) */
 import { STAGE_APP } from './pc/creativestage.js';/* (Creative Stage, Mark's: a little arena concert) */
 
 const PI = Math.PI, LW = 960, LH = 540, SEAT_Y = 0.52;
@@ -38,12 +43,11 @@ const W = (u, y, v, o) => APT.group.localToWorld(o.set(u, APT.fy + y, v));
 const PCS = {
   emily: { id: 'emily', owner: 'Emily', mon: [7.2955, 1.1, 8.95], w: 0.56, h: 0.31, chair: [8.18, 8.95], icons: ['sheets', 'zoomies', 'makko', 'a4', 'bg'], win: null, sel: 0, winT: 0 },
   mark: { id: 'mark', owner: 'Mark', mon: [7.2965, 1.12, 7.85], w: 0.53, h: 0.3, chair: [8.18, 7.65], icons: ['beats', 'keys', 'dev', 'pixels', 'term', 'stage', 'a4', 'bg'], win: null, sel: 0, winT: 0 } };
-const NAME = { stage: 'Creative Stage', a4: 'A4', sheets: 'Sheets', zoomies: 'Zoomies', beats: 'Beats', makko: 'Makko Snacks', keys: 'Keys', dev: "Miko's Life (dev)", pixels: 'Pixels', term: 'Terminal', bg: 'Background' };
-const ipos = (P, i) => [8, 10 + i * 84];/* (an icon's cell on Emily's desktop, 76 wide: Mark's live in his dock) */
-const MONO = '"SF Mono", Menlo, Consolas, monospace';/* (code, the log and the terminal only: they're the screen's own content) */
+const NAME = { stage: 'Creative Stage', a4: 'A4', sheets: 'Sheets', zoomies: 'Zoomies', beats: 'Beats', makko: 'Makko Snacks', keys: 'Keys', dev: "Miko's Life", pixels: 'Pixels', term: 'Terminal', bg: 'Background' };
+const ACC = { stage: '#d8ff3a', a4: '#9a5cff', sheets: '#16995a', zoomies: '#f2802a', beats: '#ff5f6d', makko: '#d8343c', keys: '#9b7bff', dev: '#19c2b0', pixels: '#5b7cff', term: '#5fd68a', bg: '#2f8cff' };/* (one accent an app) */
 export const PC = { open: false, cur: null, t: 0, built: false, from: null, k: 1, dirty: true, toast: '', toastT: 0, inT: 0 };
-// a window: where it sits on the 960×540 desktop
-const WX = 150, WY = 38, WW = 790, WH = 484, BY = WY + 30, BH = WH - 30;
+// a window: where it sits on the 960×540 desktop (its header HH tall, its body BY..BY + BH; each desk shifts it: wdx, wdy), the card inset in it
+const WX = 150, WY = 42, WW = 790, WH = 464, WR = 22, HH = 44, BY = WY + HH, BH = WH - HH, CXI = WX + 8, CWI = WW - 16, CHI = BH - 8;
 
 // ---------------------------------------------------------------- sound: one bus into the game's effects (silent with the sound off)
 const OUT = { ctx: null, main: null, beats: null };
@@ -58,12 +62,12 @@ const mb = (L, vol = 0.03) => { const o = out(); return !!o && recSeq(L, { vol, 
 
 // ---------------------------------------------------------------- the view: the desktop over the room
 const css = document.createElement('style'); css.textContent = `
-#pcview{position:fixed;inset:0;z-index:7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(14,12,10,.58);opacity:0;transition:opacity .45s var(--ek-ease,ease);user-select:none;-webkit-user-select:none;touch-action:none}
+#pcview{position:fixed;inset:0;z-index:7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(14,12,16,.6);opacity:0;transition:opacity .45s var(--ek-ease,ease);user-select:none;-webkit-user-select:none;touch-action:none}
 #pcview.on{display:flex}#pcview.in{opacity:1}
-#pcview .scr{position:relative;padding:9px;background:#101114;border-radius:7px;box-shadow:0 1px 2px rgba(0,0,0,.4),0 22px 60px rgba(0,0,0,.45)}
-#pcview canvas{display:block;border-radius:2px;cursor:default}
-#pcview .ph span{display:inline-flex;align-items:center;gap:7px;margin:0 9px}#pcview .ph b{font:600 10.5px/1 var(--ek-sans,sans-serif);letter-spacing:.06em;padding:4px 6px 3px;border:1px solid currentColor;border-radius:3px 5px 4px 4px}
-#pcview .ph{font:400 12px/1 var(--ek-sans,sans-serif);letter-spacing:.04em;color:var(--ek-ink,#1f1d1a);background:var(--ek-sheet,#efebe2);border:1px solid var(--ek-rule);box-shadow:var(--ek-slip);border-radius:2px;padding:8px 13px;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
+#pcview .scr{position:relative;padding:9px;background:linear-gradient(#26272d,#0e0f13);border-radius:19px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 1px 2px rgba(0,0,0,.4),0 24px 70px rgba(0,0,0,.5)}
+#pcview canvas{display:block;border-radius:11px;cursor:default}
+#pcview .ph span{display:inline-flex;align-items:center;gap:7px;margin:0 9px}#pcview .ph b{font:600 11px/1 var(--ek-sans,sans-serif);letter-spacing:.02em;padding:5px 8px 4px;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);border-radius:8px}
+#pcview .ph{font:500 12.5px/1 var(--ek-sans,sans-serif);color:#fff;background:rgba(40,40,50,.72);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),inset 0 1px 0 rgba(255,255,255,.28),0 8px 24px rgba(0,0,0,.3);border-radius:999px;padding:8px 12px;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
 `; document.head.appendChild(css);
 const VIEW = document.createElement('div'); VIEW.id = 'pcview'; VIEW.innerHTML = '<div class="scr"><canvas width="960" height="540"></canvas></div><div class="ph"></div>'; document.body.appendChild(VIEW);
 const CV = VIEW.querySelector('canvas'), CX = CV.getContext('2d'), PH = VIEW.querySelector('.ph');
@@ -72,10 +76,9 @@ const capsHint = s => s.split(' · ').map(p => { const i = p.indexOf(' '), k = i
 function sizeView() { const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(Math.max(280, Math.min(innerWidth - 50, (innerHeight - 110) * 16 / 9, 1400))), h = Math.round(w * 9 / 16);
   CV.style.width = w + 'px'; CV.style.height = h + 'px'; const bw = Math.round(w * dpr), bh = Math.round(h * dpr); if (CV.width !== bw || CV.height !== bh) { CV.width = bw; CV.height = bh; } PC.k = bw / LW; PC.dirty = true; }
 addEventListener('resize', () => { if (PC.open) sizeView(); });
-try { for (const f of ['italic 400 15px Literata', '400 15px Literata', '500 12px Inter', '700 12px Inter', '400 12px Inter', '600 12px Inter']) document.fonts.load(f); } catch (e) {}
+try { for (const f of ['500 12px Inter', '600 12px Inter', '700 12px Inter', '500 12px "JetBrains Mono"']) document.fonts.load(f); } catch (e) {}
 
 // ---------------------------------------------------------------- drawing kit
-const rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };
 const ell = (c, x, y, rx, ry, rot = 0) => { c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot, 0, PI * 2); };
 function txt(c, s, x, y, f, col, al = 'left', bl = 'middle') { c.font = f; c.fillStyle = col; c.textAlign = al; c.textBaseline = bl; c.fillText(s, x, y); }
 function wrap(c, s, maxW) { const ws = s.split(' '), L = []; let cur = ''; for (const w of ws) { const t = cur ? cur + ' ' + w : w; if (cur && c.measureText(t).width > maxW) { L.push(cur); cur = w; } else cur = t; } if (cur) L.push(cur); return L; }
@@ -85,50 +88,39 @@ const spoken = (h = hourNow()) => { const H = Math.floor(h), m = Math.floor((h -
 // the Makko's logo (the owner's own, assets/logos, personal use; a drawn mark without it)
 const LOGO = { im: null, ok: false }; try { if (hasMedia('assets/logos/makkos.jpg')) { LOGO.im = new Image(); LOGO.im.onload = () => { LOGO.ok = true; PC.dirty = true; }; LOGO.im.src = 'assets/logos/makkos.jpg'; } } catch (e) {}
 
-function icon(c, id, x, y, s) { c.save(); rr(c, x, y, s, s, s * 0.22); c.clip();
-  if (id === 'sheets') { c.fillStyle = '#1f8f55'; c.fillRect(x, y, s, s); c.fillStyle = '#fff'; c.fillRect(x + s * 0.22, y + s * 0.18, s * 0.56, s * 0.64); c.fillStyle = '#1f8f55'; for (let i = 1; i < 4; i++) c.fillRect(x + s * 0.22, y + s * (0.18 + i * 0.16), s * 0.56, s * 0.03); c.fillRect(x + s * 0.47, y + s * 0.18, s * 0.03, s * 0.64); }
-  else if (id === 'zoomies') { c.fillStyle = '#f2a93b'; c.fillRect(x, y, s, s); c.fillStyle = '#fffaf0'; rr(c, x + s * 0.16, y + s * 0.2, s * 0.68, s * 0.48, s * 0.12); c.fill(); c.beginPath(); c.moveTo(x + s * 0.3, y + s * 0.66); c.lineTo(x + s * 0.26, y + s * 0.82); c.lineTo(x + s * 0.44, y + s * 0.67); c.fill();
-    c.fillStyle = '#e07a2a'; ell(c, x + s * 0.5, y + s * 0.5, s * 0.1, s * 0.08); c.fill(); for (const [dx, dy] of [[-0.12, -0.08], [-0.04, -0.14], [0.04, -0.14], [0.12, -0.08]]) { ell(c, x + s * (0.5 + dx), y + s * (0.41 + dy), s * 0.035, s * 0.045); c.fill(); } }
-  else if (id === 'beats') { c.fillStyle = '#231b34'; c.fillRect(x, y, s, s); const C = ['#f07a5a', '#f2c628', '#5ac8c0', '#f0a0b8', '#7ac860', '#b08af0', '#e8a050', '#7ac0f0', '#f07a5a']; for (let i = 0; i < 9; i++) { c.fillStyle = (i * 5) % 3 === 0 ? C[i] : 'rgba(255,255,255,.14)'; rr(c, x + s * (0.18 + (i % 3) * 0.23), y + s * (0.18 + ((i / 3) | 0) * 0.23), s * 0.18, s * 0.18, s * 0.04); c.fill(); } }
-  else if (id === 'keys') { c.fillStyle = '#2a2140'; c.fillRect(x, y, s, s); c.fillStyle = '#f4efe6'; for (let i = 0; i < 5; i++) c.fillRect(x + s * (0.14 + i * 0.148), y + s * 0.36, s * 0.13, s * 0.48); c.fillStyle = '#14121c'; for (const i of [0, 1, 3]) c.fillRect(x + s * (0.235 + i * 0.148), y + s * 0.36, s * 0.08, s * 0.28);
-    c.fillStyle = '#f0a0b8'; for (let i = 0; i < 4; i++) c.fillRect(x + s * (0.16 + i * 0.18), y + s * (0.14 + (i % 2) * 0.06), s * 0.14, s * 0.06); }
-  else if (id === 'dev') { c.fillStyle = '#1c1d26'; c.fillRect(x, y, s, s); c.fillStyle = '#2fc4b2'; c.fillRect(x, y, s, s * 0.18); c.strokeStyle = '#f2c628'; c.lineWidth = s * 0.06; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + s * 0.3, y + s * 0.42); c.lineTo(x + s * 0.18, y + s * 0.58); c.lineTo(x + s * 0.3, y + s * 0.74); c.moveTo(x + s * 0.7, y + s * 0.42); c.lineTo(x + s * 0.82, y + s * 0.58); c.lineTo(x + s * 0.7, y + s * 0.74); c.stroke();
-    c.fillStyle = '#c8703a'; ell(c, x + s * 0.5, y + s * 0.6, s * 0.12, s * 0.11); c.fill(); c.fillStyle = '#d8343c'; c.beginPath(); c.moveTo(x + s * 0.38, y + s * 0.55); c.quadraticCurveTo(x + s * 0.5, y + s * 0.34, x + s * 0.62, y + s * 0.55); c.fill(); c.lineCap = 'butt'; }
-  else if (id === 'pixels') { const C = ['#d8343c', '#f2c628', '#7ac860', '#2fc4b2', '#4a5ad8', '#b08af0', '#f07a5a', '#f4efe6', '#14121c']; c.fillStyle = '#14121c'; c.fillRect(x, y, s, s); for (let i = 0; i < 16; i++) { c.fillStyle = C[(i * 7 + (i >> 2)) % 9]; c.fillRect(x + s * (0.12 + (i % 4) * 0.19), y + s * (0.12 + (i >> 2) * 0.19), s * 0.18, s * 0.18); } }
-  else if (id === 'term') { c.fillStyle = '#101114'; c.fillRect(x, y, s, s); c.strokeStyle = '#7ac860'; c.lineWidth = s * 0.06; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + s * 0.22, y + s * 0.34); c.lineTo(x + s * 0.38, y + s * 0.48); c.lineTo(x + s * 0.22, y + s * 0.62); c.stroke(); c.fillStyle = '#ece8f4'; c.fillRect(x + s * 0.44, y + s * 0.6, s * 0.3, s * 0.06); c.lineCap = 'butt'; }
-  else if (id === 'stage') STAGE_APP.icon(c, x, y, s);
-  else if (id === 'a4') a4Icon(c, x, y, s);/* (A4, js/pc/a4.js) */
-  else if (id === 'bg') { c.fillStyle = '#7ac0f0'; c.fillRect(x, y, s, s); c.fillStyle = '#f6e6a0'; ell(c, x + s * 0.68, y + s * 0.32, s * 0.11, s * 0.11); c.fill(); c.fillStyle = '#3d6e44'; c.beginPath(); c.moveTo(x, y + s * 0.78); c.quadraticCurveTo(x + s * 0.3, y + s * 0.45, x + s * 0.6, y + s * 0.72); c.quadraticCurveTo(x + s * 0.8, y + s * 0.58, x + s, y + s * 0.7); c.lineTo(x + s, y + s); c.lineTo(x, y + s); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = s * 0.05; rr(c, x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76, s * 0.06); c.stroke(); }
-  else if (id === 'makko') { if (LOGO.ok) { const im = LOGO.im, a = Math.min(im.width, im.height); c.drawImage(im, (im.width - a) / 2, (im.height - a) / 2, a, a, x, y, s, s); }
-    else { c.fillStyle = '#c8282e'; c.fillRect(x, y, s, s); txt(c, 'M', x + s / 2, y + s * 0.47, `italic 600 ${s * 0.56}px Fraunces, Georgia, serif`, '#fff3e0', 'center'); c.fillStyle = '#fff3e0'; rr(c, x + s * 0.3, y + s * 0.74, s * 0.4, s * 0.07, s * 0.035); c.fill(); for (const e of [0.3, 0.7]) for (const f of [-1, 1]) { ell(c, x + s * e, y + s * (0.775 + f * 0.035), s * 0.045, s * 0.045); c.fill(); } } }
-  c.restore(); }
+// the app tiles (js/pc/glass.js paints each once as coloured glass): a white sign in a 100 × 100 box; Makko's and A4's keep their own faces
+const ball = (c, x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0.1, r), 0, PI * 2); };
+const bar5 = (c, x, y, w, h, a = 1, r = 4) => { c.fillStyle = `rgba(255,255,255,${a})`; rr(c, x, y, w, h, r); c.fill(); };
+Object.assign(TILES, {
+  sheets: { col: ['#3ccf86', '#0d8a4e'], draw(c) { bar5(c, 24, 25, 24, 15, 1); bar5(c, 52, 25, 24, 15, 0.72); for (const y of [44, 63]) { bar5(c, 24, y, 24, 15, 0.86); bar5(c, 52, y, 24, 15, 0.52); } } },
+  zoomies: { col: ['#ffb64a', '#ee6f1e'], draw(c) { c.fillStyle = '#fff'; rr(c, 20, 24, 60, 46, 17); c.fill(); c.beginPath(); c.moveTo(32, 64); c.lineTo(29, 82); c.lineTo(50, 68); c.fill(); c.shadowColor = 'transparent'; paw(c, 50, 49, 18, '#f0802a'); } },
+  beats: { col: ['#ff9a6a', '#f03e6a'], draw(c) { for (let i = 0; i < 9; i++) bar5(c, 23 + (i % 3) * 19, 23 + ((i / 3) | 0) * 19, 15.5, 15.5, [1, 0.42, 0.42, 0.42, 1, 0.42, 1, 0.42, 1][i], 4.6); } },
+  keys: { col: ['#b99bff', '#6a48e6'], draw(c) { for (let i = 0; i < 4; i++) bar5(c, 21 + i * 14.8, 26, 13, 50, 1, 4); c.shadowColor = 'transparent'; c.fillStyle = '#4a30b0'; for (const i of [0, 2]) { rr(c, 30 + i * 14.8, 26, 9.4, 29, [0, 0, 4, 4]); c.fill(); } } },
+  dev: { col: ['#3fe0cc', '#0b8f92'], draw(c) { c.strokeStyle = '#fff'; c.lineWidth = 8; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(35, 33); c.lineTo(20, 50); c.lineTo(35, 67); c.moveTo(65, 33); c.lineTo(80, 50); c.lineTo(65, 67); c.stroke(); paw(c, 50, 51, 11.5, '#fff'); } },
+  pixels: { col: ['#7f9cff', '#3f46d8'], draw(c) { c.shadowBlur = 0; ['..x.x..', 'x.....x', '..xxx..', '.xxxxx.', '.xx.xx.'].forEach((s, y) => [...s].forEach((q, x) => { if (q === 'x') bar5(c, 21 + x * 8.4, 29 + y * 8.4, 7.4, 7.4, 1, 1.6); })); } },
+  term: { col: ['#5a5f6e', '#1b1d26'], draw(c) { c.strokeStyle = '#7ef0a8'; c.lineWidth = 8; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(27, 34); c.lineTo(43, 49); c.lineTo(27, 64); c.stroke(); bar5(c, 49, 60, 25, 8, 1); } },
+  stage: { col: ['#4a2a9a', '#150c30'], draw(c) { c.shadowColor = 'transparent'; for (const [col, u, v] of [['255,90,192', 26, 30], ['90,232,255', 50, 50], ['255,216,74', 74, 70]]) { c.fillStyle = grad(c, 0, 24, 0, 78, [[0, `rgba(${col},1)`], [1, `rgba(${col},.12)`]]); c.beginPath(); c.moveTo(u - 3, 25); c.lineTo(u + 3, 25); c.lineTo(v + 17, 76); c.lineTo(v - 17, 76); c.fill(); }
+    bar5(c, 18, 19, 64, 6, 1, 3); c.fillStyle = '#fff'; for (let i = 0; i < 6; i++) { ball(c, 20 + i * 12, 81, 3.6); c.fill(); } } },
+  a4: { col: ['#ffffff', '#e6dff2'], full: true, draw(c) { a4Icon(c, 0, 0, 100); } },
+  bg: { col: ['#7cc8ff', '#2a7bea'], draw(c) { c.shadowBlur = 0; c.fillStyle = '#fff6c8'; ball(c, 68, 33, 10); c.fill(); c.fillStyle = 'rgba(255,255,255,.62)'; c.beginPath(); c.moveTo(-2, 74); c.quadraticCurveTo(30, 40, 62, 72); c.quadraticCurveTo(82, 56, 102, 68); c.lineTo(102, 102); c.lineTo(-2, 102); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-2, 88); c.quadraticCurveTo(48, 58, 102, 90); c.lineTo(102, 102); c.lineTo(-2, 102); c.fill(); } },
+  makko: { col: ['#ff5a52', '#b81a22'], full: true, draw(c) { if (LOGO.ok) { const im = LOGO.im, a = Math.min(im.width, im.height); c.drawImage(im, (im.width - a) / 2, (im.height - a) / 2, a, a, 0, 0, 100, 100); } else txt(c, 'M', 50, 53, 'italic 600 62px Fraunces, Georgia, serif', '#fff3e0', 'center'); } } });
 
-// ---------------------------------------------------------------- the desktops: the wallpaper (cached a size at a time), Mark's menu bar and dock, Emily's icons, taskbar and
-//  start menu, the window, a note. Our own art throughout (a paw for a logo); system faces only (Lucida Grande on his, Tahoma on hers)
-const MACF = '"Lucida Grande", "Lucida Sans Unicode", "Helvetica Neue", Helvetica, Arial, sans-serif', XPF = 'Tahoma, Verdana, "Segoe UI", sans-serif';
-const isMac = P => P.id === 'mark', XDY = 16, wdy = P => isMac(P) ? 0 : XDY;/* (Emily's windows sit 16 higher, clear of her taskbar) */
-const MB = 22, TB = 30, TBY = LH - TB, DKR = 398;/* the menu bar, the taskbar, the top of the dock's strip (redrawn alone while it moves) */
+// ---------------------------------------------------------------- the desktops: the wallpaper (cached a size at a time), Mark's bar on top and his dock, Emily's icons, her bar
+//  below and its menu, the window, a note. The same glass on both (js/pc/glass.js), light on hers, dark on his; our own art throughout (a paw for a logo)
+const isMac = P => P.id === 'mark', wdx = P => isMac(P) ? 65 : 0, wdy = P => isMac(P) ? -8 : 30;/* (his windows stand in the middle; hers beside her icons, clear of the bar) */
+const TB = 44, TBY = LH - TB - 12, DKR = 398;/* her bar, the top of the dock's strip (redrawn alone while it moves) */
 const BGC = {};
-function wallpaper(P, c) { WPS[P.id][WP[P.id]][1](c); }/* (the one chosen in Background, below) */
-function bgLayer(P) { const k = PC.k, key = P.id + CV.width + 'x' + CV.height + (LOGO.ok ? 'L' : '') + 'w' + WP[P.id] + wpVer(P.id, WP[P.id]); if (BGC[P.id] && BGC[P.id].key === key) return BGC[P.id].cv;
-  const cv = document.createElement('canvas'); cv.width = CV.width; cv.height = CV.height; const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); wallpaper(P, c); if (!isMac(P)) xpDesk(c, P);
-  BGC[P.id] = { key, cv }; return cv; }
+function bgLayer(P) { const k = PC.k, key = P.id + CV.width + 'x' + CV.height + 'w' + WP[P.id] + wpVer(P.id, WP[P.id]); if (BGC[P.id] && BGC[P.id].key === key) return BGC[P.id].cv;
+  const cv = mkc(CV.width, CV.height), c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); WPS[P.id][WP[P.id]][1](c); BGC[P.id] = { key, cv }; return cv; }/* (the one chosen in Background, below) */
 const clk = () => clockStr().toUpperCase();
-function paw(c, x, y, r, col) { c.fillStyle = col; ell(c, x, y + r * 0.32, r * 0.6, r * 0.48); c.fill(); for (const [dx, dy] of [[-0.66, -0.2], [-0.24, -0.62], [0.24, -0.62], [0.66, -0.2]]) { ell(c, x + dx * r, y + dy * r, r * 0.22, r * 0.27); c.fill(); } }
+function frameFor(P, k, live) { const i = WP[P.id]; begin({ id: P.id, k, live, dark: isMac(P), acc: ACC[P.win] || '#2f8cff', W: wallOf(P.id, i + wpVer(P.id, i), () => wpCv(P.id, i, 480, 270, 'g')) }); }
 
-// Mark's menu bar: a paw for a logo, the app in bold, the menus; on the right a few status marks, his name, the game's hour
-function macBar(c, P) { c.fillStyle = grad(c, 0, 0, 0, MB, [[0, 'rgba(248,248,250,.92)'], [1, 'rgba(214,214,220,.88)']]); c.fillRect(0, 0, LW, MB); c.fillStyle = 'rgba(40,40,50,.45)'; c.fillRect(0, MB, LW, 1);
-  paw(c, 21, 11, 8, '#26262c'); let x = 42; const f = w => `${w} 13px ${MACF}`, ink = '#141418', cy = MB / 2 + 0.5;
-  for (const [s, w] of [[P.win ? NAME[P.win] : 'Desktop', 700], ...['File', 'Edit', 'View', 'Go', 'Window', 'Help'].map(m => [m, 400])]) { txt(c, s, x, cy, f(w), ink); x += c.measureText(s).width + 19; }
-  let r = LW - 14; const t = clk(); txt(c, t, r, cy, f(400), ink, 'right'); r -= c.measureText(t).width + 18; txt(c, P.owner, r, cy, f(400), ink, 'right'); r -= c.measureText(P.owner).width + 20;
-  c.strokeStyle = c.fillStyle = '#26262c'; c.lineWidth = 1.3; c.lineCap = 'round';
-  c.strokeRect(r - 22.5, 6.5, 19, 9); c.fillRect(r - 3, 9, 2, 4); c.fillRect(r - 21, 8, 12, 6); r -= 36;/* (a battery) */
-  c.beginPath(); c.moveTo(r - 14, 9); c.lineTo(r - 11, 9); c.lineTo(r - 7, 5.5); c.lineTo(r - 7, 16.5); c.lineTo(r - 11, 13); c.lineTo(r - 14, 13); c.closePath(); c.fill(); for (const q of [3.5, 6.5]) { c.beginPath(); c.arc(r - 6, 11, q, -0.8, 0.8); c.stroke(); } r -= 30;/* (a speaker) */
-  for (const q of [3, 6.5, 10]) { c.beginPath(); c.arc(r - 9, 16, q, -PI * 0.75, -PI * 0.25); c.stroke(); } c.lineCap = 'butt'; c.lineWidth = 1; }/* (a signal fan) */
+// Mark's bar: the paw, the app's name; his name and the game's hour
+function macBar(c, P) { panel(c, 'bar', 8, 8, 944, 28, 14); paw(c, 27, 22, 8, '#fff'); say(c, P.win ? NAME[P.win] : 'Desktop', 44, 22, 13, 600); const t = clk(); say(c, t, 936, 22, 13, 600, G.T.ink, 'right'); say(c, P.owner, 936 - wid(c, t, 13, 600) - 16, 22, 13, 500, G.T.ink2, 'right'); }
 
-// Mark's dock: a glass shelf, his apps standing on it, swelling round the pointer (or the chosen one, from the keys: a cosine over two neighbours, the
-// nearest 1.5×, eased), a glowing dot under what's open, each icon's reflection in the glass; a click or Enter bounces it open. It slides away under a window.
-const DK = { S: 44, G: 9, m: [], mx: null, kb: true, hide: 0, bi: -1, bt: 0, dirty: false }, DKY = LH - 14;/* (DKY: where the icons stand) */
+// Mark's dock: a shelf of glass, his apps on it, swelling round the pointer (or the chosen one, from the keys: a cosine over two neighbours, the
+// nearest 1.5×, eased), a light under what's open; a click or Enter bounces it open. It slides away under a window.
+const DK = { S: 48, G: 10, m: [], mx: null, kb: true, hide: 0, bi: -1, bt: 0, dirty: false }, DKY = LH - 20;/* (DKY: where the icons stand) */
 const dkC = (P, i) => LW / 2 + (i - (P.icons.length - 1) / 2) * (DK.S + DK.G);/* (an icon's centre at rest) */
 function dockLay(P) { const n = P.icons.length; if (DK.m.length !== n) DK.m = Array(n).fill(1); let tot = DK.G * (n - 1); for (const m of DK.m) tot += DK.S * m; let x = LW / 2 - tot / 2; const L = [];
   for (let i = 0; i < n; i++) { const s = DK.S * DK.m[i]; L.push([x + s / 2, s]); x += s + DK.G; } return { L, x0: LW / 2 - tot / 2, x1: LW / 2 + tot / 2 }; }
@@ -136,107 +128,72 @@ function dockTick(P, dt) { const n = P.icons.length; if (DK.m.length !== n) DK.m
   const fx = DK.bi >= 0 ? dkC(P, DK.bi) : DK.mx !== null ? DK.mx : DK.kb && !P.win ? dkC(P, P.sel) : null;
   for (let i = 0; i < n; i++) { const d = fx === null ? 9 : Math.abs(fx - dkC(P, i)) / (DK.S + DK.G), t = 1 + (d < 2.5 ? 0.25 * (1 + Math.cos(PI * d / 2.5)) : 0), m0 = DK.m[i];
     DK.m[i] = Math.abs(m0 - t) < 0.003 ? t : damp(m0, t, 14, dt); if (DK.m[i] !== m0) ch = true; }
-  if (DK.bi >= 0) { DK.bt += dt; ch = true; if (DK.bt > 0.55) { const id = P.icons[DK.bi]; DK.bi = -1; openWin(P, id); } }/* (the bounce, then the window) */
+  if (DK.bi >= 0) { DK.bt += dt; ch = true; if (DK.bt > 0.42) { const id = P.icons[DK.bi]; DK.bi = -1; openWin(P, id); } }/* (the bounce, then the window) */
   if (ch) DK.dirty = true; }
 function dockLaunch(P, i) { if (DK.bi >= 0 || P.win) return; P.sel = i; DK.bi = i; DK.bt = 0; }
 function dockAt(P, x, y) { if (DK.hide > 0.5) return -1; const { L } = dockLay(P); for (let i = 0; i < L.length; i++) { const [cx, s] = L[i]; if (Math.abs(x - cx) < s / 2 + DK.G / 2 && y > DKY - s - 4 && y < LH) return i; } return -1; }
 const dockOpen = (P, id) => id === P.win || (id === 'beats' && BT.play) || (DK.bi >= 0 && P.icons[DK.bi] === id);
-function drawDock(c, P, live) { const hide = live ? DK.hide : P.win ? 1 : 0; if (hide >= 1) return; const { L, x0, x1 } = dockLay(P), bk = DKY - 10, fr = LH - 5, ax = x0 - 14, bx = x1 + 14, sp = 12;
-  const bo = i => DK.bi === i && live ? Math.abs(Math.sin(DK.bt / 0.55 * PI * 2)) * 18 * (1 - DK.bt / 0.7) : 0;
-  const shelf = () => { c.beginPath(); c.moveTo(ax, bk); c.lineTo(bx, bk); c.lineTo(bx + sp, fr); c.lineTo(ax - sp, fr); c.closePath(); };
-  c.save(); c.translate(0, hide * 96);
-  shelf(); c.fillStyle = grad(c, 0, bk, 0, fr, [[0, 'rgba(236,238,246,.5)'], [1, 'rgba(176,182,200,.62)']]); c.fill();
-  c.fillStyle = grad(c, 0, fr, 0, LH, [[0, 'rgba(150,154,170,.85)'], [1, 'rgba(90,94,110,.85)']]); c.fillRect(ax - sp, fr, bx - ax + sp * 2, LH - fr);
-  c.save(); shelf(); c.clip(); c.globalAlpha = 0.3; c.translate(0, DKY * 2); c.scale(1, -1); L.forEach(([cx, s], i) => icon(c, P.icons[i], cx - s / 2, DKY - s - bo(i), s)); c.restore();/* (the reflections, flipped about the shelf's line) */
-  c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1; c.beginPath(); c.moveTo(ax, bk + 0.5); c.lineTo(bx, bk + 0.5); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.moveTo(ax - sp, fr + 0.5); c.lineTo(bx + sp, fr + 0.5); c.stroke();
-  L.forEach(([cx, s], i) => { const y = DKY - s - bo(i); c.save(); c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 5; c.shadowOffsetY = 2; c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, cx - s / 2 + 1, y + 1, s - 2, s - 2, s * 0.22); c.fill(); c.restore();
-    icon(c, P.icons[i], cx - s / 2, y, s); c.fillStyle = 'rgba(255,255,255,.15)'; rr(c, cx - s / 2, y, s, s * 0.45, [s * 0.22, s * 0.22, 0, 0]); c.fill();/* (a gloss) */
-    if (dockOpen(P, P.icons[i])) { blob(c, cx, LH - 3.5, 7, 'rgba(150,210,255,.9)'); c.fillStyle = '#f4fbff'; ell(c, cx, LH - 3.5, 1.8, 1.8); c.fill(); } });
+function drawDock(c, P, live) { const hide = live ? DK.hide : P.win ? 1 : 0; if (hide >= 1) return; const { L, x0, x1 } = dockLay(P);
+  const bo = i => DK.bi === i && live ? Math.sin(DK.bt / 0.42 * PI) * 20 : 0;
+  c.save(); c.translate(0, hide * 100); panelSlide(c, 'dock', x0 - 13, DKY - 60, x1 - x0 + 26, P.icons.length * (DK.S + DK.G) + 76, 72, 24);
+  L.forEach(([cx, s], i) => { tile(c, P.icons[i], cx - s / 2, DKY - s - bo(i), s); if (dockOpen(P, P.icons[i])) { c.fillStyle = '#fff'; ball(c, cx, DKY + 6, 2.2); c.fill(); } });
   const tip = live && !P.win ? (DK.mx !== null ? dockAt(P, DK.mx, DKY - 2) : DK.kb ? P.sel : -1) : -1;
-  if (tip >= 0 && hide < 0.05) { const [cx, s] = L[tip], n = NAME[P.icons[tip]]; c.font = `400 13px ${MACF}`; const w = c.measureText(n).width + 24, y = DKY - s - bo(tip) - 32;
-    c.fillStyle = 'rgba(34,34,40,.8)'; rr(c, cx - w / 2, y, w, 21, 10.5); c.fill(); txt(c, n, cx, y + 11, `400 13px ${MACF}`, '#fff', 'center'); }
+  if (tip >= 0 && hide < 0.05) { const [cx, s] = L[tip], n = NAME[P.icons[tip]], w = wid(c, n, 12, 600) + 24; tipBox(c, n, cx - w / 2, DKY - s - bo(tip) - 34, w); }
   c.restore(); }
-function drawDockOnly(P) { const k = PC.k, y0 = Math.floor(DKR * k); CX.setTransform(1, 0, 0, 1, 0, 0); CX.drawImage(bgLayer(P), 0, y0, CV.width, CV.height - y0, 0, y0, CV.width, CV.height - y0); CX.setTransform(k, 0, 0, k, 0, 0); drawDock(CX, P, true); }
+function drawDockOnly(P) { const k = PC.k, y0 = Math.floor(DKR * k); frameFor(P, k, true); CX.setTransform(1, 0, 0, 1, 0, 0); CX.save(); CX.beginPath(); CX.rect(0, y0, CV.width, CV.height - y0); CX.clip(); CX.drawImage(bgLayer(P), 0, 0); CX.setTransform(k, 0, 0, k, 0, 0); drawDock(CX, P, true); CX.restore(); }
 
-// Emily's: icons down the left (white names with a shadow, the chosen one in blue), a bin bottom right, the blue taskbar, the start menu
-function binIcon(c, x, y, s) { c.fillStyle = grad(c, x, y, x + s, y, [[0, '#9fb4c8'], [0.45, '#eef4fa'], [1, '#8aa0b8']]); c.strokeStyle = 'rgba(40,60,90,.7)'; c.lineWidth = 1;
-  c.beginPath(); c.moveTo(x + s * 0.18, y + s * 0.2); c.lineTo(x + s * 0.82, y + s * 0.2); c.lineTo(x + s * 0.74, y + s * 0.96); c.lineTo(x + s * 0.26, y + s * 0.96); c.closePath(); c.fill(); c.stroke();
-  c.strokeStyle = 'rgba(60,80,110,.45)'; for (const u of [0.36, 0.5, 0.64]) { c.beginPath(); c.moveTo(x + s * u, y + s * 0.3); c.lineTo(x + s * (0.5 + (u - 0.5) * 0.8), y + s * 0.9); c.stroke(); }
-  c.fillStyle = '#dfe8f2'; c.strokeStyle = 'rgba(40,60,90,.7)'; ell(c, x + s * 0.5, y + s * 0.2, s * 0.33, s * 0.08); c.fill(); c.stroke(); c.fillStyle = '#7a8ea6'; ell(c, x + s * 0.5, y + s * 0.2, s * 0.26, s * 0.045); c.fill();
-  paw(c, x + s * 0.5, y + s * 0.6, s * 0.16, 'rgba(50,140,80,.85)'); }
-function xpLabel(c, s, cx, y, sel) { const f = `400 11px ${XPF}`; c.font = f; const w = c.measureText(s).width + 6;
-  if (sel) { c.fillStyle = '#316ac5'; c.fillRect(cx - w / 2, y - 7, w, 14); c.strokeStyle = 'rgba(255,255,255,.6)'; c.setLineDash([1, 1]); c.strokeRect(cx - w / 2 + 0.5, y - 6.5, w - 1, 13); c.setLineDash([]); txt(c, s, cx, y + 0.5, f, '#fff', 'center'); }
-  else { txt(c, s, cx + 1, y + 1.5, f, 'rgba(0,0,0,.85)', 'center'); txt(c, s, cx, y + 0.5, f, '#fff', 'center'); } }
-function xpIcon(c, P, i, sel) { const [x, y] = ipos(P, i), id = P.icons[i]; icon(c, id, x + 18, y + 4, 40); if (sel) { c.fillStyle = 'rgba(49,106,197,.42)'; rr(c, x + 18, y + 4, 40, 40, 8.8); c.fill(); } xpLabel(c, NAME[id], x + 38, y + 58, sel); }
-function xpDesk(c, P) { P.icons.forEach((_, i) => xpIcon(c, P, i, false)); binIcon(c, LW - 58, TBY - 80, 40); xpLabel(c, 'Bin', LW - 38, TBY - 24, false); }
-const QL = ['a4', 'zoomies', 'sheets'], QLX = 112;/* (her quick launch, by the start button) */
-function xpBar(c, P) { const y = TBY;
-  c.fillStyle = grad(c, 0, y, 0, LH, [[0, '#3a7bea'], [0.1, '#5a98f2'], [0.22, '#2f6de0'], [0.85, '#255fd8'], [1, '#1c4fc0']]); c.fillRect(0, y, LW, TB);
-  c.save(); c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 4; c.shadowOffsetX = 2; c.fillStyle = grad(c, 0, y, 0, LH, [[0, '#3f9a3f'], [0.14, '#72c86a'], [0.4, '#3fa53c'], [1, '#2c7d2a']]); rr(c, -16, y, 114, TB, 14); c.fill(); c.restore();
-  if (SM.open) { c.fillStyle = 'rgba(0,40,0,.25)'; rr(c, -16, y, 114, TB, 14); c.fill(); }
-  c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 2; c.shadowOffsetX = 1; c.shadowOffsetY = 1; paw(c, 20, y + 16, 9, '#fff'); txt(c, 'start', 35, y + 14.5, `italic 700 19px ${XPF}`, '#fff'); c.restore();
-  QL.forEach((id, i) => icon(c, id, QLX + i * 24, y + 6, 18)); const qe = QLX + QL.length * 24 + 2;
-  for (const xx of [QLX - 7, qe]) { c.fillStyle = 'rgba(10,30,90,.55)'; c.fillRect(xx, y + 4, 1, TB - 8); c.fillStyle = 'rgba(140,180,250,.5)'; c.fillRect(xx + 1, y + 4, 1, TB - 8); }
-  if (P.win) { const bx = qe + 8; c.fillStyle = '#1d4fb8'; rr(c, bx, y + 3, 168, 24, 3); c.fill(); c.strokeStyle = 'rgba(0,0,40,.5)'; c.stroke(); icon(c, P.win, bx + 6, y + 7, 16);
-    c.save(); c.beginPath(); c.rect(bx + 26, y, 136, TB); c.clip(); txt(c, NAME[P.win], bx + 28, y + 15.5, `700 11px ${XPF}`, '#fff'); c.restore(); }/* (the open window's button) */
-  const tx = LW - 104; c.fillStyle = grad(c, 0, y, 0, LH, [[0, '#18a0f6'], [0.12, '#3ab4fa'], [0.3, '#1598f0'], [1, '#0f7ee0']]); c.fillRect(tx, y, LW - tx, TB); c.fillStyle = '#0a4fb0'; c.fillRect(tx, y, 1, TB); c.fillStyle = 'rgba(120,200,255,.7)'; c.fillRect(tx + 1, y, 1, TB);
-  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(tx + 10, y + 13); c.lineTo(tx + 13, y + 13); c.lineTo(tx + 17, y + 9); c.lineTo(tx + 17, y + 21); c.lineTo(tx + 13, y + 17); c.lineTo(tx + 10, y + 17); c.closePath(); c.fill();
-  paw(c, tx + 30, y + 15.5, 6, '#ffd86a'); txt(c, clk(), LW - 10, y + 15.5, `400 11px ${XPF}`, '#fff', 'right'); }/* (the tray: a speaker, a paw, the clock) */
-// the start menu: her name and picture on blue, her apps on white, a few places on light blue, Log off and Turn off (Turn off: away from the desk)
+// Emily's: five apps down the left with their names (a click changes app, a window open or not), her bar below: the paw (its menu), what's open, the hour
+const ipos = (P, i) => [14, 16 + i * 92];/* (an icon's cell, 122 × 86) */
+function deskIcons(c, P, live) { P.icons.forEach((id, i) => { const [x, y] = ipos(P, i), pale = lumAt(x + 14, y + 64, 94, 18) > 0.56, q = 'di' + i, on = live && ((!P.win && P.sel === i && G.kb) || G.hot === q), e = ez('h' + q, on || P.win === id ? 1 : 0), s = 52 * (1 + 0.05 * e);
+    if (e > 0.01) { c.save(); c.globalAlpha *= e; c.fillStyle = 'rgba(255,255,255,.26)'; rr(c, x, y, 122, 86, 18); c.fill(); edge(c, x, y, 122, 86, 18, 0.8); c.restore(); }
+    tile(c, id, x + 61 - s / 2, y + 34 - s / 2, s); c.save(); c.shadowColor = pale ? 'rgba(255,255,255,.95)' : 'rgba(0,10,40,.85)'; c.shadowBlur = 5 * G.k; c.shadowOffsetY = pale ? 0 : G.k; say(c, NAME[id], x + 61, y + 73, 12.5, 600, pale ? '#14171d' : '#fff', 'center'); c.restore(); hit(q, x, y, 122, 86); }); }
+function deskBar(c, P) { const y = TBY, my = y + TB / 2; panel(c, 'bar', 12, y, 936, TB, 22); button(c, 'paw', 19, y + 6, 84, 32, 'Start', { icon: 'paw', main: true, acc: '#2f8cff', gs: 17 });
+  if (P.win) { const n = NAME[P.win], w = wid(c, n, 13, 600) + 52; soft(c, 112, y + 6, w, 32, 16, 1); tile(c, P.win, 118, y + 11, 22); say(c, n, 147, my, 13, 600); }
+  say(c, clk(), 930, my, 13, 600, G.T.ink, 'right'); }
+// her menu: her name and picture, her apps, Log off (shuts what's open) and Turn off (away from the desk)
 export const SM = { open: false, sel: 0 };
-const SMW = 388, SMH = 392, SMY = TBY - SMH, SMP = [['Documents', 'sheets'], ['Pictures', 'bg'], ['Games', 'makko']];
-function smItems(P) { const L = []; P.icons.forEach((id, i) => L.push({ x: 6, y: SMY + 68 + i * 42, w: 198, h: 40, id, k: 'app', s: NAME[id] })); SMP.forEach(([s, id], i) => L.push({ x: 212, y: SMY + 70 + i * 30, w: 170, h: 28, id, k: 'place', s }));
-  L.push({ x: SMW - 204, y: SMY + SMH - 36, w: 92, h: 30, k: 'logoff', s: 'Log off' }, { x: SMW - 104, y: SMY + SMH - 36, w: 96, h: 30, k: 'off', s: 'Turn off' }); return L; }
+const SMW = 272, smH = P => 78 + P.icons.length * 46 + 56, smY = P => TBY - 8 - smH(P);
+function smItems(P) { const y = smY(P), L = P.icons.map((id, i) => ({ x: 22, y: y + 72 + i * 46, w: SMW - 20, h: 44, id, k: 'app', s: NAME[id] })), by = y + smH(P) - 46; L.push({ x: 22, y: by, w: 122, h: 36, k: 'logoff', s: 'Log off' }, { x: 152, y: by, w: 122, h: 36, k: 'off', s: 'Turn off' }); return L; }
 const smAt = (P, x, y) => smItems(P).findIndex(it => x > it.x && x < it.x + it.w && y > it.y && y < it.y + it.h);
-function smAct(P, it) { SM.open = false; PC.dirty = true; if (it.k === 'off') { click(); stopAct(); return; } if (it.k === 'logoff') { if (P.win) closeWin(P); else click(); return; }
-  if (P.win === it.id) return; if (P.win) closeWin(P, true); P.sel = Math.max(0, P.icons.indexOf(it.id)); openWin(P, it.id); }
-function smKey(e, P) { const k = e.code, L = smItems(P), n = L.length, na = P.icons.length;
+const smShow = () => { SM.open = true; SM.sel = 0; ezSet('menu', 0); click(); };
+function smAct(P, it) { SM.open = false; PC.dirty = true; if (it.k === 'off') { click(); stopAct(); return; } if (it.k === 'logoff') { if (P.win) closeWin(P); else click(); return; } goApp(P, it.id); }
+function goApp(P, id) { if (P.win === id) return; if (P.win) closeWin(P, true); P.sel = Math.max(0, P.icons.indexOf(id)); openWin(P, id); }
+function smKey(e, P) { const k = e.code, L = smItems(P), n = L.length;
   if (k === 'ArrowDown') SM.sel = (SM.sel + 1) % n; else if (k === 'ArrowUp') SM.sel = (SM.sel + n - 1) % n;
-  else if (k === 'ArrowRight' || k === 'ArrowLeft') SM.sel = SM.sel < na ? na : SM.sel < na + SMP.length ? 0 : SM.sel === n - 1 ? n - 2 : n - 1;
+  else if (k === 'ArrowRight' || k === 'ArrowLeft') SM.sel = SM.sel === n - 2 ? n - 1 : n - 2;
   else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) { smAct(P, L[SM.sel]); return; } else return; click(); }
-function emilyPic(c, x, y, s) { c.save(); rr(c, x, y, s, s, 3); c.clip(); c.fillStyle = grad(c, 0, y, 0, y + s, [[0, '#f6d7a8'], [1, '#e8a870']]); c.fillRect(x, y, s, s);
+function emilyPic(c, x, y, s) { c.save(); ball(c, x + s / 2, y + s / 2, s / 2); c.clip(); c.fillStyle = grad(c, 0, y, 0, y + s, [[0, '#f6d7a8'], [1, '#e8a870']]); c.fillRect(x, y, s, s);
   c.fillStyle = '#5a3a26'; ell(c, x + s * 0.5, y + s * 0.52, s * 0.3, s * 0.34); c.fill(); c.fillStyle = '#3d7a8a'; ell(c, x + s * 0.5, y + s * 1.06, s * 0.4, s * 0.3); c.fill();
   c.fillStyle = '#e8b994'; ell(c, x + s * 0.5, y + s * 0.54, s * 0.2, s * 0.23); c.fill(); c.fillStyle = '#5a3a26'; c.beginPath(); c.ellipse(x + s * 0.5, y + s * 0.44, s * 0.23, s * 0.16, 0, PI, PI * 2); c.fill();
   c.fillStyle = '#2a1d16'; for (const e of [-1, 1]) { ell(c, x + s * (0.5 + e * 0.08), y + s * 0.55, s * 0.022, s * 0.028); c.fill(); }
-  c.strokeStyle = '#a0584a'; c.lineWidth = s * 0.03; c.beginPath(); c.arc(x + s * 0.5, y + s * 0.6, s * 0.06, 0.3, PI - 0.3); c.stroke(); c.restore(); c.lineWidth = 1; }/* (her picture: our own drawing) */
-function folder(c, x, y, s) { c.fillStyle = '#e8b830'; rr(c, x, y + s * 0.1, s * 0.45, s * 0.2, 2); c.fill(); c.fillStyle = grad(c, 0, y + s * 0.2, 0, y + s * 0.9, [[0, '#ffe58a'], [1, '#f0c040']]); rr(c, x, y + s * 0.22, s, s * 0.68, 2); c.fill(); c.strokeStyle = 'rgba(150,100,10,.6)'; c.stroke(); }
-function startMenu(c, P) { const L = smItems(P), y = SMY, bh = SMH - 102;
-  c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 10; c.shadowOffsetX = 3; c.shadowOffsetY = 3; c.fillStyle = '#1f5fd8'; rr(c, 0, y, SMW, SMH, [8, 8, 0, 0]); c.fill(); c.restore();
-  c.fillStyle = grad(c, 0, y, 0, y + 58, [[0, '#5a9af0'], [0.12, '#1f63d8'], [0.8, '#1c5ad0'], [1, '#1850c0']]); rr(c, 0, y, SMW, 58, [8, 8, 0, 0]); c.fill();
-  c.fillStyle = '#fff'; rr(c, 7, y + 6, 46, 46, 5); c.fill(); emilyPic(c, 9, y + 8, 42);
-  c.save(); c.shadowColor = 'rgba(0,0,40,.6)'; c.shadowOffsetX = 1; c.shadowOffsetY = 1; c.shadowBlur = 1; txt(c, P.owner, 64, y + 30, `700 15px ${XPF}`, '#fff'); c.restore();
-  c.fillStyle = grad(c, 0, 0, SMW, 0, [[0, 'rgba(230,140,50,0)'], [0.5, '#f0a040'], [1, 'rgba(230,140,50,0)']]); c.fillRect(0, y + 58, SMW, 2);
-  c.fillStyle = '#fff'; c.fillRect(3, y + 60, 205, bh); c.fillStyle = '#d3e5fa'; c.fillRect(208, y + 60, SMW - 211, bh); c.fillStyle = '#95bdee'; c.fillRect(208, y + 60, 1, bh);
-  c.fillStyle = grad(c, 0, y + SMH - 42, 0, y + SMH, [[0, '#3a80e8'], [0.5, '#1f5fd8'], [1, '#1a52c4']]); c.fillRect(0, y + SMH - 42, SMW, 42);
-  L.forEach((it, i) => { const on = SM.sel === i;
-    if (it.k === 'app' || it.k === 'place') { if (on) { c.fillStyle = '#316ac5'; c.fillRect(it.x, it.y, it.w, it.h); } if (it.k === 'app') icon(c, it.id, it.x + 6, it.y + 5, 30); else folder(c, it.x + 6, it.y + 4, 20);
-      txt(c, it.s, it.x + (it.k === 'app' ? 46 : 34), it.y + it.h / 2 + 0.5, `700 12px ${XPF}`, on ? '#fff' : it.k === 'app' ? '#111' : '#0b2a6e'); return; }
-    if (on) { c.fillStyle = 'rgba(255,255,255,.22)'; rr(c, it.x, it.y, it.w, it.h, 3); c.fill(); } const gx = it.x + 14, gy = it.y + it.h / 2;
-    c.fillStyle = it.k === 'off' ? grad(c, 0, gy - 9, 0, gy + 9, [[0, '#f08a6a'], [1, '#c8381c']]) : grad(c, 0, gy - 9, 0, gy + 9, [[0, '#ffd86a'], [1, '#e0a020']]); rr(c, gx - 9, gy - 9, 18, 18, 4); c.fill();
-    c.strokeStyle = '#fff'; c.lineWidth = 1.8; c.lineCap = 'round'; c.beginPath(); if (it.k === 'off') { c.arc(gx, gy + 1, 5, -PI * 0.3, PI * 1.3); c.moveTo(gx, gy - 5.5); c.lineTo(gx, gy); } else { c.moveTo(gx - 4, gy); c.lineTo(gx + 4, gy); c.moveTo(gx + 1, gy - 3); c.lineTo(gx + 4, gy); c.lineTo(gx + 1, gy + 3); }
-    c.stroke(); c.lineCap = 'butt'; c.lineWidth = 1; txt(c, it.s, gx + 15, gy + 0.5, `400 12px ${XPF}`, '#fff'); }); }
+  c.strokeStyle = '#a0584a'; c.lineWidth = s * 0.03; c.beginPath(); c.arc(x + s * 0.5, y + s * 0.6, s * 0.06, 0.3, PI - 0.3); c.stroke(); c.restore(); edge(c, x, y, s, s, s / 2, 0.9); c.lineWidth = 1; }/* (her picture: our own drawing) */
+function startMenu(c, P) { const L = smItems(P), y = smY(P), v = ez('menu', 1, 22); c.save(); c.globalAlpha = Math.min(1, v * 1.4); c.translate(0, (1 - v) * 16); panel(c, 'menu', 12, y, SMW, smH(P), 22);
+  emilyPic(c, 26, y + 16, 42); say(c, P.owner, 80, y + 37, 17, 600);
+  L.forEach((it, i) => { const on = SM.sel === i; if (it.k === 'app') { if (on) { c.fillStyle = G.T.fillH; rr(c, it.x, it.y, it.w, it.h, 14); c.fill(); edge(c, it.x, it.y, it.w, it.h, 14, 0.9); } tile(c, it.id, it.x + 8, it.y + 6, 32); say(c, it.s, it.x + 52, it.y + 22, 14, 600); return; }
+    soft(c, it.x, it.y, it.w, it.h, 18, on ? 1 : 0); glyph(c, it.k === 'off' ? 'power' : 'leave', it.x + 24, it.y + 18, 15, G.T.ink); say(c, it.s, it.x + 40, it.y + 18, 13, 600); }); c.restore(); }
 
-// the screen: the wallpaper, his bar or her icons, the window, his dock or her taskbar (and start menu), a note
-function drawPC(P, c, k, live) { const mac = isMac(P); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(live ? bgLayer(P) : wpCv(P.id, WP[P.id], c.canvas.width, c.canvas.height, 'm'), 0, 0); c.setTransform(k, 0, 0, k, 0, 0);
-  if (mac) macBar(c, P); else if (!live) xpDesk(c, P); else if (!P.win) xpIcon(c, P, P.sel, true);/* (her chosen icon over its cached self) */
-  if (P.win) { c.save(); c.translate(0, -wdy(P)); c.globalAlpha = clamp(P.winT / 0.18, 0, 1); chrome(c, P, P.win); APPS[P.win].draw(c, P, k); c.globalAlpha = 1; if (ZM.slip && P.id === 'emily' && P.win === 'zoomies') drawPaw(c); c.restore(); }
-  if (mac) drawDock(c, P, live); else { xpBar(c, P); if (SM.open && live) startMenu(c, P); }
-  if (PC.toastT > 0 && live) { const ty = mac ? LH - 150 : LH - 96; c.font = 'italic 400 15px Literata, Georgia, serif'; const w = c.measureText(PC.toast).width + 32; c.globalAlpha = clamp(PC.toastT / 0.4, 0, 1); c.fillStyle = '#efebe2'; c.fillRect(LW / 2 - w / 2, ty, w, 34); c.strokeStyle = 'rgba(31,29,26,.2)'; c.strokeRect(LW / 2 - w / 2 + 0.5, ty + 0.5, w - 1, 33); txt(c, PC.toast, LW / 2, ty + 17, 'italic 400 15px Literata, Georgia, serif', '#1f1d1a', 'center'); c.globalAlpha = 1; }
-  if (live && P.win === 'a4') { const r = VIEW.querySelector('#a4'), t = `calc(9px + (100% - 18px) * ${(BY + 1 - wdy(P)) / LH})`; if (r && r._t !== t) { r._t = t; r.style.top = t; } } }/* (the browser's page over the canvas: up with her window) */
-// a window's frame: his, a grey bar with three round buttons and the name in the middle; hers, a blue bar, the name on the left, three square buttons
-function chrome(c, P, id) { const t = NAME[id], mac = isMac(P); c.save(); c.shadowColor = 'rgba(10,8,6,.45)'; c.shadowBlur = 26; c.shadowOffsetY = 10; c.fillStyle = mac ? '#e8e8e8' : '#0a3fcf';
-  if (mac) rr(c, WX, WY, WW, WH, [6, 6, 0, 0]); else rr(c, WX - 4, WY, WW + 8, WH + 4, [8, 8, 0, 0]); c.fill(); c.restore();
-  if (mac) { c.fillStyle = grad(c, 0, WY, 0, WY + 30, [[0, '#f0f0f0'], [0.5, '#d9d9d9'], [1, '#bdbdbd']]); rr(c, WX, WY, WW, 30, [6, 6, 0, 0]); c.fill(); c.fillStyle = '#8a8a8a'; c.fillRect(WX, WY + 29.5, WW, 1);
-    [['#ff8a80', '#e0443a'], ['#ffe07a', '#dea21c'], ['#b0e48a', '#4aa02c']].forEach(([a, b], i) => { const x = WX + 16 + i * 21, y = WY + 15, g = c.createRadialGradient(x - 2, y - 3, 1, x, y, 7.5); g.addColorStop(0, a); g.addColorStop(1, b);
-      c.fillStyle = g; ell(c, x, y, 6.5, 6.5); c.fill(); c.strokeStyle = 'rgba(0,0,0,.3)'; c.stroke(); c.fillStyle = 'rgba(255,255,255,.55)'; ell(c, x, y - 3.2, 3.6, 2); c.fill(); });
-    txt(c, t, WX + WW / 2, WY + 16, `400 13px ${MACF}`, 'rgba(255,255,255,.7)', 'center'); txt(c, t, WX + WW / 2, WY + 15, `400 13px ${MACF}`, '#2a2a2a', 'center'); c.strokeStyle = 'rgba(0,0,0,.3)'; c.strokeRect(WX - 0.5, WY - 0.5, WW + 1, WH + 1); return; }
-  c.fillStyle = grad(c, 0, WY, 0, WY + 30, [[0, '#5d9cff'], [0.1, '#2c72f0'], [0.45, '#0058e6'], [0.85, '#0053da'], [1, '#0040b8']]); rr(c, WX - 4, WY, WW + 8, 30, [8, 8, 0, 0]); c.fill();
-  icon(c, id, WX + 4, WY + 7, 16); c.save(); c.shadowColor = 'rgba(0,0,30,.7)'; c.shadowOffsetX = 1; c.shadowOffsetY = 1; c.shadowBlur = 1; txt(c, t, WX + 27, WY + 15.5, `700 13px ${XPF}`, '#fff'); c.restore();
-  for (let i = 0; i < 3; i++) { const x = WX + WW - 72 + i * 24, y = WY + 4.5; c.fillStyle = i === 2 ? grad(c, 0, y, 0, y + 21, [[0, '#f09272'], [0.5, '#e0502c'], [1, '#c23818']]) : grad(c, 0, y, 0, y + 21, [[0, '#6aa6ff'], [0.5, '#2a6cf0'], [1, '#1a52d0']]);
-    rr(c, x, y, 21, 21, 3); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke(); c.lineWidth = 2; c.beginPath();
-    if (i === 0) { c.moveTo(x + 6, y + 15); c.lineTo(x + 12, y + 15); } else if (i === 1) { c.rect(x + 5.5, y + 5.5, 10, 10); c.moveTo(x + 5.5, y + 7); c.lineTo(x + 15.5, y + 7); } else { c.moveTo(x + 6, y + 6); c.lineTo(x + 15, y + 15); c.moveTo(x + 15, y + 6); c.lineTo(x + 6, y + 15); }
-    c.stroke(); c.lineWidth = 1; } }
-const closeHit = (P, x, y) => y > WY && y < WY + 30 && (isMac(P) ? x > WX + 6 && x < WX + 50 : (x > WX + WW - 74 && x < WX + WW - 50) || (x > WX + WW - 26 && x < WX + WW + 4));/* (his red and yellow, her minimise and X: all close) */
+// the screen: the wallpaper, his bar or her icons, the window (springing open, its last picture shrinking away as it shuts), his dock or her bar and menu, a note
+const GH = { cv: null, t: 1, b: null };
+const wbox = P => [WX - wdx(P), WY - wdy(P), WW, WH], full = P => P.win === 'stage' && !!STAGE_APP.full && STAGE_APP.full();
+function ghost(P) { if (!PC.open || P !== PC.cur || P.winT < 0.2 || full(P)) return; const k = PC.k, [x, y, w, h] = wbox(P); GH.cv = mkc(w * k, h * k); GH.cv.getContext('2d').drawImage(CV, x * k, y * k, w * k, h * k, 0, 0, w * k, h * k); GH.b = [x, y, w, h]; GH.t = 0; }
+function drawGhost(c) { if (!GH.cv) return; const u = GH.t / 0.16; if (u >= 1) { GH.cv = null; return; } const [x, y, w, h] = GH.b, s = 1 - 0.07 * u * u; c.save(); c.globalAlpha = (1 - u) ** 1.5; c.translate(x + w / 2, y + h / 2); c.scale(s, s); rr(c, -w / 2, -h / 2, w, h, WR); c.clip(); c.drawImage(GH.cv, -w / 2, -h / 2, w, h); c.restore(); }
+function drawPC(P, c, k, live) { const mac = isMac(P), A = P.win && APPS[P.win]; frameFor(P, k, live); c.setTransform(1, 0, 0, 1, 0, 0);
+  if (full(P)) { c.setTransform(k, 0, 0, k, 0, 0); A.draw(c, P, k, live); return; }/* (the stage's focus: the whole screen is the show) */
+  c.drawImage(live ? bgLayer(P) : wpCv(P.id, WP[P.id], c.canvas.width, c.canvas.height, 'm'), 0, 0); c.setTransform(k, 0, 0, k, 0, 0);
+  if (mac) macBar(c, P); else deskIcons(c, P, live);
+  if (A) { const [x, y] = wbox(P), over = !!(A.over && A.over()), t = live ? P.winT : 9, dx = wdx(P), dy = wdy(P); c.save();
+    if (t < 0.4) { const s = 1 - 0.09 * Math.exp(-15 * t) * Math.cos(11 * t), ox = mac ? LW / 2 : 75, oy = mac ? LH - 40 : ipos(P, P.sel)[1] + 40; c.globalAlpha = clamp(t / 0.1, 0, 1); c.translate(ox, oy); c.scale(s, s); c.translate(-ox, -oy); }
+    panel(c, 'win', x, y, WW, WH, WR); c.translate(-dx, -dy); G.ox = dx; G.oy = dy;
+    if (over) { c.save(); rr(c, WX, WY, WW, WH, WR); c.clip(); ink(true); A.draw(c, P, k, live); c.fillStyle = grad(c, 0, WY, 0, WY + 70, [[0, 'rgba(8,8,14,.5)'], [1, 'rgba(8,8,14,0)']]); c.fillRect(WX, WY, WW, 70); c.restore(); edge(c, WX, WY, WW, WH, WR); head(c, P, A); }
+    else { head(c, P, A); A.draw(c, P, k, live); if (ZM.slip && P.win === 'zoomies') drawPaw(c); }
+    ink(mac); G.ox = G.oy = 0; c.restore(); }
+  if (live) drawGhost(c);
+  if (mac) drawDock(c, P, live); else { deskBar(c, P); if (SM.open && live) startMenu(c, P); }
+  if (PC.toastT > 0 && live) { const w = wid(c, PC.toast, 14, 600) + 44, y = P.win ? WY - wdy(P) + 4 : 48, cx = P.win ? WX - wdx(P) + WW / 2 : LW / 2; c.globalAlpha = clamp(PC.toastT / 0.3, 0, 1); panel(c, 'toast', cx - w / 2, y, w, 36, 18); say(c, PC.toast, cx, y + 18, 14, 600, G.T.ink, 'center'); c.globalAlpha = 1; }
+  tips(c); if (live && P.win === 'a4') APPS.a4.place(WX - wdx(P), WY - wdy(P)); }
+// a window's header: his closes at the left, hers at the right; the name (and what the app puts beside it, up to HRX)
+const HL = WX + 48, HY = WY + HH / 2, HRX = P => isMac(P) ? WX + WW - 16 : WX + WW - 50, titleOf = P => { const A = APPS[P.win]; return A.title ? A.title() : NAME[P.win]; }, headEnd = (c, P) => HL + wid(c, titleOf(P), 15, 600);
+function head(c, P, A) { const mac = isMac(P); round(c, 'x', mac ? WX + 27 : WX + WW - 27, HY, 12.5, 'close', { gs: 12, tip: 'Close' }); if (!mac) tile(c, P.win, WX + 13, HY - 13, 26); say(c, titleOf(P), HL, HY, 15, 600); if (A.head) A.head(c, P); }
 
 // ---------------------------------------------------------------- Beats (Mark's): 8 sounds, 16 steps, a tempo, presets
 const ROWS = [['Kick', '#f07a5a'], ['Snare', '#f2c628'], ['Clap', '#f0a0b8'], ['Hat', '#5ac8c0'], ['Open hat', '#7ac0f0'], ['Perc', '#b08af0'], ['Bass', '#7ac860'], ['Chord', '#e8a050']];
@@ -270,26 +227,18 @@ function btTick(dt) { if (!BT.play) return; const sd = 60 / BT.bpm / 4, c = AU.c
   else { BT.clock += dt; if (BT.clock > sd * 2) BT.clock = sd; while (BT.clock >= sd) { BT.clock -= sd; BT.qs = (BT.qs + 1) % 16; BT.step = BT.qs; moved = true; } }/* (no sound: the playhead keeps time on its own) */
   if (moved) { for (let r = 0; r < 8; r++) if (BT.grid[r][BT.step]) BT.fl[r] = 1; for (let r = 0; r < 13; r++) if (KY.roll[r][BT.step]) { KY.fl[r] = 1; KY.lit[r] = Math.max(KY.lit[r], 0.7); } }
   for (let r = 0; r < 8; r++) BT.fl[r] = Math.max(0, BT.fl[r] - dt * 5); }
-const BTL = { top: BY + 54, rh: 48.5, x0: WX + 112, sw: 41.6 };/* the grid's place */
-const btn = (c, x, y, w, h, s, on, dark = true) => { c.fillStyle = on ? (dark ? '#ece8f4' : '#1f1d1a') : (dark ? 'rgba(255,255,255,.07)' : '#efebe2'); c.strokeStyle = dark ? 'rgba(255,255,255,.18)' : 'rgba(31,29,26,.3)'; rr(c, x, y, w, h, 4); c.fill(); c.stroke(); txt(c, s, x + w / 2, y + h / 2 + 0.5, '500 12px Inter, sans-serif', on ? (dark ? '#151320' : '#efebe2') : (dark ? '#ece8f4' : '#1f1d1a'), 'center'); };
+const BTL = { top: BY + 6, rh: 41, x0: WX + 112, sw: 39.5, ty: BY + 376 }, bx = j => BTL.x0 + j * BTL.sw + (j >> 2) * 8;/* the grid's place (a breath between the beats), the transport's line */
 const APPS = {};
 APPS.stage = STAGE_APP; STAGE_APP.exit = () => PC.cur && closeWin(PC.cur);
-APPS.a4 = a4App({ VIEW, CV, CX, PC, WX, WY, WW, WH, BY, BH, LW, LH, txt, rr, ell, clock: () => clockStr(), close: () => PC.cur && closeWin(PC.cur) });/* (the web browser, js/pc/a4.js) */
+APPS.a4 = a4App({ VIEW, CV, PC, WX, WY, WW, WH, BY, CXI, CWI, CHI, HY, LW, LH, headEnd, right: HRX, clock: () => clockStr(), close: () => PC.cur && closeWin(PC.cur) });/* (the web browser, js/pc/a4.js) */
 APPS.beats = {
-  draw(c) { c.fillStyle = '#16151d'; c.fillRect(WX, BY + 1, WW, BH - 1);
-    // the bar: play, the tempo, the presets
-    c.fillStyle = BT.play ? '#f07a5a' : 'rgba(255,255,255,.1)'; ell(c, WX + 32, BY + 26, 16, 16); c.fill(); c.fillStyle = '#ece8f4';
-    if (BT.play) c.fillRect(WX + 26, BY + 20, 12, 12); else { c.beginPath(); c.moveTo(WX + 27, BY + 18); c.lineTo(WX + 40, BY + 26); c.lineTo(WX + 27, BY + 34); c.fill(); }
-    txt(c, 'BPM', WX + 60, BY + 26, '600 10px Inter, sans-serif', 'rgba(236,232,244,.55)'); txt(c, String(BT.bpm), WX + 88, BY + 26, '600 17px Inter, sans-serif', '#ece8f4');
-    btn(c, WX + 126, BY + 13, 26, 26, '-', false); btn(c, WX + 156, BY + 13, 26, 26, '+', false);
-    PRE.forEach((p, i) => btn(c, WX + 214 + i * 96, BY + 13, 88, 26, `${i + 1}  ${p.n}`, BT.pre === i));
-    // the rows
-    const { top, rh, x0, sw } = BTL;
-    for (let r = 0; r < 8; r++) { const y = top + r * rh, [nm, col] = ROWS[r]; c.fillStyle = col; rr(c, WX + 14, y + 8, 6, rh - 16, 3); c.fill(); txt(c, nm, WX + 28, y + rh / 2, '500 12px Inter, sans-serif', BT.fl[r] > 0.05 ? '#fff' : 'rgba(236,232,244,.8)');
-      for (let j = 0; j < 16; j++) { const x = x0 + j * sw, on = BT.grid[r][j]; c.fillStyle = on ? col : ((j >> 2) & 1 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.11)');
-        rr(c, x + 2, y + 5, sw - 6, rh - 10, 4); c.fill(); if (on && BT.step === j && BT.play) { c.fillStyle = 'rgba(255,255,255,.45)'; c.fill(); } } }
-    if (BT.play && BT.step >= 0) { const x = x0 + BT.step * sw; c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x, top, sw - 2, rh * 8); c.fillStyle = '#ece8f4'; c.beginPath(); c.moveTo(x + sw / 2 - 6, top - 9); c.lineTo(x + sw / 2 + 4, top - 9); c.lineTo(x + sw / 2 - 1, top - 3); c.fill(); }
-    { const [r, j] = BT.cur, x = x0 + j * sw, y = top + r * rh; c.strokeStyle = '#ffffff'; c.lineWidth = 2; rr(c, x + 0.5, y + 3, sw - 3, rh - 6, 5); c.stroke(); c.lineWidth = 1; } },
+  head(c, P) { seg(c, 'bp', HRX(P) - 340, HY - 15, 340, 30, PRE.slice(0, 4).map(p => p.n), BT.pre < 4 ? BT.pre : -1); },
+  draw(c, P, k, live) { const { top, rh, x0, sw, ty } = BTL;
+    for (let r = 0; r < 8; r++) { const y = top + r * rh, [nm, col] = ROWS[r]; say(c, nm, WX + 26, y + rh / 2, 13, 600, BT.fl[r] > 0.05 ? mix(col, '#ffffff', 0.4) : G.T.ink);
+      for (let j = 0; j < 16; j++) { const x = bx(j), on = BT.grid[r][j], now = BT.play && BT.step === j; if (on) { gelS(c, x + 2, y + 3, sw - 4, rh - 6, 10, col); if (now) { c.fillStyle = 'rgba(255,255,255,.5)'; rr(c, x + 2, y + 3, sw - 4, rh - 6, 10); c.fill(); } } else { c.fillStyle = now ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.09)'; rr(c, x + 2, y + 3, sw - 4, rh - 6, 10); c.fill(); } } }
+    if (live) { const [r, j] = BT.cur; ring(c, bx(j), top + r * rh + 1, sw, rh - 2, 12); hit('grid', x0, top, bx(15) + sw - x0, rh * 8); }
+    stepper(c, 'bt', WX + 24, ty - 18, 148, 36, BT.bpm + ' BPM', ['Slower  -', 'Faster  =']); round(c, 'bplay', WX + WW / 2, ty, 25, BT.play ? 'stop' : 'play', { main: true, gs: 20, tip: BT.play ? 'Stop' : 'Play' });
+    button(c, 'bclear', WX + WW - 24 - 88, ty - 18, 88, 36, 'Clear', { tip: 'Empty the grid  5' }); },
   key(e) { const k = e.code, [r, j] = BT.cur;
     if (k === 'ArrowUp') BT.cur[0] = (r + 7) % 8; else if (k === 'ArrowDown') BT.cur[0] = (r + 1) % 8; else if (k === 'ArrowLeft') BT.cur[1] = (j + 15) % 16; else if (k === 'ArrowRight') BT.cur[1] = (j + 1) % 16;
     else if (k === 'KeyX' || k === 'Enter') { if (!e.repeat) this.tog(r, j); }
@@ -298,9 +247,9 @@ APPS.beats = {
     else if (/^Digit[1-5]$/.test(k)) { if (!e.repeat) preset(+k[5] - 1); } else return; PC.dirty = true; },
   tog(r, j) { BT.grid[r][j] ^= 1; if (BT.grid[r][j] && !BT.play && out()) voice(r, AU.ctx.currentTime + 0.01); BT.pre = -1; PC.dirty = true; },
   tempo(d) { BT.bpm = clamp(BT.bpm + d, 60, 170); PC.dirty = true; },
-  click(x, y) { if (Math.hypot(x - WX - 32, y - BY - 26) < 18) { btPlay(!BT.play); return; } if (y > BY + 13 && y < BY + 39) { if (x > WX + 126 && x < WX + 152) return this.tempo(-2); if (x > WX + 156 && x < WX + 182) return this.tempo(2); const i = Math.floor((x - WX - 214) / 96); if (i >= 0 && i < PRE.length && x - WX - 214 - i * 96 < 88) preset(i); return; }
-    const { top, rh, x0, sw } = BTL, r = Math.floor((y - top) / rh), j = Math.floor((x - x0) / sw); if (r >= 0 && r < 8 && j >= 0 && j < 16) { BT.cur = [r, j]; this.tog(r, j); } },
-  hint: () => 'arrows move · x pad · space play · - + tempo · 1-5 presets · c close' };
+  click(x, y, P, id) { if (id === 'bplay') btPlay(!BT.play); else if (id === 'bt-') this.tempo(-2); else if (id === 'bt+') this.tempo(2); else if (id === 'bclear') preset(4); else if (id && /^bp\d/.test(id)) preset(+id[2]);
+    else if (id === 'grid') { const r = Math.floor((y - BTL.top) / BTL.rh); let j = 15; while (j > 0 && x < bx(j)) j--; if (r >= 0 && r < 8) { BT.cur = [r, j]; this.tog(r, j); } } },
+  hint: () => 'arrows move · x pad · space play · - = tempo · 1-5 presets · c close' };
 
 // ---------------------------------------------------------------- Sheets (Emily's): A-H, typing, formulas
 const COLS = 'ABCDEFGH', NROW = 30;
@@ -330,44 +279,38 @@ function formula(src, B, seen) { const T = []; const re = /\s*(\d+\.?\d*|\.\d+|[
   function expr() { let v = term(); while (T[i] === '+' || T[i] === '-') { const o = T[i++], w = term(); v = o === '+' ? v + w : v - w; } return v; }
   const v = expr(); if (i < T.length) throw 0; return v; }
 const fmtN = v => { const r = Math.round(v * 100) / 100; return Math.abs(r) >= 10000 ? r.toLocaleString('en-US') : String(r); };
-const shown = (B, rf) => { const v = cellVal(B, rf, new Set()); return v === null ? '' : typeof v === 'number' ? fmtN(v) : v; };
-const SHL = { fy: BY + 6, gy: BY + 42, rh: 24, hw: 40, ty: WY + WH - 28 }, CW = [168, 81, 81, 81, 81, 81, 81, 80], cxs = j => { let x = WX + 8 + SHL.hw; for (let q = 0; q < j; q++) x += CW[q]; return x; };/* the formula bar, the grid's top, a row, the row numbers, a column, the tabs */
-const SHROWS = Math.floor((SHL.ty - SHL.gy - SHL.rh) / SHL.rh);
+const SHL = { gy: BY, rh: 24, hw: 40, ty: BY + 377 }, SHX = CXI, CW = [168, 81, 81, 81, 81, 81, 81, 80], cxs = j => { let x = SHX + SHL.hw; for (let q = 0; q < j; q++) x += CW[q]; return x; };/* the grid's top, a row, the row numbers, a column, the tabs */
+const SHROWS = 14, num2 = (B, j) => { const v = B.cells[ref(1, j)]; return !!v && (v[0] === '=' || isFinite(+v)); };/* (a heading over numbers stands to the right as they do) */
 function shMove(dr, dc) { SH.r = clamp(SH.r + dr, 0, NROW - 1); SH.c = clamp(SH.c + dc, 0, 7); if (SH.r < SH.top) SH.top = SH.r; if (SH.r >= SH.top + SHROWS) SH.top = SH.r - SHROWS + 1; }
 function shCommit() { if (SH.edit === null) return; const B = SH.books[SH.si], rf = ref(SH.r, SH.c); if (SH.edit === '') delete B.cells[rf]; else B.cells[rf] = SH.edit; SH.edit = null; }
 APPS.sheets = {
-  draw(c) { const B = SH.books[SH.si], { fy, gy, rh, hw, ty } = SHL, x0 = WX + 8, cur = ref(SH.r, SH.c);
-    c.fillStyle = '#fbfaf7'; c.fillRect(WX, BY + 1, WW, BH - 1);
-    // the formula bar
-    c.fillStyle = '#fff'; c.strokeStyle = '#d6d2c8'; rr(c, x0, fy, 64, 26, 3); c.fill(); c.stroke(); txt(c, cur, x0 + 32, fy + 13.5, '600 12px Inter, sans-serif', '#1f1d1a', 'center');
-    txt(c, 'fx', x0 + 80, fy + 13.5, 'italic 400 14px Literata, Georgia, serif', '#8e887d'); c.fillStyle = '#fff'; rr(c, x0 + 100, fy, WW - 124, 26, 3); c.fill(); c.stroke();
-    const raw = SH.edit !== null ? SH.edit : (B.cells[cur] || ''); c.save(); c.beginPath(); c.rect(x0 + 104, fy, WW - 132, 26); c.clip(); txt(c, raw, x0 + 110, fy + 13.5, '400 13px Inter, sans-serif', '#1f1d1a');
-    if (SH.edit !== null && (performance.now() / 530 | 0) % 2 === 0) { const w = c.measureText(raw).width; c.fillStyle = '#1f8f55'; c.fillRect(x0 + 111 + w, fy + 6, 1.5, 15); } c.restore();
-    // the column letters and the row numbers
-    c.fillStyle = '#efece5'; c.fillRect(x0, gy, hw + 734, rh); for (let j = 0; j < 8; j++) txt(c, COLS[j], cxs(j) + CW[j] / 2, gy + rh / 2 + 0.5, (j === SH.c ? '700' : '500') + ' 11px Inter, sans-serif', j === SH.c ? '#1f8f55' : '#6a655c', 'center');
-    for (let i = 0; i < SHROWS; i++) { const r = SH.top + i, y = gy + rh + i * rh; c.fillStyle = '#efece5'; c.fillRect(x0, y, hw, rh); txt(c, String(r + 1), x0 + hw / 2, y + rh / 2 + 0.5, (r === SH.r ? '700' : '500') + ' 11px Inter, sans-serif', r === SH.r ? '#1f8f55' : '#6a655c', 'center');
-      if (r === 0) { c.fillStyle = '#e9f3ec'; c.fillRect(x0 + hw, y, 734, rh); } }
-    c.strokeStyle = '#dedad1'; c.lineWidth = 1; c.beginPath(); for (let j = 0; j <= 8; j++) { const x = Math.round(cxs(j)) + 0.5; c.moveTo(x, gy); c.lineTo(x, gy + rh * (SHROWS + 1)); } for (let i = 0; i <= SHROWS + 1; i++) { const y = gy + i * rh + 0.5; c.moveTo(x0, y); c.lineTo(x0 + hw + 734, y); } c.stroke();
+  head(c, P) { const B = SH.books[SH.si], cur = ref(SH.r, SH.c), x = headEnd(c, P) + 24, w = HRX(P) - x, raw = SH.edit !== null ? SH.edit : (B.cells[cur] || ''); field(c, x, HY - 15, w, 30, ''); say(c, cur, x + 16, HY, 13, 700, G.acc); c.fillStyle = G.T.line; c.fillRect(x + 48, HY - 8, 1, 16);
+    c.save(); c.beginPath(); c.rect(x + 56, HY - 15, w - 72, 30); c.clip(); say(c, raw, x + 60, HY, 13, 500); if (SH.edit !== null && (performance.now() / 530 | 0) % 2 === 0) { c.fillStyle = G.acc; c.fillRect(x + 61 + c.measureText(raw).width, HY - 8, 1.6, 16); } c.restore(); },
+  draw(c, P, k, live) { const B = SH.books[SH.si], { gy, rh, hw, ty } = SHL, x0 = SHX, cur = ref(SH.r, SH.c), H = rh * (SHROWS + 1) + 4, inV = SH.r >= SH.top && SH.r < SH.top + SHROWS, F = `12.5px ${SANS}`;
+    card(c, x0, gy, CWI, H, 14, 'rgba(255,255,255,.88)'); c.save(); rr(c, x0, gy, CWI, H, 14); c.clip();
+    // the column and the row you're in, lit; hairlines under the rows only
+    c.fillStyle = fade(G.acc, 0.09); c.fillRect(cxs(SH.c), gy, CW[SH.c], rh); if (inV) c.fillRect(x0, gy + rh * (SH.r - SH.top + 1), hw, rh);
+    for (let j = 0; j < 8; j++) say(c, COLS[j], cxs(j) + CW[j] / 2, gy + rh / 2, 11.5, 600, j === SH.c ? G.acc : G.T.ink2, 'center'); c.fillStyle = G.T.line; for (let i = 1; i <= SHROWS; i++) c.fillRect(x0 + (i === 1 ? 0 : 12), gy + rh * i, CWI - (i === 1 ? 0 : 24), 1);
+    for (let i = 0; i < SHROWS; i++) { const r = SH.top + i; say(c, String(r + 1), x0 + hw / 2, gy + rh * (i + 1.5), 11.5, 600, r === SH.r ? G.acc : G.T.ink2, 'center'); }
     // the cells: numbers to the right, words to the left and over empty neighbours; the first row bold
     for (let i = 0; i < SHROWS; i++) { const r = SH.top + i, y = gy + rh + i * rh;
-      for (let j = 0; j < 8; j++) { const rf = ref(r, j); if (SH.edit !== null && rf === cur) continue; const s = shown(B, rf); if (!s) continue; const v = cellVal(B, rf, new Set()), isN = typeof v === 'number';
-        let w = CW[j]; if (!isN) for (let k = j + 1; k < 8 && !B.cells[ref(r, k)] && !(SH.edit !== null && ref(r, k) === cur); k++) w += CW[k];
-        c.save(); c.beginPath(); c.rect(cxs(j) + 1, y + 1, w - 2, rh - 2); c.clip(); txt(c, s, isN ? cxs(j) + CW[j] - 6 : cxs(j) + 6, y + rh / 2 + 0.5, (r === 0 ? '700' : '400') + ' 12.5px Inter, sans-serif', String(s)[0] === '#' ? '#b03a2e' : '#1f1d1a', isN ? 'right' : 'left'); c.restore(); } }
+      for (let j = 0; j < 8; j++) { const rf = ref(r, j); if ((SH.edit !== null && rf === cur) || !B.cells[rf]) continue; const v = cellVal(B, rf, new Set()); if (v === null) continue; const isN = typeof v === 'number' || (r === 0 && j > 0 && num2(B, j)), s = typeof v === 'number' ? fmtN(v) : v;
+        let w = CW[j]; if (!isN) for (let q = j + 1; q < 8 && !B.cells[ref(r, q)] && !(SH.edit !== null && ref(r, q) === cur); q++) w += CW[q];
+        c.font = (r === 0 ? '700 ' : '500 ') + F; const cut = c.measureText(s).width > w - 14; if (cut) { c.save(); c.beginPath(); c.rect(cxs(j) + 1, y + 1, w - 2, rh - 2); c.clip(); }
+        c.fillStyle = s[0] === '#' ? '#c0312a' : G.T.ink; c.textAlign = isN ? 'right' : 'left'; c.textBaseline = 'middle'; c.fillText(s, isN ? cxs(j) + CW[j] - 8 : cxs(j) + 8, y + rh / 2 + 0.5); if (cut) c.restore(); } }
+    c.restore();
     // the chosen cell
-    if (SH.r >= SH.top && SH.r < SH.top + SHROWS) { const x = cxs(SH.c), cw = CW[SH.c], y = gy + rh + (SH.r - SH.top) * rh; if (SH.edit !== null) { c.fillStyle = '#fff'; c.fillRect(x, y, Math.max(cw, (c.font = '400 12.5px Inter, sans-serif', c.measureText(SH.edit).width + 14)), rh); c.save(); c.beginPath(); c.rect(x, y, WX + WW - x - 8, rh); c.clip(); txt(c, SH.edit, x + 6, y + rh / 2 + 0.5, '400 12.5px Inter, sans-serif', '#1f1d1a'); c.restore(); }
-      c.strokeStyle = '#1f8f55'; c.lineWidth = 2; c.strokeRect(x + 1, y + 1, SH.edit !== null ? Math.max(cw, c.measureText(SH.edit).width + 14) - 2 : cw - 2, rh - 2); c.fillStyle = '#1f8f55'; c.fillRect(x + cw - 4, y + rh - 4, 6, 6); c.lineWidth = 1; }
-    // the tabs
-    c.fillStyle = '#efece5'; c.fillRect(WX, ty, WW, WY + WH - ty); c.fillStyle = 'rgba(31,29,26,.14)'; c.fillRect(WX, ty, WW, 1); let tx = WX + 12;
-    SH.books.forEach((b, i) => { c.font = '500 12px Inter, sans-serif'; const w = c.measureText(b.name).width + 26; if (i === SH.si) { c.fillStyle = '#fbfaf7'; c.fillRect(tx, ty, w, 24); c.fillStyle = '#1f8f55'; c.fillRect(tx, ty + 22, w, 2); }
-      txt(c, b.name, tx + w / 2, ty + 13, '500 12px Inter, sans-serif', i === SH.si ? '#1f8f55' : '#5f5a52', 'center'); b._x = [tx, tx + w]; tx += w + 4; }); },
+    if (inV) { const x = cxs(SH.c), y = gy + rh + (SH.r - SH.top) * rh, ed = SH.edit !== null, w = ed ? Math.min(Math.max(CW[SH.c], wid(c, SH.edit, 12.5, 500) + 20), WX + WW - 12 - x) : CW[SH.c];
+      if (ed) { c.fillStyle = '#fff'; rr(c, x, y, w, rh, 6); c.fill(); c.save(); c.beginPath(); c.rect(x, y, w, rh); c.clip(); say(c, SH.edit, x + 8, y + rh / 2, 12.5, 500); c.restore(); } c.strokeStyle = G.acc; c.lineWidth = 2; rr(c, x + 1, y + 1, w - 2, rh - 1, 6); c.stroke(); c.lineWidth = 1; }
+    if (live) hit('cells', x0, gy + rh, CWI, H - rh); seg(c, 'st', WX + WW / 2 - 180, ty, 360, 30, SH.books.map(b => b.name), SH.si); },
   key(e) { const k = e.code, B = SH.books[SH.si];
     if (SH.edit !== null) { if (k === 'Enter' || k === 'NumpadEnter') { shCommit(); shMove(1, 0); } else if (k === 'Tab') { shCommit(); shMove(0, e.shiftKey ? -1 : 1); } else if (k === 'ArrowUp' || k === 'ArrowDown') { shCommit(); shMove(k === 'ArrowUp' ? -1 : 1, 0); }
       else if ((k === 'ArrowLeft' || k === 'ArrowRight') && SH.edit[0] !== '=') { shCommit(); shMove(0, k === 'ArrowLeft' ? -1 : 1); } else if (k === 'Backspace') SH.edit = SH.edit.slice(0, -1); else if (e.key && e.key.length === 1 && SH.edit.length < 120) SH.edit += e.key; PC.dirty = true; return; }
     if (k === 'ArrowUp') shMove(-1, 0); else if (k === 'ArrowDown') shMove(1, 0); else if (k === 'ArrowLeft') shMove(0, -1); else if (k === 'ArrowRight') shMove(0, 1); else if (k === 'Tab') shMove(0, e.shiftKey ? -1 : 1);
     else if (k === 'Enter' || k === 'NumpadEnter' || k === 'F2') SH.edit = B.cells[ref(SH.r, SH.c)] || ''; else if (k === 'Backspace' || k === 'Delete') delete B.cells[ref(SH.r, SH.c)];
     else if (k === 'PageDown' || k === 'PageUp') { SH.si = (SH.si + (k === 'PageDown' ? 1 : 2)) % 3; } else if (e.key && e.key.length === 1 && !e.altKey) SH.edit = e.key; PC.dirty = true; },
-  click(x, y) { const { gy, rh, hw, ty } = SHL, x0 = WX + 8; if (y > ty) { SH.books.forEach((b, i) => { if (b._x && x > b._x[0] && x < b._x[1]) { shCommit(); SH.si = i; } }); return; }
-    let j = -1; for (let q = 0; q < 8; q++) if (x >= cxs(q) && x < cxs(q) + CW[q]) j = q; const i = Math.floor((y - gy - rh) / rh); if (j < 0 || j > 7 || i < 0 || i >= SHROWS) return; const r = SH.top + i, now = performance.now();
+  click(x, y, P, id) { if (id && /^st\d/.test(id)) { shCommit(); SH.si = +id[2]; return; } if (id !== 'cells') return;
+    let j = -1; for (let q = 0; q < 8; q++) if (x >= cxs(q) && x < cxs(q) + CW[q]) j = q; const i = Math.floor((y - SHL.gy - SHL.rh) / SHL.rh); if (j < 0 || i < 0 || i >= SHROWS) return; const r = SH.top + i, now = performance.now();
     if (r === SH.r && j === SH.c && SH.edit === null && now - SH.lastClick < 450) SH.edit = SH.books[SH.si].cells[ref(r, j)] || ''; else { shCommit(); SH.r = r; SH.c = j; } SH.lastClick = now; },
   wheel(dy) { SH.top = clamp(SH.top + Math.sign(dy) * 2, 0, NROW - SHROWS); },
   hint: () => SH.edit !== null ? 'type · enter done · arrows next cell' : 'arrows move · type to fill · = for a sum · page up page down sheet · c close' };
@@ -414,7 +357,7 @@ function zmHang(show, who = 'you') { const s = Math.floor(ZM.callT), had = ZM.ph
   if (show) { ZM.ph = 'ended'; ZM.endT = 0; ZM.endS = had ? s : -1; ZM.who = who; } else ZM.ph = 'list'; return had ? s : -1; }
 function zmTick(dt) { ZM.t += dt; ZM.barkT = Math.max(0, ZM.barkT - dt); ZM.surpT = Math.max(0, ZM.surpT - dt); ZM.sleepy = Math.max(0, ZM.sleepy - dt);
   if (ZM.ph === 'list' && ZM.slip) {/* the paw: drifting to the corner, a slip, a click on Nadia's call */
-    const t = ZM.t, A = [WX + 600, BY + 380], B = [WX + 690, BY + 40], C = [WX + 712, BY + 74]; let p;
+    const t = ZM.t, A = [WX + 560, BY + 340], B = [ZCB[0] + 30, BY + 16], C = [ZCB[0] + 46, zrow(0) + 40]; let p;
     if (t < 1.1) { const e = t / 1.1, s = e * e * (3 - 2 * e); p = [A[0] + (B[0] - A[0]) * s, A[1] + (B[1] - A[1]) * s + Math.sin(e * PI) * 30]; }
     else if (t < 1.35) { const e = (t - 1.1) / 0.25; p = [B[0] + (C[0] - B[0]) * e * e, B[1] + (C[1] - B[1]) * e * e]; } else p = C;
     ZM.paw = p; if (t > 1.38 && ZM.ripple < 0) { ZM.ripple = 0; click(); } if (ZM.ripple >= 0) ZM.ripple += dt; if (t > 1.9) { ZM.ph = 'ring'; ZM.t = 0; ZM.slip = false; } }
@@ -473,7 +416,6 @@ function room(c, x, y, w, h, b, t) { const k = ROOM[b]; c.save(); c.beginPath();
     const G = c.createRadialGradient(x + w * 0.12, y + h * 0.3, 4, x + w * 0.12, y + h * 0.3, h * 0.6); G.addColorStop(0, 'rgba(255,220,150,.6)'); G.addColorStop(1, 'rgba(255,220,150,0)'); c.fillStyle = G; c.fillRect(x, y, w, h); c.fillStyle = '#f0d8a8'; ell(c, x + w * 0.12, y + h * 0.26, 26 * u, 18 * u); c.fill(); c.fillStyle = '#3a2a2a'; c.fillRect(x + w * 0.12 - 2 * u, y + h * 0.3, 4 * u, h * 0.7);
     c.fillStyle = '#5a6a8a'; rr(c, x + w * 0.04, y + h * 0.7, w * 0.92, h * 0.5, 30 * u); c.fill(); }
   c.restore(); }
-const mkc = (w, h) => { const v = document.createElement('canvas'); v.width = w; v.height = h; return v; };
 const CAM = { bg: null, bgK: '', lo: null, fg: null, nz: [], nzI: 0 };
 function noiseCv() { if (!CAM.nz.length) for (let n = 0; n < 4; n++) { const v = mkc(200, 104), x = v.getContext('2d'), im = x.createImageData(200, 104), d = im.data; for (let i = 0; i < d.length; i += 4) { const q = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = q; d[i + 3] = 255; } x.putImageData(im, 0, 0); CAM.nz.push(v); }
   CAM.nzI = (CAM.nzI + 1) % 4; return CAM.nz[CAM.nzI]; }
@@ -618,38 +560,28 @@ function miko(c, x, y, w, h, t) { c.save(); c.beginPath(); c.rect(x, y, w, h); c
   if (b > 0.2) { c.fillStyle = '#7a2a2a'; ell(c, cx, hy + 16 * u, 6 * u, 5 * u * b); c.fill(); }
   c.fillStyle = '#d8343c'; c.beginPath(); c.moveTo(cx - 24 * u, hy - 14 * u); c.quadraticCurveTo(cx, hy - 46 * u, cx + 24 * u, hy - 14 * u); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#f4efe6'; ell(c, cx, hy - 34 * u, 6 * u, 6 * u); c.fill(); c.stroke();
   c.restore(); c.lineWidth = 1; }
-const ZB = { tx: WX + 10, ty: BY + 10, tw: WW - 20, th: BH - 72, bar: WY + WH - 50 };/* the call's tile and its bar */
-const CALLB = [['Mute', 0], ['Video', 0], ['Bark  E', 'bark'], ['Leave  C', 'leave']];
+const PEOPLE = [['Nadia', 1, '#d8628a'], ['Mark', 0, '#4f7be0'], ['Mom', 1, '#3fa66a'], ['Dog park group', 0, '#d89a2e'], ['Book club', 0, '#8a62d8']], zrow = i => BY + 6 + i * 81, ZCB = [WX + WW - 118, 90, 38];/* the contacts, a row's top, the call buttons (left, width, height) */
 const durS = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const face = (c, n, col, cx, cy, r) => { gelS(c, cx - r, cy - r, r * 2, r * 2, r, col); say(c, n[0], cx, cy + r * 0.02, r * 0.86, 600, '#fff', 'center'); };
 APPS.zoomies = {
-  draw(c, P, k) { c.fillStyle = '#1b1c22'; c.fillRect(WX, BY + 1, WW, BH - 1);
-    if (ZM.ph === 'list') { txt(c, 'Contacts', WX + 24, BY + 26, '600 13px Inter, sans-serif', '#e8e6ee');
-      ['New call', 'Join', 'Schedule'].forEach((s, i) => btn(c, WX + 520 + i * 86, BY + 12, 78, 28, s, false));
-      [['Nadia', 1], ['Mark', 0], ['Mom', 1], ['Dog park group', 0], ['Book club', 0]].forEach(([n, on], i) => { const y = BY + 56 + i * 52; c.fillStyle = i === 0 && ZM.ripple >= 0 ? 'rgba(242,169,59,.16)' : 'rgba(255,255,255,.04)'; rr(c, WX + 16, y, WW - 32, 44, 6); c.fill();
-        c.fillStyle = ['#c86a8a', '#5a7ac8', '#6aa86a', '#c8a050', '#8a6ac8'][i]; ell(c, WX + 42, y + 22, 15, 15); c.fill(); txt(c, n[0], WX + 42, y + 22.5, '600 13px Inter, sans-serif', '#fff', 'center');
-        txt(c, n, WX + 68, y + 16, '500 13px Inter, sans-serif', '#e8e6ee'); txt(c, on ? 'Online' : 'Away', WX + 68, y + 31, '400 11px Inter, sans-serif', on ? '#7ac860' : 'rgba(232,230,238,.45)');
-        btn(c, WX + WW - 110, y + 9, 76, 26, 'Call', i === 0 && ZM.ripple >= 0); }); return; }
-    if (ZM.ph === 'ring') { const cx = WX + WW / 2, cy = BY + 170; if (SELF.ok) { selfTile(c, WX + 1, BY + 1, WW - 2, BH - 2, ZM.t); c.fillStyle = 'rgba(16,16,22,.55)'; c.fillRect(WX + 1, BY + 1, WW - 2, BH - 2); }/* (calling: your own camera behind) */
-      for (let i = 0; i < 3; i++) { const e = ((ZM.t * 0.8 + i / 3) % 1); c.strokeStyle = `rgba(242,169,59,${0.5 * (1 - e)})`; c.lineWidth = 2; ell(c, cx, cy, 52 + e * 70, 52 + e * 70); c.stroke(); }
-      c.fillStyle = '#c86a8a'; ell(c, cx, cy, 52, 52); c.fill(); txt(c, 'N', cx, cy + 2, '600 40px Inter, sans-serif', '#fff', 'center');
-      txt(c, 'Calling Nadia' + '...'.slice(0, 1 + ((ZM.t * 2.5) | 0) % 3), cx, cy + 96, 'italic 400 22px Literata, Georgia, serif', '#efebe2', 'center'); c.fillStyle = '#d8443a'; rr(c, cx - 50, cy + 140, 100, 32, 4); c.fill(); txt(c, 'Cancel  C', cx, cy + 156.5, '600 12px Inter, sans-serif', '#fff', 'center'); return; }
-    if (ZM.ph === 'ended') { const cx = WX + WW / 2, cy = BY + 170, a = clamp(ZM.endT / 0.3, 0, 1) * clamp((2.8 - ZM.endT) / 0.4, 0, 1); c.globalAlpha = a;
-      c.fillStyle = 'rgba(200,106,138,.5)'; ell(c, cx, cy, 44, 44); c.fill(); txt(c, 'N', cx, cy + 2, '600 34px Inter, sans-serif', '#fff', 'center');
-      txt(c, ZM.who === 'her' ? 'Nadia left the call' : 'Call ended', cx, cy + 84, 'italic 400 22px Literata, Georgia, serif', '#efebe2', 'center'); if (ZM.endS >= 0) txt(c, durS(ZM.endS), cx, cy + 114, '500 13px Inter, sans-serif', 'rgba(232,230,238,.6)', 'center'); c.globalAlpha = 1; return; }
-    const { tx, ty, tw, th } = ZB; camTile(c, tx, ty, tw, th, ZM.b, ZM.callT, k);
-    c.fillStyle = 'rgba(0,0,0,.45)'; rr(c, tx + 10, ty + th - 34, 74, 24, 4); c.fill(); txt(c, 'Nadia', tx + 47, ty + th - 21.5, '500 12px Inter, sans-serif', '#fff', 'center');
-    if (ZM.line) { const s = ZM.line.slice(0, Math.floor(ZM.typed)); c.font = '400 16px Literata, Georgia, serif'; const L = wrap(c, ZM.line, 260), bw = Math.max(...L.map(l => c.measureText(l).width)) + 30, bh = L.length * 22 + 20, bx = Math.min(tx + tw * 0.5 + 118, tx + tw - bw - 14), by = ty + 22;
-      c.fillStyle = '#efebe2'; c.strokeStyle = 'rgba(31,29,26,.25)'; rr(c, bx, by, bw, bh, 4); c.fill(); c.stroke(); c.beginPath(); c.moveTo(bx + 16, by + bh - 1); c.lineTo(bx - 4, by + bh + 22); c.lineTo(bx + 34, by + bh - 1); c.fill();
-      let n = s.length; L.forEach((l, i) => { const part = l.slice(0, Math.max(0, n)); n -= l.length + 1; txt(c, part, bx + 15, by + 21 + i * 22, '400 16px Literata, Georgia, serif', '#1f1d1a'); }); }
-    const sw = 192, sh = 108, sx = tx + tw - sw - 12, sy = ty + th - sh - 12; c.fillStyle = '#000'; c.fillRect(sx - 2, sy - 2, sw + 4, sh + 4); selfTile(c, sx, sy, sw, sh, ZM.callT); if (ZM.barkT > 0) barkFx(c, sx, sy, sw, sh, ZM.barkT);
-    c.fillStyle = 'rgba(0,0,0,.45)'; rr(c, sx + 6, sy + sh - 22, 40, 17, 3); c.fill(); txt(c, 'You', sx + 26, sy + sh - 13, '500 11px Inter, sans-serif', '#fff', 'center');
-    txt(c, durS(Math.floor(ZM.callT)), WX + 22, ZB.bar + 20, '500 12px Inter, sans-serif', 'rgba(232,230,238,.7)');
-    CALLB.forEach(([n, a], i) => { const x = WX + WW / 2 - 200 + i * 104; if (a === 'leave') { c.fillStyle = '#d8443a'; rr(c, x, ZB.bar + 4, 92, 32, 4); c.fill(); txt(c, n, x + 46, ZB.bar + 20.5, '600 12px Inter, sans-serif', '#fff', 'center'); } else btn(c, x, ZB.bar + 4, 92, 32, n, a === 'bark' && ZM.barkT > 0.5); }); },
+  over: () => ZM.ph === 'ring' || ZM.ph === 'call', title: () => ZM.ph === 'call' ? 'Nadia' : 'Zoomies',
+  head(c, P) { if (ZM.ph === 'call') say(c, durS(Math.floor(ZM.callT)), headEnd(c, P) + 12, HY, 13, 500, 'rgba(255,255,255,.85)'); },
+  draw(c, P, k, live) { const cx = WX + WW / 2;
+    if (ZM.ph === 'list') { PEOPLE.forEach(([n, on, col], i) => { const y = zrow(i), my = y + 36; card(c, CXI, y, CWI, 73, 16, G.T.fill); face(c, n, col, WX + 48, my, 23); say(c, n, WX + 86, my - 10, 15, 600); c.fillStyle = on ? '#1f9d55' : '#7a808c'; ball(c, WX + 90, my + 12, 4); c.fill(); say(c, on ? 'Online' : 'Away', WX + 100, my + 11.5, 12.5, 500, G.T.ink2);
+        button(c, 'call' + i, ZCB[0], my - ZCB[2] / 2, ZCB[1], ZCB[2], 'Call', { icon: 'cam', main: i === 0, gs: 15 }); }); return; }
+    if (ZM.ph === 'ring') { const cy = WY + 180; c.fillStyle = grad(c, 0, WY, 0, WY + WH, [[0, '#4a3140'], [1, '#1c1420']]); c.fillRect(WX, WY, WW, WH); if (SELF.ok) { selfTile(c, WX, WY, WW, WH, ZM.t); c.fillStyle = 'rgba(16,14,24,.6)'; c.fillRect(WX, WY, WW, WH); }/* (calling: your own camera behind) */
+      for (let i = 0; i < 3; i++) { const e = ((ZM.t * 0.8 + i / 3) % 1); c.fillStyle = `rgba(255,255,255,${0.13 * (1 - e)})`; ball(c, cx, cy, 58 + e * 74); c.fill(); }
+      face(c, 'N', PEOPLE[0][2], cx, cy, 56); say(c, 'Calling Nadia', cx, cy + 92, 22, 600, '#fff', 'center'); button(c, 'cancel', cx - 62, WY + WH - 78, 124, 44, 'Cancel', { icon: 'hang', danger: true, gs: 17, px: 14 }); return; }
+    if (ZM.ph === 'ended') { const cy = BY + 140, a = clamp(ZM.endT / 0.3, 0, 1) * clamp((2.8 - ZM.endT) / 0.4, 0, 1); c.save(); c.globalAlpha *= a; face(c, 'N', PEOPLE[0][2], cx, cy, 48);
+      say(c, ZM.who === 'her' ? 'Nadia left the call' : 'Call ended', cx, cy + 84, 22, 600, G.T.ink, 'center'); if (ZM.endS >= 0) say(c, durS(ZM.endS), cx, cy + 114, 15, 500, G.T.ink2, 'center'); c.restore(); return; }
+    camTile(c, WX, WY, WW, WH, ZM.b, ZM.callT, k); film(CAM.lo, 0, 0, CAM.lo.width, CAM.lo.height, WX, WY, WW, WH);
+    const sw = 176, sh = 99, sx = WX + WW - sw - 14, sy = WY + WH - sh - 14, by = WY + WH - 62; c.save(); rr(c, sx, sy, sw, sh, 14); c.clip(); selfTile(c, sx, sy, sw, sh, ZM.callT); if (ZM.barkT > 0) barkFx(c, sx, sy, sw, sh, ZM.barkT); c.restore(); edge(c, sx, sy, sw, sh, 14, 1);
+    if (ZM.line) { const s = ZM.line.slice(0, Math.floor(ZM.typed)); c.font = `600 16px ${SANS}`; const L = wrap(c, ZM.line, 330), bw = Math.max(...L.map(l => c.measureText(l).width)) + 40, bh = L.length * 23 + 20, y = by - 14 - bh; pane(c, cx - bw / 2, y, bw, bh, 20, 0.62);
+      let n = s.length; L.forEach((l, i) => { const part = l.slice(0, Math.max(0, n)); n -= l.length + 1; say(c, part, cx - bw / 2 + 20, y + 21.5 + i * 23, 16, 600, '#fff'); }); }/* (what she says, under her) */
+    button(c, 'bark', cx - 118, by, 112, 44, 'Bark', { icon: 'paw', main: true, gs: 18, px: 14, tip: 'E' }); button(c, 'leave', cx + 6, by, 112, 44, 'Leave', { icon: 'hang', danger: true, gs: 17, px: 14, tip: 'C' }); },
   key(e, P) { const k = e.code; if ((k === 'KeyE' || k === 'KeyB') && !e.repeat) zmBark(); else if ((k === 'Enter' || k === 'Space') && ZM.ph === 'list' && !ZM.slip && !e.repeat) { zmStart(); } },
   back() { if (ZM.ph === 'call' || ZM.ph === 'ring') { zmHang(true); return true; } return false; },/* (C: hang up first, then close) */
-  click(x, y, P) { if (ZM.ph === 'list' && !ZM.slip) { if (y > BY + 56 && y < BY + 56 + 5 * 52 && x > WX + WW - 110 && x < WX + WW - 34) zmStart(); return; }
-    if (ZM.ph === 'ring') { if (Math.abs(x - WX - WW / 2) < 50 && y > BY + 310 && y < BY + 342) zmHang(true); return; }
-    if (ZM.ph === 'call' && y > ZB.bar + 4 && y < ZB.bar + 36) CALLB.forEach(([n, a], i) => { const bx = WX + WW / 2 - 200 + i * 104; if (x > bx && x < bx + 92) { if (a === 'bark') zmBark(); else if (a === 'leave') zmHang(true); } }); },
+  click(x, y, P, id) { if (!id) return; if (id.startsWith('call')) { if (ZM.ph === 'list' && !ZM.slip) zmStart(); } else if (id === 'cancel' || id === 'leave') zmHang(true); else if (id === 'bark') zmBark(); },
   hint: () => ZM.ph === 'call' ? 'e bark · c hang up' : ZM.ph === 'ring' ? 'c cancel' : ZM.slip || ZM.ph === 'ended' ? 'c close' : 'enter call · c close' };
 
 // ---------------------------------------------------------------- Keys (Mark's): a little synth on the keyboard, and a piano roll that plays on Beats' clock
@@ -665,35 +597,31 @@ function kVoice(n, t, snd) { const c = AU.ctx; if (!out()) return; const d = OUT
   else if (snd === 2) { osc(c, t, 'sawtooth', f / 2, 0, 0.36, 0.2, d, [900, 160, 6]); osc(c, t, 'sine', f / 2, 0, 0.36, 0.2, d); }
   else { osc(c, t, 'sine', f * 2, 0, 1.2, 0.09, d); osc(c, t, 'sine', f * 5.52, 0, 0.5, 0.03, d); } }
 function kPlay(r) { KY.lit[r] = 1; if (out()) kVoice(12 * (KY.oct + 1) + r, AU.ctx.currentTime + 0.005, KY.snd); if (KY.rec && BT.play && BT.step >= 0) KY.roll[r][BT.step] = 1; PC.dirty = true; }
-const KL = { top: BY + 52, rh: 20, x0: WX + 86, sw: 41.5, kb: BY + 334, kw: 52 };
-const kWhite = () => [0, 2, 4, 5, 7, 9, 11, 12], kx0 = WX + WW / 2 - 4 * 52;
-function kKeyAt(x, y) { const { kb, kw } = KL; if (y < kb || y > kb + 112) return -1; for (const r of [1, 3, 6, 8, 10]) { const i = kWhite().indexOf(r - 1), bx = kx0 + (i + 1) * kw - 16; if (y < kb + 68 && x > bx && x < bx + 32) return r; }
+const KL = { top: BY + 4, rh: 19, x0: WX + 78, sw: 42, kb: BY + 264, kw: 54, kh: 144, bh: 88 }, kcx = j => KL.x0 + j * KL.sw + (j >> 2) * 6;
+const kWhite = () => [0, 2, 4, 5, 7, 9, 11, 12], kx0 = WX + WW / 2 - 4 * KL.kw;
+function kKeyAt(x, y) { const { kb, kw, kh, bh } = KL; if (y < kb || y > kb + kh) return -1; for (const r of [1, 3, 6, 8, 10]) { const i = kWhite().indexOf(r - 1), b = kx0 + (i + 1) * kw - 17; if (y < kb + bh && x > b && x < b + 34) return r; }
   const i = Math.floor((x - kx0) / kw); return i >= 0 && i < 8 ? kWhite()[i] : -1; }
 APPS.keys = {
-  draw(c) { c.fillStyle = '#16151d'; c.fillRect(WX, BY + 1, WW, BH - 1); const { top, rh, x0, sw, kb, kw } = KL;
-    KSND.forEach((n, i) => btn(c, WX + 14 + i * 80, BY + 13, 74, 26, `${i + 1}  ${n}`, KY.snd === i));
-    btn(c, WX + 344, BY + 13, 26, 26, 'Z', false); txt(c, 'Octave ' + KY.oct, WX + 412, BY + 26.5, '500 12px Inter, sans-serif', '#ece8f4', 'center'); btn(c, WX + 454, BY + 13, 26, 26, 'X', false);
-    c.fillStyle = BT.play ? '#f07a5a' : 'rgba(255,255,255,.1)'; ell(c, WX + 514, BY + 26, 14, 14); c.fill(); c.fillStyle = '#ece8f4'; if (BT.play) c.fillRect(WX + 509, BY + 21, 10, 10); else { c.beginPath(); c.moveTo(WX + 510, BY + 19); c.lineTo(WX + 521, BY + 26); c.lineTo(WX + 510, BY + 33); c.fill(); }
-    c.fillStyle = KY.rec ? '#e03a3a' : 'rgba(255,255,255,.1)'; ell(c, WX + 550, BY + 26, 14, 14); c.fill(); c.fillStyle = KY.rec ? '#fff' : '#e86a6a'; ell(c, WX + 550, BY + 26, 5, 5); c.fill(); txt(c, 'R', WX + 570, BY + 26.5, '600 11px Inter, sans-serif', 'rgba(236,232,244,.6)');
-    txt(c, BT.bpm + ' BPM', WX + 600, BY + 26.5, '600 12px Inter, sans-serif', 'rgba(236,232,244,.75)');
-    for (let i = 0; i < 8; i++) { const v = Math.max(BT.fl[i], BT.play ? 0.08 + 0.06 * Math.sin(performance.now() / 160 + i) : 0.04), hh = 4 + v * 26; c.fillStyle = ROWS[i][1]; rr(c, WX + 690 + i * 11, BY + 40 - hh, 8, hh, 2); c.fill(); }/* (the beat, as it plays) */
-    for (let r = 0; r <= 12; r++) { const y = top + (12 - r) * rh, blk = isBlack(r); c.fillStyle = blk ? '#1c1b24' : '#e8e4ee'; c.fillRect(WX + 14, y + 1, 66, rh - 2); if (KY.lit[r] > 0.05) { c.fillStyle = `rgba(240,160,184,${KY.lit[r]})`; c.fillRect(WX + 14, y + 1, 66, rh - 2); }
-      txt(c, NN[r % 12] + (KY.oct + (r === 12 ? 1 : 0)), WX + 74, y + rh / 2 + 0.5, '500 10px Inter, sans-serif', blk ? 'rgba(236,232,244,.7)' : '#3a3644', 'right');
-      for (let j = 0; j < 16; j++) { const x = x0 + j * sw, on = KY.roll[r][j]; c.fillStyle = on ? '#f0a0b8' : blk ? 'rgba(255,255,255,.035)' : ((j >> 2) & 1 ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.09)'); rr(c, x + 1, y + 2, sw - 3, rh - 4, 3); c.fill();
-        if (on && KY.fl[r] > 0.05 && BT.step === j) { c.fillStyle = `rgba(255,255,255,${0.6 * KY.fl[r]})`; c.fill(); } } }
-    if (BT.play && BT.step >= 0) { c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x0 + BT.step * sw, top, sw - 2, rh * 13); }
-    { const [r, j] = KY.cur; c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, x0 + j * sw + 0.5, top + (12 - r) * rh + 1, sw - 2, rh - 2, 4); c.stroke(); c.lineWidth = 1; }
-    kWhite().forEach((r, i) => { const x = kx0 + i * kw; c.fillStyle = '#f4f0e8'; rr(c, x + 1, kb, kw - 3, 110, 4); c.fill(); if (KY.lit[r] > 0.05) { c.fillStyle = `rgba(240,160,184,${KY.lit[r]})`; c.fill(); } txt(c, KLAB[r], x + kw / 2, kb + 96, '600 12px Inter, sans-serif', '#5f5a6a', 'center'); });
-    for (const r of [1, 3, 6, 8, 10]) { const i = kWhite().indexOf(r - 1), x = kx0 + (i + 1) * kw - 16; c.fillStyle = '#1a1922'; rr(c, x, kb, 30, 66, 3); c.fill(); if (KY.lit[r] > 0.05) { c.fillStyle = `rgba(240,160,184,${KY.lit[r]})`; c.fill(); } txt(c, KLAB[r], x + 15, kb + 54, '600 11px Inter, sans-serif', 'rgba(236,232,244,.75)', 'center'); } },
+  head(c, P) { seg(c, 'ks', HRX(P) - 300, HY - 15, 300, 30, KSND, KY.snd); },
+  draw(c, P, k, live) { const { top, rh, x0, sw, kb, kw, kh, bh } = KL, xe = kcx(15) + sw;
+    for (let r = 0; r <= 12; r++) { const y = top + (12 - r) * rh, blk = isBlack(r); if (!blk) { c.fillStyle = 'rgba(255,255,255,.07)'; rr(c, x0, y + 1.5, xe - x0, rh - 3, 6); c.fill(); }
+      if (KY.lit[r] > 0.05) { c.fillStyle = fade(G.acc, 0.8 * KY.lit[r]); rr(c, WX + 22, y + 1.5, 46, rh - 3, 6); c.fill(); } if (!blk) say(c, NN[r % 12] + (KY.oct + (r === 12 ? 1 : 0)), WX + 45, y + rh / 2, 11.5, 600, G.T.ink, 'center'); }
+    c.fillStyle = 'rgba(255,255,255,.12)'; for (let j = 4; j < 16; j += 4) c.fillRect(kcx(j) - 3.5, top, 1, rh * 13);
+    if (BT.play && BT.step >= 0) { c.fillStyle = 'rgba(255,255,255,.13)'; rr(c, kcx(BT.step), top, sw, rh * 13, 8); c.fill(); }
+    for (let r = 0; r <= 12; r++) for (let j = 0; j < 16; j++) if (KY.roll[r][j]) { const x = kcx(j) + 1, y = top + (12 - r) * rh + 1.5; gelS(c, x, y, sw - 2, rh - 3, 7, G.acc); if (KY.fl[r] > 0.05 && BT.step === j) { c.fillStyle = `rgba(255,255,255,${0.7 * KY.fl[r]})`; rr(c, x, y, sw - 2, rh - 3, 7); c.fill(); } }
+    if (live) { const [r, j] = KY.cur; ring(c, kcx(j), top + (12 - r) * rh, sw, rh, 8); hit('roll', x0, top, xe - x0, rh * 13); hit('lane', WX + 20, top, 52, rh * 13); hit('piano', kx0, kb, kw * 8, kh); }
+    // the keys: white glass, dark glass, the letter each is on
+    kWhite().forEach((r, i) => { const x = kx0 + i * kw, d = KY.lit[r] > 0.5 ? 2 : 0; c.fillStyle = grad(c, 0, kb, 0, kb + kh, [[0, '#dfe0ea'], [0.12, '#ffffff'], [0.86, '#f3f2f8'], [1, '#d8d8e4']]); rr(c, x + 1.5, kb + d, kw - 3, kh - 4, [5, 5, 12, 12]); c.fill(); if (KY.lit[r] > 0.05) { c.fillStyle = fade(G.acc, 0.75 * KY.lit[r]); c.fill(); } say(c, KLAB[r], x + kw / 2, kb + kh - 24 + d, 14, 600, '#3a3850', 'center'); });
+    for (const r of [1, 3, 6, 8, 10]) { const i = kWhite().indexOf(r - 1), x = kx0 + (i + 1) * kw - 16, d = KY.lit[r] > 0.5 ? 2 : 0; c.fillStyle = grad(c, 0, kb, 0, kb + bh, [[0, '#15141e'], [0.8, '#34313f'], [1, '#1a1922']]); rr(c, x, kb + d, 32, bh - 2, [3, 3, 9, 9]); c.fill(); if (KY.lit[r] > 0.05) { c.fillStyle = fade(G.acc, 0.85 * KY.lit[r]); c.fill(); } edge(c, x, kb + d, 32, bh - 2, 9, 0.35); say(c, KLAB[r], x + 16, kb + bh - 20 + d, 13, 600, '#fff', 'center'); }
+    const lx = WX + 95, rx = WX + WW - 95, my = kb + 56; round(c, 'kplay', lx - 28, my, 25, BT.play ? 'stop' : 'play', { main: true, gs: 20, tip: BT.play ? 'Stop' : 'Play' }); round(c, 'krec', lx + 30, my, 20, 'rec', { danger: KY.rec, ink: '#ff6a62', tip: KY.rec ? 'Recording  R' : 'Record  R' });
+    say(c, BT.bpm + ' BPM', lx, my + 46, 12.5, 600, G.T.ink2, 'center'); stepper(c, 'ko', rx - 70, my - 18, 140, 36, 'Octave ' + KY.oct, ['Lower  Z', 'Higher  X']); },
   key(e) { const k = e.code; if (e.repeat) return; if (k in KMAP) { kPlay(KMAP[k]); return; }
     if (k === 'KeyZ') KY.oct = Math.max(2, KY.oct - 1); else if (k === 'KeyX') KY.oct = Math.min(6, KY.oct + 1); else if (/^Digit[1-4]$/.test(k)) { KY.snd = +k[5] - 1; kPlay(0); }
     else if (k === 'Space') btPlay(!BT.play); else if (k === 'KeyR') KY.rec = !KY.rec;
     else if (k === 'ArrowUp') KY.cur[0] = (KY.cur[0] + 1) % 13; else if (k === 'ArrowDown') KY.cur[0] = (KY.cur[0] + 12) % 13; else if (k === 'ArrowLeft') KY.cur[1] = (KY.cur[1] + 15) % 16; else if (k === 'ArrowRight') KY.cur[1] = (KY.cur[1] + 1) % 16;
     else if (k === 'Enter') { const [r, j] = KY.cur; KY.roll[r][j] ^= 1; if (KY.roll[r][j]) kPlay(r); } PC.dirty = true; },
-  click(x, y) { const { top, rh, x0, sw } = KL; if (y > BY + 13 && y < BY + 39) { const i = Math.floor((x - WX - 14) / 80); if (i >= 0 && i < 4 && x - WX - 14 - i * 80 < 74) { KY.snd = i; kPlay(0); return; }
-      if (x > WX + 344 && x < WX + 370) KY.oct = Math.max(2, KY.oct - 1); else if (x > WX + 454 && x < WX + 480) KY.oct = Math.min(6, KY.oct + 1); else if (Math.hypot(x - WX - 514, y - BY - 26) < 15) btPlay(!BT.play); else if (Math.hypot(x - WX - 550, y - BY - 26) < 15) KY.rec = !KY.rec; return; }
-    const r = 12 - Math.floor((y - top) / rh), j = Math.floor((x - x0) / sw); if (r >= 0 && r <= 12 && j >= 0 && j < 16 && y >= top) { KY.cur = [r, j]; KY.roll[r][j] ^= 1; if (KY.roll[r][j]) kPlay(r); return; }
-    if (x > WX + 14 && x < WX + 80 && r >= 0 && r <= 12 && y >= top) { kPlay(r); return; } const kr = kKeyAt(x, y); if (kr >= 0) kPlay(kr); },
+  click(x, y, P, id) { if (!id) return; const r = 12 - Math.floor((y - KL.top) / KL.rh); if (/^ks\d/.test(id)) { KY.snd = +id[2]; kPlay(0); } else if (id === 'ko-') KY.oct = Math.max(2, KY.oct - 1); else if (id === 'ko+') KY.oct = Math.min(6, KY.oct + 1); else if (id === 'kplay') btPlay(!BT.play); else if (id === 'krec') KY.rec = !KY.rec;
+    else if (id === 'roll' && r >= 0 && r <= 12) { let j = 15; while (j > 0 && x < kcx(j)) j--; KY.cur = [r, j]; KY.roll[r][j] ^= 1; if (KY.roll[r][j]) kPlay(r); } else if (id === 'lane' && r >= 0 && r <= 12) kPlay(r); else if (id === 'piano') { const q = kKeyAt(x, y); if (q >= 0) kPlay(q); } },
   hint: () => 'a to k play · z x octave · 1-4 sound · space play · r record · arrows enter roll · c close' };
 
 // ---------------------------------------------------------------- Pixels (Mark's): a 32 × 18 pixel painter; W puts the picture on his desktop
@@ -706,26 +634,21 @@ export const PX = { w: 32, h: 18, px: new Uint8Array(576), col: 2, cur: [16, 9],
 function pxCanvas() { if (!PX.cv) { PX.cv = document.createElement('canvas'); PX.cv.width = 32; PX.cv.height = 18; } if (PX.dirty) { const c = PX.cv.getContext('2d'); for (let i = 0; i < 576; i++) { c.fillStyle = PXC[PX.px[i]]; c.fillRect(i % 32, (i / 32) | 0, 1, 1); } PX.dirty = false; } return PX.cv; }
 function pxSet(x, y, c) { if (x < 0 || x >= 32 || y < 0 || y >= 18 || PX.px[y * 32 + x] === c) return; PX.px[y * 32 + x] = c; PX.dirty = true; if (PX.wall) PX.ver++; }
 function pxFill(x, y, c) { const o = PX.px[y * 32 + x]; if (o === c) return; const q = [[x, y]]; while (q.length) { const [a, b] = q.pop(); if (a < 0 || a >= 32 || b < 0 || b >= 18 || PX.px[b * 32 + a] !== o) continue; PX.px[b * 32 + a] = c; q.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } PX.dirty = true; if (PX.wall) PX.ver++; }
-const PXL = { gx: WX + 22, gy: BY + 18, cs: 17, px: WX + 600, py: BY + 18 }, PXB = [['Fill  F', 'fill'], ['Clear  N', 'clear'], ['Wallpaper  W', 'wall']];
+const PXL = { cs: 19, gx: WX + (WW - 32 * 19) / 2, gy: BY + 2, sy: BY + 379, st: 42 }, pxs = i => WX + WW / 2 + (i - 5.5) * PXL.st;
 function pxDo(a) { if (a === 'fill') pxFill(PX.cur[0], PX.cur[1], PX.col); else if (a === 'clear') { PX.px.fill(0); PX.dirty = true; if (PX.wall) PX.ver++; } else if (a === 'wall') wpSet('mark', PXI); click(); }
 APPS.pixels = {
-  draw(c) { c.fillStyle = '#1b1a22'; c.fillRect(WX, BY + 1, WW, BH - 1); const { gx, gy, cs, px, py } = PXL; c.imageSmoothingEnabled = false; c.drawImage(pxCanvas(), gx, gy, 32 * cs, 18 * cs); c.imageSmoothingEnabled = true;
-    c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i <= 32; i++) { c.moveTo(gx + i * cs + 0.5, gy); c.lineTo(gx + i * cs + 0.5, gy + 18 * cs); } for (let j = 0; j <= 18; j++) { c.moveTo(gx, gy + j * cs + 0.5); c.lineTo(gx + 32 * cs, gy + j * cs + 0.5); } c.stroke();
-    const [cx, cy] = PX.cur; c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(gx + cx * cs - 1, gy + cy * cs - 1, cs + 2, cs + 2); c.strokeStyle = '#000'; c.lineWidth = 1; c.strokeRect(gx + cx * cs + 1.5, gy + cy * cs + 1.5, cs - 3, cs - 3);
-    PXC.forEach((col, i) => { const x = px + (i % 2) * 82, y = py + ((i / 2) | 0) * 40; c.fillStyle = col; rr(c, x, y, 34, 34, 5); c.fill(); if (PX.col === i) { c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, x - 3, y - 3, 40, 40, 7); c.stroke(); c.lineWidth = 1; }
-      txt(c, PXK[i].replace('Digit', '').replace('Minus', '-').replace('Equal', '='), x + 44, y + 17, '500 11px Inter, sans-serif', 'rgba(236,232,244,.55)'); });
-    PXB.forEach(([n, a], i) => btn(c, px, py + 254 + i * 38, 154, 30, n, a === 'wall' && PX.wall));
-    txt(c, 'x paint  ·  backspace erase  ·  drag with the mouse', gx, gy + 18 * cs + 24, '400 12px Inter, sans-serif', 'rgba(236,232,244,.45)'); },
+  head(c, P) { const r = HRX(P); button(c, 'pxwall', r - 146, HY - 15, 146, 30, PX.wall ? 'On the desktop' : 'Set wallpaper', { main: true, icon: PX.wall ? 'check' : 'image', gs: 14, tip: 'W' }); button(c, 'pxclear', r - 236, HY - 15, 82, 30, 'Clear', { icon: 'trash', gs: 13, tip: 'N' }); button(c, 'pxfill', r - 314, HY - 15, 70, 30, 'Fill', { icon: 'drop', gs: 13, tip: 'F' }); },
+  draw(c, P, k, live) { const { gx, gy, cs, sy } = PXL, w = 32 * cs, h = 18 * cs; c.save(); rr(c, gx, gy, w, h, 12); c.clip(); c.imageSmoothingEnabled = false; c.drawImage(pxCanvas(), gx, gy, w, h); c.imageSmoothingEnabled = true; c.restore(); edge(c, gx, gy, w, h, 12, 0.6);
+    if (live) hit('pic', gx, gy, w, h); const [cx, cy] = PX.cur; c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 4; rr(c, gx + cx * cs, gy + cy * cs, cs, cs, 4); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); c.lineWidth = 1;
+    PXC.forEach((col, i) => swatch(c, 'pxc' + i, pxs(i), sy, 14, col, PX.col === i, PXK[i].replace('Digit', '').replace('Minus', '-').replace('Equal', '='))); },
   key(e) { const k = e.code, [x, y] = PX.cur, i = PXK.indexOf(k);
     if (k.startsWith('Arrow')) { PX.cur = [clamp(x + (k === 'ArrowRight') - (k === 'ArrowLeft'), 0, 31), clamp(y + (k === 'ArrowDown') - (k === 'ArrowUp'), 0, 17)]; if (PX.pen) pxSet(PX.cur[0], PX.cur[1], PX.col); }
     else if (k === 'KeyX' || k === 'Space') { PX.pen = true; pxSet(x, y, PX.col); } else if (k === 'Backspace' || k === 'Delete') pxSet(x, y, 0); else if (i >= 0) PX.col = i;
     else if (!e.repeat && k === 'KeyF') pxDo('fill'); else if (!e.repeat && k === 'KeyN') pxDo('clear'); else if (!e.repeat && k === 'KeyW') pxDo('wall'); PC.dirty = true; },
   up(e) { if (!e || e.code === 'KeyX' || e.code === 'Space') PX.pen = false; PX.down = false; },
-  click(x, y) { const { gx, gy, cs, px, py } = PXL, i = Math.floor((x - gx) / cs), j = Math.floor((y - gy) / cs); if (i >= 0 && i < 32 && j >= 0 && j < 18) { PX.cur = [i, j]; PX.down = true; pxSet(i, j, PX.col); return; }
-    PXC.forEach((col, q) => { const sx = px + (q % 2) * 82, sy = py + ((q / 2) | 0) * 40; if (x > sx && x < sx + 34 && y > sy && y < sy + 34) PX.col = q; });
-    PXB.forEach(([n, a], q) => { if (x > px && x < px + 154 && y > py + 254 + q * 38 && y < py + 284 + q * 38) pxDo(a); }); },
+  click(x, y, P, id) { if (id === 'pic') { PX.down = true; this.move(x, y); } else if (id && /^pxc\d/.test(id)) PX.col = +id.slice(3); else if (id && /^px(fill|clear|wall)$/.test(id)) pxDo(id.slice(2)); },
   move(x, y) { if (!PX.down) return; const { gx, gy, cs } = PXL, i = Math.floor((x - gx) / cs), j = Math.floor((y - gy) / cs); if (i >= 0 && i < 32 && j >= 0 && j < 18) { PX.cur = [i, j]; pxSet(i, j, PX.col); } },
-  hint: () => 'arrows move · x paint · 1-9 0 - = colour · f fill · n clear · w wallpaper · c close' };
+  hint: () => 'arrows move · x paint · backspace erase · 1-9 0 - = colour · f fill · n clear · w wallpaper · c close' };
 
 // ---------------------------------------------------------------- Terminal (Mark's): a few commands (help lists them); C on an empty line closes it
 const PROMPT = 'mark@studio ~ %', FORT = ['A stick in the paw is worth two in the park.', 'Today you will smell something incredible.', 'The mail carrier fears you. As they should.', 'Nap first. Questions later.',
@@ -747,12 +670,11 @@ function tmRun(cmd) { tmOut(PROMPT + ' ' + cmd, 1); const [a = '', ...rest] = cm
   else if (w === 'bark' || w === 'woof') { if (!recPlay('bark', { vol: 0.4 })) tone(700, 0.09, 0.04, 'square', 0, 420); dog.barkT = Math.max(dog.barkT || 0, 0.4); }
   else if (w === 'sudo') tmOut('Nice try.', 3); else if (w === 'hi' || w === 'hello') tmOut('Hi.');
   else if (w === 'exit') { const P = PC.cur; if (P) closeWin(P); } else tmOut('not found: ' + a, 3); }
-const TMC = ['#d8d4e0', '#8a86a0', '#7ac860', '#f2c628', '#f0a0b8'];
+const TMC = ['#eceaf4', '#b4b0c6', '#7ef0a8', '#ffd86a', '#ffb0cc'];
 APPS.term = {
-  draw(c) { c.fillStyle = '#0f1014'; c.fillRect(WX, BY + 1, WW, BH - 1); const lh = 18, y1 = WY + WH - 22, n = Math.floor((y1 - BY - 16) / lh), L = TM.out.slice(-n + 1);
-    c.save(); c.beginPath(); c.rect(WX + 8, BY + 4, WW - 16, BH - 8); c.clip(); L.forEach(([s, k], i) => txt(c, s, WX + 18, y1 - (L.length - i) * lh, `400 13px ${MONO}`, TMC[k]));
-    const p = PROMPT + ' ', pw = (c.font = `400 13px ${MONO}`, c.measureText(p).width); txt(c, p, WX + 18, y1, `400 13px ${MONO}`, TMC[1]); txt(c, TM.line, WX + 18 + pw, y1, `400 13px ${MONO}`, '#ffffff');
-    if ((performance.now() / 530 | 0) % 2 === 0) { const w = c.measureText(TM.line).width; c.fillStyle = '#7ac860'; c.fillRect(WX + 18 + pw + w + 1, y1 - 8, 8, 16); } c.restore(); },
+  draw(c) { card(c, CXI, BY, CWI, CHI, 14, 'rgba(6,6,12,.62)'); const lh = 20, n = Math.floor((CHI - 24) / lh), L = TM.out.slice(-n + 1), x = CXI + 18, y0 = BY + 22; c.save(); rr(c, CXI, BY, CWI, CHI, 14); c.clip(); const F = `500 13px ${MONO}`;
+    L.forEach(([s, k], i) => txt(c, s, x, y0 + i * lh, F, TMC[k])); const y = y0 + L.length * lh, p = PROMPT + ' '; txt(c, p, x, y, F, TMC[1]); const pw = c.measureText(p).width; txt(c, TM.line, x + pw, y, F, '#ffffff');
+    if ((performance.now() / 530 | 0) % 2 === 0) { c.fillStyle = G.acc; rr(c, x + pw + c.measureText(TM.line).width + 1, y - 9, 8, 17, 2); c.fill(); } c.restore(); },
   key(e) { const k = e.code; if (k === 'Enter' || k === 'NumpadEnter') { const s = TM.line; TM.line = ''; tmRun(s); } else if (k === 'Backspace') TM.line = TM.line.slice(0, -1);
     else if (k === 'ArrowUp' && TM.hist.length) { TM.hi = Math.max(0, TM.hi - 1); TM.line = TM.hist[TM.hi] || ''; } else if (k === 'ArrowDown' && TM.hist.length) { TM.hi = Math.min(TM.hist.length, TM.hi + 1); TM.line = TM.hist[TM.hi] || ''; }
     else if (k === 'Tab') { const m = CMDS.filter(q => q.startsWith(TM.line.toLowerCase())); if (TM.line && m.length === 1) TM.line = m[0] + ' '; else if (m.length > 1 && TM.line) tmOut(m.join('   '), 1); }
@@ -761,11 +683,11 @@ APPS.term = {
 
 // ---------------------------------------------------------------- Miko's Life (dev) (Mark's): the console's Mini (js/tvworld.js) running in an editor, in its own console;
 // the tools act on that copy alone (its dev hooks), never on the town or the TV's copy
-const DVL = { top: BY + 27, cw: 176, gx: WX + 176, gw: 400, gh: 225, ly: BY + 27 + 225, tx: WX + 576, tw: 214, end: WY + WH };
+const DVL = { top: BY, gx: WX + 12, gw: 540, gh: 304, ly: BY + 312, lh: 100, tx: WX + 564, tw: 214 };
 const TOOLS = [['tp', 'Teleport', '1'], ['time', 'Time', '2'], ['speed', 'Speed', '3'], ['fly', 'Fly', '4'], ['size', 'Size', '5'], ['grav', 'Gravity', '6'], ['wire', 'Wireframe', '7'], ['coll', 'Colliders', '8'], ['wx', 'Weather', '9'], ['reset', 'Reset', '0']];
 const SPAWN = [['ball', 'Ball', 'Q'], ['bird', 'Pigeons', 'E'], ['conf', 'Confetti', 'R']], TKEY = { Digit1: 'tp', Digit2: 'time', KeyT: 'time', Digit3: 'speed', Digit4: 'fly', Digit5: 'size', Digit6: 'grav', Digit7: 'wire', Digit8: 'coll', Digit9: 'wx', Digit0: 'reset', KeyQ: 'ball', KeyE: 'bird', KeyR: 'conf' };
 const SPEEDS = [[1, 'Normal'], [0.3, 'Slow'], [2, 'Fast']], SIZES = [[1, 'Normal'], [3.2, 'Giant'], [0.35, 'Tiny']], GRAVS = [[1, 'Normal'], [0.17, 'Moon'], [0, 'Off']], WXS = ['Clear', 'Rain', 'Snow'];
-export const DV = { con: null, cv: null, e: null, D: null, S: null, err: '', hour: 19.5, sp: 0, sz: 0, gv: 0, fly: false, wire: false, coll: false, wx: 0, map: false, mi: 0, places: null, mapCv: null, log: [], code: 0, hl: -1, hlT: 0, fps: 60, hot: '', hotT: 0,
+export const DV = { con: null, cv: null, e: null, D: null, S: null, err: '', hour: 19.5, sp: 0, sz: 0, gv: 0, fly: false, wire: false, coll: false, wx: 0, map: false, mi: 0, places: null, mapCv: null, log: [], code: 0, hl: -1, hlT: 0, tab: 0, fps: 60, hot: '', hotT: 0,
   start: null, balls: [], birds: [], conf: null, rain: null, snow: null, collM: null, ring: null, R: null, t0: 0, drag: false, built: false };
 const SRC = ['// mini/world.js: the Old Port, small', "import { stage } from './gfx.js';", "import { mikoMesh } from './ps1.js';", '', 'export function mini(K) {', '  const st = { x: 0, z: 0, yaw: 0, spd: 0 };', '  const dev = { speed: 1, fly: false, size: 1, grav: 1 };', '',
   '  function build() {', "    S = stage({ look: 'modern', fog: 0x7a5068 });", '    paintGround(maskAt);      // 1 m a pixel', '    raiseBuildings(AUDIT.BLD);', '    plantTrees(PARKS);', '    lampsAlong(ROADS, 24);', '    dog = mikoMesh(S.mat({ vc: true }));', '  }', '',
@@ -868,74 +790,61 @@ function devTick(dt) { const D = DV.D; if (!D || !D.S) return; if (DV.S !== D.S)
 function devUpdate(dt) { if (!DV.con || DV.err) return; const e = DV.e;
   if (!DV.D && e && e.dev) { DV.D = e.dev; Object.assign(DV.D, { on: true, tick: devTick, speed: 1, fly: false, size: 1, grav: 1, y: 0, vy: 0, fogK: 1 }); }
   if (DV.con.state === 'game:mini:title' && e && e.init) { const t0 = performance.now(); DV.con.key('Enter', true); DV.con.key('Enter', false); DV.built = true; dlog(`Built in ${Math.round(performance.now() - DV.t0)} ms`, 2); dlog('Running. Arrows walk, 1 to 0 tools.', 0); }
-  const s = clamp(DVL.gw * PC.k / 384, 1, 6); if (Math.abs(DV.con.kit.SC - s) > 0.01) DV.con.resize(s); DV.con.update(dt, true);
+  const s = clamp(400 * PC.k / 384, 1, 6); if (Math.abs(DV.con.kit.SC - s) > 0.01) DV.con.resize(s); DV.con.update(dt, true);
   DV.fps = DV.fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05; DV.code += dt * 0.35; DV.hlT = Math.max(0, DV.hlT - dt); DV.hotT = Math.max(0, DV.hotT - dt); }
-const tState = id => id === 'time' ? clockStr(DV.hour) : id === 'speed' ? SPEEDS[DV.sp][1] : id === 'fly' ? (DV.fly ? 'On' : 'Off') : id === 'size' ? SIZES[DV.sz][1] : id === 'grav' ? GRAVS[DV.gv][1] : id === 'wire' ? (DV.wire ? 'On' : 'Off') : id === 'coll' ? (DV.coll ? 'On' : 'Off') : id === 'wx' ? WXS[DV.wx] : id === 'tp' ? (DV.map ? 'Map open' : '') : '';
+const tState = id => id === 'time' ? clockStr(DV.hour) : id === 'speed' ? SPEEDS[DV.sp][1] : id === 'fly' ? (DV.fly ? 'On' : 'Off') : id === 'size' ? SIZES[DV.sz][1] : id === 'grav' ? GRAVS[DV.gv][1] : id === 'wire' ? (DV.wire ? 'On' : 'Off') : id === 'coll' ? (DV.coll ? 'On' : 'Off') : id === 'wx' ? WXS[DV.wx] : id === 'tp' ? (DV.map ? 'Open' : 'Map') : 'All';
 const tOn = id => (id === 'speed' && DV.sp) || (id === 'fly' && DV.fly) || (id === 'size' && DV.sz) || (id === 'grav' && DV.gv) || (id === 'wire' && DV.wire) || (id === 'coll' && DV.coll) || (id === 'wx' && DV.wx) || (id === 'tp' && DV.map);
-const tBox = i => [DVL.tx + 10 + (i % 2) * 100, DVL.top + 30 + ((i / 2) | 0) * 46, 94, 38], sBox = i => [DVL.tx + 10 + i * 66, DVL.top + 276, 62, 42], SLD = { x: DVL.tx + 14, y: DVL.top + 360, w: 186 };
-const mapBox = () => { const h = DVL.end - DVL.ly - 16, [X0, X1, Z0, Z1] = DV.D ? DV.D.B : [0, 1, 0, 1]; return [DVL.gx + 8, DVL.ly + 8, h * (X1 - X0) / (Z1 - Z0), h]; };
-function keyCap(c, s, x, y, on) { c.font = '600 10px Inter, sans-serif'; const w = Math.max(15, c.measureText(s).width + 8); c.fillStyle = on ? 'rgba(20,20,28,.25)' : 'rgba(255,255,255,.1)'; rr(c, x - w, y, w, 15, 3); c.fill(); txt(c, s, x - w / 2, y + 8, '600 10px Inter, sans-serif', on ? '#14141c' : 'rgba(236,232,244,.7)', 'center'); }
+const tBox = i => [DVL.tx + (i % 2) * 107, DVL.top + ((i / 2) | 0) * 55, 99, 48], sBox = i => [DVL.tx + i * 71, DVL.top + 279, 64, 54], SLD = { x: DVL.tx + 10, y: DVL.top + 388, w: 186 };
+const mapBox = () => { const [X0, X1, Z0, Z1] = DV.D ? DV.D.B : [0, 1, 0, 1], a = (X1 - X0) / (Z1 - Z0), h = Math.min(DVL.gh - 24, 320 / a); return [DVL.gx + 12, DVL.top + (DVL.gh - h) / 2, h * a, h]; };
+/* a tool: its name, what it's set to; lit in the accent while it changes the game */
+function tool(c, id, nm, key, x, y, w, h, on, s, icon) { const hot = DV.hot === id && DV.hotT > 0, e = ez('h' + id, G.hot === id || hot ? 1 : 0), tc = on ? '#06302c' : G.T.ink; if (on) gelS(c, x, y, w, h, 14, G.acc); else soft(c, x, y, w, h, 14, e); if (icon) { glyph(c, icon, x + w / 2, y + 19, 18, tc); say(c, nm, x + w / 2, y + 40, 11.5, 600, tc, 'center'); } else { say(c, nm, x + 12, y + 16, 13, 600, tc); say(c, s, x + 12, y + 33, 12, 500, on ? tc : G.T.ink2); } hit(id, x, y, w, h, key); }
 APPS.dev = {
-  draw(c) { const { top, cw, gx, gw, gh, ly, tx, tw, end } = DVL;
-    // the build bar
-    c.fillStyle = '#1e1f27'; c.fillRect(WX, BY + 1, WW, 26); c.fillStyle = DV.err ? '#e8604a' : DV.built ? '#7ac860' : '#f2c628'; ell(c, WX + 16, BY + 14, 4.5, 4.5); c.fill();
-    txt(c, "Miko's Life Mini", WX + 28, BY + 14.5, '600 12px Inter, sans-serif', '#ece8f4'); c.fillStyle = 'rgba(47,196,178,.18)'; rr(c, WX + 136, BY + 6, 34, 17, 3); c.fill(); txt(c, 'dev', WX + 153, BY + 15, '600 11px Inter, sans-serif', '#2fc4b2', 'center');
-    txt(c, 'main', WX + 182, BY + 14.5, '400 12px Inter, sans-serif', 'rgba(236,232,244,.5)'); txt(c, DV.err ? 'Build failed' : DV.built ? 'Build ok' : 'Building', WX + 470, BY + 14.5, '500 12px Inter, sans-serif', DV.err ? '#e8604a' : DV.built ? '#7ac860' : '#f2c628', 'right');
-    txt(c, `${Math.round(DV.fps)} fps`, tx - 12, BY + 14.5, '400 12px Inter, sans-serif', 'rgba(236,232,244,.5)', 'right');
-    // the code, scrolling as if someone reads it; the tool's own lines lit when it's used
-    c.fillStyle = '#16171d'; c.fillRect(WX, top, cw, end - top); c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(WX, top, cw, 20); txt(c, 'world.js', WX + 10, top + 10.5, '500 11px Inter, sans-serif', '#ece8f4');
-    c.save(); c.beginPath(); c.rect(WX, top + 22, cw, end - top - 22); c.clip(); const lh = 14.5, n = Math.ceil((end - top - 22) / lh) + 1, f = DV.code % SRC.length, i0 = Math.floor(f), off = (f - i0) * lh;
-    for (let q = 0; q < n; q++) { const L = (i0 + q) % SRC.length, y = top + 30 + q * lh - off; if (L === DV.hl && DV.hlT > 0) { c.fillStyle = `rgba(242,198,40,${0.18 * Math.min(1, DV.hlT)})`; c.fillRect(WX, y - 7, cw, lh); }
-      txt(c, String(L + 1), WX + 22, y, `400 9.5px ${MONO}`, 'rgba(236,232,244,.25)', 'right'); let x = WX + 28; for (const [s, col] of SRCT[L]) { c.font = `400 9.5px ${MONO}`; if (x > WX + cw) break; txt(c, s, x, y, `400 9.5px ${MONO}`, col); x += c.measureText(s).width; } } c.restore();
-    // the game
-    c.fillStyle = '#000'; c.fillRect(gx, top, gw, gh); if (DV.cv && DV.built) { c.imageSmoothingEnabled = true; c.drawImage(DV.cv, gx, top, gw, gh); } else txt(c, DV.err || 'Building the Old Port', gx + gw / 2, top + gh / 2, 'italic 400 15px Literata, Georgia, serif', '#efebe2', 'center');
-    // the log, or the teleport map
-    c.fillStyle = '#111217'; c.fillRect(gx, ly, gw, end - ly);
-    if (DV.map && DV.D) { const [mx, my, mw, mh] = mapBox(), [X0, X1, Z0, Z1] = DV.D.B, P = devPlaces(), st = DV.D.st; c.imageSmoothingEnabled = false; c.drawImage(devMap(), mx, my, mw, mh); c.imageSmoothingEnabled = true; c.strokeStyle = 'rgba(255,255,255,.2)'; c.strokeRect(mx + 0.5, my + 0.5, mw - 1, mh - 1);
-      const px = x => mx + (x - X0) / (X1 - X0) * mw, pz = z => my + (z - Z0) / (Z1 - Z0) * mh; P.forEach(([nm, x, z], i) => { c.fillStyle = i === DV.mi ? '#f2c628' : '#ece8f4'; ell(c, px(x), pz(z), i === DV.mi ? 4 : 2.6, i === DV.mi ? 4 : 2.6); c.fill(); });
-      c.fillStyle = '#f07a5a'; ell(c, px(st.x), pz(st.z), 4, 4); c.fill(); c.strokeStyle = '#f07a5a'; c.lineWidth = 2; c.beginPath(); c.moveTo(px(st.x), pz(st.z)); c.lineTo(px(st.x) + Math.sin(st.yaw) * 10, pz(st.z) + Math.cos(st.yaw) * 10); c.stroke(); c.lineWidth = 1;
-      const lx = mx + mw + 10; P.forEach(([nm], i) => { const y = my + 4 + i * 20; if (i === DV.mi) { c.fillStyle = 'rgba(242,198,40,.16)'; rr(c, lx - 4, y - 2, gx + gw - lx - 4, 18, 3); c.fill(); } c.save(); c.beginPath(); c.rect(lx, y - 2, gx + gw - lx - 10, 18); c.clip(); txt(c, nm, lx, y + 7.5, '500 11.5px Inter, sans-serif', i === DV.mi ? '#f2c628' : '#ece8f4'); c.restore(); }); }
-    else { const lh2 = 15, n2 = Math.floor((end - ly - 10) / lh2), L = DV.log.slice(-n2); L.forEach(([tm, s, k], i) => { const y = ly + 12 + i * lh2; txt(c, tm, gx + 10, y, `400 10px ${MONO}`, 'rgba(236,232,244,.3)'); txt(c, (k === 1 ? '> ' : '') + s, gx + 54, y, `400 10.5px ${MONO}`, ['#c8c4d4', '#7ac0f0', '#7ac860', '#f2c628'][k]); }); }
-    // the tools
-    c.fillStyle = '#1b1c23'; c.fillRect(tx, top, tw, end - top); txt(c, 'DEV TOOLS', tx + 12, top + 15, '600 10px Inter, sans-serif', 'rgba(236,232,244,.5)');
-    TOOLS.forEach(([id, nm, k], i) => { const [x, y, w, h] = tBox(i), on = tOn(id), hot = DV.hot === id && DV.hotT > 0, s = tState(id); c.fillStyle = on ? '#2fc4b2' : hot ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.07)'; rr(c, x, y, w, h, 5); c.fill();
-      txt(c, nm, x + 9, y + (s ? 13 : 19.5), '600 12px Inter, sans-serif', on ? '#0e1a1a' : '#ece8f4'); if (s) txt(c, s, x + 9, y + 28, '400 10.5px Inter, sans-serif', on ? 'rgba(14,26,26,.75)' : 'rgba(236,232,244,.55)'); keyCap(c, k, x + w - 5, y + 5, on); });
-    txt(c, 'SPAWN', tx + 12, top + 268, '600 10px Inter, sans-serif', 'rgba(236,232,244,.5)');
-    SPAWN.forEach(([id, nm, k], i) => { const [x, y, w, h] = sBox(i), hot = DV.hot === id && DV.hotT > 0; c.fillStyle = hot ? '#f2c628' : 'rgba(255,255,255,.07)'; rr(c, x, y, w, h, 5); c.fill(); txt(c, nm, x + 7, y + 30, '600 11.5px Inter, sans-serif', hot ? '#1a1608' : '#ece8f4'); keyCap(c, k, x + w - 4, y + 4, hot); });
-    txt(c, 'TIME OF DAY', tx + 12, top + 340, '600 10px Inter, sans-serif', 'rgba(236,232,244,.5)'); txt(c, clockStr(DV.hour), tx + tw - 12, top + 340, '500 11px Inter, sans-serif', '#ece8f4', 'right');
-    { const { x, y, w } = SLD, G = c.createLinearGradient(x, 0, x + w, 0); [[0, '#141a3a'], [0.25, '#e89a7a'], [0.5, '#8ac4f0'], [0.79, '#e8806a'], [1, '#141a3a']].forEach(([o, col]) => G.addColorStop(o, col)); c.fillStyle = G; rr(c, x, y - 3, w, 6, 3); c.fill();
-      const kx = x + DV.hour / 24 * w; c.fillStyle = '#fff'; ell(c, kx, y, 7, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.stroke(); } },
+  title: () => "Miko's Life",
+  head(c, P) { const x = headEnd(c, P) + 18, s = DV.err ? 'Build failed' : DV.built ? `${Math.round(DV.fps)} fps` : 'Building'; c.fillStyle = DV.err ? '#ff6a5a' : DV.built ? '#5fe08a' : '#ffd23a'; ball(c, x, HY, 4.5); c.fill(); say(c, s, x + 12, HY, 13, 500, G.T.ink2); seg(c, 'dt', HRX(P) - 150, HY - 15, 150, 30, ['Code', 'Log'], DV.tab); },
+  draw(c, P, k, live) { const { top, gx, gw, gh, ly, lh: PH2 } = DVL;
+    // the game, or the map to teleport on over it
+    c.save(); rr(c, gx, top, gw, gh, 14); c.clip(); c.fillStyle = '#0a0a10'; c.fillRect(gx, top, gw, gh); if (DV.cv && DV.built) { c.imageSmoothingEnabled = true; c.drawImage(DV.cv, gx, top, gw, gh); } else say(c, DV.err || 'Building the Old Port', gx + gw / 2, top + gh / 2, 16, 600, '#fff', 'center');
+    if (DV.map && DV.D) { const [mx, my, mw, mh] = mapBox(), [X0, X1, Z0, Z1] = DV.D.B, L = devPlaces(), st = DV.D.st, lx = mx + mw + 12, lw = gx + gw - 10 - lx; c.fillStyle = 'rgba(14,14,22,.86)'; c.fillRect(gx, top, gw, gh); c.save(); rr(c, mx, my, mw, mh, 10); c.clip(); c.imageSmoothingEnabled = false; c.drawImage(devMap(), mx, my, mw, mh); c.imageSmoothingEnabled = true; c.restore(); if (live) hit('map', mx, my, mw, mh);
+      const px = x => mx + (x - X0) / (X1 - X0) * mw, pz = z => my + (z - Z0) / (Z1 - Z0) * mh; L.forEach(([nm, x, z], i) => { c.fillStyle = i === DV.mi ? G.acc : '#fff'; ball(c, px(x), pz(z), i === DV.mi ? 5 : 3); c.fill(); });
+      c.fillStyle = c.strokeStyle = '#ff7a5a'; ball(c, px(st.x), pz(st.z), 5); c.fill(); c.lineWidth = 2; c.beginPath(); c.moveTo(px(st.x), pz(st.z)); c.lineTo(px(st.x) + Math.sin(st.yaw) * 11, pz(st.z) + Math.cos(st.yaw) * 11); c.stroke(); c.lineWidth = 1;
+      L.forEach(([nm], i) => { const y = top + 12 + i * 31, on = i === DV.mi; if (on) gelS(c, lx, y, lw, 28, 14, G.acc); hit('pl' + i, lx, y, lw, 28); say(c, clip(c, nm, lw - 24, 12.5, 600), lx + 12, y + 14, 12.5, 600, on ? '#06302c' : '#fff'); }); } c.restore(); edge(c, gx, top, gw, gh, 14, 0.5);
+    // under it the code, scrolling as if someone reads it (a tool's own lines light up when it's used), or the log
+    card(c, gx, ly, gw, PH2, 14, 'rgba(6,6,12,.55)'); c.save(); rr(c, gx, ly, gw, PH2, 14); c.clip(); const lh = 17;
+    if (DV.tab === 0) { const n = Math.ceil(PH2 / lh) + 1, f = DV.code % SRC.length, i0 = Math.floor(f), off = (f - i0) * lh, F = `500 11.5px ${MONO}`; c.font = F; const cw = c.measureText('M').width; c.textBaseline = 'middle';
+      for (let q = 0; q < n; q++) { const L = (i0 + q) % SRC.length, y = ly + 13 + q * lh - off; if (L === DV.hl && DV.hlT > 0) { c.fillStyle = fade(G.acc, 0.34 * Math.min(1, DV.hlT)); rr(c, gx + 6, y - 8.5, gw - 12, lh, 6); c.fill(); }
+        c.textAlign = 'right'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillText(String(L + 1), gx + 32, y); c.textAlign = 'left'; let n0 = 0; for (const [s, col] of SRCT[L]) { if (s.trim()) { c.fillStyle = col; c.fillText(s, gx + 44 + n0 * cw, y); } n0 += s.length; } } }
+    else DV.log.slice(-Math.floor((PH2 - 8) / lh)).forEach(([tm, s, q], i) => { const y = ly + 14 + i * lh; txt(c, tm, gx + 14, y, `500 11.5px ${MONO}`, 'rgba(255,255,255,.62)'); txt(c, s, gx + 60, y, `500 11.5px ${MONO}`, ['#eceaf4', '#8fd0ff', '#7ef0a8', '#ffd86a'][q]); });
+    c.restore();
+    // the tools, the things to drop in, the hour
+    TOOLS.forEach(([id, nm, key], i) => tool(c, id, nm, key, ...tBox(i), tOn(id), tState(id))); SPAWN.forEach(([id, nm, key], i) => tool(c, id, nm, key, ...sBox(i), false, '', ['ball', 'bird', 'conf'][i]));
+    say(c, 'Time of day', DVL.tx, SLD.y - 26, 12.5, 600); say(c, clockStr(DV.hour), DVL.tx + 206, SLD.y - 26, 12.5, 600, G.T.ink, 'right');
+    slider(c, 'hour', SLD.x, SLD.y, SLD.w, DV.hour / 24, { track: grad(c, SLD.x, 0, SLD.x + SLD.w, 0, [[0, '#2a3470'], [0.25, '#e89a7a'], [0.5, '#8ac4f0'], [0.79, '#e8806a'], [1, '#2a3470']]) }); },
   key(e) { const k = e.code;
-    if (DV.map && DV.D) { const P = devPlaces(); if (k === 'ArrowUp' || k === 'ArrowDown') { if (!e.repeat || true) DV.mi = (DV.mi + (k === 'ArrowDown' ? 1 : P.length - 1)) % P.length; click(); return; } if (k === 'Enter' || k === 'Space' || k === 'NumpadEnter') { if (!e.repeat) { const [n, x, z] = P[DV.mi]; devGo(n, x, z); } return; } if (k === 'ArrowLeft' || k === 'ArrowRight') return; }
-    if (TKEY[k]) { if (!e.repeat || TKEY[k] === 'time') devTool(TKEY[k]); return; } if (k === 'Enter' || k === 'NumpadEnter' || k === 'KeyP' || k === 'Backspace') return;/* (the game never pauses or quits under the editor) */
+    if (DV.map && DV.D) { const P = devPlaces(); if (k === 'ArrowUp' || k === 'ArrowDown') { DV.mi = (DV.mi + (k === 'ArrowDown' ? 1 : P.length - 1)) % P.length; click(); return; } if (k === 'Enter' || k === 'Space' || k === 'NumpadEnter') { if (!e.repeat) { const [n, x, z] = P[DV.mi]; devGo(n, x, z); } return; } if (k === 'ArrowLeft' || k === 'ArrowRight') return; }
+    if (k === 'KeyL') { if (!e.repeat) { DV.tab ^= 1; click(); } return; } if (TKEY[k]) { if (!e.repeat || TKEY[k] === 'time') devTool(TKEY[k]); return; } if (k === 'Enter' || k === 'NumpadEnter' || k === 'KeyP' || k === 'Backspace') return;/* (the game never pauses or quits under the editor) */
     if (DV.con) DV.con.key(k, true); },
   keyup(e) { if (DV.con) DV.con.key(e.code, false); },
   back() { if (DV.map) { DV.map = false; return true; } return false; },
-  click(x, y) { const { top, ly, tx } = DVL; for (let i = 0; i < TOOLS.length; i++) { const [bx, by, w, h] = tBox(i); if (x > bx && x < bx + w && y > by && y < by + h) return devTool(TOOLS[i][0]); }
-    for (let i = 0; i < SPAWN.length; i++) { const [bx, by, w, h] = sBox(i); if (x > bx && x < bx + w && y > by && y < by + h) return devTool(SPAWN[i][0]); }
-    if (x > tx && Math.abs(y - SLD.y) < 12) { DV.drag = true; return this.move(x, y); }
-    if (DV.map && DV.D && y > ly) { const [mx, my, mw, mh] = mapBox(), [X0, X1, Z0, Z1] = DV.D.B; if (x > mx && x < mx + mw && y > my && y < my + mh) return devGo('a spot', X0 + (x - mx) / mw * (X1 - X0), Z0 + (y - my) / mh * (Z1 - Z0));
-      const i = Math.floor((y - my - 2) / 20), P = devPlaces(); if (x > mx + mw + 4 && i >= 0 && i < P.length) { DV.mi = i; const [n, px, pz] = P[i]; devGo(n, px, pz); } } },
+  click(x, y, P, id) { if (!id) return; if (TOOLS.some(t => t[0] === id) || SPAWN.some(t => t[0] === id)) return devTool(id); if (/^dt\d/.test(id)) { DV.tab = +id[2]; click(); return; } if (id === 'hour') { DV.drag = true; return this.move(x, y); }
+    if (id === 'map') { const [mx, my, mw, mh] = mapBox(), [X0, X1, Z0, Z1] = DV.D.B; return devGo('a spot', X0 + (x - mx) / mw * (X1 - X0), Z0 + (y - my) / mh * (Z1 - Z0)); }
+    if (/^pl\d/.test(id)) { DV.mi = +id[2]; const [n, px, pz] = devPlaces()[DV.mi]; devGo(n, px, pz); } },
   move(x) { if (!DV.drag || !DV.D) return; const h = Math.round(clamp((x - SLD.x) / SLD.w, 0, 1) * 24 * 4) / 4; if (h !== DV.hour) { DV.hour = h % 24; DV.D.setHour(DV.hour); } },
   up() { if (DV.drag) { DV.drag = false; dlog(`setHour(${DV.hour})  ${clockStr(DV.hour)}`, 1); } },
-  hint: () => DV.map ? 'up down choose · enter go · or click the map · c close map' : 'arrows walk · shift run · space jump · 1-0 tools · q e r spawn · c close' };
+  hint: () => DV.map ? 'up down choose · enter go · c close map' : 'arrows walk · shift run · space jump · 1-0 tools · q e r drop · l log · c close' };
 
 // ---------------------------------------------------------------- Makko Snacks: the Fanal game, run here in its own console, inside a window
 const MK = { con: null, cv: null, err: '' };
 function makkoOpen() { if (!MK.con) { MK.cv = document.createElement('canvas'); MK.cv.width = 768; MK.cv.height = 432; const snd = { get ctx() { return AU.ctx; }, get out() { return out(); }, get noise() { return AU.noise; } };
     MK.con = createConsole(MK.cv, snd, { noTown: true }); }
   if (!MK.con.ids.includes('makko')) { MK.err = 'Makko Snacks is not on this computer yet.'; return; } MK.err = ''; const p = MK.con.open('makko', { intro: true }); if (p && p.catch) p.catch(() => { MK.err = 'Makko Snacks would not start.'; }); }
-const MKB = { x: WX, y: BY + 1, w: WW, h: BH - 1 };
 APPS.makko = {
-  draw(c, P, k) { c.fillStyle = '#000'; c.fillRect(MKB.x, MKB.y, MKB.w, MKB.h); if (MK.err || !MK.cv) { txt(c, MK.err || '', WX + WW / 2, BY + BH / 2, 'italic 400 16px Literata, Georgia, serif', '#efebe2', 'center'); return; }
-    const a = 16 / 9, w = Math.min(MKB.w, MKB.h * a), h = w / a; c.imageSmoothingEnabled = true; c.drawImage(MK.cv, MKB.x + (MKB.w - w) / 2, MKB.y + (MKB.h - h) / 2, w, h); },
+  draw(c, P, k) { const h = CHI, w = h * 16 / 9, x = WX + (WW - w) / 2; c.save(); rr(c, x, BY, w, h, 14); c.clip(); c.fillStyle = '#000'; c.fillRect(x, BY, w, h); if (MK.err || !MK.cv) say(c, MK.err || '', WX + WW / 2, BY + h / 2, 16, 600, '#fff', 'center'); else { c.imageSmoothingEnabled = true; c.drawImage(MK.cv, x, BY, w, h); } c.restore(); edge(c, x, BY, w, h, 14, 0.6); },
   key(e) { if (MK.con) MK.con.key(e.code, true); },
   hint: () => 'arrows choose · space act · enter pause · c close' };
 
 // ---------------------------------------------------------------- Background (both, 2026-12-05, the owner): each desk its own wallpapers, all drawn here, no pictures; the choice is
 //  saved (miko.desks: progress, a new game is the first of each) and shows on the monitor in the room. Mark's last one is his own Pixels picture (W in Pixels picks it too)
 const WPKEY = 'miko.desks', srnd = s => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-const grad = (c, x0, y0, x1, y1, st) => { const g = c.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, col]) => g.addColorStop(o, col)); return g; };
 const blob = (c, x, y, r, col) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
 function grain(c, n, a, seed) { const R = srnd(seed); for (let i = 0; i < n; i++) { c.fillStyle = R() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; c.fillRect(R() * LW, R() * LH, 1.4, 1.4); } }
 function leaf(c, x, y, L, rot, col, slits, bg) { c.save(); c.translate(x, y); c.rotate(rot); const W2 = L * 0.42; c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(W2, -L * 0.1, W2 * 1.1, -L * 0.75, 0, -L); c.bezierCurveTo(-W2 * 1.1, -L * 0.75, -W2, -L * 0.1, 0, 0); c.fill(); c.clip();
@@ -1031,14 +940,15 @@ onWipe.push(() => { wpSet('emily', 0, true); wpSet('mark', 0, true); });/* (a ne
 const wpVer = (id, i) => (id === 'mark' && i === PXI ? 'p' + PX.ver : '') + 'i' + IMG.v;
 function wpCv(id, i, w, h, key) { const k = i + ':' + w + 'x' + h + wpVer(id, i), C = WP.th[id + key]; if (C && C.k === k) return C.cv; const cv = C && C.cv.width === w && C.cv.height === h ? C.cv : document.createElement('canvas'); cv.width = w; cv.height = h;
   const c = cv.getContext('2d'); c.setTransform(w / LW, 0, 0, h / LH, 0, 0); WPS[id][i][1](c); WP.th[id + key] = { k, cv }; return cv; }/* (each painted once a size: the monitor and the thumbnails reuse it) */
-const NC = 4, TW = 170, TH = 96, TX0 = WX + (WW - NC * TW - (NC - 1) * 24) / 2, TY0 = BY + 36, tpos = i => [TX0 + (i % NC) * (TW + 24), TY0 + ((i / NC) | 0) * (TH + 62)];
+const NC = 4, TW = 174, TH = 98, TX0 = WX + (WW - NC * TW - (NC - 1) * 16) / 2, TY0 = BY + 50, tpos = i => [TX0 + (i % NC) * (TW + 16), TY0 + ((i / NC) | 0) * (TH + 66)];
 APPS.bg = {
-  draw(c, P) { WPS[P.id].forEach(([n], i) => { const [x, y] = tpos(i), on = WP[P.id] === i, sel = WP.sel === i; c.drawImage(wpCv(P.id, i, TW * 2, TH * 2, 't' + i), x, y, TW, TH);
-      c.strokeStyle = sel ? '#1f1d1a' : 'rgba(31,29,26,.2)'; c.lineWidth = sel ? 2 : 1; c.strokeRect(x - (sel ? 4 : 0.5), y - (sel ? 4 : 0.5), TW + (sel ? 8 : 1), TH + (sel ? 8 : 1)); c.lineWidth = 1;
-      txt(c, n, x, y + TH + 20, on ? 'italic 600 15px Literata, Georgia, serif' : 'italic 400 15px Literata, Georgia, serif', on ? '#1f1d1a' : '#5f5a52'); if (on) { c.fillStyle = '#1f1d1a'; ell(c, x + TW - 6, y + TH + 20, 4, 4); c.fill(); } }); },
+  draw(c, P) { WPS[P.id].forEach(([n], i) => { const [x, y] = tpos(i), on = WP[P.id] === i, sel = WP.sel === i, q = 'wp' + i, e = ez('h' + q, G.live && G.hot === q ? 1 : 0), z = e * 3; shade(c, x + 1, y + 1, TW - 2, TH - 2, 14, 12, 5, 0.3, '#000');
+      c.save(); rr(c, x - z, y - z, TW + z * 2, TH + z * 2, 14 + z); c.clip(); c.drawImage(wpCv(P.id, i, TW * 2, TH * 2, 't' + i), x - z, y - z, TW + z * 2, TH + z * 2); c.restore(); edge(c, x - z, y - z, TW + z * 2, TH + z * 2, 14 + z, 0.9);
+      if (on) { c.strokeStyle = G.acc; c.lineWidth = 3; rr(c, x - 4, y - 4, TW + 8, TH + 8, 18); c.stroke(); c.lineWidth = 1; gelS(c, x + TW - 30, y + TH - 30, 22, 22, 11, G.acc); glyph(c, 'check', x + TW - 19, y + TH - 19, 12, '#fff'); } else if (sel) ring(c, x - 4, y - 4, TW + 8, TH + 8, 18, G.T.ink);
+      say(c, n, x + TW / 2, y + TH + 22, 13.5, 600, on || sel ? G.T.ink : G.T.ink2, 'center'); hit(q, x, y, TW, TH + 34); }); },
   key(e, P) { const k = e.code, n = WPS[P.id].length; if (k === 'ArrowRight') WP.sel = (WP.sel + 1) % n; else if (k === 'ArrowLeft') WP.sel = (WP.sel + n - 1) % n; else if (k === 'ArrowDown' || k === 'ArrowUp') WP.sel = (WP.sel + (k === 'ArrowDown' ? NC : n - NC)) % n;
     else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) { if (WP[P.id] !== WP.sel) wpSet(P.id, WP.sel); } else return; click(); },
-  click(x, y, P) { WPS[P.id].forEach((_, i) => { const [tx, ty] = tpos(i); if (x > tx && x < tx + TW && y > ty && y < ty + TH + 30) { WP.sel = i; if (WP[P.id] !== i) wpSet(P.id, i); click(); } }); },
+  click(x, y, P, id) { if (!id || !id.startsWith('wp')) return; const i = +id.slice(2); WP.sel = i; if (WP[P.id] !== i) wpSet(P.id, i); click(); },
   hint: () => 'arrows choose · enter set · c close' };
 
 // ---------------------------------------------------------------- in and out
@@ -1050,42 +960,43 @@ export function openPC(P) { if (typeof P === 'string') P = PCS[P]; if (!P || ACT
   moveToPose(_p.x, _p.y, _p.z, Math.atan2(_t.x - _p.x, _t.z - _p.z)); dog.sitReq = true;
   SM.open = false; DK.mx = null; DK.kb = true; DK.bi = -1; DK.hide = P.win ? 1 : 0;
   P.mir.m.visible = true; sizeView(); PC.dirty = true; VIEW.classList.add('on'); click(); }
-function closePC() { const P = PC.cur; PC.open = false; SM.open = false; DK.bi = -1; DK.mx = null; DK.m.fill(1); VIEW.classList.remove('in'); setTimeout(() => { if (!PC.open) VIEW.classList.remove('on'); }, 460);
+function closePC() { const P = PC.cur; PC.open = false; SM.open = false; DK.bi = -1; DK.mx = null; DK.m.fill(1); GH.cv = null; G.hot = G.press = null; VIEW.classList.remove('in'); setTimeout(() => { if (!PC.open) VIEW.classList.remove('on'); }, 460);
   if (S.camOverride === pcCam) S.camOverride = null; camera.near = 0.05; camera.updateProjectionMatrix();
   if (P) { if (P.win === 'makko' || P.win === 'zoomies' || P.win === 'dev' || P.win === 'stage') closeWin(P, true); if (P.win && APPS[P.win].leave) APPS[P.win].leave(); dog.sitReq = false;
     if (PC.from) moveToPose(PC.from.x, PC.from.y, PC.from.z, Math.atan2(PC.from.x - dog.pos.x, PC.from.z - dog.pos.z)); else { W(P.chair[0] + 0.5, 0, P.chair[1], _p); moveToPose(_p.x, _p.y, _p.z, dog.yaw); }
-    P.mir.m.visible = true; drawMirror(P, true); } }
-function openWin(P, id) { P.win = id; P.winT = 0; PC.dirty = true; click(); if (id === 'zoomies') zmStart(); if (id === 'makko') makkoOpen(); if (id === 'dev') devOpen(); if (id === 'bg') WP.sel = WP[P.id]; if (APPS[id].open) APPS[id].open(P); }
-function closeWin(P, quiet) { const w = P.win; if (!w) return; if (APPS[w].close) APPS[w].close(); if (w === 'zoomies' && (ZM.ph === 'call' || ZM.ph === 'ring')) { const s = zmHang(false); if (!quiet) { PC.toast = s >= 0 ? `Call ended  ${durS(s)}` : 'Call cancelled'; PC.toastT = 2.4; } }
+    P.mir.m.visible = true; drawMirror(P, true); dropPanes(true); } }
+function openWin(P, id) { GH.cv = null; P.win = id; P.winT = 0; PC.dirty = true; click(); if (id === 'zoomies') zmStart(); if (id === 'makko') makkoOpen(); if (id === 'dev') devOpen(); if (id === 'bg') WP.sel = WP[P.id]; if (APPS[id].open) APPS[id].open(P); }
+function closeWin(P, quiet) { const w = P.win; if (!w) return; if (!quiet) ghost(P); if (APPS[w].close) APPS[w].close(); if (w === 'zoomies' && (ZM.ph === 'call' || ZM.ph === 'ring')) { const s = zmHang(false); if (!quiet) { PC.toast = s >= 0 ? `Call ended  ${durS(s)}` : 'Call cancelled'; PC.toastT = 2.4; } }
   P.win = null; if (!quiet && !recPlay('click', { vol: 0.05, rate: 0.9, vary: 0.04 })) tone(700, 0.05, 0.015); if (w === 'zoomies') { ZM.slip = false; ZM.ph = 'list'; selfFree(); }
   if (w === 'sheets') shCommit(); if (w === 'makko' && MK.con) MK.con.sleep(); if (w === 'dev') devClose(); if (w === 'pixels') APPS.pixels.up(); PC.dirty = true; }
 
 // ---------------------------------------------------------------- keys and the pointer while it's open (capture: before home.js and the game)
 addEventListener('keydown', e => { if (!PC.open || ACT.on !== 'pc' || S.menuOpen || APPS.a4.owns(e)) return; const k = e.code; if (k === 'Escape' || e.metaKey || e.ctrlKey) return;/* (ESC: the menu's) */
-  e.preventDefault(); e.stopImmediatePropagation(); const P = PC.cur, mac = isMac(P); PC.dirty = true;
-  if (SM.open && !mac) { if ((k === 'KeyC' || k === 'KeyS') && !e.repeat) { SM.open = false; click(); } else smKey(e, P); return; }/* (her start menu, over everything) */
+  e.preventDefault(); e.stopImmediatePropagation(); const P = PC.cur, mac = isMac(P); PC.dirty = true; G.kb = true;
+  if (SM.open && !mac) { if ((k === 'KeyC' || k === 'KeyS') && !e.repeat) { SM.open = false; click(); } else smKey(e, P); return; }/* (her menu, over everything) */
   if (P.win === 'sheets' && SH.edit !== null) { APPS.sheets.key(e); return; }/* (typing: C is a letter) */
   if (P.win === 'term' && !(k === 'KeyC' && TM.line === '')) { APPS.term.key(e); return; }/* (the terminal: C closes it on an empty line) */
   if (k === 'KeyC' || (k === 'Backspace' && P.win === 'makko')) { if (!e.repeat) { if (P.win) { if (!(APPS[P.win].back && APPS[P.win].back())) closeWin(P); } else stopAct(); } return; }
   if (P.win) { APPS[P.win].key(e, P); return; }
-  const n = P.icons.length; if (!mac && k === 'KeyS' && !e.repeat) { SM.open = true; SM.sel = 0; click(); return; }
+  const n = P.icons.length; if (!mac && k === 'KeyS' && !e.repeat) { smShow(); return; }
   if (/^Arrow/.test(k)) { if (DK.bi >= 0) return; P.sel = (P.sel + (k === 'ArrowDown' || k === 'ArrowRight' ? 1 : n - 1)) % n; click(); DK.kb = true; DK.mx = null; }
   else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) { if (mac) dockLaunch(P, P.sel); else openWin(P, P.icons[P.sel]); } }, true);
 addEventListener('keyup', e => { if (!PC.open || ACT.on !== 'pc') return; const w = PC.cur && PC.cur.win; if (w === 'makko' && MK.con) MK.con.key(e.code, false); else if (w && APPS[w].keyup) APPS[w].keyup(e); else if (w === 'pixels') APPS.pixels.up(e); }, true);
 function at(e) { const r = CV.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * LW, (e.clientY - r.top) / r.height * LH]; }
-CV.addEventListener('pointerdown', e => { if (!PC.open) return; e.preventDefault(); const [x, y] = at(e), P = PC.cur, mac = isMac(P), wy = y + wdy(P); PC.dirty = true;
-  if (!mac) { if (SM.open) { const i = smAt(P, x, y); if (i >= 0) smAct(P, smItems(P)[i]); else if (!(x < SMW && y > SMY && y < TBY)) SM.open = false; return; }/* (her start menu: an item, or a click off it closes it) */
-    if (y > TBY) { if (x < 100) { SM.open = true; SM.sel = 0; click(); return; } const q = Math.floor((x - QLX + 3) / 24), id = QL[q];
-      if (id && x > QLX - 3 && P.win !== id) { if (P.win) closeWin(P, true); P.sel = Math.max(0, P.icons.indexOf(id)); openWin(P, id); } return; } }/* (the taskbar: start, the quick launch) */
-  if (P.win) { if (closeHit(P, x, wy)) { closeWin(P); return; } if (x < WX || x > WX + WW || wy < WY || wy > WY + WH) return; if (APPS[P.win].click) APPS[P.win].click(x, wy, P); return; }
-  if (mac) { const i = dockAt(P, x, y); if (i >= 0) dockLaunch(P, i); return; }
-  P.icons.forEach((id, i) => { const [ix, iy] = ipos(P, i); if (x > ix && x < ix + 76 && y > iy && y < iy + 70) { P.sel = i; openWin(P, id); } }); });
-CV.addEventListener('pointermove', e => { if (!PC.open) return; const P = PC.cur, [x, y] = at(e);
-  if (e.buttons & 1) { if (P.win && APPS[P.win].move) { APPS[P.win].move(x, y + wdy(P)); PC.dirty = true; } return; }
-  if (isMac(P)) { const { x0, x1 } = dockLay(P); if (!P.win && y > DKY - 72 && x > x0 - 24 && x < x1 + 24) { DK.mx = x; DK.kb = false; } else DK.mx = null; }/* (the pointer over his dock) */
-  else if (SM.open) { const i = smAt(P, x, y); if (i >= 0 && i !== SM.sel) { SM.sel = i; PC.dirty = true; } } });
-CV.addEventListener('pointerleave', () => { DK.mx = null; });
-addEventListener('pointerup', () => { if (!PC.open) return; const P = PC.cur; if (P && P.win && APPS[P.win].up) { APPS[P.win].up(); PC.dirty = true; } });
+function setHot(id) { if (id === G.hot) return; G.hot = id; G.hotT = 0; PC.dirty = true; }
+/* a press: what the picture says is there (G.hits: the last thing drawn wins), its name handed to the app with the point */
+CV.addEventListener('pointerdown', e => { if (!PC.open) return; e.preventDefault(); const [x, y] = at(e), P = PC.cur, mac = isMac(P); PC.dirty = true; G.kb = false;
+  if (!mac && SM.open) { const i = smAt(P, x, y); if (i >= 0) smAct(P, smItems(P)[i]); else if (!(x > 12 && x < 12 + SMW && y > smY(P) && y < TBY)) SM.open = false; return; }/* (her menu: an item, or a click off it closes it) */
+  const h = hitAt(x, y), id = h && h[0], f = full(P); G.press = id; if (id === 'paw') { smShow(); return; } if (id && /^di\d/.test(id)) { goApp(P, P.icons[+id[2]]); return; } if (id === 'x') { closeWin(P); return; }
+  if (P.win) { const wx = f ? x : x + wdx(P), wy = f ? y : y + wdy(P); if (!f && (wx < WX || x + wdx(P) > WX + WW || wy < WY || wy > WY + WH)) return; if (APPS[P.win].click) APPS[P.win].click(wx, wy, P, id); return; }
+  if (mac) { const i = dockAt(P, x, y); if (i >= 0) dockLaunch(P, i); } });
+CV.addEventListener('pointermove', e => { if (!PC.open) return; const P = PC.cur, [x, y] = at(e), f = full(P); if (G.kb) { G.kb = false; PC.dirty = true; }
+  if (e.buttons & 1) { if (P.win && APPS[P.win].move) { APPS[P.win].move(f ? x : x + wdx(P), f ? y : y + wdy(P)); PC.dirty = true; } return; }
+  let over = false; if (isMac(P)) { const { x0, x1 } = dockLay(P); if (!P.win && y > DKY - 74 && x > x0 - 24 && x < x1 + 24) { DK.mx = x; DK.kb = false; over = dockAt(P, x, y) >= 0; } else DK.mx = null; }/* (the pointer over his dock) */
+  else if (SM.open) { const i = smAt(P, x, y); if (i >= 0 && i !== SM.sel) { SM.sel = i; PC.dirty = true; } setHot(null); CV.style.cursor = i >= 0 ? 'pointer' : ''; return; }
+  const h = hitAt(x, y); setHot(h && h[0]); const cur = !h ? over ? 'pointer' : '' : /^(pic|cells)$/.test(h[0]) ? 'crosshair' : 'pointer'; if (CV.style.cursor !== cur) CV.style.cursor = cur; });
+CV.addEventListener('pointerleave', () => { DK.mx = null; setHot(null); });
+addEventListener('pointerup', () => { if (!PC.open) return; const P = PC.cur; if (G.press) { G.press = null; PC.dirty = true; } if (P && P.win && APPS[P.win].up) { APPS[P.win].up(); PC.dirty = true; } });
 CV.addEventListener('wheel', e => { if (!PC.open) return; e.preventDefault(); const P = PC.cur; if (P.win && APPS[P.win].wheel) { APPS[P.win].wheel(e.deltaY); PC.dirty = true; } }, { passive: false });
 VIEW.addEventListener('pointerdown', e => { if (e.target === VIEW && PC.open && ACT.on === 'pc') stopAct(); });/* (a tap off the screen: away) */
 
@@ -1105,14 +1016,14 @@ export function updatePC(dt, L, indoor) { if (!PC.built) { build(); if (!PC.buil
   btTick(dt); for (let r = 0; r < 13; r++) { KY.fl[r] = Math.max(0, KY.fl[r] - dt * 4); KY.lit[r] = Math.max(0, KY.lit[r] - dt * 3); } if (PC.toastT > 0) { PC.toastT -= dt; PC.dirty = true; }
   if (OUT.beats) OUT.beats.gain.value = PC.open && PC.cur === PCS.mark ? 0.8 : 0.22 / (1 + Math.max(0, dog.pos.distanceTo(PCS.mark.mir.m.getWorldPosition(_t)) - 1) * 0.5);/* (left playing: quiet, softer across the flat) */
   if (PC.open) { const P = PC.cur; PC.t += dt; dog.sitReq = true; dog.wishT = 0.3; if (PC.t > 0.4 && !VIEW.classList.contains('in')) VIEW.classList.add('in');
-    if (P.win) { P.winT += dt; if (P.winT < 0.3) PC.dirty = true; }
+    if (P.win) { P.winT += dt; if (P.winT < 0.45) PC.dirty = true; } if (GH.cv) { GH.t += dt; PC.dirty = true; }
     if (P.win === 'zoomies') { zmTick(dt); if (ZM.ph === 'call' || ZM.ph === 'ring') selfTick(dt, P); PC.dirty = true; } if (P.win === 'sheets' && SH.edit !== null) PC.dirty = true;
     if (P.win === 'dev') { devUpdate(dt); PC.dirty = true; } if (P.win === 'stage') { STAGE_APP.update(dt, PC.k); PC.dirty = true; } if (P.win === 'term' || (P.win === 'keys' && (BT.play || KY.lit.some(v => v > 0)))) PC.dirty = true;
-    if (P.win === 'makko' && MK.con && !MK.err) { const s = clamp(WW * PC.k / 384, 2, 8); if (Math.abs(MK.con.kit.SC - s) > 0.01) MK.con.resize(s); if (MK.con.update(dt, true)) PC.dirty = true; }
+    if (P.win === 'makko' && MK.con && !MK.err) { const s = clamp(CHI * 16 / 9 * PC.k / 384, 2, 8); if (Math.abs(MK.con.kit.SC - s) > 0.01) MK.con.resize(s); if (MK.con.update(dt, true)) PC.dirty = true; }
     if (P.win === 'beats' && BT.play) PC.dirty = true;
     const mac = isMac(P), ph = SM.open && !mac ? 'arrows choose · enter open · c close' : P.win ? APPS[P.win].hint() : mac ? 'arrows choose · enter open · c leave' : 'arrows choose · enter open · s start · c leave'; if (PH.dataset.raw !== ph) { PH.dataset.raw = ph; PH.innerHTML = capsHint(ph); }
     if (mac) dockTick(P, dt); const cs = clk(); if (cs !== PC.cs) { PC.cs = cs; PC.dirty = true; }/* (the clock in the bar ticks) */
-    if (PC.dirty) { PC.dirty = false; DK.dirty = false; drawPC(P, CX, PC.k, true); } else if (DK.dirty) { DK.dirty = false; if (P.win) drawPC(P, CX, PC.k, true); else drawDockOnly(P); }/* (only the dock while it moves) */
+    if (PC.dirty) { PC.dirty = false; DK.dirty = false; drawPC(P, CX, PC.k, true); if (G.busy) PC.dirty = true; }/* (something still easing: another frame) */ else if (DK.dirty) { DK.dirty = false; if (P.win) drawPC(P, CX, PC.k, true); else drawDockOnly(P); }/* (only the dock while it moves) */
     if ((P.mir.t -= dt) < 0) { P.mir.t = 0.1; drawMirror(P); } }
   else if (BT.play) { const M = PCS.mark.mir; M.m.visible = true; if ((M.t -= dt) < 0) { M.t = 0.16; drawMirror(PCS.mark); } } }
-try { window.__mikoPC = { PC, PCS, BT, SH, ZM, MK, DV, KY, PX, TM, SELF, WP, wpSet, devTool, tmRun, open: openPC, openWin: (id, w) => openWin(PCS[id], w), closeWin: id => closeWin(PCS[id]), preset, btPlay, zmBark, zmConnect, formula: s => formula(s, SH.books[SH.si], new Set()) }; } catch (e) {}/* (for tests) */
+try { window.__mikoPC = { PC, PCS, BT, SH, ZM, MK, DV, KY, PX, TM, SELF, WP, wpSet, devTool, tmRun, open: openPC, openWin: (id, w) => openWin(PCS[id], w), closeWin: id => closeWin(PCS[id]), preset, btPlay, zmBark, zmConnect, G, formula: s => formula(s, SH.books[SH.si], new Set()) }; } catch (e) {}/* (for tests) */

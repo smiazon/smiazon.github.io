@@ -22,14 +22,17 @@
 //  follows them). Its desktop layout and 2008 HUD look (SETTINGS, FOCUS, BUILD, the SHOW and FX dock, the Show panel), its three kinds of
 //  wristband show (Grid pictures, Unifying effects, Grouping chases), its colours, Speed of effect and Light fixtures; the rig takes the
 //  bands' colours and breathes with them.
+//  Round 6 (2026-12-27, liquid glass): the arena fills the window; one glass dock (Show, Effects, Settings, Build), one panel at a time at the right,
+//  Focus the one lime button. Show keeps the kind, the colours and the presets (Blackout the first, for Off); speed and light fixtures sit in Settings.
 //  An idea of the owner's own app (Limitless Media creative-stage), redone small and procedural in our own code.
 // ============================================================================
 import { THREE, renderer, VIBE } from '../core.js';
 import { Q } from '../quality.js';
 import { recPlay } from '../audio.js';
+import { G, rr, grad, say, wid, ez, hit, ink as setInk, button, seg, toggle, slider, swatch, glyph, film, pane, edge, gel } from './glass.js';
 
 const PI = Math.PI, TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, LW = 960, LH = 540;
-const VX = 150, VY = 69, VW = 790, VH = 453;/* the window's body on the desktop (flatpc.js WX, BY + 1, WW, BH - 1) */
+const VX = 150, VY = 42, VW = 790, VH = 464;/* the window on the desktop (flatpc.js WX, WY, WW, WH): the arena fills it */
 // the bowl, as the original's (venue.js ARENA: rows, rises and section counts read off the Bell Centre chart), long axis along z here
 const A = 13.85, B = 31.38, R0 = 9.43, DEP = 0.86, KC = 8, AW = 0.55;/* the floor's half sizes and corner radius, the row pitch, arc steps a corner, half an aisle (m) */
 const TIERS = (() => { const T = []; let o = 0.9, h = 1.35;
@@ -48,7 +51,7 @@ const tarpAt = (x, z) => z < -(B - R0) && Math.abs(x) - (A - R0) < -(z + B - R0)
 // ---------------------------------------------------------------- the state
 const CS = { on: false, ok: false, focus: false, shape: 0, sw: 7, mix: false, pulse: false, hue: 0.83, t: 0, beat: 0, pa: 0,
   yaw: 0.62, pitch: 0.3, dist: 66, drag: null, slide: null, shot: 0, shotT: 0, cheerT: 0, cheered: true, fps: 60, ms: 0,
-  panel: 'show', bm: 1, arms: 0, jump: 0, move: 1, gm: 1, cfg: { pos: 0, cat: 0, scr: 0 }, hits: [],/* (the card open, the bands on, the people, the rig's movement and Light fixtures, the build) */
+  panel: 'show', bm: 1, arms: 0, jump: 0, move: 1, gm: 1, cfg: { pos: 0, cat: 0, scr: 0 },/* (the card open, the bands on, the people, the rig's movement and Light fixtures, the build) */
   bon: 1, ue: 0, je: 0, ph: [0, 1, 0, 0],/* (eased: the bands on, arms up, jump; the rig's movement weights) */
   W: { t: 99, c0: hex('#1e5aff'), c1: hex('#1e5aff'), m0: 0, m1: 0, p0: 0, p1: 1 }, rig: [0, 0, 0], R: null, RW: 0, RH: 0,
   kind: 1, tabK: 1, pre: [0, 0, 0], spd: 0.5, ec: 0, ca: '#1e5aff', cb: '#ff50c8', slot: 0, combo: -1, house: false, follow: true, fxT: [0, 0, 0, 0, 0], lasT: 0, exitT: 0, rk: 1,/* (the crowd show: its kind (Grid, Unifying, Grouping; 3 Blackout), presets, speed and clock, colours A and B) */
@@ -563,7 +566,7 @@ function frame(k, gl) { const R = CS.R, cv = renderer.domElement, gpu = !VIBE.fp
   if (w !== CS.RW || h !== CS.RH || gpu !== CS.up) { CS.RW = w; CS.RH = h; CS.up = gpu; if (!CS.cv) CS.cv = document.createElement('canvas'); CS.cv.width = w; CS.cv.height = h; CS.cx = CS.cv.getContext('2d'); CS.ok = false;
     R.hdr.setSize(w, h); R.mip.forEach((m, i) => m.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
     if (!gpu) { R.rt.setSize(w, h); CS.img = CS.cx.createImageData(w, h); CS.u8 = new Uint8Array(CS.img.data.buffer); if (!CS.pbo) CS.pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, CS.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, w * h * 4, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } }
-  const cam = R.cam; cam.aspect = w / h; CS.vo = (CS.vo || 0) + ((CS.focus ? 0 : CS.panel === 'show' || CS.panel === 'build' ? -0.14 : CS.panel === 'set' ? 0.12 : 0) - (CS.vo || 0)) * 0.12;/* (a card open: the frame slides away from it, the stage clear) */
+  const cam = R.cam; cam.aspect = w / h; CS.vo = (CS.vo || 0) + ((CS.focus ? 0 : CS.panel && CS.panel !== 'fx' ? -0.14 : 0) - (CS.vo || 0)) * 0.12;/* (a card open: the frame slides away from it, the stage clear) */
   if (Math.abs(CS.vo) > 0.002) cam.setViewOffset(w, h, -CS.vo * w, 0, w, h); else cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); R.U.uPx.value = h / (2 * Math.tan(cam.fov * PI / 360));
   const prev = renderer.getRenderTarget(), ac = renderer.autoClear, cc = renderer.getClearColor(_cc), ca = renderer.getClearAlpha(), vp = renderer.getViewport(_v1), sc = renderer.getScissor(_v2), sct = renderer.getScissorTest();
   renderer.autoClear = true; renderer.setClearColor(0x000000, 1); renderer.setRenderTarget(R.hdr); renderer.render(R.sc, cam);
@@ -576,12 +579,10 @@ function setFocus(on) { if (CS.focus === on) return; CS.focus = on; CS.drag = nu
   const ph = document.querySelector('#pcview .ph'); if (ph) ph.style.visibility = on ? 'hidden' : ''; }
 function anyClick(e) { if (!CS.focus) return; e.preventDefault(); e.stopImmediatePropagation(); focusInput(); }/* (focus: a click, before the desktop sees it) */
 
-// ---------------------------------------------------------------- the window, as the original's Crowd app (Creative Stage Crowd, 2026-12-08): the
-// wristbands lead and the room follows them. Its desktop layout: SETTINGS and FOCUS pills top left, BUILD top right, the SHOW pill (its live
-// light) and FX in the dock at the bottom; SHOW opens its show panel at the right, drawn as its 2008 HUD: a glossy title bar, the red close
-// light, Live and Off; GRID / UNIFYING / GROUPING as one segmented control (the chosen one in lime gel), the colours (two slots, the node's
-// nine, Rainbow and its combos), Speed of effect and Light fixtures, and the preset tiles, each a live picture of the bowl
-const INK = '#f2f2f5', INK2 = '#c3c5cc', INK3 = '#8e909a', LIME = '#d8ff3a';
+// ---------------------------------------------------------------- the window: the wristbands lead and the room follows them (the original's Crowd app). Glass over
+// the arena (glass.js): the dock at the foot, a panel at the right. Show: GRID / UNIFYING / GROUPING, the colours (two slots, the node's nine, Rainbow and
+// its combos) and the preset tiles, each a live picture of the bowl
+const LIME = '#d8ff3a';
 const NODE = [['#ffffff', 'White'], ['#ff1818', 'Red'], ['#ff7800', 'Orange'], ['#ffff28', 'Yellow'], ['#00ff50', 'Green'], ['#00ced1', 'Turquoise'], ['#1e5aff', 'Blue'], ['#a032ff', 'Purple'], ['#ff50c8', 'Pink']];
 const COMBOS = [['Tropical', ['#ff4f9a', '#ffd23a', '#2fe6c0']], ['Sunset', ['#ff3d6e', '#ff8a2a', '#ffd23a']], ['Ocean', ['#1e5aff', '#00ced1', '#ffffff']],
   ['Party', ['#ff2fd2', '#2fe6ff', '#ffe22f', '#7a2fff']], ['Fire and ice', ['#ff3d00', '#ffb000', '#2fe6ff', '#ffffff']], ['Neon', ['#d8ff3a', '#ff2fd2', '#2fe6ff']]];
@@ -634,115 +635,42 @@ function fxJS(kind, id, an, tr, rf, x, z, s, t, A, Bc, o) { let k = 1;
 const DOTS = (() => { const D = []; [4, 12, 18, 23].forEach((o, r) => { for (let j = 0; j < 30; j++) { const an = (j + 0.5) / 30, x = Math.sin(an * TAU) * (A + o), z = -Math.cos(an * TAU) * (B + o); D.push([an, r + 1, [0.15, 0.5, 0.8, 0.95][r], x, z, hash(j * 7 + r * 131)]); } });
   for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) { const x = -9 + i * 6, z = -14 + j * 6.5; D.push([fr(Math.atan2(x, -z) / TAU + 1), 0, 0, x, z, hash(i * 17 + j * 5 + 999)]); } return D; })();
 function thumbs() { const T = CS.th || (CS.th = { cv: document.createElement('canvas'), at: -1 }); if (CS.t - T.at < 0.1 && T.k === CS.tabK) return T.cv;
-  T.at = CS.t; T.k = CS.tabK; const W = 66, H = 28, cv = T.cv; cv.width = W * 12; cv.height = H; const c = cv.getContext('2d'), Ah = hex(CS.ca), Bh = hex(CS.cb), Am = CS.mix;
-  c.fillStyle = '#050506'; c.fillRect(0, 0, cv.width, H);
+  T.at = CS.t; T.k = CS.tabK; const W = 84, H = 46, cv = T.cv; cv.width = W * 12; cv.height = H; const c = cv.getContext('2d'), Ah = hex(CS.ca), Bh = hex(CS.cb), Am = CS.mix;
   for (let n = 0; n < 12; n++) { const kind = n === 0 ? -1 : CS.tabK, id = n - 1; for (const [an, tr, rf, x, z, s] of DOTS) { const a = Am ? hsv(x * 0.021 + z * 0.013 + CS.t * 0.05 + s * 0.06, _q) : Ah;
       fxJS(kind, id, an, tr, rf, x, z, s, CS.t * SPD(CS.spd), a, Bh, _p); const m = 255 * 1.1; c.fillStyle = `rgb(${Math.min(255, _p[0] * m + 14) | 0},${Math.min(255, _p[1] * m + 14) | 0},${Math.min(255, _p[2] * m + 16) | 0})`;
-      c.fillRect(n * W + W / 2 + z / 57 * (W / 2 - 3) - 1, H / 2 + x / 40 * (H / 2 - 2) - 1, tr ? 2 : 1.6, tr ? 2 : 1.6); } } return cv; }
+      c.fillRect(n * W + W / 2 + z / 57 * (W / 2 - 3) - 1.2, H / 2 + x / 40 * (H / 2 - 4) - 1.2, tr ? 2.5 : 2, tr ? 2.5 : 2); } } return cv; }
 
-// ---- the drawing kit: the 2008 HUD (graphite and lime gels, a glossy bar, letterpress labels), sized for the window
-const rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };
-function font(c, w, px, sp) { c.font = `${w} ${px}px Inter, sans-serif`; c.letterSpacing = (sp || 0) + 'px'; }
-function say(c, s, x, y, w, px, col, al = 'left', sp = 0, caps = false) { font(c, w, px, sp); c.fillStyle = col; c.textAlign = al; c.textBaseline = 'middle'; c.fillText(caps ? s.toUpperCase() : s, x + (al === 'center' ? sp / 2 : 0), y); c.letterSpacing = '0px'; }
-const ink = (c, s, x, y, w, px, col, al, sp, caps) => { say(c, s, x, y - 0.7, w, px, 'rgba(0,0,0,.6)', al, sp, caps); say(c, s, x, y, w, px, col, al, sp, caps); };/* (its letterpress) */
-function wid(c, s, w, px, sp = 0, caps = false) { font(c, w, px, sp); const m = c.measureText(caps ? s.toUpperCase() : s).width; c.letterSpacing = '0px'; return m; }
-const reg = (id, x, y, w, h) => CS.hits.push([id, x, y, w, h]), SL = {};
+// ---- the glass over the arena
+const SL = {}, PW = 286, PX = VX + VW - PW - 12, PY = VY + 52;/* the sliders' tracks; the panel at the right */
 function blit(c, x, y, w, h, sx, sy, sw, sh) { c.imageSmoothingEnabled = true; if (CS.up) { c.drawImage(CS.cv, sx, sy, sw, sh, x, y, w, h); return; } c.save(); c.translate(x, y + h); c.scale(1, -1); c.drawImage(CS.cv, sx, CS.RH - sy - sh, sw, sh, 0, 0, w, h); c.restore(); }/* (read back: upside down) */
-function gel(c, x, y, w, h, r, lime) { const G = c.createLinearGradient(0, y, 0, y + h);
-  if (lime) { G.addColorStop(0, '#f4ffa8'); G.addColorStop(0.48, '#d8f845'); G.addColorStop(0.52, '#b8de1e'); G.addColorStop(1, '#cdee36'); }
-  else { G.addColorStop(0, '#67686f'); G.addColorStop(0.5, '#4d4e54'); G.addColorStop(0.51, '#404147'); G.addColorStop(1, '#4a4b51'); }
-  c.fillStyle = G; rr(c, x, y, w, h, r); c.fill(); c.strokeStyle = lime ? '#5f7c05' : '#050506'; c.lineWidth = 1; rr(c, x + 0.5, y + 0.5, w - 1, h - 1, r); c.stroke();
-  c.fillStyle = lime ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.28)'; c.fillRect(x + r * 0.7, y + 1, w - r * 1.4, 0.8); }
-function pill(c, id, x, y, w, label, on, icon, col) { const h = 24; c.fillStyle = 'rgba(0,0,0,.45)'; rr(c, x, y + 3, w, h, h / 2); c.fill(); gel(c, x, y, w, h, h / 2, on);
-  const tw = wid(c, label, 700, 8, 0.7, true) + (icon ? 14 : 0); let tx = x + (w - tw) / 2; const tc = on ? '#141a00' : col || INK;
-  if (icon === 'led') led(c, tx + 4, y + h / 2, CS.kind < 3); else if (icon) glyph(c, icon, tx + 5, y + h / 2, tc); if (icon) tx += 14; (on ? say : ink)(c, label, tx, y + h / 2 + 0.5, 700, 8, tc, 'left', 0.7, true); reg(id, x, y, w, h); return w; }
-function led(c, x, y, on) { const G = c.createRadialGradient(x, y - 1, 0.3, x, y, 4); if (on) { G.addColorStop(0, '#e4fff0'); G.addColorStop(0.45, '#43f293'); G.addColorStop(1, '#0a9a4b'); c.save(); c.shadowColor = 'rgba(67,242,147,.85)'; c.shadowBlur = 7; }
-  else { G.addColorStop(0, '#8f9198'); G.addColorStop(0.72, '#3a3b40'); G.addColorStop(1, '#3a3b40'); c.save(); } c.fillStyle = G; c.beginPath(); c.arc(x, y, 3.3, 0, TAU); c.fill(); c.restore(); }
-function glyph(c, g, x, y, col) { c.save(); c.strokeStyle = c.fillStyle = col; c.lineWidth = 1.25; c.lineCap = c.lineJoin = 'round'; c.beginPath();
-  if (g === 'focus') { for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(x + sx * 4.5, y + sy * 1.5); c.lineTo(x + sx * 4.5, y + sy * 4.5); c.lineTo(x + sx * 1.5, y + sy * 4.5); } }
-  else if (g === 'gear') { c.arc(x, y, 2, 0, TAU); for (let i = 0; i < 8; i++) { const a = i * PI / 4; c.moveTo(x + Math.cos(a) * 3.4, y + Math.sin(a) * 3.4); c.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); } }
-  else if (g === 'build') { c.moveTo(x - 5, y + 5); c.lineTo(x + 5, y + 5); c.moveTo(x - 4, y + 5); c.lineTo(x - 4, y - 1); c.lineTo(x, y - 4.5); c.lineTo(x + 4, y - 1); c.lineTo(x + 4, y + 5); }
-  else if (g === 'fx' || g === 'star') { const r1 = g === 'fx' ? 5 : 6.5; for (let i = 0; i < 10; i++) { const a = i * PI / 5 - PI / 2, r = i % 2 ? r1 * 0.42 : r1; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); }
-  else if (g === 'pyro') { c.moveTo(x - 4, y + 6); c.lineTo(x + 4, y + 6); c.moveTo(x, y + 6); c.lineTo(x, y + 1); c.moveTo(x, y + 1); c.bezierCurveTo(x - 4, y - 1, x - 3, y - 4, x, y - 7); c.bezierCurveTo(x + 3, y - 4, x + 4, y - 1, x, y + 1); }
-  else if (g === 'las') { for (const u of [-6, -2.5, 2, 6]) { c.moveTo(x, y + 6); c.lineTo(x + u, y - 6); } }
-  else if (g === 'conf') { c.moveTo(x - 6, y + 6); c.lineTo(x - 2, y - 3); c.lineTo(x + 3, y + 2); c.closePath(); for (const [u, v] of [[2, -6], [5, -3], [6, 1]]) { c.moveTo(x + u, y + v); c.lineTo(x + u + 0.8, y + v + 0.8); } }
-  else if (g === 'bolt') { c.moveTo(x + 1, y - 6); c.lineTo(x - 4, y + 1); c.lineTo(x, y + 1); c.lineTo(x - 1, y + 6); c.lineTo(x + 4, y - 1); c.lineTo(x, y - 1); c.closePath(); }
-  c.stroke(); c.restore(); }
-// a panel: the dark HUD under a glossy graphite bar, the red light to close it, its title centred
-function hud(c, x, y, w, h, title, closeId) { c.save(); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 24; c.shadowOffsetY = 12; const G = c.createLinearGradient(0, y, 0, y + h);
-  G.addColorStop(0, 'rgba(46,47,52,.97)'); G.addColorStop(Math.min(1, 100 / h), 'rgba(26,27,30,.97)'); G.addColorStop(1, 'rgba(21,22,25,.97)'); c.fillStyle = G; rr(c, x, y, w, h, 9); c.fill(); c.restore();
-  c.strokeStyle = '#000'; c.lineWidth = 1; rr(c, x - 0.5, y - 0.5, w + 1, h + 1, 9.5); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.07)'; rr(c, x + 0.5, y + 0.5, w - 1, h - 1, 8.5); c.stroke();
-  c.save(); rr(c, x, y, w, 26, [9, 9, 0, 0]); c.clip(); const T = c.createLinearGradient(0, y, 0, y + 26); T.addColorStop(0, '#5b5c62'); T.addColorStop(0.48, '#47484d'); T.addColorStop(0.52, '#3a3b40'); T.addColorStop(1, '#2f3034');
-  c.fillStyle = T; c.fillRect(x, y, w, 26); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(x, y + 0.5, w, 0.8); c.fillStyle = '#050506'; c.fillRect(x, y + 25.5, w, 1); c.restore();
-  const cx = x + 13, cy = y + 13, R = c.createRadialGradient(cx, cy - 1.6, 0.3, cx, cy, 5); R.addColorStop(0, '#ffc2bd'); R.addColorStop(0.4, '#ff6159'); R.addColorStop(1, '#cc2c25');
-  c.fillStyle = R; c.beginPath(); c.arc(cx, cy, 4.6, 0, TAU); c.fill(); c.strokeStyle = 'rgba(60,0,0,.6)'; c.stroke(); reg(closeId, x + 4, y + 4, 18, 18);
-  ink(c, title, x + w / 2, y + 13.5, 600, 9.5, '#f5f5f7', 'center'); }
-function secHead(c, x, y, s) { ink(c, s, x, y, 700, 7, INK3, 'left', 0.8, true); }
-function rule(c, x, y, w) { c.fillStyle = '#000'; c.fillRect(x, y, w, 1); c.fillStyle = 'rgba(255,255,255,.055)'; c.fillRect(x, y + 1, w, 1); }
-function seg(c, x, y, w, h, opts, sel, pre) { c.fillStyle = 'rgba(0,0,0,.4)'; rr(c, x, y + 1, w, h, 7); c.fill(); gel(c, x, y, w, h, 7, false); const bw = w / opts.length;
-  opts.forEach((o, i) => { const bx = x + i * bw; if (i === sel) { c.save(); rr(c, x, y, w, h, 7); c.clip(); gel(c, bx, y, bw, h, 0, true); c.restore(); }
-    if (i) { c.fillStyle = '#0a0a0b'; c.fillRect(bx, y + 1, 1, h - 2); c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(bx + 1, y + 1, 1, h - 2); }
-    (i === sel ? say : ink)(c, o, bx + bw / 2, y + h / 2 + 0.5, 700, 8.5, i === sel ? '#141a00' : '#ececf0', 'center', 0.5, true); reg(pre + i, bx, y, bw, h); }); }
-function chips(c, x, y, w, opts, sel, pre, off) { const n = opts.length, bw = (w - (n - 1) * 4) / n;
-  opts.forEach((o, i) => { const bx = x + i * (bw + 4), on = i === sel; c.globalAlpha = off ? 0.35 : 1; c.fillStyle = 'rgba(0,0,0,.4)'; rr(c, bx, y + 1, bw, 18, 6); c.fill(); gel(c, bx, y, bw, 18, 6, on);
-    (on ? say : ink)(c, o, bx + bw / 2, y + 9.5, 600, 8, on ? '#141a00' : INK, 'center'); if (!off) reg(pre + i, bx, y, bw, 18); c.globalAlpha = 1; }); }
-function aswitch(c, id, x, y, label, on) { ink(c, label, x, y, 600, 8.5, INK, 'left'); const sx = x + 188, G = c.createLinearGradient(0, y - 7, 0, y + 7);
-  c.fillStyle = 'rgba(0,0,0,.45)'; rr(c, sx, y - 6, 26, 13, 6.5); c.fill(); if (on) { gel(c, sx, y - 7, 26, 13, 6.5, true); } else { G.addColorStop(0, '#1e1f23'); G.addColorStop(1, '#2c2d32'); c.fillStyle = G; rr(c, sx, y - 7, 26, 13, 6.5); c.fill(); }
-  const kx = on ? sx + 19.5 : sx + 6.5, K = c.createLinearGradient(0, y - 6, 0, y + 6); K.addColorStop(0, '#fafafa'); K.addColorStop(1, '#bfc1c8'); c.fillStyle = K; c.beginPath(); c.arc(kx, y - 0.5, 5.4, 0, TAU); c.fill(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.stroke(); reg(id, x, y - 9, 216, 18); }
-function slider(c, id, label, x, y, w, v) { ink(c, label, x, y, 600, 8, INK2, 'left'); const tx = x + 84, tw = w - 92, mx = tx + v * tw;
-  c.fillStyle = 'rgba(0,0,0,.55)'; rr(c, tx, y - 2.5, tw, 5, 2.5); c.fill(); c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(tx + 2, y + 2.5, tw - 4, 0.7);
-  const L = c.createLinearGradient(0, y - 2.5, 0, y + 2.5); L.addColorStop(0, '#e6ff6a'); L.addColorStop(1, '#b8de1e'); c.fillStyle = L; rr(c, tx, y - 2.5, Math.max(5, mx - tx), 5, 2.5); c.fill();
-  const K = c.createLinearGradient(0, y - 6, 0, y + 6); K.addColorStop(0, '#fafafa'); K.addColorStop(1, '#bfc1c8'); c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.arc(mx, y + 1, 5.8, 0, TAU); c.fill();
-  c.fillStyle = K; c.beginPath(); c.arc(mx, y, 5.6, 0, TAU); c.fill(); c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 1; c.stroke(); SL[id] = [tx, tw]; reg(id, tx - 7, y - 8, tw + 14, 16); }
-function dot(c, x, y, r, col, on) { if (on) { c.strokeStyle = LIME; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, r + 2.6, 0, TAU); c.stroke(); }
-  c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); c.arc(x, y + 1, r, 0, TAU); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
-  c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 1; c.stroke(); c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.ellipse(x, y - r * 0.45, r * 0.6, r * 0.32, 0, 0, TAU); c.fill(); }
-function rainbowFill(c, x0, x1, L) { const G = c.createLinearGradient(x0, 0, x1, 0); (L || [0, 1, 2, 3, 4, 5, 6].map(i => { const o = hsv(i / 6, [0, 0, 0], 1); return `rgb(${o.map(v => v * 255 | 0).join(',')})`; })).forEach((s, i, a) => { G.addColorStop(i / a.length, s); G.addColorStop((i + 1) / a.length - 0.001, s); }); return G; }
-// SHOW: the show panel, docked at the right
-function showPanel(c) { const w = 252, x = VX + VW - w - 10, y = VY + 44, h = VH - 88, live = CS.kind < 3; hud(c, x, y, w, h, 'Show', 'spx');
-  led(c, x + w - 66, y + 13.5, live); ink(c, live ? 'Live' : 'Off', x + w - 59, y + 13.5, 600, 7.5, live ? '#d4ffe5' : '#b1b3ba', 'left');
-  const ow = 30; c.fillStyle = 'rgba(0,0,0,.4)'; rr(c, x + w - ow - 8, y + 6.5, ow, 14, 7); c.fill(); gel(c, x + w - ow - 8, y + 6, ow, 14, 7, false); ink(c, 'Off', x + w - 8 - ow / 2, y + 13.5, 600, 7.5, INK, 'center'); reg('off', x + w - ow - 8, y + 6, ow, 14);
-  const bx = x + 10, bw = w - 20; let cy = y + 34; seg(c, bx, cy, bw, 22, KINDS, CS.tabK, 'kind'); cy += 31;
-  // the colours: two slots (the one you set lit), the node's nine, then Rainbow and its combos
-  [CS.ca, CS.cb].forEach((h, i) => { dot(c, bx + 9 + i * 22, cy + 8, 8, i === 0 && CS.mix ? rainbowFill(c, bx + 1, bx + 17) : h, CS.slot === i); reg('slot' + i, bx + i * 22, cy - 2, 20, 20); });
-  c.fillStyle = '#000'; c.fillRect(bx + 49, cy - 1, 1, 18); NODE.forEach(([h, n], i) => { const sx = bx + 60 + i * 20.3; dot(c, sx, cy + 8, 6.6, h, false); reg('node' + i, sx - 9, cy - 2, 19, 20); }); cy += 23;
-  const cw = (bw - 6 * 4) / 7; for (let i = 0; i < 7; i++) { const sx = bx + i * (cw + 4); c.fillStyle = 'rgba(0,0,0,.5)'; rr(c, sx, cy + 1, cw, 12, 6); c.fill(); c.fillStyle = i ? rainbowFill(c, sx, sx + cw, COMBOS[i - 1][1]) : rainbowFill(c, sx, sx + cw);
-    rr(c, sx, cy, cw, 12, 6); c.fill(); c.strokeStyle = (i === 0 && CS.mix) || CS.combo === i - 1 ? LIME : 'rgba(0,0,0,.6)'; c.lineWidth = (i === 0 && CS.mix) || CS.combo === i - 1 ? 1.5 : 1; rr(c, sx + 0.5, cy + 0.5, cw - 1, 11, 5.5); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(sx + 4, cy + 1.5, cw - 8, 1.6); reg('combo' + i, sx, cy - 2, cw, 16); } cy += 23;
-  slider(c, 'spd', 'Speed of effect', bx, cy, bw, CS.spd); cy += 17; slider(c, 'fix', 'Light fixtures', bx, cy, bw, CS.gm); cy += 13; rule(c, x + 1, cy, w - 2); cy += 7;
-  // the presets, three across: Blackout first, as on every one of its tabs
-  const T = thumbs(), tw = (bw - 10) / 3, th = Math.min(48, (y + h - 8 - cy) / 4 - 4), names = CS.tabK === 0 ? GRID : (CS.tabK === 1 ? UNIFY : GROUP).map(p => p[0]);
-  for (let n = 0; n < 12; n++) { const tx = bx + (n % 3) * (tw + 5), ty = cy + Math.floor(n / 3) * (th + 4), on = n === 0 ? CS.kind === 3 : CS.kind === CS.tabK && CS.pre[CS.tabK] === n - 1;
-    const G = c.createLinearGradient(0, ty, 0, ty + th); G.addColorStop(0, '#36373c'); G.addColorStop(1, '#27282c'); c.fillStyle = G; rr(c, tx, ty, tw, th, 7); c.fill();
-    c.strokeStyle = on ? LIME : '#070708'; c.lineWidth = on ? 1.5 : 1; rr(c, tx + 0.5, ty + 0.5, tw - 1, th - 1, 7); c.stroke(); c.fillStyle = 'rgba(255,255,255,.11)'; c.fillRect(tx + 5, ty + 1, tw - 10, 0.8);
-    const ih = th - 15; c.save(); rr(c, tx + 3, ty + 3, tw - 6, ih, 5); c.clip(); c.drawImage(T, n * 66, 0, 66, 28, tx + 3, ty + 3, tw - 6, ih); const gl = c.createLinearGradient(0, ty + 3, 0, ty + 3 + ih);
-    gl.addColorStop(0, 'rgba(255,255,255,.16)'); gl.addColorStop(0.46, 'rgba(255,255,255,.04)'); gl.addColorStop(0.47, 'rgba(255,255,255,0)'); c.fillStyle = gl; c.fillRect(tx + 3, ty + 3, tw - 6, ih); c.restore();
-    ink(c, n === 0 ? 'Blackout' : names[n - 1], tx + tw / 2, ty + th - 6, 600, 7.5, on ? LIME : '#e3e4e8', 'center'); reg('pre' + n, tx, ty, tw, th); } }
-// SETTINGS: what the people do, the venue's own lights, the stage following the bands
-function setPanel(c) { const w = 236, x = VX + 10, y = VY + 44, h = 146; hud(c, x, y, w, h, 'Settings', 'stx'); let cy = y + 42;
-  secHead(c, x + 10, cy, 'People'); cy += 10; chips(c, x + 10, cy, w - 20, ['Still', 'Jump', 'Hands up'], CS.jump ? 1 : CS.arms ? 2 : 0, 'ppl'); cy += 30; rule(c, x + 1, cy - 4, w - 2);
-  secHead(c, x + 10, cy + 6, 'Room'); cy += 24; aswitch(c, 'venue', x + 10, cy, 'Venue lights', CS.house); cy += 22; aswitch(c, 'follow', x + 10, cy, 'Stage follows the bands', CS.follow); }
+function rainbowFill(c, x0, x1, L) { return grad(c, x0, 0, x1, 0, (L || [0, 1, 2, 3, 4, 5, 6].map(i => { const o = hsv(i / 6, [0, 0, 0], 1); return `rgb(${o.map(v => v * 255 | 0).join(',')})`; })).flatMap((s, i, a) => [[(i + 0.12) / a.length, s], [(i + 0.88) / a.length, s]])); }
+// SHOW: the kind, the colours (two slots, the one you set ringed; the node's nine; Rainbow and its combos), the presets three across, Blackout first on every one
+function showPanel(c) { const x = PX + 12, w = PW - 24; pane(c, PX, PY, PW, VY + VH - 12 - PY, 20, 0.6); let y = PY + 12; seg(c, 'kind', x, y, w, 30, KINDS, CS.tabK, { px: 12.5 }); y += 54;
+  [CS.ca, CS.cb].forEach((h, i) => swatch(c, 'slot' + i, x + 13 + i * 32, y, 10.5, i === 0 && CS.mix ? rainbowFill(c, x + 2, x + 24) : h, CS.slot === i, i ? 'Second colour' : 'First colour')); c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(x + 65, y - 9, 1, 18);
+  NODE.forEach(([h, n], i) => swatch(c, 'node' + i, x + 83 + i * 21.2, y, 7.6, h, false, n)); y += 24;
+  const cw = (w - 30) / 7; for (let i = 0; i < 7; i++) { const sx = x + i * (cw + 5), on = i ? CS.combo === i - 1 : CS.mix, q = 'combo' + i; if (on) { c.strokeStyle = '#fff'; c.lineWidth = 2; rr(c, sx - 2.5, y - 2.5, cw + 5, 19, 9.5); c.stroke(); c.lineWidth = 1; } c.fillStyle = rainbowFill(c, sx, sx + cw, i ? COMBOS[i - 1][1] : null); rr(c, sx, y, cw, 14, 7); c.fill(); edge(c, sx, y, cw, 14, 7, 0.7); hit(q, sx - 2, y - 4, cw + 4, 22, i ? COMBOS[i - 1][0] : 'Rainbow'); } y += 26;
+  const T = thumbs(), tw = (w - 12) / 3, th = (VY + VH - 24 - y - 18) / 4, names = CS.tabK === 0 ? GRID : (CS.tabK === 1 ? UNIFY : GROUP).map(p => p[0]);
+  for (let n = 0; n < 12; n++) { const tx = x + (n % 3) * (tw + 6), ty = y + Math.floor(n / 3) * (th + 6), q = 'pre' + n, on = n === 0 ? CS.kind === 3 : CS.kind === CS.tabK && CS.pre[CS.tabK] === n - 1, e = ez('h' + q, G.live && G.hot === q ? 1 : 0), s = n ? names[n - 1] : 'Blackout';
+    c.fillStyle = `rgba(0,0,0,${0.42 - 0.2 * e})`; rr(c, tx, ty, tw, th, 11); c.fill(); c.drawImage(T, n * 84, 0, 84, 46, tx + 4, ty + 3, tw - 8, th - 21); if (on) { c.strokeStyle = LIME; c.lineWidth = 2; rr(c, tx + 1, ty + 1, tw - 2, th - 2, 10); c.stroke(); c.lineWidth = 1; } else edge(c, tx, ty, tw, th, 11, 0.28 + 0.4 * e);
+    say(c, s, tx + tw / 2, ty + th - 10, Math.min(11, 11 * (tw - 6) / wid(c, s, 11, 600)), 600, on ? LIME : '#fff', 'center'); hit(q, tx, ty, tw, th); } }
+// SETTINGS: what the people do, the speed, the lights, the venue's own lights, the stage following the bands
+function setPanel(c) { const x = PX + 16, w = PW - 32; pane(c, PX, PY, PW, 268, 20, 0.6); let y = PY + 24; const L = (s, r) => { say(c, s, x, y, 13, 600, '#fff'); if (r) say(c, r, x + w, y, 13, 500, 'rgba(255,255,255,.8)', 'right'); };
+  L('People'); seg(c, 'ppl', x, y + 13, w, 30, ['Still', 'Jump', 'Hands up'], CS.jump ? 1 : CS.arms ? 2 : 0); y += 68; L('Speed', `${+SPD(CS.spd).toFixed(1)}x`); SL.spd = slider(c, 'spd', x + 8, y + 21, w - 16, CS.spd); y += 50; L('Lights', `${Math.round(CS.gm * 100)}%`); SL.fix = slider(c, 'fix', x + 8, y + 21, w - 16, CS.gm);
+  y += 54; L('Venue lights'); toggle(c, 'venue', x + w - 42, y - 12, CS.house); y += 36; L('Stage follows the bands'); toggle(c, 'follow', x + w - 42, y - 12, CS.follow); }
 // BUILD: the room (its Builder's rows)
 const BROWS = [['Stage', 'pos', ['Far', 'Middle']], ['Catwalk', 'cat', ['None', '14 m']], ['Screen', 'scr', ['Wall', 'Circle']]];
-function buildPanel(c) { const w = 236, x = VX + VW - w - 10, y = VY + 44, h = 40 + BROWS.length * 34; hud(c, x, y, w, h, 'Build', 'bdx');
-  BROWS.forEach(([label, k, opts], r) => { const ry = y + 40 + r * 34, off = k !== 'pos' && CS.cfg.pos === 1; secHead(c, x + 10, ry, label); chips(c, x + 10, ry + 8, w - 20, opts, off ? (k === 'cat' ? 0 : -1) : CS.cfg[k], 'b' + k, off); }); }
-// FX: the special effects tray, over the dock
-function fxTray(c) { const w = 260, h = 78, x = VX + (VW - w) / 2, y = VY + VH - 46 - h; hud(c, x, y, w, h, 'Special effects', 'fxx'); const tw = (w - 20 - 16) / 5;
-  FXI.forEach(([n, g], i) => { const tx = x + 10 + i * (tw + 4), ty = y + 32, on = i === 1 ? CS.las : CS.fxT[i] > 0; const G = c.createLinearGradient(0, ty, 0, ty + 38); G.addColorStop(0, '#36373c'); G.addColorStop(1, '#27282c');
-    c.fillStyle = G; rr(c, tx, ty, tw, 38, 8); c.fill(); c.strokeStyle = on ? LIME : '#070708'; c.lineWidth = on ? 1.5 : 1; rr(c, tx + 0.5, ty + 0.5, tw - 1, 37, 8); c.stroke(); c.fillStyle = 'rgba(255,255,255,.11)'; c.fillRect(tx + 5, ty + 1, tw - 10, 0.8);
-    glyph(c, g, tx + tw / 2, ty + 14, on ? LIME : INK2); ink(c, n, tx + tw / 2, ty + 30, 600, 7, on ? LIME : '#e3e4e8', 'center'); reg('fx' + i, tx, ty, tw, 38); }); }
-// the bar: SETTINGS and FOCUS (lime, its corner marks and a breathing dot) at the left, BUILD at the right; the dock: SHOW (its live light) and FX
-function bars(c) { const G = c.createLinearGradient(0, VY, 0, VY + 46); G.addColorStop(0, 'rgba(5,5,6,.7)'); G.addColorStop(1, 'rgba(5,5,6,0)'); c.fillStyle = G; c.fillRect(VX, VY, VW, 46);
-  const y = VY + 10; pill(c, 'set', VX + 10, y, 88, 'Settings', CS.panel === 'set', 'gear');
-  const fx = VX + 106, fw = 82; c.fillStyle = 'rgba(0,0,0,.45)'; rr(c, fx, y + 3, fw, 24, 12); c.fill(); gel(c, fx, y, fw, 24, 12, false); c.strokeStyle = 'rgba(216,255,58,.45)'; rr(c, fx + 0.5, y + 0.5, fw - 1, 23, 12); c.stroke();
-  glyph(c, 'focus', fx + 16, y + 12, LIME); ink(c, 'Focus', fx + 26, y + 12.5, 700, 8, LIME, 'left', 0.7, true); const b = 0.5 + 0.5 * Math.sin(CS.t * TAU / 2.8);
-  c.save(); c.globalAlpha = 0.6 + 0.4 * b; c.shadowColor = 'rgba(216,255,58,.9)'; c.shadowBlur = 6; c.fillStyle = LIME; c.beginPath(); c.arc(fx + fw - 13, y + 12, 1.8 + 0.8 * b, 0, TAU); c.fill(); c.restore(); reg('focus', fx, y, fw, 24);
-  pill(c, 'build', VX + VW - 98, y, 88, 'Build', CS.panel === 'build', 'build');
-  const dy = VY + VH - 36, sw = 96, gx = VX + VW / 2; pill(c, 'show', gx - sw - 4, dy, sw, 'Show', CS.panel === 'show', 'led');
-  pill(c, 'fx', gx + 4, dy, sw, 'FX', CS.panel === 'fx', 'fx'); }
+function buildPanel(c) { const x = PX + 16, w = PW - 32; pane(c, PX, PY, PW, 12 + BROWS.length * 68, 20, 0.6);
+  BROWS.forEach(([label, k, opts], r) => { const y = PY + 24 + r * 68, off = k !== 'pos' && CS.cfg.pos === 1, n = G.hits.length; c.save(); if (off) c.globalAlpha *= 0.45; say(c, label, x, y, 13, 600, '#fff'); seg(c, 'b' + k, x, y + 13, w, 30, opts, off ? (k === 'cat' ? 0 : -1) : CS.cfg[k]); c.restore(); if (off) G.hits.length = Math.min(n, G.hits.length); }); }
+// EFFECTS: five to fire, over the dock (lit while they run)
+function fxTray(c, cx) { const w = 392, h = 74, x = cx - w / 2, y = VY + VH - 68 - h, tw = (w - 12) / 5; pane(c, x, y, w, h, 20, 0.55);
+  FXI.forEach(([n, g], i) => { const tx = x + 6 + i * tw, q = 'fx' + i, on = i === 1 ? CS.las : CS.fxT[i] > 0, e = Math.max(on ? 1 : 0, ez('h' + q, G.live && G.hot === q ? 1 : 0)); if (e > 0.01) { c.save(); c.globalAlpha *= e; if (on) gel(c, tx + 1, y + 6, tw - 2, h - 12, 15, LIME); else { c.fillStyle = 'rgba(255,255,255,.16)'; rr(c, tx + 1, y + 6, tw - 2, h - 12, 15); c.fill(); } c.restore(); }
+    glyph(c, g, tx + tw / 2, y + 28, 21, on ? '#141a00' : '#fff'); say(c, n, tx + tw / 2, y + 54, 12, 600, on ? '#141a00' : '#fff', 'center'); hit(q, tx, y + 4, tw, h - 8); }); }
+// the dock: what's open lit; it stands in the middle of the part the panel leaves
+const DOCK = [['show', 'Show', 'show'], ['fx', 'Effects', 'star'], ['set', 'Settings', 'gear'], ['build', 'Build', 'build']];
+function dock(c, cx) { const w = 392, h = 44, x = cx - w / 2, y = VY + VH - 14 - h, bw = (w - 8) / 4; pane(c, x, y, w, h, 22, 0.5); DOCK.forEach(([id, n, g], i) => { const bx = x + 4 + i * bw, on = CS.panel === id, e = ez('h' + id, G.live && G.hot === id ? 1 : 0);
+    if (on || e > 0.01) { c.save(); c.globalAlpha *= on ? 1 : e; c.fillStyle = on ? 'rgba(255,255,255,.94)' : 'rgba(255,255,255,.18)'; rr(c, bx, y + 4, bw, h - 8, 18); c.fill(); c.restore(); } const tc = on ? '#14171d' : '#fff', tw = wid(c, n, 13, 600) + 22, tx = bx + (bw - tw) / 2; glyph(c, g, tx + 7, y + h / 2, 15, tc); say(c, n, tx + 22, y + h / 2, 13, 600, tc); hit(id, bx, y, bw, h); }); }
 // focus: the first click or key shows a thin exit line, a second within a few seconds leaves (C leaves at once)
 function focusInput() { if (CS.exitT > 0) setFocus(false); else CS.exitT = 4; }
-function hitAt(x, y) { for (let i = CS.hits.length - 1; i >= 0; i--) { const [id, hx, hy, w, h] = CS.hits[i]; if (x >= hx && x <= hx + w && y >= hy && y <= hy + h) return id; } return null; }
 function slideTo(x) { const s = CS.slide, [tx, tw] = SL[s.id], v = clamp((x - tx) / tw, 0, 1); if (s.id === 'spd') CS.spd = v; else CS.gm = v; s.live = true; }
 // picking: a node colour sets the lit slot (the bands sweep to it from the back of the floor); Rainbow gives every band its own; a combo sets both
 function setA(h) { CS.ca = h; CS.mix = false; CS.combo = -1; setColour(hex(h), false); }
@@ -772,19 +700,21 @@ export const STAGE_APP = {
   update(dt, k) { if (!CS.on || !CS.R) return; const t0 = performance.now(); dt = Math.min(dt, 0.1); CS.t += dt; CS.ec += dt * SPD(CS.spd); CS.fps = CS.fps * 0.95 + 0.05 / Math.max(dt, 1e-3);
     for (let i = 0; i < 5; i++) CS.fxT[i] = Math.max(0, CS.fxT[i] - dt); if (CS.las && (CS.lasT -= dt) <= 0) CS.las = false; CS.exitT = Math.max(0, CS.exitT - dt);/* (lasers run three seconds, as its tray) */
     showSet(); show(dt); camera(dt); try { frame(k, renderer.getContext()); } catch (e) { console.error('creative stage:', e); this.close(); } CS.ms = CS.ms * 0.9 + (performance.now() - t0) * 0.1; },
-  draw(c) { if (!CS.on) return; CS.hits.length = 0;
+  over: () => true, full: () => CS.on && CS.focus,
+  head(c) { if (CS.on && !CS.focus) button(c, 'focus', VX + VW - 16 - 92, VY + 7, 92, 30, 'Focus', { icon: 'focus', main: true, acc: LIME, gs: 14, tip: 'Only the show  F' }); },
+  draw(c) { if (!CS.on) return;
     if (CS.focus) { c.fillStyle = '#000'; c.fillRect(0, 0, LW, LH); if (CS.ok) blit(c, 0, 0, LW, LH, 0, 0, CS.RW, CS.RH);
       const f = Math.min(CS.shotT, SHOT_T - CS.shotT); if (f < 0.45) { c.fillStyle = `rgba(0,0,0,${1 - f / 0.45})`; c.fillRect(0, 0, LW, LH); }
-      if (CS.exitT > 0) { const s = 'Exit focus mode · click again', w = wid(c, s, 500, 9) + 28; c.globalAlpha = Math.min(1, CS.exitT * 2); c.fillStyle = 'rgba(0,0,0,.62)'; rr(c, (LW - w) / 2, LH - 44, w, 22, 11); c.fill(); say(c, s, LW / 2, LH - 33, 500, 9, '#ffffff', 'center'); c.globalAlpha = 1; }
+      if (CS.exitT > 0) { const s = 'Click again to leave', w = wid(c, s, 14, 600) + 44; c.save(); c.globalAlpha = Math.min(1, CS.exitT * 2); if (CS.ok) film(CS.cv, 0, 0, CS.RW, CS.RH, 0, 0, LW, LH, !CS.up); setInk(true); pane(c, (LW - w) / 2, LH - 62, w, 38, 19, 0.55); say(c, s, LW / 2, LH - 43, 14, 600, '#fff', 'center'); c.restore(); }
       return; }
-    c.fillStyle = '#07080d'; c.fillRect(VX, VY, VW, VH); if (CS.ok) blit(c, VX, VY, VW, VH, 0, 0, CS.RW, CS.RH);
-    c.save(); c.beginPath(); c.rect(VX, VY, VW, VH); c.clip(); bars(c); const P = CS.panel; if (P === 'show') showPanel(c); else if (P === 'set') setPanel(c); else if (P === 'build') buildPanel(c); else if (P === 'fx') fxTray(c); c.restore(); },
+    c.fillStyle = '#07080d'; c.fillRect(VX, VY, VW, VH); if (CS.ok) { blit(c, VX, VY, VW, VH, 0, 0, CS.RW, CS.RH); film(CS.cv, 0, 0, CS.RW, CS.RH, VX, VY, VW, VH, !CS.up); }
+    const P = CS.panel, cx = VX + VW / 2 - ez('sdk', P && P !== 'fx' ? 1 : 0, 9) * (PW + 12) / 2; dock(c, cx); if (P === 'show') showPanel(c); else if (P === 'set') setPanel(c); else if (P === 'build') buildPanel(c); else if (P === 'fx') fxTray(c, cx); },
   key(e) { const k = e.code; if (CS.focus) { focusInput(); return; } if (e.repeat && k !== 'ArrowUp' && k !== 'ArrowDown') return;
     if (k === 'ArrowRight' || k === 'ArrowLeft') { const i = NODE.findIndex(n => n[0] === CS.ca); setA(NODE[((i < 0 ? 0 : i) + (k === 'ArrowRight' ? 1 : NODE.length - 1)) % NODE.length][0]); }
     else if (k === 'KeyF' || k === 'Enter' || k === 'Space') setFocus(true); else if (k === 'KeyB') act('build'); else if (k === 'KeyO' || k === 'Tab') { e.preventDefault?.(); act('show'); }
     else if (k === 'ArrowUp' || k === 'ArrowDown') CS.dist = clamp(CS.dist * (k === 'ArrowUp' ? 0.95 : 1.05), 14, 150); },
   back() { if (CS.focus) { setFocus(false); return true; } return false; },
-  click(x, y) { if (CS.focus) { focusInput(); return; } const id = hitAt(x, y); if (id === 'spd' || id === 'fix') { CS.slide = { id, live: false }; slideTo(x); return; } if (id !== null) { act(id); return; }
+  click(x, y, P, id = null) { if (CS.focus) { focusInput(); return; } if (id === 'spd' || id === 'fix') { CS.slide = { id, live: false }; slideTo(x); return; } if (id !== null) { act(id); return; }
     if (y > VY && y < VY + VH && x > VX && x < VX + VW) CS.drag = { x, y }; },
   move(x, y) { if (CS.slide) { slideTo(x); return; } const d = CS.drag; if (!d) return; CS.yaw -= (x - d.x) * 0.01; CS.pitch = clamp(CS.pitch + (y - d.y) * 0.008, 0.04, 1.35); d.x = x; d.y = y; },
   up() { CS.drag = null; CS.slide = null; },

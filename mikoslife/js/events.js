@@ -16,7 +16,7 @@ import { table, tableFront } from './kioskgoods.js';
 import { laneMesh, LANE } from './lanepaint.js';
 import { ROOMX } from './roomclip.js';
 import { has as hasMedia } from './media.js';
-import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE, noFilt, figFlat } from './core.js';
+import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, matPlants, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE, noFilt, figFlat } from './core.js';
 import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack, SHUT_WAYS, npcWall, GROUND_SNOW } from './world.js';
 import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from './festival.js';
 import { markEvent } from './progress.js';
@@ -44,9 +44,9 @@ const SHIRTS = [0x2a3a5a, 0x5a1e24, 0xe8e8e4, 0x1a1a1e, 0x2a6a4a, 0xc8a050, 0x6a
 // ---------------------------------------------------------------- an event's frame: u to its left, v forward from where Miko stands, the compass of the spot tool
 function frame(x, z, deg) { const yaw = (180 - deg) * PI / 180, fx = Math.sin(yaw), fz = Math.cos(yaw); return { x, z, yaw, fx, fz, W: (u, v) => [x + u * fz + v * fx, z - u * fx + v * fz] }; }
 function kit(F) {
-  const SB = new Batch({ single: true }), GB = new Batch({ single: true }), PB = new Batch({ single: true }), W = F.W;/* (PB: the drawn stand-ins, only while the real people aren't baked yet) */
+  const SB = new Batch({ single: true }), GB = new Batch({ single: true }), PB = new Batch({ single: true }), LB = new Batch({ single: true }), W = F.W;/* (PB: the drawn stand-ins, only while the real people aren't baked yet) */
   const Y = (u, v) => { const [x, z] = W(u, v); return heightAt(x, z); };
-  const put = (B, geo, u, y, v, sx, sy, sz, col, rx = 0, ry = 0, rz = 0, k = 1) => { const [x, z] = W(u, v); if (onTrack(x, z, 3, 'event part')) return;/* (nothing of a fair on the port railway) */ B.add(geo, mat(x, y, z, rx, F.yaw + ry, rz, sx, sy, sz), col, k); };
+  const put = (B, geo, u, y, v, sx, sy, sz, col, rx = 0, ry = 0, rz = 0, k = 1, pl = 0) => { const [x, z] = W(u, v); if (onTrack(x, z, 3, 'event part')) return;/* (nothing of a fair on the port railway) */ if (B === SB && !pl && (geo === LEAFY || geo === SPH && PLGREEN.has(col))) pl = 0.25; (pl ? LB : B).add(geo, mat(x, y, z, rx, F.yaw + ry, rz, sx, sy, sz), col, k, pl); };/* (pl: a plant, 0.25 its leaves, 0.3 its petals: winter takes them, core.js withSway) */
   const rod = (B, geo, a, b, r, col) => { const [ax, az] = W(a[0], a[2]), [bx, bz] = W(b[0], b[2]); const dx = bx - ax, dy = b[1] - a[1], dz = bz - az, L = Math.hypot(dx, dy, dz); if (L < 1e-4) return; _v.set(dx / L, dy / L, dz / L); _q.setFromUnitVectors(_up, _v); B.add(geo, new THREE.Matrix4().compose(_p.set((ax + bx) / 2, (a[1] + b[1]) / 2, (az + bz) / 2), _q, _s.set(r, L, r)), col); };
   const obb = (u, v, hx, hz, top, bot, ry = 0) => { const [x, z] = W(u, v); if (onTrack(x, z, 3)) return; addObb(x, z, hx, hz, F.yaw + ry, top, bot); };
   const plane = (w, h, m, u, y, v, ry = 0) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); const [x, z] = W(u, v); me.position.set(x, y, z); me.rotation.y = F.yaw + ry; scene.add(me); return me; };
@@ -76,7 +76,7 @@ function kit(F) {
     else { for (const d of [-1, 1]) A(CYLB, d * 0.1, 0.08, 0.02, 0.075, 0.82, 0.075, pa, PI / 2 - 0.05); A(CYLB, 0, 0.06, -0.05, 0.18, 0.56, 0.12, sh, -0.15); for (const d of [-1, 1]) A(CYLB, d * 0.23, 0.1, -0.2, 0.045, 0.56, 0.045, sh, -0.6, d * 0.2); }
     const hy = pose === 'chair' ? 1.02 : pose === 'grass' ? 0.64 : 1.44, hz = pose === 'grass' ? -0.12 : 0;
     A(CYL, 0, hy + 0.04, hz, 0.045, 0.08, 0.045, sk); A(SPH, 0, hy + 0.16, hz + 0.01, 0.105, 0.12, 0.11, sk); A(SPH, 0, hy + 0.2, hz - 0.015, 0.11, 0.09, 0.115, ha); if (lh) A(SPH, 0, hy + 0.08, hz - 0.06, 0.1, 0.15, 0.06, ha); };
-  const flush = () => { SB.build(matProps); GB.build(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); EVB.fig.push(...PB.build(matProps)); };
+  const flush = () => { SB.build(matProps); if (LB.chunks.size) LB.build(matPlants); GB.build(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })); EVB.fig.push(...PB.build(matProps)); };
   return { SB, GB, W, Y, F, put, rod, obb, plane, sign, light, place, OBJ, person, flush };
 }
 /* the events' people as real bodies (people.js), once the light Modular people are baked: standing about, clapping, seated;
@@ -2027,7 +2027,7 @@ ev('plaza', QLOT.x, QLOT.z, 180 - Math.atan2(QLOT.fx, QLOT.fz) * 180 / PI, 160, 
     K.obb(u, v, 0.85, 0.85, y + 0.5, y - 1); };
   // a long planter of bushes and flowers, along a wall
   const planter = (u, v, len) => { const y = K.Y(u, v); K.put(K.SB, BOXB, u, y, v, 0.8, 0.55, len, 0x5a4636); K.put(K.SB, BOXB, u, y + 0.55, v, 0.9, 0.05, len + 0.1, 0x6a5444);
-    for (let i = 0; i < len / 0.45; i++) { const vv = v - len / 2 + 0.3 + i * 0.45; K.put(K.SB, SPH, u + (rnd() - 0.5) * 0.25, y + 0.72 + rnd() * 0.1, vv, 0.32, 0.28, 0.3, GREEN[i % 4]); if (rnd() < 0.5) K.put(K.SB, SPH, u + (rnd() - 0.5) * 0.4, y + 0.95, vv, 0.06, 0.06, 0.06, pick(FLOW)); }
+    for (let i = 0; i < len / 0.45; i++) { const vv = v - len / 2 + 0.3 + i * 0.45; K.put(K.SB, SPH, u + (rnd() - 0.5) * 0.25, y + 0.72 + rnd() * 0.1, vv, 0.32, 0.28, 0.3, GREEN[i % 4], 0, 0, 0, 1, 0.25); if (rnd() < 0.5) K.put(K.SB, SPH, u + (rnd() - 0.5) * 0.4, y + 0.95, vv, 0.06, 0.06, 0.06, pick(FLOW), 0, 0, 0, 1, 0.3); }
     K.obb(u, v, 0.45, len / 2, y + 0.6, y - 1); };
   // a bench (people on it, facing ry)
   const bench = (u, v, ry, sit = []) => { const y = K.Y(u, v), o = K.OBJ(u, y, v, ry); o.add(K.SB, BOXB, 0, 0.42, 0, 1.7, 0.06, 0.46, WOOD); o.add(K.SB, BOXB, 0, 0.5, -0.22, 1.7, 0.42, 0.05, WOOD, -0.18);
@@ -2063,9 +2063,9 @@ ev('plaza', QLOT.x, QLOT.z, 180 - Math.atan2(QLOT.fx, QLOT.fz) * 180 / PI, 160, 
     K.put(K.SB, BOXB, u, y, v, w - 0.46, H - 0.02, len - 0.46, 0x3a2a1e); const iw = w / 2 - 0.42, il = len / 2 - 0.42, nb = Math.max(2, Math.round(len / 0.42)), G2 = [0x3f7a38, 0x4a8a40, 0x356c32];
     for (let k = 0; k < nb; k++) for (const sd of [-1, 1]) K.put(K.SB, LEAFY, u + sd * iw, y + H + 0.1, v - il + (k + 0.5) * 2 * il / nb, 0.46, 0.4 + tall, 0.5, G2[k % 3], 0, k * 1.3);
     if (iw > 0.4) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) K.put(K.SB, LEAFY, u + (k - 1) * iw * 0.66, y + H + 0.1, v + sd * il, 0.5, 0.4 + tall, 0.46, G2[(k + 1) % 3], 0, k);
-    if (iw > 0.4) for (let k = 0; k < Math.round(len * 3.2); k++) { const a = u + (rnd() - 0.5) * iw * 1.5, b = v + (rnd() - 0.5) * il * 1.7, kd = k % 4; if (kd === 0) for (let q = 0; q < 8; q++) { const an = q * 0.8; K.put(K.SB, BOXB, a + Math.sin(an) * 0.05, y + H - 0.03, b + Math.cos(an) * 0.05, 0.018, 0.62 + rnd() * 0.25, 0.03, q % 2 ? 0x7fae52 : 0x98bf66, Math.cos(an) * 0.32, 0, -Math.sin(an) * 0.32); }
-        else if (kd === 1) for (let q = 0; q < 5; q++) { const c = a + (rnd() - 0.5) * 0.3, e = b + (rnd() - 0.5) * 0.3, h = 0.42 + rnd() * 0.14; K.put(K.SB, BOXB, c, y + H - 0.03, e, 0.015, h, 0.015, 0x5a8a4a); K.put(K.SB, SPH0, c, y + H + h, e, 0.035, 0.11, 0.035, 0x8a72d0); }
-        else { K.put(K.SB, LEAFY, a, y + H + 0.03, b, 0.42, 0.3, 0.42, G2[k % 3], 0, k); for (let q = 0; q < 6; q++) K.put(K.SB, SPH0, a + (rnd() - 0.5) * 0.4, y + H + 0.2 + rnd() * 0.08, b + (rnd() - 0.5) * 0.4, 0.055, 0.05, 0.055, q % 3 ? col : 0xffffff); } }
+    if (iw > 0.4) for (let k = 0; k < Math.round(len * 3.2); k++) { const a = u + (rnd() - 0.5) * iw * 1.5, b = v + (rnd() - 0.5) * il * 1.7, kd = k % 4; if (kd === 0) for (let q = 0; q < 8; q++) { const an = q * 0.8; K.put(K.SB, BOXB, a + Math.sin(an) * 0.05, y + H - 0.03, b + Math.cos(an) * 0.05, 0.018, 0.62 + rnd() * 0.25, 0.03, q % 2 ? 0x7fae52 : 0x98bf66, Math.cos(an) * 0.32, 0, -Math.sin(an) * 0.32, 1, 0.25); }
+        else if (kd === 1) for (let q = 0; q < 5; q++) { const c = a + (rnd() - 0.5) * 0.3, e = b + (rnd() - 0.5) * 0.3, h = 0.42 + rnd() * 0.14; K.put(K.SB, BOXB, c, y + H - 0.03, e, 0.015, h, 0.015, 0x5a8a4a, 0, 0, 0, 1, 0.25); K.put(K.SB, SPH0, c, y + H + h, e, 0.035, 0.11, 0.035, 0x8a72d0, 0, 0, 0, 1, 0.3); }
+        else { K.put(K.SB, LEAFY, a, y + H + 0.03, b, 0.42, 0.3, 0.42, G2[k % 3], 0, k); for (let q = 0; q < 6; q++) K.put(K.SB, SPH0, a + (rnd() - 0.5) * 0.4, y + H + 0.2 + rnd() * 0.08, b + (rnd() - 0.5) * 0.4, 0.055, 0.05, 0.055, q % 3 ? col : 0xffffff, 0, 0, 0, 1, 0.3); } }
     K.obb(u, v, w / 2 + 0.03, len / 2 + 0.03, y + H + 0.06, y - 1); };
   side2((sd, U) => { bed(U(5.6), -20.5, 2.2, 6, 0xff9ac8); bed(U(5.4), 4.2, 2.2, 3.2, 0xffd86a); bed(U(5.4), 18.2, 2.2, 2.4, 0xff9ac8); bed(U(5.4), 33.2, 2.2, 2.6, 0xffd86a); bed(U(5.6), 43.6, 2.2, 3.6, 0xff9ac8); });
   bed(-9.2, -15, 1.0, 13, 0xffffff, 0.42);/* (a clipped hedge along the open side, by the lot next door) */
@@ -2168,6 +2168,7 @@ function royerTex() { return cvTex(1024, 512, (g, w, h) => { const sx = w / 21, 
 
 /* the lot park's kit of parts */
 function lotBeam(K, a, b, t, w, col) { const [ax, az] = K.W(a[0], a[2]), [bx, bz] = K.W(b[0], b[2]), dx = bx - ax, dy = b[1] - a[1], dz = bz - az, L = Math.hypot(dx, dy, dz); if (L < 1e-3) return; _v.set(dx / L, dy / L, dz / L); _q.setFromUnitVectors(_up, _v); K.SB.add(BOXB, new THREE.Matrix4().compose(_p.set(ax, a[1], az), _q, _s.set(t, L, w)), col); }
+const PLGREEN = new Set([0x2f5a2a, 0x3a6a32, 0x284a24, 0x46783a]);
 const LOT_WOOD = [0x8a6846, 0x7c5c3c, 0x94704c, 0x846040], LOT_GREEN = [0x2f5a2a, 0x3a6a32, 0x284a24, 0x46783a], LOT_FLOW = [0xff6a9a, 0xffd860, 0xf4f0ff, 0xe8563a, 0xb880ff];
 /* timber decking laid on the asphalt: boards across the fall of the lot, so the deck follows it; walkable (a strip of footing per metre) */
 function lotDeck(K, u0, u1, v0, v1) { const n = Math.round((v1 - v0) / 0.2), ns = Math.max(1, Math.ceil((u1 - u0) / 4.5)); for (let i = 0; i < n; i++) { const v = v0 + (i + 0.5) * (v1 - v0) / n, col = LOT_WOOD[(i * 7 + (i >> 2)) % 4];
@@ -2181,8 +2182,8 @@ function lotPlanter(K, u, v, lu, lv, h = 0.72, bare = false) { const ys = [[-1, 
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) K.put(K.SB, BOXB, u + a * (lu / 2 - 0.02), y0, v + b * (lv / 2 - 0.02), 0.1, H + 0.02, 0.1, 0x5e452e);
   K.put(K.SB, BOXB, u, y1 - 0.07, v, lu + 0.1, 0.06, lv + 0.1, LOT_WOOD[2]); K.put(K.SB, BOXB, u, y1 - 0.06, v, lu - 0.14, 0.07, lv - 0.14, 0x2a2018); K.obb(u, v, lu / 2 + 0.05, lv / 2 + 0.05, y1, y0 - 1);
   if (!bare) { const along = lu >= lv, L = Math.max(lu, lv) - 0.5, n = Math.max(2, Math.round(L / 0.5)); for (let i = 0; i < n; i++) { const d = -L / 2 + (i + 0.5) * L / n, pu = u + (along ? d : (rnd() - 0.5) * 0.2), pv = v + (along ? (rnd() - 0.5) * 0.2 : d), s = 0.3 + rnd() * 0.12;
-      if (i % 4 === 2) { for (let b = 0; b < 5; b++) K.put(K.SB, CONEB, pu + (rnd() - 0.5) * 0.2, y1, pv + (rnd() - 0.5) * 0.2, 0.05, 0.6 + rnd() * 0.35, 0.05, 0x7a8a4a, (rnd() - 0.5) * 0.4, 0, (rnd() - 0.5) * 0.4); }
-      else { K.put(K.SB, SPH, pu, y1 + s * 0.6, pv, s, s * 0.85, s, LOT_GREEN[i % 4]); if (rnd() < 0.6) for (let f = 0; f < 3; f++) K.put(K.SB, SPH, pu + (rnd() - 0.5) * s * 1.4, y1 + s * (1.05 + rnd() * 0.3), pv + (rnd() - 0.5) * s * 1.4, 0.06, 0.06, 0.06, pick(LOT_FLOW)); } } }
+      if (i % 4 === 2) { for (let b = 0; b < 5; b++) K.put(K.SB, CONEB, pu + (rnd() - 0.5) * 0.2, y1, pv + (rnd() - 0.5) * 0.2, 0.05, 0.6 + rnd() * 0.35, 0.05, 0x7a8a4a, (rnd() - 0.5) * 0.4, 0, (rnd() - 0.5) * 0.4, 1, 0.25); }
+      else { K.put(K.SB, SPH, pu, y1 + s * 0.6, pv, s, s * 0.85, s, LOT_GREEN[i % 4]); if (rnd() < 0.6) for (let f = 0; f < 3; f++) K.put(K.SB, SPH, pu + (rnd() - 0.5) * s * 1.4, y1 + s * (1.05 + rnd() * 0.3), pv + (rnd() - 0.5) * s * 1.4, 0.06, 0.06, 0.06, pick(LOT_FLOW), 0, 0, 0, 1, 0.3); } } }
   return y1; }
 /* a timber post for the lights, stood in its own little planter; returns where the strings tie on */
 function lotPole(K, u, v, H = 4.7, box = true) { const y = K.Y(u, v); if (box) { const y1 = lotPlanter(K, u, v, 0.7, 0.7, 0.5, true); for (let i = 0; i < 4; i++) K.put(K.SB, SPH, u + [0.2, -0.2, 0.2, -0.2][i], y1 + 0.08, v + [0.2, 0.2, -0.2, -0.2][i], 0.16, 0.14, 0.16, LOT_GREEN[i]); } else K.obb(u, v, 0.08, 0.08, y + H, y - 1);

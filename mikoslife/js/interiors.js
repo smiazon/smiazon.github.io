@@ -56,7 +56,16 @@ export function richKind(kind,x,z,ry,low,hs){let b=kind.replace(/_p$/,'');if(b.s
 /* someone in a lit room, seen from the street: a soft backlit shape with blurred edges, warm dark against the light, a faint rim of lamp light
    on the head and shoulders, no face. (px,py) the feet (or where a cat sits), s pixels a metre. 'stand' with a mug, 'sit' at a table,
    'read' head bent over a book, 'cat' on a sill */
-export function softFigure(g,px,py,s,pose='stand',tone='rgba(40,29,22,0.8)',rimC='255,206,150'){g.save();const TAU2=Math.PI*2,bl=Math.max(0.7,s*0.018);
+/* (2026-12-27, the owner: "can we make the people and animals white in the nuit claire filter please. like miko.") the few painted rooms with
+   somebody in them are painted twice, the same room to the dot, the second time with the figure in white; core.js's setStyle swaps the cell */
+const FIGL={on:false,n:0,cells:[],white:false};export const FIGWHITE=FIGL;
+export function figTwice(tmp,C,x,y,s,paint){const g=C.getContext('2d'),R=Math.random,seed=(R()*4294967296)>>>0,n0=FIGL.n;
+  try{Math.random=rng(seed);paint();g.drawImage(tmp,x,y,s,s);
+    if(FIGL.n>n0){const X=Math.floor(x),Y=Math.floor(y),W=Math.min(C.width,Math.ceil(x+s))-X,H=Math.min(C.height,Math.ceil(y+s))-Y,cut=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(C,X,Y,W,H,0,0,W,H);return c;};
+      const dark=cut();FIGL.on=true;Math.random=rng(seed);paint();g.drawImage(tmp,x,y,s,s);const light=cut();g.clearRect(X,Y,W,H);g.drawImage(dark,X,Y);FIGL.cells.push({C,X,Y,W,H,dark,light,t:null,ph:C.height});}}
+  finally{Math.random=R;FIGL.on=false;}}
+export function figPage(C,t){for(const c of FIGL.cells)if(c.C===C){c.t=t;c.C=null;}}
+export function softFigure(g,px,py,s,pose='stand',tone='rgba(40,29,22,0.8)',rimC='255,206,150'){FIGL.n++;if(FIGL.on){tone='rgba(250,247,240,0.96)';rimC='70,62,58';}g.save();const TAU2=Math.PI*2,bl=Math.max(0.7,s*0.018);
   const sit=pose==='sit'||pose==='read',hy=py-(sit?1.24:1.63)*s+(pose==='read'?0.04*s:0),hx=px+(pose==='read'?0.05*s:0),sy=py-(sit?1.04:1.43)*s,hair=Math.random();/* head centre, shoulder line */
   const body=()=>{g.beginPath();if(pose==='cat'){g.ellipse(px,py-0.11*s,0.16*s,0.11*s,0,0,TAU2);g.moveTo(px+0.16*s,py-0.27*s);g.ellipse(px+0.1*s,py-0.26*s,0.065*s,0.06*s,0,0,TAU2);
       g.moveTo(px+0.05*s,py-0.3*s);g.lineTo(px+0.06*s,py-0.37*s);g.lineTo(px+0.1*s,py-0.31*s);g.lineTo(px+0.14*s,py-0.37*s);g.lineTo(px+0.15*s,py-0.29*s);return;}
@@ -279,5 +288,5 @@ export function paintRich(g,S,id){const fam=id.slice(2).replace(/\d+$/,''),v=+(i
   const st=g.createLinearGradient(0,0,W,H);st.addColorStop(0.18,'rgba(255,255,255,0)');st.addColorStop(0.3,'rgba(255,255,255,0.035)');st.addColorStop(0.36,'rgba(255,255,255,0)');st.addColorStop(0.64,'rgba(255,255,255,0)');st.addColorStop(0.71,'rgba(220,230,255,0.025)');st.addColorStop(0.76,'rgba(255,255,255,0)');g.fillStyle=st;g.fillRect(0,0,W,H);}
 // one page: a 2048² canvas of 6×6 rooms
 export function paintRichPage(p){const C=document.createElement('canvas');C.width=C.height=RICH_PX;const g=C.getContext('2d');const tmp=document.createElement('canvas');tmp.width=tmp.height=512;const tg=tmp.getContext('2d');const cs=RICH_PX/RICH_COLS;
-  for(let j=0;j<RICH_PER;j++){const id=RICH_CELLS[p*RICH_PER+j];if(!id)break;tg.setTransform(1,0,0,1,0,0);tg.globalAlpha=1;tg.globalCompositeOperation='source-over';tg.clearRect(0,0,512,512);tg.save();paintRich(tg,512,id);tg.restore();g.drawImage(tmp,(j%RICH_COLS)*cs,Math.floor(j/RICH_COLS)*cs,cs,cs);}
+  for(let j=0;j<RICH_PER;j++){const id=RICH_CELLS[p*RICH_PER+j];if(!id)break;tg.setTransform(1,0,0,1,0,0);tg.globalAlpha=1;tg.globalCompositeOperation='source-over';figTwice(tmp,C,(j%RICH_COLS)*cs,Math.floor(j/RICH_COLS)*cs,cs,()=>{tg.setTransform(1,0,0,1,0,0);tg.globalAlpha=1;tg.globalCompositeOperation='source-over';tg.clearRect(0,0,512,512);tg.save();paintRich(tg,512,id);tg.restore();});}
   return C;}

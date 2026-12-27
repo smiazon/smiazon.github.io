@@ -159,7 +159,7 @@ function initFernMesh(){const m=new THREE.MeshLambertMaterial({map:frondTex(),al
 function* fernGen(){const t0=performance.now(),rnd=mulberry(20261221),M=C.M,QFL=C.qfl?C.qfl():null,DECK=C.deck?C.deck():null;
   const okCell=(x,z)=>{const m=C.maskAt(x,z);if(m!==M.PARK&&m!==M.FREE)return false;const s=C.surfaceAt(x,z);if(s!=='grass'&&!(s==='soil'&&C.mulchAt&&C.mulchAt(x,z)))return false;/* (grass, or a bed's mulch: never a gravel path) */const k=C.mi(x,z);if(k<0)return false;if(QFL&&QFL[k]===QFL[k])return false;if(DECK&&DECK[k]===DECK[k])return false;return true;};
   const rad=(x,z,dw)=>(1.3+2.0*sm(1.5,10,dw))*(0.85+0.7*vnoise(x/11,z/11,3));
-  const valid=(x,z)=>{const dw=dWAt(x,z);if(dw>11)return -1;if(vnoise(x/17,z/17,5)<0.27)return -1;/* (a glade) */
+  const valid=(x,z)=>{const dw=dWAt(x,z);if(dw>11||(S.fernOff&&S.fernOff(x,z)))return -1;if(vnoise(x/17,z/17,5)<0.27)return -1;/* (a glade) */
     if(!okCell(x,z)||!okCell(x+0.6,z)||!okCell(x-0.6,z)||!okCell(x,z+0.6)||!okCell(x,z-0.6))return -1;const y=C.heightAt(x,z);if(solidAt(x,z,y+0.25,0.32))return -1;return dw;};
   const X=[],Z=[],Rr=[],Y=[],B=new Map(),BS=2,key=(i,j)=>i*65536+j;let RMAX=0;
   const covered=(x,z,r)=>{const n=Math.ceil(Math.max(r,RMAX)/BS),i0=Math.floor(x/BS),j0=Math.floor(z/BS);for(let j=j0-n;j<=j0+n;j++)for(let i=i0-n;i<=i0+n;i++){const L=B.get(key(i,j));if(!L)continue;for(const q of L){const d=Math.max(r,Rr[q]);if((X[q]-x)*(X[q]-x)+(Z[q]-z)*(Z[q]-z)<d*d)return true;}}return false;};

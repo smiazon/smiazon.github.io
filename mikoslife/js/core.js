@@ -1650,9 +1650,9 @@ let STYLE_PIX=0,STYLE_SS=1;export const curStylePix=()=>STYLE_PIX;export const A
 const NATK={38:[1,1,1,1],35:[0.85,0.7,0.5,0.7],5:[0.45,0.3,0,0],41:[0.8,0.55,0.4,0.8]},NATK0=[0,0,0,0];
 export function setStyle(i){i=((i%STYLES.length)+STYLES.length)%STYLES.length;const st0=STYLES[i],alt=ALT[i]||0,ov=alt&&st0.altSet&&st0.altSet[alt],st=ov?Object.assign({},st0,ov):st0;compMat.uniforms.alt.value=alt;/* (a pair's other looks override its mode, world, curve…) */
   {const vk=st.vibe||'night',fov=st.fov||0;if(fov!==VIBE.fov){camera.fov+=fov-VIBE.fov;camera.updateProjectionMatrix();}VIBE.fov=fov;if(vk!==VIBE.key){VIBE.key=vk;applyVibe(vk);}VIBE.curve=st.curve||0;curveFit(VIBE.curve!==0);if((VIBE.curve<0)!==!!VIBE.inv){VIBE.inv=VIBE.curve<0;scene.traverse(o=>{if(!o.isMesh&&!o.isInstancedMesh)return;if(VIBE.inv){o.userData._fc=o.frustumCulled;o.frustumCulled=false;}else if(o.userData._fc!==undefined){o.frustumCulled=o.userData._fc;delete o.userData._fc;}});}/* (inside-out lifts the far town into view: what the camera's frustum would have culled where it stood must still be drawn) */VIBE.mask=st.mask||0;}if((st.pix||0)!==STYLE_PIX||(st.pss||1)!==STYLE_SS){STYLE_PIX=st.pix||0;STYLE_SS=st.pss||1;resize();}TODS.pal=st.pal;const p=PALETTES[st.pal];const u=compMat.uniforms;u.cDark.value.set(...p.dark);u.cLight.value.set(...p.light);u.mode.value=st.mode;NATU.natK.value.fromArray(Q.low?NATK0:(NATK[st.mode]||NATK0));/* (2026-12-21: the nature light's share) */if(st.mode===37)cyGround();u.dmix.value=st.mix;u.figA.value=st.fig;u.sgK.value=SIGNMASK.k=st.mode===5||st.mode===35||st.mode===36||st.mode===40||st.mode===112?0.8:st.mode===140?0.85:0.92;/* (the signs' own colours: sgKeep) */
-  TODS.look=st.tod||'';u.sny.value=TODS.look==='starry'?1:0;FLAT0();u.lk.value.set(0,0,0,0);u.lk2.value.set(0,0,0,0);if(TODS.look)lookTOD(LAST_T);/* (the looks that turn with the hour: their state at once, not at the next frame) */return st.name;}
+  TODS.look=st.tod||'';u.sny.value=TODS.look==='starry'?1:0;FLAT0();u.lk.value.set(0,0,0,0);u.lk2.value.set(0,0,0,0);if(TODS.look)lookTOD(LAST_T);/* (the looks that turn with the hour: their state at once, not at the next frame) */if(FIG.panes)FIG.panes();return st.name;}
 export const setPalette=setStyle;
-export const FIG={roots:()=>[]};
+export const FIG={roots:()=>[],panes:null};/* (panes: world.js's painted window people, white in Nuit claire) */
 const postQuad=new THREE.Mesh(triGeo,compMat);postQuad.frustumCulled=false;postScene.add(postQuad);
 /* the compositor specialised to the look worn: the same shader with `mode` a constant, so the compiler keeps that look's branch alone (the
    general one carries forty: Minuit drew ~1.7 ms less of GPU at 2160×1350, the others 0.1-0.6 ms; the picture is the same sums). Linked off
@@ -2519,6 +2519,7 @@ export function withSway(m){
   return m;
 }
 export const matProps=withSway(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));
+export const matPlants=withSway(new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true}));/* (2026-12-27: the beds and planters of the event places: leaves 0.25, petals 0.3, for winter) */
 /* (2026-12-22, light and finish) the cut stone, the sills, the cornices and the concrete were one flat tone and looked like plastic: pale, greyish colours now
    carry a stone's grain, fine and coarse, fixed to the place it stands, and gone by 60 m. Paint, wood and metal keep their flat colour */
 if(!Q.low){const sw=matProps.onBeforeCompile;matProps.onBeforeCompile=(sh,r)=>{sw(sh,r);

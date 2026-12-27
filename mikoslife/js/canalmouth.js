@@ -42,7 +42,7 @@ let WK=null;
 export function canalObject(k,a){if(!CM.on)return false;try{const f=ASK[k];return f?f(a)||false:false;}catch(e){if(!CM.err)console.warn('[canal]',k,e);CM.err=k+': '+e;return false;}}
 const ASK={
   /* before the quays are planned: the weir is water from wall to wall, the ramp is ground that goes down to it, the barge's berth is river */
-  mask({KIND,COB,CANALW,ELEV,EX0,EZ0,EW,EH,SF}){const st=CM.stat,node=(x,z)=>{const i=Math.round(x-EX0),j=Math.round(z-EZ0);return i>=0&&j>=0&&i<EW&&j<EH?j*EW+i:-1;};let n=0;
+  mask({KIND,COB,CANALW,ELEV,EX0,EZ0,EW,EH,SF}){S.fernOff=(x,z)=>{const [u,s]=rampUV(x,z);return Math.abs(u)<5.5&&s>0&&s<30;};/* (no fern through the slabs by the ramp: banks.js) */const st=CM.stat,node=(x,z)=>{const i=Math.round(x-EX0),j=Math.round(z-EZ0);return i>=0&&j>=0&&i<EW&&j<EH?j*EW+i:-1;};let n=0;
     const up=CANALW[mi(440.5,614.5)];for(let z=602;z<=613;z++)for(let x=433;x<=448;x++){const q=mi(x+0.5,z+0.5);if(MASK[q]===M.WATER||MASK[q]===M.BLD||(x<435&&z<604)||Math.abs(upstream(x+0.5,z+0.5))>4.4)continue;MASK[q]=M.WATER;KIND[q]=0;n++;}/* (the map draws a footpath along the crest itself) */
     for(let z=600;z<=616;z++)for(let x=430;x<=449;x++){const q=mi(x+0.5,z+0.5);if(MASK[q]!==M.WATER)continue;CANALW[q]=upstream(x+0.5,z+0.5)>2.1?up:0;}st.weir=n;
     const wetNode=(x,z)=>{for(const [i,j] of [[-0.5,-0.5],[0.5,-0.5],[-0.5,0.5],[0.5,0.5]])if(maskAt(x+i,z+j)!==M.WATER)return false;return true;};
@@ -61,6 +61,7 @@ const ASK={
     const sw=CANALW[mi(352.5,975.5)];let c=0;for(let z=951;z<=973;z++)for(let x=345;x<=360;x++){const q=mi(x+0.5,z+0.5),in_=z>=952||x>=351;if(!in_||(x===345&&z>967)||(x>=359&&z>961))continue;if(MASK[q]!==M.WATER&&MASK[q]!==M.BRIDGE&&MASK[q]!==M.BLD){MASK[q]=M.WATER;KIND[q]=0;c++;}CANALW[q]=z+0.5>gateZ(x+0.5)+0.8?sw:0;}
     for(let z=952;z<=973;z++)for(let x=345;x<=359;x++){const nd=node(x,z);if(nd>=0&&!(x<346&&z>967))ELEV[nd]=Math.min(ELEV[nd],-89);}st.lock=c;
     /* what a walker stands on: the slab itself, not the ground's one metre steps */
+    /* the slabs beside its walls: stood on, not in (2026-12-27) */LOW.push({x0:RA.x-11,x1:RA.x+15,z0:550,z1:RA.z+3,f:(x,z)=>{const [u,v]=rampUV(x,z),w=Math.abs(u);if(w<3.4||w>4.78||v<2.6||v>26.5)return NaN;const k=Math.sign(u);let e=rampXZ(k*5.3,v);if(maskAt(...e)===M.WATER)e=rampXZ(k*4.6,v);return maskAt(...e)===M.WATER?NaN:terrainAt(...e)+0.15;}});
     LOW.push({x0:RA.x-5,x1:RA.x+9,z0:554,z1:RA.z+1,f:(x,z)=>{const [u,s]=rampUV(x,z);return Math.abs(u)<2.95&&s>0.2&&s<27.5&&maskAt(x,z)!==M.WATER?rampY(s)+0.01:NaN;}});
     walkInit();},
   /* once more after the lock walls and the slivers: nothing walks back onto the weir */
@@ -79,7 +80,7 @@ const ASK={
   mill({r,Y,hp,hm,QGAPS}){if(!r.flat||!(r.L>70&&r.L<110))return false;const m=r.seg[Math.floor(r.seg.length/2)];if(hyp((m.ax+m.bx)/2-360,(m.az+m.bz)/2-971)>30)return false;CM.mill={r,Y,hp,hm};if(WK&&QGAPS)for(const i of [1,WK.p.length-2]){const e=WK.p[i];QGAPS.push({x:e[0]-e[3]*0.1,z:e[2]-e[4]*0.1,r:1.45});}return true;},
   pav({ob,g}){CM.pav.push([ob.cx,ob.cz,ob.w,ob.d,ob.ry,g].map(v=>+v.toFixed(3)));return !!PAVS&&PAVS.some(q=>hyp(q[0]-ob.cx,q[1]-ob.cz)<0.6&&Math.abs(q[2]-ob.w)<0.4&&Math.abs(q[3]-ob.d)<0.4);},
   foam({x,z}){return (x>425&&x<456&&z>592&&z<618)||(x>338&&x<400&&z>940&&z<1000);},
-  tidy({TREES,MODEL_LIST,kill}){let n=0;const bad=(x,z)=>{const [u,s]=rampUV(x,z);if(Math.abs(u)<4.3&&s>-6&&s<34)return true;return !!WK&&walkAt(x,z,1.2)!==null;};
+  tidy({TREES,MODEL_LIST,kill}){let n=0;const bad=(x,z)=>{const [u,s]=rampUV(x,z);if(Math.abs(u)<5.7&&s>-6&&s<34)return true;return !!WK&&walkAt(x,z,1.2)!==null;};
     for(const L of [TREES,MODEL_LIST])for(let i=L.length-1;i>=0;i--)if(bad(L[i].x,L[i].z)){kill(L[i].x,L[i].z,0.4);L.splice(i,1);n++;}CM.stat.tidied=n;},
   solid(ctx){solids(ctx);load();}};
 /* the spa garden's pavilions, as the map gives them: [x, z, width, depth, turn, ground], the same list as in canalmouth_params.json */
@@ -228,8 +229,9 @@ function place(gltf,det){const X=gltf.scene.userData,src={},geo={};gltf.scene.tr
   /* the rail bridge: eight spans, seven columns */
   if(CM.rail.length){const y=railY(),dx=RB[1][0]-RB[0][0],dz=RB[1][1]-RB[0][1],L=hyp(dx,dz),ry=Math.atan2(dx,dz);for(let i=0;i<NSPAN;i++){const f=(i+0.5)/NSPAN;put('mouth','SPAN',T4(RB[0][0]+dx*f,y,RB[0][1]+dz*f,ry,0,1,1,L/NSPAN/17.57));if(i){const e=i/NSPAN;put('mouth','PIER',T4(RB[0][0]+dx*e,y,RB[0][1]+dz*e,ry));}}}
   put('mouth','FALLS',T4(FO[0],WATER_Y,FO[1]));put('mouth','RAMP',T4(...(([x,z])=>[x,WATER_Y,z])(rampXZ(0,17)),RA.ry));put('mouth','BARGE',T4(BG.x,WATER_Y,BG.z,BG.ry));if(src.PAVS_0)put('mouth','PAVS',T4(...X.pavo));
-  {/* a path of pale slabs along each ramp wall: it covers the seam between the cut and the lawn */const q=new Quads();for(const s of [-1,1])for(let a=2.6;a<26.4;a+=1.4){const b=Math.min(26.5,a+1.4),pt=(u,v,e)=>{const [x,z]=rampXZ(u,v),[x2,z2]=rampXZ(s*5.3,v);let y=terrainAt(x2,z2);if(maskAt(x2,z2)===M.WATER)y=terrainAt(...rampXZ(s*4.6,v));return [x,y+e,z];};
-      const A=[pt(s*3.4,a,0.05),pt(s*5.0,a,0.03),pt(s*5.0,b,0.03),pt(s*3.4,b,0.05)];if(s>0)q.q(A[0],A[3],A[2],A[1],0xc3bcae,3,0,0.94);else q.q(A[0],A[1],A[2],A[3],0xc3bcae,3,0,0.94);}site.mouth[0].add(q.g(),new THREE.Matrix4());}
+  {/* a path of pale slabs along each ramp wall: it covers the seam between the cut and the lawn */const q=new Quads();for(const s of [-1,1])for(let a=2.6;a<26.4;a+=1.4){const b=Math.min(26.5,a+1.385),pt=(u,v,e)=>{const [x,z]=rampXZ(u,v),[x2,z2]=rampXZ(s*5.3,v);let y=terrainAt(x2,z2);if(maskAt(x2,z2)===M.WATER)y=terrainAt(...rampXZ(s*4.6,v));return [x,y+e,z];};
+      /* (2026-12-27: laid proud of the lawn on a kerb of its own, so the grass no longer bites into its edge; a little narrower, the stone of the walls) */const hx=[0xa9a293,0xb1aa9b,0xa39c8e][Math.round(a/1.4)%3],o=4.75,A=[pt(s*3.4,a,0.16),pt(s*o,a,0.14),pt(s*o,b,0.14),pt(s*3.4,b,0.16)],dn=(p,d)=>[p[0],p[1]-d,p[2]],K=[A[1],A[2],dn(A[2],0.9),dn(A[1],0.9)];if(s>0){q.q(A[0],A[3],A[2],A[1],hx,3,0,0.94);q.q(K[0],K[1],K[2],K[3],0x8f8878,3,0,0.85);}else{q.q(A[0],A[1],A[2],A[3],hx,3,0,0.94);q.q(K[3],K[2],K[1],K[0],0x8f8878,3,0,0.85);}
+      for(const [e,w] of [[a,a<2.7],[b,b>26.4]])if(w){const p=pt(s*3.4,e,0.16),r=pt(s*o,e,0.14),B=[p,r,dn(r,0.9),dn(p,0.9)];if((s>0)===(e===a))q.q(B[0],B[1],B[2],B[3],0x8f8878,3,0,0.85);else q.q(B[3],B[2],B[1],B[0],0x8f8878,3,0,0.85);}}site.mouth[0].add(q.g(),new THREE.Matrix4());}
   if(CM.mill)mill(put,site.mill,leds.mill);
   if(WK&&src.WALK_0)put('walk','WALK',T4(WALK.o[0],0,WALK.o[1]),true);
   /* one body material a site: the weed and the damp sit on each place's own water */

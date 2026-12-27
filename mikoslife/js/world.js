@@ -8099,7 +8099,7 @@ function buildPierDetail(){
       TERR.anchor=null;for(const [i,j] of [[0,1],[2,0]]){const [ax,az]=T[i],[bx,bz]=T[j];const L=hyp(bx-ax,bz-az),ry=Math.atan2(bx-ax,bz-az);const nx=(bz-az)/L,nz=-(bx-ax)/L;
         const cxm=(T[0][0]+T[1][0]+T[2][0])/3,czm=(T[0][1]+T[1][1]+T[2][1])/3;const s=((ax+bx)/2-cxm)*nx+((az+bz)/2-czm)*nz>0?1:-1;
         for(let t=0;t<L;t+=2){const x=ax+(bx-ax)*t/L-nx*s*0.6,z=az+(bz-az)*t/L-nz*s*0.6;props.add(BOXB,mat(x,0,z,0,ry,0,0.45,0.9,2.05),0xc8c2b6);props.add(BOXB,mat(x,0.9,z,0,ry,0,0.6,0.08,2.05),0xd8d2c6);addObb(x,z,0.25,1.03,ry,1,-1);}}
-      const spots=[];for(let z=-912;z<-868;z+=6.5)for(let x=802;x<858;x+=6.5){const px=x+R(-1,1),pz=z+R(-1,1);if(!inT(px,pz)||hyp(px-842,pz-850)<20)continue;let ok=true;for(const [dx,dz] of [[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]])if(!inT(px+dx,pz+dz))ok=false;if(ok)spots.push([px,pz]);}
+      const spots=[];for(let z=-912;z<-868;z+=6.5)for(let x=802;x<858;x+=6.5){const px=x+R(-1,1),pz=z+R(-1,1);if(!inT(px,pz)||hyp(px-842,pz-850)<20||hyp(px-817,pz+884)<7)continue;/* (the ball game's sand, portlife.js) */let ok=true;for(const [dx,dz] of [[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]])if(!inT(px+dx,pz+dz))ok=false;if(ok)spots.push([px,pz]);}
       spots.sort(()=>Math.random()-0.5);for(const [px,pz] of spots.slice(0,12)){
         props.add(CYLB,mat(px,0,pz,0,0,0,0.05,2.5,0.05),0xe0e0e4);props.add(CONEB,mat(px,2.15,pz,0,R(0,1),0,1.7,0.55,1.7),0x2aa8e0);props.add(CYLB,mat(px,0,pz,0,0,0,0.35,0.08,0.35),0x9a9a9e);
         const ry=R(-0.4,0.4);for(const sd of [-1,1]){const lx=px+sd*1.1,lz=pz+0.6;props.add(BOX,mat(lx,0.32,lz,-0.35,ry,0,0.62,0.07,1.7),0x2a8ad0);props.add(BOX,mat(lx,0.15,lz,0,ry,0,0.55,0.3,0.06),0xe8e8e8);}nu++;}}

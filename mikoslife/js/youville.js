@@ -6,7 +6,7 @@
 //    LUNCH       two food trucks on the open lot from half past eleven to two, with people at them. Miko can buy.
 //  Draws: the discs 1. At lunch, near the lot, the trucks 1 and their painted sides 1.
 // ============================================================================
-import {THREE,S,scene,camera,clamp,uTime} from './core.js';
+import {THREE,S,scene,camera,clamp,uTime,noFilt} from './core.js';
 import {CLK} from './daytime.js';
 import {TRADES,TRUCK,TRUCKSTOPS,truckParts,truckSide,truckStop} from './foodtruck.js';
 import {Pics} from './fortif.js';
@@ -75,11 +75,12 @@ const LOT=[{T:'bao',x:145.2,z:327.6,yaw:1.72},{T:'tacos',x:156.2,z:322.8,yaw:0.2
 const out=(t,lx,lz)=>[t.x+Math.cos(t.yaw)*lx+Math.sin(t.yaw)*lz,t.z-Math.sin(t.yaw)*lx+Math.cos(t.yaw)*lz];
 function trucks(){const F=new K.Bld(),g=new THREE.Group(),m4=new THREE.Matrix4(),sc=new THREE.Matrix4(),sides=[],bulb=new THREE.SphereGeometry(0.05,6,5);g.matrixAutoUpdate=false;A.lamps=[];A.SO=K.solids();
   for(const t of LOT){const T=TRADES[t.T];t.y=K.ground(t.x,t.z);F.on(t.x,t.y,t.z,t.yaw);truckParts((k,geo,x,y,z,sx,sy,sz,col,rx=0,rz=0)=>{F.e=k==='b'?-1.1:k==='g'?-0.75:0;if(k==='b')F.add(bulb,col,m4.makeTranslation(x,y,z),0);else F.add(geo,col,K.mx(x,y,z,rx,0,rz).multiply(sc.makeScale(sx,sy,sz)),0.4);F.e=0;},T);
-    const c=out(t,(TRUCK.x0+TRUCK.x1)/2,0);A.SO.add(c[0],c[1],(TRUCK.x1-TRUCK.x0)/2,TRUCK.hw,t.yaw,t.y+TRUCK.top);const l=out(t,-0.75,2.0);A.lamps.push(K.lamp(l[0],t.y+2.3,l[1],0xffd090,5,6.5,-1));sides.push(truckSide(T,t.x,t.y,t.z,t.yaw));}
+    const c=out(t,(TRUCK.x0+TRUCK.x1)/2,0);A.SO.add(c[0],c[1],(TRUCK.x1-TRUCK.x0)/2,TRUCK.hw,t.yaw,t.y+TRUCK.top);const l=out(t,-0.75,2.0);A.lamps.push(K.lamp(l[0],t.y+2.3,l[1],0xffd090,5,6.5,-1));sides.push(truckSide({...T,noTwin:1},t.x,t.y,t.z,t.yaw));}
   A.SO.set(false);const box=K.propMesh(F,{name:'youville-trucks'});K.camIgnore(box);g.add(box);
   /* both painted sides on one sheet */const im=sides.map(s=>s.material.map.image),em=sides.map(s=>s.material.emissiveMap.image),w=im[0].width,h=im[0].height,tx=k=>{const c=document.createElement('canvas');c.width=w;c.height=h*2;const q=c.getContext('2d');k.forEach((i,n)=>q.drawImage(i,0,h*n));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;};
   const P=[],U=[],NO=[],I=[];sides.forEach((s,n)=>{const q=s.geometry,b=P.length/3;P.push(...q.attributes.position.array);NO.push(...q.attributes.normal.array);const u=q.attributes.uv;for(let i=0;i<u.count;i++)U.push(u.getX(i),(u.getY(i)+(1-n))/2);for(const i of q.index.array)I.push(b+i);});
-  const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(P,3));q.setAttribute('normal',new THREE.Float32BufferAttribute(NO,3));q.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));q.setIndex(I);q.computeBoundingSphere();const M=sides[0].material;M.map=tx(im);M.emissiveMap=tx(em);const sm=new THREE.Mesh(q,M);sm.name='youville-sides';sm.matrixAutoUpdate=false;g.add(sm);K.camIgnore(sm);for(const s of sides)s.geometry.dispose();
+  const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(P,3));q.setAttribute('normal',new THREE.Float32BufferAttribute(NO,3));q.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));q.setIndex(I);q.computeBoundingSphere();const M=sides[0].material;M.map=tx(im);M.emissiveMap=tx(em);const sm=new THREE.Mesh(q,M);sm.name='youville-sides';sm.matrixAutoUpdate=false;g.add(sm);K.camIgnore(sm);
+  /* the names and the menus in their own colours through any glasses */sides.forEach((s,n)=>{const tw=noFilt(sm,0.92,0.45,75);if(tw){tw.geometry=s.userData.strips(v=>(v+(1-n))/2);tw.userData.own=1;}});for(const s of sides)s.geometry.dispose();
   g.visible=false;return g;}
 function lunch(v){if(v===A.open)return;A.open=v;A.truck.visible=v;A.SO.set(v);for(const l of A.lamps)l.i=v?l.i0:0;if(v){for(const t of LOT){truckStop(TRADES[t.T],t.x,t.y,t.z,t.yaw);A.stops.push(TRUCKSTOPS[TRUCKSTOPS.length-1]);}}else{for(const s of A.stops){const i=TRUCKSTOPS.indexOf(s);if(i>=0)TRUCKSTOPS.splice(i,1);}A.stops.length=0;}
   A.eat.forEach((e,i)=>{e.a.on=v;if(!v)e.a.hide();else{const p=out(LOT[e.t],e.x,e.z);e.a.x=p[0];e.a.z=p[1];e.a.yaw=LOT[e.t].yaw+e.f;}});}

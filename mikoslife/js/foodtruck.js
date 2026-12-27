@@ -3,7 +3,7 @@
 //  the cab at +x, the serving side at +z, y up from the ground) and handed part by part to the caller's batches, so a truck
 //  costs no draw call of its own but the painted side (livery, name, menu, the hatch cut out of it).
 // ============================================================================
-import {THREE,PI,BOX,CYL,mkCanvas} from './core.js';
+import {THREE,PI,BOX,CYL,mkCanvas,noFilt} from './core.js';
 
 const WH=new THREE.CylinderGeometry(1,1,1,14).rotateX(PI/2),HUB=new THREE.CylinderGeometry(1,1,1,8).rotateX(PI/2);/* axles across the truck */
 export const TRUCK={x0:-3.2,x1:3.95,hw:1.2,top:3.6};/* bumper to bumper, half its width, its roof gear: the collider */
@@ -93,4 +93,6 @@ export function truckSide(T,x,y,z,ry){const w=1024,h=Math.round(w*SH/SW),px=x=>(
   g.strokeStyle='#c8ccd0';g.lineWidth=8;g.strokeRect(px(-2.3)-4,py(2.55)-4,px(0.75)-px(-2.3)+8,py(1.6)-py(2.55)+8);g.clearRect(px(-2.3),py(2.55),px(0.75)-px(-2.3),py(1.6)-py(2.55));
   const tx=k=>{const t=new THREE.CanvasTexture(k);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;};
   const m=new THREE.Mesh(new THREE.PlaneGeometry(SW,SH).translate(SX+SW/2,SY-SH/2,1.158).rotateY(ry).translate(x,y,z),new THREE.MeshLambertMaterial({map:tx(c),emissive:0xffffff,emissiveMap:tx(e),emissiveIntensity:0.9,alphaTest:0.5}));
-  m.geometry.computeBoundingSphere();return m;}
+  m.geometry.computeBoundingSphere();m.userData.strips=(vy=v=>v)=>{/* the name across the top and the menu, as pieces of the same sheet: their own colours in any glasses (core.js noFilt) */const P=[],U=[],I=[],c=Math.cos(ry),s=Math.sin(ry);for(const [a,b,e,f] of [[SX+0.05,2.60,SX+SW-0.05,SY-0.02],[0.92,1.48,2.0,2.5]]){const n=P.length/3;for(const [X,Y] of [[a,b],[e,b],[e,f],[a,f]]){P.push(x+X*c+1.158*s,y+Y,z-X*s+1.158*c);U.push((X-SX)/SW,vy(1-(SY-Y)/SH));}I.push(n,n+1,n+2,n,n+2,n+3);}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeBoundingSphere();return g;};
+  if(ry!==undefined&&!T.noTwin){const tw=noFilt(m,0.92,0.45,75);if(tw){tw.geometry=m.userData.strips();tw.userData.own=1;}}return m;}

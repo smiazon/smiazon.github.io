@@ -10,6 +10,7 @@ import { S, en } from './core.js';
 import * as Wm from './world.js';
 import { LANDMARKS, MAP_LABELS, zoneAt } from './world.js';
 import { carnetList, exploreFog } from './explore.js';
+import { drawCard } from './cardarrow.js';
 import { ringD, ringSvg } from './uiink.js';/* (2026-12-14: the pen's circle round the quest picked on the map) */
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -198,6 +199,11 @@ export function homeIcon(g, x, y, s, word, seed = 0) { g.save(); g.translate(x, 
   house(); g.fillStyle = 'rgba(242,234,218,.96)'; g.fill(); g.lineWidth = Math.max(1.2, s * 0.12); g.strokeStyle = INK; g.stroke(); g.fillStyle = INK; g.fillRect(-0.14 * s, 0.12 * s, 0.28 * s, 0.43 * s);
   if (word) { g.font = `italic 500 ${Math.round(clamp(s * 0.95, 11, 15))}px ${SERIF}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineWidth = 3.5; g.strokeStyle = HALO; g.strokeText(word, 0, s * 0.78); g.fillStyle = INK; g.fillText(word, 0, s * 0.78); }
   g.restore(); }
+/* (2026-12-25, the owner: "minimum 60fps") a mark drawn once (at twice its size) and stamped after that: words outlined at a new place every frame cost
+   2 ms a frame on the mini map. key: everything that changes its look; R: half its box */
+const STAMPS = new Map();
+export function stamp(g, key, x, y, R, draw) { let c = STAMPS.get(key); if (!c) { if (STAMPS.size > 60) STAMPS.clear(); c = document.createElement('canvas'); c.width = c.height = Math.ceil(R * 4); const q = c.getContext('2d'); q.scale(2, 2); q.translate(R, R); draw(q); STAMPS.set(key, c); }
+  g.drawImage(c, x - R, y - R, c.width / 2, c.height / 2); }
 /* Miko: a little paw arrow (ang: the screen angle she faces, 0 = up) */
 export function pawArrow(g, x, y, ang, s) { g.save(); g.translate(x, y); g.rotate(ang); g.lineJoin = 'round';
   g.beginPath(); g.moveTo(0, -1.15 * s); g.quadraticCurveTo(0.55 * s, -0.2 * s, 0.78 * s, 0.62 * s); g.quadraticCurveTo(0, 0.3 * s, -0.78 * s, 0.62 * s); g.quadraticCurveTo(-0.55 * s, -0.2 * s, 0, -1.15 * s); g.closePath();
@@ -207,17 +213,13 @@ export function pawArrow(g, x, y, ang, s) { g.save(); g.translate(x, y); g.rotat
   g.restore(); }
 
 // ---------------------------------------------------------------- the waypoint: a pink-purple pin, a route of the same ink
-/* the pin: a drop on its point (x, y: the spot), a paper heart in it, a soft ring breathing under it; k: 0..1 how far it has popped away */
-export function drawPin(g, x, y, s, T, k = 0) { g.save(); g.translate(x, y); const a = 1 - k, sc = 1 + k * 0.9; g.globalAlpha = a;
-  const br = 0.5 + 0.5 * Math.sin(T * 2.6); g.fillStyle = `rgba(227,95,207,${(0.16 + 0.1 * br) * a})`; g.beginPath(); g.ellipse(0, 0, s * (0.9 + 0.25 * br) * sc, s * (0.4 + 0.1 * br) * sc, 0, 0, TAU); g.fill();
-  g.scale(sc, sc); g.translate(0, -s * 0.15 * k * 6);
-  g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-s * 0.35, -s * 0.6, -s * 0.8, -s * 1.0, -s * 0.8, -s * 1.45); g.arc(0, -s * 1.45, s * 0.8, Math.PI, 0); g.bezierCurveTo(s * 0.8, -s * 1.0, s * 0.35, -s * 0.6, 0, 0); g.closePath();
-  g.lineJoin = 'round'; g.strokeStyle = HALO; g.lineWidth = s * 0.34; g.stroke(); g.fillStyle = ACC; g.fill(); g.strokeStyle = 'rgba(60,14,52,.55)'; g.lineWidth = Math.max(0.8, s * 0.08); g.stroke();
-  g.fillStyle = PAPER; g.beginPath(); const hy = -s * 1.5, hs = s * 0.36; g.moveTo(0, hy + hs * 0.9); g.bezierCurveTo(-hs * 1.3, hy - hs * 0.1, -hs * 0.6, hy - hs * 1.1, 0, hy - hs * 0.35); g.bezierCurveTo(hs * 0.6, hy - hs * 1.1, hs * 1.3, hy - hs * 0.1, 0, hy + hs * 0.9); g.fill();
-  g.restore(); }
-/* the game's own objective (the tutorial's): an ink ring with a dot */
-export function drawObj(g, x, y, s, T) { g.save(); const br = 0.5 + 0.5 * Math.sin(T * 3); g.strokeStyle = `rgba(43,38,34,${0.3 + 0.2 * br})`; g.lineWidth = s * 0.18; hcirc(g, x, y, s * (1.3 + 0.2 * br), 5); g.stroke();
-  g.fillStyle = INK; g.strokeStyle = HALO; g.lineWidth = s * 0.3; g.beginPath(); g.arc(x, y, s * 0.55, 0, TAU); g.stroke(); g.fill(); g.restore(); }
+/* (2026-12-26, the owner's story brief: "map markers matched to the cardboard arrow") the pin and the game's objective are the arrow that hangs over the real spot, cut
+   small from the same card (cardarrow.js), its point on the place: pink-purple with the star for the player's own, cyan with the paw for the game's */
+const ARROW_OBJ = '#5ff2ff', ARROW_WP = '#f06ae0';
+function groundRing(g, x, y, s, col, a) { g.save(); g.translate(x, y); g.fillStyle = col; g.globalAlpha *= a; g.beginPath(); g.ellipse(0, 0, s, s * 0.45, 0, 0, TAU); g.fill(); g.restore(); }
+/* (x, y: the spot; k: 0..1 how far it has popped away) */
+export function drawPin(g, x, y, s, T, k = 0) { g.save(); g.globalAlpha = 1 - k; groundRing(g, x, y, s * (0.85 + 0.2 * Math.sin(T * 2.6)) * (1 + k), ARROW_WP, 0.3); drawCard(g, x, y - s * 0.9 * k, s * 3.3 * (1 + k * 0.5), ARROW_WP, true, -0.05); g.restore(); }
+export function drawObj(g, x, y, s, T) { g.save(); groundRing(g, x, y, s * (0.95 + 0.2 * Math.sin(T * 3)), INK, 0.22); drawCard(g, x, y, s * 3.6, ARROW_OBJ, false, 0.05); g.restore(); }
 /* the route (2026-12-14, the owner: "make the lines that guide you not move and be more ink style"): still, inked by hand. A nib's line
    (its width swelling and thinning along the way), a fainter second pass a hair off (the pen gone over it twice), small drawn arrowheads
    every so often pointing on, a pen circle round the end. All of it is measured back from the end, so as Miko walks every mark keeps its
@@ -247,10 +249,8 @@ export function drawRoute(g, Q, w, T, col = ACC) { const n = Q ? Q.length : 0; i
   /* the end: a pen circle round it, drawn twice */
   const [ex, ey] = Q[n - 1], er = Math.max(6, w * 2.3); hcirc(g, ex, ey, er, sd, 0.32); g.lineWidth = Math.max(1.1, w * 0.48); g.stroke(); hcirc(g, ex + w * 0.2, ey - w * 0.15, er * 1.1, sd + 5, 0.5); g.globalAlpha = 0.3; g.lineWidth = Math.max(0.8, w * 0.3); g.stroke();
   g.restore(); }
-/* off the mini map: the pin held on its rim, a small point toward it */
-export function drawEdge(g, cx, cy, R, ang, s, T, wp) { const x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R; g.save(); g.translate(x, y); g.rotate(ang);
-  g.fillStyle = wp ? ACC : INK; g.strokeStyle = HALO; g.lineWidth = s * 0.25; g.beginPath(); g.moveTo(s * 1.5, 0); g.lineTo(s * 0.55, -s * 0.75); g.lineTo(s * 0.55, s * 0.75); g.closePath(); g.stroke(); g.fill(); g.restore();
-  if (wp) drawPin(g, x, y + s * 0.55, s * 0.62, T); else drawObj(g, x, y, s * 0.6, T); }
+/* off the mini map: the arrow held on its rim, turned to point toward it */
+export function drawEdge(g, cx, cy, R, ang, s, T, wp) { const x = cx + Math.cos(ang) * (R + s * 0.9), y = cy + Math.sin(ang) * (R + s * 0.9); drawCard(g, x, y, s * 2.7, wp ? ARROW_WP : ARROW_OBJ, wp, ang - Math.PI / 2); }
 /* a distance as the map says it */
 export const distWords = d => d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.max(5, Math.round(d / 5) * 5) + ' m';
 export function routeLength(R) { let L = 0; if (R) for (let i = 1; i < R.length; i++) L += Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1]); return L; }
@@ -306,7 +306,7 @@ export function drawLive(c, V, o) { const g = sizeTo(c, V), P = viewP(V), ppm = 
   if (o.route) drawRoute(g, o.route.map(([x, z]) => P(x, z)), clamp(3 + ppm * 0.9, 3.4, 6.5), T, o.wp ? ACC : INK);
   if (o.obj) { const [px, py] = P(o.obj.x, o.obj.z); drawObj(g, px, py, s * 0.8, 0); if (o.obj.label) { g.save(); g.font = `italic 500 13px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = HALO; g.strokeText(o.obj.label, px + s * 1.6, py); g.fillStyle = INK; g.fillText(o.obj.label, px + s * 1.6, py); g.restore(); } }
   if (o.pop) { const k = clamp((now() - o.pop.t) / 0.5, 0, 1); if (k < 1) { const [px, py] = P(o.pop.x, o.pop.z); drawPin(g, px, py, s * 1.3, 0, k); } }
-  if (o.wp) { const [px, py] = P(o.wp.x, o.wp.z); drawPin(g, px, py, s * 1.3, 0); if (o.route) slip(g, px, py - s * 3.6, distWords(routeLength(o.route)), 12); if (o.wp.label) { g.save(); g.font = `italic 500 13px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = HALO; g.strokeText(o.wp.label, px + s * 1.4, py - s * 1.9); g.fillStyle = ACC; g.fillText(o.wp.label, px + s * 1.4, py - s * 1.9); g.restore(); } }
+  if (o.wp) { const [px, py] = P(o.wp.x, o.wp.z); drawPin(g, px, py, s * 1.3, 0); if (o.route) slip(g, px, py - s * 5.9, distWords(routeLength(o.route)), 12); if (o.wp.label) { g.save(); g.font = `italic 500 13px ${SERIF}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = HALO; g.strokeText(o.wp.label, px + s * 1.4, py - s * 1.9); g.fillStyle = ACC; g.fillText(o.wp.label, px + s * 1.4, py - s * 1.9); g.restore(); } }
   { const [dx, dy] = P(o.dog.x, o.dog.z); pawArrow(g, dx, dy, -o.dog.yaw + Math.PI, s * 1.05); }
   if (o.cursor) { const [cx, cy] = o.cursor, r = 11; g.save(); g.strokeStyle = HALO; g.lineWidth = 4; const cr = () => { hcirc(g, cx, cy, r, 0, 0); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(cx + a * r * 0.55, cy + b * r * 0.55); g.lineTo(cx + a * r * 1.6, cy + b * r * 1.6); } g.stroke(); }; cr(); g.strokeStyle = ACC; g.lineWidth = 1.6; cr(); g.restore(); }
   /* the corner marks: north, and a hand-drawn scale */
@@ -316,6 +316,13 @@ export function drawLive(c, V, o) { const g = sizeTo(c, V), P = viewP(V), ppm = 
     g.font = `500 10px ${SANS}`; g.fillStyle = INK2; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', x0, y0 - 5); g.restore(); }
   g.save(); g.fillStyle = 'rgba(43,38,34,.45)'; g.font = `400 9px ${SANS}`; g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('© OpenStreetMap contributors', V.W - 12, V.H - 8); g.restore();
   DIRTY.live = false; }
+/* (2026-12-26, the Map Scrapbook, menu.js) a scrap torn out of the town's own map round a place: its streets in ink, the names that fit, the cardboard arrow on it.
+   wm: how many metres across; needs the streets (asked for here): cb once they are in */
+export function mapScrap(c, x, z, wm = 260, cb) { loadStreets(); if (!ST) { if (cb) setTimeout(() => mapScrap(c, x, z, wm, cb), 250); return false; }
+  const g = c.getContext('2d'), Wd = c.width, Hd = c.height, ppm = Wd / wm, P = (a, b) => [(a - x) * ppm + Wd / 2, (b - z) * ppm + Hd * 0.6], hw = wm / 2, hh = Hd / ppm; g.fillStyle = '#e9dfc8'; g.fillRect(0, 0, Wd, Hd);
+  if (PAPERS.wash && PAPERS.wash.width) { try { const q = PAPERS.wash, kx = q.width / Wm.MW, kz = q.height / Wm.MH; g.globalAlpha = 0.9; g.drawImage(q, (x - hw - Wm.X0) * kx, (z - hh * 0.6 - Wm.Z0) * kz, wm * kx, hh * kz, 0, 0, Wd, Hd); g.globalAlpha = 1; } catch (e) {} }
+  g.save(); g.scale(1, 1); inkStreets(g, P, ppm, 0, [x - hw, z - hh, x + hw, z + hh], false); streetLabels(g, P, ppm, [x - hw * 0.72, z - hh * 0.5, x + hw * 0.72, z + hh * 0.34]); g.restore();
+  drawCard(g, Wd / 2, Hd * 0.6, Wd * 0.26, ARROW_OBJ, false, 0.06); if (cb) cb(); return true; }
 /* what was clicked: a place's icon near the spot (css px), else nothing */
 export function placeAt(V, cx, cy) { const P = viewP(V), ppm = V.W * V.z / Wm.MW, s = clamp(7 + ppm * 2.2, 8, 13) * 1.35; let best = null, bd = s + 6;
   for (const p of carnetList()) { const [px, py] = P(p.x, p.z), d = Math.hypot(px - cx, py - cy); if (d < bd) { bd = d; best = p; } } return best; }
@@ -336,15 +343,16 @@ html:root body #mapzbtn button{color:${INK}!important;background:transparent!imp
 html:root body #mapzbtn button:hover,html:root body #mapzbtn button:focus-visible{color:${ACC}!important}
 /* the quests on the map, in ink: a small drawn diamond, its colour a wash a hair off the line (as a print's second colour), no pulse;
    the one picked has the pen's circle round it (uiink.js's ring, still once drawn) */
-html:root body #qmarks button i{inset:8px;border-radius:1px 3px 1px 2px;background:color-mix(in srgb,var(--qc) 62%,#f2eada);box-shadow:none;border:1.4px solid ${INK};transform:rotate(45deg) translate(.5px,-.5px)}
-html:root body #qmarks button i::after{content:'';position:absolute;inset:-4px -2px -2px -4px;border:1px solid rgba(43,38,34,.32);border-radius:2px 1px 3px 1px}
-html:root body #qmarks button:hover i{transform:rotate(45deg) translate(.5px,-.5px) scale(1.2)}
-html:root body #qmarks button.now::after{content:'';position:absolute;inset:1px;border:1.2px solid ${INK};border-radius:48% 52% 50% 46%;animation:none;opacity:.8}
-html:root body #qmarks button.done i{opacity:1;inset:9px;background:#f2eada;border-color:rgba(43,38,34,.55)}html:root body #qmarks button.done i::after{display:none}
-html:root body #qmarks button.dev i{opacity:.6;inset:9px}
-html:root body #qmarks button .ink-ring{left:-9px;top:-9px;width:44px;height:44px;filter:none}
+html:root body #qmarks button i{inset:auto;left:50%;top:50%;width:26px;height:32.5px;margin:-30.6px 0 0 -13.4px;border:0;border-radius:0;box-shadow:none;background:var(--qi) center/100% 100% no-repeat;transform-origin:51.7% 94%;transform:rotate(-3deg)}
+html:root body #qmarks button:nth-child(even) i{transform:rotate(4deg)}
+html:root body #qmarks button:hover i{transform:rotate(0) scale(1.2)}
+html:root body #qmarks button::before{content:'';position:absolute;left:-2px;right:-2px;top:-22px;bottom:-2px}/* (the whole arrow can be clicked) */
+html:root body #qmarks button.now::after{content:'';position:absolute;inset:7px 3px 3px;border:1.4px solid ${INK};border-radius:48% 52% 50% 46%;animation:none;opacity:.75}
+html:root body #qmarks button.done i{opacity:.5;filter:saturate(.25)}
+html:root body #qmarks button.dev i{opacity:.6}
+html:root body #qmarks button .ink-ring{left:-9px;top:-23px;width:44px;height:44px;filter:none}
 html:root body #qmarks button .ink-ring path{stroke:${ACC};stroke-width:1.8}
-html:root body #qmarks button.sel i{transform:rotate(45deg) translate(.5px,-.5px) scale(1.12)}
+html:root body #qmarks button.sel i{transform:rotate(0) scale(1.15)}
 /* the street's name under the mini map, in ink (2026-12-14, the owner: "restyle the minimap labels in ink too"): no box. Over the town white
    ink on a soft shadow wash with a drawn line under it; by day (the same switch as the quest's line in uiink.js: .skday, pixel, eclipse) a small
    paper slip with drawn edges and ink words. hud.js still places it */

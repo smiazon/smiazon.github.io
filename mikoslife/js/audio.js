@@ -4,6 +4,7 @@
 import {camera,clamp,V3,Q,S} from './core.js';
 import {has as hasMedia,list as listMedia,refreshMedia} from './media.js';
 import {knowledge} from './knowledge.js';/* (2026-12-13, the owner: a cozy "knowledge obtained" sound for a find) */
+import {emit as sigEmit} from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") the church bells, the terraces' and the square's music */
 export const AU={ctx:null,on:(()=>{try{return localStorage.getItem('miko.sound')!=='0';}catch(e){return true;}})(),vol:{music:0,amb:0.9,sfx:1},zone:'old',jazzBoost:0,club:0,drums:0,water:0,traffic:0,wind:0,crickets:0,crowd:0,highway:0};
 const rnd=(a,b)=>a+(b-a)*Math.random();const RI=(a,b)=>Math.floor(rnd(a,b+1));const pick=a=>a[Math.floor(Math.random()*a.length)];
 const midi=n=>440*Math.pow(2,(n-69)/12);
@@ -322,6 +323,17 @@ export function sfx(type,x,z,extra){
     case 'crunch':nz(0.06,'bandpass',rnd(1800,2600),0.06,1.2);nz(0.05,'lowpass',700,0.04,1,0.02);break;
     case 'bird':out.connect(AU.rev);for(let i=0;i<RI(2,5);i++){const f=rnd(2600,4200);osc('sine',f,f*rnd(1.1,1.4),0.09,0.035,i*0.13);}break;
     case 'rustle':nz(rnd(0.6,1.2),'bandpass',rnd(2500,4000),0.05,0.9);break;
+    case 'answer':{/* (2026-12-23, Step 4 signals, [New] the horn chain: hornchain.js; the owner: "replace all ai sound effects with real royalty free sound effects") a busker
+      answers the ship's horn with its note, an octave up: the recorded horn (shiphorn_1) sounds at about 132.5 Hz, a slightly sharp C3, so this is 265 Hz. A real note: the one
+      an accordion holds alone at the start of "Parisian" (Kevin MacLeod, CC BY 4.0, in the game's Credits), the first second of the square's own busker take, accordion_1
+      (396 Hz, a G4), played slower to 265 Hz. Three lengths of the hold, each laid over the end of the last where the waves line up (0.3851 s on), so it holds about two
+      seconds, swells in and dies away. No recording, no answer: nothing is made in its place */
+      const F=SFX_FILES.accordion||[],k=F.findIndex(f=>/accordion_1\.\w+$/.test(f));if(k<0||AU.synthOnly)break;
+      if(!SFX_BUF.accordion){const t1=performance.now();sfxLoad('accordion').then(n=>{if(n&&performance.now()-t1<600)sfx(type,x,z,extra);});break;}
+      if(SFX_BUF.accordion.length!==F.length)break;/* (a take that would not decode: which is which is no longer sure) */
+      const b=SFX_BUF.accordion[k],r=((extra&&extra.f)||265)/396,at=0.42,cut=0.62,step=0.3851,lap=(cut-step)/r;const w=ctx.createGain();w.gain.value=0.35;out.connect(w);w.connect(AU.rev);
+      for(let i=0;i<3;i++){const s=ctx.createBufferSource(),g=ctx.createGain(),t=t0+i*step/r,e=t+cut/r;s.buffer=b;s.playbackRate.value=r;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.6,t+lap);g.gain.setValueAtTime(0.6,e-lap);g.gain.linearRampToValueAtTime(0,e);
+        s.connect(g);g.connect(out);s.start(t,at,cut);}break;}
     case 'accordion':{out.connect(AU.rev);const sc=[0,2,4,5,7,9,11,12],root=pick([196,220,174.6]);let t=0;for(let i=0;i<RI(5,9);i++){const f=root*Math.pow(2,pick(sc)/12);const d=pick([0.25,0.25,0.5,0.75]);osc('sawtooth',f,f,d*0.95,0.018,t);osc('square',f*1.004,f*1.004,d*0.95,0.01,t);t+=d;}break;}
     case 'fwboom':{out.connect(AU.rev);const dv=clamp(1.3-(extra||1500)/3200,0.25,1);out.gain.value*=dv;osc('sine',70,38,1.4,0.35);nz(1.8,'lowpass',160,0.5,0.8);nz(0.5,'lowpass',420,0.2,1,0.05);
       if(Math.random()<0.6)for(let i=0;i<RI(8,18);i++)nz(0.02,'highpass',rnd(2000,5000),0.05*dv,1,0.4+Math.random()*1.4);break;}
@@ -347,7 +359,7 @@ function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone,
   // the cafés: cups and talk from their terraces
   if(SP.cafes&&SP.cafes.length){const k=Math.min(1,N.cafe||0.5),c=pick(SP.cafes);if(Math.random()<0.35*k)sfx('clink',...jit(c,2.5),small);if(Math.random()<0.3*k)sfx('murmur',...jit(c,4),street);}
   // Place Jacques-Cartier (world.js pjcAlive): its terraces, cups and glasses, talk, and now and then a guitar from one of them
-  if(SP.pjc&&SP.pjc.length){const c=pick(SP.pjc),q=[c.x,c.z];if(Math.random()<0.5)sfx('clink',...jit(q,2.5),small);if(Math.random()<0.35)sfx('murmur',...jit(q,3),street);if(Math.random()<0.2)sfx('chatter',...jit(q,3),street);if(Math.random()<0.06)sfx('terrmusic',...jit(q,1),small);}
+  if(SP.pjc&&SP.pjc.length){const c=pick(SP.pjc),q=[c.x,c.z];if(Math.random()<0.5)sfx('clink',...jit(q,2.5),small);if(Math.random()<0.35)sfx('murmur',...jit(q,3),street);if(Math.random()<0.2)sfx('chatter',...jit(q,3),street);if(Math.random()<0.06){const m=jit(q,1);sfx('terrmusic',...m,small);sigEmit('music',{x:m[0],z:m[1],loud:0.5,range:40,kind:'terrace',src:'terrace'});}}
   /* voices by how busy the street is (AU.busy, from the walkers' street weights): the busiest have people passing all the time, groups
      talking; middling streets someone passing now and then; the quiet ones only a far-off murmur once in a while,
      no children's voices anywhere. Always somewhere round Miko, never on top of him */
@@ -356,7 +368,7 @@ function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone,
     else if(b>0.25){if(Math.random()<0.1+0.35*b)sfx(Math.random()<0.6?'chatter':'murmur',...ring(10,24));}
     else if(Math.random()<0.05)sfx('murmur',...ring(18,26));}
   // a square: the busker keeps one spot in it, pigeons about its middle
-  if(SP.square){const q=[SP.square.x,SP.square.z];if((/^Place /.test(SP.square.n)||(AU.busy??0)>0.5)&&Math.random()<0.18){/* (the busker: in a real square or a busy walk, not a quiet lane) */const bp=AU.busker;if(!bp||Math.hypot(bp[0]-P.x,bp[1]-P.z)>45)AU.busker=jit(q,8);sfx('accordion',...AU.busker);}if(Math.random()<0.12)sfx('coo',...jit(q,6));}
+  if(SP.square){const q=[SP.square.x,SP.square.z];if((/^Place /.test(SP.square.n)||(AU.busy??0)>0.5)&&Math.random()<0.18){/* (the busker: in a real square or a busy walk, not a quiet lane) */const bp=AU.busker;if(!bp||Math.hypot(bp[0]-P.x,bp[1]-P.z)>45)AU.busker=jit(q,8);sfx('accordion',...AU.busker);sigEmit('music',{x:AU.busker[0],z:AU.busker[1],loud:0.6,range:45,kind:'accordion',src:'square busker'});}if(Math.random()<0.12)sfx('coo',...jit(q,6));}
   // the trees (the real ones, world.js TREES): birds in them (fewer at night), leaves in the wind; on the mountain at night, an owl
   {const T=SP.trees||[];if(T.length&&snow<0.5){const k=Math.min(1,T.length/4)*(night?0.5:1);if(Math.random()<0.25*k){const t=pick(T);sfx('bird',t[0],t[1],small);}if(T[0][2]<16&&Math.random()<0.2*k)sfx('rustle',T[0][0],T[0][1],{vol:small.vol*(0.6+0.6*Math.min(1,AU.wind||0))});}
     if(z==='mount'&&night&&Math.random()<0.15){const t=T.length?pick(T):N.park?ring(15,40):null;if(t)sfx('owl',t[0],t[1]);}}
@@ -370,14 +382,14 @@ function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone,
   // Chinatown: wind chimes from its shop doors
   if(SP.doors&&SP.doors.length&&Math.random()<0.25){const d=pick(SP.doors);sfx('chimes',d[0],d[1]);}
   if((AU.rainAmt||0)>0.3)for(let i=0;i<RI(1,4);i++)if(Math.random()<AU.rainAmt)setTimeout(()=>sfx('drip',P.x+rnd(-6,6),P.z+rnd(-6,6)),Math.random()*1400);/* (off the eaves round her) */
-  if(AU.nearChurch&&performance.now()>nextBell&&!(AU.tollUntil>performance.now())){nextBell=performance.now()+rnd(20000,40000);const nc=AU.nearChurch;for(let i=0;i<4;i++)setTimeout(()=>sfx('bell',nc.x,nc.z),i*1400);}
+  if(AU.nearChurch&&performance.now()>nextBell&&!(AU.tollUntil>performance.now())){nextBell=performance.now()+rnd(20000,40000);const nc=AU.nearChurch;for(let i=0;i<4;i++)setTimeout(()=>sfx('bell',nc.x,nc.z),i*1400);sigEmit('bell',{x:nc.x,z:nc.z,loud:0.7,range:260,src:nc.name||'church',count:4});}
 }
 AU.tick=ambientOneShots;/* (tests: a tick by hand) */
 export function updateAudioMix(dt){
-  if(!AU.ctx)return;duckTick();const L=AU.L,k=Math.min(1,dt*1.5),set=(g,v)=>{g.gain.value+=(v-g.gain.value)*k;};
+  if(!AU.ctx)return;duckTick();const L=AU.L,k=Math.min(1,dt*1.5),set=(g,v)=>{if(g._tv===v&&g._sk>0){g._sk--;return;}const c=g.gain.value;g.gain.value=c+(v-c)*k;g._tv=v;g._sk=Math.abs(v-c)<1e-4?30:0;};/* (2026-12-25: a level that has arrived rests until its goal moves; looked at again twice a second) */
   const a=AU.vol.amb,RR=AU.rainRec,rec=RR&&RR.ok;set(L.rain,rec?0:0.05*AU.rainAmt*a);
-  if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){RR.el.play().then(()=>{if(isFinite(RR.el.duration))RR.el.currentTime=Math.random()*(RR.el.duration-20);}).catch(()=>{});}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}const WR=AU.windRec,wrec=WR&&WR.ok;if(wrec){const v=AU.on?Math.min(1,AU.wind||0)*0.55*a:0;set(WR.g,v);if(v>0.005){WR.quiet=0;if(WR.el.paused){WR.el.play().then(()=>{if(isFinite(WR.el.duration))WR.el.currentTime=Math.random()*Math.max(0,WR.el.duration-10);}).catch(()=>{});}}else if((WR.quiet+=dt)>6&&!WR.el.paused)WR.el.pause();}
-  set(L.hum,AU.bedRec&&AU.bedRec.city?0:0.22*a);/* (the hum gives way to a recorded city bed) */set(L.water,AU.water*0.6*a);set(L.traffic,AU.traffic*0.5*a);set(L.wind,wrec?0:AU.wind*0.12*a);set(L.crickets,AU.crickets*0.5*a);set(L.crowd,AU.crowd*0.18*a);set(L.highway,AU.highway*0.25*a);
+  if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){RR.el.play().then(()=>{if(isFinite(RR.el.duration))RR.el.currentTime=Math.random()*(RR.el.duration-20);}).catch(()=>{});}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}const WR=AU.windRec,wrec=WR&&WR.ok;if(wrec){const v=AU.on?Math.min(2.4,(AU.wind||0)*(1-(AU.heat||0)*0.75)/* (by something warm: heat.js) */+(AU.hwind||0)*1.4+(AU.zoom||0)*0.9/* (a zoomie: zoomie.js) */)*0.55*a:0;set(WR.g,v);if(v>0.005){WR.quiet=0;if(WR.el.paused){WR.el.play().then(()=>{if(isFinite(WR.el.duration))WR.el.currentTime=Math.random()*Math.max(0,WR.el.duration-10);}).catch(()=>{});}}else if((WR.quiet+=dt)>6&&!WR.el.paused)WR.el.pause();}
+  set(L.hum,AU.bedRec&&AU.bedRec.city?0:0.22*a);/* (the hum gives way to a recorded city bed) */set(L.water,AU.water*0.6*a);set(L.traffic,AU.traffic*0.5*a);set(L.wind,wrec?0:(AU.wind*(1-(AU.heat||0)*0.75)+(AU.hwind||0)*1.4+(AU.zoom||0)*0.9)*0.12*a);set(L.crickets,AU.crickets*0.5*a);set(L.crowd,AU.crowd*0.18*a);set(L.highway,AU.highway*0.25*a);
   const mus=AU.vol.music,ok=AU.indoor?0:1;set(AU.outside,AU.indoor?Math.max(AU.balcony||0,OCC.outG):1);/* (in the flat: the street through the glass, or the open balcony door: occlusion) *//* (out on the balcony chair, homevibe.js: the city comes up through the rail) */set(AU.music,mus);set(AU.jz,(AU.jazzZone+AU.jazzBoost)*0.8*ok);set(AU.clubG,AU.club*ok);set(AU.drumG,AU.drums*0.8*ok);
 }
 
@@ -420,4 +432,5 @@ let TR=null;export function trainRumble(v,pan){const ctx=AU.ctx;if(!ctx)return;i
     src.start();src2.start();eng.start();TR={g,pn,eng,syn:[src,src2,eng]};}
   /* a recording of an old rubber-tyred métro, inside (audio/free/sfx/rumble, CC0) takes over from the synth once it's decoded */
   if(TR.syn&&v>0.001){const b=recBuf('rumble');if(b){const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=Math.min(b.duration,20);/* (cut to loop at 20 s: the AAC pad after it is skipped) */const rg=ctx.createGain();rg.gain.value=0.5;s.connect(rg);rg.connect(TR.g);s.start(0,Math.random()*b.duration);for(const x of TR.syn)try{x.stop();}catch(e){}TR.syn=null;TR.rec=s;}}
+  {const n=performance.now();if(n<(TR.nx||0)&&Math.abs(v-TR.lv)<0.04)return;TR.nx=n+80;TR.lv=v;}/* (twelve times a second: it eases over 0.15 s) */
   const t=ctx.currentTime;TR.g.gain.setTargetAtTime(AU.on&&!AU.indoor?v*0.9:0,t,0.15);TR.pn.pan.setTargetAtTime(pan,t,0.15);if(TR.rec)TR.rec.playbackRate.setTargetAtTime(0.85+v*0.25,t,0.3);else TR.eng.frequency.setTargetAtTime(34+v*10,t,0.3);}

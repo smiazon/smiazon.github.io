@@ -21,6 +21,7 @@ export function psOvl(ps) { toOvl(ps.pts); ps.pts.visible = false; const e = ps.
 
 import { BRIDGE } from './world.js';
 import { sfx, AU } from './audio.js';
+import { emit as sigEmit } from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") the fireworks' summer Saturdays start and end */
 
 const N = Math.round(7000 * Q.sparks);/* (low: fewer sparks, quality.js) */
 const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N), max = new Float32Array(N), base = new Float32Array(N * 3);
@@ -58,7 +59,7 @@ export function updateFireworks(dt) {
   if (timer <= 0) {
     /* the real calendar (wow.js, WOW.cal): only on the festival's summer Saturday nights, 22:00 to 22:30, late June to early August, fuller and
        faster, the last minutes a finale; -1 with the calendar off (every 10 s, as before), 0 not tonight */
-    const W = window.__mikoWOW, cal = W && W.on && W.cal && W.fwShow ? W.fwShow() : -1; SHOW = cal;
+    const W = window.__mikoWOW, cal = W && W.on && W.cal && W.fwShow ? W.fwShow() : -1; if ((cal > 0) !== (SHOW > 0)) { const a = BRIDGE.fwAt; sigEmit('event', { x: a ? a[0] : undefined, z: a ? a[1] : undefined, id: 'fireworks', on: cal > 0, loud: 1, range: 3000, src: 'fireworks' }); } SHOW = cal;/* (Step 4 signals: the show starts, the show ends) */
     timer = cal > 1 ? 1.8 : cal > 0 ? 4.5 : 10;
     const n = VIBE.day || cal === 0 ? 0 : cal > 1 ? 6 + Math.floor(Math.random() * 5) : cal > 0 ? 4 + Math.floor(Math.random() * 4) : 3 + Math.floor(Math.random() * 3);/* (fireworks only at night: the sunny looks launch none) */
     for (let k = 0; k < n; k++) queue.push(k * (0.25 + Math.random() * 0.5));

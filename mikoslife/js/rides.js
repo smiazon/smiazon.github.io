@@ -4,14 +4,25 @@
 //  On board the view turns cinematic on its own: Miko's eyes from the cabin, out past the wheel's legs on the city side (so no glass,
 //  post or spoke is ever in the frame), a slow smoothed look over the Old Port, the river and the city lights, letterbox bars and a soft
 //  vignette. Getting off puts back whatever camera the player had.
+//  (2026-12-24, the owner: "ride POV of rides, you can move your head around but thats it"): the slow look is only a beginning. The moment the
+//  player looks round, the head is theirs for the rest of the turn, and the view stays on that side of the wheel. The head, the prompt line and
+//  the carnival's own rides, games and food are carnplay.js, which is called from here, so main.js needs no line of its own for them.
 // ============================================================================
+import { updateInfo } from './streetinfo.js';
+import { updateStPaul } from './stpaul.js';
+import { updateAmable } from './amable.js'; import { updateGabriel } from './gabriel.js'; import { updateMakers } from './makers.js'; import { updateMoney } from './money.js';
+import { updateGrandQuai } from './grandquai.js';
+import { updatePlayground } from './playground.js';
+import { updateStation } from './station.js';
 import { S, THREE, damp, smooth, clamp, lerp, solidAt, camera } from './core.js';
 import { ANIM, heightAt } from './world.js';
 import { dog } from './actors.js';
+import { CTL } from './controls.js';
+import { prompt, promptRest, HEAD, headOn, headOff, headTick, updateCarnplay } from './carnplay.js';
+import { updateGolf } from './minigolf.js';
+import { updateCrane } from './cranetower.js';
 
 const R = { on: false, g: null, t: 0, from: null, turn: 0 }, _v = new THREE.Vector3(), PI = Math.PI;
-const pr = document.createElement('div'); pr.id = 'rideprompt'; pr.className = 'mk-prompt';/* (the shared prompt look, index.html) */
-document.body.appendChild(pr);
 const toast = t => { const m = document.getElementById('mode'); if (!m || !t.trim()) return; m.textContent = t; m.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => m.style.opacity = 0, 2400); };
 
 // the cinema: two bars, a vignette, the name once in the top bar; the rest of the HUD steps back while riding
@@ -29,7 +40,7 @@ const bars = document.createElement('div'); bars.id = 'ridebars'; bars.innerHTML
 const title = bars.querySelector('b'), fader = bars.querySelector('s');
 
 function wheelBase() { const W = ANIM.ferris; if (!W || !W.wheel || !W.wheel.parent) return null; return W.wheel.parent; }
-function near() { const b = wheelBase(); if (!b || S.indoor || S.fly || dog.ride) return false; return Math.hypot(dog.pos.x - b.position.x, dog.pos.z - b.position.z) < 17 && dog.pos.y < b.position.y + 4; }
+function near() { const b = wheelBase(); if (!b || S.indoor || S.fly || dog.ride || S.camHold) return false; return Math.hypot(dog.pos.x - b.position.x, dog.pos.z - b.position.z) < 17 && dog.pos.y < b.position.y + 4; }
 
 /* the ride's camera. The eye sits at a seated Miko's height in the cabin, carried 4.6 m out along the axle: past the rim, the spokes and
    the legs (they stand 3.2 m out), so the frame is all view. Going up it looks west over Old Montréal and the downtown towers, panning
@@ -42,7 +53,7 @@ function rideCam(cam, dt) {
   const half = R.turn * 0.5, want = R.t < half ? 1 : -1;
   if (!CINE.side) CINE.side = want;
   if (CINE.el < 0.7) { fader.classList.add('on'); return; }/* (boarding: a dip to black, then the view from the cabin) */
-  let snap = !CINE.in; if (snap) { CINE.in = true; fader.classList.remove('on'); } if (want !== CINE.side) { if (!CINE.fade) fader.classList.add('on'); CINE.fade += dt; if (CINE.fade > 0.85) { CINE.side = want; CINE.fade = 0; snap = true; fader.classList.remove('on'); } }/* (a dip to black over the top) */
+  let snap = !CINE.in; if (snap) { CINE.in = true; fader.classList.remove('on'); headOn(1.9, 0.9, 1.15); } if (want !== CINE.side && (!HEAD.moved || CINE.fade)) { if (!CINE.fade) fader.classList.add('on'); CINE.fade += dt; if (CINE.fade > 0.85) { CINE.side = want; CINE.fade = 0; snap = true; fader.classList.remove('on'); } }/* (a dip to black over the top) */
   R.g.updateWorldMatrix(true, false); R.g.localToWorld(_e.set(0, -1.95, 0));
   const ry = b.rotation.y, ax = Math.sin(ry) * CINE.side, az = Math.cos(ry) * CINE.side;/* out along the axle: +1 the city (west), -1 the river */
   _e.x += ax * SIDE; _e.z += az * SIDE;
@@ -50,16 +61,17 @@ function rideCam(cam, dt) {
   const hf = clamp((_e.y - b.position.y) / 60, 0, 1), hp = CINE.side > 0 ? clamp(R.t / half, 0, 1) : clamp((R.t - half) / half, 0, 1), e = smooth(0, 1, hp);
   const tYaw = (CINE.side > 0 ? (hp < 0.4 ? -0.55 * smooth(0, 0.4, hp) : lerp(-0.55, 0.3, smooth(0.4, 1, hp))) : 0.5 - 1.25 * e) + 0.06 * Math.sin(R.t * 0.07),/* (up: west through the gap between the pavilions, round to the downtown towers, back toward the piers) */ tPitch = -0.04 - 0.2 * hf + 0.012 * Math.sin(R.t * 0.31);
   if (snap) { CINE.yaw = tYaw; CINE.pitch = tPitch; }
-  CINE.yaw = damp(CINE.yaw, tYaw, 0.5, dt); CINE.pitch = damp(CINE.pitch, tPitch, 0.7, dt);
-  const cy = Math.cos(CINE.yaw), sy = Math.sin(CINE.yaw), dx = ax * cy - az * sy, dz = az * cy + ax * sy, cp = Math.cos(CINE.pitch);
-  CINE.look.set(_e.x + dx * cp * 40, _e.y + Math.sin(CINE.pitch) * 40, _e.z + dz * cp * 40);
+  if (!HEAD.moved) { CINE.yaw = damp(CINE.yaw, tYaw, 0.5, dt); CINE.pitch = damp(CINE.pitch, tPitch, 0.7, dt); }/* (the player has looked round: the path is dropped where it was) */
+  headTick(dt); const hy = CINE.yaw - HEAD.y, hp2 = clamp(CINE.pitch + HEAD.p, -1.35, 1.2);
+  const cy = Math.cos(hy), sy = Math.sin(hy), dx = ax * cy - az * sy, dz = az * cy + ax * sy, cp = Math.cos(hp2);
+  CINE.look.set(_e.x + dx * cp * 40, _e.y + Math.sin(hp2) * 40, _e.z + dz * cp * 40);
   _m.lookAt(_e, CINE.look, _up); _q.setFromRotationMatrix(_m);
   cam.position.copy(_e); cam.quaternion.copy(_q);
-  cam.fov = damp(cam.fov, 50, 1.5, dt); cam.updateProjectionMatrix(); S.camOutTgt = CINE.look;
+  cam.fov = damp(cam.fov, HEAD.moved && !CTL.calm ? 62 : 50, 1.5, dt); cam.updateProjectionMatrix(); S.camOutTgt = CINE.look;
 }
 function cineOn(cam) { CINE.el = 0; CINE.side = 0; CINE.fade = 0; CINE.in = false; S.camOut = rideCam; document.body.classList.add('ridecine');
   title.classList.add('on'); clearTimeout(title.t); title.t = setTimeout(() => title.classList.remove('on'), 5200); }
-function cineOff() { if (S.camOut === rideCam) { S.camOut = null; S.camOutTgt = null; S.camSnap = true; } document.body.classList.remove('ridecine'); title.classList.remove('on');
+function cineOff() { headOff(); if (S.camOut === rideCam) { S.camOut = null; S.camOutTgt = null; S.camSnap = true; } document.body.classList.remove('ridecine'); title.classList.remove('on');
   fader.style.transition = 'none'; fader.classList.add('on'); void fader.offsetWidth; fader.style.transition = ''; fader.classList.remove('on'); }/* (and back from black behind Miko) */
 
 function board() { const W = ANIM.ferris, b = wheelBase(); let best = null, by = 1e9;
@@ -77,6 +89,6 @@ addEventListener('keydown', e => {
 
 export function updateRides(dt) {
   if (R.on) { R.t += dt; if (R.t > R.turn || S.indoor) leave(); }
-  const show = R.on || near(), t = R.on ? 'C get off' : 'X ride the Grande Roue';
-  pr.style.opacity = show ? (R.on && R.t > 6 ? 0.5 : 0.92) : 0; if (show && pr.dataset.t !== t) { pr.dataset.t = t; pr.innerHTML = t.replace(/^X/, '<b>X</b>'); }
+  if (R.on) prompt('<b>C</b> get off', R.t > 6 ? 0.5 : 0.92); else if (near()) prompt('<b>X</b> ride the Grande Roue');
+  updateCarnplay(dt); updateGolf(dt); updateCrane(dt); updateGrandQuai(dt); updatePlayground(dt); updateStation(dt); updateInfo(dt); updateStPaul(dt); updateAmable(dt); updateGabriel(dt); updateMakers(dt); updateMoney(dt); promptRest();
 }

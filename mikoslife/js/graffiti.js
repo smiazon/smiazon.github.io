@@ -119,7 +119,7 @@ function atlas(){if(TEX)return TEX;const c=mkCanvas(W,H),g=c.getContext('2d');
   for(let i=0;i<2;i++){buff(g,(6+i)*256,2304,256,256);cell('buff',(6+i)*256,2304,256,256);}
   TEX=new THREE.CanvasTexture(c);TEX.colorSpace=THREE.SRGBColorSpace;TEX.anisotropy=8;return TEX;}
 export function grafMat(){if(MAT)return MAT;const t=atlas();MAT=new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0.14,vertexColors:true,alphaTest:0.45,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
-  MAT.userData.decal=1;/* (real colours under the looks: core.js dcl) */return MAT;}
+  MAT.userData.decal=1;MAT.userData.noSign=1;/* (real colours under the looks: core.js dcl) */return MAT;}
 
 // ---- the quads
 const P=[],N=[],U=[],C=[];let NQ=0;

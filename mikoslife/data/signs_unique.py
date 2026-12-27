@@ -10,8 +10,9 @@ For each business (or each group of fronts that are one business, GROUPS below):
       s frame shape, g trade glyph (or none), m monogram (drawn in the sign's own font), o ornament. No two the same.
   gf  its own Google Font: [family, weight, italic, case ('u' upper, '' as written), letter-spacing (em)]. No family is used twice,
       and none of the ~50 families the rest of the town shares (js/bizsigns.js FT) is used.
-Usage: python3 data/signs_unique.py   (then python3 data/signs_build.py)"""
-import json, math, os, re, hashlib, unicodedata, colorsys
+Usage: python3 data/signs_unique.py   (then python3 data/signs_build.py)
+       python3 data/signs_unique.py add   keeps every design there is, and designs only the names that have none (2026-12-25)"""
+import json, math, os, re, sys, hashlib, unicodedata, colorsys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..')
 
 def H(s, k=''): return int(hashlib.md5((s + '|' + k).encode()).hexdigest()[:8], 16) / 0xffffffff
@@ -43,6 +44,7 @@ GROUPS = [
     ['Prévost notaires inc.', 'Prévost notaires inc'], ['Le Passe Compose', 'Le Passé Composé'], ['Bistro-Brasserie Les Soeurs Grises', 'Bistro-Brasserie Les Soeurs Gr'],
     ['Belgard Barberclub', 'Belgard - Barbershop'], ['The Keg', 'Keg Restaurants Ltd'], ["Domino's Pizza", "Domino's"], ['U67', 'U67mtl'],
     ['PETERwHART Gallery', 'Galerie Peter W. Hart'], ['SUCCURSALE PRINCIPALE DE MONTRÉAL', 'Bank of Montreal Museum'], ['Wilson & Lafleur', 'Librarie Wilson & Lafleur'], ['419 Resto Bar', 'Terrasse 419'],
+    ['Le Magasin Général du Vieux-Montréal', 'Le Magasin Général du Vieux-Mo'], ['Galerie LeRoyer', 'Galerie Le Royer'], ['Centre PHI', 'PHI'], ['Maison Pepin', 'Espace Pepin'], ['Boutique U&I', 'U&I Woman'],
     ['Boutique Nanuk', 'Boutique Nanak'], ['Crêperie Saint-Paul', 'Crêperie St-Paul'],
 ]
 
@@ -233,6 +235,9 @@ def mix(a, b, k):
     a = [int(a[i:i + 2], 16) for i in (1, 3, 5)]; b = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
     return '#%02x%02x%02x' % tuple(int(a[i] + (b[i] - a[i]) * k) for i in range(3))
 
+# logos that spell the whole name out though they are not wide (2026-12-26, looked at one by one): the logo alone, or the board says the name twice
+WORDMARK = ('belgard-barberclub', 'bord-elle-boutique-bar-and-eatery', 'cime-environnements-d-affaires', 'embassy-suites', 'graziella', 'kyo-bar-japonais', 'l-amour-du-pain', 'maison-saint-paul', 'marche-saint-laurent', 'montreal-kebab', 'ongles-lyly-studio-nails-spa-old-port-montreal', 'oraclepoll-recherche-ltee', 'pangea', 'pub-brewskey', 'pub-brewskey-taproom', 'restaurant-jacques-cartier', 'salumi-vino', 'sqdc')
+
 if __name__ == '__main__':
     fronts = json.load(open(os.path.join(HERE, 'review', 'bizsigns_export.json')))
     vis = {k: v for k, v in json.load(open(os.path.join(HERE, 'signs_vision.json'))).items() if 'skip' not in v}
@@ -251,6 +256,17 @@ if __name__ == '__main__':
     if missing: print('group names not in the export:', missing)
     keys = sorted({gid[n] for n in names}, key=lambda k: (first[k]['z'] // 60 if k in first else 0, first[k]['x'] if k in first else 0))
     out = {}; stats = {'logo': 0, 'mark': 0}
+    if 'add' in sys.argv:
+        out = json.load(open(os.path.join(HERE, 'signs_unique.json')))['signs']
+        for d in out.values():
+            USED.add(d['gf'][0])
+            if d.get('mk'): MARKS.add(('g', d['mk']['s'], d['mk']['g']) if d['mk'].get('g') else ('m', d['mk']['s'], d['mk'].get('m')))
+        for k in list(keys):
+            had = next((n for n in names if gid[n] == k and n in out), None)
+            if had:
+                for n in names:
+                    if gid[n] == k and n not in out: out[n] = dict(out[had])
+                keys.remove(k)
     placed = []
     for key in keys:
         members = [n for n in names if gid[n] == key]
@@ -266,7 +282,7 @@ if __name__ == '__main__':
         near = [p for p in placed if math.hypot(p[0] - r['x'], p[1] - r['z']) < 40]
         if lslug and lslug in LM:
             m = LM[lslug]; d['lo'] = m['file']; d['lk'] = m['look']
-            d['lm'] = 'full' if m['asp'] >= 1.8 else 'mark'
+            d['lm'] = 'full' if m['asp'] >= 1.8 or m['file'].startswith(WORDMARK) else 'mark'
             hues = [h[3] for h in m['hues']]
             if hues: d['lc'] = hues[0]
             if len(hues) > 1: d['lc2'] = hues[1]

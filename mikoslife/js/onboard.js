@@ -86,7 +86,7 @@ const LINES = {
   bag: [T ? 'Tap Bag.' : `Press ${k('J')} for your bag.`],
   pocket: [T ? 'Tap a pocket for your radio.' : `Put your radio in ${k('TOOL1')} or ${k('TOOL2')}.`],
   rdoor: ['Pocket your radio first.'],
-  radio: [T ? 'Tap Use to turn it on.' : `Press ${k('USE')} to turn it on.`],/* (controls.js's names: the keys as they are now) */
+  radio: [T ? 'Tap Use to turn it on.' : `Press ${k('TOOL1')} to turn it on.`],/* (controls.js's names: the keys as they are now) */
   out: [T ? 'Tap Sniff to follow the scent.' : `Hold ${k('F')} to follow the scent.`],/* (2026-12-13, the owner: learn-by-doing tips: the line names its key, as the radio's does; controls.js relabels it) */
 };
 function say(id, ms) {
@@ -377,7 +377,7 @@ export function introDoor(key) {
   return true;
 }
 function pickup() {
-  if (OB.near === 'r') { if (!OB.r) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near'); OB.rgone = 0.0001; dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {} go('bag'); return; }/* (2026-12-14: the bag next, then a pocket, then G) */
+  if (OB.near === 'r') { if (!OB.r) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near'); OB.rgone = 0.0001; dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {} go('radio'); return; }/* (2026-12-26, the owner: "press j then q then r? For radio? It's too much": it goes in her first pocket by itself, and one key turns it on) */
   if (!OB.g) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near');
   OB.gone = 0.0001;/* (a little lift and gone, in updateIntro) */ dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {}
   grantGlasses('Nuit claire'); go('case');

@@ -5,18 +5,18 @@ import {Q} from './quality.js';
 import {ev as tipEv,learn as tipLearn} from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 import {barkTex,THREE,PI,TAU,R,RI,pick,chance,clamp,lerp,damp,smooth,angDiff,mat,V3,_c,S,scene,camera,viewWedge,inWedge,wedgeMoved,VIEW,
   SPH,SPH0,CYL,CYL6,BOX,CONE,geoFrom,Batch,matProps,matGlow,rimify,uTime,glowTex,petalTex,heartTex,blobTex,PSys,
-  moveCircle,groundAt,solidAt,addObb,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat,NATU} from './core.js';
-import './naturelight.js';/* (2026-12-21, the owner: "perfect the nature vibe": the trees' shade map, the shafts' sun, the lawn's bounce) */
+  moveCircle,pushOut,groundAt,solidAt,addObb,queryCols,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat,NATU} from './core.js';
+import './naturelight.js';import './sunshade.js';/* (2026-12-22: the buildings' shade, the sky seen from the street, contact shadows) *//* (2026-12-21, the owner: "perfect the nature vibe": the trees' shade map, the shafts' sun, the lawn's bounce) */
 import {shuttleKit} from './boats.js';import {CLK} from './daytime.js';
 import {loadRealTrees,REAL_MID} from './realtrees.js';
 import {fractalTree,leafAtlas,ATLAS_AVG} from './fractaltrees.js';import {folPatch} from './foliage.js';/* (2026-12-21, the owner: "perfect the nature vibe") */
-import {lineAt} from './lines.js';
+import {lineAt} from './lines.js';import {poem} from './poems.js';
 import {loadModels,MODEL_LIST} from './models.js';
 import {loadCarModels,pickType} from './cars3d.js';
 import {spawnAnimal} from './animals3d.js';
 import {Body,PEOPLE,loadKits,updateBodies,herdRoots,seeded,SPECS,SHOWN} from './people.js';
 import {makeParkLife} from './parklife.js';
-import {buildMiko,poseMiko} from './miko.js';import {phonePose} from './phone/phonepose.js';/* (2026-12-14, the owner: Miko using the smiphone) */
+import {buildMiko,poseMiko,mikoZ} from './miko.js';import {phonePose} from './phone/phonepose.js';/* (2026-12-14, the owner: Miko using the smiphone) */
 import {Caleche,caleches,standSpots,CAL} from './caleche.js';
 import {Performer,updatePerformers,gearMesh,stoolParts,pianoParts,drumParts,crateParts,paintersGear} from './performers.js';
 import {ICE,heightAt,maskAt,surfaceAt,M,isOpenNPC,npcBody,roadRoom,zoneAt,terrainRaw,ROADS,roadAt,PED_ROADS,CAR_ROADS,SPOTS,TREES,PARKED,TRAFFIC,XSTOP,ANIM,STATIONS,X0,X1,Z0,Z1,WATER,ORB_DEFS as WORLD_ORBS,START,FERRY_PATH,BELUGA,WATER_Y,DETAILS,APT} from './world.js';
@@ -193,7 +193,7 @@ export function buildInstances(){
   pm.frustumCulled=false;scene.add(pm);
   // real car models replace the box cars once they load (kept as a fallback if they don't)
   CARS_READY.then(T=>{if(!T)return;const by=T.map(()=>[]);PARKED.forEach((p,i)=>by[pickType(T,'wp',Math.abs(Math.sin(p.x*12.99+p.z*78.23))%1)].push(p));
-    T.forEach((t,k)=>{const L=by[k];if(!L.length)return;const im=new THREE.InstancedMesh(t.geo,t.mat,L.length);L.forEach((p,i)=>{_m4.compose(_v1.set(p.x,heightAt(p.x,p.z),p.z),_q.setFromAxisAngle(_v2.set(0,1,0),p.ry),_v3.set(1,1,1));im.setMatrixAt(i,_m4);});im.computeBoundingSphere();scene.add(im);});
+    T.forEach((t,k)=>{const L=by[k];if(!L.length)return;const im=new THREE.InstancedMesh(t.geo,t.mat,L.length);L.forEach((p,i)=>{_m4.compose(_v1.set(p.x,heightAt(p.x,p.z),p.z),_q.setFromAxisAngle(_v2.set(0,1,0),p.ry),_v3.set(1,1,1));im.setMatrixAt(i,_m4);});im.computeBoundingSphere();im.userData.park=1;/* (they stand still: sunmap.js) */scene.add(im);});
     pm.visible=false;
     // Québec plates, on the back only (Québec has no front plate): "Je me souviens"
     {const c=mkCanvas(256,128),q=c.getContext('2d');q.fillStyle='#f8f8f4';q.fillRect(0,0,256,128);q.strokeStyle='#1a3a8a';q.lineWidth=5;q.strokeRect(4,4,248,120);q.fillStyle='#1a3a8a';q.textAlign='center';q.font='bold 22px Arial,sans-serif';q.fillText('QUÉBEC',128,30);
@@ -299,6 +299,8 @@ function tryClimb(d,h,fx,fz){const p=dog.pos,up=h>p.y,qy=up?h:p.y,xm=p.x+fx*(d+0
     if(solidAt(x1,z1,h+0.08,0.1)||solidAt(x1,z1,h+0.38,0.1)||solidAt(xm,zm,Math.max(h,p.y)+0.1,0.06)||!world.walkable(x1,z1,p.x,p.z))continue;ok=true;break;}
   if(!ok)return false;
   const sat=clamp((Math.abs(h-p.y)-0.2)/0.42,0,1);moveToPose(x1,h,z1,dog.yaw,{d:up?0.34+0.32*sat:0.3+0.24*sat,keep:true,noArc:true});return true;}
+const NOSE=0.56,_ns={x:0,y:0,z:0};
+const _drip=new THREE.Vector3();
 export function updateDog(dt,t,inp){
   // inp: {dx,dz,mag,run,sneak,jump,sniff}
   const {dx,dz,mag,run,sneak,jump,sniff}=inp;dog.sneak=!!sneak&&mag>0;
@@ -322,6 +324,11 @@ export function updateDog(dt,t,inp){
     if(hit){const l=Math.hypot(px,pz),nx=px/l,nz=pz/l,into=-(Math.sin(dog.yaw)*nx+Math.cos(dog.yaw)*nz);moveCircle(dog.pos,px*0.85,pz*0.85,0.13,dog.pos.y);
       if(into>0.2){if(!dog.bumpOn&&dog.speed>1.5){dog.kx=nx*dog.speed*0.12;dog.kz=nz*dog.speed*0.12;hit.bk=0.45;hit.bx=-nx;hit.bz=-nz;}dog.speed=Math.min(dog.speed,damp(dog.speed,2,6,dt),lerp(9,3.5,clamp((into-0.2)/0.6,0,1)));/* (2026-11-30, the owner: softer bumps: a light nudge back, a small sway, most of her pace kept) */}dog.bumpOn=true;}else dog.bumpOn=false;/* (pressed into someone she can't run on the spot) */
     if(dog.kx||dog.kz){moveCircle(dog.pos,dog.kx*dt,dog.kz*dt,0.13,dog.pos.y);dog.kx=damp(dog.kx,0,7,dt);dog.kz=damp(dog.kz,0,7,dt);if(Math.abs(dog.kx)+Math.abs(dog.kz)<0.02)dog.kx=dog.kz=0;}}/* (the bounce) */
+  /* her nose is half a metre ahead of her chest: a wall, a sill or a planter there eases her back off it, at her own pace and a step more, along
+     the wall's face so she still slides past (camcol.js noseHit the drawn town, pushOut the solids) */
+  if(!fl&&!dog.ride&&!S.indoor&&!(dog.sit>0.4)&&dog.grounded){const p=dog.pos,fx=Math.sin(dog.yaw),fz=Math.cos(dog.yaw),y=Math.max(p.y,groundAt(p.x+fx*0.45,p.z+fz*0.45,Math.max(p.y,groundAt(p.x+fx*0.22,p.z+fz*0.22,p.y,0.05)),0.05)),/* (up a flight of steps: from the step her nose is over, each one she could climb; a planter is not one) */q=world.noseHit?world.noseHit(p.x,y,p.z,fx,fz,NOSE):null;let nx=q?q[0]:0,nz=q?q[1]:0;
+    if(!q){_ns.x=p.x+fx*(NOSE-0.08);_ns.z=p.z+fz*(NOSE-0.08);const x0=_ns.x,z0=_ns.z;if(pushOut(_ns,0.08,y)){nx=_ns.x-x0;nz=_ns.z-z0;const f=nx*fx+nz*fz;if(f>0){nx-=f*fx;nz-=f*fz;}}}
+    const l=Math.hypot(nx,nz);if(l>1e-3){const k=Math.min(l,(dog.speed+1.2)*dt)/l;moveCircle(p,nx*k,nz*k,0.13,p.y);}}
   const moved=Math.hypot(dog.pos.x-ox,dog.pos.z-oz)/Math.max(dt,1e-4);if(dog.speed>1&&moved<dog.speed*0.3)dog.speed=damp(dog.speed,moved,8,dt);
   if(fl){/* flight: Space climbs, C dives, no gravity; never below the ground */dog.vy=damp(dog.vy,(jump?7.5:0)-(sneak?7.5:0),3,dt);dog.pos.y+=dog.vy*dt;const gf=Math.max(groundAt(dog.pos.x,dog.pos.z,dog.pos.y,0.07),world.flyFloor?world.flyFloor(dog.pos.x,dog.pos.z):-1e9);if(dog.pos.y<gf+0.25){dog.pos.y=S.noFlyEase?gf+0.25:Math.max(gf+0.03,damp(dog.pos.y,gf+0.25,18,dt));dog.vy=Math.max(0,dog.vy);}/* (2026-12-13, the owner: the jitter in flight: over a roof's edge or a kerb she rose its height in one frame; now eased up the last 22 cm, never under it) */dog.pos.y=Math.min(dog.pos.y,420);dog.grounded=false;dog.airT=1;}
   else{dog.vy-=15*dt;dog.pos.y+=dog.vy*dt;}if(dog.ride){/* aboard: sitting in the water taxi as it goes */const r=dog.ride();dog.pos.set(r.x,r.y,r.z);dog.yaw=r.yaw;dog.vy=0;dog.speed=0;dog.sitReq=true;}const gh=groundAt(dog.pos.x,dog.pos.z,dog.pos.y,0.07);
@@ -330,7 +337,7 @@ export function updateDog(dt,t,inp){
   }
   const moving=dog.speed>0.08||!!dog.mv;if(moving||!dog.grounded)dog.idleT=0;else dog.idleT+=dt;
   const lookWant=dog.radioWant||dog.invWant||dog.toolWant||dog.phoneWant;/* (2026-12-14, the owner: Miko using the smiphone, phone/phonepose.js) *//* (2026-12-14, the owner: tools: the synth between her paws, tools/held.js) */dog.radio=damp(dog.radio||0,lookWant&&!moving&&dog.grounded?1:0,lookWant?6:9,dt);dog.radioWalk=damp(dog.radioWalk||0,dog.radioWant&&moving?1:0,8,dt);dog.glance=Math.max(0,(dog.glance||0)-dt);
-  const wantSit=(dog.sitReq||dog.idleT>8||dog.tubWant||((dog.radioWant||dog.toolWant||dog.phoneWant)&&!moving))&&dog.grounded&&!moving;dog.sit=damp(dog.sit,wantSit?1:0,wantSit?3.5:9,dt);
+  if(dog.eatT>0)dog.idleT=0;const wantSit=!(dog.eatT>0)&&(dog.sitReq||dog.idleT>8||dog.tubWant||((dog.radioWant||dog.toolWant||dog.phoneWant)&&!moving))&&dog.grounded&&!moving;dog.sit=damp(dog.sit,wantSit?1:0,wantSit?3.5:9,dt);
   dog.eatT=Math.max(0,(dog.eatT||0)-dt);{const w=(sniff||dog.eatT>0)&&dog.grounded?1:0;dog.snL=clamp((dog.snL??dog.sniff)+(w?dt/0.42:-dt/0.34),0,1);dog.sniff=dog.snL*dog.snL*(3-2*dog.snL);}/* (eased in and out, no kick at either end: the nose goes down and comes up in ~0.4 s) */
   /* the sniffs themselves (2026-12-14): bursts of 2 or 3 quick breaths, ~0.17 s apart, then a pause; dog.snB drives the nose's dips in
      miko.js and dog.snBurst asks main.js for the sound of the same burst, so the two go together */
@@ -403,7 +410,7 @@ export function updateDog(dt,t,inp){
   {const gd=!S.indoor&&dog.grounded&&!fl&&!dog.mv&&!dog.ride,dy=dog.pos.y-(dog.py??dog.pos.y);if(gd&&dog.gdWas&&!S.noStepEase&&Math.abs(dy)>0.03&&Math.abs(dy)<0.4)dog.yOff=(dog.yOff||0)-dy;dog.py=dog.pos.y;dog.gdWas=gd;
     if(!gd&&!dog.grounded)dog.yOff=0;dog.yOff=dog.yOff?damp(dog.yOff,0,14,dt):0;if(Math.abs(dog.yOff)<1e-4)dog.yOff=0;if(dog.yOff&&!S.indoor)D.root.position.y+=dog.yOff;}/* (a small step up or down, the flat's: eased, never a pop) */D.root.rotation.y=dog.yaw;
   const lean=gait?clamp(angDiff(dog.yaw,dog.prevYaw)/Math.max(dt,1e-4)*-0.04,-0.25,0.25):0;dog.prevYaw=dog.yaw;D.root.rotation.z=damp(D.root.rotation.z,lean,6,dt);
-  poseMiko(dog,dt,t);/* js/miko.js: planted feet, the IG gallop, sit, lie, curl, eating */phonePose(dog,D,dt,t);/* (2026-12-14, the owner: the smiphone held, its taps and ear twitches) */
+  poseMiko(dog,dt,t);/* js/miko.js: planted feet, the IG gallop, sit, lie, curl, eating */if(mikoZ.lk>0.7&&mikoZ.kind==='water'&&Math.random()<dt*8){D.nose.getWorldPosition(_drip);spawn({type:'splashp',x:_drip.x,y:_drip.y-0.02,z:_drip.z,vx:0,vy:0,vz:0,life:0.4,t:0,g:dog.pos.y});}/* (she's drunk: a few drops fall off her chin) */phonePose(dog,D,dt,t);/* (2026-12-14, the owner: the smiphone held, its taps and ear twitches) */
   if(dog.toolPose)dog.toolPose(dt,t);/* (2026-12-14, the owner: tools: what's in her mouth or paws, the board under her: tools/held.js) */
   {const gy=groundAt(dog.pos.x,dog.pos.z,dog.pos.y+0.01,0.05);shadowAt(dog.pos.x,gy,dog.pos.z,0.28,0.5,dog.yaw,Math.max(0,dog.pos.y-gy));}/* (2026-12-21: a jump or a flight softens and spreads it) */
 }
@@ -504,10 +511,18 @@ class Bird{
   constructor(kind){this.kind=kind;const gull=kind==='gull';this.g=new THREE.Group();this.b=new THREE.Mesh(gull?GULL_BODY:PIG_BODY,npcMat);this.g.add(this.b);const wm=new THREE.MeshLambertMaterial({color:gull?0xc8ccd4:0x5a6070,flatShading:true});
     const wg=new THREE.BoxGeometry(gull?0.26:0.12,0.012,gull?0.14:0.14).translate(gull?0.13:0.06,0,-0.01);this.w=[-1,1].map(s=>{const w=new THREE.Mesh(wg,wm);w.position.set(s*0.045,gull?0.15:0.11,0);w.scale.x=s;this.g.add(w);return w;});scene.add(this.g);
     this.home=new V3();this.pos=new V3(1e5,0,1e5);this.state='ground';this.timer=R(1,4);this.yaw=Math.random()*TAU;this.vel=new V3();this.target=new V3();this.ph=Math.random()*10;this.g.visible=false;figFlat(this.g);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter": the old drawn pigeon or gull standing in, white all over) */}
-  respawn(){if(this.kind==='gull'){const s=IDX.gull&&IDX.gull.pick(dog.pos.x,dog.pos.z,10,90);if(!s){this.pos.set(1e5,0,1e5);return;}this.pos.set(s[0],s[1],s[2]);this.home.copy(this.pos);this.state='perch';this.timer=R(5,30);return;}
+  respawn(){if(this.kind==='gull'){let s=null;for(let k=0;k<6&&!s;k++){const q=IDX.gull&&IDX.gull.pick(dog.pos.x,dog.pos.z,10,90);if(!q)break;s=this.ownPerch(q);}if(!s){this.pos.set(1e5,0,1e5);return;}this.pos.set(s[0],s[1],s[2]);this.home.copy(this.pos);this.state='perch';this.timer=R(5,30);return;}
     const s=IDX.pig&&IDX.pig.pick(dog.pos.x,dog.pos.z,12,70);if(!s){this.pos.set(1e5,0,1e5);return;}this.home.set(s[0]+R(-1,1),0,s[1]+R(-1,1));if(!isOpenNPC(this.home.x,this.home.z)){this.pos.set(1e5,0,1e5);return;}this.pos.copy(this.home);this.pos.y=heightAt(this.pos.x,this.pos.z);this.home.y=this.pos.y;this.state='ground';}
+  /* (2026-12-23, Step 4 signals, the owner: "Gulls lift off the pier") the posts a gull may stand on are some 70 m apart, so four or five stood in one spot, as one bird,
+     and went up as one; and two posts in three were noted at the bare ground's height, metres under the finished quay, so most gulls stood inside the pier and were never
+     seen. A gull's height now comes from the railing's own barrier (world.js, a box 0.14 m to each side of the line, its top 2.6 m over the coping). A post holds one gull,
+     the others stand along the railing, each their own place. null: no room here, or the railing is buried */
+  ownPerch(s){const free=(x,z)=>{for(const o of birds)if(o!==this&&o.kind==='gull'&&o.pos.x<1e4&&Math.hypot(o.home.x-x,o.home.z-z)<0.8)return false;return true;},open=(c,x,y,z)=>{for(const n of [-0.9,0,0.9])if(heightAt(x+c.si*n,z+c.co*n)>y-0.6)return false;return true;};
+    const at=c=>{const dx=s[0]-c.cx,dz=s[2]-c.cz;return Math.abs(dx*c.co-dz*c.si)<c.hx+0.1&&Math.abs(dx*c.si+dz*c.co)<0.3;};const L=queryCols(s[0],s[2],10).filter(c=>!c.poly&&Math.abs(c.hz-0.14)<0.005),c0=L.find(at);if(!c0)return heightAt(s[0],s[2])<s[1]-0.6&&free(s[0],s[2])?s:null;
+    const y0=c0.top-1.48;if(free(s[0],s[2])&&open(c0,s[0],y0,s[2]))return [s[0],y0,s[2]];
+    for(let k=0;k<24;k++){const c=L[Math.floor(Math.random()*L.length)],l=R(-1,1)*Math.max(0,c.hx-0.12),x=c.cx+l*c.co,z=c.cz-l*c.si,y=c.top-1.55;if(Math.hypot(x-s[0],z-s[2])<14&&Math.abs(y-y0)<0.5&&free(x,z)&&open(c,x,y,z))return [x,y,z];}return null;}
   flyTo(){if(this.kind==='pigeon')for(const o of birds)if(o!==this&&o.kind==='pigeon'&&o.state==='ground'&&!(o.scare>0)&&Math.hypot(o.pos.x-this.pos.x,o.pos.z-this.pos.z)<4)o.scare=R(0.08,0.45);/* the flock goes up together, a beat apart */
-    this.scare=0;const s=IDX.perch.pick(this.pos.x,this.pos.z,5,60)||[this.pos.x+R(-20,20),this.pos.y+15,this.pos.z+R(-20,20)];this.target.set(s[0],s[1],s[2]);this.state='fly';this.timer=14;audioQ.push(['flap',this.pos.x,this.pos.z]);if(this.kind==='gull')audioQ.push(['gull',this.pos.x,this.pos.z]);}
+    this.scare=0;const s=IDX.perch.pick(this.pos.x,this.pos.z,5,60)||[this.pos.x+R(-20,20),this.pos.y+15,this.pos.z+R(-20,20)];this.target.set(s[0],s[1],s[2]);this.state='fly';this.lifted=false;this.timer=14;audioQ.push(['flap',this.pos.x,this.pos.z]);if(this.kind==='gull')audioQ.push(['gull',this.pos.x,this.pos.z]);}
   update(dt,t){this._u(dt,t);this.realize(dt,t);}
   /* the real birds (people.js): a pigeon pecks, waddles and bobs on the ground; in the air pigeons and gulls are the gliding gull
      model (greyed for pigeons), wings beating in the shader; a perched gull is the standing one */
@@ -515,11 +530,11 @@ class Bird{
       this.bd=new Body(r,{kit:gull?'gull':'pigeon',scarf:false,s:R(0.9,1.1),look:{a:[0,0,c],b:[gull?0:0xb86a64,0,0]}});this.bf=new Body(r,{kit:'gullFly',scarf:false,s:gull?R(0.85,1.05):R(0.45,0.52),look:{a:[0,0,gull?0xf4f4f6:c],b:[0,0,0]}});}
     const b=this.bd,f=this.bf,air=this.state==='fly'||this.state==='circle'||(this.state==='return'&&Math.hypot(this.target.x-this.pos.x,this.target.z-this.pos.z)>0.6);let on=this.g.visible&&b.ready&&f.ready;
     if(on){const cd=Math.hypot(this.pos.x-camera.position.x,this.pos.z-camera.position.z),gp=this.g.position;
-      if(air){b.hide();f.fa=this.state==='circle'?(0.15+Math.sin(t*5+this.ph)*0.25):Math.sin(t*(gull?11:26)+this.ph)*(gull?0.75:1.0);on=f.show(gp.x,gp.y,gp.z,this.yaw,cd,this.state==='circle'?0:-0.2,this.state==='circle'?0.35:0);}
+      if(air){b.hide();f.fa=this.state==='circle'?(0.15+Math.sin(t*5+this.ph)*0.25):Math.sin(t*(gull?11:26)+this.ph)*(gull?0.75:1.0);on=f.show(gp.x,gp.y,gp.z,this.yaw,cd,this.state==='circle'?0:-0.2,this.state==='circle'?(this.cW<0?-0.35:0.35):0);}
       else{f.hide();if(gull)b.play('idle',dt);else if(this.hop)b.play('walk',dt,1.7);else b.play(Math.sin(t*3+this.ph)>0.45?'peck':Math.sin(t*0.7+this.ph*2)>0.8?'bob':'idle',dt);on=b.show(gp.x,gp.y,gp.z,this.yaw,cd,gull&&Math.sin(t*2+this.ph)>0.8?0.25:0);}}
     else{b.hide();f.hide();}if(on!==this.real){this.real=on;this.b.visible=!on;for(const w of this.w)w.visible=!on;}}
   _u(dt,t){
-    const d=distDog(this.pos.x,this.pos.z);if(d>90&&this.state!=='fly'){this.respawn();}this.g.visible=d<70;if(!this.g.visible&&this.state!=='fly')return;
+    const d=distDog(this.pos.x,this.pos.z);if(d>90&&this.state!=='fly'){this.respawn();}this.g.visible=d<(this.kind==='gull'?88:70);/* (Step 4 signals: a gull up over the harbour is seen a little further) */if(!this.g.visible&&this.state!=='fly')return;
     this.timer-=dt;const gull=this.kind==='gull';
     if(this.state==='ground'){
       if(this.scare>0&&(this.scare-=dt)<=0)this.flyTo();
@@ -529,22 +544,32 @@ class Bird{
         this.b.rotation.x=this.hop?Math.sin(t*14+this.ph)*0.12:(Math.sin(t*3+this.ph)>0.6?0.6:0);this.w.forEach(w=>w.rotation.z=damp(w.rotation.z,0,10,dt));}
       this.g.position.set(this.pos.x,this.pos.y+(this.hop?Math.abs(Math.sin(t*14+this.ph))*0.02:0),this.pos.z);
     }else if(this.state==='fly'){
-      const tx=this.target.x-this.pos.x,ty=this.target.y-this.pos.y,tz=this.target.z-this.pos.z,td=Math.hypot(tx,ty,tz)||1;const sp=gull?7:6;
+      const tx=this.target.x-this.pos.x,ty=this.target.y-this.pos.y,tz=this.target.z-this.pos.z,td=Math.hypot(tx,ty,tz)||1;const sp=gull?(this.lifted?7:clamp(td*1.1,1.2,7)):6;/* (Step 4 signals: a gull slows to its perch and settles, it stopped dead) */
       this.vel.x=damp(this.vel.x,tx/td*sp,2.5,dt);this.vel.y=damp(this.vel.y,ty/td*sp+(this.pos.y-heightAt(this.pos.x,this.pos.z)<2?3:0),2.5,dt);this.vel.z=damp(this.vel.z,tz/td*sp,2.5,dt);
       this.pos.addScaledVector(this.vel,dt);this.yaw=Math.atan2(this.vel.x,this.vel.z);const f=Math.sin(t*(gull?12:28)+this.ph);this.w.forEach((w,i)=>w.rotation.z=f*(gull?0.6:1.1)*(i?-1:1));this.b.rotation.x=-0.3;
-      if(td<0.3||this.timer<0){this.pos.copy(this.target);this.state='perch';this.timer=R(15,40);this.vel.set(0,0,0);}this.g.position.copy(this.pos);
+      if(td<(this.lifted?1.5:Math.max(0.3,sp*dt*1.2))||this.timer<0){if(this.lifted){this.lifted=false;this.state='circle';this.cA=this.cA0;this.timer=this.cT;}/* (Step 4 signals: up from the horn, onto its ring: rise()) */else{this.pos.copy(this.target);this.state='perch';this.timer=R(15,40);this.vel.set(0,0,0);}}this.g.position.copy(this.pos);
     }else if(this.state==='perch'){
       this.w.forEach(w=>w.rotation.z=damp(w.rotation.z,0,10,dt));this.b.rotation.x=Math.sin(t*2+this.ph)>0.8?0.3:0;
       if(gull&&(d<2&&Math.abs(dog.pos.y-this.pos.y)<2||events.bark&&d<14))this.flyTo();
       if(this.timer<0){if(gull){if(Math.random()<0.5)audioQ.push(['gull',this.pos.x,this.pos.z]);this.timer=R(8,25);if(Math.random()<0.4)this.circle();}else if(distDog(this.home.x,this.home.z)>6){this.state='return';this.target.copy(this.home);}}
       this.g.position.copy(this.pos);
-    }else if(this.state==='circle'){this.cA+=dt*0.5;this.pos.set(this.cC.x+Math.cos(this.cA)*this.cR,this.cC.y+Math.sin(this.cA*2)*2,this.cC.z+Math.sin(this.cA)*this.cR);this.yaw=-this.cA;const f=Math.sin(t*5+this.ph);this.w.forEach((w,i)=>w.rotation.z=(0.2+f*0.25)*(i?-1:1));this.g.position.copy(this.pos);if(this.timer<0){this.target.copy(this.home);this.state='fly';this.timer=14;}}
+    }else if(this.state==='circle'){this.cA+=dt*this.cW;const k=1-Math.exp(-dt*4);/* (Step 4 signals: eased onto the ring and turned into it, either way round, at its own pace: rise()) */this.pos.x+=(this.cC.x+Math.cos(this.cA)*this.cR-this.pos.x)*k;this.pos.y+=(this.cC.y+Math.sin(this.cA*2)*2-this.pos.y)*k;this.pos.z+=(this.cC.z+Math.sin(this.cA)*this.cR-this.pos.z)*k;
+      this.yaw+=angDiff(this.yaw,this.cW<0?PI-this.cA:-this.cA)*Math.min(1,dt*4);const f=Math.sin(t*5+this.ph);this.w.forEach((w,i)=>w.rotation.z=(0.2+f*0.25)*(i?-1:1));this.g.position.copy(this.pos);if(this.timer<0){this.target.copy(this.home);this.vel.set(Math.sin(this.yaw)*5,0,Math.cos(this.yaw)*5);this.state='fly';this.timer=14;}}
     else if(this.state==='return'){const tx=this.target.x-this.pos.x,ty=this.target.y-this.pos.y,tz=this.target.z-this.pos.z,td=Math.hypot(tx,ty,tz)||1;const sp=Math.min(5,td*2+0.5);
       this.pos.x+=tx/td*sp*dt;this.pos.y+=ty/td*sp*dt;this.pos.z+=tz/td*sp*dt;this.yaw=Math.atan2(tx,tz);const f=Math.sin(t*(td<1?10:24)+this.ph);this.w.forEach((w,i)=>w.rotation.z=f*(td<1?0.5:1)*(i?-1:1));if(td<0.08){this.state='ground';this.timer=1;}this.g.position.copy(this.pos);}
     this.g.rotation.y=this.yaw;
     const gh=heightAt(this.pos.x,this.pos.z);if(this.state!=='perch'&&this.pos.y-gh<6)shadowAt(this.pos.x,gh,this.pos.z,0.2,0.28,this.yaw,this.pos.y-gh);/* (2026-12-21: soft and wide as it rises) */
   }
-  circle(){this.state='circle';this.cC=new V3(this.pos.x,this.pos.y+R(8,20),this.pos.z);this.cR=R(6,18);this.cA=0;this.timer=R(8,20);}
+  circle(){this.rise(R(8,20),R(6,18),R(8,20));}/* (Step 4 signals: flown up to, it jumped onto its ring from the perch) */
+  /* (2026-12-23, Step 4 signals, the owner: "Gulls lift off the pier") up off the perch to a ring of its own: up metres over it, r across, T seconds round it, one way
+     or the other, its middle a few metres off over the water where there is some, clear of the ship and the sheds; then home to the same perch (the circle's
+     own way down). Every gull its own ring, so a flock goes up as a flock and not as one bird on one track */
+  rise(up,r,T){const h=this.home,W=[];for(let i=0;i<8;i++){const a=i*PI/4;if(maskAt(h.x+Math.sin(a)*12,h.z+Math.cos(a)*12)===M.WATER)W.push(a);}
+    if(!this.cC)this.cC=new V3();for(let k=0;k<6;k++){const a=(W.length?pick(W):Math.random()*TAU)+R(-0.5,0.5),o=R(3,11);this.cC.set(h.x+Math.sin(a)*o,h.y+up,h.z+Math.cos(a)*o);let hit=false;for(let i=0;i<8&&!hit;i++)hit=solidAt(this.cC.x+Math.cos(i*PI/4)*r,this.cC.z+Math.sin(i*PI/4)*r,this.cC.y-2,1);if(!hit)break;r=Math.max(4,r*0.8);}
+    this.cR=r;this.cW=(Math.random()<0.5?-1:1)*R(4.5,6.5)/r;this.cA0=Math.random()*TAU;this.cT=T;this.target.set(this.cC.x+Math.cos(this.cA0)*r,this.cC.y+Math.sin(this.cA0*2)*2,this.cC.z+Math.sin(this.cA0)*r);this.lifted=true;this.state='fly';this.timer=9;}
+  /* ([New] the horn chain, hornchain.js) a gull on its perch goes up off it with a clap of wings, more than half of them with a cry */
+  lift(){if(this.kind!=='gull'||this.state==='fly'||this.state==='circle'||this.pos.x>1e4)return false;this.rise(R(8,17),R(5,13),R(9,15));
+    audioQ.push(['flap',this.pos.x,this.pos.z]);if(Math.random()<0.6)audioQ.push(['gull',this.pos.x,this.pos.z]);return true;}
 }
 export const birds=[];
 
@@ -726,14 +751,14 @@ class Person{
       this.place(Math.min(1,dt*6));this.loveT=Math.max(0,(this.loveT||0)-dt);
       if(dd<0.95&&this.loveT<=0&&(dog.speed>0.6||dd<0.7)){this.loveT=4;/* a bump: a little puff of hearts and a soft, bubbly thup */
         for(let k=0,n=12+Math.floor(Math.random()*4);k<n;k++)spawn({type:'heart',x:this.pos.x+(Math.random()-0.5)*0.35,y:this.pos.y+1.45+Math.random()*0.25,z:this.pos.z+(Math.random()-0.5)*0.35,vx:(Math.random()-0.5)*0.25,vy:0.35+Math.random()*0.35,vz:(Math.random()-0.5)*0.25,life:2.2+Math.random()*1.0,t:0,s:0.14+Math.random()*0.1,ph:Math.random()*6,d:k*0.05});
-        /* (no sound for bumping into people: the user didn't like it; the hearts stay) */dog.happyT=Math.max(dog.happyT||0,1.6);if(this.talker||Math.random()<0.7||(window.__mikoDev&&window.__mikoDev.talk)){this.bmp=((this.bmp||0)+1+Math.floor(Math.random()*3))%BUMPW.length;sayP(this,Math.random()<0.55?BUMPW[this.bmp]:lineAt(this.pos.x,this.pos.z));}this.sayT=R(18,28);}/* (2026-12-01, the owner: "make people bump into you and talk to you again": most say something now, not only the one in five who stop to talk; they turn to her while they do: lookT) */
+        /* (no sound for bumping into people: the user didn't like it; the hearts stay) */dog.happyT=Math.max(dog.happyT||0,1.6);if(this.talker||Math.random()<0.7||(window.__mikoDev&&window.__mikoDev.talk)){this.bmp=((this.bmp||0)+1+Math.floor(Math.random()*3))%BUMPW.length;sayP(this,S.plainTalk?(Math.random()<0.55?BUMPW[this.bmp]:lineAt(this.pos.x,this.pos.z)):poem(this,{bump:1,x:this.pos.x,z:this.pos.z}));}this.sayT=R(18,28);}/* (2026-12-01, the owner: "make people bump into you and talk to you again": most say something now, not only the one in five who stop to talk; they turn to her while they do: lookT) */
       if(dd<1.2&&dd>1e-3){const ax=this.pos.x-dog.pos.x,az=this.pos.z-dog.pos.z,qx=this.pos.x+ax/dd*(1.2-dd)*0.012,qz=this.pos.z+az/dd*(1.2-dd)*0.012;if(!npcBody(qx,qz)){this.pos.x=qx;this.pos.z=qz;}}/* (the smallest step aside for Miko, not into a wall: they're the heavy ones, updateDog) */
       {const da=angDiff(this.yaw,this.lookT>0?Math.atan2(dog.pos.x-this.pos.x,dog.pos.z-this.pos.z):this.tyaw);this.yaw+=clamp(da*Math.min(1,dt*2.6),-dt*2.2,dt*2.2);}/* they look at Miko while they talk; turns are gentle */this.ph+=dt*sp*5.2;this.legs[0].rotation.x=Math.sin(this.ph)*0.45;this.legs[1].rotation.x=-Math.sin(this.ph)*0.45;this.body.position.y=Math.abs(Math.cos(this.ph))*0.025;
       this.g.visible=dd<80;
     }
     if(this.umb)this.umb.rotation.z=Math.sin(t*1.3+this.ph)*0.05-0.08;
     this.g.position.copy(this.pos);this.g.rotation.y=this.yaw;if(!this.bd.ready&&Math.hypot(this.pos.x-camera.position.x,this.pos.z-camera.position.z)<1.3)this.g.visible=false;/* (only the old 3D stand-in steps out of a close camera: 2026-12-01, the owner: "if i hit x or simply walk to people they disapear". The camera comes within 1.3 m of whoever Miko walks up to or talks with (it pulls in, it swings round to frame them); the drawn body now stays, and only steps out with the camera truly inside it: realize) */
-    this.sayT-=dt;if(dd<3.2&&this.sayT<0){this.sayT=R(16,26);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk))&&!talk.length&&Math.random()<0.6)sayP(this,lineAt(this.pos.x,this.pos.z));}
+    this.sayT-=dt;if(dd<3.2&&this.sayT<0){this.sayT=R(16,26);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk))&&!talk.length&&Math.random()<0.6)sayP(this,S.plainTalk?lineAt(this.pos.x,this.pos.z):poem(this,{x:this.pos.x,z:this.pos.z}));}
     if(this.cam&&Math.random()<dt*0.08&&dd<30){spawn({type:'flash',x:this.pos.x,y:this.pos.y+1.3,z:this.pos.z,life:0.12,t:0});audioQ.push(['shutter',this.pos.x,this.pos.z]);}
     if(this.g.visible&&dd<45)shadowAt(this.pos.x,this.pos.y,this.pos.z,this.umb?0.9:0.55,this.umb?0.9:0.45,this.yaw);
     this.realize(dt,t,dd);

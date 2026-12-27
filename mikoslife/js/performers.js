@@ -4,8 +4,10 @@
 //  fretting hand, an accordion's bellows stretch between the two), and the gear they sit at or paint on (easels and canvases,
 //  stools, a piano, a drum kit), built once per site as one mesh.
 // ============================================================================
-import {THREE,scene,camera,mat,noFilt} from './core.js';
+import {THREE,scene,camera,mat} from './core.js';
+import {laneMesh,LANE} from './lanepaint.js';
 import {Body,PEOPLE,seeded,PropSet,bake,M4,HOOK,LEASH,boneAt,FLAT} from './people.js';
+import {emit as sigEmit} from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") */
 
 const V3=THREE.Vector3,_a=new V3(),_b=new V3(),_c=new V3(),_d=new V3(),_e=new V3(),_X=new V3(),_Y=new V3(),_Z=new V3(),_F=new V3(),_L=new V3(),_U=new V3(0,1,0),_m=new THREE.Matrix4();
 const LM=(o={})=>new THREE.MeshLambertMaterial({vertexColors:true,...o});
@@ -144,35 +146,19 @@ export class Performer{
   get ready(){return this.bd.ready;}
   /* where the body stands: for a seated clip the hips go over the seat, the seat's top under them */
   spot(){const b=this.bd;if(!b.ready)return null;if(!(SEAT_CLIPS.has(this.clip)&&this.o.seat!==false))return [this.x,this.y,this.z];b.seat=new V3(this.x,this.y,this.z);return seatAt(b,this.clip,this.x,this.y,this.z,this.yaw,[]);}
-  update(dt,t){const b=this.bd;if(!b.ready||!this.vis){b.hide();this.on=false;return;}const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z,cd=Math.hypot(this.x-cx,(this.y||0)-cy,this.z-cz);
-    if(cd>this.far){b.hide();this.on=false;return;}const p=this.sp||(this.sp=this.spot());if(!p)return;b.play(this.clip,dt,this.rate);
-    const sw=this.o.sway??0.5,ph=t*1.1+this.ph,bob=this.o.bob?Math.abs(Math.sin(t*this.o.bob+this.ph))*0.025:0;
+  update(dt,t){const ans=this.ans>0?(this.ans-=dt,1):0;/* (Step 4 signals, [New]: answering the horn, hornchain.js: played harder, a bigger sway; counted down out of sight too, or the answer waited for Miko and the next horn went unheard) */const b=this.bd;if(!b.ready||!this.vis){b.hide();this.on=false;return;}const cx=camera.position.x,cy=camera.position.y,cz=camera.position.z,cd=Math.hypot(this.x-cx,(this.y||0)-cy,this.z-cz);
+    if(cd>this.far){b.hide();this.on=false;return;}const p=this.sp||(this.sp=this.spot());if(!p)return;b.play(this.clip,dt,this.rate*(ans?1.8:1));
+    const sw=(this.o.sway??0.5)+(ans?0.9:0),ph=t*1.1+this.ph,bob=this.o.bob?Math.abs(Math.sin(t*this.o.bob+this.ph))*0.025:0;
     this.on=b.show(p[0],p[1]+bob,p[2],this.yaw+Math.sin(ph*0.37)*0.05*sw,cd,Math.sin(ph*0.9)*0.025*sw+(this.pitch||0),Math.sin(ph*0.6)*0.035*sw+(this.roll||0));}/* (pitch, roll: a body swinging on a trapeze) */
   hide(){this.bd.hide();this.on=false;}
 }
-export function updatePerformers(dt,t){for(const p of PERF)if(!p.ext)p.update(dt,t);}/* (the events' own performers are driven by events.js) */
+const MUSIC=/^(gtr|violin|accordion|sax|trumpet|ubass|piano|drum|djembe|electric|bass|flute|harp)/;let musT=0;
+export function updatePerformers(dt,t){for(const p of PERF)if(!p.ext)p.update(dt,t);
+  /* (Step 4 signals) every 6 s, each musician playing in view says so on the bus: music, where, what */
+  if((musT-=dt)<=0){musT=6;for(const p of PERF)if(p.on&&MUSIC.test(p.o.inst||p.clip||''))sigEmit('music',{x:p.x,z:p.z,loud:0.6,range:50,kind:p.o.inst||p.clip,src:'performer'});}}/* (the events' own performers are driven by events.js) */
 
 // ---------------------------------------------------------------- their gear: built once per site, merged
 export function gearMesh(parts){const g=bake(parts);const m=new THREE.Mesh(g,LM());m.matrixAutoUpdate=false;scene.add(m);return m;}
-/* stretched canvases with paintings on them: one atlas of little Montréal scenes, 4 × 2 */
-let ATLAS=null;
-function atlas(){if(ATLAS)return ATLAS;const W=1024,H=512,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');let sd=11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
-  const SK=[['#f4b27a','#e86a5a','#5a4a8a'],['#9ad0f0','#f0e8d0','#f8c890'],['#2a2a5a','#6a4a8a','#f0a060'],['#f8d8a0','#f0a080','#a8c8e0'],['#bcd8e8','#e8e0d0','#d8c0a0'],['#1a2240','#3a3a6a','#c8a060'],['#f0c8a0','#e89070','#8a6a9a'],['#d8e8f0','#a8c8d8','#e8d8b8']];
-  for(let i=0;i<8;i++){const x0=(i%4)*256,y0=Math.floor(i/4)*256,[a,b2,c2]=SK[i],gr=g.createLinearGradient(0,y0,0,y0+256);gr.addColorStop(0,c2);gr.addColorStop(0.55,b2);gr.addColorStop(1,a);g.fillStyle=gr;g.fillRect(x0,y0,256,256);
-    if(i%3===0){g.fillStyle='rgba(255,240,200,0.9)';g.beginPath();g.arc(x0+60+rnd()*130,y0+70+rnd()*40,18+rnd()*14,0,7);g.fill();}
-    const hz=y0+150+rnd()*30;for(let k=0;k<9;k++){const bw=18+rnd()*34,bh=40+rnd()*80,bx=x0+k*28+rnd()*10-10;g.fillStyle=['#5a3a3a','#7a5a4a','#3a3a4a','#8a6a5a','#4a4a5a'][k%5];g.fillRect(bx,hz-bh,bw,bh+120);
-      if(rnd()<0.6){g.beginPath();g.moveTo(bx-3,hz-bh);g.lineTo(bx+bw/2,hz-bh-14-rnd()*12);g.lineTo(bx+bw+3,hz-bh);g.fill();}g.fillStyle='rgba(255,210,120,0.8)';for(let w=0;w<5;w++)if(rnd()<0.5)g.fillRect(bx+3+rnd()*(bw-8),hz-bh+8+rnd()*(bh-10),4,6);}
-    if(i===2||i===5){g.fillStyle='#c8ccd4';g.beginPath();g.ellipse(x0+170,hz-120,26,34,0,Math.PI,0);g.fill();g.fillRect(x0+144,hz-120,52,40);}/* a silver dome (Bonsecours) */
-    for(let k=0;k<260;k++){const px=x0+rnd()*256,py=y0+rnd()*256;g.fillStyle=`rgba(${200+rnd()*55|0},${170+rnd()*70|0},${120+rnd()*90|0},0.18)`;g.fillRect(px,py,6+rnd()*10,2+rnd()*3);}/* brush strokes */
-    g.fillStyle=['#3a5a3a','#6a4a2a','#2a3a5a'][i%3];g.globalAlpha=0.55;g.fillRect(x0,y0+215,256,41);g.globalAlpha=1;g.strokeStyle='#f4efe4';g.lineWidth=5;g.strokeRect(x0+2.5,y0+2.5,251,251);}
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return ATLAS=t;}
-/* canvases: [x, y, z, ry, w, h, pitch, painting index, face sign]; the painting on the side the painter sees */
-export function canvasMesh(list){const pos=[],uv=[],idx=[];const q=new THREE.Quaternion(),e=new THREE.Euler(),v=new V3();
-  for(const [x,y,z,ry,w,h,pi,k,fs] of list){q.setFromEuler(e.set(pi,ry,0,'YXZ'));const u0=(k%4)/4,v0=1-Math.floor((k%8)/4)/2-0.5,n=pos.length/3;
-    for(const [cx,cy] of [[-1,0],[1,0],[1,1],[-1,1]]){v.set(cx*w/2*fs,cy*h,0).applyQuaternion(q);pos.push(x+v.x,y+v.y,z+v.z);uv.push(u0+(cx+1)/2*0.25,v0+cy*0.5);}idx.push(n,n+1,n+2,n,n+2,n+3);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-  g.computeBoundingSphere();const C=g.boundingSphere.center.clone(),r=g.boundingSphere.radius;g.translate(-C.x,-C.y,-C.z);
-  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:atlas(),emissive:0x2a2420,side:THREE.DoubleSide}));m.position.copy(C);scene.add(m);m.updateMatrixWorld();noFilt(m,0.92,0.45,60+r);return m;}/* (2026-12-01, the owner: the street painters' canvases never filtered either, like the art alley's: core.js noFilt; centred so its distance test works) */
 /* a round leather pouf of a stool (h high, r wide), a wooden crate, a piano stool */
 export function stoolParts(P,x,y,z,h=0.5,r=0.215,col=0x6a3a22){P.push([new THREE.CylinderGeometry(r,r*0.96,h-0.05,14),M4(x,y+(h-0.05)/2,z),col],[new THREE.CylinderGeometry(r*0.97,r,0.05,14),M4(x,y+h-0.025,z),0x8a5a36],[new THREE.TorusGeometry(r,0.012,5,16),M4(x,y+h*0.45,z,Math.PI/2,0,0),0xc8a050]);}
 /* an upright piano (its keyboard on the player's side: +z of its frame toward the player) */
@@ -211,4 +197,4 @@ export function paintersGear(list,heightAt,mk){const P=[],cv=[],W=0x9a6a3e,E=new
       Q.setFromEuler(E.set(-0.38,q.face,0,'YXZ'));O.set(0,0.03,-0.015).applyQuaternion(Q);cv.push([bx+O.x,ty+O.y,bz+O.z,q.face,0.38,0.48,-0.38,4+i,-1]);
       mk({x:q.x,y:gy+0.5,z:q.z,gy,yaw:q.face,clip:'paint',inst:'paint',look:{top:0x2a2a30},sway:0.3});
       const sx=tx+fx*0.7,sz=tz+fz*0.7,sy=heightAt(sx,sz);stoolParts(P,sx,sy,sz,0.48,0.2,0x6a2a2a);mk({x:sx,y:sy+0.48,z:sz,gy:sy,yaw:q.face+Math.PI,clip:'sit',sway:0.15,far:60});}});/* a sitter, keeping still for the portrait */
-  if(P.length)gearMesh(P);if(cv.length)canvasMesh(cv);}
+  if(P.length)gearMesh(P);if(cv.length)laneMesh(cv.map((c,i)=>{c[7]=i<5?LANE.sq[i]:LANE.n-5+(i-5)%5;return c;}));}/* (2026-12-26: a picture of its own on each: lanepaint.js) */

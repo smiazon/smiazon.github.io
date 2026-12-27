@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="../../mirror.js"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SILO 5</title>
+<script type="importmap">{"imports":{"three":"../../lib/three.module.js","three/addons/":"../../lib/addons/"}}</script>
+<style>
+  /* one ink, one paper, one red, like the first game. Every word sits on solid ink so the dots never eat it. */
+  :root { --ink: #060603; --paper: #caffef; --dim: #86aca0; --red: #ff1008; --serif: "Didot", "Bodoni 72", "Baskerville", "Big Caslon", Georgia, "Times New Roman", serif; --body: "Baskerville", "Iowan Old Style", Georgia, "Times New Roman", serif; --mono: "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; color: var(--paper); font-family: var(--body); user-select: none; -webkit-user-select: none; }
+  #gl { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; display: block; }
+  body.play #gl { cursor: none; }
+  .screen { position: fixed; inset: 0; display: none; }
+  .screen.on { display: block; }
+  .menu { list-style: none; margin: 0; padding: 0; background: var(--ink); width: max-content; min-width: min(300px, 84vw); max-width: 100%; }
+  .menu li { display: flex; align-items: center; gap: 1.6em; min-height: 46px; padding: .1em .8em .15em; font-size: clamp(21px, 3vh, 29px); line-height: 1.1; color: var(--paper); cursor: pointer; white-space: nowrap; }
+  .menu li .v { margin-left: auto; min-width: 8em; text-align: right; font-style: italic; font-size: .82em; font-variant-numeric: tabular-nums; }
+  .menu li.sel { color: var(--ink); background: var(--paper); }
+  .menu li small { font-style: italic; font-size: .72em; }
+
+  /* the title: one word, one number, a short list. Nothing behind it. */
+  #title .wrap { position: absolute; left: 7vw; top: 50%; transform: translateY(-50%); }
+  #title h1 { margin: 0 0 .62em -.035em; font-family: var(--serif); font-weight: 400; font-size: clamp(64px, min(15.5vh, 13vw), 168px); line-height: .9; letter-spacing: -.01em; white-space: nowrap; color: var(--paper); }
+  #title h1 em { font-style: normal; color: var(--red); margin-left: -.02em; }
+  #title .menu, #end .menu { background: none; min-width: 0; }
+  #title .menu li, #end .menu li { position: relative; padding: 0; min-height: 44px; font-size: clamp(20px, 2.9vh, 27px); color: var(--dim); }
+  #title .menu li.sel, #end .menu li.sel { color: var(--paper); background: none; }
+  #title .menu li::before, #end .menu li::before { content: ''; position: absolute; left: -26px; top: 50%; width: 9px; height: 9px; margin-top: -3px; background: var(--red); opacity: 0; }
+  #title .menu li.sel::before, #end .menu li.sel::before { opacity: 1; }
+  body:not(.dots) #title::before, body:not(.dots) #end.show::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6,6,3,.94) 18%, rgba(6,6,3,0) 62%); }
+
+  .panel { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6,6,3,.55); }
+  .panel > div { width: min(640px, 92vw); max-height: 96vh; background: var(--ink); border: 2px solid var(--paper); padding: 1.9em 0 1.1em; }
+  .panel h2 { margin: 0 36px .45em; font-family: var(--serif); font-weight: 400; font-size: clamp(34px, 5.6vh, 54px); line-height: 1; }
+  .panel p { margin: 0 36px 1.3em; font-size: 19px; line-height: 1.45; max-width: 60ch; }
+  .panel .menu { width: 100%; max-width: none; } .panel .menu li { padding-left: 36px; padding-right: 36px; }
+  /* light and picture: the panel steps aside so you can see what you are doing */
+  .panel > div { overflow: auto; scrollbar-width: none; }
+  #settings.see .panel { background: none; place-items: center start; }
+  #settings.see .panel > div { width: min(430px, 46vw); max-height: 94vh; margin-left: 3vw; padding: 1.3em 0 .7em; }
+  #settings.see h2 { font-size: clamp(26px, 4vh, 38px); margin: 0 26px .4em; }
+  #settings.see .menu li { min-height: clamp(30px, 5.2vh, 42px); font-size: clamp(16px, 2.5vh, 22px); padding-left: 26px; padding-right: 26px; }
+  #settings.see .menu li .v { min-width: 4em; }
+  #warn .panel, #load { background: var(--ink); } #warn .panel > div { border: 0; }
+  #controls dl { display: grid; grid-template-columns: 1fr auto auto; gap: .42em 2em; margin: 0 36px 1.2em; font-size: 18px; line-height: 1.3; }
+  #controls dd { margin: 0; font-style: italic; color: var(--dim); }
+
+  #load .c { position: absolute; left: 6vw; bottom: 9vh; right: 6vw; }
+  #load .n { font-family: var(--serif); font-size: clamp(140px, 48vh, 540px); line-height: .78; letter-spacing: -.03em; color: var(--red); }
+  #load h2 { margin: .4em 0 0; font-family: var(--serif); font-weight: 400; font-size: clamp(30px, 5.6vh, 60px); line-height: 1; }
+  #load p { margin: .5em 0 0; font-size: 20px; font-style: italic; color: var(--dim); min-height: 1.4em; }
+
+  /* dev tools: a workbench, so small type and everything in sight */
+  #dev .box { position: absolute; left: 2vw; top: 50%; transform: translateY(-50%); width: min(980px, 96vw); max-height: 96vh; overflow: auto; scrollbar-width: none; background: var(--ink); border: 2px solid var(--paper); padding: 16px 20px 12px; font: 13px/1.35 var(--mono); }
+  #dev header { display: flex; align-items: baseline; gap: 20px; margin-bottom: 10px; } #dev h2 { margin: 0; font: 400 28px/1 var(--serif); } #dev .msg { flex: 1; color: var(--red); }
+  #dev .cols { display: grid; grid-template-columns: minmax(260px, min(47%, 66vh)) 1fr; gap: 22px; align-items: start; }
+  #dev canvas { display: block; width: 100%; aspect-ratio: 1; margin-top: 8px; border: 1px solid var(--dim); cursor: crosshair; touch-action: none; image-rendering: auto; }
+  #dev section { margin-bottom: 11px; } #dev h3 { margin: 0 0 5px; font: 400 13px/1.2 var(--mono); color: var(--dim); }
+  #dev .row { display: flex; flex-wrap: wrap; gap: 5px; } #dev section .row + .row { margin-top: 5px; }
+  #dev button { font: inherit; color: var(--paper); background: transparent; border: 1px solid var(--dim); border-radius: 0; padding: 5px 9px; min-height: 28px; cursor: pointer; }
+  #dev button:hover, #dev button:focus-visible { border-color: var(--paper); outline: 0; } #dev button.on { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  #dev .nums button { min-width: 36px; } #dev p { margin: 7px 0 0; color: var(--dim); } #dev .foot { margin-top: 2px; }
+  #dev.empty canvas, #dev.empty section:not(:first-child):not(:nth-child(4)) { opacity: .28; pointer-events: none; }
+  #devline { left: 3vw; top: 13vh; white-space: pre; background: var(--ink); padding: .3em .7em; } #devline:empty { display: none; }
+
+  /* what the camera burns into its own picture */
+  #osd { pointer-events: none; font: clamp(12px, 1.7vh, 16px)/1.5 var(--mono); font-variant-numeric: tabular-nums; }
+  #osd > div { position: absolute; }
+  #osd .tl, #osd .tr, #osd .bl, #osd .br { background: var(--ink); padding: .3em .7em .35em; }
+  #osd .tl { left: 3vw; top: 4vh; } #osd .tr { right: 3vw; top: 4vh; text-align: right; } #osd .bl { left: 3vw; bottom: 4vh; } #osd .br { right: 3vw; bottom: 4vh; text-align: right; }
+  #osd .rec::before { content: ''; display: inline-block; width: .62em; height: .62em; background: var(--red); margin-right: .6em; animation: bl 1.6s steps(2, jump-none) infinite; }
+  @keyframes bl { 50% { opacity: .15; } }
+  #dose { display: inline-block; width: 9em; height: .62em; margin-left: .7em; vertical-align: -.02em; border: 1px solid var(--dim); padding: 1px; }
+  #dose i { display: block; height: 100%; width: 0; background: var(--paper); } #dose.hot { border-color: var(--red); } #dose.hot i { background: var(--red); }
+  #sig { display: inline-flex; gap: 2px; align-items: flex-end; height: .95em; margin-left: .6em; } #sig u { width: 3px; background: var(--paper); } #sig u.o { opacity: .3; }
+  #task, #msg { left: 50%; transform: translateX(-50%); text-align: center; max-width: 78vw; font: italic clamp(17px, 2.5vh, 24px)/1.35 var(--body); background: var(--ink); padding: .32em .85em .4em; opacity: 0; }
+  #task { top: 13vh; transition: opacity .6s; } #task.on { opacity: 1; }
+  #msg { bottom: 17vh; transition: opacity .3s; } #msg.on { opacity: 1; }
+  #prompt { left: 50%; top: 50%; opacity: 0; transition: opacity .12s; } #prompt.on { opacity: 1; }
+  #prompt svg { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; transform: rotate(-90deg); overflow: visible; } #prompt circle { fill: none; stroke-width: 3; } #prompt .z { stroke: var(--ink); stroke-width: 8; } #prompt .a { stroke: var(--dim); } #prompt .b { stroke: var(--red); stroke-dasharray: 113; stroke-dashoffset: 113; }
+  #prompt span { position: absolute; left: 34px; top: -1em; white-space: nowrap; background: var(--ink); padding: .2em .7em .3em .3em; font: 19px/1.3 var(--body); } #prompt kbd { font: 600 .84em var(--mono); background: var(--paper); color: var(--ink); padding: .08em .5em; margin-right: .55em; }
+  #slit { inset: 0; opacity: 0; transition: opacity .25s; background: repeating-linear-gradient(180deg, var(--ink) 0 9.2vh, transparent 9.2vh 12.6vh); } #slit.on { opacity: 1; }
+
+  #note .paper { position: absolute; left: 50%; top: 50%; width: min(560px, 88vw); max-height: 86vh; overflow: auto; transform: translate(-50%, -50%) rotate(-.6deg); background: var(--paper); color: var(--ink); padding: 2.4em 2.6em 2em; box-shadow: 0 0 0 6px var(--ink); }
+  #note h3 { margin: 0 0 1.1em; font: 600 14px/1.4 var(--mono); color: #c40a04; } #note pre { margin: 0; white-space: pre-wrap; font: 400 22px/1.45 var(--body); } #note footer { margin-top: 1.4em; font-size: 18px; font-style: italic; }
+  #lost { background: var(--ink); } #lost.on { display: grid; place-items: center; } #lost b { font: 400 clamp(40px, 9vh, 92px)/1.1 var(--serif); color: var(--red); display: block; text-align: center; } #lost small { font-size: 21px; font-style: italic; display: block; text-align: center; margin-top: .5em; }
+  #end .c { position: absolute; left: 7vw; top: 50%; transform: translateY(-50%); max-width: 27ch; opacity: 0; transition: opacity 2.4s; } #end.show .c { opacity: 1; } #end h2 { margin: 0 0 .3em -.035em; font-family: var(--serif); font-weight: 400; font-size: clamp(64px, 15.5vh, 168px); line-height: .9; } #end p { font-size: 20px; line-height: 1.5; margin: 0 0 1.6em; }
+  #fade { position: fixed; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; }
+  @media (max-width: 720px) { .menu li .v { min-width: 6em; } #controls dl { grid-template-columns: 1fr auto; } #controls dd:nth-of-type(2n) { display: none; } #osd .bl, #osd .br { bottom: 2vh; } }
+  @media (max-height: 640px) { .panel > div { padding: 1em 0 .6em; } .panel .menu li { min-height: 36px; font-size: 19px; } #controls dl { font-size: 15px; } .panel p { margin-bottom: .7em; font-size: 17px; } }
+  @media (prefers-reduced-motion: reduce) { #osd .rec::before { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="osd" class="screen">
+  <div id="slit"></div>
+  <div class="tl"><span class="rec">REC</span> <span id="el">00:00:00</span><br><span id="clock"></span></div>
+  <div class="tr"><span id="fl">FLOOR 10</span><br><span id="flname"></span></div>
+  <div class="bl"><span>DOSE</span><span id="dose"><i></i></span><br><span id="sv">0.00 mSv/h</span></div>
+  <div class="br"><span id="inv"></span><br>LINK<span id="sig"></span></div>
+  <div id="devline"></div>
+  <div id="task"></div><div id="msg"></div>
+  <div id="prompt"><svg viewBox="0 0 44 44"><circle class="z" cx="22" cy="22" r="18"/><circle class="a" cx="22" cy="22" r="18"/><circle class="b" id="ring" cx="22" cy="22" r="18"/></svg><span><kbd id="pk">E</kbd><i id="pl" style="font-style:normal"></i></span></div>
+</div>
+<div id="title" class="screen"><div class="wrap"><h1>Silo <em>5</em></h1><ul class="menu" id="mTitle"></ul></div></div>
+<div id="load" class="screen"><div class="c"><div class="n" id="ln">10</div><h2 id="lt"></h2><p id="lp"></p></div></div>
+<div id="note" class="screen"><div class="paper"><h3 id="nh"></h3><pre id="nb"></pre><footer id="nf"></footer></div></div>
+<div id="pause" class="screen"><div class="panel"><div><h2 id="ph">Paused</h2><p id="pp"></p><ul class="menu" id="mPause"></ul></div></div></div>
+<div id="settings" class="screen"><div class="panel"><div><h2>Settings</h2><ul class="menu" id="mSet"></ul></div></div></div>
+<div id="controls" class="screen"><div class="panel"><div><h2>Controls</h2><dl>
+  <dt>Walk</dt><dd>W A S D</dd><dd>left stick</dd><dt>Look</dt><dd>mouse</dd><dd>right stick</dd><dt>Run</dt><dd>Shift</dd><dd>L3 or R2</dd><dt>Crouch, quieter</dt><dd>C or Ctrl</dd><dd>B</dd><dt>Use, hold for machines</dt><dd>E or click</dd><dd>A</dd><dt>Lamp on and off</dt><dd>F</dd><dd>Y</dd><dt>Throw a bolt</dt><dd>G or right click</dd><dd>R1</dd><dt>Dev tools</dt><dd>` or F2</dd><dd></dd><dt>Pause</dt><dd>Esc or P</dd><dd>Start</dd></dl><ul class="menu" id="mCtl"></ul></div></div></div>
+<div id="lost" class="screen"><div><b>No signal</b><small id="lw"></small></div></div>
+<div id="end" class="screen"><div class="c"><h2>Out</h2><p id="et"></p><ul class="menu" id="mEnd"></ul></div></div>
+<div id="warn" class="screen on"><div class="panel"><div><h2>Before you go in</h2><p>SILO 5 has a red sign that flashes for the whole game, sudden loud sounds, and bodies that are not well. Soft flashes fades the sign in and out and never cuts to black. You can change it later in Settings.</p><ul class="menu" id="mWarn"></ul></div></div></div>
+<div id="dev" class="screen"></div>
+<div id="fade"></div>
+<script type="module" src="js/main.js"></script>
+<script type="module" src="rain.js"></script>
+</body>
+</html>

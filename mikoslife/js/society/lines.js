@@ -551,6 +551,8 @@ Object.assign(LINES,{
 "shopTourist":{"greet":["Oh my gosh, a dog! Can I take your picture?","Bonjour! I mean, hello! I mean, woof."],
   "work":["Everything here is so old. I love it.","Is this the oldest street? Every street says it is.","My feet hurt but look at this window.","I'm sending this photo home right now."],
   "dog":["You're my favourite thing in this city."],"bump":["Sorry! I was looking up."]},
+"shopCook":{"greet":["Five minutes of sky, then back to the steam.","Allô, toi. You smell the butter on me."],
+  "work":["All day I feed people I never see. It is a quiet kind of love.","The soup knows when you rush it.","Somebody in there is eating their favourite meal and does not know it yet.","I salt it the way my grandmother forgave people. Slowly."],"dog":["There is a bone with your name on it, if you can spell."],"bump":["Careful, little one, I am mostly flour."]},
 "shopSmoker":{"greet":["Hey. Just getting some air.","Allô, pup."],
   "work":["Five minutes, then back in.","It's so loud in there I can't hear myself think.","The night's young."],"dog":["You don't judge, I like that."],"bump":["Oh, sorry, buddy."]},
 "shopQueuer":{"greet":["Hey, are you in line too?","Oh, hi. The line moves, I promise."],

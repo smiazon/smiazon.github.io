@@ -8,7 +8,7 @@
 //  Never seen through a wall for long: far and out of sight, a friend catches up (warps behind Miko on her own trail).
 //  Draw calls: only the friends within 90 m are shown, each ~15 parts.
 // ============================================================================
-import { THREE, S, scene, camera, angDiff, clamp, damp, SPH, BOX, CYL, CONE, HEMI, figFlat } from './core.js';
+import { THREE, S, scene, camera, angDiff, clamp, damp, SPH, BOX, CYL, CONE, HEMI, figFlat, groundAt } from './core.js';
 import { heightAt } from './world.js';
 import { dog, shadowAt } from './actors.js';
 import { sfx } from './audio.js';
@@ -123,9 +123,11 @@ function make(n) { const g = new THREE.Group(), R = (BUILD[n.species] || BUILD.m
 export function initFriends() { if (root) return; root = new THREE.Group(); root.name = 'questfriends'; scene.add(root); for (const n of NPCS) FRIENDS.set(n.id, make(n)); figFlat(root);/* (2026-12-14, the owner: the people white in Nuit claire by day and night: the friends too, white all over with the ink line, their eyes ink) */ }
 export const friend = id => FRIENDS.get(id);
 export function setMode(id, mode, o = {}) { const f = FRIENDS.get(id); if (!f) return; f.mode = mode; f.tgt = o.tgt || null; f.pace = o.pace || 'walk'; f.lead = o.lead || null; f.spd = o.speed || 0;/* (questplay: a turtle towed by its kite) */ if (mode === 'home') { f.wx = f.n.home[0]; f.wz = f.n.home[1]; } }
-export function place(id, x, z) { const f = FRIENDS.get(id); if (!f) return; f.x = x; f.z = z; f.y = heightAt(x, z); f.v = 0; }
+/* the floor a friend stands on: the ground, or the deck she is up on (a roof park, a bridge) */
+const floorOf = (x, z, y) => { const h = heightAt(x, z); return y > h + 0.3 ? groundAt(x, z, y + 0.35, 0.05) : h; };
+export function place(id, x, z, y) { const f = FRIENDS.get(id); if (!f) return; f.x = x; f.z = z; f.y = y === undefined ? heightAt(x, z) : floorOf(x, z, y); f.v = 0; }
 /* somewhere behind Miko on her own path, at least d metres back (and out of sight if it can be) */
-export function behind(d = 8) { let acc = 0, px = dog.pos.x, pz = dog.pos.z; for (let i = TRAIL.length - 1; i >= 0; i--) { const p = TRAIL[i]; acc += Math.hypot(p[0] - px, p[1] - pz); px = p[0]; pz = p[1]; if (acc >= d) return [px, pz]; }
+export function behind(d = 8) { let acc = 0, px = dog.pos.x, pz = dog.pos.z; for (let i = TRAIL.length - 1; i >= 0; i--) { const p = TRAIL[i]; acc += Math.hypot(p[0] - px, p[1] - pz); px = p[0]; pz = p[1]; if (acc >= d) return [px, pz, p[2]]; }
   return [dog.pos.x - Math.sin(dog.yaw) * d * 0.5, dog.pos.z - Math.cos(dog.yaw) * d * 0.5]; }
 export function onScreen(f, m = 0.05) { _v.set(f.x, f.y + f.s * 0.6, f.z).project(camera); return _v.z < 1 && Math.abs(_v.x) < 1 - m && Math.abs(_v.y) < 1 - m; }
 export const distMiko = f => Math.hypot(f.x - dog.pos.x, f.z - dog.pos.z);
@@ -183,12 +185,12 @@ function animate(f, dt, T) { const R = f.R, st = f.st; const v = f.v, walkK = cl
 
 let tSnd = 0;
 export function tickFriends(dt, T) { if (!root) return; root.visible = !S.indoor;
-  const L = TRAIL[TRAIL.length - 1]; if (!S.indoor && (!L || Math.hypot(L[0] - dog.pos.x, L[1] - dog.pos.z) > 1.2)) { TRAIL.push([dog.pos.x, dog.pos.z]); if (TRAIL.length > 240) TRAIL.shift(); }
+  const L = TRAIL[TRAIL.length - 1]; if (!S.indoor && (!L || Math.hypot(L[0] - dog.pos.x, L[1] - dog.pos.z) > 1.2)) { TRAIL.push([dog.pos.x, dog.pos.z, dog.pos.y]); if (TRAIL.length > 240) TRAIL.shift(); }
   if (S.indoor) return; const cx = camera.position.x, cz = camera.position.z;
   for (const f of FRIENDS.values()) { const near = Math.hypot(f.x - cx, f.z - cz) < 90 || f.mode !== 'home'; f.g.visible = near && Math.hypot(f.x - cx, f.z - cz) < 140 && !f.hide; if (!near) continue;/* (hide: in a bush, questplay's hide and seek) */
     f.look = 0; let w = want(f, dt);
     /* far and not in sight: catch up on her trail */
-    if ((f.mode === 'follow' || f.mode === 'lead' || f.mode === 'face') && distMiko(f) > 28 && !onScreen(f)) { const b = behind(7); place(f.n.id, b[0], b[1]); w = null; }
+    if ((f.mode === 'follow' || f.mode === 'lead' || f.mode === 'face') && distMiko(f) > 28 && !onScreen(f)) { const b = behind(7); place(f.n.id, b[0], b[1], b[2]); w = null; }
     else if (f.mode === 'home' && Math.hypot(f.x - f.n.home[0], f.z - f.n.home[1]) > 30 && !onScreen(f)) { place(f.n.id, f.n.home[0], f.n.home[1]); w = null; }/* (gone home the short way, unseen) */
     let sp = 0; if (w) { const tx = w[0] - f.x, tz = w[1] - f.z, td = Math.hypot(tx, tz); if (td > 0.45) { const a = Math.atan2(tx, tz) + (f.st.weave ? Math.sin(T * 1.7 + f.t) * f.st.weave : 0); f.yaw += angDiff(f.yaw, a) * Math.min(1, dt * 6); sp = Math.min(w[2], td / Math.max(dt, 0.016)); } }
     else if (f.look > 0.5) { const a = Math.atan2(dog.pos.x - f.x, dog.pos.z - f.z); if (Math.abs(angDiff(f.yaw, a)) > 1.2) f.yaw += angDiff(f.yaw, a) * Math.min(1, dt * 2.5); }
@@ -196,7 +198,7 @@ export function tickFriends(dt, T) { if (!root) return; root.visible = !S.indoor
     if (f.st.freeze && sp > 0) { f.frz -= dt; if (f.frz < -1.4) f.frz = 0.7 + Math.random() * 0.6; if (f.frz > 0) sp = 0; else sp *= 1.6; }
     if (f.st.zip && sp > 0) { const z = (T * 1.6 + f.t) % 1; sp *= z < 0.55 ? 2.2 : 0; }
     f.v = damp(f.v, sp, sp > f.v ? 8 : 10, dt); f.x += Math.sin(f.yaw) * f.v * dt; f.z += Math.cos(f.yaw) * f.v * dt;
-    f.y = heightAt(f.x, f.z);
+    f.y = floorOf(f.x, f.z, f.mode === 'follow' || f.mode === 'lead' || f.mode === 'face' ? Math.max(f.y, distMiko(f) < 5 ? dog.pos.y : -99) : f.y);
     /* sitting (Lin), a hop, the pigeon's flight */
     f.sit = damp(f.sit, f.st.sitter && f.v < 0.15 && (f.mode === 'face' || f.mode === 'call' || f.mode === 'home' || f.mode === 'wait') ? 1 : 0, 3, dt);
     if (f.st.flier) { const fly = f.mode === 'call' && distMiko(f) > 2.6 ? 3.5 : f.v > 2.2 ? 1.2 : 0; f.air = damp(f.air, fly, 2.5, dt); }

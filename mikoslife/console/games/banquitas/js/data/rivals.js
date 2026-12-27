@@ -1,0 +1,19 @@
+// The people on the other end of the line: seven invented managers, each with a squad, a mood, a form and something to say.
+import { P, bestEleven, byId, teamOvr } from './db.js';
+import { RNG } from '../core/rng.js';
+const K = (c1, c2, pattern, shorts, num, trim) => ({ c1, c2, pattern, shorts, socks: c1, num, trim });
+export const RIVALS = [
+  { id: 'r0', tag: 'hotdog_steve', club: 'Relish FC', short: 'REL', lvl: 66, form: '4-4-2', style: 'direct', from: 'Verdun', icon: 'star', kit: K('#f2d23c', '#b8253a', 'halves', '#b8253a', '#26262c', '#b8253a'), say: ['i just got a new controller go easy', 'my cousin says i should pass more', 'is offside on??'], win: ['BEGINNERS LUCK. mine'], lose: ['ok wow', 'gg i had to eat dinner anyway'] },
+  { id: 'r1', tag: 'mamie.lucille', club: 'Lucille United', short: 'LUC', lvl: 70, form: '5-3-2', style: 'deep', from: 'Hochelaga', icon: 'flower', kit: K('#c8508a', '#f4f0e6', 'thin', '#f4f0e6', '#ffffff', '#f4f0e6'), say: ['Hello dear. Are we starting?', 'I play this while the bread rises.', 'My goalkeeper is a hippo. Good luck.'], win: ['Eat something next time dear.'], lose: ['Very nice. I raised five boys, I can lose.'] },
+  { id: 'r2', tag: 'xX_Lachine_Xx', club: 'Canal Killers', short: 'KIL', lvl: 74, form: '4-3-3', style: 'press', from: 'Lachine', icon: 'bolt', kit: K('#26262c', '#a8c84a', 'chevron', '#26262c', '#a8c84a', '#a8c84a'), say: ['ez', 'i press the whole game btw', 'dont quit when its 3 0'], win: ['ez ez ez', 'uninstall'], lose: ['LAG', 'my dog sat on the pad'] },
+  { id: 'r3', tag: 'theo_plays', club: 'Slow Trains', short: 'SLO', lvl: 76, form: '4-2-3-1', style: 'patient', from: 'Saint Henri', icon: 'moon', kit: K('#58b4d8', '#ffffff', 'hoops', '#1d3566', '#1d3566', '#ffffff'), say: ['hey, good luck', 'i only play in the evening', 'nice kit'], win: ['good game, you were close'], lose: ['that second one was beautiful'] },
+  { id: 'r4', tag: 'Captain.Gigi', club: 'Port Side Eleven', short: 'PSE', lvl: 79, form: '4-3-3', style: 'wide', from: 'Old Port', icon: 'anchor', kit: K('#f4f0e6', '#2f6fb0', 'sleeves', '#2f6fb0', '#2f6fb0', '#2f6fb0'), say: ['Ferry leaves in 12 minutes, be quick', 'I run the wings. You have been told.', 'My left winger eats the best fries'], win: ['All aboard!'], lose: ['Man overboard. Rematch?'] },
+  { id: 'r5', tag: 'silent_owl', club: 'Night Shift', short: 'NGT', lvl: 82, form: '3-5-2', style: 'patient', from: 'Griffintown', icon: 'eye', kit: K('#5a3f8c', '#26262c', 'centre', '#26262c', '#f4f0e6', '#f4f0e6'), say: ['...', 'ready', '.'], win: ['.'], lose: ['well played.'] },
+  { id: 'r6', tag: 'NONNA_GOL', club: 'Real Mile End', short: 'RME', lvl: 86, form: '4-1-2-1-2', style: 'press', from: 'Mile End', icon: 'crown', kit: K('#ffffff', '#e0a82e', 'sash', '#ffffff', '#26262c', '#e0a82e'), say: ['41 games, 0 losses', 'You brought a pug?', 'I have the giraffe card. Yes, that one.'], win: ['42.'], lose: ['Nobody will believe you.'] },
+];
+/** the squad behind the name, and how it has been going lately. Different every day it is asked for */
+export function squadOf(r, bump = 0) {
+  const R = new RNG(r.id + 'v3'), l = Math.min(88, r.lvl + bump), pool = P.filter((p) => Math.abs(p.ovr - l) <= 6 + (l > 80 ? 4 : 0) && (l > 80 || !p.legend)), pick = pool.map((p) => [R.next(), p]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); let ids = bestEleven(pick.slice(0, 34).map((p) => p.id), r.form); const miss = ids.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0); for (const i of miss) { const f = P.find((p) => !ids.includes(p.id) && Math.abs(p.ovr - l) < 12); ids[i] = f.id; } const used = new Set(ids); return { eleven: ids, bench: pick.filter((p) => !used.has(p.id)).slice(0, 7).map((p) => p.id), ovr: teamOvr(ids) };
+}
+export const FORMS = { r0: 'LLWLD', r1: 'DDWDL', r2: 'WLWWL', r3: 'WDWLW', r4: 'WWLWD', r5: 'WWWDW', r6: 'WWWWW' };
+export { byId };

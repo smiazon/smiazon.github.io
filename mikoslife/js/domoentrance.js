@@ -190,6 +190,7 @@ function openBuilding(gy) {
     Pp.splice(best + 1, 0, ...ins); DE.notchN++; }
   // her walk: the lobby is floor (the drawn-wall stop and the "never into a building" rule leave it be); its own walls are colliders
   const wk = coreWorld.walkable; coreWorld.walkable = (x, z, ox2, oz2, y) => (!S.indoor && inLobby(x, z) && (y === undefined || Math.abs(y - DE.gy) < 1)) ? true : wk(x, z, ox2, oz2, y);
+  const nh = coreWorld.noseHit; if (nh) coreWorld.noseHit = (x, y, z, fx, fz, len) => inLobby(x, z, 0.8) ? null : nh(x, y, z, fx, fz, len);
   const bb = coreWorld.bodyBlocked; if (bb) coreWorld.bodyBlocked = (x, y, z, dx, dz, r) => (inLobby(x, z, 0.3) && inLobby(x + dx, z + dz, 0.3)) ? false : bb(x, y, z, dx, dz, r);
 }
 
@@ -304,7 +305,7 @@ function dressLobby() {
   for (const s of [-1, 1]) tbox(T, 0.1, 2.3, 0.08, EX + s * (EW + 0.05), 1.15, -LD + 0.04, STL, 0xffffff, 0.6);
   tbox(T, 2 * EW + 0.3, 0.1, 0.08, EX, 2.31, -LD + 0.04, STL, 0xffffff, 0.6);
   ibox(D, 0.4, 0.16, 0.03, EX, 2.55, -LD + 0.015, 0x1a1b1d); aquad(E, 0.3, 0.12, EX, 2.55 + FL(EX, -LD), -LD + 0.032, FLR);
-  for (const [g, s] of DE.lifts) { g.remove(g.children[0]); const F = []; tbox(F, EW, 2.2, 0.04, s * EW / 2, 1.1, 0, STL, 0xffffff, 0.62); tbox(F, 0.01, 2.2, 0.045, s * 0.004, 1.1, 0, STL, 0x6a6660, 0.5); g.add(new THREE.Mesh(merge(F), DE.tmat || (DE.tmat = new THREE.MeshBasicMaterial({ map: lobbyAtlas(), vertexColors: true })))); }
+  for (const [g, s] of DE.lifts) { g.remove(g.children[0]); const F = []; tbox(F, EW, 2.2, 0.04, s * EW / 2, 1.1, 0, STL, 0xffffff, 0.62); tbox(F, 0.01, 2.2, 0.045, s * 0.004, 1.1, 0, STL, 0x6a6660, 0.5); g.add(new THREE.Mesh(merge(F), DE.tmat || (DE.tmat = new THREE.MeshBasicMaterial({ map: lobbyAtlas(), vertexColors: true })))); DE.tmat.userData.noSign = 1; }
   // ---- the mailboxes' numbered doors; under them the blue recycling bin
   tq(T, 1.8, 1.2, 0, -H, GW - 0.085, 1.15, -1.7, MBX, 0xffffff, 0.55);
   ibox(D, 0.34, 0.52, 0.42, GW - 0.27, 0.26, -2.3, 0x1f5fa8, 0.5); ibox(D, 0.36, 0.04, 0.44, GW - 0.27, 0.54, -2.3, 0x1a4f8c, 0.5); ibox(D, 0.005, 0.12, 0.12, GW - 0.442, 0.3, -2.3, 0xe8eef4, 0.7);
@@ -331,7 +332,7 @@ function dressLobby() {
   // ---- the desk: a fluted walnut front, a tray of letters
   for (let v = -1.95; v > -3.56; v -= 0.07) ibox(D, 0.025, 0.96, 0.035, -GW + 0.765, 0.49, v, ((v * 100) | 0) % 2 ? 0x5c3a22 : 0x6e4630, 0.42);
   ibox(D, 0.22, 0.03, 0.3, -GW + 0.4, 1.085, -3.2, 0x1e1f21); ibox(D, 0.2, 0.02, 0.26, -GW + 0.4, 1.105, -3.2, 0xf2ede2, 0.65);
-  const tmat = DE.tmat || (DE.tmat = new THREE.MeshBasicMaterial({ map: lobbyAtlas(), vertexColors: true }));
+  const tmat = DE.tmat || (DE.tmat = new THREE.MeshBasicMaterial({ map: lobbyAtlas(), vertexColors: true })); tmat.userData.noSign = 1;/* (the whole lobby on one picture: core.js signNote) */
   const dm = new THREE.Mesh(merge(D), DE.inl), tm = new THREE.Mesh(merge(T), tmat), em = new THREE.Mesh(merge(E), DE.lit); dm.name = 'domoDress'; tm.name = 'domoDressT'; em.name = 'domoDressLit';
   for (const m of [dm, tm, em]) { m.userData.noFig = true; grp.add(m); DE.inner.push(m); }
   // ---- colliders round the bike and the plants (bench, desk, mailboxes and the back plant already have theirs)

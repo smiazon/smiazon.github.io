@@ -171,7 +171,7 @@ const SPEED = [0.5, 0.7, 1, 1.4, 2], SPN = ['Slowest', 'Slow', 'Normal', 'Fast',
 const set = (k, v) => { C[k] = v; save(); apply(); };
 export const CTL_SETTINGS = [
   { id: 'look', name: 'Look speed', vals: SPEED, lab: spl, get: () => SPEED.includes(C.look) ? C.look : 1, set: v => set('look', v) },
-  { id: 'stick', name: 'Stick speed', vals: SPEED, lab: spl, get: () => SPEED.includes(C.stick) ? C.stick : 1, set: v => set('stick', v) },
+  { id: 'stick', name: 'Stick speed', when: () => { try { return C.stick !== 1 || [...navigator.getGamepads()].some(Boolean); } catch (e) { return false; } },/* (only with a pad plugged in) */ vals: SPEED, lab: spl, get: () => SPEED.includes(C.stick) ? C.stick : 1, set: v => set('stick', v) },
   { id: 'inv', name: 'Invert look', vals: [false, true], lab: v => v ? 'On' : 'Off', get: () => C.inv, set: v => set('inv', v) },
   { id: 'runT', name: 'Run', vals: [false, true], lab: v => v ? 'Tap on, tap off' : 'Hold', get: () => C.runT, set: v => set('runT', v) },
   { id: 'subs', name: 'Subtitles', vals: ['s', 'm', 'l', 'xl'], lab: v => ({ s: 'Small', m: 'Normal', l: 'Large', xl: 'Largest' })[v], get: () => C.subs, set: v => set('subs', v) },

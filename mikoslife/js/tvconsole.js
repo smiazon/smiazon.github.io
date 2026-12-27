@@ -16,6 +16,8 @@ import { catalog } from './tv/catalog.js';
 import { STUDIOS, studioName, drawIntro } from './tv/studios.js';
 import { createSynth } from './tv/sfx.js';
 import { paintCover } from './tv/covers.js';
+import { titleSong } from './tv/titles.js';
+let wasTT = false;
 export function createConsole(canvas, audio, host = {}) {
   const LW = 384, LH = 216, c = canvas.getContext('2d'); let SC = 2;
   const R = (a, b) => a + Math.random() * (b - a), RI = n => (Math.random() * n) | 0;
@@ -768,7 +770,9 @@ export function createConsole(canvas, audio, host = {}) {
     resize(s) { const w = Math.round(LW * s), h = Math.round(LH * s); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; skyC = null; } SC = w / LW; redraw = true; },
     // true: the picture changed (home.js uploads the texture only then)
     update(dt, focused) { dt = clamp(+dt || 0, 0, .05); lastDt = dt; frame++; synth.tick(); if (focused !== focusedNow) { focusedNow = focused; redraw = true; }
-      if (synth.music.on && !(state === 'game' && mode === 'play' && focused)) synth.music.stop();
+      /* (2026-12-26, the owner: music for the main menu of every game) the title, the pause and the last score have the game's own title loop (tv/titles.js); the play has its own */
+      const tt = state === 'game' && focused && (mode === 'title' && titleT > .25 || mode === 'pause' || mode === 'over' && overT > 1.4);
+      if (tt) synth.music.play(titleSong(cur.id)); else if (synth.music.on && (!(state === 'game' && mode === 'play' && focused) || wasTT)) synth.music.stop(); wasTT = tt;
       if (state === 'game' && !focused && mode === 'play') { mode = 'pause'; redraw = true; for (const k in held) held[k] = false; }
       const frozen = state === 'game' && (mode === 'pause' || (!focused && mode !== 'title' && mode !== 'intro'));
       const live = GD.on || GD.t > 0 || ov || toast || TQ.length; if (frozen && !live) { if (!redraw) return false; lastDt = 0; draw(focused); redraw = false; return true; }

@@ -2,12 +2,18 @@
 //  Animated details: La Joute's ring of fire rising through mist, riders on the
 //  MTL Zipline, and the Amphi-Bus driving off the quay into the river and back.
 // ============================================================================
-import { THREE, scene, PI, TAU, glowTex, blobTex, PSys, S, camera } from './core.js';
+import { THREE, scene, PI, TAU, glowTex, blobTex, PSys, S, camera, VIBE } from './core.js';
 import { Body, seeded, FLAT } from './people.js';
 import { DETAILS, heightAt } from './world.js';
+import { TOD } from './daytime.js';
 const groundY = (x, z) => heightAt(x, z);
 import { mergeParts } from './boats.js';
 
+/* (2026-12-24, Step 2 nature, the owner: "perfect the nature vibe") HOW DARK THE SKY IS, 0 by day to 1 by night, for every light beam that
+   crosses it (Place Ville Marie's beacon, the island stage here, the festival's rig in festival.js): a beam is lit dust, and a day sky
+   drowns it. Nothing until the golden hour is over, all of it by the end of the blue hour. A look that keeps its own sky at any hour goes
+   by that sky. S.noNature56: the beams at any hour, as before */
+export function skyDark() { if (S.noNature56) return 1; const d = S.dayK || 0; if (VIBE.day ? d <= 0.45 : d > 0.45) return VIBE.day ? 0 : 1; const t = Math.max(0, Math.min(1, (0.42 - d) / 0.3)); return t * t * (3 - 2 * t); }
 let ready = false, T = 0, fire = null, mist = null, riders = [], bus = null, cyc = null;
 const V3 = THREE.Vector3;
 function build() {
@@ -89,13 +95,14 @@ export function updateDetails(dt) {
     else { x = ex + (lx - ex) * Math.min(1, (t - 72) / 14); z = ez + (lz - ez) * Math.min(1, (t - 72) / 14); y = A.ly + 0.2; hd = Math.atan2(lx - ex, lz - ez); }
     bus.g.position.set(x, y, z); bus.g.rotation.y = hd;
   }
-  // the Clock Tower keeps real (local) time
-  if (DETAILS.clockHands) { const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60; for (const c of DETAILS.clockHands) { c.minute.rotation.z = -m / 60 * TAU; c.hour.rotation.z = -h / 12 * TAU; } }
+  // the Clock Tower keeps the game's own hour (2026-12-26: it showed the computer's)
+  if (DETAILS.clockHands) { const h = TOD.h % 12, m = (TOD.h % 1) * 60; for (const c of DETAILS.clockHands) { c.minute.rotation.z = -m / 60 * TAU; c.hour.rotation.z = -h / 12 * TAU; } }
   // cyclists riding the Commune bike path
   if (cyc) for (const c of cyc) { c.s += c.v * dt * c.dir; const L = c.L; if (c.s > L) { c.s = L; c.dir = -1; } if (c.s < 0) { c.s = 0; c.dir = 1; } const p = c.at(c.s), q = c.at(c.s + 0.5 * c.dir); c.g.position.set(p[0], p[2], p[1]); c.g.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]); c.ph += dt * c.v * 2.2; c.crank.rotation.x = c.ph;
     if (c.bd) { const b = c.bd, y = c.g.rotation.y, cd = Math.hypot(p[0] - camera.position.x, p[1] - camera.position.z);/* flat (chars2d.js): the rider drawn pedalling, the stand-in figure gone */
       if (b.ready && cd < 160) { if (c.parts[0].visible) for (const m of c.parts) m.visible = false; b.play('cycle', dt, c.v * 2.2 / TAU * 0.8); b.show(p[0] - Math.sin(y) * 0.12, p[2] - 0.04, p[1] - Math.cos(y) * 0.12, y, cd); } else b.hide(); } }
   // Place Ville Marie's beacon: one slow turn every ~50 s
+  const dk = skyDark();
   if (DETAILS.concert) { const C = DETAILS.concert; C.t += dt; if (!C.I) concertInst(C); const I = C.I;
     // a show in scenes: every 8 s a new palette and a new move
     const PAL = [[0.85, 0.92, 0.55], [0.5, 0.58, 0.95], [0.0, 0.08, 0.14], [0.75, 0.83, 0.15], [0.55, 0.6, 0.0]];
@@ -103,13 +110,17 @@ export function updateDetails(dt) {
     for (let i = 0; i < C.beams.length; i++) { const b = C.beams[i];
       b.o.rotation.y = b.pan + Math.sin(C.t * b.sp * (fast ? 2.2 : 1) + b.ph) * b.amp;
       b.o.rotation.x = b.tilt + Math.sin(C.t * b.sp * 0.8 + b.ph * 1.3) * 0.28;
-      const h = pal[i % pal.length]; _cc.setHSL(h, 0.95, 0.58); const a = 0.32 + 0.38 * (fast ? beat : (0.5 + 0.5 * Math.sin(C.t * 1.3 + b.ph)));
+      const h = pal[i % pal.length]; _cc.setHSL(h, 0.95, 0.58); const a = (0.32 + 0.38 * (fast ? beat : (0.5 + 0.5 * Math.sin(C.t * 1.3 + b.ph)))) * dk;
       b.o.updateMatrix(); I.beam.setMatrixAt(i, b.o.matrix); I.fx.setMatrixAt(i, b.o.matrix); I.beam.setColorAt(i, _cc.multiplyScalar(a)); I.fx.setColorAt(i, _cc.setHSL(h, 0.8, 0.8)); }
     for (const m of [I.beam, I.fx]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
-    const flash = sc === 2 || sc === 4; for (const s of C.strobes) s.visible = flash && Math.random() < 0.35;
-    C.haze.forEach((s, i) => { s.material.color.setHSL(pal[i % pal.length], 0.9, 0.5); s.material.opacity = 0.18 + 0.2 * beat; });
+    I.beam.visible = dk > 0.004;/* (by day the stage plays on, its beams unseen) */
+    const flash = (sc === 2 || sc === 4) && dk > 0.3; for (const s of C.strobes) s.visible = flash && Math.random() < 0.35;
+    C.haze.forEach((s, i) => { s.material.color.setHSL(pal[i % pal.length], 0.9, 0.5); s.material.opacity = (0.18 + 0.2 * beat) * dk; s.visible = dk > 0.004; });
     if (Math.random() < dt * 3) { const k = Math.floor(Math.random() * C.bulbs.length), b = C.bulbs[k]; b.visible = !b.visible; I.bulb.setMatrixAt(k, b.visible ? b.matrix : _zero); I.bulb.instanceMatrix.needsUpdate = true; } }
-  if (DETAILS.pvm) { DETAILS.pvm.beams.rotation.y += dt * TAU / 50; DETAILS.pvm.beams.visible = !S.cine; }
+  if (DETAILS.pvm) { DETAILS.pvm.beams.rotation.y += dt * TAU / 50; DETAILS.pvm.beams.visible = !S.cine && dk > 0.004;
+    /* (2026-12-24, Step 2 nature: the beacon's beams swept a midday sky over the whole town. They come up with the dark now) */
+    if (!DETAILS.pvm.k) { const m = DETAILS.pvm.beams.children[0].children[0].material; DETAILS.pvm.k = m.uniforms.uDk = { value: 1 }; m.fragmentShader = 'uniform float uDk;' + m.fragmentShader.replace('*0.07', '*0.07*uDk'); m.needsUpdate = true; }
+    DETAILS.pvm.k.value = dk; }
   // Cité Mémoire: each wall holds a scene ~10 s, then dissolves into the next
   const SC = DETAILS.citeScenes; if (SC && DETAILS.proj) for (const pl of DETAILS.proj) {
     const u = pl.material.uniforms, d = pl.userData; if (d.film) continue;/* (this wall is showing a film now) */ d.t += dt; const ph = d.t % 12;

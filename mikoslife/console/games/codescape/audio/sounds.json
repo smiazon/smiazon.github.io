@@ -1,0 +1,342 @@
+{
+ "step_stone1": {
+  "d": 0.172,
+  "loop": false
+ },
+ "step_grass1": {
+  "d": 0.273,
+  "loop": false
+ },
+ "step_sand1": {
+  "d": 0.2152,
+  "loop": false
+ },
+ "step_wood1": {
+  "d": 0.2299,
+  "loop": false
+ },
+ "step_stone2": {
+  "d": 0.1735,
+  "loop": false
+ },
+ "step_grass2": {
+  "d": 0.2749,
+  "loop": false
+ },
+ "step_sand2": {
+  "d": 0.2153,
+  "loop": false
+ },
+ "step_wood2": {
+  "d": 0.2322,
+  "loop": false
+ },
+ "step_stone3": {
+  "d": 0.1698,
+  "loop": false
+ },
+ "step_grass3": {
+  "d": 0.2752,
+  "loop": false
+ },
+ "step_sand3": {
+  "d": 0.22,
+  "loop": false
+ },
+ "step_wood3": {
+  "d": 0.2233,
+  "loop": false
+ },
+ "jump": {
+  "d": 0.2414,
+  "loop": false
+ },
+ "land": {
+  "d": 0.2912,
+  "loop": false
+ },
+ "swing1": {
+  "d": 0.2863,
+  "loop": false
+ },
+ "hit1": {
+  "d": 0.2838,
+  "loop": false
+ },
+ "swing2": {
+  "d": 0.2838,
+  "loop": false
+ },
+ "hit2": {
+  "d": 0.2866,
+  "loop": false
+ },
+ "swing3": {
+  "d": 0.2833,
+  "loop": false
+ },
+ "hit3": {
+  "d": 0.331,
+  "loop": false
+ },
+ "hit_big": {
+  "d": 0.9605,
+  "loop": false
+ },
+ "bow": {
+  "d": 0.2626,
+  "loop": false
+ },
+ "arrow_hit": {
+  "d": 0.3087,
+  "loop": false
+ },
+ "zap": {
+  "d": 0.5631,
+  "loop": false
+ },
+ "cast": {
+  "d": 1.4662,
+  "loop": false
+ },
+ "hurt1": {
+  "d": 0.2424,
+  "loop": false
+ },
+ "hurt2": {
+  "d": 0.3051,
+  "loop": false
+ },
+ "die": {
+  "d": 3.159,
+  "loop": false
+ },
+ "foe_die1": {
+  "d": 1.2522,
+  "loop": false
+ },
+ "foe_die2": {
+  "d": 1.2525,
+  "loop": false
+ },
+ "super": {
+  "d": 2.5994,
+  "loop": false
+ },
+ "warp": {
+  "d": 2.0674,
+  "loop": false
+ },
+ "chop1": {
+  "d": 0.3891,
+  "loop": false
+ },
+ "mine1": {
+  "d": 0.577,
+  "loop": false
+ },
+ "chop2": {
+  "d": 0.3938,
+  "loop": false
+ },
+ "mine2": {
+  "d": 0.572,
+  "loop": false
+ },
+ "chop3": {
+  "d": 0.3831,
+  "loop": false
+ },
+ "mine3": {
+  "d": 0.4766,
+  "loop": false
+ },
+ "tree_fall": {
+  "d": 3.033,
+  "loop": false
+ },
+ "rock_break": {
+  "d": 1.5082,
+  "loop": false
+ },
+ "splash": {
+  "d": 0.8838,
+  "loop": false
+ },
+ "reel": {
+  "d": 0.924,
+  "loop": false
+ },
+ "cook": {
+  "d": 1.6734,
+  "loop": false
+ },
+ "forge1": {
+  "d": 0.6454,
+  "loop": false
+ },
+ "forge2": {
+  "d": 0.7189,
+  "loop": false
+ },
+ "coin": {
+  "d": 0.4952,
+  "loop": false
+ },
+ "pickup": {
+  "d": 0.3115,
+  "loop": false
+ },
+ "drop": {
+  "d": 0.3089,
+  "loop": false
+ },
+ "door": {
+  "d": 1.1358,
+  "loop": false
+ },
+ "chest": {
+  "d": 1.551,
+  "loop": false
+ },
+ "decode": {
+  "d": 1.5431,
+  "loop": false
+ },
+ "rare": {
+  "d": 2.8284,
+  "loop": false
+ },
+ "level": {
+  "d": 2.3492,
+  "loop": false
+ },
+ "quest": {
+  "d": 3.3488,
+  "loop": false
+ },
+ "type1": {
+  "d": 0.0647,
+  "loop": false
+ },
+ "type2": {
+  "d": 0.0634,
+  "loop": false
+ },
+ "type3": {
+  "d": 0.0647,
+  "loop": false
+ },
+ "type4": {
+  "d": 0.0644,
+  "loop": false
+ },
+ "ui_move": {
+  "d": 0.07,
+  "loop": false
+ },
+ "ui_ok": {
+  "d": 0.3889,
+  "loop": false
+ },
+ "ui_back": {
+  "d": 0.2596,
+  "loop": false
+ },
+ "ui_no": {
+  "d": 0.2841,
+  "loop": false
+ },
+ "ui_open": {
+  "d": 0.4366,
+  "loop": false
+ },
+ "ui_close": {
+  "d": 0.3526,
+  "loop": false
+ },
+ "car_door": {
+  "d": 0.8288,
+  "loop": false
+ },
+ "car_start": {
+  "d": 2.0563,
+  "loop": false
+ },
+ "skid": {
+  "d": 1.3218,
+  "loop": false
+ },
+ "crash1": {
+  "d": 1.2294,
+  "loop": false
+ },
+ "crash2": {
+  "d": 1.1939,
+  "loop": false
+ },
+ "horn": {
+  "d": 0.8986,
+  "loop": false
+ },
+ "boom": {
+  "d": 2.4,
+  "loop": false
+ },
+ "whoosh": {
+  "d": 0.7031,
+  "loop": false
+ },
+ "thunder": {
+  "d": 4.2838,
+  "loop": false
+ },
+ "roar": {
+  "d": 3.9,
+  "loop": false
+ },
+ "l_fire": {
+  "d": 9.0,
+  "loop": true
+ },
+ "l_water": {
+  "d": 11.0,
+  "loop": true
+ },
+ "l_sea": {
+  "d": 18.0,
+  "loop": true
+ },
+ "l_wind": {
+  "d": 13.0,
+  "loop": true
+ },
+ "l_birds": {
+  "d": 17.0,
+  "loop": true
+ },
+ "l_crickets": {
+  "d": 11.0,
+  "loop": true
+ },
+ "l_rain": {
+  "d": 8.0,
+  "loop": true
+ },
+ "l_engine": {
+  "d": 4.0,
+  "loop": true
+ },
+ "l_siren": {
+  "d": 5.2,
+  "loop": true
+ },
+ "l_hum": {
+  "d": 8.0,
+  "loop": true
+ },
+ "l_crowd": {
+  "d": 15.4,
+  "loop": true
+ }
+}

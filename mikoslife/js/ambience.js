@@ -8,6 +8,7 @@ import { list as listMedia } from './media.js';
 import { AU, sfx } from './audio.js';
 import { S } from './core.js';
 import { soundProbe, SOUND_BEDS, nearestSeg, WATER, zoneAt } from './world.js';
+import { emit as sigEmit } from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") */
 
 /* the loudness of the old town, after the acoustic survey the owner gave (Old Port & Cité du Multimédia sound map):
    arterial traffic on McGill, Saint-Antoine and Berri is the loudest (72–82 dBA), Rue de la Commune and Saint-Paul are busy corridors,
@@ -84,6 +85,7 @@ function oneShot(id, fallback, x, z, vol = 0.8) {
   sfx(fallback, x, z);
 }
 
+let bedT = 1;
 export function updateAmbience(dt, x, z, y) {
   if (!AU.ctx) return;
   if (!found) discover();
@@ -103,6 +105,7 @@ export function updateAmbience(dt, x, z, y) {
      so a sound with a recording is never doubled by its synth (the recorded bed wins) */
   AU.water = SYN.water; AU.traffic = SYN.traffic * todBed('traffic'); AU.highway = SYN.highway * todBed('highway'); AU.crowd = SYN.crowd * todBed('plaza'); AU.crickets = SYN.crickets ? mainCrickets : 0;
   // recorded beds: crossfade toward the map weights; keep the total sensible where several overlap
+  if ((bedT += dt) >= 0.1) { const dt = bedT; bedT = 0;/* (2026-12-25, the owner: "minimum 60fps") ten times a second: every level eases over 0.8 s, and telling the sound engine sixty times a second cost 2 ms a frame */
   const t = AU.ctx.currentTime; let tot = 0;
   for (const id in beds) tot += W[id] * BED_INFO[id].gain;
   const norm = tot > 1.3 ? 1.3 / tot : 1;
@@ -115,10 +118,10 @@ export function updateAmbience(dt, x, z, y) {
     b.g.gain.setTargetAtTime(target, t, 0.8);
     if (target > 0.004) { b.quiet = 0; if (b.el.paused) { if (isFinite(b.el.duration) && b.el.duration > 30) b.el.currentTime = Math.random() * (b.el.duration - 20); b.el.play().catch(() => {}); } }
     else if ((b.quiet += dt) > 8 && !b.el.paused) b.el.pause();      // silent for a while: stop streaming it
-  }
+  } }
   // the cruise ship sounds its horn now and then when you're near the terminal
   hornT -= dt; if (W.port > 0.25 && hornT <= 0 && !AU.indoor) { hornT = 70 + Math.random() * 80; let sh = null, sd = 1e9; for (const q of WATER.ships || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < sd) { sd = d; sh = q; } }
-    if (sh) sfx('shiphorn', sh[0], sh[1], { range: 600 }); else oneShot('ship_horn', 'shiphorn', x, z, 0.9 * W.port + 0.1); }/* (from the ship itself, heard across the basin) */
+    if (sh) { sfx('shiphorn', sh[0], sh[1], { range: 600 }); sigEmit('ship_horn', { x: sh[0], z: sh[1], loud: 1, src: 'cruise ship' }); } else oneShot('ship_horn', 'shiphorn', x, z, 0.9 * W.port + 0.1); }/* (Step 4 signals: the horn says so on the bus, from the ship) *//* (from the ship itself, heard across the basin) */
 }
 
 // the sound map for the M map: dominant bed per 10 m cell, built in slices so the game never stalls

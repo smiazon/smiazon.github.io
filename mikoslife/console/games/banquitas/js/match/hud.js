@@ -1,0 +1,43 @@
+// What is drawn over the match: the score, the clock, who has the ball, how hard he will hit it, and the little map.
+import { S } from '../core/save.js';
+import { L, W, BOX } from './pitch.js';
+import { CAP } from './controls.js';
+import { MOVES } from './skills.js';
+const el = (t, c, p, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; p?.append(e); return e; };
+export const cap = (k) => `<kbd>${CAP(k)}</kbd>`;
+import { SFX } from '../core/sound.js';
+import { BALL } from '../ui/kit.js';
+const pad2 = (n) => String(n | 0).padStart(2, '0');
+export class Hud {
+  constructor(root) { this.root = root; }
+  open(g) {
+    this.g = g; const r = this.root; r.innerHTML = ''; r.className = 'on'; const [a, b] = g.teams, chip = (k) => `<i style="background:${k.c1}"></i><i style="background:${k.pattern === 'plain' ? k.shorts : k.c2}"></i>`; this.bug = el('div', 'bug', r, `<b class="ck">00:00</b><span class="tm">${a.short}<em>${chip(a.kit)}</em></span><b class="sc">0 - 0</b><span class="tm r"><em>${chip(b.kit)}</em>${b.short}</span><u class="ex"></u>`); this.ck = this.bug.querySelector('.ck'); this.sc = this.bug.querySelector('.sc'); this.ex = this.bug.querySelector('.ex');
+    this.me = el('div', 'nm', r, '<span class="no"></span><b></b><span class="ps"></span><div class="st"><i></i></div>'); this.pw = el('div', 'pw', r, '<i></i>'); this.op = el('div', 'nm op', r, '<b></b><span class="no"></span>'); this.rad = el('canvas', 'radar', r); this.rad.width = 440; this.rad.height = 290; this.rg = this.rad.getContext('2d'); this.low = el('div', 'low', r); this.pop = el('div', 'pop', r); this.tip = el('div', 'tip', r); this.rep = el('div', 'rep', r, `<b>REPLAY</b><span>${cap('ok')} Skip</span>`); this.wipe = el('div', 'wipe', r, `<i></i><i></i><i></i>${BALL.replace('bl', 'wb')}`); this.fl = el('div', 'flm', r); this.dl = null; this.last = {}; this.lowT = this.popT = 0; this.tipT = 0; this.bases();
+  }
+  bases() { const c = document.createElement('canvas'); c.width = 440; c.height = 290; const g = c.getContext('2d'); g.fillStyle = 'rgba(20,24,28,.62)'; g.beginPath(); g.moveTo(26, 0); g.lineTo(440, 0); g.lineTo(414, 290); g.lineTo(0, 290); g.fill(); g.strokeStyle = 'rgba(244,246,242,.55)'; g.lineWidth = 2.5; const X = (x) => 220 + x * 3.7, Y = (z) => 145 + z * 3.7; g.strokeRect(X(-L / 2), Y(-W / 2), L * 3.7, W * 3.7); g.beginPath(); g.moveTo(X(0), Y(-W / 2)); g.lineTo(X(0), Y(W / 2)); g.stroke(); g.beginPath(); g.arc(X(0), Y(0), 9.15 * 3.7, 0, 7); g.stroke(); for (const s of [-1, 1]) g.strokeRect(s < 0 ? X(-L / 2) : X(L / 2 - BOX.d), Y(-BOX.w / 2), BOX.d * 3.7, BOX.w * 3.7); this.base = c; }
+  close() { this.root.className = ''; this.root.innerHTML = ''; }
+  show(on) { this.root.classList.toggle('quiet', !on); if (!on) this.root.querySelectorAll('.board4').forEach((b) => b.remove()); }
+  /** what is drawn over a borrowed camera: a phone, a viewfinder, a badge camera, a drone */
+  film(k) { if (this.fk === k) return; this.fk = k; this.root.classList.toggle('film', !!k); this.fl.className = 'flm' + (k ? ' on ' + k : ''); const t = pad2(this.g.clock / 60) + ':' + pad2(this.g.clock % 60); this.fl.innerHTML = k === 'phone' ? `<div class="ph0"><i class="isl"></i><b class="rec">${t}</b><u></u><span><em></em></span></div>` : k === 'tv' ? `<i></i><i></i><i></i><i></i><u></u><b class="rec">Camera 3</b>` : k === 'ref' ? `<b class="rec">Referee</b>` : k === 'drone' ? `<i></i><i></i><i></i><i></i><b class="rec">Drone</b>` : ''; }
+  /** the shoot-out: five circles each */
+  duel(m, turn) { this.dl ||= el('div', 'duel', this.root); this.dl.innerHTML = [0, 1].map((t) => `<div class="${turn === t ? 'now' : ''}"><b>${this.g.teams[t].short}</b>${Array.from({ length: Math.max(5, m[t].length + (m[t].length >= 5 && turn === t ? 1 : 0)) }, (_, i) => `<i class="${m[t][i] === true ? 'in' : m[t][i] === false ? 'no' : ''}"></i>`).slice(-7).join('')}</div>`).join(''); }
+  /** a line across the bottom: goals, cards, changes */
+  clear() { this.low.classList.remove('on'); this.lowT = 0; }
+  lower(html, sec = 4, cls = '') { this.low.className = 'low on ' + cls; this.low.innerHTML = html; this.lowT = sec; }
+  note(t, sec = 1.4) { this.pop.textContent = t; this.pop.className = 'pop'; void this.pop.offsetWidth; this.pop.className = 'pop on'; this.popT = sec; }
+  /** the fourth official holds the board up */
+  added(n) { const b = el('div', 'board4', this.root, `<small>Added time</small>${n}`); setTimeout(() => b.remove(), 4200); }
+  swish() { SFX.wipe(); this.wipe.classList.remove('go'); void this.wipe.offsetWidth; this.wipe.classList.add('go'); }
+  replay(on, label) { this.rep.classList.toggle('on', on); if (on) this.rep.innerHTML = `<b>${BALL}${label || 'Replay'}</b><span>${cap('ok')} Skip</span>`; }
+  set(e, k, v) { if (this.last[k] === v) return false; this.last[k] = v; if (e) e.textContent = v; return true; }
+  tick(dt, sc) {
+    const g = this.g, c = g.clock, cl = Math.min(c, g.half * 2700); this.set(this.ck, 'ck', g.duel ? 'PENS' : pad2(cl / 60) + ':' + pad2(cl % 60)); if (this.set(this.sc, 'sc', g.score[0] + ' - ' + g.score[1]) && g.score[0] + g.score[1]) { this.sc.classList.remove('bump'); void this.sc.offsetWidth; this.sc.classList.add('bump'); } if (this.set(this.ex, 'ex', g.extra ? '+' + g.extra : '')) this.ex.classList.toggle('on', !!g.extra); if (this.lowT > 0 && (this.lowT -= dt) <= 0) this.low.classList.remove('on'); if (this.popT > 0 && (this.popT -= dt) <= 0) this.pop.classList.remove('on');
+    const m = g.me; if (m && g.human) { if (this.set(null, 'me', m.p.id + m.num)) { this.me.querySelector('.no').textContent = m.num; this.me.querySelector('b').textContent = m.p.name; this.me.querySelector('.ps').textContent = m.slot.pos; } const s = Math.round(m.en * 40); if (this.set(null, 'en', s)) { const i = this.me.querySelector('.st i'); i.style.width = s * 2.5 + '%'; i.style.background = m.en < 0.25 ? '#e2632c' : ''; } const pw = g.pow / (g.cap || 1), p = Math.round(pw * 60); if (this.set(null, 'pw', p)) { this.pw.firstChild.style.width = p / 0.6 + '%'; } this.pw.classList.toggle('kick', g.pow > 0); }
+    const o = g.ball.owner && g.ball.owner.team === 1 ? g.ball.owner : g.human ? null : g.ball.owner; if (this.set(null, 'op', o ? o.p.id : '')) { this.op.classList.toggle('on', !!o); if (o) { this.op.querySelector('b').textContent = o.p.name; this.op.querySelector('.no').textContent = o.num; } }
+    this.map(); if (S.settings.trainer && g.human) this.trainer(); else if (this.last.tip) { this.last.tip = ''; this.tip.innerHTML = ''; }
+  }
+  map() { if (!S.settings.radar || this.noMap) { this.rad.style.display = 'none'; return; } this.rad.style.display = ''; const g = this.g, c = this.rg, X = (x) => 220 + x * 3.7, Y = (z) => 145 + z * 3.7; c.clearRect(0, 0, 440, 290); c.drawImage(this.base, 0, 0); for (const m of g.men) { if (m.off) continue; const x = X(m.x), y = Y(m.z); c.fillStyle = '#14181c'; c.beginPath(); c.arc(x, y, m === g.me ? 12 : 9.5, 0, 7); c.fill(); c.fillStyle = m === g.me ? '#9be32f' : m.kit.c1; c.beginPath(); c.arc(x, y, m === g.me ? 9 : 7, 0, 7); c.fill(); } c.fillStyle = '#14181c'; c.beginPath(); c.arc(X(g.ball.x), Y(g.ball.z), 7, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(X(g.ball.x), Y(g.ball.z), 4.6, 0, 7); c.fill(); }
+  /** the keys that matter right now */
+  trainer() { const g = this.g, own = g.ball.owner === g.me, s = g.set; let k = ''; if (g.phase === 'set' && s.team === 0) k = 'set' + s.type; else if (g.phase === 'set' && s.type === 'penalty') k = 'dive'; else if (g.phase === 'play') k = own ? (g.me.hold ? 'gk' : 'own') : g.ball.owner && g.ball.owner.team === 1 ? 'def' : ''; if (k === '' && g.phase === 'play') return; k += CAP('pass'); if (this.last.tip === k) return; this.last.tip = k; const T = (a) => a.map(([c, t]) => `<span>${cap(c)}${t}</span>`).join(''); this.tip.innerHTML = k.startsWith('setpen') ? T([['move', 'Aim'], ['shoot', 'Shoot']]) : k.startsWith('setth') ? T([['move', 'Aim'], ['pass', 'Throw']]) : k.startsWith('setfr') ? T([['move', 'Aim'], ['shoot', 'Shoot'], ['pass', 'Pass'], ['lob', 'Cross']]) : k.startsWith('set') ? T([['move', 'Aim'], ['pass', 'Pass'], ['lob', 'Cross']]) : k.startsWith('dive') ? T([['move', 'Pick a side']]) : k.startsWith('gk') ? T([['pass', 'Roll out'], ['lob', 'Kick']]) : k.startsWith('own') ? T([['pass', 'Pass'], ['through', 'Through ball'], ['lob', 'Lob'], ['shoot', 'Shoot'], ['mod', 'Skill move'], ['sprint', 'Sprint']]) : k.startsWith('def') ? T([['pass', 'Close down'], ['shoot', 'Tackle'], ['lob', 'Slide'], ['through', 'Send help'], ['switch', 'Switch']]) : ''; }
+}
+export { MOVES, el };

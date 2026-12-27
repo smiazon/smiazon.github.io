@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="mirror.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05070b">
+<title>LIMITLESS</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23080b10'/%3E%3Cg fill='none' stroke='%23ffe6c2' stroke-width='2'%3E%3Cellipse cx='16' cy='16' rx='11' ry='8.5'/%3E%3Cellipse cx='16' cy='17.5' rx='5.5' ry='3.6'/%3E%3Cpath d='M5.5 13.5l5.6 2.5M26.5 13.5l-5.6 2.5'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="console.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<link rel="modulepreload" href="console.js"><link rel="modulepreload" href="lib/three.module.js"><link rel="modulepreload" href="world.js"><link rel="modulepreload" href="band.js"><link rel="modulepreload" href="covers.js"><link rel="modulepreload" href="sound.js"><link rel="modulepreload" href="profile.js"><link rel="modulepreload" href="lib/addons/geometries/RoundedBoxGeometry.js">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<div id="dark" aria-hidden="true"></div>
+
+<!-- power on -->
+<section id="power" class="layer on"><button id="on">Press any button</button></section>
+
+<!-- waking: the band and the wordmark are drawn in the scene, this is whose console it is -->
+<section id="boot" class="layer"><p id="o-line"></p><p id="o-time"></p></section>
+
+<!-- home: one row of cases on the water (drawn in the scene; these buttons lie over them) -->
+<main id="home" class="layer">
+  <div id="row" role="group" aria-label="Games"></div>
+  <div class="caption" aria-live="polite"><h1 id="cap-title"></h1><p id="cap-line"></p></div>
+  <div id="ask" role="group" aria-label="Delete this save"><button data-a="keep">Keep it</button><button data-a="delete">Delete it</button></div>
+  <nav class="places" aria-label="Places"><button data-p="trophies">Trophies</button><button data-p="settings">Settings</button></nav>
+</main>
+
+<!-- settings -->
+<section id="settings" class="layer" aria-label="Settings"><div id="list"></div><p id="facts"></p></section>
+
+<!-- typing a name: any keyboard, or pick letters with a stick, a mouse or a finger -->
+<section id="name" class="layer"><p id="n-text" aria-live="polite"></p><div id="keys" role="group" aria-label="Letters"></div></section>
+
+<!-- the trophy room is drawn by trophyroom.js; this holds its words -->
+<section id="trophies" class="layer"></section>
+
+<!-- one way back, and the name of where you are -->
+<button id="back" class="layer"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg><span id="back-t"></span></button>
+
+<section id="saver" class="layer"></section>
+
+<!-- lights off: only the band and the clock -->
+<section id="lamp" class="layer"><b id="l-time"></b><span id="l-date"></span></section>
+
+<section id="launch" class="layer"><p id="launch-t"></p></section>
+
+<iframe id="game" title="Game" allow="autoplay; fullscreen; gamepad" tabindex="-1"></iframe>
+<button id="tab" aria-label="Open the console menu"></button>
+
+<!-- over a running game -->
+<section id="guide" class="layer" role="dialog" aria-label="Paused"><h2 id="g-title"></h2><button data-g="resume">Resume</button><button data-g="restart">Restart</button><button data-g="home">Leave game</button></section>
+
+<div id="toast" role="status"></div>
+<div id="pop" role="status"><i id="pop-i"></i><p><small id="pop-k"></small><b id="pop-t"></b></p></div>
+<script type="module" src="console.js"></script>
+</body>
+</html>

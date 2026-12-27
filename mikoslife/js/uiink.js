@@ -110,13 +110,13 @@ html.touch:root body #hudstack>#invtoast{position:fixed;left:50%;top:calc(var(--
 html:root body #specs{padding:16px 22px 12px!important;max-width:min(880px,calc(100vw - 24px))!important;min-width:0!important}
 html:root body #specs:not(.dev) .gh{position:absolute;top:4px;right:6px;z-index:4}
 html:root body #specs:not(.dev) .tabs{display:none}
-html:root body #specs .x{width:24px;height:24px;opacity:.55}html:root body #specs .x:hover{opacity:1}
+html:root body #specs .x{width:24px;height:24px;opacity:.75}html:root body #specs .x:hover{opacity:1}
 html:root body #specs .row{gap:2px 0!important;margin-top:2px!important}
 html:root body #specs .pr{width:86px!important;padding:8px 4px 6px!important;gap:2px!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;animation:none!important;color:var(--ek-ink-2,#5f5a52)!important}
 html:root body #specs .pr canvas{position:relative;z-index:1;width:78px!important;height:37px!important;aspect-ratio:auto!important;margin:0 auto;background:none!important;border:0!important;filter:url(#mkwob);transition:transform .25s var(--ui-out,ease)}
 html:root body #specs .pr b{position:relative;z-index:1;font:italic 400 14px/1.15 var(--ek-serif,serif)!important;color:inherit!important}
 html:root body #specs .pr small{position:relative;z-index:1;font:italic 400 11px/1 var(--ek-serif,serif)!important;letter-spacing:0!important;text-transform:none!important;color:var(--ek-ink-3,#8e887d)!important;min-height:11px}
-html:root body #specs .pr .k{left:8px!important;top:5px!important;z-index:1;background:none!important;box-shadow:none!important;color:var(--ek-ink-3,#8e887d)!important;font:500 10px/14px var(--ek-sans,sans-serif)!important;padding:0!important}
+html:root body #specs .pr .k{left:8px!important;top:5px!important;z-index:1;background:none!important;box-shadow:none!important;color:var(--ek-ink-3,#8e887d)!important;font:500 11.5px/14px var(--ek-sans,sans-serif)!important;padding:0!important}
 html:root body #specs .pr:is(:hover,:focus-visible){color:var(--ek-ink,#1f1d1a)!important}html:root body #specs .pr:is(:hover,:focus-visible) canvas{transform:translateY(-1px) rotate(-1.5deg)}
 html:root body #specs .pr.worn{color:var(--ek-ink,#1f1d1a)!important}
 html:root body #specs .pr.worn b{color:var(--ek-ink,#1f1d1a)!important}
@@ -132,11 +132,12 @@ html:root body #specs .hint{margin-top:4px!important}
 html:root body #qtrack{left:var(--sa-l,22px);max-width:min(250px,calc(100vw - 2 * var(--sa-l,22px) - 120px));padding:8px 14px 9px 13px;isolation:isolate;font-family:var(--ek-serif,serif);color:#f7f4ec;text-shadow:0 0 3px rgba(10,10,14,.75),0 1px 8px rgba(10,10,14,.45)}
 html:root body #qtrack::before{content:'';position:absolute;inset:-14px -26px -14px -12px;background:radial-gradient(closest-side,rgba(10,10,14,.5),rgba(10,10,14,.3) 62%,transparent);z-index:-1;pointer-events:none}
 html:root body #qtrack::after{content:'';position:absolute;left:0;top:7px;bottom:7px;border-left:1.4px solid currentColor;border-radius:2px;filter:url(#mkwob) drop-shadow(0 0 1.5px rgba(10,10,14,.6));pointer-events:none}
-html:root body #qtrack .h{gap:7px;font:500 10px/1 var(--ek-sans,sans-serif);letter-spacing:.12em;opacity:.7}
+html:root body #qtrack .h{gap:7px;font:500 12px/1 var(--ek-sans,sans-serif);letter-spacing:.02em;text-transform:none;opacity:.8}
 html:root body #qtrack .h i{width:6px;height:6px}
 html:root body #qtrack .ti{font:italic 400 18px/1.2 var(--ek-serif,serif);margin-top:5px;filter:url(#mkink)}
 html:root body #qtrack .o{font:400 14px/1.35 var(--ek-serif,serif);opacity:.92;margin-top:3px;filter:url(#mkink)}
 html:root body #qtrack .n{position:relative;display:inline-block;font:italic 400 14px/1 var(--ek-serif,serif);letter-spacing:.02em;margin-top:6px;padding-bottom:4px;opacity:.9}
+html:root body #qtrack .n:empty{display:none}
 html:root body #qtrack .n::after{content:'';position:absolute;left:-2px;right:-3px;bottom:0;border-bottom:1.2px solid currentColor;border-radius:2px;filter:url(#mkwob)}
 html:root body #qtrack .gone{position:relative;display:block;width:max-content;max-width:100%;font:400 14px/1.35 var(--ek-serif,serif);margin-top:3px;opacity:.75;transition:opacity .6s .9s}
 html:root body #qtrack .gone.out{opacity:0}

@@ -5,7 +5,7 @@
 // ============================================================================
 import { THREE, scene, glowTex, PI, TAU, PSys } from './core.js';
 import { maskAt, M, waterYAt, WATER_Y } from './world.js';
-import { boatKits, loadKenneyBoats, kenneyFor, windowLit } from './boats.js';
+import { boatKits, variantFor } from './boats.js';
 
 const V3 = THREE.Vector3;
 let boats = null, T = 0;
@@ -39,12 +39,13 @@ function sails(kit, L) {
   return m;
 }
 function makeBoat(kind) {
+  kind = variantFor(kind, Math.random() * 1000, Math.random() * 1000);
   const K = boatKits()[kind], len = kind === 'run' ? 8 : kind.startsWith('sail') ? 12 : 14 + Math.random() * 6, s = len / K.L;
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(K.body, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x15171c })));
+  const g = new THREE.Group(); g.userData.underWay = true;/* (2026-12-24, Step 2 nature: a boat under way has its wake, never a moored hull's still ring of foam: banks.js findHulls) */
+  g.add(new THREE.Mesh(K.up ? K.up().body : K.body, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x15171c })));
   g.add(new THREE.Mesh(K.glow, new THREE.MeshBasicMaterial({ vertexColors: true })));
   const sail = kind.startsWith('sail');
-  if (sail) { const sm = sails(K, K.L); g.add(sm); g.userData.sail = sm; }
+  /* (the sails are part of the boat now, bellied and seamed: boatkits.js) */
   // navigation lights: red port, green starboard, white stern; masthead / steaming light
   const half = K.L * 0.17;
   const r = spr(0xff2a20, 1.1); r.p.set(half, 1.6, K.L * 0.32);
@@ -53,11 +54,6 @@ function makeBoat(kind) {
   const top = spr(0xfff4e0, 1.4); top.p.set(0, sail ? (K.mast || 13) : 4.2, sail ? 0.8 : 1);
   const glow = spr(0xffd8a0, K.L * 0.9, 0.18); glow.p.set(0, 2.5, 0); const lights = [r, gr, w, top, glow];
   g.scale.setScalar(s); scene.add(g);
-  // the real Kenney boat replaces the built hull, glow and sails (lights and wake stay)
-  loadKenneyBoats().then(KB => { if (!KB) return; const n = kenneyFor(kind, Math.random() * 1000, Math.random() * 1000, KB); if (!n) return; const k = KB[n];
-    for (const c of g.children) if (c.isMesh) c.visible = false;
-    const m = new THREE.Mesh(k.geo, k.mat); m.scale.setScalar(len / k.L / s); g.add(m);
-    if (k.glow) { const w = new THREE.Mesh(k.glow, windowLit()); w.scale.copy(m.scale); g.add(w); } });
   // wake (world space, follows behind) + bow wave
   const wake = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.7, len * 4), new THREE.MeshBasicMaterial({ map: wakeTex, transparent: true, depthWrite: false, opacity: 0.75 }));
   wake.rotation.x = -PI / 2; scene.add(wake);

@@ -152,9 +152,9 @@ const css = document.createElement('style'); css.textContent = `
 
 body.dreaming>*:not(#c):not(#dreamclock):not(#sleepprompt):not(#menu):not(#mainmenu):not(#pausemenu):not(#tc):not(#tcturn):not(#limbo){opacity:0!important;pointer-events:none!important;transition:opacity .9s!important}
 body.dreaming #tc .side,body.dreaming #tc .b-act,body.dreaming #tc .b-bark,body.dreaming #tc .b-sniff{display:none!important}
-#sleepbtn{display:none;right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 100px);width:auto!important;min-width:76px;height:44px!important;border-radius:22px!important;padding:0 16px!important;overflow:hidden;--f:0}
+#tc #sleepbtn{display:none;right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 100px);width:auto!important;min-width:76px;height:44px!important;border-radius:22px!important;padding:0 16px!important;overflow:hidden;--f:0}
 #sleepbtn::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--mk-gold,#e8b664);transform-origin:0 50%;transform:scaleX(var(--f))}
-body.tc-play #sleepbtn.on{display:flex}
+body.tc-play #tc #sleepbtn.on{display:flex}/* (2026-12-22: #tc's own button rule was showing it everywhere, over the map and the menu) */
 #dreamclock{position:fixed;left:50%;top:18px;transform:translateX(-50%);width:260px;height:62px;z-index:7;pointer-events:none;opacity:0;transition:opacity 1.6s}
 #dreamclock.on{opacity:1}
 #dreamclock svg{width:100%;height:100%;overflow:visible}

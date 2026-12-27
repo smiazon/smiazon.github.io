@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="../../mirror.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KILLCAM</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">{"imports":{"three":"../../lib/three.module.js","three/addons/":"../../lib/addons/"}}</script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gl"></canvas>
+    <section id="screen-unshot" class="screen"><canvas id="unshot"></canvas></section>
+
+    <section id="hud" class="screen">
+      <div id="scope" class="scope"><svg id="glass" aria-hidden="true"></svg><div id="range"></div></div>
+      <div id="mini"><canvas></canvas><i></i></div>
+      <div id="intro"></div>
+      <div class="hud-top">
+        <div id="h-time">2:30</div>
+        <div id="h-goal"></div>
+        <div id="m-score"></div>
+        <div id="h-score"></div>
+        <div id="h-ghost"></div>
+        <div id="h-place"></div>
+      </div>
+      <div id="h-marks"></div>
+      <div id="bossbar"></div>
+      <div id="killfeed" class="killfeed"></div>
+      <div id="speed" class="speed"></div>
+      <div id="crosshair" class="crosshair"><i></i><i></i><i></i><i></i></div>
+      <div id="hitmarker" class="hitmarker"></div>
+      <div id="seen" class="seen"></div>
+      <div id="flash" class="flash"></div>
+      <div id="m-dmg"></div>
+      <div id="m-dead"></div>
+      <div id="m-board"></div>
+      <div id="spin" class="spin"></div>
+      <div id="chain" class="chain"><b></b><span><i></i></span></div>
+      <div id="popups" class="popups"></div>
+      <div id="callout" class="callout"></div>
+      <div id="hint" class="hint"></div>
+      <div id="streak"></div>
+      <div class="weapon"><div id="w-name"></div><div id="w-ammo" class="w-ammo"></div></div>
+      <div id="fps" class="fps"></div>
+    </section>
+
+    <section id="skate-hud">
+      <div class="s-l"><div id="s-time"></div><div id="s-score"></div></div>
+      <div class="s-r"><div id="s-let"></div><ul id="s-goal"></ul></div>
+      <div id="s-pop"></div>
+      <div id="s-bal"><i></i></div>
+      <div id="s-combo"></div>
+      <div id="s-spec"><span>Special</span><i></i></div>
+      <div id="s-keys"></div>
+    </section>
+
+    <section id="edit-hud">
+      <div class="e-top"><input type="text" id="e-name" maxlength="20" spellcheck="false" autocomplete="off" aria-label="Park name" /><button class="btn sm" data-e="theme">Light: <b id="e-theme"></b></button><span id="e-count"></span><span class="grow"></span><button class="btn sm" data-e="undo">Undo</button><button class="btn sm" data-e="clear">Clear</button><button class="btn sm ghost" data-e="leave"><kbd>Esc</kbd> Save and leave</button><button class="btn primary" data-e="skate"><kbd>Tab</kbd> Skate it</button></div>
+      <div id="e-tools"></div>
+      <div class="e-state"><button class="btn sm" data-e="turn">Turn</button><button class="btn sm" data-e="down" aria-label="Lower">−</button><span>Height <b id="e-raise"></b></span><button class="btn sm" data-e="up" aria-label="Raise">+</button><button class="btn sm" data-e="size">Size: <b id="e-size"></b></button></div>
+      <div id="e-hints"></div>
+    </section>
+
+    <section id="killcam">
+      <div class="kc-bars"><i></i><i></i></div>
+      <div class="kc-top"><span class="rec"></span><span class="kc-word">KILLCAM</span><span id="kc-who"></span></div>
+      <div id="kc-credit" class="kc-credit"></div>
+      <div id="kc-card" class="kc-card"><div id="kc-title" class="kc-title"></div><div id="kc-sub" class="kc-sub"></div></div>
+      <div id="kc-plate"></div>
+      <div class="kc-skip"><kbd>Space</kbd> Skip</div>
+    </section>
+
+    <section id="screen-end" class="screen"></section>
+
+    <canvas id="sat" aria-hidden="true"></canvas>
+    <canvas id="satfx" aria-hidden="true"></canvas>
+    <section id="menu">
+      <div class="lines" aria-hidden="true"></div>
+      <div id="m-page"></div>
+      <footer id="m-foot"><p id="m-help" role="status"></p><div id="m-keys"></div></footer>
+      <div id="m-pop"></div>
+    </section>
+
+    <div id="lock" class="lockpane"><button class="btn primary big">Click to play</button></div>
+    <div id="splash" role="status"></div>
+    <div id="load"><img alt="" /><div class="lh"><h2></h2><p class="lm"></p></div><div class="lb"><p class="lt"></p><div class="lp"><i></i></div></div></div>
+    <div id="toast" class="toast" role="status"></div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

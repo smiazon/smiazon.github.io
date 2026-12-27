@@ -96,7 +96,7 @@ body.discovering #area,body.discovering #street,body.discovering #gravcap{opacit
 #dhint.on{opacity:.95;animation:dhintP 2.6s ease-in-out infinite}@keyframes dhintP{50%{opacity:.6}}
 
 /* a speech bubble over someone's head */
-.talk{position:fixed;left:0;top:0;transform:translate(-50%,-100%);max-width:min(340px,72vw);padding:9px 14px 10px;background:var(--mk-ink-solid);color:var(--mk-cream);border:1px solid var(--mk-hair-2);border-radius:var(--mk-radius);font:500 14px/1.4 var(--mk-sans);text-align:center;pointer-events:none;z-index:15;box-shadow:var(--mk-shadow);opacity:0;transition:opacity .15s}
+.talk{position:fixed;left:0;top:0;transform:translate(-50%,-100%);width:max-content;max-width:min(340px,72vw);padding:9px 14px 10px;background:var(--mk-ink-solid);color:var(--mk-cream);border:1px solid var(--mk-hair-2);border-radius:var(--mk-radius);font:500 14px/1.4 var(--mk-sans);text-align:center;pointer-events:none;z-index:15;box-shadow:var(--mk-shadow);opacity:0;transition:opacity .15s}
 .talk::before{content:'';position:absolute;left:50%;bottom:-6px;width:10px;height:10px;margin-left:-6px;background:var(--mk-ink-solid);border:solid var(--mk-hair-2);border-width:0 1px 1px 0;transform:rotate(45deg);clip-path:polygon(100% 0,100% 100%,0 100%)}
 
 /* the "iconic place found" card */
@@ -331,7 +331,9 @@ addEventListener('keydown',e=>{if(e.code!=='KeyN'||window.__keysReady)return;a.m
 const done=()=>{if(window.__titleDone)return;window.__titleDone=true;document.body.classList.add('titledone');dispatchEvent(new Event('miko-title-done'));/* (2026-12-14, the owner: the song never starts on the key that ends it; the menu cuts it at once, js/menustage.js) */};
 addEventListener('keydown',e=>{if(window.__titleDone||e.code==='KeyN'||e.repeat||/^(Shift|Control|Alt|Meta)/.test(e.code))return;e.stopImmediatePropagation();e.preventDefault();window.__titleKey=e.code;done();},true);
 addEventListener('keyup',e=>{if(e.code===window.__titleKey){window.__titleKey=null;e.stopImmediatePropagation();e.preventDefault();}},true);/* (a focused button fires on Space's keyup: the key that closed the title mustn't also press the menu) */
-addEventListener('pointerdown',e=>{if(!window.__titleDone){e.stopImmediatePropagation();done();}},true);
+/* (the tap or click that closes the title is spent: the menu comes up under the finger, and its click used to press whatever was there) */
+let tp=0;addEventListener('pointerdown',e=>{tp=0;if(!window.__titleDone){e.stopImmediatePropagation();tp=1;done();}},true);addEventListener('pointercancel',()=>{tp=0;},true);
+addEventListener('click',e=>{if(!tp||!e.detail)return;tp=0;e.stopImmediatePropagation();e.preventDefault();},true);
 if(/[?&]record\b/.test(location.search))window.__titleDone=true;}</script>
 <div id="title">
   <h1>MIKO'S LIFE</h1>
@@ -1069,7 +1071,7 @@ html.touch #hudstack{display:none!important}/* (the chips are keyboard reminders
    ===================================================================================================================== */
 .talk .who{display:none}
 #specs .hint .fly{margin-top:6px;opacity:.9}
-html[data-skin=nuit]{--ek-acc:#b5541f}
+html[data-skin=nuit]{--ek-acc:#a0481a}
 html[data-skin=eclipse]{--ek-acc:#8c6a1e}
 html:is([data-skin=winter],[data-skin=spring],[data-skin=summer],[data-skin=fall]){--ek-acc:#3f6a4a}
 html:is([data-skin=starry],[data-skin=lantern]){--ek-acc:#2b4a94}
@@ -1091,7 +1093,7 @@ html[data-skin=atelier]{--ek-acc:#3a4a8a}
    Last on the page: it wins over CARNET, QUIET, PHONE, LAYOUT. Positions stay LAYOUT's (one bottom slot, the top-right column).
    ===================================================================================================================== */
 :root{
-  --ek-paper:#efebe2;--ek-paper-2:#e5e0d4;--ek-paper-3:#d9d3c5;--ek-ink:#1f1d1a;--ek-ink-2:#5f5a52;--ek-ink-3:#8e887d;
+  --ek-paper:#efebe2;--ek-paper-2:#e5e0d4;--ek-paper-3:#d9d3c5;--ek-ink:#1f1d1a;--ek-ink-2:#5f5a52;--ek-ink-3:#6b665c;
   --ek-rule:rgba(31,29,26,.14);--ek-rule-2:rgba(31,29,26,.3);--ek-wash:rgba(31,29,26,.055);--ek-acc:#9b3b2a;
   --ek-serif:'Literata',Georgia,'Times New Roman',serif;--ek-sans:'Inter',system-ui,-apple-system,sans-serif;
   --ek-press:0 1px 0 rgba(255,255,255,.55);--ek-deboss:inset 0 1px 2px rgba(31,29,26,.13),inset 0 -1px 0 rgba(255,255,255,.5);
@@ -1133,7 +1135,7 @@ html,body{font-family:var(--ek-serif)}
 .mk-btn,.panel button{font:500 12px/1 var(--ek-sans)!important;letter-spacing:.04em!important;text-transform:none!important;color:var(--ek-ink)!important;background:var(--ek-paper)!important;border:1px solid var(--ek-rule-2)!important;border-radius:2px!important;box-shadow:none!important}
 .mk-btn:hover,.mk-btn.sel,.mk-btn.on,.mk-btn:focus-visible,.panel button:hover,.panel button:focus-visible{background:var(--ek-ink)!important;color:var(--ek-paper)!important;border-color:var(--ek-ink)!important;text-shadow:none!important}
 /* a key: a small block pressed into the page */
-.mk-key,kbd{font:600 10.5px/1.3 var(--ek-sans)!important;letter-spacing:.02em!important;padding:.28em .48em .2em!important;color:var(--ek-ink)!important;background:var(--ek-paper-2)!important;border:1px solid var(--ek-rule-2)!important;border-bottom-width:1px!important;border-radius:3px!important;box-shadow:var(--ek-deboss)!important;text-shadow:none!important}
+.mk-key,kbd{font:600 11.5px/1.3 var(--ek-sans)!important;letter-spacing:.02em!important;padding:.28em .48em .2em!important;color:var(--ek-ink)!important;background:var(--ek-paper-2)!important;border:1px solid var(--ek-rule-2)!important;border-bottom-width:1px!important;border-radius:3px!important;box-shadow:var(--ek-deboss)!important;text-shadow:none!important}
 .mk-chip,#menuchip,#itemchips span,#radiochip,#specschip{font:italic 400 13px/1 var(--ek-serif)!important;letter-spacing:0!important;text-transform:none!important;color:var(--ek-ink)!important;background:var(--ek-sheet)!important;border:1px solid var(--ek-rule)!important;border-radius:2px!important;box-shadow:var(--ek-slip)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:7px 11px!important}
 #specschip.new::after,#radiochip.new::after{background:var(--ek-acc)!important;border-color:var(--ek-paper)!important}
 
@@ -1323,9 +1325,9 @@ body.playing #minimap.on{opacity:1!important}
 #radio .face{padding:0!important;background:none!important;box-shadow:none!important;border-radius:0!important}
 #radio .scr{padding:2px 2px 10px!important;background:none!important;box-shadow:none!important;border-bottom:1px solid var(--ek-rule);border-radius:0!important;color:var(--ek-ink)!important}
 #radio.playing .scr{background:none!important}
-#radio .sr{font:500 10.5px/1 var(--ek-sans)!important;letter-spacing:.1em!important;color:var(--ek-ink-3)!important;padding-right:26px}/* (clear of the ×) */
+#radio .sr{font:500 11.5px/1 var(--ek-sans)!important;letter-spacing:.1em!important;color:var(--ek-ink-3)!important;padding-right:26px}/* (clear of the ×) */
 #radio .dial{border-bottom-color:var(--ek-ink)!important;background:repeating-linear-gradient(90deg,rgba(31,29,26,.7) 0 1px,transparent 1px 10%) 0 100%/calc(100% + 1px) 7px no-repeat,repeating-linear-gradient(90deg,rgba(31,29,26,.3) 0 1px,transparent 1px 2.5%) 0 100%/calc(100% + 1px) 4px no-repeat!important}
-#radio .dial span{font:400 9px/1 var(--ek-sans)!important;color:var(--ek-ink-2)!important}
+#radio .dial span{font:400 11px/1 var(--ek-sans)!important;color:var(--ek-ink-2)!important}
 #radio .needle{background:var(--ek-acc)!important}
 #radio .nfq{font:italic 400 26px/1 var(--ek-serif)!important;color:var(--ek-ink)!important}
 #radio .nnm{font:500 11px/1.2 var(--ek-sans)!important;letter-spacing:.06em!important;color:var(--ek-ink)!important}
@@ -1339,11 +1341,11 @@ body.playing #minimap.on{opacity:1!important}
 #radio .st:hover,#radio .st:focus-visible{background:var(--ek-wash)!important}
 #radio .st.on{background:var(--ek-wash)!important;box-shadow:inset 0 -2px 0 var(--ek-acc)!important}
 #radio .st .fq{font:italic 400 19px/1 var(--ek-serif)!important}
-#radio .st b{font:500 9.5px/1.35 var(--ek-sans)!important;letter-spacing:.04em!important;color:var(--ek-ink)!important}
+#radio .st b{font:500 11px/1.3 var(--ek-sans)!important;letter-spacing:.02em!important;color:var(--ek-ink)!important}
 #radio .st small{color:var(--ek-ink-2)!important}
-#radio .st .num{color:var(--ek-ink-3)!important;font-family:var(--ek-sans)!important}
+#radio .st .num{font-size:11px!important;color:var(--ek-ink-2)!important;font-family:var(--ek-sans)!important}
 #radio .st .eq{background:var(--ek-rule-2)!important;box-shadow:none!important}#radio .st.on .eq{background:var(--ek-acc)!important;box-shadow:none!important}
-#radio .st.locked{opacity:.4;background:transparent!important}
+#radio .st.locked{opacity:.75;background:transparent!important}
 #radio .ctl{margin-top:12px!important}
 #radio .stop{color:var(--ek-ink)!important;background:var(--ek-paper)!important;border:1px solid var(--ek-rule-2)!important;border-radius:2px!important;box-shadow:none!important;font:500 11px/1 var(--ek-sans)!important;letter-spacing:.04em!important;text-transform:none!important;padding:7px 12px!important}
 #radio .stop:hover{background:var(--ek-ink)!important;color:var(--ek-paper)!important}
@@ -1621,7 +1623,7 @@ document.readyState==='loading'?addEventListener('DOMContentLoaded',go):go();})(
    in paper on a blot of ink that slides along (js/mainmenu.js placeBlob). A page (Carnet, Settings...) opens on its own sheet to the
    right and the menu steps left to make room. Once a choice is made the menu lifts off and the page draws the loading line.
    ===================================================================================================================== */
-#mainmenu.bw{--pp:#f1ece1;--pi:#1d1b18;--pi2:#57514a;--pi3:#8c857a;--bw-caps:'Cormorant Garamond','Literata',Georgia,serif;--bw-title:'IM Fell English','Cormorant Garamond',Georgia,serif;--bw-mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+#mainmenu.bw{--pp:#f1ece1;--pi:#1d1b18;--pi2:#57514a;--pi3:#6b665c;--bw-caps:'Cormorant Garamond','Literata',Georgia,serif;--bw-title:'IM Fell English','Cormorant Garamond',Georgia,serif;--bw-mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
 html:root body #mainmenu.bw,html:root body #mainmenu.bw .mk-brand{color:var(--pi)!important;text-shadow:none!important}
 html:root body #mainmenu.bw::before{display:none!important}
 html:root body #mainmenu.bw .shade{inset:0!important;width:auto!important;right:0!important;box-shadow:none!important;background:transparent!important}
@@ -1642,7 +1644,7 @@ html:root body #mainmenu.bw nav button[hidden]{display:none!important}
 html:root body #mainmenu.bw nav button.lead{font-size:21px!important;padding:7px 20px!important}
 html:root body #mainmenu.bw nav button.sel{color:var(--pp)!important;text-shadow:none!important;font-style:normal!important}
 html:root body #mainmenu.bw nav button:focus-visible{outline:1px solid rgba(29,27,24,.4)!important;outline-offset:2px}
-html:root body #mainmenu.bw nav button small{display:block;margin-top:3px!important;font:italic 400 15px/1.2 var(--bw-caps)!important;letter-spacing:.03em!important;text-transform:none!important;color:var(--pi2)!important;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+html:root body #mainmenu.bw nav button small{display:block;position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-46%);margin:0!important;max-width:34vw;/* (2026-12-26, the owner: the place "on the right of continue") */font:italic 400 15px/1.2 var(--bw-caps)!important;letter-spacing:.03em!important;text-transform:none!important;color:var(--pi2)!important;text-shadow:0 1px 0 rgba(255,255,255,.6)}
 html:root body #mainmenu.bw nav button em,html:root body #mainmenu.bw nav .miko,html:root body #mainmenu.bw nav .mkmark{display:none!important}
 html:root body #mainmenu.bw nav .sep{height:8px!important}html:root body #mainmenu.bw nav .sep::after{display:none!important}
 /* the chosen word's blot of ink */
@@ -1672,6 +1674,10 @@ html:root body #mainmenu.bw .bwt h1{transition:transform .55s cubic-bezier(.3,.7
 /* a tall or narrow window: the menu a little higher */
 @media (max-aspect-ratio:11/10){html:root body #mainmenu.bw .mk-brand{padding-bottom:max(12vh,48px)}}
 @media (max-height:600px){html:root body #mainmenu.bw .mk-brand{justify-content:flex-start;padding-top:16px}html:root body #mainmenu.bw .bwt h1{font-size:46px!important}html:root body #mainmenu.bw .bwr{margin-top:22px}html:root body #mainmenu.bw nav button{padding:4px 18px!important;font-size:17px!important}}
+/* a phone on its side: the six lines in two columns, all of them in view */
+@media (max-height:480px) and (min-width:560px){html:root body #mainmenu.bw .mk-brand{justify-content:center;padding-top:0;padding-bottom:16px}html:root body #mainmenu.bw .bwt h1{font-size:40px!important}html:root body #mainmenu.bw .bwr{margin-top:8px}html:root body #mainmenu.bw .bwr.b{margin-top:6px}
+  html:root body #mainmenu.bw nav{display:grid!important;grid-template-columns:1fr 1fr;justify-items:center;column-gap:20px!important;margin-top:4px!important;max-height:none;overflow:visible;min-width:440px}
+  html:root body #mainmenu.bw nav button{min-height:44px;padding:12px 18px!important}html:root body #mainmenu.bw nav button[data-a=cont],html:root body #mainmenu.bw nav button[data-a=credits]{grid-column:1/-1}html:root body #mainmenu.bw nav .sep{display:none!important}}
 @media (max-width:980px){html:root body #mainmenu.bw.incard .mk-brand{opacity:0;pointer-events:none}}
 @media (prefers-reduced-motion:reduce){html:root body #mainmenu.bw .bwsel{transition:opacity .2s!important}html:root body #mainmenu.bw .bwt{animation:none}html:root body #mainmenu.bw .mk-brand{transition:opacity .3s!important}}
 /* =====================================================================================================================
@@ -1722,7 +1728,7 @@ html:root body.mstageon #loading :is(.ttl,.ldhint,.place,.ld){opacity:0!importan
    places a dot of ink, badges pressed into the page, photos as prints taped in with an ink edge; the chosen print gets the pen's ring
    (mainmenu.js, from uiink.js). Every view, key and click is menu.js's and mainmenu.js's, unchanged. Last on the page: it wins.
    ===================================================================================================================== */
-:root{--ci:#1d1b18;--ci2:#57514a;--ci3:#8c857a;--cif:'IM Fell English','Cormorant Garamond',Georgia,serif;--cic:'Cormorant Garamond','IM Fell English',Georgia,serif}
+:root{--ci:#1d1b18;--ci2:#57514a;--ci3:#6b665c;--cif:'IM Fell English','Cormorant Garamond',Georgia,serif;--cic:'Cormorant Garamond','IM Fell English',Georgia,serif}
 /* the page and its head */
 html:root body #mainmenu[data-card=ach] .card{background:var(--ek-grain),#f6f2e9!important}
 html:root body #mainmenu:is([data-card=ach],[data-card=settings],[data-card=keys],[data-card=credits]) .card::after{opacity:.62}
@@ -1847,7 +1853,7 @@ html:root body .mkv[data-view=keys] .keys>span{font:italic 400 16.5px/1.4 var(--
 html:root body .mkv[data-view=keys] .keys>b,html:root body .mkv[data-view=keys] .keys>span{border-bottom:0!important}
 html:root body .mkv[data-view=keys] .keys>b::after,html:root body .mkv[data-view=keys] .keys>span::after{opacity:.22!important}
 html:root body .mkv[data-view=keys] .binds .val{gap:8px!important}
-html:root body .mkv[data-view=keys] .binds .val kbd{min-width:4em;opacity:.45}
+html:root body .mkv[data-view=keys] .binds .val kbd{min-width:4em;opacity:.72}
 html:root body .mkv[data-view=keys] .binds .set.sel .val kbd.on{opacity:1;box-shadow:none!important;border-color:var(--ci)!important;border-width:1.6px 1.6px 2.4px!important}
 html:root body .mkv[data-view=keys] .binds .val kbd.wait{opacity:1;min-width:8.5em;font:italic 500 14px/1.15 var(--cic)!important;letter-spacing:.01em!important;text-transform:none!important;color:var(--ek-acc,#9b3b2a)!important;border-color:var(--ek-acc,#9b3b2a)!important;border-style:dashed!important;animation:piWait 1.2s ease-in-out infinite}
 html:root body .mkv[data-view=keys] .binds .rs .nm{font-style:italic!important}

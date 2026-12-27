@@ -15,11 +15,12 @@
 //  The hand-built Five Guys (events.js) and the hand-made signs of CUSTOM_SIGN are left out.
 // ============================================================================
 import { has as hasMedia } from './media.js';
-import {THREE,scene,camera,renderer,PI,clamp,uTime,addLight,SIGNMASK} from './core.js';import {Q as QUAL} from './quality.js';
+import {THREE,scene,camera,renderer,PI,clamp,uTime,addLight,SIGNMASK,S as S_} from './core.js';import {Q as QUAL} from './quality.js';
 import {BIZSIGNS,OFS} from './world.js';
 import {realBiz,bizOpenAt,defOpenAt} from './realdata.js';
 import {iconPath,markPath} from './neonicons.js';
 import {MOTIF} from './neonmotifs.js';
+import {signDesign,neonFor,tradeKey,paintFace,paintHang,hangAsp,lumOf} from './signart.js';import {GFU} from './core.js';
 
 const R_IN=85,R_OUT=110,MAXN=150;/* built within 85 m, dropped past 110 m */
 const AW=2048,SW=512,SH=128,COLS=AW/SW,ROWS=QUAL.low?40:48,AH=SH*ROWS,NSLOT=COLS*ROWS;/* 160 slots of 512×128 (192 on desktop: the Old Port's stacked blades take a second slot) */
@@ -59,14 +60,20 @@ let SPECS=null,specAsked=false;
 const CATDEF={resto:{c:'#ff4030',f:'sansb'},cafe:{c:'#ffb050',f:'script'},bar:{c:'#ff4ad8',f:'tube'},hotel:{c:'#ffd890',f:'roman'},gallery:{c:'#f4f4ff',f:'thin'},care:{c:'#5af0c0',f:'helv'},office:{c:'#9ad0ff',f:'helv'},shop:{c:'#4ae0ff',f:'sans'}};
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;};
 function short(n){let s=n.replace(/\s*\(.*?\)\s*/g,' ').replace(/\s+(inc|ltée|ltd|enr)\.?$/i,'').trim();if(s.length>22)s=s.split(/\s+[-–—|:]\s+|,\s/)[0];return s.trim();}
+/* a long name on two lines, broken at the space nearest its middle */
+const lines2=s=>{if(s.length<19||!s.includes(' '))return s;let b=-1;for(let i=0;i<s.length;i++)if(s[i]===' '&&Math.abs(i-s.length/2)<Math.abs(b-s.length/2))b=i;return b<0?s:s.slice(0,b)+'\n'+s.slice(b+1);};
 /* a business data/signs.json does not know (a name added since): a design from its trade and its name */
 function autoSpec(r){const d=CATDEF[r.cat]||CATDEF.shop,h=hash(r.name);const F=['sans','serif','script','cond','tube','slab','deco','geo','brush','roman'];
   const q=(k,a)=>a[Math.floor(hash(r.name+k)*a.length)];/* (its plate and the neon at its door picked the same way as data/signs_build.py's) */
-  return {t:short(r.name),f:h<0.5?d.f:F[Math.floor(h*97)%F.length],c:d.c,bk:['box','none','raceway','wood','frame'][Math.floor(h*31)%5],src:'auto',
+  return {t:lines2(short(r.name)),f:h<0.5?d.f:F[Math.floor(h*97)%F.length],c:d.c,bk:['box','none','raceway','wood','frame'][Math.floor(h*31)%5],src:'auto',
     pl:[q('s',['rect','round','pill','oval','arch','shield','banner','oct','tab','ticket']),q('b',['rim','bevel','neon','double','studs','gilt','thin']),q('o',['none','finial','rosettes','brackets','stars','scrolls','bar','crest','dots']),'enamel'],
     pc:q('p',['#101c3c','#0c1024','#3c0a1e','#0c2c1a','#06302e','#2c1030','#18191d']),rc:q('r',['#eadfc4','#c8ccd4','#c09040']),
     en:[q('d',['frame','arch','double','marquee','step','rays','dots','chevron','swag']),q('w',['outline','corners','sill','motif','motif2','arch','none']),q('a',['none','underline','pilasters','wave','zigzag','stars','beads']),q('m',['star','heart','moon','diamond','fleur','flower'])],ec:[d.c,'#f4f0e0']};}
-function specOf(r){return (SPECS&&SPECS[r.name])||autoSpec(r);}
+function specOf(r){return (!r.own&&SPECS&&SPECS[r.name])||autoSpec(r);}
+/* one sign to a street: where two places within 70 m have the same words or logo on their sign (the museum's pavilions, the bank and its museum, the pub and
+   its taproom), the one named so keeps it, the others go by their own names (r.own) */
+function ownNames(){const U=new Map();for(const r of BIZSIGNS){const s=SPECS&&SPECS[r.name];if(!s||!s.t)continue;const k=s.lo||s.t;let a=U.get(k);if(!a)U.set(k,a=[]);a.push(r);}
+  for(const a of U.values()){if(a.length<2)continue;const as=r=>r.name===SPECS[r.name].t?0:1;a.sort((p,q)=>as(p)-as(q)||p.name.length-q.name.length);const kept=[];for(const r of a)if(kept.some(q=>q.name!==r.name&&Math.hypot(q.x-r.x,q.z-r.z)<70))r.own=true;else kept.push(r);}}
 function openOf(r){const rb=realBiz(r.name);if(rb)return rb.open;return r.cat==='resto'||r.cat==='bar'||r.cat==='hotel';}/* no hours known: an evening trade is open, a shop has shut */
 
 // ---------------------------------------------------------------- the atlas: a render-target texture, slots written with texSubImage (no full re-upload)
@@ -81,7 +88,7 @@ function initAtlas(){RT=new THREE.WebGLRenderTarget(AW,AH,{depthBuffer:false,gen
   const prev=renderer.getRenderTarget();const cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha();renderer.setRenderTarget(RT);renderer.setClearColor(0x000000,1);renderer.clear(true,false,false);renderer.setRenderTarget(prev);renderer.setClearColor(cc,ca);
   slotC=document.createElement('canvas');slotC.width=SW;slotC.height=SH;slotG=slotC.getContext('2d');slotT=new THREE.CanvasTexture(slotC);slotT.flipY=false;
   {const g=slotG;for(let y=0;y<SH;y++){const d=Math.abs(y+0.5-SH/2)/(SH/2),L=d<0.18?1:d<0.28?1-(d-0.18)*5.5:0.45*Math.exp(-(((d-0.28)/0.3)**2));const c=Math.round(255*Math.pow(Math.max(0,L),1/2.2));g.fillStyle=`rgb(${c},${c},${c})`;g.fillRect(0,y,SW/2,1);}
-    {const h=SW/2,gr=g.createRadialGradient(h+h/2,SH/2,0,h+h/2,SH/2,h/2);gr.addColorStop(0,'rgb(235,235,235)');gr.addColorStop(0.45,'rgb(150,150,150)');gr.addColorStop(1,'rgb(0,0,0)');g.save();g.translate(h+h/2,SH/2);g.scale(1,SH/h);g.translate(-(h+h/2),-SH/2);g.fillStyle='#000';g.fillRect(h,0,h,SH);g.fillStyle=gr;g.fillRect(h,0,h,SH);g.restore();}
+    {const h=SW/2,gr=g.createRadialGradient(h+h/2,SH/2,0,h+h/2,SH/2,h/2);gr.addColorStop(0,'rgb(235,235,235)');gr.addColorStop(0.45,'rgb(150,150,150)');gr.addColorStop(1,'rgb(0,0,0)');g.fillStyle='#000';g.fillRect(h,0,h,SH);/* (the whole half opaque first: the scaled fill below reaches only its middle, and a clear end was read as a black cover, bars between the marquee bulbs) */g.save();g.translate(h+h/2,SH/2);g.scale(1,SH/h);g.translate(-(h+h/2),-SH/2);g.fillStyle=gr;g.fillRect(h,SH/2-h/2,h,h);g.restore();}
     slotT.needsUpdate=true;_pos.set((TSLOT%COLS)*SW,Math.floor(TSLOT/COLS)*SH);renderer.copyTextureToTexture(_pos,slotT,RT.texture);}}
 const _pos=new THREE.Vector2(),_col=new THREE.Color();
 function mixHex(a,b,k){_col.set(a);const r=_col.r,g=_col.g,bb=_col.b;_col.set(b);return '#'+_col.setRGB(r+(_col.r-r)*k,g+(_col.g-g)*k,bb+(_col.b-bb)*k).getHexString();}
@@ -108,7 +115,12 @@ function coverLogo(k,ox,oy,lg){if(!occM){occM=new THREE.ShaderMaterial({uniforms
   const prev=renderer.getRenderTarget(),ac=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(RT);renderer.render(occS,occC);renderer.setRenderTarget(prev);renderer.autoClear=ac;lg._tx.dispose();lg._tx=null;}/* (its texture let go at once: no GPU memory kept for it) */
 /* draw one sign into slot k: [icon][words] (or [words][icon]), measured so the face is sized to its contents and never stretched.
    Records r.cw (the used width in px), r.ix (the icon square's x, -1 if none), r.tx0/r.tx1 (the words' span) */
-function paintSlot(k,r){const sp=r.sp,g=slotG,open=r.open,col=sp.c||'#ff4030',c2=sp.c2||col;const f=FT[sp.f]||FT.sans,kind=f[2],mode=sp.st||'fill';
+/* a lettered sign (signart.js): its face, or the board that hangs by it, drawn on a clear canvas; the slot's alpha carries its cover, as a logo's */
+const sgCss=sp=>sp.gf?z=>gfCss(sp,z):z=>(FT[sp.f]||FT.serif)[0].replace('%',z);
+function paintLettered(k,r,hang){const sp=r.sp,sg=r.sg,g=slotG;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,SW,SH);const up=t=>sp.gf?gfUp(sp,t):t;let c;
+  if(hang){const f=paintHang(r,sp,sg,SW,SH,sgCss(sp),up);r.hx=[f.w,f.h];c=f.c;}else{const f=paintFace(r,sp,sg,SW,SH,sgCss(sp),up,sp.gf?sp.gf[4]||0:0);r.cw=f.x1-f.x0;r.x0=f.x0;r.ix=-1;r.tx0=f.tx0;r.tx1=f.tx1;c=f.c;}
+  g.drawImage(c,0,0);if(k<0)return c;slotT.needsUpdate=true;_pos.set((k%COLS)*SW,Math.floor(k/COLS)*SH);renderer.copyTextureToTexture(_pos,slotT,RT.texture);coverLogo(k,0,0,c);}
+function paintSlot(k,r){if(r.sg){paintLettered(k,r,false);return;}const sp=r.sp,g=slotG,open=r.open,col=sp.c||'#ff4030',c2=sp.c2||col;const f=FT[sp.f]||FT.sans,kind=f[2],mode=sp.st||'fill';
   if(!qC){qC=document.createElement('canvas');qC.width=SW/4;qC.height=SH/4;qG=qC.getContext('2d');eC=document.createElement('canvas');eC.width=SW/8;eC.height=SH/8;eG=eC.getContext('2d');}
   if(sp.gf){paintOwn(k,r);return;}
   if(!qC){qC=document.createElement('canvas');qC.width=SW/4;qC.height=SH/4;qG=qC.getContext('2d');eC=document.createElement('canvas');eC.width=SW/8;eC.height=SH/8;eG=eC.getContext('2d');}
@@ -243,33 +255,41 @@ function paintStack(k,r){const sp=r.sp,g=slotG,txt=stackText(r),N=txt.length,cw=
 function subUV(k,px0,px1){const x=(k%COLS)*SW,y=Math.floor(k/COLS)*SH;return [(x+px0+0.5)/AW,(x+px1-0.5)/AW,(y+1.5)/AH,(y+SH-1.5)/AH];}
 
 // ---------------------------------------------------------------- the three merged meshes
+/* the boards on their iron arms swing (2026-12-26, the brief: "hanging signs swing"): in the shader, so the whole street of them costs nothing. Each keeps its own
+   time, slow with a gust now and then; more of it in rain and storm (SWU.y) */
+/* the invented neon round the doors and boards (tubes, marquee bulbs, motifs) is on the Alive layer: off with it, the names stay (2026-12-26) */
+let nenA=true;const nenOn=r=>r.nen&&!S_.noAlive;
+const SWU={value:new THREE.Vector2(0,1)},SWD='\nattribute vec2 sw;uniform vec2 uSwT;',SWM='\nif(sw.x!=0.0||sw.y!=0.0){float ph=position.x*0.31+position.z*0.27,gu=0.35+0.65*pow(0.5+0.5*sin(uSwT.x*0.23+position.x*0.02),3.0);transformed.xz+=sw*uSwT.y*gu*(0.085*sin(uSwT.x*2.1+ph)+0.03*sin(uSwT.x*3.4+ph*1.7));}';
 const matSolid=new THREE.MeshLambertMaterial({vertexColors:true});const _cs=new THREE.Color();/* (em: a plate's enamel lit by its own tubes, so its colour shows at night) */
-matSolid.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float em;varying float vEm;').replace('#include <begin_vertex>','#include <begin_vertex>\nvEm=em;');
+matSolid.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float em;varying float vEm;'+SWD).replace('#include <begin_vertex>','#include <begin_vertex>\nvEm=em;'+SWM);sh.uniforms.uSwT=SWU;
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vEm;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vEm;')
     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nif(vEm>0.0){vec3 cp=diffuseColor.rgb*0.7+0.02;reflectedLight.directDiffuse=cp*(1.0-exp(-reflectedLight.directDiffuse/cp));}');};/* (a plate under its own sign's cast light: lit, never washed out behind its letters) */matSolid.customProgramCacheKey=()=>'bizsolid';
 const ANIM={uT:uTime};
 /* the faces and the glow: added light, dimmed per vertex by the sign's way of being lit (fx: 0 steady, 1 flicker, 2 blink, 3 chase, 4 buzz) */
-function animate(m,chase){m.onBeforeCompile=sh=>{sh.uniforms.uT=ANIM.uT;
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 fx;varying vec2 vFx;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFx=fx;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uT;varying vec2 vFx;').replace('#include <map_fragment>',`#include <map_fragment>
+function animate(m,chase){m.onBeforeCompile=sh=>{sh.uniforms.uT=ANIM.uT;sh.uniforms.winN=GFU.winN;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 fx;varying vec2 vFx;'+SWD).replace('#include <begin_vertex>','#include <begin_vertex>\nvFx=fx;'+SWM);sh.uniforms.uSwT=SWU;
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uT;uniform float winN;varying vec2 vFx;').replace('#include <map_fragment>',`#include <map_fragment>
   ${chase?`float oc=1.0-diffuseColor.a;vec3 raw=diffuseColor.rgb;diffuseColor.rgb=pow(max(raw,vec3(0.0)),vec3(2.2));
-  if(oc>0.002)diffuseColor.rgb=mix(diffuseColor.rgb,raw*clamp(vColor.r*0.8,0.5,1.25)/max(vColor.r,0.05),oc);diffuseColor.a=oc;/* (a logo's lightbox: its colours as drawn, lit about 1.1, not the neon's 1.4 that blew red and yellow into one; a shut shop's at half) */`:''}
+  if(oc>0.002)diffuseColor.rgb=mix(diffuseColor.rgb,vFx.x>5.5?pow(raw,vec3(2.2))*mix(1.7,0.7*vColor.r,winN)/max(vColor.r,0.05)/* (by day the sun is on the board, so it is on the letters too) */:raw*clamp(vColor.r*0.8,0.5,1.25)/max(vColor.r,0.05),oc);diffuseColor.a=oc;/* (a logo's lightbox: its colours as drawn, lit about 1.1, not the neon's 1.4 that blew red and yellow into one; a shut shop's at half) */`:''}
   {float md=vFx.x,t=uT+vFx.y*17.0,k=1.0;
    if(md>0.5&&md<1.5){float h=fract(sin(floor(t*9.0)*12.9898+vFx.y*78.233)*43758.5453);float h2=fract(sin(floor(t*0.7)*4.1+vFx.y*9.7)*1375.5);k=h2<0.35?(h<0.18?0.12:(h<0.3?0.55:1.0)):1.0;}
    else if(md>1.5&&md<2.5){k=fract(t*0.5)<0.8?1.0:0.06;}
    else if(md>2.5&&md<3.5){${chase?'float lu=fract(vMapUv.x*4.0);k=0.3+0.7*step(fract(lu*3.0-t*0.9),0.6);':'k=0.8+0.2*sin(t*3.0);'}}
    else if(md>3.5&&md<4.5){k=0.9+0.1*sin(t*97.0);}
-   else if(md>4.5){k=0.28+0.72*step(0.42,fract(vFx.y*2.2-uT*1.1));}
+   else if(md>4.5&&md<5.5){k=0.28+0.72*step(0.42,fract(vFx.y*2.2-uT*1.1));}
+   else if(md>6.5){k=winN;}
    diffuseColor.rgb*=k;}`);};m.customProgramCacheKey=()=>'bizsign'+(chase?1:0);}
 let matFace=null;const matGlow=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:true});animate(matGlow,false);
 {const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.45,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);matGlow.map=new THREE.CanvasTexture(c);}
 let meshS=null,meshF=null,meshG=null;
-class Buf{constructor(fx,em){this.p=[];this.n=[];this.c=[];this.uv=[];this.i=[];this.f=fx?[]:null;this.e=em?[]:null;this.fx0=0;this.fx1=0;this.em0=0;}
+/* (sw: how far each corner goes along x and z for a full radian of swing: a hanging board's, from its hooks (Buf.pv); all else 0) */
+class Buf{constructor(fx,em){this.s=[];this.pv=null;this.p=[];this.n=[];this.c=[];this.uv=[];this.i=[];this.f=fx?[]:null;this.e=em?[]:null;this.fx0=0;this.fx1=0;this.em0=0;}
   /* (fy: each corner's own second fx value, a tube's length along it for the marching lights; c0: the first corner's own colour) */
-  quad(a,b,c,d,nrm,col,uv,fy){const o=this.p.length/3,Q=[a,b,c,d];for(let j=0;j<4;j++){const q=Q[j];this.p.push(q[0],q[1],q[2]);this.n.push(nrm[0],nrm[1],nrm[2]);this.c.push(col[0],col[1],col[2]);if(this.f)this.f.push(this.fx0,fy?fy[j]:this.fx1);if(this.e)this.e.push(this.em0);}
+  quad(a,b,c,d,nrm,col,uv,fy){const o=this.p.length/3,Q=[a,b,c,d];for(let j=0;j<4;j++){const q=Q[j];this.p.push(q[0],q[1],q[2]);this.lev(q[1]);this.n.push(nrm[0],nrm[1],nrm[2]);this.c.push(col[0],col[1],col[2]);if(this.f)this.f.push(this.fx0,fy?fy[j]:this.fx1);if(this.e)this.e.push(this.em0);}
     if(uv)this.uv.push(...uv);else this.uv.push(0,0,1,0,1,1,0,1);this.i.push(o,o+1,o+2,o,o+2,o+3);}
-  tri(a,b,c,nrm,col,c0){const o=this.p.length/3;let j=0;for(const q of [a,b,c]){const cc=j++===0&&c0?c0:col;this.p.push(q[0],q[1],q[2]);this.n.push(nrm[0],nrm[1],nrm[2]);this.c.push(cc[0],cc[1],cc[2]);this.uv.push(0,0);if(this.f)this.f.push(this.fx0,this.fx1);if(this.e)this.e.push(this.em0);}this.i.push(o,o+1,o+2);}
-  pack(){return {p:new Float32Array(this.p),n:new Float32Array(this.n),c:new Float32Array(this.c),uv:new Float32Array(this.uv),f:this.f?new Float32Array(this.f):null,e:this.e?new Float32Array(this.e):null,i:new Uint32Array(this.i)};}
+  tri(a,b,c,nrm,col,c0){const o=this.p.length/3;let j=0;for(const q of [a,b,c]){const cc=j++===0&&c0?c0:col;this.p.push(q[0],q[1],q[2]);this.lev(q[1]);this.n.push(nrm[0],nrm[1],nrm[2]);this.c.push(cc[0],cc[1],cc[2]);this.uv.push(0,0);if(this.f)this.f.push(this.fx0,this.fx1);if(this.e)this.e.push(this.em0);}this.i.push(o,o+1,o+2);}
+  lev(y){const v=this.pv;if(v){const l=Math.max(0,v[0]-y);this.s.push(v[1]*l,v[2]*l);}else this.s.push(0,0);}
+  pack(){return {s:new Float32Array(this.s),p:new Float32Array(this.p),n:new Float32Array(this.n),c:new Float32Array(this.c),uv:new Float32Array(this.uv),f:this.f?new Float32Array(this.f):null,e:this.e?new Float32Array(this.e):null,i:new Uint32Array(this.i)};}
   geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));if(this.f)g.setAttribute('fx',new THREE.Float32BufferAttribute(this.f,2));g.setIndex(this.i);g.computeBoundingSphere();return g;}}
 /* a box in the sign's frame: centre at (u along the wall, y, v out of it), size (su,sy,sv) */
 function box(B,F,u,y,v,su,sy,sv,col){const {x,z,tx,tz,nx,nz}=F;const P=(a,b,c)=>[x+tx*(u+a)+nx*(v+c),y+b,z+tz*(u+a)+nz*(v+c)];const hu=su/2,hy=sy/2,hv=sv/2;
@@ -286,7 +306,46 @@ const BKC={box:'#121318',wood:'#3a2616',brass:'#8a6a30',raceway:'#26272c',awning
 const FXN={flicker:1,blink:2,chase:3,buzz:4};
 
 /* one sign's geometry into the three buffers */
-function emit(r,S,Fc,G){const sp=r.sp,k=r.slot,F=r,y0=r.y0,lit=r.open,vin=r.vin&&VIN,fc=lit?(vin?[1.62,1.62,1.62]:[1.4,1.4,1.4]):[0.42,0.42,0.42];/* (over 1: the tubes feed the bloom; a shut shop leaves its sign on low, no glow on the pavement) */const bk=sp.bk==='window'?'none':sp.bk||'box';/* (lettering on the glass: on a plate over the fascia now, as every sign) */
+/* a lettered sign's board, its letters, its lamps, and the board hung out by it on an iron arm (signart.js) */
+const cone=(S,F,u,y,v,r,h,col)=>{const {x,z,tx,tz,nx,nz}=F,N=7,P=(a,yy,b)=>[x+tx*(u+a)+nx*(v+b),y+yy,z+tz*(u+a)+nz*(v+b)];for(let i=0;i<N;i++){const a0=i/N*PI*2,a1=(i+1)/N*PI*2,am=(a0+a1)/2,cm=Math.cos(am)*0.8,sm=Math.sin(am)*0.8;S.tri(P(0,h,0),P(Math.cos(a1)*r,0,Math.sin(a1)*r),P(Math.cos(a0)*r,0,Math.sin(a0)*r),[tx*cm+nx*sm,0.6,tz*cm+nz*sm],col);S.tri(P(0,h*0.7,0),P(Math.cos(a0)*r,0,Math.sin(a0)*r),P(Math.cos(a1)*r,0,Math.sin(a1)*r),[0,-1,0],[0.5,0.46,0.4]);}};
+const IRONC=[0.018,0.018,0.02],SGM={gold:'#d2a448',copper:'#bd7446',brass:'#b88e44',steel:'#a4aaae',bronze:'#6e4c2a',black:'#1c1d20',white:'#e4e2da',pewter:'#8a8e8c',cream:'#e6dabc',sage:'#b4c2a4',straw:'#d8b868',sky:'#a8c2cc',rose:'#d0a094',ink:'#1b1a1a',oxblood:'#5c1418',navy:'#152848',green:'#173a28',umber:'#3c2616',plum:'#3e1c3a',cut:'#6a6458'};
+function emitLettered(r,S,Fc,G){const sg=r.sg,k=r.slot,F=r,lit=r.open,H=r.h+0.04,yc=r.y0+r.bot+r.h/2,b=sg.b,A=SGM[sg.fg]||sg.mt||'#d8c8a0',em=sg.lamp==='none'?0.13:lit?0.2:0.1;Fc.fx1=G.fx1=0;Fc.fx0=G.fx0=0;
+  const asp=r.cw/SH,[u0,u1,vt,vbt]=subUV(k,r.x0,r.x0+r.cw),Wmax=r.sw-0.06;const two=String(r.sp.t||'').includes('\n'),osh=b==='enamel'?sg.sh:two?'rect'/* (two lines fill the board to its corners) */:sg.sh==='swell'?'tab':sg.sh==='notch'?'ticket':'rect';let h,w,W,dy=0,Hb=H;const PC=rgb(sg.bg),AC=rgb(A),DK=rgb(sg.bg,0.5);
+  if(b==='enamel'){let ih,W0,s;[ih,dy,W0,s]=plateFit(osh,H);h=ih/0.72;w=h*asp;W=W0+w*0.94*s;if(W>Wmax){const q=Math.max(0.2,(Wmax-W0)/(w*0.94*s));h*=q;w*=q;W=Math.min(Wmax,W0+w*0.94*s);Hb=Math.max(0.3,H*(0.45+0.55*q));[ih,dy]=plateFit(osh,Hb);}W=Math.max(W,Hb*1.05);}
+  else{h=H*(b==='stone'?0.94:0.98);w=h*asp;const lim=Wmax-(b==='metal'||b==='halo'?0.16:0.3);if(w>lim){const q=lim/w;h*=q;w=lim;if(q<0.7&&sg.sh!=='full')Hb=H*(0.3+q);}W=sg.sh==='full'||b==='stone'?Wmax:Math.min(Wmax,w+0.42);if(W>w*2.6+1.2&&b!=='stone')W=w*2.6+1.2;}
+  const o=plateOutline(osh,W,Hb);let front;
+  if(b==='stone'){S.em0=em*0.6;slab(S,F,o,0,yc,0.0,0.1,PC,S.em0);S.em0=em*0.6;box(S,F,0,yc+Hb/2+0.035,0.075,W+0.08,0.07,0.15,rgb(sg.bg,1.1));box(S,F,0,yc-Hb/2-0.02,0.065,W+0.05,0.04,0.13,rgb(sg.bg,0.92));for(const q of [-1,1])box(S,F,q*(W/2-0.16),yc,0.102,0.012,Hb*0.94,0.006,DK);S.em0=0;front=0.102;}
+  else if(b==='box'){const e=lit?(lumOf(sg.bg)>0.6?0.5:0.75):0.08;slab(S,F,grow(o,0.035),0,yc,0.0,0.16,[0.05,0.05,0.055],0);slab(S,F,o,0,yc,0.02,0.15,PC,e,rgb(sg.bg,1.12));front=0.172;}
+  else if(b==='enamel'){slab(S,F,grow(o,0.028),0,yc,0.0,0.05,AC,em);slab(S,F,o,0,yc,0.012,0.045,PC,em+0.05,rgb(sg.bg,1.08));ring(S,F,grow(o,-0.03),grow(o,-0.044),0,yc,0.0585,AC,em);for(const q of [-1,1])if(W>0.9){S.em0=0;box(S,F,q*(W/2-0.05),yc,0.064,0.022,0.022,0.012,[0.5,0.42,0.22]);}front=0.06;}
+  else if(b==='metal'||b==='halo'){slab(S,F,grow(o,0.012),0,yc,0.0,0.05,DK,0);slab(S,F,o,0,yc,0.008,0.055,PC,em,rgb(sg.bg,1.06));if(sg.orn==='bars')for(const q of [-1,1])box(S,F,0,yc+q*(Hb/2-0.02),0.066,W-0.1,0.012,0.008,AC);front=0.066;}
+  else{/* a painted timber board: its frame moulding, a gilt or painted lining */slab(S,F,grow(o,0.035),0,yc,0.0,0.055,rgb(sg.bg,0.62),em*0.8);slab(S,F,grow(o,0.012),0,yc,0.006,0.062,rgb(sg.bg,1.35),em*0.8);slab(S,F,o,0,yc,0.01,0.05,PC,em,rgb(sg.bg,1.07));ring(S,F,grow(o,-0.032),grow(o,-0.046),0,yc,0.0615,AC,em);if(sg.orn==='bars'||sg.orn==='rule')ring(S,F,grow(o,-0.056),grow(o,-0.061),0,yc,0.0615,AC,em);front=0.062;}
+  /* an ornament at each end where the board runs well past the name */
+  {const gap=(W-w)/2;if(gap>0.42&&b!=='stone'&&b!=='box'&&b!=='enamel'){const un=W/2-Math.min(gap*0.5,0.5),z=Math.min(0.12,Hb*0.2);S.em0=em;for(const q of [-1,1]){const u=q*un;
+      if(sg.orn==='diamond')slab(S,F,[[0,-z],[z*0.7,0],[0,z],[-z*0.7,0]],u,yc,front-0.004,0.012,AC,em);else if(sg.orn==='flourish'){ribbon(S,F,curl(0,0,z,q),u,yc,front+0.004,0.018,AC,em);ribbon(S,F,curl(0,0,z,-q),u-q*z*2.1,yc,front+0.004,0.018,AC,em);}
+      else if(sg.orn==='stars'){const st=starPts(0,0,z,5);ribbon(S,F,st,u,yc,front+0.004,0.016,AC,em);}else if(sg.orn==='leaf'){for(const e of [-0.6,0,0.6]){const L=[];for(let i=0;i<=8;i++){const t=i/8,wd=Math.sin(t*PI)*z*0.34;L.push([Math.sin(e)*t*z*1.7+wd*Math.cos(e),t*z*1.7*Math.cos(e)-wd*Math.sin(e)-z*0.8]);}for(let i=8;i>=0;i--){const t=i/8,wd=Math.sin(t*PI)*z*0.34;L.push([Math.sin(e)*t*z*1.7-wd*Math.cos(e),t*z*1.7*Math.cos(e)+wd*Math.sin(e)-z*0.8]);}ribbon(S,F,L,u,yc,front+0.004,0.012,AC,em);}}
+      else if(sg.orn==='rule')box(S,F,u,yc,front+0.003,Math.min(gap*0.7,0.7),0.016,0.006,AC);else if(sg.orn==='scallop')for(let i=-1;i<2;i++)ribbon(S,F,Array.from({length:7},(_,j)=>[i*z*0.9+Math.cos(PI*j/6)*z*0.45,Math.sin(PI*j/6)*z*0.45-z*0.2]),u,yc,front+0.004,0.014,AC,em);}S.em0=0;}}
+  const {x,z,tx,tz,nx,nz}=F,P=(a,yy,vv)=>[x+tx*a+nx*vv,yy,z+tz*a+nz*vv],cy=yc+dy*0.6,off=front+0.012,WARM='#ffd09a';
+  Fc.fx0=6;{const c=lit?[1,1,1]:[0.55,0.55,0.55];Fc.quad(P(-w/2,cy-h/2,off),P(w/2,cy-h/2,off),P(w/2,cy+h/2,off),P(-w/2,cy+h/2,off),[nx,0,nz],c,[u0,vbt,u1,vbt,u1,vt,u0,vt]);}
+  /* its light, by night: swan-neck lamps, a brass picture light, a hidden strip, the glow behind the letters */
+  Fc.fx0=G.fx0=7;if(lit){const top=yc+Hb/2;
+    if(b==='halo')G.quad(P(-w*0.6,cy-h*0.62,front+0.004),P(w*0.6,cy-h*0.62,front+0.004),P(w*0.6,cy+h*0.62,front+0.004),P(-w*0.6,cy+h*0.62,front+0.004),[nx,0,nz],rgb(sg.tk<0.5?'#ffcf94':sg.tk<0.75?'#fff0d8':'#ffb870',0.62),POOLUV);
+    if(sg.lamp==='goose'){const n=Math.max(1,Math.round(W/1.5));for(let i=0;i<n;i++){const u=(i+0.5)*W/n-W/2;G.quad(P(u-W/n*0.62,yc-Hb*0.75,front+0.006),P(u+W/n*0.62,yc-Hb*0.75,front+0.006),P(u+W/n*0.62,top+0.25,front+0.006),P(u-W/n*0.62,top+0.25,front+0.006),[nx,0,nz],rgb(WARM,0.34),POOLUV);Fc.quad(P(u-0.05,top+0.115,0.33),P(u+0.05,top+0.115,0.33),P(u+0.05,top+0.115,0.43),P(u-0.05,top+0.115,0.43),[0,-1,0],[2.2,1.7,1.1],POOLUV);}}
+    else if(sg.lamp!=='none')G.quad(P(-W*0.56,yc-Hb*0.8,front+0.006),P(W*0.56,yc-Hb*0.8,front+0.006),P(W*0.56,top+0.3,front+0.006),P(-W*0.56,top+0.3,front+0.006),[nx,0,nz],rgb(WARM,0.3),POOLUV);
+    {const gw=W*0.5+1.3,Pg=(a,vv)=>{const p=P(a,0,vv);p[1]=OFS(p[0],p[2])+0.04;return p;};G.quad(Pg(-gw,0.3),Pg(-gw,5.6),Pg(gw,5.6),Pg(gw,0.3),[0,1,0],rgb(WARM,0.24),POOLUV);}}
+  Fc.fx0=G.fx0=0;{const top=yc+Hb/2,MT=sg.tk<0.5?IRONC:rgb('#7a5a2a');if(sg.lamp==='goose'){const n=Math.max(1,Math.round(W/1.5));for(let i=0;i<n;i++){const u=(i+0.5)*W/n-W/2;box(S,F,u,top+0.02,0.04,0.06,0.09,0.05,MT);box(S,F,u,top+0.16,0.06,0.018,0.24,0.018,MT);box(S,F,u,top+0.27,0.21,0.018,0.018,0.32,MT);box(S,F,u,top+0.235,0.37,0.018,0.08,0.018,MT);cone(S,F,u,top+0.12,0.38,0.085,0.1,MT);}}
+    else if(sg.lamp==='bar'){box(S,F,0,top+0.03,0.13,W*0.6,0.04,0.045,rgb('#9a7434'));for(const q of [-0.24,0.24])box(S,F,q*W,top+0.03,0.065,0.02,0.02,0.13,rgb('#6a4e22'));}/* (close over the board: it looked like a loose rod in the air) */}
+  /* the board hung out: a wrought arm, its scroll, the board on two links, painted on both sides */
+  if(r.blade&&r.bslot>=0&&r.hx){const hb=sg.hb,hw=r.pj?0.98:r.big?0.86:0.7,hh=hw*hangAsp(hb),bu=r.bu,bv=0.22+hw/2,ya=Math.min(r.y0+r.by+r.bh/2-0.1,r.y0+r.by-r.bh/2+hh+0.5),yb=ya-0.12-hh/2,ln=bv+hw/2+0.08,BG=rgb(hb.bg),BA=rgb(SGM[hb.fg]||'#d8c8a0');
+    box(S,F,bu,ya,ln/2,0.03,0.03,ln,IRONC);box(S,F,bu,ya-0.08,0.015,0.07,0.52,0.03,IRONC);
+    const ow=hb.sh==='swallow'?[[-hw/2,-hh/2],[0,-hh/2+hw*0.24],[hw/2,-hh/2],[hw/2,hh/2],[-hw/2,hh/2]]:plateOutline(hb.sh,hw,hh);
+    for(const s of [-1,1]){/* (each side's frame turned the same way round, or its plates would face inwards) */const Fb={x:x+tx*bu,z:z+tz*bu,tx:-s*nx,tz:-s*nz,nx:tx*s,nz:tz*s},W2=(q,cx,cy2)=>ribbon(S,Fb,q.map(p=>[-s*p[0],p[1]]),-s*cx,cy2,0.009,0.022,IRONC,0);
+      if(hb.br===0){W2(curl(0,0,0.13,1),0.17,ya-0.15);W2(curl(0,0,0.08,-1),0.2,ya+0.1);}else if(hb.br===1){box(S,F,bu,ya+0.17,0.2,0.016,0.016,0.4,IRONC);W2([[0.03,0.34],[ln*0.55,0.02]],0,ya);W2(curl(0,0,0.07,1),ln-0.02,ya+0.07);}else if(hb.br===2){W2(curl(0,0,0.11,1),0.16,ya+0.12);W2(curl(0,0,0.09,-1),0.42,ya+0.1);W2(curl(0,0,0.06,1),0.6,ya+0.07);}else{W2([[0.03,-0.3],[0.1,-0.12],[0.24,-0.03]],0,ya);W2(curl(0,0,0.055,1),ln,ya+0.055);}
+      S.pv=Fc.pv=[ya,tx,tz];slab(S,Fb,grow(ow,0.022),-s*bv,yb,-0.002,0.014,BA,0.12);slab(S,Fb,ow,-s*bv,yb,0.0,0.02,BG,0.14,rgb(hb.bg,1.1));ring(S,Fb,grow(ow,-0.022),grow(ow,-0.032),-s*bv,yb,0.0215,BA,0.14);
+      const X0=(r.bslot%COLS)*SW,Y0=Math.floor(r.bslot/COLS)*SH,U=(a,c)=>[(X0+a)/AW,(Y0+c)/AH],[pw,ph]=r.hx,L=bv+s*hw/2,R=bv-s*hw/2,Q=(vv,yy)=>[x+tx*(bu+s*0.026)+nx*vv,yy,z+tz*(bu+s*0.026)+nz*vv];
+      Fc.fx0=6;Fc.quad(Q(L,yb-hh/2),Q(R,yb-hh/2),Q(R,yb+hh/2),Q(L,yb+hh/2),[tx*s,0,tz*s],lit?[1,1,1]:[0.6,0.6,0.6],[...U(1,1),...U(1,ph-1),...U(pw-1,ph-1),...U(pw-1,1)]);Fc.fx0=0;S.pv=Fc.pv=null;}
+    S.pv=[ya,tx,tz];for(const q of [-0.3,0.3])box(S,F,bu,ya-0.075,bv+q*hw,0.012,0.11,0.012,IRONC);S.pv=null;box(S,F,bu,ya,ln+0.02,0.05,0.05,0.05,IRONC);}
+  r.pw=W;r.ph=Hb;r.pcy=yc;if(nenOn(r))entrance(Fc,G,r);}
+function emit(r,S,Fc,G){if(r.sg){emitLettered(r,S,Fc,G);return;}const sp=r.sp,k=r.slot,F=r,y0=r.y0,lit=r.open,vin=r.vin&&VIN,fc=lit?(vin?[1.62,1.62,1.62]:[1.4,1.4,1.4]):[0.42,0.42,0.42];/* (over 1: the tubes feed the bloom; a shut shop leaves its sign on low, no glow on the pavement) */const bk=sp.bk==='window'?'none':sp.bk||'box';/* (lettering on the glass: on a plate over the fascia now, as every sign) */
   const fxm=lit?(FXN[sp.fx]||0):0,seed=hash(r.name);Fc.fx0=fxm;Fc.fx1=seed;G.fx0=fxm===3?4:fxm;G.fx1=seed;
   // the backing (a dark fascia band, an awning's valance), the plate on it, the face on the plate: sized to what was drawn (never stretched)
   const asp=r.cw/SH;const [u0,u1,vt,vb]=subUV(k,r.x0,r.x0+r.cw);let yc=y0+r.bot+r.h/2,vb0=0.02,env=r.h+0.06;const bc=rgb(sp.bc||BKC[bk]||BKC.box,1);
@@ -299,10 +358,10 @@ function emit(r,S,Fc,G){const sp=r.sp,k=r.slot,F=r,y0=r.y0,lit=r.open,vin=r.vin&
   if(bk==='box'){const bw=r.big?Math.min(r.sw,PL.W+2.4):r.sw;/* (a big chain's band framed round its plate, not the length of the block) */box(S,F,0,yc,0.07,bw+0.16,r.h+0.14,0.14,bc);box(S,F,0,yc+r.h/2+0.1,0.08,bw+0.24,0.05,0.2,[bc[0]*0.7,bc[1]*0.7,bc[2]*0.7]);}
   const w=PL.w,h=PL.h,off=PL.off;yc=PL.yc;
   if(vin){/* the vintage dress: chasing marquee bulbs round the plate (some), a neon motif of its trade beside it where there is room */
-    if(hash(r.name+'|mq')<0.42)bulbs(Fc,F,shut(grow(PL.o,0.1)).map(p=>[p[0],PL.cy+p[1]]),PL.vb+0.06,0.17,lit);
+    if(nenOn(r)&&hash(r.name+'|mq')<0.42)bulbs(Fc,F,shut(grow(PL.o,0.1)).map(p=>[p[0],PL.cy+p[1]]),PL.vb+0.06,0.17,lit);
     const MOT_T={cafe:['cup','croissant','teapot'],bar:['cocktail','beer','wine'],resto:['fork','wine','chef','pizza'],hotel:['star','crown','key2'],gallery:['palette','frame','brush'],care:['lotus','scissors','heart'],office:['star','globe'],shop:['star','diamond','heart','gift']}[r.cat]||['star'];
     const mot=MOT_T[Math.floor(hash(r.name+'|mt')*MOT_T.length)],ms=clamp(PL.H*0.9,0.34,0.62),room=(r.sw-PL.W)/2;
-    if(room>=ms+0.12&&hash(r.name+'|ms')<0.75){const sd=hash(r.name+'|sd')<0.5?-1:1;motifAt(Fc,F,mot,sd*(PL.W/2+0.06+ms/2),PL.cy,ms,PL.vb+0.06,rgb(sp.c2||sp.c,lit?1.5:0.5));}}
+    if(nenOn(r)&&room>=ms+0.12&&hash(r.name+'|ms')<0.75){const sd=hash(r.name+'|sd')<0.5?-1:1;motifAt(Fc,F,mot,sd*(PL.W/2+0.06+ms/2),PL.cy,ms,PL.vb+0.06,rgb(sp.c2||sp.c,lit?1.5:0.5));}}
   {const {x,z,tx,tz,nx,nz}=F,P=(a,yy)=>[x+tx*a+nx*off,yy,z+tz*a+nz*off];Fc.quad(P(-w/2,yc-h/2),P(w/2,yc-h/2),P(w/2,yc+h/2),P(-w/2,yc+h/2),[nx,0,nz],fc,[u0,vb,u1,vb,u1,vt,u0,vt]);}
   // what sticks out from the wall: a blade (the words, reading up it) or a round disc (the icon), on iron arms
   const pj=r.blade&&sp.pj!=='none'?(sp.pj==='disc'&&r.ix>=0?'disc':'blade'):null;
@@ -322,7 +381,7 @@ function emit(r,S,Fc,G){const sp=r.sp,k=r.slot,F=r,y0=r.y0,lit=r.open,vin=r.vin&
         for(let i=0;i<N;i++){const yc2=by+bh/2-0.12-D.pitch*(i+0.5),u0=(x0s+cw*i+0.5)/AW,u1=(x0s+cw*(i+1)-0.5)/AW,v0=bv+s*D.Lw/2,v1=bv-s*D.Lw/2;/* (read left to right from either side) */
           Fc.quad(P(v0,yc2-D.Lh/2),P(v1,yc2-D.Lh/2),P(v1,yc2+D.Lh/2),P(v0,yc2+D.Lh/2),[tx*s,0,tz*s],fc,[u0,vbb,u1,vbb,u1,vt,u0,vt]);}}
       for(const s of [-1,1]){const Fb={x:x+tx*(bu+s*0.04),z:z+tz*(bu+s*0.04),tx:nx,tz:nz,nx:tx*s,nz:tz*s},hw2=bw/2+0.06,hh2=bh/2+0.06;
-        bulbs(Fc,Fb,[[bv-hw2,by-hh2],[bv+hw2,by-hh2],[bv+hw2,by+hh2],[bv-hw2,by+hh2],[bv-hw2,by-hh2]],0,0.15,lit);
+        if(nenOn(r))bulbs(Fc,Fb,[[bv-hw2,by-hh2],[bv+hw2,by-hh2],[bv+hw2,by+hh2],[bv-hw2,by+hh2],[bv-hw2,by-hh2]],0,0.15,lit);
         if(hash(r.name+'|st')<0.55)tube(Fc,Fb,starPts(bv,by+hh2+0.26,0.17),0,0.075,rgb(sp.c,lit?1.5:0.5),false);}
       if(lit){const bc2=rgb(sp.c,0.36);const Q=(a,yy,vv)=>[x+tx*(bu+a)+nx*vv,yy,z+tz*(bu+a)+nz*vv];for(const s of [-1,1])G.quad(Q(s*0.001,by-bh*0.95,bv-1.2),Q(s*0.001,by-bh*0.95,bv+1.2),Q(s*0.001,by+bh*0.95,bv+1.2),Q(s*0.001,by+bh*0.95,bv-1.2),[tx*s,0,tz*s],bc2,POOLUV);}}
     else{const bh=r.bh,bw=bh/5.2,by=y0+r.by,bv=0.25+bw/2+0.15;
@@ -336,7 +395,7 @@ function emit(r,S,Fc,G){const sp=r.sp,k=r.slot,F=r,y0=r.y0,lit=r.open,vin=r.vin&
   // the glow: a pool of the sign's colour on the pavement (open only; the wash round the plate is plate()'s), then the neon round the way in
   {const {x,z,tx,tz,nx,nz}=F;const v=Math.max(0.02,off-0.01);const P=(a,yy,vv=v)=>[x+tx*a+nx*vv,yy,z+tz*a+nz*vv];
     if(lit){const gw=w*0.55+(vin?2.2:1.5),gd=vin?3.8:3.2,g0=0.3,Pg=(a,vv)=>{const p=P(a,0,vv);p[1]=OFS(p[0],p[2])+0.04;return p;};G.quad(Pg(-gw,g0),Pg(-gw,g0+gd*2),Pg(gw,g0+gd*2),Pg(gw,g0),[0,1,0],rgb(sp.c,vin?0.62:0.5),POOLUV);}/* (each corner on the pavement under it: streets slope) */}
-  entrance(Fc,G,r);}
+  if(nenOn(r))entrance(Fc,G,r);}
 
 // ---------------------------------------------------------------- the plate behind the words (data/signs_build.py pl, pc, rc) and the neon round the way in (en, ec)
 /* every sign's words and mark stand on a plate of its own: an enamel, stained wood, iron or lacquer board (pc, its own light making its colour show at night),
@@ -475,31 +534,31 @@ function entrance(Fc,G,r){const sp=r.sp,en=sp.en;if(!en||!r.bays||!r.bays.length
 
 // ---------------------------------------------------------------- the grid of all fronts, and the set round Miko
 let GRID=null;const LIVE=new Map();let lastX=1e9,lastZ=1e9,cool=0,dirty=false,pend=0;
-function grid(){GRID=new Map();let nb=0;BIZSIGNS.forEach((r,i)=>{r.id=i;r.slot=-1;r.painted=-1;r.bslot=-1;r.bpainted=-1;const k=Math.floor(r.x/40)*65536+Math.floor(r.z/40);let a=GRID.get(k);if(!a)GRID.set(k,a=[]);a.push(r);
-  r.open=openOf(r);r.sp=specOf(r);if(r.blade)nb++;});
+function grid(){GRID=new Map();let nb=0;ownNames();BIZSIGNS.forEach((r,i)=>{r.id=i;r.slot=-1;r.painted=-1;r.bslot=-1;r.bpainted=-1;const k=Math.floor(r.x/40)*65536+Math.floor(r.z/40);let a=GRID.get(k);if(!a)GRID.set(k,a=[]);a.push(r);
+  r.open=openOf(r);r.sp=specOf(r);if(r.blade)nb++;const tk=tradeKey(r),nn=neonFor(r,tk);r.nen=nn&&!r.own&&(r.pj||/^(bar|club|pub|theatre)$/.test(tk)||hash(r.name+'|ne')<0.4);if(r.own||!nn&&!(r.sp.lo&&hasMedia('assets/logos/'+r.sp.lo)))r.sg=signDesign(r,r.sp);r.Li=r.sg?[(r.sg.b==='halo'?3.8:4.8)*(lumOf(r.sg.bg)>0.4?0.8:1),0.4]:[(nn?12:7)*(r.pj?1.3:1),1.4];});/* (2026-12-22, the owner: "realism ... not looping models and logos of store fronts": a business with no logo file here has a sign lettered for it, signart.js; the neon round doors and windows only at the bars, the clubs, the lit square and a few more) */
   /* the light they cast: each of the area's signs a lamp in the town's light map (a coloured pool on the pavement, a wash up the wall round it; core.js LP)
      and in the ranking that makes the nearest few real point lights (Miko and the people under it lit in its colour); a flickering sign flickers its light */
   /* (2026-11-30, stronger: hung at the sign's foot 1.5 m out, not mid-board 0.9 m out, so more of it reaches the pavement and the road and less piles on the
      wall right behind it; 12 not 5 (blades 6 not 3), out to 9-13 m not 7-11, a gentler fall-off (1.25 not 1.4). A near-white sign casts its second colour if that one has more) */
   const satOf=c=>{_cs.set(c);const mx=Math.max(_cs.r,_cs.g,_cs.b);return mx?(mx-Math.min(_cs.r,_cs.g,_cs.b))/mx:0;};
-  let nl=0;if(VIN)for(const r of BIZSIGNS){if(!r.vin)continue;const sp=r.sp,fx=sp.fx==='flicker'?1+Math.floor(hash(r.name+'|fl')*4):sp.fx==='blink'?5:sp.fx==='chase'||sp.fx==='buzz'?13+Math.floor(hash(r.name)*2):-1;
-    let lc=sp.c||'#ff6040';if(sp.c2&&satOf(lc)<0.3&&satOf(sp.c2)>satOf(lc))lc=sp.c2;
-    const pk=r.pj?1.5:1;/* (on Place Jacques-Cartier: bigger signs, more light on the cobbles and the terraces) */const L=addLight(r.x+r.nx*1.5*pk,r.bot,r.z+r.nz*1.5*pk,lc,r.open?12*(r.pj?1.3:1):1.4,clamp(8+r.sw*0.8,9,13)*pk,r.open?fx:-1);L.sign=1;L.dk=1.25;L.fx=fx;r.L=L;nl++;
-    if(r.blade){const bx=r.x+r.tx*(r.bu||0)+r.nx*1.0,bz=r.z+r.tz*(r.bu||0)+r.nz*1.0;const L2=addLight(bx+r.nx*(pk-1),r.pj?Math.min(r.by,r.bot+2):r.by,bz+r.nz*(pk-1),sp.c2||sp.c||'#ff6040',r.open?6*(r.pj?1.7:1):0.7,10*pk,r.open?fx:-1);L2.sign=1;L2.dk=1.25;L2.fx=fx;r.L2=L2;nl++;}}
+  let nl=0;if(VIN)for(const r of BIZSIGNS){if(!r.vin||r.pjb)continue;const sp=r.sp,fx=sp.fx==='flicker'?1+Math.floor(hash(r.name+'|fl')*4):sp.fx==='blink'?5:sp.fx==='chase'||sp.fx==='buzz'?13+Math.floor(hash(r.name)*2):-1;
+    let lc=r.sg?'#ffcf98':sp.c||'#ff6040';if(!r.sg&&sp.c2&&satOf(lc)<0.3&&satOf(sp.c2)>satOf(lc))lc=sp.c2;
+    const pk=r.pj?r.sg?1.15:1.5:1;/* (on Place Jacques-Cartier: bigger signs, more light on the cobbles and the terraces) */const L=addLight(r.x+r.nx*1.5*pk,r.bot,r.z+r.nz*1.5*pk,lc,r.Li[r.open?0:1],clamp(8+r.sw*0.8,9,13)*pk*(r.sg?0.8:1),r.open&&!r.sg?fx:-1);L.sign=1;L.dk=1.25;L.fx=r.sg?-1:fx;r.L=L;nl++;
+    if(r.blade&&!r.sg){const bx=r.x+r.tx*(r.bu||0)+r.nx*1.0,bz=r.z+r.tz*(r.bu||0)+r.nz*1.0;const L2=addLight(bx+r.nx*(pk-1),r.pj?Math.min(r.by,r.bot+2):r.by,bz+r.nz*(pk-1),sp.c2||sp.c||'#ff6040',r.open?6*(r.pj?1.7:1):0.7,10*pk,r.open?fx:-1);L2.sign=1;L2.dk=1.25;L2.fx=fx;r.L2=L2;nl++;}}
   const src={};for(const r of BIZSIGNS){const s=(r.sp.src||'').split(':')[0]||'auto';src[s]=(src[s]||0)+1;}
   console.info('[bizsigns]',BIZSIGNS.length,'fronts,',BIZSIGNS.filter(r=>r.open).length,'open now,',nb,'with a blade or disc; designs:',JSON.stringify(src),'; lights cast',nl);}
 /* the hour (2026-11-30, daytime.js): on each game hour every business is open or shut by its own hours (or its trade's), on that day of the week;
    one that changed is joined again (its sign full or on low) and its light goes up or down. Before the signs are built, only remembered */
 let HR=null;export function setBizHour(h,day){HR=[h,day];if(!GRID)return;let n=0;
   for(const r of BIZSIGNS){let o=bizOpenAt(r.name,h,day);if(o===null)o=defOpenAt(r.cat||'shop',h);if(o===r.open)continue;r.open=o;n++;
-    if(r.L){r.L.i=o?12*(r.pj?1.3:1):1.4;r.L.f=o?r.L.fx:-1;}if(r.L2){r.L2.i=o?6*(r.pj?1.7:1):0.7;r.L2.f=o?r.L2.fx:-1;}/* (Place Jacques-Cartier's a size up: grid()) */if(LIVE.has(r.id)){r.g=null;dirty=true;}}
+    if(r.L){r.L.i=r.Li[o?0:1];r.L.f=o?r.L.fx:-1;}if(r.L2){r.L2.i=o?6*(r.pj?1.7:1):0.7;r.L2.f=o?r.L2.fx:-1;}/* (Place Jacques-Cartier's a size up: grid()) */if(LIVE.has(r.id)){r.g=null;dirty=true;}}
   if(n)console.info('[bizsigns]',n,'opened or shut at',h.toFixed(1),'h');}
 /* each sign's geometry is made once (when it gets its slot) and kept; a rebuild only joins the live ones */
 function signGeo(r){if(r.g&&r.gSlot===r.slot&&r.gB===r.bslot)return r.g;const t0=performance.now();const S=new Buf(false,true),Fc=new Buf(true),G=new Buf(true);emit(r,S,Fc,G);r.g=[S.pack(),Fc.pack(),G.pack()];r.gSlot=r.slot;r.gB=r.bslot;const d=performance.now()-t0;ST.emits++;ST.emitMs+=d;ST.emitMax=Math.max(ST.emitMax,d);return r.g;}
 function join(parts,fx,em){let nv=0,ni=0;for(const q of parts){nv+=q.p.length/3;ni+=q.i.length;}
-  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=new Float32Array(nv*3),U=new Float32Array(nv*2),Fx=fx?new Float32Array(nv*2):null,E=em?new Float32Array(nv):null,I=new Uint32Array(ni);let ov=0,oi=0;
-  for(const q of parts){const v=q.p.length/3;P.set(q.p,ov*3);N.set(q.n,ov*3);C.set(q.c,ov*3);U.set(q.uv,ov*2);if(Fx)Fx.set(q.f,ov*2);if(E)E.set(q.e,ov);for(let j=0;j<q.i.length;j++)I[oi+j]=q.i[j]+ov;ov+=v;oi+=q.i.length;}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));if(Fx)g.setAttribute('fx',new THREE.BufferAttribute(Fx,2));if(E)g.setAttribute('em',new THREE.BufferAttribute(E,1));g.setIndex(new THREE.BufferAttribute(I,1));g.computeBoundingSphere();return g;}
+  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),C=new Float32Array(nv*3),U=new Float32Array(nv*2),Sw=new Float32Array(nv*2),Fx=fx?new Float32Array(nv*2):null,E=em?new Float32Array(nv):null,I=new Uint32Array(ni);let ov=0,oi=0;
+  for(const q of parts){const v=q.p.length/3;P.set(q.p,ov*3);N.set(q.n,ov*3);C.set(q.c,ov*3);U.set(q.uv,ov*2);Sw.set(q.s,ov*2);if(Fx)Fx.set(q.f,ov*2);if(E)E.set(q.e,ov);for(let j=0;j<q.i.length;j++)I[oi+j]=q.i[j]+ov;ov+=v;oi+=q.i.length;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setAttribute('sw',new THREE.BufferAttribute(Sw,2));if(Fx)g.setAttribute('fx',new THREE.BufferAttribute(Fx,2));if(E)g.setAttribute('em',new THREE.BufferAttribute(E,1));g.setIndex(new THREE.BufferAttribute(I,1));g.computeBoundingSphere();return g;}
 const ST={covers:0,covMs:0,paints:0,paintMs:0,paintMax:0,upMs:0,rebuilds:0,rebuildMs:0,rebuildMax:0,emits:0,emitMs:0,emitMax:0};
 function rebuild(){const t0=performance.now();const A=[],B2=[],C2=[];for(const r of LIVE.values()){const g=signGeo(r);A.push(g[0]);B2.push(g[1]);C2.push(g[2]);}
   for(const m of [meshS,meshF,meshG])if(m){scene.remove(m);m.geometry.dispose();}
@@ -512,7 +571,7 @@ function takeSlot(r){if(r.painted>=0&&OWNER[r.painted]===r.id){const j=FREE.inde
 /* the stacked blade's slot: its old drawing kept if nobody took it since, else a free one painted (only while a slot is spare: else the old blade) */
 function takeBlade(r){if(r.bpainted>=0&&OWNER[r.bpainted]===BO+r.id){const j=FREE.indexOf(r.bpainted);if(j>=0){FREE.splice(j,1);return [r.bpainted,false];}}if(FREE.length<24)return [-1,false];const [k]=takeSlot({painted:-1});return [k,k>=0];}
 const _want=[];
-export function updateBizSigns(dt){if(!BIZSIGNS.length)return;
+export function updateBizSigns(dt){if(!BIZSIGNS.length)return;if(nenA===!!S_.noAlive){nenA=!S_.noAlive;for(const r of BIZSIGNS)if(r.nen)r.g=null;dirty=true;}SWU.value.x+=Math.min(dt,0.1);SWU.value.y+=((S_.noSwing||S_.noAlive?0:S_.storm?2.4:S_.weather==='rain'?1.5:1)-SWU.value.y)*Math.min(1,dt);
   if(!SPECS){if(!specAsked){specAsked=true;fetch('data/signs.json').then(r=>r.json()).then(j=>{SPECS=j.signs||j;},()=>{SPECS={};});}return;}
   if(!GRID){grid();if(HR)setBizHour(HR[0],HR[1]);initAtlas();matFace=new THREE.MeshBasicMaterial({map:RT.texture,vertexColors:true,toneMapped:false,side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});/* (the neon added (a 0), a logo's lightbox laid over (a its cover)) */animate(matFace,true);}
   if(!fontsPre){fontReady('sans');if(cssState===2){fontsPre=true;for(const id in FT)fontReady(id);}}/* (every lettering asked for at once, as soon as the stylesheet is in) */
@@ -522,21 +581,24 @@ export function updateBizSigns(dt){if(!BIZSIGNS.length)return;
   if(!more){cool=0.4;lastX=cx;lastZ=cz;}
   // drop the far ones (their slots go back, still holding their drawing), then add the near ones, nearest first
   for(const [id,r] of LIVE)if(Math.hypot(r.x-cx,r.z-cz)>R_OUT){LIVE.delete(id);FREE.push(r.slot);r.slot=-1;if(r.bslot>=0){FREE.push(r.bslot);r.bslot=-1;}r.g=null;dirty=true;}/* (its geometry dropped too: made again, in well under a ms, if it comes back) */
-  _want.length=0;const gx=Math.floor(cx/40),gz=Math.floor(cz/40);for(let i=gx-3;i<=gx+3;i++)for(let j=gz-3;j<=gz+3;j++){const a=GRID.get(i*65536+j);if(a)for(const r of a){if(LIVE.has(r.id))continue;const d=Math.hypot(r.x-cx,r.z-cz);if(d<R_IN){r._d=d;_want.push(r);}}}
+  _want.length=0;const gx=Math.floor(cx/40),gz=Math.floor(cz/40);for(let i=gx-3;i<=gx+3;i++)for(let j=gz-3;j<=gz+3;j++){const a=GRID.get(i*65536+j);if(a)for(const r of a){if(LIVE.has(r.id)||r.pjb/* (2026-12-24, Step 5: a front built in Blender wears its own signs, pjcbuild.js) */)continue;const d=Math.hypot(r.x-cx,r.z-cz);if(d<R_IN){r._d=d;_want.push(r);}}}
   _want.sort((a,b)=>a._d-b._d);let n=0,left=0,waiting=false;const t0=performance.now();
-  for(const r of _want){if(LIVE.size>=MAXN)break;if(n>=PER||(n&&performance.now()-t0>1.6)){left++;continue;}if(!(r.sp.gf?gfReady(r.sp):fontReady(r.sp.f))||!logoReady(r.sp)){waiting=true;continue;}
-    if(r.sp.lo&&!(r.painted>=0&&OWNER[r.painted]===r.id)&&!logoCanvas(r.sp,false)&&LOGOS.get(r.sp.lo).st===2){/* a logo is lit on a frame of its own (its SVG drawn and read back once): the paint comes next frame */
+  for(const r of _want){if(LIVE.size>=MAXN)break;if(n>=PER||(n&&performance.now()-t0>1.6)){left++;continue;}if(!(r.sp.gf?gfReady(r.sp):fontReady(r.sp.f))||!r.sg&&!logoReady(r.sp)){waiting=true;continue;}
+    if(!r.sg&&r.sp.lo&&!r.nen&&LOGOS.get(r.sp.lo).st===3){r.sg=signDesign(r,r.sp);r.painted=-1;}/* (its logo did not load: lettered) */
+    if(!r.sg&&r.sp.lo&&!(r.painted>=0&&OWNER[r.painted]===r.id)&&!logoCanvas(r.sp,false)&&LOGOS.get(r.sp.lo).st===2){/* a logo is lit on a frame of its own (its SVG drawn and read back once): the paint comes next frame */
       if(n){left++;continue;}const tp=performance.now();logoCanvas(r.sp,true);const d=performance.now()-tp;ST.preps=(ST.preps||0)+1;ST.prepMax=Math.max(ST.prepMax||0,d);n=PER;left++;continue;}
     const [k,paint]=takeSlot(r);/* (drawn the same open or shut: the vertex colour dims a shut one) */if(k<0)break;r.slot=k;if(paint){const tp=performance.now();paintSlot(k,r);const d=performance.now()-tp;ST.paints++;ST.paintMs+=d;ST.paintMax=Math.max(ST.paintMax,d);n++;}
-    if(VIN&&r.vin&&r.blade&&r.sp.pj!=='none'&&!(r.sp.pj==='disc'&&r.ix>=0)&&stackText(r)){const [k2,p2]=takeBlade(r);if(k2>=0){r.bslot=k2;if(p2){paintStack(k2,r);n++;}}}
+    if(r.sg){if(r.blade&&hash(r.name+'|hb')<0.85){const [k2,p2]=takeBlade(r);if(k2>=0){r.bslot=k2;if(p2||!r.hx){paintLettered(k2,r,true);n++;}}}}
+    else if(VIN&&r.vin&&r.blade&&r.sp.pj!=='none'&&!(r.sp.pj==='disc'&&r.ix>=0)&&stackText(r)){const [k2,p2]=takeBlade(r);if(k2>=0){r.bslot=k2;if(p2){paintStack(k2,r);n++;}}}
     LIVE.set(r.id,r);pend++;dirty=true;}
   more=left>0;waitF=waiting;if(waiting&&!more){cool=0.2;lastX=1e9;}/* (a font still loading: look again shortly) */}
 let more=false,waitF=false,dirtyT=0,fontsPre=false;
 /* a sheet of the area's own sign faces (their slot drawings, 4 a row), for checking them by eye: await bizSignSheet(0,40) gives a canvas */
 export async function bizSignSheet(from=0,count=40){if(!SPECS||!GRID)return null;if(!slotC)initAtlas();
-  const seen=new Set(),list=[];for(const r of BIZSIGNS){if(!r.sp||!r.sp.gf||seen.has(r.sp.id))continue;seen.add(r.sp.id);list.push(r);}
+  const seen=new Set(),list=[];for(const r of BIZSIGNS){if(!r.sp||!r.sg&&!r.sp.gf||seen.has(r.sp.id||r.name))continue;seen.add(r.sp.id||r.name);list.push(r);}
   const L=list.slice(from,from+count),C=document.createElement('canvas');C.width=SW*4;C.height=SH*Math.ceil(L.length/4);const G=C.getContext('2d');G.fillStyle='#000';G.fillRect(0,0,C.width,C.height);
-  for(let i=0;i<L.length;i++){const r=L[i];const t0=performance.now();while(!(gfReady(r.sp)&&logoReady(r.sp))&&performance.now()-t0<9000)await new Promise(f=>setTimeout(f,60));
+  for(let i=0;i<L.length;i++){const r=L[i];const t0=performance.now();while(!((!r.sp.gf||gfReady(r.sp))&&(r.sg||logoReady(r.sp)))&&performance.now()-t0<9000)await new Promise(f=>setTimeout(f,60));
+    if(r.sg){G.fillStyle=r.sg.bg;G.fillRect((i%4)*SW,Math.floor(i/4)*SH,SW,SH);const c=paintLettered(-1,r,false);G.drawImage(c,(i%4)*SW,Math.floor(i/4)*SH);continue;}
     paintOwn(-1,r);G.drawImage(slotC,(i%4)*SW,Math.floor(i/4)*SH);G.fillStyle='rgba(255,255,255,.5)';G.font='11px sans-serif';G.fillText(r.name.slice(0,40)+' · '+r.sp.gf[0],(i%4)*SW+4,Math.floor(i/4)*SH+124);}
   return C;}
 export const BIZSIGN_STATS=()=>({fronts:BIZSIGNS.length,live:LIVE.size,free:FREE.length,specs:SPECS?Object.keys(SPECS).length:0,...ST});

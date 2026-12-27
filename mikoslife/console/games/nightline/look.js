@@ -1,0 +1,2 @@
+// NIGHTLINE: how a car leaves the factory. Every choice the garage offers has a place here.
+export const LOOK0 = { paint: '#1450ff', paint2: '#0b0c10', finish: 1, tone: 0, wrap: 0, wrapCol: '#f2f2ee', number: '', numStyle: 0, numCol: '#ffffff', wheel: 0, rimCol: '#aab0bd', calCol: '#e8912a', tyreText: '', tyreCol: '#f2f2ee', ride: 0, camber: 0, bumper: 0, skirt: 0, fender: 0, hood: 0, spoiler: 0, exhaust: 0, flames: '#3a8cff', tint: 2, glow: '', lamp: '#fff4e0', plate: 'PH 0417', horn: 0 };

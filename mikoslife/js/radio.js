@@ -5,17 +5,20 @@
 //  Drop audio files in /audio: station1.mp3, station2.mp3, station3.mp3 (.ogg/.m4a/.wav also work).
 // ============================================================================
 import { has as hasMedia } from './media.js';
+import { CLK, fmtClock } from './daytime.js';
 import { tip } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 export const STATIONS = [
   { n: 1, name: 'STATION 1', freq: '88.1', tag: 'Luiz Bonfá · Introspection', hue: '#ff9a3c' },
   { n: 2, name: "MARK'S RADIO SHOW", freq: '94.7', tag: 'Mark, live from Old Montréal', hue: '#8fd0ff' },
   { n: 3, name: 'STATION 3', freq: '101.9', tag: 'Cité du Havre',     hue: '#ffd36b' },
+  /* (2026-12-25, the owner's story: "a surprise new radio station") from the crooked aerial on a roof (aerial.js): not on the set at all until it stands straight */
+  { n: 4, name: 'PISTACHE FM', freq: '106.3', tag: 'From a roof, at night', hue: '#ff9ab8', secret: true },
 ];
 const EXT = ['mp3', 'ogg', 'm4a', 'wav'];
 const LOOP_S = 3600;
 
 const R = { open: false, st: 0, vol: 0.8, audio: null, ctx: null, staticG: null, ok: {}, tuneT: 0 };
-try { const s = JSON.parse(localStorage.getItem('miko.radio') || '{}'); if (s.st >= 0 && s.st <= 3) R.st = s.st; if (s.vol >= 0) R.vol = s.vol; } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('miko.radio') || '{}'); if (s.st >= 0 && s.st <= 4) R.st = s.st; if (s.vol >= 0) R.vol = s.vol; } catch (e) {}
 const save = () => { try { localStorage.setItem('miko.radio', JSON.stringify({ st: R.st, vol: R.vol, uns: [...R.uns] })); } catch (e) {} };
 // stations are earned: Station 1 and Mark's show are in Miko's paws from the start (2026-12-01, the owner: Station 1 too, and the default), the third with all 15
 const UNLOCK_AT = { 1: 0, 2: 0, 3: 15 };
@@ -35,10 +38,10 @@ el.innerHTML = `<i class="handle"></i><i class="ant"><b></b></i>
     <div class="dial" aria-hidden="true">${DIAL.map(f => `<span style="left:${dialAt(f)}">${f}</span>`).join('')}<i class="needle"></i></div>
     <div class="now"><b class="nfq"></b><span class="nnm"></span></div><div class="ntg"></div><div class="bar"><b></b></div></div>
   <button class="x" title="close (Q)" aria-label="close radio">×</button></div>
-<div class="list">${STATIONS.map(s => `<button class="st" data-s="${s.n}">
+<div class="list">${STATIONS.map(s => `<button class="st" data-s="${s.n}"${s.secret ? ' hidden' : ''}>
   <span class="num">${s.n}</span><span class="fq">${s.freq}</span><span class="tx"><b>${s.name}</b><small></small></span><span class="eq"></span></button>`).join('')}</div>
 <div class="ctl"><button class="stop" aria-label="stop">Stop</button><input class="vol" type="range" min="0" max="1" step="0.02" aria-label="volume"></div>
-<div class="hint"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> tune <kbd>0</kbd> stop</div>`;
+<div class="hint"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd class="k4" hidden>4</kbd> tune <kbd>0</kbd> stop</div>`;
 document.body.appendChild(el);
 const chip = document.createElement('div'); chip.id = 'radiochip'; chip.className = 'mk-chip'; (document.getElementById('hudstack') || document.body).appendChild(chip);
 
@@ -78,6 +81,7 @@ const css = document.createElement('style'); css.textContent = `
 #radio .x:hover,#radio .x:focus-visible{transform:scale(1.08);outline:none}
 /* the presets: three ivory keys, the one on pressed in with its pilot lamp lit */
 #radio .list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+#radio .st[hidden],#radio kbd[hidden]{display:none}#radio.four .list{grid-template-columns:repeat(4,1fr);gap:6px}#radio.four .st{padding:8px 8px 10px}
 #radio .st{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0;padding:8px 10px 10px;color:var(--ink);background:linear-gradient(180deg,var(--ivory),var(--ivory2));border:1px solid var(--edge);border-radius:3px 3px 5px 5px;box-shadow:0 4px 0 var(--edge),inset 0 1px 0 rgba(255,255,255,.7);transition:transform .12s,box-shadow .12s,background .15s}
 #radio .st:hover,#radio .st:focus-visible{background:linear-gradient(180deg,#f7f0de,#e4d8bc);outline:none}
 #radio .st .num{position:absolute;right:8px;top:8px;font:600 9px/1 var(--mk-caps);letter-spacing:.1em;color:rgba(42,29,20,.4)}
@@ -135,7 +139,7 @@ function loadStation(n) {
   tryNext();
 }
 export function tune(n) {
-  n = Math.max(0, Math.min(3, n | 0)); if (n && !has(n)) return; R.live = !!n; if (n === R.st && R.audio) return;
+  n = Math.max(0, Math.min(4, n | 0)); if (n && !has(n)) return; R.live = !!n; if (n === R.st && R.audio) return;
   R.st = n; save(); ctx(); dispatchEvent(new Event('miko-tune')); R.tuneT = 0.5; staticTo(n ? 0.35 : 0.2, 0.05); setTimeout(() => { if (R.st === n) loadStation(n); }, 380);
   el.classList.add('tuning'); setTimeout(() => el.classList.remove('tuning'), 420); paint();
 }
@@ -154,6 +158,7 @@ export function setRadioRoom(k) { if (Math.abs((R.room ?? 1) - k) < 0.004) retur
 // ---------------------------------------------------------------- UI state
 function paint() {
   const s = STATIONS[R.st - 1];
+  { const f4 = has(4); el.classList.toggle('four', f4); el.querySelector('.st[data-s="4"]').hidden = !f4; el.querySelector('.k4').hidden = !f4; }
   el.querySelectorAll('.st').forEach(b => { const n = +b.dataset.s, lk = !has(n); b.classList.toggle('on', n === R.st); b.classList.toggle('locked', lk);
     b.querySelector('small').textContent = lk || R.ok[n] === false ? '' : STATIONS[n - 1].tag;/* (a station not earned yet is only dimmed) */ });
   const v = $('.vol'); if (document.activeElement !== v) v.value = R.vol;
@@ -161,9 +166,12 @@ function paint() {
   $('.nfq').textContent = s ? s.freq : '--.-'; { const nd = $('.needle'); nd.style.left = s ? dialAt(s.freq) : '0%'; nd.classList.toggle('set', !!s); } $('.nnm').textContent = s ? s.name : 'off'; $('.ntg').textContent = s ? (R.ok[R.st] === false ? `no audio yet: audio/station${R.st}.mp3` : s.tag) : '';
   el.classList.toggle('playing', !!s && R.ok[R.st] !== false);
 }
-export function toggleRadio(v) {
+/* peek: shown for that many ms and gone again, the mouse left where it was (a key 0 to 4 or the pointer on it keeps it a little longer) */
+let peekT = 0; const peekOn = ms => { clearTimeout(peekT); peekT = setTimeout(() => { if (el.matches(':hover')) return peekOn(1500); peekT = 0; toggleRadio(false); }, ms); };
+export function toggleRadio(v, peek = 0) {
+  clearTimeout(peekT); peekT = 0; if (peek) peekOn(peek);
   const was = R.open; R.open = v === undefined ? !R.open : v; el.classList.toggle('open', R.open);
-  if (R.open) { R.fresh = false; R.gift = false; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} ctx(); if (R.st && !R.audio) loadStation(R.st); R.live = !!R.st;
+  if (R.open) { R.fresh = false; R.gift = false; if (!peek) try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} ctx(); if (R.st && !R.audio) loadStation(R.st); R.live = !!R.st;
     if (!was && R.st) { const mx = window.__mikoMix;/* (2026-12-13, the owner: learn-by-doing tips) the dial turns and nothing plays: say why */
       if (R.muted) tip('sound-off-radio', 'Sound is off. {sound} turns it on', { touch: 'Sound is off. Turn it on in Settings', ok: () => R.muted && R.open });
       else if (mx && mx.mixRadio === 0) tip('sound-off-radio', 'Music is at zero in Settings', { ok: () => R.open }); } }
@@ -185,8 +193,7 @@ export function setRadioMute(m) { R.muted = m; if (R.audio) R.audio.muted = m; i
 function tick() {
   const s = STATIONS[R.st - 1];
   const t = R.audio && R.ok[R.st] ? R.audio.currentTime : liveOffset(LOOP_S);
-  const hh = Math.floor(t / 3600), mm = Math.floor(t / 60) % 60, ss = Math.floor(t % 60), p2 = x => String(x).padStart(2, '0');
-  $('.clock').textContent = s ? (hh ? hh + ':' : '') + p2(mm) + ':' + p2(ss) + ' · LIVE' : '--:--';
+  $('.clock').textContent = s ? fmtClock(CLK.h) + ' · LIVE' : '--:--';
   $('.bar b').style.width = s ? (t / ((R.audio && R.audio.duration) || LOOP_S) * 100).toFixed(2) + '%' : '0';
 }
 setInterval(tick, 250);
@@ -201,10 +208,10 @@ $('.vol').addEventListener('input', e => setVol(+e.target.value));
 el.addEventListener('wheel', e => { e.preventDefault(); setVol(R.vol - Math.sign(e.deltaY) * 0.06); }, { passive: false });
 addEventListener('keydown', e => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-  if (e.code === 'KeyQ' && !window.__mikoFly && !uiBlocked() && !(window.__mikoBusyCore ? window.__mikoBusyCore() : window.__mikoBusy && window.__mikoBusy())) { toggleRadio(); return; }/* (2026-12-13, the owner: learn-by-doing tips) (curled up for a nap: music in bed works, home.js busyCore) *//* (busy at home: home.js) */
+  if (e.code === 'KeyQ' && !window.__mikoFly && !uiBlocked() && !(window.__mikoBusyCore ? window.__mikoBusyCore() : window.__mikoBusy && window.__mikoBusy())) { if (!R.open && !radioOn()) tune([1, 2, 3, 4].includes(R.st) && has(R.st) ? R.st : 1); toggleRadio(); return; }/* (2026-12-26: R alone is the radio: it plays, its dial is there; R again, the dial goes and the music stays; 0 turns it off) *//* (2026-12-13, the owner: learn-by-doing tips) (curled up for a nap: music in bed works, home.js busyCore) *//* (busy at home: home.js) */
   if (!R.open) return;
   if (e.code === 'Escape') { toggleRadio(false); e.stopImmediatePropagation(); }
-  else if (/^Digit[0-3]$/.test(e.code)) tune(+e.code.slice(5));
+  else if (/^Digit[0-4]$/.test(e.code)) { tune(+e.code.slice(5)); if (peekT) peekOn(3500); }
   else if (e.code === 'Equal' || e.code === 'NumpadAdd') setVol(R.vol + 0.08);
   else if (e.code === 'Minus' || e.code === 'NumpadSubtract') setVol(R.vol - 0.08);
 });

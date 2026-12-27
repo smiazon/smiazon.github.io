@@ -3,6 +3,7 @@
 import {THREE} from './core.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {twin} from './pbr.js';/* (2026-12-23, Step 2 realism, the owner: "Materials: real roughness and normal maps": the cars' paint and glass in Human vision, pbr.js) */
 
 // name · length (m) · how common in traffic · how common parked
 export const CAR_TYPES=[
@@ -19,7 +20,7 @@ export async function loadCarModels(){
       const sx=W/(b.max.x-b.min.x),sz=len/(b.max.z-b.min.z),sy=(sx+sz)/2;
       geo.translate(-(b.min.x+b.max.x)/2,-b.min.y,-(b.min.z+b.max.z)/2);geo.scale(sx,sy,sz);
       if(map)map.colorSpace=THREE.SRGBColorSpace;
-      const mat=new THREE.MeshLambertMaterial({map,color:new THREE.Color(1.15,1.15,1.15),emissive:0x07070a});
+      const mat=new THREE.MeshLambertMaterial({map,color:new THREE.Color(1.15,1.15,1.15),emissive:0x07070a});twin(mat,{rough:0.38,metal:0.12});/* (2026-12-23, Step 2 realism, the owner: "Materials: real roughness and normal maps": a car's paint and glass, smooth enough to carry the sky and the lamps; actors.js's instanced sets are found at the top of the scene, pbr.js) */
       return {name,len,wt,wp,geo,mat};
     }catch(e){console.warn('[cars] could not load',name,e);return null;}}));
   const ok=out.filter(Boolean);console.info('[cars] real car models:',ok.map(t=>t.name).join(', '));return ok.length?ok:null;}

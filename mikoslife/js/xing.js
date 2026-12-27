@@ -15,6 +15,7 @@ import { PT } from './porttrain.js';
 import { sfx } from './audio.js';
 import { TOD } from './daytime.js';
 import { Q } from './quality.js';
+import { emit as sigEmit } from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") */
 
 const V3 = THREE.Vector3, LOW = Q.low, UP = new V3(0, 1, 0);
 const WARN = 130, LEAD = 3, MOVE = 6, ARM_UP = 1.48, LA = 4;/* (warning reach in m, lamps before the arms, the arms' travel in s, the arm's own length) */
@@ -137,7 +138,7 @@ export function updateXing(dt) {
   let na = 0, nl = 0, nh = 0, near = false;
   for (const C of X) {
     const w = wants(C.s);
-    if (w) { C.on = true; C.lt += dt; } else if (C.arm >= 1) { C.on = false; C.lt = 0; }
+    if (w) { if (!C.on) sigEmit('train', { x: C.x, z: C.z, phase: 'warn', loud: 0.7, range: 300, kind: 'port', src: 'crossing' }); C.on = true; C.lt += dt; } else if (C.arm >= 1) { if (C.on) sigEmit('train', { x: C.x, z: C.z, phase: 'clear', loud: 0.5, range: 300, kind: 'port', src: 'crossing' }); C.on = false; C.lt = 0; }/* (Step 4 signals: the lamps start, the arms are up again) */
     const down = w && C.lt > LEAD;
     if (C.road) C.arm = Math.max(0, Math.min(1, C.arm + (down ? -1 : 1) * dt / MOVE)); else C.arm = 1;
     C.stop.down = C.road && C.on && C.arm < 0.97;/* (cars stop from the moment the arm leaves the top) */

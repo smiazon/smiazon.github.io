@@ -24,6 +24,16 @@ ${T} .who{display:flex!important;align-items:center;justify-content:center;gap:6
 ${T} .who:empty{display:none!important}${T} .who::before{${DOT}}
 ${T} .say{display:block;font:inherit;text-wrap:balance}
 ${HC} .talk{color:#fff!important;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 8px #000!important}${HC} .talk::after{inset:0;border-radius:6px;background:rgba(8,8,12,.86)}
+/* the town's own voices (poems.js): no box, no name, no pen stroke. The words hang in the air like pollen in warm light, each with its own slow drift.
+   They blow off when they end, or when Miko runs by, and settle lower and glow a little while Miko sits still (main.js updateTalk: .gone, --gt, --pl) */
+${T}.town{font-size:18px!important;line-height:1.5!important;max-width:min(400px,76vw)!important;letter-spacing:calc(.01em + var(--pl,0) * .03em)!important;transition:letter-spacing 1.2s ease!important}
+${T}.town .who,${T}.town::before{display:none!important}${T}.town::after{opacity:calc(.62 - .2 * var(--pl,0));filter:blur(6px)}
+${T}.town .inkw{display:inline-block;animation:inkW .7s cubic-bezier(.3,.55,.25,1) forwards,pollen var(--dt,6s) ease-in-out infinite alternate;animation-delay:var(--d,0s),var(--dd,0s);text-shadow:${SHADE},0 0 calc(4px + 14px * var(--pl,0)) rgba(255,206,130,calc((.35 + .4 * var(--pl,0)) * (1 - var(--sk))))}
+${T}.town.gone .inkw{animation:blown var(--gt,1.4s) cubic-bezier(.3,.1,.5,1) forwards;animation-delay:calc(var(--d,0s) * .35)}${T}.town.gone::after{opacity:0;transition:opacity var(--gt,1.4s)}
+/* the animals: closer to the ground, a little smaller, in the slanted hand; what is only half heard is fainter (gossip.js) */
+${T}.town.beast{font-size:17px!important;font-style:italic!important}${T}.town.half .say{opacity:.74}${T}.town.half{font-size:15.5px!important}
+@keyframes pollen{from{transform:translate(0,0)}to{transform:translate(var(--dx,2px),var(--dy,-3px)) rotate(var(--dr,0deg))}}
+@keyframes blown{from{opacity:1;transform:none;filter:none}to{opacity:0;transform:translate(var(--gx,30px),var(--gy,-30px)) rotate(calc(var(--dr,0deg) * 9));filter:blur(3px)}}
 /* the story's and the memories' lines, bottom centre */
 ${N} #stline :is(.w,.t){color:${INKC};text-shadow:${SHADE}}
 ${N} #stline .w{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;width:max-content;margin:0 auto 8px;font:italic 400 15px/1.1 var(--ek-serif,Georgia,serif);letter-spacing:0;text-transform:none;opacity:.92}
@@ -37,7 +47,7 @@ html:root body #dfilm .sub{font-size:calc(min(4.2vw,19px) * var(--subk,1));text-
 /* the words ink in one after another */
 .inkw{opacity:0;animation:inkW .42s cubic-bezier(.3,.55,.25,1) forwards;animation-delay:var(--d,0s)}
 @keyframes inkW{to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.inkw{animation:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.inkw,${T}.town .inkw,${T}.town.gone .inkw{animation:none;opacity:1}}
 `; document.head.appendChild(css);
 
 /* each line: when its words change, wrap them so they come in one by one (the text stays the same text) */
@@ -45,7 +55,7 @@ const LINE = '.talk .say,#stline .t,#dfilm .sub';
 function ink(el) { const t = el.textContent; if (!t.trim() || (el._ink === t && el.querySelector('.inkw'))) { el._ink = t; return; }/* (the same words said again come in again) */
   const parts = t.split(/(\s+)/), n = parts.filter(s => s && !/^\s+$/.test(s)).length, step = Math.min(0.06, 0.9 / Math.max(1, n));/* (a long line comes in in under a second) */
   const f = document.createDocumentFragment(); let i = 0;
-  for (const s of parts) { if (!s) continue; if (/^\s+$/.test(s)) { f.appendChild(document.createTextNode(s)); continue; } const w = document.createElement('span'); w.className = 'inkw'; w.style.setProperty('--d', (i++ * step).toFixed(3) + 's'); w.textContent = s; f.appendChild(w); }
+  for (const s of parts) { if (!s) continue; if (/^\s+$/.test(s)) { f.appendChild(document.createTextNode(s)); continue; } const w = document.createElement('span'); w.className = 'inkw'; { const r = (a, b) => (a + Math.random() * (b - a)).toFixed(1); w.style.cssText = `--dx:${r(-3, 3)}px;--dy:${r(-5, 2)}px;--dr:${r(-1.6, 1.6)}deg;--dt:${r(4, 8)}s;--dd:-${r(0, 5)}s;--gx:${r(-20, 90)}px;--gy:${r(-95, -20)}px`; }/* (each word's own drift, and where it blows to) */ w.style.setProperty('--d', (i++ * step).toFixed(3) + 's'); w.textContent = s; f.appendChild(w); }
   el._ink = t; el.textContent = ''; el.appendChild(f); }
 function who(box) { const w = box.querySelector('.who,.w'); const n = (w && w.textContent || '').trim().toLowerCase(); const k = n === 'mark' ? 'mark' : n === 'emily' ? 'emily' : n ? 'other' : ''; if (box.dataset.spk !== k) box.dataset.spk = k; }
 function look(box) { who(box); for (const el of box.querySelectorAll(LINE)) ink(el); if (box.matches(LINE)) ink(box); }
@@ -61,7 +71,7 @@ const DAYQ = ':is(.skday,[data-skin=pixel],[data-skin=eclipse])', SK = new WeakM
 function inkTick() { const now = performance.now(), k = 1 - Math.exp(-Math.min(0.2, (now - lastK) / 1000) / 0.11); lastK = now;
   const day = document.documentElement.matches(DAYQ) ? 1 : 0, dark = document.body.classList.contains('storyend');/* (the ending's frame is dark: white ink) */
   for (const box of document.querySelectorAll('.talk,#stline')) { let s = SK.get(box); if (!s) SK.set(box, s = { t: day, v: day, set: -1 });
-    const on = +(box.style.opacity || getComputedStyle(box).opacity) > 0.02, tgt = box.id === 'stline' ? box.querySelector('.t') : box;
+    const on = box.textContent !== '' && +(box.style.opacity || getComputedStyle(box).opacity) > 0.02,/* (an empty line is not asked how it looks: that made the browser lay the page out, 20 times a second) */ tgt = box.id === 'stline' ? box.querySelector('.t') : box;
     if (on && tgt) { let l = null; try { if (window.__inkLum) l = window.__inkLum(tgt); } catch (e) {} if (l === null || !isFinite(l)) s.t = day; else if (l > 0.56) s.t = 1; else if (l < 0.42) s.t = 0;
       if (dark) s.t = 0; s.v += (s.t - s.v) * k; } else { s.t = dark ? 0 : s.t; s.v = s.t; }
     const v = Math.round(s.v * 200) / 200; if (v !== s.set) { s.set = v; box.style.setProperty('--sk', v); } } }

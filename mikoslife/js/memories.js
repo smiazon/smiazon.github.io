@@ -37,6 +37,28 @@ export const MEMORIES = {
   champ:     { pose: 'sit', steps: [['grassLie', 'grassTalk', 2.2], ['grassLaugh', 'grassLaugh', 2.2]], say: ['Mark', 'We should get a dog'], sayAt: 0.9 },
 };
 
+/* (2026-12-26, the owner's story brief: "a brief, tactile 2–4 second random memory flash of Mark, Emily, and Miko together at that exact spot") a second moment of
+   each place; a find flashes one of the two, whichever comes. Miko is in all of them but the lawn's first one: there he only turns up as Mark says it. Both are played in
+   three seconds whatever their steps add up to (story.js). dog: 'sit' in front of them (the default), 'late' */
+MEMORIES.champ.dog = 'late';
+export const TOGETHER = {
+  fiveroses: { pose: 'front', steps: [['photo', 'wave', 2.0], ['laugh', 'laugh', 1.4]], say: ['Emily', 'Miko, look here. No, here'] },
+  source:    { pose: 'front', steps: [['shrug', 'laugh', 1.8], ['point', 'laugh', 1.6]], say: ['Mark', "He's barking at art again"] },
+  gallery:   { pose: 'front', steps: [['shrug', 'point', 1.8], ['laugh', 'hips', 1.6]], say: ['Emily', "No dogs, it says. He can't read"] },
+  secret:    { pose: 'sit', steps: [['grassHug', 'grassTalk', 1.8], ['grassLaugh', 'grassHug', 1.6]], say: ['Mark', 'Three of us, one blanket'] },
+  bonjour:   { pose: 'front', steps: [['wave', 'wave', 1.8], ['laugh', 'clap', 1.6]], say: ['Mark', 'Say bonjour, Miko'] },
+  gibbys:    { pose: 'face', steps: [['talk', 'laugh', 1.8], ['laugh', 'talk', 1.6]], say: ['Emily', 'He smelled the steak from the street'] },
+  flyjin:    { pose: 'face', steps: [['dance2', 'dance', 3.4]], say: ['Mark', 'Even the dog dances better'] },
+  metro:     { pose: 'front', steps: [['hips', 'talk', 1.8], ['laugh', 'pat', 1.6]], say: ['Emily', 'He wants to take the stairs again'] },
+  armes:     { pose: 'hug', steps: [['pat', 'pat', 3.4]], say: ['Mark', 'Come here, Miko. All of us'] },
+  notredame: { pose: 'front', steps: [['idle', 'hair', 1.8], ['nod', 'laugh', 1.6]], say: ['Emily', "Look, he's quiet for once"] },
+  roue:      { pose: 'front', steps: [['shrug', 'laugh', 1.8], ['laugh', 'laugh', 1.6]], say: ['Emily', 'He loved it. You screamed'] },
+  horloge:   { pose: 'away', steps: [['idle', 'stretch', 1.8], ['point', 'idle', 1.6]], say: ['Mark', 'Smell that? The whole river'] },
+  brewskey:  { pose: 'face', steps: [['lift', 'talk', 1.8], ['laugh', 'lift', 1.6]], say: ['Emily', 'Two pints and a bowl of water'] },
+  pjc:       { pose: 'front', steps: [['armsX', 'hair', 1.8], ['laugh', 'laugh', 1.6]], say: ['Mark', "Sit still, Miko. He's painting you"] },
+  champ:     { pose: 'sit', steps: [['grassTalk', 'grassLaugh', 1.8], ['grassLaugh', 'grassHug', 1.6]], say: ['Emily', 'This is where we picked your name'] },
+};
+
 /* the ending, at home: the door opens, they come in tired, sit on the couch and tell each other how they met; Miko climbs up between them.
    door: what's said at the door; couch: the lines in turn (who, words); climb: after which couch line Miko climbs up; credits: the soft
    cards at the end, one after another (big line, small line) */

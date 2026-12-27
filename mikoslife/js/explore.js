@@ -21,7 +21,7 @@ export const PLACES=[
   {id:'source',name:'Source',sub:"Jaume Plensa's giant head of letters · Rue Wellington",teaser:'a face as big as a house',x:77.5,z:925.0,deg:142,g:null,cam:{da:1,back:14,h0:14,h1:22}},
   {id:'gallery',name:'Art Gallery',sub:'Place du Sable-Gris · Rue Queen',teaser:'a gallery on a small square',x:2.6,z:761.9,deg:68,g:null,cam:{da:0,back:14,h0:30,h1:40}},
   {id:'secret',name:'The Secret Spot',sub:'Quai de la Pointe-du-Moulin',teaser:'somewhere quiet, by the water',x:540.9,z:558.6,deg:212,g:null},
-  {id:'bonjour',name:'The BONJOUR Sign',sub:'the Old Port says hello',teaser:'a word taller than Miko',x:299,z:218.4,deg:77,g:null},
+  {id:'bonjour',name:'The BONJOUR Sign',sub:'the Old Port says hello',teaser:'a word taller than Miko',x:430.6,z:256.4,deg:77,g:null},
   {id:'gibbys',name:"Gibby's",sub:"the steakhouse in the old stables · Place d'Youville",teaser:'old stone and candlelight',x:115.9,z:359.9,deg:25,g:null,cam:{da:0,back:9,h0:14,h1:22}},
   {id:'flyjin',name:'Flyjin',sub:'the neon down Impasse Evans',teaser:'a glow at the end of an alley',x:36.8,z:346.4,rf:7,deg:318,g:null,cam:{da:0,back:22,h0:30,h1:40}},
   {id:'metro',name:'The Métropolitain',sub:'the Guimard entrance · Square-Victoria',teaser:'green iron and an orange glow',x:-397.7,z:337.3,deg:320,g:null,cam:{da:0,back:9,h0:14,h1:22}},

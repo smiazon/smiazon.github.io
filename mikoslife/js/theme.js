@@ -51,6 +51,7 @@ function playStep(c, s, t) {
   if (e === 0) pad(c, t, tones, E8 * 8, 0.016 + 0.008 * up);
   /* asleep: only the bass and a note now and then; up: the broken chord all through */
   const a = ARP[e]; if (up || e === 0 || e === 4) { const m = a < 0 ? bass + 12 : tones[a] - 12; piano(c, t + (Math.random() - 0.5) * 0.012, m, (a < 0 ? 0.05 : 0.03) * (up ? 1 : 0.8), E8 * 2); }
+  if (TH.full) band(c, s, t);
   if (up) for (const [b, bt, m, d] of MEL) if (b === bar && Math.floor(bt * 2) === e) piano(c, t + (bt * 2 - e) * E8, m, 0.07, d * E8 * 2);
 }
 function schedule() {
@@ -61,11 +62,19 @@ function schedule() {
 function level(v, sec) { const c = AU.ctx; if (!c || !TH.bus) return; if (Math.abs(v - TH.gainT) < 1e-4) return; TH.gainT = v; const g = TH.bus.gain, t = c.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v, t + sec); }
 
 export function start() {
-  stop(0); if (!ensureBus()) return; const c = AU.ctx; TH.on = true; TH.lvl = 0; TH.step = 0; TH.t = 0; TH.end = 0; TH.rad = 0; TH.radT = 0; TH.gainT = -1; TH.duckT = -1;
+  stop(0); if (!ensureBus()) return; const c = AU.ctx; TH.on = true; TH.full = 0; TH.lvl = 0; TH.step = 0; TH.t = 0; TH.end = 0; TH.rad = 0; TH.radT = 0; TH.gainT = -1; TH.duckT = -1;
   TH.next = c.currentTime + 0.15; level(VOL * 0.6, 4); TH.iv = setInterval(schedule, 60);
 }
 /* she's up: the melody comes in at the next bar, and the whole lifts */
 export function swell() { if (!TH.on || TH.lvl) return; TH.lvl = 1; TH.upAt = Math.ceil(TH.step / 8) * 8; level(VOL, 3.5); }
+/* (2026-12-26, the owner's brief: "swings the door open into the full live swell of the theme") the whole tune at once, from its first bar, with the band in: strings high
+   and low, a soft drum on the bar, the melody doubled an octave up. soft(): back under their voices; resolve() closes it as ever */
+export function full() { start(); if (!TH.on) return; TH.lvl = 1; TH.full = 1; TH.upAt = 0; TH.gainT = -1; level(VOL * 1.9, 1.6); }
+export function soft() { if (TH.on) { TH.full = 0; TH.gainT = -1; level(VOL * 0.6, 2.5); } }
+function band(c, s, t) { const bar = Math.floor(s / 8) % 8, e = s % 8, [bass, tones] = BARS[bar];
+  if (e === 0) { pad(c, t, tones.map(m => m + 12), E8 * 8, 0.010); pad(c, t, [bass, bass + 12], E8 * 8, 0.016); }
+  if (e === 0 || e === 5) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(92, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.16); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(e ? 0.09 : 0.16, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7); o.connect(g); g.connect(TH.bus); o.start(t); o.stop(t + 0.8); }
+  for (const [b, bt, m, d] of MEL) if (b === bar && Math.floor(bt * 2) === e) { const q = t + (bt * 2 - e) * E8; piano(c, q, m + 12, 0.03, d * E8 * 2); pad(c, q, [m], d * E8 * 2 * 0.8, 0.012); } }
 /* out of the door: no more bars; the open chord (Dmaj9) and the tune's last note, let ring, the whole fading */
 export function resolve() {
   if (!TH.on) return; TH.on = false; clearInterval(TH.iv); TH.iv = null; const c = ctxOk(); if (!c || !TH.bus) { stop(2); return; }

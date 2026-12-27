@@ -754,7 +754,7 @@
 "kind": "wine",
 "lo": "salumi-vino.png",
 "lk": "cut",
-"lm": "mark",
+"lm": "full",
 "lc": "#ea1c1c",
 "lw": 1,
 "id": "salumi-vino"
@@ -1107,7 +1107,7 @@
 "kind": "resto",
 "lo": "maison-saint-paul.png",
 "lk": "cut",
-"lm": "mark",
+"lm": "full",
 "lc": "#fea5b3",
 "lc2": "#f9e5b1",
 "lw": 1,
@@ -1335,7 +1335,7 @@
 "kind": "pub",
 "lo": "pub-brewskey.png",
 "lk": "mono",
-"lm": "mark",
+"lm": "full",
 "id": "pub-brewskey"
 },
 "Musée de la mode": {
@@ -1367,7 +1367,7 @@
 "kind": "pub",
 "lo": "pub-brewskey-taproom.png",
 "lk": "mono",
-"lm": "mark",
+"lm": "full",
 "id": "pub-brewskey-taproom"
 },
 "Tête à Chapeaux": {
@@ -1757,7 +1757,7 @@
 "kind": "resto",
 "lo": "restaurant-jacques-cartier.png",
 "lk": "mono",
-"lm": "mark",
+"lm": "full",
 "id": "restaurant-jacques-cartier"
 },
 "Ben & Jerry's": {
@@ -3256,7 +3256,7 @@
 "kind": "mideast",
 "lo": "montreal-kebab.png",
 "lk": "cut",
-"lm": "mark",
+"lm": "full",
 "lc": "#ea941c",
 "lc2": "#ea791c",
 "lw": 1,
@@ -3706,7 +3706,7 @@
 "kind": "vape",
 "lo": "sqdc.png",
 "lk": "cut",
-"lm": "mark",
+"lm": "full",
 "lc": "#35ea95",
 "lc2": "#32ea8a",
 "lw": 1,
@@ -3924,7 +3924,7 @@
 "kind": "resto",
 "lo": "pangea.png",
 "lk": "cut",
-"lm": "mark",
+"lm": "full",
 "lc": "#ea8db0",
 "lc2": "#deeab6",
 "lw": 1,
@@ -4758,7 +4758,7 @@
 "kind": "sushi",
 "lo": "kyo-bar-japonais.png",
 "lk": "cut",
-"lm": "mark",
+"lm": "full",
 "lc": "#ea3a43",
 "lw": 1,
 "id": "kyo-bar-japonais"
@@ -5106,7 +5106,7 @@
 "kind": "dep",
 "lo": "marche-saint-laurent.png",
 "lk": "mono",
-"lm": "mark",
+"lm": "full",
 "lc": "#ea1f1c",
 "id": "marche-saint-laurent"
 },
@@ -5259,7 +5259,7 @@
 "kind": "hotel",
 "lo": "embassy-suites.png",
 "lk": "tube",
-"lm": "mark",
+"lm": "full",
 "lc": "#34ead4",
 "lw": 1,
 "id": "embassy-suites"
@@ -5430,7 +5430,7 @@
 "kind": "office",
 "lo": "oraclepoll-recherche-ltee.png",
 "lk": "mono",
-"lm": "mark",
+"lm": "full",
 "lc": "#f03c25",
 "lw": 1,
 "id": "oraclepoll-recherche-ltee"
@@ -6700,7 +6700,7 @@
 "kind": "bar",
 "lo": "bord-elle-boutique-bar-and-eatery.png",
 "lk": "mono",
-"lm": "mark",
+"lm": "full",
 "lc": "#ead580",
 "id": "bord-elle-boutique-bar-and-eatery"
 },
@@ -6716,7 +6716,7 @@
 "kind": "bar",
 "lo": "bord-elle-boutique-bar-and-eatery.png",
 "lk": "mono",
-"lm": "mark",
+"lm": "full",
 "lc": "#ead580",
 "id": "bord-elle-boutique-bar-and-eatery"
 },
@@ -7805,7 +7805,7 @@
 "kind": "furniture",
 "lo": "cime-environnements-d-affaires.png",
 "lk": "mono",
-"lm": "mark",
+"lm": "full",
 "id": "cime-environnements-d-affaires"
 },
 "Aspect Inc.": {
@@ -8091,7 +8091,7 @@
 "kind": "bakery",
 "lo": "l-amour-du-pain.png",
 "lk": "mono",
-"lm": "mark",
+"lm": "full",
 "id": "l-amour-du-pain"
 },
 "Bello": {
@@ -8503,7 +8503,7 @@
 "kind": "bar",
 "lo": "belgard-barberclub.png",
 "lk": "cut",
-"lm": "mark",
+"lm": "full",
 "lc": "#ead98c",
 "lw": 1,
 "id": "belgard-barberclub"
@@ -8520,7 +8520,7 @@
 "kind": "bar",
 "lo": "belgard-barberclub.png",
 "lk": "cut",
-"lm": "mark",
+"lm": "full",
 "lc": "#ead98c",
 "lw": 1,
 "id": "belgard-barberclub"
@@ -8986,7 +8986,7 @@
 "kind": "italian",
 "lo": "graziella.png",
 "lk": "tube",
-"lm": "mark",
+"lm": "full",
 "lc": "#ea353b",
 "id": "graziella"
 },
@@ -9100,7 +9100,7 @@
 "kind": "spa",
 "lo": "ongles-lyly-studio-nails-spa-old-port-montreal.png",
 "lk": "cut",
-"lm": "mark",
+"lm": "full",
 "id": "ongles-lyly-studio-nails-spa-old-port-montreal"
 },
 "JAF Prêt à Porter": {
@@ -9700,6 +9700,6686 @@
 "lk": "neg",
 "lm": "mark",
 "id": "nevski"
+},
+"Les 400 coups": {
+"gf": [
+"Days One",
+400,
+0,
+"u",
+0.11,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "scallop",
+"g": "fish",
+"m": "",
+"o": "bar"
+},
+"mc": "#ff4030",
+"mc2": "#ff4030",
+"id": "les-400-coups"
+},
+"Curateur Public Du Quebec": {
+"gf": [
+"Nixie One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "pub",
+"mk": {
+"s": "scallop",
+"g": "shield",
+"m": "",
+"o": "dots"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "curateur-public-du-quebec"
+},
+"Curateur Public": {
+"gf": [
+"Bellota Text",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "pub",
+"mk": {
+"s": "diamond",
+"g": "",
+"m": "CP",
+"o": "chev"
+},
+"mc": "#ff3a2a",
+"mc2": "#ff3a2a",
+"id": "curateur-public"
+},
+"Cabane a Sucre": {
+"gf": [
+"Carter One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "sweet",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "CS",
+"o": "dots"
+},
+"mc": "#b07aff",
+"mc2": "#ff7ab0",
+"id": "cabane-a-sucre"
+},
+"Marche Place Jacques Cartier": {
+"gf": [
+"Text Me One",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "dep",
+"mk": {
+"s": "diamond",
+"g": "cart",
+"m": "",
+"o": "rays"
+},
+"mc": "#3ab0ff",
+"mc2": "#3ab0ff",
+"id": "marche-place-jacques-cartier"
+},
+"Au Bien-Aimé": {
+"gf": [
+"Share",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "BA",
+"o": "dots"
+},
+"mc": "#ffb050",
+"mc2": "#ffb050",
+"id": "au-bien-aime"
+},
+"Jack Saloon Resto Bar": {
+"gf": [
+"Averia Libre",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "diamond",
+"g": "music",
+"m": "",
+"o": "bar"
+},
+"mc": "#ffd23f",
+"mc2": "#ff3a6a",
+"id": "jack-saloon-resto-bar"
+},
+"Restaurant Solana": {
+"gf": [
+"Mako",
+400,
+0,
+"u",
+0.1,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "hex",
+"g": "fish",
+"m": "",
+"o": ""
+},
+"mc": "#7ae8ff",
+"mc2": "#3ad06a",
+"id": "restaurant-solana"
+},
+"Tardif Murray & Associés Inc": {
+"gf": [
+"Rosario",
+700,
+0,
+"",
+0,
+"n"
+],
+"kind": "office",
+"mk": {
+"s": "tag",
+"g": "",
+"m": "TM",
+"o": ""
+},
+"mc": "#ffd27a",
+"mc2": "#9ad0ff",
+"id": "tardif-murray-associes-inc"
+},
+"Galerie LeRoyer": {
+"gf": [
+"Trispace",
+300,
+0,
+"u",
+0.07,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "rsq",
+"g": "brush",
+"m": "",
+"o": "stars"
+},
+"mc": "#f4f4ff",
+"mc2": "#ffd27a",
+"id": "galerie-leroyer"
+},
+"Galerie Le Royer": {
+"gf": [
+"Trispace",
+300,
+0,
+"u",
+0.07,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "rsq",
+"g": "brush",
+"m": "",
+"o": "stars"
+},
+"mc": "#f4f4ff",
+"mc2": "#ffd27a",
+"id": "galerie-leroyer"
+},
+"Knoll North American Corp": {
+"gf": [
+"Antic",
+400,
+0,
+"u",
+0.08,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "shield",
+"g": "star",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ffb060",
+"mc2": "#ffb060",
+"id": "knoll-north-american-corp"
+},
+"Le Petit Duck Shoppe": {
+"gf": [
+"Encode Sans Semi Expanded",
+700,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "hex",
+"g": "tag",
+"m": "",
+"o": ""
+},
+"mc": "#4ae0ff",
+"mc2": "#4ae0ff",
+"id": "le-petit-duck-shoppe"
+},
+"Za communication d'influence": {
+"gf": [
+"Encode Sans Expanded",
+700,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "scallop",
+"g": "heart",
+"m": "",
+"o": "laurel"
+},
+"mc": "#9aff6a",
+"mc2": "#ffd23f",
+"id": "za-communication-d-influence"
+},
+"Carre d'artistes": {
+"gf": [
+"Comme",
+200,
+0,
+"u",
+0.12,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "diamond",
+"g": "diamond",
+"m": "",
+"o": "ticks"
+},
+"mc": "#ffd27a",
+"mc2": "#ff9ad0",
+"id": "carre-d-artistes"
+},
+"Corner Appartements": {
+"gf": [
+"Finlandica Text",
+200,
+0,
+"u",
+0.07,
+"t"
+],
+"kind": "hotel",
+"mk": {
+"s": "ring",
+"g": "crown",
+"m": "",
+"o": "bar"
+},
+"mc": "#ffd890",
+"mc2": "#7ae8ff",
+"id": "corner-appartements"
+},
+"Métiers d'art du Québec": {
+"gf": [
+"Valley Sans",
+300,
+0,
+"u",
+0.08,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "arch",
+"g": "eye",
+"m": "",
+"o": "dots"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "metiers-d-art-du-quebec"
+},
+"Escondite": {
+"gf": [
+"Orienta",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "rsq",
+"g": "sun",
+"m": "",
+"o": "bar"
+},
+"mc": "#ffb050",
+"mc2": "#ffb050",
+"id": "escondite"
+},
+"Cri Communication Inc.": {
+"gf": [
+"Telex",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "office",
+"mk": {
+"s": "ring",
+"g": "",
+"m": "CC",
+"o": "chev"
+},
+"mc": "#9ad0ff",
+"mc2": "#ffd27a",
+"id": "cri-communication-inc"
+},
+"Galerie Beauchamp": {
+"gf": [
+"Momo Trust Sans",
+200,
+0,
+"",
+0,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "shield",
+"g": "brush",
+"m": "",
+"o": ""
+},
+"mc": "#ff9ad0",
+"mc2": "#ff9ad0",
+"id": "galerie-beauchamp"
+},
+"Bateau-Mouche Souper Croisière": {
+"gf": [
+"Arsenal",
+400,
+1,
+"u",
+0.09,
+"n"
+],
+"kind": "tea",
+"mk": {
+"s": "oct",
+"g": "flower",
+"m": "",
+"o": "dots"
+},
+"mc": "#ffd23f",
+"mc2": "#ffd23f",
+"id": "bateau-mouche-souper-croisiere"
+},
+"Galerie Saint-Paul": {
+"gf": [
+"Pliant",
+300,
+0,
+"u",
+0.11,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "shield",
+"g": "",
+"m": "SP",
+"o": "laurel"
+},
+"mc": "#f4f4ff",
+"mc2": "#7ae8ff",
+"id": "galerie-saint-paul"
+},
+"Corvo x Beauchamp": {
+"gf": [
+"Asap Sharp",
+300,
+0,
+"u",
+0.14,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "CX",
+"o": ""
+},
+"mc": "#ff9ad0",
+"mc2": "#ff9ad0",
+"id": "corvo-x-beauchamp"
+},
+"GLR45 Underground": {
+"gf": [
+"SUSE",
+200,
+0,
+"u",
+0.04,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "arch",
+"g": "palette",
+"m": "",
+"o": "ticks"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "glr45-underground"
+},
+"Iris galerie": {
+"gf": [
+"Winky Sans",
+300,
+0,
+"",
+0,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "ring",
+"g": "diamond",
+"m": "",
+"o": "rays"
+},
+"mc": "#ffd27a",
+"mc2": "#7ae8ff",
+"id": "iris-galerie"
+},
+"Galerie Pangée": {
+"gf": [
+"Varta",
+300,
+0,
+"u",
+0.11,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "ring",
+"g": "brush",
+"m": "",
+"o": "rays"
+},
+"mc": "#ffd27a",
+"mc2": "#7ae8ff",
+"id": "galerie-pangee"
+},
+"Le Walk-in": {
+"gf": [
+"Genos",
+600,
+1,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "WI",
+"o": "stars"
+},
+"mc": "#b07aff",
+"mc2": "#b07aff",
+"id": "le-walk-in"
+},
+"Le Magasin Général du Vieux-Montréal": {
+"gf": [
+"Anta",
+400,
+0,
+"u",
+0.05,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "diamond",
+"g": "gift",
+"m": "",
+"o": "bar"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "le-magasin-general-du-vieux-montreal"
+},
+"Philémon Bar": {
+"gf": [
+"Amarante",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "oval",
+"g": "bottle",
+"m": "",
+"o": "rays"
+},
+"mc": "#4ae8ff",
+"mc2": "#ff4ad8",
+"id": "philemon-bar"
+},
+"Balboa Pizzeria": {
+"gf": [
+"Coda",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "pizza",
+"mk": {
+"s": "rsq",
+"g": "fork",
+"m": "",
+"o": "chev"
+},
+"mc": "#3ad06a",
+"mc2": "#3ad06a",
+"id": "balboa-pizzeria"
+},
+"White Montreal": {
+"gf": [
+"Alan Sans",
+700,
+0,
+"u",
+0.05,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "scallop",
+"g": "",
+"m": "W",
+"o": "chev"
+},
+"mc": "#9aff6a",
+"mc2": "#ffd23f",
+"id": "white-montreal"
+},
+"Mignon": {
+"gf": [
+"Puritan",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "ring",
+"g": "sprig",
+"m": "",
+"o": "chev"
+},
+"mc": "#ffb050",
+"mc2": "#3ad06a",
+"id": "mignon"
+},
+"Hôtel Nelligan": {
+"gf": [
+"Sansation",
+400,
+0,
+"",
+0,
+"t"
+],
+"kind": "hotel",
+"mk": {
+"s": "shield",
+"g": "",
+"m": "N",
+"o": ""
+},
+"mc": "#f4e2b0",
+"mc2": "#f4e2b0",
+"id": "hotel-nelligan"
+},
+"Negroni Room": {
+"gf": [
+"Audiowide",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "star",
+"g": "",
+"m": "NR",
+"o": "laurel"
+},
+"mc": "#ff3a6a",
+"mc2": "#ff3a6a",
+"id": "negroni-room"
+},
+"Mama C": {
+"gf": [
+"Denk One",
+400,
+0,
+"u",
+0.03,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "rsq",
+"g": "wine",
+"m": "",
+"o": "dots"
+},
+"mc": "#ff4030",
+"mc2": "#7ae8ff",
+"id": "mama-c"
+},
+"Sarah Pacini | Phillipe Dubuc": {
+"gf": [
+"Inder",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "SP",
+"o": "dots"
+},
+"mc": "#ffd23f",
+"mc2": "#4ae0ff",
+"id": "sarah-pacini-phillipe-dubuc"
+},
+"Delano Design": {
+"gf": [
+"Geom",
+300,
+0,
+"u",
+0.05,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "ring",
+"g": "",
+"m": "DD",
+"o": "bar"
+},
+"mc": "#7ae8ff",
+"mc2": "#f4f4ff",
+"id": "delano-design"
+},
+"Feline": {
+"gf": [
+"Wendy One",
+400,
+0,
+"u",
+0.1,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "F",
+"o": ""
+},
+"mc": "#ffb060",
+"mc2": "#ffb060",
+"id": "feline"
+},
+"Maison Local": {
+"gf": [
+"Englebert",
+400,
+0,
+"u",
+0.12,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "diamond",
+"g": "globe",
+"m": "",
+"o": ""
+},
+"mc": "#4ae0ff",
+"mc2": "#4ae0ff",
+"id": "maison-local"
+},
+"Franklin's": {
+"gf": [
+"Libertinus Sans",
+400,
+0,
+"u",
+0.13,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "tag",
+"g": "",
+"m": "FS",
+"o": "rays"
+},
+"mc": "#ff4030",
+"mc2": "#ffd27a",
+"id": "franklin-s"
+},
+"Wolf & Workman": {
+"gf": [
+"Nova Square",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "oct",
+"g": "music",
+"m": "",
+"o": "dots"
+},
+"mc": "#ffd23f",
+"mc2": "#ffd23f",
+"id": "wolf-workman"
+},
+"Miracle - Bar de Noël": {
+"gf": [
+"Irish Grover",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "MN",
+"o": ""
+},
+"mc": "#ff4ad8",
+"mc2": "#b967ff",
+"id": "miracle-bar-de-noel"
+},
+"Restaurant Méchant Boeuf": {
+"gf": [
+"Peralta",
+400,
+0,
+"u",
+0.13,
+"f"
+],
+"kind": "steak",
+"mk": {
+"s": "rsq",
+"g": "anchor",
+"m": "",
+"o": "rays"
+},
+"mc": "#ff3a2a",
+"mc2": "#ff3a2a",
+"id": "restaurant-mechant-boeuf"
+},
+"Dépanneur": {
+"gf": [
+"Nobile",
+700,
+0,
+"",
+0,
+"n"
+],
+"kind": "dep",
+"mk": {
+"s": "burst",
+"g": "cart",
+"m": "",
+"o": "ticks"
+},
+"mc": "#ffd23f",
+"mc2": "#ffd23f",
+"id": "depanneur"
+},
+"Le Polisson": {
+"gf": [
+"Notable",
+400,
+0,
+"u",
+0.14,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "P",
+"o": "rays"
+},
+"mc": "#3ad06a",
+"mc2": "#ffb050",
+"id": "le-polisson"
+},
+"EPIK Hotel Montreal": {
+"gf": [
+"Savate",
+300,
+0,
+"u",
+0.07,
+"t"
+],
+"kind": "hotel",
+"mk": {
+"s": "shield",
+"g": "key",
+"m": "",
+"o": "dots"
+},
+"mc": "#ffd890",
+"mc2": "#7ae8ff",
+"id": "epik-hotel-montreal"
+},
+"Denis Gagnon": {
+"gf": [
+"Liter",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "DG",
+"o": "laurel"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "denis-gagnon"
+},
+"Cortena": {
+"gf": [
+"TASA Orbiter",
+600,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "CO",
+"o": "dots"
+},
+"mc": "#4ae0ff",
+"mc2": "#ff7ab0",
+"id": "cortena"
+},
+"Petit Hôtel": {
+"gf": [
+"Stack Sans Text",
+300,
+0,
+"u",
+0.11,
+"t"
+],
+"kind": "hotel",
+"mk": {
+"s": "oct",
+"g": "crown",
+"m": "",
+"o": "bar"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "petit-hotel"
+},
+"Roland Dubuc Joallier": {
+"gf": [
+"Federo",
+400,
+0,
+"u",
+0.14,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "oval",
+"g": "diamond",
+"m": "",
+"o": ""
+},
+"mc": "#ffb060",
+"mc2": "#ffb060",
+"id": "roland-dubuc-joallier"
+},
+"Hinda A boutique": {
+"gf": [
+"Scoutie Sans",
+300,
+0,
+"u",
+0.08,
+"t"
+],
+"kind": "fashion",
+"mk": {
+"s": "rsq",
+"g": "",
+"m": "HI",
+"o": "rays"
+},
+"mc": "#b07aff",
+"mc2": "#ff7ab0",
+"id": "hinda-a-boutique"
+},
+"Maktaba": {
+"gf": [
+"Fresca",
+400,
+0,
+"u",
+0.12,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "M",
+"o": "dots"
+},
+"mc": "#9aff6a",
+"mc2": "#9aff6a",
+"id": "maktaba"
+},
+"Les Fourrures Pôle Nord": {
+"gf": [
+"Molengo",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "burst",
+"g": "globe",
+"m": "",
+"o": "laurel"
+},
+"mc": "#4ae0ff",
+"mc2": "#ffd23f",
+"id": "les-fourrures-pole-nord"
+},
+"L'Original": {
+"gf": [
+"Ysabeau SC",
+300,
+0,
+"",
+0,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "crest",
+"g": "palette",
+"m": "",
+"o": "dots"
+},
+"mc": "#ffd27a",
+"mc2": "#ff9ad0",
+"id": "l-original"
+},
+"Maison Margan": {
+"gf": [
+"Duru Sans",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "clinic",
+"mk": {
+"s": "hex",
+"g": "pill",
+"m": "",
+"o": ""
+},
+"mc": "#3ab0ff",
+"mc2": "#3ad06a",
+"id": "maison-margan"
+},
+"Tommy 2.0": {
+"gf": [
+"Ysabeau",
+700,
+0,
+"",
+0,
+"n"
+],
+"kind": "cafe",
+"mk": {
+"s": "circle",
+"g": "cup",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ff8a5a",
+"mc2": "#ffd27a",
+"id": "tommy-2-0"
+},
+"Boutique U&I": {
+"gf": [
+"Sulphur Point",
+300,
+0,
+"",
+0,
+"t"
+],
+"kind": "fashion",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "UI",
+"o": "rays"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "boutique-u-i"
+},
+"Buvette Pastek": {
+"gf": [
+"Anybody",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "shield",
+"g": "diamond",
+"m": "",
+"o": "bar"
+},
+"mc": "#ff4ad8",
+"mc2": "#ff4ad8",
+"id": "buvette-pastek"
+},
+"Suspension Point": {
+"gf": [
+"Alumni Sans Collegiate One",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "SP",
+"o": "bar"
+},
+"mc": "#ff7ab0",
+"mc2": "#ffb060",
+"id": "suspension-point"
+},
+"Fourrures Dubarry": {
+"gf": [
+"Homenaje",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "oct",
+"g": "globe",
+"m": "",
+"o": "laurel"
+},
+"mc": "#9aff6a",
+"mc2": "#4ae0ff",
+"id": "fourrures-dubarry"
+},
+"Yves Laroche": {
+"gf": [
+"Clarity City",
+300,
+0,
+"",
+0,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "diamond",
+"g": "",
+"m": "YL",
+"o": "chev"
+},
+"mc": "#ff9ad0",
+"mc2": "#ff9ad0",
+"id": "yves-laroche"
+},
+"Máti": {
+"gf": [
+"Hedvig Letters Sans",
+400,
+0,
+"u",
+0.12,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "M",
+"o": "chev"
+},
+"mc": "#ffb050",
+"mc2": "#ff4030",
+"id": "mati"
+},
+"Le Bourlingueur": {
+"gf": [
+"Gafata",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "circle",
+"g": "bell",
+"m": "",
+"o": "ticks"
+},
+"mc": "#ffd27a",
+"mc2": "#ffb050",
+"id": "le-bourlingueur"
+},
+"Le Marquis": {
+"gf": [
+"Voces",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "cafe",
+"mk": {
+"s": "oct",
+"g": "moon",
+"m": "",
+"o": "dots"
+},
+"mc": "#ff8a5a",
+"mc2": "#ff8a5a",
+"id": "le-marquis"
+},
+"John Fleuvog Chaussures": {
+"gf": [
+"Encode Sans SC",
+300,
+0,
+"u",
+0.07,
+"t"
+],
+"kind": "shoe",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "JF",
+"o": "bar"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "john-fleuvog-chaussures"
+},
+"Option Céramique": {
+"gf": [
+"BBH Hegarty",
+400,
+0,
+"u",
+0.15,
+"n"
+],
+"kind": "cafe",
+"mk": {
+"s": "circle",
+"g": "moon",
+"m": "",
+"o": "stars"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "option-ceramique"
+},
+"OPC Galerie et café": {
+"gf": [
+"Strait",
+400,
+0,
+"u",
+0.03,
+"n"
+],
+"kind": "cafe",
+"mk": {
+"s": "oval",
+"g": "cup",
+"m": "",
+"o": "stars"
+},
+"mc": "#f4f0e0",
+"mc2": "#7ae8ff",
+"id": "opc-galerie-et-cafe"
+},
+"Espace Langlois": {
+"gf": [
+"SUSE Mono",
+300,
+0,
+"u",
+0.07,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "LA",
+"o": "stars"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "espace-langlois"
+},
+"Naif": {
+"gf": [
+"Convergence",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "rsq",
+"g": "leaf",
+"m": "",
+"o": "dots"
+},
+"mc": "#ffb060",
+"mc2": "#ffb060",
+"id": "naif"
+},
+"Van Winkle Sandwiches": {
+"gf": [
+"Dorsa",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "VW",
+"o": "laurel"
+},
+"mc": "#3ad06a",
+"mc2": "#3ad06a",
+"id": "van-winkle-sandwiches"
+},
+"Bloom Galerie D'Art": {
+"gf": [
+"Vend Sans",
+300,
+0,
+"u",
+0.12,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "scallop",
+"g": "",
+"m": "BA",
+"o": ""
+},
+"mc": "#f4f4ff",
+"mc2": "#ffd27a",
+"id": "bloom-galerie-d-art"
+},
+"Galerie Lenoire": {
+"gf": [
+"Alumni Sans SC",
+200,
+0,
+"u",
+0.11,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "scallop",
+"g": "",
+"m": "L",
+"o": "ticks"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "galerie-lenoire"
+},
+"Chrome Design": {
+"gf": [
+"Geomini",
+300,
+0,
+"u",
+0.04,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "star",
+"g": "",
+"m": "CD",
+"o": "ticks"
+},
+"mc": "#ff9ad0",
+"mc2": "#ff9ad0",
+"id": "chrome-design"
+},
+"Restaurant Bocata": {
+"gf": [
+"Tac One",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "B",
+"o": "ticks"
+},
+"mc": "#ff4030",
+"mc2": "#ff4030",
+"id": "restaurant-bocata"
+},
+"Sia Partners": {
+"gf": [
+"Kedebideri",
+600,
+0,
+"",
+0,
+"n"
+],
+"kind": "office",
+"mk": {
+"s": "star",
+"g": "",
+"m": "SP",
+"o": "laurel"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "sia-partners"
+},
+"S16": {
+"gf": [
+"Finlandica Headline",
+300,
+0,
+"u",
+0.07,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "ring",
+"g": "",
+"m": "S",
+"o": "stars"
+},
+"mc": "#7ae8ff",
+"mc2": "#ffd27a",
+"id": "s16"
+},
+"HSM": {
+"gf": [
+"Rationale",
+400,
+0,
+"u",
+0.1,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "scallop",
+"g": "gift",
+"m": "",
+"o": "ticks"
+},
+"mc": "#9aff6a",
+"mc2": "#9aff6a",
+"id": "hsm"
+},
+"Design Studios": {
+"gf": [
+"Sour Gummy",
+200,
+0,
+"u",
+0.13,
+"t"
+],
+"kind": "gallery",
+"mk": {
+"s": "burst",
+"g": "palette",
+"m": "",
+"o": "bar"
+},
+"mc": "#ffd27a",
+"mc2": "#7ae8ff",
+"id": "design-studios"
+},
+"Boutique Edition": {
+"gf": [
+"BBH Bartle",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "fashion",
+"mk": {
+"s": "oct",
+"g": "tag",
+"m": "",
+"o": "dots"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "boutique-edition"
+},
+"Michel Brisson": {
+"gf": [
+"Mooli",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "tag",
+"g": "",
+"m": "MB",
+"o": "laurel"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "michel-brisson"
+},
+"Mael Gallery": {
+"gf": [
+"TASA Explorer",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "gallery",
+"mk": {
+"s": "crest",
+"g": "frame",
+"m": "",
+"o": "ticks"
+},
+"mc": "#ff9ad0",
+"mc2": "#7ae8ff",
+"id": "mael-gallery"
+},
+"Osteria Venti": {
+"gf": [
+"Strichpunkt Sans",
+700,
+0,
+"",
+0,
+"n"
+],
+"kind": "italian",
+"mk": {
+"s": "hex",
+"g": "grapes",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ff3a2a",
+"mc2": "#ffd27a",
+"id": "osteria-venti"
+},
+"Impact Galerie": {
+"gf": [
+"Carrois Gothic SC",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "gallery",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "I",
+"o": "bar"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "impact-galerie"
+},
+"New Flesh Labs": {
+"gf": [
+"Wire One",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "clinic",
+"mk": {
+"s": "crest",
+"g": "cross",
+"m": "",
+"o": "ticks"
+},
+"mc": "#3ad06a",
+"mc2": "#3ad06a",
+"id": "new-flesh-labs"
+},
+"Centre PHI": {
+"gf": [
+"Rum Raisin",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "gallery",
+"mk": {
+"s": "scallop",
+"g": "frame",
+"m": "",
+"o": "ticks"
+},
+"mc": "#f4f4ff",
+"mc2": "#ff9ad0",
+"id": "centre-phi"
+},
+"PHI": {
+"gf": [
+"Rum Raisin",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "gallery",
+"mk": {
+"s": "scallop",
+"g": "frame",
+"m": "",
+"o": "ticks"
+},
+"mc": "#f4f4ff",
+"mc2": "#ff9ad0",
+"id": "centre-phi"
+},
+"Le Butterfly": {
+"gf": [
+"Bubbler One",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "B",
+"o": "chev"
+},
+"mc": "#ffb050",
+"mc2": "#ff4030",
+"id": "le-butterfly"
+},
+"Les Pyrénées": {
+"gf": [
+"Gidole",
+400,
+0,
+"u",
+0.06,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "diamond",
+"g": "fork",
+"m": "",
+"o": ""
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "les-pyrenees"
+},
+"Marché de la Villette": {
+"gf": [
+"GFS Neohellenic",
+400,
+0,
+"u",
+0.03,
+"n"
+],
+"kind": "dep",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "MV",
+"o": "laurel"
+},
+"mc": "#3ab0ff",
+"mc2": "#3ab0ff",
+"id": "marche-de-la-villette"
+},
+"L'Atelier": {
+"gf": [
+"Tiny5",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "clinic",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "LA",
+"o": "bar"
+},
+"mc": "#3ab0ff",
+"mc2": "#3ab0ff",
+"id": "l-atelier"
+},
+"Boutique LUC.S": {
+"gf": [
+"B612",
+400,
+1,
+"",
+0,
+"n"
+],
+"kind": "fashion",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "LS",
+"o": "dots"
+},
+"mc": "#b07aff",
+"mc2": "#ff7ab0",
+"id": "boutique-luc-s"
+},
+"La Récréation": {
+"gf": [
+"Asimovian",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "R",
+"o": "stars"
+},
+"mc": "#ff4030",
+"mc2": "#3ad06a",
+"id": "la-recreation"
+},
+"Espace Pepin": {
+"gf": [
+"Carme",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "circle",
+"g": "tag",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ffd23f",
+"mc2": "#9aff6a",
+"id": "maison-pepin"
+},
+"Maison Pepin": {
+"gf": [
+"Carme",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "circle",
+"g": "tag",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ffd23f",
+"mc2": "#9aff6a",
+"id": "maison-pepin"
+},
+"NUYU Laser": {
+"gf": [
+"Momo Trust Display",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "clinic",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "NL",
+"o": "bar"
+},
+"mc": "#5af0c0",
+"mc2": "#3ad06a",
+"id": "nuyu-laser"
+},
+"Maison mère d'Youville": {
+"gf": [
+"Sigmar One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "oval",
+"g": "bed",
+"m": "",
+"o": "bar"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "maison-mere-d-youville"
+},
+"Le Serpent": {
+"gf": [
+"Arsenal SC",
+400,
+0,
+"u",
+0.04,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "ring",
+"g": "",
+"m": "SE",
+"o": "rays"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "le-serpent"
+},
+"U&I Woman": {
+"gf": [
+"Sulphur Point",
+300,
+0,
+"",
+0,
+"t"
+],
+"kind": "fashion",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "UI",
+"o": "rays"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "boutique-u-i"
+},
+"Modavie": {
+"gf": [
+"Sankofa Display",
+400,
+0,
+"u",
+0.05,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "arch",
+"g": "wine",
+"m": "",
+"o": "rays"
+},
+"mc": "#3ad06a",
+"mc2": "#7ae8ff",
+"id": "modavie"
+},
+"Felix Boutique": {
+"gf": [
+"Alumni Sans Pinstripe",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "fashion",
+"mk": {
+"s": "burst",
+"g": "lips",
+"m": "",
+"o": "chev"
+},
+"mc": "#b07aff",
+"mc2": "#f4f4ff",
+"id": "felix-boutique"
+},
+"Santos": {
+"gf": [
+"Bytesized",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "S",
+"o": "chev"
+},
+"mc": "#ff4030",
+"mc2": "#ff4030",
+"id": "santos"
+},
+"Marcella": {
+"gf": [
+"Snippet",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "star",
+"g": "",
+"m": "M",
+"o": "bar"
+},
+"mc": "#3ad06a",
+"mc2": "#ff7ab0",
+"id": "marcella"
+},
+"Aesop": {
+"gf": [
+"Jockey One",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "clinic",
+"mk": {
+"s": "shield",
+"g": "",
+"m": "AE",
+"o": "rays"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "aesop"
+},
+"Restaurant Gandhi": {
+"gf": [
+"New Amsterdam",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "rsq",
+"g": "sprig",
+"m": "",
+"o": "stars"
+},
+"mc": "#ff7ab0",
+"mc2": "#7ae8ff",
+"id": "restaurant-gandhi"
+},
+"Galerie Blanche": {
+"gf": [
+"Galdeano",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "gallery",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "B",
+"o": "ticks"
+},
+"mc": "#ffd27a",
+"mc2": "#ff9ad0",
+"id": "galerie-blanche"
+},
+"Barroco": {
+"gf": [
+"Shanti",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "B",
+"o": "stars"
+},
+"mc": "#7ae8ff",
+"mc2": "#ffd27a",
+"id": "barroco"
+},
+"Olive et Gourmando": {
+"gf": [
+"Ruluko",
+400,
+0,
+"u",
+0.13,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "OG",
+"o": "stars"
+},
+"mc": "#7ae8ff",
+"mc2": "#3ad06a",
+"id": "olive-et-gourmando"
+},
+"Buvette Nicole": {
+"gf": [
+"Cantora One",
+400,
+0,
+"u",
+0.05,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "house",
+"g": "",
+"m": "BN",
+"o": "stars"
+},
+"mc": "#ff4030",
+"mc2": "#ff4030",
+"id": "buvette-nicole"
+},
+"Le Pinceau Doré": {
+"gf": [
+"Miranda Sans",
+700,
+0,
+"u",
+0.03,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "PD",
+"o": "stars"
+},
+"mc": "#b07aff",
+"mc2": "#b07aff",
+"id": "le-pinceau-dore"
+},
+"L'Heure Lente": {
+"gf": [
+"Agdasima",
+700,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "scallop",
+"g": "",
+"m": "HL",
+"o": "stars"
+},
+"mc": "#9aff6a",
+"mc2": "#4ae0ff",
+"id": "l-heure-lente"
+},
+"Le Pantin Rouge": {
+"gf": [
+"Lunasima",
+700,
+0,
+"u",
+0.09,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "PR",
+"o": "stars"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "le-pantin-rouge"
+},
+"Chapeau Vapeur": {
+"gf": [
+"Momo Signature",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "fashion",
+"mk": {
+"s": "oct",
+"g": "lips",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ff7ab0",
+"mc2": "#ffd27a",
+"id": "chapeau-vapeur"
+},
+"Stash Café": {
+"gf": [
+"Tuffy",
+700,
+0,
+"",
+0,
+"n"
+],
+"kind": "cafe",
+"mk": {
+"s": "rsq",
+"g": "",
+"m": "S",
+"o": ""
+},
+"mc": "#f4f0e0",
+"mc2": "#ff7ab0",
+"id": "stash-cafe"
+},
+"Restaurant Héritaj Montréal": {
+"gf": [
+"Seymour One",
+400,
+0,
+"u",
+0.08,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "tag",
+"g": "",
+"m": "HE",
+"o": ""
+},
+"mc": "#ff7ab0",
+"mc2": "#ffb050",
+"id": "restaurant-heritaj-montreal"
+},
+"Buffet Bollywood": {
+"gf": [
+"Cagliostro",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "tag",
+"g": "",
+"m": "BB",
+"o": "dots"
+},
+"mc": "#ff4030",
+"mc2": "#ff7ab0",
+"id": "buffet-bollywood"
+},
+"Hôtel William Gray": {
+"gf": [
+"Stardos Stencil",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "star",
+"g": "",
+"m": "WG",
+"o": "bar"
+},
+"mc": "#f4f4ff",
+"mc2": "#ffd890",
+"id": "hotel-william-gray"
+},
+"Iris Galerie": {
+"gf": [
+"Cossette Titre",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "gallery",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "IR",
+"o": "rays"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "iris-galerie"
+},
+"Perché": {
+"gf": [
+"Kite One",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "diamond",
+"g": "wine",
+"m": "",
+"o": "bar"
+},
+"mc": "#ffb050",
+"mc2": "#ff7ab0",
+"id": "perche"
+},
+"Arts Court": {
+"gf": [
+"Cossette Texte",
+400,
+0,
+"u",
+0.07,
+"n"
+],
+"kind": "gallery",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "AC",
+"o": "chev"
+},
+"mc": "#ffd27a",
+"mc2": "#ff9ad0",
+"id": "arts-court"
+},
+"Poutine Bergeron": {
+"gf": [
+"Patua One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "fries",
+"mk": {
+"s": "burst",
+"g": "fries",
+"m": "",
+"o": "ticks"
+},
+"mc": "#ff3a2a",
+"mc2": "#3ab0ff",
+"id": "poutine-bergeron"
+},
+"Dairy Queen": {
+"gf": [
+"BBH Bogle",
+400,
+0,
+"u",
+0.13,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "house",
+"g": "",
+"m": "DQ",
+"o": "rays"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "dairy-queen"
+},
+"Art of Headshots Montreal Studio": {
+"gf": [
+"Story Script",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "gallery",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "AH",
+"o": ""
+},
+"mc": "#ffd27a",
+"mc2": "#ff9ad0",
+"id": "art-of-headshots-montreal-studio"
+},
+"Galiano's Pasta & Bar": {
+"gf": [
+"Chango",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "house",
+"g": "",
+"m": "GS",
+"o": "stars"
+},
+"mc": "#b967ff",
+"mc2": "#b967ff",
+"id": "galiano-s-pasta-bar"
+},
+"The Coldroom": {
+"gf": [
+"Poller One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "hex",
+"g": "heart",
+"m": "",
+"o": "stars"
+},
+"mc": "#4ae8ff",
+"mc2": "#ff3a6a",
+"id": "the-coldroom"
+},
+"Le Cartel": {
+"gf": [
+"Voltaire",
+400,
+0,
+"",
+0,
+"n"
+],
+"kind": "shop",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "C",
+"o": "ticks"
+},
+"mc": "#9aff6a",
+"mc2": "#9aff6a",
+"id": "le-cartel"
+},
+"AC Hotel by Marriott Old Montreal": {
+"gf": [
+"Oregano",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "burst",
+"g": "key2",
+"m": "",
+"o": "stars"
+},
+"mc": "#ffd890",
+"mc2": "#f4f4ff",
+"id": "ac-hotel-by-marriott-old-montreal"
+},
+"Lattuca Barbecue": {
+"gf": [
+"Matemasie",
+400,
+0,
+"u",
+0.06,
+"n"
+],
+"kind": "resto",
+"mk": {
+"s": "house",
+"g": "",
+"m": "LB",
+"o": "ticks"
+},
+"mc": "#ffb050",
+"mc2": "#ff4030",
+"id": "lattuca-barbecue"
+},
+"Aloha Espresso Bar": {
+"gf": [
+"Viaoda Libre",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "AE",
+"o": "rays"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "aloha-espresso-bar"
+},
+"Trinity Montreal": {
+"gf": [
+"Wallpoet",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "ring",
+"g": "lips",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ffd23f",
+"mc2": "#4ae8ff",
+"id": "trinity-montreal"
+},
+"D’THRUTH Resto Lounge": {
+"gf": [
+"Barriecito",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "house",
+"g": "",
+"m": "TL",
+"o": "laurel"
+},
+"mc": "#ff4ad8",
+"mc2": "#ff4ad8",
+"id": "d-thruth-resto-lounge"
+},
+"Garde Manger": {
+"gf": [
+"Changa One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "scallop",
+"g": "",
+"m": "GM",
+"o": "laurel"
+},
+"mc": "#ffb050",
+"mc2": "#3ad06a",
+"id": "garde-manger"
+},
+"Perreault Barkati": {
+"gf": [
+"Mountains of Christmas",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "PB",
+"o": "dots"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "perreault-barkati"
+},
+"Nault Avocats Inc.": {
+"gf": [
+"Metamorphous",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "NA",
+"o": "dots"
+},
+"mc": "#f4f0e0",
+"mc2": "#ffd27a",
+"id": "nault-avocats-inc"
+},
+"Nuovo": {
+"gf": [
+"Bubblegum Sans",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "N",
+"o": "laurel"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "nuovo"
+},
+"Titanic": {
+"gf": [
+"New Rocker",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "TI",
+"o": "rays"
+},
+"mc": "#ffb050",
+"mc2": "#ffb050",
+"id": "titanic"
+},
+"Miidspace": {
+"gf": [
+"Happy Monkey",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "ring",
+"g": "palette",
+"m": "",
+"o": ""
+},
+"mc": "#ff9ad0",
+"mc2": "#f4f4ff",
+"id": "miidspace"
+},
+"Studio Marianne Sicari": {
+"gf": [
+"DynaPuff",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "crest",
+"g": "pill",
+"m": "",
+"o": "laurel"
+},
+"mc": "#3ad06a",
+"mc2": "#f4f4ff",
+"id": "studio-marianne-sicari"
+},
+"V pour Victoire": {
+"gf": [
+"Averia Serif Libre",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "diamond",
+"g": "cross",
+"m": "",
+"o": "stars"
+},
+"mc": "#3ab0ff",
+"mc2": "#3ad06a",
+"id": "v-pour-victoire"
+},
+"Mare": {
+"gf": [
+"Shojumaru",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "M",
+"o": "dots"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "mare"
+},
+"David Hotel": {
+"gf": [
+"Contrail One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "DA",
+"o": "chev"
+},
+"mc": "#f4e2b0",
+"mc2": "#f4e2b0",
+"id": "david-hotel"
+},
+"Librairie Bertrand": {
+"gf": [
+"MuseoModerno",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "book",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "LB",
+"o": "rays"
+},
+"mc": "#f4f0e0",
+"mc2": "#7ae8ff",
+"id": "librairie-bertrand"
+},
+"Campus impôts": {
+"gf": [
+"UnifrakturCook",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "CI",
+"o": "ticks"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "campus-impots"
+},
+"Groupe Leblanc": {
+"gf": [
+"Finger Paint",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "L",
+"o": "ticks"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "groupe-leblanc"
+},
+"Quai 417": {
+"gf": [
+"Expletus Sans",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "Q",
+"o": "chev"
+},
+"mc": "#ffd23f",
+"mc2": "#ffd23f",
+"id": "quai-417"
+},
+"Micro Espresso Cafe": {
+"gf": [
+"Turret Road",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "ring",
+"g": "moon",
+"m": "",
+"o": "rays"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "micro-espresso-cafe"
+},
+"Chez Mère Grand": {
+"gf": [
+"Knewave",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "MG",
+"o": "laurel"
+},
+"mc": "#ffb050",
+"mc2": "#ff7ab0",
+"id": "chez-mere-grand"
+},
+"Pointe-à-Callière Montreal Museum of Archaeology and History": {
+"gf": [
+"Jersey 10",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "museum",
+"mk": {
+"s": "crest",
+"g": "key",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "pointe-a-calliere-montreal-museum-of-archaeology"
+},
+"Musée des Beaux Arts de Montréal": {
+"gf": [
+"Coiny",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "museum",
+"mk": {
+"s": "shield",
+"g": "",
+"m": "MB",
+"o": ""
+},
+"mc": "#f4e2b0",
+"mc2": "#f4f4ff",
+"id": "musee-des-beaux-arts-de-montreal"
+},
+"Drywall Victoria CNL": {
+"gf": [
+"Prosto One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "star",
+"g": "",
+"m": "DV",
+"o": "bar"
+},
+"mc": "#b07aff",
+"mc2": "#ffb060",
+"id": "drywall-victoria-cnl"
+},
+"MRA Architecture + Design": {
+"gf": [
+"Sarina",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "MA",
+"o": "ticks"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "mra-architecture-design"
+},
+"Le Club Chasse et Pêche": {
+"gf": [
+"Road Rage",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "scallop",
+"g": "",
+"m": "CC",
+"o": "laurel"
+},
+"mc": "#ff3a6a",
+"mc2": "#ff4ad8",
+"id": "le-club-chasse-et-peche"
+},
+"Kwizinn": {
+"gf": [
+"Funnel Display",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "rsq",
+"g": "",
+"m": "K",
+"o": ""
+},
+"mc": "#f4e2b0",
+"mc2": "#f4e2b0",
+"id": "kwizinn"
+},
+"Chez l'Epicier": {
+"gf": [
+"Megrim",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "E",
+"o": "dots"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "chez-l-epicier"
+},
+"Boutique ChicSelect.ca": {
+"gf": [
+"Oleo Script",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "fashion",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "CC",
+"o": "dots"
+},
+"mc": "#f4f4ff",
+"mc2": "#b07aff",
+"id": "boutique-chicselect-ca"
+},
+"Resto bar saint amable": {
+"gf": [
+"Love Ya Like A Sister",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "SA",
+"o": "dots"
+},
+"mc": "#ffd23f",
+"mc2": "#4ae8ff",
+"id": "resto-bar-saint-amable"
+},
+"Centre de céramique Bonsecours": {
+"gf": [
+"Trade Winds",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "oval",
+"g": "brush",
+"m": "",
+"o": "dots"
+},
+"mc": "#ffd27a",
+"mc2": "#7ae8ff",
+"id": "centre-de-ceramique-bonsecours"
+},
+"Maison Sainte-Thérèse": {
+"gf": [
+"Pompiere",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "tea",
+"mk": {
+"s": "crest",
+"g": "leaf2",
+"m": "",
+"o": "bar"
+},
+"mc": "#ff7ab0",
+"mc2": "#7ae8ff",
+"id": "maison-sainte-therese"
+},
+"Café Olimpico": {
+"gf": [
+"Grenze Gotisch",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "arch",
+"g": "cup",
+"m": "",
+"o": "ticks"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "cafe-olimpico"
+},
+"Bisou Bisou": {
+"gf": [
+"Protest Strike",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "BB",
+"o": "bar"
+},
+"mc": "#ff3a6a",
+"mc2": "#4ae8ff",
+"id": "bisou-bisou"
+},
+"Bevo Bar-Pizzeria": {
+"gf": [
+"Kranky",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "pizza",
+"mk": {
+"s": "burst",
+"g": "fork",
+"m": "",
+"o": ""
+},
+"mc": "#3ad06a",
+"mc2": "#ff3a2a",
+"id": "bevo-bar-pizzeria"
+},
+"atelier b": {
+"gf": [
+"Lacquer",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "diamond",
+"g": "",
+"m": "B",
+"o": "stars"
+},
+"mc": "#f4f4ff",
+"mc2": "#b07aff",
+"id": "atelier-b"
+},
+"El Pequeño": {
+"gf": [
+"Elsie",
+900,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "EP",
+"o": "stars"
+},
+"mc": "#3aff9a",
+"mc2": "#ffd23f",
+"id": "el-pequeno"
+},
+"La Baraque": {
+"gf": [
+"Chicle",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "scallop",
+"g": "bell",
+"m": "",
+"o": "dots"
+},
+"mc": "#7ae8ff",
+"mc2": "#ffd27a",
+"id": "la-baraque"
+},
+"Souvlaki Bar - Vieux Port de Montréal": {
+"gf": [
+"Sancreek",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "scallop",
+"g": "bottle",
+"m": "",
+"o": "ticks"
+},
+"mc": "#b967ff",
+"mc2": "#ff4ad8",
+"id": "souvlaki-bar-vieux-port-de-montreal"
+},
+"Moose Bicycle": {
+"gf": [
+"Press Start 2P",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "diamond",
+"g": "",
+"m": "MB",
+"o": "ticks"
+},
+"mc": "#ffb060",
+"mc2": "#ffb060",
+"id": "moose-bicycle"
+},
+"Avie Spa": {
+"gf": [
+"Fredericka the Great",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "spa",
+"mk": {
+"s": "hex",
+"g": "eye",
+"m": "",
+"o": "rays"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "avie-spa"
+},
+"AC Hotel Old Montreal": {
+"gf": [
+"Metal Mania",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "rsq",
+"g": "",
+"m": "A",
+"o": "laurel"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "ac-hotel-old-montreal"
+},
+"Indigo": {
+"gf": [
+"Supermercado One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "house",
+"g": "",
+"m": "I",
+"o": "dots"
+},
+"mc": "#4ae0ff",
+"mc2": "#ff7ab0",
+"id": "indigo"
+},
+"AC Hotel by Marriott Old Montr": {
+"gf": [
+"Life Savers",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "AB",
+"o": "dots"
+},
+"mc": "#f4e2b0",
+"mc2": "#f4e2b0",
+"id": "ac-hotel-by-marriott-old-montr"
+},
+"Les Délices de l'Erable": {
+"gf": [
+"Allan",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "sweet",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "DE",
+"o": "rays"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "les-delices-de-l-erable"
+},
+"Pâtisserie Bervig": {
+"gf": [
+"Maiden Orange",
+400,
+0,
+"",
+0,
+"f"
+],
+"kind": "bakery",
+"mk": {
+"s": "hex",
+"g": "donut",
+"m": "",
+"o": "rays"
+},
+"mc": "#ffb050",
+"mc2": "#ffb050",
+"id": "patisserie-bervig"
+},
+"Ganadara": {
+"gf": [
+"Sekuya",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "shield",
+"g": "fish",
+"m": "",
+"o": "bar"
+},
+"mc": "#ff4030",
+"mc2": "#ffd27a",
+"id": "ganadara"
+},
+"BAP BOL": {
+"gf": [
+"Iceland",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "BB",
+"o": "stars"
+},
+"mc": "#7ae8ff",
+"mc2": "#3ad06a",
+"id": "bap-bol"
+},
+"Restaurant Europea": {
+"gf": [
+"Bigshot One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "EU",
+"o": "dots"
+},
+"mc": "#ffd27a",
+"mc2": "#7ae8ff",
+"id": "restaurant-europea"
+},
+"Harcourts": {
+"gf": [
+"Codystar",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "diamond",
+"g": "",
+"m": "H",
+"o": "stars"
+},
+"mc": "#b07aff",
+"mc2": "#b07aff",
+"id": "harcourts"
+},
+"Ristorante Quattro": {
+"gf": [
+"Cherry Cream Soda",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "italian",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "RQ",
+"o": "ticks"
+},
+"mc": "#ff3a2a",
+"mc2": "#ff3a2a",
+"id": "ristorante-quattro"
+},
+"Pizzeria Bros": {
+"gf": [
+"Aladin",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "pizza",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "PB",
+"o": "stars"
+},
+"mc": "#ffd23f",
+"mc2": "#ffd23f",
+"id": "pizzeria-bros"
+},
+"Lazuli Kanata": {
+"gf": [
+"Bellota",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "LK",
+"o": "chev"
+},
+"mc": "#ffb060",
+"mc2": "#ffb060",
+"id": "lazuli-kanata"
+},
+"Ariete Notre Dame": {
+"gf": [
+"Unkempt",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "AN",
+"o": "bar"
+},
+"mc": "#ff7ab0",
+"mc2": "#9aff6a",
+"id": "ariete-notre-dame"
+},
+"Kuriosity": {
+"gf": [
+"McLaren",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "ring",
+"g": "",
+"m": "K",
+"o": "rays"
+},
+"mc": "#9aff6a",
+"mc2": "#f4f4ff",
+"id": "kuriosity"
+},
+"Le drip": {
+"gf": [
+"Joti One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "D",
+"o": "stars"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "le-drip"
+},
+"Masson": {
+"gf": [
+"Slackey",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "ring",
+"g": "tag",
+"m": "",
+"o": ""
+},
+"mc": "#4ae0ff",
+"mc2": "#ff7ab0",
+"id": "masson"
+},
+"Economax": {
+"gf": [
+"Arima",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "ring",
+"g": "heart",
+"m": "",
+"o": ""
+},
+"mc": "#9aff6a",
+"mc2": "#b07aff",
+"id": "economax"
+},
+"Ville Avenue": {
+"gf": [
+"Iceberg",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "VA",
+"o": ""
+},
+"mc": "#ffb060",
+"mc2": "#ffb060",
+"id": "ville-avenue"
+},
+"Expérience Vieux-Montréal / Expoldmtl": {
+"gf": [
+"Sail",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "EE",
+"o": ""
+},
+"mc": "#ffd890",
+"mc2": "#ffd890",
+"id": "experience-vieux-montreal-expoldmtl"
+},
+"L'infâme Tittle Tattle": {
+"gf": [
+"Averia Sans Libre",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "shield",
+"g": "",
+"m": "IT",
+"o": "stars"
+},
+"mc": "#ffd23f",
+"mc2": "#ffd23f",
+"id": "l-infame-tittle-tattle"
+},
+"La Gargamelle": {
+"gf": [
+"Poetsen One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "games",
+"mk": {
+"s": "rsq",
+"g": "bolt",
+"m": "",
+"o": "stars"
+},
+"mc": "#3aff9a",
+"mc2": "#ffd23f",
+"id": "la-gargamelle"
+},
+"Cantina Concha": {
+"gf": [
+"Spicy Rice",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "taco",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "CC",
+"o": "ticks"
+},
+"mc": "#ff3a6a",
+"mc2": "#ff3a6a",
+"id": "cantina-concha"
+},
+"Sandrini Shoes": {
+"gf": [
+"Kavoon",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shoe",
+"mk": {
+"s": "oct",
+"g": "leaf",
+"m": "",
+"o": ""
+},
+"mc": "#ffd27a",
+"mc2": "#f4f4ff",
+"id": "sandrini-shoes"
+},
+"Boutique Legendre": {
+"gf": [
+"Milonga",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "fashion",
+"mk": {
+"s": "star",
+"g": "",
+"m": "L",
+"o": "bar"
+},
+"mc": "#ff7ab0",
+"mc2": "#b07aff",
+"id": "boutique-legendre"
+},
+"Noel Eternel": {
+"gf": [
+"Overlock SC",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "rsq",
+"g": "heart",
+"m": "",
+"o": "laurel"
+},
+"mc": "#9aff6a",
+"mc2": "#9aff6a",
+"id": "noel-eternel"
+},
+"Restaurant Palki (Halal)": {
+"gf": [
+"Ranchers",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "PH",
+"o": "stars"
+},
+"mc": "#3ad06a",
+"mc2": "#ff4030",
+"id": "restaurant-palki-halal"
+},
+"Le Petit Hôtel - Notre Dame": {
+"gf": [
+"Fontdiner Swanky",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "PN",
+"o": "bar"
+},
+"mc": "#f4e2b0",
+"mc2": "#f4e2b0",
+"id": "le-petit-hotel-notre-dame"
+},
+"Mortimer Snodgrass": {
+"gf": [
+"Croissant One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "MS",
+"o": "stars"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "mortimer-snodgrass"
+},
+"Tutti Frutti": {
+"gf": [
+"Lily Script One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "TF",
+"o": "ticks"
+},
+"mc": "#ffb050",
+"mc2": "#ffb050",
+"id": "tutti-frutti"
+},
+"Singh Boutique": {
+"gf": [
+"Sniglet",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "fashion",
+"mk": {
+"s": "diamond",
+"g": "dress",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ff7ab0",
+"mc2": "#f4f4ff",
+"id": "singh-boutique"
+},
+"Les Modes Quatre Saisons Flash": {
+"gf": [
+"Simonetta",
+900,
+0,
+"",
+0,
+"b"
+],
+"kind": "fashion",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "MQ",
+"o": "ticks"
+},
+"mc": "#b07aff",
+"mc2": "#ffd27a",
+"id": "les-modes-quatre-saisons-flash"
+},
+"Vieux-Montreal Depanneur": {
+"gf": [
+"Roboto Condensed",
+400,
+0,
+"u",
+0.09,
+"b"
+],
+"kind": "dep",
+"mk": {
+"s": "oval",
+"g": "star",
+"m": "",
+"o": "ticks"
+},
+"mc": "#3ab0ff",
+"mc2": "#ffd23f",
+"id": "vieux-montreal-depanneur"
+},
+"Le Caffe": {
+"gf": [
+"Goblin One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "crest",
+"g": "teapot",
+"m": "",
+"o": "ticks"
+},
+"mc": "#7ae8ff",
+"mc2": "#f4f0e0",
+"id": "le-caffe"
+},
+"Cappella Montreal": {
+"gf": [
+"Lemon",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "rsq",
+"g": "diamond",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ff3a6a",
+"mc2": "#b967ff",
+"id": "cappella-montreal"
+},
+"Bastix Souvenirs": {
+"gf": [
+"Manufacturing Consent",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "souvenir",
+"mk": {
+"s": "burst",
+"g": "anchor",
+"m": "",
+"o": "dots"
+},
+"mc": "#3a8cff",
+"mc2": "#ff2a2a",
+"id": "bastix-souvenirs"
+},
+"Yap.cx": {
+"gf": [
+"Oleo Script Swash Caps",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "YC",
+"o": "laurel"
+},
+"mc": "#4ae0ff",
+"mc2": "#9aff6a",
+"id": "yap-cx"
+},
+"Crêperie Maison Bagatelle": {
+"gf": [
+"Astloch",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "crepe",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "CB",
+"o": "bar"
+},
+"mc": "#3ab0ff",
+"mc2": "#ffd27a",
+"id": "creperie-maison-bagatelle"
+},
+"Le Petit Dep": {
+"gf": [
+"Nova Flat",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "arch",
+"g": "bag",
+"m": "",
+"o": "stars"
+},
+"mc": "#ff7ab0",
+"mc2": "#4ae0ff",
+"id": "le-petit-dep"
+},
+"Lotus Boutique": {
+"gf": [
+"Dynalight",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "fashion",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "L",
+"o": "bar"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "lotus-boutique"
+},
+"Les Glaceurs": {
+"gf": [
+"Freeman",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "icecream",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "G",
+"o": "laurel"
+},
+"mc": "#b07aff",
+"mc2": "#ff7ab0",
+"id": "les-glaceurs"
+},
+"Oly Anger Tattoo": {
+"gf": [
+"Ceviche One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "tattoo",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "OA",
+"o": "laurel"
+},
+"mc": "#ffd23f",
+"mc2": "#3aff9a",
+"id": "oly-anger-tattoo"
+},
+"BeaverTails - Queues de Castor": {
+"gf": [
+"Ruslan Display",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "BQ",
+"o": "laurel"
+},
+"mc": "#ff7ab0",
+"mc2": "#ffb050",
+"id": "beavertails-queues-de-castor"
+},
+"Artifilios": {
+"gf": [
+"Ribeye",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "diamond",
+"g": "sprig",
+"m": "",
+"o": "ticks"
+},
+"mc": "#ff4030",
+"mc2": "#ff4030",
+"id": "artifilios"
+},
+"Les Etoiles": {
+"gf": [
+"Caesar Dressing",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "hex",
+"g": "fleur",
+"m": "",
+"o": ""
+},
+"mc": "#7ae8ff",
+"mc2": "#f4e2b0",
+"id": "les-etoiles"
+},
+"Papillon Bleu": {
+"gf": [
+"Paprika",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "PB",
+"o": "rays"
+},
+"mc": "#ffd27a",
+"mc2": "#ff4030",
+"id": "papillon-bleu"
+},
+"Boho Lab": {
+"gf": [
+"Macondo Swash Caps",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "BL",
+"o": "dots"
+},
+"mc": "#f4f4ff",
+"mc2": "#ff7ab0",
+"id": "boho-lab"
+},
+"Misty Morning Florals": {
+"gf": [
+"Unlock",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "MM",
+"o": "stars"
+},
+"mc": "#ffd23f",
+"mc2": "#ffb060",
+"id": "misty-morning-florals"
+},
+"Galerie 203": {
+"gf": [
+"Erica One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "G2",
+"o": "dots"
+},
+"mc": "#ffd27a",
+"mc2": "#f4f4ff",
+"id": "galerie-203"
+},
+"Le French Quarter": {
+"gf": [
+"Orelega One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "hex",
+"g": "lips",
+"m": "",
+"o": ""
+},
+"mc": "#ff4ad8",
+"mc2": "#ff4ad8",
+"id": "le-french-quarter"
+},
+"L'Assommoir": {
+"gf": [
+"Jersey 20",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "oct",
+"g": "diamond",
+"m": "",
+"o": "ticks"
+},
+"mc": "#3aff9a",
+"mc2": "#ffd23f",
+"id": "l-assommoir"
+},
+"Le HangArt .Gallery": {
+"gf": [
+"Gluten",
+300,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "arch",
+"g": "diamond",
+"m": "",
+"o": "dots"
+},
+"mc": "#ff9ad0",
+"mc2": "#7ae8ff",
+"id": "le-hangart-gallery"
+},
+"212 Montréal": {
+"gf": [
+"Phudu",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "2M",
+"o": "rays"
+},
+"mc": "#3ad06a",
+"mc2": "#ff4030",
+"id": "212-montreal"
+},
+"Galerie René Gagnon": {
+"gf": [
+"Baumans",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "RG",
+"o": "dots"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "galerie-rene-gagnon"
+},
+"Vegania": {
+"gf": [
+"Sansita Swashed",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "V",
+"o": "dots"
+},
+"mc": "#ff7ab0",
+"mc2": "#ffd27a",
+"id": "vegania"
+},
+"Sushi Sama": {
+"gf": [
+"Protest Riot",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "sushi",
+"mk": {
+"s": "oct",
+"g": "fish",
+"m": "",
+"o": "bar"
+},
+"mc": "#ff3a4a",
+"mc2": "#ffb0c8",
+"id": "sushi-sama"
+},
+"Perfetto Lashes": {
+"gf": [
+"Tourney",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "diamond",
+"g": "",
+"m": "PL",
+"o": "bar"
+},
+"mc": "#3ab0ff",
+"mc2": "#3ab0ff",
+"id": "perfetto-lashes"
+},
+"Coiffure En Vogue - Salon de coiffure Centre-Ville": {
+"gf": [
+"Margarine",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hair",
+"mk": {
+"s": "circle",
+"g": "scissors",
+"m": "",
+"o": "dots"
+},
+"mc": "#b07aff",
+"mc2": "#b07aff",
+"id": "coiffure-en-vogue-salon-de-coiffure-centre-ville"
+},
+"Gestion Bridgemtl Inc.": {
+"gf": [
+"Original Surfer",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "hex",
+"g": "shield",
+"m": "",
+"o": "laurel"
+},
+"mc": "#9ad0ff",
+"mc2": "#f4f0e0",
+"id": "gestion-bridgemtl-inc"
+},
+"Détatouage Montréal": {
+"gf": [
+"Oi",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "tattoo",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "DE",
+"o": "ticks"
+},
+"mc": "#4ae8ff",
+"mc2": "#4ae8ff",
+"id": "detatouage-montreal"
+},
+"Laser Loft": {
+"gf": [
+"Sirin Stencil",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "hex",
+"g": "heartbeat",
+"m": "",
+"o": ""
+},
+"mc": "#5af0c0",
+"mc2": "#5af0c0",
+"id": "laser-loft"
+},
+"Santé Beauté Laïlama Inc": {
+"gf": [
+"Nova Slim",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "ring",
+"g": "pill",
+"m": "",
+"o": "chev"
+},
+"mc": "#f4f4ff",
+"mc2": "#3ad06a",
+"id": "sante-beaute-lailama-inc"
+},
+"Café Tommy": {
+"gf": [
+"Crushed",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "T",
+"o": ""
+},
+"mc": "#f4f0e0",
+"mc2": "#f4f0e0",
+"id": "cafe-tommy"
+},
+"Babacool": {
+"gf": [
+"Girassol",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "ring",
+"g": "fork",
+"m": "",
+"o": "rays"
+},
+"mc": "#3ad06a",
+"mc2": "#3ad06a",
+"id": "babacool"
+},
+"Oui Lunch ! Catering": {
+"gf": [
+"Kelly Slab",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "scallop",
+"g": "cross",
+"m": "",
+"o": "chev"
+},
+"mc": "#3ab0ff",
+"mc2": "#f4f4ff",
+"id": "oui-lunch-catering"
+},
+"Les Promotions Boffey Inc.": {
+"gf": [
+"Asset",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "scallop",
+"g": "",
+"m": "PB",
+"o": "stars"
+},
+"mc": "#ffd27a",
+"mc2": "#f4f0e0",
+"id": "les-promotions-boffey-inc"
+},
+"Luna d'Oro": {
+"gf": [
+"Bruno Ace",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "LO",
+"o": "rays"
+},
+"mc": "#ffb050",
+"mc2": "#ffb050",
+"id": "luna-d-oro"
+},
+"Lameche": {
+"gf": [
+"Rubik Scribble",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "arch",
+"g": "cross",
+"m": "",
+"o": "rays"
+},
+"mc": "#5af0c0",
+"mc2": "#5af0c0",
+"id": "lameche"
+},
+"L'Affichiste": {
+"gf": [
+"Gorditas",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "oct",
+"g": "eye",
+"m": "",
+"o": "rays"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "l-affichiste"
+},
+"Intercontinental": {
+"gf": [
+"Miniver",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "crest",
+"g": "bell",
+"m": "",
+"o": "chev"
+},
+"mc": "#7ae8ff",
+"mc2": "#ffd890",
+"id": "intercontinental"
+},
+"Caféterra": {
+"gf": [
+"Atomic Age",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "rsq",
+"g": "croissant",
+"m": "",
+"o": "chev"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "cafeterra"
+},
+"Café Pavé": {
+"gf": [
+"Henny Penny",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "star",
+"g": "",
+"m": "P",
+"o": "stars"
+},
+"mc": "#ffb050",
+"mc2": "#ff7ab0",
+"id": "cafe-pave"
+},
+"Le Poké Station": {
+"gf": [
+"Nova Cut",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "PS",
+"o": "stars"
+},
+"mc": "#ff4030",
+"mc2": "#ff4030",
+"id": "le-poke-station"
+},
+"Le Petit Sao": {
+"gf": [
+"Odibee Sans",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "PS",
+"o": "stars"
+},
+"mc": "#3ad06a",
+"mc2": "#ffd27a",
+"id": "le-petit-sao"
+},
+"Ali Baba": {
+"gf": [
+"Spirax",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "souvenir",
+"mk": {
+"s": "star",
+"g": "",
+"m": "AB",
+"o": "ticks"
+},
+"mc": "#ff2a2a",
+"mc2": "#ff2a2a",
+"id": "ali-baba"
+},
+"O'Folie": {
+"gf": [
+"Risque",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "OF",
+"o": "bar"
+},
+"mc": "#5af0c0",
+"mc2": "#3ad06a",
+"id": "o-folie"
+},
+"Suitablee - Montreal": {
+"gf": [
+"Bruno Ace SC",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "oct",
+"g": "bag",
+"m": "",
+"o": "rays"
+},
+"mc": "#b07aff",
+"mc2": "#ff7ab0",
+"id": "suitablee-montreal"
+},
+"Swell & Ginger": {
+"gf": [
+"Macondo",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "scallop",
+"g": "",
+"m": "SG",
+"o": "ticks"
+},
+"mc": "#ffb060",
+"mc2": "#9aff6a",
+"id": "swell-ginger"
+},
+"Photo Service": {
+"gf": [
+"Salsa",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "camera",
+"mk": {
+"s": "shield",
+"g": "camera",
+"m": "",
+"o": "bar"
+},
+"mc": "#ff3a3a",
+"mc2": "#f4f4ff",
+"id": "photo-service"
+},
+"Katiza Café": {
+"gf": [
+"Cherry Swash",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "oct",
+"g": "teapot",
+"m": "",
+"o": ""
+},
+"mc": "#ff8a5a",
+"mc2": "#ff8a5a",
+"id": "katiza-cafe"
+},
+"De Poitiers Inc": {
+"gf": [
+"Flamenco",
+300,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "oct",
+"g": "office",
+"m": "",
+"o": "ticks"
+},
+"mc": "#f4f0e0",
+"mc2": "#f4f0e0",
+"id": "de-poitiers-inc"
+},
+"Saint-Francois Hotel": {
+"gf": [
+"Stalinist One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "hex",
+"g": "bell",
+"m": "",
+"o": "laurel"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "saint-francois-hotel"
+},
+"Boho": {
+"gf": [
+"Buda",
+300,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "arch",
+"g": "bottle",
+"m": "",
+"o": ""
+},
+"mc": "#3aff9a",
+"mc2": "#3aff9a",
+"id": "boho"
+},
+"Venice": {
+"gf": [
+"Chela One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "hex",
+"g": "chef",
+"m": "",
+"o": "rays"
+},
+"mc": "#3ad06a",
+"mc2": "#ff7ab0",
+"id": "venice"
+},
+"Mariscos": {
+"gf": [
+"Emblema One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "hex",
+"g": "music",
+"m": "",
+"o": "dots"
+},
+"mc": "#b967ff",
+"mc2": "#ff3a6a",
+"id": "mariscos"
+},
+"Thermal Ink Tattoo": {
+"gf": [
+"Sigmar",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "tattoo",
+"mk": {
+"s": "diamond",
+"g": "anchor",
+"m": "",
+"o": "dots"
+},
+"mc": "#ffd23f",
+"mc2": "#4ae8ff",
+"id": "thermal-ink-tattoo"
+},
+"Canada Railway Museum": {
+"gf": [
+"Miltonian Tattoo",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "souvenir",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "CR",
+"o": "stars"
+},
+"mc": "#f4f4ff",
+"mc2": "#ffd23f",
+"id": "canada-railway-museum"
+},
+"Hotel Bonaparte": {
+"gf": [
+"Jolly Lodger",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "circle",
+"g": "crown",
+"m": "",
+"o": "ticks"
+},
+"mc": "#f4e2b0",
+"mc2": "#f4e2b0",
+"id": "hotel-bonaparte"
+},
+"Spotev": {
+"gf": [
+"Bahiana",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "S",
+"o": "stars"
+},
+"mc": "#9ad0ff",
+"mc2": "#f4f0e0",
+"id": "spotev"
+},
+"Chez Delmo": {
+"gf": [
+"Handjet",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "burst",
+"g": "leaf",
+"m": "",
+"o": "rays"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "chez-delmo"
+},
+"Peluche Animalerie Urbaine": {
+"gf": [
+"Gideon Roman",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "diamond",
+"g": "bag",
+"m": "",
+"o": "rays"
+},
+"mc": "#9aff6a",
+"mc2": "#ff7ab0",
+"id": "peluche-animalerie-urbaine"
+},
+"Shnoopi": {
+"gf": [
+"Sofadi One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "rsq",
+"g": "moon",
+"m": "",
+"o": "ticks"
+},
+"mc": "#ffb050",
+"mc2": "#f4f0e0",
+"id": "shnoopi"
+},
+"Lightupkshop": {
+"gf": [
+"Vampiro One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "shield",
+"g": "",
+"m": "LI",
+"o": ""
+},
+"mc": "#ffd23f",
+"mc2": "#9aff6a",
+"id": "lightupkshop"
+},
+"Brais & Associes": {
+"gf": [
+"Oldenburg",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "ring",
+"g": "office",
+"m": "",
+"o": "laurel"
+},
+"mc": "#f4f0e0",
+"mc2": "#f4f0e0",
+"id": "brais-associes"
+},
+"Salon Du Vieux Port": {
+"gf": [
+"Castoro Titling",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hair",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "P",
+"o": "bar"
+},
+"mc": "#f4f4ff",
+"mc2": "#b07aff",
+"id": "salon-du-vieux-port"
+},
+"L'Orignal": {
+"gf": [
+"Uncial Antiqua",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "OR",
+"o": "chev"
+},
+"mc": "#3ad06a",
+"mc2": "#ff7ab0",
+"id": "l-orignal"
+},
+"Agence Monolith": {
+"gf": [
+"Chewy",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "AM",
+"o": "stars"
+},
+"mc": "#9ad0ff",
+"mc2": "#9ad0ff",
+"id": "agence-monolith"
+},
+"Évaluation Stats": {
+"gf": [
+"Nova Round",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "oct",
+"g": "gift",
+"m": "",
+"o": ""
+},
+"mc": "#b07aff",
+"mc2": "#b07aff",
+"id": "evaluation-stats"
+},
+"DHC/ART Fondation pour l'art contemporain": {
+"gf": [
+"Luxurious Roman",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "DA",
+"o": "chev"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "dhc-art-fondation-pour-l-art-contemporain"
+},
+"Services Et Solutions Twm Canada Inc.": {
+"gf": [
+"Akronim",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "souvenir",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "SS",
+"o": "stars"
+},
+"mc": "#3a8cff",
+"mc2": "#3a8cff",
+"id": "services-et-solutions-twm-canada-inc"
+},
+"Artisan Impact": {
+"gf": [
+"Emilys Candy",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "souvenir",
+"mk": {
+"s": "tag",
+"g": "",
+"m": "AI",
+"o": "dots"
+},
+"mc": "#f4f4ff",
+"mc2": "#ffd23f",
+"id": "artisan-impact"
+},
+"Porto Mar": {
+"gf": [
+"Diplomata",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "PM",
+"o": "stars"
+},
+"mc": "#3ad06a",
+"mc2": "#3ad06a",
+"id": "porto-mar"
+},
+"Oxygen yoga": {
+"gf": [
+"Yanone Kaffeesatz",
+400,
+0,
+"u",
+0.14,
+"b"
+],
+"kind": "gym",
+"mk": {
+"s": "oct",
+"g": "bolt",
+"m": "",
+"o": "bar"
+},
+"mc": "#ffd23f",
+"mc2": "#4ae8ff",
+"id": "oxygen-yoga"
+},
+"Collabora": {
+"gf": [
+"Nova Script",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "oval",
+"g": "key",
+"m": "",
+"o": "laurel"
+},
+"mc": "#f4f0e0",
+"mc2": "#ffd27a",
+"id": "collabora"
+},
+"Le Beau Marché": {
+"gf": [
+"Staatliches",
+400,
+0,
+"u",
+0.14,
+"b"
+],
+"kind": "dep",
+"mk": {
+"s": "shield",
+"g": "",
+"m": "BM",
+"o": "chev"
+},
+"mc": "#3ab0ff",
+"mc2": "#3ab0ff",
+"id": "le-beau-marche"
+},
+"Chergo": {
+"gf": [
+"Mystery Quest",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "CH",
+"o": "bar"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "chergo"
+},
+"Hotel Management International Inc": {
+"gf": [
+"Autour One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "ring",
+"g": "fleur",
+"m": "",
+"o": ""
+},
+"mc": "#7ae8ff",
+"mc2": "#ffd890",
+"id": "hotel-management-international-inc"
+},
+"Prive": {
+"gf": [
+"Kenia",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "ring",
+"g": "eye",
+"m": "",
+"o": "laurel"
+},
+"mc": "#f4f4ff",
+"mc2": "#5af0c0",
+"id": "prive"
+},
+"Voyage Vasco": {
+"gf": [
+"Diplomata SC",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "travel",
+"mk": {
+"s": "diamond",
+"g": "",
+"m": "VV",
+"o": "dots"
+},
+"mc": "#ff7a1a",
+"mc2": "#3ab0ff",
+"id": "voyage-vasco"
+},
+"Mandy’s Salad Bar": {
+"gf": [
+"Sevillana",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "MS",
+"o": "laurel"
+},
+"mc": "#3aff9a",
+"mc2": "#ffd23f",
+"id": "mandy-s-salad-bar"
+},
+"Primary Studio": {
+"gf": [
+"Fascinate",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "tag",
+"g": "",
+"m": "P",
+"o": "dots"
+},
+"mc": "#3ab0ff",
+"mc2": "#3ab0ff",
+"id": "primary-studio"
+},
+"Montreal Permanent Makeup Nady": {
+"gf": [
+"Nova Oval",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "diamond",
+"g": "pill",
+"m": "",
+"o": "laurel"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "montreal-permanent-makeup-nady"
+},
+"Orexi Estiatorio": {
+"gf": [
+"Trochut",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "OE",
+"o": ""
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "orexi-estiatorio"
+},
+"DPL Avocat": {
+"gf": [
+"Tulpen One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "shield",
+"g": "",
+"m": "DA",
+"o": ""
+},
+"mc": "#f4f0e0",
+"mc2": "#9ad0ff",
+"id": "dpl-avocat"
+},
+"Les Aliments Pearlmark Foods Inc": {
+"gf": [
+"Modern Antiqua",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "star",
+"g": "",
+"m": "AP",
+"o": "chev"
+},
+"mc": "#ffd27a",
+"mc2": "#9ad0ff",
+"id": "les-aliments-pearlmark-foods-inc"
+},
+"Hanzō Izakaya": {
+"gf": [
+"Revalia",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "sushi",
+"mk": {
+"s": "circle",
+"g": "sushi",
+"m": "",
+"o": "stars"
+},
+"mc": "#ffb0c8",
+"mc2": "#ffb0c8",
+"id": "hanzo-izakaya"
+},
+"Ciccio's": {
+"gf": [
+"Jersey 15",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "scallop",
+"g": "wine",
+"m": "",
+"o": ""
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "ciccio-s"
+},
+"Gestion Georges Coulombe Inc.": {
+"gf": [
+"Geostar",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "GG",
+"o": "laurel"
+},
+"mc": "#9ad0ff",
+"mc2": "#f4f0e0",
+"id": "gestion-georges-coulombe-inc"
+},
+"Boutique U and I": {
+"gf": [
+"Averia Gruesa Libre",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "fashion",
+"mk": {
+"s": "circle",
+"g": "lips",
+"m": "",
+"o": "chev"
+},
+"mc": "#b07aff",
+"mc2": "#7ae8ff",
+"id": "boutique-u-and-i"
+},
+"Ghandi Indian Restaurant": {
+"gf": [
+"Protest Guerrilla",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "indian",
+"mk": {
+"s": "diamond",
+"g": "sun",
+"m": "",
+"o": "stars"
+},
+"mc": "#ff8a1a",
+"mc2": "#ff3a8a",
+"id": "ghandi-indian-restaurant"
+},
+"Galerie Rad Hourani": {
+"gf": [
+"Keania One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "RH",
+"o": "rays"
+},
+"mc": "#ffd27a",
+"mc2": "#7ae8ff",
+"id": "galerie-rad-hourani"
+},
+"Hub1916": {
+"gf": [
+"Sonsie One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "house",
+"g": "",
+"m": "H",
+"o": "ticks"
+},
+"mc": "#9aff6a",
+"mc2": "#ffd23f",
+"id": "hub1916"
+},
+"Burger Fiancé": {
+"gf": [
+"Miltonian",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "burger",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "BF",
+"o": "chev"
+},
+"mc": "#ff7a1a",
+"mc2": "#ff3a2a",
+"id": "burger-fiance"
+},
+"Monarch Restaurant Montreal": {
+"gf": [
+"Underdog",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "MO",
+"o": "chev"
+},
+"mc": "#ff4030",
+"mc2": "#ff4030",
+"id": "monarch-restaurant-montreal"
+},
+"Spirulina": {
+"gf": [
+"Smythe",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "rsq",
+"g": "fish",
+"m": "",
+"o": "rays"
+},
+"mc": "#ffb050",
+"mc2": "#7ae8ff",
+"id": "spirulina"
+},
+"Marusan": {
+"gf": [
+"Hanalei",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "arch",
+"g": "sun",
+"m": "",
+"o": "laurel"
+},
+"mc": "#ffd27a",
+"mc2": "#7ae8ff",
+"id": "marusan"
+},
+"Jiao Dim Sum Bar": {
+"gf": [
+"Rubik Broken Fax",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "noodle",
+"mk": {
+"s": "hex",
+"g": "noodle",
+"m": "",
+"o": "ticks"
+},
+"mc": "#3ad06a",
+"mc2": "#ff8a3a",
+"id": "jiao-dim-sum-bar"
+},
+"Frango & Pão": {
+"gf": [
+"Bigelow Rules",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "diamond",
+"g": "",
+"m": "FP",
+"o": "bar"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "frango-pao"
+},
+"Somwhr": {
+"gf": [
+"Piedra",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "S",
+"o": "ticks"
+},
+"mc": "#ff4ad8",
+"mc2": "#3aff9a",
+"id": "somwhr"
+},
+"Mikaza": {
+"gf": [
+"Snowburst One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "scallop",
+"g": "globe",
+"m": "",
+"o": "ticks"
+},
+"mc": "#9aff6a",
+"mc2": "#9aff6a",
+"id": "mikaza"
+},
+"Quebecor": {
+"gf": [
+"Libertinus Keyboard",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "circle",
+"g": "bank",
+"m": "",
+"o": "rays"
+},
+"mc": "#9ad0ff",
+"mc2": "#f4f0e0",
+"id": "quebecor"
+},
+"Fish Bone": {
+"gf": [
+"Griffy",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "FB",
+"o": "rays"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "fish-bone"
+},
+"Bruno Desjardins Espace Relooking": {
+"gf": [
+"Glass Antiqua",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bank",
+"mk": {
+"s": "ring",
+"g": "shield",
+"m": "",
+"o": "bar"
+},
+"mc": "#3ab0ff",
+"mc2": "#3ab0ff",
+"id": "bruno-desjardins-espace-relooking"
+},
+"Rooney": {
+"gf": [
+"Alien Block",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "ring",
+"g": "",
+"m": "R",
+"o": "laurel"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "rooney"
+},
+"Blandin & Delloye": {
+"gf": [
+"Purple Purse",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "BD",
+"o": ""
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "blandin-delloye"
+},
+"Szechuan": {
+"gf": [
+"Lancelot",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "tri",
+"g": "",
+"m": "S",
+"o": "laurel"
+},
+"mc": "#ffd27a",
+"mc2": "#ff4030",
+"id": "szechuan"
+},
+"Thé mon Café": {
+"gf": [
+"Geostar Fill",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "tea",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "M",
+"o": "rays"
+},
+"mc": "#3ad06a",
+"mc2": "#3ad06a",
+"id": "the-mon-cafe"
+},
+"Wishbone": {
+"gf": [
+"Micro 5 Charted",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "WI",
+"o": "rays"
+},
+"mc": "#9aff6a",
+"mc2": "#ffd23f",
+"id": "wishbone"
+},
+"Galerie Primeau": {
+"gf": [
+"Combo",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "gallery",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "P",
+"o": "rays"
+},
+"mc": "#ff9ad0",
+"mc2": "#ff9ad0",
+"id": "galerie-primeau"
+},
+"Dorsia": {
+"gf": [
+"Tagesschrift",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "D",
+"o": "ticks"
+},
+"mc": "#ff4030",
+"mc2": "#ffb050",
+"id": "dorsia"
+},
+"Bowie Speakeasy": {
+"gf": [
+"Flavors",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "crest",
+"g": "",
+"m": "BS",
+"o": "stars"
+},
+"mc": "#3aff9a",
+"mc2": "#ffd23f",
+"id": "bowie-speakeasy"
+},
+"Vif Internet": {
+"gf": [
+"Saira Stencil",
+700,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "house",
+"g": "",
+"m": "VI",
+"o": "bar"
+},
+"mc": "#ffd23f",
+"mc2": "#ffd23f",
+"id": "vif-internet"
+},
+"Flyjin": {
+"gf": [
+"Micro 5",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "oval",
+"g": "lips",
+"m": "",
+"o": "stars"
+},
+"mc": "#ff3a6a",
+"mc2": "#4ae8ff",
+"id": "flyjin"
+},
+"Hana Korean Steakhouse": {
+"gf": [
+"Wellfleet",
+400,
+0,
+"u",
+0.09,
+"f"
+],
+"kind": "steak",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "HK",
+"o": "chev"
+},
+"mc": "#ff3a2a",
+"mc2": "#ff3a2a",
+"id": "hana-korean-steakhouse"
+},
+"Pub Saint-Pierre": {
+"gf": [
+"Syne Tactile",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "pub",
+"mk": {
+"s": "arch",
+"g": "beer",
+"m": "",
+"o": "rays"
+},
+"mc": "#ffb040",
+"mc2": "#ffd27a",
+"id": "pub-saint-pierre"
+},
+"Kinton Ramen": {
+"gf": [
+"Hanalei Fill",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "noodle",
+"mk": {
+"s": "arch",
+"g": "teapot",
+"m": "",
+"o": "ticks"
+},
+"mc": "#ff8a3a",
+"mc2": "#ffd23f",
+"id": "kinton-ramen"
+},
+"Onigiri Shop": {
+"gf": [
+"Ribeye Marrow",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "OS",
+"o": "ticks"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "onigiri-shop"
+},
+"Elefanté": {
+"gf": [
+"Passero One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "drop",
+"g": "",
+"m": "E",
+"o": "dots"
+},
+"mc": "#ffd27a",
+"mc2": "#ffd27a",
+"id": "elefante"
+},
+"Columbus Café & Co": {
+"gf": [
+"Exile",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "cafe",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "CO",
+"o": "rays"
+},
+"mc": "#ffb050",
+"mc2": "#ffb050",
+"id": "columbus-cafe-co"
+},
+"Bui Optométriste": {
+"gf": [
+"Medula One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "BO",
+"o": "laurel"
+},
+"mc": "#ff7ab0",
+"mc2": "#ff7ab0",
+"id": "bui-optometriste"
+},
+"Centre Esthétique Montréal": {
+"gf": [
+"Caacupe One",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "tea",
+"mk": {
+"s": "ring",
+"g": "teapot",
+"m": "",
+"o": ""
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "centre-esthetique-montreal"
+},
+"Laboratoire Dentaire M.perreault Ltee": {
+"gf": [
+"Barrio",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "clinic",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "LD",
+"o": "bar"
+},
+"mc": "#3ab0ff",
+"mc2": "#3ab0ff",
+"id": "laboratoire-dentaire-m-perreault-ltee"
+},
+"Hotellerie Champetre": {
+"gf": [
+"Offside",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "shield",
+"g": "",
+"m": "HC",
+"o": "ticks"
+},
+"mc": "#f4e2b0",
+"mc2": "#f4e2b0",
+"id": "hotellerie-champetre"
+},
+"Leclerc Architectes Inc.": {
+"gf": [
+"Freckle Face",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "scallop",
+"g": "clock",
+"m": "",
+"o": "dots"
+},
+"mc": "#9ad0ff",
+"mc2": "#9ad0ff",
+"id": "leclerc-architectes-inc"
+},
+"Ritz": {
+"gf": [
+"Fruktur",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "burst",
+"g": "",
+"m": "R",
+"o": "chev"
+},
+"mc": "#ffd27a",
+"mc2": "#f4f0e0",
+"id": "ritz"
+},
+"Le Suppliher": {
+"gf": [
+"Almendra Display",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "S",
+"o": "chev"
+},
+"mc": "#ffd23f",
+"mc2": "#ffd23f",
+"id": "le-suppliher"
+},
+"All Seas Shipping Company": {
+"gf": [
+"Elsie Swash Caps",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "scallop",
+"g": "office",
+"m": "",
+"o": "ticks"
+},
+"mc": "#f4f0e0",
+"mc2": "#f4f0e0",
+"id": "all-seas-shipping-company"
+},
+"Auberge Alternative du Vieux-M": {
+"gf": [
+"Aubrey",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "hotel",
+"mk": {
+"s": "arch",
+"g": "",
+"m": "AA",
+"o": "rays"
+},
+"mc": "#f4f4ff",
+"mc2": "#f4f4ff",
+"id": "auberge-alternative-du-vieux-m"
+},
+"Tzatzi-qui": {
+"gf": [
+"Ga Maamli",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "crest",
+"g": "wine",
+"m": "",
+"o": "laurel"
+},
+"mc": "#7ae8ff",
+"mc2": "#7ae8ff",
+"id": "tzatzi-qui"
+},
+"Le 409": {
+"gf": [
+"Galindo",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "bar",
+"mk": {
+"s": "scallop",
+"g": "",
+"m": "L4",
+"o": "chev"
+},
+"mc": "#ffd23f",
+"mc2": "#4ae8ff",
+"id": "le-409"
+},
+"Les productions feux sacrés": {
+"gf": [
+"Rubik Gemstones",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "resto",
+"mk": {
+"s": "oct",
+"g": "",
+"m": "PF",
+"o": ""
+},
+"mc": "#7ae8ff",
+"mc2": "#ff7ab0",
+"id": "les-productions-feux-sacres"
+},
+"Maj.": {
+"gf": [
+"Warnes",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "shop",
+"mk": {
+"s": "hex",
+"g": "",
+"m": "M",
+"o": "bar"
+},
+"mc": "#ffd23f",
+"mc2": "#ffd23f",
+"id": "maj"
+},
+"Thalasso PdG Inc": {
+"gf": [
+"Moo Lah Lah",
+400,
+0,
+"",
+0,
+"b"
+],
+"kind": "office",
+"mk": {
+"s": "house",
+"g": "",
+"m": "TP",
+"o": "bar"
+},
+"mc": "#ffd27a",
+"mc2": "#9ad0ff",
+"id": "thalasso-pdg-inc"
+},
+"Ao Sherry": {
+"gf": [
+"Kameron",
+700,
+0,
+"u",
+0.11,
+"f"
+],
+"kind": "shop",
+"mk": {
+"s": "oval",
+"g": "",
+"m": "AS",
+"o": ""
+},
+"mc": "#4ae0ff",
+"mc2": "#4ae0ff",
+"id": "ao-sherry"
+},
+"Ayuda Media Systems": {
+"gf": [
+"Anonymous Pro",
+700,
+0,
+"u",
+0.07,
+"n"
+],
+"kind": "tech",
+"mk": {
+"s": "pill",
+"g": "",
+"m": "AM",
+"o": "laurel"
+},
+"mc": "#4ae8ff",
+"mc2": "#3aff9a",
+"id": "ayuda-media-systems"
+},
+"Aisle 24": {
+"gf": [
+"Stint Ultra Condensed",
+400,
+0,
+"u",
+0.09,
+"f"
+],
+"kind": "shop",
+"mk": {
+"s": "circle",
+"g": "diamond",
+"m": "",
+"o": "rays"
+},
+"mc": "#ff7ab0",
+"mc2": "#4ae0ff",
+"id": "aisle-24"
+},
+"Chez Potier": {
+"gf": [
+"Montagu Slab",
+700,
+0,
+"",
+0,
+"f"
+],
+"kind": "resto",
+"mk": {
+"s": "circle",
+"g": "",
+"m": "PO",
+"o": "rays"
+},
+"mc": "#3ad06a",
+"mc2": "#3ad06a",
+"id": "chez-potier"
+},
+"CM Labs": {
+"gf": [
+"Holtwood One SC",
+400,
+0,
+"",
+0,
+"f"
+],
+"kind": "office",
+"mk": {
+"s": "house",
+"g": "",
+"m": "CL",
+"o": "dots"
+},
+"mc": "#f4f0e0",
+"mc2": "#ffd27a",
+"id": "cm-labs"
+},
+"Velvet Speakeasy": {
+"gf": [
+"Roboto Slab",
+600,
+0,
+"u",
+0.07,
+"f"
+],
+"kind": "bar",
+"mk": {
+"s": "arch",
+"g": "moon",
+"m": "",
+"o": "laurel"
+},
+"mc": "#b967ff",
+"mc2": "#b967ff",
+"id": "velvet-speakeasy"
 }
 }
 }

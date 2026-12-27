@@ -24,6 +24,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.webm': 'video/webm'}  # (the stdlib calls .m4a audio/mp4a-latm, which browsers won't play)
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store, must-revalidate')
+        self.send_header('Document-Policy', 'js-profiling')  # (the browser's own sampling profiler, for the load and frame measurements; does nothing unless a page asks)
         super().end_headers()
     def send_head(self):
         name = os.path.basename(self.path.split('?')[0])
@@ -75,6 +76,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             d = os.path.join(ROOT, 'data', 'raw', 'introframes'); os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, f'{i:05d}.jpg'), 'wb') as f: f.write(self.rfile.read(n))
             self.send_response(200); self.send_header('Content-Length', '2'); self.end_headers(); self.wfile.write(b'ok'); return
+        # dev screenshots (js/devshot.js): a picture named by its place and time into screenshots/, and a line about it in screenshots/list.md
+        if route == '/__shot':
+            import urllib.parse, re
+            q = urllib.parse.parse_qs(self.path.split('?', 1)[1] if '?' in self.path else '')
+            name = (q.get('name') or [''])[0]; line = re.sub(r'[\r\n\x00-\x1f]', ' ', (q.get('line') or [''])[0])[:600]
+            if not re.fullmatch(r'[a-z0-9_-]{1,120}', name): self.send_error(400); return
+            n = int(self.headers.get('Content-Length') or 0)
+            if n <= 0 or n > 16 * 1024 * 1024: self.send_error(413); return
+            d = os.path.join(ROOT, 'screenshots'); os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, name + '.jpg'), 'wb') as f: f.write(self.rfile.read(n))
+            with open(os.path.join(d, 'list.md'), 'a', encoding='utf-8') as f: f.write(f'- {name}.jpg: {line}\n')
+            body = os.path.join(d, name + '.jpg').encode()
+            self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body); return
         if route == '/__intro_done':
             import subprocess
             py = os.path.join(ROOT, 'data', '.venv', 'bin', 'python')

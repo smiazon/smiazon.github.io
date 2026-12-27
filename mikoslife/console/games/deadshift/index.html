@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="../../mirror.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEAD SHIFT</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"../../lib/three.module.js","three/addons/":"../../lib/addons/"}}</script>
+<link rel="stylesheet" href="ui/look.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="loading">Clocking in</div>
+<div id="hud">
+  <div id="damage"><i></i><i></i></div>
+  <div id="dmgdir"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+  <div id="lt" class="corner"><div id="goal" class="cut"><i></i><span></span></div><div id="zone" class="cut night"></div></div>
+  <div id="tc" class="corner">
+    <div id="bossbar" class="cut night"><span>The Projectionist</span><div><i></i></div></div>
+    <div id="nose"></div>
+    <div id="card"><div class="flag cut redf"><i></i><i></i><b></b><small></small></div></div>
+    <div id="msg"></div>
+  </div>
+  <div id="prompt" class="cut"></div>
+  <div id="bc" class="corner">
+    <div id="downed"><div id="downtext"></div><canvas id="downbar" width="720" height="162"></canvas></div>
+    <div id="caption" class="cut" role="status"></div>
+    <div id="powerups"></div>
+  </div>
+  <div id="lb" class="corner"><div id="perks"></div><canvas id="round" width="430" height="320"></canvas><div id="hp" class="cut"><div><i></i></div></div></div>
+  <div id="rb" class="corner"><div id="pointfeed"></div><div id="points" class="cut night"></div><div id="weaponbox" class="cut"><div id="wname"></div><div id="ammo"></div><div id="nades"></div></div></div>
+</div>
+<div id="menu" class="menu" role="menu" tabindex="-1"></div>
+<div id="resume"><div class="item sel"><b class="lbl"></b></div></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -13,16 +13,19 @@
 // ============================================================================
 import { THREE, S, camera, solidAt } from './core.js';
 import { APT, heightAt, maskAt, M } from './world.js';
-import { Body, PEOPLE, seeded, HOOK } from './people.js';
+import { Body, PEOPLE, seeded, HOOK, SHOWN } from './people.js';
 import { flatLook, HEADS, FSET } from './chars2d.js';
 import { dog, moveToPose } from './actors.js';
 import { STATS, saveProgress } from './progress.js';
 import { exploreProgress } from './explore.js';
 import { UNLOCK, START, pairForFind } from './glasses.js';
 import { setObjective, clearObjective, NAV } from './nav.js';
-import { MEMORIES, ENDING, CHAPTERS } from './memories.js';
+import { MEMORIES, TOGETHER, ENDING, CHAPTERS } from './memories.js';
+import { ghost, ghostAt, ghostOff } from './mikoghost.js'; import { takePolaroid } from './polaroids.js'; import * as THM from './theme.js';/* (2026-12-26: the three of them, the polaroid, the theme at the door) */
 import { tip, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
-import { cineStart, cineHold } from './memcine.js';/* (2026-12-13, the owner: the memory as a film, flowing into the tour) */
+import { cineStart, cineHold, cineFlash } from './memcine.js';/* (2026-12-13, the owner: the memory as a film, flowing into the tour) */
+import { LORE } from './discovery.js'; import { camClear, camColAt } from './camcol.js';
+import { walkHome, HW } from './walkhome.js';/* (2026-12-25: the city signals her back, the ribbon, the door) */
 import { step as homeStep } from './homelife.js';/* (2026-12-13, the owner: home life after the ending) */
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
@@ -106,27 +109,42 @@ const MEM = { on: false, m: null, p: null, t: 0, T: 0, out: -1, off: 0, x: 0, y:
 function openAt(x, z, y0) { const c = maskAt(x, z); if (c === M.WATER || c === M.BLD) return false; const y = heightAt(x, z); if (!Number.isFinite(y) || Math.abs(y - y0) > 1.2) return false;
   return !solidAt(x, z, y + 0.9, 0.35) && !solidAt(x, z, y + 0.3, 0.35); }
 /* where they stand: the memory's own spot, else a few metres ahead of Miko along the camera's look, on open ground (both of them) */
-function spot(m) {
+function spot(m, p, own) {
   const d = dog.pos; let fx = d.x - camera.position.x, fz = d.z - camera.position.z, l = Math.hypot(fx, fz); if (l < 0.3) { fx = Math.sin(dog.yaw); fz = Math.cos(dog.yaw); l = 1; } fx /= l; fz /= l;
   if (m.at) { const yw = m.yaw !== undefined ? (180 - m.yaw) * Math.PI / 180 : Math.atan2(m.at[0] - camera.position.x, m.at[1] - camera.position.z); return { x: m.at[0], z: m.at[1], fx: Math.sin(yw), fz: Math.cos(yw) }; }
-  for (const D of [3.4, 4.4, 2.6, 5.4]) for (const a of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) { const c = Math.cos(a), s = Math.sin(a), ux = fx * c + fz * s, uz = -fx * s + fz * c, x = d.x + ux * D, z = d.z + uz * D;
-    if (openAt(x, z, d.y) && openAt(x + uz * 0.9, z - ux * 0.9, d.y) && openAt(x - uz * 0.9, z + ux * 0.9, d.y)) return { x, z, fx: ux, fz: uz }; }
+  /* (2026-12-26) a find's flash: with the place itself behind them, when it stands far enough off and nothing is built between */
+  { const lo = !own && p && LORE[p.id]; if (lo && lo.at) { const ax = lo.at[0] - d.x, az = lo.at[1] - d.z, al = Math.hypot(ax, az); if (al > (lo.r || 4) + 6) { fx = ax / al; fz = az / al; } } }
+  /* the lens stands 4 m back from them, low: a way round where nothing is in between */
+  const room = (x, z, ux, uz) => { if (own) return true; try { camColAt(x, d.y + 1, z); for (const a of [0.42, 0.12]) { const c = Math.cos(a), s = Math.sin(a), qx = -ux * c + uz * s, qz = -uz * c - ux * s; if (camClear(x, d.y + 1, z, qx, -0.03, qz, 4.3) < 3.9) return false; } } catch (e) {} return true; };
+  for (const D of [3.4, 4.4, 2.6, 5.4]) for (const a of own ? [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9] : [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.4, -1.4, 2, -2, 2.6, -2.6, 3.14]) { const c = Math.cos(a), s = Math.sin(a), ux = fx * c + fz * s, uz = -fx * s + fz * c, x = d.x + ux * D, z = d.z + uz * D;
+    if (openAt(x, z, d.y) && openAt(x + uz * 0.9, z - ux * 0.9, d.y) && openAt(x - uz * 0.9, z + ux * 0.9, d.y) && room(x, z, ux, uz)) return { x, z, fx: ux, fz: uz }; }
   return { x: d.x + fx * 2.2, z: d.z + fz * 2.2, fx, fz }; }
 /* chained from explore.js: the celebration done → this → done() (the postcard, the film's prompt). Never twice for a place */
-export function playMemory(p, done) {
-  const m = MEMORIES[p && p.id]; if (!m || MEM.on || S.indoor || !peopleReady() || !person('Mark') || !person('Emily')) { if (done) done(); return; }
-  const sp = spot(m); Object.assign(MEM, { on: true, m, p, t: 0, out: -1, off: 0, said: false, done, x: sp.x, z: sp.z, y: heightAt(sp.x, sp.z), fx: sp.fx, fz: sp.fz, rx: sp.fz, rz: -sp.fx, t0: performance.now() });
-  MEM.T = m.steps.reduce((a, s) => a + s[2], 0); const go = m.steps.reduce((a, s) => a + (s[3] || 0) * s[2], 0); MEM.off = -go / 2;/* (walking across: they start half the way to one side) */
+/* (2026-12-25, the owner: "while the first 14 landmarks show old memories, the 15th holds a fresh scent from this morning") the last place found: its own
+   memory first, then this one, solid: the two of them there this morning, before they turned back toward home */
+const MORNING = { pose: 'side', k: 1, steps: [['idle', 'idle', 1.8], ['point', 'nod', 2.2], ['walk', 'walk', 2.8, 1.0]], say: ['Emily, this morning', "Let's go home. He'll be waiting"], sayAt: 1.9 };
+export function playMemory(p, done, own) {
+  if (!own && p && MEMORIES[p.id]) { const s = story(); if (!s.fresh && Object.keys({ ...s.mem, [p.id]: 1 }).length >= exploreProgress().total) { const d0 = done; done = () => { story().fresh = Date.now(); playMemory(p, d0, MORNING); }; } }
+  const pool = p && !own ? [MEMORIES[p.id], TOGETHER[p.id]].filter(Boolean) : [], m = own || pool[Math.floor(Math.random() * pool.length)]; if (!m || MEM.on || S.indoor || !peopleReady() || !person('Mark') || !person('Emily')) { if (done) done(); return; }
+  const sp = spot(m, p, own); Object.assign(MEM, { on: true, m, p, t: 0, out: -1, off: 0, said: false, done, x: sp.x, z: sp.z, y: heightAt(sp.x, sp.z), fx: sp.fx, fz: sp.fz, rx: sp.fz, rz: -sp.fx, t0: performance.now() });
+  /* (2026-12-26) a find's: three seconds and out, whatever its steps add up to; this morning's keeps its own time */const sum = m.steps.reduce((a, s) => a + s[2], 0); MEM.sc = own ? 1 : 3.0 / sum; MEM.T = sum * MEM.sc; MEM.shot = own ? 2 : 0; const go = m.steps.reduce((a, s) => a + (s[3] || 0) * s[2] * MEM.sc, 0); MEM.off = -go / 2;/* (walking across: they start half the way to one side) */
   dog.sitReq = true; holdUp(); addEventListener('keydown', memKey, true);
   cineStart(MEM, p, dog);/* (2026-12-13, the owner: shot like the Tab film, memcine.js) */
   const s = story(); s.mem[p.id] = s.mem[p.id] || Date.now(); saveProgress(); }
 function memKey(e) { if (!MEM.on || MEM.t < 1 || MEM.out >= 0) return; if (SKIPK.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); holdDown(e); } }/* (2026-12-13, the owner: learn-by-doing tips) (Esc stays the menu's: the memory waits under it) */
+/* the flash (2026-12-26): a shutter, a warm white pop, and for a third of a second the three of them are really there; that instant is the polaroid */
+const FLASH = 1.72;
+/* Miko in the memory: himself, as he sits there now, faded like them, at their feet (or between them on the grass), looking up; 'late': only at the end */
+function pup(dt, a, fl, pose) { const m = MEM.m, late = m.dog === 'late' ? clamp((MEM.t - 1.4) / 0.25, 0, 1) : 1, { fx, fz, rx, rz } = MEM; let o = [0.62, -0.5], y = Math.atan2(-fx - rx * 0.55, -fz - rz * 0.55);
+  if (pose === 'face') { o = [0, -0.42]; y = Math.atan2(-fx + rx * 0.5, -fz + rz * 0.5); } else if (pose === 'hug') o = [0.5, -0.35]; else if (pose === 'sit') o = [0.05, -1.05];
+  else if (pose === 'away') { o = [0.66, -0.15]; y = Math.atan2(fx - rx * 0.4, fz - rz * 0.4); } else if (pose === 'side') o = [Math.max(0.2, MEM.off + 0.7), -0.55];
+  const x = MEM.x + rx * o[0] + fx * o[1], z = MEM.z + rz * o[0] + fz * o[1], h = heightAt(x, z); ghostAt(x, Number.isFinite(h) ? h : MEM.y, z, y, late * (fl ? 1 : a * 0.62)); }
 function memStep(dt) {
-  const m = MEM.m; MEM.t += dt; let tt = MEM.t, st = m.steps[m.steps.length - 1]; for (const s of m.steps) { if (tt < s[2]) { st = s; break; } tt -= s[2]; }
-  if (MEM.out < 0 && MEM.t >= MEM.T) { MEM.out = 0; MEM.fade = 1.3; } if (MEM.out < 0 && holdStep(dt)) { MEM.out = 0; MEM.fade = 0.6; } if (MEM.out >= 0) MEM.out += dt;
-  if (!MEM.said && m.say && MEM.t >= (m.sayAt ?? 1) && MEM.out < 0) { MEM.said = true; say(m.say, Math.max(1800, (MEM.T - MEM.t) * 1000 + 600)); }
+  const m = MEM.m; MEM.t += dt; let tt = MEM.t, st = m.steps[m.steps.length - 1]; for (const s of m.steps) { const d = s[2] * MEM.sc; if (tt < d) { st = s; break; } tt -= d; }
+  if (MEM.out < 0 && MEM.t >= MEM.T) { MEM.out = 0; MEM.fade = m.k ? 1.3 : 0.8; } if (MEM.out < 0 && holdStep(dt)) { MEM.out = 0; MEM.fade = 0.6; } if (MEM.out >= 0) MEM.out += dt;
+  if (!MEM.said && m.say && MEM.t >= (m.k ? m.sayAt ?? 1 : Math.min(0.9, (m.sayAt ?? 1) * MEM.sc)) && MEM.out < 0) { MEM.said = true; say(m.say, Math.max(1800, (MEM.T - MEM.t) * 1000 + 600)); }
   const sp = MEM.out < 0 ? st[3] || 0 : 0; MEM.off += sp * dt;
-  const a = Math.min(1, MEM.t / 0.9) * (MEM.out >= 0 ? Math.max(0, 1 - MEM.out / MEM.fade) : 1), k = a * 0.66 * (1 + 0.12 * Math.sin(MEM.t * 2.6));/* (see-through at its fullest, breathing a little: the shimmer) */
+  const a = Math.min(1, MEM.t / 0.9) * (MEM.out >= 0 ? Math.max(0, 1 - MEM.out / MEM.fade) : 1), fl = !m.k && MEM.t > FLASH && MEM.t < FLASH + 0.34 && MEM.out < 0, k = fl ? 1 : m.k ? (a >= 1 ? 1 : a * 0.7)/* (this morning's: as real as anybody, a ghost only coming and going) */ : a * 0.66 * (1 + 0.12 * Math.sin(MEM.t * 2.6));/* (see-through at its fullest, breathing a little: the shimmer) */
   const { fx, fz, rx, rz } = MEM, pose = m.pose || 'front', yw = (x, z) => Math.atan2(x, z);
   let o = [[-0.33, 0], [0.33, 0]], f = [yw(-fx, -fz) - 0.2, yw(-fx, -fz) + 0.2];/* [across, deep] from the spot, then which way each faces */
   if (pose === 'side') { o = [[MEM.off, 0.3], [MEM.off, -0.3]]; f = [yw(rx, rz), yw(rx, rz)]; }
@@ -135,8 +153,15 @@ function memStep(dt) {
   else if (pose === 'sit') o = [[-0.4, 0], [0.4, 0]];
   ['Mark', 'Emily'].forEach((w, i) => { const x = MEM.x + rx * o[i][0] + fx * o[i][1], z = MEM.z + rz * o[i][0] + fz * o[i][1], c = st[i], y = heightAt(x, z);
     put(P[w], c, dt, STRIDE[c] && sp ? sp / STRIDE[c] : 1, x, Number.isFinite(y) ? y : MEM.y, z, f[i], k); });
+  if (!m.k) pup(dt, a, fl, pose);
+  if (!MEM.shot && MEM.t > FLASH && MEM.out < 0) { MEM.shot = 1; cineFlash(); }
+  else if (MEM.shot === 1 && MEM.t > FLASH + 0.12) { MEM.shot = 2; const id = MEM.p.id; requestAnimationFrame(() => { const r = window.__miko && window.__miko.renderer; if (r && MEM.on) takePolaroid(id, r.domElement); }); }/* (right after this frame is drawn) */
+  clearView();
   if (MEM.out >= 0 && MEM.out >= MEM.fade) memEnd(); }
-function memEnd() { if (!MEM.on) return; MEM.on = false; hideBoth(); hush(); holdUp(); removeEventListener('keydown', memKey, true); if (dog.speed < 0.2) dog.sitReq = false;
+/* (2026-12-25) nobody walks through their moment: whoever is by the two of them, or between them and the lens, is left out of the picture while it lasts */
+function clearView() { const c = camera.position, dx = MEM.x - c.x, dz = MEM.z - c.z, L2 = dx * dx + dz * dz || 1;
+  for (const q of [...SHOWN]) { if (q === P.Mark || q === P.Emily || !Number.isFinite(q.px + q.pz)) continue; const u = clamp(((q.px - c.x) * dx + (q.pz - c.z) * dz) / L2, 0, 1), a = q.px - c.x - dx * u, b = q.pz - c.z - dz * u; if (a * a + b * b < 1.7 || (q.px - MEM.x) ** 2 + (q.pz - MEM.z) ** 2 < 5) q.hide(); } }
+function memEnd() { if (!MEM.on) return; MEM.on = false; hideBoth(); ghostOff(); hush(); holdUp(); removeEventListener('keydown', memKey, true); if (dog.speed < 0.2) dog.sitReq = false;
   cineHold();/* (2026-12-13: the bars and the black stay for the tour, explore.js) */
   const d = MEM.done; MEM.done = null; if (d) try { d(); } catch (e) { console.warn('[story] after the memory', e); } }
 export const memoryOn = () => MEM.on;
@@ -163,7 +188,7 @@ let inT = 0, homeT = 0;
 /* (2026-12-13, the owner: learn-by-doing tips) every place found (explore.js 'miko-allfound', heard nowhere before): a few seconds after the chapter's card, the one key
    that takes her home, where the ending starts by itself. Learned once she's home in this chapter */
 addEventListener('miko-allfound', () => { homeT = 0; });
-function homeward(dt) { const n = chapterNow(); if (n !== 4 || END.on) { if (homeSet) homeRoute(false); return; }
+function homeward(dt) { const n = chapterNow(); if (HW.opened && !THM.themeOn() && !END.on && n === 4) THM.full();/* (2026-12-26, the owner's brief: "swings the door open into the full live swell of the theme") */ if (HW.opened && S.indoor && n === 4 && !END.on) inT = Math.max(inT, 4.1);/* (let in at the door: the ending at once) */ walkHome(dt, n === 4 && !END.on && !MEM.on, () => { const d = window.__miko && window.__miko.dbg; if (d) (d.dipIn || d.walkIn)(); }); if (n !== 4 || END.on) { if (homeSet) homeRoute(false); return; }
   if (!S.indoor) { inT = 0; if (!homeSet || !NAV.obj && !routeApi()) homeRoute(true);
     homeT = chEl.classList.contains('on') || B.contains('discovering') || S.cine ? 0 : homeT + dt; if (homeT > 4) tip('b-home-ending', '{home} takes you straight home', { ttl: 20, ok: () => !S.indoor && chapterNow() === 4 }); return; }
   learn('b-home-ending'); if (homeSet) homeRoute(false);
@@ -214,7 +239,7 @@ function endStep(dt) {
       b.lookAt = f > 0.5 ? dog.pos : null; put(b, moving ? 'walk' : t < t0 ? 'idle' : endClip, dt, moving ? vel / st : 1, p.x, p.y, p.z, b._yw); };
     walk(P.Emily, SP.emIn, 1.1, 0.95, t > 4.4 && t < 6.2 ? 'wave' : 'idle'); walk(P.Mark, SP.mkIn, 2.3, 0.9, t > 5.6 ? 'stretch' : 'idle');
     if (crossed(4.3)) say(ENDING.door, ENDING.door2 ? 1650 : 2600); if (ENDING.door2 && crossed(6.0)) say(ENDING.door2, 1500);/* (2026-12-13, the owner: both greet her) */
-    if (t >= T_DOOR) {/* the couch: they're sitting, Miko on the floor in front, looking up at them */END.ph = 'couch'; END.cam = SP.camB; S.doorWant = false; hush(); placeMiko(SP.mikoFloor[0], SP.mikoFloor[1], 6.5, 8.15); }
+    if (t >= T_DOOR) {/* the couch: they're sitting, Miko on the floor in front, looking up at them */END.ph = 'couch'; END.cam = SP.camB; S.doorWant = false; hush(); THM.soft();/* (under their voices) */ placeMiko(SP.mikoFloor[0], SP.mikoFloor[1], 6.5, 8.15); }
     return; }
   if (END.ph === 'couch') {
     const L = ENDING.couch, i = Math.floor((t - T_LINE) / DL), cl = ENDING.climb ?? 5, tEnd = T_LINE + L.length * DL + 1.2;
@@ -281,7 +306,7 @@ function creep() { const f = SP.mikoFloor, n = SP.mikoIn, s = SP.mikoSeat, at = 
       moveToPose(p3.x, p3.y, p3.z, Y(n[0], n[1], s[0] - n[0], s[2] - n[1]), { d: 3.8, noArc: true, done: () => { if (!END.on) return; END.crawlK = 0.4;
         moveToPose(p3.x, p3.y, p3.z, Y(s[0], s[2], -1, 0.35), { d: 1.3, noArc: true, done: () => { END.crept = true; dog.crawl = 0; } }); } }); } }); } }); }
 function endFinish() {
-  if (!END.on) return; END.on = false; hush(); holdUp(); S.doorWant = undefined; if (S.camOverride === endCam) S.camOverride = null; S.keyGate = null; S.cine = false;
+  if (!END.on) return; END.on = false; if (THM.themeOn()) THM.resolve(); hush(); holdUp(); S.doorWant = undefined; if (S.camOverride === endCam) S.camOverride = null; S.keyGate = null; S.cine = false;
   B.remove('storyend'); endEl.classList.remove('in'); const cr = endEl.querySelector('.cr'); cr.classList.remove('on'); delete cr.dataset.k; veil(0); setTimeout(() => { if (!END.on) endEl.classList.remove('on'); }, 900);
   if (!END.climbed || !END.crept) { const s = SP.mikoSeat; placeMiko(s[0], s[2], s[0] - 1, s[2], s[1]); END.climbed = END.crept = true; }/* (skipped: she's up there anyway) */
   dog.crawl = 0; for (const k in P) if (P[k]) { P[k].pull = 0; P[k].lookAt = null; P[k].mood = undefined; } blanket(false);/* (home life, homelife.js, may take them on from here: the couch's staging off them; the dozing below puts it back) */

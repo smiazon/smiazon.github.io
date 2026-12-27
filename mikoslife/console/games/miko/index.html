@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- One of Miko's old games on the Limitless console (the Retro folder): the old console's kit runs it, without its dashboard. -->
+<html lang="en"><head><script src="../../mirror.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Miko</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..700,0..100,0..1;1,9..144,300..700,0..100,0..1&family=Josefin+Sans:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800&family=Fredoka:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>html,body{margin:0;height:100%;background:#05060c;overflow:hidden}body{display:flex;align-items:center;justify-content:center;cursor:none}canvas{display:block}</style></head>
+<body><canvas id="c" width="768" height="432"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { createConsole } from '../../../js/tvconsole.js';
+THREE.ColorManagement.enabled = false;/* (as Miko's game runs) */
+const id = new URLSearchParams(location.search).get('game'), canvas = document.getElementById('c'), home = () => parent.postMessage({ type: 'limitless:home' }, '*');
+let ctx = null, out = null, noise = null;
+function wake() { if (ctx) return; try { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination); noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; ctx.resume(); } catch (e) { ctx = null; } }
+const con = createConsole(canvas, { get ctx() { return ctx; }, get out() { return ctx ? out : null; }, get noise() { return noise; } }, { noTown: true }); window.__con = con;
+function size() { const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16; canvas.style.width = Math.round(w) + 'px'; canvas.style.height = Math.round(h) + 'px'; con.resize(Math.max(2, Math.min(10, Math.round(w * (devicePixelRatio || 1)) / 384))); }
+size(); addEventListener('resize', size); wake();
+addEventListener('keydown', (e) => { wake(); const k = e.code; if (k === 'Escape' || k === 'Backspace') { e.preventDefault(); if (!e.repeat) home(); return; } if (k === 'KeyG') return; if (con.key(k, true)) e.preventDefault(); });
+addEventListener('keyup', (e) => con.key(e.code, false)); addEventListener('pointerdown', () => { wake(); con.key('Enter', true); con.key('Enter', false); });
+if (con.ids.includes(id)) con.open(id, { intro: true }); else home();
+let last = performance.now(), was = false;
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; con.update(dt, true); if (con.level === 2) was = true; else if (was) { was = false; home(); } }
+requestAnimationFrame(frame);
+</script></body></html>

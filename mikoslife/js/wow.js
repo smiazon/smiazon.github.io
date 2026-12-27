@@ -15,6 +15,7 @@ import * as A from './actors.js';
 import {mikoWet} from './miko.js';
 import {AU} from './audio.js';
 import {camRay,camColReady} from './camcol.js';
+import {CLK,TOD} from './daytime.js';import {emit as sigEmit} from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") the bells, the gusts, the basilica's show */
 
 export const WOW={on:1,sky:1,bells:1,lamps:1,breath:1,wet:1,idle:1,hear:1,refl:1,nose:1,cats:1,peek:1,snow:1,wind:1,leaves:1,metro:1,dusk:1,buzz:1,cafe:1,bowl:1,cal:1,show:1,ms:0,n:0};window.__mikoWOW=WOW;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -86,10 +87,11 @@ export function skyTick(nightSky,clear){const pxH=view.H;if(!MOON)return true;SK
    much softer with distance. The random church bells hold off while it rings (audio.js AU.tollUntil) */
 const ND=geo(45.50452,-73.55613),BS=geo(45.50922,-73.55105),BELL={h:-1,q:[]};
 const lm=(n,f)=>{const l=LANDMARKS.find(o=>o.name===n);if(l){f[0]=l.x;f[1]=l.z;}return f;};
-export function ringHour(n){lm('Notre-Dame Basilica',ND);lm('Notre-Dame-de-Bon-Secours Chapel',BS);for(let i=0;i<n;i++){BELL.q.push({t:i*2.8,x:ND[0],z:ND[1]});BELL.q.push({t:1.1+i*2.8,x:BS[0],z:BS[1]});}AU.tollUntil=performance.now()+(n*2.8+20)*1000;}
+export function ringHour(n){lm('Notre-Dame Basilica',ND);lm('Notre-Dame-de-Bon-Secours Chapel',BS);for(let i=0;i<n;i++){BELL.q.push({t:i*2.8,x:ND[0],z:ND[1],src:'basilica',n});BELL.q.push({t:1.1+i*2.8,x:BS[0],z:BS[1],src:'chapel',n});}AU.tollUntil=performance.now()+(n*2.8+20)*1000;}
 WOW.ring=ringHour;
-function bells(dt){const d=new Date(Date.now()+SKY.off),h=d.getHours();if(BELL.h<0)BELL.h=h;else if(h!==BELL.h){BELL.h=h;if(d.getMinutes()<2)ringHour(h%12||12);}
-  for(let i=BELL.q.length-1;i>=0;i--){const b=BELL.q[i];b.t-=dt;if(b.t<=0){A.audioQ.push(['bell',b.x,b.z,{range:1100}]);hearAt(b.x,b.z,1100);BELL.q.splice(i,1);}}}
+/* (2026-12-26: by the game's hour, as every clock in town. An hour is a minute long, so only noon, six and nine are rung) */
+function bells(dt){const h=Math.floor(TOD.h);if(BELL.h<0)BELL.h=h;else if(h!==BELL.h){const on=h===(BELL.h+1)%24;BELL.h=h;if(on&&(h===12||h===18||h===21))ringHour(h%12||12);}
+  for(let i=BELL.q.length-1;i>=0;i--){const b=BELL.q[i];b.t-=dt;if(b.t<=0){A.audioQ.push(['bell',b.x,b.z,{range:1100}]);hearAt(b.x,b.z,1100);sigEmit('bell',{x:b.x,z:b.z,loud:1,range:1100,src:b.src,count:b.n});/* (Step 4 signals) */BELL.q.splice(i,1);}}}
 
 // ---------------------------------------------------------------- ears to a sound
 const HEARD={bark:35,meow:20,accordion:40,horn:45,coo:12,gull:30,bikebell:25,clop:25,cheer:60,trainhorn:200,shiphorn:300};
@@ -264,7 +266,7 @@ function doorSteam(dt){const dog=A.dog;if(!WOW.snow||S.indoor||!(VIBE.key==='sno
 export const WD={x:0,z:0};const WN={t:R(0,500),g:0,gt:R(5,20)};
 function wind(dt){const u=uWind.value;if(!WOW.wind){WIND.x=0.8;WIND.z=0.6;WIND.s=0.5;u.set(0.8,0.6,0.5,uTime.value*3.4);WD.x=WD.z=0;for(const f of FLAGM)if(f.matrixAutoUpdate&&f.userData.ry0!==undefined)f.rotation.y=f.userData.ry0;return;}
   const fz=VIBE.freeze;if(!fz)WN.t+=dt;const t=WN.t;const a=-0.4+0.8*Math.sin(t*0.009)+0.35*Math.sin(t*0.031+1.3);
-  WN.gt-=dt;if(WN.gt<=0){WN.gt=R(8,30);WN.g=R(0.12,0.35);}WN.g=Math.max(0,WN.g-dt*0.06);
+  WN.gt-=dt;if(WN.gt<=0){WN.gt=R(8,30);WN.g=R(0.12,0.35);if(!fz&&(WN.g>0.22||S.storm)){const d=A.dog.pos;sigEmit('gust',{x:d.x-WIND.x*60,z:d.z-WIND.z*60,dx:WIND.x,dz:WIND.z,loud:clamp(WN.g/0.35+(S.storm?0.3:0),0,1),speed:9,range:220,src:'wind'});}}/* (Step 4 signals: a strong gust starts 60 m upwind of her and travels at the wind's own pace) */WN.g=Math.max(0,WN.g-dt*0.06);
   let s=0.5+0.16*Math.sin(t*0.021+0.5)+0.08*Math.sin(t*0.067)+WN.g;if(S.storm)s+=0.3;else if(S.weather==='rain')s+=0.1;s=clamp(s,0.3,1);if(!fz)WIND.s=damp(WIND.s,s,1.2,dt);
   WIND.x=Math.cos(a);WIND.z=Math.sin(a);u.x=WIND.x;u.y=WIND.z;u.z=WIND.s;if(!fz)u.w+=dt*3.4*(0.4+1.2*WIND.s);
   const k=fz?0:Math.max(0,WIND.s-0.35)*1.2;WD.x=WIND.x*k;WD.z=WIND.z*k;
@@ -351,11 +353,11 @@ function bowls(dt,T){if(!BOWL.list)bowlsBuild();const dog=A.dog;let near=null;
 
 // ---------------------------------------------------------------- the real calendar: the fireworks' summer Saturdays, the basilica's evening show
 /* L'International des Feux: Saturday nights from late June to early August, 22:00 to about 22:30 (the last minutes the finale). fireworks.js asks */
-WOW.fwShow=()=>{if(WOW.fwTest)return WOW.fwTest;const d=new Date(Date.now()+SKY.off),m=d.getMonth(),day=d.getDate(),md=m*100+day;if(d.getDay()!==6||md<521||md>709)return 0;const mn=d.getHours()*60+d.getMinutes();return mn>=1320&&mn<1346?1:mn>=1346&&mn<1352?2:0;};
+WOW.fwShow=()=>{if(WOW.fwTest)return WOW.fwTest;/* (2026-12-26: by the game's clock and its own week: the sixth night of seven, no snow on the ground) */if(CLK.day%7!==5||GROUND_SNOW.value>0.3)return 0;const h=TOD.h;return h>=22&&h<23.3?1:h>=23.3&&h<23.8?2:0;};
 /* the basilica's evening light show (its real one plays inside, three times an evening; here its façade carries it too): slow washes of
    colour climbing the stone, at about 18:00, 19:30 and 21:00 for 40 minutes (not Sunday's last), one draw only while it plays */
 const SHOW={m:null,init:false};
-WOW.showOn=()=>{if(WOW.showTest)return true;const d=new Date(Date.now()+SKY.off),mn=d.getHours()*60+d.getMinutes();return [1080,1170,1260].some(s=>mn>=s&&mn<s+40)&&!(d.getDay()===0&&mn>=1260);};
+WOW.showOn=()=>{if(WOW.showTest)return true;const h=TOD.h;return [18,19.5,21].some(s=>h>=s&&h<s+1.15)&&!(CLK.day%7===6&&h>=21);};/* (2026-12-26: the game's hours; about seventy seconds each) */
 function showInit(){SHOW.init=true;/* the façade's front, measured with the camera's wall rays from Place d'Armes (the portico; the towers stand ~1.6 m behind it) */
   const c=[-8.7,-2.4],nx=-0.937,nz=-0.349;
   /* a plane a little behind the façade, drawn only where something stands in front of it (depth test GREATER): the light falls on the stone,
@@ -373,7 +375,7 @@ function showInit(){SHOW.init=true;/* the façade's front, measured with the cam
      itself (no colour, no depth), only green into the mask while the show plays, so core.js sgKeep gives the façade back its own colours */
   {const k=new THREE.Mesh(new THREE.PlaneGeometry(W+6,H),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));k.position.set(c[0]+nx*0.4,y0+H/2,c[1]+nz*0.4);k.rotation.y=Math.atan2(nx,nz);k.visible=false;k.frustumCulled=false;scene.add(k);
     (SIGNMASK.x||(SIGNMASK.x=[])).push(k);if(SIGNMASK.m&&!SIGNMASK.m.includes(k))SIGNMASK.m.push(k);SHOW.k=k;}SHOW.U=U;SHOW.c=c;SHOW.n=[nx,nz];}
-function basilica(dt){if(!SHOW.init)showInit();if(!SHOW.m)return;const fr=(camera.position.x-SHOW.c[0])*SHOW.n[0]+(camera.position.z-SHOW.c[1])*SHOW.n[1];const on=WOW.show&&!S.indoor&&!VIBE.day&&WOW.showOn()&&fr>8&&Math.hypot(SHOW.c[0]-camera.position.x,SHOW.c[1]-camera.position.z)<700;/* (from in front of it only: seen from behind or the side the plane's light would fall on the wrong walls) */
+function basilica(dt){if(!SHOW.init)showInit();if(!SHOW.m)return;{const sh=WOW.show&&WOW.showOn();if(sh!==SHOW.sig){const was=SHOW.sig;SHOW.sig=sh;if(was!==undefined)sigEmit('event',{x:SHOW.c[0],z:SHOW.c[1],id:'basilica-show',on:sh,loud:0.6,range:700,src:'basilica'});}}/* (Step 4 signals: the show starts and ends) */const fr=(camera.position.x-SHOW.c[0])*SHOW.n[0]+(camera.position.z-SHOW.c[1])*SHOW.n[1];const on=WOW.show&&!S.indoor&&!VIBE.day&&WOW.showOn()&&fr>8&&Math.hypot(SHOW.c[0]-camera.position.x,SHOW.c[1]-camera.position.z)<700;/* (from in front of it only: seen from behind or the side the plane's light would fall on the wrong walls) */
   SHOW.U.uK.value=damp(SHOW.U.uK.value,on?1:0,0.6,dt);SHOW.m.visible=SHOW.U.uK.value>0.01;if(SHOW.k)SHOW.k.visible=SHOW.m.visible;}
 
 export function updateWow(dt,T){if(!WOW.on){LSH.count=0;if(WET.set!==0){WET.set=0;mikoWet(0);}wowOff();return;}const t0=performance.now();const dog=A.dog;

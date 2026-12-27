@@ -20,9 +20,8 @@ import { PP, tap } from './phonepose.js';/* (2026-12-14, the owner: Miko holds i
 
 // ---------------------------------------------------------------- the apps (each its own module)
 export const APPS = {
+  messages: { name: 'Messages', hue: 24, mod: () => import('./app_messages.js') },/* (2026-12-25, the owner's story brief) */
   photos: { name: 'Photos', hue: 38, mod: () => import('./app_photos.js') },
-  camera: { name: 'Camera', hue: 205, mod: () => import('./app_camera.js'), instant: () => { const C = window.__mikoCam; if (PH.ownCam || !C || !C.owned || !C.owned()) { PH.ownCam = false; return false; } closePhone(); setTimeout(() => { if (!C.raise()) { PH.ownCam = true; openPhone('camera'); } }, 80); } },/* (the polaroid when Miko has it; the phone's own camera otherwise) */
-  music: { name: 'Music', hue: 330, mod: () => import('./app_music.js'), here: () => listMedia('audio').some(f => /^station\d\./.test(f)) || ['dj/monaco.mp3', 'diy/barfly.m4a', 'mayer/rise.mp3', 'krule/ica.mp3', 'beatles/rooftop.mp3', 'monkeys/lofi.mp3', 'circus/circus.mp3', 'festival/concert.mp3', 'outro/credits.mp3'].some(f => hasMedia('audio/' + f)) },
   a4: { name: 'A4', hue: 278, mod: () => import('./app_a4.js') },
   videos: { name: 'Videos', hue: 8, mod: () => import('./app_videos.js'), here: () => listMedia('assets/tv').some(f => /^ch\d\.mp4$/.test(f)) },/* (2026-12-13, the owner: smiphone) the public copy has no songs or clips: their bubs stay away */
   stage: { name: 'Stage', hue: 300, mod: () => import('./app_stage.js') },
@@ -33,7 +32,9 @@ export const APPS = {
   clock: { name: 'Clock', hue: 226, mod: () => import('./app_clock.js') },
   settings: { name: 'Settings', hue: 220, mod: () => import('./app_settings.js') },
 };
-const HOME = ['videos', 'stage', 'games', 'notes', 'map', 'weather', 'clock', 'settings'], DOCK = ['camera', 'photos', 'music', 'a4'];
+/* (2026-12-25, the owner: the phone "lean and purposeful: NO camera app and NO music app (the Radio owns music; the Instant Camera owns photography)": both off the
+   phone; Messages, the map and the photos in the dock) */
+const HOME = ['videos', 'stage', 'games', 'notes', 'a4', 'weather', 'clock', 'settings'], DOCK = ['messages', 'map', 'photos'];
 const SPOT = [[0.2, 0.14], [0.5, 0.13], [0.8, 0.14], [0.35, 0.39], [0.65, 0.39], [0.2, 0.64], [0.5, 0.65], [0.8, 0.64]], SIZE = [1, 1.06, 1.1, 0.94, 0.98, 1.02, 0.92, 0.96];
 export const WALLS = [
   ['Dusk', 'radial-gradient(70% 45% at 15% 20%,#ff8fb1 0,#ff8fb100 70%),radial-gradient(60% 40% at 90% 45%,#ffb36b 0,#ffb36b00 70%),radial-gradient(80% 50% at 30% 85%,#6b5cff 0,#6b5cff00 70%),linear-gradient(170deg,#ee6d8f,#9a5ad8 55%,#3d3f9e)'],
@@ -44,7 +45,7 @@ export const WALLS = [
 ];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const SET = { wall: 0, wobble: true, notes: null, best: {} };
-try { const s = JSON.parse(localStorage.getItem('miko.phone') || '{}'); if (s && typeof s === 'object') { if (s.wall >= 0 && s.wall < WALLS.length) SET.wall = s.wall | 0; if (s.wobble === false || s.move === false) SET.wobble = false; if (Array.isArray(s.notes)) SET.notes = s.notes; if (s.best && typeof s.best === 'object') SET.best = s.best; } } catch (e) { }
+try { const s = JSON.parse(localStorage.getItem('miko.phone') || '{}'); if (s && typeof s === 'object') { if (s.wall >= 0 && s.wall < WALLS.length) SET.wall = s.wall | 0; if (s.wobble === false || s.move === false) SET.wobble = false; if (Array.isArray(s.notes)) SET.notes = s.notes; if (s.best && typeof s.best === 'object') SET.best = s.best; if (s.msg && typeof s.msg === 'object') SET.msg = s.msg; } } catch (e) { }
 export const saveSet = () => { try { localStorage.setItem('miko.phone', JSON.stringify(SET)); } catch (e) { } };
 
 const PH = { open: false, root: null, scr: null, st: 'lock', app: null, appId: '', field: null, raf: 0, last: 0, shutAt: -1e9, tm: '', busy: false, sty: null };

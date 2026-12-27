@@ -1,0 +1,50 @@
+// The front of the house. One short list and Miko's card. Then kick off: a league, two teams, how to play and where. The rest is behind More.
+import { S, save } from '../core/save.js';
+import { juke, SFX, fx } from '../core/sound.js';
+import { el, btn, row, badge, crestOf, stage, stars } from './kit.js';
+import { royal } from './royal.js';
+import { LEAGUES, leagueOf } from '../data/teams.js';
+import { byId, teamOvr } from '../data/db.js';
+import { kitOf, lineOf, leagueSide, dress, team, claimMiko } from '../data/state.js';
+import { TIMES } from '../gfx/stadium.js';
+import { FIELDS, fieldOf } from '../gfx/fields.js';
+import { WEATHERS } from '../match/pitch.js';
+import { DANCES, DANCE_IDS, spot } from '../art/dance.js';
+export const DIFFS = [[0, 'Beginner'], [1, 'Club'], [2, 'League'], [3, 'Legend']], HALVES = [[2, '2 min'], [3, '3 min'], [4, '4 min'], [6, '6 min']], TIMEL = Object.entries(TIMES).map(([k, v]) => [k, v.name]), WL = Object.entries(WEATHERS).map(([k, v]) => [k, v.name]);
+export const MODES = [['match', 'Match', 'Two halves'], ['golden', 'First goal wins', 'One goal ends it'], ['shootout', 'Shoot-out', 'Five shots each'], ['party', 'Party', 'Big heads, bouncy ball, everybody dances']];
+export const FL = [['home', 'Home ground'], ...Object.entries(FIELDS).map(([k, f]) => [k, f.name])], DL = [['surprise', 'Surprise me'], ...DANCE_IDS.map((k) => [k, DANCES[k].name])];
+const star = (id, opp) => byId(lineOf(id, opp).eleven.slice().sort((a, b) => byId(b).ovr - byId(a).ovr)[0]);
+/** what the pitch, the light and the sky will really be */
+export const venue = (home, Q = S.settings) => { const id = Q.field === 'home' || !FIELDS[Q.field] ? team(home)?.field || 'port' : Q.field, F = fieldOf(id); return { field: id, time: F.time || Q.time, weather: F.wx && !F.wx.includes(Q.weather) ? 'clear' : Q.weather, ground: Q.field === 'home' && team(home)?.ground || F.name }; };
+
+export function front(sh, app, leave) {
+  sh.add({
+    home(s) {
+      const D = S.data, n = D.packs.length; s.back = () => { leave(); return false; }; s.el.classList.add('full'); el('div', 'hmk', s.el, '<img src="art/ball.webp" alt=""><b>BANQUITAS</b>'); const l = el('nav', 'hml', s.el), it = (t, go, tag) => btn(l, 'hmi', `<span>${t}</span>${tag ? `<em>${tag}</em>` : ''}`, go);
+      const A = [it('Kick off', () => sh.go('select')), it('Ultimate Team', () => sh.go(D.name ? 'club' : 'found'), D.name && n ? `${n} ${n > 1 ? 'packs' : 'pack'}` : ''), it('Customise', () => sh.go('custom')), it('Settings', () => sh.go('settings')), it('Leave', leave)]; s.first = A[Math.min(app.hm || 0, A.length - 1)]; A.forEach((a, i) => (a._in = () => (app.hm = i)));
+      const w = el('div', 'hmr', s.el), c = royal({ cls: 'hmc' }), o = btn(w, 'offer' + (D.miko ? ' mine' : ''), '', () => sh.go('miko', { claim: !D.miko })); o.append(c); if (!D.miko) el('div', 'ofb', o, '<b>Claim it now!</b><span>Limited time offer</span>'); o._in = () => c.play(0); s.move = (d) => { if (d === 'right' && A.includes(sh.nav.cur)) { sh.nav.focus(o); return true; } if (d === 'left' && sh.nav.cur === o) { sh.nav.focus(A[app.hm || 0]); return true; } if ((d === 'up' || d === 'down') && sh.nav.cur === o) return true; return false; }; s.hints = [['ok', 'Choose']];
+    },
+    /** her own room */
+    miko(s, a) {
+      s.el.classList.add('full', 'mk0'); el('i', 'mkr', s.el); el('i', 'mkf', s.el); const c = royal({ big: 1, cls: 'mkc' }), box = el('div', 'mkb', s.el); s.el.append(c); let t = 0, st = 0; const side = () => { s.el.classList.add('shown'); box.innerHTML = '<h1>Miko</h1><p>The only player above 99</p>'; const g = el('div', 'mka', box), one = (n, f) => btn(g, 'bt', n, f, { silent: true }); const f = one('Turn the card', () => { c.turn(); SFX.flip(); }); one('Say something', () => { c.turn(0); c.play(); SFX.ok(); }); btn(g, 'bt go', 'Play with Miko', () => sh.go('select')); return f; };
+      if (!a.claim) { s.first = side(); s.hints = [['ok', 'Choose'], ['back', 'Back']]; return; }
+      // the claim: she comes out of the dark, spinning, and the lights go on
+      a.claim = false; s.el.classList.add('claim'); c.st.turn = 1620; c.st.vt = -900; c.st.face = 0; c.st.t = -9; claimMiko(); fx('rise', 0.9); juke.want(true, 0.3); s.hints = []; s.gone = () => juke.want(true, 1); s.tick = (dt) => { t += dt; if (st === 0 && t > 1.55) { st = 1; s.el.classList.add('lit'); c.burst(150); fx('reveal', 1); c.play(0); } if (st === 1 && t > 3.1) { st = 2; const f = side(); box.querySelector('p').textContent = 'She is yours. She plays in Ultimate Team and for every club.'; s.first = f; sh.hint([['ok', 'Choose'], ['back', 'Back']]); sh.nav.within(s.el, f); juke.want(true, 1); } };
+    },
+    select(s) {
+      const Q = S.settings, o = (app.pick ||= { a: 'qua', b: 'sil', ka: 'home', kb: 'away' }); if (!team(o.a)) o.a = 'qua'; if (!team(o.b) || o.a === o.b) o.b = LEAGUES[0].teams[1].id; sh.head(s, 'Kick off', ''); let L = leagueOf(o.a); if (leagueOf(o.b) !== L) o.b = L.teams.find((t) => t.id !== o.a).id;
+      const tabs = el('div', 'lgs', s.el), TB = LEAGUES.map((l) => btn(tabs, 'lg', l.name, () => pick(l), { silent: true })), w = el('div', 'kof', s.el); const step = (k, d) => { const T = L.teams, me = k ? 'b' : 'a', ot = k ? 'a' : 'b'; let i = T.findIndex((t) => t.id === o[me]); do i = (i + d + T.length) % T.length; while (T[i].id === o[ot]); o[me] = T[i].id; paint(k, d); };
+      const side = [0, 1].map((k) => { const e = btn(w, 'tmc t' + k, '<canvas></canvas><div class="tmi"></div><a data-d="-1">&#9664;</a><a data-d="1">&#9654;</a>', () => step(k, 1), { silent: true }); e._lr = (d) => step(k, d); e.cv = e.querySelector('canvas'); e.nf = e.querySelector('.tmi'); return e; });
+      const paint = (k, d = 0) => { const id = k ? o.b : o.a, t = team(id), p = star(id, !!k), kit = kitOf(id, k ? o.kb : o.ka), e = side[k]; e.style.setProperty('--c', t.home.c1); e.nf.innerHTML = `${badge(crestOf(t))}<div><small>${k ? 'Them' : 'You'}</small><h2>${t.name}</h2>${stars(teamOvr(lineOf(id, true).eleven))}</div>`; e.st = stage(e.cv, [{ look: p.look, kit, num: p.num, yaw: k ? -0.4 : 0.4, pose: k ? 'fold' : 'hips', u: 0.5, boot: p.boot, slot: k, gk: p.pos === 'GK' }], { h: 2.42, y: 1.06 }); e.st(0, true); if (d) { e.cv.style.setProperty('--d', d); e.cv.classList.remove('go'); void e.cv.offsetWidth; e.cv.classList.add('go'); } };
+      const mid = el('div', 'kfm', w); el('b', 'kv0', mid, 'v'); const ex = el('p', 'mdx', null), rm = row(mid, 'Mode', MODES, () => Q.mode, (v) => { Q.mode = v; save(); say(); }), rf = row(mid, 'Field', FL, () => Q.field, (v) => { Q.field = v; save(); say(); }); mid.append(ex); const say = () => { const m = MODES.find((x) => x[0] === Q.mode) || MODES[0]; ex.textContent = Q.field === 'home' ? `${m[2]} at ${venue(o.a).ground}` : m[2] + '. ' + (fieldOf(Q.field).where || ''); };
+      const kick = () => { const a = leagueSide(o.a, o.ka), b = dress(a, leagueSide(o.b, o.kb, true), kitOf(o.b, o.kb === 'home' ? 'away' : 'home')); app.match({ mode: 'league', play: Q.mode, teams: [a, b], stand: team(o.a).stand, ...venue(o.a), half: Q.half, diff: Q.diff }); }; const go = btn(mid, 'bt go', 'Kick off', kick); const two = el('div', 'tw2', mid); btn(two, 'bt', 'Line up', () => sh.go('lineup', { id: o.a })); btn(two, 'bt', 'More', () => more());
+      const more = () => sh.layer('more', (e) => { const b = el('div', 'box', e), g = el('div', 'mog', b), l = el('div', '', g), r = el('div', '', g), sv = (k) => [() => Q[k], (v) => { Q[k] = v; save(); }], ks = (k) => [() => o[k], (v) => { o[k] = v; paint(k === 'kb' ? 1 : 0); }], KT = [['home', 'Home'], ['away', 'Away']]; row(l, 'Level', DIFFS, ...sv('diff'), { cls: 'first' }); row(l, 'Half', HALVES, ...sv('half')); row(l, 'Time', TIMEL, ...sv('time')); row(l, 'Weather', WL, ...sv('weather')); row(r, 'Your shirt', KT, ...ks('ka')); row(r, 'Their shirt', KT, ...ks('kb')); row(r, 'Goal dance', DL, ...sv('dance')); row(r, 'Film shots', [[true, 'On'], [false, 'Off']], ...sv('cine')); btn(el('div', 'bs', b), 'bt go', 'Done', () => { sh.close(); say(); }); }, () => { sh.close(); say(); });
+      const pick = (l, q) => { if (l !== L) { L = l; o.a = l.teams[0].id; o.b = l.teams[1].id; o.ka = 'home'; o.kb = 'away'; if (!q) SFX.tab(); paint(0, 1); paint(1, 1); say(); } TB.forEach((b, i) => b.classList.toggle('sel1', LEAGUES[i] === L)); }; const turn = (d) => { const i = LEAGUES.indexOf(L); pick(LEAGUES[(i + d + LEAGUES.length) % LEAGUES.length]); };
+      s.keys.x = kick; s.keys.next = () => turn(1); s.keys.prev = () => turn(-1); s.hints = [['ok', 'Choose'], ['next', 'Next league'], ['x', 'Kick off'], ['back', 'Back']]; s.first = go; paint(0); paint(1); pick(L, 1); say(); s.tick = (dt, t) => { side[0].st(t); side[1].st(t); };
+    },
+    custom(s) {
+      sh.head(s, 'Customise', ''); const w = el('div', 'cus', s.el), l = el('div', 'cul', w), cv = el('canvas', 'cuv', w); btn(l, 'hmi first', '<span>Shirts</span>', () => sh.go('kits')); btn(l, 'hmi', '<span>Line ups</span>', () => sh.go('lineup', { id: app.pick?.a || 'qua' })); let t0 = 0, k = 0; const ps = () => (S.data.miko ? ['miko'] : []).concat(lineOf('qua').eleven.filter((x) => x !== 'miko' && byId(x).pos !== 'GK').slice(-4), lineOf('can').eleven.filter((x) => x !== 'miko').slice(-1)).slice(0, 5).map(byId), men = ps().map((p, i) => ({ look: p.look, kit: kitOf('qua', 'home'), num: p.num, boot: p.boot, slot: i, pose: 'fold', a: { i }, x: 0, yaw: 0 })), set = () => { const id = S.settings.dance === 'surprise' ? DANCE_IDS[k % DANCE_IDS.length] : S.settings.dance; men.forEach((m, i) => { const [x, z, y] = spot(DANCES[id].form, i, men.length); m.x = x; m.z = -z; m.yaw = y; m.pose = 'd_' + id; }); }; const d = row(l, 'Goal dance', DL, () => S.settings.dance, (v) => { S.settings.dance = v; save(); t0 = 0; set(); }); set();
+      const draw = stage(cv, men, { h: 4.7, y: 1.5, pitch: 0.16 }, 60); s.tick = (dt) => { t0 += dt; if (S.settings.dance === 'surprise' && t0 > 4.6) { t0 = 0; k++; set(); } draw(t0); }; s.hints = [['ok', 'Choose'], ['back', 'Back']];
+    },
+  });
+}

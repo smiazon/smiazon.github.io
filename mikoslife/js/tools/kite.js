@@ -21,7 +21,7 @@ function openSky() { if (S.indoor || S.fly) return false; const x = dog.pos.x, z
   const y = dog.pos.y + 1.2; for (const r of [3, 7, 12]) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + r; if (solidAt(x + Math.cos(a) * r, z + Math.sin(a) * r, y, 0.2)) return false; } return true; }
 /* the kite: four panels, both faces, the spars proud of the front (the cross at 0,0,0; the nose up +y) */
 let GEO = null;
-function kiteGeo() { if (GEO) return GEO; const P = [], C = [], c = new THREE.Color(), T = [0, 0.36, 0], Lf = [-0.42, 0, 0], R = [0.42, 0, 0], B = [0, -0.82, 0], O = [0, 0, 0.03];/* (a slight bow: the middle forward) */
+export function kiteGeo() { if (GEO) return GEO; const P = [], C = [], c = new THREE.Color(), T = [0, 0.36, 0], Lf = [-0.42, 0, 0], R = [0.42, 0, 0], B = [0, -0.82, 0], O = [0, 0, 0.03];/* (a slight bow: the middle forward) */
   const tri = (a, b, d, hex) => { c.set(hex); for (const [p, q, r] of [[a, b, d], [a, d, b]]) { P.push(...p, ...q, ...r); for (let i = 0; i < 3; i++) C.push(c.r, c.g, c.b); } };
   tri(T, Lf, O, PAL.RUST); tri(T, O, R, PAL.CREAM); tri(Lf, B, O, PAL.CREAM); tri(O, B, R, PAL.TEAL);
   const bar = (a, b, w, hex) => { const g = new THREE.BoxGeometry(w, w, 1).toNonIndexed(); const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); g.scale(1, 1, L);

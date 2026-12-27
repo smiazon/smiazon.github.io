@@ -18,6 +18,8 @@ import { dog, spawn, fx, softFx, moveToPose } from './actors.js';
 import { AU, recPlay, recBuf, recSeq, MBOX, muffle, occIn } from './audio.js';
 import { FURN, onBed } from './homefurn.js';
 import { has as hasMedia } from './media.js';
+import { GT, startGuitar, stopGuitar, guitarKey } from './guitar.js';/* (2026-12-25, the owner: "play acoustic guitar, bass or electric guitar") */
+import { floorCam } from './guitarfloor.js';
 import { pickLine } from './pickline.js';/* the hand-drawn line round the chosen thing */
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _p = new THREE.Vector3(), _t = new THREE.Vector3();
@@ -154,8 +156,8 @@ const LOOKS = [{ k: 'paintings', n: 'Three paintings', s: 'THE HALL WALL', p: AR
   { k: 'pdrawR', n: "Mark's sketch", s: 'A GOOD NIGHT ON THE MOUNTAIN', p: [3.66, 1.44, 5.64], f: [1, 0], w: 0.2, h: 0.26 },
   { k: 'gmartin', n: 'The Martin', s: 'THE BEDROOM', p: [2.62, 1.34, 4.6], f: [0, 1], w: 0.45, h: 1.15, g: 1, box: [2.62, 4.515, 0.22, 0.1, 0.76, 1.93] },
   { k: 'gbass', n: 'The P bass', s: 'THE BEDROOM', p: [3.18, 1.36, 4.53], f: [0, 1], w: 0.45, h: 1.25, g: 1, box: [3.18, 4.515, 0.21, 0.1, 0.72, 2.0] },
-  { k: 'gtele', n: 'The Telecaster', s: 'THE STUDIO', p: [9.86, 1.49, 6.0], f: [0, 1], w: 0.4, h: 1.05, g: 1, box: [9.86, 5.99, 0.19, 0.09, 0.96, 2.03] },
-  { k: 'gstrat', n: 'The Stratocaster', s: 'THE STUDIO', p: [10.24, 1.47, 6.0], f: [0, 1], w: 0.4, h: 1.0, g: 1, box: [10.24, 5.99, 0.19, 0.09, 0.96, 2.0] }];/* (box: the whole guitar, for its line: pickline.js) */
+  { k: 'gtele', n: 'The Telecaster', s: 'THE STUDIO', p: [9.86, 1.49, 6.0], st: [9.72, 7.2], f: [0, 1], w: 0.4, h: 1.05, g: 1, box: [9.86, 5.99, 0.19, 0.09, 0.96, 2.03] },
+  { k: 'gstrat', n: 'The Stratocaster', s: 'THE STUDIO', p: [10.24, 1.47, 6.0], st: [10.3, 7.2], f: [0, 1], w: 0.4, h: 1.0, g: 1, box: [10.24, 5.99, 0.19, 0.09, 0.96, 2.0] }];/* (box: the whole guitar, for its line: pickline.js) */
 for (const o of LOOKS) { if (!o.D) o.D = Math.max(0.75, Math.max(o.h / (2 * Math.tan(24 * PI / 180)), o.w / (2 * Math.tan(24 * PI / 180) * 1.6)) * 1.15);/* (fov 48, a wide view) */
   if (!o.st) o.st = [o.p[0] + o.f[0] * 0.62, o.p[2] + o.f[1] * 0.62];
   if (!o.box) { const a = o.w / 2 + 0.04, y0 = o.p[1] - o.h / 2 - 0.04, y1 = o.p[1] + o.h / 2 + 0.04; o.box = o.f[0] ? [o.p[0] - o.f[0] * 0.015, o.p[2], 0.03, a, y0, y1] : [o.p[0], o.p[2] - o.f[1] * 0.015, a, 0.03, y0, y1]; } }/* (a picture's line: the picture, flat on its wall, nothing near it) */
@@ -169,7 +171,9 @@ export function actCands(L, C) { if (!L || !APT.group || !FURN.built) return;
     for (const T of TOIL) { const wu = T.at[0] + 0.09 * Math.sin(T.a), wv = T.at[1] + 0.09 * Math.cos(T.a); push(T.k, d(...T.st), 0.62, 'X flush', [wu, 0.4, wv], 0.42, () => { goTo(T.st, [wu, wv]); flush(T); }, undefined, [T.at[0], T.at[1], 0.22, 0.33, 0, 0.84, T.a]); }/* (the line: the whole toilet) */
     for (const T of TAPS) push(T.k, d(...T.st), T.r, RUN.taps[T.k] ? 'X turn off the tap' : 'X turn on the tap', [T.bowl[0], T.to + 0.06, T.bowl[1]], 0.36, () => { goTo(T.st, T.bowl); tap(T); });
     for (const M of LAUN) push(M.k, Math.hypot(L.u - 5.22, (L.v - LV) * 0.8), 0.72, RUN.laun[M.k] ? `X stop the ${M.name}` : `X start the ${M.name}`, [LU, M.y, LV], 0.42, () => { goTo(null, [LU, LV]); laundry(M); });
-    for (const o of LOOKS) if (!o.couch) push(o.k, o.k === 'paintings' ? Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8) : Math.hypot(L.u - o.st[0], L.v - o.st[1]), o.k === 'paintings' ? 1.0 : 0.85, o.k === 'paintings' ? 'X look at the paintings' : o.g ? 'X look at the guitar' : 'X look at the poster', o.p, Math.max(o.w, o.h) * 0.7, () => { goTo(o.st, [o.p[0], o.p[2]]); startLook(o); }, undefined, o.box);
+    for (const o of LOOKS) if (!o.couch && !o.g) push(o.k, o.k === 'paintings' ? Math.hypot(L.u - ART.st[0], (L.v - ART.st[1]) * 0.8) : Math.hypot(L.u - o.st[0], L.v - o.st[1]), o.k === 'paintings' ? 1.0 : 0.85, o.k === 'paintings' ? 'X look at the paintings' : 'X look at the poster', o.p, Math.max(o.w, o.h) * 0.7, () => { goTo(o.st, [o.p[0], o.p[2]]); startLook(o); }, undefined, o.box);
+    /* (2026-12-26, the owner: "i cant focus on the electric guitar easily") the guitars: from further off, by name, straight away: no looking up first, and never losing to what stands on the floor beside them */
+    for (const o of LOOKS) if (o.g) push(o.k, Math.hypot(L.u - o.st[0], Math.max(0, Math.abs(L.v - o.st[1]) - 0.15) * 0.62), 1.3, 'X play ' + o.n.replace('The', 'the'), o.p, Math.max(o.w, o.h) * 0.7, () => { startLook(o); startGuitar(o.k); muffle(false); }, false, o.box);
     if (FURN.lava) push('lava', Math.hypot(L.u - 4.38, (L.v - FURN.lava.v) * 0.85), 0.78, 'X stare at the lava lamp', [FURN.lava.u, FURN.lava.y - 0.05, FURN.lava.v], 0.34, () => { goTo(null, [FURN.lava.u, FURN.lava.v]); startLava(); }, undefined, [FURN.lava.u, FURN.lava.v, 0.1, 0.84, 1.48]); }/* (the line: the whole lamp, its base too) */
   /* the two posters over the sofa (2026-12-05, the owner: "looking at the posters behind the sofa is hard"): from the sofa itself, or from the floor
      in front of it, whichever of the two is nearer along the sofa; Miko stays where she is and the camera goes up to the poster */
@@ -263,7 +267,8 @@ function updBomb(dt) { if (!BM || !BM.visible || !APT.tub) return; const T = APT
 // ---------------------------------------------------------------- close looks: the paintings, the lava lamp (the camera; C leaves, X too; walking off ends the paintings)
 /* (f[2], when there is one, lifts the camera: a thing lying flat looked down on, the kid's drawing on the dining table: kiddrawing.js) */
 const cap = document.createElement('div'); cap.id = 'flatcap'; document.body.appendChild(cap);
-function lookCam(cam, dt) { const o = ACT.look || LOOKS[0], [u, y, v] = o.p, k = 1 - Math.exp(-dt * 3.2); W(u + o.f[0] * o.D, y - 0.02 + (o.f[2] || 0) * o.D, v + o.f[1] * o.D, _p); W(u, y, v, _t); cam.position.lerp(_p, k); _w.lerp(_t, k); cam.lookAt(_w); cam.fov = damp(cam.fov, 48, 3, dt); cam.updateProjectionMatrix(); }
+function lookCam(cam, dt) { if (GT.on && floorCam(GT.el_, _p, _t)) { const k = 1 - Math.exp(-dt * 3.2); cam.position.lerp(_p, k); _w.lerp(_t, k); cam.lookAt(_w); cam.fov = damp(cam.fov, 48, 3, dt); cam.updateProjectionMatrix(); return; }
+  const o = ACT.look || LOOKS[0], [u, y0, v] = o.p, k = 1 - Math.exp(-dt * 3.2), gd = GT.on ? o.D * 1.34 : o.D, y = GT.on ? y0 - 0.3 : y0;/* (played: a step back, the guitar over its sheet) */ W(u + o.f[0] * gd, y - 0.02 + (o.f[2] || 0) * gd, v + o.f[1] * gd, _p); W(u, y, v, _t); cam.position.lerp(_p, k); _w.lerp(_t, k); cam.lookAt(_w); cam.fov = damp(cam.fov, 48, 3, dt); cam.updateProjectionMatrix(); }
 export function startLook(o = LOOKS[0]) { if (ACT.on) return; ACT.on = 'look'; ACT.look = o; ACT.t = 0; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lookCam; ACT.hint = 'c leave';
   cap.innerHTML = `<div class="n">${o.n}</div><div class="k">${o.s}</div>`; dog.sitReq = true; muffle(true); blip(900, 0.05, 0.03); }
 // the lava lamp: the camera comes in slowly till the wax fills the view; a low calm hum; any key and it eases back
@@ -274,7 +279,7 @@ function lavaCam(cam, dt) { const L = FURN.lava; if (!L) return; const e = clamp
   const k = ACT.t < 1.5 ? 1 - Math.exp(-dt * 2.5) : 1; cam.position.lerp(_p, k); _w.lerp(_t, ACT.t < 1.5 ? 1 - Math.exp(-dt * 3) : 1); cam.lookAt(_w); cam.near = 0.01; cam.fov = damp(cam.fov, 42 - 8 * s, 2, dt); cam.updateProjectionMatrix(); }
 function startLava() { if (ACT.on || !FURN.lava) return; ACT.on = 'lava'; ACT.t = 0; ACT.ly = undefined; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lavaCam; ACT.hint = 'c leave';/* (any key leaves; the convention's word) */
   dog.sitReq = true; RUN.calm = loopSnd('calm', [FURN.lava.u, FURN.lava.v]); W(FURN.lava.u, FURN.lava.y, FURN.lava.v, _t); dog.hearT = 99; dog.hearX = _t.x; dog.hearZ = _t.z; }
-export function stopAct() { const a = ACT.on; if (!a) return; ACT.on = null; S.homeUI = false; document.body.classList.remove('tvfocus'); dog.sitReq = false;
+export function stopAct() { const a = ACT.on; if (!a) return; ACT.on = null; stopGuitar(); S.homeUI = false; document.body.classList.remove('tvfocus'); dog.sitReq = false;
   if (S.camOverride === lookCam || S.camOverride === lavaCam) S.camOverride = null; S.camSnap = true; camera.near = 0.05; camera.updateProjectionMatrix(); cap.style.opacity = 0;
   if (a === 'look') muffle(false); if (a === 'lava') { loopStop(RUN.calm); RUN.calm = null; dog.hearT = 0; } if (a === 'book') closeBook();
   if (ACT.onStop) { const f = ACT.onStop; ACT.onStop = null; f(a); }/* (another module's moment: the lights tablet, flatlights.js) */
@@ -515,6 +520,7 @@ addEventListener('keydown', e => { if (!ACT.on || !S.indoor || S.menuOpen) retur
   if (k === 'Escape' || e.metaKey || e.ctrlKey) return;/* (ESC: the menu's) */
   const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
   if (ACT.on === 'lava') { if (!/^(Shift|Alt|Meta|Control)/.test(k) && !e.repeat && ACT.t > 0.6) stopAct(); eat(); return; }/* any key, and back */
+  if (ACT.on === 'look' && GT.on && guitarKey(e)) { eat(); return; }
   if (ACT.on === 'look') { if (k === 'KeyC' || k === 'KeyX') { if (!e.repeat) stopAct(); eat(); return; } if (/^(Key[WASD]|Arrow)/.test(k)) { stopAct(); return; } eat(); return; }
   if (ACT.on === 'book') { if (k === 'KeyC' || k === 'KeyX') { if (!e.repeat) stopAct(); } else if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'Space' || k === 'KeyD') turn(1); else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'KeyA') turn(-1);
     else if (k === 'Home') jump(0); else if (k === 'End') jump(spreads() - 1); eat(); } }, true);
@@ -525,7 +531,7 @@ export function updateActs(dt, L, indoor) {
   if (indoor && !BK.imgT) loadCover(); else if (indoor && BK.img && !BK.mesh) coverOnBook();
   if (indoor && !ACT.wasIn) ACT.bombUsed = false;/* (in from the town: a new bath bomb) */ ACT.wasIn = indoor;
   if (!indoor) { if (ACT.on) stopAct(); for (const k in RUN.taps) tap(RUN.taps[k].T); for (const k in RUN.laun) { loopStop(RUN.laun[k].snd); delete RUN.laun[k]; } return; }/* (out of the flat: the taps off, the machines stop) */
-  if (ACT.on) { ACT.t += dt; if (ACT.on === 'look') { dog.wishT = 0.3; dog.sitReq = true; if (ACT.t > 1.4) cap.style.opacity = 1; }
+  if (ACT.on) { ACT.t += dt; if (ACT.on === 'look') { dog.wishT = 0.3; dog.sitReq = true; if (ACT.t > 1.4 && !GT.on) cap.style.opacity = 1; }
     if (ACT.on === 'lava' && RUN.calm) RUN.calm.g.gain.value = 0.05 * clamp(ACT.t / 2.5, 0, 1) * (RUN.calm.k || 1);
     if (ACT.on === 'book' && L && !onBed(L)) stopAct(); }
   updFlush(dt); updTaps(dt); updLaundry(dt); updBomb(dt); }

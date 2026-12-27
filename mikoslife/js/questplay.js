@@ -60,8 +60,18 @@ const LOOK = {
   socket(g, c) { P(g, BOX, 0x5a5a60, 0, 0.4, 0, 0.7, 0.8, 0.45); P(g, BOX, c, 0, 0.82, 0, 0.74, 0.06, 0.49); g.userData.light = P(g, SPH, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5 }), 0, 1.0, 0, 0.22, 0.22, 0.22); g.userData.light.material.userData.own = true; P(g, CYL, 0x0e0e10, 0, 0.5, 0.23, 0.1, 0.02, 0.1, Math.PI / 2); },
   plug(g, c) { P(g, BOX, c, 0, 0.18, 0, 0.32, 0.32, 0.46); P(g, BOX, 0xc0c0c4, 0, 0.18, 0.28, 0.07, 0.07, 0.14); P(g, SPH, bas(c), 0, 0.42, 0, 0.1, 0.1, 0.1); },
   none() {},
+  /* the monster in Sol's wall: an old rat in a stone hollow, one half of a blue blanket over him, the other half laid flat for somebody */
+  rat(g) { for (const [x, y, z, a, b, c] of [[-0.62, 0.22, 0, 0.3, 0.46, 0.7], [0.62, 0.2, 0.05, 0.32, 0.42, 0.66], [0, 0.55, -0.12, 1.5, 0.22, 0.6]]) P(g, BOX, 0x8f8b84, x, y, z, a, b, c); const d = new THREE.Group(); d.position.set(-0.2, 0, 0.12); g.add(d);
+    P(d, SPH, 0x8c8078, 0, 0.12, 0, 0.13, 0.11, 0.2); P(d, SPH, 0x9a8e86, 0, 0.17, 0.2, 0.085, 0.08, 0.1); P(d, SPH, 0xd9a8a0, 0, 0.155, 0.3, 0.018, 0.018, 0.018); for (const e of [-1, 1]) { P(d, SPH, 0xc79a92, e * 0.065, 0.25, 0.17, 0.035, 0.04, 0.014); P(d, BOX, 0x3a342f, e * 0.036, 0.185, 0.275, 0.024, 0.005, 0.006); P(d, BOX, 0xe8e2da, e * 0.07, 0.15, 0.29, 0.07, 0.003, 0.003, 0, 0, e * 0.15); }
+    P(d, SPH, 0x4f74a8, 0, 0.13, -0.07, 0.165, 0.13, 0.2); P(g, BOX, 0x4f74a8, 0.22, 0.025, 0.08, 0.34, 0.03, 0.44); for (let i = 0; i < 4; i++) P(g, BOX, 0xe9e2cf, 0.22, 0.043, -0.08 + i * 0.11, 0.34, 0.004, 0.018); P(g, SPH, 0xf1ecdf, 0.22, 0.06, -0.16, 0.12, 0.04, 0.07); },
   branch(g) { P(g, CYL, 0x5a4030, 0, 1.1, 0, 0.09, 2.2, 0.09); const a = new THREE.Group(); a.position.set(0, 2.0, 0); g.add(a); P(a, CYL, 0x5a4030, 0.7, 0, 0, 0.04, 1.5, 0.04, 0, 0, Math.PI / 2 - 0.25); P(a, CYL, 0x5a4030, 1.2, 0.2, 0.1, 0.02, 0.6, 0.02, 0.3, 0, 0.6);
     for (let i = 0; i < 6; i++) P(a, SPH, [0x3f7a3c, 0x4a8a44, 0x36703a][i % 3], 0.4 + i * 0.22, 0.12 + Math.sin(i * 2.1) * 0.12, Math.cos(i * 1.7) * 0.15, 0.2, 0.15, 0.2); P(g, SPH, 0x3f7a3c, 0, 2.25, 0, 0.5, 0.4, 0.5); g.userData.arm = a; },
+  /* Colette's nest up on the roof: twigs, a grey chick with his eyes shut, three photos stood up in front of him */
+  nest(g) { for (let i = 0; i < 46; i++) { const a = i * 2.399, r = 0.2 + (i % 4) * 0.022, c = P(g, CYL, [0x7a5c3e, 0x8f6f4c, 0x6a4e35, 0xa08660][i % 4], Math.cos(a) * r, 0.03 + (i % 5) * 0.026, Math.sin(a) * r, 0.007, 0.2 + (i % 3) * 0.05, 0.007); c.rotation.set(Math.PI / 2 - 0.12 + (i % 3) * 0.1, 0, a + 0.35, 'XYZ'); c.quaternion.setFromEuler(new THREE.Euler(0, -a + 0.3 * ((i % 3) - 1), Math.PI / 2 - 0.15 * ((i % 4) - 1))); c.rotateY(1.57); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Math.sin(a) + 0.25 * ((i % 3) - 1), 0.12 * ((i % 5) - 2), Math.cos(a)).normalize()); }
+    P(g, CYL, 0x5f4a36, 0, 0.035, 0, 0.2, 0.05, 0.2); const k = new THREE.Group(); k.position.set(0, 0.07, 0); g.add(k); g.userData.chick = k;
+    P(k, SPH, 0xa9adb8, 0, 0.07, 0, 0.085, 0.08, 0.09); P(k, SPH, 0xb6bac4, 0, 0.165, 0.035, 0.058, 0.055, 0.056); const bk = P(k, SPH, 0xd9a78c, 0, 0.155, 0.098, 0.014, 0.012, 0.026); bk.rotation.x = 0.2; for (const e of [-1, 1]) { P(k, SPH, 0x9a9eaa, e * 0.075, 0.075, -0.005, 0.02, 0.05, 0.06); const l = P(k, BOX, 0x4a4650, e * 0.047, 0.172, 0.062, 0.006, 0.004, 0.024); l.rotation.y = -e * 0.5; }
+    for (let i = 0; i < 9; i++) P(k, SPH, 0xf0dfa8, Math.sin(i * 2.4) * 0.05, 0.2 + (i % 3) * 0.008, 0.02 + Math.cos(i * 2.4) * 0.03, 0.004, 0.016, 0.004);/* (the last of his down) */
+    [[-0.27, 0.36, 0xe58ab0, 0.35], [0, 0.42, 0xd63a2e, 0], [0.27, 0.36, 0xe8862c, -0.35]].forEach(([x, z, c, ry], i) => { const f = new THREE.Group(); f.position.set(x, 0.092, z); f.rotation.set(-0.28, ry + Math.PI, 0, 'YXZ'); g.add(f); P(f, BOX, 0xf6f2e8, 0, 0, 0, 0.15, 0.18, 0.006); P(f, BOX, [0x8fb87e, 0x9cc4dc, 0x8a8f98][i], 0, 0.014, 0.004, 0.125, 0.125, 0.004); if (i === 2) { P(f, SPH, c, 0, 0, 0.007, 0.034, 0.03, 0.003); for (const e of [-1, 1]) P(f, SPH, c, e * 0.02, 0.03, 0.007, 0.011, 0.018, 0.003); } else P(f, SPH, c, 0, 0.022, 0.007, 0.036, i ? 0.044 : 0.036, 0.003); }); },
   spool(g) { P(g, CYL, 0x2a2a2e, 0, 0.45, 0, 0.45, 0.9, 0.45); P(g, CYL, 0x1a1a1c, 0, 0.92, 0, 0.5, 0.04, 0.5); },
 };
 /* a ring on the ground and a soft light standing up out of it: where to go, seen from far */
@@ -130,6 +140,8 @@ function objTo(ctx, x, z, label) { const k = x.toFixed(1) + ',' + z.toFixed(1) +
 let lastT = 0; const dtNow = () => { const t = S.time, d = clamp(t - (lastT || t), 0, 0.1); lastT = t; return d; };
 
 const KINDS = {
+  // ---- a small still scene, stood there till the quest ends (with keep)
+  async scene(s, ctx, K) { const g = K.prop(s.look, s.x, s.z); if (s.up) g.position.y = s.up; g.rotation.y = s.face || 0; const k = g.userData.chick; if (k) { const t0 = S.time; k.children[0].onBeforeRender = () => { const t = S.time - t0; k.rotation.z = 0.05 * Math.sin(t * 1.1); k.rotation.x = 0.06 * Math.max(0, Math.sin(t * 0.6)); k.position.y = 0.07 + 0.003 * Math.sin(t * 5); }; } },
   // ---- walk into a thing to pick it up, walk it to the ring
   async carry(s, ctx, K) { const [tx, tz] = K.at(s.to); if (s.target) K.prop(s.target, tx, tz); if (s.pie) { const [px, pz] = K.at(s.pie); K.prop('pie', px, pz); }/* (Rémi's pie, the slices beside it) */ const B = beacon(K.prop('none', tx, tz), ctx.col, 1.3);
     const items = s.items.map((p, i) => { const [x, z] = K.at(p), look = Array.isArray(s.look) ? s.look[i % s.look.length] : s.look; const g = K.prop(look, x, z, s.colours && s.colours[i]); return { g, x, z, done: false, y0: g.position.y }; });
@@ -264,7 +276,7 @@ const KINDS = {
         const H = d.q, dd = dist(d.pos.x, d.pos.z), y = d.pos.y + (d.top || 0.6) + 0.9;
         if (st === 'go') { if (dd < 18) prompt({ x: d.pos.x, y, z: d.pos.z, key: lBark(), word: s.word || 'Bark' }); else prompt(null);
           if (barked) { if (dd < R) { st = 'hear'; H.st = 'hear'; t = 0.8; prompt(null); } else if (dd < 45 && farT <= 0) { farT = 3; ctx.toast('Closer'); } } farT -= dt; }
-        else if (st === 'hear') { t -= dt; if (t <= 0) { bubble(d.pos.x, y - 0.2, d.pos.z, 'WOOF'); d.jawT = 0.8; sfx('bark', d.pos.x, d.pos.z, { pitch: 0.74 }); ctx.toast(s.after || 'It barked back'); ctx.clearObj(); ctx._ok = null; st = 'turn'; t = 1.6; } }
+        else if (st === 'hear') { t -= dt; if (t <= 0) { d.jawT = 0.8; sfx('bark', d.pos.x, d.pos.z, { pitch: 0.74 }); ctx.toast(s.after || 'It barked back'); ctx.clearObj(); ctx._ok = null; st = 'turn'; t = 1.6; } }
         else if (st === 'turn') { t -= dt; if (t <= 0) { const ax = d.pos.x - dog.pos.x, az = d.pos.z - dog.pos.z, al = Math.hypot(ax, az) || 1, [gx, gz] = snap(d.pos.x + ax / al * 45, d.pos.z + az / al * 45, 14);
             let Rt = null; try { Rt = ctx.route(d.pos.x, d.pos.z, gx, gz); } catch (e) {} H.run = Rt && Rt.length > 1 ? Rt.slice(1) : [[gx, gz]]; H.ri = 0; H.st = 'off'; st = 'off'; t = 2.4; } }
         else if (st === 'off') { t -= dt; if (t <= 0) return true; }/* (it is on its way: Pique is waiting) */

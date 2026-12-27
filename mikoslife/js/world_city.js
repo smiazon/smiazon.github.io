@@ -3,7 +3,7 @@
 //  x = east (downriver), z = south (toward the St. Lawrence). 1 unit = 1 m.
 // ============================================================================
 import {THREE,PI,TAU,R,RI,pick,chance,clamp,lerp,smooth,mat,V3,_c,S,scene,
-  BOX,BOXB,CYL,CYLB,CYL6,CYL6B,CYL16B,SPH,SPH0,SPH2,HEMI,PLANE,CONE,CONEB,CONE4B,HIPB,TORUS,
+  BOX,BOXB,CYL,CYLB,CYL6,CYL6B,CYL16B,SPH,SPH0,BAGG,SPH2,HEMI,PLANE,CONE,CONEB,CONE4B,HIPB,TORUS,
   Batch,matProps,matGlow,matPaint,matBeam,matPuddle,FAC,shopMat,shopUV,SIGNS,matSign,matHolo,nextFlick,
   ARTS,matMural,matChalk,addObb,addCol,addLight,addHalo,addStreak,buildStreaks,world,uTime,flickArr,
   mkCanvas,toTex,noiseFill,solidAt} from './core.js';
@@ -424,7 +424,7 @@ function decorate(b){
       if(chance(0.5)){props.add(CYLB,mat(x,yb+0.76,z,0,0,0,0.02,1.6,0.02),0x222);props.add(CONEB,mat(x,yb+2.0,z,0,0,0,1.2,0.5,1.2),pick([0x8a1f2b,0x1f4f7b,0xe8e2d8,0x2f6f3a]));}
       glow.add(CYLB,mat(x,yb+0.76,z,0,0,0,0.04,0.08,0.04),0xffc070,2.5);addHalo(x,yb+0.85,z,0.5,'#ffc070',0.5);obb(x,z,1.6,0.8,0.5);SPOTS.idle.push([x+nx*1.2,z+nz*1.2]);}
     else if(T(D.bike)){const [x,,z]=P(s,0.45,0);bicycle(x,yb,z,ryT+R(-0.15,0.15));obb(x,z,1.1,0.25,0.9);}
-    else if(T(D.trash)){const [x,,z]=P(s,off,0);for(let k=0;k<RI(2,5);k++){const sx=R(0.22,0.34);props.add(SPH0,mat(x+R(-0.3,0.3),yb+sx*0.7,z+R(-0.25,0.25),R(-0.3,0.3),R(0,6),0,sx,sx*0.8,sx*0.9),pick([0x15171d,0x1d2230,0xb8bdc4,0x2a3a5a]));}obb(x,z,0.8,0.7,0.34);SPOTS.rat.push([x+nx*0.5,z+nz*0.5]);if(b.zone==='plat'||b.zone==='east'||b.zone==='res')SPOTS.raccoon.push([x+nx*0.6,z+nz*0.6]);}
+    else if(T(D.trash)){const [x,,z]=P(s,off,0);for(let k=0;k<RI(2,5);k++){const sx=R(0.22,0.34);props.add(BAGG,mat(x+R(-0.3,0.3),yb+sx*0.7,z+R(-0.25,0.25),R(-0.3,0.3)*0.5,R(0,6),0,sx,sx*0.8,sx*0.9),pick([0x15171d,0x1d2230,0x8d959b,0x2a3a5a]));}obb(x,z,0.8,0.7,0.34);SPOTS.rat.push([x+nx*0.5,z+nz*0.5]);if(b.zone==='plat'||b.zone==='east'||b.zone==='res')SPOTS.raccoon.push([x+nx*0.6,z+nz*0.6]);}
     else if(T(D.bins)){const [x,,z]=P(s,0.4,0);const c=pick([0x1a4aa0,0x1f7a3a,0x3a3d44,0x8a8a8a]);props.add(CYLB,mat(x,yb,z,0,0,0,0.3,0.95,0.3),c);props.add(CYLB,mat(x,yb+0.95,z,0,0,0,0.32,0.05,0.32),0x1a1a1f);addObb(x,z,0.31,0.31,0,yb+1,yb-1);SPOTS.rat.push([x+nx*0.4,z+nz*0.4]);}
     else if(T(D.plants)){const [x,,z]=P(s,0.3,0);props.add(CYLB,mat(x,yb,z,0,0,0,0.25,0.45,0.25),pick([0x6a3a2a,0x3a3a44,0x8a5a3a]));props.add(SPH0,mat(x,yb+0.75,z,0,R(0,3),0,0.42,0.4,0.42),new THREE.Color().setHSL(R(0.28,0.4),0.5,R(0.14,0.24)));addObb(x,z,0.26,0.26,0,yb+0.5,yb-1);}
     else if(T(D.crates)){const [x,,z]=P(s,off,0);const col=pick([0xd9a21b,0xc23b22,0x2a6fb5,0x3a8a3a]);const n=RI(1,3);for(let k=0;k<n;k++)crate(x,yb+k*0.3,z,ry+R(-0.1,0.1),col);obb(x,z,0.48,0.4,n*0.3);if(n>=2)SPOTS.orb.push([x,yb+n*0.3+0.35,z]);SPOTS.rat.push([x+nx*0.4,z+nz*0.4]);if(chance(0.3))SPOTS.catPerch.push({p:[x,yb+n*0.3,z],ry});}

@@ -21,6 +21,7 @@ import { dog } from './actors.js';
 import { Q } from './quality.js';
 import { Body, seeded } from './people.js';
 import { seatAt } from './performers.js';
+import { emit as sigEmit } from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") */
 
 const V3 = THREE.Vector3, LOW = Q.low;
 const V_NEAR = 4.8, V_FAR = 26, NEAR_R = 460, SHOW_R = 650, GAP = 1.1;
@@ -288,7 +289,7 @@ function finish(B, G, H, len, kind, seats = []) {
 // ---------------------------------------------------------------- materials
 let bodyM, glowM, haloM;
 function mats() {
-  bodyM = new THREE.MeshLambertMaterial({ map: atlas(), vertexColors: true, side: THREE.DoubleSide });
+  bodyM = new THREE.MeshLambertMaterial({ map: atlas(), vertexColors: true, side: THREE.DoubleSide }); bodyM.userData.noSign = 1;/* (a whole car on one picture: core.js signNote) */
   /* lit a little by its own bulbs: a share of its paint comes back as light, so the cars read warm at night */
   bodyM.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.30, 0.24, 0.17);'); };
   bodyM.customProgramCacheKey = () => 'porttrainBody';
@@ -412,7 +413,7 @@ export function updatePortTrain(dt) {
       t.clk += Math.abs(ds); if (t.clk > 7.2) { t.clk = 0; if (dmin < 110) sfx('clack', np.x, np.z); } } }
   else PT_SND.v = 0;
   t.hornT -= dt;
-  for (const cs of R.cross) { const ah = (cs - front) * dir; if (ah > 18 && ah < 30 && t.hornT <= 0 && dmin < 240) { const p = t.cars[0].g.position; sfx('trainhorn', p.x, p.z); t.hornT = 40; break; } }
+  for (const cs of R.cross) { const ah = (cs - front) * dir; if (ah > 18 && ah < 30 && t.hornT <= 0 && dmin < 240) { const p = t.cars[0].g.position; sfx('trainhorn', p.x, p.z); sigEmit('train', { x: p.x, z: p.z, phase: 'horn', loud: 1, range: 800, kind: 'port', src: 'port train' }); t.hornT = 40; break; } }
 }
 
 // ---- debug: window.__portTrain.pass() sends it past the camera now; .at(s, face) parks it there; .info()

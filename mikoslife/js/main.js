@@ -22,31 +22,34 @@ import {buildFacadeLights,updateFacadeLights} from './facadelights.js';
 import {updateFestival,FEST} from './festival.js';
 import {updateEvents,clearEventGround,EVENTS} from './events.js';import {PERF} from './performers.js';import './npclife.js';import './society.js';import('./shoplife.js').catch(e=>console.warn('[shops]',e));/* (2026-12-21, the owner: "make each storefront alive, loud and exciting": the old town's storefronts staged, shoplife.js) *//* (every street a society: thousands of residents with jobs and days, only those near Miko given a body: 2026-12-05) *//* (the town's small acts, its people's small movements, talking to anyone: 2026-12-01) */
 import {initFauna,updateFauna,faunaRoots} from './fauna.js';
+import {tick as sigTick,emit as sigEmit} from './signals.js';import './hornchain.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") the bus, drained once a frame below; the horn chain and the three-distance test ([New], the Alive layer) */
 import {updateRocket,launchRocket,ROCKET} from './rocket.js';
 import {updateRealTrees} from './realtrees.js';
 import {updateModels} from './models.js';
 import {updateAmbience,soundMapCanvas,BED_INFO} from './ambience.js';
-import {wear,specsOpen,toggleSpecs,nextGlasses,flipGlasses,UNLOCK,START as START_GLASSES,glassesRefresh,migrateStyle} from './glasses.js';import {bodyBlocked} from './camcol.js';import {updateCamCol,camClear,camColReady} from './camcol.js';
+import {wear,specsOpen,toggleSpecs,nextGlasses,flipGlasses,UNLOCK,START as START_GLASSES,glassesRefresh,migrateStyle} from './glasses.js';import {bodyBlocked,noseHit} from './camcol.js';import {updateCamCol,camClear,camColReady} from './camcol.js';
 import {PLACES,initExplore,updateExplore,drawExploreMap,exploreProgress,exploreWon,carnetList,nearestUnfound,flyEarned,isFound} from './explore.js';
 import {itemActive,toggleCamera,toggleScope} from './items.js';import './inventory.js';/* (2026-12-13, the owner: inventory: the bag, the two pockets, the tools in js/tools/) */
 import {initMenu,toggleMenu,menuOpen} from './menu.js';
 import {tickStats,countBark} from './progress.js';
 import {updateHome,doorSound} from './home.js';import './dream.js';/* (2026-12-13, the owner: sleep and the dream) */
-import './quests.js';/* (2026-12-13, the owner: quests) ten animal friends, ten quests: questnpc.js, questdata.js */import {domoStep,domoOut} from './domoentrance.js';/* (DOMO's street door on Wellington: walk in and she's home) */
+import './quests.js';import './gossip.js';import './wildtalk.js';/* (2026-12-13, the owner: quests) ten animal friends, ten quests: questnpc.js, questdata.js */import {domoStep,domoOut} from './domoentrance.js';/* (DOMO's street door on Wellington: walk in and she's home) */
 import {updateRides} from './rides.js';
-import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock} from './daytime.js';import {applyTOD,TODS,LAMP} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
+import {initShot,devShot} from './devshot.js';import {scentTrail} from './scenttrail.js';import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock} from './daytime.js';import {applyTOD,TODS,LAMP} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
 import {openMenu,setLoad,setLoaded,closeMenu,menuOpen as mainMenuOpen} from './mainmenu.js';
 import {resetProgress} from './progress.js';import {resetGlasses} from './glasses.js';import {resetRadio} from './radio.js';import {resetPet} from './events.js';import {resetExplore} from './explore.js';
-FIG.roots=()=>A.actorRoots().concat(faunaRoots());
+import {ghostRoots} from './mikoghost.js';
+FIG.roots=()=>A.actorRoots().concat(faunaRoots(),ghostRoots());
 try{S.pal=migrateStyle(localStorage.getItem('miko.style'));}catch(err){S.pal=START_GLASSES;}setStyle(S.pal);/* (an old save's retired pair: its heir, or Miko's own eyes) */
-import {AU,initAudio,sfx,updateAudioMix,setListener,muffle,releaseAudio} from './audio.js';
+import {zoomieTick} from './zoomie.js';import {heatTick} from './heat.js';import {buildAerial,aerialTick} from './aerial.js';import {buildWarm,warmTick} from './warmspots.js';import {AU,initAudio,sfx,updateAudioMix,setListener,muffle,releaseAudio} from './audio.js';
 import {Q,freeUploadedImages} from './quality.js';import * as NV from './nav.js';import * as MA from './mapart.js';import {readTouch} from './touch.js';
 import * as TIP from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */import './firstplay.js';/* (2026-12-13, the owner: the first play, one thing at a time) */
+import './rooms.js';/* (2026-12-24, the owner: every business its own real room) */import {realSky} from './reallight.js';/* (2026-12-23, Step 2 realism, the owner: "Light: HDR environment map, one sun with soft shadows, filmic tone mapping, correct colour space": Human vision's light, reallight.js) */
 
 const $=id=>document.getElementById(id);
 const loadBar=$('loadbar'),loadMsg=$('loadmsg');
 // the loading screen (index.html) shows the build's progress over the intro film; the main menu takes its place once the city is built
-coreWorld.bodyP=A.dog.pos;coreWorld.bodyBlocked=(x,y,z,dx,dz,r)=>!S.indoor&&!S.fly&&bodyBlocked(x,y,z,dx,dz,r);/* Miko stops at the drawn walls too (camcol.js) */
+coreWorld.bodyP=A.dog.pos;coreWorld.bodyBlocked=(x,y,z,dx,dz,r)=>!S.indoor&&!S.fly&&bodyBlocked(x,y,z,dx,dz,r);coreWorld.noseHit=(x,y,z,fx,fz,len)=>S.indoor||S.fly?null:noseHit(x,y,z,fx,fz,len);/* Miko stops at the drawn walls too (camcol.js) */
 let PLAY=0;/* seconds played, carried in the save */
 const REC=/[?&]record\b/.test(location.search)&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)/* (filming posts frames to serve.py: local only) */,CHOICE=REC?null:openMenu({mode:'boot'});
 resize();
@@ -54,7 +57,7 @@ console.info('[boot] menu up',Math.round(performance.now()));let _bm='',_bt=perf
 await buildWorld((msg,p)=>{if(msg!==_bm){console.info('[boot]',_bm,'→',Math.round(performance.now()-_bt),'ms');_bm=msg;_bt=performance.now();}loadMsg.textContent=msg;loadBar.style.width=(p*100)+'%';setLoad(p,msg);});
 console.info('[boot] world built',Math.round(performance.now()));
 const _yl=()=>globalThis.scheduler&&scheduler.yield?scheduler.yield():new Promise(r=>setTimeout(r,0));await _yl();/* (a breath on each side of the two: one 0.7 s task under the menu) */
-buildFacadeLights();await _yl();/* the old facades' uplights and the far LED towers, at night (facadelights.js) */
+buildFacadeLights();try{buildAerial(heightAt);buildWarm(heightAt);}catch(e){console.error('[aerial]',e);}await _yl();/* the old facades' uplights and the far LED towers, at night (facadelights.js) */
 Wm.buildHoles([...PLACES.map(p=>[p.x,p.z,'find '+p.id]),...EVENTS.map(e=>[e.F.x,e.F.z,'event '+e.id])]);/* the cracks and inner plots of the blocks closed, the mapped spots kept open (world.js holes) */
 /* a breath between the last steps of the load: each one is a long task, and a key (N, the music) waits for the one under way */
 let _bk=performance.now(),_bodyDone;const BODY=new Promise(r=>_bodyDone=r);const brk=async n=>{const d=performance.now()-_bk;if(d>120)console.info('[boot]   ',n,Math.round(d),'ms');await (globalThis.scheduler&&scheduler.yield?scheduler.yield():new Promise(r=>setTimeout(r,0)));_bk=performance.now();};
@@ -350,7 +353,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMa
     if(uTod.w>0.002)o=ownSky(d,uSky);
     if(uTod.w<0.998){vec3 cy=vec3(0.0);if(uTod.x<0.998)cy=(uSky<0.5&&uTod.w>0.002)?o:ownSky(d,0.0);if(uTod.x>0.002)cy=mix(cy,daySky(d,h),uTod.x);c=mix(cy,o,uTod.w);}else c=o;
     gl_FragColor=vec4(c,1.0);}`}));
-sky.frustumCulled=false;sky.renderOrder=1e6;sky.userData.portalKeep=true;scene.add(sky);/* drawn last of the solid things, at the far plane with the depth test on: its clouds and stars are worked out only where the sky shows (drawn first it was worked out under every wall too: 3-4 ms a frame, a third of the GPU's) */
+sky.frustumCulled=false;sky.renderOrder=1e6;sky.userData.portalKeep=true;scene.add(sky);realSky(sky);/* (Step 2: the sky's light, drawn from this same sky: reallight.js) *//* drawn last of the solid things, at the far plane with the depth test on: its clouds and stars are worked out only where the sky shows (drawn first it was worked out under every wall too: 3-4 ms a frame, a third of the GPU's) */
 const moonDir=new V3(0.45,0.36,0.82).normalize();
 const moonTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#f4efe4';g.beginPath();g.arc(64,64,60,0,TAU);g.fill();for(let i=0;i<14;i++){g.fillStyle=`rgba(150,140,160,${R(0.1,0.3)})`;g.beginPath();g.arc(R(24,104),R(24,104),R(4,16),0,TAU);g.fill();}return new THREE.CanvasTexture(c);})();
 const moon=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshBasicMaterial({map:moonTex,transparent:true,fog:false,color:new THREE.Color(1.5,1.45,1.35),depthWrite:false}));moon.renderOrder=-9;scene.add(moon);
@@ -364,7 +367,7 @@ const FAIRY=[[1,0.55,0.85],[1,0.85,0.45],[0.55,0.9,1],[0.75,0.6,1],[1,1,1],[0.6,
 /* THE WEATHER comes on its own (2026-11-28): mostly clear, now and then cloudy, a shower, or a storm with thunder and lightning. It turns every few
    minutes and each change drifts in (the sky, the rain, the wet ground). In memory only, never saved. No glasses choose it: only the Seasons pair's
    winter brings snow (its vibe) and its spring brings showers more often. The dev Weather button (or R in dev) forces one; WX.speed hurries it (tests) */
-const WX={k:'clear',t:R(120,300),force:null,speed:1},WXP={n:[['clear',0.56],['cloudy',0.2],['rain',0.15],['storm',0.09]],spring:[['clear',0.18],['cloudy',0.2],['rain',0.4],['storm',0.22]]};window.__mikoWX=WX;
+const SIGWX={k:null,storm:false};/* (Step 4 signals: the last weather said) */const WX={k:'clear',t:R(120,300),force:null,speed:1},WXP={n:[['clear',0.56],['cloudy',0.2],['rain',0.15],['storm',0.09]],spring:[['clear',0.18],['cloudy',0.2],['rain',0.4],['storm',0.22]]};window.__mikoWX=WX;
 function wxRoll(){const T=WXP[VIBE.wx]||WXP.n;let r=Math.random(),k='clear';for(const [n,p] of T){if(r<p){k=n;break;}r-=p;}if(k===WX.k&&k!=='clear'&&Math.random()<0.5)k='clear';
   WX.k=k;WX.t={clear:R(180,420),cloudy:R(100,240),rain:R(90,240),storm:R(70,170)}[k];}
 function wxStep(dt){if(!WX.force){WX.t-=dt*WX.speed;if(WX.t<=0)wxRoll();if(VIBE.wx==='spring'&&WX.k==='clear'&&WX.t>150)WX.t=150;}const k=WX.force||WX.k;S.weather=k==='storm'?'rain':k;S.storm=k==='storm';}
@@ -416,7 +419,7 @@ function updateLanterns(dt){if(VIBE.lanterns&&!S.indoor&&dt>0){const cx=camera.p
   lanternSys.end();}
 /* (2026-12-06, the owner: "if it says make a wish, show the button to make a wish") while the golden star crosses, X (or a tap on the prompt) makes the wish: she keeps looking up, eyes on it, a soft rising chime, then a quiet word */
 let wishEl=null,wishUntil=0;
-function wishPrompt(on){if(!wishEl){wishEl=document.createElement('div');wishEl.id='wishprompt';wishEl.className='mk-prompt';wishEl.innerHTML='<b>X</b>&nbsp;-&nbsp;make a wish';wishEl.style.cssText='position:fixed;left:50%;bottom:36vh;transform:translateX(-50%);z-index:46;opacity:0;transition:opacity .4s;pointer-events:none;cursor:pointer;white-space:nowrap';wishEl.addEventListener('click',e=>{e.stopPropagation();makeWish();});document.body.appendChild(wishEl);}wishEl.style.opacity=on?1:0;wishEl.style.pointerEvents=on?'auto':'none';}
+function wishPrompt(on){if(!wishEl){wishEl=document.createElement('div');wishEl.id='wishprompt';wishEl.className='mk-prompt';wishEl.innerHTML='<b>X</b>make a wish';wishEl.style.cssText='position:fixed;left:50%;bottom:36vh;transform:translateX(-50%);z-index:46;opacity:0;transition:opacity .4s;pointer-events:none;cursor:pointer;white-space:nowrap';wishEl.addEventListener('click',e=>{e.stopPropagation();makeWish();});document.body.appendChild(wishEl);}wishEl.style.opacity=on?1:0;wishEl.style.pointerEvents=on?'auto':'none';}
 function makeWish(){if(!wishUntil||performance.now()>wishUntil)return false;wishUntil=0;wishPrompt(false);A.dog.wishT=Math.max(A.dog.wishT||0,4);sfx('wish');showMode('Wish made');return true;}
 addEventListener('keydown',e=>{if(e.code==='KeyX'&&!e.repeat&&wishUntil&&!S.indoor&&!S.cine&&makeWish()){e.preventDefault();e.stopImmediatePropagation();}},true);
 function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors||1);/* (COSMOS: a meteor shower) */if(meteorT<=0){meteorT=R(1.5,5.5);const n=Math.random()<0.15?3:1;
@@ -427,7 +430,7 @@ function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors|
   // a rare, slow, golden "wish" star — Miko stops to look up at it
   wishT-=dt;if(wishT<=0){wishT=R(150,300);if(skyClear.value>0.8&&!S.indoor){/* (only outside, where the sky is; silent: the owner found a chime out of nowhere odd) */const fw=new V3();camera.getWorldDirection(fw);const az=Math.atan2(fw.x,fw.z)+R(-0.4,0.4),el=R(0.45,0.75);
       const p=new V3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));const t=new V3(Math.cos(az),-0.35,-Math.sin(az)).multiplyScalar(Math.random()<0.5?1:-1).projectOnPlane(p).normalize();
-      meteors.push({p,t,sp:0.13,age:0,life:5,w:2.4,tl:0.34,wish:true});A.dog.wishT=5;showMode('Make a wish');wishUntil=performance.now()+6000;wishPrompt(true);}}
+      meteors.push({p,t,sp:0.13,age:0,life:5,w:2.4,tl:0.34,wish:true});A.dog.wishT=5;wishUntil=performance.now()+6000;wishPrompt(true);}}
   if(wishUntil&&performance.now()>wishUntil){wishUntil=0;wishPrompt(false);}
   meteorSys.begin();
   if(sat.p&&sat.t<sat.dur){const ang=sat.t*0.075;const d=_d.copy(sat.p).applyAxisAngle(sat.a,ang);if(d.y>0.05){const bl=((sat.t*1.3)%2)<0.1?1.6:0.9;meteorSys.push(camera.position.x+d.x*900,camera.position.y+d.y*900,camera.position.z+d.z*900,9,1,0.95,0.85,bl*skyClear.value*Math.min(1,sat.t,sat.dur-sat.t));}}
@@ -461,7 +464,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(ui.map&&!radioOpen()&&/^Arrow/.test(e.code))e.preventDefault();
   if(ui.map&&!radioOpen()){if(e.code==='Equal'||e.code==='NumpadAdd')mzMid(1.6);else if(e.code==='Minus'||e.code==='NumpadSubtract')mzMid(1/1.6);else if(e.code==='Digit0'||e.code==='Numpad0')mzMiko(Math.max(MZ.z,2.5));}
 
-  if(e.code==='KeyB'){if(ui.map)toggleSoundMap();else if(started&&!ui.custom&&!busy&&!(S.indoor&&introDoor(1)))dipTo(toggleApartment);}/* (not out of the flat while the opening holds the door) *//* B: home (through the same dip to black) (or the sound map while the map is open) */
+  if(e.code==='KeyB'){if(ui.map)toggleSoundMap();else if(started&&!ui.custom&&!busy&&!A.dog.ride&&!S.cine&&!(S.indoor&&introDoor(1)))dipTo(toggleApartment);}/* (nor from a ride, which holds her where it is) *//* (not out of the flat while the opening holds the door) *//* B: home (through the same dip to black) (or the sound map while the map is open) */
   if(e.code==='Backquote'||e.code==='F2'){toggleDev();}
   if(e.code==='F17'&&!e.repeat){clearTimeout(SIT.tm);SIT.tm=setTimeout(()=>{SIT.tm=0;if(!S.mikoFly&&!S.fly&&(S.canFly&&!S.indoor||S.dev)&&!anyUI())vFly();},400);}/* (2026-12-14, the owner: "another button for sit, instead of x") Sit (V, controls.js 'sit' as F17): held 0.4 s, up she flies where flying is hers; a tap (the keyup, below) sits, stands or lands */
   if(anyUI()||busy&&/^Key[PUXEFT]$/.test(e.code))return;
@@ -484,12 +487,12 @@ function vFly(){if((S.canFly||S.mikoFly)&&!S.indoor){if(S.mikoFly&&!coreWorld.ca
 canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas){lockPointer();if(performance.now()-LK.closeAt<10000)TIP.ev('relocked');/* (2026-12-13, the owner: learn-by-doing tips) */}});
 addEventListener('mouseup',()=>dragging=false);
 S.camYP=(y,p)=>{if(y!=null)camYaw=y;if(p!=null)camPitch=p;};/* (instantcam.js: level for the lens, the old pitch back after) */
-function lookBy(mx,my){if(S.waking)return;mx*=CTL.look;my*=CTL.look*(CTL.inv?-1:1);/* (Settings: look speed, invert) *//* (the new game's waking: the camera is the scene's) */if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else{camYaw-=mx*0.0028;camPitch=clamp(camPitch+my*0.0022,-0.3,1.3);}lastMouse=performance.now();}
+function lookBy(mx,my){if(S.waking)return;mx*=CTL.look;my*=CTL.look*(CTL.inv?-1:1);if(S.lookTap&&S.lookTap(mx,my)){lastMouse=performance.now();return;}/* (2026-12-24, the carnival, the owner: "you can move your head around but thats it": on a ride or at a game the mouse and the finger turn her head there, carnplay.js) *//* (Settings: look speed, invert) *//* (the new game's waking: the camera is the scene's) */if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else{camYaw-=mx*0.0028;camPitch=clamp(camPitch+my*0.0022,-0.3,1.3);}lastMouse=performance.now();}
 addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===canvas||(dragging&&!anyUI()))lookBy(e.movementX,e.movementY);
   else if(!dragging&&LK.want&&!Q.touch&&relockFree()){const a=performance.now()-LK.closeAt;if(a>250&&a<2500)TIP.tip('look-click','Click anywhere to look around',{keys:true,ttl:4,ok:()=>document.pointerLockElement!==canvas});}});/* (2026-12-13, the owner: learn-by-doing tips) a page closed and the mouse is still free (an Esc close, or the browser said no): say so */
 /* touch (touch.js): a finger's drag turns the camera as the mouse does; what's on screen, for which buttons show */
 window.__mikoLook=(mx,my)=>{if(started&&!anyUI())lookBy(mx,my);};
-window.__mikoTouch=()=>({started,cine:!!S.cine,mainMenu:mainMenuOpen(),panel:anyUI()||radioOpen(),ownClose:radioOpen(),/* (the glasses case is not a panel: the stick and buttons stay, she walks on with it open) */item:S.camPOV?'cam':S.scope?'scope':'',tv:!!(S.tvFocus||S.recFocus),indoor:!!S.indoor,sitting:A.dog.sitReq});
+window.__mikoTouch=()=>({started,cine:!!S.cine,mainMenu:mainMenuOpen(),panel:anyUI()||radioOpen(),ownClose:radioOpen()||document.body.classList.contains('pausemenu'),/* (the menu has its arrow and Resume) *//* (the glasses case is not a panel: the stick and buttons stay, she walks on with it open) */item:S.camPOV?'cam':S.scope?'scope':'',tv:!!(S.tvFocus||S.recFocus),indoor:!!S.indoor,sitting:A.dog.sitReq});
 /* zoom: the wheel, a trackpad pinch, or - and = while playing. Out from Miko's eyes steps back behind her; pushing in past the closest
    view steps into her eyes. Outside it reaches 24 m back, in the flat 5 m */
 let zIn=0;
@@ -602,9 +605,10 @@ function drawMapIndoor(){const B=NV.planReady()&&NV.planBig();if(!B)return;if(ma
 /* the mini map (top right): the town map's own picture, turned so the way the camera looks is up, Miko's arrow in the middle, the
    places as small lights, the route and the dots (held on the rim with an arrow when off it); at home the flat's plan the same way.
    The map pictures are cached canvases: per frame only the drawImage and the few live marks; redrawn every other frame */
-const MM={c:$('minimap'),g:null,px:0,R:120,RI:6.5,f:0},_mmv=new V3();
-function drawMiniMap(){const c=MM.c;if(!c)return;const inn=!!S.indoor;const on=started&&!S.cine&&!ui.map&&(!inn||NV.planReady());c.classList.toggle('on',on);if(!on||(++MM.f&1))return;
-  const px=Math.round(c.clientWidth*(devicePixelRatio||1));if(!px)return;if(px!==MM.px){MM.px=c.width=c.height=px;MM.g=c.getContext('2d');}if(!mapBuilt)buildMap();
+const MM={c:$('minimap'),g:null,px:0,R:120,RI:6.5,f:0,fr:0},_mmv=new V3();
+try{document.fonts.ready.then(()=>MM.fr++);document.fonts.addEventListener('loadingdone',()=>MM.fr++);}catch(e){}/* (a letter's own font may come in after its first stamp: drawn again) */
+function drawMiniMap(){const c=MM.c;if(!c)return;const inn=!!S.indoor;const on=started&&!S.cine&&!ui.map&&(!inn||NV.planReady());c.classList.toggle('on',on);if(!on||window.__hudRest&&window.__hudRest.mm||(++MM.f&1))return;/* (resting: nothing to draw) */
+  const cwT=performance.now();if(!MM.cw||cwT>MM.cwT){MM.cw=c.clientWidth;MM.cwT=cwT+1000;}/* (its size asked once a second: asking makes the browser lay the page out) */const px=Math.round(MM.cw*(devicePixelRatio||1));if(!px)return;if(px!==MM.px){MM.px=c.width=c.height=px;MM.g=c.getContext('2d');}if(!mapBuilt)buildMap();
   const g=MM.g,r=px/2,R=inn?MM.RI:MM.R,k=r/R,wx=A.dog.pos.x,wz=A.dog.pos.z,T=performance.now()/1000;camera.getWorldDirection(_mmv);const th=-PI/2-Math.atan2(_mmv.z,_mmv.x),s1=(px/148)/k,cs=Math.cos(th),sn=Math.sin(th),u=px/148;
   const scr=(x,z)=>{const ox=(x-wx)*k,oz=(z-wz)*k;return [r+cs*ox-sn*oz,r+sn*ox+cs*oz];};
   /* the page, heading-up (the way she walks is up), clipped to a hand-drawn round */
@@ -612,11 +616,13 @@ function drawMiniMap(){const c=MM.c;if(!c)return;const inn=!!S.indoor;const on=s
   g.beginPath();for(let i=0;i<=48;i++){const a=i/48*TAU,rr=rim(a);i?g.lineTo(r+Math.cos(a)*rr,r+Math.sin(a)*rr):g.moveTo(r+Math.cos(a)*rr,r+Math.sin(a)*rr);}g.closePath();g.clip();g.fillStyle=MA.PAPER;g.fillRect(0,0,px,px);
   g.save();g.translate(r,r);g.rotate(th);g.scale(k,k);g.translate(-wx,-wz);g.imageSmoothingEnabled=true;
   if(inn){const L=NV.PLAN,ca=Math.cos(Wm.APT.entryYaw||0),sa=Math.sin(Wm.APT.entryYaw||0);g.save();g.transform(ca,-sa,sa,ca,Wm.APT.ox,Wm.APT.oz);g.translate(L.PU0,L.PV0);g.scale(1/L.PX,1/L.PX);g.drawImage(L.c,0,0);g.restore();}
-  else{g.save();g.translate(Wm.X0,Wm.Z0);g.drawImage(MA.miniPage()||mapC,0,0);g.restore();}
+  else{const pg=MA.miniPage()||mapC,H=MM.R+22;if(!MM.tc){MM.tc=document.createElement('canvas');MM.tc.width=MM.tc.height=H*2;MM.tg=MM.tc.getContext('2d');}/* (2026-12-25, the owner: "minimum 60fps") the piece round Miko kept apart, one to one; the whole town's picture is only read again when she has gone 20 m */
+    if(pg!==MM.tp||Math.hypot(wx-MM.tx,wz-MM.tz)>20||T-MM.tt>5){MM.tp=pg;MM.tx=Math.round(wx);MM.tz=Math.round(wz);MM.tt=T;MM.tg.clearRect(0,0,H*2,H*2);MM.tg.drawImage(pg,-(MM.tx-H-Wm.X0),-(MM.tz-H-Wm.Z0));}
+    g.drawImage(MM.tc,MM.tx-H,MM.tz-H);}
   g.restore();
   if(!inn){for(const p of carnetList()){if(!p.found)continue;const [x,y]=scr(p.x,p.z);if(Math.hypot(x-r,y-r)<r*0.8)MA.placeIcon(g,p.id,x,y,7.5*u,true,sd);}}
   const rt=NV.routeAhead();if(rt)MA.drawRoute(g,rt.map(([x,z])=>scr(x,z)),(inn?3.4:3.6)*u,T,NV.NAV.wp?MA.ACC:MA.INK);
-  if(!inn&&Wm.APT.door){const [hx,hy]=scr(Wm.APT.door[0],Wm.APT.door[1]),dd=Math.hypot(hx-r,hy-r),rm=r*0.8,q=dd>rm?rm/dd:1;MA.homeIcon(g,r+(hx-r)*q,r+(hy-r)*q,8*u,q===1?'Home':'',sd);}/* (home: on the map, or held on its rim) */
+  if(!inn&&Wm.APT.door){const [hx,hy]=scr(Wm.APT.door[0],Wm.APT.door[1]),dd=Math.hypot(hx-r,hy-r),rm=r*0.8,q=dd>rm?rm/dd:1;const hw=q===1?'Home':'';MA.stamp(g,'home'+hw+sd+'|'+px+MM.fr,r+(hx-r)*q,r+(hy-r)*q,30*u,G2=>MA.homeIcon(G2,0,0,8*u,hw,sd));}/* (home: on the map, or held on its rim) */
   if(inn){g.save();g.font=`600 ${Math.max(9,Math.round(px*0.055))}px Inter, sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(43,38,34,.45)';
     for(const [n,uu,vv] of NV.planRooms()){const p=NV.flatXZ(uu,vv),[x,y]=scr(p.x,p.z);if(Math.hypot(x-r,y-r)<r*0.74)g.fillText(n.toUpperCase(),x,y);}g.restore();}
   /* the pin and the objective: where they are, or held on the rim pointing the way; the one just reached pops away */
@@ -689,7 +695,7 @@ function teleport(x,z){for(let r=0;r<60;r+=1){const a=r*2.4;const px=x+Math.cos(
    the flat to just inside its door; in town to the sidewalk of the nearest real street (a named road with traffic first, any street after), on
    her side of it, the first clear spot there; never while the opening or a ride holds her */
 function unstick(){if(!started||S.waking||S.cine||A.dog.ride)return false;const p=A.dog.pos;A.dog.mv=null;A.dog.vy=0;S.auto=null;
-  if(S.indoor){const E=Wm.APT.entry;if(!E)return false;p.set(E[0],Wm.APT.fy+0.05,E[1]);A.dog.yaw=Wm.APT.entryYaw??A.dog.yaw;camInit=false;return true;}
+  if(S.indoor){const E=Wm.APT.entry;if(!E)return false;S.mikoFly=false;p.set(E[0],Wm.APT.fy+0.05,E[1]);A.dog.yaw=Wm.APT.entryYaw??A.dog.yaw;camInit=false;return true;}
   if(S.fly||S.mikoFly)return false;
   const g=nearestSeg(p.x,p.z,r=>r.veh&&!!r.n&&r.k!=='service'&&r.k!=='crossing')||nearestSeg(p.x,p.z,r=>r.k!=='crossing');if(!g){teleport(p.x,p.z);return true;}
   const u=clamp((p.x-g.ax)*g.tx+(p.z-g.az)*g.tz,0,g.l),qx=g.ax+g.tx*u,qz=g.az+g.tz*u;let nx=-g.tz,nz=g.tx;if((p.x-qx)*nx+(p.z-qz)*nz<0){nx=-nx;nz=-nz;}
@@ -709,7 +715,7 @@ function ride(s){closeMetro();sfx('mr73');relock();TIP.learn('metro-far-pin');/*
 const MAPT={t0:0,li:false},TF={stT:0,stX:0,stZ:0};
 function tipFrame(dt,il){const p=A.dog.pos,out=!S.indoor&&!S.fly&&!S.mikoFly,w=NV.NAV.wp;
   if(il>0.3&&out&&!A.dog.ride&&!A.dog.mv&&!A.dog.sitReq&&!S.cine&&!S.auto&&!anyUI()&&!taxi&&!limboT){if(TF.stT===0){TF.stX=p.x;TF.stZ=p.z;}TF.stT+=dt;
-    if(TF.stT>4){if(Math.hypot(p.x-TF.stX,p.z-TF.stZ)<0.3)TIP.tip('stuck','Stuck? {esc}, then Stuck',{ttl:6});TF.stT=0;}}else TF.stT=0;
+    if(TF.stT>4){if(Math.hypot(p.x-TF.stX,p.z-TF.stZ)<0.3)TIP.tip('stuck','Stuck? {esc}, then Get unstuck',{ttl:6});TF.stT=0;}}else TF.stT=0;
   if(frame%20===0&&out&&nearStation&&!ui.metro&&w&&!w.indoor){const d=Math.hypot(w.x-p.x,w.z-p.z);if(d>500&&STATIONS.some(s=>s!==nearStation&&Math.hypot(s.x-w.x,s.z-w.z)<d/2))TIP.tip('metro-far-pin','Long way? {metro} hops the Métro',{touch:'Long way? Take the Métro from here',ttl:6,ok:()=>!!nearStation});}
   if(frame%30===0&&out&&w&&!w.indoor&&Math.hypot(w.x-p.x,w.z-p.z)<6){const q=PLACES.find(q=>!isFound(q.id)&&q.hx!==undefined&&Math.hypot(q.hx-w.x,q.hz-w.z)<40);if(q&&Math.hypot(q.x-p.x,q.z-p.z)>(q.rf||26))TIP.tip('map-question-near','Near here. Follow the swirl now',{ttl:8});}}
 function mapTips(){if(mapIn||S.dev||!started)return;const h=$('maphelp');if(!h||TIP.intoBusy(h))return;const t=performance.now()-MAPT.t0,ch=window.__mikoStory?window.__mikoStory.chapterNow():0;
@@ -741,13 +747,14 @@ function endTaxi(){const tx=taxi;if(!tx)return;taxi=null;S.preFrame=null;S.cine=
 await brk('map, metro, taxi');
 // ---------------------------------------------------------------- dev tools
 // dev switches: layered over the save, so turning one off puts everything back the way it was
-const DEV_SW=[['glasses','all glasses'],['radio','all radio stations'],['places','all places found'],['nofog','no fog on the map'],['fly','flight (V)'],['talk','everyone talks'],['tools','all tools'],['quests','all quests done']];
+const DEV_SW=[['glasses','all glasses'],['radio','all radio stations'],['places','all places found'],['nofog','no fog on the map'],['fly','flight (V)'],['talk','everyone talks'],['tools','all tools'],['quests','all quests done'],['shot','screenshot key (K)']];
 function applyDev(){const D=window.__mikoDev;if(window.__mikoInv&&window.__mikoInv.refresh)window.__mikoInv.refresh();try{localStorage.setItem('miko.dev',JSON.stringify(D));}catch(e){}S.canFly=!!(D.fly||D.places||flyEarned());/* (flying: every place found, 2026-12-01 round 5; the dev's fly / places flags too) */if(!S.canFly&&S.mikoFly){S.mikoFly=false;if(!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))teleport(A.dog.pos.x,A.dog.pos.z);}glassesRefresh();radioRefresh();if(ui.map){$('maptitle').textContent=`MONTRÉAL · ${exploreProgress().found} / ${exploreProgress().total} places`;drawMapOverlay();}}
 /* dev: the season (the WINTER pair's looks laid over whatever is worn) and the weather, at once; neither is saved */
 const SEASONS=[['No season',-1],['Fall',3],['Winter',0],['Spring',1],['Summer',2]],WXS=['clear','cloudy','rain','storm','snow'],WXN={clear:'Clear night',cloudy:'Cloudy',rain:'Rain',storm:'Storm',snow:'Snow'};let seasonI=0,seasonAlt;
 function setSeason(i){const w=STYLES.findIndex(s=>s.vibe==='snow'&&s.altSet&&!s.off);if(w<0)return;if(seasonAlt===undefined)seasonAlt=ALT[w]||0;seasonI=i%SEASONS.length;const a=SEASONS[seasonI][1];
   if(a<0){ALT[w]=seasonAlt;seasonAlt=undefined;setStyle(S.pal);}else{ALT[w]=a;setStyle(w);}showMode(SEASONS[seasonI][0]);}
-function toggleDev(){ui.dev=!ui.dev;S.dev=ui.dev;$('dev').classList.toggle('open',ui.dev);if(ui.dev)buildDev();}
+initShot(()=>renderFrame(),(t,ms)=>toast(t,ms));/* (2026-12-26: K, a picture with its address into screenshots/) */
+function toggleDev(){ui.dev=!ui.dev;S.dev=ui.dev;if(ui.dev&&window.__mikoDev.shot===undefined){window.__mikoDev.shot=true;applyDev();}$('dev').classList.toggle('open',ui.dev);if(ui.dev)buildDev();}
 function buildDev(){const el=$('dev');
   el.innerHTML=`<div class="dh">DEV · outils</div><pre id="dstat"></pre>
   <div class="dr"><button id="d_fly">fly [V]</button><button id="d_map">map [M]</button><button id="d_drop">drop Miko [G]</button></div>
@@ -759,6 +766,7 @@ function buildDev(){const el=$('dev');
   <label>play a quest <select id="d_q"><option value="">— quest —</option>${((window.__mikoQuests||{}).QUESTS||[]).map(q=>`<option value="${q.id}">${en(q.title)}</option>`).join('')}</select></label>
   <div class="dr"><button id="d_wipe">reset all progress</button><button id="d_sfx">sound board ↗</button></div>
   <div class="dh2">SPOTS · press Y where you stand, or shift-click the map</div>
+  <div class="dr"><button id="d_shot">📷 screenshot [K]</button></div>
   <div class="dr"><button id="d_spot">📍 copy my spot</button><button id="d_spots">copy all (${SPOTLIST.length})</button><button id="d_spclr">clear</button></div>
   <label>fog <input type="range" id="d_fog" min="0" max="0.012" step="0.0002" value="${S.fogBase}"></label>
   <label>view dist <input type="range" id="d_view" min="0.3" max="4" step="0.1" value="${S.viewMul}"></label>
@@ -779,6 +787,7 @@ function buildDev(){const el=$('dev');
   el.querySelector('#d_hud').onclick=e=>{S.hud=!S.hud;document.body.classList.toggle('nohud',!S.hud);e.target.classList.toggle('on',S.hud);};
   el.querySelectorAll('.sw input').forEach(c=>c.onchange=()=>{window.__mikoDev[c.dataset.k]=c.checked;applyDev();});
   el.querySelector('#d_spot').onclick=()=>{if(S.fly)copySpot(fly.pos.x,fly.pos.z,fly.yaw);else copySpot(A.dog.pos.x,A.dog.pos.z,A.dog.yaw);buildDev();};el.querySelector('#d_spots').onclick=copyAllSpots;el.querySelector('#d_spclr').onclick=()=>{SPOTLIST=[];try{localStorage.removeItem(SPOTS_K);}catch(e){}buildDev();toast('spots cleared',2000);};
+  el.querySelector('#d_shot').onclick=()=>devShot(()=>renderFrame(),(t,ms)=>toast(t,ms));
   el.querySelector('#d_sfx').onclick=()=>window.open('sfx.html','_blank');
   el.querySelector('#d_wipe').onclick=()=>{if(!confirm('Erase all discovered places, glasses and radio stations?'))return;for(const k of ['miko.explore','miko.glasses','miko.radio','miko.dev'])try{localStorage.removeItem(k);}catch(e){}location.reload();};
   el.querySelector('#d_fog').oninput=e=>S.fogBase=+e.target.value;el.querySelector('#d_view').oninput=e=>S.viewMul=+e.target.value;el.querySelector('#d_ts').oninput=e=>timeScale=+e.target.value;el.querySelector('#d_hr').oninput=e=>{setClock(+e.target.value);$('d_hrv').textContent=fmtClock(CLK.h);};el.querySelector('#d_dsp').oninput=e=>CLK.rate=+e.target.value;/* (the hour, and the day hurried: 60 = a day in 24 s) */
@@ -795,9 +804,10 @@ const mmss=t=>{t=Math.max(0,t);const h=Math.floor(t/3600),m=Math.floor(t/60)%60,
 function festInfo(t){const e=$('d_festinfo');if(e)e.textContent=`${mmss(t)} / ${mmss(FEST.dur())}\n${FEST.label(t)}`;}
 // DOMO, 650 Wellington: O takes Miko home to the apartment, O again brings her back to where she was
 let aptBack=null,aptDist=2.8;function toggleApartment(){const P=Wm.APT;if(!P||!P.group)return;if(S.fly)toggleFly();
-  if(!S.indoor){aptBack={x:A.dog.pos.x,y:A.dog.pos.y,z:A.dog.pos.z,yaw:A.dog.yaw};aptDist=camDist;P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;
+  if(!S.indoor){aptBack={x:A.dog.pos.x,y:A.dog.pos.y,z:A.dog.pos.z,yaw:A.dog.yaw,fly:!!S.mikoFly};S.mikoFly=false;/* (2026-12-22, the owner: "i spawn in floating when i try to go back home": flying and B kept her in the air indoors, where she can't land; at home she always walks, and going back out gives her the air again) */aptDist=camDist;P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;
     A.dog.pos.set(P.entry[0],P.fy+0.05,P.entry[1]);A.dog.yaw=P.entryYaw||0;A.dog.vy=0;camDist=Math.min(camDist,2.2);camInit=false;inCam();/* (B home: the same way in as the lobby's, the camera inside) */showMode('Home');}
-  else{P.group.visible=false;S.indoor=false;APTU.aptOn.value=0;if(aptBack){A.dog.pos.set(aptBack.x,aptBack.y+0.3,aptBack.z);A.dog.yaw=aptBack.yaw;}A.dog.vy=0;camDist=aptDist;camInit=false;showMode(' ');}}
+  else if(!aptBack)leaveHome();/* (a save made at home: no spot outside to go back to yet, so out by the lobby, never left hanging at the flat's height) */
+  else{P.group.visible=false;S.indoor=false;APTU.aptOn.value=0;A.dog.pos.set(aptBack.x,aptBack.y+0.3,aptBack.z);A.dog.yaw=aptBack.yaw;S.mikoFly=!!(aptBack.fly&&S.canFly);if(aptBack.fly&&!S.canFly)teleport(aptBack.x,aptBack.z);A.dog.vy=0;camDist=aptDist;camInit=false;showMode(' ');}}
 // the game opens at home; the front door leads out onto Rue Wellington
 function goHome(){const P=Wm.APT;if(!P||!P.group)return;if(S.fly)toggleFly();S.mikoFly=false;P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;const st=P.start||P.entry;A.dog.pos.set(st[0],P.fy+0.05,st[1]);A.dog.yaw=P.startYaw??P.entryYaw??0;A.dog.vy=0;camDist=Math.min(camDist,2.2);camInit=false;}
 let limboT=0,limboEl=null;function limboVeil(){if(!limboEl){limboEl=document.createElement('div');limboEl.id='limbo';/* (onboard.js's scenes hide all but the picture: never this) */limboEl.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .5s ease;z-index:40';document.body.appendChild(limboEl);}return limboEl;}
@@ -820,7 +830,7 @@ function leaveHome(){const P=Wm.APT;P.group.visible=false;S.indoor=false;APTU.ap
   {const o=domoOut();if(o){A.dog.pos.set(o[0],o[1],o[2]);A.dog.yaw=o[3];camYaw=o[3]+Math.PI;camDist=2.4;}}/* (2026-12-06: down in the lift, out into DOMO's lobby, facing its street doors; not the opening's first way out) */}
 /* in by the street door (2026-12-06, domoentrance.js): through the street doors on Wellington and into the lobby's lift, she's taken up to the flat's front door;
    O from there goes back out to the sidewalk in front of it */
-function walkInHome(){const P=Wm.APT;if(!P||!P.group)return;const dy=P.doorYaw||0,x=P.door[0]+Math.sin(dy)*1.4,z=P.door[1]+Math.cos(dy)*1.4;aptBack={x,y:heightAt(x,z)+0.05,z,yaw:dy};aptDist=Math.max(camDist,2.8);
+function walkInHome(){const P=Wm.APT;if(!P||!P.group)return;const dy=P.doorYaw||0,x=P.door[0]+Math.sin(dy)*1.4,z=P.door[1]+Math.cos(dy)*1.4;aptBack={x,y:heightAt(x,z)+0.05,z,yaw:dy};S.mikoFly=false;aptDist=Math.max(camDist,2.8);
   P.group.visible=true;S.indoor=true;APTU.aptOn.value=1;A.dog.pos.set(P.entry[0],P.fy+0.05,P.entry[1]);A.dog.yaw=P.entryYaw||0;A.dog.vy=0;A.dog.speed=0;camDist=Math.min(camDist,2.2);camInit=false;lastZone='';inCam();}
 /* home from the street (2026-12-12, the owner: "when I come home my camera is through the door"): she's a step further in, and the camera
    starts behind her in the flat, looking in, never back through the open door on the landing (its line ends 40 cm short of the door's inner
@@ -828,17 +838,21 @@ function walkInHome(){const P=Wm.APT;if(!P||!P.group)return;const dy=P.doorYaw||
 function inCam(){const P=Wm.APT;if(!P.toLocal)return;const fx=Math.sin(A.dog.yaw),fz=Math.cos(A.dog.yaw);for(let k=0;k<12&&P.toLocal(A.dog.pos.x,A.dog.pos.z)[1]<1.5;k++){const nx=A.dog.pos.x+fx*0.15,nz=A.dog.pos.z+fz*0.15;if(solidAt(nx,nz,A.dog.pos.y+0.3,0.2))break;A.dog.pos.x=nx;A.dog.pos.z=nz;}/* (in far enough that the camera's 0.8 m behind her stays inside: lv 1.45 and up) */
   const lv=P.toLocal(A.dog.pos.x,A.dog.pos.z)[1],room=(lv-0.65)/Math.cos(0.1);camYaw=A.dog.yaw+Math.PI;camPitch=0.16;if(room<camDistIn)camDistIn=Math.max(0.8,room);camInit=false;S.camEase=0;S.camSnap=true;lastMouse=0;}
 // speech bubbles that follow the speaker: big, warm, easy to read
-const talkEls=[];const _tv=new V3();
+const talkEls=[];const _tv=new V3();let talkPool=0;
 /* (2026-11-30) a speaker's first name, for the looks whose words come in a bar with a name over them (Ligne claire, Minuit: index.html skins) */
 const WHO=['Mathieu','Sophie','Karim','Élise','Jean-Guy','Amélie','Olivier','Nadia','Luc','Fatima','Gabriel','Chloé','Marc','Isabelle','Samir','Léa','Pierre','Mei','Diane','Hugo','Rosalie','Yannick','Anaïs','Tomás'],whoOf=new WeakMap();let whoN=0;
 const who=p=>{let n=whoOf.get(p);if(!n){n=p.name||WHO[(whoN++*7+3)%WHO.length];whoOf.set(p,n);}return n;};
-function updateTalk(dt){const L=A.talk;while(talkEls.length<L.length){const d=document.createElement('div');d.className='talk';document.body.appendChild(d);talkEls.push(d);}
+function updateTalk(dt){const L=A.talk;while(talkEls.length<L.length){const d=document.createElement('div');d.className='talk town';document.body.appendChild(d);talkEls.push(d);}
   const wait=document.body.classList.contains('discovering');/* hold the bubble until a discovery card has faded */
-  for(let i=L.length-1;i>=0;i--){const q=L[i].p.pos;if(Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z)>6){L.splice(i,1);continue;}if(!wait)L[i].t+=dt;if(L[i].t>L[i].life)L.splice(i,1);}
-  talkEls.forEach((d,i)=>{const it=L[i];if(!it||S.cine||S.indoor||wait){d.style.opacity=0;return;}if(d.dataset.txt!==it.txt){d.innerHTML='<b class="who"></b><span class="say"></span>';d.firstChild.textContent=who(it.p);d.lastChild.textContent=it.txt;d.dataset.txt=it.txt;}
+  /* (2026-12-25, the owner: "no rigid boxes, subtitles drift like pollen or warm light, disperse faster if Miko sprints past, pool softly if he sits still") */
+  const sp=A.dog.speed||0,still=sp<0.25;talkPool+=((still?1:0)-talkPool)*(1-Math.exp(-dt*(still?0.9:3)));
+  for(let i=L.length-1;i>=0;i--){const it=L[i],q=it.p.pos,far=Math.hypot(q.x-A.dog.pos.x,q.z-A.dog.pos.z);if(far>(it.range||9)){L.splice(i,1);continue;}if(!wait)it.t+=dt;const out=it.life-it.t;
+    if((sp>5||far>6&&!it.range)&&out>0.8&&it.t>0.5){it.life=it.t+0.75;it.fast=1;}else if(still&&out<1.7&&(it.held=(it.held||0)+dt)<7)it.life+=dt;/* (she sits: the words stay a while longer) */
+    if(it.t>it.life)L.splice(i,1);}
+  talkEls.forEach((d,i)=>{const it=L[i];if(!it||S.cine||S.indoor||wait){d.style.opacity=0;return;}if(d.dataset.txt!==it.txt){d.innerHTML='<b class="who"></b><span class="say"></span>';d.firstChild.textContent=who(it.p);d.lastChild.textContent=it.txt;d.dataset.txt=it.txt;d.classList.toggle('beast',!!it.p.beast);d.classList.toggle('half',!!it.half);}
     const p=it.p.pos;_tv.set(p.x,p.y+1.95*(it.p.h||1)+0.35,p.z);const far=_tv.distanceTo(camera.position);_tv.project(camera);
     if(_tv.z>1||far>45){d.style.opacity=0;return;}const x=(_tv.x*0.5+0.5)*innerWidth,y=(-_tv.y*0.5+0.5)*innerHeight;
-    const hw=(d.offsetWidth||300)/2+12;d.style.left=Math.max(hw,Math.min(innerWidth-hw,x))+'px';d.style.top=Math.max(80,y)+'px';const a=Math.min(1,it.t/0.35,(it.life-it.t)/0.6);d.style.opacity=a;d.style.transform=`translate(-50%,-100%) scale(${0.92+0.08*Math.min(1,it.t/0.35)})`;});}
+    const hw=(d.offsetWidth||300)/2+12;const mmr=y-(d.offsetHeight||60)<320&&!document.body.classList.contains('rest-mm')&&!document.body.classList.contains('nohud')&&$('minimap')?$('minimap').offsetWidth+40:0;/* (nor over the mini map while it is up) */d.style.left=Math.max(hw,Math.min(innerWidth-hw-mmr,x))+'px';d.style.top=Math.max(Q.touch?130:80,y+talkPool*34)+'px'/* (clear of the touch buttons) */;const left=it.life-it.t,go=left<(it.fast?0.75:1.5);d.classList.toggle('gone',go);d.style.setProperty('--gt',it.fast?'.7s':'1.4s');d.style.setProperty('--pl',talkPool.toFixed(2));d.style.opacity=Math.min(1,it.t/0.3);d.style.transform='translate(-50%,-100%)';});}
 function toggleFly(){S.fly=!S.fly;window.__mikoFly=S.fly;if(S.fly){fly.pos.copy(camera.position);fly.yaw=camYaw+PI;fly.pitch=-0.25;showMode('Flying');}else showMode('Walking');}
 function dropMiko(){const x=fly.pos.x,z=fly.pos.z;teleport(x,z);}
 let timeScale=1;
@@ -864,7 +878,9 @@ const FOC={a:0,p:null},_f2=new V3();
 const CAMH={d:3,h:[],lift:0,want:0,k:0},_dl=new V3(),_cr=new V3(),_cu=new V3(),_cv=new V3();const CAM_R=0.26,CAM_GAP=0.22;
 /* the flat's front doorway is a wall to the camera from inside (the leaf, open or shut, and the landing past it): never a view back through it */
 const doorShut=(x,z)=>{if(!S.indoor)return false;const P=Wm.APT;if(!P||!P.toLocal)return false;const [u,v]=P.toLocal(x,z);return v<0.3&&v>-3&&u>2.25&&u<3.5;};
-function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+dir.x*s,py=p.y+dir.y*s,pz=p.z+dir.z*s;if(py<heightAt(px,pz)+0.08||solidAt(px,pz,py,0.14)||doorShut(px,pz)||(S.mikoFly&&Wm.bldSolid(px,pz,py))){d=Math.max(0.3,s-0.15);break;}}/* (round 5: in the air, every drawn building solid to the camera too, its roof as well: world.js bldSolid) */
+/* (2026-12-24: under the Mill bridge there are two floors: the camera keeps to the one it is on, world.js LOW) */
+const camFloor=(x,z,y)=>{for(const b of Wm.LOW)if(x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)return heightAt(x,z,y);return heightAt(x,z);};
+function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+dir.x*s,py=p.y+dir.y*s,pz=p.z+dir.z*s;if(py<camFloor(px,pz,py)+0.08||solidAt(px,pz,py,0.14)||doorShut(px,pz)||(S.mikoFly&&Wm.bldSolid(px,pz,py))){d=Math.max(0.3,s-0.15);break;}}/* (round 5: in the air, every drawn building solid to the camera too, its roof as well: world.js bldSolid) */
   if(camColReady()){_cu.set(-dir.z,0,dir.x).normalize();_cv.crossVectors(dir,_cu).normalize();
     for(let k=0;k<5;k++){const a=k*1.5708,r=k===4?0:CAM_R;_cr.copy(dir).multiplyScalar(max).addScaledVector(_cu,Math.cos(a)*r).addScaledVector(_cv,Math.sin(a)*r);const L=_cr.length();_cr.divideScalar(L);/* (a cone: from Miko out to the lens's rim) */
       const h=camClear(p.x,p.y,p.z,_cr.x,_cr.y,_cr.z,L+CAM_GAP);if(h<L+CAM_GAP)d=Math.min(d,Math.max(0.3,h*(max/L)-CAM_GAP));}}
@@ -892,7 +908,7 @@ function updateCamera0(dt,t){
     if(!anyUI()){if(k.KeyW||k.ArrowUp)fly.pos.addScaledVector(fw,sp);if(k.KeyS||k.ArrowDown)fly.pos.addScaledVector(fw,-sp);if(k.KeyD||k.ArrowRight)fly.pos.addScaledVector(rt,sp);if(k.KeyA||k.ArrowLeft)fly.pos.addScaledVector(rt,-sp);if(k.Space||k.KeyE)fly.pos.y+=sp;if(k.KeyQ||k.KeyC)fly.pos.y-=sp;}
     camera.position.copy(fly.pos);camera.lookAt(_d.copy(fly.pos).add(fw));camera.fov=damp(camera.fov,70,4,dt);camera.updateProjectionMatrix();return;}
   if((S.scope||S.camPOV||S.fpv)&&(!S.indoor||S.scope&&S.scopeIn)){/* (2026-12-13, the owner: inventory: the telescope from the balcony too, tools/telescope.js S.scopeIn) *//* the telescope, Miko's camera, or first-person walking: from Miko's eyes, along the mouse */const cp=Math.cos(camPitch),lx=-Math.sin(camYaw)*cp,ly=-Math.sin(camPitch),lz=-Math.cos(camYaw)*cp;A.dog.yaw=Math.atan2(lx,lz);
-    camera.position.set(A.dog.pos.x+lx*0.45,A.dog.pos.y+0.62,A.dog.pos.z+lz*0.45);camera.lookAt(camera.position.x+lx,camera.position.y+ly,camera.position.z+lz);camera.fov=damp(camera.fov,S.scope?S.scopeFov:S.camPOV?S.camFov:74,10,dt);camera.updateProjectionMatrix();camInit=false;return;}
+    camera.position.set(A.dog.pos.x+lx*0.45,A.dog.pos.y+0.62,A.dog.pos.z+lz*0.45);camera.lookAt(camera.position.x+lx,camera.position.y+ly,camera.position.z+lz);camera.fov=damp(camera.fov,S.scope?S.scopeFov:S.camPOV?S.camFov:74+(S.fovAdd||0)*0.7,10,dt);camera.updateProjectionMatrix();camInit=false;return;}
   if(ui.custom){camYaw+=dt*0.35;}
   if(!started)camYaw+=dt*0.08;
   if(started&&S.wowSleep&&performance.now()-lastMouse>4000)camYaw+=dt*0.03;
@@ -914,10 +930,10 @@ function updateCamera0(dt,t){
     if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;const ang=Math.atan2(q.x-A.dog.pos.x,q.z-A.dog.pos.z)+PI+0.55;camYaw+=angDiff(camYaw,ang)*Math.min(1,dt*1.3*FOC.a);}}/* (2026-12-13, the owner: softer snapping: half the turn rate) */
   {const m=compMat.uniforms.mode.value;CAMH.dg=damp(CAMH.dg||0,m>34.5&&m<35.5?1:0,2,dt);}/* no glasses, a dog's eyes: the camera a little lower, nearer her own height */
   const IN=S.indoor&&started;/* in the flat: low and close, a dog's-eye framing (her height, the rooms round her), never in the furniture (camRoom) */
-  const tgt=_a.set(A.dog.pos.x,(IN&&A.dog.ry!=null?A.dog.ry:A.dog.pos.y+(A.dog.yOff||0)/* (a kerb eased: actors.js yOff) */)+(IN?0.36:0.42)-A.dog.sit*0.05-rv*(IN?0.12:0.2)-CAMH.dg*0.1,A.dog.pos.z);
+  const tgt=_a.set(A.dog.pos.x,(IN&&A.dog.ry!=null?A.dog.ry:A.dog.pos.y+(A.dog.yOff||0)/* (a kerb eased: actors.js yOff) */)+(IN?0.36:0.42)-A.dog.sit*0.05-rv*(IN?0.12:0.2)-CAMH.dg*0.1-(S.zoomK||0)*0.12/* (a zoomie hugs low: zoomie.js) */,A.dog.pos.z);
   if(FOC.a>0.01&&FOC.p){const q=FOC.p.pos;tgt.lerp(_f2.set((q.x+A.dog.pos.x)/2,q.y+1.35*(FOC.p.h||1),(q.z+A.dog.pos.z)/2),0.7*FOC.a);}
   {const w=clamp((A.dog.speed-4)/5,0,1);CAMH.sk=damp(CAMH.sk||0,w,w>(CAMH.sk||0)?1.5:0.3,dt);}/* (the run's pull-back eases in, and lets go slowly: a bump that stops her dead no longer zooms the camera in) */
-  const dist=lerp(lerp(ui.custom?1.25:started?(IN?camDistIn:camDist*(1+CAMH.sk*0.35)):3.4,IN?1.4:2.1,rv),3.6,FOC.a*0.8);const pitch=lerp(ui.custom?0.12:IN?Math.max(-0.2,camPitch-0.1)/* (2026-12-12, the owner: in the flat, room to look up a little: the camera may sink below her head and tilt up, not all the way) */:camPitch-CAMH.dg*0.06,IN?0.18:0.26,rv);
+  const dist=lerp(lerp(ui.custom?1.25:started?(IN?camDistIn:camDist*(1+CAMH.sk*0.35)*(1-(S.zoomK||0)*0.2-(S.cozyK||0)*0.08)):3.4,IN?1.4:2.1,rv),3.6,FOC.a*0.8);const pitch=lerp(ui.custom?0.12:IN?Math.max(-0.2,camPitch-0.1)/* (2026-12-12, the owner: in the flat, room to look up a little: the camera may sink below her head and tilt up, not all the way) */:camPitch-CAMH.dg*0.06-(S.zoomK||0)*0.13,IN?0.18:0.26,rv);
   const dir=_b.set(Math.sin(camYaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(camYaw)*Math.cos(pitch));
   if(S.camSnap){S.camSnap=false;camInit=false;}/* (a cut back from a close look: no glide through walls) */
   if(!camInit){camTgt.copy(tgt);camTP.copy(tgt);}
@@ -939,11 +955,11 @@ function updateCamera0(dt,t){
   if(!camInit){CAMH.d=room;CAMH.h.length=0;camInit=true;}
   CAMH.h.push([t,room<dist-0.02?room:1e9]);while(CAMH.h.length&&CAMH.h[0][0]<t-1.6)CAMH.h.shift();let held=dist;for(const q of CAMH.h)held=Math.min(held,q[1]);/* (open sky counts as no limit, so zooming out yourself is never held back) */
   if(room<CAMH.d)CAMH.d=room;else CAMH.d=Math.min(room,damp(CAMH.d,held,held<CAMH.d?10:dist<CAMH.d+0.05?6:1.3,dt));
-  const cd=Math.max(0.3,CAMH.d);camPos.set(camTgt.x+dir.x*cd,camTgt.y+dir.y*cd,camTgt.z+dir.z*cd);camPos.y=Math.max(camPos.y,heightAt(camPos.x,camPos.z)+0.12);
+  const cd=Math.max(0.3,CAMH.d);camPos.set(camTgt.x+dir.x*cd,camTgt.y+dir.y*cd,camTgt.z+dir.z*cd);camPos.y=Math.max(camPos.y,camFloor(camPos.x,camPos.z,camPos.y)+0.12);
   camera.position.copy(camPos);if(CAMH.lift>0.01){const f=Math.min(1,CAMH.lift/0.8)*1.6,hl=Math.hypot(dir.x,dir.z)||1;camera.lookAt(_dl.set(camTgt.x-dir.x/hl*f,camTgt.y+0.2*f,camTgt.z-dir.z/hl*f));}else camera.lookAt(camTgt);
   if(ACTL.w>0.01&&!IN){camera.getWorldDirection(_dl).multiplyScalar(3).add(camera.position).lerp(ACTL.p,0.22*ACTL.w);/* (2026-12-13: softer) */camera.lookAt(_dl);}/* (by a show a while: the gaze lifts toward it, the Beatles' roof in view) */
   S.camPitch=camPitch;if(IN&&S.aimW>0.01&&S.aim){_dl.copy(camTgt).lerp(S.aim,S.aimW*0.6);camera.lookAt(_dl);}/* (flatact.js: looking up at something high, the paintings over the bowls, the dryer: the gaze rises to it; the camera stays put) *//* (risen over her: it looks a little ahead of her, the way she faces out from the wall) */
-  camera.fov=damp(camera.fov,62+VIBE.fov-(CTL.calm?0:S.fovPush||0)/* (a find's push in: discovery.js celebrate) */+(CTL.calm?0:clamp((A.dog.speed-5)/4,0,1)*8)/* (reduce motion: no push, no widening at a gallop) */,4,dt);camera.updateProjectionMatrix();
+  camera.fov=damp(camera.fov,62+VIBE.fov-(CTL.calm?0:S.fovPush||0)/* (a find's push in: discovery.js celebrate) */+(S.fovAdd||0)/* (2026-12-24, the carnival, the owner: "if you step in, you have an effect that your fov is larger": carnfx.js, 0 outside the fair) */+(CTL.calm?0:clamp((A.dog.speed-5)/4,0,1)*8+(S.zoomK||0)*6)/* (reduce motion: no push, no widening at a gallop) */,4,dt);camera.updateProjectionMatrix();
 }
 
 // ---------------------------------------------------------------- gamepad
@@ -972,19 +988,24 @@ function autoRes(f){const g=GT.n?GT.sum/GT.n:0;GT.avg=g;GT.sum=0;GT.n=0;const cp
   hz=Math.max(hz*0.995,Math.min(f,240));if(!started||document.hidden)return;resCool-=0.5;resCeilT-=0.5;if(resCeilT<=0)resCeil=9;
   if(S.forceW)return;
   if(!S.legacyRes&&!curStylePix()){const tgt=Math.min(RES.tgt,hz*0.97),budget=1000/tgt;GT.tgt=tgt;
+    /* (2026-12-25, the owner: "minimum 60fps with max graphics") 60 comes first, the sharpness takes what is left: it is given up only when the GPU's
+       own time is near the game code's or over it. Measured in Nuit claire at the fair: 17 ms a frame at full sharpness, 14 at the floor. ("No
+       glasses" keeps one small size of its own, so it says nothing about this) */
+    const gpuLate=!(g>0)||g>cpu*0.8;GT.late=gpuLate;
     /* the screen's scale (core.js RES.dprNow, Balanced, 60 fps round 3): steered by the frames that missed 60 in this half second (main loop:
        missN), never the average (half the frames at 8 ms and half at 25 average 60). Down a step only with the town's scale already at its
        floor and the CPU well inside a frame (a sharper or softer screen changes nothing when the CPU is late); up a step after 4 s clean, never
        back to a step that missed within 20 s */
     const ms=missN/Math.max(1,frN);missN=0;frN=0;GT.miss=ms;dprCool-=0.5;dprCeilT-=0.5;if(dprCeilT<=0)dprCeil=9;
     const dyn=!S.noDynDpr&&RES.dprMin<RES.dpr,dn=resDpr();
-    if(dyn){if(ms>0.05&&RES.scale<=RES.min+1e-3&&cpu<13)dprBad++;else dprBad=0;if(ms<0.01)dprGood++;else dprGood=0;
+    /* (2026-12-25: up again too when the average is safely over the goal and the GPU has room: "none missed for 4 s" never came where the game code is late now and then, so the picture stayed at its softest at 77 frames a second) */
+    if(dyn){if(ms>0.05&&RES.scale<=RES.min+1e-3&&cpu<13&&gpuLate&&f<tgt*0.98)dprBad++;else dprBad=0;if(ms<0.01||(g>0&&g<11&&f>=tgt*1.04))dprGood++;else dprGood=0;
       if(dprCool<=0&&dprBad>=2&&dn>RES.dprMin){dprCeil=dn;dprCeilT=20;RES.dprNow=Math.max(RES.dprMin,+(dn-0.125).toFixed(3));resize();dprCool=1.5;dprBad=0;dprGood=0;return;}
       if(dprCool<=0&&dprGood>=8&&dn<RES.dpr&&dn+0.125<dprCeil-0.001){RES.dprNow=Math.min(RES.dpr,+(dn+0.125).toFixed(3));resize();dprCool=2;dprGood=0;return;}}
     if(f<tgt*0.93){lowN++;highN=0;}else if(f>=tgt*0.985){highN++;lowN=0;}else{lowN=0;highN=0;}if(resCool>0)return;
     if(dyn&&resDpr()<RES.dpr)highN=0;/* (the screen's own sharpness comes back before the town's scale goes up) */
-    if(lowN>=1&&RES.scale>RES.min&&(cpu<budget*0.85||1000/f>cpu*1.2+1)){/* (the frames come slower than the CPU makes them: the GPU is what's late) */const st=f<tgt*0.7?0.1:0.05;resCeil=RES.scale;resCeilT=12;RES.scale=Math.max(RES.min,+(RES.scale-st).toFixed(3));resize();resCool=1;lowN=0;}
-    else if(highN>=4&&RES.scale<RES.max&&RES.scale+0.05<resCeil-0.001){RES.scale=Math.min(RES.max,+(RES.scale+0.05).toFixed(3));resize();resCool=1.5;highN=0;}return;}
+    if(lowN>=1&&RES.scale>RES.min&&gpuLate&&(cpu<budget*0.85||1000/f>cpu*1.2+1)){/* (the frames come slower than the CPU makes them: the GPU is what's late) */const st=f<tgt*0.7?0.1:0.05;resCeil=RES.scale;resCeilT=12;RES.scale=Math.max(RES.min,+(RES.scale-st).toFixed(3));resize();resCool=1;lowN=0;}
+    else if((highN>=4||(!gpuLate&&lowN>=4))&&RES.scale<RES.max&&RES.scale+0.05<resCeil-0.001){/* (or the code is what's late: the sharpness comes back, it costs nothing there) */RES.scale=Math.min(RES.max,+(RES.scale+0.05).toFixed(3));resize();resCool=1.5;highN=0;lowN=0;}return;}
   if(curStylePix()&&!S.legacyRes)return;/* (a pair's own pixel look is never steered: its pixels stay one size) */
   if(g>0){if(g>10)lowN++;else lowN=0;if(g<7)highN++;else highN=0;/* (the GPU's share kept under ~10 ms: with the compositor and the browser's own work on top, that is what holds 60 on a 120 Hz screen; 14.5 let frames slip to 17-18 ms) */if(resCool>0)return;
     if(lowN>=1&&S.resMul<1.6){S.resMul=Math.min(1.6,S.resMul+(g>15?0.16:0.08));resize();resCool=1;lowN=0;highN=0;}
@@ -1014,7 +1035,7 @@ function tick(ts){
   let mg=Math.min(1,il);if(S.auto){if(il>0.05||jump)S.auto=null;else if(started&&!anyUI()&&!S.waking){const a=S.auto(dt);if(a){dx=a.dx;dz=a.dz;mg=a.mag;}else S.auto=null;}}/* (onboard.js: her own way down from the bed after the waking; a key of yours and she's yours) */
   A.updateDog(dt,T,{dx,dz,mag:mg,run,sneak,jump,sniff});pm(1);
   if(started&&!S.indoor&&!S.fly&&!S.mikoFly&&!S.cine){const p=A.dog.pos;if(p.y<heightAt(p.x,p.z)+2&&Wm.mikoTrapped(p.x,p.z,p.y)){const o=Wm.holeOut(p.x,p.z);if(o){p.set(o[0],heightAt(o[0],o[1])+0.05,o[1]);A.dog.vy=0;console.info('[holes] Miko set down out of a closed place at',o.map(v=>+v.toFixed(1)));}}}/* (an old save, a teleport, a landing: never left in a closed hole) */
-  if(started){updateHome(rdt);updateRides(rdt);}if(started&&S.dreamTick)S.dreamTick(rdt,dt);if(started&&S.questTick)S.questTick(rdt,dt);/* (2026-12-13, the owner: quests) the ten friends and their quests, quests.js *//* (2026-12-13, the owner: sleep and the dream, dream.js) */
+  if(started){updateHome(rdt);updateRides(rdt);}if(started&&S.dreamTick)S.dreamTick(rdt,dt);if(started&&S.questTick)S.questTick(rdt,dt);if(started&&S.gossipTick)S.gossipTick(rdt);/* (2026-12-13, the owner: quests) the ten friends and their quests, quests.js *//* (2026-12-13, the owner: sleep and the dream, dream.js) */
   if(started&&!S.cine&&!S.dreamOn)updateExplore(dt,A.dog.pos);/* (2026-12-13, the owner: sleep and the dream: no finds in a dream) *//* (it keeps to itself indoors, but the first night's note can show at home) */
   if(started&&!S.cine&&!S.dreamOn)tickStats(dt,A.dog.pos,S.fly||S.mikoFly||!!A.dog.ride);
   // home: walking out of the flat's front door brings Miko down to the street
@@ -1025,6 +1046,7 @@ function tick(ts){
   if(A.dog.sniff>0.6&&!(A.dog.eatT>0)){A.dog.sniffT=(A.dog.sniffT||0)-dt;/* (not while she drinks: wow.js's water bowl) */if(A.dog.sniffT<0){A.dog.sniffT=0.07;const tgt=S.indoor?null:nearestUnfound(A.dog.pos.x,A.dog.pos.z);
     if(tgt){const ddx=tgt.x-A.dog.pos.x,ddz=tgt.z-A.dog.pos.z,dl=Math.hypot(ddx,ddz)||1;A.spawn({type:'scent',x:A.dog.pos.x+Math.sin(A.dog.yaw)*0.35,y:A.dog.pos.y+0.15,z:A.dog.pos.z+Math.cos(A.dog.yaw)*0.35,vx:ddx/dl*2.4,vy:0.05,vz:ddz/dl*2.4,life:1.8,t:0,ph:Math.random()*10});}}}
   if(A.dog.snBurst){if(A.dog.sniff>0.6)sfx('sniff',undefined,undefined,A.dog.snBurst);A.dog.snBurst=null;}/* (2026-12-14: her sniffs in bursts, as her nose dips: actors.js) */
+  scentTrail(dt,T);
   $('scent').style.opacity=0;
   // --- NPCs
   A.dog.radioWant=radioOpen();A.dog.invWant=specsOpen();
@@ -1037,7 +1059,7 @@ function tick(ts){
   if(ndt>0){if(S.npcs){for(const c of A.critters)c.update(ndt,T);for(const b of A.birds)b.update(ndt,T);for(const c of A.cats)c.update(ndt,T);for(const p of A.people)p.update(ndt,T);for(const d of A.drones)d.update(ndt,T,startScan);for(const c of A.caleches)c.update(ndt,T);}
   A.updateCars(ndt,T);for(const p of A.planes)p.update(ndt,T);A.ferry.update(ndt,T);
   updateFauna(ndt,T);}
-  A.events.bark=false;pm(3);
+  A.events.bark=false;sigTick(VIBE.freeze?0:dt);/* (Step 4 signals: whatever has reached its listeners by now is handed over; FROZEN TIME holds it) */pm(3);
   // band animation
   for(const m of A.band){m.body.rotation.x=m.kind==='drums'?Math.abs(Math.sin(T*9))*0.12:Math.sin(T*3+m.ph)*0.06;m.body.rotation.z=Math.sin(T*1.5+m.ph)*0.05;}
   // bark ring
@@ -1055,6 +1077,7 @@ function tick(ts){
   wxStep(dt);
   {const w=VIBE.key==='snow'||VIBE.key==='snownight'?1:0;S.mtSnow=damp(S.mtSnow??w,w,0.6,dt);Wm.setMountSnow(S.mtSnow);}/* Mount Royal: green woods, white under the winter looks */
   const wx=VIBE.snow?'snow':VIBE.rain?'rain':(S.weather||'clear');/* (SNOW GLOBE: it always snows) */skyClear.value=damp(skyClear.value,wx==='clear'?1:wx==='snow'?0.45:wx==='cloudy'?0.25:0.18,0.8,dt);S.rainAmt=damp(S.rainAmt,wx==='snow'?1:0,1.2,dt);S.rainOnly=damp(S.rainOnly||0,wx==='rain'?(VIBE.rain||S.storm?1:0.45):0,1.2,dt);/* (a shower is lighter than a storm) */
+  if(wx!==SIGWX.k||!!S.storm!==SIGWX.storm){const was=SIGWX.k;SIGWX.k=wx;SIGWX.storm=!!S.storm;if(was!==null)sigEmit('weather',{kind:wx,storm:SIGWX.storm,was,src:'weather'});}/* (Step 4 signals: the weather says when it turns) */
   A.rain.uniforms.amt.value=S.indoor&&!S.montage&&!S.vibeOut?0:S.rainAmt;A.rain.uniforms.uC.value.copy(camera.position);A.rainL.uniforms.amt.value=(S.indoor&&!S.montage&&!S.vibeOut)||VIBE.freeze?0:S.rainOnly;A.rainL.uniforms.uC.value.copy(camera.position);
   AU.rainAmt=S.rainOnly;AU.snowAmt=S.rainAmt;Wm.GROUND_WET.value=wx==='rain'?Math.min(1,Wm.GROUND_WET.value+dt/(S.storm?25:45)):Math.max(0,Wm.GROUND_WET.value-dt/150);RAIN_U.value=S.indoor?0:S.rainOnly;/* (the ground gets wet over half a minute or so of rain, and takes a few minutes to dry) */{const sv=S.rainAmt>0.35;for(const m of A.TREE_SNOW)m.visible=sv;}S.raining=wx==='rain'||wx==='snow';
   if(frame%2===0){for(const s of SPOTS.steam){if(Math.abs(s[0]-A.dog.pos.x)>30||Math.abs(s[2]-A.dog.pos.z)>30)continue;if(Math.random()<0.45*(s[3]||1)){if(s[3]===3)A.spawn({type:'jet',x:s[0],y:0.1,z:s[2],vx:R(-0.2,0.2),vy:R(3,4.5),vz:R(-0.2,0.2),life:1.2,t:0});else A.spawn({type:'steam',x:s[0]+R(-0.15,0.15),y:s[1],z:s[2]+R(-0.15,0.15),vx:R(-0.1,0.1)+0.1,vy:R(0.4,0.8),vz:R(-0.1,0.1),life:R(2,3.5),t:0,s:R(0.3,0.6)});}}
@@ -1119,6 +1142,7 @@ function tick(ts){
   nearTaxi=null;if(!S.fly&&!S.indoor&&!taxi)for(const t of Wm.TAXI){if(Math.hypot(t.land[0]-A.dog.pos.x,t.land[1]-A.dog.pos.z)<4.5){nearTaxi=t;break;}}
   const pr=$('prompt');if(nearStation&&!ui.metro){pr.innerHTML=`<b>T</b> Metro ${en(nearStation.name)}`;pr.style.opacity=1;}else if(nearTaxi){pr.innerHTML=`<b>T</b> Water taxi ${nearTaxi.to}`;pr.style.opacity=1;}else pr.style.opacity=0;
   if(started)tipFrame(dt,il);/* (2026-12-13, the owner: learn-by-doing tips) */
+  if(started){aerialTick(rdt);warmTick(rdt);}heatTick(rdt,started);zoomieTick(rdt,started,CTL.calm);/* (the zoomie and the trot; with the sound off too) */
   // --- audio mix by district
   if(AU.ctx){const z=currentZone();AU.zone=z;AU.indoor=!!S.indoor;setListener({x:A.dog.pos.x,z:A.dog.pos.z});
     let wat=0;for(let i=0;i<8;i++){const a=i*TAU/8;if(maskAt(A.dog.pos.x+Math.cos(a)*25,A.dog.pos.z+Math.sin(a)*25)===M.WATER)wat++;}AU.water=wat/8;
@@ -1149,12 +1173,12 @@ function tick(ts){
 function coverUp(){return document.body.classList.contains('tvfull')||(menuOpen()&&!!$('menu')?.classList.contains('hasstill'));}
 const LDV=$('loading'),FILMV=$('introVid');function filmUp(){if(S.filmHold)return S.filmHold===1;/* (enterGame's hold: holdFilm) */return !started&&LDV&&LDV.style.display!=='none'&&LDV.style.opacity!=='0'&&FILMV&&FILMV.dataset.ok==='1'&&!REC;}/* the film fully covers the canvas (opaque, z 50) until enterGame fades it */
 function fxBegin(){A.fx.begin();A.softFx.begin();A.leafFx.begin();A.heartFx.begin();}
-window.__miko={clock:{CLK,TOD,setClock,TODS},nav:NV,route:NV.ROUTE,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;if(S.indoor)camDistIn=d;camInit=false;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},walkIn:()=>{if(!S.indoor)dipTo(walkInHome);},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
+window.__miko={season:i=>setSeason(i),clock:{CLK,TOD,setClock,TODS},nav:NV,route:NV.ROUTE,A,S,WATER,scene,THREE,camera,renderer,teleport,keys,setCam:(y,p,d)=>{camYaw=y;camPitch=p;camDist=d;if(S.indoor)camDistIn=d;camInit=false;lastMouse=performance.now()+1e5;},camFree:()=>{lastMouse=0;},fly,toggleFly,LANDMARKS,STATIONS,start,meteors,lanterns,dbg:{leaveHome:()=>{if(S.indoor)leaveHome();},walkIn:()=>{if(!S.indoor)dipTo(walkInHome);},cam:(dt,t)=>updateCamera(dt,t),camLift:()=>CAMH.lift,lantern:()=>{lanternT=0;},wish:()=>{wishT=0;}}};
 window.__miko.dbg.phone=async()=>(await import('./phone/phone.js')).openPhone();/* (2026-12-13, the owner: smiphone) the phone, loaded the first time it's asked for (the inventory opens it in play) */
 import('./uiink_subs.js').catch(()=>{});/* (2026-12-14, the owner: the dialogue subtitles in ink too) */
 await brk('main loop');{const t=performance.now(),tx=new Set(),see=v=>{if(v&&v.isTexture&&!v.isRenderTargetTexture)tx.add(v);};scene.traverse(o=>{const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms){for(const k in m)see(m[k]);if(m.uniforms)for(const k in m.uniforms)see(m.uniforms[k]&&m.uniforms[k].value);}});
   let n=0;for(const x of tx){if(!x.image)continue;try{renderer.initTexture(x);n++;}catch(e){}window.__ldStep?.('tex',n/tx.size);await brk('texture '+(x.name||n));}
-  window.__ldStep?.('compile');{const hid=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hid.push(o);o.visible=true;}});/* (never the lights: the pool's 10 spare point lights shown made every program for 17 lights, and the first frame of play then compiled ~120 more for the real 7, a 1.7 s freeze as the film faded) *//* (the culled parts too: their programs would be linked the first time they show) */const c=compileRT();for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}
+  window.__ldStep?.('compile');try{(await import('./mikoghost.js')).ghost();}catch(e){console.warn('[ghost]',e);}/* (the memory's Miko, its looks compiled with the rest) */{const hid=[];scene.traverse(o=>{if(!o.visible&&!o.isLight){hid.push(o);o.visible=true;}});/* (never the lights: the pool's 10 spare point lights shown made every program for 17 lights, and the first frame of play then compiled ~120 more for the real 7, a 1.7 s freeze as the film faded) *//* (the culled parts too: their programs would be linked the first time they show) */const c=compileRT();for(const o of hid)o.visible=false;try{await c;}catch(e){}}try{await (await import('./core.js')).warmPost();}catch(e){}
   {/* then the town drawn once from where the camera stands into a 1×1 target, a slice of it per task: whatever the first real frame would still have uploaded or linked happens here, between keys */
     const rt=new THREE.WebGLRenderTarget(1,1),all=scene.children.slice(),st=all.map(o=>[o.visible]),prev=renderer.getRenderTarget();
     for(const o of all)if(!o.isLight)o.visible=false;/* (the lights stay as they are in every slice: the programs are keyed on how many there are) */for(let i=0,n=4;i<all.length;i+=n,n=Math.min(48,n*2)){const sl=all.slice(i,i+n);sl.forEach((o,j)=>{o.visible=st[i+j][0];});

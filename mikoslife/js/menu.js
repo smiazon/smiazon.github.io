@@ -8,17 +8,18 @@
 import { has as hasMedia, list as listMedia } from './media.js';
 import { startMenuMusic, stopMenuMusic } from './menumusic.js';/* (2026-12-14, the owner: the ending's guitar, the menu's own) */
 import { S, setStyle, compMat, STYLES, RES, setRes, renderFrame } from './core.js';
-import { AU, SND_SETTINGS } from './audio.js';
+import { AU, SND_SETTINGS, sfx } from './audio.js';
 import { setRadioMute } from './radio.js';
 import { heightAt } from './world.js';
 import { PLACES, exploreProgress, isFound } from './explore.js';
+import { polaroid } from './polaroids.js'; import { mapScrap } from './mapart.js';
 import { loreText } from './discovery.js';/* (a found place's story, the same lines as its film) */
 import { glassesTitle, wear } from './glasses.js';
 import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
 import { STORY_VIEW } from './story.js';/* (2026-12-12: the Story page, chapters and what done means) */
 import { CTL_SETTINGS, bindHTML, bindInit, bindSide, shownKey } from './controls.js';/* (2026-12-12: look speed, invert, run, subtitles, motion, contrast; the keys and the pad's buttons) */
 import { GFX_SETTING } from './graphics.js';
-import { tipsOn, setTipsOn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* (2026-12-12: High, Balanced, Light) */
+import { ALIVE_SETTING } from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Put invented additions on a separate "Alive" layer I can switch off.") */import { tipsOn, setTipsOn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* (2026-12-12: High, Balanced, Light) */
 
 // the message at the very end — edit freely
 export const CREDITS_MESSAGE = [
@@ -68,14 +69,16 @@ function setSound(on) { AU.on = on; if (AU.master) AU.master.gain.value = on ? 0
 export const SETTINGS = [
   { id: 'sound', name: 'Sound', key: 'N', vals: [false, true], lab: v => v ? 'On' : 'Off', get: soundOn, set: setSound },
   ...SND_SETTINGS,/* (2026-12-12: Master, Music and radio, Effects, Ambience: audio.js, kept in miko.mix) */
+  GFX_SETTING,/* (2026-12-22: in three groups, Sound, Picture and Play; each h heads the rows after it) */
+  { id: 'picture', name: 'Sharpness', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Full' : v === 'fps' ? 'Low, smoother' : 'Medium'/* (never the Graphics row's Balanced) */, get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
   { id: 'grain', name: 'Film grain', key: 'G', vals: [false, true], lab: v => v ? 'On' : 'Off', get: () => { wxReady(); return !!S.grain; }, set: v => { wxReady(); S.grain = v; compMat.uniforms.grain.value = v ? 1 : 0; LS('miko.grain', v ? '1' : '0'); } },
   { id: 'fpv', name: 'Camera', key: 'U', vals: [false, true], lab: v => v ? "Miko's eyes" : 'Behind Miko', get: () => !!S.fpv, set: v => { S.fpv = v; LS('miko.fpv', v ? '1' : '0'); } },
-  { id: 'picture', name: 'Picture', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Sharp' : v === 'fps' ? 'Smooth' : 'Even'/* (never the Graphics row's Balanced) */, get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
-  GFX_SETTING,
-  { id: 'hud', name: 'HUD', key: 'H', vals: [true, false], lab: v => v ? 'Shown' : 'Hidden', get: () => S.hud !== false, set: v => { S.hud = v; document.body.classList.toggle('nohud', !v); } },
+  { id: 'hud', name: 'HUD', key: 'H', vals: ['auto', 'all', 'off'], lab: v => ({ auto: 'When needed', all: 'Always', off: 'Hidden' })[v], get: () => S.hud === false ? 'off' : S.hudAll ? 'all' : 'auto', set: v => { S.hud = v !== 'off'; if (S.hud) { S.hudAll = v === 'all'; LS('miko.hudAll', S.hudAll ? '1' : '0'); } document.body.classList.toggle('nohud', !S.hud); } },/* (2026-12-22: the mini map, the street's name and the quest's note come when they matter and rest while she walks: hud.js) */
   { id: 'tips', name: 'Tips', key: '', vals: [true, false], lab: v => v ? 'On' : 'Off', get: tipsOn, set: setTipsOn },/* (2026-12-13, the owner: learn-by-doing tips) a setting: kept by New game */
+  ALIVE_SETTING,/* (Step 4 signals: the Alive layer, on or off, kept in miko.alive: a setting) */
   ...CTL_SETTINGS,
 ];
+const HEADS = { sound: 'Sound', graphics: 'Picture', fpv: 'Play' };
 export function stepSetting(id, d = 1) { const s = SETTINGS.find(q => q.id === id); if (!s) return; const n = s.vals.length, i = Math.max(0, s.vals.indexOf(s.get())); s.set(s.vals[s.stop ? Math.max(0, Math.min(n - 1, i + d)) : (i + d + n) % n]); }/* (stop: a level stops at its ends, no wrap from loud to silent) */
 function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { const s = SETTINGS.find(q => q.id === b.dataset.set), v = s.get();
   b.querySelector('.val b').textContent = s.lab(v); const sw = b.querySelector('.sw'); if (sw) sw.classList.toggle('on', !!v); b.setAttribute('aria-label', `${s.name}: ${s.lab(v)}`); }); }
@@ -83,13 +86,15 @@ function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { cons
 // ---------------------------------------------------------------- the views (each one: a title, a line under it, a body)
 /* Controls: every key as it is, by where it works (2026-11-28 audit). One key, one meaning where it can: X does the thing in front
    of Miko, Enter confirms in a list, C leaves a moment (the TV, a ride, a painting, the piano...), Esc is the menu and backs out of a page */
+/* (2026-12-22: the rows above it already list walk, run, use, bark, the bag... each with its key; this list only holds what they don't) */
+/* (under a thumb: the gestures first, no button names it already shows) */
+const TOUCH_KEYS = `<div class="keys tk">${[['Left side', 'walk, push further to run'], ['Right side', 'look around'], ['Pinch', 'camera nearer, further'], ['Mini map', 'open the map'], ['More', 'glasses, radio, home, tool in hand']].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}</div>`;
 const KEYS = [
-  ['On foot', [['W A S D · ↑ ↓ ← →', 'walk'], ['SHIFT', 'run'], ['C', 'sneak'], ['SPACE', 'jump'], ['X', 'use'], ['SIT', 'sit'],/* (2026-12-14, the owner: sit off X) */ ['Z', 'bark'], ['F', 'sniff'], ['T', 'metro · water taxi'], ['B', 'home'], ['+ · −', 'camera nearer · further'], ['U', "Miko's eyes"], ['O', 'camera'], ['T', 'photo, camera up'], ['L', 'telescope']]],
-  ['Bag and tools', [['J', 'bag'], ['TOOL1 · TOOL2', 'take out a pocket'], ['USE', 'use it · kick or call the ball'], ['SPACE + A … K', 'recorder'], ['A … K', 'pocket synth'], ['C', 'put away']]],/* (2026-12-13, the owner: inventory.js) */
-  ['Glasses and radio', [['I', 'glasses case'], ['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['USE', 'radio, hold for stations'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
-  ['At home', [['X', 'use'], ['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Dogbox 360'], ['P', 'pause a game']]],
-  ['Map', [['M', 'map'], ['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
-  ['Anywhere', [['C', 'leave'], ['ESC', 'menu · back'], ['N', 'sound'], ['G', 'film grain'], ['H', 'hide HUD'], ['SIT', 'hold to fly', () => S.canFly || S.dev]]],
+  ['Also', [['↑ ↓ ← →', 'walk'], ['+ · −', 'camera nearer · further'], ['L', 'telescope'], ['N', 'sound'], ['G', 'film grain, hands empty'], ['H', 'hide HUD'], ['ESC', 'menu · back'], ['SIT', 'hold to fly', () => S.canFly || S.dev]]],
+  ['Tools', [['SPACE + A … K', 'recorder'], ['A … K', 'pocket synth']]],/* (2026-12-13, the owner: inventory.js) */
+  ['Glasses and radio', [['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['R', 'radio'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
+  ['At home', [['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Limitless'], ['F1', 'a game\'s menu'], ['ESC', 'back']]],
+  ['Map', [['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
 ];
 const chips = k => k.split(' · ').map(x => `<span>${x.split(' + ').map(y => `<kbd data-k="${y}">${shownKey(y)}</kbd>`).join('')}</span>`).join('');/* (a key you changed shows as yours) *//* (' · ' between choices, ' + ' held together) */
 const gifts = () => (STATS.gifts || []).map(g => ({ smoke: 'a smoke bomb', crane: 'a paper crane', flies: 'a jar of fireflies', map: 'a secret map', spark: 'a shuriken sparkler', fortune: 'a fortune scroll', boom: 'pocket fireworks' }[g] || g));
@@ -105,16 +110,23 @@ export const VIEWS = {
   col: { title: 'Collectibles', sub: () => 'six little things hidden around town',
     html: () => `<div class="cols">${COLLECTIBLES.map(c => `<div class="colb ${collected(c.id) ? 'on' : ''}">${collected(c.id) ? `<b>★</b><span>${esc(c.name)}</span>` : `<b>?</b><span>${esc(c.hint)}</span>`}</div>`).join('')}</div>`
       + (gifts().length ? `<h3>Gifts from the ninja</h3><div class="note">${gifts().map(esc).join(' · ')}</div>` : '') },/* (no hint at the alley: it is walled up, 2026-12-12) */
+  /* (2026-12-26, the owner's story brief: "an optional Map Scrapbook") the places as Miko's book of them: the polaroid of the three of them, a scrap of the map with the
+     cardboard arrow, and what the place really is. The ones not found: four empty photo corners and their whisper */
+  scrap: { title: 'Scrapbook', sub: () => '',
+    html: () => { const all = !!(window.__mikoDev && window.__mikoDev.places), L = [...STATS.found.map(f => PLACES.find(p => p.id === f.id)).filter(p => p && isFound(p.id)), ...PLACES.filter(p => isFound(p.id) && !STATS.found.some(f => f.id === p.id))], rest = PLACES.filter(p => !isFound(p.id)), F = all ? PLACES : L;
+      const page = (p, i) => { const fd = STATS.found.find(q => q.id === p.id); return `<article class="sb ${i % 2 ? 'r' : ''}" data-nav tabindex="-1" data-p="${p.id}" style="--t:${((i * 37) % 7) - 3}deg;--u:${((i * 53) % 9) - 4}deg"><div class="pics"><canvas class="scr" width="420" height="380"></canvas><figure class="pola"><img src="${polaroid(p.id)}" alt=""><figcaption>${fd ? fmtDate(fd.t) : ''}</figcaption><i class="tape"></i></figure></div><div class="tx"><h4>${esc(p.name)}</h4><p>${esc(loreText(p.id))}</p></div></article>`; };
+      return `<div class="sbook">${F.map(page).join('')}${all ? '' : `<div class="empties">${rest.map(p => `<div class="em"><b></b><span>${esc(p.teaser)}</span></div>`).join('')}</div>`}</div>`; },
+    init: body => { body.querySelectorAll('.sb').forEach(a => { const p = PLACES.find(q => q.id === a.dataset.p), c = a.querySelector('.scr'), im = a.querySelector('img'); im.onerror = () => { im.style.visibility = 'hidden'; }; if (p) mapScrap(c, p.x, p.z, 230, () => c.classList.add('on')); }); } },
   album: { title: 'Photo album', sub: () => '',
     html: () => ALBUM.length ? `<div class="album">${ALBUM.map((p, i) => `<figure data-nav data-i="${i}" tabindex="-1"><img src="${p.img}" alt=""><figcaption>${p.where ? esc(p.where) + ' · ' : ''}${fmtDate(p.t)}</figcaption></figure>`).join('')}</div>` : `<div class="empty">No photos yet</div>`,
     init: body => { body.querySelectorAll('figure').forEach(f => f.onclick = () => openPhoto(+f.dataset.i, () => refill(body))); } },
   settings: { title: 'Settings', sub: () => '',
-    html: () => `<div class="sets">${SETTINGS.map(s => `<button class="set" data-nav data-set="${s.id}"><span class="nm">${s.name}</span><span class="val">${s.vals.length === 2 ? '<span class="sw"></span>' : '<i class="ar">‹</i>'}<b></b>${s.vals.length === 2 ? '' : '<i class="ar">›</i>'}</span></button>`).join('')}</div>`,
+    html: () => `<div class="sets">${SETTINGS.filter(s => !s.when || s.when()).map(s => `${HEADS[s.id] ? `<h3>${HEADS[s.id]}</h3>` : ''}<button class="set" data-nav data-set="${s.id}"><span class="nm">${s.name}</span><span class="val">${s.vals.length === 2 ? '<span class="sw"></span>' : '<i class="ar">‹</i>'}<b></b>${s.vals.length === 2 ? '' : '<i class="ar">›</i>'}</span></button>`).join('')}</div>`,
     init: body => { body.querySelectorAll('.set').forEach(b => b.onclick = e => { const ar = e && e.target.closest && e.target.closest('.ar'); stepSetting(b.dataset.set, ar && ar.textContent === '‹' ? -1 : 1); paintSettings(body); });/* (the ‹ arrow by mouse: one step down) */ paintSettings(body); },
     side: (body, item, d) => { if (item && item.dataset.set) { stepSetting(item.dataset.set, d); paintSettings(body); return true; } return false; } },
   keys: { title: 'Controls', sub: () => '',/* (first the actions, each with its key and its pad button: Enter or a click to change one, left and right for which) */
     init: bindInit, side: bindSide,
-    html: () => bindHTML() + KEYS.map(([h, L]) => `<h3>${h}</h3><div class="keys">${L.filter(r => !r[2] || r[2]()).map(([k, v]) => `<b>${chips(k)}</b><span>${v}</span>`).join('')}</div>`).join('') },
+    html: () => (document.documentElement.classList.contains('touch') ? TOUCH_KEYS + '<h3>Keyboard and pad</h3>' : '') + bindHTML() + KEYS.map(([h, L]) => `<h3>${h}</h3><div class="keys">${L.filter(r => !r[2] || r[2]()).map(([k, v]) => `<b>${chips(k)}</b><span>${v}</span>`).join('')}</div>`).join('') },
   credits: { title: 'Credits', sub: () => '',
     html: () => `<div class="cred">${CREDITS_ROLL().map(([h, l]) => `<h3>${esc(h)}</h3>${l.map(x => `<p>${esc(x)}</p>`).join('')}`).join('')}<h3>Thank you</h3></div>` },
 };
@@ -192,12 +204,14 @@ lb.querySelector('.del').onclick = () => { if (LB.i < 0) return; if (!LB.armed) 
 lb.addEventListener('click', e => { if (e.target === lb) closePhoto(); });
 
 // ---------------------------------------------------------------- the side panel
-const ROOT = [['resume', 'Resume'], ['map', 'Map', 'M'], ['stuck', 'Stuck'], ['-'], ['story', 'Story'], ['places', 'Places'], ['ach', 'Achievements'], ['album', 'Album'], ['-'], ['settings', 'Settings'], ['keys', 'Controls'], ['credits', 'Credits'], ['-'], ['title', 'Main menu']];
+const ROOT = [['resume', 'Resume'], ['map', 'Map', 'M'], ['-'], ['story', 'Story'], ['carnet', 'Carnet'], ['-'], ['settings', 'Settings'], ['keys', 'Controls'], ['-'], ['stuck', 'Get unstuck'], ['title', 'Main menu']];
+/* (2026-12-22: play, then her story, then the settings, then the ways out. Places, Achievements and Album are the Carnet's three pages, as in the main menu; the credits are the main menu's) */
+const CARNET = [['places', 'Places'], ['scrap', 'Scrapbook'], ['ach', 'Achievements'], ['album', 'Album']], inCarnet = t => CARNET.some(q => q[0] === t);
 const el = document.createElement('div'); el.id = 'menu';
 el.innerHTML = `<div class="scrim"></div><aside class="side" role="dialog" aria-modal="true" aria-label="Menu">
   <header class="hd"><div class="logo">Miko's Life</div><div class="pr"></div></header>
   <div class="vw root"><nav>${ROOT.map(([t, n, k]) => t === '-' ? '<i class="sep"></i>' : `<button class="mk-item" data-nav data-t="${t}"><span>${n}</span>${k ? `<kbd>${k}</kbd>` : '<small></small>'}</button>`).join('')}</nav></div>
-  <div class="vw sub"><div class="sh"><button class="back" aria-label="back">←</button><h2></h2></div><div class="ssub"></div><div class="body"></div></div>
+  <div class="vw sub"><div class="sh"><button class="back" aria-label="back">←</button><h2></h2></div><div class="tabs" role="tablist"></div><div class="ssub"></div><div class="body"></div></div>
 </aside>`;
 document.body.appendChild(el);
 /* the paused town behind the page: one frame, copied small and softened once (a still, not a live blur over the 3D every frame) */
@@ -235,6 +249,11 @@ const css = document.createElement('style'); css.textContent = `
 #menu .back{flex:0 0 auto;width:30px;height:30px;padding:0;font:500 15px/1 var(--mk-sans);color:var(--mk-cream);background:transparent;border:1px solid var(--mk-hair-2);border-radius:var(--mk-radius-btn);cursor:pointer;transition:color .15s,border-color .15s,background .15s}
 #menu .back:hover,#menu .back:focus-visible{color:var(--mk-gold);border-color:var(--mk-hair-gold);background:var(--mk-wash);outline:none}
 #menu .sh h2{margin:0;font:700 19px/1.1 var(--mk-sans);letter-spacing:-.02em}
+#menu .tabs{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:4px 13px;padding:0 24px 12px}#menu .tabs button{white-space:nowrap}#menu .tabs:empty{display:none}
+#menu .tabs button{position:relative;flex:0 0 auto;min-height:32px;padding:4px 0;background:none;border:0;cursor:pointer;font:500 13px/1 var(--cic,var(--ek-serif,serif));letter-spacing:.1em;text-transform:uppercase;color:var(--ek-ink-2,#6a6258);transition:color .2s}
+#menu .tabs button:hover,#menu .tabs button.on{color:var(--ek-ink,#1f1d1a)}#menu .tabs button.on::after{content:'';position:absolute;left:-3px;right:-3px;bottom:-2px;height:10px;background:var(--mkhA) 0 0/100% 10px no-repeat;pointer-events:none}
+html.touch #menu .tabs button{min-height:44px}
+@media (max-width:480px){html:root body .mkv .achs{grid-template-columns:1fr 1fr!important}}
 #menu .ssub{flex:0 0 auto;padding:2px 22px 14px;font:400 12px/1.45 var(--mk-sans);color:var(--mk-muted);border-bottom:1px solid var(--mk-hair)}
 #menu .body{flex:1 1 auto;min-height:0;overflow:auto;padding:14px 22px 22px}
 #menu .foot{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:4px 14px;padding:12px 22px;border-top:1px solid var(--mk-hair);font:500 11px var(--mk-sans);color:var(--mk-muted)}
@@ -273,6 +292,22 @@ const css = document.createElement('style'); css.textContent = `
 .mkv .album figure:hover,.mkv .album figure.sel{border-color:var(--mk-gold);outline:1px solid var(--mk-gold);outline-offset:-1px}
 .mkv .album img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
 .mkv .album figcaption{font:500 10px/1.3 var(--mk-sans);color:var(--mk-muted);padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgb(15,16,20)}
+.mkv .sbook{background:#c9a877 radial-gradient(circle at 20% 10%,rgba(255,240,210,.35),transparent 45%),#c9a877;background-image:radial-gradient(circle at 20% 10%,rgba(255,240,210,.35),transparent 45%),repeating-linear-gradient(94deg,rgba(90,58,26,.05) 0 1px,transparent 1px 5px);padding:26px 22px 30px;border-radius:3px;color:#2b2218;box-shadow:inset 0 0 40px rgba(80,48,18,.35)}
+.mkv .sb{display:block;margin:0 0 40px;outline:none}
+.mkv .sb .pics{position:relative;width:100%;aspect-ratio:1.36;margin:0 0 16px}
+.mkv .sb .scr{position:absolute;left:0;top:2%;width:72%;height:auto;opacity:0;transition:opacity .5s;transform:rotate(var(--u));box-shadow:0 2px 5px rgba(50,30,10,.35);clip-path:polygon(1% 2%,14% 0,31% 2%,52% 0,71% 2%,88% 0,99% 3%,100% 24%,98% 47%,100% 71%,98% 98%,80% 100%,61% 98%,40% 100%,19% 98%,2% 100%,0 76%,2% 52%,0 27%)}
+.mkv .sb .scr.on{opacity:1}.mkv .sb.r .scr{left:auto;right:0}
+.mkv .sb .pola{position:absolute;right:1%;bottom:0;width:50%;margin:0;background:#f7f3e8;padding:3.4% 3.4% 0;box-sizing:border-box;transform:rotate(var(--t));box-shadow:0 5px 14px rgba(50,30,10,.45);transition:transform .25s}
+.mkv .sb.r .pola{right:auto;left:2%}
+.mkv .sb.sel .pola,.mkv .sb:hover .pola{transform:rotate(0) scale(1.05)}
+.mkv .sb .pola img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#2b2622}
+.mkv .sb .pola figcaption{font:400 13px/1 "Caveat Brush","Caveat",cursive;color:#5a4632;text-align:center;height:34px;line-height:34px}
+.mkv .sb .tape{position:absolute;left:50%;top:-10px;margin-left:-32px;width:64px;height:19px;background:rgba(250,240,205,.82);transform:rotate(-4deg);box-shadow:0 1px 2px rgba(60,40,10,.25)}
+.mkv .sb h4{margin:0 0 8px;font:400 27px/1.05 "Caveat Brush","Caveat",cursive;color:#2b2218}
+.mkv .sb p{margin:0;font:400 14px/1.5 Literata,Georgia,serif;color:#3d3022}
+.mkv .sbook .empties{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:18px}
+.mkv .sbook .em b{display:block;aspect-ratio:1;background:linear-gradient(135deg,#5d4224 14px,transparent 14.5px),linear-gradient(225deg,#5d4224 14px,transparent 14.5px),linear-gradient(45deg,#5d4224 14px,transparent 14.5px),linear-gradient(315deg,#5d4224 14px,transparent 14.5px),rgba(90,58,26,.12)}
+.mkv .sbook .em span{display:block;margin-top:8px;font:italic 400 13px/1.35 Literata,Georgia,serif;color:#4a3a28}
 .mkv .keys{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;align-items:center}
 .mkv .keys b{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;font-weight:400}.mkv .keys b kbd{margin:0}
 .mkv .keys b i{font:500 10px var(--mk-sans);color:var(--mk-muted);margin-left:4px;font-style:normal;align-self:center}
@@ -309,7 +344,10 @@ function paintRoot() {
   RN.paint(true);
 }
 VIEWS.story = { ...STORY_VIEW, init: body => STORY_VIEW.init(body, () => toggleMenu(false)) };
-function openView(t) { uiSnd('ok'); M.view = t; const v = fillView(t, body); $('.sh h2').textContent = v.title; $('.ssub').textContent = v.sub(); el.classList.add('insub'); SN.i = 0; SN.paint(); }
+function openView(t, tab) { uiSnd(tab ? 'move' : 'ok'); M.view = t; const v = fillView(t, body), c = inCarnet(t); if (c) M.tab = t; $('.sh h2').textContent = c ? 'Carnet' : v.title; $('.ssub').textContent = v.sub(); el.classList.add('insub'); SN.i = 0; SN.paint();
+  const tb = $('.vw.sub .tabs'); tb.innerHTML = c ? CARNET.map(([k, n]) => `<button role="tab" aria-selected="${k === t}" class="${k === t ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('') : ''; tb.querySelectorAll('button').forEach(b => b.onclick = () => openView(b.dataset.tab, true)); body.scrollTop = 0; }
+/* left and right turn the Carnet's pages; left from the first goes back to the menu */
+function turnTab(d) { const i = CARNET.findIndex(q => q[0] === M.view); if (i < 0) return false; const n = CARNET[i + d]; if (n) openView(n[0], true); else if (d < 0) back(); return true; }
 function back() { M.view = null; el.classList.remove('insub'); paintRoot(); uiSnd('back'); }
 function act(t) {
   if (t === 'resume') return toggleMenu(false);
@@ -318,6 +356,7 @@ function act(t) {
   if (t === 'credits') { toggleMenu(false); return playCredits(); }
   if (t === 'map') { toggleMenu(false);/* main.js owns the map: hand it the M key (and its release, so no key stays "held") */
     const k = { code: 'KeyM', key: 'm', bubbles: true }; dispatchEvent(new KeyboardEvent('keydown', k)); dispatchEvent(new KeyboardEvent('keyup', k)); return; }
+  if (t === 'carnet') return openView(M.tab || 'places');
   if (VIEWS[t]) openView(t);
 }
 el.querySelectorAll('nav .mk-item').forEach(b => b.onclick = () => { RN.i = RN.items().indexOf(b); act(b.dataset.t); });
@@ -334,8 +373,8 @@ addEventListener('keydown', e => { if (!M.open) return; e.stopImmediatePropagati
   if (c === 'Escape' || c === 'Backspace') { if (sub) back(); else if (!(c === 'Escape' && performance.now() - (M.at || 0) < 300)) toggleMenu(false); }/* (2026-12-13, the owner: learn-by-doing tips) (the Esc that let the mouse go opened it: never closed again by that same press) */
   else if (c === 'ArrowDown' || c === 'KeyS') { if (!N.move(1) && sub) body.scrollBy(0, 70); }
   else if (c === 'ArrowUp' || c === 'KeyW') { if (!N.move(-1) && sub) body.scrollBy(0, -70); }
-  else if (c === 'ArrowLeft' || c === 'KeyA') { if (sub && !viewSide(body, SN.cur(), -1)) back(); }
-  else if (c === 'ArrowRight' || c === 'KeyD') { if (sub) viewSide(body, SN.cur(), 1); else { const b = RN.cur(); if (b && VIEWS[b.dataset.t]) act(b.dataset.t); } }
+  else if (c === 'ArrowLeft' || c === 'KeyA') { if (sub && !viewSide(body, SN.cur(), -1) && !turnTab(-1)) back(); }
+  else if (c === 'ArrowRight' || c === 'KeyD') { if (sub) { if (!viewSide(body, SN.cur(), 1)) turnTab(1); } else { const b = RN.cur(); if (b && (VIEWS[b.dataset.t] || b.dataset.t === 'carnet')) act(b.dataset.t); } }
   else if (c === 'Enter' || c === 'Space') { const b = N.cur(); if (b) b.click(); }
   else if (c === 'KeyM') act('map');/* (the row shows the key, so the key works here too) */
   else return;
@@ -350,12 +389,18 @@ body.incredits>*:not(#c):not(#credits):not(#achtoast):not(audio):not(script){opa
 #credits.on{display:block}
 #credits .lb{position:absolute;left:0;right:0;height:10vh;background:#000}#credits .lb.t{top:0}#credits .lb.b{bottom:0}
 #credits .veil{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1.6s}
-#credits .cap{position:absolute;left:max(16px,7vw);right:16px;bottom:14vh;opacity:0;transition:opacity 1s,transform 1.2s;transform:translateY(12px);text-shadow:0 2px 20px rgba(0,0,0,.8)}
+#credits .cap{position:absolute;left:max(16px,7vw);right:calc(max(20px,6vw) + min(30vh,30vw) + 24px);bottom:14vh;opacity:0;transition:opacity 1s,transform 1.2s;transform:translateY(12px);text-shadow:0 2px 20px rgba(0,0,0,.8)}
 #credits .cap.on{opacity:1;transform:none}#credits .cap .k{font:600 11px var(--mk-mono);letter-spacing:.2em;color:var(--mk-gold);margin-bottom:8px}#credits .cap .n{font:800 min(7vw,56px)/1 var(--mk-sans);letter-spacing:-.035em;text-transform:uppercase}#credits .cap .s{font:400 16px/1.4 var(--mk-sans);color:var(--mk-muted);margin-top:8px}#credits .cap .g{font:600 11px var(--mk-sans);color:var(--mk-gold);margin-top:10px;letter-spacing:.16em;text-transform:uppercase}
 #credits .stats{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;opacity:0;transition:opacity 1.4s;padding:0 16px}
 #credits .stats.on{opacity:1}#credits .stats h3{font:600 12px var(--mk-sans);letter-spacing:.3em;color:var(--mk-gold);margin:0 0 8px}
 #credits .stats .row{display:flex;gap:min(5vw,56px);flex-wrap:wrap;justify-content:center}#credits .stats .it{text-align:center;opacity:0;transform:translateY(14px);transition:all .9s}#credits .stats .it.on{opacity:1;transform:none}
 #credits .stats .it b{display:block;font:800 min(8vw,64px)/1 var(--mk-sans);letter-spacing:-.04em;font-variant-numeric:tabular-nums}#credits .stats .it span{display:block;margin-top:8px;font:600 10px var(--mk-sans);letter-spacing:.2em;text-transform:uppercase;color:var(--mk-muted)}
+#credits .pols{position:absolute;right:max(20px,6vw);bottom:13vh;width:min(30vh,30vw);aspect-ratio:.84}
+#credits .pols figure{position:absolute;inset:0;margin:0;background:#f6f2e8;padding:6% 6% 0;box-sizing:border-box;box-shadow:0 10px 34px rgba(0,0,0,.5);transform:translate(12vw,8vh) rotate(calc(var(--r) + 14deg));opacity:0;transition:transform .9s cubic-bezier(.2,1,.3,1),opacity .4s}
+#credits .pols figure.on{opacity:1;transform:rotate(var(--r))}
+#credits .pols img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#1d1a18;filter:brightness(.25) sepia(.8) blur(3px);transition:filter 2.6s ease-out .5s}#credits .pols figure.on img{filter:none}
+#credits .pols figcaption{font:400 min(3vh,24px)/1 "Caveat Brush","Caveat",cursive;color:#3d3022;text-align:center;padding-top:7%;white-space:nowrap}
+#credits.table .pols{inset:0;width:auto;aspect-ratio:auto}#credits.table .pols figure{--w:min(17vw,25vh);inset:auto;left:var(--x);top:var(--y);width:var(--w);aspect-ratio:.84;padding:calc(var(--w)*.06) calc(var(--w)*.06) 0;transition:left 1.6s cubic-bezier(.3,.9,.3,1),top 1.6s cubic-bezier(.3,.9,.3,1),transform 1.6s,opacity .6s;transform:translate(-50%,-50%) rotate(var(--r))}#credits.table .pols figcaption{font-size:calc(var(--w)*.092)}
 #credits .photos{position:absolute;inset:0}#credits .photos img{position:absolute;width:min(26vw,300px);border:8px solid #f4f2ec;border-bottom-width:30px;box-shadow:0 10px 40px rgba(0,0,0,.6);opacity:0;transform:translate(-50%,-50%) scale(1.6) rotate(var(--r));transition:opacity .8s,transform 1s cubic-bezier(.2,1,.3,1)}
 #credits .photos img.on{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(var(--r))}
 #credits .roll{position:absolute;left:0;right:0;top:100%;text-align:center;text-shadow:0 2px 14px rgba(0,0,0,.9);padding:0 16px}#credits .roll .h{font:800 min(9vw,72px)/1 var(--mk-sans);letter-spacing:-.04em;text-transform:uppercase;margin-bottom:12px}
@@ -421,8 +466,12 @@ export async function playCredits(o = {}) {
     const tx = p.x + fx * 26, tz = p.z + fz * 26, ty = heightAt(tx, tz) + 7, g0 = heightAt(p.x, p.z);
     setStyle(STYLES[p.g] && !STYLES[p.g].off ? p.g : 2); setShot(t => { const e = ease(Math.min(1, t / 4.6)); camTo(p.x - fx * bk + sx * 7 * (1 - e) - sx * 5 * e, g0 + lerp(h0, h1, e), p.z - fz * bk + sz * 7 * (1 - e) - sz * 5 * e, tx, ty, tz); });
     $('.cap .k').textContent = `${String(i + 1).padStart(2, '0')} / ${String(list.length).padStart(2, '0')}`; $('.cap .n').textContent = p.name; $('.cap .s').textContent = p.sub; $('.cap .g').textContent = [glassesTitle(p.g), fd ? fmtDate(fd.t) : ''].filter(Boolean).join(' · ');
-    veil.style.opacity = 0; await wait(500); $('.cap').classList.add('on'); await wait(3600); $('.cap').classList.remove('on'); veil.style.opacity = 1; await wait(900); }
+    let pw = $('.pols'); if (!pw) { pw = document.createElement('div'); pw.className = 'pols'; veil.after(pw); } const fg = document.createElement('figure'); fg.style.setProperty('--r', `${((i * 37) % 11) - 5}deg`); fg.innerHTML = `<img alt=""><figcaption></figcaption>`; fg.querySelector('img').src = polaroid(p.id); fg.querySelector('img').onerror = () => fg.remove(); fg.querySelector('figcaption').textContent = p.name; pw.appendChild(fg);/* (its polaroid lands on the pile and comes up) */
+    veil.style.opacity = 0; await wait(500); $('.cap').classList.add('on'); await wait(300); fg.classList.add('on'); try { sfx('rustle'); } catch (e) {} await wait(3300); $('.cap').classList.remove('on'); veil.style.opacity = 1; await wait(900); }
   $('.cap').classList.remove('on');
+  /* the polaroids of the walk, all on the table together for a moment (2026-12-26, the owner's brief: "the polaroid credits") */
+  { const F = [...cr.querySelectorAll('.pols figure')], n = F.length; if (n && !C.skip) { const cols = Math.min(5, n), rows = Math.ceil(n / cols); F.forEach((f, i) => { const r = Math.floor(i / cols), k = r === rows - 1 ? n - r * cols : cols; f.style.setProperty('--x', `${50 + (i % cols - (k - 1) / 2) * 17.5 + ((i * 13) % 5 - 2) * 0.5}%`); f.style.setProperty('--y', `${50 + (r - (rows - 1) / 2) * 27 + ((i * 7) % 5 - 2) * 0.6}%`); f.classList.add('on'); });
+      cr.classList.add('table'); await wait(6200); } const pw = $('.pols'); if (pw) { pw.style.transition = 'opacity 1.2s'; pw.style.opacity = 0; await wait(1200); pw.remove(); } cr.classList.remove('table'); }
   // 2 · Miko's numbers, over the whole city from up high
   setStyle(0); { const cx = 150, cz = 200; setShot(t => { const a = 0.6 + t * 0.03; camTo(cx + Math.cos(a) * 900, 420, cz + Math.sin(a) * 900, cx, 0, cz); }); }
   const items = [[`${exploreProgress().found}`, 'places'], [`${new Set(STATS.found.map(f => PLACES.find(p => p.id === f.id)?.g).filter(g => g != null)).size}`, 'glasses'], [(STATS.dist / 1000).toFixed(1), 'km'], [fmtDur(STATS.time), 'time'], [`${STATS.barks}`, 'barks'], [`${STATS.photos}`, 'photos'], [`${STATS.events.length}`, 'shows'], [`${ACH.filter(a => achieved(a.id)).length} / ${ACH.length}`, 'achievements']];

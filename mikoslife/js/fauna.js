@@ -1,5 +1,5 @@
 // ============================================================================
-//  MIKO — fauna: the neighbourhood's other dogs (all they ever say is WOOF), the monkeys lounging on Quai des
+//  MIKO — fauna: the neighbourhood's other dogs (they bark, no words), the monkeys lounging on Quai des
 //  Convoyeurs under the Port tower, and builders for still baby monkeys and bunnies.
 //  Every animal is rigid-skinned: each part rides one bone, and a whole herd shares one SkinnedMesh with one
 //  bone texture — one draw call for all the dogs, one for all the monkeys. Far animals pose less often.
@@ -129,9 +129,14 @@ function respawnDog(d,minD,maxD){if(d.lead){placeBehind(d);return;}
     Object.assign(d,{road:o.r,s,side,lat,dir:Math.random()<0.5?1:-1,state:'walk',timer:R(4,12),spd:0});d.pos.set(P[0],heightAt(P[0],P[1]),P[1]);d.yaw=d.tyaw=Math.atan2(P[2]*d.dir,P[3]*d.dir);
     for(const f of d.pack)placeBehind(f);return;}
   d.road=null;d.pos.set(1e5,0,1e5);d.retryT=1;for(const f of d.pack)f.pos.set(1e5,0,1e5);}
-function woof(d,dm){if(dm>30)return;const txt=Math.random()<0.35?'WOOF WOOF':'WOOF';say(d.pos.x,d.pos.y+d.top+0.32,d.pos.z,txt);d.woofT=R(4,8);d.jawT=txt.length>4?0.8:0.4;
+export function hear(d,x,z,wait){if(d.held||d.pos.x>1e4||d.hearT>0)return false;d.hearT=wait+2.6;d.hearW=wait;d.hearYaw=Math.atan2(x-d.pos.x,z-d.pos.z);return true;}/* (Step 4 signals: hornchain.js) */
+function hearBark(d,dm){const two=Math.random()<0.5;d.jawT=two?0.8:0.4;d.woofT=R(4,8);if(dm<60)audioQ.push(['bark',d.pos.x,d.pos.z]);}
+function woof(d,dm){if(dm>30)return;/* (2026-12-26, the owner: no more WOOF written over them: they bark, nothing is spelled out) */const two=Math.random()<0.35;d.woofT=R(4,8);d.jawT=two?0.8:0.4;
   if(barkSfxT<=0&&dm<22&&Math.random()<0.55){audioQ.push(['bark',d.pos.x,d.pos.z]);barkSfxT=R(2.5,4.5);}}
 function think(d,dt,dm,barked){
+  /* (2026-12-23, Step 4 signals, [New] the horn chain, hornchain.js: "a dog barks") a dog that heard something big (hear()) stops, turns to it and,
+     after its own moment, barks at it, then goes on its way */
+  if(d.hearT>0){d.hearT-=dt;if(d.hearW>0&&(d.hearW-=dt)<=0)hearBark(d,dm);d.spd=damp(d.spd,0,5,dt);d.yaw+=angDiff(d.yaw,d.hearYaw)*Math.min(1,dt*5);if(d.hearT<=0&&d.state==='greet')d.state='walk';return;}
   const near=dm<5&&Math.abs(dog.pos.y-d.pos.y)<2.5;
   if(d.state!=='greet'&&(near||(barked&&dm<25))){d.state='greet';d.timer=R(2.5,4.5);d.gsit=Math.random()<0.3;if(d.woofT<=0)woof(d,dm);}
   d.woofT-=dt;
@@ -195,7 +200,7 @@ function updateDogs(dt,t,barked){
     if(!show){if(d.fb)d.fb.hide();continue;}anyShown=true;
     d.pos.y=heightAt(d.pos.x,d.pos.z,d.pos.y+0.5);d.root.position.copy(d.pos);d.root.rotation.y=d.yaw;d.acc+=dt;
     if(d.fb&&d.fb.ready){const b=d.fb,K=PEOPLE.kits[b.kit],gr=d.state==='greet';d.jawT-=dt;
-      if(d.state==='sit'||(gr&&d.gsit&&d.spd<0.2))b.play('sit',dt);else if(gr&&d.jawT>0)b.play('bark',dt);else if(d.spd>1.35)b.play('run',dt,d.spd/(K.runStride*b.s));else if(d.spd>0.1)b.play('walk',dt,d.spd/(K.stride*b.s));else b.play(d.state==='sniff'?'sniff':'idle',dt);
+      if(d.state==='sit'||(gr&&d.gsit&&d.spd<0.2))b.play('sit',dt);else if((gr||d.hearT>0)&&d.jawT>0)b.play('bark',dt);/* (Step 4 signals: barking at the horn too) */else if(d.spd>1.35)b.play('run',dt,d.spd/(K.runStride*b.s));else if(d.spd>0.1)b.play('walk',dt,d.spd/(K.stride*b.s));else b.play(d.state==='sniff'?'sniff':'idle',dt);
       b.show(d.pos.x,d.pos.y,d.pos.z,d.yaw,dc);}
     else{const ivl=dc<28?1:dc<60?2:4;if((ff+d.i)%ivl===0){poseDog(d,t,d.acc);d.acc=0;}}
     if(dc<40)shadowAt(d.pos.x,d.pos.y,d.pos.z,d.B.W*2.8,(d.B.L+d.B.ry*2)*1.3,d.yaw);}

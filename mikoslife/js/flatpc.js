@@ -617,7 +617,6 @@ function miko(c, x, y, w, h, t) { c.save(); c.beginPath(); c.rect(x, y, w, h); c
   c.fillStyle = INK; ell(c, cx, hy + 5 * u, 5 * u, 3.6 * u); c.fill(); for (const e of [-1, 1]) { ell(c, cx + e * 11 * u, hy - 5 * u, 3 * u, 3.4 * u); c.fill(); }
   if (b > 0.2) { c.fillStyle = '#7a2a2a'; ell(c, cx, hy + 16 * u, 6 * u, 5 * u * b); c.fill(); }
   c.fillStyle = '#d8343c'; c.beginPath(); c.moveTo(cx - 24 * u, hy - 14 * u); c.quadraticCurveTo(cx, hy - 46 * u, cx + 24 * u, hy - 14 * u); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#f4efe6'; ell(c, cx, hy - 34 * u, 6 * u, 6 * u); c.fill(); c.stroke();
-  if (b > 0.3) txt(c, 'woof', cx + 30 * u, hy - 26 * u, `italic 600 ${13 * u}px Literata, Georgia, serif`, '#fff', 'left');
   c.restore(); c.lineWidth = 1; }
 const ZB = { tx: WX + 10, ty: BY + 10, tw: WW - 20, th: BH - 72, bar: WY + WH - 50 };/* the call's tile and its bar */
 const CALLB = [['Mute', 0], ['Video', 0], ['Bark  E', 'bark'], ['Leave  C', 'leave']];
@@ -745,7 +744,7 @@ function tmRun(cmd) { tmOut(PROMPT + ' ' + cmd, 1); const [a = '', ...rest] = cm
   else if (w === 'play') { btPlay(true); tmOut(`Playing at ${BT.bpm} BPM.`, 2); } else if (w === 'stop') { btPlay(false); tmOut('Stopped.'); }
   else if (w === 'bpm') { const n = parseInt(rest[0], 10); if (n) { BT.bpm = clamp(n, 60, 170); tmOut(`Tempo ${BT.bpm}.`, 2); } else tmOut(`Tempo ${BT.bpm}.`); }
   else if (w === 'todo' || (w === 'open' && /todo/.test(rest[0] || ''))) tmOut('- finish the lo-fi beat\n- buy dog treats\n- fix the mini game, Miko walks into the fountain\n- call mom', 0);
-  else if (w === 'bark' || w === 'woof') { tmOut('WOOF', 3); if (!recPlay('bark', { vol: 0.4 })) tone(700, 0.09, 0.04, 'square', 0, 420); dog.barkT = Math.max(dog.barkT || 0, 0.4); }
+  else if (w === 'bark' || w === 'woof') { if (!recPlay('bark', { vol: 0.4 })) tone(700, 0.09, 0.04, 'square', 0, 420); dog.barkT = Math.max(dog.barkT || 0, 0.4); }
   else if (w === 'sudo') tmOut('Nice try.', 3); else if (w === 'hi' || w === 'hello') tmOut('Hi.');
   else if (w === 'exit') { const P = PC.cur; if (P) closeWin(P); } else tmOut('not found: ' + a, 3); }
 const TMC = ['#d8d4e0', '#8a86a0', '#7ac860', '#f2c628', '#f0a0b8'];

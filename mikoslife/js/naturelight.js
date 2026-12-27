@@ -12,7 +12,7 @@
 import {THREE,S,Q,renderer,camera,hemi,NATU,NATL,VIBE} from './core.js';
 import {TREES,surfaceAt} from './world.js';
 
-const RES=512,SIZE=200,HALF=SIZE/2,MAXN=1800,LEAN=3.2;/* the map: 200 m a side (0.39 m a texel) round a point ahead of the camera; the sun's lean held to 3.2 (shade at most 3.2 times as long as the tree is high) */
+const RES=Q.gfx==='balanced'?512:1024,SIZE=200,HALF=SIZE/2,MAXN=1800,LEAN=3.2;/* the map: 200 m a side (0.2 m a texel, 2026-12-22: at 0.39 a trunk's shade came out in steps) round a point ahead of the camera; the sun's lean held to 3.2 (shade at most 3.2 times as long as the tree is high) */
 const rt=new THREE.WebGLRenderTarget(RES,RES,{type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,generateMipmaps:false});
 rt.texture.name='natCanopy';
 /* per tree: aT (x, z, its ground + 100, its crown's reach), aH (the crown's foot and top above the ground, a seed, how dense) */

@@ -169,10 +169,11 @@ function startCapture() { ensureRT(); const g = FP.group; place(); g.localToWorl
 function face(i) { const t0 = performance.now(), ch = scene.children, mw = scene.matrixWorldAutoUpdate, sm2 = renderer.shadowMap.autoUpdate, ac = renderer.autoClear, bg = scene.background,
     prev = renderer.getRenderTarget(), pf = renderer.getActiveCubeFace(), pml = renderer.getActiveMipmapLevel(), ca = renderer.getClearAlpha(); renderer.getClearColor(_cc);
   const L = PR.list; L.length = 0; L.push(FP.group); lightsNow(L); for (const o of PR.hide) o.visible = false;
-  try { scene.children = L; scene.matrixWorldAutoUpdate = false; renderer.shadowMap.autoUpdate = false; renderer.autoClear = true; scene.background = null; renderer.setClearColor(PR.col, 1);
+  const ob = scene.onBeforeRender;
+  try { scene.children = L; scene.onBeforeRender = () => {}; /* (2026-12-24: the once-a-frame steps hung on scene.onBeforeRender wait for the real picture: run in here, what they add to the scene went on this pass's own short list and was lost) */ scene.matrixWorldAutoUpdate = false; renderer.shadowMap.autoUpdate = false; renderer.autoClear = true; scene.background = null; renderer.setClearColor(PR.col, 1);
     renderer.setRenderTarget(PR.cube.renderTarget, i, 0); renderer.render(scene, PR.cams[i]); }
   catch (e) { console.warn('[shine] probe face', e); PR.fail = true; }
-  finally { scene.children = ch; scene.matrixWorldAutoUpdate = mw; renderer.shadowMap.autoUpdate = sm2; renderer.autoClear = ac; scene.background = bg; renderer.setClearColor(_cc, ca);
+  finally { scene.children = ch; scene.onBeforeRender = ob; scene.matrixWorldAutoUpdate = mw; renderer.shadowMap.autoUpdate = sm2; renderer.autoClear = ac; scene.background = bg; renderer.setClearColor(_cc, ca);
     for (const o of PR.hide) o.visible = true; renderer.setRenderTarget(prev, pf, pml); }
   PR.fms += performance.now() - t0; }
 function filter() { const t0 = performance.now(), prev = renderer.getRenderTarget(), pf = renderer.getActiveCubeFace(), pml = renderer.getActiveMipmapLevel();

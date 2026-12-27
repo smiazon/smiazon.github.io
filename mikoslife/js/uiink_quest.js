@@ -53,7 +53,7 @@ ${Q} #qcard .in{position:relative;padding:26px 46px 24px;background:var(--ek-she
 ${Q} #qcard.on .in{transform:rotate(-1deg)}
 ${Q} #qcard .in::before{content:'';position:absolute;inset:-6px;${EDGE};opacity:.85;pointer-events:none}
 ${Q} #qcard .in::after{content:'';position:absolute;inset:7px;border:1.2px solid rgba(42,36,28,.55);border-radius:2px;filter:url(#mkwob);pointer-events:none}
-${Q} #qcard .k{font:500 10px/1 var(--ek-sans,sans-serif);letter-spacing:.2em;opacity:.6}
+${Q} #qcard .k{font:500 13px/1 var(--ek-sans,sans-serif);letter-spacing:.06em;text-transform:none;opacity:.75}
 ${Q} #qcard .m{font:italic 300 44px/1.1 var(--ek-serif,serif);filter:url(#mkink)}
 ${Q} #qcard .l{height:1.6px;border-radius:1px;filter:url(#mkwob)}
 /* the gift slip: drawn round too */

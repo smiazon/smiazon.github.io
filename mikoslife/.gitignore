@@ -47,6 +47,8 @@ assets/home/
 # the text of The Anthropocene Reviewed for the flat's book reader (copyrighted: the owner's own copy, personal use only)
 data/book/
 assets/logos/
+# the Xbox 360 dashboard's UI sounds (a fan rip of Microsoft's, deckthemes.com NXE Dash UI pack: the owner's, personal use only, never published)
+assets/xbox360/
 assets/festival/backdrop_mx.jpg
 assets/art/guernica.jpg
 assets/art/demoiselles.jpg
@@ -56,3 +58,15 @@ assets/art/mirror.jpg
 assets/art/dream.jpg
 assets/art/doramaar.jpg
 assets/art/bluenude.jpg
+assets/desktops/
+
+# the owner's own songs for the console games (never published)
+data/console/games/*/music/own/
+console/games/*/music/own/
+
+# the dev screenshots (L in dev mode)
+/screenshots/
+
+# (banquitas: the crowd is partly the BBC archive and a concert roar, personal use only)
+data/console/games/banquitas/audio/crowd/
+console/games/banquitas/audio/crowd/

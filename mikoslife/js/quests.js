@@ -10,6 +10,7 @@
 //  Rewards go through js/inventory.js give(id) only.
 // ============================================================================
 import { S, THREE, scene, camera, clamp, damp, CYL, SPH, BOX } from './core.js';
+import { cardURL } from './cardarrow.js';
 import { heightAt, maskAt, M } from './world.js';
 import { camClear, camColAt } from './camcol.js';
 import { dog } from './actors.js';
@@ -32,7 +33,6 @@ if (QS.v !== 3) { QS.v = 3; if (QS.active) { QS.active.i = 0; QS.active.flags = 
 function save() { try { localStorage.setItem(KEY, JSON.stringify(QS)); } catch (e) {} }
 import('./save.js').then(m => m.onWipe && m.onWipe.push(() => { abort(); QS.done = {}; QS.failed = {}; QS.active = null; QS.flags = {}; QS.met = {}; QS.offered = {}; for (const f of FRIENDS.values()) { setMode(f.n.id, 'home'); place(f.n.id, f.n.home[0], f.n.home[1]); } })).catch(() => {});
 
-const TYPE_NAME = { linear: 'Linear', pearls: 'String of pearls', branching: 'Branching' };
 const useKey = () => { try { return keyLabel(keyOf('use')); } catch (e) { return 'X'; } };
 const nameOf = who => who === 'miko' ? 'Miko' : who === 'p' ? '' : (npcById(who) || {}).name || '';
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
@@ -177,8 +177,8 @@ function shotClear(dt) { const dx = _p.x - _l.x, dy = _p.y - _l.y, dz = _p.z - _
   _p.set(_l.x + dx * u, _l.y + dy * u, _l.z + dz * u); _p.y = Math.max(_p.y, heightAt(_p.x, _p.z) + 0.25); }
 async function cine(s, q, first) { let at = s.at ? s.at.slice() : spot({ p: s.p || [0, 0] }, q); const f = friend(q.npc);
   if (first && f) at = [f.x, f.z];/* (the opening shot finds the friend where it stopped her) */
-  else if (f && Math.hypot(f.x - at[0], f.z - at[1]) > 14) place(q.npc, at[0] + 1.2, at[1] + 1.2);
-  CN.clip = null; Object.assign(CN, { on: true, at, from: s.from, to: s.to, mv: s.move || null, t: 0, dur: s.dur || 3, fov: s.fov || 0, gy: heightAt(at[0], at[1]) });
+  else if (f && Math.hypot(f.x - at[0], f.z - at[1]) > 14) place(q.npc, at[0] + (s.up ? 0.9 : 1.2), at[1] + (s.up ? 0.6 : 1.2), s.up);
+  CN.clip = null; Object.assign(CN, { on: true, at, from: s.from, to: s.to, mv: s.move || null, t: 0, dur: s.dur || 3, fov: s.fov || 0, gy: s.up || heightAt(at[0], at[1]) });
   try { camColAt(at[0], CN.gy + 1.5, at[1]); } catch (e) {} lockMiko(true); S.cine = true; S.camOut = cineCam; document.body.classList.add('qcine'); if (s.lb !== false) barsEl.classList.add('on');
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   const sub = barsEl.querySelector('#qsub'); let len = s.dur || 3;
@@ -197,11 +197,11 @@ const spot = (s, q) => s.p ? at(q, s.p) : [s.x, s.z];
 /* a point some metres ahead of Miko on the route to the goal (the friend walks it, not through walls) */
 function leadPoint(x, z) { return () => { const rt = NV.routeAhead(); const d0 = Math.hypot(dog.pos.x - x, dog.pos.z - z); if (!rt || rt.length < 2 || d0 < 10) return [x, z];
   let acc = 0; for (let i = 1; i < rt.length; i++) { const a = rt[i - 1], b = rt[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (acc + l >= 5) { const k = (5 - acc) / l; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; } acc += l; } return [x, z]; }; }
-async function go(s, q) { const [x, z] = spot(s, q); objective(x, z, s.label); const id = s.npc || q.npc;
+async function go(s, q) { const [x, z] = spot(s, q); objective(x, z, s.label); const id = s.npc || q.npc; if (s.up) place(id, x + 0.9, z + 0.6, s.up);/* (up on a deck: the friend is there already) */
   if (s.mode === 'lead') setMode(id, 'lead', { lead: leadPoint(x, z), pace: s.pace });
   else if (s.mode === 'follow') setMode(id, 'follow');
-  else setMode(id, 'wait', { tgt: [x + 1.5, z + 1.5] });
-  await until(() => near(x, z, s.r || 8)); live(); clearObj(); setMode(id, 'face'); sfx('chime'); }
+  else setMode(id, 'wait', { tgt: s.up ? [x + 0.9, z + 0.6] : [x + 1.5, z + 1.5] });
+  await until(() => near(x, z, s.r || 8) && (!s.up || dog.pos.y > s.up - 1)); live(); clearObj(); setMode(id, 'face'); sfx('chime'); }
 
 // ---------------------------------------------------------------- the sneak: walk, never run. A lamp's cone on the ground for each watcher
 /* (2026-12-13, quests play pass: a watcher you can see, a night guard with a torch whose beam sweeps a little. Walk past the edge of
@@ -247,7 +247,7 @@ let toastT = 0;
 function toastLine(t) { const sb = barsEl.querySelector('#qsub'); sb.textContent = t; sb.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { if (!CN.on) sb.style.opacity = 0; }, 2600); }
 async function sub(t, s) { toastLine(t); await sleep(s); }
 function paintTrack() { const oq = !RUN && offerNow(), q = RUN && RUN.q || oq; trackEl.classList.toggle('on', !!q && !TK.on); if (!q) return; const col = TYPE_COL[q.type];
-  trackEl.querySelector('.h i').style.background = col; trackEl.querySelector('.h span').textContent = TYPE_NAME[q.type]; trackEl.querySelector('.ti').textContent = q.title;
+  trackEl.querySelector('.h i').style.background = col; trackEl.querySelector('.h span').textContent = (npcById(q.npc) || {}).name || ''; trackEl.querySelector('.ti').textContent = q.title;
   let o = '', n = ''; if (oq) o = esc(oq.goal || ''); else if (RUN.find) { o = RUN.find.filter(it => !it.got).map(it => it.what).slice(0, 3).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('<br>'); n = RUN.find.filter(it => it.got).length + ' / ' + RUN.find.length; } else if (RUN.line) { o = esc(RUN.line); n = RUN.count || ''; } else if (RUN.obj && RUN.obj.label) o = esc(RUN.obj.label.charAt(0).toUpperCase() + RUN.obj.label.slice(1));
   trackEl.querySelector('.o').innerHTML = o; trackEl.querySelector('.n').textContent = n; }
 async function card(top, main, col, s = 4.2) { cardEl.style.setProperty('--qc', col); cardEl.querySelector('.k').textContent = top; cardEl.querySelector('.m').textContent = main; cardEl.classList.add('on'); await sleep(s); cardEl.classList.remove('on'); await sleep(1.2); }
@@ -255,7 +255,8 @@ async function gift(id, q) { const nm = (ITEMS[id] || {}).name || id; try { invG
   giftEl.style.setProperty('--qc', TYPE_COL[q.type]); giftEl.querySelector('.m').textContent = nm; giftEl.classList.add('on'); sfx('unlock'); await sleep(3.2); giftEl.classList.remove('on'); }
 
 // ---------------------------------------------------------------- the runner
-async function steps(list, q, top) { for (let i = top ? (QS.active.i || 0) : 0; i < list.length; i++) { live(); const s = list[i]; if (top) { QS.active.i = i; save(); }
+async function steps(list, q, top) { if (top) for (const s of list.slice(0, QS.active.i || 0)) if (s.set) await play(s, q);/* (picked up again after a reload: what stood there stands again) */
+  for (let i = top ? (QS.active.i || 0) : 0; i < list.length; i++) { live(); const s = list[i]; if (top) { QS.active.i = i; save(); }
     switch (s.t) {
       case 'talk': { const nx = await talk(s, q); if (nx) { const j = list.findIndex(o => o.label === nx); if (j >= 0) { i = j - 1; continue; } } break; }
       case 'goto': await go(s, q); break;
@@ -275,7 +276,7 @@ async function runQuest(q) { if (RUN) return; RUN = { q, alive: true, flags: (QS
   const f = friend(q.npc); if (f && distMiko(f) > 20) { const b = behind(4); place(q.npc, b[0], b[1]); }
   try { if (!q.auto && !QS.active.i && Math.hypot(dog.pos.x - q.start[0], dog.pos.z - q.start[1]) > 25) await go({ p: [0, 0], r: 9, mode: 'lead', label: q.goal }, q);/* (begun far from its start: the friend takes her there first) */
     await steps(q.beats, q, true); QS.done[q.id] = RUN.ending || 'one'; delete QS.offered[q.id]; QS.active = null; save(); clearObj(); RUN.q = null; paintTrack();
-    await card(TYPE_NAME[q.type], RUN.card || q.title, TYPE_COL[q.type]);
+    await card((npcById(q.npc) || {}).name || '', RUN.card || q.title, TYPE_COL[q.type]);
   } catch (e) { if (e instanceof Fail) { QS.failed[q.id] = true; QS.active = null; save(); clearObj(); RUN.q = null; paintTrack(); await card(q.title, 'Not this time', '#8a8a94', 3.2).catch(() => {}); }
     else if (!(e instanceof Abort)) console.error('[quests]', e); }
   finally { for (const K of RUN.kept || []) K.done(); setMode(q.npc, 'home'); RUN = null; paintTrack(); } }
@@ -367,7 +368,7 @@ let mk = null, mcard = null, cardQ = null;
 S.questMap = (P, V) => { const wrap = document.getElementById('mapwrap'); if (!wrap) return; if (!mk || !mk.isConnected) { mk = document.createElement('div'); mk.id = 'qmarks'; wrap.appendChild(mk); }
   if (!mcard || !mcard.isConnected) { mcard = document.createElement('div'); mcard.id = 'qmapcard'; (document.getElementById('map') || wrap).appendChild(mcard); for (const ev of ['pointerdown', 'click', 'wheel']) mcard.addEventListener(ev, e => e.stopPropagation()); }
   if (S.indoor && document.getElementById('map').classList.contains('inplan')) { mk.innerHTML = ''; return; }
-  const list = marks(), key = list.map(m => m.q.id + m.kind).join(); if (mk.dataset.k !== key) { mk.dataset.k = key; mk.innerHTML = list.map((m, i) => `<button class="${m.kind}" data-q="${m.q.id}" style="--qc:${TYPE_COL[m.q.type]}" title="${esc(m.q.title)}"><i></i></button>`).join('');
+  const list = marks(), key = list.map(m => m.q.id + m.kind).join(); if (mk.dataset.k !== key) { mk.dataset.k = key; mk.innerHTML = list.map((m, i) => `<button class="${m.kind}" data-q="${m.q.id}" style="--qc:${TYPE_COL[m.q.type]};--qi:url(${cardURL(TYPE_COL[m.q.type])})" title="${esc(m.q.title)}"><i></i></button>`).join('');
     mk.querySelectorAll('button').forEach(b => { for (const ev of ['pointerdown', 'dblclick']) b.addEventListener(ev, e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); const q = questById(b.dataset.q), m = marks().find(o => o.q === q); openCard(q); if (m && m.kind !== 'done') showRoute(m.x, m.z, m.kind === 'now' && RUN && RUN.obj ? RUN.obj.label : q.goal); }); }); }
   const bs = mk.querySelectorAll('button'); list.forEach((m, i) => { const [x, y] = P(m.x, m.z), b = bs[i]; if (b) { b.style.left = x.toFixed(1) + 'px'; b.style.top = y.toFixed(1) + 'px'; } });
   if (cardQ && !document.getElementById('map').classList.contains('open')) closeCard(); };
@@ -378,7 +379,7 @@ function openCard(q) { if (!q || !mcard) return; cardQ = q; const n = npcById(q.
   const st = now ? (RUN.obj && RUN.obj.label ? 'Now: ' + RUN.obj.label : 'Now') : done ? 'Done' : failed ? 'Not this time' : QS.offered[q.id] ? q.goal : n.name + ' is waiting';
   mcard.style.setProperty('--qc', col);
   { const w = document.getElementById('mapwrap'), m = mcard.offsetParent || document.getElementById('map'); if (w && m) { const wr = w.getBoundingClientRect(), mr = m.getBoundingClientRect(); mcard.style.left = (wr.left - mr.left + 18).toFixed(0) + 'px'; mcard.style.top = (wr.bottom - mr.top - 22).toFixed(0) + 'px'; } }/* (pinned in the map's own lower corner: never over the carnet) */
-  mcard.innerHTML = `<button class="x">×</button><div class="ty">${TYPE_NAME[q.type]}</div><h3>${esc(q.title)}</h3><div class="who">${esc(n.name)}, ${esc(n.species)}</div><div class="story">${esc(q.hook || '')}</div><div class="st">${esc(st)}</div>${done ? `<div class="story">${esc(n.story)}</div>` : ''}${now && RUN.obj ? '<button class="go">Route</button>' : ''}`;
+  mcard.innerHTML = `<button class="x">×</button><h3>${esc(q.title)}</h3><div class="who">${esc(n.name)}, ${esc(n.species)}</div><div class="story">${esc(q.hook || '')}</div><div class="st">${esc(st)}</div>${done ? `<div class="story">${esc(n.story)}</div>` : ''}${now && RUN.obj ? '<button class="go">Route</button>' : ''}`;
   mcard.querySelector('.x').onclick = closeCard; const g = mcard.querySelector('.go'); if (g) g.onclick = () => { try { NV.setObjective({ x: RUN.obj.x, z: RUN.obj.z, label: RUN.obj.label }); } catch (e) {} closeCard(); };
   mcard.classList.remove('on'); void mcard.offsetWidth; mcard.classList.add('on'); try { sfx('rustle'); } catch (e) {} }
 function closeCard() { cardQ = null; mcard && mcard.classList.remove('on'); }

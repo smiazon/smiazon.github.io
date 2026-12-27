@@ -13,11 +13,11 @@ import {THREE,S,camera,R,clamp,angDiff,PI,TAU,solidAt,VIBE} from './core.js';
 import {dog,people,sayP,talk} from './actors.js';
 import {Body,PEOPLE,SHOWN,seeded,LIFE,FLAT,STROLLER,STROLLC} from './people.js';
 import {flatLook,flatHas} from './chars2d.js';
-import {heightAt,maskAt,M,npcBody,zoneAt,waterYAt} from './world.js';
+import {heightAt,maskAt,M,npcBody,zoneAt,waterYAt,onTrack} from './world.js';
 import {camRay,camColReady} from './camcol.js';
 import {MODEL_LIST} from './models.js';
 import {CLK} from './daytime.js';
-import {lineAt} from './lines.js';
+import {lineAt} from './lines.js';import {poem} from './poems.js';
 import {Q} from './quality.js';
 import {seatAt} from './performers.js';
 import {behindFace} from './society.js';
@@ -319,7 +319,8 @@ const SAID=new Map();let SN=0;
 const leastSaid=(pool,b)=>{let best=null,bt=1e9;for(const t of pool){if(t===b._said&&pool.length>1)continue;const w=SAID.get(t)??-99;if(w<bt){bt=w;best=[t];}else if(w===bt)best.push(t);}const t=pick(best);SAID.set(t,++SN);b._said=t;return t;};
 function festLine(b,bump){if(b._fk===undefined)b._fk=FESTK[hsh((b.sid||++SID)*31+7)%FESTK.length];
   const pool=bump?BUMPL.concat(FESTL[b._fk]):dog.speed<0.3&&Math.random()<0.15?FESTL.dog:FESTL[b._fk].concat(FESTL.all);return leastSaid(pool,b);}/* (a fan never repeats their own last line; the crowd's least lately heard comes next) */
-function lineFor(b,bump){if(b.soc&&LIFE.line){const t=LIFE.line(b,bump);if(t)return t;}/* (a resident of the town's society, society.js: their own role's lines, by what they're doing, the hour, the weather, the place) */const k=actOf(b);if(k==='festival')return festLine(b,bump);if(k==='crowd')return leastSaid(bump?BUMPL:LINES.crowd.a.concat(FESTL.all,FESTL.critic),b);/* (any show's audience: the concert's common lines too) */if(bump&&Math.random()<0.6)return leastSaid(BUMPL,b);const L=LINES[k];if(!L||k==='walker'||Math.random()<0.22)return lineAt(b.px,b.pz);
+/* (2026-12-25, the owner: "the most beautiful postive poetic inspiring thing", by their trade, what they do and the street: poems.js. S.plainTalk = true gives the plain talk back) */
+function lineFor(b,bump){if(!S.plainTalk){const r=b.soc&&LIFE.who?LIFE.who(b):null,t=poem(b,{bump,act:actOf(b),group:r&&r.group,x:b.px,z:b.pz,h:CLK.h,sea:LIFE.sea?LIFE.sea():''});if(t)return t;}if(b.soc&&LIFE.line){const t=LIFE.line(b,bump);if(t)return t;}/* (a resident of the town's society, society.js: their own role's lines, by what they're doing, the hour, the weather, the place) */const k=actOf(b);if(k==='festival')return festLine(b,bump);if(k==='crowd')return leastSaid(bump?BUMPL:LINES.crowd.a.concat(FESTL.all,FESTL.critic),b);/* (any show's audience: the concert's common lines too) */if(bump&&Math.random()<0.6)return leastSaid(BUMPL,b);const L=LINES[k];if(!L||k==='walker'||Math.random()<0.22)return lineAt(b.px,b.pz);
   const pool=[...(L[hourKey()]||[]),...(L[hourKey()]||[]),...(L.a||[])];if(!pool.length)return lineAt(b.px,b.pz);
   let best=null,bt=1e9;for(const t of pool){const w=SAID.get(t)??-99;if(w<bt){bt=w;best=[t];}else if(w===bt)best.push(t);}const t=pick(best);SAID.set(t,++SN);return t;}
 /* the gesture instead of a line: by what they're doing */
@@ -337,7 +338,7 @@ const roadOn=(x0,z0,x1,z1)=>{const d=hyp(x1-x0,z1-z0),n=Math.ceil(d/0.9);let k=0
 const pathOk=(x0,z0,x1,z1)=>{const d=hyp(x1-x0,z1-z0),n=Math.ceil(d/0.9);for(let i=1;i<n;i++){const x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n,m=maskAt(x,z);if(m===M.BLD||m===M.WATER||npcBody(x,z))return false;}return true;};
 /* what kind of place a point is, and which way someone there would face */
 const DIRS=[...Array(12)].map((_,i)=>[Math.sin(i*TAU/12),Math.cos(i*TAU/12)]);
-function classify(x,z){if(!open(x,z))return null;const m=maskAt(x,z);let wat=-1,bld=-1,road=-1,bOpp=false;
+function classify(x,z){if(!open(x,z)||onTrack(x,z))return null;/* (2026-12-26: nobody settles on the railway) */const m=maskAt(x,z);let wat=-1,bld=-1,road=-1,bOpp=false;
   for(let i=0;i<12;i++){const [dx,dz]=DIRS[i];for(const r of [1.2,2.4,3.6]){const c=maskAt(x+dx*r,z+dz*r);if(c===M.WATER&&wat<0&&r<=2.4)wat=i;if(c===M.BLD&&bld<0&&r<=1.2)bld=i;if(c===M.ROAD&&road<0&&r<=2.4)road=i;}}
   if(bld>=0){const [dx,dz]=DIRS[bld];for(let r=2;r<6;r+=1)if(maskAt(x-dx*r,z-dz*r)===M.BLD)bOpp=true;}
   const face=i=>Math.atan2(DIRS[i][0],DIRS[i][1]);
@@ -415,7 +416,7 @@ function spawn(direct){const a0=performance.now();let x,z,cl,bench=null;
   if(!cl){x=dog.pos.x+Math.sin(t)*rr;z=dog.pos.z+Math.cos(t)*rr;cl=classify(x,z);if(!cl)return false;if(cl.x!==undefined){x=cl.x;z=cl.z;}if(SITS.some(s=>hyp(s.x-x,s.z-z)<7))return false;}
   const C=ACTS.filter(a=>fits(a,cl.p));if(!C.length)return false;let tw=0;for(const a of C)tw+=a.w;let u=Math.random()*tw,a=C[0];for(const c of C){u-=c.w;if(u<=0){a=c;break;}}
   const n=bench?Math.min(a.n[1],a.front?1:3):a.n[0]+Math.floor(Math.random()*(a.n[1]-a.n[0]+1));const L=layout(a,n,x,z,cl.yaw+(a.fw?PI:0),bench);/* (fw: facing the wall, a window cleaner) */
-  for(const p of L){if(!p.seat&&(!open(p.x,p.z)||!dryAt(p.x,p.z)||behindFace(p.x,p.z)))return false;/* (2026-12-21: and not behind a dressed front, which stands out past its footprint) */for(const b of SHOWN)if(hyp(b.px-p.x,b.pz-p.z)<0.55)return false;}
+  for(const p of L){if(!p.seat&&(!open(p.x,p.z)||onTrack(p.x,p.z)||!dryAt(p.x,p.z)||behindFace(p.x,p.z)))return false;/* (2026-12-21: and not behind a dressed front, which stands out past its footprint) */for(const b of SHOWN)if(hyp(b.px-p.x,b.pz-p.z)<0.55)return false;}
   const way=direct?null:wayOff(x,z,false);if(!direct&&(!way||way[2]))return false;/* (nowhere to come from unseen: not here, not now) */
   const s={a,x,z,yaw:cl.yaw,pl:cl.p,y:heightAt(x,z),t:0,dur:a.dur?R(a.dur[0],a.dur[1]):R(70,260),mem:[],bench,st:'on'};if(bench)bench.used=s;
   L.forEach((p,i)=>{const ro=a.r[Math.min(i,a.r.length-1)],b=mkBody(a,ro);const m={b,ro,i,p,own:1,y:p.seat?p.seat[1]:heightAt(p.x,p.z),cs:Array.isArray(ro.c)?ro.c:[ro.c],ci:Math.floor(Math.random()*9),cT:R(5,14),st:'on',x:p.x,z:p.z,yaw:p.yaw,wait:i*R(0.4,0.9)};
@@ -526,7 +527,7 @@ function scanTalk(dt){coolT-=dt;scanT-=dt;if(scanT>0)return;scanT=0.1;cand=null;
   const ok=document.body.classList.contains('playing')&&!S.indoor&&!S.fly&&!dog.ride&&!S.camOut&&!S.menuOpen&&!S.cine;if(!ok)return;
   if((pmT-=0.1)<=0){pmT=2;for(const p of people)if(p&&p.bd)PMAP.set(p.bd,p);}
   const fx=Math.sin(dog.yaw),fz=Math.cos(dog.yaw);let bs=1e9;
-  for(const b of SHOWN){if(!b.h||!b.h.kit.human||b.px===undefined)continue;const dx=b.px-dog.pos.x,dz=b.pz-dog.pos.z;if(Math.abs(dx)>2.6||Math.abs(dz)>2.6)continue;const d=hyp(dx,dz);if(d>2.4||Math.abs(b.py-dog.pos.y)>1.6)continue;
+  for(const b of SHOWN){if(!b.h||!b.h.kit.human||b.px===undefined)continue;const dx=b.px-dog.pos.x,dz=b.pz-dog.pos.z;if(Math.abs(dx)>2.6||Math.abs(dz)>2.6)continue;const d=hyp(dx,dz);if(d>2.4||d>(S.wildNear||9)||Math.abs(b.py-dog.pos.y)>1.6)continue;/* (a wild animal nearer than they are answers X first: wildtalk.js) */
     const f=(dx*fx+dz*fz)/Math.max(d,1e-3),sc=d-f*0.8;if(f<-0.3&&d>1.1)continue;if(sc<bs){bs=sc;cand=b;}
     /* a bump: a little startle, then a smile or a word (the walkers have theirs in actors.js) */
     if(d<0.75&&(dog.speed>0.35||dog.mv)&&!(b._bT>T)&&!personOf(b)){b._bT=T+5;b.rk=pick(['laugh','wave','shrug']);b.rT=2.4;

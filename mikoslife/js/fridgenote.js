@@ -12,7 +12,7 @@ import { addInteraction, goTo } from './flatact.js';
 import { AU, recPlay } from './audio.js';
 
 export const NOTE = { u: 4.42, y: 1.08, v: 2.304, st: [4.42, 2.78], mesh: null, open: false, t: 0, read: 0 };
-const LINES = ['At work', 'Be good', 'Back tonight']/* (2026-12-13, the owner: they never end a line with a period) */, SIG = 'M + E';
+const LINES = ['We left you the sun', 'It moves, so follow it', 'Home when the lamps', 'come on']/* (2026-12-26, the owner's story: "reads a poetic note on the fridge"; 2026-12-13: they never end a line with a period) */, SIG = 'M + E';
 const HAND = '"Caveat", "Bradley Hand", "Segoe Print", cursive';
 /* the hand font: Google Fonts' Caveat, asked for once */
 if (!document.querySelector('link[data-caveat]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.caveat = '1'; l.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap'; document.head.appendChild(l); }
@@ -26,9 +26,9 @@ function paint(cv) {
   q.strokeStyle = 'rgba(90,120,170,.28)'; q.lineWidth = 2; for (let y = 120; y < H - 20; y += 62) { q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); }/* (ruled, torn off a pad) */
   q.strokeStyle = 'rgba(200,80,80,.3)'; q.beginPath(); q.moveTo(46, 0); q.lineTo(46, H); q.stroke();
   q.fillStyle = '#e4ddcc'; for (let x = 0; x < W; x += 12) { q.beginPath(); q.arc(x + 6, 0, 5 + (x * 7 % 4), 0, Math.PI); q.fill(); }
-  q.fillStyle = q.strokeStyle = '#23263a'; q.textBaseline = 'alphabetic'; q.font = `700 64px ${HAND}`;
+  q.fillStyle = q.strokeStyle = '#23263a'; q.textBaseline = 'alphabetic'; q.font = `700 50px ${HAND}`;
   LINES.forEach((t, i) => { q.save(); q.translate(64, 112 + i * 62); q.rotate(-0.02 + i * 0.012); q.fillText(t, 0, 0); q.restore(); });
-  q.font = `700 70px ${HAND}`; q.fillText(SIG, 150, 112 + 3 * 62 + 18); q.lineWidth = 5; q.lineCap = q.lineJoin = 'round'; heart(q, 340, 112 + 3 * 62 - 4, 26);
+  q.font = `700 70px ${HAND}`; q.fillText(SIG, 150, 112 + 4 * 62 + 18); q.lineWidth = 5; q.lineCap = q.lineJoin = 'round'; heart(q, 340, 112 + 4 * 62 - 4, 26);
 }
 function build() {
   if (NOTE.mesh || !APT.group || !FURN.built) return; const FY = APT.fy || 0, g = new THREE.Group(); g.name = 'fridgenote';
@@ -51,7 +51,7 @@ const css = document.createElement('style'); css.textContent = `
 #fnote.on .sheet{transform:rotate(-1.6deg)}
 #fnote .sheet::before{content:'';position:absolute;left:min(40px,8.4vw);top:0;bottom:0;border-left:1px solid rgba(200,80,80,.3)}
 #fnote .pin{position:absolute;left:50%;top:-10px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:#c8382a;box-shadow:0 2px 3px rgba(0,0,0,.3)}
-#fnote .h{margin:0;font:700 min(46px,9.4vw)/1.0 "Caveat",cursive;letter-spacing:.005em}
+#fnote .h{margin:0;font:700 min(37px,7.5vw)/1.25 "Caveat",cursive;letter-spacing:.005em}
 #fnote .h span{display:block;height:calc(min(380px,78vw)*.121);transform-origin:left}
 #fnote .h span:nth-child(2){transform:rotate(.8deg)}#fnote .h span:nth-child(3){transform:rotate(-.6deg)}
 #fnote .sig{margin:0 0 0 22%;font:700 min(50px,10vw)/1 "Caveat",cursive;display:flex;align-items:center;gap:.3em}

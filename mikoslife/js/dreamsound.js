@@ -81,6 +81,18 @@ function radio(n) {
   if (!r) { try { const src = c.createMediaElementSource(el); src.connect(AU.gate || c.destination); r = { src }; D.cap.set(el, r); } catch (e) { return; } }
   if (!r.wet || r.n !== n) { r.wet = c.createGain(); r.wet.gain.value = 1; r.src.connect(r.wet); r.wet.connect(n.inp); r.n = n; (n.rad = n.rad || []).push(r); }
 }
+/* the zoomie (zoomie.js): at a full run the station thins to its hats and its snare, 0 is the station as it is. The two filters are put in at
+   the first run and stay (at 10 Hz they touch nothing) */
+export function radioThin(k) {
+  const el = radioEl(), c = AU.ctx; if (!el || !c || c.state !== 'running') return;
+  let r = D.cap.get(el); if (!(r && r.hp) && k < 0.02) return;
+  const to = AU.gate || c.destination;
+  if (!r) { try { const src = c.createMediaElementSource(el); src.connect(to); r = { src }; D.cap.set(el, r); } catch (e) { return; } }
+  if (!r.hp) { r.hp = [0, 1].map(() => { const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 10; f.Q.value = 0.6; return f; });
+    try { r.src.disconnect(to); } catch (e) {} r.src.connect(r.hp[0]); r.hp[0].connect(r.hp[1]); r.hp[1].connect(to); r.hz = 10; }
+  const hz = 10 * Math.pow(200, Math.min(1, k)); if (Math.abs(hz - r.hz) < r.hz * 0.02) return; r.hz = hz;
+  for (const f of r.hp) f.frequency.setTargetAtTime(hz, c.currentTime, 0.08);
+}
 /* each frame: k is how far into the dream the sound is, 0 to 1 (dream.js) */
 export function dreamSound(k, dt) {
   const c = AU.ctx; if (!c || !AU.master || !AU.lp) return;

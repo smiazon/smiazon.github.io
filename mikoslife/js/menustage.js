@@ -223,7 +223,7 @@ window.__inkDone = () => { window.__ldStep('done'); if (!ST.send || ST.mode !== 
 /* the choice made (boot): the menu's ink lifts and the loading line begins from nothing */
 export function stageLoad() { if (ST.send) ST.send({ k: 'load' }); if (ST.wrap) ST.wrap.classList.add('ld'); tipsGo(); }
 /* the tips: short, true whatever the keys are bound to, never the same twice in a row */
-const TIPS = ['Lost? Sniff and follow your nose.', 'Sit still. Shy ones come closer.', 'Find places, earn new glasses.', 'Long way? Take the Métro.', 'Stuck? Esc, then Stuck.', 'Photos go in the album.'];
+const TIPS = ['Lost? Sniff and follow your nose.', 'Sit still. Shy ones come closer.', 'Find places, earn new glasses.', 'Long way? Take the Métro.', 'Stuck? Esc, then Get unstuck.', 'Photos go in the album.'];
 function tipsGo() {
   const w = ST.wrap; if (!w || w.querySelector('.mtip')) return; const el = document.createElement('div'); el.className = 'mtip'; el.setAttribute('aria-live', 'off'); w.appendChild(el);
   let i = Math.floor(Math.random() * TIPS.length);

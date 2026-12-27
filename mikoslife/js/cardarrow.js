@@ -1,0 +1,25 @@
+/* The cardboard arrow (2026-12-25, the owner: "the little crystal indicating where things are and waypoints it should look more diy and hand made"): its outline and its
+   painted face, one drawing for the marker in the world (nav.js) and, small, for the marks on the maps (2026-12-26: "map markers matched to the cardboard arrow") */
+export const CUT = [[-0.21, 0.56], [-0.02, 0.6], [0.2, 0.55], [0.235, 0.3], [0.215, 0.06], [0.33, 0.085], [0.5, 0.05], [0.4, -0.13], [0.26, -0.34], [0.12, -0.55], [0.02, -0.71], [-0.09, -0.58], [-0.25, -0.36], [-0.38, -0.15], [-0.51, 0.02], [-0.35, 0.075], [-0.22, 0.05], [-0.24, 0.28]];
+const TAU = Math.PI * 2, PI = Math.PI, W = 384, H = 480, X = x => (x / 1.2 + 0.5) * W, Y = y => H - (y / 1.5 + 0.54) * H;
+/* its face: brown card, paint laid on with a wide brush that misses the edges, the paw or the star, stitches, tape. small: for a mark 30 px high, bigger shapes, no stitches */
+export function cardFace(hex, own, small) { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); let sd = own ? 77 : 31; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#b98d5c'; g.fillRect(0, 0, W, H); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '90,60,32' : '226,190,140'},${0.05 + R() * 0.12})`; g.fillRect(R() * W, R() * H, 4 + R() * 26, 1 + R() * 1.6); } for (let x = 0; x < W; x += 11) { g.fillStyle = 'rgba(70,45,22,.07)'; g.fillRect(x, 0, 3, H); }
+  const path = (k, j) => { g.beginPath(); CUT.forEach(([x, y], i) => { const a = X(x * k + (R() - 0.5) * j), b = Y((y + 0.06) * k - 0.06 + (R() - 0.5) * j); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath(); };
+  g.save(); path(small ? 0.8 : 0.87, 0.02); g.clip(); g.fillStyle = hex; g.globalAlpha = 0.93; g.fillRect(0, 0, W, H); g.globalAlpha = 1; for (let i = 0; i < 95; i++) { g.strokeStyle = `rgba(${R() < 0.55 ? '255,255,255' : '20,22,60'},${0.04 + R() * 0.12})`; g.lineWidth = 2 + R() * 7; const y = R() * H; g.beginPath(); g.moveTo(-10, y); g.bezierCurveTo(W * 0.3, y + R() * 16 - 8, W * 0.7, y + R() * 16 - 8, W + 10, y + R() * 22 - 11); g.stroke(); } g.restore();
+  if (!small) { g.strokeStyle = '#fdf6e6'; g.lineWidth = 4.5; g.lineCap = 'round'; g.setLineDash([15, 12]); path(0.75, 0.008); g.stroke(); g.setLineDash([]); }/* the stitches */
+  g.fillStyle = g.strokeStyle = '#fffaf0'; g.lineJoin = 'round'; const q = small ? 1.45 : 1, bl = (x, y, a, b, r) => { g.beginPath(); g.ellipse(X(x * q), Y((y + 0.08) * q - 0.08), a * q, b * q, r, 0, TAU); g.fill(); };
+  if (own) { g.beginPath(); for (let i = 0; i < 11; i++) { const a = i * PI / 5 - PI / 2 + 0.08, r = ((i % 2 ? 24 : 56) + (R() - 0.5) * 7) * (small ? 1.3 : 1); g.lineTo(X(0) + Math.cos(a) * r, Y(-0.06) + Math.sin(a) * r); } g.fill(); g.lineWidth = 7; g.stroke(); }
+  else { bl(0.005, -0.15, 37, 30, 0.06); bl(-0.015, -0.12, 24, 26, 0); bl(-0.15, 0.0, 13, 18, -0.5); bl(-0.055, 0.07, 13, 20, -0.12); bl(0.06, 0.072, 13, 19, 0.16); bl(0.15, 0.0, 13, 17, 0.52); }
+  g.save(); g.translate(X(0), Y(0.47)); g.rotate(-0.07); g.fillStyle = 'rgba(250,240,205,.9)'; g.fillRect(-66, -17, 132, 34); g.fillStyle = 'rgba(214,72,60,.55)'; for (let x = -58; x < 62; x += 20) { g.beginPath(); g.arc(x, 0, 4.6, 0, TAU); g.fill(); } g.restore();/* the tape */
+  return c; }
+/* the small one, cut out along its outline, its card edge showing, a soft shadow on the page. The point is at (0.5167, 0.9425) of the picture */
+export const TIP = [0.5167, 0.9425], ICON_W = 96, ICON_H = 120; const IC = new Map();
+export function cardIcon(hex, own) { const k = hex + (own ? '*' : ''); let c = IC.get(k); if (c) return c; const f = cardFace(hex, own, true), m = document.createElement('canvas'); m.width = W; m.height = H; const g = m.getContext('2d');
+  const out = () => { g.beginPath(); CUT.forEach(([x, y], i) => { const a = X(x), b = Y(y) + (0.0); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath(); };
+  g.save(); g.shadowColor = 'rgba(40,26,12,.5)'; g.shadowBlur = 14; g.shadowOffsetX = 5; g.shadowOffsetY = 7; out(); g.fillStyle = '#6d4a2a'; g.fill(); g.restore();
+  g.save(); g.translate(-3, -5); out(); g.clip(); g.drawImage(f, 0, 0); g.restore(); g.save(); g.translate(-3, -5); out(); g.lineJoin = 'round'; g.strokeStyle = '#e3c394'; g.lineWidth = 5; g.stroke(); g.restore(); out(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(43,30,18,.85)'; g.lineWidth = 6; g.stroke();
+  c = document.createElement('canvas'); c.width = ICON_W * 2; c.height = ICON_H * 2; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(m, 0, 0, c.width, c.height); IC.set(k, c); return c; }
+/* drawn with its point on (x, y); h: its height on the page; tilt: a small lean, as pinned by hand */
+export function drawCard(g, x, y, h, hex, own, tilt = 0) { const w = h * ICON_W / ICON_H; g.save(); g.translate(x, y); if (tilt) g.rotate(tilt); g.drawImage(cardIcon(hex, own), -w * TIP[0], -h * TIP[1], w, h); g.restore(); }
+const URLS = new Map(); export function cardURL(hex, own) { const k = hex + (own ? '*' : ''); let u = URLS.get(k); if (!u) URLS.set(k, u = cardIcon(hex, own).toDataURL('image/png')); return u; }

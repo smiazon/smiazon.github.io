@@ -12,6 +12,7 @@ import { S, camera } from './core.js';
 import { heightAt } from './world.js';
 import { camClear, camColAt } from './camcol.js';
 import { setRadioDuck } from './radio.js';
+import { audioQ } from './actors.js';
 import { LORE } from './discovery.js';/* (where the place itself stands: the tilt up at the end looks at it) */
 
 const css = document.createElement('style'); css.textContent = `
@@ -45,6 +46,10 @@ function cam(c, dt) {
     const e = ease(Math.min(1, t / R.s1));
     P = L3([d.x - f[0] * 2.1 + r[0] * 0.75, d.y + 1.05, d.z - f[1] * 2.1 + r[1] * 0.75], [d.x - f[0] * 1.35 + r[0] * 0.55, d.y + 0.85, d.z - f[1] * 1.35 + r[1] * 0.55], e);
     Lk = [C[0], C[1] - 0.05, C[2]]; fov = lerp(46, 40, e); k = 0;
+  } else if (R.s1 < 1.5) {/* 2, a find's three seconds (2026-12-26): low and a step back, all three of them in, the place behind; 3: up to it */
+    const u = Math.min(1, (t - R.s1) / Math.max(1, T - R.s1 + fade)), a = lerp(0.42, 0.12, ease(u)), sit = M.m && M.m.pose === 'sit', rad = lerp(sit ? 3.4 : 4.1, sit ? 3.1 : 3.8, u), ly = y + (sit ? 0.62 : 0.98);
+    P = [C[0] + (-f[0] * Math.cos(a) + r[0] * Math.sin(a)) * rad, y + (sit ? 0.75 : 0.85), C[2] + (-f[1] * Math.cos(a) + r[1] * Math.sin(a)) * rad]; Lk = [C[0], ly, C[2]]; fov = 45; k = 1;
+    if (out >= 0) { const v = ease(Math.min(1, out / fade)), lo = LORE[R.p.id], pl = lo && lo.at ? { x: lo.at[0], z: lo.at[1] } : R.p, py = heightAt(pl.x, pl.z); P = [P[0], P[1] + v * 0.8, P[2]]; Lk = L3(Lk, [pl.x, (Number.isFinite(py) ? py : y) + (lo && lo.h ? lo.h * 0.6 : 5), pl.z], v * 0.35); fov = lerp(45, 50, v); }
   } else {/* 2: a slow three-quarter arc round them, close; 3 (as they fade): rising, tilting up to the place */
     const u = Math.min(1, (t - R.s1) / Math.max(1, T - R.s1 + fade)), a = lerp(0.85, 0.35, ease(u)), rad = lerp(3.3, 2.9, u);
     const ox = -f[0] * Math.cos(a) + r[0] * Math.sin(a), oz = -f[1] * Math.cos(a) + r[1] * Math.sin(a);
@@ -60,12 +65,17 @@ function cam(c, dt) {
 /* story.js playMemory: the memory has its spot (MEM) and Miko sits; the film takes the camera */
 export function cineStart(MEM, p, d) {
   if (R.on || S.cine || S.camOut || S.indoor || !d) return false; build();
+  clearTimeout(R.sk);/* (2026-12-25: a second memory straight after the first, the last place's: the first one's safety timer would close this film) */
   try { camColAt(MEM.x, MEM.y + 1, MEM.z); } catch (e) {}
-  Object.assign(R, { on: true, held: false, M: MEM, p, d: d.pos, s1: Math.min(2.4, Math.max(1.6, MEM.T * 0.42)), clip: [9, 9, 9], k: -1 });
+  Object.assign(R, { on: true, held: false, M: MEM, p, d: d.pos, s1: MEM.sc && MEM.T < 3.2 ? 1.25/* (2026-12-26: a three second flash) */ : Math.min(2.4, Math.max(1.6, MEM.T * 0.42)), clip: [9, 9, 9], k: -1 });
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   S.cine = true; S.camOut = cam; document.body.classList.add('mcine'); root.classList.add('on'); root.querySelector('.veil').style.opacity = '0.6';
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('in'))); try { setRadioDuck(0.45); } catch (e) {}
   return true; }
+/* (2026-12-26) the flash itself: the shutter, a warm pop of light over the picture, a knock in the pad or the phone in the hand */
+export function cineFlash() { if (!root) return; let f = root.querySelector('.pop'); if (!f) { f = document.createElement('div'); f.className = 'pop'; f.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,#fffaf0,#ffdfae 70%,#ffc98a);opacity:0;mix-blend-mode:screen'; root.appendChild(f); }
+  f.style.transition = 'none'; f.style.opacity = '.92'; requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = 'opacity .55s ease-out'; f.style.opacity = '0'; }));
+  audioQ.push(['shutter']); try { for (const p of navigator.getGamepads ? navigator.getGamepads() : []) if (p && p.vibrationActuator) p.vibrationActuator.playEffect('dual-rumble', { duration: 140, strongMagnitude: 0.35, weakMagnitude: 0.6 }).catch(() => {}); if (document.documentElement.classList.contains('touch') && navigator.vibrate) navigator.vibrate(35); } catch (e) {} }
 /* story.js memEnd: the memory is done; the screen is black. Hold the bars and the black till the tour takes over (or let go) */
 export function cineHold() { if (!R.on) return false; R.on = false; R.held = true; S.camOut = null; S.cine = false; root.querySelector('.veil').style.opacity = '1';
   clearTimeout(R.sk); R.sk = setTimeout(() => cineRelease(false), 1500); return true; }/* (a safety: never stuck on black) */

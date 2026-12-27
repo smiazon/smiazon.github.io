@@ -9,6 +9,7 @@ import { sfx, trainRumble } from './audio.js';
 import { TRAINLINES } from './world.js';
 import { mergeParts } from './boats.js';
 import { PT_SND } from './porttrain.js';
+import { emit as sigEmit } from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") */
 
 let route = null, trains = [], clock = 26, dirFlip = 1;
 const V3 = THREE.Vector3;
@@ -158,7 +159,7 @@ export function updateTrains(dt) {
       const v = Math.max(0, 1 - nd / 170) ** 2;/* heard two or three streets off, no further */
       if (v > loud) { loud = v; const fw = new V3(); camera.getWorldDirection(fw); const dx = np.x - camera.position.x, dz = np.z - camera.position.z; lpan = Math.max(-1, Math.min(1, (dx * -fw.z + dz * fw.x) / (Math.hypot(dx, dz) + 0.1))) * 0.8; }
       t.clk += t.speed * dt; if (t.clk > 6.5) { t.clk = 0; if (nd < 120) sfx('clack', np.x, np.z); }
-      if (!t.honked && nd < 200) { const lead = t.cars[0].g; if (lead.visible) { sfx('trainhorn', lead.position.x, lead.position.z); t.honked = true; } }
+      if (!t.honked && nd < 200) { const lead = t.cars[0].g; if (lead.visible) { sfx('trainhorn', lead.position.x, lead.position.z); sigEmit('train', { x: lead.position.x, z: lead.position.z, phase: 'horn', loud: 1, range: 800, kind: 'viaduct', src: 'commuter train' }); t.honked = true; } }
     }
     // finished once the last car has left the route
     const tailS = t.s - t.dir * t.total;

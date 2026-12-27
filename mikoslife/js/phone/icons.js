@@ -2,6 +2,7 @@
 //  The smiphone's glyphs (2026-12-13, the owner): thin white line drawings of our own, set inside the glass bubs. 48 × 48, round caps.
 // ============================================================================
 const G = {
+  messages: '<path d="M10 12h28v19H23l-7 7v-7h-6z"/><path d="M16 19h16M16 25h10" opacity=".6"/>',
   photos: '<circle cx="24" cy="24" r="4"/><path d="M24 20c-3-6-1-12 0-13 1 1 3 7 0 13M28 24c6-3 12-1 13 0-1 1-7 3-13 0M24 28c3 6 1 12 0 13-1-1-3-7 0-13M20 24c-6 3-12 1-13 0 1-1 7-3 13 0"/><path d="M27 21c4-5 9-6 10-6 0 1-1 6-6 10M21 27c-4 5-9 6-10 6 0-1 1-6 6-10M27 27c5 4 6 9 6 10-1 0-6-1-10-6M21 21c-5-4-6-9-6-10 1 0 6 1 10 6" opacity=".55"/>',
   camera: '<circle cx="24" cy="25" r="8.5"/><circle cx="24" cy="25" r="4"/><path d="M10 17h7l3-4h8l3 4h7v20H10z"/><circle cx="34.5" cy="20.5" r="1" fill="currentColor"/>',
   music: '<path d="M19 33V13l15-3v19"/><circle cx="15.5" cy="33" r="3.8"/><circle cx="30.5" cy="29.5" r="3.8"/><path d="M19 18l15-3" opacity=".55"/>',

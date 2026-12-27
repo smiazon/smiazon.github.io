@@ -8,6 +8,11 @@ import {THREE,PI,BOX,CYL,mkCanvas} from './core.js';
 const WH=new THREE.CylinderGeometry(1,1,1,14).rotateX(PI/2),HUB=new THREE.CylinderGeometry(1,1,1,8).rotateX(PI/2);/* axles across the truck */
 export const TRUCK={x0:-3.2,x1:3.95,hw:1.2,top:3.6};/* bumper to bumper, half its width, its roof gear: the collider */
 
+/* (2026-12-25, the owner: "across all food trucks let miko purchase food"): every truck's counter, for carnplay.js: X in front of it and Miko buys what it sells.
+   x,y,z: the truck's place on the ground, ry: its turn (+z the serving side) */
+export const TRUCKSTOPS=[];
+export function truckStop(T,x,y,z,ry){const kind=Object.keys(TRADES).find(k=>TRADES[k].menu===T.menu)||'poutine',c=Math.cos(ry),s=Math.sin(ry),ux=-0.75,px=x+c*ux,pz=z-s*ux,base=new THREE.Matrix4().makeRotationY(ry).setPosition(px,y,pz);TRUCKSTOPS.push({kind:'food',truck:true,id:kind,name:T.name,x:px,z:pz,y,yaw:ry,d:3.3,base,stand:[px+s*2.25,pz+c*2.25]});}
+
 // the trades: colours, the hatch's awning (a propped lid or striped canvas), the menu (prices in dollars), the lettering
 export const TRADES={
   poutine:{name:'POUTINE',col:0xc8302a,cab:0xeeeae2,acc:0xf4c838,awn:'stripes',awc:0xc8302a,font:'900 150px "Arial Black",Impact,sans-serif',ink:'#f8f2e2',edge:'#5a1010',

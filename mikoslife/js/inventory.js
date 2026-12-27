@@ -28,11 +28,12 @@ const KEY = 'miko.inv.v1';
 const DEFS = new Map();
 /* the bag's order: the tools, then three spare places a quest fills with things of its own (register a new id) */
 export const SPARE = ['spare1', 'spare2', 'spare3'];
-const ORDER = ['radio', 'camera', 'recorder', 'ball', 'frisbee', 'telescope', 'synth', 'phone', 'skateboard', 'kite', 'lantern', ...SPARE];
+const ORDER = ['radio', 'camera', 'recorder', 'telescope', 'synth', 'phone', 'skateboard', 'lantern', ...SPARE];
+const CUT = new Set(['ball', 'frisbee', 'kite']);/* (2026-12-25, the owner: the frisbee, the ball and the kite stay in the flat, things to sniff and nudge: they are not tools any more, and an old bag lets go of them) */
 /* the quests' names for things (the smiphone is the phone) */
 const AL = { smiphone: 'phone', laser: 'frisbee', bubbles: 'lantern' }, al = id => AL[id] || id;/* (2026-12-14, the owner: "change the tool of the laser pointer or also the bubbles, they're useless": the frisbee and the lantern take their places, under their old names too) */
 export const INV = { own: new Set(), slot: ['radio', null], open: false, sel: 0, since: new Map(), fresh: new Set(), init: false, cbs: new Map(), film: 10, filmDay: -1, hand: -1 };/* (hand: the pocket whose thing is in hand, -1 none) *//* (film: the polaroid's shots left in the pack, tools/camera.js) */
-try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) { (j.own || []).forEach(i => INV.own.add(al(i))); if (Array.isArray(j.slot)) INV.slot = [j.slot[0] ? al(j.slot[0]) : null, j.slot[1] ? al(j.slot[1]) : null];/* (a save with the laser or the bubbles: the frisbee, the lantern) */ INV.init = !!j.init; if (j.film >= 0) INV.film = j.film | 0; if (j.filmDay !== undefined) INV.filmDay = j.filmDay | 0; if (j.hand === 0 || j.hand === 1) INV.hand = j.hand; } } catch (e) {}
+try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j) { (j.own || []).forEach(i => INV.own.add(al(i))); if (Array.isArray(j.slot)) INV.slot = [j.slot[0] ? al(j.slot[0]) : null, j.slot[1] ? al(j.slot[1]) : null];/* (a save with the laser or the bubbles: the frisbee, the lantern) */ INV.init = !!j.init; for (const c of CUT) { INV.own.delete(c); INV.slot = INV.slot.map(q => q === c ? null : q); } if (j.film >= 0) INV.film = j.film | 0; if (j.filmDay !== undefined) INV.filmDay = j.filmDay | 0; if (j.hand === 0 || j.hand === 1) INV.hand = j.hand; } } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ own: [...INV.own], slot: INV.slot, init: INV.init, film: INV.film, filmDay: INV.filmDay, hand: INV.hand })); } catch (e) {} }
 import('./save.js').then(m => m.onWipe && m.onWipe.push(() => { INV.own.clear(); INV.slot = ['radio', null]; INV.init = false; INV.film = 10; INV.filmDay = -1; INV.hand = -1; INV.fresh.clear(); stopAll(); paint(); })).catch(() => {});/* (a new game: the radio in the first pocket, as at the start) */
 const ids = () => ORDER.filter(i => DEFS.has(i));
@@ -74,7 +75,12 @@ export function use(slot) { const id = INV.slot[slot ? 1 : 0], d = id && DEFS.ge
    (2026-12-14, the owner: "we change the tool it still plays, the tool should cancel out": whatever leaves the hand stops, the radio, the
    ball and the phone's music too) */
 const KEEP = d => false;
-export function hold(slot) { const s = slot ? 1 : 0, was = INV.hand, pid = was >= 0 ? INV.slot[was] : null, prev = pid && DEFS.get(pid);
+/* (2026-12-26, the owner: "Fix the way users use items like phones or radio, press j then q then r? For radio? It's too much": one key does the whole thing.
+   Q or E takes the thing out and it starts at once, the same key puts it away. In the bag, Enter or a click does the same. The polaroid still waits for G to snap) */
+const quick = d => !!d && !d.draw && (d.quick !== undefined ? d.quick : !SPARE.includes(d.id) && BUILT.has(d.id)), BUILT = new Set(['radio', 'recorder', 'telescope', 'synth', 'phone', 'skateboard', 'lantern']);
+const shown = d => d.shown ? !!safe(() => d.shown()) : isOn(d);
+export function hold(slot) { const s = slot ? 1 : 0; { const id = INV.slot[s], d = id && has(id) && DEFS.get(id); if (quick(d)) { const o = INV.hand >= 0 && INV.hand !== s && DEFS.get(INV.slot[INV.hand]); if (shown(d)) { safe(() => d.stop()); INV.hand = -1; } else { if (o && isOn(o)) safe(() => o.stop()); INV.hand = s; run(d); toast(d.name); } save(); paint(); pop(s); return true; } }
+  const was = INV.hand, pid = was >= 0 ? INV.slot[was] : null, prev = pid && DEFS.get(pid);
   if (was === s) { INV.hand = -1; if (prev && isOn(prev) && !KEEP(prev)) safe(() => prev.stop()); save(); paint(); pop(s); return true; }
   const id = INV.slot[s], d = id && DEFS.get(id); if (!d || !has(id)) { hint(s); return false; }
   if (prev && prev !== d && isOn(prev) && !KEEP(prev)) safe(() => prev.stop());
@@ -89,7 +95,7 @@ export function act() { const id = inHand(), d = id && DEFS.get(id), ball = DEFS
   if (bo) return run(ball);
   /* (2026-12-14, the owner: "none of the items work") hands empty, a thing in a pocket: G takes it out (the first pocket first) and uses it */
   const s = [0, 1].find(i => INV.slot[i] && DEFS.has(INV.slot[i]) && has(INV.slot[i]));
-  if (s !== undefined && hold(s)) { const h = DEFS.get(INV.slot[s]); if (!h.draw) run(h); return true; }/* (the polaroid: out is raised, the next G snaps) */
+  if (s !== undefined && hold(s)) { const h = DEFS.get(INV.slot[s]); if (!h.draw && !quick(h)) run(h); return true; }/* (the polaroid: out is raised, the next G snaps) */
   return false; }
 /* in bed (lying down, or the sleep begun): G is the sleep's, and the tools are put away */
 export const inBed = () => { const z = window.__mikoDream; return !!(z && z.st && z.st !== 'idle') || !!S.indoor && ((dog.lie || 0) > 0.55 || (dog.curl || 0) > 0.55); };
@@ -192,13 +198,15 @@ function paint() {
     h += id ? `<div class="it${i === INV.sel ? ' sel' : ''}${INV.fresh.has(id) ? ' new' : ''}" data-i="${i}">${svg(d)}<span>${d.name}</span>${sl >= 0 ? `<i>${kl(sl ? 'tool2' : 'tool1')}</i>` : ''}</div>` : `<div class="it none"></div>`; }
   grid.innerHTML = h;
   pk.innerHTML = [0, 1].map(s => { const id = INV.slot[s], d = id && DEFS.get(id); return `<b data-s="${s}"><kbd>${kl(s ? 'tool2' : 'tool1')}</kbd>${d ? svg(d) + d.name : '<span style="opacity:.5">Empty</span>'}</b>`; }).join('');
-  keysEl.textContent = L.length ? `${kl('tool1')} or ${kl('tool2')} to pocket   ·   ${kl('bag')} to close` : `${kl('bag')} to close`;
+  if (document.documentElement.classList.contains('touch')) keysEl.textContent = L.length ? 'Tap a thing to use it' : ''; else keysEl.textContent = L.length ? `Enter to use   ·   ${kl('tool1')} or ${kl('tool2')} to pocket   ·   ${kl('bag')} to close` : `${kl('bag')} to close`;
   allEl.textContent = S.dev ? 'Give all' : '';
   [0, 1].forEach(s => { const w = hot.children[s], id = INV.slot[s], d = id && DEFS.get(id); w.classList.toggle('empty', !d); w.innerHTML = `<kbd>${kl(s ? 'tool2' : 'tool1')}</kbd>${svg(d)}${s === INV.hand && d ? `<em>${kl('tooluse')}</em>` : ''}`; w.classList.toggle('hand', s === INV.hand && !!d); });
   hot.classList.toggle('hide', !INV.slot[0] && !INV.slot[1]); paintOn(); }
 function paintOn() { [0, 1].forEach(s => { const d = INV.slot[s] && DEFS.get(INV.slot[s]); hot.children[s].classList.toggle('on', isOn(d)); }); }
-grid.addEventListener('click', e => { const it = e.target.closest('.it[data-i]'); if (!it) return; INV.sel = +it.dataset.i; if (!recPlay('key', { vol: 0.05, rate: 1.3, vary: 0.04 })) tone(1320, 0, 0.04, 0.02, 'triangle'); paint(); });
-grid.addEventListener('dblclick', e => { const it = e.target.closest('.it[data-i]'); if (!it) return; const id = owned()[+it.dataset.i]; equip(id, INV.slot[0] ? (INV.slot[1] ? 0 : 1) : 0); pocket(); });
+/* out of the bag and in use, in one go: into a pocket if it isn't in one (an empty one first, else the second), the bag closes, it starts */
+function fromBag(i) { const id = owned()[i], d = id && DEFS.get(id); if (!d) return; INV.sel = i; let s = INV.slot.indexOf(id); if (s < 0) { s = !INV.slot[0] ? 0 : 1; equip(id, s); } pocket(); openBag(false); if (INV.hand === s && !quick(d)) INV.hand = -1; if (!(quick(d) && shown(d))) hold(s); }
+grid.addEventListener('pointermove', e => { const it = e.target.closest('.it[data-i]'); if (!it || +it.dataset.i === INV.sel) return; INV.sel = +it.dataset.i; grid.querySelectorAll('.it.sel').forEach(q => q.classList.remove('sel')); it.classList.add('sel'); });
+grid.addEventListener('click', e => { const it = e.target.closest('.it[data-i]'); if (it) fromBag(+it.dataset.i); });
 pk.addEventListener('click', e => { const b = e.target.closest('b[data-s]'); if (!b) return; const id = owned()[INV.sel]; if (id) { equip(id, +b.dataset.s); pocket(); } });
 allEl.addEventListener('click', () => { if (S.dev) { giveAll(); chime(); } });
 bag.querySelector('.veil').addEventListener('click', () => openBag(false));
@@ -221,6 +229,7 @@ addEventListener('keydown', e => {
     if ((k === 'F13' || k === 'F14') && !e.repeat) { const id = L[INV.sel]; if (id) { equip(INV.slot[k === 'F13' ? 0 : 1] === id ? null : id, k === 'F13' ? 0 : 1); pocket(); } return eat(); }
     const d = /^(ArrowRight|KeyD)$/.test(k) ? 1 : /^(ArrowLeft|KeyA)$/.test(k) ? -1 : /^(ArrowDown|KeyS)$/.test(k) ? 4 : /^(ArrowUp|KeyW)$/.test(k) ? -4 : 0;
     if (d && n) { INV.sel = Math.max(0, Math.min(n - 1, INV.sel + d)); tone(1320, 0, 0.04, 0.02, 'triangle'); paint(); }
+    if (/^(Enter|NumpadEnter|Space|KeyX)$/.test(k) && !e.repeat) fromBag(INV.sel); else if (/^Digit[1-9]$/.test(k) && !e.repeat && +k[5] <= n) fromBag(+k[5] - 1);
     if (k === 'KeyG' && S.dev && !e.repeat) { giveAll(); chime(); }
     return eat();/* (she waits while you look) */ }
   if ((k === 'F13' || k === 'F14') && !e.repeat) { if (canUse()) { hold(k === 'F14' ? 1 : 0); eat(); } }

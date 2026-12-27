@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SILO 5 sound check</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0c0d0e;
+        --pan: #15171a;
+        --line: #2a2e33;
+        --txt: #d8dadc;
+        --dim: #8a9096;
+        --red: #e2452f;
+        --ok: #7bc47f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--txt);
+        font:
+          14px/1.5 ui-sans-serif,
+          system-ui,
+          sans-serif;
+        padding: 20px;
+        max-width: 1180px;
+        margin-inline: auto;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 14px;
+        margin: 0 0 10px;
+        color: var(--dim);
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 14px;
+        color: var(--dim);
+        max-width: 70ch;
+      }
+      section {
+        background: var(--pan);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 8px;
+        align-items: center;
+      }
+      button {
+        background: #20242a;
+        color: var(--txt);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 11px;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #58606a;
+      }
+      button.on {
+        background: var(--red);
+        border-color: var(--red);
+        color: #fff;
+      }
+      button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 1px;
+      }
+      button.big {
+        padding: 10px 18px;
+        font-weight: 600;
+      }
+      label {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        color: var(--dim);
+        min-width: 230px;
+      }
+      input[type='range'] {
+        width: 120px;
+      }
+      output {
+        color: var(--txt);
+        font-variant-numeric: tabular-nums;
+        min-width: 34px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-variant-numeric: tabular-nums;
+        font-size: 12.5px;
+      }
+      th,
+      td {
+        text-align: right;
+        padding: 3px 8px;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      th {
+        color: var(--dim);
+        font-weight: 600;
+      }
+      .bad {
+        color: var(--red);
+        font-weight: 700;
+      }
+      .good {
+        color: var(--ok);
+      }
+      .wrap {
+        overflow-x: auto;
+      }
+      #log {
+        white-space: pre-wrap;
+        color: var(--dim);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SILO 5 sound check</h1>
+    <p>
+      Press Start, choose a floor, then bring its monster in. Use headphones: the monster is placed around your head.
+      The check at the bottom measures every sound without playing it.
+    </p>
+    <section>
+      <div class="row">
+        <button class="big" id="go">Start</button><button id="pause">Pause</button><button id="resume">Resume</button
+        ><span id="stat"></span>
+      </div>
+      <div class="row" id="floors"></div>
+    </section>
+    <section>
+      <h2>You</h2>
+      <div class="row" id="you"></div>
+      <div class="row" id="steps"></div>
+    </section>
+    <section>
+      <h2>The monster</h2>
+      <div class="row" id="who"></div>
+      <div class="row" id="mood"></div>
+      <div class="row" id="where"></div>
+      <div class="row" id="say"></div>
+      <div class="row" id="act"></div>
+    </section>
+    <section>
+      <h2>The building</h2>
+      <div class="row" id="ev"></div>
+      <div class="row" id="doors"></div>
+      <div class="row" id="misc"></div>
+    </section>
+    <section>
+      <h2>Automatic check</h2>
+      <div class="row">
+        <button id="check">Measure every sound</button><button id="mix">Measure the full mix</button
+        ><button id="cues">Measure the cues</button>
+      </div>
+      <div id="log"></div>
+      <div class="wrap" id="out"></div>
+    </section>
+    <script type="module">
+      import { AU, LAB } from './js/audio.js';
+      const $ = (q) => document.querySelector(q),
+        el = (p, t, f) => {
+          const b = document.createElement('button');
+          b.textContent = t;
+          b.onclick = () => f(b);
+          $(p).append(b);
+          return b;
+        };
+      const L = {
+        x: 0,
+        y: 1.7,
+        z: 0,
+        fx: 0,
+        fz: -1,
+        stamina: 1,
+        speed: 0,
+        open: 5,
+        fear: 0,
+        hidden: false,
+        crouch: false,
+        window: 0,
+        light: true,
+      };
+      const M = { id: 'jaw', mood: 'gone', dist: 9, occ: 0, open: 6, ang: 0.6, walk: false, circle: false };
+      let rate = 0,
+        snow = 0,
+        walk = false;
+      const pick = (p, b) => {
+        for (const x of $(p).children) x.classList.toggle('on', x === b);
+      };
+      const slider = (p, name, o, k, a, b, st) => {
+        const l = document.createElement('label'),
+          i = document.createElement('input'),
+          v = document.createElement('output');
+        i.type = 'range';
+        i.min = a;
+        i.max = b;
+        i.step = st;
+        i.value = o[k];
+        v.value = o[k];
+        i.oninput = () => {
+          o[k] = +i.value;
+          v.value = i.value;
+        };
+        l.append(name, i, v);
+        $(p).append(l);
+      };
+      $('#go').onclick = () => {
+        AU.init();
+        AU.floor(10);
+        AU.sign(true);
+        pick('#floors', $('#floors').children[1]);
+      };
+      $('#pause').onclick = () => AU.suspend();
+      $('#resume').onclick = () => AU.resume();
+      const FL = {
+        0: 'title',
+        10: '10 top corner',
+        9: '9 scales',
+        8: '8 gallery',
+        7: '7 bin tops',
+        6: '6 dust house',
+        5: '5 inside the bins',
+        4: '4 offices',
+        3: '3 hopper hall',
+        2: '2 flooded',
+        1: '1 rail shed',
+      };
+      for (const n of [0, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
+        el('#floors', FL[n], (b) => {
+          AU.init();
+          AU.floor(n);
+          pick('#floors', b);
+          const id = LAB.FLOOR[n].ids[0];
+          if (id) choose(id);
+        });
+      el('#floors', 'ending', (b) => {
+        AU.init();
+        AU.ending();
+        M.mood = 'gone';
+        pick('#floors', b);
+      });
+      slider('#you', 'room size (open)', L, 'open', 0.7, 14, 0.1);
+      slider('#you', 'near a window', L, 'window', 0, 1, 0.01);
+      slider('#you', 'fear', L, 'fear', 0, 1, 0.01);
+      slider('#you', 'stamina', L, 'stamina', 0, 1, 0.01);
+      el('#you', 'hide in locker', (b) => {
+        L.hidden = !L.hidden;
+        b.classList.toggle('on', L.hidden);
+      });
+      el('#you', 'flashlight', () => {
+        L.light = !L.light;
+      });
+      let surf = 'concrete',
+        foot = 0;
+      for (const s of ['concrete', 'metal', 'water', 'grain', 'wood'])
+        el('#steps', s, (b) => {
+          surf = s;
+          pick('#steps', b);
+          AU.step(0.6, (foot ^= 1), s, 2);
+        });
+      el('#steps', 'walk / stop', () => {
+        walk = !walk;
+      });
+      const kids = {};
+      function choose(id) {
+        M.id = id;
+        for (const k in kids) kids[k].classList.toggle('on', k === id);
+      }
+      for (const id of LAB.IDS) kids[id] = el('#who', id, () => choose(id));
+      for (const m of ['gone', 'roam', 'listen', 'stare', 'chase', 'search', 'still'])
+        el('#mood', m, (b) => {
+          M.mood = m;
+          pick('#mood', b);
+        });
+      slider('#where', 'distance', M, 'dist', 1, 40, 0.5);
+      slider('#where', 'walls between', M, 'occ', 0, 1, 0.01);
+      slider('#where', 'its room size', M, 'open', 0.7, 14, 0.1);
+      el('#where', 'circle me', (b) => {
+        M.circle = !M.circle;
+        b.classList.toggle('on', M.circle);
+      });
+      const act = () => AU.actor(M.id);
+      for (const w of ['laugh', 'cry', 'mumble', 'hum', 'gasp', 'howl', 'whimper', 'call'])
+        el('#say', w, () => act().say(w));
+      el('#act', 'LOCK near', () => AU.lock(act(), true));
+      el('#act', 'LOCK far', () => AU.lock(act(), false));
+      el('#act', 'SCREAM then cut', () => {
+        AU.scream(act());
+        setTimeout(() => AU.cut(), 1950);
+      });
+      el('#act', 'step', () => act().step(1.4, false, surf));
+      el('#act', 'bad leg', () => act().step(1.4, true, surf));
+      el('#act', 'cane', () => act().cane(1.4));
+      el('#act', 'crack', () => act().crack());
+      el('#act', 'walk', (b) => {
+        M.walk = !M.walk;
+        b.classList.toggle('on', M.walk);
+      });
+      el('#act', 'silence', (b) => {
+        M.q = !M.q;
+        act().silence(M.q);
+        b.classList.toggle('on', M.q);
+      });
+      for (const s of ['strike', 'unveil', 'collapse', 'rise', 'moved']) el('#act', s, () => act().special(s));
+      for (const e of [
+        'groan',
+        'drip',
+        'bang',
+        'chain',
+        'whisper',
+        'glass',
+        'grain',
+        'phone',
+        'fall',
+        'thud',
+        'horn',
+        'train',
+      ])
+        el('#ev', e, () => AU.event(e, null));
+      for (const d of ['gate', 'locker', 'lever', 'valve', 'fuse', 'chain', 'crank', 'bigdoor', 'tick'])
+        el('#doors', d, () => AU.door(d, { x: 1.2, y: 1, z: -1.5 }));
+      const O = { geiger: 0, static: 0, volume: 1 };
+      slider('#misc', 'geiger', O, 'geiger', 0, 120, 1);
+      slider('#misc', 'static', O, 'static', 0, 1, 0.01);
+      slider('#misc', 'volume', O, 'volume', 0, 1, 0.01);
+      el('#misc', 'thunder', () => AU.thunder(0.7, 0.5));
+      let sg = true;
+      el('#misc', 'sign', () => AU.sign((sg = !sg)));
+      let hm = false;
+      el('#misc', 'lamp hum', () => {
+        hm = !hm;
+        AU.hum(hm ? { x: 2, y: 2.5, z: -2 } : null);
+      });
+      let lt = performance.now(),
+        wt = 0,
+        mt = 0,
+        ms = 0,
+        worst = 0;
+      function frame(t) {
+        const dt = Math.min(0.1, (t - lt) / 1000);
+        lt = t;
+        if (M.circle) M.ang += dt * 0.5;
+        const p = {
+          x: Math.sin(M.ang) * M.dist,
+          y: 0,
+          z: -Math.cos(M.ang) * M.dist,
+          dist: M.dist,
+          occ: M.occ,
+          open: M.open,
+          mood: M.mood,
+        };
+        L.speed = walk ? 1.8 : 0;
+        if (walk && (wt += dt) > 0.56) {
+          wt = 0;
+          AU.step(0.5, (foot ^= 1), surf, 1.8);
+        }
+        if (M.walk && (mt += dt) > 0.95) {
+          mt = 0;
+          M.bad = !M.bad;
+          act().step(1.2, M.bad && M.id === 'jaw', surf);
+          if (M.id === 'clock' || M.id === 'pilgrim') act().cane(1.2);
+        }
+        const a = performance.now();
+        if (AU._.ac) {
+          act().place(p);
+          AU.geiger(O.geiger);
+          AU.static(O.static);
+          AU.volume(O.volume);
+          AU.update(dt, L);
+        }
+        const d = performance.now() - a;
+        ms += (d - ms) * 0.02;
+        worst = Math.max(worst * 0.999, d);
+        const e = AU._;
+        $('#stat').textContent = e.ac
+          ? `${e.ac.state} · ${e.bank.size} sounds ready · ${e.queue.size + e.flight.size} to make · ${e.live.size} playing · ${ms.toFixed(3)} ms per frame, worst ${worst.toFixed(2)} · ${e.worker ? 'worker' : 'slices'}`
+          : 'not started';
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+
+      /* ---------------- measuring ---------------- */
+      const SR = 48000;
+      function fft(re, im) {
+        const n = re.length;
+        for (let i = 1, j = 0; i < n; i++) {
+          let b = n >> 1;
+          for (; j & b; b >>= 1) j ^= b;
+          j ^= b;
+          if (i < j) {
+            [re[i], re[j]] = [re[j], re[i]];
+            [im[i], im[j]] = [im[j], im[i]];
+          }
+        }
+        for (let l = 2; l <= n; l <<= 1) {
+          const a = (-2 * Math.PI) / l,
+            wr = Math.cos(a),
+            wi = Math.sin(a);
+          for (let i = 0; i < n; i += l) {
+            let cr = 1,
+              ci = 0;
+            for (let k = 0; k < l / 2; k++) {
+              const p = i + k,
+                q = p + l / 2,
+                tr = re[q] * cr - im[q] * ci,
+                ti = re[q] * ci + im[q] * cr;
+              re[q] = re[p] - tr;
+              im[q] = im[p] - ti;
+              re[p] += tr;
+              im[p] += ti;
+              const t = cr * wr - ci * wi;
+              ci = cr * wi + ci * wr;
+              cr = t;
+            }
+          }
+        }
+      }
+      const db = (v) => 20 * Math.log10(v + 1e-9);
+      export function measure(x, sr = SR) {
+        let pk = 0,
+          s = 0,
+          dc = 0,
+          bad = 0,
+          step = 0,
+          pv = 0;
+        for (const v of x) {
+          if (!isFinite(v)) {
+            bad++;
+            continue;
+          }
+          const a = Math.abs(v);
+          if (a > pk) pk = a;
+          s += v * v;
+          dc += v;
+          pv = v;
+        }
+        const n = 2048,
+          P = new Float64Array(n / 2);
+        for (let i = 0; i + n <= x.length; i += n * 2) {
+          const re = new Float64Array(n),
+            im = new Float64Array(n);
+          for (let j = 0; j < n; j++) re[j] = x[i + j] * (0.5 - 0.5 * Math.cos((2 * Math.PI * j) / n));
+          fft(re, im);
+          for (let j = 1; j < n / 2; j++) P[j] += re[j] * re[j] + im[j] * im[j];
+        }
+        let a = 0,
+          b = 0;
+        for (let j = 1; j < n / 2; j++) {
+          a += (P[j] * j * sr) / n;
+          b += P[j];
+        }
+        return {
+          dur: x.length / sr,
+          peak: pk,
+          rms: db(Math.sqrt(s / x.length)),
+          centroid: a / (b || 1),
+          dc: dc / x.length,
+          ends: Math.max(Math.abs(x[0] || 0), Math.abs(x[x.length - 1] || 0)),
+          nan: bad,
+        };
+      }
+      export function pitch(x, sr = SR) {
+        // median fundamental of the voiced parts
+        const ds = 8,
+          r = sr / ds,
+          y = new Float32Array(Math.floor(x.length / ds));
+        let l = 0,
+          m = 0;
+        for (let i = 0; i < y.length * ds; i++) {
+          l += 0.11 * (x[i] - l);
+          m += 0.11 * (l - m);
+          if (i % ds === 0) y[i / ds] = m;
+        }
+        const W = 450,
+          o = [];
+        let mx = 0;
+        const fr = [];
+        for (let s = 0; s + W + 200 < y.length; s += 120) {
+          let e = 0;
+          for (let i = 0; i < W; i++) e += y[s + i] ** 2;
+          mx = Math.max(mx, e);
+          fr.push([s, e]);
+        }
+        for (const [s, e] of fr) {
+          if (e < mx * 0.02) continue;
+          const c = [];
+          let best = 0,
+            bl = 0;
+          for (let L = 14; L <= 199; L++) {
+            let a = 0,
+              f = 0;
+            for (let i = 0; i < W; i++) {
+              a += y[s + i] * y[s + i + L];
+              f += y[s + i + L] ** 2;
+            }
+            c[L] = a / Math.sqrt(e * f + 1e-12);
+            if (c[L] > best) {
+              best = c[L];
+              bl = L;
+            }
+          }
+          for (let L = 15; L < bl; L++)
+            if (c[L] > best * 0.88 && c[L] > c[L - 1] && c[L] >= c[L + 1]) {
+              bl = L;
+              break;
+            }
+          if (best > 0.6) o.push(r / bl);
+        }
+        o.sort((a, b) => a - b);
+        return o.length
+          ? [o[o.length >> 3], o[o.length >> 1], o[Math.floor(o.length * 0.88)]].map(Math.round)
+          : [0, 0, 0];
+      }
+      export function beats(x, sr = SR) {
+        // syllables per second and how uneven they are
+        const h = (sr / 100) | 0,
+          e = [];
+        for (let i = 0; i + h <= x.length; i += h) {
+          let s = 0;
+          for (let j = 0; j < h; j++) s += x[i + j] ** 2;
+          e.push(Math.sqrt(s / h));
+        }
+        const s = e.map((_, i) => {
+            let a = 0,
+              k = 0;
+            for (let j = -3; j <= 3; j++)
+              if (e[i + j] !== undefined) {
+                a += e[i + j];
+                k++;
+              }
+            return a / k;
+          }),
+          mx = Math.max(...s),
+          p = [];
+        for (let i = 1; i < s.length - 1; i++)
+          if (s[i] > mx * 0.12 && s[i] >= s[i - 1] && s[i] > s[i + 1]) {
+            const q = p[p.length - 1];
+            if (q !== undefined) {
+              let mn = 9;
+              for (let j = q; j <= i; j++) mn = Math.min(mn, s[j]);
+              if (mn > 0.6 * Math.min(s[q], s[i])) {
+                if (s[i] > s[q]) p[p.length - 1] = i;
+                continue;
+              }
+            }
+            p.push(i);
+          }
+        const iv = p
+            .slice(1)
+            .map((v, i) => (v - p[i]) / 100)
+            .filter((v) => v < 0.6),
+          m = iv.reduce((a, b) => a + b, 0) / (iv.length || 1);
+        return {
+          rate: iv.length ? 1 / m : 0,
+          uneven: Math.sqrt(iv.reduce((a, b) => a + (b - m) ** 2, 0) / (iv.length || 1)) / (m || 1),
+        };
+      }
+      export function gaps(x, sr = SR, floorDb = -34) {
+        // longest hole, relative to the loud parts
+        const h = (sr / 50) | 0,
+          e = [];
+        for (let i = 0; i + h <= x.length; i += h) {
+          let s = 0;
+          for (let j = 0; j < h; j++) s += x[i + j] ** 2;
+          e.push(Math.sqrt(s / h));
+        }
+        const o = [...e].sort((a, b) => a - b),
+          th = o[Math.floor(o.length * 0.9)] * Math.pow(10, floorDb / 20);
+        let run = 0,
+          mx = 0;
+        const all = [];
+        for (const v of e)
+          if (v < th) run++;
+          else {
+            if (run) all.push(run * 0.02);
+            mx = Math.max(mx, run);
+            run = 0;
+          }
+        return { longest: mx * 0.02, count: all.length, all };
+      }
+      /* Runs the real engine in an offline context, 60 frames a second, and records it. */
+      const shared = new Map(); // one bank for all runs, so each sound is made once
+      export async function sim(sec, script, o = {}) {
+        const ctx = new OfflineAudioContext(2, SR * sec, SR),
+          E = LAB.makeEngine({ seed: o.seed || 11, bank: shared });
+        E._.boot(ctx);
+        E._.AUX.ghost = false;
+        E.floor(o.floor ?? 10);
+        await E._.idle(o.prio ?? 48);
+        const me = {
+          x: 0,
+          y: 1.7,
+          z: 0,
+          fx: 0,
+          fz: -1,
+          stamina: 1,
+          speed: 0,
+          open: 6,
+          fear: 0,
+          hidden: false,
+          crouch: false,
+          window: 0,
+          light: true,
+        };
+        let cost = 0,
+          frames = 0,
+          worst = 0,
+          live = 0;
+        const fired = new Set(),
+          once = (k, t0, t, f) => {
+            if (t >= t0 && !fired.has(k)) {
+              fired.add(k);
+              f();
+            }
+          };
+        for (let k = 0; k < sec * 60; k++)
+          ctx.suspend(k / 60 + 1e-4).then(() => {
+            const t = k / 60,
+              a = performance.now();
+            script(E, me, t, once);
+            E.update(1 / 60, me);
+            const d = performance.now() - a;
+            cost += d;
+            frames++;
+            if (k > 60) worst = Math.max(worst, d);
+            live = Math.max(live, E._.live.size);
+            ctx.resume();
+          });
+        const b = await ctx.startRendering();
+        E._.close();
+        return {
+          l: b.getChannelData(0),
+          r: b.getChannelData(1),
+          ms: cost / frames,
+          worst,
+          live,
+          left: E._.live.size,
+          E,
+        };
+      }
+      const part = (x, a, b) => x.subarray(Math.floor(a * SR), Math.floor(b * SR));
+      window.T = { LAB, AU, measure, pitch, beats, gaps, sim, part, db, SR, finishAll: LAB.finishAll };
+      const table = (rows, head) => {
+        const t = document.createElement('table');
+        t.innerHTML =
+          `<tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>` +
+          rows
+            .map(
+              (r) =>
+                `<tr>${r.map((c) => (c && c.bad ? `<td class="bad">${c.v}</td>` : `<td>${c}</td>`)).join('')}</tr>`,
+            )
+            .join('');
+        $('#out').append(t);
+      };
+      const nap = () => new Promise((r) => setTimeout(r, 0));
+      $('#check').onclick = async () => {
+        $('#out').innerHTML = '';
+        const keys = [];
+        for (const id of LAB.IDS) {
+          for (const [k] of LAB.repertoire(id)) keys.push(k);
+          for (const s of LAB.SPKEY[id] || []) keys.push('sp/' + s);
+        }
+        for (const s in LAB.PSTEP) keys.push(`p/${s}/0/0`);
+        for (const k in LAB.DOOR) keys.push('door/' + k + '/0');
+        for (const k in LAB.FX) keys.push('fx/' + k + '/0');
+        keys.push('maybe/0', 'whisper/0', 'storm/0', 'me/calm/0', 'me/hard/0', 'me/panic/0', 'me/held/0');
+        const rows = [];
+        let fails = 0,
+          t0 = performance.now(),
+          secs = 0;
+        for (const [i, k] of keys.entries()) {
+          const r = LAB.finishAll(LAB.render(k, SR, 1000 + i));
+          for (const x of r.ch.slice(0, 1)) {
+            const m = measure(x, r.sr),
+              v = k.startsWith('v/'),
+              p = v && k.match(/laugh|cry|weep|mumble|hum/) ? pitch(x, r.sr).join(' / ') : '',
+              s = v && k.includes('laugh') ? beats(x, r.sr) : null;
+            secs += m.dur;
+            const f = (c, t) => (c ? t : (fails++, { bad: 1, v: t }));
+            rows.push([
+              k,
+              m.dur.toFixed(2),
+              f(m.peak <= 1 && m.peak > 0.02, m.peak.toFixed(2)),
+              m.rms.toFixed(1),
+              Math.round(m.centroid),
+              f(Math.abs(m.dc) < 0.002, m.dc.toFixed(5)),
+              f(m.ends < 0.004, m.ends.toFixed(4)),
+              f(!m.nan, m.nan),
+              p,
+              s ? s.rate.toFixed(1) : '',
+              s ? s.uneven.toFixed(2) : '',
+            ]);
+          }
+          if (i % 6 === 0) {
+            $('#log').textContent = `${i} of ${keys.length}`;
+            await nap();
+          }
+        }
+        $('#log').textContent =
+          `${keys.length} sounds, ${secs.toFixed(0)} s of audio made in ${((performance.now() - t0) / 1000).toFixed(1)} s. ${fails ? fails + ' problems, in red.' : 'No NaN, no DC, no clicks at the ends.'}`;
+        table(rows, [
+          'sound',
+          's',
+          'peak',
+          'RMS dB',
+          'centre Hz',
+          'DC',
+          'ends',
+          'NaN',
+          'pitch low / mid / high',
+          'beats/s',
+          'uneven',
+        ]);
+      };
+      $('#mix').onclick = async () => {
+        $('#out').innerHTML = '';
+        const rows = [];
+        const put = (n, x, note = '') => {
+          const m = measure(x);
+          rows.push([
+            n,
+            m.peak > 0.8001 ? { bad: 1, v: m.peak.toFixed(3) } : m.peak.toFixed(3),
+            m.rms.toFixed(1),
+            Math.round(m.centroid),
+            m.nan ? { bad: 1, v: m.nan } : 0,
+            note,
+          ]);
+        };
+        for (const n of [0, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]) {
+          $('#log').textContent = 'floor ' + n;
+          const id = LAB.FLOOR[n].ids[0];
+          const r = await sim(
+            id ? 26 : 10,
+            (E, me, t, once) => {
+              if (!id) return;
+              const a = E.actor(id),
+                near = t > 8;
+              me.window = t > 4 && t < 7 ? 1 : 0;
+              me.fear = near ? 0.8 : 0.1;
+              a.place({
+                x: 2,
+                y: 0,
+                z: near ? -4 : -14,
+                dist: near ? 4.5 : 14,
+                occ: near ? 0 : 0.8,
+                open: 7,
+                mood: t < 7 ? 'gone' : t < 13 ? 'roam' : 'chase',
+              });
+              once('l', 13, t, () => E.lock(a, true));
+              for (let k = 0; k < 12; k++) once('s' + k, 15.5 + k * 0.45, t, () => a.step(2.6, k & 1, 'concrete'));
+              once('x', 21, t, () => E.scream(a));
+              once('c', 22.95, t, () => E.cut());
+            },
+            { floor: n },
+          );
+          put(`${n}  bed`, part(r.l, 1.5, 4));
+          if (id) {
+            put(`${n}  bed at a window`, part(r.l, 5, 7));
+            put(`${n}  ${id} behind a wall, then near`, part(r.l, 7.5, 13));
+            put(`${n}  lock near`, part(r.l, 13, 15.4));
+            put(`${n}  chase`, part(r.l, 15.5, 21));
+            put(`${n}  scream`, part(r.l, 21, 22.9));
+            put(`${n}  after cut`, part(r.l, 23, 24.3), `update ${r.ms.toFixed(3)} ms, ${r.live} voices at most`);
+          }
+        }
+        $('#log').textContent = 'Done. The peak must never pass 0.8.';
+        table(rows, ['part', 'peak', 'RMS dB', 'centre Hz', 'NaN', '']);
+      };
+
+      /* The moments that carry the game, one by one. */
+      const cueLevel = (x) => {
+        const q = measure(x);
+        return [q.peak.toFixed(3), q.rms.toFixed(1), Math.round(q.centroid)].join(' ');
+      };
+      const eAt = (r, a, b) =>
+        +db(Math.sqrt(part(r.l, a, b).reduce((s, v) => s + v * v, 0) / ((b - a) * 48000))).toFixed(1);
+      const CUES = {
+        async weeper() {
+          const p = { x: 0, y: 0, z: -5, dist: 5, occ: 0, open: 5, mood: 'roam' };
+          const r = await sim(
+            56,
+            (E, me, t, once) => {
+              const a = E.actor('weeper');
+              if (t > 1) a.place(p);
+              once('q', 45.3, t, () => a.silence(true));
+              once('w', 50, t, () => a.silence(false));
+            },
+            { floor: 5, prio: 24 },
+          );
+          const g = gaps(part(r.l, 2.5, 45), 48000, -30);
+          return {
+            longestGap: g.longest,
+            gaps: g.count,
+            before: cueLevel(part(r.l, 43, 45.2)),
+            after1s: cueLevel(part(r.l, 46.5, 47.5)),
+            after3s: cueLevel(part(r.l, 48.5, 49.9)),
+            again: cueLevel(part(r.l, 50.5, 53)),
+          };
+        },
+        async laugher() {
+          const o = {};
+          for (const d of [20, 12, 8, 5, 3]) {
+            const r = await sim(
+              12,
+              (E, me, t) => {
+                E.actor('laugher').place({ x: 0, y: 0, z: -d, dist: d, occ: 0, open: 9, mood: 'roam' });
+              },
+              { floor: 3, prio: 30, seed: 5 },
+            );
+            o[d] = cueLevel(part(r.l, 2, 12));
+          }
+          return o;
+        },
+        async rooms() {
+          const o = {};
+          for (const [n, op] of [
+            ['closet', 0.8],
+            ['hopper', 3],
+            ['cathedral', 12],
+          ]) {
+            const r = await sim(
+              5,
+              (E, me, t, once) => {
+                me.open = op;
+                E._.G.hold.gain.value = 0;
+                once('s', 2.5, t, () => E.step(0.9, true, 'concrete', 2));
+              },
+              { floor: 3, prio: 20 },
+            );
+            o[n] = [eAt(r, 2.5, 2.7), eAt(r, 2.9, 3.1), eAt(r, 3.4, 3.6), eAt(r, 4.2, 4.6)];
+          }
+          return o;
+        },
+        async occ() {
+          const o = {};
+          for (const [n, d, occ] of [
+            ['3m open', 3, 0],
+            ['12m open', 12, 0],
+            ['12m wall', 12, 1],
+            ['25m wall', 25, 1],
+          ]) {
+            const r = await sim(
+              9,
+              (E, me, t, once) => {
+                E._.G.hold.gain.value = 0;
+                const a = E.actor('foreman');
+                a.place({ x: d * 0.7, y: 0, z: -d * 0.7, dist: d, occ, open: 8, mood: 'listen' });
+                for (let k = 0; k < 5; k++) once('s' + k, 2 + k * 0.9, t, () => a.step(1.4, false, 'concrete'));
+                once('v', 6.6, t, () => a.say('laugh'));
+              },
+              { floor: 1, prio: 24 },
+            );
+            o[n] = {
+              L: cueLevel(part(r.l, 2, 6.5)),
+              R: cueLevel(part(r.r, 2, 6.5)),
+              laughR: cueLevel(part(r.r, 6.6, 9)),
+            };
+          }
+          return o;
+        },
+        async strike() {
+          const r = await sim(
+            9,
+            (E, me, t, once) => {
+              E._.G.hold.gain.value = 0;
+              const a = E.actor('clock');
+              a.place({ x: 0, y: 0, z: -7, dist: 7, occ: 0, open: 6, mood: 'roam' });
+              once('s', 3, t, () => a.special('strike'));
+            },
+            { floor: 9, prio: 20 },
+          );
+          const x = part(r.l, 2.9, 8.9),
+            h = 480,
+            en = [];
+          for (let i = 0; i + h < x.length; i += h) {
+            let s = 0;
+            for (let j = 0; j < h; j++) s += x[i + j] ** 2;
+            en.push(Math.sqrt(s / h));
+          }
+          const on = [];
+          for (let i = 3; i < en.length; i++)
+            if (en[i] > en[i - 3] * 1.5 && en[i] > 0.02 && (!on.length || i - on[on.length - 1] > 20)) on.push(i);
+          return { onsets: on.map((i) => (i / 100 + 2.9).toFixed(2)), lv: cueLevel(part(r.l, 3, 5.8)) };
+        },
+        async geiger() {
+          const o = {};
+          for (const rt of [1, 8, 20, 60, 120]) {
+            const r = await sim(
+              12,
+              (E, me, t) => {
+                E._.G.hold.gain.value = 0;
+                E._.G.world.gain.value = 0;
+                if (t > 1) E.geiger(rt);
+              },
+              { floor: 0, prio: 38 },
+            );
+            const x = part(r.l, 2, 12);
+            let c = 0,
+              last = -999,
+              iv = [];
+            let env = 0;
+            for (let i = 0; i < x.length; i++) {
+              const a = Math.abs(x[i]);
+              if (a > 0.028 && i - last > 240) {
+                if (last > 0) iv.push((i - last) / 48);
+                last = i;
+                c++;
+              }
+            }
+            const mean = iv.reduce((a, b) => a + b, 0) / iv.length,
+              sd = Math.sqrt(iv.reduce((a, b) => a + (b - mean) ** 2, 0) / iv.length);
+            o[rt] = { perSec: c / 10, cv: +(sd / mean).toFixed(2), lv: cueLevel(x), live: r.live };
+          }
+          return o;
+        },
+        async scares() {
+          const o = {};
+          for (const [f, id] of [
+            [10, 'jaw'],
+            [4, 'still'],
+            [1, 'foreman'],
+          ]) {
+            const r = await sim(
+              22,
+              (E, me, t, once) => {
+                const a = E.actor(id);
+                a.place({ x: 1, y: 0, z: -6, dist: 6, occ: t < 5 ? 1 : 0, open: 6, mood: t < 5 ? 'listen' : 'stare' });
+                once('n', 5, t, () => E.lock(a, true));
+                once('f', 12, t, () => E.lock(a, false));
+                once('s', 18, t, () => E.scream(a));
+                once('c', 19.95, t, () => E.cut());
+              },
+              { floor: f, prio: 24 },
+            );
+            o[id] = {
+              bed: cueLevel(part(r.l, 2, 5)),
+              hole: eAt(r, 5.02, 5.07),
+              near: cueLevel(part(r.l, 5.06, 6)),
+              near2: cueLevel(part(r.l, 6, 8)),
+              far: cueLevel(part(r.l, 12, 15)),
+              scream: cueLevel(part(r.l, 18.05, 19.9)),
+              cut: cueLevel(part(r.l, 20, 21.4)),
+              worst: r.worst.toFixed(1),
+            };
+          }
+          return o;
+        },
+      };
+      window.runCues = async (names) => {
+        window.res = {};
+        for (const k of names || Object.keys(CUES)) {
+          $('#log').textContent = 'cue: ' + k;
+          window.res[k] = await CUES[k]();
+          const p = document.createElement('pre');
+          p.textContent = k + '  ' + JSON.stringify(window.res[k], null, 1);
+          $('#out').append(p);
+        }
+        window.res.done = 1;
+        $('#log').textContent = 'Done.';
+      };
+      $('#cues').onclick = () => {
+        $('#out').innerHTML = '';
+        window.runCues().catch((e) => {
+          $('#log').textContent = String(e.stack);
+        });
+      };
+    </script>
+  </body>
+</html>

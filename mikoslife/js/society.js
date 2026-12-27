@@ -19,13 +19,15 @@
 //  5. UNIQUE: the same seed every time: the same face and clothes, name, height, gait, quirks, the same day tomorrow.
 //  The old anonymous street walkers (actors.js) are these residents now; npclife.js's acts and events.js/festival.js are left as they are.
 // ============================================================================
+import {ROOMDOOR} from './roomclip.js';
 import {THREE,S,scene,camera,clamp,angDiff,PI,TAU,VIBE,solidAt} from './core.js';
 import {dog,people,sayP,talk,pedW,caleches} from './actors.js';
 import {Body,PEOPLE,seeded,FLAT,LIFE,PropSet,bake,M4,SHOWN,SPECS,STROLLER,STROLLC} from './people.js';
-import {flatLook,flatHas,FKITS,HK} from './chars2d.js';
+import {flatLook,flatHas,FKITS,HK,flatDoor} from './chars2d.js';import {boardDesign,drawBoard} from './chalk.js';
 import {heightAt,maskAt,M,PED_ROADS,roadAt,roadRoom,zoneAt,inPlay,npcBody,npcWall,AUDIT,BIZSIGNS,STATIONS,CHURCHES} from './world.js';
-import {CLK,dow} from './daytime.js';
+import {CLK,dow} from './daytime.js';import {paintHall} from './shopwindow.js';
 import {Q} from './quality.js';
+import {emit as sigEmit} from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") the crowd round Miko, street by street, and the buskers at work */
 
 const V3=THREE.Vector3,hyp=Math.hypot;
 export const SOC={on:!/[?&]nosociety/.test(location.search),ready:false,src:'',pop:0,awake:0,onMap:0,cap:Q.low?16:40,wakeR:60,sleepR:90,inViewK:1.9,
@@ -138,7 +140,7 @@ function carryOf(r){for(const p0 of r.props){const p=NEWP[p0]||p0;if(/coffee|cup
    the wall, an A-frame board, a toolbox, a bin on wheels; from the role's props */
 function setsOf(r){const o={};for(const p of r.props){if(/cone/.test(p))o.cone=1;else if(/barrier|fence|barricade|sawhorse|tape/.test(p))o.barrier=1;else if(/ladder|scaffold/.test(p))o.ladder=1;
   else if(/stall|stand|kiosk|grill|bbq|food ?cart|hot ?dog|chip|ice ?cream|popcorn|churro|crepe|coffee ?cart|flower ?cart/.test(p))o.stall=1;else if(/cart|trolley|barrow|bin|dolly|wagon|stroller/.test(p))o.cart=1;
-  else if(/sign|board|menu|easel|placard/.test(p))o.board=1;else if(/toolbox|tools|bucket|crate|cooler/.test(p))o.box=1;}
+  else if(p==='menu'||(p==='sign'&&!r.acts.some(a=>/sign/i.test(a.clip))))o.board=p==='menu'?'resto':'sale';/* (their own chalk board. It used to match any word with sign or board in it: everyone with a clipboard or a skateboard, and the painters, stood by a blank grey one) */else if(/toolbox|tools|bucket|crate|cooler/.test(p))o.box=1;}
   if(r.places.includes('construction')){o.cone=1;o.barrier=1;}return o;}
 /* outfits: the role's style tags and colours over the person's own look (their face, hair, build and the rest stay their own) */
 const HIVIS=[0xe8f040,0xf08a20,0xf0d020];
@@ -384,12 +386,12 @@ function carryFor(i){const r=D.roles[P_ROLE[i]];if(r.inst||r.sets.cart||r.sets.s
 /* a way in for someone due on a spot in plain sight: a point 10-30 m off along their street (or round the corner), out of view */
 function wayIn(i,w){const si=P_ST[i],r=ST.road[si];for(const ds of [14,-14,22,-22,30,-30,40,-40]){const s=clamp(P_S[i]+ds,0,r.L);sidePt(r,s,P_LAT[i],_sp);const x=_sp[0],z=_sp[1];
     if(!okAt(x,z))continue;if(inView(x,heightAt(x,z),z)&&hyp(x-camera.position.x,z-camera.position.z)<70)continue;return [x,z];}return null;}
-let lastX=1e9,lastZ=1e9,stT=0,fill=true;const CAND=[];
+let lastX=1e9,lastZ=1e9,stT=0,fill=true;const CAND=[],CRW=[];let crT=2;/* (CRW: the last stream's stretches and who is out on each, pairs: Step 4 signals' crowd) */
 function stream(){const mx=dog.pos.x,mz=dog.pos.z,jump=hyp(mx-lastX,mz-lastZ)>40;lastX=mx;lastZ=mz;if(jump)fill=true;
-  CAND.length=0;let onMap=0;const gx=Math.floor(mx/64),gz=Math.floor(mz/64),seen=new Set();
+  CAND.length=0;CRW.length=0;let onMap=0;const gx=Math.floor(mx/64),gz=Math.floor(mz/64),seen=new Set();
   for(let a=gx-3;a<=gx+3;a++)for(let c=gz-3;c<=gz+3;c++){const L=ST.g.get((a+2048)*4096+c+2048);if(!L)continue;
-    for(const si of L){if(hyp(ST.x[si]-mx,ST.z[si]-mz)>200)continue;for(let i=ST.p0[si];i<ST.p1[si];i++){if(AW.has(i))continue;where(i,_w);if(_w.st===OFF)continue;onMap++;
-      const d=hyp(_w.x-mx,_w.z-mz);if(d>SOC.wakeR)continue;const vis=inView(_w.x,heightAt(_w.x,_w.z),_w.z);CAND.push({i,d,vis,sc:vis?d/SOC.inViewK:d,x:_w.x,z:_w.z,yaw:_w.yaw,mv:_w.mv});}}}
+    for(const si of L){if(hyp(ST.x[si]-mx,ST.z[si]-mz)>200)continue;const c0=onMap;CRW.push(si,0);for(let i=ST.p0[si];i<ST.p1[si];i++){if(AW.has(i))continue;where(i,_w);if(_w.st===OFF)continue;onMap++;
+      const d=hyp(_w.x-mx,_w.z-mz);if(d>SOC.wakeR)continue;const vis=inView(_w.x,heightAt(_w.x,_w.z),_w.z);CAND.push({i,d,vis,sc:vis?d/SOC.inViewK:d,x:_w.x,z:_w.z,yaw:_w.yaw,mv:_w.mv});}CRW[CRW.length-1]=onMap-c0;}}
   SOC.onMap=onMap+AW.size;
   /* the awake: past 90 m, off home, or squeezed out by the cap: to sleep, but only out of sight */
   for(const o of AW.values()){const d=hyp(o.x-mx,o.z-mz),vis=inView(o.x,heightAt(o.x,o.z),o.z);o.d=d;o.vis=vis;o.sc=vis?d/SOC.inViewK:d;
@@ -418,8 +420,13 @@ const SETP={
     [new THREE.ConeGeometry(1.05,0.4,10,1,true),M4(0,2.25,-0.1),0xf0eee8],[new THREE.ConeGeometry(1.06,0.4,10,1,true),M4(0,2.25,-0.1,0,PI/10,0),0xd8302a]]),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),50),
   ladder:new PropSet(bake([[BOX,M4(-0.22,1.35,0,0,0,0,0.05,2.7,0.05),0xb8bcc0],[BOX,M4(0.22,1.35,0,0,0,0,0.05,2.7,0.05),0xb8bcc0],
     ...[0,1,2,3,4,5,6,7].map(k=>[BOX,M4(0,0.25+k*0.32,0,0,0,0,0.44,0.035,0.035),0x9a9ea2])]),LMat(),40),
-  board:new PropSet(bake([[BOX,M4(0,0.5,0.12,-0.24,0,0,0.6,0.9,0.03),0x1e1e22],[BOX,M4(0,0.5,-0.12,0.24,0,0,0.6,0.9,0.03),0x1e1e22],[BOX,M4(0,0.55,0.15,-0.24,0,0,0.5,0.6,0.005),0x3a3a3e]]),LMat(),60),
+  board:new PropSet(bake([[BOX,M4(0,0.5,0.12,-0.24,0,0,0.6,0.9,0.03),0x1e1e22],[BOX,M4(0,0.5,-0.12,0.24,0,0,0.6,0.9,0.03),0x1e1e22]]),LMat(),60),
   box:new PropSet(bake([[BOX,M4(0,0.15,0,0,0,0,0.5,0.3,0.28),0xc83a2a],[BOX,M4(0,0.33,0,0,0,0,0.3,0.04,0.04),0x2a2a2a]]),LMat(),60)};
+/* what is chalked on a host's or a promoter's board (chalk.js): four of each kind, drawn the first time one stands near, on both its faces */
+const FACEG=(()=>{const g=new THREE.BufferGeometry(),P=[],N=[],U=[];for(const m of [M4(0,0.504,0.1365,-0.24,0,0),M4(0,0.504,-0.1365,0.24,PI,0)]){const q=new THREE.PlaneGeometry(0.6,0.9).applyMatrix4(m).toNonIndexed();P.push(...q.attributes.position.array);N.push(...q.attributes.normal.array);U.push(...q.attributes.uv.array);}
+  g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));return g;})();
+function boardFace(kind,h){const k='face '+kind+h%4;if(SETP[k])return SETP[k];const c=document.createElement('canvas');c.width=128;c.height=192;const d=boardDesign('crew '+k,kind,1e5+(h%4)*500,1e5);drawBoard(c.getContext('2d'),{...d,ly:d.ly%3});
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return SETP[k]=new PropSet(FACEG,new THREE.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0.2}),12);}
 function drawSets(){const done=new Set();
   for(const o of AW.values()){const i=o.i,r=D.roles[P_ROLE[i]],st=r.sets;if(!st||!Object.keys(st).length)continue;const lead=P_CREW[i]>=0?P_CREW[i]:i;
     const working=o.st===WORK;if(st.cart&&!st.stall&&working&&(o.clip==='cartPush'||o.clip==='cartIdle'||o.moving)){/* pushed: in front of them */const fx=Math.sin(o.yaw),fz=Math.cos(o.yaw),x=o.x+fx*0.75,z=o.z+fz*0.75;SETP.cart.add(x,heightAt(x,z),z,o.yaw);}
@@ -433,7 +440,7 @@ function drawSets(){const done=new Set();
     if(st.stall){const px=x+fx*0.95,pz=z+fz*0.95;if(fits(px,pz))SETP.stall.add(px,heightAt(px,pz),pz,yaw);}
     else if(st.cart&&!r.moving){const px=x+fx*0.9+fz*0.5,pz=z+fz*0.9-fx*0.5;if(fits(px,pz))SETP.cart.add(px,heightAt(px,pz),pz,yaw+PI/2);}
     if(st.ladder){const px=x+fx*0.3+fz*0.9,pz=z+fz*0.3-fx*0.9;if(fits(px,pz))SETP.ladder.add(px,gy,pz,yaw,0.2);}
-    if(st.board){const px=x+fx*1.2-fz*1.1,pz=z+fz*1.2+fx*1.1;if(fits(px,pz))SETP.board.add(px,heightAt(px,pz),pz,yaw);}
+    if(st.board){const px=x+fx*1.2-fz*1.1,pz=z+fz*1.2+fx*1.1;if(fits(px,pz)){const y=heightAt(px,pz);SETP.board.add(px,y,pz,yaw);boardFace(st.board,hu(P_SEED[lead]+77)).add(px,y,pz,yaw);}}
     if(st.box){const px=x-fz*0.7,pz=z+fx*0.7;if(fits(px,pz))SETP.box.add(px,heightAt(px,pz),pz,yaw+0.4);}}
   for(const k in SETP)SETP[k].end();}
 
@@ -479,25 +486,25 @@ function fillDoors(mx,mz){let n=0;for(const d of DRS.added){if(n>=400)break;if(M
 /* the moving doors: a pool laid over a drawn door while someone goes through it: its casing, the dark beyond, the leaf (two for a wide one)
    swinging in (squeezed to 12 cm in front of the dark: the wall behind can't be opened, so the swing is drawn in its own shallow frame) */
 const DU=[];const D_OPEN=1.4;
-function mkUnit(){const g=new THREE.Group();g.visible=false;const fr=new THREE.Mesh(new THREE.BufferGeometry(),DLM);g.add(fr);const op=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x141210}));op.position.z=0.165;g.add(op);const sq=new THREE.Group();sq.position.z=0.31;sq.scale.z=0.12;g.add(sq);
+function mkUnit(){const g=new THREE.Group();g.visible=false;const fr=new THREE.Mesh(new THREE.BufferGeometry(),DLM);g.add(fr);const rc=document.createElement('canvas');rc.width=192;rc.height=320;const rt=new THREE.CanvasTexture(rc);rt.colorSpace=THREE.SRGBColorSpace;/* (2026-12-22: its own room, not a black hole: shopwindow.js paintHall) */const op=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x141210,map:rt}));op.userData.room=null;op.position.z=0.165;g.add(op);const sq=new THREE.Group();sq.position.z=0.31;sq.scale.z=0.12;g.add(sq);
   const L=[0,1].map(()=>{const h=new THREE.Group(),m=new THREE.Mesh(new THREE.BufferGeometry(),DLM2);h.add(m);sq.add(h);return {h,m};});g.traverse(o=>{o.userData.noFig=true;});DOORG.add(g);return {g,fr,op,L,d:null,a:0,v:0,want:0,idle:0};}
 const dark=c=>{_dc.setHex(c).multiplyScalar(0.6);return _dc.getHex();};
 function fitUnit(U,d){const w=d.w,h=d.h,two=w>1.4,col=d.col??0x3a2414,glz=GLZ.test(d.k),TR=glz?col:0xb4ae9e,lw=two?w/2:w;
   U.fr.geometry.dispose();U.fr.geometry=bake([[BOX,M4(-(w/2+0.05),(h+0.1)/2,0.16,0,0,0,0.1,h+0.1,0.32),TR],[BOX,M4(w/2+0.05,(h+0.1)/2,0.16,0,0,0,0.1,h+0.1,0.32),TR],
     [BOX,M4(0,h+0.05,0.16,0,0,0,w+0.2,0.1,0.32),TR],[BOX,M4(0,0.008,0.24,0,0,0,w,0.016,0.14),0x6a665e]]);
-  /* the beyond, in front of the drawn door's pulls (0.17 m out): dark by day, the hall's light on at night */const hh=CLK.hold!==null?CLK.hold:CLK.h;U.op.scale.set(w+0.02,h+0.02,1);U.op.position.y=h/2;U.op.material.color.setHex(hh<6.5||hh>18.5?(glz?0x6a5030:0x5a4026):0x141210);
+  /* the beyond, in front of the drawn door's pulls (0.17 m out): dark by day, the hall's light on at night */const hh=CLK.hold!==null?CLK.hold:CLK.h;U.op.scale.set(w+0.02,h+0.02,1);U.op.position.y=h/2;const rk=d.room?d.room[0]:'hall '+Math.round(d.x)+','+Math.round(d.z);if(U.op.userData.room!==rk){U.op.userData.room=rk;const t=(U.op.userData.m0||U.op.material).map;try{paintHall(t.image.getContext('2d'),192,320,rk,d.room&&d.room[1]);}catch(e){console.warn('[society] door room',e);}t.needsUpdate=true;}(U.op.userData.m0||U.op.material).color.setHex(hh<6.5||hh>18.5?(glz?0xe0b880:0xb89060):0x787470);
   U.L.forEach((L,k)=>{const on=k===0||two;L.h.visible=on;if(!on)return;const s=k?-1:1;L.h.position.set(s*-w/2,0,0);
-    const P=[[BOX,M4(s*lw/2,h/2,-0.0225,0,0,0,lw-0.01,h-0.01,0.045),col]];
-    if(glz)P.push([BOX,M4(s*lw/2,h*0.56,0.02,0,0,0,lw-0.22,h*0.62,0.01),0x1a2028],[BOX,M4(s*lw/2,h*0.56,-0.065,0,0,0,lw-0.22,h*0.62,0.01),0x1a2028],/* (the glass both faces, clear of the leaf: squeezed, they'd fight it) */[BOX,M4(s*(lw-0.1),1.0,0.01,0,0,0,0.035,0.3,0.03),0xb8bcc0],[BOX,M4(s*(lw-0.1),1.0,-0.055,0,0,0,0.035,0.3,0.03),0xb8bcc0]);
+    /* (a shop's leaf is a frame round its glass, the room seen through it: stiles, rails, a kick panel) */const Q=(x,y,w,t,c=col,z=-0.0225,dp=0.045)=>[BOX,M4(s*x,y,z,0,0,0,w,t,dp),c],P=glz?[Q(0.05,h/2,0.09,h-0.01),Q(lw-0.055,h/2,0.1,h-0.01),Q(lw/2,h-0.075,lw-0.18,0.14),Q(lw/2,h*0.12,lw-0.18,h*0.24),Q(lw/2,h*0.12,lw-0.3,h*0.15,dark(col),0.008,0.012),Q(lw/2,1.02,lw-0.18,0.07),Q(lw/2,h*0.75,0.03,h*0.46)]:[[BOX,M4(s*lw/2,h/2,-0.0225,0,0,0,lw-0.01,h-0.01,0.045),col]];
+    if(glz)P.push([BOX,M4(s*(lw-0.1),1.0,0.01,0,0,0,0.035,0.3,0.03),0xb8bcc0],[BOX,M4(s*(lw-0.1),1.0,-0.055,0,0,0,0.035,0.3,0.03),0xb8bcc0]);
     else P.push([BOX,M4(s*lw/2,h*0.26,0.018,0,0,0,lw-0.26,h*0.3,0.012),dark(col)],[BOX,M4(s*lw/2,h*0.7,0.018,0,0,0,lw-0.26,h*0.4,0.012),dark(col)],[BOX,M4(s*(lw-0.09),1.0,0.015,0,0,0,0.11,0.025,0.03),0xc8a050],[BOX,M4(s*(lw-0.09),1.0,-0.06,0,0,0,0.11,0.025,0.03),0xc8a050]);
     L.m.geometry.dispose();L.m.geometry=bake(P);});
-  U.g.position.set(d.x,d.y,d.z);U.g.rotation.y=Math.atan2(d.nx,d.nz);U.g.updateMatrixWorld(true);U.g.visible=true;}
+  U.op.visible=!d.thru;U.g.position.set(d.x,d.y,d.z);U.g.rotation.y=Math.atan2(d.nx,d.nz);U.g.updateMatrixWorld(true);U.g.visible=true;}
 /* a moving door for this one: the one already on it, else a free one (none farther than 80 m from the camera: nobody would see it move) */
 function unitFor(d){if(d.U)return d.U;if(hyp(d.x-camera.position.x,d.z-camera.position.z)>80)return null;let U=DU.find(u=>!u.d);if(!U){if(DU.length>=6)return null;U=mkUnit();DU.push(U);}
   U.d=d;d.U=U;U.a=0;U.v=0;U.want=0;U.idle=0;fitUnit(U,d);return U;}
 function doorsTick(dt){for(const U of DU){if(!U.d)continue;const k=U.want?30:26;U.v+=(k*(U.want*D_OPEN-U.a)-2*Math.sqrt(k)*0.95*U.v)*Math.min(dt,0.05);U.a+=U.v*Math.min(dt,0.05);if(U.a<0){U.a=0;U.v=Math.max(0,U.v)*-0.2;}
-    U.L[0].h.rotation.y=U.a;U.L[1].h.rotation.y=-U.a;
-    if(!U.want&&U.a<0.01&&Math.abs(U.v)<0.05){if((U.idle+=dt)>0.3){U.g.visible=false;U.d.U=null;U.d=null;}}else U.idle=0;}
+    U.L[0].h.rotation.y=U.a;U.L[1].h.rotation.y=-U.a;if(ROOMDOOR.fn)ROOMDOOR.fn(U);
+    if(!U.want&&U.a<0.01&&Math.abs(U.v)<0.05){if((U.idle+=dt)>0.3){if(ROOMDOOR.off)ROOMDOOR.off(U);U.g.visible=false;U.d.U=null;U.d=null;}}else U.idle=0;}
   if(S.noDoors){for(const m of SDI)m.visible=false;DRS.fx=1e9;return;}
   const mx=dog.pos.x,mz=dog.pos.z;if(DRS.added.length&&((DRS.fT-=dt)<=0)){DRS.fT=0.5;if(hyp(mx-DRS.fx,mz-DRS.fz)>12)fillDoors(mx,mz);}}
 /* a door for i at (x,z): on its street side, within R, a clear walk to its step; the nearest few, one picked by their own hash (people spread over them) */
@@ -524,7 +531,7 @@ function doorStep(o,dt,st){const D=o.dr,d=D.d,b=o.b,i=o.i;D.t+=dt;
   o.moving=mv>0.2;const wy=o.moving?Math.atan2(dx,dz):yaw!==null?yaw:o.yaw;o.yaw+=angDiff(o.yaw,wy)*Math.min(1,dt*(o.moving?6:4));
   const clip=o.moving?b.v('walk'):b.v('idle');b.play(flatHas(b,clip)||!FLAT?clip:o.moving?'walk':'idle',dt,o.moving?mv/stride(b):1);o.clip=clip;
   const y=heightAt(o.x,o.z),cd=hyp(o.x-camera.position.x,y-camera.position.y,o.z-camera.position.z);
-  if(!show||cd<0.45)b.hide();else b.show(o.x,y,o.z,o.yaw,cd);
+  if(!show||cd<0.45||!flatDoor(b,o.dr?d:null,o.x,o.z,!!d.U))b.hide();else b.show(o.x,y,o.z,o.yaw,cd);
   if(hasDog(i)){if(show)dogWalk(o,dt);else if(o.dogB)o.dogB.hide();}
   return true;}
 SOC.doors=()=>({drawn:DRS.reg,added:DRS.added.length,moving:DU.filter(u=>u.d).length,pool:DU.length,uses:DRS.uses,ins:DRS.ins,outs:DRS.outs,at:[...AW.values()].filter(o=>o.dr).map(o=>[o.i,o.dr.ph,+o.dr.d.x.toFixed(1),+o.dr.d.z.toFixed(1)])});
@@ -576,7 +583,7 @@ function upd(o,dt){const i=o.i,b=o.b,r=D.roles[P_ROLE[i]];if(!b.ready){b.hide();
      past), never through them; two standing on one spot step apart; the seated stay put */
   {const ek=Math.exp(-dt*0.9);o.ax=(o.ax||0)*ek;o.az=(o.az||0)*ek;if(!(o.chat>0)&&!(b.rT>0)&&b.slot>=0&&!/^sit/.test(o.clip||'')){const hx=Math.sin(o.yaw),hz=Math.cos(o.yaw),mv=o.moving;
     const lx=o.x+(mv?hx*0.7:0),lz=o.z+(mv?hz*0.7:0),push=(qx,qz,R,K)=>{let ax=lx-qx,az=lz-qz,qd=hyp(ax,az);if(qd>R)return;if(qd<1e-3){const a=i*2.399;ax=Math.sin(a)*1e-3;az=Math.cos(a)*1e-3;qd=1e-3;}const k=(R-qd)*K*dt,sd=mv?(ax*hz-az*hx>0?1:-1):0;o.ax+=(ax/qd*(mv?0.4:1)+hz*sd)*k;o.az+=(az/qd*(mv?0.4:1)-hx*sd)*k;};
-    for(const q of SHOWN){if(q===b)continue;const sp=SPECS[q.kit];if(!sp||!(sp.h>1.3)||sp.quad||Math.abs(q.px-o.x)>1.8||Math.abs(q.pz-o.z)>1.8)continue;if(mv)push(q.px,q.pz,1.0,/^(walk|run)/.test(q.c)?4:7);else push(q.px,q.pz,0.55,4);}/* (anyone drawn: the town's own, the square's crowds, the seated) */
+    const gx=Math.floor(o.x/2),gz=Math.floor(o.z/2);for(let ga=-1;ga<=1;ga++)for(let gc=-1;gc<=1;gc++){const GL=NEARG.get((gx+ga)*65536+gz+gc);if(GL)for(let gi=0;gi<GL.length;gi++){const q=GL[gi];if(q===b||Math.abs(q.px-o.x)>1.8||Math.abs(q.pz-o.z)>1.8)continue;if(mv)push(q.px,q.pz,1.0,/^(walk|run)/.test(q.c)?4:7);else push(q.px,q.pz,0.55,4);}}/* (anyone drawn: the town's own, the square's crowds, the seated) */
     if(mv)for(const c of caleches)if(c.vis){push(c.hp.x,c.hp.z,1.6,4);push(c.cp.x,c.cp.z,1.7,4);}/* (and round a calèche) */
     const al=hyp(o.ax,o.az),am=1.6;if(al>am){o.ax*=am/al;o.az*=am/al;}}
     if(o.ax||o.az){tx+=o.ax;tz+=o.az;if(npcBody(tx,tz)){tx-=o.ax;tz-=o.az;o.ax*=0.5;o.az*=0.5;}}}
@@ -622,6 +629,7 @@ function pickLine(i,pool){const mine=MINE.get(i)||[];let best=null,bt=Infinity;f
     if(age<bt-1e-6){bt=age;best=[t];}else if(Math.abs(age-bt)<1e-6)best.push(t);}
   if(!best)return null;const t=best[Math.floor(Math.random()*best.length)];HEARD.set(t,TT);mine.push(t);if(mine.length>8)mine.shift();MINE.set(i,mine);if(HEARD.size>6000){const old=[...HEARD.entries()].sort((a,b)=>a[1]-b[1]).slice(0,1500);for(const [k] of old)HEARD.delete(k);}return t;}
 const fill2=(t,i)=>t.replace(/\{name\}/g,nameOf(P_SEED[i]).split(' ')[0]).replace(/\{street\}/g,ST.name[P_ST[i]]||'the street').replace(/\{dog\}/g,'little one');
+LIFE.who=b=>b.soc&&N?D.roles[P_ROLE[b.soc.i]]:null;LIFE.sea=()=>WXN.sea;/* (poems.js: their trade, and the season) */
 LIFE.line=(b,bump)=>{if(!b.soc||!N)return null;const i=b.soc.i,r=D.roles[P_ROLE[i]],L=D.lines,RL=L[r.lk]||L[r.id]||L[r.group]||{},AN=L.any||L.all||L.common||{};
   const ctx=[];const add=(w,...ps)=>{const p=[];for(const x of ps)p.push(...arr(x));if(p.length)ctx.push({w,p});};
   if(bump){add(5,RL.bump,AN.bump);}
@@ -669,6 +677,10 @@ function devTick(){if(!S.dev){if(DEV)DEV.style.display='none';if(ringG)ringG.vis
 // ---------------------------------------------------------------- the frame
 const AUD=[];
 let initState=0;
+/* (2026-12-25, the owner: "minimum 60fps") everyone standing on screen, in squares of 2 m: a walker used to measure to every one of them, every frame (some 25 000 looks by the concert) */
+const NEARG=new Map();
+function nearGrid(){for(const L of NEARG.values())L.length=0;if(NEARG.size>3000)NEARG.clear();for(const q of SHOWN){const sp=SPECS[q.kit];if(!sp||!(sp.h>1.3)||sp.quad||!Number.isFinite(q.px+q.pz))continue;const k=Math.floor(q.px/2)*65536+Math.floor(q.pz/2);let L=NEARG.get(k);if(!L)NEARG.set(k,L=[]);L.push(q);}}
+let LAGF=0;
 function tick(dt,t){if(!SOC.on||!FLAT)return;const t0=performance.now();TT+=dt;
   if(initState===0){if(D.roles.length&&PED_ROADS.length&&BIZSIGNS.length&&PEOPLE.kits.man){initState=1;seedTown().then(()=>{SOC.ready=true;initState=2;}).catch(e=>{console.warn('[society] seeding failed',e);initState=-1;});}return;}
   if(initState!==2)return;wxNow();doorsTick(dt);
@@ -676,10 +688,19 @@ function tick(dt,t){if(!SOC.on||!FLAT)return;const t0=performance.now();TT+=dt;
   _pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_fr.setFromProjectionMatrix(_pm);
   if(S.indoor){if(AW.size)for(const o of [...AW.values()])sleep(o);devTick();return;}/* (in the flat: the street sleeps) */
   if((stT-=dt)<=0){stT=0.25;stream();}
+  if((crT-=dt)<=0){crT=4;crowdSig();}/* (Step 4 signals: every 4 s, how many are out round Miko and on which streets; the buskers at work say music) */
   AUD.length=0;for(const o of AW.values())if(o.st===WORK&&o.b.inst&&!o.moving)AUD.push({x:o.x,z:o.z,yaw:o.yaw});
-  for(const o of AW.values())upd(o,dt);
+  nearGrid();/* (2026-12-27, list 20) whoever nobody can see takes a step every 3rd frame, three times as long, and the far ones in view every 2nd: the same walk, a third of the work. S.noSocLag: off */
+  {LAGF++;const L=!S.noSocLag,e=camera.matrixWorld.elements,fx=-e[8],fz=-e[10],cx=camera.position.x,cz=camera.position.z;
+  for(const o of AW.values()){let k=1;if(L&&o.dressed&&!o.dr&&o.carry!=='stroller'&&!(o.b.rT>0)&&!(o.chat>0)){const dx=o.x-cx,dz=o.z-cz;if(dx*fx+dz*fz<-2)k=3;else if(dx*dx+dz*dz>3025)k=2;}
+    o.lg=(o.lg||0)+dt;if(k>1&&(LAGF+o.i)%k)continue;upd(o,Math.min(o.lg,0.2));o.lg=0;}}
   drawSets();crewTalk(dt);devTick();
   SOC.ms=SOC.ms*0.95+(performance.now()-t0)*0.05;}
+/* (2026-12-23, Step 4 signals) the crowd: everyone out (not home, not in the metro) within 200 m of Miko, by street, as a level 0..1 (120 out is a full
+   street scene); and each busker playing at their spot (AUD) sends music */
+function crowdSig(){const byS={};for(let k=0;k<CRW.length;k+=2){const n=CRW[k+1];if(!n)continue;const nm=ST.name[CRW[k]]||'?';byS[nm]=(byS[nm]||0)+n;}
+  const mx=dog.pos.x,mz=dog.pos.z;sigEmit('crowd',{x:mx,z:mz,n:SOC.onMap,awake:SOC.awake,level:clamp(SOC.onMap/120,0,1),zone:zoneAt(mx,mz),streets:byS,range:200,src:'society'});
+  for(const a of AUD)sigEmit('music',{x:a.x,z:a.z,loud:0.6,range:50,kind:'busker',src:'society busker'});}
 people.push({update:tick});
 /* (tests) the person behind a body; a person by index; where they are; everyone on a street */
 SOC.who=i=>({i,name:nameOf(P_SEED[i]),role:D.roles[P_ROLE[i]].id,roleName:D.roles[P_ROLE[i]].name,group:D.roles[P_ROLE[i]].gname,street:ST.name[P_ST[i]],arch:(D.arch[P_ARCH[i]]||{}).id,

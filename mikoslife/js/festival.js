@@ -9,14 +9,18 @@
 //  song after song, for the grounds and the streets round them (not the whole city).
 //  Nothing in the city is removed: the lot was empty asphalt.
 // ============================================================================
+import { buildPlus, updatePlus, catLine, catDist, inAct, roam, CAT } from './festplus.js';/* (2026-12-25: the catwalk and the X, the crew, the guards, the rides and stalls) */
 import { has as hasMedia } from './media.js';
-import { THREE, scene, camera, PI, TAU, clamp, lerp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, blobTex, PSys, addObb, TERR, addLight, VIBE, skinParts, Q, figFlat } from './core.js';
+import { THREE, S, scene, camera, PI, TAU, clamp, lerp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, blobTex, PSys, addObb, TERR, addLight, VIBE, skinParts, Q, figFlat } from './core.js';
 import { heightAt, maskAt, M, NO_BARRIER } from './world.js';
 import { AU, recBuf } from './audio.js';
 import { toOvl, psOvl } from './fireworks.js';/* (the show's lights over every look, in their own colours) */
 import { Body, PEOPLE, seeded, PropSet, bake, M4, FLAT } from './people.js';
+import { Wristbands } from './wristband.js';
 import { Performer, seatAt } from './performers.js';
-import { truckParts, truckSide, TRADES, TRUCK } from './foodtruck.js';
+import { truckParts, truckSide, TRADES, TRUCK, truckStop } from './foodtruck.js';
+import { skyDark } from './details.js';/* (2026-12-24, Step 2 nature: the beams wait for the dark) */
+import { twin, pbrScan } from './pbr.js';/* (2026-12-23, Step 2 realism, the owner: "Materials: real roughness and normal maps": the band's lacquered gear in Human vision, pbr.js) */
 
 // ---------------------------------------------------------------- the lot's frame
 // forward (stage → crowd) runs down the lot along its Saint-Paul edge; local +x is the audience's right
@@ -127,17 +131,26 @@ function swirlCanvas() {/* a gobo: the swirling spiral the floor washes throw on
 function signCanvas(lines) { const c = mkCanvas(1024, 256), g = c.getContext('2d'); g.fillStyle = '#0c0c10'; g.fillRect(0, 0, 1024, 256); g.textAlign = 'center'; g.textBaseline = 'middle';
   const fit = (px, wt, txt) => { let f = px; g.font = `${wt} ${f}px "Arial Black","Impact",sans-serif`; while (g.measureText(txt).width > 960 && f > 20) { f -= 4; g.font = `${wt} ${f}px "Arial Black","Impact",sans-serif`; } };/* shrink to fit the board */
   g.strokeStyle = '#c8b894'; g.lineWidth = 4; g.strokeRect(14, 14, 996, 228);/* a thin cream rule round the board */
+  if (!lines[1]) { fit(140, 900, lines[0]); g.fillStyle = '#f4ecd8'; g.fillText(lines[0], 512, 136); return c; }/* (one line: larger, in the middle. It used to say "undefined" under the name) */
   fit(96, 900, lines[0]); g.fillStyle = '#f4ecd8'; g.fillText(lines[0], 512, 100);/* plain warm-white lettering */
   g.font = 'bold 44px "Arial",sans-serif'; { let f = 44; while (g.measureText(lines[1]).width > 940 && f > 16) { f -= 2; g.font = `bold ${f}px "Arial",sans-serif`; } } g.fillStyle = '#b8ad98'; g.fillText(lines[1], 512, 192); return c; }
-function posterCanvas() {/* the festival's poster: night-blue, the stage's beams fanning up, the name in neon, the line-up of the night */
-  const c = mkCanvas(512, 304), g = c.getContext('2d'); const bg = g.createLinearGradient(0, 0, 0, 304); bg.addColorStop(0, '#120a2e'); bg.addColorStop(0.6, '#2a0c3a'); bg.addColorStop(1, '#07060c'); g.fillStyle = bg; g.fillRect(0, 0, 512, 304);
-  g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const a = -PI / 2 + (i - 4) * 0.16, cl = ['#ff3aa0', '#29e0ff', '#ffe81a'][i % 3]; const gr = g.createLinearGradient(256, 210, 256 + Math.cos(a) * 260, 210 + Math.sin(a) * 260); gr.addColorStop(0, cl); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.globalAlpha = 0.35; g.beginPath(); g.moveTo(256, 210); g.lineTo(256 + Math.cos(a - 0.03) * 300, 210 + Math.sin(a - 0.03) * 300); g.lineTo(256 + Math.cos(a + 0.03) * 300, 210 + Math.sin(a + 0.03) * 300); g.fill(); }
-  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  g.save(); g.translate(256, 196); g.rotate(PI / 4); g.strokeStyle = '#ffe81a'; g.lineWidth = 4; g.strokeRect(-22, -22, 44, 44); g.strokeStyle = '#ff3aa0'; g.strokeRect(-14, -14, 28, 28); g.restore();/* the diamond */
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#ff3aa0'; g.shadowBlur = 18; g.font = '900 54px "Arial Black","Impact",sans-serif';
-  const tg = g.createLinearGradient(40, 0, 472, 0); tg.addColorStop(0, '#ff3aa0'); tg.addColorStop(0.5, '#ffe81a'); tg.addColorStop(1, '#29e0ff'); g.fillStyle = tg; g.fillText('FESTIVAL', 256, 52); g.fillText('SAINT-PAUL', 256, 108);
-  g.shadowBlur = 0; g.fillStyle = '#ffffff'; g.font = 'bold 22px "Arial",sans-serif'; g.fillText('DUPRÉ STAGE · TONIGHT', 256, 150);
-  g.font = 'bold 18px "Arial",sans-serif'; g.fillStyle = '#29e0ff'; g.fillText('MUSIC · LIGHTS · SOCCER', 256, 252); g.fillStyle = '#c8c0e0'; g.font = '15px "Arial",sans-serif'; g.fillText('OLD MONTRÉAL', 256, 280);
+/* (2026-12-25, the owner: "update the saintpaul festival too. even the graphics") the festival's own hand: cut paper in five inks, a sun, the river, hands up */
+const INK = { night: '#241a5e', pink: '#ff4f8b', sun: '#ffc21a', orange: '#ff7a2a', sea: '#19b8c9', cream: '#fff3dc' };
+function paperSun(g, x, y, r, n = 16) { g.save(); g.translate(x, y); g.fillStyle = INK.orange; for (let i = 0; i < n; i++) { g.rotate(TAU / n); g.beginPath(); g.moveTo(-r * 0.16, r * 1.12); g.lineTo(r * 0.16, r * 1.12); g.lineTo(0, r * (i % 2 ? 1.75 : 1.45)); g.fill(); } g.fillStyle = INK.sun; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+  g.fillStyle = INK.night; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * r * 0.34, -r * 0.08, r * 0.085, 0, TAU); g.fill(); } g.strokeStyle = INK.night; g.lineWidth = r * 0.08; g.lineCap = 'round'; g.beginPath(); g.arc(0, r * 0.08, r * 0.36, 0.25, PI - 0.25); g.stroke(); g.restore(); }
+function paperWaves(g, w, y, h, cols) { cols.forEach((c, k) => { g.fillStyle = c; g.beginPath(); const yy = y + k * h; g.moveTo(0, yy); for (let x = 0; x <= w; x += 8) g.lineTo(x, yy + Math.sin(x / 34 + k * 1.7) * h * 0.38); g.lineTo(w, yy + 400); g.lineTo(0, yy + 400); g.fill(); }); }
+function paperHands(g, w, y, n, c) { g.fillStyle = c; g.strokeStyle = c; g.lineCap = 'round'; for (let i = 0; i < n; i++) { const x = (i + 0.5) / n * w + Math.sin(i * 7.3) * 9, h = 34 + (i * 37 % 30), a = Math.sin(i * 3.1) * 0.25; g.save(); g.translate(x, y); g.rotate(a); g.lineWidth = 11; g.beginPath(); g.moveTo(0, 30); g.lineTo(0, -h); g.stroke(); g.beginPath(); g.arc(0, -h, 9, 0, TAU); g.fill(); g.lineWidth = 4.5; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(0, -h); g.lineTo(k * 5.5, -h - 17 + Math.abs(k) * 3); g.stroke(); } g.restore(); } }
+const FONT_F = 'Fredoka,"Arial Rounded MT Bold","Arial Black",sans-serif';
+function festBanner(lines) { const c = mkCanvas(1024, 256), g = c.getContext('2d'); g.fillStyle = INK.night; g.fillRect(0, 0, 1024, 256); paperWaves(g, 1024, 206, 17, [INK.sea, INK.pink, INK.orange]); for (const x of [92, 932]) paperSun(g, x, 104, 40, 14); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fit = (t, y, px, w, col) => { let f = px; g.font = `700 ${f}px ${FONT_F}`; while (g.measureText(t).width > w && f > 16) { f -= 3; g.font = `700 ${f}px ${FONT_F}`; } g.fillStyle = col; g.fillText(t, 512, y); };
+  fit(lines[0], 82, 104, 690, INK.cream); fit(lines[1], 162, 42, 700, INK.sun); return c; }
+let POSTN = 0;
+function posterCanvas() {/* the poster, in three printings: the sun over the river, the night, the hands */
+  const c = mkCanvas(512, 304), g = c.getContext('2d'), k = POSTN++ % 3, bg = [INK.cream, INK.night, INK.pink][k], tx = [INK.night, INK.cream, INK.cream][k]; g.fillStyle = bg; g.fillRect(0, 0, 512, 304);
+  if (k === 1) for (let i = 0; i < 40; i++) { g.fillStyle = i % 3 ? INK.cream : INK.sun; g.beginPath(); g.arc((i * 97) % 512, (i * 53) % 190, 1.5 + i % 3, 0, TAU); g.fill(); }
+  paperSun(g, 408, k === 2 ? 96 : 104, 44, 16); paperWaves(g, 512, 226, 20, k === 0 ? [INK.sea, INK.pink, INK.night] : [INK.sea, INK.orange, INK.night]); paperHands(g, 512, 292, 13, k === 0 ? INK.cream : INK.sun);
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = tx; g.font = `700 62px ${FONT_F}`; g.fillText('FESTIVAL', 26, 58); g.fillStyle = k === 2 ? INK.night : INK.pink; g.font = `700 50px ${FONT_F}`; g.fillText('SAINT-PAUL', 27, 112);
+  g.fillStyle = tx; g.font = `600 19px ${FONT_F}`; g.fillText('MUSIQUE · LUMIÈRE · SOCCER', 28, 154); g.fillText('TOUTE LA NUIT, VIEUX-MONTRÉAL', 28, 180);
   return c; }
 function grilleTex(metal) {/* perforated steel (speaker grilles) or basket-weave grille cloth (the amps) */
   const c = mkCanvas(64, 64), g = c.getContext('2d');
@@ -202,9 +215,26 @@ function screenMat(tex, word, art) {
         float w=smoothstep(0.15,0.85,a*0.65+b*0.35+0.25*sin(u.y*1.4+t*0.07));
         vec3 warm=mix(uC1,vec3(1.0,0.52,0.26),0.45),cool=mix(uC2,vec3(0.22,0.36,0.95),0.45),c=mix(cool,warm,w);
         c=mix(c,mix(uC3,vec3(0.95,0.38,0.55),0.4),smoothstep(0.55,1.0,b)*0.5);return c*(0.55+0.35*u.y+0.18*k);}
+      /* (2026-12-25, the owner: "even the graphics") a picture for every song over that gradient, soft edges, the same grain: ribbons, a painted wall,
+         the sun, chevrons, bars, paper diamonds, a warp, falling lights, flowers, a sunrise over the river, stars */
+      mat2 rt(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+      vec3 art(vec3 c,vec2 u,float asp,float t,float k,float m){vec2 p=vec2((u.x-0.5)*asp,u.y-0.5);float r=length(p),a=atan(p.y,p.x);vec3 A=uC1*1.25+0.06,B=uC2*1.25+0.06,D=mix(uC3,vec3(1.0),0.35);
+        if(m<0.5){for(int i=0;i<4;i++){float f=float(i),y=p.y+0.16*sin(p.x*(2.1+f*0.5)+t*(0.35+f*0.09)+f*1.9)+0.05*sin(p.x*7.0-t+f)-0.24+f*0.16;c=mix(c,i==1||i==3?B:A,0.85*smoothstep(0.055+0.03*k,0.0,abs(y)));}}
+        else if(m<1.5){vec2 q=p*3.2;for(int i=0;i<3;i++){vec2 g=floor(q),f=fract(q)-0.5;float h=h21(g+float(i)*17.0);vec3 w=h<0.33?A:h<0.66?B:D;float d=length(f+0.11*vec2(sin(h*40.0+t*0.4),cos(h*31.0+t*0.5)));c=mix(c,w,0.8*step(0.35,h)*smoothstep(0.30+0.05*k,0.285+0.05*k,d+0.04*sin(atan(f.y,f.x)*5.0+h*20.0)));q=q*rt(0.7)*1.45+3.1;}}
+        else if(m<2.5){float ry=0.5+0.5*sin(a*14.0+t*0.35);c=mix(c,A,0.75*smoothstep(0.35,0.65,ry)*smoothstep(0.24,0.27,r));for(int i=0;i<3;i++)c=mix(c,D,0.7*smoothstep(0.012,0.0,abs(r-0.31-float(i)*0.1-0.05*k)));c=mix(c,vec3(1.0,0.86,0.42),smoothstep(0.25+0.03*k,0.235+0.03*k,r));c=mix(c,A,smoothstep(0.165,0.155,r));}
+        else if(m<3.5){float y=abs(p.x)*0.8+p.y-t*0.16,b=fract(y*3.0);float id=mod(floor(y*3.0),3.0);c=mix(c,id<0.5?A:id<1.5?B:D,0.85*smoothstep(0.02,0.05,b)*smoothstep(0.62,0.58,b));}
+        else if(m<4.5){float n=floor(u.x*24.0),h=0.12+0.62*n2(vec2(n*0.7,t*1.7))*(0.55+0.6*k),x=fract(u.x*24.0);float s=step(0.12,fract(u.y*18.0));c=mix(c,mix(A,B,u.y*1.4),0.92*step(u.y,h)*step(0.14,x)*step(x,0.86)*s);}
+        else if(m<5.5){vec2 q=rt(0.7854)*p*4.2;q+=vec2(t*0.12,0.0);vec2 g=floor(q),f=abs(fract(q)-0.5);float e=max(f.x,f.y),h=h21(g),z=0.42*(0.5+0.5*sin(t*0.9+h*6.3+k));c=mix(c,h<0.4?A:h<0.75?B:D,0.85*smoothstep(z+0.015,z,e));c=mix(c,vec3(0.02),0.8*smoothstep(z*0.5+0.015,z*0.5,e));}
+        else if(m<6.5){float d=0.22/(r+0.05)+t*0.5,s=a*2.5465+sin(d*0.8)*0.6,ch=step(0.5,fract(d))*2.0-1.0;ch*=step(0.5,fract(s))*2.0-1.0;c=mix(c,ch>0.0?A:B,0.8*smoothstep(0.03,0.3,r));c+=D*0.5*exp(-r*7.0)*(0.5+k);}
+        else if(m<7.5){vec2 q=vec2(u.x*asp*16.0,u.y*16.0);float n=floor(q.x),h=h21(vec2(n,3.0)),y=q.y+t*(2.0+5.0*h);float tr=fract(y/16.0+h);vec2 f=fract(vec2(q.x,y))-0.5;c=mix(c,h<0.4?A:h<0.7?B:D,smoothstep(0.42,0.36,length(f))*pow(1.0-tr,3.0));}
+        else if(m<8.5){vec2 q=p*2.4+vec2(t*0.08,0.0);vec2 g=floor(q),f=fract(q)-0.5;float h=h21(g),fa=atan(f.y,f.x)+t*(h-0.5),fr=length(f);float pt=0.26+0.10*cos(fa*(h<0.5?5.0:7.0))+0.03*k;c=mix(c,h<0.4?A:h<0.75?B:D,0.95*smoothstep(pt+0.012,pt,fr));c=mix(c,vec3(1.0,0.82,0.25),smoothstep(0.10,0.09,fr));}
+        else if(m<9.5){float sy=-0.12+0.05*sin(t*0.1);float d=length(p-vec2(0.0,sy));c=mix(c,vec3(1.0,0.74,0.28),smoothstep(0.29+0.02*k,0.28+0.02*k,d));for(int i=0;i<4;i++){float f=float(i),y=-0.16-f*0.1+0.03*sin(p.x*(5.0-f)+t*(0.5+f*0.2)+f*2.0);c=mix(c,(i==0?B:i==1?A:i==2?mix(B,vec3(0.05,0.04,0.2),0.5):vec3(0.06,0.04,0.2)),smoothstep(y+0.006,y,p.y));}}
+        else{for(int i=0;i<3;i++){float f=float(i);vec2 q=p*(6.0+f*5.0)+vec2(t*(0.10+f*0.05),f*3.0);vec2 g=floor(q),w=fract(q)-0.5;float h=h21(g+f*9.0);float tw=0.5+0.5*sin(t*(1.0+h*3.0)+h*30.0);float st=smoothstep(0.16*tw+0.03,0.0,length(w))+smoothstep(0.012,0.0,min(abs(w.x),abs(w.y)))*smoothstep(0.34*tw,0.0,length(w));c+=(h<0.5?vec3(1.0):D)*st*step(0.62,h);}
+          c=mix(c,vec3(1.0,0.95,0.8),smoothstep(0.17,0.165,length(p-vec2(asp*0.28,0.16)))*smoothstep(0.15,0.156,length(p-vec2(asp*0.28-0.07,0.2))));}
+        return c;}
       void main(){vec2 u=vU;float asp=vR.x/vR.y,t=uT+vS*7.0,k=uBeat;vec3 c;
         if(vS>5.5){float dir=vS>6.5?-1.0:1.0;c=film(vec2(u.x*vR.x/900.0-uT*0.004*dir,0.6),1.0,t,k)*(0.3+0.35*k)*uStrip;}/* the header and the lip: the same gradient, slowly along */
-        else{if(vS>4.5)u.x=1.0-u.x;c=film(u,asp,t,k)*uLevel;vec2 d=(u-0.5)*vec2(0.9,1.1);c*=clamp(1.0-dot(d,d)*1.7,0.0,1.0);}
+        else{if(vS>4.5)u.x=1.0-u.x;c=film(u,asp,t,k);c=art(c,u,asp,vS>3.5?uT*0.9+3.0:uT,k,vS>3.5?uMode2:uMode)*(0.62+0.38*k)*uLevel;vec2 d=(u-0.5)*vec2(0.9,1.1);c*=clamp(1.0-dot(d,d)*1.7,0.0,1.0);}
         c+=vec3(uFlash)*0.5;
         float gr=h21(floor(gl_FragCoord.xy)+vec2(floor(uT*24.0)*7.13,floor(uT*24.0)*3.71))-0.5;c=max(c*(1.0+gr*0.24)+gr*0.03,0.0);/* the grain, a new frame of it 24 times a second */
         float e=min(min(vU.x,1.0-vU.x),min(vU.y,1.0-vU.y));c*=smoothstep(0.0,0.008,e);
@@ -220,7 +250,7 @@ const LZ = [], NL = 16;// laser projectors, beams each
 let scr = null, scrMatI = null, goboMat = null, gobos = [], rings = [];
 const LIGHTS = {};
 const ROOF = { ridge: 0, eave: 0, half: 11, z0: -12.9, z1: 1.6 };
-let WR = null, wbDot = null;
+let WR = null, wbDot = null, wbB = null;
 let confM = null, CF = null, fwP = null, puffP = null; const FW = { queue: [] }; const CANNONS = [-8.4, -6.7, -3.4, 3.4, 6.7, 8.4];
 /* fireworks in flat arrays (no objects made per frame): shells in flight, and the stars of every burst */
 const SHN = 64, SH = { p: new Float32Array(SHN * 3), v: new Float32Array(SHN * 3), c: new Float32Array(SHN * 3), fuse: new Float32Array(SHN), ty: new Uint8Array(SHN), on: new Uint8Array(SHN), n: 0 };
@@ -228,7 +258,7 @@ const FWN = 7000, FS = { p: new Float32Array(FWN * 3), v: new Float32Array(FWN *
 let kin = null, washM = null, micM = null, hazeT = null; const KIN = [];/* the kinetic bars over the band; the light on the crowd's floor; the singer's mic */
 const band = [], BAND = [];/* the drawn figures (a stand-in until the real people are baked) and the real players */
 const crowd = []; let crowdBodies = [], armMesh = null;
-let mandM = null, VK = 1, FK = 1;/* the mandala's shader; how much of the light show reaches the camera (beams, lasers, haze, wristbands; fireworks) */
+let mandM = null, VK = 1, FK = 1, BK = 1;/* (2026-12-24, Step 2 nature, the owner: "perfect the nature vibe": BK: the beams, the lasers and the haze they light, VK by how dark the sky is. By day the show goes on: the screens, the band, the lamps' own lenses, the confetti) *//* the mandala's shader; how much of the light show reaches the camera (beams, lasers, haze, wristbands; fireworks) */
 const MAND = { R: 3.15, y: 0, lz: -10.55, lip: [] };
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new V3(), _s = new V3(), _v = new V3(), _up = new V3(0, 1, 0), _c = new THREE.Color();
 
@@ -336,7 +366,7 @@ function build() {
         put(SB, BOXB, mx, Y0, mz, l - 0.04, 1.2, 0.05, BAR, 0, ry); put(SB, BOXB, mx, Y0 + 1.15, mz, l, 0.08, 0.12, 0xa8acb2, 0, ry); put(SB, BOXB, mx, Y0, mz + 0.0, l - 0.1, 0.03, 0.9, 0x6a6e74, 0, ry);
         for (const f of [-0.45, 0.45]) put(SB, BOXB, mx + Math.cos(ry) * 0 + f * (x1 - x0) / L * l, Y0, mz + f * (z1 - z0) / L * l, 0.05, 1.18, 0.05, 0x5a5e64, 0, ry);
         const [wx, wz] = W(mx, mz); addObb(wx, wz, l / 2 + 0.03, 0.08, RY + ry, Y0 + 1.25, Y0 - 1); } };
-    sec(-12.4, 2.5, 12.4, 2.5); for (const sd of [-1, 1]) sec(sd * 12.4, 2.5, sd * 12.9, 1.9);
+    { const L = catLine(CAT.off); sec(-12.4, 2.5, L[0][0], 2.5); for (let i = 0; i + 1 < L.length; i++) sec(...L[i], ...L[i + 1]); sec(L[L.length - 1][0], 2.5, 12.4, 2.5); } for (const sd of [-1, 1]) sec(sd * 12.4, 2.5, sd * 12.9, 1.9);
   }
   // ---- the band's gear, modelled piece by piece: a painted upright piano, a full drum kit, keys on X stands, pedalboards,
   //      painted amp stacks, wedges, mic stands, cables (the photos: graffiti on the piano, the amps, the cases and the riser)
@@ -385,7 +415,7 @@ function build() {
     kb.add(SB, BOXB, 0, 0.82, 0, 1.04, 0.09, 0.33, 0x18181c);
     const kw = 0.86 / 36; for (let wk = 0; wk < 36; wk++) { const x = -0.43 + (wk + 0.5) * kw; kb.add(SB, BOXB, x, 0.905, 0.07, kw * 0.9, 0.018, 0.13, 0xf2f2ee); if (wk < 35 && 'CDFGA'.includes('CDEFGAB'[wk % 7])) kb.add(SB, BOXB, x + kw / 2, 0.922, 0.045, kw * 0.55, 0.016, 0.08, 0x0c0c0e); }
     kb.add(GB, BOXB, -0.12, 0.912, -0.1, 0.16, 0.004, 0.06, 0x4aa8ff, 0, 0, 0, 1.2); for (let i = 0; i < 8; i++) kb.add(SB, CYL6, 0.05 + i * 0.045, 0.912, -0.1, 0.009, 0.02, 0.009, 0x0c0c0e); kb.add(GB, BOXB, 0.44, 0.912, -0.11, 0.02, 0.003, 0.02, 0xff3020, 0, 0, 0, 1.5); };
-  keyboard(-7.1, -1.6, 0.4 + PI); keyboard(7.6, -1.3, -0.3 + PI);
+  keyboard(-1.9, -4.6, 0.5 + PI);/* (2026-12-25: a band of four: one keyboard by the singer's piano) */
   // pedalboards: an aluminium board with real pedals — footswitches, knobs, LEDs, a tuner with its display, a wah, patch cables
   const pedalboard = (lx, lz, bass) => { const pb = OBJ(lx, DECK, lz, PI);
     pb.add(SB, BOXB, 0, 0.0, 0, 0.66, 0.05, 0.34, 0x8a8e94, 0.1); pb.add(SB, BOXB, 0, 0.0, -0.16, 0.6, 0.07, 0.03, 0x5a5e64);
@@ -526,7 +556,7 @@ function build() {
     { const [g0, g1] = MAIN_GATE, YG = Math.max(gy(g0 - 0.6, gz), gy(g1 + 0.6, gz));
       for (const lx of [g0 - 0.6, g1 + 0.6]) { truss([lx, YG, gz], [lx, YG + 7.2, gz]); put(SB, BOXB, lx, YG - 0.5, gz, 1.4, 0.95, 1.4, 0x4a4c50); put(SB, BOXB, lx, YG + 7.2, gz, 0.5, 0.08, 0.5, 0x8a8c90); obb(lx, gz, 0.7, 0.7, YG + 7.2, YG - 1); }
       truss([g0 - 0.6, YG + 7.2, gz], [g1 + 0.6, YG + 7.2, gz]); truss([g0 - 0.6, YG + 5.0, gz], [g1 + 0.6, YG + 5.0, gz]);
-      const bm = litMat({ map: canvasTex(signCanvas(['SAINT-PAUL FESTIVAL', 'ENTRANCE · DUPRÉ STAGE · TONIGHT'])), emissive: 0xffffff, emissiveIntensity: 0.6 });
+      const bm = litMat({ map: canvasTex(festBanner(['SAINT-PAUL FESTIVAL', 'ENTRANCE · DUPRÉ STAGE · TONIGHT'])), emissive: 0xffffff, emissiveIntensity: 0.6 });
       for (const f of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(g1 - g0 + 1.0, 2.0), bm); const [x, z] = W((g0 + g1) / 2, gz + f * 0.25); m.position.set(x, YG + 6.1, z); m.rotation.y = RY + (f > 0 ? 0 : PI); scene.add(m); }
       for (const lx of [g0 - 0.6, g1 + 0.6]) for (const yy of [4.6, 7.6]) { const [x, z] = W(lx, gz + 0.3); FLOOD.push([x, YG + yy, z]); }
       for (const [lx, sd] of [[g0 - 2.0, 1], [g1 + 2.0, -1]]) {/* ticket & wristband kiosks either side, their windows on the line */ const Yk = gy(lx, gz - 2.4);
@@ -544,7 +574,7 @@ function build() {
     T(1.7, 0x2a6ad0); for (let i = 0; i < 11; i++) T(1.18, i % 6 === 5 ? 0x2a2c30 : 0x2ab0b8); T(1.7, 0x2a6ad0);
     for (let i = 0; i < 6; i++) { const tz = 49.6 + i * 1.18, tx = 42.4, Y = gy(tx, tz) - 0.04; put(SB, BOXB, tx, Y, tz, 1.2, 2.25, 1.12, 0x2ab0b8); put(SB, BOXB, tx, Y + 2.25, tz, 1.26, 0.1, 1.18, 0xe8e8e8); put(SB, BOXB, tx - 0.61, Y + 0.08, tz, 0.02, 2.0, 0.8, 0x23a0a8); put(GB, BOX, tx - 0.62, Y + 2.15, tz, 0.01, 0.06, 0.18, 0x40ff60, 0, 0, 0, 1.3); obb(tx, tz, 0.6, 0.56, Y + 2.3, Y - 1); }
     for (const [hx, hz] of [[24.4, z0 + 0.2], [lx + 0.6, z0 + 0.5]]) { const Y = gy(hx, hz) - 0.03; put(SB, BOXB, hx, Y, hz, 0.9, 1.0, 0.6, 0xe0e0e0); put(SB, BOXB, hx, Y + 1.0, hz, 0.9, 0.5, 0.06, 0x2a6ad0); put(SB, CYL6, hx, Y + 0.95, hz + 0.22, 0.1, 0.05, 0.1, 0xd8d8d8); obb(hx, hz, 0.45, 0.3, Y + 1.5, Y - 1); }/* handwash stations */
-    { const Y = gy(33.5, z0 + 0.65), sgm = litMat({ map: canvasTex(signCanvas(['TOILETTES', 'WC · ACCESSIBLE · LAVABOS'])), emissive: 0xffffff, emissiveIntensity: 0.6 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), sgm); const [x, z] = W(33.5, z0 + 0.7); m.position.set(x, Y + 3.1, z); m.rotation.y = RY; scene.add(m); rod(SB, CYL, [31.5, Y + 2.3, z0 + 0.65], [31.5, Y + 3.6, z0 + 0.65], 0.03, 0x2a2c30); rod(SB, CYL, [35.5, Y + 2.3, z0 + 0.65], [35.5, Y + 3.6, z0 + 0.65], 0.03, 0x2a2c30); }
+    { const Y = gy(33.5, z0 + 0.65), sgm = litMat({ map: canvasTex(festBanner(['TOILETTES', 'WC · ACCESSIBLE · LAVABOS'])), emissive: 0xffffff, emissiveIntensity: 0.6 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), sgm); const [x, z] = W(33.5, z0 + 0.7); m.position.set(x, Y + 3.1, z); m.rotation.y = RY; scene.add(m); rod(SB, CYL, [31.5, Y + 2.3, z0 + 0.65], [31.5, Y + 3.6, z0 + 0.65], 0.03, 0x2a2c30); rod(SB, CYL, [35.5, Y + 2.3, z0 + 0.65], [35.5, Y + 3.6, z0 + 0.65], 0.03, 0x2a2c30); }
     for (const fx of [28, 39]) { const Y = gy(fx, z0 + 3.4); put(SB, CYLB, fx, Y, z0 + 3.4, 0.06, 4.2, 0.06, 0x2a2c30); put(SB, BOXB, fx, Y + 4.1, z0 + 3.3, 0.5, 0.25, 0.2, 0x2a2c30); const [x, z] = W(fx, z0 + 3.2); FLOOD.push([x, Y + 4.15, z]); obb(fx, z0 + 3.4, 0.08, 0.08, Y + 4.2, Y - 1); }
     { const [x, z] = W(33, z0 + 3); addLight(x, gy(33, z0 + 3) + 4, z, 0xfff0e0, 5, 14); }
   }
@@ -553,7 +583,7 @@ function build() {
       { ...TRADES.crepes, name: 'CREPES & COFFEE', col: 0xe8b020, awc: 0x8a3a2a, ink: '#3a1a10', edge: '#f8ecc8' }, { ...TRADES.bbq, name: 'SMOKED BBQ', col: 0x3a8a3a, cab: 0x2a4a2a, acc: 0xf2e6c8, ink: '#f8f2e2', edge: '#14300e' }, { ...TRADES.bao, name: 'BAO & RAMEN' }];/* the shared model (foodtruck.js) in the festival's own colours */
     const truck = (cx, cz, yaw, mi) => { const o0 = OBJ(cx, 0, cz, yaw); let Y = 0; for (const [wx, wz] of [[-1.7, -1], [-1.7, 1], [2.95, -1], [2.95, 1]]) Y += gy(...o0.L(wx, wz)) / 4; const o = OBJ(cx, Y, cz, yaw), T = FT[mi];/* +z: the serving side */
       truckParts((k, geo, x, y, z, sx, sy, sz, col, rx, rz, kk) => { if (k === 'b') { const [x2, z2] = W(...o.L(x, z)); LBUL.push([x2, Y + y, z2]); } else o.add(k === 'g' ? GB : SB, geo, x, y, z, sx, sy, sz, col, rx, 0, rz, kk); }, T);
-      { const [x, z] = W(...o.L(0, 0)); scene.add(truckSide(T, x, Y, z, RY + yaw)); }
+      { const [x, z] = W(...o.L(0, 0)); scene.add(truckSide(T, x, Y, z, RY + yaw)); truckStop(T, x, Y, z, RY + yaw); }
       const [ox, oz] = W(...o.L((TRUCK.x0 + TRUCK.x1) / 2, 0)); addObb(ox, oz, (TRUCK.x1 - TRUCK.x0) / 2, TRUCK.hw, RY + yaw, Y + TRUCK.top, Y - 1); };
     for (let i = 0; i < 5; i++) truck(41.0, TRUCK_Z[i], -PI / 2, [2, 3, 0, 1, 4][i]);/* (7.15 m bumper to bumper, 9.3 m apart: a 2 m walk between each) */
     for (let i = 0; i < 5; i++) { const lz = TABLE_Z[i], Y = gy(34.2, lz) - 0.03; put(SB, BOXB, 34.2, Y, lz, 0.7, 1.1, 0.7, 0x5a3a2a); put(SB, CYLB, 34.2, Y + 1.1, lz, 0.4, 0.03, 0.4, 0x8a6a48); obb(34.2, lz, 0.4, 0.4, Y + 1.15, Y - 1); }/* standing tables by the trucks */
@@ -569,7 +599,7 @@ function build() {
     for (const [bx, bz, cl] of [[cx0 + 2.2, cz1 - 2.2, 0xd02a5a], [cx0 + 3.4, cz1 - 1.8, 0x2a8ad0], [cx1 - 2.5, cz1 - 2.0, 0xe8b020], [cx1 - 3.6, cz1 - 2.5, 0x3aa04a], [cx1 - 2.4, cz0 + 1.8, 0x8a3ad0]]) put(SB, SPH, bx, gy(bx, bz) + 0.25, bz, 0.5, 0.32, 0.5, cl);/* bean bags */
     for (const [ux, uz] of [[cx0 + 6.0, cz0 + 8.2], [cx1 - 6.0, cz1 - 7.6]]) { const Y = gy(ux, uz); put(SB, CYLB, ux, Y, uz, 0.03, 2.3, 0.03, 0x2a2a2e); put(SB, CONEB, ux, Y + 2.0, uz, 1.5, 0.45, 1.5, 0xe8e2d8); }
     for (const [tx, tz] of [[cx0 + 0.9, (cz0 + cz1) / 2], [cx1 - 0.9, (cz0 + cz1) / 2]]) { const Y = gy(tx, tz) - 0.05; put(SB, BOXB, tx, Y, tz, 1.1, 0.65, 1.1, 0x5a5e64); put(SB, CYLB, tx, Y + 0.65, tz, 0.07, 1.6, 0.07, 0x4a3424); put(SB, SPH, tx, Y + 2.45, tz, 1.0, 0.9, 1.0, 0x2e5a2a); obb(tx, tz, 0.55, 0.55, Y + 0.65, Y - 1); }
-    { const Y = gy((cx0 + cx1) / 2, cz0 + 0.3), cm = litMat({ map: canvasTex(signCanvas(['CHILL ZONE', 'TABLES · DECKCHAIRS · WATER'])), emissive: 0xffffff, emissiveIntensity: 0.55 }); for (const f of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.0), cm); const [x, z] = W((cx0 + cx1) / 2, cz0 + 0.3 - f * 0.03); m.position.set(x, Y + 3.4, z); m.rotation.y = RY + (f > 0 ? PI : 0); scene.add(m); } }
+    { const Y = gy((cx0 + cx1) / 2, cz0 + 0.3), cm = litMat({ map: canvasTex(festBanner(['CHILL ZONE', 'TABLES · DECKCHAIRS · WATER'])), emissive: 0xffffff, emissiveIntensity: 0.55 }); for (const f of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.0), cm); const [x, z] = W((cx0 + cx1) / 2, cz0 + 0.3 - f * 0.03); m.position.set(x, Y + 3.4, z); m.rotation.y = RY + (f > 0 ? PI : 0); scene.add(m); } }
     { const [x, z] = W((cx0 + cx1) / 2, (cz0 + cz1) / 2); addLight(x, gy((cx0 + cx1) / 2, (cz0 + cz1) / 2) + 4, z, 0xffc070, 4, 16); }
   }
   // ---- across Rue Saint-Henri: the festival's soccer pitch
@@ -589,6 +619,7 @@ function build() {
     LIGHTS.k = [[-4.8, -2.7], [0, -1.6], [2.2, -7.75], [5.2, -2.6], [7.7, -1.9]].map(([lx, lz], i) => { const [x2, z2] = W(lx, lz + 1.8); return addLight(x2, DECK + (i === 2 ? 3.8 : 3.2), z2, 0xffe0c0, 0, 7.5); });/* key lights: each musician in a warm front light (the singer's covers the piano too) */ }
   TERR.anchor = ta;
   buildBand(); buildCrowd(); loadGear();
+  { const a = TERR.anchor; TERR.anchor = 0; try { buildPlus({ O, W, RY, Y0, DECK, obb, addLight, guitar, gy: (lx, lz) => { const [x, z] = W(lx, lz); return heightAt(x, z); } }); } catch (e) { FEST.perr = String(e && e.stack || e); console.error('[festplus] build', e); } TERR.anchor = a; }
   console.info('[festival] stage, rig', FX.length, 'fixtures,', LZ.length * 12, 'laser beams; band', band.length, '; crowd', crowd.length);
 }
 
@@ -598,16 +629,16 @@ function build() {
 async function loadGear() {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); const L = new GLTFLoader();
   const get = async n => { try { return (await L.loadAsync('assets/festival/' + n + '.glb')).scene; } catch (e) { console.warn('[festival] model failed:', n, e); return null; } };
-  const lam = o => { o.traverse(m => { if (!m.isMesh) return; const one = s => new THREE.MeshLambertMaterial({ color: s.color ? s.color.clone() : 0xffffff, map: s.map || null, transparent: !!s.transparent, opacity: s.opacity ?? 1, side: s.side ?? THREE.FrontSide }); m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); }); return o; };
+  const lam = o => { o.traverse(m => { if (!m.isMesh) return; const one = s => { const L = new THREE.MeshLambertMaterial({ color: s.color ? s.color.clone() : 0xffffff, map: s.map || null, transparent: !!s.transparent, opacity: s.opacity ?? 1, side: s.side ?? THREE.FrontSide }); if (!L.transparent) twin(L, { rough: 0.35, metal: 0.05 }); return L; };/* (2026-12-23: lacquer and varnish, pbr.js) */ m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); }); return o; };
   const norm = (o, { yaw = 0, size, axis = 'max', pivotY = null }) => { const g = new THREE.Group(); o.rotation.y = yaw; g.add(lam(o)); let b = new THREE.Box3().setFromObject(g); const sz = b.getSize(new V3()); const d = axis === 'x' ? sz.x : axis === 'y' ? sz.y : axis === 'z' ? sz.z : Math.max(sz.x, sz.y, sz.z);
     o.scale.multiplyScalar(size / d); b = new THREE.Box3().setFromObject(g); const c = b.getCenter(new V3()); o.position.x -= c.x; o.position.z -= c.z; o.position.y -= pivotY !== null ? b.min.y + (b.max.y - b.min.y) * pivotY : b.min.y; return g; };
-  const place = (g, lx, y, lz, yaw = 0) => { const [x, z] = W(lx, lz); g.position.set(x, y, z); g.rotation.y = RY + yaw; scene.add(g); return g; };
+  const place = (g, lx, y, lz, yaw = 0) => { const [x, z] = W(lx, lz); g.position.set(x, y, z); g.rotation.y = RY + yaw; scene.add(g); pbrScan(g);/* (2026-12-23, Step 2 realism: the gear wears its twins in Human vision, pbr.js) */ return g; };
   const [piano, gtr, bass, amp, mon, bcab] = await Promise.all(['piano_google', 'guitar_google', 'bass_zsky', 'guitaramp_google', 'floormonitor_simcoe', 'bassspeakers_zsky'].map(get));
   if (piano) place(norm(piano, { size: 1.36, axis: 'x' }), 0.3, DECK, -2.75, PI);// keys toward the singer, its back to the crowd
   if (amp) place(norm(amp, { size: 0.72, axis: 'x' }), -3.45, DECK, -7.1);
   if (bcab) place(norm(bcab, { size: 1.25, axis: 'y' }), 6.1, DECK, -7.2);
-  if (mon) { const w = norm(mon, { yaw: -PI / 2, size: 0.66, axis: 'x' }); for (const lx of [-4.8, 0.3, 5.2, -7.1, 7.6, -2.2, 2.6]) place(w.clone(), lx, DECK, -0.62, PI); }/* each angled up at its musician */
-  for (const [m, role, len] of [[gtr, 'gtr', 1.0], [bass, 'bass', 1.17]]) { const f = band.find(q => q.role === role); if (!m || !f || !f.inst) continue; const g = norm(m, { size: len, axis: 'y', pivotY: 0.22 }); g.position.copy(f.inst.position); g.rotation.copy(f.inst.rotation); f.torso.remove(f.inst); f.torso.add(g); f.inst = g; }
+  if (mon) { const w = norm(mon, { yaw: -PI / 2, size: 0.66, axis: 'x' }); for (const lx of [-4.8, 5.2, -7.1, 7.6, -2.6, 2.6]) place(w.clone(), lx, DECK, -0.62, PI); }/* each angled up at its musician */
+  for (const [m, role, len] of [[gtr, 'gtr', 1.0], [bass, 'bass', 1.17]]) { const f = band.find(q => q.role === role); if (!m || !f || !f.inst) continue; const g = norm(m, { size: len, axis: 'y', pivotY: 0.22 }); g.position.copy(f.inst.position); g.rotation.copy(f.inst.rotation); f.torso.remove(f.inst); f.torso.add(g); f.inst = g; pbrScan(g);/* (2026-12-23, Step 2 realism: the gear wears its twins in Human vision, pbr.js) */ }
   console.info('[festival] real gear models placed');
 }
 
@@ -692,7 +723,7 @@ function buildSoccer(SB, GB, put, rod, obb) {
     for (const lx of [cx - 10, cx + 10]) { const [x, z] = W(lx, cz); addLight(x, socY(lx, cz) + 8, z, 0xf4f0ff, 8, 30); }
     // the festival's posters along the street side, a tournament banner over the gate
     { const pm = FEST.posterMat || litMat({ map: canvasTex(posterCanvas()), emissive: 0xffffff, emissiveIntensity: 0.35 }); for (let i = 0; i < 6; i++) { const lx = cx0 + 3 + i * (cx1 - cx0 - 6) / 5; if (Math.abs(lx - cx) < 3) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.95), pm); const [x, z] = W(lx, cz0 - 0.12); m.position.set(x, socY(lx, cz0) + 1.7, z); m.rotation.y = RY + PI; scene.add(m); }
-      const Y = socY(cx, cz0), bm = litMat({ map: canvasTex(signCanvas(['SAINT-PAUL FESTIVAL', 'SOCCER TOURNAMENT · TONIGHT'])), emissive: 0xffffff, emissiveIntensity: 0.55 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), bm); const [x, z] = W(cx, cz0 - 0.15); m.position.set(x, Y + 5.0, z); m.rotation.y = RY + PI; scene.add(m);
+      const Y = socY(cx, cz0), bm = litMat({ map: canvasTex(festBanner(['SAINT-PAUL FESTIVAL', 'SOCCER TOURNAMENT · TONIGHT'])), emissive: 0xffffff, emissiveIntensity: 0.55 }); const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), bm); const [x, z] = W(cx, cz0 - 0.15); m.position.set(x, Y + 5.0, z); m.rotation.y = RY + PI; scene.add(m);
       for (const sd of [-1, 1]) put(SB, CYLB, cx + sd * 3.1, Y, cz0 - 0.15, 0.05, 5.8, 0.05, 0x2a2c30); }
     // two three-step bleachers along the street side (a way through to the gate between them), and where the spectators sit
     for (const [b0, b1] of [[cx - 15, cx - 2.6], [cx + 2.6, cx + 15]]) { let by = 1e9; for (let lx = b0; lx <= b1; lx += 2) by = Math.min(by, socY(lx, cz0 - 2.8)); by -= 0.05;
@@ -804,14 +835,14 @@ function buildBand() {
      down front with a hand mic (at the piano for the ballad), guitar audience-left, bass audience-right, drums on the riser, keys at the
      right-hand keyboard. The figures above stand in until the bodies are baked */
   const mk = (role, kit, lx, lz, y, yaw, clip, inst, look, seed) => { const [x, z] = W(lx, lz); const rp = new Performer({ x, y, z, gy: DECK, yaw: RY + yaw, clip, inst, kit, look, seed, scarf: false, far: 500 });
-    rp.ext = true; rp.role = role; rp.home = [x, y, z, RY + yaw]; rp.seatP = null; BAND.push(rp); return rp; };
+    rp.ext = true; rp.role = role; if (rp.bd) { rp.bd.cap = 0; rp.bd.hatK = role === 'voc' ? 'cap' : 'n'; } rp.home = [x, y, z, RY + yaw]; rp.seatP = null; BAND.push(rp); return rp; };
   /* the Mylo Xyloto era: spray-painted, paint-splattered jackets and trousers in neon (pink, yellow, green, cyan), striped sweatbands, the
      singer's tousled mop (the paint, the bands and the hair are props drawn from their bones each frame: see dressBand) */
   mk('voc', 'man', 0, -1.4, DECK, 0, 'trumpet', null, { top: 0xffd814, layer: 0xff2a8a, bottoms: 0x23283a, shoes: 0xf4f2ec, hair: 0x4a3018 }, 7101).acc = { legs: 1, hair: 1 };
   mk('gtr', 'man', -4.8, -2.75, DECK, 0.12, 'gtr', 'egtr', { top: 0x1c2a4c, layer: 0x1c2a4c, bottoms: 0x16d2f0, shoes: 0x1a1a1a, hair: 0x2a1c12 }, 7102).acc = { legs: 1 };
   mk('bass', 'man', 5.2, -2.65, DECK, -0.12, 'bass', 'bass', { top: 0xff2a8a, layer: 0xff2a8a, bottoms: 0x24262e, shoes: 0xf0eee8, skin: 0x9c6848, hair: 0x101010 }, 7103).acc = { legs: 1 };
   mk('drums', 'man', 2.2, -7.78, DECK + 1.045, 0, 'drum', 'drum', { top: 0x2ee858, layer: 0x2ee858, bottoms: 0x22242a, shoes: 0x1a1a1a, hair: 0x2a1a10 }, 7104).acc = { legs: 0 };
-  mk('keys', 'woman', 7.73, -1.78, DECK, -0.3, 'dj', null, { top: 0x14d0f4, layer: 0xfff0f6, bottoms: 0xff3a9a, shoes: 0xf4f2ec, hair: 0x1a1410 }, 7105).acc = { legs: 1 };
+  if (0) mk('keys', 'woman', 7.73, -1.78, DECK, -0.3, 'dj', null, { top: 0x14d0f4, layer: 0xfff0f6, bottoms: 0xff3a9a, shoes: 0xf4f2ec, hair: 0x1a1410 }, 7105).acc = { legs: 1 };
   micM = new THREE.Mesh(geo(b => { b.add(new THREE.CylinderGeometry(0.019, 0.013, 0.17, 10).translate(0, -0.085, 0), mat(0, 0, 0), 0x18181a); b.add(SPH, mat(0, 0.022, 0, 0, 0, 0, 0.027, 0.032, 0.027), 0x8a8a90); b.add(CYL, mat(0, -0.004, 0, 0, 0, 0, 0.022, 0.014, 0.022), 0x2a2a2e); }), bandMat);
   micM.matrixAutoUpdate = false; micM.visible = false; micM.frustumCulled = false; scene.add(micM);
 }
@@ -833,12 +864,12 @@ function buildCrowd() {
   }
   const armG = geo(b => { b.add(new THREE.CylinderGeometry(0.036, 0.031, 0.27, 6).translate(0, -0.135, 0), mat(0, 0, 0), 0xffffff); b.add(SPH0, mat(0, -0.265, 0, 0, 0, 0, 0.031, 0.031, 0.031), 0xffffff); b.add(new THREE.CylinderGeometry(0.029, 0.024, 0.24, 6).translate(0, -0.12, 0), mat(0, -0.265, 0, -0.14, 0, 0), 0xffffff); b.add(HANDG, mat(0, -0.525, 0.035, 0, 0, 0, 0.03, 0.042, 0.022), 0xffffff); });/* slim, with an elbow, a small soft hand */
   // where people stand: dense against the barricade, thinning toward the back; clear round the FOH, the gate and the toilets
-  const dens = (lx, lz) => { let d = lz < 12 ? 0.95 : Math.max(0.025, 0.95 * Math.exp(-(lz - 12) / 30)); const a = Math.abs(lx); if (lz < 45) d *= a < 12 ? 1 : a < 17 ? 0.86 : 0.72; if (lz < 4.2 && a > 12) d = 0; return d; };/* packed at the barricade, dying down to a scatter at the back of the lot */
+  const dens = (lx, lz) => { let d = lz < 26 ? 0.95 : Math.max(0.025, 0.95 * Math.exp(-(lz - 26) / 30)); const a = Math.abs(lx); if (lz < 45) d *= a < 12 ? 1 : a < 17 ? 0.86 : 0.72; if (lz < 4.2 && a > 12) d = 0; return d; };/* packed at the barricade, dying down to a scatter at the back of the lot */
   const P = [];
   for (let lz = 3.7; lz < 141; lz += 1.04) for (let lx = -21.6 + ((Math.round(lz * 10) % 2) ? 0.6 : 0); lx < 44; lx += 1.2) {
     const x = lx + (rnd() - 0.5) * 0.55, z = lz + (rnd() - 0.5) * 0.45; if (rnd() > dens(x, z)) continue;
-    if (!inPoly(CROWD_IN, x, z)) continue; if (Math.abs(x) < 4.4 && z > 33.6 && z < 42.4) continue; if (x < -17 && ((z > 45 && z < 59) || (z > 93 && z < 107))) continue; if (x > 22.5 && z < 50.5) continue; if (x > 40.5 && z < 58.5) continue;/* the toilets */ if (x > 31.5 && z > 90.5) continue;/* the food trucks */ if (x > 2 && x < 23 && z > 118.5) continue;/* the chill-out space */ if (x > 21.5 && x < 35.5 && z > 133) continue;/* the entrance */ P.push([x, z]); }
-  { const cap = Math.round(1100 * Q.people); while (P.length > cap) P.splice(Math.floor(rnd() * P.length), 1); }/* (low: half the crowd, quality.js) */
+    if (!inPoly(CROWD_IN, x, z) || catDist(x, z) < CAT.off + 0.42 || inAct(x, z)) continue; if (Math.abs(x) < 4.4 && z > 33.6 && z < 42.4) continue; if (x < -17 && ((z > 45 && z < 59) || (z > 93 && z < 107))) continue; if (x > 22.5 && z < 50.5) continue; if (x > 40.5 && z < 58.5) continue;/* the toilets */ if (x > 31.5 && z > 90.5) continue;/* the food trucks */ if (x > 2 && x < 23 && z > 118.5) continue;/* the chill-out space */ if (x > 21.5 && x < 35.5 && z > 133) continue;/* the entrance */ P.push([x, z]); }
+  { const cap = Math.round(1450 * Q.people); while (P.length > cap) P.splice(Math.floor(rnd() * P.length), 1); }/* (low: half the crowd, quality.js) */
   // people doing something else: round the picnic tables and in little circles in the chill-out space, in line at the food trucks, watching the soccer
   const extra = (lx, lz, o) => P.push(Object.assign([lx, lz], o));
   for (const [tx, tz] of CHILL) for (const [ox, oz] of [[-1.35, 0.25], [1.35, -0.2], [-0.5, 1.25], [0.55, -1.25], [0.4, 1.3]]) if (rnd() < 0.62) extra(tx + ox, tz + oz, { calm: 1, face: [tx, tz] });
@@ -852,13 +883,13 @@ function buildCrowd() {
   armMesh = new THREE.InstancedMesh(armG, new THREE.MeshLambertMaterial({ vertexColors: true }), P.length * 2); armMesh.frustumCulled = false; scene.add(armMesh);
   const slot = new Array(NV).fill(0); const ta = TERR.anchor; TERR.anchor = 0;
   for (let i = 0; i < P.length; i++) { const [lx, lz] = P[i], [x, z] = W(lx, lz), Q = P[i], y = Q.soc ? Q.yo : heightAt(x, z);
-    const tx = Q.face ? Q.face[0] - lx : Q.soc ? SOC_C[0] - lx : 0 - lx, tz = Q.face ? Q.face[1] - lz : Q.soc ? SOC_C[1] - lz : -4 - lz, yawL = Math.atan2(tx, tz) + (rnd() - 0.5) * (Q.face ? 0.2 : 0.5);/* everyone faces the stage, give or take (or their table, their truck, the pitch) */
+    const tx = Q.face ? Q.face[0] - lx : Q.soc ? SOC_C[0] - lx : 0 - lx, tz = Q.face ? Q.face[1] - lz : Q.soc ? SOC_C[1] - lz : (lz < 30 ? lerp(-4, CAT.zc, clamp((lz - 5) / 12, 0, 1)) : 8) - lz + (Math.abs(lx) < 6 && lz > 5 && lz < 16 ? 1.5 : 0), yawL = Math.atan2(tx, tz) + (rnd() - 0.5) * (Q.face ? 0.2 : 0.5);/* everyone faces the stage, give or take (or their table, their truck, the pitch) */
     const sk = SKINS[Math.floor(rnd() * SKINS.length)];
     const p = { c0: Math.floor(rnd() * 6), lag: (rnd() - 0.5) * 0.08, lx, lz, x, z, y, yaw: RY + yawL, h: 0.9 + rnd() * 0.2, v: P[i].v, k: slot[P[i].v]++, ph: rnd() * TAU, en: 0.55 + rnd() * 0.65, jumper: rnd() < 0.45, phone: rnd() < 0.09, band2: rnd() < 0.35, modeL: 0, modeR: 0, i, calm: !!Q.calm, soc: !!Q.soc };
     _c.set(sk).multiplyScalar(0.85); armMesh.setColorAt(i * 2, _c); armMesh.setColorAt(i * 2 + 1, _c);
     crowd.push(p); addObb(x, z, 0.17, 0.17, 0, y + 1.75, y - 1); }
   TERR.anchor = ta;
-  WR = new Float32Array(crowd.length * 6); wbPts = psOvl(new PSys(crowd.length * 2 + 160, wbTex(), true, 8)); wbDot = psOvl(new PSys(crowd.length * 2 + 80, dotTex(), true, 9));
+  WR = new Float32Array(crowd.length * 6); wbB = new Wristbands(crowd.length * 2, 'fest_bands'); wbPts = psOvl(new PSys(crowd.length * 2 + 160, wbTex(), true, 8)); wbDot = psOvl(new PSys(crowd.length * 2 + 80, dotTex(), true, 9));
   updateCrowd(0, 0, showState(0), true);
 }
 
@@ -927,9 +958,9 @@ function updateSound(dt) {
      further it's mostly echo, past three it's a faint pulse between the buildings */
   const out = lotDist(cam.x, cam.z), fo = clamp(out / 200, 0, 1);
   const air = Math.min(lerp(18000, 9000, clamp(d / 140, 0, 1)), lerp(18000, 2600, fo));/* the air takes the top end off over distance */
-  FA.occ.frequency.setTargetAtTime(Math.min(air, lerp(18000, 600, Math.pow(oc, 0.7))), now, 0.08); FA.dir.gain.setTargetAtTime(lerp(1, 0.3, oc) * lerp(1, 0.35, Math.pow(fo, 0.7)), now, 0.08);
+  FA.occ.frequency.setTargetAtTime(Math.min(air, lerp(18000, 600, Math.pow(oc, 0.7)), lerp(18000, 620, Math.pow(S.homeHum || 0, 0.5))/* (the walk home: a warm hum, walkhome.js) */), now, 0.08); FA.dir.gain.setTargetAtTime(lerp(1, 0.3, oc) * lerp(1, 0.35, Math.pow(fo, 0.7)), now, 0.08);
   FA.rev.gain.setTargetAtTime(clamp(0.05 + d / 600 + fo * 0.75 + oc * 0.22, 0, 0.75), now, 0.2); FA.revSub.gain.setTargetAtTime(clamp(0.04 + fo * 0.4, 0, 0.35), now, 0.2);
-  FA.bus.gain.setTargetAtTime(1.1 * Math.exp(-out / 75) * clamp((320 - out) / 60, 0, 1), now, 0.25);/* ×0.65 a street off, ×0.3 two, ×0.13 three, gone ~320 m past the fence */
+  FA.bus.gain.setTargetAtTime(1.1 * Math.exp(-out / 75) * clamp((320 - out) / 60, 0, 1) * (1 - 0.55 * (S.homeHum || 0)), now, 0.25);/* ×0.65 a street off, ×0.3 two, ×0.13 three, gone ~320 m past the fence */
 }
 function analyse(dt) {/* the kick (low-band flux over an adaptive threshold) and the loudness (RMS against a slow reference) */
   FA.kick *= Math.exp(-dt * 7); FA.kick1 *= Math.exp(-dt * 5);
@@ -1067,7 +1098,7 @@ function updateRig(S, t, near) {
   const full = song && (S.rig === 'full' || S.rig === 'dim');
   beams.material.uniforms.uT.value = t;
   const farK = clamp(Math.hypot(cx - O[0], cz - O[1]) / 140, 1, 2.5);/* a few streets off a shaft would be thinner than a pixel: the far ones widen (past ~340 m the show isn't drawn at all) */
-  beams.visible = lasers.visible = VK > 0.002;
+  beams.visible = lasers.visible = BK > 0.002;
   for (let i = 0; i < FX.length; i++) { const f = FX[i]; aim(f, S, t); const a = AIM[0], b = AIM[1], d = AIM[2], ci = AIM[3], tgt = AIM[4]; const C2 = flash ? C.white : P[((ci % P.length) + P.length) % P.length];
     let dx, dy, dz;
     if (tgt) { Wt(tgt[0], tgt[1]); _tg.set(_w2[0] - f.p[0], DECK - f.p[1], _w2[1] - f.p[2]); const l0 = _tg.length(); _v.copy(_tg).divideScalar(l0); }
@@ -1077,14 +1108,14 @@ function updateRig(S, t, near) {
     let len = tgt ? 30 : f.len; if (_v.y < -0.02) { const lzl = (_v.x * FZ[0] + _v.z * FZ[1]) / Math.max(1e-6, -_v.y), lxl = (_v.x * XA[0] + _v.z * XA[1]) / Math.max(1e-6, -_v.y); let tg = (f.p[1] - Y0) / -_v.y; const hz = f.lz + lzl * (f.p[1] - Y0), hx = f.lx + lxl * (f.p[1] - Y0); if (hz < 0.2 && Math.abs(hx) < 9.6) tg = (f.p[1] - DECK) / -_v.y;/* on the band: stop at the deck */ else if (hz > 2.5) tg = (f.p[1] - Y0 - 1.6) / -_v.y;/* over the crowd: the beam ends on their heads */ len = Math.min(len, tg); }
     let roofSpot = false; { const rl = roofHit(f.lx, f.p[1], f.lz, _v.x * XA[0] + _v.z * XA[1], _v.y, _v.x * FZ[0] + _v.z * FZ[1]); if (rl < len) { len = rl; roofSpot = true; } }
     _q.setFromUnitVectors(_up, _v);
-    const big = f.grp === 'aer' || f.grp === 'sky', I = d * (f.grp === 'wash' ? 0.6 : big ? 0.85 : 1) * VK, wf = tgt ? 0.06 : f.w * (big ? farK : 1 + (farK - 1) * 0.4);
-    _m.compose(_p.set(f.p[0], f.p[1], f.p[2]), _q, _s.set(len * wf, len, len * wf)); beams.setMatrixAt(i, _m); beams.setColorAt(i, _c.setRGB(C2[0] * I, C2[1] * I, C2[2] * I));
+    const big = f.grp === 'aer' || f.grp === 'sky', I = d * (f.grp === 'wash' ? 0.6 : big ? 0.85 : 1) * VK, IB = I * (VK > 0.001 ? BK / VK : 0), wf = tgt ? 0.06 : f.w * (big ? farK : 1 + (farK - 1) * 0.4);
+    _m.compose(_p.set(f.p[0], f.p[1], f.p[2]), _q, _s.set(len * wf, len, len * wf)); beams.setMatrixAt(i, _m); beams.setColorAt(i, _c.setRGB(C2[0] * IB, C2[1] * IB, C2[2] * IB));
     _m.compose(_p, _q, _s.set(1, 1, 1)); heads.setMatrixAt(i, _m);
     if (I > 0.02) { glows.push(f.p[0] + _v.x * 0.36, f.p[1] + _v.y * 0.36, f.p[2] + _v.z * 0.36, f.grp === 'wash' ? 1.3 : f.grp === 'aer' ? 1.6 : 0.9, C2[0], C2[1], C2[2], Math.min(1, I * 1.2));
-      if (roofSpot) glows.push(f.p[0] + _v.x * len, f.p[1] + _v.y * len - 0.06, f.p[2] + _v.z * len, Math.max(0.5, len * wf * 2.4), C2[0], C2[1], C2[2], I * 0.7);/* the beam's spot on the roof */
-      else if (_v.y < -0.02 && len < (tgt ? 30 : f.len) - 0.5 && f.grp !== 'wash') glows.push(f.p[0] + _v.x * len, f.p[1] + _v.y * len + 0.05, f.p[2] + _v.z * len, len * wf * 2.6, C2[0], C2[1], C2[2], I * (tgt ? 0.9 : 0.6));
-      if (near && I > 0.2 && f.grp !== 'wash') {/* the haze the beam lights: two soft clouds along its shaft */ const s0 = big ? 0.12 : 0.32, s1 = big ? 0.3 : 0.62;
-        for (let q = 0; q < 2; q++) { const L2 = Math.min(len, big ? 80 : len) * (q ? s1 : s0), hx = f.p[0] + _v.x * L2, hz2 = f.p[2] + _v.z * L2; if (Math.abs(hx - cx) + Math.abs(hz2 - cz) < 6) continue; hazeP.push(hx, f.p[1] + _v.y * L2, hz2, Math.max(2.2, L2 * wf * 3.2 + 1.5), C2[0], C2[1], C2[2], (q ? 0.04 : 0.06) * I); } } } }
+      if (roofSpot) glows.push(f.p[0] + _v.x * len, f.p[1] + _v.y * len - 0.06, f.p[2] + _v.z * len, Math.max(0.5, len * wf * 2.4), C2[0], C2[1], C2[2], IB * 0.7);/* the beam's spot on the roof */
+      else if (_v.y < -0.02 && len < (tgt ? 30 : f.len) - 0.5 && f.grp !== 'wash') glows.push(f.p[0] + _v.x * len, f.p[1] + _v.y * len + 0.05, f.p[2] + _v.z * len, len * wf * 2.6, C2[0], C2[1], C2[2], IB * (tgt ? 0.9 : 0.6));
+      if (near && IB > 0.2 && f.grp !== 'wash') {/* the haze the beam lights: two soft clouds along its shaft */ const s0 = big ? 0.12 : 0.32, s1 = big ? 0.3 : 0.62;
+        for (let q = 0; q < 2; q++) { const L2 = Math.min(len, big ? 80 : len) * (q ? s1 : s0), hx = f.p[0] + _v.x * L2, hz2 = f.p[2] + _v.z * L2; if (Math.abs(hx - cx) + Math.abs(hz2 - cz) < 6) continue; hazeP.push(hx, f.p[1] + _v.y * L2, hz2, Math.max(2.2, L2 * wf * 3.2 + 1.5), C2[0], C2[1], C2[2], (q ? 0.04 : 0.06) * IB); } } } }
   beams.instanceMatrix.needsUpdate = true; beams.instanceColor.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
   // lasers: the stage projectors cut fans, tunnels, sheets over the crowd; the two on the tower headers throw fans into the sky
   const lon = song && S.cue.las, lmode = LMODES[((Math.floor(S.bar / (S.rig === 'lasers' ? 4 : 8)) + S.ci) % LMODES.length + LMODES.length) % LMODES.length];
@@ -1093,7 +1124,7 @@ function updateRig(S, t, near) {
   for (const L of LZ) for (let j = 0; j < NL; j++) { let I = 0; const lc = L.mand && !S.cue.las ? P[(j + (S.bar >> 1)) % P.length] : S.lasPal[((j + (S.rig === 'lasers' ? S.beat : S.bar)) % S.lasPal.length + S.lasPal.length) % S.lasPal.length];
     if (L.mand) { I = mI; if (I > 0) laserDirs(L, j, NL, lmode, t, _ld, mopen); else { _ld[0] = 0; _ld[1] = 1; _ld[2] = 0; } }
     else if (lon) { I = S.master * (0.6 + 0.4 * S.kick) * (S.rig === 'lasers' ? 1.15 : 1) * (L.sky ? (S.E > 0.55 ? 1 : 0.4) * (1 - 0.9 * (FA.pyro || 0)) : 1 - 0.6 * (FA.pyro || 0)); laserDirs(L, j, NL, lmode, t, _ld); } else { _ld[0] = 0; _ld[1] = 1; _ld[2] = 0; }
-    I *= VK;
+    I *= BK;
     const wx = _ld[0] * XA[0] + _ld[2] * FZ[0], wz = _ld[0] * XA[1] + _ld[2] * FZ[1], l = Math.hypot(wx, _ld[1], wz) || 1; _v.set(wx / l, _ld[1] / l, wz / l);
     let len = _v.y > 0.35 ? 150 : 60;/* (sky lasers reach 150 m up, not across the whole sky) */ if (_v.y < -0.01) len = Math.min(len, (L.p[1] - (Y0 + 3.2)) / -_v.y);/* never down into the crowd: each beam stops 3 m over their heads */
     len = Math.min(len, roofHit(L.lx, L.p[1], L.lz, _v.x * XA[0] + _v.z * XA[1], _v.y, _v.x * FZ[0] + _v.z * FZ[1]));/* nor through the roof */
@@ -1277,15 +1308,15 @@ function realPose(p, t, S, CS, dtt, dy, sway, dc) { const b = p.bd, m = p.modeL 
   if (b.rT > 0 && b.rc) { c = b.rc; tt = t * 0.9 + p.ph; }/* (talking to Miko, or bumped: npclife.js tickFans turns them to her) */
   if (c !== b.c) { b.pc = b.c; b.pt = b.t; b.w = 1; b.c = c; } b.t = tt; if (b.w > 0) { b.pt += dtt; b.w = Math.max(0, b.w - dtt / 0.3); }
   if (!b.show(p.x + (b.ox || 0), p.y + dy, p.z + (b.oz || 0), p.yaw, dc, 0, sway)) return; REAL.vis = true;
-  if (b.far) { const o = p.i * 6; WR[o] = WR[o + 3] = p.x; WR[o + 1] = WR[o + 4] = p.y + dy + (c === 'up' ? 2.05 : 0.85) * p.h; WR[o + 2] = WR[o + 5] = p.z; return; }/* (far: the wrists where the arms are, near enough) */
-  for (let q = 0; q < 2; q++) { b.hand(q ? 1 : 0, _hw); const o = p.i * 6 + q * 3; WR[o] = _hw.x; WR[o + 1] = _hw.y; WR[o + 2] = _hw.z; } }
+  if (b.far) { const o = p.i * 6; WR[o] = WR[o + 3] = p.x; WR[o + 1] = WR[o + 4] = p.y + dy + (c === 'up' ? 2.05 : 0.85) * p.h; WR[o + 2] = WR[o + 5] = p.z; for (let q = 0; q < 2; q++) if (!wbB.wrist(p.i * 2 + q, b, q)) wbB.at(p.i * 2 + q, p.x, WR[o + 1], p.z); return; }/* (far: the wrists where the arms are, near enough) */
+  for (let q = 0; q < 2; q++) { if (!FLAT || (q && p.modeR === 5)) b.hand(q ? 1 : 0, _hw); else _hw.set(p.x, p.y + dy + 0.85 * p.h, p.z);/* (2026-12-25: the hand itself only for a held-up phone's light, the one thing that asks) */ if (!wbB.wrist(p.i * 2 + q, b, q) && !FLAT) wbB.at(p.i * 2 + q, _hw.x, _hw.y, _hw.z); const o = p.i * 6 + q * 3; WR[o] = _hw.x; WR[o + 1] = _hw.y; WR[o + 2] = _hw.z; } }
 const CS0 = {};
 function updateCrowd(dt, t, S, force = false) { realOn();
   const newBar = S.bar !== updateCrowd.lastBar || S.ci !== updateCrowd.lastCi; updateCrowd.lastBar = S.bar; updateCrowd.lastCi = S.ci;
   const song = S.song, soft = song && (S.cue.soft || (S.cue.rise && S.prog < 0.45)), eS = song ? S.E * (0.4 + 0.6 * S.master) : 0;
   /* the crowd moves on the music's own beat (half-time when it's very fast), locked to the beat clock that follows the drummer */
   const cbpm = S.bpm > 150 ? S.bpm / 2 : S.bpm, cph = FA.phase * cbpm / S.bpm, CS = Object.assign(CS0, S); CS.bp = cph - Math.floor(cph); CS.bpm = cbpm;/* (one object, reused) */
-  updateCrowd.fr2 = ((updateCrowd.fr2 || 0) + 1) % 8; const cx = camera.position.x, cz = camera.position.z;
+  updateCrowd.fr2 = ((updateCrowd.fr2 || 0) + 1) % 8; const cx = camera.position.x, cz = camera.position.z, ce = camera.matrixWorld.elements, cfx = -ce[8], cfz = -ce[10], dark = VK <= 0 && updateCrowd.dark; updateCrowd.dark = VK <= 0;/* (2026-12-27, list 20: fans behind the lens on the slowest turn, and no wristband worked out once the show has faded with distance) */
   for (const p of crowd) {
     if (newBar || force) {/* everyone picks what their arms do for the next bar: more hands up the bigger the moment */
       const r = h21(p.i * 1.3, S.bar + S.ci * 97), r2 = h21(p.i * 2.7, S.bar + 17 + S.ci * 31), ee = eS * p.en;
@@ -1294,7 +1325,7 @@ function updateCrowd(dt, t, S, force = false) { realOn();
       p.modeL = pickM(r); p.modeR = (r2 < 0.65 || p.modeL === 1 || p.modeL === 2 || p.modeL === 4 || p.modeL === 7 || p.modeL === 8) ? (p.modeL === 3 ? 0 : p.modeL) : pickM(r2); if (p.phone && song && (soft || S.E > 0.85)) p.modeR = 5;
       if (p.calm) { p.modeL = song && ee > 0.7 && r < 0.18 ? 6 : 0; p.modeR = r2 < 0.2 ? 6 : 0; } else if (p.soc) { p.modeL = p.modeR = 0; }/* (chatting, eating, watching the game: the music's a backdrop) */
     }
-    const dc = Math.hypot(p.x - cx, p.z - cz), tier = dc < 40 ? 1 : dc < 90 ? 2 : dc < 160 ? 4 : 8;
+    const dc = Math.hypot(p.x - cx, p.z - cz), tier = (p.x - cx) * cfx + (p.z - cz) * cfz < -2 ? 8 : dc < 28 ? 1 : dc < 70 ? 2 : dc < 130 ? 4 : 8;
     if (force || ((p.i + updateCrowd.fr2) % tier) === 0) {/* (the far crowd moves every 2nd, 4th or 8th frame: a fraction of the work, the same look) */
       const ee = eS * p.en, bp = CS.bp + p.lag;
       if (p.soc) { const g = SOC.goalT > 0; p.modeL = p.modeR = g ? (p.i % 3 ? 1 : 4) : 0; const by = Math.atan2(SOC.bx - p.lx, SOC.bz - p.lz); p.yaw += angDiffF(p.yaw, RY + by) * Math.min(1, dt * 3 * tier); }/* they follow the ball, and cheer a goal */
@@ -1305,11 +1336,11 @@ function updateCrowd(dt, t, S, force = false) { realOn();
       _q.setFromEuler(_e.set(0, p.yaw, sway, 'YXZ'));
       _m.compose(_p.set(p.x, p.y + jump + bob, p.z), _q, _s.set(p.h, p.h, p.h)); crowdBodies[p.v].setMatrixAt(p.k, _m);
       for (const sd of [1, -1]) { armPose(sd > 0 ? p.modeL : p.modeR, sd, p, CS, t, _ap); _q2.setFromEuler(_e.set(_ap[0], 0, _ap[1], 'XYZ')); _m2.compose(_sh.set(sd * 0.2, 1.37, 0), _q2, _s.set(1, 1, 1)); _m2.premultiply(_m); armMesh.setMatrixAt(p.i * 2 + (sd > 0 ? 0 : 1), _m2);
-        _w.set(0, -0.5, 0.04).applyMatrix4(_m2); const o = p.i * 6 + (sd > 0 ? 0 : 3); WR[o] = _w.x; WR[o + 1] = _w.y; WR[o + 2] = _w.z; } } }
+        _w.set(0, -0.5, 0.04).applyMatrix4(_m2); const o = p.i * 6 + (sd > 0 ? 0 : 3); WR[o] = _w.x; WR[o + 1] = _w.y; WR[o + 2] = _w.z; wbB.at(p.i * 2 + (sd > 0 ? 0 : 1), _w.x, _w.y, _w.z); } } }
+    if (dark) continue;
     // two wristbands each: a coloured lens with a white-hot centre and a glow, drawn every frame
     wbColor(p, S, t, _wc); _wc[0] *= VK; _wc[1] *= VK; _wc[2] *= VK; const lit = Math.max(_wc[0], _wc[1], _wc[2]);/* (they fade with the rest of the show past ~250 m) */
-    if (lit > 0.02) { const sz = clamp(dc / 60, 0.42, 1.3 + Math.max(0, dc - 150) / 110) * (S.cue.wb === 'solid' ? 1.3 : 1);/* (they grow with distance: from the back, or from a street away, the crowd still reads as one display) */
-      for (let q = 0; q < 2; q++) { const o = p.i * 6 + q * 3; wbPts.push(WR[o], WR[o + 1], WR[o + 2], sz, _wc[0] * 1.35, _wc[1] * 1.35, _wc[2] * 1.35, 1); wbDot.push(WR[o], WR[o + 1], WR[o + 2], sz * 0.3, 1, 1, 1, Math.min(1, lit * 1.2)); } }
+    { const g = lit > 0.02 ? (S.cue.wb === 'solid' ? 1.5 : 1.3) : 0; for (let q = 0; q < 2; q++) wbB.lit(p.i * 2 + q, _wc[0] * g, _wc[1] * g, _wc[2] * g); }/* (the strap itself: wristband.js) */
     if (p.modeR === 5 && song && VK > 0.5) wbPts.push(WR[p.i * 6 + 3], WR[p.i * 6 + 4] + 0.07, WR[p.i * 6 + 5], 0.24, soft ? 1 : 0.75, soft ? 0.8 : 0.85, soft ? 0.5 : 1, 0.9);/* a phone light — or a lighter in the ballads */
   }
   if (!REAL.on) for (const m of crowdBodies) m.instanceMatrix.needsUpdate = true; armMesh.instanceMatrix.needsUpdate = true; if (force) armMesh.instanceColor.needsUpdate = true;
@@ -1378,6 +1409,11 @@ function dressBand(rp, b, seat) {
    on 2 and 4); between songs the players hold their pose, the singer waves. The singer goes to the piano for the ballad (in the dark
    before it), his hand mic follows his hand to his mouth */
 const _hp = new V3(), _hh = new V3();
+/* four players, each their own cut and colours: a blue work jacket and purple trousers under a cap; a black jacket with a neon pattern; grey over maroon;
+   rust over dark denim with orange laces */
+const WEAR = { voc: { t: 0x2f86e8, a: 0x2f86e8, l: 0x7a3ad8, s: 0xf4f2ec, pat: 7 << 4, lay: 0xffd21a }, gtr: { t: 0x1c1c26, a: 0x1c1c26, l: 0x23252e, s: 0x3aff9a, pat: 3, lay: 0xff3a9a }, bass: { t: 0x9a9ca4, a: 0x9a9ca4, l: 0x8a1f3a, s: 0xf0eee8, pat: 0, lay: 0x3ad0ff }, drums: { t: 0xc8542a, a: 0xc8542a, l: 0x2a3550, s: 0xff8a1a, pat: 0, lay: 0xffd21a } };
+let C2 = null; import('./chars2d.js').then(m => { C2 = m; }).catch(() => {});
+function dressPlayer(rp, b) { if (rp.worn || !C2 || !b.ready) return; const w = WEAR[rp.role], fl = w && C2.flatLook(b, { lay: w.lay }); if (!fl) return; rp.worn = true; const p = fl.pal; fl.pat = w.pat; p[1] = p[3] = p[4] = w.t; p[2] = w.a; p[6] = p[7] = w.l; p[8] = w.s; b._pd = 0; }
 let BANDON = false;
 function updateRealBand(dt, S, d) {
   let ok = BAND.length > 0; for (let i = 0; i < BAND.length; i++) if (!BAND[i].ready) ok = false;
@@ -1386,7 +1422,7 @@ function updateRealBand(dt, S, d) {
   const song = S.song, rig = S.rig, ph = FA.phase, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, e = S.E, loud = song && !S.cue.soft && !QUIET.has(rig);
   for (let i = 0; i < BAND.length; i++) { const rp = BAND[i], b = rp.bd, K = PEOPLE.kits[b.kit]; let clip = rp.o.clip, play = song, per = 2, x = rp.home[0], y = rp.home[1], z = rp.home[2], yaw = rp.home[3], seat = 0, sway = 0;
     switch (rp.role) {
-      case 'gtr': play = song && rig !== 'piano'; per = S.bpm > 150 ? 2 : 1; sway = 0.12; break;
+      case 'gtr': { const r = roam('gtr', S, dt); if (r) { Wt(r.x, r.z); x = _w2[0]; z = _w2[1]; yaw = RY + r.yaw; } } play = song && rig !== 'piano'; per = S.bpm > 150 ? 2 : 1; sway = 0.12; break;
       case 'bass': play = song && rig !== 'piano'; sway = 0.1; break;
       case 'drums': play = song && !QUIET.has(rig); seat = 1; break;
       case 'keys': sway = 0.06; break;
@@ -1397,9 +1433,11 @@ function updateRealBand(dt, S, d) {
         else if (loud && e > 0.8 && S.bar % 8 >= 6) { clip = 'up'; per = 4; }/* hands up, the mic too, at the top of a phrase */
         else if (loud && e > 0.5 && e < 0.78 && S.bar % 16 >= 13) { clip = 'clap'; per = 1; }/* getting the crowd to clap along */
         else clip = 'trumpet';/* (both hands on the mic at his mouth) */
+        if (rig !== 'piano') { const r = roam('voc', S, dt); if (r) { Wt(r.x, r.z); x = _w2[0]; z = _w2[1]; yaw = RY + r.yaw; if (r.mv && clip !== 'up' && clip !== 'pump') { clip = r.x_ ? clip : 'walk'; if (!r.x_) per = 0; } SPOT_T.voc[0] = r.x; SPOT_T.voc[1] = r.z; } else { SPOT_T.voc[0] = 0; SPOT_T.voc[1] = -1.4; } }
         break;
     }
     if (!K || !K.clips[clip]) clip = rp.o.clip; const dur = K && K.clips[clip] ? K.clips[clip].dur : 1;
+    dressPlayer(rp, b);
     b.play(clip, dt, per ? 0 : 1);
     if (per && play) b.t = (ph / per + (rp.role === 'drums' ? 0.5 : 0)) * (clip === 'clap' ? 0.42 : dur);/* beat-locked (not playing: the pose holds where it stopped) */
     if (seat) { if (rp.seatK !== seat) { rp.seatK = seat; rp.seatP = seatAt(b, seat === 1 ? 'drum' : 'piano', x, y, z, yaw, rp.seatP || [0, 0, 0]); } if (rp.seatP) { x = rp.seatP[0]; y = rp.seatP[1]; z = rp.seatP[2]; } } else rp.seatK = 0;
@@ -1425,19 +1463,20 @@ export function updateFestival(dt) {
   if (lastTc >= 0 && S.tc >= lastTc && S.tc - lastTc < 2) for (const g of TRIG) if (g.t > lastTc && g.t <= S.tc) { if (g.k === 'confetti') fireConfetti(); else fireFireworks(S.pal, g.t > 3900); }
   lastTc = S.tc;
   /* the light show is for the grounds and the streets round them: full to 250 m, gone by 340 (fireworks carry to ~500); past 620 m nothing of it runs */
-  VK = clamp((340 - d) / 90, 0, 1); FK = clamp((560 - d) / 100, 0, 1);
-  const on = d < 620; if (on !== vis) { vis = on; for (const o of [beams, lasers, heads, scr, kin, MAND.mesh]) if (o) o.visible = on; if (!on) { updateRealBand(dt, S, 1e9); glows.begin(); glows.end(); hazeP.begin(); hazeP.end(); wbPts.begin(); wbPts.end(); wbDot.begin(); wbDot.end(); fwP.begin(); fwP.end(); bulbP.begin(); bulbP.end(); puffP.begin(); puffP.end(); } }/* (leaving: nothing of the show stays drawn) */
+  VK = clamp((340 - d) / 90, 0, 1); BK = VK * skyDark(); FK = clamp((560 - d) / 100, 0, 1);
+  const on = d < 620; if (on !== vis) { vis = on; for (const o of [beams, lasers, heads, scr, kin, MAND.mesh]) if (o) o.visible = on; if (!on) { updateRealBand(dt, S, 1e9); glows.begin(); glows.end(); hazeP.begin(); hazeP.end(); wbB.pts.visible = false; wbPts.begin(); wbPts.end(); wbDot.begin(); wbDot.end(); fwP.begin(); fwP.end(); bulbP.begin(); bulbP.end(); puffP.begin(); puffP.end(); } }/* (leaving: nothing of the show stays drawn) */
   if (REAL.on && d >= 600 && REAL.vis) { REAL.vis = false; for (const p of crowd) p.bd.hide(); }/* (the real fans leave the herds when the lot is out of sight) */
-  if (!on) { const cv = d < 700; for (const m of crowdBodies) m.visible = cv && !REAL.on; if (armMesh) armMesh.visible = cv && !REAL.on; for (const f of band) f.root.visible = d < 500 && !BANDON; return; }/* (the crowd's own 700 m rule kept while the show sleeps: they were left as they were on the way out, so a visit to the grounds left 1 200 people, ~1.4 M triangles and 14 draws, drawn from anywhere in town) */
+  if (!on) { updatePlus(dt, T, S, d); const cv = d < 700; for (const m of crowdBodies) m.visible = cv && !REAL.on; if (armMesh) armMesh.visible = cv && !REAL.on; for (const f of band) f.root.visible = d < 500 && !BANDON; return; }/* (the crowd's own 700 m rule kept while the show sleeps: they were left as they were on the way out, so a visit to the grounds left 1 200 people, ~1.4 M triangles and 14 draws, drawn from anywhere in town) */
   const near = d < 260;
   glows.begin(); hazeP.begin(); wbPts.begin(); wbDot.begin(); fwP.begin(); puffP.begin();
   const PR = FEST.prof, t1 = PR ? performance.now() : 0; updateRig(S, S.tc, near);
   const t2 = PR ? performance.now() : 0; updateEffects(dt, S, T);
   const t3 = PR ? performance.now() : 0; let t4 = t3; if (d < 420) { if (!updateRealBand(dt, S, d)) updateBand(dt, T, S); t4 = PR ? performance.now() : 0; updateCrowd(dt, T, S); } else { updateRealBand(dt, S, d); t4 = PR ? performance.now() : 0; if (d < 600) updateCrowd(dt, T, S); }/* (2026-12-01: the fans are drawn all the way to 600 m, where they leave the herds: from 420 to 600 they were frozen on the way out and missing on the way in) */
   if (PR) { const t5 = performance.now(); PR.pre = (PR.pre || 0) + t1 - tA; PR.rig = (PR.rig || 0) + t2 - t1; PR.fx = (PR.fx || 0) + t3 - t2; PR.band = (PR.band || 0) + t4 - t3; PR.crowd = (PR.crowd || 0) + t5 - t4; PR.n = (PR.n || 0) + 1; }/* (FEST.prof = {}: where the show's frame goes) */
+  updatePlus(dt, T, S, d);
   bulbP.begin(); if (near) { for (const b of LBUL) bulbP.push(b[0], b[1], b[2], 0.6, 1, 0.74, 0.4, 0.95); for (const f of FLOOD) bulbP.push(f[0], f[1], f[2], 1.5, 1, 0.97, 0.9, 0.8); } bulbP.end();/* string bulbs and floodlights round the grounds */
   { Wt(SOC_C[0], SOC_C[1]); updateSoccer(dt, Math.hypot(camera.position.x - _w2[0], camera.position.z - _w2[1]) < 200); }
-  glows.end(); hazeP.end(); wbPts.end(); wbDot.end(); fwP.end(); puffP.end();
+  glows.end(); hazeP.end(); wbPts.end(); wbDot.end(); wbB.pts.visible = true; wbB.flush(); fwP.end(); puffP.end();
   FEST.ms = (FEST.ms || 0) * 0.95 + (performance.now() - tA) * 0.05;
   const cv = d < 700; for (const m of crowdBodies) m.visible = cv && !REAL.on; if (armMesh) armMesh.visible = cv && !REAL.on; for (const f of band) f.root.visible = d < 500 && !BANDON;
 }

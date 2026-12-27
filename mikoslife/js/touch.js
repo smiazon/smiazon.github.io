@@ -46,12 +46,13 @@ body.tc-play #tc{display:block}
 #tc .b-run{right:calc(env(safe-area-inset-right) + 186px);bottom:calc(env(safe-area-inset-bottom) + 20px)}
 #tc .b-act{right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 100px);width:auto;min-width:66px;max-width:46vw;height:44px;border-radius:22px;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:44px;border-color:rgba(255,210,122,.8)}
 #tc .side{position:absolute;left:calc(env(safe-area-inset-left) + 16px);top:calc(env(safe-area-inset-top) + 64px);display:flex;flex-direction:row;flex-wrap:wrap;max-width:calc(55vw - 32px);gap:8px;pointer-events:none}
-#tc .side button,#tc .tvrow button{position:relative;width:auto;min-width:58px;height:34px;border-radius:17px;padding:0 11px;font-size:9px}
+#tc .side button,#tc .tvrow button{position:relative;width:auto;min-width:58px;height:44px;border-radius:22px;padding:0 11px;font-size:9px}
+#tc .side .mo{display:none}#tc .side.more .mo,#tc .side.hand .mo[data-k=F16],body.ob-glass #tc .side .mo[data-k=KeyI],body.ob-radio #tc .side .mo[data-k=KeyQ]{display:flex}
 #tc .tvrow button{min-width:50px}
 #tc .tvrow{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 18px);display:none;gap:10px;pointer-events:none}
 body.tc-tv #tc .tvrow{display:flex}
 body.tc-tv #tc .b-bark,body.tc-tv #tc .b-sniff,body.tc-tv #tc .b-run,body.tc-tv #tc .b-act,body.tc-tv #tc .side{display:none}
-#tc .back{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:auto;height:38px;border-radius:19px;padding:0 16px;z-index:2;display:none}
+#tc .back{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:auto;height:44px;border-radius:22px;padding:0 18px;z-index:2;display:none}
 body.tc-panel #tc,body.tc-item #tc{display:block}body.tc-panel #tc .zone,body.tc-panel #tc .b,body.tc-panel #tc .side,body.tc-panel #tc .stick,body.tc-panel #tc .ghost,body.tc-panel #tc .tvrow{display:none}
 body.tc-item #tc .b,body.tc-item #tc .side,body.tc-item #tc .ghost,body.tc-item #tc .tvrow,body.tc-item #tc .zl{display:none}body.tc-item #tc .zr{width:100%}
 body.tc-panel #tc .back,body.tc-item #tc .back{display:flex}
@@ -61,7 +62,13 @@ body.tc-own #tc .back{display:none!important}
 /* keyboard reminders mean nothing under a thumb */
 html.touch #specs .hint,html.touch #radio .hint,html.touch #scopeview .tip,html.touch #viewfinder .tip,html.touch #mainmenu .foot .keys,html.touch #mainmenu .card footer,html.touch #menu footer.foot,html.touch #menu nav kbd,html.touch #loading .ldhint,html.touch #keycap,html.touch #hint,html.touch #maphelp,
 html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #menuchip,html.touch #metro .mf,html.touch #tvhint{display:none!important}
-@media (max-height:420px){#tc .big{--s:66px}#tc .act{--s:58px}#tc .mid{--s:52px}#tc .b-sniff{bottom:calc(env(safe-area-inset-bottom) + 104px)}#tc .b-act{bottom:calc(env(safe-area-inset-bottom) + 86px)}#tc .side{gap:6px}#tc .side button{height:30px}}
+@media (max-height:420px){#tc .big{--s:66px}#tc .act{--s:58px}#tc .mid{--s:52px}#tc .b-sniff{bottom:calc(env(safe-area-inset-bottom) + 104px)}#tc .b-act{bottom:calc(env(safe-area-inset-bottom) + 86px)}#tc .side{gap:6px}}
+/* 44 px under a thumb, the drawing itself no bigger */
+html.touch #mainmenu nav button,html.touch #menu nav .mk-item,html.touch #mainmenu .tabs button,html.touch #mainmenu .snd,html.touch #radio .stop,html.touch #tcturn button{min-height:44px!important}
+html.touch #mapzbtn button{width:44px;height:44px}
+html.touch :is(#mainmenu .card .x,#specs .x,#radio .x){min-width:44px!important;min-height:44px!important}
+html.touch #specs .x,html.touch #radio .x{margin:-10px}
+html.touch #menu .sh .back{min-width:44px;min-height:44px}
 #tcturn{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(4,5,9,.94);color:var(--mk-cream,#f4efe6);font:italic 300 22px/1.3 var(--mk-serif,'Fraunces',serif);text-align:center;padding:24px}
 #tcturn small{font:600 10px var(--mk-caps,'Josefin Sans',sans-serif);letter-spacing:.24em;text-transform:uppercase;color:var(--mk-muted,#9a9a9a)}
 #tcturn button{font:600 10px var(--mk-caps,'Josefin Sans',sans-serif);letter-spacing:.24em;text-transform:uppercase;color:var(--mk-cream,#f4efe6);background:transparent;border:1px solid rgba(232,182,100,.5);border-radius:18px;padding:10px 18px}
@@ -72,7 +79,7 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
   el.innerHTML = `<div class="zone zl"></div><div class="zone zr"></div><div class="ghost"></div><div class="stick"><div class="knob"></div></div>
 <button class="b big b-jump" data-k="Space" data-hold="1">Jump</button><button class="b act b-bark" data-k="KeyE">Bark</button><button class="b mid b-sniff" data-k="KeyF" data-hold="1">Sniff</button>
 <button class="b mid b-run" data-run="1">Run</button><button class="b b-act" data-act="1">Sit</button>
-<div class="side"><button data-k="Escape">Menu</button><button data-k="KeyM">Map</button><button data-k="KeyI">Glasses</button><button data-k="KeyQ">Radio</button><button data-k="KeyB">Home</button><button data-k="F15">Bag</button><button data-k="F16">Use</button></div>
+<div class="side"><button data-k="Escape">Menu</button><button data-k="KeyM">Map</button><button data-k="F15">Bag</button><button data-more="1" aria-expanded="false">More</button><button class="mo" data-k="KeyI">Glasses</button><button class="mo" data-k="KeyQ">Radio</button><button class="mo" data-k="KeyB">Home</button><button class="mo" data-k="F16">Use</button></div>
 <div class="tvrow"><button data-k="ArrowLeft">Prev</button><button data-k="ArrowRight">Next</button><button data-k="Enter">OK</button><button data-k="KeyX">Full</button><button data-k="KeyC">Back</button></div>
 <button class="back" data-k="Escape">Back</button>`;
   document.body.appendChild(el);
@@ -119,11 +126,17 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
 
   /* buttons: a tap is a key press; held ones (jump, sniff) hold their key; Run holds the gallop */
   let actKey = 'F17';/* (2026-12-14: nothing near, the button sits: Sit's own code, controls.js) */
+  /* (2026-12-22) four buttons up while she walks; More brings the glasses, the radio, home and the thing in hand, and puts them away again after one is used or a few seconds */
+  const side = el.querySelector('.side'), moreB = side.querySelector('[data-more]'); let moreT = 0;
+  const more = on => { clearTimeout(moreT); side.classList.toggle('more', on); moreB.textContent = on ? 'Less' : 'More'; moreB.setAttribute('aria-expanded', on); if (on) moreT = setTimeout(() => more(false), 8000); };
+  /* (2026-12-22) a tap opens a page on the way down; its click then fell on that page's backdrop and shut it at once (Menu, Bag): that one click is let go */
+  let tapT = -1e9; addEventListener('click', e => { if (e.isTrusted && performance.now() - tapT < 500 && !el.contains(e.target)) { tapT = -1e9; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   el.querySelectorAll('button').forEach(b => {
-    const press = e => { e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) { } b.classList.add('down');
+    const press = e => { tapT = performance.now(); e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) { } b.classList.add('down');
       if (b.dataset.run) { TOUCH.run = true; return; }
+      if (b.dataset.more) return more(!side.classList.contains('more')); if (b.classList.contains('mo')) more(false);
       const k = b.dataset.act ? actKey : b.dataset.k; b.dataset.sent = k; if (b.dataset.hold) sendKey(k, true); else tapKey(k); if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) { } };
-    const release = e => { if (!b.classList.contains('down')) return; b.classList.remove('down'); if (b.dataset.run) { TOUCH.run = false; return; } if (b.dataset.hold) sendKey(b.dataset.sent || b.dataset.k, false); };
+    const release = e => { if (!b.classList.contains('down')) return; tapT = performance.now(); b.classList.remove('down'); if (b.dataset.more) return; if (b.dataset.run) { TOUCH.run = false; return; } if (b.dataset.hold) sendKey(b.dataset.sent || b.dataset.k, false); };
     b.addEventListener('pointerdown', press); b.addEventListener('pointerup', release); b.addEventListener('pointercancel', release); b.addEventListener('lostpointercapture', release);
     b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
   });
@@ -134,6 +147,7 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
   const actB = el.querySelector('.b-act'), camB = el.querySelector('[data-k="KeyO"]');
   function promptKey() {
     const list = window.__hudPrompt ? [window.__hudPrompt] : [];/* (js/hud.js picks the one prompt that holds the slot; on touch it isn't drawn, this button is it) */
+    if (list[0] && list[0].id === 'qtalk') return ['KeyX', 'Next'];/* (a talk's card: the button turns its page) */
     for (const n of list) { const b = n.querySelector('b,kbd'); if (!b) continue; const k = b.textContent.trim().toUpperCase(); if (!/^[A-Z]$/.test(k) && k !== 'ENTER') continue;
       const word = n.textContent.replace(b.textContent, '').trim(); return [k === 'ENTER' ? 'Enter' : 'Key' + k, word]; }
     const tv = document.getElementById('tvhint'); if (tv && tv.classList.contains('on') && /\bc (play|watch)/i.test(tv.textContent)) return ['KeyC', /play/i.test(tv.textContent) ? 'Play' : 'Watch'];
@@ -146,6 +160,7 @@ html.touch #specschip,html.touch #itemchips,html.touch #radiochip,html.touch #me
     const pk = play ? promptKey() : null;
     actKey = pk ? pk[0] : 'F17'; const word = pk ? (pk[1] || 'Go') : (s && s.sitting ? 'Stand' : 'Sit');
     if (actB.textContent !== word) actB.textContent = word;
+    const inv = window.__mikoInv; side.classList.toggle('hand', !!(inv && inv.inHand && inv.inHand()));/* (something in hand: Use stays up) */
     if (camB) camB.hidden = !(window.__mikoCam && window.__mikoCam.owned());/* (the instant camera: once it's taken from the desk, indoors too, instantcam.js) */
     const back = el.querySelector('.back'); const bw = s && s.item === 'cam' ? 'Close' : 'Back'; if (back.textContent !== bw) back.textContent = bw; back.dataset.k = item ? 'KeyC' : 'Escape';/* (a page backs out with ESC, the camera and the telescope with C) */
   }, 200);

@@ -4048,7 +4048,7 @@ function pjcAlive(){const f=pjcFrame();if(!f)return;const ta=TERR.anchor;TERR.an
     let pbi=nt;const PB=(u,v,len,rot)=>{const [x,z]=P(u,v),rr=ry+(rot?PI/2:0),k=pbi++,g=troughGeo((k+(nt%3))%3===1?1:nt%2?0:2),fl=(q,d)=>[x+(rot?tx:nx)*q+(rot?nx:tx)*d,z+(rot?tz:nz)*q+(rot?nz:tz)*d];/* (2026-12-25: they were green blocks with faceted pebbles on them) */
       props.add(BOXB,mat(x,0.05,z,0,rr,0,0.30,0.44,len-0.02),fr);props.add(BOXB,mat(x,0.47,z,0,rr,0,0.36,0.05,len),fr);props.add(BOXB,mat(x,0.50,z,0,rr,0,0.29,0.025,len-0.08),0x2a1d14);
       for(const q of [-1,1]){for(const y of [0.17,0.32]){const [lx,lz]=fl(q*0.152,0);props.add(BOXB,mat(lx,y,lz,0,rr,0,0.012,0.012,len-0.03),0x15161a);}for(const d of [-1,1]){const [lx,lz]=fl(q*0.12,d*(len/2-0.06));props.add(BOXB,mat(lx,0,lz,0,rr,0,0.05,0.06,0.05),0x1b1c20);}}
-      props.add(g.leaf,mat(x,0.52,z,0,rr+(k%2?PI:0),0,1,1.1,len),[0x4d7a30,0x5b7f4a,0x3f6e2c][k%3]);props.add(g.bloom,mat(x,0.52,z,0,rr+(k%2?PI:0),0,1,1.1,len),k%3===1?0x9a7fd0:k%2?acc:0xf6ead8);};
+      props.add(g.leaf,mat(x,0.52,z,0,rr+(k%2?PI:0),0,1,1.1,len),[0x4d7a30,0x5b7f4a,0x3f6e2c][k%3],1,0.25);props.add(g.bloom,mat(x,0.52,z,0,rr+(k%2?PI:0),0,1,1.1,len),k%3===1?0x9a7fd0:k%2?acc:0xf6ead8,1,0.3);};/* (the last number: they stir in the wind, and winter knows them for plants) */
     for(let u=a+0.55;u<b-0.5;u+=1.0)PB(u+0.45,v1,0.94,false);/* the side toward the middle */
     for(const ue of [a,b])for(let v=v0+0.5;v<v1-0.4;v+=1.0)PB(ue,v+0.45,0.94,true);/* both ends */
     for(let u=a+0.55;u<b-0.5;u+=1.0)if(Math.abs(u+0.45-door)>0.95)PB(u+0.45,v0,0.94,false);/* the walkway side, open at the door */
@@ -7340,7 +7340,7 @@ function buildWalls(gaps=false){if(!gaps&&QUAYS.length)return buildQuays();if(!g
 // ================================================================ Old Port piers, detailed from aerial photos (user-supplied references)
 export const ICE={on:null,y:0,cells:[]};
 export const AURORA={value:1};
-export const GROUND_SNOW={value:0};matProps.userData.snowU=GROUND_SNOW;
+export const GROUND_SNOW={value:0};matProps.userData.snowU=GROUND_SNOW;matPropsW.userData.snowU=GROUND_SNOW;matPropsW.userData.snowT=1;/* (of the town's own pieces only what is marked: leaves 0.25, petals 0.3) */
 // striped circus tent (Lathe): short wall, sagging canvas roof, blue/white gores
 function stripedTent(x,z,Rr,H,wallH,cA,cB,gores=24,door=null){/* door: the lathe angle (atan2(dx,dz)) of an open doorway — the tent can be walked into */
   const pts=[new THREE.Vector2(Rr,0),new THREE.Vector2(Rr,wallH)];for(let i=1;i<=12;i++){const t=i/12;pts.push(new THREE.Vector2(Rr*(1-t)+0.01,wallH+(H-wallH)*Math.pow(t,1.7)));}

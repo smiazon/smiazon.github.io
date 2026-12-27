@@ -482,7 +482,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(e.code==='KeyG'&&S.fly){dropMiko();}
 });
 addEventListener('keyup',e=>{keys[e.code]=false;
-  if(e.code==='F17'&&SIT.tm){clearTimeout(SIT.tm);SIT.tm=0;if(!started)return;if(S.mikoFly||S.fly)vFly();else if(!anyUI()&&!(S.busy&&S.busy()))A.dog.sitReq=!A.dog.sitReq;}});/* (a tap of Sit: down or up; flying, it lands) */
+  if(e.code==='F17'&&SIT.tm){clearTimeout(SIT.tm);SIT.tm=0;if(!started)return;if(S.doorAsk)S.doorWag=true;/* (2026-12-27: at the door and at the lit window it is the wag that is asked for: in the air it used to land her in the street) */else if(S.mikoFly||S.fly)vFly();else if(!anyUI()&&!(S.busy&&S.busy()))A.dog.sitReq=!A.dog.sitReq;}});/* (a tap of Sit: down or up; flying, it lands) */
 const SIT={tm:0};
 function vFly(){if((S.canFly||S.mikoFly)&&!S.indoor){if(S.mikoFly&&!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))showMode('No landing here');/* (over the river, or out past the edge of town) */else{S.mikoFly=!S.mikoFly;A.dog.vy=S.mikoFly?3:0;showMode(S.mikoFly?'Flying':'Walking');}}else if(S.dev)toggleFly();}/* (nothing until flying is hers) */
 canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas){lockPointer();if(performance.now()-LK.closeAt<10000)TIP.ev('relocked');/* (2026-12-13, the owner: learn-by-doing tips) */}});

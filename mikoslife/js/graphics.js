@@ -31,7 +31,7 @@ const css = document.createElement('style'); css.textContent = `
 #gfxhint.on{opacity:1;pointer-events:auto}
 #gfxhint button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;font:inherit;color:inherit}
 #gfxhint kbd{font:400 12px/1 var(--ek-sans,sans-serif);letter-spacing:.06em;padding:5px 8px;min-width:30px;text-align:center;border:1px solid currentColor;border-radius:3px}
-body:is(.tvfull,.tvfocus,.pausemenu,.menuon,.incredits,.discovering) #gfxhint,body:has(#map.open,#specs.open,#radio.open) #gfxhint{visibility:hidden}`;
+body:is(.tvfull,.tvfocus,.pausemenu,.menuon,.incredits,.discovering) #gfxhint,body:has(#map.open,#specs.open,#radio.open,#hwask.on) #gfxhint{visibility:hidden}`;
 document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'gfxhint'; el.setAttribute('role', 'status');
 el.innerHTML = '<span>Running slow</span><button type="button"><kbd>ENTER</kbd>Light graphics</button>'; document.body.appendChild(el);

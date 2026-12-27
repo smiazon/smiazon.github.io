@@ -39,19 +39,20 @@ const jingle = () => { recPlay('keys', { vol: 0.8, wet: 0.12 }); recPlay('keyloc
 let sitWas = false;
 function door(dt, open) { const d = A.dog, dy = APT.doorYaw || 0, x = APT.door[0] + Math.sin(dy) * 1.4, z = APT.door[1] + Math.cos(dy) * 1.4, air = !!S.mikoFly;
   const near = Math.hypot(d.pos.x - x, d.pos.z - z) < 7 && d.pos.y - heightAt(x, z) < 6 || air && win && d.pos.distanceTo(WP) < 11, far = Math.hypot(d.pos.x - x, d.pos.z - z) > 12 && !(win && d.pos.distanceTo(WP) < 16);
-  if (HW.ph !== 'door') { ask.classList.remove('on'); if (near && !S.cine) { HW.ph = 'door'; HW.pt = 0; HW.beat = 0; } return; }
-  if (far) { HW.ph = ''; ask.classList.remove('on'); return; }
+  if (HW.ph !== 'door') { S.doorAsk = false; ask.classList.remove('on'); if (near && !S.cine) { HW.ph = 'door'; HW.pt = 0; HW.beat = 0; } return; }
+  if (far) { S.doorAsk = false; HW.ph = ''; ask.classList.remove('on'); return; }
   const p = HW.pt; HW.pt += dt; const at = v => p < v && HW.pt >= v; duck(0.22, 0.4);/* (held down as long as she's at the door: the street, the music and the radio) */
   if (at(1.2)) jingle(); if (at(6.0)) recPlay('exhale', { vol: 0.8, rate: 0.96, wet: 0.1 });
-  if (at(7.2)) { ask.innerHTML = `<span><b>${keyLabel(keyOf('bark'))}</b>Bark</span><span><b>${keyLabel(keyOf('sit'))}</b>Wag</span>`; ask.classList.add('on'); d.happyT = Math.max(d.happyT, 1); sitWas = d.sitReq; }
-  if (HW.pt > 7.2 && !HW.opened) { const wag = d.sitReq !== sitWas; if (d.barkT > 0/* (events.bark is already cleared when the story runs) */ || wag) { HW.opened = true; HW.ot = 0; d.happyT = 5; ask.classList.remove('on'); recPlay('latch', { vol: 0.8, wet: 0.1 }); recPlay('door', { at: 0.25, vol: 0.8, wet: 0.1 }); } }
+  if (at(7.2)) { ask.innerHTML = `<span><b>${keyLabel(keyOf('bark'))}</b>Bark</span><span><b>${keyLabel(keyOf('sit'))}</b>Wag</span>`; ask.classList.add('on'); d.happyT = Math.max(d.happyT, 1); sitWas = d.sitReq; S.doorWag = false; }
+  if (HW.pt > 7.2 && !HW.opened) { const wag = S.doorWag || d.sitReq !== sitWas; if (d.barkT > 0/* (events.bark is already cleared when the story runs) */ || wag) { HW.opened = true; HW.ot = 0; d.happyT = 5; ask.classList.remove('on'); recPlay('latch', { vol: 0.8, wet: 0.1 }); recPlay('door', { at: 0.25, vol: 0.8, wet: 0.1 }); } }
+  S.doorAsk = HW.pt > 7.2 && !HW.opened;/* (main.js: Sit is the wag now, in the air too) */
   if (HW.opened) { const o = HW.ot; HW.ot += dt; if (o < 0.9 && HW.ot >= 0.9) open(); } }
 
 const out = () => { S.homeOn = HW.on; S.homeFair = HW.fair; S.homeHum = HW.hum; AU.hwind = HW.wind; };/* (read by carnival.js, festival.js, gossip.js, audio.js) */
 /* each frame (story.js homeward): on = every place found and Miko out in town; open() lets her in */
 export function walkHome(dt, on, open) {
   on = (on || HW.forced) && !S.noWalkHome && !S.indoor && !!APT.door; const hold = S.cine || S.menuOpen || document.body.classList.contains('discovering');
-  if (!on) { if (HW.k === 0 && !HW.on) return; HW.on = false; HW.ph = ''; HW.t = 0; HW.k = S.indoor ? 0 : ease(HW.k, 0, 2, dt); if (HW.k < 0.004) HW.k = 0; HW.fair = 1; HW.hum = HW.k; HW.wind = 0; out(); ask.classList.remove('on'); if (rib) rib.visible = rib.visible && HW.k > 0; if (win) win.visible = win.visible && HW.k > 0; if (S.indoor) HW.opened = false; return; }
+  if (!on) { S.doorAsk = false; if (HW.k === 0 && !HW.on) return; HW.on = false; HW.ph = ''; HW.t = 0; HW.k = S.indoor ? 0 : ease(HW.k, 0, 2, dt); if (HW.k < 0.004) HW.k = 0; HW.fair = 1; HW.hum = HW.k; HW.wind = 0; out(); ask.classList.remove('on'); if (rib) rib.visible = rib.visible && HW.k > 0; if (win) win.visible = win.visible && HW.k > 0; if (S.indoor) HW.opened = false; return; }
   HW.on = true; if (hold && HW.t === 0) return;/* (the celebration and the memory first) */
   HW.t += dt; HW.fair = HW.t < 1.1 ? Math.max(0, 1 - HW.t * 3) : HW.t < 1.9 ? 0 : 1 + 0.6 * Math.exp(-(HW.t - 1.9) * 0.8);
   HW.k = ease(HW.k, HW.t > 1.9 ? 1 : 0, 0.9, dt); HW.hum = HW.k; HW.wind = ease(HW.wind, HW.ph === 'door' ? 1 : 0, 1.2, dt);

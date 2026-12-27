@@ -10,7 +10,7 @@
 // ============================================================================
 import { updateInfo } from './streetinfo.js';
 import { updateStPaul } from './stpaul.js';
-import { updateAmable } from './amable.js'; import { updateGabriel } from './gabriel.js'; import { updateMakers } from './makers.js'; import { updateMoney } from './money.js';
+import { updateAmable } from './amable.js'; import { updateGabriel } from './gabriel.js'; import { updateMakers } from './makers.js'; import { updateMoney } from './money.js'; import { updatePjcLife } from './pjclife.js';
 import { updateGrandQuai } from './grandquai.js';
 import { updatePlayground } from './playground.js';
 import { updateStation } from './station.js';
@@ -90,5 +90,5 @@ addEventListener('keydown', e => {
 export function updateRides(dt) {
   if (R.on) { R.t += dt; if (R.t > R.turn || S.indoor) leave(); }
   if (R.on) prompt('<b>C</b> get off', R.t > 6 ? 0.5 : 0.92); else if (near()) prompt('<b>X</b> ride the Grande Roue');
-  updateCarnplay(dt); updateGolf(dt); updateCrane(dt); updateGrandQuai(dt); updatePlayground(dt); updateStation(dt); updateInfo(dt); updateStPaul(dt); updateAmable(dt); updateGabriel(dt); updateMakers(dt); updateMoney(dt); promptRest();
+  updateCarnplay(dt); updateGolf(dt); updateCrane(dt); updateGrandQuai(dt); updatePlayground(dt); updateStation(dt); updateInfo(dt); updateStPaul(dt); updateAmable(dt); updatePjcLife(dt); updateGabriel(dt); updateMakers(dt); updateMoney(dt); promptRest();
 }

@@ -17,7 +17,7 @@ import { laneMesh, LANE } from './lanepaint.js';
 import { ROOMX } from './roomclip.js';
 import { has as hasMedia } from './media.js';
 import { dropSmallCols, groundAt as groundAtC, solidAt, THREE, scene, camera, PI, TAU, clamp, lerp, damp, mat, Batch, BOX, BOXB, CYL, CYLB, CYL6, SPH, SPH0, CONEB, matProps, mkCanvas, glowTex, PSys, compMat, addObb, TERR, addLight, addHalo, LIGHTS, forHalosNear, world, S, VIBE, noFilt, figFlat } from './core.js';
-import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack, SHUT_WAYS, npcWall } from './world.js';
+import { heightAt, maskAt, M, ROADS, AUDIT, DETAILS, POND, waterYAt, QLOT, ROYER, LOTN, LOTS, siteW, onTrack, SHUT_WAYS, npcWall, GROUND_SNOW } from './world.js';
 import { figure, signCanvas, posterCanvas, canvasTex, guitar, strap, FEST } from './festival.js';
 import { markEvent } from './progress.js';
 import { MODEL_LIST } from './models.js';
@@ -1586,9 +1586,9 @@ ev('pjc', 275, -362, 180, 125, K => { const P = DETAILS.pjc; if (!P) return {}; 
     m.onBeforeCompile = sh => { sh.uniforms.uT = U.uT; sh.vertexShader = 'attribute vec2 sfx;uniform float uT;varying float vCh;varying float vCx;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv.x+=uT*sfx.x;vCh=sfx.y;vCx=uv.x;');
       sh.fragmentShader = 'uniform float uT;varying float vCh;varying float vCx;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=1.0+vCh*(0.55*smoothstep(0.82,1.0,sin(vCx*48.0-uT*5.0))-0.08*step(0.985,fract(sin(floor(uT*9.0)*12.9898)*4375.85)));'); };/* (the tickers scroll; the roof words chase and catch a flicker now and then) */
     m.customProgramCacheKey = () => 'pjcBig'; const me = new THREE.Mesh(geo, m); me.renderOrder = 3; me.frustumCulled = false; scene.add(me); st.U = U; st.me = me; }
-  return st; }, (st, dt, t) => { if (st.U) { st.U.uT.value = t; const k = S.noAlive ? 0 : (TOD.lampK ?? 1); st.me.visible = k > 0.02; st.me.material.opacity = k; }/* (the owner's choice of 2026-12-24: the roof words and tickers belong to the Alive layer and light up at dusk) */ PJOCC.v = pjOcc(CLK.h) * (QUAL.low ? 0.7 : 1); });
+  return st; }, (st, dt, t) => { if (st.U) { st.U.uT.value = t; const k = S.noAlive ? 0 : (TOD.lampK ?? 1); st.me.visible = k > 0.02; st.me.material.opacity = k; }/* (the owner's choice of 2026-12-24: the roof words and tickers belong to the Alive layer and light up at dusk) */ PJOCC.v = pjOcc(CLK.h) * (QUAL.low ? 0.7 : 1) * ((GROUND_SNOW.value || 0) > 0.3 ? 0.06 : 1);/* (in the snow the terraces stand empty, but for one or two) */ });
 /* the two terraces of the Marché Bonsecours (js/marche.js): the town's flat people on their stools, by the same hours as the square's */
-ev('marche', 385, -475, 180, 90, K => { const X = K.F.x, Z = K.F.z; MARCHE.seats.forEach((q, i) => { if (QUAL.low && i % 3) return; const n0 = EVB.cur.length; K.person(q[0] - X, q[1] - Z, q[2], 'chair'); if (EVB.cur.length > n0) { const e = EVB.cur[EVB.cur.length - 1]; e.k = q[3] * 0.97; e.occ = 1; } }); return {}; }, () => { PJOCC.v = pjOcc(CLK.h) * (QUAL.low ? 0.7 : 1); });
+ev('marche', 385, -475, 180, 90, K => { const X = K.F.x, Z = K.F.z; MARCHE.seats.forEach((q, i) => { if (QUAL.low && i % 3) return; const n0 = EVB.cur.length; K.person(q[0] - X, q[1] - Z, q[2], 'chair'); if (EVB.cur.length > n0) { const e = EVB.cur[EVB.cur.length - 1]; e.k = q[3] * 0.97; e.occ = 1; } }); return {}; }, () => { PJOCC.v = pjOcc(CLK.h) * (QUAL.low ? 0.7 : 1) * ((GROUND_SNOW.value || 0) > 0.3 ? 0.06 : 1);/* (in the snow the terraces stand empty, but for one or two) */ });
 // ---------------------------------------------------------------- a western being shot on the corner lot of Rue Saint-Pierre and Rue des Récollets
 /* (owner, 2026-12-01: "the corner/empty plot of rue saint piere and rue des recollets, i want a movie set of people moving and working shooting an old
    western movie"). Frame (world.js WEST): v in from Rue Saint-Pierre along Rue des Récollets, u across to the neighbour's wall (+u). Dirt over the lot; a

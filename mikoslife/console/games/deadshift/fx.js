@@ -1,6 +1,7 @@
 // DEAD SHIFT — effects: chunky particles, tracers, decals, gibs, explosions, lightning arcs.
 import * as THREE from 'three';
 import { ps2 } from './ps2.js';
+import { shots } from './guns.js';
 
 class ParticleSystem {
   constructor(scene, max, size, additive = false, map = null) {
@@ -64,6 +65,8 @@ export class FX {
     this.glow = new ParticleSystem(scene, 420, 0.09, true);
     this.fire = new ParticleSystem(scene, 260, 0.34, true, soft);
     this.rings = [];
+    // drawings held up for a moment: smoke, stars, flames, a bang. three of each, changed twelve times a second
+    this.pics = shots(); this.cards = []; for (let i = 0; i < 36; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.pics.smoke[0], transparent: true, depthWrite: false })); s.visible = false; s.renderOrder = 5; scene.add(s); this.cards.push({ s, t: 0, life: 0, k: 'smoke', size: 1, v: new THREE.Vector3(), grow: 0, o: 1 }); } this.ci = 0;
     // tracers: every live streak is two crossed-over triangles in one mesh, always facing you, always short lived
     this.tracers = []; for (let i = 0; i < TRACERS; i++) this.tracers.push({ on: false, a: new THREE.Vector3(), d: new THREE.Vector3(), t: 0, len: 0, speed: 0, streak: 0, up: false });
     { const g = new THREE.BufferGeometry(), idx = []; for (let i = 0; i < TRACERS; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
@@ -100,10 +103,14 @@ export class FX {
     this.tmp = new THREE.Vector3();
   }
 
-  flame(p) { this.fire.emit(p, new THREE.Vector3((Math.random() - 0.5) * 0.5, 1 + Math.random() * 1.2, (Math.random() - 0.5) * 0.5), C(Math.random() < 0.6 ? 0xff7a1a : 0xffb040), 0.35 + Math.random() * 0.3, -1, 1); }
+  card(k, p, size = 0.5, life = 0.25, { v = null, grow = 0.3, o = 1, rot = Math.random() * 6.28 } = {}) { const c = this.cards[this.ci = (this.ci + 1) % this.cards.length]; c.k = k; c.t = 0; c.life = life; c.size = size; c.grow = grow; c.o = o; v ? c.v.copy(v) : c.v.set(0, 0, 0); c.s.position.copy(p); c.s.material.rotation = rot; c.s.material.map = this.pics[k][0]; c.s.material.opacity = o; c.s.scale.setScalar(size); c.s.visible = true; return c; }
+  drawCards(dt) { for (const c of this.cards) if (c.s.visible) { c.t += dt; const k = c.t / c.life; if (k >= 1) { c.s.visible = false; continue; } c.s.position.addScaledVector(c.v, dt); c.s.scale.setScalar(c.size * (1 + c.grow * k)); c.s.material.map = this.pics[c.k][Math.floor(c.t * 12) % 3]; c.s.material.opacity = c.o * (k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4); } }
+  /** a tongue of paper fire from a to b */
+  jet(a, b) { const d = a.distanceTo(b); for (let i = 0; i < 2; i++) { const k = Math.random(); this.tmp.copy(a).lerp(b, k); const c = this.card('flame', this.tmp, 0.18 + k * d * 0.1, 0.2, { grow: 0.8, rot: (Math.random() - 0.5) * 1.2 }); c.v.copy(b).sub(a).multiplyScalar(0.9); c.v.y += 0.6; } if (Math.random() < 0.3) this.ember(b, 2); }
+  flame(p) { if (Math.random() < 0.35) { const c = this.card('flame', p, 0.26 + Math.random() * 0.2, 0.3, { grow: 0.4, rot: (Math.random() - 0.5) * 0.7 }); c.v.set(0, 0.8, 0); } this.fire.emit(p, new THREE.Vector3((Math.random() - 0.5) * 0.5, 1 + Math.random() * 1.2, (Math.random() - 0.5) * 0.5), C(Math.random() < 0.6 ? 0xff7a1a : 0xffb040), 0.35 + Math.random() * 0.3, -1, 1); }
   ember(p, n = 10) { for (let i = 0; i < n; i++) this.fire.emit(p, new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3), C(0xff8a2a), 0.4 + Math.random() * 0.3, -1, 2); }
   steam(p, n = 1, v = null) { for (let i = 0; i < n; i++) this.big.emit(p, (v ? v.clone() : new THREE.Vector3()).add(new THREE.Vector3((Math.random() - 0.5) * 1, 0.8 + Math.random(), (Math.random() - 0.5) * 1)), C(0x8a8c8c), 1 + Math.random() * 0.8, -0.8, 1.5); }
-  puff(p, dir, n = 1) { for (let i = 0; i < n; i++) this.big.emit(p, dir.clone().multiplyScalar(1 + Math.random() * 1.5).add(new THREE.Vector3(0, 0.4, 0)), C(0x3a3834), 0.35 + Math.random() * 0.25, -0.6, 4); }
+  puff(p, dir, n = 1) { if (n > 1) { const c = this.card('smoke', p, 0.3, 0.5, { grow: 1.6, o: 0.7 }); c.v.copy(dir).multiplyScalar(0.8); c.v.y += 0.3; } for (let i = 0; i < n; i++) this.big.emit(p, dir.clone().multiplyScalar(1 + Math.random() * 1.5).add(new THREE.Vector3(0, 0.4, 0)), C(0x3a3834), 0.35 + Math.random() * 0.25, -0.6, 4); }
   /** an expanding ring of sound */
   ring(p, color = 0xffffff, max = 14) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -113,7 +120,7 @@ export class FX {
   /** nothing may hang in the air while the game stands still: paused, dead, in a replay */
   hush() { for (const t of this.tracers) t.on = false; this.streaks.visible = false; }
   clear() {
-    this.hush();
+    this.hush(); for (const c of this.cards) c.s.visible = false;
     for (const r of this.rings) this.scene.remove(r.m); this.rings = [];
     for (const g of this.gibs) this.scene.remove(g.m); this.gibs = [];
     this.holes.none(); this.splats.none();
@@ -132,6 +139,7 @@ export class FX {
   bloodMist(p) { for (let i = 0; i < 8; i++) this.big.emit(p, new THREE.Vector3((Math.random() - 0.5) * 1.5, Math.random() * 1, (Math.random() - 0.5) * 1.5), BLOOD[1], 0.5 + Math.random() * 0.4, 0.5, 3); }
   dirt(p) { if (Math.random() < 0.5) this.small.emit(p, new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2), C(0x3a3020), 0.7, 9); }
   sparks(p, n, normal) {
+    if (n < 8) this.card('pow', this.tmp.copy(p).addScaledVector(normal, 0.05), 0.2 + n * 0.02, 0.09, { grow: 0.2 });
     for (let i = 0; i < n; i++) {
       const v = new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3).addScaledVector(normal, 2.5);
       this.glow.emit(p, v, C(0xffc060), 0.15 + Math.random() * 0.25, 9, 2);
@@ -175,10 +183,8 @@ export class FX {
     if (this.gibs.length > 24) { const o = this.gibs.shift(); this.scene.remove(o.m); }
   }
   explosion(p, r = 5) {
-    for (let i = 0; i < 3; i++) {
-      const s = new THREE.Sprite(this.fireMat); s.position.copy(p).add(new THREE.Vector3((Math.random() - 0.5) * 1, Math.random() * 0.8, (Math.random() - 0.5) * 1));
-      s.scale.setScalar(0.5); this.scene.add(s); this.fires.push({ s, t: -i * 0.04, r: r * (0.6 + i * 0.2) });
-    }
+    for (let i = 0; i < 3; i++) this.card('boom', this.tmp.set(p.x + (i ? Math.random() - 0.5 : 0) * r * 0.5, p.y + 0.5 + Math.random() * 0.8, p.z + (i ? Math.random() - 0.5 : 0) * r * 0.5), r * (0.75 - i * 0.16), 0.3 + i * 0.07, { grow: 0.4 });
+    for (let i = 0; i < 5; i++) { const c = this.card('smoke', this.tmp.set(p.x + (Math.random() - 0.5) * r * 0.6, p.y + 0.6, p.z + (Math.random() - 0.5) * r * 0.6), r * 0.2, 0.9 + Math.random() * 0.4, { grow: 1.2, o: 0.8 }); c.v.set(Math.random() - 0.5, 0.9, Math.random() - 0.5); }
     this.ember(p.clone().add(new THREE.Vector3(0, 0.5, 0)), 26);
     for (let i = 0; i < 40; i++) this.glow.emit(p, new THREE.Vector3((Math.random() - 0.5) * 14, Math.random() * 9, (Math.random() - 0.5) * 14), C(0xffa040), 0.4 + Math.random() * 0.5, 12, 1);
     for (let i = 0; i < 18; i++) this.big.emit(p.clone().add(new THREE.Vector3(0, 0.5, 0)), new THREE.Vector3((Math.random() - 0.5) * 4, 1 + Math.random() * 2, (Math.random() - 0.5) * 4), C(0x2a2622), 1.2 + Math.random(), -0.6, 2);
@@ -207,7 +213,7 @@ export class FX {
   update(dt, real = dt) {
     const c = this.camera.position, fl = this.floor = this.level?.buildNav ? this.level.groundAt(c.x, c.z, c.y) : 0; this.small.update(dt, fl); this.big.update(dt, fl); this.glow.update(dt, fl); this.fire.update(dt, fl);
     for (let i = this.rings.length - 1; i >= 0; i--) { const o = this.rings[i]; o.t += dt; const k = o.t / 0.9; o.m.scale.setScalar(0.3 + o.max * k); o.m.material.opacity = Math.max(0, 0.5 * (1 - k)); if (k >= 1) { this.scene.remove(o.m); this.rings.splice(i, 1); } }
-    if (this.streaks.visible) this.drawTracers(real);
+    if (this.streaks.visible) this.drawTracers(real); this.drawCards(dt);
     for (let i = this.gibs.length - 1; i >= 0; i--) {
       const g = this.gibs[i]; g.t += dt;
       const fy = this.level?.buildNav ? Math.max(-30, this.level.groundAt(g.m.position.x, g.m.position.z, g.m.position.y + 0.3)) + 0.08 : 0.08;

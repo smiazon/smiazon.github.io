@@ -17,7 +17,7 @@ export const camRig = {
     if (this.mode === 2 && !orbit && !back) {
       p.copy(car.pos).addScaledVector(hd, 0.55); p.y += car.spec.shape.cowl + 0.3 + car.susp * 0.3; cam.position.copy(p); lk.copy(p).addScaledVector(hd, 20); lk.y += -car.pitch * 8 - car.tp * 20; cam.lookAt(lk); cam.rotateZ(car.roll * 0.6);
     } else {
-      const far = this.mode === 1 || orbit, dist = (orbit || (far ? 8.6 : 6.1)) + Math.min(spd, 85) * 0.016 + this.lag, hgt = (orbit ? orbit * 0.24 : far ? 2.9 : 1.86) + Math.min(spd, 85) * 0.004;
+      const far = this.mode === 1 || orbit, dist = (orbit || (far ? 8.6 : 6.1)) + Math.min(spd, 85) * 0.016 + this.lag, hgt = (orbit ? orbit * 0.24 : far ? 2.9 : 1.86) - Math.min(1, Math.max(0, spd - 30) / 50) * 0.38; // lower the faster you go, so the road runs under you
       let over = 0; if (G.session && !orbit) for (const o of G.session.drivers) { if (o.car === car) continue; const ox = o.car.pos.x - car.pos.x, oz = o.car.pos.z - car.pos.z, b = -(ox * dir.x + oz * dir.z), sd = Math.abs(ox * dir.z - oz * dir.x); if (b > 1.5 && b < dist + 4 && sd < 2.3) over = 1; }
       this.over += (over - this.over) * Math.min(1, dt * (over ? 5 : 1.6));
       // look a little into the corner
@@ -28,9 +28,9 @@ export const camRig = {
       lk.set(car.pos.x, this.y + 1.05 - car.tp * 4, car.pos.z).addScaledVector(dir, 4.5); lk.x += -dir.z * this.side; lk.z += dir.x * this.side;
       cam.position.copy(P); cam.lookAt(lk); cam.rotateZ(-car.roll * 0.35 + car.yawRate * 0.012);
     }
-    const sh = G.save.opts.shake ? this.shake + Math.max(0, spd - 38) * 0.0012 + (car.nitroOn ? 0.022 : 0) + (car.kind === 'kerb' && spd > 10 ? 0.03 : car.drag > 2 && spd > 5 ? 0.05 : 0) : 0;
+    const sh = G.save.opts.shake ? this.shake + Math.max(0, spd - 38) * 0.0012 + (car.nitroOn ? 0.022 : 0) + (car.kind === 'kerb' && spd > 10 ? 0.03 : car.drag > 1 && spd > 5 ? 0.05 : car.kind === 'cobble' && spd > 8 ? 0.012 + Math.min(0.02, spd * 0.0004) : 0) : 0;
     if (sh > 0.001) { cam.position.x += (Math.random() - 0.5) * sh; cam.position.y += (Math.random() - 0.5) * sh; cam.position.z += (Math.random() - 0.5) * sh; }
     this.shake *= Math.exp(-dt * 5);
-    const f = (orbit ? 46 : 61 + Math.min(1, spd / 75) * 19 + (car.nitroOn ? 9 : 0) + car.draft * 3); this.fov += (f - this.fov) * Math.min(1, dt * 3); cam.fov = this.fov; cam.updateProjectionMatrix();
+    const f = (orbit ? 46 : 61 + Math.min(1, spd / 72) ** 1.3 * 23 + (car.nitroOn ? 9 : 0) + car.draft * 3); this.fov += (f - this.fov) * Math.min(1, dt * 3); cam.fov = this.fov; cam.updateProjectionMatrix();
   },
 };

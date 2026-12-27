@@ -13,12 +13,13 @@ export const CH = [
 export const ENDS = { pearls: { name: 'string of pearls', f: en.pearls }, red: { name: 'the red flower', f: en.red }, grey: { name: 'fade to grey', f: en.grey }, glove: { name: 'one glove each', f: en.glove }, four: { name: 'track four', f: en.four } };
 export const ORDER = ['pearls', 'red', 'grey', 'glove', 'four'];
 // ---- saves ---------------------------------------------------------------------------------------------------------------------
-const KEY = 'limitless.mabel.v1'; export const SAVE = { ch: -1, st: null, snaps: {}, ends: [], far: -1, mus: 1, sfx: 1 };
+const TEST = /[?&]test/.test(location.search); // a test never writes over a real save
+const KEY = TEST ? 'limitless.mabel.test' : 'limitless.mabel.v1'; export const SAVE = { ch: -1, st: null, snaps: {}, ends: [], far: -1, mus: 1, sfx: 1 };
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(SAVE)); } catch (e) { /* private window */ } };
 export function boot() { try { Object.assign(SAVE, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* start over */ } Snd.vol = SAVE.mus; Snd.sfxVol = SAVE.sfx; }
 let cur = null; export let at = -1;
 export function stop() { kill(cur); cur = null; wipe(); Snd.quiet(.1); S.papTo = [.925, .9, .85]; S.dry = 1; S.cursor = 0; }
-export function goto(c, st) { stop(); ST = Object.assign(fresh(), JSON.parse(JSON.stringify(st || SAVE.snaps[c] || ST))); T.o = {}; T.base = 0; for (const k of ST.col) T.o[k] = { a: 1, b: 1, t: 1, d: 1 }; G.playing = true; cur = run(from(c)); }
+export function goto(c, st) { stop(); ST = Object.assign(fresh(), JSON.parse(JSON.stringify(st || SAVE.snaps[c] || ST))); if (!TEST) delete ST.force; T.o = {}; T.base = 0; for (const k of ST.col) T.o[k] = { a: 1, b: 1, t: 1, d: 1 }; G.playing = true; cur = run(from(c)); }
 function* from(c) {
   for (let i = c; i < CH.length; i++) { at = i; remember(); SAVE.ch = i; SAVE.far = Math.max(SAVE.far, i); SAVE.st = JSON.parse(JSON.stringify(ST)); SAVE.snaps[i] = SAVE.st; save(); yield* CH[i].f(ST); wipe(); }
   yield* ending(ST.end || 'pearls');

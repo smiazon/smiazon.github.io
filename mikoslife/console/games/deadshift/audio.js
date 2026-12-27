@@ -62,7 +62,7 @@ export class Audio {
   place(id) {
     this.map = id; if (!this.ac) return; for (const b of this.beds) { b.g.gain.setTargetAtTime(0, this.t, 0.4); b.s.stop(this.t + 2); } this.beds = [];
     const bed = async (n, gain, rate = 1, lp = 20000) => { const b = await this.load(n); if (!b || this.map !== id) return; const s = this.ac.createBufferSource(), f = this.ac.createBiquadFilter(), g = this.ac.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; if (b.duration > 1) { s.loopStart = 0.06; s.loopEnd = b.duration - 0.06; } f.type = 'lowpass'; f.frequency.value = lp; g.gain.value = 0; g.gain.linearRampToValueAtTime(gain, this.t + 2); s.connect(f).connect(g).connect(this.ambGain); s.start(); this.beds.push({ s, g }); };
-    if (id === 'flat') { bed('fridgehum_1', 0.5, 0.5); bed('wind', 0.12, 0.7, 700); } if (id === 'zone') bed('wind', 0.6, 0.8, 2600); if (id === 'silo') { bed('marina', 0.5, 0.8); bed('wind', 0.25, 0.6, 900); } if (id === 'orpheum') bed('wind', 0.06, 0.5, 400);
+    if (id === 'flat') { bed('fridgehum_1', 0.5, 0.5); bed('wind', 0.12, 0.7, 700); } if (id === 'zone') bed('wind', 0.6, 0.8, 2600); if (id === 'metro') { bed('wind', 0.2, 0.5, 700); bed('fridgehum_1', 0.35, 0.4); } if (id === 'bones') { bed('wind', 0.34, 0.42, 500); bed('wind', 0.1, 0.9, 3000); }
   }
   drip(pos) { this.play('drip_' + (1 + Math.floor(Math.random() * 3)), pos, { gain: 0.9, rate: 0.55 + Math.random() * 0.1, verb: 0.9 }); }
   motor(pos) { this.play('vacuum_1', pos, { gain: 0.5, rate: 0.6, max: 1.2 }); if (this.ok()) this.tone(this.out(pos, 0.2), this.t, 0.55, { type: 'sawtooth', f0: 92, f1: 88, gain: 0.12, attack: 0.05 }); }
@@ -138,12 +138,19 @@ export class Audio {
     this.tone(d, t, s.body * 0.8, { type: 'sine', f0: s.thump * p, f1: 30, gain: s.vol * 0.9 });
     if (s.mech) this.noise(d, t + 0.02, 0.03, { type: 'highpass', f0: 5000, f1: 3000, gain: 0.08 });
     if (upgraded) this.tone(d, t, 0.25, { type: 'sawtooth', f0: 900, f1: 120, gain: 0.05 });
+    if (s.bell) for (const [f0, k] of [[523, 1], [1244, 0.6], [1870, 0.3]]) this.tone(d, t, 1.6, { type: 'sine', f0: f0 * p, f1: f0 * p * 0.985, gain: 0.3 * k });
+    if (s.string) for (const [f0, k] of [[294, 1], [588, 0.4]]) this.tone(d, t, 0.5, { type: 'triangle', f0: f0 * p, f1: f0 * p * 0.97, gain: 0.26 * k });
+    if (s.soft) for (let i = 0; i < 5; i++) this.noise(d, t + i * 0.045, 0.03, { type: 'bandpass', f0: 2600, f1: 1400, q: 2, gain: 0.09 });
     if (s.zap) {
       this.tone(d, t, 0.5, { type: 'sawtooth', f0: 1400, f1: 80, gain: 0.25 });
       this.tone(d, t, 0.4, { type: 'square', f0: 220, f1: 1800, gain: 0.08 });
       this.noise(d, t, 0.6, { type: 'bandpass', f0: 6000, f1: 800, q: 4, gain: 0.3 });
     }
   }
+  /** somebody very close, saying nothing in particular */
+  whisper(pos) { if (!this.ok()) return; const t = this.t, d = this.out(pos, 0.9); for (let i = 0; i < 9; i++) { const a = t + i * 0.13 + Math.random() * 0.06, f = [900, 1500, 2300, 3100][(Math.random() * 4) | 0]; this.noise(d, a, 0.09 + Math.random() * 0.1, { type: 'bandpass', f0: f, f1: f * (0.7 + Math.random() * 0.6), q: 5, gain: 0.16 }); } }
+  bell(pos) { if (!this.ok()) return; const t = this.t, d = this.out(pos, 1); for (const [f, g, l] of [[196, 0.22, 5], [233, 0.12, 4], [392, 0.1, 3], [589, 0.07, 2], [880, 0.04, 1.4]]) this.tone(d, t, l, { type: 'sine', f0: f, f1: f * 0.995, gain: g, attack: 0.004 }); this.noise(d, t, 0.05, { type: 'bandpass', f0: 1800, f1: 900, q: 1, gain: 0.2 }); }
+  flutter() { if (!this.ok()) return; const t = this.t, d = this.out(null, 0.3); for (let i = 0; i < 22; i++) this.noise(d, t + i * 0.085, 0.05, { type: 'bandpass', f0: 1500 + (i % 2) * 700, f1: 700, q: 1.4, gain: 0.2 * (1 - i / 26) }); }
   dryFire() { if (!this.ok()) return; this.noise(this.out(null, 0), this.t, 0.04, { type: 'highpass', f0: 3000, f1: 2500, gain: 0.2 }); }
   click(gain = 0.25, f = 2500) { if (!this.ok()) return; this.noise(this.out(null, 0.1), this.t, 0.05, { type: 'bandpass', f0: f, f1: f * 0.6, q: 3, gain }); }
   magOut() { this.click(0.3, 1800); }

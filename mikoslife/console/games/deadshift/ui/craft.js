@@ -79,14 +79,14 @@ export function feltText(text, h = 4, { fill = 'red', side = '#5d150c', thread =
 }
 
 // ------------------------------------------------------------ small things
-/** the money of the place: a sewing button. for text */
-export const BUTTON = '<svg class="btnic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12.8" cy="13.4" r="10" fill="#6d3f08"/><circle cx="12" cy="12" r="10.4" fill="#e8a62c"/><circle cx="12" cy="12" r="7.4" fill="#cf861a"/><circle cx="12" cy="12.6" r="7" fill="#efb545"/><g fill="#5a2f06"><circle cx="9.7" cy="10" r="1.55"/><circle cx="14.3" cy="10" r="1.55"/><circle cx="9.7" cy="14.8" r="1.55"/><circle cx="14.3" cy="14.8" r="1.55"/></g></svg>';
+/** the money of the place: a tin token with a bird stamped on it. for text */
+export const BUTTON = '<svg class="btnic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3.6 21.6 7.4 22.8 16.4 16.6 23.4 8 22.6 2.8 15.6 5 7Z" fill="#6d3f08"/><path d="M12 1.6 20.4 5.4 21.8 14.4 15.4 21.4 7 20.8 1.8 13.6 4 5Z" fill="#e8a62c"/><path d="M12 4.2 18.4 7 19.4 13.8 14.6 19 8.2 18.6 4.4 13.2 6 6.8Z" fill="#f2bd52"/><path d="M5.8 11.2 10 10.6 13.6 6.6 14.2 10.4 18.4 9.2 15.2 13.4 11.6 15.4 12.4 17.8 9.2 15.2Z" fill="#5a2f06"/></svg>';
 export const SPOTS = ['#e8a62c', '#d8452e', '#f2e4c2', '#5e9a8c', '#e27d35', '#8c5a9c'];
-/** the same button as a picture, for the ones that fall */
+/** the same token as a picture, for the ones that fall: seven corners, cut with snips */
 export function buttonSprite(col, S = 40) {
-  const c = canvas(S, S), x = c.getContext('2d'), m = S / 2, R = S * 0.42; const d = (a, b, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); };
-  d(m + S * 0.03, m + S * 0.06, R, 'rgba(0,0,0,.4)'); d(m, m, R, col); d(m, m, R * 0.98, 'rgba(0,0,0,.1)'); d(m - S * 0.01, m - S * 0.02, R * 0.94, col); d(m, m, R * 0.68, 'rgba(0,0,0,.2)'); d(m, m + S * 0.02, R * 0.64, col); d(m, m + S * 0.02, R * 0.64, 'rgba(255,250,230,.14)');
-  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) d(m + a * S * 0.09, m + b * S * 0.09 + S * 0.01, S * 0.05, 'rgba(30,12,2,.85)'); return c;
+  const c = canvas(S, S), x = c.getContext('2d'), m = S / 2, R = S * 0.42, disc = (a, b, r, f) => { x.fillStyle = f; x.beginPath(); for (let i = 0; i < 7; i++) { const q = i * 0.8976 + 0.3, k = r * (i % 3 === 1 ? 0.95 : 1.03); x.lineTo(a + Math.cos(q) * k, b + Math.sin(q) * k); } x.closePath(); x.fill(); };
+  disc(m + S * 0.03, m + S * 0.06, R, 'rgba(0,0,0,.45)'); disc(m, m, R, col); disc(m, m, R, 'rgba(0,0,0,.22)'); disc(m - S * 0.012, m - S * 0.022, R * 0.93, col); disc(m, m, R * 0.72, 'rgba(255,250,230,.2)');
+  x.fillStyle = 'rgba(40,18,4,.82)'; x.beginPath(); for (const [a, b] of [[-0.26, -0.03], [-0.08, -0.06], [0.07, -0.23], [0.1, -0.07], [0.27, -0.12], [0.13, 0.06], [-0.02, 0.14], [0.02, 0.24], [-0.12, 0.13]]) x.lineTo(m + a * S, m + b * S); x.closePath(); x.fill(); return c;
 }
 /** a tonic you carry: its bottle cap */
 export function bottleCap(perk) {

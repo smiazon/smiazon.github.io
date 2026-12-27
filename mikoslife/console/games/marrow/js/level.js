@@ -1,5 +1,5 @@
 // MARROW SPRING: the world, one hand-built climb. Written as (x, h) in px on an unrolled sheet, h = height above the ground, 50 px = 1 m.
-// At run time y = -h. bend.js rolls the sheet round the tower, this file only knows the flat one, so every jump is honest.
+// At run time y = -h. bend.js stands this sheet up in front of the tower, flat and upright, so every jump looks like what it is.
 import { rng, clamp, smooth } from './util.js';
 
 export const G = 1500;

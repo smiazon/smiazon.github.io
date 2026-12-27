@@ -7,8 +7,8 @@ const V3 = THREE.Vector3;
 export const DX = [1, 0, -1, 0], DZ = [0, 1, 0, -1];
 
 /** [x, z, w, d, h, dir, type, y0, kind, colour, thin]. type: 'bank' straight, 'quarter' curved up to a lip, 'bowl' the inside corner of a pool (dir is the low corner: 0 -x-z, 1 +x-z, 2 +x+z, 3 -x+z) */
-export function makeRamp([x, z, w, d, h, dir, type = 'bank', y0 = 0, kind = 'ply', ci = 0, thin = 0]) {
-  const r = { ramp: true, type, dir, h, y0, kind, ci, thin, x, z, w, d, min: new V3(x - w / 2, y0, z - d / 2), max: new V3(x + w / 2, y0 + h, z + d / 2) };
+export function makeRamp([x, z, w, d, h, dir, type = 'bank', y0 = 0, kind = 'ply', ci = 0, thin = 0, hid = 0]) { // hid: the sloping ground itself, not something leaning on a box
+  const r = { ramp: true, type, dir, h, y0, kind, ci, thin, hid, x, z, w, d, min: new V3(x - w / 2, y0, z - d / 2), max: new V3(x + w / 2, y0 + h, z + d / 2) };
   r.L = type === 'bowl' ? w : dir % 2 ? d : w;
   r.A = 2 * Math.atan(Math.min(0.9, h / r.L)); r.R = r.L / Math.sin(r.A);
   if (type === 'bowl') { r.cx = dir === 0 || dir === 3 ? r.min.x : r.max.x; r.cz = dir < 2 ? r.min.z : r.max.z; }

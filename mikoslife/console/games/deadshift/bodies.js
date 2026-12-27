@@ -1,4 +1,5 @@
-// DEAD SHIFT — the dead: plasticine puppets on wire. Thumb marks, button and bead eyes, stitched cloth, wire showing where they tore.
+// DEAD SHIFT — the dead: clay on wire, in mended clothes. Thumb marks, and wire showing where they tore. Their faces are painted
+// paper and live in faces.js.
 // A puppet is a skeleton of empty groups (zombies.js poses those) and ONE skinned mesh hung on it, so a crowd costs a draw a head.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -28,8 +29,8 @@ class Lump {
   wire(pts, c = 0xb8b4a8, rad = 0.011) { const v = pts.map((q) => new THREE.Vector3(...q)), cv = new THREE.CatmullRomCurve3(v), n = pts.length * 3; for (const o of [0, Math.PI]) { const w = []; for (let i = 0; i <= n; i++) { const f = i / n, a = f * pts.length * 4 + o, q = cv.getPoint(f); w.push(q.add(new THREE.Vector3(Math.cos(a) * rad, 0, Math.sin(a) * rad))); } this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(w), n, rad * 0.8, 4), { c, k: SHINY }); } return this; }
   /** a row of stitches from a to b, lying on the cloth */
   stitch(a, b, n, c = 0xe8dcc0, len = 0.03, tilt = 0.5) { for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; this.b(c, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, len, 0.009, 0.009, [0, 0, (i % 2 ? 1 : -1) * tilt], SHINY); } return this; }
-  /** a sewn-on button: a disc, its rim and four holes */
-  button(c, x, y, z, r, turn = 0) { this.add(new THREE.CylinderGeometry(r, r, r * 0.36, 14), { p: [x, y, z], r: [Math.PI / 2, 0, 0], c, k: SHINY }); this.add(new THREE.TorusGeometry(r * 0.86, r * 0.16, 5, 14), { p: [x, y, z + r * 0.18], c: shade(c, 1.25), k: SHINY }); for (let i = 0; i < 2; i++) this.b(0xe8dcc0, x, y, z + r * 0.22, r * 0.95, r * 0.13, r * 0.12, [0, 0, turn + (i ? 0.785 : -0.785)], SHINY); return this; }
+  /** a tin badge, cut with snips: seven corners and a raised diamond */
+  button(c, x, y, z, r, turn = 0) { this.add(new THREE.CylinderGeometry(r, r * 1.06, r * 0.36, 7), { p: [x, y, z], r: [Math.PI / 2, turn, 0], c, k: SHINY }); this.add(new THREE.OctahedronGeometry(r * 0.52), { p: [x, y, z + r * 0.16], s: [0.8, 1.15, 0.4], c: shade(c, 1.3), k: SHINY }); return this; }
   geo() { return mergeGeometries(this.g, false); }
 }
 
@@ -38,15 +39,12 @@ const SKINS = [[0xaebf96, 0x7b9070], [0xd8c8a6, 0xa58d6c], [0xa9b3ba, 0x74808c],
 const BLOOD = 0xb01a10, DARK = 0x17110f, WIRE = 0xb8b4a8, THREAD = 0xeee2c6;
 
 function headGeo(skin, o) {
-  const [s, s2] = skin, h = new Lump(), t = o.face ?? Math.floor(Math.random() * 3);
+  const [s, s2] = skin, h = new Lump();
   h.ball(s, 0, 0.025, -0.005, 0.155, 0.96, 1.08, 1.0, 14);                                  // one ball of clay
   h.ball(s, 0, -0.085, 0.045, 0.105, 1.0, 0.72, 0.95, 10);                                  // jaw, pushed on
   h.ball(s2, 0, 0.088, 0.112, 0.05, 2.1, 0.5, 0.7, 8);                                      // brow
-  for (const k of [-1, 1]) { h.ball(DARK, k * 0.06, 0.028, 0.118, 0.046, 1, 1.05, 0.6, 9); h.ball(s, k * 0.156, 0.01, 0.0, 0.042, 0.5, 1.05, 0.8, 7); }
+  for (const k of [-1, 1]) { h.ball(s2, k * 0.062, 0.02, 0.112, 0.044, 1.1, 1.05, 0.5, 9); h.ball(s, k * 0.156, 0.01, 0.0, 0.042, 0.5, 1.05, 0.8, 7); }
   h.ball(s2, 0.004, -0.018, 0.158, 0.03, 0.9, 1.1, 0.9, 7);                                 // nose, pinched
-  if (t === 0) { h.b(DARK, 0, -0.082, 0.136, 0.125, 0.02, 0.03, [0, 0, 0.05]); h.stitch([-0.058, -0.084, 0.152], [0.058, -0.08, 0.152], 6, THREAD, 0.042, 1.35); } // sewn shut
-  else if (t === 1) { h.ball(0x2a0a0a, 0.006, -0.088, 0.118, 0.05, 1.15, 0.85, 0.6, 9); for (let i = 0; i < 4; i++) h.b(0xe8dcc0, -0.036 + i * 0.024, -0.062 - (i % 2) * 0.004, 0.145, 0.017, 0.022, 0.012, [0, 0, (i - 1.5) * 0.1], SHINY); } // a howl
-  else { h.b(DARK, 0.01, -0.082, 0.134, 0.13, 0.034, 0.03, [0, 0, -0.16]); for (let i = 0; i < 5; i++) h.b(0xe8dcc0, -0.04 + i * 0.024, -0.075 - i * 0.004, 0.147, 0.016, 0.02, 0.012, [0, 0, -0.16], SHINY); } // a grin on one side
   if (o.wound) { h.ball(BLOOD, -0.1, 0.12, 0.062, 0.05, 1.1, 0.8, 0.7, 8); h.wire([[-0.07, 0.12, 0.09], [-0.12, 0.2, 0.08], [-0.17, 0.17, 0.05]], WIRE, 0.008); }
   o.hat?.(h);
   h.tube(s2, -0.1, 0.12, 0.05, 0.062, { z: -0.01, k: CLAY });
@@ -125,10 +123,11 @@ Object.assign(OUTFITS, {
 });
 const CAST = {
   flat: { l: ['pyjama', 'gloves', 'towel'], k: ['gloves', 'pyjama', 'robe'], e: ['robe', 'pyjama', 'lady'], b: ['towel', 'towel', 'robe'], v: ['pyjama', 'robe', 'patron', 'lady'], d: ['pyjama', 'pyjama', 'robe'], y: ['robe', 'gloves', 'lady'], o: ['patron', 'lab', 'pyjama'], w: ['towel', 'robe', 'gloves'] },
-  zone: { a: ['parka', 'parka', 'liquidator'], b: ['ticket', 'parka', 'lady'], c: ['parka', 'lady', 'patron'], p: ['bather', 'bather', 'liquidator'], d: ['liquidator', 'apron', 'liquidator'], s: ['liquidator', 'parka', 'worker'] },
-  silo: { a: ['docker', 'sackhead', 'docker'], b: ['miller', 'sackhead', 'miller'], c: ['docker', 'docker', 'foreman'], d: ['miller', 'sackhead', 'docker'], e: ['foreman', 'miller', 'sackhead'] },
+  zone: { a: ['parka', 'lady', 'patron'], s: ['liquidator', 'parka', 'worker'], w: ['parka', 'pyjama', 'apron'], y: ['parka', 'robe', 'lady'], h: ['worker', 'liquidator', 'foreman'], c: ['foreman', 'liquidator', 'lab'], m: ['apron', 'parka', 'docker'], r: ['lab', 'lab', 'liquidator'], k: ['lab', 'liquidator', 'foreman'] },
+  metro: { p: ['ticket', 'parka', 'patron', 'lady'], m: ['ticket', 'parka', 'lady'], c: ['parka', 'usher', 'patron', 'lady'], i: ['usher', 'patron', 'parka'], l: ['towel', 'bather', 'parka'], d: ['docker', 'worker', 'foreman'], t: ['worker', 'foreman', 'docker'] },
+  bones: { a: ['sackhead', 'robe', 'miller'], o: ['robe', 'sackhead', 'sackhead'], h: ['robe', 'patron', 'lady'], w: ['bather', 'robe', 'sackhead'], n: ['patron', 'lady', 'usher'], c: ['robe', 'patron', 'sackhead'], d: ['sackhead', 'miller', 'robe'] },
 };
-const EYES = { flat: 0xffa020, zone: 0xa8ff30, silo: 0xff4a30 };
+const EYES = { flat: 0xffa020, zone: 0xa8ff30, metro: 0xffb040, bones: 0xffd070 };
 const eye = (color) => ({ color: new THREE.Color(color), dispose() {} });
 
 // ------------------------------------------------------------------ hanging the clay on the wire
@@ -156,11 +155,10 @@ const clay = (o) => ps2(new THREE.MeshPhongMaterial({ vertexColors: true, shinin
     out: `{ float s = pow(max(0.0, dot(normal, normalize(normalize(vViewPosition) + vec3(0.25, 0.7, 0.1)))), 26.0); outgoingLight += shiny * s * 0.35; if (vKind > 2.5) outgoingLight = vEye * 1.5; }` } });
 
 export class Wardrobe {
-  constructor(tex, map = 'orpheum') {
+  constructor(tex, map = 'flat') {
     this.map = map; this.cast = CAST[map]; this.free = [];
     this.mat = clay({ emissive: 0x0c0b0a }); this.hot = clay({ emissive: 0x2a0c02 });
     this.eyes = { norm: eye(EYES[map] || 0xffc040), red: eye(0xff2418), shock: eye(0x90e8ff), green: eye(0x9dff4a), white: eye(0xf8f2ff) };
-    this.eyeGeo = [new Lump().as(GLOW).ball(0xffffff, 0, 0, 0, 0.033, 1, 1, 0.8, 9).geo(), (() => { const l = new Lump(); l.as(GLOW).add(new THREE.CylinderGeometry(0.04, 0.04, 0.016, 14), { r: [Math.PI / 2, 0, 0] }); l.add(new THREE.TorusGeometry(0.041, 0.009, 5, 14), { c: 0x2a1c14, k: SHINY }); for (const [x, y] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) l.b(0x1a100c, x * 0.012, y * 0.012, 0.01, 0.01, 0.01, 0.006, undefined, SHINY); return l.geo(); })()];
     this.sets = {}; const kinds = this.cast ? new Set([...Object.values(this.cast).flat(), 'lab', 'usher', 'patron']) : new Set(['patron', 'usher', 'lady', 'lab', 'worker']); for (const k of kinds) this.sets[k] = [0, 1, 2].map((i) => this.cut(OUTFITS[k](), this.mat, i));
     // four that change how you move, four outlines you know from across the room
     this.sets.chemist = [this.cut({ ...OUTFITS.lab(), top: 0xb8c468, pelvis: { coat: 0xb8c468 }, skin: [0xa8d060, 0x7a9a3c], eyeZ: 0.182, eyes: 'big', hat: (h) => { h.ball(0x2f3428, 0, -0.045, 0.06, 0.14, 1.1, 0.95, 1.0, 11, CLOTH); for (const k of [-1, 1]) h.add(new THREE.CylinderGeometry(0.06, 0.064, 0.05, 14), { p: [k * 0.068, 0.03, 0.15], r: [Math.PI / 2, 0, 0], c: 0x1c1e18, k: SHINY }); h.add(new THREE.CylinderGeometry(0.05, 0.075, 0.16, 12), { p: [0, -0.12, 0.2], r: [Math.PI / 2 - 0.3, 0, 0], c: 0x8a9460, k: SHINY }); h.tube(0x2f3428, 0.07, 0.03, 0.165, 0.165, { z: -0.01, seg: 14, k: SHINY }); },
@@ -175,8 +173,8 @@ export class Wardrobe {
   }
   cut(o, mat = this.mat, i = Math.floor(Math.random() * 3)) {
     const skin = o.skin || SKINS[(i + Math.floor(Math.random() * 4)) % 4], G = { mat, skin, head: headGeo(skin, { wound: Math.random() < 0.45 && !o.skin && !o.sack, hat: o.hat, face: o.face ?? i }), torso: torsoGeo(skin, o.skinTop ? { ...o, top: skin[0] } : o, o.torso || {}), pelvis: pelvisGeo(o.leg, o.pelvis), upper: armGeo(skin, o.sleeve > 0 ? o.top : skin[0], o.arm), fore: foreGeo(skin, o.top, Math.max(0, Math.min(0.3, o.sleeve) - 0.1), false, o.glove), foreT: foreGeo(skin, o.top, Math.max(0, Math.min(0.3, o.sleeve) - 0.1), i !== 2 && !o.glove, o.glove), thigh: thighGeo(o.leg), shin: shinGeo(o.leg, o.shoe, o.bare, skin, false), shinT: shinGeo(o.leg, o.shoe, o.bare, skin, i === 1) };
-    G.eyeZ = o.eyeZ || (/mask|0\.19,/.test(String(o.hat || '')) ? 0.182 : 0.152); G.eyeKind = o.eyes === 'big' ? [0, 0] : i === 0 ? [0, 1] : i === 1 ? [1, 1] : [0, 0]; if (o.sack) G.eyeZ = 0.176;
-    G.body = skinned([[G.pelvis, 0], [G.torso, 1], [G.head, 2], [G.upper, 3], [G.fore, 4], [G.upper, 5], [G.foreT, 6], [G.thigh, 7], [G.shin, 8], [G.thigh, 9], [G.shinT, 10], [this.eyeGeo[G.eyeKind[0]], 11], [this.eyeGeo[G.eyeKind[1]], 12]]); return G;
+    G.eyeZ = o.eyeZ || (/mask|0\.19,/.test(String(o.hat || '')) ? 0.182 : 0.152); if (o.sack) G.eyeZ = 0.176;
+    G.body = skinned([[G.pelvis, 0], [G.torso, 1], [G.head, 2], [G.upper, 3], [G.fore, 4], [G.upper, 5], [G.foreT, 6], [G.thigh, 7], [G.shin, 8], [G.thigh, 9], [G.shinT, 10]]); return G;
   }
   /** what the next one wears, by where it climbs in */
   outfit(zone) { if (this.cast) return pick(this.cast[zone] || Object.values(this.cast)[0]); return pick({ a: ['patron', 'lady', 'usher', 'patron'], b: ['worker', 'usher', 'patron'], c: ['patron', 'lady', 'usher'], d: ['lab', 'lab', 'worker'], e: ['worker', 'worker', 'patron'] }[zone] || ['patron']); }

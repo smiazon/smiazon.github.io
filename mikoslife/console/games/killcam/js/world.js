@@ -1,10 +1,11 @@
 // Builds a yard: painted sky, skyline, ground, solids, lamps and everything that sways.
 import * as THREE from 'three';
 import { press, plates, INK } from './comic.js';
-import { LAYOUTS, ARENA, WALL_H } from './layouts.js';
+import { LAYOUTS, ARENA, WALL_H, useArena } from './layouts.js';
 import { MAPS } from './data.js';
 import { KIND, Builder, paintMaterial, floorMaterial, brush } from './surf.js';
 import { LOOKS, SKIES, FLOORS, DRESS, paintBands } from './places.js';
+import './towns.js';
 import { makeRamp, makeRail, floorAt } from './solid.js';
 import { parkLayout } from './parks.js';
 import { paintSky, painting, graffitiTexture, canvas, rand } from './art.js';
@@ -89,7 +90,7 @@ function floorCanvas(id, look, solids, ramps = []) {
   x.save(); x.shadowColor = 'rgba(4,4,18,.8)'; x.fillStyle = '#05050f'; const off = N * 3; x.shadowOffsetX = off;
   for (const [bx, bz, w, d, h, y0 = 0] of solids) if (y0 < 0.1) { x.shadowBlur = k * Math.min(2, 0.5 + h * 0.35); x.fillRect(P(bx - w / 2) - off, P(bz - d / 2), w * k, d * k); }
   for (const [bx, bz, w, d, h, , , y0 = 0] of ramps) if (y0 < 0.1) { x.shadowBlur = k * Math.min(1.4, 0.4 + h * 0.3); x.fillRect(P(bx - w / 2) - off, P(bz - d / 2), w * k, d * k); }
-  x.shadowBlur = k * 2.4; if (look.wallH !== 1.15) for (const [a, b, w, h] of [[-0.5, -0.5, 65, 0.6], [-0.5, 63.9, 65, 0.6], [-0.5, -0.5, 0.6, 65], [63.9, -0.5, 0.6, 65]]) x.fillRect(a * k - off, b * k, w * k, h * k);
+  x.shadowBlur = k * 2.4; if (look.wallH !== 1.15) for (const [a, b, w, h] of [[-0.5, -0.5, ARENA * 2 + 1, 0.6], [-0.5, ARENA * 2 - 0.1, ARENA * 2 + 1, 0.6], [-0.5, -0.5, 0.6, ARENA * 2 + 1], [ARENA * 2 - 0.1, -0.5, 0.6, ARENA * 2 + 1]]) x.fillRect(a * k - off, b * k, w * k, h * k);
   x.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
@@ -109,11 +110,12 @@ function neon(text, col, w, h) {
 }
 
 export function buildWorld(id, { renderer, time, low = false, park = null }) {
+  useArena(id); const big = ARENA / 32;
   const map = MAPS.find((m) => m.id === id), theme = id === 'lot' ? park.theme : id, L = id === 'lot' ? parkLayout(park) : LAYOUTS[id], K = LOOK[theme] || LOOKS[theme], plate = press(theme, K), old = !!LOOK[id], r = rand(17 + id.length);
   const WH = K.wallH || WALL_H;
   const group = new THREE.Group(), boxes = [], anim = [], glowMats = [];
   const paint = paintMaterial(time), wave = { value: 0.2 };
-  const near = new Builder(), farB = new Builder();
+  const near = new Builder(), farB = new Builder(), lids = new Builder(); // lids: ceilings, which throw no shadow so rooms stay lit
 
   // ---- sky and light
   const skyTex = new THREE.CanvasTexture(paintSky(theme, SKIES[theme], paintBands)); skyTex.wrapS = THREE.RepeatWrapping; skyTex.anisotropy = 4; skyTex.colorSpace = THREE.NoColorSpace;
@@ -132,14 +134,15 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
   const sun = new THREE.DirectionalLight(K.sun, K.sunI);
   const sd = new V3(...K.sunDir).normalize();
   if (!old) { const f = Math.hypot(sd.x, sd.z), az = 0.88 - (K.turn || 0); sd.set(Math.cos(az) * f, sd.y, Math.sin(az) * f); } // the light comes from where the sun is painted
-  sun.position.copy(sd).multiplyScalar(60); sun.castShadow = true; sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 40, bottom: -40, near: 1, far: 130 });
+  sun.position.copy(sd).multiplyScalar(60 * Math.max(1, big)); sun.castShadow = true; sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -44 * big, right: 44 * big, top: 40 * Math.max(1, big), bottom: -40 * Math.max(1, big), near: 1, far: 130 * Math.max(1, big) });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 2.4;
   group.add(sun);
   dome.rotation.y = K.turn || 0;
 
   // ---- ground
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(ARENA * 2, ARENA * 2).rotateX(-Math.PI / 2), floorMaterial(floorCanvas(id, K, L.solids, L.ramps), { wet: K.wet, tile: K.tile }));
+  if (L.slope) { const p = floor.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, L.slope.at(p.getZ(i))); floor.geometry.computeVertexNormals(); }
   floor.receiveShadow = true; group.add(floor);
   boxes.push({ min: new V3(-ARENA - 5, -5, -ARENA - 5), max: new V3(ARENA + 5, 0, ARENA + 5), kind: 'ground' });
 
@@ -157,11 +160,11 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
   // ---- solids
   const pal = K.pal.map(C), pal2 = K.pal2.map(C);
   const cloths = [];
-  L.solids.forEach(([x, z, w, d, h, y0 = 0, kind = 'plaster', ci = 0], i) => {
+  L.solids.forEach(([x, z, w, d, h, y0 = 0, kind = 'plaster', ci = 0, how = 0], i) => {
     if (kind === 'cloth') { cloths.push({ min: new V3(x - w / 2, y0, z - d / 2), max: new V3(x + w / 2, y0 + h, z + d / 2), kind, soft: true, w, d, h, x, y: y0, z, col: pal[ci] }); return; }
-    near.box(x, y0 + h / 2, z, w, h, d, pal[ci], pal2[ci], KIND[kind], i * 0.37 + 0.11);
+    if (how !== 1) (how === 2 ? lids : near).box(x, y0 + h / 2, z, w, h, d, pal[ci], pal2[ci], KIND[kind], i * 0.37 + 0.11);
     boxes.push({ min: new V3(x - w / 2, y0, z - d / 2), max: new V3(x + w / 2, y0 + h, z + d / 2), kind, pass: kind === 'board', bank: kind === 'brass', solid: [x, z, w, d, h, y0] });
-    if (kind === 'board') { // posts behind the boards
+    if (kind === 'board' && how !== 1) { // posts behind the boards
       const flat = h < 0.5; if (!flat) for (const s of [-0.5, 0.5]) near.box(x + (w > d ? s * (w - 0.3) : 0), y0 + h / 2 - 0.05, z + (d > w ? s * (d - 0.3) : 0), w > d ? 0.12 : w + 0.14, h - 0.1, d > w ? 0.12 : d + 0.14, pal2[ci], pal[ci], KIND.board, i + s);
     }
     if (kind === 'brass' && y0 < 0.1) { near.box(x, 0.08, z, w > 1 ? w + 0.3 : 1, 0.16, d > 1 ? d + 0.3 : 1, C('#23232e'), C('#30303c'), KIND.metal, i); }
@@ -172,7 +175,7 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
 
   // ---- ramps and rails
   const ramps = (L.ramps || []).map(makeRamp), rails = (L.rails || []).map(makeRail);
-  ramps.forEach((q, i) => near.ramp(q, pal[q.ci], pal2[q.ci], KIND[q.kind], i * 0.53 + 0.2, [pal[0], pal2[0], KIND[q.kind]]));
+  ramps.forEach((q, i) => L.ramps[i][11] || near.ramp(q, pal[q.ci], pal2[q.ci], KIND[q.kind], i * 0.53 + 0.2, [pal[0], pal2[0], KIND[q.kind]]));
   rails.forEach((q) => near.rail(q, (p) => floorAt(boxes, ramps, p.x, p.y - 0.02, p.z), C('#dfe5f0'), C('#8b93a6')));
   // ---- washing: it moves, it hides you, and that is all it does
   let clothM = null;
@@ -269,7 +272,16 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
   // ---- the newer places dress themselves
   const panes = {};
   if (DRESS[theme]) {
-    const o = { near, farB, place, r, pal, pal2, group, anim, panes, bulbs, string, lampAt, theme, wire: new THREE.LineBasicMaterial({ color: '#3a3038' }), tag: (s, hue, w, x, y, z, ry, sd2) => tag(s, hue, w, x, y, z, ry, sd2), sign: (t, c, w, h, x, y, z, ry) => { const s = neon(t, c, w, h); s.position.set(x, y, z); s.rotation.y = ry; group.add(s); } };
+    const word = (s, w, x, y, z, ry, col, bg) => { const c = canvas(1024, Math.round(1024 / Math.max(3.2, s.length * 0.62))), q = c.getContext('2d'); if (bg) { q.fillStyle = bg; q.fillRect(0, 0, c.width, c.height); } let fs = c.height * (bg ? 0.62 : 0.86); const f = () => { q.font = `700 ${fs}px "Avenir Next Condensed", "Arial Narrow", sans-serif`; }; f(); const tw = q.measureText(s).width, mw = 1024 * (bg ? 0.86 : 0.98); if (tw > mw) { fs *= mw / tw; f(); } q.fillStyle = col; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(s, 512, c.height * 0.53); return pic(c, w, w * c.height / 1024, x, y, z, ry, 0.12); };
+    const o = { L, word, near, farB, place, r, pal, pal2, group, anim, panes, bulbs, string, lampAt, theme, wire: new THREE.LineBasicMaterial({ color: '#3a3038' }), tag: (s, hue, w, x, y, z, ry, sd2) => tag(s, hue, w, x, y, z, ry, sd2), sign: (t, c, w, h, x, y, z, ry) => { const s = neon(t, c, w, h); s.position.set(x, y, z); s.rotation.y = ry; group.add(s); } };
+    if (L.open) for (const [x, z, w, d, h, y = 0, kind, ci = 0, how = 0] of L.solids) { // loose crates get a frame of battens, loose blocks a cap
+      if (how || w < 1 || d < 1 || w > 3.2 || d > 3.2 || h < 0.7 || h > 2.4) continue; const a = pal[ci], b = pal2[ci];
+      if (kind === 'stone' || kind === 'plaster') { near.box(x, y + h - 0.09, z, w + 0.12, 0.14, d + 0.12, a, b, KIND[kind], 1.3); near.box(x, y + 0.08, z, w + 0.1, 0.16, d + 0.1, a, b, KIND[kind], 1.7); continue; }
+      if (kind !== 'ply') continue; const t = 0.14, e = 0.035;
+      for (const v of [y + t / 2, y + h - t / 2 + 0.005]) { for (const s of [-1, 1]) { near.box(x, v, z + s * (d / 2), w + e * 2, t, e * 2, b, a, KIND.leaf, 1); near.box(x + s * (w / 2), v, z, e * 2, t, d + e * 2, b, a, KIND.leaf, 1); } }
+      for (const p of [-1, 1]) for (const s of [-1, 1]) { near.box(x + p * (w / 2 - t / 2), y + h / 2, z + s * (d / 2), t, h, e * 1.8, b, a, KIND.leaf, 1); near.box(x + p * (w / 2), y + h / 2, z + s * (d / 2 - t / 2), e * 1.8, h, t, b, a, KIND.leaf, 1); }
+      for (let q = 1; q < 4; q++) for (const s of [-1, 1]) { near.box(x, y + h * q / 4, z + s * (d / 2), w, 0.025, 0.02, b, b, KIND.leaf, 1); near.box(x + s * (w / 2), y + h * q / 4, z, 0.02, 0.025, d, b, b, KIND.leaf, 1); }
+    }
     DRESS[theme].far(o); if (id !== 'lot') DRESS[theme].near(o);
     for (const [x, y, z] of L.lights || []) { near.box(x, y + 2.8, z, 0.14, 5.6, 0.14, C('#23253a'), C('#3a3c54'), KIND.leaf, 1); near.box(x, y + 5.6, z, 1.2, 0.12, 0.3, C('#23253a'), C('#3a3c54'), KIND.leaf, 1); bulbs.push([x - 0.4, y + 5.48, z], [x + 0.4, y + 5.48, z]); if (group.userData.lamps === undefined) group.userData.lamps = 0; if (group.userData.lamps++ < 6) lampAt(x, y + 5, z, '#ffd9a0', 34, 16); }
     for (const [x, y, z] of L.cones || []) { const g = new THREE.ConeGeometry(0.16, 0.6, 14); near.geo(g, place(x, y + 0.33, z), [1, 1, 1], C('#ff6a2b'), C('#fff0dc'), KIND.leaf, 1); g.dispose(); near.box(x, y + 0.03, z, 0.4, 0.05, 0.4, C('#ff6a2b'), C('#d84c14'), KIND.leaf, 1); const b = new THREE.CylinderGeometry(0.105, 0.12, 0.1, 14); near.geo(b, place(x, y + 0.34, z), [1, 1, 1], C('#fff4e4'), C('#fff'), KIND.leaf, 1); b.dispose(); }
@@ -292,10 +304,11 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
   }
 
   const solid = near.build(paint); solid.castShadow = solid.receiveShadow = true; group.add(solid);
+  if (lids.n) { const m = lids.build(paint); m.receiveShadow = true; m.name = 'lids'; group.add(m); }
   const dist = farB.build(paint); group.add(dist);
 
   if (bulbs.length) {
-    const m = new THREE.MeshBasicMaterial({ color: C(id === 'crosswalk' ? '#ffcf90' : theme === 'ring' ? '#ffe2f4' : theme === 'depot' ? '#ffb765' : '#ffd37a').multiplyScalar(3.2) });
+    const m = new THREE.MeshBasicMaterial({ color: C(id === 'crosswalk' ? '#ffcf90' : theme === 'ring' ? '#ffe2f4' : theme === 'depot' || theme === 'silo' ? '#ffb765' : '#ffd37a').multiplyScalar(3.2) });
     const im = new THREE.InstancedMesh(bulbGeo, m, bulbs.length);
     bulbs.forEach((p, i) => im.setMatrixAt(i, M4().makeTranslation(...p))); group.add(im);
   }
@@ -312,14 +325,14 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
   // ---- something always in the air: fireflies, dust in the light, petals
   const mo = K.motes || { col: { starry: '#ffd678', crosswalk: '#ffc49a', sunflower: '#ffcf3e' }[id], big: { starry: 34, crosswalk: 20, sunflower: 60 }[id], petal: id === 'sunflower' }, solidMote = mo.petal || mo.fall;
   const N = low ? 60 : mo.fall ? 520 : 190, pos = new Float32Array(N * 3), sdA = new Float32Array(N);
-  for (let i = 0; i < N; i++) { pos[i * 3] = (r() - 0.5) * 64; pos[i * 3 + 1] = r() * 12; pos[i * 3 + 2] = (r() - 0.5) * 64; sdA[i] = r() * 100; }
+  for (let i = 0; i < N; i++) { pos[i * 3] = (r() - 0.5) * ARENA * 2; pos[i * 3 + 1] = r() * 12; pos[i * 3 + 2] = (r() - 0.5) * ARENA * 2; sdA[i] = r() * 100; }
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('sd', new THREE.BufferAttribute(sdA, 1));
   const windU = { value: new THREE.Vector2() };
   const motes = new THREE.Points(mg, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: solidMote ? THREE.NormalBlending : THREE.AdditiveBlending,
     uniforms: { t: time, w: windU, c: { value: C(mo.col) }, big: { value: mo.big } },
     vertexShader: `attribute float sd; uniform float t, big; uniform vec2 w; varying float vA; varying float vR;
-      void main(){ vec3 p = position; p.xz += w * t * .35 + vec2(sin(t * .3 + sd), cos(t * .24 + sd * 1.7)) * 1.6; p.y += sin(t * .5 + sd) * .8 - t * ${mo.fall ? '(.8 + fract(sd) * .7)' : '.22'}; p.xz = mod(p.xz + 32., 64.) - 32.; p.y = mod(p.y, 12.);
+      void main(){ vec3 p = position; p.xz += w * t * .35 + vec2(sin(t * .3 + sd), cos(t * .24 + sd * 1.7)) * 1.6; p.y += sin(t * .5 + sd) * .8 - t * ${mo.fall ? '(.8 + fract(sd) * .7)' : '.22'}; p.xz = mod(p.xz + ${ARENA}., ${ARENA * 2}.) - ${ARENA}.; p.y = mod(p.y, 12.);
         vec4 v = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v; gl_PointSize = big / max(1.2, -v.z); vA = (.55 + .45 * sin(t * 1.4 + sd * 9.)) * smoothstep(0., 1., p.y) * smoothstep(1.2, 3., -v.z); vR = sd + t * 1.5; }`,
     fragmentShader: `uniform vec3 c; varying float vA, vR; void main(){ vec2 p = gl_PointCoord - .5; ${mo.fall ? 'float a = smoothstep(.5, .25, length(p)); gl_FragColor = vec4(c, a * .85 * min(1., vA * 2.4));' : mo.petal ? 'float s = sin(vR), k = cos(vR); p = mat2(k, -s, s, k) * p; p.y *= 2.6; float a = smoothstep(.5, .42, length(p)); gl_FragColor = vec4(c, a * min(1., vA * 1.4));' : 'float a = smoothstep(.5, .0, length(p)); gl_FragColor = vec4(c * 1.6, a * a * vA);'} }`,
   }));

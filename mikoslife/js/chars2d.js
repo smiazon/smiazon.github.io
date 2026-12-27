@@ -446,7 +446,10 @@ function halfP(p,u,off,dir){const n=[-u[1],u[0]],o=[p[0]+u[0]*off,p[1]+u[1]*off]
   poly(q,[[o[0]-n[0]*2,o[1]-n[1]*2],[o[0]+n[0]*2,o[1]+n[1]*2],[o[0]+n[0]*2+u[0]*e,o[1]+n[1]*2+u[1]*e],[o[0]-n[0]*2+u[0]*e,o[1]-n[1]*2+u[1]*e]]);return q;}
 const seg2=(q,a,b)=>{q.moveTo(a[0],a[1]);q.lineTo(b[0],b[1]);return q;};
 /* o: lay 'top' or 'bot', top / bot the garments, prop, pockets, inst, u (the clip's phase), under */
-function drawBody(J,th,o){const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[],T=J.T,TOPL=o.lay!=='bot';
+/* (2026-12-27, the owner: seated people looked stretched) sat down and seen from in front: the thighs come straight at you, so the knees are drawn a little below the hips and apart, with round knees over the shins: a lap, not two long standing legs */
+const satJ=J=>J.pel[1]<0.7&&J.pel[1]>0.3&&Math.min(J.knL[2],J.knR[2])-J.pel[2]>0.18&&Math.min(J.knL[1],J.knR[1])-Math.max(J.anL[1],J.anR[1])>0.15;
+function drawBody(J,th,o){const c=cs(th),s=sn(th),LAP=c>0.5&&satJ(J)?(c-0.5)*2:0;if(LAP)J={...J,knL:add(J.knL,[0.022*LAP,-0.075*LAP,0]),knR:add(J.knR,[-0.022*LAP,-0.075*LAP,0])};
+  const P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[],T=J.T,TOPL=o.lay!=='bot';
   const hw=(w,d)=>Math.sqrt((w*c)**2+(d*s)**2),kz=Math.max(-0.02,(Z(J.knL)+Z(J.knR))/2-Z(J.pel)-0.22),zB=kz-0.01;
   const near=Z(J.knL)+Z(J.anL)>=Z(J.knR)+Z(J.anR)?'L':'R',far=near==='L'?'R':'L';
   const LP=sd=>{const h=J['hip'+sd],k=J['kn'+sd],a=J['an'+sd];return [h,mix(h,k,0.5),k,mix(k,a,0.35),a];};
@@ -491,6 +494,7 @@ function drawBody(J,th,o){const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=
     function cargo(sd,q){const h=J['hip'+sd],k=J['kn'+sd],m=P(mix(h,k,0.52)),d=P(mix(h,k,0.62)),dx=d[0]-m[0],dy=d[1]-m[1],dl=Math.hypot(dx,dy)||1,ux=dx/dl,uy=dy/dl,nx=-uy,ny=ux,a=0.045,b=0.055;
       const pk=NP();poly(pk,[[m[0]-nx*a-ux*b,m[1]-ny*a-uy*b],[m[0]+nx*a-ux*b,m[1]+ny*a-uy*b],[m[0]+nx*a+ux*b,m[1]+ny*a+uy*b],[m[0]-nx*a+ux*b,m[1]-ny*a+uy*b]]);
       const fl=NP();seg2(fl,[m[0]-nx*a-ux*b*0.45,m[1]-ny*a-uy*b*0.45],[m[0]+nx*a-ux*b*0.45,m[1]+ny*a-uy*b*0.45]);g2clip(q,()=>{inkL(pk,D.ink*0.6);inkL(fl,D.ink*0.5);});}
+    if(LAP)for(const [sd,z] of [[far,0.0042],[near,0.0002]])L.push([(sd===far?kf:kn)+z,()=>{const k=P(J['kn'+sd]),r=(bg.tr&&!bg.sh?bg.tr[2]:SKL[2])+0.012,q=NP();ell(q,[k[0],k[1]+0.004],r*1.02,r*0.96);const l=NP();for(let i=0;i<=8;i++){const a=PI*(-0.06+i/8*1.12),x=k[0]+cs(a)*r,y=k[1]+0.004+sn(a)*r*0.96;i?l.lineTo(x,y):l.moveTo(x,y);}inkL(l,D.ink*0.62);}]);
     L.sort((a,b)=>a[0]-b[0]);for(const e of L)e[1]();return;}
   /* ================= the top: neck, torso (and a hood, a puffer's collar, a coat's lapels and tails), arms with their hands, what's held */
   const NEW=!OLD,tg=NEW?{lo:0,wa:TGN[o.top||'tee'].he,...TGN[o.top||'tee']}:TG[o.top||'tee'],dr=tg.dr,shP=sd=>add(J['sh'+sd],T([(sd==='L'?1:-1)*(NEW?tg.out:dr*0.5),NEW?-0.012-dr:-dr,0])),waT=NEW?add(J.pel,T([0,tg.hy+0.09,0])):add(J.wa,T([0,tg.lo,0]));
@@ -536,8 +540,8 @@ function drawBody(J,th,o){const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=
   if(o.prop==='umb')T_(9,()=>{umbrella(J,P);return null;});
   L.sort((a,b)=>a[0]-b[0]);const F=G[3],out=[];for(const e of L)out.push([e[0],e[1]()]);
   /* the flag: painted in the same order, each part's pixels set to "the legs may come over me" where a bottom in front of it could be */
-  if(F){const mb=maxBot(J,P,T,hw,pc,up2);F.lineWidth=2*D.ink;for(const [z,q] of out){if(!q||typeof q!=='object'||!(q instanceof Path2D))continue;
-    F.fillStyle=F.strokeStyle='#000';F.fill(q);F.stroke(q);if(z<zB){F.save();F.clip(mb);F.fillStyle=F.strokeStyle='#f00';F.fill(q);F.stroke(q);F.restore();}}}}
+  if(F){const mb=maxBot(J,P,T,hw,pc,up2);const LAPT=c>0.3&&satJ(J)?halfP(pc,up2,0.005,-1):null;/* (sat down, from in front: the shirt comes down to the lap, the trousers' round waist never up over it) */F.lineWidth=2*D.ink;for(const [z,q] of out){if(!q||typeof q!=='object'||!(q instanceof Path2D))continue;
+    F.fillStyle=F.strokeStyle='#000';F.fill(q);F.stroke(q);if(z<zB){F.save();F.clip(mb);if(LAPT)F.clip(LAPT);F.fillStyle=F.strokeStyle='#f00';F.fill(q);F.stroke(q);F.restore();}}}}
 /* the most any bottom could cover (the widest legs, a flared hem, a midi skirt, a boot), an outline wider: where a flagged top gives way */
 function maxBot(J,P,T,hw,pc,up2){const q=NP(),t=D.ink*1.2;
   for(const sd of ['L','R']){const h=J['hip'+sd],k=J['kn'+sd],a=J['an'+sd];limb(q,[h,mix(h,k,0.5),k,mix(k,a,0.35),a,add(a,[0,-0.045,0.01])].map(P),[0.1+t,0.097+t,0.093+t,0.096+t,0.112+t,0.112+t]);
@@ -1188,7 +1192,7 @@ const ET={value:0};let DOGP=null;/* (2026-12-13: the eyes' clock; Miko, whom the
 /* uMode: x fill (0 their colours, 1 all white, 2 all black), y how much the scene lights them (1, or 0 flat), z the sets' people in the figure mask too (1: Nuit claire), w the rim over the ink too (1); uInk
    the outline; uRim: colour and strength of the rim light the scene's lamps cast round their edges; uShd: the shade's tint */
 const VS_PARS=`attribute vec4 iP,iX,iB,iBb,iBq,iH,iHq,iHa,iL,iC2,iC3,iC0,iC1;varying vec4 vUv2,vY,vM,vG,vC3,vE,vEp;varying vec3 vC0,vC1,vC2;varying float vBx;`;
-const VS_POS=`vec3 toC=cameraPosition-iP.xyz;vec2 hz=toC.xz;float hl=length(hz);hz=hl>1e-4?hz/hl:vec2(0.,1.);vec3 Rt=vec3(hz.y,0.,-hz.x);
+const VS_POS=`float flNr=1.;vec3 toC=cameraPosition-iP.xyz;vec2 hz=toC.xz;float hl=length(hz);hz=hl>1e-4?hz/hl:vec2(0.,1.);vec3 Rt=vec3(hz.y,0.,-hz.x);
 bool hd=position.z>0.5;vec2 lc,uvT,uvB=vec2(-1.);vBx=0.5;vE=vec4(mod(iC0.w,8192.),abs(iC1.w)>50.?sign(iC1.w)*(abs(iC1.w)-100.):0.,floor(iC0.w/8192.+0.001)/64.,0.);vEp=vec4(1.);/* (2026-12-13: the eyes' state rides the palette's spare fourths: iC0.w the state and a seed, iC1.w a pull or an animal's eye size) */float mir=mod(floor(iX.w/4.+0.01),2.)>0.5?-1.:1.,du;
 if(hd){lc=iHq.xy+position.xy*iHq.zw;vG=vec4((iH.z<0.?-lc.x:lc.x)/max(iHq.z/0.42,1e-4),lc.y/max(-iHq.y/0.16,1e-4),mod(iHa.w,5.),floor(iHa.w/5.+0.01));
 #ifndef F2_OLD
@@ -1201,7 +1205,7 @@ else{lc=iBq.xy+position.xy*iBq.zw;float ty1=iBq.y+iBq.w;vEp=vec4(lc-iH.xy,lc-iH.
   vY=vec4(lc.y,iL.x,iBb.z>0.?iL.y:-1e9,0.);vG=vec4(lc.x-iHa.x*mir/max(iX.y,1e-3),lc.y-iHa.y,mod(iHa.w,5.),floor(iHa.w/5.+0.01));du=iB.z*mir;
   lc.x*=mir*iX.y;float c=cos(iX.x),s=sin(iX.x);lc=vec2(lc.x*c+lc.y*s,-lc.x*s+lc.y*c);}
 vec3 transformed=iP.xyz+(Rt*lc.x+vec3(0.,lc.y,0.))*iP.w+vec3(hz.x,0.,hz.y)*(hd?0.05:0.0)*iP.w;
-if(iC1.w>0.001&&iC1.w<50.){float pl=iC1.w>19.5?(iC1.w-20.)*(hd?0.:clamp(1.-lc.y/clamp(iHa.y-0.1,0.25,1.),iHa.y<0.85?-1.:0.,1.)):iC1.w;transformed=cameraPosition+(transformed-cameraPosition)*max(0.05,1.-pl/max(length(toC),1e-3));}/* (2026-12-13: drawn as if so many metres nearer, the same size on screen: someone on the couch in front of its cushions, not through them) */
+if(iC1.w>0.001&&iC1.w<50.){float D=max(length(toC),1e-3);if(iC1.w>19.5){if(!hd){float A=min(iC1.w-20.,D*0.9),yn=clamp(iHa.y-0.1,0.25,1.);flNr=1./max(0.15,1.+(D/(D-A)-1.)*(1.-lc.y/yn));}}else flNr=max(0.05,1.-iC1.w/D);}/* (2026-12-27: straight in 1/depth, so it's nothing at the neck exactly: the neck stays behind the chin) *//* (2026-12-13: drawn as if so many metres nearer, the same size on screen: someone on the couch in front of its cushions, not through them) */
 vUv2=vec4(uvT,uvB);float qw=hd?iHq.z:iBq.z*iX.y;vM=vec4(iX.w,sign(du)*min(0.03*abs(du)/max(qw,1e-3),2.5/${AW}.0),iX.z,iC2.w);
 vC0=iC0.xyz;vC1=iC1.xyz;vC2=iC2.xyz;vC3=iC3;
 #ifndef F2_OLD
@@ -1430,7 +1434,7 @@ if(vY.w>0.5)headAdd(vG.xy,vG.z,max(max(pfw.x,pfw.y),0.0008),ta,tb);
 float cT=dot(ta,vec4(1.))+tb.x+tb.y+tb.z,cB=ba.x+ba.z+ba.w+bb.x+bb.y+bb.z,vT=tb.w/max(cT,1e-3),fT=smoothstep(0.42,0.52,vT)*(1.-vY.w);
 float aT=min(cT,1.),aB=min(cB,1.),kT=mix(1.,1.-aB,fT),kB=mix(1.-aT,1.,fT),cov=kT*cT+kB*cB;if(cov<0.5)discard;
 bool mem=mod(floor(vM.x/8.0+0.01),2.0)>0.5;/* (2026-12-12, story.js: a memory, Mark and Emily faded over the street: see-through by an ordered dither, its strength in the flags' bits from 16 up) */
-if(mem){vec2 q=mod(floor(gl_FragCoord.xy),4.0),q2=mod(q,2.0),q4=floor(q/2.0);float by=(4.0*(2.0*q2.x+3.0*q2.y-4.0*q2.x*q2.y)+(2.0*q4.x+3.0*q4.y-4.0*q4.x*q4.y)+0.5)/16.0;if(by>mod(floor(vM.x/16.0+0.01),16.0)/15.0)
+if(mem){vec2 q=mod(floor(gl_FragCoord.xy),4.0),q2=mod(q,2.0),q4=floor(q/2.0);float by=(4.0*(2.0*q2.x+3.0*q2.y-4.0*q2.x*q2.y)+(2.0*q4.x+3.0*q4.y-4.0*q4.x*q4.y)+0.5)/16.0;if(by>mod(floor(vM.x/16.0+0.01),16.0)/15.0*(vY.w>0.5?1.7:1.0)&&!(uMode.y>0.99&&uMode.y<0.9995))/* (2026-12-27: the face stays nearly whole, or nobody knows them; in Ligne claire's day, uMode.y 0.995, no holes at all: each was inked round, a black shape) */
 #ifdef F2_MASK
 if(uMode.z<0.75)
 #endif
@@ -1528,6 +1532,7 @@ for(int i=0;i<NUM_DIR_LIGHTS;i++){vec3 c=directionalLights[i].color*0.15;float s
 #endif
 `;
 const FS_OUT=`outgoingLight=mix(diffuseColor.rgb*0.85,outgoingLight,uMode.y);
+if(mem&&uMode.x<0.5&&vM.x<255.9){bool lwM=uMode.y>0.99&&uMode.y<0.9995;vec3 mC=lwM?diffuseColor.rgb:outgoingLight;float mL=min(dot(mC,vec3(0.3,0.55,0.15)),1.0);outgoingLight=mix(mC,vec3(1.0,0.9,0.74)*(lwM?0.11+mL*0.55:0.22+mL),(lwM?0.72:0.45)*(1.0-(lwM?1.0:0.75)*mInk));}/* (a memory: an old print's faded colours) */
 /* (2026-12-01) faces readable on every skin in dim light: the darkest skins keep a floor of light (as a medium skin would show), the eyes'
    catchlights and whites a faint light of their own, so the ink features always stand off the skin; by day nothing changes */
 if(uMode.x<0.5){outgoingLight=mix(outgoingLight,max(outgoingLight,diffuseColor.rgb*1.4*dkS),skW*(1.-mInk));outgoingLight=max(outgoingLight,vec3(0.045+0.08*dkS)*eGl);}
@@ -1539,14 +1544,16 @@ if(mod(vM.x,2.0)>0.5)outgoingLight+=P5*m5*1.4;
 /* (2026-12-01) the figures never glow: in their own colours their light is eased in under the bloom's threshold (lower by night), as the
    signs keep theirs; the all-white and silhouette looks are the glasses' own */
 if(uMode.x<0.5){float bc=mix(0.58,0.95,uBloom),k0=bc*0.7,m=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));if(m>k0)outgoingLight*=(k0+(bc-k0)*(1.-exp(-(m-k0)/(bc-k0))))/m;}
-if(mem&&vM.x<255.9){float l=dot(outgoingLight,vec3(0.299,0.587,0.114));outgoingLight=mix(vec3(l),outgoingLight,0.3);outgoingLight=mix(outgoingLight,vec3(1.0,0.93,0.82),0.5)+vec3(0.1,0.09,0.07);}/* (a memory: pale, warm, a little glow, over the bloom's threshold; from 256 up it is only someone fading in a doorway, flatDoor: their own colours) */
+if(mem&&vM.x<255.9&&uMode.y>0.99&&uMode.y<0.9995)outgoingLight=mix(outgoingLight,vec3(0.62,0.52,0.4),0.36);/* (Ligne claire by day flattens light into steps: the whole drawing, its ink too, faded a third of the way to old paper) */
+if(mem&&vM.x<255.9&&!(uMode.y>0.99&&uMode.y<0.9995)){float l=dot(outgoingLight,vec3(0.299,0.587,0.114));outgoingLight=mix(vec3(l),outgoingLight,0.3);outgoingLight=mix(outgoingLight,vec3(1.0,0.93,0.82),0.5)+vec3(0.1,0.09,0.07);}/* (a memory: pale, warm, a little glow, over the bloom's threshold; from 256 up it is only someone fading in a doorway, flatDoor: their own colours) */
 `;
 const FVH=(s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h;})(VS_PARS+VS_POS+FS_PARS+FS_COL+FS_OUT+FS_RIM);
 const PMU={value:new THREE.Vector4()};/* (texture a metre: a head's across and down, a body's across) */
 function flatMat(T,mask,old=OLD){const m=mask?new THREE.MeshBasicMaterial({color:0xffffff,fog:false,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   m.defines={};if(mask)m.defines.F2_MASK='';if(old)m.defines.F2_OLD='';
   m.onBeforeCompile=sh=>{sh.uniforms.tA0={value:T[0]};sh.uniforms.tA1={value:T[1]};Object.assign(sh.uniforms,FLATU);sh.uniforms.uNcF=NCF;sh.uniforms.uET=ET;sh.uniforms.uPm=PMU;
-    let vs=sh.vertexShader.replace('#include <begin_vertex>',VS_POS);if(!mask)vs=vs.replace('#include <beginnormal_vertex>','vec3 objectNormal;{vec2 h2=normalize(cameraPosition.xz-iP.xz+vec2(1e-5));objectNormal=normalize(vec3(h2.x*0.62,0.6,h2.y*0.62));}');
+    /* (2026-12-27, the owner: "fix the animations of the humans, they are glitching and stretching, when sitting") the seated come nearer in depth only: moving the card's lower corners themselves bent the picture between them, long legs and a short chest, the more the closer you stood */
+    let vs=sh.vertexShader.replace('#include <begin_vertex>',VS_POS).replace('#include <project_vertex>','#include <project_vertex>\nif(abs(flNr-1.)>1e-4){vec4 nr=projectionMatrix*viewMatrix*vec4(cameraPosition+(transformed-cameraPosition)*flNr,1.);if(nr.w>0.06)gl_Position.z=nr.z/nr.w*gl_Position.w;}');if(!mask)vs=vs.replace('#include <beginnormal_vertex>','vec3 objectNormal;{vec2 h2=normalize(cameraPosition.xz-iP.xz+vec2(1e-5));objectNormal=normalize(vec3(h2.x*0.62,0.6,h2.y*0.62));}');
     sh.vertexShader=VS_PARS+'\n'+vs;
     let fs=sh.fragmentShader.replace('#include <color_fragment>',FS_COL);
     if(!mask){sh.uniforms.uFF=SUNM.ff;fs='uniform float uFF;\n'+fs.replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing','(gl_FrontFacing||uFF>0.5)'))/* (2026-12-24, Step 2 realism, the owner: "keep the upgraded progress but make it even better") a body drawn mirrored, facing the other way, is wound the other way round: the card took it for the back of the picture, turned its normal about and lit it from behind. Every side is the front now (uFF: 1 in Human vision, reallight.js; S.noSunMap: 0, as it was) */.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+FS_RIM).replace('#include <opaque_fragment>',FS_OUT+'#include <opaque_fragment>');

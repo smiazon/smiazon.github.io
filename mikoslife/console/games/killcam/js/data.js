@@ -7,13 +7,19 @@ export const MAPS = [
   { id: 'tide', name: 'Low Tide', side: 'D', hue: 20 },
   { id: 'snow', name: 'Snow Day', side: 'E', hue: 265 },
   // snipers
-  { id: 'wash', name: 'Wash Day', set: 'snipers', hue: 55, line: 'Two roofs, and the washing in between' },
-  { id: 'lock', name: 'Lock Nine', set: 'snipers', hue: 145, line: 'A drained canal. High banks, one deep cut' },
-  { id: 'depot', name: 'Last Train', set: 'snipers', hue: 185, line: 'Trains for walls. A walkway over all of it' },
+  { id: 'wash', name: 'Wash Day', set: 'snipers', hue: 55 },
+  { id: 'lock', name: 'Lock Nine', set: 'snipers', hue: 145 },
+  { id: 'depot', name: 'Last Train', set: 'snipers', hue: 185 },
+  { id: 'kilns', name: 'Twin Kilns', set: 'snipers', hue: 12 },
+  { id: 'dive', name: 'High Dive', set: 'snipers', hue: 195 },
+  { id: 'whale', name: 'Whale Hall', set: 'snipers', hue: 38 },
+  { id: 'jacques', name: 'Place Jacques-Cartier', set: 'snipers', hue: 220 },
+  { id: 'clock', name: 'Clock Tower Quay', set: 'snipers', hue: 170 },
+  { id: 'silo', name: 'Silo No 5', set: 'snipers', hue: 285 },
   // free skate
-  { id: 'pool', name: 'Dry Pool', set: 'skate', hue: 200, line: 'Bowls and a roof' },
-  { id: 'ring', name: 'Under the Ring', set: 'skate', hue: 310, line: 'Banks, a spine and handrails' },
-  { id: 'plaza', name: 'Court Square', set: 'skate', hue: 30, line: 'Stairs, ledges and a dry fountain' },
+  { id: 'pool', name: 'Dry Pool', set: 'skate', hue: 200 },
+  { id: 'ring', name: 'Under the Ring', set: 'skate', hue: 310 },
+  { id: 'plaza', name: 'Court Square', set: 'skate', hue: 30 },
   { id: 'lot', name: 'Your park', set: 'own', hue: 220 },
 ];
 export const mapOf = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

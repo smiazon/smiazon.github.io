@@ -10,7 +10,7 @@ export const KEEPSAKES = {
   key: { name: 'House key', line: 'Your first door is free.', need: 'Reach round 8', got: (s, r) => r.bestRound / 8 },
   boots: { name: 'Steel toes', line: 'Slide into them and they go down.', need: 'Put down 5 Bouncers', got: (s) => s.bouncers / 5 },
   fuse: { name: 'Spare fuse', line: 'The power is already on.', need: 'Reach round 15', got: (s, r) => r.bestRound / 15 },
-  stub: { name: 'Ticket stub', line: 'A free tonic at round 3.', need: 'Clock out once', got: (s) => s.endings },
+  stub: { name: 'Ticket stub', line: 'A free drink at round 3.', need: 'Clock out once', got: (s) => s.endings },
 };
 export const REELS = [
   'Reel 1. The picture house opened in 1962. Under the stage they dug a second one.',

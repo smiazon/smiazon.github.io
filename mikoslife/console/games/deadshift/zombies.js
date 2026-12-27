@@ -1,6 +1,7 @@
 // DEAD SHIFT — the audience: flow-field AI, barricade tearing, gibs, and four of them who change how you move.
 import * as THREE from 'three';
 import { Wardrobe, Feet } from './bodies.js';
+import { Faces } from './faces.js';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), TWOS = 1 / 12;
 
@@ -20,7 +21,7 @@ export class ZombieManager {
     this.scene = game.scene;
     this.list = [];
     this.nextId = 1;
-    this.wear = new Wardrobe(game.tex, game.mapId); this.feet = new Feet(game.scene); this.beat = 0; this.tick = true;
+    this.wear = new Wardrobe(game.tex, game.mapId); this.feet = new Feet(game.scene); this.faces = new Faces(game.scene); this.beat = 0; this.tick = true;
     this.flowTimer = 0;
     this.rage = 0; // seconds left of the Soprano's scream
     this.globs = []; this.pools = [];
@@ -256,7 +257,7 @@ export class ZombieManager {
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].remove) { this.scene.remove(this.list[i].parts.root); this.list.splice(i, 1); }
     const corpses = this.list.filter((z) => z.dead && z.st < 20 && z.kind !== 'boss');
     if (corpses.length > 16) corpses.slice(0, corpses.length - 16).forEach((z) => (z.st = Math.max(z.st, 9)));
-    this.feet.update(this.list);
+    this.feet.update(this.list); this.faces.update(this.list, this.game.time, this.game.camera.position);
   }
 
   // ------------------------------------------------------------ the specials
@@ -347,7 +348,7 @@ export class ZombieManager {
     if (z.kind === 'boss') return;
     const w = this.game.pickSpawnWindow();
     if (!w) return;
-    if (z.win && z.win.tearer === z) z.win.tearer = null; z.x = w.spawnX; z.z = w.spawnZ; z.win = null; this.enter(z, w); z.farT = 0; z.stuckT = 0; z.lastD = 1e9;
+    if (z.win && z.win.tearer === z) z.win.tearer = null; z.x = w.spawnX; z.z = w.spawnZ; z.win = null; z.outside = false; this.enter(z, w); z.farT = 0; z.stuckT = 0; z.lastD = 1e9;
   }
 
   /** over an edge, up a step, out of a pipe: a short arc from one place to the next */
@@ -362,8 +363,10 @@ export class ZombieManager {
     if (!z.outside && !lure && dist < 16 && L.onFloor(z.x, z.z)) {
       z.losT = (z.losT ?? 0) - dt;
       if (z.losT <= 0) { z.losT = 0.2; z.los = L.walkLine(z.x, z.y, z.z, P.pos.x, P.pos.y, P.pos.z); }
-      direct = z.los;
+      direct = z.los && !(z.shy > 0);
     }
+    // walking and getting nowhere (a sofa the straight line would step over): take the long way for a bit
+    z.shy = (z.shy || 0) - dt; z.nowT = (z.nowT || 0) + dt; if (z.nowT > 0.8) { if (!z.outside && dist > 1.3 && Math.hypot(z.x - (z.wasX ?? 1e9), z.z - (z.wasZ ?? 1e9)) < 0.12) { z.shy = 3; z.pathT = 0; } z.nowT = 0; z.wasX = z.x; z.wasZ = z.z; }
     if (direct) { tx = P.pos.x; tz = P.pos.z; }
     else {
       const n = L.route(z);
@@ -462,7 +465,7 @@ export class ZombieManager {
       const slow = z.kind === 'bruiser' ? 0.8 : 0.55, f = Math.min(1, z.st / slow), e = f * f, k = Math.sin(Math.min(1, f) * Math.PI);
       if (z.slide) { const L = this.game.level, pos = { x: z.x + z.slide.x * dt, z: z.z + z.slide.z * dt }; if (!z.outside) { L.push(pos, 0.3, z.y, 'dead'); const gy = L.groundAt(pos.x, pos.z, z.y); if (z.y > gy + 0.05) { z.vy = (z.vy || 0) - 16 * dt; z.y = Math.max(gy, z.y + z.vy * dt); } } z.x = pos.x; z.z = pos.z; z.slide.multiplyScalar(Math.max(0, 1 - dt * 5)); }
       if (!this.tick && z.laid) return; z.laid = true;
-      p.root.position.set(z.x, z.y, z.z); if (p.eyes[0]) { const k = 1 + Math.min(3.2, Math.max(0, Math.hypot(z.x - this.game.camera.position.x, z.z - this.game.camera.position.z) - 3) * 0.13); p.eyes[0].scale.setScalar(k); p.eyes[1].scale.setScalar(k); } // two sparks you can count from across the room
+      p.root.position.set(z.x, z.y, z.z);
    
       if (z.fall === 'fold') { // knees first, then the face
         const a = Math.min(1, f * 1.8), b = Math.max(0, f * 1.8 - 0.8);
@@ -577,7 +580,7 @@ export class ZombieManager {
     hb.s = p.root.scale.x * (z.kind === 'boss' ? 1.1 : 1);
   }
 
-  clear() { this.feet.update([]); for (const z of this.list) this.scene.remove(z.parts.root); this.list = []; for (const p of this.pools) this.scene.remove(p.m); this.pools = []; for (const b of this.globs) this.scene.remove(b.m); this.globs = []; this.rage = 0; }
+  clear() { this.feet.update([]); this.faces.update([], 0, this.game.camera.position); for (const z of this.list) this.scene.remove(z.parts.root); this.list = []; for (const p of this.pools) this.scene.remove(p.m); this.pools = []; for (const b of this.globs) this.scene.remove(b.m); this.globs = []; this.rage = 0; }
 }
 
 const GREEN = new THREE.Color(0x8dff4a);

@@ -3,57 +3,58 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ps2, edges } from './ps2.js';
 import { pen } from './textures.js';
+import { MODELS, shots } from './guns.js';
 
 const D2R = Math.PI / 180;
 
 // ------------------------------------------------------------------ definitions
 export const WEAPONS = {
   kestrel: {
-    name: 'Kestrel 9', up: 'Kestrel Hellcat', cls: 'PISTOL', auto: false, rpm: 480, dmg: 45, head: 3, mag: 8, reserve: 80, reload: 1.5, reloadEmpty: 1.8,
+    name: 'Kestrel', up: 'Gyrfalcon', cls: 'PISTOL', auto: false, rpm: 480, dmg: 45, head: 3, mag: 8, reserve: 80, reload: 1.5, reloadEmpty: 1.8,
     spreadHip: 2.4, spreadAds: 0.35, recoil: { pitch: 1.6, yaw: 0.5, kick: 0.06, rot: 0.14 }, ads: 0.16, zoom: 1.15, move: 1.0,
     upg: { dmg: 140, mag: 12, reserve: 120, splash: { r: 2.4, dmg: 220 } },
     sound: { crack: 0.12, body: 0.18, hi: 3800, lo: 500, thump: 160, vol: 0.55, mech: true },
     hands: 'pistol',
   },
   stryzh: {
-    name: 'Stryzh SMG', up: 'Stryzh Razorwind', cls: 'SMG', auto: true, rpm: 820, dmg: 52, head: 2.6, mag: 30, reserve: 150, reload: 2.1, reloadEmpty: 2.5,
+    name: 'Bobbin', up: 'Double Bobbin', cls: 'SMG', auto: true, rpm: 820, dmg: 52, head: 2.6, mag: 30, reserve: 150, reload: 2.1, reloadEmpty: 2.5,
     spreadHip: 3.2, spreadAds: 0.9, recoil: { pitch: 0.75, yaw: 0.55, kick: 0.025, rot: 0.05 }, ads: 0.2, zoom: 1.25, move: 1.0,
     upg: { dmg: 130, mag: 45, reserve: 270 }, cost: 1000,
     sound: { crack: 0.07, body: 0.12, hi: 3200, lo: 420, thump: 130, vol: 0.45, mech: false },
   },
   elkhorn: {
-    name: 'Elkhorn M-58', up: 'Elk-Slayer', cls: 'RIFLE', auto: false, rpm: 520, dmg: 120, head: 4, mag: 8, reserve: 104, reload: 2.1, reloadEmpty: 2.5, pen: 2,
+    name: 'Elkhorn', up: 'Twelve Point', cls: 'RIFLE', auto: false, rpm: 520, dmg: 120, head: 4, mag: 8, reserve: 104, reload: 2.1, reloadEmpty: 2.5, pen: 2,
     spreadHip: 3.6, spreadAds: 0.12, recoil: { pitch: 2.6, yaw: 0.7, kick: 0.07, rot: 0.12 }, ads: 0.26, zoom: 1.45, move: 0.95,
     upg: { dmg: 300, mag: 15, reserve: 180, auto: true, rpm: 600 }, cost: 500,
     sound: { crack: 0.14, body: 0.3, hi: 2600, lo: 330, thump: 95, vol: 0.75, mech: true },
   },
   hound: {
-    name: 'Hound-12', up: 'Hellhound', cls: 'SHOTGUN', auto: false, rpm: 72, dmg: 60, head: 1.6, pellets: 8, mag: 6, reserve: 54, reload: 0.45, shells: true,
+    name: 'Old Hound', up: 'Hound of the House', cls: 'SHOTGUN', auto: false, rpm: 72, dmg: 60, head: 1.6, pellets: 8, mag: 6, reserve: 54, reload: 0.45, shells: true,
     spreadHip: 5.5, spreadAds: 3.6, recoil: { pitch: 5, yaw: 1.4, kick: 0.13, rot: 0.3 }, ads: 0.22, zoom: 1.1, move: 0.97,
     upg: { dmg: 140, mag: 10, reserve: 90, pellets: 10 }, cost: 1500,
     sound: { crack: 0.12, body: 0.45, hi: 1800, lo: 260, thump: 70, vol: 1.0, mech: false },
   },
   falchion: {
-    name: 'Falchion AR', up: 'Falchion Executioner', cls: 'RIFLE', auto: true, rpm: 650, dmg: 85, head: 3, mag: 30, reserve: 210, reload: 2.3, reloadEmpty: 2.8, pen: 1,
+    name: 'Clockwinder', up: 'Midnight Clock', cls: 'RIFLE', auto: true, rpm: 650, dmg: 85, head: 3, mag: 30, reserve: 210, reload: 2.3, reloadEmpty: 2.8, pen: 1,
     spreadHip: 3.4, spreadAds: 0.45, recoil: { pitch: 1.05, yaw: 0.6, kick: 0.035, rot: 0.06 }, ads: 0.24, zoom: 1.35, move: 0.96,
     upg: { dmg: 190, mag: 45, reserve: 360 }, cost: 1800,
     sound: { crack: 0.09, body: 0.2, hi: 2900, lo: 380, thump: 110, vol: 0.6, mech: false },
   },
   brakk: {
-    name: 'Brakk LMG', up: 'Brakk Obliterator', cls: 'LMG', auto: true, rpm: 620, dmg: 115, head: 2.5, mag: 100, reserve: 400, reload: 4.4, pen: 2,
+    name: 'Street Organ', up: 'Cathedral Organ', cls: 'LMG', auto: true, rpm: 620, dmg: 115, head: 2.5, mag: 100, reserve: 400, reload: 4.4, pen: 2,
     spreadHip: 4.5, spreadAds: 0.8, recoil: { pitch: 1.0, yaw: 0.9, kick: 0.03, rot: 0.05 }, ads: 0.4, zoom: 1.3, move: 0.85,
     upg: { dmg: 230, mag: 125, reserve: 500 },
     sound: { crack: 0.1, body: 0.26, hi: 2400, lo: 300, thump: 85, vol: 0.75, mech: false },
   },
   kovac: {
-    name: 'Kovac .44', up: 'Kovac Judgement', cls: 'PISTOL', auto: false, rpm: 210, dmg: 320, head: 3, mag: 6, reserve: 60, reload: 2.4, pen: 3,
+    name: 'Coffee Mill', up: 'Black Coffee', cls: 'PISTOL', auto: false, rpm: 210, dmg: 320, head: 3, mag: 6, reserve: 60, reload: 2.4, pen: 3,
     spreadHip: 2.0, spreadAds: 0.2, recoil: { pitch: 6, yaw: 1.5, kick: 0.1, rot: 0.4 }, ads: 0.2, zoom: 1.2, move: 1.0,
     upg: { dmg: 800, mag: 8, reserve: 96 },
     sound: { crack: 0.18, body: 0.45, hi: 2200, lo: 260, thump: 70, vol: 1.0, mech: true },
     hands: 'pistol',
   },
   bastion: {
-    name: 'Bastion GL', up: 'Bastion Motherlode', cls: 'LAUNCHER', auto: false, rpm: 60, dmg: 0, head: 1, mag: 1, reserve: 20, reload: 1.7, proj: { speed: 32, r: 5, dmg: 700 },
+    name: 'Kettle', up: 'Kettle Boiling Over', cls: 'LAUNCHER', auto: false, rpm: 60, dmg: 0, head: 1, mag: 1, reserve: 20, reload: 1.7, proj: { speed: 32, r: 5, dmg: 700 },
     spreadHip: 1.0, spreadAds: 0.2, recoil: { pitch: 4, yaw: 1, kick: 0.12, rot: 0.25 }, ads: 0.25, zoom: 1.15, move: 0.95,
     upg: { mag: 3, reserve: 40, proj: { speed: 38, r: 6, dmg: 1600 } },
     sound: { crack: 0.08, body: 0.3, hi: 900, lo: 200, thump: 60, vol: 0.8, mech: false },
@@ -71,15 +72,28 @@ WEAPONS.riveter = {
   upg: { dmg: 230, mag: 36, reserve: 288, ric: 3 }, cost: 1400,
   sound: { crack: 0.05, body: 0.14, hi: 4200, lo: 700, thump: 190, vol: 0.55, mech: true },
 };
+// six that came later, made of things nobody was using
+WEAPONS.lampiste = { name: 'Lamplighter', up: 'Sunrise', cls: 'FLAME', auto: true, rpm: 540, dmg: 46, head: 1.2, pellets: 3, mag: 60, reserve: 240, reload: 2.6, range: 9.5, burn: 1, pen: 2,
+  spreadHip: 5, spreadAds: 3, recoil: { pitch: 0.18, yaw: 0.3, kick: 0.008, rot: 0.01 }, ads: 0.24, zoom: 1.1, move: 0.95, upg: { dmg: 120, mag: 90, reserve: 450, range: 12 }, cost: 2000, sound: { crack: 0.14, body: 0.2, hi: 900, lo: 420, thump: 60, vol: 0.34 } };
+WEAPONS.moth = { name: 'Moth Lamp', up: 'Moth Mother', cls: 'WONDER', auto: false, rpm: 110, dmg: 0, head: 1, mag: 8, reserve: 40, reload: 2.8, proj: { kind: 'moth', n: 3, speed: 8.5, r: 2.3, dmg: 620 },
+  spreadHip: 7, spreadAds: 4, recoil: { pitch: 1.2, yaw: 0.6, kick: 0.04, rot: 0.08 }, ads: 0.28, zoom: 1.1, move: 0.96, upg: { mag: 12, reserve: 72, proj: { kind: 'moth', n: 5, speed: 11, r: 2.8, dmg: 1700 } }, sound: { crack: 0.05, body: 0.22, hi: 5200, lo: 240, thump: 300, vol: 0.32, soft: true } };
+WEAPONS.fiddle = { name: 'Needle Fiddle', up: 'Fiddle in D', cls: 'BOW', auto: false, rpm: 74, dmg: 520, head: 3.2, mag: 5, reserve: 60, reload: 2.2, pen: 5,
+  spreadHip: 1.8, spreadAds: 0.05, recoil: { pitch: 1.4, yaw: 0.6, kick: 0.05, rot: 0.1 }, ads: 0.26, zoom: 1.5, move: 1.0, upg: { dmg: 1500, mag: 8, reserve: 96, burn: 1 }, cost: 1600, sound: { crack: 0.03, body: 0.1, hi: 2400, lo: 200, thump: 392, vol: 0.5, string: true } };
+WEAPONS.twins = { name: 'The Twins', up: 'The Quarrel', cls: 'PISTOL', auto: false, rpm: 760, dmg: 78, head: 2.6, mag: 20, reserve: 160, reload: 2.2, reloadEmpty: 2.5,
+  spreadHip: 2.6, spreadAds: 0.9, recoil: { pitch: 1.3, yaw: 1.1, kick: 0.05, rot: 0.1 }, ads: 0.18, zoom: 1.12, move: 1.03, upg: { dmg: 190, mag: 32, reserve: 256, auto: true, rpm: 640 }, cost: 1200, sound: { crack: 0.1, body: 0.16, hi: 4200, lo: 520, thump: 180, vol: 0.5, mech: true }, hands: 'pistol' };
+WEAPONS.bell = { name: 'School Bell', up: 'Last Bell', cls: 'BELL', auto: false, rpm: 70, dmg: 58, head: 1, pellets: 9, mag: 6, reserve: 48, reload: 2.4, range: 11, stagger: 1, pen: 6, push: 9,
+  spreadHip: 13, spreadAds: 9, recoil: { pitch: 2.4, yaw: 1.2, kick: 0.07, rot: 0.2 }, ads: 0.24, zoom: 1.08, move: 0.96, upg: { dmg: 170, mag: 9, reserve: 81, range: 15, push: 13 }, cost: 1500, sound: { crack: 0.04, body: 0.2, hi: 3000, lo: 300, thump: 120, vol: 0.4, bell: true } };
+WEAPONS.brolly = { name: 'Umbrella', up: 'Heavy Weather', cls: 'RIFLE', auto: false, rpm: 44, dmg: 760, head: 4, mag: 5, reserve: 50, reload: 2.7, reloadEmpty: 3.1, pen: 4,
+  spreadHip: 6, spreadAds: 0.01, recoil: { pitch: 5.4, yaw: 0.8, kick: 0.12, rot: 0.24 }, ads: 0.32, zoom: 3.2, move: 0.94, upg: { dmg: 2200, mag: 8, reserve: 80, splash: { r: 2.6, dmg: 500 } }, cost: 2200, sound: { crack: 0.2, body: 0.5, hi: 2400, lo: 240, thump: 64, vol: 0.95, mech: true } };
 for (const [id, w] of Object.entries(WEAPONS)) w.id = id;
 
-/** The Reforger's three dies. Each one gives something and takes something. */
+/** The mangle's three pots of dye. Each one gives something and takes something. */
 export const DIES = {
-  heavy: { name: 'Hammer die', line: 'hits twice as hard, half the magazine', color: 0xff4a3a, css: '#ff6a4a', mod: (d) => ({ dmg: d.dmg * 1.9, mag: Math.max(1, Math.ceil(d.mag * 0.5)), reserve: Math.round(d.reserve * 0.7), stagger: 1, proj: d.proj && { ...d.proj, dmg: d.proj.dmg * 1.7 }, chain: d.chain, recoil: { ...d.recoil, pitch: d.recoil.pitch * 1.4, kick: d.recoil.kick * 1.3 } }) },
-  ember: { name: 'Ember die', line: 'sets them alight, softer hits', color: 0xffa020, css: '#ffb040', mod: (d) => ({ dmg: d.dmg * 0.75, burn: 1 }) },
-  quick: { name: 'Feather die', line: 'faster and deeper, shoots wide', color: 0x40e0c0, css: '#5ae8cc', mod: (d) => ({ dmg: d.dmg * 0.9, rpm: d.rpm * 1.35, mag: Math.ceil(d.mag * 1.5), reserve: Math.round(d.reserve * 1.3), spreadHip: d.spreadHip * 1.45, spreadAds: d.spreadAds * 1.6 + 0.2, recoil: { ...d.recoil, yaw: d.recoil.yaw * 1.4 } }) },
+  heavy: { name: 'Iron dye', line: 'hits twice as hard, half the magazine', color: 0xff4a3a, css: '#ff6a4a', mod: (d) => ({ dmg: d.dmg * 1.9, mag: Math.max(1, Math.ceil(d.mag * 0.5)), reserve: Math.round(d.reserve * 0.7), stagger: 1, proj: d.proj && { ...d.proj, dmg: d.proj.dmg * 1.7 }, chain: d.chain, recoil: { ...d.recoil, pitch: d.recoil.pitch * 1.4, kick: d.recoil.kick * 1.3 } }) },
+  ember: { name: 'Ember dye', line: 'sets them alight, softer hits', color: 0xffa020, css: '#ffb040', mod: (d) => ({ dmg: d.dmg * 0.75, burn: 1 }) },
+  quick: { name: 'Feather dye', line: 'faster and deeper, shoots wide', color: 0x40e0c0, css: '#5ae8cc', mod: (d) => ({ dmg: d.dmg * 0.9, rpm: d.rpm * 1.35, mag: Math.ceil(d.mag * 1.5), reserve: Math.round(d.reserve * 1.3), spreadHip: d.spreadHip * 1.45, spreadAds: d.spreadAds * 1.6 + 0.2, recoil: { ...d.recoil, yaw: d.recoil.yaw * 1.4 } }) },
 };
-export const CRATE_POOL = [['stryzh', 10], ['falchion', 10], ['hound', 9], ['brakk', 8], ['kovac', 8], ['bastion', 7], ['elkhorn', 6], ['ondulator', 3]];
+export const CRATE_POOL = [['stryzh', 9], ['falchion', 9], ['hound', 8], ['brakk', 8], ['kovac', 8], ['bastion', 7], ['elkhorn', 5], ['riveter', 6], ['lampiste', 7], ['fiddle', 7], ['twins', 7], ['bell', 7], ['brolly', 7], ['ondulator', 3], ['moth', 3]];
 
 const _stats = {};
 /** effective stats for a weapon instance. upgraded: false, or the die it was struck with */
@@ -100,7 +114,8 @@ function mats() {
   M.wood = made('wood', { color: 0xb06a30, shininess: 34, specular: 0x5a3a20 }); M.pale = made('wood', { color: 0xd8a45c, shininess: 30, specular: 0x5a4020 }); M.dark = made('wood', { color: 0x6a3a22, shininess: 40, specular: 0x5a3a28 });
   M.poly = made('felt', { color: 0x34302e, shininess: 8, specular: 0x222222 }); M.tape = made('felt', { color: 0x1e1f22, shininess: 30, specular: 0x55585c }); M.white = made('felt', { color: 0xe4dac0, shininess: 8 }); M.red = made('felt', { color: 0xc23a2c, shininess: 10 });
   M.brass = steel({ color: 0xe0b048, emissive: 0x1c1200, specular: 0xffe8b0, shininess: 70 }); M.copper = steel({ color: 0xd07a44, emissive: 0x1c0a00, specular: 0xffd0a8, shininess: 60 });
-  M.paint = { kestrel: paint(0x3e5a66), kovac: paint(0x9a9e98), stryzh: paint(0xd89a2c), falchion: paint(0x54744a), elkhorn: paint(0x5a6068), hound: paint(0x9c2f28), brakk: paint(0x35597c), bastion: paint(0xd86a2a), riveter: paint(0x2f8a84), ondulator: paint(0xb8683a) };
+  M.paint = { kestrel: paint(0x3e5a66), kovac: paint(0x9a9e98), stryzh: paint(0xd89a2c), falchion: paint(0x54744a), elkhorn: paint(0x5a6068), hound: paint(0x9c2f28), brakk: paint(0x35597c), bastion: paint(0xd86a2a), riveter: paint(0x2f8a84), ondulator: paint(0xb8683a), lampiste: paint(0x3a5a4c), moth: paint(0x7a4460), fiddle: paint(0xa8542a), twins: paint(0xb89a5a), bell: paint(0xc89a40), brolly: paint(0x2a3448) };
+  M.shade = made('felt', { color: 0xf0c890, emissive: 0x5a3410, shininess: 6 }); M.lamp = new THREE.MeshBasicMaterial({ color: 0xffd878 }); M.jar = steel({ color: 0x9ac8b0, emissive: 0x1c3024, shininess: 90, specular: 0xffffff }); M.cloth2 = made('felt', { color: 0x46546c, shininess: 6 });
   M.glow = new THREE.MeshBasicMaterial({ color: 0x66ddff });
   M.glowRed = new THREE.MeshBasicMaterial({ color: 0xff5544 });
   M.sleeve = made('felt', { color: 0x9c2c34, shininess: 6, specular: 0x201010 }); // the usher's jacket you came in with
@@ -158,164 +173,30 @@ function bake(g, keep = []) {
   for (const [mat, L] of by) { const names = ['position', 'normal', 'uv', 'aBox', 'aHalf']; for (const q of L) for (const k of Object.keys(q.attributes)) if (!names.includes(k)) q.deleteAttribute(k); g.add(new THREE.Mesh(L.length > 1 ? mergeGeometries(L, false) : L[0], mat)); }
 }
 
-/** Build a gun model. Returns { group, mag, slide, muzzle, eject, sightY, hands:{r,l} } */
+const cone = (g, mat, r0, r1, len, x, y, z, tilt = 0) => { const m = new THREE.Mesh(edges(new THREE.CylinderGeometry(r0, r1, len, 18), 'ball'), mat); m.position.set(x, y, z); m.rotation.x = Math.PI / 2 + tilt; g.add(m); return m; };
+const ring = (g, mat, R, r, x, y, z) => { const m = new THREE.Mesh(edges(new THREE.TorusGeometry(R, r, 8, 22), 'ball'), mat); m.position.set(x, y, z); g.add(m); return m; };
+/** a bent rod through the points. r: one thickness, or one for each point. flat: squeezes it sideways */
+function pipe(g, mat, pts, r, flat = [1, 1, 1]) {
+  const C = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), n = (pts.length - 1) * 7, S = 12, P = [], N = [], I = [], U = [], fr = C.computeFrenetFrames(n, false), R = (t) => { if (!Array.isArray(r)) return r; const q = t * (r.length - 1), i = Math.min(r.length - 2, Math.floor(q)); return r[i] + (r[i + 1] - r[i]) * (q - i); }, v = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) { const t = i / n, p = C.getPoint(t), q = R(t); for (let k = 0; k <= S; k++) { const a = k / S * 6.2832; v.set(0, 0, 0).addScaledVector(fr.normals[i], Math.cos(a)).addScaledVector(fr.binormals[i], Math.sin(a)); P.push(p.x + v.x * q * flat[0], p.y + v.y * q * flat[1], p.z + v.z * q * flat[2]); N.push(v.x, v.y, v.z); U.push(t * 3, k / S); } }
+  for (let i = 0; i < n; i++) for (let k = 0; k < S; k++) { const a = i * (S + 1) + k, b = a + S + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+  for (const [i, s] of [[0, -1], [n, 1]]) { const p = C.getPoint(i / n), t = C.getTangent(i / n), c = P.length / 3; P.push(p.x, p.y, p.z); N.push(t.x * s, t.y * s, t.z * s); U.push(0.5, 0.5); for (let k = 0; k <= S; k++) { const o = (i * (S + 1) + k) * 3; P.push(P[o], P[o + 1], P[o + 2]); N.push(t.x * s, t.y * s, t.z * s); U.push(0, 0); } for (let k = 0; k < S; k++) s < 0 ? I.push(c, c + 1 + k, c + 2 + k) : I.push(c, c + 2 + k, c + 1 + k); }
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); const m = new THREE.Mesh(edges(q, 'ball'), mat); g.add(m); return m;
+}
+const wrapAt = (g, mat, x, y, z, sx, sy, n, dz) => { for (let i = 0; i < n; i++) box(g, mat, sx, sy, dz * 0.86, x, y, z + i * dz, 0, 0, i % 2 ? 0.03 : -0.02); };
+const group = (g, x = 0, y = 0, z = 0) => { const q = new THREE.Group(); q.position.set(x, y, z); g.add(q); return q; };
+
+/** Build a gun model (guns.js knows the shapes). Returns { group, mag, slide, muzzle, eject, sightY, hands:{r,l}, spin, twin, scope } */
 export function buildGun(id, upgraded) {
-  const m = mats();
-  const g = new THREE.Group();
-  const camo = upgraded ? m.camos[upgraded] || m.camos.true : null;
-  const P = camo || m.paint[id] || m.metal;
-  const W = { elkhorn: m.pale, hound: m.dark, bastion: m.pale, brakk: m.dark }[id] || m.wood;
-  let mag, slide, sightY, muzzle = new THREE.Object3D(), eject = new THREE.Object3D(), hands, pump;
-  switch (id) {
-    case 'kestrel': {
-      slide = box(g, P, 0.034, 0.034, 0.19, 0, 0.032, -0.02);
-      box(g, m.poly, 0.03, 0.024, 0.16, 0, 0.004, -0.015);
-      box(g, m.poly, 0.032, 0.11, 0.045, 0, -0.05, 0.05, 0.22);
-      box(g, m.metal2, 0.008, 0.012, 0.008, 0, 0.054, -0.105);
-      rear(g, 0.06, 0.065);
-      box(g, m.poly, 0.006, 0.03, 0.045, 0, -0.01, -0.005);
-      mag = box(g, m.metal, 0.024, 0.1, 0.034, 0, -0.06, 0.055, 0.22);
-      sightY = 0.06; muzzle.position.set(0, 0.032, -0.12); eject.position.set(0.02, 0.04, 0.0);
-      hands = { r: [0.0, -0.06, 0.06], l: [-0.01, -0.07, 0.04] };
-      break;
-    }
-    case 'kovac': {
-      box(g, P, 0.034, 0.05, 0.1, 0, 0.02, 0);
-      cyl(g, P, 0.016, 0.22, 0, 0.035, -0.16);
-      box(g, P, 0.012, 0.012, 0.22, 0, 0.052, -0.16);
-      mag = cyl(g, m.metal2, 0.03, 0.05, 0, 0.02, -0.03);
-      box(g, W, 0.034, 0.11, 0.045, 0, -0.06, 0.06, 0.3);
-      box(g, m.metal2, 0.008, 0.016, 0.008, 0, 0.062, -0.26); rear(g, 0.07, 0.04);
-      slide = box(g, m.metal2, 0.012, 0.02, 0.02, 0, 0.055, 0.05); // hammer
-      sightY = 0.07; muzzle.position.set(0, 0.035, -0.28); eject.position.set(0, 0, 0);
-      hands = { r: [0.0, -0.06, 0.07], l: [-0.01, -0.07, 0.05] };
-      break;
-    }
-    case 'stryzh': {
-      box(g, P, 0.05, 0.07, 0.32, 0, 0.02, -0.06);
-      cyl(g, P, 0.014, 0.14, 0, 0.03, -0.29);
-      box(g, m.poly, 0.04, 0.1, 0.045, 0, -0.06, 0.06, 0.25);
-      mag = box(g, m.metal, 0.03, 0.16, 0.045, 0, -0.1, -0.1, -0.25);
-      box(g, m.metal2, 0.014, 0.014, 0.25, 0, 0.0, 0.23); // wire stock
-      box(g, m.metal2, 0.012, 0.06, 0.02, 0, -0.02, 0.35);
-      box(g, m.metal2, 0.006, 0.03, 0.01, 0, 0.059, -0.3); // front post
-      rear(g, 0.074, 0.06);
-      slide = box(g, m.metal2, 0.012, 0.014, 0.04, 0.03, 0.04, -0.02);
-      sightY = 0.072; muzzle.position.set(0, 0.03, -0.37); eject.position.set(0.03, 0.04, -0.02);
-      hands = { r: [0, -0.05, 0.07], l: [0, -0.06, -0.18] };
-      break;
-    }
-    case 'falchion': {
-      box(g, P, 0.055, 0.08, 0.42, 0, 0.02, -0.04);
-      box(g, W, 0.06, 0.06, 0.28, 0, 0.01, -0.38);
-      cyl(g, P, 0.013, 0.26, 0, 0.03, -0.62);
-      box(g, W, 0.05, 0.11, 0.3, 0, -0.02, 0.33);
-      box(g, m.poly, 0.04, 0.1, 0.045, 0, -0.07, 0.08, 0.25);
-      mag = new THREE.Group(); g.add(mag); mag.position.set(0, -0.06, -0.12);
-      box(mag, m.metal, 0.032, 0.11, 0.06, 0, -0.04, 0, -0.1); box(mag, m.metal, 0.032, 0.1, 0.06, 0, -0.13, -0.025, -0.4);
-      box(g, m.metal2, 0.007, 0.06, 0.01, 0, 0.065, -0.56); box(g, m.metal2, 0.004, 0.05, 0.014, -0.014, 0.06, -0.56); box(g, m.metal2, 0.004, 0.05, 0.014, 0.014, 0.06, -0.56);
-      rear(g, 0.095, 0.1);
-      slide = box(g, m.metal2, 0.02, 0.016, 0.05, 0.035, 0.035, -0.05);
-      sightY = 0.095; muzzle.position.set(0, 0.03, -0.76); eject.position.set(0.035, 0.04, -0.02);
-      hands = { r: [0, -0.06, 0.09], l: [0, -0.03, -0.36] };
-      break;
-    }
-    case 'elkhorn': {
-      box(g, W, 0.06, 0.065, 0.95, 0, -0.005, -0.08);
-      box(g, W, 0.055, 0.1, 0.25, 0, -0.035, 0.34);
-      box(g, P, 0.05, 0.04, 0.3, 0, 0.04, -0.02);
-      cyl(g, P, 0.012, 0.3, 0, 0.035, -0.66);
-      mag = box(g, m.metal, 0.036, 0.09, 0.06, 0, -0.07, -0.08);
-      box(g, m.metal2, 0.007, 0.05, 0.012, 0, 0.075, -0.75);
-      rear(g, 0.1, 0.1);
-      slide = box(g, m.metal2, 0.014, 0.018, 0.06, 0.032, 0.045, -0.06);
-      sightY = 0.1; muzzle.position.set(0, 0.035, -0.82); eject.position.set(0.035, 0.05, -0.02);
-      hands = { r: [0, -0.06, 0.13], l: [0, -0.04, -0.32] };
-      break;
-    }
-    case 'hound': {
-      box(g, P, 0.055, 0.075, 0.26, 0, 0.01, 0);
-      cyl(g, P, 0.019, 0.56, 0, 0.035, -0.4);
-      cyl(g, m.metal2, 0.015, 0.45, 0, -0.005, -0.36);
-      pump = box(g, W, 0.055, 0.05, 0.17, 0, -0.005, -0.34);
-      box(g, W, 0.05, 0.11, 0.32, 0, -0.03, 0.28);
-      box(g, m.poly, 0.04, 0.09, 0.04, 0, -0.06, 0.1, 0.3);
-      box(g, m.brass, 0.008, 0.008, 0.008, 0, 0.06, -0.66);
-      mag = box(g, m.glowRed, 0.022, 0.022, 0.06, 0, -0.03, 0.03); mag.visible = false; // shell
-      slide = pump;
-      sightY = 0.064; muzzle.position.set(0, 0.035, -0.69); eject.position.set(0.035, 0.03, 0);
-      hands = { r: [0, -0.06, 0.13], l: [0, -0.04, -0.34] };
-      break;
-    }
-    case 'brakk': {
-      box(g, P, 0.08, 0.1, 0.5, 0, 0.02, -0.04);
-      cyl(g, P, 0.03, 0.35, 0, 0.03, -0.45, 8);
-      cyl(g, m.metal, 0.016, 0.5, 0, 0.03, -0.5);
-      box(g, W, 0.055, 0.11, 0.3, 0, -0.01, 0.35);
-      box(g, m.poly, 0.04, 0.1, 0.045, 0, -0.07, 0.1, 0.25);
-      mag = box(g, m.metal2, 0.12, 0.13, 0.13, -0.02, -0.08, -0.08);
-      box(g, m.metal2, 0.02, 0.04, 0.2, 0.05, 0.09, -0.05); // carry handle
-      box(g, m.metal2, 0.008, 0.05, 0.012, 0, 0.1, -0.62); rear(g, 0.125, 0.12);
-      slide = box(g, m.metal2, 0.09, 0.02, 0.18, 0, 0.08, 0.0); // feed cover
-      sightY = 0.125; muzzle.position.set(0, 0.03, -0.76); eject.position.set(0.045, 0.02, -0.02);
-      hands = { r: [0, -0.07, 0.11], l: [0, -0.02, -0.3] };
-      break;
-    }
-    case 'bastion': {
-      cyl(g, P, 0.042, 0.42, 0, 0.03, -0.18, 8);
-      box(g, m.metal2, 0.06, 0.06, 0.1, 0, 0.02, 0.07);
-      box(g, W, 0.05, 0.12, 0.32, 0, -0.03, 0.27);
-      box(g, m.poly, 0.04, 0.09, 0.04, 0, -0.06, 0.1, 0.3);
-      box(g, m.metal2, 0.006, 0.03, 0.01, 0, 0.065, -0.36); rear(g, 0.11, -0.06); // ladder sight
-      mag = box(g, m.brass, 0.05, 0.05, 0.1, 0, 0.03, 0.02); mag.visible = false; // shell
-      slide = box(g, m.metal2, 0.02, 0.02, 0.02, 0, 0.075, -0.38);
-      sightY = 0.11; muzzle.position.set(0, 0.03, -0.4); eject.position.set(0, 0.05, 0.05);
-      hands = { r: [0, -0.06, 0.12], l: [0, -0.04, -0.22] };
-      break;
-    }
-    case 'riveter': {
-      box(g, P, 0.075, 0.09, 0.3, 0, 0.02, -0.02); cyl(g, m.metal2, 0.026, 0.2, 0, 0.03, -0.26); cyl(g, m.copper, 0.036, 0.05, 0, 0.03, -0.2); cyl(g, m.metal, 0.012, 0.12, 0, 0.03, -0.4);
-      cyl(g, m.copper, 0.03, 0.22, 0.062, 0.035, 0.0); cyl(g, m.metal2, 0.034, 0.02, 0.062, 0.035, -0.11); cyl(g, m.metal2, 0.034, 0.02, 0.062, 0.035, 0.11); // air bottle
-      box(g, m.poly, 0.042, 0.11, 0.05, 0, -0.07, 0.07, 0.22); box(g, W, 0.045, 0.05, 0.13, 0, -0.035, -0.2);
-      mag = new THREE.Group(); g.add(mag); mag.position.set(-0.01, -0.08, -0.07); const dr = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12), m.metal2); dr.rotation.z = Math.PI / 2; mag.add(dr); for (let i = 0; i < 6; i++) box(mag, m.brass, 0.012, 0.014, 0.014, -0.032, Math.cos(i * 1.047) * 0.04, Math.sin(i * 1.047) * 0.04);
-      cyl(g, m.metal2, 0.022, 0.012, -0.042, 0.045, 0.06, 10, 0).rotation.z = Math.PI / 2; box(g, m.glowRed, 0.004, 0.018, 0.004, -0.05, 0.05, 0.06, 0.6); // gauge
-      box(g, m.metal2, 0.007, 0.03, 0.01, 0, 0.078, -0.33); rear(g, 0.092, 0.08);
-      slide = box(g, m.metal2, 0.03, 0.02, 0.05, 0, 0.072, -0.03); sightY = 0.09; muzzle.position.set(0, 0.03, -0.47); eject.position.set(0.04, 0.05, 0);
-      hands = { r: [0, -0.06, 0.08], l: [0, -0.05, -0.2] };
-      break;
-    }
-    case 'ondulator': {
-      box(g, W, 0.06, 0.11, 0.34, 0, -0.03, 0.3);
-      box(g, camo || m.copper, 0.07, 0.08, 0.3, 0, 0.02, -0.06);
-      const tube = cyl(g, upgraded ? M.glowRed : M.glow, 0.025, 0.36, 0, 0.03, -0.36, 8);
-      for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.01, 4, 8), m.copper); r.position.set(0, 0.03, -0.24 - i * 0.08); g.add(r); }
-      for (let i = 0; i < 3; i++) cyl(g, upgraded ? M.glowRed : M.glow, 0.012, 0.06, 0.04, 0.08, -0.02 - i * 0.06, 6, 0);
-      box(g, m.poly, 0.04, 0.1, 0.045, 0, -0.07, 0.08, 0.25);
-      rear(g, 0.12, 0.1); box(g, m.copper, 0.006, 0.07, 0.01, 0, 0.085, -0.5);
-      mag = box(g, m.glow, 0.03, 0.06, 0.05, 0, -0.06, -0.12);
-      slide = tube;
-      sightY = 0.12; muzzle.position.set(0, 0.03, -0.58); eject.position.set(0.04, 0.05, 0);
-      hands = { r: [0, -0.06, 0.1], l: [0, -0.04, -0.3] };
-      break;
-    }
-  }
-  // the small things: trigger and guard, receiver pins, a lighter ejection port
-  const h = hands.r, ty = id === 'kestrel' || id === 'kovac' ? -0.022 : -0.036, tz = h[2] - (id === 'kestrel' || id === 'kovac' ? 0.055 : 0.065);
-  box(g, m.metal2, 0.006, 0.022, 0.006, 0, ty, tz, 0.25); box(g, m.metal, 0.01, 0.005, 0.055, 0, ty - 0.019, tz); box(g, m.metal, 0.01, 0.024, 0.005, 0, ty - 0.008, tz - 0.026);
-  if (!['kestrel', 'kovac', 'bastion', 'ondulator', 'riveter'].includes(id)) { box(g, m.metal2, 0.004, 0.02, 0.06, 0.029, 0.03, -0.03); for (const z of [0.05, -0.1]) box(g, m.metal2, 0.06, 0.006, 0.006, 0, 0.0, z); }
-  // handmade: tape round the grip and a barrel, a painted band, brass pins, a paper tag tied on
-  const wrap = (mat, x, y, z, sx, sy, n, dz, rx = 0) => { for (let i = 0; i < n; i++) box(g, mat, sx, sy, dz * 0.86, x, y, z + i * dz, rx, 0, i % 2 ? 0.03 : -0.02); };
-  const T = { kestrel: () => { box(g, m.red, 0.0355, 0.012, 0.05, 0, 0.03, -0.075); }, kovac: () => { wrap(m.tape, 0, -0.06, 0.047, 0.038, 0.03, 1, 0.04, 0.3); box(g, m.brass, 0.037, 0.02, 0.012, 0, 0.0, 0.055, 0.3); },
-    stryzh: () => { wrap(m.tape, 0, 0.0, 0.17, 0.024, 0.024, 4, 0.03); box(g, m.white, 0.052, 0.018, 0.05, 0, 0.034, -0.18); }, falchion: () => { wrap(m.white, 0, 0.01, -0.45, 0.064, 0.064, 2, 0.022); box(g, m.red, 0.057, 0.014, 0.09, 0, 0.034, -0.14); wrap(m.tape, 0, -0.012, 0.42, 0.054, 0.108, 2, 0.026); },
-    elkhorn: () => { wrap(m.tape, 0, -0.005, -0.47, 0.066, 0.07, 3, 0.022); box(g, m.red, 0.062, 0.05, 0.03, 0, -0.03, 0.4); }, hound: () => { wrap(m.white, 0, 0.034, -0.6, 0.044, 0.044, 2, 0.02); box(g, m.brass, 0.054, 0.09, 0.02, 0, -0.03, 0.435); }, brakk: () => { box(g, m.white, 0.082, 0.02, 0.14, 0, 0.045, -0.2); wrap(m.tape, 0, -0.005, 0.38, 0.06, 0.114, 3, 0.03); },
-    bastion: () => { box(g, m.tape, 0.09, 0.09, 0.02, 0, 0.03, -0.375); box(g, m.white, 0.089, 0.089, 0.03, 0, 0.03, -0.1); }, riveter: () => { box(g, m.white, 0.077, 0.03, 0.09, 0, 0.036, 0.05); wrap(m.tape, 0, -0.035, -0.24, 0.05, 0.054, 3, 0.024); }, ondulator: () => { wrap(m.tape, 0, -0.025, 0.36, 0.064, 0.114, 3, 0.03); box(g, m.white, 0.072, 0.03, 0.06, 0, 0.03, 0.02); } }[id]; T?.();
-  if (hands && !['kestrel', 'kovac'].includes(id)) { box(g, m.white, 0.002, 0.034, 0.05, 0.034, -0.008, hands.r[2] - 0.03, 0.15, 0.1, 0.08); box(g, m.tape, 0.003, 0.004, 0.03, 0.0355, -0.004, hands.r[2] - 0.03, 0.15, 0.1); }
-  for (const z of [0.02, -0.07]) for (const k of [-1, 1]) if (['stryzh', 'falchion', 'hound', 'brakk'].includes(id)) { const w = { stryzh: 0.026, falchion: 0.0285, hound: 0.0285, brakk: 0.041 }[id], c = cyl(g, m.brass, 0.007, 0.004, k * w, 0.012, z, 12, 0); c.rotation.z = Math.PI / 2; }
+  const m = mats(), g = new THREE.Group(), camo = upgraded ? m.camos[upgraded] || m.camos.true : null, P = camo || m.paint[id] || m.metal, muzzle = new THREE.Object3D(), eject = new THREE.Object3D();
+  const d = MODELS[id](g, { m, P, up: upgraded, box, cyl, cone, ring, pipe, rear, wrapAt, group, edges }), { mag, slide, hands } = d; muzzle.position.set(...d.muzzle); eject.position.set(...d.eject);
+  if (d.trig !== null) { const h = hands.r, ty = d.trig ?? -0.036, tz = h[2] - (d.trig ? 0.055 : 0.065); box(g, m.metal2, 0.006, 0.022, 0.006, 0, ty, tz, 0.25); box(g, m.metal, 0.01, 0.005, 0.055, 0, ty - 0.019, tz); box(g, m.metal, 0.01, 0.024, 0.005, 0, ty - 0.008, tz - 0.026); }
+  if (d.tag !== false) { const z = d.tagZ ?? hands.r[2] - 0.03; box(g, m.white, 0.002, 0.034, 0.05, 0.036, -0.03, z, 0.15, 0.1, 0.08); box(g, m.tape, 0.003, 0.004, 0.03, 0.0375, -0.026, z, 0.15, 0.1); } // a paper tag tied on
   g.add(muzzle); g.add(eject);
   if (mag) mag.userData.home = { p: mag.position.clone(), r: mag.rotation.clone(), vis: mag.visible };
   if (slide) slide.userData.home = slide.position.clone();
-  bake(g, [mag, slide, muzzle, eject].filter(Boolean)); if (mag?.isGroup) bake(mag);
-  return { group: g, mag, slide, muzzle, eject, sightY, hands };
+  bake(g, [mag, slide, muzzle, eject].filter(Boolean)); if (mag?.isGroup) bake(mag); if (slide?.isGroup) bake(slide);
+  return { group: g, mag, slide, muzzle, eject, sightY: d.sightY, hands, spin: d.spin, twin: d.twin, scope: d.scope };
 }
 
 /** a forearm and a gloveless hand wrapped round whatever is at `hand` */
@@ -376,16 +257,11 @@ export class WeaponSystem {
     this.flashLight = new THREE.PointLight(0xffc070, 0, 3, 1); this.flashLight.position.set(0.1, 0, -0.6); this.scene.add(this.flashLight);
     mats();
     // muzzle flash
-    const fc = document.createElement('canvas'); fc.width = fc.height = 32; const fx = fc.getContext('2d');
-    const gr = fx.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff8d0'); gr.addColorStop(0.3, '#ffb040'); gr.addColorStop(1, 'rgba(255,80,0,0)');
-    fx.fillStyle = gr; fx.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = i % 2 ? 6 : 16; fx.lineTo(16 + Math.cos(a) * r, 16 + Math.sin(a) * r); } fx.fill();
-    const ft = new THREE.CanvasTexture(fc); ft.magFilter = THREE.NearestFilter;
-    this.flashMat = new THREE.MeshBasicMaterial({ map: ft, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    // every shot is a drawing, held up in front of the barrel and changed for the next one
+    this.pics = shots(); this.flashMat = new THREE.MeshBasicMaterial({ map: this.pics.bang[0], transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
     this.flash = new THREE.Group();
-    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), this.flashMat);
-    const f2 = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.3), this.flashMat); f2.rotation.x = Math.PI / 2; f2.position.z = -0.12;
-    const f3 = f2.clone(); f3.rotation.set(Math.PI / 2, Math.PI / 2, 0);
-    this.flash.add(f1, f2, f3);
+    const f1 = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), this.flashMat); this.flash.add(f1); this.flash.renderOrder = 6;
+    this.smokeMat = [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ map: this.pics.smoke[0], transparent: true, depthWrite: false, opacity: 0 })); this.smokes = this.smokeMat.map((q) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.14), q); s.visible = false; s.renderOrder = 5; this.scene.add(s); return { m: s, t: 9, vx: 0 }; }); this.smokeI = 0;
     // brass shells (viewmodel space)
     this.shells = [];
     const sg = new THREE.BoxGeometry(0.008, 0.008, 0.022);
@@ -454,6 +330,7 @@ export class WeaponSystem {
     this.game.audio.swap();
   }
   showModel(mdl) {
+    if (this.scoped) { this.scoped = false; this.game.hud.scope?.(false); }
     if (this.shown) this.root.remove(this.shown.holder);
     this.shown = mdl;
     if (mdl) this.root.add(mdl.holder);
@@ -470,7 +347,7 @@ export class WeaponSystem {
     this.cool -= dt;
     this.flashT -= dt;
     this.bloom = Math.max(0, this.bloom - dt * 6);
-    const downed = p.downed;
+    const downed = p.downed; if (downed || p.sprinting || this.state === 'lower' || this.state === 'drink' || this.state === 'knife') inp.aim = false; // running, changing hands or falling puts the gun down
 
     // swap / knife / grenade requests
     if (!downed && g.inputEnabled) {
@@ -543,7 +420,7 @@ export class WeaponSystem {
     for (let i = 0; i < pellets; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * Math.tan(spread * D2R);
       const dir = fwd.clone().addScaledVector(right, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize();
-      if (def.proj) g.launchProjectile(muzzleW, dir, def, w.upgraded);
+      if (def.proj) for (let k = 0; k < (def.proj.n || 1); k++) g.launchProjectile(muzzleW, k ? dir.clone().addScaledVector(right, (k % 2 ? 1 : -1) * 0.16 * Math.ceil(k / 2)).addScaledVector(up, 0.05 * k).normalize() : dir, def, w.upgraded);
       else if (def.chain) g.fireChain(origin, dir, def, w.upgraded, muzzleW, shotId);
       else g.hitscan(origin, dir, def, w.upgraded, shotId, muzzleW, pellets > 1 ? 1 : (def.auto ? (w.mag % 2 === 0) : true));
     }
@@ -556,15 +433,17 @@ export class WeaponSystem {
     this.kick += rc.kick * (1 - ads * 0.4);
     this.kickRot += rc.rot * (1 - ads * 0.5);
     this.bloom = Math.min(def.spreadHip * 1.2, this.bloom + def.spreadHip * 0.18);
-    this.flashT = 0.045;
+    this.flashT = 0.075; this.flashI = (this.flashI || 0) + 1; { const k = def.cls === 'BELL' ? 'ring' : def.cls === 'FLAME' ? 'flame' : def.proj?.kind === 'moth' ? 'pow' : def.cls === 'WONDER' ? 'zap' : 'bang'; this.flashMat.map = this.pics[k][this.flashI % 3]; }
+    if (this.shown?.twin) this.shown.muzzle.position.x *= -1; if (this.shown?.spin) this.spinV = 16; if (def.id === 'kovac' && this.shown?.mag) this.shown.mag.rotation.z += 1.047;
+    if (def.cls !== 'WONDER' && def.cls !== 'FLAME' && this.shown) { const q = this.smokes[this.smokeI = (this.smokeI + 1) % 3]; this.shown.muzzle.getWorldPosition(q.m.position); q.t = 0; q.vx = (Math.random() - 0.5) * 0.12; q.m.visible = true; q.m.rotation.z = Math.random() * 6; }
     g.audio.gun(def, w.upgraded);
     g.muzzleLight(muzzleW, def.cls === 'WONDER' ? 0x66ddff : w.upgraded ? DIES[w.upgraded]?.color ?? 0xff4488 : 0xffb050);
     if (def.cls !== 'WONDER') g.fx.puff(muzzleW, fwd, def.cls === 'SHOTGUN' || def.cls === 'LAUNCHER' ? 4 : 1);
     g.player.shake(rc.pitch * 0.02);
     g.input.rumble(Math.min(1, rc.pitch * 0.12), 0.4, 70);
     g.stats.shots += 1;
-    if (this.shown?.slide && def.cls !== 'SHOTGUN' && def.cls !== 'WONDER') { this.shown.slide.position.z = this.shown.slide.userData.home.z + 0.03; }
-    if (def.cls !== 'WONDER' && def.cls !== 'LAUNCHER' && def.id !== 'kovac') this.ejectShell(def.cls === 'SHOTGUN' ? 0.6 : 0);
+    if (this.shown?.slide && !this.shown.spin && !this.shown.twin && def.cls !== 'SHOTGUN' && def.cls !== 'WONDER') { this.shown.slide.position.z = this.shown.slide.userData.home.z + 0.03; }
+    if (!['WONDER', 'LAUNCHER', 'BOW', 'BELL', 'FLAME'].includes(def.cls) && def.id !== 'kovac') this.ejectShell(def.cls === 'SHOTGUN' ? 0.6 : 0);
     if (def.cls === 'SHOTGUN') { this.pumpT = 0.001; }
     if (def.cls === 'LAUNCHER' && w.mag === 0) this.cool = 0.35;
   }
@@ -765,11 +644,12 @@ export class WeaponSystem {
     // muzzle flash
     if (this.flashT > 0) {
       if (this.flash.parent !== mdl.muzzle) mdl.muzzle.add(this.flash);
-      this.flash.visible = true;
-      this.flash.rotation.z = Math.random() * 6.28;
-      this.flash.scale.setScalar((def.cls === 'SHOTGUN' || def.cls === 'LMG' ? 1.6 : def.hands === 'pistol' ? 0.8 : 1.15) * (0.8 + Math.random() * 0.5) * (1 - ease * 0.3));
-      this.flashLight.intensity = 6;
+      this.flash.visible = true; if (this.flashSeen !== this.flashI) { this.flashSeen = this.flashI; this.flash.rotation.z = def.cls === 'FLAME' ? Math.PI * 0.5 * (Math.random() - 0.5) : Math.random() * 6.28; this.flash.scale.setScalar(({ SHOTGUN: 1.9, LMG: 1.5, LAUNCHER: 1.6, BELL: 1.7, WONDER: 1.4, BOW: 0.45, FLAME: 0.9 }[def.cls] || (def.hands === 'pistol' ? 0.95 : 1.15)) * (0.85 + Math.random() * 0.4) * (1 - ease * 0.4)); }
+      this.flashLight.intensity = 2.6;
     } else { this.flash.visible = false; this.flashLight.intensity = 0; }
+    for (const q of this.smokes) if (q.m.visible) { q.t += dt; const k = q.t / 0.5; q.m.position.y += dt * 0.12; q.m.position.x += q.vx * dt; q.m.scale.setScalar(0.35 + k * 0.9); const f = Math.floor(q.t * 12) % 3; q.m.material.map = this.pics.smoke[f]; q.m.material.opacity = (1 - k) * 0.5 * (1 - ease * 0.6); if (k >= 1) q.m.visible = false; }
+    if (mdl.spin && this.spinV > 0.05) { mdl.slide.rotation.x -= this.spinV * dt; this.spinV *= Math.max(0, 1 - dt * 5); }
+    { const on = !!mdl.scope && ease > 0.9 && this.state === 'idle'; holder.visible = !on; if (on !== this.scoped) { this.scoped = on; this.game.hud.scope?.(on); } }
     if (this.game.camera) { // camo animation
       for (const x of M.camoTex) { x.offset.y = t * 0.22; x.offset.x = Math.sin(t * 0.7) * 0.15; }
     }

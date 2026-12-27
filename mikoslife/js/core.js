@@ -2,7 +2,7 @@
 //  MIKO — core engine: helpers, renderer, post, fast batches, materials,
 //  textures, sign/art atlases, collision, light pool, halos, streaks, particles
 // ============================================================================
-import {RMASK} from './roomclip.js';
+import {RMASK,MASKX} from './roomclip.js';
 import * as THREE from 'three';
 export { THREE };
 import { Q } from './quality.js';export { Q };import { MEDIA as MEDIA_ } from './media.js';
@@ -1381,9 +1381,10 @@ export const labMat2=new THREE.ShaderMaterial({uniforms:compMat.uniforms,vertexS
           if(lk.z>0.5&&fig(vUv)>0.5){/* THE FIGURES BY NIGHT (speckle tuning, 2026-11-30: they read oddly, their colours chopped into the town's steps, big orange
                and cream patches where a coat is warm): flat and clean, each keeping its own colours cooled into the night, in two flat tones (their own
                light and their cool shade: the 2D figures are drawn flat and unlit, lookTOD; no stepping, it made blotches of their painted shading), a thin even line round them */
-            vec3 fo=1.0-exp(-cs*1.9);float fl=max(lum(fo),0.004);vec3 fch=mix(vec3(1.0),fo/fl,0.75);
-            pc=clamp(fch*fl,0.0,1.4)*vec3(0.58,0.66,0.96)+vec3(0.02,0.025,0.06);pc=mix(pc,PL*0.7,smoothstep(90.0,600.0,d0)*0.4);
-            float fe=0.0;for(int i=0;i<4;i++){float an=float(i)*1.5708;fe=max(fe,1.0-fig(vUv+vec2(cos(an),sin(an))*px));}pc=mix(pc,INKN,fe*0.9);eg=0.0;}
+            /* (2026-12-27, the owner: "in nuit claire the people and animals who are outside not white again", with a picture in this look): white with a black line and ink faces, as in
+               Nuit claire; a memory (its strength in the mask's green) lets the night through */
+            vec4 mF=texture2D(tM,vUv);float ik=mF.r>0.5&&mF.g<0.5?smoothstep(0.3,0.7,mF.b):1.0-smoothstep(0.012,0.03,dot(texture2D(tS,vUv).rgb,vec3(0.333)));float gm=mF.g>0.04&&mF.g<0.45?mix(0.3,0.75,clamp((mF.g-0.06)/0.3,0.0,1.0)):1.0;
+            float fe=0.0;for(int i=0;i<4;i++){float an=float(i)*1.5708;fe=max(fe,1.0-fig(vUv+vec2(cos(an),sin(an))*px));}pc=mix(pc,mix(vec3(0.97,0.97,0.95),vec3(0.03),max(ik,fe)),gm);dkf=0.0;eg=0.0;}
           pc=mix(pc,INKN,max(eg,dkf)*0.85);}
         WB=pc;}
       col=mix(WB,LC,dw);}
@@ -1678,6 +1679,9 @@ const NFT=new Map();
 export function noFilt(me,k=1,dn=0.4,R=60){const m=me&&me.material,map=m&&m.map;if(!map)return null;const key=map.uuid+'|'+k+'|'+dn+'|'+(m.polygonOffset?1:0)+'|'+m.side;let bm=NFT.get(key);
   if(!bm){bm=new THREE.MeshBasicMaterial({map,toneMapped:false,fog:false,side:m.side,polygonOffset:!!m.polygonOffset,polygonOffsetFactor:m.polygonOffsetFactor||0,polygonOffsetUnits:m.polygonOffsetUnits||0});bm.userData.k=k;bm.userData.dn=dn;NFT.set(key,bm);}
   const tw=new THREE.Mesh(me.geometry,bm);tw.matrixAutoUpdate=false;tw.matrixWorldAutoUpdate=false;tw.matrixWorld=me.matrixWorld;tw.frustumCulled=false;tw.userData.src=me;tw.userData.nfR=R;NOFILT.add(tw);return tw;}
+/* the same for a thing coloured by its corners, no picture on it (2026-12-27, the owner: "like place des arms colorful panels should alwasy be colorful") */
+export function noFiltCol(me,k=1,dn=0.4,R=60){const bm=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false,fog:false,side:me.material.side});bm.userData.k=k;bm.userData.dn=dn;NFT.set('col|'+me.uuid,bm);
+  const tw=new THREE.Mesh(me.geometry,bm);tw.matrixAutoUpdate=false;tw.matrixWorldAutoUpdate=false;tw.matrixWorld=me.matrixWorld;tw.frustumCulled=false;tw.userData.src=me;tw.userData.nfR=R;NOFILT.add(tw);return tw;}
 const NFS=new THREE.Scene();NFS.matrixWorldAutoUpdate=false;NFS.autoUpdate=false;const NF_LIVE=[];
 /* (the clear pass draws only these, from a scene of its own: the whole town was walked for the TV, and its light state, with no light on layer 4,
    bumped every lit material's program key each frame in the flat) */
@@ -1709,8 +1713,8 @@ const nfMat=new THREE.ShaderMaterial({uniforms:{tV:{value:nfRT.texture},tD:{valu
     gl_FragColor=vec4(col,min(v.a,1.0));}`});
 const _nfB=new THREE.Box3(),_nfV=new THREE.Vector3(),_nfF=new THREE.Frustum(),_nfM=new THREE.Matrix4(),_nfS=new THREE.Sphere();
 /* which NOFILT meshes are to be drawn this frame (NF_LIVE): shown (their own and every parent), in view; the TV only in the flat; a twin near enough */
-function nfLive(){NF_LIVE.length=0;if(!NOFILT.size)return false;_nfF.setFromProjectionMatrix(_nfM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));const cp=camera.position;
-  for(const m of NOFILT){const src=m.userData.src;if(src?S.noNfArt:!S.indoor)continue;if(src){const e=m.matrixWorld.elements,dx=e[12]-cp.x,dz=e[14]-cp.z,R=m.userData.nfR+30;if(dx*dx+dz*dz>R*R)continue;}/* (far off: no walk up its parents) *//* (S.noNfArt: the paintings through the look again) */let o=src||m,on=true,top=o;for(;o;o=o.parent){if(!o.visible){on=false;break;}top=o;}if(!on||(src&&top!==scene))continue;
+const _nfO=new THREE.Vector3();function nfLive(){NF_LIVE.length=0;if(!NOFILT.size)return false;_nfF.setFromProjectionMatrix(_nfM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));const cp=camera.position;
+  for(const m of NOFILT){const src=m.userData.src;if(src?S.noNfArt:!S.indoor)continue;if(src){let c=m.userData.nfC;if(!c){const g=m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();c=m.userData.nfC=g.boundingSphere.center.clone();}_nfO.copy(c).applyMatrix4(m.matrixWorld);const dx=_nfO.x-cp.x,dz=_nfO.z-cp.z,R=m.userData.nfR+30+m.geometry.boundingSphere.radius;/* (from the middle of the thing itself: the arcade's screens are one mesh at the map's origin, 700 m off, and were never kept) */if(dx*dx+dz*dz>R*R)continue;}/* (far off: no walk up its parents) *//* (S.noNfArt: the paintings through the look again) */let o=src||m,on=true,top=o;for(;o;o=o.parent){if(!o.visible){on=false;break;}top=o;}if(!on||(src&&top!==scene))continue;
     if(src){if(m.geometry!==src.geometry)m.geometry=src.geometry;const g=m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();_nfS.copy(g.boundingSphere).applyMatrix4(m.matrixWorld);
       if(_nfS.center.distanceTo(cp)>m.userData.nfR+_nfS.radius)continue;if(!VIBE.curve&&!_nfF.intersectsSphere(_nfS))continue;NF_LIVE.push(m);continue;}
     if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();_nfB.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);if(VIBE.curve||_nfF.intersectsBox(_nfB))NF_LIVE.push(m);}
@@ -1994,7 +1998,7 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
   const cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha(),fg=scene.fog,bg=scene.background;renderer.setClearColor(0x000000,1);scene.overrideMaterial=maskMat;scene.fog=null;scene.background=null;camera.layers.set(1);
   scene.matrixWorldAutoUpdate=false;renderer.setRenderTarget(maskRT);renderer.clear();if(ms===scene)renderer.render(scene,camera);else if(ms){MSC.overrideMaterial=maskMat;renderer.render(MSC,camera);}
   if(ms&&NUL()&&(FLV.children.length||FLF.children.length||FLK.children.length)){const ac=renderer.autoClear;renderer.autoClear=false;if(FLV.children.length){camera.layers.set(4);renderer.render(FLV,camera);}if(FLF.children.length){camera.layers.set(5);renderer.render(FLF,camera);}if(FLK.children.length){camera.layers.set(6);renderer.render(FLK,camera);}renderer.autoClear=ac;camera.layers.set(1);}/* (Nuit claire: its 3D people and animals over again, red, white all over: figFlat) */scene.matrixWorldAutoUpdate=true;
-  camera.layers.set(0);const acM=renderer.autoClear;renderer.autoClear=false;if(ms&&RMASK.fn&&!S.noRoomWhite)RMASK.fn(renderer,camera);/* (the people behind the shops' glass: rooms.js) */if(nD)decalPass();/* (the flat painted things, a quarter green, behind any figure nearer: dcl) *//* (2026-12-01: the signs and the clear things draw over the figures already in the mask: an auto clear here wiped them, so Nuit claire's white figures and Miko lost their white whenever a sign was in view) */if(nS&&SIGNMASK.m.length){SGN.children=SIGNMASK.m;renderer.render(SGN,camera);SGN.children=[];}if(nS&&!S.noAllSigns)signPass();/* (then the signs, in green, behind any figure nearer: sgKeep) */
+  camera.layers.set(0);const acM=renderer.autoClear;renderer.autoClear=false;if(ms&&RMASK.fn&&!S.noRoomWhite)RMASK.fn(renderer,camera);if(ms)for(const f of MASKX)f(renderer,camera);/* (the people behind the shops' glass: rooms.js) */if(nD)decalPass();/* (the flat painted things, a quarter green, behind any figure nearer: dcl) *//* (2026-12-01: the signs and the clear things draw over the figures already in the mask: an auto clear here wiped them, so Nuit claire's white figures and Miko lost their white whenever a sign was in view) */if(nS&&SIGNMASK.m.length){SGN.children=SIGNMASK.m;renderer.render(SGN,camera);SGN.children=[];}if(nS&&!S.noAllSigns)signPass();/* (then the signs, in green, behind any figure nearer: sgKeep) */
   if(nC){NFM.children=NF_LIVE;renderer.render(NFM,camera);NFM.children=[];}/* (and the clear things, in blue, the same way: nfMat) */renderer.autoClear=acM;
   scene.overrideMaterial=null;scene.fog=fg;scene.background=bg;renderer.setClearColor(cc,ca);}
   tinyRestore();staticRestore();emptyRestore();aoPass();
@@ -3183,7 +3187,8 @@ export const NUITK={n:{dark:[0.012,0.016,0.05],light:[0.42,0.53,0.8],mid:[0.07,0
    yellow lamplight for the sodium, by day a pale cobalt shade on wheat, at the golden hour ultramarine and straw */
 export const STARK={n:{dark:[0.014,0.03,0.075],light:[0.46,0.57,0.72],mid:[0.06,0.16,0.31],warm:[0.95,0.79,0.34],lo:0.02,hi:0.66},b:{dark:[0.05,0.08,0.24],light:[0.66,0.66,0.66],lo:0.03,hi:0.65},
   g:{dark:[0.14,0.15,0.36],light:[0.96,0.8,0.45],lo:0.07,hi:0.8},d:{dark:[0.3,0.4,0.63],light:[0.96,0.87,0.64],lo:0.16,hi:1.3},soft:0.35,mix:0.96};
-const NUL=()=>TODS.look==='nuit'||TODS.look==='starry';/* (the looks drawn Nuit claire's way: its figures' masks, its inks by the hour) */
+export const printLook=()=>NUL();/* (a look in two inks, blue and orange: what matters is drawn white in it) */
+const NUL=()=>TODS.look==='nuit'||TODS.look==='starry'||TODS.look==='lw'&&compMat.uniforms.lk.value.z>0.5;/* (the looks drawn Nuit claire's way: its figures' masks, its inks by the hour) */
 export const TODS={on:1,k:0,key:'',pal:0,look:'',zone:''};/* look: the pair's own clock (STYLES tod); zone: Miko's district (main.js), Nuit claire's colours by day follow it *//* on: 0 freezes the look at its own hour (tests); k: the look's own share now */
 const _tc={},_ta=new THREE.Color(),_tb=new THREE.Color(),_tg=new THREE.Color(),_tv=new THREE.Vector3(),_tm=new THREE.Vector3();
 const tcol=(o,f,x)=>{const id=o._id||(o._id=Math.random());const k=id+f;let c=_tc[k];if(!c){c=_tc[k]=Array.isArray(x)?new THREE.Color(...x):new THREE.Color(x);}return c;};
@@ -3240,7 +3245,7 @@ function lookTOD(T){if(!T)return;const L=TODS.look,u=compMat.uniforms,F=FLATU;le
   else if(L==='dog'){u.lk.value.set(dw,0,0,0);}
   else if(L==='atl'){u.lk.value.set(dw,TODS.on?Math.min(1,T.g*1.1):0,TODS.on?Math.min(1,T.n+0.6*T.b):1,0);}/* (ATELIER: its day, golden hour and night shares, for the shade's ink by the hour) *//* (NO GLASSES, round 5: its day share, for the air the far town fades into) */
   else if(L==='cut'){u.lk.value.set(TODS.on?dw:1,0,0,0);}/* (CUT-OUTS, round 4: its day share, the ground's sheet and the lit paper by it) */
-  else if(L==='lw'){u.lk.value.set(dw,TODS.on?Math.min(1,T.g*1.1):0,0,0);if(dw>0.5){F.uMode.value.set(0,1,0,0);F.uInk.value.setRGB(0.02,0.02,0.025);}else{F.uMode.value.set(0,0,0,0);F.uInk.value.setRGB(0.015,0.02,0.06);F.uShd.value.set(0.62,0.68,0.92);}/* (speckle tuning: by night the figures flat, unlit, their shade one cool tone; the compositor cools them and lines them, from the figure mask) */
+  else if(L==='lw'){u.lk.value.set(dw,TODS.on?Math.min(1,T.g*1.1):0,0,0);if(dw>0.5){F.uMode.value.set(0,0.995,0,0);/* (0.995: a memory without holes, chars2d.js) */F.uInk.value.setRGB(0.02,0.02,0.025);}else{F.uMode.value.set(1,0.3,1,0);F.uInk.value.setRGB(0.01,0.01,0.012);F.uRim.value.w=0;}/* (speckle tuning: by night the figures flat, unlit, their shade one cool tone; the compositor cools them and lines them, from the figure mask) */
     VIBE.mask=dw<0.99?1:0;u.lk.value.z=dw<0.99?1:0;}
   else if(L==='minuit'){u.lk.value.set(dw,0,0,0);F.uMode.value.set(1,0.25,1,1);F.uRim.value.set(-1.2,-1.2,-1.1,1.4);}}/* (2026-12-26, the owner: people white "in nuit claire and all other filters related to this style": white in Minuit at every hour, by night too, with their pen lines) *//* (2026-12-13, the owner: "make the people white in the filters that they are normally white": z 0.5, the sets' people (the festival crowd, the events', the squares') in the figure mask too, white by day and black by night like everyone; Nuit claire's face ink and memory green (z 1) stay its own) */
 /* the lamps' switch: a street lamp comes on at its own moment of the dusk (L.th, from where it stands), a shop's light and a sign's stay on low by day */

@@ -14,222 +14,6 @@ vec3 lampCol(vec2 p){
 vec3 applyFog(vec3 col, float dist, vec3 fogCol, float dens){ float f = 1.0 - exp(-dens*dens*dist*dist); return mix(col, fogCol, clamp(f,0.0,1.0)); }
 `;
 
-// ---------------- ground (asphalt, markings, puddles, reflections, light pools) ----------------
-export const groundShader = (reflect) => ({
-  name: 'NightlineGround',
-  uniforms: {
-    color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null },
-    tBlocks: { value: null }, uTime: { value: 0 },
-    uFogColor: { value: null }, uFogDensity: { value: 0.0019 },
-    uHead: { value: Array.from({ length: 8 }, () => ({ x: 0, y: 0, z: 0, w: 0 })) },
-    uHeadI: { value: new Array(8).fill(0) },
-    uReflect: { value: 1 }, uWet: { value: 0.7 }, uRain: { value: 0.3 }, uSky: { value: null }, uSiren: { value: null },
-  },
-  vertexShader: /* glsl */`
-    uniform mat4 textureMatrix;
-    varying vec4 vRefl; varying vec3 vWorld;
-    void main(){
-      vRefl = textureMatrix * vec4(position, 1.0);
-      vec4 w = modelMatrix * vec4(position, 1.0);
-      vWorld = w.xyz;
-      gl_Position = projectionMatrix * viewMatrix * w;
-    }`,
-  fragmentShader: /* glsl */`
-    ${reflect ? '#define REFLECT 1' : ''}
-    uniform sampler2D tDiffuse; uniform sampler2D tBlocks;
-    uniform float uTime; uniform vec3 uFogColor; uniform float uFogDensity; uniform float uReflect, uWet, uRain; uniform vec3 uSky; uniform vec4 uSiren;
-    uniform vec4 uHead[8]; uniform float uHeadI[8];
-    varying vec4 vRefl; varying vec3 vWorld;
-    ${COMMON}
-    #define B 80.0
-    #define NB 12.0
-    #define RW 9.0
-    #define HW 12.0
-    #define DOCKX 1000.0
-    #define TUN0 104.0
-    #define TUN1 440.0
-    float line(float d, float a, float b){ return step(a, d) * step(d, b); }
-    void main(){
-      vec2 p = vWorld.xz;
-      float t = uTime;
-      float inCity = step(-RW, p.x) * step(p.x, NB*B + RW) * step(-RW, p.y) * step(p.y, NB*B + RW);
-      float rx = floor(p.x / B + 0.5), rz = floor(p.y / B + 0.5);
-      float fx = abs(p.x - rx * B), fz = abs(p.y - rz * B);
-      float vRoad = inCity * step(fx, RW) * step(-0.5, rx) * step(rx, NB + 0.5);
-      float hRoad = inCity * step(fz, RW) * step(-0.5, rz) * step(rz, NB + 0.5);
-      // connectors to the highway
-      float conn = step(fx, RW) * step(-B, p.y) * step(p.y, 0.0) * (step(abs(rx), 0.5) + step(abs(rx - 6.0), 0.5) + step(abs(rx - 12.0), 0.5));
-      vRoad = max(vRoad, conn);
-      float hwy = step(abs(p.y + B), HW) * step(-60.0, p.x) * step(p.x, DOCKX);
-      float inSq = step(0.0, p.x) * step(p.x, NB*B) * step(0.0, p.y) * step(p.y, NB*B);
-      float dd = abs(p.x - p.y) * 0.70710678, da = abs(p.x + p.y - NB*B) * 0.70710678;
-      float dRoad = inSq * step(dd, RW), aRoad = inSq * step(da, RW);
-      float road = max(max(vRoad, hRoad), max(hwy, max(dRoad, aRoad)));
-      float inter = vRoad * hRoad;
-      float water = step(DOCKX, p.x);
-      float dock = step(NB*B + RW, p.x) * (1.0 - water) * step(-B - HW, p.y);
-
-      // block type texture: r = type (0 plaza, 1 park, 2 yard, 3 hills)
-      vec2 bi = floor(p / B);
-      float btype = texture2D(tBlocks, (clamp(bi, 0.0, 15.0) + 0.5) / 16.0).r * 255.0;
-      float inBlock = inCity * (1.0 - road);
-
-      // ---------- albedo ----------
-      float n1 = fbm(p * 0.35), n2 = vnoise(p * 2.7);
-      vec3 asphalt = vec3(0.028, 0.03, 0.036) * (0.75 + 0.5 * n1) + n2 * 0.006;
-      vec3 col = vec3(0.05, 0.05, 0.055) * (0.8 + 0.4 * n1);   // default concrete
-      float rough = 0.7;
-      // sidewalks: band next to roads
-      float side = inBlock * (step(fx, RW + 4.0) + step(fz, RW + 4.0));
-      vec2 tile = fract(p / 2.0);
-      float seam = step(0.94, max(tile.x, tile.y));
-      vec3 sw = vec3(0.075, 0.075, 0.08) * (0.85 + 0.3 * n1) - seam * 0.02;
-      if (btype > 0.5 && btype < 1.5) col = mix(vec3(0.012, 0.035, 0.016), vec3(0.02, 0.05, 0.02), n1); // park grass
-      if (btype > 1.5 && btype < 2.5) col = asphalt * 1.3;                                                 // harbor yard
-      if (btype > 2.5) col = mix(vec3(0.035, 0.04, 0.03), vec3(0.05, 0.045, 0.04), n1);                   // heights
-      col = mix(col, sw, min(1.0, side) * inCity);
-      // curb line
-      float curb = inBlock * (line(fx, RW, RW + 0.35) + line(fz, RW, RW + 0.35));
-      col = mix(col, vec3(0.11), min(1.0, curb));
-      if (dock > 0.5) { col = vec3(0.045, 0.045, 0.05) * (0.8 + 0.4 * n1); float ys = line(abs(p.x - (DOCKX - 3.0)), 0.0, 0.25); col = mix(col, vec3(0.5, 0.35, 0.02), ys); }
-      if (road > 0.5) {
-        col = asphalt * mix(1.45, 0.85, uWet); rough = 0.45;
-        // patched tar, worn wheel tracks, manholes
-        float patchN = vnoise(floor(p / vec2(5.0, 11.0)) * 3.7);
-        col *= 1.0 - 0.3 * step(0.8, patchN);
-        float seamT = smoothstep(0.012, 0.0, abs(vnoise(p * 0.16 + 3.0) - 0.5)) * 0.5;
-        col *= 1.0 - seamT;
-        float lane = vRoad > 0.5 ? fx : fz;
-        col *= 1.0 - 0.16 * smoothstep(0.55, 0.0, min(abs(lane - 1.6), abs(lane - 3.2)));
-        vec2 mc = floor(p / 20.0), mo = (mc + 0.5) * 20.0 + (vec2(hash12(mc), hash12(mc + 7.0)) - 0.5) * 12.0;
-        float md = length(p - mo);
-        if (hash12(mc + 3.0) > 0.45) col = mix(col, vec3(0.05) * (0.6 + 0.4 * step(0.5, fract((p.x + p.y) * 3.0))), smoothstep(0.5, 0.46, md));
-      }
-
-      // ---------- markings ----------
-      float paint = 0.0; vec3 pcol = vec3(0.6);
-      float yellow = 0.0;
-      if (vRoad > 0.5 && inter < 0.5 && dRoad + aRoad < 0.5) {
-        yellow += line(fx, 0.12, 0.3);
-        paint += line(fx, 4.4, 4.6) * step(0.5, fract(p.y / 9.0));
-        paint += line(fx, RW - 0.7, RW - 0.5);
-      }
-      if (hRoad > 0.5 && inter < 0.5 && dRoad + aRoad < 0.5) {
-        yellow += line(fz, 0.12, 0.3);
-        paint += line(fz, 4.4, 4.6) * step(0.5, fract(p.x / 9.0));
-        paint += line(fz, RW - 0.7, RW - 0.5);
-      }
-      // crosswalks just outside intersections
-      float cwv = vRoad * (1.0 - hRoad) * line(fz, RW + 0.6, RW + 3.6) * step(fx, RW - 1.0) * step(0.5, fract(p.x / 1.3));
-      float cwh = hRoad * (1.0 - vRoad) * line(fx, RW + 0.6, RW + 3.6) * step(fz, RW - 1.0) * step(0.5, fract(p.y / 1.3));
-      paint += (cwv + cwh) * inCity;
-      if (dRoad > 0.5 && inter < 0.5) { yellow += line(dd, 0.12, 0.3); paint += line(dd, 4.4, 4.6) * step(0.5, fract((p.x + p.y) / 12.0)); }
-      if (aRoad > 0.5 && inter < 0.5) { yellow += line(da, 0.12, 0.3); paint += line(da, 4.4, 4.6) * step(0.5, fract((p.x - p.y) / 12.0)); }
-      if (hwy > 0.5) {
-        float hz = abs(p.y + B);
-        yellow += line(hz, 0.15, 0.35);
-        paint += (line(hz, 3.9, 4.1) + line(hz, 7.9, 8.1)) * step(0.45, fract(p.x / 12.0));
-        paint += line(hz, HW - 0.8, HW - 0.6);
-      }
-      float wear = smoothstep(0.25, 0.6, vnoise(p * 0.9));
-      paint = min(1.0, paint) * (0.55 + 0.45 * wear);
-      yellow = min(1.0, yellow) * (0.55 + 0.45 * wear);
-      col = mix(col, vec3(0.3), paint * 0.82);
-      col = mix(col, vec3(0.38, 0.25, 0.03), yellow * 0.85);
-      rough = mix(rough, 0.6, max(paint, yellow));
-
-      // ---------- wetness / puddles ----------
-      float pud = smoothstep(0.66 - 0.16 * uWet, 0.8 - 0.14 * uWet, fbm(p * 0.045 + 7.3)) * (0.3 + 0.7 * road + 0.6 * dock);
-      // water runs to the kerb
-      pud = max(pud, road * uWet * 0.8 * smoothstep(RW - 1.6, RW, max(vRoad * fx * (1.0 - hRoad), hRoad * fz * (1.0 - vRoad))));
-      vec3 N = vec3(0.0, 1.0, 0.0);
-      // rain ripples in puddles
-      float ring = 0.0; vec2 rdir = vec2(0.0);
-      if (uRain > 0.02) {
-        for (int k = 0; k < 2; k++) {
-          vec2 rp = p * (k == 0 ? 1.5 : 2.3) + float(k) * 5.3; vec2 ri = floor(rp), rf = fract(rp) - 0.5;
-          float ph = hash12(ri + float(k) * 11.0), rt = fract(t * (1.1 + 0.3 * float(k)) + ph);
-          rf += (vec2(hash12(ri + 1.7), hash12(ri + 4.1)) - 0.5) * 0.4;
-          float r1 = (1.0 - rt) * smoothstep(0.06, 0.0, abs(length(rf) - rt * 0.42)) * step(ph, uRain * 0.95 + 0.05);
-          ring += r1; rdir += rf * r1;
-        }
-      }
-      vec2 distort = vec2(vnoise(p * 1.3 + t * 0.2) - 0.5, vnoise(p * 1.1 - t * 0.17) - 0.5) * 0.006 * (1.0 - pud * 0.6);
-      distort += rdir * 0.045 * (0.35 + 0.65 * pud);
-      if (water > 0.5) {
-        col = vec3(0.004, 0.01, 0.018);
-        distort = vec2(vnoise(p * 0.12 + vec2(t * 0.15, 0.0)) - 0.5, vnoise(p * 0.08 + vec2(0.0, t * 0.11)) - 0.5) * 0.04
-                + vec2(vnoise(p * 0.9 + t * 0.6) - 0.5) * 0.012;
-        pud = 1.0; rough = 0.2;
-      }
-
-      // ---------- lighting ----------
-      vec3 light = uSky; // moon / sky ambient
-      vec3 lamp = lampCol(p);
-      // street lamp pools (lamps every 40m along each side of grid roads)
-      if (inCity > 0.5 || conn > 0.5) {
-        float lz = floor((p.y - 20.0) / 40.0 + 0.5) * 40.0 + 20.0;
-        float lx = rx * B + sign(p.x - rx * B) * (RW - 2.5);
-        float d1 = length(vec2(p.x - lx, p.y - lz));
-        float lx2 = floor((p.x - 20.0) / 40.0 + 0.5) * 40.0 + 20.0;
-        float lz2 = rz * B + sign(p.y - rz * B) * (RW - 2.5);
-        float d2 = length(vec2(p.x - lx2, p.y - lz2));
-        float pool = exp(-d1 * d1 / 55.0) * step(fx, RW + 6.0) + exp(-d2 * d2 / 55.0) * step(fz, RW + 6.0);
-        light += lamp * pool * 2.4;
-      }
-      float inTun = hwy * step(TUN0, p.x) * step(p.x, TUN1);
-      if (hwy > 0.5 && inTun < 0.5) {
-        float lx = floor(p.x / 40.0 + 0.5) * 40.0;
-        float lz = -B + sign(p.y + B) * (HW - 3.0);
-        float d = length(vec2(p.x - lx, p.y - lz));
-        light += vec3(0.7, 0.8, 1.0) * exp(-d * d / 70.0) * 2.0;
-      }
-      if (inTun > 0.5) {
-        light = vec3(0.02);
-        float band = 0.55 + 0.45 * cos(p.x * 6.2831 / 8.0);
-        light += vec3(1.0, 0.45, 0.1) * band * (1.0 - smoothstep(4.0, HW, abs(p.y + B))) * 1.5 + vec3(0.25, 0.1, 0.03);
-      }
-      // harbor sodium flood lights
-      if (dock > 0.5 || (btype > 1.5 && btype < 2.5 && inCity > 0.5)) light += vec3(0.9, 0.5, 0.15) * 0.25 * (0.6 + 0.4 * vnoise(p * 0.03));
-      // car headlights: they add up, but never to white
-      float hs = 0.0;
-      for (int i = 0; i < 8; i++) {
-        if (uHeadI[i] <= 0.0) continue;
-        vec2 v = p - uHead[i].xy; vec2 dir = uHead[i].zw;
-        float along = dot(v, dir);
-        if (along < -1.0) continue;
-        float lat = length(v - dir * along);
-        float cone = smoothstep(along * 0.32 + 1.6, along * 0.08, lat);
-        float fall = smoothstep(70.0, 4.0, along) * smoothstep(-1.0, 3.0, along);
-        hs += cone * fall * uHeadI[i] * 2.4;
-      }
-      light += vec3(0.85, 0.9, 1.0) * 2.6 * (1.0 - exp(-hs / 2.6));
-      // roof lights sweep the road red and blue (slow, under two changes a second)
-      if (uSiren.w > 0.0) { float sd = length(p - uSiren.xy); light += mix(vec3(0.1, 0.25, 2.2), vec3(2.2, 0.12, 0.08), uSiren.z) * exp(-sd * sd / 260.0) * uSiren.w; }
-
-      vec3 lit = col * light;
-
-      #ifdef REFLECT
-      vec3 V = normalize(cameraPosition - vWorld);
-      float fres = 0.08 + 0.92 * pow(1.0 - max(V.y, 0.0), 4.0);
-      float reflAmt = mix(0.1 + 0.3 * uWet, 0.95, pud) * mix(1.0, 0.45, max(paint, yellow)) * (0.35 + 0.65 * road + 0.6 * dock + water) * fres;
-      reflAmt *= (1.0 - curb);
-      vec2 uv = vRefl.xy / vRefl.w + distort;
-      float spread = mix(0.02 - 0.008 * uWet, 0.003, pud);
-      vec3 r = vec3(0.0);
-      r += texture2D(tDiffuse, uv + vec2(0.0, -2.0 * spread)).rgb * 0.12;
-      r += texture2D(tDiffuse, uv + vec2(0.0, -1.0 * spread)).rgb * 0.22;
-      r += texture2D(tDiffuse, uv).rgb * 0.32;
-      r += texture2D(tDiffuse, uv + vec2(0.0, 1.0 * spread)).rgb * 0.22;
-      r += texture2D(tDiffuse, uv + vec2(0.0, 2.0 * spread)).rgb * 0.12;
-      lit = lit * (1.0 - reflAmt * 0.5) + r * reflAmt * uReflect;
-      #endif
-      lit += vec3(0.5, 0.6, 0.8) * ring * (0.4 + pud) * 0.035;
-      float dist = length(cameraPosition - vWorld);
-      gl_FragColor = vec4(applyFog(lit, dist, uFogColor, uFogDensity), 1.0);
-    }`,
-});
-
 // ---------------- buildings: procedural facades, instanced ----------------
 // aInfo = style (0 tower, 1 mid-rise, 2 warehouse, 3 container), seed, share of lit windows, palette
 export const buildingShader = {
@@ -247,7 +31,7 @@ export const buildingShader = {
   fragmentShader: /* glsl */`
     uniform vec3 uFogColor; uniform float uFogDensity; uniform float uTime; uniform vec3 uSky;
     varying vec3 vWorld; varying vec3 vN; varying vec4 vInfo; varying vec3 vL; varying vec3 vS;
-    ${COMMON}
+    ${COMMON} uniform sampler2D tLight; uniform vec4 uMap; vec3 lampAt(vec2 p){ vec3 c = texture2D(tLight, (p - uMap.xy) * uMap.zw).rgb; return c * c * 5.0; }
     float box2(vec2 f, vec2 a, vec2 b){ return step(a.x, f.x) * step(f.x, b.x) * step(a.y, f.y) * step(f.y, b.y); }
     vec3 pick(float k){
       if (k < 1.0) return vec3(0.035, 0.042, 0.06);   // slate
@@ -267,7 +51,7 @@ export const buildingShader = {
       float h = vL.y, H = vS.y;
       float r1 = hash12(vec2(seed, 1.3)), r2 = hash12(vec2(seed, 7.9)), r3 = hash12(vec2(seed, 13.7)), r4 = hash12(vec2(seed, 21.1));
       vec3 base = pick(floor(fract(vInfo.w * 0.37 + r3) * 10.0));
-      vec3 lampC = lampCol(vWorld.xz);
+      vec3 lampC = lampCol(vWorld.xz) * 0.4 + lampAt(vWorld.xz + vN.xz * 4.0) * 0.62;
       float dist = length(cameraPosition - vWorld);
       float aa = clamp(1.0 - (dist - 260.0) / 500.0, 0.25, 1.0); // fine detail fades before it can shimmer
       vec3 col;
@@ -427,7 +211,7 @@ export const skyShader = {
     varying vec3 vDir;
     void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`,
   fragmentShader: /* glsl */`
-    uniform float uTime, uStars, uMoonA, uGlow, uCloud, uSun, uFar; uniform vec3 uFogColor, uTop, uMid, uHor; varying vec3 vDir;
+    uniform float uTime, uStars, uMoonA, uGlow, uCloud, uSun, uFar, uFarK, uHaze; uniform vec3 uFogColor, uTop, uMid, uHor; varying vec3 vDir;
     ${COMMON}
     // one row of far-off towers: silhouettes with a scatter of windows, fading into the haze
     vec4 row(float a, float y, float n, float hgt, float sd){
@@ -461,6 +245,7 @@ export const skyShader = {
       col = mix(col, cloudC, cv * 0.85);
       if (uSun > 0.0) { vec3 sd2 = normalize(vec3(1.0, 0.012 + uSun * 0.05, 0.1)); float sm = max(dot(d, sd2), 0.0); col += vec3(1.0, 0.5, 0.2) * pow(sm, 14.0) * 0.55 * uSun + vec3(1.0, 0.62, 0.32) * pow(sm, 160.0) * 1.1 * uSun + vec3(1.0, 0.8, 0.55) * smoothstep(0.9990, 0.99935, sm) * 3.0 * uSun; }
       // far skyline
+      vec3 clear = col;
       if (uFar > 0.5 && y < 0.2 && y > -0.03) { // no city out here: ridges, or trees behind trees
         vec3 haze = mix(uFogColor, uHor, 0.3);
         for (int k = 0; k < 3; k++) { float fk = float(k), h = 0.10 - fk * 0.03, x = a * (9.0 + fk * 7.0) + fk * 4.7; float q = fract(x / 1.0), nse = mix(vnoise(vec2(x, fk)), vnoise(vec2(x - (9.0 + fk * 7.0), fk)), smoothstep(0.96, 1.0, a));
@@ -473,7 +258,8 @@ export const skyShader = {
         vec4 r1 = row(a + 0.013, y, 96.0, 0.07, 11.0);
         col = mix(col, mix(uTop * 0.5 + 0.002, haze, 0.35) + r1.rgb, r1.a);
       }
-      col = mix(uFogColor, col, smoothstep(-0.03, 0.03, y));
+      col = mix(clear, col, uFarK);
+      col = mix(uFogColor, col, smoothstep(-0.03, 0.03 + uHaze * 0.5, y) * (1.0 - uHaze * 0.45));
       gl_FragColor = vec4(col, 1.0);
     }`,
 };

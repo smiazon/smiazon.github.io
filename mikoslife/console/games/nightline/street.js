@@ -1,93 +1,67 @@
 // NIGHTLINE: street life. Traffic lights, people on the pavement, things to knock over, steam from the drains.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { B, N, RW, hillH, mulberry, districtOf } from './city.js';
+import { B, N, RW, hillH, mulberry, Z } from './net.js';
+import { Paper, pick, F } from './people.js';
 
 const CYCLE = 22;
-/** traffic light for traffic entering a junction. ns: travelling north-south. 2 green, 1 amber, 0 red */
-export function lightFor(i, j, ns, t) {
-  let p = (t + ((i * 7 + j * 5) % 4) * 2.5) % CYCLE; if (!ns) p = (p + CYCLE / 2) % CYCLE;
+/** the light for somebody travelling along (fx, fz) into this junction. 2 green, 1 amber, 0 red */
+export function lightFor(nd, fx, fz, t) {
+  let p = (t + nd.ph) % CYCLE; const A = nd.axis || AX; if (Math.abs(fx * A[0] + fz * A[1]) < 0.7) p = (p + CYCLE / 2) % CYCLE;
   return p < 8.5 ? 2 : p < 10 ? 1 : 0;
 }
-export const hasLight = (i, j) => i > 0 && j > 0 && i < N && j < N && i !== j && i + j !== N && !(i <= 4 && j >= 7);
+const AX = [0, 1];
+// who walks where
+const CAST = { [Z.iron]: [0, 1, 2, 3, 4, 5, 6, 9, 15, 18, 13], [Z.hoshi]: [6, 7, 15, 3, 0, 9, 2, 6, 17], [Z.belle]: [8, 5, 0, 4, 9, 1, 8], [Z.fog]: [14, 5, 4, 2, 14, 1, 18], [Z.jin]: [15, 6, 1, 0, 9, 18, 3], [Z.givre]: [10, 11, 10, 4, 11, 0], [Z.fork]: [12, 13, 12, 17, 13, 11], x: [10, 11, 1, 5] };
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), ZERO = new THREE.Vector3(0, 0, 0), COL = new THREE.Color();
 
 export class Street {
   constructor(scene, city) {
     this.scene = scene; this.city = city; this.t = 0;
-    this._lights(); this._people(150); this._props(); this._steam();
+    this._lights(); this._people(130); this._props(); this._steam();
   }
   // ---------- traffic lights ----------
   _lights() {
-    this.nodes = []; this.posts = [];
-    for (let j = 1; j < N; j++) for (let i = 1; i < N; i++) if (hasLight(i, j)) this.nodes.push([i, j]);
+    this.posts = []; const G = this.city.graph, gm = this.city.gm, L = [];
+    for (const nd of G.nodes) { if (!nd.light) continue; if (nd.old) { for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) L.push({ nd, dx, dz, x: nd.x + (dx - dz) * (RW + 1), z: nd.z + (dz + dx) * (RW + 1) }); continue; }
+      const E = G.adj[nd.id].filter((a) => !a.e.deck), wide = E.reduce((m, a) => (a.e.hw > m.e.hw ? a : m), E[0]), dir = (a) => { const o = G.nodes[a.to]; return [(o.x - nd.x) / a.d, (o.z - nd.z) / a.d]; }; nd.axis = dir(wide); const left = wide.e.q === Z.fog ? -1 : 1;
+      for (const a of E) { const [ox, oz] = dir(a), dx = -ox, dz = -oz; let o = a.e.hw + 1, x = 0, z = 0, ok = false; for (let k = 0; k < 14 && !ok; k++, o += 0.6) { x = nd.x + dx * o - dz * (a.e.hw + 1) * left; z = nd.z + dz * o + dx * (a.e.hw + 1) * left; ok = gm.road(x, z) > 0.5; } if (ok && !this.city.pointBlocked(x, z, 1)) L.push({ nd, dx, dz, x, z }); } }
     const pole = mergeGeometries([new THREE.CylinderGeometry(0.09, 0.13, 6, 6).translate(0, 3, 0), new THREE.BoxGeometry(4.6, 0.12, 0.12).translate(-2.2, 5.85, 0), new THREE.BoxGeometry(0.34, 1.0, 0.24).translate(-4.2, 5.7, 0), new THREE.BoxGeometry(0.3, 0.95, 0.22).translate(0, 3.4, 0.16)]);
-    const n = this.nodes.length * 4;
+    const n = L.length;
     const pm = new THREE.InstancedMesh(pole, new THREE.MeshStandardMaterial({ color: 0x1d2026, roughness: 0.7, metalness: 0.5 }), n);
     const lampG = mergeGeometries([new THREE.CircleGeometry(0.13, 12).translate(-4.2, 0, 0.13), new THREE.CircleGeometry(0.11, 12).translate(0, -2.3, 0.28)]);
     this.lampM = [0, 1, 2].map(() => new THREE.InstancedMesh(lampG, new THREE.MeshBasicMaterial({ color: 0xffffff }), n));
     this.heads = []; let k = 0;
     // one mast per approach, on the far right corner, facing the traffic that has to read it
-    for (const [i, j] of this.nodes) for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-      const x = i * B + dx * (RW + 1.0) - dz * (RW + 1.0), z = j * B + dz * (RW + 1.0) + dx * (RW + 1.0);
+    for (const { nd, dx, dz, x, z } of L) {
       const yaw = Math.atan2(-dx, -dz); Q.setFromAxisAngle(UP, yaw); M.compose(V.set(x, hillH(x, z), z), Q, ONE); pm.setMatrixAt(k, M);
       [6.02, 5.7, 5.38].forEach((y, l) => { M.compose(V.set(x, y, z), Q, ONE); this.lampM[l].setMatrixAt(k, M); });
-      this.posts.push({ x, z, y: hillH(x, z), yaw, idx: k, meshes: [pm], lamps: [6.02, 5.7, 5.38] }); this.heads.push({ i, j, ns: dz !== 0 }); k++;
+      this.posts.push({ x, z, y: hillH(x, z), yaw, idx: k, meshes: [pm], lamps: [6.02, 5.7, 5.38] }); this.heads.push({ nd, dx, dz }); k++;
     }
     pm.frustumCulled = false; this.scene.add(pm); this.lampM.forEach((m) => { m.frustumCulled = false; m.setColorAt(0, COL); this.scene.add(m); });
     this.lightT = 0;
   }
-  // ---------- people ----------
+  // ---------- people: paper cut-outs that walk the pavements of whatever quarter you are in ----------
   _people(n) {
-    this.pn = n; const r = mulberry(9);
-    const part = (g, leg, arm, skin) => { g = g.toNonIndexed ? (g.index ? g.toNonIndexed() : g) : g; const c = g.attributes.position.count; g.setAttribute('aP', new THREE.Float32BufferAttribute(new Float32Array(c * 3).map((_, q) => [leg, arm, skin][q % 3]), 3)); g.deleteAttribute('uv'); return g; };
-    const geo = mergeGeometries([
-      part(new THREE.CapsuleGeometry(0.17, 0.42, 3, 8).scale(1.15, 1, 0.8).translate(0, 1.18, 0), 0, 0, 0),
-      part(new THREE.SphereGeometry(0.115, 8, 7).translate(0, 1.66, 0), 0, 0, 1), part(new THREE.SphereGeometry(0.123, 8, 5, 0, 6.3, 0, 1.7).translate(0, 1.68, -0.015), 0, 0, 2),
-      part(new THREE.CapsuleGeometry(0.075, 0.68, 2, 6).translate(-0.09, 0.44, 0), 1, 0, 2), part(new THREE.CapsuleGeometry(0.075, 0.68, 2, 6).translate(0.09, 0.44, 0), -1, 0, 2),
-      part(new THREE.CapsuleGeometry(0.055, 0.46, 2, 6).translate(-0.25, 1.14, 0), 0, 1, 0), part(new THREE.CapsuleGeometry(0.055, 0.46, 2, 6).translate(0.25, 1.14, 0), 0, -1, 0)]);
-    geo.setAttribute('aW', new THREE.InstancedBufferAttribute(this.pw = new Float32Array(n * 2), 2));
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.85 });
-    mat.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aP; attribute vec2 aW; varying float vSkin;')
-        .replace('#include <begin_vertex>', `vec3 transformed = position; vSkin = aP.z;
-          float sw = sin(aW.x) * aW.y; if (aP.x != 0.0) { float h = 0.86 - transformed.y; float a = sw * aP.x * 0.55; transformed.z += sin(a) * h; transformed.y += (1.0 - cos(a)) * h; }
-          if (aP.y != 0.0) { float h = 1.4 - transformed.y; float a = sw * aP.y * 0.5; transformed.z += sin(a) * h; }
-          transformed.y += abs(cos(aW.x)) * 0.03 * aW.y;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSkin;').replace('#include <color_fragment>', '#include <color_fragment>\n if (vSkin > 1.5) diffuseColor.rgb = vec3(0.02, 0.022, 0.03) + diffuseColor.rgb * 0.12; else if (vSkin > 0.5) diffuseColor.rgb = mix(vec3(0.42, 0.26, 0.17), vec3(0.12, 0.06, 0.04), fract(diffuseColor.r * 37.0));');
-    };
-    this.pm = new THREE.InstancedMesh(geo, mat, n);
-    const ug = mergeGeometries([new THREE.ConeGeometry(0.62, 0.26, 10, 1, true).translate(0, 2.12, 0.05), new THREE.CylinderGeometry(0.012, 0.012, 0.95, 4).translate(0, 1.7, 0.05)]);
-    this.um = new THREE.InstancedMesh(ug, new THREE.MeshStandardMaterial({ roughness: 0.4, side: THREE.DoubleSide, emissive: 0x111111 }), n);
-    const coats = [0x7a2430, 0x23466b, 0xb08a3a, 0x3f5a44, 0x8d8f98, 0x5b3f78, 0xc9c2b4, 0x20242c, 0xa6512d, 0x2f7f83], brolly = [0x0f1118, 0xb02a3a, 0x1f5fa8, 0xd8b23a, 0x121824, 0x5a2a7a, 0xd4dae2, 0x1a1d22];
-    this.people = [];
-    for (let i = 0; i < n; i++) {
-      this.people.push({ x: 0, z: 0, ax: 0, dir: 1, sp: 1 + r() * 0.7, ph: r() * 6, off: 0, line: 0, w: 1, umb: r() < 0.6, h: 0.92 + r() * 0.16, live: false, talk: r() < 0.16 });
-      this.pm.setColorAt(i, COL.setHex(coats[Math.floor(r() * coats.length)])); this.um.setColorAt(i, COL.setHex(brolly[Math.floor(r() * brolly.length)]));
-    }
-    this.pm.frustumCulled = this.um.frustumCulled = false; this.scene.add(this.pm, this.um);
+    this.paper = new Paper(this.scene, n * 2 + 12, this.city.litU); this.people = []; this.extra = []; this._o = {}; const r = mulberry(9);
+    for (let i = 0; i < n; i++) this.people.push({ x: 0, z: 0, sp: 1 + r() * 0.6, ph: r() * 6, umb: r() < 0.62, col: 0, br: Math.floor(r() * 10), h: 1.86 + r() * 0.16, live: false, talk: r() < 0.2, push: 0 });
   }
   _spawnPerson(p, px, pz, any) {
-    for (let k = 0; k < 12; k++) {
-      const a = Math.random() * 6.28, d = any ? 15 + Math.random() * 130 : 105 + Math.random() * 45, x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d;
-      const ax = Math.random() < 0.5 ? 0 : 1; // 0: walks along z
-      const line = Math.round((ax ? z : x) / B) * B + (Math.random() < 0.5 ? -1 : 1) * (RW + 0.8 + Math.random() * 1.1);
-      const s = ax ? x : z, X = ax ? s : line, Z = ax ? line : s;
-      if (X < -8 || Z < -8 || X > N * B + 8 || Z > N * B + 8 || this.city.pointBlocked(X, Z, 1)) continue;
-      const cell = ((s % B) + B) % B; if (cell < RW + 2 || cell > B - RW - 2) continue;
-      if (this.city.hitsDiag(X - 1, Z - 1, X + 1, Z + 1, RW)) continue;
-      if (districtOf(Math.min(N - 1, Math.max(0, Math.floor(X / B))), Math.min(N - 1, Math.max(0, Math.floor(Z / B)))) === 'harbor' && Math.random() < 0.7) continue;
-      p.ax = ax; p.line = line; p.s = s; p.dir = Math.random() < 0.5 ? -1 : 1; p.off = 0; p.live = true; p.turn = 0; return;
+    const G = this.city.graph, C = G._cells(); for (let k = 0; k < 10; k++) {
+      const a = Math.random() * 6.28, d = any ? 12 + Math.random() * 125 : 95 + Math.random() * 45, l = C.get(Math.floor((px + Math.cos(a) * d) / 80) * 4096 + Math.floor((pz + Math.sin(a) * d) / 80)); if (!l) continue; const e = l[Math.floor(Math.random() * l.length)]; if (e.deck || e.hwy || e.round || e.wild || e.bridge || e.d < 15) continue;
+      const A = G.nodes[e.a], s = 10 + Math.random() * (e.d - 12); p.e = e; p.s = s; p.side = Math.random() < 0.5 ? -1 : 1; p.line = e.hw + (e.hw < 5.6 ? 0.55 + Math.random() * 0.6 : 1 + Math.random() * 1.7); p.off = 0; p.dir = Math.random() < 0.5 ? -1 : 1; this._where(p); if (this.city.gm.road(p.x, p.z) < 0.25 || this.city.pointBlocked(p.x, p.z, hillH(p.x, p.z) + 1)) continue; if (any && Math.hypot(p.x - px, p.z - pz) < 9) continue; if (e.old && A.x > 700 && Math.random() < 0.6) continue;
+      const cast = CAST[e.q] || CAST.x; p.col = cast[Math.floor(Math.random() * cast.length)]; p.live = true; return;
     }
     p.live = false;
   }
+  _where(p) { const e = p.e, G = this.city.graph.nodes, A = G[e.a], C = G[e.b], tx = (C.x - A.x) / e.d, tz = (C.z - A.z) / e.d, o = (p.line + p.off) * p.side; p.tx = tx; p.tz = tz; p.x = A.x + tx * p.s - tz * o; p.z = A.z + tz * p.s + tx * o; }
   // ---------- knockable things ----------
   _props() {
     const c = this.city, r = mulberry(31);
     for (const nd of c.graph.nodes) { // bins and paper boxes on the corners, cones at the harbor
-      if (nd.j < 0 || r() < 0.35) continue; const sx = r() < 0.5 ? -1 : 1, sz = r() < 0.5 ? -1 : 1, x = nd.x + sx * (RW + 1 + r() * 5), z = nd.z + sz * (RW + 1.2);
-      if (c.pointBlocked(x, z, 0.5) || c.hitsDiag(x - 1, z - 1, x + 1, z + 1, RW)) continue; c.props.push({ kind: nd.x > 700 ? 3 : r() < 0.5 ? 0 : 1, x, z, yaw: Math.round(r() * 4) * 1.57 });
+      if (!nd.old || nd.j < 0 || r() < 0.35) continue; const sx = r() < 0.5 ? -1 : 1, sz = r() < 0.5 ? -1 : 1, x = nd.x + sx * (RW + 1 + r() * 5), z = nd.z + sz * (RW + 1.2);
+      if (c.pointBlocked(x, z, 0.5) || c.hitsDiag(x - 1, z - 1, x + 1, z + 1, RW) || c.gm.road(x, z) < 0.4) continue; c.props.push({ kind: nd.x > 700 ? 3 : r() < 0.5 ? 0 : 1, x, z, yaw: Math.round(r() * 4) * 1.57 });
     }
     const paint = (g, cr, cg, cb) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).map((_, i) => [cr, cg, cb][i % 3]), 3)); g.deleteAttribute('uv'); return g; };
     const geos = [
@@ -102,6 +76,7 @@ export class Street {
     this.flying = [];
     // lamp posts and signal masts give way too
     c.lamps.forEach((l, k) => { if (!l.hw) this.posts.push({ x: l.x, z: l.z, y: l.y, yaw: l.rot, idx: k, meshes: c.lampMesh }); });
+    for (const L of c.quarters.lampSets) L.list.forEach((l, k) => this.posts.push({ x: l.x, z: l.z, y: l.y, yaw: l.rot, idx: k, meshes: L.meshes }));
     this.postCell = new Map(); this.posts.forEach((p) => { const k = Math.floor(p.x / 20) * 999 + Math.floor(p.z / 20); (this.postCell.get(k) || this.postCell.set(k, []).get(k)).push(p); }); this.fallen = [];
     this.cell = new Map(); c.props.forEach((p) => { const k = Math.floor(p.x / 20) * 999 + Math.floor(p.z / 20); (this.cell.get(k) || this.cell.set(k, []).get(k)).push(p); });
   }
@@ -136,7 +111,7 @@ export class Street {
   }
   // ---------- steam ----------
   _steam() {
-    const r = mulberry(12), pts = []; for (const nd of this.city.graph.nodes) if (nd.j >= 0 && r() < 0.3) pts.push([nd.x + (r() - 0.5) * 30, nd.z + (r() < 0.5 ? 1 : -1) * (12 + r() * 14)]);
+    const r = mulberry(12), pts = []; for (const nd of this.city.graph.nodes) if (nd.old && nd.j >= 0 && r() < 0.3) pts.push([nd.x + (r() - 0.5) * 30, nd.z + (r() < 0.5 ? 1 : -1) * (12 + r() * 14)]);
     const n = pts.length * 5, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const a = new Float32Array(n * 4); pts.forEach(([x, z], i) => { for (let k = 0; k < 5; k++) a.set([x, hillH(x, z), z, k / 5 + i * 0.17], (i * 5 + k) * 4); });
     g.setAttribute('aO', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
@@ -155,28 +130,23 @@ export class Street {
     if (this.lightT <= 0) {
       this.lightT = 0.2;
       const on = [[3.4, 0.12, 0.06], [3.2, 1.5, 0.1], [0.12, 2.6, 0.9]];
-      this.heads.forEach((h, k) => { const s = lightFor(h.i, h.j, h.ns, this.t); [0, 1, 2].forEach((l) => { const c = on[l], q = s === l ? 1 : 0.03; this.lampM[l].setColorAt(k, COL.setRGB(c[0] * q, c[1] * q, c[2] * q)); }); });
+      this.heads.forEach((h, k) => { const s = lightFor(h.nd, h.dx, h.dz, this.t); [0, 1, 2].forEach((l) => { const c = on[l], q = s === l ? 1 : 0.03; this.lampM[l].setColorAt(k, COL.setRGB(c[0] * q, c[1] * q, c[2] * q)); }); });
       this.lampM.forEach((m) => (m.instanceColor.needsUpdate = true));
     }
     // people
-    const umb = wx.rain > 0.12;
-    this.people.forEach((p, i) => {
-      if (!p.live) { this._spawnPerson(p, px, pz, false); if (!p.live) { M.compose(V.set(0, -50, 0), Q, ONE); this.pm.setMatrixAt(i, M); this.um.setMatrixAt(i, M); return; } }
-      const x = p.ax ? p.s : p.line + p.off, z = p.ax ? p.line + p.off : p.s;
-      if (Math.abs(x - px) + Math.abs(z - pz) > 230) { p.live = false; }
-      let scare = 0;
-      for (const c of cars) { const dx = x - c.pos.x, dz = z - c.pos.z, d2 = dx * dx + dz * dz; if (d2 < 150 && c.speed > 6) { const d = Math.sqrt(d2) || 1, to = (c.vel.x * dx + c.vel.z * dz) / (d * c.speed); if (d < 3.2 || to > 0.55) { scare = 1; const lat = p.ax ? dz : dx; p.push = Math.sign(lat || 1); } } }
-      if (scare) { const o = p.off + p.push * dt * 7; const X = p.ax ? p.s : p.line + o, Z = p.ax ? p.line + o : p.s; if (Math.abs(o) < 6 && !this.city.pointBlocked(X, Z, 1)) p.off = o; else p.s += p.dir * dt * 6; }
-      else p.off *= 1 - Math.min(1, dt * 0.5);
-      const cell = ((p.s % B) + B) % B, stop = p.talk && !scare; if (!stop) { p.s += p.dir * (p.sp + scare * 4 + (umb && !p.umb ? 1.6 : 0)) * dt; if ((cell < RW + 1.4 && p.dir < 0) || (cell > B - RW - 1.4 && p.dir > 0)) p.dir *= -1; }
-      const close = this.cam && Math.abs(this.cam.x - x) < 3 && Math.abs(this.cam.z - z) < 3 && this.cam.y < 6; // nobody walks into the lens
-      const run = scare ? 1.6 : umb && !p.umb ? 1.35 : 1; p.ph += dt * (stop ? 0 : 6.5 * p.sp * run); this.pw[i * 2] = p.ph; this.pw[i * 2 + 1] = stop ? 0 : run;
-      const wantYaw = p.ax ? (p.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (p.dir > 0 ? 0 : Math.PI);
-      Q.setFromAxisAngle(UP, stop ? i * 2.4 : wantYaw); M.compose(V.set(x, hillH(x, z) - (close ? 60 : 0), z), Q, ONE.setScalar(p.h)); this.pm.setMatrixAt(i, M);
-      if (umb && p.umb) this.um.setMatrixAt(i, M); else { M.compose(V.set(0, -50, 0), Q, ONE); this.um.setMatrixAt(i, M); }
-    });
-    ONE.setScalar(1);
-    this.pm.instanceMatrix.needsUpdate = this.um.instanceMatrix.needsUpdate = true; this.pm.geometry.attributes.aW.needsUpdate = true;
+    const umb = wx.rain > 0.12, cm = this.cam || cars[0].pos, O = this._o, PP = this.paper; PP.begin();
+    for (const p of this.people) {
+      if (!p.live) { if ((p.wait = (p.wait || 0) - dt) > 0) continue; this._spawnPerson(p, px, pz, false); if (!p.live) { p.wait = 1 + Math.random() * 3; continue; } }
+      if (Math.abs(p.x - px) + Math.abs(p.z - pz) > 220) { p.live = false; continue; }
+      let scare = 0; for (const c of cars) { const dx = p.x - c.pos.x, dz = p.z - c.pos.z, d2 = dx * dx + dz * dz; if (d2 < 150 && c.speed > 6 && Math.abs(c.pos.y - hillH(p.x, p.z)) < 3) { const d = Math.sqrt(d2) || 1; if (d < 3.4 || (c.vel.x * dx + c.vel.z * dz) / (d * c.speed) > 0.55) { scare = 1; p.push = Math.sign((dx * -p.tz + dz * p.tx) * p.side) || 1; } } }
+      p.fear = scare ? 0.7 : (p.fear || 0) - dt; if (scare) { const o = p.off, s0 = p.s; p.off += p.push * dt * 7.5; this._where(p); if (Math.abs(p.off) > 6 || this.city.pointBlocked(p.x, p.z, hillH(p.x, p.z) + 1)) { p.off = o; p.s = s0 + p.dir * dt * 6; } } else p.off *= 1 - Math.min(1, dt * 0.5);
+      const stop = p.talk && !scare, run = scare ? 2.2 : umb && !p.umb ? 1.5 : 1; if (!stop) { const s0 = p.s; p.s += p.dir * p.sp * run * (scare ? 2 : 1) * dt; this._where(p); if (p.s < 2 || p.s > p.e.d - 2 || (!scare && this.city.gm.road(p.x, p.z) < 0.2)) { p.s = s0; const a = p.dir > 0 ? p.e.b : p.e.a, q = this.city.graph.adj[a]; if (q.length === 2 && this.city.graph.nodes[a].bend) { const e = (q[0].e === p.e ? q[1] : q[0]).e, on = e.a === a; if (!e.deck) { if (on !== p.dir > 0) p.side *= -1; p.e = e; p.dir = on ? 1 : -1; p.s = on ? 2.1 : e.d - 2.1; } else p.dir *= -1; } else p.dir *= -1; } this._where(p); }
+      if (Math.abs(cm.x - p.x) < 2.6 && Math.abs(cm.z - p.z) < 2.6 && cm.y < hillH(p.x, p.z) + 5) continue; // nobody walks into the lens
+      p.ph += dt * (stop ? 0.7 : 5.4 * p.sp * run); const y = hillH(p.x, p.z) - 0.04, near = Math.hypot(p.x - px, p.z - pz) < 26; if (scare || p.fear > 0) { O.row = F.scared; O.flip = Math.floor(p.ph) & 1 ? 1 : -1; } else if (stop) { O.row = near && Math.floor(p.ph) % 3 ? F.wave : F.front; O.flip = p.side; } else pick(O, p.x, p.z, p.tx * p.dir, p.tz * p.dir, cm.x, cm.z, p.ph);
+      PP.add(p.x, y, p.z, p.h, p.col, O.row, O.flip, (Math.floor(p.ph) & 1 ? 0.025 : -0.025) * (scare ? 3 : 1)); if (umb && p.umb && !(p.fear > 0)) { const l = Math.hypot(cm.x - p.x, cm.z - p.z) || 1; PP.add(p.x + (cm.x - p.x) / l * 0.05, y + 0.9, p.z + (cm.z - p.z) / l * 0.05, 1.75, 19, p.br, 1, 0.03); }
+    }
+    for (const q of this.extra) { if (q.idle) { if (Math.abs(q.x - px) + Math.abs(q.z - pz) > 300) continue; q.ph += dt * 1.1; const n = Math.floor(q.ph) % 6; q.row = q.flip < 0 && n < 2 ? F.wave : F.front + (n & 1); } if (q.walk) pick(O, q.x, q.z, q.hx, q.hz, cm.x, cm.z, q.ph); else { O.row = q.row ?? F.front; O.flip = q.flip || 1; } PP.add(q.x, q.y - 0.04, q.z, q.h || 1.95, q.col, O.row, O.flip, (Math.floor(q.ph || 0) & 1 ? 0.02 : -0.02)); }
+    PP.end();
     for (let i = this.fallen.length - 1; i >= 0; i--) {
       const p = this.fallen[i], f = p.fall; f.t += dt;
       if (f.t > 5 && Math.hypot(p.x - px, p.z - pz) > 190) { this._setPost(p, 0); p.fall = null; this.fallen.splice(i, 1); continue; }

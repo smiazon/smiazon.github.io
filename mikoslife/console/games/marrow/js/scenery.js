@@ -2,7 +2,7 @@
 // by day the world behind is bright ink and paper, what you stand on is dark and solid, and only a landing place has a bare paper top.
 // By night it is printed inside out: dark behind, bright under your feet, the same paper tops.
 import { ZONES, zoneIndexAt } from './level.js';
-import { curveAt, MID, stage } from './bend.js';
+import { MID, R as R0, stage } from './bend.js';
 import { rng, clamp } from './util.js';
 
 const TAU = Math.PI * 2, P = [0, 0, 0, 0];
@@ -89,8 +89,8 @@ function hole(G, x0, x1, h, t, wOpen, tOpen, ink) { // the wall round an opening
 function tower(G, R) {
   const rowH = 3.2;
   for (let row = 0; row * rowH < 296; row++) {
-    const h = row * rowH, z = zoneIndexAt((h + 1.5) * 50), K = inkOf(h + 1.5), k = curveAt(h), half = Math.min(k > 0 ? Math.PI / k - 0.2 : 34, 46); if (z === 4) continue;
-    const cave = CAVES.find((c) => h > c.h0 - 3 && h < c.h1); const lo = cave && cave.side < 0 ? -40 : -26, hi = cave && cave.side > 0 ? 47 : 26, cw = z === 5 ? 2.6 : 3.2, n0 = Math.ceil(Math.max(-half, lo) / cw), n1 = Math.floor(Math.min(half, hi) / cw);
+    const h = row * rowH, z = zoneIndexAt((h + 1.5) * 50), K = inkOf(h + 1.5); if (z === 4) continue;
+    const cave = CAVES.find((c) => h > c.h0 - 3 && h < c.h1); const lo = cave && cave.side < 0 ? -40 : -26, hi = cave && cave.side > 0 ? 47 : 26, cw = z === 5 ? 2.6 : 3.2, n0 = Math.ceil(Math.max(-43, lo) / cw), n1 = Math.floor(Math.min(43, hi) / cw);
     for (let c = n0; c < n1; c++) {
       const x0 = MID + c * cw, x1 = x0 + cw, xm = (x0 + x1) / 2, v = R(), kind = (row * 7 + c * 3 + ((v * 3) | 0)) % 6, ink = mixI(K.wall, K.wall2, v);
       if (z === 0) {
@@ -146,7 +146,7 @@ const DEC = {
 };
 
 // ------------------------------------------------------------------ far away: rings round the tower
-function distance(F, R) { // F is flat: real places, not bent
+function distance(F, R) { // F: real places in the world, on neither the tube nor the sheet
   const ring = (r, a, y) => [Math.sin(a) * r, y, Math.cos(a) * r - 14], big = F;
   const hills = (r, base, amp, f, ink, dep) => { const N = 140; for (let i = 0; i < N; i++) { const a = i / N * TAU, b = (i + 1) / N * TAU, y = (t) => base + Math.sin(t * f) * amp + Math.sin(t * f * 2.7 + 1) * amp * 0.45 + Math.sin(t * f * 7 + 2) * amp * 0.1; big.quad(ring(r, a, dep), ring(r, b, dep), ring(r, b, y(b)), ring(r, a, y(a)), ink); } };
   const D = DAY; hills(150, 15, 6, 3, [0.62, 0.62, 0, 0], -30); hills(112, 9, 5, 4, [1, 1, 0, 0], -30); hills(82, 4.5, 3.4, 5, [1, 1, 1, 1], -30);
@@ -180,16 +180,17 @@ function near(G, R) {
   G.kind = 0;
 }
 
-export function buildScenery(W, G, F, L) {
+export function buildScenery(W, G, F, L, B, E) { // E the ground, G the tube, L the sheet with shadows, B the sheet without, F far away
   const R = rng(4711); CAVES = W.regions.map((r) => ({ x0: r.x0 / 50, x1: r.x1 / 50, h0: r.h0 / 50, h1: r.h1 / 50, side: r.side }));
-  G.wob = 0.07; tower(G, R); G.wob = 0.06;
-  for (const p of W.polys) { if (p.kind === 'wall') sideWall(G, p, R); else if (p.kind === 'ground' || p.crack) continue; else { L.wob = 0.05; solid(L, p, inkOf(p.top / 50 + 0.1), R); } }
-  // the ground: a mound with a cut front, as on the poster
-  for (let i = -36; i < 60; i += 2) { const K = DAY; L.quad([i, 0, 2.2], [i + 2, 0, 2.2], [i + 2, 0, -30], [i, 0, -30], [0, 0.42, 0, 0.16]); L.quad([i, 0, 2.2], [i + 2, 0, 2.2], [i + 2, -0.25, 2.3], [i, -0.25, 2.3], [1, 1, 0, 0]); L.quad([i, -0.25, 2.3], [i + 2, -0.25, 2.3], [i + 2, -16, 6], [i, -16, 6], K.dark); }
-  for (const d of W.decor) DEC[d.type] && DEC[d.type](d.type === 'chains' || d.type === 'vines' ? G : L, d, inkOf(d.h / 50 + 0.1), R);
+  G.wob = 0.07; tower(G, R); G.wob = 0.06; B.wob = 0.06;
+  for (const p of W.polys) { if (p.kind === 'wall') sideWall(B, p, R); else if (p.kind === 'ground' || p.crack) continue; else { L.wob = 0.05; solid(L, p, inkOf(p.top / 50 + 0.1), R); } }
+  E.wob = 0.05; // the ground: a mound with a cut front, as on the poster
+  // round like the tube, and wide enough to be under your feet wherever the sheet touches it
+  for (let i = -36; i < 60; i += 2) { const K = DAY, f = 7; E.quad([i, 0, f], [i + 2, 0, f], [i + 2, 0, -R0], [i, 0, -R0], [0, 0.42, 0, 0.16]); E.quad([i, 0, f], [i + 2, 0, f], [i + 2, -0.25, f + 0.1], [i, -0.25, f + 0.1], [1, 1, 0, 0]); E.quad([i, -0.25, f + 0.1], [i + 2, -0.25, f + 0.1], [i + 2, -16, f + 4], [i, -16, f + 4], K.dark); }
+  for (const d of W.decor) DEC[d.type] && DEC[d.type](d.type === 'chains' || d.type === 'vines' ? B : L, d, inkOf(d.h / 50 + 0.1), R);
   { const m = 26, K = [1, 1, 1, 1], pts = []; for (let i = 0; i <= 40; i++) pts.push([MID - 26 + i * 1.3, 0.05 + 0.55 * Math.sin(i * 0.31 + 0.6) * Math.min(1, Math.abs(i - 17) / 9)]); // the hill of the title
     for (let i = 0; i < 40; i++) { const a = pts[i], b = pts[i + 1]; G.quad([a[0], a[1], m + 1.6], [b[0], b[1], m + 1.6], [b[0], b[1] - 0.3, m - 9], [a[0], a[1] - 0.3, m - 9], K); G.quad([a[0], -14, m + 2.4], [b[0], -14, m + 2.4], [b[0], b[1], m + 1.6], [a[0], a[1], m + 1.6], K); }
     stage.d = m; for (let i = 0; i < 13; i++) { const x = i < 11 ? -3.4 + i * 0.62 + R() * 0.4 : 8.4 + (i - 11) * 0.7, d = -0.8 - R() * 4.5, f = i % 3; flower(G, x, -0.4, d, 0.9 + R() * 2, 0.34 + R() * 0.2, f ? DAY.b : [1, 1, 0, 0], f ? DAY.b : [1, 1, 0, 0], R); } stage.d = 0; }
-  near(G, R); F.big = true; F.wob = 0; distance(F, R);
+  near(B, R); F.big = true; F.wob = 0; distance(F, R);
 }
 export { solid as cutSolid, DAY, NIGHT, P as PAPER };

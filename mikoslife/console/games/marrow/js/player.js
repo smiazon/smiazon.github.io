@@ -1,5 +1,5 @@
 // MARROW SPRING: the skeleton and its pogo. Two keys to lean, one to coil. It never stops bouncing on its own.
-// Units are px on the unrolled climb (50 px = 1 m), y down. space.js bends all of it round the tower for the eye.
+// Units are px on the unrolled climb (50 px = 1 m), y down. bend.js stands it up in front of the tower for the eye.
 import { G, gravityAt } from './level.js';
 import { clamp, wrapAngle, ik, lerp } from './util.js';
 

@@ -7,6 +7,7 @@
 // ============================================================================
 import { THREE, scene } from './core.js';
 import { heightAt } from './world.js';
+import { MASKX } from './roomclip.js';
 const NMAX = 1400, STEP = 1.2;
 const VS = `attribute vec3 aS;varying vec3 vS;varying float vD;void main(){vS=aS;vec4 m=modelViewMatrix*vec4(position,1.0);vD=-m.z;gl_Position=projectionMatrix*m;}`;
 const FS = `uniform float uT,uK,uS,uL,uE,uD,uN;uniform vec3 uA,uB;varying vec3 vS;varying float vD;
@@ -14,9 +15,14 @@ float h(float n){return fract(sin(n)*43758.5453);}float n1(float x){float i=floo
 void main(){float a=vS.y,s=vS.x;float w=0.0;for(int i=0;i<4;i++){float q=float(i);float c=(n1(s*0.16+q*17.0-uT*0.35)-0.5)*1.25;float d=abs(a-c);w+=exp(-d*d*(60.0-q*8.0))*(0.55+0.45*sin(s*0.5-uT*2.6+q*1.7));}
  float edge=1.0-smoothstep(0.55,1.0,abs(a)),soft=exp(-a*a*3.2)*0.24;float near=smoothstep(uS+0.4,uS+3.5,s),end=1.0-smoothstep(uL-uE,uL,s);
  float run=0.7+0.5*pow(0.5+0.5*sin(s*0.09-uT*1.5),6.0);float g=(w*0.55+soft)*edge*near*end*run*uK;
- vec3 c=mix(uA,uB,clamp(w*0.7,0.0,1.0));float o=min(g*1.5,0.92)*uD;gl_FragColor=vec4(mix(c*g*1.25,(uN>0.5?vec3(3.6,3.3,2.5):c*vec3(1.15,0.78,0.42))*o,uD),o);}`;
+ vec3 c=mix(uA,uB,clamp(w*0.7,0.0,1.0));float o=min(g*2.1,0.96)*uD;if(uN>0.5){float on=min(g*1.7,0.95);gl_FragColor=vec4(vec3(mix(1.6,3.8,uD))*on,on);return;}/* (2026-12-27, the owner: "the sniffing lines, they should be white": white over whatever lies under it, at every hour, in the blue and orange looks) */gl_FragColor=vec4(mix(c*g*1.6,c*vec3(1.35,0.9,0.45)*o,uD),o);}`;
+/* in the two-ink looks (2026-12-27, the owner: "the sniffing lines, they should be white") only what stands in the mask of figures stays white: the strands go into it, cut clean */
+const FM = FS.replace('vec3 c=mix(uA,uB', 'if((w*0.75+soft*0.4)*edge*near*end*run*uK<0.24)discard;gl_FragColor=vec4(1.0,0.0,0.0,1.0);return;vec3 c=mix(uA,uB');
 export function makeRibbon(o) {
-  const R = { mesh: null, seg: [], len: 0 };
+  const R = { mesh: null, seg: [], len: 0 }; let MS = null;
+  MASKX.push((ren, cam) => { const b = R.mesh; if (!b || !b.visible || b.material.uniforms.uN.value < 0.5 || b.material.uniforms.uK.value < 0.05) return;
+    if (!MS) { MS = new THREE.Scene(); MS.matrixWorldAutoUpdate = false; const q = new THREE.Mesh(b.geometry, new THREE.ShaderMaterial({ uniforms: b.material.uniforms, vertexShader: VS, fragmentShader: FM, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); q.frustumCulled = false; MS.add(q); }
+    ren.render(MS, cam); });
   function mesh() { if (R.mesh) return R.mesh; const g = new THREE.BufferGeometry(), I = new Uint32Array((NMAX - 1) * 6);
     for (let i = 0; i < NMAX - 1; i++) { const a = i * 2, k = i * 6; I[k] = a; I[k + 1] = a + 1; I[k + 2] = a + 2; I[k + 3] = a + 1; I[k + 4] = a + 3; I[k + 5] = a + 2; }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NMAX * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(NMAX * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.setDrawRange(0, 0);

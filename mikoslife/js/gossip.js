@@ -11,6 +11,7 @@ import { talk, events, dog, birds, cats, critters } from './actors.js';
 import { FAUNA } from './fauna.js';
 import { CLK } from './daytime.js';
 import { streetAt, SPOTS } from './world.js';
+import { factLine } from './wildfacts.js';
 
 const KEY = 'miko.gossip.v1', G = { legend: 0, grow: {}, told: {}, drops: {}, barks: 0 };
 try { Object.assign(G, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -90,7 +91,7 @@ function lineFor(a) { const x = a.p.pos.x, z = a.p.pos.z, P = [];
   const R = []; for (const id in DEEDS) { const e = doneOf(id); if (!e) continue; const D = DEEDS[id], L = D[e] || D.any || D.stage, far = Math.hypot(x - D.at[0], z - D.at[1]); let k = Math.floor(far / 190) + (G.grow[id] || 0); if (G.told[id] === 'own') k = Math.min(k, 1);/* (he owned it: it stops growing) */ k = Math.max(0, Math.min(3, k)); R.push({ txt: L[k], id, k }); }
   if (R.length && Math.random() < 0.5) { const r = R[Math.random() * R.length | 0]; if ((N - (HEARD.get(r.txt) ?? -99)) > 9) { HEARD.set(r.txt, ++N); return r; } }
   const q = Q(); if (q && Math.random() < 0.3) for (const id in ALIBI) if (q.QS.offered && q.QS.offered[id] && !doneOf(id) && !(q.RUN() && q.RUN().q && q.RUN().q.id === id) && (N - (HEARD.get(ALIBI[id]) ?? -99)) > 14) { HEARD.set(ALIBI[id], ++N); return { txt: ALIBI[id] }; }
-  let st = ''; try { st = streetAt(x, z) || ''; } catch (e) {} const H = HISTORY.find(h => h[0].test(st)); if (H && Math.random() < 0.3) P.push(...H[1]); if (Math.random() < 0.1) P.push(...HOT); if (!P.length) P.push(...(TURF[a.kind] || TURF.dog)); return { txt: least(P) }; }
+  let st = ''; try { st = streetAt(x, z) || ''; } catch (e) {} const H = HISTORY.find(h => h[0].test(st)); { const f = Math.random() < 0.35 && factLine(x, z, false); if (f) return { txt: f }; }/* (2026-12-27: what a guide would say of the place) */ if (H && Math.random() < 0.3) P.push(...H[1]); if (Math.random() < 0.1) P.push(...HOT); if (!P.length) P.push(...(TURF[a.kind] || TURF.dog)); return { txt: least(P) }; }
 
 const ST = { cd: 12, last: null, ask: null, askT: 0, duo: null, still: 0, dropT: 0, spots: null };
 /* where old words are kept: the warm vents, the dripping drains and the corners the rats know (world.js SPOTS), a few of them, the same ones every night */

@@ -5,7 +5,7 @@ import { Press, worldMat, instMat, hexv, U } from './riso.js';
 import { Cut } from './cut.js';
 import { buildScenery, cutSolid, inkOf, skull, longBone, PAPER as P } from './scenery.js';
 import { Batch, DARK } from './bones.js';
-import { bend, place, stage } from './bend.js';
+import { bend, place, stage, sheet, turnSheet } from './bend.js';
 import { makePose, computePose, launchSpeed, L0 } from './player.js';
 import { buildFolk } from './folk.js';
 import { clamp, lerp, smooth, rng } from './util.js';
@@ -20,13 +20,14 @@ export class View {
   constructor(canvas, world) {
     this.W = world; this.press = new Press(canvas); const S = (this.scene = this.press.scene); this.t = 0; this.calm = false;
     this.cam = { x: 6, h: 3, z: 1, yaw: 0, vx: 0 }; this.slip = 0; this.zi = 0; this.zone = ZONES[0]; this.mat = worldMat(); this._m = new THREE.Matrix4(); this._v = new THREE.Vector3(); this._f = new THREE.Vector3(); this._r = new THREE.Vector3(); this._o = new THREE.Vector3(); this._b = {};
-    const G1 = new Cut(12), L = new Cut(12), F = new Cut(40, true); buildScenery(world, G1, F, L);
-    for (const m of G1.meshes(this.mat)) S.add(m); for (const m of L.meshes(this.mat)) { m.userData.cast = true; S.add(m); } for (const m of F.meshes(this.mat)) { m.renderOrder = -1; S.add(m); }
+    const G1 = new Cut(12, true), L = new Cut(12), B = new Cut(12), F = new Cut(40), E = new Cut(99, true); buildScenery(world, G1, F, L, B, E); this.ground = E.one(this.mat); S.add(this.ground);
+    for (const m of G1.meshes(this.mat)) S.add(m); for (const m of L.meshes(this.mat)) { m.userData.cast = true; this.onSheet(m); } for (const m of B.meshes(this.mat)) this.onSheet(m); for (const m of F.meshes(this.mat)) { m.renderOrder = -1; S.add(m); }
     this.me = new Batch(S, 'me', 20); this.them = new Batch(S, 'them', 10); this.pose2 = makePose(); this.pose3 = makePose(); this.poseE = makePose(); this.frag = {};
     this._things(S); this._parts(S); this._ribbon(S); this.labels = new Map(); this.folk = buildFolk(world, this); this._arc = [];
   }
-  solo(fn, cast = true) { const c = new Cut(99, true); c.wob = 0.03; fn(c); const m = c.one(this.mat); m.userData.cast = cast; m.visible = false; this.scene.add(m); return m; }
-  bent(fn, cast = true) { const c = new Cut(99); c.wob = 0.05; fn(c); const m = c.one(this.mat); m.userData.cast = cast; this.scene.add(m); return m; }
+  onSheet(m) { m.matrixAutoUpdate = false; m.matrix = sheet.m; this.scene.add(m); return m; } // shares the matrix of the board, so all of it turns as one
+  solo(fn, cast = true) { const c = new Cut(99); c.wob = 0.03; fn(c); const m = c.one(this.mat); m.userData.cast = cast; m.visible = false; this.scene.add(m); return m; }
+  bent(fn, cast = true) { const c = new Cut(99); c.wob = 0.05; fn(c); const m = c.one(this.mat); m.userData.cast = cast; return this.onSheet(m); }
   put(m, x, h, d, rot = 0, sx = 1, sy = sx, sz = sx) { place(m.matrix.elements, x, h, d, rot, sx, sy, sz); m.matrixWorldNeedsUpdate = true; m.visible = true; }
   near(x, h, r = 24) { return Math.abs(h - this.cam.h) < r * 0.6 && Math.abs(x - this.cam.x) < r; }
 
@@ -35,7 +36,7 @@ export class View {
     const W = this.W, R = rng(5);
     this.bells = W.bells.map((b) => { const K = inkOf(b.standH / 50 + 0.1), m = this.solo((c) => { const prof = [[0.62, -0.72], [0.52, -0.5], [0.4, -0.1], [0.34, 0.2], [0.2, 0.38], [0.02, 0.42]]; for (let i = 0; i + 1 < prof.length; i++) c.tube([[0, prof[i][1], 0, prof[i][0]], [0, prof[i + 1][1], 0, prof[i + 1][0]]], 12, i ? [1, 1, 0, 0.55] : P, false); c.ball(0, -0.78, 0, 0.15, 0.15, 0.15, K.b, 7, 5); c.tube([[0, 0.4, 0, 0.05], [0, 0.85, 0, 0.05]], 5, K.b); }); return { b, m, x: b.x / 50, h: b.h / 50 }; });
     this.caps = W.polys.filter((p) => p.kind === 'mush').map((p) => { const w = p.hw / 50, K = inkOf(p.top / 50 + 0.1); return { p, x: p.cx / 50, h: p.top / 50, sq: 0, v: 0, m: this.solo((c) => { c.ball(0, 0, 0, w, 0.62, w * 0.8, (i) => (i < 2 ? P : [1, 1, 0, 0.35]), 18, 8, 0, 0.5); for (let i = 0; i < 7; i++) { const a = R() * 6.3, r = Math.sqrt(R()) * 0.75; c.ball(Math.cos(a) * w * r, 0.62 * Math.sqrt(1 - r * r), Math.sin(a) * w * 0.8 * r, 0.16, 0.05, 0.16, [1, 1, 0, 0], 8, 4); } c.tube([[0, -0.1, 0, w * 0.96], [0, 0.0, 0, w]], 18, K.b); c.tube([[0, -0.3, 0, 0.4], [0, -0.08, 0, w * 0.9]], 14, [0.4, 0.4, 0.3, 0.7]); }) }; });
-    this.cracks = W.cracks.map((p) => ({ p, y: 0, v: 0, m: this.bent((c) => cutSolid(c, p, inkOf(p.top / 50 + 0.1), R)) }));
+    this.cracks = W.cracks.map((p) => { const m = this.bent((c) => cutSolid(c, p, inkOf(p.top / 50 + 0.1), R)); m.matrix = new THREE.Matrix4(); return { p, y: 0, v: 0, m }; });
     this.relics = W.bones.map((b) => ({ b, x: b.x / 50, h: b.h / 50 + 1.45 }));
     this.prints = W.prints.map((p) => { const m = this.solo((c) => { c.tube(Array.from({ length: 21 }, (_, i) => [Math.cos(i / 20 * 6.2832) * 0.36, Math.sin(i / 20 * 6.2832) * 0.36, 0, 0.045]), 5, [1, 1, 1, 1], false); c.box(-0.6, 0.6, -0.035, 0.035, -0.03, 0.03, [1, 1, 1, 1]); c.box(-0.035, 0.035, -0.6, 0.6, -0.03, 0.03, [1, 1, 1, 1]); c.disc(0, 0, -0.02, 0.34, 0.34, P, 20); c.disc(0, 0, 0.05, 0.13, 0.13, [1, 1, 0, 0], 12); }, false); return { p, m, x: p.x / 50, h: p.h / 50 }; });
     this.moss = W.moss.map((m) => { const x1 = m.x1 / 50, x2 = m.x2 / 50, h = m.h / 50; return { m, x: (x1 + x2) / 2, h, g: this.bent((c) => { c.swing(0.09, h, () => { for (let x = x1; x < x2; x += 0.13) { const t = 0.2 + R() * 0.32, d = -1 + R() * 2.2; c.tri([x - 0.05, h, d], [x + 0.07, h, d], [x + (R() - 0.5) * 0.14, h + t, d], [1, 1, 0, 0]); if (R() < 0.18) c.disc(x, h + t + 0.06, d, 0.08, 0.08, P, 7); } }); }, false) }; });
@@ -44,7 +45,7 @@ export class View {
     this.heart = this.solo((c) => { for (const s of [-1, 1]) c.ball(s * 0.62, 0.45, 0, 0.92, 0.92, 0.7, (i) => (i < 2 ? P : [1, 1, 0, 0.2]), 12, 9); c.slab([[-1.42, 0.2], [1.42, 0.2], [0.75, -0.9], [0, -1.6], [-0.75, -0.9]], -0.55, 0.62, [1, 1, 0, 0.2]); for (const [x, a] of [[-0.3, 0.2], [0.35, -0.25]]) c.tube([[x, 1.1, 0, 0.26], [x + a, 1.9, 0, 0.22]], 7, [0.6, 1, 0.4, 0.9]); });
     this.post = new THREE.Mesh(new THREE.BufferGeometry(), null); // water: printed over whatever is under it
     const w = W.waters[0], c = new Cut(999); c.wob = 0; const a = w.x0 / 50, b = w.x1 / 50, y = w.h1 / 50, l = w.h0 / 50; for (let x = a; x < b; x += 1) { c.quad([x, l, 1.3], [x + 1, l, 1.3], [x + 1, y, 1.3], [x, y, 1.3], P); c.quad([x, y, 1.3], [x + 1, y, 1.3], [x + 1, y, -2.5], [x, y, -2.5], P); }
-    const wm = instMat('print'); wm.vertexShader = 'uniform float uT; varying float vF; void main(){ vec3 p = position; p.y += sin(p.x * 1.4 + uT * 1.6 + p.z) * .06; vF = p.y; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }'; wm.fragmentShader = `varying float vF; uniform float uT; void main(){ float t = .34 + .3 * step(.82, fract(vF * .9 + sin(uT * .4) * .2)) * step(vF, ${(y - 0.35).toFixed(2)}); gl_FragColor = vec4(t, 0., 0., 0.); }`; wm.depthWrite = false; wm.side = THREE.DoubleSide; this.water = c.one(wm); this.water.renderOrder = 60; S.add(this.water);
+    const wm = instMat('print'); wm.vertexShader = 'uniform float uT; varying float vF; void main(){ vec3 p = position; p.y += sin(p.x * 1.4 + uT * 1.6 + p.z) * .06; vF = p.y; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.); }'; wm.fragmentShader = `varying float vF; uniform float uT; void main(){ float t = .34 + .3 * step(.82, fract(vF * .9 + sin(uT * .4) * .2)) * step(vF, ${(y - 0.35).toFixed(2)}); gl_FragColor = vec4(t, 0., 0., 0.); }`; wm.depthWrite = false; wm.side = THREE.DoubleSide; this.water = c.one(wm); this.water.renderOrder = 60; this.onSheet(this.water);
   }
   bump(poly) { const c = this.caps.find((q) => q.p === poly); if (c) c.v = -7; }
 
@@ -107,8 +108,8 @@ export class View {
     const c = document.createElement('canvas'), g = c.getContext('2d'), f = 64, lines = []; g.font = `700 ${f}px ${hand}`; const ws = text.split(' '); let bi = 0, bw = g.measureText(text).width; if (bw > 640) for (let i = 1; i < ws.length; i++) { const q = Math.max(g.measureText(ws.slice(0, i).join(' ')).width, g.measureText(ws.slice(i).join(' ')).width) - (/[.?]$/.test(ws[i - 1]) ? 90 : 0); if (q < bw) { bw = q; bi = i; } } if (bi) lines.push(ws.slice(0, bi).join(' ')); lines.push(ws.slice(bi).join(' '));
     const tw = Math.max(...lines.map((q) => g.measureText(q).width)), w = Math.ceil(tw + 110), t = Math.ceil(lines.length * f * 1.08 + 66); c.width = w; c.height = t; const R = rng(text.length * 77 + 5); g.fillStyle = '#000'; g.beginPath(); for (let i = 0; i <= 16; i++) g.lineTo(6 + i / 16 * (w - 12), 8 + R() * 9); for (let i = 0; i <= 5; i++) g.lineTo(w - 6 - R() * 14, 10 + i / 5 * (t - 20)); for (let i = 16; i >= 0; i--) g.lineTo(6 + i / 16 * (w - 12), t - 8 - R() * 9); for (let i = 5; i >= 0; i--) g.lineTo(6 + R() * 14, 10 + i / 5 * (t - 20)); g.fill();
     g.fillStyle = '#0f0'; g.font = `700 ${f}px ${hand}`; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach((q, i) => { g.fillText(q, w / 2, 34 + f * 0.56 + i * f * 1.08); g.lineWidth = 2; g.strokeStyle = '#0f0'; g.strokeText(q, w / 2, 34 + f * 0.56 + i * f * 1.08); });
-    const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4; tex.colorSpace = THREE.NoColorSpace; const s = size / 24 * 0.0098, nx = 10, pg = new THREE.PlaneGeometry(w * s, t * s, nx, 1), pos = pg.attributes.position, rot = (R() - 0.5) * 0.07; for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i), q = bend(x + px * Math.cos(rot) - py * Math.sin(rot), h + px * Math.sin(rot) + py * Math.cos(rot), d, this._b); pos.setXYZ(i, q.x, q.y, q.z); }
-    const m = new THREE.Mesh(pg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { t: { value: tex }, k: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform sampler2D t; uniform float k; varying vec2 vUv; void main(){ vec4 c = texture2D(t, vUv); if (c.a < .5 || vUv.x > k) discard; gl_FragColor = vec4(0., smoothstep(.3, .7, c.g), 0., 1.); }' })); m.geometry.computeBoundingSphere(); m.renderOrder = 8; this.scene.add(m);
+    const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4; tex.colorSpace = THREE.NoColorSpace; const s = size / 24 * 0.0098, pg = new THREE.PlaneGeometry(w * s, t * s), pos = pg.attributes.position, rot = (R() - 0.5) * 0.07; for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i); pos.setXYZ(i, x + px * Math.cos(rot) - py * Math.sin(rot), h + px * Math.sin(rot) + py * Math.cos(rot), d); }
+    const m = new THREE.Mesh(pg, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { t: { value: tex }, k: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }', fragmentShader: 'uniform sampler2D t; uniform float k; varying vec2 vUv; void main(){ vec4 c = texture2D(t, vUv); if (c.a < .5 || vUv.x > k) discard; gl_FragColor = vec4(0., smoothstep(.3, .7, c.g), 0., 1.); }' })); m.geometry.computeBoundingSphere(); m.renderOrder = 8; this.onSheet(m);
     l = { m, tex, text, x, h, w: w * s, t: t * s, want: 1, k: 0 }; this.labels.set(id, l); return l;
   }
   _labels(dt, S) {
@@ -121,15 +122,18 @@ export class View {
   // ------------------------------------------------ the camera: on rails, never yours to turn
   follow(S, dt, snap = false) {
     const p = S.player, c = this.cam, route = this.W.route; let next = null, best = 1e9; const foot = p.lastGroundH; for (const r of route) if (r.h > foot + 30 && r.h - foot < 1050 && r.h < best) { const dx = Math.abs((r.x1 + r.x2) / 2 - p.x); if (dx < 760) { best = r.h; next = r; } }
-    const rise = next ? (next.h - foot) / 50 : 4, low = p.h > 15000, reg = regionAt(p.x, p.h), big = rise > 9 ? 1.2 : low ? 1.26 : reg && reg.id === 'orrery' ? 1.22 : 1;
+    const rise = next ? (next.h - foot) / 50 : 4, low = foot > 15000, reg = regionAt(p.x, foot), big = rise > 9 ? 1.2 : low ? 1.26 : reg && reg.id === 'orrery' ? 1.22 : 1;
     let tx = p.x / 50 + clamp(p.vx * 0.0026, -2.4, 2.4), th = -p.y / 50 + 1.7; if (next && !p.crumpled) { tx += clamp((next.x1 + next.x2) / 100 - tx, -4.2, 4.2) * 0.34; th = Math.max(th, Math.min(th + 2.6, (foot / 50 + rise * 0.5 + 0.9))); }
     if (p.vy > 700 && p.state === 'air') th -= clamp((p.vy - 700) / 170, 0, 5.4);
     if (p.h < 500) th = Math.max(th, 3.9); const fast = p.vy > 900 ? 8 : 4.2; if (snap) { c.x = tx; c.h = th; c.z = big; c.yaw = 0; return; }
-    c.x = lerp(c.x, tx, 1 - Math.exp(-dt * 3.4)); c.h = lerp(c.h, th, 1 - Math.exp(-dt * fast)); c.z = lerp(c.z, big, 1 - Math.exp(-dt * 1.4)); c.yaw = 0.13 * Math.sin(c.h * 0.05) + clamp((c.x - 16) * 0.006, -0.1, 0.1);
+    c.x = lerp(c.x, tx, 1 - Math.exp(-dt * 3.4)); c.h = lerp(c.h, th, 1 - Math.exp(-dt * fast)); c.z = lerp(c.z, big, 1 - Math.exp(-dt * 1.4)); c.yaw = 0;
   }
   _aimCamera() {
-    stage.d = this.stageD || 0; const c = this.cam, cam = this.press.cam, D = D0 * c.z * (this.press.w / this.press.h < 1.45 ? 1.45 / Math.max(0.7, this.press.w / this.press.h) : 1), q = bend(c.x, c.h, 0, this._b), a = q.a + c.yaw, y = c.h + (c.up ?? 7.4); this._f.set(q.x, c.h, q.z); this._r.set(Math.cos(q.a), 0, -Math.sin(q.a)); this._o.set(Math.sin(q.a), 0, Math.cos(q.a));
-    cam.position.set(q.x + Math.sin(a) * D, y, q.z + Math.cos(a) * D); this._v.set(q.x, c.h, q.z); if (c.shift) { this._v.addScaledVector(this._r, c.shift); cam.position.addScaledVector(this._r, c.shift); } cam.lookAt(this._v); cam.updateMatrixWorld(); stage.d = 0; return a;
+    stage.d = this.stageD || 0; const c = this.cam; turnSheet(stage.d ? 19 : c.x); const cam = this.press.cam, D = D0 * c.z * (this.press.w / this.press.h < 1.45 ? 1.45 / Math.max(0.7, this.press.w / this.press.h) : 1), q = bend(c.x, c.h, 0, this._b), a = q.a + c.yaw, up = c.up ?? 7.4, y = c.h + up; this._f.set(q.x, c.h, q.z); this._r.set(Math.cos(q.a), 0, -Math.sin(q.a)); this._o.set(Math.sin(q.a), 0, Math.cos(q.a));
+    cam.position.set(q.x + Math.sin(a) * D, y, q.z + Math.cos(a) * D); this._v.set(q.x, c.h, q.z); if (c.shift) { this._v.addScaledVector(this._r, c.shift); cam.position.addScaledVector(this._r, c.shift); } 
+    // It stands higher than you but looks level, and the lens is pushed down instead, like a camera for photographing buildings: every upright stays upright
+    this._v.y = y; cam.lookAt(this._v); cam.updateMatrixWorld(); const e = cam.projectionMatrix.elements; e[9] = -e[5] * up / D; { const k = stage.d ? 0.72 : 1; this.ground.matrix.makeScale(k, 1, k).setPosition(0, 0, 14 * (k - 1)); } // a smaller hill on the poster, clear of the words
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); stage.d = 0; return a;
   }
   toScreen(x, h, d = 0) { const q = bend(x, h, d, this._b); this._v.set(q.x, q.y, q.z).project(this.press.cam); return this._v; }
 
@@ -151,7 +155,7 @@ export class View {
     // things
     for (const b of this.bells) if (this.near(b.x, b.h, 26)) this.put(b.m, b.x, b.h + 0.42 + 0.3, -1.1, b.b.swing * 0.8, b.b.rung ? 1.06 : 1); else b.m.visible = false;
     for (const q of this.caps) { q.v += (-q.sq * 300 - q.v * 9) * dt; q.sq = clamp(q.sq + q.v * dt, -0.6, 0.6); if (this.near(q.x, q.h, 26)) this.put(q.m, q.x, q.h - 0.62, 0, Math.sin(this.t * 1.3 + q.x) * 0.02, 1 - q.sq * 0.35, 1 + q.sq, 1 - q.sq * 0.35); else q.m.visible = false; }
-    for (const q of this.cracks) { const k = q.p; if (!this.near((k.x1 + k.x2) / 100, k.top / 50, 40)) { q.m.visible = false; continue; } let y = 0, x = 0; if (k.fuse > 0) { x = Math.sin(this.t * 60) * 0.05 * (1.6 - k.fuse); y = -0.06; q.v = 0; q.y = 0; } else if (k.gone > 0) { q.v += 26 * dt; q.y -= q.v * dt; y = q.y; } else { q.y = 0; q.v = 0; } q.m.visible = !(k.gone > 0 && (k.gone < 0.35 || y < -16)); q.m.matrix.makeTranslation(x * this._r.x, y, x * this._r.z); q.m.matrixWorldNeedsUpdate = true; }
+    for (const q of this.cracks) { const k = q.p; if (!this.near((k.x1 + k.x2) / 100, k.top / 50, 40)) { q.m.visible = false; continue; } let y = 0, x = 0; if (k.fuse > 0) { x = Math.sin(this.t * 60) * 0.05 * (1.6 - k.fuse); y = -0.06; q.v = 0; q.y = 0; } else if (k.gone > 0) { q.v += 26 * dt; q.y -= q.v * dt; y = q.y; } else { q.y = 0; q.v = 0; } q.m.visible = !(k.gone > 0 && (k.gone < 0.35 || y < -16)); q.m.matrix.makeTranslation(x, y, 0).premultiply(sheet.m); q.m.matrixWorldNeedsUpdate = true; }
     for (const q of this.prints) if (!S.stamps.includes(q.p.id) && this.near(q.x, q.h, 26)) this.put(q.m, q.x, q.h + Math.sin(this.t * 2 + q.x) * 0.1, 0.1, Math.sin(this.t * 0.8) * 0.5, 0.95); else q.m.visible = false;
     if (this.near(16, W.heart.h / 50 + 3, 40)) { const b = S.ending ? S.ending.thump || 0 : Math.max(0, Math.sin(this.t * 4)) * 0.4; this.put(this.heart, 16, W.heart.h / 50 + 3.1, -0.8, 0, 1.1 + b * 0.14); } else this.heart.visible = false;
     // skeletons

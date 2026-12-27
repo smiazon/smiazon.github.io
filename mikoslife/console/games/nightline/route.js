@@ -50,9 +50,9 @@ export class Route {
     for (let i = 0; i < n; i++) { const h = 3, a = id(i - h), b = id(i + h), ax = px[i] - px[a], az = pz[i] - pz[a], bx = px[b] - px[i], bz = pz[b] - pz[i], cr = ax * bz - az * bx, d = Math.hypot(ax, az) * Math.hypot(bx, bz) * Math.hypot(px[b] - px[a], pz[b] - pz[a]); lk[i] = d > 1e-6 ? 2 * cr / d : 0; }
   }
   /** speed allowed at every step for a car with this grip, pull and brakes. Returned array is in m/s along the racing line */
-  speeds(lat, brake, top, acc) {
-    const n = this.n, v = new Float32Array(n), st = this.step, id = this.id; for (let i = 0; i < n; i++) { let k = 0; for (let j = -1; j <= 1; j++) k = Math.max(k, Math.abs(this.lk[id(i + j)])); v[i] = Math.min(top, Math.sqrt(lat / Math.max(1e-5, k))); const q = (this.y[id(i + 2)] - 2 * this.y[i] + this.y[id(i - 2)]) / (4 * st * st); if (q < -0.002) { let bend = 0; for (let j = 0; j * st < 110; j += 2) bend = Math.max(bend, Math.abs(this.k[id(i + j)])); v[i] = Math.min(v[i], Math.sqrt((bend > 0.02 ? 9 : 16) / -q)); } }
-    const N = this.closed ? n * 2 : n; for (let q = N - 2; q >= 0; q--) { const i = id(q), j = id(q + 1); v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * brake * st)); }
+  speeds(lat, brake, top, acc, gk = null) {
+    const n = this.n, v = new Float32Array(n), st = this.step, id = this.id; for (let i = 0; i < n; i++) { let k = 0; for (let j = -1; j <= 1; j++) k = Math.max(k, Math.abs(this.lk[id(i + j)])); v[i] = Math.min(top, Math.sqrt(lat * (gk ? gk[i] : 1) / Math.max(1e-5, k))); const q = (this.y[id(i + 2)] - 2 * this.y[i] + this.y[id(i - 2)]) / (4 * st * st); if (q < -0.002) { let bend = 0; for (let j = 0; j * st < 110; j += 2) bend = Math.max(bend, Math.abs(this.k[id(i + j)])); v[i] = Math.min(v[i], Math.sqrt((bend > 0.02 ? 9 : 16) / -q)); } }
+    const N = this.closed ? n * 2 : n; for (let q = N - 2; q >= 0; q--) { const i = id(q), j = id(q + 1); v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * brake * (gk ? gk[i] : 1) * st)); }
     if (acc) for (let q = 1; q < N; q++) { const i = id(q), j = id(q - 1); v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * acc * Math.max(0.05, 1 - (v[j] / top) ** 3) * st)); }
     return v;
   }

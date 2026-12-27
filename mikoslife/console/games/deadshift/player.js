@@ -82,6 +82,7 @@ export class Player {
     let mx = enabled ? inp.moveX : 0, my = enabled ? inp.moveY : 0;
     if (this.downed) { mx *= 0.25; my *= 0.25; }
     if (enabled && inp.padUsed && inp.pressed('sprint')) this.padSprint = true;
+    if (enabled && inp.pressed('sprint')) inp.aim = false;
     const canSprint = enabled && !this.downed && my > 0.5 && this.stamina > 0.05 && this.sprintLock <= 0 && ws.adsT < 0.3 && ws.state !== 'drink';
     if (!canSprint) this.padSprint = false;
     this.sprinting = canSprint && (inp.held('sprint') || !!this.padSprint);

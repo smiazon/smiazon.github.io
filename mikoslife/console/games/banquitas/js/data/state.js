@@ -2,7 +2,7 @@
 import { S, save } from '../core/save.js';
 import { teamOf, leagueOf, clash } from './teams.js';
 import { byId, bestEleven, chemistry, teamOvr, price, quickSell, P } from './db.js';
-import { FORM, fit } from './formations.js';
+import { FORM, FEW, fit } from './formations.js';
 const HEX = /^#[0-9a-f]{6}$/i, okKit = (k, d) => { const o = { ...d }; if (k && typeof k === 'object') for (const q in d) if (typeof k[q] === 'string' && (q === 'pattern' ? /^[a-z]+$/.test(k[q]) : HEX.test(k[q]))) o[q] = k[q]; return o; };
 export const team = teamOf;
 export function kitOf(id, which) { const t = team(id); return okKit(S.data.kits[id]?.[which], t[which]); }
@@ -16,6 +16,12 @@ export function setLine(id, l) { S.data.lineups[id] = { form: l.form, eleven: l.
 export function formOf(p) { const k = (p.base || p.id) + ':' + (S.data.played + S.data.league.played); let h = 2166136261; for (const c of k) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; const v = (h >>> 3) % 100; return v < 8 ? -2 : v < 26 ? -1 : v < 66 ? 0 : v < 90 ? 1 : 2; }
 const felt = (p, add = 0) => { if (p.magic) return p; const d = add + formOf(p); if (!d) return p; const st = {}; for (const q in p.st) st[q] = Math.max(20, Math.min(99, p.st[q] + d)); return { ...p, st }; };
 export function leagueSide(id, which, opp) { const t = team(id), l = lineOf(id, opp); return { id, name: t.name, short: t.short, form: l.form, style: t.style, eleven: l.eleven.map((x) => felt(byId(x))), bench: l.bench.slice(0, 7).map((x) => felt(byId(x))), kit: kitOf(id, which), gk: t.gk }; }
+/** the few who play when it is fewer than eleven. mine: {form, ids} as picked by hand, else the best for each place */
+export function fewSide(a, n, mine) {
+  if (n >= 11) return a; const F = FEW[n].find((f) => f.id === mine?.form) || FEW[n][0], all = [...a.eleven, ...a.bench], by = new Map(all.map((p) => [p.id, p])), got = Array.isArray(mine?.ids) && mine.ids.length === n && new Set(mine.ids).size === n && mine.ids.every((i, k) => by.has(i) && (F.slots[k].pos === 'GK') === (by.get(i).pos === 'GK')) ? mine.ids.map((i) => by.get(i)) : null, used = new Set();
+  const out = got || []; if (!got) [...F.slots.keys()].sort((x, y) => (F.slots[y].pos === 'ST' ? 1 : 0) - (F.slots[x].pos === 'ST' ? 1 : 0)).forEach((i) => { const s = F.slots[i]; let best = null, bs = -1e9; for (const p of all) { if (used.has(p.id) || (p.base && used.has(p.base)) || (s.pos === 'GK') !== (p.pos === 'GK')) continue; const v = p.ovr + fit(s.pos, p.pos) * 7 + (p.magic ? (s.pos === 'ST' || (n < 4 && /W|M/.test(s.pos)) ? 300 : -200) : 0); if (v > bs) { bs = v; best = p; } } used.add(best.id); if (best.base) used.add(best.base); out[i] = best; });
+  return { ...a, n, few: F.id, slots: F.slots, eleven: out, bench: [], all };
+}
 /** the away side wears whatever can be told apart */
 export function dress(a, b, bAlt) { if (clash(a.kit, b.kit) && bAlt) b.kit = bAlt; if (clash(a.kit, b.kit)) b.kit = { ...b.kit, c1: clash(a.kit, { c1: '#f4f0e6' }) ? '#26262c' : '#f4f0e6', num: clash(a.kit, { c1: '#f4f0e6' }) ? '#f4f0e6' : '#26262c' }; return b; }
 

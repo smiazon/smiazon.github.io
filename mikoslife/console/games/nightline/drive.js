@@ -24,12 +24,12 @@ export function makeRacer(spec, look, opts = {}) {
 export function dropRacer(r) { G.scene.remove(r.model.root); r.trails.forEach((t) => t.dispose(G.scene)); const old = pool.get(r.key); if (old && old !== r.model) old.dispose(); pool.set(r.key, r.model); }
 export function clearPool() { for (const m of pool.values()) m.dispose(); pool.clear(); }
 
-export function spawnPlayer(x, z, yaw) {
+export function spawnPlayer(x, z, yaw, y) {
   const spec = CARS.find((c) => c.id === G.save.car) || CARS[0], r = makeRacer(tuned(spec, fitted(G.save, spec.id), G.world.wx.wet), lookOf(G.save, spec.id), { id: 'me.' + spec.id });
-  r.car.place(x, z, yaw, G.world.here); r.car.nitro = 0.5; return r;
+  r.car.place(x, z, yaw, G.world.here, y); r.car.nitro = 0.5; return r;
 }
-export function spawnRival(id, x, z, yaw) {
-  const rv = RIVALS[id], r = makeRacer(CARS.find((c) => c.id === rv.car), RIVAL_LOOKS[id], { id, rival: rv }); r.car.place(x, z, yaw, G.world.here); r.car.nitro = 0.5; return r;
+export function spawnRival(id, x, z, yaw, y) {
+  const rv = RIVALS[id], r = makeRacer(CARS.find((c) => c.id === rv.car), RIVAL_LOOKS[id], { id, rival: rv }); r.car.place(x, z, yaw, G.world.here, y); r.car.nitro = 0.5; return r;
 }
 export function endSession() {
   const s = G.session; if (!s) return; if (s.end) s.end(); s.racers.forEach(dropRacer); G.police.stop(); G.skids.clear(); G.hud.reset(); G.kc.clear(); G.audio.silence(); G.beacons.forEach((b) => (b.visible = false)); G.world.traffic.few = 1; G.world.traffic.keepClear = null; G.session = null;
@@ -94,11 +94,11 @@ export function dress(r, dt) {
   const c = r.car, here = G.world.here; const d2 = c.pos.distanceToSquared(G.camera.position); r.far = d2 > 90000; if (d2 > 360000) { r.model.root.visible = false; return; } r.model.root.visible = true;
   c.syncModel(dt, r.far ? null : here); if (r.far) return; const near = d2 < 19600; r.model.root.updateMatrixWorld();
   const op = c.speed > 18 ? Math.min(1, (c.speed - 18) / 25) * (c.brakeLight ? 1.6 : 1) : 0; r.trails.forEach((t, i) => t.update(tmp.copy(r.model.taillightLocal[i]).applyMatrix4(r.model.root.matrixWorld), near || r.isPlayer ? op : 0));
-  const off = c.drag > 2 && c.speed > 8;
+  const off = c.speed > 8 && (c.drag > 1 || ((c.kind === 'snow' || c.kind === 'dust') && c.speed > 14 && Math.random() < 0.6));
   if (near && c.grounded && (c.slip > 0.35 || c.burnout || off)) {
     for (let i = 0; i < 2; i++) { const w = tmp.copy(r.model.rearWheelLocal[i]).applyMatrix4(r.model.root.matrixWorld); if (Math.random() < 0.6 + (c.burnout ? 0.4 : 0)) G.smoke.emit(w.x, w.y, w.z, c.vel.x, c.vel.z, off ? DUST[c.kind] || DUST.run : undefined); const q = { x: w.x, y: c.pos.y, z: w.z }; if (r.lastRear[i] && !off) G.skids.add(r.lastRear[i], q, 0.28, Math.min(1, c.slip)); r.lastRear[i] = q; }
   } else r.lastRear[0] = r.lastRear[1] = null;
   if (near && G.world.wx.wet > 0.4 && c.grounded && c.speed > 16 && !G.world.roofed(c.pos) && Math.random() < 0.55) { const w = tmp.copy(r.model.rearWheelLocal[Math.random() < 0.5 ? 0 : 1]).applyMatrix4(r.model.root.matrixWorld); G.smoke.emit(w.x, w.y - 0.05, w.z, c.vel.x * 1.2, c.vel.z * 1.2, SPRAY); } // spray off the tyres
 }
-const DUST = { grass: [0.09, 0.11, 0.07], gravel: [0.3, 0.27, 0.22], run: [0.2, 0.2, 0.2] }, SPRAY = [0.13, 0.15, 0.18];
+const DUST = { grass: [0.09, 0.11, 0.07], gravel: [0.3, 0.27, 0.22], run: [0.2, 0.2, 0.2], snow: [0.34, 0.37, 0.44], dust: [0.26, 0.17, 0.11], dirt: [0.17, 0.14, 0.1] }, SPRAY = [0.13, 0.15, 0.18];
 export { clamp };

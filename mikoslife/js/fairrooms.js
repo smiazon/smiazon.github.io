@@ -5,7 +5,7 @@
 //  THE BIG TOP    behind the seats the ring is a walk now: the front half is the lobby (tickets, sweets, hats, a photo board, the costumes, the old cannon), the back half
 //                 is backstage (the caravan, mirrors with bulbs, trunks, the prop shelves, a low wire to warm up on)
 //  LE GÉANT and LA CHOSE get their own things round the walls. Everything stands on the floor or hangs from a rod. bigtop.js calls all of it and shows it.
-import {THREE,PI,TAU,clamp,lerp,scene,uTime} from './core.js';
+import {THREE,PI,TAU,clamp,lerp,scene,uTime,noFilt} from './core.js';
 import {Q} from './quality.js';
 import {sign,F_,at,SPH_,CONE_,TOR_,CYL_,DISC_} from './fairkit.js';
 import * as AG from './arcadegames.js';
@@ -59,7 +59,7 @@ export function buildArcade([T,q],{mk}){const R=T.R,N=Q.low?12:18,scr={p:[],u:[]
   /* light tubes in shapes round the cloth, high up, each on two rods from the wall */
   for(let i=0;i<10;i++){const a=(i+0.5)/10*TAU;if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<0.4||Math.abs(a-PI)<0.35)continue;spot(q,Math.sin(a)*(R-0.45),Math.cos(a)*(R-0.45),a+PI,T.solid,()=>{const c=[0xff4fa8,0x3ad0ff,0xffc83a,0x6aff9a,0xb08aff][i%5],y=2.95,P=[[[-0.4,0.1],[-0.2,0.4],[0,0.15],[0.2,0.4],[0.4,0.1],[0,-0.42],[-0.4,0.1]],[[0.1,0.5],[-0.28,-0.02],[0.02,-0.02],[-0.1,-0.5],[0.28,0.06],[-0.02,0.06],[0.1,0.5]],Array.from({length:11},(_,k)=>{const b=k/10*TAU,r=k%2?0.20:0.48;return [Math.sin(b)*r,Math.cos(b)*r];}),[[-0.4,-0.3],[-0.4,0.3],[0.4,0.3],[0.4,-0.3],[-0.4,-0.3]]][i%4];for(let k=1;k<P.length;k++)q.rod([P[k-1][0],y+P[k-1][1],0],[P[k][0],y+P[k][1],0],0.022,c,6,[i,0,1.8]);for(const e of [-0.2,0.2])q.rod([e,y,0],[e,y,-0.32],0.010,0x2a2030,4);});}
   /* the screens: one picture, one draw */
-  {const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(scr.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(scr.u,2));g.setIndex(scr.i);g.computeBoundingSphere();const t=ROOMS.tex=new THREE.CanvasTexture(AG.ARC.cv);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t}));m.name='arcadeScreens';m.raycast=()=>{};m.userData={noTiny:true,fair:true,noSun:true};m.matrixAutoUpdate=false;scene.add(m);T.M.push(m);}
+  {const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(scr.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(scr.u,2));g.setIndex(scr.i);g.computeBoundingSphere();const t=ROOMS.tex=new THREE.CanvasTexture(AG.ARC.cv);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t}));m.name='arcadeScreens';m.raycast=()=>{};m.userData={noTiny:true,fair:true,noSun:true};m.matrixAutoUpdate=false;scene.add(m);T.M.push(m);noFilt(m,1,0,40);/* (2026-12-27, the owner: the arcade's screens in their own colours through any glasses) */}
   /* the puck and the two mallets */
   T.puck=(name=>{const g=new THREE.CylinderGeometry(1,1,1,14),m=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial(),3);m.name=name;m.frustumCulled=false;m.raycast=()=>{};m.userData={noTiny:true,fair:true};[0xe03a4a,0xffc83a,0x2a2a34].forEach((c,i)=>m.setColorAt(i,new THREE.Color(c)));m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m);T.M.push(m);return m;})('arcadePuck');
   /* who is in */

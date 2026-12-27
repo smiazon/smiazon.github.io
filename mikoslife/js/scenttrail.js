@@ -4,7 +4,7 @@
 //  ahead of her. It stays a few seconds after the nose comes up. The very first time she is out, with nothing found, it comes by itself once.
 //  Not in the air, not indoors, not once everything is found (the way home has its own: walkhome.js). S.noScentTrail: off.
 // ============================================================================
-import { S, TODS } from './core.js';
+import { S, printLook as pale } from './core.js';
 import * as A from './actors.js';
 import { makeRibbon } from './ribbon.js';
 import { walkRoute } from './nav.js';
@@ -19,5 +19,5 @@ export function scentTrail(dt, T) {
   if (free && ST.wasIn && !ST.first && !foundOrder().length) { ST.t += dt; if (ST.t > 1.2) { if (put(FIRST)) { ST.first = true; ST.hold = 11; } else ST.t = 0.6; } }/* (the walking map may still be read: try again) */
   if (nose) { const g = nearestUnfound(d.pos.x, d.pos.z); if (!g) ST.hold = 0; else { if (ST.k < 0.02 && ST.hold <= 0 || g.id !== ST.id || Math.hypot(d.pos.x - ST.x, d.pos.z - ST.z) > 14) { if (put(REACH)) ST.hold = 3.5; } else ST.hold = Math.max(ST.hold, 3.5); } }
   ST.hold -= dt; const want = free && ST.hold > 0 ? 1 : 0; ST.k += (want - ST.k) * (1 - Math.exp(-dt * (want ? 2.6 : 1.5))); if (ST.k < 0.01 && !want) { ST.k = 0; if (RB.mesh) RB.mesh.visible = false; return; }
-  RB.get().visible = true; const u = RB.u(); u.uT.value = T; u.uK.value = ST.k * 0.95; u.uS.value = RB.near(d.pos.x, d.pos.z); u.uD.value = S.dayK ?? 0; u.uN.value = TODS.look === 'nuit' ? 1 : 0; }
+  RB.get().visible = true; const u = RB.u(); u.uT.value = T; u.uK.value = ST.k * 0.95; u.uS.value = RB.near(d.pos.x, d.pos.z); u.uD.value = S.dayK ?? 0; u.uN.value = pale() ? 1 : 0; }
 try { window.__scent = ST; } catch (e) {}

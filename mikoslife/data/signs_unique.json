@@ -16380,6 +16380,26 @@
 "mc": "#b967ff",
 "mc2": "#b967ff",
 "id": "velvet-speakeasy"
+},
+"Hôtel St. Paul": {
+"gf": [
+"Slabo 27px",
+400,
+0,
+"u",
+0.13,
+"f"
+],
+"kind": "hotel",
+"mk": {
+"s": "ring",
+"g": "",
+"m": "SP",
+"o": ""
+},
+"mc": "#f4f4ff",
+"mc2": "#f4e2b0",
+"id": "hotel-st-paul"
 }
 }
 }

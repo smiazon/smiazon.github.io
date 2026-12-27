@@ -19,6 +19,7 @@ import { setRadioDuck } from './radio.js';
 import { napEnd } from './home.js';
 import { Q } from './quality.js';
 import { sendKey } from './touch.js';
+import { achieve } from './progress.js';
 
 const HOLD = 1.3, OUTLINE = 4.5, REVEAL = 2.4, DREAM = 60, LEASH = 300, FLY = 5, BIPED_RUN = 6;
 const Z = { st: 'idle', t: 0, fill: 0, holding: false, press: 0, stage: 0, lid: 0, dim: 0, odd: 0, black: 0, line: 0, dream: 0, reveal: 0, white: 0,
@@ -331,7 +332,7 @@ S.dreamTick = (rdt, dt) => {
     case 'close': if (Z.t > 1.3) go('outline'); break;
     case 'outline': if (Z.t > OUTLINE) { if (toDream()) go('reveal'); else { stir(); } } break;
     case 'reveal': case 'dream': {
-      if (Z.st === 'reveal' && Z.t > REVEAL) go('dream');
+      if (Z.st === 'reveal' && Z.t > REVEAL) { go('dream'); achieve('dream'); }
       { const lt0 = Z.st === 'reveal' ? Z.t : Z.t + REVEAL; if (!Z.float && lt0 > DREAM - 5) { Z.float = true; Z.floatT = 0; S.mikoFly = false; burst(30, dog.pos.x, dog.pos.y + 0.1, dog.pos.z, 1.6, [1, 0.85, 0.65]); dchime(1046.5, 0.04, 2.4); } }
       powers(rdt); air(rdt, now); padStep(rdt);
       const lt = Z.st === 'reveal' ? Z.t : Z.t + REVEAL, k = Math.min(1, lt / DREAM), d = Math.hypot(dog.pos.x - Z.home.x, dog.pos.z - Z.home.z);

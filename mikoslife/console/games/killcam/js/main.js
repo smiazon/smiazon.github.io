@@ -17,7 +17,7 @@ import { profile } from './profile.js';
 import { byId, nextOpen, starsOf, FINALE_NEED, SIDES, CONTRACTS } from './contracts.js';
 import { MIXTAPES } from './data.js';
 import { WRAPS } from './models.js';
-import { painting, loadCovers } from './art.js';
+import { painting, loadCovers, brushOver } from './art.js';
 import { keys } from './tutorial.js';
 import { reel, pack, unpack, saveClip, dropClip, film } from './reel.js';
 import { pollPad, pad } from './pad.js';
@@ -45,7 +45,7 @@ const tutorial = createTutorial({ profile, toast });
 let last = null, info = null, watching = false, filming = null;
 const game = createGame({
   canvas: $('#gl'), profile, tutorial, toast,
-  onPause: () => { if (!game.tune.open) { const o = game.opts, m = o && o.match; menu.openPause(m ? { title: mapOf(m.map).name, map: m.map, line: `${KINDS[m.kind].name}. First to ${KINDS[m.kind].limit}.`, leave: 'End the match' } : { run: game.run, map: o.contract ? o.contract.map : o.map, title: o.map ? mapOf(o.map).name : 'Session', line: 'Session' }); } },
+  onPause: () => { if (!game.tune.open) { const o = game.opts, m = o && o.match; menu.openPause(m ? { title: mapOf(m.map).name, map: m.map, line: KINDS[m.kind].name, leave: 'End the match', ctrl: 'match' } : { ctrl: 'foot', run: game.run, map: o.contract ? o.contract.map : o.map, title: o.map ? mapOf(o.map).name : 'Session', line: o.map ? 'Session' : '' }); } },
   onResume: () => menu.endPause(),
   onTape: () => {},
   onEnd: (res) => finish(res),
@@ -55,7 +55,7 @@ const skate = createSkate({
   onPause: () => menu.openPause({ title: skate.opts.name, map: skate.opts.own ? null : skate.opts.id, goals: skate.opts.own ? [] : skate.goalList, line: skate.opts.own ? '[Tab] in the park goes back to the editor'.replace('[Tab]', '<kbd>Tab</kbd>') : '', leave: 'End the run', edit: skate.opts.own, ctrl: 'skate' }),
 });
 const editor = createEditor({ toast, onSkate: (p) => skatePark(p), onLeave: () => page('parks'), onChange: (p) => game.reload(p) });
-const unshot = createUnshot({ canvas: $('#unshot'), onEnd: (res) => finish(res), onPause: () => menu.openPause({ title: 'Unshot', line: 'Catch each bullet as it comes home. Three misses jam the tape.', leave: 'Leave', ctrl: 'unshot' }) });
+const unshot = createUnshot({ canvas: $('#unshot'), onEnd: (res) => finish(res), onPause: () => menu.openPause({ title: 'Unshot', leave: 'Leave', ctrl: 'unshot' }) });
 
 function finish(res) {
   last = res; info = {}; const lv = profile.level;
@@ -197,7 +197,7 @@ function tick(now, dt) {
   }
 }
 requestAnimationFrame(loop);
-loadCovers(['tide', 'snow', 'wash', 'lock', 'depot', 'pool', 'ring', 'plaza']).then(() => { title(); warm(); });
+loadCovers(['tide', 'snow', 'wash', 'lock', 'depot', 'kilns', 'dive', 'whale', 'jacques', 'clock', 'silo', 'pool', 'ring', 'plaza']).then(() => { title(); warm(); });
 
 // ---- the test hook: step it by hand, look at it, go anywhere ----
 window.__kc = Object.assign(game, { menu, sat, hudx, profile, page, title, finish, watch, unpack, pack, reel, show, contract, session, match, skateMap, skatePark, edit, playUnshot, skate, editor, unshot, parks, byId, pad, audio, ending: () => ending(last || {}) });
@@ -206,13 +206,26 @@ window.__t = {
   shot(q = 0.85) { const cv = $('#screen-unshot').classList.contains('active') ? $('#unshot') : $('#gl'); this.step(16.7); return cv.toDataURL('image/jpeg', q); },
   async save(n, w = 1280) { const cv = $('#screen-unshot').classList.contains('active') ? $('#unshot') : $('#gl'); this.step(16.7); const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * cv.height / cv.width); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88)); return (await fetch(`http://localhost:8770/__intro_frame?i=${n}`, { method: 'POST', body: b })).status; },
   // straight to a page or into a match, no loading picture: main, contracts, session, snipers, barracks, unshot, match:wash, skate:pool, contract:a1, session:tide, edit
-  go(where) { const [a, b, c] = where.split(':'); menu.hide(); game.stop(); unshot.stop();
+  go(where) { this.still = false; const [a, b, c] = where.split(':'); menu.hide(); game.stop(); unshot.stop();
     if (a === 'title') title(); else if (a === 'unshot') { kind = 'unshot'; show('screen-unshot'); unshot.start(); } else if (a === 'match') { kind = 'match'; show(null); pad.active = true; game.start({ match: { map: b || 'wash', kind: c || 'ffa', level: 1 }, tape: profile.mixtape }); } else if (a === 'skate' && b) { kind = 'skate'; show(null); skate.use({ id: b, name: mapOf(b).name, timed: c !== 'free', own: false }); game.enter(skate, b, null); } else if (a === 'edit') { kind = 'edit'; show(null); const p = parks.get(b); editor.use(p); game.enter(editor, 'lot', p); } else if (a === 'contract') { kind = 'trick'; show(null); pad.active = true; game.start({ contract: byId(b), tape: profile.mixtape }); } else if (a === 'session' && b) { kind = 'trick'; show(null); pad.active = true; game.start({ map: b, tape: profile.mixtape }); } else page(a === 'title' ? 'main' : a, b); return game.mode; },
   // a cover: the game from a free camera, gone over with the brush. Saved as picture n, then copied by hand into art/<id>.jpg
-  async paint(n, pos, at, fov = 50, keep = [0.5, 0.45, 0.3], seed = 3) { const d = game.debug, c = d.camera, cv = $('#gl'), { brushOver } = await import('./art.js'); c.position.set(...pos); c.up.set(0, 1, 0); c.lookAt(...at); c.fov = fov; c.updateProjectionMatrix(); d.post.begin(); d.renderer.render(d.scene, c); d.post.end(0.01);
+  async paint(n, pos, at, fov = 50, keep = [0.5, 0.45, 0.3], seed = 3) { const d = game.debug, c = d.camera, cv = $('#gl'); c.position.set(...pos); c.up.set(0, 1, 0); c.lookAt(...at); c.fov = fov; c.updateProjectionMatrix(); d.post.begin(); d.renderer.render(d.scene, c); d.post.end(0.01);
     const k = document.createElement('canvas'), W = k.width = 1280, H = k.height = 720, x = k.getContext('2d', { willReadFrequently: true }), h = cv.width * H / W; x.drawImage(cv, 0, (cv.height - h) / 2, cv.width, h, 0, 0, W, H); brushOver(x, W, H, { seed, jitter: 10, flow: (u, v) => (v < 0.42 ? Math.sin(u * 6 + v * 7) * 0.4 : Math.sin(u * 9) * 0.25 + (v > 0.75 ? 0 : 0.6)), passes: [{ n: 5200, len: 24, wid: 6, a: 0.45 }, { n: 15000, len: 10, wid: 2.4, a: 0.55 }] });
     const q = document.createElement('canvas'); q.width = W; q.height = H; const y = q.getContext('2d'), g = y.createRadialGradient(keep[0] * W, keep[1] * H, 0, keep[0] * W, keep[1] * H, keep[2] * W); g.addColorStop(0, '#000'); g.addColorStop(0.65, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); y.fillStyle = g; y.fillRect(0, 0, W, H); y.globalCompositeOperation = 'source-in'; y.drawImage(cv, 0, (cv.height - h) / 2, cv.width, h, 0, 0, W, H); x.drawImage(q, 0, 0); // whoever is in it stays sharp
     const b = await new Promise((f) => k.toBlob(f, 'image/jpeg', 0.86)); await fetch(`http://localhost:8770/__intro_frame?i=${n}`, { method: 'POST', body: b }); },
+  // people standing in a picture: [x, z, where they look (degrees, 0 is north), kneeling, pitch, height near which to look for a floor]. Nobody else is in it
+  async stage(id, who) { const { poseBot } = await import('./snipers.js'); this.go(`match:${id}`); this.step(500); const M = game.debug.match, N = M.nav; M.calm = true; M.bots.forEach((w, i) => { const q = who[i]; if (!q) { w.mesh.visible = false; return; } const a = N.near(q[0], q[5] ?? 0, q[1], 3), p = w.pos.clone().set(q[0], a < 0 ? 0 : N.Y[a], q[1]); w.spv = 0; w.open = (q[4] || 0) + (q[3] ? 10 : 0); for (let k = 0; k < 40; k++) poseBot(w, p, (q[2] || 0) * Math.PI / 180, true, 1 / 30); w.mesh.userData.glint.visible = false; }); this.still = true; },
+  // do bots really get everywhere? Nobody fights: each one is sent from wherever it stands to every named place in turn, on foot, by the same legs as in a match
+  async reach(id, secs = 45) { this.go(`match:${id}`); const D = game.debug, M = D.match, N = M.nav, L = D.world.layout, out = { id, floor: `${N.size} of ${N.X.length}`, asked: 0, got: 0, missed: [], fell: 0, board: 0 }; M.calm = true; D.dry = true; for (let i = 0; i < 90; i++) game.frame(1 / 60);
+    const todo = [...(L.posts || []).map((p, i) => [`post ${i + 1}`, ...p]), ...(L.parts || [])].map(([n, x, y, z]) => ({ n, at: N.near(x, y, z, 2), tries: 0 })); const jobs = M.bots.map(() => null); out.asked = todo.length; let left = todo.length;
+    for (let i = 0; i < 60 * 60 * 10 && left; i++) { if (i % 600 === 599) await new Promise((f) => setTimeout(f)); D.player.dead = false; M.you.safe = 1e9; for (const [b, w] of M.bots.entries()) { if (!w.alive) continue; let j = jobs[b];
+        if (!j) { const q = todo.find((t) => !t.done && !t.by); if (!q) continue; q.by = true; j = jobs[b] = { q, t: 0 }; M.send(w, q.at); }
+        j.t += 1 / 60; const d = Math.hypot(N.X[j.q.at] - w.pos.x, N.Z[j.q.at] - w.pos.z), h = Math.abs(N.Y[j.q.at] - w.pos.y); if (w.pos.y < -0.5) out.fell++;
+        if (d < 0.9 && h < 0.7) { j.q.done = true; left--; out.got++; jobs[b] = null; } else if (j.t > secs) { j.q.by = false; j.q.tries++; if (j.q.tries > 2) { j.q.done = true; left--; out.missed.push([j.q.n, w.pos.x.toFixed(1), w.pos.y.toFixed(1), w.pos.z.toFixed(1)]); } jobs[b] = null; } else if (!w.path || w.act !== 'sent') { w.wait = 9; M.send(w, j.q.at); } }
+      game.frame(1 / 60); if (D.player.board.active) out.board++; if (game.mode !== 'play') { out.mode = game.mode; break; } }
+    D.dry = false; M.calm = false; return out; },
+  // a picture from anywhere
+  async look(n, pos, at, fov = 70, w = 1280, up = [0, 1, 0]) { const d = game.debug, c = d.camera, cv = $('#gl'); if (!this.still) this.step(33); c.position.set(...pos); c.up.set(...up); c.lookAt(...at); c.fov = fov; c.updateProjectionMatrix(); d.post.begin(); d.renderer.render(d.scene, c); d.post.end(0.01); const k = document.createElement('canvas'); k.width = w; k.height = Math.round(w * cv.height / cv.width); k.getContext('2d').drawImage(cv, 0, 0, k.width, k.height); const b = await new Promise((f) => k.toBlob(f, 'image/jpeg', 0.88)); return (await fetch(`http://localhost:8770/__intro_frame?i=${n}`, { method: 'POST', body: b })).status; },
   // the skater from close by: angle round them, distance, height
   async near(n, a = 2.4, r = 3, h = 1.2) { const d = game.debug, c = d.camera, q = skate.p.pos, cv = $('#gl'); c.position.set(q.x + Math.sin(a) * r, q.y + h, q.z + Math.cos(a) * r); c.up.set(0, 1, 0); c.lookAt(q.x, q.y + 0.75, q.z); c.fov = 46; c.updateProjectionMatrix(); d.post.begin(); d.renderer.render(d.scene, c); d.post.end(0.01); const k = document.createElement('canvas'); k.width = 800; k.height = Math.round(800 * cv.height / cv.width); k.getContext('2d').drawImage(cv, 0, 0, k.width, k.height); const b = await new Promise((f) => k.toBlob(f, 'image/jpeg', 0.88)); await fetch(`http://localhost:8770/__intro_frame?i=${n}`, { method: 'POST', body: b }); },
   // somebody who has never held a board: random hands for a while, and what went wrong

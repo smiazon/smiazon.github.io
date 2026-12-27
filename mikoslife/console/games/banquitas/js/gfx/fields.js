@@ -2,6 +2,7 @@
 // Everything solid around a field is one coloured mesh, built here from boxes, tubes, cones and balls.
 import * as THREE from 'three';
 import { L, W } from '../match/pitch.js';
+import { PLACES } from './places.js';
 const B = [[14, 11], [11, 0], [14, 11], [14, 11]]; // rows: far, near, left, right (lower, upper)
 /** surf 0 grass 1 sand 2 painted court 3 red earth 4 moon dust. pat 0 stripes 1 squares 2 rings 3 slanted 4 none. c: two ground colours, one accent */
 export const FIELDS = {
@@ -16,7 +17,7 @@ export const FIELDS = {
   desert: { name: 'The Red Desert', where: 'Warm wind, long shadows', surf: 3, pat: 4, rows: [[5, 0], [4, 0], [5, 0], [5, 0]], sky: 'mesa', build: desert, c: ['#c8643a', '#b8552e', '#8a3a20'], ln: '#fff3dc', ground: '#c06038', wx: ['clear'], ball: [1.08, 1.05] },
   moon: { name: 'The Moon', where: 'Very quiet away fans', surf: 4, pat: 4, rows: [[6, 0], [4, 0], [6, 0], [6, 0]], sky: 'space', build: moon, c: ['#a9abb4', '#9a9ca6', '#74767f'], ln: '#f2d23c', ground: '#8f919a', wx: ['clear'], time: 'night', ball: [1.1, 1.3] },
 };
-export const fieldOf = (id) => FIELDS[id] || FIELDS.port;
+export const fieldOf = (id) => PLACES[id] || FIELDS[id] || FIELDS.port;
 
 // ---- the box of bricks
 export class Kit {

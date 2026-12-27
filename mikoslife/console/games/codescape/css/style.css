@@ -58,3 +58,5 @@ pre { font: inherit; }
 .hide { display: none !important; }
 @media (max-width: 900px) { .side { width: 240px; } #mini { width: 120px; height: 120px; } #coin { top: 146px; } }
 @media (prefers-reduced-motion: reduce) { .btn.on::after, #big .me { animation: none; } }
+#stars { text-align: center; } #stars div { font-size: 17px; letter-spacing: 0; color: #fff; margin-top: 4px; font-weight: 700; } #stars div i { display: block; font-style: normal; font-size: 13px; letter-spacing: 1px; color: #ff6a7a; margin-top: 2px; } #stars.safe div i { color: #8fff9a; }
+.wait { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #a8a4d8; font-size: 18px; }

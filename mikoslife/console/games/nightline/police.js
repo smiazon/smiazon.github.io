@@ -39,19 +39,19 @@ export class Police {
     this.units.push(u); return u;
   }
   _place(u, px, pz, minD, maxD, dir) {
-    const E = this.graph.edges, N = this.graph.nodes;
-    for (let k = 0; k < 60; k++) {
+    this.px = px; this.pz = pz; const E = this.graph.edges, N = this.graph.nodes;
+    for (let k = 0; k < 160; k++) {
       const [a0, b0] = E[Math.floor(Math.random() * E.length)], [a, b] = Math.random() < 0.5 ? [a0, b0] : [b0, a0];
-      const A = N[a], Bn = N[b], len = Math.hypot(Bn.x - A.x, Bn.z - A.z), t = 0.2 + Math.random() * 0.6;
-      const fx = (Bn.x - A.x) / len, fz = (Bn.z - A.z) / len, x = A.x + fx * len * t - fz * 3.2, z = A.z + fz * len * t + fx * 3.2, d = Math.hypot(x - px, z - pz);
+      const A = N[a], Bn = N[b], len = Math.hypot(Bn.x - A.x, Bn.z - A.z), t = 0.2 + Math.random() * 0.6, e = this.graph.edge(a, b), o = e.hw * 0.36; if (e.deck && k < 120) continue;
+      const fx = (Bn.x - A.x) / len, fz = (Bn.z - A.z) / len, x = A.x + fx * len * t - fz * o, z = A.z + fz * len * t + fx * o, d = Math.hypot(x - px, z - pz);
       if (d < minD || d > maxD) continue;
-      if (dir && k < 40 && ((x - px) * dir[0] + (z - pz) * dir[1]) / d < 0.3) continue;
-      u.car.place(x, z, Math.atan2(fx, fz), this.city);
+      if (dir && k < 110 && ((x - px) * dir[0] + (z - pz) * dir[1]) / d < 0.3) continue;
+      u.car.place(x, z, Math.atan2(fx, fz), this.city, e.deck ? A.y + (Bn.y - A.y) * t : 0);
       u.ai.next = b; u.ai.prev = a; u.ai.prevPos = A; u.goal = this._randomGoal(); u.ai.field = this.field(u.goal); u.see = false;
       return;
     }
   }
-  _randomGoal() { const n = this.graph.nodes.filter((d) => d.j >= 0); return n[Math.floor(Math.random() * n.length)].id; }
+  _randomGoal(x = this.px, z = this.pz) { const all = this.graph.nodes.filter((d) => !d.bend && d.j >= 0), l = x === undefined ? all : all.filter((d) => Math.hypot(d.x - x, d.z - z) < 640), n = l.length > 3 ? l : all; return n[Math.floor(Math.random() * n.length)].id; }
   /** clear line of sight between two points at eye height */
   sees(a, b, range) {
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
@@ -75,7 +75,7 @@ export class Police {
   /** returns nothing; pushes 'spotted' | 'lost' | 'busted' | 'heat' | 'block' | 'spikes' into this.ev */
   update(dt, P, dark, traffic) {
     if (!this.active || this.state === 'arrest') return;
-    this.t += dt; if (this.grace > 0) this.grace -= dt;
+    this.px = P.pos.x; this.pz = P.pos.z; this.t += dt; if (this.grace > 0) this.grace -= dt;
     const spd = P.speed, range = (dark ? 42 : 100) * (this.fogK || 1);
     // who can see you (10 times a second)
     this.losT -= dt;
@@ -129,7 +129,7 @@ export class Police {
     const chase = this.state === 'chase';
     this._lights(u, chase);
     const tgt = chase ? this.last : null;
-    if (chase) { const n = this.graph.nearestNode(tgt.x, tgt.z); if (n !== u.goal) { u.goal = n; u.ai.field = this.field(n); } }
+    if (chase) { const n = this.graph.nearestNode(tgt.x, tgt.z, tgt.y); if (n !== u.goal) { u.goal = n; u.ai.field = this.field(n); } }
     else if (u.ai.next === u.goal && Math.hypot(this.graph.nodes[u.goal].x - c.pos.x, this.graph.nodes[u.goal].z - c.pos.z) < 30) { u.goal = this._randomGoal(); u.ai.field = this.field(u.goal); }
     let inp;
     if (chase && u.see && d < 85) {
@@ -168,12 +168,12 @@ export class Police {
     this.blockT = 22 - this.heat * 2;
     const vx = P.vel.x / P.speed, vz = P.vel.z / P.speed;
     // follow the road you are on, two junctions ahead
-    const q = this.graph.nearestOnRoad(P.pos.x, P.pos.z), N = this.graph.nodes;
+    const q = this.graph.nearestOnRoad(P.pos.x, P.pos.z, P.pos.y), N = this.graph.nodes;
     const fwd = (vx * q.ax + vz * q.az) > 0; let a = fwd ? q.a : q.b, b = fwd ? q.b : q.a;
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 14; k++) {
       const A = N[a], Bn = N[b], L = Math.hypot(Bn.x - A.x, Bn.z - A.z), fx = (Bn.x - A.x) / L, fz = (Bn.z - A.z) / L;
       const x = A.x + fx * L * 0.55, z = A.z + fz * L * 0.55, d = Math.hypot(x - P.pos.x, z - P.pos.z);
-      if (d > 120 && d < 300) {
+      if (d > 120 && d < 300 && q.e.hw > 6 && !q.e.deck) {
         const gap = Math.random() < 0.5 ? -1 : 1;
         for (const o of [-1.0 * gap, -6.4 * gap]) {
           const u = this._make(); u.car.place(x - fz * o, z + fx * o, Math.atan2(fx, fz) + Math.PI / 2 + (Math.random() - 0.5) * 0.4, this.city); u.car.mass = 2.4; u.block = true; this.blocks.push(u);

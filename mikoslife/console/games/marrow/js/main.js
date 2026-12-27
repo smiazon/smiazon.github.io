@@ -209,5 +209,6 @@ if (TEST) window.__t = {
   hold(on = true) { held = on; last = performance.now(); }, step(ms = 16.7, n = 1) { for (let i = 0; i < n; i++) tick(ms / 1000, performance.now() + i * ms); },
   key(c, on = true) { on ? (input.down.add(c), input.hit.add(c)) : input.down.delete(c); }, ride(b) { fake = b; },
   at(x, h) { player.reset(x, -h); player.lastGroundH = h; V.follow(S, 0, true); V.rbOn = false; }, size(w, h) { V.press.resize(w, h); },
+  async check(...a) { return (await import('./check.js')).check(world, V, S, ...a); }, // is up still up, on every ledge
   async shot(i, w = 1280, h = 720) { V.press.resize(w, h); ui.key = ''; ui.draw(S, { items }); V.draw(S, 0); const b = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9)); await fetch('/__intro_frame?i=' + i, { method: 'POST', body: b }); return b.size; },
 };

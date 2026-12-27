@@ -17,7 +17,7 @@ export const LOOKS = {
 };
 
 // ---- skies: colour bands, a sun or a moon, clouds of one sort, and which way the brush goes
-const band = (n, hi, lo, y0, y1, w0 = 160, w1 = 420, th = 26) => ({ n, hi, lo, y0, y1, w0, w1, th });
+export const band = (n, hi, lo, y0, y1, w0 = 160, w1 = 420, th = 26) => ({ n, hi, lo, y0, y1, w0, w1, th });
 export const SKIES = {
   tide: { grad: [[0, '#3b4a86'], [0.38, '#8580b8'], [0.62, '#d692ac'], [0.84, '#ffbf9c'], [1, '#ffe6bd']], sun: [0.36, 0.88, 340, '#fffbe4', 'rgba(255,205,150,.7)'], bands: band(54, '255,206,184', '112,92,150', 0.3, 0.84), flow: (x, y) => Math.sin(x * TAU * 4 + y * 6) * 0.16 },
   snow: { grad: [[0, '#1b2358'], [0.45, '#3c4d99'], [0.74, '#7587cf'], [0.9, '#c4b3da'], [1, '#ffc9a2']], sun: [0.36, 0.4, 130, '#f4f6ff', 'rgba(190,205,255,.5)'], stars: 70, bands: band(34, '170,184,236', '60,72,140', 0.5, 0.86, 260, 640, 40), flow: (x, y) => Math.sin(x * TAU * 3 + y * 3) * 0.3 + 0.2 },
@@ -37,7 +37,7 @@ export function paintBands(ctx, w, h, r, k, glow) {
 }
 
 // ---- what is on the ground. P turns metres into pixels, k is pixels a metre
-const line = (x, P, a, b, c, d, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(P(a), P(b)); x.lineTo(P(c), P(d)); x.stroke(); };
+export const line = (x, P, a, b, c, d, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(P(a), P(b)); x.lineTo(P(c), P(d)); x.stroke(); };
 export const FLOORS = {
   tide(x, { P, k, N, r, text }) {
     x.fillStyle = '#8d7f92'; x.fillRect(0, 0, N, N); x.lineCap = 'round';
@@ -86,18 +86,18 @@ export const FLOORS = {
 };
 
 // ---- the things that stand around. far(o) is past the edge, near(o) is dressing inside it; nothing here has to be bumped into
-const tree = (o, B, x, z, h, s, c1, c2, trunk = '#5a4034') => {
+export const tree = (o, B, x, z, h, s, c1, c2, trunk = '#5a4034') => {
   const g = new THREE.CylinderGeometry(0.07 * s, 0.16 * s, h, 6); B.geo(g, o.place(x, h / 2, z), [1, 1, 1], C(trunk), C(trunk).multiplyScalar(0.7), KIND.leaf, o.r()); g.dispose();
   for (let i = 0; i < 7; i++) { const q = o.r() * TAU, d = i ? s * (0.5 + o.r() * 0.7) : 0, k = s * (0.75 + o.r() * 0.5), b = new THREE.IcosahedronGeometry(1, 1); B.geo(b, o.place(x + Math.cos(q) * d, h + (o.r() - 0.2) * s * 0.9, z + Math.sin(q) * d, o.r() * 3, o.r() * 3, 0, k, k * 0.82, k), [1, 1, 1], C(c1), C(c2), KIND.leaf, o.r() * 5); b.dispose(); }
 };
-const fir = (o, B, x, z, h, snow) => { for (let k = 0; k < 4; k++) { const g = new THREE.ConeGeometry((1.8 - k * 0.36) * h / 12, h * 0.42, 8, 2); B.geo(g, o.place(x, h * (0.26 + k * 0.19), z, 0, o.r() * 6, 0), [1, 1, 1], C(snow ? '#d5ddf8' : '#1f4a4a'), C('#28505c'), KIND.leaf, o.r() * 5); g.dispose(); } };
-const hills = (o, n, d0, d1, s0, s1, h0, h1, a, b, y = -3) => { for (let i = 0; i < n; i++) { const q = i / n * TAU + o.r() * 0.3, d = d0 + o.r() * (d1 - d0), s = s0 + o.r() * (s1 - s0), g = new THREE.SphereGeometry(1, 18, 9, 0, TAU, 0, Math.PI / 2); o.farB.geo(g, o.place(Math.cos(q) * d, y, Math.sin(q) * d, 0, o.r() * 3, 0, s, h0 + o.r() * (h1 - h0), s), [1, 1, 1], C(a), C(b), KIND.leaf, i * 0.7); g.dispose(); } };
-const town = (o, n, d0, d1, w0, w1, h0, h1, cols, kind, y = -1) => { for (let i = 0; i < n; i++) { const a = o.r() * TAU, d = d0 + o.r() * (d1 - d0), w = w0 + o.r() * (w1 - w0), h = h0 + o.r() * (h1 - h0), c = C(cols[i % cols.length]); o.farB.box(Math.cos(a) * d, y + h / 2, Math.sin(a) * d, w, h, w * (0.7 + o.r() * 0.6), c, c.clone().multiplyScalar(0.72).lerp(C('#fff'), 0.1), kind, o.r() * 9, o.r() * 3); } };
-const pole = (o, x, z, h, top = 0, c = '#26283a') => { o.near.box(x, h / 2, z, 0.16, h, 0.16, C(c), C(c), KIND.leaf, 2); if (top) o.near.box(x + top * 0.7, h, z, 1.6, 0.1, 0.24, C(c), C(c), KIND.leaf, 2); };
-const cyl = (o, B, x, y, z, r0, r1, h, c1, c2, seg = 18, kind = KIND.leaf, rx = 0, rz = 0) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg); B.geo(g, o.place(x, y, z, rx, 0, rz), [r1, h / 2, r1], C(c1), C(c2), kind, o.r() * 3); g.dispose(); };
-const gable = (o, x, y, z, w, d, h, c1, c2, alongX = true) => { const g = new THREE.CylinderGeometry(1, 1, alongX ? w : d, 3, 1).rotateZ(Math.PI / 2); g.rotateX(Math.PI / 2); if (!alongX) g.rotateY(Math.PI / 2); g.computeBoundingBox(); const b = g.boundingBox, sy = h / (b.max.y - b.min.y), sq = (alongX ? d : w) / (alongX ? b.max.z - b.min.z : b.max.x - b.min.x); o.near.geo(g, o.place(x, y - b.min.y * sy, z, 0, 0, 0, alongX ? 1 : sq, sy, alongX ? sq : 1), [1, 1, 1], C(c1), C(c2), KIND.leaf, 1); g.dispose(); };
+export const fir = (o, B, x, z, h, snow) => { for (let k = 0; k < 4; k++) { const g = new THREE.ConeGeometry((1.8 - k * 0.36) * h / 12, h * 0.42, 8, 2); B.geo(g, o.place(x, h * (0.26 + k * 0.19), z, 0, o.r() * 6, 0), [1, 1, 1], C(snow ? '#d5ddf8' : '#1f4a4a'), C('#28505c'), KIND.leaf, o.r() * 5); g.dispose(); } };
+export const hills = (o, n, d0, d1, s0, s1, h0, h1, a, b, y = -3) => { for (let i = 0; i < n; i++) { const q = i / n * TAU + o.r() * 0.3, d = d0 + o.r() * (d1 - d0), s = s0 + o.r() * (s1 - s0), g = new THREE.SphereGeometry(1, 18, 9, 0, TAU, 0, Math.PI / 2); o.farB.geo(g, o.place(Math.cos(q) * d, y, Math.sin(q) * d, 0, o.r() * 3, 0, s, h0 + o.r() * (h1 - h0), s), [1, 1, 1], C(a), C(b), KIND.leaf, i * 0.7); g.dispose(); } };
+export const town = (o, n, d0, d1, w0, w1, h0, h1, cols, kind, y = -1) => { for (let i = 0; i < n; i++) { const a = o.r() * TAU, d = d0 + o.r() * (d1 - d0), w = w0 + o.r() * (w1 - w0), h = h0 + o.r() * (h1 - h0), c = C(cols[i % cols.length]); o.farB.box(Math.cos(a) * d, y + h / 2, Math.sin(a) * d, w, h, w * (0.7 + o.r() * 0.6), c, c.clone().multiplyScalar(0.72).lerp(C('#fff'), 0.1), kind, o.r() * 9, o.r() * 3); } };
+export const pole = (o, x, z, h, top = 0, c = '#26283a') => { o.near.box(x, h / 2, z, 0.16, h, 0.16, C(c), C(c), KIND.leaf, 2); if (top) o.near.box(x + top * 0.7, h, z, 1.6, 0.1, 0.24, C(c), C(c), KIND.leaf, 2); };
+export const cyl = (o, B, x, y, z, r0, r1, h, c1, c2, seg = 18, kind = KIND.leaf, rx = 0, rz = 0) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg); B.geo(g, o.place(x, y, z, rx, 0, rz), [r1, h / 2, r1], C(c1), C(c2), kind, o.r() * 3); g.dispose(); };
+export const gable = (o, x, y, z, w, d, h, c1, c2, alongX = true) => { const g = new THREE.CylinderGeometry(1, 1, alongX ? w : d, 3, 1).rotateZ(Math.PI / 2); g.rotateX(Math.PI / 2); if (!alongX) g.rotateY(Math.PI / 2); g.computeBoundingBox(); const b = g.boundingBox, sy = h / (b.max.y - b.min.y), sq = (alongX ? d : w) / (alongX ? b.max.z - b.min.z : b.max.x - b.min.x); o.near.geo(g, o.place(x, y - b.min.y * sy, z, 0, 0, 0, alongX ? 1 : sq, sy, alongX ? sq : 1), [1, 1, 1], C(c1), C(c2), KIND.leaf, 1); g.dispose(); };
 // a lit pane
-const pane = (o, x, y, z, w, h, ry, col, k = 1.5) => { (o.panes[col + k] || (o.panes[col + k] = [])).push(o.place(x, y, z, 0, ry, 0, w, h, 1)); };
+export const pane = (o, x, y, z, w, h, ry, col, k = 1.5) => { (o.panes[col + k] || (o.panes[col + k] = [])).push(o.place(x, y, z, 0, ry, 0, w, h, 1)); };
 
 export const DRESS = {
   tide: {

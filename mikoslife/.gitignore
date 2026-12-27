@@ -70,3 +70,6 @@ console/games/*/music/own/
 # (banquitas: the crowd is partly the BBC archive and a concert roar, personal use only)
 data/console/games/banquitas/audio/crowd/
 console/games/banquitas/audio/crowd/
+# (the owner's own crest pictures: private)
+data/console/games/banquitas/art/crests/*.png
+console/games/banquitas/art/crests/*.png

@@ -10,7 +10,7 @@ import './naturelight.js';import './sunshade.js';/* (2026-12-22: the buildings' 
 import {shuttleKit} from './boats.js';import {CLK} from './daytime.js';
 import {loadRealTrees,REAL_MID} from './realtrees.js';
 import {fractalTree,leafAtlas,ATLAS_AVG} from './fractaltrees.js';import {folPatch} from './foliage.js';/* (2026-12-21, the owner: "perfect the nature vibe") */
-import {lineAt} from './lines.js';import {poem} from './poems.js';
+import {lineAt} from './lines.js';import {poem} from './poems.js';import {factLine} from './wildfacts.js';
 import {loadModels,MODEL_LIST} from './models.js';
 import {loadCarModels,pickType} from './cars3d.js';
 import {spawnAnimal} from './animals3d.js';
@@ -758,7 +758,7 @@ class Person{
     }
     if(this.umb)this.umb.rotation.z=Math.sin(t*1.3+this.ph)*0.05-0.08;
     this.g.position.copy(this.pos);this.g.rotation.y=this.yaw;if(!this.bd.ready&&Math.hypot(this.pos.x-camera.position.x,this.pos.z-camera.position.z)<1.3)this.g.visible=false;/* (only the old 3D stand-in steps out of a close camera: 2026-12-01, the owner: "if i hit x or simply walk to people they disapear". The camera comes within 1.3 m of whoever Miko walks up to or talks with (it pulls in, it swings round to frame them); the drawn body now stays, and only steps out with the camera truly inside it: realize) */
-    this.sayT-=dt;if(dd<3.2&&this.sayT<0){this.sayT=R(16,26);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk))&&!talk.length&&Math.random()<0.6)sayP(this,S.plainTalk?lineAt(this.pos.x,this.pos.z):poem(this,{x:this.pos.x,z:this.pos.z}));}
+    this.sayT-=dt;if(dd<3.2&&this.sayT<0){this.sayT=R(16,26);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk))&&!talk.length&&Math.random()<0.6)sayP(this,Math.random()<0.4&&factLine(this.pos.x,this.pos.z,Math.random()<0.25)||(S.plainTalk?lineAt(this.pos.x,this.pos.z):poem(this,{x:this.pos.x,z:this.pos.z})));}/* (2026-12-27: some tell what a guide would say of the place) */
     if(this.cam&&Math.random()<dt*0.08&&dd<30){spawn({type:'flash',x:this.pos.x,y:this.pos.y+1.3,z:this.pos.z,life:0.12,t:0});audioQ.push(['shutter',this.pos.x,this.pos.z]);}
     if(this.g.visible&&dd<45)shadowAt(this.pos.x,this.pos.y,this.pos.z,this.umb?0.9:0.55,this.umb?0.9:0.45,this.yaw);
     this.realize(dt,t,dd);

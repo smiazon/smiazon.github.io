@@ -42,7 +42,7 @@ sel = Math.max(0, IDS.indexOf(lastGame(IDS)));
 
 const show = (id, on = true) => { const el = $(id); el.classList.toggle('on', on); el.inert = !on; };
 $$('.layer').forEach((el) => { if (el.id !== 'power') el.inert = true; });
-const focusOn = (el) => { if (el && document.activeElement !== el && state !== 'game') el.focus({ preventScroll: true }); };
+const focusOn = (el) => { if (el && !HOST?.idle && document.activeElement !== el && state !== 'game') el.focus({ preventScroll: true }); };
 
 /** One small light on the far shore per trophy. */
 function lightShore() {
@@ -150,7 +150,7 @@ SETTINGS.forEach((s, i) => {
 });
 function paintSettings() {
   SETTINGS.forEach((s, i) => { s.el.lastChild.textContent = s.val(); s.el.classList.toggle('sel', i === setI); s.el.tabIndex = i === setI ? 0 : -1; });
-  $('#facts').textContent = `Powered on for ${fmtDuration(profile.poweredMs)}. ${Object.keys(profile.trophies).length} of ${TROPHIES.length} trophies.`;
+  $('#facts').textContent = `Powered on for ${fmtDuration(profile.poweredMs)}. ${TROPHIES.filter((t) => profile.trophies[t.id]).length} of ${TROPHIES.length} trophies.`;
   if (state === 'settings') focusOn(SETTINGS[setI].el);
 }
 function settingOk(d = 1) { const s = SETTINGS[setI]; if (s.turn) { s.turn(d); saveSettings(); sfx.ok(); paintSettings(); } else { sfx.ok(); s.go(); } }
@@ -505,4 +505,4 @@ const art = {};
 })();
 
 // for checking the console's own features without waiting: LIMITLESS.idle(minutes), LIMITLESS.glow('silo5'), LIMITLESS.earn(id)
-window.LIMITLESS = { power, pause: () => openGuide(), nav, get shelf() { return shelf; }, get row() { return row; }, get game() { return state === 'game' || state === 'guide' ? frameEl : null; }, idle: (min) => { lastInput -= min * 60e3; idleCheck(performance.now()); }, glow: (id) => { glow = { id, t: 0 }; }, earn, profile, world, get room() { return room; }, get saver() { return saver; }, audio: audioState, get state() { return state; }, get at() { return { state, zone, place, sel, game: row[sel], setting: setI, key: KEYS_ON[keyI], guide: guideI, asking }; } };
+window.LIMITLESS = { power, pause: () => openGuide(), reset: () => { if (state === 'power') return; if (state === 'boot') wakeUp(); if (state === 'saver') stopSaver(); ask(false, true); if (state === 'trophies') room.exit(); if (state === 'game' || state === 'guide' || state === 'launch') leaveGame(); homeSel = null; zone = 'row'; sel = 0; toHome(); }, nav, get shelf() { return shelf; }, get row() { return row; }, get game() { return state === 'game' || state === 'guide' ? frameEl : null; }, idle: (min) => { lastInput -= min * 60e3; idleCheck(performance.now()); }, glow: (id) => { glow = { id, t: 0 }; }, earn, profile, world, get room() { return room; }, get saver() { return saver; }, audio: audioState, get state() { return state; }, get at() { return { state, zone, place, sel, game: row[sel], setting: setI, key: KEYS_ON[keyI], guide: guideI, asking }; } };

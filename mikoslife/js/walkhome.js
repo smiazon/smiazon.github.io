@@ -6,7 +6,7 @@
      the door  within 7 m of the street door, or flying up to the lit window: HW.ph 'door'. A bark or a wag opens it; story.js then plays the ending at once
    Going home by the home key skips all this and the ending still plays. window.__walkhome.force(true) shows it on any save, writing nothing. S.noWalkHome: off. */
 import { makeRibbon } from './ribbon.js';
-import { THREE, S, TODS, scene, camera, APTP } from './core.js';
+import { THREE, S, TODS, scene, camera, APTP, printLook as pale } from './core.js';
 import { APT, heightAt, maskAt, M } from './world.js';
 import * as A from './actors.js';
 import { AU, duck, recPlay } from './audio.js';
@@ -20,7 +20,7 @@ const RB = makeRibbon({ name: 'homeRibbon', a: [1, 0.36, 0.10], b: [1, 0.62, 0.2
 function ribbonStep(dt, t) { const R = NAV.route, d = A.dog.pos, up = Math.max(0, d.y - heightAt(d.x, d.z)), half = 1.25 + clamp(up - 3, 0, 60) * 0.05; layT -= dt;
   const show = HW.k > 0.01 && R && R.length > 1 && !NAV.rIn; rib = RB.get(); rib.visible = !!show; if (!show) { key = null; return; }
   if (R !== key || (Math.abs(half - half0) > 0.35 && layT < 0)) { key = R; half0 = half; layT = 0.5; RB.lay(R, half); }
-  const u = RB.u(); u.uT.value = t; u.uK.value = HW.k * (HW.ph === 'door' ? Math.max(0.25, 1 - HW.pt / 3) : 1); u.uS.value = RB.near(d.x, d.z); u.uD.value = S.dayK ?? 0; u.uN.value = TODS.look === 'nuit' ? 1 : 0; }
+  const u = RB.u(); u.uT.value = t; u.uK.value = HW.k * (HW.ph === 'door' ? Math.max(0.25, 1 - HW.pt / 3) : 1); u.uS.value = RB.near(d.x, d.z); u.uD.value = S.dayK ?? 0; u.uN.value = pale() ? 1 : 0; }
 
 /* ------------------------------------------------ the lit window */
 let win = null; const WP = new THREE.Vector3();

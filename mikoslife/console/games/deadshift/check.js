@@ -32,8 +32,8 @@ export function hunt(T, n = 6, secs = 60, spots = null) {
     const at = spots ? spots[k] : (() => { const i = k ? ok[Math.floor((k * 0.61803 % 1) * ok.length)] : first; return [L.X[i], L.Y[i], L.Z[i]]; })(), late = []; let worst = 0;
     for (let b = 0; b < L.spawns.length; b += 20) {
       g.zombies.clear(); const list = L.spawns.slice(b, b + 20).map((w) => { const z = g.zombies.spawn(w, 6, 'dead'); z.speed = 3.2; z.gait = 'run'; z.w = w; z.best = 1e9; return z; }); for (const w of L.windows) while (w.planks) L.removePlank(w);
-      const left = new Set(list); let t = 0; while (left.size && t < secs) { t += 1 / 20; g.player.pos.set(...at); g.player.vel.set(0, 0, 0); g.player.hp = 1e9; g.zombies.update(1 / 20); g.time += 1 / 20; for (const z of [...left]) { const d = Math.hypot(z.x - at[0], z.z - at[2], z.y - at[1]); if (d < z.best) z.best = d; if (d < 2.2) { left.delete(z); worst = Math.max(worst, t); g.zombies.list.splice(g.zombies.list.indexOf(z), 1); g.scene.remove(z.parts.root); } } }
-      for (const z of left) late.push({ way: `${z.w.type} ${z.w.x},${z.w.z}`, now: [z.x, z.y, z.z].map((v) => +v.toFixed(1)), state: z.state, best: +z.best.toFixed(1) });
+      const left = new Set(list); let t = 0; while (left.size && t < secs) { t += 1 / 20; g.player.pos.set(...at); g.player.vel.set(0, 0, 0); g.player.hp = 1e9; g.zombies.update(1 / 20); g.time += 1 / 20; for (const z of [...left]) { const d = Math.hypot(z.x - at[0], z.z - at[2], z.y - at[1]); if (d < z.best) z.best = d; if (Math.hypot(z.x - (z.chkX ?? 1e9), z.z - (z.chkZ ?? 1e9)) > 0.8) { z.chkX = z.x; z.chkZ = z.z; z.chkT = t; } if (d < 2.2) { left.delete(z); worst = Math.max(worst, t); g.zombies.list.splice(g.zombies.list.indexOf(z), 1); g.scene.remove(z.parts.root); } } }
+      for (const z of left) late.push({ way: `${z.w.type} ${z.w.x},${z.w.z}`, now: [z.x, z.y, z.z].map((v) => +v.toFixed(1)), state: z.state, best: +z.best.toFixed(1), still: +(t - (z.chkT || 0)).toFixed(0) }); /* still: seconds since it last got anywhere. A small number only means a long walk */
     }
     res.push({ at: at.map((v) => +v.toFixed(1)), worst: +worst.toFixed(0), late });
   }
@@ -52,7 +52,7 @@ export function walk(T, secs = 120, seed = 1) {
 }
 /** pictures of a list of [from, to, zone] on one sheet, posted to the test server as frame n */
 export async function sheet(T, cams, n, cols = 3, fov = 70) {
-  const w = 480, h = 270, cv = document.createElement('canvas'); cv.width = w * cols; cv.height = h * Math.ceil(cams.length / cols); const x = cv.getContext('2d');
+  T.step(120); const w = cols > 2 ? 480 : 720, h = w * 9 / 16, cv = document.createElement('canvas'); cv.width = w * cols; cv.height = h * Math.ceil(cams.length / cols); const x = cv.getContext('2d');
   for (let i = 0; i < cams.length; i++) { T.cam(cams[i][0], cams[i][1], cams[i][2], fov); T.draw(); x.drawImage(T.renderer.domElement, (i % cols) * w, Math.floor(i / cols) * h, w, h); }
   const b = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.88)); await fetch(`/__intro_frame?i=${n}`, { method: 'POST', body: b });
 }
@@ -93,9 +93,9 @@ export function streaks(T, id, WEAPONS, DIES) {
   shoot(gun, false); g.hitStop = 0.4; for (let i = 0; i < 10; i++) g.update(1 / 60); after.slowMotion = live(); return { id, shots, seen, bad, after, live, shoot, gun };
 }
 /** each gun in the hand, side by side */
-export async function guns(T, id, list, n, { cols = 4, w = 420, h = 280, ads = false, die = false } = {}) {
+export async function guns(T, id, list, n, { cols = 4, w = 420, h = 280, ads = false, die = false, fire = 0 } = {}) {
   T.play(id); T.step(50); const g = T.game, S = g.level.spawnPoint(), c = document.createElement('canvas'); c.width = cols * w; c.height = Math.ceil(list.length / cols) * h; const x = c.getContext('2d'); g.zombies.clear(); g.round.betweenT = 1e9; g.round.active = false; g.player.pos.set(S.x, S.y || 0, S.z); g.player.yaw = S.yaw || 0; g.player.pitch = -0.02; const draws = {};
-  for (let i = 0; i < list.length; i++) { g.weapons.slots = []; g.weapons.give(list[i], die); T.step(900); const R = T.renderer.info; R.autoReset = false; R.reset(); T.draw(); const a = R.render.calls; R.reset(); const v = g.weapons.root.visible; g.weapons.root.visible = false; T.draw(); draws[list[i]] = a - R.render.calls; g.weapons.root.visible = v; R.autoReset = true; T.draw(); const G = T.renderer.domElement, sh = G.width * h / w; x.drawImage(G, 0, (G.height - sh), G.width, sh, (i % cols) * w, Math.floor(i / cols) * h, w, h); }
+  for (let i = 0; i < list.length; i++) { g.weapons.slots = []; g.weapons.give(list[i], die); T.input.aim = false; T.step(900); if (ads) { T.input.aim = true; T.step(700); } if (fire) { T.input.mouse.b0 = true; T.step(fire); T.input.mouse.b0 = false; } const R = T.renderer.info; R.autoReset = false; R.reset(); T.draw(); const a = R.render.calls; R.reset(); const v = g.weapons.root.visible; g.weapons.root.visible = false; T.draw(); draws[list[i]] = a - R.render.calls; g.weapons.root.visible = v; R.autoReset = true; T.draw(); const G = T.renderer.domElement, sh = G.width * h / w; x.drawImage(G, 0, (G.height - sh), G.width, sh, (i % cols) * w, Math.floor(i / cols) * h, w, h); }
   const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.86)); await fetch('/__intro_frame?i=' + n, { method: 'POST', body: b }); return draws;
 }
 
@@ -110,7 +110,7 @@ export async function pieces(T, id) {
     const L = Error().stack.split('\n').map((l) => /(maps\/\w+|\/(?:decor|map|world|kit|miko|quest|job|shift))\.js[^:]*:(\d+):(\d+)/.exec(l)).filter(Boolean).filter((m) => !(m[1] === '/decor' && +m[2] < 50) && m[1] !== '/kit'), maps = L.filter((m) => /^maps/.test(m[1])), out = maps[maps.length - 1] || L[L.length - 1] || L[0], inn = L[0];
     rec.push({ batch: this, key, type, c, q, h, col: o.c, plate: deep > 0, line: out ? `${out[1].replace(/.*\//, '')}:${out[2]}:${out[3]}` : '?', by: inn ? `${inn[1].replace(/.*\//, '')}:${inn[2]}` : '?' }); return r; };
   Batch.prototype.build = function (g, ...a) { homes.set(this, g); return build.call(this, g, ...a); }; Kit.prototype.wall = function (...a) { deep++; try { return wall.apply(this, a); } finally { deep--; } }; Kit.prototype.floor = function (...a) { deep++; try { return floor.apply(this, a); } finally { deep--; } };
-  if (T.game.def.id === id) T.loadMap(id === 'silo' ? 'flat' : 'silo'); rec.length = 0; try { T.loadMap(id); T.play(id); } finally { Batch.prototype.add = add; Batch.prototype.build = build; Kit.prototype.wall = wall; Kit.prototype.floor = floor; }
+  if (T.game.def.id === id) T.loadMap(id === 'metro' ? 'flat' : 'metro'); rec.length = 0; try { T.loadMap(id); T.play(id); } finally { Batch.prototype.add = add; Batch.prototype.build = build; Kit.prototype.wall = wall; Kit.prototype.floor = floor; }
   T.game.scene.updateMatrixWorld(true); const inScene = (g) => { let o = g; while (o.parent) o = o.parent; return o === T.game.scene; };
   const [MW, MD] = T.game.def.size || [84, 90]; return rec.filter((p) => { if (p.c.x < -4 || p.c.z < -4 || p.c.x > MW + 6 || p.c.z > MD + 6) return false; /* the painted backdrop */ const g = homes.get(p.batch); if (g) { if (!inScene(g)) return false; const s = new THREE.Vector3(), q = new THREE.Quaternion(), t = new THREE.Vector3(); g.matrixWorld.decompose(t, q, s); p.c.applyMatrix4(g.matrixWorld); p.q.premultiply(q); p.h = p.h.map((v) => v * s.x); p.moving = g.parent !== T.game.scene || g.position.lengthSq() > 0; } p.batch = undefined; const x = new THREE.Vector3(1, 0, 0).applyQuaternion(p.q), y = new THREE.Vector3(0, 1, 0).applyQuaternion(p.q), z = new THREE.Vector3(0, 0, 1).applyQuaternion(p.q); p.ax = [x, y, z].map((v) => v.toArray()); p.round = /Cyl|Sphere|Cone|Lathe|Torus|^Buffer|Icosa/.test(p.type); p.R = Math.hypot(...p.h); p.lo = [0, 1, 2].map((k) => p.c.getComponent(k) - Math.abs(x.getComponent(k)) * p.h[0] - Math.abs(y.getComponent(k)) * p.h[1] - Math.abs(z.getComponent(k)) * p.h[2]); p.hi = [0, 1, 2].map((k) => 2 * p.c.getComponent(k) - p.lo[k]); p.C = p.c.toArray(); if (p.h[1] > 0.15 && ((p.h[0] > 3 && p.h[2] > 3) || (p.h[1] > 1.5 && Math.max(p.h[0], p.h[2]) > 3 && Math.min(p.h[0], p.h[2]) < 0.8))) p.plate = true; return true; });
 }
@@ -163,7 +163,7 @@ export function cracks(T, { r = 0.36, wide = 0.61, g = 0.25, jump = 1.05, who = 
   return { thin: thin.size, fat: fat.size, cracks: list.length, cells: left.length, list };
 }
 /** both tests on a list of maps. returns { id: { counts, cracks, ...lines } } */
-export async function audit(T, ids = ['orpheum', 'flat', 'zone', 'silo'], n = 30) {
+export async function audit(T, ids = ['flat', 'zone', 'metro', 'bones'], n = 30) {
   const out = {}; for (const id of ids) { const o = overlaps(await pieces(T, id)), c = cracks(T), B = (l) => byLine(l, n).map((s) => s.replaceAll(id + ':', '')); if (id === 'orpheum') { o.float = []; o.counts.float = 'not measured'; } out[id] = { counts: o.counts, sunk: B(o.sunk), cut: B(o.cut), through: B(o.through), twice: B(o.twice), flicker: B(o.flicker), float: B(o.float), cracks: c.cracks, where: (c.list || []).map((q) => [q.at.join(), q.cells, q.box.join()].join(' ')) }; } return out;
 }
 /** a floor plan as a picture: solids (darker is taller), where you can stand, ways in, things to use. y: which floor */
@@ -175,3 +175,29 @@ export async function plan(T, id, n, { y = 0, s = 13 } = {}) {
   x.strokeStyle = 'rgba(0,0,0,.25)'; x.fillStyle = '#000'; for (let i = 0; i < W; i += 10) { x.beginPath(); x.moveTo(i * s, 0); x.lineTo(i * s, D * s); x.stroke(); x.fillText(i, i * s + 2, 10); } for (let i = 0; i < D; i += 10) { x.beginPath(); x.moveTo(0, i * s); x.lineTo(W * s, i * s); x.stroke(); x.fillText(i, 2, i * s + 10); }
   const b = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.85)); await fetch(`/__intro_frame?i=${n}`, { method: 'POST', body: b });
 }
+
+// ------------------------------------------------------------------ is everything you use easy to see and easy to reach?
+/** one line per thing you can buy, press or open. It must have clear floor in front, stand in nothing, cover nothing, hang on something. what: what is wrong, empty is good */
+const SIZE = { wallbuy: [1.3, 0.3, 1.0], power: [1.5, 0.6, 1.5], perk: [1.5, 1.0, 1.7], crate: [2.0, 1.0, 1.6], upgrade: [2.7, 1.2, 2.4] };
+export function place(T, id = null) {
+  if (id) T.play(id); const L = T.game.level, bad = [], O = L.objects, box = (o) => { const [w, d, f] = SIZE[o.type] || [1, 0.6, 1.2], X = Math.abs(o.face.x) > 0.5; return { w, d, f, X, foot: X ? [Math.min(o.x, o.x + o.face.x * d), o.z - w / 2, Math.max(o.x, o.x + o.face.x * d), o.z + w / 2] : [o.x - w / 2, Math.min(o.z, o.z + o.face.z * d), o.x + w / 2, Math.max(o.z, o.z + o.face.z * d)] }; };
+  const seen = new Set(), wall = (x, y, z) => L.solids.some((s) => !s.off && !s.item && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && y > s.y0 && y < s.y1);
+  const hits = (x, z, y, R) => { const p = { x, z }; L.push(p, R, y + 0.02, 'player'); return Math.hypot(p.x - x, p.z - z) > 0.02; };
+  const own = O.filter((o) => SIZE[o.type]); for (const o of own) {
+    const B = box(o), say = (m) => bad.push(`${o.type}${o.perk || o.weapon ? ' ' + (o.perk || o.weapon) : ''} ${o.x},${o.z}: ${m}`), y = o.y || 0;
+    // a body can stand all along the front, and walk away from it
+    const sx = -o.face.z, sz = o.face.x; for (const s of [-0.35, 0, 0.35]) for (const q of [0.45, 1.0, B.f]) { const x = o.x + o.face.x * (B.d + q) + sx * s * B.w, z = o.z + o.face.z * (B.d + q) + sz * s * B.w; if (Math.abs(L.groundAt(x, z, y + 0.3, 0.4) - y) > 0.65) say(`no floor in front at ${x.toFixed(1)},${z.toFixed(1)}`); else if (hits(x, z, y, 0.3)) say(`something in front at ${x.toFixed(1)},${z.toFixed(1)}`); }
+    // there is a wall behind it, all the way across
+    for (const s of [-0.4, 0.4]) for (const h of o.type === 'wallbuy' ? [1.23, 1.93] : [0.63, 1.67]) if (!wall(o.x - o.face.x * 0.18 + sx * s * B.w, y + h, o.z - o.face.z * 0.18 + sz * s * B.w)) say(`no wall behind at height ${h}`);
+    // furniture of the map in its place
+    for (const s of L.solids) { if (s.off || s.item || s.y1 < y + 0.12 || s.y0 > y + 2) continue; const [a, b, c, d] = B.foot; const u = Math.min(c - 0.06, s.x1) - Math.max(a + 0.06, s.x0), v = Math.min(d - 0.06, s.z1) - Math.max(b + 0.06, s.z0); if (u > 0.05 && v > 0.05) say(`stands in a piece at ${((s.x0 + s.x1) / 2).toFixed(1)},${((s.z0 + s.z1) / 2).toFixed(1)}`); }
+    // not on top of a neighbour, a way in or a door
+    for (const k of own) { if (k === o || Math.abs((k.y || 0) - y) > 2.5) continue; const q = [k, o].sort((a, b) => a.x - b.x || a.z - b.z).map((e) => `${e.x},${e.z}`).join(); if (seen.has(q)) continue; const C = box(k), u = Math.min(B.foot[2], C.foot[2]) - Math.max(B.foot[0], C.foot[0]), v = Math.min(B.foot[3], C.foot[3]) - Math.max(B.foot[1], C.foot[1]); if (u > -0.3 && v > -0.3) { seen.add(q); say(`too near ${k.type} ${k.x},${k.z}`); } }
+    for (const w of L.windows || []) if (Math.abs((w.y || 0) - y) < 2 && Math.hypot(w.x - o.x, w.z - o.z) < 1.1 + B.w / 2) say(`covers the window at ${w.x},${w.z}`);
+    for (const d of Object.values(L.doors)) if (Math.hypot(d.x - o.x, d.z - o.z) < 2 + B.w / 2 && Math.abs((d.y || 0) - y) < 2) say(`covers door ${d.id}`);
+    for (const w of L.spawns) if (w.type !== 'window' && Math.abs(w.y - y) < 2 && Math.hypot(w.standX - o.x, w.standZ - o.z) < 1.2 + B.w / 2 && Math.hypot(w.x - o.x, w.z - o.z) < 1.4 + B.w / 2) say(`on top of the ${w.type} at ${w.x},${w.z}`);
+  }
+  const reach = hands(T, L.id); for (const n of reach.no) bad.push('cannot be reached: ' + n.join(' ')); return { things: own.length, reached: reach.ok, bad };
+}
+/** everything a map needs, in one go */
+export async function all(T, id, { full = false } = {}) { const t = performance.now(); T.play(id); const L = T.game.level, o = { load: Math.round(performance.now() - t), nodes: L.N, solids: L.solids.length, sheet: L.kit?.sheet?.full, spawns: L.spawns.length }; const d = doors(T); o.doors = { states: d.states, bad: Object.keys(d.bad), noZone: d.noZone }; const s = stuck(T); o.stuck = { reach: s.reach, lost: s.lostCount, lostAt: s.lost.slice(0, 12), safe: s.safeCount, safeAt: s.safe.slice(0, 12), deadLost: s.deadLost }; o.place = place(T, id); if (full) { const c = cracks(T); o.cracks = c.list?.slice(0, 14); o.job = await job(T, id); } return o; }

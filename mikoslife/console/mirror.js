@@ -3,7 +3,7 @@
 //  2. every WebGL picture can be copied, so the TV in the room shows what is on
 (() => {
   let host = null; try { for (let w = window; w !== w.parent; w = w.parent) if (w.parent.__limitlessHost) { host = w.parent.__limitlessHost; break; } } catch (e) { /* another origin */ }
-  if (/[?&]mute/.test(location.search + (window.parent !== window ? window.parent.location.search : ''))) host = { vol: 0 }; // (tests: everything runs, nothing is heard)
+  if (/[?&]mute/.test(location.search + (window.parent !== window ? window.parent.location.search : ''))) { const h = host; host = { vol: 0, off: h && h.off, get idle() { return h ? h.idle : false; } }; } // (tests: everything runs as it does, nothing is heard)
   window.__miko = host && host.off ? host : null; if (!host) return;
   const A = window.AudioContext, gains = new Set();
   if (A) {

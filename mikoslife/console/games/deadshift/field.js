@@ -127,7 +127,7 @@ export class Field extends Level {
         for (const a of A) for (const b of C) { const h = Y[b] - Y[a], l = Math.hypot(X[b] - X[a], Z[b] - Z[a]);
           if (Math.abs(h) < STEP * 2 + 0.3 && this.walkLine(X[a], Y[a], Z[a], X[b], Y[b], Z[b]) && Math.abs(this.follow(X[a], Y[a], Z[a], X[b], Z[b]) - Y[b]) < 0.2) { add(a, b, l + Math.abs(h) * 0.4, WALK); continue; }
           if (dx && dz) continue; const hi = Math.max(Y[a], Y[b]);
-          if ((h > STEP - 0.05 && h <= HOP) || h < -STEP + 0.05) { let clear = true; for (let i = 1; i <= 4 && clear; i++) { p.x = X[a] + (X[b] - X[a]) * i / 4; p.z = Z[a] + (Z[b] - Z[a]) * i / 4; const x = p.x, z = p.z; if (this.push(p, 0.28, hi, 'dead') && Math.hypot(p.x - x, p.z - z) > 0.1) clear = false; } // the air above must be free, and nothing in between to land on
+          if ((h > STEP - 0.05 && h <= HOP) || h < -STEP + 0.05) { const lo = h < 0 ? b : a; let clear = Math.abs(this.groundAt(X[lo], Z[lo], hi) - Y[lo]) < 0.3; /* no floor between the two */ for (let i = 1; i <= 4 && clear; i++) { p.x = X[a] + (X[b] - X[a]) * i / 4; p.z = Z[a] + (Z[b] - Z[a]) * i / 4; const x = p.x, z = p.z; if (this.push(p, 0.28, hi, 'dead') && Math.hypot(p.x - x, p.z - z) > 0.1) clear = false; } // the air above must be free, and nothing in between to land on
             if (clear) add(a, b, l + (h > 0 ? 3 : 2 + Math.min(4, -h * 0.4)), h > 0 ? CLAMBER : DROP); } } } }
     // stored by where they lead, so the search can run outward from you
     const M = from.length, start = new Int32Array(N + 1); for (const b of to) start[b + 1]++; for (let i = 0; i < N; i++) start[i + 1] += start[i]; const at = start.slice(); this.eFrom = new Int32Array(M); this.eCost = new Float32Array(M); this.eKind = new Uint8Array(M);
@@ -152,11 +152,11 @@ export class Field extends Level {
   distAt(x, y, z) { const n = this.nodeAt(x, y, z); return n < 0 ? 1e9 : this.dist[n]; }
   /** the next place to walk to, straightened out: as far along the way as a body can go in one line */
   route(z) {
-    if (z.outside) return { win: z.win, x: z.win.outX, z: z.win.outZ, y: z.win.y };
+    if (z.outside && z.win) return { win: z.win, x: z.win.outX, z: z.win.outZ, y: z.win.y };
     const n = this.nodeAt(z.x, z.y, z.z); if (n < 0 || this.next[n] < 0) return null;
     if (z.path !== undefined && z.pathT > 0 && z.pathN === n) return z.path;
     let a = this.next[n], how = this.how[n]; if (how !== WALK) return (z.pathT = 0, { x: this.X[a], y: this.Y[a], z: this.Z[a], hop: true });
-    let far = a; for (let i = 0; i < 6; i++) { if (this.how[a] !== WALK || this.next[a] < 0) break; a = this.next[a]; if (!this.walkLine(z.x, z.y, z.z, this.X[a], this.Y[a], this.Z[a])) break; far = a; }
+    let far = a; for (let i = z.shy > 0 ? 6 : 0; i < 6; i++) { if (this.how[a] !== WALK || this.next[a] < 0) break; a = this.next[a]; if (!this.walkLine(z.x, z.y, z.z, this.X[a], this.Y[a], this.Z[a])) break; far = a; }
     z.pathN = n; z.pathT = 0.4; return z.path = { x: this.X[far], y: this.Y[far], z: this.Z[far] };
   }
   onFloor() { return true; }
@@ -166,11 +166,11 @@ export class Field extends Level {
   /** something you use: its back is at (x, z) and it looks toward f (n, s, e, w) */
   obj(type, x, z, f, extra = {}) { const face = Field.face(f), y = extra.y ?? 0, o = { type, x, z, y, face, yaw: Math.atan2(face.x, face.z), zone: this.zoneOfPos(x + face.x, z + face.z, y + 1), ...extra }; this.objects.push(o); return o; }
   /** a way in that can be boarded up: (x, z) is on the inner face of the wall, f points out */
-  window(x, z, f, extra = {}) { const d = Field.face(f); this.windows.push({ x: x + d.x, z: z + d.z, y: 0, dx: d.x, dz: d.z, zone: this.zoneOfPos(x - d.x, z - d.z, 1), type: 'window', ...extra }); }
+  window(x, z, f, extra = {}) { const d = Field.face(f); this.windows.push({ x: x + d.x, z: z + d.z, y: 0, dx: d.x, dz: d.z, zone: this.zoneOfPos(x - d.x, z - d.z, (extra.y || 0) + 1), type: 'window', ...extra }); }
   /** a way in nobody can close. hole: crawls out at height my and drops to the floor. ground: digs itself out. fall: comes down from above */
   way(type, x, z, f, extra = {}) { const d = f ? Field.face(f) : { x: 0, z: 0 }, y = extra.y ?? 0, zone = extra.zone || this.zoneOfPos(x + d.x, z + d.z, y + 0.5); this.spawns.push({ type, x, z, y, dx: d.x, dz: d.z, my: extra.my ?? y + 0.4, zone, spawnX: x, spawnZ: z, standX: x + d.x * 1.4, standZ: z + d.z * 1.4, ...extra }); }
   /** boxes: what blocks the way until you pay. slab: the thing you see, how: how it goes away (swing, lift, sink, burst) */
-  door(id, cost, zones, x, z, boxes, slab, { how = 'lift', hinge = null, open = 1.75, hx = 0, hz = 0, h = 3, verb = 'Open the door to' } = {}) { const solids = boxes.map((b) => this.box(b[0], b[1], b[2], b[3], b[4] ?? -0.5, b[5] ?? 40)); this.group.add(slab); slab.userData.home = slab.position.clone(); this.doors[id] = { id, cost, zones, x, z, y: 0, solids, slab, how, hinge, swing: open, hx, hz, h, verb, open: false, anim: 0, drop: 0 }; }
+  door(id, cost, zones, x, z, boxes, slab, { how = 'lift', hinge = null, open = 1.75, hx = 0, hz = 0, h = 3, verb = 'Open the door to', y = 0 } = {}) { const solids = boxes.map((b) => this.box(b[0], b[1], b[2], b[3], b[4] ?? -0.5, b[5] ?? 40)); if (!slab.parent) this.group.add(slab); slab.userData.home = slab.position.clone(); this.doors[id] = { id, cost, zones, x, z, y, solids, slab, how, hinge, swing: open, hx, hz, h, verb, open: false, anim: 0, drop: 0 }; }
 
   finish() {
     for (const w of this.windows) { w.back = { x: w.x, z: w.z }; } this.buildWindows();
@@ -192,9 +192,20 @@ export class Field extends Level {
   spawnPoint() { return this.def.spawn; }
 
   // ------------------------------------------------------------ lamps
-  lamp(x, y, z, color, base, { powered = false, dist = 40, flicker = 0.05, gy = 0, cone = 0, bulb = null, red = false, decay = 1.2 } = {}) {
-    const l = new THREE.PointLight(color, 0, dist, decay); l.position.set(x, y, z); this.scene.add(l); const o = { l, base: base * 4, powered, flicker, phase: rnd() * 100, gy, dist, bulb, red }; (red ? this.redLights : this.lights).push(o);
+  /** a map may hang as many lamps as it likes: only the ten that matter most from where you stand are real lights (see spread).
+   * zones: only seen from these parts of the map. gy: the floor it hangs over */
+  lamp(x, y, z, color, base, { powered = false, dist = 40, flicker = 0.05, gy = 0, cone = 0, bulb = null, red = false, decay = 1.2, zones = null, far = false } = {}) {
+    const l = { position: new THREE.Vector3(x, y, z), color: new THREE.Color(color), intensity: 0, distance: dist, decay }, o = { l, base: base * 4, powered, flicker, phase: rnd() * 100, gy, dist, bulb, red, zones, far, score: 0, slot: -1, want: 0 }; (red ? this.redLights : this.lights).push(o);
     o.bulb = bulb || new THREE.Object3D(); if (cone) o.coneR = cone; return o;
+  }
+  updateLights(t, dt, power, blackout = 0) { super.updateLights(t, dt, power, Math.max(blackout, this.snuff || 0)); if (this.eye) this.spread(this.eye, dt); }
+  /** hand the real lights to the lamps nearest the eye; one that changes hands goes dark first */
+  spread(P, dt) {
+    if (!this.pool) { this.pool = []; const n = Math.min(10, this.lights.length + this.redLights.length); for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 1.2); this.scene.add(l); this.pool.push({ l, o: null, k: 0 }); } this.all = [...this.lights, ...this.redLights]; }
+    const Z = this.zoneOfPos(P.x, P.z, P.y - 1) || this.lastZ || this.start; this.lastZ = Z; let n = this.pool.length; const jump = this.lastEye ? this.lastEye.distanceToSquared(P) > 40 : (this.lastEye = new THREE.Vector3(), true); this.lastEye.copy(P);
+    for (const o of this.all) { o.want = 0; const d = o.l.position.distanceTo(P), on = o.zones ? o.zones.includes(Z) : P.y > o.gy - 1.5 && P.y < o.l.position.y + 7; o.score = !on || (o.l.intensity < 0.02 && !o.red) ? 0 : o.far ? 9e9 : o.base * (o.red ? 0.6 : 1) * (o.slot >= 0 ? 1.25 : 1) / (4 + d * d * 0.35) * (d > o.dist + 22 ? 0 : 1); }
+    while (n-- > 0) { let b = null; for (const o of this.all) if (!o.want && o.score > 0 && (!b || o.score > b.score)) b = o; if (!b) break; b.want = 1; }
+    for (let i = 0; i < this.pool.length; i++) { const S = this.pool[i]; if (S.o && !S.o.want) { S.k = jump ? 0 : S.k - dt * 5; if (S.k <= 0) { S.o.slot = -1; S.o = null; S.k = 0; } } if (!S.o) for (const o of this.all) if (o.want && o.slot < 0) { S.o = o; o.slot = i; S.k = jump ? 1 : 0; break; } if (S.o && S.o.want) S.k = Math.min(1, S.k + dt * 4); const o = S.o; if (!o) { S.l.intensity = 0; continue; } S.l.position.copy(o.l.position); S.l.color.copy(o.l.color); S.l.distance = o.l.distance; S.l.decay = o.l.decay; S.l.intensity = o.l.intensity * S.k; }
   }
 }
 const _v = new THREE.Vector3(), _o = new THREE.Vector3(), _p = { x: 0, z: 0 };

@@ -992,6 +992,8 @@ export const REGULAR = {
   gull: ['You going to finish that? You haven\'t got anything. All right.', 'Wind\'s good up top. You\'d hate it.', 'I\'m not shouting. This is how I talk.', 'There\'s a boat in at four. Big one. Messy eaters.'],
   duck: ['Water\'s lovely. It\'s always lovely. That\'s the job of it.', 'I\'m not lost. I like pavements.', 'Do you swim? You\'ve got the legs for it. You\'ve got only legs.', 'Bread\'s bad for us. I\'ve decided not to know that.'],
   fox: ['Relax. We\'re practically cousins.', 'Nice ears. I\'d know.', 'I was never here. You were never here. How are you?', 'I like this street after the shops shut. It breathes out.'],
+  dog: ['Hi. Hi. Hi. Okay, I\'m calm.', 'I\'m allowed out by myself. I think. The door was open.', 'Do you want to walk a bit? I\'m going that way. Or your way.', 'Somebody dropped a whole sandwich by the lamp. I\'m not saying it\'s still there.', 'My person is in the café. I\'m guarding the outside.', 'I sat down for nobody today. Then for a man with a biscuit.', 'You smell like a nice flat.', 'I had a bath. I don\'t want to talk about it.'],
+  cat: ['Yes?', 'You may walk beside me. Not in front.', 'I\'m not following you. We\'re going the same way.', 'There\'s a warm step two doors down. I\'m telling you because you asked nicely.', 'I heard everything, by the way. I always do.', 'You\'re all right, for a tall one.'],
   bunny: ['Sorry, I nearly ran. It\'s not you. It\'s everyone.', 'Clover\'s good by the wall this week.', 'You\'re fast. I\'m fast. Let\'s never find out.', 'I\'m having a very calm day. Please don\'t bark.'],
 };
 /* she barks in the middle of it */

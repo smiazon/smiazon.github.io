@@ -9,19 +9,20 @@ import * as story from './story.js';
 const view = document.getElementById('view'), page = document.createElement('canvas'), g = page.getContext('2d', { alpha: true }); B.g = g; const paper = makePaper(view, page);
 let vw = W, vh = H, ox = 0, oy = 0, q = 1, slow = 0, fast = 0; const V = [W, H], MAX = 1920;
 function fit() {
-  const cw = innerWidth || W, ch = innerHeight || H, dpr = Math.min(2, devicePixelRatio || 1), k = Math.min(cw / W, ch / H); vw = cw / k; vh = ch / k; ox = (vw - W) / 2; oy = (vh - H) / 2; V[0] = vw; V[1] = vh; const px = Math.min(k * dpr, MAX / vw) ; view.width = Math.round(vw * px); view.height = Math.round(vh * px); const pp = Math.max(.7, px * q); page.width = Math.round(vw * pp); page.height = Math.round(vh * pp); B.px = pp; clearCels();
+  const cw = innerWidth || W, ch = innerHeight || H, dpr = Math.min(2, devicePixelRatio || 1), k = Math.min(cw / W, ch / H) * .95; vw = cw / k; vh = ch / k; ox = (vw - W) / 2; oy = (vh - H) / 2; V[0] = vw; V[1] = vh; const px = Math.min(k * dpr, MAX / vw) ; view.width = Math.round(vw * px); view.height = Math.round(vh * px); const pp = Math.max(.7, px * q); page.width = Math.round(vw * pp); page.height = Math.round(vh * pp); B.px = pp; clearCels();
 }
 addEventListener('resize', fit); fit(); bindInput(view, (x, y) => [(x / innerWidth) * vw - ox, (y / innerHeight) * vh - oy]); wake(() => Snd.start());
 function frame(dt) {
   readInput(dt, W, H); stepUI(dt); if (!G.paused) stepStage(dt); else { S.t += 0; B.k = Math.floor(performance.now() / 125) % 24; }
+  if (fast && (++slim % fast)) { I.menu.length = 0; I.type = 0; return; }
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, page.width, page.height); g.setTransform(B.px, 0, 0, B.px, ox * B.px, oy * B.px); B.sat = 1; B.i = 0;
   const sh = S.shake; if (sh > .1) { g.translate(Math.sin(S.t * 71) * sh, Math.cos(S.t * 83) * sh); S.shake *= .86; } drawStage(); drawUI(); drawCursor(); paper.draw(V, B.k, S.pap, S.dry); I.menu.length = 0; I.type = 0;
 }
-let last = 0, manual = false;
+let last = 0, manual = false, slim = 0;
 function loop(t) { requestAnimationFrame(loop); if (manual) return; const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; const a = performance.now(); frame(dt); const c = performance.now() - a; if (dt > .024 || c > 14) slow++; else slow = Math.max(0, slow - .4); if (slow > 90 && q > .72) { q -= .14; slow = 0; fit(); } }
 requestAnimationFrame(loop); document.addEventListener('visibilitychange', () => { if (document.hidden && !G.paused && G.playing && !manual) G.pause(); });
 // tests: drive it by hand
-window.__t = { S, I, G, B, T, Snd, story,
+window.__t = { fast(n) { fast = n; }, S, I, G, B, T, Snd, story,
   async step(ms, every = 1 / 60) { manual = true; let n = Math.round(ms / 1000 / every); while (n-- > 0) frame(every); return S.t; },
   sim(x, y, down) { I.sim = x === null ? null : { x, y, down: !!down }; }, go(c, st) { story.goto(c, st); }, live() { manual = false; }, frame,
   async drag(pts, ms = 500, end = true) { manual = true; const n = Math.max(2, Math.round(ms / 16.7)); for (let i = 0; i <= n; i++) { const u = i / n * (pts.length / 2 - 1), j = Math.min(pts.length / 2 - 2, u | 0), f = u - j; I.sim = { x: pts[j * 2] + (pts[j * 2 + 2] - pts[j * 2]) * f, y: pts[j * 2 + 1] + (pts[j * 2 + 3] - pts[j * 2 + 1]) * f, down: true }; frame(1 / 60); } if (end) { I.sim.down = false; frame(1 / 60); } },

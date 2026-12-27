@@ -1,6 +1,5 @@
 // LIMITLESS — box art, painted in code (SILO 5 is lettered over a picture taken in the game). Each cover follows the look of its game: KILLCAM's brushstroke sky, the DEAD SHIFT
 // bunker, NIGHTLINE's wet street, the BANQUITAS cage at night, MARROW SPRING's violet cavern, a frame from SILO 5,
-// and HEARTHMOOR's flat-shaded village.
 // paintCase(game) → a 668×840 canvas: the front (600 wide), a 4 px gap, then the spine (64 wide).
 
 import { NEW, NEWSPINE } from './covers2.js';
@@ -321,58 +320,11 @@ function silo5Print(g, rnd) {
   g.fillRect(60, 40, 210, 2); g.fillRect(330, 40, 210, 2); poly(g, [[300, 31], [310, 41], [300, 51], [290, 41]], '#e2201e');
 }
 
-// ------------------------------------------------------------------ HEARTHMOOR: the village at the end of the afternoon
-function hearthmoor(g, rnd) {
-  g.fillStyle = lin(g, 0, 0, 0, 420, [[0, '#6fa3b8'], [0.5, '#c9cfae'], [1, '#f4d79a']]); g.fillRect(0, 0, W, H); glow(g, 430, 214, 360, [255, 226, 150], 0.75); g.fillStyle = '#fff3cf'; g.beginPath(); g.arc(430, 214, 30, 0, TAU); g.fill();
-  for (const [cx, cy, s] of [[120, 96, 1], [330, 60, 0.7], [520, 118, 0.8]]) for (let i = 0; i < 6; i++) { const a = [[-46, 8], [-20, -8], [8, -13], [34, -2], [54, 8], [6, 9]][i]; poly(g, Array.from({ length: 7 }, (_, k) => [cx + (a[0] + Math.cos((k / 7) * TAU + i) * 25) * s, cy + (a[1] + Math.sin((k / 7) * TAU + i) * 12) * s]), i % 2 ? '#e9e3cb' : '#f7efd8'); }
-  // flat-shaded land: a grid of triangles lit from the right, hazier with distance
-  const sun = [0.72, 0.55, 0.42], land = (y0, y1, rows, amp, near, far, haze) => {
-    const cols = 18, hgt = [], Z = (r) => r / rows;
-    for (let r = 0; r <= rows; r++) { hgt.push([]); for (let c = 0; c <= cols; c++) hgt[r].push((Math.sin(c * 0.75 + r * 0.4 + y0) + Math.sin(c * 0.31 + y0 * 2)) * amp * (1 - Z(r) * 0.55) + (rnd() - 0.5) * amp * 0.7); }
-    const V = (r, c) => { const z = Z(r); return [((c + (r % 2) * 0.5) / cols) * 760 - 90, mix(y0, y1, Math.pow(z, 1.35)) - hgt[r][c]]; };
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) for (const t of [[[r, c], [r, c + 1], [r + 1, c]], [[r, c + 1], [r + 1, c + 1], [r + 1, c]]]) {
-      const p = t.map(([a, b]) => V(a, b)), hh = t.map(([a, b]) => hgt[a][b]), l = clamp(0.72 + (hh[1] - hh[0]) * -0.028 * sun[0] + (hh[2] - hh[0]) * 0.02 + (rnd() - 0.5) * 0.12, 0.45, 1.15), base = mixc(far, near, Z(r)); poly(g, p, rgb(mixc([base[0] * l * 1.04, base[1] * l, base[2] * l * 0.9], [232, 214, 166], haze * (1 - Z(r) * 0.6))));
-    }
-  };
-  land(316, 420, 5, 26, [122, 150, 98], [150, 168, 122], 0.62);
-  const pine = (x, y, s, k = 0) => { poly(g, [[x - 3 * s, y], [x + 3 * s, y], [x + 3 * s, y - 13 * s], [x - 3 * s, y - 13 * s]], '#4b3423'); for (let i = 0; i < 3; i++) { const w = (21 - i * 5) * s, yy = y - (9 + i * 15) * s, a = mixc([42, 74, 44], [214, 206, 156], k), b = mixc([82, 118, 58], [226, 214, 160], k); poly(g, [[x - w, yy], [x, yy - 25 * s], [x, yy + 4 * s]], rgb(a)); poly(g, [[x + w, yy], [x, yy - 25 * s], [x, yy + 4 * s]], rgb(b)); } };
-  for (let i = 0; i < 34; i++) pine(rnd() * W, 352 + rnd() * 36, 0.55 + rnd() * 0.35, 0.42);
-  land(386, 860, 11, 16, [92, 132, 58], [128, 156, 88], 0.2);
-  // path, pond
-  poly(g, [[300, 418], [326, 418], [372, 520], [470, 660], [560, 840], [130, 840], [246, 640], [286, 520]], '#a3814f'); poly(g, [[300, 418], [310, 418], [330, 520], [330, 660], [240, 840], [130, 840], [246, 640], [286, 520]], '#8a6a40'); for (let i = 0; i < 90; i++) { const t = Math.pow(rnd(), 0.6), y = 440 + t * 380, w = 16 + t * 160, x = 316 + (rnd() - 0.5) * w + t * 18; g.fillStyle = rnd() < 0.5 ? 'rgba(205,172,120,.5)' : 'rgba(92,66,38,.4)'; g.beginPath(); g.ellipse(x, y, 2 + t * 8, 1 + t * 3, 0, 0, TAU); g.fill(); }
-  // houses: a gable end in shade, a long side in the sun
-  const house = (x, y, s, roof, lit = 1) => {
-    const w = 58 * s, d = 88 * s, hh = 44 * s, rh = 42 * s, dx = 0.92, dy = 0.24; const A = [x, y], B2 = [x + w, y + 12 * s], C2 = [x + w + d * dx, y + 12 * s - d * dy], up = (p, k) => [p[0], p[1] - k];
-    g.fillStyle = 'rgba(38,46,24,.42)'; poly(g, [A, [x - 58 * s, y + 6 * s], [x - 34 * s, y + 26 * s], B2]); g.fill();
-    poly(g, [A, B2, up(B2, hh), [x + w / 2, y + 6 * s - hh - rh], up(A, hh)], '#a08a6c'); poly(g, [B2, C2, up(C2, hh), up(B2, hh)], lit ? '#f1e2bd' : '#cdbd99');
-    g.strokeStyle = '#5a3b22'; g.lineWidth = 4 * s; const ln = (...p) => { g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.stroke(); }; ln(A, up(A, hh)); ln(B2, up(B2, hh)); ln(C2, up(C2, hh)); ln(up(A, hh), up(B2, hh), up(C2, hh)); ln(A, up(B2, hh)); ln([x + w + d * dx * 0.5, y + 12 * s - d * dy * 0.5], [x + w + d * dx * 0.5, y + 12 * s - d * dy * 0.5 - hh]);
-    const wx = x + w + d * dx * 0.2, wy = y + 12 * s - d * dy * 0.2; g.fillStyle = '#ffcf6a'; poly(g, [[wx, wy - 14 * s], [wx + 17 * s, wy - 18.5 * s], [wx + 17 * s, wy - 33 * s], [wx, wy - 29 * s]]); g.fill(); glow(g, wx + 8 * s, wy - 23 * s, 34 * s, [255, 190, 90], 0.45);
-    const r0 = [x + w / 2, y + 6 * s - hh - rh - 5 * s], r1 = [r0[0] + d * dx, r0[1] - d * dy], eL = [x - 7 * s, y - hh + 7 * s], eR = [x + w + 8 * s, y + 12 * s - hh + 9 * s], eR2 = [eR[0] + d * dx, eR[1] - d * dy]; poly(g, [r0, r1, eR2, eR], rgb(roof)); poly(g, [r0, eR, [eR[0] - 4 * s, eR[1] + 5 * s], [r0[0], r0[1] + 11 * s], [eL[0] + 4 * s, eL[1] + 5 * s], eL], rgb(mixc(roof, [30, 16, 8], 0.5)));
-    for (let i = 1; i < 4; i++) { const t = i / 4; g.strokeStyle = rgb(mixc(roof, [20, 10, 4], 0.35), 0.6); g.lineWidth = 1.6 * s; ln([mix(r0[0], eR[0], t), mix(r0[1], eR[1], t)], [mix(r1[0], eR2[0], t), mix(r1[1], eR2[1], t)]); }
-    const kx = r0[0] + d * dx * 0.7, ky = r0[1] - d * dy * 0.7; g.fillStyle = '#8c8378'; g.fillRect(kx, ky - 22 * s, 13 * s, 32 * s); g.fillStyle = '#5d564e'; g.fillRect(kx, ky - 22 * s, 5 * s, 32 * s); for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(250,240,220,${0.26 - i * 0.032})`; g.beginPath(); g.arc(kx + 6 * s + Math.sin(i * 0.9) * 6 * s + i * 3 * s, ky - 30 * s - i * 14 * s, (5 + i * 3.2) * s, 0, TAU); g.fill(); }
-  };
-  // chapel on the rise
-  g.save(); g.translate(150, 404); poly(g, [[-10, 0], [16, 5], [16, -58], [-10, -58]], '#8f897c'); poly(g, [[16, 5], [40, -2], [40, -62], [16, -58]], '#d8ceb4'); poly(g, [[-14, -57], [16, -52], [14, -134]], '#3c4758'); poly(g, [[16, -52], [44, -60], [14, -134]], '#6a7a92'); g.strokeStyle = '#e8c25a'; g.lineWidth = 3; g.beginPath(); g.moveTo(14, -134); g.lineTo(14, -152); g.moveTo(8, -146); g.lineTo(20, -146); g.stroke(); g.fillStyle = '#ffcf6a'; g.fillRect(24, -40, 8, 16); g.restore();
-  house(352, 436, 0.78, [170, 62, 46]); house(56, 474, 0.98, [204, 158, 62]); house(402, 540, 1.32, [66, 82, 120]);
-  // well, lantern, trees and the hero of the story, seen from behind
-  g.save(); g.translate(262, 520); g.fillStyle = 'rgba(38,46,24,.4)'; g.beginPath(); g.ellipse(-10, 15, 40, 11, 0, 0, TAU); g.fill(); poly(g, [[-22, 12], [22, 12], [22, -10], [-22, -10]], lin(g, -22, 0, 22, 0, [[0, '#6d675e'], [1, '#c2b9a6']])); g.fillStyle = '#2f3a44'; g.beginPath(); g.ellipse(0, -10, 22, 7, 0, 0, TAU); g.fill(); g.fillStyle = '#5a3b22'; g.fillRect(-20, -46, 4, 40); g.fillRect(16, -46, 4, 40); poly(g, [[-32, -42], [0, -68], [0, -46]], '#8a3a28'); poly(g, [[32, -42], [0, -68], [0, -46]], '#c4563c'); g.restore();
-  pine(24, 560, 1.7); pine(574, 640, 2.2); pine(70, 690, 2.5);
-  const round = (x, y, s) => { g.fillStyle = 'rgba(38,46,24,.4)'; g.beginPath(); g.ellipse(x - 16 * s, y + 2 * s, 30 * s, 8 * s, 0, 0, TAU); g.fill(); g.fillStyle = '#e8e0cc'; g.fillRect(x - 4 * s, y - 34 * s, 8 * s, 36 * s); g.fillStyle = '#4a4038'; for (let i = 0; i < 3; i++) g.fillRect(x - 4 * s + i, y - 28 * s + i * 10 * s, 5 * s, 2 * s); const pts = Array.from({ length: 8 }, (_, i) => [x + Math.cos((i / 8) * TAU) * 27 * s, y - 56 * s + Math.sin((i / 8) * TAU) * 29 * s]); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, l = 0.72 + 0.4 * (Math.cos(a) * 0.7 - Math.sin(a) * 0.6); poly(g, [[x + 5 * s, y - 62 * s], pts[i], pts[(i + 1) % 8]], rgb([158 * l, 172 * l, 58 * l])); } };
-  round(560, 742, 1.15); round(206, 452, 0.62); round(20, 446, 0.8);
-  g.save(); g.translate(322, 704); g.scale(1.18, 1.18); g.fillStyle = 'rgba(38,30,16,.5)'; g.beginPath(); g.ellipse(-26, 4, 46, 9, 0.05, 0, TAU); g.fill();
-  const q = (a, b, c2, d2, c) => poly(g, [[a, b], [a + c2, b], [a + c2, b + d2], [a, b + d2]], c); q(-17, -40, 14, 42, '#4a3a2c'); q(3, -40, 14, 42, '#5f4b38'); q(-19, -6, 17, 9, '#2c2018'); q(2, -6, 17, 9, '#3a2a1e');
-  poly(g, [[-25, -92], [25, -92], [29, -26], [-28, -26]], '#2f5a86'); poly(g, [[6, -92], [25, -92], [29, -26], [10, -26]], '#4a80b4'); q(-27, -42, 55, 7, '#3a2618'); poly(g, [[-15, -86], [14, -86], [17, -48], [-17, -48]], '#7a5230'); poly(g, [[3, -86], [14, -86], [17, -48], [5, -48]], '#9c6d42'); q(-17, -70, 33, 4, '#50341e');
-  poly(g, [[-25, -90], [-37, -84], [-41, -44], [-31, -42]], '#28496c'); poly(g, [[25, -90], [37, -86], [44, -60], [35, -52]], '#5a90c4'); q(-40, -45, 9, 9, '#c68e63'); q(36, -61, 9, 9, '#e0a878'); q(-13, -120, 26, 27, '#d09a6c'); poly(g, [[-16, -126], [16, -126], [17, -101], [-16, -98]], '#4e2f1a'); poly(g, [[4, -126], [16, -126], [17, -101], [6, -100]], '#6e4526');
-  g.save(); g.translate(41, -58); g.rotate(0.42); g.fillStyle = '#6b4a28'; g.fillRect(-3, -66, 6, 80); poly(g, [[2, -66], [26, -76], [29, -46], [2, -50]], '#dfe4ea'); poly(g, [[2, -66], [26, -76], [27, -66], [2, -58]], '#ffffff'); g.restore(); g.restore();
-  g.fillStyle = 'rgba(255,214,130,.10)'; g.fillRect(0, 0, W, H); g.fillStyle = lin(g, 0, 640, 0, H, [[0, 'rgba(30,20,8,0)'], [0.55, 'rgba(30,20,8,.72)'], [1, 'rgba(24,15,6,.92)']]); g.fillRect(0, 640, W, 200);
-  letter(g, 'HEARTHMOOR', { x: 36, y: 790, width: 528, size: 84, font: `700 $px ${SERIF}`, track: 2 }, (t) => { g.lineJoin = 'round'; g.strokeStyle = '#2a1606'; g.lineWidth = 11; g.strokeText(t, 0, 2); g.fillStyle = lin(g, 0, -60, 0, 4, [[0, '#fff0b8'], [0.45, '#f3c65a'], [0.55, '#d8932c'], [1, '#f0c060']]); g.fillText(t, 0, 0); });
-}
-
-const PAINT = { killcam, deadshift, nightline, banquitas, marrow, silo5, hearthmoor, ...NEW };
+const PAINT = { killcam, deadshift, nightline, banquitas, marrow, silo5, ...NEW };
 // spine: two colours, lettering colour and face
 const SPINE = {
   killcam: ['#123a86', '#071034', '#f7f8ff', `900 italic $px ${SANS}`], deadshift: ['#3a0d0a', '#0a0605', '#e9dfc6', `$px ${COND}`], nightline: ['#2a1a6a', '#060616', '#6fe0ff', `900 italic $px ${SANS}`],
-  banquitas: ['#c01c6a', '#180a34', '#ffffff', `$px ${COND}`], marrow: ['#7a5478', '#1c1028', '#f7ecdc', `$px ${SERIF}`], silo5: ['#e80e07', '#b00a05', '#caffef', `$px "Didot", "Bodoni 72", "Baskerville", Georgia, serif`], hearthmoor: ['#8a6a34', '#33230f', '#ffe3a0', `700 $px ${SERIF}`],
+  banquitas: ['#c01c6a', '#180a34', '#ffffff', `$px ${COND}`], marrow: ['#7a5478', '#1c1028', '#f7ecdc', `$px ${SERIF}`], silo5: ['#e80e07', '#b00a05', '#caffef', `$px "Didot", "Bodoni 72", "Baskerville", Georgia, serif`],
 };
 
 export function paintCase(game) {

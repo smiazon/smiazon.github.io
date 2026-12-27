@@ -1,5 +1,5 @@
 // Every sound. Effects are made live, with a few real recordings under them (sfx/). Music is one track at a time from music/,
-// and songs you drop in music/own/ play instead. The sessions' track has three spare players who join as you find hidden tapes.
+// and songs you drop in music/own/ play in the menus: they fade in, and go on from where you left them. The sessions' track has three spare players who join as you find hidden tapes.
 import { settings } from './settings.js';
 
 const TRACKS = { menu: { bpm: 88, bars: 44 }, yard: { bpm: 92, bars: 40, layers: 3 }, snipers: { bpm: 84, bars: 36 }, skate: { bpm: 96, bars: 48 }, unshot: { of: 'yard', bpm: 92, bars: 40, back: true } };
@@ -12,7 +12,8 @@ let master, musicBus, musicLow, sfxBus, noiseBuf;
 let layers = 0, hall;
 const musicLevel = () => settings.music / 62, sfxLevel = () => 0.9 * settings.sound / 80;
 let muted = false;
-let mode = 'lobby', playing = null, want = null, ownList = null, ownEl = null, ownI = 0;
+let mode = 'lobby', playing = null, want = null, ownList = null, ownEl = null, ownG = null, ownI = 0, ownOn = false, ownBad = 0, ownOff = 0;
+const SONG = 'limitless.killcam.song', SKIP = 20; // the first quiet bars of a long song are not a menu: start just before the drums
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const real = {}; // the recordings, once they are in
 
@@ -44,7 +45,7 @@ function init() {
   conv.buffer = ir; hall = ctx.createGain(); hall.gain.value = 0.5; hall.connect(conv).connect(master);
 
   for (const n of ['m_move', 'm_ok', 'm_back', 'm_no', 'm_slide', 'm_count', 'm_go', 'm_strip', 'm_rank', 'skateknock_1', 'skateknock_2', 'skateroll_1', 'camshutter_1', 'clapper_1', 'cloth_1', 'cloth_3', 'step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4', 'clack_1']) load(`sfx/${n}.m4a`).then((b) => { real[n] = b; }).catch(() => {});
-  fetch('music/own/list.json').then((r) => (r.ok ? r.json() : [])).catch(() => []).then((l) => { ownList = Array.isArray(l) ? l.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]) : []; audio.setMode(mode); });
+  fetch('music/own/list.json').then((r) => (r.ok ? r.json() : [])).catch(() => []).then((l) => { ownList = Array.isArray(l) ? l : []; audio.setMode(mode); });
 }
 
 // ---- music ---------------------------------------------------------------
@@ -61,7 +62,19 @@ async function startTrack(id) {
     playing = { id, g, src, lay, t0, bpm: T.bpm };
   } catch { if (want === id) want = null; }
 }
-function ownNext() { if (!ownList.length) return; const f = ownList[ownI++ % ownList.length]; ownEl.src = `music/own/${encodeURIComponent(f)}`; ownEl.play().catch(() => {}); }
+// your songs, in the menus only
+function ownKeep() { if (ownEl && ownEl.currentTime > 1) try { localStorage.setItem(SONG, JSON.stringify({ f: ownList[ownI % ownList.length], t: Math.round(ownEl.currentTime) })); } catch { /* private window */ } }
+function ownLoad(at) { const go = () => { ownEl.removeEventListener('loadedmetadata', go); ownBad = 0; const d = ownEl.duration || 0; ownEl.currentTime = at > 0 && at < d - 20 ? at : d > 90 ? SKIP : 0; }; ownEl.addEventListener('loadedmetadata', go); ownEl.src = `music/own/${encodeURIComponent(ownList[ownI % ownList.length])}`; }
+function ownStart() {
+  if (ownOn) return; ownOn = true; clearTimeout(ownOff); const t = ctx.currentTime;
+  if (!ownEl) {
+    ownEl = new Audio(); ownEl.preload = 'auto'; ownG = ctx.createGain(); ownG.gain.value = 0; ctx.createMediaElementSource(ownEl).connect(ownG).connect(musicBus); let k = null; try { k = JSON.parse(localStorage.getItem(SONG)); } catch { /* none yet */ } ownI = k ? Math.max(0, ownList.indexOf(k.f)) : 0;
+    ownEl.addEventListener('ended', () => { ownI++; ownLoad(0); if (ownOn) ownEl.play().catch(() => {}); }); ownEl.addEventListener('error', () => { ownI++; if (++ownBad < ownList.length) { ownLoad(0); if (ownOn) ownEl.play().catch(() => {}); } else { ownList = []; ownOn = false; audio.setMode(mode); } });
+    ownLoad(k && ownList[ownI] === k.f ? k.t : 0); setInterval(() => { if (ownOn) ownKeep(); }, 3000); addEventListener('pagehide', ownKeep);
+  }
+  ownEl.play().catch(() => {}); ownG.gain.cancelScheduledValues(t); ownG.gain.setTargetAtTime(1, t + 0.1, 1.1);
+}
+function ownStop() { if (!ownOn) return; ownOn = false; ownKeep(); ownG.gain.cancelScheduledValues(ctx.currentTime); ownG.gain.setTargetAtTime(0, ctx.currentTime, 0.25); ownOff = setTimeout(() => { if (!ownOn) ownEl.pause(); }, 1400); }
 
 function noise(t, dur, { type = 'bandpass', f = 1000, q = 1, gain = 0.5, bus = sfxBus, f2 = null, attack = 0.002 } = {}) {
   const src = ctx.createBufferSource();
@@ -112,10 +125,10 @@ export const audio = {
   beat() { const b = playing ? playing.bpm : 88; return !ctx || !playing ? performance.now() / 1000 * b / 60 : Math.max(0, ctx.currentTime - playing.t0) * b / 60; },
   setMode(m) {
     mode = m; if (!ctx || !ownList) return; const [id, level, top] = MODES[m] || MODES.lobby, t = ctx.currentTime;
-    if (ownList.length) { if (!ownEl) { ownEl = new Audio(); ownEl.addEventListener('ended', ownNext); ownEl.addEventListener('error', () => setTimeout(ownNext, 800)); ctx.createMediaElementSource(ownEl).connect(musicBus); ownNext(); } } else if (id) startTrack(id);
+    if (m === 'lobby' && ownList.length) { want = null; if (playing) { stopTrack(playing); playing = null; } ownStart(); } else if (id) { ownStop(); startTrack(id); }
     musicBus.gain.setTargetAtTime(muted ? 0 : musicLevel() * level, t, 0.3); musicLow.frequency.setTargetAtTime(top, t, 0.12);
   },
-  get mode() { return mode; }, get playing() { return playing ? playing.id : ownEl ? 'own' : null; },
+  get mode() { return mode; }, get playing() { return playing ? playing.id : ownOn ? 'own' : null; }, get song() { return ownEl && { on: ownOn, paused: ownEl.paused, t: ownEl.currentTime, d: ownEl.duration, g: ownG.gain.value }; },
   setLayers(n) { layers = n; if (playing) playing.lay.forEach((v, i) => v.gain.setTargetAtTime(i < n ? 1 : 0, ctx.currentTime, 0.4)); },
   levels() { if (ctx) { sfxBus.gain.setTargetAtTime(sfxLevel(), ctx.currentTime, 0.05); audio.setMode(mode); } },
   toggleMute() {

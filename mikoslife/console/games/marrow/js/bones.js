@@ -19,7 +19,7 @@ function outward(g, inside) {
   for (let i = 0; i < p.count; i += 3) { const x = (a[i * 3] + a[i * 3 + 3] + a[i * 3 + 6]) / 3, y = (a[i * 3 + 1] + a[i * 3 + 4] + a[i * 3 + 7]) / 3, z = (a[i * 3 + 2] + a[i * 3 + 5] + a[i * 3 + 8]) / 3, c = inside(x, y, z); if ((x - c[0]) * q[i * 3] + (y - c[1]) * q[i * 3 + 1] + (z - c[2]) * q[i * 3 + 2] < 0) { for (let k = 0; k < 3; k++) { const t = a[i * 3 + 3 + k]; a[i * 3 + 3 + k] = a[i * 3 + 6 + k]; a[i * 3 + 6 + k] = t; } for (let k = 0; k < 9; k++) q[i * 3 + k] *= -1; } }
   return g;
 }
-const make = (fn, inside) => { const c = new Cut(99, true); c.wob = 0; fn(c); const m = c.one(null); outward(m.geometry, inside); return soft(m); };
+const make = (fn, inside) => { const c = new Cut(99); c.wob = 0; fn(c); const m = c.one(null); outward(m.geometry, inside); return soft(m); };
 const SHAPES = {
   bone: () => make((c) => { const r = 0.062, y = 0.001; for (const s of [-1, 1]) { c.tube([[0, s * y, 0, r], [0, s * 0.02, 0, r]], 7, K, false); for (const q of [-1, 1]) c.ball(q * 0.055, s * 0.02, 0, 0.078, 0.078, 0.078, K, 7, 5); } for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, b = (k + 1) / 7 * TAU; c.quad([Math.cos(a) * r, -y, Math.sin(a) * r], [Math.cos(b) * r, -y, Math.sin(b) * r], [Math.cos(b) * r, y, Math.sin(b) * r], [Math.cos(a) * r, y, Math.sin(a) * r], K); } }, (x, y) => [Math.abs(x) > 0.07 ? Math.sign(x) * 0.055 : 0, Math.abs(y) > 0.02 ? Math.sign(y) * 0.02 : y, 0]),
   skull: () => make((c) => { c.ball(0, 0.03, 0, 0.37, 0.345, 0.33, K, 14, 10); c.ball(0, -0.2, 0.08, 0.235, 0.13, 0.2, K, 10, 6); }, (x, y) => (y < -0.17 && Math.abs(x) < 0.24 ? [0, -0.2, 0.08] : [0, 0.03, 0])),

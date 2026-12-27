@@ -22,7 +22,7 @@ import {Q as QUAL,loadTex} from './quality.js';import {has as hasMedia} from './
 import {troughGeo} from './bushkit.js';import {goods as hutGoods} from './kioskgoods.js';import {junctionBox,hydrant,payStation,mailbox,phoneBooth,recycleBin,bikePost,fountain,utilityPole} from './jbox.js';import {clock,panel,taxi,finishInfo,INFO} from './streetinfo.js';import {artwork,whisperers,bronze} from './artworks.js';
 import {streetGround,paintWorn,ironAtlas,ironUV,groundGrime} from './streetgnd.js';/* (2026-12-22, the owner: "refine the streets to make it match irl 1:1 old port streets"): the wear underfoot, worn paint, cast iron */
 import {setFrontData,frontSpec,KMAP,hx as hexN,paintDisplay,hashS} from './storefronts.js';import {initKit,planFront,planAwning,unitOf,planDoor,planSkin,roofOf,CORNICES,shopBay,leaf,awning,extras as kitExtras,dress as kitDress,prof,dark,mansard as kitMansard,cornice as kitCornice,downpipe,anchors,hanger,rgbHex,choose as noTwin} from './shopkit.js';import {paintWindow,paintQuiet,goodsOf} from './shopwindow.js';import {menuBoard,menuFlush,boardKind} from './chalk.js';/* (2026-12-22, the owner: "realism", "not looping models and logos of store fronts": the fronts' joinery and who may have which, their windows) */
-import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod,cellSplit,noFilt,SIGNMASK,compMat,TODS,FIG,renderer,matPlants} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
+import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod,cellSplit,noFilt,noFiltCol,SIGNMASK,compMat,TODS,FIG,renderer,matPlants} from './core.js';/* (static sets joined per material: the cruise ship, the Parc Jean-Drapeau stage frame) */
 import {RICH_CELLS,RICH_COLS,RICH_PER,RICH_PAGES,paintRichPage,richKind,bizFam,initBiz,softFigure,figTwice,figPage,FIGWHITE} from './interiors.js';
 import {mergeReal,REAL,realBiz} from './realdata.js';
 import {waterShade,initWaterFX} from './waterrefl.js';import {glassHook,shadeStart,shadeRec,shadeBuild,shadeMat,fronts56,PANESK,paneKey,paneSway,paneFlat} from './facadepbr.js';import {U56} from './pbr.js';/* (2026-12-23, Step 2 realism: the shop windows' glass, facadepbr.js) *//* (2026-12-21, the owner: "perfect the nature vibe": the water's shader and mirror) */
@@ -611,7 +611,7 @@ export async function buildWorld(progress){
       for(let s=0;s<=r.L;s+=st){const q=roadAt(r,s),y=Y(s)-0.08,nx=-q.tz,nz=q.tx;for(let o=-(half+3);o<=half+3;o+=st){const x=q.x+nx*o,z=q.z+nz*o,tg=terrainAt(x,z);if(tg>y)lower(x,z,lat(o,y,tg));}}
       for(const [s0,dir] of [[0,-1],[r.L,1]]){const q=roadAt(r,s0),y0=Y(s0)-0.08,tx=q.tx*dir,tz=q.tz*dir,nx=-q.tz,nz=q.tx;for(let t=st;t<=8;t+=st){const w=1-t/8;for(let o=-(half+3);o<=half+3;o+=st){const x=q.x+tx*t+nx*o,z=q.z+tz*t+nz*o,tg=terrainAt(x,z);if(tg>y0)lower(x,z,lat(o,y0*w+tg*(1-w),tg));}}}}/* and the approach eases back up to the ground over 8 m */
     if(nb)console.info('[terrain] bridge abutments cut down to their decks:',nb,'nodes');})();
-  _M('levelling, kerbs, abutments');await breathe();await planQuays();pierObject('plan',{QUAYS,quayTop,QGAPS,boatFree,KIND,COB,ELEV,EX0,EZ0,EW,EH});carnGround({MASK,M,KIND,COB,SF,mi,ELEV,EX0,EZ0,EW,EH});_M('planQuays');await breathe();gqLevel({ELEV,EX0,EZ0,EW,EH});streetDespike();shoreLevel({ELEV,EX0,EZ0,EW,EH});gqLevel({ELEV,EX0,EZ0,EW,EH});evenGround({ELEV,EX0,EZ0,EW,EH});_M('streetDespike');await breathe();
+  _M('levelling, kerbs, abutments');await breathe();await planQuays();pierObject('plan',{QUAYS,quayTop,QGAPS,boatFree,KIND,COB,ELEV,EX0,EZ0,EW,EH});carnGround({MASK,M,KIND,COB,SF,mi,ELEV,EX0,EZ0,EW,EH});_M('planQuays');await breathe();gqLevel({ELEV,EX0,EZ0,EW,EH});streetDespike();shoreLevel({ELEV,EX0,EZ0,EW,EH});gqLevel({ELEV,EX0,EZ0,EW,EH});evenGround({ELEV,EX0,EZ0,EW,EH,maskAt});_M('streetDespike');await breathe();
   /* the city model's walls stand on its own survey's ground: where the game ground ends up lower, their bottoms come down to meet it */
   if(CITY&&ELEV)(()=>{let nb=0;for(const g of CITY.groups){const pos=new Float32Array(CITYBIN,g.pos,g.n*3),kd=new Uint8Array(CITYBIN,g.kind,g.n);for(let t=0;t+2<g.n;t+=3){if(kd[t]===0)continue;const o=t*3;
       const ux=pos[o+3]-pos[o],uy=pos[o+4]-pos[o+1],uz=pos[o+5]-pos[o+2],vx=pos[o+6]-pos[o],vy=pos[o+7]-pos[o+1],vz=pos[o+8]-pos[o+2];const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,nl=Math.hypot(nx,ny,nz)||1;if(Math.abs(ny/nl)>0.3)continue;
@@ -656,12 +656,12 @@ export async function buildWorld(progress){
   console.info('[buildings] merged into the city model:',DUPES.length,DUPES.slice(0,12).join(', '));
   // Palais des congrès: its famous curtain of coloured glass — tall panels in pink, yellow, green, blue, orange and violet,
   // glowing from inside at night
-  {const pc=BLD.find(b=>b.n==='Palais des congrès de Montréal');if(pc&&!pc.skip&&pc.H>8){TERR.anchor=pc.base;const cols=[0xff4f9a,0xffd23a,0x5ad86a,0x3aa8ff,0xff8a2a,0xb05aff,0xff5a5a,0x40e0d0,0xf0f060];let np=0;
+  {const pc=BLD.find(b=>b.n==='Palais des congrès de Montréal');if(pc&&!pc.skip&&pc.H>8){TERR.anchor=pc.base;const cols=[0xff4f9a,0xffd23a,0x5ad86a,0x3aa8ff,0xff8a2a,0xb05aff,0xff5a5a,0x40e0d0,0xf0f060],PGL=[];let np=0;
     const P=pc.p,cw=pc.ccw?1:-1;for(let i=0;i<P.length;i++){const [ax,az]=P[i],[bx,bz]=P[(i+1)%P.length];const L=hyp(bx-ax,bz-az);if(L<6)continue;const tx=(bx-ax)/L,tz=(bz-az)/L;const nx=tz*cw,nz=-tx*cw;const ry=Math.atan2(tx,tz)+PI/2;
       for(let u=1.2;u<L-1;u+=2.2)for(let y=1.2;y<pc.H-1.5;y+=3.6){const h=Math.min(3.4,pc.H-1.5-y);const x=ax+tx*u+nx*0.12,z=az+tz*u+nz*0.12;const c=cols[(Math.floor(u/2.2)*3+Math.floor(y/3.6)*5+i*7)%cols.length];
-        glow.add(BOX,mat(x,y+h/2,z,0,ry,0,2.0,h,0.06),c,Math.random()<0.25?0.55:0.85);np++;}
+        {const g=BOX.clone().applyMatrix4(mat(x,y+h/2,z,0,ry,0,2.0,h,0.06)),pn=g.attributes.position.count,ca=new Float32Array(pn*3),co=new THREE.Color(c).multiplyScalar(Math.random()<0.25?0.55:0.85);for(let q=0;q<pn;q++)ca.set([co.r,co.g,co.b],q*3);g.setAttribute('color',new THREE.Float32BufferAttribute(ca,3));PGL.push(g);}np++;}
       for(let y=1.2;y<pc.H;y+=3.6)props.add(BOX,mat((ax+bx)/2+nx*0.16,y,(az+bz)/2+nz*0.16,0,ry,0,L,0.12,0.08),0x2a2c30);}
-    TERR.anchor=null;console.info('[palais] coloured glass panels',np);}}
+    TERR.anchor=null;if(PGL.length){const g=mergeGeometries(PGL,false);const me=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true}));me.name='palaisGlass';me.matrixAutoUpdate=false;scene.add(me);noFiltCol(me,1.35,0.2,420);}/* (one piece of its own, drawn over every look in its true colours: core.js noFiltCol) */console.info('[palais] coloured glass panels',np);}}
   AUDIT.BLD=BLD;AUDIT.trees=()=>TREES;AUDIT.posts=()=>POSTS;AUDIT.stopSigns=()=>STOPS;/* (read by data/check_streets.js) */AUDIT.grid=()=>({MASK,COB,KIND,CANALW,GW,GH,X0,Z0});buildFlyTop(BLD);
   AUDIT.quays=()=>QUAYS.map(q=>({len:q.len,closed:q.closed,pts:q.segs.map(s=>[+s.ax.toFixed(1),+s.az.toFixed(1),+s.nx.toFixed(2),+s.nz.toFixed(2)])}));
   AUDIT.bridges=()=>D.roads.filter(r=>(r.b||r.bridge)&&r.pts&&r.L>4).map(r=>({k:r.k,n:r.n||'',w:r.w,veh:!!r.veh,L:Math.round(r.L),pts:r.pts.map(p=>[+p[0].toFixed(1),+p[1].toFixed(1)])}));
@@ -4718,6 +4718,13 @@ async function dressDirect(W,stat){let n=0;/* buildings the street walk never re
 // dressed for its era and type instead: a French-regime fieldstone house, a greystone store-warehouse, a cut-stone skyscraper
 // street fronts the sweep's photos show differently from the facade record (whose photo saw another side of the building)
 const SWEEP_FIX={
+  339856638:{wall:'ashlar_grey',tone:'#a39d94',win:'arched',ground:'shop_stone',cornice:'heavy',notes:'Sainte-Hélène, east end: grey stone, arches on banded piers (2024 street photos)'},
+  339856639:{wall:'ashlar_grey',tone:'#9b958c',win:'arched',ground:'shop_stone',cornice:'heavy',notes:'Sainte-Hélène, east end: grey stone, arches on banded piers (2024 street photos)'},
+  339698052:{style:'gov',wall:'brick_buff',tone:'#c9ad7c',win:'arched',ground:'arcade',cornice:'heavy',notes:'407 McGill: buff brick over sandstone, tall round arches with iron balconies (2025 street photos)'},
+  339719716:{style:'vic',wall:'brick_red',tone:'#8a4a38',win:'rect',ground:'shop_stone',cornice:'simple',notes:'McGill, west side: brick over a grey stone ground floor (2025 street photos)'},
+  304515642:{style:'vic',wall:'brick_red',tone:'#84463a',win:'rect',ground:'shop_stone',cornice:'simple',notes:'McGill, west side: brick over a grey stone ground floor (2025 street photos)'},
+  339919382:{style:'vic',wall:'brick_brown',tone:'#6a4a3e',win:'rect',ground:'shop_stone',cornice:'simple',notes:'McGill: cream painted ground floor with red awnings (2025 street photos)'},
+  339838462:{style:'industrial',wall:'brick_red',tone:'#7a2f26',win:'segmental',ground:'windows',cornice:'simple',notes:'the old pumping house on McGill: low red brick, arched windows, grey stone base (2025 street photos)'},
   190375056:{style:'vic',wall:'brick',tone:'#8a4638',ground:'shop_stone',floors:2,win:'rect',roof:'gable',notes:'Rue Saint-Amable, the ice cream row: red brick, wide shop windows in stone surrounds, small balconies above (2024 street photos)'},
   87389039:{style:'vic',wall:'ashlar_grey',tone:'#a9a8a2',win:'rect',ground:'shop_stone',cornice:'simple',notes:'grey stone front on Saint-Paul and Saint-Claude (sweep s007, s172)'},
   87394920:{style:'modern',wall:'ashlar_grey',tone:'#8e8e8a',win:'tall',ground:'windows',cornice:'none',balconies:true,notes:'2000s grey stone condo with balconies (sweep s001)'},

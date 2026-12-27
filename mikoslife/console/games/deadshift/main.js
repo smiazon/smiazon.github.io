@@ -44,7 +44,7 @@ let game = null;
 /** another place: the old one is handed back to the graphics card first */
 function loadMap(id) {
   const m = mapOf(id); if (game?.mapId === m.id) return; game?.dispose(); if (game) renderer.renderLists.dispose();
-  game = new Game({ audio, input, hud, tex, settings, service, map: m.build ? m : null }); game.def = m; game.onGameOver = gameOver; game.onClockOut = clockOut;
+  game = new Game({ audio, input, hud, tex, settings, service, map: m }); game.def = m; game.onGameOver = gameOver; game.onClockOut = clockOut;
   settings.map = m.id; pipe.setStock(m.id); INKS[m.id].forEach((c, i) => document.documentElement.style.setProperty(`--ink${i}`, c)); document.body.dataset.map = m.id;
   game.camera.aspect = innerWidth / innerHeight; game.baseFov = settings.fov; game.camera.updateProjectionMatrix(); audio.place(m.id); titleT = 0;
   pipe.warm([game.scene, game.camera], [game.weapons.scene, game.weapons.camera]);
@@ -92,7 +92,7 @@ const settingsScreen = () => ({
 const controlsScreen = () => ({
   title: 'Controls', wide: true, cls: 'pause',
   html: `<div class="sheet cut"><table class="ctl"><tr><th></th><th>Keys and mouse</th><th>Gamepad</th></tr>${[
-    ['Move, look', 'WASD, mouse', 'Sticks'], ['Fire, aim', 'Left, right button', 'RT, LT'], ['Run', 'Shift', 'L3'], ['Jump', 'Space', 'A'], ['Crouch, or slide while running', 'C', 'B'],
+    ['Move, look', 'WASD, mouse', 'Sticks'], ['Fire', 'Left button', 'RT'], ['Aim, on and off', 'Right button', 'LT'], ['Run', 'Shift', 'L3'], ['Jump', 'Space', 'A'], ['Crouch, or slide while running', 'C', 'B'],
     ['Reload', 'R', 'X'], ['Use, buy, hold to board up', 'E or F', 'X'], ['Switch weapon', 'Q or wheel', 'Y'], ['Knife', 'V', 'RB'], ['Grenade', 'G', 'LB'], ['Pause', 'Esc or P', 'Start'],
   ].map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`,
   items: [{ label: 'Back', quiet: true, action: () => menu.back() }],
@@ -109,7 +109,7 @@ const openStore = () => { audio.menuOk(); menu.push(store()); };
 const recordsScreen = () => ({
   title: 'Records', cls: 'pause', wide: true,
   html: `<div class="sheet cut"><table class="stats"><tr><th>Best round</th><th>Own points</th><th>Bought points</th></tr>${MAPS.map((m) => `<tr><td>${m.name}</td><td>${bestOn(m.id) || '-'}</td><td>${paidOn(m.id) || '-'}</td></tr>`).join('')}</table></div>
-    <div class="sheet cut"><table class="stats"><tr><td>Nights</td><td>${num(records.games)}</td></tr><tr><td>Kills</td><td>${num(records.totalKills)}</td></tr><tr><td>Most kills in a night</td><td>${num(records.bestKills)}</td></tr><tr><td>Reels</td><td>${service.found} of 6</td></tr><tr><td>Clocked out</td><td>${num(service.d.endings)}</td></tr>${service.d.nightBest ? `<tr><td>Best on the night shift</td><td>${service.d.nightBest}</td></tr>` : ''}</table></div>`,
+    <div class="sheet cut"><table class="stats"><tr><td>Nights</td><td>${num(records.games)}</td></tr><tr><td>Kills</td><td>${num(records.totalKills)}</td></tr><tr><td>Most kills in a night</td><td>${num(records.bestKills)}</td></tr>${service.found ? `<tr><td>Old reels</td><td>${service.found} of 6</td></tr>` : ''}<tr><td>Clocked out</td><td>${num(service.d.endings)}</td></tr>${service.d.nightBest ? `<tr><td>Best on the night shift</td><td>${service.d.nightBest}</td></tr>` : ''}</table></div>`,
   items: [{ label: 'Back', quiet: true, action: () => menu.back() }],
 });
 function titleScreen() {

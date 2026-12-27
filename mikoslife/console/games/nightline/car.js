@@ -27,8 +27,8 @@ export class Car {
   }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
   get fwdSpeed() { return this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw); }
-  place(x, z, yaw, world) {
-    this.pos.set(x, world ? world.groundAt(x, z, 50) : 0, z); this.yaw = yaw;
+  place(x, z, yaw, world, y = 1.2) { // y: how high the road is, for places where one road runs over another
+    this.pos.set(x, world ? world.groundAt(x, z, y) : 0, z); this.yaw = yaw;
     this.vel.set(0, 0, 0); this.yawRate = 0; this.steerAngle = 0; this.gear = 1; this.rpm = 900;
     this.grounded = true; this.airTime = 0; this.drifting = false; this.prevH = this.pos.y;
     this.pitch = this.roll = this.pitchV = this.rollV = 0;
@@ -59,7 +59,8 @@ export class Car {
     // steering (speed sensitive, rate limited)
     const maxSteer = 0.62 / (1 + Math.abs(vF) * 0.045);
     const target = inp.steer * maxSteer;
-    const rate = inp.analog ? 9 : 4.2;
+    // turning in is gentle at speed, letting go and catching a slide are quick
+    const back = Math.abs(target) < Math.abs(this.steerAngle) || target * this.steerAngle < 0, rate = inp.analog ? 9 : back ? 7.5 : 4.6 / (1 + Math.abs(vF) * 0.006);
     this.steerAngle += Math.max(-rate * dt, Math.min(rate * dt, target - this.steerAngle));
 
     let aLong = 0;
@@ -130,6 +131,8 @@ export class Car {
       if (this.drifting) {
         this.driftT += dt;
         targetYaw = targetYaw * 1.25 - inp.steer * (0.85 + 0.3 * grip) * Math.sqrt(feel.slide) * Math.min(1, spd / 20);
+        const over = Math.abs(slipAng) - 0.72; if (over > 0 && targetYaw * slipAng > 0) targetYaw *= Math.max(0, 1 - over * 3.2); // the tail stops before it comes round
+        if (Math.abs(inp.steer) < 0.15 || inp.steer * slipAng < 0) targetYaw -= slipAng * 1.1 * Math.min(1, spd / 24); // let go or steer against it and the nose finds the road
         targetYaw = Math.max(-2.6, Math.min(2.6, targetYaw));
         if ((!inp.handbrake && Math.abs(slipAng) < 0.1 && this.driftT > 0.25) || spd < 6) this.drifting = false;
       } else targetYaw = Math.max(-lim, Math.min(lim, targetYaw));
@@ -192,13 +195,14 @@ export class Car {
         this.pos.x += c.nx * c.pen; this.pos.z += c.nz * c.pen;
         const vn = this.vel.x * c.nx + this.vel.z * c.nz;
         if (vn < 0) {
-          const e = 0.22;
+          const hs = this.speed || 1, graze = Math.max(0, 1 - -vn / hs / 0.42), e = 0.22 * (1 - graze); // a graze slides along, a hit bounces
           this.vel.x -= (1 + e) * vn * c.nx; this.vel.z -= (1 + e) * vn * c.nz;
-          const fr = 1 - Math.min(0.35, -vn * 0.025);
+          const fr = 1 - Math.min(0.35, -vn * 0.025) * (1 - 0.7 * graze);
           const vt = this.vel.x * -c.nz + this.vel.z * c.nx;
           this.vel.x += -c.nz * vt * (fr - 1); this.vel.z += c.nx * vt * (fr - 1);
           const torque = (fz2 * off * c.nx - fx2 * off * c.nz) * -vn;
-          this.yawRate += torque * 0.09;
+          this.yawRate += torque * 0.09 * (1 - 0.6 * graze);
+          if (graze > 0.2 && hs > 8) { const t = Math.atan2(this.vel.x, this.vel.z), dy = Math.atan2(Math.sin(t - this.yaw), Math.cos(t - this.yaw)); if (Math.abs(dy) < 0.9) this.yaw += dy * 0.12 * graze; }
           if (-vn > ev.impact) { ev.impact = -vn; ev.impactN = c; ev.impactP = [cx - c.nx, this.pos.y + 0.5, cz - c.nz]; }
           this.drifting = false;
         }

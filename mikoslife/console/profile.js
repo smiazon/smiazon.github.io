@@ -75,7 +75,7 @@ const MOMENTS = [
 // sky: the colour overhead, the colour at the horizon, and the light that runs round the band. tint: the theme as one colour, for its pop-up.
 export const THEMES = [
   { id: 'overcast', name: 'Overcast', tint: [1, 1, 1], sky: [[0.020, 0.028, 0.042], [0.150, 0.196, 0.250], [1, 0.90, 0.76]] },
-  { id: 'gilded', name: 'Gilded', tint: [1.12, 0.88, 0.5], unlock: 'mabel-end', sky: [[0.040, 0.028, 0.016], [0.300, 0.205, 0.090], [1, 0.80, 0.42]] },
+  { id: 'gilded', name: 'Gilded', tint: [1.12, 0.88, 0.5], unlock: 'mabel-end', was: 'hearthmoor-boss', sky: [[0.040, 0.028, 0.016], [0.300, 0.205, 0.090], [1, 0.80, 0.42]] },
   { id: 'ember', name: 'Ember', tint: [1.1, 0.56, 0.5], unlock: 'silo5-escape', sky: [[0.044, 0.016, 0.018], [0.320, 0.108, 0.080], [1, 0.60, 0.40]] },
   { id: 'neon', name: 'Neon rain', tint: [0.58, 0.86, 1.15], unlock: 'nightline-win', sky: [[0.012, 0.030, 0.056], [0.060, 0.215, 0.315], [0.46, 0.90, 1]] },
   { id: 'moss', name: 'Moss', tint: [0.72, 1.02, 0.7], unlock: 'marrow-summit', sky: [[0.016, 0.034, 0.024], [0.105, 0.220, 0.140], [0.86, 1, 0.68]] },
@@ -116,7 +116,7 @@ export function momentTrophies(game, title = '', subtitle = '') {
   }).map((m) => m.trophy);
 }
 
-export const themeUnlocked = (th) => !th.unlock || !!profile.trophies[th.unlock];
+export const themeUnlocked = (th) => !th.unlock || !!profile.trophies[th.unlock] || !!(th.was && profile.trophies[th.was]);
 export const currentTheme = () => THEMES.find((t) => t.id === profile.theme && themeUnlocked(t)) || THEMES[0];
 /** Themes a trophy unlocks (to announce them). */
 export const themesFor = (id) => THEMES.filter((t) => t.unlock === id);

@@ -38,7 +38,7 @@ const STUFF = {
   wood: { s: 0.3, stroke: 0.55, paper: 0.10, edge: 0.034, core: [0.80, 0.58, 0.34], keep: 0.5, bump: 0.5, wrap: 0.05 },
   felt: { s: 1.1, stroke: 0.06, paper: 0.42, edge: 0, bump: 0.8, wrap: 0.35, sheen: 0.5 },
   tin: { s: 0.5, stroke: 0.22, paper: 0.10, edge: 0.03, core: [0.62, 0.62, 0.60], keep: 0.2, bump: 0.15, wrap: 0, chip: 1 },
-  clay: { s: 1.9, stroke: 0, paper: 0.16, edge: 0, bump: 1.5, wrap: 0.3, thumb: 1 },
+  clay: { s: 1.9, stroke: 0, paper: 0.2, edge: 0, bump: 0.7, wrap: 0.3, thumb: 1 },
 };
 const VM = 0.055; // what you hold is that much smaller than a room, and so are the marks on it
 
@@ -64,7 +64,7 @@ export function ps2(mat, vm = false, opts = {}) {
         ${K.edge && !opts.noEdge ? `{ vec3 h = vHf; if (h.x + h.y + h.z > 0.0) { vec3 d = h - abs(vBx); float a = min(d.x, min(d.y, d.z)), c = max(d.x, max(d.y, d.z)), e = d.x + d.y + d.z - a - c, w = ${f3(K.edge * z)} * (0.35 + 1.3 * dsB.a); float raw = 1.0 - smoothstep(w * 0.55, w, e); ${K.chip ? `raw *= smoothstep(0.42, 0.56, dsA.a + 0.1);` : 'raw *= 0.55 + 0.45 * smoothstep(0.3, 0.6, dsA.a);'}
           vec3 core = mix(vec3(${K.core.map(f3).join()}), diffuseColor.rgb * 1.7, ${f3(K.keep)}); diffuseColor.rgb = mix(diffuseColor.rgb, core, raw * 0.85); } }` : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec2 dx = dFdx(dsP), dy = dFdy(dsP); float k = ${f3(K.bump * 0.02 * z / Math.max(0.3, K.s))} * smoothstep(0.22, 0.02, length(dx) + length(dy)); vec4 m = ${kind === 'clay' ? 'vec4(0.0, 0.15, 1.0, 0.0)' : kind === 'felt' ? 'vec4(0.0, 1.0, 0.0, 0.0)' : 'vec4(0.6, 0.5, 0.0, 0.0)'};
+        { vec2 dx = dFdx(dsP), dy = dFdy(dsP); float k = ${f3(K.bump * 0.02 * z / Math.max(0.3, K.s))} * smoothstep(0.22, 0.02, length(dx) + length(dy)); vec4 m = ${kind === 'clay' ? 'vec4(0.0, 0.85, 0.12, 0.0)' : kind === 'felt' ? 'vec4(0.0, 1.0, 0.0, 0.0)' : 'vec4(0.6, 0.5, 0.0, 0.0)'};
           float h0 = dot(dsA, m); vec2 dH = vec2(dot(texture2D(uHand, dsP + dx), m) - h0, dot(texture2D(uHand, dsP + dy), m) - h0) * k;
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dH.x * R1 + dH.y * R2)); }
         ${opts.frag?.normal || ''}`);
@@ -139,17 +139,17 @@ void main(){ vec2 c = texture2D(tAO, vUv).xy; float s = c.x, w = 1.0; for (int i
 
 /** four colours a map, dark to paper: the menus are set in them too */
 export const INKS = {
-  orpheum: ['#0b0608', '#4a1420', '#b5743a', '#f4e2ba'],
   flat: ['#060b14', '#16384a', '#b08a4a', '#f6e8c4'],
   zone: ['#0a0d12', '#33475a', '#93a3a4', '#f1f0e2'],
-  silo: ['#0c0709', '#43202c', '#b06a5c', '#f3dcc8'],
+  metro: ['#0e0806', '#5a2a18', '#d08a48', '#f6e4bc'],
+  bones: ['#08070c', '#2c2438', '#a08a68', '#f0e4c4'],
 };
 /** the film stock of each place. lift: what the darks lean to, gain: the lights, sat, glow: halation */
 export const STOCKS = {
-  orpheum: { lift: [0.020, 0.030, 0.040], gain: [1.05, 0.99, 0.90], sat: 1.08, glow: 1.0 },
   flat: { lift: [0.012, 0.034, 0.050], gain: [1.05, 1.00, 0.91], sat: 1.10, glow: 0.9 },
   zone: { lift: [0.022, 0.036, 0.050], gain: [1.03, 1.01, 0.95], sat: 1.05, glow: 0.7 },
-  silo: { lift: [0.040, 0.022, 0.044], gain: [1.06, 0.98, 0.90], sat: 1.10, glow: 1.15 },
+  metro: { lift: [0.036, 0.026, 0.030], gain: [1.05, 0.99, 0.92], sat: 1.08, glow: 0.95 },
+  bones: { lift: [0.018, 0.020, 0.036], gain: [1.04, 0.99, 0.92], sat: 1.02, glow: 1.2 },
 };
 
 const postFrag = `
@@ -206,7 +206,7 @@ export class PS2Pipeline {
   /** h: how many lines are drawn. 0: as many as the window has, up to 1080 */
   setHeight(h) { this.height = h; this.resize(); }
   setFilm(on) { this.film = !!on; this.post.uniforms.uFilm.value = on ? 1 : 0; this.sizes(on ? 4 : 0); this.rt.texture.magFilter = on ? THREE.LinearFilter : THREE.NearestFilter; this.resize(); }
-  setStock(id) { const s = STOCKS[id] || STOCKS.orpheum, u = this.post.uniforms; u.uLift.value.fromArray(s.lift); u.uGain.value.fromArray(s.gain); u.uSat.value = s.sat; u.uGlow.value = s.glow; }
+  setStock(id) { const s = STOCKS[id] || STOCKS.zone, u = this.post.uniforms; u.uLift.value.fromArray(s.lift); u.uGain.value.fromArray(s.gain); u.uSat.value = s.sat; u.uGlow.value = s.glow; }
   resize() {
     const iw = Math.max(2, innerWidth), ih = Math.max(2, innerHeight), h = Math.min(this.height || 1080, this.film ? ih : 9999), w = Math.max(2, Math.round(h * iw / ih)); this.w = w; this.h = h; this.rt.setSize(w, h);
     const bw = Math.max(2, Math.round(w / 4)), bh = Math.max(2, Math.round(h / 4)), aw = Math.max(2, Math.round(w / 2)), ah = Math.max(2, Math.round(h / 2)); this.b1.setSize(bw, bh); this.b2.setSize(bw, bh); this.a1.setSize(aw, ah); this.a2.setSize(aw, ah);

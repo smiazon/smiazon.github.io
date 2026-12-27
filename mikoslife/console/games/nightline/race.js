@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G, clamp, fmt, ORD } from './g.js';
 import { TRACKS, TRACK_IDS } from './tracks.js';
 import { trackRoute } from './track.js';
-import { CITY_ROUTES, cityRoute, crewRoute } from './cityroutes.js';
+import { CITY_ROUTES, cityRoute, crewRoute, wayRoute } from './cityroutes.js';
 import { PathDriver } from './racer.js';
 import { RIVALS, RIVAL_COLORS, GRID_ORDER, LEVELS, FIELDS, WEATHER, TURFS, REP_CALL, writeSave } from './data.js';
 import { rivalSkill, rivalLine, settleRace, tonight } from './career.js';
@@ -15,7 +15,8 @@ const cache = new Map();
 /** the line a race follows */
 export function routeOf(c) {
   const key = c.crew ? 'crew.' + c.crew.id : `${c.map}.${c.map === 'city' ? c.route : 0}.${c.rev ? 1 : 0}`; let R = cache.get(key); if (R) return R;
-  if (c.crew) R = crewRoute(G.world.city.graph, c.crew); else if (c.map === 'city') { const q = CITY_ROUTES[c.route]; R = cityRoute(q.n, q.closed, q.start, c.rev); } else R = trackRoute(c.map, c.rev);
+  if (c.crew) R = crewRoute(G.world.city.graph, c.crew); else if (c.map === 'city') { const q = CITY_ROUTES[c.route]; R = q.way ? wayRoute(G.world.city.graph, q, c.rev) : cityRoute(q.n, q.closed, q.start, c.rev); } else R = trackRoute(c.map, c.rev);
+  if (c.map === 'city' || c.crew) { const car = { pos: { x: 0, y: 0, z: 0 } }; R.gk = new Float32Array(R.n); for (let i = 0; i < R.n; i++) { car.pos.x = R.x[i]; car.pos.y = R.y[i]; car.pos.z = R.z[i]; const t = G.world.track; G.world.track = null; G.world.under(car); G.world.track = t; R.gk[i] = car.ground; } }
   cache.set(key, R); return R;
 }
 export const timeKey = (c) => (c.crew ? 'crew.' + c.crew.id : `${c.map === 'city' ? CITY_ROUTES[c.route].id : c.map}.${c.rev ? 'r' : 'f'}`);
@@ -32,8 +33,8 @@ export function startRace(cfg) {
   const mySlot = n <= 2 ? n - 1 : Math.floor(n * 0.62), racers = []; let k = 0;
   const pose = (q) => { const p = loop ? R.at(-(9 + q * 8), (q % 2 ? -1 : 1) * R.w[0] * 0.21) : R.at((n - q) * 8, (q % 2 ? -1 : 1) * R.w[0] * 0.21); return p; };
   for (let q = 0; q < n; q++) {
-    const p = pose(q); if (q === mySlot) { const r = spawnPlayer(p.x, p.z, p.yaw); racers.push(r); r.slot = q; continue; }
-    const id = ids[k++], r = spawnRival(id, p.x, p.z, p.yaw), rv = RIVALS[id]; r.slot = q; r.car.wetGrip = 1 - 0.13 * wet;
+    const p = pose(q); if (q === mySlot) { const r = spawnPlayer(p.x, p.z, p.yaw, p.y + 1.2); racers.push(r); r.slot = q; continue; }
+    const id = ids[k++], r = spawnRival(id, p.x, p.z, p.yaw, p.y + 1.2), rv = RIVALS[id]; r.slot = q; r.car.wetGrip = 1 - 0.13 * wet;
     const pace = crew ? 0.97 * rivalSkill(save, crew, id) : level.pace * (0.95 + rv.skill * 0.055); r.ai = new PathDriver(r.car, R, rv, pace, wet); racers.push(r);
   }
   const me = racers.find((r) => r.isPlayer); for (const r of racers) { r.car.frozen = true; r.f = {}; r.hint = -1; r.last = null; r.prog = 0; r.lap = 0; r.laps = []; r.t0 = 0; r.best = null; r.s = 0; r.d = 0; r.gi = 0; place(r, R); }
@@ -108,7 +109,7 @@ export function updateRace(dt, passive) {
   if (W.track) G.cheer = clamp(0.25 + (s.phase === 'finished' ? 0.75 : 0) + (me.lap + 1 === s.laps ? 0.2 : 0), 0, 1);
 }
 /** put a car back on the road, rolling */
-function back(r, R, d, s = r.s) { const p = R.at(s, d); r.car.place(p.x, p.z, p.yaw, G.world.here); r.car.vel.set(p.tx * 11, 0, p.tz * 11); r.ghost = false; }
+function back(r, R, d, s = r.s) { const p = R.at(s, d); r.car.place(p.x, p.z, p.yaw, G.world.here, p.y + 1.2); r.car.vel.set(p.tx * 11, 0, p.tz * 11); r.ghost = false; }
 
 function finish(s) {
   const me = s.me, save = G.save, c = s.crew; s.phase = 'finished'; s.finT = 0; const R = s.R, total = s.laps * R.L, mine = s.time;

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Kit, shade } from '../kit.js';
 import { Miko } from '../miko.js';
+import { dress } from './flatdress.js';
 
 const WHITE = 0xd8d2c4, OAK = 0xb88a5a, GREEN = 0x1f6a50, DARKG = 0x123c30, STEEL = 0xa8aeb0, IVY = 0x3f9a1e, MOON = 0x7fb4d8, WARM = 0xffb060;
 const L = (fog, den, sky, gnd, amb, dark = [0.94, 1, 1.08], light = [1.05, 1, 0.93]) => ({ fog, den, sky, gnd, amb, dark, light });
@@ -186,8 +187,8 @@ function build(F) {
 
   // ------------------------------------------------------------ what you can use
   const o = F.obj.bind(F); o('wallbuy', 53.8, 14.2, 'n', { weapon: 'elkhorn' }); o('wallbuy', 22.35, 27, 'e', { weapon: 'stryzh' }); o('wallbuy', 58.4, 33.86, 'n', { weapon: 'hound' }); o('wallbuy', 74.4, 57.2, 'n', { weapon: 'falchion' }); o('wallbuy', 100, 59.26, 's', { weapon: 'riveter' }); o('wallbuy', 11, 34.5, 'n', { weapon: 'grenades' });
-  o('power', 36.46, 93.4, 'e', { label: 'POWER STRIP', verb: 'Switch the strip on' }); o('perk', 27.7, 43.08, 'n', { perk: 'secondwind' }); o('perk', 77.5, 53.4, 'w', { perk: 'ironhide' }); o('perk', 35.0, 71, 'w', { perk: 'quickdraw' }); o('perk', 104.5, 95.6, 'w', { perk: 'twinfire' }); o('perk', 29.4, 86.2, 's', { perk: 'stride' }); o('upgrade', 99.6, 46.2, 'n');
-  o('crate', 62.6, 33.9, 'n', { start: true }); o('crate', 11, 35.75, 's'); o('crate', 90.6, 59.2, 's'); o('crate', 15.4, 101.2, 'n'); o('crate', 50.8, 96.9, 'n');
+  o('power', 70.8, 95.9, 'w', { label: 'POWER STRIP', verb: 'Switch the strip on' }); o('perk', 27.7, 43.08, 'n', { perk: 'secondwind' }); o('perk', 77.5, 53.4, 'w', { perk: 'ironhide' }); o('perk', 35.0, 71, 'w', { perk: 'quickdraw' }); o('perk', 104.5, 95.6, 'w', { perk: 'twinfire' }); o('perk', 29.4, 86.2, 's', { perk: 'stride' }); o('upgrade', 99.6, 46.2, 'n');
+  o('crate', 62.6, 33.9, 'n', { start: true }); o('crate', 11, 35.75, 's'); o('crate', 104.6, 87, 'w'); o('crate', 15.4, 101.2, 'n'); o('crate', 50.8, 97.17, 'n');
 
   // ------------------------------------------------------------ lamps
   F.lamp(50, 9, 9.4, WARM, 11, { dist: 34, flicker: 0.08 }); F.fridge = F.lamp(47, 8, 27, 0xb8e4f4, 11, { dist: 34, flicker: 0.5 }); F.lamp(57.2, 12.4, 37.5, 0xff7a30, 8, { dist: 26, flicker: 0, gy: 9.45 }); F.lamp(65, 15.6, 31, 0xffd890, 15, { dist: 44, powered: true }); F.lamp(31, 13, 16, MOON, 11, { dist: 38, flicker: 0 }); F.lamp(11.6, 11, 20, 0x8ae0c0, 10, { dist: 32, flicker: 0.12 });
@@ -198,7 +199,7 @@ function build(F) {
   // ------------------------------------------------------------ somebody lasted a while in here
   K.scrawl('DAY 41', 49.2, 6.6, 14.1, 6.5, 2.4, Math.PI); K.scrawl('THEY COME UP|THE DRAIN', 9.6, 8, 34.4, 8, 4.4, Math.PI); K.scrawl('DO NOT WAKE|THE DOG', 36.55, 9.6, 78.5, 9, 5, Math.PI / 2); K.scrawl('NOT UNDER|THE BED', 2.62, 8, 80.4, 7, 4, Math.PI / 2); K.scrawl('STILL HERE', 80, 9, 59.4, 9, 2.6, 0); K.scrawl('DONT DRINK IT', 91, 12, 16.15, 9, 2.4, 0); K.scrawl('GO BACK', 22.36, 9, 30, 6, 2.4, Math.PI / 2);
   K.stains([[52, 0.03, 8.4, 3.2], [47, 0.03, 34, 4, 'y', 1], [39.5, 0.03, 20, 4.4, 'y', 2.2], [60, 0.03, 38, 3.6, 'y', 4], [44, 0.03, 52, 4.2, 'y', 0.7], [66, 0.03, 60, 5, 'y', 3], [24, 0.03, 58, 4.6, 'y', 5], [82, 0.03, 68, 4.6, 'y', 1.4], [88, 0.03, 88, 4, 'y', 2.6], [92, 0.03, 38, 3.6, 'y', 0.4], [12, 0.03, 26, 3.4, 'y', 1.2], [22.4, 3.4, 9, 4, 'x', 0.4], [36.55, 3.4, 60, 5, 'x', 2.8]]);
-  specials(F, K); K.done(); K.lampCones();
+  dress(F, K); specials(F, K); K.done(); K.lampCones();
 }
 
 // ------------------------------------------------------------------ what only this map has
@@ -233,7 +234,7 @@ const job = {
   reset(J) { J.L.miko?.off(); for (const b of J.bits) b.mesh.visible = true; },
   tick(J, dt, t) { for (const b of J.bits) if (b.mesh.visible) { b.mesh.rotation.y = t * 1.2; } },
   steps: [
-    { id: 'power', goal: () => 'The power strip is in the living room, past the TV', power: (J) => J.go() },
+    { id: 'power', goal: () => 'The power strip is in the living room, behind the couch', power: (J) => J.go() },
     { id: 'bits', goal: (J) => `Biscuits for Miko  ${J.s.n || 0} of ${NEED}` },
     { id: 'bowl', goal: () => 'Take them to the yellow bowl in the front hall' },
     { id: 'hold', busy: true, goal: (J) => (J.L.miko.mode === 'eat' ? 'Miko is eating. Stay alive until the bowl is empty' : 'Miko heard the bowl. Stay alive'), enter: (J) => { J.hold(50, () => { J.go(); }, 0.75); const M = J.L.miko; J.game.audio.bark?.(M.nose); M.come(J.L.bowl); } },

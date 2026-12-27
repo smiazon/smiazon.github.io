@@ -8,6 +8,10 @@
 //  her feet in the room; the game waits where it was. In a full screen browser window Esc is held back from the browser while the console is on.
 //  Same handles as the old console (tvconsole.js), so home.js drives it the same way.
 // ============================================================================
+import { achieve } from './progress.js';
+/* (2026-12-27, the owner: "play all games in limitless console / win all achievements in limitless console") the console keeps its own record: its Whole Shelf
+   trophy is every game started, its last one every other trophy earned. Read now and then while it is on, and as she leaves it */
+let recT = 0; function record() { try { const t = (JSON.parse(localStorage.getItem('limitless.console.profile') || '{}').trophies) || {}; if (t['whole-shelf']) achieve('shelf'); if (t.platinum) achieve('limitless'); } catch (e) { /* no record yet */ } }
 export function createLimitless(canvas, o) {
   const X = canvas.getContext('2d'), HOST = window.__limitlessHost = { vol: 0, idle: true, off: () => leave() };
   const css = document.createElement('style'); css.textContent = `#limitless{position:fixed;left:0;top:0;border:0;margin:0;padding:0;background:#05070b;opacity:0;pointer-events:none;z-index:-1;transform-origin:0 0}
@@ -26,7 +30,7 @@ export function createLimitless(canvas, o) {
   document.documentElement.addEventListener('keydown', e => { if (e.key === 'Escape' && (e.repeat || performance.now() < XT.eat)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   let el = null, level = 0, acc = 1, seen = false, turn = 0; const W = 768, H = 432;
   const inner = () => { try { return el && el.contentWindow && el.contentWindow.LIMITLESS || null; } catch (e) { return null; } };
-  function load() { if (el) return; el = document.createElement('iframe'); el.id = 'limitless'; el.title = 'Limitless Console'; el.allow = 'autoplay; fullscreen; gamepad'; el.tabIndex = -1; el.style.width = W + 'px'; el.style.height = H + 'px'; el.src = 'console/index.html'; document.body.appendChild(el); seen = false; blank(); }
+  function load() { if (el) return; el = document.createElement('iframe'); el.id = 'limitless'; el.title = 'Limitless Console'; el.allow = 'autoplay; fullscreen; gamepad'; el.tabIndex = -1; el.inert = true;/* (closed, it can't take the keys: its own page asks for them each time a screen opens) */ el.style.width = W + 'px'; el.style.height = H + 'px'; el.src = 'console/index.html'; document.body.appendChild(el); seen = false; blank(); }
   /* before its first picture: the dark water and the band's thin light */
   function blank() { const g = X.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#070b14'); g.addColorStop(0.6, '#0b1220'); g.addColorStop(1, '#04060a'); X.fillStyle = g; X.fillRect(0, 0, W, H); X.strokeStyle = '#ffe6c2'; X.lineWidth = 2; X.beginPath(); X.ellipse(W / 2, H * 0.44, 74, 26, 0, 0, 6.2832); X.stroke(); }
   /* the biggest picture on now: a game's, or the console's own */
@@ -35,16 +39,18 @@ export function createLimitless(canvas, o) {
   function copy() { const c = source(); if (!c) return false; const k = Math.max(W / c.width, H / c.height), w = c.width * k, h = c.height * k; try { X.fillStyle = '#05070b'; X.fillRect(0, 0, W, H); X.drawImage(c, (W - w) / 2, (H - h) / 2, w, h); } catch (e) { return false; } return true; }
   const onTv = () => { const r = o.rect(); return `translate(${r.x.toFixed(1)}px,${r.y.toFixed(1)}px) scale(${(r.w / innerWidth).toFixed(4)},${(r.h / innerHeight).toFixed(4)})`; };
   const fit = () => { if (el && level) { el.style.width = innerWidth + 'px'; el.style.height = innerHeight + 'px'; } }; addEventListener('resize', fit);
-  function enter() { const L = inner(); if (!L || level) return !!level; level = 1; HOST.idle = false; XT.t0 = 0; XT.until = performance.now() + 4000; lock(true); if (!XT.raf) XT.raf = requestAnimationFrame(hold); const my = ++turn; if (document.pointerLockElement) document.exitPointerLock(); fit(); el.classList.remove('go'); el.style.transform = onTv();
+  function enter() { const L = inner(); if (!L || level) return !!level; level = 1; el.inert = false; HOST.idle = false; XT.t0 = 0; XT.until = performance.now() + 4000; lock(true); if (!XT.raf) XT.raf = requestAnimationFrame(hold); const my = ++turn; if (document.pointerLockElement) document.exitPointerLock(); fit(); el.classList.remove('go'); el.style.transform = onTv();
     if (L.state === 'power') L.power(); el.contentWindow.focus(); if (L.state === 'game' && L.game) L.game.contentWindow.focus();
     setTimeout(() => { if (my !== turn) return; el.classList.add('on', 'go'); el.style.transform = 'none'; setTimeout(() => { if (my === turn) document.body.classList.add('tvfull'); }, 660); }, 90); return true; }
   /* back to the room: the picture shrinks into the set, and goes on there */
-  function leave(now) { if (!level) return; level = 0; XT.t0 = 0; XT.eat = performance.now() + 350; EX.classList.remove('on'); lock(false); const my = ++turn, L = inner(); if (L && L.state === 'game') L.pause(); document.body.classList.remove('tvfull'); el.blur(); window.focus(); const end = () => { if (my !== turn || !el) return; el.classList.remove('on', 'go'); el.style.transform = 'none'; el.style.width = W + 'px'; el.style.height = H + 'px'; HOST.idle = true; acc = 1; };
-    copy(); if (now) return end(); if (o.left) o.left(); setTimeout(() => { if (my === turn && el) el.style.transform = onTv(); }, 40); setTimeout(end, 700); }
+  /* the keyboard back to the town (2026-12-27, the owner: "my miko is stuck"): a page in a frame keeps the keys even once it is put away, so the game's own picture is given them */
+  function giveBack() { try { el.inert = true; el.blur(); } catch (e) { /* gone */ } window.focus(); let c = null, m = 0; for (const q of document.querySelectorAll('canvas')) { const r = q.getBoundingClientRect(), v = r.width * r.height; if (v > m && getComputedStyle(q).visibility !== 'hidden') { m = v; c = q; } } if (c) { if (!c.hasAttribute('tabindex')) c.tabIndex = -1; c.style.outline = 'none'; c.focus({ preventScroll: true }); } }
+  function leave(now) { if (!level) return; level = 0; XT.t0 = 0; XT.eat = performance.now() + 350; EX.classList.remove('on'); lock(false); const my = ++turn, L = inner(); if (L && L.reset) try { L.reset(); } catch (e) { /* loading */ } else if (L && L.state === 'game') L.pause(); /* (2026-12-27, the owner: hold to leave goes back to the console's own first screen, and Miko walks about at once) */ document.body.classList.remove('tvfull'); giveBack(); const end = () => { if (my !== turn || !el) return; el.classList.remove('on', 'go'); el.style.transform = 'none'; el.style.width = W + 'px'; el.style.height = H + 'px'; HOST.idle = true; acc = 1; };
+    copy(); if (now) return end(); record(); if (o.left) o.left(); setTimeout(() => { if (my === turn && el) el.style.transform = onTv(); }, 40); setTimeout(end, 700); }
   return {
     get level() { return level; }, get ext() { return false; }, get playing() { return false; }, get state() { const L = inner(); return L ? L.state : 'off'; }, get frame() { return el; }, HOST,
     resize() {}, set vol(v) { HOST.vol = v; },
-    update(dt, focused) { load(); if (level) { ears(el.contentWindow); const L = inner(); if (L && L.game) ears(L.game.contentWindow); } if (!focused && level) leave(true); if (level === 1 && document.body.classList.contains('tvfull')) return false; if ((acc += dt) < (focused ? 0.05 : 0.12)) return false; acc = 0; const ok = copy(); if (ok) seen = true; return ok || !seen; },
+    update(dt, focused) { load(); if (!level && document.activeElement === el) giveBack(); if ((recT -= dt) < 0) { recT = 20; if (!level) record(); } if (level) { ears(el.contentWindow); const L = inner(); if (L && L.game) ears(L.game.contentWindow); } if (!focused && level) leave(true); if (level === 1 && document.body.classList.contains('tvfull')) return false; if ((acc += dt) < (focused ? 0.05 : 0.12)) return false; acc = 0; const ok = copy(); if (ok) seen = true; return ok || !seen; },
     key(code, down) { if (level) { el.contentWindow.focus(); return true; } if (down && (code === 'Enter' || code === 'NumpadEnter' || code === 'Space')) return enter(); return false; },
     back() { if (level) { leave(); return true; } return false; },
     sleep() { if (!el) return; if (level) leave(true); el.remove(); el = null; HOST.vol = 0; blank(); },

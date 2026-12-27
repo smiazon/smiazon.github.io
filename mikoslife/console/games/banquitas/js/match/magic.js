@@ -1,8 +1,8 @@
 // What only Miko can do. A shot nobody stops, passes that bend round everybody and always arrive, a kick with her back to the goal,
 // and feet nobody takes the ball from. The match calls these when the player on the ball is hers.
-import { L, W, GOAL } from './pitch.js';
+import { HL, HW, GOAL } from './pitch.js';
 import { R, G } from './ball.js';
-const HL = L / 2, HW = W / 2, rnd = Math.random, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const rnd = Math.random, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const NAMES = { rocket: 'Royal Rocket', crown: 'Flying Crown', moon: 'Moonbow', dodge: 'Untouchable' };
 
 /** a pass that leaves in one direction and arrives from another. x z: where to, y: how high it comes down */

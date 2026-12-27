@@ -911,6 +911,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   // ---- board: Shift+W rolls (forever), Shift = ollie, Shift Shift = kickflip --
   function onShift() {
     const p = player;
+    if (match) { slide(); return; } // snipers is on foot: the same key slides
     if (p.hang || p.mantle || p.dead) return;
     if (p.grind) { offRail(true); return; }
     if (!p.board.active) { mountBoard(); return; }
@@ -919,7 +920,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   }
 
   function mountBoard() {
-    const p = player;
+    const p = player; if (match) return;
     if (!p.ground || p.boardCd > 0) return;
     const sp = Math.hypot(p.vel.x, p.vel.z);
     if (!keys.KeyW && sp < 2) return;
@@ -1035,7 +1036,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     p.hang = { top, n: p.wallN.clone(), t: 0 };
     p.wallRun = null;
     p.vel.set(0, 0, 0);
-    p.pos.y = top - 1.5;
+    p.pos.y = Math.max(top - 1.5, floorAt(boxes, ramps, p.pos.x, p.pos.y + 0.02, p.pos.z)); // a low ledge: the feet stay on the floor
     p.jumps = 1;
     p.wallKicks = 3;
     p.dipV -= 2;
@@ -1084,7 +1085,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   }
 
   function overlaps(pos) {
-    const rt = gt - player.rampT < 0.12 && player.ramp ? player.ramp.max.y + 0.06 : -1;
+    const rt = gt - player.rampT < 0.12 && player.ramp && !player.ramp.hid ? player.ramp.max.y + 0.06 : -1;
     for (const b of boxes) {
       if (b.max.y <= rt && !b.bound && pos.y > b.max.y - 2.7 && pos.y < b.max.y - 0.01 && onRamp(player.ramp, pos.x, pos.z, 0.02)) continue;
       if (pos.x - PR < b.max.x && pos.x + PR > b.min.x && pos.y < b.max.y && pos.y + PH > b.min.y && pos.z - PR < b.max.z && pos.z + PR > b.min.z) return b;
@@ -1113,7 +1114,11 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       const test = p.pos.clone(); test.y = b.max.y + 0.001;
       if (!overlaps(test)) { p.pos.y = test.y; return; }
     }
-    p.pos[axis] = delta > 0 ? b.min[axis] - PR - 0.001 : b.max[axis] + PR + 0.001;
+    const out = delta > 0 ? b.min[axis] - PR - 0.001 : b.max[axis] + PR + 0.001;
+    if (Math.abs(out - p.pos[axis]) > Math.abs(delta) + 0.6) { // already deep in it: up if there is room, or stay, never out through the far side
+      p.pos[axis] -= delta; p.vel[axis] = 0; const up = p.pos.clone(); up.y = b.max.y + 0.001; if (rise < 1.7 && !overlaps(up)) { p.pos.y = up.y; p.vel.y = Math.max(0, p.vel.y); } return;
+    }
+    p.pos[axis] = out;
     p.vel[axis] = 0;
     if (!wasGround) {
       p.wallN.set(0, 0, 0);
@@ -1220,14 +1225,14 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       } else {
         const stick = wasGround && p.vel.y <= 0 ? 0.3 + sp2 * dt * 2.2 : 0;
         moveAxis('y', p.vel.y * dt, wasGround);
-        if (r && ry >= p.pos.y - stick && p.vel.y <= Math.max(0.01, ahead)) {
+        if (r && ry >= p.pos.y - stick && p.vel.y <= Math.max(0.01, ahead) && !(r.hid && p.ground && ry < p.pos.y - 0.02)) { // on a low block on sloping ground, stay on the block
           p.pos.y = ry; p.ground = true; p.ramp = r; p.rampT = gt; p.slope = rs; p.ux = rux; p.uz = ruz;
           if (!wasGround && b.active) { // what you fell with becomes what you roll with
             const vn = p.vel.x * rn[0] + fallV * rn[1] + p.vel.z * rn[2], tx = p.vel.x - rn[0] * vn, ty = fallV - rn[1] * vn, tz = p.vel.z - rn[2] * vn; b.speed = Math.min(16, Math.hypot(tx, ty, tz)); if (Math.hypot(tx, tz) > 0.4) b.heading = Math.atan2(-tx, -tz); p.onRampLand = true;
           }
           p.vel.y = 0; p.climb = b.active ? p.climb : 0;
         } else if (p.ground) { if (gt - p.rampT > 0.1) p.ramp = null; p.slope = 0; p.climb = 0; }
-        else { p.slope = 0; if (p.vel.y > 0) for (const q of ramps) if (q.thin && onRamp(q, p.pos.x, p.pos.z) && p.pos.y + PH > surf.y - q.thin && p.pos.y < surf.y - q.thin) { p.pos.y = Math.max(0, Math.min(p.pos.y, surf.y - q.thin - PH)); p.vel.y = 0; } }
+        else { p.slope = 0; if (p.vel.y > 0) for (const q of ramps) if (q.thin && onRamp(q, p.pos.x, p.pos.z) && p.pos.y + PH > surf.y - q.thin && p.pos.y < surf.y - q.thin) { const top = surf.y - q.thin - PH; p.pos.y = Math.max(floorAt(boxes, ramps, p.pos.x, p.pos.y + 0.02, p.pos.z), Math.min(p.pos.y, top)); p.vel.y = 0; } }
       }
 
       if (p.ground) {
@@ -1282,7 +1287,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     if (p.ground && p.slideT > 0 && Math.random() < dt * 30) puffDust(p.pos.clone().setY(p.pos.y + 0.08), 1);
     p.jumpBuf = Math.max(0, p.jumpBuf - dt);
     if (p.pos.y < -0.02) { p.pos.y = 0; if (p.vel.y < 0) p.vel.y = 0; p.ground = true; } // nothing is under the ground
-    for (const k of ['x', 'z']) if (Math.abs(p.pos[k]) > 31.64) { p.pos[k] = Math.sign(p.pos[k]) * 31.62; if (p.vel[k] * p.pos[k] > 0) p.vel[k] = 0; } // the yard ends at its wall, however high you are
+    for (const k of ['x', 'z']) if (Math.abs(p.pos[k]) > ARENA - 0.36) { p.pos[k] = Math.sign(p.pos[k]) * (ARENA - 0.38); if (p.vel[k] * p.pos[k] > 0) p.vel[k] = 0; } // the yard ends at its wall, however high you are
     if (p.pos.y < -10) p.pos.set(world.layout.start[0], 4, world.layout.start[1]);
     // landing dip spring
     p.dipV += (-p.dip * 120 - p.dipV * 14) * dt;

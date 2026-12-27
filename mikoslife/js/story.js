@@ -152,7 +152,7 @@ function memStep(dt) {
   else if (pose === 'away') f = [yw(fx, fz) + 0.15, yw(fx, fz) - 0.15];
   else if (pose === 'sit') o = [[-0.4, 0], [0.4, 0]];
   ['Mark', 'Emily'].forEach((w, i) => { const x = MEM.x + rx * o[i][0] + fx * o[i][1], z = MEM.z + rz * o[i][0] + fz * o[i][1], c = st[i], y = heightAt(x, z);
-    put(P[w], c, dt, STRIDE[c] && sp ? sp / STRIDE[c] : 1, x, Number.isFinite(y) ? y : MEM.y, z, f[i], k); });
+    put(P[w], c, dt, STRIDE[c] && sp ? sp / STRIDE[c] : 1, x, Number.isFinite(y) ? y : MEM.y, z, f[i], Math.min(k, 1) * 0.8); });/* (2026-12-27, the owner: "make it more obvious that mark and emily there is a memory more transparent or something": never more than half there) */
   if (!m.k) pup(dt, a, fl, pose);
   if (!MEM.shot && MEM.t > FLASH && MEM.out < 0) { MEM.shot = 1; cineFlash(); }
   else if (MEM.shot === 1 && MEM.t > FLASH + 0.12) { MEM.shot = 2; const id = MEM.p.id; requestAnimationFrame(() => { const r = window.__miko && window.__miko.renderer; if (r && MEM.on) takePolaroid(id, r.domElement); }); }/* (right after this frame is drawn) */

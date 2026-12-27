@@ -21,7 +21,7 @@ export class Input {
     this.locked = false;
     this.free = false; // set when pointer lock is unavailable (some embedded browsers): mouse-look without capture
     document.addEventListener('pointerlockerror', () => setTimeout(() => { if (!this.locked) this._lockFailed(); }, 250));
-    this.menuRepeat = 0; this.lastStickDir = null;
+    this.menuRepeat = 0; this.lastStickDir = null; this.aim = false; // taking aim, until told otherwise
     addEventListener('keydown', (e) => {
       if (e.code === 'F1' || e.code === 'Home') return; // console reserved
       this.keys.add(e.code); if (!e.repeat) this.taps.add(e.code); this.device = 'kbm';
@@ -35,7 +35,7 @@ export class Input {
       if (Math.abs(e.movementX) > 700 || Math.abs(e.movementY) > 700) return; // a browser hiccup, not a hand
       this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; this.device = 'kbm';
     });
-    addEventListener('mousedown', (e) => { if (e.button === 0) { this.mouse.b0 = true; this.tapFire = true; } if (e.button === 2) this.mouse.b2 = true; this.device = 'kbm'; });
+    addEventListener('mousedown', (e) => { if (e.button === 0) { this.mouse.b0 = true; this.tapFire = true; } if (e.button === 2) { this.mouse.b2 = true; this.tapAim = true; } this.device = 'kbm'; });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.b0 = false; if (e.button === 2) this.mouse.b2 = false; });
     addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('wheel', (e) => { this.mouse.wheel += Math.sign(e.deltaY); }, { passive: true });
@@ -64,7 +64,7 @@ export class Input {
     for (const k of [...this.keys, ...this.taps]) { if (KEYMAP[k]) c.add(KEYMAP[k]); if (MENUKEYS[k]) c.add(MENUKEYS[k]); }
     this.taps.clear();
     if (this.mouse.b0 || this.tapFire) c.add('fire'); this.tapFire = false;
-    if (this.mouse.b2) c.add('ads');
+    let aim = this.mouse.b2 || this.tapAim; this.tapAim = false; // one press takes aim, the next lets it go
     let mx = (c.has('right') ? 1 : 0) - (c.has('left') ? 1 : 0);
     let my = (c.has('fwd') ? 1 : 0) - (c.has('back') ? 1 : 0);
     this.lookX = 0; this.lookY = 0;
@@ -88,7 +88,7 @@ export class Input {
       if (b(3)) { c.add('swap'); c.add('shop'); }
       if (b(4)) c.add('grenade');
       if (b(5)) c.add('knife');
-      if (b(6)) c.add('ads');
+      if (b(6)) aim = true;
       if (b(7)) c.add('fire');
       if (b(9)) c.add('pause');
       if (b(8)) c.add('score');
@@ -105,6 +105,7 @@ export class Input {
       }
       this.lastStickDir = dir;
     }
+    if (aim && !this.aimWas) this.aim = !this.aim; this.aimWas = aim; if (this.aim) c.add('ads');
     const len = Math.hypot(mx, my); if (len > 1) { mx /= len; my /= len; }
     this.moveX = mx; this.moveY = my;
     this.cur = c;

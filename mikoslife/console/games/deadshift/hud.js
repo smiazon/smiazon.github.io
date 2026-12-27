@@ -60,6 +60,8 @@ export class HUD {
   afford() { const c = +(this.lastPrompt || '').match(/ {2}(\d+)$/)?.[1] || 0; this.promptEl.classList.toggle('poor', c > this.pts); }
 
   /** die: what the Reforger struck the gun with, if anything */
+  /** opera glasses: two round holes in black card, held up while you aim */
+  scope(on) { if (!this.scopeEl) { const e = this.scopeEl = document.createElement('div'); e.style.cssText = 'position:absolute;inset:0;display:none;pointer-events:none;z-index:0'; const P = (cx, r) => { let d = ''; for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.2832, q = r + Math.sin(i * 2.7) * 2.6 + Math.sin(i * 5.1) * 1.8; d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * q).toFixed(1)} ${(450 + Math.sin(a) * q).toFixed(1)}`; } return d + 'Z'; }; e.innerHTML = `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" width="100%" height="100%"><defs><mask id="opg"><rect x="-800" y="-400" width="3200" height="1700" fill="#fff"/><path d="${P(660, 330)}" fill="#000"/><path d="${P(940, 330)}" fill="#000"/></mask></defs><rect x="-800" y="-400" width="3200" height="1700" fill="#120e0c" mask="url(#opg)"/><path d="${P(660, 338)}" fill="none" stroke="#b08a40" stroke-width="7" mask="url(#opg)"/><path d="${P(940, 338)}" fill="none" stroke="#b08a40" stroke-width="7" mask="url(#opg)"/><path d="M800 300 802 432M799 470 801 600M650 451 782 449M818 450 950 452" stroke="#1a120e" stroke-width="3.4" stroke-linecap="round"/><circle cx="800" cy="450" r="3.4" fill="#c8321e"/></svg>`; this.el.prepend(e); } this.scopeEl.style.display = on ? 'block' : 'none'; }
   ammo(name, mag, reserve, grenades, low, die) {
     const s = `${mag}<small>/ ${reserve}</small>`;
     if (this._ammo !== s) { this.ammoEl.innerHTML = s; this._ammo = s; }

@@ -1,17 +1,17 @@
-// MARROW SPRING: paper cutting. Collects flat faces with an ink recipe each, bends them round the tower and bakes them into a few meshes.
+// MARROW SPRING: paper cutting. Collects flat faces with an ink recipe each and bakes them into a few meshes, as they are or wrapped round the tower.
 // An ink recipe is [bright lit, bright shade, dark lit, dark shade], 0 = bare paper, 1 = solid.
 import * as THREE from 'three';
-import { bend } from './bend.js';
+import { wrap } from './bend.js';
 
 const h1 = (a, b, c) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return s - Math.floor(s); };
 export class Cut {
-  constructor(size = 12, flat = false) { this.size = size; this.flat = flat; this.bins = new Map(); this.kind = 0; this.sway = 0; this.swayBase = 0; this.swayUp = 1; this.wob = 0.05; this.M = null; this.big = false; }
+  constructor(size = 12, round = false) { this.size = size; this.round = round; this.bins = new Map(); this.kind = 0; this.sway = 0; this.swayBase = 0; this.swayUp = 1; this.wob = 0.05; this.M = null; this.big = false; }
   bin(h) { const k = this.big ? 'big' + Math.floor(h / 40) : Math.floor(h / this.size); let b = this.bins.get(k); if (!b) this.bins.set(k, (b = { p: [], n: [], i: [], k: [] })); return b; }
   // one triangle, points as [x, h, d] in metres
   tri(a, b, c, ink, lift = null) {
     if (this.M) { a = this.M(a); b = this.M(b); c = this.M(c); }
     const w = this.wob, j = (p) => (w ? [p[0] + (h1(p[0], p[1], p[2]) - 0.5) * w, p[1] + (h1(p[1], p[2], p[0]) - 0.5) * w * (lift ? 0 : 1), p[2]] : p); a = j(a); b = j(b); c = j(c);
-    const o = this.bin((a[1] + b[1] + c[1]) / 3), P = [a, b, c].map((p) => { if (this.flat) return p; const q = bend(p[0], p[1], p[2], {}); return [q.x, q.y, q.z]; });
+    const o = this.bin((a[1] + b[1] + c[1]) / 3), P = [a, b, c].map((p) => { if (!this.round) return p; const q = wrap(p[0], p[1], p[2], {}); return [q.x, q.y, q.z]; });
     const ux = P[1][0] - P[0][0], uy = P[1][1] - P[0][1], uz = P[1][2] - P[0][2], vx = P[2][0] - P[0][0], vy = P[2][1] - P[0][1], vz = P[2][2] - P[0][2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz); if (l < 1e-9) return; nx /= l; ny /= l; nz /= l;
     for (let i = 0; i < 3; i++) { const p = P[i], sw = this.sway ? this.sway * Math.max(0, ([a, b, c][i][1] - this.swayBase) * this.swayUp) : 0; o.p.push(p[0], p[1], p[2]); o.n.push(nx, ny, nz); o.i.push(ink[0], ink[1], ink[2], ink[3]); o.k.push(this.kind, sw); }
   }

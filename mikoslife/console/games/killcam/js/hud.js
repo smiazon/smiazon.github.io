@@ -2,9 +2,10 @@
 // the card of whoever fired in a killcam, and the watch on challenges.
 import { mapOf } from './data.js';
 import { KINDS } from './snipers.js';
+import { ARENA } from './layouts.js';
 import { emblem, plate, person, called, badge, rankOf, glyph, fresh } from './callsign.js';
 
-const $ = (s) => document.querySelector(s), M_PX = 512 / 66.56; // the overhead picture: 512 px for 66.56 m
+const $ = (s) => document.querySelector(s), mpx = () => 512 / (ARENA * 2 + 2.56); // the overhead picture: 512 px across, 1.28 m past each edge
 const MEDAL = [[/^Double/, 'double'], [/^Triple/, 'star'], [/^Four/, 'crown'], [/five|5 in a row|10 in a row/i, 'skull'], [/^Time/, 'clapper']];
 export const medal = (t) => { const m = MEDAL.find((q) => q[0].test(t)); return `<img src="${glyph(m ? m[1] : 'scope', '#f4d24c')}" alt="" />`; };
 
@@ -13,7 +14,7 @@ export function createHud({ game, profile, menu }) {
   let on = null, was = '', shown = -1, introT = 0, full = '', chk = 0, said = 0;
   const pic = (id) => { if (!pics[id]) { const i = pics[id] = new Image(); i.src = `art/map_${id}.jpg`; } return pics[id]; };
   function map(d) {
-    const p = d.player, id = d.world.id, im = pic(id); if (!im.complete || !im.naturalWidth) return; const R = 110, s = 220 / 40 / M_PX; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#10161a'; x.fillRect(0, 0, 220, 220);
+    const p = d.player, id = d.world.id, im = pic(id); if (!im.complete || !im.naturalWidth) return; const M_PX = mpx(), R = 110, s = 220 / 40 / M_PX; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#10161a'; x.fillRect(0, 0, 220, 220);
     x.translate(R, R + 26); x.rotate(p.yaw); x.scale(s, s); x.drawImage(im, -256 - p.pos.x * M_PX, -256 - p.pos.z * M_PX);
     const m = d.match; if (m) for (const b of m.bots) if (b.team === 0 && game.opts.match.kind === 'team' && b.alive) { x.fillStyle = '#9fd36a'; x.beginPath(); x.arc((b.pos.x - p.pos.x) * M_PX, (b.pos.z - p.pos.z) * M_PX, 5.5 / s / 1.2, 0, 6.29); x.fill(); }
     x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#f4d24c'; x.strokeStyle = 'rgba(0,0,0,.8)'; x.lineWidth = 3; x.beginPath(); x.moveTo(R, R + 12); x.lineTo(R + 10, R + 38); x.lineTo(R, R + 31); x.lineTo(R - 10, R + 38); x.closePath(); x.stroke(); x.fill();

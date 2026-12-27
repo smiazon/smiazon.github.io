@@ -113,11 +113,11 @@ function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,1
      when the find gave something (its stamp carries the number), the film's prompt, and last the first pair going on / the end credits */
   sfx('discover');celebrate(p,n,PLACES.length,()=>playMemory(p,()=>{
     /* (2026-12-13, the owner: the memory and the tour one film) the memory's film held on black: the tour opens straight from it, then the rest */
-    if(n<PLACES.length&&cineHeld()&&playFilm(p,{cont:true,after:()=>{if(lines.length){showCard('',p.name,p.sub,lines);setTimeout(()=>sfx('unlock'),3000);}else document.body.classList.remove('discovering');}})){}
+    if(S.tourFilm&&n<PLACES.length&&cineHeld()&&playFilm(p,{cont:true,after:()=>{if(lines.length){showCard('',p.name,p.sub,lines);setTimeout(()=>sfx('unlock'),3000);}else document.body.classList.remove('discovering');}})){}
     else{cineRelease(false);
     if(lines.length){showCard(n>=PLACES.length?'Every place':'',p.name,p.sub,lines);setTimeout(()=>sfx('unlock'),3000);}/* (as the new things appear on the card) */
     else document.body.classList.remove('discovering');
-    if(n<PLACES.length)offerFilm(p);}/* (not the last find: the end credits film every place) */
+    if(S.tourFilm&&n<PLACES.length)offerFilm(p);}/* (2026-12-27, the owner: "remove the cinematic tour when discovering a place": the memory stays, S.tourFilm brings the tour back) *//* (not the last find: the end credits film every place) */
     const tail=lines.length?7600:600;
     if(n>=PLACES.length)setTimeout(()=>dispatchEvent(new Event('miko-allfound')),tail);/* (2026-12-12, the story: not the credits now, the way home and the ending, story.js; the credits stay in the menu) */
     if(n===1&&p.g)setTimeout(()=>{try{wear(p.g);}catch(e){}},tail);}));/* the very first find: its glasses go on by themselves once the card has gone, so the player sees what glasses do (I takes them off) */}

@@ -17,7 +17,7 @@ import {heightAt,maskAt,M,npcBody,zoneAt,waterYAt,onTrack} from './world.js';
 import {camRay,camColReady} from './camcol.js';
 import {MODEL_LIST} from './models.js';
 import {CLK} from './daytime.js';
-import {lineAt} from './lines.js';import {poem} from './poems.js';
+import {lineAt} from './lines.js';import {poem} from './poems.js';import {factLine} from './wildfacts.js';
 import {Q} from './quality.js';
 import {seatAt} from './performers.js';
 import {behindFace} from './society.js';
@@ -320,7 +320,7 @@ const leastSaid=(pool,b)=>{let best=null,bt=1e9;for(const t of pool){if(t===b._s
 function festLine(b,bump){if(b._fk===undefined)b._fk=FESTK[hsh((b.sid||++SID)*31+7)%FESTK.length];
   const pool=bump?BUMPL.concat(FESTL[b._fk]):dog.speed<0.3&&Math.random()<0.15?FESTL.dog:FESTL[b._fk].concat(FESTL.all);return leastSaid(pool,b);}/* (a fan never repeats their own last line; the crowd's least lately heard comes next) */
 /* (2026-12-25, the owner: "the most beautiful postive poetic inspiring thing", by their trade, what they do and the street: poems.js. S.plainTalk = true gives the plain talk back) */
-function lineFor(b,bump){if(!S.plainTalk){const r=b.soc&&LIFE.who?LIFE.who(b):null,t=poem(b,{bump,act:actOf(b),group:r&&r.group,x:b.px,z:b.pz,h:CLK.h,sea:LIFE.sea?LIFE.sea():''});if(t)return t;}if(b.soc&&LIFE.line){const t=LIFE.line(b,bump);if(t)return t;}/* (a resident of the town's society, society.js: their own role's lines, by what they're doing, the hour, the weather, the place) */const k=actOf(b);if(k==='festival')return festLine(b,bump);if(k==='crowd')return leastSaid(bump?BUMPL:LINES.crowd.a.concat(FESTL.all,FESTL.critic),b);/* (any show's audience: the concert's common lines too) */if(bump&&Math.random()<0.6)return leastSaid(BUMPL,b);const L=LINES[k];if(!L||k==='walker'||Math.random()<0.22)return lineAt(b.px,b.pz);
+function lineFor(b,bump){if(!bump&&Math.random()<0.38){const f=factLine(b.px,b.pz,Math.random()<0.25);if(f&&f!==b._said){b._said=f;return f;}}/* (2026-12-27, the owner: "make animals and humans talk about fun facts ... of that specific place") */if(!S.plainTalk){const r=b.soc&&LIFE.who?LIFE.who(b):null,t=poem(b,{bump,act:actOf(b),group:r&&r.group,x:b.px,z:b.pz,h:CLK.h,sea:LIFE.sea?LIFE.sea():''});if(t)return t;}if(b.soc&&LIFE.line){const t=LIFE.line(b,bump);if(t)return t;}/* (a resident of the town's society, society.js: their own role's lines, by what they're doing, the hour, the weather, the place) */const k=actOf(b);if(k==='festival')return festLine(b,bump);if(k==='crowd')return leastSaid(bump?BUMPL:LINES.crowd.a.concat(FESTL.all,FESTL.critic),b);/* (any show's audience: the concert's common lines too) */if(bump&&Math.random()<0.6)return leastSaid(BUMPL,b);const L=LINES[k];if(!L||k==='walker'||Math.random()<0.22)return lineAt(b.px,b.pz);
   const pool=[...(L[hourKey()]||[]),...(L[hourKey()]||[]),...(L.a||[])];if(!pool.length)return lineAt(b.px,b.pz);
   let best=null,bt=1e9;for(const t of pool){const w=SAID.get(t)??-99;if(w<bt){bt=w;best=[t];}else if(w===bt)best.push(t);}const t=pick(best);SAID.set(t,++SN);return t;}
 /* the gesture instead of a line: by what they're doing */

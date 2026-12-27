@@ -14,7 +14,8 @@ import { CITY, buildCity, cityAt, tickCity, moonAt } from './city.js';
 import { Input } from './input.js';
 import { AU } from './audio.js';
 
-const input=new Input($('gl')),KEY='limitless.silo5.descent.';
+const input=new Input($('gl')),KEY=/[?&]mute/.test(location.search)?'limitless.silo5.test.':'limitless.silo5.descent.'; // tests never touch a real save
+
 const load=(k,d)=>{try{const v=localStorage.getItem(KEY+k);return v===null?d:JSON.parse(v)}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(KEY+k,JSON.stringify(v))}catch(e){}};
 const LIGHT={dark:50,bright:100,lamp:100,moon:100,sign:100,gi:100,fog:100,lines:100};
 const SET=Object.assign({...LIGHT,view:62,vol:80,sens:100,invert:false,soft:true,look:'dots',dots:'fine',sway:80,qual:'auto'},load('settings',{}));
@@ -85,7 +86,7 @@ function useThings(dt){
   P.use=null;P.pull=null;target=pickTarget();P.aim=target&&target.type!=='hide'&&target.kind!=='note'?target:null;const u=target,el=$('prompt');el.classList.toggle('on',!!u);if(!u){if(hold)hold=null;return}
   $('pk').textContent=input.lastDevice==='pad'?'A':'E';$('pl').textContent=u.need&&!P.items[u.need]?`${u.label}, needs a ${u.need}`:u.label;const pr=input.interactPressed();
   if(u.type==='hide'){if(pr){P.hide=u;P.trail.push([u.out.x,u.out.z,S.T]);u.want=0;P.ty=u.yaw;P.tp=0;P.torch=false;AU.door('locker',u.p);makeNoise(3);$('slit').classList.add('on');el.classList.remove('on')}return}
-  if(u.kind==='take'){if(pr&&!handBusy()){u.done=true;takeHand(u.p,u.obj);P.kv-=.16;if(u.item==='bolts'){P.bolts+=3;msg('Three bolts. They make a noise when they land.')}else{P.items[u.item]=true;msg(u.item==='fuse'?'A fuse. It still rattles right.':'A key with a brass tag: GATE.')}AU.use('tick')}return}
+  if(u.kind==='take'){if(pr&&!handBusy()){u.done=true;if(u.led)u.led.visible=false;takeHand(u.p,u.obj);P.kv-=.16;if(u.item==='bolts'){P.bolts+=3;msg('Three bolts. They make a noise when they land.')}else{P.items[u.item]=true;msg(u.item==='fuse'?'A fuse. It still rattles right.':'A key with a brass tag: GATE.')}AU.use('tick')}return}
   if(u.kind==='note'){if(pr)readNote(L.def.note,()=>{});return}
   if(u.need&&!P.items[u.need]){if(pr){AU.use('locker');msg(u.need==='fuse'?'The holder is empty. There must be a fuse on this floor.':'It wants a key.')}$('ring').style.strokeDashoffset=113;return}
   const on=input.interactHeld();if(on){if(hold!==u){hold=u;u.sT=0}u.prog=clamp(u.prog+dt/u.hold);u.sT-=dt;if(u.sT<0){u.sT=u.kind==='winch'||u.kind==='crank'?.62:u.kind==='chain'?1.2:u.kind==='valve'||u.kind==='sluice'?1.15:1.4;const k={winch:'crank',sluice:'valve',breaker:'tick',fusebox:'tick',padlock:'tick',lockbox:'tick',desk:'locker'}[u.kind]||u.kind;AU.use(k,u.p)}if(u.loud)makeNoise(u.loud);P.kv+=drift(S.T*6,31)*.02;if(u.grip)P.use=u;const dx=u.p.x-P.pos.x,dz=u.p.z-P.pos.z,l=Math.hypot(dx,dz);if(l>.60)P.pull={x:dx/l*Math.min(1.3,(l-.56)*5),z:dz/l*Math.min(1.3,(l-.56)*5)}}
@@ -178,7 +179,7 @@ function loop(now){requestAnimationFrame(loop);if(G.manual)return;const dt=Math.
 HOOKS.tap=()=>AU.use('tick');
 HOOK.step=(v,l,s)=>AU.step(v,l,L.def.surface==='grain'?'grain':L.def.surface,s);FEED.onLoss=v=>{if(S.state==='play'||S.state==='caught'){AU.static(v);setTimeout(()=>AU.static(0),FEED.hold*1000)}};
 /* for checking floors without playing down to them */
-const G=window.SILO={_shot:SHOT,_moon:moonAt,_hit:hit,_DO:DO,_plant:plant,_stand:stand,_rs:resize,_los:los,_route:route,_walk:walkFrom,_near:nearest,_way:clearWay,S,OPT,SET,P,ACT,FLOORS,KINDS,MEN,CITY,FEED,g,cam,torch,moon,red,LV,renderer,scene,input,AU,THREE,manual:false,stay:false,test:false,god:false,think:true,get L(){return L},goFloor:(n,a)=>goFloor(n,a),update,draw,ending,toTitle,openGate,finish,die,floorOK,cellOf,ready:false,run(s,dt=1/60){for(let i=0;i<s/dt;i++){update(dt)}},shot(){S.reset=true;for(let i=0;i<4;i++){frameLights();draw(.1)}}};
+const G=window.SILO={_shot:SHOT,_moon:moonAt,_hit:hit,_DO:DO,_plant:plant,_stand:stand,_rs:resize,_los:los,_route:route,_walk:walkFrom,_near:nearest,_way:clearWay,_pick:pickTarget,check:async(...a)=>(await import('./check.js')).check(G,...a),S,OPT,SET,P,ACT,FLOORS,KINDS,MEN,CITY,FEED,g,cam,torch,moon,red,LV,renderer,scene,input,AU,THREE,manual:false,stay:false,test:false,god:false,think:true,get L(){return L},goFloor:(n,a)=>goFloor(n,a),update,draw,ending,toTitle,openGate,finish,die,floorOK,cellOf,ready:false,run(s,dt=1/60){for(let i=0;i<s/dt;i++){update(dt)}},shot(){S.reset=true;for(let i=0;i<4;i++){frameLights();draw(.1)}}};
 /* ============================ start ============================ */
 (async()=>{S.state='warn';show('warn');apply();const go=async soft=>{SET.soft=soft;apply();AU.init();AU.floor(0);for(let i=0;!ready&&i<600;i++){$('mWarn').style.opacity=.4;await new Promise(r=>setTimeout(r,50))}toTitle()};
   open('mWarn',[{t:'Soft flashes',go:()=>go(true)},{t:'Full flashes',go:()=>go(false)}]);resize();requestAnimationFrame(loop);

@@ -15,6 +15,7 @@ import { Input } from './input.js';
 import { AudioSys } from './audio.js';
 import { Garage } from './garage.js';
 import { loadSave, writeSave, lookOf } from './data.js';
+import { punk, punkMenu } from './punk.js';
 import { beaconShader, beamShader, PostShader } from './shaders.js';
 import { camRig } from './camera.js';
 import { startRace, updateRace, introCam, raceHud } from './race.js';
@@ -37,7 +38,7 @@ let world, garage, composer, renderPass, bloom, post, lines, kc;
 
 async function boot() {
   const step = (m, p) => { $('ldmsg').textContent = m; $('ldbar').style.width = p + '%'; return new Promise((r) => setTimeout(r, 0)); };
-  await step('', 6); world = G.world = new World(scene, renderer, hemi, moon); await step('Building the city', 20); world.build(); const minimap = world.city.buildMinimap(0.5); await step('Filling the streets', 50); world.build2(); world.wx.set('drizzle', 'dusk', true); world.key = 'city'; world.street.cam = camera.position;
+  await step('', 6); world = G.world = new World(scene, renderer, hemi, moon); await step('Building the city', 20); world.build(); const minimap = world.city.buildMinimap(0.5); await step('Filling the streets', 50); world.build2(); world.wx.set('drizzle', 'dusk', true); world.key = 'city'; world.street.cam = world.cam = camera.position;
   G.police = new Police(world.cityG, world.city, world.env, G.beamMat); G.police.hidden = (p) => world.roofed(p); G.sparks = new Sparks(scene); G.smoke = new Smoke(scene, 420); G.skids = new Skids(scene); lines = new SpeedLines(scene);
   G.beacons = [0].map(() => { const g = new THREE.Group(), mat = new THREE.ShaderMaterial({ ...beaconShader, uniforms: { uTime: world.city.timeUniform, uColor: { value: new THREE.Color(1, 0.6, 0.2) }, uAlpha: { value: 1 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), ring = new THREE.Mesh(new THREE.RingGeometry(8.4, 10, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); ring.position.y = 0.15; g.add(new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 90, 32, 1, true).translate(0, 45, 0), mat), ring); g.visible = false; g.userData = { mat, ring }; scene.add(g); return g; });
   await step('Opening the garage', 72); garage = G.garage = new Garage(world.env); garage.setCar(save.car, lookOf(save, save.car));
@@ -45,7 +46,7 @@ async function boot() {
   post = G.post = new ShaderPass(PostShader); post.uniforms.uRes.value = new THREE.Vector2(1, 1); post.uniforms.uCenter.value = new THREE.Vector2(0.5, 0.55); composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(post); composer.addPass(new OutputPass());
   G.hud = new HUD($('hud'), minimap); kc = G.kc = new Killcam(canvas, { seconds: 5, fps: 30, width: 480 }); G.epic = epic; G.queueEpic = (o, t) => { if (!kc.playing && kcCool <= 0 && !pending) pending = { ...o, t }; }; Object.assign(G, { setState, fade, resume, applyRes, paint: () => composer.render(), frame: draw });
   applyRes(); await step('', 88); camera.position.set(486, 8, 250); camera.lookAt(486, 6, 480); renderer.setRenderTarget(composer.renderTarget1); renderer.compile(scene, camera); renderer.setRenderTarget(null); await step('', 100); // every shader is built for the picture it is drawn into
-  $('boot').style.transition = 'opacity .4s'; $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 450); hook(); setState('home'); requestAnimationFrame(frame);
+  $('boot').style.transition = 'opacity .4s'; $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 450); punkMenu(UI.ui); hook(); setState('home'); requestAnimationFrame(frame);
 }
 
 let autoK = 1, slowT = 0; // gives up a little sharpness by itself if this machine cannot hold 60
@@ -95,14 +96,14 @@ function update(dt) {
   const P = G.session.player; if (G.session.phase === 'intro') introCam(dt); else if (G.session.arrest) arrestCam(); else camRig.update(dt, P, input.lookBack && G.state === 'drive', G.state === 'results' || G.session.phase === 'finished' ? 7.5 : 0); return true;
 }
 function draw(dt) {
-  input.poll(dt); input.driving = G.state === 'drive'; if (kc.playing) { input.endFrame(); return; } if (input.musicSkip && !input.typing) audio.next(); const st = G.state; if (st === 'pause' || fromPause) { UI.ui.handle(); input.endFrame(); return; }
+  punk(dt);   input.poll(dt); input.driving = G.state === 'drive'; if (kc.playing) { input.endFrame(); return; } if (input.musicSkip && !input.typing) audio.next(); const st = G.state; if (st === 'pause' || fromPause) { UI.ui.handle(); input.endFrame(); return; }
   if (st === 'ending') { world.update(dt, camera.position.x, camera.position.z, []); updateEnding(dt); } else if (st === 'drive' || st === 'results') { if (st === 'results') UI.ui.handle(); if (G.session && !update(dt)) { input.endFrame(); return; } } else UI.ui.handle();
   const s = G.session, P = s && s.player, inG = GARAGE.has(G.state);
   if (s && !inG) { world.update(dt, P.pos.x, P.pos.z, s.drivers.map((r) => r.car).filter((c) => !c.frozen), G.cheer); const roof = world.roofed(P.pos) ? 1 : 0; world.wx.update(dt, camera.position, P.vel, roof); audio.update(dt, s, roof); }
   G.beamMat.uniforms.uA.value = 0.02 + world.wx.rain * 0.04 + Math.max(0, world.wx.fog - 1) * 0.08; const U = post.uniforms; U.uTime.value += dt; U.uFlash.value *= Math.exp(-dt * 6); G.sparks.update(dt); G.smoke.update(dt); G.skids.update();
   const v = P && !inG ? P.speed : 0, n = P && P.nitroOn && !inG ? 1 : 0; lines.update(dt, camera, P ? P.vel : V0, Math.max(0, (v - 40) / 45) * 0.4 + n * 0.35, n); U.uSpeed.value += (Math.min(1, Math.max(0, (v - 28) / 50)) - U.uSpeed.value) * Math.min(1, dt * 4); U.uNitro.value += (n - U.uNitro.value) * Math.min(1, dt * 5);
   if (inG) { if (G.state === 'garage') garage.drag(-input.lookX * dt * 260, input.lookY * dt * 160); garage.update(dt, G.state !== 'garage'); garage.lamps(); renderPass.scene = garage.scene; renderPass.camera = garage.camera; bloom.strength = 0.3; renderer.toneMappingExposure = 1.15; } else { renderPass.scene = scene; renderPass.camera = camera; bloom.strength = 0.46; world.sky.position.copy(camera.position); headlights(); world.mirrors(camera); }
-  composer.render(); if (!inG) kc.capture(); if (G.state === 'drive' && G.session) G.hud.draw(s.mode === 'race' ? raceHud() : freeHud(), dt); else G.hud.clear(); input.endFrame();
+  composer.render(); if (!inG) kc.capture(); if (G.state === 'drive' && G.session) G.hud.tick(dt, s.mode === 'race' ? raceHud : freeHud); else G.hud.clear(); input.endFrame();
 }
 export { startRace, startFree, endSession };
 boot().catch((e) => { console.error(e); $('ldmsg').textContent = 'Could not start: ' + e.message; });

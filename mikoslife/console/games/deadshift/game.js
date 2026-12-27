@@ -1,6 +1,5 @@
 // DEAD SHIFT — game rules: rounds, points, damage, explosives, power-ups, perks, last stand, killcams.
 import * as THREE from 'three';
-import { Level } from './map.js';
 import { Field } from './field.js';
 import { WeaponSystem, WEAPONS, DIES, stats } from './weapons.js';
 import { ZombieManager, roundHealth, SPECIALS } from './zombies.js';
@@ -8,13 +7,12 @@ import { Player } from './player.js';
 import { FX } from './fx.js';
 import { World, PERKS, POWERUPS } from './world.js';
 import { ps2, rimUniform } from './ps2.js';
-import { Quest } from './quest.js';
 import { Job } from './job.js';
-import { Boss } from './boss.js';
 import { KEEPSAKES } from './service.js';
 
 const D2R = Math.PI / 180, _c = new THREE.Color(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();
 const MAX_ALIVE = 24;
+const _m1 = new THREE.Vector3();
 const NO_BOSS = { reset() {}, update() {}, active: false, burn: 0, z: null };
 
 export function roundCount(r) {
@@ -26,7 +24,7 @@ export function roundCount(r) {
 export class Game {
   /** map: null is the old picture house (map.js); anything else is a map file from maps/ */
   constructor({ audio, input, hud, tex, settings, service, map = null }) {
-    this.map = map; this.mapId = map ? map.id : 'orpheum';
+    this.map = map; this.mapId = map.id;
     this.service = service; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.audio = audio; this.input = input; this.hud = hud; this.tex = tex; this.settings = settings;
     this.scene = new THREE.Scene();
@@ -36,15 +34,15 @@ export class Game {
     this.baseFov = settings.fov;
     this.camera = new THREE.PerspectiveCamera(this.baseFov, innerWidth / innerHeight, 0.05, map?.sight || 160);
     this.scene.add(this.camera);
-    this.level = map ? new Field(this.scene, tex, map) : new Level(this.scene, tex); if (map) { map.build(this.level); this.level.finish(); } const Z = this.zones = this.level.zones; this.lookZone = this.level.start;
+    this.level = new Field(this.scene, tex, map); map.build(this.level); this.level.finish(); const Z = this.zones = this.level.zones; this.lookZone = this.level.start;
     this.level.zoneNames = (zs) => zs.map((z) => Z[z]?.name).filter(Boolean).join(' and ').toLowerCase();
     this.fx = new FX(this.scene, this.camera, this.level);
     this.player = new Player(this);
     this.weapons = new WeaponSystem(this);
     this.zombies = new ZombieManager(this);
     this.world = new World(this);
-    this.quest = map ? new Job(this, map.job) : new Quest(this);
-    this.boss = map ? NO_BOSS : new Boss(this);
+    this.quest = new Job(this, map.job);
+    this.boss = NO_BOSS;
     this.muzzle = new THREE.PointLight(0xffb050, 0, 9, 1.5); this.scene.add(this.muzzle);
     // one spare spotlight: your torch when the lamps are out, the Projectionist's beam when they are not
     this.spot = new THREE.SpotLight(0xffe8c0, 0, 30, 0.42, 0.55, 1.1); this.scene.add(this.spot, this.spot.target); this.spotBusy = false;
@@ -182,8 +180,8 @@ export class Game {
   endShot(id) { setTimeout(() => this.shotKills.delete(id), 3000); }
 
   hitscan(o, d, def, upgraded, shotId, muzzleW, tracer = true, bounce = def.ric || 0, power = 1) {
-    const wall = this.level.raycast(o, d, 140);
-    const beast = this.level.beast, fur = beast?.ray(o, d, wall ? wall.t : 140), maxT = fur ?? (wall ? wall.t : 140); // Miko stops a bullet and hardly notices
+    const far = def.range || 140, wall = this.level.raycast(o, d, far);
+    const beast = this.level.beast, fur = beast?.ray(o, d, wall ? wall.t : far), maxT = fur ?? (wall ? wall.t : far); // Miko stops a bullet and hardly notices
     this.quest.shot(o, d, maxT);
     const hits = this.zombies.raycast(o, d, maxT);
     const pen = 1 + (def.pen || 0);
@@ -196,6 +194,7 @@ export class Game {
       this.damageZombie(h.z, def.dmg * mult * factor, h.part, { dir: d, shot: shotId, weapon: def });
       if (h.z.deflected) { this.fx.sparks(h.point, 6, d.clone().negate()); this.audio.clang(h.point, 0.35); end = h.point; stopped = true; break; }
       if (def.stagger && !h.z.dead && h.z.kind === 'dead' && h.z.state === 'move') { h.z.state = 'down'; h.z.st = 0.5; }
+      if (def.push && h.z.kind === 'dead') { h.z.kx = d.x * def.push * 0.5; h.z.kz = d.z * def.push * 0.5; }
       this.fx.blood(h.point, h.part === 'head' ? 16 : 8, 2.2, d);
       factor *= 0.7;
       if (i === pen - 1) { end = h.point; stopped = true; }
@@ -208,7 +207,7 @@ export class Game {
       if (bounce > 0) { const r = d.clone().addScaledVector(n, -2 * d.dot(n)).normalize(); this.hitscan(end.clone().addScaledVector(n, 0.05), r, def, upgraded, shotId, end.clone(), true, bounce - 1, factor * 0.8); }
     }
     if (def.splash) this.explode(end, def.splash.r, def.splash.dmg, shotId, { small: true, noSelf: true });
-    if (tracer) this.fx.tracer(muzzleW, end, upgraded);
+    if (def.cls === 'FLAME') this.fx.jet(muzzleW, end); else if (def.cls === 'BELL') { if (tracer) this.fx.card('ring', muzzleW.clone().addScaledVector(d, 1.6 + Math.random() * 5), 0.9, 0.22); } else if (tracer) this.fx.tracer(muzzleW, end, upgraded);
   }
 
   damageZombie(z, dmg, part, src) {
@@ -338,6 +337,7 @@ export class Game {
   }
 
   launchProjectile(p, d, def, upgraded) {
+    if (def.proj.kind === 'moth') { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.pics.moth[0], transparent: true, depthWrite: false })); m.scale.setScalar(0.42); m.position.copy(p); this.scene.add(m); this.projectiles.push({ m, vel: d.clone().multiplyScalar(def.proj.speed), type: 'moth', def, t: Math.random() * 0.3, shot: this.newShot(), up: upgraded }); return; }
     const m = new THREE.Mesh(this.shellGeo || (this.shellGeo = new THREE.CapsuleGeometry(0.04, 0.08, 2, 6).rotateX(Math.PI / 2)), this.shellMat);
     m.position.copy(p);
     this.scene.add(m);
@@ -356,6 +356,12 @@ export class Game {
     const L = this.level;
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i]; p.t += dt;
+      if (p.type === 'moth') { // they go to whoever is nearest, not in a straight line
+        const pr = p.def.proj, at = p.m.position; let best = null, bd = 15; for (const z of this.zombies.list) { if (z.dead || z.ghost) continue; const q = Math.hypot(z.x - at.x, z.y + 1.3 - at.y, z.z - at.z); if (q < bd) { bd = q; best = z; } }
+        if (best) _m1.set(best.x - at.x, best.y + 1.3 - at.y, best.z - at.z).normalize().multiplyScalar(pr.speed); else _m1.copy(p.vel).normalize().multiplyScalar(pr.speed); p.vel.lerp(_m1, Math.min(1, dt * 3.4)); _m1.copy(p.vel); _m1.x += Math.sin(p.t * 9 + i) * 2; _m1.y += Math.sin(p.t * 13 + i * 2) * 2; _m1.z += Math.cos(p.t * 8 + i) * 2; const len = _m1.length() * dt; _m1.normalize();
+        const wall = L.raycast(at, _m1, len + 0.05); at.addScaledVector(_m1, wall ? 0 : len); if (wall) p.vel.addScaledVector(wall.normal, 5); p.m.material.map = this.fx.pics.moth[[0, 1, 2, 1][Math.floor(p.t * 16) % 4]];
+        if ((best && bd < 0.8) || p.t > 6) { this.scene.remove(p.m); p.m.material.dispose(); this.projectiles.splice(i, 1); this.fx.card('zap', at, 1.5, 0.2); this.explode(at.clone(), pr.r, p.t > 6 ? 0 : pr.dmg, p.shot, { small: true, noSelf: true }); setTimeout(() => this.shotKills.delete(p.shot), 3000); } continue;
+      }
       const from = p.m.position.clone();
       p.vel.y -= (p.type === 'nade' ? 14 : 4) * dt;
       const step = p.vel.clone().multiplyScalar(dt), len = step.length();
@@ -515,7 +521,7 @@ export class Game {
     const S = this.service, P = this.player.pos, pad = this.input.padUsed, k = (a) => this.btnText(a), say = (id, t, s = 5) => { if (S.d.seen[id]) return false; S.once(id); this.hud.caption(t, s); this.tipT = 4; return true; };
     if (this.time > 0.8 && say('move', pad ? 'Left stick moves, right stick looks' : '[WASD] to move, mouse to look')) return;
     const near = this.zombies.list.filter((z) => !z.dead && z.state !== 'rise' && Math.hypot(z.x - P.x, z.z - P.z) < 13);
-    if (near.length && say('aim', pad ? '[LT] aims. Heads pay more than bodies' : 'Right mouse button aims. Heads pay more than bodies')) return;
+    if (near.length && say('aim', pad ? '[LT] takes aim, [LT] again lets go. Heads pay more than bodies' : 'Right click takes aim, right click again lets go. Heads pay more than bodies')) return;
     if (near.some((z) => Math.hypot(z.x - P.x, z.z - P.z) < 2.2) && say('knife', `${k('knife')} for the knife. It pays best of all`)) return;
     if (this.level.windows.some((w) => w.planks < 5 && !w.tearer && Math.hypot(w.x - P.x, w.z - P.z) < 9) && say('board', `Hold ${k('interact')} at a window to board it up`)) return;
     if (this.time > 25 && this.round.n >= 1 && say('run', `${k('sprint')} to run. ${k('crouch')} while running slides`)) return;
@@ -532,7 +538,7 @@ export class Game {
     L.ambient.color.lerp(_c.setHex(A.sky), k); L.ambient.groundColor.lerp(_c.setHex(A.gnd), k); L.ambient.intensity += (A.amb * B * lit - L.ambient.intensity) * k;
     this.look.dark.lerp(_v3.fromArray(A.dark), k); this.look.light.lerp(_v3.fromArray(A.light), k);
     rimUniform.value.copy(L.ambient.color).multiplyScalar(0.85 * (1 - this.blackout * 0.5));
-    L.updateLights(t, dt, this.power, this.blackout); L.updateDecor(t, this.power, dt, this);
+    L.eye = P; L.updateLights(t, dt, this.power, this.blackout); L.updateDecor(t, this.power, dt, this);
     // your own light on the gun
     const near = this.nearestLamp(P), W = this.weapons; if (near) { const d = near.l.position.distanceTo(P), e = Math.min(1, near.l.intensity / 24) * Math.max(0, 1 - d / (near.dist || 16)); W.key.color.lerp(near.l.color, k); W.key.intensity += (0.5 + e * 2.4 - W.key.intensity) * k; _v3.copy(near.l.position).sub(P).normalize().applyQuaternion(_q.copy(this.camera.quaternion).invert()); W.key.position.lerp(_v3, k * 2); }
     W.amb.color.lerp(L.ambient.color, k); W.amb.intensity = 0.55 + L.ambient.intensity * 0.45; W.rim.intensity = 0.5 + B * 0.8;
@@ -542,7 +548,7 @@ export class Game {
     // the torch
     if (!this.spotBusy) { const s = this.spot; s.angle = 0.5; s.distance = 34; s.color.setHex(0xffe8c0); s.position.copy(P); s.position.y -= 0.15; this.camera.getWorldDirection(_v3); s.target.position.copy(P).add(_v3); s.target.updateMatrixWorld(); let near = 9; if (this.blackout > 0) { const hit = this.level.raycast(P, _v3, 9); if (hit) near = hit.t; for (const z of this.zombies.list) if (!z.dead) near = Math.min(near, Math.hypot(z.x - P.x, z.z - P.z)); } this.torch = (this.torch ?? 1) + (Math.min(1, 0.16 + near / 9) - (this.torch ?? 1)) * k * 3; s.intensity = this.blackout * 95 * this.torch; }
   }
-  nearestLamp(P) { let b = null, bd = 1e9; for (const o of this.level.lights) { if (o.l.intensity < 1) continue; const d = o.l.position.distanceToSquared(P) * (o === this.sunLamp ? 0.7 : 1); if (d < bd) { bd = d; b = o; } } return b; }
+  nearestLamp(P) { let b = null, bd = 1e9; for (const o of this.level.lights) { if (o.l.intensity < 1 || o.far || (o.slot !== undefined && o.slot < 0)) continue; const d = o.l.position.distanceToSquared(P) * (o === this.sunLamp ? 0.7 : 1); if (d < bd) { bd = d; b = o; } } return b; }
 
   // ------------------------------------------------------------ main update
   update(dt) {

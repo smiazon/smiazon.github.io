@@ -2,13 +2,13 @@
 import { ZERO, KEYS, NJ, runPose, walkPose, idlePose, readyPose, actPose, joints } from '../art/pose.js';
 import '../art/dance.js';
 import { SPECIES } from '../art/head.js';
-import { L, W } from './pitch.js';
+import { L, W, EDGE_X, EDGE_Z } from './pitch.js';
 import { R } from './ball.js';
 export const TAU = Math.PI * 2, diff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 let uid = 0;
 export class Man {
   constructor(m, team, slot, p, kit) { this.m = m; this.team = team; this.slot = slot; this.id = uid++; this.x = this.z = this.vx = this.vz = 0; this.face = 0; this.wx = this.wz = 0; this.ax = this.az = 0; this.phase = Math.random() * 6; this.P = { ...ZERO }; this.S = { ...ZERO }; this.J = new Float64Array(NJ * 3); this.lean = this.push = 0; this.reset(p, kit); }
-  reset(p, kit) { this.p = p; this.kit = kit; this.gk = this.slot.pos === 'GK'; this.magic = !!p.magic; this.st = p.magic ? Object.fromEntries(Object.entries(p.st).map(([k, v]) => [k, Math.min(99, v)])) : p.st; this.size = SPECIES[p.look.sp]; this.en = 1; this.action = null; this.skill = null; this.stun = 0; this.cd = 0; this.tcd = 0; this.think = Math.random() * 0.3; this.mood = 'calm'; this.moodT = 0; this.cards = this.cards || 0; this.top = 6.0 + p.st.pac * 0.033 + (this.gk ? -0.4 : 0) + (p.magic ? 1.35 : 0); this.goals = 0; this.shots = 0; this.passes = 0; this.passOk = 0; this.wins = 0; this.saves = 0; this.touch = 0; this.runT = 0; this.jock = false; this.charge = 0; this.hold = false; }
+  reset(p, kit) { this.p = p; this.kit = kit; this.gk = this.slot.pos === 'GK'; this.magic = !!p.magic; this.st = p.magic ? Object.fromEntries(Object.entries(p.st).map(([k, v]) => [k, Math.min(99, v)])) : p.st; this.size = SPECIES[p.look.sp]; this.en = 1; this.action = null; this.skill = null; this.stun = 0; this.cd = 0; this.tcd = 0; this.think = Math.random() * 0.3; this.mood = 'calm'; this.moodT = 0; this.cards = this.cards || 0; this.top = 6.0 + p.st.pac * 0.033 + (this.gk ? -0.4 : 0) + (p.magic ? 1.35 : 0); this.top *= this.m.rule?.pace || 1; this.goals = 0; this.shots = 0; this.passes = 0; this.passOk = 0; this.wins = 0; this.saves = 0; this.touch = 0; this.runT = 0; this.jock = false; this.charge = 0; this.hold = false; }
   get cos() { return Math.cos(this.face); } get sin() { return Math.sin(this.face); }
   has() { return this.m.ball.owner === this; }
   busy() { return !!this.action || !!this.skill || this.stun > 0; }
@@ -20,12 +20,12 @@ export class Man {
     this.cd -= dt; this.tcd -= dt; this.moodT -= dt; if (this.moodT < 0) this.mood = 'calm'; const own = this.has(); let sp = Math.hypot(this.vx, this.vz);
     if (this.skill) this.doSkill(dt); else if (this.action) this.doAction(dt); else if (this.stun > 0) { this.stun -= dt; const k = Math.max(0, 1 - 5 * dt); this.vx *= k; this.vz *= k; }
     else {
-      const me = this === this.m.me, h = me ? this.m.help : 0, wl = Math.hypot(this.wx, this.wz), tired = this.en > 0.35 ? 1 : 0.8 + 0.57 * this.en; let top = this.top * (this.team === 1 ? this.m.lvl([0.88, 0.94, 0.98, 1.02]) : 1) * (this.sprint ? tired : 0.62 + (me ? h * 0.18 : 0)); if (own) top *= (this.sprint ? 0.9 + this.st.dri * 0.0006 : 0.92) + (me ? h * 0.05 : 0); if (this.jock) top = Math.min(top, 3.9); if (this.team === 1 && this.m.human) top *= [0.93, 0.98, 1.0, 1.03][this.m.diff]; if (this.charge) top *= 0.72 + h * 0.2;
+      const me = this === this.m.me, h = me ? this.m.help : 0, wl = Math.hypot(this.wx, this.wz), tired = this.en > 0.35 ? 1 : 0.8 + 0.57 * this.en; let top = this.top * (this.team === 1 ? this.m.lvl([0.88, 0.94, 0.98, 1.02]) : 1) * (this.sprint ? tired : 0.62 + (me ? h * 0.18 : 0)); if (own) top *= (this.sprint ? 0.9 + this.st.dri * 0.0006 : 0.92) + (me ? h * 0.05 : 0); if (this.jock) top = Math.min(top, 3.9); if (this.team === 1 && this.m.human) top *= [0.93, 0.98, 1.0, 1.03][this.m.diff]; if (own && this.m.n < 3 && !this.magic) top *= this.m.n === 1 ? 0.84 : 0.92;/* a short pitch: with the ball at his feet nobody just runs away */ if (this.charge) top *= 0.72 + h * 0.2;
       const k = wl > 0.04 ? top * Math.min(1, wl) / wl : 0, tx = this.wx * k, tz = this.wz * k, dx = tx - this.vx, dz = tz - this.vz, dl = Math.hypot(dx, dz), acc = (wl > 0.04 ? 13 + this.st.pac * 0.06 : 15) * (own ? 0.86 : 1) * (0.8 + 0.2 * tired) * (1 + h * 0.45), st = Math.min(dl, acc * dt); if (dl > 0) { this.vx += dx / dl * st; this.vz += dz / dl * st; }
       let want = this.face; sp = Math.hypot(this.vx, this.vz); if (this.jock || (this.watch && sp < 3.2)) want = Math.atan2(this.m.ball.z - this.z, this.m.ball.x - this.x); else if (wl > 0.1) want = Math.atan2(this.wz, this.wx); const d = diff(this.face, want), rate = (own ? 7.2 + this.st.dri * 0.045 : 10.5) * (sp > 6.5 ? 0.62 + h * 0.25 : 1) * (1 + h * 0.35); this.face += Math.sign(d) * Math.min(Math.abs(d), rate * dt);
     }
     sp = Math.hypot(this.vx, this.vz); const hard = this.sprint && sp > 5; if (this.magic) this.en = 1; else if (!this.gk) this.en = clamp(this.en + (hard ? -0.0105 * (this === this.m.me ? 1 - this.m.help * 0.5 : 1) * (1.5 - this.st.phy / 140) : 0.0022) * dt * this.m.drain, 0, 1);
-    this.x += this.vx * dt; this.z += this.vz * dt; const bx = L / 2 + 3.6, bz = W / 2 + 3.4; this.x = clamp(this.x, -bx, bx); this.z = clamp(this.z, -bz, bz);
+    this.x += this.vx * dt; this.z += this.vz * dt; const bx = L / 2 + EDGE_X, bz = W / 2 + EDGE_Z; this.x = clamp(this.x, -bx, bx); this.z = clamp(this.z, -bz, bz);
     if (this.has() && !this.skill && !this.hold && !this.still) this.dribble(dt); if (this.still && !this.action) this.still = false; if (this.hold && this.has()) { const b = this.m.ball; b.x = this.x + this.cos * 0.38; b.z = this.z + this.sin * 0.38; b.y = 1.12; }
   }
   /** the ball runs a little ahead of him and he knocks it on, further the faster he goes and the clumsier he is */

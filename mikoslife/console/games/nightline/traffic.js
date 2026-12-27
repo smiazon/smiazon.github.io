@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { plainShell } from './body.js';
 import { SHAPES as CARSHAPES } from './shapes.js';
-import { lightFor, hasLight } from './street.js';
-import { RW } from './city.js';
+import { lightFor } from './street.js';
+import { Z } from './net.js';
+const laneOf = (e) => (e.hw > 11 ? e.hw * 0.5 : e.hw * 0.356) * (e.q === Z.fog ? -1 : 1), pace = (e) => (e.hwy || e.deck ? 22 : e.wild ? 16 : e.q === Z.hoshi && e.hw < 7 ? 7 : e.q === Z.givre ? 9 : e.q === Z.fork ? 14 : 11);
 
 function colored(geo, r, g, b) {
   geo = geo.index ? geo.toNonIndexed() : geo;
@@ -64,7 +65,7 @@ export class Traffic {
   _respawn(c, px, pz, minD, maxD, any = false) {
     const E = this.graph.edges; c.off = c.idx % 10 >= this.few * 10; if (c.off) { c.mode = 'off'; c.pos.set(px, -80, pz); c.vis.copy(c.pos); c.vel.set(0, 0, 0); return; }
     if (c.home) return this._park(c, px, pz, minD, maxD);
-    for (let tries = 0; tries < 30; tries++) {
+    for (let tries = 0; tries < 70; tries++) {
       const [a0, b0] = E[Math.floor(Math.random() * E.length)];
       const [a, b] = Math.random() < 0.5 ? [a0, b0] : [b0, a0];
       const A = this.graph.nodes[a], Bn = this.graph.nodes[b];
@@ -72,19 +73,20 @@ export class Traffic {
       const t = Math.random() * len;
       const x = A.x + (Bn.x - A.x) * t / len, z = A.z + (Bn.z - A.z) * t / len;
       const d = Math.hypot(x - px, z - pz);
-      if (d < minD || d > maxD || (this.keepClear && Math.hypot(x - this.keepClear.x, z - this.keepClear.z) < 150)) continue;
+      if (d < minD || d > maxD || (this.keepClear && Math.hypot(x - this.keepClear.x, z - this.keepClear.z) < 150) || (this.graph.edge(a, b).wild && Math.random() < 0.4)) continue;
       c.a = a; c.b = b; c.t = t; c.mode = 'drive';
-      c.cruise = (A.j === -1 && Bn.j === -1 ? 22 : 11) + Math.random() * 5; c.speed = c.cruise;
+      c.cruise = pace(this.graph.edge(a, b)) + Math.random() * 5; c.speed = c.cruise;
       this._placeOnEdge(c); c.vis.copy(c.pos); c.visYaw = c.yaw;
       return;
     }
+    c.mode = 'away'; c.wait = 1 + Math.random() * 2; c.pos.set(px, -80, pz); c.vis.copy(c.pos); c.vel.set(0, 0, 0); // no road free near here: try again in a moment
   }
   /** leave a car at the kerb, clear of junctions, ramps and other parked cars */
   _park(c, px, pz, minD, maxD) {
     const E = this.graph.edges, N = this.graph.nodes;
-    for (let k = 0; k < 40; k++) {
-      const [a, b] = E[Math.floor(Math.random() * E.length)], A = N[a], Bn = N[b]; if (A.j < 0 || Bn.j < 0) continue;
-      const len = Math.hypot(Bn.x - A.x, Bn.z - A.z), s = 24 + Math.random() * (len - 48), fx = (Bn.x - A.x) / len, fz = (Bn.z - A.z) / len, o = (Math.random() < 0.5 ? -1 : 1) * (RW - 1.05);
+    for (let k = 0; k < 90; k++) {
+      const [a, b] = E[Math.floor(Math.random() * E.length)], A = N[a], Bn = N[b], e = this.graph.edge(a, b); if (e.hwy || e.deck || e.wild || e.round || e.hw < 6.4) continue;
+      const len = e.d, m = e.old ? 24 : 15; if (len < m * 2) continue; const s = m + Math.random() * (len - m * 2), fx = (Bn.x - A.x) / len, fz = (Bn.z - A.z) / len, o = (Math.random() < 0.5 ? -1 : 1) * (e.hw - 1.05);
       const x = A.x + fx * s - fz * o, z = A.z + fz * s + fx * o, d = Math.hypot(x - px, z - pz);
       if (d < minD || d > maxD || (this.keepClear && Math.hypot(x - this.keepClear.x, z - this.keepClear.z) < 150)) continue;
       if (this.city.ramps.some((r) => Math.hypot(r.x - x, r.z - z) < 13) || this.cars.some((q) => q !== c && q.mode !== 'drive' && Math.hypot(q.pos.x - x, q.pos.z - z) < 7)) continue;
@@ -97,10 +99,10 @@ export class Traffic {
     const A = this.graph.nodes[c.a], Bn = this.graph.nodes[c.b];
     const dx = Bn.x - A.x, dz = Bn.z - A.z, len = Math.hypot(dx, dz);
     const fx = dx / len, fz = dz / len;
-    const lane = A.j === -1 && Bn.j === -1 ? 6 : 3.2;
+    const e = this.graph.edge(c.a, c.b), lane = laneOf(e); c.e = e;
     c.len = len;
     c.pos.set(A.x + fx * c.t - fz * lane, 0, A.z + fz * c.t + fx * lane);
-    c.pos.y = this.city.groundAt(c.pos.x, c.pos.z, 0.5);
+    c.pos.y = this.city.groundAt(c.pos.x, c.pos.z, e.deck ? A.y + (Bn.y - A.y) * c.t / len + 0.4 : 0.5);
     c.yaw = Math.atan2(fx, fz);
     c.vel.set(fx * c.speed, 0, fz * c.speed);
   }
@@ -108,7 +110,7 @@ export class Traffic {
     if (!this.enabled) return;
     this.time += dt;
     for (const c of this.cars) {
-      c.nmCd -= dt;
+      c.nmCd -= dt; if (c.mode === 'away') { if ((c.wait -= dt) < 0) this._respawn(c, px, pz, 150, 380); continue; }
       if (c.mode === 'drive') {
         // keep distance to car ahead on same edge
         let want = c.cruise;
@@ -118,18 +120,17 @@ export class Traffic {
           if (gap > 0 && gap < 16) want = Math.min(want, Math.max(0, (gap - 7) * 1.1), o.speed + 3);
         }
         // slow before turning
-        if (c.len - c.t < 14) want = Math.min(want, 9);
+        const nb = this.graph.nodes[c.b]; if (c.len - c.t < 14 && nb.deg > 2) want = Math.min(want, 9);
         // red light: roll up to the line and wait
-        const nb = this.graph.nodes[c.b], stop = c.len - RW - 5;
-        if (c.t < stop + 2 && c.t > stop - 26 && nb.j > 0 && hasLight(nb.i, nb.j)) { const s = lightFor(nb.i, nb.j, Math.abs(nb.x - this.graph.nodes[c.a].x) < 1, this.lightTime ?? this.time); if (s === 0 || (s === 1 && c.t < stop - 6)) want = Math.min(want, Math.max(0, (stop - c.t) * 0.95)); }
+        const stop = c.len - (nb.old ? 14 : c.e.hw + 5.5);
+        if (nb.light && c.t < stop + 2 && c.t > stop - 26) { const A = this.graph.nodes[c.a], s = lightFor(nb, (nb.x - A.x) / c.len, (nb.z - A.z) / c.len, this.lightTime ?? this.time); if (s === 0 || (s === 1 && c.t < stop - 6)) want = Math.min(want, Math.max(0, (stop - c.t) * 0.95)); }
         c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 4 : 1.5));
         c.t += c.speed * dt;
         if (c.t >= c.len) {
           const opts = this.graph.adj[c.b].filter((e) => e.to !== c.a);
           const pick = opts.length ? opts[Math.floor(Math.random() * opts.length)].to : c.a;
           c.a = c.b; c.b = pick; c.t = 0;
-          const A = this.graph.nodes[c.a], Bn = this.graph.nodes[pick];
-          c.cruise = (A.j === -1 && Bn.j === -1 ? 22 : 11) + Math.random() * 5;
+          c.cruise = pace(this.graph.edge(c.a, pick)) + Math.random() * 5;
         }
         this._placeOnEdge(c);
         c.vis.lerp(c.pos, Math.min(1, dt * 5));

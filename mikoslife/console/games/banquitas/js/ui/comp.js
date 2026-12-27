@@ -18,10 +18,10 @@ const stand = (c) => { if (c.end) return champion(c) === c.me ? 'Won' : 'Finishe
 /** the two sides, the ground and the shirts of your next match */
 export function fixture(c) {
   const m = mine(c), home = m[0] === c.me, op = home ? m[1] : m[0], hk = kitOf(m[0], 'home'), a = leagueSide(c.me, !home && clash(hk, kitOf(c.me, 'home')) ? 'away' : 'home'), b = dress(a, leagueSide(op, 'home', true), kitOf(op, 'away'));
-  return { mode: 'league', play: 'match', comp: c.k, teams: [a, b], stand: team(m[0]).stand, ...venue(m[0], { ...S.settings, field: 'home' }), half: S.settings.half, diff: c.diff };
+  return { mode: 'league', play: 'match', comp: c.k, teams: [a, b], stand: team(m[0]).stand, ...venue(m[0], { ...S.settings, field: 'home', size: 11 }), half: S.settings.half, diff: c.diff };
 }
 export function compScreens(sh, app) {
-  const big = (c) => { const m = mine(c); if (!m) return ''; const op = m[0] === c.me ? m[1] : m[0], f = scoreRun(c, op); return `<small>${c.k === 'cup' ? roundName(c) : m[0] === c.me ? 'At home' : 'Away'}</small><div class="nxv">${cr(m[0])}<b>v</b>${cr(m[1])}</div><h2>${esc(team(op).name)}</h2>${stars(might(op))}<p>${esc(team(m[0]).ground || venue(m[0], { ...S.settings, field: 'home' }).ground)}</p>${f}`; };
+  const big = (c) => { const m = mine(c); if (!m) return ''; const op = m[0] === c.me ? m[1] : m[0], f = scoreRun(c, op); return `<small>${c.k === 'cup' ? roundName(c) : m[0] === c.me ? 'At home' : 'Away'}</small><div class="nxv">${cr(m[0])}<b>v</b>${cr(m[1])}</div><h2>${esc(team(op).name)}</h2>${stars(might(op))}<p>${esc(team(m[0]).ground || venue(m[0], { ...S.settings, field: 'home', size: 11 }).ground)}</p>${f}`; };
   const scoreRun = (c, id) => { if (c.k !== 'season') return ''; const r = table(c).find((x) => x.id === id).run.slice(-5); return r.length ? `<em>${r.map((q) => `<i class="${q}">${q}</i>`).join('')}</em>` : ''; };
   const top = (c) => { const L = scorers(c, 5); return L.length ? `<h3>Top scorers</h3>${L.map((x) => `<div class="tsc${x.t === c.me ? ' me' : ''}">${cr(x.t)}<b>${esc(x.p.name)}</b><u>${x.n}</u></div>`).join('')}` : ''; };
   const side = (s, c, wrap) => { // the next match, or how it ended

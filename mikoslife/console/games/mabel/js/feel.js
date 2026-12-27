@@ -1,11 +1,11 @@
 // What scenes share: noticing things, looking where the cursor is, beds seen from above, the television, the bodies in colour.
 import { B, K, c, n, h, seed, box, ell, dot, line, brush, rib, blob, at as put, tint, bleed, T, clamp, lerp, mix, glow, wash } from './brush.js';
-import { S, to, panel, hot } from './stage.js'; import { I } from './input.js'; import { Snd, hers, his } from './audio.js'; import { headM, headT, hand, BASE, WEAR } from './people.js'; import { ST } from './story.js'; import { flat } from './sets.js';
+import { S, to, panel, hot } from './stage.js'; import { I } from './input.js'; import { Snd, hers, his } from './audio.js'; import { headM, headT, hand, BASE, WEAR, HEADY } from './people.js'; import { ST } from './story.js'; import { flat } from './sets.js';
 // noticing: colour goes into the thing, one more note of a tune, and it counts
 export function notice(id, w = 1, who = 'm', v = .35) { if (!bleed(id)) return false; ST.near += w; ST.seen++; (who === 't' ? his : hers)(v); return true; }
 export const act = (a, id, o) => tint(id || (a.who === 'm' ? 'mabel' : 'theo'), a.sx, a.sy - 60 * a.s, 260 * a.s, () => a.draw(o));
 // she looks at whatever the hand is near. mx,my in the scene of her panel
-export function look(a, mx, my, k = 1) { const hx = a.x + a.cur.lean * 90 * a.s, hy = a.y - (a.who === 'm' ? 128 : 200) * a.s, dx = mx - hx, dy = my - hy, l = Math.hypot(dx, dy) || 1; const gx = clamp(dx / 190, -1, 1) * k, gy = clamp(dy / 190, -1, 1) * k; a.cur.gx = a.dst.gx = lerp(a.cur.gx, gx, .25); a.cur.gy = a.dst.gy = lerp(a.cur.gy, gy, .25); a.cur.tilt = a.dst.tilt = lerp(a.cur.tilt, clamp(dy / l * .1 * Math.sign(dx || 1), -.12, .12), .1); return l; }
+export function look(a, mx, my, k = 1) { const hx = a.x + a.cur.lean * 90 * a.s, hy = a.y + HEADY[a.who] * a.s, dx = mx - hx, dy = my - hy, l = Math.hypot(dx, dy) || 1; const gx = clamp(dx / 190, -1, 1) * k, gy = clamp(dy / 190, -1, 1) * k; a.cur.gx = a.dst.gx = lerp(a.cur.gx, gx, .25); a.cur.gy = a.dst.gy = lerp(a.cur.gy, gy, .25); a.cur.tilt = a.dst.tilt = lerp(a.cur.tilt, clamp(dy / l * .1 * Math.sign(dx || 1), -.12, .12), .1); return l; }
 export function turnTo(a, t, d = .4) { a.to({ turn: t }, d); }
 export const setFlat = (o) => Object.assign(flat, { sky: '#c9d3d6', night: 0, lamp: 0, rain: 0, snow: 0, theo: false, plant: 0, bulb: -1, radio: false, mugT: false, mugM: true, coatM: true, coatT: false, umb: false, boxes: 0, dish: 0, table: true, pearlMug: null, glued: false, bare: 0, leaves: 1 }, o);
 export const colours = (base, ids = []) => { T.base = base; for (const i of ids) T.o[i] = { a: 1, b: 1, t: 1, d: 1 }; };

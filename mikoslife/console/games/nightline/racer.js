@@ -5,7 +5,7 @@ export class PathDriver {
   constructor(car, route, rival, pace, wet = 0) {
     this.car = car; this.R = route; this.rival = rival; this.pace = pace; this.style = rival.style || ''; this.f = {}; this.hint = -1; this.off = 0; this.side = 0; this.passT = 0; this.stuckT = 0; this.revT = 0; this.lost = 0; this.errT = 12 + Math.random() * 40; this.err = 0; this.wob = Math.random() * 6; this.nit = 0; this.t = 0;
     this.inp = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false, analog: true };
-    const s = car.stats, g = s.grip * (car.wetGrip || 1); this.v = route.speeds(27 * g * 0.86 * pace * pace, 17.5 * Math.min(1, 0.5 + 0.5 * g) * pace, s.top * (0.93 + 0.07 * pace), s.accel * 0.62);
+    const s = car.stats, g = s.grip * (car.wetGrip || 1); this.v = route.speeds(27 * g * 0.86 * pace * pace, 17.5 * Math.min(1, 0.5 + 0.5 * g) * pace, s.top * (0.93 + 0.07 * pace), s.accel * 0.62, route.gk || null);
   }
   /** ctx: { cars: [{car, s, d, gone}] with place along the route, me: own entry, band: pull towards the player, playerGap, traffic, live } */
   update(dt, ctx) {

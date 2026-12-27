@@ -9,9 +9,9 @@ import { PERKS } from './world.js';
 export const BRASS = 0xb08a3c;
 const OVERTIME = [
   { id: 'rush', name: 'Rush hour', risk: 'they all run', pay: '1500 points' },
-  { id: 'dark', name: 'Lights out', risk: 'no lamps for a round', pay: 'a free tonic' },
+  { id: 'dark', name: 'Lights out', risk: 'no lamps for a round', pay: 'a free drink' },
   { id: 'crowd', name: 'Full house', risk: 'half as many again', pay: 'full ammo and 1000 points' },
-  { id: 'bare', name: 'Short staffed', risk: 'the boards come off', pay: 'half price at the Reforger' },
+  { id: 'bare', name: 'Short staffed', risk: 'the boards come off', pay: 'half price at the mangle' },
 ];
 
 export class Shift {

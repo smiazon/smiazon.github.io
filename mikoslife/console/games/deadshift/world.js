@@ -1,18 +1,18 @@
 // DEAD SHIFT — interactive world: wall-buys, blast doors, barricades, power, perk machines,
-// the Relic Crate (mystery box), the Reforger (upgrade machine) and power-ups.
+// the trunk of lost property, the mangle and power-ups. How they look: machines.js
 import * as THREE from 'three';
 import { ps2 } from './ps2.js';
-import { signTexture, chalkTexture, glyphTexture } from './textures.js';
+import { glyphTexture } from './textures.js';
+import { wallBoard, bigSwitch, drink, trunk, gone, bird, mangle, pot } from './machines.js';
 import { WEAPONS, CRATE_POOL, DIES, buildGun, stats } from './weapons.js';
-import { Batch, airMat } from './decor.js';
 
 export const MAX_TONICS = 4; // five machines, four slots
 export const PERKS = {
-  ironhide: { name: 'Ironhide tonic', cost: 2500, color: 0xc0201a, css: '#d8261c', desc: 'much more health', glyph: 'shield' },
-  quickdraw: { name: 'Quickdraw soda', cost: 3000, color: 0x20a040, css: '#2fc153', desc: 'reload twice as fast', glyph: 'bolt' },
-  twinfire: { name: 'Twin fire stout', cost: 2000, color: 0xd08010, css: '#f0a020', desc: 'fire a third faster', glyph: 'twin' },
-  stride: { name: 'Marathon tea', cost: 2000, color: 0x189aa0, css: '#22b8bc', desc: 'run forever, slide through them', glyph: 'stride' },
-  secondwind: { name: 'Second wind elixir', cost: 500, color: 0x2060d0, css: '#3a7cff', desc: 'get back up once', glyph: 'wing', nopower: true },
+  ironhide: { name: 'Thick soup', cost: 2500, color: 0xd09a30, css: '#c8862a', desc: 'much more health', glyph: 'shield' },
+  quickdraw: { name: 'Nimble syrup', cost: 3000, color: 0x7a4488, css: '#8a4a9a', desc: 'reload twice as fast', glyph: 'bolt' },
+  twinfire: { name: 'Hot pickles', cost: 2000, color: 0x5a8a34, css: '#4f7a2c', desc: 'fire a third faster', glyph: 'twin' },
+  stride: { name: 'Kettle tea', cost: 2000, color: 0x2f8480, css: '#2a7470', desc: 'run forever, slide through them', glyph: 'stride' },
+  secondwind: { name: 'Smelling salts', cost: 500, color: 0xc8708a, css: '#b04a68', desc: 'get back up once', glyph: 'wing', nopower: true },
 };
 
 export const POWERUPS = {
@@ -21,15 +21,6 @@ export const POWERUPS = {
   double: { name: 'Double pay', color: '#ffd23a' },
   nuke: { name: 'House lights', color: '#ff9a2a' },
   repair: { name: 'Shutters', color: '#5ad7ff' },
-};
-
-const WALL_SHAPES = {
-  stryzh: [[[24, 22], [86, 22], [86, 30], [104, 30], [104, 36], [86, 36], [80, 42], [70, 42], [66, 54], [58, 54], [60, 42], [40, 42], [36, 52], [28, 52], [30, 36], [24, 36]], [[4, 24], [24, 26], [24, 32], [4, 34]]],
-  elkhorn: [[[4, 30], [30, 26], [92, 26], [92, 22], [122, 22], [122, 28], [92, 30], [60, 32], [56, 40], [48, 40], [46, 34], [30, 34], [8, 40]]],
-  hound: [[[6, 30], [32, 24], [120, 22], [120, 28], [70, 30], [70, 34], [96, 34], [96, 38], [62, 38], [40, 32], [10, 40]]],
-  falchion: [[[6, 28], [30, 24], [96, 24], [96, 20], [118, 22], [118, 26], [96, 30], [70, 30], [66, 46], [56, 48], [58, 34], [44, 34], [40, 44], [34, 44], [34, 32], [10, 38]]],
-  riveter: [[[14, 24], [70, 24], [70, 28], [102, 28], [102, 34], [70, 36], [62, 40], [58, 54], [48, 54], [50, 40], [14, 40]], [[26, 40], [40, 40], [40, 54], [26, 54]]],
-  grenades: [[[40, 18], [56, 18], [62, 26], [62, 48], [34, 48], [34, 26]], [[70, 18], [86, 18], [92, 26], [92, 48], [64, 48], [64, 26]]],
 };
 
 export class World {
@@ -47,6 +38,7 @@ export class World {
   }
 
   add(item) { this.items.push(item); return item; }
+  softGlow() { return floorGlow(); }
 
   resetState() {
     for (const p of this.powerups) this.scene.remove(p.grp); this.powerups = [];
@@ -56,7 +48,7 @@ export class World {
       c.state = 'idle'; c.t = 0; c.uses = 0; c.offerId = null; this.placeCrate(this.crateSpots.find((s) => s.start));
     }
     const up = this.up;
-    if (up) { if (up.display) { up.grp.remove(up.display); up.display = null; } up.state = 'idle'; up.weapon = null; up.hammer.position.y = 2.3; for (const d of Object.values(up.dies)) d.visible = true; }
+    if (up) { if (up.display) { up.grp.remove(up.display); up.display = null; } up.state = 'idle'; up.weapon = null; up.lo.rotation.x = up.hi.rotation.x = 0; for (const d of Object.values(up.dies)) d.visible = true; }
   }
 
   build() {
@@ -93,11 +85,7 @@ export class World {
     const isNade = o.weapon === 'grenades';
     const def = isNade ? null : WEAPONS[o.weapon];
     const cost = isNade ? 250 : def.cost;
-    const tex = chalkTexture(WALL_SHAPES[o.weapon], isNade ? `Frags x4  ${cost}` : `${def.name}  ${cost}`);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.06), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: 0xd8d4c8 }));
-    m.position.set(o.x + o.face.x * 0.02, (o.y || 0) + 1.55, o.z + o.face.z * 0.02);
-    m.rotation.y = o.yaw;
-    this.scene.add(m);
+    wallBoard(this, o, isNade ? 'Four frags' : def.name, cost);
     this.add({
       type: 'wallbuy', y: o.y || 0, weapon: o.weapon, x: o.x + o.face.x * 0.8, z: o.z + o.face.z * 0.8, ax: o.x, az: o.z, r: 1.6,
       prompt: () => {
@@ -124,19 +112,7 @@ export class World {
   // ------------------------------------------------------------ power
   buildPower(o) {
     const g = this.game;
-    const grp = new THREE.Group();
-    grp.position.set(o.x, o.y || 0, o.z); grp.rotation.y = o.yaw; this.scene.add(grp);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.6, 0.3), this.metal); panel.position.set(0, 1.4, 0.15); grp.add(panel);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.4), new THREE.MeshBasicMaterial({ map: signTexture([{ text: o.label || 'MAIN BREAKER', size: 16, color: '#f0c020' }], { bg: '#1a1a14', border: '#f0c020' }) }));
-    sign.position.set(0, 2.45, 0.12); grp.add(sign);
-    const lever = new THREE.Group(); lever.position.set(0, 1.4, 0.32); grp.add(lever);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.08), ps2(new THREE.MeshLambertMaterial({ color: 0x8a1a10 }))); arm.position.y = 0.3; lever.add(arm);
-    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.1), this.dark); knob.position.y = 0.6; lever.add(knob);
-    lever.rotation.x = -0.9;
-    this.lamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.06), new THREE.MeshBasicMaterial({ color: 0x400000 }));
-    this.lamp.position.set(0.4, 1.95, 0.31); grp.add(this.lamp);
-    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3, 0.06), this.dark); c.position.set(-0.4 + i * 0.12, 3.0, 0.05); grp.add(c); }
-    this.lever = lever;
+    { const q = bigSwitch(this, o); this.lever = q.lever; this.lamp = q.lamp; }
     this.add({
       type: 'power', y: o.y || 0, x: o.x + o.face.x * 0.9, z: o.z + o.face.z * 0.9, ax: o.x, az: o.z, r: 1.7,
       prompt: () => g.power ? null : `${g.btnText('interact')} ${o.verb || 'Throw the breaker'}`,
@@ -145,7 +121,7 @@ export class World {
   }
   updatePower(dt) {
     if (!this.lever) return;
-    const target = this.game.power ? 0.9 : -0.9;
+    const target = this.game.power ? 0.02 : 1.1;
     this.lever.rotation.x += (target - this.lever.rotation.x) * Math.min(1, dt * 6);
     this.lamp.material.color.set(this.game.power ? 0x30ff40 : 0x500000);
   }
@@ -153,29 +129,15 @@ export class World {
   // ------------------------------------------------------------ perks
   buildPerk(o) {
     const g = this.game, P = PERKS[o.perk];
-    const grp = new THREE.Group(); grp.position.set(o.x, o.y || 0, o.z); grp.rotation.y = o.yaw; this.scene.add(grp);
-    const col = new THREE.Color(P.color);
-    const b = new Batch(), c1 = col.clone().multiplyScalar(0.62).getHex(), c2 = col.clone().multiplyScalar(0.3).getHex(), chrome = 0xc8c4b8;
-    b.box('m', 0, 1.15, 0.42, 1.2, 2.3, 0.76, c1, [0, 0, 0], c1); b.box('m', 0, 0.1, 0.45, 1.26, 0.2, 0.86, 0x1c1a18); b.cyl('m', 0, 2.3, 0.42, 0.6, 0.6, 0.76, c1, [Math.PI / 2, 0, 0], 14);
-    for (const s of [-1, 1]) { b.box('m', s * 0.58, 1.22, 0.8, 0.06, 2.1, 0.08, chrome); b.box('m', s * 0.6, 1.1, 0.42, 0.03, 1.7, 0.5, c2); } b.add('m', new THREE.TorusGeometry(0.58, 0.035, 5, 14, Math.PI), { p: [0, 2.28, 0.8], c: chrome });
-    b.box('m', 0, 0.34, 0.8, 0.62, 0.26, 0.1, 0x0c0b0a); b.box('m', 0, 0.2, 0.88, 0.7, 0.04, 0.2, chrome); b.box('m', 0.42, 0.98, 0.84, 0.1, 0.2, 0.05, chrome); b.box('m', 0.42, 1.0, 0.875, 0.015, 0.07, 0.01, 0x0a0a0a);
-    b.build(grp, this.mats); grp.traverse((m) => { if (m.isMesh) { m.matrixAutoUpdate = true; m.castShadow = true; } });
-    const words = P.name.split(' '), deep = '#' + col.clone().multiplyScalar(0.12).getHexString();
-    const frontTex = signTexture([
-      { text: words.slice(0, -1).join(' ').toUpperCase(), size: 34, color: '#fff4dc', y: 30 }, { text: words[words.length - 1].toUpperCase(), size: 21, color: P.css, y: 58 }, { text: `${P.cost}`, size: 28, color: '#ffd98a', y: 182 },
-    ], { w: 128, h: 204, bg: deep, border: P.css, pad: 18, noise: 8, draw: (x, w) => { x.save(); x.globalAlpha = 0.16; x.fillStyle = P.css; for (let i = 0; i < 24; i++) { x.beginPath(); x.moveTo(w / 2, 116); x.arc(w / 2, 116, 70, i * 0.2618, i * 0.2618 + 0.13); x.fill(); } x.restore(); x.fillStyle = deep; x.beginPath(); x.arc(w / 2, 116, 37, 0, 7); x.fill(); x.strokeStyle = P.css; x.lineWidth = 3; x.stroke(); glyph(x, P.glyph, w / 2, 116, 22, P.css); } });
-    const frontMat = new THREE.MeshBasicMaterial({ map: frontTex, color: 0x444444 });
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.5), frontMat); front.position.set(0, 1.42, 0.805); grp.add(front);
-    const topMat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.25) });
-    const top = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.03, 5, 16, Math.PI), topMat); top.position.set(0, 2.28, 0.82); grp.add(top);
+    const q = drink(this, o, P), grp = q.grp, col = new THREE.Color(0xffc870);
     const halo = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.6), new THREE.MeshBasicMaterial({ map: floorGlow(), color: P.color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); halo.rotation.x = -Math.PI / 2; halo.position.set(0, 0.03, 1.5); grp.add(halo);
     const item = this.add({
-      type: 'perk', y: o.y || 0, perk: o.perk, x: o.x + o.face.x * 1.4, z: o.z + o.face.z * 1.4, ax: o.x, az: o.z, r: 1.6, frontMat, topMat, col, halo, jingleT: 10 + Math.random() * 20,
+      type: 'perk', y: o.y || 0, perk: o.perk, x: o.x + o.face.x * 1.4, z: o.z + o.face.z * 1.4, ax: o.x, az: o.z, r: 1.6, frontMats: q.mats, topMat: q.top, col, halo, jingleT: 10 + Math.random() * 20,
       prompt: () => {
         if (g.player.perks.has(o.perk) || g.player.downed) return null;
         if (!g.power && !P.nopower) return 'No power';
         if (o.perk === 'secondwind' && g.player.secondWindUses >= 3) return null;
-        if (g.player.perks.size >= MAX_TONICS) return 'Four tonics is all you can hold down';
+        if (g.player.perks.size >= MAX_TONICS) return 'Four is all you can hold down';
         return `${g.btnText('interact')} ${P.name}: ${P.desc}  ${P.cost}`;
       },
       use: () => {
@@ -196,8 +158,8 @@ export class World {
       const on = (g.power && !(g.blackout > 0.5)) || PERKS[it.perk].nopower;
       const flick = on && Math.sin(t * 5 + it.x) * Math.sin(t * 1.7 + it.z) > 0.93 ? 0.5 : 1;
       it.halo.material.opacity = on ? 0.22 * flick : 0;
-      it.frontMat.color.setScalar(on ? 1.0 * flick : 0.25);
-      it.topMat.color.copy(it.col).multiplyScalar(on ? 1.2 * flick : 0.2);
+      for (const m of it.frontMats) m.color.setScalar(on ? 0.95 * flick : 0.34);
+      it.topMat.color.copy(it.col).multiplyScalar(on ? 1.3 * flick : 0.12);
       if (on) {
         it.jingleT -= dt;
         const d = Math.hypot(g.player.pos.x - it.x, g.player.pos.z - it.z);
@@ -209,33 +171,15 @@ export class World {
   // ------------------------------------------------------------ crate
   buildCrate() {
     const g = this.game;
-    const grp = new THREE.Group(); this.scene.add(grp);
-    const wood = ps2(new THREE.MeshLambertMaterial({ map: g.tex.crate }));
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 0.75), wood); base.position.y = 0.3; grp.add(base);
-    const bb = new Batch(); for (const x of [-0.8, 0, 0.8]) bb.box('m', x, 0.3, 0, 0.09, 0.64, 0.79, 0x6a5a30); for (const x of [-0.93, 0.93]) bb.box('m', x, 0.36, 0, 0.05, 0.05, 0.3, 0x9a8240); bb.build(grp, this.mats); grp.traverse((m) => { if (m.isMesh) { m.matrixAutoUpdate = true; m.castShadow = true; } });
-    const lid = new THREE.Group(); lid.position.set(0, 0.6, -0.37); grp.add(lid);
-    const lidM = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.12, 0.78), wood); lidM.position.z = 0.37; lid.add(lidM);
-    const sigil = signTexture([{ text: '?', size: 40, color: '#9ff0ff' }], { w: 64, h: 64, bg: 'rgba(0,0,0,0)', noise: false });
-    const sigMat = new THREE.MeshBasicMaterial({ map: sigil, transparent: true, color: 0x88ffff, depthWrite: false });
-    for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), sigMat); q.position.set(s * 0.5, 0.3, 0.38); grp.add(q); }
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.6), new THREE.MeshBasicMaterial({ color: 0x40d0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.62; grp.add(glow);
-    // the beacon: a pale beam visible across the map
-    const beam = new THREE.Mesh(airTube(0.3, 0.55, 14), airMat(0x5ac8ff));
-    beam.position.y = 7; grp.add(beam);
-    this.crate = { grp, lid, glow, beam, state: 'idle', t: 0, uses: 0, spot: null, display: null, offer: null, light: new THREE.PointLight(0x60c8ff, 0, 7, 1.5) };
-    this.scene.add(this.crate.light);
-    // inactive spots get a chalk mark
-    for (const s of this.crateSpots) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.6), new THREE.MeshBasicMaterial({ map: signTexture([{ text: '?  ?  ?', size: 22, color: 'rgba(160,230,255,0.5)', font: '"Courier New", monospace' }], { w: 128, h: 64, bg: 'rgba(0,0,0,0)', noise: false }), transparent: true, depthWrite: false }));
-      m.rotation.x = -Math.PI / 2; m.position.set(s.x + s.face.x * 0.5, (s.y || 0) + 0.02, s.z + s.face.z * 0.5); m.rotation.z = -s.yaw; this.scene.add(m);
-    }
+    const { grp, lid, glow, beam } = trunk(this);
+    this.crate = { grp, lid, glow, beam, state: 'idle', t: 0, uses: 0, spot: null, display: null, offer: null, light: new THREE.PointLight(0xffa850, 0, 8, 1.5) };
+    this.scene.add(this.crate.light); this.crateNotes = this.crateSpots.map((s) => gone(this, s)); // where it stood last time
     this.placeCrate(this.crateSpots.find((s) => s.start));
     const c = this.crate;
     this.add({
       type: 'crate', get y() { return c.spot.y || 0; }, get x() { return c.grp.position.x + c.spot.face.x * 0.9; }, get z() { return c.grp.position.z + c.spot.face.z * 0.9; }, get ax() { return c.spot.x; }, get az() { return c.spot.z; }, r: 1.8,
       prompt: () => {
-        if (c.state === 'idle') return `${g.btnText('interact')} Open the relic crate  950`;
+        if (c.state === 'idle') return `${g.btnText('interact')} Look through lost property  950`;
         if (c.state === 'offer' && c.offerId) return `${g.btnText('interact')} Take ${WEAPONS[c.offerId].name}`;
         return null;
       },
@@ -247,10 +191,10 @@ export class World {
   }
   placeCrate(spot) {
     const c = this.crate;
-    c.spot = spot;
+    c.spot = spot; (this.crateNotes || []).forEach((m, i) => { m.visible = this.crateSpots[i] !== spot; });
     c.grp.position.set(spot.x + spot.face.x * 0.45, spot.y || 0, spot.z + spot.face.z * 0.45);
     c.grp.rotation.y = spot.yaw;
-    c.light.position.set(c.grp.position.x, (spot.y || 0) + 1.5, c.grp.position.z);
+    c.light.position.set(c.grp.position.x, (spot.y || 0) + 2.4, c.grp.position.z + spot.face.z * 0.8); c.light.position.x += spot.face.x * 0.8; c.grp.scale.setScalar(1);
   }
   openCrate() {
     const c = this.crate, g = this.game;
@@ -269,17 +213,11 @@ export class World {
     if (c.display) c.grp.remove(c.display);
     let m;
     if (id === 'doll') {
-      m = new THREE.Group();
-      const skin = ps2(new THREE.MeshLambertMaterial({ color: 0xe0c8b0 }));
-      const h = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.28), skin); m.add(h);
-      for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: 0x000000 })); e.position.set(s * 0.07, 0.04, 0.15); m.add(e); }
-      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.02), new THREE.MeshBasicMaterial({ color: 0x600000 })); mouth.position.set(0, -0.08, 0.15); m.add(mouth);
-      const dress = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 6), ps2(new THREE.MeshLambertMaterial({ color: 0x5a1020 }))); dress.position.y = -0.36; m.add(dress);
-      m.rotation.y = Math.PI;
+      m = bird(this);
     } else {
       m = buildGun(id, false).group; m.scale.setScalar(1.6); m.rotation.y = Math.PI / 2;
     }
-    m.position.set(0, 0.9, 0);
+    m.position.set(0, 0.9, 0.3);
     c.display = m; c.grp.add(m);
   }
   closeCrate() {
@@ -290,13 +228,12 @@ export class World {
   updateCrate(dt, t) {
     const c = this.crate, g = this.game;
     c.t += dt;
-    c.beam.material.opacity = 0.42 + Math.sin(t * 2) * 0.08;
-    c.beam.visible = c.state !== 'leave';
+    c.beam.rotation.z = Math.sin(t * 0.9) * 0.05; c.beam.position.y = Math.sin(t * 1.4) * 0.06;
     const open = c.state === 'spin' || c.state === 'offer' || c.state === 'doll';
-    const lidTarget = open ? -1.9 : 0;
-    c.lid.rotation.x += (lidTarget - c.lid.rotation.x) * Math.min(1, dt * 6);
+    const lidTarget = open ? -1.95 : 0;
+    c.lid.rotation.y += (lidTarget - c.lid.rotation.y) * Math.min(1, dt * 6);
     c.glow.material.opacity = open ? 0.5 + Math.sin(t * 9) * 0.15 : 0;
-    c.light.intensity = open ? 5 + Math.sin(t * 13) * 1.5 : 1.2;
+    c.light.intensity = open ? 5 + Math.sin(t * 13) * 1.5 : 2.6;
     if (c.state === 'spin') {
       c.cycleT -= dt;
       const f = c.t / 4.2;
@@ -307,21 +244,20 @@ export class World {
       }
       if (c.display) c.display.position.y = 0.7 + f * 0.6;
       if (c.t >= 4.2) {
-        if (c.doll) { c.state = 'doll'; c.t = 0; this.showDisplay('doll'); c.display.position.y = 1.3; g.audio.dollLaugh(); }
+        if (c.doll) { c.state = 'doll'; c.t = 0; this.showDisplay('doll'); c.display.position.y = 1.3; g.audio.flutter(); }
         else { c.state = 'offer'; c.t = 0; c.offerId = c.result; this.showDisplay(c.result); c.display.position.y = 1.3; g.audio.crateFind(); }
       }
     } else if (c.state === 'offer') {
       if (c.display) { c.display.position.y = 1.3 - (c.t / 10) * 0.6; c.display.rotation.y = Math.PI / 2 + Math.sin(t * 1.5) * 0.25; }
       if (c.t > 10) this.closeCrate();
     } else if (c.state === 'doll') {
-      if (c.display) { c.display.rotation.y = Math.PI + Math.sin(t * 20) * 0.3; c.display.position.y = 1.3 + c.t * 0.2; }
-      if (c.t > 2.5) { c.state = 'leave'; c.t = 0; if (c.display) { c.grp.remove(c.display); c.display = null; } g.points += 950; g.hud.points(g.points, 950); g.hud.message('The crate has moved', 2.5, '#9ff0ff'); }
+      if (c.display) { const f = Math.sin(Math.floor(t * 12) * 1.3) * 0.8; for (const w of c.display.children) w.rotation.z = w.userData.s * f; c.display.position.set(Math.sin(c.t * 3) * 0.4, 1.3 + c.t * 0.9, 0.4 + c.t * 0.8); c.display.rotation.y = Math.sin(c.t * 2) * 0.8; }
+      if (c.t > 2.5) { c.state = 'leave'; c.t = 0; if (c.display) { c.grp.remove(c.display); c.display = null; } g.points += 950; g.hud.points(g.points, 950); g.hud.message('Only a paper bird. The lantern takes the trunk away', 3, '#ffc070'); }
     } else if (c.state === 'leave') {
-      c.grp.position.y = (c.spot.y || 0) + c.t * c.t * 3;
-      c.grp.rotation.y += dt * c.t * 4;
+      c.grp.position.y = (c.spot.y || 0) + c.t * c.t * 0.9; c.grp.rotation.z = Math.sin(c.t * 5) * 0.09; c.grp.scale.setScalar(Math.max(0.05, 1 - Math.max(0, c.t - 1.4) / 1.2));
       if (c.t > 2.6) {
         const others = this.crateSpots.filter((s) => s !== c.spot);
-        this.placeCrate(others[Math.floor(Math.random() * others.length)]);
+        c.grp.rotation.z = 0; this.placeCrate(others[Math.floor(Math.random() * others.length)] || c.spot);
         c.uses = 0; c.state = 'idle'; c.t = 0;
       }
     } else if (c.state === 'close') { if (c.t > 0.6) c.state = 'idle'; }
@@ -330,25 +266,12 @@ export class World {
   // ------------------------------------------------------------ upgrade machine (Reforger)
   buildUpgrade(o) {
     const g = this.game;
-    const grp = new THREE.Group(); grp.position.set(o.x, o.y || 0, o.z); grp.rotation.y = o.yaw; this.scene.add(grp);
-    const b = new Batch(), iron = 0x4a4a4c, dark = 0x2a2a2c;
-    b.box('m', 0, 0.42, 0.8, 2.3, 0.84, 1.2, iron); b.box('m', 0, 0.86, 0.8, 2.0, 0.08, 1.1, 0x6a6a68); b.box('m', 0, 0.08, 0.85, 2.5, 0.16, 1.4, dark);
-    for (const s of [-1, 1]) { b.box('m', s * 0.95, 1.7, 0.7, 0.32, 2.4, 0.42, iron); b.cyl('m', s * 0.95, 1.8, 0.96, 0.06, 0.06, 1.9, 0xb8b4a8); b.cyl('m', s * 1.25, 1.1, 0.5, 0.16, 0.16, 2.0, 0x6a3420); b.cyl('m', s * 1.25, 2.16, 0.5, 0.05, 0.16, 0.14, 0x6a3420); for (let i = 0; i < 4; i++) b.box('m', s * 1.02, 0.2 + i * 0.18, 1.41, 0.05, 0.05, 0.03, 0xa09a88); }
-    b.box('m', 0, 2.95, 0.7, 2.5, 0.42, 0.8, iron); b.cyl('m', 0, 3.4, 0.7, 0.3, 0.26, 0.6, dark, [0, 0, 0], 12); b.box('m', 0, 0.42, 1.41, 1.6, 0.5, 0.04, dark); for (let i = 0; i < 12; i++) b.box('m', -0.72 + i * 0.13, 0.42, 1.435, 0.07, 0.5, 0.01, i % 2 ? 0xc09a24 : 0x14130e, [0, 0, 0.35]);
-    b.build(grp, this.mats); grp.traverse((m) => { if (m.isMesh) { m.matrixAutoUpdate = true; m.castShadow = true; } });
-    const hammer = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.7), this.metal); hammer.position.set(0, 2.3, 0.8); grp.add(hammer);
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0x103018 });
-    const core = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.9), coreMat); core.position.set(0, 0.91, 0.8); grp.add(core);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.36), new THREE.MeshBasicMaterial({ map: signTexture([{ text: 'REFORGER', size: 24, color: '#ffb060' }], { w: 160, h: 32, bg: '#140e0a', border: '#8a5a24' }) }));
-    sign.position.set(0, 2.96, 1.12); grp.add(sign);
-    const light = new THREE.PointLight(0xff8a3a, 0, 7, 1.5); light.position.set(0, 1.5, 1.5); grp.add(light);
-    const up = this.up = { grp, hammer, coreMat, light, state: 'idle', t: 0, weapon: null, display: null, dies: {} };
-    // three dies on the bench. walk to the one you want
+    const q = mangle(this, o), grp = q.grp, light = q.light;
+    const up = this.up = { ...q, coreMat: q.core, state: 'idle', t: 0, weapon: null, display: null, dies: {} };
+    // three pots of dye. walk to the one you want
     const ready = () => g.power && g.weapons.w && !g.player.downed && g.weapons.state === 'idle';
     Object.entries(DIES).forEach(([id, D], i) => {
-      const x = (i - 1) * 0.95, d = new THREE.Group(), stand = new Batch(); stand.box('m', 0, 0.4, 0, 0.34, 0.8, 0.34, 0x3a342e); stand.box('m', 0, 0.82, 0, 0.44, 0.06, 0.44, 0x6a6458); stand.build(d, this.mats); d.traverse((m) => { m.matrixAutoUpdate = true; if (m.isMesh) m.castShadow = true; });
-      const stamp = new THREE.Group(), sb = new Batch(); sb.cyl('m', 0, 0.06, 0, 0.13, 0.13, 0.12, 0x8a8880, [0, 0, 0], id === 'heavy' ? 4 : id === 'ember' ? 3 : 12); sb.cyl('m', 0, 0.2, 0, 0.05, 0.07, 0.18, 0x5a5852); sb.build(stamp, this.mats); const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.025, id === 'heavy' ? 4 : id === 'ember' ? 3 : 12), new THREE.MeshBasicMaterial({ color: D.color })); gl.position.y = 0.05; stamp.add(gl); stamp.traverse((m) => (m.matrixAutoUpdate = true)); stamp.position.y = 0.88; d.add(stamp);
-      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.13), new THREE.MeshBasicMaterial({ map: signTexture([{ text: D.name.split(' ')[0].toUpperCase(), size: 15, color: D.css }], { w: 64, h: 20, bg: '#100c0a' }) })); label.position.set(0, 0.62, 0.18); d.add(label);
+      const x = (i - 1) * 0.95, { d, p: stamp } = pot(this, D, i);
       d.position.set(x * 1.25, 0, 2.05); grp.add(d); up.dies[id] = stamp;
       const c = Math.cos(o.yaw), s = Math.sin(o.yaw), wx = o.x + x * 1.25 * c + 2.3 * s, wz = o.z - x * 1.25 * s + 2.3 * c;
       const cost = () => (g.quest?.half ? 0.5 : 1) * (g.weapons.w?.upgraded ? 2500 : 5000);
@@ -357,7 +280,7 @@ export class World {
         prompt: () => {
           if (up.state === 'ready') return `${g.btnText('interact')} Take the ${stats(WEAPONS[up.weapon.id], up.die).name}`;
           if (up.state !== 'idle') return null; if (!g.power) return 'No power'; const w = g.weapons.w; if (!w || g.player.downed) return null;
-          return w.upgraded === id ? `The ${stats(WEAPONS[w.id], id).name} already carries this die` : `${g.btnText('interact')} ${D.name}: ${D.line}  ${cost()}`;
+          return w.upgraded === id ? `The ${stats(WEAPONS[w.id], id).name} already has this dye` : `${g.btnText('interact')} ${D.name}: ${D.line}  ${cost()}`;
         },
         use: () => {
           if (!g.power) return;
@@ -365,7 +288,7 @@ export class World {
           const w = g.weapons.w; if (up.state !== 'idle' || !ready() || w.upgraded === id) return;
           if (!g.spend(cost())) return; if (g.quest) g.quest.half = false;
           up.weapon = g.weapons.takeCurrent(); g.weapons.lent = up.weapon; up.die = id; up.state = 'work'; up.t = 0; stamp.visible = false;
-          up.display = buildGun(up.weapon.id, false).group; up.display.scale.setScalar(1.5); up.display.rotation.y = Math.PI / 2; up.display.position.set(0, 1.0, 0.8); grp.add(up.display);
+          up.display = buildGun(up.weapon.id, false).group; up.display.scale.setScalar(1.5); up.display.rotation.y = Math.PI / 2; up.display.position.set(0, 1.26, -0.1); grp.add(up.display);
           light.color.set(D.color); g.audio.upgradeMachine();
         },
       });
@@ -377,18 +300,16 @@ export class World {
     up.coreMat.color.set(g.power ? (up.state === 'work' ? DIES[up.die].color : 0xff7a20) : 0x20120a);
     up.light.intensity = g.power ? (up.state === 'work' ? 5 + Math.sin(t * 9) * 2 : 1.8) : 0;
     if (up.state === 'work') {
-      const ph = (up.t * 2.2) % 1;
-      up.hammer.position.y = 2.3 - (ph < 0.2 ? ph / 0.2 : 1 - (ph - 0.2) / 0.8) * 1.0;
-      if (ph < 0.05 && !up.hit) { up.hit = true; g.fx.sparks(up.grp.localToWorld(new THREE.Vector3(0, 1.1, 1.0)), 20, new THREE.Vector3(0, 1, 0)); }
-      if (ph > 0.3) up.hit = false;
+      const k = Math.min(1, up.t / 3.6); up.lo.rotation.x += dt * 2.6; up.hi.rotation.x -= dt * 2.6; up.wheel.rotation.x -= dt * 2.6; up.display.position.z = -0.1 + k * 1.3; up.display.position.y = 1.26 + Math.sin(up.t * 22) * 0.008; up.hi.position.y = 1.5 + Math.sin(k * Math.PI) * 0.06;
+      if ((up.hit = (up.hit || 0) - dt) <= 0) { up.hit = 0.28; g.fx.steam(up.grp.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 1.2, 1.3, 1.0)), 2); g.fx.sparks(up.grp.localToWorld(new THREE.Vector3((Math.random() - 0.5) * 0.9, 1.28, 0.95)), 9, new THREE.Vector3(0, 1, 0)); }
       if (up.t > 4) {
-        up.state = 'ready'; up.t = 0; up.hammer.position.y = 2.3;
+        up.state = 'ready'; up.t = 0; up.hi.position.y = 1.5;
         up.grp.remove(up.display);
-        up.display = buildGun(up.weapon.id, up.die).group; up.display.scale.setScalar(1.5); up.display.rotation.y = Math.PI / 2; up.display.position.set(0, 1.1, 0.8); up.grp.add(up.display);
+        up.display = buildGun(up.weapon.id, up.die).group; up.display.scale.setScalar(1.5); up.display.rotation.y = Math.PI / 2; up.display.position.set(0, 1.1, 1.2); up.grp.add(up.display);
       }
     } else if (up.state === 'ready') {
-      if (up.display) { up.display.position.y = 1.1 + Math.sin(t * 3) * 0.05; up.display.position.z = 0.8 + Math.min(1, up.t / 10) * -0.3; }
-      if (up.t > 25) { up.state = 'idle'; up.grp.remove(up.display); up.display = null; g.weapons.lent = null; for (const q of Object.values(up.dies)) q.visible = true; g.hud.message('The Reforger kept your weapon', 2.5, '#ff8a5a'); if (!g.weapons.slots.length) g.weapons.give('kestrel'); }
+      if (up.display) { up.display.position.y = 1.1 + Math.sin(t * 3) * 0.05; up.display.position.z = 1.2; }
+      if (up.t > 25) { up.state = 'idle'; up.grp.remove(up.display); up.display = null; g.weapons.lent = null; for (const q of Object.values(up.dies)) q.visible = true; g.hud.message('The mangle kept your gun', 2.5, '#ff8a5a'); if (!g.weapons.slots.length) g.weapons.give('kestrel'); }
     }
   }
 
@@ -441,7 +362,6 @@ export class World {
   }
 }
 
-const airTube = (r0, r1, h) => { const g = new THREE.CylinderGeometry(r0, r1, h, 24, 1, true), n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = g.attributes.position.getY(i) > 0 ? 0.1 : 1; c.set([k, k, k], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
 let _fg;
 function floorGlow() { if (_fg) return _fg; _fg = glyphTexture((x, s) => { const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, s, s); }); return _fg; }
 let _halo;

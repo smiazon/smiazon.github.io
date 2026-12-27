@@ -32,6 +32,9 @@ export function todFrom(h){TOD.h=h;const el=sunAt(h,TOD.sun);TOD.el=el;
   TOD.winK=1-smooth(0,9,el);/* the windows: rooms light up through the golden hour */
   return TOD;}
 /* the day of the week (Mo=0): day 0 is the old fixed Friday */
+/* one night in four is foggy (2026-12-27): it comes in after nine and lifts around sunrise. 0 to 1 */
+export const FOGGY={force:null,c:[0.27,0.285,0.315],c2:[0.10,0.11,0.13],d:0.021};/* force: a test's own; c: its colour, c2: in the looks of two inks (a pale one breaks their paper into specks), d: how thick */
+export function fogNight(){if(FOGGY.force!==null)return FOGGY.force;const h=TOD.h,n=CLK.day-(h<12?1:0);if(n%4!==2)return 0;return h>12?smooth(21,22.6,h):1-smooth(5.6,7.4,h);}
 export const dow=()=>(4+CLK.day)%7;
 export const fmtClock=h=>{const m=Math.floor(((h%24)+24)%24*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
 todFrom(CLK.h);

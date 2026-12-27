@@ -74,7 +74,7 @@ export function updateRace(dt, passive) {
     if (pin.throttle > 0.4) { if (s.revAt === undefined) s.revAt = s.pt; } else s.revAt = undefined;
     if (s.pt > 4.0 + s.hold) {
       s.phase = 'racing'; s.lit = 0; s.goT = 1; G.audio.play('go'); if (W.track) W.track.setLights(0, true); for (const r of s.racers) { r.car.frozen = false; if (r.ai) r.car.launchT = 0.6 + Math.random() * 0.8; }
-      if (s.revAt !== undefined && s.revAt > 3.2) { P.launchT = 1.6; P.nitro = Math.min(1, P.nitro + 0.15); G.hud.pop('Perfect start', '#e8912a'); }
+      if (s.revAt !== undefined && s.revAt > 3.2) { P.launchT = 1.6; P.nitro = Math.min(1, P.nitro + 0.15); G.hud.pop('Perfect start', '#ff3d6e'); }
     }
   } else if (s.phase === 'racing') { s.time += dt; if (s.goT > 0) s.goT -= dt; if (s.time > 4 && W.track && s.lit === 0) { s.lit = -1; W.track.setLights(0, false); } }
   if (s.phase !== 'racing' && s.phase !== 'finished') { if (s.phase === 'intro') pin = { ...pin, throttle: 0, brake: 0, nitro: false }; for (const r of s.racers) if (r.ai) r.input = { throttle: s.phase === 'lights' && Math.sin(s.t * 3 + r.slot) > 0.3 ? 1 : 0, brake: 0, steer: 0 }; }
@@ -119,7 +119,7 @@ function finish(s) {
   let won = me.place === 1, res = null; if (c) { const trial = c.type === 'trial', tw = trial && mine <= c.target; won = trial ? tw : won; res = settleRace(save, c, { place: trial ? 1 : me.place, time: mine, trialWon: tw }); if (c.turf && (save.rep[c.turf] || 0) >= REP_CALL && !save.wins['duel_' + TURFS[c.turf].boss] && !save.called[TURFS[c.turf].boss]) { save.called[TURFS[c.turf].boss] = true; res.called = TURFS[c.turf].boss; } } else if (won) save.totalWins = (save.totalWins || 0) + 1;
   writeSave(save); s.results = { rows, won, time: mine, res, was };
   const go = async () => {
-    if (won) { await new Promise((q) => setTimeout(q, 450)); if (G.session !== s) return; await G.epic({ title: 'WIN', subtitle: `${s.name}, ${fmt(mine)}`, accent: '#e8912a', slowmo: 0.35, lastSeconds: 2.6 }); G.audio.play('win'); } else G.audio.play('lose');
+    if (won) { await new Promise((q) => setTimeout(q, 450)); if (G.session !== s) return; await G.epic({ title: 'WIN', subtitle: `${s.name}, ${fmt(mine)}`, accent: '#ff3d6e', slowmo: 0.35, lastSeconds: 2.6 }); G.audio.play('win'); } else G.audio.play('lose');
     if (c && c.host) G.hud.say(RIVALS[c.host].short, won ? RIVALS[c.host].lose : RIVALS[c.host].win, RIVAL_COLORS[c.host]); else G.hud.banner(ORD[me.place], fmt(mine), 2);
     setTimeout(() => { if (G.session === s && G.state === 'drive') G.setState('results'); }, G.fast ? 50 : 1900);
   }; go();

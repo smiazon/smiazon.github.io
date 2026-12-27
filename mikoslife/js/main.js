@@ -36,7 +36,7 @@ import {tickStats,countBark} from './progress.js';
 import {updateHome,doorSound} from './home.js';import './dream.js';/* (2026-12-13, the owner: sleep and the dream) */
 import './quests.js';import './gossip.js';import './wildtalk.js';/* (2026-12-13, the owner: quests) ten animal friends, ten quests: questnpc.js, questdata.js */import {domoStep,domoOut} from './domoentrance.js';/* (DOMO's street door on Wellington: walk in and she's home) */
 import {updateRides} from './rides.js';
-import {initShot,devShot} from './devshot.js';import {scentTrail} from './scenttrail.js';import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock} from './daytime.js';import {applyTOD,TODS,LAMP} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
+import {initShot,devShot} from './devshot.js';import {scentTrail} from './scenttrail.js';import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock,fogNight,FOGGY} from './daytime.js';import {applyTOD,TODS,LAMP,FOG_COL} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
 import {openMenu,setLoad,setLoaded,closeMenu,menuOpen as mainMenuOpen} from './mainmenu.js';
 import {resetProgress} from './progress.js';import {resetGlasses} from './glasses.js';import {resetRadio} from './radio.js';import {resetPet} from './events.js';import {resetExplore} from './explore.js';
 import {ghostRoots} from './mikoghost.js';
@@ -156,7 +156,7 @@ else{console.info('[memory] freeing CPU copies of',freeSceneCopies(),'static mes
 await brk('post-load');
 // ---------------------------------------------------------------- sky, moon, flying cars
 const FOG=scene.fog.color;
-const skyClear={value:1};
+const skyClear={value:1},FOGN={value:0},FOGPALE=new THREE.Color();
 const SKYT={uTod:{value:new THREE.Vector4(0,0,0,1)},uSunT:{value:new THREE.Vector3(0,1,0)}};/* the hour's sky: x the day's share, y golden, z blue, w the look's own sky (tick) */
 const SKYKEEP={2:0.5,4:0.6,5:1,9:1,10:0.5,13:1,14:1,15:0.5,16:0.4};/* skies that stay the look's own at any hour, in part (the painting, the cosmos) or wholly (the eclipse, under the sea) */
 /* the street's crowd by the hour (actors.js respawn): the small hours nearly empty, busy from mid-morning to the evening */
@@ -169,9 +169,9 @@ CLK.dawn.push(()=>{const nm=advanceSeason();if(nm&&started)showMode(nm);});
 const STARRY={value:null},STARRYN={value:null};let starryLoading=false;function needStarry(){if(STARRY.value||starryLoading)return;starryLoading=true;const L=new THREE.TextureLoader(),prep=(t,w)=>{t.wrapS=w;t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
   /* (both must be in before the sky uses either: the shader reads both) */let a=null,b=null;const done=()=>{if(a&&b){STARRYN.value=b;STARRY.value=a;}};
   L.load('assets/art/wheat_cypresses.jpg',t=>{a=prep(t,THREE.MirroredRepeatWrapping);done();});L.load('assets/art/starry_sky.jpg',t=>{b=prep(t,THREE.RepeatWrapping);done();});}
-const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMaterial({uniforms:{uTime,fogC:{value:FOG},uClear:skyClear,uSky:SKY_U,tStarry:STARRY,tStarryN:STARRYN,uSunD:SUN_U,uMoonAz:SKYU.uMoonAz,uReal:SKYU.uReal,uTod:SKYT.uTod,uSunT:SKYT.uSunT},side:THREE.BackSide,depthWrite:false,depthTest:true,
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMaterial({uniforms:{uTime,fogC:{value:FOG},uClear:skyClear,uSky:SKY_U,tStarry:STARRY,tStarryN:STARRYN,uSunD:SUN_U,uMoonAz:SKYU.uMoonAz,uReal:SKYU.uReal,uTod:SKYT.uTod,uSunT:SKYT.uSunT,uFogN:FOGN},side:THREE.BackSide,depthWrite:false,depthTest:true,
   vertexShader:`varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.0);gl_Position=p.xyww;}`,
-  fragmentShader:`uniform float uTime;uniform vec3 fogC;uniform float uClear,uSky,uMoonAz,uReal;uniform sampler2D tStarry,tStarryN;uniform vec3 uSunD,uSunT;uniform vec4 uTod;varying vec3 vDir;
+  fragmentShader:`uniform float uTime,uFogN;uniform vec3 fogC;uniform float uClear,uSky,uMoonAz,uReal;uniform sampler2D tStarry,tStarryN;uniform vec3 uSunD,uSunT;uniform vec4 uTod;varying vec3 vDir;
   float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -353,6 +353,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(1000,48,24),new THREE.ShaderMa
   void main(){vec3 d=normalize(vDir);float h=d.y;vec3 o=vec3(0.0),c;
     if(uTod.w>0.002)o=ownSky(d,uSky);
     if(uTod.w<0.998){vec3 cy=vec3(0.0);if(uTod.x<0.998)cy=(uSky<0.5&&uTod.w>0.002)?o:ownSky(d,0.0);if(uTod.x>0.002)cy=mix(cy,daySky(d,h),uTod.x);c=mix(cy,o,uTod.w);}else c=o;
+    c=mix(c,fogC,uFogN*(1.0-0.12*smoothstep(0.10,0.95,h)));/* (a foggy night: the sky goes, a little less straight up) */
     gl_FragColor=vec4(c,1.0);}`}));
 sky.frustumCulled=false;sky.renderOrder=1e6;sky.userData.portalKeep=true;scene.add(sky);realSky(sky);/* (Step 2: the sky's light, drawn from this same sky: reallight.js) *//* drawn last of the solid things, at the far plane with the depth test on: its clouds and stars are worked out only where the sky shows (drawn first it was worked out under every wall too: 3-4 ms a frame, a third of the GPU's) */
 const moonDir=new V3(0.45,0.36,0.82).normalize();
@@ -1006,12 +1007,12 @@ function autoRes(f){const g=GT.n?GT.sum/GT.n:0;GT.avg=g;GT.sum=0;GT.n=0;const cp
     const ms=missN/Math.max(1,frN);missN=0;frN=0;GT.miss=ms;dprCool-=0.5;dprCeilT-=0.5;if(dprCeilT<=0)dprCeil=9;
     const dyn=!S.noDynDpr&&RES.dprMin<RES.dpr,dn=resDpr();
     /* (2026-12-25: up again too when the average is safely over the goal and the GPU has room: "none missed for 4 s" never came where the game code is late now and then, so the picture stayed at its softest at 77 frames a second) */
-    if(dyn){if(ms>0.05&&RES.scale<=RES.min+1e-3&&cpu<13&&gpuLate&&f<tgt*0.98)dprBad++;else dprBad=0;if(ms<0.01||(g>0&&g<11&&f>=tgt*1.04))dprGood++;else dprGood=0;
-      if(dprCool<=0&&dprBad>=2&&dn>RES.dprMin){dprCeil=dn;dprCeilT=20;RES.dprNow=Math.max(RES.dprMin,+(dn-0.125).toFixed(3));resize();dprCool=1.5;dprBad=0;dprGood=0;return;}
+    if(dyn){if(ms>0.05&&RES.scale<=RES.min+1e-3&&(cpu<13||g>cpu*1.5)&&gpuLate&&f<tgt*0.98)dprBad++;else dprBad=0;if(ms<0.01||(g>0&&g<11&&f>=tgt*1.04))dprGood++;else dprGood=0;
+      if(dprCool<=0&&dprBad>=2&&dn>RES.dprMin){dprCeil=dn;dprCeilT=20;const far=f<tgt*0.8;/* (2026-12-27: two steps at once and no long wait when far under: a full-size window took 18 s to come up to 60 at Place Jacques-Cartier) */RES.dprNow=Math.max(RES.dprMin,+(dn-(far?0.25:0.125)).toFixed(3));resize();dprCool=far?0.5:1.5;dprBad=0;dprGood=0;return;}
       if(dprCool<=0&&dprGood>=8&&dn<RES.dpr&&dn+0.125<dprCeil-0.001){RES.dprNow=Math.min(RES.dpr,+(dn+0.125).toFixed(3));resize();dprCool=2;dprGood=0;return;}}
     if(f<tgt*0.93){lowN++;highN=0;}else if(f>=tgt*0.985){highN++;lowN=0;}else{lowN=0;highN=0;}if(resCool>0)return;
     if(dyn&&resDpr()<RES.dpr)highN=0;/* (the screen's own sharpness comes back before the town's scale goes up) */
-    if(lowN>=1&&RES.scale>RES.min&&gpuLate&&(cpu<budget*0.85||1000/f>cpu*1.2+1)){/* (the frames come slower than the CPU makes them: the GPU is what's late) */const st=f<tgt*0.7?0.1:0.05;resCeil=RES.scale;resCeilT=12;RES.scale=Math.max(RES.min,+(RES.scale-st).toFixed(3));resize();resCool=1;lowN=0;}
+    if(lowN>=1&&RES.scale>RES.min&&gpuLate&&(cpu<budget*0.85||1000/f>cpu*1.2+1)){/* (the frames come slower than the CPU makes them: the GPU is what's late) */const st=f<tgt*0.7?0.15:0.05;resCeil=RES.scale;resCeilT=12;RES.scale=Math.max(RES.min,+(RES.scale-st).toFixed(3));resize();resCool=1;lowN=0;}
     else if((highN>=4||(!gpuLate&&lowN>=4))&&RES.scale<RES.max&&RES.scale+0.05<resCeil-0.001){/* (or the code is what's late: the sharpness comes back, it costs nothing there) */RES.scale=Math.min(RES.max,+(RES.scale+0.05).toFixed(3));resize();resCool=1.5;highN=0;lowN=0;}return;}
   if(curStylePix()&&!S.legacyRes)return;/* (a pair's own pixel look is never steered: its pixels stay one size) */
   if(g>0){if(g>10)lowN++;else lowN=0;if(g<7)highN++;else highN=0;/* (the GPU's share kept under ~10 ms: with the compositor and the browser's own work on top, that is what holds 60 on a 120 Hz screen; 14.5 let frames slip to 17-18 ms) */if(resCool>0)return;
@@ -1137,9 +1138,9 @@ function tick(ts){
   // --- camera, fog, lights, halos
   updateCamCol(A.dog.pos.x,A.dog.pos.y,A.dog.pos.z);updateCamera(rdt,T);
   pm(6);const alt=Math.max(camera.position.y-heightAt(camera.position.x,camera.position.z)*0,0);const high=clamp((camera.position.y-8)/80,0,1);
-  const fd=S.fogBase*lerp(1,0.45,high)*VIBE.fogMul;scene.fog.density=fd;fogD.value=fd;
+  S.fogN=S.noAlive||S.indoor?0:fogNight()*(1-(S.rainAmt||0));FOGN.value=S.fogN;if(S.fogN>0.001){FOG_COL.lerp(FOGPALE.setRGB(...(TODS.look?FOGGY.c2:FOGGY.c)),S.fogN);scene.fog.color.copy(FOG_COL);}/* (a foggy night: daytime.js) */const fd=(S.fogBase*VIBE.fogMul+S.fogN*FOGGY.d)*lerp(1,0.45,high);scene.fog.density=fd;fogD.value=fd;
   if(Wm.ANIM.olyCables)Wm.ANIM.olyCables.visible=!!S.scope;/* the stadium's cables: too fine to see but through the telescope */
-  {const sk=SKY_U.value,nightSky=((sk===0||sk===2||sk===10)&&(TODS.k>0.45||TOD.dayK<0.5))||(TOD.dayK<0.4&&sk!==13&&sk!==14&&sk!==5&&sk!==4&&sk!==9&&sk!==16);/* (the hour: the moon by night whatever the look, not by day) */moon.visible=moonHalo.visible=skyTick(nightSky,skyClear.value)&&nightSky;meteorSys.pts.visible=(nightSky||sk===14)&&sk!==10;const red=sk===10;if(red!==moon.userData.red){moon.userData.red=red;moon.material.color.setRGB(...(red?[1.7,0.22,0.16]:[1.5,1.45,1.35]));moonHalo.material.color.setRGB(...(red?[0.24,0.015,0.015]:[0.2,0.22,0.27]));moon.scale.setScalar(red?1.6:1);}if(sk===9)needStarry();}moon.position.copy(camera.position).addScaledVector(moonDir,800);moon.lookAt(camera.position);moonHalo.position.copy(moon.position).addScaledVector(moonDir,1);moonHalo.lookAt(camera.position);
+  {const sk=SKY_U.value,nightSky=((sk===0||sk===2||sk===10)&&(TODS.k>0.45||TOD.dayK<0.5))||(TOD.dayK<0.4&&sk!==13&&sk!==14&&sk!==5&&sk!==4&&sk!==9&&sk!==16);/* (the hour: the moon by night whatever the look, not by day) */moon.visible=moonHalo.visible=skyTick(nightSky,skyClear.value-2*(S.fogN||0))&&nightSky;meteorSys.pts.visible=(nightSky||sk===14)&&sk!==10;const red=sk===10;if(red!==moon.userData.red){moon.userData.red=red;moon.material.color.setRGB(...(red?[1.7,0.22,0.16]:[1.5,1.45,1.35]));moonHalo.material.color.setRGB(...(red?[0.24,0.015,0.015]:[0.2,0.22,0.27]));moon.scale.setScalar(red?1.6:1);}if(sk===9)needStarry();}moon.position.copy(camera.position).addScaledVector(moonDir,800);moon.lookAt(camera.position);moonHalo.position.copy(moon.position).addScaledVector(moonDir,1);moonHalo.lookAt(camera.position);
   const fcx=S.fly||S.vibeOut?camera.position.x:(A.dog.pos.x*2+camera.position.x)/3,fcz=S.fly||S.vibeOut?camera.position.z:(A.dog.pos.z*2+camera.position.z)/3;/* (the balcony film's camera out over the town: its lights round the lens) */
   updateLightPool(fcx,fcz);updateMeteors(VIBE.freeze?0:rdt);updateRocket(rdt,T);updateLanterns(VIBE.freeze?0:rdt);Wm.AURORA.value=0;/* no aurora: a regular city night */Wm.GROUND_SNOW.value=S.rainAmt||0;A.updateTrees();updateRealTrees();updateModels();
   updateAir(VIBE.freeze?0:rdt,FT);updateHorizon();updateIntro(rdt);

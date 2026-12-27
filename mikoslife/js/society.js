@@ -621,7 +621,7 @@ function dogWalk(o,dt){const b=o.b;if(!o.dogB){const R=seeded(P_SEED[o.i]*41+9),
 const HEARD=new Map();/* line → when it was last said in town (TT) */const MINE=new Map();/* person → their last few lines */const MET=new Set();
 const hourKey=h=>h>=5&&h<7?'dawn':h>=7&&h<11?'morning':h>=11&&h<14?'noon':h>=14&&h<17?'afternoon':h>=17&&h<21?'evening':'night';
 const season=()=>S.weather==='snow'||VIBE.wx==='snow'||VIBE.wx==='winter'?'winter':VIBE.wx==='summer'?'summer':'fall';
-function wxKeys(){const w=S.weather||'clear',h=CLK.hold!==null?CLK.hold:CLK.h,K=[];if(w==='rain'||w==='shower'||w==='storm')K.push('rain');if(w==='snow')K.push('snow');if(w==='fog'||w==='mist')K.push('fog');if(w==='wind'||w==='storm')K.push('wind');if(season()==='winter')K.push('cold');
+function wxKeys(){const w=S.weather||'clear',h=CLK.hold!==null?CLK.hold:CLK.h,K=[];if(w==='rain'||w==='shower'||w==='storm')K.push('rain');if(w==='snow')K.push('snow');if(w==='fog'||w==='mist'||S.fogN>0.5)K.push('fog');if(w==='wind'||w==='storm')K.push('wind');if(season()==='winter')K.push('cold');
   if(w==='clear'&&h>9&&h<18){K.push('sun');if(season()==='summer'&&h>11&&h<17)K.push('hot');}return K;}
 const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];
 function flatLines(o,out=[]){if(typeof o==='string')out.push(o);else if(Array.isArray(o))for(const x of o){if(typeof x==='string')out.push(x);}else if(o&&typeof o==='object')for(const k in o)if(k!=='between')flatLines(o[k],out);return out;}

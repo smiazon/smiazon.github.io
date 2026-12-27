@@ -73,3 +73,7 @@ console/games/banquitas/audio/crowd/
 # (the owner's own crest pictures: private)
 data/console/games/banquitas/art/crests/*.png
 console/games/banquitas/art/crests/*.png
+data/console/games/banquitas/art/crests/p/
+console/games/banquitas/art/crests/p/
+data/console/games/banquitas/art/crests/list.json
+console/games/banquitas/art/crests/list.json

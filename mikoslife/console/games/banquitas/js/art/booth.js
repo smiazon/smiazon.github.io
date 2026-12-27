@@ -15,7 +15,7 @@ export function shoot(ctx, w, h, men, view = {}) {
 }
 /** the picture for a card: head and shoulders, kept */
 export function portrait(p, kit, size = 256, o = {}) {
-  const k = [p.id, p.look.sp, p.look.coat, p.look.style, p.look.tint, kit.c1, kit.c2, kit.pattern, kit.num, kit.trim, size, o.mood, o.yaw, o.full].join('|'); if (kept.has(k)) return kept.get(k); const c = document.createElement('canvas'); c.width = size; c.height = o.full ? size * 1.6 : size; const S = SPECIES[p.look.sp], T = S.tall, top = 1.5 * T + (S.neck || 0) * 0.17;
+  const k = [p.id, p.look.sp, p.look.coat, p.look.style, p.look.tint, kit.c1, kit.c2, kit.pattern, kit.num, kit.trim, kit.crest, size, o.mood, o.yaw, o.full].join('|'); if (kept.has(k)) return kept.get(k); const c = document.createElement('canvas'); c.width = size; c.height = o.full ? size * 1.6 : size; const S = SPECIES[p.look.sp], T = S.tall, top = 1.5 * T + (S.neck || 0) * 0.17;
   shoot(c.getContext('2d'), c.width, c.height, [{ look: p.look, kit, num: p.num || 0, gk: p.pos === 'GK', yaw: o.yaw ?? 0.52, mood: o.mood, t: 1.2, pose: o.pose, a: o.a, u: o.u, slot: 7 }], o.full ? { h: 2.75, y: 1.12 } : p.look.sp === 'hare' ? { h: 1.2, y: top + 0.09, x: 0.03 } : { h: 1.06, y: top, x: 0.03 }); if (kept.size > 420) kept.delete(kept.keys().next().value); kept.set(k, c); return c;
 }
 export function boothFigures() { return F; }

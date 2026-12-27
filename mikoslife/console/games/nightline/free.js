@@ -62,14 +62,14 @@ function cuts(s) {
 }
 function landed(s) {
   const P = s.player, save = G.save, t = P.ev.landed; P.ev.landed = 0; G.audio.play('land', Math.min(1, (P.ev.landImpact || 5) / 14)); camRig.shake = Math.max(camRig.shake, Math.min(0.8, (P.ev.landImpact || 0) * 0.05)); if (t < 0.6) return; const d = Math.round(P.ev.landedDist); let k = -1, bd = 14; cityOf().ramps.forEach((r, i) => { const q = Math.hypot(r.x - P.airStart.x, r.z - P.airStart.z); if (q < bd) { bd = q; k = i; } });
-  const rec = k >= 0 && d >= 12 && d > (save.jumps[k] || 0); if (rec) { save.jumps[k] = d; writeSave(save); } G.hud.pop(rec ? 'Best jump here' : 'Air', '#fff', `${d} m  +${earn(s, 6 + t * 12 + (rec ? 25 : 0))}`); P.nitro = Math.min(1, P.nitro + Math.min(0.3, t * 0.12)); G.police.provoke(0.3, P); if (t > 1.25 && G.police.state !== 'chase') G.queueEpic({ title: 'AIRTIME', subtitle: `${d} m, ${regionName(P.pos.x, P.pos.z, P.pos.y)}`, accent: '#e8912a', slowmo: 0.35, lastSeconds: Math.min(4, t + 1.4), cooldown: 60 }, 0.45);
+  const rec = k >= 0 && d >= 12 && d > (save.jumps[k] || 0); if (rec) { save.jumps[k] = d; writeSave(save); } G.hud.pop(rec ? 'Best jump here' : 'Air', '#fff', `${d} m  +${earn(s, 6 + t * 12 + (rec ? 25 : 0))}`); P.nitro = Math.min(1, P.nitro + Math.min(0.3, t * 0.12)); G.police.provoke(0.3, P); if (t > 1.25 && G.police.state !== 'chase') G.queueEpic({ title: 'AIRTIME', subtitle: `${d} m, ${regionName(P.pos.x, P.pos.z, P.pos.y)}`, accent: '#ff3d6e', slowmo: 0.35, lastSeconds: Math.min(4, t + 1.4), cooldown: 60 }, 0.45);
 }
 
 // ---------- dares: first one to the light ----------
 function startDare(s, r) { const P = s.player, g = cityOf().graph, f = field(g.nearestNode(P.pos.x, P.pos.z)), vx = Math.sin(P.yaw), vz = Math.cos(P.yaw), c = g.nodes.filter((n) => n.j >= 0 && !n.bend && f[n.id] > 420 && f[n.id] < 720).map((n) => ({ n, k: ((n.x - P.pos.x) * vx + (n.z - P.pos.z) * vz) / Math.hypot(n.x - P.pos.x, n.z - P.pos.z) + Math.random() * 0.4 })).sort((a, b) => b.k - a.k)[0]; if (!c) return; s.dare = { r, node: c.n.id, t: 0, x: c.n.x, z: c.n.z }; r.ai.field = field(c.n.id); r.ai.skill = r.rival.skill; r.car.nitro = 0.6; G.hud.say(r.rival.short, 'First to the light.', r.color); G.audio.play('go'); s.routeT = 0; }
 function dareTick(s, dt) {
   const d = s.dare; if (!d) return; d.t += dt; const P = s.player, me = Math.hypot(P.pos.x - d.x, P.pos.z - d.z), it = Math.hypot(d.r.car.pos.x - d.x, d.r.car.pos.z - d.z); if (me > 15 && it > 15 && d.t < 80) return; const id = d.r.rival.id, m = (G.save.record[id] = G.save.record[id] || { w: 0, l: 0 });
-  if (me <= 15) { m.w++; G.hud.pop('You were first', '#e8912a', '+' + earn(s, 70)); G.audio.play('lap'); if (d.r.rival.passed) G.hud.say(d.r.rival.short, d.r.rival.passed, d.r.color); } else { m.l++; G.hud.pop(d.r.rival.short + ' was first', '#fff'); G.audio.play('back'); } d.r.dareCd = 25; s.dare = null; s.routeT = 0; writeSave(G.save);
+  if (me <= 15) { m.w++; G.hud.pop('You were first', '#ff3d6e', '+' + earn(s, 70)); G.audio.play('lap'); if (d.r.rival.passed) G.hud.say(d.r.rival.short, d.r.rival.passed, d.r.color); } else { m.l++; G.hud.pop(d.r.rival.short + ' was first', '#fff'); G.audio.play('back'); } d.r.dareCd = 25; s.dare = null; s.routeT = 0; writeSave(G.save);
 }
 
 // ---------- first drive: one line at a time, gone once you have done it ----------
@@ -90,7 +90,7 @@ export function updateFree(dt) {
     r.input = r.ai.update(dt, { player: dare ? P : null, traffic: W.traffic, gapToPlayer: 0, band: 0.08, playerNitro: P.nitroOn }); if (!dare) { r.input.nitro = false; if (r.car.speed > 21) r.input.throttle = 0; } if (r.ai.respawn) { r.ai.respawn = false; roamTo(s, r); }
   }
   pol.fogK = 1 / Math.sqrt(W.wx.fogNow || W.wx.fog); pol.update(dt, P, s.dark, W.traffic); drive(dt, pin); lightsRun(s); cuts(s); if (P.ev.landed > 0) landed(s);
-  if (s.bigHit > 27 && !chase) G.queueEpic({ title: 'WRECKED', subtitle: `${Math.round(s.bigHit * 3.6)} km/h, ${regionName(P.pos.x, P.pos.z, P.pos.y)}`, accent: '#e8912a', slowmo: 0.35, lastSeconds: 2.6, cooldown: 90 }, 0.7);
+  if (s.bigHit > 27 && !chase) G.queueEpic({ title: 'WRECKED', subtitle: `${Math.round(s.bigHit * 3.6)} km/h, ${regionName(P.pos.x, P.pos.z, P.pos.y)}`, accent: '#ff3d6e', slowmo: 0.35, lastSeconds: 2.6, cooldown: 90 }, 0.7);
   if (chase) s.runT += dt;
   for (const e of pol.ev.splice(0)) {
     if (e === 'spotted') { s.runT = 0; s.top = 0; G.audio.play('spotted'); G.hud.banner('Police', s.why || (P.speed > 37 ? 'Speeding' : 'Dangerous driving'), 1.8); s.why = null; s.dare = null; s.routeT = 0; }

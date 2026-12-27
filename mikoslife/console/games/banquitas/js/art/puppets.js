@@ -8,6 +8,7 @@ import { headImage, tiles } from './solid.js';
 import { J, NJ } from './pose.js';
 import { headsFor, body, over, reachSet } from './reach.js';
 import { partSheet } from './doodle.js';
+import { SHEET as CREST, SLOT, onCrests } from './crests.js';
 
 useSolid(headImage); headsFor(SPECIES);
 const MAX = 1500, F = 24, HU = 0.2; // metres in one head unit
@@ -28,7 +29,7 @@ void main() {
 const FRAG = `
 precision highp float; precision highp sampler2D;
 in vec2 vP; flat in vec4 v1, v2, v3, v4, v5; flat in float vK; out vec4 o;
-uniform sampler2D uHeads, uHi, uNum, uParts; uniform vec3 uTint; uniform vec4 uRim; uniform float uLine, uFlash;
+uniform sampler2D uHeads, uHi, uNum, uParts, uCrest; uniform vec3 uTint; uniform vec4 uRim; uniform float uLine, uFlash;
 vec3 rgb(float c) { return vec3(floor(c / 65536.0), mod(floor(c / 256.0), 256.0), mod(c, 256.0)) / 255.0; }
 const vec3 INKC = vec3(0.106, 0.094, 0.133);
 float cap(vec2 p, vec2 a, vec2 b, float ra, float rb, out float t) { vec2 q = p - a, d = b - a; float l = max(dot(d, d), 1e-6); t = clamp(dot(q, d) / l, 0.0, 1.0); float k = (ra - rb) / sqrt(l); // lean toward the thick end
@@ -56,7 +57,8 @@ void main() {
     c = mix(mix(rgb(v4.x), rgb(v4.y), k), rgb(v4.z), edge); { float cl = length(vP - S - ax * (0.035 + r * 1.05)) - r * 0.92; if (cl < 0.0) c = rgb(v4.w); hem = max(hem, AA(abs(cl) - lw * 0.35) * 0.7); }
     float bk = atan(sin(be - 3.14159), cos(be - 3.14159)), nn = floor(v5.y + 0.5); vec2 nu = vec2(bk * w / 0.36 + 0.5, (v * h - h * 0.36) / 0.36); float fr = atan(sin(be + 0.42), cos(be + 0.42)); vec2 nf = vec2(fr * w / 0.13 + 0.5, (v * h - h * 0.62) / 0.13);
     if (nn > 0.5) { vec2 cell = vec2(mod(nn, 10.0), 9.0 - floor(nn / 10.0)); if (nu.x > 0.0 && nu.x < 1.0 && nu.y > 0.0 && nu.y < 1.0) c = mix(c, rgb(v4.z), textureLod(uNum, (cell + nu) / 10.0, clamp(log2(px * 710.0), 0.0, 5.0)).a); if (nf.x > 0.0 && nf.x < 1.0 && nf.y > 0.0 && nf.y < 1.0) c = mix(c, rgb(v4.z), textureLod(uNum, (cell + nf) / 10.0, clamp(log2(px * 1970.0), 0.0, 5.0)).a); }
-    float cr = atan(sin(be - 0.42), cos(be - 0.42)); c = mix(c, rgb(v4.w), AA(length(vec2(cr * w, v * h - h * 0.75)) - 0.034));
+    float cr = atan(sin(be - 0.42), cos(be - 0.42)); if (v5.z > 0.5) { vec2 cu = vec2(cr * w, v * h - h * 0.74) / 0.118 + 0.5; if (cu.x > 0.0 && cu.x < 1.0 && cu.y > 0.0 && cu.y < 1.0) { vec4 m = textureLod(uCrest, vec2((mod(v5.z, 4.0) + cu.x) / 4.0, 1.0 - (floor(v5.z / 4.0) + 1.0 - cu.y) / 4.0), clamp(log2(px * 2170.0) - 0.4, 0.0, 4.0)); c = c * (1.0 - m.a) + m.rgb; } }
+    else c = mix(c, rgb(v4.w), AA(length(vec2(cr * w, v * h - h * 0.75)) - 0.034));
     vec2 q2 = vP + vec2(0.055, -0.02); sh = AA(min(quad(q2, v1.xy, v1.zw, v2.xy, v2.zw) - r, length(q2 - S - ax * 0.03) - r * 1.4));
   } else if (vK < 2.5) { // a head from the sheet
     vec2 q = vP - v1.xy, up = v1.zw; vec2 rt = vec2(up.y, -up.x) * v5.z; vec2 uv = vec2(dot(q, rt), dot(q, up)); uv = uv * 0.5 + 0.5; if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard; vec2 st = v3.xy + uv * v3.zw;
@@ -97,7 +99,8 @@ export class Figures {
     const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.arr = new Float32Array(MAX * F); this.buf = new THREE.InstancedInterleavedBuffer(this.arr, F, 1); this.buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 6; i++) g.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 8; this.heads = this.tex(this.cv); this.hiCv = document.createElement('canvas'); this.hiCv.width = 2048; this.hiCv.height = 1024; this.hi = this.tex(this.hiCv, false); this.hiKey = []; this.hiAge = [0, 0, 0, 0, 0, 0, 0, 0]; this.tick = 0;
-    this.u = { uHeads: { value: this.heads }, uHi: { value: this.hi }, uNum: { value: numberSheet() }, uParts: { value: this.tex(partSheet(256)) }, uTint: { value: new THREE.Color(1, 1, 1) }, uRim: { value: new THREE.Vector4(0, 0, 0, 0) }, uLine: { value: 0.017 }, uFlash: { value: 0 } };
+    this.u = { uHeads: { value: this.heads }, uHi: { value: this.hi }, uNum: { value: numberSheet() }, uParts: { value: this.tex(partSheet(256)) }, uCrest: { value: this.tex(CREST) }, uTint: { value: new THREE.Color(1, 1, 1) }, uRim: { value: new THREE.Vector4(0, 0, 0, 0) }, uLine: { value: 0.017 }, uFlash: { value: 0 } };
+    onCrests(() => { this.u.uCrest.value.needsUpdate = true; });
     this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u, transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: true, side: THREE.DoubleSide }); this.mat.depthFunc = THREE.LessEqualDepth;
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.matrixAutoUpdate = false;
     // shadows: the same shapes, before everything that stands
@@ -178,7 +181,7 @@ export class Figures {
     arms(1);
     // the shirt: shoulders to hips, never crossed
     { let a = J.shL, b = J.shR, c = J.hiR, d = J.hiL; const flip = (VX[a] - VX[b]) * (VX[d] - VX[c]) + (VY[a] - VY[b]) * (VY[d] - VY[c]) < 0; if (flip) { const t = c; c = d; d = t; } const in_ = 0.26, mx = (VX[a] + VX[b]) / 2, my = (VY[a] + VY[b]) / 2, r = 0.078 * G, belly = Math.max(0, S.build - 0.98) * 0.3, bx = Math.sin(rel);
-      this.put(1, VX[a] + (mx - VX[a]) * in_, VY[a] + (my - VY[a]) * in_ - 0.02, VX[b] + (mx - VX[b]) * in_, VY[b] + (my - VY[b]) * in_ - 0.02, VX[c] * 0.97 + VX[d] * 0.03 + (VX[J.chest] - VX[J.pel]) * 0.02, VY[c] * 0.97 + VY[d] * 0.03 + (VY[J.chest] - VY[J.pel]) * 0.02, VX[d] * 0.97 + VX[c] * 0.03 + (VX[J.chest] - VX[J.pel]) * 0.02, VY[d] * 0.97 + VY[c] * 0.03 + (VY[J.chest] - VY[J.pel]) * 0.02, r, 0.1 * G + belly * 0.2, belly * 0.3 * bx, rel, c1, c2, col(kit.num), trim, Math.max(0, PATTERNS.indexOf(kit.pattern)), o.num || 0, 0, 0); }
+      this.put(1, VX[a] + (mx - VX[a]) * in_, VY[a] + (my - VY[a]) * in_ - 0.02, VX[b] + (mx - VX[b]) * in_, VY[b] + (my - VY[b]) * in_ - 0.02, VX[c] * 0.97 + VX[d] * 0.03 + (VX[J.chest] - VX[J.pel]) * 0.02, VY[c] * 0.97 + VY[d] * 0.03 + (VY[J.chest] - VY[J.pel]) * 0.02, VX[d] * 0.97 + VX[c] * 0.03 + (VX[J.chest] - VX[J.pel]) * 0.02, VY[d] * 0.97 + VY[c] * 0.03 + (VY[J.chest] - VY[J.pel]) * 0.02, r, 0.1 * G + belly * 0.2, belly * 0.3 * bx, rel, c1, c2, col(kit.num), trim, Math.max(0, PATTERNS.indexOf(kit.pattern)), o.num || 0, kit.crest ? SLOT.get(kit.crest) || 0 : 0, 0); }
     if (front <= 0.05) tail(); if (lateL) leg(true); if (lateR) leg(false);
     arms(2); if (!headBehind) this._head(m, rel, S, k); arms(3);
     if (!o.noShadow) this._shadow(x + (Jt[J.anL * 3] + Jt[J.anR * 3]) / 2, z + (Jt[J.anL * 3 + 2] + Jt[J.anR * 3 + 2]) / 2, y + Math.min(Jt[J.anL * 3 + 1], Jt[J.anR * 3 + 1]), x + Jt[J.pel * 3], z + Jt[J.pel * 3 + 2], y + Jt[J.pel * 3 + 1], x + Jt[J.head * 3], z + Jt[J.head * 3 + 2], y + Jt[J.head * 3 + 1], 0.16, 0.19 * G, 0.17, 1);

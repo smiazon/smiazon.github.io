@@ -19,12 +19,13 @@ const DISC=[[26.5,495],[35.9,480],[54.4,453.4],[62.4,440.4],[75.5,420],[85.5,405
 const PASS=7,OUT=[45,100],T0=[];let PERIOD=0;{let t=6;for(let i=0;i<N;i++){if(i)t+=hyp(DISC[i][0]-DISC[i-1][0],DISC[i][1]-DISC[i-1][1])/2.6;T0.push(t);t+=PASS;}T0.push(t+OUT[0]);PERIOD=t+OUT[0]+OUT[1]+4;}
 /* where the paper boat is in the canal: 0 to 1 along its way there, -1 while it is still under the square */
 let OFF=0;
-export function boatOut(){const t=(uTime.value+OFF)%PERIOD-T0[N];return t>=0&&t<OUT[1]?t/OUT[1]:-1;}
+export const BOAT={force:null};/* (tests) */export function boatOut(){if(BOAT.force!==null)return BOAT.force;const t=(uTime.value+OFF)%PERIOD-T0[N];return t>=0&&t<OUT[1]?t/OUT[1]:-1;}
 const inside=(x,z)=>{let b=1e9;for(let i=1;i<N;i++){const p=DISC[i-1],q=DISC[i],dx=q[0]-p[0],dz=q[1]-p[1],u=clamp(((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz),0,1);b=Math.min(b,hyp(x-p[0]-dx*u,z-p[1]-dz*u));}return b;};
 const _f=new THREE.Vector3(),unseen=(x,z,r=26)=>{const dx=x-camera.position.x,dz=z-camera.position.z,l=hyp(dx,dz);if(l>90)return true;if(l<r)return false;camera.getWorldDirection(_f);return (dx*_f.x+dz*_f.z)/(l*(hyp(_f.x,_f.z)||1))<0.3;};
 const FREE={at:(x,z)=>[x,z],yaw:()=>0};
 
-const FRAG=`
+const FOG={value:0};
+const FRAG=`uniform float uFg;
 float web(vec2 p,float t){float a=1.0-abs(2.0*n2(p*1.7+vec2(t*0.35,-t*0.12))-1.0),b=1.0-abs(2.0*n2(p*2.3+vec2(-t*0.15,t*0.27)+7.3)-1.0);return pow(a*b,3.0);}
 void main(){ /* vK: the way it runs (x, z), the boat along it, how near she is */
   vec2 p=vU*${H.toFixed(2)};float r=length(p);vec2 l=vec2(vW.x,vW.z);vec3 d=normalize(vW-cameraPosition);vec2 fl=vK.xy,ac=vec2(-fl.y,fl.x);
@@ -41,7 +42,7 @@ void main(){ /* vK: the way it runs (x, z), the boat along it, how near she is *
       q=mix(vec3(0.010,0.045,0.055),vec3(0.040,0.165,0.175),run)*(0.55+1.0*uDay+0.9*night)+vec3(0.30,0.86,0.84)*e*(0.30+0.65*uDay+1.05*night)+vec3(0.95,0.62,0.28)*pow(e,2.0)*0.55*night;q*=1.0-0.45*smoothstep(0.55,0.98,length(h));
       /* the paper boat */vec2 b=m-vec2(vK.z,0.10*sin(uT*0.9+vF));float ro=0.16*sin(uT*0.7+vF)+0.1;b=mat2(cos(ro),sin(ro),-sin(ro),cos(ro))*b;float hu=0.150*(1.0-pow(min(abs(b.x)/0.36,1.0),1.8))-abs(b.y);vec2 sb=b-vec2(0.05,0.07);float sh=0.17*(1.0-pow(min(abs(sb.x)/0.40,1.0),1.8))-abs(sb.y);
       q*=1.0-0.6*smoothstep(-0.03,0.05,sh);float ln=smoothstep(0.0,0.012,hu);float in1=0.105*(1.0-pow(min(abs(b.x)/0.27,1.0),1.6))-abs(b.y);float pk=1.0-(abs(b.x)/0.15+abs(b.y)/0.085);
-      vec3 pa=vec3(0.80,0.78,0.70);pa*=mix(1.0,0.50,smoothstep(0.0,0.01,in1));pa=mix(pa,vec3(0.92,0.90,0.82)*(b.y>0.0?1.0:0.74),smoothstep(0.0,0.05,pk));pa*=1.0-0.35*smoothstep(0.012,0.0,abs(hu));q=mix(q,pa*(0.42+0.75*uDay+0.42*night),ln);}
+      vec3 pa=vec3(0.80,0.78,0.70);pa*=mix(1.0,0.50,smoothstep(0.0,0.01,in1));pa=mix(pa,vec3(0.92,0.90,0.82)*(b.y>0.0?1.0:0.74),smoothstep(0.0,0.05,pk));pa*=1.0-0.35*smoothstep(0.012,0.0,abs(hu));q=mix(q,pa*(0.42+0.75*uDay+0.42*night),ln);/* its lantern, on a foggy night */float ld=length(b-vec2(-0.21,0.0));q+=uFg*(vec3(1.0,0.60,0.22)*(0.9*exp(-ld*ld*26.0)+0.30*exp(-ld*2.6))+vec3(1.6,1.1,0.55)*smoothstep(0.036,0.022,ld));}
     /* the top of the glass: a cold edge, the sky in it, a bubble or two */
     float fr=pow(1.0-clamp(-d.y,0.0,1.0),4.0);q=mix(q,mix(vec3(0.02,0.03,0.05),vec3(0.42,0.52,0.60),uDay),fr*0.42);q+=vec3(0.10,0.32,0.30)*smoothstep(0.06,0.0,abs(r-${(R-0.05).toFixed(2)}))*(0.10+0.25*uDay+0.35*night);q*=1.0-0.10*step(0.986,h2(floor(l*46.0)));
     /* the bronze ring, eight bolts, a lit inside lip */
@@ -87,7 +88,7 @@ function lunch(v){if(v===A.open)return;A.open=v;A.truck.visible=v;A.SO.set(v);fo
 
 // ---------------------------------------------------------------- building
 function build(){A={on:null,t:0,s:0,near:0,stops:[],open:null,P:{}};const grp=A.grp=new THREE.Group();grp.name='youville';grp.matrixAutoUpdate=false;
-  A.pic=new Pics(N,FRAG,{},'youville-discs');DISC.forEach(([x,z],i)=>{const n=DISC[Math.min(N-1,i+1)],o=DISC[Math.max(0,i-1)],l=hyp(n[0]-o[0],n[1]-o[1]),g=(a,b)=>K.ground(x+a,z+b),e=R;A.pic.P.setXYZW(i,x,(g(e,0)+g(-e,0)+g(0,e)+g(0,-e))/4+(z>418&&z<509?0.047:0.024),z,i*1.7);A.pic.X.setXYZ(i,H,clamp((g(e,0)-g(-e,0))/2/e,-0.12,0.12)*H,0);A.pic.Y.setXYZ(i,0,clamp((g(0,-e)-g(0,e))/2/e,-0.12,0.12)*H,-H);A.pic.k(i,(n[0]-o[0])/l,(n[1]-o[1])/l,99,1);});A.pic.flush();grp.add(A.pic.m);
+  A.pic=new Pics(N,FRAG,{uFg:FOG},'youville-discs');DISC.forEach(([x,z],i)=>{const n=DISC[Math.min(N-1,i+1)],o=DISC[Math.max(0,i-1)],l=hyp(n[0]-o[0],n[1]-o[1]),g=(a,b)=>K.ground(x+a,z+b),e=R;A.pic.P.setXYZW(i,x,(g(e,0)+g(-e,0)+g(0,e)+g(0,-e))/4+(z>418&&z<509?0.047:0.024),z,i*1.7);A.pic.X.setXYZ(i,H,clamp((g(e,0)-g(-e,0))/2/e,-0.12,0.12)*H,0);A.pic.Y.setXYZ(i,0,clamp((g(0,-e)-g(0,e))/2/e,-0.12,0.12)*H,-H);A.pic.k(i,(n[0]-o[0])/l,(n[1]-o[1])/l,99,1);});A.pic.flush();grp.add(A.pic.m);
   const wear=(top,leg,o={})=>fl=>{fl.pal[1]=top;fl.pal[2]=o.hem??top;fl.pal[3]=fl.pal[4]=o.sl??top;fl.pal[6]=fl.pal[7]=leg;fl.pal[8]=o.shoe??0x1c1a1a;fl.pat=0;if(o.hat)fl.hp=[(fl.hp||[0x2a1e18])[0],o.hat,o.hat];};
   const HR=(a,b)=>K.inHours(CLK.h,a,b),dry=()=>S.weather!=='rain'&&S.weather!=='storm',VC=['look','nod','photo','idle','point','lookUp','idle2'];
   A.museum=new Troop([[187.5,190],[184,195.2],[178.3,203.6],[172.4,213.6],[168.5,220],[162.2,229],[158.5,235]],[13,12,11,10],{sp:0.85,gap:0.85,lat:0.45,ring:1.62,ang:2.5,stay:13,lead:['point','talk','present','talk2'],clips:VC,when:()=>HR(10,17)&&dry(),who:[{kit:'woman',seed:12401,hat:'n',clips:VC.concat(['present','talk','talk2']),dress:wear(0x1f6f78,0x2a2d3a,{hem:0x18565e})},{kit:'man',seed:12403,hat:'bucket',clips:VC},{kit:'casual',seed:12405,hat:'n',clips:VC},{kit:'woman',seed:12407,hat:'beret',clips:VC},{kit:'man',seed:12409,hat:'cap',clips:VC},{kit:'casual',seed:12411,hat:'n',clips:VC}]});
@@ -99,7 +100,7 @@ function build(){A={on:null,t:0,s:0,near:0,stops:[],open:null,P:{}};const grp=A.
 
 // ---------------------------------------------------------------- once a frame
 function setOn(v){A.on=v;A.grp.visible=v;A.gl.i=0;if(!v){lunch(false);A.museum.hide();A.school.hide();}else A.t=0;}
-export function updateYouville(dt){if(err>3)return;try{if(!A&&!K.ready())return;const cx=camera.position.x,cz=camera.position.z,d=inside(cx,cz);
+export function updateYouville(dt){if(err>3)return;FOG.value=S.fogN||0;try{if(!A&&!K.ready())return;const cx=camera.position.x,cz=camera.position.z,d=inside(cx,cz);
     if(!A){if(d>85||S.noAlive||S.indoor)return;err=9;build();err=0;}const v=!S.noAlive&&!S.indoor&&d<75;if(v!==A.on)setOn(v);if(!v)return;K.tickU(dt);A.t+=dt;
     /* the boat, and the disc she is by */const t=(uTime.value+OFF)%PERIOD;let bi=-1,bd=1e9;for(let i=0;i<N;i++){const u=(t-T0[i])/PASS,on=u>-0.05&&u<1.05,o=A.pic.K;if(on||o.getZ(i)<90){o.setZ(i,on?(u-0.5)*3.6:99);o.needsUpdate=true;if(on&&A.pp!==i&&u>0.3){A.pp=i;snd('paper',DISC[i][0],DISC[i][1],{vol:0.05,range:8,lp:1200});}}const q=hyp(K.dog.pos.x-DISC[i][0],K.dog.pos.z-DISC[i][1]);if(q<bd){bd=q;bi=i;}}
     /* the river: only right by the glass */{const [x,z]=DISC[bi];A.gl.x=x;A.gl.z=z;A.gl.y=A.pic.P.getY(bi)+0.5;A.gl.i=A.gl.i0*K.U.uGl.value*clamp(1.4-bd/22,0,1);A.s-=dt;if(bd<9&&A.s<0){A.s=1.7+Math.random()*0.5;snd('lap',x,z,{vol:0.34*clamp(1.2-bd/8,0,1),range:15,lp:520,rate:0.72+Math.random()*0.12});if(Math.random()<0.5)snd('pour',x,z,{vol:0.10*clamp(1.2-bd/8,0,1),range:15,lp:380,rate:0.55,dur:2.4});}}

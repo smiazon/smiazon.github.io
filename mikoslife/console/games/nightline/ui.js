@@ -10,6 +10,7 @@ import { startFree, startSpot } from './free.js';
 import { fitted, fitPart, seasonDone } from './career.js';
 import { endSession } from './drive.js';
 import { beginEnding } from './ending.js';
+import { INK, PAPER, PLATE, road, wee } from './hand.js';
 
 const $ = (id) => document.getElementById(id), el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; if (tag === 'button') { e.type = 'button'; e.tabIndex = -1; } return e; };
 export const SCREENS = ['home', 'setup', 'garage', 'options', 'pause', 'results', 'ending'];
@@ -50,18 +51,16 @@ export function drawRoute(cv, R, o = {}) {
   const d = Math.min(2, devicePixelRatio || 1), w = cv.width = Math.max(2, cv.clientWidth * d), h = cv.height = Math.max(2, cv.clientHeight * d), x = cv.getContext('2d'); let a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < R.n; i++) { a = Math.min(a, R.x[i]); b = Math.max(b, R.x[i]); c = Math.min(c, R.z[i]); e = Math.max(e, R.z[i]); }
   const big = o.big, foot = big ? h * 0.17 : 0, m = big ? 26 * d : 7 * d, k = Math.min((w - 2 * m) / Math.max(60, b - a), (h - foot - 2 * m) / Math.max(60, e - c)), X = (v) => w / 2 - (v - (a + b) / 2) * k, Y = (v) => (h - foot) / 2 - (v - (c + e) / 2) * k; x.lineJoin = x.lineCap = 'round'; const line = () => { x.beginPath(); for (let i = 0; i < R.n; i++) i ? x.lineTo(X(R.x[i]), Y(R.z[i])) : x.moveTo(X(R.x[i]), Y(R.z[i])); if (R.closed) x.closePath(); x.stroke(); };
   if (!big) { x.strokeStyle = o.color || '#fff'; x.lineWidth = 3.4 * d; line(); return; }
-  const lw = Math.max(9 * d, Math.min(17 * d, R.w[0] * k * 1.25)); x.strokeStyle = '#141016'; x.lineWidth = lw + 7 * d; line(); x.strokeStyle = '#efe8d8'; x.lineWidth = lw; line();
-  // kerbs where it bends, the way it really is painted
-  for (let i = 0; i < R.n; i += 3) if (Math.abs(R.k[i]) > 0.009) { const s = R.k[i] > 0 ? 1 : -1, q = lw / 2 / k + 1.5; x.fillStyle = '#ff4a1c'; x.fillRect(X(R.x[i] - R.tz[i] * q * s) - 1.6 * d, Y(R.z[i] + R.tx[i] * q * s) - 1.6 * d, 3.2 * d, 3.2 * d); }
-  const nx = -R.tz[0], nz = R.tx[0], q = lw / k * 1.1; x.strokeStyle = '#ff4a1c'; x.lineWidth = 6 * d; x.lineCap = 'butt'; x.beginPath(); x.moveTo(X(R.x[0] - nx * q), Y(R.z[0] - nz * q)); x.lineTo(X(R.x[0] + nx * q), Y(R.z[0] + nz * q)); x.stroke();
-  { const j = R.id(Math.round(60 / R.step)), p = [X(R.x[j]), Y(R.z[j])], an = Math.atan2(-R.tz[j], -R.tx[j]); x.save(); x.translate(...p); x.rotate(an); x.fillStyle = '#ff4a1c'; const z = lw * 0.62; x.beginPath(); x.moveTo(z, 0); x.lineTo(-z * 0.7, z * 0.72); x.lineTo(-z * 0.25, 0); x.lineTo(-z * 0.7, -z * 0.72); x.closePath(); x.fill(); x.restore(); }
+  const lw = Math.max(10 * d, Math.min(19 * d, R.w[0] * k * 1.35)), P = new Path2D(); for (let i = 0; i < R.n; i += 2) i ? P.lineTo(X(R.x[i]), Y(R.z[i])) : P.moveTo(X(R.x[i]), Y(R.z[i])); if (R.closed) P.closePath(); road(x, P, lw, 0, { rim: PLATE });
+  const nx = -R.tz[0], nz = R.tx[0], q = lw / k * 0.95; x.strokeStyle = PAPER; x.lineWidth = 5 * d; x.lineCap = 'round'; x.beginPath(); x.moveTo(X(R.x[0] - nx * q), Y(R.z[0] - nz * q)); x.lineTo(X(R.x[0] + nx * q), Y(R.z[0] + nz * q)); x.stroke();
+  { const j = R.id(Math.round(Math.max(60, lw * 2.4 / k) / R.step)); wee(x, X(R.x[j]), Y(R.z[j]), lw * 1.75, Math.atan2(-R.tz[j], -R.tx[j])); }
   // the climb and the drop
-  let lo = 1e9, hi = -1e9; for (const v of R.y) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const fy = h - 6 * d; x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.moveTo(m, fy); for (let i = 0; i < R.n; i += 3) x.lineTo(m + (w - 2 * m) * i / R.n, fy - 3 * d - (R.y[i] - lo) / Math.max(12, hi - lo) * foot * 0.7); x.lineTo(w - m, fy); x.fill(); o.rise = hi - lo;
+  let lo = 1e9, hi = -1e9; for (const v of R.y) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const fy = h - 6 * d; x.fillStyle = 'rgba(255,233,194,.2)'; x.beginPath(); x.moveTo(m, fy); for (let i = 0; i < R.n; i += 3) x.lineTo(m + (w - 2 * m) * i / R.n, fy - 3 * d - (R.y[i] - lo) / Math.max(12, hi - lo) * foot * 0.7); x.lineTo(w - m, fy); x.fill(); o.rise = hi - lo;
 }
 export function setup(focus) {
   show('setup'); const p = G.save.pick, S = $('setup'), cfg = () => ({ ...p }); S.innerHTML = ''; const cols = el('div', 'cols'), L = el('div', 'lft'), Rr = el('div', 'rgt'); S.append(el('h1', '', 'Race'), cols); cols.append(L, Rr); if (!MAPS.some((m) => m.id === p.map)) p.map = 'city'; p.route = Math.min(p.route || 0, CITY_ROUTES.length - 1);
   const maps = el('div', 'cards'), routes = el('div', 'cards routes'), routes2 = el('div', 'cards routes'), big = el('canvas'), facts = el('div', 'facts'), blurb = el('div', 'blurb'); L.append(maps, routes); Rr.append(big, facts, blurb); const city = () => p.map === 'city';
-  const card = (box, name, c, on, ok) => { const e = el('button', 'card', `<canvas></canvas><span${name.length > 15 ? ' class="long"' : ''}>${name}</span>`); box.append(e); return { el: e, c, cur: on, on: () => { if (!on()) { ok(); fresh(); } }, ok: () => { ui.menu.r = rows.length - 1; ui.menu.c = 0; ui.menu.mark(); }, draw() { e.classList.toggle('on', on()); drawRoute(e.querySelector('canvas'), routeOf(c()), { color: on() ? '#141016' : '#efe8d8' }); } }; };
+  const card = (box, name, c, on, ok) => { const e = el('button', 'card', `<canvas></canvas><span${name.length > 15 ? ' class="long xl"' : name.length > 13 ? ' class="long"' : ''}>${name}</span>`); box.append(e); return { el: e, c, cur: on, on: () => { if (!on()) { ok(); fresh(); } }, ok: () => { ui.menu.r = rows.length - 1; ui.menu.c = 0; ui.menu.mark(); }, draw() { e.classList.toggle('on', on()); drawRoute(e.querySelector('canvas'), routeOf(c()), { color: on() ? INK : PAPER }); } }; };
   const M = MAPS.map((m) => card(maps, m.name, () => (m.id === 'city' ? { map: 'city', route: p.route, rev: false } : { map: m.id, rev: false }), () => p.map === m.id, () => { p.map = m.id; if (m.id !== 'city') { p.laps = TRACKS[m.id].laps; p.rev = false; } build(); }));
   let rows = [], items = [], RT = [];
   const again = () => { const r = ui.menu.r, c = ui.menu.c; ui.menu = new Nav(rows, () => G.setState('home', 'race'), r, c); };

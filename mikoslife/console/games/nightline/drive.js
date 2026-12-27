@@ -19,7 +19,7 @@ export function makeRacer(spec, look, opts = {}) {
   if (had) { model = had; pool.delete(key); model.setLook(look); } else model = buildCar(spec, look, G.world.env, { layer: 1, beams: G.beamMat, simple: !!opts.rival });
   model.root.visible = true; G.scene.add(model.root);
   const car = new Car(spec, model), trails = [0, 1].map(() => new Trail(G.scene, 0xff1420, 30, 0.07));
-  return { key, car, model, trails, isPlayer: !opts.rival, rival: opts.rival || null, name: opts.rival ? opts.rival.name : 'You', color: opts.rival ? RIVAL_COLORS[opts.rival.id] : '#e8912a', lastRear: [null, null], rear: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }] };
+  return { key, car, model, trails, isPlayer: !opts.rival, rival: opts.rival || null, name: opts.rival ? opts.rival.name : 'You', color: opts.rival ? RIVAL_COLORS[opts.rival.id] : '#ff3d6e', lastRear: [null, null], rear: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }] };
 }
 export function dropRacer(r) { G.scene.remove(r.model.root); r.trails.forEach((t) => t.dispose(G.scene)); const old = pool.get(r.key); if (old && old !== r.model) old.dispose(); pool.set(r.key, r.model); }
 export function clearPool() { for (const m of pool.values()) m.dispose(); pool.clear(); }

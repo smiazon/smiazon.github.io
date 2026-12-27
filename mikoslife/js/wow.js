@@ -79,7 +79,7 @@ export const SKYU={uMoonAz:{value:3.3},uReal:{value:0}};/* main.js sky: the auro
 export function skyTick(nightSky,clear){const pxH=view.H;if(!MOON)return true;SKYU.uMoonAz.value=3.3;SKYU.uReal.value=0;if(!WOW.on||!WOW.sky){STARS.visible=false;if(MOON.material.map!==SKY.oldMap){MDIR.copy(SKY.base);MOON.material.map=SKY.oldMap;MOON.material.needsUpdate=true;HALO.scale.setScalar(1);SKY.tp=-1e9;mDone='';}return true;}
   const now=Date.now()+SKY.off;if(Math.abs(now-SKY.t)>2000){SKY.t=now;skyAt(now);placeStars();MDIR.copy(SKY.dir);}
   if(Math.abs(now-SKY.tp)>60000){SKY.tp=now;paintMoon();}
-  STARS.visible=nightSky;STU.uA.value=nightSky?lerp(0.15,1,clamp((clear-0.2)/0.8,0,1)):0;STU.uPx.value=clamp((pxH||600)/600,0.6,3);
+  STARS.visible=nightSky;STU.uA.value=nightSky?lerp(0.15,1,clamp((clear-0.2)/0.8,0,1))*clamp((clear+0.6)/0.7,0,1):0;/* (below 0.1: fog, no star at all) */STU.uPx.value=clamp((pxH||600)/600,0.6,3);
   if(HALO)HALO.scale.setScalar(0.45+0.55*SKY.frac);SKYU.uReal.value=nightSky?1:0;if(SKY.up&&SKY.dir.y>0.03)SKYU.uMoonAz.value=Math.atan2(SKY.dir.x,-SKY.dir.z)+0.66;/* (the curtain sat 0.66 rad right of the old fixed moon: it keeps that place by the real one) */return SKY.up;}
 
 // ---------------------------------------------------------------- the hour, rung
@@ -376,7 +376,7 @@ function showInit(){SHOW.init=true;/* the façade's front, measured with the cam
   {const k=new THREE.Mesh(new THREE.PlaneGeometry(W+6,H),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));k.position.set(c[0]+nx*0.4,y0+H/2,c[1]+nz*0.4);k.rotation.y=Math.atan2(nx,nz);k.visible=false;k.frustumCulled=false;scene.add(k);
     (SIGNMASK.x||(SIGNMASK.x=[])).push(k);if(SIGNMASK.m&&!SIGNMASK.m.includes(k))SIGNMASK.m.push(k);SHOW.k=k;}SHOW.U=U;SHOW.c=c;SHOW.n=[nx,nz];}
 function basilica(dt){if(!SHOW.init)showInit();if(!SHOW.m)return;{const sh=WOW.show&&WOW.showOn();if(sh!==SHOW.sig){const was=SHOW.sig;SHOW.sig=sh;if(was!==undefined)sigEmit('event',{x:SHOW.c[0],z:SHOW.c[1],id:'basilica-show',on:sh,loud:0.6,range:700,src:'basilica'});}}/* (Step 4 signals: the show starts and ends) */const fr=(camera.position.x-SHOW.c[0])*SHOW.n[0]+(camera.position.z-SHOW.c[1])*SHOW.n[1];const on=WOW.show&&!S.indoor&&!VIBE.day&&WOW.showOn()&&fr>8&&Math.hypot(SHOW.c[0]-camera.position.x,SHOW.c[1]-camera.position.z)<700;/* (from in front of it only: seen from behind or the side the plane's light would fall on the wrong walls) */
-  SHOW.U.uK.value=damp(SHOW.U.uK.value,on?1:0,0.6,dt);SHOW.m.visible=SHOW.U.uK.value>0.01;if(SHOW.k)SHOW.k.visible=SHOW.m.visible;}
+  SHOW.U.uK.value=damp(SHOW.U.uK.value,on?1:0,0.6,dt);SHOW.m.visible=SHOW.U.uK.value>0.01;if(SHOW.k)SHOW.k.visible=SHOW.U.uK.value>0.5;}/* (its own colours once it is bright: while it comes up the look keeps the stone) */
 
 export function updateWow(dt,T){if(!WOW.on){LSH.count=0;if(WET.set!==0){WET.set=0;mikoWet(0);}wowOff();return;}const t0=performance.now();const dog=A.dog;
   dog.hearCd=Math.max(0,(dog.hearCd||0)-dt);if(WOW.hear)hearQ();if(WOW.bells)bells(dt);lampShadows();breath(dt);wet(dt,T);idle(dt);

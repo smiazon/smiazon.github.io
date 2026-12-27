@@ -94,7 +94,7 @@ export function propMat(o={}){const N=o.bones||0,bas=!!o.basic,m=bas?new THREE.M
       ${bas?'':`float up=smoothstep(0.55,0.85,vWq.w)*step(-0.5,-abs(vE));diffuseColor.rgb*=1.0-0.3*uWt*(0.4+0.6*up);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.80,0.84,0.90),up*clamp(uSn*1.2,0.0,0.94));`}}`)
       .replace(bas?'#include <opaque_fragment>':'#include <emissivemap_fragment>',bas?'outgoingLight*=1.0+abs(vE);\n#include <opaque_fragment>':'#include <emissivemap_fragment>\nif(vE!=0.0)totalEmissiveRadiance+=diffuseColor.rgb*(vE>0.0?vE*uGl:-vE);');};
   m.customProgramCacheKey=()=>`streetkit|${N}|${bas?1:0}|${o.count?1:0}`;return m;}
-export function propMesh(B,o={}){const g=B.geo(),m=new THREE.Mesh(g,propMat(o));m.matrixAutoUpdate=false;m.receiveShadow=true;m.name=o.name||'street';if(o.bones){m.frustumCulled=false;m.userData.noSun=true;camIgnore(m);}else g.computeBoundingSphere();return m;}
+export function propMesh(B,o={}){const g=B.geo(),m=new THREE.Mesh(g,propMat(o));m.matrixAutoUpdate=false;m.receiveShadow=true;m.name=o.name||'street';if(o.bones){m.frustumCulled=false;m.userData.noSun=m.userData.noTiny=true;/* (its parts are moved by the card: where it is cannot be read off its box) */camIgnore(m);}else g.computeBoundingSphere();return m;}
 
 // ---------------------------------------------------------------- the picture sheet, on the card only
 const _p2=new THREE.Vector2(),SRC=new Map();

@@ -162,6 +162,9 @@ scene.updateMatrixWorld=function(force){if(this.matrixAutoUpdate)this.updateMatr
 scene.matrixAutoUpdate=false;
 export const FOG_COL=new THREE.Color(0.075,0.088,0.11);// cold winter haze
 scene.fog=new THREE.FogExp2(FOG_COL,S.fogBase);
+/* what only adds light fades to nothing in the fog, not to the fog's colour (2026-12-27: on a foggy night a beam came out as a white slab) */
+{const f=THREE.Material.prototype.setValues;THREE.Material.prototype.setValues=function(v){f.call(this,v);if(v&&v.blending===THREE.AdditiveBlending&&!this.isRawShaderMaterial)this.defines={...(this.defines||{}),MIKO_FOGADD:''};};
+  THREE.ShaderChunk.fog_fragment=THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );','#ifdef MIKO_FOGADD\n\t\tgl_FragColor.rgb *= 1.0 - fogFactor;\n\t#else\n\t\tgl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );\n\t#endif');}
 export const fogD={value:S.fogBase};
 export const camera=new THREE.PerspectiveCamera(62,1,0.05,5200);// far enough for the airliner turning behind Mount Royal
 export const uTime={value:0};

@@ -11,6 +11,7 @@
 //  Runs from story.js's tick (the END.after spot): step() returns true while it has them. Paused out of the flat, in menus, in the dream.
 //  Nothing saved: they just carry on their life where it was. window.__mikoHome: the dev API (force an activity, speed up time).
 // ============================================================================
+import { boxOf, floatAt } from './boxof.js';
 import { THREE, S, camera, solidAt, groundAt } from './core.js';
 import { APT } from './world.js';
 import { HOOK } from './people.js';
@@ -290,8 +291,8 @@ function say(p, txt, life) { const d = bubbleEl(p.who); d.lastChild.textContent 
 function bubbles(dt) { const hide = !LIVE.shown || S.tvFocus || document.body.classList.contains('tvfocus') || document.body.classList.contains('storyend') || document.body.classList.contains('pausemenu') || S.menuOpen;
   for (const who in BUB.els) { const d = BUB.els[who]; if (!d) continue; d._t += dt; const p = PPL[who]; if (hide || d._t > d._life || !p.vis) { d.style.opacity = 0; continue; }
     if (p.b && p.b.slot >= 0 && p.b.hand) { p.b.hand(2, _h); _h.y += 0.32; } else W(p.u, p.y + 1.9, p.v, _h); const far = _h.distanceTo(camera.position); _h.project(camera);
-    if (_h.z > 1 || far > (WALKF && WALKF.on() ? 45 : 14)) { d.style.opacity = 0; continue; } const x = (_h.x * 0.5 + 0.5) * innerWidth, y = (-_h.y * 0.5 + 0.5) * innerHeight, hw = (d.offsetWidth || 240) / 2 + 12;
-    d.style.left = clamp(x, hw, innerWidth - hw) + 'px'; d.style.top = Math.max(80, y) + 'px'; const a = Math.min(1, d._t / 0.3, (d._life - d._t) / 0.5); d.style.opacity = a; d.style.transform = `translate(-50%,-100%) scale(${0.92 + 0.08 * Math.min(1, d._t / 0.3)})`; } }
+    if (_h.z > 1 || far > (WALKF && WALKF.on() ? 45 : 14)) { d.style.opacity = 0; continue; } const x = (_h.x * 0.5 + 0.5) * innerWidth, y = (-_h.y * 0.5 + 0.5) * innerHeight, hw = boxOf(d, 240, 50).w / 2 + 12;
+    const a = Math.min(1, d._t / 0.3, (d._life - d._t) / 0.5); d.style.opacity = a; floatAt(d, clamp(x, hw, innerWidth - hw), Math.max(80, y), ` scale(${(0.92 + 0.08 * Math.min(1, d._t / 0.3)).toFixed(3)})`); } }
 /* a thread of small talk while they sit together: every 5-9 s the next line, the speaker talking, the other nodding or laughing */
 /* (2026-12-13, the owner: more to talk about) the next conversation: the moment's own (tea, TV...) or, as often, a topic one of them brings up.
    Each pool is a shuffled bag: nothing comes round again till the rest of its pool has been said; a topic that comes back takes its next wording */

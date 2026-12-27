@@ -6,6 +6,7 @@
 //  Bonsecours (King Krule and Domo), a pickup basketball game on the pier — and a giant spider web over Rue Saint-Antoine.
 //  Each one builds the first time Miko comes near and hides when he's far.
 // ============================================================================
+import { boxOf, floatAt } from './boxof.js';
 import { SQ } from './shorefix.js';
 import { LEAFY } from './kioskgoods.js';
 import { COURT } from './fairplan.js';
@@ -771,7 +772,7 @@ function updatePet(dt, t) {
     g.position.set(B.x, B.y, B.z); g.rotation.set(0, B.yaw, 0); const br = Math.sin(t * 1.6); U.body.position.y = -0.065; U.body.scale.set(1 + br * 0.025, 1 + br * 0.03, 1); U.head.rotation.set(0.32, 0.25, 0.12);
     for (const e of U.eyes) e.scale.y = 0.004; U.legs.forEach((lg, i) => { lg.rotation.x = i < 2 ? -1.35 : 1.35; }); for (const e of U.ears) e.rotation.x = 1.1; U.tail.rotation.z = 0;
     U.zs.forEach((s, i) => { const k = ((t * 0.35 + i / 3) % 1); s.visible = true; s.position.set(0.05 + k * 0.12 + Math.sin(k * 6) * 0.03, 0.34 + k * 0.45, 0.16); s.scale.setScalar(0.05 + k * 0.08); s.material.opacity = Math.sin(k * PI) * 0.9; });
-    const near = !S.indoor && !S.fly && !PF.on && Math.hypot(dp.x - B.x, dp.z - B.z) < 2.2; petPr.innerHTML = '<b>X</b> wake the piglet'; petPr.style.opacity = near ? 0.92 : 0; return; }
+    const near = !S.indoor && !S.fly && !PF.on && Math.hypot(dp.x - B.x, dp.z - B.z) < 2.2; if (petPr._w !== 1) { petPr._w = 1; petPr.innerHTML = '<b>X</b> wake the piglet'; } petPr.style.opacity = near ? 0.92 : 0; return; }
   for (const e of U.eyes) { const bl = (t % 4.2) > 4.05 ? 0.1 : 1; e.scale.y = 0.029 * bl; }
   U.body.scale.set(1, 1, 1);
   if (PIG.mode === 'wake') { const B = PIG.bed, k = PIG.t; const fx = Math.sin(B.out), fz = Math.cos(B.out);
@@ -801,7 +802,7 @@ function updatePet(dt, t) {
   if (!moving) { PIG.idle += dt; const sn = PIG.idle > 3 ? Math.max(0, Math.sin(t * 0.7)) : 0; U.head.rotation.set(0.35 * sn + Math.sin(t * 9) * 0.03 * sn, Math.sin(t * 0.5) * 0.35 * (1 - sn), 0); }/* idle: looks round, then noses the ground */
   else { PIG.idle = 0; U.head.rotation.set(Math.sin(PIG.gait * 2) * 0.05, 0, 0); }
   PIG.oinkT -= dt; if (PIG.oinkT <= 0) { PIG.oinkT = 14 + Math.random() * 26; oink(PIG.pos.x, PIG.pos.z, 1 + (Math.random() < 0.5)); }
-  const near = !S.indoor && !S.fly && !PF.on && !RESP.on && !PF.cand && Math.hypot(dp.x - PIG.pos.x, dp.z - PIG.pos.z) < 1.4 && dog.speed < 1; petPr.innerHTML = '<b>X</b> nuzzle Truffle'; petPr.style.opacity = near ? 0.92 : 0; }
+  const near = !S.indoor && !S.fly && !PF.on && !RESP.on && !PF.cand && Math.hypot(dp.x - PIG.pos.x, dp.z - PIG.pos.z) < 1.4 && dog.speed < 1; if (petPr._w !== 2) { petPr._w = 2; petPr.innerHTML = '<b>X</b> nuzzle Truffle'; } petPr.style.opacity = near ? 0.92 : 0; }
 
 /* a floating thought bubble: a puffy white cloud with its words on the front and a trail of little puffs, turning to face you, bobbing */
 const BUB_M = new THREE.MeshLambertMaterial({ color: 0xfffaf4, emissive: 0x3a3434 }), BUB_G = new THREE.SphereGeometry(1, 18, 12);
@@ -1610,8 +1611,8 @@ function wstBubbles(dt, on) { while (wstEl.length < 2) { const d = document.crea
   wstEl.forEach((d, i) => { const it = WCALL[i], b = it && it.P.b; if (!ok || !it || b.slot < 0 || b.px === undefined) { d.style.opacity = 0; return; }
     if (d.dataset.txt !== it.txt) { d.lastChild.textContent = it.txt; d.dataset.txt = it.txt; }
     _p.set(b.px, b.py + (it.P.seat ? 1.45 : 2.15) * (b.s || 1), b.pz); const far = _p.distanceTo(camera.position); _p.project(camera); if (_p.z > 1 || far > 60) { d.style.opacity = 0; return; }
-    const x = (_p.x * 0.5 + 0.5) * innerWidth, y = (-_p.y * 0.5 + 0.5) * innerHeight, hw = (d.offsetWidth || 160) / 2 + 12;
-    d.style.left = Math.max(hw, Math.min(innerWidth - hw, x)) + 'px'; d.style.top = Math.max(80, y) + 'px'; d.style.transform = 'translate(-50%,-100%)'; d.style.opacity = Math.max(0, Math.min(1, it.t / 0.25, (it.life - it.t) / 0.4)); }); }
+    const x = (_p.x * 0.5 + 0.5) * innerWidth, y = (-_p.y * 0.5 + 0.5) * innerHeight, hw = boxOf(d, 160, 50).w / 2 + 12;
+    floatAt(d, Math.max(hw, Math.min(innerWidth - hw, x)), Math.max(80, y)); d.style.opacity = Math.max(0, Math.min(1, it.t / 0.25, (it.life - it.t) / 0.4)); }); }
 /* what the crew, the cast and the guard say to Miko (npclife.js's talk: X by anyone) */
 const WLINES = { film: { a: ["We're shooting a western. Yee-haw, I guess.", "It's all plywood. Go round the back and see.", "The tumbleweed is from a garden centre. Shh.", "Coffee's by the barrier. Don't tell the director.", "We lose the light at seven.", "Nice ears. You should be in pictures.", "Take after take. The horse gets it right every time."], m: ["Call time was six. I'm still asleep."], e: ["Last setup of the day. Fingers crossed."] },
   actor: { a: ["I'm the bad guy. I'm very nice in real life.", "Ten paces, then I point. That's the whole part.", "These boots were made for someone else.", "Don't look at the camera. That's my only note.", "Is it lunch yet?"] },

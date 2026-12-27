@@ -18,6 +18,7 @@
 //   reveal {p:[dx,dz], look:'branch', word, goal, label, after}  a thing that scratches and sways: walk up to it and X
 //  Every [dx,dz] is from the quest's own start (q.start), moved onto open ground if it falls on a wall.
 // ============================================================================
+import { boxOf } from './boxof.js';
 import { S, THREE, scene, camera, clamp, damp, SPH, BOX, CYL, CONE, world as coreWorld } from './core.js';
 import { heightAt, maskAt, M } from './world.js';
 import { dog, events, say as bubble } from './actors.js';
@@ -123,7 +124,7 @@ const _v = new THREE.Vector3();
 /* a key cap and a word over a spot in the world (null: none) */
 function prompt(o) { if (!o) { promptEl.style.opacity = 0; return; } _v.set(o.x, o.y, o.z).project(camera); if (_v.z > 1 || Math.abs(_v.x) > 1 || Math.abs(_v.y) > 1) { promptEl.style.opacity = 0; return; }
   const h = `<b>${o.key}</b>${o.word}`; if (promptEl._h !== h) { promptEl._h = h; promptEl.innerHTML = h; }
-  promptEl.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth - promptEl.offsetWidth / 2).toFixed(0)}px,${((-_v.y * 0.5 + 0.5) * innerHeight - 40).toFixed(0)}px)`; promptEl.style.opacity = 1; }
+  promptEl.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth - boxOf(promptEl, 160, 40).w / 2).toFixed(0)}px,${((-_v.y * 0.5 + 0.5) * innerHeight - 40).toFixed(0)}px)`; promptEl.style.opacity = 1; }
 function bump(el, ok) { el.classList.remove('hit', 'miss'); void el.offsetWidth; el.classList.add(ok ? 'hit' : 'miss'); }
 
 // ---------------------------------------------------------------- keys: X while an activity wants it (before the game's own)

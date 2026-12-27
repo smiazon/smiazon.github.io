@@ -1,6 +1,7 @@
 // ============================================================================
 //  MIKO — main: boot, loop, camera, fly-cam, HUD, customization, dev tools, map, métro
 // ============================================================================
+import {boxOf,floatAt} from './boxof.js';
 import {CTL,padMove,runOf} from './controls.js';/* (first: its key listener runs before every other; rebinding, the pad, the access settings) */
 import {en,VIBE,SKY_U,SUN_U,THREE,PI,TAU,R,clamp,lerp,damp,angDiff,V3,_c,S,scene,camera,renderer,canvas,resize,renderFrame,ERAS,compMat,fogD,uTime,
   updateFlicker,updateCull,updateSmallCull,updateLightPool,forHalosNear,HALOS,PSys,glowTex,extraLight,solidAt,groundAt,CULLED,colliders,LIGHTS,flickArr,FIG,setStyle,STYLES,APTU,RAIN_U} from './core.js';
@@ -852,7 +853,7 @@ function updateTalk(dt){const L=A.talk;while(talkEls.length<L.length){const d=do
   talkEls.forEach((d,i)=>{const it=L[i];if(!it||S.cine||S.indoor||wait){d.style.opacity=0;return;}if(d.dataset.txt!==it.txt){d.innerHTML='<b class="who"></b><span class="say"></span>';d.firstChild.textContent=who(it.p);d.lastChild.textContent=it.txt;d.dataset.txt=it.txt;d.classList.toggle('beast',!!it.p.beast);d.classList.toggle('half',!!it.half);}
     const p=it.p.pos;_tv.set(p.x,p.y+1.95*(it.p.h||1)+0.35,p.z);const far=_tv.distanceTo(camera.position);_tv.project(camera);
     if(_tv.z>1||far>45){d.style.opacity=0;return;}const x=(_tv.x*0.5+0.5)*innerWidth,y=(-_tv.y*0.5+0.5)*innerHeight;
-    const hw=(d.offsetWidth||300)/2+12;const mmr=y-(d.offsetHeight||60)<320&&!document.body.classList.contains('rest-mm')&&!document.body.classList.contains('nohud')&&$('minimap')?$('minimap').offsetWidth+40:0;/* (nor over the mini map while it is up) */d.style.left=Math.max(hw,Math.min(innerWidth-hw-mmr,x))+'px';d.style.top=Math.max(Q.touch?130:80,y+talkPool*34)+'px'/* (clear of the touch buttons) */;const left=it.life-it.t,go=left<(it.fast?0.75:1.5);d.classList.toggle('gone',go);d.style.setProperty('--gt',it.fast?'.7s':'1.4s');d.style.setProperty('--pl',talkPool.toFixed(2));d.style.opacity=Math.min(1,it.t/0.3);d.style.transform='translate(-50%,-100%)';});}
+    const bx=boxOf(d,300,60),hw=bx.w/2+12;const mmr=y-bx.h<320&&!document.body.classList.contains('rest-mm')&&!document.body.classList.contains('nohud')&&$('minimap')?boxOf($('minimap'),180,180).w+40:0;/* (nor over the mini map while it is up) */floatAt(d,Math.max(hw,Math.min(innerWidth-hw-mmr,x)),Math.max(Q.touch?130:80,y+talkPool*34)/* (clear of the touch buttons) */);const left=it.life-it.t,go=left<(it.fast?0.75:1.5);d.classList.toggle('gone',go);const gt=it.fast?'.7s':'1.4s',pl=(Math.round(talkPool*8)/8).toString();if(d._gt!==gt)d.style.setProperty('--gt',d._gt=gt);if(d._pl!==pl)d.style.setProperty('--pl',d._pl=pl);/* (in eighths: every step sets the letters again, the page's own ease runs between them) */d.style.opacity=Math.min(1,it.t/0.3);});}
 function toggleFly(){S.fly=!S.fly;window.__mikoFly=S.fly;if(S.fly){fly.pos.copy(camera.position);fly.yaw=camYaw+PI;fly.pitch=-0.25;showMode('Flying');}else showMode('Walking');}
 function dropMiko(){const x=fly.pos.x,z=fly.pos.z;teleport(x,z);}
 let timeScale=1;
@@ -880,7 +881,11 @@ const CAMH={d:3,h:[],lift:0,want:0,k:0},_dl=new V3(),_cr=new V3(),_cu=new V3(),_
 const doorShut=(x,z)=>{if(!S.indoor)return false;const P=Wm.APT;if(!P||!P.toLocal)return false;const [u,v]=P.toLocal(x,z);return v<0.3&&v>-3&&u>2.25&&u<3.5;};
 /* (2026-12-24: under the Mill bridge there are two floors: the camera keeps to the one it is on, world.js LOW) */
 const camFloor=(x,z,y)=>{for(const b of Wm.LOW)if(x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)return heightAt(x,z,y);return heightAt(x,z);};
-function camRoom(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+dir.x*s,py=p.y+dir.y*s,pz=p.z+dir.z*s;if(py<camFloor(px,pz,py)+0.08||solidAt(px,pz,py,0.14)||doorShut(px,pz)||(S.mikoFly&&Wm.bldSolid(px,pz,py))){d=Math.max(0.3,s-0.15);break;}}/* (round 5: in the air, every drawn building solid to the camera too, its roof as well: world.js bldSolid) */
+/* (2026-12-27) standing still, the same look gets the same answer: asked again only every tenth frame (a door may have moved), 1 ms saved in the narrow streets */
+const CRM=Array.from({length:16},()=>({x:1e9,y:0,z:0,a:0,b:0,c:0,m:0,f:0,d:0}));let crmI=0;
+function camRoom(p,dir,max){for(const q of CRM)if(frame-q.f<10&&Math.abs(q.x-p.x)<0.002&&Math.abs(q.y-p.y)<0.002&&Math.abs(q.z-p.z)<0.002&&Math.abs(q.a-dir.x)<0.0006&&Math.abs(q.b-dir.y)<0.0006&&Math.abs(q.c-dir.z)<0.0006&&Math.abs(q.m-max)<0.002)return q.d;
+  const d=camRoom0(p,dir,max),q=CRM[crmI=(crmI+1)&15];q.x=p.x;q.y=p.y;q.z=p.z;q.a=dir.x;q.b=dir.y;q.c=dir.z;q.m=max;q.f=frame;q.d=d;return d;}
+function camRoom0(p,dir,max){let d=max;for(let s=0.2;s<=max;s+=0.1){const px=p.x+dir.x*s,py=p.y+dir.y*s,pz=p.z+dir.z*s;if(py<camFloor(px,pz,py)+0.08||solidAt(px,pz,py,0.14)||doorShut(px,pz)||(S.mikoFly&&Wm.bldSolid(px,pz,py))){d=Math.max(0.3,s-0.15);break;}}/* (round 5: in the air, every drawn building solid to the camera too, its roof as well: world.js bldSolid) */
   if(camColReady()){_cu.set(-dir.z,0,dir.x).normalize();_cv.crossVectors(dir,_cu).normalize();
     for(let k=0;k<5;k++){const a=k*1.5708,r=k===4?0:CAM_R;_cr.copy(dir).multiplyScalar(max).addScaledVector(_cu,Math.cos(a)*r).addScaledVector(_cv,Math.sin(a)*r);const L=_cr.length();_cr.divideScalar(L);/* (a cone: from Miko out to the lens's rim) */
       const h=camClear(p.x,p.y,p.z,_cr.x,_cr.y,_cr.z,L+CAM_GAP);if(h<L+CAM_GAP)d=Math.min(d,Math.max(0.3,h*(max/L)-CAM_GAP));}}

@@ -1,0 +1,6 @@
+/* how big a page element is, without asking the page for it (2026-12-27: the floating words asked offsetWidth every frame while anyone spoke, and each
+   ask laid the whole page out again: 4 ms a frame). The browser tells the size when it changes; until the first word of it, the guess is used. */
+const BOX = new WeakMap(), RO = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(L => { for (const e of L) { const b = BOX.get(e.target), s = e.borderBoxSize && e.borderBoxSize[0]; if (b) { b.w = s ? s.inlineSize : e.contentRect.width; b.h = s ? s.blockSize : e.contentRect.height; } } });
+export function boxOf(el, w = 0, h = 0) { let b = BOX.get(el); if (!b) { BOX.set(el, b = { w: 0, h: 0 }); if (RO) RO.observe(el); } if (!RO) { b.w = el.offsetWidth; b.h = el.offsetHeight; } return b.w ? b : { w, h }; }
+/* put a floating line at x, y: moved by the graphics chip, so neither the page nor its ink is drawn again; written only when it has moved */
+export function floatAt(el, x, y, more = '') { const t = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%)${more}`; if (el._ft !== t) { if (!el._ft) { el.style.left = el.style.top = '0'; el.style.willChange = 'transform'; } el._ft = t; el.style.transform = t; } }

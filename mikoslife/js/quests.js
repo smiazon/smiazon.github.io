@@ -9,6 +9,7 @@
 //  main.js hooks: S.questTick (the loop), S.questMini (the mini map), S.questMap (the map's overlay). Saved in miko.quests.v1.
 //  Rewards go through js/inventory.js give(id) only.
 // ============================================================================
+import { boxOf } from './boxof.js';
 import { S, THREE, scene, camera, clamp, damp, CYL, SPH, BOX } from './core.js';
 import { cardURL } from './cardarrow.js';
 import { heightAt, maskAt, M } from './world.js';
@@ -328,12 +329,14 @@ function tickCall(dt) {
   if (CALL.q.auto && d < 7) { const q = CALL.q; callEl.style.opacity = 0; CALL.f = null; CALL.q = null; hop(f.n.id); runQuest(q); return; }
   const close = d < 3.6 + f.s; callEl.classList.toggle('near', close); callEl.querySelector('.k b').textContent = useKey();
   /* where it is on the screen, or the edge on its side (behind her: the bottom) */
-  _s.set(f.x, headY(f) + 0.25, f.z).project(camera); const W = innerWidth, H = innerHeight, bw = callEl.offsetWidth || 220, bh = callEl.offsetHeight || 70, m = 18;
+  _s.set(f.x, headY(f) + 0.25, f.z).project(camera); const W = innerWidth, H = innerHeight, _bx = boxOf(callEl, 220, 70), bw = _bx.w, bh = _bx.h, m = 18;
   let x, y, ar = 'b'; const front = _s.z < 1 && Math.abs(_s.x) < 1.1 && Math.abs(_s.y) < 1.1;
   if (front) { x = (_s.x * 0.5 + 0.5) * W - bw / 2; y = (-_s.y * 0.5 + 0.5) * H - bh - 16; }
   else { camera.getWorldDirection(_f); const rx = -_f.z, rz = _f.x; const dx = f.x - camera.position.x, dz = f.z - camera.position.z; const side = dx * rx + dz * rz, fwd = dx * _f.x + dz * _f.z;
     const a = Math.atan2(side, fwd); if (Math.abs(a) > 2.3) { x = W / 2 - bw / 2 + Math.sin(a) * W * 0.25; y = H - bh - m - 70; ar = 'd'; } else if (a > 0) { x = W - bw - m; y = H * 0.42 - bh / 2; ar = 'r'; } else { x = m; y = H * 0.42 - bh / 2; ar = 'l'; } }
   x = clamp(x, m, W - bw - m); y = clamp(y, m + 40, H - bh - m);
+  { const mm = document.getElementById('minimap'), b = document.body.classList;/* (2026-12-27: never over the mini map or the street's plate under it: it stands to their left) */
+    if (mm && !b.contains('rest-mm') && !b.contains('nohud')) { const q = boxOf(mm, 180, 180), st = document.getElementById('street'), sb = st ? boxOf(st, 180, 40) : { w: 0, h: 0 }; if (y < q.h + sb.h + 48) x = Math.max(m, Math.min(x, W - bw - Math.max(q.w, sb.w) - 44)); } }
   const lx = callEl._x === undefined ? x : damp(callEl._x, x, 10, dt), ly = callEl._y === undefined ? y : damp(callEl._y, y, 10, dt); callEl._x = lx; callEl._y = ly;
   callEl.style.transform = `translate(${lx.toFixed(1)}px,${ly.toFixed(1)}px)`; callEl.style.opacity = S.cine ? 0 : 1;
   const A = callEl.querySelector('.ar'); A.style.left = ar === 'r' ? (bw - 6) + 'px' : ar === 'l' ? '-6px' : (bw / 2 - 6) + 'px'; A.style.top = ar === 'r' || ar === 'l' ? (bh / 2 - 6) + 'px' : ar === 'd' ? (bh - 6) + 'px' : (bh - 6) + 'px';

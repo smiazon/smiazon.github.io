@@ -1,6 +1,8 @@
 // The ball: gravity, bounce, roll, curl, posts and nets. No walls: past a line it is out, and the match decides what that means.
 import { L, W, HL, GOAL, WALLS, EDGE_X, EDGE_Z } from './pitch.js';
-export const R = 0.115, G = 9.81;
+export const R = 0.115, G = 9.81, DRAG = 0.0078; // the harder it is hit the more the air holds it back
+/** how fast it has to leave to be D metres away after T seconds */
+export const fly = (D, T) => (Math.exp(DRAG * D) - 1) / (DRAG * Math.max(0.05, T));
 export class Ball {
   constructor(phys) { this.ph = phys; this.x = this.z = 0; this.y = R; this.vx = this.vy = this.vz = 0; this.sp = 0; this.q = { x: 0, y: 0, z: 0, w: 1 }; this.owner = null; this.last = null; this.hits = []; this.path = new Float32Array(45 * 4); this.pathT = -1; this.freeze = false; this.guide = null; this.hot = 0; }
   place(x, z) { this.x = x; this.z = z; this.y = R; this.vx = this.vy = this.vz = this.sp = 0; this.owner = null; this.to = null; this.shot = null; this.inNet = 0; this.pathT = -1; this.guide = null; this.hot = 0; }
@@ -9,7 +11,7 @@ export class Ball {
   /** one step of flight or roll, on any object with x y z vx vy vz sp */
   step(b, dt) {
     if (b.sp && b.y > R + 0.03) { const k = b.sp * dt; const vx = b.vx; b.vx -= b.vz * k; b.vz += vx * k; } b.sp *= 1 - 0.55 * dt;
-    b.vx *= 1 - 0.11 * dt; b.vz *= 1 - 0.11 * dt; b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; let hit = 0;
+    const air = b.y > R + 0.03 ? DRAG * Math.hypot(b.vx, b.vy, b.vz) : 0.11; b.vx *= 1 - air * dt; b.vz *= 1 - air * dt; b.vy -= G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; let hit = 0;
     if (b.y < R) { b.y = R; if (b.vy < -0.9) { hit = -b.vy; b.vy = -b.vy * this.ph.bounce; b.vx *= 0.86; b.vz *= 0.86; } else b.vy = 0; }
     if (WALLS) { // the boards, and the net above them: nothing leaves
       const zz = W / 2 - R, xx = HL - R; if (Math.abs(b.z) > zz) { const s = Math.sign(b.z); if (b.vz * s > 0) { if (b === this && b.vz * s > 2) this.hits.push(['wall', b.vz * s]); b.vz *= -0.7; b.vx *= 0.92; b.sp = 0; } b.z = s * zz; }

@@ -4,7 +4,7 @@
 // Heads come from a sheet baked before the match (bake), or, for one or two stars at a time, from a sharp sheet redrawn as they turn.
 import * as THREE from 'three';
 import { SPECIES, coatOf, drawHead, shade, INK, useSolid } from './head.js';
-import { headImage, tiles } from './solid.js';
+import { headImage, tiles, ask, growOn, busy } from './solid.js';
 import { J, NJ } from './pose.js';
 import { headsFor, body, over, reachSet } from './reach.js';
 import { partSheet } from './doodle.js';
@@ -22,7 +22,7 @@ out vec2 vP; flat out vec4 v1, v2, v3, v4, v5; flat out float vK;
 void main() {
   float r = max(max(i3.x, i3.y), i3.z) + 0.06; vec2 lo, hi; vK = i0.w;
   if (i0.w > 1.5 && i0.w < 2.5) { lo = i1.xy - vec2(i2.w); hi = i1.xy + vec2(i2.w); }
-  else { lo = min(min(i1.xy, i1.zw), min(i2.xy, i2.zw)) - r; hi = max(max(i1.xy, i1.zw), max(i2.xy, i2.zw)) + r; if (i0.w > 4.5 && i0.w < 5.5 || i0.w > 7.5) { lo = i1.xy - r; hi = i1.xy + r; } }
+  else { lo = min(min(i1.xy, i1.zw), min(i2.xy, i2.zw)) - r; hi = max(max(i1.xy, i1.zw), max(i2.xy, i2.zw)) + r; if (i0.w > 4.5 && i0.w < 5.5 || i0.w > 7.5 && i0.w < 8.5) { lo = i1.xy - r; hi = i1.xy + r; } }
   vP = mix(lo, hi, position.xy); v1 = i1; v2 = i2; v3 = i3; v4 = i4; v5 = i5;
   gl_Position = projectionMatrix * vec4(i0.x + vP.x, i0.y + vP.y, i0.z, 1.0); if (i0.w < 5.5 || i0.w > 7.5) { vec4 q = projectionMatrix * vec4(0.0, 0.0, min(i0.z + 0.42, -0.6), 1.0); if (i0.z < -1.2) gl_Position.z = q.z / q.w * gl_Position.w; } // everybody a step nearer in depth only, so the grass never cuts a boot
 }`;
@@ -40,6 +40,9 @@ float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; 
 void main() {
   float px = length(vec2(dFdx(vP.x), dFdy(vP.x))), lw = max(uLine, px * 0.95), d = 1.0, sh = 0.0; vec3 c = vec3(1.0); float hem = 0.0, rr = 0.06, fz = 0.0; vec3 own = vec3(0.0); float ln = 1.0; vec2 off = vec2(0.42, -0.3);
   #define AA(x) clamp(0.5 - (x) / px, 0.0, 1.0)
+  if (vK > 8.5) { // something flat with four corners: paper, cloth, a kite. v5.x: 1 the second colour on one side of the diagonal, 2 in the lower half
+    d = quad(vP, v1.xy, v1.zw, v2.xy, v2.zw) - v3.x; float a = AA(d - lw * 0.5); if (a < 0.01) discard; c = rgb(v4.x); vec2 e = v2.xy - v1.xy; if (v5.x > 1.5) { vec2 m = (v1.xy + v2.zw) * 0.5, k = (v1.zw + v2.xy) * 0.5 - m; if (k.x * (vP.y - m.y) - k.y * (vP.x - m.x) < 0.0) c = rgb(v4.y); } else if (v5.x > 0.5 && e.x * (vP.y - v1.y) - e.y * (vP.x - v1.x) < 0.0) c = rgb(v4.y);
+    c = mix(c * 0.86, INKC, 1.0 - AA(d + lw * 0.7)) ; c *= 1.0 + v5.y; o = vec4(c * uTint * a, a); return; }
   if (vK > 7.5) { // a drawn hand or boot: flat, no light on it. v1 middle and which way is down in the drawing, v2 half its size and its cell
     vec2 q = vP - v1.xy, dn = v1.zw, rt = vec2(-dn.y, dn.x), t = vec2(dot(q, rt) / v2.x, dot(q, dn) / v2.y); if (abs(t.x) > 0.99 || abs(t.y) > 0.99) discard; t = t * 0.5 + 0.5; vec4 m = texture(uParts, vec2((v2.z + t.x) / 8.0, 1.0 - (v2.w + t.y) / 2.0), -0.6); if (m.a < 0.03) discard; m.rgb /= m.a;
     float k = max(1.0 - m.b, 0.02), two = clamp(m.r / k, 0.0, 1.0), lt = clamp(m.g / k / 0.6, 0.45, 1.55); vec3 base = mix(rgb(v4.x), rgb(v4.y), two); base = lt < 1.0 ? base * mix(vec3(0.7, 0.62, 0.8), vec3(1.0), (lt - 0.45) / 0.55) : mix(base, vec3(1.0, 0.98, 0.92), (lt - 1.0) * 0.9); o = vec4(mix(base, INKC, smoothstep(0.25, 0.75, m.b)) * uTint * m.a, m.a); return; }
@@ -67,7 +70,7 @@ void main() {
   } else if (vK < 4.5) { float t; d = cap(vP, v1.xy, v1.zw, v3.x, v3.y, t); rr = mix(v3.x, v3.y, t); c = rgb(v4.x); if (v5.x > 0.0 && vP.y < min(v1.y, v1.w) - v5.x) c = rgb(v4.y); vec2 q = vP + off * v3.x; sh = AA(cap(q, v1.xy, v1.zw, v3.x, v3.y, t));
   } else if (vK < 5.5) { // the ball
     rr = v3.x; vec2 q = (vP - v1.xy) / v3.x; float l = dot(q, q); d = (sqrt(l) - 1.0) * v3.x; vec3 n = vec3(q, sqrt(max(0.0, 1.0 - l))); vec4 qt = v2; n = n + 2.0 * cross(qt.xyz, cross(qt.xyz, n) + qt.w * n); vec3 m = abs(n); const float g = 0.850651, s = 0.525731; float a = max(max(m.y * g + m.x * s, m.z * g + m.y * s), m.x * g + m.z * s); c = mix(rgb(v4.x), rgb(v4.y), AA((0.925 - a) * v3.x)); sh = AA(length(vP - v1.xy + vec2(0.3, -0.34) * v3.x) - v3.x); 
-  } else if (vK < 6.5) { float t1, t2; d = min(cap(vP, v1.xy, v1.zw, v3.x, v3.y, t1), cap(vP, v1.zw, v2.xy, v3.y, v3.z, t2)); float a = clamp(0.5 - d / max(px * 1.2, v5.y), 0.0, 1.0) * v5.x; o = vec4(vec3(0.03, 0.05, 0.09) * a, a); return;
+  } else if (vK < 6.5) { float t1, t2; d = min(min(cap(vP, v1.zw, v2.xy, v3.y, v3.z, t2), min(cap(vP, v1.xy, v4.xy, v3.x, v3.x * 1.25, t1), cap(vP, v4.xy, v1.zw, v3.x * 1.25, v3.y * 0.8, t1))), min(cap(vP, v2.zw, v4.zw, v3.x, v3.x * 1.25, t1), cap(vP, v4.zw, v1.zw, v3.x * 1.25, v3.y * 0.8, t1))); float a = clamp(0.5 - d / max(px * 1.2, v5.y), 0.0, 1.0) * v5.x; o = vec4(vec3(0.03, 0.05, 0.09) * a, a); return;
   } else { vec2 q = vP - v1.xy; float s = v3.x; q.y += s * 0.3; float t = max(abs(q.x) * 0.866 + (-q.y) * 0.5 - s * 0.35, q.y - s * 0.6); t = max(abs(q.x) * 0.9 - (q.y + s) * 0.5, q.y - s * 0.45); d = t; c = rgb(v4.x); }
   if (vK > 6.5) { float a = AA(d - lw); if (a < 0.01) discard; c = mix(c, INKC, 1.0 - AA(d)); o = vec4(c * uTint * a, a); return; }
   // round it: how deep inside the edge a point is says which way the surface looks there
@@ -92,6 +95,7 @@ const TAILS = { // back, up at the middle, back, up at the tip, three radii, col
   grab: [0.2, -0.13, 0.4, -0.1, 0.036, 0.034, 0.032, 'a', 'a', 'a', 0, 0, [0.58, 0.02, 0.6, 0.24, 0.5, 0.36, 0.38, 0.3]], hang: [0.26, -0.18, 0.44, -0.62, 0.028, 0.03, 0.03, 'a', 'a', 'c', 0, 0.9], plume: [0.26, -0.16, 0.42, -0.6, 0.03, 0.05, 0.085, 'a', 'c', 'c', 0.45, 1], // the monkeys': one that holds on, one that hangs, a white brush
   thick: [0.2, -0.22, 0.48, -0.36, 0.08, 0.06, 0.025, 'a', 'a', 'a', 0, 0], tuft: [0.1, -0.2, 0.13, -0.5, 0.022, 0.018, 0.05, 'a', 'a', 'c', 0, 0.82], stub: [0.04, 0.02, 0.07, 0.05, 0.05, 0.055, 0.04, 'a', 'a', 'a', 0, 0], flip: [0.12, -0.12, 0.26, -0.2, 0.06, 0.05, 0.08, 'a', 'c', 'c', 0.4, 1],
 };
+const SH = new Float64Array(12), SQ6 = new Float64Array(18);
 const STILL = { x: 0.3, y: 0.2, z: 0.1, w: 0.927 }, VX = new Float64Array(NJ), VY = new Float64Array(NJ), VD = new Float64Array(NJ), T3 = new Float64Array(6);
 
 export class Figures {
@@ -99,13 +103,13 @@ export class Figures {
     this.renderer = renderer; this.n = 0; this.sheets = new Map(); this.free = 0;
     const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     this.arr = new Float32Array(MAX * F); this.buf = new THREE.InstancedInterleavedBuffer(this.arr, F, 1); this.buf.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < 6; i++) g.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)); g.instanceCount = 0;
-    this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 8; this.heads = this.tex(this.cv); this.hiCv = document.createElement('canvas'); this.hiCv.width = 2048; this.hiCv.height = 1024; this.hi = this.tex(this.hiCv, false); this.hiKey = []; this.hiAge = [0, 0, 0, 0, 0, 0, 0, 0]; this.tick = 0;
+    this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 8; this.heads = this.tex(this.cv); this.hiCv = document.createElement('canvas'); this.hiCv.width = 2048; this.hiCv.height = 1024; this.hi = this.tex(this.hiCv, false); this.hiKey = []; this.hiWho = []; this.turns = 0;
     this.u = { uHeads: { value: this.heads }, uHi: { value: this.hi }, uNum: { value: numberSheet() }, uParts: { value: this.tex(partSheet(256)) }, uCrest: { value: this.tex(CREST) }, uTint: { value: new THREE.Color(1, 1, 1) }, uRim: { value: new THREE.Vector4(0, 0, 0, 0) }, uLine: { value: 0.017 }, uFlash: { value: 0 } };
     onCrests(() => { this.u.uCrest.value.needsUpdate = true; });
     this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: this.u, transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: true, side: THREE.DoubleSide }); this.mat.depthFunc = THREE.LessEqualDepth;
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; this.mesh.matrixAutoUpdate = false;
     // shadows: the same shapes, before everything that stands
-    const g2 = this.sgeo = new THREE.InstancedBufferGeometry(); g2.setAttribute('position', g.attributes.position); g2.setIndex(g.index); this.sarr = new Float32Array(200 * F); this.sbuf = new THREE.InstancedInterleavedBuffer(this.sarr, F, 1); for (let i = 0; i < 6; i++) g2.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(this.sbuf, 4, i * 4)); g2.instanceCount = 0;
+    const g2 = this.sgeo = new THREE.InstancedBufferGeometry(); g2.setAttribute('position', g.attributes.position); g2.setIndex(g.index); this.sarr = new Float32Array(400 * F); this.sbuf = new THREE.InstancedInterleavedBuffer(this.sarr, F, 1); for (let i = 0; i < 6; i++) g2.setAttribute('i' + i, new THREE.InterleavedBufferAttribute(this.sbuf, 4, i * 4)); g2.instanceCount = 0;
     this.smat = this.mat.clone(); this.smat.uniforms = this.u; this.smat.depthTest = false; this.smat.depthWrite = false; this.shadow = new THREE.Mesh(g2, this.smat); this.shadow.frustumCulled = false; this.shadow.renderOrder = 2; this.sn = 0; this.lights = [[0.5, -0.35, 0.3]];
   }
   tex(cv, mip = true) { const t = new THREE.CanvasTexture(cv); t.premultiplyAlpha = true; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = 4; return t; }
@@ -119,17 +123,23 @@ export class Figures {
   }
   /** a sharp head for somebody the camera is close to: slot 0..7, redrawn only when it turns */
   sharp(slot, look, yaw, mood, pitch) {
-    const st = Math.round(yaw / (Math.PI / 24)), k = this.lookKey(look) + st + mood + Math.round(pitch * 8); if (this.hiKey[slot] !== k) { this.hiKey[slot] = k; const g = this.hiCv.getContext('2d'), cx = (slot % 4) * 512, cy = (slot >> 2) * 512; g.clearRect(cx, cy, 512, 512); g.save(); g.beginPath(); g.rect(cx, cy, 512, 512); g.clip(); g.translate(cx + 256, cy + 512 * HCY); drawHead(g, look, st * Math.PI / 24, { s: 256 / HR, pitch: Math.round(pitch * 8) / 8, mood }); g.restore(); this.hi.needsUpdate = true; }
+    const st = Math.round(yaw / (Math.PI / 24)), who = this.lookKey(look), k = who + st + mood + Math.round(pitch * 8); if (this.hiKey[slot] !== k) { const same = this.hiWho[slot] === who; if (this.sheets.size) { if (!ask(look, mood, true)) return same ? slot : -1; if (this.turns > 1 && same) return slot; } /* still growing, or enough heads turned for one picture: the old one will do for a moment */ this.turns++; this.hiWho[slot] = who; this.hiKey[slot] = k; const g = this.hiCv.getContext('2d'), cx = (slot % 4) * 512, cy = (slot >> 2) * 512; g.clearRect(cx, cy, 512, 512); g.save(); g.beginPath(); g.rect(cx, cy, 512, 512); g.clip(); g.translate(cx + 256, cy + 512 * HCY); drawHead(g, look, st * Math.PI / 24, { s: 256 / HR, pitch: Math.round(pitch * 8) / 8, mood }); g.restore(); this.hi.needsUpdate = true; }
     return slot;
   }
-  begin(camera) { this.n = this.sn = 0; this.cam = camera; camera.updateMatrixWorld(); this.V = camera.matrixWorldInverse.elements; this.q = this.q || []; this.q.length = 0; const e = camera.matrixWorld.elements; this.cx = e[12]; this.cy = e[13]; this.cz = e[14]; this.ortho = !!camera.isOrthographicCamera; this.fx = e[8]; this.fz = e[10]; }
+  /** while it loads: the sharp heads of the ones the camera meets first */
+  async warm(looks, step) { for (const l of looks) ask(l, 'calm'); for (let i = 0; i < 90 && busy(); i++) { growOn(14); await step?.(1); } }
+  /** somebody will be close to the camera soon */
+  soon(look, mood) { if (this.sheets.size) ask(look, mood); }
+  begin(camera) { this.turns = 0; if (this.sheets.size) growOn(4.5); this.n = this.sn = 0; this.cam = camera; camera.updateMatrixWorld(); this.V = camera.matrixWorldInverse.elements; this.q = this.q || []; this.q.length = 0; const e = camera.matrixWorld.elements; this.cx = e[12]; this.cy = e[13]; this.cz = e[14]; this.ortho = !!camera.isOrthographicCamera; this.fx = e[8]; this.fz = e[10]; }
   /** queue one, painted by depth at end(). o: {kit, num, mood, gk, time, slot, boot, tag} */
   man(look, Jt, x, y, z, yaw, o) { const V = this.V; this.q.push({ d: V[2] * x + V[6] * (y + 0.1) + V[10] * z + V[14], look, Jt, x, y, z, yaw, o }); }
   ball(x, y, z, r, quat, c1, c2, bias = 0) { const V = this.V; this.q.push({ d: V[2] * x + V[6] * y + V[10] * z + V[14] + bias, ball: 1, x, y, z, r, quat, c1, c2, bias }); }
-  /** a scarf: three points and how wide */
-  rag(p, q, r, w, c1, c2, bias = 0) { const V = this.V; this.q.push({ d: V[2] * q[0] + V[6] * q[1] + V[10] * q[2] + V[14] + 0.05 + bias, rag: [p, q, r], w, c1, c2, bias }); }
-  /** what somebody holds: [three points, how wide, colour, second colour, how much nearer] or {ball, r, c1, c2, near} */
-  things(L) { for (const t of L) if (t.ball) this.ball(...t.ball, t.r, STILL, t.c1, t.c2 || t.c1, t.near || 0); else this.rag(t[0], t[1], t[2], t[3], t[4], t[5] || t[4], t[6] || 0); }
+  /** a scarf: three points and how wide. e: a width for each point, for a kite or a paper plane */
+  rag(p, q, r, w, c1, c2, bias = 0, e = null) { const V = this.V; this.q.push({ d: V[2] * q[0] + V[6] * q[1] + V[10] * q[2] + V[14] + 0.05 + bias, rag: [p, q, r], w, c1, c2, bias, e }); }
+  /** a flat thing with four corners, one after the other. how: 1 two colours along the diagonal, 2 top and bottom. lit: a little lighter or darker */
+  flat(a, b, c, d, c1, c2, bias = 0, how = 0, lit = 0, r = 0.006) { const V = this.V, m = [0, 1, 2].map((i) => (a[i] + b[i] + c[i] + d[i]) / 4); this.q.push({ d: V[2] * m[0] + V[6] * m[1] + V[10] * m[2] + V[14] + 0.05 + bias, flat: [a, b, c, d], m, c1, c2, bias, how, lit, r }); }
+  /** what somebody holds: [three points, how wide, colour, second colour, how much nearer, a width for each point] or {ball, r, c1, c2, near} or {four: corners, c1, c2, near, how, lit} */
+  things(L) { for (const t of L) if (t.ball) this.ball(...t.ball, t.r, STILL, t.c1, t.c2 || t.c1, t.near || 0); else if (t.four) this.flat(...t.four, t.c1, t.c2 || t.c1, t.near || 0, t.how || 0, t.lit || 0, t.r); else this.rag(t[0], t[1], t[2], t[3], t[4], t[5] || t[4], t[6] || 0, t[7]); }
   mark(x, y, z, s, c) { const V = this.V; this.q.push({ d: V[2] * x + V[6] * y + V[10] * z + V[14] + 0.3, tri: 1, x, y, z, s, c }); }
 
   put(kind, ax, ay, bx, by, cx, cy, dx, dy, r1, r2, r3, w, c1, c2, c3, c4, e1, e2, e3, e4) {
@@ -137,15 +147,19 @@ export class Figures {
   }
   limb(a, b, c, ra, rb, rc, c1, c2, c3, t1, t2, hem) { this.put(0, VX[a], VY[a], VX[b], VY[b], VX[c], VY[c], VX[a], VY[a], ra, rb, rc, 0, c1, c2, c3, 0, t1, t2, 0, hem); }
   end() {
-    this.q.sort((a, b) => a.d - b.d); for (const it of this.q) it.ball ? this._ball(it) : it.tri ? this._tri(it) : it.rag ? this._rag(it) : this._man(it);
+    this.q.sort((a, b) => a.d - b.d); for (const it of this.q) it.ball ? this._ball(it) : it.tri ? this._tri(it) : it.rag ? this._rag(it) : it.flat ? this._flat(it) : this._man(it);
     this.geo.instanceCount = this.n; this.buf.clearUpdateRanges(); this.buf.addUpdateRange(0, this.n * F); this.buf.needsUpdate = true; this.sgeo.instanceCount = this.sn; this.sbuf.clearUpdateRanges(); this.sbuf.addUpdateRange(0, this.sn * F); this.sbuf.needsUpdate = true;
   }
   _view(x, y, z) { const V = this.V; T3[0] = V[0] * x + V[4] * y + V[8] * z + V[12]; T3[1] = V[1] * x + V[5] * y + V[9] * z + V[13]; T3[2] = V[2] * x + V[6] * y + V[10] * z + V[14]; return T3; }
-  _shadow(px, pz, h1, x2, z2, h2, x3, z3, h3, r1, r2, r3, al) {
-    for (const [lx, lz, a] of this.lights) { if (this.sn >= 198) return; let fade = 1; if (!this.ortho) { const n = Math.max(this._view(px + lx * h1, 0.02, pz + lz * h1)[2], this._view(x2 + lx * h2, 0.02, z2 + lz * h2)[2], this._view(x3 + lx * h3, 0.02, z3 + lz * h3)[2]); fade = Math.min(1, (-n - 0.7) / 1.1); if (fade <= 0) continue; } const s = this.sarr, i = this.sn++ * F; let v = this._view(px + lx * h1, 0.02, pz + lz * h1), z = v[2], X0 = v[0], Y0 = v[1]; s[i] = X0; s[i + 1] = Y0; s[i + 2] = z; s[i + 3] = 6; s[i + 4] = s[i + 5] = s[i + 10] = s[i + 11] = 0; let k; v = this._view(x2 + lx * h2, 0.02, z2 + lz * h2); k = this.ortho ? 1 : z / v[2]; s[i + 6] = v[0] * k - X0; s[i + 7] = v[1] * k - Y0; v = this._view(x3 + lx * h3, 0.02, z3 + lz * h3); k = this.ortho ? 1 : z / v[2]; s[i + 8] = v[0] * k - X0; s[i + 9] = v[1] * k - Y0; s[i + 12] = r1; s[i + 13] = r2; s[i + 14] = r3; s[i + 15] = 0; s[i + 20] = a * al * fade; s[i + 21] = 0.03; }
+  /** what the lights throw on the grass: both feet, both knees, the hips and the head, so the shadow is tied to the boots. Q: six points x h z, rf rp rh: how thick */
+  _shade(Q, rf, rp, rh, al) {
+    for (const [lx, lz, a] of this.lights) { if (this.sn >= 398) return; let n = -1e9, Z = 0; const O = SH; for (let i = 0; i < 6; i++) { const h = Math.max(0, Q[i * 3 + 1]), v = this._view(Q[i * 3] + lx * h, 0.02, Q[i * 3 + 2] + lz * h); if (!i) Z = v[2]; if (v[2] > n) n = v[2]; const k = this.ortho || !i ? 1 : Z / v[2]; O[i * 2] = v[0] * k; O[i * 2 + 1] = v[1] * k; } const fade = this.ortho ? 1 : Math.min(1, (-n - 0.7) / 1.1); if (fade <= 0) continue;
+      const s = this.sarr, i = this.sn++ * F; s[i] = O[0]; s[i + 1] = O[1]; s[i + 2] = Z; s[i + 3] = 6; const at = (j, k) => { s[i + j] = O[k * 2] - O[0]; s[i + j + 1] = O[k * 2 + 1] - O[1]; }; s[i + 4] = s[i + 5] = 0; at(6, 4); at(8, 5); at(10, 1); at(16, 2); at(18, 3); s[i + 12] = rf; s[i + 13] = rp; s[i + 14] = rh; s[i + 15] = 0; s[i + 20] = a * al * fade; s[i + 21] = 0.035; }
   }
+  _shadow(px, pz, h1, x2, z2, h2, x3, z3, h3, r1, r2, r3, al) { SQ6[0] = SQ6[3] = SQ6[6] = SQ6[9] = px; SQ6[1] = SQ6[4] = SQ6[7] = SQ6[10] = h1; SQ6[2] = SQ6[5] = SQ6[8] = SQ6[11] = pz; SQ6[12] = x2; SQ6[13] = h2; SQ6[14] = z2; SQ6[15] = x3; SQ6[16] = h3; SQ6[17] = z3; this._shade(SQ6, r1, r2, r3, al); }
   _ball(b) { const v = this._view(b.x, b.y, b.z); if (b.bias) { const k = this.ortho ? 1 : (v[2] + b.bias) / v[2]; v[0] *= k; v[1] *= k; v[2] += b.bias; } this.ax = v[0]; this.ay = v[1]; this.az = v[2]; const q = b.quat; const k = this.ortho ? 1 : Math.max(1, -v[2] / 60); this.put(5, 0, 0, 0, 0, q.x, q.y, q.z, q.w, b.r * k, 0, 0, 0, col(b.c1), col(b.c2), 0, 0, 0, 0, 0, 0); if (b.y < 2.2 || b.r > 0.1) this._shadow(b.x, b.z, b.y - b.r, b.x, b.z, b.y, b.x, b.z, b.y + b.r, b.r * 0.9, b.r * 1.05, b.r * 0.9, Math.max(0.35, 1.25 - b.y * 0.12)); }
-  _rag(b) { const [p, q, r] = b.rag, v = [...this._view(...q)]; if (b.bias) { const k = this.ortho ? 1 : (v[2] + b.bias) / v[2]; v[0] *= k; v[1] *= k; v[2] += b.bias; } this.ax = v[0]; this.ay = v[1]; this.az = v[2]; const at = (o) => { const u = this._view(...o), k = this.ortho ? 1 : v[2] / u[2]; return [u[0] * k - v[0], u[1] * k - v[1]]; }, a = at(p), c = at(r); this.put(0, a[0], a[1], 0, 0, c[0], c[1], a[0], a[1], b.w * 0.8, b.w, b.w * 1.1, 0, col(b.c1), col(b.c2), col(b.c1), 0, 0.4, 0.7, 0, 0); }
+  _rag(b) { const [p, q, r] = b.rag, v = [...this._view(...q)]; if (b.bias) { const k = this.ortho ? 1 : (v[2] + b.bias) / v[2]; v[0] *= k; v[1] *= k; v[2] += b.bias; } this.ax = v[0]; this.ay = v[1]; this.az = v[2]; const at = (o) => { const u = this._view(...o), k = this.ortho ? 1 : v[2] / u[2]; return [u[0] * k - v[0], u[1] * k - v[1]]; }, a = at(p), c = at(r); this.put(0, a[0], a[1], 0, 0, c[0], c[1], a[0], a[1], b.e ? b.e[0] : b.w * 0.8, b.e ? b.e[1] : b.w, b.e ? b.e[2] : b.w * 1.1, 0, col(b.c1), col(b.c2), col(b.c1), 0, 0.4, 0.7, 0, 0); }
+  _flat(b) { const v = [...this._view(...b.m)]; if (b.bias) { const k = this.ortho ? 1 : (v[2] + b.bias) / v[2]; v[0] *= k; v[1] *= k; v[2] += b.bias; } this.ax = v[0]; this.ay = v[1]; this.az = v[2]; const p = b.flat.map((o) => { const u = this._view(...o), k = this.ortho ? 1 : v[2] / u[2]; return [u[0] * k - v[0], u[1] * k - v[1]]; }); this.put(9, ...p[0], ...p[1], ...p[2], ...p[3], b.r, 0, 0, 0, col(b.c1), col(b.c2), 0, 0, b.how, b.lit, 0, 0); }
   _tri(b) { const v = this._view(b.x, b.y, b.z); this.ax = v[0]; this.ay = v[1]; this.az = v[2]; this.put(7, 0, 0, 0, 0, 0, 0, 0, 0, b.s, 0, 0, 0, col(b.c), 0, 0, 0, 0, 0, 0, 0); }
   _man(m) {
     const { look, Jt, x, y, z, o } = m, S = SPECIES[look.sp] || SPECIES.fox, k = look._k || (look._k = coatOf(look)), kit = o.kit, V = this.V, B = 0.82 + S.build * 0.18, G = 0.72 + S.build * 0.28; let v = this._view(x, y + 0.9, z); const X0 = v[0], Y0 = v[1], Z0 = v[2]; this.ax = X0; this.ay = Y0; this.az = v = this._view(x, y + 0.15, z)[2]; const zf = this.az, persp = !this.ortho;
@@ -190,13 +204,14 @@ export class Figures {
       this.put(1, VX[a] + (mx - VX[a]) * in_, VY[a] + (my - VY[a]) * in_ - 0.02, VX[b] + (mx - VX[b]) * in_, VY[b] + (my - VY[b]) * in_ - 0.02, VX[c] * 0.97 + VX[d] * 0.03 + (VX[J.chest] - VX[J.pel]) * 0.02, VY[c] * 0.97 + VY[d] * 0.03 + (VY[J.chest] - VY[J.pel]) * 0.02, VX[d] * 0.97 + VX[c] * 0.03 + (VX[J.chest] - VX[J.pel]) * 0.02, VY[d] * 0.97 + VY[c] * 0.03 + (VY[J.chest] - VY[J.pel]) * 0.02, r, 0.1 * G + belly * 0.2, belly * 0.3 * bx, rel, c1, c2, col(kit.num), trim, Math.max(0, PATTERNS.indexOf(kit.pattern)), o.num || 0, kit.crest ? SLOT.get(kit.crest) || 0 : 0, 0); }
     if (front <= 0.05) tail(); if (lateL) leg(true); if (lateR) leg(false);
     arms(2); if (!headBehind) this._head(m, rel, S, k); arms(3);
-    if (!o.noShadow) this._shadow(x + (Jt[J.anL * 3] + Jt[J.anR * 3]) / 2, z + (Jt[J.anL * 3 + 2] + Jt[J.anR * 3 + 2]) / 2, y + Math.min(Jt[J.anL * 3 + 1], Jt[J.anR * 3 + 1]), x + Jt[J.pel * 3], z + Jt[J.pel * 3 + 2], y + Jt[J.pel * 3 + 1], x + Jt[J.head * 3], z + Jt[J.head * 3 + 2], y + Jt[J.head * 3 + 1], 0.16, 0.19 * G, 0.17, 1);
+    if (!o.noShadow) { const q = SQ6, L6 = [J.anL, J.anR, J.knL, J.knR, J.pel, J.head]; for (let i = 0; i < 6; i++) { const j = L6[i] * 3; q[i * 3] = x + Jt[j]; q[i * 3 + 1] = y + Jt[j + 1] - (i < 2 ? 0.075 : 0); q[i * 3 + 2] = z + Jt[j + 2]; } this._shade(q, 0.072 * G, 0.17 * G, 0.16, 1); }
   }
+  _sharp(m, ay, mood) { const pit = this.ortho ? 0.06 : Math.min(0.7, Math.max(0, Math.asin(Math.max(-1, Math.min(1, (this.cy - m.y - 1.6) / Math.hypot(this.cx - m.x, this.cy - 1.6, this.cz - m.z)))))); return this.sharp(m.o.slot, m.look, ay, mood, pit) >= 0; }
   _head(m, rel, S, k) {
     const { look, o } = m; let ux = VX[J.up] - VX[J.head], uy = VY[J.up] - VY[J.head]; const l = Math.hypot(ux, uy); if (l < 0.12) { ux = ux * 0.4; uy = 0.12; } const L = Math.hypot(ux, uy); ux /= L; uy /= L;
     let hy = rel + (o.look || 0); hy = Math.atan2(Math.sin(hy), Math.cos(hy)); const mir = hy < 0 ? -1 : 1, ay = Math.abs(hy), mood = o.mood || 'calm', nk = (S.neck || 0) * HU * 1.2, sz = HR * HU * (o.headScale || 1);
     const cy = (HCY - 0.5) * 2 * sz, cx = VX[J.head] + ux * (cy + nk), yy = VY[J.head] + uy * (cy + nk); let u0, v0, w, h, sharp = 0;
-    if (o.slot !== undefined) { const pit = this.ortho ? 0.06 : Math.min(0.7, Math.max(0, Math.asin(Math.max(-1, Math.min(1, (this.cy - m.y - 1.6) / Math.hypot(this.cx - m.x, this.cy - 1.6, this.cz - m.z)))))); this.sharp(o.slot, look, ay, mood, pit); u0 = (o.slot % 4) * 512 / 2048; v0 = 1 - ((o.slot >> 2) + 1) * 0.5; w = 0.25; h = 0.5; sharp = 1; }
+    if (o.slot !== undefined && this._sharp(m, ay, mood)) { u0 = (o.slot % 4) * 512 / 2048; v0 = 1 - ((o.slot >> 2) + 1) * 0.5; w = 0.25; h = 0.5; sharp = 1; }
     else { const at = this.sheets.get(this.lookKey(look)); if (!at) return; const per = SHEET / CELL, c = at[MOODS.indexOf(mood) * 16 + Math.min(HEAD_YAWS - 1, Math.round(ay / Math.PI * (HEAD_YAWS - 1)))], e = 1.5 / SHEET; u0 = (c % per) / per + e; v0 = 1 - (Math.floor(c / per) + 1) / per + e; w = h = 1 / per - 2 * e; }
     this.put(2, cx, yy, ux / sz, uy / sz, 0, 0, 0, sz * 1.42, u0, v0, w, h, 0, 0, 0, 0, 0, 0, mir, sharp);
   }

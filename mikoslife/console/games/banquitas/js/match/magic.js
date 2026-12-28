@@ -1,7 +1,7 @@
 // What only Miko can do. A shot nobody stops, passes that bend round everybody and always arrive, a kick with her back to the goal,
 // and feet nobody takes the ball from. The match calls these when the player on the ball is hers.
 import { HL, HW, GOAL } from './pitch.js';
-import { R, G } from './ball.js';
+import { R, G, fly } from './ball.js';
 const rnd = Math.random, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const NAMES = { rocket: 'Royal Rocket', crown: 'Flying Crown', moon: 'Moonbow', dodge: 'Untouchable' };
 
@@ -21,13 +21,13 @@ export function moonbow(g, m, q, x, z, kind, y = R) {
 export function rocket(g, m, sz, o = {}) {
   const gx = -g.goalOf(m.team), b = g.ball, hw = GOAL.w / 2, k = g.opp(m.team).find((q) => q.gk && !q.off), D = Math.hypot(gx - m.x, m.z), side = Math.abs(sz || 0) > 0.28 ? Math.sign(sz) : k && Math.abs(k.x - gx) < 14 ? (k.z > m.z * 0.12 ? -1 : 1) : rnd() < 0.5 ? -1 : 1, tz = side * (hw - 0.4 - rnd() * 0.4), ty = rnd() < 0.5 ? 0.3 + rnd() * 0.4 : GOAL.h - 0.42 - rnd() * 0.3, an = Math.atan2(tz - m.z, gx - m.x);
   const air = o.first && b.y > 0.5, crown = air || (!o.first && !o.set && D < 26 && g.press(m) < 0.55 && (o.fin || o.chip || rnd() < 0.3));
-  const fly = () => {
-    if (b.owner !== m && !air) return; m.hold = false; const d = Math.hypot(gx - b.x, tz - b.z), v = crown ? 37 : 45, T = d / v, e = Math.atan2(tz - b.z, gx - b.x), w = v * (1 + T * 0.055); b.guide = null; b.kick(Math.cos(e) * w, (ty - b.y) / T + G * T / 2, Math.sin(e) * w, 0); b.last = m; b.to = null; b.safe = null; g.offside = null; b.kind = 'shot'; b.hot = 1;
+  const off = () => {
+    if (b.owner !== m && !air) return; m.hold = false; const d = Math.hypot(gx - b.x, tz - b.z), v = crown ? 37 : 45, T = d / v, e = Math.atan2(tz - b.z, gx - b.x), w = fly(d, T); b.guide = null; b.kick(Math.cos(e) * w, (ty - b.y) / T + G * T / 2, Math.sin(e) * w, 0); b.last = m; b.to = null; b.safe = null; g.offside = null; b.kind = 'shot'; b.hot = 1;
     b.shot = { man: m, d, on: true, t: g.time, tz, ty, p: 1, head: false, skill: null, long: d > 25, saved: false, rocket: true, crown }; m.shots++; g.stat[m.team].shots++; g.stat[m.team].on++; m.cd = 0.4; g.fx('kick', b.x, 1); g.on('shot', b.shot); g.on('magic', { k: crown ? 'crown' : 'rocket', man: m, d });
   };
   m.skill = null; m.charge = 0;
-  if (crown) { m.face = an + Math.PI; m.act('kick', air ? 0.85 : 1.15, { at: air ? 0.3 : 0.52, power: 1, foot: 1, bike: true, flick: !air, free: true, fn: fly }); if (air) { b.owner = m; m.still = true; } return; }
-  m.face = an; m.act('kick', o.first ? 0.46 : 0.62, { at: o.first ? 0.25 : 0.46, power: 1.15, foot: m.p.foot, run: true, twirl: !o.first, fn: fly });
+  if (crown) { m.face = an + Math.PI; m.act('kick', air ? 0.85 : 1.15, { at: air ? 0.3 : 0.52, power: 1, foot: 1, bike: true, flick: !air, free: true, fn: off }); if (air) { b.owner = m; m.still = true; } return; }
+  m.face = an; m.act('kick', o.first ? 0.46 : 0.62, { at: o.first ? 0.25 : 0.46, power: 1.15, foot: m.p.foot, run: true, twirl: !o.first, fn: off });
 }
 
 /** somebody puts a foot in. She is not there any more */

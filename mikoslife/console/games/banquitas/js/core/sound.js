@@ -5,7 +5,7 @@ const V = () => S.settings || {};
 export function wake() {
   if (!ac) {
     ac = new (window.AudioContext || window.webkitAudioContext)(); const m = bus.master = ac.createGain(), c = ac.createDynamicsCompressor(); c.threshold.value = -10; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.2; m.connect(c).connect(ac.destination);
-    for (const k of ['music', 'fx', 'ui', 'crowd', 'booth']) { bus[k] = ac.createGain(); bus[k].connect(m); } bus.duck = ac.createGain(); bus.crowd.disconnect(); bus.crowd.connect(bus.duck).connect(m); volumes();
+    for (const k of ['music', 'fx', 'ui', 'crowd', 'booth']) { bus[k] = ac.createGain(); bus[k].connect(m); } bus.duck = ac.createGain(); bus.crowd.disconnect(); bus.crowd.connect(bus.duck).connect(m); bus.air = ac.createConvolver(); bus.wet = ac.createGain(); bus.wet.gain.value = 0; bus.fx.connect(bus.air); bus.air.connect(bus.wet).connect(m); bus.cwet = ac.createGain(); bus.cwet.gain.value = 0; bus.crowd.connect(bus.cwet).connect(bus.air); volumes();
   }
   if (ac.state === 'suspended') ac.resume(); return ac;
 }
@@ -17,29 +17,38 @@ function load(p) { if (buf[p]) return Promise.resolve(buf[p]); if (!need.has(p))
 // ---- the pitch and the menus
 const FX = 'bounce card coins flip glove good kick1 kick2 kick3 net pass1 pass2 post reveal rise slide step1 step2 step3 step4 swipe tackle1 tackle2 tear touch ui_back ui_move ui_no ui_ok ui_pop ui_tab whistle whistle2 whistle3 wipe'.split(' ');
 export const loadFx = () => Promise.all(FX.map((f) => load(`audio/sfx/${f}.m4a`)));
-let pan = 0;
-export function fx(n, g = 1, rate = 1, p = null) { if (!ac) return; const b = buf[`audio/sfx/${n}.m4a`]; if (!b) return; const s = ac.createBufferSource(), a = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; a.gain.value = g * (n === 'roar' ? 0.62 : n === 'cheer' ? 0.7 : 1); let o = s.connect(a); if (p !== null) { const q = ac.createStereoPanner(); q.pan.value = Math.max(-0.8, Math.min(0.8, p)); o = o.connect(q); } o.connect(n.startsWith('ui_') || n === 'swipe' || n === 'wipe' || n === 'card' || n === 'flip' ? bus.ui : bus.fx); s.start(); return s; }
+/** the air of the place: a short burst of noise that dies away, the walls answer with it. sec how long, wet how much, dull how soft */
+function air(sec, wet, dull, gap = 0) { if (!ac) return; const k = sec + '|' + dull, n = Math.round((sec + gap) * ac.sampleRate), g0 = Math.round(gap * ac.sampleRate); if (air.k !== k) { air.k = k; const b = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let y = 0; for (let i = g0; i < n; i++) { y += (Math.random() * 2 - 1 - y) * dull; d[i] = y * Math.exp(-6.2 * (i - g0) / (n - g0)); } } bus.air.buffer = b; } bus.wet.gain.setTargetAtTime(wet, now(), 0.05); }
+export function fx(n, g = 1, rate = 1, p = null, low = 0) { if (!ac) return; const b = buf[`audio/sfx/${n}.m4a`]; if (!b) return; const s = ac.createBufferSource(), a = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; a.gain.value = g * (n === 'roar' ? 0.62 : n === 'cheer' ? 0.7 : 1); let o = s.connect(a); if (low) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = low; f.Q.value = 0.4; o = o.connect(f); } if (p !== null) { const q = ac.createStereoPanner(); q.pan.value = Math.max(-0.8, Math.min(0.8, p)); o = o.connect(q); } o.connect(n.startsWith('ui_') || n === 'swipe' || n === 'wipe' || n === 'card' || n === 'flip' ? bus.ui : bus.fx); s.start(); return s; }
 const any = (a) => a[Math.random() * a.length | 0];
 export const SFX = {
   /** a move: a swish, higher with its stars and with every one that follows */
   skill: (s, n, p) => { fx('swipe', 0.3 + s * 0.05, 0.86 + s * 0.07 + Math.min(5, (n || 1) - 1) * 0.09, p); if (s > 5) fx('reveal', 0.3, 1.25, p); }, beat: (s, p) => { fx(any(['step1', 'step3']), 0.8, 0.8, p); fx('good', 0.22 + s * 0.05, 0.9 + s * 0.06, p); },
-  move: () => fx('ui_move', 0.7, 0.98 + Math.random() * 0.05), tab: () => fx('ui_tab', 0.8), pop: () => fx('ui_pop', 0.7), card: () => fx('card', 0.7, 0.97 + Math.random() * 0.06), flip: () => fx('flip', 0.8), wipe: () => fx('wipe', 0.8), ok: () => fx('ui_ok', 0.8), back: () => fx('ui_back', 0.8), no: () => fx('ui_no', 0.8), swipe: () => fx('swipe', 0.5),
-  kick: (pw, p) => fx(any(['kick1', 'kick2', 'kick3']), 0.45 + pw * 0.75, 0.95 + Math.random() * 0.1, p), pass: (p) => fx(any(['pass1', 'pass2']), 0.7, 0.92 + Math.random() * 0.16, p), touch: (p) => fx('touch', 0.45, 0.9 + Math.random() * 0.2, p), bounce: (g, p) => fx('bounce', g, 0.95, p), net: () => fx('net', 1.1), post: () => fx('post', 1.1), glove: () => fx('glove', 0.9), tackle: (p) => fx(any(['tackle1', 'tackle2']), 0.8, 1, p), slide: (p) => fx('slide', 0.8, 1, p), step: (p) => fx('step' + (1 + (Math.random() * 4 | 0)), 0.1, 1.1, p), whistle: (n = 1) => fx(['whistle', 'whistle', 'whistle2', 'whistle3'][n], 0.55),
+  move: () => fx('ui_move', 1.35, 0.98 + Math.random() * 0.05), tab: () => fx('ui_tab', 1.25), pop: () => fx('ui_pop', 0.7), card: () => fx('card', 0.5, 0.97 + Math.random() * 0.06), flip: () => fx('flip', 0.8), wipe: () => fx('wipe', 0.46), ok: () => fx('ui_ok', 0.58), back: () => fx('ui_back', 1.15), no: () => fx('ui_no', 0.8), swipe: () => fx('swipe', 0.5),
+  /** a boot on a ball: the same real kicks, twice. The leather on top, sharper with force, and the weight underneath, slower and only the low part of it */
+  kick(pw, p) { const r = Math.random() * 0.08; fx(any(['kick1', 'kick2', 'kick3']), 0.45 + pw * 0.65, 0.9 + pw * 0.14 + r, p, pw > 0.75 ? 0 : 2600 + pw * 9000); if (pw > 0.4) fx(any(['kick1', 'kick3']), (pw - 0.25) * 1.5, 0.56 + r, p, 420); },
+  /** a pass is a small kick: a tap for five metres, a thump for thirty */
+  pass(p, k = 0.4) { const r = Math.random() * 0.1; fx(any(['pass1', 'pass2']), 0.75 + k * 0.7, 0.86 + k * 0.16 + r, p, 4200 + k * 11000); fx(any(['kick1', 'kick3']), 0.1 + k * 0.5, 0.66 + r, p, 520); },
+  touch: (p) => fx('touch', 1.1, 0.9 + Math.random() * 0.2, p), bounce: (g, p) => fx('bounce', g * 2, 0.95, p), net: (k = 0.8) => fx('net', 0.2 + k * 0.5, 1.12 - k * 0.2), post: () => fx('post', 1.1), glove: () => fx('glove', 0.9), tackle: (p) => fx(any(['tackle1', 'tackle2']), 0.8, 1, p), slide: (p) => fx('slide', 0.8, 1, p), step: (p) => fx('step' + (1 + (Math.random() * 4 | 0)), 0.1, 1.1, p), whistle: (n = 1) => fx(['whistle', 'whistle', 'whistle2', 'whistle3'][n], 0.55),
 };
 
 // ---- the crowd: the owner's recording of a real full stadium runs under everything, opening up near goal, with everybody at once on top.
 // It is fifteen minutes long, so it is streamed, never decoded whole, and starts somewhere else every time.
 const CR = ['roar', 'cheer', 'ooh', 'aww', 'ole', 'clap', 'boo'];
 export const crowd = {
-  on: false, heat: 0, up: 0, home: 0,
+  on: false, heat: 0, up: 0, home: 0, size: 1, low: 0,
+  /** how many there are and what is around them: a full stadium, thirty on a roof, a church hall with its echo */
+  room(size, inside) { this.size = size; if (inside) air(size > 0.4 ? 1.5 : 1.15, 0.42, 0.34, 0.012); else if (size > 0.6) air(1.5, 0.2, 0.12, 0.09); else air(0.35, 0.12, 0.3, 0.02); if (bus.cwet) bus.cwet.gain.value = inside ? 0.6 : 0; },
+  /** the visitors have scored: it all falls away */
+  drop() { this.up = 0; this.heat = 0; this.low = 5.5; },
   load() { if (ac && !this.bed) { const e = this.bed = new Audio(at('audio/crowd/stadium.m4a')); e.preload = 'auto'; e.loop = true; this.lp = ac.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 6000; this.lp.Q.value = 0.3; this.bg = ac.createGain(); this.bg.gain.value = 0; ac.createMediaElementSource(e).connect(this.lp).connect(this.bg).connect(bus.crowd); } return Promise.all(CR.map((f) => load(`audio/crowd/${f}.m4a`))); },
   start(home = 0) { if (!ac || this.on) return; this.on = true; this.home = home; const e = this.bed; if (!e) return; clearTimeout(this.off); try { e.currentTime = Math.random() * Math.max(1, (e.duration || 900) - 60); } catch (x) { /* not there yet: from the start */ } e.play().catch(() => {}); },
   stop(sec = 0.8) { if (!this.on) return; this.on = false; this.heat = 0; if (this.bed) { this.bg.gain.setTargetAtTime(0, now(), sec / 3); this.off = setTimeout(() => { if (!this.on) this.bed.pause(); }, sec * 2500); } },
   /** everybody up: a goal, a save, a post */
   lift(v = 1) { this.up = Math.max(this.up, v); },
-  shot(n, g = 1, rate = 1) { this.lift(({ roar: 1, ooh: 0.6, cheer: 0.5, aww: 0.35 }[n] || 0) * Math.min(1, g)); if (!ac || !this.on) return; const b = buf[`audio/crowd/${n}.m4a`]; if (!b) return; const s = ac.createBufferSource(), a = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; a.gain.value = g * (n === 'roar' ? 0.62 : n === 'cheer' ? 0.7 : 1); s.connect(a).connect(bus.crowd); s.start(); return { s, g: a }; },
-  /** heat 0..1: how close something is to happening */
-  tick(dt, want) { if (!this.on || !this.bed) return; this.heat += (want - this.heat) * Math.min(1, dt * (want > this.heat ? 2.4 : 0.6)); this.up *= Math.exp(-dt * 0.32); const h = Math.min(1, this.heat + this.up * 0.6), t = now(); this.bg.gain.setTargetAtTime((0.3 + h * 0.34 + this.up * 0.2) * (this.far ? 0.4 : 1), t, 0.18); this.lp.frequency.setTargetAtTime(this.far ? 900 : 4200 + h * 11000, t, 0.2); },
+  shot(n, g = 1, rate = 1) { this.lift(({ roar: 1, ooh: 0.6, cheer: 0.5, aww: 0.35 }[n] || 0) * Math.min(1, g)); if (!ac || !this.on) return; const b = buf[`audio/crowd/${n}.m4a`]; if (!b) return; const s = ac.createBufferSource(), a = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; a.gain.value = g * (n === 'roar' ? 0.62 : n === 'cheer' ? 0.7 : 0.85) * (0.3 + 0.7 * this.size); s.connect(a).connect(bus.crowd); s.start(); return { s, g: a }; },
+  /** want 0..1: how close something is to happening. It swells faster than it settles, and it can go nearly quiet */
+  tick(dt, want, sad) { if (!this.on || !this.bed) return; this.heat += (want - this.heat) * Math.min(1, dt * (want > this.heat ? 1.9 : want < 0.05 ? 1.6 : 0.5)); this.up *= Math.exp(-dt * 0.3); this.low = Math.max(0, this.low - dt); const h = Math.min(1, this.heat + this.up * 0.6), t = now(), q = sad || this.low > 0 ? 0.32 : 1; this.bg.gain.setTargetAtTime((0.13 + h * h * 0.3 + h * 0.2 + this.up * 0.22) * q * (0.14 + 0.86 * this.size) * (this.far ? 0.4 : 1), t, q < 1 ? 0.5 : 0.22); this.lp.frequency.setTargetAtTime(this.far ? 900 : q < 1 ? 2200 : 2600 + h * 12000, t, 0.25); },
 };
 
 // ---- the jukebox: the owner's songs first (music/own), then ours

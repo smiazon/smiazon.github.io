@@ -55,7 +55,7 @@ export function createMenu({ profile, act, sat }) {
   }
   const lobby = (names, right) => `<div class="lob"><div class="lobh"><b id="count"></b><span>${names.length + 1}</span></div><ul class="whos ${names.length > 8 ? 'many' : ''}">${[null, ...names].map((n, i) => row(person(profile, n && n.name), { cls: n && n.cls ? n.cls : names[0].cls ? 't0' : '', style: `--i:${i}` })).join('')}</ul></div><aside class="mapb">${right}</aside>`;
   // Snipers: five classes of your own. Seven rows, and beside each one the pictures you can choose from
-  const cls = (i = profile.classAt) => classes(profile)[i], cheap = (c) => (c.perks.includes('early') ? 1 : 0);
+  const cls = (i) => { const l = classes(profile); return l[i ?? profile.classAt]; } /* (classes() picks the first one for a new player, so it goes first) */, cheap = (c) => (c.perks.includes('early') ? 1 : 0);
   const op = (key, id, on, name, text, pict, cl = '') => `<button class="op ${on ? 'on' : ''} ${cl}" data-put="${key}:${id}" ${on ? 'data-first' : ''} aria-label="${name}">${pict}<b>${name}</b>${text ? `<i>${text}</i>` : ''}</button>`;
   const ic = (g) => `<span><img src="${glyph(g, '#f3f6ee')}" alt="" /></span>`, camoGrid = () => `<div class="grid camos">${WRAPS.map((w) => op('camo', w.id, wrap().id === w.id, w.name, '', `<span class="sq" style="background-image:url(${swatch(w.id)})"></span>`)).join('')}</div>`;
   const show3 = (id, fit) => `<img class="gunp" src="${act.gunPic(id, wrap().id, fit)}" alt="" />`;
@@ -193,7 +193,7 @@ export function createMenu({ profile, act, sat }) {
   }
   const help = (t) => { if (helpE.dataset.t !== t) { helpE.dataset.t = t; helpE.textContent = t; } };
   const over = () => root.classList.contains('over');
-  function foot() { const l = pop ? [['Enter', 'A', 'Select', () => press()], ...(pop.lock ? [] : [['Esc', 'B', 'Back', () => back()]])] : [...(view.extra || []), ['Enter', 'A', count ? 'Start now' : 'Select', () => press()], ...(stack.length > 1 || over() || count ? [['Esc', 'B', count ? 'Cancel' : stack.at(-1).id === 'pause' ? 'Resume' : 'Back', () => back()]] : [])]; keyE.innerHTML = l.map(([k, p, t], i) => `<button tabindex="-1" data-f="${i}">${pad.active ? `<kbd class="pd ${p}">${p}</kbd>` : `<kbd>${k}</kbd>`}${t}</button>`).join(''); keyE._l = l; }
+  function foot() { const l = pop ? [['Enter', 'A', 'Select', () => press()], ...(pop.lock ? [] : [['Esc', 'B', 'Back', () => back()]])] : [...(view.extra || []), ...(items.length || count || !pageE() || pageE().querySelector('button') ? [['Enter', 'A', count ? 'Start now' : 'Select', () => press()]] : []), ...(stack.length > 1 || over() || count ? [['Esc', 'B', count ? 'Cancel' : stack.at(-1).id === 'pause' ? 'Resume' : 'Back', () => back()]] : [])]; keyE.innerHTML = l.map(([k, p, t], i) => `<button tabindex="-1" data-f="${i}">${pad.active ? `<kbd class="pd ${p}">${p}</kbd>` : `<kbd>${k}</kbd>`}${t}</button>`).join(''); keyE._l = l; }
   function focus() { const e = pop ? $('[data-first]', popE) || $('.it, input', popE) : itE(sel) || $('.side [data-first]', pageE()) || $('.side button', pageE()); if (e) e.focus({ preventScroll: true }); if (e && !pop) { const s = e.closest('.list, .grid'); if (s) e.scrollIntoView({ block: 'nearest' }); } }
 
   // ---- going around

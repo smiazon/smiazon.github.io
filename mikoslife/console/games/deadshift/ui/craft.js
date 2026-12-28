@@ -66,7 +66,7 @@ const round = (cx, cy, rx, ry = rx, n = 26, a0 = 0, q = 0) => Array.from({ lengt
 
 // ------------------------------------------------------------ titles in stitched felt
 /** words as felt letters. h: how tall, in rem. two threads can hold them up */
-export function feltText(text, h = 4, { fill = 'red', side = '#5d150c', thread = CREAM, seam = true, wobble = 1, cls = '', room = innerWidth * 0.84 } = {}) {
+export function feltText(text, h = 4, { fill = 'red', side = '#5d150c', thread = CREAM, seam = true, wobble = 1, cls = '', room = innerWidth * 0.84, hang = false } = {}) {
   const el = document.createElement('div'); el.className = 'felt ' + cls; el.setAttribute('role', 'heading'); el.setAttribute('aria-label', text);
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, dpr = Math.min(2, devicePixelRatio || 1), wide = [...text].reduce((s, ch) => s + ((LETTERS[ch] || LETTERS[ch.toUpperCase()])?.[0] || 2.8), 0) / 10; h = Math.min(h, room / rem / wide); const u = h * rem * dpr / 10, r = rnd(text.length * 97 + text.charCodeAt(0) + 5), pad = 1.3 * u;
   [...text].forEach((ch, i) => {
@@ -74,6 +74,9 @@ export function feltText(text, h = 4, { fill = 'red', side = '#5d150c', thread =
     const w = L[0] * u, c = canvas(w + pad * 2, 10 * u + pad * 2.4), x = c.getContext('2d'), map = L[1].map((o) => o.map(([a, b]) => [pad + a * u, pad + (10 - b) * u]));
     const outer = map[0]; piece(x, outer, fill, { holes: map.slice(1), deep: Math.max(2, u * 0.42), side, seam: seam ? Math.max(1, u * 0.13) : 0, thread, in: u * 0.55 });
     c.style.width = `${c.width / dpr / rem}rem`; c.style.margin = `${-pad / dpr / rem}rem ${-pad / dpr / rem}rem ${-pad * 1.4 / dpr / rem}rem`; const s = document.createElement('span'); s.style.setProperty('--r', `${((r() - 0.5) * 5 * wobble).toFixed(1)}deg`); s.style.setProperty('--y', `${((r() - 0.5) * 0.035 * h * wobble).toFixed(2)}rem`); s.style.setProperty('--d', `${(-r() * 0.5).toFixed(2)}s`); s.style.setProperty('--i', i); s.appendChild(c); el.appendChild(s);
+    if (hang && (i === 0 || i === text.length - 1)) { // a thread sewn into the top of the first and the last letter, wherever that letter is highest
+      const top = Math.max(...outer.map((p, k) => L[1][0][k][1])), at = L[1][0].filter((p) => p[1] > top - 0.8).map((p) => p[0]), k = document.createElement('u'), X = at.reduce((a, b) => a + b, 0) / at.length; k.className = 'cord'; k.style.left = `${X * u / dpr / rem}rem`; k.style.bottom = `${(top - 0.9) * u / dpr / rem}rem`; s.appendChild(k);
+    }
   });
   return el;
 }

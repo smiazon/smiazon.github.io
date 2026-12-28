@@ -7,7 +7,7 @@ export class Menu {
   constructor(root, input, audio) {
     this.root = root; this.input = input; this.audio = audio;
     this.stack = []; this.sel = 0;
-    root.addEventListener('mousemove', (e) => { const it = e.target.closest('[data-i]'); if (!it || (!e.movementX && !e.movementY)) return; this.point(+it.dataset.i); });
+    root.addEventListener('mousemove', (e) => { const it = e.target.closest('[data-i]'); const still = this.mx === e.clientX && this.my === e.clientY; this.mx = e.clientX; this.my = e.clientY; if (!it || still) return; this.point(+it.dataset.i); }); // the page can move under a mouse that lies still: that is not a choice
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-back]')) { this.back(); return; }
       const arrow = e.target.closest('[data-arrow]'), it = e.target.closest('[data-i]'); if (!it) { this.cur?.skip?.(); return; }
@@ -38,7 +38,7 @@ export class Menu {
       <div class="${s.row ? 'cards' : 'items'}">${items.map((it, i) => (it.own ? '' : s.row ? this.stage(it, i) : this.match(it, i))).join('')}</div>
       ${items.some((it) => it.sub) && !s.row ? '<div class="note cut"></div>' : ''}${s.foot ? `<div class="foot cut">${text(s.foot)}</div>` : ''}</div>`;
     const t = this.root.querySelector('.ttl');
-    const tall = innerWidth < 640 ? 5.9 : 7.4; if (s.logo) t.append(feltText('Dead', tall, { fill: 'cream', side: '#7d6433', thread: '#9c2715' }), feltText('Shift', tall)); else if (t) t.append(feltText(text(s.title), innerWidth < 640 ? 3.4 : 4.4));
+    const tall = innerWidth < 640 ? 5.9 : 7.4; if (s.logo) t.append(feltText('Dead', tall, { fill: 'cream', side: '#7d6433', thread: '#9c2715', hang: true }), feltText('Shift', tall, { hang: true })); else if (t) t.append(feltText(text(s.title), innerWidth < 640 ? 3.4 : 4.4, { hang: true }));
     s.after?.(this.root); this.mark();
   }
   match(it, i) {

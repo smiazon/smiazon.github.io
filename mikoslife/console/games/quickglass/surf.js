@@ -13,7 +13,7 @@ export function surfTrack(L) { const segs = [{ len: 30, gap: 1, pitch: -14, w: W
 export const rampAt = (tr, s) => { for (const r of tr.ramps) if (s >= r.s0 - 1 && s <= r.s1 + 1) return r; return null; }; const nextRamp = (tr, s) => tr.ramps.find(r => r.s1 > s) || tr.ramps[tr.ramps.length - 1];
 export class Surfer {
   constructor(ev) { this.ev = ev || (() => {}); this.p = new V(); this.v = new V(); this.n = new V(0, 1, 0); this.f = f; this.crack = 0; this.blink = this.dash = 0; this.peace = true; }
-  get speed() { return this.v.length(); }
+  get speed() { return this.v.length(); } get bp() { return this.p; }
   reset(tr, s = 6, sp = 26) { this.tr = tr; const r = nextRamp(tr, s); this.s = Math.max(6, s); tr.at(this.s, f); const x = r.off + r.sd * W * 0.45, y = -W * 0.45 * TAN + 7; tr.local(this.s, x, y, this.p, f); this.v.copy(f.T).multiplyScalar(sp); this.psi = Math.atan2(f.T.x, f.T.z); this.pit = -0.06; this.ground = false; this.air = 0; this.dead = 0; this.act = 'fall'; this.actT = 0; this.sliding = false; this.flow = 0; this.flowT = 0; this.check = this.s; this.on = 0; this.chain = 0; this.tilt = 0; this.jumpT = 9; this.x = x; this.y = y; this.lookT = 9; this.stay = 0; }
   addFlow() { this.flow = Math.min(5, this.flow + 1); this.flowT = 0; } heal() {} hurt() {}
   step(dt, I) { if (this.dead) { this.dead += dt; return; } this.actT += dt; this.jumpT += dt; this.lookT += dt; I.jumpT += dt; I.slideT += dt; const N = Math.max(1, Math.ceil(this.speed * dt / 0.5)), h = dt / N; for (let i = 0; i < N && !this.dead; i++) this.sub(h, I, i === 0); this.flowT += dt; if (this.flowT > 7 && this.flow) { this.flow--; this.flowT = 3; } }

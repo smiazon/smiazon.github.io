@@ -16,7 +16,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0c0a08; c
 kbd { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.7em; padding: 0 .42em; font: 400 .86em/1 var(--cutf); color: var(--ink); background: var(--card); border-radius: .28em; box-shadow: 0 .16em 0 #8d6a3c, 0 .3em .1em rgba(0,0,0,.45); vertical-align: middle; }
 
 /* felt letters */
-.felt { display: flex; align-items: flex-end; pointer-events: none; white-space: nowrap; } .felt span { display: block; transform: translateY(var(--y)) rotate(var(--r)); } .felt canvas { display: block; pointer-events: none; }
+.felt { display: flex; align-items: flex-end; pointer-events: none; white-space: nowrap; } .felt span { display: block; position: relative; transform: translateY(var(--y)) rotate(var(--r)); } .felt canvas { display: block; pointer-events: none; }
 
 /* ---------------------------------------------------------------- HUD */
 #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; }
@@ -57,7 +57,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.7e
 .menu { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; padding: 2.2rem 5vw; overflow: hidden auto; outline: none; scrollbar-width: none; }
 .menu::before { content: ''; position: fixed; inset: 0; background: #0d1015; opacity: .7; pointer-events: none; } .menu.title::before { opacity: 0; }
 .panel { position: relative; width: 31rem; max-width: 100%; margin: auto 0; }
-.ttl { position: relative; margin: 0 0 1.5rem .4rem; width: max-content; } .ttl::before { content: ''; position: absolute; left: 1.4rem; right: 1.4rem; bottom: 60%; height: 100vh; z-index: -1; border: solid var(--cream); border-width: 0 .17rem; filter: drop-shadow(.14rem .1rem 0 rgba(0,0,0,.45)); } .ttl .felt { transform-origin: 50% -30rem; animation: hang .7s steps(8) both; } @keyframes hang { 0% { transform: translateY(-22rem); } 55% { transform: translateY(.7rem) rotate(.7deg); } 78% { transform: rotate(-.5deg); } 100% { transform: none; } }
+.ttl { position: relative; margin: 0 0 1.5rem .4rem; width: max-content; } .cord { position: absolute; z-index: -1; width: .17rem; margin-left: -.085rem; height: 100vh; background: var(--cream); filter: drop-shadow(.14rem .1rem 0 rgba(0,0,0,.45)); transform: rotate(calc(var(--r) * -1)); transform-origin: 50% 100%; } .cord::after { content: ''; position: absolute; left: -.16rem; bottom: -.1rem; width: .49rem; height: .3rem; border-radius: 40%; background: var(--cream); } .ttl .felt { transform-origin: 50% -30rem; animation: hang .7s steps(8) both; } @keyframes hang { 0% { transform: translateY(-22rem); } 55% { transform: translateY(.7rem) rotate(.7deg); } 78% { transform: rotate(-.5deg); } 100% { transform: none; } }
 .logo .felt + .felt { margin: 1rem 0 0 3.9rem; animation-delay: .08s; } .menu.still .felt { animation: none; }
 
 /* one row: a match. the one you are on is burning */

@@ -1,5 +1,6 @@
 // The director of the killcam. It follows you in, hangs in the air with you, rides the bullet, waits by the target, then lets you have the frame.
 import { dropBot } from './snipers.js';
+import { tumble } from './airwork.js';
 import * as THREE from 'three';
 
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
@@ -101,7 +102,7 @@ export function createDirector({ camera, fx, scene, audio, settings, getWorld, a
 
       // you
       run += S.sp * dt * speed * 1.45; const gun = c.guns[f.w] || c.guns[0]; if (av.userData.gunId !== gun) av.userData.setGun(gun, c.wrap);
-      av.position.copy(S.p); av.rotation.y = S.yaw; av.userData.pose({ speed: S.sp, phase: run, air: !!f.air, vy: S.vy, slide: !!f.sl, board: !!f.b, hang: !!f.h, wall: f.wr, pitch: S.pitch, flip: f.fl }, Math.max(0.004, dt * (speed || 0.02)));
+      av.position.copy(S.p); av.rotation.set(0, S.yaw, 0); tumble(av, f.bf, S.b && S.b.bf, S.k); av.userData.pose({ speed: S.sp, phase: run, air: !!f.air, vy: S.vy, slide: !!f.sl, board: !!f.b, hang: !!f.h, wall: f.wr, pitch: S.pitch, flip: f.fl }, Math.max(0.004, dt * (speed || 0.02)));
       av.visible = true;
 
       const chest = S.p.clone().add(new V3(0, 1.15, 0)), aim = kp ? kp.clone().sub(chest) : new V3(-Math.sin(S.yaw), 0, -Math.cos(S.yaw)); aim.normalize();

@@ -16,13 +16,14 @@ import { poseBird } from './flock.js';
 import { createDirector } from './director.js';
 import { createBoss } from './boss.js';
 import { TRICKS, spinName, spinPoints } from './contracts.js';
+import * as AIR from './airwork.js';
 import { loadGhost, saveGhost } from './reel.js';
 import { palette } from './palette.js';
 import { audio } from './audio.js';
 import { settings } from './settings.js';
 import { pad } from './pad.js';
 import { T, createTunePanel } from './tune.js';
-import { drive, TIMES, TRICKS as KNIFE } from './moves.js';
+import { drive, TIMES, TRICKS as KNIFE, PLAY } from './moves.js';
 import { dressArms, stripArms, arms, buildBody } from './body.js';
 import { YOU } from './people.js';
 import { needleGeo } from './arms.js';
@@ -107,7 +108,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     board: { active: false, speed: 0, heading: 0, seam: 0, ollieT: -9, flipped: false, flipT: 0, pop: 0 }, boardCd: 0, airSpin: 0, lastSpin: 0, dip: 0, dipV: 0, fovKick: 0,
     jumpBuf: 0, cuttable: false, wallN: new V3(), wallT: -1, wallKicks: 3, wallBox: null,
     slideT: 0, slideCd: 0, crouch: 0, rollKick: 0, landTilt: 0,
-    wallRun: null, wallRunCd: 0, hang: null, hangCd: 0, mantle: null, didFlip: false,
+    wallRun: null, wallRunCd: 0, hang: null, hangCd: 0, mantle: null, didFlip: false, bf: null, bfOut: null, flips: [], slideBuf: -9,
     ramp: null, rampT: -9, climb: 0, slope: 0, ux: 0, uz: 0, grind: null, grindCd: 0, dead: false,
   };
 
@@ -117,7 +118,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
 
   // weapons
   let slots = [];
-  let cur = 0, last = 1, swapT = 0, swapAt = -9, flourishT = 0, scopeHeld = 0, scoped = false, recoil = 0, kick = 0;
+  let cur = 0, last = 1, swapT = 0, swapAt = -9, flourishT = 0, flourishD = 0.7, flourishN = -1, lastPlay = -1, wantPlay = -9, shown = null, scopeHeld = 0, scoped = false, recoil = 0, kick = 0;
   // quickscope: one press = scope in, snap, fire, out
   let qs = false, rDownT = -9, rFired = false;
   let pw = none(), cls = null, streaks = null, nuke = null, blastSpot = null, wantSwap = null; // what your perks and streaks do for you now, the class you came with
@@ -309,7 +310,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   }
   function equip(ids) { // names of guns, or a class with what is bolted on
     slots = ids.map((q) => { const w = q.id ? q : { id: q, def: WEAPONS[q], fit: [] }, def = tuned(w.def); return { id: w.id, fit: w.fit, base: w.def, def, ammo: def.mag, cycleT: 0, reloadT: 0, chargeT: 0 }; }); wantSwap = null;
-    cur = 0; last = Math.min(1, slots.length - 1); swapT = 0; out = null; inT = 9; sideAim = 0; trick = null; wantShot = false; swapAt = -9; qs = false; scopeHeld = 0; adsV = 0; flourishT = 0; recoil = kick = 0;
+    cur = 0; last = Math.min(1, slots.length - 1); swapT = 0; out = null; inT = 9; sideAim = 0; trick = null; wantShot = false; swapAt = -9; qs = false; scopeHeld = 0; adsV = 0; flourishT = 0; shown = null; AIR.clear(player); recoil = kick = 0;
     dress();
     vmModels[0].visible = true;
     renderWeaponHud();
@@ -375,10 +376,23 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     player.pitch = Math.asin(clamp(best.y, -1, 1));
   }
 
-  function flourish() {
-    if (flourishT > 0 || swapT > 0) return;
-    flourishT = 0.7; moveN++;
-    audio.play('flourish');
+  // a gun trick: never the same one twice running. A shot within a moment of it is worth more
+  function flourish(k = -1) {
+    if (flourishT > 0 || trick) { wantPlay = gt; return; } if (swapT > 0.05 || S().reloadT > 0 || S().cycleT > 0.1 || mouse.r || player.dead) return; wantPlay = -9;
+    const set = PLAY[kindOf(cur)], knives = kindOf(cur) === 'needle' ? KNIFE.length : 0, n = set ? set.length + knives : 0;
+    if (!n) { flourishN = -1; flourishT = flourishD = 0.7; shown = { name: 'Spin', at: gt + 0.42 }; moveN++; audio.play('flourish'); return; }
+    if (k < 0) { k = Math.random() * (n - 1) | 0; if (k >= lastPlay && lastPlay >= 0) k++; } lastPlay = k;
+    if (k >= set.length) { const q = k - set.length, d = KNIFE[q].d; trick = { k: q, d, t: 0, own: true }; moveN++; shown = { name: KNIFE[q].name, at: gt + d * 0.6 }; audio.play('blade', { d }); return; }
+    const d = set[k].d; flourishN = k; flourishT = flourishD = d; moveN++; shown = { name: set[k].name, at: gt + d * 0.62 }; audio.play('flourish'); const m = moveN; later(d * 0.84, () => { if (m === moveN) audio.play('catch'); });
+  }
+  const PLAY_FOR = 1.4; // seconds the crowd remembers it
+
+  // C in the air: over you go, the way you are pushing. Too close to the ground and it is kept as a slide
+  function flip() {
+    const p = player; if (p.bf || p.board.active || p.hang || p.mantle || p.wallRun || p.grind || p.dead || held()) return false;
+    const fl = floorAt(boxes, ramps, p.pos.x + p.vel.x * 0.25, p.pos.y + 0.1, p.pos.z + p.vel.z * 0.25), kind = keys.KeyS ? 'back' : keys.KeyA || pad.mx < -0.6 ? 'left' : keys.KeyD || pad.mx > 0.6 ? 'right' : keys.KeyW ? 'front' : 'back';
+    if (AIR.airLeft(p, fl) < AIR.FLIPS[kind].d * 0.8) { p.slideBuf = gt; return false; }
+    AIR.start(p, kind); audio.play('flourish'); return true;
   }
 
   const S = () => slots[cur]; /* for tests */ const setOdds = (v) => { trickOdds = v; };
@@ -438,7 +452,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
 
   const held = () => !!(match && match.count > 0); // the count before a match: look around, touch nothing
   function fire() {
-    if (held()) return; const s = S(); if (trick) endTrick(true);
+    if (held()) return; if (player.bf) { wantShot = true; return; } const s = S(); if (trick) endTrick(!trick.own); if (flourishT > 0 && !(swapT > 0.05)) { flourishT = 0; moveN++; }
     if (!s || player.dead || swapT > 0.05 || s.cycleT > 0 || s.reloadT > 0) return;
     const def = s.def;
     if (s.ammo < 1) { if (!def.thrown) startReload(); else audio.play('empty'); return; }
@@ -453,6 +467,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       weapon: s.id, origin: eye.clone(), ricochet: false, t: gt, n: 0,
       flip: player.didFlip && !player.ground, wallRun: !!player.wallRun, hang: !!player.hang, slide: player.slideT > 0, roll: player.board.active, grind: !!player.grind, vert: !!player.vertAir && !player.ground, swap: gt - swapAt < 0.75, buzzer: timeLeft < 1.5,
     };
+    if (player.flips.length && shot.air) shot.flips = [...player.flips]; if (shown && gt >= shown.at && gt - shown.at < PLAY_FOR) { shot.play = shown.name; shown = null; }
     if (run) { run.shots++; }
     if (def.sniper) {
       if (!scoped) {
@@ -551,7 +566,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     kills++;
     for (const o of targets) if (o !== w && o.alive && !o.hop && o.pos.distanceTo(w.pos) < 10 && Math.random() < 0.5) later(0.12 + Math.random() * 0.3, () => hop(o, true));
 
-    const spin = shot.air ? shot.spin : 0, trick = spin >= 165;
+    const spin = shot.air ? shot.spin : 0, trick = spin >= 165 || !!shot.flips;
+    if (shot.flips) tags.add('bodyflip'); if (shot.play) tags.add('gunplay');
     if (def.sniper) { if (!shot.scoped) tags.add('noscope'); else if (shot.scopeTime < 0.5) tags.add('quick'); }
     if (def.thrown) tags.add('thrown');
     if (shot.through) tags.add('through');
@@ -576,8 +592,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     chain.t = gt;
     let pts = 100; const list = [];
     const pay = (id, name, v) => { const n = chain.tags.get(id) || 0; pts += v / (1 + n); chain.tags.set(id, n + 1); list.push([name, v / (1 + n)]); };
-    if (trick) pay('spin', spinName(spin), spinPoints(spin));
-    for (const id of tags) pay(id, id === 'thrown' ? def.name : TRICKS[id][0], TRICKS[id][1]);
+    if (spin >= 165) pay('spin', spinName(spin), spinPoints(spin));
+    for (const id of tags) { if (id === 'bodyflip') pay('flip' + shot.flips.join(), AIR.flipName(shot.flips), AIR.flipPoints(shot.flips)); else if (id === 'gunplay') pay('play' + shot.play, shot.play, TRICKS.gunplay[1]); else pay(id, id === 'thrown' ? def.name : TRICKS[id][0], TRICKS[id][1]); }
     if (dist > 30 && w.kind !== 'far') pay('long', `${Math.round(dist)} m`, 60);
     if (w.kind === 'far') list[list.findIndex((x) => x[0] === TRICKS.far[0])][0] = `${Math.round(dist)} m`;
     chain.mult = Math.min(4, 1 + 0.25 * Math.max(0, chain.tags.size - 1));
@@ -607,7 +623,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
 
     const ev = { t: gt - (run ? run.t0 : 0), kind: w.kind, tags, spin, dist, air: shot.air, roll: shot.roll || shot.grind, thrown: !!def.thrown, pair, pts, weapon: shot.weapon };
     const worth = trick || n >= 5 || tags.has('bank') || tags.has('far') || tags.has('through') || tags.has('collateral');
-    const title = trick ? `${spinName(spin)} ${def.sniper ? (shot.scoped ? 'quickscope' : 'no scope') : def.name.toLowerCase()}` : n >= 5 ? 'Hit a five' : list.length ? list[0][0] : 'Final shot';
+    const title = trick ? `${[shot.flips ? AIR.flipName(shot.flips) : '', spin >= 165 ? spinName(spin) : ''].filter(Boolean).join(' ')} ${def.sniper ? (shot.scoped ? 'quickscope' : 'no scope') : def.name.toLowerCase()}` : n >= 5 ? 'Hit a five' : list.length ? list[0][0] : 'Final shot';
     const sub = [def.name, `${Math.round(dist)} m`, ...(n >= 2 ? [multi] : []), ...list.filter((x) => x[0] !== title && !/m$/.test(x[0])).slice(0, 2).map((x) => x[0])].filter((x, i, a) => x !== title && a.indexOf(x) === i).slice(0, 4).join(' · ');
     const cs = pts + (n >= 5 ? 400 : 0);
     const kc = { killT: gt, shotT: shot.t, at: gt + 0.95, title, sub, score: cs, worth, ki: w.i, thrown: !def.sniper };
@@ -1007,7 +1023,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     for (const r of world.rails) {
       const [s, side, up] = nearRail(r, p.pos.x, p.pos.y, p.pos.z); if (side > 0.6 || up < -0.4 || up > 0.4 || s < 0.1 || s > r.len - 0.1) continue;
       const sp = Math.hypot(p.vel.x, p.vel.z), al = p.vel.x * r.dir.x + p.vel.z * r.dir.z; if (Math.abs(al) < 2) continue;
-      p.grind = { r, s, dir: Math.sign(al), v: Math.max(7.5, sp) }; p.airSpin = 0; p.didFlip = false; p.jumps = 1 + pw.jumps; audio.play('grindin'); fx.sparks(p.pos.clone(), new V3(0, 1, 0), _hot, 10); popup('Grind'); return;
+      p.grind = { r, s, dir: Math.sign(al), v: Math.max(7.5, sp) }; p.airSpin = 0; p.didFlip = false; AIR.clear(p); p.jumps = 1 + pw.jumps; audio.play('grindin'); fx.sparks(p.pos.clone(), new V3(0, 1, 0), _hot, 10); popup('Grind'); return;
     }
   }
   function offRail(pop) {
@@ -1053,7 +1069,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
 
   function slide() {
     const p = player;
-    if (!p.ground || p.board.active || p.slideCd > 0 || p.slideT > 0 || p.hang || p.mantle) return;
+    if (!p.ground && gt - p.lastGround > 0.1) { flip(); return; } if (!p.ground || p.board.active || p.slideCd > 0 || p.slideT > 0 || p.hang || p.mantle) return;
     const sp = Math.hypot(p.vel.x, p.vel.z);
     if (sp < 3) return;
     const dir = new V3(p.vel.x, 0, p.vel.z).normalize();
@@ -1329,6 +1345,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
           if (fallV < -6 && !b.active) audio.play('land');
           if (fallV < -7) puffDust(p.pos.clone().setY(p.pos.y + 0.1), Math.min(12, -fallV | 0));
           p.lastSpin = p.airSpin; p.airSpin = 0;
+          if (AIR.land(p) === 'flop') { p.dipV -= 3; p.landTilt = 0.12; p.vel.x *= 0.4; p.vel.z *= 0.4; audio.play('land'); popup('Flop'); }
+          if (gt - p.slideBuf < 0.35) { p.slideBuf = -9; p.ground = true; slide(); }
           p.didFlip = false;
           if (p.jumpBuf > 0) jump(); // jump pressed just before landing fires now
         }
@@ -1385,15 +1403,15 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     }
     swapT = Math.max(0, swapT - dt);
     if (wantSwap && gt - swapAt >= SWAP_TIME) { const w = wantSwap; wantSwap = null; if (gt - w.t < 0.16) switchTo(w.i); }
-    flourishT = Math.max(0, flourishT - dt);
-    if (out && (out.t += dt) >= out.d) out = null; inT += dt; if (trick) { if (mouse.r) endTrick(); else if ((trick.t += dt / trick.d) >= 1) { trick = null; moveN++; } } if (wantShot && swapT <= 0.05) { wantShot = false; fire(); }
+    flourishT = Math.max(0, flourishT - dt); if (gt - wantPlay < 0.4 && flourishT <= 0 && !trick) flourish(); if (AIR.step(player, dt, wantShot)) { audio.play('catch'); popup(AIR.flipName(player.flips)); tutorial.hit('flip'); }
+    if (out && (out.t += dt) >= out.d) out = null; inT += dt; if (trick) { if (mouse.r) endTrick(); else if ((trick.t += dt / trick.d) >= 1) { trick = null; moveN++; } } if (wantShot && swapT <= 0.05 && !player.bf) { wantShot = false; fire(); }
     const s = S();
     const canScope = s.def.sniper && swapT <= 0 && s.reloadT <= 0 && s.cycleT < 0.25;
     if ((mouse.r || qs) && canScope) scopeHeld += dt;
     else if (!(qs && s.def.sniper)) scopeHeld = 0;
     scoped = scopeHeld >= (slowGlass() ? 0.18 : 0.11) * adsK();
     if (qs && !s.def.sniper && swapT <= 0) qs = false;
-    if (qs && scopeHeld >= QS_IN()) { qs = false; qsSnap(); fire(); }
+    if (qs && !player.bf && scopeHeld >= QS_IN()) { qs = false; qsSnap(); fire(); }
     // raise: track the hold exactly so the glass lands as the shot is ready; lower: a softer settle
     const adsT = scopeHeld > 0 ? Math.min(1, scopeHeld / ADS_TIME()) : 0;
     adsV = adsT > adsV ? adsT : Math.max(adsT, adsV - dt / 0.16);
@@ -1658,7 +1676,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     const p = player;
     frames.push({
       t: gt, x: p.pos.x, y: p.pos.y + p.dip - p.crouch * 0.4, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, vy: p.vel.y, sp: Math.hypot(p.vel.x, p.vel.z), cr: p.crouch,
-      w: cur, sc: scoped ? 1 : 0, b: p.board.active ? 1 : 0, air: p.ground ? 0 : 1, sl: p.slideT > 0 ? 1 : 0, h: p.hang ? 1 : 0, wr: p.wallRun ? Math.sign(new V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)).dot(p.wallRun.n)) || 1 : 0, fl: p.board.flipT > 0 ? 1 - p.board.flipT / FLIP_TIME : 0, dead: p.dead ? 1 : 0, au: pw.hide,
+      w: cur, sc: scoped ? 1 : 0, b: p.board.active ? 1 : 0, air: p.ground ? 0 : 1, sl: p.slideT > 0 ? 1 : 0, h: p.hang ? 1 : 0, wr: p.wallRun ? Math.sign(new V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)).dot(p.wallRun.n)) || 1 : 0, fl: p.board.flipT > 0 ? 1 - p.board.flipT / FLIP_TIME : 0, bf: AIR.code(p), dead: p.dead ? 1 : 0, au: pw.hide,
       wt, boss: boss ? boss.snap() : null,
       pr: projectiles.map((q) => [q.pos.x, q.pos.y, q.pos.z, q.id === 'hummingbird' || q.id === 'needle' ? 0 : q.id === 'rose' ? 1 : 2]),
     });
@@ -1742,13 +1760,14 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     runV = forced ? 0 : damp(runV, p.sprint && p.slideT <= 0 && sp > 4 ? 1 : 0, p.sprint ? 9 : 14, dt);
     const gone = !forced && out && out.i !== wi ? vmModels[out.i] : null, goneRig = gone && gone.userData.rig;
     lift = damp(lift, !forced && (p.hang || p.mantle) ? 1 : 0, 14, dt);
-    const feel = { run: runV, phase: bobPhase, stride: bob, sway: [swayX, swayY], roll: rollV + (p.slideT > 0 ? 0.2 : 0), recoil, dip: p.dip, lift, beat: Math.sin(beat * Math.PI * 2), air: p.ground ? 0 : clamp(-p.vel.y * 0.01, -0.12, 0.12), cut: !!forced };
+    const tug = forced ? [0, 0, 0] : AIR.tug(p); // the gun is heavy: it comes over a little after you do
+    const feel = { run: runV, phase: bobPhase, stride: bob, sway: [swayX, swayY], roll: rollV + (p.slideT > 0 ? 0.2 : 0) + tug[2], recoil, dip: p.dip, lift, beat: Math.sin(beat * Math.PI * 2), air: (p.ground ? 0 : clamp(-p.vel.y * 0.01, -0.12, 0.12)) + tug[0], cut: !!forced };
     const tricky = !forced && trick, tm = tricky && !trick.own ? spare || vmModels.find((q) => q.userData.rig && q.userData.rig.id === 'needle') : null;
     if (tm) { tm.visible = true; tm.userData.rig.gun.visible = tm !== spare; drive(tm.userData.rig, { ...feel, run: 0, aim: 0, move: `solo${trick.k}`, n: moveN, t: trick.t }, dt); tm.userData.arms.forEach((a) => { a.hand.visible = a.side === 'L' || tm !== spare; }); arms(tm, dt); }
     if (goneRig && gone !== tm) { gone.visible = true; drive(goneRig, { ...feel, aim: 0, move: 'drop', n: 0, t: out.t / out.d }, dt); arms(gone, dt); }
     if (rg) {
-      const up = !forced && inT < inD, mv = forced ? null : tricky && trick.own ? `trick${trick.k}` : up ? 'raise' : s.reloadT > 0 ? 'reload' : s.cycleT > 0 ? 'bolt' : flourishT > 0 ? 'spin' : null;
-      const t = tricky && trick.own ? trick.t : mv === 'raise' ? Math.max(0, inT / inD) : mv === 'reload' ? 1 - s.reloadT / s.def.reload : mv === 'bolt' ? 1 - s.cycleT / s.def.cycle : 1 - flourishT / 0.7;
+      const up = !forced && inT < inD, mv = forced ? null : tricky && trick.own ? `trick${trick.k}` : up ? 'raise' : s.reloadT > 0 ? 'reload' : s.cycleT > 0 ? 'bolt' : flourishT > 0 ? (flourishN >= 0 ? `play${flourishN}` : 'spin') : null;
+      const t = tricky && trick.own ? trick.t : mv === 'raise' ? Math.max(0, inT / inD) : mv === 'reload' ? 1 - s.reloadT / s.def.reload : mv === 'bolt' ? 1 - s.cycleT / s.def.cycle : 1 - flourishT / flourishD;
       const aim = forced ? (forced.sc ? 1 : 0) : s.def.sniper ? adsV : sideAim;
       drive(rg, { ...feel, cut: feel.cut || (up && inT < 0), aim, move: mv, n: mv === 'raise' ? 0 : moveN, t }, dt);
       if (up && inT < 0 && !tricky) m.visible = false; if (tricky && !trick.own && inT < 0) m.visible = false;
@@ -1779,7 +1798,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     }
     // flourish: toss, spin, catch
     if (flourishT > 0 && !forced) {
-      const t = 1 - flourishT / 0.7;
+      const t = 1 - flourishT / flourishD;
       const e = Math.sin(t * Math.PI);
       y += e * 0.07;
       if (s.id === 'rose') rx -= t * Math.PI * 4;
@@ -1854,9 +1873,9 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     const flipLook = Math.sin(flip * Math.PI) * 0.38; // glance down at the board as it flips
     const flipRoll = Math.sin(flip * Math.PI * 2) * 0.07;
     const lean = mo * (-strafe * 0.022 + (p.board.active ? -0.03 : 0) + (p.slideT > 0 ? 0.045 : 0) + p.rollKick + wallLean + flipRoll);
-    const roll = damp(camera.rotation.z, lean + Math.sin(bobPhase) * 0.011 * rv, 10, dt);
+    const roll = camera.userData.roll = damp(camera.userData.roll || 0, lean + Math.sin(bobPhase) * 0.011 * rv, 10, dt);
     kick = damp(kick, 0, 11, dt); shake = damp(shake, 0, 7, dt);
-    camera.rotation.set(p.pitch - mo * (p.landTilt + flipLook + p.board.pop * 0.05) + kick * 0.018 * mo + (Math.random() - 0.5) * shake * 0.02 * mo, p.yaw + (Math.random() - 0.5) * shake * 0.02 * mo, roll);
+    camera.rotation.set(p.pitch - mo * (p.landTilt + flipLook + p.board.pop * 0.05) + kick * 0.018 * mo + (Math.random() - 0.5) * shake * 0.02 * mo, p.yaw + (Math.random() - 0.5) * shake * 0.02 * mo, roll); if (p.bf || p.bfOut) AIR.turnView(camera, p, !!mo);
     const sp = Math.hypot(p.vel.x, p.vel.z), base = settings.fov;
     const hipFov = base + mo * (clamp((sp - T.WALK) * 0.9, 0, 10) + runV * 3 + p.fovKick);
     const a = S().def.sniper ? adsV : 0;
@@ -1885,9 +1904,9 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     setText('time', hud.time, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
     setClass('timehot', hud.time, 'hot', t <= 10);
     const spinDeg = Math.abs(p.airSpin) / D2R;
-    setClass('spin', hud.spin, 'on', !p.ground && spinDeg > 60);
-    setClass('spinhot', hud.spin, 'hot', spinDeg >= 165);
-    setText('spinv', hud.spin, `${Math.round(spinDeg / 5) * 5}°`);
+    setClass('spin', hud.spin, 'on', !p.ground && (spinDeg > 60 || p.flips.length > 0));
+    setClass('spinhot', hud.spin, 'hot', spinDeg >= 165 || p.flips.length > 0);
+    setText('spinv', hud.spin, `${p.flips.length ? AIR.flipName(p.flips) + (spinDeg > 60 ? ' ' : '') : ''}${p.flips.length && spinDeg <= 60 ? '' : `${Math.round(spinDeg / 5) * 5}°`}`);
     {
       const a = S().def.sniper ? adsV : 0;
       const o = clamp((a - 0.72) / 0.28, 0, 1);
@@ -2062,7 +2081,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     if (streaks) { streaks.dispose(); streaks = null; } if (nuke) { nuke.leave(); nuke = null; }
     if (match) { match.dispose(); match = null; }
     setTargets(kinds);
-    Object.assign(player, { pitch: 0, ground: false, jumps: 1, boardCd: 0, airSpin: 0, lastSpin: 0, dip: 0, dipV: 0, fovKick: 0, jumpBuf: 0, cuttable: false, wallT: -1, wallKicks: 3, wallBox: null, slideT: 0, slideCd: 0, crouch: 0, rollKick: 0, landTilt: 0, wallRun: null, wallRunCd: 0, hang: null, hangCd: 0, mantle: null, didFlip: false, ramp: null, rampT: -9, slope: 0, climb: 0, grind: null, grindCd: 0, dead: false, vertAir: false });
+    Object.assign(player, { pitch: 0, ground: false, jumps: 1, boardCd: 0, airSpin: 0, lastSpin: 0, dip: 0, dipV: 0, fovKick: 0, jumpBuf: 0, cuttable: false, wallT: -1, wallKicks: 3, wallBox: null, slideT: 0, slideCd: 0, crouch: 0, rollKick: 0, landTilt: 0, wallRun: null, wallRunCd: 0, hang: null, hangCd: 0, mantle: null, didFlip: false, bf: null, bfOut: null, flips: [], slideBuf: -9, ramp: null, rampT: -9, slope: 0, climb: 0, grind: null, grindCd: 0, dead: false, vertAir: false });
     const [sx, sz, yaw] = world.layout.start; player.pos.set(sx, floorAt(boxes, ramps, sx, 30, sz) + 0.05, sz); player.yaw = yaw; player.vel.set(0, 0, 0); player.board.active = false; player.board.flipT = 0;
     camera.rotation.z = 0; camera.userData.hip = undefined;
     letGo();
@@ -2151,6 +2170,6 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     get ext() { return ext; },
     get mode() { return mode; },
     get run() { return run; },
-    debug: { get now() { return gt; }, get ledge() { return ledge; }, switchTo, setOdds, get trick() { return trick; }, get arms() { return { vmModels, spare, body, vmScene, vmCam }; }, player, camera, scene, renderer, keys, mouse, act, post, get slots() { return slots; }, get streaks() { return streaks; }, get nuke() { return nuke; }, get pw() { return pw; }, setPowers, nukeNow: startNuke, get world() { return world; }, get targets() { return targets; }, get boss() { return boss; }, get match() { return match; }, hop, get wind() { return wind; }, get score() { return score; }, get pr() { return pr; }, get kc() { return kc && director; }, get clip() { return (run && run.clip) || bestClip; }, get t() { return gt; }, get left() { return timeLeft; }, losClear, castBullet, eyeOf, spawnTarget, fire, quickscope, switchTo, look, setTargets, end: () => { if (run) run.t = run.c.time; else timeLeft = 0; }, win: () => { if (run) { run.done = true; endMatch(); } }, set dry(v) { dry = v; }, step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) frame(dt); } },
+    debug: { flourish, flip, get now() { return gt; }, get ledge() { return ledge; }, switchTo, setOdds, get trick() { return trick; }, get arms() { return { vmModels, spare, body, vmScene, vmCam }; }, player, camera, scene, renderer, keys, mouse, act, post, get slots() { return slots; }, get streaks() { return streaks; }, get nuke() { return nuke; }, get pw() { return pw; }, setPowers, nukeNow: startNuke, get world() { return world; }, get targets() { return targets; }, get boss() { return boss; }, get match() { return match; }, hop, get wind() { return wind; }, get score() { return score; }, get pr() { return pr; }, get kc() { return kc && director; }, get clip() { return (run && run.clip) || bestClip; }, get t() { return gt; }, get left() { return timeLeft; }, losClear, castBullet, eyeOf, spawnTarget, fire, quickscope, switchTo, look, setTargets, end: () => { if (run) run.t = run.c.time; else timeLeft = 0; }, win: () => { if (run) { run.done = true; endMatch(); } }, set dry(v) { dry = v; }, step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) frame(dt); } },
   };
 }

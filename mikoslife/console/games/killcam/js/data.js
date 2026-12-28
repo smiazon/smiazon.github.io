@@ -74,6 +74,7 @@ export const TRACKS = [
   { id: 'double', hint: '[Space] again in the air', pad: '[A] again in the air' },
   { id: 'scope', hint: 'Hold [right mouse] to aim, [left mouse] to fire', pad: 'Hold [LT] to aim, [RT] to fire' },
   { id: 'trick', hint: 'Jump, spin half a turn, then press [E]', pad: 'Jump, spin half a turn, then press [RB]' },
+  { id: 'flip', hint: 'High in the air, [C] to flip', pad: 'High in the air, [B] to flip' },
   { id: 'board', hint: 'Run, then [Shift] to roll', pad: 'Run, then [X] to roll' },
   { id: 'ollie', hint: 'On the board, [Shift] to ollie', pad: 'On the board, [X] to ollie' },
   { id: 'kickflip', hint: '[Shift] twice for a kickflip', pad: '[X] twice for a kickflip' },

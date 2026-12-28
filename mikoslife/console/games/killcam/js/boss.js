@@ -2,6 +2,7 @@
 // One: four small eyes, two open at a time. Two: the great lens, open only while it is looking at you. Three: it wants a trick it has not seen.
 import * as THREE from 'three';
 import { buildTarget } from './models.js';
+import { flipName } from './airwork.js';
 
 const V3 = THREE.Vector3, D2R = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ang = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -49,10 +50,10 @@ export function createBoss(o) {
       }
       if (phase === 3) {
         const sp = shot.air ? shot.spin : 0;
-        if (sp < 165 && !(p3 > 40 && shot.air)) { o.audio.play('clank'); o.fx.sparks(at, dir.clone().negate(), new THREE.Color('#ffd27a').multiplyScalar(3), 20); o.popup('Seen it'); chat++; hurt = 0.4; show(); return; }
+        if (sp < 165 && !shot.flips && !(p3 > 40 && shot.air)) { o.audio.play('clank'); o.fx.sparks(at, dir.clone().negate(), new THREE.Color('#ffd27a').multiplyScalar(3), 20); o.popup('Seen it'); chat++; hurt = 0.4; show(); return; }
         dead = true; mesh.visible = false; if (spot) spot.intensity = 0; o.fx.burst(at, dir, col, o.world.pal[2], o.world.boxes, 3.4); o.audio.play('boom'); o.audio.play('kill', { streak: 5 }); o.score(5000); o.popup('Cut', 5000, true); o.punch(2); o.slowmo(0.7); o.bar.classList.remove('on');
         o.kills.push({ t: o.now(), i: -1, pos: at.clone(), dir: dir.clone().normalize(), kind: 'director' });
-        o.finish({ killT: o.now(), shotT: shot.t, at: o.now() + 1.2, title: 'Final cut', sub: `${sp >= 165 ? `${Math.round(sp / 90) * 90}° · ` : ''}The Director · ${Math.round(dist)} m`, score: 9999, worth: true, ki: -1, thrown: !['mural', 'paperplane', 'echo'].includes(shot.weapon), boss: true });
+        o.finish({ killT: o.now(), shotT: shot.t, at: o.now() + 1.2, title: 'Final cut', sub: `${shot.flips ? `${flipName(shot.flips)} · ` : ''}${sp >= 165 ? `${Math.round(sp / 90) * 90}° · ` : ''}The Director · ${Math.round(dist)} m`, score: 9999, worth: true, ki: -1, thrown: !['mural', 'paperplane', 'echo'].includes(shot.weapon), boss: true });
       }
     },
     update(dt, eye) {

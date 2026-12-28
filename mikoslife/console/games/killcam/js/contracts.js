@@ -75,13 +75,15 @@ const TWISTS = [
   { line: (n) => `${n} thrown kills`, n: 7, want: (k) => k.thrown, tape: 'throws', pool: { watcher: 8 } },
   { line: (n) => `${n} flyers`, n: 7, want: (k) => k.kind === 'courier', pool: { courier: 5, watcher: 3 } },
   { line: (n) => `${n} kills off a wall, a ledge or the board`, n: 5, want: (k) => ['wallride', 'hanging', 'kickflip', 'rolling'].some((t) => k.tags.has(t)), pool: { watcher: 8 } },
-  { line: (n) => `${n} Shutters`, n: 6, want: (k) => k.kind === 'shutter', pool: { shutter: 5, watcher: 1 } },
+  { line: (n) => `${n} kills out of a flip`, n: 4, want: has('bodyflip'), pool: { watcher: 8 } },
+  { line: (n) => `${n} kills straight after a gun trick`, n: 5, want: has('gunplay'), pool: { watcher: 8 } },
+  { line: (n) => `${n} Shutters`, n: 6, want: (k) => k.kind === 'shutter', solo: true, pool: { shutter: 5, watcher: 1 } },
 ];
 const day = (d) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);
 export function tonight(date = new Date()) {
   const id = day(date), r = rand(id * 31 + 7); r(); r();
   const pick = (l) => l[Math.floor(r() * l.length)];
-  const t = pick(TWISTS), map = pick(['starry', 'crosswalk', 'sunflower', 'tide', 'snow']), name = `${pick(A)} ${pick(B)}`, strict = r() > 0.75 && t !== TWISTS[9];
+  const t = pick(TWISTS), map = pick(['starry', 'crosswalk', 'sunflower', 'tide', 'snow']), name = `${pick(A)} ${pick(B)}`, strict = r() > 0.75 && !t.solo;
   return { ...t, id: 'n' + id, day: id, nightly: true, name, map, strict, line: t.line(t.n) + (strict ? '. Exposed once, it ends' : ''), time: 120, wind: t.wind || (r() > 0.6 ? [4, 0.4, 0.06] : null), marks: [under(50), points(4000)] };
 }
 
@@ -90,8 +92,8 @@ export function tonight(date = new Date()) {
 export const TRICKS = {
   noscope: ['No scope', 150], quick: ['Quickscope', 100], through: ['Through the boards', 200], bank: ['Off the brass', 250], ricochet: ['Bounce', 150], collateral: ['Two for one', 300],
   kickflip: ['Kickflip', 150], wallride: ['Wall ride', 120], hanging: ['Hanging', 100], sliding: ['Sliding', 80], rolling: ['Rolling', 80], grind: ['On a rail', 180], vert: ['Off the lip', 180], airborne: ['Airborne', 50],
-  thrown: ['Thrown', 100], swap: ['Fast hands', 80], behind: ['From behind', 60], moving: ['On the move', 80], far: ['Lookout', 300], pair: ['Both of them', 200], blind: ['Blind', 150], buzzer: ['At the buzzer', 200], opened: ['Eye to eye', 120],
+  thrown: ['Thrown', 100], swap: ['Fast hands', 80], behind: ['From behind', 60], moving: ['On the move', 80], far: ['Lookout', 300], pair: ['Both of them', 200], blind: ['Blind', 150], buzzer: ['At the buzzer', 200], opened: ['Eye to eye', 120], bodyflip: ['Flip', 200], gunplay: ['Gun trick', 120],
 };
-export const spinName = (d) => (d >= 1060 ? '1080°' : d >= 880 ? '900°' : d >= 700 ? '720°' : d >= 525 ? '540°' : d >= 345 ? '360°' : d >= 260 ? '270°' : '180°');
+export const spinName = (d) => (d >= 1060 ? `${Math.floor((d + 20) / 180) * 180}°` : d >= 880 ? '900°' : d >= 700 ? '720°' : d >= 525 ? '540°' : d >= 345 ? '360°' : d >= 260 ? '270°' : '180°');
 export const spinPoints = (d) => Math.round(d / 90) * 90;
 export const UNLOCKS = [[10, 'Hidden track', 'The Echo .30 bounces off anything'], [15, 'Your own tape', 'Any three weapons']];

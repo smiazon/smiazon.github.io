@@ -8,6 +8,7 @@ import { LOOKBOOK } from './people.js';
 import { buildNav } from './nav.js';
 import { ARENA } from './layouts.js';
 import { spinName } from './contracts.js';
+import { flipName, flipPoints } from './airwork.js';
 import { board } from './callsign.js';
 import { createTags } from './tag.js';
 
@@ -136,11 +137,11 @@ export function createSnipers(g) {
     if (!def.sniper && !def.thrown && w.hp > 0) { if (!(w.tagT > g.now())) { audio.play('tag'); g.popup('Tagged', 25); you.pts = (you.pts || 0) + 25; } M.tags.mark(w, g.now()); }
     if (w.hp > 0) { g.hitmarker(false); audio.play('hit'); fx.puff(part.pos, new THREE.Color(w.col), 5); return; }
     const spin = shot.air ? shot.spin : 0, tags = [], add = (n, v) => tags.push([n, v]);
-    if (spin >= 165) add(spinName(spin), Math.round(spin / 90) * 45); if (head) add('Headshot', 50); if (def.sniper && !shot.scoped) add('No scope', 75); else if (def.sniper && shot.scopeTime < 0.5) add('Quickscope', 25); if (def.thrown) add(def.name, 50); if (shot.through) add('Through the boards', 75); if (shot.bank) add('Off the brass', 100); if (shot.ricochet) add('Bounce', 75); if (shot.n > 1) add(`${['', '', 'Two', 'Three', 'Four', 'Five', 'Six'][Math.min(6, shot.n)]} with one bullet`, 100 * (shot.n - 1)); if (shot.slide) add('Sliding', 40); if (shot.wallRun) add('Wall ride', 50); if (dist > 38) add(`${Math.round(dist)} m`, 50);
+    const flips = shot.flips, stunt = spin >= 165 || !!flips; if (flips) add(flipName(flips), Math.round(flipPoints(flips) / 20) * 10); if (shot.play) add(shot.play, 60); if (spin >= 165) add(spinName(spin), Math.round(spin / 90) * 45); if (head) add('Headshot', 50); if (def.sniper && !shot.scoped) add('No scope', 75); else if (def.sniper && shot.scopeTime < 0.5) add('Quickscope', 25); if (def.thrown) add(def.name, 50); if (shot.through) add('Through the boards', 75); if (shot.bank) add('Off the brass', 100); if (shot.ricochet) add('Bounce', 75); if (shot.n > 1) add(`${['', '', 'Two', 'Three', 'Four', 'Five', 'Six'][Math.min(6, shot.n)]} with one bullet`, 100 * (shot.n - 1)); if (shot.slide) add('Sliding', 40); if (shot.wallRun) add('Wall ride', 50); if (dist > 38) add(`${Math.round(dist)} m`, 50);
     tags.sort((a, b) => b[1] - a[1]); w.alive = false; w.respawn = 3; dropBot(w, dir, head, high(w)); rattle(w); const now = g.now(); fx.ink(part.pos, dir.clone().normalize(), new THREE.Color(w.col), boxes, head ? 1.35 : 1); g.killEvents.push({ t: now, i: w.i, pos: part.pos.clone(), dir: dir.clone().normalize(), kind: 'bot' });
     kt = kt.filter((t) => now - t < 4.5); kt.push(now); const n = kt.length, pts = 100 + tags.reduce((q, x) => q + x[1], 0) + (n > 1 ? n * 25 : 0); you.pts = (you.pts || 0) + pts; g.hitmarker(true); audio.play('kill', { streak: n });
-    if (spin >= 165) { audio.play('trick', { k: Math.min(5, spin / 180 | 0) }); g.slowmo(0.14); } g.popup(tags.slice(0, 3).map((x) => x[0]).join(' · '), pts, spin >= 165 || n > 2); if (n >= 2) g.callout(['', '', 'Double', 'Triple', 'Four', 'Hit a five'][Math.min(5, n)]);
-    const info = { gun: def.name, tag: tags[0] ? tags[0][0] : '', killT: now, shotT: shot.t, dist, thrown: !def.sniper, title: spin >= 165 ? `${spinName(spin)} ${def.sniper ? (shot.scoped ? 'quickscope' : 'no scope') : def.name.toLowerCase()}` : head ? 'Headshot' : tags[0] ? tags[0][0] : 'Final kill' };
+    if (stunt) { audio.play('trick', { k: Math.min(5, (spin / 180 | 0) + (flips ? flips.length : 0)) }); g.slowmo(0.14); } g.popup(tags.slice(0, 3).map((x) => x[0]).join(' · '), pts, stunt || n > 2); if (n >= 2) g.callout(['', '', 'Double', 'Triple', 'Four', 'Hit a five'][Math.min(5, n)]);
+    const info = { gun: def.name, tag: tags[0] ? tags[0][0] : '', killT: now, shotT: shot.t, dist, thrown: !def.sniper, title: stunt ? `${[flips ? flipName(flips) : '', spin >= 165 ? spinName(spin) : ''].filter(Boolean).join(' ')} ${def.sniper ? (shot.scoped ? 'quickscope' : 'no scope') : def.name.toLowerCase()}` : head ? 'Headshot' : tags[0] ? tags[0][0] : 'Final kill' };
     const st = profile.stats || (profile.stats = {}); st.bots = (st.bots || 0) + 1; credit(you, w, info);
     if (M.live && pts > 180) g.best({ killT: now, shotT: shot.t, title: info.title, sub: `${def.name} · ${Math.round(dist)} m`, score: pts, ki: w.i, by: -1, thrown: info.thrown });
   };

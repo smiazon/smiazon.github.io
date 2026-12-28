@@ -35,6 +35,8 @@ const CLIPS = {
     spin: { L: [[0, O], [0.3, [0.05, 0.05, 0, 0.5, 0, 0.1]], [0.75, [0.04, 0.035, 0, 0.3, 0, -0.05]], [1, O]], knife: [[0, O], [0.15, [0, 0, 0, 0, 0, 0.35]], [0.5, [0, 0.2, 0, 0.5, 0, -TAU * 1.1]], [0.85, [0, 0.0, 0, 0, 0, -TAU * 2.02]], [1, [0, 0, 0, 0, 0, -TAU * 2]]], gun: [[0, O], [0.4, [0.012, -0.01, 0, 0.05, 0, -0.12]], [1, O]] },
   },
 };
+// ---- gun tricks. `gun` is what the gun does, `hand` is where the hands would be if it had stayed in them, `free` is how much each hand lets go
+export const PLAY = { rifle: [], needle: [] };
 // ---- the rare ones: tricks with the knife when a swap is called back. Each gives the hand, the knife in the hand, and how far it has left the hand (right, up, back)
 const bump = (t, a, b) => { const u = clamp((t - a) / (b - a)); return Math.sin(u * Math.PI); }, go = (t, a, b) => ease(clamp((t - a) / (b - a))), RING = 0.074;
 const roundRing = (an) => [-RING * Math.sin(an), -RING + RING * Math.cos(an), 0, 0, 0, an]; // turning on one finger through the ring
@@ -53,6 +55,25 @@ TRICKS.forEach((k, i) => { const L = k.L; k.L = (t) => { const q = [...L(t)], e 
 // the knife arm lies across under the gun arm. Before it does anything else it comes back to its own side
 { const N = CLIPS.needle, on = { raise: (t) => 1 - ease(clamp((t - 0.45) / 0.5)), drop: (t) => ease(clamp(t / 0.3)), reload: (t) => ease(clamp(t / 0.2)) * (1 - ease(clamp((t - 0.78) / 0.22))), spin: (t) => ease(clamp(t / 0.2)) * (1 - ease(clamp((t - 0.78) / 0.22))) };
   for (const k in on) { const keys = N[k].L; N[k].L = (t) => { const q = [0, 0, 0, 0, 0, 0], e = on[k](t); at(keys, t, q); for (let j = 0; j < 3; j++) q[j] += SIDE[j] * e; return q; }; } }
+{
+  const w = (t, a = 0.14, b = 0.86) => go(t, 0, a) * (1 - go(t, b, 1)), hold = (t, a, b, c = 0.07) => go(t, a, a + c) * (1 - go(t, b - c, b)), away = (k) => [-0.16 * k, -0.34 * k, 0.24 * k, 0, 0, 0.3 * k], wait = (k) => [-0.14 * k, -0.17 * k, 0.3 * k, 0, 0, 0.15 * k];
+  const add = (id, name, d, clip) => { CLIPS[id][`play${PLAY[id].length}`] = clip; PLAY[id].push({ name, d }); };
+  // round one finger, flat to you like a propeller
+  add('rifle', 'Propeller', 0.95, { gun: (t) => { const k = w(t); return [-0.13 * k, 0.075 * k, -0.3 * k, -TAU * 2 * go(t, 0.1, 0.9), 1.5 * k, 0]; }, hand: (t) => { const k = w(t); return [-0.13 * k, 0.075 * k, -0.3 * k, 0.25 * k, 0.55 * k, 0]; }, L: (t) => away(w(t, 0.12, 0.82)), free: { R: (t) => hold(t, 0.04, 0.96), L: (t) => hold(t, 0, 0.98) }, pose: { R: 'index', L: 'open' } });
+  // up, twice over, and down into both hands
+  add('rifle', 'High toss', 1.1, { gun: (t) => { const u = clamp((t - 0.17) / 0.62), k = hold(t, 0.12, 0.86, 0.12); return [-0.1 * k, -0.06 * bump(t, 0.02, 0.2) + 1.7 * u * (1 - u) - 0.07 * bump(t, 0.76, 0.94), -0.26 * k, TAU * 2 * u, 1.5 * k, 0]; }, hand: (t) => { const k = hold(t, 0.1, 0.9, 0.12); return [-0.06 * k, 0.02 * k - 0.07 * bump(t, 0.76, 0.96), -0.16 * k, 0.5 * k, 0.2 * k, 0]; }, L: (t) => wait(hold(t, 0.17, 0.84, 0.12)), free: { R: (t) => hold(t, 0.17, 0.82, 0.03), L: (t) => hold(t, 0.17, 0.82, 0.03) }, pose: { R: 'open', L: 'open' } });
+  // flat on the palm, three times round
+  add('rifle', 'Helicopter', 1.05, { gun: (t) => { const k = w(t); return [-0.12 * k, 0.02 * k, -0.42 * k, 0.16 * k, TAU * 3 * go(t, 0.1, 0.9), 0.1 * Math.sin(t * 22) * k]; }, hand: (t) => { const k = w(t); return [-0.12 * k, -0.015 * k, -0.42 * k, 0.2 * k, 0.25 * k, 0]; }, L: (t) => away(w(t, 0.12, 0.82)), free: { R: (t) => hold(t, 0.04, 0.96), L: (t) => hold(t, 0, 0.98) }, pose: { R: 'open', L: 'open' } });
+  // out on the right, behind you, in on the left
+  const BACK_OUT = [[0, O], [0.14, [0.03, 0.06, -0.06, 0.35, -0.5, -0.35]], [0.28, [0.2, 0.05, 0.0, 0.2, -1.35, -0.7]], [0.42, [0.62, -0.08, 0.42, 0.1, -2.5, -0.9]], [0.5, [0.9, -0.2, 0.7, 0, -3, -0.9]]], BACK_IN = [[0.5, [-1.1, -0.12, 0.55, 0.1, 2.7, 0.9]], [0.64, [-0.62, 0.0, 0.05, 0.22, 1.9, 0.7]], [0.79, [-0.24, 0.07, -0.12, 0.3, 0.95, 0.35]], [0.92, [-0.01, -0.012, 0, -0.03, 0.03, 0]], [1, O]];
+  add('rifle', 'Round the back', 1.15, { gun: (t) => { const q = [0, 0, 0, 0, 0, 0]; at(t < 0.5 ? BACK_OUT : BACK_IN, t, q); return q; }, hand: (t) => { const k = hold(t, 0.42, 0.98, 0.16); return [0.02 * k, -0.02 * k, 0.03 * k, 0.15 * k, 0, 0]; }, L: (t) => (t < 0.5 ? wait(go(t, 0.04, 0.2)) : [0, 0, 0, 0, 0, 0]), free: { R: (t) => (t < 0.45 ? 0 : 1 - go(t, 0.84, 0.95)), L: (t) => (t < 0.5 ? go(t, 0.02, 0.12) : 0) }, pose: { R: 'open', L: 'open' } });
+  // a hop, and the gun turns round its own barrel
+  add('rifle', 'Log roll', 0.66, { gun: (t) => [-0.02 * w(t), 0.11 * bump(t, 0.08, 0.9) - 0.03 * bump(t, 0, 0.16), -0.06 * w(t), 0.1 * w(t), 0.2 * w(t), TAU * 2 * go(t, 0.08, 0.9)], hand: (t) => [0, -0.02 * w(t), -0.02 * w(t), 0, 0, 0], free: { R: (t) => hold(t, 0.06, 0.92, 0.05), L: (t) => hold(t, 0.06, 0.92, 0.05) }, pose: { R: 'open', L: 'open' } });
+  // let it fall, and your foot sends it back
+  add('rifle', 'Kick up', 1.15, { gun: (t) => { const f = clamp((t - 0.1) / 0.34), u = clamp((t - 0.44) / 0.44); return [-0.08 * hold(t, 0.1, 0.9, 0.12), t < 0.44 ? -0.95 * f * f : -0.95 + 0.95 * u + 1.05 * u * (1 - u) - 0.05 * bump(t, 0.85, 1), -0.24 * hold(t, 0.1, 0.92, 0.12), t < 0.44 ? -0.9 * f : -0.9 + (TAU * 2 + 0.9) * u, 1.3 * hold(t, 0.12, 0.92, 0.14), 0]; }, hand: (t) => { const k = hold(t, 0.1, 0.92, 0.14); return [-0.04 * k, -0.03 * k - 0.05 * bump(t, 0.85, 1), -0.1 * k, 0.3 * k, 0.1 * k, 0]; }, L: (t) => wait(hold(t, 0.08, 0.92, 0.12)), free: { R: (t) => hold(t, 0.08, 0.9, 0.03), L: (t) => hold(t, 0.08, 0.9, 0.03) }, pose: { R: 'open', L: 'open' } });
+  add('needle', 'Finger spin', 0.85, { gun: (t) => { const k = w(t); return [-0.02 * k, 0.05 * k, -0.05 * k, TAU * 3 * go(t, 0.08, 0.92), 0.25 * k, 0]; }, hand: (t) => { const k = w(t); return [-0.02 * k, 0.05 * k, -0.05 * k, 0.15 * k, 0.1 * k, 0]; }, free: { R: (t) => hold(t, 0.03, 0.97) }, pose: { R: 'index' } });
+  add('needle', 'Tag toss', 1.0, { gun: (t) => { const u = clamp((t - 0.16) / 0.64); return [-0.03 * w(t), -0.05 * bump(t, 0, 0.2) + 1.35 * u * (1 - u) - 0.05 * bump(t, 0.78, 0.95), -0.08 * w(t), TAU * 2 * u, 1.2 * hold(t, 0.12, 0.86, 0.12), 0]; }, hand: (t) => [0, 0.02 * w(t) - 0.05 * bump(t, 0.78, 0.95), -0.03 * w(t), 0.3 * w(t), 0, 0], free: { R: (t) => hold(t, 0.16, 0.83, 0.03) }, pose: { R: 'open' } });
+}
 export const TIMES = { rifle: { raise: 0.4, drop: 0.19 }, needle: { raise: 0.42, drop: 0.36, hand: 0.2 }, other: { raise: 0.22, drop: 0.1 } };
 const PARTS = { rifle: ['gun', 'R', 'L', 'mag', 'bolt'], needle: ['gun', 'R', 'L', 'knife', 'drum', 'pin'] };
 
@@ -94,6 +115,16 @@ export function drive(rig, s, dt) {
     o.position.set(q[0], q[1], q[2]); o.rotation.set(q[3], q[4], q[5]); if (n === 'L' && rig.lay) o.quaternion.multiply(rig.lay);
     if (n === 'knife') { fly.set(v[6], v[7], v[8]).applyQuaternion(back.copy(rig.L.quaternion).invert()).multiplyScalar(1 / SIZE); o.position.add(fly); rig.away = Math.hypot(v[0] + fly.x, v[1] + fly.y, v[2] + fly.z); const open = rig.away > 0.03, H = rig.L.children; if (H[1]) { H[0].visible = !open; H[1].visible = open; } }
   }
+  if (c && c.free) letGo(rig, c, s.t); else if (rig.loose) { for (const n of ['R', 'L']) for (const h of cardsOf(rig[n])) if (h.userData.rest) h.userData.pose = h.userData.rest; rig.loose = false; }
   rig.was = key;
+}
+const gA = new THREE.Matrix4(), gB = new THREE.Matrix4(), gP = new THREE.Vector3(), gQ = new THREE.Quaternion(), gS = new THREE.Vector3(), gE = new THREE.Euler(0, 0, 0, 'YXZ');
+const cardsOf = (o) => { if (!o) return []; if (!o.userData.cards) { const l = []; o.traverse((q) => { if (q.userData.card) l.push(q); }); o.userData.cards = l; } return o.userData.cards; };
+/** hands that have let go stay where the gun would have been, and come back to it */
+function letGo(rig, c, t) {
+  const g = rig.gun, v = rig.v.gun, h = c.hand(t); rig.loose = true;
+  gP.set(g.position.x - v[0] + h[0], g.position.y - v[1] + h[1], g.position.z - v[2] + h[2]); gE.set(g.rotation.x - v[3] + h[3], g.rotation.y - v[4] + h[4], g.rotation.z - v[5] + h[5]); gA.compose(gP, gQ.setFromEuler(gE), g.scale);
+  g.updateMatrix(); gB.copy(g.matrix).invert().multiply(gA);
+  for (const n in c.free) { const o = rig[n], k = clamp(c.free[n](t)); if (!o || o.parent !== g) continue; for (const q of cardsOf(o)) { q.userData.rest = q.userData.rest || (rig.id === 'needle' ? 'grip' : q.userData.pose); q.userData.pose = k > 0.5 ? c.pose[n] : q.userData.rest; } if (k <= 0) continue; o.updateMatrix(); gA.multiplyMatrices(gB, o.matrix).decompose(gP, gQ, gS); o.position.lerp(gP, k); o.quaternion.slerp(gQ, k); }
 }
 export { damp };

@@ -1,4 +1,5 @@
 // Builds a yard: painted sky, skyline, ground, solids, lamps and everything that sways.
+import { YARDS, OWN } from './yards.js';
 import * as THREE from 'three';
 import { press, plates, INK } from './comic.js';
 import { LAYOUTS, ARENA, WALL_H, useArena } from './layouts.js';
@@ -163,13 +164,13 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
   L.solids.forEach(([x, z, w, d, h, y0 = 0, kind = 'plaster', ci = 0, hid = 0], i) => {
     const bend = hid === 3, how = bend ? 1 : hid; // 3: one of the small boxes behind a round wall
     if (kind === 'cloth') { cloths.push({ min: new V3(x - w / 2, y0, z - d / 2), max: new V3(x + w / 2, y0 + h, z + d / 2), kind, soft: true, w, d, h, x, y: y0, z, col: pal[ci] }); return; }
-    if (how !== 1) (how === 2 ? lids : near).box(x, y0 + h / 2, z, w, h, d, pal[ci], pal2[ci], KIND[kind], i * 0.37 + 0.11);
+    const own = OWN[id] && OWN[id].includes(i); if (how !== 1 && !own) (how === 2 ? lids : near).box(x, y0 + h / 2, z, w, h, d, pal[ci], pal2[ci], KIND[kind], i * 0.37 + 0.11);
     boxes.push({ min: new V3(x - w / 2, y0, z - d / 2), max: new V3(x + w / 2, y0 + h, z + d / 2), kind, pass: kind === 'board', bank: kind === 'brass', bend, solid: [x, z, w, d, h, y0] });
     if (kind === 'board' && how !== 1) { // posts behind the boards
       const flat = h < 0.5; if (!flat) for (const s of [-0.5, 0.5]) near.box(x + (w > d ? s * (w - 0.3) : 0), y0 + h / 2 - 0.05, z + (d > w ? s * (d - 0.3) : 0), w > d ? 0.12 : w + 0.14, h - 0.1, d > w ? 0.12 : d + 0.14, pal2[ci], pal[ci], KIND.board, i + s);
     }
     if (kind === 'brass' && y0 < 0.1) { near.box(x, 0.08, z, w > 1 ? w + 0.3 : 1, 0.16, d > 1 ? d + 0.3 : 1, C('#23232e'), C('#30303c'), KIND.metal, i); }
-    if (old && y0 > 4 && kind === 'metal' && h < 1) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { // cables that hold the floating slabs up
+    if (old && !YARDS[id] && y0 > 4 && kind === 'metal' && h < 1) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { // cables that hold the floating slabs up
       const g = new THREE.CylinderGeometry(0.022, 0.022, 26, 5); near.geo(g, place(x + sx * (w / 2 - 0.2), y0 + h + 13, z + sz * (d / 2 - 0.2)), [0.03, 13, 0.03], C('#15151f'), C('#15151f'), KIND.leaf, 1); g.dispose();
     }
   });
@@ -241,10 +242,9 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
     // bus and van trim
     const glass = new THREE.MeshStandardMaterial({ color: '#1d2233', roughness: 0.08, metalness: 0.4 });
     const pane = (x, y, z, w, h, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glass); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); };
-    for (let i = 0; i < 5; i++) { pane(1.94, 2.1, -9.6 - i * 1.7, 1.4, 1, -Math.PI / 2); pane(4.86, 2.1, -9.6 - i * 1.7, 1.4, 1, Math.PI / 2); } pane(3.4, 2, -8.49, 2.4, 1.3, 0); pane(-13.49, 1.4, 3.2, 1.9, 0.9, Math.PI / 2); pane(-14.6, 1.5, 4.36, 1.2, 0.8, 0); pane(-14.6, 1.5, 2.04, 1.2, 0.8, Math.PI);
+    for (let i = 0; i < 5; i++) { pane(1.94, 2.1, -9.6 - i * 1.7, 1.4, 1, -Math.PI / 2); pane(4.86, 2.1, -9.6 - i * 1.7, 1.4, 1, Math.PI / 2); } pane(3.4, 2, -8.49, 2.4, 1.3, 0); 
     const wheel = new THREE.CylinderGeometry(0.45, 0.45, 0.24, 16).rotateZ(Math.PI / 2);
     for (const [x, z] of [[1.95, -10.2], [4.85, -10.2], [1.95, -15.8], [4.85, -15.8]]) near.geo(wheel, place(x, 0.45, z), [1, 1, 1], ...farCol('#15131b', '#26232e'), KIND.leaf, 1);
-    for (const [x, z] of [[-14.4, 2.05], [-14.4, 4.35], [-17.6, 2.05], [-17.6, 4.35], [14, -4.2], [17, -4.2], [14, -2.2], [17, -2.2]]) near.geo(wheel, place(x, 0.4, z, 0, Math.PI / 2), [1, 1, 1], ...farCol('#15131b', '#26232e'), KIND.leaf, 1);
     // street lamps and the lights over the island
     for (const [x, z, s] of [[-8, 26, 1], [8, 26, -1], [-8, -26.2, 1], [28, 8.2, 0], [-28.6, -8, 0]]) { near.box(x, 3, z, 0.16, 6, 0.16, C('#2a2236'), C('#3b3048'), KIND.metal, 2); near.box(x + s * 0.8, 6, z, 1.8, 0.12, 0.3, C('#2a2236'), C('#3b3048'), KIND.metal, 2); bulbs.push([x + s * 1.4, 5.86, z]); bulbs.push([x + s * 1.1, 5.86, z]); }
     const lights = []; string([-32, 9.4, 0], [32, 9.4, 0], 1.2, 1);
@@ -273,7 +273,7 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
 
   // ---- the newer places dress themselves
   const panes = {};
-  if (DRESS[theme]) {
+  if (DRESS[theme] || YARDS[id]) {
     const word = (s, w, x, y, z, ry, col, bg) => { const c = canvas(1024, Math.round(1024 / Math.max(3.2, s.length * 0.62))), q = c.getContext('2d'); if (bg) { q.fillStyle = bg; q.fillRect(0, 0, c.width, c.height); } let fs = c.height * (bg ? 0.62 : 0.86); const f = () => { q.font = `700 ${fs}px "Avenir Next Condensed", "Arial Narrow", sans-serif`; }; f(); const tw = q.measureText(s).width, mw = 1024 * (bg ? 0.86 : 0.98); if (tw > mw) { fs *= mw / tw; f(); } q.fillStyle = col; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(s, 512, c.height * 0.53); return pic(c, w, w * c.height / 1024, x, y, z, ry, 0.12); };
     const o = { L, word, near, farB, place, r, pal, pal2, group, anim, panes, bulbs, string, lampAt, theme, wire: new THREE.LineBasicMaterial({ color: '#3a3038' }), tag: (s, hue, w, x, y, z, ry, sd2) => tag(s, hue, w, x, y, z, ry, sd2), sign: (t, c, w, h, x, y, z, ry) => { const s = neon(t, c, w, h); s.position.set(x, y, z); s.rotation.y = ry; group.add(s); } };
     if (L.open) for (const [x, z, w, d, h, y = 0, kind, ci = 0, how = 0] of L.solids) { // loose crates get a frame of battens, loose blocks a cap
@@ -284,7 +284,7 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
       for (const p of [-1, 1]) for (const s of [-1, 1]) { near.box(x + p * (w / 2 - t / 2), y + h / 2, z + s * (d / 2), t, h, e * 1.8, b, a, KIND.leaf, 1); near.box(x + p * (w / 2), y + h / 2, z + s * (d / 2 - t / 2), e * 1.8, h, t, b, a, KIND.leaf, 1); }
       for (let q = 1; q < 4; q++) for (const s of [-1, 1]) { near.box(x, y + h * q / 4, z + s * (d / 2), w, 0.025, 0.02, b, b, KIND.leaf, 1); near.box(x + s * (w / 2), y + h * q / 4, z, 0.02, 0.025, d, b, b, KIND.leaf, 1); }
     }
-    DRESS[theme].far(o); if (id !== 'lot') DRESS[theme].near(o);
+    if (DRESS[theme]) { DRESS[theme].far(o); if (id !== 'lot') DRESS[theme].near(o); } if (YARDS[id]) YARDS[id](o);
     for (const [x, y, z] of L.lights || []) { near.box(x, y + 2.8, z, 0.14, 5.6, 0.14, C('#23253a'), C('#3a3c54'), KIND.leaf, 1); near.box(x, y + 5.6, z, 1.2, 0.12, 0.3, C('#23253a'), C('#3a3c54'), KIND.leaf, 1); bulbs.push([x - 0.4, y + 5.48, z], [x + 0.4, y + 5.48, z]); if (group.userData.lamps === undefined) group.userData.lamps = 0; if (group.userData.lamps++ < 6) lampAt(x, y + 5, z, '#ffd9a0', 34, 16); }
     for (const [x, y, z] of L.cones || []) { const g = new THREE.ConeGeometry(0.16, 0.6, 14); near.geo(g, place(x, y + 0.33, z), [1, 1, 1], C('#ff6a2b'), C('#fff0dc'), KIND.leaf, 1); g.dispose(); near.box(x, y + 0.03, z, 0.4, 0.05, 0.4, C('#ff6a2b'), C('#d84c14'), KIND.leaf, 1); const b = new THREE.CylinderGeometry(0.105, 0.12, 0.1, 14); near.geo(b, place(x, y + 0.34, z), [1, 1, 1], C('#fff4e4'), C('#fff'), KIND.leaf, 1); b.dispose(); }
     for (const k in panes) { const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: C(k.slice(0, 7)).multiplyScalar(+k.slice(7)) }), panes[k].length); panes[k].forEach((m, i) => im.setMatrixAt(i, m)); group.add(im); }

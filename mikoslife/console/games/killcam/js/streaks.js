@@ -1,5 +1,6 @@
 // Streaks: what you get for staying up. None of them kills anyone for you. They show, warn, fool, mend or shine, and the last one ends the match.
 import * as THREE from 'three';
+import { DEV } from './devsave.js';
 import { STREAKS, PERKS, powers } from './loadout.js';
 import { buildBird, poseBird } from './flock.js';
 import { buildBot, poseBot, dropBot } from './snipers.js';
@@ -43,7 +44,7 @@ export function createStreaks(g) {
   const mix = () => g.setPowers(powers(boxed ? Object.keys(PERKS) : cls.perks, T.aura > 0)); // one more jump from Spring stays one, however many perks you hold
 
   // ---- things made once, before the match starts, so that calling one never costs a frame
-  const has = (k) => keys.includes(k), miko = has('sniff') ? createMiko(nav) : null; if (miko) { miko.group.visible = false; root.add(miko.group); }
+  const has = (k) => DEV.on || keys.includes(k), miko = has('sniff') ? createMiko(nav) : null; if (miko) { miko.group.visible = false; root.add(miko.group); }
   const pinM = new THREE.SpriteMaterial({ map: pinMap(), depthTest: false, depthWrite: false, transparent: true, fog: false }), pins = M.bots.map(() => { const s = new THREE.Sprite(pinM); s.visible = false; s.renderOrder = 20; root.add(s); return s; });
   const copies = has('copy') ? [0, 1].map((i) => { const w = { decoy: true, me: false, i: 90 + i, name: profile.name, team: 0, col: g.accent, mesh: buildBot(g.accent), pos: new V3(0, -50, 0), vel: new V3(), alive: false, hp: 1, safe: 0, open: 0, yaw: 0, streak: 0, k: 0, d: 0, walk: walker(nav) }; const ink = std('#17111f', { roughness: 0.4 }); w.mesh.traverse((o) => { if (o.userData.card) o.visible = false; else if (o.isMesh && !o.material.transparent) o.material = ink; }); w.mesh.visible = false; root.add(w.mesh); w.parts = M.partsFor(w); return w; }) : [];
   M.decoys = copies;

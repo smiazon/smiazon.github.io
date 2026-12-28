@@ -1,4 +1,5 @@
 // Snipers: you against seven, or six against six. They run, peek, strafe, miss, learn and shoot back. Score limit, clock, feed, board, respawns, and the last bullet twice.
+import { DEV } from './devsave.js';
 import { gunMark } from './hud.js';
 import { toySoldier, PLASTIC } from './flat650.js';
 import * as THREE from 'three';
@@ -161,7 +162,7 @@ export function createSnipers(g) {
     if (!hit && stop) fx.chips(end, stop[2].n, world.pal[0], 5);
     if (foes(w, you) && hit !== you && !player.dead) { const e = g.eyeOf().sub(o), al = e.dot(d); if (al > 2 && al < t + 2) { const miss = e.addScaledVector(d, -al).length(); if (miss < 1.7) { audio.play('whiz', { pan }); if (miss < 0.7) g.shake(0.35); } } }
     if (hit && hit.decoy) { w.foe = null; w.vis = false; SK().hit(hit, w, d); return; }
-    if (!hit) return; const head = part === 'head', dmg = hit.me ? L.body * (head ? 1.7 : part === 'legs' ? 0.7 : 1) / PW().tough : head ? 150 : part === 'chest' ? 75 : 50; hit.hp -= dmg; const now = g.now(), info = { gun: 'Mural .50', tag: head ? 'Headshot' : '', killT: now, shotT: now, dist: t, title: head ? 'Headshot' : 'Final kill' };
+    if (!hit) return; const head = part === 'head', dmg = hit.me ? L.body * (head ? 1.7 : part === 'legs' ? 0.7 : 1) / PW().tough : head ? 150 : part === 'chest' ? 75 : 50; hit.hp -= hit.me && DEV.god ? 0 : dmg; const now = g.now(), info = { gun: 'Mural .50', tag: head ? 'Headshot' : '', killT: now, shotT: now, dist: t, title: head ? 'Headshot' : 'Final kill' };
     if (hit.me) { you.hitT = now; if (PW().calm) g.shake(0.25); else { g.shake(0.9); g.dropScope(); } audio.play('hurt'); const a = arcs[di++ % 4]; a.t = 1.3; a.x = o.x; a.z = o.z; if (hit.hp <= 0) { if (SK().saves(w, g.frames())) { hit.hp = 100; you.safe = now + 2.2; } else die(w, d, info, end); } }
     else { if (!hit.foe) { hit.foe = w; hit.lastSeen.copy(w.pos); hit.lostT = 0.2; } if (hit.hp <= 0) { hit.alive = false; hit.respawn = 3; dropBot(hit, d, head, high(hit)); rattle(hit); fx.ink(end, d, new THREE.Color(hit.col), boxes, 1); g.killEvents.push({ t: now, i: hit.i, pos: hit.parts[1].pos.clone(), dir: d.clone(), kind: 'bot' }); w.foe = null; credit(w, hit, info); } }
   }
@@ -254,7 +255,7 @@ export function createSnipers(g) {
     if (M.count > 0) { counting(dt); return; }
     const now = g.now(); if (now < M.quiet) { const l = g.shots[g.shots.length - 1]; if (l && l.bot === undefined) M.quiet = 0; }
     SK().update(dt); tags.update(now);
-    for (const w of bots) { if (!w.alive) { if (w.down) poseBot(w, w.pos, w.yaw, false, dt); w.respawn -= dt; if (w.respawn <= 0 && M.live) spawnBot(w); continue; } think(w, dt); }
+    for (const w of bots) { if (!w.alive) { if (w.down) poseBot(w, w.pos, w.yaw, false, dt); w.respawn -= dt; if (w.respawn <= 0 && M.live) spawnBot(w); continue; } if (DEV.still) { poseBot(w, w.pos, w.yaw, false, dt); continue; } think(w, dt); }
     if (player.dead) { deadT -= dt; if (deadT <= 0 && M.live) spawnYou(); }
     else if (now - you.hitT > 3.6 / PW().heal && you.hp < 100) you.hp = Math.min(100, you.hp + 42 * PW().heal * dt);
     if (player.pos.y < -1.5 && !player.dead) spawnYou();

@@ -23,6 +23,7 @@ import { audio } from './audio.js';
 import { settings } from './settings.js';
 import { pad } from './pad.js';
 import { T, createTunePanel } from './tune.js';
+import { DEV } from './devsave.js';
 import { drive, TIMES, TRICKS as KNIFE, PLAY } from './moves.js';
 import { dressArms, stripArms, arms, buildBody } from './body.js';
 import { YOU } from './people.js';
@@ -457,7 +458,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     const def = s.def;
     if (s.ammo < 1) { if (!def.thrown) startReload(); else audio.play('empty'); return; }
     runHold = 0.45;
-    s.ammo--; moveN++;
+    if (!DEV.ammo) s.ammo--; moveN++;
     s.cycleT = def.cycle;
     const eye = eyeOf();
     const dir = new V3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
@@ -842,10 +843,10 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     if (mode === 'nuke') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && nuke && ['Space', 'Enter', 'Escape'].includes(k)) nuke.skip(); return; }
     if (mode !== 'play') return;
     if (k === 'Escape' || k === 'KeyP') { e.preventDefault(); e.stopImmediatePropagation(); pause(); return; }
-    if (k === 'Backquote') { e.preventDefault(); pause(); tune.toggle(true); return; }
+    if (k === 'Backquote' && !DEV.on) { e.preventDefault(); pause(); tune.toggle(true); return; }
     if (e.repeat || keys[k]) return;
     pad.active = false;
-    keys[k] = true; woke = true;
+    keys[k] = true; woke = true; if (DEV.fly && ['Space', 'KeyC', 'ControlLeft', 'ShiftLeft', 'ShiftRight'].includes(k)) { e.preventDefault(); return; }
     if (k === 'Tab') { e.preventDefault(); if (match) match.board(true); }
     if (k === 'Space') { e.preventDefault(); act.jump(); }
     if (k === 'KeyC' || k === 'ControlLeft') { e.preventDefault(); slide(); }
@@ -1212,6 +1213,12 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     return (keys.ShiftLeft || keys.ShiftRight || runPad) && ahead > 0.5 && runHold <= 0 && !p.hang && !p.mantle && !p.wallRun;
   }
 
+  // dev mode: straight through everything, the way you look
+  function fly(dt) {
+    const p = player, f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) || pad.my, s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) || pad.mx, u = (keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0), v = (keys.ShiftLeft || keys.ShiftRight ? 42 : 15) * dt, c = Math.cos(p.pitch);
+    p.pos.x += (-Math.sin(p.yaw) * c * f + Math.cos(p.yaw) * s) * v; p.pos.z += (-Math.cos(p.yaw) * c * f - Math.sin(p.yaw) * s) * v; p.pos.y += (Math.sin(p.pitch) * f + u) * v;
+    p.vel.set(0, 0, 0); p.ground = false; p.wallRun = p.hang = p.mantle = p.grind = null; p.sprint = false; if (p.board) p.board.active = false; AIR.clear(p);
+  }
   function updatePlayer(dt) {
     const p = player;
     const b = p.board;
@@ -1967,8 +1974,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     fpsAcc += dt; fpsN++;
     if (fpsAcc > 0.5) {
       const fps = fpsN / fpsAcc;
-      if (tune.open) hud.fps.textContent = `${Math.round(fps)} fps at ${pr.toFixed(2)}x`;
-      hud.fps.classList.toggle('on', tune.open);
+      if (DEV.numbers) { const q = renderer.info.render, p = player.pos; hud.fps.textContent = `${Math.round(fps)} frames a second   ${(q.calls / fpsN).toFixed(0)} draws   ${Math.round(q.triangles / fpsN / 1000)}k triangles   ${pr.toFixed(2)}x   at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`; renderer.info.autoReset = false; renderer.info.reset(); } else { renderer.info.autoReset = true; if (tune.open) hud.fps.textContent = `${Math.round(fps)} fps at ${pr.toFixed(2)}x`; }
+      hud.fps.classList.toggle('on', tune.open || DEV.numbers);
       if (mode === 'play' || mode === 'attract' || mode === 'ext') adapt(fps);
       fpsAcc = 0; fpsN = 0;
     }
@@ -1978,11 +1985,12 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     let forced = null;
     if (mode !== 'play' && mode !== 'ext') { audio.roll(0); audio.grind(0); }
     if (mode === 'play') {
-      if (slow > 0) { slow -= dt; dt *= 0.3; }
+      const real = dt; if (slow > 0) { slow -= dt; dt *= 0.3; } if (DEV.rate !== 1) dt *= DEV.rate || 1e-4;
+      if (DEV.see && match) for (const w of match.bots) if (w.alive) w.markT = gt + 0.5;
       gt += dt;
       if (run) { if (!run.done && !run.failed) run.t += dt; } else if (!match || (match.live && !match.count)) timeLeft -= dt;
       updateWind(dt); world.setWind(wind.x, wind.z);
-      updatePlayer(dt);
+      if (DEV.fly && !player.dead) fly(real); else updatePlayer(DEV.rate === 0 ? real : dt);
       updateWeapons(dt);
       updateProjectiles(dt);
       updateFlights(dt);
@@ -2025,7 +2033,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       float(Math.cos(a) * r, Math.sin(a) * r, 7.6 + Math.sin(attractT * 0.17) * 2.6, dt); camera.lookAt(Math.cos(a + 2.4) * 9, 3.6, Math.sin(a + 2.4) * 9); camera.fov = 58; camera.updateProjectionMatrix();
       updateTargets(dt); fx.update(dt, groundAt); hud.seen.style.opacity = '0';
     } else if (mode === 'ext') {
-      gt += dt; updateWind(dt); world.setWind(wind.x, wind.z); ext.frame(dt); fx.update(ext.slow ? dt * ext.slow : dt, groundAt);
+      if (DEV.rate !== 1) dt *= DEV.rate || 1e-4; gt += dt; updateWind(dt); world.setWind(wind.x, wind.z); ext.frame(dt); fx.update(ext.slow ? dt * ext.slow : dt, groundAt);
     } else if (mode === 'over') { // the yard goes on without you, behind the results
       attractT += dt; gt += dt; const a = attractT * 0.05 + 2.2;
       float(Math.cos(a) * 22, Math.sin(a) * 22, 6.4 + Math.sin(attractT * 0.2) * 1.4, dt); camera.lookAt(Math.cos(a + 2.6) * 10, 3.4, Math.sin(a + 2.6) * 10); camera.rotation.z = 0; camera.fov = 60; camera.updateProjectionMatrix();
@@ -2141,6 +2149,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     },
     again() { this.start(lastOpts); },
     get opts() { return lastOpts; },
+    /** put this one in your hand, the others move up */
+    hold(id) { if (!WEAPONS[id] || !slots.length) return; const rest = slots.filter((s) => s.id !== id).map((s) => ({ id: s.id, def: s.base, fit: s.fit })), had = slots.find((s) => s.id === id); equip([{ id, def: had ? had.base : WEAPONS[id], fit: had ? had.fit : [] }, ...rest].slice(0, 3)); },
     pause, resume,
     // walk away from a run: contracts are dropped, a session keeps its score
     abandon() { if (mode !== 'paused') return; if (run) { run = null; mode = 'over'; hud.root.classList.remove('active'); return false; } mode = 'play'; endMatch(); return true; },

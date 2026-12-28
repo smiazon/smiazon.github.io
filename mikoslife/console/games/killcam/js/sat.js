@@ -1,11 +1,10 @@
-// What moves behind the menus: a satellite picture of the town with every yard in it (art/sat.jpg, made by art/make_sat.py), a camera that
+// What moves behind the menus: a satellite picture of the town with every yard in it (art/sat.jpg, made by art/make_sat.py, later yards laid in by art/sat_from_map.py), a camera that
 // glides from yard to yard, four thin corners round the one that is chosen, and a little dust.
 import { mapOf } from './data.js';
 import { rand } from './art.js';
 
 const IW = 3600, IH = 2400, YARD = 548; // the picture, and one yard in it
 const AT = { sunflower: [3300, 300], plaza: [900, 300], pool: [2100, 300], starry: [670, 900], crosswalk: [1870, 900], depot: [2470, 900], tide: [3410, 1500], wash: [1610, 1500], ring: [2210, 1500], snow: [580, 2100], lock: [2380, 2100], lot: [330, 1500], kilns: [1270, 900], dive: [1500, 300], whale: [1010, 1500], jacques: [2980, 2100], clock: [300, 300], silo: [2810, 1500], flat: [2700, 300], chernobyl: [1270, 900], catacombs: [1010, 1500], walled: [1500, 300], area51: [2380, 2100], oldport: [1610, 1500] }; // the new five stand where the ones that were put away stood
-const LATE = ['flat', 'chernobyl', 'catacombs', 'walled', 'area51', 'oldport'].map((id) => [id, `art/sat_${id}.jpg`]); // yards laid over the picture afterwards, 572 across
 const FONT = '"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif', LIGHT = '226,236,222';
 const wrap = (d, n) => ((d + n / 2) % n + n) % n - n / 2, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
@@ -14,7 +13,6 @@ export function createSat(bg, fx) {
   let pat = null, haze = null, w = 0, h = 0, on = false, t = 0, still = false;
   const cam = { x: 670, y: 900, z: 0.9, r: -0.22, vx: 0, vy: 0 }, to = { x: 670, y: 900, z: 1, r: -0.22 }; let spot = 'starry', label = null, lock = 0, side = 0.64;
   const img = new Image(); img.onload = () => { pat = b.createPattern(img, 'repeat'); }; img.src = 'art/sat.jpg';
-  const late = LATE.map(([id, src]) => { const i = new Image(); i.src = src; return [AT[id], i]; });
   // haze: soft noise that repeats
   { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), r = rand(4); for (let i = 0; i < 46; i++) { const cx = r() * 512, cy = r() * 512, q = 50 + r() * 120, a = 0.05 + r() * 0.1; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { const g = x.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, q); g.addColorStop(0, `rgba(170,184,180,${a})`); g.addColorStop(1, 'rgba(170,184,180,0)'); x.fillStyle = g; x.fillRect(cx + ox - q, cy + oy - q, q * 2, q * 2); } } haze = b.createPattern(c, 'repeat'); }
   const mote = document.createElement('canvas'); mote.width = mote.height = 32; { const x = mote.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(236,242,230,.8)'); g.addColorStop(0.3, 'rgba(236,242,230,.3)'); g.addColorStop(1, 'rgba(236,242,230,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); }
@@ -33,7 +31,6 @@ export function createSat(bg, fx) {
     const sx = Math.sin(t * 0.083) * 26, sy = Math.cos(t * 0.061) * 18;
     b.setTransform(1, 0, 0, 1, 0, 0); if (!pat) { b.fillStyle = '#1a2122'; b.fillRect(0, 0, bg.width, bg.height); } else {
       const q = bg.width / w; pat.setTransform(pic(q, 1, sx, sy)); b.fillStyle = pat; b.fillRect(0, 0, bg.width, bg.height);
-      b.setTransform(pic(q, 1, sx, sy)); for (const [p, i] of late) if (i.complete && i.naturalWidth) b.drawImage(i, cam.x + wrap(p[0] - cam.x, IW) - 286, cam.y + wrap(p[1] - cam.y, IH) - 286, 572, 572); b.setTransform(1, 0, 0, 1, 0, 0);
       if (haze) { haze.setTransform(pic(q * 1, 2.6, sx + t * 9, sy + t * 3)); b.fillStyle = haze; b.fillRect(0, 0, bg.width, bg.height); }
     }
     glass(dt, sx, sy);

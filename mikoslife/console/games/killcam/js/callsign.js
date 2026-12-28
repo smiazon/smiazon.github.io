@@ -1,5 +1,6 @@
 // Who you are on the board: ranks, title cards, emblems and the challenges that open them. All drawn here, all read from the saves that
 // were already kept (stats, stars, tapes, bests). What you wear is profile.card and profile.emblem.
+import { DEV } from './devsave.js';
 import { painting, rand } from './art.js';
 import { store } from './store.js';
 import { starsOf } from './contracts.js';
@@ -115,7 +116,7 @@ export const plTag = (id, cls = 'pl', me = false) => isLive(card(id).id) ? live(
 /** draws the cards one by one while nothing else happens, so the page that shows them all opens at once */
 export function warm() { const l = CARDS.filter((c) => !c.live); const next = () => { const c = l.shift(); if (!c) return; plate(c.id); setTimeout(next, 90); }; setTimeout(next, 900); }
 
-export const cardOpen = (p, c) => !c.n || c.v(p) >= c.n;
+export const cardOpen = (p, c) => DEV.on || !c.n || c.v(p) >= c.n;
 export const emblemOpen = (p, e) => p.level >= e.level;
 /** what this person has on, put right if a save names something that is not there */
 export function wearing(p) { const c = card(p.card), e = emb(p.emblem); return { card: cardOpen(p, c) ? c.id : 'unranked', emblem: emblemOpen(p, e) ? e.id : 'lens' }; }

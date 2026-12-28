@@ -1,4 +1,5 @@
 // KILLCAM, the shell around the match: which page is up, loading, results, levels, the reel and the ending.
+import './devsave.js';
 import { palette } from './palette.js';
 import { audio } from './audio.js';
 import { createMenu, MARK } from './menu.js';
@@ -21,6 +22,9 @@ import { painting, loadCovers, brushOver } from './art.js';
 import { keys } from './tutorial.js';
 import { reel, pack, unpack, saveClip, dropClip, film } from './reel.js';
 import { pollPad, pad } from './pad.js';
+import { createDev, openAll } from './dev.js';
+
+openAll(profile);
 
 const $ = (s) => document.querySelector(s);
 
@@ -141,7 +145,7 @@ const act = {
   resume: () => { if (kind === 'skate') { menu.endPause(); skate.resume(); } else game.resume(); },
   leave: () => { menu.endPause(); if (kind === 'skate') { skate.resume(); if (skate.opts.own) page('skate'); else skate.finish(); } else if (!game.abandon()) page('contracts'); },
   editpark: () => edit(skate.opts.park),
-  feel: (v = true) => game.tune.toggle(v), feelOpen: () => game.tune.open,
+  feel: (v = true) => game.tune.toggle(v), feelOpen: () => game.tune.open || dev.open, dev: () => dev.toggle(true),
   watch: (id) => { const c = reel().find((x) => x.id === id); if (c) load(c.map, c.title, 'Reel', () => watch(unpack(c), () => page('reel'))); },
   film: (id) => {
     const c = reel().find((x) => x.id === id); if (!c) return;
@@ -154,6 +158,7 @@ const act = {
     else if (r === 'keep') keep(last.clip);
   },
 };
+const dev = createDev({ game, act, profile, busy: () => waiting || watching });
 const sat = createSat($('#sat'), $('#satfx')), menu = createMenu({ profile, act, sat }), hudx = createHud({ game, profile, menu });
 
 // ---- the ending: your own reel, with the credits over it ----

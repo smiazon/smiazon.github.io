@@ -3,12 +3,12 @@
 //  1 an elbow falls down and away from the body, a knee goes the way she faces (or up), never the other way
 //  2 the arm on the far side goes behind the body, the near one in front, a hand at the face in front of the face, any other hand behind the head
 //  3 everything on a face sits on one map (faceMap): turn the head and eyes, nose, mouth and cheeks go round it together and stay inside it
-import { B, K, c, n, h, seed, blob, poly, rib, line, ell, dot, brush, at, lerp, clamp, mix, tint, smooth } from './brush.js';
+import { B, K, c, n, h, seed, blob, poly, rib, line, ell, dot, box, brush, at, lerp, clamp, mix, tint, smooth } from './brush.js';
 // leg: hip to floor. head: hip to the middle of the head
 export const DIM = {
-  m: { leg: 150, th: 70, sh: 71, tor: 98, neck: 13, chin: 42, a1: 47, a2: 45, sw: 26, hip: 13, arm: [23, 21, 21], limb: 19, foot: 1, wrist: 4 },
+  m: { leg: 150, up: 13, th: 76, sh: 78, tor: 105, neck: 17, chin: 38, a1: 51, a2: 49, sw: 26, hip: 13, arm: [23, 21, 21], limb: 19, foot: 1, wrist: 4 },
   t: { leg: 208, th: 98, sh: 99, tor: 138, neck: 24, chin: 40, a1: 80, a2: 76, sw: 32, hip: 14, arm: [27, 24, 21], limb: 25, foot: 1.3, wrist: 7 } };
-export const LEG = { m: DIM.m.leg, t: DIM.t.leg }, HEADY = { m: -(98 + 13 + 42), t: -(138 + 24 + 40) };
+export const LEG = { m: DIM.m.leg, t: DIM.t.leg }, HEADY = { m: -(105 + 17 + 38), t: -(138 + 24 + 40) };
 // ax ay, bx by: where the hands want to be, from the hip. at or below the hip they simply hang. fa*, fb*: the feet. sit 0..1: on a seat
 export const BASE = { lean: 0, bend: 0, tilt: 0, turn: .35, hx: 0, hy: 0, ax: -30, ay: 14, bx: 30, by: 14, fax: -13, fay: 150, fbx: 13, fby: 150, sit: 0, gx: 0, gy: 0, lid: .86, brow: 0, m: .1, o: 0, blush: 0, ha: 0, hb: 0, nod: 0, neckx: 0 };
 export const STAND = { m: {}, t: { ax: -40, ay: 44, bx: 40, by: 44, fax: -16, fay: 208, fbx: 16, fby: 208 } };
@@ -54,6 +54,8 @@ export function headM(x, y, s, rot, f, w = WEAR.m) {
     const ch = Math.sin(yaw) * 5; blob([-35, -20, -38, 4, -34 + ch * .4, 23, -18 + ch, 37, ch, 41, 18 + ch, 37, 34 + ch * .4, 23, 38, 4, 35, -20, 0, -36], sk, sd, 1.5, .3);
     for (const q of [-1, 1]) { map(q * .74, 19, 0, 8); if (F.on) { if (f.blush > .02) soft(F.x, F.y, 9 * F.k, 5.6, '#e6705c', clamp(f.blush) * .55); else soft(F.x, F.y, 8 * F.k, 5, '#e8917a', .22); } for (let i = 0; i < 2; i++) { map(q * (.5 + i * .17), 15.5 + (i & 1) * 2.6, 0, 1); if (F.on) dot(F.x, F.y, 1, '#c98a68', .8); } }
     for (const q of [-1, 1]) { map(q * .41, 6, 0, 7.4); if (F.on) eye(F.x, F.y, 7.6 * (.25 + .75 * F.k), 9.2, f, { ink, col: '#33272c', iris: .74, lw: 2.7, lash: q * (yaw * q > .55 ? 0 : 1) }); }
+    if (w.old) for (const q of [-1, 1]) { map(q * .8, 9, 0, 6); if (F.on) { line([F.x, F.y - 4, F.x + q * 6 * F.k, F.y - 7], sd, 1.4, .2); line([F.x + q, F.y, F.x + q * 7 * F.k, F.y], sd, 1.4, .2); } map(q * .5, 21, 0, 6); if (F.on) line([F.x - q * 2, F.y - 2, F.x + q * 2, F.y + 5, F.x + q * 1, F.y + 10], sd, 1.4, .2); }
+    if (w.spec) { let a = 0, b = 0; for (const q of [-1, 1]) { map(q * .41, 9, 1.5); const r = 12.6 * (.3 + .7 * Math.max(.2, F.k)); if (Math.abs(yaw + q * .41) < 1.45) ell(F.x, 9 + up, r, 11.6, null, '#c8705c', 2.4); if (q < 0) a = F.x + r; else b = F.x - r; } if (b > a) line([a, 7 + up, (a + b) / 2, 5 + up, b, 7 + up], '#c8705c', 2.2, .2); }
     map(0, 17, 3); const nk = Math.abs(Math.sin(yaw)), ns = t < 0 ? -1 : 1; if (nk < .3) line([F.x - 3.2, F.y, F.x, F.y + 2.4, F.x + 3.2, F.y], '#c07f60', 2, .2); else line([F.x + ns * .6, F.y - 5, F.x + ns * 3.6, F.y + .6, F.x - ns * 2.4, F.y + 2.4], '#c07f60', 2, .2);
     map(0, 27, -7, 8); mouth(F.x + ch * .4, F.y, 7.6 * (.6 + .4 * F.k), f, '#8a3a37', '#d8766a');
     // the hair in front: two sides and the fringe she cuts herself
@@ -76,12 +78,13 @@ export function headT(x, y, s, rot, f, w = WEAR.t) {
     if (nk > .12) { map(-sg * 1.32, 4); const ex = F.x; blob([ex + sg * 5, -14, ex + sg * 8, -24, ex - sg * 12, -28, -sg * 33, -16, -sg * 29, -2, ex - sg * 5, 3], H, null, 0, .3); ell(ex, 5, 5.4, 8.4, sk, sd, 1.4); }
     for (const q of [-1, 1]) { map(q * .78, 17, 0, 6); if (F.on) soft(F.x, F.y, 7 * F.k, 4.6, '#d0603c', .2 + clamp(f.blush) * .4); }
     for (const q of [-1, 1]) { map(q * .44, -3, 0, 6); if (F.on) eye(F.x, F.y, 5.6 * (.25 + .75 * F.k), 6.8, f, { ink: '#1a1114', col: '#1f1416', iris: .74, lw: 2.5 }); }
+    if (w.old) for (const q of [-1, 1]) { map(q * .84, 2, 0, 6); if (F.on) { line([F.x, F.y - 3, F.x + q * 5 * F.k, F.y - 6], sd, 1.5, .2); line([F.x, F.y + 1, F.x + q * 5 * F.k, F.y + 2], sd, 1.5, .2); } map(q * .5, 20, 0, 6); if (F.on) line([F.x - q * 2, F.y - 3, F.x + q * 2, F.y + 4, F.x, F.y + 9], sd, 1.5, .2); }
     // the nose: his whole profile hangs on it
     { const a = Math.sin(yaw), X0 = a * R * .86, X1 = a * (R + 13 * nk + 4), y0 = -1 + up, y1 = 15 + up; if (nk < .28) line([X0 - 1, y0 + 4, X1 - 4.5, y1, X1, y1 + 3.6, X1 + 4.5, y1], sd, 2.1, .25); else { blob([X0 - sg * 4, y0 - 6, X0 + sg * 2, y0 - 4, X1 - sg * 1, y1 - 7, X1 + sg * 3.5, y1 - 1, X1 + sg * 1, y1 + 4, X1 - sg * 9, y1 + 4], sk, null, 0, .2); line([X0 + sg * 2, y0 - 4, X1 - sg * 1, y1 - 7, X1 + sg * 3.5, y1 - 1, X1 + sg * 1, y1 + 4, X1 - sg * 6, y1 + 3.4], '#4f2a1c', 2, .25); } }
     map(0, 28.5, -4, 8); mouth(F.x + ch * .4, F.y, 8.4 * (.6 + .4 * F.k), f, '#431a19', '#b0584e');
     // wire glasses, always a little down his nose
-    let gx0 = 0, gx1 = 0; const gy = -.5 + up; for (const q of [-1, 1]) { map(q * .44, 0, 1.5); const r = 11.4 * (.3 + .7 * Math.max(.2, F.k)); if (Math.abs(yaw + q * .44) < 1.45) ell(F.x, gy, r, 11.4, null, wire, 2.1); if (q < 0) gx0 = F.x + r; else gx1 = F.x - r; } if (gx1 > gx0) line([gx0, gy - 2, (gx0 + gx1) / 2, gy - 4, gx1, gy - 2], wire, 1.9, .2);
-    if (nk > .12) { map(-sg * .44, 0, 1.5); const a = F.x - sg * 11.4 * (.3 + .7 * F.k); map(-sg * 1.32, 0); line([a, gy - 2, F.x, 0], wire, 1.8, .2); }
+    if (!f.bare) { let gx0 = 0, gx1 = 0; const gy = -.5 + up; for (const q of [-1, 1]) { map(q * .44, 0, 1.5); const r = 11.4 * (.3 + .7 * Math.max(.2, F.k)); if (Math.abs(yaw + q * .44) < 1.45) ell(F.x, gy, r, 11.4, null, wire, 2.1); if (q < 0) gx0 = F.x + r; else gx1 = F.x - r; } if (gx1 > gx0) line([gx0, gy - 2, (gx0 + gx1) / 2, gy - 4, gx1, gy - 2], wire, 1.9, .2);
+    if (nk > .12) { map(-sg * .44, 0, 1.5); const a = F.x - sg * 11.4 * (.3 + .7 * F.k); map(-sg * 1.32, 0); line([a, gy - 2, F.x, 0], wire, 1.8, .2); } }
     ell(-13 + hs * .55 + sw * .4, -34, 13, 10.5, H, null); ell(9 + hs * .3 + sw * .4, -36, 15, 11, H, null); ell(sg * 20 * nk + 2, -30, 11, 8, H, null);
     for (const [u, v, r] of [[-15, -41, 7], [12, -44, 8], [-1, -56, 6]]) line([u - r + hs, v + 1, u + hs, v - r * .7, u + r + hs, v + 1], L, 1.5, .2);
     for (const q of [-1, 1]) { map(q * .46, -17 - Math.max(0, -f.brow) * 2.4 + Math.max(0, f.brow) * 2, 0, 7); if (F.on) brow(q, F.x, F.y, 7 * (.4 + .6 * F.k), f.brow, H, 4.6); }
@@ -101,9 +104,10 @@ const limb = (sx, sy, jx, jy, ex, ey, w, fill, ln, lw = 1.7) => { const a = jx -
 
 export function person(who, p, o = {}) {
   const D = DIM[who], w = o.wear ? { ...WEAR[who], ...o.wear } : WEAR[who], M = who === 'm', br = o.breath || 0, st = o.st || (o.st = {}); seed(M ? 40 : 90);
-  const sg = p.turn < 0 ? -1 : 1, ta = Math.min(1, Math.abs(p.turn)), cw = Math.cos(ta * 1.12), wd = lerp(1, .84, ta), sit = clamp(p.sit || 0), hx = p.hx, hy = p.hy;
+  const sg = p.turn < 0 ? -1 : 1, ta = Math.min(1, Math.abs(p.turn)), cw = Math.cos(ta * 1.12), wd = lerp(1, .84, ta), sit = clamp(p.sit || 0), hx = p.hx, hy0 = p.hy, flo = sit > .3 ? 0 : clamp((100 - Math.max(p.fay, p.fby)) / 60), rise = (D.up || 0) * (1 - sit) * (1 - flo), hy = hy0 - rise; // she stands a little taller than the numbers say
+  if (sit > .5) st.seat = st.seat || sg; else if (sit < .3) st.seat = 0; const ls = st.seat || sg; // sitting down, only the top half turns round
   // a hand that is asked for more than an arm: she leans first
-  let lean = p.lean; { const X = p.ax < 0 ? 0 : 0; for (const [tx, ty, sx] of [[p.ax, p.ay, -D.sw * cw], [p.bx, p.by, D.sw * cw]]) { const dx = tx + hx - (hx + Math.sin(p.lean) * D.tor + sx), dy = ty + D.tor * .86, e = Math.hypot(dx, dy) - (D.a1 + D.a2); if (e > 0) lean += clamp(e / D.tor * Math.sign(dx) * .8, -.2, .2); } }
+  let lean = p.lean; { const X = p.ax < 0 ? 0 : 0; for (const [tx, ty, sx] of [[p.ax, p.ay, -D.sw * cw], [p.bx, p.by, D.sw * cw]]) { const dx = tx + hx - (hx + Math.sin(p.lean) * D.tor + sx), dy = ty + rise + D.tor * .86, e = Math.hypot(dx, dy) - (D.a1 + D.a2); if (e > 0) lean += clamp(e / D.tor * Math.sign(dx) * .8, -.2, .2); } }
   const sn = Math.sin(lean), cs = Math.cos(lean), T = D.tor + br * 1.4, nx = hx + sn * T + p.bend, ny = hy - cs * T, mx = hx + sn * T * .5 - p.bend * .3, my = hy - cs * T * .5;
   // a point on the back: u 0 hip, 1 neck, v to the side
   const sp = (u, v) => { const a = u < 0 ? hx + sn * T * u : (1 - u) * (1 - u) * hx + 2 * u * (1 - u) * (2 * mx - (hx + nx) / 2) + u * u * nx, b = u < 0 ? hy - cs * T * u : (1 - u) * (1 - u) * hy + 2 * u * (1 - u) * (2 * my - (hy + ny) / 2) + u * u * ny; return [a + cs * v, b + sn * v]; };
@@ -111,15 +115,15 @@ export function person(who, p, o = {}) {
 
   // ---- legs
   const leg = (q, fx, fy) => {
-    const sx = hx + q * D.hip * lerp(1, .55, ta), sy = hy - 2, qs = smooth(clamp(ta * 1.5)); let X = hx + fx, Y = hy + fy - 9; { const dx = X - sx, dy = Y - sy, d = Math.hypot(dx, dy), m = (D.th + D.sh) * .998; if (d > m) { const e = Math.min(d, m * 1.03) / d; X = sx + dx * e; Y = sy + dy * e; } }
-    const dir = ta > .22 ? sg : q; const midx = (sx + X) / 2, midy = (sy + Y) / 2; bend(sx, sy, X, Y, D.th, D.sh, (x, y) => (x - midx) * dir + (midy - y) * 1.5, st, 'k' + q); let kx = J.x, ky = J.y;
-    if (sit > .01) { const Kx = sx + lerp(q * 9, sg * D.th * .97, qs) + (q * sg > 0 ? -3 : 3) * sg * qs, Ky = sy + lerp(30, 3, qs), fX = Kx + lerp(q * 1, sg * 5 + (q * sg > 0 ? 9 : -5) * sg, qs), fY = Ky + D.sh - 2; kx = lerp(kx, Kx, sit); ky = lerp(ky, Ky, sit); X = lerp(X, fX, sit); Y = lerp(Y, fY, sit); }
+    const sx = hx + q * D.hip * lerp(1, .55, ta), sy = hy - 2, qs = smooth(clamp(ta * 1.5)); let X = hx + fx, Y = hy0 + fy - 9; { const dx = X - sx, dy = Y - sy, d = Math.hypot(dx, dy), m = (D.th + D.sh) * .998; if (d > m) { const e = Math.min(d, m * 1.03) / d; X = sx + dx * e; Y = sy + dy * e; } }
+    const dir = ta > .22 ? ls : q; const midx = (sx + X) / 2, midy = (sy + Y) / 2; bend(sx, sy, X, Y, D.th, D.sh, (x, y) => (x - midx) * dir + (midy - y) * 1.5, st, 'k' + q); let kx = J.x, ky = J.y;
+    if (sit > .01) { const Kx = sx + lerp(q * 9, ls * D.th * .92, qs) + (q * ls > 0 ? -3 : 3) * ls * qs, Ky = sy + lerp(30, 3, qs), fX = Kx + lerp(q * 1, ls * 5 + (q * ls > 0 ? 9 : -5) * ls, qs), fY = Ky + D.sh - (M ? 9 : 2); kx = lerp(kx, Kx, sit); ky = lerp(ky, Ky, sit); X = lerp(X, fX, sit); Y = lerp(Y, fY, sit); }
     return { q, sx, sy, kx, ky, X, Y };
   };
-  const LA = leg(-1, p.fax, p.fay), LB = leg(1, p.fbx, p.fby), order = sg > 0 ? [LB, LA] : [LA, LB];
+  const LA = leg(-1, p.fax, p.fay), LB = leg(1, p.fbx, p.fby), order = ls > 0 ? [LB, LA] : [LA, LB];
   const drawLeg = (l, far) => {
-    const col = far ? mix(w.leg, '#231f30', .25) : w.leg, W = D.limb, ft = D.foot, k = lerp(.62, 1, clamp(ta * 1.8)) * (ta > .22 ? sg : l.q), Y = l.Y + 9;
-    limb(l.sx, l.sy, l.kx, l.ky, l.X, l.Y, [W + (M ? 3 : 6), W, W - (M ? 5 : 6)], col, mix(w.leg, '#1c1826', .55), 1.5); if (M) rib([l.X, l.Y - 9, l.X, l.Y + 1], [15, 15], K.cream, '#a59a80', 1.1, .3, .3);
+    const col = far ? mix(w.leg, '#231f30', .25) : w.leg, W = D.limb, ft = D.foot, k = lerp(.62, 1, clamp(ta * 1.8)) * (ta > .22 ? ls : l.q), Y = l.Y + 9;
+    limb(l.sx, l.sy, l.kx, l.ky, l.X, l.Y, [W + (M ? 3 : 6), W, W - (M ? 5 : 6)], col, mix(w.leg, '#1c1826', .55), 1.5); if (M) { rib([l.X, l.Y - 15, l.X, l.Y + 1], [18, 17], w.shoe, '#231a1c', 1.5, .3, .1); line([l.X - 7, l.Y - 13, l.X + 7, l.Y - 14], mix(w.shoe, '#ffffff', .2), 1.4, .3); }
     if (sit > .5 && ta < .6 && (!M || longCoat)) { const q = Math.min(1, (.6 - ta) * 5); B.g.globalAlpha = q; ell(l.kx, l.ky + 1, W * .56, W * .46, col, null); line([l.kx - W * .52, l.ky + 3, l.kx, l.ky - W * .46, l.kx + W * .52, l.ky + 3], mix(w.leg, '#1c1826', .55), 1.5); B.g.globalAlpha = 1; }
     blob([l.X - 9 * ft * Math.sign(k), Y - 12, l.X + 5 * ft * k, Y - 13, l.X + 15 * ft * k, Y - 7, l.X + 21 * ft * k, Y - 1, l.X + 19 * ft * k, Y + 2, l.X - 9 * ft * Math.sign(k), Y + 2], w.shoe, '#231a1c', 1.5, .3);
   };
@@ -128,8 +132,8 @@ export function person(who, p, o = {}) {
 
   // ---- arms
   const arm = (isA) => {
-    const q = isA ? -1 : 1, near = q * sg < 0, [sx0, sy] = sp(.86, q * (D.sw - 5) * cw), reach = D.a1 + D.a2; let tx = hx + (isA ? p.ax : p.bx), ty = hy + (isA ? p.ay : p.by), sx = sx0;
-    const lo = (isA ? p.ay : p.by), hang = smooth(clamp((lo + 22) / 24)) * smooth(clamp((Math.abs(isA ? p.ax : p.bx) - 8) / 10)) * smooth(clamp((78 - Math.abs(isA ? p.ax : p.bx)) / 16)) * (o.noHang ? 0 : 1);
+    const q = isA ? -1 : 1, near = q * sg < 0, [sx0, sy] = sp(.86, q * (D.sw - 5) * cw), reach = D.a1 + D.a2; let tx = hx + (isA ? p.ax : p.bx), ty = hy0 + (isA ? p.ay : p.by), sx = sx0;
+    const lo = (isA ? p.ay : p.by), hang = smooth(clamp((lo + 22) / 24)) * smooth(clamp((Math.abs(isA ? p.ax : p.bx) - 8) / 10)) * smooth(clamp((78 - Math.abs(isA ? p.ax : p.bx)) / 16)) * (o.noHang || o.work ? 0 : 1);
     if (hang > 0) { const fx = isA ? p.fax : p.fbx, sw = sit > .5 ? 0 : clamp(-(fx - q * 14) * .42, -30, 30), HX = sx + q * 5 * cw + sw - lean * 14 + (sit > .5 ? sg * 44 * ta + q * 4 : 0), HY = sy + reach * (sit > .5 ? lerp(.97, .8, ta) : .992) - Math.abs(sw) * .16; tx = lerp(tx, HX, hang); ty = lerp(ty, HY, hang); }
     let dx = tx - sx, dy = ty - sy, d = Math.hypot(dx, dy); if (d > reach * .985) { const e = Math.min(9, d - reach * .985); sx += dx / d * e; dx = tx - sx; dy = ty - sy; d = Math.hypot(dx, dy); if (d > reach * .985) { tx = sx + dx / d * reach * .985; ty = sy + dy / d * reach * .985; } }
     const back = ta > .45 ? -sg : q, fs = Math.min(lerp(.7, 1, smooth(d / reach / .85)), lerp(Math.max(.55, Math.hypot(d / 2, M ? 15 : 19) / (reach / 2)), 1, smooth((ta - .35) / .3))); bend(sx, sy, tx, ty, D.a1 * fs, D.a2 * fs, (x, y) => (y - sy) * 1 + (x - sx) * back * .62, st, isA ? 'a' : 'b');
@@ -138,32 +142,33 @@ export function person(who, p, o = {}) {
   const drawArm = (a, part = 0) => { // part 1: only from the elbow on, for a far hand that comes round the front
     const s = M ? .84 : 1.02, col = a.near || ta < .45 ? top : mix(top, topD, .4), worn = a.isA ? o.gloveA : o.gloveB, held = a.isA ? o.holdA : o.holdB, wx = a.X - Math.cos(a.an) * D.wrist, wy = a.Y - Math.sin(a.an) * D.wrist, an = a.an + (a.isA ? p.ha : p.hb), hxx = a.X + Math.cos(a.an) * 5, hyy = a.Y + Math.sin(a.an) * 5;
     if (worn) worn(hxx, hyy, an); else smallHand(hxx, hyy, an, s, w.skin, w.skinD, !!held); if (held) { held(hxx, hyy, an); grip(hxx, hyy, an, s, w.skin, w.skinD); }
-    if (part) limb(a.jx, a.jy, lerp(a.jx, wx, .4), lerp(a.jy, wy, .4), lerp(a.jx, wx, .7), lerp(a.jy, wy, .7), D.arm, col, topD); limb(part ? a.jx : a.sx, part ? a.jy : a.sy, part ? lerp(a.jx, wx, .3) : a.jx, part ? lerp(a.jy, wy, .3) : a.jy, wx, wy, D.arm, col, topD);
-    { const cx = wx - Math.cos(a.an) * 6, cy = wy - Math.sin(a.an) * 6, r = D.arm[2] * .5; line([cx - Math.sin(a.an) * r, cy + Math.cos(a.an) * r, cx + Math.cos(a.an) * 1.5, cy + Math.sin(a.an) * 1.5, cx + Math.sin(a.an) * r, cy - Math.cos(a.an) * r], topD, 1.4, .2); }
+    if (part && !o.short) limb(a.jx, a.jy, lerp(a.jx, wx, .4), lerp(a.jy, wy, .4), lerp(a.jx, wx, .7), lerp(a.jy, wy, .7), D.arm, col, topD); if (o.short) { const A3 = D.arm.map((v) => v * .8), ex = lerp(a.sx, a.jx, .72), ey = lerp(a.sy, a.jy, .72); limb(a.sx, a.sy, a.jx, a.jy, a.X - Math.cos(a.an) * 4, a.Y - Math.sin(a.an) * 4, A3, w.skin, w.skinD); rib([a.sx, a.sy, lerp(a.sx, ex, .5), lerp(a.sy, ey, .5), ex, ey], [D.arm[0], D.arm[0] * 1.03, D.arm[0] * 1.06], col, topD, 1.7, .4, .12); } else limb(part ? a.jx : a.sx, part ? a.jy : a.sy, part ? lerp(a.jx, wx, .3) : a.jx, part ? lerp(a.jy, wy, .3) : a.jy, wx, wy, D.arm, col, topD);
+    if (!o.short) { const cx = wx - Math.cos(a.an) * 6, cy = wy - Math.sin(a.an) * 6, r = D.arm[2] * .5; line([cx - Math.sin(a.an) * r, cy + Math.cos(a.an) * r, cx + Math.cos(a.an) * 1.5, cy + Math.sin(a.an) * 1.5, cx + Math.sin(a.an) * r, cy - Math.cos(a.an) * r], topD, 1.4, .2); }
     if (!part && (a.near || ta < .45)) { const r = D.arm[0] * .5; at(a.sx, a.sy, 0, 1, () => { const g = B.g; g.beginPath(); g.ellipse(-(a.isA ? -1 : 1) * r * .42 * cw, 0, r * .95, r * 1.02, 0, 0, 6.2832); g.fillStyle = c(col); g.fill(); }); } // the seam of the shoulder is cloth, not a line
   };
 
   // ---- the order of things
   const NTx = nx + Math.sin(lean * .5 + p.tilt * .5) * D.neck + p.neckx * .5, NTy = ny - D.neck + p.nod * .5, rot = p.tilt + lean * .35, HX = NTx + Math.sin(rot) * D.chin + p.neckx * .5, HY = NTy - Math.cos(rot) * D.chin + p.nod * .5;
   const A = arm(true), Bm = arm(false), arms = [A, Bm], face = (a) => Math.hypot(a.X - HX, (a.Y - HY - 14)) < (M ? 44 : 40) && a.Y > HY - 14 && !o.noFace, over = (a) => { const [cx] = sp(clamp((hy - a.Y) / T), 0); return a.hang < .5 && a.Y < hy + 6 && (a.X - cx) * sg < D.sw * 1.05 && (a.X - cx) * sg > -D.sw * .7 && a.Y > ny + 4; }, side = ta >= .45, far = arms.find((a) => !a.near), nearA = arms.find((a) => a.near);
-  if (!o.noArms && side) drawArm(far);
+  if (o.work) { drawArm(A); drawArm(Bm); } else if (!o.noArms && side) drawArm(far);
   if (!o.noLegs) { drawLeg(order[0], true); drawLeg(order[1], false); }
-  if (!o.noLegs || M) { if (M && !longCoat) { const va = Math.min(LA.ky - LA.sy, LB.ky - LB.sy); if (va > 40) { const u = .9, xa = lerp(LA.sx, LA.kx, u), xb = lerp(LB.sx, LB.kx, u), y = hy + 66, cx = (xa + xb) / 2, r = Math.max(34 * wd, Math.abs(xb - xa) / 2 + 17); blob([hx - 29 * wd, hy - 8, hx + 29 * wd, hy - 8, lerp(hx, cx, .5) + r * .93, hy + 30, cx + r, y - 3, cx + r - 5, y, cx, y + 3, cx - r + 5, y, cx - r, y - 3, lerp(hx, cx, .5) - r * .93, hy + 30], w.skirt, w.skirtD, 1.9, .4); } else { dot(hx, hy - 4, 25 * wd, w.skirt); lap(.86, 50 * wd, 44, w.skirt, w.skirtD); } } else if (longCoat && sit > .3) lap(.8, 52 * wd, M ? 44 : 40, top, topD); }
-  rib([nx, ny + 12, NTx, NTy, lerp(NTx, HX, .4), lerp(NTy, HY, .4)], M ? [21, 19, 19] : [25, 23, 22], M ? w.skinD : longCoat ? w.top : mix(w.top, w.topD, .3), M ? null : w.topD, 1.6, .3);
+  if (!o.noLegs || M) { if (M && !longCoat) { const va = Math.min(LA.ky - LA.sy, LB.ky - LB.sy); if (va > 40) { const u = 1, xa = lerp(LA.sx, LA.kx, u), xb = lerp(LB.sx, LB.kx, u), y = hy + 88, cx = (xa + xb) / 2, r = Math.max(34 * wd, Math.abs(xb - xa) / 2 + 17); blob([hx - 29 * wd, hy - 8, hx + 29 * wd, hy - 8, lerp(hx, cx, .5) + r * .97, hy + 36, cx + r, y - 3, cx + r - 5, y, cx, y + 3, cx - r + 5, y, cx - r, y - 3, lerp(hx, cx, .5) - r * .97, hy + 36], w.skirt, w.skirtD, 1.9, .4); } else { dot(hx, hy - 4, 25 * wd, w.skirt); lap(1, 50 * wd, 42, w.skirt, w.skirtD); } } else if (longCoat && (sit > .3 || flo > .5)) { if (flo > .5) { const fy = hy + Math.max(p.fay, p.fby) + 1; blob([hx - sg * 34, hy - 26, hx - sg * 46, fy - 12, hx - sg * 62, fy - 1, hx - sg * 20, fy + 3, hx + sg * 34, fy + 1, hx + sg * 62, fy - 8, hx + sg * 40, hy - 12], mix(top, topD, .3), topD, 1.8); line([hx - sg * 24, hy - 4, hx - sg * 30, fy - 12, hx - sg * 46, fy - 3], topD, 1.7, .4); line([hx - sg * 6, hy + 2, hx - sg * 8, fy - 3], topD, 1.7, .4); } lap(.8, 52 * wd, M ? 44 : 40, top, topD); } }
+  rib([nx, ny + 12, NTx, NTy, lerp(NTx, HX, .4), lerp(NTy, HY, .4)], M ? [21, 19, 19] : [25, 23, 22], M ? w.skinD : o.short ? mix(w.skin, w.skinD, .4) : longCoat ? w.top : mix(w.top, w.topD, .3), M || o.short ? null : w.topD, 1.6, .3);
   { // the body, one closed line from collar to hem and back
-    const hem = longCoat ? (M ? -.5 : -.62) * (1 - sit * .82) : M ? -.1 : -.07, P = [], C = M ? [[1.02, 9], [.965, 18], [.86, 26.5], [.6, 28], [.25, 31], [hem * .5, 34], [hem, longCoat ? 44 : 36]] : [[1.02, 12], [.965, 24], [.87, 33.5], [.6, 32], [.25, 29.5], [hem * .5, longCoat ? 32 : 29], [hem, longCoat ? 38 : 29.5]];
+    const hem = longCoat ? (M ? -.5 : -.62) * (1 - Math.max(sit * .82, flo * .84)) : M ? -.1 : -.07, P = [], C = M ? [[1.02, 9], [.965, 18], [.86, 26.5], [.6, 28], [.25, 31], [hem * .5, 34], [hem, longCoat ? 44 : 36]] : [[1.02, 12], [.965, 24], [.87, 33.5], [.6, 32], [.25, 29.5], [hem * .5, longCoat ? 32 : 29], [hem, longCoat ? 38 : 29.5]];
     const f = (u, v, q) => { const k = u > .8 ? lerp(1, cw, .55) : wd, [a, b] = sp(u, q * (v + (u < .8 && u > .3 ? br * .8 : 0)) * k); P.push(a, b); }; for (const [u, v] of C) f(u, v, 1); { const [u, v] = C[C.length - 1]; f(u - .012, v - 5, 1); f(u - (longCoat ? .03 : .022), 0, 1); f(u - .012, v - 5, -1); } for (let i = C.length - 1; i >= 0; i--) f(C[i][0], C[i][1], -1); blob(P, top, topD, 2, .4);
     const fx = Math.sin(p.turn * 1.1) * 26 * wd; // the middle of the front, going round with her
     if (!o.back) { const ln = (L, col, lwd, wob = .4) => { const q = []; for (let i = 0; i < L.length; i += 2) q.push(...sp(L[i], L[i + 1])); line(q, col, lwd, wob); };
       if (M) { const col = w.under, N0 = fx * .5; if (!longCoat) { for (const q of [-1, 1]) { const Q = []; for (const [u, v] of [[1.03, q * 3], [1.0, q * 11 * wd], [.93, q * 15 * wd], [.895, q * 7]]) Q.push(...sp(u, clamp(v + N0, -17 * wd, 17 * wd))); blob(Q, col, '#b5a88c', 1.3, .3); } } ln([longCoat ? 1 : .9, N0, .5, fx, hem + .02, fx * 1.05], topD, 1.8); for (let i = 0; i < 3; i++) { const [a, b] = sp(.72 - i * .27, fx + 6); dot(a, b, 2.5, topD); } }
-      else { if (longCoat) { ln([.98, fx * .4, .5, fx, hem + .02, fx * 1.05], topD, 1.8); ln([.99, fx * .4 - 12, .86, fx * .7 - 2], topD, 1.8); ln([.99, fx * .4 + 12, .86, fx * .7 + 2], topD, 1.8); } else for (const u of [.68, .4]) ln([u, -22 * wd, u - .015, 0, u, 22 * wd], mix(top, '#ffffff', .22), 1.7, .5); } }
+      else { if (longCoat) { ln([.98, fx * .4, .5, fx, hem + .02, fx * 1.05], topD, 1.8); ln([.99, fx * .4 - 12, .86, fx * .7 - 2], topD, 1.8); ln([.99, fx * .4 + 12, .86, fx * .7 + 2], topD, 1.8); } else if (!o.short) for (const u of [.68, .4]) ln([u, -22 * wd, u - .015, 0, u, 22 * wd], mix(top, '#ffffff', .22), 1.7, .5); } }
     if (!longCoat) { const q = []; for (const v of [-1, 0, 1]) q.push(...sp(hem + (M ? .085 : .06) - (v ? 0 : .01), v * (M ? 34 : 27) * wd)); line(q, topD, 1.4, .4); }
-    if (!M) { const a = [nx, ny + 6, lerp(nx, NTx, .72), lerp(ny, NTy, .72)]; rib([a[0], a[1], a[2], a[3]], [29, 26], longCoat ? w.top : mix(w.top, w.topD, .22), w.topD, 1.5, .3, .3); }
+    if (!M && !o.short) { const a = [nx, ny + 6, lerp(nx, NTx, .72), lerp(ny, NTy, .72)]; rib([a[0], a[1], a[2], a[3]], [29, 26], longCoat ? w.top : mix(w.top, w.topD, .22), w.topD, 1.5, .3, .3); }
   }
+  if (o.lanyard) { const a = sp(.97, -9), b = sp(.97, 9), q = sp(.4, Math.sin(p.turn * 1.1) * 22), q2 = [q[0] + 1, q[1] + 4]; line([a[0], a[1], q[0], q[1]], '#8a5a63', 2.6, .3); line([b[0], b[1], q[0], q[1]], '#8a5a63', 2.6, .3); at(q2[0], q2[1], lean * .5, 1, () => { box(-11, 0, 22, 29, '#f3ecd8', '#6d6250', 1.5, 2); dot(0, 9, 4.4, '#8a8078'); line([-6, 20, 6, 20], '#8a8078', 1.6, .2); }); }
   if (o.scarf) rib([nx - 21 * wd, ny + 1, nx, ny + 7, nx + 21 * wd, ny + 1], [14, 18, 14], o.scarf, mix(o.scarf, '#5a4030', .4), 1.4, .4);
-  const mine = (a) => !o.noArms && (a.near || !side || over(a)), part = (a) => side && !a.near ? 1 : 0; for (const a of [far, nearA]) if (mine(a) && !face(a)) drawArm(a, part(a));
-  const f = p; f.neck = 0; f.sway = o.sway || 0; f.back = o.back; (M ? headM : headT)(HX, HY, 1, rot, f, w);
-  for (const a of [far, nearA]) if (!o.noArms && face(a)) drawArm(a, part(a) && !over(a) ? 1 : part(a));
+  const mine = (a) => !o.noArms && !o.work && (a.near || !side || over(a)), part = (a) => side && !a.near ? 1 : 0; for (const a of [far, nearA]) if (mine(a) && !face(a)) drawArm(a, part(a));
+  const f = p; f.neck = 0; f.sway = o.sway || 0; f.back = o.back; (M ? headM : headT)(HX, HY, M ? .9 : 1, rot, f, w);
+  for (const a of [far, nearA]) if (!o.noArms && !o.work && face(a)) drawArm(a, part(a) && !over(a) ? 1 : part(a));
   o.head = o.head || {}; o.head.x = HX; o.head.y = HY; o.hands = o.hands || [{}, {}]; o.hands[0].x = A.X; o.hands[0].y = A.Y; o.hands[1].x = Bm.X; o.hands[1].y = Bm.Y; return o.head;
 }
 
@@ -187,6 +192,14 @@ export class Actor {
   draw(o) { const q = o ? Object.assign(this.o, o) : this.o; q.sway = this.sway; at(this.sx, this.sy, 0, this.s, () => person(this.who, this.shown, q)); }
 }
 
+// his mum. the same nose. she has done the buttons up one wrong
+export function mum(x, y, s, f = {}) { at(x, y, 0, s, () => { seed(77); const C = '#7d9a86', D = '#4a6354', b = f.breath || 0;
+  for (const q of [-1, 1]) { rib([q * 17, -70, q * 18, -8], [23, 19], '#5b4a52', '#2f2630', 1.5, .4, .1); blob([q * 18 - 14, 1, q * 18 - 13, -13, q * 18 + 7, -14, q * 18 + 19, -5, q * 18 + 18, 1], '#b0685a', '#5e2f28', 1.5, .3); dot(q * 18 + 9, -10, 5, '#f3e4c2'); }
+  rib([0, -58, 0, -110, 0, -150], [98, 86, 74], '#8a6f8a', '#4f3a50', 1.8, .4, .1); for (let i = 0; i < 9; i++) dot(-34 + (i * 29) % 70, -66 - (i % 3) * 20, 2.6, '#cdb6cc');
+  rib([0, -96, 1, -170, 0, -238 - b], [104, 92, 62], C, D, 2, .5, .15); line([3, -232, 5, -98], D, 1.7); for (let i = 0; i < 4; i++) dot(10 + (i % 2) * 3, -212 + i * 32, 4.4, '#f3e4c2'); line([-5, -198, 10, -180], D, 1.4); box(-34, -132, 26, 22, null, D, 1.4, 2);
+  headT(f.hx || 0, -294 - b, .9, f.rot || -.04, { ...BASE, turn: -.4, m: .4, neck: 0, ...f }, { ...WEAR.t, hair: '#ded9d8', hairL: '#ffffff' }); poly([-7, -250, 9, -251, 10, -239, -6, -238], '#fbf6ea', '#a59a80', 1.3); // the label is out
+  if (f.tea !== 0) { rib([-30, -222, -52, -176, -20, -158], [25, 22, 17], C, D, 1.7, .4, .3); rib([30, -222, 54, -178, 22, -160], [25, 22, 17], C, D, 1.7, .4, .3); f.cup?.(2, -150); ell(-15, -160, 9, 8, WEAR.t.skin, WEAR.t.skinD, 1.4); ell(18, -161, 9, 8, WEAR.t.skin, WEAR.t.skinD, 1.4); } else { rib([-32, -222, -50, -170, -46, -122], [25, 22, 17], C, D, 1.7, .4, .3); rib([32, -222, 50, -170, 46, -122], [25, 22, 17], C, D, 1.7, .4, .3); ell(-46, -114, 9, 9, WEAR.t.skin, WEAR.t.skinD, 1.4); ell(46, -114, 9, 9, WEAR.t.skin, WEAR.t.skinD, 1.4); } }); }
+
 // ---- hands, close ----------------------------------------------------------------------------------------------------------
 // fingers point up from the wrist at (0,0). curl 0 open .. 1 closed, spread, thumb out
 const FB = [-25, -92, -13, 66, 15, -9, -99, -4, 78, 16, 8, -96, 4, 72, 15.5, 23, -84, 14, 54, 13.5];
@@ -199,6 +212,6 @@ function paintHand(x, y, ang, s, who, o) {
     for (let i = 3; i >= 0; i--) F(i); blob([-24, 4, -30, -34, -33, -78 * slim, -28, -99 * slim, 0, -106 * slim, 27, -94 * slim, 31, -70 * slim, 24, -30, 21, 4], sk, null, 0, .5); line([31, -70 * slim, 24, -30, 21, 2], ln, 1.8, .5); line([-33, -78 * slim, -30, -34, -24, 2], ln, 1.6, .5);
     if (o.palm) { line([-22, -72, 0, -62, 24, -74], ln, 1.6, .5); line([-24, -60, -6, -44, -8, -20], ln, 1.6, .5); } else for (let i = 0; i < 4; i++) line([FB[i * 5] - 4, FB[i * 5 + 1] * slim + 9, FB[i * 5] + 4, FB[i * 5 + 1] * slim + 8], ln, 1.2, .4);
     if (o.thumbFront) rib([-22, -24, -28 + th * 14, -58, -10 + th * 30, -82], [24, 19, 14], sk, ln, 1.7, .4);
-    const c1 = o.sleeve || w.top; rib([0, -10, 0, 40, 0, (o.len ?? 620) * .3 + 4, 0, o.len ?? 620], who === 'm' ? [62, 66, 88, o.len ? 66 : 118] : [54, 58, 70, o.len ? 58 : 104], c1, w.topD, 2.2, .6, .1); for (let i = -3; i < 4; i++) line([i * 8.5, -6, i * 8.6, 16], w.topD, 1.3, .4); line([-30, 21, 0, 24, 30, 20], w.topD, 1.7, .5);
+    const c1 = o.bareArm ? sk : o.sleeve || w.top; rib([0, -10, 0, 40, 0, (o.len ?? 980) * .3 + 4, 0, o.len ?? 980], who === 'm' ? [62, 66, 88, o.len ? 66 : 118] : [54, 58, 70, o.len ? 58 : 104].map((v) => o.bareArm ? v * .82 : v), c1, o.bareArm ? ln : w.topD, 2.2, .6, .1); if (!o.bareArm) { for (let i = -3; i < 4; i++) line([i * 8.5, -6, i * 8.6, 16], w.topD, 1.3, .4); line([-30, 21, 0, 24, 30, 20], w.topD, 1.7, .5); } else line([-14, 2, 0, 5, 13, 1], ln, 1.3, .4);
   });
 }

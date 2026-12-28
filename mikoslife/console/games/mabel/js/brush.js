@@ -86,12 +86,13 @@ export function clipBlob(p) { const m = load(p, 0); trace(m, true); B.g.clip(); 
 
 // ---- cels: a painting that does not move is painted once and kept -----------------------------------------------------
 const cels = new Map();
-export function cel(id, sig, x, y, w, hh, fn) {
-  let q = cels.get(id); const s = B.px, W = Math.ceil(w * s), Hh = Math.ceil(hh * s), key = sig + '|' + W + '|' + B.sat.toFixed(2);
-  if (!q) { if (cels.size > 26) { const k = cels.keys().next().value; cels.get(k).cv.width = 0; cels.delete(k); } q = { cv: document.createElement('canvas'), key: '' }; q.g = q.cv.getContext('2d'); } else cels.delete(id); cels.set(id, q);
+export function cel(id, sig, x, y, w, hh, fn, dx = 0) {
+  let q = cels.get(id); const s = B.px, W = Math.ceil(w * s), Hh = Math.ceil(hh * s), key = sig + '|' + W + '|' + (Math.round(B.sat * 40) / 40);
+  if (!q) { if (cels.size > 44) { const k = cels.keys().next().value; cels.get(k).cv.width = 0; cels.delete(k); } q = { cv: document.createElement('canvas'), key: '' }; q.g = q.cv.getContext('2d'); } else cels.delete(id); cels.set(id, q);
   if (q.key !== key) { q.key = key; if (q.cv.width !== W || q.cv.height !== Hh) { q.cv.width = W; q.cv.height = Hh; } else { q.g.setTransform(1, 0, 0, 1, 0, 0); q.g.clearRect(0, 0, W, Hh); } const o = B.g, k = B.k, i = B.i; q.g.setTransform(s, 0, 0, s, -x * s, -y * s); B.g = q.g; B.k = 0; seed(1); fn(); B.g = o; B.k = k; B.i = i; }
-  B.g.drawImage(q.cv, x, y, W / s, Hh / s);
+  B.g.drawImage(q.cv, x + dx, y, W / s, Hh / s);
 }
+export const celCount = () => cels.size;
 export const clearCels = () => { cels.forEach((q) => { q.cv.width = 0; }); cels.clear(); };
 
 // ---- colour that bleeds into things one at a time ------------------------------------------------------------------------
@@ -100,7 +101,7 @@ const lev = (v) => clamp(T.base + (1 - T.base) * v);
 export function bleed(id, to = 1, dur = 1.6) { const o = T.o[id] || (T.o[id] = { a: 0, b: 0, t: 1, d: 1 }); if (o.b === to && o.t >= 0) return false; o.a = lerp(o.a, o.b, o.t >= 1 ? 1 : 0); o.b = to; o.t = 0; o.d = dur; return true; }
 export const has = (id) => (T.o[id]?.b || 0) > .5;
 export const stepBleed = (dt) => { for (const k in T.o) { const o = T.o[k]; if (o.t < 1) o.t = Math.min(1, o.t + dt / o.d); } };
-export const sigOf = (...ids) => { let s = T.base.toFixed(2); for (const i of ids) { const o = T.o[i]; s += o ? '|' + o.b + ':' + (o.t * 40 | 0) : '|'; } return s; };
+export const sigOf = (...ids) => { let s = (Math.round(T.base * 40) / 40).toFixed(3); for (const i of ids) { const o = T.o[i]; s += o ? '|' + o.b + ':' + (o.t * 12 | 0) : '|'; } return s; };
 export function tint(id, x, y, r, fn) {
   const o = T.o[id], s = B.sat, top = (v) => Math.max(0, lev(v)) ; if (!o || o.t >= 1 || o.a === o.b) { B.sat = top(o ? o.b : 0); const i0 = B.i; fn(); B.sat = s; return; }
   const i0 = B.i; B.sat = top(o.a); fn(); B.i = i0; const g = B.g, R = r * 1.25 * Math.pow(o.t, .7) + 2, p = []; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832, q = R * (1 + .16 * h(i * 3 + (r | 0)) + .07 * Math.sin(o.t * 9 + i * 2)); p.push(x + Math.cos(a) * q, y + Math.sin(a) * q); }

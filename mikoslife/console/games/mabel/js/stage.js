@@ -45,9 +45,13 @@ export const rd = (s) => typeof s === 'string' ? 1.15 + s.length * .068 : 2;
 // a line hung on a person. a is an Actor, or {hx,hy,s,who} for a head that is not one. it stands on her own side, never on a face, never on another line,
 // and it stays until it has been read. her next line takes the place of her last one
 export function tell(p, a, what, o = {}) {
-  S.bubs = S.bubs || []; for (const q of S.bubs) if (q.of === a) q.hold = Math.min(q.hold, q.t); const M = a.who === 'm';
-  const b = { p, of: a, what, u: 0, a: 1, s: o.s || 30, w: o.w || 120, h: o.h || 76, t: 0, col: M ? '#fdf3d6' : '#eef3f6', hold: o.hold ?? rd(what) * 1.35 + .7, seed: (what.length || 7) * 3 + (M ? 1 : 2), side: o.side || 0, up: o.up || 0, fresh: 1 }; S.bubs.push(b); Snd.play('pop', .13, M ? 1.25 : .75); to(b, { u: 1 }, .3, 'back'); if (typeof what === 'string' && a.talk !== undefined) a.talk = Math.min(1.6, .25 + what.length * .05); return b;
+  S.bubs = S.bubs || []; for (const q of S.bubs) if (q.of === a || q.of && q.p === p && (q.of.sx ?? q.of.hx) > (a.sx ?? a.hx) + 20) q.hold = Math.min(q.hold, q.t); const M = a.who === 'm';
+  const b = { p, of: a, what, u: 0, a: 1, s: o.s || 30, w: o.w || 120, h: o.h || 76, t: 0, col: M ? '#fdf3d6' : '#eef3f6', hold: o.hold ?? rd(what) * 1.35 + .7, seed: (what.length || 7) * 3 + (M ? 1 : 2), side: o.side || 0, up: o.up || 0, fresh: 1 }; S.bubs.push(b); Snd.play('pop', .13, M ? 1.25 : .75); to(b, { u: 1 }, .3, 'back'); if (typeof what === 'string' && a.talk !== undefined) { a.talk = Math.min(1.6, .25 + what.length * .05); if (what.length > 5) gesture(a, what); } return b;
 }
+// nobody talks with their arms straight down. if the hands have nothing to do, the line finds them something, and lets them drop again
+const GEST = [{ bx: .36, by: -.62, tilt: .05 }, { ax: -.37, ay: -.3, lean: .02 }, { ax: -.6, ay: -.36, bx: .58, by: -.4 }, { bx: .12, by: -1.24, tilt: .07 }, { ax: -.22, ay: -.62, bx: .3, by: -.56 }, { bx: .56, by: -.3, lean: .05 }];
+function gesture(a, s) { const d = a.dst; if (!d || !a.to || d.sit > .2 || d.ay < 8 || d.by < 2 || Math.abs(d.bx) > 60 || a.o.holdA || a.o.holdB || a.o.noHang || a.o.work || d.fay < (a.who === 'm' ? 140 : 190) || Math.abs(a.vx) > 20) return; let n0 = 0; for (const q of s) n0 = (n0 * 31 + q.charCodeAt(0)) % 9973; const k = a.who === 'm' ? 92 : 150, G = GEST[n0 % GEST.length], P = {}, back = {}; for (const q in G) { P[q] = /[ab][xy]/.test(q) ? G[q] * k : (d[q] || 0) + G[q]; back[q] = d[q]; }
+  a.to(P, .42); run((function* () { yield Math.max(1.1, rd(s) * .8); const now = {}; for (const q in P) if (a.dst[q] === P[q]) now[q] = back[q]; a.to(now, .55); })()); }
 // say it, let it be read, and leave a little room after it
 export function* speak(p, a, what, o = {}) { tell(p, a, what, o); yield rd(what) + (o.beat ?? .5); }
 const R0 = [0, 0, 0, 0], hit = (x, y, w, hh, q) => x - w / 2 < q[2] && x + w / 2 > q[0] && y - hh / 2 < q[3] && y + hh / 2 > q[1];

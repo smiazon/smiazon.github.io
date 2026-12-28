@@ -1,5 +1,6 @@
 // One evening at the ground: walk out, first half, talk, second half, whistle. Joins the match to the picture, the sound and the menus.
-import { Match, CELEBS } from './match.js';
+import { Match } from './match.js';
+import { JOYS, JOY_IDS, ARROWS, NUMBERS } from '../art/joy.js';
 import { face } from '../art/shirt.js';
 import { read, controls } from './controls.js';
 import { Input } from '../core/input.js';
@@ -15,6 +16,8 @@ import { TEAMS } from '../data/teams.js';
 import { fieldOf } from '../gfx/fields.js';
 import { pic, sideBadge, clubBadge, esc, num } from '../ui/kit.js';
 const chipK = (k) => `<i style="background:${k.c1}"></i>`;
+/** one of a list, never one of the last few */
+const seen = [], fresh = (L) => { const C = L.filter((k) => !seen.includes(k)), k = C[Math.random() * C.length | 0]; seen.push(k); if (seen.length > 9) seen.shift(); return k; };
 export class Play {
   constructor(view, hud, ui) { this.view = view; this.hud = hud; this.ui = ui; this.on = false; this.kc = new Killcam(view.r.domElement); this.film = new Film(this); }
   /** o: {teams, stand, ground, time, weather, half, diff, human, mode} */
@@ -28,7 +31,30 @@ export class Play {
   sheet(k) { const t = this.g.teams[k]; this.hud.lower(`<div class="xi"><h3>${sideBadge(this.o, k)}${esc(t.name)}<em>${t.few || t.form || ''}</em></h3>${this.g.side[k].slice().sort((a, b) => a.slot.i - b.slot.i).map((m) => `<p><u style="${this.tag(m)}">${m.num}</u>${esc(m.p.name)}<i>${m.slot.pos}</i></p>`).join('')}</div>`, 2.8, 'side'); }
   toss() { const g = this.g; this.hud.clear(); this.st = 'play'; this.hud.show(true); this.hud.swish(); this.view.cut({ k: 'live' }); this.view.tape.clear(); g.start(g.first); if (g.duel) this.hud.duel(g.duel.marks, g.duel.team); SFX.whistle(1); }
   /** which dance: yours is the one you chose, theirs is anybody's guess */
-  step(t) { const k = S.settings.dance; return t === 0 && DANCES[k] ? k : DANCE_IDS[Math.random() * DANCE_IDS.length | 0]; }
+  step(t) { const k = S.settings.dance; return t === 0 && DANCES[k] ? k : fresh(DANCE_IDS); }
+  /** what the scorer does on his own: his own thing if he has one, then what you chose, then something not seen for a while */
+  mine(m) { const k = S.settings.joy; return JOYS[m.p.joy] ? m.p.joy : m.team === 0 && JOYS[k] ? k : fresh(JOY_IDS); }
+  /** after a goal: an arrow, the right stick or a number starts that celebration */
+  chosen() { const c = controls, q = (n) => Input.hit('Digit' + n) || Input.hit('Numpad' + n); if (!c.bot) { const a = ['ArrowUp', 'ArrowLeft', 'ArrowRight', 'ArrowDown'].findIndex((k) => Input.hit(k)); if (a >= 0) return ARROWS[a]; for (let i = 0; i < 10; i++) if (q((i + 1) % 10)) return NUMBERS[i]; } const [, , x, y] = Input.axes(), l = Math.hypot(x, y); if (l < 0.4) this.stick = false; else if (l > 0.75 && !this.stick) { this.stick = true; return ARROWS[Math.abs(x) > Math.abs(y) ? (x < 0 ? 1 : 2) : y < 0 ? 0 : 3]; } return null; }
+  solo(id, m) { const g = this.g, s = this.spot; g.startSolo(id, m, s[0], s[1]); this.soloN = 0; crowd.far = false; this.slowT = 0; this.view.cut({ k: 'solo', man: m, c: JOYS[id], x: s[0], z: s[1] }); this.hud.show(false); this.hud.note(JOYS[id].name, 1.6); }
+  /** what happens on the way: the landing, the noise, the paper */
+  beatOf(k, m) {
+    const v = this.view, A = v.aura, R = Math.random, gc = v.turf || [0.72, 0.8, 0.6]; const ring = (n, s) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R() * 0.3, p = s * (0.7 + R() * 0.6); A.add(m.x + Math.cos(a) * 0.35, 0.08, m.z + Math.sin(a) * 0.35, 4, 0.24 + R() * 0.2, gc, 0.5 + R() * 0.35, Math.cos(a) * p, 0.35 + R() * 0.5, Math.sin(a) * p); } };
+    if (k === 'dust') m.dust = 1; else if (k === 'skid') { m.dust = 2; SFX.slide(0); } else if (k === 'jump') this.slowT = 0.42; else if (k === 'land') { m.dust = 2; ring(16, 2.1); v.shake = 0.2; SFX.kick(1, 0); m.feel('shout', 5); crowd.shot('roar', 1); crowd.lift(1); Input.vibrate(0.9, 260); }
+    else if (k === 'roar') { crowd.shot('cheer', 0.8); } else if (k === 'clap') crowd.shot('clap', 0.8); else if (k === 'hush') { crowd.far = true; m.feel('calm', 5); } else if (k === 'loud') { crowd.far = false; crowd.shot('roar', 0.8); m.feel('joy', 5); }
+    else if (k === 'boom' || k === 'boom2') { const C = [[1, 0.8, 0.26], [0.36, 0.72, 1], [1, 0.42, 0.5], [0.5, 0.9, 0.5], [1, 0.97, 0.9]], b = k === 'boom'; for (let i = 0; i < (b ? 110 : 45); i++) { const a = R() * 6.283, p = 1 + R() * 3.4; A.add(m.x + (R() - 0.5) * (b ? 1.5 : 5), 0.3 + R() * 0.8, m.z - 2.2 - R(), 5, 0.13 + R() * 0.1, C[i % 5], 1.5 + R() * 0.9, Math.cos(a) * p, 4 + R() * 5.5, -0.6 + Math.sin(a) * p * 0.4, (R() - 0.5) * 14); } for (let i = 0; i < (b ? 12 : 0); i++) A.add(m.x + (R() - 0.5) * 2.4, 0.4 + R() * 1.8, m.z - 2.6, 4, 0.9 + R() * 0.7, [0.95, 0.9, 0.84], 0.8 + R() * 0.5, (R() - 0.5) * 2, 0.8 + R(), 0); if (b) { v.shake = 0.18; this.slowT = 1.7; SFX.kick(1, 0); crowd.shot('roar', 1); m.feel('calm', 6); } }
+    else if (k === 'moon') A.add(m.x + 0.2, 0.75, m.z + 0.1, 2, 0.3, [0.8, 0.72, 1], 1.5, 0.18 + R() * 0.2, 0.55, 0, 0.5); else if (k === 'snow') { for (let i = 0; i < 16; i++) A.add(m.x + (R() - 0.5) * 1.8, 1.9 + R() * 0.9, m.z + (R() - 0.5), 1, 0.1 + R() * 0.1, [0.8, 0.93, 1], 1.4, (R() - 0.5) * 0.4, -0.9, 0, 1); }
+    else if (k === 'arrowR' || k === 'arrowL') { const s = k === 'arrowR' ? 1 : -1; for (let i = 0; i < 9; i++) A.add(m.x + s * (0.7 + i * 0.07), 1.42, m.z + 0.35, i ? 0 : 1, i ? 0.2 : 0.4, [1, 0.8, 0.26], 0.7, s * 12, 1.2, 4); SFX.pass(0); crowd.shot('ole', 0.6); }
+  }
+  /** the joy: he runs, he does his thing, the team dances, and the goal again */
+  joy(skip, wish) {
+    const g = this.g, v = this.view, D = this.ev, few = g.n < 5, t = this.t, team = g.play === 'party' ? 1 : this.plan; if (few && D.show === undefined) D.show = !!(D.skill || D.long || D.magic) || Math.random() < 0.22; const end = () => { crowd.far = false; this.slowT = 0; if (few && !D.show) this.on_(); else this.replay(); }; if (skip && t > 0.8) return end(); if (D.own) { if (t > 3) end(); return; }
+    if (wish && !g.dance) { if (g.solo) this.solo(wish, D.man); else { this.want = wish; this.hud.note(JOYS[wish].name, 1.6); } }
+    if (!g.solo && !g.dance) { if (t > 1.15 && v.shot.k !== 'man') { const m = D.man; v.cut({ k: 'man', man: m, a: Math.atan2(m.vz, m.vx) + 0.5, d: 6.4, h: 1.35, fov: 30, spin: 0.16 }); this.hud.show(false); } if (t > (this.want ? 1.15 : few ? 1.7 : 2.1)) { this.spot = [Math.sign(g.ball.x || 1) * (g.small ? Math.max(0, HL * 0.42 - 1) : HL - 21), g.small ? -HW * 0.2 : -5]; if (this.want || JOYS[D.man.p.joy] || this.plan < 2 && g.play !== 'party') { const k = this.want || this.mine(D.man); this.want = null; this.solo(k, D.man); } else this.team(); } return; }
+    if (g.solo) { const c = g.solo.c, T = g.time - g.danceT; while (this.soloN < c.on.length && T >= c.on[this.soloN][0]) this.beatOf(c.on[this.soloN++][1], D.man); if (T > c.dur) { crowd.far = false; if (team) this.team(); else end(); } return; }
+    if (t - this.dancedAt > (few ? 3.5 : 4.4)) end();
+  }
+  team() { const D = this.ev; this.dancedAt = this.t; this.party(D.team, D.man, this.spot[0], this.spot[1]); }
   finish() { this.film.on = false; this.on = false; crowd.far = false; crowd.stop(); booth.hush(); this.hud.close(); this.view.close(); }
 
   hear(n, d) {
@@ -50,7 +76,7 @@ export class Play {
   tag(m) { return `background:${m.kit.c1};color:${m.kit.num}`; }
   setCam(s) { const g = this.g, d = Math.hypot(-g.goalOf(s.team) - s.x, s.z); if (this.st === 'card') this.st = 'play'; if (s.type === 'penalty' || (s.type === 'freekick' && d < 32 * g.k)) this.view.cut({ k: 'behind', team: s.team, x: s.x, z: s.z }); else if (this.view.shot.k !== 'live') this.view.cut({ k: 'live' }); else this.view.snap = true; this.back = 0; }
 
-  goal(d) { const g = this.g; if (this.film.on) this.film.cut(); this.filmIn = null; this.ev = d; this.st = 'goal'; this.t = 0; this.goalAt = g.time; const a = d.assist; this.hud.lower(`<div class="ev goal"><em>Goal</em>${face(d.man)}<span class="no" style="${this.tag(d.man)}">${d.man.num}</span><b>${d.man.p.name}${d.own ? ' (own goal)' : ''}</b><small>${d.min}'${a ? ' &nbsp; Assist ' + a.p.name : ''}</small></div>`, 6); this.view.shake = 0.25; Input.vibrate(0.8, 320); if (d.team === 0) this.pay = (this.pay || 0) + 1; }
+  goal(d) { const g = this.g; if (this.film.on) this.film.cut(); this.filmIn = null; this.ev = d; this.st = 'goal'; this.t = 0; this.goalAt = g.time; this.want = null; /* 0 the scorer alone, 1 then the team too, 2 the team at once */ this.plan = d.team === 0 && DANCES[S.settings.dance] ? 1 : g.n < 5 ? (Math.random() < 0.65 || (d.team === 0 && JOYS[S.settings.joy]) ? 0 : 2) : Math.random() < 0.55 ? 1 : 0; const a = d.assist; this.hud.lower(`<div class="ev goal"><em>Goal</em>${face(d.man)}<span class="no" style="${this.tag(d.man)}">${d.man.num}</span><b>${d.man.p.name}${d.own ? ' (own goal)' : ''}</b><small>${d.min}'${a ? ' &nbsp; Assist ' + a.p.name : ''}</small></div>`, 6); this.view.shake = 0.25; Input.vibrate(0.8, 320); if (d.team === 0) this.pay = (this.pay || 0) + 1; }
   /** they line up and dance, the camera rolls past in front */
   party(t, m, x, z) { const g = this.g, all = g.play === 'party', id = g.startDance(this.step(t), t, m, x, z, all); this.view.cut({ k: 'dance', x, z, all, s: Math.random() < 0.5 ? 1 : -1 }); this.hud.show(false); this.hud.note(DANCES[id].name, 2.2); this.voice.dance(id); return id; }
   replay() {
@@ -64,7 +90,7 @@ export class Play {
   /** ms are real time; draw false for the tests */
   frame(dt, draw = true) {
     this.keep = false; // true: no step ran this frame, so what was pressed still waits for the next one
-    const g = this.g, v = this.view; if (!this.on) return; dt = Math.min(dt, 0.1); if (this.paused) { if (draw) v.frame(0); return; } const skip = Input.menu('confirm') || Input.hit('Mouse0'); this.t += dt; v.mood = this.st === 'goal' || this.st === 'full' ? 1 : g.phase === 'set' ? 0.12 : this.voice.heat * 0.6; this.voice.tick(dt, this.st !== 'play');
+    const g = this.g, v = this.view; if (!this.on) return; dt = Math.min(dt, 0.1); if (this.paused) { if (draw) v.frame(0); return; } const skip = Input.menu('confirm') || Input.hit('Mouse0'), wish = this.st === 'goal' && g.human && this.ev.team === 0 && !this.ev.own ? this.chosen() : null; this.t += dt; v.mood = this.st === 'goal' || this.st === 'full' ? 1 : g.phase === 'set' ? 0.12 : this.voice.heat * 0.6; this.voice.tick(dt, this.st !== 'play');
     if (Input.menu('start') && ['play', 'card'].includes(this.st)) { this.pause(); return; }
     if (this.st === 'replay') { const k = this.takes[this.take], slow = this.tt > this.goalAt - 0.55 && this.tt < this.goalAt + 0.12 ? 0.55 : 1; this.tt += dt * k.sp * slow; if (skip || Input.menu('start')) { this.take = 9; this.next(); if (draw && this.st === 'play') { v.live(0); v.frame(dt); } return; } if (this.tt >= k.to) { this.next(); if (this.st !== 'replay') { v.live(0); if (draw) v.frame(dt); return; } } if (draw) v.frame(dt, this.tt); else v.tape.seek(this.tt); return; }
     if (this.st === 'intro') { if (this.cs === 0 && this.t > 3.6) { this.cs = 1; { const e = g.small ? (g.n - 1) * 1.02 + 0.9 : 12.3, z = this.zr, sunk = v.court && (v.court.lip || v.court.deck === -1), d = sunk ? Math.min(5.2, HW - 0.35 - z) : 5.2; v.cut({ k: 'pan', a: [-e * 1.1, 1.6, z + d], b: [e * 1.1, 1.6, z + d], p: [-e, sunk ? 1.15 : 1.35, z], q: [e, sunk ? 1.15 : 1.35, z], fov: Math.min(56, (g.n < 4 ? 31 : 27) * 5.2 / d), dur: 5.6 }); } this.sheet(0); } if (this.cs === 1 && this.t > 6.5) { this.cs = 2; this.sheet(1); } if (this.t > 9.4 || (skip && this.t > 0.5)) return this.toss(); for (const m of g.men) m.update(dt, (g.time += 0)); g.time += dt; v.live(dt); if (draw) v.frame(dt); this.hud.tick(dt); return; }
@@ -75,7 +101,7 @@ export class Play {
     if (this.film.on) { const F = this.film, act = ['pass', 'shoot', 'lob', 'through', 'switch'].some((k) => controls.hit(k)); if (F.age > 0.12 && (skip || act || (F.when !== 'dead' && F.age > 0.3 && g.human && (F.when === 'hold' ? g.me && g.me.hold : g.set?.team === 0) && Math.hypot(controls.x, controls.z) > 0.3))) F.end(); else F.tick(dt); }
     if (this.duelT > 0 && (this.duelT -= dt) <= 0) { const m = this.man; v.cut({ k: 'man', man: m, a: m.face + 0.35, d: 4.6, h: 1.3, y: 1.15, fov: 31, spin: 0.12 }); }
     v.live(dt); this.target(); if (this.back > 0 && (this.back -= dt) <= 0 && this.st === 'play' && g.phase === 'play') v.cut({ k: 'live' });
-    if (this.st === 'goal') { if (this.t > 1.15 && v.shot.k !== 'man' && v.shot.k !== 'dance' && !this.ev.own) { const m = this.ev.man, a = Math.atan2(m.vz, m.vx) + 0.5; v.cut({ k: 'man', man: m, a, d: 6.4, h: 1.35, fov: 30, spin: 0.16 }); this.hud.show(false); } if (this.t > (g.n < 5 ? 1.9 : 2.75) && !g.dance && !this.ev.own) this.party(this.ev.team, this.ev.man, Math.sign(g.ball.x || 1) * (g.small ? Math.max(0, HL * 0.42 - 1) : HL - 21), g.small ? -HW * 0.2 : -5); const few = g.n < 5, D = this.ev; if (few && D.show === undefined) D.show = !!(D.skill || D.long || D.magic) || Math.random() < 0.22; if (this.t > (D.own ? 3 : few ? 5.4 : 7.7) || (skip && this.t > 0.8)) { if (few && !D.show) this.on_(); else this.replay(); } }
+    if (this.st === 'goal') this.joy(skip, wish);
     if (this.st === 'card') { if (this.t > 0 && v.shot.k === 'live') { v.cut({ k: 'man', man: this.man, a: 1.0, d: 6.2, h: 1.5, fov: 29 }); } }
     if (this.st === 'half' && this.t > 2.6 && !this.asked) { this.asked = true; crowd.far = true; this.hud.show(false); this.ui.half(this); }
     if (this.st === 'full') { if (this.t > 1.2 && this.won >= 0 && !g.dance) this.party(this.won, this.man, 0, g.small ? -HW * 0.2 : -3); else if (this.t > 1.2 && this.won < 0 && v.shot.k !== 'man' && this.man) { v.cut({ k: 'man', man: this.man, a: Math.PI / 2 - 0.3, d: 5.6, h: 1.4, fov: 32 }); this.hud.show(false); } if ((this.t > 7 || (skip && this.t > 1.5)) && !this.ended) { this.ended = true; this.ui.full(this); } }
@@ -87,4 +113,4 @@ export class Play {
   resume() { this.paused = false; crowd.far = false; juke.want(false); this.hud.show(true); Input.flush(); }
   secondHalf() { crowd.far = false; const g = this.g; this.asked = false; this.st = 'play'; this.hud.show(true); this.hud.swish(); this.view.cut({ k: 'live' }); g.second(); this.voice.hear('second', {}); SFX.whistle(1); Input.flush(); }
 }
-export { CELEBS, chipK };
+export { chipK };

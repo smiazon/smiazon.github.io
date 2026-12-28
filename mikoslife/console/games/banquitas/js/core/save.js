@@ -4,7 +4,7 @@ const TEST = new URLSearchParams(location.search).has('test') ? '.test' : ''; //
 const KEY = 'limitless.banquitas.save' + TEST, SKEY = 'limitless.banquitas.settings' + TEST, OLD = 'limitless.banquitas.save.street' + TEST;
 export const S = { data: null, settings: null, welcome: null };
 const fresh = () => ({ v: 3, coins: 2500, points: 0, club: [], club2: {}, form: '4-4-2', squad: Array(11).fill(null), bench: Array(7).fill(null), name: '', badge: { shape: 0, icon: 'anchor', a: '#17807a', b: '#f2d23c' }, kit: null, packs: ['welcome'], list: [], market: null, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, run: [], xp: 0, spent: 0, uid: 1, kits: {}, lineups: {}, scorers: {}, league: { played: 0, won: 0 }, seenIntro: false, miko: false, few: {}, where: {}, comp: { season: null, cup: null, won: { season: 0, cup: 0 } } });
-export const DEFAULTS = { volume: 0.8, music: 0.7, crowd: 0.8, voice: 0.9, half: 3, diff: 1, time: 'evening', weather: 'clear', cam: 'broadcast', radar: true, assist: true, help: 'full', offside: true, trainer: true, quality: 'high', skip: [], mode: 'match', size: 11, field: 'home', dance: 'surprise', cine: true };
+export const DEFAULTS = { volume: 0.8, music: 0.7, crowd: 0.8, voice: 0.9, half: 3, diff: 1, time: 'evening', weather: 'clear', cam: 'broadcast', radar: true, assist: true, help: 'full', offside: true, trainer: true, quality: 'high', skip: [], mode: 'match', size: 11, field: 'home', dance: 'surprise', joy: 'surprise', cine: true };
 const obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 export function load() {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { d = null; } S.welcome = null;

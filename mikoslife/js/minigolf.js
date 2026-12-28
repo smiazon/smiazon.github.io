@@ -5,7 +5,7 @@
 //  Like the fair's games: X at a tee and Miko has the ball, look to aim, hold and let go to putt, C to leave. Six putts at most, no score kept.
 //  A hole's own frame: s along it from the tee, t across (always toward the south), metres; the ball rolls in s and t.
 // ============================================================================
-import {THREE,PI,TAU,clamp,lerp,damp,scene,camera,uTime,S,addObb,TERR} from './core.js';
+import {THREE,PI,TAU,clamp,lerp,damp,scene,camera,uTime,S,addObb,TERR,noFiltCol} from './core.js';
 import {Kit,sign,F_,at,fairLight} from './fairkit.js';
 import {CTL} from './controls.js';
 import {recPlay} from './audio.js';
@@ -139,6 +139,8 @@ function moving(){const add=(k,name,o)=>{const m=k.build(name,o);for(const q of 
   {const k=new Kit(),R=2.0;for(const e of [-0.16,0.16])for(let i=0;i<24;i++){const a=i/24*TAU,b=(i+1)/24*TAU;k.rod([Math.sin(a)*R,Math.cos(a)*R,e],[Math.sin(b)*R,Math.cos(b)*R,e],0.03,0xffffff,5,[i*0.6,5,1.4]);}for(let i=0;i<8;i++){const a=i/8*TAU;for(const e of [-0.16,0.16])k.rod([0,0,e],[Math.sin(a)*R,Math.cos(a)*R,e],0.022,WH,5);}M.wheel=add(k,'golfWheel');const c=new Kit();c.box(0,-0.30,0,0.46,0.26,0.40,(x,y,z)=>0xffffff);c.box(0,-0.02,0,0.5,0.04,0.44,0xffd23a);for(const s of [-1,1])c.box(s*0.21,-0.12,0,0.025,0.34,0.03,0xffffff);bulb(c,0,-0.13,0,0.05,0xffe0a0,[0,6,2]);M.cabs=add(c,'golfCab',{inst:8});const CC=[0xff5a7a,0xffd23a,0x4af0ff,0x9aff7a];for(const m of M.cabs)if(m.material.name==='fairLit')for(let i=0;i<8;i++)m.setColorAt(i,new THREE.Color(CC[i%4]));}
   {const k=new Kit();k.rod([0,0,0],[0,-1.55,0],0.025,GO,6);k.geo(new THREE.CylinderGeometry(0.30,0.30,0.12,18).rotateX(PI/2).toNonIndexed(),at(0,-1.62,0),GO);k.geo(new THREE.TorusGeometry(0.31,0.025,5,20).toNonIndexed(),at(0,-1.62,-0.05),0xffe0a0,[0,6,2]);M.pend=add(k,'golfPend');}
   M.ball=new THREE.Mesh(new THREE.SphereGeometry(BR,16,12),new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x8a8a92}));M.ball.name='golfBall';M.ball.visible=false;M.ball.frustumCulled=false;M.ball.userData.noFig=true;M.ball.userData.noTiny=true;M.ball.raycast=()=>{};scene.add(M.ball);
+  /* (2026-12-27, the owner: "make the mini golf ball white") white through every look, a hint of shade under it: its corners' own colours in the clear pass (core.js noFiltCol) */
+  {const g=M.ball.geometry,p=g.attributes.position,C=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)C.fill(0.8+0.2*Math.min(1,Math.max(0,p.getY(i)/BR*0.7+0.75)),i*3,i*3+3);g.setAttribute('color',new THREE.BufferAttribute(C,3));noFiltCol(M.ball,1,0,140);}
   {const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-0.09,0,0,0.09,0,0,0,0,0.15],3));g.setIndex([0,2,1]);M.arrow=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({transparent:true,opacity:0.95,depthWrite:false,side:THREE.DoubleSide,toneMapped:false}),12);M.arrow.frustumCulled=false;M.arrow.count=0;M.arrow.raycast=()=>{};M.arrow.renderOrder=5;M.arrow.userData.noTiny=true;for(let i=0;i<12;i++)M.arrow.setColorAt(i,new THREE.Color(1,1,1));scene.add(M.arrow);}
 }
 const sailA=t=>t*0.95,wheelA=t=>t*0.42,pendA=t=>0.62*Math.sin(t*1.9);

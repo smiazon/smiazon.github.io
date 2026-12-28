@@ -77,3 +77,7 @@ data/console/games/banquitas/art/crests/p/
 console/games/banquitas/art/crests/p/
 data/console/games/banquitas/art/crests/list.json
 console/games/banquitas/art/crests/list.json
+
+# (2026-12-27) a sound the owner asked for, their own file: private
+data/console/games/*/sfx/own/
+console/games/*/sfx/own/

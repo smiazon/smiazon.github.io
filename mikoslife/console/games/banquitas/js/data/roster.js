@@ -212,6 +212,32 @@ Sesame|gecko|RW|63|pla|1||
 Pixel|axolotl|CAM|66|gri|1||
 Dusty|mouse|CDM|62|par|1||
 Digby|donkey|LB|61|mil|1||
+Magnus|silverback|CB|87|gri|0||
+Alabaster|silverback|GK|85|hoc|1||
+Longfellow|spidermonkey|RW|86|par|0||
+Paprika|spidermonkey|LW|78|sth|1||
+Ghost|albino|CAM|84|pla|0||
+Professor|chimp|CM|82|mil|0||
+Bongo|chimp|ST|76|ver|1||
+Kaleido|mandrill|ST|83|ver|0||
+Pharaoh|baboon|CB|80|par|0||
+Highlander|baboon|CDM|74|gri|1||
+Trapeze|gibbon|LM|81|pla|0||
+Pendulum|gibbon|RB|75|hoc|1||
+Snoot|proboscis|GK|77|sth|0||
+Onsen|snowmonkey|CM|80|hoc|0||
+Teacup|snowmonkey|LB|72|mil|1||
+Foghorn|howler|CDM|79|sth|0||
+Rumpus|howler|CB|71|ver|1||
+Domino|colobus|RM|79|gri|0||
+Saffron Sue|goldmonkey|CAM|78|par|0||
+Organ Joe|capuchin|RW|77|ver|0||
+Inkblot|capuchin|LM|70|pla|1||
+Peanut|squirrelmonkey|ST|73|mil|0||
+Cottonball|cottontop|LW|74|hoc|0||
+Dandy|liontamarin|RM|72|pla|0||
+Baron Whisk|emperor|CM|76|mil|0||
+Thimble|marmoset|RW|69|gri|0||
 `.trim();
 /** three clubs of the past, only in packs, and only now and then */
 export const LEGENDS = `
@@ -221,4 +247,5 @@ The Major|moose|CB|93|leg|1||
 Lady Finch|heron|RW|92|leg|1||
 Papa Bruin|bear|GK|92|leg|2||
 Captain Salt|seal|CM|91|leg|1||
+Grand Augustin|silverback|CDM|93|leg|0||
 `.trim();

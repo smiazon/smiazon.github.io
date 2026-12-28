@@ -5,7 +5,7 @@ import {Q} from './quality.js';
 import {ev as tipEv,learn as tipLearn} from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 import {barkTex,THREE,PI,TAU,R,RI,pick,chance,clamp,lerp,damp,smooth,angDiff,mat,V3,_c,S,scene,camera,viewWedge,inWedge,wedgeMoved,VIEW,
   SPH,SPH0,CYL,CYL6,BOX,CONE,geoFrom,Batch,matProps,matGlow,rimify,uTime,glowTex,petalTex,heartTex,blobTex,PSys,
-  moveCircle,pushOut,groundAt,solidAt,addObb,queryCols,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat,NATU} from './core.js';
+  moveCircle,pushOut,groundAt,solidAt,addObb,queryCols,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat,NATU,WET_U} from './core.js';
 import './naturelight.js';import './sunshade.js';/* (2026-12-22: the buildings' shade, the sky seen from the street, contact shadows) *//* (2026-12-21, the owner: "perfect the nature vibe": the trees' shade map, the shafts' sun, the lawn's bounce) */
 import {shuttleKit} from './boats.js';import {CLK} from './daytime.js';
 import {loadRealTrees,REAL_MID} from './realtrees.js';
@@ -352,7 +352,7 @@ export function updateDog(dt,t,inp){
     if(!dog.grounded){up=L.hind?0.55:-0.75;lo=L.hind?0.9:1.1;if(dog.vy<-1){up=L.hind?-0.2:0.2;lo=L.hind?0.9:0.2;}}
     else if(gait){const p=(P+gait.off[i])%1;const amp=gait.A*clamp(sp/(gait.stride*3),0.5,1.2);
       if(p<gait.duty){const q=p/gait.duty;up=lerp(-amp,amp,q);lo=L.hind?0:0.05;}else{const q=(p-gait.duty)/(1-gait.duty);up=lerp(amp,-amp,0.5-0.5*Math.cos(PI*q));lo=gait.K*Math.sin(PI*q);}
-      if(p<L.prevP){L.paw.getWorldPosition(_wp);if(!S.indoor)stampPaw(_wp.x,dog.pos.y,_wp.z,dog.yaw);/* (no prints on the flat's floors) */if(i===0||i===2)audioQ.push([pawSound(dog)]);}L.prevP=p;}
+      if(p<L.prevP){L.paw.getWorldPosition(_wp);if(!S.indoor&&!(WET_U.value>0.45&&S.weather!=='snow'&&/hard|stone/.test(surfaceAt(_wp.x,_wp.z))))stampPaw(_wp.x,dog.pos.y,_wp.z,dog.yaw);/* (2026-12-27: on the wet stone her steps leave rings, ripples.js, not prints) *//* (no prints on the flat's floors) */if(i===0||i===2)audioQ.push([pawSound(dog)]);}L.prevP=p;}
     if(L.hind){up+=-0.34;lo+=0.72;up=lerp(up,-1.05,dog.sit);lo=lerp(lo,2.5,dog.sit);}else{up=lerp(up,0.64,dog.sit);lo=lerp(lo,-0.05,dog.sit);up=lerp(up,-0.3,dog.radio);lo=lerp(lo,-1.35,dog.radio);}
     L.up=damp(L.up,up,32,dt);L.lo=damp(L.lo,lo,32,dt);L.hip.rotation.x=L.up;L.knee.rotation.x=L.lo;});
   if(gait===GAITS.gallop){bodyY+=0.03*Math.sin(TAU*(P+0.15));pitch=0.1*Math.sin(TAU*P);flex=0.22*Math.sin(TAU*P+PI/2);}else if(gait===GAITS.trot)bodyY+=0.01*Math.cos(TAU*P*2);else if(gait)bodyY+=0.005*Math.cos(TAU*P*2);
@@ -470,7 +470,7 @@ class Critter{
   constructor(kind){this.kind=kind;const rac=kind==='raccoon';this.g=new THREE.Group();this.b=new THREE.Mesh(rac?RAC_BODY:RAT_BODY,npcMat);this.g.add(this.b);this.b.add(new THREE.Mesh(rac?RAC_EYES:RAT_EYES,rac?eyeMats[3]:pick(eyeMats.slice(0,3))));
     this.t=new THREE.Group();this.t.position.set(0,rac?0.15:0.03,rac?-0.22:-0.065);this.t.add(new THREE.Mesh(rac?RAC_TAIL:RAT_TAIL,rac?npcMat:tailMat));this.b.add(this.t);this.g.scale.setScalar(rac?R(0.9,1.1):R(0.8,1.25));scene.add(this.g);
     this.pos=new V3(1e5,0,1e5);this.home=new V3();this.state='pause';this.timer=0;this.target=new V3();this.yaw=Math.random()*TAU;this.spd=0;this.ph=Math.random()*10;this.fd=new V3();this.heartT=0;this.g.visible=false;figFlat(this.g);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter": the old drawn rat or raccoon, while it stands in for the real one, white all over in Nuit claire by night too, its eyes ink: core.js FIG_INKV) */}
-  respawn(){const idx=this.kind==='raccoon'?IDX.rac:IDX.rat;const s=idx&&idx.pick(dog.pos.x,dog.pos.z,12,60);if(!s){this.pos.set(1e5,0,1e5);return;}this.pos.set(s[0]+R(-0.3,0.3),0,s[1]+R(-0.3,0.3));this.home.copy(this.pos);this.state='pause';this.timer=R(0,3);}
+  respawn(){const idx=this.kind==='raccoon'?IDX.rac:IDX.rat;const s=idx&&idx.pick(dog.pos.x,dog.pos.z,12,60);if(!s){this.pos.set(1e5,0,1e5);return;}this.pos.set(s[0]+R(-0.3,0.3),0,s[1]+R(-0.3,0.3));this.pos.y=groundAt(this.pos.x,this.pos.z,heightAt(this.pos.x,this.pos.z)+0.9,0.12);/* (2026-12-27: set down by a doorway it stands on the steps, not in them) */this.home.copy(this.pos);this.state='pause';this.timer=R(0,3);}
   pickTarget(r=3.5){for(let k=0;k<6;k++){const a=Math.random()*TAU,d=R(0.5,r);const x=this.home.x+Math.cos(a)*d,z=this.home.z+Math.sin(a)*d;if(isOpenNPC(x,z)&&!solidAt(x,z,heightAt(x,z)+0.05,0.08)){this.target.set(x,0,z);return;}}this.target.copy(this.home);}
   update(dt,t){this._u(dt,t);this.realize(dt,t);}
   /* the real rat / raccoon (people.js): walk and run matched to their speed, eat when they nibble; a raccoon's eyes catch the light */

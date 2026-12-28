@@ -1,6 +1,7 @@
 // ============================================================================
 //  MIKO — main: boot, loop, camera, fly-cam, HUD, customization, dev tools, map, métro
 // ============================================================================
+import {updateRipplesOf} from './ripples.js';
 import {boxOf,floatAt} from './boxof.js';
 import {CTL,padMove,runOf} from './controls.js';/* (first: its key listener runs before every other; rebinding, the pad, the access settings) */
 import {en,VIBE,SKY_U,SUN_U,THREE,PI,TAU,R,clamp,lerp,damp,angDiff,V3,_c,S,scene,camera,renderer,canvas,resize,renderFrame,ERAS,compMat,fogD,uTime,
@@ -45,7 +46,7 @@ try{S.pal=migrateStyle(localStorage.getItem('miko.style'));}catch(err){S.pal=STA
 import {zoomieTick} from './zoomie.js';import {heatTick} from './heat.js';import {buildAerial,aerialTick} from './aerial.js';import {buildWarm,warmTick} from './warmspots.js';import {AU,initAudio,sfx,updateAudioMix,setListener,muffle,releaseAudio} from './audio.js';
 import {Q,freeUploadedImages} from './quality.js';import * as NV from './nav.js';import * as MA from './mapart.js';import {readTouch} from './touch.js';
 import * as TIP from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */import './firstplay.js';/* (2026-12-13, the owner: the first play, one thing at a time) */
-import './rooms.js';/* (2026-12-24, the owner: every business its own real room) */import {realSky} from './reallight.js';/* (2026-12-23, Step 2 realism, the owner: "Light: HDR environment map, one sun with soft shadows, filmic tone mapping, correct colour space": Human vision's light, reallight.js) */
+import './rooms.js';/* (2026-12-24, the owner: every business its own real room) */import {realSky} from './reallight.js';import './behind.js';/* (2026-12-23, Step 2 realism, the owner: "Light: HDR environment map, one sun with soft shadows, filmic tone mapping, correct colour space": Human vision's light, reallight.js) */
 
 const $=id=>document.getElementById(id);
 const loadBar=$('loadbar'),loadMsg=$('loadmsg');
@@ -1127,7 +1128,7 @@ function tick(ts){
   updateTalk(dt);
   for(const b of A.bubbles){if(!b.s.visible)continue;b.t+=dt;b.s.position.y=b.base+b.t*0.12;b.s.material.opacity=b.t<0.2?b.t/0.2:b.t>2.2?Math.max(0,1-(b.t-2.2)/0.4):1;if(b.t>2.6)b.s.visible=false;}
   if(WATER.tex){WATER.tex.offset.x=T*0.004;WATER.tex.offset.y=T*0.006;}if(WATER.mat)WATER.mat.color.setHex(VIBE.water);/* each pair of glasses has its own river */
-  A.updateRipples(dt);A.updatePaws(dt);A.shadowsEnd();pm(5);
+  A.updateRipples(dt);updateRipplesOf(dt);/* (ripples.js: the steps on the wet ground) */A.updatePaws(dt);A.shadowsEnd();pm(5);
   // --- the hour (daytime.js): the clock runs while playing (held on the menu and through the opening's seasons; FROZEN TIME stops it)
   clockStep(started&&!S.montage&&!S.waking&&!mainMenuOpen()&&!VIBE.freeze?dt:0);applyTOD(TOD);updateFacadeLights(TOD,uTime.value);
   {const sd=TOD.d+TOD.g+TOD.b+1e-4;SKYT.uTod.value.set(Math.min(1,TOD.d+TOD.g+0.6*TOD.b),TOD.g/sd,TOD.b/sd,TODS.on?Math.max(TODS.k,SKYKEEP[SKY_U.value]||0):1);SKYT.uSunT.value.copy(TOD.sun);}

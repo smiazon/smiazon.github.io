@@ -86,8 +86,8 @@ export function keeper(g, k, dt) {
 
 /** a goal: the scorer runs to the crowd and does his thing, his friends come, the others look at their boots */
 function joy(g, m, dt) {
-  const s = g.scorer; m.watch = false; if (g.dance && m.gesture && m.gesture[1] === '_') { m.wx = m.wz = 0; return; } if (m.team !== g.scoreT) { m.wx = m.wz = 0; if (g.pt > 2.4) { const h = home(g, m); go(m, h[0] * 0.6, h[1], false, 0.4); } return; }
-  if (s === m) { const cx = clamp(-g.goalOf(m.team), -HL, HL) * 0.86, cz = (m.z >= 0 ? 1 : -1) * (HW - (g.small ? 1.3 : 5)); if (g.pt < 1.9 && m.dist(cx, cz) > 2 && !m.action) { go(m, cx, cz, 1); if (g.celeb === 'plane' && g.pt > 0.5) m.gesture = 'plane'; } else { m.wx = m.wz = 0; if (!m.action) { m.gesture = null; if (g.celeb === 'knees') { const v = Math.hypot(m.vx, m.vz); m.act('knees', 3.4); m.vx = m.cos * Math.max(5, v); m.vz = m.sin * Math.max(5, v); m.action.type = 'knees'; } else m.act(g.celeb === 'plane' ? 'arms' : g.celeb, g.celeb === 'spin' ? 1.6 : 3.4); } } return; }
+  const s = g.scorer; m.watch = false; if (g.solo) { m.wx = m.wz = 0; if (m === g.solo.man) g.soloMove(m); return; } if (g.dance) { m.wx = m.wz = 0; return; } if (m.team !== g.scoreT) { m.wx = m.wz = 0; if (g.pt > 2.4) { const h = home(g, m); go(m, h[0] * 0.6, h[1], false, 0.4); } return; }
+  if (s === m) { const cx = clamp(-g.goalOf(m.team), -HL, HL) * 0.86, cz = (m.z >= 0 ? 1 : -1) * (HW - (g.small ? 1.3 : 5)); if (g.pt < 1.9 && m.dist(cx, cz) > 2 && !m.action) { go(m, cx, cz, 1); if (g.celeb === 'plane' && g.pt > 0.5) m.gesture = 'plane'; } else { m.wx = m.wz = 0; if (!m.action) { m.gesture = null; m.act(g.celeb === 'plane' ? 'arms' : g.celeb, 3.4); } } return; }
   if (m.gk || LINE[m.slot.pos] === 1 || !s) { m.wx = m.wz = 0; m.gesture = m.id % 2 ? 'arms' : 'fist'; return; } const d = m.dist(s.x, s.z); if (d > 2.0 + (m.id % 3) * 0.5) go(m, s.x + Math.cos(m.id * 1.3) * 1.7, s.z + Math.sin(m.id * 1.3) * 1.7, 1); else { m.wx = m.wz = 0; m.face += clamp(diff(m.face, Math.atan2(s.z - m.z, s.x - m.x)), -dt * 6, dt * 6); m.gesture = ['arms', 'clap', 'fist'][m.id % 3]; }
 }
 

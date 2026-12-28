@@ -4,6 +4,7 @@
 export const DEFAULTS = {
   SENS: 1.0,          // mouse sensitivity multiplier
   WALK: 7.6,          // ground speed m/s
+  RUN: 9.8,           // Snipers: running with Shift held m/s
   GRIP: 16,           // how fast you reach walk speed / stop (higher = snappier)
   GRAV: 26,           // gravity going up
   FALL: 1.18,         // gravity multiplier falling (snappier arcs)
@@ -25,14 +26,14 @@ export const DEFAULTS = {
 };
 
 const RANGES = {
-  SENS: [0.1, 5, 0.05], WALK: [5, 11, 0.1], GRIP: [4, 30, 1], GRAV: [14, 40, 0.5], FALL: [1, 2, 0.02],
+  SENS: [0.1, 5, 0.05], WALK: [5, 11, 0.1], RUN: [6, 14, 0.1], GRIP: [4, 30, 1], GRAV: [14, 40, 0.5], FALL: [1, 2, 0.02],
   HANG: [0.3, 1, 0.02], JUMP: [6, 13, 0.1], CUT: [0.2, 1, 0.05], DOUBLE: [5, 13, 0.1], AIR: [5, 60, 1],
   OLLIE: [5, 13, 0.1], FLIP_POP: [6, 16, 0.1], BOARD_SPEED: [6, 18, 0.5], LAUNCH_UP: [8, 20, 0.2], LAUNCH_FWD: [6, 26, 0.5],
   WALL_UP: [5, 13, 0.1], WALL_OUT: [3, 14, 0.5], SLIDE: [7, 18, 0.5], SLIDE_GRIP: [0.5, 6, 0.1], WALLRUN: [0.3, 4, 0.1],
 };
 
 const LABELS = {
-  SENS: 'Look speed', WALK: 'Walk speed', GRIP: 'Ground grip', GRAV: 'Gravity', FALL: 'Fall weight', HANG: 'Float at the top',
+  SENS: 'Look speed', WALK: 'Walk speed', RUN: 'Run speed', GRIP: 'Ground grip', GRAV: 'Gravity', FALL: 'Fall weight', HANG: 'Float at the top',
   JUMP: 'Jump', CUT: 'Short hop', DOUBLE: 'Double jump', AIR: 'Air control', OLLIE: 'Ollie pop', FLIP_POP: 'Kickflip pop',
   BOARD_SPEED: 'Board speed', LAUNCH_UP: 'Kickout height', LAUNCH_FWD: 'Kickout distance', WALL_UP: 'Wall-kick height',
   WALL_OUT: 'Wall-kick push', SLIDE: 'Slide speed', SLIDE_GRIP: 'Slide friction', WALLRUN: 'Wall-run time',

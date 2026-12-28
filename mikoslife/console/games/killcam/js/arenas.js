@@ -2,6 +2,7 @@
 // Three stand in the Old Port of Montréal at real size: street lines, slope and trees come from data/oldport.json, turned so the long side runs north to south.
 // Solids and ramps read as in layouts.js. A ninth number on a solid: 1 is there but not drawn (towns.js draws it), 2 is drawn but throws no shadow (ceilings, so rooms stay lit).
 import { room } from './solid.js';
+import { flatLayout } from './flat650.js';
 const P = 'plaster', B = 'board', G = 'brass', K = 'brick', M = 'metal', S = 'stone', W = 'ply', N = 'snow', V = 'bank';
 
 function kit(half, start) {
@@ -218,4 +219,4 @@ function silo() {
   return k.done({ winter: true });
 }
 
-export const ARENAS = { kilns: kilns(), dive: dive(), whale: whale(), jacques: jacques(), clock: clock(), silo: silo() };
+export const ARENAS = { kilns: kilns(), dive: dive(), whale: whale(), jacques: jacques(), clock: clock(), silo: silo(), flat: flatLayout() };

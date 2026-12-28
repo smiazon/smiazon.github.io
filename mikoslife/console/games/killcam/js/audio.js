@@ -45,6 +45,7 @@ function init() {
   conv.buffer = ir; hall = ctx.createGain(); hall.gain.value = 0.5; hall.connect(conv).connect(master);
 
   for (const n of ['m_move', 'm_ok', 'm_back', 'm_no', 'm_slide', 'm_count', 'm_go', 'm_strip', 'm_rank', 'skateknock_1', 'skateknock_2', 'skateroll_1', 'camshutter_1', 'clapper_1', 'cloth_1', 'cloth_3', 'step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4', 'clack_1']) load(`sfx/${n}.m4a`).then((b) => { real[n] = b; }).catch(() => {});
+  load('sfx/own/rifle.m4a').then((b) => { real.rifle = b; }).catch(() => {}); // only on your own machine
   fetch('music/own/list.json').then((r) => (r.ok ? r.json() : [])).catch(() => []).then((l) => { ownList = Array.isArray(l) ? l : []; audio.setMode(mode); });
 }
 
@@ -172,6 +173,7 @@ const SFX = {
     tone(t + 0.07, 0.16, { f: 990, type: 'triangle', gain: 0.09 });
   },
   sniper(t) {
+    if (rec(t, 'rifle', { gain: 0.62, rate: 0.985 + Math.random() * 0.03 })) return; // your own recording, when it is there
     noise(t, 0.05, { type: 'highpass', f: 3200, gain: 0.5, q: 0.4 });
     noise(t, 0.42, { type: 'lowpass', f: 6500, f2: 260, gain: 0.9, q: 0.3 });
     tone(t, 0.32, { f: 160, f2: 36, gain: 0.85 });
@@ -210,6 +212,20 @@ const SFX = {
     noise(t + 0.25, 0.04, { type: 'bandpass', f: 2600, q: 4, gain: 0.25 });
     noise(t + 0.42, 0.05, { type: 'bandpass', f: 1800, q: 4, gain: 0.25 });
   },
+  needle(t) { // a spring let go, thin steel through the air
+    if (!rec(t, 'cloth_1', { gain: 0.12, rate: 2.2 })) noise(t, 0.05, { type: 'highpass', f: 4200, gain: 0.12 });
+    tone(t, 0.07, { f: 520, f2: 170, gain: 0.3, type: 'triangle' }); noise(t, 0.03, { type: 'bandpass', f: 1700, q: 2, gain: 0.5 }); noise(t + 0.012, 0.16, { type: 'bandpass', f: 7200, f2: 3000, q: 3, gain: 0.22 });
+    [3150, 4720].forEach((f, k) => tone(t + 0.008, 0.2 - k * 0.06, { f, type: 'sine', gain: 0.03 }));
+  },
+  ping(t) { const f = 2500 + Math.random() * 700; [1, 1.52, 2.3].forEach((m, k) => tone(t, 0.42 - k * 0.11, { f: f * m, type: 'sine', gain: 0.075 / (k + 1) })); noise(t, 0.02, { type: 'highpass', f: 5000, gain: 0.2 }); },
+  knife(t) { // the swap: a drag of cloth, the knife turning over, a catch
+    rec(t, 'cloth_3', { gain: 0.3, rate: 1.25 }); for (let i = 0; i < 3; i++) noise(t + 0.06 + i * 0.07, 0.05, { type: 'bandpass', f: 2600 + i * 700, q: 3, gain: 0.09 }); noise(t + 0.3, 0.025, { type: 'bandpass', f: 1500, q: 3, gain: 0.3 }); tone(t + 0.3, 0.12, { f: 3400, type: 'sine', gain: 0.022 }); noise(t + 0.42, 0.03, { type: 'bandpass', f: 1100, q: 2, gain: 0.22 });
+  },
+  blade(t, { d = 1.1 } = {}) { // steel turning over in the air, then the catch
+    rec(t, 'cloth_1', { gain: 0.3, rate: 1.3 }); const n = 9; for (let i = 0; i < n; i++) { const u = 0.14 + 0.62 * (i / n); noise(t + d * u, 0.07, { type: 'bandpass', f: 1500 + 2600 * Math.sin(i / n * Math.PI), q: 2.5, gain: 0.1, attack: 0.02 }); } tone(t + d * 0.16, 0.5, { f: 4100, type: 'sine', gain: 0.02 }); tone(t + d * 0.16, 0.35, { f: 6150, type: 'sine', gain: 0.012 });
+    noise(t + d * 0.8, 0.03, { type: 'bandpass', f: 1300, q: 2.5, gain: 0.4 }); tone(t + d * 0.8, 0.22, { f: 3300, type: 'sine', gain: 0.03 }); rec(t + d * 0.8, 'cloth_3', { gain: 0.22, rate: 1.4 });
+  },
+  drum(t) { noise(t + 0.16, 0.03, { type: 'bandpass', f: 1900, q: 4, gain: 0.3 }); for (let i = 0; i < 7; i++) noise(t + 0.42 + i * 0.035, 0.012, { type: 'bandpass', f: 3000 + i * 120, q: 6, gain: 0.13 }); noise(t + 0.86, 0.04, { type: 'bandpass', f: 1400, q: 3, gain: 0.34 }); for (let i = 0; i < 9; i++) noise(t + 0.92 + i * 0.03, 0.01, { type: 'bandpass', f: 3600, q: 7, gain: 0.1 }); },
   dart(t) {
     noise(t, 0.12, { type: 'bandpass', f: 3000, f2: 800, q: 1.5, gain: 0.35 });
     tone(t, 0.05, { f: 420, f2: 200, gain: 0.15, type: 'triangle' });

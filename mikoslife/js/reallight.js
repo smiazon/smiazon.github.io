@@ -115,7 +115,7 @@ function pre(){if(pre0)pre0();const u=RLU,cm=compMat.uniforms,hv=cm.mode.value==
   const sh=out&&!S.noSunShadow&&!Q.low&&sunK>0.004&&NATU.aoK.value.x>0.01;
   if(sh){const sw=cm.sunW.value,se=Math.max(sw.y,0.08),K=RLT.ssK;AOSS.set(1,Math.min(6,K.len/Math.max(se,0.35)),K.thick,K.far);
     u.rlS.value.set(K.far,1,0,0);
-    const r=smRT&&mikoRoot();let m=false;if(r&&r.visible){r.getWorldPosition(_v);if(_v.distanceTo(camera.position)<30){m=true;SM.k++;if(SM.k%2===0||!SM.on)SM.on=smDraw(r,sw);}}
+    const r=smRT&&mikoRoot();let m=false;if(r&&r.visible){r.getWorldPosition(_v);if(_v.distanceTo(camera.position)<30){m=true;SM.k++;if(!S.noShade)SM.on=false;/* (2026-12-27: her shadow lies behind her as the camera sees it, like everyone's: behind.js) */else if(SM.k%2===0||!SM.on)SM.on=smDraw(r,sw);}}
     if(!m)SM.on=false;if(SM.on){u.rlS.value.z=SMH*2.6;u.rlS.value.w=1;u.sunP.value.set(1.6/SMR,0.03,0.04/80,u.sunP.value.w);}
     /* (2026-12-24, Step 2 realism, the owner: "keep the upgraded progress but make it even better") the sun map (sunmap.js), on the frames between Miko's own. As it comes in, the looks along the screen draw in to what they
        are good at, the last half metre where a thing meets the ground, and leave the rest to it: they lost a shadow whenever what cast it left the picture */

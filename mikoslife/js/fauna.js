@@ -4,7 +4,9 @@
 //  Every animal is rigid-skinned: each part rides one bone, and a whole herd shares one SkinnedMesh with one
 //  bone texture — one draw call for all the dogs, one for all the monkeys. Far animals pose less often.
 // ============================================================================
-import {THREE,PI,TAU,R,clamp,lerp,damp,angDiff,mat,V3,_c,S,scene,camera,SPH,SPH0,SPH2,CYL,CONE,solidAt,inWedge,figFlat} from './core.js';
+import {THREE,PI,TAU,R,clamp,lerp,damp,angDiff,mat,V3,_c,S,scene,camera,SPH,SPH0,SPH2,CYL,CONE,solidAt,inWedge,figFlat,addObb} from './core.js';
+import {Kit,at as at_} from './fairkit.js';
+import {primate} from './primates.js';
 import {dog,events,say,audioQ,shadowAt} from './actors.js';
 import {heightAt,maskAt,M,isOpenNPC,npcBody,roadRoom,PED_ROADS,roadAt,LANDMARKS} from './world.js';
 import {Body,seeded,FLAT,PEOPLE} from './people.js';
@@ -289,10 +291,10 @@ function poseBunny(g,t,mode,look,o){const ph=o.ph||0,k=g.k;const br=Math.sin(t*(
   g.legs[0].rotation.x=g.legs[1].rotation.x=fl;g.legs[2].rotation.x=g.legs[3].rotation.x=hl;}
 /* builders for placing still animals at an event: root is a Group to position/rotate; call pose(t,mode) each frame.
    opts: baby (smaller, big head), seed (phase), fur/fur2/face/skin (monkey), color/belly (bunny), food (monkey holds a mandarin) */
-const MCLIP={sit:'sit',rail:'sit',mom:'sit',groomed:'sit',dangle:'dangle',lie:'lie',eat:'eat',groom:'groom',scratch:'groom'};
+const MCLIP={hang:'hang',swing:'swing',howl:'howl',sit:'sit',rail:'sit',mom:'sit',groomed:'sit',dangle:'dangle',lie:'lie',eat:'eat',groom:'groom',scratch:'groom'};
 /* flat (chars2d.js) stand-ins for the events' still animals: posed each frame the event shows them, hidden the frame it stops */
 const LEASE=new Set();let leaseF=0;const _lp=new THREE.Vector3(),_lq=new THREE.Quaternion(),_ls=new THREE.Vector3(),_le=new THREE.Euler();
-function flatStill(kit,opts,clip){const root=new THREE.Group(),b=new Body(seeded(Math.floor((opts.seed??Math.random()*1e4)*97)+3),{kit,scarf:false,s:opts.baby?(kit==='monkey'?0.55:0.6):1,look:{a:[0,0,opts.fur??opts.color??0],b:[opts.face??0,0,0]}});
+function flatStill(kit,opts,clip){const root=new THREE.Group(),b=new Body(seeded(Math.floor((opts.seed??Math.random()*1e4)*97)+3),opts.kind&&kit==='monkey'?primate(opts.kind,opts.baby?0.55:1):{kit,scarf:false,s:opts.baby?(kit==='monkey'?0.55:0.6):1,look:{a:[0,0,opts.fur??opts.color??0],b:[opts.face??0,0,0]}});
   const o={root,mesh:root,bd:b,lt:-9,pose(t,mode='sit'){if(!b.ready)return;root.updateWorldMatrix(true,false);root.matrixWorld.decompose(_lp,_lq,_ls);_le.setFromQuaternion(_lq,'YXZ');b.play(clip(mode),1/60);
     if(b.show(_lp.x,_lp.y,_lp.z,_le.y,Math.hypot(_lp.x-camera.position.x,_lp.z-camera.position.z))){o.lt=leaseF;LEASE.add(o);}}};return o;}
 export function makeMonkey(opts={}){if(FLAT)return flatStill('monkey',opts,m=>MCLIP[m]||'sit');const rig=new Rig(),g=buildMonkey(rig,{fur:opts.baby?0x9a8670:undefined,face:opts.baby?0xdea494:undefined,...opts}),mesh=rig.build(furMat),root=new THREE.Group();root.add(mesh);figFlat(mesh);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter") */
@@ -333,6 +335,49 @@ const MONK_PLAN=[
   {s:67,sd:-1,at:'edge',mode:'dangle',yaw:'out'},
   {s:70,sd:1,at:1.5,mode:'sit',yaw:'out'},
 ];
+/* (2026-12-27, the owner: "add more monkey types, spider monkeys, silverback gorillas, albino monkeys and all sorts of monkeys, tall skinny small big strong")
+   who sits in which of the places above, by its number (js/primates.js TYPES); the others stay the plain brown ones */
+const KIND_AT={0:'capuchin',1:'colobus',2:'colobus',3:'snow',4:'albino',5:'baboon',6:'gelada',7:'emperor',8:'mandrill',9:'chimp',10:'chimp',12:'snub',13:'snub',14:'squirrelmonkey',15:'proboscis',16:'snow',17:'snow',18:'goldlion',19:'chimp',22:'cotton',23:'albino',24:'proboscis'};
+/* and the ones out on the open pier, a and d from the middle of their patch along the pier and across it. The gorillas' patch: the old silverback walks up and down before his family */
+const APES=[
+  {k:'silverback',a:0,d:-2.2,mode:'patrol'},{k:'gorilla',a:-1.5,d:0.6,mode:'eat',yaw:0.5},{k:'gorilla',a:-0.4,d:1.3,mode:'sit',yaw:0.1,s:0.42},{k:'gorilla',a:0.8,d:0.7,mode:'groom',yaw:-1.1},{k:'whitegorilla',a:-3.1,d:-0.3,mode:'sit',yaw:0.4},{k:'gorilla',a:-3.6,d:1.9,mode:'lie',yaw:1.2,s:0.8}];
+/* the climbing frame: h over the ground, 'bar' the bars overhead, 'top' on top of them, 'deck' the platform */
+const FRAME=[
+  {k:'spider',a:-1.5,d:0,h:'bar',mode:'swing'},{k:'gibbon',a:0.5,d:0,h:'bar',mode:'swing'},{k:'gibbonblack',a:-0.5,d:0.55,h:'bar',mode:'hang'},{k:'spiderred',a:1.5,d:-0.5,h:'bar',mode:'hang'},
+  {k:'howler',a:-2.5,d:0.75,h:'top',mode:'howl'},{k:'albinocapuchin',a:-0.9,d:-1,h:'top',mode:'dangle'},{k:'capuchin',a:-0.5,d:-1,h:'top',mode:'dangle'},{k:'goldlion',a:1.1,d:-1,h:'top',mode:'dangle'},{k:'emperor',a:2.5,d:0.6,h:'top',mode:'eat'},{k:'cotton',a:2.5,d:0.2,h:'top',mode:'sit'},
+  {k:'orang',a:4.2,d:0.1,h:'deck',mode:'sit'},{k:'spider',a:-3.9,d:0.9,mode:'groom',yaw:0.9},{k:'mandrill',a:1.4,d:1.9,mode:'sit',yaw:0.2},{k:'baboon',a:-1.6,d:2.0,mode:'eat',yaw:-0.3}];
+const BAR=2.75,DECK=1.25;
+/* a level, empty patch of the pier, w along it by q across, nearest to s metres back from the tower */
+function patch(st,s0,w,q,not){const {T,u,n}=st;let best=null,bs=1e9;for(let s=8;s<74;s+=1)for(let d=-7;d<=7;d+=0.7){const cx=T[0]-u[0]*s+n[0]*d,cz=T[1]-u[1]*s+n[1]*d,c=Math.abs(s-s0)+Math.abs(d)*0.8;if(c>=bs||not&&Math.hypot(cx-not[0],cz-not[1])<not[2])continue;
+    let lo=1e9,hi=-1e9,ok=true;for(let i=-3;i<=3&&ok;i++)for(let j=-2;j<=2&&ok;j++){const x=cx-u[0]*i/3*w/2+n[0]*j/2*q/2,z=cz-u[1]*i/3*w/2+n[1]*j/2*q/2,h=heightAt(x,z);lo=Math.min(lo,h);hi=Math.max(hi,h);if(hi-lo>0.16||maskAt(x,z)===M.WATER||solidAt(x,z,h+0.4,0.35))ok=false;}
+    if(ok){bs=c;best=[cx,cz,lo,hi];}}return best;}
+/* the frame itself: six posts, two long rails, a bar every metre, a deck with a ladder at one end, ropes and a tyre */
+function buildFrame(st,C){const K=new Kit(),{u}=st,ry=Math.atan2(-u[1],u[0]),W=[0xb98a54,0xa87a48,0xc79a62],ROPE=0xd9c7a0,DK=0x26282c,y0=C[2]-0.1-C[3];K.M=at_(C[0],C[3],C[1],ry);
+  const w=(a,d)=>[C[0]+u[0]*a+st.n[0]*d,C[1]+u[1]*a+st.n[1]*d],post=(a,d,h)=>{K.rod([a,y0,d],[a,h,d],0.075,W[1],8);K.ball(a,h,d,0.085,0xc8402f);const [x,z]=w(a,d);addObb(x,z,0.09,0.09,ry,C[3]+h,C[3]-0.4);};
+  for(const a of [-3,0,3])for(const d of [-1,1])post(a,d,BAR+0.12);for(const d of [-1,1])K.rod([-3.15,BAR,d],[3.15,BAR,d],0.055,W[0],8);
+  for(let i=-5;i<=5;i++)K.rod([i*0.5,BAR-0.0,-1],[i*0.5,BAR-0.0,1],i%2?0.028:0.036,i%2?0xc4cad0:W[2],6);
+  for(const d of [-1,1])for(const s of [-1,1])K.rod([s*3,BAR-0.75,d],[s*2.3,BAR,d],0.04,W[2],6);
+  /* the deck, a step ladder up to it, a rail round it */
+  for(const d of [-0.85,0.85])post(5.2,d,DECK+0.75);for(let i=0;i<9;i++)K.box(3.12+i*0.25,DECK-0.04,0,0.235,0.07,2,W[i%3]);K.rod([3,DECK-0.1,-0.95],[5.3,DECK-0.1,-0.95],0.05,W[1]);K.rod([3,DECK-0.1,0.95],[5.3,DECK-0.1,0.95],0.05,W[1]);
+  for(const d of [-0.95,0.95])K.rod([3,DECK+0.6,d],[5.2,DECK+0.6,d*0.9],0.03,ROPE);{const [x,z]=w(4.15,0);addObb(x,z,1.1,1,ry,C[3]+DECK,C[3]+DECK-0.12);}
+  for(const d of [-0.3,0.3])K.rod([5.95,y0,d],[5.25,DECK,d],0.035,W[1]);for(let i=1;i<5;i++){const t=i/5;K.rod([5.95-0.7*t,DECK*t,-0.3],[5.95-0.7*t,DECK*t,0.3],0.025,W[2]);}
+  /* a knotted rope, a tyre on two ropes, a net at the other end */
+  K.rod([2,BAR,0.4],[2,0.35,0.42],0.022,ROPE);for(let i=0;i<4;i++)K.ball(2,0.5+i*0.5,0.41,0.05,ROPE);
+  for(const s of [-1,1])K.rod([2.5+s*0.02,BAR,-0.45],[2.5+s*0.22,1.12,-0.45],0.016,ROPE);for(let i=0;i<14;i++){const p=q=>{const g=q*TAU/14;return [2.5+Math.cos(g)*0.33,0.85+Math.sin(g)*0.33,-0.45];};K.rod(p(i),p(i+1),0.095,DK,8);}
+  for(let i=0;i<=5;i++)K.rod([-3-0.02,BAR,-1+i*0.4],[-3.75,y0+0.1,-1+i*0.4],0.017,ROPE,4);for(let j=1;j<7;j++){const t=j/7;K.rod([-3-0.75*t,BAR*(1-t),-1],[-3-0.75*t,BAR*(1-t),1],0.017,ROPE,4);}
+  /* a crate of bananas by the deck */
+  K.box(3.1,0.16,1.5,0.62,0.3,0.42,W[0]);for(let i=0;i<9;i++){const a=2.88+(i%5)*0.11,z=1.42+(i>4?0.14:0);K.rod([a,0.33,z-0.07],[a+0.02,0.39,z],0.022,0xf2d23a);K.rod([a+0.02,0.39,z],[a,0.34,z+0.08],0.022,0xe6c02e);}
+  K.M=null;const L=K.build('monkeyframe').all;for(const m of L){m.updateMatrix();scene.add(m);m.updateMatrixWorld(true);}return L;}
+function placeApes(st,place){const {u,n}=st,add=(C,P,y0,i)=>{const x=C[0]+u[0]*P.a+n[0]*P.d,z=C[1]+u[1]*P.a+n[1]*P.d,y=P.h==='bar'?C[3]+BAR-0.03:P.h==='top'?C[3]+BAR+0.04:P.h==='deck'?C[3]+DECK:heightAt(x,z),out=Math.atan2(n[0],n[1]);
+    const m={k:P.k,mode:P.mode,h:P.h,x,y,z,gy:heightAt(x,z),yaw:out+(P.yaw||0)+(P.d<0&&P.h==='top'?PI:0),ph:R(0,10),look:0,lw:0,s:P.s||1,fb:new Body(seeded(i*71+5),primate(P.k,P.s||1))};if(P.mode==='patrol'){m.home=[x,z];m.t=4;m.leg=1;m.sp=0;m.bt=0;}place.push(m);};
+  const G=patch(st,24,8.5,5);if(G)APES.forEach((P,i)=>add(G,P,0,i));const F=patch(st,42,10,5,G&&[G[0],G[1],11]);if(F){MK.frame=buildFrame(st,F);FRAME.forEach((P,i)=>add(F,P,0,i+20));}MK.at={G,F};}
+/* the silverback: up and down on his knuckles, a rest at each end; when Miko comes close he gets up and beats his chest */
+function patrol(m,at,d,st){const {u}=st;m.t-=at;m.bt-=at;
+  if(m.st==='beat'){if(m.t<0){m.st='sit';m.t=5;}else{m.yaw+=angDiff(m.yaw,Math.atan2(dog.pos.x-m.x,dog.pos.z-m.z))*Math.min(1,at*5);if((m.th=(m.th||0)-at)<0&&m.t<2.3){m.th=0.24;audioQ.push(['stamp',m.x,m.z]);}return m.t>2.3?'stand':'beat';}}
+  if(d<6&&m.bt<0&&Math.abs(dog.pos.y-m.y)<1.5){m.st='beat';m.t=2.9;m.bt=14;return 'stand';}
+  if(m.st==='walk'){const tx=m.home[0]+u[0]*2.7*m.leg,tz=m.home[1]+u[1]*2.7*m.leg,dx=tx-m.x,dz=tz-m.z,l=Math.hypot(dx,dz);if(l<0.15||m.t<-14){m.st='sit';m.t=R(5,10);m.leg*=-1;return 'sit';}
+    const a=angDiff(m.yaw,Math.atan2(dx,dz));m.yaw+=clamp(a,-1.4*at,1.4*at);const v=0.62*Math.max(0,Math.cos(a));if(d>1.1){m.x+=Math.sin(m.yaw)*v*at;m.z+=Math.cos(m.yaw)*v*at;m.y=damp(m.y,heightAt(m.x,m.z),8,at);m.sp=v;return 'walk';}m.sp=0;return 'idle';}
+  if(m.t<0){m.st='walk';m.t=0;}return m.t<1?'idle':'sit';}
 function monkeySite(){const lm=LANDMARKS.find(l=>/Tour du Port/i.test(l.name));const T=lm?[lm.x,lm.z]:[507.1,99.0];const u=[0.9949,-0.1006];return {T,u,n:[-u[1],u[0]]};}
 // march out from the pier's axis: the quay railing is the last solid entered within ~2 m of the first water cell (its barrier OBB,
 // ±0.14 m round the railing, which stands 0.15 m in from the quay line; the coping's face is 0.6 m out from it)
@@ -350,7 +395,8 @@ function buildMonkeys(){const st=MK.site,rig=new Rig(),place=[];const FUR=[0x7a6
     const g=FLAT?null:buildMonkey(rig,{baby:P.baby,food:P.food,fur:P.baby?0x9a8670:FUR[i%FUR.length],face:P.baby?0xdea494:FACE[i%FACE.length]});
     /* which arm reaches for the baby: the side of the body the railing is on */
     const lx=Math.cos(yaw),lz=-Math.sin(yaw),armS=(n[0]*P.sd*lx+n[1]*P.sd*lz)>0?1:-1;
-    place.push({g,mode:P.mode,x,y,z,yaw,ph:R(0,10),look:0,lw:0,lean:P.lean||0,armS,baby:!!P.baby,fb:FLAT?new Body(seeded(i*53+11),{kit:'monkey',scarf:false,s:P.baby?0.55:1,look:{a:[0,0,P.baby?0x9a8670:FUR[i%FUR.length]],b:[P.baby?0xdea494:FACE[i%FACE.length],0,0]}}):null});});
+    const kd=FLAT&&KIND_AT[i];place.push({g,k:kd||'',mode:P.mode,x,y,z,yaw,ph:R(0,10),look:0,lw:0,lean:P.lean||0,armS,baby:!!P.baby,fb:kd?new Body(seeded(i*53+11),primate(kd,P.baby?0.5:1)):FLAT?new Body(seeded(i*53+11),{kit:'monkey',scarf:false,s:P.baby?0.55:1,look:{a:[0,0,P.baby?0x9a8670:FUR[i%FUR.length]],b:[P.baby?0xdea494:FACE[i%FACE.length],0,0]}}):null});});
+  if(FLAT)try{placeApes(st,place);}catch(e){console.error('[fauna] apes failed:',e);FAUNA.err=String(e&&e.stack||e);}
   MK.built=true;if(FLAT){MK.mesh=new THREE.Group();for(const m of place)MK.list.push(m);FAUNA.monkeys=MK;return;}/* (flat: no skinned troop at all) */
   MK.mesh=rig.build(furMat);MK.mesh.name='fauna-monkeys';scene.add(MK.mesh);figFlat(MK.mesh);/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter") */
   for(const m of place){m.g.root.position.set(m.x,m.y,m.z);m.g.root.rotation.y=m.yaw;MK.list.push(m);}/* placed only after binding: the rest pose is at the origin */
@@ -362,13 +408,14 @@ function updateMonkeys(dt,t,barked){const st=MK.site;if(!st)return;const dc=Math
      or posed at all) */
   _mkF.setFromProjectionMatrix(_mkM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));_mkS.center.set(st.T[0],dog.pos.y,st.T[1]);_mkS.radius=60;
   const on=dc<230&&!S.indoor&&!S.cine&&_mkF.intersectsSphere(_mkS);if(MK.mesh.visible!==on)MK.mesh.visible=on;if(!on){if(FLAT)for(const m of MK.list)m.fb.hide();return;}
-  if(dc<45)for(const m of MK.list)shadowAt(m.x,m.y-(m.mode==='rail'?1.06:0),m.z,m.baby?0.2:0.36,m.mode==='lie'?0.6:0.36,m.yaw);
+  if(dc<90)for(const m of MK.list){if(m.gy===undefined&&dc>=45||Math.hypot(camera.position.x-m.x,camera.position.z-m.z)>45)continue;const r=m.gy!==undefined?(/gorilla|silver|orang/.test(m.k)?0.62:0.34)*(m.s||1):m.baby?0.2:0.36;shadowAt(m.x,m.h==='deck'?m.y:m.gy!==undefined?m.st?m.y:m.gy:m.y-(m.mode==='rail'?1.06:0),m.z,r,m.mode==='lie'?r*1.6:r,m.yaw);}
   MK.acc+=dt;const ivl=dc<70?1:dc<160?2:4;if(ff%ivl)return;const at=MK.acc;MK.acc=0;
   if(barked&&Math.hypot(dog.pos.x-st.T[0],dog.pos.z-st.T[1])<70)MK.alertT=4;MK.alertT-=at;MK.chitT-=at;
   for(const m of MK.list){const dx=dog.pos.x-m.x,dz=dog.pos.z-m.z,d=Math.hypot(dx,dz);
     const want=(d<12||(MK.alertT>0&&d<40))&&Math.abs(dog.pos.y-m.y)<5?clamp(angDiff(m.yaw,Math.atan2(dx,dz)),-1.3,1.3):null;// heads turn to follow Miko
     m.lw=damp(m.lw,want!==null?1:0,want!==null?4:1.2,at);if(want!==null)m.look=damp(m.look,want,5,at);
-    if(m.fb){m.fb.play(MCLIP[m.mode]||'sit',at);m.fb.show(m.x,m.y-(m.mode==='dangle'?0.02:0),m.z,m.yaw+m.look*m.lw*0.6,dc);}else poseMonkey(m.g,t,m.mode,m.look,m);
+    if(m.fb&&m.mode==='patrol'){const c=patrol(m,at,d,st);m.fb.play(c,at,c==='walk'?(m.sp||0.5)/((PEOPLE.kits[m.fb.kit]||{}).stride||1):1);m.fb.show(m.x,m.y,m.z,m.yaw,dc);}
+    else if(m.fb){m.fb.play(MCLIP[m.mode]||'sit',at);m.fb.show(m.x,m.y-(m.mode==='dangle'?0.02:0),m.z,m.yaw+(m.h==='bar'?0:m.look*m.lw*0.6),dc);}else poseMonkey(m.g,t,m.mode,m.look,m);
     if(d<2.6&&MK.chitT<=0){audioQ.push(['chitter',m.x,m.z]);MK.chitT=R(4,8);}}}
 
 // ---------------------------------------------------------------- entry points

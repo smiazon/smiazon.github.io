@@ -389,7 +389,7 @@ ev('market', 346.3, 625.6, 23, 280, K0 => {
   const page = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.2), new THREE.MeshLambertMaterial({ color: 0xfaf4e2, side: THREE.DoubleSide })); page.geometry.translate(0.075, 0, 0); page.rotation.x = -PI / 2; const pg = new THREE.Group(); pg.add(page); pg.position.y = 0.025; book.add(pg);
   book.position.set(0, 0.32, 0.36); book.rotation.x = -0.9; rd.torso.add(book); rd.L.sh.rotation.set(-1.0, 0, 0.35); rd.R.sh.rotation.set(-1.0, 0, -0.35); rd.L.el.rotation.x = -0.9; rd.R.el.rotation.x = -0.9; rd.head.rotation.x = 0.42;
   const listeners = []; const make = () => { if (listeners.length) return; for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) { const u = -1.45 + i * 0.58 * (1 - 0.0 * r), v = vr - 3.3 - r * 0.85, kind = (i + r) % 2 ? 'monkey' : 'bunny';
-      const c = FAUNA && (kind === 'monkey' ? FAUNA.makeMonkey : FAUNA.makeBunny) ? (kind === 'monkey' ? FAUNA.makeMonkey({ baby: true }) : FAUNA.makeBunny({ baby: true })) : fallbackCritter(kind, true); if (c.mesh) c.root.scale.setScalar(kind === 'monkey' ? 1.9 : 1.7); K.place(c.root, u, y0 + 0.05, v, rnd() * 0.3 - 0.15); listeners.push(c); } };
+      const c = FAUNA && (kind === 'monkey' ? FAUNA.makeMonkey : FAUNA.makeBunny) ? (kind === 'monkey' ? FAUNA.makeMonkey({ baby: true, kind: ['', 'chimp', 'albino', 'snub', '', 'capuchin', 'goldlion', 'snow', 'gibbon'][(i + r * 3) % 9] }) : FAUNA.makeBunny({ baby: true })) : fallbackCritter(kind, true); if (c.mesh) c.root.scale.setScalar(kind === 'monkey' ? 1.9 : 1.7); K.place(c.root, u, y0 + 0.05, v, rnd() * 0.3 - 0.15); listeners.push(c); } };
   make();
   // shoppers browsing
   for (const sd of [-1, 1]) for (const v of [-5.8, 0.3, 5.0]) K.person(sd * (hu - 3.7), v + sd * 0.3, sd > 0 ? PI / 2 : -PI / 2, rnd() < 0.4 ? 'point' : 'look');/* at the counters */
@@ -619,7 +619,7 @@ ev('pond', 278, 112, 0, 220, K => {
       q.yaw += ad(q.yaw, q.yt) * Math.min(1, dt * 1.3); q.sp = damp(q.sp, q.want, 2, dt);
       const nx = q.x + Math.sin(q.yaw) * q.sp * dt, nz = q.z + Math.cos(q.yaw) * q.sp * dt; if (st.open(nx, nz, 0.5)) { q.x = nx; q.z = nz; } else q.sp = 0;
       const cd = Math.hypot(q.x - cx, q.z - cz); if (cd > 80) { q.bd.hide(); continue; }
-      q.bd.show(q.x, waterYAt(q.x, q.z) - 0.17 * q.s + Math.sin(t * 1.7 + q.ph) * 0.014, q.z, q.yaw, cd, 0, Math.sin(t * 1.3 + q.ph) * 0.05); }
+      q.bd.show(q.x, waterYAt(q.x, q.z) - 0.065 * q.s + Math.sin(t * 1.7 + q.ph) * 0.014, q.z, q.yaw, cd, 0, Math.sin(t * 1.3 + q.ph) * 0.05); }
     if (d < 150) { const k = 1 + d / 45; for (const [x, y, z, ph] of POND.fairy) { const tw = 0.5 + 0.5 * Math.sin(t * 2.6 + ph); glowP.push(x, y, z, (0.16 + tw * 0.1) * k, 1, 0.84, 0.55, 0.35 + tw * 0.55); } }/* the strings twinkle (a little bigger from afar, so they still read) */
     if (d < 170) for (const [x, y, z] of POND.lanterns) { const k = Math.sin(t * 2.3 + x * 1.7 + z); glowP.push(x, y + 0.02 * k, z, 0.5 + 0.06 * k, 1, 0.72, 0.38, 0.75 + 0.15 * k); } });
 ev('hoops', COURT, -316.6, 90, 260, K => {
@@ -1147,7 +1147,7 @@ ev('fiveguys', -194.85, 431.10, 26.3, 140, K0 => {
 // ---------------------------------------------------------------- the monkeys' hangout on Quai des Convoyeurs: a little circle sitting on a plaid blanket round a
 // candle, lo-fi on a yellow JBL, a joint going round (a thread of smoke), a basket of bananas, an open box of pizza and a game of cards.
 // (The music is the user's own file, personal/local use only.)
-ev('monkeychill', 468, 101.6, 0, 120, K0 => {
+ev('monkeychill', 491.6, 97.1, 0, 120, K0 => {
   const K = K0, y = K.Y(0, 0) + 0.01, mk = [];
   K.plane(2.6, 2.2, new THREE.MeshLambertMaterial({ map: cvTex(128, 128, (g, w, h) => { g.fillStyle = '#b8282e'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,240,230,.55)'; for (let i = 0; i < 8; i++) { g.fillRect(i * 16 + 5, 0, 6, h); g.fillRect(0, i * 16 + 5, w, 6); } g.fillStyle = 'rgba(20,20,40,.25)'; for (let i = 0; i < 8; i++) { g.fillRect(i * 16 + 13, 0, 2, h); g.fillRect(0, i * 16 + 13, w, 2); } }), side: THREE.DoubleSide }), 0, y + 0.012, 0, 0).rotation.x = -PI / 2;/* the plaid blanket */
   // the candle in the middle, flickering
@@ -1167,7 +1167,7 @@ ev('monkeychill', 468, 101.6, 0, 120, K0 => {
     for (let k = 0; k < 4; k++) K.put(K.SB, BOX, -0.25 + k * 0.08, y + 0.007, -0.38, 0.018, 0.002, 0.02, k % 2 ? 0xd82020 : 0x111111); }
   // the circle: five sitting round the candle, facing in; one passing the joint, one eating, one lying back
   const SEATS = [[0, 0.95, 'sit'], [0.85, 0.35, 'eat'], [0.6, -0.8, 'sit'], [-0.6, -0.8, 'groom'], [-0.95, 0.15, 'lie']];
-  for (const [u, v, mode] of SEATS) { const c = FAUNA && FAUNA.makeMonkey ? FAUNA.makeMonkey({ seed: u * 7 + v }) : fallbackCritter('monkey', false); const ry = Math.atan2(-u, -v); K.place(c.root, u, y, v, ry); mk.push({ c, mode }); }
+  for (const [u, v, mode] of SEATS) { const c = FAUNA && FAUNA.makeMonkey ? FAUNA.makeMonkey({ seed: u * 7 + v, kind: { '0': 'chimp', '0.6': 'albino', '-0.6': 'capuchin', '-0.95': 'snow' }[u] }) : fallbackCritter('monkey', false); const ry = Math.atan2(-u, -v); K.place(c.root, u, y, v, ry); mk.push({ c, mode }); }
   const [jx, jz] = K.W(0.62, 0.3);/* the joint, in the eater's hand at the mouth */
   K.put(K.SB, CYL, 0.62, y + 0.42, 0.3, 0.008, 0.075, 0.008, 0xf4f0e8, 0.6, 0, 0.4); K.put(K.GB, SPH, 0.6, y + 0.445, 0.33, 0.01, 0.01, 0.01, 0xff7a2a, 0, 0, 0, 1.6);
   K.flush(); const [sx, sz] = K.W(0, 0);
@@ -1203,8 +1203,8 @@ ev('circuslife', 629.8, -304.2, 104, 200, K0 => {
   K.light(0, y + 5, -R - 6, 0xffb070, 3, 14);
   K.flush(); return { clowns, balls, acro, trap, bal, bul, K, y }; },
   (st, dt, t, d) => { if (d > 160) return; st.clowns.forEach((c, i) => { idlePose(c, t + i); c.R.sh.rotation.set(-1.2 + Math.sin(t * 3 + i) * 0.5, 0, -0.4); c.L.sh.rotation.set(-1.2 + Math.cos(t * 3 + i) * 0.5, 0, 0.4); c.root.position.y = st.y + 0.08 + Math.abs(Math.sin(t * 4 + i)) * 0.15;
-      const b = c.rp && c.rp.on ? c.rp.bd : null, s = b ? b.s : 1, fy = c.root.rotation.y;/* the nose and the cone hat: on the real head (its crown and middle), or the drawn one's */
-      if (b) { b.hand(7, _p); c.cone.position.copy(_p).y -= 0.02 * s; b.hand(8, _p); const hr = (b.h.kit.hr || 0.11) * s * 1.02; c.nose.position.set(_p.x + Math.sin(b.yaw) * hr, _p.y - 0.01 * s, _p.z + Math.cos(b.yaw) * hr); c.cone.rotation.set(0, b.yaw, 0); c.cone.scale.setScalar(s); c.nose.scale.setScalar(s); }
+      const b = c.rp && c.rp.on && c.rp.bd && c.rp.bd.h ? c.rp.bd : null, s = b ? b.s : 1, fy = c.root.rotation.y;/* the nose and the cone hat: on the real head (its crown and middle), or the drawn one's */
+      if (b) { b.hand(7, _p); c.cone.position.copy(_p).y -= 0.02 * s; b.hand(8, _p); const hr = (b.h.kit.hr || 0.11) * s * 1.02; c.nose.position.set(_p.x + Math.sin(b.yaw) * hr, _p.y - (b.h.kit.hr > 0.2 ? 0.17 : 0.01) * s, _p.z + Math.cos(b.yaw) * hr); c.cone.rotation.set(0, b.yaw, 0); c.cone.scale.setScalar(s); c.nose.scale.setScalar(s); }
       else { c.root.updateMatrixWorld(true); c.cone.position.set(0, 0.2, 0); c.head.localToWorld(c.cone.position); c.nose.position.set(0, 0.12, 0.11); c.head.localToWorld(c.nose.position); c.cone.rotation.set(0, fy, 0); } });
     if (st.clowns.length) { const c = st.clowns[0], p = c.root.position, on = !!(c.rp && c.rp.on); st.balls.forEach((b, k) => { b.visible = !on;/* (the real juggler throws his own) */ const ph = t * 3.2 + k * TAU / 3; b.position.set(p.x + Math.cos(ph) * 0.35, p.y + 1.9 + Math.abs(Math.sin(ph)) * 0.9, p.z + Math.sin(ph) * 0.1); }); }
     st.trap.rotation.x = Math.sin(t * 1.1) * 0.6; st.acro.R.sh.rotation.set(-PI + 0.1, 0, 0); st.acro.L.sh.rotation.set(-PI + 0.1, 0, 0);

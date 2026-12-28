@@ -118,6 +118,7 @@ function rideTick(R,dt){R.t+=dt;const open=CARNI.open>0.5,called=R.calling;
   const cap=R.miko>=0?1:1-0.45*R.calm;const tau=called&&R.state==='stop'?0.35:R.state==='run'?0.9:0.8;R.w+=(want*cap-R.w)*(1-Math.exp(-dt/tau));if(want===0&&R.w<0.004)R.w=0;R.fn.move(R,dt);}
 
 /* seats in rings: the angle a seat stands at, and the way it is going */
+/* (2026-12-27: rider() is given _c to write in, and the ship, the tower and the round-up built the seat in _c first: their people were sent half a kilometre off and the rides looked empty from near by. The seat is built in out now) */
 const RIDES={
   swings:{N:24,PIV:5.85,L:5.25,
     at(i){return i<16?[7.0,i/16*TAU]:[5.45,(i-16+0.5)/8*TAU];},
@@ -141,27 +142,27 @@ const RIDES={
     move(R,dt){const want=R.state==='run'?Math.max(0,this.h(R.t,R.dur)):0;R.hh=R.hh||0;if(R.state==='run')R.hh=Math.abs(want-R.hh)>3?R.hh+Math.sign(want-R.hh)*9*dt:want;else R.hh=Math.max(0,R.hh-4.5*dt);R.vy=(R.hh-(R.h0||0))/Math.max(dt,1e-3);R.h0=R.hh;
       R.p[1].copy(R.base).multiply(_a.makeTranslation(0,R.hh,0));},
     q(i,y,out){const s=i/3|0,u=(i%3-1)*0.62;return out.makeRotationY(s*PI/2).multiply(_b.makeTranslation(u,y,1.36));},
-    seat(R,i,out){this.q(i,1.42,_c);return out.copy(R.p[1]).multiply(_c).multiply(RYPI);},
-    rider(R,i,out){this.q(i,0.82,_c);return out.copy(R.p[1]).multiply(_c);},clip:'sit'},
+    seat(R,i,out){return this.q(i,1.42,out).premultiply(R.p[1]).multiply(RYPI);},
+    rider(R,i,out){return this.q(i,0.82,out).premultiply(R.p[1]);},clip:'sit'},
   roundup:{run:(R,t,d)=>env(t,d,7,8),
     move(R,dt){R.ph+=dt*R.w*2.1;R.tau=1.02*ss(0.55,1,R.w)*(R.state==='run'?1:ss(0.2,1,R.w));R.ti=(R.ti||0)+(R.tau-(R.ti||0))*(1-Math.exp(-dt/1.4));const t=R.ti;
       const e=0.0385+t*1.10;R.p[1].copy(R.base).multiply(_a.makeTranslation(0,1.05,-5.2)).multiply(_a.makeRotationX(-e));/* the lifting arm, 5.2 m, hinged at the back; the wheel sits on its end */
       R.p[2].copy(R.base).multiply(_a.makeTranslation(0,1.05+5.204*Math.sin(e),-5.2+5.204*Math.cos(e))).multiply(_a.makeRotationX(t)).multiply(_a.makeRotationY(R.ph));},
     q(i,y,out){return out.makeRotationY(i/16*TAU).multiply(_b.makeTranslation(0,y,4.72)).multiply(RYPI);},
-    seat(R,i,out){this.q(i,1.30,_c);return out.copy(R.p[2]).multiply(_c).multiply(RYPI);},
-    rider(R,i,out){this.q(i,0.22,_c);return out.copy(R.p[2]).multiply(_c);},clip:'up'},
+    seat(R,i,out){return this.q(i,1.30,out).premultiply(R.p[2]).multiply(RYPI);},
+    rider(R,i,out){return this.q(i,0.22,out).premultiply(R.p[2]);},clip:'up'},
   octopus:{run:(R,t,d)=>env(t,d,8,8),LEN:6.5,
     move(R,dt){R.ph+=dt*R.w*0.95;R.ph2=(R.ph2||0)+dt*R.w*1.9;const hub=R.p[1].copy(R.base).multiply(_a.makeRotationY(R.ph));
       for(let i=0;i<8;i++){const f=i/8*TAU,k=ss(0.05,0.6,R.w),e=0.03+k*(0.36+0.36*Math.sin(R.ph2+f*2.0)),z=0.95+this.LEN*Math.cos(e),y=2.55+this.LEN*Math.sin(e);
         R.p[2+i].copy(hub).multiply(_a.makeRotationY(f)).multiply(_a.makeTranslation(0,2.55,0.95)).multiply(_a.makeRotationX(-e));
         const sp=R.ph*2.3*(i%2?1:-1)+0.7*Math.sin(R.ph2*1.3+i)*k;R.p[10+i].copy(hub).multiply(_a.makeRotationY(f)).multiply(_a.makeTranslation(0,y-1.55,z)).multiply(_a.makeRotationY(sp*k));}},
     seat(R,i,out){return out.copy(R.p[10+(i>>1)]).multiply(_b.makeTranslation(i%2?0.27:-0.27,1.18,-0.12)).multiply(RYPI);},
-    rider(R,i,out){return out.copy(R.p[10+(i>>1)]).multiply(_b.makeTranslation(i%2?0.27:-0.27,0.56,-0.16));},clip:'up'},
+    rider(R,i,out){return out.copy(R.p[10+(i>>1)]).multiply(_b.makeTranslation(i%2?0.27:-0.27,0.56,-0.16));},clip:'sit'}/* (2026-12-27: they stood on the bench, the bar at their shins: seated now, here and in the ship) */,
   ship:{run:(R,t,d)=>env(t,d,14,13),PIV:9.4,ARM:7.6,
     move(R,dt){R.ph+=dt*Math.sqrt(G/this.ARM)*(1-0.10*R.w*R.w);R.an=1.12*R.w*Math.sin(R.ph);R.p[1].copy(R.base).multiply(_a.makeTranslation(0,this.PIV,0)).multiply(_a.makeRotationZ(R.an));},
     q(i,y,out){const s=i<12?1:-1,row=(i%12)>>2,j=i%4,x=s*(1.25+row*1.15);return out.makeTranslation(x,-this.ARM+0.10+row*row*0.09+y,(j-1.5)*0.52).multiply(_b.makeRotationY(-s*PI/2));},
-    seat(R,i,out){this.q(i,1.10,_c);return out.copy(R.p[1]).multiply(_c).multiply(RYPI);},
-    rider(R,i,out){this.q(i,0.50,_c);return out.copy(R.p[1]).multiply(_c);},clip:'up'}
+    seat(R,i,out){return this.q(i,1.10,out).premultiply(R.p[1]).multiply(RYPI);},
+    rider(R,i,out){return this.q(i,0.50,out).premultiply(R.p[1]);},clip:'sit'}
 };
 
 // ---------------------------------------------------------------- the stalls and their moving parts
@@ -529,16 +530,17 @@ function tick(){const t=uTime.value;if(t===lastT||!CARNI.built)return;const dt=l
   LON.value.set((on?lamp:0)*(S.homeFair??1)/* (the walk home: dark a breath, then on together, walkhome.js) */,1-op,day,(S.weather==='rain'||S.rain)?1:0);
   const B=CARNI.beat;if(!B.src){B.t+=dt*B.bpm/60;B.phase=B.t%1;}LBEAT.value.set(B.t,B.energy,B.bass,Math.exp(-B.phase*3.2));
   const vis=on&&!!MESH&&d<900;if(MESH)MESH.visible=vis;for(const m of CARNI.shade||[])m.visible=vis;if(FLOOR)FLOOR.visible=vis&&d<170;lightsTick(vis&&CARNI.ready,d);
-  fairLight();coasterTick(vis&&!!CARNI.coaster);moreTick(vis);
+  fairLight();
   FAIRLIT.uFair.value=vis&&CARNI.ready?2.6:0;
   for(const l of CARNI.lamps||[])l.i=on&&d<120?l.i0*lamp*op:0;
-  if(!on){if(ran){hidePeople();ran=false;}return;}
+  if(!on){coasterTick(false);moreTick(false);if(ran){hidePeople();ran=false;}return;}
   const wn=VIBE.key==='snow'||VIBE.key==='snownight'||VIBE.wx==='winter'||(GROUND_SNOW.value||0)>0.4;U.uShow.value.set(wn?0:1,wn?1:0,0,0);U.uSnow.value=wn?Math.max(GROUND_SNOW.value||0,0.85):0;CARNI.winter=wn;
   const calm=ss(0.35,0.8,day);if(d<700){for(const R of CARNI.rides){R.calm=calm;R.tick?R.tick(dt,calm):rideTick(R,dt);}for(const s of CARNI.stalls){s.shut+=((op>0.5?0:1)-s.shut)*(1-Math.exp(-dt*0.8));if(d<160)stallTick(s,dt);}
     const P=PARTS,n=P.length;for(let i=0;i<n;i++){const e=P[i].elements,q=i*20;for(let k=0;k<16;k++)PD[q+k]=e[k];PD[q+17]=1;PD[q+18]=0;PD[q+19]=0;}for(const R of CARNI.rides){const full=op>0.5&&R.miko<0&&!R.real?1:0;/* (the small painted riders of the far models, only while nobody better sits there) */for(const p of R.p)PD[p.i*20+19]=full;}PT.needsUpdate=true;}
+  coasterTick(vis&&!!CARNI.coaster);moreTick(vis);/* (2026-12-27, the owner: "fix the choppiness of the rides": after the rides have moved, not before: the cars and the lap bars were drawn where they stood a frame ago, while the eyes and the riders were already where they are now, a hand's breadth that changed with every frame's length) */
   /* people: only from near by */
   if(d<95){if(!PP&&!pplT){pplT=1;Promise.all([import('./people.js'),import('./chars2d.js'),import('./performers.js')]).then(([a,c,p])=>{PP=a;CH=c;SEAT=p.seatAt;}).catch(e=>console.warn('[carnival] people',e));}
-    if(PP&&!KEEP.length)people();if(KEEP.length){ran=true;const full=(1-0.5*calm)*(wn?0.75:1);crowdTick(dt,full);riderTick(dt,full);}}
+    if(PP&&!KEEP.length)people();if(KEEP.length){ran=true;const full=(1-0.5*calm)*(wn?0.75:1);crowdTick(dt,full);riderTick(dt,full);if(CH&&CH.flatFlush)CH.flatFlush();/* (the riders too go to the picture now, not with the next frame) */}}
   else if(ran){hidePeople();ran=false;}
   CARNI.ms=performance.now()-t0;}
 function hook(){const prev=scene.onBeforeRender;scene.onBeforeRender=function(...a){if(prev)prev.apply(this,a);try{tick();}catch(e){if(!CARNI.err)console.warn('[carnival] tick',e);CARNI.err=String(e&&e.stack||e);}};}

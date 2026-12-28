@@ -1,0 +1,87 @@
+/* THE WHITE CHECK. 2026-12-27, the owner: "Add an automatic check: before I call something done, it puts every type of character in Nuit claire and flags any that come out dark. / indoors and outdoors. also for the
+   other ones that respect this rule, not for human vision or the others".
+   Run it in the game's page once it has started (people loaded):  const C = await import('/data/check_white.js'); await C.kits(); C.report()
+     kits()    every kind of person and animal there is, stood before the camera, in every look that paints them white, where Miko is now (call it once in the street, once in the flat)
+     place()   everybody really there: whoever stands near Miko, in the street, behind a shop's glass, on a ride, and whatever has bones (Miko, the cats)
+     shops()   the people behind the shops' glass near Miko
+     report()  what came out dark; sheet(n) the faulty ones' pictures, for a look
+   How: the same frame drawn twice, with and without the character. What changed is the character. White or ink (its lines, its eyes) is right; anything else is counted. No character may have patches of colour (COLOUR) or of
+   black thicker than a line (BLACK), nor be less white than WHITE. */
+const w = ms => new Promise(r => setTimeout(r, ms));
+export const LOOKS = { 'Nuit claire': 2, 'Starry night': 13, Minuit: 78, 'Ligne claire': 77 };/* (Ligne claire by night only: by day its people keep their colours) */
+export const WHITE = 0.3, COLOUR = 0.04, BLACK = 0.06;
+export const OUT = { rows: [], bad: [], pics: [], seen: new Set(), skipped: [] };
+let CC, P, H, W, A, T;
+async function lib() { if (CC) return; CC = window.CC || await import('/js/core.js'); P = await import('/js/people.js'); H = await import('/js/chars2d.js'); W = await import('/js/world.js'); A = window.__miko.A || await import('/js/actors.js'); T = CC.THREE; }
+const cv = document.createElement('canvas'), N = 200; cv.width = cv.height = N; const cx = cv.getContext('2d', { willReadFrequently: true });
+/* a square of the picture round a point, r metres high and wide */
+function crop(p, r) { const c = CC.camera, e = CC.renderer.domElement, v = new T.Vector3(...p).project(c); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return null; const d = c.position.distanceTo(new T.Vector3(...p)), px = r / (2 * d * Math.tan(c.fov * Math.PI / 360)) * e.height * 1.15; return [(v.x * 0.5 + 0.5) * e.width - px / 2, (0.5 - v.y * 0.5) * e.height - px / 2, px]; }
+function shot(q) { CC.renderFrame(); cx.clearRect(0, 0, N, N); cx.imageSmoothingEnabled = false; cx.drawImage(CC.renderer.domElement, q[0], q[1], q[2], q[2], 0, 0, N, N); return cx.getImageData(0, 0, N, N); }
+function aim(from, to, fov) { const c = CC.camera; c.position.set(...from); c.lookAt(...to); c.fov = fov || 40; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }
+const edge = (X, k) => { for (const d of [-4, 4, -4 * N, 4 * N, -8, 8]) if (Math.max(X[k + d] || 0, X[k + d + 1] || 0, X[k + d + 2] || 0) < 90) return true; return false; };
+/* a and a2 the same picture twice (what moves by itself is left out), b without them */
+function judge(a, a2, b) { const A0 = a.data, A2 = a2.data, B = b.data; let n = 0, wh = 0, ink = 0, x0 = N, x1 = 0, y0 = N, y1 = 0; const d = (X, Y, i) => Math.abs(X[i] - Y[i]) + Math.abs(X[i + 1] - Y[i + 1]) + Math.abs(X[i + 2] - Y[i + 2]);
+  const own = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) { const k = i * 4; if (d(A0, B, k) > 36 && d(A0, A2, k) < 12) own[i] = 1; }
+  const K = new Uint8Array(N * N);/* 1 white, 2 ink, 3 anything else */
+  for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; if (!own[i]) continue; const k = i * 4, r = A0[k], g = A0[k + 1], u = A0[k + 2], mx = Math.max(r, g, u), mn = Math.min(r, g, u); n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (mn > 175 && mx - mn < 45) { wh++; K[i] = 1; } else if (mx < 90 || mx - mn < 40 && edge(A0, k)) { ink++; K[i] = 2; } else K[i] = 3; }
+  /* a colour counts inside the outline only: white or ink above, below, left and right of it (the ground round the feet changes a little too) */
+  const Q = new Uint8Array(N * N); for (let y = 0; y < N; y++) { let f = 0; for (let x = 0; x < N; x++) { const i = y * N + x; if (K[i] === 1 || K[i] === 2) f = 1; if (f) Q[i] |= 1; } f = 0; for (let x = N - 1; x >= 0; x--) { const i = y * N + x; if (K[i] === 1 || K[i] === 2) f = 1; if (f) Q[i] |= 2; } }
+  for (let x = 0; x < N; x++) { let f = 0; for (let y = 0; y < N; y++) { const i = y * N + x; if (K[i] === 1 || K[i] === 2) f = 1; if (f) Q[i] |= 4; } f = 0; for (let y = N - 1; y >= 0; y--) { const i = y * N + x; if (K[i] === 1 || K[i] === 2) f = 1; if (f) Q[i] |= 8; } }
+  for (let i = 0; i < N * N; i++) if (K[i] === 3 && Q[i] !== 15) K[i] = 4;
+  /* patches: a colour three pixels thick, a black nine pixels thick (a line or an eye is thinner than that) */
+  const solid = (v, r) => { let c = 0; for (let y = r; y < N - r; y++) for (let x = r; x < N - r; x++) { let ok = 1; for (let j = -r; j <= r && ok; j++) for (let i = -r; i <= r; i++) if (K[(y + j) * N + x + i] !== v) { ok = 0; break; } c += ok; } return n ? c / n : 0; }, col = solid(3, 1), blk = solid(2, 4);
+/* (a grey between a line and the white beside it is the line's soft edge) */
+  return { n, size: n ? Math.max(x1 - x0, y1 - y0) / N : 0, mid: [(x0 + x1) / 2 / N, (y0 + y1) / 2 / N], white: n ? wh / n : 0, ink: n ? ink / n : 0, other: n ? 1 - (wh + ink) / n : 0, col, blk }; }
+const fault = r => r.n < 60 ? 'too small to tell' : r.col > COLOUR ? 'part of it coloured' : r.blk > BLACK ? 'part of it black' : r.white < WHITE ? 'not white' : '';
+function put(row, img) { if (ALL.on && img) { const c = document.createElement('canvas'); c.width = c.height = N; c.getContext('2d').putImageData(img, 0, 0); ALL.pics.push([c, row]); } OUT.rows.push(row); OUT.seen.add(row.who); row.bad = fault(row); if (row.bad) { OUT.bad.push(row); if (img && OUT.pics.length < 60) { const c = document.createElement('canvas'); c.width = c.height = N; c.getContext('2d').putImageData(img, 0, 0); OUT.pics.push([c, row]); } } }
+const noShade = () => { CC.S.noShade = true; if (H.SHU) H.SHU.value.y = 0; };/* (the shadows are not the character) */
+async function look(n) { window.__st = n; CC.setStyle(n); await w(1400); }
+const skip = n => n === 77 && (CC.S.dayK || 0) > 0.05;
+
+/* every kind there is, one after the other, standing, walking and sitting */
+export async function kits(o = {}) { await lib(); const D = o.at ? new T.Vector3(...o.at) : A.dog.pos, ids = Object.keys(P.PEOPLE.kits).filter(k => !o.only || o.only.test(k)), where = CC.S.indoor ? 'the flat' : 'the street', r0 = OUT.rows.length;
+  await look(2); let a = o.yaw || 0, bestN = -1; if (o.yaw === undefined) { const b = new P.Body(P.seeded(5), { kit: 'man', scarf: false }); for (let i = 0; i < 8; i++) { const q0 = i / 8 * Math.PI * 2, x = D.x + Math.sin(q0) * (o.d || 1.6), z = D.z + Math.cos(q0) * (o.d || 1.6), yy = CC.S.indoor ? D.y + 0.25 : W.heightAt(x, z, D.y + 0.5) + 1.3, t = [x, yy + 0.8, z]; aim([x - Math.sin(q0) * 3.1, yy + 1.3, z - Math.cos(q0) * 3.1], t, 42); b.play('idle', 0.4); b.show(x, yy, z, q0 + Math.PI, 3); H.flatFlush(); noShade(); const q = crop(t, 2.3), p1 = shot(q), p2 = shot(q); b.hide(); H.flatFlush(); const J = judge(p1, p2, shot(q)); if (J.n > bestN) { bestN = J.n; a = q0; } } }/* (the side with room to stand back) */
+  const X = D.x + Math.sin(a) * (o.d || 1.6), Z = D.z + Math.cos(a) * (o.d || 1.6), y0 = CC.S.indoor ? D.y + 0.25 : W.heightAt(X, Z, D.y + 0.5) + 1.3;/* (held up in the air: nothing on the ground cuts them) */
+  for (const name in LOOKS) { if (o.looks && !o.looks.includes(name) || skip(LOOKS[name])) continue; await look(LOOKS[name]);
+    for (let i = 0; i < ids.length; i++) { const id = ids[i], K = P.PEOPLE.kits[id]; let s = 1; const b = new P.Body(P.seeded(900 + i * 7), { kit: id, scarf: false }), all = Object.keys(K.clips || {}), cl = [all[0], all.find(c => /^sit/.test(c)), all.find(c => /^walk|^run|^fly/.test(c))].filter((c, j, L) => c && L.indexOf(c) === j);
+      const y = y0 + (CC.S.indoor && !K.human ? 0.6 : 0); for (const c of cl) { b.play(c, 0.4); if (!b.show(X, y, Z, a + Math.PI + 0.5, 2.4)) { OUT.skipped.push(id + '/' + c); break; }
+        const hum = K.human, h = hum ? 1.7 : (K.spec && K.spec.h) || 0.9, dist = hum ? 3.1 : 2.2; const cam0 = CC.S.camOverride; const big = /horse|gullFly/.test(id); let di = big ? 5 : dist, rr = big ? 3.2 : hum ? 2.3 : 1.7, t = [X, y + (hum ? 0.8 : big && id === 'horse' ? 1.1 : 0.35), Z], R1 = null;
+        for (let go = 0; go < 2; go++) { const f = [t[0] - Math.sin(a) * di, t[1] + di * 0.16, t[2] - Math.cos(a) * di]; CC.S.camOverride = () => aim(f, t, 42); aim(f, t, 42); b.show(X, y, Z, a + Math.PI + 0.5, di); H.flatFlush(); noShade(); const q = crop(t, rr); if (!q) break; const p1 = shot(q), p2 = shot(q); b.hide(); H.flatFlush(); noShade(); const J = judge(p1, p2, shot(q)); if (R1 && J.n < R1[0].n) break;/* (from nearer something stood in the way) */ R1 = [J, p1];
+          if (go || J.n < 20 || J.size > 0.6) break; const m = rr * 1.15 * J.size; t = [t[0] + Math.cos(a) * -(J.mid[0] - 0.5) * rr * 1.15, t[1] - (J.mid[1] - 0.5) * rr * 1.15, t[2] + Math.sin(a) * (J.mid[0] - 0.5) * rr * 1.15]; rr = m * 1.25; di = Math.max(0.9, m * 1.9); }/* (a small one from nearer, so its lines are lines and not all of it) */
+        if (R1) put({ who: id, clip: c, look: name, where, ...R1[0] }, R1[1]); else OUT.skipped.push(id + '/' + c);
+        CC.S.camOverride = cam0; }
+      b.hide(); if (i % 4 === 3) await w(0); } }
+  CC.S.noShade = false; return OUT.rows.length - r0; }
+
+/* everybody there is round Miko, as they stand */
+export async function place(where, o = {}) { await lib(); const max = o.max || 45, cnt = o.n || 40, r0 = OUT.rows.length;
+  for (const name in LOOKS) { if (o.looks && !o.looks.includes(name) || skip(LOOKS[name])) continue; await look(LOOKS[name]); const D = A.dog.pos, L = [];
+    for (const b of P.SHOWN) { if (!b.h || b.slot < 0) continue; const d = Math.hypot(b.px - D.x, b.pz - D.z); if (d < max) L.push([d, b]); } L.sort((p, q) => p[0] - q[0]);
+    const kinds = {}; let k = 0; for (const [, b] of L) { const id = b.h && b.h.kit.name; if (!id || (kinds[id] = (kinds[id] || 0) + 1) > (o.each || 6)) continue; if (k++ >= cnt) break; const s = (b.s || 1) * (b.h.kit.ks || 1), hum = b.h.kit.human, hh = hum ? 0.85 * s : id === 'horse' ? 1.1 : /pigeon|rat|duck|squirrel|gull$|Cotton|Emperor|Lion|bunny/.test(id) ? 0.12 : 0.3;
+      /* from in front, and from the side if something is in the way */
+      let best = null; for (const [off, near] of [[0.4, 1], [-0.9, 1], [1.9, 1], [2.8, 1], [0.1, 0.55], [-1.5, 0.55], [1.5, 0.55]]) {/* (a fault is one from every side: from one, somebody else may stand in front) */ if (b.slot < 0 || !b.h) break; const yw = b.yaw + off, t = [b.px, b.py + hh, b.pz], rr = hum ? 2.4 : b.h.kit.name === 'horse' ? 3.4 : /pigeon|rat|duck|squirrel|gull$|Cotton|Emperor|Lion|bunny/.test(id) ? 0.7 : 1.3, di = rr * 1.4 * near, f = [b.px + Math.sin(yw) * di, t[1] + di * 0.2, b.pz + Math.cos(yw) * di]; aim(f, t, 42); noShade(); const q = crop(t, rr); if (!q) continue; const p1 = shot(q), p2 = shot(q), X = H.FSET.A.iP, j = b.slot * 4 + 3, v = X.array[j]; X.array[j] = 1e-5; X.clearUpdateRanges && X.clearUpdateRanges(); X.needsUpdate = true; noShade(); const p3 = shot(q); X.array[j] = v; X.needsUpdate = true;
+        const J = judge(p1, p2, p3); if (J.n < 500) continue; if (!best || fault(J) === '') best = [J, p1]; if (fault(J) === '') break; }
+      if (best) put({ who: id, clip: b.c, look: name, where, ...best[0] }, best[1]); else OUT.skipped.push(id + ' at ' + where + ' (hidden)'); if (k % 4 === 0) await w(0); }
+    /* and whatever has bones */
+    const B = []; CC.scene.traverseVisible(m => { if (m.isSkinnedMesh && !m.userData.noFig && !/^ghost/.test(m.name)) { let r = m; while (r.parent && r.parent !== CC.scene) r = r.parent; if (!B.includes(r)) B.push(r); } });
+    for (const r of B) { const b = new T.Box3(); r.traverseVisible(m => { if (m.isSkinnedMesh) { m.updateWorldMatrix(true, false); m.computeBoundingBox && m.computeBoundingBox(); if (m.boundingBox) b.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } }); if (b.isEmpty()) continue; const c = b.getCenter(new T.Vector3()), z = Math.max(0.5, b.getSize(new T.Vector3()).length()); if (c.distanceTo(D) > max || z > 12) continue;
+      const t = c.toArray(), f = [t[0] + z * 1.5, t[1] + z * 0.35, t[2] + z * 0.9]; aim(f, t, 42); noShade(); const q = crop(t, z * 1.1); if (!q) continue; const p1 = shot(q), p2 = shot(q); r.visible = false; noShade(); const p3 = shot(q); r.visible = true; const J = judge(p1, p2, p3), who = r.name || 'bones ' + r.type; if (J.n < 200) { OUT.skipped.push(who + ' at ' + where + ' (hidden)'); continue; } put({ who, clip: '', look: name, where, ...J }, p1); } }
+  CC.S.noShade = false; return OUT.rows.length - r0; }
+/* the people behind the glass of the shops round Miko (js/rooms.js draws them in a picture of their own): the camera stands before the window, all of the room's people there and then gone */
+const half = v => { const e = (v >> 10) & 31, m = v & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : m / 1024 * 2 ** -14; };
+/* the rooms' picture says in its alpha where a person is: what does the town's picture show there */
+function inGlass(img, q, rt) { const e = CC.renderer.domElement, X = img.data, sx = rt.width / e.width, sy = rt.height / e.height, x0 = Math.floor(q[0] * sx), y0 = Math.floor(rt.height - (q[1] + q[2]) * sy), W0 = Math.ceil(q[2] * sx), H0 = Math.ceil(q[2] * sy), B = new Uint16Array(W0 * H0 * 4); CC.renderer.readRenderTargetPixels(rt, x0, y0, W0, H0, B); const al = (x, y) => { const i = Math.floor(x / N * W0), j = Math.floor((1 - (y + 0.5) / N) * H0); return i < 0 || j < 0 || i >= W0 || j >= H0 ? 0 : half(B[(j * W0 + i) * 4 + 3]); };
+  let n = 0, wh = 0, ink = 0, col = 0; for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) { if (al(x, y) < 0.8 || al(x - 2, y) < 0.8 || al(x + 2, y) < 0.8 || al(x, y - 2) < 0.8 || al(x, y + 2) < 0.8) continue; const k = (y * N + x) * 4, mx = Math.max(X[k], X[k + 1], X[k + 2]), mn = Math.min(X[k], X[k + 1], X[k + 2]); n++; if (mn > 165 && mx - mn < 50) wh++; else if (mx < 90 || mx - mn < 45) ink++; else col++; }
+  return { n, white: n ? wh / n : 0, ink: n ? ink / n : 0, other: n ? col / n : 0, col: 0, blk: 0 }; }
+export async function shops(where, o = {}) { await lib(); const RR = window.__rooms && window.__rooms.ROOMS, D = A.dog.pos, r0 = OUT.rows.length, cam0 = CC.S.camOverride; if (!RR) return 0;
+  const F = RR.F.map(f => [Math.hypot(f.x - D.x, f.z - D.z), f]).filter(q => q[0] < (o.max || 40)).sort((a, b) => a[0] - b[0]).slice(0, o.n || 8).map(q => q[1]);
+  for (const name in LOOKS) { if (o.looks && !o.looks.includes(name) || skip(LOOKS[name])) continue; await look(LOOKS[name]);
+    for (const f of F) { const at = cam => aim([f.x + f.nx * 3.4, f.y + 1.6, f.z + f.nz * 3.4], [f.x - f.nx * 1.5, f.y + 1.1, f.z - f.nz * 1.5], 55); CC.S.camOverride = at; let r = null; for (let i = 0; i < 16; i++) { await w(120); r = RR.live.find(q => q && q.f === f); if (r && r.mesh && r.ppl.some(p => p.b && p.b.slot >= 0)) break; }
+      if (!r || !r.ppl.some(p => p.b && p.b.slot >= 0)) { OUT.skipped.push(f.name + ' (closed or empty)'); continue; } const B = r.ppl.map(p => p.b).filter(Boolean), PASS = [...P.SHOWN].filter(b => !B.includes(b) && Math.hypot(b.px - f.x, b.pz - f.z) < 30); for (const b of PASS) { b.show = () => false; b.hide(); }/* (nobody passes before the window meanwhile) */ await w(500); at(); const q = crop([f.x - f.nx * 1.5, f.y + 1.1, f.z - f.nz * 1.5], 3.2); if (!q) { for (const b of PASS) delete b.show; continue; } noShade(); const p1 = shot(q), J = inGlass(p1, q, RR.rt); for (const b of PASS) delete b.show;
+      if (J.n < 150) { OUT.skipped.push(f.name + ' (nobody seen)'); continue; } put({ who: 'people in ' + f.name, clip: '', look: name, where, ...J }, p1); } }
+  CC.S.camOverride = cam0; CC.S.noShade = false; return OUT.rows.length - r0; }
+export function report() { const f = r => `${r.who}${r.clip ? '/' + r.clip : ''} | ${r.look} | ${r.where} | ${r.bad} (white ${Math.round(r.white * 100)}%, ink ${Math.round(r.ink * 100)}%, patches: coloured ${Math.round(r.col * 100)}%, black ${Math.round(r.blk * 100)}%)`; return { checked: OUT.rows.length, kinds: OUT.seen.size, dark: OUT.bad.length, list: OUT.bad.map(f), skipped: [...new Set(OUT.skipped)] }; }
+export function clear() { OUT.rows.length = OUT.bad.length = OUT.pics.length = OUT.skipped.length = 0; OUT.seen.clear(); }
+/* the faulty ones side by side, sent to the server as frame n */
+export const ALL = { on: false, pics: [] };
+export async function sheet(n, pics = OUT.pics) { const cols = 8, c = document.createElement('canvas'); c.width = cols * 204; c.height = Math.max(1, Math.ceil(pics.length / cols)) * 222; const g = c.getContext('2d'); g.fillStyle = '#333'; g.fillRect(0, 0, c.width, c.height); g.font = '11px sans-serif'; pics.forEach(([p, r], i) => { const x = (i % cols) * 204, y = ((i / cols) | 0) * 222; g.drawImage(p, x, y); g.fillStyle = '#fff'; g.fillText(`${r.who} ${r.clip} ${r.look}`, x + 3, y + 213); }); const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9)); await fetch('/__intro_frame?i=' + n, { method: 'POST', body: b }); return pics.length; }

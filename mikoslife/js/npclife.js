@@ -423,7 +423,7 @@ function spawn(direct){const a0=performance.now();let x,z,cl,bench=null;
     b.act=i>0&&a.aud?a.aud:a.L;m.b.t=Math.random()*5;
     if(!direct){m.st='in';m.x=way[0]+(Math.random()-0.5)*1.2;m.z=way[1]+(Math.random()-0.5)*1.2;m.yaw=Math.atan2(p.x-m.x,p.z-m.z);}
     if(ro.dog){m.dog=new Body(seeded(++PS*17+3),{kit:'shiba',scarf:false,s:0.85+Math.random()*0.25,look:{a:[0,0,pick([0xc0743a,0x2a2420,0xe0d2b8,0x8a5a34])],b:[0xf0e6d8,0,0]}});m.dx=m.x;m.dz=m.z;m.dyaw=m.yaw;m.dst='walk';m.dT=0;}
-    if(ro.carry){m.kid=new Body(seeded(++PS*29+1),{kit:Math.random()<0.5?'casual':'man',prop:null,scarf:false,s:0.56});m.kid.cap=0;m.kid.act='kid';}
+    if(ro.carry){m.kid=new Body(seeded(++PS*29+1),{kit:Math.random()<0.5?'casual':'man',prop:null,scarf:false,s:0.56});m.kid.cap=0;m.kid.act='kid';m.kid.noPull=1;}
     s.mem.push(m);});
   SITS.push(s);NL.spawnMs=(NL.spawnMs||0)*0.9+(performance.now()-a0)*0.1;return true;}
 /* each member's clip now: its list in turn, or the moving clip */
@@ -458,7 +458,7 @@ function updMem(s,m,dt){const b=m.b,ro=m.ro,sb=SEATR[ro.b]||(m.p.ch?SEATR.sit:nu
   if(y===undefined)y=heightAt(x,z);
   b.play(clip,dt,rate);if(!showB(b,x,y,z,yaw)){if(m.dog)m.dog.hide();if(m.kid)m.kid.hide();return;}
   if(ro.stroller&&(clip==='cartPush'||clip==='cartIdle')){const px=x+Math.sin(yaw)*0.98,pz=z+Math.cos(yaw)*0.98;STROLLER.add(px,heightAt(px,pz),pz,yaw,0,0,1,STROLLC[(m.b.sid||PS)%STROLLC.length]);}/* (2026-12-21: the pram ahead of them) */
-  if(m.kid&&m.kid.ready){m.kid.play('onShoulders',dt);b.hand(5,_w);const KK=PEOPLE.kits[m.kid.kit],ks=m.kid.s*((KK&&KK.ks)||1);m.kid.show(_w.x-Math.sin(yaw)*0.06,_w.y+0.3-0.56*ks,_w.z-Math.cos(yaw)*0.06,yaw,hyp(_w.x-camera.position.x,_w.z-camera.position.z));}
+  if(m.kid&&m.kid.ready){m.kid.play('onShoulders',dt);b.hand(5,_w);const KK=PEOPLE.kits[m.kid.kit],ks=m.kid.s*((KK&&KK.ks)||1);m.kid.show(_w.x-Math.sin(yaw)*0.35,_w.y+0.4-0.56*ks,_w.z-Math.cos(yaw)*0.35,/* (2026-12-27: behind the big round head and over it, not before the face) */yaw,hyp(_w.x-camera.position.x,_w.z-camera.position.z));}
   if(m.dog)dogUpd(s,m,dt,x,y,z,yaw);}
 /* moving acts: pacing on the phone, carrying boxes to and fro, creeping along with a broom, skating, kids playing tag */
 function moveOn(s,m,dt,clip){const ro=m.ro,p=m.p,b=m.b;if(!m.mo){m.mo={t:0,dir:1,u:0,tg:null};}const o=m.mo;o.t+=dt;let x=m.x,z=m.z,yaw=m.yaw,rate=1;
@@ -564,7 +564,7 @@ NL.force=(k,x,z,yaw=0,n)=>{const a=ACTS.find(q=>q.k===k);if(!a)return null;const
   const s={a,x:bench?bench.x:x,z:bench?bench.z:z,yaw:yw,pl:bench?null:(classify(x,z)||{}).p,y:heightAt(x,z),t:0,dur:1e9,mem:[],bench,st:'on'};if(bench)bench.used=s;
   L.forEach((p,i)=>{const ro=a.r[Math.min(i,a.r.length-1)],b=mkBody(a,ro);const m={b,ro,i,p,own:1,y:p.seat?p.seat[1]:heightAt(p.x,p.z),cs:Array.isArray(ro.c)?ro.c:[ro.c],ci:0,cT:R(5,14),st:'on',x:p.x,z:p.z,yaw:p.yaw,wait:0};b.act=i>0&&a.aud?a.aud:a.L;
     if(ro.dog){m.dog=new Body(seeded(++PS*17+3),{kit:'shiba',scarf:false,s:1,look:{a:[0,0,0xc0743a],b:[0xf0e6d8,0,0]}});m.dx=m.x;m.dz=m.z;m.dyaw=m.yaw;m.dst='walk';m.dT=0;}
-    if(ro.carry){m.kid=new Body(seeded(++PS*29+1),{kit:'casual',prop:null,scarf:false,s:0.56});m.kid.cap=0;m.kid.act='kid';}s.mem.push(m);});
+    if(ro.carry){m.kid=new Body(seeded(++PS*29+1),{kit:'casual',prop:null,scarf:false,s:0.56});m.kid.cap=0;m.kid.act='kid';m.kid.noPull=1;}s.mem.push(m);});
   SITS.push(s);return s;};
 NL.find=(pl,x,z,r=60)=>{for(let k=0;k<400;k++){const t=Math.random()*TAU,d=Math.random()*r,px=x+Math.sin(t)*d,pz=z+Math.cos(t)*d,c=classify(px,pz);if(c&&c.p===pl&&!SITS.some(s=>hyp(s.x-(c.x??px),s.z-(c.z??pz))<8))return [c.x??px,c.z??pz,c.yaw];}return null;};
 NL.clear=()=>{for(const s of SITS.slice())endSit(s);};NL.hold=v=>{NL.held=v;};

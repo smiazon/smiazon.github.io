@@ -26,6 +26,7 @@ import {mergeStatic,WET_U,GROUND_ID,APTP,uWind,poolLod,cellSplit,noFilt,noFiltCo
 import {RICH_CELLS,RICH_COLS,RICH_PER,RICH_PAGES,paintRichPage,richKind,bizFam,initBiz,softFigure,figTwice,figPage,FIGWHITE} from './interiors.js';
 import {mergeReal,REAL,realBiz} from './realdata.js';
 import {waterShade,initWaterFX} from './waterrefl.js';import {glassHook,shadeStart,shadeRec,shadeBuild,shadeMat,fronts56,PANESK,paneKey,paneSway,paneFlat} from './facadepbr.js';import {U56} from './pbr.js';/* (2026-12-23, Step 2 realism: the shop windows' glass, facadepbr.js) *//* (2026-12-21, the owner: "perfect the nature vibe": the water's shader and mirror) */
+import {put as toy} from './flatplush.js';/* (2026-12-27) the plush monkey, the fruit: sculpted */
 import {shineList,shineBuild,SH as SHK} from './flatprobe.js';/* (2026-12-21, the owner: "reflection probe on the arc lamp with the monkey hanging") the arc lamp's chrome, dome and marble shine: flatprobe.js */
 import {buildBotaBota} from './botabota.js';import {pjcObject} from './pjcobjects.js';import {pjcGarden} from './pjcgarden.js';import {canalObject} from './canalmouth.js';import {shoreFix,shoreGround,shoreLevel,shoreWet,shoreDress,SHLINES,TUG,tugAt} from './shorefix.js';
 import {pierObject} from './pierwalk.js';/* (2026-12-24, the owner: "update the pier walk, and add docks like this") */import {pjcBuild,pjcOwn} from './pjcbuild.js';/* (2026-12-24, Step 5, the owner: "yes please go ahead, if you want please add more focused blender builds") *//* (2026-12-23, Step 3: Bota Bota, the spa boat) */
@@ -1159,6 +1160,8 @@ function levelSigns(){const A=BIZSIGNS.filter(r=>r._f!=null&&!r.pj),done=new Set
     let g=[];const end=()=>{if(g.length>1){const Y=Math.max(...g.map(q=>q._f)),ok=g.filter(q=>q._t-Y>0.42),S=ok.filter(q=>!q.big),h=Math.min(0.72,...S.map(q=>Math.min(q._t-Y,Math.max(q.h,0.5))));for(const q of ok){const d=Y-(q.y0+q.bot);q.bot+=d;q.h=q.big?Math.min(q.h,q._t-Y):h;if(q.by)q.by+=d;n++;}}for(const q of g)done.add(q);g=[];};
     for(const q of row){const p=g[g.length-1];if(p&&(u(q)-u(p)-(p.sw+q.sw)/2>7||Math.max(...g.map(a=>a._f),q._f)-Math.min(...g.map(a=>a._f),q._f)>0.34))end();g.push(q);}end();}
   AUDIT.levelled=n;}
+/* boards set by hand: u along the wall from where it would hang, its foot, height and width (Boozy Brunch: in the strip under its first floor windows, over its door bay; N J Douek: over the free window at the end of the row, the first one is Boutique Resold's) */
+const SIGN_SET={'Boozy Brunch':{u:-1.04,bot:3.8,h:0.42,sw:2.9},'N J Douek & Sons Inc':{u:26.84},'McGill St Laurent':{u:0,bot:4.45,h:0.5,sw:2.48}};
 function finishSigns(){let nb=0,nbay=0,nwin=0,ntaken=0;const HT=[0.6,0.66,0.78,1.25];/* (as tall as the wall under the first windows allows, up to these: the lettering reads from across the street) */for(const q of SIGNPLAN){if(q.dup){q.why='dup';continue;}const {F,bz,sz}=q,K=q.K||1;let {s,w,sw,h}=q;const P=(u,o,y)=>[F.ax+F.tx*u+F.nx*o,y,F.az+F.tz*u+F.nz*o];const y0=F.gy??OFS(q.x,q.z);
     /* where: centred over the business's own bays (the door bay and pairs either side), on their fascia band, as wide as they are */
     const pj=onPJC(q.x,q.z)&&pjcAcross(F.nx,F.nz);/* (a front on Place Jacques-Cartier: its signs a lot bigger, the square's lights) */
@@ -1189,7 +1192,12 @@ function finishSigns(){let nb=0,nbay=0,nwin=0,ntaken=0;const HT=[0.6,0.66,0.78,1
       if(G||onD){const hf=Math.min(-a0,a1);if(G||hf>=0.6){a0=-hf;a1=hf;}}/* (over its own bays it shrinks evenly: still centred on its door) */if(a1-a0<1.2)continue;if(a1-a0<sw-0.01){const c=(a0+a1)/2;r.x+=r.tx*c;r.z+=r.tz*c;r.sw=a1-a0;r.h=Math.min(r.h,Math.max(0.36,r.sw/2.6));}}
     /* (2026-12-27: its door a hand's width to one side of it: the board slides over the door, where the wall and the next boards leave it the room) */
     if(!r.pj){let du=1e9;for(const d of DOORREG){const dx=d.x-r.x,dz=d.z-r.z;if(dx*dx+dz*dz>9||d.nx*r.nx+d.nz*r.nz<0.9||Math.abs(dx*r.nx+dz*r.nz)>2)continue;const u=dx*r.tx+dz*r.tz;if(Math.abs(u)<Math.abs(du))du=u;}
-      if(Math.abs(du)>0.12&&Math.abs(du)<0.6){const nx=r.x+r.tx*du,nz=r.z+r.tz*du,u=(nx-F.ax)*F.tx+(nz-F.az)*F.tz,hw=r.sw/2;if(u-hw>0&&u+hw<F.len&&!BIZSIGNS.some(q=>q.nx*r.nx+q.nz*r.nz>0.8&&Math.abs((q.x-nx)*r.nx+(q.z-nz)*r.nz)<1.2&&Math.abs((q.x-nx)*r.tx+(q.z-nz)*r.tz)<hw+q.sw/2+0.2)){r.x=nx;r.z=nz;}}}
+      if(Math.abs(du)>0.12&&Math.abs(du)<0.6){const nx=r.x+r.tx*du,nz=r.z+r.tz*du,u=(nx-F.ax)*F.tx+(nz-F.az)*F.tz,hw=r.sw/2,wall=q=>coverOff(nx-F.nx*off+F.tx*q,nz-F.nz*off+F.tz*q,y0+r.bot+r.h/2,F.nx,F.nz),c0=wall(0),more=c0!==null&&[-hw-0.1,hw+0.1].every(q=>{const c=wall(q);return c!==null&&Math.abs(c-c0)<0.15;});/* (or the wall as drawn runs on past the plan's: Ongles Square Victoria) */if((more||u-hw>0&&u+hw<F.len)&&!BIZSIGNS.some(q=>q.nx*r.nx+q.nz*r.nz>0.8&&Math.abs((q.x-nx)*r.nx+(q.z-nz)*r.nz)<1.2&&Math.abs((q.x-nx)*r.tx+(q.z-nz)*r.tz)<hw+q.sw/2+0.2)){if(u-hw<=0||u+hw>=F.len)(AUDIT.SLID||(AUDIT.SLID=[])).push([r.name,du]);r.x=nx;r.z=nz;}}}
+    /* (2026-12-27: its bays lie on a second facade line behind the shopfront that is seen (SKN MD, QDC Burger): over the door of the one in front) */
+    let front=null;if(G&&!r.pj){const V=(x,z)=>(x-r.x)*r.nx+(z-r.z)*r.nz,U=(x,z)=>(x-r.x)*r.tx+(z-r.z)*r.tz,own=G.bays.find(b=>b.dw)||G.bays[0];if(own&&V((own.x0+own.x1)/2,(own.z0+own.z1)/2)<-1.4){let bd=3;const gx=Math.floor(r.x/8),gz=Math.floor(r.z/8);
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const b of BAYS.get((gx+i)*65536+gz+j)||[]){if(!b.dw||b.nx*r.nx+b.nz*r.nz<0.9||(b.biz&&b.biz!==bz))continue;const v=V(b.dx,b.dz),u=Math.abs(U(b.dx,b.dz));if(v<-0.95||v>0.4||u>=bd)continue;bd=u;front=b;}
+      if(front){const u=U(front.dx,front.dz),nx=r.x+r.tx*u,nz=r.z+r.tz*u,fw=hyp(front.x1-front.x0,front.z1-front.z0),hw=Math.min(r.sw,fw-0.3)/2;if(BIZSIGNS.some(q=>q.nx*r.nx+q.nz*r.nz>0.8&&Math.abs((q.x-nx)*r.nx+(q.z-nz)*r.nz)<1.2&&Math.abs((q.x-nx)*r.tx+(q.z-nz)*r.tz)<hw+q.sw/2+0.2))front=null;else{(AUDIT.FRONTS||(AUDIT.FRONTS=[])).push([r.name,u,r.sw,hw*2]);r.x=nx;r.z=nz;r.sw=hw*2;s=(nx-F.ax)*F.tx+(nz-F.az)*F.tz;w=fw;}}}}
+    {const st=SIGN_SET[r.name];if(st){r.x+=r.tx*st.u;r.z+=r.tz*st.u;if(st.sw){r.bot=bot=st.bot;r.h=h=st.h;r.sw=st.sw;}}}
     // the blade: on the pier at one end of the business's front (between the bays, so between the windows above), where the street is wide enough
     const bh=clamp(HH?HH-bot-h-(pj?0.9:1.2):2,1.2,pj?(QUAL.low?4:7.5):sz>=3||K>1?2.8:2.2),by=bot+h+0.35+bh/2;/* (on the square: up the storeys, Times Square style) *//* (the area's blades taller: letters stacked down them) */
     for(const be of [clamp(s+w/2-0.35,0.4,F.len-0.4),clamp(s-w/2+0.35,0.4,F.len-0.4)]){const [bx,,bz2]=P(be,off,0);
@@ -1198,7 +1206,7 @@ function finishSigns(){let nb=0,nbay=0,nwin=0,ntaken=0;const HT=[0.6,0.66,0.78,1
       if(awnClear(P2,be)>=3.5&&signSpot(bx+F.nx*0.7,y0+by,bz2+F.nz*0.7,0.6,bh/2)){r.blade=true;r.bu=(bx-r.x)*r.tx+(bz2-r.z)*r.tz;r.by=by;r.bh=bh;BLADES.push([bx,bz2]);nb++;}break;}
     /* its shopfront's openings, in the sign's frame, for the neon round its way in (bizsigns.js entrance): per bay [u, v (out from the sign's plane), width, glass width,
        glass foot y, glass head y, door width, door u, ground y] */
-    if(G&&G.bays.some(b=>b.gt!==undefined)){r.bays=[];for(const b of G.bays){if(b.gt===undefined)continue;const cx=(b.x0+b.x1)/2-r.x,cz=(b.z0+b.z1)/2-r.z;
+    const GB=front?[front]:G&&G.bays;if(G&&GB.some(b=>b.gt!==undefined)){r.bays=[];for(const b of GB){if(b.gt===undefined)continue;const cx=(b.x0+b.x1)/2-r.x,cz=(b.z0+b.z1)/2-r.z;
       r.bays.push([cx*r.tx+cz*r.tz,cx*r.nx+cz*r.nz,hyp(b.x1-b.x0,b.z1-b.z0),b.gw,b.yb+b.g0,b.yb+b.gt,b.dw||0,b.dw?(b.dx-r.x)*r.tx+(b.dz-r.z)*r.tz:0,b.yb]);}r.fb=G.fb;}
     BIZSIGNS.push(r);}
   plainSigns();levelSigns();
@@ -2548,7 +2556,11 @@ function buildApartment(){
   {const [cx,cz]=WR(5.37,5.6);for(const c of queryCols(cx,cz,7))if(c.top>FY+1&&c.bottom<FY){c.aptHole=true;};{const [hx,hz]=WR(5.37,4.45);APTU.aptC.value.set(hx,FY+1.4,hz);}APTU.aptH.value.set(5.9,1.6,7.4);/* reaches ~1.6 m past the window wall so the real façade never blocks the view */APTU.aptR.value=ROT;}
   const g=new THREE.Group();g.visible=false;g.position.set(P0[0],0,P0[1]);g.rotation.y=ROT;scene.add(g);
   const parts=[],lit=[];const BX=new THREE.BoxGeometry(1,1,1),CY=new THREE.CylinderGeometry(1,1,1,20),SP=new THREE.SphereGeometry(1,16,10),TO=new THREE.TorusGeometry(1,0.12,8,28),TOH=new THREE.TorusGeometry(1,0.08,6,20,PI);const woodL=[],fabL=[],dbl=[],plantS=[];/* textured: wood grain, woven fabric, two-sided leaves (and their stems) */
-  const add=(L,geo,u,y,v,su,sy,sv,c,ry=0,rx=0,rz=0)=>L.push({g:geo,m:mat(u,FY+y,v,rx,ry,rz,su,sy,sv),c});
+  /* (2026-12-27, the owner: "choppy low rez 3d models in the apartment") round things get corners by their size */
+  const ROLL=new THREE.LatheGeometry([[0.02,-0.05],[0.052,-0.05],[0.055,-0.047],[0.055,0.047],[0.052,0.05],[0.02,0.05],[0.02,-0.05]].map(p=>new THREE.Vector2(p[0],p[1])),40);/* a paper roll: its hole, its card */
+  const SPM=new THREE.SphereGeometry(1,24,16),SPL=new THREE.SphereGeometry(1,36,24),CYL2=new THREE.CylinderGeometry(1,1,1,40),TO2=new THREE.TorusGeometry(1,0.12,14,56),TOH2=new THREE.TorusGeometry(1,0.08,12,40,PI);
+  const fine=(g,su,sy,sv)=>{const q=Math.max(su,sv);if(g===SP){const k=Math.max(q,sy);return k<0.014?g:k<0.05?SPM:SPL;}if(g===CY)return q<0.012?g:CYL2;return g===TO?TO2:g===TOH?TOH2:g;};
+  const add=(L,geo,u,y,v,su,sy,sv,c,ry=0,rx=0,rz=0)=>L.push({g:fine(geo,su,sy,sv),m:mat(u,FY+y,v,rx,ry,rz,su,sy,sv),c});
   const obbL=(cu,cv,hu,hv,top,bot)=>{const [x,z]=WR(cu,cv);TERR.anchor=0;const c=addObb(x,z,hu,hv,ROT,top,bot);TERR.anchor=null;return c;};
   const box=(u0,v0,u1,v1,y0,y1,c,solid=true)=>{add(parts,BX,(u0+u1)/2,(y0+y1)/2,(v0+v1)/2,Math.abs(u1-u0),y1-y0,Math.abs(v1-v0),c);if(solid)obbL((u0+u1)/2,(v0+v1)/2,Math.abs(u1-u0)/2,Math.abs(v1-v0)/2,FY+y1,FY+y0-0.02);};
   // place a part at a local offset (lx sideways, lz forward) from an anchor facing angle a
@@ -2653,9 +2665,9 @@ function buildApartment(){
     // counter clutter: coffee machine, kettle, knife block, board, fruit, crock, herbs
     add(parts,BX,5.35,1.08,1.78,0.22,0.32,0.28,0x2a2a2e);add(parts,CY,5.35,0.95,1.9,0.04,0.06,0.04,WHITE);add(lit,BX,5.35,1.17,1.921,0.06,0.02,0.004,0x60ff90);
     /* the kettle: homefurn.js */add(parts,BX,6.95,1.0,1.72,0.1,0.18,0.12,0x5a3a24,0,0.25);
-    add(parts,BX,5.75,0.93,2.0,0.4,0.02,0.26,0xb88a5a);for(let k=0;k<3;k++)add(parts,SP,5.68+k*0.06,0.96,1.97,0.025,0.02,0.025,[0xd84020,0xe8a020,0x60a030][k]);
-    add(parts,CY,7.44,0.95,2.6,0.13,0.07,0.13,WHITE);for(const [du,dv,c] of [[0,0,0xd8301a],[0.06,0.04,0xe8b020],[-0.05,0.05,0x7ab030],[0.03,-0.06,0xe86a1a]])add(parts,SP,7.44+du,1.01,2.6+dv,0.045,0.045,0.045,c);
-    add(parts,CY,7.5,0.99,3.15,0.06,0.15,0.06,0xd8d0c4);add(parts,CY,7.45,0.97,2.95,0.06,0.1,0.06,0xc86a3a);add(parts,SP,7.45,1.07,2.95,0.07,0.06,0.07,0x4a8a3a);}
+    add(parts,BX,5.75,0.93,2.0,0.4,0.02,0.26,0xb88a5a);for(let k=0;k<3;k++)toy('apple',5.67+k*0.065,0.94,1.97+(k%2)*0.03,k*2,0.62,{main:[0xc8361e,0xe0a030,0x74a83a][k]});
+    {const bw=new THREE.LatheGeometry([[0,0.012],[0.05,0.012],[0.052,0],[0.058,0],[0.062,0.014],[0.1,0.03],[0.128,0.062],[0.136,0.092],[0.133,0.094],[0.124,0.066],[0.096,0.037],[0.05,0.024],[0,0.022]].map(p=>new THREE.Vector2(p[0],p[1])),48);add(parts,bw,7.44,0.915,2.6,1,1,1,WHITE);for(const [du,dv,dy,a,c] of [[-0.045,-0.03,0.028,0.4,0xc8361e],[0.045,-0.028,0.028,2.2,0xe0a030],[0,0.05,0.028,4,0x8ab43c],[0.002,0,0.078,1.2,0xb8301c]])toy('apple',7.44+du,0.915+dy,2.6+dv,a,1,{main:c});}/* a real bowl, apples in it */
+    add(parts,CY,7.5,0.99,3.15,0.06,0.15,0.06,0xd8d0c4);}
   // laundry: stacked washer/dryer in the alcove (plan u 5.3–6.2)
   {const u=5.66,v=0.78;box(u,v-0.33,6.33,v+0.33,0,1.78,WHITE);/* against the alcove's end wall, the doors facing its doorway */for(const y of [0.45,1.3]){add(parts,CY,u-0.005,y,v,0.22,0.01,0.22,0xc8ccd0,0,0,PI/2);add(parts,CY,u-0.01,y,v,0.16,0.01,0.16,0x2a3038,0,0,PI/2);}add(parts,BX,u-0.005,0.86,v,0.01,0.12,0.64,0xe0e4e8);add(lit,BX,u-0.012,0.86,v-0.2,0.004,0.03,0.1,0x60c0ff);
     add(parts,BX,5.0,1.5,0.4,0.9,0.03,0.3,0xf4f2ee);for(let k=0;k<3;k++)add(parts,BX,4.7+k*0.25,1.6,0.4,0.18,0.18,0.22,[0xe8e0d0,0x6a8aa0,0xc0a080][k]);}
@@ -2678,7 +2690,7 @@ function buildApartment(){
       add(parts,BX,0.3,1.55,v,0.1,0.7,0.6,WHITE);add(parts,BX,0.355,1.55,v,0.006,0.66,0.56,0xc8d4dc);add(lit,BX,0.36,1.93,v,0.02,0.03,0.5,0xd08a58);
       add(parts,CY,u+0.05,0.92,v+0.28,0.03,0.09,0.03,0x3a8ab0);add(parts,BX,u+0.05,0.88,v-0.28,0.06,0.025,0.09,0xf0e0c8);obbL(u,v,0.17,0.38,FY+0.87,FY+0.4);}
     // toilet against the left wall (plan u 0.25–1.15, v 2.7–3.3)
-    {const u=0.52,v=3.0,a=PI/2;/* (the toilet: homefurn.js) */obbL(u+0.05,v,0.3,0.22,FY+0.45,FY-0.02);add(parts,CY,1.2,0.75,3.42,0.01,0.12,0.01,CHROME,0,PI/2);add(parts,CY,1.2,0.75,3.4,0.055,0.1,0.055,WHITE,0,PI/2);}
+    {const u=0.52,v=3.0,a=PI/2;/* (the toilet: homefurn.js) */obbL(u+0.05,v,0.3,0.22,FY+0.45,FY-0.02);add(parts,CY,1.2,0.75,3.42,0.01,0.12,0.01,CHROME,0,PI/2);add(parts,ROLL,1.2,0.75,3.4,1,1,1,WHITE,0,PI/2);add(parts,BX,1.2-0.0545,0.7,3.4,0.0015,0.1,0.098,WHITE);}
     add(parts,TO,1.92,1.1,2.9,0.09,0.09,0.09,CHROME,PI/2);add(parts,BX,1.9,0.95,2.9,0.03,0.3,0.22,0xd8c8b0);add(parts,BX,1.2,0.03,2.2,0.55,0.01,0.8,0x6a8a9a);}
 
   // ================= BATH 2 (tub): u 7.88–9.6 (+ the jog to 10.46 from v 3.32), v 1.6–4.62 =================
@@ -2699,7 +2711,7 @@ function buildApartment(){
     add(parts,CY,9.45,0.75,1.65,0.03,0.08,0.03,CHROME,0,PI/2);add(parts,BX,9.45,0.68,1.73,0.03,0.025,0.14,CHROME);add(parts,CY,9.2,1.45,1.63,0.012,0.9,0.012,CHROME);add(parts,CY,9.2,1.7,1.67,0.04,0.12,0.04,CHROME,0,-0.5);add(parts,TOH,9.2,1.1,1.65,0.1,0.3,0.1,0x8a8e96,0,PI/2);
     add(parts,CY,8.74,2.1,2.33,0.012,1.7,0.012,CHROME,0,0,PI/2);for(let k=0;k<7;k++)add(parts,BX,9.4+k*0.02,1.35,2.33+(k%2?0.04:-0.03),0.06,1.5,0.012,0xe8e4dc);
     // toilet below the tub, facing into the room (plan u 8.68–9.29, v 2.6–3.2)
-    {const u=9.4,v=2.95,a=-PI/2;/* (the toilet: homefurn.js) */obbL(u-0.05,v,0.3,0.22,FY+0.45,FY-0.02);add(parts,CY,9.57,0.75,3.3,0.01,0.12,0.01,CHROME,0,PI/2,0);add(parts,CY,9.55,0.75,3.3,0.055,0.1,0.055,WHITE,0,0,PI/2);}
+    {const u=9.4,v=2.95,a=-PI/2;/* (the toilet: homefurn.js) */obbL(u-0.05,v,0.3,0.22,FY+0.45,FY-0.02);add(parts,CY,9.57,0.75,3.3,0.01,0.12,0.01,CHROME,0,PI/2,0);add(parts,ROLL,9.53,0.75,3.3,1,1,1,WHITE,0,0,PI/2);add(parts,BX,9.53,0.7,3.3+0.0545,0.098,0.1,0.0015,WHITE);}
     // vanity in the jog against the right wall (plan u 9.75–10.46, v 3.37–4.45), mirror + light
     {const u=10.25,v=3.95;add(parts,BX,u,0.45,v,0.38,0.82,0.75,GR);for(const y of [0.65,0.3]){add(parts,BX,u-0.195,y,v,0.01,0.3,0.72,GR2);add(parts,BX,u-0.205,y+0.08,v,0.012,0.012,0.28,BRASS);}
       add(parts,BX,u,0.875,v,0.42,0.04,0.78,WHITE);add(parts,BX,u-0.02,0.885,v,0.24,0.03,0.44,0xd8dcdc);add(parts,CY,u+0.13,0.97,v,0.015,0.16,0.015,CHROME);add(parts,BX,u+0.08,1.04,v,0.11,0.015,0.015,CHROME);
@@ -2717,8 +2729,7 @@ function buildApartment(){
   // looking toward the King window, the photos' left is high u (the studio doorway, the white sectional, the arc lamp) and their right
   // is low u (bar cart, tripod lamp, TV console, then the balcony door); the record shelf stands in front of the window
   {const OAK=0xc9a072,OAK2=0xb48a5a,RAT=0xd6b47a,CRM=0xeee8da,CRM2=0xe4ddcc,BLK=0x161618,TERRA=0xc0663e,LEAF=0x3f7a32,LEAF2=0x5a9a3a,LEAF3=0x2c5e26;
-    const DOME=new THREE.SphereGeometry(1,22,8,0,TAU,0,PI/2);
-    const SHADE=new THREE.CylinderGeometry(0.15,0.21,0.34,64,1,true);{const pa=SHADE.attributes.position;for(let k=0;k<pa.count;k++){const x=pa.getX(k),z=pa.getZ(k),a=Math.atan2(x,z),f=1+0.035*Math.cos(a*32);pa.setX(k,x*f);pa.setZ(k,z*f);}fastNormals(SHADE);}/* knife pleats all round */
+    const DOME=new THREE.SphereGeometry(1,48,20,0,TAU,0,PI/2);    const SHADE=new THREE.CylinderGeometry(0.15,0.21,0.34,64,1,true);{const pa=SHADE.attributes.position;for(let k=0;k<pa.count;k++){const x=pa.getX(k),z=pa.getZ(k),a=Math.atan2(x,z),f=1+0.035*Math.cos(a*32);pa.setX(k,x*f);pa.setZ(k,z*f);}fastNormals(SHADE);}/* knife pleats all round */
     const TRI=new THREE.BufferGeometry();TRI.setAttribute('position',new THREE.Float32BufferAttribute([-0.5,0,0,0.5,0,0,0,-1,0,0.5,0,0,-0.5,0,0,0,-1,0],3));fastNormals(TRI);
     // leaves, flat and two-sided, tip along +y: a split monstera, a holed adansonii ("monkey monstera"), a pothos heart
     const LG={};{const heart=()=>{const s=new THREE.Shape();s.moveTo(0,0);s.bezierCurveTo(0.34,-0.14,0.62,0.28,0.44,0.6);s.bezierCurveTo(0.32,0.8,0.1,0.94,0,1);s.bezierCurveTo(-0.1,0.94,-0.32,0.8,-0.44,0.6);s.bezierCurveTo(-0.62,0.28,-0.34,-0.14,0,0);return s;};
@@ -2750,9 +2761,9 @@ function buildApartment(){
     // the coffee table: light oak, a rattan shelf underneath; the pink textured vase, the laptop, a green glass bowl, a little pink plush
     {const u=5.35,v=7.85,hu=0.38,hv=0.52;add(woodL,BX,u,0.44,v,hu*2,0.04,hv*2,OAK);for(const su of [-1,1])for(const sv of [-1,1])add(woodL,BX,u+su*(hu-0.03),0.21,v+sv*(hv-0.03),0.045,0.42,0.045,OAK2);
       add(fabL,BX,u,0.12,v,hu*2-0.08,0.02,hv*2-0.08,RAT);for(let k=-6;k<=6;k++)add(parts,BX,u+k*0.05,0.132,v,0.006,0.004,hv*2-0.1,0xb8945a);obbL(u,v,hu,hv,FY+0.46,FY-0.02);
-      {const vg=new THREE.SphereGeometry(1,24,16);const pa=vg.attributes.position;for(let k=0;k<pa.count;k++){const x=pa.getX(k),y=pa.getY(k),z=pa.getZ(k),a=Math.atan2(x,z),f=1+0.06*Math.max(0,Math.sin(a*9))*Math.max(0,Math.sin(y*12));pa.setXYZ(k,x*f,y,z*f);}fastNormals(vg);add(parts,vg,u-0.05,0.58,v+0.1,0.085,0.12,0.085,0xd88a7c);}/* the textured vase */
+      {const vp=[[0,0],[0.05,0],[0.058,0.006],[0.074,0.04],[0.085,0.09],[0.086,0.125],[0.074,0.17],[0.052,0.205],[0.036,0.225],[0.033,0.24],[0.036,0.252],[0.042,0.26],[0.038,0.262],[0.031,0.252],[0.027,0.235],[0.02,0.2]].map(p=>new THREE.Vector2(p[0],p[1])),vc=new THREE.SplineCurve(vp.slice(2,13)),vg=new THREE.LatheGeometry([vp[0],vp[1],...vc.getPoints(44),...vp.slice(13)],96),pa=vg.attributes.position;for(let k=0;k<pa.count;k++){const x=pa.getX(k),y=pa.getY(k),z=pa.getZ(k),r=Math.hypot(x,z);if(r<0.045||y>0.215||y<0.012)continue;const f=1-0.028*(0.5-0.5*Math.cos(Math.atan2(x,z)*18))*Math.min(1,(0.215-y)/0.04);pa.setXYZ(k,x*f,y,z*f);}vg.computeVertexNormals();add(dbl,vg,u-0.05,0.46,v+0.1,1,1,1,0xd88a7c);}/* the textured vase */
       add(parts,CY,u-0.05,0.69,v+0.1,0.035,0.04,0.035,0xd08072);/* (no collider for the vase: up on the table Miko walks across, the things on it never stop her: 2026-12-05, the owner) */
-      add(parts,BX,u+0.15,0.141,v+0.02,0.3,0.014,0.22,0xc4c6cc,0.15);/* (the laptop, shut, on the shelf under it: up top is the chess board now, chess.js 2026-12-08) */add(parts,CY,u-0.2,0.485,v+0.35,0.08,0.04,0.08,0x7a9a3a);add(parts,SP,u+0.22,0.52,v+0.35,0.07,0.06,0.06,0xf0a8b8);add(parts,SP,u+0.22,0.59,v+0.35,0.05,0.045,0.045,0xf0a8b8);}
+      add(parts,BX,u+0.15,0.141,v+0.02,0.3,0.014,0.22,0xc4c6cc,0.15);/* (the laptop, shut, on the shelf under it: up top is the chess board now, chess.js 2026-12-08) */add(dbl,new THREE.LatheGeometry([[0,0.006],[0.034,0.006],[0.036,0],[0.042,0],[0.046,0.012],[0.07,0.026],[0.083,0.05],[0.08,0.05],[0.067,0.031],[0.04,0.016],[0,0.014]].map(p=>new THREE.Vector2(p[0],p[1])),48),u-0.2,0.462,v+0.35,1,1,1,0x7a9a3a);toy('bear',u+0.22,0.46,v+0.35,-PI/2-0.4,0.62,{main:0xf0a0b4,light:0xffdbe2,bow:0xffffff});/* the green bowl, the little pink plush: a bear */}
     /* the round jute rug: homefurn.js (braided, its own texture) */
     // the pine dining table pushed against the peninsula, its four chairs tucked in; a candle in the middle; the black dome pendant over it.
     // The whole set (colliders, candle, vase, pendant and its light all hang off u) slid 38 cm toward the peninsula's end, under its pothos,
@@ -2802,7 +2813,7 @@ function buildApartment(){
       for(let k=0;k<9;k++){const h=0.28-((k*3)%4)*0.02;add(parts,BX,u-hu+0.05+k*0.045,0.185+h/2,v,0.035,h,0.24,[0x8a2a2a,0x2a4a6a,0xd8c8a0,0x3a3a3a,0x6a8a4a][k%5]);}
       add(parts,BX,u+0.3,0.33,v,0.22,0.3,0.26,0x1c1c1e);add(parts,CY,u+0.3,0.33,v-0.133,0.06,0.005,0.06,0x3a3a3e,0,PI/2);
       for(let k=0;k<11;k++)add(parts,BX,u-hu+0.05+k*0.028,y1+0.15,v,0.02,0.3,0.3,[0xd8d0c0,0x2a2a2e,0xa83a2a,0x4a6a8a,0xd8b040,0x6a4a3a][k%6]);
-      add(parts,BX,u+0.02,y1+0.05,v,0.4,0.1,0.32,0xb8bcc2);add(parts,CY,u-0.02,y1+0.105,v,0.13,0.01,0.13,0x1a1a1a);add(parts,CY,u+0.15,y1+0.12,v-0.08,0.01,0.03,0.01,0xd0d0d0);
+      APT.deckAt=[u+0.02,y1,v];/* (2026-12-27, the owner: "make the vinyl record player more detailed") flatdeck.js, set down by homefurn.js */
       for(let k=0;k<5;k++){const r=0.065-Math.abs(k-2)*0.006;add(lit,SP,u+0.3,y1+0.04+k*0.05,v,r,0.032,r,0xffb070);}lamp(u+0.3,y1+0.2,v-0.1,0xff8a40,0.75,3.2,'#ffa060',0.35);/* the wavy lamp */
       /* the monstera on its moss pole, and the moon lamp beside it: flatglow.js */
       pot(u-0.42,y1+0.3,v,0.06,0.09,0x2a2a2e);plant(u-0.42,y1+0.38,v,7,0.1,0.06,LG.heart,[LEAF2,0x7ab04a],0.07);vines(u-0.42,y1+0.38,v,4,0.35,0.05,LG.heart,-PI/2);}
@@ -2813,9 +2824,7 @@ function buildApartment(){
       add(SHM,CY,bu,0.03,bv,0.17,0.06,0.17,0xe6e4e0);rod(SHC,bu,0.06,bv,bu,1.55,bv,0.014,CHROME);obbL(bu,bv,0.17,0.17,FY+0.08,FY-0.02);
       const p0=[bu,1.55,bv],p1=[bu-0.05,2.5,bv-0.1],p2=[5.75,2.05,8.75];let q=p0;for(let k=1;k<=10;k++){const t=k/10,a=(1-t)*(1-t),b=2*t*(1-t),c=t*t;const p=[a*p0[0]+b*p1[0]+c*p2[0],a*p0[1]+b*p1[1]+c*p2[1],a*p0[2]+b*p1[2]+c*p2[2]];rod(SHC,q[0],q[1],q[2],p[0],p[1],p[2],0.011,CHROME);q=p;}
       add(SHD,DOME,5.75,1.92,8.75,0.22,0.16,0.22,CHROME);add(lit,CY,5.75,1.925,8.75,0.2,0.008,0.2,0xff6080);lamp(5.75,1.8,8.75,0xff4a64,2.0,6.5,'#ff6a86',0.5);
-      const mu=bu-0.07,mv=bv-0.05,MK=0x8a4a22;add(fabL,SP,mu,1.28,mv,0.1,0.14,0.085,MK);add(fabL,SP,mu-0.02,1.47,mv,0.085,0.08,0.08,MK);add(fabL,SP,mu-0.08,1.45,mv,0.045,0.04,0.05,0xd8a070);add(fabL,SP,mu-0.02,1.47,mv+0.075,0.03,0.035,0.012,0xd8a070);add(fabL,SP,mu-0.02,1.47,mv-0.075,0.03,0.035,0.012,0xd8a070);
-      add(parts,SP,mu-0.095,1.48,mv+0.02,0.008,0.008,0.008,0x111111);add(parts,SP,mu-0.095,1.48,mv-0.02,0.008,0.008,0.008,0x111111);
-      for(const sd of [-1,1]){rod(fabL,mu,1.36,mv+sd*0.07,bu-0.01,1.62,bv+sd*0.02,0.025,MK);rod(fabL,mu,1.18,mv+sd*0.05,mu-0.03,0.95,mv+sd*0.08,0.028,MK);add(fabL,SP,mu-0.05,0.93,mv+sd*0.08,0.035,0.03,0.04,0xd8a070);add(fabL,SP,mu-0.01,1.52,mv+sd*0.07,0.03,0.03,0.025,0x6a3a1a);}}
+      toy('monkey',bu-0.0785,1.235,bv-0.0587,Math.atan2(-0.8,-0.6));}/* (2026-12-27, the owner: "update the 3d monkey hanging on the lamp in the apartment and make it look better") hung by one long arm, its hand, a foot and its tail round the pole: flatplush.js */
     // the pictures. Images: the user's own posters (assets/home, personal use only) and paintings cut from their photo of the wall
     const imgTex=(url,cr)=>{if(!hasMedia(url))return canvasTex(256,320,(q,w,h)=>{/* (the owner's own picture isn't on this copy: a quiet painted stand-in) */let sd=url.length*977;const rn=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};const gr=q.createLinearGradient(0,0,w,h);gr.addColorStop(0,['#2a3a5a','#5a2a2a','#2a4a3a'][url.length%3]);gr.addColorStop(1,'#e8dcc8');q.fillStyle=gr;q.fillRect(0,0,w,h);for(let i=0;i<7;i++){q.globalAlpha=0.35+rn()*0.4;q.fillStyle=['#e8b664','#c8402a','#f4efe6','#2a2a30','#6a8ab0'][i%5];q.beginPath();q.arc(rn()*w,rn()*h,10+rn()*w*0.25,0,Math.PI*2);q.fill();}q.globalAlpha=1;});
       const t=new THREE.TextureLoader().load(url);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;if(cr){const [x0,y0,x1,y1,W,H]=cr;t.repeat.set((x1-x0)/W,(y1-y0)/H);t.offset.set(x0/W,1-y1/H);}return t;};

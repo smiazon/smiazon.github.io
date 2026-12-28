@@ -1444,7 +1444,7 @@ function updateRealBand(dt, S, d) {
     const cd = Math.hypot(x - cx, y - cy, z - cz), bt = Math.abs(Math.sin(S.bp * PI)), sw = play ? Math.sin(S.tc * 0.5 + i * 1.7) * sway : 0, bob = play && !seat ? bt * 0.02 * e : 0;
     if (!b.show(x, y - bob, z, yaw + sw, Math.min(cd, 74), play && !seat ? 0.05 * e * bt : 0, 0)) continue;/* (cd held under 75 m: performers.js draws the instruments only that close) */
     if (cd < 150 && !FLAT) dressBand(rp, b, seat);/* (flat people: no 3D paint over the picture) */
-    if (rp.role === 'voc' && !seat && cd < 160) { b.hand(0, _hp); b.hand(2, _hh); _hh.x += Math.sin(yaw) * 0.09; _hh.z += Math.cos(yaw) * 0.09; _hh.y -= 0.06; _v.subVectors(_hh, _hp); const l = _v.length() || 1; _v.divideScalar(l);
+    if (rp.role === 'voc' && !seat && cd < 160) { b.hand(0, _hp); b.hand(2, _hh); _hh.x += Math.sin(yaw) * 0.22; _hh.z += Math.cos(yaw) * 0.22; _hh.y -= 0.2;/* (2026-12-27: the new, rounder heads) */ _v.subVectors(_hh, _hp); const l = _v.length() || 1; _v.divideScalar(l);
       _q.setFromUnitVectors(_up, _v); _p.copy(_hp).addScaledVector(_v, 0.13); micM.matrix.compose(_p, _q, _s.set(1.35, 1.35, 1.35)); micM.matrixWorldNeedsUpdate = true; micM.visible = true; } }
   ACC.end(); return true;
 }

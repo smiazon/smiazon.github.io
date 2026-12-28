@@ -58,7 +58,7 @@ export class Duck{
       if(this.st==='dabble'){want=0;pitch=Math.sin(t*1.3+this.ph)>0.3?1.2:0;}}/* bottoms up, now and then */
     this.sp=damp(this.sp,want,3,dt);const nx=this.pos.x+Math.sin(this.yaw)*this.sp*dt,nz=this.pos.z+Math.cos(this.yaw)*this.sp*dt;
     if(maskAt(nx,nz)===M.WATER){this.pos.x=nx;this.pos.z=nz;}else this.yaw+=dt*3;/* the bank turns them along it */
-    const wy=waterYAt(this.pos.x,this.pos.z),y=wy-0.12+Math.sin(t*1.7+this.ph)*0.012;
+    const wy=waterYAt(this.pos.x,this.pos.z),y=wy-0.055+Math.sin(t*1.7+this.ph)*0.012;
     const cd=Math.hypot(this.pos.x-camera.position.x,this.pos.z-camera.position.z);if(cd<70)this.bd.show(this.pos.x,y,this.pos.z,this.yaw,cd,pitch,Math.sin(t*1.3+this.ph)*0.05);else this.bd.hide();}
 }
 export function makeParkLife(list){list.push(new ChampLife());/* (the Champ-de-Mars lawn: its games, picnics and the film crowd, champlife.js) */for(let i=0;i<10;i++)list.push(new Squirrel());for(let i=0;i<5;i++){const m=new Duck();list.push(m);const n=Math.floor(R(0,3));for(let k=0;k<n;k++)list.push(new Duck(m));}}

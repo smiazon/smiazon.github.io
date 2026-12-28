@@ -176,6 +176,7 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
   // ---- ramps and rails
   const ramps = (L.ramps || []).map(makeRamp), rails = (L.rails || []).map(makeRail);
   ramps.forEach((q, i) => L.ramps[i][11] || near.ramp(q, pal[q.ci], pal2[q.ci], KIND[q.kind], i * 0.53 + 0.2, [pal[0], pal2[0], KIND[q.kind]]));
+  for (const q of ramps) if (q.hid === 2) q.hid = 0; // 2: drawn by the dressing, but walked on like any other
   rails.forEach((q) => near.rail(q, (p) => floorAt(boxes, ramps, p.x, p.y - 0.02, p.z), C('#dfe5f0'), C('#8b93a6')));
   // ---- washing: it moves, it hides you, and that is all it does
   let clothM = null;

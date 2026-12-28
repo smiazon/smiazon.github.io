@@ -197,7 +197,7 @@ function tick(now, dt) {
   }
 }
 requestAnimationFrame(loop);
-loadCovers(['tide', 'snow', 'wash', 'lock', 'depot', 'kilns', 'dive', 'whale', 'jacques', 'clock', 'silo', 'pool', 'ring', 'plaza']).then(() => { title(); warm(); });
+loadCovers(['tide', 'snow', 'wash', 'lock', 'depot', 'kilns', 'dive', 'whale', 'jacques', 'clock', 'silo', 'flat', 'pool', 'ring', 'plaza']).then(() => { title(); warm(); });
 
 // ---- the test hook: step it by hand, look at it, go anywhere ----
 window.__kc = Object.assign(game, { menu, sat, hudx, profile, page, title, finish, watch, unpack, pack, reel, show, contract, session, match, skateMap, skatePark, edit, playUnshot, skate, editor, unshot, parks, byId, pad, audio, ending: () => ending(last || {}) });

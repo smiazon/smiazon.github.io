@@ -6,6 +6,7 @@ import { canvas, rand, painting } from './art.js';
 import { fig } from './comic.js';
 import { buildPerson, gunHand, poser, fall, rise, YOU } from './people.js';
 import { skin } from './bake.js';
+import { buildRifle, buildNeedle, CAMO, camoMaterial } from './arms.js';
 
 const mat = (color, o = {}) => fig(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...o }));
 const steel = (o) => mat('#5a6072', { roughness: 0.3, metalness: 0.85, ...o });
@@ -72,11 +73,18 @@ function scope(g, y, z, len, body, glass) {
   add(g, new THREE.CircleGeometry(0.025, 22), glass, 0, y, z + len / 2 + 0.071);
 }
 
+const mirrored = (h) => { for (const m of h.children) { const g = m.geometry; g.scale(-1, 1, 1); for (const n of ['position', 'normal', 'color']) { const A = g.attributes[n].array; for (let i = 0; i < A.length; i += 9) for (let k = 0; k < 3; k++) { const t = A[i + k]; A[i + k] = A[i + 3 + k]; A[i + 3 + k] = t; } } } h.userData.side = 'L'; h.userData.wrist[0] *= -1; return h; }; // the left fist, closed round the knife
+const HOLDUP = new THREE.Matrix4().makeTranslation(0.008, 0.05, 0).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, 0.42, 0.5, 'YXZ'))).multiply(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0)));
+const under = (h) => { for (const m of h.children) m.geometry.applyMatrix4(HOLDUP); h.userData.wrist = new THREE.Vector3(...h.userData.wrist).applyMatrix4(HOLDUP).toArray(); return h; }; // the left hand under a long gun
 // All viewmodels point down -Z (away from the camera).
 export function buildWeapon(id, accent, wrap = 'plain', { hands = false, sleeve = '#39406b' } = {}) {
-  const g = new THREE.Group(), W = () => wrapMaterial(wrap, accent), ink = dark(), st = steel(), acc = mat(accent, { roughness: 0.35 });
+  const tint = typeof sleeve === 'string' ? { top: sleeve } : sleeve, g = new THREE.Group(), W = () => wrapMaterial(wrap, accent), ink = dark(), st = steel(), acc = mat(accent, { roughness: 0.35 });
   const glass = lensMat();
-  const L = hands && gunHand('L', { top: sleeve }), Rh = hands && gunHand('R', { top: sleeve });
+  const L = hands && (id === 'needle' ? mirrored(gunHand('R', tint, 'fist')) : under(mirrored(gunHand('R', tint, 'cradle')))), Rh = hands && gunHand('R', tint, 'index');
+  if (id === 'mural' || id === 'needle') { // the two made for the hand, in arms.js
+    const cw = CAMO[wrap] ? camoMaterial(wrap) : wrap === 'plain' ? (id === 'mural' ? camoMaterial('woods') : mat('#f1ead9', { roughness: 0.45 })) : W();
+    if (id === 'needle') return buildNeedle(cw, accent, { L, R: Rh, thin: !hands }); if (hands) return buildRifle(cw, { L, R: Rh });
+  }
   if (id === 'mural') {
     const w = W();
     add(g, rbox(0.062, 0.078, 0.36, 0.016), ink, 0, 0, -0.09);

@@ -1,6 +1,7 @@
 // The dances. A dance is a function of time and of the place somebody has in the group, so a whole team can do it together,
 // and the menu, a card and the pitch all draw the same thing. Steps only, no songs belong to them.
 import { ZERO, idlePose, extra } from './pose.js';
+import { JOYS } from './joy.js';
 const { sin, cos, PI, floor, abs, max, min } = Math, TAU = PI * 2, ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)), frac = (v) => v - floor(v), Z = (P) => Object.assign(P, ZERO), mix = (a, b, u) => a + (b - a) * u;
 /** goes through a list of values, one per beat, and gets there early in the beat like somebody who knows the steps */
 const step = (L, b, snap = 0.42) => { const i = floor(b), n = L.length, a = L[((i % n) + n) % n], c = L[(((i + 1) % n) + n) % n]; return mix(a, c, ease((frac(b) - (1 - snap)) / snap)); };
@@ -44,6 +45,16 @@ export const DANCES = {
   /** putting out a match with both feet */
   twist: { name: 'The twist', form: 'crowd', pose(P, t, i) { const b = beat(t) * 1.02 + i * 0.5, s = sin(b * PI), low = 0.5 + 0.5 * sin(b * PI / 8); Z(P); knees(P, 0.45 + 0.65 * low, 0.32 + 0.42 * low); P.hipLs = P.hipRs = 0.2; P.twist = s * 0.75; P.armL = 0.55 - s * 0.55; P.armR = 0.55 + s * 0.55; P.elbowL = P.elbowR = 1.25; P.armLs = P.armRs = 0.42; P.spine = 0.12 + 0.12 * low; P.tiltH = s * 0.14; return -s * 0.42; } },
   robot: { name: 'The robot', form: 'row', pose(P, t, i) { const b = beat(t) * 0.5 + (i % 2) * 0.5, S = (L) => step(L, b, 0.16); Z(P); P.armL = S([1.5, 0, 1.5, 0]); P.elbowL = S([0.05, 1.57, 1.57, 0.05]); P.armR = S([0, 1.5, 0, 1.5]); P.elbowR = S([1.57, 0.05, 0.05, 1.57]); P.armLs = P.armRs = 0.1; P.twist = S([0.35, -0.35, 0.35, -0.35]); P.tiltH = S([0.2, -0.2, 0, 0.14]); P.kneeL = S([0.1, 0.5, 0.1, 0.3]); P.kneeR = S([0.4, 0.1, 0.3, 0.1]); P.hipL = P.kneeL * 0.5; P.hipR = P.kneeR * 0.5; return 0; } },
+  /** sat down one behind the other, and all together on the oars */
+  boat: { name: 'The boat', form: 'boat', pose(P, t, i) { const b = ((t * 0.62) % 1 + 1) % 1, k = ease(min(1, t * 2.2)), q = b < 0.4 ? 1 - ease(b / 0.4) : ease((b - 0.4) / 0.6), arm = b < 0.4 ? ease((b - 0.2) / 0.2) : 1 - ease((b - 0.4) / 0.25); Z(P); P.hipL = P.hipR = (1.42 + 0.42 * q) * k; P.kneeL = P.kneeR = (0.28 + 1.0 * q) * k; P.hipLs = P.hipRs = 0.14; P.spine = (-0.32 + 0.72 * q) * k; P.armL = P.armR = (1.18 + 0.12 * q - 0.75 * arm) * k; P.elbowL = P.elbowR = 0.08 + 1.5 * arm * k; P.armLs = P.armRs = 0.06 + 0.24 * arm; P.head = -0.1 * q; P.footL = P.footR = -0.2; return 0; } },
+  /** the first one throws, the rest are the pins */
+  bowl: { name: 'Bowling', form: 'pins', pose(P, t, i) {
+    const c = 5.8, q = (t % c + c) % c, r = i > 3 ? 2 : i > 1 ? 1 : 0; Z(P); if (!i) { const back = ease(q / 0.55) * (1 - ease((q - 0.75) / 0.3)), go = ease((q - 0.75) / 0.3) * (1 - ease((q - 1.7) / 0.4)), up = ease((q - 2.1) / 0.3) * (1 - ease((q - 5.3) / 0.4)), h = abs(sin(q * 6.5)); P.armR = -1.15 * back + 1.75 * go + 2.7 * up; P.elbowR = 0.08 + 0.2 * up; P.armRs = 0.15 + 0.25 * up; P.armL = 0.5 * go + 2.7 * up; P.armLs = 0.3 + 0.9 * go; P.elbowL = 0.25; P.hipL = 0.16 + 0.5 * back + 0.95 * go; P.kneeL = 0.25 + 0.6 * back + 1.0 * go; P.hipR = 0.1 - 0.4 * go; P.kneeR = 0.2 + 0.35 * back + 0.85 * go; P.spine = 0.1 + 0.4 * back + 0.42 * go - 0.12 * up; P.head = -0.2 * go; P.hipLs = P.hipRs = 0.12; P.air = 0.07 * h * up; return PI * (1 - ease((q - 2.0) / 0.35)) + PI * ease((q - 5.3) / 0.45); }
+    const T0 = 1.45 + r * 0.16 + (i % 2) * 0.05, d = q - T0, f = ease(d / 0.34) * (1 - ease((q - 4.3 - r * 0.1) / 0.75)), s = i % 2 ? 1 : -1, thud = d > 0.3 ? Math.exp(-(d - 0.3) * 6) : 0, w = d < 0 ? sin(max(0, d + 0.5) * 24) * 0.03 : 0; P.armL = P.armR = 0; P.armLs = P.armRs = 0.03 + 1.1 * f; P.elbowL = P.elbowR = 0.04 + 0.3 * f; P.pitch = -1.42 * f; P.roll = w; P.hipL = (0.2 + 0.9 * thud) * f; P.hipR = (0.1 + 0.6 * thud) * f; P.kneeL = 0.1 + 0.4 * f; P.kneeR = 0.1 + 0.2 * f; P.hipLs = P.hipRs = 0.02 + 0.3 * f; P.spine = 0.12 * f; P.head = 0.2 * f; P.air = 0.22 * (d > 0 && d < 0.34 ? sin(d / 0.34 * PI) : 0); const g = q > 4.2 ? sin(min(1, max(0, (q - 4.2 - r * 0.1) / 0.85)) * PI) : 0; P.kneeL += 1.3 * g; P.kneeR += 1.1 * g; P.hipL += 1.0 * g; P.hipR += 0.8 * g; P.spine += 0.5 * g; return s * 0.35 * f; } },
+  /** taps of the heel, then the goggles */
+  heel: { name: 'Heel dance', form: 'v', pose: (P, t, i) => JOYS.heel.pose(P, (t + (i ? 0.02 : 0)) % 4) },
+  /** the scorer's big jump, everybody at once */
+  bigjump: { name: 'All together', form: 'wide', pose(P, t, i) { const c = 3.1, q = (t % c + c) % c; if (q < 0.4) { Z(P); const k = ease(q / 0.4); knees(P, 0.15 + 0.8 * k, 0.08 + 0.5 * k); P.spine = 0.35 * k; P.armL = P.armR = -0.8 * k; P.hipLs = P.hipRs = 0.14; return 0; } const s = JOYS.siu.pose(P, q + 0.32) / 2.5 * TAU, e = ease((q - 2.7) / 0.4); for (const k in P) if (typeof P[k] === 'number' && k !== 'spin') P[k] += ((k === 'armLs' || k === 'armRs' ? 0.15 : k === 'elbowL' || k === 'elbowR' ? 0.3 : k === 'kneeL' || k === 'kneeR' ? 0.15 : k === 'hipLs' || k === 'hipRs' ? 0.14 : 0) - P[k]) * e; return s; } },
 };
 export const DANCE_IDS = Object.keys(DANCES);
 /** the place of number i out of n in the group: metres to the right of the camera and away from it, and how he is turned */
@@ -51,7 +62,8 @@ export function spot(form, i, n) {
   const s = i % 2 ? 1 : -1, r = floor((i + 1) / 2);
   if (form === 'v') return [s * r * 1.15, r * 0.85, 0]; if (form === 'row') return [(i - (n - 1) / 2) * 1.0, (i % 2) * 0.25, 0];
   if (form === 'ring') { if (!i) return [0, 0, 0]; const a = PI + (i - 0.5) / (n - 1) * PI; return [cos(a) * 2.7, -sin(a) * 2.1 + 0.2, 0]; }
-  if (form === 'line') return [(i % 2 ? 0.9 : -0.9) + (i > 3 ? 1.8 : 0), floor(i / 2) * 0.8, -PI / 2]; if (form === 'conga') return [i * 0.86 - n * 0.35, 0, -PI / 2];
+  if (form === 'boat') return [i * 1.06 - (n - 1) * 0.53, 0, -PI / 2]; if (form === 'pins') { if (!i) return [-1.3, -0.7, 0.35]; const w = i > 3 ? 3 : i > 1 ? 2 : 1, k = i - (i > 3 ? 4 : i > 1 ? 2 : 1); return [0.55 + (k - (w - 1) / 2) * 1.05, 1.9 + (w - 1) * 0.95, 0]; }
+  if (form === 'wide') return [(i - (n - 1) / 2) * 1.2, (i % 2) * 1.0, 0]; if (form === 'line') return [(i % 2 ? 0.9 : -0.9) + (i > 3 ? 1.8 : 0), floor(i / 2) * 0.8, -PI / 2]; if (form === 'conga') return [i * 0.86 - n * 0.35, 0, -PI / 2];
   return i ? [s * (0.3 + r * 1.12), 0.45 + (r % 2) * 0.75, s * 0.12] : [0, 0, 0];
 }
 // arms have weight: the shoulder follows the dance a moment late, the forearm later still, and it swings past and settles

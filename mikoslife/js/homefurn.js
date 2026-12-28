@@ -14,6 +14,8 @@ import { THREE, PI, TAU, mat, addObb, addLight, TERR, NOFILT } from './core.js';
 import { APT } from './world.js';
 import { mergeParts } from './boats.js';
 import { FL, fabricMat, mergeFab, cushion, pillow, tube, channel, sheetOver } from './fabric.js';/* (2026-12-21, the owner: "boucle texture on the sofa and bed" / "sheen shader on the sofa and bed too") the cloth's weaves and relief */
+import { deck } from './flatdeck.js';
+import { put as toy, toysInto } from './flatplush.js';/* (2026-12-27) the soft toys, ducks, piggy bank: sculpted */
 import { shineList, shineBuild, SH as SHK, WEAR } from './flatprobe.js';/* (2026-12-21, the owner: "microfacet shading on the leather highlights. (maybe the drum chair and office chairs)") the leather's own shine: flatprobe.js */
 
 // the flat's own materials (a copy of world.js's patMat: same shader, same program cache key, so the programs are shared, not recompiled)
@@ -57,6 +59,11 @@ function mergeUV(L) { let n = 0; const gs = L.map(p => { const q = p.g.index ? p
     for (let k = 0; k < pa.count; k++, o++) { v.fromBufferAttribute(pa, k).applyMatrix4(p.m).toArray(P, o * 3); v.fromBufferAttribute(na, k).applyMatrix3(nm).normalize().toArray(N, o * 3); U[o * 2] = ua.getX(k); U[o * 2 + 1] = ua.getY(k); } });
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(U, 2)); out.computeBoundingSphere(); return out; }
 // the pothos leaf: a heart, tip along +y (the living room's own shape, a little coarser: there are ~700 of them)
+/* (2026-12-27, the owner: "choppy low rez 3d models ... that arent refined") a ball or a cylinder gets corners by its size: a bulb keeps 14, a pot or a lampshade 40 */
+const FINE = new Map(), SPM = new THREE.SphereGeometry(1, 24, 16), SPL = new THREE.SphereGeometry(1, 36, 24);
+function fine(geo, su, sy, sv) { const r = Math.max(su, sv); if (geo === SP) { const q = Math.max(r, sy); return q < 0.014 ? geo : q < 0.05 ? SPM : SPL; }
+  if (r < 0.012 || !FINE.has(geo)) return geo; return FINE.get(geo); }
+for (const [g, a] of [[CY, [1, 1, 1, 40]], [CY8, [1, 1, 1, 24]], [LEG, [1, 0.6, 1, 24]], [POT, [1, 0.74, 1, 40]], [SHD, [0.82, 1, 1, 48, 1, true]], [CONE, [0.3, 1, 1, 40, 1, true]], [CYM, [0.07, 1, 1, 48]]]) FINE.set(g, new THREE.CylinderGeometry(...a));
 const HEART = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.34, -0.14, 0.62, 0.28, 0.44, 0.6); s.bezierCurveTo(0.32, 0.8, 0.1, 0.94, 0, 1); s.bezierCurveTo(-0.1, 0.94, -0.32, 0.8, -0.44, 0.6); s.bezierCurveTo(-0.62, 0.28, -0.34, -0.14, 0, 0); return new THREE.ShapeGeometry(s, 5); })();
 
 /* (2026-12-21) cloth: its weaves, sheen and relief are fabric.js's now (the canvas weaves that were here: gone). cr: the old dice, still the leaves' */
@@ -67,7 +74,7 @@ export function furnish() {
   const g = APT.group, FY = APT.fy, ROT = g.rotation.y, cR = Math.cos(ROT), sR = Math.sin(ROT), ox = g.position.x, oz = g.position.z;
   const WR = (u, v) => [ox + u * cR + v * sR, oz - u * sR + v * cR];
   const parts = [], woodL = [], fabL = [], dbl = [], plantS = [], lit = [], glw = [], pcl = [], LV = [], BC = [], LN = [], KN = [], TY = [];/* BC LN KN TY: cloth with its weave on (boucle, linen, knit, terry: cloth() below) *//* pcl: glazed porcelain and gloss paint *//* glw: little bulbs, flames, screens at full brightness */
-  const add = (L, geo, u, y, v, su, sy, sv, c, ry = 0, rx = 0, rz = 0) => L.push({ g: geo, m: mat(u, FY + y, v, rx, ry, rz, su, sy, sv), c });
+  const add = (L, geo, u, y, v, su, sy, sv, c, ry = 0, rx = 0, rz = 0) => L.push({ g: fine(geo, su, sy, sv), m: mat(u, FY + y, v, rx, ry, rz, su, sy, sv), c });
   const rod = (L, u0, y0, v0, u1, y1, v1, r, c, geo = CY8) => { const du = u1 - u0, dy = y1 - y0, dv = v1 - v0, l = Math.hypot(du, dy, dv) || 1e-3; add(L, geo, (u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2, r, l, r, c, 0, Math.atan2(dv, dy), -Math.asin(du / l)); };
   // a piece at a local offset (lx to its left, lz forward) from an anchor facing angle a (forward = (sin a, cos a) in u,v)
   const at = (u, v, a, lx, lz) => [u + lx * Math.cos(a) + lz * Math.sin(a), v - lx * Math.sin(a) + lz * Math.cos(a)];
@@ -101,19 +108,6 @@ export function furnish() {
   // hung from the ceiling on three cords
   const hanger = (u, y, v, vines) => { for (let k = 0; k < 3; k++) { const a = k * TAU / 3; rod(parts, u + Math.sin(a) * 0.09, y + 0.12, v + Math.cos(a) * 0.09, u, 2.72, v, 0.004, 0xe8dcc4); } add(parts, CY, u, 2.735, v, 0.03, 0.03, 0.03, 0xf0ece4);
     pothos(u, y, v, 0.1, 0.13, 0xf2eee6, vines, 7); };
-  // a plush: a few rounded parts, button eyes (kind: bear, bunny, elephant, duck)
-  const plush = (kind, u, v, y, a, s = 1) => { const p = (geo, lx, ly, lz, sx, sy, sz, c, L = fabL, rx = 0, rz = 0) => P(L, geo, u, v, a, lx * s, lz * s, y + ly * s, sx * s, sy * s, sz * s, c, rx, rz);
-    const eyes = (ly, lz, dx, r = 0.011) => { for (const e of [-1, 1]) { p(SP, e * dx, ly, lz, r, r, r * 0.6, 0x141414, parts); p(SP, e * dx + r * 0.3, ly + r * 0.35, lz + r * 0.5, r * 0.3, r * 0.3, r * 0.2, 0xffffff, parts); } };
-    if (kind === 'bear') { const B = 0x9a6a42, LT = 0xd8b48a; p(SP, 0, 0.085, 0, 0.075, 0.085, 0.065, B); p(SP, 0, 0.08, 0.03, 0.05, 0.058, 0.04, LT); p(SP, 0, 0.205, 0.01, 0.065, 0.06, 0.058, B);
-      for (const e of [-1, 1]) { p(SP, e * 0.048, 0.255, 0, 0.024, 0.024, 0.014, B); p(SP, e * 0.048, 0.255, 0.007, 0.014, 0.014, 0.01, LT); p(SP, e * 0.07, 0.1, 0.02, 0.024, 0.045, 0.024, B, fabL, 0, e * 0.4); p(SP, e * 0.042, 0.03, 0.05, 0.03, 0.028, 0.048, B); p(SP, e * 0.042, 0.03, 0.096, 0.018, 0.018, 0.006, LT); p(SP, e * 0.017, 0.148, 0.052, 0.016, 0.012, 0.01, 0xc83a3a); }
-      p(SP, 0, 0.19, 0.055, 0.03, 0.022, 0.022, LT); p(SP, 0, 0.198, 0.076, 0.011, 0.008, 0.007, 0x241a14, parts); eyes(0.218, 0.054, 0.024); }
-    else if (kind === 'bunny') { const C = 0xefe6dc, PK = 0xf2b0c0; p(SP, 0, 0.075, 0, 0.062, 0.075, 0.058, C); p(SP, 0, 0.18, 0.005, 0.055, 0.052, 0.05, C);
-      for (const e of [-1, 1]) { p(SP, e * 0.024, 0.28, -0.005, 0.017, 0.07, 0.01, C, fabL, 0, -e * 0.15); p(SP, e * 0.024, 0.28, 0.003, 0.009, 0.055, 0.006, PK, fabL, 0, -e * 0.15); p(SP, e * 0.035, 0.02, 0.05, 0.025, 0.02, 0.045, C); p(SP, e * 0.055, 0.1, 0.03, 0.02, 0.038, 0.02, C, fabL, 0, e * 0.3); p(SP, e * 0.03, 0.165, 0.042, 0.012, 0.008, 0.006, 0xf6c6d0); }
-      p(SP, 0, 0.176, 0.052, 0.01, 0.007, 0.006, PK); p(SP, 0, 0.06, -0.06, 0.025, 0.025, 0.025, 0xffffff); eyes(0.192, 0.044, 0.022); }
-    else if (kind === 'elephant') { const E = 0x9aa8bc; p(SP, 0, 0.075, 0, 0.08, 0.075, 0.07, E); p(SP, 0, 0.17, 0.02, 0.06, 0.058, 0.058, E);
-      for (const e of [-1, 1]) { p(SP, e * 0.068, 0.18, 0.005, 0.05, 0.055, 0.012, E, fabL, 0, e * 0.2); p(SP, e * 0.066, 0.178, 0.014, 0.034, 0.04, 0.006, 0xf0c0c8); p(CY, e * 0.045, 0.025, 0.05, 0.022, 0.05, 0.022, E); }
-      p(SP, 0, 0.15, 0.072, 0.02, 0.022, 0.02, E); p(SP, 0, 0.12, 0.088, 0.017, 0.02, 0.017, E); p(SP, 0, 0.095, 0.095, 0.015, 0.015, 0.015, E); eyes(0.19, 0.056, 0.028); }
-    else { const Y = 0xf2d040; p(SP, 0, 0.04, 0, 0.05, 0.04, 0.065, Y); p(SP, 0, 0.1, 0.03, 0.036, 0.036, 0.036, Y); p(SP, 0, 0.095, 0.067, 0.018, 0.008, 0.02, 0xf08a20); p(SP, 0, 0.06, -0.06, 0.02, 0.014, 0.02, Y, fabL, -0.6); eyes(0.112, 0.054, 0.018, 0.008); } };
   // an additive glow on a wall or in the air: a radial gradient (stops [t, css colour]), never lit, never writing depth
   const glowTex = stops => { const c = document.createElement('canvas'); c.width = c.height = 256; const q = c.getContext('2d'), gr = q.createRadialGradient(128, 128, 0, 128, 128, 128); for (const [t, s] of stops) gr.addColorStop(t, s); q.fillStyle = gr; q.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const glowMat = (map, o = 1) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
@@ -160,7 +154,7 @@ export function furnish() {
       add(woodL, rbox(0.44, H - 0.08, w, 0.015), u, 0.06 + (H - 0.08) / 2, v, 1, 1, 1, DR); add(woodL, rbox(0.46, 0.03, w + 0.02, 0.01), u + 0.005, H - 0.005, v, 1, 1, 1, DR2); add(woodL, BX, u, 0.03, v, 0.4, 0.06, w - 0.04, DR2);
       for (let s = v0 + 0.03; s < v1 - 0.02; s += 0.034) add(woodL, CY8, u + 0.22, 0.58, s, 0.013, H - 0.16, 0.013, DR2);
       for (const y of [0.42, 0.77]) add(parts, BX, u + 0.236, y, v, 0.004, 0.008, w - 0.04, 0x8a7a64);
-      const y = H; plush('bear', 0.46, 4.99, y, PI / 2 + 0.25); plush('duck', 0.6, 5.17, y, PI / 2 + 0.5, 0.9); plush('bunny', 0.45, 5.34, y, PI / 2 - 0.08); plush('elephant', 0.45, 5.57, y, PI / 2 - 0.3);
+      const y = H; toy('bear', 0.45, y, 4.97, PI / 2 + 0.25); toy('duckling', 0.55, y, 5.17, PI / 2 + 0.4, 0.8); toy('bunny', 0.44, y, 5.36, PI / 2 - 0.08); toy('elephant', 0.45, y, 5.58, PI / 2 - 0.3);
       col(u, v, 0.23, w / 2, 1.6); }
     // the floating shelf over the dresser and the right-hand table: a plant with long upright leaves, a candle — and the orange globe, a
     // little world glowing amber over Miko's ramp (it turns, slowly; no light of its own, just its glow on the wall)
@@ -242,7 +236,7 @@ export function furnish() {
   {const su = 10.37, sy = 1.58, sv = 6.3; add(parts, BX, su, sy, sv, 0.2, 0.012, 0.46, 0x3a3230);
     for (let k = 0; k <= 10; k++) add(parts, BX, su - 0.1, sy + 0.04, sv - 0.23 + k * 0.046, 0.004, 0.08, 0.004, BLK); add(parts, BX, su - 0.1, sy + 0.08, sv, 0.005, 0.005, 0.46, BLK);
     for (let k = 0; k < 6; k++) add(parts, BX, 10.465, sy - 0.12 + k * 0.06, sv, 0.004, 0.004, 0.46, BLK); for (let k = 0; k <= 6; k++) add(parts, BX, 10.465, sy + 0.03, sv - 0.23 + k * 0.077, 0.004, 0.36, 0.004, BLK);/* the grid it hangs on */
-    plush('bunny', su, sv - 0.12, sy + 0.006, -PI / 2 + 0.3, 0.95); pothos(su, sy + 0.006, sv + 0.12, 0.055, 0.085, TERRA, [[-PI / 2, 0.08, 0.05, 0.4], [-PI / 2 + 0.5, 0.06, 0.05, 0.28], [-PI / 2 - 0.4, 0.08, 0.04, 0.5], [0, 0.08, 0.03, 0.2]], 7, 0.055); }
+    toy('bunny', su, sy + 0.006, sv - 0.12, -PI / 2 + 0.3, 0.95, { main: 0xd9c3a8, belly: 0xfaf0e2 }); pothos(su, sy + 0.006, sv + 0.12, 0.055, 0.085, TERRA, [[-PI / 2, 0.08, 0.05, 0.4], [-PI / 2 + 0.5, 0.06, 0.05, 0.28], [-PI / 2 - 0.4, 0.08, 0.04, 0.5], [0, 0.08, 0.03, 0.2]], 7, 0.055); }
   // --- Miko's pink bed, between the keyboard and the drums: an oval bolster bed on the floor, a fat round padded rim all the way round, a soft
   // cushion sunk inside it, piping where the rim meets the base, a knit blanket rolled up on the back of the rim, his bone beside it (X: curl up in it)
   // (it was a thin ring with the cushion poking out through it and a heap of flat blobs piled over the lot: Miko lay on the blobs)
@@ -252,8 +246,7 @@ export function furnish() {
     add(parts, TO_(), u, 0.03, v, ru + 0.075, rv + 0.075, 0.12, 0xc85a86, 0, PI / 2);/* the piping round the bottom */
     add(BC, SP, u, 0.058, v, ru - 0.072, 0.05, rv - 0.074, PK3);/* the cushion, puffed, a little below the rim's top */
     for (const [du, dv, sx, sz] of [[0.04, 0.03, 0.1, 0.1], [-0.05, -0.04, 0.09, 0.11], [0.03, -0.06, 0.08, 0.08]]) add(BC, SP, u + du, 0.07, v + dv, sx, 0.035, sz, 0xf8bcd0);/* its soft lumps */
-    for (const [du, dv, y, sx, sz, a] of [[ru - 0.01, 0.04, 0.2, 0.055, 0.19, 0.1], [ru - 0.04, -0.13, 0.185, 0.05, 0.07, 0.9]]) add(KN, SP, u + du, y, v + dv, sx, 0.05, sz, 0xf6d6e2, a);/* a knit blanket rolled up on the back of the rim, its end tucked in */
-    rod(parts, 9.55, 0.03, 7.55, 9.67, 0.03, 7.6, 0.012, 0xf4efe4); for (const [bu, bv] of [[9.55, 7.55], [9.67, 7.6]]) for (const e of [-1, 1]) add(parts, SP, bu + e * 0.012, 0.032, bv - e * 0.02, 0.016, 0.016, 0.016, 0xf4efe4);
+    toy('blanket', u, 0, v); toy('bone', 9.61, 0.006, 7.575, -0.39);/* a knit blanket folded over the back of the rim, and the bone */
     FURN.dog = [u, v, ru * 1.15, rv * 1.15]; col(u, v, 0.3, 0.32, 0.1); }
   // --- the drum kit in the window corner, right of the map, facing into the corner (the drummer's back to the room), after the owner's
   // references (a stadium hybrid kit): glossy psychedelic-wrapped shells — kick, snare, one rack tom, two floor toms — white coated heads,
@@ -407,7 +400,7 @@ export function furnish() {
       const cols = ['#f0a0b8', '#5ac8c0', '#f2c628', '#8a9af0', '#e8784a', '#7ac860']; for (let r = 0; r < 6; r++) { q.fillStyle = cols[r]; q.fillRect(4, 18 + r * 20, 30, 14); for (let x = 44; x < 250;) { const w = 16 + rn() * 46; if (rn() < 0.75) { q.globalAlpha = 0.85; q.fillRect(x, 18 + r * 20, w - 3, 16); q.globalAlpha = 0.5; q.fillStyle = '#000'; for (let k = 0; k < 6; k++) q.fillRect(x + 2 + rn() * (w - 8), 22 + r * 20 + rn() * 8, 3, 2); q.fillStyle = cols[r]; q.globalAlpha = 1; } x += w; } }
       q.fillStyle = '#fff'; q.fillRect(150, 12, 1.5, 132);/* the playhead */ const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.31), new THREE.MeshBasicMaterial({ map: t, color: 0xb8b8b8 })); m.position.set(7.2935, FY + 1.1, 8.95); m.rotation.y = PI / 2; g.add(m); }
-    add(parts, rbox(0.14, 0.018, 0.42, 0.005), 7.6, Y + 0.009, 8.95, 1, 1, 1, 0xe8e8ea); for (let r = 0; r < 4; r++) add(parts, BX, 7.65 - r * 0.03, Y + 0.019, 8.95, 0.022, 0.003, 0.38, 0xc8c8cc); add(parts, SP, 7.62, Y + 0.009, 9.25, 0.034, 0.014, 0.022, 0xe8e8ea);
+    add(parts, rbox(0.14, 0.018, 0.42, 0.005), 7.6, Y + 0.009, 8.95, 1, 1, 1, 0xe8e8ea); for (let r = 0; r < 4; r++) add(parts, BX, 7.65 - r * 0.03, Y + 0.019, 8.95, 0.022, 0.003, 0.38, 0xc8c8cc); toy('mouse', 7.62, Y, 9.24, -PI / 2, 0.8);
     for (const sv of [8.58, 9.3]) { add(woodL, rbox(0.15, 0.22, 0.13, 0.01), 7.3, 0.87, sv, 1, 1, 1, 0x2a2420); add(parts, CY, 7.376, 0.84, sv, 0.04, 0.004, 0.04, 0x3a3a3e, 0, 0, PI / 2); add(parts, CY, 7.376, 0.93, sv, 0.018, 0.004, 0.018, 0x3a3a3e, 0, 0, PI / 2); }
     add(parts, TO_(), 7.3, 1.04, 9.3, 0.07, 0.07, 0.12, BLK, PI / 2); for (const e of [-1, 1]) add(fabL, rbox(0.03, 0.06, 0.06, 0.02), 7.3, 0.99, 9.3 + e * 0.07, 1, 1, 1, BLK);
     pothos(7.33, Y, 9.43, 0.06, 0.09, 0xe8e4d8, [[PI / 2, 0.36, 0.05, 0.42], [PI / 2 + 0.4, 0.3, 0.05, 0.3], [0, 0.04, 0.05, 0.62], [0.4, 0.05, 0.06, 0.4]], 7, 0.055);
@@ -421,7 +414,7 @@ export function furnish() {
   // --- the low cube shelf in the window corner: the pink piggy bank and the white globe lamp in its top row, plants on top
   {const u0 = 7.22, u1 = 7.92, v0 = 9.6, v1 = 9.94, uc = (u0 + u1) / 2, vc = (v0 + v1) / 2, H = 0.92, SC = 0xb88a58, SC2 = 0xa47a4a;
     for (const y of [0.04, H / 2, H]) add(woodL, BX, uc, y, vc, u1 - u0, 0.025, v1 - v0, SC); for (const u of [u0 + 0.012, uc, u1 - 0.012]) add(woodL, BX, u, H / 2 + 0.02, vc, 0.025, H - 0.02, v1 - v0, SC2); add(woodL, BX, uc, H / 2 + 0.02, v1 - 0.006, u1 - u0, H - 0.02, 0.012, SC2);
-    {const pu = 7.4, py = H / 2 + 0.013, pv = vc - 0.02, PK = 0xf4a4b8; add(parts, SP, pu, py + 0.09, pv, 0.075, 0.068, 0.095, PK); add(parts, CY, pu, py + 0.09, pv - 0.095, 0.03, 0.02, 0.026, 0xf08ca4, 0, PI / 2); for (const e of [-1, 1]) { add(parts, SP, pu + e * 0.012, py + 0.092, pv - 0.106, 0.005, 0.007, 0.003, 0x8a4a5a); add(parts, PYR, pu + e * 0.04, py + 0.16, pv - 0.05, 0.02, 0.03, 0.012, PK); for (const b of [-1, 1]) add(parts, CY, pu + e * 0.04, py + 0.02, pv + b * 0.05, 0.016, 0.04, 0.016, PK); add(parts, SP, pu + e * 0.035, py + 0.115, pv - 0.08, 0.008, 0.008, 0.006, 0x1a1a1a); } add(parts, BX, pu, py + 0.158, pv, 0.03, 0.002, 0.004, 0x5a2a3a);/* the coin slot */ }
+    toy('piggy', 7.4, H / 2 + 0.013, vc - 0.03, PI + 0.35);
     add(woodL, CY, 7.74, H / 2 + 0.03, vc, 0.06, 0.03, 0.06, OAK); add(glw, SP, 7.74, H / 2 + 0.13, vc, 0.085, 0.085, 0.085, 0xfff6ea);
     pothos(7.4, H + 0.013, vc - 0.02, 0.07, 0.1, 0xf2eee6, [[PI, 0.1, 0.06, 0.5], [PI / 2, 0.15, 0.05, 0.4], [PI + 0.6, 0.08, 0.05, 0.3]], 8); pothos(7.78, H + 0.013, vc, 0.06, 0.12, TERRA, [[PI, 0.08, 0.05, 0.35], [PI / 2 + 0.3, 0.12, 0.05, 0.6]], 7);
     col(uc, vc, (u1 - u0) / 2, (v1 - v0) / 2, 1.05); }
@@ -965,6 +958,10 @@ export function furnish() {
   hanger(4.3, 2.05, 5.0, [[0.4, 0, 0.1, 0.45], [1.6, 0, 0.12, 0.55], [2.9, 0, 0.1, 0.38], [4.2, 0, 0.12, 0.5]]);
   hanger(2.95, 2.0, 8.0, [[0.2, 0, 0.1, 0.5], [1.4, 0, 0.12, 0.4], [2.6, 0, 0.1, 0.58], [3.9, 0, 0.12, 0.42], [5.2, 0, 0.1, 0.35]]);
 
+  // (2026-12-27) the counter by the hood: a pothos where a green ball stood, spoons in the crock (world.js)
+  pothos(7.46, 0.915, 2.93, 0.055, 0.085, TERRA, [[-PI / 2, 0.06, 0.04, 0.0], [PI, 0.07, 0.04, 0.0]], 8, 0.05);
+  for (const [du, dv, a, c, w] of [[-0.02, 0.01, -0.12, 0xc9a072, 1], [0.022, 0.018, 0.14, 0xb48a5a, 0.8], [0.004, -0.024, 0.04, 0x3a3a3e, 1.1]]) { rod(woodL, 7.5 + du * 0.4, 0.94, 3.15 + dv, 7.5 + du + a * 0.25, 1.17, 3.15 + dv * 1.8, 0.0055, c); add(woodL, SP, 7.5 + du + a * 0.27, 1.195, 3.15 + dv * 1.85, 0.021 * w, 0.032, 0.008, c, 0.6); }
+
   // ================= the bathrooms, made cosy: warm fairy lights round each mirror and along a shelf, candles, rolled and hung towels,
   // a round rug, a laundry basket, a framed print, soap and a pump bottle, toothbrushes in the cup, a snake plant, rubber ducks and
   // foam in the tub. All of it small and still: merged into the flat's own lists, one soft lamp a room
@@ -979,10 +976,6 @@ export function furnish() {
     const glassCandle = (u, y, v) => { add(pcl, CY, u, y + 0.035, v, 0.028, 0.07, 0.028, 0xd8b890); add(parts, CY, u, y + 0.066, v, 0.024, 0.004, 0.024, 0xf6e8c8); add(glw, SP, u, y + 0.082, v, 0.0045, 0.011, 0.0045, 0xffc060); halo(0.14, u, y + 0.08, v, 0xffa040); };
     // a towel rolled up, lying along v; or stacked
     const roll = (u, y, v, c, len = 0.2, r = 0.045, alongU = false) => { const rx = alongU ? 0 : PI / 2, rz = alongU ? PI / 2 : 0; add(TY, CY, u, y + r, v, r, len, r, c, 0, rx, rz); for (const e of [-1, 1]) add(fabL, CY, u + (alongU ? e * (len / 2 + 0.001) : 0), y + r, v + (alongU ? 0 : e * (len / 2 + 0.001)), r * 0.55, 0.003, r * 0.55, 0xffffff, 0, rx, rz); };
-    // a rubber duck, bill toward yaw a
-    const duck = (u, y, v, a, sc = 1) => { const p = (geo, lx, ly, lz, sx, sy, sz, c, L = pcl) => P(L, geo, u, v, a, lx * sc, lz * sc, y + ly * sc, sx * sc, sy * sc, sz * sc, c);
-      p(SP, 0, 0.028, 0, 0.034, 0.028, 0.045, 0xf6d030); p(SP, 0, 0.066, 0.02, 0.024, 0.024, 0.024, 0xf6d030); p(SP, 0, 0.062, 0.046, 0.012, 0.006, 0.014, 0xf08a20); p(SP, 0, 0.04, -0.042, 0.014, 0.012, 0.016, 0xf6d030);
-      for (const e of [-1, 1]) { p(SP, e * 0.012, 0.073, 0.036, 0.004, 0.005, 0.003, 0x141414, parts); p(SP, e * 0.03, 0.03, -0.004, 0.008, 0.016, 0.026, 0xeec428); } };
     // a pump bottle and a plain one
     const pump = (u, y, v, c, h = 0.12) => { add(pcl, CY, u, y + h / 2, v, 0.024, h, 0.024, c); add(parts, CY, u, y + h + 0.008, v, 0.012, 0.016, 0.012, 0x1e1e20); add(parts, CY8, u, y + h + 0.03, v, 0.003, 0.03, 0.003, 0x1e1e20); add(parts, BX, u, y + h + 0.045, v + 0.012, 0.012, 0.007, 0.034, 0x1e1e20); };
     const bottle = (u, y, v, c, h = 0.13, r = 0.022) => { add(pcl, CY, u, y + h / 2, v, r, h, r, c); add(parts, CY, u, y + h + 0.01, v, r * 0.5, 0.02, r * 0.5, 0xf4f0e8); };
@@ -1013,7 +1006,7 @@ export function furnish() {
     roll(0.325, 1.33, 2.82, PINK, 0.125, 0.045, true); roll(0.325, 1.33, 2.915, CREAM, 0.125, 0.045, true); roll(0.325, 1.408, 2.8675, SAGE, 0.125, 0.045, true);/* three rolled towels, stacked (ends toward the room) */
     glassCandle(0.33, 1.33, 3.1); pothos(0.33, 1.33, 3.23, 0.04, 0.065, TERRA, [[PI / 2, 0.03, 0.04, 0.22], [PI / 2 - 0.5, 0.03, 0.04, 0.14]], 5, 0.045);
     print(0.26, 1.74, 3.0, 1, 0);
-    basket(1.72, 3.19); rug(1.32, 3.0, 0.26, PINK, CREAM); duck(0.32, 0.813, 3.11, PI / 2 - 0.4, 0.8);/* (the duck: on the toilet's tank) */
+    basket(1.72, 3.19); rug(1.32, 3.0, 0.26, PINK, CREAM); toy('rubber', 0.32, 0.812, 3.11, PI / 2 - 0.4, 0.95);/* (the duck: on the toilet's tank) */
     lamp(0.8, 1.5, 2.6, 0xffc890, 0.7, 3.0).p = 2;/* the warmth of all those little bulbs, by the mirror and the shelf */
 
     // ---- bath 2 (the tub room): the tub along the top wall, the vanity and mirror in the jog, the toilet on the right wall
@@ -1025,7 +1018,7 @@ export function furnish() {
     bottle(8.14, 1.31, 1.68, 0xe8b0a0); bottle(8.21, 1.31, 1.67, 0x8ab8c8, 0.1); pump(8.3, 1.31, 1.68, 0xf2eee6, 0.11); glassCandle(8.52, 1.31, 1.68); roll(8.68, 1.31, 1.68, SAGE, 0.12, 0.04);
     pothos(8.86, 1.31, 1.68, 0.04, 0.065, 0xf2eee6, [[0, 0.03, 0.04, 0.25], [0.6, 0.03, 0.03, 0.15]], 5, 0.045);
     // on the tub: ducks (one on the rim, one afloat), candles at the foot end, foam at the tap end, a folded towel over the rim
-    duck(8.36, 0.46, 2.31, 0.5); duck(9.05, 0.348, 1.86, -1.9, 0.9);/* (afloat: the water's at 0.36 now) */
+    toy('rubber', 8.36, 0.459, 2.31, 0.5, 1.1); toy('rubber', 9.05, 0.35, 1.86, -1.9);/* (afloat: the water's at 0.36 now) */
     for (const [u, v, h] of [[7.95, 1.67, 0.1], [7.95, 1.78, 0.06], [8.04, 1.66, 0.045]]) candle(u, 0.46, v, 0.02, h);
     {let s3 = 9; const r3 = () => (s3 = (s3 * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 26; k++) { const r = 0.02 + r3() * 0.035; add(glw, SP, 9.42 - r3() * r3() * 0.6, 0.3 + r * 0.25, 1.76 + r3() * 0.44, r, r * 0.8, r, [0xb4b8c0, 0xc2c6cc, 0xa8aeb8][k % 3]); } }/* (foam: its own soft white, whatever the light) */
     add(TY, rbox(0.3, 0.025, 0.115, 0.01), 9.1, 0.472, 2.31, 1, 1, 1, PINK); add(TY, rbox(0.3, 0.2, 0.014, 0.006), 9.1, 0.36, 2.366, 1, 1, 1, PINK); add(TY, BX, 9.1, 0.27, 2.368, 0.3, 0.012, 0.016, CREAM);
@@ -1327,6 +1320,7 @@ void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
     for (const sz in HALO) { const h = HALO[sz], bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(h.p, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(h.c, 3));
       const pts = new THREE.Points(bg, new THREE.PointsMaterial({ size: +sz, map: dot, vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); pts.renderOrder = 5; g.add(pts); } }
 
+  toysInto(g, FY); if (APT.deckAt) try { deck(g, APT.deckAt[0], FY + APT.deckAt[1], APT.deckAt[2]); } catch (e) { console.warn('[flat] the record player', e); }
   // ---------------------------------------------------------------- merge: one mesh per material, the flat's own textures
   for (const [L, m] of [[parts, patMat(0)], [woodL, patMat(1)], [fabL, patMat(2)], [dbl, patMat(3, true)], [plantS, swayMat()]]) if (L.length) g.add(new THREE.Mesh(mergeParts(L), m));
   FURN.anim.push(dt => { SWAY.value += Math.min(dt, 0.05); });/* (the plants' clock) */
@@ -1354,4 +1348,4 @@ function potMat(veins) { const m = new THREE.MeshLambertMaterial({ map: veins, s
   m.onBeforeCompile = sh => { sh.uniforms.uSway = SWAY; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uSway;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{vec3 ip=instanceMatrix[3].xyz;float wk=smoothstep(7.4,8.6,ip.z);float ph=ip.x*11.0+ip.y*7.0+ip.z*5.0;transformed.x+=sin(uSway*1.6+ph)*0.09*wk*transformed.y;transformed.z+=sin(uSway*1.2+ph*1.3)*0.06*wk*transformed.y;}\n#endif'); };
   m.customProgramCacheKey = () => 'aptpothosw'; return m; }
-let _to = null; const TO_ = () => _to || (_to = new THREE.TorusGeometry(1, 0.12, 8, 28));
+let _to = null; const TO_ = () => _to || (_to = new THREE.TorusGeometry(1, 0.12, 14, 56));

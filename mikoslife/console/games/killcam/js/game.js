@@ -1,6 +1,6 @@
 // KILLCAM: the match itself. Movement, rifles, the things that watch you, scoring, and the recorder behind every killcam.
 import * as THREE from 'three';
-import { medal } from './hud.js';
+import { medal, gunMark, askClimb } from './hud.js';
 import { MAPS, WEAPONS, MIXTAPES, BOTS, BOT_CHAT } from './data.js';
 import { buildWeapon, buildTarget, buildAvatar, buildBoardVM, ghostMaterial } from './models.js';
 import { buildWorld } from './world.js';
@@ -8,7 +8,7 @@ import { LAYOUTS, ARENA } from './layouts.js';
 import { createPost } from './post.js';
 import { createFx } from './fx.js';
 import { rayFace, rayRamp, onRamp, rampUnder, floorAt, nearRail, surf } from './solid.js';
-import { createSnipers, buildBot, poseBot } from './snipers.js';
+import { createSnipers, buildBot, poseBot, toyed } from './snipers.js';
 import { poseBird } from './flock.js';
 import { createDirector } from './director.js';
 import { createBoss } from './boss.js';
@@ -19,6 +19,10 @@ import { audio } from './audio.js';
 import { settings } from './settings.js';
 import { pad } from './pad.js';
 import { T, createTunePanel } from './tune.js';
+import { drive, TIMES, TRICKS as KNIFE } from './moves.js';
+import { dressArms, stripArms, arms, buildBody } from './body.js';
+import { YOU } from './people.js';
+import { needleGeo } from './arms.js';
 
 const $ = (s) => document.querySelector(s);
 const V3 = THREE.Vector3;
@@ -110,14 +114,17 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   let cur = 0, last = 1, swapT = 0, swapAt = -9, flourishT = 0, scopeHeld = 0, scoped = false, recoil = 0, kick = 0;
   // quickscope: one press = scope in, snap, fire, out
   let qs = false, rDownT = -9, rFired = false;
-  const QS_IN = 0.14;
+  const slowGlass = () => S().id === 'mural', QS_IN = () => (slowGlass() ? 0.22 : 0.14);
   let adsV = 0, adsWas = false;
-  const ADS_TIME = 0.12;
+  const ADS_TIME = () => (slowGlass() ? 0.2 : 0.12);
+  let out = null, inT = 9, inD = 0.2, swapAll = SWAP_TIME, sideAim = 0; // the gun going down, the one coming up, the needle gun held up to the eye
+  const rigOf = (i) => vmModels[i] && vmModels[i].userData.rig, kindOf = (i) => (rigOf(i) || { id: 'other' }).id;
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   const vmRoot = new THREE.Group();
   vmRoot.scale.setScalar(0.62);
   vmScene.add(vmRoot);
   let vmModels = [];
+  let spare = null, body = null, trick = null, lastTrick = -1, wantShot = false; // the knife hand when no gun brings it, your own legs, a swap called back
   let vmBoard = null, avatar = null, ghostAv = null;
   const flashM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#ffd9a0') }, r: { value: 0 }, a: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -201,6 +208,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     let tw = null;
     targets = kinds.map((k, i) => {
       const kind = typeof k === 'string' ? k : k.kind, col = k.col ? new THREE.Color(k.col) : colFor(kind), mesh = kind === 'bot' ? buildBot(k.col || '#e2683f') : buildTarget(kind, col, palette.color(0, 0.8, 0.6));
+      if (kind === 'bot' && world && world.id === 'flat') toyed(mesh, k.col);
       scene.add(mesh); mesh.visible = false;
       const w = { i, kind, mesh, col, r: RADIUS[kind], pos: new V3(), home: new V3(), prev: new V3(), yaw: 0, homeYaw: 0, t: Math.random() * 10, sus: 0, cool: 0, alive: false, respawn: 0.2 + i * 0.22, rad: 0, spd: 0.5, open: 0, fuse: 0, mate: null, hop: null, nextHop: 6 + Math.random() * 12, poleLen: 1.4, fly: 0, gazeT: -9, gazeY: 0, bot: kind === 'bot' ? i : -1, from: k.from || 0, extra: !!k.extra };
       if (w.extra) w.respawn = Infinity;
@@ -281,21 +289,26 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   const slotIds = (tape) => (tape === 'throws' ? ['rose', 'vinyl'] : tape === 'own' ? (profile.custom && profile.custom.length === 3 ? profile.custom : ['mural', 'echo', 'vinyl']) : (MIXTAPES.find((t) => t.id === tape) || MIXTAPES[0]).slots);
   function dress() {
     const accent = `#${palette.color(0, 0.72, 0.6).getHexString()}`, wrap = profile.wrap || 'plain', sleeve = `#${palette.color(0, 0.4, 0.36).getHexString()}`;
-    vmModels.forEach((m) => vmRoot.remove(m));
-    vmModels = slots.map((s) => { const m = buildWeapon(s.id, accent, wrap, { hands: true, sleeve }); m.visible = false; vmRoot.add(m); return m; });
+    for (const m of [...vmModels, spare]) if (m) { m.removeFromParent(); stripArms(m, vmScene); }
+    const plastic = world && world.id === 'flat' ? (lastOpts && lastOpts.match && lastOpts.match.kind === 'team' ? '#4f9440' : '#8cbf3a') : null, toy = plastic && Object.fromEntries(['skin', 'top', 'trim', 'legs', 'boot', 'glove', 'gear', 'strap', 'head', 'white', 'hair', 'metal'].map((k) => [k, plastic]));
+    const cloth = toy || { top: accent, trim: YOU.c.trim, skin: YOU.c.skin };
+    vmModels = slots.map((s) => { const m = buildWeapon(s.id, accent, wrap, { hands: true, sleeve: toy || sleeve }); dressArms(m, vmScene, cloth); m.visible = false; (m.userData.rig ? vmScene : vmRoot).add(m); return m; }); // the two with moves of their own are placed by moves.js, the rest by vmRoot
+    spare = slots.some((q) => q.id === 'needle') ? null : buildWeapon('needle', accent, wrap, { hands: true, sleeve: toy || sleeve }); if (spare) { dressArms(spare, vmScene, cloth); spare.visible = false; vmScene.add(spare); } // the knife is always on you
+    if (body) scene.remove(body); body = buildBody(accent, wrap, toy); scene.add(body);
     if (vmBoard) vmScene.remove(vmBoard);
     vmBoard = buildBoardVM(accent, wrap); vmBoard.visible = false; vmScene.add(vmBoard);
     if (avatar) scene.remove(avatar);
-    avatar = buildAvatar(accent, { wrap, gun: slots[0].id }); avatar.visible = false; scene.add(avatar);
+    avatar = buildAvatar(accent, { wrap, gun: slots[0].id }); if (world && world.id === 'flat') toyed(avatar, plastic === '#4f9440' ? '#6fbf5c' : plastic); avatar.visible = false; scene.add(avatar);
   }
   function equip(ids) {
     slots = ids.map((id) => ({ id, def: WEAPONS[id], ammo: WEAPONS[id].mag, cycleT: 0, reloadT: 0, chargeT: 0 }));
-    cur = 0; last = Math.min(1, slots.length - 1); swapT = 0; swapAt = -9; qs = false; scopeHeld = 0; adsV = 0; flourishT = 0; recoil = kick = 0;
+    cur = 0; last = Math.min(1, slots.length - 1); swapT = 0; out = null; inT = 9; sideAim = 0; trick = null; wantShot = false; swapAt = -9; qs = false; scopeHeld = 0; adsV = 0; flourishT = 0; recoil = kick = 0;
     dress();
     vmModels[0].visible = true;
     renderWeaponHud();
   }
 
+  const RUN_POSE = { any: [-0.05, -0.05, 0.04, 0.3, 0.75, 0.32] }; // across the chest while running: moved x y z, turned x y z
   const VM_POS = {
     mural: [0.19, -0.185, -0.4], paperplane: [0.18, -0.18, -0.36], echo: [0.19, -0.18, -0.38],
     hummingbird: [0.17, -0.16, -0.36], rose: [0.17, -0.15, -0.34], vinyl: [0.17, -0.15, -0.42],
@@ -303,18 +316,31 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
 
   function switchTo(i) {
     if (i === cur || i < 0 || i >= slots.length || mode !== 'play') return;
+    const back = i === last && gt - swapAt < 0.55 && !trick; trick = null; wantShot = false;
+    const A = TIMES[kindOf(cur)], B = TIMES[kindOf(i)], q = qs ? 0.75 : 1; // the two moves overlap: one gun is still leaving as the next arrives
+    out = { i: cur, t: 0, d: A.drop * q }; inD = B.raise * q; inT = -out.d * (kindOf(cur) === 'needle' ? 0.55 : 0.4);
+    if (back) inT = 0; // called back: the first gun turns round at once
     last = cur; cur = i;
-    swapT = SWAP_TIME; swapAt = gt;
+    if (back && !qs && !mouse.r && Math.random() < trickOdds) { // one time in six, something rarer
+      let k = Math.random() * (KNIFE.length - 1) | 0; if (k >= lastTrick && lastTrick >= 0) k++; lastTrick = k; const d = KNIFE[k].d, own = slots[i].id === 'needle'; trick = { k, d, t: 0, own }; moveN++;
+      if (!own) { inT = -d * 0.82; if (slots[last].id === 'needle') out = null; }
+    }
+    swapT = swapAll = -inT + inD * 0.8; swapAt = gt;
     flourishT = 0;
     scopeHeld = 0;
     if (!slots[i].def.sniper) qs = false;
-    audio.play('swap');
+    if (trick) { if (trick.own) swapT = 0.12; audio.play('blade', { d: trick.d }); }
+    else audio.play(slots[last].id === 'needle' || slots[i].id === 'needle' ? 'knife' : 'swap');
     tutorial.hit('swap');
     renderWeaponHud();
   }
 
+  let trickOdds = 1 / 6;
+  /** a trick never costs you a shot: ask for the gun and it is there */
+  function endTrick(shoot) { if (!trick) return; const own = trick.own; trick = null; moveN++; if (own) return; inT = 0; inD = 0.24; swapT = swapAll = 0.18; wantShot = !!shoot; }
+
   function quickscope() {
-    if (mode !== 'play') return;
+    if (mode !== 'play') return; endTrick();
     if (!S().def.sniper) {
       const i = slots.findIndex((x) => x.def.sniper);
       if (i < 0) { fire(); return; }
@@ -342,11 +368,11 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
 
   function flourish() {
     if (flourishT > 0 || swapT > 0) return;
-    flourishT = 0.7;
+    flourishT = 0.7; moveN++;
     audio.play('flourish');
   }
 
-  const S = () => slots[cur];
+  const S = () => slots[cur]; /* for tests */ const setOdds = (v) => { trickOdds = v; };
   const hittable = () => (match ? match.hitboxes() : boss ? [...targets.filter((w) => w.alive), ...boss.hitboxes()] : targets.filter((w) => w.alive));
 
   // walk a ray through boards, off brass, into whatever is there. dry: only look, touch nothing.
@@ -401,12 +427,14 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     }
   }
 
+  const held = () => !!(match && match.count > 0); // the count before a match: look around, touch nothing
   function fire() {
-    const s = S();
+    if (held()) return; const s = S(); if (trick) endTrick(true);
     if (!s || player.dead || swapT > 0.05 || s.cycleT > 0 || s.reloadT > 0) return;
     const def = s.def;
     if (s.ammo < 1) { if (!def.thrown) startReload(); else audio.play('empty'); return; }
-    s.ammo--;
+    runHold = 0.45;
+    s.ammo--; moveN++;
     s.cycleT = def.cycle;
     const eye = eyeOf();
     const dir = new V3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
@@ -444,7 +472,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     } else {
       const spread = (def.spread || 0) * D2R;
       dir.applyEuler(new THREE.Euler((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread, 0));
-      const start = eye.clone().addScaledVector(dir, 0.6).add(new V3(0, -0.1, 0));
+      const start = eye.clone().addScaledVector(dir, 0.6).add(new V3(0, s.id === 'needle' ? -0.04 : -0.1, 0));
       const pmesh = projectileMesh(s.id);
       pmesh.position.copy(start);
       projGroup.add(pmesh);
@@ -452,7 +480,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
         pos: start, vel: dir.clone().multiplyScalar(def.speed).add(new V3(player.vel.x * 0.3, 0, player.vel.z * 0.3)),
         def, id: s.id, mesh: pmesh, shot, bounces: def.bounces || 0, life: 4, stuck: false,
       });
-      audio.play(def.thrown ? 'throw' : 'dart');
+      audio.play(def.thrown ? 'throw' : s.id === 'needle' ? 'needle' : 'dart');
       recoil = def.thrown ? 0.6 : 0.4; kick = 0.3;
       if (!def.thrown) muzzleFlash(0.5);
       if (def.thrown) s.chargeT = s.chargeT || def.recharge;
@@ -468,14 +496,16 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   function startReload() {
     const s = S();
     if (!s || s.def.thrown || s.reloadT > 0 || s.ammo === s.def.mag) return;
-    s.reloadT = s.def.reload;
-    audio.play('reload');
+    s.reloadT = s.def.reload; moveN++;
+    audio.play(s.id === 'needle' ? 'drum' : 'reload');
     renderWeaponHud();
   }
 
+  const pinGeo = needleGeo(2.4).rotateY(Math.PI), pinMat = new THREE.MeshStandardMaterial({ color: '#dfe5ee', roughness: 0.2, metalness: 0.9, emissive: '#8fa0b8', emissiveIntensity: 0.6 }), pinTail = new THREE.CylinderGeometry(0.012, 0.001, 1.6, 6).rotateX(Math.PI / 2);
   const dartGeo = new THREE.CylinderGeometry(0.02, 0.005, 0.34, 6).rotateX(Math.PI / 2), dartMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#7bdff2').multiplyScalar(2) });
   function projectileMesh(id) {
     if (id === 'hummingbird') return new THREE.Mesh(dartGeo, dartMat);
+    if (id === 'needle') { const g = new THREE.Group(), n = new THREE.Mesh(pinGeo, pinMat), l = new THREE.Mesh(pinTail, new THREE.MeshBasicMaterial({ color: palette.color(0, 0.8, 0.66), transparent: true, opacity: 0.55, depthWrite: false })); l.position.z = -1.1; g.add(n, l); g.userData.tail = l; return g; }
     const m = buildWeapon(id, `#${palette.color(0, 0.7, 0.62).getHexString()}`, profile.wrap);
     m.rotation.set(0, 0, 0);
     const g = new THREE.Group();
@@ -637,10 +667,12 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     hud.marks.innerHTML = c.marks.map((m) => { const dead = m.dead && m.dead(run), ok = !m.pace && !dead && m.count ? m.ok(run) : false; const left = m.count && !ok ? ` ${m.count(run)}/${m.n}` : ''; return `<span class="${dead ? 'dead' : ok ? 'ok' : ''}">${STAR}${m.text}${m.n > 1 ? left : ''}</span>`; }).join('');
   }
   const STAR = '<svg viewBox="0 0 20 20"><path d="M10 1.6l2.6 5.5 6 .8-4.4 4.2 1.1 6L10 15.2 4.7 18.1l1.1-6L1.4 7.9l6-.8z"/></svg>';
+  let sayT = 0;
   function renderWeaponHud() {
     const s = S();
     if (!s) return;
-    $('#w-name').textContent = s.def.name;
+    const nm = $('#w-name'), box = nm.parentNode; if (nm.textContent !== s.def.name || swapT > 0) { nm.textContent = s.def.name; box.classList.add('say'); clearTimeout(sayT); sayT = setTimeout(() => box.classList.remove('say'), 1900); }
+    const num = $('#w-n'); num.textContent = s.ammo; num.classList.toggle('low', s.ammo <= Math.max(1, s.def.mag * 0.25));
     const ammo = $('#w-ammo');
     if (s.reloadT > 0) { ammo.innerHTML = `<span class="rl" style="--t:${s.def.reload}s"><i></i></span>`; return; }
     let html = '';
@@ -660,6 +692,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     setTimeout(() => d.remove(), 1700);
   }
   function callout(text) { hud.call.innerHTML = medal(text) + esc(text); hud.call.classList.remove('on'); void hud.call.offsetWidth; hud.call.classList.add('on'); }
+  const WPN = new Set(Object.values(WEAPONS).map((w) => w.name));
   function feedRaw(html, me = false) {
     const d = document.createElement('div');
     d.className = `kf ${me ? 'me' : ''}`;
@@ -671,7 +704,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   }
   function feed(me, weapon, tag, who) {
     if (run) return; // a contract is just you
-    feedRaw(`<b>${esc(me ? profile.name : who)}</b><span class="w">${weapon}</span>${tag ? `<span class="x">${tag}</span>` : ''}`, me);
+    feedRaw(`<b>${esc(me ? profile.name : who)}</b>${WPN.has(weapon) ? gunMark(weapon) : `<span class="w">${weapon}</span>`}${tag ? `<span class="x">${tag}</span>` : ''}`, me);
   }
   function hitmarker(kill) {
     hud.hm.className = 'hitmarker';
@@ -775,7 +808,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   const act = {
     jump: () => { player.jumpBuf = JUMP_BUFFER; jump(); },
     jumpUp: () => { if (player.cuttable && player.vel.y > 0) { player.vel.y *= T.CUT; player.cuttable = false; } }, // short hop
-    slide: () => slide(), board: () => onShift(), next: () => switchTo((cur + 1) % slots.length), quick: () => quickscope(), reload: () => startReload(), flourish: () => flourish(),
+    slide: () => slide(), board: () => (match ? slide() : onShift()), next: () => switchTo((cur + 1) % slots.length), quick: () => quickscope(), reload: () => startReload(), flourish: () => flourish(),
   };
   const hintKey = (code) => ({ KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1 }[code]);
   window.addEventListener('keydown', (e) => {
@@ -828,7 +861,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   let step = 0;
   function jump() {
     const p = player;
-    if (p.dead) { if (match) match.skipDeath(); return; }
+    if (p.dead) { if (match) match.skipDeath(); return; } if (held()) return;
+    if (ledge && !p.hang && !p.mantle) { const l = ledge; ledge = null; p.wallRun = null; p.jumpBuf = 0; p.vel.set(0, 0, 0); p.jumps = 1; p.dipV -= 2; p.mantle = { t: 0, d: 0.2 + l.rel * 0.09, from: p.pos.clone(), to: l.to }; audio.play('grab'); later(0.12, () => audio.play('scuff')); return; }
     if (p.mantle) return;
     if (p.hang) { hangJump(); return; }
     if (p.wallRun) { wallJump(p.wallRun.n, p.wallRun.dir); return; }
@@ -911,7 +945,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   // ---- board: Shift+W rolls (forever), Shift = ollie, Shift Shift = kickflip --
   function onShift() {
     const p = player;
-    if (match) { slide(); return; } // snipers is on foot: the same key slides
+    if (match) return; // snipers is on foot: held, the same key runs (sprint below)
     if (p.hang || p.mantle || p.dead) return;
     if (p.grind) { offRail(true); return; }
     if (!p.board.active) { mountBoard(); return; }
@@ -1064,6 +1098,18 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     audio.play('jump');
   }
 
+  // ---- something in front of you that hands can reach: say so, and make the press always work
+  let ledge = null, ledgeN = 0;
+  function findLedge() {
+    const p = player; if (!match || p.dead || p.board.active || p.hang || p.mantle || held()) return null; const f = fwdOf(p.yaw); let best = null, bd = 1e9;
+    for (const b of boxes) {
+      if (b.bound || b.kind === 'ground') continue; const rel = b.max.y - p.pos.y; if (rel < 0.62 || rel > 2.7 || b.min.y > p.pos.y + 1.7) continue;
+      const cx = clamp(p.pos.x, b.min.x, b.max.x), cz = clamp(p.pos.z, b.min.z, b.max.z), dx = cx - p.pos.x, dz = cz - p.pos.z, d = Math.hypot(dx, dz); if (d > 1.15 || d < 0.02 || (dx * f.x + dz * f.z) / d < 0.72) continue;
+      const nx = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0, nz = nx ? 0 : Math.sign(dz), to = new V3(cx + nx * 0.42, b.max.y + 0.002, cz + nz * 0.42); if (b.max.x - b.min.x < 0.5 && nx) to.x = (b.min.x + b.max.x) / 2; if (b.max.z - b.min.z < 0.5 && nz) to.z = (b.min.z + b.max.z) / 2; const o = overlaps(to); if (o && o !== b) continue;
+      const up = p.pos.clone(); up.y = b.max.y + 0.01; if (overlaps(up)) continue; if (d < bd) { bd = d; best = { to, rel, b }; }
+    } return best;
+  }
+
   function climb() {
     const p = player;
     const h = p.hang;
@@ -1076,6 +1122,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   const puffDust = (pos, n = 7) => fx.puff(pos, dustCol, n);
 
   function wishDir() {
+    if (held()) return new V3();
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) || pad.my;
     const r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) || pad.mx;
     const s = Math.sin(player.yaw), c = Math.cos(player.yaw);
@@ -1128,11 +1175,24 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     }
   }
 
+  // ---- running, on foot in Snipers: hold Shift (or click the left stick) going forward. Aiming, firing and reloading drop you back to a walk
+  let runHold = 0, runPad = false;
+  function sprinting(wish) {
+    const p = player; if (!match || p.dead) { runPad = false; return false; }
+    if (pad.active) { if (pad.hit.ls) runPad = !runPad; if (pad.my < 0.3) runPad = false; } else runPad = false;
+    if (scopeHeld > 0 || S().reloadT > 0 || (mouse.l && !S().def.sniper)) runHold = Math.max(runHold, 0.12);
+    const f = fwdOf(p.yaw), ahead = wish.x * f.x + wish.z * f.z;
+    return (keys.ShiftLeft || keys.ShiftRight || runPad) && ahead > 0.5 && runHold <= 0 && !p.hang && !p.mantle && !p.wallRun;
+  }
+
   function updatePlayer(dt) {
     const p = player;
     const b = p.board;
     const wish = wishDir();
     const wasGround = p.ground;
+    runHold = Math.max(0, runHold - dt);
+    p.sprint = sprinting(wish);
+    const top = p.sprint ? Math.max(T.RUN, T.WALK) : T.WALK;
     p.slideCd = Math.max(0, p.slideCd - dt);
     p.hangCd = Math.max(0, p.hangCd - dt);
     p.wallRunCd = Math.max(0, p.wallRunCd - dt);
@@ -1150,7 +1210,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     } else if (p.mantle) {
       // climb onto the ledge: up first, then over
       const m = p.mantle;
-      m.t += dt / 0.24;
+      m.t += dt / (m.d || 0.24);
       const u = Math.min(1, m.t);
       const up = Math.min(1, u * 1.6), over = Math.max(0, (u - 0.45) / 0.55);
       p.pos.set(m.from.x + (m.to.x - m.from.x) * over, m.from.y + (m.to.y - m.from.y) * (1 - Math.pow(1 - up, 3)), m.from.z + (m.to.z - m.from.z) * over);
@@ -1183,10 +1243,10 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
         if (p.slideT <= 0 || nsp < T.WALK * 0.7) { p.slideT = 0; p.slideCd = SLIDE_CD; }
       } else if (p.ground) {
         const sp = Math.hypot(p.vel.x, p.vel.z);
-        const k = sp > T.WALK + 0.5 ? T.GRIP * 0.32 : T.GRIP; // carry momentum briefly, then snap
+        const k = sp > top + 0.5 ? T.GRIP * 0.32 : p.sprint ? T.GRIP * 0.5 : T.GRIP; // carry momentum briefly, then snap
         if (p.slope > 1.4) { const up = wish.x * p.ux + wish.z * p.uz; if (up > -0.2) { wish.x -= p.ux * (up + 0.7); wish.z -= p.uz * (up + 0.7); } }
-        p.vel.x = damp(p.vel.x, wish.x * T.WALK, k, dt);
-        p.vel.z = damp(p.vel.z, wish.z * T.WALK, k, dt);
+        p.vel.x = damp(p.vel.x, wish.x * top, k, dt);
+        p.vel.z = damp(p.vel.z, wish.z * top, k, dt);
       } else if (p.wallRun) {
         // WALL-RUN: glued to the wall, gravity mostly off
         const wr = p.wallRun;
@@ -1314,25 +1374,34 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     }
     swapT = Math.max(0, swapT - dt);
     flourishT = Math.max(0, flourishT - dt);
+    if (out && (out.t += dt) >= out.d) out = null; inT += dt; if (trick) { if (mouse.r) endTrick(); else if ((trick.t += dt / trick.d) >= 1) { trick = null; moveN++; } } if (wantShot && swapT <= 0.05) { wantShot = false; fire(); }
     const s = S();
     const canScope = s.def.sniper && swapT <= 0 && s.reloadT <= 0 && s.cycleT < 0.25;
     if ((mouse.r || qs) && canScope) scopeHeld += dt;
     else if (!(qs && s.def.sniper)) scopeHeld = 0;
-    scoped = scopeHeld >= 0.11;
+    scoped = scopeHeld >= (slowGlass() ? 0.18 : 0.11);
     if (qs && !s.def.sniper && swapT <= 0) qs = false;
-    if (qs && scopeHeld >= QS_IN) { qs = false; qsSnap(); fire(); }
+    if (qs && scopeHeld >= QS_IN()) { qs = false; qsSnap(); fire(); }
     // raise: track the hold exactly so the glass lands as the shot is ready; lower: a softer settle
-    const adsT = scopeHeld > 0 ? Math.min(1, scopeHeld / ADS_TIME) : 0;
+    const adsT = scopeHeld > 0 ? Math.min(1, scopeHeld / ADS_TIME()) : 0;
     adsV = adsT > adsV ? adsT : Math.max(adsT, adsV - dt / 0.16);
     const goingIn = scopeHeld > 0;
     if (goingIn && !adsWas) audio.play('ads');
     adsWas = goingIn;
-    if (mouse.l && !s.def.sniper && !s.def.thrown) fire(); // darts are auto
+    sideAim = damp(sideAim, s.id === 'needle' && mouse.r && swapT <= 0.05 && s.reloadT <= 0 ? 1 : 0, 16, dt);
+    if (mouse.l && !s.def.sniper && !s.def.thrown && !s.def.semi) fire(); // darts are auto
+  }
+
+  // off a wall, a needle leans toward whoever is nearly in front of it: that is the trick shot
+  function bend(pr) {
+    pr.vel.multiplyScalar(1.06); const v = pr.vel.length(), d = pr.vel.clone().divideScalar(v); let best = null, ba = 24 * D2R;
+    for (const w of hittable()) { if (w.kind === 'far' || (pr.done && pr.done.has(w))) continue; const q = w.pos.clone().sub(pr.pos), l = q.length(); if (l > 42 || l < 0.5) continue; q.divideScalar(l); const a = Math.acos(Math.min(1, q.dot(d))); if (a < ba && losClear(w.pos, pr.pos)) { ba = a; best = q; } }
+    if (best) { d.lerp(best, 0.88).normalize(); pr.vel.copy(d).multiplyScalar(v); }
   }
 
   function updateProjectiles(dt) {
-    const N = 3, h = dt / N;
     for (const pr of projectiles) {
+      const N = pr.id === 'needle' ? Math.max(3, Math.ceil(dt * pr.def.speed / 0.22)) : 3, h = dt / N;
       if (pr.stuck) { pr.life -= dt; continue; }
       for (let k = 0; k < N && !pr.dead; k++) {
         const prev = pr.pos.clone();
@@ -1341,7 +1410,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
         for (const w of hittable()) {
           if (w.pos.distanceTo(pr.pos) < w.r + 0.06 && !(pr.done && pr.done.has(w))) {
             const dir = pr.vel.clone().normalize();
-            if ((w.kind === 'shutter' && w.open < 0.45 && dir.dot(new V3(-Math.sin(w.yaw), 0, -Math.cos(w.yaw))) < -0.25) || (w.blocks && w.blocks(dir))) { playMarks([{ t: 'clank', p: pr.pos.clone(), n: dir.clone().negate(), w }]); pr.vel.multiplyScalar(-0.3); pr.pos.copy(prev); (pr.done || (pr.done = new Set())).add(w); if (pr.id === 'hummingbird') pr.dead = true; break; }
+            if ((w.kind === 'shutter' && w.open < 0.45 && dir.dot(new V3(-Math.sin(w.yaw), 0, -Math.cos(w.yaw))) < -0.25) || (w.blocks && w.blocks(dir))) { playMarks([{ t: 'clank', p: pr.pos.clone(), n: dir.clone().negate(), w }]); pr.vel.multiplyScalar(-0.3); pr.pos.copy(prev); (pr.done || (pr.done = new Set())).add(w); if (pr.id === 'hummingbird' || pr.id === 'needle') pr.dead = true; break; }
             (pr.done || (pr.done = new Set())).add(w);
             land(w, pr.shot, pr.shot.origin.distanceTo(pr.pos), dir);
             if (pr.id !== 'vinyl') pr.dead = true;
@@ -1358,17 +1427,18 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
             pr.pos.copy(prev);
             if (!b.bank) pr.bounces--; else { pr.shot.bank = true; }
             if (!b.bank) pr.shot.ricochet = true;
+            if (pr.id === 'needle') bend(pr);
             fx.sparks(prev, n, _hot, 6);
-            audio.play(b.bank ? 'gong' : 'ricochet');
-          } else if (pr.id === 'rose') {
+            audio.play(b.bank ? 'gong' : pr.id === 'needle' ? 'ping' : 'ricochet');
+          } else if (pr.id === 'rose' || pr.id === 'needle') {
             pr.pos.copy(prev); pr.stuck = true; pr.life = 2.5; audio.play('stick'); miss(pr.shot);
           } else { pr.dead = true; fx.chips(prev, n, _stone, 4); miss(pr.shot); }
         }
       }
       pr.life -= dt;
-      pr.mesh.position.copy(pr.pos);
+      pr.mesh.position.copy(pr.pos); if (pr.stuck && pr.mesh.userData.tail) pr.mesh.userData.tail.visible = false;
       if (!pr.stuck) {
-        if (pr.id === 'hummingbird') pr.mesh.lookAt(pr.pos.clone().add(pr.vel));
+        if (pr.id === 'hummingbird' || pr.id === 'needle') pr.mesh.lookAt(pr.pos.clone().add(pr.vel));
         else if (pr.id === 'rose') { pr.mesh.lookAt(pr.pos.clone().sub(pr.vel)); pr.mesh.userData.inner.rotation.x -= dt * 28; }
         else if (pr.id === 'vinyl') { pr.mesh.userData.inner.rotation.y += dt * 30; pr.mesh.rotation.z = Math.sin(gt * 9) * 0.2; }
       }
@@ -1578,7 +1648,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       t: gt, x: p.pos.x, y: p.pos.y + p.dip - p.crouch * 0.4, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, vy: p.vel.y, sp: Math.hypot(p.vel.x, p.vel.z), cr: p.crouch,
       w: cur, sc: scoped ? 1 : 0, b: p.board.active ? 1 : 0, air: p.ground ? 0 : 1, sl: p.slideT > 0 ? 1 : 0, h: p.hang ? 1 : 0, wr: p.wallRun ? Math.sign(new V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)).dot(p.wallRun.n)) || 1 : 0, fl: p.board.flipT > 0 ? 1 - p.board.flipT / FLIP_TIME : 0, dead: p.dead ? 1 : 0,
       wt, boss: boss ? boss.snap() : null,
-      pr: projectiles.map((q) => [q.pos.x, q.pos.y, q.pos.z, q.id === 'hummingbird' ? 0 : q.id === 'rose' ? 1 : 2]),
+      pr: projectiles.map((q) => [q.pos.x, q.pos.y, q.pos.z, q.id === 'hummingbird' || q.id === 'needle' ? 0 : q.id === 'rose' ? 1 : 2]),
     });
     const cut = gt - 7;
     while (frames.length && frames[0].t < cut) frames.shift();
@@ -1604,7 +1674,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   function startKillcam(clip, after, replay = false) {
     if (!clip.frames.length) { after && after(); return; }
     kc = { after, replay, clip }; cardAt = 0;
-    if (clip.col) { mine = avatar; avatar = buildAvatar(clip.col, { gun: 'mural' }); scene.add(avatar); }
+    if (clip.col) { mine = avatar; avatar = buildAvatar(clip.col, { gun: 'mural' }); if (world.id === 'flat') toyed(avatar, clip.col); scene.add(avatar); }
     if (clip.kinds) targets.forEach((w) => { if (w.kind === 'bot') { w.mesh.userData.glint.visible = false; } }); if (wantPic === clip) wantPic = null;
     mode = 'killcam';
     fx.clear();
@@ -1636,12 +1706,12 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   }
 
   // ---- viewmodel animation ---------------------------------------------------
-  let bobPhase = 0, swayX = 0, swayY = 0, rollV = 0;
+  let moveN = 0, lift = 0, bobPhase = 0, swayX = 0, swayY = 0, rollV = 0, runV = 0;
   function updateViewmodel(dt, forced) {
     const p = player;
     const s = forced ? slots[forced.w] || slots[0] : S();
     const wi = slots.indexOf(s);
-    vmModels.forEach((m, i) => (m.visible = i === wi));
+    vmModels.forEach((m, i) => (m.visible = i === wi)); if (spare) spare.visible = false; if (body) body.visible = false;
     const m = vmModels[wi];
     if (!m) return;
     const base = VM_POS[s.id];
@@ -1656,6 +1726,26 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     rollV = damp(rollV, -strafe * 0.09, 8, dt);
     recoil = damp(recoil, 0, 9, dt);
 
+    const rg = m.userData.rig; vmRoot.position.set(0, 0, 0); vmRoot.rotation.set(0, 0, 0);
+    runV = forced ? 0 : damp(runV, p.sprint && p.slideT <= 0 && sp > 4 ? 1 : 0, p.sprint ? 9 : 14, dt);
+    const gone = !forced && out && out.i !== wi ? vmModels[out.i] : null, goneRig = gone && gone.userData.rig;
+    lift = damp(lift, !forced && (p.hang || p.mantle) ? 1 : 0, 14, dt);
+    const feel = { run: runV, phase: bobPhase, stride: bob, sway: [swayX, swayY], roll: rollV + (p.slideT > 0 ? 0.2 : 0), recoil, dip: p.dip, lift, beat: Math.sin(beat * Math.PI * 2), air: p.ground ? 0 : clamp(-p.vel.y * 0.01, -0.12, 0.12), cut: !!forced };
+    const tricky = !forced && trick, tm = tricky && !trick.own ? spare || vmModels.find((q) => q.userData.rig && q.userData.rig.id === 'needle') : null;
+    if (tm) { tm.visible = true; tm.userData.rig.gun.visible = tm !== spare; drive(tm.userData.rig, { ...feel, run: 0, aim: 0, move: `solo${trick.k}`, n: moveN, t: trick.t }, dt); tm.userData.arms.forEach((a) => { a.hand.visible = a.side === 'L' || tm !== spare; }); arms(tm, dt); }
+    if (goneRig && gone !== tm) { gone.visible = true; drive(goneRig, { ...feel, aim: 0, move: 'drop', n: 0, t: out.t / out.d }, dt); arms(gone, dt); }
+    if (rg) {
+      const up = !forced && inT < inD, mv = forced ? null : tricky && trick.own ? `trick${trick.k}` : up ? 'raise' : s.reloadT > 0 ? 'reload' : s.cycleT > 0 ? 'bolt' : flourishT > 0 ? 'spin' : null;
+      const t = tricky && trick.own ? trick.t : mv === 'raise' ? Math.max(0, inT / inD) : mv === 'reload' ? 1 - s.reloadT / s.def.reload : mv === 'bolt' ? 1 - s.cycleT / s.def.cycle : 1 - flourishT / 0.7;
+      const aim = forced ? (forced.sc ? 1 : 0) : s.def.sniper ? adsV : sideAim;
+      drive(rg, { ...feel, cut: feel.cut || (up && inT < 0), aim, move: mv, n: mv === 'raise' ? 0 : moveN, t }, dt);
+      if (up && inT < 0 && !tricky) m.visible = false; if (tricky && !trick.own && inT < 0) m.visible = false;
+      if (rg.pins) { const k = s.reloadT > 0 && s.reloadT < s.def.reload * 0.45 ? s.def.mag : s.ammo; rg.pins.forEach((q, i) => (q.visible = i < k)); if (rg.pin) rg.pin.visible = s.ammo > 0 || s.reloadT > 0 && s.reloadT < s.def.reload * 0.3; rg.click = damp(rg.click || 0, (s.def.mag - s.ammo) * Math.PI / 3, 14, dt); }
+      if (s.def.sniper && aim > 0.86) m.visible = false;
+      flashT = Math.max(0, flashT - dt); flashM.visible = flashT > 0 && m.visible;
+      if (flashM.visible) { rg.gun.updateMatrixWorld(true); flashM.position.set(...m.userData.muzzle).applyMatrix4(rg.gun.matrixWorld); flashM.material.uniforms.a.value = flashT / 0.06; }
+      arms(m, dt); hush(); boardView(forced, dt); return;
+    }
     let x = base[0] + Math.sin(bobPhase) * 0.014 * bob + swayX;
     let y = base[1] - Math.abs(Math.cos(bobPhase)) * 0.012 * bob + swayY + Math.sin(beat * Math.PI * 2) * 0.0025 + p.dip * 0.6;
     let z = base[2] + recoil * 0.11;
@@ -1663,11 +1753,18 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     let ry = swayX * 1.8;
     let rz = rollV + Math.sin(beat * Math.PI) * 0.012 + (p.slideT > 0 ? 0.22 : 0);
 
+    // running: the gun comes across the chest, muzzle up and to the left, and swings with each stride
+    if (runV > 0.002) {
+      const e = ease(Math.min(1, runV)), P = RUN_POSE[s.id] || RUN_POSE.any, g = p.ground ? 1 : 0.25, a = Math.sin(bobPhase), foot = Math.abs(Math.cos(bobPhase));
+      x += e * (P[0] + a * 0.034 * g); y += e * (P[1] - foot * 0.04 * g); z += e * (P[2] + Math.cos(bobPhase) * 0.022 * g);
+      rx += e * (P[3] - foot * 0.07 * g); ry += e * (P[4] + a * 0.1 * g); rz += e * (P[5] + a * 0.075 * g);
+    }
+
     // the swap is a little dance: drop, then twirl up into hand
     if (swapT > 0 && !forced) {
-      const t = 1 - swapT / SWAP_TIME;
-      if (t < 0.4) { y -= (t / 0.4) * 0.35; rx -= (t / 0.4) * 0.6; }
-      else { const u = (t - 0.4) / 0.6; const e = 1 - Math.pow(1 - u, 3); y -= (1 - e) * 0.35; rz += (1 - e) * Math.PI * 2; rx -= (1 - e) * 0.6; }
+      const t = 1 - swapT / swapAll, a0 = trick ? 0.8 : goneRig ? 0.3 : 0.4;
+      if (t < a0) { y -= 0.35; rx -= 0.6; if (goneRig || trick) m.visible = false; }
+      else { const u = (t - a0) / (1 - a0); const e = 1 - Math.pow(1 - u, 3); y -= (1 - e) * 0.35; rz += (1 - e) * Math.PI * 2; rx -= (1 - e) * 0.6; }
     }
     // flourish: toss, spin, catch
     if (flourishT > 0 && !forced) {
@@ -1688,7 +1785,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     }
     if (s.reloadT > 0) { const e = Math.sin((1 - s.reloadT / s.def.reload) * Math.PI); rx -= e * 0.62; y -= e * 0.09; rz += e * 0.3; }
     if (!forced && (p.hang || p.mantle)) { y -= 0.22; rx -= 0.4; } // hands busy on a ledge
-    m.visible = !(s.def.thrown && s.ammo < 1);
+    if (s.def.thrown && s.ammo < 1) m.visible = false;
     const sc = forced ? forced.sc : scoped;
     const ads = forced ? (forced.sc ? 1 : 0) : (s.def.sniper ? adsV : 0);
     if (ads > 0) {
@@ -1709,8 +1806,20 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     flashM.visible = flashT > 0 && m.visible && !!m.userData.muzzle;
     if (flashM.visible) { const q = m.userData.muzzle; vmRoot.updateMatrixWorld(); flashM.position.set(...q).applyMatrix4(vmRoot.matrixWorld); flashM.material.uniforms.a.value = flashT / 0.06; }
 
+    vmRoot.updateMatrixWorld(true); arms(m, dt); hush(); boardView(forced, dt);
+  }
+  // arms whose gun is away are away too
+  function hush() { for (const q of [...vmModels, spare]) if (q && !q.visible) for (const a of q.userData.arms) a.m.visible = false; }
+
+  function boardView(forced, bodyDt = 1) {
+    const p = player;
     const showBoard = forced ? forced.b : p.board.active;
-    vmBoard.visible = !!showBoard;
+    vmBoard.visible = !!showBoard && !(body && !forced && p.pitch < -0.55);
+    if (body && !forced && p.pitch < -0.3 && !p.dead) { // look down and you are there: chest, legs, boots
+      const q = body.userData, h = Math.hypot(p.vel.x, p.vel.z), c = Math.cos(p.yaw), sn = Math.sin(p.yaw), lx = p.vel.x * c - p.vel.z * sn, lz = p.vel.x * sn + p.vel.z * c, back = p.slideT > 0 ? 0.5 : 0.34; body.visible = true;
+      q.pose({ speed: h, phase: bobPhase, dx: h > 0.3 ? lx / h : 0, dz: h > 0.3 ? lz / h : -1, air: !p.ground && !p.hang, vy: p.vel.y, slide: p.slideT > 0, board: p.board.active, hang: !!p.hang, crouch: false, pitch: 0, wall: 0, aim: 0, kick: 0, flip: p.board.flipT > 0 ? 1 - p.board.flipT / FLIP_TIME : 0 }, bodyDt); q.P.J.spine.rotation.x += 0.16; q.P.J.chest.rotation.x += 0.12;
+      body.position.set(p.pos.x + sn * back, p.pos.y, p.pos.z + c * back); body.rotation.y = p.yaw;
+    }
     if (showBoard) {
       const b = p.board;
       const flip = forced ? 0 : b.flipT > 0 ? 1 - b.flipT / FLIP_TIME : 0;
@@ -1730,21 +1839,23 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     const strafe = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) || pad.mx;
     const right = new V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
     const wallLean = p.wallRun ? -Math.sign(right.dot(p.wallRun.n) || 1) * 0.13 : 0;
+    const rv = mo * runV * (p.ground ? 1 : 0.2); // each stride: a small dip and a lean onto that foot
+    camera.position.y -= Math.abs(Math.cos(bobPhase)) * 0.045 * rv;
     const flip = p.board.flipT > 0 ? 1 - p.board.flipT / FLIP_TIME : 0;
     const flipLook = Math.sin(flip * Math.PI) * 0.38; // glance down at the board as it flips
     const flipRoll = Math.sin(flip * Math.PI * 2) * 0.07;
     const lean = mo * (-strafe * 0.022 + (p.board.active ? -0.03 : 0) + (p.slideT > 0 ? 0.045 : 0) + p.rollKick + wallLean + flipRoll);
-    const roll = damp(camera.rotation.z, lean, 10, dt);
+    const roll = damp(camera.rotation.z, lean + Math.sin(bobPhase) * 0.011 * rv, 10, dt);
     kick = damp(kick, 0, 11, dt); shake = damp(shake, 0, 7, dt);
     camera.rotation.set(p.pitch - mo * (p.landTilt + flipLook + p.board.pop * 0.05) + kick * 0.018 * mo + (Math.random() - 0.5) * shake * 0.02 * mo, p.yaw + (Math.random() - 0.5) * shake * 0.02 * mo, roll);
     const sp = Math.hypot(p.vel.x, p.vel.z), base = settings.fov;
-    const hipFov = base + mo * (clamp((sp - T.WALK) * 0.9, 0, 10) + p.fovKick);
+    const hipFov = base + mo * (clamp((sp - T.WALK) * 0.9, 0, 10) + runV * 3 + p.fovKick);
     const a = S().def.sniper ? adsV : 0;
     // zoom rides the same curve as the gun, the last 40% of the raise does most of it
     const za = ease(Math.max(0, (a - 0.35) / 0.65));
     const hip = damp(camera.userData.hip ?? hipFov, hipFov, 14, dt);
     camera.userData.hip = hip;
-    camera.fov = hip + ((S().def.zoom || base) - hip) * za;
+    camera.fov = S().def.semi ? hip * (1 - (1 - S().def.zoom) * sideAim) : hip + ((S().def.zoom || base) - hip) * za;
     if (a > 0) {
       // slow figure-eight breathing in the glass; still when you crouch into a slide or hang
       camera.rotation.x += Math.sin(gt * 1.7) * 0.0012 * za;
@@ -1756,8 +1867,11 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   }
 
   const _aim = new V3();
+  const askE = $('#climb'), emptyE = $('#empty'); let askWas = '', emptyWas = '';
   function updateHud() {
     const p = player;
+    if (++ledgeN % 3 === 0) ledge = findLedge(); { const k = ledge ? (pad.active ? 'p' : 'k') : ''; if (k !== askWas) { askWas = k; if (k) askE.innerHTML = askClimb(k === 'p'); askE.classList.toggle('on', !!k); } }
+    { const q = S(), k = q.def.thrown || q.reloadT > 0 || q.ammo > Math.max(1, q.def.mag * 0.2) ? '' : `${q.ammo ? 'l' : 'n'}${pad.active ? 'p' : ''}`; if (k !== emptyWas) { emptyWas = k; if (k) emptyE.innerHTML = `${pad.active ? '<kbd class="pd Y">Y</kbd>' : '<kbd>R</kbd>'} Reload`; emptyE.classList.toggle('on', !!k); emptyE.classList.toggle('no', k[0] === 'n'); } }
     const left = run ? run.c.time - run.t : timeLeft, t = Math.max(0, Math.ceil(left));
     setText('time', hud.time, `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
     setClass('timehot', hud.time, 'hot', t <= 10);
@@ -1780,9 +1894,9 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
         setText('range', hud.range, `${best ? `${Math.round(best.pos.distanceTo(camera.position))} m` : ''}${wind.base ? `${best ? '   ' : ''}${c2 < 0.6 ? 'calm' : cross2 > 0 ? `${'›'.repeat(Math.min(4, Math.ceil(c2 / 2.5)))} ${c2.toFixed(0)}` : `${'‹'.repeat(Math.min(4, Math.ceil(c2 / 2.5)))} ${c2.toFixed(0)}`}` : ''}`);
       }
     }
-    setClass('cross', hud.cross, 'hidden', scoped || swapT > 0.1);
+    setClass('cross', hud.cross, 'hidden', scoped || adsV > 0.3 || swapT > 0.1);
     const s = S();
-    const gap = s.def.sniper ? 14 + Math.min(12, Math.hypot(p.vel.x, p.vel.z)) + (p.ground ? 0 : 8) : 5 + (p.ground ? 0 : 4);
+    const gap = s.def.sniper ? 26 + Math.min(12, Math.hypot(p.vel.x, p.vel.z)) + (p.ground ? 0 : 8) : 17 + Math.min(8, Math.hypot(p.vel.x, p.vel.z)) + (p.ground ? 0 : 6);
     if (cache.gap !== (gap | 0)) { cache.gap = gap | 0; hud.cross.style.setProperty('--gap', `${gap | 0}px`); }
     // the chain: what repeating nothing is worth, and how long you have
     const cl = STREAK_WINDOW - (gt - chain.t), live = cl > 0 && chain.mult > 1;
@@ -1838,7 +1952,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     if (mode === 'play') {
       if (slow > 0) { slow -= dt; dt *= 0.3; }
       gt += dt;
-      if (run) { if (!run.done && !run.failed) run.t += dt; } else if (!match || match.live) timeLeft -= dt;
+      if (run) { if (!run.done && !run.failed) run.t += dt; } else if (!match || (match.live && !match.count)) timeLeft -= dt;
       updateWind(dt); world.setWind(wind.x, wind.z);
       updatePlayer(dt);
       updateWeapons(dt);
@@ -1989,7 +2103,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     pause, resume,
     // walk away from a run: contracts are dropped, a session keeps its score
     abandon() { if (mode !== 'paused') return; if (run) { run = null; mode = 'over'; hud.root.classList.remove('active'); return false; } mode = 'play'; endMatch(); return true; },
-    attract(id) { loadWorld(id); screened = false; run = null; ghost = null; ext = null; reset(world.layout.couriers.length ? [...Array(9).fill('watcher'), 'courier', 'courier', 'courier', 'far', 'far', 'far'] : Array(10).fill('watcher')); wind = { x: 0, z: 0, s: 0, base: [4, 0.5, 0.04], a: 1 }; if (!slots.length) equip(slotIds('sideA')); vmModels.forEach((m) => (m.visible = false)); hud.root.classList.remove('active'); mode = 'attract'; },
+    attract(id) { loadWorld(id); screened = false; run = null; ghost = null; ext = null; reset(world.layout.couriers.length ? [...Array(9).fill('watcher'), 'courier', 'courier', 'courier', 'far', 'far', 'far'] : Array(10).fill('watcher')); wind = { x: 0, z: 0, s: 0, base: [4, 0.5, 0.04], a: 1 }; if (!slots.length) equip(slotIds('sideA')); vmModels.forEach((m) => (m.visible = false)); hush(); if (body) body.visible = false; hud.root.classList.remove('active'); mode = 'attract'; },
     stop() { if (ext) { ext.leave(); ext = null; tapesG.visible = true; } mode = 'off'; letGo(); hud.root.classList.remove('active'); hud.seen.style.opacity = '0'; if (document.pointerLockElement) document.exitPointerLock(); lockUI.classList.remove('on'); },
     frame, resize,
     dress: () => { if (slots.length) dress(); },
@@ -2015,6 +2129,6 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     get ext() { return ext; },
     get mode() { return mode; },
     get run() { return run; },
-    debug: { player, camera, scene, renderer, keys, mouse, act, post, get slots() { return slots; }, get world() { return world; }, get targets() { return targets; }, get boss() { return boss; }, get match() { return match; }, hop, get wind() { return wind; }, get score() { return score; }, get pr() { return pr; }, get kc() { return kc && director; }, get clip() { return (run && run.clip) || bestClip; }, get t() { return gt; }, get left() { return timeLeft; }, losClear, castBullet, eyeOf, spawnTarget, fire, quickscope, switchTo, look, setTargets, end: () => { if (run) run.t = run.c.time; else timeLeft = 0; }, win: () => { if (run) { run.done = true; endMatch(); } }, set dry(v) { dry = v; }, step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) frame(dt); } },
+    debug: { get now() { return gt; }, get ledge() { return ledge; }, switchTo, setOdds, get trick() { return trick; }, get arms() { return { vmModels, spare, body, vmScene, vmCam }; }, player, camera, scene, renderer, keys, mouse, act, post, get slots() { return slots; }, get world() { return world; }, get targets() { return targets; }, get boss() { return boss; }, get match() { return match; }, hop, get wind() { return wind; }, get score() { return score; }, get pr() { return pr; }, get kc() { return kc && director; }, get clip() { return (run && run.clip) || bestClip; }, get t() { return gt; }, get left() { return timeLeft; }, losClear, castBullet, eyeOf, spawnTarget, fire, quickscope, switchTo, look, setTargets, end: () => { if (run) run.t = run.c.time; else timeLeft = 0; }, win: () => { if (run) { run.done = true; endMatch(); } }, set dry(v) { dry = v; }, step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) frame(dt); } },
   };
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { KIND } from './surf.js';
 import { PRESS } from './comic.js';
 import { JAC } from './arenas.js';
+import { flatPress, flatLook, flatSky, flatFloor, flatDress } from './flat650.js';
 import { LOOKS, SKIES, FLOORS, DRESS, band, line, tree, fir, hills, town, cyl, gable, pane } from './places.js';
 const TAU = Math.PI * 2, C = (c) => new THREE.Color(c), LEAF = KIND.leaf;
 
@@ -223,3 +224,6 @@ Object.assign(DRESS, {
     },
   },
 });
+
+// ======== 650 Wellington is all in flat650.js
+PRESS.flat = flatPress; LOOKS.flat = flatLook; SKIES.flat = flatSky(band); FLOORS.flat = flatFloor; DRESS.flat = flatDress;

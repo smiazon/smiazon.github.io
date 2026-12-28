@@ -26,7 +26,7 @@ export const CLUBS = {
 /** what Miko wears on her card: emerald and gold */
 export const ROYAL = { c1: '#5a2590', c2: '#e2ab34', pattern: 'sash', shorts: '#f8f2e2', socks: '#5a2590', num: '#f8f2e2', trim: '#e2ab34' };
 export const QUARTERS = ['Old Port', 'Griffintown', 'Saint Henri', 'Verdun', 'Mile End', 'Plateau', 'Hochelaga', 'The Island'];
-export const FAMILY = { hoof: 'Hooves', paw: 'Paws', wing: 'Wings', wet: 'Water', small: 'Small' };
+export const FAMILY = { hoof: 'Hooves', paw: 'Paws', wing: 'Wings', wet: 'Water', small: 'Small', climb: 'Climbers' };
 export const FAMOF = { horse: 'hoof', moose: 'hoof', bull: 'hoof', goat: 'hoof', sheep: 'hoof', pig: 'hoof', elephant: 'hoof', giraffe: 'hoof', pug: 'paw', fox: 'paw', bear: 'paw', lynx: 'paw', cat: 'paw', wolf: 'paw', heron: 'wing', pigeon: 'wing', owl: 'wing', crow: 'wing', pelican: 'wing', goose: 'wing', otter: 'wet', seal: 'wet', frog: 'wet', beaver: 'wet', turtle: 'wet', croc: 'wet', sturgeon: 'wet', hippo: 'wet', raccoon: 'small', rat: 'small', skunk: 'small', hare: 'small', porcupine: 'small' };
 export const SWATCH = ['#f4f0e6', '#b9b5ac', '#6c6a72', '#26262c', '#b8253a', '#e2632c', '#e0a82e', '#f2d23c', '#a8c84a', '#3f8f4c', '#17807a', '#58b4d8', '#2f6fb0', '#1d3566', '#5a3f8c', '#c8508a', '#f0b8c8', '#7a4a30'];
 /** two shirts too close to tell apart: true */

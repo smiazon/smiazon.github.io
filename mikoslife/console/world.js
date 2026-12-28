@@ -839,6 +839,9 @@ export class World {
 
 const pick = (r, a) => a[(r() * a.length) | 0];
 const SPARKS = {
+  quickglass: { rate: 5, max: 44, // gold drops fall and ring the water
+    spawn: (r) => ({ x: -5 + r() * 10, y: 3.4 + r(), z: -5 + r() * 6, vy: -1.1 - r() * 0.9, s: 0.05 + r() * 0.04, r: 0, a: 0.95, kind: 0, c: pick(r, [[1, 0.75, 0.32], [1, 0.88, 0.6], [0.62, 0.86, 1]]) }),
+    step: (p, dt, t, w) => { p.y += p.vy * dt; if (p.y <= 0.02) { w.ripple(p.x, p.z, 0.26); return false; } return true; } },
   codescape: { rate: 7, max: 60, // green and gold letters' light falls and rings the water
     spawn: (r) => ({ x: -5 + r() * 10, y: 3.4 + r(), z: -5 + r() * 6, vy: -0.7 - r() * 0.8, s: 0.05 + r() * 0.05, r: 0, a: 0.9, kind: 2, c: pick(r, [[0.56, 1, 0.88], [1, 0.88, 0.54], [0.78, 0.72, 1]]) }),
     step: (p, dt, t, w) => { p.y += p.vy * dt; if (p.y <= 0.02) { w.ripple(p.x, p.z, 0.22); return false; } return true; } },

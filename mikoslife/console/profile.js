@@ -43,12 +43,18 @@ export const TROPHIES = [
   { id: 'code-exotic', name: 'Rare Type', desc: 'Open an exotic in CODESCAPE.', tier: 'silver', shape: 'crystal', game: 'codescape' },
   { id: 'code-raid', name: 'Collected', desc: 'Beat the Garbage Collector in CODESCAPE.', tier: 'gold', shape: 'crown', game: 'codescape' },
   { id: 'lite-tour', name: 'Every Block', desc: "Find all five bones in MIKO'S LIFE LITE.", tier: 'silver', shape: 'bone', game: 'lite' },
+  { id: 'glass-first', name: 'Still in One Piece', desc: 'Finish a course in QUICKGLASS.', tier: 'bronze', shape: 'disc', game: 'quickglass' },
+  { id: 'glass-surf', name: 'Handmade', desc: 'Finish a surf course in QUICKGLASS.', tier: 'silver', shape: 'crystal', game: 'quickglass' },
+  { id: 'glass-top', name: 'Flawless', desc: 'Get the top mark on a course in QUICKGLASS.', tier: 'gold', shape: 'crown', game: 'quickglass' },
   // everything
   { id: 'platinum', name: 'Limitless', desc: 'Earn every other trophy.', tier: 'platinum', shape: 'crown' },
 ];
 
 // Big moments that games report (every KILLCAM replay posts its title to the console) → trophies.
 const MOMENTS = [
+  { game: 'quickglass', title: /^(COURSE DONE|TOP MARK)/, trophy: 'glass-first' },
+  { game: 'quickglass', title: /^SURFED/, trophy: 'glass-surf' },
+  { game: 'quickglass', title: /^TOP MARK/, trophy: 'glass-top' },
   { game: 'mabel', title: /^THE END/, trophy: 'mabel-end' },
   { game: 'mabel', title: /^ALL ENDINGS/, trophy: 'mabel-all' },
   { game: 'codescape', title: /^HELLO WORLD/, trophy: 'code-hello' },

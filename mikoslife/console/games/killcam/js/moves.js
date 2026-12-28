@@ -6,15 +6,15 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (t) => t 
 export const SIZE = 0.62; // the guns are built life size and carried a little smaller
 
 const O = [0, 0, 0, 0, 0, 0];
-const HOLD = {
+export const HOLD = {
   rifle: { gun: [0.15, -0.165, -0.37, 0.035, 0.075, 0.03], R: [0, -0.118, 0.066, 0, 0, 0], L: [-0.004, -0.052, -0.47, 0, 0, 0], mag: O, bolt: O },
-  needle: { gun: [0.135, -0.062, -0.4, 0.05, 0.1, 0.02], R: [0, -0.08, 0.036, 0, 0, 0], L: [-0.06, -0.135, -0.44, 0, 0, 0], knife: O, drum: O, pin: O },
+  needle: { gun: [0.125, -0.04, -0.4, 0.05, 0.1, 0.02], R: [0, -0.08, 0.036, 0, 0, 0], L: [0.13, -0.162, -0.55, 0.3, -0.34, 0.65], knife: O, drum: O, pin: O },
 };
-const RUN = { // low and level across you, seen from the side
+export const RUN = { // low and level across you, seen from the side
   rifle: { gun: [-0.03, -0.018, 0.02, -0.1, 1.0, 0.16] },
-  needle: { gun: [0.02, -0.02, 0.05, 0.62, 0.35, 0.3], L: [-0.05, 0.0, 0.03, 0, 0, 0.25] },
+  needle: { gun: [0.02, -0.02, 0.05, 0.62, 0.35, 0.3], L: [0.0, -0.01, 0.03, 0, 0, 0.1] },
 };
-const AIM = { rifle: { gun: [0, -0.0837, -0.225, 0, 0, 0] }, needle: { gun: [0.0, -0.07, -0.36, 0, 0, 0], L: [-0.15, -0.17, -0.44, 0, 0, 0] } };
+export const AIM = { rifle: { gun: [0, -0.0837, -0.225, 0, 0, 0] }, needle: { gun: [0.0, -0.07, -0.36, 0, 0, 0], L: [-0.065, -0.17, -0.5, 0.25, -0.3, 0.6] } };
 
 // [when, six numbers]. When runs 0 to 1 over the move
 const CLIPS = {
@@ -48,7 +48,8 @@ export const TRICKS = [
 ];
 const UP = [[0, [0.1, -0.36, 0.08, -0.9, 0.1, -0.5]], [0.2, [0.0, 0.012, 0.0, 0.12, 0, 0.06]], [0.32, [0.012, -0.012, 0, 0, 0, -0.05]], [0.86, [0.012, -0.012, 0, 0, 0, -0.05]], [1, O]], GONE = [[0, O], [0.22, [0.15, -0.34, 0.09, -0.75, -0.2, -0.7]], [1, [0.2, -0.6, 0.12, -0.9, -0.3, -0.9]]];
 const LEAVE = [[0, O], [0.84, O], [1, [-0.24, -0.4, 0.05, 0.2, 0, 0.5]]];
-TRICKS.forEach((k, i) => { CLIPS.needle[`trick${i}`] = { gun: UP, L: k.L, knife: k.knife }; CLIPS.needle[`solo${i}`] = { gun: GONE, L: k.L, knife: k.knife, leave: LEAVE }; }); // solo: the other gun is the one coming back
+const FREE = [-0.09, 0.027, 0.11, -0.3, 0.34, -0.65]; // the tricks need room: the hand comes out from under the gun first
+TRICKS.forEach((k, i) => { const L = k.L; k.L = (t) => { const q = [...L(t)], e = ease(clamp(t / 0.16)) * (1 - ease(clamp((t - 0.86) / 0.14))); for (let j = 0; j < 6; j++) q[j] += FREE[j] * e; return q; }; CLIPS.needle[`trick${i}`] = { gun: UP, L: k.L, knife: k.knife }; CLIPS.needle[`solo${i}`] = { gun: GONE, L: k.L, knife: k.knife, leave: LEAVE }; }); // solo: the other gun is the one coming back
 export const TIMES = { rifle: { raise: 0.4, drop: 0.19 }, needle: { raise: 0.42, drop: 0.36, hand: 0.2 }, other: { raise: 0.22, drop: 0.1 } };
 const PARTS = { rifle: ['gun', 'R', 'L', 'mag', 'bolt'], needle: ['gun', 'R', 'L', 'knife', 'drum', 'pin'] };
 
@@ -62,7 +63,7 @@ function at(keys, t, out) {
 export function mount(rig) { // hang the hands on the gun, and remember where every part rests
   const { gun, L, R, knife } = rig, rf = rig.id === 'rifle'; gun.scale.setScalar(SIZE); if (R) gun.add(R); if (L) { if (rf) gun.add(L); else { L.scale.setScalar(SIZE); L.add(knife); } }
   rig.rest = {}; for (const n of PARTS[rig.id]) { const o = rig[n]; if (!o) continue; o.rotation.order = 'YXZ'; rig.rest[n] = n === 'gun' || n === 'R' || n === 'L' || n === 'knife' ? O : [o.position.x, o.position.y, o.position.z, 0, 0, 0]; }
-  if (L && !rf) { const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Qn = THREE.Quaternion; rig.lay = new Qn().setFromAxisAngle(Y, 0.1).multiply(new Qn().setFromAxisAngle(X, -1.36)).multiply(new Qn().setFromAxisAngle(Y, -1.5)); } // each hand keeps to its own side, so no arm ever covers the other, and the blade points straight ahead, like the barrel
+  if (L && !rf) { const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Qn = THREE.Quaternion; rig.lay = new Qn().setFromAxisAngle(Y, 0.1).multiply(new Qn().setFromAxisAngle(X, -1.5)).multiply(new Qn().setFromAxisAngle(Y, -1.5)); } // each hand keeps to its own side, so no arm ever covers the other, and the blade points straight ahead, like the barrel
   rig.v = {}; rig.off = {}; rig.was = ''; rig.wt = 0; for (const n of PARTS[rig.id]) { rig.v[n] = Array(9).fill(0); rig.off[n] = Array(9).fill(0); } return rig;
 }
 const fly = new THREE.Vector3(), back = new THREE.Quaternion();

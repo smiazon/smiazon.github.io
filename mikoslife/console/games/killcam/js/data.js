@@ -59,8 +59,8 @@ export const WEAPONS = {
   mural: { name: 'Mural .50', kind: 'hitscan', sniper: true, mag: 5, cycle: 0.85, reload: 1.6, zoom: 24, spread: 4.5, color: '#e9c46a', note: 'Heavy bolt. The steadiest glass.' },
   paperplane: { name: 'Paper Plane', kind: 'hitscan', sniper: true, mag: 6, cycle: 0.55, reload: 1.2, zoom: 34, spread: 3.2, color: '#f4f1ea', note: 'Folds fast. Tight from the hip.' },
   echo: { name: 'Echo .30', kind: 'hitscan', sniper: true, mag: 4, cycle: 0.8, reload: 1.7, zoom: 28, spread: 3.6, color: '#e2a848', banks: 2, note: 'Bounces twice, off anything.' },
-  needle: { name: 'Pin Drop', kind: 'projectile', mag: 6, cycle: 0.3, reload: 1.35, speed: 95, gravity: 3, spread: 0, color: '#f1ead9', bounces: 2, semi: true, zoom: 0.86, note: 'Steel needles. They bank off two walls and turn toward a target.' },
-  hummingbird: { name: 'Hummingbird', kind: 'projectile', mag: 8, cycle: 0.16, reload: 1.1, speed: 70, gravity: 6, spread: 0.6, color: '#7bdff2', note: 'Dart pistol. Hold to keep firing.' },
+  needle: { name: 'Pin Drop', kind: 'projectile', mag: 6, cycle: 0.3, reload: 1.35, speed: 95, gravity: 3, spread: 0, color: '#f1ead9', bounces: 2, semi: true, zoom: 0.86, note: 'Tag pistol. One hit turns them red, walls or not, for three seconds.' },
+  hummingbird: { name: 'Hummingbird', kind: 'projectile', mag: 8, cycle: 0.16, reload: 1.1, speed: 70, gravity: 6, spread: 0.6, color: '#7bdff2', note: 'Tag darts. Hold to keep firing.' },
   rose: { name: 'Rose', kind: 'projectile', mag: 2, cycle: 0.35, reload: 0, recharge: 2.6, speed: 34, gravity: 14, spread: 0, color: '#ef476f', thrown: true, note: 'Throwing knife. Arcs, so aim high.' },
   vinyl: { name: 'Vinyl', kind: 'projectile', mag: 1, cycle: 0.4, reload: 0, recharge: 2.2, speed: 30, gravity: 2, spread: 0, color: '#111', thrown: true, bounces: 2, note: 'Bounces twice and keeps going.' },
 };

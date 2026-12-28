@@ -73,8 +73,8 @@ export function drawnHand({ skin, pose = 'fist', wrist, centre, flip = false, si
 }
 
 // ---- your own arm. Hand, wrist, cuff and sleeve are one drawing on one flat sheet, with one ink line round all of it.
-// The sheet always faces you, bends softly past the cuff, and runs on until it leaves the screen
-const PX = AW / HS, SL = 1248, SW = 208, CUT = 58; // metres to a pixel, how long and how wide the sleeve is drawn, and where on the hand's own picture the cuff begins
+// The sheet always faces you: a straight forearm from the cuff down to one sharp elbow, then the upper arm, which runs on until it leaves the screen
+const PX = AW / HS, SL = 1248, SW = 208, CUT = 58, EL = 372; // metres to a pixel, how long and how wide the sleeve is drawn, where on the hand's own picture the cuff begins, and how far down the sleeve the elbow is
 const sleeves = new Map();
 // a skeleton's arm: two bones from the wrist, then what is left of a sleeve
 function boneRow(x, C, R) {
@@ -86,35 +86,40 @@ function boneRow(x, C, R) {
 }
 function sleeveRow(x, C, R) { // along x from the cuff outward, its middle on y = 0
   if (C.skin === BONEC) return boneRow(x, C, R);
-  const w = (u) => 40 + 34 * (1 - Math.exp(-u / 420)), D = tone(C.top, -0.3), T = tone(C.trim, -0.16), J = (n) => R() * n;
-  const edge = []; for (let u = 34; u <= SL + 40; u += 46) edge.push([u, w(u) + J(2.2) + 2.4 * Math.sin(u * 0.05)]); const body = [[30, -36], ...edge.map(([u, h]) => [u, -h]), ...edge.slice().reverse().map(([u, h]) => [u, h + J(1.5)]), [30, 36]];
-  const shape = (p) => { x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); }, ink = (n) => { x.lineWidth = n; x.lineJoin = x.lineCap = 'round'; x.strokeStyle = INKC; x.stroke(); };
-  shape(body); ink(13); x.fillStyle = C.top; x.fill(); x.save(); x.clip(); x.fillStyle = D; x.beginPath(); x.moveTo(20, 22 + J(2)); for (let u = 60; u <= SL + 40; u += 60) x.lineTo(u, w(u) * 0.5 + 5 * Math.sin(u * 0.031) + J(2)); x.lineTo(SL + 40, 130); x.lineTo(20, 130); x.fill(); x.restore(); // the shaded side
-  for (const [u, l, k] of [[62, 30, -1], [84, 22, 1], [150, 34, -1], [214, 26, 1], [300, 40, -1], [410, 34, 1], [560, 44, -1], [760, 40, 1]]) { const h = w(u) - 7; trace(x, [[u, k * h], [u + 9, k * (h - l * 0.5)], [u + 4, k * (h - l)]], R, 1.6); ink(4.2); } // folds
-  const cuff = [[2, -37 + J(1.5)], [-3, 0], [2, 37 + J(1.5)], [40, 41], [43, 0], [40, -41]]; x.beginPath(); x.moveTo(...cuff[0]); x.quadraticCurveTo(cuff[1][0] - 5, 0, ...cuff[2]); x.lineTo(...cuff[3]); x.quadraticCurveTo(cuff[4][0] - 9, 0, ...cuff[5]); x.closePath(); ink(13); x.fillStyle = C.trim; x.fill(); x.save(); x.clip(); x.fillStyle = T; x.fillRect(-10, 16, 70, 40); x.restore(); for (const [u, k] of [[14, 1], [27, 1]]) { trace(x, [[u, -30], [u - 5, 0], [u, 30]], R, 0.8); ink(2); }
+  const w = (u) => (u < EL ? 38 + 27 * Math.pow(clamp((u - 20) / (EL - 20), 0, 1), 0.8) : 65 + 7 * clamp((u - EL) / 500, 0, 1)), D = tone(C.top, -0.3), T = tone(C.trim, -0.16), J = (n) => R() * n;
+  const edge = [34, 120, 210, 300, EL, 470, 600, 780, 1000, SL + 40].map((u) => [u, w(u) + J(1.1)]), body = [[30, -36], ...edge.map(([u, h]) => [u, -h]), ...edge.slice().reverse().map(([u, h]) => [u, h + J(0.8)]), [30, 36]];
+  const shape = (p) => { x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); }, ink = (n) => { x.lineWidth = n; x.lineJoin = 'miter'; x.lineCap = 'round'; x.strokeStyle = INKC; x.stroke(); }, cut = (p, n) => { x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(a + J(1), b + J(1)) : x.moveTo(a + J(1), b + J(1)))); ink(n); };
+  shape(body); ink(13); x.fillStyle = C.top; x.fill(); x.save(); x.clip(); x.fillStyle = D; shape([[20, 20], ...[80, 200, EL, 480, 700, 960, SL + 40].map((u) => [u, w(u) * 0.42 + J(2)]), [SL + 40, 130], [20, 130]]); x.fill();
+  shape([[EL - 70, 40], [EL - 8, -6], [EL + 4, 40]]); x.fill(); shape([[EL + 74, 40], [EL + 12, -2], [EL + 16, 40]]); x.fill(); x.restore(); // the shaded side, with two darts where the cloth gathers in the elbow
+  for (const [u, l, k, q] of [[70, 26, -1, 12], [128, 20, 1, 8], [214, 30, -1, 14], [540, 34, 1, 14], [700, 40, -1, 16], [900, 36, 1, 14]]) { const h = w(u) - 7; cut([[u, k * h], [u + q, k * (h - l)]], 4.2); } // short straight folds
+  cut([[EL - 66, w(EL) - 8], [EL - 10, 2]], 4.6); cut([[EL + 70, w(EL) - 8], [EL + 12, 4]], 4.6); cut([[EL - 34, -w(EL) + 10], [EL - 12, -w(EL) + 30]], 4);
+  const cuff = [[2, -37 + J(1.5)], [-3, 0], [2, 37 + J(1.5)], [40, 41], [43, 0], [40, -41]]; x.beginPath(); x.moveTo(...cuff[0]); x.quadraticCurveTo(cuff[1][0] - 5, 0, ...cuff[2]); x.lineTo(...cuff[3]); x.quadraticCurveTo(cuff[4][0] - 9, 0, ...cuff[5]); x.closePath(); x.lineWidth = 13; x.lineJoin = 'round'; x.strokeStyle = INKC; x.stroke(); x.fillStyle = C.trim; x.fill(); x.save(); x.clip(); x.fillStyle = T; x.fillRect(-10, 16, 70, 40); x.restore(); for (const [u, k] of [[14, 1], [27, 1]]) { trace(x, [[u, -30], [u - 5, 0], [u, 30]], R, 0.8); ink(2); }
 }
 function armSheet(C) { // the hands on top, three sleeves under them
   const key = `${C.skin} ${C.top} ${C.trim}`; if (sleeves.has(key)) return sleeves.get(key); const c = document.createElement('canvas'), h = handSheet(C.skin).image; c.width = HS * 6; c.height = HS * 4 + SW * 3; const x = c.getContext('2d'); x.drawImage(h, 0, 0);
   for (let k = 0; k < 3; k++) { x.save(); x.beginPath(); x.rect(0, HS * 4 + k * SW, c.width, SW); x.clip(); x.translate(14, HS * 4 + k * SW + SW / 2); sleeveRow(x, C, rnd(k * 23 + 5)); x.restore(); } const t = sheet(c); t.generateMipmaps = true; sleeves.set(key, t); return t;
 }
-const STUB = { index: 1, cradle: 1, fist: 1, open: 0 }, N = 22, vA = new V3(), vE = new V3();
+const STUB = { index: 1, cradle: 1, fist: 1, open: 0 }, ROW = [0, 44, 100, 200, EL - 78, EL, EL + 78, EL + 300, SL - 20], N = ROW.length - 1, vA = new V3(), WRIST = 0.32, OUT = [0.14, 0.66]; // how far a wrist may bend, and how far out from straight down a forearm may lean
 /** one arm for one hand of your gun. hand: the group gunHand made. place(E, S): elbow and shoulder in the eye's space, called every frame once the gun has moved */
 export function drawnArm(hand, C) {
   const cards = hand.children.filter((m) => m.userData.card), q = cards[0].userData.hold(), H0 = HS * 4 + SW * 3, W0 = HS * 6, g = new THREE.BufferGeometry(), nv = 8 + (N + 1) * 2, pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), nor = new Float32Array(nv * 3), id = [0, 1, 2, 0, 2, 3]; for (let i = 0; i < N; i++) { const a = 8 + i * 2; id.push(a, a + 3, a + 1, a, a + 2, a + 3); } id.push(4, 5, 6, 4, 6, 7);
   for (let i = 0; i < nv; i++) { nor[i * 3 + 1] = 0.62; nor[i * 3 + 2] = 0.78; } g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(id);
-  const m = new THREE.Mesh(g, fig(new THREE.MeshStandardMaterial({ map: armSheet({ ...C, skin: q.skin }), alphaTest: 0.5, roughness: 0.95, side: THREE.DoubleSide }))); m.frustumCulled = false; for (const c of cards) c.material.visible = false;
-  let face = 1; const Hh = new V3(), P = new V3(), W = new V3(), s = seed++ * 0.031; let tick = -1, seen = 0, an = 0, dir = 0, len = 1;
+  const sd = hand.userData.side === 'L' ? -1 : 1, m = new THREE.Mesh(g, fig(new THREE.MeshStandardMaterial({ map: armSheet({ ...C, skin: q.skin }), alphaTest: 0.5, roughness: 0.95, side: THREE.DoubleSide }))); m.frustumCulled = false; for (const c of cards) c.material.visible = false;
+  let face = 1; const Hh = new V3(), P = new V3(), W = new V3(), s = seed++ * 0.031; let tick = -1, seen = 0, an = 0, dir = 0;
   m.userData.place = (E, S) => {
     const card = cards.find((c) => c.visible) || cards[0], o = card.userData.hold(), M = hand.matrixWorld, k = M.getMaxScaleOnAxis() * o.size, T = now() + s, f = o.flip ? -1 : 1, pose = card.userData.pose, stub = STUB[pose];
-    P.copy(o.centre).applyMatrix4(M); W.copy(o.wrist).applyMatrix4(M); const want = Math.atan2(-(P.x - W.x), P.y - W.y), n = Math.floor(T * HANDS), fresh = n !== tick || T - seen > 0.2; if (fresh) { tick = n; Hh.copy(P); an = want; } seen = T; vA.copy(P).sub(Hh); const l = vA.length(), mx = o.slack * k; if (l > mx) Hh.addScaledVector(vA, 1 - mx / l);
+    P.copy(o.centre).applyMatrix4(M); W.copy(o.wrist).applyMatrix4(M); const n = Math.floor(T * HANDS), fresh = n !== tick || T - seen > 0.2; if (fresh) { // the forearm looks for the elbow, and the hand turns to follow the forearm
+      tick = n; Hh.copy(P); const pz = Math.min(-0.06, P.z), e1 = pz / Math.min(E.z, -0.12), out2 = clamp(Math.atan2((E.x * e1 - P.x) * sd, -(E.y * e1 - P.y)), ...OUT); dir = out2 * sd; const want = Math.atan2(W.x - P.x, -(W.y - P.y)); an = dir + clamp(Math.atan2(Math.sin(want - dir), Math.cos(want - dir)), -WRIST, WRIST); } seen = T; vA.copy(P).sub(Hh); const l = vA.length(), mx = o.slack * k; if (l > mx) Hh.addScaledVector(vA, 1 - mx / l);
     const z = Math.min(-0.06, Hh.z + (o.near + 0.036) * k), sc = z / Math.min(-0.06, Hh.z), X = Hh.x * sc, Y = Hh.y * sc, K = k * sc, c = Math.cos(an), d = Math.sin(an); // everything is laid out on one sheet, then the far layer is pushed back along the line of sight so it still meets the near one
     const put = (i, a, b, zz) => { const r = zz / z; pos[i * 3] = a * r; pos[i * 3 + 1] = b * r; pos[i * 3 + 2] = zz; }, back = z - 0.07 * k;
     const gr = Math.floor(T * LINE) % 3, j = POSES.indexOf(pose); [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([a, b], i) => { const u = (a - 0.5) * AW * K * f, v = (b - 0.5) * AW * K, x = X + u * c - v * d, y = Y + u * d + v * c; put(i, x, y, back); put(4 + i, x, y, z); const V = 1 - ((j + 1 - b) * HS) / H0; uv[i * 2] = ((gr * 2 + a) * HS) / W0; uv[i * 2 + 1] = V; uv[(4 + i) * 2] = ((gr * 2 + 1 + a) * HS) / W0; uv[(4 + i) * 2 + 1] = V; });
     if (f !== face) { face = f; for (let i = 0; i < 8; i++) { nor[i * 3 + 1] = 0.62 * f; nor[i * 3 + 2] = 0.78 * f; } g.attributes.normal.needsUpdate = true; } // turned over, the light still falls on this side
     // the sleeve: out of the wrist the way the hand points, then round to the elbow
-    const m0 = PX * K, wx = X + CUT * m0 * d, wy = Y - CUT * m0 * c, tx = d, ty = -c; if (fresh) { const ez = Math.min(E.z, -0.12), e1 = z / ez; vE.set(E.x * e1 - wx, E.y * e1 - wy, 0); const el = vE.length(); vA.set(S.x - wx, S.y - wy, 0).normalize(); if (el < 0.12) vE.addScaledVector(vA, 0.12); vE.normalize().addScaledVector(vA, 0.25); dir = Math.atan2(vE.x, -vE.y); len = SL * m0; }
-    let a0 = Math.atan2(tx, -ty), turn = Math.atan2(Math.sin(dir - a0), Math.cos(dir - a0)); let x = wx, y = wy, px = 0; const zs = (stub ? z : back) + 0.0012;
-    for (let i = 0; i <= N; i++) { const u = i / N, at = u < 0.7 ? u / 0.7 * 330 : 330 + (u - 0.7) / 0.3 * (SL - 330 - 20), t = clamp((at - 34) / 230, 0, 1), an2 = a0 + turn * t * t * (3 - 2 * t), st = (at - px) * m0; px = at; x += Math.sin(an2) * st; y -= Math.cos(an2) * st; const nx = Math.cos(an2), ny = Math.sin(an2), h = SW / 2 * m0; put(8 + i * 2, x - nx * h, y - ny * h, zs); put(9 + i * 2, x + nx * h, y + ny * h, zs); const U = (14 + at - (i ? 0 : 12)) / W0, V = 1 - (HS * 4 + gr * SW) / H0; uv[(8 + i * 2) * 2] = uv[(9 + i * 2) * 2] = U; uv[(8 + i * 2) * 2 + 1] = V; uv[(9 + i * 2) * 2 + 1] = V - SW / H0; if (!i) { const b = 12 * m0; for (const q2 of [8, 9]) { pos[q2 * 3] -= Math.sin(an2) * b * (zs / z); pos[q2 * 3 + 1] += Math.cos(an2) * b * (zs / z); } } }
+    const m0 = PX * K, bend = sd * -0.95, zs = (stub ? z : back) + 0.0012, h = SW / 2 * m0; let x = X + CUT * m0 * d, y = Y - CUT * m0 * c;
+    for (let i = 0; i <= N; i++) { // three straight pieces, mitred where they meet, so a corner stays a corner
+      const at = ROW[i], u = i <= 1 ? an : i <= 5 ? dir : dir + bend, v = i < 1 ? an : i < 5 ? dir : dir + bend, st = i ? (at - ROW[i - 1]) * m0 : 0; x += Math.sin(u) * st; y -= Math.cos(u) * st; const mid = (u + v) / 2, wide = h / Math.max(0.5, Math.cos((v - u) / 2)), nx = Math.cos(mid) * wide, ny = Math.sin(mid) * wide, a = 8 + i * 2, b = i ? 0 : 12 * m0;
+      put(a, x - nx - Math.sin(u) * b, y - ny + Math.cos(u) * b, zs); put(a + 1, x + nx - Math.sin(u) * b, y + ny + Math.cos(u) * b, zs); const U = (14 + at - (i ? 0 : 12)) / W0, V = 1 - (HS * 4 + gr * SW) / H0, up = sd < 0; uv[a * 2] = uv[a * 2 + 2] = U; uv[a * 2 + 1] = up ? V : V - SW / H0; uv[a * 2 + 3] = up ? V - SW / H0 : V;
+    }
     g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = true;
   };
   return m;

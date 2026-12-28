@@ -516,7 +516,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   const dartGeo = new THREE.CylinderGeometry(0.02, 0.005, 0.34, 6).rotateX(Math.PI / 2), dartMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#7bdff2').multiplyScalar(2) });
   function projectileMesh(id) {
     if (id === 'hummingbird') return new THREE.Mesh(dartGeo, dartMat);
-    if (id === 'needle') { const g = new THREE.Group(), n = new THREE.Mesh(pinGeo, pinMat), l = new THREE.Mesh(pinTail, new THREE.MeshBasicMaterial({ color: palette.color(0, 0.8, 0.66), transparent: true, opacity: 0.55, depthWrite: false })); l.position.z = -1.1; g.add(n, l); g.userData.tail = l; return g; }
+    if (id === 'needle') { const g = new THREE.Group(), n = new THREE.Mesh(pinGeo, pinMat), l = new THREE.Mesh(pinTail, new THREE.MeshBasicMaterial({ color: '#ff3a30', transparent: true, opacity: 0.6, depthWrite: false })); l.position.z = -1.1; g.add(n, l); g.userData.tail = l; return g; }
     const m = buildWeapon(id, `#${palette.color(0, 0.7, 0.62).getHexString()}`, profile.wrap);
     m.rotation.set(0, 0, 0);
     const g = new THREE.Group();

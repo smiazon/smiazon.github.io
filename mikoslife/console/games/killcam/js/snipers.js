@@ -9,6 +9,7 @@ import { buildNav } from './nav.js';
 import { ARENA } from './layouts.js';
 import { spinName } from './contracts.js';
 import { board } from './callsign.js';
+import { createTags } from './tag.js';
 
 const V3 = THREE.Vector3, D2R = Math.PI / 180, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const ang = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -55,7 +56,7 @@ export function createSnipers(g) {
   const all = [you, ...bots], PW = () => g.powers(), SK = () => g.streaks(), foes = (a, b) => a !== b && (!team || a.team !== b.team);
   const partsFor = (w) => [['head', 0.2, 'bot'], ['chest', 0.34, 'bot'], ['legs', 0.32, 'bot'], ['legs', 0.26, 'bot']].map(([part, r]) => ({ owner: w, part, r, pos: new V3(), kind: 'bot', col: w.col, i: w.i, mate: null }));
   const place = (w) => { const c = (Math.round(w.open / 10) & 1) ? 0.4 : 0, s = Math.sin(w.yaw), k = Math.cos(w.yaw); [1.63 - c, 1.24 - c, 0.72 - c * 0.5, 0.28].forEach((y, i) => w.parts[i].pos.set(w.pos.x - s * (i === 0 ? 0.05 : 0), w.pos.y + y, w.pos.z - k * (i === 0 ? 0.05 : 0))); }; for (const w of bots) w.parts = partsFor(w);
-  const M = { live: true, hurt: 0, bots, you, nav, place, partsFor, decoys: [] }, score = [0, 0]; let first = false, over = null, deadT = 0, killer = null, lastFinal = null, showB = false, shown = '';
+  const tags = createTags(bots), M = { live: true, hurt: 0, bots, you, nav, place, partsFor, decoys: [], tags }, score = [0, 0]; let first = false, over = null, deadT = 0, killer = null, lastFinal = null, showB = false, shown = '';
   const el = { score: document.querySelector('#m-score'), board: document.querySelector('#m-board'), dead: document.querySelector('#m-dead'), dmg: document.querySelector('#m-dmg'), count: document.querySelector('#m-count') };
   el.dmg.innerHTML = '<i></i><i></i><i></i><i></i>'; let di = 0; const arcs = [...el.dmg.children].map((e) => ({ e, t: 0, x: 0, z: 0 }));
   el.board.classList.remove('on'); el.dead.classList.remove('on');
@@ -132,6 +133,7 @@ export function createSnipers(g) {
     const dmg = def.sniper ? (head ? 150 : part.part === 'chest' || shot.n > 1 ? 105 : 72) : def.thrown ? 105 : head ? 60 : 34; w.hp -= dmg;
     // being shot at is information
     if (!w.foe || w.lostT > 0.5) { w.foe = you; w.lastSeen.copy(player.pos); w.lostT = 0.2; }
+    if (!def.sniper && !def.thrown && w.hp > 0) { if (!(w.tagT > g.now())) { audio.play('tag'); g.popup('Tagged', 25); you.pts = (you.pts || 0) + 25; } M.tags.mark(w, g.now()); }
     if (w.hp > 0) { g.hitmarker(false); audio.play('hit'); fx.puff(part.pos, new THREE.Color(w.col), 5); return; }
     const spin = shot.air ? shot.spin : 0, tags = [], add = (n, v) => tags.push([n, v]);
     if (spin >= 165) add(spinName(spin), Math.round(spin / 90) * 45); if (head) add('Headshot', 50); if (def.sniper && !shot.scoped) add('No scope', 75); else if (def.sniper && shot.scopeTime < 0.5) add('Quickscope', 25); if (def.thrown) add(def.name, 50); if (shot.through) add('Through the boards', 75); if (shot.bank) add('Off the brass', 100); if (shot.ricochet) add('Bounce', 75); if (shot.n > 1) add(`${['', '', 'Two', 'Three', 'Four', 'Five', 'Six'][Math.min(6, shot.n)]} with one bullet`, 100 * (shot.n - 1)); if (shot.slide) add('Sliding', 40); if (shot.wallRun) add('Wall ride', 50); if (dist > 38) add(`${Math.round(dist)} m`, 50);
@@ -248,7 +250,7 @@ export function createSnipers(g) {
   M.update = (dt) => {
     if (M.count > 0) { counting(dt); return; }
     const now = g.now(); if (now < M.quiet) { const l = g.shots[g.shots.length - 1]; if (l && l.bot === undefined) M.quiet = 0; }
-    SK().update(dt);
+    SK().update(dt); tags.update(now);
     for (const w of bots) { if (!w.alive) { if (w.down) poseBot(w, w.pos, w.yaw, false, dt); w.respawn -= dt; if (w.respawn <= 0 && M.live) spawnBot(w); continue; } think(w, dt); }
     if (player.dead) { deadT -= dt; if (deadT <= 0 && M.live) spawnYou(); }
     else if (now - you.hitT > 3.6 / PW().heal && you.hp < 100) you.hp = Math.min(100, you.hp + 42 * PW().heal * dt);
@@ -260,13 +262,14 @@ export function createSnipers(g) {
   M.result = () => { const l = mm(all); if (M.nuked && !team) { l.splice(l.indexOf(you), 1); l.unshift(you); } const won = M.nuked || (team ? score[0] > score[1] : l[0] === you), draw = team ? score[0] === score[1] : false; return { map: opts.map, kind: opts.kind, level: opts.level, won, draw, place: l.indexOf(you) + 1, rows: l.map((a) => ({ name: a.name, k: a.k, d: a.d, me: !!a.me, team: a.team, col: team ? TEAM[a.team] : a.col })), teams: team ? [...score] : null, kills: you.k, deaths: you.d, score: you.pts || 0, limit, over, nuke: !!M.nuked }; };
   // the film of a moment: when a bot fired it, the bot becomes the one you follow and you stand in its place
   M.clip = (pk, frames, shots, kills) => {
+    tags.off();
     const by = pk.by ?? -1, base = { shotT: pk.shotT, killT: pk.killT, title: pk.title, sub: pk.sub, score: pk.score, mapId: world.id, kinds: bots.map(() => 'bot'), cols: bots.map((w) => (team ? TEAM[w.team] : w.col)), boss: false, word: pk.final ? 'FINAL KILLCAM' : 'KILLCAM', by, quick: !!pk.quick };
     if (by < 0) return { ...base, frames, shots: shots.map((s) => ({ ...s })), kills: kills.filter((k) => k.i >= 0), ki: pk.ki, thrown: pk.thrown, guns: g.slots().map((s) => s.id), wrap: g.wrap() };
     const o = by * 6, flags = (f) => f.pitch + (f.cr > 0.3 ? 10 : 0) + (f.air ? 20 : 0), cols = [...base.cols]; cols[by] = '#ffe9c4'; let last = null;
     const fr = frames.map((f) => { const wt = f.wt.slice(), b = f.wt; const fl = Math.round(b[o + 5] / 10), n = { t: f.t, aim: 1, x: b[o], y: b[o + 1], z: b[o + 2], yaw: b[o + 3], pitch: b[o + 5] - fl * 10, vy: 0, sp: 0, cr: 0, w: 0, sc: 0, b: 0, air: fl & 2 ? 1 : 0, sl: 0, h: 0, wr: 0, fl: 0, wt, boss: null, pr: f.pr }; wt[o] = f.x; wt[o + 1] = f.y; wt[o + 2] = f.z; wt[o + 3] = f.yaw; wt[o + 4] = f.dead ? 0 : 1; wt[o + 5] = flags(f); n.au = f.au; if (last && f.t > last.t) n.sp = Math.min(9, Math.hypot(n.x - last.x, n.z - last.z) / (f.t - last.t)); last = n; return n; });
     const w = bots[by]; return { ...base, cols, who: w.name, col: team ? TEAM[w.team] : w.col, frames: fr, shots: shots.map((s) => ({ ...s })), kills: kills.filter((k) => k.i !== by).map((k) => (k.i === -1 ? { ...k, i: by } : k)), ki: pk.ki === -1 ? by : pk.ki, thrown: false, guns: ['mural'], wrap: 'plain' };
   };
-  M.dispose = () => { el.count.classList.remove('on'); g.hud.root.classList.remove('wait'); el.board.classList.remove('on'); el.dead.classList.remove('on'); el.dmg.innerHTML = ''; g.hud.root.classList.remove('down'); };
+  M.dispose = () => { tags.off(); el.count.classList.remove('on'); g.hud.root.classList.remove('wait'); el.board.classList.remove('on'); el.dead.classList.remove('on'); el.dmg.innerHTML = ''; g.hud.root.classList.remove('down'); };
   M.send = (w, n) => goTo(w, n, 'sent');
   Object.assign(M, { spawnYou, spawnBot, shoot, die, node, score, all, setScore: (n) => { if (team) score[0] = n; else you.k = n; render(); } });
   render(); bots.forEach((w) => { w.mesh.visible = false; }); opening();

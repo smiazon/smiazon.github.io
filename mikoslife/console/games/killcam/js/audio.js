@@ -223,6 +223,7 @@ const SFX = {
   earned(t, { k = 0 } = {}) { [0, 7, 12, 16].forEach((iv, i) => tone(t + i * 0.055, 0.5, { f: mtof(62 + k * 3 + iv), type: 'triangle', gain: 0.075 })); noise(t, 0.25, { type: 'highpass', f: 6000, gain: 0.05 }); },
   nukeready(t) { [0, 3, 7, 12, 15, 19].forEach((iv, i) => tone(t + i * 0.09, 1.4, { f: mtof(50 + iv), type: 'sawtooth', gain: 0.045 })); tone(t, 1.6, { f: 55, f2: 41, gain: 0.5 }); },
   sweep(t) { tone(t, 0.9, { f: 320, f2: 1280, type: 'sine', gain: 0.09, attack: 0.2 }); tone(t + 0.5, 0.7, { f: 1280, type: 'sine', gain: 0.05, bus: hall }); noise(t, 0.9, { type: 'bandpass', f: 600, f2: 3400, q: 3, gain: 0.1, attack: 0.3 }); },
+  tag(t) { tone(t, 0.05, { f: 880, type: 'triangle', gain: 0.05 }); tone(t + 0.06, 0.12, { f: 1320, type: 'triangle', gain: 0.05 }); },
   blip(t) { tone(t, 0.09, { f: 1500, type: 'sine', gain: 0.025 }); },
   warn(t) { for (const o of [0, 0.22]) tone(t + o, 0.16, { f: 420, f2: 360, type: 'square', gain: 0.05 }); },
   whistle(t) { tone(t, 0.16, { f: 1700, f2: 2500, gain: 0.08, attack: 0.02 }); tone(t + 0.22, 0.3, { f: 1900, f2: 2900, gain: 0.09, attack: 0.03 }); noise(t, 0.5, { type: 'bandpass', f: 2600, q: 5, gain: 0.03, attack: 0.05 }); },

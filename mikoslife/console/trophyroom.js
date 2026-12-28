@@ -19,7 +19,7 @@ const FIT = { h: 0.42, w: 0.40, d: 0.27 }, CROWN_FIT = { h: 0.34, w: 0.42, d: 0.
 const SHAPE_FIT = { wing: { h: 0.4, w: 0.46, d: 0.28 }, car: { h: 0.4, w: 0.46, d: 0.32 } };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-const GAME_NAMES = { killcam: 'KILLCAM', deadshift: 'DEAD SHIFT', nightline: 'NIGHTLINE', banquitas: 'BANQUITAS', marrow: 'MARROW SPRING', silo5: 'SILO 5', mabel: 'MABEL', codescape: 'CODESCAPE', lite: 'MIKO\'S LIFE LITE' };
+const GAME_NAMES = { killcam: 'KILLCAM', deadshift: 'DEAD SHIFT', nightline: 'NIGHTLINE', banquitas: 'BANQUITAS', marrow: 'MARROW SPRING', silo5: 'SILO 5', mabel: 'MABEL', codescape: 'CODESCAPE', lite: 'MIKO\'S LIFE LITE', quickglass: 'QUICKGLASS' };
 const TIERS = {
   bronze: { label: 'Bronze', color: 0xc07a45, rough: 0.34, css: '#e3a673' },
   silver: { label: 'Silver', color: 0xd4d9e0, rough: 0.26, css: '#dfe4ea' },

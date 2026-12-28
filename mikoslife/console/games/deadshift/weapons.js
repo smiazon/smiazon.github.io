@@ -85,6 +85,22 @@ WEAPONS.bell = { name: 'School Bell', up: 'Last Bell', cls: 'BELL', auto: false,
   spreadHip: 13, spreadAds: 9, recoil: { pitch: 2.4, yaw: 1.2, kick: 0.07, rot: 0.2 }, ads: 0.24, zoom: 1.08, move: 0.96, upg: { dmg: 170, mag: 9, reserve: 81, range: 15, push: 13 }, cost: 1500, sound: { crack: 0.04, body: 0.2, hi: 3000, lo: 300, thump: 120, vol: 0.4, bell: true } };
 WEAPONS.brolly = { name: 'Umbrella', up: 'Heavy Weather', cls: 'RIFLE', auto: false, rpm: 44, dmg: 760, head: 4, mag: 5, reserve: 50, reload: 2.7, reloadEmpty: 3.1, pen: 4,
   spreadHip: 6, spreadAds: 0.01, recoil: { pitch: 5.4, yaw: 0.8, kick: 0.12, rot: 0.24 }, ads: 0.32, zoom: 3.2, move: 0.94, upg: { dmg: 2200, mag: 8, reserve: 80, splash: { r: 2.6, dmg: 500 } }, cost: 2200, sound: { crack: 0.2, body: 0.5, hi: 2400, lo: 240, thump: 64, vol: 0.95, mech: true } };
+// seven more that don't shoot bullets at all (toys.js knows what they do)
+const TOY = { crack: 0.03, body: 0.09, hi: 1200, lo: 160, thump: 110, vol: 0.2 };
+WEAPONS.sweeper = { name: 'Carpet Sweeper', up: 'Spring Cleaning', cls: 'TOY', auto: true, rpm: 600, dmg: 60, head: 1, mag: 90, reserve: 360, reload: 2.4, range: 11, suck: 8, full: 6,
+  spreadHip: 3, spreadAds: 2, recoil: { pitch: 0.04, yaw: 0.16, kick: 0.004, rot: 0.004 }, ads: 0.26, zoom: 1.08, move: 0.95, upg: { dmg: 170, mag: 140, reserve: 560, range: 15, suck: 11 }, sound: { ...TOY, vol: 0.02, toy: 'none' } };
+WEAPONS.jack = { name: 'Jack in the Box', up: 'Jack of All Trades', cls: 'TOY', auto: false, rpm: 60, dmg: 0, head: 1, mag: 2, reserve: 16, reload: 2.2, proj: { kind: 'jack', speed: 13, r: 5.2, dmg: 900, lure: 3.6 },
+  spreadHip: 1, spreadAds: 0.2, recoil: { pitch: 2.4, yaw: 0.6, kick: 0.08, rot: 0.16 }, ads: 0.26, zoom: 1.1, move: 0.95, upg: { mag: 3, reserve: 24, proj: { kind: 'jack', speed: 14, r: 5.8, dmg: 2000, lure: 3.8 } }, sound: { ...TOY, toy: 'lob' } };
+WEAPONS.gumball = { name: 'Gumball Machine', up: 'Jawbreaker', cls: 'TOY', auto: true, rpm: 290, dmg: 0, head: 2, mag: 24, reserve: 192, reload: 2.4, proj: { kind: 'gum', speed: 25, bounce: 4, dmg: 135 },
+  spreadHip: 2.8, spreadAds: 0.7, recoil: { pitch: 0.7, yaw: 0.5, kick: 0.03, rot: 0.05 }, ads: 0.24, zoom: 1.15, move: 0.97, upg: { mag: 40, reserve: 320, proj: { kind: 'gum', speed: 29, bounce: 9, dmg: 340 } }, cost: 1500, sound: { ...TOY, toy: 'pop' } };
+WEAPONS.record = { name: 'Long Player', up: 'Greatest Hits', cls: 'TOY', auto: false, rpm: 130, dmg: 0, head: 2.4, mag: 4, reserve: 32, reload: 2.1, proj: { kind: 'disc', speed: 20, dmg: 430 },
+  spreadHip: 1.4, spreadAds: 0.1, recoil: { pitch: 0.8, yaw: 0.9, kick: 0.05, rot: 0.08 }, ads: 0.24, zoom: 1.15, move: 1.0, upg: { mag: 6, reserve: 48, proj: { kind: 'disc', n: 2, speed: 23, dmg: 1250 } }, sound: { ...TOY, toy: 'whirr' } };
+WEAPONS.globe = { name: 'Snow Globe', up: 'Snowed In', cls: 'TOY', auto: false, rpm: 80, dmg: 0, head: 1, mag: 3, reserve: 21, reload: 2.3, proj: { kind: 'globe', speed: 17, r: 4.2, dmg: 70, cold: 5 },
+  spreadHip: 1.2, spreadAds: 0.2, recoil: { pitch: 1.6, yaw: 0.4, kick: 0.05, rot: 0.12 }, ads: 0.24, zoom: 1.12, move: 0.98, upg: { mag: 5, reserve: 35, proj: { kind: 'globe', speed: 19, r: 6, dmg: 300, cold: 8 } }, sound: { ...TOY, toy: 'lob' } };
+WEAPONS.typist = { name: 'Typewriter', up: 'Strong Letter', cls: 'TYPE', auto: true, rpm: 560, dmg: 64, head: 2.4, mag: 32, reserve: 256, reload: 2.2, reloadEmpty: 2.5, word: 320,
+  spreadHip: 2.8, spreadAds: 0.6, recoil: { pitch: 0.7, yaw: 0.45, kick: 0.022, rot: 0.04 }, ads: 0.24, zoom: 1.25, move: 0.96, upg: { dmg: 155, mag: 52, reserve: 416, word: 1100 }, cost: 1700, sound: { crack: 0.03, body: 0.08, hi: 2400, lo: 260, thump: 150, vol: 0.4, toy: 'key' } };
+WEAPONS.glove = { name: 'Boxing Day', up: 'Second Round', cls: 'TOY', auto: false, rpm: 78, dmg: 850, head: 1, mag: 8, reserve: 80, reload: 2.2, punch: 6.4,
+  spreadHip: 1, spreadAds: 0.2, recoil: { pitch: 1.8, yaw: 0.5, kick: 0.07, rot: 0.08 }, ads: 0.22, zoom: 1.08, move: 1.0, upg: { dmg: 2300, mag: 12, reserve: 120, punch: 8.4 }, sound: { ...TOY, toy: 'none' } };
 for (const [id, w] of Object.entries(WEAPONS)) w.id = id;
 
 /** The mangle's three pots of dye. Each one gives something and takes something. */
@@ -93,7 +109,7 @@ export const DIES = {
   ember: { name: 'Ember dye', line: 'sets them alight, softer hits', color: 0xffa020, css: '#ffb040', mod: (d) => ({ dmg: d.dmg * 0.75, burn: 1 }) },
   quick: { name: 'Feather dye', line: 'faster and deeper, shoots wide', color: 0x40e0c0, css: '#5ae8cc', mod: (d) => ({ dmg: d.dmg * 0.9, rpm: d.rpm * 1.35, mag: Math.ceil(d.mag * 1.5), reserve: Math.round(d.reserve * 1.3), spreadHip: d.spreadHip * 1.45, spreadAds: d.spreadAds * 1.6 + 0.2, recoil: { ...d.recoil, yaw: d.recoil.yaw * 1.4 } }) },
 };
-export const CRATE_POOL = [['stryzh', 9], ['falchion', 9], ['hound', 8], ['brakk', 8], ['kovac', 8], ['bastion', 7], ['elkhorn', 5], ['riveter', 6], ['lampiste', 7], ['fiddle', 7], ['twins', 7], ['bell', 7], ['brolly', 7], ['ondulator', 3], ['moth', 3]];
+export const CRATE_POOL = [['stryzh', 9], ['falchion', 9], ['hound', 8], ['brakk', 8], ['kovac', 8], ['bastion', 7], ['elkhorn', 5], ['riveter', 6], ['lampiste', 7], ['fiddle', 7], ['twins', 7], ['bell', 7], ['brolly', 7], ['sweeper', 6], ['jack', 7], ['gumball', 7], ['record', 7], ['globe', 6], ['typist', 7], ['glove', 7], ['ondulator', 3], ['moth', 3]];
 
 const _stats = {};
 /** effective stats for a weapon instance. upgraded: false, or the die it was struck with */
@@ -114,7 +130,8 @@ function mats() {
   M.wood = made('wood', { color: 0xb06a30, shininess: 34, specular: 0x5a3a20 }); M.pale = made('wood', { color: 0xd8a45c, shininess: 30, specular: 0x5a4020 }); M.dark = made('wood', { color: 0x6a3a22, shininess: 40, specular: 0x5a3a28 });
   M.poly = made('felt', { color: 0x34302e, shininess: 8, specular: 0x222222 }); M.tape = made('felt', { color: 0x1e1f22, shininess: 30, specular: 0x55585c }); M.white = made('felt', { color: 0xe4dac0, shininess: 8 }); M.red = made('felt', { color: 0xc23a2c, shininess: 10 });
   M.brass = steel({ color: 0xe0b048, emissive: 0x1c1200, specular: 0xffe8b0, shininess: 70 }); M.copper = steel({ color: 0xd07a44, emissive: 0x1c0a00, specular: 0xffd0a8, shininess: 60 });
-  M.paint = { kestrel: paint(0x3e5a66), kovac: paint(0x9a9e98), stryzh: paint(0xd89a2c), falchion: paint(0x54744a), elkhorn: paint(0x5a6068), hound: paint(0x9c2f28), brakk: paint(0x35597c), bastion: paint(0xd86a2a), riveter: paint(0x2f8a84), ondulator: paint(0xb8683a), lampiste: paint(0x3a5a4c), moth: paint(0x7a4460), fiddle: paint(0xa8542a), twins: paint(0xb89a5a), bell: paint(0xc89a40), brolly: paint(0x2a3448) };
+  M.paint = { kestrel: paint(0x3e5a66), kovac: paint(0x9a9e98), stryzh: paint(0xd89a2c), falchion: paint(0x54744a), elkhorn: paint(0x5a6068), hound: paint(0x9c2f28), brakk: paint(0x35597c), bastion: paint(0xd86a2a), riveter: paint(0x2f8a84), ondulator: paint(0xb8683a), lampiste: paint(0x3a5a4c), moth: paint(0x7a4460), fiddle: paint(0xa8542a), twins: paint(0xb89a5a), bell: paint(0xc89a40), brolly: paint(0x2a3448), sweeper: paint(0x5a7f7a), jack: paint(0x2f7a78), gumball: paint(0xb8322a), record: paint(0x7a4a2c), globe: paint(0x5a7f98), typist: paint(0x39484a), glove: paint(0xd0a048) };
+  M.vinyl = made('clay', { color: 0x1a181c, shininess: 90, specular: 0xa0a0a8 }, { rough: '0.2' }); M.gum = [0xd8483a, 0xe8b03c, 0x4a9a8c, 0xe88aa0, 0xf0e4c4].map((c) => made('clay', { color: c, shininess: 80, specular: 0xaaaaaa })); M.pane = new THREE.MeshPhongMaterial({ color: 0xc8e8f0, transparent: true, opacity: 0.26, shininess: 120, specular: 0xffffff, depthWrite: false }); M.leather = made('clay', { color: 0xb42a24, shininess: 50, specular: 0x8a5a50 });
   M.shade = made('felt', { color: 0xf0c890, emissive: 0x5a3410, shininess: 6 }); M.lamp = new THREE.MeshBasicMaterial({ color: 0xffd878 }); M.jar = steel({ color: 0x9ac8b0, emissive: 0x1c3024, shininess: 90, specular: 0xffffff }); M.cloth2 = made('felt', { color: 0x46546c, shininess: 6 });
   M.glow = new THREE.MeshBasicMaterial({ color: 0x66ddff });
   M.glowRed = new THREE.MeshBasicMaterial({ color: 0xff5544 });
@@ -151,7 +168,7 @@ export function chamfer(sx, sy, sz) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   return (chamfered[key] = edges(g, 'box'));
 }
-const _a = new THREE.Vector3();
+const _a = new THREE.Vector3(), _home = new THREE.Vector3(0, 0.03, 0.02);
 function box(g, mat, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0) {
   const m = new THREE.Mesh(chamfer(sx, sy, sz), mat);
   m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m;
@@ -195,8 +212,8 @@ export function buildGun(id, upgraded) {
   g.add(muzzle); g.add(eject);
   if (mag) mag.userData.home = { p: mag.position.clone(), r: mag.rotation.clone(), vis: mag.visible };
   if (slide) slide.userData.home = slide.position.clone();
-  bake(g, [mag, slide, muzzle, eject].filter(Boolean)); if (mag?.isGroup) bake(mag); if (slide?.isGroup) bake(slide);
-  return { group: g, mag, slide, muzzle, eject, sightY: d.sightY, hands, spin: d.spin, twin: d.twin, scope: d.scope };
+  bake(g, [mag, slide, muzzle, eject, d.arm].filter(Boolean)); for (const q of [mag, slide, d.arm]) if (q?.isGroup) bake(q);
+  return { ...d, group: g, mag, slide, muzzle, eject, sightY: d.sightY, hands, spin: d.spin, twin: d.twin, scope: d.scope };
 }
 
 /** a forearm and a gloveless hand wrapped round whatever is at `hand` */
@@ -311,7 +328,7 @@ export class WeaponSystem {
       const h = mdl.hands;
       limb(mdl.group, h.r, [h.r[0] + 0.1, h.r[1] - 0.16, h.r[2] + 0.28], 1);
       mdl.left = limb(mdl.group, h.l, [h.l[0] - 0.16, h.l[1] - 0.2, h.l[2] + 0.22], -1);
-      bake(mdl.group, [mdl.mag, mdl.slide, mdl.muzzle, mdl.eject, mdl.left].filter(Boolean)); mdl.holder = holder;
+      bake(mdl.group, [mdl.mag, mdl.slide, mdl.muzzle, mdl.eject, mdl.left, mdl.arm].filter(Boolean)); mdl.holder = holder;
       this.models[key] = mdl;
     }
     return this.models[key];
@@ -420,7 +437,9 @@ export class WeaponSystem {
     for (let i = 0; i < pellets; i++) {
       const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * Math.tan(spread * D2R);
       const dir = fwd.clone().addScaledVector(right, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize();
-      if (def.proj) for (let k = 0; k < (def.proj.n || 1); k++) g.launchProjectile(muzzleW, k ? dir.clone().addScaledVector(right, (k % 2 ? 1 : -1) * 0.16 * Math.ceil(k / 2)).addScaledVector(up, 0.05 * k).normalize() : dir, def, w.upgraded);
+      if (def.suck) g.toys.suck(origin, fwd, def, muzzleW, shotId);
+      else if (def.punch) { g.toys.punch(origin, fwd, def, shotId); this.punchT = 0.001; this.punchFar = 1; }
+      else if (def.proj) for (let k = 0; k < (def.proj.n || 1); k++) g.launchProjectile(muzzleW, k ? dir.clone().addScaledVector(right, (k % 2 ? 1 : -1) * 0.16 * Math.ceil(k / 2)).addScaledVector(up, 0.05 * k).normalize() : dir, def, w.upgraded);
       else if (def.chain) g.fireChain(origin, dir, def, w.upgraded, muzzleW, shotId);
       else g.hitscan(origin, dir, def, w.upgraded, shotId, muzzleW, pellets > 1 ? 1 : (def.auto ? (w.mag % 2 === 0) : true));
     }
@@ -433,17 +452,18 @@ export class WeaponSystem {
     this.kick += rc.kick * (1 - ads * 0.4);
     this.kickRot += rc.rot * (1 - ads * 0.5);
     this.bloom = Math.min(def.spreadHip * 1.2, this.bloom + def.spreadHip * 0.18);
-    this.flashT = 0.075; this.flashI = (this.flashI || 0) + 1; { const k = def.cls === 'BELL' ? 'ring' : def.cls === 'FLAME' ? 'flame' : def.proj?.kind === 'moth' ? 'pow' : def.cls === 'WONDER' ? 'zap' : 'bang'; this.flashMat.map = this.pics[k][this.flashI % 3]; }
+    this.flashT = 0.075; this.flashI = (this.flashI || 0) + 1; { const k = def.cls === 'TOY' ? 'pow' : def.cls === 'BELL' ? 'ring' : def.cls === 'FLAME' ? 'flame' : def.proj?.kind === 'moth' ? 'pow' : def.cls === 'WONDER' ? 'zap' : 'bang'; this.flashMat.map = this.pics[k][this.flashI % 3]; }
     if (this.shown?.twin) this.shown.muzzle.position.x *= -1; if (this.shown?.spin) this.spinV = 16; if (def.id === 'kovac' && this.shown?.mag) this.shown.mag.rotation.z += 1.047;
-    if (def.cls !== 'WONDER' && def.cls !== 'FLAME' && this.shown) { const q = this.smokes[this.smokeI = (this.smokeI + 1) % 3]; this.shown.muzzle.getWorldPosition(q.m.position); q.t = 0; q.vx = (Math.random() - 0.5) * 0.12; q.m.visible = true; q.m.rotation.z = Math.random() * 6; }
+    if (!['WONDER', 'FLAME', 'TOY'].includes(def.cls) && this.shown) { const q = this.smokes[this.smokeI = (this.smokeI + 1) % 3]; this.shown.muzzle.getWorldPosition(q.m.position); q.t = 0; q.vx = (Math.random() - 0.5) * 0.12; q.m.visible = true; q.m.rotation.z = Math.random() * 6; }
+    if (def.suck || def.punch || def.proj?.kind === 'jack') this.flashT = 0; if (def.sound.toy === 'key') this.typed = (this.typed || 0) + 1;
     g.audio.gun(def, w.upgraded);
-    g.muzzleLight(muzzleW, def.cls === 'WONDER' ? 0x66ddff : w.upgraded ? DIES[w.upgraded]?.color ?? 0xff4488 : 0xffb050);
-    if (def.cls !== 'WONDER') g.fx.puff(muzzleW, fwd, def.cls === 'SHOTGUN' || def.cls === 'LAUNCHER' ? 4 : 1);
+    if (def.cls !== 'TOY') g.muzzleLight(muzzleW, def.cls === 'WONDER' ? 0x66ddff : w.upgraded ? DIES[w.upgraded]?.color ?? 0xff4488 : 0xffb050);
+    if (def.cls !== 'WONDER' && def.cls !== 'TOY') g.fx.puff(muzzleW, fwd, def.cls === 'SHOTGUN' || def.cls === 'LAUNCHER' ? 4 : 1);
     g.player.shake(rc.pitch * 0.02);
     g.input.rumble(Math.min(1, rc.pitch * 0.12), 0.4, 70);
     g.stats.shots += 1;
-    if (this.shown?.slide && !this.shown.spin && !this.shown.twin && def.cls !== 'SHOTGUN' && def.cls !== 'WONDER') { this.shown.slide.position.z = this.shown.slide.userData.home.z + 0.03; }
-    if (!['WONDER', 'LAUNCHER', 'BOW', 'BELL', 'FLAME'].includes(def.cls) && def.id !== 'kovac') this.ejectShell(def.cls === 'SHOTGUN' ? 0.6 : 0);
+    if (this.shown?.slide && !this.shown.spin && !this.shown.twin && def.cls !== 'SHOTGUN' && def.cls !== 'WONDER' && !this.shown.reach && !this.shown.carriage) { this.shown.slide.position.z = this.shown.slide.userData.home.z + 0.03; }
+    if (!['WONDER', 'LAUNCHER', 'BOW', 'BELL', 'FLAME', 'TOY', 'TYPE'].includes(def.cls) && def.id !== 'kovac') this.ejectShell(def.cls === 'SHOTGUN' ? 0.6 : 0);
     if (def.cls === 'SHOTGUN') { this.pumpT = 0.001; }
     if (def.cls === 'LAUNCHER' && w.mag === 0) this.cool = 0.35;
   }
@@ -527,7 +547,7 @@ export class WeaponSystem {
       if (f > 0.45 && f < 0.75) { mdl.mag.visible = true; const k = (f - 0.45) / 0.3; mdl.mag.position.set(h.p.x - (1 - k) * 0.05, h.p.y - (1 - k) * 0.22, h.p.z + (1 - k) * 0.05); }
       if (f >= 0.75) { mdl.mag.position.copy(h.p); mdl.mag.visible = h.vis; }
     } else if (mdl.mag && def.proj) {
-      if (f > 0.3 && f < 0.7) { mdl.mag.visible = true; const k = (f - 0.3) / 0.4; mdl.mag.position.set(0, 0.03 - (1 - k) * 0.15, 0.02 + (1 - k) * 0.1); } else mdl.mag.visible = false;
+      if (f > 0.3 && f < 0.7) { mdl.mag.visible = true; const k = (f - 0.3) / 0.4; const h = def.proj.kind ? mdl.mag.userData.home.p : _home; mdl.mag.position.set(h.x, h.y - (1 - k) * 0.15, h.z + (1 - k) * 0.1); } else mdl.mag.visible = false;
       if (f > 0.15 && !this.relEvents.out) { this.relEvents.out = true; a.magOut(); }
     } else if (f > 0.2 && !this.relEvents.out) { this.relEvents.out = true; a.magOut(); }
     if (f > 0.72 && !this.relEvents.in) { this.relEvents.in = true; a.magIn(); }
@@ -590,7 +610,8 @@ export class WeaponSystem {
     // recover kicks
     this.kick += (0 - this.kick) * Math.min(1, dt * 14);
     this.kickRot += (0 - this.kickRot) * Math.min(1, dt * 12);
-    if (mdl.slide && def.cls !== 'SHOTGUN') mdl.slide.position.z += (mdl.slide.userData.home.z - mdl.slide.position.z) * Math.min(1, dt * 25);
+    this.toyPose(dt, mdl, def);
+    if (mdl.slide && def.cls !== 'SHOTGUN' && !mdl.reach && !mdl.carriage) mdl.slide.position.z += (mdl.slide.userData.home.z - mdl.slide.position.z) * Math.min(1, dt * 25);
     if (this.pumpT) { // shotgun pump action
       this.pumpT += dt / 0.45;
       const k = Math.sin(Math.min(1, this.pumpT) * Math.PI);
@@ -653,6 +674,17 @@ export class WeaponSystem {
     if (this.game.camera) { // camo animation
       for (const x of M.camoTex) { x.offset.y = t * 0.22; x.offset.x = Math.sin(t * 0.7) * 0.15; }
     }
+  }
+
+  /** the parts that only the toys have: a glove on a lattice, a carriage that walks, a bag that fills, a record that turns */
+  toyPose(dt, mdl, def) {
+    const s = mdl.slide, w = this.w, h = s?.userData.home, T = Math.floor(performance.now() / 1000 * 12) / 12;
+    if (mdl.reach) { let k = 0; if (this.punchT) { this.punchT += dt / 0.42; const u = Math.min(1, this.punchT); k = (u < 0.2 ? Math.sin(u / 0.2 * 1.571) : Math.max(0, 1 - (u - 0.26) / 0.74) ** 1.6 + Math.sin(u * 26) * 0.03 * (1 - u)) * (this.punchFar ?? 1); if (u < 0.26 && u >= 0.2) k = this.punchFar ?? 1; if (u >= 1) this.punchT = 0; } s.position.z = h.z - k * mdl.reach; mdl.arm.scale.set(1 - k * 0.45, 1 - k * 0.45, 0.16 + k * 0.84 * mdl.reach / mdl.span); }
+    if (mdl.carriage) { const at = this.state === 'reload' ? Math.max(0, 1 - this.st / this.stDur * 2.2) * 32 : 32 - (w.mag / def.mag) * 32; this.cx = (this.cx ?? at) + (at - (this.cx ?? at)) * Math.min(1, dt * 30); s.position.x = h.x + 0.036 - this.cx / 32 * 0.072; }
+    if (mdl.bag) { this.gulp = Math.max(0, (this.gulp || 0) - dt * 3); const full = this.game.toys.belly / def.full, on = this.cool > -0.08 ? 1 : 0; s.scale.set(1 + full * 0.4 + this.gulp * 0.22 + on * Math.sin(T * 50) * 0.025, 1 + full * 0.34 + this.gulp * 0.16, 1 + full * 0.12 + on * Math.cos(T * 43) * 0.02); }
+    if (mdl.deck && mdl.mag) mdl.mag.rotation.y -= dt * (this.cool > 0 ? 14 : 3.4);
+    if (mdl.flip) s.rotation.x = -Math.min(1.2, this.kick * 13);
+    if (mdl.round && mdl.mag && this.state !== 'reload') mdl.mag.visible = w.mag > 0 && !(this.cool > 0.2 && def.rpm < 100);
   }
 
   /** current spread (deg) for crosshair */

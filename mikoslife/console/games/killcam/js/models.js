@@ -65,7 +65,7 @@ export const buildWeapon = (id, accent, wrap = 'plain', o = {}) => fitOut(buildG
 function buildGun(id, accent, wrap = 'plain', { hands = false, sleeve = '#39406b', show = false } = {}) { // show: the full model, held by nobody
   const tint = typeof sleeve === 'string' ? { top: sleeve } : sleeve, g = new THREE.Group(), W = () => wrapMaterial(wrap, accent), ink = dark(), st = steel(), acc = mat(accent, { roughness: 0.35 });
   const glass = lensMat();
-  const L = hands && (id === 'needle' ? mirrored(gunHand('R', tint, 'fist')) : under(mirrored(gunHand('R', tint, 'cradle')))), Rh = hands && gunHand('R', tint, 'index');
+  const L = hands && (id === 'needle' ? mirrored(gunHand('R', tint, 'fist')) : under(mirrored(gunHand('R', tint, 'cradle')))), Rh = hands && gunHand('R', tint, id === 'needle' ? 'grip' : 'index');
   if (id === 'mural' || id === 'needle') { // the two made for the hand, in arms.js
     const cw = wrap === 'plain' ? (id === 'mural' ? wrapMaterial('woods') : mat('#f1ead9', { roughness: 0.45 })) : W();
     if (id === 'needle') return buildNeedle(cw, accent, { L, R: Rh, thin: !hands }); if (hands || show) return buildRifle(cw, { L: L || new THREE.Group(), R: Rh || new THREE.Group() });

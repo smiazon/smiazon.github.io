@@ -130,6 +130,7 @@ export class Audio {
     if (!this.ok()) return;
     const t = this.t, s = def.sound, d = this.out(null, 0.5);
     const p = upgraded ? 0.85 : 1;
+    if (s.toy) { if (s.toy !== 'none') this.toy(s.toy); if (s.toy !== 'key') return; }
     // crack
     this.noise(d, t, s.crack, { type: 'bandpass', f0: s.hi * p, f1: s.hi * 0.25, q: 0.7, gain: s.vol });
     // body
@@ -146,6 +147,25 @@ export class Audio {
       this.tone(d, t, 0.4, { type: 'square', f0: 220, f1: 1800, gain: 0.08 });
       this.noise(d, t, 0.6, { type: 'bandpass', f0: 6000, f1: 800, q: 4, gain: 0.3 });
     }
+  }
+  /** the sounds of the toys: wood, springs, glass, a carriage bell. all low and short */
+  toy(k, pos = null, x = 1) {
+    if (!this.ok()) return; const t = this.t, d = this.out(pos, pos ? 0.35 : 0.12), T = (dur, o, at = 0) => this.tone(d, t + at, dur, o), N = (dur, o, at = 0) => this.noise(d, t + at, dur, o), r = 0.94 + Math.random() * 0.12;
+    if (k === 'vac') { if (!this.vac) { const b = this.buf.vacuum_1; if (!b || b.then) return; const s = this.ac.createBufferSource(), f = this.ac.createBiquadFilter(), g = this.ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = b.duration * 0.25; s.loopEnd = b.duration * 0.75; s.playbackRate.value = 0.82; f.type = 'lowpass'; f.frequency.value = 2200; g.gain.value = 0; s.connect(f).connect(g).connect(this.out(null, 0.1)); s.start(); this.vac = g.gain; } const g = this.vac; g.cancelScheduledValues(t); g.setTargetAtTime(0.5, t, 0.06); g.setTargetAtTime(0, t + 0.16, 0.1); }
+    else if (k === 'key') { N(0.018, { type: 'highpass', f0: 2600, f1: 1800, gain: 0.14 }); T(0.05, { f0: 210 * r, f1: 120, gain: 0.2 }); }
+    else if (k === 'ding') { T(0.9, { f0: 1046, f1: 1042, gain: 0.13 }); T(0.5, { f0: 2093, f1: 2085, gain: 0.03 }); }
+    else if (k === 'pop') { T(0.07, { f0: 240 * r, f1: 620 * r, gain: 0.32 }); N(0.02, { type: 'bandpass', f0: 1500, f1: 900, q: 1, gain: 0.12 }); }
+    else if (k === 'tock') { T(0.06, { type: 'triangle', f0: 420 * r, f1: 250 * r, gain: 0.22 }); N(0.015, { type: 'bandpass', f0: 1800, f1: 1200, q: 1.5, gain: 0.12 }); }
+    else if (k === 'thud') { T(0.16, { f0: 130 * r, f1: 48, gain: 0.55 * x }); N(0.07, { type: 'lowpass', f0: 900, f1: 200, gain: 0.4 * x }); }
+    else if (k === 'whirr') { N(0.34, { type: 'bandpass', f0: 500, f1: 1500, q: 2.2, gain: 0.32, attack: 0.05 }); T(0.3, { type: 'triangle', f0: 196, f1: 294, gain: 0.08 }); }
+    else if (k === 'catch') { T(0.07, { f0: 330, f1: 220, gain: 0.24 }); N(0.05, { type: 'lowpass', f0: 1400, f1: 400, gain: 0.25 }); }
+    else if (k === 'crack') for (let i = 0; i < 4; i++) N(0.03, { type: 'bandpass', f0: 1900 - i * 260, f1: 900, q: 1.4, gain: 0.26 }, i * 0.026);
+    else if (k === 'glass') { N(0.12, { type: 'highpass', f0: 2400, f1: 1700, gain: 0.16 * x }); for (let i = 0; i < 7; i++) T(0.1 + Math.random() * 0.16, { f0: 1300 + Math.random() * 1100, gain: 0.045 * x }, 0.02 + i * 0.035); N(0.9, { type: 'lowpass', f0: 700, f1: 300, gain: 0.16 * x, attack: 0.1 }); }
+    else if (k === 'lob') { T(0.16, { type: 'triangle', f0: 150, f1: 290, gain: 0.24 }); N(0.05, { type: 'lowpass', f0: 900, f1: 300, gain: 0.3 }); }
+    else if (k === 'spring') for (let i = 0; i < 5; i++) T(0.09, { type: 'triangle', f0: (i % 2 ? 210 : 290) * (1 - i * 0.07), f1: (i % 2 ? 280 : 200) * (1 - i * 0.07), gain: 0.24 * (1 - i * 0.17) }, i * 0.055);
+    else if (k === 'gulp') { T(0.12, { f0: 190, f1: 420, gain: 0.3 }); T(0.1, { f0: 300, f1: 110, gain: 0.3 }, 0.1); }
+    else if (k === 'spit') { T(0.24, { f0: 95, f1: 260, gain: 0.5 }); N(0.3, { type: 'lowpass', f0: 1600, f1: 300, gain: 0.5 }); }
+    else if (k === 'box') { const m = [392, 494, 440, 587, 494, 659, 587, 440, 392, 494, 587, 740], n = Math.min(m.length, Math.floor((x - 0.35) / 0.25)); for (let i = 0; i < n; i++) { T(0.42, { f0: m[i] * 1.0, gain: 0.17 }, i * 0.25); T(0.16, { f0: m[i] * 2, gain: 0.045 }, i * 0.25); N(0.01, { type: 'bandpass', f0: 1600, f1: 1200, q: 2, gain: 0.07 }, i * 0.25 + 0.12); } }
   }
   /** somebody very close, saying nothing in particular */
   whisper(pos) { if (!this.ok()) return; const t = this.t, d = this.out(pos, 0.9); for (let i = 0; i < 9; i++) { const a = t + i * 0.13 + Math.random() * 0.06, f = [900, 1500, 2300, 3100][(Math.random() * 4) | 0]; this.noise(d, a, 0.09 + Math.random() * 0.1, { type: 'bandpass', f0: f, f1: f * (0.7 + Math.random() * 0.6), q: 5, gain: 0.16 }); } }

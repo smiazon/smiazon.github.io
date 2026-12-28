@@ -5,6 +5,7 @@ import { WeaponSystem, WEAPONS, DIES, stats } from './weapons.js';
 import { ZombieManager, roundHealth, SPECIALS } from './zombies.js';
 import { Player } from './player.js';
 import { FX } from './fx.js';
+import { Toys } from './toys.js';
 import { World, PERKS, POWERUPS } from './world.js';
 import { ps2, rimUniform } from './ps2.js';
 import { Job } from './job.js';
@@ -52,7 +53,7 @@ export class Game {
     this.sun = new THREE.SpotLight(0xffc07a, 0, 18, 1.12, 0.6, 1.0); this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); this.sun.shadow.bias = -0.003; this.sun.shadow.normalBias = 0.04; this.sun.shadow.camera.near = 0.4; this.scene.add(this.sun, this.sun.target); this.sunK = 0;
     this.muzzleT = 0;
     this.time = 0;
-    this.projectiles = [];
+    this.projectiles = []; this.toys = new Toys(this);
     this.nadeGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.11, 6);
     this.nadeMat = ps2(new THREE.MeshLambertMaterial({ color: 0x3a4a2a }));
     this.shellMat = ps2(new THREE.MeshLambertMaterial({ color: 0xb08a30, emissive: 0x442200 }));
@@ -84,7 +85,7 @@ export class Game {
     this.level.resetState?.();
     this.world.resetState?.();
     this.fx.clear?.(); this.level.revive?.(this);
-    for (const p of this.projectiles) this.scene.remove(p.m); this.projectiles = [];
+    for (const p of this.projectiles) this.scene.remove(p.m); this.projectiles = []; this.toys.clear();
     for (const p of this.world.powerups) this.scene.remove(p.grp); this.world.powerups = [];
     this.player.reset();
     const sp = this.level.spawnPoint();
@@ -209,7 +210,7 @@ export class Game {
       const h = hits[i];
       const mult = h.part === 'head' ? def.head : h.part === 'limb' ? 0.8 : 1;
       if (def.burn) this.zombies.ignite(h.z, Math.max(def.dmg * 0.9, roundHealth(this.round.n) * 0.16) / (def.pellets || 1) ** 0.5, shotId);
-      this.damageZombie(h.z, def.dmg * mult * factor, h.part, { dir: d, shot: shotId, weapon: def });
+      this.damageZombie(h.z, def.dmg * mult * factor, h.part, { dir: d, shot: shotId, weapon: def }); if (def.word && !h.z.deflected) this.toys.letter(h.z, h.point, def, shotId);
       if (h.z.deflected) { this.fx.sparks(h.point, 6, d.clone().negate()); this.audio.clang(h.point, 0.35); end = h.point; stopped = true; break; }
       if (def.stagger && !h.z.dead && h.z.kind === 'dead' && h.z.state === 'move') { h.z.state = 'down'; h.z.st = 0.5; }
       if (def.push && h.z.kind === 'dead') { h.z.kx = d.x * def.push * 0.5; h.z.kz = d.z * def.push * 0.5; }
@@ -355,6 +356,7 @@ export class Game {
   }
 
   launchProjectile(p, d, def, upgraded) {
+    if (def.proj.kind && def.proj.kind !== 'moth') { this.toys.launch(p, d, def, upgraded); return; }
     if (def.proj.kind === 'moth') { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.pics.moth[0], transparent: true, depthWrite: false })); m.scale.setScalar(0.42); m.position.copy(p); this.scene.add(m); this.projectiles.push({ m, vel: d.clone().multiplyScalar(def.proj.speed), type: 'moth', def, t: Math.random() * 0.3, shot: this.newShot(), up: upgraded }); return; }
     const m = new THREE.Mesh(this.shellGeo || (this.shellGeo = new THREE.CapsuleGeometry(0.04, 0.08, 2, 6).rotateX(Math.PI / 2)), this.shellMat);
     m.position.copy(p);
@@ -579,7 +581,7 @@ export class Game {
     this.spotBusy = false;
     this.updateRound(dt);
     this.level.live?.(dt, this.time, this); if (this.level.def.reach) { this.level.reach = this.level.def.reach; this.gather(dt); } this.zombies.update(dt); this.level.reach = 0; this.boss.update(dt); this.quest.update(dt, this.time);
-    this.updateProjectiles(dt);
+    this.updateProjectiles(dt); this.toys.update(dt);
     this.world.update(dt, this.time);
     this.lighting(dt, this.time);
     this.fx.update(dt, real);

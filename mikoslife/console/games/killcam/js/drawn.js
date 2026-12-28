@@ -16,7 +16,7 @@ const oval = (cx, cy, rx, ry, n = 10, tilt = 0) => Array.from({ length: n }, (_,
 let seed = 0;
 // ---- hands. Drawn with the wrist at the bottom and the fingers up, in two layers: what is behind the thing you hold, and what closes over it
 let bony = false; const BONEC = '#efe3c6'; // the same drawings, with a skeleton's hand (bones.js)
-const HS = 224, POSES = ['index', 'cradle', 'fist', 'open', 'guard'], NP = POSES.length, AW = 0.168; // metres across one drawing
+const HS = 224, POSES = ['index', 'cradle', 'fist', 'open', 'guard', 'grip'], NP = POSES.length, AW = 0.168; // metres across one drawing
 // a hand of bones: every finger a few short bones with round ends, the palm four thin ones side by side, the wrist two
 function split(L) {
   const out = [], at = (p, t) => { const f = t * (p.length - 1), i = Math.min(p.length - 2, Math.floor(f)), u = f - i; return [p[i][0] + (p[i + 1][0] - p[i][0]) * u, p[i][1] + (p[i + 1][1] - p[i][1]) * u]; };
@@ -51,6 +51,10 @@ const HAND = {
 HAND.guard = { back() {}, front(x, S, D, N, R) { // the back of a fist, seen from above: knuckles away from the wrist, the thumb on the near side, the handle running through it sideways
   limbs(x, [[[[2, 96], [2, 34]], 47], [[[-6, 20], [6, 20]], 64], [[[-26, 4], [-25, -26]], 22], [[[-8, 0], [-7, -34]], 23], [[[11, 0], [12, -33]], 23], [[[29, 6], [30, -22]], 21], [[[-26, 40], [-44, 16], [-34, -8]], 23]], S, D, R);
   crease(x, [[-16, -10], [-16, -30]], R, 3.6); crease(x, [[2, -12], [2, -34]], R, 3.6); crease(x, [[21, -10], [21, -30]], R, 3.6); crease(x, [[-28, 30], [-32, 14], [-26, 4]], R, 3.4); nail(x, -37, -6, 0.3, N, R); } };
+HAND.grip = { back(x, S, D, N, R) { limbs(x, [[[[24, 0], [28, -34], [20, -66]], 21]], S, D, R); }, // a pistol from behind. The trigger finger is on the far side, so the gun hides it
+  front(x, S, D, N, R) { // the back strap sits in the web of the hand and the thumb lies along the near side of the frame
+    limbs(x, [[[[2, 96], [2, 34]], 48], [[[-3, 28], [3, -2]], 64], [[[30, 34], [33, 22]], 25], [[[32, 18], [35, 4]], 26], [[[27, 0], [30, -10]], 26], [[[-20, 10], [-29, -20], [-28, -48]], 24]], S, D, R);
+    crease(x, [[-22, 12], [-13, 0], [-15, -14]], R, 3.6); crease(x, [[24, 12], [34, 13], [45, 9]], R, 3.6); crease(x, [[23, 29], [33, 30], [42, 27]], R, 3.6); crease(x, [[22, -4], [31, -4], [40, -8]], R, 3.4); crease(x, [[-37, -24], [-26, -26]], R, 3); nail(x, -29, -50, 0.02, N, R); } };
 const hands = new Map();
 function handSheet(skin) {
   if (hands.has(skin)) return hands.get(skin); const c = document.createElement('canvas'); c.width = HS * 6; c.height = HS * NP; const x = c.getContext('2d'), D = tone(skin, -0.3), N = tone(skin, 0.28);
@@ -102,7 +106,7 @@ function armSheet(C) { // the hands on top, three sleeves under them
   const key = `${C.skin} ${C.top} ${C.trim}`; if (sleeves.has(key)) return sleeves.get(key); const c = document.createElement('canvas'), h = handSheet(C.skin).image; c.width = HS * 6; c.height = HS * NP + SW * 3; const x = c.getContext('2d'); x.drawImage(h, 0, 0);
   for (let k = 0; k < 3; k++) { x.save(); x.beginPath(); x.rect(0, HS * NP + k * SW, c.width, SW); x.clip(); x.translate(14, HS * NP + k * SW + SW / 2); sleeveRow(x, C, rnd(k * 23 + 5)); x.restore(); } const t = sheet(c); t.generateMipmaps = true; sleeves.set(key, t); return t;
 }
-const STUB = { index: 1, cradle: 1, fist: 1, open: 0, guard: 1 }, ROW = [0, 44, 100, 200, EL - 78, EL, EL + 78, EL + 300, SL - 20], N = ROW.length - 1, vA = new V3(), WRIST = 0.32, OUT = [0.14, 0.66], ACROSS = [1.14, 1.32], STRAIGHT = [0, 0.1], /* the pistol: one arm straight, the other across under it */ mix = (a, b, k) => a + (b - a) * k; // how far a wrist may bend, and how far out from straight down a forearm may lean
+const STUB = { index: 1, cradle: 1, fist: 1, open: 0, guard: 1, grip: 1 }, ROW = [0, 44, 100, 200, EL - 78, EL, EL + 78, EL + 300, SL - 20], N = ROW.length - 1, vA = new V3(), WRIST = 0.32, OUT = [0.14, 0.66], ACROSS = [1.14, 1.32], STRAIGHT = [0, 0.1], /* the pistol: one arm straight, the other across under it */ mix = (a, b, k) => a + (b - a) * k; // how far a wrist may bend, and how far out from straight down a forearm may lean
 /** one arm for one hand of your gun. hand: the group gunHand made. place(E, S): elbow and shoulder in the eye's space, called every frame once the gun has moved */
 export function drawnArm(hand, C) {
   const cards = hand.children.filter((m) => m.userData.card), q = cards[0].userData.hold(), H0 = HS * NP + SW * 3, W0 = HS * 6, g = new THREE.BufferGeometry(), nv = 8 + (N + 1) * 2, pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), nor = new Float32Array(nv * 3), id = [0, 1, 2, 0, 2, 3]; for (let i = 0; i < N; i++) { const a = 8 + i * 2; id.push(a, a + 3, a + 1, a, a + 2, a + 3); } id.push(4, 5, 6, 4, 6, 7);

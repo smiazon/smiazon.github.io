@@ -113,6 +113,7 @@ export class ZombieManager {
       if (front > 0.25) { amount *= part === 'head' ? 0.45 : part === 'limb' ? 0.7 : 0.12; z.deflected = part === 'body'; }
       else if (part === 'body') amount *= 2.2;
     }
+    if (z.state === 'cold') { amount *= 3.2; src = { ...src, shatter: true }; }
     z.hp -= amount;
     const heavy = z.kind === 'boss' || z.kind === 'bruiser';
     z.flinch = heavy ? Math.min(0.25, z.flinch + 0.05) : Math.min(1, z.flinch + (part === 'head' ? 0.7 : 0.4) * Math.min(1, 0.35 + amount / z.maxHp * 2));
@@ -134,7 +135,7 @@ export class ZombieManager {
     if (z.kind === 'boss') { g.boss?.died(z); g.onZombieKilled(z, part, src); return; }
     // which way they go down: thrown by the shot, or folding where they stand
     const fold = !src.explosive && !z.crawler && part !== 'head' && Math.random() < 0.35;
-    if (src.flat) z.flat = 0.001;
+    if (src.flat) z.flat = 0.001; if (src.eat) z.eaten = 0.001; if (src.shatter && z.kind !== 'stoker') { g.toys.shatter(z); z.remove = true; z.parts.root.visible = false; g.onZombieKilled(z, part, src); return; }
     z.fall = fold ? 'fold' : 'throw'; z.fallAxis = new THREE.Vector3(dir.z, 0, -dir.x); z.fallSpin = (Math.random() - 0.5) * 0.9; z.slide = dir.clone().multiplyScalar(src.explosive ? 3.2 : src.weapon?.cls === 'SHOTGUN' ? 2.6 : 0.8);
     const headPos = this.headPos(z), solid = z.kind === 'bruiser';
     if (!src.flat && !solid && (part === 'head' || (src.explosive && Math.random() < 0.5))) { // pop the head
@@ -196,7 +197,7 @@ export class ZombieManager {
     for (const z of [...this.list]) {
       z.st += dt;
       if (z.dead) { this.updateDead(z, dt); continue; }
-      z.flinch = Math.max(0, z.flinch - dt * 3);
+      z.flinch = Math.max(0, z.flinch - dt * 3); if (z.slowT > 0 && (z.slowT -= dt) <= 0) g.toys.wash(z);
       z.attackCd -= dt; z.special -= dt;
       if (z.burn > 0) { // on fire
         z.burn -= dt; z.burnT = (z.burnT || 0) - dt; if (Math.random() < dt * 30) g.fx.flame(_v.set(z.x + (Math.random() - 0.5) * 0.4, z.y + 0.4 + Math.random() * 1.2, z.z + (Math.random() - 0.5) * 0.4));
@@ -222,6 +223,7 @@ export class ZombieManager {
         case 'hop': this.updateHop(z, dt); break;
         case 'attack': this.updateAttack(z, dt, dist); break;
         case 'boss': g.boss?.think(z, dt, dx, dz, dist); break;
+        case 'cold': z.vx = z.vz = 0; if (z.st > z.cold) { z.state = 'move'; z.st = 0; z.pathT = 0; g.toys.wash(z); } break; // inside a snow globe
         case 'down': if (z.st > 1.5) { z.state = 'move'; z.st = 0; } break; // knocked over
         case 'shock':
           if (z.kind === 'boss' || z.kind === 'bruiser') { if (z.st > 0.7) { z.state = z.kind === 'boss' ? 'boss' : 'move'; z.st = 0; this.damage(z, z.maxHp * (z.kind === 'boss' ? 0.06 : 0.45), 'body', { shock: true, shot: z.shockShot }); } }
@@ -361,7 +363,7 @@ export class ZombieManager {
   }
   updateMove(z, dt, dx, dz, dist) {
     const g = this.game, L = g.level, P = g.player, lure = L.flowTo;
-    let tx, tz, direct = false;
+    let tx, tz, direct = false; const toy = lure ? null : g.toys.call(z);
     if (!z.outside && !lure && dist < 16 && L.onFloor(z.x, z.z)) {
       z.losT = (z.losT ?? 0) - dt;
       if (z.losT <= 0) { z.losT = 0.2; z.los = L.walkLine(z.x, z.y, z.z, P.pos.x, P.pos.y, P.pos.z); }
@@ -369,7 +371,8 @@ export class ZombieManager {
     }
     // walking and getting nowhere (a sofa the straight line would step over): take the long way for a bit
     z.shy = (z.shy || 0) - dt; z.nowT = (z.nowT || 0) + dt; if (z.nowT > 0.8) { if (!z.outside && dist > 1.3 && Math.hypot(z.x - (z.wasX ?? 1e9), z.z - (z.wasZ ?? 1e9)) < 0.12) { z.shy = 3; z.pathT = 0; } z.nowT = 0; z.wasX = z.x; z.wasZ = z.z; }
-    if (direct) { tx = P.pos.x; tz = P.pos.z; }
+    if (toy) { const a = z.id * 2.4; tx = toy.x + Math.cos(a) * 0.8; tz = toy.z + Math.sin(a) * 0.8; if (Math.hypot(tx - z.x, tz - z.z) < 0.35) { tx = z.x; tz = z.z; z.yaw = lerpAngle(z.yaw, Math.atan2(toy.x - z.x, toy.z - z.z), Math.min(1, dt * 8)); } z.stuckT = 0; }
+    else if (direct) { tx = P.pos.x; tz = P.pos.z; }
     else {
       const n = L.route(z);
       if (!n) { if (lure) { tx = lure.x; tz = lure.z; } else { tx = P.pos.x; tz = P.pos.z; } }
@@ -460,6 +463,8 @@ export class ZombieManager {
     const p = z.parts;
     p.shadow.visible = false; p.rig.flash = 0;
     if (z.kind === 'boss') { this.game.boss?.dying(z, dt); return; }
+    if (z.remove) return;
+    if (z.eaten) { if (this.game.toys.swallow(z, dt)) z.remove = true; return; }
     if (z.flat) { // pressed into the boards, like a thumb on clay
       z.flat = Math.min(1, z.flat + dt * 9); const q = 1 - z.flat * 0.93, s = z.scale || 1, w = 1 + z.flat * 0.55; p.root.position.set(z.x, z.y + 0.02, z.z); p.root.rotation.set(0, z.yaw, 0); p.root.scale.set(s * w, s * q, s * w); if (!z.landed) { z.landed = true; this.game.fx.splat(_v.set(z.x, z.y, z.z)); this.game.audio.gib({ x: z.x, y: z.y + 0.2, z: z.z }); } if (z.st > 7) { p.root.position.y -= (z.st - 7) * 0.1; if (z.st > 9) z.remove = true; } return;
     }
@@ -496,6 +501,7 @@ export class ZombieManager {
     const freq = z.gait === 'walk' ? 4.2 : z.gait === 'run' ? 8.5 : z.gait === 'sprint' ? 11 : 3.2;
     if (moving || z.state === 'tear') z.phase += dt * freq * (moving ? 1 : 0.3);
     p.rig.flash = Math.max(0, z.flinch - 0.35);
+    if (z.state === 'cold') { p.rig.flash = 0.42; p.root.position.set(z.x + (z.cold - z.st < 0.7 ? Math.sin(z.st * 60) * 0.012 : 0), z.y, z.z); this.boxes(z); return; } // held exactly as they were, and shaking just before it lets go
     // a pose is held until the next beat. fast ones still slide between, or nobody could hit them
     if (!this.tick && z.posed === z.state) { if (speed > 1.6 || z.state === 'hop' || z.state === 'climb') { const k = Math.min(1, speed / 3 + (z.state === 'move' ? 0 : 1)), h = z.held; p.root.position.set(h.x + (z.x - h.x) * k, h.y + (z.y - h.y) * k, h.z + (z.z - h.z) * k); this.boxes(z); } return; }
     z.posed = z.state; const H = z.held || (z.held = { x: 0, y: 0, z: 0 }); H.x = z.x; H.y = z.y; H.z = z.z;

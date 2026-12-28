@@ -8,7 +8,7 @@ export const SIZE = 0.62; // the guns are built life size and carried a little s
 const O = [0, 0, 0, 0, 0, 0];
 export const HOLD = {
   rifle: { gun: [0.15, -0.165, -0.37, 0.035, 0.075, 0.03], R: [0, -0.118, 0.066, 0, 0, 0], L: [-0.004, -0.052, -0.47, 0, 0, 0], mag: O, bolt: O },
-  needle: { gun: [0.125, -0.04, -0.4, 0.05, 0.1, 0.02], R: [0, -0.08, 0.036, 0, 0, 0], L: [0.27, -0.15, -0.45, 0.065, -0.022, 0.735], knife: [0, 0, 0, 0, 1.2, 0], drum: O, pin: O },
+  needle: { gun: [0.112, -0.092, -0.42, 0.01, 0.012, 0], R: [0, -0.08, 0.036, 0, 0, 0], L: [0.276, -0.206, -0.47, 0.065, -0.022, 0.735], knife: [0, 0, 0, 0, 1.2, 0], drum: O, pin: O },
 };
 export const RUN = { // low and level across you, seen from the side
   rifle: { gun: [-0.03, -0.018, 0.02, -0.1, 1.0, 0.16] },
@@ -70,7 +70,7 @@ export function mount(rig) { // hang the hands on the gun, and remember where ev
   rig.v = {}; rig.off = {}; rig.was = ''; rig.wt = 0; for (const n of PARTS[rig.id]) { rig.v[n] = Array(9).fill(0); rig.off[n] = Array(9).fill(0); } return rig;
 }
 const fly = new THREE.Vector3(), back = new THREE.Quaternion();
-const L_ = (rig, k) => { rig.L.userData.lean = k; if (rig.R) rig.R.userData.lean = 1; const c = rig.L.children[0]; if (c && c.userData.card) c.userData.pose = k > 0.5 ? 'guard' : 'fist'; };
+const L_ = (rig, k) => { rig.L.userData.lean = k; if (rig.R) { rig.R.userData.lean = 1; const h = rig.R.children[0], r = rig.gun.rotation; if (h && h.userData.card) h.userData.pose = Math.abs(r.x) + Math.abs(r.z) > 0.5 ? 'index' : 'grip'; } const c = rig.L.children[0]; if (c && c.userData.card) c.userData.pose = k > 0.5 ? 'guard' : 'fist'; };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** s: { move, t, aim, run, phase, stride, sway:[x,y], roll, recoil, dip, lift, beat, cut } */
 export function drive(rig, s, dt) {

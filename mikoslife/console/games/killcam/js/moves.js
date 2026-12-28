@@ -8,13 +8,13 @@ export const SIZE = 0.62; // the guns are built life size and carried a little s
 const O = [0, 0, 0, 0, 0, 0];
 export const HOLD = {
   rifle: { gun: [0.15, -0.165, -0.37, 0.035, 0.075, 0.03], R: [0, -0.118, 0.066, 0, 0, 0], L: [-0.004, -0.052, -0.47, 0, 0, 0], mag: O, bolt: O },
-  needle: { gun: [0.125, -0.04, -0.4, 0.05, 0.1, 0.02], R: [0, -0.08, 0.036, 0, 0, 0], L: [0.13, -0.162, -0.55, 0.3, -0.34, 0.65], knife: O, drum: O, pin: O },
+  needle: { gun: [0.125, -0.04, -0.4, 0.05, 0.1, 0.02], R: [0, -0.08, 0.036, 0, 0, 0], L: [0.138, -0.15, -0.56, 0.065, -0.022, 0.735], knife: [0, 0, 0, 0, 1.2, 0], drum: O, pin: O },
 };
 export const RUN = { // low and level across you, seen from the side
   rifle: { gun: [-0.03, -0.018, 0.02, -0.1, 1.0, 0.16] },
-  needle: { gun: [0.02, -0.02, 0.05, 0.62, 0.35, 0.3], L: [0.0, -0.01, 0.03, 0, 0, 0.1] },
+  needle: { gun: [0.02, -0.02, 0.05, 0.62, 0.35, 0.3], L: [0.0, -0.01, 0.03, 0.63, 0.317, 0.04] }, // the blade tips and turns with the barrel
 };
-export const AIM = { rifle: { gun: [0, -0.0837, -0.225, 0, 0, 0] }, needle: { gun: [0.0, -0.07, -0.36, 0, 0, 0], L: [-0.065, -0.17, -0.5, 0.25, -0.3, 0.6] } };
+export const AIM = { rifle: { gun: [0, -0.0837, -0.225, 0, 0, 0] }, needle: { gun: [0.0, -0.07, -0.36, 0, 0, 0], L: [-0.055, -0.165, -0.5, 0.015, -0.122, 0.739] } };
 
 // [when, six numbers]. When runs 0 to 1 over the move
 const CLIPS = {
@@ -48,8 +48,8 @@ export const TRICKS = [
 ];
 const UP = [[0, [0.1, -0.36, 0.08, -0.9, 0.1, -0.5]], [0.2, [0.0, 0.012, 0.0, 0.12, 0, 0.06]], [0.32, [0.012, -0.012, 0, 0, 0, -0.05]], [0.86, [0.012, -0.012, 0, 0, 0, -0.05]], [1, O]], GONE = [[0, O], [0.22, [0.15, -0.34, 0.09, -0.75, -0.2, -0.7]], [1, [0.2, -0.6, 0.12, -0.9, -0.3, -0.9]]];
 const LEAVE = [[0, O], [0.84, O], [1, [-0.24, -0.4, 0.05, 0.2, 0, 0.5]]];
-const FREE = [-0.09, 0.027, 0.11, -0.3, 0.34, -0.65]; // the tricks need room: the hand comes out from under the gun first
-TRICKS.forEach((k, i) => { const L = k.L; k.L = (t) => { const q = [...L(t)], e = ease(clamp(t / 0.16)) * (1 - ease(clamp((t - 0.86) / 0.14))); for (let j = 0; j < 6; j++) q[j] += FREE[j] * e; return q; }; CLIPS.needle[`trick${i}`] = { gun: UP, L: k.L, knife: k.knife }; CLIPS.needle[`solo${i}`] = { gun: GONE, L: k.L, knife: k.knife, leave: LEAVE }; }); // solo: the other gun is the one coming back
+const FREE = [-0.055, 0.015, 0.12, -0.065, 0.022, -0.735], FLAT = -1.2; // the tricks need room: the hand comes out from under the gun first
+TRICKS.forEach((k, i) => { const L = k.L; k.L = (t) => { const q = [...L(t)], e = ease(clamp(t / 0.16)) * (1 - ease(clamp((t - 0.86) / 0.14))); for (let j = 0; j < 6; j++) q[j] += FREE[j] * e; return q; }; const N = k.knife; k.knife = (t) => { const q = [...N(t)]; q[4] += FLAT * ease(clamp(t / 0.16)) * (1 - ease(clamp((t - 0.86) / 0.14))); return q; }; CLIPS.needle[`trick${i}`] = { gun: UP, L: k.L, knife: k.knife }; CLIPS.needle[`solo${i}`] = { gun: GONE, L: k.L, knife: k.knife, leave: LEAVE }; }); // solo: the other gun is the one coming back
 export const TIMES = { rifle: { raise: 0.4, drop: 0.19 }, needle: { raise: 0.42, drop: 0.36, hand: 0.2 }, other: { raise: 0.22, drop: 0.1 } };
 const PARTS = { rifle: ['gun', 'R', 'L', 'mag', 'bolt'], needle: ['gun', 'R', 'L', 'knife', 'drum', 'pin'] };
 

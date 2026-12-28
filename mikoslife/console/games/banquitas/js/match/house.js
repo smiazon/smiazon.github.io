@@ -28,10 +28,12 @@ export class House {
       case 'foul': if (d.pen) { this.say(T === 0 ? 'aww' : 'roar', T === 0 ? 0.9 : 0.4, 2); this.up(1 - T, 0.95); this.hush = 7; } else { this.say(T === 0 ? 'aww' : 'boo', T === 0 ? 0.35 : 0.6, 9); } break; case 'card': if (T === 1) this.say('cheer', 0.3, 6); else this.say('boo', 0.7, 6); break;
       case 'offside': this.say(T === 0 ? 'aww' : 'clap', 0.45, 5); break; case 'dead': if (d.type === 'corner') { this.up(d.team, 0.5, d.team === 0 ? 3 : 0); if (d.team === 0) this.later(0.4, 'clap', 0.5); } break; case 'sub': this.clapT = Math.max(this.clapT, 2.4); break;
       case 'duel': this.say(d.ok === (d.team === 0) ? 'cheer' : 'aww', 0.9, 0.5); this.up(d.ok ? d.team : 1 - d.team, 1); break;
-      case 'goal': { const k = d.team; this.last = {}; this.lastAny = this.t; this.sad[1 - k] = 7.5; this.sad[k] = 0; this.up(k, 1); if (k === 0) { crowd.shot('roar', 1.1); crowd.shot('cheer', 0.8); this.clapT = 9; } else { crowd.shot('aww', 0.8); crowd.shot('cheer', 0.28, 1.04); this.hx = 0; crowd.drop(); } break; }
-      case 'half': this.clapT = 5; this.say('clap', 0.6, 1); break; case 'full': { const w = g.score[0] - g.score[1]; this.say(w >= 0 ? 'cheer' : 'clap', w > 0 ? 0.9 : 0.4, 0.1); this.clapT = 8; this.up(w >= 0 ? 0 : 1, 1); this.won = w > 0 ? 0 : w < 0 ? 1 : -1; break; }
+      case 'goal': { const k = d.team; this.last = {}; this.lastAny = this.t; this.sad[1 - k] = 7.5; this.sad[k] = 0; this.up(k, 1); if (k === 0) { crowd.shot('roar', 1.1); crowd.shot('cheer', 0.8); this.clapT = 9; if (!this.st.court) { this.later(1.6, 'horn', 0.5); this.later(4.2, 'drums', 0.75); } else this.later(1.4, 'rattle', 0.6); } else { crowd.shot('aww', 0.8); crowd.shot('cheer', 0.28, 1.04); this.hx = 0; crowd.drop(); } break; }
+      case 'half': this.beat = 0; this.clapT = 5; this.say('clap', 0.6, 1); break; case 'full': { const w = g.score[0] - g.score[1]; this.say(w >= 0 ? 'cheer' : 'clap', w > 0 ? 0.9 : 0.4, 0.1); this.clapT = 8; this.up(w >= 0 ? 0 : 1, 1); this.won = w > 0 ? 0 : w < 0 ? 1 : -1; break; }
     }
   }
+  /** the people with the drum and the rattle: only when little is happening, never twice within half a minute, never on top of a shout */
+  band(dt, quiet) { if (this.st.court && crowd.size < 0.3) return; this.beat = (this.beat ?? -(8 + R() * 14)) + dt * (quiet ? 1 : 0.25); if (this.beat < 0 || !quiet || this.sad[0] > 0 || this.t - (this.lastAny ?? -9) < 3) return; this.beat = -(32 + R() * 30); crowd.shot(R() < 0.72 && !this.st.court ? 'drums' : 'rattle', 0.3 + R() * 0.2); }
   later(s, n, g) { (this.q ||= []).push([this.t + s, n, g]); }
   tick(dt, st) {
     this.t += dt; const g = this.g, b = g.ball, f = this.feel, ow = b.owner ? b.owner.team : g.lastPoss, play = g.phase === 'play', x = ow >= 0 ? g.up(ow, b.x) / g.k : 0; this.tell(dt, ow, x); if (this.q?.length) for (let i = 0; i < this.q.length; i++) if (this.t >= this.q[i][0]) { const q = this.q.splice(i--, 1)[0]; this.say(q[1], q[2], 4); }
@@ -41,6 +43,6 @@ export class House {
     f.home = this.sad[0] > 0 ? 0.01 : cl(Math.max(this.hx, (ow === 0 ? dg * 0.6 : dg * 0.12) + late)); f.away = this.sad[1] > 0 ? 0.02 : cl(Math.max(this.ax, 0.1 + (ow === 1 ? dg * 0.7 : 0) + late)); f.pop = win >= 0 ? 1 : cl((Math.max(this.hx, this.ax) - 0.7) * 2); f.clap = cl(this.clapT * 0.5) * 0.62;
     // the wave: only when they win and nothing much is going on
     this.calm = play && dg < 0.12 && g.score[0] - g.score[1] >= 2 && g.half === 2 ? this.calm + dt : Math.max(0, this.calm - dt * 0.5); if (this.calm > 11 && !this.st.court && !this.waved) { this.waved = true; f.wave = true; }
-    const want = party ? (win === 0 ? 1 : 0.35) : g.phase === 'set' ? (g.set.type === 'penalty' ? 0.02 : g.set.type === 'corner' ? 0.4 : 0.14) : cl(0.1 + dg * (ow === 0 ? 1 : 0.6) + this.hx * 0.35 + late); crowd.tick(dt, this.hush > 0 && g.phase === 'set' ? 0 : want, this.sad[0] > 0 && win !== 0); return want;
+    const want = party ? (win === 0 ? 1 : 0.35) : g.phase === 'set' ? (g.set.type === 'penalty' ? 0.02 : g.set.type === 'corner' ? 0.4 : 0.14) : cl(0.1 + dg * (ow === 0 ? 1 : 0.6) + this.hx * 0.35 + late); this.band(dt, play && want < 0.34 && !late); crowd.tick(dt, this.hush > 0 && g.phase === 'set' ? 0 : want, this.sad[0] > 0 && win !== 0); return want;
   }
 }

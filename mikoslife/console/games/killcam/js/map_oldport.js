@@ -6,6 +6,7 @@ import { room } from './solid.js';
 import { KIND } from './surf.js';
 import { band } from './places.js';
 import { nightSound } from './jazz.js';
+import { furnish } from './commune_rooms.js';
 
 const B = 'board', M = 'metal', S = 'stone', W = 'ply', TAU = Math.PI * 2, LEAF = KIND.leaf, HALF = 42, C = (c) => (c.isColor ? c : new THREE.Color(c));
 const F = 3.4, UP = 2.8, T = 0.35; // the first floor, how high its rooms are, how thick a wall is
@@ -49,7 +50,7 @@ function build() {
     walls(18.5, END, -1, Q0, F - 0.3, 0, 1, [[1, 29.4, 2.4, 0, 2.5], [1, 21.4, 2, 0.95, 2.4], [1, 25, 2, 0.95, 2.4], [0, 3, 2, 0, 2.3], [2, 8, 2, 0, 2.3], [3, 31.4, 2, 0, 2.3]]); slab(18.5, END, -1, Q0, F, [20.2, 25.5, -0.65, 1.2]); ramp(22.4, 0.27, 6.2, 1.84, F, 0);
     walls(18.5, END, -1, Q0, UP, F, 1, [[1, 26, 2, 0, 2.25], [1, 21, 1.8, 0.8, 2.1], [1, 31, 1.8, 0.8, 2.1], [0, 2.6, 1.8, 0.8, 2.1], [0, 8, 1.8, 0.8, 2.1], [3, 28, 2, 0, 2.25], [2, 8, 1.8, 0.8, 2.1]]); span(18.5, END, -1, Q0, F + UP, 10.4, S, 1, 2);
     b(22.6, 1.28, 4.4, 0.12, 1, F, B, 4); slab(23, 29, Q0, 13.9, F); b(26, 13.84, 6, 0.12, 1, F, B, 4); for (const x of [23.06, 28.94]) b(x, 12.89, 0.12, 1.78, 1, F, B, 4);
-    b(23.6, 6.2, 1.6, 1.6, 1.4, 0, W, 4); b(29.6, 6.8, 1.6, 1.6, 1.1, 0, W, 4); b(26.6, 3.8, 1.4, 1.4, 1.2, 0, W, 4); b(24, 6.4, 2.6, 1.2, 0.8, F, W, 4); b(32.4, 5.3, 1.4, 1.4, 0.85, F, W, 4);
+    b(23.6, 6.2, 1.6, 1.6, 1.4, 0, W, 4); b(29.6, 6.8, 1.6, 1.6, 1.1, 0, W, 4); b(26.6, 3.8, 1.4, 1.4, 1.2, 0, W, 4); b(32.75, 9.9, 0.8, 3, 1, 0, W, 4, 1); b(18.95 + 0.3, 3.4, 0.7, 2.6, 0.8, 0, W, 4, 1); b(24, 6.4, 2.6, 1.2, 0.8, F, W, 4); b(32.4, 5.3, 1.4, 1.4, 0.85, F, W, 4);
 
     // ---- what stands in the way. Saint-Paul: a van on one side, boxes on the other, so nobody sees from one end to the other
     b(11, -20.95, 4.4, 1.9, 2.2, 0, M, 3); b(26.6, -17.4, 1.6, 1.6, 1.5, 0, W, 4); b(26.6, -17.4, 1.2, 1.2, 1.1, 1.5, W, 4); b(21, -21.2, 3, 1.2, 1, 0, S, 0); b(33, -21.1, 1.5, 1.5, 1.3, 0, W, 4); b(5.6, -17.05, 3, 0.9, 0.9, 0, S, 0);
@@ -213,8 +214,9 @@ const dress = {
     // a ship in the basin, still loading
     const ship = '#33466e', deck = '#d8d0c0', Z = 34; wall(o, -2, 0.6, Z, 34, 4.4, 6.4, ship, '#24345a'); for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(3.2, 2.4, 4.4, 3, 1).rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2); o.near.geo(g, o.place(-2 + s * 17.6, 0.6, Z, 0, 0, 0, 1.5, 1, 1.14), [1, 1, 1], C(ship), C('#24345a'), LEAF, 2); g.dispose(); } wall(o, -2, 2.86, Z - 3.25, 35, 0.2, 0.14, deck); wall(o, -2, -0.6, Z - 3.22, 34, 0.6, 0.06, '#1f6654'); wall(o, -12, 4.5, Z, 7, 3.4, 5, deck, '#a8a090'); wall(o, -12, 7.2, Z, 4.6, 2, 4, deck, '#a8a090'); rod(o, -9.6, 9.1, Z, 0.8, 0.9, 3.6, '#2c8a72', '#1f6654'); wall(o, 9, 5.5, Z, 0.3, 9, 0.3, IRON); wall(o, -1, 3.7, Z, 8, 1.6, 4, '#5a6c90', '#3c4a6a');
     for (let i = 0; i < 9; i++) glass(o, -16 + i * 3.6, 1.7, Z - 3.24, 0.42, 0.42, Math.PI, WARM, 1.2); for (let i = 0; i < 5; i++) glass(o, -14.6 + i * 1.3, 5, Z - 2.54, 0.7, 0.8, Math.PI, WARM, 1.2); glass(o, -12, 7.4, Z - 2.04, 3.6, 0.8, Math.PI, WARM, 1.2); o.string([-14, 8.4, Z - 1], [9, 9.9, Z], 1.6, 20); o.string([9, 9.9, Z], [17, 3.4, Z], 0.5, 8);
+    furnish(o);
     // lamps, last: a glow for each, real light for eight of them
-    halos(o, LAMPS.map((l) => lantern(o, l))); o.string([-10, 4.8, -5.8], [10, 4.8, -5.8], 0.6, 16); for (const [x, y, z, i, d] of [[20, 4.2, -17.4, 56, 27], [-20, 4.2, -17.4, 56, 27], [17, 4, 3, 40, 22], [-17, 4, 3, 40, 22], [36.4, 4.4, -9, 60, 30], [-36.4, 4.4, -9, 60, 30], [0, 4.2, -9, 40, 24], [0, 4.2, 4, 34, 20]]) o.lampAt(x, y, z, '#ffc878', i, d);
+    halos(o, LAMPS.map((l) => lantern(o, l))); o.string([-10, 4.8, -5.8], [10, 4.8, -5.8], 0.6, 16); for (const [x, y, z, i, d] of [[20, 4.2, -17.4, 56, 27], [-20, 4.2, -17.4, 56, 27], [17, 4, 3, 40, 22], [-17, 4, 3, 40, 22], [36.4, 4.4, -9, 60, 30], [-36.4, 4.4, -9, 60, 30], [0, 4.2, -9, 40, 24], [0, 4.2, 4, 34, 20], [26, 2.8, -3.1, 70, 15], [-26, 2.8, -3.1, 70, 15], [8.6, 2.8, -2.2, 60, 15], [-8.6, 2.8, -2.2, 60, 15]]) o.lampAt(x, y, z, '#ffc878', i, d);
   },
 };
 export default { layout: build(), press, look, sky, floor, dress, sound: nightSound, music: 0 };

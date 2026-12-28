@@ -2,6 +2,7 @@
 // Kinds say what a bullet does: plaster, brick and metal stop it, boards let it through, brass sends it back. Cloth hides you and stops nothing.
 import { stairs, room } from './solid.js';
 import { ARENAS } from './arenas.js';
+import { NIGHT_LAYOUTS } from './nights.js';
 export let ARENA = 32; // half the width of the place that is loaded: everything that imports it follows
 export const useArena = (id) => { const l = LAYOUTS[id]; ARENA = (l && l.half) || 32; return ARENA; };
 export const WALL_H = 7;
@@ -10,6 +11,7 @@ const Q = 'quarter', V = 'bank', O = 'bowl';
 
 export const LAYOUTS = {
   ...ARENAS,
+  ...NIGHT_LAYOUTS,
   starry: {
     start: [0, 18, 0],
     solids: [

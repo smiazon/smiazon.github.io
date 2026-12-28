@@ -117,7 +117,10 @@ void faceId(){float a=vM.z,b=vM.w;iEk=bq(a,0.,3.);iEs=0.88+0.042*bq(a,3.,3.);iEx
   iCr=(bq(vC3.w,0.,3.)-3.)*0.011;iCw=(bq(vC3.w,3.,3.)-3.)*0.01;iSl=(bq(vC3.w,6.,3.)-3.)*0.055;
   float s=vE.x;xLu=bq(vEp.x,0.,6.)/63.;xLl=bq(vEp.x,6.,6.)/63.;xLt=(bq(vEp.y,0.,5.)-16.)/15.;xEz=0.79+0.07*bq(vEp.y,5.,3.);xPu=0.75+0.2*bq(vEp.y,8.,2.);xBl=bq(vEp.y,10.,2.)/3.;
   xBy=(bq(vEp.z,0.,6.)-32.)/31.;xBt=(bq(vEp.z,6.,6.)-32.)/31.;xMc=(bq(vEp.w,0.,6.)-32.)/31.;xMo=bq(vEp.w,6.,6.)/63.;
-  xGz=vec2((bq(s,0.,4.)-7.)/7.,(bq(s,4.,3.)-3.)/3.);xTg=bq(s,7.,1.);xTk=bq(s,8.,1.);xMw=0.44+0.08*bq(s,9.,4.);xAs=(bq(vE.w,0.,3.)-3.)/3.;xSm=bq(vE.w,3.,2.)*0.5;}
+  xGz=vec2((bq(s,0.,4.)-7.)/7.,(bq(s,4.,3.)-3.)/3.);xTg=bq(s,7.,1.);xTk=bq(s,8.,1.);xMw=0.44+0.08*bq(s,9.,4.);xAs=(bq(vE.w,0.,3.)-3.)/3.;xSm=bq(vE.w,3.,2.)*0.5;
+  /* (2026-12-28, the owner's picture: "i want all white characters in nuit claire to have this simple happy look") on white everybody has the same small dark eyes with a light in them, thin arched brows set
+     high and a small smile; they still blink, sleep, laugh and talk */
+  if(uMode.x>0.5){iEk=4.;iBk=2.;iBw=1.;iLa=0.;iAg=0.;xSm=0.;xAs=0.;xBt=0.;xLt=0.;xBy=0.45;xMo=xMc>0.2?min(xMo,0.6):0.;xMc=0.85;xMw=max(xMw,0.85);xEz=1.;xPu=1.;if(xLu<0.85&&xLl<0.85){xLu=0.1;xLl=0.;}}}
 /* the skull bent to the person: a point of theirs to the same point of the drawn head. The cheeks and the chin a little wider or narrower, the chin longer or shorter, the crown higher or lower: so sixty
    heads are as many as there are people */
 vec2 headW(vec2 h){float j=smoothstep(0.1,0.05,h.y)*smoothstep(0.0,0.03,h.y),c=smoothstep(0.05,0.09,h.y)*smoothstep(0.2,0.13,h.y);h.x/=1.+iJw*j+iCw*c;
@@ -185,7 +188,7 @@ void faceN(vec2 h,float v,float px,inout vec3 col,inout float ink,vec3 hair,vec3
   for(int i=0;i<2;i++){float s=i==0?-1.:1.,k;vec2 c;if(!eyeP(v,s,c,k))continue;vec2 q=h-c;
     /* the kinds: oval, round, tall, (small dark ones) upright, round, narrow, large, gentle under a low lid */
     float ew=0.0195,eh=0.0252,sm=0.,hood=0.;if(iEk<0.5){}else if(iEk<1.5){ew=0.0202;eh=0.0232;}else if(iEk<2.5){ew=0.0186;eh=0.0266;}else if(iEk<3.5){ew=0.0102;eh=0.0158;sm=1.;}
-    else if(iEk<4.5){ew=0.0114;eh=0.0138;sm=1.;}else if(iEk<5.5){ew=0.0092;eh=0.0166;sm=1.;}else if(iEk<6.5){ew=0.0216;eh=0.0272;}else{ew=0.0202;eh=0.0242;hood=0.2;}
+    else if(iEk<4.5){ew=wh>0.5?0.0128:0.0114;eh=wh>0.5?0.0148:0.0138;sm=1.;}else if(iEk<5.5){ew=0.0092;eh=0.0166;sm=1.;}else if(iEk<6.5){ew=0.0216;eh=0.0272;}else{ew=0.0202;eh=0.0242;hood=0.2;}
     if(iGl>2.5&&iGl<3.5){}else{float z=iEs*xEz;ew*=mix(iEs,z,0.5);eh*=z;
     vec2 u=vec2(q.x/k,q.y);float aw=max(ew,0.0125),xr=clamp(u.x/ew,-1.,1.),xa=clamp(u.x/aw,-1.,1.),o1=s*xr,sq=sqrt(max(0.,1.-xr*xr)),LU=clamp(lU+hood*(1.-lU),0.,1.);
     float yT=mix(eh*sq,-eh*0.36*sq,LU)+xLt*o1*eh*0.3*(1.-LU)-abs(xLt)*eh*0.16*(1.-LU),yB=mix(-eh*sq,eh*0.3*sq,lL);
@@ -196,6 +199,7 @@ void faceN(vec2 h,float v,float px,inout vec3 col,inout float ink,vec3 hair,vec3
     float dI=eS(u-g,vec2(0.),vec2(iw,ih)),iC=cvg(dI,px)*op,yn=(u.y-g.y)/ih;vec3 irs=mix(vec3(0.028,0.012,0.012),IR,(1.-sm)*(px>0.0042?0.25:0.6)*smoothstep(0.15,-0.85,yn));
     col=mix(col,irs,iC);ink=max(ink*(1.-iC),iC*wh);eg=max(eg,op*(1.-sm)*mix(0.5,0.35,dk));
     float hr=iw*(sm>0.5?0.34:0.31),hi=cvg(length((u-g-vec2(-0.3*iw,0.4*ih))*vec2(1.,0.85))-hr,px)*op*step(px,sm>0.5?0.0042:0.0072);if(px<0.0032&&sm<0.5)hi=max(hi,0.9*cvg(length(u-g-vec2(0.34*iw,-0.46*ih))-iw*0.15,px)*op);
+    if(wh>0.5&&sm>0.5)hi=max(hi,cvg(length((u-g-vec2(0.55*iw,-0.8*ih))*vec2(0.8,1.1))-iw*0.42,px)*op);/* (the bite below) */
     ink*=1.-hi;col=mix(col,vec3(0.99,0.985,0.97),hi);eg=max(eg,hi);
     /* the lines: only the upper lid, round, a little heavier outside; shut, one soft arc (up when it is a laugh) */
     float ul=max(0.0012+0.0011*sq+0.0006*smoothstep(-0.3,0.9,o1),px*0.55);

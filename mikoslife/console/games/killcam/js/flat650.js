@@ -382,6 +382,9 @@ export function mikoAt(t) {
   else { const f = e.kind === 'lie' ? 2 : e.kind === 'sit' ? 1.2 : 0.8; r.k = sm(0, f, u) * (1 - sm(d - f * 0.8, d, u)); }
   return r;
 }
+/** Miko loose on any floor: src says where she is. Life size at R = 1 */
+export function looseMiko(src) { const group = new THREE.Group(); let pose = null; group.scale.setScalar(src.R); mikoFile().then((f) => { pose = rigMiko(f, group, src); }).catch(() => {}); return { group, get ready() { return !!pose; }, update(t) { if (pose) pose(t); } }; }
+const HOME = { at: (t) => mikoAt(t), along: (s, o) => along(s, o), bed: (s, w) => bedAt(s, w), R: RIG };
 let mikoP = null; const mikoFile = () => (mikoP = mikoP || file('miko.bin').then((b) => { const n = new DataView(b).getUint32(4, true); return { b, o: 8 + n, h: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))) }; }));
 function mikoMesh({ b, o, h }) { // coat, eyes, nails and collar in one
   const L = h.parts.filter((p) => ['coat', 'gloss', 'glint', 'strap', 'led'].includes(p.name)), nv = L.reduce((a, p) => a + p.n, 0), ni = L.reduce((a, p) => a + p.t * 3, 0), P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), K = new Float32Array(nv * 3), J = new Uint8Array(nv * 4), W = new Uint8Array(nv * 4), I = new Uint16Array(ni); let v = 0, q = 0;
@@ -392,7 +395,8 @@ function giant() {
   const group = new THREE.Group(); let pose = null, last = 0; group.name = 'miko'; group.scale.setScalar(RIG); mikoFile().then((f) => { pose = rigMiko(f, group); pose(last); }).catch(() => {});
   return { group, update(t) { last = t; if (pose) pose(t); } };
 }
-function rigMiko(f, group) {
+function rigMiko(f, group, src = HOME) { // src: where she is, the way she goes, the floor under it, and how big she is
+  const { at: whereAt, along, bed: bedAt, R: RIG } = src, K0 = RIG / 30;
   const { h } = f, G = (parent, x = 0, y = 0, z = 0) => { const o = new THREE.Bone(); o.position.set(x, y, z); if (parent) parent.add(o); return o; }, B = h.bind;
   const root = G(null), body = G(root, 0, 0.345, 0), front = G(body), rear = G(body, 0, 0.03, -0.06), neckBase = G(front, 0, 0.05, 0.14), neck = G(neckBase), head = G(neck, 0, 0.15, 0), jaw = G(head, 0, -0.0118, 0.004), tb = G(rear, 0, 0.02, -0.164), tail = []; for (let i = 0, p = tb; i < 8; i++) tail.push(p = G(p, 0, 0, i ? -0.04 : 0));
   const leg = (par, x, y, z, hind) => { const S = hind ? [0.13, 0.165, 0.08] : [0.12, 0.17, 0.04], hip = G(par, x, y, z), knee = G(hip, 0, -S[0]), ank = G(knee, 0, -S[1]), paw = G(ank, 0, -S[2]); return { hip, knee, ank, paw, hind, a: S[0], b: S[1], c: S[2], ph: 0.0105 * (hind ? 1.1 : 1.15), side: Math.sign(x), z0: hind ? -0.218 : 0.084 }; };
@@ -416,10 +420,10 @@ function rigMiko(f, group) {
   const OFF = [0.25, 0.75, 0, 0.5], DUTY = 0.61, FOLD = [0.9, 0.5], LIFT = [0.036, 0.03], step = (i, P, L) => { const h2 = L.hind, fi = h2 ? 1 : 0, p = (P + OFF[i]) % 1, sl = STRIDE * DUTY, z0 = L.z0 + (h2 ? 0.03 : 0), E = h2 ? 0.22 : 0.09; if (p < DUTY) { const q = p / DUTY; return [z0 + sl / 2 - sl * q, L.ph + 0.0036 * sm(0.75, 1, q), h2 ? mix(-0.14, E, sm(0.45, 1, q)) : -0.28 - 0.09 * Math.sin(PI * q) + (E + 0.28) * sm(0.7, 1, q), 0.15 * sm(0.75, 1, q)]; } const q = (p - DUTY) / (1 - DUTY), g = Math.sin(PI * Math.min(1, q / 0.78)); return [z0 - sl / 2 + sl * sm(0, 1, q), L.ph + LIFT[fi] * Math.sin(PI * q), h2 ? mix(E, -0.14, sm(0, 0.4, q)) - FOLD[1] * g : mix(E, -0.28, sm(0, 1, q)) + FOLD[0] * g, mix(0.15, 0, sm(0, 0.6, q)) + (h2 ? 0.35 : 0.7) * g]; };
   const a = [0, 0], b = [0, 0], c = [0, 0], tq = new THREE.Quaternion(), tp = new V3(), td = new V3(), lerpA = (p, q, k) => p.map((x, i) => mix(x, q[i], k));
   return (t) => {
-    const M = mikoAt(t), s = M.s, w = sm(0, 1, M.w), P = (s / (STRIDE * RIG)) % 1, sit = M.kind === 'sit' ? M.k : 0, lie = M.kind === 'lie' ? M.k : 0, sn = M.kind === 'sniff' ? M.k : 0, lk = M.kind === 'look' ? M.k : 0, ws = Math.max(sit, lie);
-    along(s + 6, a); along(s - 7, b); along(s + 15, c); const yaw = Math.atan2(a[0] - b[0], a[1] - b[1]), turn = (() => { const y = Math.atan2(c[0] - a[0], c[1] - a[1]) - yaw; return Math.atan2(Math.sin(y), Math.cos(y)); })(); along(s, c); const gF = bedAt(s + 5), gB = bedAt(s - 7), gy = (gF + gB) / 2; group.position.set(mix((a[0] + b[0]) / 2, c[0], 0.5), gy, mix((a[1] + b[1]) / 2, c[1], 0.5)); group.rotation.y = yaw;
+    const M = whereAt(t), s = M.s, w = sm(0, 1, M.w), P = (M.P ?? s / (STRIDE * RIG)) % 1, sit = M.kind === 'sit' ? M.k : 0, lie = M.kind === 'lie' ? M.k : 0, sn = M.kind === 'sniff' ? M.k : 0, lk = M.kind === 'look' ? M.k : 0, ws = Math.max(sit, lie);
+    along(s + 6 * K0, a); along(s - 7 * K0, b); along(s + 15 * K0, c); const yaw = Math.atan2(a[0] - b[0], a[1] - b[1]), turn = (() => { const y = Math.atan2(c[0] - a[0], c[1] - a[1]) - yaw; return Math.atan2(Math.sin(y), Math.cos(y)); })(); along(s, c); const gF = bedAt(s + 5 * K0), gB = bedAt(s - 7 * K0), gy = (gF + gB) / 2; group.position.set(mix((a[0] + b[0]) / 2, c[0], 0.5), gy, mix((a[1] + b[1]) / 2, c[1], 0.5)); group.rotation.y = yaw;
     // the trunk
-    body.position.set(0, 0.345 + 0.005 * Math.cos(TAU * P * 2) * w - 0.034 * sn, -0.03 * sit); body.rotation.set(-Math.atan2(gF - gB, 12) * 0.8 + 0.2 * sn, 0, 0.018 * Math.sin(TAU * P) * w); rear.rotation.set(0, -clamp(turn * 0.35, -0.32, 0.32) * (1 - ws), 0); body.rotation.x = mix(body.rotation.x, -0.84, sit); rear.rotation.x = mix(0, -0.32, sit);
+    body.position.set(0, 0.345 + 0.005 * Math.cos(TAU * P * 2) * w - 0.034 * sn, -0.03 * sit); body.rotation.set(-Math.atan2(gF - gB, 12 * K0) * 0.8 + 0.2 * sn, 0, 0.018 * Math.sin(TAU * P) * w); rear.rotation.set(0, -clamp(turn * 0.35, -0.32, 0.32) * (1 - ws), 0); body.rotation.x = mix(body.rotation.x, -0.84, sit); rear.rotation.x = mix(0, -0.32, sit);
     if (lie > 0) { body.rotation.x = mix(body.rotation.x, -0.05, lie); body.rotation.z = -0.12 * lie; rear.rotation.set(-0.05 * lie, 0.22 * lie, -0.55 * lie); }
     const br = Math.sin(t * (lie > 0.5 ? 1.35 : 2)); front.scale.set(1 + br * 0.01, 1 + br * 0.01, 1);
     // the head: level as she walks, down to sniff, up and round to look, on the bed when she sleeps

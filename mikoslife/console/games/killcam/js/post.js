@@ -19,7 +19,7 @@ export function createPost(renderer) {
   const blur = mk(`varying vec2 vUv; uniform sampler2D t; uniform vec2 d; void main(){
       vec3 c = texture2D(t, vUv).rgb * .227; c += (texture2D(t, vUv + d * 1.385).rgb + texture2D(t, vUv - d * 1.385).rgb) * .316; c += (texture2D(t, vUv + d * 3.231).rgb + texture2D(t, vUv - d * 3.231).rgb) * .0703; gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, d: { value: new THREE.Vector2() } });
   // depth is shared: the hands and gun live in the first slice, the yard in the rest. 1/z is a straight line across a flat face, so any bend in it is an edge
-  const out = mk(`varying vec2 vUv; uniform sampler2D t, b0, b1, b2, dt; uniform float bloom, expo, time, aspect, punch, scope, sat, fade, near, far, line; uniform vec3 tint, uInk, uMid, uPap; uniform vec2 px;
+  const out = mk(`varying vec2 vUv; uniform sampler2D t, b0, b1, b2, dt; uniform float bloom, expo, time, aspect, punch, scope, sat, fade, near, far, line, aura, white, plain; uniform vec3 tint, uInk, uMid, uPap; uniform vec2 px;
       float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float iz(vec2 p){ float d = texture2D(dt, p).r; if (d < ${VMD}) { d /= ${VMD}; return 1. / .01 - d * (1. / .01 - 1. / 10.) + 1000.; } d = (d - ${VMD}) / (1. - ${VMD}); return 1. / near - d * (1. / near - 1. / far); }
       float who(vec2 p){ float a = texture2D(t, p).a; return smoothstep(.36, .44, a) * (1. - smoothstep(.62, .72, a)); }
@@ -40,11 +40,12 @@ export function createPost(renderer) {
         c += (texture2D(b0, uv).rgb * .5 + texture2D(b1, uv).rgb * .32 + texture2D(b2, uv).rgb * .26) * bloom * .8;
         float l0 = dot(c, vec3(.3, .59, .11)); c = mix(c, mix(mix(uInk, uMid, .55), uInk * .7, smoothstep(.02, .07, l0)), ink * (1. - ring)); c = mix(c, mix(uPap, uInk * .5, smoothstep(.12, .2, bl)), ring);
         c = min(c, vec3(1.)); float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, sat);
-        c *= 1. - .34 * smoothstep(.5, 1.05, r);
+        c *= 1. - .34 * smoothstep(.5, 1.05, r) * (1. - aura * .7) * (1. - plain);
+        c = mix(c, vec3(1., .82, .4), aura * .22 * smoothstep(.93, 1.12, r)); // good glasses: a little gold in the very corners, nothing in the way
         c = pow(max(c, vec3(0.)), vec3(1. / 2.2));
-        c += (h(floor(vUv / px / 1.5)) - .5) * .03;
-        gl_FragColor = vec4(c * fade, 1.);
-      }`, { t: { value: null }, dt: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.05 }, far: { value: 700 }, line: { value: 1.2 }, ...INK, b0: { value: null }, b1: { value: null }, b2: { value: null }, bloom: { value: 0.6 }, expo: { value: 1 }, time: { value: 0 }, aspect: { value: 1.6 }, punch: { value: 0 }, scope: { value: 0 }, sat: { value: 1 }, fade: { value: 1 }, tint: { value: new THREE.Vector3(1, 1, 1) } });
+        c += (h(floor(vUv / px / 1.5)) - .5) * .03 * (1. - plain);
+        gl_FragColor = vec4(mix(c * fade, vec3(1.), white), 1.);
+      }`, { t: { value: null }, dt: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 0.05 }, far: { value: 700 }, line: { value: 1.2 }, ...INK, b0: { value: null }, b1: { value: null }, b2: { value: null }, bloom: { value: 0.6 }, expo: { value: 1 }, time: { value: 0 }, aspect: { value: 1.6 }, punch: { value: 0 }, scope: { value: 0 }, sat: { value: 1 }, fade: { value: 1 }, aura: { value: 0 }, white: { value: 0 }, plain: { value: 0 }, tint: { value: new THREE.Vector3(1, 1, 1) } });
   const pass = (m, target) => { tri.material = m; renderer.setRenderTarget(target); renderer.render(sc, cam); };
   let W = 4, H = 4; const gl = renderer.getContext();
   return {

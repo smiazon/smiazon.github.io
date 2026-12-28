@@ -8,13 +8,13 @@ export const SIZE = 0.62; // the guns are built life size and carried a little s
 const O = [0, 0, 0, 0, 0, 0];
 const HOLD = {
   rifle: { gun: [0.15, -0.165, -0.37, 0.035, 0.075, 0.03], R: [0, -0.118, 0.066, 0, 0, 0], L: [-0.004, -0.052, -0.47, 0, 0, 0], mag: O, bolt: O },
-  needle: { gun: [0.09, -0.062, -0.4, 0.05, 0.1, 0.02], R: [0, -0.08, 0.036, 0, 0, 0], L: [0.2, -0.13, -0.44, 0, 0, 0], knife: O, drum: O, pin: O },
+  needle: { gun: [0.135, -0.062, -0.4, 0.05, 0.1, 0.02], R: [0, -0.08, 0.036, 0, 0, 0], L: [-0.06, -0.135, -0.44, 0, 0, 0], knife: O, drum: O, pin: O },
 };
 const RUN = { // low and level across you, seen from the side
   rifle: { gun: [-0.03, -0.018, 0.02, -0.1, 1.0, 0.16] },
-  needle: { gun: [0.02, -0.02, 0.05, 0.62, 0.35, 0.3], L: [-0.16, 0.0, 0.03, 0, 0, 0.25] },
+  needle: { gun: [0.02, -0.02, 0.05, 0.62, 0.35, 0.3], L: [-0.05, 0.0, 0.03, 0, 0, 0.25] },
 };
-const AIM = { rifle: { gun: [0, -0.0837, -0.225, 0, 0, 0] }, needle: { gun: [0.0, -0.07, -0.36, 0, 0, 0] } };
+const AIM = { rifle: { gun: [0, -0.0837, -0.225, 0, 0, 0] }, needle: { gun: [0.0, -0.07, -0.36, 0, 0, 0], L: [-0.15, -0.17, -0.44, 0, 0, 0] } };
 
 // [when, six numbers]. When runs 0 to 1 over the move
 const CLIPS = {
@@ -62,7 +62,7 @@ function at(keys, t, out) {
 export function mount(rig) { // hang the hands on the gun, and remember where every part rests
   const { gun, L, R, knife } = rig, rf = rig.id === 'rifle'; gun.scale.setScalar(SIZE); if (R) gun.add(R); if (L) { if (rf) gun.add(L); else { L.scale.setScalar(SIZE); L.add(knife); } }
   rig.rest = {}; for (const n of PARTS[rig.id]) { const o = rig[n]; if (!o) continue; o.rotation.order = 'YXZ'; rig.rest[n] = n === 'gun' || n === 'R' || n === 'L' || n === 'knife' ? O : [o.position.x, o.position.y, o.position.z, 0, 0, 0]; }
-  if (L && !rf) { const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Qn = THREE.Quaternion; rig.lay = new Qn().setFromAxisAngle(Y, 0.1).multiply(new Qn().setFromAxisAngle(X, -1.36)).multiply(new Qn().setFromAxisAngle(Y, -1.5)); } // the forearm lies across, under the other wrist, and the fist is turned so the blade points straight ahead, like the barrel
+  if (L && !rf) { const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Qn = THREE.Quaternion; rig.lay = new Qn().setFromAxisAngle(Y, 0.1).multiply(new Qn().setFromAxisAngle(X, -1.36)).multiply(new Qn().setFromAxisAngle(Y, -1.5)); } // each hand keeps to its own side, so no arm ever covers the other, and the blade points straight ahead, like the barrel
   rig.v = {}; rig.off = {}; rig.was = ''; rig.wt = 0; for (const n of PARTS[rig.id]) { rig.v[n] = Array(9).fill(0); rig.off[n] = Array(9).fill(0); } return rig;
 }
 const fly = new THREE.Vector3(), back = new THREE.Quaternion();
@@ -70,9 +70,10 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** s: { move, t, aim, run, phase, stride, sway:[x,y], roll, recoil, dip, lift, beat, cut } */
 export function drive(rig, s, dt) {
   const id = rig.id, H = HOLD[id], c = s.move ? CLIPS[id][s.move] : null, key = `${s.move || ''}${s.n || 0}`, fresh = key !== rig.was; rig.wt = fresh ? 0 : rig.wt + dt;
+  rig.clk = (rig.clk || 0) + dt * 16; const beat = Math.floor(rig.clk); if (fresh || beat !== rig.beat || !s.move || s.cut) { rig.beat = beat; rig.tq = s.t; } // the gun moves on every picture, the hands and what they hold on sixteen a second
   const aim = ease(clamp(s.aim || 0)), run = ease(clamp(s.run || 0)) * (1 - aim), fade = Math.pow(1 - clamp(rig.wt / 0.13), 3);
   for (const n of PARTS[id]) {
-    const o = rig[n]; if (!o) continue; const d = [0, 0, 0, 0, 0, 0, 0, 0, 0]; if (c && c[n]) at(c[n], s.t, d); if (n === 'L' && c && c.leave) at(c.leave, s.t, d);
+    const o = rig[n]; if (!o) continue; const d = [0, 0, 0, 0, 0, 0, 0, 0, 0]; const st = n === 'gun' ? s.t : rig.tq; if (c && c[n]) at(c[n], st, d); if (n === 'L' && c && c.leave) at(c.leave, st, d);
     const off = rig.off[n], v = rig.v[n]; if (fresh) for (let i = 0; i < 9; i++) { off[i] = s.cut ? 0 : i > 2 && i < 6 ? wrap(v[i] - d[i]) : v[i] - d[i]; }
     for (let i = 0; i < 9; i++) { v[i] = d[i] + off[i] * fade; }
     const h = H[n], q = [0, 0, 0, 0, 0, 0], rs = rig.rest[n], P = RUN[id][n], A = AIM[id][n];

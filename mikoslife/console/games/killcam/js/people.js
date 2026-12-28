@@ -2,29 +2,31 @@
 // Bodies come from the Blender Studio human base meshes (CC0). See data/blender/killcam_people.py.
 import * as THREE from 'three';
 import { fig } from './comic.js';
+import { drawnHand } from './drawn.js';
 
 const V3 = THREE.Vector3, Qn = THREE.Quaternion, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const url = (f) => new URL(`../art/${f}`, import.meta.url);
 const [info, bin] = await Promise.all([fetch(url('people.json')).then((r) => r.json()), fetch(url('people.bin')).then((r) => r.arrayBuffer())]);
+export const BODIES = info.bodies, JOINTS = info.joints;
 const JN = info.joints, ZN = info.zones, PAR = { spine: 'hips', chest: 'spine', head: 'chest', uaR: 'chest', faR: 'uaR', haR: 'faR', uaL: 'chest', faL: 'uaL', haL: 'faL', thR: 'hips', shR: 'thR', ftR: 'shR', thL: 'hips', shL: 'thL', ftL: 'shL' }, DN = new V3(0, -1, 0);
 
 // ---- who wears what. Zones left out fall back to BASE
 const BASE = { skin: '#c98f68', top: '#c8452c', trim: '#efe4cc', legs: '#23242c', boot: '#17171c', glove: '#1b1b21', gear: '#2c2e38', strap: '#121217', head: '#1d1f29', glass: '#ffb02e', hair: '#1d1310', white: '#f4efe4', ink: '#0b0b10', metal: '#a9afba' };
 export const LOOKBOOK = [
-  { body: 'm', p: 'face pants boots gloves hoodie hoodup scarf goggles vest kneepads', c: { skin: '#b87a55', trim: '#efe4cc' } },
-  { body: 'm', p: 'face pants boots gloves shirt vest helmet goggles kneepads holster balaclava', c: { gear: '#3a3d49', legs: '#2c2e38' } },
-  { body: 'f', p: 'face pants boots gloves tee arms ponytail buzz cap mask rig', c: { skin: '#e0ab86', hair: '#5a2a18', legs: '#34343c' } },
-  { body: 'm', p: 'face pants boots gloves jacket collar beanie balaclava pack', c: { trim: '#d9d2c2', legs: '#1b1c23' } },
-  { body: 'm', p: 'face pants boots gloves jacket collar hoodup gasmask pack', c: { trim: '#2a2a33', glass: '#f4efe4' } },
-  { body: 'f', p: 'face pants boots gloves shirt vest hair ponytail shades headset kneepads', c: { skin: '#8a5638', hair: '#0f0b0a', legs: '#2a2b33' } },
-  { body: 'm', p: 'face pants boots gloves tee arms vest hair mask gogglesup', c: { skin: '#7a4a33', trim: '#f4efe4', hair: '#120d0b' } },
+  { body: 'm', p: 'face pants boots gloves hoodie hoodup vest kneepads', c: { skin: '#b87a55', trim: '#efe4cc' } },
+  { body: 'm', p: 'face pants boots gloves shirt vest helmet kneepads holster', c: { skin: '#e8b48e', gear: '#3a3d49', legs: '#2c2e38' } },
+  { body: 'f', p: 'face pants boots gloves tee arms ponytail buzz cap rig', c: { skin: '#f0c3a0', hair: '#5a2a18', legs: '#34343c' } },
+  { body: 'm', p: 'face pants boots gloves jacket collar beanie pack', c: { skin: '#c98f68', trim: '#d9d2c2', legs: '#1b1c23' } },
+  { body: 'm', p: 'face pants boots gloves jacket collar hoodup pack', c: { skin: '#efc6a4', trim: '#2a2a33' } },
+  { body: 'f', p: 'face pants boots gloves shirt vest hair ponytail headset kneepads', c: { skin: '#8a5638', hair: '#0f0b0a', legs: '#2a2b33' } },
+  { body: 'm', p: 'face pants boots gloves tee arms vest hair gogglesup', c: { skin: '#7a4a33', trim: '#f4efe4', hair: '#120d0b' } },
 ];
 export const YOU = { body: 'm', p: 'face pants boots hands hoodie hooddown capback headset rig', c: { skin: '#b98262', head: '#f3b63c', trim: '#f4efe4', white: '#f4efe4' } };
 
 const geos = new Map(), col = new THREE.Color();
 function geometry(body, list) {
   const key = `${body} ${list}`; if (geos.has(key)) return geos.get(key);
-  const P = info.bodies[body].parts, L = list.split(' ').map((n) => P[n]); let nv = 0, ni = 0; for (const [, a, b] of L) { nv += a; ni += b; }
+  const P = info.bodies[body].parts, names = list.split(' '), L = names.map((n) => P[n]); let nv = 0, ni = 0; for (const [, a, b] of L) { nv += a; ni += b; }
   const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), zone = new Uint8Array(nv), si = new Uint8Array(nv * 4), sw = new Uint8Array(nv * 4), idx = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let v = 0, q = 0;
   for (const [at, a, b] of L) {
     const h = new Int16Array(bin, at, a * 10), u = new Uint8Array(bin, at, a * 20), g = new Int8Array(bin, at, a * 20), I = new Uint16Array(bin.slice(at + a * 20, at + a * 20 + b * 2));
@@ -34,8 +36,8 @@ function geometry(body, list) {
   const r = { zone, n: nv, position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 4, true), skinIndex: new THREE.BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4, true), index: new THREE.BufferAttribute(idx, 1) }; geos.set(key, r); return r;
 }
 /** a person: { root, J (joints by name), mesh, len, foot } */
-export function buildPerson(look, tint = {}, material = null) {
-  const B = info.bodies[look.body], G = geometry(look.body, look.p), g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(k, G[k]); g.setIndex(G.index);
+export function buildPerson(look, tint = {}, material = null, flat = false) { // flat: the hands are drawings, the rest is the model
+  const B = info.bodies[look.body], G = geometry(look.body, flat ? look.p.split(' ').filter((n) => n !== 'gloves' && n !== 'hands').join(' ') : look.p), g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) g.setAttribute(k, G[k]); g.setIndex(G.index);
   const C = { ...BASE, ...look.c, ...tint }, pal = ZN.map((z) => { col.set(C[z]); return [col.r, col.g, col.b]; }), c = new Float32Array(G.n * 3); for (let i = 0; i < G.n; i++) { const p = pal[G.zone[i]]; c[i * 3] = p[0]; c[i * 3 + 1] = p[1]; c[i * 3 + 2] = p[2]; } g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   // joints: at zero turn a limb hangs straight down, whatever the body did when it was modelled
   const P = {}, Q = {}, J = {}, at = (n) => new V3(...B.joints[n]); for (const n of Object.keys(B.joints)) P[n] = at(n); const hz = P.hips.z;
@@ -43,8 +45,8 @@ export function buildPerson(look, tint = {}, material = null) {
   const root = new THREE.Group(), bones = [], inv = []; for (const n of JN) { const b = new THREE.Bone(); b.name = n; J[n] = b; bones.push(b); inv.push(new THREE.Matrix4().compose(P[n], Q[n], new V3(1, 1, 1)).invert()); }
   for (const n of JN) { const p = PAR[n]; if (!p) { root.add(J[n]); J[n].position.set(0, P[n].y, 0); } else { J[p].add(J[n]); J[n].position.copy(P[n]).sub(P[p]).applyQuaternion(Q[p].clone().invert()); } }
   const m = new THREE.SkinnedMesh(g, material || fig(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }))); root.add(m); m.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4()); m.castShadow = !material; m.frustumCulled = false;
-  const d = (a, b) => P[a].distanceTo(P[b]);
-  return { root, J, mesh: m, hipY: P.hips.y, ankle: P.ftR.y, len: { arm: [d('uaR', 'faR'), d('faR', 'haR')], leg: [d('thR', 'shR'), d('shR', 'ftR')] }, hz };
+  const d = (a, b) => P[a].distanceTo(P[b]), out = { root, J }; if (flat) { for (const s of 'RL') { const h = drawnHand({ skin: look.p.includes('gloves') ? C.glove : C.skin, pose: s === 'R' ? 'index' : 'fist', wrist: new V3(0, 0.02, 0), centre: new V3(0, -0.062, 0), flip: s === 'L', size: 1.12, near: 0.02 }); J[`ha${s}`].add(h); out[`hand${s}`] = h; } }
+  return Object.assign(out, { root, J, mesh: m, hipY: P.hips.y, ankle: P.ftR.y, len: { arm: [d('uaR', 'faR'), d('faR', 'haR')], leg: [d('thR', 'shR'), d('shR', 'ftR')] }, hz });
 }
 
 // ---- two bones reach for a point in the parent's space; the pole is where the elbow or knee goes
@@ -79,7 +81,7 @@ export function poser(P, gunRoot, G) {
   const cur = {}, J = P.J, root = P.root, ap = (k, v, dt, sp = 14) => (cur[k] = cur[k] === undefined || dt >= 1 ? v : cur[k] + (v - cur[k]) * (1 - Math.exp(-sp * dt))), S = P.hipY / 0.94; let T = Math.random() * 9;
   const legLen = P.len.leg[0] + P.len.leg[1];
   return (s, dt = 1) => {
-    T += Math.min(dt, 0.1); const free = s.air || s.board || s.slide || s.hang, mv = free ? 0 : Math.min(1, s.speed / 2.2), run = free ? 0 : ss(2, 6.5, s.speed), cr = ap('cr', s.crouch ? 1 : 0, dt, 12), dx = ap('dx', s.dx ?? 0, dt, 10), dz = ap('dz', s.dz ?? -1, dt, 10), aim = ap('aim', s.board || s.hang ? 0 : s.aim ?? 1, dt, 11), br = Math.sin(T * 1.9) * (1 - mv);
+    T += Math.min(dt, 0.1); if (P.handR) { const op = s.hang || s.air && s.board; P.handR.userData.pose = op ? 'open' : 'index'; P.handL.userData.pose = op || s.board ? 'open' : 'fist'; } const free = s.air || s.board || s.slide || s.hang, mv = free ? 0 : Math.min(1, s.speed / 2.2), run = free ? 0 : ss(2, 6.5, s.speed), cr = ap('cr', s.crouch ? 1 : 0, dt, 12), dx = ap('dx', s.dx ?? 0, dt, 10), dz = ap('dz', s.dz ?? -1, dt, 10), aim = ap('aim', s.board || s.hang ? 0 : s.aim ?? 1, dt, 11), br = Math.sin(T * 1.9) * (1 - mv);
     const ph = s.phase, A = (0.2 + 0.3 * run) * Math.min(1, s.speed / 3) * (1 - cr * 0.3), side = Math.min(1, Math.abs(dx)), fwd = -dz;
     // hips: they drop into each step and turn into the way it goes
     let hy = P.hipY - 0.035 - 0.06 * run - cr * 0.36 * S + br * 0.004 + Math.cos(ph * 2) * -0.028 * mv, lean = -0.05 - 0.2 * run * fwd - cr * 0.14, stance = -0.42 * (1 - run * 0.6), roll = -dx * 0.1 * run, hx = 0;
@@ -115,6 +117,7 @@ export function poser(P, gunRoot, G) {
 }
 /** what is left when the strings are cut: t seconds since the hit, pushed along dx dz in its own space, `head` snaps the neck back */
 export function fall(P, gunRoot, t, dx, dz, head, seed = 0) {
+  if (P.handR) { P.handR.userData.pose = P.handL.userData.pose = 'open'; }
   const J = P.J, r = (n) => { const x = Math.sin(seed * 91.7 + n * 47.3) * 43758.5; return (x - Math.floor(x)) * 2 - 1; }, back = dz >= 0 ? 1 : -1; if (!P.fell) { P.fell = JN.map((n) => J[n].quaternion.clone()); P.fell0 = J.hips.position.clone(); P.gun0 = gunRoot.position.clone(); P.gunQ = gunRoot.quaternion.clone(); }
   const kn = ss(0, 0.3, t), dn = ss(0.12, 0.72, t) ** 1.5, hit = Math.sin(Math.min(1, t / 0.22) * Math.PI) * 0.5, bounce = t > 0.72 ? Math.max(0, Math.sin((t - 0.72) * 14)) * Math.exp(-(t - 0.72) * 9) * 0.05 : 0, ly = 0.135 + bounce;
   const set = (n, x, y, z, w) => { e.set(x, y, z, 'YXZ'); J[n].quaternion.copy(P.fell[JN.indexOf(n)]).slerp(qb.setFromEuler(e), w); };
@@ -147,6 +150,7 @@ export function gunHand(side, tint, grip) {
   const put = (i) => { if (map.has(i)) return map.get(i); let w = 0; for (let k = 0; k < 4; k++) if (si[i * 4 + k] === jh) w += sw[i * 4 + k] / 255; a.fromArray(P, i * 3); b.copy(a).applyMatrix4(Mh).multiplyScalar(w).add(a.applyMatrix4(Mf).multiplyScalar(1 - w)); pos.push(b.x, b.y, b.z); a.fromArray(N, i * 4).normalize(); b.copy(a).transformDirection(w > 0.5 ? Mh : Mf); nor.push(b.x, b.y, b.z); col.set(C[ZN[G.zone[i]]]); c.push(col.r, col.g, col.b); handW.push(w); map.set(i, pos.length / 3 - 1); return pos.length / 3 - 1; };
   const s = side === 'R' ? 1 : -1; for (let i = 0; i < I.length; i += 3) if (!grip && P[I[i] * 3] * s > 0) { const t = [put(I[i]), put(I[i + 1]), put(I[i + 2])]; if (t.every((k) => handW[k] > 0.35)) idx.push(...t); } // only the hand: the arm is drawn by body.js
   const mt = fig(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })), make = (q, nn, cc, ix) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); if (ix) g.setIndex(ix); return new THREE.Mesh(g, mt); };
+  if (grip) { const o = new THREE.Group(), card = (pose) => { const m = drawnHand({ skin: C.skin, pose, wrist: new V3(0.037, 0.003, 0.072), centre: pose === 'cradle' ? new V3(0.0, 0.002, -0.03) : new V3(0.006, 0.004, -0.004), size: pose === 'cradle' ? 1.6 : 1.22, near: pose === 'cradle' ? 0.05 : 0.006 }); o.add(m); return m; }; o.userData = { side, wrist: [0.037, 0.003, 0.072] }; card(grip); if (grip === 'fist') card('open').visible = false; return o; }
   const o = new THREE.Group(); o.userData = { side, wrist: grip ? [0.037, 0.003, 0.072] : wrist.toArray() };
   if (!grip) o.add(make(pos, nor, c, idx)); else { const F = fist(C.skin, grip); o.add(make(F.pos, F.nor, F.c, null)); if (grip === 'fist') { const H = fist(C.skin, 'open'), m = make(H.pos, H.nor, H.c, null); m.visible = false; o.add(m); } } return o;
 }

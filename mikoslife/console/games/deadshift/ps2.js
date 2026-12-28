@@ -43,7 +43,7 @@ const STUFF = {
 const VM = 0.055; // what you hold is that much smaller than a room, and so are the marks on it
 
 /** Give a lit material its hand-made surface.
- * kind: card (the default), wood, felt, tin, clay. surface: 'floor' | 'wall' | 'ceil' also breaks up picture repeats and lays slow grime. wet: puddles. rim: an edge of light */
+ * kind: card (the default), wood, felt, tin, clay. surface: 'floor' | 'wall' | 'ceil' also breaks up picture repeats and lays slow grime. wet: puddles. rim: an edge of light. rough: a sum in the shader's own language, how much of the thumb marks stay (0 is polished) */
 export function ps2(mat, vm = false, opts = {}) {
   if (patched.has(mat)) return mat;
   patched.add(mat);
@@ -60,11 +60,11 @@ export function ps2(mat, vm = false, opts = {}) {
       .replace('void main() {', `uniform sampler2D uHand; uniform float uBoil; ${opts.rim ? 'uniform vec3 uRim;' : ''} varying vec3 vBx, vHf, vRest, vRN; vec2 dsP; vec4 dsA, dsB;\n${opts.frag?.head || ''}\n${surf ? `varying vec3 vDsW;\nfloat dsWet;\n${NOISE}` : ''}\nvoid main() { { vec3 a = abs(vRN); dsP = (a.y > 0.6 ? vRest.xz : a.x > a.z ? vRest.zy : vRest.xy) * ${f3(S)}; ${opts.alongY ? 'dsP = dsP.yx;' : ''} ${kind === 'clay' ? 'dsP += floor(fract(uBoil * vec2(0.37, 0.61)) * 4.0) * 0.004;' : ''} dsA = texture2D(uHand, dsP); dsB = texture2D(uHand, dsP * 4.3 + 0.37); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${opts.frag?.color || ''}
-        diffuseColor.rgb *= (1.0 + (dsA.r * 0.6 + dsB.r * 0.4 - 0.5) * ${f3(K.stroke)} * 2.0) * (1.0 + (dsA.g * 0.5 + dsB.g * 0.5 - 0.5) * ${f3(K.paper)} * 2.0);
+        diffuseColor.rgb *= (1.0 + (dsA.r * 0.6 + dsB.r * 0.4 - 0.5) * ${f3(K.stroke)} * 2.0) * (1.0 + (dsA.g * 0.5 + dsB.g * 0.5 - 0.5) * ${f3(K.paper)} * 2.0${opts.rough ? ` * (${opts.rough})` : ''});
         ${K.edge && !opts.noEdge ? `{ vec3 h = vHf; if (h.x + h.y + h.z > 0.0) { vec3 d = h - abs(vBx); float a = min(d.x, min(d.y, d.z)), c = max(d.x, max(d.y, d.z)), e = d.x + d.y + d.z - a - c, w = ${f3(K.edge * z)} * (0.35 + 1.3 * dsB.a); float raw = 1.0 - smoothstep(w * 0.55, w, e); ${K.chip ? `raw *= smoothstep(0.42, 0.56, dsA.a + 0.1);` : 'raw *= 0.55 + 0.45 * smoothstep(0.3, 0.6, dsA.a);'}
           vec3 core = mix(vec3(${K.core.map(f3).join()}), diffuseColor.rgb * 1.7, ${f3(K.keep)}); diffuseColor.rgb = mix(diffuseColor.rgb, core, raw * 0.85); } }` : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        { vec2 dx = dFdx(dsP), dy = dFdy(dsP); float k = ${f3(K.bump * 0.02 * z / Math.max(0.3, K.s))} * smoothstep(0.22, 0.02, length(dx) + length(dy)); vec4 m = ${kind === 'clay' ? 'vec4(0.0, 0.85, 0.12, 0.0)' : kind === 'felt' ? 'vec4(0.0, 1.0, 0.0, 0.0)' : 'vec4(0.6, 0.5, 0.0, 0.0)'};
+        { vec2 dx = dFdx(dsP), dy = dFdy(dsP); float k = ${f3(K.bump * 0.02 * z / Math.max(0.3, K.s))} * smoothstep(0.22, 0.02, length(dx) + length(dy))${opts.rough ? ` * (${opts.rough})` : ''}; vec4 m = ${kind === 'clay' ? 'vec4(0.0, 0.85, 0.12, 0.0)' : kind === 'felt' ? 'vec4(0.0, 1.0, 0.0, 0.0)' : 'vec4(0.6, 0.5, 0.0, 0.0)'};
           float h0 = dot(dsA, m); vec2 dH = vec2(dot(texture2D(uHand, dsP + dx), m) - h0, dot(texture2D(uHand, dsP + dy), m) - h0) * k;
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dH.x * R1 + dH.y * R2)); }
         ${opts.frag?.normal || ''}`);

@@ -58,7 +58,7 @@ export class World {
       this.add({
         type: 'door', x: d.x, z: d.z, y: d.y || 0, r: 2.9, hx: d.hx || 0, hz: d.hz || 0, door: d,
         prompt: () => d.open || L.locked || (d.needs && !L.openZones.has(d.needs)) ? null : d.text ? `${g.btnText('interact')} ${d.text}  ${g.freeDoor ? 'free' : d.cost}` : `${g.btnText('interact')} ${d.verb || 'Clear the door to'} the ${L.zoneNames(d.zones.filter((z) => !L.openZones.has(z)).slice(0, 1)) || 'next room'}  ${g.freeDoor ? 'free' : d.cost}`,
-        use: () => { if (d.open || L.locked || (d.needs && !L.openZones.has(d.needs))) return; if (g.freeDoor) { g.freeDoor = false; g.audio.buy(); } else if (!g.spend(d.cost)) return; L.openDoor(d.id); g.audio.doorOpen({ x: d.x, y: 1.5, z: d.z }, d.how); g.stats.doors++; g.player.shake(0.15); },
+        use: () => { if (d.open || L.locked || (d.needs && !L.openZones.has(d.needs))) return; if (g.freeDoor) { g.freeDoor = false; g.audio.buy(); } else if (!g.spend(d.cost)) return; L.openDoor(d.id); g.audio.doorOpen({ x: d.x, y: (d.y || 0) + 1.5, z: d.z }, d.how); g.stats.doors++; g.player.shake(0.15); },
       });
     }
     // ----- windows
@@ -70,11 +70,12 @@ export class World {
     }
     // ----- objects
     for (const o of L.objects) {
-      if (o.type === 'wallbuy') this.buildWallbuy(o);
+      const had = this.scene.children.length; if (o.type === 'wallbuy') this.buildWallbuy(o);
       if (o.type === 'power') this.buildPower(o);
       if (o.type === 'perk') this.buildPerk(o);
       if (o.type === 'crate') this.crateSpots.push(o);
       if (o.type === 'upgrade') this.buildUpgrade(o);
+      if (L.def.reach) (this.far = this.far || []).push({ o, list: this.scene.children.slice(had).filter((q) => !q.isLight) });
     }
     this.buildCrate();
   }

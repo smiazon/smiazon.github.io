@@ -2000,7 +2000,7 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){if(PIX.on)return PXM.put(b,x,y,z
 /* (2026-12-13, the owner: "make them hyper expressive") the eyes' state for the shader, a few numbers a body: the mood from what they're doing (or
    b.mood), and where they look: b.lookAt (a point), else Miko when she's near and in front of them (softening as they do), else ahead */
 const MOODC={laugh:1,sitLaugh:1,grassLaugh:1,clap:1,dance:1,dance2:1,wave:1,callOut:1,cheer:1,talk:7,talk2:7,sitTalk:7,grassTalk:7,curbTalk:7,call:7,sitCall:7,
-  doze:6,dozeNod:6,sleep:6,curl:6,loaf:4,grassLie:4,sitLean:4,stretch:4,shrug:3,point:3,nod:2,sitNod:2,grassHug:2,curbHug:2,pat:2,sitFeed:2,hug:2,armsX:5};
+  doze:6,dozeNod:6,sleep:6,curl:6,loaf:4,grassLie:4,sitLean:4,stretch:4,shrug:3,point:3,nod:2,sitNod:2,grassHug:2,curbHug:2,pat:2,sitFeed:2,hug:2};
 /* (2026-12-24) the moods by name (faces.js mood) for the animals, and for the people the old way */
 const MOODN={calm:0,happy:2,laughing:1,curious:3,surprised:3,worried:5,annoyed:4,sleepy:4,sad:5,proud:2,love:2,asleep:6,talking:7};
 function eyeState(b,x,y,z,cy,sy,th,mr,hu){let m=b.mood!==undefined&&b.mood!==null?b.mood:MOODC[b.c]||0,T=b.lookAt,tg=0;if(typeof m==='string')m=MOODN[m]||0;if(b.moodT&&performance.now()/1000>b.moodT){b.moodT=0;b.mood=undefined;m=0;}if(!m&&b.talking&&hu)m=7;

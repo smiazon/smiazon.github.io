@@ -1,8 +1,8 @@
 // The skeleton and how it moves. A pose is a handful of angles, joints() turns it into points in space, and both painters
 // (the pitch, art/puppets, and the drawn figures of the menus, art/figure) draw the same points.
-// The man faces +z, his left is +x. hip > 0 swings a leg forward, arm > 0 an arm, spine > 0 leans forward, pitch tips the whole body.
+// The man faces +z, his left is +x. hip > 0 swings a leg forward, arm > 0 an arm, spine > 0 leans forward, pitch tips the whole body forward, cart to his right.
 import { reach, place } from './reach.js';
-export const KEYS = ['hipL', 'kneeL', 'hipR', 'kneeR', 'hipLs', 'hipRs', 'armL', 'armR', 'armLs', 'armRs', 'elbowL', 'elbowR', 'spine', 'twist', 'bodyY', 'roll', 'head', 'pitch', 'footL', 'footR', 'look', 'air', 'tiltH', 'fold', 'akimbo'];
+export const KEYS = ['hipL', 'kneeL', 'hipR', 'kneeR', 'hipLs', 'hipRs', 'armL', 'armR', 'armLs', 'armRs', 'elbowL', 'elbowR', 'spine', 'twist', 'bodyY', 'roll', 'head', 'pitch', 'footL', 'footR', 'look', 'air', 'tiltH', 'fold', 'akimbo', 'cart'];
 export const ZERO = Object.fromEntries(KEYS.map((k) => [k, 0])); ZERO.armLs = ZERO.armRs = 0.15; ZERO.elbowL = ZERO.elbowR = 0.3;
 export const J = { pel: 0, chest: 1, neck: 2, head: 3, shL: 4, elL: 5, haL: 6, shR: 7, elR: 8, haR: 9, hiL: 10, knL: 11, anL: 12, toL: 13, hiR: 14, knR: 15, anR: 16, toR: 17, bum: 18, up: 19 };
 export const NJ = 20;
@@ -26,7 +26,7 @@ const put = (out, j, fx, fy, fz, m, x, y, z) => { const i = j * 3; out[i] = fx +
 /** pose P -> out (NJ points, metres, feet on y = 0). yaw turns the man, S = {tall, build} his size */
 export function joints(P, yaw, S, out) {
   pi = 0; const T = S.tall || 1, B = 0.82 + (S.build || 1) * 0.18, leg = 0.435 * T, sw = 0.195 * B;
-  const root = rot(IDN, P.pitch, yaw, 0), pel = rot(root, 0, P.twist * 0.3, P.roll);
+  const root = rot(IDN, P.pitch, yaw, P.cart || 0), pel = rot(root, 0, P.twist * 0.3, P.roll);
   put(out, J.pel, 0, 0, 0, root, 0, 0.93 * T, 0); const px = out[0], py = out[1], pz = out[2];
   const sp = rot(pel, P.spine, P.twist * 0.7, -P.roll * 0.45);
   put(out, J.chest, px, py, pz, sp, 0, 0.42 * T, 0.0); put(out, J.neck, px, py, pz, sp, 0, 0.52 * T, 0); put(out, J.bum, px, py, pz, pel, 0, -0.02, -0.05);
@@ -135,7 +135,7 @@ export function actPose(P, a, u, t) {
     case 'hips': idlePose(P, t); P.armLs = P.armRs = 0.75; P.elbowL = P.elbowR = 1.75; P.armL = P.armR = -0.35; P.hipLs = P.hipRs = 0.16; P.akimbo = 1; break;
     case 'fold': idlePose(P, t); P.armL = 0.22; P.armR = 0.12; P.elbowL = 1.15; P.elbowR = 1.25; P.armLs = P.armRs = 0.1; P.fold = 1; P.spine = -0.04; P.hipLs = P.hipRs = 0.14; break;
     case 'ballhip': idlePose(P, t); P.armRs = 0.62; P.elbowR = 1.0; P.armR = 0.1; P.armL = 0.1; P.armLs = 0.24; P.roll = 0.05; break;
-    default: if (extra[a.type]) P.spin = extra[a.type](P, t, a.i || 0) || 0;
+    default: if (extra[a.type]) P.spin = extra[a.type](P, t, a.i || 0, a.n || 7) || 0;
   }
   return P;
 }

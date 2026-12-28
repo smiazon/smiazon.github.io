@@ -120,12 +120,13 @@ export const PICS = {
 
 /** one sheet, filled shelf by shelf. two of the same thing are the same place on it */
 export class Sheet {
-  constructor(size = 2048, wide = size) { this.size = size; this.wide = wide; this.c = document.createElement('canvas'); this.c.width = wide; this.c.height = size; this.x = this.c.getContext('2d'); this.at = {}; this.sx = this.sy = this.sh = 0; this.full = 0; this.map = new THREE.CanvasTexture(this.c); this.map.colorSpace = THREE.SRGBColorSpace; this.map.anisotropy = 4; this.map.minFilter = THREE.LinearMipmapLinearFilter; }
+  constructor(size = 2048, wide = size) { this.size = size; this.wide = wide; this.c = document.createElement('canvas'); this.c.width = wide; this.c.height = size; this.x = this.c.getContext('2d'); this.at = {}; this.rows = []; this.sy = 0; this.full = 0; this.map = new THREE.CanvasTexture(this.c); this.map.colorSpace = THREE.SRGBColorSpace; this.map.anisotropy = 4; this.map.minFilter = THREE.LinearMipmapLinearFilter; }
   /** corner places [u0, v0, u1, v1, shape] of a picture. n: another one of the same kind, drawn afresh */
   get(name, a, b, n = 0) {
     const key = [name, a, b, n].join('~'); if (this.at[key]) return this.at[key]; const P = PICS[name]; if (!P) throw new Error('no picture ' + name); const [w, h, draw] = P, S = this.size;
-    if (this.sx + w + 4 > this.wide) { this.sx = 0; this.sy += this.sh; this.sh = 0; } if (this.sy + h + 4 > S) { this.full++; const L = Object.keys(this.at); return this.at[L.find((q) => q.startsWith(name + '~')) || L[0]]; }
-    const X = this.sx + 2, Y = this.sy + 2; let s = 17; for (const ch of key) s = (s * 31 + ch.charCodeAt(0)) % 2147483646 + 1; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, c = document.createElement('canvas'); c.width = w; c.height = h; const y = c.getContext('2d'); draw(y, w, h, r, hand(y, r), a === undefined ? undefined : String(a), b); this.x.drawImage(c, X, Y); this.sx += w + 4; this.sh = Math.max(this.sh, h + 4); this.map.needsUpdate = true;
+    // shelves: each picture goes on the shelf it fills best, or starts a new one
+    let R = null; for (const q of this.rows) if (q.x + w + 4 <= this.wide && q.h >= h + 4 && q.h <= (h + 4) * 1.12 && (!R || q.h < R.h)) R = q; if (!R && this.sy + h + 4 <= S) { R = { x: 0, y: this.sy, h: h + 4 }; this.rows.push(R); this.sy += R.h; } if (!R) for (const q of this.rows) if (q.x + w + 4 <= this.wide && q.h >= h + 4 && (!R || q.h < R.h)) R = q; if (!R) { this.full++; const L = Object.keys(this.at); return this.at[L.find((q) => q.startsWith(name + '~')) || L[0]]; }
+    const X = R.x + 2, Y = R.y + 2; let s = 17; for (const ch of key) s = (s * 31 + ch.charCodeAt(0)) % 2147483646 + 1; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, c = document.createElement('canvas'); c.width = w; c.height = h; const y = c.getContext('2d'); draw(y, w, h, r, hand(y, r), a === undefined ? undefined : String(a), b); this.x.drawImage(c, X, Y); R.x += w + 4; this.map.needsUpdate = true;
     return this.at[key] = [(X + 0.5) / this.wide, 1 - (Y + h - 0.5) / S, (X + w - 0.5) / this.wide, 1 - (Y + 0.5) / S, w / h];
   }
 }

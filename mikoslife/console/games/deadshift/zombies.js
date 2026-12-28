@@ -1,9 +1,9 @@
 // DEAD SHIFT — the audience: flow-field AI, barricade tearing, gibs, and four of them who change how you move.
 import * as THREE from 'three';
 import { Wardrobe, Feet } from './bodies.js';
-import { Faces } from './faces.js';
+import { Buttons, newEyes } from './faces.js';
 
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), TWOS = 1 / 12;
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0), TWOS = 1 / 12;
 
 export function roundHealth(r) { return r < 10 ? 150 + 100 * (r - 1) : Math.round(950 * Math.pow(1.1, r - 9)); }
 
@@ -21,7 +21,8 @@ export class ZombieManager {
     this.scene = game.scene;
     this.list = [];
     this.nextId = 1;
-    this.wear = new Wardrobe(game.tex, game.mapId); this.feet = new Feet(game.scene); this.faces = new Faces(game.scene); this.beat = 0; this.tick = true;
+    this.wear = new Wardrobe(game.tex, game.mapId); this.feet = new Feet(game.scene); this.buttons = new Buttons(game.scene); this.beat = 0; this.tick = true;
+    this.wear.ready(); { const w = this.wear.dress('usher'); w.root.visible = false; w.root.position.y = -90; game.scene.add(w.root); w.mesh.fresh = false; } // one that never comes out, so the graphics card has the clay ready before the first one does
     this.flowTimer = 0;
     this.rage = 0; // seconds left of the Soprano's scream
     this.globs = []; this.pools = [];
@@ -41,15 +42,16 @@ export class ZombieManager {
     const s = { bruiser: 1.32, soprano: 1.08, boss: 1.62 }[z.kind] || 0.93 + Math.random() * 0.14;
     z.scale = s; const w = z.kind === 'soprano' ? 0.88 : z.kind === 'stoker' ? 1.12 : 1;
     z.parts.root.scale.set(s * w, s * (z.kind === 'dead' ? 0.95 + Math.random() * 0.1 : 1), s * w);
-    if (z.kind === 'dead') this.shape(z);
+    z.eyes = newEyes(z.kind); if (z.kind === 'dead') this.shape(z);
     this.scene.add(z.parts.root); z.parts.mesh.fresh = false;
   }
   /** no two alike: beanpoles, barrels, long arms, a head on one side, an arm left somewhere */
   shape(z) {
     const p = z.parts, R = Math.random, t = R(), v = (a, b) => a + R() * (b - a); let fat = v(0.92, 1.1), tall = v(0.96, 1.04), arm = v(0.95, 1.08), head = v(0.96, 1.08);
     if (t < 0.16) { fat = v(0.76, 0.84); tall = v(1.1, 1.2); arm = v(1.15, 1.3); head = 0.94; } else if (t < 0.32) { fat = v(1.25, 1.45); tall = v(0.9, 0.97); arm = 0.98; } else if (t < 0.42) { fat = v(0.95, 1.1); tall = v(0.82, 0.88); head = 1.16; arm = 1.12; }
-    p.root.scale.y *= tall; for (const g of [p.torso.children[0], p.hips.children[0]]) g.scale.set(fat, 1, 0.5 + fat * 0.5); for (const a of [p.armL, p.armR]) { a.sh.position.x *= 0.45 + fat * 0.55; a.sh.scale.set(0.8 + fat * 0.2, arm, 0.8 + fat * 0.2); } for (const l of [p.legL, p.legR]) l.hp.position.x *= fat; p.head.scale.setScalar(head / Math.max(0.9, tall));
-    z.hunch = R() < 0.4 ? v(0.12, 0.38) : 0; z.tilt = R() < 0.45 ? v(-0.55, 0.55) : 0; z.fat = fat; if (R() < 0.13) (R() < 0.5 ? p.armL : p.armR).el.visible = false;
+    p.root.scale.y *= tall; for (const g of [p.torso.children[0], p.hips.children[0]]) g.scale.set(fat, 1, 0.5 + fat * 0.5); for (const a of [p.armL, p.armR]) { a.sh.position.x *= 0.45 + fat * 0.55; a.sh.scale.set(0.8 + fat * 0.2, arm, 0.8 + fat * 0.2); } for (const l of [p.legL, p.legR]) { l.hp.position.x *= fat; l.cloth.scale.set(fat, 1, 0.5 + fat * 0.5); } p.head.scale.setScalar(head / Math.max(0.9, tall));
+    z.hunch = R() < 0.4 ? v(0.12, 0.38) : 0; z.tilt = R() < 0.45 ? v(-0.55, 0.55) : 0; z.fat = fat; const lost = R() < 0.1 ? (R() < 0.5 ? 1 : 2) : 0; if (lost) (lost === 1 ? p.armL : p.armR).el.visible = false;
+    if (R() < 0.36) z.reach = lost ? 3 - lost : R() < 0.62 ? 3 : R() < 0.5 ? 1 : 2; // a third of them walk with their arms out to you. 1 left, 2 right, 3 both
   }
 
   spawn(win, r, kind = 'dead') {
@@ -95,7 +97,7 @@ export class ZombieManager {
     for (const s of [-1, 1]) this.game.fx.gib(new THREE.Vector3(z.x + s * 0.12, z.y + 0.5, z.z), this.piece(z, 'thigh'), 3);
     if (z.state === 'attack') z.state = 'move';
   }
-  piece(z, part) { const m = new THREE.Mesh(z.parts.set[part], z.parts.set.mat); m.scale.setScalar(z.scale || 1); return m; }
+  piece(z, part) { const m = new THREE.Mesh(z.parts.set.part(part), z.parts.set.mat); m.scale.setScalar(z.scale || 1); (part === 'head' ? z.parts.head : part === 'fore' ? z.parts.armL.el : z.parts.hips).getWorldQuaternion(m.quaternion); if (part === 'head' && z.eyes) m.userData = { eyes: z.eyes, seats: z.parts.set.seats }; return m; }
 
   // ------------------------------------------------------------ damage
   /** returns true if killed */
@@ -131,7 +133,7 @@ export class ZombieManager {
     const dir = src.dir ? src.dir.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(z.yaw), 0, Math.cos(z.yaw)).negate();
     if (z.kind === 'boss') { g.boss?.died(z); g.onZombieKilled(z, part, src); return; }
     // which way they go down: thrown by the shot, or folding where they stand
-    const fold = !src.explosive && part !== 'head' && Math.random() < 0.35;
+    const fold = !src.explosive && !z.crawler && part !== 'head' && Math.random() < 0.35;
     if (src.flat) z.flat = 0.001;
     z.fall = fold ? 'fold' : 'throw'; z.fallAxis = new THREE.Vector3(dir.z, 0, -dir.x); z.fallSpin = (Math.random() - 0.5) * 0.9; z.slide = dir.clone().multiplyScalar(src.explosive ? 3.2 : src.weapon?.cls === 'SHOTGUN' ? 2.6 : 0.8);
     const headPos = this.headPos(z), solid = z.kind === 'bruiser';
@@ -168,13 +170,13 @@ export class ZombieManager {
       if (along < -1 || along > maxT + 1) continue;
       let best = null;
       if (!z.headless) {
-        const t = raySphere(o, d, hb.head, (z.kind === 'boss' ? 0.3 : 0.18) * hb.s);
+        const t = z.kind === 'boss' ? raySphere(o, d, hb.head, 0.3 * hb.s) : rayCapsule(o, d, hb.head, hb.top, hb.hr);
         if (t !== null) best = { t, part: 'head' };
       }
-      const tb = rayCapsule(o, d, hb.hip, hb.chest, 0.25 * hb.s);
+      const tb = rayCapsule(o, d, hb.hip, hb.chest, hb.br);
       if (tb !== null && (!best || tb < best.t)) best = { t: tb, part: 'body' };
       if (!z.crawler) {
-        const tl = rayCapsule(o, d, hb.foot, hb.hip, 0.2 * hb.s);
+        const tl = rayCapsule(o, d, hb.foot, hb.seat, z.kind === 'boss' ? 0.2 * hb.s : hb.lr);
         if (tl !== null && (!best || tl < best.t)) best = { t: tl, part: 'limb' };
       }
       if (best && best.t <= maxT) { best.z = z; best.point = o.clone().addScaledVector(d, best.t); hits.push(best); }
@@ -257,7 +259,7 @@ export class ZombieManager {
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].remove) { this.scene.remove(this.list[i].parts.root); this.list.splice(i, 1); }
     const corpses = this.list.filter((z) => z.dead && z.st < 20 && z.kind !== 'boss');
     if (corpses.length > 16) corpses.slice(0, corpses.length - 16).forEach((z) => (z.st = Math.max(z.st, 9)));
-    this.feet.update(this.list); this.faces.update(this.list, this.game.time, this.game.camera.position);
+    this.feet.update(this.list); const eye = this.game.camera.position; if (this.tick) this.wear.detail(this.list, eye); this.buttons.update(this.list, this.game.time, eye, this.game.fx.gibs);
   }
 
   // ------------------------------------------------------------ the specials
@@ -467,15 +469,18 @@ export class ZombieManager {
       if (!this.tick && z.laid) return; z.laid = true;
       p.root.position.set(z.x, z.y, z.z);
    
-      if (z.fall === 'fold') { // knees first, then the face
+      if (z.crawler) { // already on the floor: the last of it goes out of the arms
+        p.root.rotation.set(0, z.yaw, 0); p.hips.position.y = 0.21 - e * 0.05 + k * 0.05; p.hips.rotation.set(1.3 + e * 0.24, 0, z.fallSpin * e); p.torso.rotation.set(-0.02 - k * 0.2, 0, 0);
+        p.neck.rotation.set(-1.1 + e * 0.75, 0.9 * e * Math.sign(z.fallSpin), 0); p.armL.sh.rotation.set(-2.7, 0, 0.2 + e * 0.5); p.armR.sh.rotation.set(-2.7 + e * 1.9, 0, -0.2 - e * 0.5); p.armL.el.rotation.x = -0.3 * (1 - e); p.armR.el.rotation.x = -0.3 - 0.4 * e;
+      } else if (z.fall === 'fold') { // knees first, then the face
         const a = Math.min(1, f * 1.8), b = Math.max(0, f * 1.8 - 0.8);
         p.root.rotation.set(0, z.yaw, 0); p.hips.position.y = 0.95 - a * 0.5 - b * 0.32; p.hips.rotation.set(b * 1.45, z.fallSpin * b, 0);
         for (const l of [p.legL, p.legR]) { l.hp.rotation.x = -0.3 * a - b * 0.6; l.kn.rotation.x = 1.9 * a - b * 0.4; }
         p.armL.sh.rotation.set(-0.3 - b * 1.8, 0, 0.3); p.armR.sh.rotation.set(-0.2 - b * 1.2, 0, -0.5); p.neck.rotation.x = 0.4 * a; p.torso.rotation.x = 0.25 * a * (1 - b);
       } else {
-        p.root.quaternion.setFromAxisAngle(z.fallAxis, e * Math.PI / 2 * (z.crawler ? 0.1 : 0.96));
+        p.root.quaternion.setFromAxisAngle(z.fallAxis, e * Math.PI / 2 * 0.96);
         p.hips.rotation.y = z.yaw + z.fallSpin * e;
-        p.root.position.y = z.y + (z.crawler ? 0 : 0.15 * e * z.scale) + k * 0.06;
+        p.root.position.y = z.y + 0.15 * e * z.scale + k * 0.06;
         p.armL.sh.rotation.set(-1.2 - e * 1.4, 0, 0.5 * e); p.armR.sh.rotation.set(-0.8 - e * 1.6, 0, -0.7 * e); p.armL.el.rotation.x = -0.5; p.armR.el.rotation.x = -0.3;
         p.legL.kn.rotation.x = 0.7 * e; p.legR.hp.rotation.x = -0.35 * e; p.legR.kn.rotation.x = 0.4 * e; p.torso.rotation.set(-0.15 * e, 0, 0); p.neck.rotation.set(-0.3 * e, 0.5 * e * Math.sign(z.fallSpin), 0);
       }
@@ -502,8 +507,8 @@ export class ZombieManager {
     if (z.kind === 'boss') { this.game.boss?.pose(z, dt, s, c); this.boxes(z); return; }
     const L = p.legL, R = p.legR, AL = p.armL, AR = p.armR;
     if (z.crawler) {
-      p.hips.position.y = 0.28;
-      p.torso.rotation.set(1.35, 0, s * 0.1);
+      p.hips.position.y = 0.21; p.hips.rotation.x = 1.3; // flat on the floor, the clothes dragging behind
+      p.torso.rotation.set(-0.02, 0, s * 0.1);
       p.neck.rotation.set(-1.1, 0, 0);
       AL.sh.rotation.set(-2.6 + s * 0.6, 0, 0.2); AR.sh.rotation.set(-2.6 - s * 0.6, 0, -0.2);
       AL.el.rotation.set(-0.3 - Math.max(0, s) * 0.6, 0, 0); AR.el.rotation.set(-0.3 - Math.max(0, -s) * 0.6, 0, 0);
@@ -515,6 +520,7 @@ export class ZombieManager {
       p.hips.rotation.y = s * 0.12;
       p.torso.rotation.set(lean + (z.hunch || 0) + fl * 0.65 * Math.cos(fd), -s * 0.15 + fl * 0.5 * Math.sin(fd), c * 0.08 * (z.gait === 'walk' ? 1.5 : 0.5) - fl * 0.4 * Math.sin(fd));
       p.neck.rotation.set(-lean * 0.6 + Math.sin(ph * 0.5) * 0.1, Math.sin(ph * 0.37) * 0.2, (z.gait === 'walk' ? 0.25 : 0) * Math.sin(z.id) + (z.tilt || 0));
+      if (fl) { p.neck.rotation.x += fl * 0.75 * Math.cos(fd); p.neck.rotation.y += fl * 0.5 * Math.sin(fd); } // the face says nothing, so the head has to
       const legA = moving ? amp : 0;
       L.hp.rotation.set(s * legA, 0, 0); R.hp.rotation.set(-s * legA, 0, 0);
       L.kn.rotation.set(Math.max(0, -c) * legA * 1.4 + (moving ? 0.1 : 0.05), 0, 0); R.kn.rotation.set(Math.max(0, c) * legA * 1.4 + (moving ? 0.1 : 0.05), 0, 0);
@@ -526,6 +532,8 @@ export class ZombieManager {
         AL.sh.rotation.set(-s * 0.9 - 0.3, 0, 0.1); AR.sh.rotation.set(s * 0.9 - 0.3, 0, -0.1);
         AL.el.rotation.set(-1.1, 0, 0); AR.el.rotation.set(-1.1, 0, 0);
       }
+      if (fl) { AL.sh.rotation.z -= fl * 0.7; AR.sh.rotation.z += fl * 0.7; AL.sh.rotation.x += fl * 0.4; AR.sh.rotation.x += fl * 0.4; } // thrown open
+      if (z.reach && z.kind === 'dead' && z.state === 'move') this.reachOut(z, dist, 1 - fl * 0.8);
       if (z.state === 'climb') {
         const f = Math.min(1, z.st / 1.2);
         L.hp.rotation.x = -1.2 * Math.sin(f * Math.PI); R.hp.rotation.x = -0.6 * Math.sin(f * Math.PI);
@@ -533,9 +541,9 @@ export class ZombieManager {
         p.torso.rotation.x = 0.5 * Math.sin(f * Math.PI);
         AL.sh.rotation.x = AR.sh.rotation.x = -1.6;
       }
-      if (z.kind === 'bruiser') { p.torso.rotation.x = 0.12; p.neck.rotation.set(0.05, 0, 0); AL.sh.rotation.set(-0.5 - s * 0.3, 0, 0.35); AR.sh.rotation.set(-0.5 + s * 0.3, 0, -0.35); AL.el.rotation.x = AR.el.rotation.x = -0.9; }
+      if (z.kind === 'bruiser') { p.torso.rotation.x = 0.12; p.neck.rotation.set(0.05, 0, 0); AL.sh.rotation.set(-0.35 - s * 0.3, 0, -0.16); AR.sh.rotation.set(-0.35 + s * 0.3, 0, 0.16); AL.el.rotation.x = AR.el.rotation.x = -0.9; }
       if (z.kind === 'chemist') { p.torso.rotation.x = 0.35; AL.sh.rotation.set(-0.5 + s * 0.2, 0, 0.2); AR.sh.rotation.set(-0.7 - s * 0.2, 0, -0.2); AL.el.rotation.x = AR.el.rotation.x = -1.1; }
-      if (z.kind === 'soprano') { p.torso.rotation.set(-0.08, 0, Math.sin(ph * 0.5) * 0.06); p.neck.rotation.set(0.1, Math.sin(ph * 0.3) * 0.5, 0.35); AL.sh.rotation.set(0.05, 0, 0.18); AR.sh.rotation.set(0.05, 0, -0.18); AL.el.rotation.x = AR.el.rotation.x = -0.15; }
+      if (z.kind === 'soprano') { p.torso.rotation.set(-0.08, 0, Math.sin(ph * 0.5) * 0.06); p.neck.rotation.set(0.1, Math.sin(ph * 0.3) * 0.5, 0.35); AL.sh.rotation.set(-0.45, 0, 0.22); AR.sh.rotation.set(-0.5, 0, -0.22); AL.el.rotation.x = AR.el.rotation.x = -1.35; } // hands folded, as if about to sing
       if (z.kind === 'stoker' || z.state === 'fuse') { AL.sh.rotation.set(-0.7 + s * 0.6, 0, 0.5); AR.sh.rotation.set(-0.7 - s * 0.6, 0, -0.5); AL.el.rotation.x = AR.el.rotation.x = -1.3; }
       if (z.state === 'throw') { const f = Math.min(1, z.st / 0.75), g = Math.max(0, (z.st - 0.75) / 0.3); AR.sh.rotation.set(-3.0 * f + Math.min(1, g) * 2.2, 0, -0.2); AR.el.rotation.x = -0.9 + Math.min(1, g) * 0.7; p.torso.rotation.x = 0.1 - f * 0.35 + Math.min(1, g) * 0.8; }
       if (z.state === 'windup') { const f = Math.min(1, z.st / 0.6); p.torso.rotation.x = 0.12 + f * 0.6; p.hips.position.y = 0.95 - f * 0.14; L.hp.rotation.x = -0.6 * f + Math.max(0, Math.sin(z.st * 16)) * 0.35; L.kn.rotation.x = 0.9 * f; R.hp.rotation.x = 0.4 * f; R.kn.rotation.x = 0.4 * f; AL.sh.rotation.x = AR.sh.rotation.x = 0.7 * f; }
@@ -557,10 +565,11 @@ export class ZombieManager {
       const dur = z.gait === 'sprint' ? 0.75 : 0.95;
       const f = Math.min(1, z.st / dur);
       const sw = f < 0.4 ? f / 0.4 : 1 - (f - 0.4) / 0.6;
-      const arm = z.id % 2 ? AR : AL;
+      const arm = z.id % 2 ? AR : AL, off = z.id % 2 ? AL : AR, bite = f < 0.4 ? -sw : sw; // the head goes back, then comes at you
       arm.sh.rotation.set(-2.6 + (f < 0.4 ? -0.3 * sw : 2.4 * (1 - sw)), 0, 0);
       arm.el.rotation.x = -0.5 * sw;
-      p.torso.rotation.x = (z.crawler ? 1.35 : 0.3) + (f > 0.4 ? 0.3 * sw : -0.1 * sw);
+      off.sh.rotation.set(-1.5 - 0.25 * bite, 0, z.id % 2 ? 0.12 : -0.12); off.el.rotation.x = -0.15 - 0.5 * sw;
+      p.torso.rotation.x = (z.crawler ? 0 : 0.3) + (f > 0.4 ? 0.4 * sw : -0.2 * sw); p.neck.rotation.x = (z.crawler ? -1.1 : -0.15) + bite * 0.42;
     }
     if (z.state === 'shock') {
       const j = () => (Math.random() - 0.5) * 0.8;
@@ -570,17 +579,23 @@ export class ZombieManager {
     this.boxes(z);
     p.shadow.visible = z.state !== 'rise';
   }
+  /** arms out to wherever you are now, further the nearer you get */
+  reachOut(z, dist, hold) {
+    const p = z.parts, P = this.game.player, k = 0.62 + 0.38 * Math.max(0, Math.min(1, (9 - dist) / 6.5)); p.torso.updateWorldMatrix(true, false); _d.set(P.pos.x, P.pos.y + (P.eye || 1.6) - 0.3, P.pos.z); p.torso.worldToLocal(_d);
+    for (const s of [0, 1]) { if (!(z.reach & (s + 1))) continue; const a = s ? p.armR : p.armL; _v.copy(_d).sub(a.sh.position); _v.x += s ? 0.13 : -0.13; _v.normalize(); if (_v.z < 0.25) { _v.z = 0.25; _v.normalize(); } _w.set(s ? 0.1 : -0.1, -1, 0.45).normalize().lerp(_v, k * hold).normalize(); _w.x += Math.sin(z.phase * 0.9 + s * 2.1) * 0.06; _w.y += Math.sin(z.phase * 1.3 + s * 1.7) * 0.07; a.sh.quaternion.setFromUnitVectors(DOWN, _w.normalize()); a.el.rotation.set(-0.1 - (1 - k) * 0.7 - (1 - hold) * 0.8, 0, 0); }
+  }
   boxes(z) { // hitboxes, from the pose
     const p = z.parts; p.root.updateMatrixWorld(true);
-    const hb = z.hb || (z.hb = { head: new THREE.Vector3(), chest: new THREE.Vector3(), hip: new THREE.Vector3(), foot: new THREE.Vector3(), s: 1 });
+    const hb = z.hb || (z.hb = { head: new THREE.Vector3(), chest: new THREE.Vector3(), hip: new THREE.Vector3(), foot: new THREE.Vector3(), top: new THREE.Vector3(), seat: new THREE.Vector3(), s: 1 });
     p.head.getWorldPosition(hb.head);
-    p.neck.getWorldPosition(hb.chest); hb.chest.y -= 0.12;
+    p.neck.getWorldPosition(hb.chest); hb.chest.y -= 0.14;
     p.hips.getWorldPosition(hb.hip);
-    hb.foot.set(z.x, z.y + 0.1, z.z);
-    hb.s = p.root.scale.x * (z.kind === 'boss' ? 1.1 : 1);
+    hb.foot.set(z.x, z.y + 0.1, z.z); hb.seat.copy(hb.hip);
+    hb.s = p.root.scale.x * (z.kind === 'boss' ? 1.1 : 1); hb.hr = 0.215 * hb.s * p.head.scale.x; hb.br = z.kind === 'boss' ? 0.25 * hb.s : hb.s * (z.kind === 'bruiser' ? 0.27 : z.kind === 'stoker' ? 0.24 : 0.2 * Math.max(0.95, z.fat || 1)); // the head you see is the head you hit
+    if (z.kind !== 'boss') { const q = p.set.size, e = p.head.matrixWorld.elements; hb.lr = hb.s * Math.min(0.27, Math.max(0.17, q.wide * 0.95)); hb.seat.lerp(hb.foot, Math.min(0.5, (hb.lr - 0.16 * hb.s) * 1.6)); hb.top.set(e[4], e[5], e[6]).multiplyScalar(Math.max(0.02, q.top - 0.2)).add(hb.head); } // hats and topknots are head too, a long skirt is leg
   }
 
-  clear() { this.feet.update([]); this.faces.update([], 0, this.game.camera.position); for (const z of this.list) this.scene.remove(z.parts.root); this.list = []; for (const p of this.pools) this.scene.remove(p.m); this.pools = []; for (const b of this.globs) this.scene.remove(b.m); this.globs = []; this.rage = 0; }
+  clear() { this.feet.update([]); this.buttons.update([], 0, this.game.camera.position); for (const z of this.list) this.scene.remove(z.parts.root); this.list = []; for (const p of this.pools) this.scene.remove(p.m); this.pools = []; for (const b of this.globs) this.scene.remove(b.m); this.globs = []; this.rage = 0; }
 }
 
 const GREEN = new THREE.Color(0x8dff4a);

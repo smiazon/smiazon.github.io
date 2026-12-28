@@ -6,17 +6,22 @@ export const MAPS = [
   { id: 'sunflower', name: 'Sunflower Pit', side: 'C', hue: 75 },
   { id: 'tide', name: 'Low Tide', side: 'D', hue: 20 },
   { id: 'snow', name: 'Snow Day', side: 'E', hue: 265 },
-  // snipers
-  { id: 'wash', name: 'Wash Day', set: 'snipers', hue: 55 },
-  { id: 'lock', name: 'Lock Nine', set: 'snipers', hue: 145 },
-  { id: 'depot', name: 'Last Train', set: 'snipers', hue: 185 },
-  { id: 'kilns', name: 'Twin Kilns', set: 'snipers', hue: 12 },
-  { id: 'dive', name: 'High Dive', set: 'snipers', hue: 195 },
-  { id: 'whale', name: 'Whale Hall', set: 'snipers', hue: 38 },
+  // snipers. The ones marked off were put away on 2026-12-28, when the owner named the ones to keep
+  { id: 'wash', off: 1, name: 'Wash Day', set: 'snipers', hue: 55 },
+  { id: 'lock', off: 1, name: 'Lock Nine', set: 'snipers', hue: 145 },
+  { id: 'depot', off: 1, name: 'Last Train', set: 'snipers', hue: 185 },
+  { id: 'kilns', off: 1, name: 'Twin Kilns', set: 'snipers', hue: 12 },
+  { id: 'dive', off: 1, name: 'High Dive', set: 'snipers', hue: 195 },
+  { id: 'whale', off: 1, name: 'Whale Hall', set: 'snipers', hue: 38 },
   { id: 'jacques', name: 'Place Jacques-Cartier', set: 'snipers', hue: 220 },
+  { id: 'oldport', name: 'La Commune', set: 'snipers', hue: 230 },
   { id: 'clock', name: 'Clock Tower Quay', set: 'snipers', hue: 170 },
   { id: 'silo', name: 'Silo No 5', set: 'snipers', hue: 285 },
   { id: 'flat', name: '650 Wellington', set: 'snipers', hue: 32 },
+  { id: 'chernobyl', name: 'Chernobyl', set: 'snipers', hue: 150 },
+  { id: 'catacombs', name: 'Catacombs', set: 'snipers', hue: 40 },
+  { id: 'walled', name: 'Walled City', set: 'snipers', hue: 330 },
+  { id: 'area51', name: 'Area 51', set: 'snipers', hue: 250 },
   // free skate
   { id: 'pool', name: 'Dry Pool', set: 'skate', hue: 200 },
   { id: 'ring', name: 'Under the Ring', set: 'skate', hue: 310 },
@@ -24,7 +29,7 @@ export const MAPS = [
   { id: 'lot', name: 'Your park', set: 'own', hue: 220 },
 ];
 export const mapOf = (id) => MAPS.find((m) => m.id === id) || MAPS[0];
-export const setOf = (s) => MAPS.filter((m) => (m.set || 'trick') === s);
+export const setOf = (s) => MAPS.filter((m) => (m.set || 'trick') === s && !m.off); // off: put away, still there if you want it back
 
 // The other names on a session's board. Pace is points per minute, roughly.
 export const BOTS = [

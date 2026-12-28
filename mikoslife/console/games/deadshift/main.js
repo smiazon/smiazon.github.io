@@ -41,12 +41,18 @@ const audio = new Audio({ mute: new URLSearchParams(location.search).has('mute')
 const hud = new HUD();
 const tex = makeTextures();
 let game = null;
+/** the film and the sound of where you are. a map made of several places changes as you walk through it */
+let area = '', stock = null;
+function place(dt) {
+  const id = game.def.area?.[game.lookZone]?.[0] || game.mapId, u = pipe.post.uniforms, now = () => [u.uLift.value.toArray(), u.uGain.value.toArray(), u.uSat.value, u.uGlow.value]; if (id !== area) { const was = now(); pipe.setStock(id); if (area && dt) { stock = { was, to: now(), t: 0 }; } else stock = null; area = id; audio.place(id); }
+  if (!stock) return; stock.t = Math.min(1, stock.t + dt / 1.6); const { was: a, to: b, t } = stock, m = (p, q) => p + (q - p) * t; u.uLift.value.fromArray(a[0].map((v, i) => m(v, b[0][i]))); u.uGain.value.fromArray(a[1].map((v, i) => m(v, b[1][i]))); u.uSat.value = m(a[2], b[2]); u.uGlow.value = m(a[3], b[3]); if (t >= 1) stock = null;
+}
 /** another place: the old one is handed back to the graphics card first */
 function loadMap(id) {
   const m = mapOf(id); if (game?.mapId === m.id) return; game?.dispose(); if (game) renderer.renderLists.dispose();
   game = new Game({ audio, input, hud, tex, settings, service, map: m }); game.def = m; game.onGameOver = gameOver; game.onClockOut = clockOut;
-  settings.map = m.id; pipe.setStock(m.id); INKS[m.id].forEach((c, i) => document.documentElement.style.setProperty(`--ink${i}`, c)); document.body.dataset.map = m.id;
-  game.camera.aspect = innerWidth / innerHeight; game.baseFov = settings.fov; game.camera.updateProjectionMatrix(); audio.place(m.id); titleT = 0;
+  settings.map = m.id; area = ''; INKS[m.id in INKS ? m.id : Object.values(m.area)[0][0]].forEach((c, i) => document.documentElement.style.setProperty(`--ink${i}`, c)); document.body.dataset.map = m.id;
+  game.camera.aspect = innerWidth / innerHeight; game.baseFov = settings.fov; game.camera.updateProjectionMatrix(); titleT = 0; place(0);
   pipe.warm([game.scene, game.camera], [game.weapons.scene, game.weapons.camera]);
 }
 const menu = new Menu(document.getElementById('menu'), input, audio);
@@ -131,7 +137,7 @@ function titleScreen() {
 }
 /** where tonight: a picture of each place, in its box */
 const mapScreen = () => ({
-  title: 'Where tonight', cls: 'maps', row: true, sel: Math.max(0, MAPS.findIndex((m) => m.id === settings.map)), shop: openStore,
+  title: 'Where tonight', cls: 'maps', row: true, sel: Math.max(0, MAPS.indexOf(mapOf(settings.map))), shop: openStore,
   items: MAPS.map((m) => ({ label: m.name, pic: `maps/${m.id}.jpg`, sub: m.line, note: bestOn(m.id) ? `Best round <b>${bestOn(m.id)}</b>` : 'Not worked yet', action: () => busy(() => { loadMap(m.id); startGame(); }, game.mapId !== m.id) })),
   foot: () => `<span><kbd>${input.btn('ok')}</kbd>Clock in</span><span data-back><kbd>${input.btn('cancel')}</kbd>Back</span>${service.waiting ? `<span>${waitingNow()}</span>` : ''}`,
 });
@@ -278,6 +284,7 @@ let fade = 1;
 
 /** the grade: which part of the building, how hurt, what is running */
 function look(dt) {
+  place(dt);
   const u = pipe.post.uniforms, P = game.player, on = state === 'play' || state === 'resume' || state === 'pause', ins = game.powerups.insta > 0, dbl = game.powerups.double > 0;
   u.uFlash.value = on ? (game.flash || 0) * 0.55 : 0; u.uShadow.value.copy(game.look.dark).multiplyScalar(fade); u.uLight.value.copy(game.look.light).multiplyScalar(fade);
   u.uDesat.value += ((state === 'over' ? 0.85 : P.downed && on ? 0.7 : on ? (1 - P.hp / P.maxHp) * 0.35 : 0) - u.uDesat.value) * Math.min(1, dt * 5);

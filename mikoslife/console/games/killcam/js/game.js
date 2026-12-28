@@ -4,11 +4,13 @@ import { medal, gunMark, askClimb } from './hud.js';
 import { MAPS, WEAPONS, MIXTAPES, BOTS, BOT_CHAT } from './data.js';
 import { buildWeapon, buildTarget, buildAvatar, buildBoardVM, ghostMaterial } from './models.js';
 import { buildWorld } from './world.js';
+import { NIGHTS } from './nights.js';
+import { isBone, BONE } from './bones.js';
 import { LAYOUTS, ARENA } from './layouts.js';
 import { createPost } from './post.js';
 import { createFx } from './fx.js';
 import { rayFace, rayRamp, onRamp, rampUnder, floorAt, nearRail, surf } from './solid.js';
-import { createSnipers, buildBot, poseBot, toyed } from './snipers.js';
+import { createSnipers, buildBot, poseBot, toyed, KINDS } from './snipers.js';
 import { poseBird } from './flock.js';
 import { createDirector } from './director.js';
 import { createBoss } from './boss.js';
@@ -23,6 +25,9 @@ import { drive, TIMES, TRICKS as KNIFE } from './moves.js';
 import { dressArms, stripArms, arms, buildBody } from './body.js';
 import { YOU } from './people.js';
 import { needleGeo } from './arms.js';
+import { classes, slotsOf, powers, none } from './loadout.js';
+import { createStreaks } from './streaks.js';
+import { createNuke, nukeSpot } from './nuke.js';
 
 const $ = (s) => document.querySelector(s);
 const V3 = THREE.Vector3;
@@ -33,7 +38,7 @@ const SESSION = 150;
 const EYE = 1.62, PH = 1.8, PR = 0.34;
 const AIR_MAX = 7.8;
 const BOARD_CD = 2.0;
-const COYOTE = 0.1, JUMP_BUFFER = 0.13, FLIP_TIME = 0.5, SWAP_TIME = 0.2;
+const COYOTE = 0.1, JUMP_BUFFER = 0.13, FLIP_TIME = 0.5, SWAP_TIME = 0.25; // a swap takes this long, and so does the wait before the next one
 const SLIDE_TIME = 0.75, SLIDE_CD = 0.7, SLIDE_DROP = 0.55;
 const STREAK_WINDOW = 6;
 // base radians per raw mouse count, scaled by T.SENS. About 35 cm per 360 on an 800 dpi mouse at 1.0
@@ -114,9 +119,12 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   let cur = 0, last = 1, swapT = 0, swapAt = -9, flourishT = 0, scopeHeld = 0, scoped = false, recoil = 0, kick = 0;
   // quickscope: one press = scope in, snap, fire, out
   let qs = false, rDownT = -9, rFired = false;
-  const slowGlass = () => S().id === 'mural', QS_IN = () => (slowGlass() ? 0.22 : 0.14);
+  let pw = none(), cls = null, streaks = null, nuke = null, blastSpot = null, wantSwap = null; // what your perks and streaks do for you now, the class you came with
+  const slowGlass = () => S().id === 'mural', adsK = () => (S().def.ads || 1) * pw.ads, QS_IN = () => (slowGlass() ? 0.22 : 0.14) * adsK();
+  const tuned = (w) => ({ ...w, cycle: w.cycle * pw.cycle, reload: w.reload * pw.reload, spread: (w.spread || 0) * pw.spread, recharge: w.recharge && w.recharge * pw.reload, mag: w.mag + (w.thrown ? pw.extra : 0) });
+  function setPowers(m) { pw = m; for (const q of slots) { q.def = tuned(q.base); q.ammo = Math.min(q.ammo, q.def.mag); } glassFor = ''; renderWeaponHud(); }
   let adsV = 0, adsWas = false;
-  const ADS_TIME = () => (slowGlass() ? 0.2 : 0.12);
+  const ADS_TIME = () => (slowGlass() ? 0.2 : 0.12) * adsK();
   let out = null, inT = 9, inD = 0.2, swapAll = SWAP_TIME, sideAim = 0; // the gun going down, the one coming up, the needle gun held up to the eye
   const rigOf = (i) => vmModels[i] && vmModels[i].userData.rig, kindOf = (i) => (rigOf(i) || { id: 'other' }).id;
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -159,6 +167,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     if (world) { scene.remove(world.group); world.dispose(); }
     world = buildWorld(id, { renderer, time, park });
     map = world.map; boxes = world.boxes; ramps = world.ramps;
+    audio.setPlace(NIGHTS[id] || null);
     scene.add(world.group);
     scene.fog = world.fog; 
         vmSun.color.set(world.look.sun); vmHemi.color.set(world.look.sky); vmHemi.groundColor.set(world.look.earth); vmRim.color.set(world.look.fog);
@@ -207,7 +216,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     targets.forEach((w) => { scene.remove(w.mesh); w.mesh.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); });
     let tw = null;
     targets = kinds.map((k, i) => {
-      const kind = typeof k === 'string' ? k : k.kind, col = k.col ? new THREE.Color(k.col) : colFor(kind), mesh = kind === 'bot' ? buildBot(k.col || '#e2683f') : buildTarget(kind, col, palette.color(0, 0.8, 0.6));
+      const kind = typeof k === 'string' ? k : k.kind, col = k.col ? new THREE.Color(k.col) : colFor(kind), mesh = kind === 'bot' ? buildBot(k.col || '#e2683f', isBone(world) ? 'bone' : !!world && world.id === 'flat') : buildTarget(kind, col, palette.color(0, 0.8, 0.6));
       if (kind === 'bot' && world && world.id === 'flat') toyed(mesh, k.col);
       scene.add(mesh); mesh.visible = false;
       const w = { i, kind, mesh, col, r: RADIUS[kind], pos: new V3(), home: new V3(), prev: new V3(), yaw: 0, homeYaw: 0, t: Math.random() * 10, sus: 0, cool: 0, alive: false, respawn: 0.2 + i * 0.22, rad: 0, spd: 0.5, open: 0, fuse: 0, mate: null, hop: null, nextHop: 6 + Math.random() * 12, poleLen: 1.4, fly: 0, gazeT: -9, gazeY: 0, bot: kind === 'bot' ? i : -1, from: k.from || 0, extra: !!k.extra };
@@ -291,17 +300,17 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     const accent = `#${palette.color(0, 0.72, 0.6).getHexString()}`, wrap = profile.wrap || 'plain', sleeve = `#${palette.color(0, 0.4, 0.36).getHexString()}`;
     for (const m of [...vmModels, spare]) if (m) { m.removeFromParent(); stripArms(m, vmScene); }
     const plastic = world && world.id === 'flat' ? (lastOpts && lastOpts.match && lastOpts.match.kind === 'team' ? '#4f9440' : '#8cbf3a') : null, toy = plastic && Object.fromEntries(['skin', 'top', 'trim', 'legs', 'boot', 'glove', 'gear', 'strap', 'head', 'white', 'hair', 'metal'].map((k) => [k, plastic]));
-    const cloth = toy || { top: accent, trim: YOU.c.trim, skin: YOU.c.skin };
-    vmModels = slots.map((s) => { const m = buildWeapon(s.id, accent, wrap, { hands: true, sleeve: toy || sleeve }); dressArms(m, vmScene, cloth); m.visible = false; (m.userData.rig ? vmScene : vmRoot).add(m); return m; }); // the two with moves of their own are placed by moves.js, the rest by vmRoot
-    spare = slots.some((q) => q.id === 'needle') ? null : buildWeapon('needle', accent, wrap, { hands: true, sleeve: toy || sleeve }); if (spare) { dressArms(spare, vmScene, cloth); spare.visible = false; vmScene.add(spare); } // the knife is always on you
-    if (body) scene.remove(body); body = buildBody(accent, wrap, toy); scene.add(body);
+    const bone = isBone(world), cloth = toy || { top: accent, trim: bone ? BONE : YOU.c.trim, skin: bone ? BONE : YOU.c.skin };
+    vmModels = slots.map((s) => { const m = buildWeapon(s.id, accent, wrap, { hands: true, sleeve: toy || (bone ? { top: accent, skin: BONE, glove: BONE } : sleeve), fit: s.fit }); dressArms(m, vmScene, cloth); m.visible = false; (m.userData.rig ? vmScene : vmRoot).add(m); return m; }); // the two with moves of their own are placed by moves.js, the rest by vmRoot
+    spare = slots.some((q) => q.id === 'needle') ? null : buildWeapon('needle', accent, wrap, { hands: true, sleeve: toy || (bone ? { top: accent, skin: BONE, glove: BONE } : sleeve) }); if (spare) { dressArms(spare, vmScene, cloth); spare.visible = false; vmScene.add(spare); } // the knife is always on you
+    if (body) scene.remove(body); body = buildBody(accent, wrap, bone ? 'bone' : toy); scene.add(body);
     if (vmBoard) vmScene.remove(vmBoard);
     vmBoard = buildBoardVM(accent, wrap); vmBoard.visible = false; vmScene.add(vmBoard);
     if (avatar) scene.remove(avatar);
-    avatar = buildAvatar(accent, { wrap, gun: slots[0].id }); if (world && world.id === 'flat') toyed(avatar, plastic === '#4f9440' ? '#6fbf5c' : plastic); avatar.visible = false; scene.add(avatar);
+    avatar = buildAvatar(accent, { wrap, gun: slots[0].id, toy: isBone(world) ? 'bone' : !!world && world.id === 'flat' }); if (world && world.id === 'flat') toyed(avatar, plastic === '#4f9440' ? '#6fbf5c' : plastic); avatar.visible = false; scene.add(avatar);
   }
-  function equip(ids) {
-    slots = ids.map((id) => ({ id, def: WEAPONS[id], ammo: WEAPONS[id].mag, cycleT: 0, reloadT: 0, chargeT: 0 }));
+  function equip(ids) { // names of guns, or a class with what is bolted on
+    slots = ids.map((q) => { const w = q.id ? q : { id: q, def: WEAPONS[q], fit: [] }, def = tuned(w.def); return { id: w.id, fit: w.fit, base: w.def, def, ammo: def.mag, cycleT: 0, reloadT: 0, chargeT: 0 }; }); wantSwap = null;
     cur = 0; last = Math.min(1, slots.length - 1); swapT = 0; out = null; inT = 9; sideAim = 0; trick = null; wantShot = false; swapAt = -9; qs = false; scopeHeld = 0; adsV = 0; flourishT = 0; recoil = kick = 0;
     dress();
     vmModels[0].visible = true;
@@ -316,11 +325,13 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
 
   function switchTo(i) {
     if (i === cur || i < 0 || i >= slots.length || mode !== 'play') return;
-    const back = i === last && gt - swapAt < 0.55 && !trick; trick = null; wantShot = false;
-    const A = TIMES[kindOf(cur)], B = TIMES[kindOf(i)], q = qs ? 0.75 : 1; // the two moves overlap: one gun is still leaving as the next arrives
-    out = { i: cur, t: 0, d: A.drop * q }; inD = B.raise * q; inT = -out.d * (kindOf(cur) === 'needle' ? 0.55 : 0.4);
-    if (back) inT = 0; // called back: the first gun turns round at once
-    last = cur; cur = i;
+    if (gt - swapAt < SWAP_TIME) { wantSwap = { i, t: gt }; return; } // still on its way: the press is kept for a moment, not lost
+    wantSwap = null;
+    const back = i === last && gt - swapAt < 0.7 && !trick; trick = null; wantShot = false;
+    const A = TIMES[kindOf(cur)], B = TIMES[kindOf(i)]; // the two moves overlap: one gun is still leaving as the next arrives
+    let od = A.drop; inD = B.raise; inT = back ? 0 : -od * (kindOf(cur) === 'needle' ? 0.55 : 0.4); // called back: the first gun turns round at once
+    { const k = SWAP_TIME / (-inT + inD * 0.8); od *= k; inD *= k; inT *= k; } // whatever you carry, it is in your hands after a quarter of a second
+    out = { i: cur, t: 0, d: od }; last = cur; cur = i;
     if (back && !qs && !mouse.r && Math.random() < trickOdds) { // one time in six, something rarer
       let k = Math.random() * (KNIFE.length - 1) | 0; if (k >= lastTrick && lastTrick >= 0) k++; lastTrick = k; const d = KNIFE[k].d, own = slots[i].id === 'needle'; trick = { k, d, t: 0, own }; moveN++;
       if (!own) { inT = -d * 0.82; if (slots[last].id === 'needle') out = null; }
@@ -353,7 +364,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   function qsSnap() {
     const eye = eyeOf();
     const fwd = new V3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'));
-    let best = null, bestA = (match ? 3.2 : 9) * D2R;
+    let best = null, bestA = (match ? 3.2 : 9) * pw.assist * D2R;
     for (const w of hittable()) {
       if (w.kind === 'far' || w.kind === 'body' || (w.owner && w.part !== 'chest')) continue; // past the wall you are on your own
       const v = w.pos.clone().sub(eye); const d = v.length(); v.divideScalar(d);
@@ -379,12 +390,12 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   function castBullet(o, d, { banks = 0, dry = false, far = FLAT } = {}) {
     const path = [o.clone()], hits = [], marks = []; let left = far, pass = 2, bank = 0, through = 0;
     const p = o.clone(), v = d.clone(); const list = hittable(); const done = new Set();
-    for (let guard = 0; guard < 9 && left > 0; guard++) {
+    for (let guard = 0; guard < 16 && left > 0; guard++) {
       let tb = left, hb = null, hf = null;
       for (const b of boxes) { if (b.bound) continue; const f = rayFace(p, v, b); if (f && f.t < tb) { tb = f.t; hb = b; hf = f; } }
       for (const r of ramps) { const f = rayRamp(p, v, r, tb); if (f && f.t < tb) { tb = f.t; hb = r; hf = f; } }
       let tt = tb, hit = null;
-      for (const w of list) { if (done.has(w)) continue; const t = raySphere(p, v, w.pos, w.r); if (t < tt) { tt = t; hit = w; } }
+      for (const w of list) { if (done.has(w)) continue; const t = raySphere(p, v, w.pos, w.r * pw.assist); if (t < tt) { tt = t; hit = w; } }
       if (!dry) for (const c of world.cloths) { const f = rayFace(p, v, c); if (f && f.t < tt) marks.push({ t: 'cloth', p: p.clone().addScaledVector(v, f.t), n: f.n, col: c.col }); }
       if (hit) {
         done.add(hit); if (hit.owner) hit.owner.parts.forEach((q) => done.add(q)); p.addScaledVector(v, tt); left -= tt;
@@ -393,7 +404,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
         path.push(p.clone());
         if (blocked || shut) { marks.push({ t: 'clank', p: p.clone(), n: v.clone().negate(), w: hit }); return { path, hits, marks, bank, through, dir: v, end: true }; }
         hits.push({ w: hit, at: p.clone(), dir: v.clone(), bank, through, far: far - left });
-        if (hits.length >= 3 || dry) return { path, hits, marks, bank, through, dir: v, end: true };
+        if (hits.length >= (match ? 6 : 3) || dry) return { path, hits, marks, bank, through, dir: v, end: true };
         continue;
       }
       p.addScaledVector(v, tb); left -= tb;
@@ -454,19 +465,19 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
         if (shot.spin > 150) { let b = def.spread * 1.15 * D2R, bv = null; for (const w of hittable()) { const q = w.pos.clone().sub(eye).normalize(), an = Math.acos(Math.min(1, q.dot(new V3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ'))))); if (an < b && losClear(w.pos, eye)) { b = an; bv = q; } } if (bv) dir.lerp(bv, 0.6).normalize(); }
       }
       if (scoped) tutorial.hit('scope');
-      const res = castBullet(eye, dir, { banks: def.banks || 0 });
+      const res = castBullet(eye, dir, { banks: def.banks || 0, far: def.flat || FLAT });
       const col = palette.color(0, 0.8, 0.66), from = muzzleWorld(eye, dir);
       const pts = res.path.slice(); pts[0] = from;
       for (let i = 1; i < pts.length; i++) fx.tracer(pts[i - 1], pts[i], col, 0.4, i > 1 ? 1.5 : scoped ? 0.32 : 1);
       const ev = { t: gt, path: res.path.map((p) => p.clone()), w: s.id }; shotEvents.push(ev);
       playMarks(res.marks);
-      audio.play(s.id === 'paperplane' ? 'paper' : s.id === 'echo' ? 'echo' : 'sniper');
+      audio.play(def.hush ? 'hush' : s.id === 'paperplane' ? 'paper' : s.id === 'echo' ? 'echo' : 'sniper');
       later(0.08, () => audio.play('bolt'));
-      recoil = 1; kick = 1; muzzleFlash();
+      recoil = 1; kick = 1; if (!def.hush) muzzleFlash(); if (match) match.heard(eye, !!def.hush);
       if (settings.motion) player.pitch = Math.min(1.5, player.pitch + 0.012);
       if (res.bank) shot.bank = true;
       for (const h of res.hits) { shot.through = h.through > 0; shot.bank = h.bank > 0; land(h.w, shot, h.w.pos.distanceTo(eye), h.dir); }
-      if (!res.end) flights.push({ p: res.p.clone(), v: res.dir.clone().multiplyScalar(BULLET_V), life: 2.2, shot, ev, col, hits: res.hits.length, near: 1e9, mesh: null });
+      if (!res.end) flights.push({ p: res.p.clone(), v: res.dir.clone().multiplyScalar(BULLET_V), life: 2.2, shot, ev, col, hits: res.hits.length, done: new Set(res.hits.map((h) => h.w.owner)), near: 1e9, mesh: null });
       else if (!res.hits.length) miss(shot);
       scopeHeld = 0; // the bolt knocks you out of the glass
     } else {
@@ -480,9 +491,9 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
         pos: start, vel: dir.clone().multiplyScalar(def.speed).add(new V3(player.vel.x * 0.3, 0, player.vel.z * 0.3)),
         def, id: s.id, mesh: pmesh, shot, bounces: def.bounces || 0, life: 4, stuck: false,
       });
-      audio.play(def.thrown ? 'throw' : s.id === 'needle' ? 'needle' : 'dart');
+      audio.play(def.thrown ? 'throw' : def.hush ? 'dart' : s.id === 'needle' ? 'needle' : 'dart');
       recoil = def.thrown ? 0.6 : 0.4; kick = 0.3;
-      if (!def.thrown) muzzleFlash(0.5);
+      if (!def.thrown && !def.hush) muzzleFlash(0.5); if (!def.thrown && match) match.heard(eye, !!def.hush);
       if (def.thrown) s.chargeT = s.chargeT || def.recharge;
     }
     if (!def.thrown && s.ammo === 0) later(def.cycle, () => { if (S() === s) startReload(); });
@@ -791,17 +802,16 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     }
   });
   document.addEventListener('contextmenu', (e) => { if (mode !== 'off') e.preventDefault(); });
-  // one swipe = one swap, and at most one wheel swap per second (trackpads fire dozens of events)
-  let wheelLast = 0, wheelSwap = -1e9, wheelUsed = false;
+  // one swipe or one click of the wheel = one swap. A trackpad sends dozens of small events for one swipe, so a swipe counts again only after a rest or a turn the other way
+  let wheelLast = 0, wheelSwap = -1e9, wheelUsed = 0;
   document.addEventListener('wheel', (e) => {
     if (mode !== 'play' || Math.abs(e.deltaY) < 2) return;
-    const now = performance.now();
-    if (now - wheelLast > 200) wheelUsed = false; // a new gesture
+    const now = performance.now(), d = Math.sign(e.deltaY), click = e.deltaMode === 1 || Math.abs(e.deltaY) >= 100;
+    if (now - wheelLast > 90 || d !== wheelUsed || (click && now - wheelSwap >= SWAP_TIME * 1000)) wheelUsed = 0;
     wheelLast = now;
-    if (wheelUsed || now - wheelSwap < 1000) return;
-    wheelUsed = true;
-    wheelSwap = now;
-    switchTo((cur + (e.deltaY > 0 ? 1 : slots.length - 1)) % slots.length);
+    if (wheelUsed || now - wheelSwap < SWAP_TIME * 1000) return;
+    wheelUsed = d; wheelSwap = now;
+    switchTo((cur + (d > 0 ? 1 : slots.length - 1)) % slots.length);
   }, { passive: true });
 
   const tune = createTunePanel();
@@ -815,7 +825,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     if (e.target.closest && e.target.closest('input[type=text]')) return;
     const k = e.code;
     // the press that skips a replay is spent: the menu behind it must not read it as well
-    if (mode === 'killcam') { if (['Space', 'Enter', 'Escape', 'KeyE'].includes(k) && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); skipKC(); } return; }
+    if (mode === 'killcam') { const quick = kc && kc.clip.quick, legs = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Tab'].includes(k); if (quick && legs) keys[k] = true; if (k === 'Tab') e.preventDefault(); if ((quick ? !legs : ['Space', 'Enter', 'Escape', 'KeyE'].includes(k)) && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); skipKC(); } return; }
+    if (mode === 'nuke') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && nuke && ['Space', 'Enter', 'Escape'].includes(k)) nuke.skip(); return; }
     if (mode !== 'play') return;
     if (k === 'Escape' || k === 'KeyP') { e.preventDefault(); e.stopImmediatePropagation(); pause(); return; }
     if (k === 'Backquote') { e.preventDefault(); pause(); tune.toggle(true); return; }
@@ -829,6 +840,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     if (k === 'Digit1') switchTo(0);
     if (k === 'Digit2') switchTo(1);
     if (k === 'Digit3') switchTo(2);
+    { const i = ['Digit4', 'Digit5', 'Digit6', 'Digit7'].indexOf(k); if (i >= 0 && streaks) streaks.call(i); }
     if (k === 'KeyQ') switchTo(last);
     if (k === 'KeyF') flourish();
     if (k === 'KeyE') quickscope();
@@ -841,7 +853,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     if (e.code === 'Space' && mode === 'play') act.jumpUp();
   });
   function padInput(dt) {
-    if (mode === 'killcam') { if (pad.hit.a || pad.hit.b || pad.hit.start) skipKC(); return; }
+    if (mode === 'killcam') { if (pad.hit.a || pad.hit.b || pad.hit.x || pad.hit.y || pad.hit.rt || pad.hit.start) skipKC(); return; }
     if (mode !== 'play') return;
     if (pad.hit.start) { pause(); return; }
     if (match && pad.active) match.board(!!pad.held.back);
@@ -850,7 +862,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     // the stick stands in for W and S where the moves ask for them
     if (pad.active) { keys.KeyW = pad.my > 0.45; keys.KeyS = pad.my < -0.6; keys.KeyA = keys.KeyD = false; }
     if (pad.hit.a) act.jump(); if (pad.up.a) act.jumpUp();
-    if (pad.hit.b) act.slide(); if (pad.hit.x) act.board(); if (pad.hit.y) act.reload(); if (pad.hit.lb) act.next(); if (pad.hit.rb) act.quick(); if (pad.hit.up) act.flourish();
+    if (pad.hit.b) act.slide(); if (pad.hit.x) act.board(); if (pad.hit.y) act.reload(); if (pad.hit.lb) act.next(); if (pad.hit.rb) act.quick(); if (pad.hit.up) { if (!(streaks && streaks.ready.nuke && streaks.call(3))) act.flourish(); }
+    if (streaks) { if (pad.hit.left) streaks.call(0); if (pad.hit.down) streaks.call(1); if (pad.hit.right) streaks.call(2); }
     if (pad.hit.rt) { mouse.l = true; fire(); } if (pad.up.rt) mouse.l = false;
     if (pad.hit.lt) { mouse.r = true; rDownT = gt; rFired = true; } if (pad.up.lt) mouse.r = false;
   }
@@ -862,7 +875,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   function jump() {
     const p = player;
     if (p.dead) { if (match) match.skipDeath(); return; } if (held()) return;
-    if (ledge && !p.hang && !p.mantle) { const l = ledge; ledge = null; p.wallRun = null; p.jumpBuf = 0; p.vel.set(0, 0, 0); p.jumps = 1; p.dipV -= 2; p.mantle = { t: 0, d: 0.2 + l.rel * 0.09, from: p.pos.clone(), to: l.to }; audio.play('grab'); later(0.12, () => audio.play('scuff')); return; }
+    if (ledge && !p.hang && !p.mantle) { const l = ledge; ledge = null; p.wallRun = null; p.jumpBuf = 0; p.vel.set(0, 0, 0); p.jumps = 1 + pw.jumps; p.dipV -= 2; p.mantle = { t: 0, d: 0.2 + l.rel * 0.09, from: p.pos.clone(), to: l.to }; audio.play('grab'); later(0.12, () => audio.play('scuff')); return; }
     if (p.mantle) return;
     if (p.hang) { hangJump(); return; }
     if (p.wallRun) { wallJump(p.wallRun.n, p.wallRun.dir); return; }
@@ -870,7 +883,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     const onGround = p.ground || gt - p.lastGround < COYOTE;
     if (onGround && p.board.active) { ollie(); return; }
     if (onGround) {
-      p.vel.y = T.JUMP;
+      p.vel.y = T.JUMP * Math.sqrt(pw.leap);
       p.ground = false;
       p.lastGround = -1;
       p.cuttable = true;
@@ -889,7 +902,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     }
     if (p.jumps > 0) {
       p.jumps--;
-      p.vel.y = T.DOUBLE;
+      p.vel.y = T.DOUBLE * Math.sqrt(pw.leap);
       p.cuttable = true;
       // the second jump lets you redirect — snappy air control
       const wish = wishDir();
@@ -918,7 +931,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     p.wallT = -1;
     p.wallRun = null;
     p.wallRunCd = 0.25;
-    p.jumps = 1; // chaining wall to wall is the point
+    p.jumps = 1 + pw.jumps; // chaining wall to wall is the point
     const right = new V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
     p.rollKick = -Math.sign(right.dot(n) || 1) * 0.1;
     p.fovKick = 6;
@@ -997,7 +1010,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     for (const r of world.rails) {
       const [s, side, up] = nearRail(r, p.pos.x, p.pos.y, p.pos.z); if (side > 0.6 || up < -0.4 || up > 0.4 || s < 0.1 || s > r.len - 0.1) continue;
       const sp = Math.hypot(p.vel.x, p.vel.z), al = p.vel.x * r.dir.x + p.vel.z * r.dir.z; if (Math.abs(al) < 2) continue;
-      p.grind = { r, s, dir: Math.sign(al), v: Math.max(7.5, sp) }; p.airSpin = 0; p.didFlip = false; p.jumps = 1; audio.play('grindin'); fx.sparks(p.pos.clone(), new V3(0, 1, 0), _hot, 10); popup('Grind'); return;
+      p.grind = { r, s, dir: Math.sign(al), v: Math.max(7.5, sp) }; p.airSpin = 0; p.didFlip = false; p.jumps = 1 + pw.jumps; audio.play('grindin'); fx.sparks(p.pos.clone(), new V3(0, 1, 0), _hot, 10); popup('Grind'); return;
     }
   }
   function offRail(pop) {
@@ -1071,7 +1084,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     p.wallRun = null;
     p.vel.set(0, 0, 0);
     p.pos.y = Math.max(top - 1.5, floorAt(boxes, ramps, p.pos.x, p.pos.y + 0.02, p.pos.z)); // a low ledge: the feet stay on the floor
-    p.jumps = 1;
+    p.jumps = 1 + pw.jumps;
     p.wallKicks = 3;
     p.dipV -= 2;
     audio.play('grab');
@@ -1192,7 +1205,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     const wasGround = p.ground;
     runHold = Math.max(0, runHold - dt);
     p.sprint = sprinting(wish);
-    const top = p.sprint ? Math.max(T.RUN, T.WALK) : T.WALK;
+    const top = (p.sprint ? Math.max(T.RUN, T.WALK) : T.WALK) * pw.speed;
     p.slideCd = Math.max(0, p.slideCd - dt);
     p.hangCd = Math.max(0, p.hangCd - dt);
     p.wallRunCd = Math.max(0, p.wallRunCd - dt);
@@ -1297,7 +1310,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
 
       if (p.ground) {
         p.lastGround = gt;
-        p.jumps = 1;
+        p.jumps = 1 + pw.jumps;
         p.wallKicks = 3;
         p.wallRun = null;
         if (b.active) {
@@ -1373,13 +1386,14 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       }
     }
     swapT = Math.max(0, swapT - dt);
+    if (wantSwap && gt - swapAt >= SWAP_TIME) { const w = wantSwap; wantSwap = null; if (gt - w.t < 0.16) switchTo(w.i); }
     flourishT = Math.max(0, flourishT - dt);
     if (out && (out.t += dt) >= out.d) out = null; inT += dt; if (trick) { if (mouse.r) endTrick(); else if ((trick.t += dt / trick.d) >= 1) { trick = null; moveN++; } } if (wantShot && swapT <= 0.05) { wantShot = false; fire(); }
     const s = S();
     const canScope = s.def.sniper && swapT <= 0 && s.reloadT <= 0 && s.cycleT < 0.25;
     if ((mouse.r || qs) && canScope) scopeHeld += dt;
     else if (!(qs && s.def.sniper)) scopeHeld = 0;
-    scoped = scopeHeld >= (slowGlass() ? 0.18 : 0.11);
+    scoped = scopeHeld >= (slowGlass() ? 0.18 : 0.11) * adsK();
     if (qs && !s.def.sniper && swapT <= 0) qs = false;
     if (qs && scopeHeld >= QS_IN()) { qs = false; qsSnap(); fire(); }
     // raise: track the hold exactly so the glass lands as the shot is ready; lower: a softer settle
@@ -1464,7 +1478,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
         for (const w of hittable()) {
           f.near = Math.min(f.near, w.kind === 'far' ? w.pos.distanceTo(a) : 1e9);
           const t = raySphere(a, dir, w.pos, w.r);
-          if (t <= d) { f.p.copy(a).addScaledVector(dir, t); f.ev.path.push(f.p.clone()); f.hits++; land(w, f.shot, w.pos.distanceTo(f.shot.origin), dir); f.dead = true; break; }
+          if (t <= d) { f.p.copy(a).addScaledVector(dir, t); f.ev.path.push(f.p.clone()); if (w.owner) { if ((f.done ||= new Set()).has(w.owner)) continue; f.done.add(w.owner); } f.hits++; land(w, f.shot, w.pos.distanceTo(f.shot.origin), dir); if (!match || f.hits >= 6) { f.dead = true; break; } } // in Snipers it goes on, through six at most
         }
         if (f.dead) break;
         f.p.add(st);
@@ -1646,7 +1660,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     const p = player;
     frames.push({
       t: gt, x: p.pos.x, y: p.pos.y + p.dip - p.crouch * 0.4, z: p.pos.z, yaw: p.yaw, pitch: p.pitch, vy: p.vel.y, sp: Math.hypot(p.vel.x, p.vel.z), cr: p.crouch,
-      w: cur, sc: scoped ? 1 : 0, b: p.board.active ? 1 : 0, air: p.ground ? 0 : 1, sl: p.slideT > 0 ? 1 : 0, h: p.hang ? 1 : 0, wr: p.wallRun ? Math.sign(new V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)).dot(p.wallRun.n)) || 1 : 0, fl: p.board.flipT > 0 ? 1 - p.board.flipT / FLIP_TIME : 0, dead: p.dead ? 1 : 0,
+      w: cur, sc: scoped ? 1 : 0, b: p.board.active ? 1 : 0, air: p.ground ? 0 : 1, sl: p.slideT > 0 ? 1 : 0, h: p.hang ? 1 : 0, wr: p.wallRun ? Math.sign(new V3(Math.cos(p.yaw), 0, -Math.sin(p.yaw)).dot(p.wallRun.n)) || 1 : 0, fl: p.board.flipT > 0 ? 1 - p.board.flipT / FLIP_TIME : 0, dead: p.dead ? 1 : 0, au: pw.hide,
       wt, boss: boss ? boss.snap() : null,
       pr: projectiles.map((q) => [q.pos.x, q.pos.y, q.pos.z, q.id === 'hummingbird' || q.id === 'needle' ? 0 : q.id === 'rose' ? 1 : 2]),
     });
@@ -1661,7 +1675,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   function still() { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const s = Math.max(320 / canvas.width, 180 / canvas.height), w = canvas.width * s, h = canvas.height * s; c.getContext('2d').drawImage(canvas, (320 - w) / 2, (180 - h) / 2, w, h); return c.toDataURL('image/jpeg', 0.72); }
   function makeClip(pk) {
     const from = Math.min(pk.shotT, pk.killT) - 2.5;
-    if (match) return match.clip(pk, frames.filter((f) => f.t >= from), shotEvents.filter((s) => s.t >= from && s.t <= pk.killT + 0.05), killEvents.filter((k) => k.t >= from));
+    if (match) return match.clip(pk, frames.filter((f) => f.t >= (pk.quick ? pk.killT - 1.75 : from)), shotEvents.filter((s) => s.t >= from && s.t <= pk.killT + 0.05), killEvents.filter((k) => k.t >= from));
     return (wantPic = {
       frames: frames.filter((f) => f.t >= from), shots: shotEvents.filter((s) => s.t >= from && s.t <= pk.killT + 0.05), kills: killEvents.filter((k) => k.t >= from),
       shotT: pk.shotT, killT: pk.killT, ki: pk.ki, thrown: pk.thrown, title: pk.title, sub: pk.sub, score: pk.score, mapId: map.id, kinds: targets.map((w) => w.kind), guns: slots.map((s) => s.id), wrap: profile.wrap || 'plain', boss: !!pk.boss,
@@ -1674,21 +1688,21 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   function startKillcam(clip, after, replay = false) {
     if (!clip.frames.length) { after && after(); return; }
     kc = { after, replay, clip }; cardAt = 0;
-    if (clip.col) { mine = avatar; avatar = buildAvatar(clip.col, { gun: 'mural' }); if (world.id === 'flat') toyed(avatar, clip.col); scene.add(avatar); }
+    if (clip.col && !clip.quick) { mine = avatar; avatar = buildAvatar(clip.col, { gun: 'mural', toy: isBone(world) ? 'bone' : world.id === 'flat' }); if (world.id === 'flat') toyed(avatar, clip.col); scene.add(avatar); }
     if (clip.kinds) targets.forEach((w) => { if (w.kind === 'bot') { w.mesh.userData.glint.visible = false; } }); if (wantPic === clip) wantPic = null;
     mode = 'killcam';
     fx.clear();
     projGroup.visible = tapesG.visible = false; thread.visible = bead.visible = false; if (ghostAv) ghostAv.visible = false; links.forEach((l) => (l.visible = false)); xray.forEach((l) => (l.visible = false));
-    const el = $('#killcam'); el.classList.add('active');
+    const el = $('#killcam'); el.classList.add('active'); el.classList.toggle('quick', !!clip.quick);
     hud.root.classList.remove('active');
     $('#kc-who').textContent = clip.who || profile.name; el.querySelector('.kc-word').textContent = clip.word || 'KILLCAM';
     $('#kc-title').textContent = clip.title; $('#kc-sub').textContent = clip.sub;
     $('#kc-card').classList.remove('on');
     director.start(clip, { onCard: () => { $('#kc-card').classList.add('on'); audio.play('stinger'); } });
-    audio.play('killcam'); audio.setMode('killcam');
+    audio.play(clip.quick ? 'watch' : 'killcam'); audio.setMode('killcam');
     tutorial.hit('five');
   }
-  function skipKC() { if (kc && director.t > 0.25) endKillcam(); }
+  function skipKC() { if (kc && director.t > (kc.clip.quick ? 0.1 : 0.25)) endKillcam(); }
   function endKillcam() {
     $('#killcam').classList.remove('active');
     director.stop();
@@ -1889,7 +1903,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       }
       if (o > 0.9) { // what the glass can tell you: how far, and what the air is doing
         _aim.set(0, 0, -1).applyEuler(camera.rotation); let best = null, ba = 5 * D2R;
-        for (const w of targets) if (w.alive && w.pos.distanceTo(camera.position) > FLAT) { const an = _aim.angleTo(w.pos.clone().sub(camera.position)); if (an < ba) { ba = an; best = w; } }
+        for (const w of targets) if (w.alive && w.pos.distanceTo(camera.position) > (S().def.flat || FLAT)) { const an = _aim.angleTo(w.pos.clone().sub(camera.position)); if (an < ba) { ba = an; best = w; } }
         const cross2 = wind.x * Math.cos(p.yaw) - wind.z * Math.sin(p.yaw), c2 = Math.abs(cross2);
         setText('range', hud.range, `${best ? `${Math.round(best.pos.distanceTo(camera.position))} m` : ''}${wind.base ? `${best ? '   ' : ''}${c2 < 0.6 ? 'calm' : cross2 > 0 ? `${'›'.repeat(Math.min(4, Math.ceil(c2 / 2.5)))} ${c2.toFixed(0)}` : `${'‹'.repeat(Math.min(4, Math.ceil(c2 / 2.5)))} ${c2.toFixed(0)}`}` : ''}`);
       }
@@ -1969,7 +1983,11 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       for (let i = queue.length - 1; i >= 0; i--) if (gt >= queue[i].at) queue.splice(i, 1)[0].fn();
       const last5 = (run ? run.c.time - run.t : timeLeft); if (last5 < 5 && last5 > 0 && Math.ceil(last5) !== Math.ceil(last5 + dt) && !(run && run.done)) audio.play('tick', { p: 1 + (5 - last5) * 0.08 });
       if (run) { const m = run.c.marks.find((x) => x.pace && !run.pd && run.t > x.pace); if (m) { run.pd = true; renderGoal(); } }
-      if (pendingKC && gt >= pendingKC.at) {
+      if (quickKC && gt >= quickKC.at && !pendingKC) {
+        const clip = makeClip(quickKC); quickKC = null;
+        if (match && match.live && player.dead) startKillcam(clip, () => { mode = 'play'; hud.root.classList.add('active'); if (match) match.back(); if (everLocked && !freeLook && !pad.active && document.pointerLockElement !== canvas) pause(); });
+      }
+      if (mode === 'play' && pendingKC && gt >= pendingKC.at) {
         const clip = makeClip(pendingKC), fin = pendingKC.final;
         pendingKC = null;
         if (!bestClip || clip.score >= bestClip.score) bestClip = clip;
@@ -1983,6 +2001,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       forced = director.update(dt);
       if (kc) { fx.update(director.fxDt, groundAt); post.u.scope.value = forced && forced.sc ? 1 : 0; hud.scope.style.opacity = forced && forced.sc ? '1' : '0'; hud.scopeO = -1; }
       if (kc && director.done) endKillcam();
+    } else if (mode === 'nuke') {
+      nuke.frame(dt); if (nuke && nuke.done) { nuke.leave(); nuke = null; match.win('nuke'); endMatch(); }
     } else if (mode === 'attract') {
       attractT += dt; gt += dt;
       updateWind(dt); world.setWind(wind.x, wind.z);
@@ -1998,10 +2018,11 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       fx.update(dt, groundAt);
     }
 
+    auraV = damp(auraV, auraOn && mode === 'play' && !player.dead ? 1 : 0, 6, dt); post.u.aura.value = auraV; post.u.sat.value = taping ? 0.12 : 1;
     if (dry) return; // the test hook thinks without drawing
     post.begin();
     renderer.render(scene, camera);
-    const showVM = ((mode === 'play' || mode === 'paused') && !player.dead) || (mode === 'killcam' && forced);
+    const showVM = ((mode === 'play' || mode === 'paused') && !player.dead) || (mode === 'killcam' && forced) || (mode === 'nuke' && nuke && nuke.hands);
     if (showVM) {
       if (mode !== 'paused') updateViewmodel(dt, forced);
       post.hands();
@@ -2043,6 +2064,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     projectiles.forEach((p) => projGroup.remove(p.mesh)); projectiles = [];
     flights.forEach((f) => f.mesh && projGroup.remove(f.mesh)); flights = [];
     if (boss) { boss.dispose(); boss = null; }
+    if (streaks) { streaks.dispose(); streaks = null; } if (nuke) { nuke.leave(); nuke = null; }
     if (match) { match.dispose(); match = null; }
     setTargets(kinds);
     Object.assign(player, { pitch: 0, ground: false, jumps: 1, boardCd: 0, airSpin: 0, lastSpin: 0, dip: 0, dipV: 0, fovKick: 0, jumpBuf: 0, cuttable: false, wallT: -1, wallKicks: 3, wallBox: null, slideT: 0, slideCd: 0, crouch: 0, rollKick: 0, landTilt: 0, wallRun: null, wallRunCd: 0, hang: null, hangCd: 0, mantle: null, didFlip: false, ramp: null, rampT: -9, slope: 0, climb: 0, grind: null, grindCd: 0, dead: false, vertAir: false });
@@ -2052,6 +2074,8 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     hud.feed.innerHTML = ''; hud.pops.innerHTML = ''; hud.call.classList.remove('on'); setText('gh', hud.ghost, ''); setText('place', $('#h-place'), '');
     hud.boss.classList.remove('on');
   }
+  let quickKC = null, auraOn = false, taping = false, auraV = 0; const NOSTREAKS = { earn() {}, bot() {}, saves: () => false, lost() {}, hit() {}, update() {} }; // while a match is still being set up
+  function startNuke() { mode = 'nuke'; letGo(); audio.roll(0); audio.grind(0); hud.root.classList.remove('active'); nuke = createNuke({ spot: blastSpot, scene, camera, post, fx, audio, world, player, match, avatar, slots, profile, settings, palette, targets, boxes, ramps, losClear, groundAt, esc, num: fmt, accent: `#${palette.color(0, 0.72, 0.6).getHexString()}`, score: () => match.you.pts || 0 }); }
   const POOL = (p) => Object.entries(p).flatMap(([k, n]) => Array(n).fill(k));
 
   window.addEventListener('resize', resize);
@@ -2081,13 +2105,16 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       ghost = c && !c.boss ? loadGhost(c.id) : null;
       if (ghost && !ghostAv) { ghostAv = buildAvatar('#ffffff', { ghost: ghostMaterial(palette.color(30, 0.9, 0.7)) }); scene.add(ghostAv); }
       if (ghostAv) ghostAv.visible = false;
-      timeLeft = M ? M.time || 300 : SESSION; parade = { until: -1, next: c || M ? [] : [52, 112] };
+      timeLeft = M ? M.time || KINDS[M.kind].time : SESSION; parade = { until: -1, next: c || M ? [] : [52, 112] };
       botScores.clear(); botAcc = 0; BOTS.forEach((b) => botScores.set(b.name, 0));
-      equip(slotIds(c && c.tape ? c.tape : opts.tape));
+      cls = M ? classes(profile)[M.cls ?? profile.classAt] : null; pw = cls ? powers(cls.perks) : none(); quickKC = null;
+      equip(cls ? slotsOf(cls) : slotIds(c && c.tape ? c.tape : opts.tape));
       if (c && c.boss) boss = createBoss({ scene, world, fx, audio, player, eyeOf, losClear, palette, popup, callout, toast, bar: hud.boss, run, settings, expose, punch: (v) => { post.u.punch.value = settings.motion ? v : 0; shake = v * 0.8; }, slowmo: (s) => { if (settings.motion) slow = s; }, kills: killEvents, now: () => gt, targets: () => targets, calm: () => { run.strikes = 0; }, spawn: (w) => spawnTarget(w), score: (p) => { run.score += p; }, finish: (kcd) => { if (!run || run.failed) return; run.done = true; run.count = c.n; pendingKC = { ...kcd, final: true }; } });
       if (M) match = createSnipers({ opts: M, scene, world, boxes, ramps, fx, audio, player, targets, settings, profile, palette, eyeOf, losClear, floorAt, popup, callout, toast, feedRaw, hitmarker, hud, esc, shots: shotEvents, killEvents, later, camera, rayFace, rayRamp,
+        powers: () => pw, streaks: () => streaks || NOSTREAKS, deathcam: (k) => { quickKC = k; },
         now: () => gt, left: () => timeLeft, frames: () => frames, slots: () => slots, wrap: () => profile.wrap || 'plain', shake: (v) => { shake = v; }, slowmo: (v) => { if (settings.motion) slow = v; }, dropScope: () => { scopeHeld = 0; qs = false; },
         refill: () => { slots.forEach((q) => { q.ammo = q.def.mag; q.reloadT = 0; q.cycleT = 0; }); renderWeaponHud(); }, keep: (kc2) => { if (!pendingKC) { pendingKC = kc2; } }, best: (kc2) => { later(1, () => { if (!bestClip || kc2.score > bestClip.score) bestClip = makeClip(kc2); }); }, end: () => endMatch() });
+      if (M) blastSpot = nukeSpot({ scene, camera, world, match, avatar, targets, losClear }); if (M) streaks = createStreaks({ opts: M, scene, world, boxes, ramps, fx, audio, player, profile, match, cls, popup, callout, feedRaw, hud, esc, losClear, setPowers, powers: () => pw, now: () => gt, shake: (v) => { shake = v; }, accent: `#${palette.color(0, 0.72, 0.6).getHexString()}`, keyFor: (i) => (pad.active ? ['Left', 'Down', 'Right', 'Up'][i] : `Press ${i + 4}`), aura: (on) => { hud.root.classList.toggle('aura', on); auraOn = on; }, tape: (on) => { taping = on; hud.root.classList.toggle('tape', on); }, nuke: startNuke });
       cache.score = null; renderScore(); renderGoal(); if (boss) hud.goal.innerHTML = '';
       tutorial.reset(!!c && c.id !== 'a1', !!M);
       updateCamera(0.016); updateHud();
@@ -2112,7 +2139,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       loadWorld(clip.mapId);
       if (targets.length !== clip.kinds.length || clip.cols || targets.some((w, i) => w.kind !== clip.kinds[i])) { if (boss) { boss.dispose(); boss = null; } setTargets(clip.kinds.map((k, i) => (k === 'bot' ? { kind: 'bot', col: (clip.cols || [])[i] } : k))); }
       if (slots.map((s) => s.id).join() !== clip.guns.join()) equip(clip.guns);
-      if (match) { match.dispose(); match = null; }
+      if (streaks) { streaks.dispose(); streaks = null; } if (match) { match.dispose(); match = null; }
       if (clip.boss && !boss) boss = createBoss({ scene, world, fx, audio, player, replay: true });
       startKillcam(clip, () => { mode = 'over'; after && after(); }, true);
     },
@@ -2120,7 +2147,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     // another way to play in the same yard: `ctrl` moves, films and scores, this keeps drawing
     enter(ctrl, id, park = null) {
       if (ext) { ext.leave(); ext = null; } if (document.pointerLockElement) document.exitPointerLock(); lockUI.classList.remove('on');
-      loadWorld(id, park); screened = false; run = null; ghost = null; if (match) { match.dispose(); match = null; } if (boss) { boss.dispose(); boss = null; } setTargets([]); thread.visible = bead.visible = false; links.forEach((l) => (l.visible = false)); xray.forEach((l) => (l.visible = false)); if (ghostAv) ghostAv.visible = false; if (avatar) avatar.visible = false; tapesG.visible = id !== 'lot';
+      loadWorld(id, park); screened = false; run = null; ghost = null; if (streaks) { streaks.dispose(); streaks = null; } if (match) { match.dispose(); match = null; } if (boss) { boss.dispose(); boss = null; } setTargets([]); thread.visible = bead.visible = false; links.forEach((l) => (l.visible = false)); xray.forEach((l) => (l.visible = false)); if (ghostAv) ghostAv.visible = false; if (avatar) avatar.visible = false; tapesG.visible = id !== 'lot';
       wind = { x: 0, z: 0, s: 0, base: [3, 0.5, 0.05], a: 2 }; letGo(); hud.root.classList.remove('active'); hud.seen.style.opacity = '0'; post.u.scope.value = 0; camera.userData.hip = undefined; ext = ctrl; mode = 'ext'; ctrl.enter({ world, scene, camera, post, fx, renderer, audio, palette, profile, settings, groundAt });
       renderer.compile(scene, camera);
     },
@@ -2129,6 +2156,6 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     get ext() { return ext; },
     get mode() { return mode; },
     get run() { return run; },
-    debug: { get now() { return gt; }, get ledge() { return ledge; }, switchTo, setOdds, get trick() { return trick; }, get arms() { return { vmModels, spare, body, vmScene, vmCam }; }, player, camera, scene, renderer, keys, mouse, act, post, get slots() { return slots; }, get world() { return world; }, get targets() { return targets; }, get boss() { return boss; }, get match() { return match; }, hop, get wind() { return wind; }, get score() { return score; }, get pr() { return pr; }, get kc() { return kc && director; }, get clip() { return (run && run.clip) || bestClip; }, get t() { return gt; }, get left() { return timeLeft; }, losClear, castBullet, eyeOf, spawnTarget, fire, quickscope, switchTo, look, setTargets, end: () => { if (run) run.t = run.c.time; else timeLeft = 0; }, win: () => { if (run) { run.done = true; endMatch(); } }, set dry(v) { dry = v; }, step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) frame(dt); } },
+    debug: { get now() { return gt; }, get ledge() { return ledge; }, switchTo, setOdds, get trick() { return trick; }, get arms() { return { vmModels, spare, body, vmScene, vmCam }; }, player, camera, scene, renderer, keys, mouse, act, post, get slots() { return slots; }, get streaks() { return streaks; }, get nuke() { return nuke; }, get pw() { return pw; }, setPowers, nukeNow: startNuke, get world() { return world; }, get targets() { return targets; }, get boss() { return boss; }, get match() { return match; }, hop, get wind() { return wind; }, get score() { return score; }, get pr() { return pr; }, get kc() { return kc && director; }, get clip() { return (run && run.clip) || bestClip; }, get t() { return gt; }, get left() { return timeLeft; }, losClear, castBullet, eyeOf, spawnTarget, fire, quickscope, switchTo, look, setTargets, end: () => { if (run) run.t = run.c.time; else timeLeft = 0; }, win: () => { if (run) { run.done = true; endMatch(); } }, set dry(v) { dry = v; }, step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) frame(dt); } },
   };
 }

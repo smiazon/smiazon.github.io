@@ -20,17 +20,6 @@ function prism(pts, z0, z1, bevel = 0.003) { const s = new THREE.Shape(pts.map((
 // paint that runs over every part in one piece: the pattern is thrown on from the side and from above
 function paint(g) { const p = g.attributes.position, u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { u[i * 2] = p.getZ(i) * 1.9; u[i * 2 + 1] = (p.getY(i) - p.getX(i) * 0.75) * 1.9; } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); return g; }
 
-// ---- camouflage: three soft fields cut hard, so the blots have clean edges and the tile has no seam
-const camo = {};
-export const CAMO = { woods: ['#7b7444', '#8a5a33', '#4a4f2b', '#211c17'], sand: ['#d9a43c', '#c27a24', '#8f5a1e', '#2a1a10'], blush: ['#e2607a', '#c23a56', '#7f2138', '#25141c'], frost: ['#dfe6ec', '#a8b8c6', '#6d8092', '#2b333d'] };
-export function camoMap(id) {
-  if (camo[id]) return camo[id]; const N = 256, C = CAMO[id].map((h) => new THREE.Color(h).convertLinearToSRGB()), c = canvas(N, N), x = c.getContext('2d'), im = x.createImageData(N, N), r = rand(21);
-  const field = (n) => { const v = Float32Array.from({ length: n * n }, () => r()); return (a, b) => { a *= n; b *= n; const i = Math.floor(a), j = Math.floor(b), s = (t) => t * t * (3 - 2 * t), u = s(a - i), w = s(b - j), q = (p, o) => v[((o % n) + n) % n * n + ((p % n) + n) % n]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - w) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * w; }; };
-  const L = [0, 1, 2].map(() => [field(7), field(15), field(31)]);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = i / N, b = j / N; let k = 0; L.forEach(([f, g, h], l) => { if (f(a, b) * 0.62 + g(a, b) * 0.28 + h(a, b) * 0.1 > [0.54, 0.585, 0.62][l]) k = l + 1; }); const q = C[k], o = (j * N + i) * 4; im.data[o] = q.r * 255; im.data[o + 1] = q.g * 255; im.data[o + 2] = q.b * 255; im.data[o + 3] = 255; }
-  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return (camo[id] = t);
-}
-export const camoMaterial = (id) => M('#ffffff', { map: camoMap(id), roughness: 0.62 });
 
 let glassT = null, dialT = null;
 function eyeGlass() { // looking into the back of the scope: black, a deep blue bowl, and one window of light

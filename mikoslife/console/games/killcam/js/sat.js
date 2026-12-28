@@ -4,8 +4,8 @@ import { mapOf } from './data.js';
 import { rand } from './art.js';
 
 const IW = 3600, IH = 2400, YARD = 548; // the picture, and one yard in it
-const AT = { sunflower: [3300, 300], plaza: [900, 300], pool: [2100, 300], starry: [670, 900], crosswalk: [1870, 900], depot: [2470, 900], tide: [3410, 1500], wash: [1610, 1500], ring: [2210, 1500], snow: [580, 2100], lock: [2380, 2100], lot: [330, 1500], kilns: [1270, 900], dive: [1500, 300], whale: [1010, 1500], jacques: [2980, 2100], clock: [300, 300], silo: [2810, 1500], flat: [2700, 300] };
-const LATE = [['flat', 'art/sat_flat.jpg']]; // yards laid over the picture afterwards, 572 across
+const AT = { sunflower: [3300, 300], plaza: [900, 300], pool: [2100, 300], starry: [670, 900], crosswalk: [1870, 900], depot: [2470, 900], tide: [3410, 1500], wash: [1610, 1500], ring: [2210, 1500], snow: [580, 2100], lock: [2380, 2100], lot: [330, 1500], kilns: [1270, 900], dive: [1500, 300], whale: [1010, 1500], jacques: [2980, 2100], clock: [300, 300], silo: [2810, 1500], flat: [2700, 300], chernobyl: [1270, 900], catacombs: [1010, 1500], walled: [1500, 300], area51: [2380, 2100], oldport: [1610, 1500] }; // the new five stand where the ones that were put away stood
+const LATE = ['flat', 'chernobyl', 'catacombs', 'walled', 'area51', 'oldport'].map((id) => [id, `art/sat_${id}.jpg`]); // yards laid over the picture afterwards, 572 across
 const FONT = '"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif', LIGHT = '226,236,222';
 const wrap = (d, n) => ((d + n / 2) % n + n) % n - n / 2, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 

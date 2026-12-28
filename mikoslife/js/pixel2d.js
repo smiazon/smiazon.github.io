@@ -70,27 +70,29 @@ bool face(vec2 ip,float gs,float ms,vec3 P0,vec3 HR,float dkS,bool skin,inout ve
   for(int i=0;i<2;i++){float s=i==0?-1.:1.;if(v>0.5&&s<0.)continue;vec2 z=A?vec2(v>1.5?4.:5.,3.):vec2(2.,1.),l=lo(s*(v>1.5?0.98:0.88),0.077,ER,z,gs,ip,ms);if(inb(l,z)&&!(A&&(l.x<0.5||l.x>z.x-1.5)&&abs(l.y-1.)>0.5))col=mix(col,mix(vec3(0.9,0.2,0.2),P0*vec3(1.7,0.6,0.55),dk),A?0.4:0.34);}
   /* the nose: a dot, soft */
   if(v<1.5&&at(0.,0.094,0.116,vec2(0.),vec2(A?2.:1.,1.),gs,ip,ms)&&(A||v<0.5)){col=mix(P0*vec3(0.72,0.46,0.42),P0*vec3(1.5,1.1,1.),dk*0.6);tn=2.;hit=true;}
-  /* the mouth: a tiny smile; open when they talk, laugh or are surprised; down when sad */
-  {bool op=zm>6.5?fract(uET*3.4+sd*9.)<0.45:(zm>0.5&&zm<1.5)||(zm>2.5&&zm<3.5),sad=(zm>1.5&&zm<2.5)||(zm>4.5&&zm<5.5);
-    if(A){float w=v>1.5?2.:op&&!(zm>0.5&&zm<1.5)?2.:4.;vec2 z=vec2(w,3.),l=lo(0.,0.062,0.112,z,gs,ip,ms);
+  /* the mouth: a tiny smile; open when they talk, laugh or are surprised; never down */
+  {bool op=wh>0.5&&zm<6.5?zm>0.5&&zm<1.5:zm>6.5?fract(uET*3.4+sd*9.)<0.45:(zm>0.5&&zm<1.5)||(zm>2.5&&zm<3.5),calm=zm>4.5&&zm<5.5;/* (2026-12-28, the owner: "i dont like when NPC's do this face": nobody frowns; worried is a small straight mouth) */
+    if(A){float w=v>1.5?2.:op&&!(zm>0.5&&zm<1.5)?2.:4.;vec2 z=vec2(w,3.),l=lo(v>1.5?0.72:0.,0.062,0.112,z,gs,ip,ms);
       if(inb(l,z)){float e=(l.x<0.5||l.x>w-1.5)&&w>3.5?1.:0.;if(v>1.5)e=(ms>0.?l.x<0.5:l.x>0.5)?0.:1.;
         if(op){if(!(e>0.5&&l.y<0.5)){col=l.y<0.5?vec3(0.75,0.2,0.22):vec3(0.2,0.02,0.035);tn=2.;hit=true;if(wh>0.5)ink=1.;}}
-        else{if(sad)e=1.-e;if(abs(l.y-1.-e)<0.5){col=LP*0.75;tn=2.;hit=true;if(wh>0.5)ink=1.;}}}}
-    else{vec2 z=vec2(v>1.5?1.:2.,1.),l=lo(0.,0.062,0.112,z,gs,ip,ms);if(inb(l,z)){col=op?vec3(0.2,0.02,0.035):LP;tn=2.;hit=true;if(wh>0.5)ink=1.;}}}
+        else{if(calm&&wh<0.5)e=0.;if(abs(l.y-1.-e)<0.5){col=LP*0.75;tn=2.;hit=true;if(wh>0.5)ink=1.;}}}}
+    else{vec2 z=vec2(v>1.5?1.:2.,1.),l=lo(v>1.5?0.72:0.,0.062,0.112,z,gs,ip,ms);if(inb(l,z)){col=op?vec3(0.2,0.02,0.035):LP;tn=2.;hit=true;if(wh>0.5)ink=1.;}}}
   /* the eyes */
   bool smile=zm>0.5&&zm<1.5,shut=bk>0.5||smile;float big=et>3.5||(et>0.5&&et<1.5)||fem>0.5?1.:0.,sl=zm>3.5&&zm<4.5?1.:0.,sh=0.,gi=clamp(floor(gx*1.7+0.5),-1.,1.),gu=gz.y>0.45?1.:0.,tw=fract(uET*0.23+sd*5.7)<0.88?1.:0.;
-  for(int i=0;i<2;i++){float s=i==0?-1.:1.;if(v>1.5&&s<0.)continue;bool fr=(v>0.5&&s<0.)||v>1.5;vec2 z=A?vec2(v>1.5?4.:fr?4.:6.,7.+big):vec2(2.,3.);float a=s*(v>1.5?0.68:EA);vec2 l=lo(a,EH,ER,z,gs,ip,ms);if(l.x<-8.5&&l.y<-8.5)continue;l.x-=sh;float outr=s*ms>0.?1.:0.,ox=outr>0.5?l.x:z.x-1.-l.x;/* (ox: counted toward the outer end) */
+  for(int i=0;i<2;i++){float s=i==0?-1.:1.;if(v>1.5&&s<0.)continue;bool fr=(v>0.5&&s<0.)||v>1.5;vec2 z=A?vec2(v>1.5?4.:fr?4.:6.,wh>0.5?8.:7.+big-sl*2.):vec2(2.,3.);float a=s*(v>1.5?0.86:EA);vec2 l=lo(a,EH,ER,z,gs,ip,ms);if(l.x<-8.5&&l.y<-8.5)continue;l.x-=sh;float outr=s*ms>0.?1.:0.,ox=outr>0.5?l.x:z.x-1.-l.x;/* (ox: counted toward the outer end) */
     if(gl>2.5){vec2 g=A?vec2(fr?6.:9.,6.):vec2(fr?2.:3.,2.),k=lo(a,EH+0.004,ER,g,gs,ip,ms);bool cor=A&&(k.x<0.5||k.x>g.x-1.5)&&k.y<0.5;if(inb(k,g)&&!cor){hit=true;col=DK;tn=2.;ink=wh;if(!fr&&k.y>g.y-(A?3.5:1.5)&&k.y<g.y-(A?1.5:0.5)&&k.x+(A?k.y-g.y+2.:0.)<(A?2.5:0.5)&&k.x>(A?0.5:-0.5)){col=vec3(0.4,0.46,0.58);ink=0.;eg=1.;}}continue;}
     if(shut){float yy=smile?((l.x<0.5||l.x>z.x-1.5)?1.:l.x<1.5||l.x>z.x-2.5?2.:3.):((l.x<0.5||l.x>z.x-1.5)?2.:1.);if(!A)yy=1.;if(l.x>-0.5&&l.x<z.x-0.5&&abs(l.y-yy)<0.5){col=DK;tn=2.;hit=true;ink=max(ink,wh);}}
-    else if(inb(l,z)&&!(sl>0.5&&l.y>z.y-(A?2.5:1.5))){float iw=fr?3.:4.,ix=v>1.5?(outr>0.5?0.:1.):clamp((fr?(outr>0.5?1.:0.):1.)+gi,0.,z.x-iw);
+    else if(wh>0.5&&A){/* on white (2026-12-28, the owner's picture: "i want all white characters in nuit claire to have this simple happy look"): ..## #### #### #... */
+      float we=fr?3.:4.,q=l.x-clamp((fr?0.:1.)+gi,0.,z.x-we),b=l.y-(z.y-6.);if(q>-0.5&&q<we-0.5&&b>-0.5&&b<3.5&&(b>2.5?q>we-2.5:b<0.5?q<0.5:true)){col=DK;ink=1.;tn=2.;hit=true;}}
+    else if(inb(l,z)&&!(sl>0.5&&!A&&l.y>z.y-1.5)){float iw=fr?3.:4.,ix=v>1.5?(outr>0.5?0.:1.):clamp((fr?(outr>0.5?1.:0.):1.)+gi,0.,z.x-iw);
       int k=A?eyeK(l,z,ix,iw,big>0.5?gu:0.,tw,outr):(l.y>1.5&&l.x<0.5?4:l.y<0.5?2:1);
       if(k>0){tn=2.;hit=true;col=k==1?DK:k==2?IR:k==3?min(IR*2.4+0.05,vec3(0.7)):k==4?vec3(0.95):k==5?vec3(0.8,0.79,0.78):k==6?vec3(0.55,0.53,0.6):P0*vec3(0.55,0.36,0.34);if(k==4)eg=1.;else if(k==5)eg=max(eg,0.4);
         if(wh>0.5){if(k<3)ink=1.;else if(k!=4)col=P0;}}}
     else if(!A&&!fr&&ox>1.5&&ox<2.5&&l.y>-0.5&&l.y<1.5&&(dk>0.5||fem>0.5)){hit=true;tn=2.;if(l.y>0.5||dk>0.5)col=wh>0.5?P0:vec3(0.8,0.79,0.78);if(wh<0.5)eg=max(eg,0.4);}
     if(A&&!hit&&fem>0.5&&!fr&&((abs(ox-z.x)<0.5&&abs(l.y-(shut?2.:z.y-1.))<0.5)||(!shut&&abs(ox-z.x-1.)<0.5&&abs(l.y-z.y)<0.5))){col=DK;tn=2.;hit=true;ink=max(ink,wh);}/* (lashes) */
     if(gl>0.5){float o=A?2.:1.;vec2 g=z+vec2(2.*o,A?3.:2.),k=l+vec2(o+sh*0.,1.);if(inb(k,g)&&!hit){float ex=min(k.x,g.x-1.-k.x),ey=min(k.y,g.y-1.-k.y);bool rim=min(ex,ey)<0.5&&ex+ey>0.5;if(!A)rim=k.y>g.y-1.5||(ex<0.5&&ey>0.5);if(rim){col=mix(vec3(0.05,0.035,0.04),HR,gl>1.5?0.35:0.1);if(!A)col=mix(P0,col,0.45);tn=2.;hit=true;ink=A?wh:0.;}else if(ex+ey>0.5)col=mix(col,vec3(0.7,0.76,0.82),0.18);}}
-    /* a brow, short and thin: up with a surprise, down in the middle when cross */
-    if(A&&!hit&&bt>0.5){float up=zm>2.5&&zm<3.5?2.:0.,tl=zm>1.5&&zm<2.5?(ox<1.5?-1.:0.):zm>4.5&&zm<5.5?(ox<1.5?1.:0.):(ox>z.x-1.5?-1.:0.),y=l.y-(z.y+(gl>0.5?3.:1.)+up+tl);if(ox>0.5&&ox<z.x-0.5&&(abs(y)<0.5||(bt>1.5&&fem<0.5&&abs(y-1.)<0.5))){col=BR;tn=2.;hit=true;if(wh>0.5)ink=1.;}}}
+    /* a brow, short and thin: up with a surprise, its outer end always a little lower: never cross */
+    if(A&&!hit&&(bt>0.5||wh>0.5)){float up=wh<0.5&&zm>2.5&&zm<3.5?2.:0.,tl=ox>z.x-1.5&&v<1.5?-1.:0.,y=l.y-(z.y+(gl>0.5?3.:1.)+up+tl);if(ox>(v>1.5?-0.5:0.5)&&ox<z.x-0.5&&(abs(y)<0.5||(bt>1.5&&fem<0.5&&wh<0.5&&abs(y-1.)<0.5))){col=BR;tn=2.;hit=true;if(wh>0.5)ink=1.;}}}
   if(gl>0.5&&v<1.5&&!hit&&at(0.,EH+0.008,0.115,vec2(0.),vec2(A?4.:2.,1.),gs,ip,ms)){col=A?vec3(0.05,0.04,0.05):P0*0.6;tn=2.;hit=true;ink=A?wh:0.;}
   if(er>0.5&&(at(1.5,0.075,0.125,vec2(0.),vec2(1.),gs,ip,ms)||at(-1.5,0.075,0.125,vec2(0.),vec2(1.),gs,ip,ms))){col=vec3(0.85,0.62,0.2);tn=3.;hit=true;}return hit;}
 vec3 rC(int r,bool bot,vec3 P0){if(r>14)return vec3(0.016,0.01,0.02);r-=1;if(fR.w>0.5)return r==0?P0:r==1?unpk(fC2.x):r==2?unpk(fC2.y):r==3?unpk(fC2.z):r==4?vec3(0.8,0.78,0.72):mix(P0,vec3(0.7,0.2,0.2),0.4);

@@ -5,7 +5,7 @@ import { room } from './solid.js';
 import { flatLayout } from './flat650.js';
 const P = 'plaster', B = 'board', G = 'brass', K = 'brick', M = 'metal', S = 'stone', W = 'ply', N = 'snow', V = 'bank';
 
-function kit(half, start) {
+export function kit(half, start) {
   const s = [], r = [], posts = [], parts = [];
   const k = {
     s, r, posts, parts,

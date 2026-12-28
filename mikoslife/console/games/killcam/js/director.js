@@ -34,10 +34,23 @@ export function createDirector({ camera, fx, scene, audio, settings, getWorld, a
   const go = (p, l, k, dt) => { if (!pos) { pos = p.clone(); look = l.clone(); } else { const e = 1 - Math.exp(-k * dt); pos.lerp(p, e); look.lerp(l, e); } if (pos.y < 0.18) pos.y = 0.18; camera.position.copy(pos); camera.up.set(0, 1, 0); camera.lookAt(look); };
   const enter = (n) => { phase = n; pt = 0; pos = null; turn = 0; };
 
+  // ---- the short one, each time somebody gets you: their eyes, real speed, two seconds, gone
+  let eyeP = null, eyeY = 0, eyeX = 0, zoom = 0, fired = false;
+  function quick(dt) {
+    D.t += dt; const end = Math.min(c.frames[c.frames.length - 1].t, c.killT + 0.34); rt = Math.min(end, rt + dt); const S = sample(rt), f = S.a, W = getWorld();
+    while (ki < c.kills.length && c.kills[ki].t <= rt + 1e-4) { const k = c.kills[ki++], kpos = k.pos.isVector3 ? k.pos : new V3(...k.pos), dd = k.dir.isVector3 ? k.dir : new V3(...k.dir), tw = targets()[k.i]; if (tw) { dropBot(tw, dd, kpos.y - tw.mesh.position.y > 1.45); tw.down.x = tw.mesh.position.x; tw.down.y = tw.mesh.position.y; tw.down.z = tw.mesh.position.z; fx.ink(kpos, dd, new THREE.Color(tw.col), W.boxes, 1); } }
+    targets().forEach((w, i) => { const o = i * 6, wt = f.wt, w2 = S.b.wt; if (!wt || o >= wt.length) return; const gone = c.kills.some((k) => k.i === i && k.t <= rt), alive = wt[o + 4] > 0.5 && !gone; w.open = wt[o + 5]; const m = (k) => wt[o + k] + (w2[o + 4] > 0.5 ? (w2[o + k] - wt[o + k]) * S.k : 0); sync(w, new V3(m(0), m(1), m(2)), wt[o + 3], alive, dt); });
+    while (si < c.shots.length && c.shots[si].t <= rt) { const s = c.shots[si++], mine = (s.bot ?? -1) === c.by, p = s.path.map((q) => (q.isVector3 ? q : new V3(...q))); for (let i = 1; i < p.length; i++) fx.tracer(p[i - 1].clone(), p[i], new THREE.Color(mine ? '#ffe2b0' : '#bcd0ff'), 0.4); if (mine) { audio.play('sniper'); zoom = Math.min(zoom, 0.55); fired = true; } }
+    // the hand that aims is a bot's, so the picture is smoothed a little
+    const e = eyeP ? 1 - Math.exp(-22 * dt) : 1; if (!eyeP) { eyeP = S.p.clone(); eyeY = S.yaw; eyeX = S.pitch; } eyeP.lerp(S.p, e); eyeY += ang(eyeY, S.yaw) * e; eyeX += (S.pitch - eyeX) * e;
+    const you2 = targets()[c.by], far = you2 ? Math.hypot(you2.mesh.position.x - S.p.x, you2.mesh.position.z - S.p.z) : 20, want = far > 9 && rt > c.shotT - 0.75 && rt < c.killT + 0.2 ? 1 : 0; zoom += (want - zoom) * (1 - Math.exp(-(want ? 11 : 16) * dt));
+    camera.up.set(0, 1, 0); camera.rotation.order = 'YXZ'; camera.position.set(eyeP.x, eyeP.y + (f.cr > 0.3 ? 1.22 : 1.6), eyeP.z); camera.rotation.set(eyeX, eyeY, 0); camera.fov = settings.fov + (clamp(9 + far * 0.1, 10, 24) + 6 - settings.fov) * io(clamp(zoom, 0, 1)); camera.updateProjectionMatrix();
+    D.fxDt = dt; D.zoom = zoom; if (rt >= end) { pt += dt; if (pt > 0.12) D.done = true; } return { w: 0, sc: zoom > 0.86 ? 1 : 0, b: 0, k: zoom, fired };
+  }
   const D = {
     done: false, t: 0, fxDt: 0,
     start(clip, { onCard }) {
-      c = clip; fi = si = ki = 0; rt = c.frames[0].t; D.done = false; D.t = 0; run = 0; wantCard = onCard; seed = Math.random() > 0.5 ? 1 : -1; path = null;
+      c = clip; fi = si = ki = 0; rt = c.frames[0].t; D.done = false; D.t = 0; pt = 0; run = 0; wantCard = onCard; seed = Math.random() > 0.5 ? 1 : -1; path = null;
       while (si < c.shots.length && c.shots[si].t < rt) si++;
       const s = c.shots.filter((x) => x.t <= c.shotT + 1e-3 && (x.bot ?? -1) === (c.by ?? -1)).pop();
       if (!c.thrown && s && s.path.length > 1) {
@@ -46,11 +59,12 @@ export function createDirector({ camera, fx, scene, audio, settings, getWorld, a
         // stop at the target, not in the wall behind it
         const k = c.kills.find((x) => Math.abs(x.t - c.killT) < 0.02); if (k) { let bi = path.length - 1, bd = 1e9, bs = path.len[bi]; const kp = k.pos.isVector3 ? k.pos : new V3(...k.pos); for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], ab = b.clone().sub(a), t = clamp(kp.clone().sub(a).dot(ab) / Math.max(1e-6, ab.lengthSq()), 0, 1), d = a.clone().addScaledVector(ab, t).distanceTo(kp); if (d < bd - 0.01) { bd = d; bi = i; bs = path.len[i - 1] + ab.length() * t; } } path.end = Math.max(1, bs - 0.7); void bi; } else path.end = path.len[path.length - 1];
       }
+      if (c.quick) { eyeP = null; zoom = 0; fired = false; return; }
       enter('follow'); const av = avatar(); av.visible = true;
     },
     stop() { bullet.visible = false; props.forEach((m) => (m.visible = false)); const av = avatar(); if (av) av.visible = false; camera.up.set(0, 1, 0); c = null; },
     update(dt) {
-      if (!c) return null;
+      if (!c) return null; if (c.quick) return quick(dt);
       D.t += dt; pt += dt; let speed = 1;
       const end = c.frames[c.frames.length - 1].t, hang = c.shotT - 0.62, av = avatar();
       const kill = c.kills.find((x) => Math.abs(x.t - c.killT) < 0.02) || c.kills[c.kills.length - 1], kp = kill ? (kill.pos.isVector3 ? kill.pos : new V3(...kill.pos)) : null, kd = kill ? (kill.dir.isVector3 ? kill.dir : new V3(...kill.dir)) : new V3(0, 0, -1);

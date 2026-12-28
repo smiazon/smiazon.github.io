@@ -8,6 +8,7 @@ import { FX } from './fx.js';
 import { World, PERKS, POWERUPS } from './world.js';
 import { ps2, rimUniform } from './ps2.js';
 import { Job } from './job.js';
+import { Wardrobe } from './bodies.js';
 import { KEEPSAKES } from './service.js';
 
 const D2R = Math.PI / 180, _c = new THREE.Color(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -40,6 +41,7 @@ export class Game {
     this.player = new Player(this);
     this.weapons = new WeaponSystem(this);
     this.zombies = new ZombieManager(this);
+    if (map.area) this.dressCast();
     this.world = new World(this);
     this.quest = new Job(this, map.job);
     this.boss = NO_BOSS;
@@ -58,6 +60,16 @@ export class Game {
     this.inputEnabled = false;
     this.pendingKillcam = null; this.lastMultiCam = -100;
     this.reset();
+  }
+  /** a map made of older places: everybody wears what they wore there */
+  dressCast() {
+    const W = this.zombies.wear, A = this.map.area; if (W.cast) return; const by = {}; for (const a of new Set(Object.values(A).map((q) => q[0]))) { const w = by[a] = new Wardrobe(this.tex, a); for (const [k, v] of Object.entries(w.sets)) W.sets[k] = W.sets[k] || v; }
+    W.outfit = (z) => { const [a, o] = A[z] || Object.values(A)[0]; return by[a].outfit(o); };
+  }
+  /** how far everybody who is still coming has to walk. the ones left far behind, or on another floor, come in again nearer to you */
+  gather(dt) {
+    this.gatherT = (this.gatherT || 0) - dt; if (this.gatherT > 0) return; this.gatherT = 0.5; const L = this.level, P = this.player.pos; if (L.flowTo) return;
+    for (const z of this.zombies.list) { if (z.dead || z.outside || z.state === 'rise') { z.lostT = 0; continue; } const d = L.distAt(z.x, z.y, z.z), seen = Math.abs(z.y - P.y) < 5 && Math.hypot(z.x - P.x, z.z - P.z) < 40; z.lostT = d > 62 && !seen ? (z.lostT || 0) + 0.5 : 0; if (z.lostT > 3) { z.lostT = 0; this.zombies.recycle(z); } }
   }
   get night() { return !!this.service?.d.night && this.service.d.endings > 0; }
 
@@ -144,13 +156,19 @@ export class Game {
   spawnInterval() { const n = this.round.n; return Math.max(0.35, 2.2 - n * 0.12); }
 
   pickSpawnWindow() {
-    const L = this.level, P = this.player.pos;
+    const L = this.level, P = this.player.pos; if (L.def.reach && L.dist) return this.pickNear();
     const cands = L.spawns.filter((w) => (L.locked ? w.zone === 'c' : L.openZones.has(w.zone)) && !(w.type !== 'window' && Math.hypot(w.x - P.x, w.z - P.z) < 6));
     if (!cands.length) return null;
     const weights = cands.map((w) => { const d = Math.hypot(w.x - P.x, w.z - P.z); return d > (L.def.far || 48) ? 0.02 : 1 / (1 + (d + (w.type === 'window' ? 0 : 4)) / (L.def.near || 9)) ** (L.def.near ? 1.8 : 1); });
     let tot = weights.reduce((a, b) => a + b, 0), r = Math.random() * tot;
     for (let i = 0; i < cands.length; i++) if ((r -= weights[i]) <= 0) return cands[i];
     return cands[0];
+  }
+
+  /** on the big map: by how far they would have to walk, so nobody starts behind three floors */
+  pickNear() {
+    const L = this.level, P = this.player.pos, near = L.def.near, all = []; for (const w of L.spawns) { if (!L.openZones.has(w.zone)) continue; if (w.node === undefined) w.node = L.nodeAt(w.standX, w.y || 0, w.standZ); const d = w.node < 0 ? 1e9 : L.dist[w.node], q = Math.hypot(w.x - P.x, w.z - P.z); if (d > 1e8 || (w.type !== 'window' && q < 6 && Math.abs((w.y || 0) - P.y) < 3)) continue; all.push([w, d + (w.type === 'window' ? 0 : 4)]); }
+    all.sort((a, b) => a[1] - b[1]); const c = all.filter((q, i) => i < 3 || q[1] < L.def.far * 1.15); let r = Math.random() * c.reduce((a, q) => a + (q[2] = 1 / (1 + q[1] / near) ** 1.8), 0); for (const q of c) if ((r -= q[2]) <= 0) return q[0]; return c[0]?.[0] || null;
   }
 
   updateRound(dt) {
@@ -560,7 +578,7 @@ export class Game {
     this.weapons.update(dt, inp, P);
     this.spotBusy = false;
     this.updateRound(dt);
-    this.level.live?.(dt, this.time, this); this.zombies.update(dt); this.boss.update(dt); this.quest.update(dt, this.time);
+    this.level.live?.(dt, this.time, this); if (this.level.def.reach) { this.level.reach = this.level.def.reach; this.gather(dt); } this.zombies.update(dt); this.level.reach = 0; this.boss.update(dt); this.quest.update(dt, this.time);
     this.updateProjectiles(dt);
     this.world.update(dt, this.time);
     this.lighting(dt, this.time);
@@ -607,7 +625,7 @@ export class Game {
     let heat = 0; for (const z of this.zombies.list) if (!z.dead && z.state !== 'rise') heat += Math.max(0, 1 - Math.hypot(z.x - P.pos.x, z.z - P.pos.z) / 16) * (z.gait === 'walk' ? 0.09 : 0.16); this.audio.pulse(dt, Math.min(1, heat));
     // ambience
     this.creakT -= dt;
-    if (this.creakT <= 0) { this.creakT = 7 + Math.random() * 14; this.audio.creak({ x: P.pos.x + (Math.random() - 0.5) * 20, y: P.pos.y + 3, z: P.pos.z + (Math.random() - 0.5) * 20 }, this.mapId); }
+    if (this.creakT <= 0) { this.creakT = 7 + Math.random() * 14; this.audio.creak({ x: P.pos.x + (Math.random() - 0.5) * 20, y: P.pos.y + 3, z: P.pos.z + (Math.random() - 0.5) * 20 }, this.map.area?.[zn]?.[0] || this.mapId); }
     // audio listener
     const fwd = new THREE.Vector3(); this.camera.getWorldDirection(fwd);
     this.audio.listener(this.camera.position, fwd);

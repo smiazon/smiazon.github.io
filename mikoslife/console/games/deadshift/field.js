@@ -143,11 +143,11 @@ export class Field extends Level {
   }
   computeFlow(px, py, pz) {
     const T = this.flowTo, s = T ? this.nodeAt(T.x, T.y || 0, T.z) : this.nodeAt(px, py, pz); this.dist.fill(1e9); this.next.fill(-1); if (s < 0) return; this.root = s;
-    const H = this.heap, V = this.heapD, D = this.dist; let n = 0; const shut = this._shut || (this._shut = new Uint8Array(64)); for (const d of Object.values(this.doors)) shut[d.id] = d.open ? 0 : 1; shut[0] = 0;
+    const H = this.heap, V = this.heapD, D = this.dist; let n = 0; const far = this.reach || 1e9; /* a big map is only searched as far as the dead near you need */ const shut = this._shut || (this._shut = new Uint8Array(64)); for (const d of Object.values(this.doors)) shut[d.id] = d.open ? 0 : 1; shut[0] = 0;
     const add = (d, i) => { let k = n++; while (k > 0) { const p = (k - 1) >> 1; if (V[p] <= d) break; V[k] = V[p]; H[k] = H[p]; k = p; } V[k] = d; H[k] = i; };
     D[s] = 0; add(0, s);
     while (n > 0) { const d = V[0], i = H[0]; n--; if (n > 0) { const dv = V[n], hv = H[n]; let k = 0; for (;;) { let c = 2 * k + 1; if (c >= n) break; if (c + 1 < n && V[c + 1] < V[c]) c++; if (V[c] >= dv) break; V[k] = V[c]; H[k] = H[c]; k = c; } V[k] = dv; H[k] = hv; }
-      if (d > D[i] + 1e-3) continue; for (let e = this.eStart[i]; e < this.eStart[i + 1]; e++) { const a = this.eFrom[e]; if (shut[this.doorOf[a]]) continue; const nd = d + this.eCost[e]; if (nd < D[a] - 1e-4) { D[a] = nd; this.next[a] = i; this.how[a] = this.eKind[e]; add(nd, a); } } }
+      if (d > D[i] + 1e-3) continue; if (d > far) break; for (let e = this.eStart[i]; e < this.eStart[i + 1]; e++) { const a = this.eFrom[e]; if (shut[this.doorOf[a]]) continue; const nd = d + this.eCost[e]; if (nd < D[a] - 1e-4) { D[a] = nd; this.next[a] = i; this.how[a] = this.eKind[e]; add(nd, a); } } }
   }
   distAt(x, y, z) { const n = this.nodeAt(x, y, z); return n < 0 ? 1e9 : this.dist[n]; }
   /** the next place to walk to, straightened out: as far along the way as a body can go in one line */

@@ -1,12 +1,15 @@
 // Everything built by hand from simple shapes: rifles, hands, the things that watch you, and you.
 import * as THREE from 'three';
+import { fitOut } from './fittings.js';
 import { buildBird } from './flock.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvas, rand, painting } from './art.js';
 import { fig } from './comic.js';
-import { buildPerson, gunHand, poser, fall, rise, YOU } from './people.js';
+import { buildPerson, gunHand, poser, fall, rise, YOU, LOOKBOOK } from './people.js';
+import { boned, dressBones, LOOKS as BONES } from './bones.js';
 import { skin } from './bake.js';
-import { buildRifle, buildNeedle, CAMO, camoMaterial } from './arms.js';
+import { buildRifle, buildNeedle } from './arms.js';
+import { CAMOS, METAL, camoCanvas, colours } from './camos.js';
 
 const mat = (color, o = {}) => fig(new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...o }));
 const steel = (o) => mat('#5a6072', { roughness: 0.3, metalness: 0.85, ...o });
@@ -20,33 +23,14 @@ const rbox = (w, h, d, r = 0.012) => new RoundedBoxGeometry(w, h, d, lite ? 1 : 
 const tube = (r1, r2, h, seg = 18) => new THREE.CylinderGeometry(r1, r2, h, seg);
 const Q = Math.PI / 2, TAU = Math.PI * 2;
 
-// ---- wraps: what your rifle and your deck wear --------------------------------
-export const WRAPS = [
-  { id: 'plain', name: 'Bare paint', need: null },
-  { id: 'check', name: 'Checker', need: { stars: 4 } },
-  { id: 'petal', name: 'Petals', need: { stars: 9 } },
-  { id: 'tape', name: 'Tape reel', need: { tapes: 3 } },
-  { id: 'night', name: 'Night wind', need: { stars: 18 } },
-  { id: 'chrome', name: 'Chrome', need: { stars: 27 } },
-  { id: 'gold', name: 'Gold leaf', need: { finale: true } },
-];
+// ---- camos: what your rifle and your deck wear --------------------------------
+export const WRAPS = CAMOS;
 const wrapTex = {};
 export function wrapMaterial(id, accent) {
-  const a = new THREE.Color(accent);
-  if (id === 'chrome') return mat('#eef2ff', { roughness: 0.06, metalness: 1, envMapIntensity: 1.7 });
-  if (id === 'gold') return mat('#ffc44d', { roughness: 0.2, metalness: 1, envMapIntensity: 1.6, bumpScale: 1 });
-  if (!id || id === 'plain') return mat(accent, { roughness: 0.32 });
-  const key = id + (id === 'night' ? '' : a.getHexString());
-  if (!wrapTex[key]) {
-    const c = canvas(256, 256), x = c.getContext('2d'), r = rand(9), hex = `#${a.getHexString()}`;
-    if (id === 'check') { x.fillStyle = '#f6f1e6'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#1b1b26'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) x.fillRect(i * 32, j * 32, 32, 32); x.fillStyle = hex; x.fillRect(0, 0, 256, 10); }
-    if (id === 'petal') { x.fillStyle = '#2a4a34'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 26; i++) { const cx = r() * 256, cy = r() * 256, s = 12 + r() * 12; for (const [ox, oy] of [[0, 0], [256, 0], [0, 256], [-256, 0], [0, -256]]) { x.fillStyle = i % 2 ? '#ffd23e' : '#ff8f9f'; for (let p = 0; p < 7; p++) { const q = p / 7 * TAU; x.beginPath(); x.ellipse(cx + ox + Math.cos(q) * s * 0.8, cy + oy + Math.sin(q) * s * 0.8, s * 0.6, s * 0.3, q, 0, TAU); x.fill(); } x.fillStyle = '#5a3014'; x.beginPath(); x.arc(cx + ox, cy + oy, s * 0.4, 0, TAU); x.fill(); } } }
-    if (id === 'tape') { x.fillStyle = hex; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const cx = i * 64 + 32, cy = j * 64 + 32; x.fillStyle = (i + j) % 2 ? '#1b1b26' : '#f6f1e6'; x.beginPath(); x.arc(cx, cy, 24, 0, TAU); x.fill(); x.fillStyle = hex; for (let k = 0; k < 3; k++) { const q = k / 3 * TAU + i; x.beginPath(); x.arc(cx + Math.cos(q) * 13, cy + Math.sin(q) * 13, 6, 0, TAU); x.fill(); } } }
-    if (id === 'night') x.drawImage(painting('starry'), 100, 0, 420, 420, 0, 0, 256, 256);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    wrapTex[key] = t;
-  }
-  return mat('#ffffff', { map: wrapTex[key], roughness: 0.34 });
+  if (METAL[id]) return mat(METAL[id][0], METAL[id][1]); if (!id || id === 'plain') return mat(accent, { roughness: 0.32 });
+  const a = `#${new THREE.Color(accent).getHexString()}`, key = colours(id) ? id + a : id;
+  if (!wrapTex[key]) { const t = wrapTex[key] = new THREE.CanvasTexture(camoCanvas(id, a)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  return mat('#ffffff', { map: wrapTex[key], roughness: id === 'diamond' || id === 'ice' ? 0.12 : 0.6 });
 }
 
 // ---- hands ------------------------------------------------------------------
@@ -73,17 +57,18 @@ function scope(g, y, z, len, body, glass) {
   add(g, new THREE.CircleGeometry(0.025, 22), glass, 0, y, z + len / 2 + 0.071);
 }
 
-const mirrored = (h) => { for (const m of h.children) { const g = m.geometry; g.scale(-1, 1, 1); for (const n of ['position', 'normal', 'color']) { const A = g.attributes[n].array; for (let i = 0; i < A.length; i += 9) for (let k = 0; k < 3; k++) { const t = A[i + k]; A[i + k] = A[i + 3 + k]; A[i + 3 + k] = t; } } } h.userData.side = 'L'; h.userData.wrist[0] *= -1; return h; }; // the left fist, closed round the knife
+const mirrored = (h) => { for (const m of h.children) { if (m.userData.card) { m.userData.mirror(); continue; } const g = m.geometry; g.scale(-1, 1, 1); for (const n of ['position', 'normal', 'color']) { const A = g.attributes[n].array; for (let i = 0; i < A.length; i += 9) for (let k = 0; k < 3; k++) { const t = A[i + k]; A[i + k] = A[i + 3 + k]; A[i + 3 + k] = t; } } } h.userData.side = 'L'; h.userData.wrist[0] *= -1; return h; }; // the left fist, closed round the knife
 const HOLDUP = new THREE.Matrix4().makeTranslation(0.008, 0.05, 0).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, 0.42, 0.5, 'YXZ'))).multiply(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0)));
-const under = (h) => { for (const m of h.children) m.geometry.applyMatrix4(HOLDUP); h.userData.wrist = new THREE.Vector3(...h.userData.wrist).applyMatrix4(HOLDUP).toArray(); return h; }; // the left hand under a long gun
+const under = (h) => { for (const m of h.children) if (m.userData.card) m.userData.move(HOLDUP); else m.geometry.applyMatrix4(HOLDUP); h.userData.wrist = new THREE.Vector3(...h.userData.wrist).applyMatrix4(HOLDUP).toArray(); return h; }; // the left hand under a long gun
 // All viewmodels point down -Z (away from the camera).
-export function buildWeapon(id, accent, wrap = 'plain', { hands = false, sleeve = '#39406b' } = {}) {
+export const buildWeapon = (id, accent, wrap = 'plain', o = {}) => fitOut(buildGun(id, accent, wrap, o), id, o.fit, accent);
+function buildGun(id, accent, wrap = 'plain', { hands = false, sleeve = '#39406b', show = false } = {}) { // show: the full model, held by nobody
   const tint = typeof sleeve === 'string' ? { top: sleeve } : sleeve, g = new THREE.Group(), W = () => wrapMaterial(wrap, accent), ink = dark(), st = steel(), acc = mat(accent, { roughness: 0.35 });
   const glass = lensMat();
   const L = hands && (id === 'needle' ? mirrored(gunHand('R', tint, 'fist')) : under(mirrored(gunHand('R', tint, 'cradle')))), Rh = hands && gunHand('R', tint, 'index');
   if (id === 'mural' || id === 'needle') { // the two made for the hand, in arms.js
-    const cw = CAMO[wrap] ? camoMaterial(wrap) : wrap === 'plain' ? (id === 'mural' ? camoMaterial('woods') : mat('#f1ead9', { roughness: 0.45 })) : W();
-    if (id === 'needle') return buildNeedle(cw, accent, { L, R: Rh, thin: !hands }); if (hands) return buildRifle(cw, { L, R: Rh });
+    const cw = wrap === 'plain' ? (id === 'mural' ? wrapMaterial('woods') : mat('#f1ead9', { roughness: 0.45 })) : W();
+    if (id === 'needle') return buildNeedle(cw, accent, { L, R: Rh, thin: !hands }); if (hands || show) return buildRifle(cw, { L: L || new THREE.Group(), R: Rh || new THREE.Group() });
   }
   if (id === 'mural') {
     const w = W();
@@ -213,8 +198,9 @@ export function buildTarget(kind, col, col2) {
 
 // ---- you, seen from outside -------------------------------------------------------
 // Everyone is a real body in cut cloth (people.js). The colour given is the colour they are known by.
-export function buildAvatar(accent, { ghost = null, wrap = 'plain', gun = 'mural', look = YOU, bake = false } = {}) {
-  const g = new THREE.Group(), P = buildPerson(look, { top: accent }, ghost); g.add(P.root); const J = P.J;
+export function buildAvatar(accent, { ghost = null, wrap = 'plain', gun = 'mural', look = YOU, bake = false, toy = false } = {}) {
+  const bone = toy === 'bone' && !ghost, L = bone ? dressBones(BONES[(look.n ?? LOOKBOOK.indexOf(look) + BONES.length) % BONES.length], accent) : look;
+  const g = new THREE.Group(), P = buildPerson(L, bone ? {} : { top: accent }, ghost, !ghost && (bone || !toy)); if (bone) boned(P, L.body, accent); g.add(P.root); const J = P.J;
   const gunRoot = new THREE.Group(), G = { scale: 0.92, one: false, board: null }; P.root.add(gunRoot); let weapon = null;
   const setGun = (id, wr = wrap) => { if (weapon) gunRoot.remove(weapon); weapon = buildWeapon(id, accent, wr); if (bake) weapon = paintOne(weapon); G.one = id === 'vinyl' || id === 'rose'; G.scale = G.one ? 1.4 : 0.92; weapon.scale.setScalar(G.scale); weapon.traverse((o) => { if (o.isMesh) { if (ghost) o.material = ghost; else o.castShadow = true; } }); gunRoot.add(weapon); g.userData.gunId = id; };
   setGun(gun);

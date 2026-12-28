@@ -1,8 +1,9 @@
 // What the scorer does on his own after a goal. Like a dance (art/dance.js) each one is a function of time, so the pitch and the menu draw
 // the same thing. path says where he is and which way he looks, so the feet go as far as the body does. Steps only, no songs belong to them.
 //   dur seconds, path(t) [metres to the right of the picture, metres toward the camera, how he is turned: 0 looks at the camera]
-//   cam [round him, how far, how high, what height it looks at, angle of view, how fast it goes round], on [[second, what happens]] (match/play.js)
+//   page two is art/joy2.js. cam [round him, how far, how high, what height it looks at, angle of view, how fast it goes round, how much of the way it goes along], on [[second, what happens]] (match/play.js)
 import { ZERO, idlePose, runPose, extra } from './pose.js';
+import { MORE, MORE_IDS } from './joy2.js';
 const { sin, cos, PI, floor, abs, max, min } = Math, TAU = PI * 2, ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)), Z = (P) => Object.assign(P, ZERO), hump = (u) => (u <= 0 || u >= 1 ? 0 : sin(u * PI));
 const span = (t, a, b) => ease((t - a) / (b - a)), stand = (P, t) => { idlePose(P, t); P.hipLs = P.hipRs = 0.16; };
 /** steps as long as the way he goes: the foot on the ground moves back exactly as fast as the body moves on. d: metres so far */
@@ -44,9 +45,12 @@ export const JOYS = {
   scarf: { name: 'Scarf swing', dur: 3.8, cam: [0.25, 5.4, 0.7, 1.45, 36, 0.06], prop: 'scarf', on: [[0.4, 'roar'], [2.4, 'clap']], pose(P, t) { const k = span(t, 0.05, 0.35), w = t * 12, h = abs(sin(t * 6)); stand(P, t); P.armR = (2.72 + 0.1 * sin(w)) * k; P.armRs = 0.2 + (0.22 + 0.12 * cos(w)) * k; P.elbowR = 0.35 - 0.02 * k + 0.16 * cos(w) * k; P.armL = 0.5 * k; P.armLs = 0.2 + 0.5 * k; P.elbowL = 0.35 + 0.95 * k; P.kneeL = P.kneeR = 0.2 + 0.32 * h * k; P.hipL = P.hipR = 0.1 + 0.17 * h * k; P.spine = -0.05; P.head = -0.1 * k; P.hipLs = P.hipRs = 0.26; return 0; } },
   cold: { name: 'Ice cold', dur: 3.5, cam: [-0.15, 4.5, 1.1, 1.15, 32, 0.05], on: [[0.4, 'snow'], [1.0, 'snow'], [1.6, 'snow'], [2.2, 'snow'], [2.6, 'roar']], pose(P, t) { const k = span(t, 0.05, 0.45), s = sin(t * 46) * k; stand(P, t); P.armL = 0.22 * k; P.armR = 0.12 * k; P.elbowL = 0.35 + 0.8 * k; P.elbowR = 0.35 + 0.9 * k; P.armLs = P.armRs = 0.15; P.fold = k; P.spine = 0.05 + 0.16 * k; P.head = 0.12 * k; P.roll = 0.014 * s; P.twist = 0.05 * s + 0.12 * sin(t * 2.2) * k; P.tiltH = 0.03 * s; P.kneeL = 0.16 + 0.25 * k; P.kneeR = 0.12 + 0.25 * k; P.hipL = 0.1 + 0.14 * k; P.hipR = 0.04 + 0.14 * k; P.hipLs = P.hipRs = 0.06; return 0; } },
 };
+const FIRST = Object.keys(JOYS); Object.assign(JOYS, MORE);
 export const JOY_IDS = Object.keys(JOYS);
-/** the ones on the arrows, up left right down, and the ones on 1 to 0 */
-export const ARROWS = JOY_IDS.slice(0, 4), NUMBERS = JOY_IDS.slice(4, 14);
+/** two pages: on each the four on the arrows, up left right down, then the ten on 1 to 0 */
+export const PAGES = [FIRST.slice(0, 14), [...MORE_IDS, ...FIRST.slice(14)]];
+/** what the hands can reach: on the keys a whole page at a time, on a pad four with the stick, page after page */
+export const pageOf = (n, pad) => { if (!pad) return PAGES[n % PAGES.length]; const L = [...PAGES.map((p) => p.slice(0, 4)).flat(), ...PAGES.map((p) => p.slice(4)).flat()], k = n % Math.ceil(L.length / 4); return L.slice(k * 4, k * 4 + 4); };
 /** where he is at t */
 export const placeOf = (id, t) => JOYS[id].path?.(t) || [0, 0, 0];
 for (const k of JOY_IDS) extra['c_' + k] = (P, t) => JOYS[k].pose(P, t);

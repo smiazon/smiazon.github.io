@@ -4,21 +4,21 @@ import { settings } from './settings.js';
 
 const TRACKS = { menu: { bpm: 88, bars: 44 }, yard: { bpm: 92, bars: 40, layers: 3 }, snipers: { bpm: 84, bars: 36 }, skate: { bpm: 96, bars: 48 }, unshot: { of: 'yard', bpm: 92, bars: 40, back: true } };
 // what each part of the game plays, how loud, and how much of the top is let through
-const MODES = { lobby: ['menu', 1, 20000], edit: ['menu', 0.55, 1500], game: ['yard', 0.6, 20000], match: ['snipers', 0.55, 20000], skate: ['skate', 0.8, 20000], unshot: ['unshot', 0.75, 20000], killcam: [null, 0.5, 620], pause: [null, 0.45, 620] };
+const MODES = { lobby: ['menu', 1, 20000], edit: ['menu', 0.55, 1500], game: ['yard', 0.6, 20000], match: ['snipers', 0.55, 20000], skate: ['skate', 0.8, 20000], unshot: ['unshot', 0.75, 20000], killcam: [null, 0.5, 620], pause: [null, 0.45, 620], hush: [null, 0, 200] };
 const PAD = 0.25; // each file carries a little of its own end before the start, and of its start after the end
 
-let ctx = null;
+let ctx = null, place = null, air = null, airOut = null, band = null; // the air of a night map (nights.js): started with the match, let go in the menus
 let master, musicBus, musicLow, sfxBus, noiseBuf;
 let layers = 0, hall;
 const musicLevel = () => settings.music / 62, sfxLevel = () => 0.9 * settings.sound / 80;
 let muted = false;
-let mode = 'lobby', playing = null, want = null, ownList = null, ownEl = null, ownG = null, ownI = 0, ownOn = false, ownBad = 0, ownOff = 0;
+let mode = 'lobby', playing = null, want = null, ownList = null, ownEl = null, ownG = null, ownI = 0, ownOn = false, ownBad = 0, ownOff = 0, ownT = 0;
 const SONG = 'limitless.killcam.song', SKIP = 20; // the first quiet bars of a long song are not a menu: start just before the drums
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const real = {}; // the recordings, once they are in
 
 function init() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  if (ctx) { if (ctx.state !== 'running') ctx.resume(); if (ownOn && ownEl && ownEl.paused) ownEl.play().catch(() => {}); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = ctx.createGain();
   master.gain.value = 0.8;
@@ -46,7 +46,7 @@ function init() {
 
   for (const n of ['m_move', 'm_ok', 'm_back', 'm_no', 'm_slide', 'm_count', 'm_go', 'm_strip', 'm_rank', 'skateknock_1', 'skateknock_2', 'skateroll_1', 'camshutter_1', 'clapper_1', 'cloth_1', 'cloth_3', 'step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4', 'clack_1']) load(`sfx/${n}.m4a`).then((b) => { real[n] = b; }).catch(() => {});
   load('sfx/own/rifle.m4a').then((b) => { real.rifle = b; }).catch(() => {}); // only on your own machine
-  fetch('music/own/list.json').then((r) => (r.ok ? r.json() : [])).catch(() => []).then((l) => { ownList = Array.isArray(l) ? l : []; audio.setMode(mode); });
+  ownFind();
 }
 
 // ---- music ---------------------------------------------------------------
@@ -63,22 +63,23 @@ async function startTrack(id) {
     playing = { id, g, src, lay, t0, bpm: T.bpm };
   } catch { if (want === id) want = null; }
 }
-// your songs, in the menus only
+// your songs, in the menus only. A file that is missing for a moment is asked for again: your song always comes back
+function ownFind(n = 0) { fetch('music/own/list.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject())).then((l) => { ownList = Array.isArray(l) ? l : []; ownBad = 0; audio.setMode(mode); }).catch(() => { if (!ownList) { ownList = []; audio.setMode(mode); } if (n < 6) setTimeout(ownFind, 1500 * (n + 1), n + 1); }); }
 function ownKeep() { if (ownEl && ownEl.currentTime > 1) try { localStorage.setItem(SONG, JSON.stringify({ f: ownList[ownI % ownList.length], t: Math.round(ownEl.currentTime) })); } catch { /* private window */ } }
 function ownLoad(at) { const go = () => { ownEl.removeEventListener('loadedmetadata', go); ownBad = 0; const d = ownEl.duration || 0; ownEl.currentTime = at > 0 && at < d - 20 ? at : d > 90 ? SKIP : 0; }; ownEl.addEventListener('loadedmetadata', go); ownEl.src = `music/own/${encodeURIComponent(ownList[ownI % ownList.length])}`; }
 function ownStart() {
   if (ownOn) return; ownOn = true; clearTimeout(ownOff); const t = ctx.currentTime;
   if (!ownEl) {
     ownEl = new Audio(); ownEl.preload = 'auto'; ownG = ctx.createGain(); ownG.gain.value = 0; ctx.createMediaElementSource(ownEl).connect(ownG).connect(musicBus); let k = null; try { k = JSON.parse(localStorage.getItem(SONG)); } catch { /* none yet */ } ownI = k ? Math.max(0, ownList.indexOf(k.f)) : 0;
-    ownEl.addEventListener('ended', () => { ownI++; ownLoad(0); if (ownOn) ownEl.play().catch(() => {}); }); ownEl.addEventListener('error', () => { ownI++; if (++ownBad < ownList.length) { ownLoad(0); if (ownOn) ownEl.play().catch(() => {}); } else { ownList = []; ownOn = false; audio.setMode(mode); } });
-    ownLoad(k && ownList[ownI] === k.f ? k.t : 0); setInterval(() => { if (ownOn) ownKeep(); }, 3000); addEventListener('pagehide', ownKeep);
+    ownEl.addEventListener('ended', () => { ownI++; ownLoad(0); if (ownOn) ownEl.play().catch(() => {}); }); ownEl.addEventListener('error', () => { ownI++; if (++ownBad < ownList.length) { ownLoad(0); if (ownOn) ownEl.play().catch(() => {}); } else { ownKeep(); ownEl.pause(); ownEl = null; ownList = []; ownOn = false; audio.setMode(mode); setTimeout(ownFind, 2500); } });
+    ownLoad(k && ownList[ownI] === k.f ? k.t : 0); if (!ownT) { ownT = setInterval(() => { if (ownOn) ownKeep(); }, 3000); addEventListener('pagehide', ownKeep); }
   }
   ownEl.play().catch(() => {}); ownG.gain.cancelScheduledValues(t); ownG.gain.setTargetAtTime(1, t + 0.1, 1.1);
 }
 function ownStop() { if (!ownOn) return; ownOn = false; ownKeep(); ownG.gain.cancelScheduledValues(ctx.currentTime); ownG.gain.setTargetAtTime(0, ctx.currentTime, 0.25); ownOff = setTimeout(() => { if (!ownOn) ownEl.pause(); }, 1400); }
 
-function noise(t, dur, { type = 'bandpass', f = 1000, q = 1, gain = 0.5, bus = sfxBus, f2 = null, attack = 0.002 } = {}) {
-  const src = ctx.createBufferSource();
+function noise(t, dur, { type = 'bandpass', f = 1000, q = 1, gain = 0.5, bus = sfxBus, f2 = null, attack = 0.002, loop = false } = {}) {
+  const src = ctx.createBufferSource(); src.loop = loop;
   src.buffer = noiseBuf;
   const filt = ctx.createBiquadFilter();
   filt.type = type;
@@ -119,13 +120,22 @@ function ensureRoll() { if (roll || !ctx) return; roll = { rumble: loop(noiseBuf
 function ensureRail() { if (rail || !ctx) return; rail = { scrape: loop(noiseBuf, 'bandpass', 2700, 3.4), ring: loop(noiseBuf, 'bandpass', 1180, 22), low: loop(noiseBuf, 'bandpass', 420, 1.6) }; }
 
 // ---- public --------------------------------------------------------------
+const HEAR = { match: 1, game: 1, pause: 0.35, killcam: 0.45, hush: 0 };
+function breathe(m) {
+  const on = place && place.sound && HEAR[m] !== undefined, t = ctx.currentTime;
+  if (on && !air) { airOut = ctx.createGain(); airOut.gain.value = 0; airOut.connect(ctx.destination); band = ctx.createGain(); band.gain.value = 0; band.connect(ctx.destination); try { air = place.sound(ctx, airOut, band) || {}; } catch (e) { console.warn(e); air = {}; } }
+  if (air && !on) { const a = air, l = [airOut, band]; air = airOut = band = null; for (const o of l) o.gain.setTargetAtTime(0, t, 0.3); setTimeout(() => { if (a.stop) a.stop(); for (const o of l) o.disconnect(); }, 1600); }
+  if (air) { airOut.gain.setTargetAtTime(muted ? 0 : sfxLevel() * HEAR[m], t, 0.5); band.gain.setTargetAtTime(muted ? 0 : 0.9 * musicLevel() * HEAR[m], t, 0.5); } // band: what a place plays as music, on the music slider
+}
 export const audio = {
-  init,
+  // the place you are in: { sound(ac, out, band), music } or nothing. music is how loud the match track stays under it, 0 to 1
+  setPlace(p) { if (p === place) return; if (ctx && air) { const m = place; place = null; void m; breathe('lobby'); } place = p; if (ctx) audio.setMode(mode); },
+  init, stopAll() { if (ctx) { sfxBus.gain.cancelScheduledValues(ctx.currentTime); sfxBus.gain.setTargetAtTime(0, ctx.currentTime, 0.12); setTimeout(() => sfxBus.gain.setTargetAtTime(sfxLevel(), ctx.currentTime, 0.05), 9000); } },
   get ready() { return !!ctx; },
   // where the track is, in beats
   beat() { const b = playing ? playing.bpm : 88; return !ctx || !playing ? performance.now() / 1000 * b / 60 : Math.max(0, ctx.currentTime - playing.t0) * b / 60; },
   setMode(m) {
-    mode = m; if (!ctx || !ownList) return; const [id, level, top] = MODES[m] || MODES.lobby, t = ctx.currentTime;
+    mode = m; if (!ctx || !ownList) return; const [id, l0, top] = MODES[m] || MODES.lobby, t = ctx.currentTime, level = l0 * (place && m !== 'lobby' ? place.music ?? 1 : 1); breathe(m);
     if (m === 'lobby' && ownList.length) { want = null; if (playing) { stopTrack(playing); playing = null; } ownStart(); } else if (id) { ownStop(); startTrack(id); }
     musicBus.gain.setTargetAtTime(muted ? 0 : musicLevel() * level, t, 0.3); musicLow.frequency.setTargetAtTime(top, t, 0.12);
   },
@@ -208,6 +218,31 @@ const SFX = {
   done(t) { [0, 5, 9, 12, 17].forEach((iv, k) => tone(t + k * 0.08, 1.1, { f: mtof(60 + iv), type: 'triangle', gain: 0.08 })); },
   fail(t) { [7, 3, 0, -5].forEach((iv, k) => tone(t + k * 0.13, 0.6, { f: mtof(57 + iv), type: 'triangle', gain: 0.08 })); },
   star(t, { k = 0 } = {}) { [0, 7, 12].forEach((iv, i) => tone(t + i * 0.05, 0.7, { f: mtof(67 + k * 4 + iv), type: 'triangle', gain: 0.07 })); noise(t, 0.3, { type: 'highpass', f: 7000, gain: 0.05 }); },
+  hush(t) { noise(t, 0.05, { type: 'lowpass', f: 2600, f2: 500, gain: 0.75 }); tone(t, 0.12, { f: 190, f2: 60, gain: 0.5 }); noise(t + 0.03, 0.06, { type: 'bandpass', f: 2400, q: 4, gain: 0.14 }); }, // a long gun with a silencer
+  // ---- streaks
+  earned(t, { k = 0 } = {}) { [0, 7, 12, 16].forEach((iv, i) => tone(t + i * 0.055, 0.5, { f: mtof(62 + k * 3 + iv), type: 'triangle', gain: 0.075 })); noise(t, 0.25, { type: 'highpass', f: 6000, gain: 0.05 }); },
+  nukeready(t) { [0, 3, 7, 12, 15, 19].forEach((iv, i) => tone(t + i * 0.09, 1.4, { f: mtof(50 + iv), type: 'sawtooth', gain: 0.045 })); tone(t, 1.6, { f: 55, f2: 41, gain: 0.5 }); },
+  sweep(t) { tone(t, 0.9, { f: 320, f2: 1280, type: 'sine', gain: 0.09, attack: 0.2 }); tone(t + 0.5, 0.7, { f: 1280, type: 'sine', gain: 0.05, bus: hall }); noise(t, 0.9, { type: 'bandpass', f: 600, f2: 3400, q: 3, gain: 0.1, attack: 0.3 }); },
+  blip(t) { tone(t, 0.09, { f: 1500, type: 'sine', gain: 0.025 }); },
+  warn(t) { for (const o of [0, 0.22]) tone(t + o, 0.16, { f: 420, f2: 360, type: 'square', gain: 0.05 }); },
+  whistle(t) { tone(t, 0.16, { f: 1700, f2: 2500, gain: 0.08, attack: 0.02 }); tone(t + 0.22, 0.3, { f: 1900, f2: 2900, gain: 0.09, attack: 0.03 }); noise(t, 0.5, { type: 'bandpass', f: 2600, q: 5, gain: 0.03, attack: 0.05 }); },
+  bark(t) { for (const o of [0, 0.19]) { tone(t + o, 0.1, { f: 780, f2: 430, type: 'sawtooth', gain: 0.09, attack: 0.008 }); noise(t + o, 0.09, { type: 'bandpass', f: 1300, f2: 800, q: 2.2, gain: 0.3 }); } },
+  plane(t) { noise(t, 2.2, { type: 'lowpass', f: 300, f2: 900, gain: 0.4, attack: 1 }); tone(t, 2.2, { f: 96, f2: 72, type: 'sawtooth', gain: 0.06, attack: 0.8 }); },
+  thump(t) { tone(t, 0.3, { f: 120, f2: 38, gain: 0.7 }); noise(t, 0.16, { type: 'lowpass', f: 1200, f2: 200, gain: 0.6 }); rec(t, 'skateknock_1', { gain: 0.8, rate: 0.6 }); },
+  unbox(t) { rec(t, 'skateknock_2', { gain: 0.7, rate: 0.8 }); [0, 4, 7, 11, 14, 19].forEach((iv, i) => tone(t + 0.05 + i * 0.05, 0.8, { f: mtof(65 + iv), type: 'triangle', gain: 0.07 })); noise(t + 0.05, 0.7, { type: 'highpass', f: 6500, gain: 0.06, attack: 0.05 }); },
+  split(t) { for (const d of [-1, 1]) tone(t, 0.4, { f: 440, f2: 440 * (d > 0 ? 1.5 : 0.75), type: 'triangle', gain: 0.09 }); noise(t, 0.35, { type: 'bandpass', f: 900, f2: 3200, q: 2, gain: 0.2, attack: 0.04 }); },
+  pop(t) { noise(t, 0.14, { type: 'lowpass', f: 2200, f2: 300, gain: 0.6 }); tone(t, 0.14, { f: 620, f2: 120, gain: 0.3 }); },
+  flock(t) { for (let i = 0; i < 16; i++) noise(t + i * 0.075 + Math.random() * 0.02, 0.07, { type: 'bandpass', f: 900 + Math.random() * 900, q: 1.4, gain: 0.16, attack: 0.02 }); for (let i = 0; i < 4; i++) tone(t + 0.4 + i * 0.21, 0.09, { f: 2300 + Math.random() * 600, f2: 3000, gain: 0.03 }); },
+  rewind(t) { tone(t, 0.75, { f: 120, f2: 1500, type: 'sawtooth', gain: 0.07, attack: 0.1 }); noise(t, 0.75, { type: 'bandpass', f: 400, f2: 5200, q: 2, gain: 0.3, attack: 0.25 }); for (let i = 0; i < 9; i++) tone(t + i * 0.08, 0.05, { f: 500 + i * 120, type: 'square', gain: 0.02 }); },
+  aura(t) { [0, 7, 12, 16, 19, 24].forEach((iv, i) => { tone(t + i * 0.04, 2.4, { f: mtof(57 + iv), type: 'triangle', gain: 0.05, attack: 0.2 }); }); noise(t, 1.2, { type: 'highpass', f: 5000, gain: 0.06, attack: 0.5 }); noise(t + 0.02, 0.04, { type: 'bandpass', f: 2600, q: 4, gain: 0.3 }); tone(t, 0.8, { f: 70, f2: 140, gain: 0.3, attack: 0.1 }); },
+  // ---- the last one
+  ult(t) { tone(t, 1.6, { f: 62, f2: 40, gain: 0.8 }); noise(t, 0.25, { type: 'highpass', f: 2500, gain: 0.35 }); for (const [o, n] of [[0, 45], [0.55, 52], [1.4, 57]]) { for (const iv of [0, 7, 12]) tone(t + o, 1.1, { f: mtof(n + iv), type: 'sawtooth', gain: 0.045 }); noise(t + o, 0.3, { type: 'bandpass', f: 3000, f2: 600, q: 1, gain: 0.35 }); } noise(t + 1.4, 1.2, { type: 'bandpass', f: 400, f2: 4200, q: 1.4, gain: 0.25, attack: 0.8 }); },
+  fall(t) { tone(t, 1.8, { f: 2400, f2: 240, gain: 0.09, attack: 0.2 }); noise(t, 1.8, { type: 'bandpass', f: 3600, f2: 500, q: 3, gain: 0.12, attack: 0.9 }); },
+  nuke(t) { // the hit, then the ear that rings while everything under it goes soft
+    tone(t, 3.4, { f: 74, f2: 22, gain: 1.1 }); noise(t, 2.4, { type: 'lowpass', f: 2600, f2: 70, gain: 1 }); noise(t, 1, { type: 'lowpass', f: 1800, gain: 0.6, bus: hall });
+    noise(t + 0.6, 6.9, { type: 'lowpass', f: 120, f2: 48, gain: 0.95, q: 0.6, attack: 1.4, loop: true }); tone(t + 0.4, 6.9, { f: 34, f2: 27, gain: 0.5, attack: 1 });
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), v = ctx.createGain(); o.frequency.value = 5200; o2.frequency.value = 5236; v.gain.setValueAtTime(0.0001, t + 0.7); v.gain.linearRampToValueAtTime(0.05, t + 2.4); v.gain.setValueAtTime(0.05, t + 4.6); v.gain.exponentialRampToValueAtTime(0.0001, t + 8.4); o.connect(v); o2.connect(v); v.connect(sfxBus); for (const q of [o, o2]) { q.start(t + 0.7); q.stop(t + 8.5); } },
+  wave(t) { noise(t, 1.8, { type: 'lowpass', f: 700, f2: 90, gain: 1, attack: 0.12 }); tone(t, 1.6, { f: 60, f2: 26, gain: 0.8 }); },
   bolt(t) {
     noise(t + 0.25, 0.04, { type: 'bandpass', f: 2600, q: 4, gain: 0.25 });
     noise(t + 0.42, 0.05, { type: 'bandpass', f: 1800, q: 4, gain: 0.25 });

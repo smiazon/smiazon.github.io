@@ -2,6 +2,7 @@
 // and the menu, a card and the pitch all draw the same thing. Steps only, no songs belong to them.
 import { ZERO, idlePose, extra } from './pose.js';
 import { JOYS } from './joy.js';
+import { TOGETHER } from './dance2.js';
 const { sin, cos, PI, floor, abs, max, min } = Math, TAU = PI * 2, ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)), frac = (v) => v - floor(v), Z = (P) => Object.assign(P, ZERO), mix = (a, b, u) => a + (b - a) * u;
 /** goes through a list of values, one per beat, and gets there early in the beat like somebody who knows the steps */
 const step = (L, b, snap = 0.42) => { const i = floor(b), n = L.length, a = L[((i % n) + n) % n], c = L[(((i + 1) % n) + n) % n]; return mix(a, c, ease((frac(b) - (1 - snap)) / snap)); };
@@ -56,7 +57,11 @@ export const DANCES = {
   /** the scorer's big jump, everybody at once */
   bigjump: { name: 'All together', form: 'wide', pose(P, t, i) { const c = 3.1, q = (t % c + c) % c; if (q < 0.4) { Z(P); const k = ease(q / 0.4); knees(P, 0.15 + 0.8 * k, 0.08 + 0.5 * k); P.spine = 0.35 * k; P.armL = P.armR = -0.8 * k; P.hipLs = P.hipRs = 0.14; return 0; } const s = JOYS.siu.pose(P, q + 0.32) / 2.5 * TAU, e = ease((q - 2.7) / 0.4); for (const k in P) if (typeof P[k] === 'number' && k !== 'spin') P[k] += ((k === 'armLs' || k === 'armRs' ? 0.15 : k === 'elbowL' || k === 'elbowR' ? 0.3 : k === 'kneeL' || k === 'kneeR' ? 0.15 : k === 'hipLs' || k === 'hipRs' ? 0.14 : 0) - P[k]) * e; return s; } },
 };
-export const DANCE_IDS = Object.keys(DANCES);
+Object.assign(DANCES, TOGETHER); export const DANCE_IDS = Object.keys(DANCES);
+/** the dances n of them can do */
+export const dancesFor = (n) => DANCE_IDS.filter((k) => (DANCES[k].few || 0) <= n);
+/** where number i of n is at t. Some stay on their place, some move (art/dance2.js) */
+export const placeIn = (id, i, n, t) => (DANCES[id].go ? DANCES[id].go(t, i, n) : spot(DANCES[id].form, i, n));
 /** the place of number i out of n in the group: metres to the right of the camera and away from it, and how he is turned */
 export function spot(form, i, n) {
   const s = i % 2 ? 1 : -1, r = floor((i + 1) / 2);
@@ -68,8 +73,8 @@ export function spot(form, i, n) {
 }
 // arms have weight: the shoulder follows the dance a moment late, the forearm later still, and it swings past and settles
 const AK = ['armL', 'armR', 'armLs', 'armRs'], EK = ['elbowL', 'elbowR'], LAG = [0.03, 0.06, 0.1, 0.14], G = LAG.map(() => ({ ...ZERO })), WA = [0.4, 0.3, 0.2, 0.1, 0], WE = [0.1, 0.2, 0.3, 0.25, 0.15];
-const loose = (fn) => (P, t, i) => { const spin = fn(P, t, i); for (let k = 0; k < 4; k++) fn(G[k], max(0, t - LAG[k]), i); for (const [K, W] of [[EK, WE], [AK, WA]]) for (const n of K) { let v = P[n] * W[0]; for (let k = 0; k < 4; k++) v += G[k][n] * W[k + 1]; if (K === EK) { const a = n === 'elbowL' ? 'armL' : 'armR'; v = max(0.02, v - 0.3 * (G[0][a] - G[2][a])); } P[n] = v; } return spin; };
-for (const k of DANCE_IDS) extra['d_' + k] = loose((P, t, i) => DANCES[k].pose(P, t, i));
+const loose = (fn) => (P, t, i, m) => { const spin = fn(P, t, i, m); for (let k = 0; k < 4; k++) fn(G[k], max(0, t - LAG[k]), i, m); for (const [K, W] of [[EK, WE], [AK, WA]]) for (const n of K) { let v = P[n] * W[0]; for (let k = 0; k < 4; k++) v += G[k][n] * W[k + 1]; if (K === EK) { const a = n === 'elbowL' ? 'armL' : 'armR'; v = max(0.02, v - 0.3 * (G[0][a] - G[2][a])); } P[n] = v; } return spin; };
+for (const k of DANCE_IDS) extra['d_' + k] = DANCES[k].go ? (P, t, i, n) => DANCES[k].pose(P, t, i, n) : loose((P, t, i) => DANCES[k].pose(P, t, i));
 // little things she does on her card
 extra.hello = (P, t) => { idlePose(P, t); const k = ease(min(1, t * 3.4)) * (1 - ease((t - 1.75) / 0.35)); P.armR = 2.75 * k; P.armRs = 0.15 + k * (0.38 + 0.42 * sin(t * 11)); P.elbowR = 0.35 + 0.25 * k; P.tiltH = 0.16 * k; P.roll = 0.04 * k; };
 extra.flex = (P, t) => { idlePose(P, t); const k = ease(min(1, t * 3.4)) * (1 - ease((t - 1.75) / 0.35)), q = 1 + 0.06 * sin(t * 14) * k; P.armL = P.armR = 1.5 * k; P.armLs = P.armRs = 0.15 + 1.25 * k; P.elbowL = P.elbowR = 0.35 + 1.75 * k * q; P.spine = -0.08 * k; P.head = -0.08 * k; };

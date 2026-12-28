@@ -16,7 +16,7 @@ import { mapOf, setOf } from './data.js';
 import { profile } from './profile.js';
 import { byId, nextOpen, starsOf, FINALE_NEED, SIDES, CONTRACTS } from './contracts.js';
 import { MIXTAPES } from './data.js';
-import { WRAPS } from './models.js';
+import { gunPic } from './showcase.js';
 import { painting, loadCovers, brushOver } from './art.js';
 import { keys } from './tutorial.js';
 import { reel, pack, unpack, saveClip, dropClip, film } from './reel.js';
@@ -76,11 +76,10 @@ function finish(res) {
       const r = profile.contracts[c.id] || { s: 0 }; info.before = r.s;
       if (res.done) { r.s |= res.stars; r.t = Math.min(r.t || 1e9, +res.time.toFixed(2)); r.p = Math.max(r.p || 0, res.score); profile.contracts[c.id] = r; }
       const now = starsOf(profile);
-      const wrap = WRAPS.find((w) => w.need && w.need.stars && before < w.need.stars && now >= w.need.stars), side = SIDES.find((s) => s.need && before < s.need && now >= s.need);
+      const side = SIDES.find((s) => s.need && before < s.need && now >= s.need);
       if (before < FINALE_NEED && now >= FINALE_NEED) info.unlock = ['The finale is open', 'The Director is waiting in the Starry Yard'];
       else if (openTapes(now) > openTapes(before)) info.unlock = now >= 15 ? ['Your own class', 'Any three weapons'] : ['Hidden track', 'A class with the Echo .30'];
       else if (side) info.unlock = [`Side ${side.id} is open`, mapOf(side.map).name];
-      else if (wrap) info.unlock = [`New finish: ${wrap.name}`, 'For your rifle and your board'];
     }
   } else {
     const s = profile.sessions || (profile.sessions = {}); info.was = s[res.map.id] || 0; info.best = res.score > info.was; if (info.best) s[res.map.id] = res.score;
@@ -135,7 +134,7 @@ function keep(clip, instead) {
 }
 
 const act = {
-  dress: () => game.dress(), contract, session, match, skate: skateMap, skatePark, edit,
+  dress: () => game.dress(), gunPic: (id, wrap, fit) => gunPic(game.debug.renderer, id, wrap, fit), contract, session, match, skate: skateMap, skatePark, edit,
   trick: () => menu.push('trick'), unshot: () => playUnshot(), home, wait: (v) => { waiting = v; },
   // the browser only hands the mouse over during a key or a click, so it is asked for when the countdown starts, not when it ends
   capture: () => { wake(); if (!pad.active) { try { const q = $('#gl').requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch { /* the match asks again */ } } }, release: () => { if (document.pointerLockElement) document.exitPointerLock(); },
@@ -176,7 +175,7 @@ function ending(res) {
 }
 
 window.addEventListener('keydown', (e) => {
-  if ((e.key === 'm' || e.key === 'M') && !e.repeat && !(e.target.matches && e.target.matches('input[type=text]'))) toast(audio.toggleMute() ? 'Muted' : 'Sound on');
+  if ((e.key === 'm' || e.key === 'M') && !e.repeat && !(e.target.matches && e.target.matches('input[type=text]')) && !hudx.big()) toast(audio.toggleMute() ? 'Muted' : 'Sound on');
 });
 
 palette.setAnchor(mapOf(nextOpen(profile).map).hue);
@@ -197,7 +196,7 @@ function tick(now, dt) {
   }
 }
 requestAnimationFrame(loop);
-loadCovers(['tide', 'snow', 'wash', 'lock', 'depot', 'kilns', 'dive', 'whale', 'jacques', 'clock', 'silo', 'flat', 'pool', 'ring', 'plaza']).then(() => { title(); warm(); });
+loadCovers(['tide', 'snow', 'jacques', 'clock', 'silo', 'flat', 'oldport', 'chernobyl', 'catacombs', 'walled', 'area51', 'pool', 'ring', 'plaza']).then(() => { title(); warm(); });
 
 // ---- the test hook: step it by hand, look at it, go anywhere ----
 window.__kc = Object.assign(game, { menu, sat, hudx, profile, page, title, finish, watch, unpack, pack, reel, show, contract, session, match, skateMap, skatePark, edit, playUnshot, skate, editor, unshot, parks, byId, pad, audio, ending: () => ending(last || {}) });

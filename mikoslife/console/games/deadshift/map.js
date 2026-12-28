@@ -219,8 +219,9 @@ export class Level {
   resetBoards() {
     for (const w of this.windows) {
       w.planks = w.max; w.tearer = null; w.climber = null;
-      for (const m of w.meshes) { const h = m.userData.home; m.userData.state = 'on'; m.visible = true; m.castShadow = true; m.position.set(h.x, h.y, h.z); m.rotation.set(0, 0, h.rz); }
+      for (const m of w.meshes) { const h = m.userData.home; m.userData.state = 'on'; m.visible = true; m.position.set(h.x, h.y, h.z); m.rotation.set(0, 0, h.rz); }
     }
+    this.setPlanks(true);
   }
 
   /** the last show: every way out of the theater drops shut. returns the doors it closed */
@@ -251,19 +252,18 @@ export class Level {
       w.spawnX = w.x + w.dx * CELL * 2; w.spawnZ = w.z + w.dz * CELL * 2;
       w.yaw = Math.atan2(w.dx, w.dz);
       w.planks = 6; w.max = 6;
-      w.group = new THREE.Group();
-      w.group.position.set(w.innerX, w.y, w.innerZ);
-      w.group.rotation.y = w.yaw;
-      this.group.add(w.group);
+      w.group = new THREE.Object3D(); w.group.position.set(w.innerX, w.y, w.innerZ); w.group.rotation.y = w.yaw; w.group.updateMatrix();
       w.meshes = [];
       for (let p = 0; p < 6; p++) {
-        const m = new THREE.Mesh(plankGeo, plankMat);
+        const m = new THREE.Object3D();
         const home = { x: (rnd() - 0.5) * 0.12, y: 1.05 + p * 0.21 + (rnd() - 0.5) * 0.04, z: (p % 2) * 0.05, rz: (rnd() - 0.5) * 0.35 + (p % 2 ? 0.12 : -0.12) };
         m.userData = { home, t: 1, state: 'on' };
         m.position.set(home.x, home.y, home.z); m.rotation.z = home.rz;
-        w.group.add(m); w.meshes.push(m);
+        w.meshes.push(m);
       }
     });
+    // every board in the place is one draw: the boards themselves are only positions
+    this.planks = new THREE.InstancedMesh(plankGeo, plankMat, Math.max(1, this.windows.length * 6)); this.planks.frustumCulled = false; this.planks.castShadow = true; this.planks.receiveShadow = true; this.group.add(this.planks); this.setPlanks(true);
   }
 
   removePlank(w) {
@@ -320,6 +320,16 @@ export class Level {
       }
     }
   }
+  /** put the boards where they are now. all: every one, or only those on the move */
+  setPlanks(all = false) {
+    if (!this.planks) return; const M = this._pm || (this._pm = new THREE.Matrix4()); let any = false;
+    this.windows.forEach((w, i) => w.meshes.forEach((m, k) => {
+      const u = m.userData, still = u.state === 'on' || !m.visible; if (!all && still && u.set) return; u.set = still; any = true;
+      if (m.visible) { m.updateMatrix(); M.multiplyMatrices(w.group.matrix, m.matrix); } else M.makeScale(0, 0, 0);
+      this.planks.setMatrixAt(i * 6 + k, M);
+    }));
+    if (any) this.planks.instanceMatrix.needsUpdate = true;
+  }
   movePlanks(dt) {
     for (const w of this.windows) for (const m of w.meshes) {
       const u = m.userData;
@@ -338,6 +348,7 @@ export class Level {
         if (u.t >= 1) u.state = 'on';
       }
     }
+    this.setPlanks();
   }
 
   updateDecor(t, power, dt = 0.016, game = null) { this.decor.update(t, power, dt, game); }

@@ -81,8 +81,8 @@ export class Kit extends Batch {
   /** from here on things belong to one part of the map, drawn only while show(eye) says so */
   layer(name, show = null) { let L = this.layers.find((q) => q.name === name); if (!L) { L = { name, g: {}, group: new THREE.Group(), show }; this.root.add(L.group); this.layers.push(L); } this.g = L.g; this.group = L.group; return this; }
   /** a painted cut-out off the sheet. h 0: as tall as it was drawn. key: art (lit by lamps), lit (shines), neon (shines when there is power) */
-  pic(name, x, y, z, w, h = 0, ry = 0, { a, b, n = 0, key = 'art', rx = 0, rz = 0, c = 0xffffff, flip = false, bend = 0 } = {}) {
-    const U = this.sheet.get(name, a, b, n); if (!h) h = w / U[4]; const q = new THREE.PlaneGeometry(w, h, bend ? 5 : 1, bend ? 3 : 1), uv = q.attributes.uv, P = q.attributes.position; for (let i = 0; i < uv.count; i++) { const u = flip ? 1 - uv.getX(i) : uv.getX(i); uv.setXY(i, U[0] + (U[2] - U[0]) * u, U[1] + (U[3] - U[1]) * uv.getY(i)); if (bend) P.setZ(i, bend * (Math.cos(P.getX(i) / w * 5) - 0.4) * (0.6 - P.getY(i) / h)); } if (bend) q.computeVertexNormals();
+  pic(name, x, y, z, w, h = 0, ry = 0, { a, b, n = 0, key = 'art', rx = 0, rz = 0, c = 0xffffff, flip = false, bend = 0, round = 0 } = {}) { // round: wrapped around a tin of that radius, (x, z) is its middle
+    const U = this.sheet.get(name, a, b, n); if (!h) h = w / U[4]; const q = round ? new THREE.CylinderGeometry(round, round, h, 14, 1, true, -w / round / 2, w / round) : new THREE.PlaneGeometry(w, h, bend ? 5 : 1, bend ? 3 : 1), uv = q.attributes.uv, P = q.attributes.position; for (let i = 0; i < uv.count; i++) { const u = flip ? 1 - uv.getX(i) : uv.getX(i); uv.setXY(i, U[0] + (U[2] - U[0]) * u, U[1] + (U[3] - U[1]) * uv.getY(i)); if (bend) P.setZ(i, bend * (Math.cos(P.getX(i) / w * 5) - 0.4) * (0.6 - P.getY(i) / h)); } if (bend) q.computeVertexNormals();
     const e = new THREE.Euler(rx, ry, rz, 'YXZ'), z2 = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(e)); return this.add(key, q, { p: [x, y, z], r: [z2.x, z2.y, z2.z], c });
   }
 

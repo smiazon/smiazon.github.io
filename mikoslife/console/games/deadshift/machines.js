@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Batch } from './decor.js';
 import { ps2 } from './ps2.js';
 import { Sheet, hand } from './pictures.js';
-import { buildGun } from './weapons.js';
+import { buildGun, bake } from './weapons.js';
 
 const OAK = 0x9a6a3c, DARK = 0x4a2e1e, IRON = 0x44464a, BRASS = 0xc8a04c, CREAM = 0xe0d4b4, COPPER = 0xb8683a, BLACK = 0x1c1a18;
 let S = null; // one sheet and one set of stuffs for all of them
@@ -32,7 +32,7 @@ export function wallBoard(W, o, name, cost) {
   B.pipe('m', [[-0.2, 2.04, 0.04], [-0.2, 2.16, 0.06], [-0.05, 2.2, 0.26]], 0.014, BRASS, 6); B.cyl('m', -0.02, 2.14, 0.3, 0.13, 0.05, 0.1, 0x2f7470, [0.4, 0, 0], 16); B.ball('g', -0.02, 2.11, 0.31, 0.045, 0xffdc90);
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.3), new THREE.MeshBasicMaterial({ map: W.softGlow(), color: 0xffb868, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false })); pool.position.set(0, 1.55, 0.056); q.add(pool);
   if (nade) { for (let i = 0; i < 4; i++) { const x = -0.48 + i * 0.32; B.cyl('m', x, 1.52, 0.13, 0.085, 0.085, 0.17, 0x5a6a3c, [0, 0, 0], 14, 0x3c4628); B.cyl('m', x, 1.62, 0.13, 0.04, 0.05, 0.05, BRASS, [0, 0, 0], 10); B.ring('m', x + 0.05, 1.66, 0.13, 0.03, 0.007, BRASS); B.pic('mark', x, 1.52, 0.22, 0.13, 0, 0, { a: 'NO', b: '#f0d890' }); } B.box('w', 0, 1.41, 0.12, 1.24, 0.03, 0.22, DARK); }
-  else { const G = buildGun(o.weapon, false).group, b = new THREE.Box3().setFromObject(G), L = b.max.z - b.min.z, H = b.max.y - b.min.y, k = Math.min(1.9, 1.32 / L, 0.62 / H), I = new THREE.Group(); G.position.set(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2); I.add(G); I.scale.setScalar(k); I.rotation.set(0, Math.PI / 2, 0.05); I.position.set(0, 1.56, 0.09 + (b.max.x - b.min.x) * k / 2); q.add(I); G.traverse((m) => { if (m.isMesh) m.castShadow = false; }); for (const s of [-1, 1]) B.pipe('m', [[s * L * k * 0.26, 1.5, 0.03], [s * L * k * 0.26, 1.46, 0.16], [s * L * k * 0.26, 1.52, 0.2]], 0.013, BRASS, 6); }
+  else { const G = buildGun(o.weapon, false).group; bake(G); const b = new THREE.Box3().setFromObject(G), L = b.max.z - b.min.z, H = b.max.y - b.min.y, k = Math.min(1.9, 1.32 / L, 0.62 / H), I = new THREE.Group(); G.position.set(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2); I.add(G); I.scale.setScalar(k); I.rotation.set(0, Math.PI / 2, 0.05); I.position.set(0, 1.56, 0.09 + (b.max.x - b.min.x) * k / 2); q.add(I); G.traverse((m) => { if (m.isMesh) m.castShadow = false; }); for (const s of [-1, 1]) B.pipe('m', [[s * L * k * 0.26, 1.5, 0.03], [s * L * k * 0.26, 1.46, 0.16], [s * L * k * 0.26, 1.52, 0.2]], 0.013, BRASS, 6); }
   B.done(q); const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.34), new THREE.MeshBasicMaterial({ map: label(name, String(cost), '#8a2c1e'), alphaTest: 0.3, color: 0xe8dcc4 })); tag.position.set(0.42, 1.03, 0.08); tag.rotation.z = -0.06; q.add(tag); return q;
 }
 // ------------------------------------------------------------------ the big switch

@@ -9,25 +9,27 @@ import { doorMaker, vents } from './common.js';
 import * as plant from './plant.js';
 import * as station from './station.js';
 import * as deep from './deep.js';
+import * as sleepers from './sleepers.js';
 
 const C = P.C, U = -6, D = -13; // the hangar and the platforms; the bottom
 const ROCK = 0x7a6e60, BONE = 0xcdb98c, OR = 0xc8662a;
-const zones = { ...plant.zones, p: station.zones.p, b: station.zones.m, c: station.zones.c, i: station.zones.i, t: station.zones.t, u: deep.zones.a, o: deep.zones.o, e: deep.zones.h, n: deep.zones.n, g: deep.zones.c };
+const zones = { ...plant.zones, p: station.zones.p, b: station.zones.m, c: station.zones.c, i: station.zones.i, t: station.zones.t, u: deep.zones.a, o: deep.zones.o, e: deep.zones.h, n: deep.zones.n, g: deep.zones.c, q: sleepers.zone };
 /** which of the three old places a part belongs to: how it sounds, how the picture is made, what its people wear */
-const AREA = {}; for (const z of 'aswmhrk') AREA[z] = ['zone', z]; for (const [z, o] of ['pp', 'bm', 'cc', 'ii', 'tt']) AREA[z] = ['metro', o]; for (const [z, o] of ['ua', 'oo', 'eh', 'nn', 'gc']) AREA[z] = ['bones', o];
+const AREA = {}; for (const z of 'aswmhrk') AREA[z] = ['zone', z]; for (const [z, o] of ['pp', 'bm', 'cc', 'ii', 'tt']) AREA[z] = ['metro', o]; for (const [z, o] of ['ua', 'oo', 'eh', 'nn', 'gc', 'qo']) AREA[z] = ['bones', o];
 
 function build(F) {
   const K = F.kit = F.decor = new Kit(F), open = (id) => F.doors[id]?.open, box = (p, x0, z0, x1, z1) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1, is = (s) => (z) => s.includes(z);
   // ------------------------------------------------------------ what can be seen from where
-  const stair = (p) => box(p, 56, 3, 82, 17), slope = (p) => box(p, 76, 74, 108, 94), up = is('aswmh'), top = (z, p) => up(z) || (z === 'r' && stair(p)) || (z === 'k' && open(8) && slope(p)) || (z === 'c' && open(13) && box(p, 74, 94, 94, 128)), cold = (z, p) => z === 'r' || (z === 'k' && open(9)) || (z === 'h' && stair(p));
+  const stair = (p) => box(p, 56, 3, 82, 17), slope = (p) => box(p, 76, 74, 108, 94), up = is('aswmh'), shop = (p) => box(p, 5, 50, 27, 72), top = (z, p) => up(z) || (z === 'q' && open(27) && p.y > -8 && shop(p)) || (z === 'r' && stair(p)) || (z === 'k' && open(8) && slope(p)) || (z === 'c' && open(13) && box(p, 74, 94, 94, 128)), cold = (z, p) => z === 'r' || (z === 'k' && open(9)) || (z === 'h' && stair(p));
   const hangar = (z, p) => z === 'k' || (z === 'r' && open(9)) || (z === 'm' && open(8) && slope(p)) || (z === 't' && open(10));
   const hall = (z, p) => z === 'c' || ('ib'.includes(z)) || (z === 'p' && open(14)) || (z === 'm' && open(13) && box(p, 66, 78, 90, 96)) || (z === 't' && open(12)), rink = (z) => z === 'i' || (z === 'c' && (open(15) || open(16))), rails = (z, p) => z === 'p' || z === 'b' || (z === 'c' && open(14)) || (z === 't' && open(11)) || (z === 'u' && p.x > 66 /* bars: you see through them shut */), shed = (z, p) => z === 't' || (z === 'p' && open(11)) || (z === 'c' && open(12)) || (z === 'k' && open(10)) || (z === 'g' && open(17) && p.x > 62);
   const low = (z, p) => 'uoeng'.includes(z) || (z === 't' && open(17) && p.x < 112) || (z === 'p' && open(25) && p.x < 112);
   const A = frame(F, K, { id: 'plant', see: { over: top, cold, hangar, all: (z, p) => top(z, p) || cold(z, p) || hangar(z, p) } });
   const B = frame(F, K, { id: 'station', x: 30, z: 204, turn: 1, zones: { p: 'p', m: 'b', c: 'c', i: 'i', t: 't', mk: 'm' }, see: { hall, rink, station: rails, shed, between: (z, p) => rails(z, p) || shed(z, p), all: (z, p) => hall(z, p) || rink(z) || rails(z, p) || shed(z, p) || (z === 'm' && box(p, 66, 78, 90, 96)) } });
-  const E = frame(F, K, { id: 'deep', x: 9, y: D, z: 100, zones: { a: 'u', o: 'o', h: 'e', n: 'n', c: 'g' }, see: { all: low, low, well: (z, p) => 'uo'.includes(z) || (z === 'e' && open(22)) || (z === 'g' && open(21) && open(22)) || (z === 'p' && low(z, p)), lanes: (z) => 'uo'.includes(z) || (z === 'e' && open(18)) || (z === 'n' && open(19)), chapel: (z) => z === 'e' || (z === 'u' && open(22)) || (z === 'o' && open(18)) || (z === 'n' && open(24)) || (z === 'g' && open(21)), family: (z) => z === 'n' || (z === 'o' && open(19)) || (z === 'g' && open(20)) || (z === 'e' && open(24)), organ: (z, p) => z === 'g' || (z === 'e' && open(21)) || (z === 'n' && open(20)) || (z === 'u' && open(21) && open(22)) || (z === 't' && low(z, p)) } });
+  const E = frame(F, K, { id: 'deep', x: 9, y: D, z: 100, zones: { a: 'u', o: 'o', h: 'e', n: 'n', c: 'g' }, see: { all: low, low, well: (z, p) => 'uo'.includes(z) || (z === 'e' && open(22)) || (z === 'g' && open(21) && open(22)) || (z === 'p' && low(z, p)), lanes: (z) => 'uo'.includes(z) || (z === 'e' && open(18)) || (z === 'n' && open(19)), chapel: (z) => z === 'e' || (z === 'u' && open(22)) || (z === 'o' && open(18)) || (z === 'n' && open(24)) || (z === 'g' && open(21)), family: (z, p) => z === 'n' || (z === 'q' && open(28) && p.z > 106) || (z === 'o' && open(19)) || (z === 'g' && open(20)) || (z === 'e' && open(24)), organ: (z, p) => z === 'g' || (z === 'e' && open(21)) || (z === 'n' && open(20)) || (z === 'u' && open(21) && open(22)) || (z === 't' && low(z, p)) } });
   const X = frame(F, K, { id: 'ways', see: { wall: (z) => 'kt'.includes(z), down: (z, p) => z === 'g' || (z === 't' && p.x < 112), shaft: (z, p) => z === 'u' || (z === 'p' && p.x < 112), all: is('ktpgu') } });
-  ways(X); plant.build(A, F); station.build(B, F); deep.build(E, F);
+  const N = frame(F, K, { id: 'sleepers', y: D, see: { stair: (z, p) => (z === 'q' && p.z < 76) || (z === 'w' && open(27) && shop(p)), hall: (z, p) => z === 'q' && p.y < -7, beds: (z, p) => (z === 'q' && p.z > 84) || (z === 'n' && open(28) && p.z < 142) } });
+  sleepers.rooms(F); ways(X); sleepers.build(N, F); sleepers.doors(F, K); plant.build(A, F); station.build(B, F); deep.build(E, F);
   K.air({ n: 460, color: 0xffc890, fall: 0.02, box: 18, size: 3, drift: 0.7, wind: [0.08, 0.04] });
   F.bell = E.out(55.2, 0, 50.4); hush(F, K); K.done(); K.lampCones();
   const parts = [A, B, E]; F.revive = (g) => { for (const q of parts) q.revive?.(g); }; F.live = (dt, t, g) => { for (const q of parts) q.live?.(dt, t, g); };
@@ -106,8 +108,10 @@ const job = {
     trap([56.4, 0, 48], 2, F.siren, 750, 'Sound the horns, they follow it', 'Winding down', (S) => { call(S, S.x + 1.2, 0, S.z); g.audio.siren({ x: S.x, y: 6, z: S.z }, 13); });
     trap([65.6, 0, 153.4], 2.4, F.ice, 1000, 'Send the ice machine round', 'Cooling', (S) => { S.t = 24; S.cool = 90; S.i = 0; g.audio.bolt?.(); });
     trap([F.bell.x, D, F.bell.z], 1.9, F.ring, 750, 'Ring the bell, they come to it', 'The rope is still swinging', (S) => { call(S, F.bell.x, D, F.bell.z); g.audio.bell({ x: F.bell.x, y: D + 7, z: F.bell.z }); }, false);
+    sleepers.secret(J, F);
   },
-  reset(J) { for (const p of J.things || []) p.mesh.visible = true; for (const m of [...(J.fed || []), ...(J.set || [])]) m.visible = false; J.L.show = false; J.L.down = 0; },
+  shot(J, o, d, max) { J.hit?.(o, d, max); }, blast(J, p, r) { J.near?.(p, r); }, tick(J, dt, t) { if (J.hats) sleepers.secretTick(J, dt, t); },
+  reset(J) { sleepers.secretReset(J); for (const p of J.things || []) p.mesh.visible = true; for (const m of [...(J.fed || []), ...(J.set || [])]) m.visible = false; J.L.show = false; J.L.down = 0; },
   steps: [
     { id: 'power', goal: () => 'The big switch is in the turbine hall', power: (J) => J.go() },
     { id: 'jars', goal: (J) => `Find the jars of light: lanes, night market, cold rooms  ${J.s.n || 0} of 3` },

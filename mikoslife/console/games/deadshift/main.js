@@ -1,4 +1,5 @@
 // DEAD SHIFT — boot, state machine, render loop, KILLCAM integration.
+import { DEV } from './devsave.js'; // first of all, before anything reads the save
 import * as THREE from 'three';
 import { Killcam } from '../../shared/killcam.js';
 import { PS2Pipeline, INKS } from './ps2.js';
@@ -13,6 +14,7 @@ import { Service, KEEPSAKES } from './service.js';
 import { playEnding } from './film.js';
 import { dress, BUTTON, num } from './ui/craft.js';
 import { storeScreen } from './ui/store.js';
+import { createDev, openAll } from './dev.js';
 
 const KEY = 'limitless.deadshift.' + (new URLSearchParams(location.search).has('mute') ? 'test.' : ''); // a muted test keeps its own records
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(KEY + k)); return v ?? d; } catch (e) { return d; } };
@@ -28,7 +30,7 @@ if (!records.paid || typeof records.paid !== 'object') records.paid = {}; // rou
 const bestOn = (id) => records.maps[id] || 0, paidOn = (id) => records.paid[id] || 0;
 dress(); await document.fonts.load('40px Cut').catch(() => {});
 
-const service = new Service(records);
+const service = new Service(records); openAll(service, records);
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -50,13 +52,14 @@ function place(dt) {
 /** another place: the old one is handed back to the graphics card first */
 function loadMap(id) {
   const m = mapOf(id); if (game?.mapId === m.id) return; game?.dispose(); if (game) renderer.renderLists.dispose();
-  game = new Game({ audio, input, hud, tex, settings, service, map: m }); game.def = m; game.onGameOver = gameOver; game.onClockOut = clockOut;
+  game = new Game({ audio, input, hud, tex, settings, service, map: m }); game.def = m; game.dev = (d) => dev.feel(d); game.onGameOver = gameOver; game.onClockOut = clockOut;
   settings.map = m.id; area = ''; INKS[m.id in INKS ? m.id : Object.values(m.area)[0][0]].forEach((c, i) => document.documentElement.style.setProperty(`--ink${i}`, c)); document.body.dataset.map = m.id;
   game.camera.aspect = innerWidth / innerHeight; game.baseFov = settings.fov; game.camera.updateProjectionMatrix(); titleT = 0; place(0);
   pipe.warm([game.scene, game.camera], [game.weapons.scene, game.weapons.camera]);
 }
 const menu = new Menu(document.getElementById('menu'), input, audio);
 const kc = new Killcam(canvas, { seconds: 4, fps: 30, width: 480 });
+const dev = createDev({ get: () => game, renderer, act: { state: () => state, pause, resume, busy: () => ['killcam', 'ending'].includes(state), play: (id) => busy(() => { if (state !== 'title') { giveBack(); state = 'title'; game.reset(); } loadMap(id); startGame(); }, game.mapId !== id) } });
 const resumeEl = document.getElementById('resume');
 const loadingEl = document.getElementById('loading');
 
@@ -92,6 +95,7 @@ const settingsScreen = () => ({
     { label: 'Picture', get: picture, set: (v) => { Object.assign(settings, PICTURES[v]); applySettings(); }, options: Object.keys(PICTURES) },
     { label: 'Volume', get: get('vol'), set: set('vol'), step: 0.1, min: 0, max: 1, fmt: pct },
     { label: 'Music', get: get('music'), set: set('music'), step: 0.1, min: 0, max: 1, fmt: pct },
+    { label: 'Dev mode', get: () => DEV.on, set: (v) => DEV.set(v), fmt: (v) => v ? 'On' : 'Off', sub: () => (DEV.on ? 'On a copy of your save.<br><kbd>`</kbd> opens the panel.' : 'Everything open, on a copy of your save.') },
     { label: 'Back', quiet: true, action: () => menu.back() },
   ],
 });
@@ -152,6 +156,7 @@ function pauseScreen() {
       { label: 'Resume', action: resume },
       { label: 'Settings', action: () => menu.push(settingsScreen()) },
       { label: 'Controls', action: () => menu.push(controlsScreen()) },
+      ...(DEV.on ? [{ label: 'Dev panel', action: () => dev.toggle(true) }] : []),
       { label: 'Restart', action: startGame },
       { label: 'Quit to title', action: toTitle },
       { label: 'Leave game', action: quitToDashboard },
@@ -296,19 +301,19 @@ function look(dt) {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; // the first frame can carry a time from before the page was ready
-  input.update(dt);
+  input.update(dt); dev.count(now);
   game.inputEnabled = state === 'play';
 
   if (state !== 'title') { fade = 1; if (game.camera.view) game.camera.clearViewOffset(); }
-  if (state === 'title' || state === 'over') { menu.update(dt); if (state === 'title') titleCam(dt); }
-  else if (state === 'pause') menu.update(dt);
+  if (state === 'title' || state === 'over') { if (!dev.open) menu.update(dt); if (state === 'title') titleCam(dt); }
+  else if (state === 'pause') { if (!dev.open) menu.update(dt); }
   else if (state === 'resume') {
     if (input.padUsed && (input.pressed('ok') || input.pressed('pause'))) { state = 'play'; showResume(false); }
     resumeEl.querySelector('b').textContent = input.padUsed ? 'Press A to play' : 'Click to play';
   } else if (state === 'play') {
     if (input.pressed('pause')) pause();
     else {
-      game.update(dt);
+      if (!DEV.on || DEV.rate) game.update(dt * DEV.rate); else { game.player.update(dt, input, settings); game.dev(dt); game.lighting(dt, game.time); game.camera.updateMatrixWorld(); } // a stopped clock: only your eyes move
       const pk = game.pendingKillcam;
       if (pk && !game.over) { pk.delay -= dt; if (pk.delay <= 0) { game.pendingKillcam = null; startKillcam(pk); } }
     }
@@ -332,6 +337,7 @@ addEventListener('pointerdown', wake, { once: true });
 addEventListener('keydown', wake, { once: true });
 // the test hook: steps and draws by hand, for a tab nobody is looking at
 window.__t = window.__ds = {
+  dev, DEV,
   get game() { return game; }, pipe, settings, input, kc, service, records, menu, audio, hud, look, renderer, MAPS, loadMap, get state() { return state; }, set state(v) { state = v; },
   play(id) { if (id) loadMap(id); startGame(); state = 'play'; showResume(false); input.unlock(); }, killcam(k) { startKillcam(k); }, titleAt(i, f = 0.5) { state = 'title'; titleT = i + f; titleCam(0); fade = 1; look(1); pipe.render(game.scene, game.camera, null); },
   step(ms = 33, dt = 1 / 30) { const n = Math.max(1, Math.round(ms / 1000 / dt)); for (let i = 0; i < n; i++) { input.update(dt); game.inputEnabled = true; game.update(dt); fade = 1; look(dt); } this.draw(); return game.time; },

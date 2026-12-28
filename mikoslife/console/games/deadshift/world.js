@@ -57,8 +57,8 @@ export class World {
     for (const d of Object.values(L.doors)) {
       this.add({
         type: 'door', x: d.x, z: d.z, y: d.y || 0, r: 2.9, hx: d.hx || 0, hz: d.hz || 0, door: d,
-        prompt: () => d.open || L.locked || (d.needs && !L.openZones.has(d.needs)) ? null : d.text ? `${g.btnText('interact')} ${d.text}  ${g.freeDoor ? 'free' : d.cost}` : `${g.btnText('interact')} ${d.verb || 'Clear the door to'} the ${L.zoneNames(d.zones.filter((z) => !L.openZones.has(z)).slice(0, 1)) || 'next room'}  ${g.freeDoor ? 'free' : d.cost}`,
-        use: () => { if (d.open || L.locked || (d.needs && !L.openZones.has(d.needs))) return; if (g.freeDoor) { g.freeDoor = false; g.audio.buy(); } else if (!g.spend(d.cost)) return; L.openDoor(d.id); g.audio.doorOpen({ x: d.x, y: (d.y || 0) + 1.5, z: d.z }, d.how); g.stats.doors++; g.player.shake(0.15); },
+        prompt: () => d.open || d.hidden || L.locked || (d.needs && !L.openZones.has(d.needs)) ? null : d.text ? `${g.btnText('interact')} ${d.text}${d.cost ? `  ${g.freeDoor ? 'free' : d.cost}` : ''}` : `${g.btnText('interact')} ${d.verb || 'Clear the door to'} the ${L.zoneNames(d.zones.filter((z) => !L.openZones.has(z)).slice(0, 1)) || 'next room'}  ${g.freeDoor ? 'free' : d.cost}`,
+        use: () => { if (d.open || d.hidden || L.locked || (d.needs && !L.openZones.has(d.needs))) return; if (!d.cost); else if (g.freeDoor) { g.freeDoor = false; g.audio.buy(); } else if (!g.spend(d.cost)) return; L.openDoor(d.id); g.audio.doorOpen({ x: d.x, y: (d.y || 0) + 1.5, z: d.z }, d.how); g.stats.doors++; g.player.shake(0.15); },
       });
     }
     // ----- windows
@@ -75,7 +75,7 @@ export class World {
       if (o.type === 'perk') this.buildPerk(o);
       if (o.type === 'crate') this.crateSpots.push(o);
       if (o.type === 'upgrade') this.buildUpgrade(o);
-      if (L.def.reach) (this.far = this.far || []).push({ o, list: this.scene.children.slice(had).filter((q) => !q.isLight) });
+      if (L.def.reach || L.def.sight) (this.far = this.far || []).push({ o, list: this.scene.children.slice(had).filter((q) => !q.isLight) });
     }
     this.buildCrate();
   }
@@ -203,7 +203,7 @@ export class World {
     g.audio.musicBox(4.2);
     c.doll = c.uses > 3 && Math.random() < 0.18;
     // choose result now (excluding owned)
-    const pool = CRATE_POOL.filter(([id]) => !g.weapons.has(id) && !(g.weapons.lent && g.weapons.lent.id === id));
+    const pool = [...CRATE_POOL, ...(g.service?.d.seen.musicbox ? [['musicbox', 5]] : [])].filter(([id]) => !g.weapons.has(id) && !(g.weapons.lent && g.weapons.lent.id === id));
     let tot = pool.reduce((a, b) => a + b[1], 0), r = Math.random() * tot;
     c.result = pool[0][0];
     for (const [id, w] of pool) { if ((r -= w) <= 0) { c.result = id; break; } }
@@ -340,7 +340,20 @@ export class World {
     }
   }
 
+  /** what stands behind a wall is not drawn. a few are looked at each frame, from where you are and from where you will be in a moment */
+  look(dt) {
+    const L = this.far, P = this.game.camera.position, V = this.game.player.vel, d = this._d || (this._d = new THREE.Vector3()), e = this._e || (this._e = new THREE.Vector3());
+    for (let n = 0; n < 5; n++) {
+      const f = L[this.lk = ((this.lk || 0) + 1) % L.length], o = f.o, y = o.y || 0, fx = o.face?.x || 0, fz = o.face?.z || 0; let see = Math.hypot(o.x - P.x, o.z - P.z) < 9;
+      for (let k = 0; k < 16 && !see; k++) {
+        e.copy(P); if (k & 8) e.addScaledVector(V, 0.3); const s = k & 1 ? 1.1 : -1.1, u = k & 4 ? 1.1 : 0.35; d.set(o.x + fx * u + fz * s, y + (k & 2 ? 2.6 : 0.5), o.z + fz * u + fx * s).sub(e);
+        const far = d.length(); d.divideScalar(far); see = !this.L.raycast(e, d, far - 0.05, 9);
+      }
+      if (see) f.last = 0; else f.last = (f.last || 0) + dt * L.length / 5; const v = f.last < 0.4; if (v !== f.on) { f.on = v; for (const m of f.list) m.visible = v; }
+    }
+  }
   update(dt, t) {
+    if (this.L.def.sight && this.far) this.look(dt);
     this.updatePower(dt); this.updatePerks(dt, t); this.updateCrate(dt, t); this.updateUpgrade(dt, t); this.updatePowerups(dt, t);
   }
 

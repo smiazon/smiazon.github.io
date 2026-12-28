@@ -70,6 +70,7 @@ export class Game {
   /** how far everybody who is still coming has to walk. the ones left far behind, or on another floor, come in again nearer to you */
   gather(dt) {
     this.gatherT = (this.gatherT || 0) - dt; if (this.gatherT > 0) return; this.gatherT = 0.5; const L = this.level, P = this.player.pos; if (L.flowTo) return;
+    if (this.zombies.still) return;
     for (const z of this.zombies.list) { if (z.dead || z.outside || z.state === 'rise') { z.lostT = 0; continue; } const d = L.distAt(z.x, z.y, z.z), seen = Math.abs(z.y - P.y) < 5 && Math.hypot(z.x - P.x, z.z - P.z) < 40; z.lostT = d > 62 && !seen ? (z.lostT || 0) + 0.5 : 0; if (z.lostT > 3) { z.lostT = 0; this.zombies.recycle(z); } }
   }
   get night() { return !!this.service?.d.night && this.service.d.endings > 0; }
@@ -210,7 +211,7 @@ export class Game {
       const h = hits[i];
       const mult = h.part === 'head' ? def.head : h.part === 'limb' ? 0.8 : 1;
       if (def.burn) this.zombies.ignite(h.z, Math.max(def.dmg * 0.9, roundHealth(this.round.n) * 0.16) / (def.pellets || 1) ** 0.5, shotId);
-      this.damageZombie(h.z, def.dmg * mult * factor, h.part, { dir: d, shot: shotId, weapon: def }); if (def.word && !h.z.deflected) this.toys.letter(h.z, h.point, def, shotId);
+      this.damageZombie(h.z, def.dmg * mult * factor, h.part, { dir: d, shot: shotId, weapon: def }); if (def.word && !h.z.deflected) this.toys.letter(h.z, h.point, def, shotId); if (def.peg && !h.z.deflected) this.toys.peg(h.z, def, shotId);
       if (h.z.deflected) { this.fx.sparks(h.point, 6, d.clone().negate()); this.audio.clang(h.point, 0.35); end = h.point; stopped = true; break; }
       if (def.stagger && !h.z.dead && h.z.kind === 'dead' && h.z.state === 'move') { h.z.state = 'down'; h.z.st = 0.5; }
       if (def.push && h.z.kind === 'dead') { h.z.kx = d.x * def.push * 0.5; h.z.kz = d.z * def.push * 0.5; }
@@ -232,7 +233,7 @@ export class Game {
   damageZombie(z, dmg, part, src) {
     if (z.dead) return false;
     const killed = this.zombies.damage(z, dmg, part, src);
-    if (!killed && !z.deflected) this.addPoints(10);
+    if (z.line && !z.deflected && src.weapon) this.toys.share(z, dmg, src); if (!killed && !z.deflected) this.addPoints(10);
     if (killed && src.knife && this.keep === 'punch') this.player.hp = Math.min(this.player.maxHp, this.player.hp + 60);
     this.stats.hits++;
     this.hud.hitmarker(killed, part === 'head', z.deflected);
@@ -576,7 +577,7 @@ export class Game {
     this.time += dt; this.stats.time += dt;
     for (let i = this.timers.length - 1; i >= 0; i--) { const tm = this.timers[i]; tm.t -= dt; if (tm.t <= 0) { this.timers.splice(i, 1); tm.fn(); } }
     const P = this.player, inp = this.input;
-    P.update(dt, inp, this.settings);
+    P.update(dt, inp, this.settings); this.dev?.(dt);
     this.weapons.update(dt, inp, P);
     this.spotBusy = false;
     this.updateRound(dt);

@@ -101,6 +101,15 @@ WEAPONS.typist = { name: 'Typewriter', up: 'Strong Letter', cls: 'TYPE', auto: t
   spreadHip: 2.8, spreadAds: 0.6, recoil: { pitch: 0.7, yaw: 0.45, kick: 0.022, rot: 0.04 }, ads: 0.24, zoom: 1.25, move: 0.96, upg: { dmg: 155, mag: 52, reserve: 416, word: 1100 }, cost: 1700, sound: { crack: 0.03, body: 0.08, hi: 2400, lo: 260, thump: 150, vol: 0.4, toy: 'key' } };
 WEAPONS.glove = { name: 'Boxing Day', up: 'Second Round', cls: 'TOY', auto: false, rpm: 78, dmg: 850, head: 1, mag: 8, reserve: 80, reload: 2.2, punch: 6.4,
   spreadHip: 1, spreadAds: 0.2, recoil: { pitch: 1.8, yaw: 0.5, kick: 0.07, rot: 0.08 }, ads: 0.22, zoom: 1.08, move: 1.0, upg: { dmg: 2300, mag: 12, reserve: 120, punch: 8.4 }, sound: { ...TOY, toy: 'none' } };
+// and four from the bottom of the cupboard (toybox.js). the music box is never in the crate until somebody has found it
+WEAPONS.pipe = { name: 'Bubble Pipe', up: 'Bath Night', cls: 'TOY', auto: true, rpm: 170, dmg: 0, head: 1, mag: 12, reserve: 108, reload: 2.2, proj: { kind: 'bubble', speed: 10, r: 0.42, dmg: 380, part: 0.7, secs: 2.1 },
+  spreadHip: 4, spreadAds: 1.2, recoil: { pitch: 0.4, yaw: 0.5, kick: 0.02, rot: 0.04 }, ads: 0.24, zoom: 1.1, move: 1.0, upg: { mag: 20, reserve: 180, proj: { kind: 'bubble', speed: 13, r: 0.5, dmg: 1300, part: 1.2, secs: 1.8 } }, sound: { ...TOY, toy: 'blow' } };
+WEAPONS.pegs = { name: 'Washing Line', up: 'Monday Morning', cls: 'TOY', auto: false, rpm: 230, dmg: 70, head: 2.2, mag: 12, reserve: 120, reload: 2.2, peg: 4, snap: 520,
+  spreadHip: 1.8, spreadAds: 0.15, recoil: { pitch: 1.0, yaw: 0.5, kick: 0.04, rot: 0.06 }, ads: 0.22, zoom: 1.2, move: 1.0, upg: { dmg: 260, mag: 18, reserve: 180, peg: 7, snap: 1900 }, cost: 1500, sound: { ...TOY, toy: 'snap' } };
+WEAPONS.rod = { name: 'Fishing Rod', up: 'The Big One', cls: 'TOY', auto: false, rpm: 90, dmg: 700, head: 1, mag: 6, reserve: 48, reload: 2.4, hook: 24, hold: 3.4,
+  spreadHip: 0.8, spreadAds: 0.1, recoil: { pitch: 1.2, yaw: 0.6, kick: 0.05, rot: 0.1 }, ads: 0.24, zoom: 1.12, move: 1.0, upg: { dmg: 2200, mag: 9, reserve: 81, hook: 34, hold: 5 }, sound: { ...TOY, toy: 'none' } };
+WEAPONS.musicbox = { name: 'Music Box', up: 'The Last Waltz', cls: 'TOY', auto: false, rpm: 34, dmg: 0, head: 1, mag: 3, reserve: 18, reload: 2.8, waltz: 12, secs: 3.6, last: 900,
+  spreadHip: 1, spreadAds: 0.2, recoil: { pitch: 0.6, yaw: 0.4, kick: 0.02, rot: 0.05 }, ads: 0.26, zoom: 1.06, move: 0.98, upg: { mag: 5, reserve: 30, waltz: 16, secs: 3.2, last: 2600 }, sound: { ...TOY, toy: 'none' } };
 for (const [id, w] of Object.entries(WEAPONS)) w.id = id;
 
 /** The mangle's three pots of dye. Each one gives something and takes something. */
@@ -109,7 +118,7 @@ export const DIES = {
   ember: { name: 'Ember dye', line: 'sets them alight, softer hits', color: 0xffa020, css: '#ffb040', mod: (d) => ({ dmg: d.dmg * 0.75, burn: 1 }) },
   quick: { name: 'Feather dye', line: 'faster and deeper, shoots wide', color: 0x40e0c0, css: '#5ae8cc', mod: (d) => ({ dmg: d.dmg * 0.9, rpm: d.rpm * 1.35, mag: Math.ceil(d.mag * 1.5), reserve: Math.round(d.reserve * 1.3), spreadHip: d.spreadHip * 1.45, spreadAds: d.spreadAds * 1.6 + 0.2, recoil: { ...d.recoil, yaw: d.recoil.yaw * 1.4 } }) },
 };
-export const CRATE_POOL = [['stryzh', 9], ['falchion', 9], ['hound', 8], ['brakk', 8], ['kovac', 8], ['bastion', 7], ['elkhorn', 5], ['riveter', 6], ['lampiste', 7], ['fiddle', 7], ['twins', 7], ['bell', 7], ['brolly', 7], ['sweeper', 6], ['jack', 7], ['gumball', 7], ['record', 7], ['globe', 6], ['typist', 7], ['glove', 7], ['ondulator', 3], ['moth', 3]];
+export const CRATE_POOL = [['stryzh', 9], ['falchion', 9], ['hound', 8], ['brakk', 8], ['kovac', 8], ['bastion', 7], ['elkhorn', 5], ['riveter', 6], ['lampiste', 7], ['fiddle', 7], ['twins', 7], ['bell', 7], ['brolly', 7], ['sweeper', 6], ['jack', 7], ['gumball', 7], ['record', 7], ['globe', 6], ['typist', 7], ['glove', 7], ['pipe', 7], ['pegs', 7], ['rod', 7], ['ondulator', 3], ['moth', 3]];
 
 const _stats = {};
 /** effective stats for a weapon instance. upgraded: false, or the die it was struck with */
@@ -130,7 +139,7 @@ function mats() {
   M.wood = made('wood', { color: 0xb06a30, shininess: 34, specular: 0x5a3a20 }); M.pale = made('wood', { color: 0xd8a45c, shininess: 30, specular: 0x5a4020 }); M.dark = made('wood', { color: 0x6a3a22, shininess: 40, specular: 0x5a3a28 });
   M.poly = made('felt', { color: 0x34302e, shininess: 8, specular: 0x222222 }); M.tape = made('felt', { color: 0x1e1f22, shininess: 30, specular: 0x55585c }); M.white = made('felt', { color: 0xe4dac0, shininess: 8 }); M.red = made('felt', { color: 0xc23a2c, shininess: 10 });
   M.brass = steel({ color: 0xe0b048, emissive: 0x1c1200, specular: 0xffe8b0, shininess: 70 }); M.copper = steel({ color: 0xd07a44, emissive: 0x1c0a00, specular: 0xffd0a8, shininess: 60 });
-  M.paint = { kestrel: paint(0x3e5a66), kovac: paint(0x9a9e98), stryzh: paint(0xd89a2c), falchion: paint(0x54744a), elkhorn: paint(0x5a6068), hound: paint(0x9c2f28), brakk: paint(0x35597c), bastion: paint(0xd86a2a), riveter: paint(0x2f8a84), ondulator: paint(0xb8683a), lampiste: paint(0x3a5a4c), moth: paint(0x7a4460), fiddle: paint(0xa8542a), twins: paint(0xb89a5a), bell: paint(0xc89a40), brolly: paint(0x2a3448), sweeper: paint(0x5a7f7a), jack: paint(0x2f7a78), gumball: paint(0xb8322a), record: paint(0x7a4a2c), globe: paint(0x5a7f98), typist: paint(0x39484a), glove: paint(0xd0a048) };
+  M.paint = { kestrel: paint(0x3e5a66), kovac: paint(0x9a9e98), stryzh: paint(0xd89a2c), falchion: paint(0x54744a), elkhorn: paint(0x5a6068), hound: paint(0x9c2f28), brakk: paint(0x35597c), bastion: paint(0xd86a2a), riveter: paint(0x2f8a84), ondulator: paint(0xb8683a), lampiste: paint(0x3a5a4c), moth: paint(0x7a4460), fiddle: paint(0xa8542a), twins: paint(0xb89a5a), bell: paint(0xc89a40), brolly: paint(0x2a3448), sweeper: paint(0x5a7f7a), jack: paint(0x2f7a78), gumball: paint(0xb8322a), record: paint(0x7a4a2c), globe: paint(0x5a7f98), typist: paint(0x39484a), glove: paint(0xd0a048), pipe: paint(0x4a90a0), pegs: paint(0x5a7a94), rod: paint(0x3a6a52), musicbox: paint(0x7a2c44) };
   M.vinyl = made('clay', { color: 0x1a181c, shininess: 90, specular: 0xa0a0a8 }, { rough: '0.2' }); M.gum = [0xd8483a, 0xe8b03c, 0x4a9a8c, 0xe88aa0, 0xf0e4c4].map((c) => made('clay', { color: c, shininess: 80, specular: 0xaaaaaa })); M.pane = new THREE.MeshPhongMaterial({ color: 0xc8e8f0, transparent: true, opacity: 0.26, shininess: 120, specular: 0xffffff, depthWrite: false }); M.leather = made('clay', { color: 0xb42a24, shininess: 50, specular: 0x8a5a50 });
   M.shade = made('felt', { color: 0xf0c890, emissive: 0x5a3410, shininess: 6 }); M.lamp = new THREE.MeshBasicMaterial({ color: 0xffd878 }); M.jar = steel({ color: 0x9ac8b0, emissive: 0x1c3024, shininess: 90, specular: 0xffffff }); M.cloth2 = made('felt', { color: 0x46546c, shininess: 6 });
   M.glow = new THREE.MeshBasicMaterial({ color: 0x66ddff });
@@ -183,7 +192,7 @@ function cyl(g, mat, r, len, x, y, z, seg = 10, rx = Math.PI / 2) {
 }
 
 /** press every piece of one stuff together, so a gun costs a handful of draws. keep: parts that move on their own */
-function bake(g, keep = []) {
+export function bake(g, keep = []) {
   const by = new Map(), gone = []; g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), mx = new THREE.Matrix4();
   const walk = (o) => { if (keep.includes(o)) return; if (o.isMesh) { const L = by.get(o.material) || by.set(o.material, []).get(o.material); const q = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(mx.multiplyMatrices(inv, o.matrixWorld)); if (!q.attributes.aBox) edges(q, 'box', undefined, false); L.push(q); gone.push(o); } for (const c of [...o.children]) walk(c); };
   for (const c of [...g.children]) walk(c); for (const o of gone) o.removeFromParent();
@@ -439,6 +448,8 @@ export class WeaponSystem {
       const dir = fwd.clone().addScaledVector(right, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r).normalize();
       if (def.suck) g.toys.suck(origin, fwd, def, muzzleW, shotId);
       else if (def.punch) { g.toys.punch(origin, fwd, def, shotId); this.punchT = 0.001; this.punchFar = 1; }
+      else if (def.waltz) g.toys.waltz(origin, fwd, def, shotId);
+      else if (def.hook) g.toys.cast(origin, dir, def, shotId);
       else if (def.proj) for (let k = 0; k < (def.proj.n || 1); k++) g.launchProjectile(muzzleW, k ? dir.clone().addScaledVector(right, (k % 2 ? 1 : -1) * 0.16 * Math.ceil(k / 2)).addScaledVector(up, 0.05 * k).normalize() : dir, def, w.upgraded);
       else if (def.chain) g.fireChain(origin, dir, def, w.upgraded, muzzleW, shotId);
       else g.hitscan(origin, dir, def, w.upgraded, shotId, muzzleW, pellets > 1 ? 1 : (def.auto ? (w.mag % 2 === 0) : true));
@@ -455,14 +466,14 @@ export class WeaponSystem {
     this.flashT = 0.075; this.flashI = (this.flashI || 0) + 1; { const k = def.cls === 'TOY' ? 'pow' : def.cls === 'BELL' ? 'ring' : def.cls === 'FLAME' ? 'flame' : def.proj?.kind === 'moth' ? 'pow' : def.cls === 'WONDER' ? 'zap' : 'bang'; this.flashMat.map = this.pics[k][this.flashI % 3]; }
     if (this.shown?.twin) this.shown.muzzle.position.x *= -1; if (this.shown?.spin) this.spinV = 16; if (def.id === 'kovac' && this.shown?.mag) this.shown.mag.rotation.z += 1.047;
     if (!['WONDER', 'FLAME', 'TOY'].includes(def.cls) && this.shown) { const q = this.smokes[this.smokeI = (this.smokeI + 1) % 3]; this.shown.muzzle.getWorldPosition(q.m.position); q.t = 0; q.vx = (Math.random() - 0.5) * 0.12; q.m.visible = true; q.m.rotation.z = Math.random() * 6; }
-    if (def.suck || def.punch || def.proj?.kind === 'jack') this.flashT = 0; if (def.sound.toy === 'key') this.typed = (this.typed || 0) + 1;
+    if (def.suck || def.punch || def.waltz || def.hook || ['jack', 'bubble'].includes(def.proj?.kind)) this.flashT = 0; if (def.sound.toy === 'key') this.typed = (this.typed || 0) + 1;
     g.audio.gun(def, w.upgraded);
     if (def.cls !== 'TOY') g.muzzleLight(muzzleW, def.cls === 'WONDER' ? 0x66ddff : w.upgraded ? DIES[w.upgraded]?.color ?? 0xff4488 : 0xffb050);
     if (def.cls !== 'WONDER' && def.cls !== 'TOY') g.fx.puff(muzzleW, fwd, def.cls === 'SHOTGUN' || def.cls === 'LAUNCHER' ? 4 : 1);
     g.player.shake(rc.pitch * 0.02);
     g.input.rumble(Math.min(1, rc.pitch * 0.12), 0.4, 70);
     g.stats.shots += 1;
-    if (this.shown?.slide && !this.shown.spin && !this.shown.twin && def.cls !== 'SHOTGUN' && def.cls !== 'WONDER' && !this.shown.reach && !this.shown.carriage) { this.shown.slide.position.z = this.shown.slide.userData.home.z + 0.03; }
+    if (this.shown?.slide && !this.shown.spin && !this.shown.twin && def.cls !== 'SHOTGUN' && def.cls !== 'WONDER' && !this.shown.reach && !this.shown.carriage && !this.shown.still) { this.shown.slide.position.z = this.shown.slide.userData.home.z + 0.03; }
     if (!['WONDER', 'LAUNCHER', 'BOW', 'BELL', 'FLAME', 'TOY', 'TYPE'].includes(def.cls) && def.id !== 'kovac') this.ejectShell(def.cls === 'SHOTGUN' ? 0.6 : 0);
     if (def.cls === 'SHOTGUN') { this.pumpT = 0.001; }
     if (def.cls === 'LAUNCHER' && w.mag === 0) this.cool = 0.35;
@@ -487,7 +498,7 @@ export class WeaponSystem {
     s.v.set(1.2 + Math.random() * 0.6, 1.0 + Math.random() * 0.6, 0.3 + Math.random() * 0.3);
     s.m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
     if (delay) s.m.visible = false, s.pending = true;
-    this.game.audio.shell();
+    this.game.audio.shell(!!this.def?.pellets);
   }
   updateShells(dt) {
     for (const s of this.shells) {
@@ -616,7 +627,7 @@ export class WeaponSystem {
       this.pumpT += dt / 0.45;
       const k = Math.sin(Math.min(1, this.pumpT) * Math.PI);
       mdl.slide.position.z = mdl.slide.userData.home.z + k * 0.09;
-      if (this.pumpT > 0.3 && !this.pumped) { this.pumped = true; this.game.audio.bolt(); }
+      if (this.pumpT > 0.3 && !this.pumped) { this.pumped = true; this.game.audio.pump(); }
       if (this.pumpT >= 1) { this.pumpT = 0; this.pumped = false; }
     }
     // sway from look
@@ -682,6 +693,8 @@ export class WeaponSystem {
     if (mdl.reach) { let k = 0; if (this.punchT) { this.punchT += dt / 0.42; const u = Math.min(1, this.punchT); k = (u < 0.2 ? Math.sin(u / 0.2 * 1.571) : Math.max(0, 1 - (u - 0.26) / 0.74) ** 1.6 + Math.sin(u * 26) * 0.03 * (1 - u)) * (this.punchFar ?? 1); if (u < 0.26 && u >= 0.2) k = this.punchFar ?? 1; if (u >= 1) this.punchT = 0; } s.position.z = h.z - k * mdl.reach; mdl.arm.scale.set(1 - k * 0.45, 1 - k * 0.45, 0.16 + k * 0.84 * mdl.reach / mdl.span); }
     if (mdl.carriage) { const at = this.state === 'reload' ? Math.max(0, 1 - this.st / this.stDur * 2.2) * 32 : 32 - (w.mag / def.mag) * 32; this.cx = (this.cx ?? at) + (at - (this.cx ?? at)) * Math.min(1, dt * 30); s.position.x = h.x + 0.036 - this.cx / 32 * 0.072; }
     if (mdl.bag) { this.gulp = Math.max(0, (this.gulp || 0) - dt * 3); const full = this.game.toys.belly / def.full, on = this.cool > -0.08 ? 1 : 0; s.scale.set(1 + full * 0.4 + this.gulp * 0.22 + on * Math.sin(T * 50) * 0.025, 1 + full * 0.34 + this.gulp * 0.16, 1 + full * 0.12 + on * Math.cos(T * 43) * 0.02); }
+    if (mdl.puff) { this.pf = Math.max(0, (this.pf || 0) - dt * 5); if (this.cool > 0.2) this.pf = 1; s.scale.set(1 + this.pf * 0.16, 1 - this.pf * 0.3, 1 + this.pf * 0.16); }
+    if (mdl.reel) { const R = this.game.toys.reel; if (R) s.rotation.x += dt * (R.z ? 9 : -22); mdl.mag.visible = !R; }
     if (mdl.deck && mdl.mag) mdl.mag.rotation.y -= dt * (this.cool > 0 ? 14 : 3.4);
     if (mdl.flip) s.rotation.x = -Math.min(1.2, this.kick * 13);
     if (mdl.round && mdl.mag && this.state !== 'reload') mdl.mag.visible = w.mag > 0 && !(this.cool > 0.2 && def.rpm < 100);

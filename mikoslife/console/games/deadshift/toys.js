@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { ps2 } from './ps2.js';
 import { roundHealth } from './zombies.js';
+import { MORE, drawn } from './toybox.js';
 
 const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const GUM = [0xd8483a, 0xe8b03c, 0x4a9a8c, 0xe88aa0, 0xf0e4c4], ICE = [0.62, 0.95, 1.55], PINK = [1.5, 0.62, 0.86];
-const stuck = (z) => z.dead || z.ghost || z.state === 'rise' && z.y < z.gy - 0.8;
+const stuck = (z) => z.dead || z.ghost || z.state === 'aloft' || z.state === 'rise' && z.y < z.gy - 0.8;
 const tough = (z) => z.kind === 'boss' || z.kind === 'bruiser';
 
 /** the shapes and paints, made once and used by every map after that */
@@ -17,6 +18,7 @@ let _k; function kit() {
 }
 const put = (g, geo, mat, x, y, z, sx, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); g.add(m); return m; };
 const MAKE = {
+  bubble: () => drawn('bubble', 0.2),
   gum: (k) => new THREE.Mesh(k.ball, k.gum[Math.floor(Math.random() * k.gum.length)]),
   disc: (k) => { const g = new THREE.Group(); put(g, k.cyl, k.M.black, 0, 0, 0, 0.17, 0.012, 0.17); put(g, k.cyl, k.M.red, 0, 0, 0, 0.06, 0.016, 0.06); put(g, k.one, k.M.cream, 0.035, 0.009, 0, 0.03, 0.002, 0.012); return g; },
   globe: (k) => { const g = new THREE.Group(); put(g, k.sph, k.M.glass, 0, 0.05, 0, 0.1).renderOrder = 4; put(g, k.cyl, k.M.wood, 0, -0.05, 0, 0.075, 0.05, 0.075); put(g, k.sph, k.M.snow, 0, -0.01, 0, 0.075, 0.03, 0.075); put(g, k.one, k.M.red, 0, 0.035, 0, 0.05, 0.045, 0.045); put(g, k.cone, k.M.snow, 0, 0.08, 0, 0.045, 0.04, 0.045, 0, 0.785, 0); return g; },
@@ -29,8 +31,8 @@ const MAKE = {
 };
 
 export class Toys {
-  constructor(game) { this.game = game; this.list = []; this.flung = []; this.belly = 0; }
-  clear() { for (const t of this.list) this.game.scene.remove(t.m); this.list = []; this.flung = []; this.belly = 0; }
+  constructor(game) { this.game = game; this.list = []; this.flung = []; this.belly = 0; this.up = []; this.lines = []; this.reel = null; }
+  clear() { for (const t of this.list) this.game.scene.remove(t.m); this.list = []; this.flung = []; this.belly = 0; this.sweep(); }
   gone(i) { const t = this.list[i]; this.game.scene.remove(t.m); this.list.splice(i, 1); this.game.endShot(t.shot); }
 
   /** one of the dead is touched by something thrown. true if that was the end of them */
@@ -53,6 +55,7 @@ export class Toys {
       if (f.t <= 0) this.flung.splice(i, 1);
     }
     for (let i = this.list.length - 1; i >= 0; i--) { const t = this.list[i]; t.t += dt; this[t.kind](t, i, dt, L); }
+    this.more(dt);
   }
   /** one step through the air. returns what it met: { z } or { wall } */
   fly(t, dt, grav) {
@@ -97,8 +100,17 @@ export class Toys {
     if (z.kind === 'boss') return; if (z.kind === 'bruiser' || !['move', 'attack', 'down', 'tear', 'cold', 'fuse', 'scream', 'throw'].includes(z.state)) { this.paint(z, ICE); z.slow = 0.4; z.slowT = secs * 0.8; return; }
     if (z.state === 'tear' && z.win) z.win.tearer = null; z.fromTear = false; this.paint(z, ICE); z.state = 'cold'; z.st = 0; z.cold = secs; z.vx = z.vz = 0; z.slow = 1; z.slowT = 0;
   }
+  /** they hear the tune and there is nothing to be done about it. def: whose hands wound it (null: the big box), and then the last note finishes them */
+  dance(z, secs, def, shot) {
+    if (stuck(z) || z.outside) return false; if (tough(z) || !['move', 'attack', 'down', 'tear', 'dance', 'fuse', 'scream', 'throw'].includes(z.state)) { if (z.kind !== 'boss') { z.slow = 0.45; z.slowT = secs * 0.7; } return false; }
+    if (z.state === 'tear' && z.win) z.win.tearer = null; z.fromTear = false; if (z.crawler) { z.slow = 0.2; z.slowT = secs; return false; } if (z.state !== 'dance') { z.state = 'dance'; z.st = 0; } z.danceT = z.st + secs; z.danceDef = def; z.danceShot = shot; z.slow = 1; z.slowT = 0; return true;
+  }
+  waltzing(z, dt) {
+    const g = this.game; if (Math.random() < dt * 1.4) g.fx.card('note', A.set(z.x + (Math.random() - 0.5) * 0.6, z.y + 1.9, z.z), 0.26, 0.9, { v: B.set((Math.random() - 0.5) * 0.6, 0.9, 0).clone(), grow: 0.1 }); if (z.st < z.danceT) return;
+    z.state = 'move'; z.st = 0; z.pathT = 0; const d = z.danceDef; z.danceDef = null; if (!d) return; const at = A.set(z.x, z.y + 1.1, z.z).clone(); g.fx.card('pow', at, 1.1, 0.22); z.tune = true; this.hit(z, Math.max(d.last, roundHealth(g.round.n) * (d.last > 1000 ? 1.4 : 0.8)), 'body', B.set(0, 0, 1), d, z.danceShot, { shatter: true });
+  }
   /** what is left of somebody who was hit while frozen */
-  shatter(z) { const g = this.game, W = g.zombies, c = A.set(z.x, z.y + 1.1, z.z).clone(); for (const p of z.headless ? ['fore', 'thigh'] : ['head', 'fore', 'thigh']) g.fx.gib(c.clone().add(B.set((Math.random() - 0.5) * 0.4, Math.random() * 0.6, (Math.random() - 0.5) * 0.4)), W.piece(z, p), 4); for (let k = 0; k < 7; k++) g.fx.card('flake', B.copy(c).add(D.set((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 0.7)), 0.3, 0.6, { v: D.multiplyScalar(3).clone(), grow: 0.2 }); g.audio.toy('glass', c, 0.6); }
+  shatter(z) { const g = this.game, W = g.zombies, c = A.set(z.x, z.y + 1.1, z.z).clone(); for (const p of z.headless ? ['fore', 'thigh'] : ['head', 'fore', 'thigh']) g.fx.gib(c.clone().add(B.set((Math.random() - 0.5) * 0.4, Math.random() * 0.6, (Math.random() - 0.5) * 0.4)), W.piece(z, p), 4); for (let k = 0; k < 7; k++) g.fx.card(z.tune ? 'note' : 'flake', B.copy(c).add(D.set((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 0.7)), 0.3, 0.6, { v: D.multiplyScalar(3).clone(), grow: 0.2 }); g.audio.toy(z.tune ? 'peg' : 'glass', c, 0.6); }
 
   // ------------------------------------------------------------ jack in the box: they all want to see
   jack(t, i, dt) {
@@ -155,4 +167,5 @@ export class Toys {
     z.word = 0; g.audio.toy('ding', p); const at = A.set(z.x, z.y + 1.2, z.z).clone(); g.fx.card('pow', at, 2.4, 0.26); g.explode(at, 2.5, Math.max(def.word, roundHealth(g.round.n) * 0.7), shot, { small: true, noSelf: true });
   }
 }
+Object.assign(Toys.prototype, MORE);
 function L_sight(g, o, z) { return g.level.sight(o.x, o.y, o.z, z.x, z.y + (z.crawler ? 0.3 : 1.2), z.z); }

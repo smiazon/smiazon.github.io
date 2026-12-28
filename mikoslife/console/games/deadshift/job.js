@@ -15,8 +15,8 @@ export class Job extends Shift {
   objective() { const g = this.game; if (this.stay || (g.night && !this.busy)) return ''; if (!g.power && g.stats.doors === 0 && this.L.openZones.size === 1) return 'Clear a door. Points come from the dead'; const t = this.cur.goal?.(this) || ''; return this.holdT > 0 ? `${t}  ${Math.ceil(this.holdT)}` : t; }
   onPower() { this.cur.power?.(this); }
   onKill(z) { this.cur.kill?.(this, z); }
-  shot(o, d, max) { this.cur.shot?.(this, o, d, max); }
-  blast(p, r) { this.cur.blast?.(this, p, r); }
+  shot(o, d, max) { this.cur.shot?.(this, o, d, max); this.def.shot?.(this, o, d, max); }
+  blast(p, r) { this.cur.blast?.(this, p, r); this.def.blast?.(this, p, r); }
   roundStart(r) { this.cur.round?.(this, r); this.def.round?.(this, r); this.clockIn(r); }
 
   /** hold on for a while: they keep coming, whatever the round says. done() when it is over */

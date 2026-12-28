@@ -224,6 +224,8 @@ export class ZombieManager {
         case 'attack': this.updateAttack(z, dt, dist); break;
         case 'boss': g.boss?.think(z, dt, dx, dz, dist); break;
         case 'cold': z.vx = z.vz = 0; if (z.st > z.cold) { z.state = 'move'; z.st = 0; z.pathT = 0; g.toys.wash(z); } break; // inside a snow globe
+        case 'aloft': z.vx = z.vz = 0; g.toys.aloft(z, dt); break; // in a bubble, or on a hook
+        case 'dance': z.vx = z.vz = 0; g.toys.waltzing(z, dt); break; // somebody wound up the music
         case 'down': if (z.st > 1.5) { z.state = 'move'; z.st = 0; } break; // knocked over
         case 'shock':
           if (z.kind === 'boss' || z.kind === 'bruiser') { if (z.st > 0.7) { z.state = z.kind === 'boss' ? 'boss' : 'move'; z.st = 0; this.damage(z, z.maxHp * (z.kind === 'boss' ? 0.06 : 0.45), 'body', { shock: true, shot: z.shockShot }); } }
@@ -253,7 +255,7 @@ export class ZombieManager {
         z.farT = dist > (L.def.far || 34) ? z.farT + dt : 0;
         const cd = z.outside ? 1e9 : L.distAt(z.x, z.y, z.z);
         if (cd < z.lastD - 0.5) { z.lastD = cd; z.stuckT = 0; } else z.stuckT += dt;
-        if (z.farT > 12 || (z.stuckT > 14 && dist > (z.kind === 'chemist' || z.kind === 'soprano' ? 20 : 6))) this.recycle(z);
+        if (!this.still && (z.farT > 12 || (z.stuckT > 14 && dist > (z.kind === 'chemist' || z.kind === 'soprano' ? 20 : 6)))) this.recycle(z);
       }
       this.animate(z, dt, dist);
     }
@@ -398,7 +400,7 @@ export class ZombieManager {
     const mx = tx - z.x, mz = tz - z.z, md = Math.hypot(mx, mz);
     // walkers lurch: fast on one foot, nearly still on the other
     const lurch = z.gait === 'walk' && z.kind === 'dead' ? 0.72 + 0.56 * Math.abs(Math.sin(z.phase + z.lurch)) : 1;
-    const spd = z.speed * (L.def.pace || 1) * (z.slow || 1) * (1 - z.flinch * 0.85) * (g.round.speedMul || 1) * (this.rage > 0 && z.kind === 'dead' ? 1.45 : 1) * lurch;
+    const spd = z.speed * (this.still ? 0 : 1) * (L.def.pace || 1) * (z.slow || 1) * (1 - z.flinch * 0.85) * (g.round.speedMul || 1) * (this.rage > 0 && z.kind === 'dead' ? 1.45 : 1) * lurch;
     if (md > 0.05) {
       const step = Math.min(md, spd * dt);
       z.vx = mx / md * spd; z.vz = mz / md * spd;
@@ -503,7 +505,7 @@ export class ZombieManager {
     p.rig.flash = Math.max(0, z.flinch - 0.35);
     if (z.state === 'cold') { p.rig.flash = 0.42; p.root.position.set(z.x + (z.cold - z.st < 0.7 ? Math.sin(z.st * 60) * 0.012 : 0), z.y, z.z); this.boxes(z); return; } // held exactly as they were, and shaking just before it lets go
     // a pose is held until the next beat. fast ones still slide between, or nobody could hit them
-    if (!this.tick && z.posed === z.state) { if (speed > 1.6 || z.state === 'hop' || z.state === 'climb') { const k = Math.min(1, speed / 3 + (z.state === 'move' ? 0 : 1)), h = z.held; p.root.position.set(h.x + (z.x - h.x) * k, h.y + (z.y - h.y) * k, h.z + (z.z - h.z) * k); this.boxes(z); } return; }
+    if (!this.tick && z.posed === z.state) { if (speed > 1.6 || z.state === 'hop' || z.state === 'climb' || z.state === 'aloft') { const k = Math.min(1, speed / 3 + (z.state === 'move' ? 0 : 1)), h = z.held; p.root.position.set(h.x + (z.x - h.x) * k, h.y + (z.y - h.y) * k, h.z + (z.z - h.z) * k); this.boxes(z); } return; }
     z.posed = z.state; const H = z.held || (z.held = { x: 0, y: 0, z: 0 }); H.x = z.x; H.y = z.y; H.z = z.z;
     const ph = z.phase, s = Math.sin(ph), c = Math.cos(ph);
     p.root.position.set(z.x, z.y, z.z);
@@ -559,6 +561,9 @@ export class ZombieManager {
       if (z.state === 'down') { const f = z.st < 0.25 ? z.st / 0.25 : z.st > 1 ? Math.max(0, 1 - (z.st - 1) / 0.5) : 1; p.hips.position.y = 0.95 - f * 0.72; p.hips.rotation.x = -f * 1.4; L.hp.rotation.x = -0.6 * f; L.kn.rotation.x = 0.9 * f; AL.sh.rotation.x = AR.sh.rotation.x = -2.6 * f; }
       if (p.lamp) { const l = p.lamp.material.color; if (z.kind === 'bruiser') l.setRGB(1, 0.35 + 0.25 * Math.sin(z.phase + z.st * 6), 0.1); if (z.kind === 'stoker') { const k = z.state === 'fuse' ? 1 + Math.sin(z.st * 17) * 0.6 : 0.7 + 0.25 * Math.sin(z.st * 4); l.setRGB(k, k * 0.42, k * 0.08); p.lamp.scale.setScalar(z.state === 'fuse' ? 1 + z.st * 0.7 : 1); } if (z.kind === 'chemist') p.lamp.scale.y = z.special > 0 ? Math.max(0.2, 1 - z.special / 5) : 1; }
       if (z.state === 'hop') { const f = Math.min(1, z.st / z.hop.dur), k = Math.sin(f * Math.PI), sq = z.hop.squeeze && f < 0.5; p.torso.rotation.x = sq ? 1.2 * (1 - f * 2) + 0.2 : 0.45 * k; AL.sh.rotation.set(sq ? -2.7 : -1.6 - k, 0, 0.3); AR.sh.rotation.set(sq ? -2.5 : -1.4 - k, 0, -0.3); L.hp.rotation.x = -0.9 * k; L.kn.rotation.x = 1.3 * k; R.hp.rotation.x = -0.3 * k; R.kn.rotation.x = 0.9 * k; if (sq) p.hips.position.y = 0.5 + f * 0.9; }
+      if (z.state === 'aloft') { const q = z.st * 5 + z.id, a = Math.sin(q), b = Math.cos(q * 0.8), h = z.lift?.kind === 'hook'; p.root.rotation.y = z.yaw + (h ? 0 : z.st * 0.9); p.hips.position.y = 0.95; p.hips.rotation.set(h ? 0.25 : 0.3 + a * 0.25, 0, b * 0.24); p.torso.rotation.set(h ? -0.2 : 0.2, 0, a * 0.15); p.neck.rotation.set(h ? -0.6 : -0.2 + b * 0.2, 0, a * 0.2); AL.sh.rotation.set(-1.5 + a * 0.7, 0, 0.9 + b * 0.3); AR.sh.rotation.set(-1.5 - a * 0.7, 0, -0.9 + b * 0.3); AL.el.rotation.x = AR.el.rotation.x = -0.5; L.hp.rotation.x = -0.5 + a * 0.6; R.hp.rotation.x = -0.5 - a * 0.6; L.kn.rotation.x = 0.8 - a * 0.5; R.kn.rotation.x = 0.8 + a * 0.5; }
+      if (z.state === 'dance') { const q = z.st * 6.8 + (z.id % 7), a = Math.sin(q), u = Math.abs(Math.cos(q)), m = z.id % 3; p.root.rotation.y = z.yaw + z.st * (m === 1 ? -2.6 : 2.6) * (m === 2 ? 0 : 1) + (m === 2 ? a * 0.6 : 0); p.hips.position.y = 0.93 + u * 0.09; p.hips.rotation.set(0, 0, a * 0.12); p.torso.rotation.set(0.02, 0, -a * 0.2); p.neck.rotation.set(-0.1, 0, a * 0.32); L.hp.rotation.x = -Math.max(0, a) * 0.8; L.kn.rotation.x = Math.max(0, a) * 1.3; R.hp.rotation.x = -Math.max(0, -a) * 0.8; R.kn.rotation.x = Math.max(0, -a) * 1.3; // each has one step they know
+        if (m === 0) { AL.sh.rotation.set(-1.5, 0, 0.9); AR.sh.rotation.set(-1.2, 0, 0.2); AL.el.rotation.x = -0.2; AR.el.rotation.x = -1.3; } else if (m === 1) { AL.sh.rotation.set(-2.9, 0, 0.4 + a * 0.3); AR.sh.rotation.set(-2.9, 0, -0.4 + a * 0.3); AL.el.rotation.x = AR.el.rotation.x = -0.4; } else { AL.sh.rotation.set(-0.6 - a * 0.9, 0, 0.5); AR.sh.rotation.set(-0.6 + a * 0.9, 0, -0.5); AL.el.rotation.x = AR.el.rotation.x = -1.4; } }
       if (z.state === 'rise') { AL.sh.rotation.x = AR.sh.rotation.x = -2.8 + Math.sin(z.st * 8) * 0.3; }
     }
     if (z.state === 'tear') {

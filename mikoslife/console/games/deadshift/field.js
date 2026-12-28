@@ -64,12 +64,12 @@ export class Field extends Level {
   }
 
   /** ray against every shape on its way. {t, normal} or null */
-  raycast(o, d, maxT = 120) {
+  raycast(o, d, maxT = 120, tall = 0) { // tall: only what is at least this high counts
     let bx = Math.floor(o.x / B) + 1, bz = Math.floor(o.z / B) + 1; const stamp = ++this.stampN, sx = d.x > 0 ? 1 : -1, sz = d.z > 0 ? 1 : -1, big = 1e9;
     const tdx = Math.abs(d.x) > 1e-9 ? B / Math.abs(d.x) : big, tdz = Math.abs(d.z) > 1e-9 ? B / Math.abs(d.z) : big;
     let tx = Math.abs(d.x) > 1e-9 ? ((d.x > 0 ? bx * B : (bx - 1) * B) - o.x) / d.x : big, tz = Math.abs(d.z) > 1e-9 ? ((d.z > 0 ? bz * B : (bz - 1) * B) - o.z) / d.z : big, best = maxT, hs = null; const n = [0, 0, 0], q = [0, 0, 0];
     for (let i = 0; i < 260; i++) {
-      if (bx >= 0 && bz >= 0 && bx < this.bw && bz < this.bd) for (const s of this.hash[bz * this.bw + bx]) { if (s.stamp === stamp) continue; s.stamp = stamp; if (s.off || s.body) continue; const t = this._ray(s, o, d, best, q); if (t !== null) { best = t; hs = s; n[0] = q[0]; n[1] = q[1]; n[2] = q[2]; } }
+      if (bx >= 0 && bz >= 0 && bx < this.bw && bz < this.bd) for (const s of this.hash[bz * this.bw + bx]) { if (s.stamp === stamp) continue; s.stamp = stamp; if (s.off || s.body || (tall && s.y1 - s.y0 < tall)) continue; const t = this._ray(s, o, d, best, q); if (t !== null) { best = t; hs = s; n[0] = q[0]; n[1] = q[1]; n[2] = q[2]; } }
       const t = Math.min(tx, tz); if (t >= best) break; if (tx < tz) { bx += sx; tx += tdx; } else { bz += sz; tz += tdz; }
     }
     return hs ? { t: best, normal: new THREE.Vector3(n[0], n[1], n[2]), solid: hs } : null;

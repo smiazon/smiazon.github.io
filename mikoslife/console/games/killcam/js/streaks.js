@@ -1,4 +1,5 @@
 // Streaks: what you get for staying up. None of them kills anyone for you. They show, warn, fool, mend or shine, and the last one ends the match.
+import { free } from './free.js';
 import * as THREE from 'three';
 import { DEV } from './devsave.js';
 import { STREAKS, PERKS, powers } from './loadout.js';
@@ -90,7 +91,7 @@ export function createStreaks(g) {
       if (T.sniff > 0) sniff(dt, now); if (T.copy > 0) run(dt); if (T.flock > 0) flock(dt, now); if (drop) box(dt); if (halo && T.aura > 0) { halo.visible = !player.dead; halo.position.set(player.pos.x, player.pos.y + 0.03, player.pos.z); halo.rotation.z += dt * 0.6; halo.material.opacity = Math.min(1, T.aura) * 0.3; }
       let k = 0; for (const w of M.bots) { const s = pins[k++], on = w.alive && w.markT > now; s.visible = on; if (on) { const d = w.pos.distanceTo(player.pos); s.position.set(w.pos.x, w.pos.y + 2.15 + d * 0.012, w.pos.z); s.scale.setScalar(0.24 + d * 0.021); } }
     },
-    dispose() { scene.remove(root); root.traverse((o) => { if (o.isMesh && o.geometry.dispose && !o.isSkinnedMesh) o.geometry.dispose(); }); g.aura(false); g.tape(false); },
+    dispose() { scene.remove(root); free(root, false); g.aura(false); g.tape(false); },
   };
   function ended(k) { if (k === 'aura') { g.aura(false); mix(); if (halo) halo.visible = false; } if (k === 'sniff') { fx.puff(miko.pos.clone().setY(miko.pos.y + 0.4), new THREE.Color('#e8c39a'), 9); miko.group.visible = false; } if (k === 'copy') copies.forEach((w) => { if (w.alive) fx.puff(w.pos.clone().setY(w.pos.y + 1), col, 10); w.alive = false; w.mesh.visible = false; w.down = null; }); if (k === 'flock') birds.forEach((b) => { if (b.m.visible) fx.puff(b.m.position.clone(), col, 5); b.m.visible = false; }); }
 

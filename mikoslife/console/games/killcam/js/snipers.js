@@ -23,10 +23,11 @@ export const LEVELS = [
 export const KINDS = { ffa: { name: 'Free for all', limit: 15, time: 300 }, team: { name: 'Teams, 6v6', limit: 75, time: 600 } };
 const COLS = ['#ff7a45', '#58c7d8', '#f3c13c', '#d9548e', '#8fcf5b', '#9d7bf0', '#f2efe6'], SIDES = ['#4fc3e8', '#ff6b4a'], TOY = { TEAM: ['#6fbf5c', '#e2b56c'], ffa: PLASTIC.mixed }; let TEAM = SIDES; // in the flat everyone is a moulded toy: green against tan, or a colour each
 
+let glintT = null; // the light off a scope: one picture for everybody
 export function buildBot(col, toy = false) {
   const a = thinly(() => buildAvatar(col, { gun: 'mural', look: LOOKBOOK[(buildBot.n = ((buildBot.n ?? -1) + 1) % LOOKBOOK.length)], bake: true, toy })); a.userData.board.removeFromParent();
-  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.18, 'rgba(255,255,255,.9)'); g.addColorStop(0.4, 'rgba(255,240,210,.25)'); g.addColorStop(1, 'rgba(255,240,210,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.fillStyle = 'rgba(255,255,255,.8)'; x.fillRect(0, 31, 64, 2); x.fillRect(31, 0, 2, 64);
-  const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); gl.position.set(0.1, 1.55, -0.45); gl.visible = false; a.add(gl); a.userData.glint = gl;
+  if (!glintT) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.18, 'rgba(255,255,255,.9)'); g.addColorStop(0.4, 'rgba(255,240,210,.25)'); g.addColorStop(1, 'rgba(255,240,210,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.fillStyle = 'rgba(255,255,255,.8)'; x.fillRect(0, 31, 64, 2); x.fillRect(31, 0, 2, 64); glintT = new THREE.CanvasTexture(c); }
+  const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); gl.position.set(0.1, 1.55, -0.45); gl.visible = false; a.add(gl); a.userData.glint = gl;
   return a;
 }
 /** stand a bot up at pos. w.open carries pitch and what its legs are doing */

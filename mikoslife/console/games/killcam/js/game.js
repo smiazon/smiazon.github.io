@@ -1,4 +1,5 @@
 // KILLCAM: the match itself. Movement, rifles, the things that watch you, scoring, and the recorder behind every killcam.
+import { free } from './free.js';
 import * as THREE from 'three';
 import { medal, gunMark, askClimb } from './hud.js';
 import { MAPS, WEAPONS, MIXTAPES, BOTS, BOT_CHAT } from './data.js';
@@ -175,7 +176,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     palette.setAnchor(id === 'lot' ? MAPS.find((m) => m.id === world.theme).hue : map.hue);
     fx.clear(); fx.clearPaint();
     // tapes hidden in this yard
-    tapesG.clear();
+    tapesG.children.forEach((q) => free(q)); tapesG.clear();
     world.layout.tapes.forEach((p, i) => {
       const g = new THREE.Group(), have = (profile.tapes || []).includes(id + i);
       const m = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, ...o });
@@ -213,7 +214,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   const RADIUS = { watcher: 0.9, shutter: 0.92, twin: 0.76, courier: 0.72, far: 1.5, director: 0, bot: 0.5 };
   const COOL2 = new THREE.Color('#fff0c8');
   function setTargets(kinds) {
-    targets.forEach((w) => { if (w.mesh.userData.wreck) w.mesh.userData.wreck.dispose(); scene.remove(w.mesh); w.mesh.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); });
+    targets.forEach((w) => { if (w.mesh.userData.wreck) w.mesh.userData.wreck.dispose(); scene.remove(w.mesh); free(w.mesh, false); });
     let tw = null;
     targets = kinds.map((k, i) => {
       const kind = typeof k === 'string' ? k : k.kind, col = k.col ? new THREE.Color(k.col) : colFor(kind), mesh = kind === 'bot' ? buildBot(k.col || '#e2683f', isBone(world) ? 'bone' : !!world && world.id === 'flat') : buildTarget(kind, col, palette.color(0, 0.8, 0.6));
@@ -298,15 +299,15 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   const slotIds = (tape) => (tape === 'throws' ? ['rose', 'vinyl'] : tape === 'own' ? (profile.custom && profile.custom.length === 3 ? profile.custom : ['mural', 'echo', 'vinyl']) : (MIXTAPES.find((t) => t.id === tape) || MIXTAPES[0]).slots);
   function dress() {
     const accent = `#${palette.color(0, 0.72, 0.6).getHexString()}`, wrap = profile.wrap || 'plain', sleeve = `#${palette.color(0, 0.4, 0.36).getHexString()}`;
-    for (const m of [...vmModels, spare]) if (m) { m.removeFromParent(); stripArms(m, vmScene); }
+    for (const m of [...vmModels, spare]) if (m) { m.removeFromParent(); stripArms(m, vmScene); free(m, false); }
     const plastic = world && world.id === 'flat' ? (lastOpts && lastOpts.match && lastOpts.match.kind === 'team' ? '#4f9440' : '#8cbf3a') : null, toy = plastic && Object.fromEntries(['skin', 'top', 'trim', 'legs', 'boot', 'glove', 'gear', 'strap', 'head', 'white', 'hair', 'metal'].map((k) => [k, plastic]));
     const bone = isBone(world), cloth = toy || { top: accent, trim: bone ? BONE : YOU.c.trim, skin: bone ? BONE : YOU.c.skin };
     vmModels = slots.map((s) => { const m = buildWeapon(s.id, accent, wrap, { hands: true, sleeve: toy || (bone ? { top: accent, skin: BONE, glove: BONE } : sleeve), fit: s.fit }); dressArms(m, vmScene, cloth); m.visible = false; (m.userData.rig ? vmScene : vmRoot).add(m); return m; }); // the two with moves of their own are placed by moves.js, the rest by vmRoot
     spare = slots.some((q) => q.id === 'needle') ? null : buildWeapon('needle', accent, wrap, { hands: true, sleeve: toy || (bone ? { top: accent, skin: BONE, glove: BONE } : sleeve) }); if (spare) { dressArms(spare, vmScene, cloth); spare.visible = false; vmScene.add(spare); } // the knife is always on you
-    if (body) scene.remove(body); body = buildBody(accent, wrap, bone ? 'bone' : toy); scene.add(body);
-    if (vmBoard) vmScene.remove(vmBoard);
+    if (body) { scene.remove(body); free(body, false); } body = buildBody(accent, wrap, bone ? 'bone' : toy); scene.add(body);
+    if (vmBoard) { vmScene.remove(vmBoard); free(vmBoard, false); }
     vmBoard = buildBoardVM(accent, wrap); vmBoard.visible = false; vmScene.add(vmBoard);
-    if (avatar) scene.remove(avatar);
+    if (avatar) { scene.remove(avatar); free(avatar, false); }
     avatar = buildAvatar(accent, { wrap, gun: slots[0].id, toy: isBone(world) ? 'bone' : !!world && world.id === 'flat' }); if (world && world.id === 'flat') toyed(avatar, plastic === '#4f9440' ? '#6fbf5c' : plastic); avatar.visible = false; scene.add(avatar);
   }
   function equip(ids) { // names of guns, or a class with what is bolted on

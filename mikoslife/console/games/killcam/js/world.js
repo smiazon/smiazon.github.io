@@ -1,4 +1,5 @@
 // Builds a yard: painted sky, skyline, ground, solids, lamps and everything that sways.
+import { free } from './free.js';
 import { YARDS, OWN } from './yards.js';
 import * as THREE from 'three';
 import { press, plates, INK } from './comic.js';
@@ -345,6 +346,6 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
     // x, z in metres per second; the flags and everything loose lean with it
     setWind(x, z) { const s = Math.hypot(x, z); wave.value = Math.min(1, s / 9); windU.value.set(x, z); flags.forEach((f) => { f.rotation.y = s > 0.1 ? Math.atan2(-z, x) : 0.6; }); },
     update(t) { for (const f of anim) f(t); },
-    dispose() { envRT.dispose(); group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } } if (o.isInstancedMesh) o.dispose(); if (o.isLight && o.shadow && o.shadow.map) o.shadow.map.dispose(); }); skyTex.dispose(); void glowMats; },
+    dispose() { envRT.dispose(); free(group); skyTex.dispose(); void glowMats; },
   };
 }

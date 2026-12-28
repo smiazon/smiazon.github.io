@@ -1,4 +1,5 @@
 // MARROW SPRING: the flow of the game. Title, the climb, pause, the replays, the photograph at the top.
+import { DEV } from './devsave.js';
 import { Killcam } from '../../../shared/killcam.js';
 import { World, ZONES, zoneIndexAt, regionAt, PX_PER_M, SUMMIT_H, HEART_H } from './level.js';
 import { Player, MAX_LEAN, ECHO_DELAY, BONES, BONE_IDS } from './player.js';
@@ -8,6 +9,7 @@ import { UI } from './ui.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { Trace } from './trace.js';
+import { createDev } from './dev.js';
 import { clamp, lerp, fmtTime } from './util.js';
 
 const TEST = /[?&]mute/.test(location.search), KEY = TEST ? 'limitless.marrow.test.' : 'limitless.marrow.'; // tests never touch a real save
@@ -78,7 +80,7 @@ function tryRecall() {
   if (!canRecall()) { sound.denied(); toast(S.memory ? 'That bell is spent' : 'Ring a bell first', 1.8); return; }
   const b = world.bells[S.memory.id]; S.memory.used = true; S.run.returns++; V.spray(player.x, player.y, 26, { v: 6 }); player.reset(b.standX, -b.standH); player.lastGroundH = b.standH; if (!pure()) S.charges = 3; world.mendCracks(); sound.recall(); V.hit(1); V.ring(player.x, player.y, 110, { a1: 1, b1: 0, flat: 1 }); if (pure()) toast('The bell is spent', 2); V.follow(S, 0, true); V.rbOn = false; b.swingV += 4;
 }
-function wear(id) { player.wear(id); S.run.bone = id; S.pulse++; sound.bone(); V.spray(player.x, player.y, 12, { v: 3 }); }
+function wear(id) { if (!S.run) return; player.wear(id); S.run.bone = id; S.pulse++; sound.bone(); V.spray(player.x, player.y, 12, { v: 3 }); }
 function swapBone() {
   if (pure()) { if (S.found.length) toast('Bare bones: only your own', 1.8); return; } if (!S.found.length || player.crumpled) { sound.denied(); return; }
   const o = [null, ...BONE_IDS.filter((b) => S.found.includes(b))], n = o[(o.indexOf(player.bone) + 1) % o.length]; wear(n); toast(n ? `${BONES[n].name}. ${S.fill(BONES[n].gives)}` : 'Your own bones', 2.6);
@@ -147,20 +149,22 @@ function keepPhoto() { const c = document.createElement('canvas'), w = 960; c.wi
 
 // ------------------------------------------------------------------ menus
 const go = (m) => () => (store.get('run', null) ? (S.confirm = { text: 'Leave your saved climb?', act: () => newRun(m), sel: 1 }) : newRun(m));
-const soundItem = () => ({ label: S.sound ? 'Sound on' : 'Sound off', act: () => { S.sound = settings.sound = !S.sound; store.set('settings', settings); sound.setEnabled(S.sound); } }), ctl = () => ({ label: 'Controls', act: () => { S.back = S.mode; S.mode = 'controls'; } });
+const soundItem = () => ({ label: S.sound ? 'Sound on' : 'Sound off', act: () => { S.sound = settings.sound = !S.sound; store.set('settings', settings); sound.setEnabled(S.sound); } }), ctl = () => ({ label: 'Controls', act: () => { S.back = S.mode; S.mode = 'controls'; } }),
+  setting = () => ({ label: 'Settings', act: () => { S.back = S.mode; S.mode = 'settings'; S.menu = 0; } });
 function items() {
-  if (S.mode === 'title') { const sv = store.get('run', null), L = []; if (sv) L.push({ label: `Continue, ${Math.max(0, Math.round(sv.h / PX_PER_M))} m`, act: continueRun }); L.push({ label: 'New climb', act: () => { S.mode = 'pick'; S.back = 'title'; S.menu = 0; } }); if (store.get('photo', null)) L.push({ label: 'Photograph', act: () => { photo.src = store.get('photo', ''); photo.style.display = 'block'; } }); L.push(ctl(), soundItem(), { label: 'Leave game', act: leave }); return L; }
+  if (S.mode === 'title') { const sv = store.get('run', null), L = []; if (sv) L.push({ label: `Continue, ${Math.max(0, Math.round(sv.h / PX_PER_M))} m`, act: continueRun }); L.push({ label: 'New climb', act: () => { S.mode = 'pick'; S.back = 'title'; S.menu = 0; } }); if (store.get('photo', null)) L.push({ label: 'Photograph', act: () => { photo.src = store.get('photo', ''); photo.style.display = 'block'; } }); L.push(ctl(), setting(), { label: 'Leave game', act: leave }); return L; }
+  if (S.mode === 'settings') return [soundItem(), { label: DEV.on ? 'Dev mode on' : 'Dev mode off', note: DEV.on ? 'Your real climb is safe' : 'Plays on a copy of your climb', act: () => { saveRun(true); DEV.set(!DEV.on); } }, { label: 'Back', act: backOne }];
   if (S.mode === 'pick') { const b = (m) => (S.best[m] ? ` Best ${fmtTime(S.best[m].time)}` : ''); return [{ label: MODES.long.name, note: MODES.long.note + b('long'), act: go('long') }, { label: MODES.bare.name, note: MODES.bare.note + b('bare'), act: go('bare') }, { label: 'Back', act: backOne }]; }
-  if (S.mode === 'pause') return [{ label: 'Resume', act: resume }, { label: 'Back to the bell', act: () => { resume(); tryRecall(); }, dim: !canRecall() }, ctl(), soundItem(), { label: 'Start over', act: () => { S.confirm = { text: 'Start again from the ground?', act: () => newRun(S.run.mode), sel: 1 }; } }, { label: 'Save and quit', act: toTitle }];
+  if (S.mode === 'pause') return [{ label: 'Resume', act: resume }, { label: 'Back to the bell', act: () => { resume(); tryRecall(); }, dim: !canRecall() }, ...(DEV.on ? [{ label: 'Dev panel', act: () => dev.toggle(true) }] : []), ctl(), setting(), { label: 'Start over', act: () => { S.confirm = { text: 'Start again from the ground?', act: () => newRun(S.run.mode), sel: 1 }; } }, { label: 'Save and quit', act: toTitle }];
   if (S.mode === 'ending' && S.ending.kind === 'gate') return [{ label: 'Through the gate', act: through }, { label: 'Rest here', act: rest }]; return [{ label: 'Rest', act: rest }];
 }
-function backOne() { if (S.mode === 'pick') { S.mode = 'title'; S.menu = 0; } else if (S.mode === 'controls') { S.mode = S.back; S.menu = 0; } else if (S.mode === 'pause') resume(); }
+function backOne() { if (S.mode === 'pick') { S.mode = 'title'; S.menu = 0; } else if (S.mode === 'controls' || S.mode === 'settings') { S.mode = S.back; S.menu = 0; } else if (S.mode === 'pause') resume(); }
 function menu(L) {
   const m = input.mouse, over = ui.hover(m.x, m.y), moved = performance.now() - m.moved < 60;
   if (photo.style.display === 'block') { if (input.ok() || input.back() || m.hit) { photo.style.display = 'none'; sound.ui('back'); } return; }
   if (S.confirm) { const c = S.confirm; if (input.side() || input.up() || input.downM()) { c.sel = 1 - c.sel; sound.ui('move'); } if (input.back()) { S.confirm = null; sound.ui('back'); return; } if (over != null && moved) c.sel = over; if (input.ok() || (m.hit && over != null)) { if (m.hit && over != null) c.sel = over; sound.ui(c.sel ? 'back' : 'ok'); S.confirm = null; if (!c.sel) c.act(); } return; }
   if (S.mode === 'controls') { if (input.back() || input.ok() || m.hit) { backOne(); sound.ui('back'); } return; }
-  if (input.back() && (S.mode === 'pick' || S.mode === 'pause')) { backOne(); sound.ui('back'); return; }
+  if (input.back() && (S.mode === 'pick' || S.mode === 'pause' || S.mode === 'settings')) { backOne(); sound.ui('back'); return; }
   if (input.up()) { S.menu = (S.menu + L.length - 1) % L.length; sound.ui('move'); } if (input.downM()) { S.menu = (S.menu + 1) % L.length; sound.ui('move'); } if (over != null && moved && over !== S.menu && L[over]) { S.menu = over; sound.ui('move'); } S.menu = clamp(S.menu, 0, L.length - 1);
   if (input.ok() || (m.hit && L[over])) { if (m.hit && L[over]) S.menu = over; const it = L[S.menu]; if (it.dim) { sound.denied(); return; } sound.ui('ok'); it.act(); }
 }
@@ -175,6 +179,7 @@ const NOT = { dir: 0, aim: null, charge: false, kick: false };
 function play(dt) {
   if (input.pause()) { pause(); sound.ui('ok'); return; } if (input.echo()) tryEcho(); if (input.recall()) tryRecall(); if (input.swap()) swapBone(); if (!input.coil()) S.lock = false;
   acc += dt; let n = 0; pinp.dir = input.dir(); pinp.aim = input.ax[0] && !pinp.dir ? -input.ax[0] * MAX_LEAN : null; pinp.charge = input.coil() && !S.lock; pinp.kick = input.kick();
+  if (dev.before(dt)) { acc = 0; S.simTime += dt; player.time += dt; }
   while (acc >= STEP && n < 14) { const q = fake ? fake.step(STEP) : pinp; player.step(STEP, q); pinp.kick = false; acc -= STEP; n++; S.simTime += STEP; } if (n >= 14) acc = 0;
   const run = S.run; run.time += dt; if (!run.summited && !run.noGhost) trace.push(run.time, player.x, player.h, player.th); S.rivalPose = S.rival && !run.summited ? S.rival.trace.at(run.time, S._rp || (S._rp = {})) : null;
   player.updateRig(dt); world.updateCrystals(dt, (c) => { sound.shatter(); V.spray(c.x, c.y, 20, { v: 4, g: 12, w: 2 }); }); world.updateCracks(dt, (p) => { sound.crumble(); V.spray((p.x1 + p.x2) / 2, -p.top + 30, 22, { v: 3, g: 12, w: (p.x2 - p.x1) / 50, a1: 1, b1: 0.99 }); }, () => sound.mend()); events(); if (S.mode !== 'play') return; touches(dt);
@@ -187,16 +192,17 @@ function play(dt) {
 const gap = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
 function tick(dt, now) {
   S.time += dt; S.device = input.device; S.night = V.night;
-  if (S.mode === 'title' || S.mode === 'pick' || (S.mode === 'controls' && S.back === 'title')) { title(dt); menu(S.mode === 'controls' ? [] : items()); } else if (S.mode === 'controls' || S.mode === 'pause') { if (S.mode === 'pause' && !S.confirm && input.pause()) { resume(); sound.ui('back'); } else menu(S.mode === 'controls' ? [] : items()); sound.charge(0); } else if (S.mode === 'play') play(dt); else if (S.mode === 'ending') ending(dt);
+  if (S.mode === 'title' || S.mode === 'pick' || ((S.mode === 'controls' || S.mode === 'settings') && S.back === 'title')) { title(dt); menu(S.mode === 'controls' ? [] : items()); } else if (S.mode === 'controls' || S.mode === 'settings' || S.mode === 'pause') { if (S.mode === 'pause' && !S.confirm && input.pause()) { resume(); sound.ui('back'); } else menu(S.mode === 'controls' ? [] : items()); sound.charge(0); } else if (S.mode === 'play') play(dt); else if (S.mode === 'ending') ending(dt);
   if (S.mode === 'play' || S.mode === 'ending') { if (S.banner) { S.banner.t += dt; if (S.banner.t > S.banner.dur) S.banner = null; } for (let i = S.toasts.length - 1; i >= 0; i--) { S.toasts[i].t += dt; if (S.toasts[i].t > S.toasts[i].dur) S.toasts.splice(i, 1); } }
-  const still = S.mode === 'pause' || (S.mode === 'controls' && S.back !== 'title'), t = ui.hover(input.mouse.x, input.mouse.y); document.body.style.cursor = t != null ? 'pointer' : S.mode === 'play' ? 'none' : 'default'; ui.draw(S, { items }); V.draw(S, still ? 0 : dt); if (S.ending && S.ending.snap) { S.ending.snap = false; keepPhoto(); } if (S.mode === 'play' || S.mode === 'ending') kc.capture(now); input.endFrame();
+  const still = S.mode === 'pause' || ((S.mode === 'controls' || S.mode === 'settings') && S.back !== 'title'), t = ui.hover(input.mouse.x, input.mouse.y); document.body.style.cursor = t != null ? 'pointer' : S.mode === 'play' ? 'none' : 'default'; ui.draw(S, { items }); V.draw(S, still ? 0 : dt); if (S.ending && S.ending.snap) { S.ending.snap = false; keepPhoto(); } if (S.mode === 'play' || S.mode === 'ending') kc.capture(now); input.endFrame();
   if (S.pending && S.mode === 'play') { S.pending.t -= dt; if (S.pending.t <= 0) { const o = S.pending.opts; S.pending = null; runKC(o); } }
 }
 let held = false;
-function frame(now) { requestAnimationFrame(frame); if (kc.playing || held) { last = now; return; } const raw = now - last, dt = clamp(raw / 1000, 0, 0.05); last = now; input.poll(); tick(dt, now); if (raw < 100 && document.hasFocus()) { slow = slow * 0.98 + raw * 0.02; if (slow > 20.5 && V.press.quality > 0.4 && now > calmUntil) { V.press.quality *= 0.75; V.press.resize(); slow = 16; calmUntil = now + 4000; } } } // a tired machine prints a little coarser
+function frame(now) { requestAnimationFrame(frame); if (kc.playing || held) { last = now; return; } const raw = now - last, dt = clamp(raw / 1000, 0, 0.05) * dev.rate; last = now; dev.count(now); input.poll(); tick(dt, now); if (raw < 100 && document.hasFocus()) { slow = slow * 0.98 + raw * 0.02; if (slow > 20.5 && V.press.quality > 0.4 && now > calmUntil) { V.press.quality *= 0.75; V.press.resize(); slow = 16; calmUntil = now + 4000; } } } // a tired machine prints a little coarser
 let slow = 16, calmUntil = 6000;
 const away = () => { if (S.mode === 'play' && !kc.playing && !held) pause(); sound.hush(true); };
 addEventListener('blur', away); document.addEventListener('visibilitychange', () => (document.hidden ? away() : sound.hush(false))); addEventListener('focus', () => sound.hush(false)); addEventListener('pagehide', () => saveRun(true)); addEventListener('resize', () => V.press.resize());
+const dev = createDev({ S, world, player, V, input, store, newRun, pause, resume, wear, reachSummit, reachHeart, busy: () => kc.playing || S.busy || S.mode === 'ending' });
 titleStage(); sound.scene('menu'); requestAnimationFrame(frame);
 
 if (TEST) window.__t = {
@@ -205,7 +211,7 @@ if (TEST) window.__t = {
     const b = new Bot(world, player, () => tryEcho()); b.i = from; if ('stop' in b) b.stop = stop; fake = b; const t0 = S.run.time, marks = []; let n = 0, hi = 0; while (S.mode === 'play' && S.run.time - t0 < max) { tick(1 / 60, performance.now()); if (++n % 600 === 0) await 0; if (n % 60 === 0 && S.memory && player.state === 'ground' && canRecall() && world.bells[S.memory.id].standH > player.h + 500) { tryRecall(); b.mode = 'plan'; } if (S.run.bestH > hi + 1500) { hi = S.run.bestH; marks.push(Math.round(hi / 50) + 'm ' + Math.round(S.run.time - t0) + 's'); } }
     fake = null; V.draw = d; ui.draw = u; const out = { mode: S.mode, h: Math.round(player.h / 50), t: Math.round(S.run.time - t0), falls: S.run.falls, crumples: S.run.crumples, echoes: S.run.echoes, i: b.i, bells: S.run.bellsRung.length, met: S.met.length, prints: S.stamps.length, marks, titles, log: b.log.map((q) => q.join(':')).join(' ') }; setTimeout(() => { kc.play = pk; }, 1500); return out;
   }, // for tests: stop the clock, step it by hand, look
-  S, world, player, V, ui, sound, input, kc, store, frame, items, newRun, continueRun, toTitle, tryEcho, tryRecall, reachSummit, reachHeart, stand,
+  S, dev, DEV, world, player, V, ui, sound, input, kc, store, frame, items, newRun, continueRun, toTitle, tryEcho, tryRecall, reachSummit, reachHeart, stand,
   hold(on = true) { held = on; last = performance.now(); }, step(ms = 16.7, n = 1) { for (let i = 0; i < n; i++) tick(ms / 1000, performance.now() + i * ms); },
   key(c, on = true) { on ? (input.down.add(c), input.hit.add(c)) : input.down.delete(c); }, ride(b) { fake = b; },
   at(x, h) { player.reset(x, -h); player.lastGroundH = h; V.follow(S, 0, true); V.rbOn = false; }, size(w, h) { V.press.resize(w, h); },

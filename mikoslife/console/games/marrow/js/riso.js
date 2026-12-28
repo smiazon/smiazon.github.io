@@ -71,7 +71,8 @@ export class Press {
         float m = vnoise(px * .012 / u) * .6 + vnoise(px * .05 / u) * .4, g1 = hash(floor(px / u * .9) + 1.), g2 = hash(floor(px / u * .9) + 31.); float worn = smoothstep(.35, .9, vnoise(px * .022 / u + 11.));
         ca *= 1. - .1 * m - .8 * step(.9925 - .012 * worn, g1); cb *= 1. - .08 * m - .75 * step(.991 - .016 * worn, g2);
         float side = dot(vUv * 2. - 1., uCut.xy) - uCut.z + (vnoise(px * .03 / u + 5.) - .5) * .012; float up = step(0., side);
-        float gap = step(abs(side), .006) ; ca *= 1. - gap; cb *= 1. - gap;
+        float gap = step(abs(side), .006) * (1. - step(.5, max(A.a, B.a))); // the border between two inks never cuts through words
+        ca *= 1. - gap; cb *= 1. - gap;
         vec3 ia = mix(uAlo, uAhi, up), ib = mix(uBlo, uBhi, up), c = uPaper * (1. - .035 * (hash(px) - .5) - .03 * (vnoise(px * .4 / u) - .5));
         c *= mix(vec3(1.), ia, ca); c *= mix(vec3(1.), ib, cb); c = mix(c, uPaper, uFade * step(hash(floor(px / uPitch / 1.5)), uFade * 1.05)); gl_FragColor = vec4(c, 1.); }` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.post); this.quad.frustumCulled = false; this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.Camera(); this._d = new THREE.Vector3(); this.resize();

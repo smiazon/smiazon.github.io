@@ -202,7 +202,7 @@ export class Player {
       const vn = this.vx * c.nx + this.vy * c.ny;
       if (vn < 0 && c.ny < -0.45) {
         const soft = c.seg.mat === 'mush' || c.seg.mat === 'cloud' || c.seg.mat === 'crystal';
-        if (-vn > BREAK_V && !M.ironLegs && !soft) { this._break(c, -vn); return; }
+        if (-vn > BREAK_V && !M.ironLegs && !soft && !this.tough) { this._break(c, -vn); return; }
         this._land(c); return;
       }
       this.x += c.nx * c.depth; this.y += c.ny * c.depth;

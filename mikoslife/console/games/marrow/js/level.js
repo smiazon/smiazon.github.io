@@ -367,7 +367,7 @@ function build(W) {
   go(ledge(540, 820, 150)); dec('flowers', 580, 150, { n: 3 });
   go(ledge(930, 1140, 360)); folk('snail', 1080, 360, 'Everyone goes up. Bones come down.');
   go(ledge(1220, 1540, 560)); bell(1400, 560); dec('column', 1250, 560, { ht: 200, broken: 0.2 });
-  rune(1330, 850, '{recall} brings you back to the bell', 22);
+  rune(1300, 900, '{recall} brings you back to the bell', 22);
   go(ledge(880, 1080, 800)); dec('flowers', 1040, 800, { n: 3 });
   go(ledge(500, 740, 1010)); dec('column', 700, 1010, { ht: 180, broken: 0.5 });
   go(ledge(170, 420, 1240)); moss(210, 380, 1240); dec('skulls', 220, 1240);
@@ -417,7 +417,7 @@ function build(W) {
 
   // ================= 5 · GALE SPIRES: narrow tops and a wind that turns =================
   go(ledge(380, 640, 9180, 'stone', 90)); bell(510, 9180); moss(400, 620, 9180); dec('flags', 610, 9180);
-  rune(520, 9450, 'The wind turns. Coil to hold on', 22);
+  rune(520, 9600, 'The wind turns. Coil to hold on', 22);
   const spire = (x1, x2, h, d) => W.addPoly([[x1, -h], [x2, -h], [x2 - 12, -h + d * 0.36], [(x1 + x2) / 2 + 8, -h + d], [(x1 + x2) / 2 - 8, -h + d], [x1 + 12, -h + d * 0.36]], 'stone', { kind: 'spire', top: h, x1, x2 });
   go(spire(820, 930, 9410, 500));
   go(spire(1090, 1190, 9650, 520));
@@ -429,7 +429,7 @@ function build(W) {
 
   // ================= 6 · RIME STAIR: nothing stays put =================
   go(ledge(470, 720, 11200, 'stone')); bell(600, 11200); moss(490, 700, 11200);
-  rune(600, 11460, 'Coil early on ice', 24);
+  rune(600, 11610, 'Coil early on ice', 24);
   go(ledge(890, 1040, 11430, 'ice')); dec('icicles', 960, 11430);
   go(ledge(1165, 1285, 11650, 'ice', 60, { crack: true })); dec('icicles', 1220, 11650);
   go(ledge(1380, 1580, 11860, 'ice')); moss(1400, 1570, 11860);
@@ -504,7 +504,7 @@ function build(W) {
   // ---- THE ORRERY (right of the Rime Stair: a way round the fifth echo wall)
   W.addPoly([[1650, -12340], [1690, -12290], [1744, -12350], [1756, -12640], [1738, -12900], [1690, -12930], [1640, -12890], [1636, -12600]], 'stone', { kind: 'spire', top: 12930, x1: 1650, x2: 1740 });
   ledge(1720, 1860, 11990, 'ice', 70);
-  rune(1790, 12190, 'Small moons bend your flight', 24);
+  rune(1835, 12190, 'Small moons bend your flight', 24);
   orb(2150, 12360, 44, 430, 2600);
   ledge(2420, 2560, 12130, 'stone', 70);
   moss(2440, 2540, 12130);

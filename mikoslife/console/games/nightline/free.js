@@ -1,8 +1,9 @@
 // NIGHTLINE: free drive. The open city, its traffic, the crews at their start lines, and police who notice what you do.
 import * as THREE from 'three';
-import { G, clamp } from './g.js';
+import { G, clamp, fmt } from './g.js';
 import { B, RW, hillH, regionName, turfOf } from './city.js';
 import { MAP, shore } from './net.js';
+import { WAYS, kerb, onLane, Boats, Runs } from './portplay.js';
 import { AIDriver } from './ai.js';
 import { lightFor } from './street.js';
 import { RACES, RIVALS, RIVAL_COLORS, TURFS, REP_CALL, writeSave } from './data.js';
@@ -20,12 +21,13 @@ const markerGeo = new THREE.CylinderGeometry(2.4, 2.4, 70, 20, 1, true).translat
 const fields = new Map();
 const field = (id) => { let f = fields.get(id); if (!f) fields.set(id, (f = G.world.city.graph.distField(id))); return f; };
 const cityOf = () => G.world.city;
-export const startSpot = (race) => { const n = cityOf().graph.node(race.start.node[0], race.start.node[1]), [dx, dz] = DIRS[race.start.dir]; return { x: n.x - dx * 16 + dz * 3.4, z: n.z - dz * 16 - dx * 3.4, yaw: Math.atan2(dx, dz) }; };
+/** a crew waits at the start of its race, by the kerb */
+export const startSpot = (race) => { if (WAYS[race.id]) return kerb(G.world.port.graph, WAYS[race.id], 9 + (race.host ? race.host.length : 0)); const n = cityOf().graph.node(race.start.node[0], race.start.node[1]), [dx, dz] = DIRS[race.start.dir]; return { x: n.x - dx * 16 + dz * 3.4, z: n.z - dz * 16 - dx * 3.4, yaw: Math.atan2(dx, dz) }; };
 
 export function startFree(at, opts = {}) {
-  endSession(); const W = G.world, save = G.save; W.go('city'); fields.clear(); W.city.setRamps(true); const fresh = !save.taught.done, sp = at || (fresh ? { x: 5 * B + 3.2, z: 1.3 * B, yaw: Math.PI } : { x: 6 * B + 3.2, z: 2 * B + 30, yaw: 0 }), nt = tonight(save.nights); W.wx.set(nt.sky, nt.hour, true); W.wx.drift = !fresh;
-  const me = spawnPlayer(sp.x, sp.z, sp.yaw), s = G.session = { mode: 'free', me, player: me.car, racers: [me], drivers: [me], cops: true, roam: [], parked: [], t: 0, drift: 0, roll: 0, rollT: 0, rollRep: {}, routeT: 0, route: null, dark: false, coach: fresh ? 0 : -1, coachT: 0, name: 'Free drive', runT: 0, off: {} };
-  s.offence = (kind, k, n = 1) => offence(s, kind, k, n); s.slid = (t) => { const v = earn(s, t * 6); G.hud.pop(`Slide ${t.toFixed(1)} s`, '#fff', '+' + v); G.police.provoke(0.3, me.car); }; s.close = () => { G.hud.pop('Close', '#fff', '+' + earn(s, 6)); G.police.provoke(0.1, me.car); };
+  endSession(); const W = G.world, save = G.save; W.go('port'); fields.clear(); W.city.setRamps(true); const c = W.city; if (!c.boatsAt) c.boatsAt = new Boats(c); if (!c.runs) c.runs = new Runs(c); c.runs.on = null; const fresh = !save.taught.done, sp = at || kerb(c.graph, ['commune.gabriel', 'commune.cartier'], 14, 3.2), nt = tonight(save.nights); W.wx.set(nt.sky, nt.hour, true); W.wx.drift = !fresh;
+  const me = spawnPlayer(sp.x, sp.z, sp.yaw, sp.y), s = G.session = { mode: 'free', me, player: me.car, racers: [me], drivers: [me], cops: true, roam: [], parked: [], t: 0, drift: 0, roll: 0, rollT: 0, rollRep: {}, routeT: 0, route: null, dark: false, coach: fresh ? 0 : -1, coachT: 0, name: 'Free drive', runT: 0, off: {} };
+  s.earn = (v) => earn(s, v); s.offence = (kind, k, n = 1) => offence(s, kind, k, n); s.slid = (t) => { const v = earn(s, t * 6); G.hud.pop(`Slide ${t.toFixed(1)} s`, '#fff', '+' + v); G.police.provoke(0.3, me.car); }; s.close = () => { G.hud.pop('Close', '#fff', '+' + earn(s, 6)); G.police.provoke(0.1, me.car); };
   s.end = () => { settle(s); for (const p of s.parked) { dropRacer(p.racer); G.scene.remove(p.marker); p.marker.material.dispose(); } G.world.street.extra.length = 0; };
   for (const race of RACES) if (race.host && raceUnlocked(save, race)) park(s, race);
   pickGoal(s);
@@ -53,16 +55,18 @@ function addRep(s, t, v) {
 function offence(s, kind, k, n) { const p = G.police, P = s.player; if (kind === 'cop') { p.begin(p.heat + 0.25 + k * 0.02, P); return; } if (kind === 'smash') earn(s, 2 * n); p.provoke(k, P); }
 
 // ---------- red lights ----------
-function lightsRun(s) { const P = s.player, g = cityOf().graph, nd = g.nodes[g.nearestNode(P.pos.x, P.pos.z, P.pos.y)], r = nd.old ? RW : 11, inside = nd.light && P.pos.y < 6 + hillH(nd.x, nd.z) && Math.abs(P.pos.x - nd.x) < r && Math.abs(P.pos.z - nd.z) < r; if (!inside) { s.inJ = null; return; } if (s.inJ === nd.id) return; s.inJ = nd.id; if (P.speed < 8) return; if (lightFor(nd, P.vel.x / P.speed, P.vel.z / P.speed, G.world.street.t) === 0) { const was = G.police.state; G.police.provoke(0.5, P); if (was === 'calm' && G.police.state === 'chase') s.why = 'Red light'; } }
+function lightsRun(s) { const P = s.player, g = cityOf().graph, nd = g.nodes[g.nearestNode(P.pos.x, P.pos.z, P.pos.y)], r = nd.old ? RW : 10, inside = nd.light && P.pos.y < 6 + hillH(nd.x, nd.z) && Math.abs(P.pos.x - nd.x) < r && Math.abs(P.pos.z - nd.z) < r; if (!inside) { s.inJ = null; return; } if (s.inJ === nd.id) return; s.inJ = nd.id; if (P.speed < 8) return; if (lightFor(nd, P.vel.x / P.speed, P.vel.z / P.speed, G.world.street.t) === 0) { const was = G.police.state; G.police.provoke(0.5, P); if (was === 'calm' && G.police.state === 'chase') s.why = 'Red light'; } }
 
 // ---------- back roads and jumps: finding them pays, and they stay on your map ----------
 function cuts(s) {
-  const P = s.player, save = G.save, c0 = s.cut; if (c0) { const c = c0.c, a = c.alongX ? P.pos.x : P.pos.z; if (P.pos.x >= c.x0 && P.pos.x <= c.x1 && P.pos.z >= c.z0 && P.pos.z <= c.z1) return; s.cut = null; if (Math.abs(a - c0.from) < (c.alongX ? c.x1 - c.x0 : c.z1 - c.z0) * 0.8) return; if (!save.cuts[c.id]) { save.cuts[c.id] = 1; const n = cutsFound(save), all = cityOf().cuts.length; earn(s, 40); writeSave(save); G.audio.play('checkpoint'); G.hud.pop(c.name, '#fff', `${n} of ${all}`); } P.nitro = Math.min(1, P.nitro + 0.08); return; }
-  for (const c of cityOf().cuts) if (P.pos.x > c.x0 && P.pos.x < c.x1 && P.pos.z > c.z0 && P.pos.z < c.z1) { s.cut = { c, from: c.alongX ? P.pos.x : P.pos.z }; return; }
+  const P = s.player, save = G.save, c0 = s.cut; if (c0 && c0.c.pts) { const c = c0.c, a = onLane(c, P.pos.x, P.pos.z); if (a !== null) { c0.to = a; return; } s.cut = null; if (Math.abs(c0.to - c0.from) < c.len * 0.72) return; found(s, c); return; }
+  if (c0) { const c = c0.c, a = c.alongX ? P.pos.x : P.pos.z; if (P.pos.x >= c.x0 && P.pos.x <= c.x1 && P.pos.z >= c.z0 && P.pos.z <= c.z1) return; s.cut = null; if (Math.abs(a - c0.from) < (c.alongX ? c.x1 - c.x0 : c.z1 - c.z0) * 0.8) return; found(s, c); return; }
+  for (const c of cityOf().cuts) if (c.pts) { const a = onLane(c, P.pos.x, P.pos.z); if (a !== null) { s.cut = { c, from: a, to: a }; return; } } else if (P.pos.x > c.x0 && P.pos.x < c.x1 && P.pos.z > c.z0 && P.pos.z < c.z1) { s.cut = { c, from: c.alongX ? P.pos.x : P.pos.z }; return; }
 }
+function found(s, c) { const save = G.save, L = cityOf().cuts; if (!save.cuts[c.id]) { save.cuts[c.id] = 1; earn(s, 40); writeSave(save); G.audio.play('checkpoint'); G.hud.pop(c.name, '#fff', `${L.filter((q) => save.cuts[q.id]).length} of ${L.length}`); } s.player.nitro = Math.min(1, s.player.nitro + 0.08); }
 function landed(s) {
   const P = s.player, save = G.save, t = P.ev.landed; P.ev.landed = 0; G.audio.play('land', Math.min(1, (P.ev.landImpact || 5) / 14)); camRig.shake = Math.max(camRig.shake, Math.min(0.8, (P.ev.landImpact || 0) * 0.05)); if (t < 0.6) return; const d = Math.round(P.ev.landedDist); let k = -1, bd = 14; cityOf().ramps.forEach((r, i) => { const q = Math.hypot(r.x - P.airStart.x, r.z - P.airStart.z); if (q < bd) { bd = q; k = i; } });
-  const rec = k >= 0 && d >= 12 && d > (save.jumps[k] || 0); if (rec) { save.jumps[k] = d; writeSave(save); } G.hud.pop(rec ? 'Best jump here' : 'Air', '#fff', `${d} m  +${earn(s, 6 + t * 12 + (rec ? 25 : 0))}`); P.nitro = Math.min(1, P.nitro + Math.min(0.3, t * 0.12)); G.police.provoke(0.3, P); if (t > 1.25 && G.police.state !== 'chase') G.queueEpic({ title: 'AIRTIME', subtitle: `${d} m, ${regionName(P.pos.x, P.pos.z, P.pos.y)}`, accent: '#ff3d6e', slowmo: 0.35, lastSeconds: Math.min(4, t + 1.4), cooldown: 60 }, 0.45);
+  const rec = k >= 0 && d >= 12 && d > (save.jumps['p' + k] || 0); if (rec) { save.jumps['p' + k] = d; writeSave(save); } G.hud.pop(rec ? 'Best jump here' : 'Air', '#fff', `${d} m  +${earn(s, 6 + t * 12 + (rec ? 25 : 0))}`); P.nitro = Math.min(1, P.nitro + Math.min(0.3, t * 0.12)); G.police.provoke(0.3, P); if (t > 1.25 && G.police.state !== 'chase') G.queueEpic({ title: 'AIRTIME', subtitle: `${d} m, ${regionName(P.pos.x, P.pos.z, P.pos.y)}`, accent: '#ff3d6e', slowmo: 0.35, lastSeconds: Math.min(4, t + 1.4), cooldown: 60 }, 0.45);
 }
 
 // ---------- dares: first one to the light ----------
@@ -87,7 +91,7 @@ export function updateFree(dt) {
   if (inp.horn) G.audio.horn(me);
   for (const r of s.roam) {
     const dare = s.dare && s.dare.r === r; r.dareCd = (r.dareCd || 0) - dt; const g = W.city.graph.nodes[r.goal]; if (!dare && (r.was || Math.hypot(g.x - r.car.pos.x, g.z - r.car.pos.z) < 30)) { r.was = false; r.goal = pol._randomGoal(); r.ai.field = field(r.goal); } if (dare) r.was = true; if (!dare && r.car.pos.distanceTo(P.pos) > 480) roamTo(s, r);
-    r.input = r.ai.update(dt, { player: dare ? P : null, traffic: W.traffic, gapToPlayer: 0, band: 0.08, playerNitro: P.nitroOn }); if (!dare) { r.input.nitro = false; if (r.car.speed > 21) r.input.throttle = 0; } if (r.ai.respawn) { r.ai.respawn = false; roamTo(s, r); }
+    r.input = r.ai.update(dt, { player: dare ? P : null, traffic: W.traffic, gapToPlayer: 0, band: 0.08, playerNitro: P.nitroOn }); if (!dare) { r.input.nitro = false; if (r.car.speed > 21) r.input.throttle = 0; redLight(W, r); } if (r.ai.respawn) { r.ai.respawn = false; roamTo(s, r); }
   }
   pol.fogK = 1 / Math.sqrt(W.wx.fogNow || W.wx.fog); pol.update(dt, P, s.dark, W.traffic); drive(dt, pin); lightsRun(s); cuts(s); if (P.ev.landed > 0) landed(s);
   if (s.bigHit > 27 && !chase) G.queueEpic({ title: 'WRECKED', subtitle: `${Math.round(s.bigHit * 3.6)} km/h, ${regionName(P.pos.x, P.pos.z, P.pos.y)}`, accent: '#ff3d6e', slowmo: 0.35, lastSeconds: 2.6, cooldown: 90 }, 0.7);
@@ -98,14 +102,17 @@ export function updateFree(dt) {
     else if (e === 'busted') { beginArrest(s); return; }
     else if (e === 'block') { G.hud.pop('Roadblock ahead', '#fff'); G.audio.play('spotted', 0.5); } else if (e === 'heli') { G.hud.banner('Helicopter', 'Stay out of the light', 2.4); } else if (e === 'spikes') { G.hud.pop('Flat tyre', '#fff'); G.audio.play('crash', 0.5); }
   }
+  { const c = W.city, R = c.runs; if (c.boatsAt) c.boatsAt.tick(s.t, P.pos, (n, all) => { writeSave(save); G.audio.play('checkpoint'); G.hud.pop('Paper boat', '#ffd9e8', `${n} of ${all}`); earn(s, n === all ? 300 : 25); P.nitro = Math.min(1, P.nitro + 0.2); }); if (R) { if (R.on && (chase || s.dare)) R.stop(); R.tick(dt, s); } }
   s.top = Math.max(s.top || 0, pol.heat); if (chase && pol.seen && P.speed > 15) { s.roll += dt * 3 * Math.floor(pol.heat); } if (!chase) { s.rollT -= dt; if (s.rollT < 0 && s.roll > 0) bank(s); } dareTick(s, dt);
   // ---- who is waiting here ----
   s.prompt = null; const L = inp.lastDevice === 'pad' ? 'Y' : 'E';
-  for (const p of s.parked) { const d = Math.hypot(P.pos.x - p.x, P.pos.z - p.z), v = d < 320; p.racer.model.root.visible = v; if (v) p.racer.car.syncModel(dt, W.city); if (d < 20) { if (chase) { s.prompt = { text: 'Lose the police first' }; continue; } s.prompt = { key: L, text: `Race ${p.name}`, sub: p.race.name, act: true }; if (inp.act) { G.audio.play('ok'); const race = p.race; G.fade(() => startRace({ map: 'city', route: 0, rev: false, laps: race.laps || 1, field: 0, level: 1, sky: 'track', crew: race })); return; } } }
+  for (const p of s.parked) { const d = Math.hypot(P.pos.x - p.x, P.pos.z - p.z), v = d < 320; p.racer.model.root.visible = v; p.racer.model.near(d < 70); if (v) p.racer.car.syncModel(dt, W.city); if (d < 20) { if (chase) { s.prompt = { text: 'Lose the police first' }; continue; } s.prompt = { key: L, text: `Race ${p.name}`, sub: p.race.name, act: true }; if (inp.act) { G.audio.play('ok'); const race = p.race; G.fade(() => startRace({ map: 'port', route: 0, rev: false, laps: race.laps || 1, field: 0, level: 1, sky: 'track', crew: race })); return; } } }
   if (!s.prompt && !chase && !s.dare) for (const r of s.roam) if (r.car.pos.distanceTo(P.pos) < 26 && r.dareCd < 0) { s.prompt = { key: L, text: `Dare ${r.rival.short}`, act: true }; if (inp.act) { startDare(s, r); break; } }
+  { const R = W.city.runs, r = R && !s.prompt && !chase && !s.dare && (!R.on || R.on.wait) ? R.near(P.pos) : null; if (r && !(R.on && R.on.r === r)) { s.prompt = { key: L, text: r.name, sub: R.best(r) ? 'Best, ' + fmt(R.best(r)) : 'Against the clock', act: true }; if (inp.act) R.begin(r); } }
+  { const q = W.city.runs && W.city.runs.gate; if (q && !s.prompt && !chase && !s.dare && !W.city.runs.on && Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 15) { s.prompt = { key: L, text: 'Île Notre-Dame', sub: 'Three laps of the circuit', act: true }; if (inp.act) { G.audio.play('ok'); G.fade(() => startRace({ map: 'notredame', laps: 3, field: 1, level: 1, sky: 'track' })); return; } } }
   { const c = coach(s, dt); if (c && !s.prompt) s.prompt = c; }
-  W.traffic.update(dt, P.pos.x, P.pos.z); s.routeT -= dt; if (s.routeT <= 0) { s.routeT = 0.3; s.route = s.dare ? computeRoute(P.pos, s.dare.node) : null; }
-  const b = G.beacons[0]; b.visible = !!s.dare; if (s.dare) { b.position.set(s.dare.x, W.city.groundAt(s.dare.x, s.dare.z, 0), s.dare.z); b.userData.mat.uniforms.uColor.value.set(s.dare.r.color); b.userData.ring.material.color.set(s.dare.r.color).multiplyScalar(2); }
+  W.traffic.update(dt, P.pos.x, P.pos.z); s.routeT -= dt; if (s.routeT <= 0) { s.routeT = 0.3; const on = W.city.runs && W.city.runs.on; s.route = s.dare ? computeRoute(P.pos, s.dare.node) : on ? (Math.hypot(P.pos.x - on.r.x, P.pos.z - on.r.z) < 40 ? on.r.pts : computeRoute(P.pos, on.r.ids[on.r.ids.length - 1])) : null; }
+  const b = G.beacons[0], on = W.city.runs && W.city.runs.on, to = s.dare ? { x: s.dare.x, z: s.dare.z, c: s.dare.r.color } : on ? { x: on.r.ex, z: on.r.ez, c: '#ffd36b' } : null; b.visible = !!to; if (to) { b.position.set(to.x, W.city.groundAt(to.x, to.z, 0), to.z); b.userData.mat.uniforms.uColor.value.set(to.c); b.userData.ring.material.color.set(to.c).multiplyScalar(2); }
   for (const r of s.racers) dress(r, dt); for (const u of pol.units) dress(u, dt);
   P.model.setHead(s.flashT > 0 ? 9 : s.dark ? 0.12 : 3.5); P.model.beam.visible = !s.dark && camRig.mode !== 2; for (const r of s.roam) if (r.rival.style === 'dark') { const lit = r.car.pos.distanceTo(P.pos) < 30; r.model.setHead(lit ? 3 : 0.3); r.model.beam.visible = lit; }
 }
@@ -134,5 +141,11 @@ export function freeHud() {
   const s = G.session, P = s.player, pol = G.police, chase = pol.state === 'chase', st = { mode: 'free', region: regionName(P.pos.x, P.pos.z, P.pos.y), prompt: s.prompt, roll: Math.round(s.roll), cuts: cityOf().cuts, found: G.save.cuts, parked: s.parked, goal: s.dare || (chase ? null : s.goal), goalColor: s.dare ? s.dare.r.color : s.goal && s.goal.color, route: s.route, racers: s.racers, units: pol.units, chase, dark: s.dark, arrest: s.arrest };
   if (chase) { const u = pol.nearest || pol.units[0]; st.heat = pol.heat; st.seen = pol.seen; st.hide = pol.hide; st.bust = pol.bust; st.near = pol.near; if (u) st.bear = Math.atan2(u.car.pos.x - P.pos.x, u.car.pos.z - P.pos.z) - Math.atan2(-G.camera.matrixWorld.elements[8], -G.camera.matrixWorld.elements[10]); if (pol.heli && pol.heli.on) st.heli = pol.heli; }
   else { let d = 1e9; for (const u of pol.units) d = Math.min(d, u.car.pos.distanceTo(P.pos)); if (d < 150) st.patrol = d; }
-  if (s.dare) st.dare = s.dare; return st;
+  const R = cityOf().runs; if (R) { st.runs = R.list; st.gate = R.gate; st.run = R.on && { t: R.on.t, name: R.on.r.name, best: R.best(R.on.r), par: R.on.r.par, wait: R.on.wait }; } if (s.dare) st.dare = s.dare; return st;
+}
+
+/** the crews stop at a red light like anybody. That is where you meet them */
+function redLight(W, r) {
+  const g = W.city.graph, c = r.car, nd = g.nodes[g.nearestNode(c.pos.x, c.pos.z, c.pos.y)]; if (!nd.light) return; const dx = nd.x - c.pos.x, dz = nd.z - c.pos.z, d = Math.hypot(dx, dz), hx = Math.sin(c.yaw), hz = Math.cos(c.yaw), f = (dx * hx + dz * hz) / (d || 1); if (f < 0.75 || d > 34 || d < 9 || lightFor(nd, hx, hz, W.street.t) !== 0) return;
+  const stop = d - 12; r.input.throttle = 0; r.input.steer *= 0.5; if (c.speed > Math.max(0, stop) * 0.75 + 0.2) r.input.brake = 1; else if (stop > 3) r.input.throttle = 0.25; r.ai.stuckT = r.ai.totalStuck = r.ai.revT = 0;
 }

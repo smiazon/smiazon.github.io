@@ -39,7 +39,7 @@ export class Route {
     this.L = S; for (let i = 0; i < n; i++) { const m = id(i - 1), p = id(i + 1), cr = this.tx[m] * this.tz[p] - this.tz[m] * this.tx[p]; this.k[i] = Math.asin(clamp(cr, -1, 1)) / ((p === m ? 1 : 2) * st); }
     // positive curve: bends towards +n where n = (-tz, tx)
     this.y = new Float64Array(n); if (opts.height) for (let i = 0; i < n; i++) this.y[i] = opts.height(x[i], z[i]);
-    this.margin = opts.margin ?? 1.6; this._line(); this.gates = [];
+    this.margin = opts.margin ?? 1.6; if (opts.line !== false) this._line(); this.gates = [];
   }
   /** the racing line: slide each point across the road until the path bends as little as it can */
   _line() {

@@ -1,4 +1,6 @@
 // NIGHTLINE: GLSL for city surfaces, sky, beacons and the final post pass
+import { Vector3 } from 'three';
+import { INK_GLSL } from './inkglsl.js';
 export const COMMON = /* glsl */`
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -246,7 +248,7 @@ export const skyShader = {
       if (uSun > 0.0) { vec3 sd2 = normalize(vec3(1.0, 0.012 + uSun * 0.05, 0.1)); float sm = max(dot(d, sd2), 0.0); col += vec3(1.0, 0.5, 0.2) * pow(sm, 14.0) * 0.55 * uSun + vec3(1.0, 0.62, 0.32) * pow(sm, 160.0) * 1.1 * uSun + vec3(1.0, 0.8, 0.55) * smoothstep(0.9990, 0.99935, sm) * 3.0 * uSun; }
       // far skyline
       vec3 clear = col;
-      if (uFar > 0.5 && y < 0.2 && y > -0.03) { // no city out here: ridges, or trees behind trees
+      if (uFar > 0.5 && uFar < 2.5 && y < 0.2 && y > -0.03) { // no city out here: ridges, or trees behind trees
         vec3 haze = mix(uFogColor, uHor, 0.3);
         for (int k = 0; k < 3; k++) { float fk = float(k), h = 0.10 - fk * 0.03, x = a * (9.0 + fk * 7.0) + fk * 4.7; float q = fract(x / 1.0), nse = mix(vnoise(vec2(x, fk)), vnoise(vec2(x - (9.0 + fk * 7.0), fk)), smoothstep(0.96, 1.0, a));
           float r = h * (0.25 + 0.95 * nse); if (uFar < 1.5) r = mix(r, floor(r * 34.0) / 34.0, 0.55); else { float t = a * (330.0 + fk * 160.0); r += (1.0 - abs(fract(t) - 0.5) * 2.0) * (0.008 + 0.013 * hash12(vec2(floor(t), fk))); }
@@ -290,14 +292,24 @@ export const beaconShader = {
 export const PostShader = {
   uniforms: {
     tDiffuse: { value: null }, uSpeed: { value: 0 }, uNitro: { value: 0 }, uFlash: { value: 0 },
-    uBlur: { value: 1 }, uTime: { value: 0 }, uRes: { value: null }, uScan: { value: 0.0 }, uCenter: { value: null },
+    uBlur: { value: 1 }, uTime: { value: 0 }, uRes: { value: null }, uScan: { value: 0.0 }, uCenter: { value: null }, uInk: { value: null }, uInks: { value: Array.from({ length: 6 }, () => new Vector3()) },
   },
   vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uSpeed, uNitro, uFlash, uTime, uScan, uBlur; uniform vec2 uRes; uniform vec2 uCenter;
+    uniform sampler2D tDiffuse; uniform float uSpeed, uNitro, uFlash, uTime, uScan, uBlur; uniform vec2 uRes; uniform vec2 uCenter; uniform vec3 uInks[6];
     varying vec2 vUv;
+    ${INK_GLSL}
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    float step2(float a, float v){ return smoothstep(a * 0.86, a * 1.16, v); }
+    vec3 T(vec2 u){ return min(texture2D(tDiffuse, u).rgb, vec3(4.0)); }
+    /** five flat inks by how bright a thing is, and pink for whatever is red: the road, brake lights */
+    vec3 print(vec2 u){
+      vec2 px = 1.25 / uRes; vec3 c0 = T(u), c1 = (c0 * 2.0 + T(u + px * vec2(1.0, 0.4)) + T(u + px * vec2(-0.4, 1.0)) + T(u - px * vec2(1.0, 0.4)) + T(u - px * vec2(-0.4, 1.0))) / 6.0;
+      float l = dot(c1, vec3(0.3, 0.55, 0.15)); vec3 o = mix(uInks[0], uInks[1], step2(0.017, l)); o = mix(o, uInks[2], step2(0.075, l)); o = mix(o, uInks[3], step2(0.22, l)); o = mix(o, uInks[4], step2(0.6, l));
+      float red = smoothstep(0.13, 0.2, c1.r) * smoothstep(3.2, 4.4, c1.r / (max(c1.g, 0.5 * c1.b) + 0.01)); return mix(o, uInks[5], red);
+    }
     void main(){
+      float ie = uInk.z < 0.0 ? 1.0 : inkEdge(gl_FragCoord.xy); if (ie < 0.0) { float rim = uInk.z * 0.0 + uRes.y * 0.011; vec3 o = print(vUv); if (ie > -rim) o = uInks[4]; else if (ie > -rim * 2.4) o = uInks[5]; gl_FragColor = vec4(mix(o, vec3(1.0), uFlash), 1.0); return; }
       vec2 c = uCenter;
       vec2 d = vUv - c;
       float r = length(d);

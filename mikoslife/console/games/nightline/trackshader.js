@@ -1,5 +1,6 @@
 // NIGHTLINE: the surface of a circuit: tarmac, rubber, kerbs, paint, run off, land and water, wet or dry, all in one shader.
 import { COMMON } from './shaders.js';
+import { INK_GLSL, INK_ROAD, INK_L } from './inkglsl.js';
 export const RUN = { concrete: 0, asphalt: 1, gravel: 2, grass: 3 };
 export const trackShader = {
   vertexShader: /* glsl */`
@@ -7,11 +8,23 @@ export const trackShader = {
     uniform mat4 uMirror; varying vec4 vT, vRefl; varying vec3 vK, vWorld, vNor;
     void main(){ vT = aT; vK = aK; vWorld = position; vNor = normal; vRefl = uMirror * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D tMirror; uniform float uTime, uFogDensity, uReflect, uWet, uRain, uLap, uRunKind, uPole, uWater; uniform vec3 uFogColor, uSky, uLand, uLand2, uKerbA, uKerbB, uLampC; uniform vec4 uHead[8]; uniform float uHeadI[8]; uniform vec2 uTun;
+    uniform sampler2D tMirror; uniform float uTime, uFogDensity, uReflect, uWet, uRain, uLap, uRunKind, uPole, uWater; uniform vec3 uFogColor, uSky, uLand, uLand2, uKerbA, uKerbB, uLampC; uniform vec4 uHead[8]; uniform float uHeadI[8]; uniform vec2 uTun; uniform vec2 uTow[3];
     varying vec4 vT, vRefl; varying vec3 vK, vWorld, vNor;
-    ${COMMON}
+    ${COMMON} ${INK_GLSL}
     float bandAA(float d, float a, float b){ float w = fwidth(d) + 1e-4; return smoothstep(a - w, a + w, d) * (1.0 - smoothstep(b - w, b + w, d)); }
+    /** where the slipstream pulls twice: arrows at the start, a thin line inside each edge after that */
+    float tow(float s, float lat, float hw, float r){
+      float o = 0.0; for (int i = 0; i < 3; i++) { if (uTow[i].x < 0.0) continue; float q = s - uTow[i].x; if (q < 0.0) q += uLap; float l = uTow[i].y - uTow[i].x; if (q > l) continue; float c = fract((q + abs(lat) * 0.9) / 9.0); o = max(o, step(q, 42.0) * step(abs(lat), hw * 0.62) * step(c, 0.3)); o = max(o, step(r, -0.95) * step(-1.3, r) * step(fract(q / 6.0), 0.6)); } return o;
+    }
+    /** the same ground, printed: a pink road with dashes down the middle, everything beside it in flat plates */
+    vec3 printed(vec2 p, float s, float lat, float hw, float r, float kerb){
+      if (hw < 0.1) { if (uWater > 0.5 && vWorld.y < -1.2) { float w = vnoise(vec2(p.x * 0.02 + uTime * 0.1, p.y * 0.16 + uTime * 0.25)); return w > 0.78 ? ${INK_L[2]} : ${INK_L[1]}; } return ${INK_L[0]}; }
+      float dash = step(abs(lat), hw * 0.055) * step(fract(s / 11.0), 0.46), ch = step(0.5, fract(s / 3.0));
+      if (s < 1.6 && r < 0.0) { vec2 c = floor(vec2(s / 0.8, lat / 0.8)); return mod(c.x + c.y, 2.0) > 0.5 ? ${INK_L[4]} : ${INK_L[0]}; }
+      if (r < -0.45 && tow(s, lat, hw, r) > 0.5) return ${INK_L[3]}; if (r < -0.45) return mix(${INK_ROAD}, ${INK_L[4]}, dash); if (r < 0.0) return ${INK_L[4]}; if (r < 1.25 && kerb > 0.15) return ch > 0.5 ? ${INK_L[3]} : ${INK_L[1]}; return r < 1.35 ? ${INK_L[1]} : ${INK_L[0]};
+    }
     void main(){
+      if (uInk.z > 0.0 && inkEdge(gl_FragCoord.xy) < 0.0) { gl_FragColor = vec4(printed(vWorld.xz, vT.x, vT.y, vT.z, abs(vT.y) - vT.z, vT.y > 0.0 ? vK.y : vK.x), 1.0); return; }
       vec2 p = vWorld.xz; float s = vT.x, lat = vT.y, hw = vT.z, r = abs(lat) - hw, dist = length(cameraPosition - vWorld);
       float isRoad = step(r, 0.0) * step(0.1, hw), track = step(0.1, hw), aw = fwidth(r) + 1e-4;
       float n1 = fbm(p * 0.33), n2 = vnoise(p * 2.7), n3 = vnoise(p * 11.0) * smoothstep(60.0, 12.0, dist);
@@ -36,7 +49,7 @@ export const trackShader = {
         off = mix(tar * 1.1, off, smoothstep(1.3, 1.5, r));
         col = mix(road, off, smoothstep(-aw, aw, r)); if (isRoad > 0.5) wetK = 1.0; else if (r < 1.4) wetK = 1.0;
         // white edge line, kerbs, start line, grid boxes
-        float ed = bandAA(r, -0.42, -0.22), wear = 0.6 + 0.4 * smoothstep(0.2, 0.6, vnoise(p * 0.9)); col = mix(col, vec3(0.42), ed * wear); paint = ed;
+        float ed = bandAA(r, -0.42, -0.22), wear = 0.6 + 0.4 * smoothstep(0.2, 0.6, vnoise(p * 0.9)); col = mix(col, vec3(0.42), ed * wear); paint = ed; { float tw = tow(s, lat, hw, r) * wear; col = mix(col, vec3(0.5, 0.25, 0.16), tw * 0.9); paint = max(paint, tw * 0.8); }
         float kb = bandAA(r, 0.0, 1.25) * smoothstep(0.05, 0.3, kerb); if (kb > 0.0) { float st = fract(s / 3.0), wa = fwidth(s / 3.0); float t = smoothstep(0.5 - wa, 0.5 + wa, st) * (1.0 - smoothstep(1.0 - wa, 1.0, st)); vec3 kc = mix(uKerbA, uKerbB, mix(t, 0.5, clamp(wa * 2.0, 0.0, 1.0))) * (0.36 + 0.16 * n2) * (0.85 + 0.15 * sin(r * 5.0)); col = mix(col, kc, kb); paint = max(paint, kb * 0.6); }
         float sl = min(s, uLap - s);
         if (s < 1.2 && isRoad > 0.5) { vec2 c = floor(vec2(s / 0.6, lat / 0.6)); col = mix(vec3(0.02), vec3(0.5), mod(c.x + c.y, 2.0)); paint = 0.7; }

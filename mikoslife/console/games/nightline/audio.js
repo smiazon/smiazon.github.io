@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { G, clamp } from './g.js';
 import { Engine, voiceOf } from './engine.js';
+import { shore } from './net.js';
 export const SONGS = [['sodium', 'Sodium'], ['secondgear', 'Second Gear'], ['wetgrip', 'Wet Grip'], ['lastferry', 'Last Ferry'], ['halcyon172', 'Halcyon 172']];
 const V = new THREE.Vector3(), F = new THREE.Vector3(), LV = new THREE.Vector3(), C = 343;
 const SIL = 0.0001;
@@ -28,6 +29,10 @@ export class AudioSys {
     this.sfx = G1(this.vs, lim); this.world = G1(1, this.sfx); this.own1 = G1(1, this.sfx); this.ui = G1(0.55, this.sfx); this.musicG = G1(this.vm * 0.62, lim); this.musicF = ctx.createBiquadFilter(); this.musicF.type = 'lowpass'; this.musicF.frequency.value = 20000; this.musicF.connect(this.musicG);
     { const n = ctx.sampleRate * 2, b = (this.noise = ctx.createBuffer(1, n, ctx.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; }
     { const n = Math.round(ctx.sampleRate * 1.9), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { const t = i / n; l += ((Math.random() * 2 - 1) - l) * (0.75 - 0.6 * t); d[i] = l * Math.exp(-t * 5.5); } for (const [ms, a] of [[17, 0.7], [29, 0.55], [47, 0.4], [71, 0.3]]) d[Math.round((ms + c * 5) * ctx.sampleRate / 1000)] += a; } const cv = ctx.createConvolver(); cv.buffer = b; this.wet = G1(0, cv); cv.connect(this.sfx); this.world.connect(this.wet); this.own1.connect(this.wet); } // concrete tube
+    // stone lanes: a few hard answers from the walls and nothing after them
+    { const n = Math.round(ctx.sampleRate * 0.5), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { const t = i / n; l += ((Math.random() * 2 - 1) - l) * 0.35; d[i] = l * 0.5 * Math.exp(-t * 9); } for (const [ms, a] of [[23, 0.6], [44, 0.42], [68, 0.3], [97, 0.2]]) d[Math.round((ms + c * 7) * ctx.sampleRate / 1000)] += a; } const cv = ctx.createConvolver(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; cv.buffer = b; this.slap = G1(0, cv); cv.connect(lp).connect(this.sfx); this.world.connect(this.slap); this.own1.connect(this.slap); }
+    // granite under the tyres, the river against the quay
+    this.sett = this._hiss('bandpass', 150, 1.1); this.settO = ctx.createOscillator(); this.settO.type = 'triangle'; this.settG = G1(0, this.sett.g.gain); this.settO.connect(this.settG); this.settO.start(); this.lap = this._hiss('lowpass', 420, 0.5); this.lap2 = this._hiss('bandpass', 760, 0.9);
     // your own car: engine, turbo, tyres, wind, nitro
     this.engF = ctx.createBiquadFilter(); this.engF.type = 'lowpass'; this.engF.frequency.value = 5000; this.engG = G1(0, this.own1); this.engF.connect(this.engG); this.eng = new Engine(ctx, this.engF, true); this.turbo = ctx.createOscillator(); this.turbo.type = 'triangle'; this.turboG = G1(0, this.engG); this.turbo.connect(this.turboG); this.turbo.start();
     this.sq = [this._hiss('bandpass', 1180, 11), this._hiss('bandpass', 1640, 14), this._hiss('bandpass', 720, 3)]; this.wind = this._hiss('bandpass', 420, 0.6); this.road = this._hiss('lowpass', 190, 0.8); this.spray = this._hiss('highpass', 3800, 0.5); this.nos = this._hiss('bandpass', 2600, 0.7); this.scr = this._hiss('bandpass', 3300, 2.4); this.rain = this._hiss('bandpass', 5200, 0.4); this.roofR = this._hiss('bandpass', 1500, 0.5);
@@ -58,7 +63,22 @@ export class AudioSys {
     // ---- walls: your own noise coming back from the side it is on ----
     const sx = Math.cos(P.yaw), sz = -Math.sin(P.yaw); for (const w of this.wall) { let near = 0; if (W.track) { const f = W.track.near(P.pos.x, P.pos.z), side = f.d > 0 ? 1 : 0, along = Math.sign(W.track.R.tx[f.i] * Math.sin(P.yaw) + W.track.R.tz[f.i] * Math.cos(P.yaw)) || 1; const mine = (side ? 1 : -1) * along; const g = W.track.wall[side][f.i] - Math.abs(f.d); if (mine === w.s) near = clamp(1 - g / 9, 0, 1); } else for (let q = 2; q <= 11; q += 3) if (W.city.pointBlocked(P.pos.x + sx * w.s * q, P.pos.z + sz * w.s * q, P.pos.y + 1)) { near = 1 - (q - 2) / 12; break; } if (this.roof > 0.5) near = Math.max(near, 0.6); w.k += (near - w.k) * Math.min(1, dt * 16); w.pos.set(P.pos.x + sx * w.s * 4, P.pos.y, P.pos.z + sz * w.s * 4); w.v.put(w.pos, P.vel, w.k * k * 0.75); w.v.occ = w.v.hid = 0; w.h.fl.frequency.value = 500 + rv * 900 + k * 700; if (near > 0.5 && w.was < 0.25 && spd > 24) this._whoosh(w.pos, k * 0.5); w.was = w.k; }
     this._cars(dt, s, P); this._pass(dt, P); this._police(dt, s, P);
-    const T = W.track; if (T && T.stands && T.stands.length) { let b = null, bd = 1e9; for (const q of T.stands) { const d = (q.x - P.pos.x) ** 2 + (q.z - P.pos.z) ** 2; if (d < bd) { bd = d; b = q; } } this.cheerK = (this.cheerK || 0) + ((G.cheer ? 1 : 0.4) - (this.cheerK || 0)) * dt; V.set(b.x, (b.y || 0) + 3, b.z); this.crowd.put(V, null, 1); this._to(this.crowdN.g.gain, this.cheerK * (0.8 + 0.25 * Math.sin(t * 1.3))); this._to(this.crowdN2.g.gain, this.cheerK * 0.4 * (0.7 + 0.5 * Math.sin(t * 2.9))); } else this.crowd.off();
+    const T = W.track; if (T && T.stands && T.stands.length) { let b = null, bd = 1e9; for (const q of T.stands) { const d = (q.x - P.pos.x) ** 2 + (q.z - P.pos.z) ** 2; if (d < bd) { bd = d; b = q; } } this.cheerK = (this.cheerK || 0) + ((G.cheer ? 1 : 0.4) - (this.cheerK || 0)) * dt; V.set(b.x, (b.y || 0) + 3, b.z); this.crowd.put(V, null, 1); this._to(this.crowdN.g.gain, this.cheerK * (0.8 + 0.25 * Math.sin(t * 1.3))); this._to(this.crowdN2.g.gain, this.cheerK * 0.4 * (0.7 + 0.5 * Math.sin(t * 2.9))); } else this._street(s, P, t);
+    this._port(dt, s, P, spd, t);
+  }
+  /** people at a street race: round the first checkpoint before the lights, at the line at the end */
+  _street(s, P, t) {
+    const M = s.meet, R = s.R; if (!M || !R) return this.crowd.off(); const e = R.closed ? 0 : R.n - 1, end = s.phase === 'finished' || (s.me.prog > R.L * s.laps - 260), a = end ? { x: R.x[e], z: R.z[e] } : M, k = end ? (s.phase === 'finished' ? 1 : 0.7) : s.phase === 'lights' ? 0.75 : s.phase === 'racing' && s.time < 25 ? 0.9 : s.phase === 'intro' ? 0.5 : 0; if (!k) return this.crowd.off();
+    this.cheerK = (this.cheerK || 0) + (k - (this.cheerK || 0)) * 0.03; V.set(a.x, P.pos.y + 1.4, a.z); this.crowd.put(V, null, 0.9); this._to(this.crowdN.g.gain, this.cheerK * (0.6 + 0.22 * Math.sin(t * 1.3))); this._to(this.crowdN2.g.gain, this.cheerK * 0.24 * (0.7 + 0.5 * Math.sin(t * 2.9)));
+  }
+  /** what only the old port sounds like */
+  _port(dt, s, P, spd, t) {
+    const W = G.world, on = W.where === 'port', p = P.pos; const lane = Math.min(this.wall[0].k, this.wall[1].k); this._to(this.slap.gain, on ? clamp(lane * 1.3 - 0.25, 0, 1) * 0.42 * (1 - this.roof) : 0, 0.12);
+    const st = on && P.grounded ? W.city.gm.styleAt(p.x, p.z) : -1, sg = st === 12 && W.city.gm.road(p.x, p.z) < 0 ? clamp(spd / 26, 0, 1) : 0; this._to(this.sett.g.gain, sg * 0.34); this._to(this.settG.gain, sg * 0.26); this._to(this.settO.frequency, clamp(spd / 0.62, 4, 62)); this._to(this.sett.fl.frequency, 110 + spd * 3.4);
+    const sh = on ? shore(p.x, p.z) : 99, w = clamp(1 - Math.abs(sh) / 42, 0, 1) * clamp(1.15 - spd / 34, 0.15, 1), sw = 0.62 + 0.38 * Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1); this._to(this.lap.g.gain, w * 0.16 * sw, 0.2); this._to(this.lap2.g.gain, w * 0.035 * (0.4 + 0.6 * Math.max(0, Math.sin(t * 1.9 + Math.sin(t * 0.7) * 2))), 0.12);
+    if (!on || s.phase === 'intro' || s.phase === 'lights') return; if ((this.hornT = (this.hornT ?? 24) - dt) < 0) { this.hornT = 95 + Math.random() * 90; this.play('ship', 1, V.set(430, 14, 300)); }
+    // the big bell of the basilica: far off everywhere, close by on the square
+    const q = Math.hypot(p.x + 5, p.z - 5); if ((this.bellT = (this.bellT ?? 40) - dt) < 0) { this.bellT = 80 + Math.random() * 70; if (q < 620) for (let i = 0; i < 3; i++) setTimeout(() => { if (!this.quiet) this.play('bell', 1, V.set(0, 45, 5)); }, i * 2600); }
   }
   /** the nearest few keep a voice each. A voice only changes car when its own has gone away */
   _assign(pool, list, set) { const n = Math.min(pool.length, list.length); for (const v of pool) { v.keep = false; if (v.of) for (let i = 0; i < n; i++) if (list[i].o === v.of) { v.keep = true; list[i].used = true; v.it = list[i]; break; } } for (let i = 0; i < n; i++) if (!list[i].used) { const v = pool.find((q) => !q.keep); if (!v) break; v.keep = true; v.of = list[i].o; v.it = list[i]; set(v, list[i].o); } for (const v of pool) if (!v.keep) v.off(); }
@@ -70,7 +90,7 @@ export class AudioSys {
     for (const v of this.sirens) if (act && v.of) { v.t += dt; const c = v.of.car, d = v.put(c.pos, c.vel, s.arrest ? Math.max(0, 0.5 - s.arrest.t * 0.3) : 0.5, 1.5), near = c.pos.distanceTo(P.pos) < 28, f = near ? 720 + 520 * ((v.t * 3.2) % 1) : 860 + 420 * Math.sin(v.t * 1.5); for (const [o, k] of v.o) o.frequency.setTargetAtTime(f * k * d, this.ctx.currentTime, 0.012); }
     const h = pol.heli; if (act && h && h.on) this.heli.put(h.pos, h.vel || null, 2.4, 0); else this.heli.off();
   }
-  silence() { if (!this.ctx) return; this.quiet = true; for (const n of [this.engG, this.wet, ...[...this.sq, this.wind, this.road, this.spray, this.nos, this.scr, this.rain, this.roofR].map((h) => h.g)]) this._to(n.gain, 0, 0.06); for (const v of [...this.cars, ...this.pass, ...this.sirens, this.heli, this.crowd, ...this.wall.map((w) => w.v)]) v.off(); }
+  silence() { if (!this.ctx) return; this.quiet = true; for (const n of [this.engG, this.wet, ...[...this.sq, this.wind, this.road, this.spray, this.nos, this.scr, this.rain, this.roofR, this.sett, this.lap, this.lap2].map((h) => h.g), this.slap, this.settG]) this._to(n.gain, 0, 0.06); for (const v of [...this.cars, ...this.pass, ...this.sirens, this.heli, this.crowd, ...this.wall.map((w) => w.v)]) v.off(); }
 
   // ---------- one shots ----------
   _env(node, to, vol, a, d, at = 0) { const c = this.ctx, g = c.createGain(), t = c.currentTime + at; g.gain.setValueAtTime(SIL, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(SIL, t + a + d); node.connect(g).connect(to); node.start(t, node.buffer ? Math.random() : undefined); node.stop(t + a + d + 0.05); return g; }
@@ -89,6 +109,7 @@ export class AudioSys {
       case 'bump': this._o(to, 'sine', 130, 0.9 * vol, 0.002, 0.13, 0, 48); this._n(to, 'lowpass', 1500, 0.8, 0.9 * vol, 0.001, 0.09, 0, 300); break;
       case 'crash': this._o(to, 'sine', 100, 1.1 * vol, 0.002, 0.3, 0, 34); this._n(to, 'lowpass', 3800, 0.7, 1.2 * vol, 0.001, 0.32, 0, 260); for (let i = 0; i < 7; i++) this._o(to, 'triangle', 1500 + Math.random() * 3800, 0.09 * vol, 0.001, 0.08 + Math.random() * 0.2, 0.02 + Math.random() * 0.22); this._n(to, 'highpass', 5200, 0.8, 0.35 * vol, 0.004, 0.42, 0.05); break;
       case 'nitro': this._n(to, 'bandpass', 700, 0.8, 0.7, 0.03, 0.4, 0, 4200); this._o(to, 'sine', 70, 0.8, 0.01, 0.35, 0, 38); break;
+      case 'thunder': this._n(to, 'lowpass', 240, 0.7, 1.0 * vol, 0.25, 2.4, 0.5, 60); this._o(to, 'sine', 46, 0.5 * vol, 0.3, 1.8, 0.6, 30); break;
       case 'whoosh': this._n(to, 'bandpass', 500, 0.7, 1.1 * vol, 0.06, 0.25, 0, 1500); break;
       case 'beep': this._o(U, 'square', 440, 0.28, 0.004, 0.26); this._o(U, 'sine', 440, 0.5, 0.004, 0.26); break;
       case 'go': this._o(U, 'square', 880, 0.28, 0.004, 0.6); this._o(U, 'sine', 880, 0.5, 0.004, 0.6); break;
@@ -97,6 +118,8 @@ export class AudioSys {
       case 'place': this._o(U, 'triangle', 523, 0.4 * vol, 0.003, 0.09); this._o(U, 'triangle', 698, 0.4 * vol, 0.003, 0.12, 0.06); break;
       case 'land': this._o(this.own1, 'sine', 82, 1 * vol, 0.002, 0.2, 0, 34); this._n(this.own1, 'lowpass', 700, 1, 0.9 * vol, 0.002, 0.14); break;
       case 'shift': this._n(U, 'bandpass', 2200, 2, 0.5, 0.001, 0.03); break;
+      case 'ship': for (const [f, v] of [[87, 1], [110, 0.75], [131, 0.4]]) { this._o(to, 'sawtooth', f, 0.16 * v * vol, 0.5, 3.4); this._o(to, 'sine', f, 0.9 * v * vol, 0.5, 3.6); } break;
+      case 'bell': for (const [f, v, d] of [[110, 0.9, 5.5], [220, 0.8, 4.2], [262, 0.5, 3.2], [330, 0.34, 2.6], [440, 0.3, 2], [587, 0.12, 1.2]]) this._o(to, 'sine', f, v * 1.6 * vol, 0.006, d); this._n(to, 'lowpass', 900, 0.8, 0.3 * vol, 0.002, 0.05); break;
       case 'unlock': [440, 554, 659, 880].forEach((f, i) => this._o(U, 'triangle', f, 0.4, 0.005, 0.4, i * 0.08)); break;
       case 'spotted': for (let i = 0; i < 2; i++) { this._n(U, 'bandpass', 1700, 1.2, 0.8 * vol, 0.004, 0.09, i * 0.16); this._o(U, 'square', 1240, 0.09 * vol, 0.002, 0.07, i * 0.16); } break;
       case 'win': [392, 494, 587, 784, 988].forEach((f, i) => { this._o(U, 'sawtooth', f, 0.13, 0.01, i > 3 ? 1.2 : 0.35, i * 0.11); this._o(U, 'triangle', f, 0.4, 0.01, i > 3 ? 1.3 : 0.4, i * 0.11); }); break;

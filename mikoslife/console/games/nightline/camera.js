@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './g.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), hd = V(), want = V(), vd = V(), dirB = V(), lk = V(), p = V(), mid = V();
 export const camRig = {
-  pos: V(), look: V(), dir: V(0, 0, 1), fov: 64, shake: 0, mode: 0, t: 0, lag: 0, y: 0, over: 0, side: 0,
+  pos: V(), look: V(), dir: V(0, 0, 1), fov: 64, shake: 0, kick: 0, mode: 0, t: 0, lag: 0, y: 0, over: 0, side: 0,
   reset(car) { this.dir.set(Math.sin(car.yaw), 0, Math.cos(car.yaw)); this.y = car.pos.y; this.lag = 0; this.over = 0; },
   /** orbit: a slow turn round the car, for results and arrests */
   update(dt, car, back = false, orbit = 0) {
@@ -30,7 +30,7 @@ export const camRig = {
     }
     const sh = G.save.opts.shake ? this.shake + Math.max(0, spd - 38) * 0.0012 + (car.nitroOn ? 0.022 : 0) + (car.kind === 'kerb' && spd > 10 ? 0.03 : car.drag > 1 && spd > 5 ? 0.05 : car.kind === 'cobble' && spd > 8 ? 0.012 + Math.min(0.02, spd * 0.0004) : 0) : 0;
     if (sh > 0.001) { cam.position.x += (Math.random() - 0.5) * sh; cam.position.y += (Math.random() - 0.5) * sh; cam.position.z += (Math.random() - 0.5) * sh; }
-    this.shake *= Math.exp(-dt * 5);
-    const f = (orbit ? 46 : 61 + Math.min(1, spd / 72) ** 1.3 * 23 + (car.nitroOn ? 9 : 0) + car.draft * 3); this.fov += (f - this.fov) * Math.min(1, dt * 3); cam.fov = this.fov; cam.updateProjectionMatrix();
+    this.shake *= Math.exp(-dt * 5); this.kick *= Math.exp(-dt * 3.2);
+    const f = (orbit ? 46 : 61 + Math.min(1, spd / 72) ** 1.3 * 23 + (car.nitroOn ? 9 : 0) + Math.min(1.4, car.draft) * 3 + (G.save.opts.shake ? this.kick : 0)); this.fov += (f - this.fov) * Math.min(1, dt * (this.kick > 1.5 ? 9 : 3)); cam.fov = this.fov; cam.updateProjectionMatrix();
   },
 };

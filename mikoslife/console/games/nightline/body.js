@@ -291,21 +291,21 @@ export const TINT_NAMES = ['Clear', 'Light', 'Dark', 'Limo', 'Amber', 'Blue'];
 export function buildCar(spec, look, env, opts = {}) {
   look = { ...LOOK0, ...look }; const S = spec.shape, shell = cached('shell.' + spec.id, () => buildShell(S)), F = shell.F, face = cached('face.' + spec.id, () => buildFace(S, F)), mats = sharedMats(env), L = S.L, W = S.W, H = L / 2, wr = S.wheelR;
   const root = new THREE.Group(); root.rotation.order = 'YXZ'; const body = new THREE.Group(); root.add(body);
-  const paint = makePaint(env, shell.dims), kitG = new THREE.Group(), lay = (m) => { if (opts.layer) m.layers.set(opts.layer); return m; };
+  const paint = makePaint(env, shell.dims), kitG = new THREE.Group(), lay = (m) => { if (opts.layer) m.layers.set(opts.layer); return m; }; let fine = []; const small = (m) => { fine.push(lay(m)); return m; }; // small: nobody can see it from seventy metres away
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x15181b, metalness: 0.2, roughness: 0.04, envMap: env, envMapIntensity: 1.5, transparent: true, opacity: 0.9, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.03 });
-  body.add(new THREE.Mesh(shell.paint, paint), new THREE.Mesh(shell.dark, mats.trim), new THREE.Mesh(face.dark, mats.trim), kitG); if (face.chrome) body.add(lay(new THREE.Mesh(face.chrome, mats.chrome)));
+  body.add(new THREE.Mesh(shell.paint, paint), new THREE.Mesh(shell.dark, mats.trim), new THREE.Mesh(face.dark, mats.trim), kitG); if (face.chrome) body.add(small(new THREE.Mesh(face.chrome, mats.chrome)));
   const gm = new THREE.Mesh(shell.glass, glass); gm.renderOrder = 2; body.add(gm);
   // mirrors
   const mir = cached('mir.' + spec.id, () => { const p = F.glass(1.16, 0.12), o = [], d = []; for (const q of [-1, 1]) { const g = new THREE.SphereGeometry(0.1, 14, 10).scale(1.05, 0.62, 0.62); g.translate(q * (p[0] + 0.17), p[1] + 0.075, p[2] - 0.02); o.push(g); d.push(box(0.14, 0.03, 0.05, q * (p[0] + 0.05), p[1] + 0.03, p[2] - 0.02, 0, 0, q * 0.25)); d.push(new THREE.CircleGeometry(0.062, 14).scale(1.4, 0.8, 1).rotateY(Math.PI).translate(q * (p[0] + 0.17), p[1] + 0.075, p[2] - 0.079)); } return { o: merge(o), d: merge(d) }; });
-  body.add(new THREE.Mesh(mir.o, paint), lay(new THREE.Mesh(mir.d, mats.trim)));
+  body.add(new THREE.Mesh(mir.o, paint), small(new THREE.Mesh(mir.d, mats.trim)));
   if (!opts.simple) { // two seats, a wheel, a dash and somebody driving
     const cab = cached('cab.' + spec.id, () => { const [c0, c1, c2, c3] = S.cab, y = S.belt, o = []; const sz = (c1 + c2) / 2 - 0.05, hr = S.roof - 0.26; for (const q of [-1, 1]) { o.push(box(0.46, 0.5, 0.13, q * 0.36, hr - 0.34, sz - 0.2, -0.2), box(0.24, 0.15, 0.1, q * 0.36, hr, sz - 0.27, -0.12), box(0.46, 0.12, 0.44, q * 0.36, hr - 0.6, sz + 0.06)); } o.push(box(W * 0.74, 0.16, 0.36, 0, y - 0.05, c0 - 0.38, 0.1), new THREE.TorusGeometry(0.16, 0.018, 8, 22).rotateX(-0.35).translate(0.36, y + 0.05, c1 + 0.05), box(W * 0.72, 0.03, 1.2, 0, y - 0.34, sz)); const he = [new THREE.SphereGeometry(0.115, 16, 12).translate(0.36, hr + 0.03, sz - 0.1), new THREE.CapsuleGeometry(0.15, 0.22, 4, 10).scale(1.25, 1, 0.8).translate(0.36, hr - 0.32, sz - 0.08)]; return merge([...o, ...he]); });
-    body.add(lay(new THREE.Mesh(cab, mats.cabin)));
+    body.add(small(new THREE.Mesh(cab, mats.cabin)));
   }
   // lamps
   const headMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 0, 0.015), side: THREE.DoubleSide }); headMat.color.setScalar(3.4);
   body.add(new THREE.Mesh(face.head, headMat), new THREE.Mesh(face.tail, tailMat));
-  const plateM = new THREE.MeshBasicMaterial({ color: 0x9a9ea8 }), plate = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.137).rotateY(Math.PI), plateM); { const y = Math.min(face.ty - 0.17, S.tail.top - 0.24), py = Math.max(0.5, y), p = F.band(4, py, 0.012); plate.position.set(0, py, p[2]); plate.rotation.x = -0.05; } body.add(lay(plate));
+  const plateM = new THREE.MeshBasicMaterial({ color: 0x9a9ea8 }), plate = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.137).rotateY(Math.PI), plateM); { const y = Math.min(face.ty - 0.17, S.tail.top - 0.24), py = Math.max(0.5, y), p = F.band(4, py, 0.012); plate.position.set(0, py, p[2]); plate.rotation.x = -0.05; } body.add(small(plate));
   // roof bar, white doors: police
   let bar = null;
   if (S.cop) { const white = new THREE.MeshPhysicalMaterial({ color: 0xe4e6ea, roughness: 0.35, clearcoat: 1, envMap: env }), dz = shell.dims.doorZ, s0 = F.sOf(dz + 0.62), s1 = F.sOf(dz - 1.2), f = (s, y, o) => F.band(s, y, o); body.add(new THREE.Mesh(merge([1, -1].map((q) => patch(f, [[s0 * q, 0.3], [s1 * q, 0.3], [s1 * q, S.belt - 0.03], [s0 * q, S.belt - 0.03]], 0.005, 14, 6))), white)); const red = new THREE.MeshBasicMaterial({ color: 0x330000 }), blue = new THREE.MeshBasicMaterial({ color: 0x000033 }), bz = shell.dims.roofZ + 0.05, ry = S.roof + 0.04; body.add(new THREE.Mesh(box(1.16, 0.05, 0.28, 0, ry + 0.02, bz), mats.trim), new THREE.Mesh(box(0.5, 0.09, 0.22, -0.29, ry + 0.085, bz), red), new THREE.Mesh(box(0.5, 0.09, 0.22, 0.29, ry + 0.085, bz), blue)); bar = { red, blue }; }
@@ -320,21 +320,23 @@ export function buildCar(spec, look, env, opts = {}) {
   const wheels = [], rimMat = new THREE.MeshStandardMaterial({ metalness: 0.95, roughness: 0.27, envMap: env, envMapIntensity: 1.35, side: THREE.DoubleSide }), calMat = new THREE.MeshStandardMaterial({ roughness: 0.4 }), wallMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, color: 0x8f8f8f });
   for (const [q, z, front] of [[1, S.zf, true], [-1, S.zf, true], [1, S.zr, false], [-1, S.zr, false]]) {
     const pivot = new THREE.Group(), wx = F.half(Math.min(F.edgeY(z) - 0.05, wr * 2 - 0.02), z) - 0.15; pivot.position.set(q * wx, wr, z); const tilt = new THREE.Group(), spin = new THREE.Group(); tilt.add(spin); if (q < 0) tilt.rotation.y = Math.PI; pivot.add(tilt);
-    const m = { rim: new THREE.Mesh(undefined, rimMat), dark: new THREE.Mesh(undefined, mats.disc), tyre: new THREE.Mesh(undefined, mats.tyre), wall: new THREE.Mesh(undefined, wallMat), cal: new THREE.Mesh(undefined, calMat) }; spin.add(m.rim, m.dark, m.tyre, m.wall); tilt.add(m.cal); for (const k in m) lay(m[k]); m.wall.layers.set(1); root.add(pivot);
+    const m = { rim: new THREE.Mesh(undefined, rimMat), dark: new THREE.Mesh(undefined, mats.disc), tyre: new THREE.Mesh(undefined, mats.tyre), wall: new THREE.Mesh(undefined, wallMat), cal: new THREE.Mesh(undefined, calMat) }; spin.add(m.rim, m.dark, m.tyre, m.wall); tilt.add(m.cal); for (const k in m) (k === 'dark' || k === 'cal' || k === 'wall' ? small : lay)(m[k]); m.wall.layers.set(1); root.add(pivot);
     wheels.push({ pivot, tilt, spin, front, baseY: wr, x: q * wx, z, q, m });
   }
   const model = {
     root, body, wheels, flames, glow, glowMat, paint, headMat, tailMat, bar, beam, glass, plate, spec, look, shell, face, lamp: new THREE.Color(1, 0.96, 0.88), ride: 0, length: L, width: W, flameCol: new THREE.Color(),
     taillightLocal: [new THREE.Vector3(W / 2 - 0.26, face.ty, -H - 0.01), new THREE.Vector3(-W / 2 + 0.26, face.ty, -H - 0.01)], rearWheelLocal: [new THREE.Vector3(W / 2 - 0.15, 0, S.zr), new THREE.Vector3(-W / 2 + 0.15, 0, S.zr)],
     setLook(next) {
-      const o = this.look, l = this.look = { ...LOOK0, ...next }; applyPaint(paint, l);
+      this.near(true); const o = this.look, l = this.look = { ...LOOK0, ...next }; applyPaint(paint, l);
       const [op, tc] = TINTS[l.tint] || TINTS[2]; glass.opacity = opts.simple ? Math.max(0.94, op) : op; glass.color.setHex(opts.simple && op < 0.7 ? 0x15181b : tc);
-      const kk = spec.id + '|' + ['bumper', 'skirt', 'fender', 'hood', 'spoiler', 'exhaust'].map((k) => l[k]).join(','); if (this.kitKey !== kk) { this.kitKey = kk; const kit = cached('kit.' + kk, () => buildKit(S, F, l)); kitG.clear(); if (kit.paint) kitG.add(new THREE.Mesh(kit.paint, paint)); kitG.add(new THREE.Mesh(kit.dark, mats.trim), lay(new THREE.Mesh(kit.chrome, mats.chrome))); for (const fl of flames) body.remove(fl); flames.length = 0; for (const p of kit.pipes) { const fm = new THREE.Mesh(flameGeo, flameMat); fm.position.set(p[0], p[1], p[2]); if (p[3]) fm.rotation.y = -Math.PI / 2 * p[3]; fm.visible = false; fm.layers.set(1); body.add(fm); flames.push(fm); } }
+      const kk = spec.id + '|' + ['bumper', 'skirt', 'fender', 'hood', 'spoiler', 'exhaust'].map((k) => l[k]).join(','); if (this.kitKey !== kk) { this.kitKey = kk; const kit = cached('kit.' + kk, () => buildKit(S, F, l)); kitG.clear(); if (kit.paint) kitG.add(new THREE.Mesh(kit.paint, paint)); kitG.add(new THREE.Mesh(kit.dark, mats.trim), small(new THREE.Mesh(kit.chrome, mats.chrome))); fine = fine.filter((m) => m.parent); for (const fl of flames) body.remove(fl); flames.length = 0; for (const p of kit.pipes) { const fm = new THREE.Mesh(flameGeo, flameMat); fm.position.set(p[0], p[1], p[2]); if (p[3]) fm.rotation.y = -Math.PI / 2 * p[3]; fm.visible = false; fm.layers.set(1); body.add(fm); flames.push(fm); } }
       const wg = wheelGeo(l.wheel, wr), out = l.fender ? 0.035 : 0; for (const w of wheels) { w.m.rim.geometry = wg.rim; w.m.dark.geometry = wg.dark; w.m.tyre.geometry = wg.tyre; w.m.wall.geometry = wg.wall; w.m.cal.geometry = wg.cal; w.m.wall.visible = !!l.tyreText; w.tilt.rotation.z = -(l.camber || 0) * 0.13 * (w.q < 0 ? 1 : 1); w.pivot.position.x = w.x + w.q * out; w.m.wall.material = wallMat; }
       if (l.tyreText) { wallMat.map = tyreText(l.tyreText.toUpperCase(), l.tyreCol); wallMat.needsUpdate = true; } rimMat.color.set(l.rimCol); rimMat.roughness = l.rimCol === '#101114' ? 0.4 : 0.25; calMat.color.set(l.calCol);
       this.ride = (l.ride || 0) * 0.045; plateM.map = getPlate((l.plate || 'NIGHT').toUpperCase()); plateM.needsUpdate = true; this.lamp.set(l.lamp); headMat.color.copy(this.lamp).multiplyScalar(3.4);
       glow.visible = !!l.glow; if (l.glow) glowMat.color.set(l.glow).multiplyScalar(0.62); this.flameCol.set(l.flames); flameMat.color.copy(this.flameCol).multiplyScalar(3.2).addScalar(0.25);
     },
+    /** brake discs, chrome, the cabin and the plate only when somebody can see them */
+    near(v) { if (this.isNear === v) return; this.isNear = v; for (const m of fine) if (v) { if (m.userData.lm) m.layers.mask = m.userData.lm; } else { m.userData.lm = m.layers.mask; m.layers.set(31); } },
     setHead(k) { headMat.color.copy(this.lamp).multiplyScalar(k); },
     dispose() { paint.dispose(); glass.dispose(); headMat.dispose(); tailMat.dispose(); glowMat.dispose(); flameMat.dispose(); rimMat.dispose(); calMat.dispose(); wallMat.dispose(); plateM.dispose(); },
   };

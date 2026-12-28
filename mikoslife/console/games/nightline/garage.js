@@ -98,7 +98,7 @@ export class Garage {
   zoom(d) { this.to.r = Math.max(3.4, Math.min(9.5, this.to.r * (1 + d))); }
   resize(w, h) { this.w = w; this.h = h; this.camera.aspect = w / h; this.floor.getRenderTarget().setSize(Math.max(64, w * 0.6), Math.max(64, h * 0.6)); this.offs = null; }
   update(dt, home) {
-    this.t += dt; const wide = this.w / this.h > 1.15, ox = home ? (wide ? -0.17 : 0) : wide ? 0.16 : 0, oy = home ? (wide ? 0.0 : -0.1) : 0.02; if (!this.offs) this.offs = [ox, oy]; this.offs[0] += (ox - this.offs[0]) * Math.min(1, dt * 4); this.offs[1] += (oy - this.offs[1]) * Math.min(1, dt * 4);
+    this.t += dt; const wide = this.w / this.h > 1.15, ox = home ? (wide ? -0.17 : 0) : wide ? 0.09 : 0, oy = home ? (wide ? 0.0 : -0.1) : 0.02; if (!this.offs) this.offs = [ox, oy]; this.offs[0] += (ox - this.offs[0]) * Math.min(1, dt * 4); this.offs[1] += (oy - this.offs[1]) * Math.min(1, dt * 4);
     this.camera.setViewOffset(this.w, this.h, this.w * this.offs[0], this.h * this.offs[1], this.w, this.h); this.camera.fov = wide ? 36 : 56; this.camera.updateProjectionMatrix();
     if (this.spin && !this.calm) this.to.a += dt * 0.16; const k = 1 - Math.exp(-dt * 5); this.a += (this.to.a - this.a) * k; this.e += (this.to.e - this.e) * k; this.r += (this.to.r - this.r) * k; const c = Math.cos(this.e), y = 0.62 + Math.sin(this.e) * this.r;
     // the camera goes round, so the light stays where the lamps are. It is kept out of the walls

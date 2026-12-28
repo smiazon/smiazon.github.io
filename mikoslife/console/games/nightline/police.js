@@ -46,10 +46,15 @@ export class Police {
       const fx = (Bn.x - A.x) / len, fz = (Bn.z - A.z) / len, x = A.x + fx * len * t - fz * o, z = A.z + fz * len * t + fx * o, d = Math.hypot(x - px, z - pz);
       if (d < minD || d > maxD) continue;
       if (dir && k < 110 && ((x - px) * dir[0] + (z - pz) * dir[1]) / d < 0.3) continue;
-      u.car.place(x, z, Math.atan2(fx, fz), this.city, e.deck ? A.y + (Bn.y - A.y) * t : 0);
-      u.ai.next = b; u.ai.prev = a; u.ai.prevPos = A; u.goal = this._randomGoal(); u.ai.field = this.field(u.goal); u.see = false;
-      return;
+      return this._on(u, a, b, t);
     }
+    // few roads round here, like the island: the one that comes closest to the distance asked for
+    let best = null, v = 1e9; for (const [a, b] of E) { const e = this.graph.edge(a, b); if (e.deck) continue; const d = Math.hypot((N[a].x + N[b].x) / 2 - px, (N[a].z + N[b].z) / 2 - pz), q = d < minD ? (minD - d) * 3 : d - maxD; if (q < v) { v = q; best = [a, b]; } } if (best) this._on(u, best[0], best[1], 0.5);
+  }
+  _on(u, a, b, t) {
+    const N = this.graph.nodes, A = N[a], Bn = N[b], e = this.graph.edge(a, b), len = Math.hypot(Bn.x - A.x, Bn.z - A.z), fx = (Bn.x - A.x) / len, fz = (Bn.z - A.z) / len, o = e.hw * 0.36;
+    u.car.place(A.x + fx * len * t - fz * o, A.z + fz * len * t + fx * o, Math.atan2(fx, fz), this.city, e.deck ? A.y + (Bn.y - A.y) * t : 0);
+    u.ai.next = b; u.ai.prev = a; u.ai.prevPos = A; u.goal = this._randomGoal(); u.ai.field = this.field(u.goal); u.see = false;
   }
   _randomGoal(x = this.px, z = this.pz) { const all = this.graph.nodes.filter((d) => !d.bend && d.j >= 0), l = x === undefined ? all : all.filter((d) => Math.hypot(d.x - x, d.z - z) < 640), n = l.length > 3 ? l : all; return n[Math.floor(Math.random() * n.length)].id; }
   /** clear line of sight between two points at eye height */

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 export const FINISHES = ['Gloss', 'Metallic', 'Pearl', 'Satin', 'Matte', 'Chrome'];
 export const TONES = ['One colour', 'Roof', 'Lower half', 'Bonnet', 'Back half'];
-export const WRAPS = ['None', 'Twin stripes', 'Off centre', 'Slash', 'Swoop', 'Hex fade', 'Shards', 'Contours', 'Checkers', 'Brush', 'Lane paint'];
+export const WRAPS = ['None', 'Twin stripes', 'Off centre', 'Slash', 'Swoop', 'Hex fade', 'Shards', 'Contours', 'Checkers', 'Brush', 'Lane paint', 'Moons', 'Night road', 'Skyline', 'Lattice'];
 const FIN = [ // metalness, roughness, clearcoat, clearcoat roughness
   [0.15, 0.36, 1, 0.05], [0.62, 0.34, 1, 0.05], [0.4, 0.32, 1, 0.04], [0.3, 0.42, 0.35, 0.35], [0.1, 0.72, 0, 1], [1, 0.07, 1, 0.03],
 ];
@@ -55,6 +55,10 @@ export function makePaint(envMap, dims) {
         if (k == 8) { vec2 q = abs(n.y) > 0.6 ? vec2(p.x, p.z) : vec2(p.y, p.z); vec2 c = floor(q * 6.5); float chk = mod(c.x + c.y, 2.0); return chk * step(ph(c + 3.0), smoothstep(0.15, -0.8, z) * 1.15); }
         if (k == 9) { float d = p.y * 1.9 + ax * 0.6 + sin(p.z * 1.2) * 0.22; float st = pn(vec2(p.z * 0.9, d * 17.0)); float env = smoothstep(0.95, 0.2, abs(d - 1.35) * 1.6 + 0.4 * pn(vec2(p.z * 2.0, 2.0))); return smoothstep(0.62, 0.7, st * 0.6 + env * 0.62); }
         if (k == 10) { float cx = up * edge(min(ax - 0.0, 0.055 - ax)) * edge(sin(p.z * 3.6) + 0.2); float d = p.y - (uDoor.w - 0.02); float sd = (1.0 - up) * edge(min(d + 0.035, 0.035 - d)) * edge(sin(p.z * 3.6) + 0.2); float ed = up * edge(min(ax - uDim.y * 0.72, uDim.y * 0.72 + 0.04 - ax)); return max(max(cx, sd), ed); }
+        if (k == 11) { vec2 q = (abs(n.y) > 0.6 ? p.xz : p.zy) * 2.3 + 0.2; vec2 i = floor(q), f = fract(q) - 0.5; float r = 0.17 + 0.24 * ph(i); vec2 o = f - (0.5 - r) * (vec2(ph(i + 3.0), ph(i + 7.0)) - 0.5); float a = r - length(o), b = length(o - vec2(r * 0.55, r * 0.3)) - r * 0.9; return edge((ph(i + 5.0) > 0.5 ? a : min(a, b)) / 2.3); }
+        if (k == 12) { float d = p.y - (uDoor.w - 0.17 + 0.13 * sin(p.z * 2.3)), s = 1.0 - up, x = p.x - 0.22 * sin(p.z * 2.3), g = step(0.45, fract(p.z * 3.2)); return max(s * edge(0.12 - abs(d)) * (1.0 - edge(0.016 - abs(d)) * g), up * edge(0.2 - abs(x)) * (1.0 - edge(0.022 - abs(x)) * g)); }
+        if (k == 13) { float i = floor(p.z * 5.5), h = uDoor.w - 0.36 + 0.42 * ph(vec2(i, 2.0)); vec2 g = fract(vec2(p.z * 16.5, p.y * 13.0)); float w = step(0.3, g.x) * step(g.x, 0.7) * step(0.3, g.y) * step(g.y, 0.75) * step(0.55, ph(floor(vec2(p.z * 16.5, p.y * 13.0)))); return (1.0 - up) * edge(h - p.y) * (1.0 - w); }
+        if (k == 14) { vec2 q = (abs(n.y) > 0.6 ? p.xz : p.yz) * 3.4; float a = abs(fract(q.y) - 0.5), b = abs(fract(q.y * 0.5 + q.x * 0.866) - 0.5), c = abs(fract(q.y * 0.5 - q.x * 0.866) - 0.5); return edge((max(max(a, b), c) - 0.445) / 3.4) * smoothstep(0.75, 0.2, z); }
         return 0.0;
       }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -84,7 +88,7 @@ export function makePaint(envMap, dims) {
         }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'nl-paint-3';
+  m.customProgramCacheKey = () => 'nl-paint-4';
   return m;
 }
 

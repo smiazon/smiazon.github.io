@@ -43,7 +43,9 @@ export class PathDriver {
     // ---- unstick ----
     if (sp < 2.2 && this.revT <= 0) this.stuckT += dt; else if (sp > 5) this.stuckT = Math.max(0, this.stuckT - dt * 2); if (sp < 5 || f.far > 24) this.lost += dt; else if (sp > 10) this.lost = Math.max(0, this.lost - dt);
     if (this.stuckT > 1.1) { this.stuckT = 0; this.revT = 1.0; this.rs = -Math.sign(inp.steer || 1); } if (this.revT > 0) { this.revT -= dt; inp.throttle = 0; inp.brake = 1; inp.steer = this.rs; inp.nitro = false; }
-    if (this.lost > 5) { this.lost = 0; this.respawn = true; }
+    // going round and round is stuck as well: no headway for a while counts, at any speed
+    let gone = this.mk === undefined ? 99 : f.s - this.mk; if (R.closed && gone < -R.L / 2) gone += R.L; if (gone > 10 || gone < -60) { this.mk = f.s; this.still = 0; } else this.still += dt;
+    if (this.lost > 5 || this.still > 7) { this.lost = this.still = 0; this.respawn = true; }
     return inp;
   }
 }

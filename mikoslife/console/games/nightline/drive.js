@@ -7,6 +7,7 @@ import { Trail } from './fx.js';
 import { CARS, RIVALS, RIVAL_LOOKS, RIVAL_COLORS, lookOf } from './data.js';
 import { fitted, tuned, tyreGrip } from './career.js';
 import { camRig } from './camera.js';
+import { within } from './track.js';
 
 export const STEP = 1 / 120;
 const STILL = { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false, analog: true }, HOLD = { ...STILL, handbrake: true };
@@ -45,8 +46,12 @@ export function drive(dt, pin) {
   // slipstream, for everybody
   for (const r of s.racers) {
     const c = r.car, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); let d = 0; if (c.speed > 20) for (const o of s.racers) { if (o === r) continue; const dx = o.car.pos.x - c.pos.x, dz = o.car.pos.z - c.pos.z, l = Math.hypot(dx, dz); if (l > 4 && l < 30 && (dx * fx + dz * fz) / l > 0.97 && Math.cos(o.car.yaw - c.yaw) > 0.9) { d = 1; break; } }
-    c.draft += (d - c.draft) * Math.min(1, dt * 3); if (d && r.isPlayer) c.nitro = Math.min(1, c.nitro + dt * 0.1);
+    const zone = s.R && s.R.marks && s.R.marks.tow.some((q) => within(r.s, q, s.R.L)) ? 2 : 1; c.draft += (d * zone - c.draft) * Math.min(1, dt * 3); if (!r.isPlayer) continue; s.towZone = zone;
+    // out of the hole in the air at the right moment throws you forward
+    if (d) { s.towT = (s.towT || 0) + dt; s.towOff = 0; c.nitro = Math.min(1, c.nitro + dt * 0.1 * zone); if (s.st) s.st.tow += dt; }
+    else if (s.towT > 0) { s.towOff += dt; if (s.towT > 1.2 && s.towOff < 0.2 && c.speed > 24 && !c.brakeLight) { s.sling = 1.1; s.towT = 0; G.hud.pop('Slingshot', '#ff3d6e'); G.audio.play('whoosh', 0.9); camRig.kick = 5; if (s.st) s.st.sling++; } else if (s.towOff > 0.3) s.towT = 0; }
   }
+  if (s.sling > 0) { s.sling -= dt; if (P.grounded && !P.frozen && P.speed < P.spec.stats.top * 1.25) { P.vel.x += Math.sin(P.yaw) * 6 * dt; P.vel.z += Math.cos(P.yaw) * 6 * dt; } }
   // ---- physics ----
   acc += dt; let hit = 0, at = null, bump = 0, cop = 0, n = 0;
   while (acc >= STEP && n < 7) {
@@ -81,17 +86,19 @@ export function drive(dt, pin) {
   }
   s.bigHit = big;
   // slides fill the nitro
-  if (P.drifting && P.speed > 14 && P.grounded) { s.drift += dt; P.nitro = Math.min(1, P.nitro + dt * 0.16 * (P.spec.driftFill || 1)); } else { if (s.drift > 1.2 && s.slid) s.slid(s.drift); s.drift = 0; }
+  if (P.drifting && P.speed > 14 && P.grounded) { s.drift += dt; P.nitro = Math.min(1, P.nitro + dt * 0.16 * (P.spec.driftFill || 1)); if (s.st) { s.st.slides += dt; s.st.slide = Math.max(s.st.slide, s.drift); } } else { if (s.drift > 0.8 && P.grounded && P.speed > 12 && big < 5) { const k = Math.min(3.6, 1 + s.drift * 0.9); P.vel.x += Math.sin(P.yaw) * k; P.vel.z += Math.cos(P.yaw) * k; camRig.kick = Math.max(camRig.kick, k * 1.6); G.audio.play('whoosh', 0.5); } if (s.drift > 1.2 && s.slid) s.slid(s.drift); s.drift = 0; }
   P.nitro = Math.min(1, P.nitro + dt * (s.mode === 'race' ? 0.02 : 0.012));
-  if (P.nitroOn && !s.nitroWas) G.audio.play('nitro'); s.nitroWas = P.nitroOn;
+  if (P.nitroOn && !s.nitroWas) { G.audio.play('nitro'); camRig.kick = 6; } if (s.st) { if (P.nitroOn) s.st.nitro += dt; if (P.speed > s.st.top) s.st.top = P.speed; } s.nitroWas = P.nitroOn;
   // passing close to traffic
   if (traffic && P.speed > 22) { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); for (const c of traffic.cars) { if (c.nmCd > 0 || c.mode === 'knocked' || c.off) continue; const dx = c.pos.x - P.pos.x, dz = c.pos.z - P.pos.z; if (Math.abs(dx) > 6 || Math.abs(dz) > 6) continue; const al = dx * fx + dz * fz, sd = Math.abs(dx * -fz + dz * fx); if (Math.abs(al) < 2.5 && sd > 2 && sd < (c.mode === 'parked' ? 2.7 : 4)) { c.nmCd = 4; P.nitro = Math.min(1, P.nitro + 0.1); G.audio.play('whoosh', 0.8, c.pos); if (s.close) s.close(); } } }
+  // and close to somebody you are racing
+  if (s.mode === 'race' && s.phase === 'racing' && P.speed > 20) { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); for (const r of s.racers) { if (r.isPlayer) continue; r.nearCd = (r.nearCd || 0) - dt; if (r.nearCd > 0) continue; const dx = r.car.pos.x - P.pos.x, dz = r.car.pos.z - P.pos.z; if (Math.abs(dx) > 6 || Math.abs(dz) > 6) continue; const al = dx * fx + dz * fz, sd = Math.abs(dx * -fz + dz * fx); if (Math.abs(al) < 1.6 && sd > 1.9 && sd < 3 && P.speed - r.car.speed > 2.5 && big < 3) { r.nearCd = 6; P.nitro = Math.min(1, P.nitro + 0.12); G.audio.play('whoosh', 0.8, r.car.pos); if (s.close) s.close(); } } }
   G.save.dist += P.speed * dt / 1000;
 }
 
 /** wheels, lights, trails, smoke, skids */
 export function dress(r, dt) {
-  const c = r.car, here = G.world.here; const d2 = c.pos.distanceToSquared(G.camera.position); r.far = d2 > 90000; if (d2 > 360000) { r.model.root.visible = false; return; } r.model.root.visible = true;
+  const c = r.car, here = G.world.here; const d2 = c.pos.distanceToSquared(G.camera.position); r.far = d2 > 90000; if (d2 > 360000) { r.model.root.visible = false; return; } r.model.root.visible = true; r.model.near(d2 < 4900);
   c.syncModel(dt, r.far ? null : here); if (r.far) return; const near = d2 < 19600; r.model.root.updateMatrixWorld();
   const op = c.speed > 18 ? Math.min(1, (c.speed - 18) / 25) * (c.brakeLight ? 1.6 : 1) : 0; r.trails.forEach((t, i) => t.update(tmp.copy(r.model.taillightLocal[i]).applyMatrix4(r.model.root.matrixWorld), near || r.isPlayer ? op : 0));
   const off = c.speed > 8 && (c.drag > 1 || ((c.kind === 'snow' || c.kind === 'dust') && c.speed > 14 && Math.random() < 0.6));

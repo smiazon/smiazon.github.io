@@ -8,10 +8,16 @@ import { Net, mulberry, hillH, districtOf, zoneAt, shore, Z, ZNAME, QUARTERS, LA
 import { GroundMap, groundShader } from './ground.js';
 import { Quarters } from './quarters.js';
 import { makeSignAtlas, SIGN_H, SIGN_V } from './signs.js';
+import { inkU } from './inkglsl.js';
+import { plan } from './net.js';
+import { SPOTS, portRegion, portTurf } from './portplan.js';
+/** places to go to by name */
+export const places = () => (plan() ? SPOTS : Object.values(QUARTERS)).map((q) => ({ name: q.name, x: q.x, z: q.z }));
 export { mulberry, hillH, districtOf, B, N, RW, HW, HWY_Z, DOCK_X, TUN0, TUN1 };
 const SQ2 = Math.SQRT2;
 const inOld = (x, z) => x > -RW - 5 && x < DOCK_X && z > HWY_Z - HW - 2 && z < N * B + RW + 5;
 export function regionName(x, z, y = 0) {
+  if (plan()) return portRegion(x, z);
   if (y > 5 && z > 1262 && x > -240 && y > hillH(x, z) + 3) return 'The High Road'; if (!inOld(x, z)) { if (Math.abs(shore(x, z)) < 48 && x < 0) return 'River Sallow'; const k = ZNAME[zoneAt(x, z)]; return QUARTERS[k] ? QUARTERS[k].name : LAND[k]; }
   if (z < -RW - 2) return x > TUN0 && x < TUN1 ? 'Expressway tunnel' : 'South Expressway';
   if (x > N * B + RW) return 'The Docks';
@@ -21,6 +27,7 @@ export function regionName(x, z, y = 0) {
 }
 /** which crew's streets are these? */
 export function turfOf(x, z) {
+  if (plan()) return portTurf(x, z);
   if (!inOld(x, z)) return 'express';
   if (z < -RW - 2 || x > N * B + RW) return 'express';
   const d = districtOf(Math.min(N - 1, Math.max(0, Math.floor(x / B))), Math.min(N - 1, Math.max(0, Math.floor(z / B))));
@@ -29,7 +36,7 @@ export function turfOf(x, z) {
 const CUT_NAMES = ['Tin Alley', 'Needle Row', 'Cat Walk', 'Low Door', 'Soap Lane', 'Copper Cut', 'Quiet Street', 'Fishbone', 'Nine Steps', 'Lantern Way', 'Old Press', 'Dripping Lane', 'Pepper Yard', 'Glass Hands', 'Button Court', 'The Gutter', 'Short Change', 'Milk Run', 'Wet Paint', 'Tailor Gap', 'Paper Mill', 'Long Shadow', 'Knife Edge', 'Rope Walk', 'Hollow Way', 'Black Kettle', 'Sleepers', 'Cold Store', 'Coin Slot', 'Penny Lift', 'Thin Air', 'Two Doors', 'Laundry Pass', 'Backstage', 'The Notch', 'Bell Yard', 'Spare Key', 'Last Orders', 'Rain Shadow', 'Match Lane', 'Elbow', 'Rust Belt'];
 
 // ---------- collision world ----------
-class BoxHash {
+export class BoxHash {
   constructor(cell = 40) { this.cell = cell; this.map = new Map(); this.boxes = []; }
   add(b) {
     const i = this.boxes.length; this.boxes.push(b);
@@ -48,7 +55,7 @@ export class City {
     this.scene = scene;
     this.rng = mulberry(1337); this.rng2 = mulberry(4242); // rng decides the street plan (never changes), rng2 only decoration
     this.cuts = []; this.props = []; this.upper = []; this.roofs = []; this.signUse = [[], []];
-    this.graph = new Net(); this.gm = new GroundMap(this.graph);
+    if (!opts.bare) { this.graph = new Net(); this.gm = new GroundMap(this.graph); }
     this.hash = new BoxHash(40);
     this.ramps = [];
     this.fogUniforms = { uFogColor: { value: new THREE.Color(0x0b0a18) }, uFogDensity: { value: 0.0019 } };
@@ -57,7 +64,7 @@ export class City {
     this.signs = { pos: [], uv: [], flick: [], idx: [] };
     this.trims = []; this.redLights = [];
     this.lamps = []; this.trees = [];
-    this.group = new THREE.Group(); scene.add(this.group);
+    this.group = new THREE.Group(); scene.add(this.group); if (opts.bare) return; // the Old Port fills the rest in itself
     this._layout();
     this.quarters = new Quarters(this, this.gm);
     this._buildMeshes(opts);
@@ -82,7 +89,11 @@ export class City {
       const b = this.hash.boxes[list[k]];
       if (b.o) continue; if (b.walk && x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ && b.top <= y + 0.9 && b.top > h) h = b.top;
     }
-    const D = this.deck; if (D && y > -0.6 && x > -236 && x < 890 && z > 1290 && z < 1725) for (const s of D.seg) { const px = x - s.x, pz = z - s.z, t = px * s.dx + pz * s.dz; if (t < -0.5 || t > s.l + 0.5 || Math.abs(px * s.dz - pz * s.dx) > s.hw + 0.9) continue; const k = Math.max(0, Math.min(1, t / s.l)), e = s.y0 + (s.y1 - s.y0) * k; if (e > h && e <= y + 0.9) h = e; }
+    const D = this.deck, L = D && y > -0.6 ? D.grid.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) : null;
+    if (L) for (let n = 0; n < L.length; n++) {
+      const a = D.rows[L[n]], b = D.rows[L[n] + 1], u = (x - a.p.x) * a.rz - (z - a.p.z) * a.rx, v = (b.p.x - x) * b.rz - (b.p.z - z) * b.rx; if (u < 0 || v < 0) continue; const f = u / (u + v || 1);
+      if (Math.abs((x - a.p.x - (b.p.x - a.p.x) * f) * a.rx + (z - a.p.z - (b.p.z - a.p.z) * f) * a.rz) > D.W + 0.9) continue; const e = a.p.y + (b.p.y - a.p.y) * f; if (e > h && e <= y + 0.9) h = e;
+    }
     return h;
   }
   /** a box that stands at an angle: centre, direction of its length, half sizes */
@@ -246,12 +257,13 @@ export class City {
       }
     }
     // ---- barriers ----
-    const wall = (x0, z0, x1, z1, h, vis = true) => { this.addBox(x0, z0, x1, z1, -2, h); if (vis) this.walls.push([x0, z0, x1, z1, h]); };
+    const wall = (x0, z0, x1, z1, h, vis = true) => { const m = x1 - x0 < 2 && z1 - z0 > 8 ? Math.ceil((z1 - z0) / 4) : 1; let up = false; for (let k = 0; k <= m && m > 1; k++) if (hillH(x0, z0 + (z1 - z0) * k / m) > 0) up = true; if (!up) this.addBox(x0, z0, x1, z1, -2, h); else for (let k = 0; k < m; k++) { const a = z0 + (z1 - z0) * k / m, b = z0 + (z1 - z0) * (k + 1) / m; this.addBox(x0, a, x1, b, -2, h + Math.max(hillH(x0, a), hillH(x0, b))); } // it climbs with the hill
+      if (vis) this.walls.push([x0, z0, x1, z1, h]); };
     this.walls = [];
     // low walls round the old centre, open wherever a road leaves it
     const line = (ax, at, th, from, to, holes, h) => { let p = from; for (const [c, w] of holes) { const q = c - w; if (q > p) (ax ? wall(p, at, q, at + th, h) : wall(at, p, at + th, q, h)); p = c + w; } if (to > p) (ax ? wall(p, at, to, at + th, h) : wall(at, p, at + th, to, h)); };
     line(true, HWY_Z - HW - 1.2, 1.2, 14, DOCK_X, [[6 * B, 12.5], [N * B, 13]], 1.2);
-    line(true, HWY_Z + HW, 1.2, -13, N * B - RW, [[0, RW + 1], [6 * B, RW]], 1.2);
+    line(true, HWY_Z + HW, 1.2, -13, N * B - RW - 6, [[0, RW + 6], [6 * B, RW + 6]], 1.2);
     wall(TUN0, HWY_Z - HW - 1.2, TUN1, HWY_Z - HW, 8, false); wall(TUN0, HWY_Z + HW, TUN1, HWY_Z + HW + 1.2, 8, false);
     line(false, -RW - 6, 1.2, HWY_Z + HW, N * B + RW + 6, [[3 * B, 11], [6 * B, 11], [9 * B, 11]], 1.1);
     line(true, N * B + RW + 4, 1.2, -RW - 6, DOCK_X + 2, [[-4, 12], [8 * B, 12], [N * B, 13]], 1.1);
@@ -301,10 +313,11 @@ export class City {
         this._lamp(s, r * B + side * (RW + 0.6), side > 0 ? Math.PI : 0);
       }
     }
+    // no post in the mouth of a side street
+    const G = this.graph, mouth = (x, z) => !!G && G.E.some((e) => { if (e.deck) return false; const p = G.nodes[e.a], q = G.nodes[e.b], ux = (q.x - p.x) / e.d, uz = (q.z - p.z) / e.d, t = (x - p.x) * ux + (z - p.z) * uz; return t > 0 && t < e.d && Math.abs((x - p.x) * uz - (z - p.z) * ux) < e.hw + 0.4; });
     for (let x = -40; x < DOCK_X; x += 40) {
       if (x > TUN0 - 10 && x < TUN1 + 10) continue;
-      this.lamps.push({ x, z: HWY_Z - HW - 0.6, y: 0, rot: 0, hw: true });
-      this.lamps.push({ x, z: HWY_Z + HW + 0.6, y: 0, rot: Math.PI, hw: true });
+      for (const [z, rot] of [[HWY_Z - HW - 0.6, 0], [HWY_Z + HW + 0.6, Math.PI]]) if (!mouth(x, z)) this.lamps.push({ x, z, y: 0, rot, hw: true });
     }
   }
   _lamp(x, z, rot) {
@@ -426,16 +439,16 @@ export class City {
     const gm = this.gm; for (const l of this.lamps) { const c = l.hw ? null : oldLamp(l.x, l.z); if (!c) continue; const lx = l.x + Math.sin(l.rot) * 3.1, lz = l.z + Math.cos(l.rot) * 3.1; gm.lamp(lx, lz, 7.4, c, 2.4); gm.lamp(lx, lz, 24, c, 0.2); }
     { const h = [1, 0.5, 0.16]; for (let z = -40; z < N * B; z += 60) gm.lamp(DOCK_X - 12, z, 26, h, 0.7); for (let j = 0; j < N; j++) for (let i = 9; i < N; i++) gm.lamp(i * B + 40, j * B + 40, 30, h, 0.3); }
     { const S = this.signs.pos; for (let k = 0; k < S.length; k += 36) { const y = S[k + 1]; if (y < 9) { const c = NEONL[(k / 36) % NEONL.length]; gm.lamp(S[k], S[k + 2], 5.5, c, 0.55); } } }
-    gm.bakeLight(); const GU = gm.uniforms(), mk = (kind) => { const sh = groundShader(kind); Object.assign(sh.uniforms, GU, this.fogUniforms, { uTime: this.timeUniform }); return sh; };
+    gm.bakeLight(); const GU = gm.uniforms(), mk = (kind) => { const sh = groundShader(kind); Object.assign(sh.uniforms, GU, inkU, this.fogUniforms, { uTime: this.timeUniform }); return sh; };
     this.ground = new Reflector(new THREE.PlaneGeometry(MAP.w + 1500, MAP.h + 1500), { shader: mk('mirror'), textureWidth: 512, textureHeight: 512, multisample: 0, clipBias: 0.003 });
     this.ground.rotation.x = -Math.PI / 2; this.ground.position.set(MAP.x + MAP.w / 2, 0, MAP.z + MAP.h / 2);
-    const U = (this.groundU = this.ground.material.uniforms); Object.assign(U, GU, this.fogUniforms, { uTime: this.timeUniform }); // Reflector copies its uniforms: tie them together again
+    const U = (this.groundU = this.ground.material.uniforms); Object.assign(U, GU, inkU, this.fogUniforms, { uTime: this.timeUniform }); // Reflector copies its uniforms: tie them together again
     U.uSky.value = new THREE.Color(0.1, 0.11, 0.16); U.uSiren.value = new THREE.Vector4(); { const s = this.graph.scramble; U.uScr.value = new THREE.Vector2(s.x, s.z); } U.uDots.value = Array.from({ length: 4 }, (_, k) => { const r = this.graph.rounds.filter((q) => q.k === 'fog')[k]; return r ? new THREE.Vector3(r.x, r.z, r.r) : new THREE.Vector3(1e6, 1e6, 1); });
     g.add(this.ground);
     const shared = ['uHead', 'uHeadI', 'uWet', 'uRain', 'uSky', 'uSiren', 'uScr', 'uDots', 'uReflect'], land = mk('land'); for (const k of shared) land.uniforms[k] = U[k]; land.uniforms.textureMatrix.value = new THREE.Matrix4();
     const hmat = new THREE.ShaderMaterial({ ...land, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); this.hills = new THREE.Group(); g.add(this.hills);
     const patch = (x0, z0, x1, z1, step, own) => { const nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), P = [], I = [], H = new Float32Array((nx + 1) * (nz + 1)); for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = hillH(x0 + i * step, z0 + j * step); const v = (i, j) => { const k = j * (nx + 1) + i; if (id[k] < 0) { id[k] = P.length / 3; P.push(x0 + i * step, H[k], z0 + j * step); } return id[k]; }; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i; if (!(H[k] || H[k + 1] || H[k + nx + 1] || H[k + nx + 2]) || (own && !own(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step))) continue; const a = v(i, j), b = v(i + 1, j), c = v(i + 1, j + 1), d = v(i, j + 1); I.push(a, c, b, a, d, c); } if (!I.length) return; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setIndex(I); q.computeBoundingSphere(); const m = new THREE.Mesh(q, hmat); m.renderOrder = 5; this.hills.add(m); };
-    patch(-20, 7 * B, 5 * B - RW, 11 * B, 2, null); const T = 300; for (let x = MAP.x; x < 1000; x += T) for (let z = MAP.z; z < MAP.z + MAP.h; z += T) if (MOUNDS.some((m) => Math.abs(m[0] - x - T / 2) < m[3] + T / 2 && Math.abs(m[1] - z - T / 2) < m[3] + T / 2)) patch(x, z, x + T, z + T, 5, (a, b) => !(a > -20 && a < 391 && b > 560 && b < 880));
+    patch(-86, 7 * B, 5 * B - RW, 11 * B, 2, null); const T = 300; for (let x = MAP.x; x < 1000; x += T) for (let z = MAP.z; z < MAP.z + MAP.h; z += T) if (MOUNDS.some((m) => Math.abs(m[0] - x - T / 2) < m[3] + T / 2 && Math.abs(m[1] - z - T / 2) < m[3] + T / 2)) patch(x, z, x + T, z + T, 5, (a, b) => !(a > -86 && a < 391 && b > 560 && b < 880));
     const dk = mk('deck'); for (const k of shared) dk.uniforms[k] = U[k]; this.deckMesh = new THREE.Mesh(this.quarters.deckG, new THREE.ShaderMaterial({ ...dk, side: THREE.DoubleSide })); this.deckMesh.renderOrder = 4; g.add(this.deckMesh);
     this.litU = { ...GU, ...this.fogUniforms, uTime: this.timeUniform, uSky: U.uSky, uHead: U.uHead, uHeadI: U.uHeadI, uSiren: U.uSiren }; this.quarters.build(g, this.litU, this.fogUniforms);
 
@@ -508,13 +521,13 @@ export class City {
     }
 
     // ---- walls / barriers ----
-    const wg = [];
-    for (const [x0, z0, x1, z1, h] of this.walls) wg.push(new THREE.BoxGeometry(x1 - x0, h, z1 - z0).translate((x0 + x1) / 2, h / 2, (z0 + z1) / 2));
+    const wg = [], bar = (x0, z0, x1, z1, t, y, o) => { const long = z1 - z0 > 8, q = new THREE.BoxGeometry(x1 - x0 + o, t, z1 - z0 + o, 1, 1, long ? Math.ceil((z1 - z0) / 2) : 1).translate((x0 + x1) / 2, y, (z0 + z1) / 2), P = q.attributes.position; if (long) for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + hillH(x0, P.getZ(i))); return q; };
+    for (const [x0, z0, x1, z1, h] of this.walls) wg.push(bar(x0, z0, x1, z1, h, h / 2, 0));
     const wallMesh = new THREE.Mesh(mergeGeometries(wg), new THREE.MeshStandardMaterial({ color: 0x3a3c44, roughness: 0.9 }));
     g.add(wallMesh);
     // reflective stripe on barriers
     const sgArr = [];
-    for (const [x0, z0, x1, z1, h] of this.walls) if (h < 2) sgArr.push(new THREE.BoxGeometry(x1 - x0 + 0.02, 0.12, z1 - z0 + 0.02).translate((x0 + x1) / 2, h - 0.25, (z0 + z1) / 2));
+    for (const [x0, z0, x1, z1, h] of this.walls) if (h < 2) sgArr.push(bar(x0, z0, x1, z1, 0.12, h - 0.25, 0.02));
     if (sgArr.length) g.add(new THREE.Mesh(mergeGeometries(sgArr), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.9, 0.1) })));
 
     // ---- tunnel ----
@@ -524,6 +537,9 @@ export class City {
     tun.push(new THREE.BoxGeometry(TUN1 - TUN0, 8, 1.2).translate((TUN0 + TUN1) / 2, 4, HWY_Z + HW + 0.6));
     for (const x of [TUN0, TUN1]) tun.push(new THREE.BoxGeometry(2, 3, HW * 2 + 6).translate(x, 9, HWY_Z));
     g.add(new THREE.Mesh(mergeGeometries(tun), new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.95, side: THREE.DoubleSide })));
+    // a concrete frame round both mouths, lit along its lower edge
+    const por = [], edge = []; for (const [x, d] of [[TUN0, -1], [TUN1, 1]]) { por.push(new THREE.BoxGeometry(1.6, 3.6, HW * 2 + 9).translate(x + d * 1.6, 9.4, HWY_Z), new THREE.BoxGeometry(2.2, 0.5, HW * 2 + 10).translate(x + d * 1.6, 11.4, HWY_Z)); for (const o of [-1, 1]) por.push(new THREE.BoxGeometry(1.6, 7.7, 3.2).translate(x + d * 1.6, 3.8, HWY_Z + o * (HW + 2.9))); edge.push(new THREE.BoxGeometry(0.12, 0.22, HW * 2 + 2).translate(x + d * 2.46, 7.8, HWY_Z)); }
+    g.add(new THREE.Mesh(mergeGeometries(por), new THREE.MeshStandardMaterial({ color: 0x8a857c, roughness: 0.95, emissive: 0x1c1712 })), new THREE.Mesh(mergeGeometries(edge), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.3, 0.35) })));
     const tl = [];
     for (let x = TUN0 + 4; x < TUN1; x += 8) for (const oz of [-5, 5]) tl.push(new THREE.BoxGeometry(3, 0.12, 0.5).translate(x, 7.4, HWY_Z + oz));
     for (let x = TUN0 + 2; x < TUN1; x += 4) for (const oz of [-HW - 0.05, HW + 0.05]) tl.push(new THREE.BoxGeometry(1.2, 0.25, 0.1).translate(x, 1.2, HWY_Z + oz));
@@ -612,7 +628,7 @@ function octagon() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
 }
 
-function wedgeGeometry(len, w, h) {
+export function wedgeGeometry(len, w, h) {
   const L = len / 2, W = w / 2;
   // vertices: bottom front (low end at -z), top back (high end at +z)
   const p = [

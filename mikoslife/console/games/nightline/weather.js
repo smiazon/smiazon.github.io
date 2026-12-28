@@ -5,7 +5,7 @@ import { zoneAt, coverAt, Z } from './net.js';
 
 const C = (h) => new THREE.Color(h);
 // sky colours are linear values used by the sky shader; fog follows the horizon so distance and sky meet
-const SKIES = {
+export const SKIES = {
   dusk:     { top: [0.012, 0.02, 0.055], mid: [0.05, 0.045, 0.095], hor: [0.55, 0.19, 0.09], fog: [0.058, 0.032, 0.036], hemi: 1.4, hemiC: 0x8078ac, moon: 0.5, stars: 0.25, glow: 1.2, exp: 1.18 },
   midnight: { top: [0.004, 0.006, 0.02], mid: [0.016, 0.024, 0.052], hor: [0.13, 0.085, 0.09], fog: [0.02, 0.02, 0.031], hemi: 1.0, hemiC: 0x4a5aa0, moon: 1, stars: 1, glow: 1, exp: 1.15 },
   late:     { top: [0.004, 0.011, 0.02], mid: [0.012, 0.035, 0.055], hor: [0.045, 0.1, 0.12], fog: [0.012, 0.024, 0.032], hemi: 1.05, hemiC: 0x3f7a8c, moon: 0.7, stars: 0.6, glow: 0.8, exp: 1.12 },
@@ -72,7 +72,7 @@ export class Weather {
     const cl = Math.min(1, Math.max(this.rain, (fog - 1) * 0.4)); // cloud cover hides stars and moon
     const u = this.sky.material.uniforms;
     u.uTop.value.setRGB(...c.top); u.uMid.value.setRGB(...c.mid); u.uHor.value.setRGB(c.hor[0] * L[3][0], c.hor[1] * L[3][1], c.hor[2] * L[3][2]);
-    u.uStars.value = c.stars * (1 - cl); u.uMoonA.value = c.moon * (1 - cl * 0.9); u.uGlow.value = c.glow; u.uCloud.value = 0.35 + cl * 0.65;
+    u.uStars.value = c.stars * (1 - cl); u.uMoonA.value = this.mood && this.mood.disc === 0 ? 0 : c.moon * (1 - cl * 0.9); u.uGlow.value = c.glow; u.uCloud.value = 0.35 + cl * 0.65;
     const f = this.city.fogUniforms; f.uFogColor.value.setRGB(c.fog[0] * L[3][0], c.fog[1] * L[3][1], c.fog[2] * L[3][2]).multiplyScalar(1 + Math.min(2.4, fog - 1) * 0.35); f.uFogDensity.value = 0.0017 * Math.min(8.6, fog);
     if (this.scene.fog) { this.scene.fog.color.copy(f.uFogColor.value); this.scene.fog.density = f.uFogDensity.value; }
     for (const g of this.sinks) { const own = g !== this.city.groundU; g.uWet.value = own ? 0.12 + this.wet * 0.88 : L[1] < 0.6 ? (0.4 + wet * 0.6) * L[1] : 0.4 + wet * 0.6; g.uRain.value = own ? this.rain : this.rain * (1 - sn) * Math.min(1, L[1]); g.uSky.value.setRGB(...c.mid).multiplyScalar(own ? 4 : 5).addScalar(own ? 0.08 : 0.035); if (own) { g.uFogColor.value.copy(f.uFogColor.value); g.uFogDensity.value = f.uFogDensity.value; } }

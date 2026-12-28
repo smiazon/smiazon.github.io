@@ -8,7 +8,7 @@ export const CITY_ROUTES = [
   { id: 'heights', name: 'West Heights', blurb: 'Crests you leave the ground on.', closed: true, laps: 2, start: 100, n: [[0, 6], [0, 11], [3, 11], [3, 8], [6, 8], [6, 6]] },
   { id: 'ring', name: 'Ring Road', blurb: 'Once round the whole city. Nearly four kilometres.', closed: true, laps: 1, start: 400, n: [[0, 0], [12, 0], [12, 12], [0, 12]] },
   { id: 'cross', name: 'Both Diagonals', blurb: 'A sprint down one boulevard and back up the other.', closed: false, laps: 1, n: [[1, 0], [1, 1], [6, 6], [11, 1], [12, 1], [12, 6], [9, 6], [9, 9], [12, 12]] },
-  { id: 'night', name: 'The Long Way Home', blurb: 'Hills, towers, harbour, expressway. One go.', closed: false, laps: 1, n: [[0, 12], [4, 12], [4, 7], [6, 7], [6, 3], [10, 3], [10, 0], [6, 0], [6, -1], [0, -1]] },
+  { id: 'night', name: 'Long Way Home', blurb: 'Hills, towers, harbour, expressway. One go.', closed: false, laps: 1, n: [[0, 12], [4, 12], [4, 7], [6, 7], [6, 3], [10, 3], [10, 0], [6, 0], [6, -1], [0, -1]] },
   // the other quarters. `way` is a list of junction names, the road between them is found by itself
   { id: 'lantern', name: 'Lantern Lanes', blurb: 'Lanes one car wide. Brake early, there is no late.', closed: true, laps: 2, start: 60, way: ['ho43', 'ho73', 'ho75', 'ho45', 'ho46', 'ho06', 'ho03'] },
   { id: 'star', name: 'The Star', blurb: 'Every avenue leads to the same roundabout.', closed: true, laps: 2, start: 60, way: ['mid0', 'star0', 'star2', 'mid4', 'rim4', 'rim2', 'rim0'] },

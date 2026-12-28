@@ -36,7 +36,7 @@ export class Street {
     // one mast per approach, on the far right corner, facing the traffic that has to read it
     for (const { nd, dx, dz, x, z } of L) {
       const yaw = Math.atan2(-dx, -dz); Q.setFromAxisAngle(UP, yaw); M.compose(V.set(x, hillH(x, z), z), Q, ONE); pm.setMatrixAt(k, M);
-      [6.02, 5.7, 5.38].forEach((y, l) => { M.compose(V.set(x, y, z), Q, ONE); this.lampM[l].setMatrixAt(k, M); });
+      [6.02, 5.7, 5.38].forEach((y, l) => { M.compose(V.set(x, y + hillH(x, z), z), Q, ONE); this.lampM[l].setMatrixAt(k, M); });
       this.posts.push({ x, z, y: hillH(x, z), yaw, idx: k, meshes: [pm], lamps: [6.02, 5.7, 5.38] }); this.heads.push({ nd, dx, dz }); k++;
     }
     pm.frustumCulled = false; this.scene.add(pm); this.lampM.forEach((m) => { m.frustumCulled = false; m.setColorAt(0, COL); this.scene.add(m); });

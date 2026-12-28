@@ -3,6 +3,10 @@
 export const B = 80, N = 12, RW = 9, HW = 12, HWY_Z = -B, DOCK_X = N * B + 40, TUN0 = 104, TUN1 = 440;
 /** the drawn plan: everything outside is open country with no road */
 export const MAP = { x: -1420, z: -1420, w: 2520, h: 3480 };
+/** there are two cities. The Old Port brings its own hills, water and quarters and puts them here while you are in it */
+let PL = null; const HOME = { ...MAP };
+export function usePlan(p) { PL = p || null; Object.assign(MAP, p ? p.map : HOME); }
+export const plan = () => PL;
 export function mulberry(a) {
   return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
@@ -25,9 +29,10 @@ export const LAND = { desert: 'Rust Flats', forest: 'Mossback Wood', coast: 'Gul
 export const riverX = (z) => -158 + 20 * Math.sin(z * 0.006) + 8 * Math.sin(z * 0.017);
 export const RIVER_W = 40, RIVER_TOP = 1130, SEA_X = 1000;
 /** metres to the water's edge, negative in the water */
-export function shore(x, z) { const r = Math.hypot(x - riverX(Math.min(z, RIVER_TOP)), Math.max(0, z - RIVER_TOP)) - RIVER_W * (1 + 0.5 * smooth(RIVER_TOP - 130, RIVER_TOP, z)); return Math.min(r, SEA_X - x); }
+export function shore(x, z) { if (PL) return PL.shore(x, z); const r = Math.hypot(x - riverX(Math.min(z, RIVER_TOP)), Math.max(0, z - RIVER_TOP)) - RIVER_W * (1 + 0.5 * smooth(RIVER_TOP - 130, RIVER_TOP, z)); return Math.min(r, SEA_X - x); }
 const inBox = (b, x, z) => x > b[0] && x < b[2] && z > b[1] && z < b[3];
 export function zoneAt(x, z) {
+  if (PL) return PL.zoneAt(x, z);
   for (const k in QUARTERS) if (inBox(QUARTERS[k].box, x, z)) return Z[k];
   if (x < -560 && z > 1180) return Z.snow; if (x < -230 && z > 1262) return Z.snow;
   if (z > 960) return x > 420 ? Z.coast : Z.forest;
@@ -42,18 +47,20 @@ export function districtOf(i, j) {
 }
 const BLOCKZ = { park: Z.park, harbor: Z.yard, hills: Z.heights };
 /** the same, down to single blocks: what the ground is made of */
-export function groundZone(x, z) { const k = zoneAt(x, z); if (k !== Z.iron) return k; if (x > N * B + RW) return Z.dock; if (x < 0 || z < 0 || x > N * B || z > N * B) return Z.iron; return BLOCKZ[districtOf(Math.floor(x / B), Math.floor(z / B))] || Z.iron; }
+export function groundZone(x, z) { if (PL) return PL.groundZone(x, z); const k = zoneAt(x, z); if (k !== Z.iron) return k; if (x > N * B + RW) return Z.dock; if (x < 0 || z < 0 || x > N * B || z > N * B) return Z.iron; return BLOCKZ[districtOf(Math.floor(x / B), Math.floor(z / B))] || Z.iron; }
 /** snow (+) and blown sand (-) on the ground, 0 to 1, soft at the borders */
 export function coverAt(x, z) {
+  if (PL) return 0;
   const s = smooth(1150, 1300, z) * smooth(-215, -420, x), q = smooth(1300, 1240, z) * smooth(960, 975, z) * smooth(955, 985, x), d = smooth(-95, -190, z) * smooth(-60, 60, x);
   return s - Math.max(d * (0.75 + 0.25 * Math.sin(x * 0.02) * Math.sin(z * 0.017)), q);
 }
 
 // ---------- hills ----------
-const HILL_H = 8.5;
+// between two cross streets: level as wide as the street, a hollow, a steady climb, a round crest
+const FLAT = 9.8, HOLLOW = 9, CREST = 21, SLOPE = 0.42, HILL = (d) => { const t = d - FLAT; if (t <= 0) return 0; if (t < HOLLOW) return SLOPE * t * t / (2 * HOLLOW); const c = Math.max(0, B / 2 - d), top = SLOPE * HOLLOW / 2 + SLOPE * (B / 2 - FLAT - HOLLOW - CREST) + SLOPE * CREST / 2; return c < CREST ? top - SLOPE * c * c / (2 * CREST) : SLOPE * (t - HOLLOW / 2); };
 const oldHill = (x, z) => {
-  if (z <= 7 * B || z >= 11 * B || x > 5 * B - RW - 4 || x < -20) return 0;
-  const f = ((z - 7 * B) / B) % 1; let w = 1; const xa = 4 * B + RW + 4, xb = 5 * B - RW - 4; if (x > xa) w = 1 - smooth(xa, xb, x); return HILL_H * Math.sin(Math.PI * f) * w;
+  if (z <= 7 * B || z >= 11 * B || x > 5 * B - RW - 4 || x < -84) return 0;
+  const f = ((z - 7 * B) / B) % 1; let w = 1; const xa = 4 * B + RW + 4, xb = 5 * B - RW - 4; if (x > xa) w = 1 - smooth(xa, xb, x); if (x < -14) w = smooth(-84, -14, x); return HILL(Math.min(f, 1 - f) * B) * w;
 };
 /** mounds: x, z, height, reach. The land is flat past the reach, so the wet mirror of the flat ground is never cut by accident */
 export const MOUNDS = [
@@ -64,6 +71,7 @@ export const MOUNDS = [
   [-600, -110, 7, 105], [-560, -350, 9, 120], [-330, -300, 6, 90],                                 // the moor
 ];
 export function hillH(x, z) {
+  if (PL) return PL.hillH(x, z);
   let h = oldHill(x, z);
   for (let i = 0; i < MOUNDS.length; i++) { const m = MOUNDS[i], dx = x - m[0], dz = z - m[1], d = (dx * dx + dz * dz) / (m[3] * m[3]); if (d < 1) { const k = 1 - d; h += m[2] * k * k * k; } }
   return h;
@@ -71,7 +79,7 @@ export function hillH(x, z) {
 
 // ---------- roads ----------
 /** how each quarter's roads are painted */
-export const STYLE = { city: 0, tokyo: 1, paris: 2, london: 3, bay: 4, snow: 5, desert: 6, wood: 7, coast: 8, highway: 9, strip: 10, moor: 11 };
+export const STYLE = { city: 0, tokyo: 1, paris: 2, london: 3, bay: 4, snow: 5, desert: 6, wood: 7, coast: 8, highway: 9, strip: 10, moor: 11, sett: 12, plain: 13 };
 export class Net {
   constructor() { this.nodes = []; this.adj = []; this.edges = []; this.E = []; this.decks = []; this.rounds = []; this.names = {}; this._old(); this._new(); this._chains(); }
   add(x, z, o = {}) { const n = { i: 900, j: 900 + this.nodes.length, x, z, y: 0, id: this.nodes.length, ...o }; this.nodes.push(n); this.adj.push([]); if (o.name) this.names[o.name] = n; return n; }
@@ -137,14 +145,14 @@ export class Net {
     { const q = Z.givre, a = -0.42, c = Math.cos(a), s = Math.sin(a), cx = -950, cz = 1585, M = { hw: 8.6, st: STYLE.snow, q, main: 1 }, S = { hw: 6.8, st: STYLE.snow, q, lamp: 1 }, us = [-270, -180, -90, 0, 90, 180, 270], vs = [-265, -130, 10, 145, 265], g = vs.map((v, j) => us.map((u, i) => { const x = cx + u * c - v * s, z = cz + u * s + v * c; return this.add(x, z, { name: `gi${i}${j}`, light: i === 3 && j > 0 && j < 4, ph: (j % 4) * 2.5 }); }));
       const no = new Set(['2,1h', '1,3h']); for (let j = 0; j < 5; j++) for (let i = 0; i < 7; i++) { if (i < 6 && !no.has(`${i},${j}h`)) this.link(g[j][i], g[j][i + 1], j === 2 ? M : S); if (j < 4) this.link(g[j][i], g[j + 1][i], i === 3 ? M : S); } this.gi = g;
       const w = { hw: 7.6, st: STYLE.wood, q: Z.forest, wild: 1 }, w2 = { hw: 8, st: STYLE.snow, q: Z.snow, wild: 1 };
-      this.road(this.names.rim4, [[-655, 860], [-730, 930], [-790, 1010], [-700, 1060], [-660, 1130], [-740, 1180], [-840, 1190]], g[0][3], w);
+      this.road(this.names.rim4, [[-655, 860], [-730, 930], [-790, 1010], [-700, 1060], [-660, 1130], [-740, 1180], [-840, 1186], [-960, 1186], [-1052, 1214], [-1087, 1276]], g[0][3], w);
       this.road(g[2][6], [[-600, 1500], [-530, 1520], [-480, 1590], [-400, 1640], [-330, 1590], [-280, 1580]], this.ho[3][0], w2); }
     // ---- Dry Fork: one road as wide as a field, and room on both sides ----
     { const q = Z.fork, X = { hw: 14, st: STYLE.strip, q }, S = { hw: 8.5, st: STYLE.strip, q, lamp: 1 }, xs = [180, 330, 500, 690, 880], zs = [-1270, -1100, -930, -770, -640], g = zs.map((z, j) => xs.map((x, i) => this.add(x, z, { name: `fo${i}${j}`, light: (i === 2 || j === 2) && !(i === 2 && j === 4), ph: ((i + j) % 4) * 2.5 })));
       const no = new Set(['1,1h', '3,3v', '1,1v', '2,0h']); for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) { if (i < 4 && !no.has(`${i},${j}h`)) this.link(g[j][i], g[j][i + 1], j === 2 ? X : S); if (j < 4 && !no.has(`${i},${j}v`)) this.link(g[j][i], g[j + 1][i], i === 2 ? X : S); } this.fo = g;
       const d = { hw: 9.5, st: STYLE.desert, q: Z.desert, wild: 1, lamp: 0 };
       this.road(nd(6, -1), [[486, -150], [540, -230], [440, -330], [410, -420], [540, -500], [520, -580]], g[4][2], d);
-      this.road(nd(12, -1), [[956, -160], [860, -260], [800, -330], [880, -430], [900, -540]], g[3][4], d);
+      this.road(nd(12, -1), [[956, -160], [860, -260], [800, -330], [880, -430], [886, -540]], g[4][4], d);
       this.road(this.fogAt(5, 2), [[-250, -930], [-160, -915], [-60, -940], [60, -905]], g[2][0], { hw: 8.6, st: STYLE.moor, q: Z.moor, wild: 1, lamp: 0 }); }
     // ---- the moor: Ironside and Belrive down to Fogmarket ----
     { const m = { hw: 7.4, st: STYLE.moor, q: Z.moor, wild: 1, lamp: 0 }, k = this.add(-560, -240, { name: 'cross' });

@@ -123,7 +123,7 @@ void faceId(){float a=vM.z,b=vM.w;iEk=bq(a,0.,3.);iEs=0.88+0.042*bq(a,3.,3.);iEx
 vec2 headW(vec2 h){float j=smoothstep(0.1,0.05,h.y)*smoothstep(0.0,0.03,h.y),c=smoothstep(0.05,0.09,h.y)*smoothstep(0.2,0.13,h.y);h.x/=1.+iJw*j+iCw*c;
   h.y+=iCh*smoothstep(0.085,0.04,h.y)*smoothstep(-0.05,0.01,h.y);h.y-=iCr*max(0.,h.y-0.18)*smoothstep(0.18,0.23,h.y)*2.2*step(h.y,0.6);return h;}
 
-/* ears, and a nose seen from the side, painted into the roles themselves (skin and ink), so the night, the white looks and the rim light treat them as the head. An ear is small and round, level with the
+/* ears, painted into the roles themselves (skin and ink), so the night, the white looks and the rim light treat them as the head. An ear is small and round, level with the
    eyes, drawn as an open curve: the rim and a short fold inside, never closed into a ring.
    (2026-12-27, the owner: "maybe the nose is too large in the profile, i perfer more sorta cute small cartoonish simple looking characters": from the side the nose is only a tiny round bump) */
 void rolesP(inout vec4 ta,inout vec4 tb,float a,float i){ta=mix(ta,vec4(1.,0.,0.,0.),a);tb.xyz*=1.-a;ta*=1.-i;tb.xyz=mix(tb.xyz,vec3(0.,0.,1.),i);}
@@ -138,8 +138,7 @@ void headAdd(vec2 h,float v,float px,inout vec4 ta,inout vec4 tb){float hc=clamp
       float bk=smoothstep(-0.5,-0.05,q.x/rx+0.1*q.y/ry);/* (open toward the cheek) */
       rolesP(ta,tb,cvg(d,px)*on,cvg(abs(d)-max(0.0021,px*0.5),px)*bk*on);
       if(px<0.0045&&v<2.5){vec2 m=vec2(rx*0.28,0.);float fd=min(sgS(q,vec2(-rx*0.1,ry*0.4),m),sgS(q,m,vec2(-rx*0.12,-ry*0.32)));tb.z=max(tb.z,0.7*cvg(fd-0.001,px)*on);}}}
-  if(v>1.5&&v<2.5){float r=0.0062+0.0018*(iNs-0.8)/0.52+(iNk>3.5&&iNk<4.5?0.0012:0.);vec2 c=vec2(-0.1068-iCw*0.1,iEy-0.0205+(iNk>2.5&&iNk<3.5?0.002:0.));float d=length((h-c)*vec2(1.,1.12))-r;
-    float own=step(h.x,c.x+0.012);rolesP(ta,tb,cvg(d,px)*own,cvg(abs(d-EO*0.35)-EO*0.72,px)*clamp(1.-ta.x*1.2,0.,1.)*own*step(h.x,c.x+0.001));}}
+  /* (2026-12-28, the owner: "make the humans have no nose", then "make the nose small": the bump of the profile is gone; from in front a tiny dot, below) */}
 
 /* small quick glances round what they look at (the blinks: blinkK, chars2d.js) */
 vec2 gazeN(float sd,float t){float k=floor(t*1.2+sd*5.3),k2=floor(t*0.31+sd*2.1);
@@ -218,15 +217,9 @@ void faceN(vec2 h,float v,float px,inout vec3 col,inout float ink,vec3 hair,vec3
       ink=max(ink,cvg(abs(dd)-max(0.0015,px*0.45),px));
       if(v>0.5&&s>0.)ink=max(ink,cvg(sgS(h,c+vec2(0.0285*k,0.005),vec2(ear-0.006,iEy+0.005))-max(0.0012,px*0.45),px)*step(0.0275*k,q.x));}}
   if(iGl>0.5&&v<1.5){vec2 a=v<0.5?vec2(-iEx+0.028,iEy+0.004):vec2(-0.0765,iEy+0.004),b=v<0.5?vec2(iEx-0.028,iEy+0.004):vec2(-0.0365,iEy+0.004);ink=max(ink,cvg(sgS(h,a,b)-max(0.0014,px*0.45),px));}
-  /* the nose, from in front and three-quarter: a soft mark, no more (from the side it is the outline's: headAdd) */
-  if(v<1.5&&px<0.006){vec2 q=(h-vec2(v<0.5?0.:-0.0655,iEy-0.0205))/iNs;vec3 rs=mix(P0*vec3(0.95,0.58,0.52),P0*vec3(1.55,0.95,0.9)+0.015,dk);float w=max(0.0011,px*0.45);
-    if(iNk<0.5)col=mix(col,rs,0.85*cvg(eS(q,vec2(0.),vec2(0.0046,0.0034)),px));
-    else if(iNk<1.5)ink=max(ink,0.8*cvg((abs(eS(q,vec2(0.,0.002),vec2(0.0042,0.004)))+step(0.0012,q.y)*0.02)*iNs-w,px));
-    else if(iNk<2.5)ink=max(ink,0.75*cvg(sgS(q,vec2(-0.001,0.0028),vec2(0.0014,-0.0018))*iNs-w,px));
-    else if(iNk<3.5)col=mix(col,rs,0.85*cvg(length(q)-0.0031,px));
-    else if(iNk<4.5){col=mix(col,rs,0.75*cvg(eS(q,vec2(0.),vec2(0.0062,0.0042)),px));}
-    else ink=max(ink,0.75*cvg(length(q*vec2(0.8,1.))*iNs-0.0021,px));}
-  /* the very old: the fold from nose to mouth, faint; a mole */
+  /* the nose: a tiny soft dot from in front, nothing in the profile (2026-12-28, the owner: "make the nose small") */
+  if(v<1.5&&px<0.006){vec2 q=h-vec2(v<0.5?0.:-0.0655,iEy-0.0205);vec3 rs=mix(P0*vec3(0.95,0.58,0.52),P0*vec3(1.55,0.95,0.9)+0.015,dk);col=mix(col,rs,0.8*cvg(eS(q,vec2(0.),vec2(0.0034,0.0025)),px));}
+  /* the very old: a fold beside the mouth, faint; a mole */
   if(iAg>2.5&&px<0.0046&&v<1.5)for(int i=0;i<2;i++){float s=i==0?-1.:1.;if(v>0.5&&s<0.)continue;vec2 a=vec2(mx+s*0.0135*mk,iEy-0.0265),b=vec2(mx+s*(iMw*1.05*mk+0.0062),my+0.002);ink=max(ink,0.35*cvg(sgS(h,a,b)-0.0008,px));}
   if(iMo>0.5&&px<0.004){vec2 c=v<0.5?vec2((iMo<1.5?0.036:iMo<2.5?-0.042:0.022),my+0.005):v<1.5?vec2(iMo<1.5?-0.022:-0.034,my+0.005):vec2(-0.066,my+0.004);ink=max(ink,0.85*cvg(length(h-c)-0.0017,px));}
   /* earrings, on the lobe */

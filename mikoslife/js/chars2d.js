@@ -32,7 +32,11 @@ export {mood,talk,MOODS};
 const PI=Math.PI,TAU=PI*2,sn=Math.sin,cs=Math.cos,cl=(v,a,b)=>v<a?a:v>b?b:v;
 export const F2={ready:false,ms:0,cells:0,fit:1,err:null,full:0};
 /* (2026-12-24, the owner: "overhaul ... the characters") the switch: true, everything here draws and dresses them the old way */
-const OLDQ_=/[?&]oldpeople=1/.test(location.search),OLD=OLDQ_;
+/* (2026-12-28, the owner: "can we have two versions? one with the current character npc, another one with more 16-32 and 64 bit looking bit character style ... and we can switch between it") PXI: this very file loaded a second time,
+   as chars2d.js?pix, by pixel2d.js: the same clips, clothes and animals on longer, realistic bones, for the pixel sheet. Only its tables are used in the game (its pictures are baked: data/pixel). PXP: the pixel pen,
+   given by the baking page only. In the first copy, the current characters, both are off and nothing here is different */
+const PXI=/[?&]pix\b/.test(import.meta.url);let PXP=null;
+const OLDQ_=PXI||/[?&]oldpeople=1/.test(location.search),OLD=OLDQ_,OLDA=OLD&&!PXI;/* (OLDA: the animals and the list of heads: the pixel ones are the new ones) */
 const AW=Q.lowDev?2304:Q.low?3072:4096,AH=Math.min(Math.round(AW*2.3/8)*8,renderer.getContext().getParameter(3379)||4096)/* (3379: the device's own largest texture; three's figure is capped at 2048 on a phone, for the photos: core.js) */,BASE=AW/4096,INKK=Q.low?0.78:1/* (2026-12-27: the ink line on the smaller sheets, about as wide on the figure as on the full one: it was twice as wide and more, and ate the arms; a phone's sheet was mostly the margins round its 9,400 drawings, so half the margin and a little more sheet) */,PAD=Q.lowDev?2:4,SH=512;/* (2026-12-01: two pages tall, 4096 × 8192: the town's small acts, npclife.js, without shrinking everyone; 2026-12-27: 2.3 pages, the monkeys and the apes of primates.js) */
 /* the roles (the atlas's six colour channels): 0 skin, 1 top, 2 hips (skirt, coat tails, the top of the trousers), 3 legs, 4 shoes,
    5 layer (the collar, what's in the hand, the instrument). A head reads 1 as hair, 2 hat, 3 hat band, 4 the whites of the eyes;
@@ -87,14 +91,14 @@ function poly(q,P){if(area2(P)<0)P=P.slice().reverse();q.moveTo(P[0][0],P[0][1])
 function blob(q,P,k=1){if(area2(P)<0)P=P.slice().reverse();const n=P.length;q.moveTo(P[0][0],P[0][1]);
   for(let i=0;i<n;i++){const p0=P[(i-1+n)%n],p1=P[i],p2=P[(i+1)%n],p3=P[(i+2)%n];q.bezierCurveTo(p1[0]+(p2[0]-p0[0])/6*k,p1[1]+(p2[1]-p0[1])/6*k,p2[0]-(p3[0]-p1[0])/6*k,p2[1]-(p3[1]-p1[1])/6*k,p2[0],p2[1]);}q.closePath();return q;}
 const NP=()=>new Path2D();
-function fillR(q,r){for(let k=0;k<3;k++){const g=G[k];g.fillStyle=k===2?'#000':(r>=0&&((r/3)|0)===k?RC[r%3]:'#000');g.fill(q);}}
+function fillR(q,r){if(PXP)return PXP.fillR(q,r);for(let k=0;k<3;k++){const g=G[k];g.fillStyle=k===2?'#000':(r>=0&&((r/3)|0)===k?RC[r%3]:'#000');g.fill(q);}}
 /* a part: an ink ring round it (over whatever is behind), its flat colour, the soft shade on the side away from the light */
-function part(q,r,o){const t=o&&o.ink!==undefined?o.ink:D.ink;if(t>0)for(let k=0;k<3;k++){const g=G[k];g.fillStyle=g.strokeStyle=k===2?'#f00':'#000';g.lineWidth=2*t;g.fill(q);g.stroke(q);}
+function part(q,r,o){if(PXP)return PXP.part(q,r,o);const t=o&&o.ink!==undefined?o.ink:D.ink;if(t>0)for(let k=0;k<3;k++){const g=G[k];g.fillStyle=g.strokeStyle=k===2?'#f00':'#000';g.lineWidth=2*t;g.fill(q);g.stroke(q);}
   fillR(q,r);const s=o&&o.sh!==undefined?o.sh:1;if(s>0){const g=G[2];g.save();g.clip(q);g.fillStyle='#0f0';g.fill(q);g.translate(-D.sh*s,D.sh*s*0.8);g.fillStyle='#000';g.fill(q);g.restore();}}
 /* a region of another colour inside a part (no ring of its own) */
-function sub(q,r,clip){for(let k=0;k<2;k++){const g=G[k];if(clip){g.save();g.clip(clip);}g.fillStyle=((r/3)|0)===k?RC[r%3]:'#000';g.fill(q);if(clip)g.restore();}}
-function inkL(q,w){for(let k=0;k<3;k++){const g=G[k];g.strokeStyle=k===2?'#f00':'#000';g.lineWidth=w||D.ink;g.stroke(q);}}
-function inkF(q){for(let k=0;k<3;k++){const g=G[k];g.fillStyle=k===2?'#f00':'#000';g.fill(q);}}
+function sub(q,r,clip){if(PXP)return PXP.sub(q,r,clip);for(let k=0;k<2;k++){const g=G[k];if(clip){g.save();g.clip(clip);}g.fillStyle=((r/3)|0)===k?RC[r%3]:'#000';g.fill(q);if(clip)g.restore();}}
+function inkL(q,w){if(PXP)return PXP.inkL(q,w);for(let k=0;k<3;k++){const g=G[k];g.strokeStyle=k===2?'#f00':'#000';g.lineWidth=w||D.ink;g.stroke(q);}}
+function inkF(q){if(PXP)return PXP.inkF(q);for(let k=0;k<3;k++){const g=G[k];g.fillStyle=k===2?'#f00':'#000';g.fill(q);}}
 
 // ---------------------------------------------------------------- vectors (arrays)
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -107,8 +111,8 @@ function R3(v,p,y,r){let [x,Y,z]=v,t;if(r){t=x*cs(r)-Y*sn(r);Y=x*sn(r)+Y*cs(r);x
 /* (2026-11-30, cuter: shorter legs, narrower soft shoulders, a short neck; the big round head makes up the height) */
 /* (2026-12-27, the owner: "i perfer more sorta cute small cartoonish simple looking characters") the hips stay where the seats and the strides need them; over them a short soft trunk, narrow shoulders, short
    arms whose hands hang at the hem, and a head a third of the height: as tall as before to the crown */
-const LN=OLDQ_?{th:0.365,sn:0.355,up:0.255,fo:0.225,hipW:0.085,shW:0.115,shY:0.43,nbY:0.49,ft:0.1,py:0.79}:{th:0.365,sn:0.355,up:0.21,fo:0.185,hipW:0.07,shW:0.098,shY:0.275,nbY:0.325,ft:0.085,py:0.79};
-const HS=OLDQ_?1.62:2.25,HK_=HS*(OLDQ_?1:0.94),HPPM=OLDQ_?190:260;/* (HK_: most people's own; HPPM: a head's pixels a metre of its own size) */
+const LN=PXI?{th:0.365,sn:0.355,up:0.245,fo:0.215,hipW:0.072,shW:0.108,shY:0.42,nbY:0.475,ft:0.095,py:0.79}:OLDQ_?{th:0.365,sn:0.355,up:0.255,fo:0.225,hipW:0.085,shW:0.115,shY:0.43,nbY:0.49,ft:0.1,py:0.79}:{th:0.365,sn:0.355,up:0.21,fo:0.185,hipW:0.07,shW:0.098,shY:0.275,nbY:0.325,ft:0.085,py:0.79};
+const HS=PXI?1.45:OLDQ_?1.62:2.25,HK_=HS*(OLDQ_?1:0.94),HPPM=OLDQ_?190:260;/* (HK_: most people's own; HPPM: a head's pixels a metre of its own size) */
 /* the hands' places were set on the longer trunk: the same gesture on this one (the shoulder, the chin, over the head stay what they were). A fourth number: the place itself, as it is */
 const IKY=[[-9,-9],[0,0],[0.2,0.18],[0.43,0.31],[0.66,0.47],[0.95,0.88],[9,8.93]],ikT=t=>{if(OLDQ_||t[3])return t;let y=t[1];for(let i=1;i<IKY.length;i++)if(y<=IKY[i][0]){const a=IKY[i-1],b=IKY[i];y=b[1]+(a[1]-b[1])*(b[0]-y)/(b[0]-a[0]);break;}
   return [t[0]*(t[1]>0.45&&t[1]<0.95&&Math.abs(t[0])<0.2?1.25:0.95),y,t[1]>0.45&&t[2]>0.1?t[2]*1.2+0.02:t[2]];};/* (the heads drawn this much up on the bodies: round, about a fifth of the height; 1.18 before) */
@@ -120,7 +124,7 @@ function ik2(S,T,a,b,pole){const D0=sub3(T,S),dl=cl(len(D0),0.25*(a+b),0.995*(a+
 function joints(P){const pel=[P.x||0,P.y??LN.py,P.z||0],lean=P.lean||0,side=P.side||0,tw=P.tw||0,T=v=>R3(v,lean,tw,side),J={pel,T};
   for(const sd of ['L','R']){const s=sd==='L'?1:-1,g=P[sd]||[0.02,0.06,0.05,0],hip=add(pel,R3([s*LN.hipW,-0.04,0],0,P.htw??tw*0.3,side*0.4));let kn,an;
     if(g.ik){[kn,an]=ik2(hip,add(pel,g.ik),LN.th,LN.sn,[s*0.1,0.1,1]);}
-    else{const a=g[0],kb=g[1],ab=g[2]||0,td=[s*sn(ab),-cs(a)*cs(ab),sn(a)*cs(ab)];kn=add(hip,mul(td,LN.th));const a2=a-kb,v=nrm([s*sn(ab)*0.4,-cs(a2),sn(a2)]);an=add(kn,mul(v,LN.sn));}
+    else{const a=g[0],kb=g[1],ab=g[2]||0,td=[s*sn(ab),-cs(a)*cs(ab),sn(a)*cs(ab)];kn=add(hip,mul(td,LN.th));const a2=a-kb,v=nrm([s*sn(ab)*0.4,-cs(a2),sn(a2)]);an=add(kn,mul(v,LN.sn));if(PXI&&!P.plant&&pel[1]>0.4&&an[1]<0.085)[kn,an]=ik2(hip,[an[0],0.085,an[2]],LN.th,LN.sn,[s*0.1,0.4,1]);}
     const fp=g.ik?(g.fp||0):(g[3]||0),toe=add(an,[0,-0.05+0.11*sn(fp),LN.ft*cs(fp)]);J['hip'+sd]=hip;J['kn'+sd]=kn;J['an'+sd]=an;J['toe'+sd]=toe;}
   J.wa=add(pel,T([0,0.1,0]));J.ch=add(pel,T([0,0.32,0]));J.nb=add(pel,T([0,LN.nbY,0.01]));
   for(const sd of ['L','R']){const s=sd==='L'?1:-1,sh=add(pel,T([s*LN.shW,LN.shY,0])),a=P['a'+sd];let el,wr;
@@ -355,7 +359,7 @@ export const LIFE_FALL={cartPush:'walk',cartIdle:'idle',hammer:'chalk',callOut:'
 let ARM=null,IKT=null;const IKS=1.06;
 const ik=(f,u)=>{const o=f(u),r={};for(const k in o)r['a'+k]={ik:o[k].map(v=>v*IKS)};return r;};
 /* frames: more where the motion is (2026-11-30: walk 16, walks with something in hand 12, idle a slow weight shift); fewer on phones */
-const NF=n=>Q.low?({16:10,12:8,8:4,6:4}[n]||n):n;
+const NF=n=>Q.low&&!PXI?/* (the pixel set's sheet, p64.bin, holds every step) */({16:10,12:8,8:4,6:4}[n]||n):n;
 function humanClips(){const A=(f,u)=>AD(f,u);return {
   walk:{n:NF(16),dur:1,tpl:'AB',f:u=>walkP(u)},
   walkLook:{alias:'walk',head:u=>[0,0.6,0]},
@@ -442,7 +446,7 @@ const SHOE={snk:{h:0.05,t:0.053,so:0.021},chunk:{h:0.058,t:0.062,so:0.034,tx:0.0
 function limb(q,pts,rs){for(let i=0;i<pts.length-1;i++)cap(q,pts[i],rs[i],pts[i+1],rs[i+1]);return q;}
 /* a part whose outline is left out inside ball ∩ inside (an arm where it grows out of the shoulder, over the body) */
 const BIG=(()=>{let p=null;return ()=>{if(!p){p=NP();p.rect(-60,-60,120,120);}return p;};})();
-function partX(q,r,o,ball,inside){const t=D.ink,ev=x=>{const a=NP();a.addPath(BIG());a.addPath(x);return a;};
+function partX(q,r,o,ball,inside){if(PXP)return PXP.partX(q,r,o,ball,inside);const t=D.ink,ev=x=>{const a=NP();a.addPath(BIG());a.addPath(x);return a;};
   for(let k=0;k<3;k++){const g=G[k];g.fillStyle=g.strokeStyle=k===2?'#f00':'#000';g.lineWidth=2*t;
     g.save();g.clip(ev(ball),'evenodd');g.fill(q);g.stroke(q);g.restore();g.save();g.clip(ball);g.clip(ev(inside),'evenodd');g.stroke(q);g.restore();}
   part(q,r,{...(o||{}),ink:0});}
@@ -453,6 +457,7 @@ const seg2=(q,a,b)=>{q.moveTo(a[0],a[1]);q.lineTo(b[0],b[1]);return q;};
 /* o: lay 'top' or 'bot', top / bot the garments, prop, pockets, inst, u (the clip's phase), under */
 /* (2026-12-27, the owner: seated people looked stretched) sat down and seen from in front: the thighs come straight at you, so the knees are drawn a little below the hips and apart, with round knees over the shins: a lap, not two long standing legs */
 const satJ=J=>J.pel[1]<0.7&&J.pel[1]>0.3&&Math.min(J.knL[2],J.knR[2])-J.pel[2]>0.18&&Math.min(J.knL[1],J.knR[1])-Math.max(J.anL[1],J.anR[1])>0.15;
+if(PXI){for(const k in TG){const g=TG[k];g.ch=[g.ch[0]*0.86,g.ch[1]*0.9];g.wa=[g.wa[0]*0.8,g.wa[1]*0.86];g.ua=g.ua.map(v=>v*0.84);g.sw*=0.8;}for(const k in BG)if(BG[k].tr)BG[k].tr=BG[k].tr.map((v,i)=>v*(i?0.82:0.86));for(let i=0;i<SKL.length;i++)SKL[i]*=0.8;for(const k in SHOE){SHOE[k].h*=0.88;SHOE[k].t*=0.9;}}/* (the pixel ones, 2026-12-28, the owner: not "ballon like, thick": slim limbs, a small body under a big head) */
 function drawBody(J,th,o){if(!OLD)return drawBody2(J,th,o);const c=cs(th),s=sn(th),LAP=c>0.5&&satJ(J)?(c-0.5)*2:0;if(LAP)J={...J,knL:add(J.knL,[0.022*LAP,-0.075*LAP,0]),knR:add(J.knR,[-0.022*LAP,-0.075*LAP,0])};
   const P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[],T=J.T,TOPL=o.lay!=='bot';
   const hw=(w,d)=>Math.sqrt((w*c)**2+(d*s)**2),kz=Math.max(-0.02,(Z(J.knL)+Z(J.knR))/2-Z(J.pel)-0.22),zB=kz-0.01;
@@ -473,7 +478,7 @@ function drawBody(J,th,o){if(!OLD)return drawBody2(J,th,o);const c=cs(th),s=sn(t
       const q=mk(0);part(q,SHO,{sh:0.5});sub(q,5);sub(mk(sh.so),SHO,q);
       if(sh.sf&&Math.abs(c)>0.3){const l=NP();const a=P(add(an,[0,sh.sf*0.85,0.04])),b=P(add(an,[0,0.03,0.05]));for(let i=0;i<3;i++){const y=a[1]+(b[1]-a[1])*(i+0.5)/3;seg2(l,[a[0]-0.016,y],[a[0]+0.016,y]);}inkL(l,D.ink*0.5);}};
     const leg=sd=>{const p=LP(sd).map(P);if(bare)return limb(NP(),p,SKL);
-      const tr=bg.tr,ext=bg.drop||0,pts=p.slice(),rs=tr.slice();if(ext){const a=J['an'+sd];pts.push(P(add(a,[0,-ext,0.01])));rs.push(tr[4]);}return limb(NP(),pts,rs);};
+      const tr=bg.tr,ext=PXI?0:bg.drop||0,pts=p.slice(),rs=tr.slice();if(PXI){const a=J['an'+sd],k=J['kn'+sd];rs[4]*=0.86;pts[4]=P(add(a,mul(nrm(sub3(k,a)),rs[4]*0.8-0.012)));}if(ext){const a=J['an'+sd];pts.push(P(add(a,[0,-ext,0.01])));rs.push(tr[4]);}return limb(NP(),pts,rs);};
     const socks=(sd,q)=>{if(!bg.socks)return;const a=J['an'+sd];sub(limb(NP(),[P(add(a,[0,0.115,0])),P(add(a,[0,-0.02,0]))],[0.044,0.04]),5,q);};
     const trs=bg.tr&&!bg.sh,hipsQ=q=>{const r0=(bg.tr||SKL)[0];cap(q,P(J.hipL),r0,P(J.hipR),r0);cap(q,pc,hw(r0+0.052,r0+0.02),P(add(J.pel,T([0,0.06,0]))),hw(r0+0.056,r0+0.022));return q;};
     if(o.under)L.push([-9,()=>prop(o.under,J,P,Z,0)]);if(o.prop==='board')L.push([-9,()=>prop('board',J,P,Z,0)]);
@@ -508,7 +513,7 @@ function drawBody(J,th,o){if(!OLD)return drawBody2(J,th,o);const c=cs(th),s=sn(t
   T_(-0.3,()=>{const q=NP();cap(q,P(add(J.nb,[0,-0.09,0])),0.047,P(add(J.nb,[0,0.06,0])),0.041);part(q,SKN,{sh:0.6});return q;});
   if(tg.hood){const hc=add(J.nb,T([0,-0.035,-0.075]));T_(Z(hc)-Z(J.ch)+0.001,()=>{const q=NP(),pts=[];for(let i=0;i<10;i++){const a=i/10*TAU;pts.push(P(add(hc,T([cs(a)*0.1,sn(a)*0.062+(sn(a)>0?0.02*sn(a):0),-0.02*sn(a)]))));}
     blob(q,hull(pts),0.6);part(q,TOP,{sh:0.8});if(c<-0.3){const l=NP();seg2(l,P(add(hc,T([0,0.075,-0.03]))),P(add(hc,T([0,-0.05,-0.03]))));g2clip(q,()=>inkL(l,D.ink*0.5));}return q;});}
-  T_(0,()=>{const q=torsoQ();part(q,TOP,{sh:1.5});sub(halfP(pc,up2,0.1,-1),2,q);
+  T_(0,()=>{const q=torsoQ();if(PXI&&!satJ(J)){const w=P(waT),k=(w[0]-pc[0])*up2[0]+(w[1]-pc[1])*up2[1]-0.05;g2clip(halfP(pc,up2,k,1),()=>part(q,TOP,{sh:1.5}));}/* (a shirt's hem, straight) */else part(q,TOP,{sh:1.5});sub(halfP(pc,up2,0.1,-1),2,q);
     const fr=c>0.3,bk=c<-0.3;
     if(!tg.quilt&&Math.abs(c)>0.3){const l=NP(),zf=c>0?1:-1;for(const sd of [-1,1]){const a=P(add(J.ch,T([sd*0.085,-0.05,zf*0.09]))),b=P(add(waT,T([sd*0.035,0.07,zf*0.1])));l.moveTo(a[0],a[1]);l.quadraticCurveTo((a[0]+b[0])/2+sd*0.014,(a[1]+b[1])/2,b[0],b[1]);}g2clip(q,()=>inkL(l,D.ink*0.36));}/* (2026-12-13, the owner: clothes with a little life: the cloth's soft folds from under the arms toward the waist) */
     if(tg.quilt){const l=NP();for(const y of [-0.06,0.02,0.1,0.18,0.26]){const a=P(add(J.pel,T([-0.3,y,0.13]))),b=P(add(J.pel,T([0.3,y,0.13])));const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];const w=0.3;seg2(l,[m[0]-up2[1]*w,m[1]+up2[0]*w],[m[0]+up2[1]*w,m[1]-up2[0]*w]);}
@@ -538,7 +543,7 @@ function drawBody(J,th,o){if(!OLD)return drawBody2(J,th,o);const c=cs(th),s=sn(t
   else if(o.prop&&o.prop!=='umb'&&o.prop!=='board'){const h=o.prop==='phone2'?mix(J.haR,J.haL,0.5):J.haR,zk=PROPZ[o.prop];T_(zk?zk(J,Z,o.u||0):Z(h)+0.09,()=>{prop(o.prop,J,P,Z,o.u||0);return null;});}
   L.push(...IN);
   if(o.prop==='umb')T_(9,()=>{umbrella(J,P);return null;});
-  L.sort((a,b)=>a[0]-b[0]);const F=G[3],out=[];for(const e of L)out.push([e[0],e[1]()]);
+  L.sort((a,b)=>a[0]-b[0]);const F=PXP?PXP.F:G[3],out=[];for(const e of L)out.push([e[0],e[1]()]);
   /* the flag: painted in the same order, each part's pixels set to "the legs may come over me" where a bottom in front of it could be */
   if(F){const mb=maxBot(J,P,T,hw,pc,up2);const LAPT=c>0.3&&satJ(J)?halfP(pc,up2,0.005,-1):null;/* (sat down, from in front: the shirt comes down to the lap, the trousers' round waist never up over it) */F.lineWidth=2*D.ink;for(const [z,q] of out){if(!q||typeof q!=='object'||!(q instanceof Path2D))continue;
     F.fillStyle=F.strokeStyle='#000';F.fill(q);F.stroke(q);if(z<zB){F.save();F.clip(mb);if(LAPT)F.clip(LAPT);F.fillStyle=F.strokeStyle='#f00';F.fill(q);F.stroke(q);F.restore();}}}}
@@ -654,7 +659,7 @@ function maxBot(J,P,T,hw,pc,up2){const q=NP(),t=D.ink*1.2;
   const kL=P(J.knL),kR=P(J.knR),wa=P(add(J.pel,T([0,0.08,0]))),ww=hw(0.15,0.112)+t,hy=Math.min(kL[1],kR[1])-0.1,lo=Math.min(kL[0],kR[0],pc[0]-ww)-0.1,hi=Math.max(kL[0],kR[0],pc[0]+ww)+0.1;
   poly(q,[[wa[0]-ww,wa[1]],[wa[0]+ww,wa[1]],[hi,hy],[lo,hy]]);return q;}
 /* draw fn clipped to q on the colour canvases */
-function g2clip(q,fn){for(const g of G)if(g){g.save();g.clip(q);}fn();for(const g of G)if(g)g.restore();}
+function g2clip(q,fn){if(PXP)return PXP.clip(q,fn);for(const g of G)if(g){g.save();g.clip(q);}fn();for(const g of G)if(g)g.restore();}
 const CUPH=OLDQ_?0.075:0.055;
 function prop(k,J,P,Z,u=0){const h=J.haR;if(LPROP[k])return LPROP[k](J,P,Z,u);
   if(k==='cup'){const q=NP();cap(q,P(add(h,[0,-0.035,0.01])),0.033,P(add(h,[0,CUPH,0.01])),0.04);part(q,LAY,{sh:0.5});const l=NP();const a=P(add(h,[0.04,CUPH+0.005,0.01])),b=P(add(h,[-0.04,CUPH+0.005,0.01]));l.moveTo(a[0],a[1]);l.lineTo(b[0],b[1]);inkL(l,D.ink*1.4);}
@@ -790,7 +795,7 @@ export const HEADS=(()=>{const L=[],J='rshro',add=(k,hat,jaw,ph)=>L.push({k,hat:
     ['beret',['bob','long']],['phones',['crop','long','curly','puff']],['top',['crop']],['cowboy',['crop','long','curly','buzz','pony']]])ks.forEach((k,i)=>add(k,hat,J[i%4],1));
   /* (2026-12-24, the owner: "overhaul ... the characters", drawn the new way only: a bald man's band of hair, a head scarf, a turban, and the hats of the trades, which come by themselves
      with a cook's, a builder's or an officer's clothes (jobOf); last in the list, so everyone else's number stays) */
-  if(!OLDQ_)/* (?oldpeople=1: the atlas exactly as it was) */{add('ring',null,'s',1);add('hijab',null,'o',1);add('turban',null,'r',1);for(const [hat,ks] of [['hard',['crop','bun']],['chef',['crop','bun']],['kepi',['crop','bun']],['straw',['long','bob']]])ks.forEach((k,i)=>add(k,hat,J[i%4],1));}
+  if(!OLDA)/* (?oldpeople=1: the atlas exactly as it was) */{add('ring',null,'s',1);add('hijab',null,'o',1);add('turban',null,'r',1);for(const [hat,ks] of [['hard',['crop','bun']],['chef',['crop','bun']],['kepi',['crop','bun']],['straw',['long','bob']]])ks.forEach((k,i)=>add(k,hat,J[i%4],1));}
   return L;})();
 /* the bare head a hatted or second-jaw one stands in for until the second pass is in */
 const headBase=i=>{const H=HEADS[i];if(!H.ph)return i;const j=HEADS.findIndex(h=>!h.ph&&h.k===H.k);return j<0?0:j;};
@@ -944,7 +949,7 @@ function fillHair(grp,rol,shd,cut,W,H,ppm){const N=W*H,seen=new Uint8Array(N),st
     if(n<=lim&&out<all*0.12)for(let i=0;i<n;i++)rol[st[i]]=HAIR;}}
 /* one head, one side: rays through every sub-pixel (2 × 2), the nearest surface wins; ink where two parts (or two colours) meet,
    widened to a line; shade where the surface turns from a light up front and to the left */
-function drawHead(H,prims,th){const c=D.c,p=D.p,W=Math.max(1,Math.round(c.w*p)),Hh=Math.max(1,Math.round(c.h*p)),ss=2,SW=W*ss,SHh=Hh*ss,N=SW*SHh;
+function drawHead(H,prims,th){if(PXP)return PXP.head(H,prims,th);const c=D.c,p=D.p,W=Math.max(1,Math.round(c.w*p)),Hh=Math.max(1,Math.round(c.h*p)),ss=2,SW=W*ss,SHh=Hh*ss,N=SW*SHh;
   const rt=[cs(th),0,-sn(th)],dv=[sn(th),0,cs(th)],Lt=nrm(add(add(mul(rt,-0.55),[0,0.7,0]),mul(dv,0.45)));
   const grp=new Int8Array(N).fill(-1),rol=new Int8Array(N),shd=new Float32Array(N),cut=new Uint8Array(N);
     const pr=prims.map(q=>{const cx=dot(q.c,rt),cy=q.c[1],R=q.t==='c'?Math.max(q.r,q.h):Math.max(q.r[0],q.r[1],q.r[2]);return {q,cx,cy,R:R+0.01};});
@@ -1006,21 +1011,21 @@ function gaitPaws(u,A,lift,ph){return ph.map(f=>{const p=(u+f)*TAU;return [0,lif
 const WALKN=[0,0.5,0.25,0.75]/* (2026-12-24: as four-legged animals walk: a hind foot, then the front one on its own side; it was the other side's) */,WALK4=[0,0.5,0.75,0.25],TROT=[0,0.5,0.5,0],GALL=[0,0.1,0.55,0.65];
 /* (2026-12-01) as the people's: each leg one tapered shape from the body to the paw (no step at the knee, no ring round the paw), and a leg
    or the neck in front of the body leaves its outline out where it grows from it (partX), so no seam shows at the shoulder or the hip */
-function drawQuad(J,th,sp,o){if(!OLD)D.ink*=sp.ik||0.9;const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[],lr=sp.lr;
+function drawQuad(J,th,sp,o){if(!OLDA)D.ink*=sp.ik||0.9;const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[],lr=sp.lr;
   /* (2026-12-24: a chest, a tucked waist and a rump, not a log) */const waist=()=>add(mix(J.hip,J.sh,0.42),[0,(sp.rS+sp.rH)*(sp.tuck??0.07),0]),wr=(sp.rS+sp.rH)*0.5*(1-(sp.tuck??0.07)*2);
-  const bodyQ=()=>{if(OLD)return cap(NP(),P(J.hip),sp.rH,P(J.sh),sp.rS);const w=P(waist()),q=NP();cap(q,P(J.hip),sp.rH,w,wr);cap(q,w,wr,P(J.sh),sp.rS);return q;};
+  const bodyQ=()=>{if(OLDA)return cap(NP(),P(J.hip),sp.rH,P(J.sh),sp.rS);const w=P(waist()),q=NP();cap(q,P(J.hip),sp.rH,w,wr);cap(q,w,wr,P(J.sh),sp.rS);return q;};
   for(const l of J.legs){const zl=Z(l.k)*0.8+(l.fr?0.001:0);L.push([zl,()=>{const q=NP();limb(q,[P(l.at),P(l.k),P(l.p)],[lr*1.5,lr*1.05,lr*0.8]);let pw=null;
     if(!sp.hoof){pw=cap(NP(),P(add(l.p,[0,0,-0.01])),lr*0.9,P(add(l.p,[0,-0.005,lr*1.4])),lr*0.85);cap(q,P(add(l.p,[0,0,-0.01])),lr*0.9,P(add(l.p,[0,-0.005,lr*1.4])),lr*0.85);}
     if(zl>0)partX(q,A_C,{sh:0.6},circ(NP(),P(l.at),lr*3.2),bodyQ());else part(q,A_C,{sh:0.6});
     if(sp.sock){const t=NP();cap(t,P(mix(l.k,l.p,0.45)),lr*0.95,P(l.p),lr*0.8);if(pw)t.addPath(pw);sub(t,sp.sockC??A_B,q);}
     if(sp.hoof){const f=NP();cap(f,P(add(l.p,[0,0.02,0])),lr*0.95,P(add(l.p,[0,-0.02,0.01])),lr*1.0);part(f,A_F,{sh:0});}}]);}
-  L.push([Z(mix(J.tail[0],J.tail[J.tail.length-1],0.5))*0.9,()=>{const q=NP();for(let i=0;i<J.tail.length-1;i++){const r0=!OLD&&sp.trs?sp.trs[i]:sp.tr*(sp.bushy?1+i*0.5:1-i*0.18),r1=!OLD&&sp.trs?sp.trs[i+1]:sp.tr*(sp.bushy?1.4+i*0.5:1-(i+1)*0.2);cap(q,P(J.tail[i]),Math.max(0.004,r0),P(J.tail[i+1]),Math.max(0.003,r1));}part(q,sp.tailR??A_C,{sh:0.6});
-    if(sp.ring&&!OLD){const n=J.tail.length-1;for(const u of [0.2,0.42,0.64,0.95]){const k=Math.min(n-1,Math.floor(u*n)),f=u*n-k,p=P(mix(J.tail[k],J.tail[k+1],f)),d=sub3(J.tail[k+1],J.tail[k]),dx=P(d),l=Math.hypot(dx[0],dx[1])||1,ux=dx[0]/l,uy=dx[1]/l,w=u>0.9?0.05:0.017,h=0.09,r=NP();
+  L.push([Z(mix(J.tail[0],J.tail[J.tail.length-1],0.5))*0.9,()=>{const q=NP();for(let i=0;i<J.tail.length-1;i++){const r0=!OLDA&&sp.trs?sp.trs[i]:sp.tr*(sp.bushy?1+i*0.5:1-i*0.18),r1=!OLDA&&sp.trs?sp.trs[i+1]:sp.tr*(sp.bushy?1.4+i*0.5:1-(i+1)*0.2);cap(q,P(J.tail[i]),Math.max(0.004,r0),P(J.tail[i+1]),Math.max(0.003,r1));}part(q,sp.tailR??A_C,{sh:0.6});
+    if(sp.ring&&!OLDA){const n=J.tail.length-1;for(const u of [0.2,0.42,0.64,0.95]){const k=Math.min(n-1,Math.floor(u*n)),f=u*n-k,p=P(mix(J.tail[k],J.tail[k+1],f)),d=sub3(J.tail[k+1],J.tail[k]),dx=P(d),l=Math.hypot(dx[0],dx[1])||1,ux=dx[0]/l,uy=dx[1]/l,w=u>0.9?0.05:0.017,h=0.09,r=NP();
         poly(r,[[p[0]-ux*w-uy*h,p[1]-uy*w+ux*h],[p[0]+ux*w-uy*h,p[1]+uy*w+ux*h],[p[0]+ux*w+uy*h,p[1]+uy*w-ux*h],[p[0]-ux*w+uy*h,p[1]-uy*w-ux*h]]);sub(r,A_D,q);}}/* (four rings and a dark tip) */
     else if(sp.tip){const n=J.tail.length-1,r=NP();cap(r,P(mix(J.tail[n-1],J.tail[n],0.55)),0.07,P(J.tail[n]),0.09);sub(r,A_B,q);}/* (the fox's white tip) */
     else if(sp.ring){for(let i=1;i<J.tail.length;i++){const r=NP();circ(r,P(J.tail[i]),sp.tr*1.1);sub(r,A_D,q);}}}]);
   L.push([0,()=>{const q=bodyQ();part(q,A_C,{sh:1.6});
-    if(sp.belly&&!OLD){const b=NP(),w=waist();cap(b,P(add(J.hip,[0,-sp.rH*0.95,0])),sp.rH*0.42,P(add(w,[0,-wr*0.98,0])),wr*0.4);cap(b,P(add(w,[0,-wr*0.98,0])),wr*0.4,P(add(J.sh,[0,-sp.rS*0.8,0.02])),sp.rS*0.62);sub(b,A_B,q);}
+    if(sp.belly&&!OLDA){const b=NP(),w=waist();cap(b,P(add(J.hip,[0,-sp.rH*0.95,0])),sp.rH*0.42,P(add(w,[0,-wr*0.98,0])),wr*0.4);cap(b,P(add(w,[0,-wr*0.98,0])),wr*0.4,P(add(J.sh,[0,-sp.rS*0.8,0.02])),sp.rS*0.62);sub(b,A_B,q);}
     else if(sp.belly){const b=NP();cap(b,P(add(J.hip,[0,-sp.rH*0.62,0.02])),sp.rH*0.62,P(add(J.sh,[0,-sp.rS*0.55,0])),sp.rS*0.7);sub(b,A_B,q);}
     if(sp.saddle){const b=NP();cap(b,P(add(J.hip,[0,sp.rH*0.7,0])),sp.rH*0.6,P(add(J.sh,[0,sp.rS*0.6,-0.04])),sp.rS*0.5);sub(b,A_D,q);}}]);
   const hz=Z(J.head);
@@ -1139,40 +1144,40 @@ function horseClips(){const W=u=>sn(u*TAU),st=(i)=>[[0.03,0,0],[-0.07,0,0],[0.07
 /* a bird: a body from breast to tail, a round head and its beak, thin legs, the wings folded on its side or spread in the air */
 function bJoints(sp,o){const C=[0,sp.legH+sp.br+(o.bob||0),0],pit=o.pitch||0;const B=add(C,R3([0,sp.br*0.3,sp.bl*0.55],pit,0,0)),T=add(C,R3([0,sp.br*0.15,-sp.bl*0.85],pit,0,0));
   const head=o.head||add(B,[0,sp.nh,sp.bl*0.1]);return {C,B,T,head,beak:add(head,[0,o.peck?-sp.hr*0.6:-sp.hr*0.1,sp.hr+sp.bk]),feet:o.feet||[[sp.lw,0,0.02],[-sp.lw,0,-0.02]],flap:o.flap,fly:o.fly};}
-function drawBird(J,th,sp,o){if(!OLD)D.ink*=0.8;const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[];
+function drawBird(J,th,sp,o){if(!OLDA)D.ink*=0.8;const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[];
   if(!J.fly)for(const f of J.feet){L.push([Z(f)-0.05,()=>{const q=NP(),hp=add(J.C,[f[0],-sp.br*0.5,0]);cap(q,P(hp),sp.lr*1.4,P(add(f,[0,0.01,0])),sp.lr);cap(q,P(f),sp.lr*1.2,P(add(f,[0,0,sp.lr*5])),sp.lr*0.9);part(q,A_F,{sh:0,ink:D.ink*0.7});}]);}
   const wing=(e)=>{const sh=add(J.C,[e*sp.br*0.6,sp.br*0.35,sp.bl*0.15]);if(J.fly){const a=J.flap*0.9,sp2=sp.span/2,tip=add(sh,[e*sp2*cs(a),sp2*sn(a),-sp.bl*0.25]),mid=add(sh,[e*sp2*0.5*cs(a*0.6),sp2*0.5*sn(a*0.6),0.02]);
       const pts=[sh,mid,tip,add(tip,[-e*0.04,-0.01,-0.08]),add(mid,[0,-0.01,-sp.bl*0.45]),add(sh,[0,-0.02,-sp.bl*0.5])].map(P);return [Z(mid),()=>{const q=NP();blob(q,hull(pts),0.25);part(q,A_C,{sh:0.8});const t=NP();cap(t,P(tip),0.02,P(mix(tip,mid,0.35)),0.03);sub(t,sp.tipR??A_D,q);}];}
     const a=add(sh,[e*0.01,0,0.02]),b=add(J.T,[e*sp.br*0.5,sp.br*0.15,0.02]);return [Z(a)+e*0.001,()=>{const q=NP();cap(q,P(a),sp.br*0.6,P(b),sp.br*0.35);part(q,sp.wingR??A_D,{sh:0.5});}];};
   const wL=wing(1),wR=wing(-1);L.push(wL,wR);
   L.push([0,()=>{const q=NP();cap(q,P(J.T),sp.br*0.55,P(J.C),sp.br);cap(q,P(J.C),sp.br,P(J.B),sp.br*0.85);part(q,A_C,{sh:1.4});
-    const t=NP(),dr=OLD||J.fly?0.02:0.02+sp.tl*0.55,tw=OLD?0.5:0.38,ty=OLD?0.01:sp.br*0.2;poly(t,[P(add(J.T,[sp.br*0.45,ty,0])),P(add(J.T,[-sp.br*0.45,ty,0])),P(add(J.T,[-sp.br*tw,-dr,-sp.tl])),P(add(J.T,[sp.br*tw,-dr,-sp.tl]))]);part(t,sp.tailR??A_D,{sh:0});
-    if(sp.breast&&(OLD||c>-0.5)){const b=NP();cap(b,P(add(J.B,[0,-sp.br*0.3,0.02])),sp.br*0.6,P(add(J.C,[0,-sp.br*0.4,0.0])),sp.br*0.6);sub(b,A_B,q);}}]);
+    const t=NP(),dr=OLDA||J.fly?0.02:0.02+sp.tl*0.55,tw=OLDA?0.5:0.38,ty=OLDA?0.01:sp.br*0.2;poly(t,[P(add(J.T,[sp.br*0.45,ty,0])),P(add(J.T,[-sp.br*0.45,ty,0])),P(add(J.T,[-sp.br*tw,-dr,-sp.tl])),P(add(J.T,[sp.br*tw,-dr,-sp.tl]))]);part(t,sp.tailR??A_D,{sh:0});
+    if(sp.breast&&(OLDA||c>-0.5)){const b=NP();cap(b,P(add(J.B,[0,-sp.br*0.3,0.02])),sp.br*0.6,P(add(J.C,[0,-sp.br*0.4,0.0])),sp.br*0.6);sub(b,A_B,q);}}]);
   L.push([Z(J.head)+0.01,()=>{const q=NP();cap(q,P(J.B),sp.br*0.5,P(J.head),sp.hr*0.8);circ(q,P(J.head),sp.hr);{const bq=cap(NP(),P(J.C),sp.br,P(J.B),sp.br*0.85);partX(q,sp.headR??A_C,{sh:0.8},circ(NP(),P(J.B),sp.br*0.95),bq);}/* (no seam where the neck leaves the breast) */
-    if(!OLD&&sp.collar!==undefined){const b=NP(),m=P(mix(J.B,J.head,0.42)),w=sp.hr*1.4;poly(b,[[m[0]-w,m[1]-0.008],[m[0]+w,m[1]-0.008],[m[0]+w,m[1]+0.008],[m[0]-w,m[1]+0.008]]);sub(b,sp.collar,q);}
+    if(!OLDA&&sp.collar!==undefined){const b=NP(),m=P(mix(J.B,J.head,0.42)),w=sp.hr*1.4;poly(b,[[m[0]-w,m[1]-0.008],[m[0]+w,m[1]-0.008],[m[0]+w,m[1]+0.008],[m[0]-w,m[1]+0.008]]);sub(b,sp.collar,q);}
     if(sp.neckR!==undefined){const b=NP();cap(b,P(J.B),sp.br*0.5,P(mix(J.B,J.head,0.6)),sp.hr*0.7);sub(b,sp.neckR,q);}
     const bq=NP(),bd=nrm(sub3(J.beak,J.head));poly(bq,[P(add(J.head,add(mul(bd,sp.hr*0.7),[0,sp.bkW,0]))),P(add(J.head,add(mul(bd,sp.hr*0.7),[0,-sp.bkW,0]))),P(J.beak)]);if(sp.bkW>0.012){}part(bq,sp.beakR??A_F,{sh:0,ink:D.ink*0.6});
     for(const e of [-1,1]){const ep=add(J.head,[e*sp.hr*0.6,sp.hr*0.18,sp.hr*0.5]);if(Z(nrm(sub3(ep,J.head)))<-0.1)continue;const q2=NP(),c2=P(ep);circ(q2,c2,sp.hr*0.27);inkF(q2);eyeHi(c2,sp.hr*0.27);}}]);
   L.sort((a,b)=>a[0]-b[0]);for(const e of L)e[1]();}
 /* the monkeys and the bunnies of the events: little sitters */
-function drawMonkey(o,th){if(!OLD)D.ink*=0.85;const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[],k=o.k||1;
+function drawMonkey(o,th){if(!OLDA)D.ink*=0.85;const c=cs(th),s=sn(th),P=p=>[p[0]*c-p[2]*s,p[1]],Z=p=>p[0]*s+p[2]*c,L=[],k=o.k||1;
   const hip=o.hip||[0,0.08*k,0],ch=o.ch||add(hip,[0,0.2*k,0.02]),hd=o.hd||add(ch,[0,0.14*k,0.03]);
   const lim=(a,b,cc,r)=>{const q=limb(NP(),[P(a),P(b),P(cc)],[r,r*0.9,r*0.8]);partX(q,A_C,{sh:0.6},circ(NP(),P(a),r*2.4),cap(NP(),P(hip),0.085*k,P(ch),0.075*k));const h=NP();circ(h,P(cc),r*1.1);part(h,A_X,{sh:0});};/* (one shape; no seam at the shoulder or the hip) */
   L.push([Z(add(hip,[0,0,-0.15]))-0.05,()=>{const q=NP();const t=o.tail||[add(hip,[0,0,-0.06]),add(hip,[0.08,-0.06,-0.2]),add(hip,[0.18,-0.07,-0.3]),add(hip,[0.22,-0.03,-0.38])];for(let i=0;i<t.length-1;i++)cap(q,P(t[i]),0.018*k,P(t[i+1]),0.014*k);part(q,A_C,{sh:0});}]);
   for(const e of [-1,1]){const kn=o.knee?o.knee(e):add(hip,[e*0.08*k,0.12*k,0.13*k]),ft=o.foot?o.foot(e):add(hip,[e*0.07*k,-0.07*k,0.17*k]);L.push([Z(kn)*0.7,()=>lim(add(hip,[e*0.05*k,0,0]),kn,ft,0.035*k)]);
     const sh=add(ch,[e*0.07*k,0.06*k,0]),el=o.elbow?o.elbow(e):add(sh,[e*0.05*k,-0.1*k,0.07*k]),ha=o.hand?o.hand(e):add(hip,[e*0.1*k,0.07*k,0.17*k]);L.push([Z(el)*0.9+0.05,()=>lim(sh,el,ha,0.03*k)]);}
-  L.push([0,()=>{const q=NP();cap(q,P(hip),0.085*k,P(ch),0.075*k);part(q,A_C,{sh:1.4});if(!OLD&&c<-0.3)return;const b=NP();cap(b,P(add(hip,[0,0.02*k,0.04*k])),0.05*k,P(add(ch,[0,-0.02*k,0.04*k])),0.045*k);sub(b,A_B,q);}]);
+  L.push([0,()=>{const q=NP();cap(q,P(hip),0.085*k,P(ch),0.075*k);part(q,A_C,{sh:1.4});if(!OLDA&&c<-0.3)return;const b=NP();cap(b,P(add(hip,[0,0.02*k,0.04*k])),0.05*k,P(add(ch,[0,-0.02*k,0.04*k])),0.045*k);sub(b,A_B,q);}]);
   L.push([Z(hd)+0.03,()=>{const hs=0.085*k*(o.baby?1.25:1);for(const e of [-1,1]){const ep=add(hd,[e*hs*1.05,hs*0.1,-hs*0.1]);if(Z(nrm(sub3(ep,hd)))>-0.6){const q=NP();circ(q,P(ep),hs*0.35);part(q,A_X,{sh:0});}}
     const q=NP();circ(q,P(hd),hs);part(q,A_C,{sh:1});const f=[0,-hs*0.1,hs*0.75],fz=cs(th);if(fz>-0.3){const fp=NP();ell(fp,P(add(hd,f)),hs*0.7*Math.max(0.35,Math.abs(fz))+0.004,hs*0.65);sub(fp,A_X,q);inkL(fp,D.ink*0.5);
-      for(const e of [-1,1]){const ep=add(hd,[e*hs*0.3,hs*0.1,hs*0.85]);if(Z(nrm(sub3(ep,hd)))<0)continue;const d=NP(),c2=P(ep),er=hs*(OLD?0.16:0.2);circ(d,c2,er);inkF(d);eyeHi(c2,er);}
+      for(const e of [-1,1]){const ep=add(hd,[e*hs*0.3,hs*0.1,hs*0.85]);if(Z(nrm(sub3(ep,hd)))<0)continue;const d=NP(),c2=P(ep),er=hs*(OLDA?0.16:0.2);circ(d,c2,er);inkF(d);eyeHi(c2,er);}
       const m=NP(),a=P(add(hd,[-hs*0.2,-hs*0.4,hs*0.8])),b=P(add(hd,[hs*0.2,-hs*0.4,hs*0.8]));m.moveTo(a[0],a[1]);m.lineTo(b[0],b[1]);inkL(m,D.ink*0.6);}}]);
   if(o.food)L.push([Z(o.food)+0.05,()=>{const q=NP();circ(q,P(o.food),0.028*k);part(q,A_F,{sh:0});}]);
   L.sort((a,b)=>a[0]-b[0]);for(const e of L)e[1]();}
 /* the animal kits: their clips (frames over the cycle, seconds), drawn by the generic body above with their own proportions */
-function aniKit(name,o){o=!OLDQ_&&beast(name,o)||o;const clips={},cellsBy={},TR=[];let s=0;
+function aniKit(name,o){o=!OLDA&&beast(name,o)||o;const clips={},cellsBy={},TR=[];let s=0;
   for(const k in o.clips){const c=o.clips[k];if(c.alias)continue;const n=c.n||1,Js=[];for(let f=0;f<n;f++)Js.push(c.f(f/n));
     clips[k]={s,n,fps:n/(c.dur||1),dur:c.dur||1,src:k};for(const J of Js)TR.push(o.track?o.track(J):[]);s+=n;
-    const cells=new Int32Array(n*5);cellsBy[k]={n,cells};Js.forEach((J,f)=>VIEWS.forEach((th,v)=>{cells[f*5+v]=cell(o.boxV&&!OLDQ_?o.boxV(c.box||o.box,th):c.box||o.box,o.ppm,()=>{if(OLD&&o.old)o.old(k,f/n,th);else o.draw(J,th);},o.meta);}));}/* (o.old: the drawing of before 2026-12-24, in the same places) */
+    const cells=new Int32Array(n*5);cellsBy[k]={n,cells};Js.forEach((J,f)=>VIEWS.forEach((th,v)=>{cells[f*5+v]=cell(o.boxV&&!OLDA?o.boxV(c.box||o.box,th):c.box||o.box,o.ppm,()=>{if(OLDA&&o.old)o.old(k,f/n,th);else o.draw(J,th);},o.meta);}));}/* (o.old: the drawing of before 2026-12-24, in the same places) */
   for(const k in o.clips){const c=o.clips[k];if(!c.alias)continue;const q=clips[c.alias];clips[k]={...q,src:c.alias};}
   const tn=TR[0]?TR[0].length:0,trk=new Float32Array(Math.max(1,s*tn*3));TR.forEach((t,i)=>t.forEach((p,k)=>trk.set(p,(i*tn+k)*3)));
   return FKITS[name]={name,flat:1,spec:o.spec||{},clips,cells:cellsBy,tn,trk,ks:1,stride:o.stride||1,runStride:o.runStride,trotStride:o.trotStride,flapN:o.flapN||0,hr:o.hr||0.05,look:o.look};}
@@ -1180,7 +1185,7 @@ const hx=(v,k)=>{const r=Math.min(255,((v>>16)&255)*k),g=Math.min(255,((v>>8)&25
 const lookOf=(f,fl=0)=>b=>({pal:f(b.look||{a:[0,0,0],b:[0,0,0]}),flags:fl});
 /* (a box as wide as the animal is from that side: the room saved goes into sharper pictures) */
 const BOXB=(b,th)=>{const w=b[2]*(Math.abs(sn(th))<0.1?0.62:1);return [b[0]+(b[2]-w)/2,b[1],w,b[3]];},BOXV=(b,th)=>{const k=Math.max(Math.abs(sn(th)),0.42+0.42*Math.abs(sn(th))),w=b[2]*Math.min(1,k);return [b[0]+(b[2]-w)/2,b[1],w,b[3]];};
-function quadKit(name,sp0,o){const OC=quadClips(sp0,o,WALK4,o.clips),oldD=(k,u,th)=>{const c=OC[k]||OC.idle;drawQuad((c.f||OC.idle.f)(u),th,sp0,{});};if(OLDQ_)return aniKit(name,{clips:OC,ppm:o.ppm||56,box:o.box,draw:(J,th)=>drawQuad(J,th,sp0,{}),track:o.track===false?null:t=>[t.head,t.nb],...strides(sp0),look:o.look,spec:o.spec});
+function quadKit(name,sp0,o){const OC=quadClips(sp0,o,WALK4,o.clips),oldD=(k,u,th)=>{const c=OC[k]||OC.idle;drawQuad((c.f||OC.idle.f)(u),th,sp0,{});};if(OLDA)return aniKit(name,{clips:OC,ppm:o.ppm||56,box:o.box,draw:(J,th)=>drawQuad(J,th,sp0,{}),track:o.track===false?null:t=>[t.head,t.nb],...strides(sp0),look:o.look,spec:o.spec});
   if(o.horse)return aniKit(name,{clips:{...horseClips(),gallop:{alias:'run'},trot:{alias:'run'},eat:{alias:'sniff'},low:{alias:'sniff'},greet:{alias:'bark'},sit:{alias:'idle'}},ppm:56,box:o.box,boxV:(b,th)=>{const a=Math.abs(sn(th));return a<0.1?[-0.56,b[1],1.12,b[3]]:a<0.9?[-1.02,b[1],2.12,b[3]]:[-1.58,b[1],2.72,b[3]];},old:oldD,draw:drawHorse,track:t=>[t.head,t.nb],
     stride:HGAIT.walk.S/HGAIT.walk.d,runStride:HGAIT.trot.S/HGAIT.trot.d/0.62,trotStride:HGAIT.trot.S/HGAIT.trot.d/0.62,look:o.look,spec:o.spec});
   const sp={...sp0,...(o.n||{})};return aniKit(name,{clips:quadClips(sp,o,WALKN,o.clipsN?o.clipsN(sp):o.clips),ppm:o.ppmN||(o.ppm||56)*1.25,box:o.box,boxV:BOXV,old:oldD,draw:(J,th)=>drawQuad(J,th,sp,{}),track:o.track===false?null:t=>[t.head,t.nb],...strides(sp),look:o.look,spec:o.spec});}
@@ -1192,15 +1197,15 @@ function quadClips(sp,o,W4,extra){const Q2=(u,x)=>qJoints(sp,x);const A=sp.A||sp
     sit:{n:1,f:u=>{const hip=[0,sp.rH*0.9,-sp.L*0.3],sh=[0,sp.H*0.88+sp.rS*0.5,sp.L*0.22];return Q2(u,{hip,sh,paws:[[0,0,0],[0,0,0],[sp.w*0.3,0,sp.L*0.55],[sp.w*0.3,0,sp.L*0.55]],tail:-0.6,neck:0.15});}},
     bark:{n:2,dur:0.4,f:u=>Q2(u,{jaw:u<0.5?1:0,neck:0.2,tail:0.4,tsw:0.5*sn(u*TAU)})},...(extra||{})};
   clips.gallop={alias:'run'};clips.trot={alias:'run'};clips.eat={alias:'sniff'};clips.low={alias:'sniff'};clips.idle2={alias:'idle'};clips.greet={alias:'bark'};return clips;}
-function birdKit(name,sp0,o){const sp=OLDQ_?sp0:{...sp0,...(o.n||{})},Bo=x=>bJoints(sp0,x||{});const B2=(x)=>bJoints(sp,x||{});
+function birdKit(name,sp0,o){const sp=OLDA?sp0:{...sp0,...(o.n||{})},Bo=x=>bJoints(sp0,x||{});const B2=(x)=>bJoints(sp,x||{});
   const clips=o.fly?{fly:{n:5,f:u=>B2({fly:1,flap:(u*5/4)*2-1})}}:{idle:{n:1,f:()=>B2()},walk:{n:4,dur:0.5,f:u=>{const p=u*TAU;return B2({bob:0.008*Math.abs(sn(p)),feet:[[sp.lw,0.02*Math.max(0,sn(p)),0.04*sn(p)],[-sp.lw,0.02*Math.max(0,-sn(p)),-0.04*sn(p)]],head:add([0,sp.legH+sp.br*1.3,sp.bl*0.5+0.025*sn(p*2)],[0,sp.nh,0])});}},
     peck:{n:2,dur:0.5,f:u=>B2(u<0.5?{pitch:0.6,head:[0,sp.legH*0.4+sp.hr,sp.bl*0.9],peck:1}:{pitch:0.3,head:[0,sp.legH+sp.br*1.1,sp.bl*0.75]})},
     bob:{n:2,dur:0.6,f:u=>B2({head:[0,sp.legH+sp.br*1.3+sp.nh*(u<0.5?1:0.7),sp.bl*0.5+(u<0.5?0.03:-0.01)]})}};
   if(!o.fly){clips.hop={alias:'walk'};}else{clips.still={alias:'fly'};clips.idle={alias:'fly'};}
-  return aniKit(name,{clips,ppm:OLDQ_?o.ppm||100:o.ppmN||o.ppm||100,boxV:o.fly?undefined:BOXB,box:o.box,draw:(J,th)=>drawBird(J,th,OLD?sp0:sp,{}),track:o.fly?null:J=>[J.head],flapN:o.fly?5:0,look:o.look,stride:0.35,spec:o.spec});}
+  return aniKit(name,{clips,ppm:OLDA?o.ppm||100:o.ppmN||o.ppm||100,boxV:o.fly?undefined:BOXB,box:o.box,draw:(J,th)=>drawBird(J,th,OLDA?sp0:sp,{}),track:o.fly?null:J=>[J.head],flapN:o.fly?5:0,look:o.look,stride:0.35,spec:o.spec});}
 const EYEW=0xf6f4ee;
 function registerAnimals(){
-  const PEN={NP,cap,circ,ell,blob,poly,part,partX,sub,inkL,inkF,eyeHi,fillR,limb,add,sub3,mul,nrm,mix,ik2,R3,ink:()=>D.ink,setInk:v=>{D.ink=v;},cell:()=>D.c,lookOf,qJoints,bJoints,gaitPaws,quadClips,strides,hx,BOXV,BOXB,drawQuad,drawBird,drawHorse,drawMonkey,horseClips,WALKN,TROT,isOld:()=>OLD};pen(PEN);/* (beasts2d.js) */
+  const PEN={NP,cap,circ,ell,blob,poly,part,partX,sub,inkL,inkF,eyeHi,fillR,limb,add,sub3,mul,nrm,mix,ik2,R3,ink:()=>D.ink,setInk:v=>{D.ink=v;},cell:()=>D.c,lookOf,qJoints,bJoints,gaitPaws,quadClips,strides,hx,BOXV,BOXB,drawQuad,drawBird,drawHorse,drawMonkey,horseClips,WALKN,TROT,isOld:()=>OLDA};pen(PEN);/* (beasts2d.js) */
   const dogLook=lookOf(L=>[L.a[2]||0xc0743a,L.b[0]||0xf0e6d8,0x2a2420,0x1a1414,0xf0e6d8,EYEW]);
   /* (2026-11-30, cuter: every animal a big round head, big eyes with a highlight, a short snout or beak, a round body on short legs, a
      fluffier tail; the strides follow the shorter legs (quadKit: 4 × A, A from H). More dogs: a pug, a fluffy poodle, a corgi) */
@@ -1229,7 +1234,7 @@ function registerAnimals(){
   /* the horse (2026-11-30): a proper horse again, longer in the body and slimmer, on long legs, a long neck, its head a size up with big
      eyes and a shorter muzzle; it was a barrel on stilts */
   quadKit('horse',{H:1.0,L:1.15,rS:0.31,rH:0.33,w:0.15,nk:0.74,na:1.0,hs:0.18,sl:0.3,sr:0.105,sa:0.7,lr:0.052,tl:0.7,tr:0.075,ta:-1.05,tc:-0.1,tn:3,ear:'prick',earK:0.75,mane:1,muz:A_X,hoof:1,tailR:A_D,noseR:A_X,eyeK:0.19,A:0.26},
-    {box:[-1.6,-0.05,3.2,2.45],ppm:40,horse:1,run:TROT,look:b=>{const L=b.look||{a:[0,0,0],b:[0,0,0]},f=OLD?[L.a[2],L.b[0],L.a[1],L.b[2],L.b[1],EYEW]:[L.a[2],L.b[0],L.a[1],L.b[2],L.b[1],L.tack===0||b.s===1?L.a[2]:(L.a[2]>>16&255)<70?0x7a4426:0x2c1c16];return {pal:f,flags:0};}});/* (role 5 the harness's leather: dark, tan on a dark coat; the coat's own colour, so not seen, for a horse out of harness: look.tack 0, and events.js's ridden one) */
+    {box:[-1.6,-0.05,3.2,2.45],ppm:40,horse:1,run:TROT,look:b=>{const L=b.look||{a:[0,0,0],b:[0,0,0]},f=OLDA?[L.a[2],L.b[0],L.a[1],L.b[2],L.b[1],EYEW]:[L.a[2],L.b[0],L.a[1],L.b[2],L.b[1],L.tack===0||b.s===1?L.a[2]:(L.a[2]>>16&255)<70?0x7a4426:0x2c1c16];return {pal:f,flags:0};}});/* (role 5 the harness's leather: dark, tan on a dark coat; the coat's own colour, so not seen, for a horse out of harness: look.tack 0, and events.js's ridden one) */
   birdKit('pigeon',{legH:0.035,br:0.066,bl:0.1,hr:0.045,nh:0.06,bk:0.014,bkW:0.008,lr:0.006,lw:0.02,tl:0.07,neckR:A_B,beakR:A_X},{box:[-0.25,-0.02,0.5,0.3],ppm:110,ppmN:200,look:lookOf(L=>[L.a[2]||0x6f7889,hx(L.a[2]||0x6f7889,0.95)|0x003020,hx(L.a[2]||0x6f7889,0.7),L.b[0]||0xb86a64,0x3a3a40,EYEW])});
   birdKit('gull',{legH:0.06,br:0.088,bl:0.15,hr:0.058,nh:0.065,bk:0.03,bkW:0.012,lr:0.008,lw:0.03,tl:0.09,tailR:A_C,wingR:A_D},{box:[-0.35,-0.02,0.7,0.42],ppm:90,ppmN:155,look:lookOf(()=>[0xf2f2f4,0xffffff,0xa8adb8,0xe8b030,0,EYEW])});
   birdKit('duck',{legH:0.045,br:0.095,bl:0.16,hr:0.065,nh:0.075,bk:0.035,bkW:0.018,lr:0.009,lw:0.035,tl:0.05,breast:1,headR:A_D,beakR:A_F},{box:[-0.35,-0.02,0.7,0.45],ppm:90,ppmN:155,n:{wingR:A_C,tailR:A_X,collar:A_E},look:lookOf(()=>[0x8a7e6c,0x8a4a34,0x2a6a44,0xe8a030,0xe4ded0,EYEW])});
@@ -1238,10 +1243,10 @@ function registerAnimals(){
   const MK=(o)=>u=>o;const mon={sit:{n:1,f:()=>({})},lie:{n:1,f:()=>({hip:[0,0.07,-0.1],ch:[0,0.08,0.12],hd:[0,0.12,0.26],knee:e=>[e*0.06,0.05,-0.22],foot:e=>[e*0.05,0.02,-0.32],hand:e=>[e*0.08,0.03,0.3]})},
     eat:{n:2,dur:1.2,f:u=>({hand:e=>e>0?[0.03,0.36+(u<0.5?0:0.04),0.12]:[e*0.1,0.07,0.17],food:[0.03,0.36+(u<0.5?0:0.04),0.15]})},
     groom:{n:2,dur:1,f:u=>({hand:e=>[e*0.05+0.03*(u<0.5?1:-1),0.25,0.28],hd:[0,0.42,0.06]})},dangle:{n:1,f:()=>({knee:e=>[e*0.08,0.06,0.18],foot:e=>[e*0.07,-0.22,0.22]})}};
-  aniKit('monkey',{clips:mon,ppm:OLDQ_?90:130,box:[-0.45,-0.3,0.9,0.85],draw:(J,th)=>drawMonkey(J,th),look:lookOf(L=>[L.a[2]||0x7a6650,0xc8b49a,0x5a4a3a,0,L.b[0]||0xc98a7c,EYEW])});
+  aniKit('monkey',{clips:mon,ppm:OLDA?90:130,box:[-0.45,-0.3,0.9,0.85],draw:(J,th)=>drawMonkey(J,th),look:lookOf(L=>[L.a[2]||0x7a6650,0xc8b49a,0x5a4a3a,0,L.b[0]||0xc98a7c,EYEW])});
   const BUN={H:0.06,L:0.11,rS:0.065,rH:0.09,w:0.035,nk:0.04,na:1.2,hs:0.065,sl:0.012,sr:0.022,lr:0.018,tl:0.03,tr:0.03,ta:0.8,tn:1,ear:'long',earK:1.9,tailR:A_B,belly:1,noseR:A_F,eyeK:0.24},bun=(o)=>qJoints(BUN,o);
   aniKit('bunny',{clips:{sit:{n:1,f:()=>bun({hip:[0,0.08,-0.06],sh:[0,0.1,0.06],paws:[[0,0,0.02],[0,0,0.02],[0,0,0.08],[0,0,0.08]]})},hop:{n:4,dur:0.6,f:u=>{const a=Math.max(0,sn(u*TAU));return bun({bob:a*0.08,paws:gaitPaws(u,0.04,0.02,[0,0,0.5,0.5])});}},sleep:{n:1,f:()=>bun({hip:[0,0.07,-0.06],sh:[0,0.07,0.06],neck:-0.6,paws:[[0,0,0.04],[0,0,0.04],[0,0,0.08],[0,0,0.08]]})},idle:{alias:'sit'}},
-    ppm:OLDQ_?110:180,box:[-0.3,-0.02,0.6,0.45],boxV:BOXV,draw:(J,th)=>drawQuad(J,th,BUN,{}),look:lookOf(L=>[L.a[2]||0x8a6a4e,0xe8dccb,0x5a4a3a,0xe0a0a8,0,EYEW])});
+    ppm:OLDA?110:180,box:[-0.3,-0.02,0.6,0.45],boxV:BOXV,draw:(J,th)=>drawQuad(J,th,BUN,{}),look:lookOf(L=>[L.a[2]||0x8a6a4e,0xe8dccb,0x5a4a3a,0xe0a0a8,0,EYEW])});
   /* (2026-12-27, the owner: "add more monkey types, spider monkeys, silverback gorillas, albino monkeys and all sorts of monkeys, tall skinny small big strong") */
   registerPrimates({...PEN,aniKit});
 }
@@ -1304,7 +1309,7 @@ function buildHumans(){const CL=humanClips(),frames=[];let s=0;
         Js.forEach((J,f)=>VIEWS.forEach((th,v)=>{const C=cs(th),S=sn(th),[x0,w]=xb[v][f],yb=CELLS[Bs.slim[f*5+v]].y0,y0=tY0(J,tk,yb);
           ar[f*5+v]=cell([x0,y0,w,top-y0],72,()=>drawBody(J,th,{lay:'top',top:tk,prop:c.prop,pockets:c.pockets,inst:ins||null,u:f/Js.length,under:c.under,front:J.front>>v&1}),{nx:J.nb[0]*C-J.nb[2]*S,ny:J.nb[1],ph:tk==='tee'?0:1});}));}}}
   /* the heads, five sides each (the hatted ones and the second jaws in the second pass) */
-  HK.heads=HEADS.map(H=>{const box=H.hat==='cowboy'||H.hat==='straw'?[-0.26,-0.16,0.52,0.56]:[-0.21,-0.16,0.42,H.hat==='top'||H.hat==='chef'?0.6:H.k==='afro'||H.k==='puff'||H.k==='mohawk'||H.k==='spacebuns'?0.53:0.5];const pr=OLD?headPrims(H):headPrimsN(H),bx=OLD?box:headBox(pr);return VIEWS.map(th=>cell(bx,HPPM,()=>drawHead(H,pr,th),{ph:H.ph}));});}
+  HK.heads=HEADS.map(H=>{const box=H.hat==='cowboy'||H.hat==='straw'?[-0.26,-0.16,0.52,0.56]:[-0.21,-0.16,0.42,H.hat==='top'||H.hat==='chef'?0.6:H.k==='afro'||H.k==='puff'||H.k==='mohawk'||H.k==='spacebuns'?0.53:0.5];const pr=OLDA?headPrims(H):headPrimsN(H),bx=OLDA?box:headBox(pr);return VIEWS.map(th=>cell(bx,HPPM,()=>drawHead(H,pr,th),{ph:H.ph}));});}
 const HUMANH={man:1.79,suit:1.8,woman:1.67,casual:1.65,dress:1.66,hoodie:1.76,business:1.8,casual2:1.75,punk:1.7,worker:1.78,womanA:1.68,womanB:1.68};
 const FEM=new Set(['woman','casual','dress','womanA','womanB']);
 function humanKit(name){const ks=HUMANH[name]/1.79;return {name,flat:1,human:1,spec:{h:HUMANH[name],flat:1},clips:HK.clips,tn:9,trk:HTRK,hr:(OLD?0.118:0.262)*ks,ks,stride:GAIT.walk.S/GAIT.walk.d*ks,runStride:GAIT.run.S/GAIT.run.d/0.62*ks,nf:HTRK.length/27,fem:FEM.has(name)};}
@@ -1762,7 +1767,7 @@ class FlatSet{
       const sm=this.shd=new THREE.Mesh(sg,shMat(T));sm.frustumCulled=false;sm.visible=false;sm.renderOrder=-1;sm.name='flat-shadows';this.grp.add(sm);}
     this.maskMat=flatMat(T,true);const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));pg.setDrawRange(0,0);
     this.proxy=new THREE.Mesh(pg,new THREE.MeshBasicMaterial());this.proxy.frustumCulled=false;const me=this.mesh;
-    this.proxy.onBeforeRender=(r,s,cam)=>{if(!s.overrideMaterial||!this.n||!me.visible)return;this.maskMat=maskFresh(r,this.maskMat);me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,this.maskMat,me,null);};
+    this.proxy.onBeforeRender=(r,s,cam)=>{if(PIX.on){PXM.mask(r,s,cam);return;}if(!s.overrideMaterial||!this.n||!me.visible)return;this.maskMat=maskFresh(r,this.maskMat);me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,this.maskMat,me,null);};
     this.proxy.layers.set(1);this.grp.add(this.proxy);}
   alloc(o){if(this.n>=CAP)return -1;const i=this.n++;this.own[i]=o;this.count();return i;}
   count(){this.g.instanceCount=this.n;this.mesh.visible=this.n>0;const d=this.shd;if(d){d.geometry.instanceCount=this.n;d.visible=this.n>0&&SHU.value.y>0.01;}}
@@ -1779,6 +1784,18 @@ export function maskFresh(r,m){const p=r.properties.get(m);if(p)p.uniformsList=n
     const c=m.clone();c.defines={...m.defines};c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;if(u._mo)u._mo.dispose();c.userData={_mf:md,_mt:now+4000,_mf0:1,_mo:m};u._mo=null;return c;}
   return m;}/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter": should the stale state above come back (people and animals not white, Miko white), the material is also flagged every 4 s, so it heals itself within seconds; the program is cached, so this is only a lookup) */
 export let FSET=null;
+/* ---- the two sets of characters (2026-12-28, pixel2d.js): FSET is whichever is on show. PIX.on: the pixel one; PIX.want: asked for (it comes once the town's own pictures are done and its sheet is in); setPixel(on) switches while playing:
+   everybody drawn at that moment is moved over where they stand, the same body, clip, clothes and look */
+export const PIX={on:false,want:false,ready:false,busy:null,err:null,ms:0};let F_OWN=null,PXM=null;
+const pixLoad=()=>PIX.busy||(PIX.busy=(async()=>{while(!F2.pass2)await new Promise(r=>setTimeout(r,250));const t0=performance.now();
+  const M=await import('./pixel2d.js'),[V,b]=await Promise.all([import('./chars2d.js?pix'),M.load('assets/pixel/p'+(Q.low||renderer.capabilities.maxTextureSize<8192?64:128)+'.bin')]);
+  const X=V.pixTables(ARM,IKT,FALL);X.JOBS.length=0;Object.assign(X,{SHU,ET,NCF});await M.make(X,b,b.table,maskFresh,F_OWN.grp);PXM=M;PIX.ready=true;PIX.ms=performance.now()-t0;console.info('[pixel2d] the pixel characters are in,',Math.round(PIX.ms),'ms');})().catch(e=>{PIX.err=String(e&&e.stack||e);PIX.busy=null;console.error('[pixel2d]',e);throw e;}));
+function pixSwap(on){const to=on?PXM.set():F_OWN,from=FSET;if(to===from)return;const L=from.own.slice(0,from.n);from.n=0;from.own.length=0;from.count();FSET=to;PIX.on=on;
+  for(const b of L){b.slot=to.alloc(b);b._pd=0;b._q=b._f=b._v=b._m=b._vh=b._mh=undefined;if(b.slot>=0&&b.px!==undefined)flatPut(b,b.px,b.py,b.pz,b.yaw||0,b.pp||0,b.pr||0);}to.dirty=true;to.count();}
+export async function setPixel(on){PIX.want=!!on;if(!PIX.want){if(PIX.on)pixSwap(false);return true;}try{await pixLoad();}catch(e){return false;}if(PIX.want&&!PIX.on)pixSwap(true);return PIX.on;}
+/* the setting (Settings, Picture, Characters; the . key): kept in miko.people, on this device */
+export const PEOPLE_SETTING={id:'people',name:'Characters',key:'.',vals:['drawn','pixel'],lab:v=>v==='pixel'?'Pixel':'Drawn',get:()=>PIX.want?'pixel':'drawn',set:v=>{setPixel(v==='pixel');try{localStorage.setItem('miko.people',v);}catch(_){}}};
+if(!PXI)try{PIX.want=localStorage.getItem('miko.people')==='pixel'||/[?&]people=pixel/.test(location.search);}catch(_){}
 
 // ---------------------------------------------------------------- per body: its look (body, head, palette), placing it each frame
 const hh=v=>{let x=(v|0)^0x9e3779b9;x=Math.imul(x^(x>>>16),0x85ebca6b);x=Math.imul(x^(x>>>13),0xc2b2ae35);return ((x^(x>>>16))>>>0)/4294967296;};
@@ -1941,7 +1958,7 @@ function shadeOf(b,x,y,z,now){if(S.indoor)return 15;if(b._gt===undefined||now>b.
 /* (2026-12-27, the owner: "make the hair detail physics work well with the body and angle") the swing of the hair's ends: a beat behind the steps, streaming back in a run, left behind when they turn. In the drawn cell's own x, -1 to 1 */
 function swayOf(b,q,src,yaw,vh,mh,now){const dt=Math.min(0.1,Math.max(0,now-(b._yt||now)));b._yt=now;if(b._yl===undefined)b._yl=yaw;let d=yaw-b._yl;d=Math.atan2(sn(d),cs(d));b._yl=yaw-d*Math.exp(-dt*6);const run=/^(run|jog|hop|skip)/.test(src),mv=run||q.walk,p=b.t*q.fps/q.n*TAU;
   let w=-cl(d*1.4,-0.8,0.8)*(vh===2?0.5:1)*(mh?-1:1);if(mv)w+=(run?0.35:0.3)*sn(p-0.7)*(vh===2?0.3:1);else w+=0.07*sn(now*1.1+(b._es||0)*50);if(mv&&vh>0&&vh<4)w+=(run?0.6+0.2*sn(2*p-0.9):0.14+0.12*sn(2*p-0.9));return Math.round(cl(w,-1,1)*31)+32;}
-export function flatPut(b,x,y,z,yaw,pitch,roll){const S=FSET,i=b.slot,K=b.h.kit,fl=b.fl,A=S.A,s=b.s*(K.ks||1),nw=OLD||!K.human?null:fl.nw||(fl.nw=personOf(b,fl,K));
+export function flatPut(b,x,y,z,yaw,pitch,roll){if(PIX.on)return PXM.put(b,x,y,z,yaw,pitch,roll);const S=FSET,i=b.slot,K=b.h.kit,fl=b.fl,A=S.A,s=b.s*(K.ks||1),nw=OLD||!K.human?null:fl.nw||(fl.nw=personOf(b,fl,K));
   if(!Number.isFinite(x+y+z+yaw+(pitch||0)+(roll||0)+b.t)||!Number.isFinite(camera.position.x+camera.position.z))return;/* (2026-12-01: a body or camera with no finite place is skipped this frame; one NaN used to throw here and stop everyone drawing) */
   const cp=EYE||camera.position,dx=cp.x-x,dz=cp.z-z,cy=cs(yaw),sy=sn(yaw),lx=dx*cy-dz*sy,fz=dx*sy+dz*cy,phi=Math.atan2(lx,fz);
   const [q,f,src]=frameOf(K,b.c,b.t);let E=null,cells=null,hy=0,hr=0;
@@ -2029,14 +2046,15 @@ export function flatLook(b,o={}){const K=FKITS[b.kit];if(!K||!K.human)return nul
 export function flatHas(b,c){const q=HK.clips[c];if(!q)return false;if(!b.fl)return true;const E=humanCells(b.fl,q.src);if(!E)return false;return (b.fl.top==='tee'||!!E.T[b.fl.top])&&(b.fl.bot==='slim'||!!E.B[b.fl.bot]);}
 /* a tracked point (a hand, the head) in the world: the frame on show, turned and scaled as the figure stands */
 const _m=new THREE.Matrix4(),_e=new THREE.Euler(),_s=new THREE.Vector3(),_p=new THREE.Vector3();
-export function flatTrack(b,k,out){const K=b.h.kit,q=b._q||frameOf(K,b.c,b.t)[0],f=b._f||0,T=K.trk,tn=K.tn,s=b.s*(K.ks||1);if(!tn||k>=tn)return out.set(b.px,b.py,b.pz);const o=((q.s+f)*tn+k)*3;
+export function flatTrack(b,k,out){const K=PIX.on?PXM.kitOf(b):b.h.kit,q=b._q||frameOf(K,b.c,b.t)[0],f=b._f||0,T=K.trk,tn=K.tn,s=b.s*(K.ks||1);if(!tn||k>=tn)return out.set(b.px,b.py,b.pz);const o=((q.s+f)*tn+k)*3;
   _m.makeRotationFromEuler(_e.set(b.pp||0,b.yaw,b.pr||0,'YXZ')).scale(_s.set(s,s,s)).setPosition(b.px,b.py,b.pz);return out.set(T[o],T[o+1],T[o+2]).applyMatrix4(_m);}
 /* (2026-12-25, the owner: the wristbands "actually be on the wrist") the wrist where the DRAWING has it: the side drawn (one of five, maybe mirrored), its width and its lean,
    on the figure's own plane. k 0 the right one, 1 the left. o.ang: the forearm's direction on the screen; o.vis 0: behind the body */
-export function flatWrist(b,k,out,o){const K=b.h.kit,i=b.slot;if(!FSET||!K.human||!HWR||i===undefined||i<0||b._v===undefined)return false;const q=b._q||frameOf(K,b.c,b.t)[0],w=(q.s+(b._f||0))*12+k*3,A=FSET.A,X=A.iX.array,s=A.iP.array[i*4+3],mir=X[i*4+3]>=4&&Math.floor(X[i*4+3]/4+0.01)%2?-1:1,ws=X[i*4+1]*mir,ca=cs(b._v*PI/4),sa=sn(b._v*PI/4);
+const HWR_=()=>HWR;
+export function flatWrist(b,k,out,o){const K=b.h.kit,i=b.slot,PX=PIX.on,HWR=PX?PXM.ctx().HWR:HWR_();if(!FSET||!K.human||!HWR||i===undefined||i<0||b._v===undefined)return false;const q=b._q||frameOf(K,b.c,b.t)[0],w=(q.s+(b._f||0))*12+k*3,A=FSET.A,X=A.iX.array,s=A.iP.array[i*4+3],mir=X[i*4+3]>=4&&Math.floor(X[i*4+3]/4+0.01)%2?-1:1,ws=X[i*4+1]*mir,ca=cs(b._v*PI/4),sa=sn(b._v*PI/4);
   const px=(HWR[w]*0.9+HWR[w+6]*0.1),py=(HWR[w+1]*0.9+HWR[w+7]*0.1),pz=(HWR[w+2]*0.9+HWR[w+8]*0.1),c=cs(X[i*4]),t=sn(X[i*4]);const u=(px*ca-pz*sa)*ws,ue=(HWR[w+6]*ca-HWR[w+8]*sa)*ws,x=u*c+py*t,y=-u*t+py*c,ex=ue*c+HWR[w+7]*t,ey=-ue*t+HWR[w+7]*c;
-  const cp=EYE||camera.position,dx=cp.x-b.px,dz=cp.z-b.pz,l=Math.hypot(dx,dz)||1;out.set(b.px+dz/l*x*s,b.py+y*s,b.pz-dx/l*x*s);o.ang=Math.atan2(y-ey,x-ex);const zz=px*sa+pz*ca;o.vis=(OLD?(zz<-0.03&&Math.abs(u)<0.17&&py>0.7&&py<1.5)||(zz<0.06&&Math.abs(u)<0.21&&py>=1.45&&py<1.98):(zz<-0.03&&Math.abs(u)<0.13&&py>0.66&&py<1.12)||(zz<0.06&&Math.abs(u)<0.28&&py>=1.16&&py<1.76))?0:1;/* (behind the body, behind the head) */return true;}
-export function flatFlush(){if(FSET){FSET.flush();if(!OLD){const w=FLATU.uMode.value.x,d=S.dayK??1;SHU.value.x=S.indoor?0.42:0.6;SHU.value.y=S.noShade?0:(S.indoor?0.42:0.46+0.32*d)*(w>1.5?0:w>0.5?0.6:1);FSET.count();}}/* (weaker at night, short and faint indoors, fainter still under the white looks; S.noShade: none) */ET.value=(performance.now()/1000)%3600;const A=window.__miko&&window.__miko.A;DOGP=A&&A.dog?A.dog.pos:null;}
+  const cp=EYE||camera.position,dx=cp.x-b.px,dz=cp.z-b.pz,l=Math.hypot(dx,dz)||1;out.set(b.px+dz/l*x*s,b.py+y*s,b.pz-dx/l*x*s);o.ang=Math.atan2(y-ey,x-ex);const zz=px*sa+pz*ca;o.vis=(OLD||PX?(zz<-0.03&&Math.abs(u)<0.17&&py>0.7&&py<1.5)||(zz<0.06&&Math.abs(u)<0.21&&py>=1.45&&py<1.98):(zz<-0.03&&Math.abs(u)<0.13&&py>0.66&&py<1.12)||(zz<0.06&&Math.abs(u)<0.28&&py>=1.16&&py<1.76))?0:1;/* (behind the body, behind the head) */return true;}
+export function flatFlush(){if(FSET){FSET.flush();if(!OLD){const w=FLATU.uMode.value.x,d=S.dayK??1;SHU.value.x=S.indoor?0.42:0.6;SHU.value.y=S.noShade?0:(S.indoor?0.42:0.46+0.32*d)*(w>1.5?0:w>0.5?0.6:1);FSET.count();}if(PIX.on)PXM.flush(DOGP);}/* (weaker at night, short and faint indoors, fainter still under the white looks; S.noShade: none) */ET.value=(performance.now()/1000)%3600;const A=window.__miko&&window.__miko.A;DOGP=A&&A.dog?A.dog.pos:null;}
 
 // ---------------------------------------------------------------- build: once, after the world is up
 let BUILD=null;
@@ -2054,14 +2072,19 @@ export function buildFlat(arm,ikt,fall){if(BUILD)return BUILD;ARM=arm;IKT=ikt;FA
     const T0=new Uint16Array(AW*AH),T1=new Uint16Array(AW*AH),dbg=/[?&]flatdbg/.test(location.search);
     const y0=await drawAll(J0,T0,T1,0,fit);
     const tex=[T0,T1].map(d=>{const t=new THREE.DataTexture(d,AW,AH,THREE.RGBAFormat,THREE.UnsignedShort4444Type);t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t;});if(dbg)F2.T=[T0,T1,AW];
-    FSET=new FlatSet(tex);for(const k in FKITS)FKITS[k].hh={kit:FKITS[k]};F2.ready=true;
+    FSET=F_OWN=new FlatSet(tex);for(const k in FKITS)FKITS[k].hh={kit:FKITS[k]};F2.ready=true;
     F2.ms=performance.now()-t0;console.info('[chars2d]',J0.length,'cells now,',J1.length,'after,',Object.keys(FKITS).length,'kits, fit',fit.toFixed(2),Math.round(F2.ms),'ms');
     /* the second pass, a slice at a time between frames */
     setTimeout(async()=>{try{const t1=performance.now();await new Promise(r=>setTimeout(r,1500));const ts=performance.now(),y1=await drawAll(J1,T0,T1,y0,fit);
-      const a=upRows(tex[0],T0,y0,y1),b=upRows(tex[1],T1,y0,y1);JOBS.length=0;F2.pass2=true;for(const o of FSET.own)if(o)o._pd=0;F2.ms2=performance.now()-ts;F2.rows=[y0,y1];
+      const a=upRows(tex[0],T0,y0,y1),b=upRows(tex[1],T1,y0,y1);JOBS.length=0;F2.pass2=true;for(const o of FSET.own)if(o)o._pd=0;if(PIX.want)setPixel(true);F2.ms2=performance.now()-ts;F2.rows=[y0,y1];
       if(!dbg){if(a&&b)for(const t of tex)t.image.data=null;else for(const t of tex)t.onUpdate=()=>{t.image.data=null;};}
       console.info('[chars2d] second pass',J1.length,'cells',Math.round(F2.ms2),'ms, rows',y0,y1,'of',AH);}catch(e){console.error('[chars2d] second pass failed',e);}},0);}
     catch(e){F2.err=String(e&&e.stack||e);console.error('[chars2d] build failed',e);}return F2.ready;})();}
-export function flatRoots(){return FSET?[FSET.proxy]:[];}
+export function flatRoots(){return F_OWN?[F_OWN.proxy]:[];}/* (one stand-in for both sets: PIX) */
 export function flatMesh(){return FSET&&FSET.n?FSET.mesh:null;}/* (the town's drawn people themselves: rooms.js) */
 export {ANI,CELLS,HCELL,HK};
+
+/* (2026-12-28) for pixel2d.js, from the ?pix copy: the tables made, nothing drawn; and what its own flatPut and its baking page work with */
+export function pixTables(arm,ikt,fall){ARM=arm;IKT=ikt;FALL=fall;buildHumans();const NH=CELLS.length;for(const k in HUMANH)FKITS[k]=humanKit(k);registerAnimals();F2.pass2=true;
+  return {PXI,NH,CELLS,JOBS,HCELL,HK,HEADS,FKITS,LN,HS,VIEWS,HTRK,HHY,HHR,HSEAT,HFR,HWR,humanCells,frameOf,personOf,jobOf,headBase,HI,LONGH,sizeOf,humanLook,eyeState,warmTo,shadeOf,hh,ONEWAY,SHU,FS_PARS,FS_RIM,NCF,ET,CAP,
+    setPen:p=>{PXP=p;},setCell:d=>{D=d;},setDog:p=>{DOGP=p;}};}

@@ -5,6 +5,7 @@
 //  And the end credits that play when the 15th place is found: a recap through every pair of glasses, Miko's numbers,
 //  his photos, the credits roll, a personal message, then "explore more" or "exit to menu".
 // ============================================================================
+import { PEOPLE_SETTING } from './chars2d.js';
 import { has as hasMedia, list as listMedia } from './media.js';
 import { startMenuMusic, stopMenuMusic } from './menumusic.js';/* (2026-12-14, the owner: the ending's guitar, the menu's own) */
 import { S, setStyle, compMat, STYLES, RES, setRes, renderFrame } from './core.js';
@@ -72,6 +73,7 @@ export const SETTINGS = [
   GFX_SETTING,/* (2026-12-22: in three groups, Sound, Picture and Play; each h heads the rows after it) */
   { id: 'picture', name: 'Sharpness', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Full' : v === 'fps' ? 'Low, smoother' : 'Medium'/* (never the Graphics row's Balanced) */, get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
   { id: 'grain', name: 'Film grain', key: 'G', vals: [false, true], lab: v => v ? 'On' : 'Off', get: () => { wxReady(); return !!S.grain; }, set: v => { wxReady(); S.grain = v; compMat.uniforms.grain.value = v ? 1 : 0; LS('miko.grain', v ? '1' : '0'); } },
+  PEOPLE_SETTING,/* (2026-12-28, the owner: "can we have two versions? one with the current character npc, another one with more 16-32 and 64 bit looking bit character style": chars2d.js, pixel2d.js) */
   { id: 'fpv', name: 'Camera', key: 'U', vals: [false, true], lab: v => v ? "Miko's eyes" : 'Behind Miko', get: () => !!S.fpv, set: v => { S.fpv = v; LS('miko.fpv', v ? '1' : '0'); } },
   { id: 'hud', name: 'HUD', key: 'H', vals: ['auto', 'all', 'off'], lab: v => ({ auto: 'When needed', all: 'Always', off: 'Hidden' })[v], get: () => S.hud === false ? 'off' : S.hudAll ? 'all' : 'auto', set: v => { S.hud = v !== 'off'; if (S.hud) { S.hudAll = v === 'all'; LS('miko.hudAll', S.hudAll ? '1' : '0'); } document.body.classList.toggle('nohud', !S.hud); } },/* (2026-12-22: the mini map, the street's name and the quest's note come when they matter and rest while she walks: hud.js) */
   { id: 'tips', name: 'Tips', key: '', vals: [true, false], lab: v => v ? 'On' : 'Off', get: tipsOn, set: setTipsOn },/* (2026-12-13, the owner: learn-by-doing tips) a setting: kept by New game */
@@ -90,7 +92,7 @@ function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { cons
 /* (under a thumb: the gestures first, no button names it already shows) */
 const TOUCH_KEYS = `<div class="keys tk">${[['Left side', 'walk, push further to run'], ['Right side', 'look around'], ['Pinch', 'camera nearer, further'], ['Mini map', 'open the map'], ['More', 'glasses, radio, home, tool in hand']].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}</div>`;
 const KEYS = [
-  ['Also', [['↑ ↓ ← →', 'walk'], ['+ · −', 'camera nearer · further'], ['L', 'telescope'], ['N', 'sound'], ['G', 'film grain, hands empty'], ['H', 'hide HUD'], ['ESC', 'menu · back'], ['SIT', 'hold to fly', () => S.canFly || S.dev]]],
+  ['Also', [['↑ ↓ ← →', 'walk'], ['+ · −', 'camera nearer · further'], ['L', 'telescope'], ['N', 'sound'], ['G', 'film grain, hands empty'], ['H', 'hide HUD'], ['.', 'drawn or pixel characters'], ['ESC', 'menu · back'], ['SIT', 'hold to fly', () => S.canFly || S.dev]]],
   ['Tools', [['SPACE + A … K', 'recorder'], ['A … K', 'pocket synth']]],/* (2026-12-13, the owner: inventory.js) */
   ['Glasses and radio', [['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['R', 'radio'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
   ['At home', [['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Limitless'], ['F1', 'a game\'s menu'], ['ESC', 'back']]],

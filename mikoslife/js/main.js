@@ -1,6 +1,7 @@
 // ============================================================================
 //  MIKO — main: boot, loop, camera, fly-cam, HUD, customization, dev tools, map, métro
 // ============================================================================
+import {PEOPLE_SETTING} from './chars2d.js';
 import {updateRipplesOf} from './ripples.js';
 import {boxOf,floatAt} from './boxof.js';
 import {CTL,padMove,runOf} from './controls.js';/* (first: its key listener runs before every other; rebinding, the pad, the access settings) */
@@ -477,6 +478,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(e.code==='KeyN'){const im0=$('introMusic');if(im0&&im0.muted&&AU.on&&!im0.paused){/* sound is on but the intro was muted: N just brings the intro back */im0.muted=false;try{localStorage.setItem('miko.introSound','1');}catch(_){}showMode('Sound on');return;}
     AU.on=!AU.on;if(AU.master)AU.master.gain.value=AU.on?0.9:0;setRadioMute(!AU.on);{const im=$('introMusic');if(im)im.muted=!AU.on;try{localStorage.setItem('miko.introSound',AU.on?'1':'0');}catch(_){}}/* the intro music follows, and remembers */try{localStorage.setItem('miko.sound',AU.on?'1':'0');}catch(_){}showMode(AU.on?'Sound on':'Sound off');}
   if(e.code==='KeyY'&&S.dev){if(S.fly)copySpot(fly.pos.x,fly.pos.z,fly.yaw);else copySpot(A.dog.pos.x,A.dog.pos.z,A.dog.yaw);}
+  if(e.code==='Period'&&!e.repeat){const v=PEOPLE_SETTING.get()==='pixel'?'drawn':'pixel';PEOPLE_SETTING.set(v);showMode(v==='pixel'?'Pixel characters':'Drawn characters');}/* (2026-12-28: the two sets of characters) */
   if(e.code==='KeyU'&&!S.fly)setFpv(!S.fpv);
   if(e.code==='KeyH'){S.hud=!S.hud;document.body.classList.toggle('nohud',!S.hud);showMode(S.hud?'HUD on':'HUD hidden · H');}/* (2026-12-13, the owner: learn-by-doing tips) H said nothing and every prompt went with it */
   if(e.code==='KeyE'&&A.dog.barkT<=0&&!S.fly){A.doBark();countBark();}

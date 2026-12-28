@@ -22,8 +22,10 @@ export function toysInto(group, fy) { T.group = group; T.fy = fy; build(); }
 /* rubber and china: they give a little of their own colour back, so a yellow duck stays yellow by lamplight */
 function shine() { const m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x404040 }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.16;'); }; m.customProgramCacheKey = () => 'flattoyshine'; return m; }
 const KIND = { fur: FL.terry, knit: FL.knit };
-function build() { if (!T.models || !T.group || T.ms) return; const soft = [], shiny = [], flat = [], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+function build() { if (!T.models || !T.group || T.ms) return; const soft = [], shiny = [], flat = [], mkF = [], mkL = [], q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (const [what, u, y, v, a, s, col] of PUT) for (const p of T.models[what] || []) { const m = new THREE.Matrix4().compose(new THREE.Vector3(u, T.fy + y, v), q.setFromAxisAngle(up, a), new THREE.Vector3(s, s, s)), e = { g: geo(p, col && col[p.tag] !== undefined ? col[p.tag] : p.c), m };
-    if (p.kind in KIND) soft.push({ ...e, w: KIND[p.kind] }); else (p.kind === 'gloss' ? shiny : flat).push(e); }
+    if (what === 'monkey') { if (p.kind in KIND) mkF.push({ ...e, w: KIND[p.kind] }); else mkL.push(e); } else if (p.kind in KIND) soft.push({ ...e, w: KIND[p.kind] }); else (p.kind === 'gloss' ? shiny : flat).push(e); }
   T.ms = [new THREE.Mesh(mergeFab([[soft, FL.terry]]), fabricMat()), new THREE.Mesh(mergeParts(shiny), shine()), new THREE.Mesh(mergeParts(flat), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0c0a08 }))];
+  /* (2026-12-27, the owner: "make the lamp monkey white too") the monkey is a figure of its own: its coat white all over where people are (layer 1 the figures, 5 white, 6 ink: core.js figFlat), its eyes, smile and seams ink */
+  if (mkF.length) { const f = new THREE.Mesh(mergeFab([[mkF, FL.terry]]), T.ms[0].material), l = new THREE.Mesh(mergeParts(mkL), T.ms[1].material); f.layers.enable(1); f.layers.enable(5); l.layers.enable(1); l.layers.enable(6); T.ms.push(f, l); }
   T.ms.forEach((m, i) => { m.name = 'flattoys' + i; T.group.add(m); }); T.group.updateMatrixWorld(true); }

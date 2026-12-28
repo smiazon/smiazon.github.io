@@ -132,7 +132,9 @@ function lpGlue() { const ch = THREE.ShaderChunk.lights_pars_begin, m = /vec3\s+
   return '#define FP_LPQ ' + q + '\n#ifdef MIKO_LP\nvec3 fpLP(vec3 wp,vec3 wn,vec3 wv)' + call + '\n#endif\n'; }
 function shineMat() { if (FP.mat) return FP.mat; const pr = FP.probe;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, emissive: 0x0c0a08 });/* (the flat's own faint warmth, as patMat) */
-  if (pr) m.defines = { ENVMAP_TYPE_CUBE_UV: '', CUBEUV_TEXEL_WIDTH: 1 / (3 * Math.max(PSZ, 112)), CUBEUV_TEXEL_HEIGHT: 1 / CUBEH, CUBEUV_MAX_MIP: (Math.log2(CUBEH) - 2).toFixed(1) };/* (three's cube-UV reader, without three's own env map: the probe is read here, box projected) */
+/* three's cube-UV reader, without three's own env map: the probe is read here, box projected. (2026-12-27: written into the shader itself, over whatever three put there: with the town's sky on
+     too, stepping out in Human vision, the same names came twice and the chrome failed to draw) */
+  const CUV = pr ? [['ENVMAP_TYPE_CUBE_UV', ''], ['CUBEUV_TEXEL_WIDTH', 1 / (3 * Math.max(PSZ, 112))], ['CUBEUV_TEXEL_HEIGHT', 1 / CUBEH], ['CUBEUV_MAX_MIP', (Math.log2(CUBEH) - 2).toFixed(1)]].map(([k, v]) => `#undef ${k}\n#define ${k} ${v}\n`).join('') : '';
   const miss = [];
   const rep = (s, a, b) => { if (s.indexOf(a) < 0) { miss.push(a); return s; } return s.replace(a, b); };
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); miss.length = 0; const lp = lpGlue();
@@ -140,9 +142,9 @@ function shineMat() { if (FP.mat) return FP.mat; const pr = FP.probe;
     let f = sh.fragmentShader; f = rep(f, '#include <common>', '#include <common>\n' + GL_COMMON); f = rep(f, '#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + lp + GL_LIGHT);
     f = rep(f, '#include <color_fragment>', '#include <color_fragment>\n' + GL_COLOR); f = rep(f, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + GL_ROUGH);
     f = rep(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=fpKind<1.5?1.0:0.0;'); f = rep(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + GL_NORMAL);
-    f = rep(f, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + GL_PHYS); f = rep(f, '#include <lights_fragment_maps>', GL_MAPS + '#include <lights_fragment_maps>'); sh.fragmentShader = f;
+    f = rep(f, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + GL_PHYS); f = rep(f, '#include <lights_fragment_maps>', GL_MAPS + '#include <lights_fragment_maps>'); sh.fragmentShader = CUV + f;
     if (miss.length) console.warn('[shine] shader hooks not found:', miss.join(', ')); };
-  m.customProgramCacheKey = () => 'flatshine' + (pr ? 'p' : 'n'); return FP.mat = m; }
+  m.customProgramCacheKey = () => 'flatshine2' + (pr ? 'p' : 'n'); return FP.mat = m; }
 
 // ---------------------------------------------------------------- the probe: drawn when it matters, one face a frame, then filtered
 const PR = { cube: null, cams: null, pm: null, env: null, face: -1, want: true, nextAt: 0, last: -1e9, quick: 0, ok: false, fail: false, hide: [], list: [], col: new THREE.Color(),

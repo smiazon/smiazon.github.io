@@ -33,7 +33,7 @@ const PI=Math.PI,TAU=PI*2,sn=Math.sin,cs=Math.cos,cl=(v,a,b)=>v<a?a:v>b?b:v;
 export const F2={ready:false,ms:0,cells:0,fit:1,err:null,full:0};
 /* (2026-12-24, the owner: "overhaul ... the characters") the switch: true, everything here draws and dresses them the old way */
 const OLDQ_=/[?&]oldpeople=1/.test(location.search),OLD=OLDQ_;
-const AW=Q.low?2048:4096,AH=Math.min(Math.round(AW*2.3/8)*8,renderer.capabilities.maxTextureSize||4096),BASE=Q.low?0.5:1,PAD=4,SH=512;/* (2026-12-01: two pages tall, 4096 × 8192: the town's small acts, npclife.js, without shrinking everyone; 2026-12-27: 2.3 pages, the monkeys and the apes of primates.js) */
+const AW=Q.lowDev?2304:Q.low?3072:4096,AH=Math.min(Math.round(AW*2.3/8)*8,renderer.getContext().getParameter(3379)||4096)/* (3379: the device's own largest texture; three's figure is capped at 2048 on a phone, for the photos: core.js) */,BASE=AW/4096,INKK=Q.low?0.78:1/* (2026-12-27: the ink line on the smaller sheets, about as wide on the figure as on the full one: it was twice as wide and more, and ate the arms; a phone's sheet was mostly the margins round its 9,400 drawings, so half the margin and a little more sheet) */,PAD=Q.lowDev?2:4,SH=512;/* (2026-12-01: two pages tall, 4096 × 8192: the town's small acts, npclife.js, without shrinking everyone; 2026-12-27: 2.3 pages, the monkeys and the apes of primates.js) */
 /* the roles (the atlas's six colour channels): 0 skin, 1 top, 2 hips (skirt, coat tails, the top of the trousers), 3 legs, 4 shoes,
    5 layer (the collar, what's in the hand, the instrument). A head reads 1 as hair, 2 hat, 3 hat band, 4 the whites of the eyes;
    an animal its own (coat, belly, patches, beak and feet, eyes) */
@@ -65,7 +65,7 @@ async function drawAll(list,T0,T1,y0,fit){
   return y+rowH;}
 function drawCell(j,x,y){const c=CELLS[j.i],p=j.p,ox=x+PAD-c.x0*p,oy=y+PAD+(c.y0+c.h)*p;
   for(const g of G){g.save();g.setTransform(p,0,0,-p,ox,oy);g.beginPath();g.rect(c.x0,c.y0,c.w,c.h);g.clip();g.lineJoin=g.lineCap='round';}
-  D={p,ink:(OLD?1.55:1.14)/p,sh:2.1/p,x:x+PAD,y:y+PAD,c};c.eyes=null;c.eg=c.em=0;try{j.fn(D);}catch(e){console.warn('[chars2d] cell failed',e);}
+  D={p,ink:(OLD?1.55:1.14)*INKK/p,sh:2.1*INKK/p,x:x+PAD,y:y+PAD,c};c.eyes=null;c.eg=c.em=0;try{j.fn(D);}catch(e){console.warn('[chars2d] cell failed',e);}
   for(const g of G)g.restore();}
 /* the canvases into two RGBA4444 textures: each channel premultiplied by its canvas's coverage, so the GPU's own filtering and
    mipmaps blend the roles as they should (a far figure's colours average, its edges stay soft). The last channel holds the shade and,

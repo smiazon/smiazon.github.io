@@ -63,7 +63,7 @@ BigSoundBank is Joseph Sardin (CC0). VCSL and VSCO 2 CE are Versilian Studios (C
 | l_wind | BigSoundBank 0904 (wind in the trees), wind loop (SketchMan3) |
 | l_birds | Forest Ambience (TinyWorlds) |
 | l_crickets | BigSoundBank 1880 (the country at night) |
-| l_rain | made here from noise and BigSoundBank 1384 (drops of water), over a tap (stephan, public domain) |
+| l_rain | BigSoundBank 1295 (rain on a car's windshield), CC0 |
 | l_engine | made here (a small V8, cylinder by cylinder) over BigSoundBank 1443 (truck engine) |
 | l_siren | made here: three notes of our own, swung through a horn |
 | l_hum | BigSoundBank 1157 (a fridge), 2118 (neon); the data in it is made here |

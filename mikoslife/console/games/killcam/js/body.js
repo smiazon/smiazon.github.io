@@ -46,7 +46,7 @@ export function arms(model, dt = 1) {
     };
     a.push = a.push || new V3(); a.push.multiplyScalar(Math.exp(-6 * dt)); let want = solve();
     if (!free) for (let i = 0; i < 6; i++) { elbow(a.S, a.W, POLE[a.side], want, a.E); const m = [tmp.copy(a.W).lerp(a.E, 0.2).clone(), a.E, 0.043 * k]; let g0 = -0.0005; push.set(0, 0, 0); for (const r of [...R, ...busy]) { const g = gap(r, m, Pw) - 0.002; if (g < g0) { g0 = g; push.copy(Pw).multiplyScalar(-g * 2.4); } } if (g0 >= -0.0005) break; a.push.add(push); want = solve(); }
-    if (free) { // the knife hand is its own: move it until it touches nothing
+    if (free && !(rig.cross > 0.02)) { // the knife hand is its own: move it until it touches nothing
       for (let i = 0; i < 7; i++) {
         elbow(a.S, a.W, POLE.L, want, a.E); const mine = [fistRod(a, k), [tmp.copy(a.W).lerp(a.E, 0.06).clone(), a.E.clone(), 0.043 * k]]; let deep = 0;
         push.set(0, 0, 0); for (const m of mine) for (const r of [...R, ...busy]) { const g = gap(r, m, Pw) - 0.003; if (g < 0) { Pw.y -= 0.35; Pw.z -= 0.25; Pw.normalize(); push.addScaledVector(Pw, -g * 1.05); deep = Math.min(deep, g); } }
@@ -55,7 +55,7 @@ export function arms(model, dt = 1) {
     }
     a.sw = a.set ? a.sw + (want - a.sw) * (1 - Math.exp(-14 * dt)) : want; a.set = true; elbow(a.S, a.W, POLE[a.side], a.sw, a.E); a.m.userData.place(a.E, a.S);
     const F = [a.W.clone().lerp(a.E, 0.06), a.E.clone(), 0.043 * k], U = [a.E.clone(), a.S.clone(), 0.055 * k]; a.rods = [F, U, fistRod(a, k)]; busy.push(...a.rods);
-    if (free && rig.knife) { // the blade too, in the hand or in the air
+    if (free && rig.knife && !(rig.cross > 0.02)) { // the blade too, in the hand or in the air
       const K = rig.knife, kk = K.matrixWorld.getMaxScaleOnAxis(); for (let i = 0; i < 6; i++) { const kr = rod(K, [0, 0.07, 0], [0, 0.29, 0], 0.014, kk); let g0 = 0; for (const r of [...R, ...A.filter((x) => x !== a).flatMap((x) => x.rods)]) { const g = gap(r, kr, Pw) - 0.002; if (g < g0) { g0 = g; push.copy(Pw).multiplyScalar(-g); } } if (g0 > -0.0006) break; if (rig.away > 0.03) { mi.copy(a.hand.matrixWorld).invert(); K.position.add(push.transformDirection(mi).multiplyScalar(-g0 / k)); } else a.hand.position.add(push); a.hand.updateMatrixWorld(true); }
       a.W.fromArray(a.hand.userData.wrist).applyMatrix4(a.hand.matrixWorld); elbow(a.S, a.W, POLE.L, a.sw, a.E); a.m.userData.place(a.E, a.S); a.rods = [[a.W.clone().lerp(a.E, 0.06), a.E.clone(), 0.043 * k], [a.E.clone(), a.S.clone(), 0.055 * k], fistRod(a, k)];
     }
@@ -64,7 +64,7 @@ export function arms(model, dt = 1) {
 /** the worst overlap of a model as it stands now, in millimetres, and what it is between. For the test page */
 export function overlap(model) {
   const rig = model.userData.rig, A = model.userData.arms, g = rig ? rig.gun : model; model.updateWorldMatrix(true, true); const gk = g.matrixWorld.getMaxScaleOnAxis(), R = RODS[rig ? rig.id : 'other'].map((r) => rod(g, r[0], r[1], r[2], gk)); let w = [0, '']; const t = (a, b, n) => { const d = gap(a, b); if (d < w[0]) w = [d, n]; };
-  const [r, l] = [A.find((x) => x.side === 'R'), A.find((x) => x.side === 'L')]; if (r && l) for (const p of r.rods) for (const q of l.rods) t(p, q, 'arm and arm'); for (const a of [r, l]) if (a) { const free = rig && rig.id === 'needle' && a.side === 'L'; for (const q of R) { t(q, a.rods[0], `${a.side} forearm and gun`); t(q, a.rods[1], `${a.side} upper arm and gun`); if (free) t(q, a.rods[2], 'knife fist and gun'); } }
+  const [r, l] = [A.find((x) => x.side === 'R'), A.find((x) => x.side === 'L')]; if (r && l && !(rig && rig.cross > 0.02)) for (const p of r.rods) for (const q of l.rods) t(p, q, 'arm and arm'); for (const a of [r, l]) if (a) { const free = rig && rig.id === 'needle' && a.side === 'L'; for (const q of R) { t(q, a.rods[0], `${a.side} forearm and gun`); t(q, a.rods[1], `${a.side} upper arm and gun`); if (free) t(q, a.rods[2], 'knife fist and gun'); } }
   if (rig && rig.knife) { const K = rig.knife, kr = rod(K, [0, 0.07, 0], [0, 0.29, 0], 0.014, K.matrixWorld.getMaxScaleOnAxis()); for (const q of R) t(q, kr, 'knife and gun'); if (r) for (const q of r.rods) t(q, kr, 'knife and right arm'); if (l) t(l.rods[0], kr, 'knife and its own arm'); }
   return [Math.round(-w[0] * 1000 * 10) / 10, w[1]];
 }

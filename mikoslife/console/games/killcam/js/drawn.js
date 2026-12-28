@@ -16,7 +16,7 @@ const oval = (cx, cy, rx, ry, n = 10, tilt = 0) => Array.from({ length: n }, (_,
 let seed = 0;
 // ---- hands. Drawn with the wrist at the bottom and the fingers up, in two layers: what is behind the thing you hold, and what closes over it
 let bony = false; const BONEC = '#efe3c6'; // the same drawings, with a skeleton's hand (bones.js)
-const HS = 224, POSES = ['index', 'cradle', 'fist', 'open'], AW = 0.168; // metres across one drawing
+const HS = 224, POSES = ['index', 'cradle', 'fist', 'open', 'guard'], NP = POSES.length, AW = 0.168; // metres across one drawing
 // a hand of bones: every finger a few short bones with round ends, the palm four thin ones side by side, the wrist two
 function split(L) {
   const out = [], at = (p, t) => { const f = t * (p.length - 1), i = Math.min(p.length - 2, Math.floor(f)), u = f - i; return [p[i][0] + (p[i + 1][0] - p[i][0]) * u, p[i][1] + (p[i + 1][1] - p[i][1]) * u]; };
@@ -48,13 +48,16 @@ const HAND = {
     front(x, S, D, N, R) { limbs(x, [[[[2, 96], [4, 44]], 46], [[[-26, -22], [27, -27]], 24], [[[-28, -2], [30, -5]], 25], [[[-26, 18], [30, 16]], 24], [[[-20, 37], [27, 35]], 21], [[[30, 40], [36, 10], [12, -2]], 24]], S, D, R); crease(x, [[-30, -12], [-4, -13], [10, -13]], R); crease(x, [[-31, 9], [-6, 8], [10, 8]], R); crease(x, [[-26, 28], [-4, 28], [14, 28]], R); nail(x, 9, -3, -1.3, N, R); } },
   open: { back(x, S, D, N, R) { limbs(x, [[[[2, 96], [2, 34]], 47], [[[-2, 26], [4, 4]], 66], [[[-20, 2], [-37, -52]], 21], [[[-4, -4], [-9, -72]], 22], [[[14, -2], [20, -68]], 21], [[[30, 8], [47, -42]], 19], [[[30, 34], [60, 14], [70, -10]], 23]], S, D, R); crease(x, [[-20, 14], [0, 22], [26, 12]], R, 3.4); crease(x, [[-10, 38], [10, 34], [26, 20]], R, 3.4); }, front() {} },
 };
+HAND.guard = { back() {}, front(x, S, D, N, R) { // the back of a fist, seen from above: knuckles away from the wrist, the thumb on the near side, the handle running through it sideways
+  limbs(x, [[[[2, 96], [2, 34]], 47], [[[-6, 20], [6, 20]], 64], [[[-26, 4], [-25, -26]], 22], [[[-8, 0], [-7, -34]], 23], [[[11, 0], [12, -33]], 23], [[[29, 6], [30, -22]], 21], [[[-26, 40], [-44, 16], [-34, -8]], 23]], S, D, R);
+  crease(x, [[-16, -10], [-16, -30]], R, 3.6); crease(x, [[2, -12], [2, -34]], R, 3.6); crease(x, [[21, -10], [21, -30]], R, 3.6); crease(x, [[-28, 30], [-32, 14], [-26, 4]], R, 3.4); nail(x, -37, -6, 0.3, N, R); } };
 const hands = new Map();
 function handSheet(skin) {
-  if (hands.has(skin)) return hands.get(skin); const c = document.createElement('canvas'); c.width = HS * 6; c.height = HS * 4; const x = c.getContext('2d'), D = tone(skin, -0.3), N = tone(skin, 0.28);
+  if (hands.has(skin)) return hands.get(skin); const c = document.createElement('canvas'); c.width = HS * 6; c.height = HS * NP; const x = c.getContext('2d'), D = tone(skin, -0.3), N = tone(skin, 0.28);
   bony = skin === BONEC; POSES.forEach((p, j) => { for (let k = 0; k < 3; k++) ['back', 'front'].forEach((l, q) => { x.save(); x.beginPath(); x.rect((k * 2 + q) * HS, j * HS, HS, HS); x.clip(); x.translate((k * 2 + q) * HS + HS / 2, j * HS + HS / 2); HAND[p][l](x, skin, D, N, rnd(k * 17 + j * 5 + q + 1)); x.restore(); }); }); bony = false; const t = sheet(c); t.generateMipmaps = true; hands.set(skin, t); return t;
 }
 let quads = null; function pair() { // two flat pictures, one behind the other. z in the card's own space is toward the eye
-  if (quads) return quads; const p = [], n = [], uv = [], id = []; [[-0.034, 0], [0.036, 1]].forEach(([z, q], b) => { for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { p.push((i - 0.5) * AW, (j - 0.5) * AW, z); n.push(0, 0.62, 0.78); uv.push((q + i) / 6, j / 4); } id.push(b * 4, b * 4 + 1, b * 4 + 2, b * 4, b * 4 + 2, b * 4 + 3); });
+  if (quads) return quads; const p = [], n = [], uv = [], id = []; [[-0.034, 0], [0.036, 1]].forEach(([z, q], b) => { for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { p.push((i - 0.5) * AW, (j - 0.5) * AW, z); n.push(0, 0.62, 0.78); uv.push((q + i) / 6, j / NP); } id.push(b * 4, b * 4 + 1, b * 4 + 2, b * 4, b * 4 + 2, b * 4 + 3); });
   quads = new THREE.BufferGeometry(); quads.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); quads.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); quads.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); quads.setIndex(id); return quads;
 }
 const vR = new V3(), vU = new V3(), vB = new V3(), vP = new V3(), vW = new V3(), vD = new V3(), mV = new THREE.Matrix4();
@@ -67,7 +70,7 @@ export function drawnHand({ skin, pose = 'fist', wrist, centre, flip = false, si
     const q = Math.floor(T * HANDS); if (q !== tick || T - seen > 0.2) { tick = q; H.copy(vP); an = want; hold = true; } seen = T; vP.sub(H); const l = vP.length(), mx = slack * k; if (l > mx) H.addScaledVector(vP, 1 - mx / l); // the drawing waits for its turn, the gun does not
     const c = Math.cos(an), n = Math.sin(an), f = flip ? -1 : 1, w = m.matrixWorld.elements; vP.copy(H).applyMatrix4(cam.matrixWorld); if (near) vP.addScaledVector(vB, near * k);
     for (let i = 0; i < 3; i++) { const R = [vR.x, vR.y, vR.z][i], U = [vU.x, vU.y, vU.z][i], B = [vB.x, vB.y, vB.z][i]; w[i] = (R * c + U * n) * k * f; w[4 + i] = (-R * n + U * c) * k; w[8 + i] = B * k; w[12 + i] = [vP.x, vP.y, vP.z][i]; }
-    const g = Math.floor(T * LINE) % 3, j = POSES.indexOf(m.userData.pose), id = g * 8 + j; if (id !== line) { line = id; t.offset.set(g / 3, (3 - j) / 4); } void hold;
+    const g = Math.floor(T * LINE) % 3, j = POSES.indexOf(m.userData.pose), id = g * 8 + j; if (id !== line) { line = id; t.offset.set(g / 3, (NP - 1 - j) / NP); } void hold;
   };
   return m;
 }
@@ -96,20 +99,20 @@ function sleeveRow(x, C, R) { // along x from the cuff outward, its middle on y 
   const cuff = [[2, -37 + J(1.5)], [-3, 0], [2, 37 + J(1.5)], [40, 41], [43, 0], [40, -41]]; x.beginPath(); x.moveTo(...cuff[0]); x.quadraticCurveTo(cuff[1][0] - 5, 0, ...cuff[2]); x.lineTo(...cuff[3]); x.quadraticCurveTo(cuff[4][0] - 9, 0, ...cuff[5]); x.closePath(); x.lineWidth = 13; x.lineJoin = 'round'; x.strokeStyle = INKC; x.stroke(); x.fillStyle = C.trim; x.fill(); x.save(); x.clip(); x.fillStyle = T; x.fillRect(-10, 16, 70, 40); x.restore(); for (const [u, k] of [[14, 1], [27, 1]]) { trace(x, [[u, -30], [u - 5, 0], [u, 30]], R, 0.8); ink(2); }
 }
 function armSheet(C) { // the hands on top, three sleeves under them
-  const key = `${C.skin} ${C.top} ${C.trim}`; if (sleeves.has(key)) return sleeves.get(key); const c = document.createElement('canvas'), h = handSheet(C.skin).image; c.width = HS * 6; c.height = HS * 4 + SW * 3; const x = c.getContext('2d'); x.drawImage(h, 0, 0);
-  for (let k = 0; k < 3; k++) { x.save(); x.beginPath(); x.rect(0, HS * 4 + k * SW, c.width, SW); x.clip(); x.translate(14, HS * 4 + k * SW + SW / 2); sleeveRow(x, C, rnd(k * 23 + 5)); x.restore(); } const t = sheet(c); t.generateMipmaps = true; sleeves.set(key, t); return t;
+  const key = `${C.skin} ${C.top} ${C.trim}`; if (sleeves.has(key)) return sleeves.get(key); const c = document.createElement('canvas'), h = handSheet(C.skin).image; c.width = HS * 6; c.height = HS * NP + SW * 3; const x = c.getContext('2d'); x.drawImage(h, 0, 0);
+  for (let k = 0; k < 3; k++) { x.save(); x.beginPath(); x.rect(0, HS * NP + k * SW, c.width, SW); x.clip(); x.translate(14, HS * NP + k * SW + SW / 2); sleeveRow(x, C, rnd(k * 23 + 5)); x.restore(); } const t = sheet(c); t.generateMipmaps = true; sleeves.set(key, t); return t;
 }
-const STUB = { index: 1, cradle: 1, fist: 1, open: 0 }, ROW = [0, 44, 100, 200, EL - 78, EL, EL + 78, EL + 300, SL - 20], N = ROW.length - 1, vA = new V3(), WRIST = 0.32, OUT = [0.14, 0.66]; // how far a wrist may bend, and how far out from straight down a forearm may lean
+const STUB = { index: 1, cradle: 1, fist: 1, open: 0, guard: 1 }, ROW = [0, 44, 100, 200, EL - 78, EL, EL + 78, EL + 300, SL - 20], N = ROW.length - 1, vA = new V3(), WRIST = 0.32, OUT = [0.14, 0.66], ACROSS = [1.14, 1.32], STRAIGHT = [0, 0.1], /* the pistol: one arm straight, the other across under it */ mix = (a, b, k) => a + (b - a) * k; // how far a wrist may bend, and how far out from straight down a forearm may lean
 /** one arm for one hand of your gun. hand: the group gunHand made. place(E, S): elbow and shoulder in the eye's space, called every frame once the gun has moved */
 export function drawnArm(hand, C) {
-  const cards = hand.children.filter((m) => m.userData.card), q = cards[0].userData.hold(), H0 = HS * 4 + SW * 3, W0 = HS * 6, g = new THREE.BufferGeometry(), nv = 8 + (N + 1) * 2, pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), nor = new Float32Array(nv * 3), id = [0, 1, 2, 0, 2, 3]; for (let i = 0; i < N; i++) { const a = 8 + i * 2; id.push(a, a + 3, a + 1, a, a + 2, a + 3); } id.push(4, 5, 6, 4, 6, 7);
+  const cards = hand.children.filter((m) => m.userData.card), q = cards[0].userData.hold(), H0 = HS * NP + SW * 3, W0 = HS * 6, g = new THREE.BufferGeometry(), nv = 8 + (N + 1) * 2, pos = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), nor = new Float32Array(nv * 3), id = [0, 1, 2, 0, 2, 3]; for (let i = 0; i < N; i++) { const a = 8 + i * 2; id.push(a, a + 3, a + 1, a, a + 2, a + 3); } id.push(4, 5, 6, 4, 6, 7);
   for (let i = 0; i < nv; i++) { nor[i * 3 + 1] = 0.62; nor[i * 3 + 2] = 0.78; } g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(id);
   const sd = hand.userData.side === 'L' ? -1 : 1, m = new THREE.Mesh(g, fig(new THREE.MeshStandardMaterial({ map: armSheet({ ...C, skin: q.skin }), alphaTest: 0.5, roughness: 0.95, side: THREE.DoubleSide }))); m.frustumCulled = false; for (const c of cards) c.material.visible = false;
   let face = 1; const Hh = new V3(), P = new V3(), W = new V3(), s = seed++ * 0.031; let tick = -1, seen = 0, an = 0, dir = 0;
   m.userData.place = (E, S) => {
     const card = cards.find((c) => c.visible) || cards[0], o = card.userData.hold(), M = hand.matrixWorld, k = M.getMaxScaleOnAxis() * o.size, T = now() + s, f = o.flip ? -1 : 1, pose = card.userData.pose, stub = STUB[pose];
-    P.copy(o.centre).applyMatrix4(M); W.copy(o.wrist).applyMatrix4(M); const n = Math.floor(T * HANDS), fresh = n !== tick || T - seen > 0.2; if (fresh) { // the forearm looks for the elbow, and the hand turns to follow the forearm
-      tick = n; Hh.copy(P); const pz = Math.min(-0.06, P.z), e1 = pz / Math.min(E.z, -0.12), out2 = clamp(Math.atan2((E.x * e1 - P.x) * sd, -(E.y * e1 - P.y)), ...OUT); dir = out2 * sd; const want = Math.atan2(W.x - P.x, -(W.y - P.y)); an = dir + clamp(Math.atan2(Math.sin(want - dir), Math.cos(want - dir)), -WRIST, WRIST); } seen = T; vA.copy(P).sub(Hh); const l = vA.length(), mx = o.slack * k; if (l > mx) Hh.addScaledVector(vA, 1 - mx / l);
+    P.copy(o.centre).applyMatrix4(M); W.copy(o.wrist).applyMatrix4(M); const n = Math.floor(T * HANDS), fresh = n !== tick || T - seen > 0.2, lean = hand.userData.lean || 0, to = sd < 0 ? ACROSS : STRAIGHT; if (fresh) { // the forearm looks for the elbow, and the hand turns to follow the forearm
+      tick = n; Hh.copy(P); const pz = Math.min(-0.06, P.z), e1 = pz / Math.min(E.z, -0.12), out2 = clamp(Math.atan2((E.x * e1 - P.x) * sd, -(E.y * e1 - P.y)), mix(OUT[0], to[0], lean), mix(OUT[1], to[1], lean)); dir = out2 * sd; const want = Math.atan2(W.x - P.x, -(W.y - P.y)); an = dir + clamp(Math.atan2(Math.sin(want - dir), Math.cos(want - dir)), -WRIST * (1 - lean * 0.7), WRIST * (1 - lean * 0.7)); } seen = T; vA.copy(P).sub(Hh); const l = vA.length(), mx = o.slack * k; if (l > mx) Hh.addScaledVector(vA, 1 - mx / l);
     const z = Math.min(-0.06, Hh.z + (o.near + 0.036) * k), sc = z / Math.min(-0.06, Hh.z), X = Hh.x * sc, Y = Hh.y * sc, K = k * sc, c = Math.cos(an), d = Math.sin(an); // everything is laid out on one sheet, then the far layer is pushed back along the line of sight so it still meets the near one
     const put = (i, a, b, zz) => { const r = zz / z; pos[i * 3] = a * r; pos[i * 3 + 1] = b * r; pos[i * 3 + 2] = zz; }, back = z - 0.07 * k;
     const gr = Math.floor(T * LINE) % 3, j = POSES.indexOf(pose); [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([a, b], i) => { const u = (a - 0.5) * AW * K * f, v = (b - 0.5) * AW * K, x = X + u * c - v * d, y = Y + u * d + v * c; put(i, x, y, back); put(4 + i, x, y, z); const V = 1 - ((j + 1 - b) * HS) / H0; uv[i * 2] = ((gr * 2 + a) * HS) / W0; uv[i * 2 + 1] = V; uv[(4 + i) * 2] = ((gr * 2 + 1 + a) * HS) / W0; uv[(4 + i) * 2 + 1] = V; });
@@ -118,7 +121,7 @@ export function drawnArm(hand, C) {
     const m0 = PX * K, bend = sd * -0.95, zs = (stub ? z : back) + 0.0012, h = SW / 2 * m0; let x = X + CUT * m0 * d, y = Y - CUT * m0 * c;
     for (let i = 0; i <= N; i++) { // three straight pieces, mitred where they meet, so a corner stays a corner
       const at = ROW[i], u = i <= 1 ? an : i <= 5 ? dir : dir + bend, v = i < 1 ? an : i < 5 ? dir : dir + bend, st = i ? (at - ROW[i - 1]) * m0 : 0; x += Math.sin(u) * st; y -= Math.cos(u) * st; const mid = (u + v) / 2, wide = h / Math.max(0.5, Math.cos((v - u) / 2)), nx = Math.cos(mid) * wide, ny = Math.sin(mid) * wide, a = 8 + i * 2, b = i ? 0 : 12 * m0;
-      put(a, x - nx - Math.sin(u) * b, y - ny + Math.cos(u) * b, zs); put(a + 1, x + nx - Math.sin(u) * b, y + ny + Math.cos(u) * b, zs); const U = (14 + at - (i ? 0 : 12)) / W0, V = 1 - (HS * 4 + gr * SW) / H0, up = sd < 0; uv[a * 2] = uv[a * 2 + 2] = U; uv[a * 2 + 1] = up ? V : V - SW / H0; uv[a * 2 + 3] = up ? V - SW / H0 : V;
+      put(a, x - nx - Math.sin(u) * b, y - ny + Math.cos(u) * b, zs); put(a + 1, x + nx - Math.sin(u) * b, y + ny + Math.cos(u) * b, zs); const U = (14 + at - (i ? 0 : 12)) / W0, V = 1 - (HS * NP + gr * SW) / H0, up = sd < 0; uv[a * 2] = uv[a * 2 + 2] = U; uv[a * 2 + 1] = up ? V : V - SW / H0; uv[a * 2 + 3] = up ? V - SW / H0 : V;
     }
     g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = true;
   };

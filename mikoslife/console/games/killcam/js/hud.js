@@ -4,7 +4,8 @@ import { mapOf } from './data.js';
 import { KINDS } from './snipers.js';
 import { STREAKS } from './loadout.js';
 import { pad } from './pad.js';
-import { emblem, plate, person, called, badge, rankOf, glyph, fresh } from './callsign.js';
+import { plate, emTag, plTag, wearing, person, called, badge, rankOf, glyph, fresh } from './callsign.js';
+import { cheer } from './live.js';
 
 const $ = (s) => document.querySelector(s);
 const MEDAL = [[/^Double/, 'double'], [/^Triple/, 'star'], [/^Four/, 'crown'], [/five|5 in a row|10 in a row/i, 'skull'], [/^Time/, 'clapper']];
@@ -65,7 +66,7 @@ export function createHud({ game, profile, menu }) {
     c.textAlign = 'center'; c.textBaseline = 'middle'; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + yaw - Math.PI / 2; c.globalAlpha = i % 2 ? 0.6 : 1; c.fillStyle = i === 0 ? '#f3e36a' : '#e4f3ee'; c.font = `700 ${i % 2 ? 17 : 27}px ${getComputedStyle(document.body).fontFamily}`; c.fillText(PT[i], X + Math.cos(a) * (r - 32), Y + Math.sin(a) * (r - 32)); }
     c.globalAlpha = 1; c.fillStyle = '#f3e36a'; c.beginPath(); c.moveTo(X, Y - r + 6); c.lineTo(X - 8, Y - r - 12); c.lineTo(X + 8, Y - r - 12); c.closePath(); c.fill();
   }
-  addEventListener('kc:kill', (e) => { const q = person(profile, e.detail); killE.innerHTML = `<span>You hit</span><div><img class="e" src="${emblem(q.emblem)}" alt="" /><p><img src="${plate(q.card)}" alt="" /><b>${called(q)}</b></p></div>`; killE.classList.remove('on'); void killE.offsetWidth; killE.classList.add('on'); });
+  addEventListener('kc:kill', (e) => { cheer(); const q = person(profile, e.detail); killE.innerHTML = `<span>You hit</span><div>${emTag(q.emblem, 'e')}<p>${plTag(q.card, 'k')}<b>${called(q)}</b></p></div>`; killE.classList.remove('on'); void killE.offsetWidth; killE.classList.add('on'); });
   // the three you picked, and the nuke once it is near. A key cap means it is yours to press
   let sig = '', cells = []; const PADK = ['◀', '▼', '▶', '▲'];
   function streak(S) {
@@ -77,8 +78,8 @@ export function createHud({ game, profile, menu }) {
     frame(dt) {
       const d = game.debug, mode = game.mode, play = mode === 'play' || mode === 'paused';
       if (mode !== was) {
-        if (mode === 'play' && game.opts !== on) { const o = on = game.opts, c = o.contract, m = o.match; introT = m ? 7 : 4.2; said = 0; full = [mapOf(d.world.id).name, c ? (c.nightly ? `Tonight. ${c.name}` : c.name) : m ? KINDS[m.kind].name : 'Session', c ? c.line : m ? `First to ${KINDS[m.kind].limit}` : 'Two and a half minutes']; sig = ''; if (m) $('#m-em').src = emblem(profile.emblem); killE.classList.remove('on'); streakE.classList.toggle('on', !!m); }
-        if (mode === 'killcam') { const who = $('#kc-who').textContent, q = person(profile, who === profile.name ? '' : who); plateE.innerHTML = `<img class="em" src="${emblem(q.emblem)}" alt="" /><div><img class="pl" src="${plate(q.card)}" alt="" /><b>${called(q)}</b></div><span>${badge(rankOf(q.level).i)}<b>${q.level}</b></span>`; }
+        if (mode === 'play' && game.opts !== on) { const o = on = game.opts, c = o.contract, m = o.match; introT = m ? 7 : 4.2; said = 0; full = [mapOf(d.world.id).name, c ? (c.nightly ? `Tonight. ${c.name}` : c.name) : m ? KINDS[m.kind].name : 'Session', c ? c.line : m ? `First to ${KINDS[m.kind].limit}` : 'Two and a half minutes']; sig = ''; if (m) $('#m-em').innerHTML = emTag(wearing(profile).emblem, 'mi', true); killE.classList.remove('on'); streakE.classList.toggle('on', !!m); }
+        if (mode === 'killcam') { const who = $('#kc-who').textContent, q = person(profile, who === profile.name ? '' : who); plateE.innerHTML = `${emTag(q.emblem, 'em', q.me)}<div>${plTag(q.card, 'pl', q.me)}<b>${called(q)}</b></div><span>${badge(rankOf(q.level).i)}<b>${q.level}</b></span>`; }
         was = mode; }
       if (big && (mode !== 'play' || d.player.dead)) openBig(false); if (!play) return; if (mode === 'play' && pad.hit.rs) openBig();
       if (mode === 'play') { map(d); compass(d.player.yaw); if (big) bigMap(d); } if (d.match) streak(d.streaks);

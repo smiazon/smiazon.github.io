@@ -2,9 +2,9 @@
 // and songs you drop in music/own/ play in the menus: they fade in, and go on from where you left them. The sessions' track has three spare players who join as you find hidden tapes.
 import { settings } from './settings.js';
 
-const TRACKS = { menu: { bpm: 88, bars: 44 }, yard: { bpm: 92, bars: 40, layers: 3 }, snipers: { bpm: 84, bars: 36 }, skate: { bpm: 96, bars: 48 }, unshot: { of: 'yard', bpm: 92, bars: 40, back: true } };
+const TRACKS = { menu: { bpm: 88, bars: 44 }, yard: { bpm: 92, bars: 40, layers: 3 }, snipers: { bpm: 84, bars: 36 }, skate: { bpm: 96, bars: 48 } };
 // what each part of the game plays, how loud, and how much of the top is let through
-const MODES = { lobby: ['menu', 1, 20000], edit: ['menu', 0.55, 1500], game: ['yard', 0.6, 20000], match: ['snipers', 0.55, 20000], skate: ['skate', 0.8, 20000], unshot: ['unshot', 0.75, 20000], killcam: [null, 0.5, 620], pause: [null, 0.45, 620], hush: [null, 0, 200] };
+const MODES = { lobby: ['menu', 1, 20000], edit: ['menu', 0.55, 1500], game: ['yard', 0.6, 20000], match: ['snipers', 0.55, 20000], skate: ['skate', 0.8, 20000], killcam: [null, 0.5, 620], pause: [null, 0.45, 620], hush: [null, 0, 200] };
 const PAD = 0.25; // each file carries a little of its own end before the start, and of its start after the end
 
 let ctx = null, place = null, air = null, airOut = null, band = null; // the air of a night map (nights.js): started with the match, let go in the menus
@@ -53,13 +53,12 @@ function init() {
 const load = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b));
 function stopTrack(p) { const t = ctx.currentTime; p.g.gain.setTargetAtTime(0, t, 0.22); for (const s of p.src) s.stop(t + 1.4); }
 async function startTrack(id) {
-  if (want === id) return; want = id; const T = TRACKS[id], from = T.of || id;
+  if (want === id) return; want = id; const T = TRACKS[id];
   try {
-    const bufs = await Promise.all([from, ...Array.from({ length: T.layers || 0 }, (_, i) => `${from}_${i + 1}`)].map((n) => load(`music/${n}.m4a`)));
+    const bufs = await Promise.all([id, ...Array.from({ length: T.layers || 0 }, (_, i) => `${id}_${i + 1}`)].map((n) => load(`music/${n}.m4a`)));
     if (want !== id) return; if (playing) stopTrack(playing);
-    if (T.back) for (let c = 0; c < bufs[0].numberOfChannels; c++) bufs[0].getChannelData(c).reverse();
     const g = ctx.createGain(), t0 = ctx.currentTime + 0.08; g.gain.value = 1; g.connect(musicBus); const src = [], lay = [];
-    bufs.forEach((b, i) => { const s = ctx.createBufferSource(), v = ctx.createGain(), len = (i ? 8 : T.bars) * 240 / T.bpm; s.buffer = b; s.loop = true; const a = T.back ? b.duration - PAD - len : PAD; s.loopStart = Math.max(0, a); s.loopEnd = Math.min(b.duration, a + len); v.gain.value = i && i > layers ? 0 : 1; s.connect(v).connect(g); s.start(t0, s.loopStart); src.push(s); if (i) lay.push(v); });
+    bufs.forEach((b, i) => { const s = ctx.createBufferSource(), v = ctx.createGain(), len = (i ? 8 : T.bars) * 240 / T.bpm; s.buffer = b; s.loop = true; const a = PAD; s.loopStart = a; s.loopEnd = Math.min(b.duration, a + len); v.gain.value = i && i > layers ? 0 : 1; s.connect(v).connect(g); s.start(t0, s.loopStart); src.push(s); if (i) lay.push(v); });
     playing = { id, g, src, lay, t0, bpm: T.bpm };
   } catch { if (want === id) want = null; }
 }
@@ -366,8 +365,6 @@ const SFX = {
   place(t) { rec(t, 'skateknock_2', { gain: 0.6, rate: 1.1 }); tone(t, 0.08, { f: 170, f2: 90, gain: 0.25, type: 'triangle' }); },
   lift(t) { tone(t, 0.09, { f: 240, f2: 420, gain: 0.09, type: 'triangle' }); },
   // a shot played backwards: it swells, then it is gone
-  unshot(t, { v = 1 } = {}) { noise(t, 0.34, { type: 'lowpass', f: 300, f2: 6000, gain: 0.4 * v, attack: 0.3 }); tone(t, 0.32, { f: 44, f2: 160, gain: 0.4 * v, attack: 0.28 }); },
   uncrack(t, { k = 0 } = {}) { for (let i = 0; i < 7; i++) tone(t + i * 0.026, 0.05, { f: 1800 + i * 330 + Math.random() * 200, type: 'triangle', gain: 0.03 + i * 0.006 }); rec(t + 0.2, 'camshutter_1', { gain: 0.8 }); [0, 7].forEach((iv, i) => tone(t + 0.2 + i * 0.05, 0.5, { f: mtof(62 + Math.min(12, k) + iv), type: 'triangle', gain: 0.08 })); },
-  jam(t) { tone(t, 0.5, { f: 520, f2: 60, type: 'sawtooth', gain: 0.1 }); noise(t, 0.45, { type: 'bandpass', f: 2600, f2: 300, q: 1.5, gain: 0.35 }); },
   rewind(t) { noise(t, 0.8, { type: 'bandpass', f: 900, f2: 4200, q: 3, gain: 0.18, attack: 0.2 }); for (let i = 0; i < 12; i++) tone(t + i * 0.055, 0.04, { f: 700 + i * 90, type: 'square', gain: 0.016 }); },
 };

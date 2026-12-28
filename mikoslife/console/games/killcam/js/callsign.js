@@ -5,6 +5,7 @@ import { store } from './store.js';
 import { starsOf } from './contracts.js';
 import { reel } from './reel.js';
 import { BOTS } from './data.js';
+import { LIVE_EMBLEMS, LIVE_TITLES, live, isLive, still } from './live.js';
 
 const TAU = Math.PI * 2, FONT = '"Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", sans-serif';
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -61,8 +62,9 @@ export const glyph = (name, col = '#eef3ea') => paint(`g${name}${col}`, 96, 96, 
 
 // ---- emblems: a tile and a mark. They come with your level ----
 export const EMBLEMS = [['lens', '#2b3a40', '#dfe7dc', 1], ['bird', '#59614b', '#f0ead2', 1], ['board', '#7a3a2c', '#f3dfc0', 1], ['star', '#23304a', '#e9c95a', 1], ['scope', '#3c4a34', '#e8efdc', 2], ['bolt', '#2c2c30', '#f2c93f', 3], ['vinyl', '#8c3b52', '#191319', 4], ['plane', '#3f7480', '#f4f1e6', 6], ['flower', '#2d4a36', '#f0c542', 8], ['tape', '#c48a3a', '#221a12', 10], ['eye', '#6d2430', '#f1e3da', 13], ['rose', '#1f1f24', '#d2465a', 16], ['fast', '#c9b23a', '#1c1d14', 17], ['swirl', '#22408a', '#f2d873', 19], ['train', '#1d4650', '#f39a48', 22], ['key', '#5b6b3a', '#f1f0dc', 26], ['bounce', '#35505c', '#f0a45c', 28], ['ghost', '#4a4260', '#e9e6f4', 30], ['moon', '#141a2c', '#dfe6ef', 35], ['knife', '#7b1f24', '#f0ece4', 40], ['skull', '#101214', '#d7e0d2', 46], ['clapper', '#e6e2d6', '#17181a', 52], ['double', '#26454a', '#9fe0d6', 60], ['crown', '#3a2c10', '#f4cf5a', 70]].map(([id, bg, fg, level]) => ({ id, bg, fg, level }));
+for (const [id, name] of LIVE_EMBLEMS) EMBLEMS.push({ id, name, bg: '#1a2025', fg: '#fff', level: 1, live: true });/* (the moving ones, open from the start) */
 const emb = (id) => EMBLEMS.find((e) => e.id === id) || EMBLEMS[0];
-export const emblem = (id) => { const e = emb(id); return paint(`e${e.id}`, 96, 96, (x) => { x.fillStyle = e.bg; x.fillRect(0, 0, 96, 96); x.fillStyle = 'rgba(0,0,0,.18)'; line(x, [[0, 96], [96, 0], [96, 96]], true); x.fill(); stamp(x, e.id, 50, 51, 0.86, 'rgba(0,0,0,.4)'); stamp(x, e.id, 48, 48, 0.86, e.fg); grit(x, 96, 96, 5, 0.1); x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, 93, 93); }); };
+export const emblem = (id) => { const e = emb(id); if (e.live) return paint(`e${e.id}`, 96, 96, (x) => x.drawImage(still(e.id, 96, 96), 0, 0)); return paint(`e${e.id}`, 96, 96, (x) => { x.fillStyle = e.bg; x.fillRect(0, 0, 96, 96); x.fillStyle = 'rgba(0,0,0,.18)'; line(x, [[0, 96], [96, 0], [96, 96]], true); x.fill(); stamp(x, e.id, 50, 51, 0.86, 'rgba(0,0,0,.4)'); stamp(x, e.id, 48, 48, 0.86, e.fg); grit(x, 96, 96, 5, 0.1); x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 3; x.strokeRect(1.5, 1.5, 93, 93); }); };
 
 // ---- title cards ----
 function grit(x, w, h, seed, a = 0.14) { const r = rand(seed); x.save(); x.globalCompositeOperation = 'overlay'; for (let i = 0; i < w * h / 130; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * a * 2})`; const s = 0.6 + r() * 2.6; x.fillRect(r() * w, r() * h, s, s * (r() < 0.1 ? 8 : 1)); } x.restore(); }
@@ -94,19 +96,24 @@ export const CARDS = [
   ['snow', 'Snowed in', 'Earn 30 stars', 30, (p) => starsOf(p), photo('snow', 0.4, '#5a6ea0', 0.4, 1.4, 0.45), 2, '#f3f6ff'],
   ['concrete', 'Concrete', '10,000 points in a skate run', 10000, () => skate('score'), photo('pool', 0.36, '#3f8088', 0.4, 1.4, 0.42), 2, '#fff5de'],
   ['ring', 'Under the ring', 'An 8,000 point combo', 8000, () => skate('combo'), photo('ring', 0.38, '#4a2a8a', 0.35, 1.35, 0.42), 2, '#ffe0f4'],
-  ['rewind', 'Rewind', '3,000 points in Unshot', 3000, () => +store.get('unshot', 0) || 0, (x, w, h) => { flat(x, w, h, '#1f2a4a'); for (let i = 0; i < 6; i++) { x.fillStyle = ['#2a3a66', '#36508a', '#4a72ab', '#78a6c8', '#c4dcd8', '#f1e2b0'][i]; const o = w - 40 - i * 62; line(x, [[o + 74, 0], [o, h / 2], [o + 74, h], [o + 134, h], [o + 60, h / 2], [o + 134, 0]], true); x.fill(); } }, 2, '#0f1526'],
+  ['rewind', 'Rewind', 'Get shot 100 times', 100, (p) => st(p).deaths || 0, (x, w, h) => { flat(x, w, h, '#1f2a4a'); for (let i = 0; i < 6; i++) { x.fillStyle = ['#2a3a66', '#36508a', '#4a72ab', '#78a6c8', '#c4dcd8', '#f1e2b0'][i]; const o = w - 40 - i * 62; line(x, [[o + 74, 0], [o, h / 2], [o + 74, h], [o + 134, h], [o + 60, h / 2], [o + 134, 0]], true); x.fill(); } }, 2, '#0f1526'],
   ['project', 'Projectionist', 'Keep 5 clips in the reel', 5, () => reel().length, (x, w, h) => { flat(x, w, h, '#15161a'); const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(244,232,190,.95)'); g.addColorStop(1, 'rgba(244,232,190,.2)'); x.fillStyle = g; line(x, [[56, 52], [w, -30], [w, 150], [56, 68]], true); x.fill(); x.fillStyle = '#d8d2bd'; x.fillRect(4, 34, 40, 50); disc(x, 17, 14, 24); x.fill(); x.fillRect(42, 48, 16, 24); }, 2, '#17150f'],
   ['final', 'Final cut', 'Beat the Director', 1, (p) => (p.finale ? 1 : 0), (x, w, h) => { flat(x, w, h, '#b98a26'); rays(x, 240, 60, 20, 420, '#d9ad45'); stamp(x, 'clapper', 62, 60, 1.05, '#1b1406'); stamp(x, 'clapper', 418, 60, 1.05, '#1b1406'); }, 1, '#1b1406'],
 ].map(([id, name, text, n, v, art, at, col]) => ({ id, name, text, n, v, art, at, col }));
+for (const [id, name] of LIVE_TITLES) CARDS.push({ id, name, text: '', n: 0, v: () => 0, live: true });
 const card = (id) => CARDS.find((c) => c.id === id) || CARDS[0];
 export const cardName = (id) => card(id).name;
-export const plate = (id) => { const c = card(id); return paint(`c${c.id}`, 480, 120, (x, w, h) => {
+export const plate = (id) => { const c = card(id); if (c.live) return paint(`c${c.id}`, 480, 120, (x) => x.drawImage(still(c.id, 480, 120), 0, 0)); return paint(`c${c.id}`, 480, 120, (x, w, h) => {
   c.art(x, w, h); grit(x, w, h, c.id.length * 7 + 3); const s = c.name.toUpperCase(), dark = parseInt(c.col.slice(1, 3), 16) < 90; x.font = `italic 800 ${s.length > 11 ? 46 : 54}px ${FONT}`; x.textBaseline = 'middle'; x.textAlign = ['left', 'center', 'right'][c.at]; const tx = [22, w / 2, w - 24][c.at];
   x.lineJoin = 'round'; x.strokeStyle = dark ? 'rgba(255,250,232,.75)' : 'rgba(8,10,12,.72)'; x.lineWidth = dark ? 7 : 9; x.strokeText(s, tx, h / 2 + 3); x.fillStyle = c.col; x.fillText(s, tx, h / 2 + 3); grit(x, w, h, 3, 0.05);
   x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 4; x.strokeRect(2, 2, w - 4, h - 4); x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 2; x.strokeRect(4, 4, w - 8, h - 8); }, 'image/jpeg', 0.88); };
 
+/** the tag for one: a moving one runs, the others are a picture. cls goes on either. me: yours, so a kill sets it off */
+export const emTag = (id, cls = 'em', me = false) => isLive(emb(id).id) ? live(emb(id).id, cls, me) : `<img class="${cls}" src="${emblem(id)}" alt="" />`;
+export const plTag = (id, cls = 'pl', me = false) => isLive(card(id).id) ? live(card(id).id, `card ${cls}`, me) : `<img class="${cls}" src="${plate(id)}" alt="${cardName(id)}" />`;
+
 /** draws the cards one by one while nothing else happens, so the page that shows them all opens at once */
-export function warm() { const l = [...CARDS]; const next = () => { const c = l.shift(); if (!c) return; plate(c.id); setTimeout(next, 90); }; setTimeout(next, 900); }
+export function warm() { const l = CARDS.filter((c) => !c.live); const next = () => { const c = l.shift(); if (!c) return; plate(c.id); setTimeout(next, 90); }; setTimeout(next, 900); }
 
 export const cardOpen = (p, c) => !c.n || c.v(p) >= c.n;
 export const emblemOpen = (p, e) => p.level >= e.level;
@@ -115,11 +122,11 @@ export function wearing(p) { const c = card(p.card), e = emb(p.emblem); return {
 /** challenges finished since the last time somebody asked. The first time ever nothing is announced */
 export function fresh(p) { const done = CARDS.filter((c) => c.n && cardOpen(p, c)).map((c) => c.id); if (!Array.isArray(p.seen)) { p.seen = done; return []; } const l = done.filter((id) => !p.seen.includes(id)); if (l.length) p.seen = [...p.seen, ...l]; return l.map(card); }
 /** the other names wear something too, always the same */
-const BC = ['night', 'signal', 'glass', 'dizzy', 'half', 'town', 'wash', 'blackout', 'bside', 'lenscap', 'reel'], BE = ['moon', 'bolt', 'eye', 'board', 'swirl', 'flower', 'ghost', 'vinyl', 'plane', 'bird', 'star'];
+const BC = ['night', 's_foil', 'glass', 'l_release', 'half', 's_gold', 'wash', 'blackout', 'l_storm', 'lenscap', 's_op'], BE = ['s_jaw', 'bolt', 'l_cat', 'board', 's_smile', 'flower', 'l_moth', 'vinyl', 's_star', 'bird', 'l_eye'];
 export function person(p, name) { const i = BOTS.findIndex((b) => b.name === name); if (i < 0) return { me: true, name: p.name, tag: p.tag, level: p.level, ...wearing(p) }; const b = BOTS[i]; return { name, tag: b.tag, level: b.lvl, card: BC[i], emblem: BE[i] }; }
 export const called = (q) => `${q.tag ? `<em>[${esc(q.tag)}]</em>` : ''}${esc(q.name)}`;
 /** one line of a lobby or a board: badge, level, emblem, name, card, and whatever numbers follow */
-export function row(q, { cells = '', cls = '', card = true, style = '' } = {}) { return `<li class="who ${q.me ? 'me' : ''} ${cls}" style="${style}"><span class="lv">${badge(rankOf(q.level).i)}<b>${q.level}</b></span><img class="em" src="${emblem(q.emblem)}" alt="" /><span class="nm">${called(q)}</span>${card ? `<img class="pl" src="${plate(q.card)}" alt="${cardName(q.card)}" />` : ''}${cells}</li>`; }
+export function row(q, { cells = '', cls = '', card = true, style = '' } = {}) { return `<li class="who ${q.me ? 'me' : ''} ${cls}" style="${style}"><span class="lv">${badge(rankOf(q.level).i)}<b>${q.level}</b></span>${emTag(q.emblem, 'em', q.me)}<span class="nm">${called(q)}</span>${card ? plTag(q.card, 'pl', q.me) : ''}${cells}</li>`; }
 /** the board of a snipers match. rows: name, k, d, me, team, out */
 export function board(p, rows, { teams = null, col = '#e9efe6', score = null } = {}) {
   const line = (r, i) => row(person(p, r.me ? '' : r.name), { card: false, cls: `${r.out ? 'out' : ''}`, cells: `<span class="c">${r.k}</span><span class="c">${r.d}</span><span class="c">${(r.k / Math.max(1, r.d)).toFixed(1)}</span>` }), head = (t, n) => `<div class="bh"><span>${t}${n !== undefined && n !== null ? `<b>${n}</b>` : ''}</span><i>Kills</i><i>Deaths</i><i>Ratio</i></div>`;

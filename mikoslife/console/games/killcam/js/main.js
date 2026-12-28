@@ -5,8 +5,8 @@ import { createMenu, MARK } from './menu.js';
 import { createSat } from './sat.js';
 import { createHud } from './hud.js';
 import { badge, rankOf, warm } from './callsign.js';
+import { startLive } from './live.js';
 import { KINDS } from './snipers.js';
-import { createUnshot } from './unshot.js';
 import { createSkate } from './skate.js';
 import { createEditor } from './editor.js';
 import { parks } from './parks.js';
@@ -55,11 +55,10 @@ const skate = createSkate({
   onPause: () => menu.openPause({ title: skate.opts.name, map: skate.opts.own ? null : skate.opts.id, goals: skate.opts.own ? [] : skate.goalList, line: skate.opts.own ? '[Tab] in the park goes back to the editor'.replace('[Tab]', '<kbd>Tab</kbd>') : '', leave: 'End the run', edit: skate.opts.own, ctrl: 'skate' }),
 });
 const editor = createEditor({ toast, onSkate: (p) => skatePark(p), onLeave: () => page('parks'), onChange: (p) => game.reload(p) });
-const unshot = createUnshot({ canvas: $('#unshot'), onEnd: (res) => finish(res), onPause: () => menu.openPause({ title: 'Unshot', leave: 'Leave', ctrl: 'unshot' }) });
 
 function finish(res) {
   last = res; info = {}; const lv = profile.level;
-  if (res.match || res.skate || res.unshot) {
+  if (res.match || res.skate) {
     if (res.match) { const st = profile.stats || (profile.stats = {}); st.matches = (st.matches || 0) + 1; if (res.match.won) { st.wins = (st.wins || 0) + 1; profile.level = Math.min(70, profile.level + 1); } }
     if (res.skate) info.best = res.timed && res.score > 0 && res.score >= res.best;
     profile.save(); board(res, lv); return;
@@ -90,14 +89,14 @@ function finish(res) {
 }
 // the page after a match, over the last picture of it. A new rank, an opened yard and finished challenges drop in from the top
 function board(res, lv = profile.level) {
-  show(res.unshot ? 'screen-unshot' : null); document.body.dataset.at = 'results'; menu.results(res, info); audio.setMode('lobby'); hudx.challenges();
+  show(null); document.body.dataset.at = 'results'; menu.results(res, info); audio.setMode('lobby'); hudx.challenges();
   if (profile.level > lv) { const r = rankOf(profile.level), up = r.i > rankOf(lv).i; menu.announce({ rank: up, icon: badge(r.i), head: up ? 'Promoted' : 'Level up', title: up ? r.name : `Level ${profile.level}`, sub: up ? `Level ${profile.level}` : r.name }); }
   if (info.unlock) { menu.announce({ icon: badge(rankOf(profile.level).i), head: 'Unlocked', title: info.unlock[0], sub: info.unlock[1] }); info.unlock = null; }
 }
 
 // ---- starting things ----
 let kind = 'trick';
-function go(opts, map, label, mode) { kind = opts.match ? 'match' : 'trick'; load(map, label, mode, () => { menu.hide(); show(null); unshot.stop(); game.stop(); game.start(opts); }); }
+function go(opts, map, label, mode) { kind = opts.match ? 'match' : 'trick'; load(map, label, mode, () => { menu.hide(); show(null); game.stop(); game.start(opts); }); }
 const contract = (c) => go({ contract: c, tape: profile.mixtape }, c.map, c.name, c.nightly ? 'Tonight' : c.finale ? 'Finale' : 'Trick shot');
 const session = (map) => go({ map, tape: profile.mixtape }, map, mapOf(map).name, 'Session');
 const match = (o) => go({ match: o, tape: profile.mixtape }, o.map, mapOf(o.map).name, KINDS[o.kind].name);
@@ -105,16 +104,15 @@ const match = (o) => go({ match: o, tape: profile.mixtape }, o.map, mapOf(o.map)
 const KEYS = [['[W]', 'Push'], ['[Space]', 'Ollie, hold for more'], ['[J] [K]', 'Flip, grab'], ['[L]', 'Grind'], ['[Shift]', 'Manual'], ['[E]', 'Revert']], PADS = [['[A]', 'Ollie, hold for more'], ['[X] [B]', 'Flip, grab'], ['[Y]', 'Grind'], ['[LT]', 'Manual'], ['[RB]', 'Revert']];
 function ride(opts, id, park, label) {
   kind = 'skate'; const n = profile.rides = (profile.rides || 0) + 1; profile.save(); $('#s-keys').innerHTML = n < 5 ? (pad.active ? PADS : KEYS).map(([k, t]) => `<span>${keys(k)} ${t}</span>`).join('') : '';
-  load(park ? park.theme : id, label, opts.timed ? 'Two minute run' : 'Free skate', () => { menu.hide(); show(null); unshot.stop(); skate.use(opts); game.enter(skate, id, park); });
+  load(park ? park.theme : id, label, opts.timed ? 'Two minute run' : 'Free skate', () => { menu.hide(); show(null); skate.use(opts); game.enter(skate, id, park); });
 }
 const skateMap = (id, timed) => ride({ id, name: mapOf(id).name, timed, own: false }, id, null, mapOf(id).name);
 const skatePark = (p) => ride({ id: `own:${p.id}`, name: p.name, timed: false, own: true, park: p }, 'lot', p, p.name);
-function edit(p) { kind = 'edit'; load(p.theme, p.name, 'Your park', () => { menu.hide(); show(null); unshot.stop(); editor.use(p); game.enter(editor, 'lot', p); }); }
-function playUnshot() { kind = 'unshot'; load('starry', 'Unshot', 'The tape runs backwards', () => { menu.hide(); game.stop(); show('screen-unshot'); unshot.start(); }); }
-const again = () => { if (kind === 'unshot') { playUnshot(); return; } if (kind === 'skate') { const o = skate.opts; if (o.own) skatePark(o.park); else skateMap(o.id, o.timed); return; } const o = game.opts; if (o.contract) contract(o.contract); else if (o.match) match(o.match); else session(o.map); };
+function edit(p) { kind = 'edit'; load(p.theme, p.name, 'Your park', () => { menu.hide(); show(null); editor.use(p); game.enter(editor, 'lot', p); }); }
+const again = () => { if (kind === 'skate') { const o = skate.opts; if (o.own) skatePark(o.park); else skateMap(o.id, o.timed); return; } const o = game.opts; if (o.contract) contract(o.contract); else if (o.match) match(o.match); else session(o.map); };
 
 /** a page of the terminal, with nothing running behind it */
-function page(id, a) { unshot.stop(); game.stop(); audio.setMode('lobby'); show(null); document.body.dataset.at = id; menu.open(id, a); hudx.challenges(); }
+function page(id, a) { game.stop(); audio.setMode('lobby'); show(null); document.body.dataset.at = id; menu.open(id, a); hudx.challenges(); }
 const title = () => page('main');
 const wake = () => { audio.init(); audio.setLayers(Math.floor(profile.tapes.length / 3)); };
 window.addEventListener('pointerdown', wake, true); window.addEventListener('keydown', wake, true);
@@ -135,13 +133,13 @@ function keep(clip, instead) {
 
 const act = {
   dress: () => game.dress(), gunPic: (id, wrap, fit) => gunPic(game.debug.renderer, id, wrap, fit), contract, session, match, skate: skateMap, skatePark, edit,
-  trick: () => menu.push('trick'), unshot: () => playUnshot(), home, wait: (v) => { waiting = v; },
+  trick: () => menu.push('trick'), home, wait: (v) => { waiting = v; },
   // the browser only hands the mouse over during a key or a click, so it is asked for when the countdown starts, not when it ends
   capture: () => { wake(); if (!pad.active) { try { const q = $('#gl').requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch { /* the match asks again */ } } }, release: () => { if (document.pointerLockElement) document.exitPointerLock(); },
-  busy: () => ['play', 'killcam'].includes(game.mode) || watching || (skate.live && !skate.paused) || editor.live || (unshot.live && !unshot.paused) || waiting,
+  busy: () => ['play', 'killcam'].includes(game.mode) || watching || (skate.live && !skate.paused) || editor.live || waiting,
   title, again: () => again(), quit: () => title(),
-  resume: () => { if (kind === 'skate') { menu.endPause(); skate.resume(); } else if (kind === 'unshot') { menu.endPause(); unshot.resume(); } else game.resume(); },
-  leave: () => { menu.endPause(); if (kind === 'unshot') title(); else if (kind === 'skate') { skate.resume(); if (skate.opts.own) page('skate'); else skate.finish(); } else if (!game.abandon()) page('contracts'); },
+  resume: () => { if (kind === 'skate') { menu.endPause(); skate.resume(); } else game.resume(); },
+  leave: () => { menu.endPause(); if (kind === 'skate') { skate.resume(); if (skate.opts.own) page('skate'); else skate.finish(); } else if (!game.abandon()) page('contracts'); },
   editpark: () => edit(skate.opts.park),
   feel: (v = true) => game.tune.toggle(v), feelOpen: () => game.tune.open,
   watch: (id) => { const c = reel().find((x) => x.id === id); if (c) load(c.map, c.title, 'Reel', () => watch(unpack(c), () => page('reel'))); },
@@ -151,8 +149,8 @@ const act = {
   },
   drop: (id) => dropClip(id),
   result: (r) => {
-    if (r === 'again') again(); else if (r === 'next') { menu.choose(info.next); contract(info.next); } else if (r === 'back') { if (last && last.contract && !last.contract.nightly && !last.contract.finale) menu.choose(last.contract); page(!last || last.unshot ? 'main' : last.match ? 'snipers' : last.skate ? 'skate' : last.session ? 'session' : last.contract.nightly || last.contract.finale ? 'trick' : 'contracts'); }
-    else if (r === 'clip') watch(last.clip, () => { show(last.unshot ? 'screen-unshot' : null); document.body.dataset.at = 'results'; menu.again(); });
+    if (r === 'again') again(); else if (r === 'next') { menu.choose(info.next); contract(info.next); } else if (r === 'back') { if (last && last.contract && !last.contract.nightly && !last.contract.finale) menu.choose(last.contract); page(!last ? 'main' : last.match ? 'snipers' : last.skate ? 'skate' : last.session ? 'session' : last.contract.nightly || last.contract.finale ? 'trick' : 'contracts'); }
+    else if (r === 'clip') watch(last.clip, () => { show(null); document.body.dataset.at = 'results'; menu.again(); });
     else if (r === 'keep') keep(last.clip);
   },
 };
@@ -189,29 +187,29 @@ function tick(now, dt) {
   if (atEnd && pad.hit.a) { pad.hit = {}; $('#screen-end button').click(); }
   if (!act.busy()) menu.padMenu(dt);
   menu.frame(dt);
-  if (!waiting) { unshot.frame(dt); game.frame(dt); }
+  if (!waiting) game.frame(dt);
   hudx.frame(dt);
   if (game.mode === 'killcam') {
     const card = $('#kc-card').classList.contains('on'); if (filming) filming.frame(card);
   }
 }
 requestAnimationFrame(loop);
-loadCovers(['tide', 'snow', 'jacques', 'clock', 'silo', 'flat', 'oldport', 'chernobyl', 'catacombs', 'walled', 'area51', 'pool', 'ring', 'plaza']).then(() => { title(); warm(); });
+loadCovers(['tide', 'snow', 'jacques', 'clock', 'silo', 'flat', 'oldport', 'chernobyl', 'catacombs', 'walled', 'area51', 'pool', 'ring', 'plaza']).then(() => { title(); warm(); startLive(); });
 
 // ---- the test hook: step it by hand, look at it, go anywhere ----
-window.__kc = Object.assign(game, { menu, sat, hudx, profile, page, title, finish, watch, unpack, pack, reel, show, contract, session, match, skateMap, skatePark, edit, playUnshot, skate, editor, unshot, parks, byId, pad, audio, ending: () => ending(last || {}) });
+window.__kc = Object.assign(game, { menu, sat, hudx, profile, page, title, finish, watch, unpack, pack, reel, show, contract, session, match, skateMap, skatePark, edit, skate, editor, parks, byId, pad, audio, ending: () => ending(last || {}) });
 window.__t = {
-  step(ms = 16.7, dt = 1 / 60) { for (let n = Math.max(1, Math.round(ms / 1000 / dt)); n--;) { game.debug.dry = n > 0; palette.update(performance.now()); game.frame(dt); unshot.frame(dt); } },
-  shot(q = 0.85) { const cv = $('#screen-unshot').classList.contains('active') ? $('#unshot') : $('#gl'); this.step(16.7); return cv.toDataURL('image/jpeg', q); },
-  async save(n, w = 1280) { const cv = $('#screen-unshot').classList.contains('active') ? $('#unshot') : $('#gl'); this.step(16.7); const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * cv.height / cv.width); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88)); return (await fetch(`http://localhost:8770/__intro_frame?i=${n}`, { method: 'POST', body: b })).status; },
-  // straight to a page or into a match, no loading picture: main, contracts, session, snipers, barracks, unshot, match:wash, skate:pool, contract:a1, session:tide, edit
-  go(where) { this.still = false; const [a, b, c] = where.split(':'); menu.hide(); game.stop(); unshot.stop();
-    if (a === 'title') title(); else if (a === 'unshot') { kind = 'unshot'; show('screen-unshot'); unshot.start(); } else if (a === 'match') { kind = 'match'; show(null); pad.active = true; game.start({ match: { map: b || 'wash', kind: c || 'ffa', level: 1 }, tape: profile.mixtape }); } else if (a === 'skate' && b) { kind = 'skate'; show(null); skate.use({ id: b, name: mapOf(b).name, timed: c !== 'free', own: false }); game.enter(skate, b, null); } else if (a === 'edit') { kind = 'edit'; show(null); const p = parks.get(b); editor.use(p); game.enter(editor, 'lot', p); } else if (a === 'contract') { kind = 'trick'; show(null); pad.active = true; game.start({ contract: byId(b), tape: profile.mixtape }); } else if (a === 'session' && b) { kind = 'trick'; show(null); pad.active = true; game.start({ map: b, tape: profile.mixtape }); } else page(a === 'title' ? 'main' : a, b); return game.mode; },
+  step(ms = 16.7, dt = 1 / 60) { for (let n = Math.max(1, Math.round(ms / 1000 / dt)); n--;) { game.debug.dry = n > 0; palette.update(performance.now()); game.frame(dt); } },
+  shot(q = 0.85) { const cv = $('#gl'); this.step(16.7); return cv.toDataURL('image/jpeg', q); },
+  async save(n, w = 1280) { const cv = $('#gl'); this.step(16.7); const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * cv.height / cv.width); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88)); return (await fetch(`/__intro_frame?i=${n}`, { method: 'POST', body: b })).status; },
+  // straight to a page or into a match, no loading picture: main, contracts, session, snipers, barracks, match:wash, skate:pool, contract:a1, session:tide, edit
+  go(where) { this.still = false; const [a, b, c] = where.split(':'); menu.hide(); game.stop();
+    if (a === 'title') title(); else if (a === 'match') { kind = 'match'; show(null); pad.active = true; game.start({ match: { map: b || 'wash', kind: c || 'ffa', level: 1 }, tape: profile.mixtape }); } else if (a === 'skate' && b) { kind = 'skate'; show(null); skate.use({ id: b, name: mapOf(b).name, timed: c !== 'free', own: false }); game.enter(skate, b, null); } else if (a === 'edit') { kind = 'edit'; show(null); const p = parks.get(b); editor.use(p); game.enter(editor, 'lot', p); } else if (a === 'contract') { kind = 'trick'; show(null); pad.active = true; game.start({ contract: byId(b), tape: profile.mixtape }); } else if (a === 'session' && b) { kind = 'trick'; show(null); pad.active = true; game.start({ map: b, tape: profile.mixtape }); } else page(a === 'title' ? 'main' : a, b); return game.mode; },
   // a cover: the game from a free camera, gone over with the brush. Saved as picture n, then copied by hand into art/<id>.jpg
   async paint(n, pos, at, fov = 50, keep = [0.5, 0.45, 0.3], seed = 3) { const d = game.debug, c = d.camera, cv = $('#gl'); c.position.set(...pos); c.up.set(0, 1, 0); c.lookAt(...at); c.fov = fov; c.updateProjectionMatrix(); d.post.begin(); d.renderer.render(d.scene, c); d.post.end(0.01);
     const k = document.createElement('canvas'), W = k.width = 1280, H = k.height = 720, x = k.getContext('2d', { willReadFrequently: true }), h = cv.width * H / W; x.drawImage(cv, 0, (cv.height - h) / 2, cv.width, h, 0, 0, W, H); brushOver(x, W, H, { seed, jitter: 10, flow: (u, v) => (v < 0.42 ? Math.sin(u * 6 + v * 7) * 0.4 : Math.sin(u * 9) * 0.25 + (v > 0.75 ? 0 : 0.6)), passes: [{ n: 5200, len: 24, wid: 6, a: 0.45 }, { n: 15000, len: 10, wid: 2.4, a: 0.55 }] });
     const q = document.createElement('canvas'); q.width = W; q.height = H; const y = q.getContext('2d'), g = y.createRadialGradient(keep[0] * W, keep[1] * H, 0, keep[0] * W, keep[1] * H, keep[2] * W); g.addColorStop(0, '#000'); g.addColorStop(0.65, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); y.fillStyle = g; y.fillRect(0, 0, W, H); y.globalCompositeOperation = 'source-in'; y.drawImage(cv, 0, (cv.height - h) / 2, cv.width, h, 0, 0, W, H); x.drawImage(q, 0, 0); // whoever is in it stays sharp
-    const b = await new Promise((f) => k.toBlob(f, 'image/jpeg', 0.86)); await fetch(`http://localhost:8770/__intro_frame?i=${n}`, { method: 'POST', body: b }); },
+    const b = await new Promise((f) => k.toBlob(f, 'image/jpeg', 0.86)); await fetch(`/__intro_frame?i=${n}`, { method: 'POST', body: b }); },
   // people standing in a picture: [x, z, where they look (degrees, 0 is north), kneeling, pitch, height near which to look for a floor]. Nobody else is in it
   async stage(id, who) { const { poseBot } = await import('./snipers.js'); this.go(`match:${id}`); this.step(500); const M = game.debug.match, N = M.nav; M.calm = true; M.bots.forEach((w, i) => { const q = who[i]; if (!q) { w.mesh.visible = false; return; } const a = N.near(q[0], q[5] ?? 0, q[1], 3), p = w.pos.clone().set(q[0], a < 0 ? 0 : N.Y[a], q[1]); w.spv = 0; w.open = (q[4] || 0) + (q[3] ? 10 : 0); for (let k = 0; k < 40; k++) poseBot(w, p, (q[2] || 0) * Math.PI / 180, true, 1 / 30); w.mesh.userData.glint.visible = false; }); this.still = true; },
   // do bots really get everywhere? Nobody fights: each one is sent from wherever it stands to every named place in turn, on foot, by the same legs as in a match
@@ -224,9 +222,9 @@ window.__t = {
       game.frame(1 / 60); if (D.player.board.active) out.board++; if (game.mode !== 'play') { out.mode = game.mode; break; } }
     D.dry = false; M.calm = false; return out; },
   // a picture from anywhere
-  async look(n, pos, at, fov = 70, w = 1280, up = [0, 1, 0]) { const d = game.debug, c = d.camera, cv = $('#gl'); if (!this.still) this.step(33); c.position.set(...pos); c.up.set(...up); c.lookAt(...at); c.fov = fov; c.updateProjectionMatrix(); d.post.begin(); d.renderer.render(d.scene, c); d.post.end(0.01); const k = document.createElement('canvas'); k.width = w; k.height = Math.round(w * cv.height / cv.width); k.getContext('2d').drawImage(cv, 0, 0, k.width, k.height); const b = await new Promise((f) => k.toBlob(f, 'image/jpeg', 0.88)); return (await fetch(`http://localhost:8770/__intro_frame?i=${n}`, { method: 'POST', body: b })).status; },
+  async look(n, pos, at, fov = 70, w = 1280, up = [0, 1, 0]) { const d = game.debug, c = d.camera, cv = $('#gl'); if (!this.still) this.step(33); c.position.set(...pos); c.up.set(...up); c.lookAt(...at); c.fov = fov; c.updateProjectionMatrix(); d.post.begin(); d.renderer.render(d.scene, c); d.post.end(0.01); const k = document.createElement('canvas'); k.width = w; k.height = Math.round(w * cv.height / cv.width); k.getContext('2d').drawImage(cv, 0, 0, k.width, k.height); const b = await new Promise((f) => k.toBlob(f, 'image/jpeg', 0.88)); return (await fetch(`/__intro_frame?i=${n}`, { method: 'POST', body: b })).status; },
   // the skater from close by: angle round them, distance, height
-  async near(n, a = 2.4, r = 3, h = 1.2) { const d = game.debug, c = d.camera, q = skate.p.pos, cv = $('#gl'); c.position.set(q.x + Math.sin(a) * r, q.y + h, q.z + Math.cos(a) * r); c.up.set(0, 1, 0); c.lookAt(q.x, q.y + 0.75, q.z); c.fov = 46; c.updateProjectionMatrix(); d.post.begin(); d.renderer.render(d.scene, c); d.post.end(0.01); const k = document.createElement('canvas'); k.width = 800; k.height = Math.round(800 * cv.height / cv.width); k.getContext('2d').drawImage(cv, 0, 0, k.width, k.height); const b = await new Promise((f) => k.toBlob(f, 'image/jpeg', 0.88)); await fetch(`http://localhost:8770/__intro_frame?i=${n}`, { method: 'POST', body: b }); },
+  async near(n, a = 2.4, r = 3, h = 1.2) { const d = game.debug, c = d.camera, q = skate.p.pos, cv = $('#gl'); c.position.set(q.x + Math.sin(a) * r, q.y + h, q.z + Math.cos(a) * r); c.up.set(0, 1, 0); c.lookAt(q.x, q.y + 0.75, q.z); c.fov = 46; c.updateProjectionMatrix(); d.post.begin(); d.renderer.render(d.scene, c); d.post.end(0.01); const k = document.createElement('canvas'); k.width = 800; k.height = Math.round(800 * cv.height / cv.width); k.getContext('2d').drawImage(cv, 0, 0, k.width, k.height); const b = await new Promise((f) => k.toBlob(f, 'image/jpeg', 0.88)); await fetch(`/__intro_frame?i=${n}`, { method: 'POST', body: b }); },
   // somebody who has never held a board: random hands for a while, and what went wrong
   async fuzz(secs = 60) { const p = skate.p, keysL = ['KeyA', 'KeyD', 'KeyW', 'KeyW', 'KeyS', 'Space', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'KeyL', 'ShiftLeft', 'KeyE'], on = {}, r = { nan: 0, low: 0, inside: 0, bails: 0, air: 0, grind: 0, wall: 0, man: 0, best: 0, where: [], top: 0, still: 0 }; let was = '', lx = 0, lz = 0; game.debug.dry = true;
     for (let i = 0; i < secs * 60; i++) { if (!skate.live) break; if (i % 9 === 0) { const k = keysL[Math.random() * keysL.length | 0]; on[k] = !on[k] || k === 'KeyW'; this.key(k, on[k]); } game.debug.dry = true; game.frame(1 / 60); const q = p.pos; if (!(q.x === q.x && q.y === q.y)) { r.nan++; break; } if (q.y < -0.3) { r.low++; if (r.where.length < 4) r.where.push(['low', q.x.toFixed(1), q.y.toFixed(1), q.z.toFixed(1), p.st]); }

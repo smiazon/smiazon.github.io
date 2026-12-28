@@ -160,10 +160,11 @@ export function buildWorld(id, { renderer, time, low = false, park = null }) {
   // ---- solids
   const pal = K.pal.map(C), pal2 = K.pal2.map(C);
   const cloths = [];
-  L.solids.forEach(([x, z, w, d, h, y0 = 0, kind = 'plaster', ci = 0, how = 0], i) => {
+  L.solids.forEach(([x, z, w, d, h, y0 = 0, kind = 'plaster', ci = 0, hid = 0], i) => {
+    const bend = hid === 3, how = bend ? 1 : hid; // 3: one of the small boxes behind a round wall
     if (kind === 'cloth') { cloths.push({ min: new V3(x - w / 2, y0, z - d / 2), max: new V3(x + w / 2, y0 + h, z + d / 2), kind, soft: true, w, d, h, x, y: y0, z, col: pal[ci] }); return; }
     if (how !== 1) (how === 2 ? lids : near).box(x, y0 + h / 2, z, w, h, d, pal[ci], pal2[ci], KIND[kind], i * 0.37 + 0.11);
-    boxes.push({ min: new V3(x - w / 2, y0, z - d / 2), max: new V3(x + w / 2, y0 + h, z + d / 2), kind, pass: kind === 'board', bank: kind === 'brass', solid: [x, z, w, d, h, y0] });
+    boxes.push({ min: new V3(x - w / 2, y0, z - d / 2), max: new V3(x + w / 2, y0 + h, z + d / 2), kind, pass: kind === 'board', bank: kind === 'brass', bend, solid: [x, z, w, d, h, y0] });
     if (kind === 'board' && how !== 1) { // posts behind the boards
       const flat = h < 0.5; if (!flat) for (const s of [-0.5, 0.5]) near.box(x + (w > d ? s * (w - 0.3) : 0), y0 + h / 2 - 0.05, z + (d > w ? s * (d - 0.3) : 0), w > d ? 0.12 : w + 0.14, h - 0.1, d > w ? 0.12 : d + 0.14, pal2[ci], pal[ci], KIND.board, i + s);
     }

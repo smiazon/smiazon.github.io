@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { kit } from './arenas.js';
 import { band } from './places.js';
 import { KIND, Builder, paintMaterial, brush } from './surf.js';
+import { BOXES, CARVE, solidAt, inRoom } from './walled_shapes.js';
+import { rooms } from './walled_rooms.js';
 
 const TAU = Math.PI * 2, C = (c) => new THREE.Color(c), LEAF = KIND.leaf, H = 18, N = 36, F = 3.2, CEIL = 2.95, HEAD = 2.3, SILL = 0.9;
 // # wall. floor D doorway W window to jump through t table R the foot of a stair (solid) h hole x the light well b bridge over it s the shrine
@@ -88,6 +90,8 @@ const PLAN = [
     'p.......hh.....xxxxxx..............p',
   ],
 ].map((half) => [...half, ...half.map((r) => [...r].reverse().join('')).reverse()]);
+// what walled_shapes.js builds in its own way is open floor here
+for (const [l, x0, x1, z0, z1] of CARVE) for (let r = z0 + H; r < z1 + H; r++) PLAN[l][r] = PLAN[l][r].slice(0, x0 + H) + '.'.repeat(x1 - x0) + PLAN[l][r].slice(x1 + H);
 const at = (l, c, r) => (c < 0 || r < 0 || c >= N || r >= N ? (l > 2 ? 'p' : '#') : PLAN[l][r][c]);
 // stairs: [storey, columns, rows, which way is up]. Their other halves are turned like the rest
 const STAIRS = [[0, 16, 20, 1, 2, 0], [0, 5, 9, 16, 17, 0], [1, 1, 2, 4, 8, 1], [1, 24, 28, 16, 17, 0], [2, 33, 34, 10, 14, 3], [2, 6, 10, 1, 2, 0]].flatMap((q) => [q, [q[0], N - 1 - q[2], N - 1 - q[1], N - 1 - q[4], N - 1 - q[3], (q[5] + 2) % 4]]);
@@ -114,20 +118,21 @@ for (let l = 0; l < 4; l++) {
   add(slim(l, (c) => c === 't'), y, y + 0.8, y + 0.8, 'table'); add(slim(l, (c) => c === 's'), y, y + 1.5, y + 1.5, 'shrine');
 }
 // the rail round the well
-const RAILS = []; for (let l = 1; l < 4; l++) for (const s of [-1, 1]) { RAILS.push(...(l === 2 ? [[-3, -1, s * 3.05, 0], [1, 3, s * 3.05, 0]] : [[-3, 3, s * 3.05, 0]]).map((q) => [l, ...q])); RAILS.push(...(l === 1 ? [[-3, -1, s * 3.05, 1], [1, 3, s * 3.05, 1]] : [[-3, 3, s * 3.05, 1]]).map((q) => [l, ...q])); }
+const RAILS = []; for (let l = 1; l < 4; l++) for (const s of [-1, 1]) { if (l !== 2) RAILS.push([l, -1, 1, s * 3.05, 0]); if (l !== 1) RAILS.push([l, -1, 1, s * 3.05, 1]); } // the corners are round: walled_shapes.js
 
 function build() {
   const k = kit(H, [0, 14, 0]), { span, ramp, post, part } = k, kind = { slab: 'stone', wall: 'plaster', head: 'plaster', sill: 'plaster', parapet: 'stone', hut: 'metal', huthead: 'metal', hutroof: 'metal', tank: 'metal', low: 'metal', table: 'ply', shrine: 'stone' };
   for (const [a, b, c, d, y0, y1, , w] of PIECES) span(a, b, c, d, y0, y1, kind[w], 0, 1);
+  for (const [x0, x1, z0, z1, y0, y1, sh] of BOXES) span(x0, x1, z0, z1, y0, y1, { zinc: 'metal', rust: 'metal', iron: 'metal', steel: 'metal', cage: 'metal', rail: 'board', boards: 'ply', cherry: 'ply', wire: 'metal', slab: 'stone', ochre: 'brick' }[sh.skin] || 'plaster', 0, 3);
   for (const [l, a, b, v, along] of RAILS) along ? span(v - 0.04, v + 0.04, a, b, l * F, l * F + 0.95, 'board', 4, 1) : span(a, b, v - 0.04, v + 0.04, l * F, l * F + 0.95, 'board', 4, 1);
   for (const [l, a, b, c, d, dir] of STAIRS) ramp((a + b + 1) / 2 - H, (c + d + 1) / 2 - H, b - a + 1 + (dir % 2 ? 0.2 : 0), d - c + 1 + (dir % 2 ? 0 : 0.2), F, dir, l * F, 'stone', 0, 0, 2);
   // washing: over the well, and on the roof
   const wash = (x, z, w, d, h, y, c) => { k.box(x, z, w, d, h, y, 'cloth', c); k.box(-x, -z, w, d, h, y, 'cloth', (c + 1) % 4); }; wash(-10, -9.4, 0.06, 5, 1.5, 3 * F + 0.45, 0); wash(1, -12.6, 5, 0.06, 1.5, 3 * F + 0.45, 1); wash(13.4, -3.4, 0.06, 4.6, 1.5, 3 * F + 0.45, 2); wash(0, -1.6, 5, 0.06, 1.2, 3 * F + 1.5, 3);
   for (const q of [1, -1]) {
     const n = q > 0 ? 'North' : 'South', P = (name, x, l, z) => post(`${n} ${name}`, x * q, l * F, z * q), A = (name, x, l, z) => part(`${n} ${name}`, x * q, l * F, z * q);
-    P('slot, end', -4, 1, -15); P('second slot', 4, 1, -12); P('bridge end', -3.6, 1, -0.6); P('middle slot', 0, 2, -15); P('top bridge', 0.4, 2, -2.4); P('stair head', 13.6, 2, -1); P('roof, by the well', -4.4, 3, -4.6); P('roof corner', 14.4, 3, -14.4); P('hut', 8, 3, -12.6); P('long alley', 14, 0, -9); P('kitchen window', -11, 0, -12.4);
-    A('back lane, west', -14, 0, -16); A('back lane, east', 12, 0, -16); A('kitchen', -13, 0, -12.6); A('ice store', 2.4, 0, -12.6); A('stall', 0, 0, -6.5); A('barber', -11, 0, 0.9); A('well floor', 2.2, 0, -2.4); A('outer lane', 16, 0, -4); A('flower workshop', -11, 1, -12); A('lock shop', 0, 1, -12.4); A('tailor', 10, 1, -12.4); A('west pocket', -14.6, 1, -1); A('little stall', -8.5, 1, -6.5); A('back lane upstairs', 8, 1, -16); A('outer lane upstairs', 16, 1, -8);
-    A('tile room', -8, 2, -12); A('cage homes', 8, 2, -13); A('west lane, top', -16, 2, -6); A('top back lane', 10, 2, -16); A('hall over the stairs', -10, 2, -1); A('roof, west', -12, 3, -3); A('roof, back', 2, 3, -16);
+    P('slot, end', -4, 1, -15); P('second slot', 4, 1, -12); P('bridge end', -3.6, 1, -0.6); P('middle slot', 0, 2, -15); P('top bridge', 0.4, 2, -2.4); P('stair head', 13.6, 2, -1); P('roof, by the well', -4.4, 3, -4.6); P('roof corner', 14.4, 3, -14.4); P('hut', 8, 3, -12.6); P('long alley', 14, 0, -9); P('kitchen window', -9.4, 0, -12.4);
+    A('back lane, west', -14, 0, -16); A('back lane, east', 12, 0, -16); A('kitchen', -13, 0, -12.6); A('ice store', 2.4, 0, -12.6); A('stall', -1.4, 0, -6.5); A('barber', -11, 0, 0.9); A('well floor', 2.2, 0, -2.4); A('outer lane', 16, 0, -4); A('flower workshop', -11, 1, -12); A('lock shop', 0, 1, -12.4); A('tailor', 12, 1, -12.4); A('west pocket', -14.6, 1, -1); A('little stall', -8.5, 1, -6.5); A('back lane upstairs', 8, 1, -16); A('outer lane upstairs', 16, 1, -8);
+    A('tile room', -8, 2, -12); A('cage homes', 7, 2, -12.9); A('west lane, top', -16, 2, -6); A('top back lane', 10, 2, -16); A('hall over the stairs', -10, 2, -1); A('roof, west', -12, 3, -3); A('roof, back', 2, 3, -16);
   }
   const S = []; for (const q of [1, -1]) S.push([[-14.5, 0, -16], [-10.5, 0, -16], [8.5, 0, -16], [13.5, 0, -16], [-10, 1, -16], [8, 1, -16], [2, 2, -16], [13, 2, -16]].map(([x, l, z]) => [x * q, l * F, z * q]));
   return k.done({ spawns: S });
@@ -145,7 +150,7 @@ const MOON = new THREE.Vector3(0.5, 0.74, 0.44).normalize();
 
 // is this point inside something
 function dense(x, y, z) {
-  const l = Math.floor(y / F); if (l > 3 || y < 0) return y < 0; const c = Math.floor(x + H), r = Math.floor(z + H), t = y - l * F, k = at(l, c, r);
+  const l = Math.floor(y / F); if (l > 3 || y < 0) return y < 0; if (solidAt(x, y, z)) return true; const c = Math.floor(x + H), r = Math.floor(z + H), t = y - l * F, k = at(l, c, r);
   if (l < 3) { if (t > CEIL) return !holes.includes(at(l + 1, c, r)); return k === '#' || (k === 'W' && t < SILL) || (k === 'D' && t > HEAD) || (k === 't' && t < 0.8) || (k === 's' && t < 1.5); }
   return (k === 'p' && t < 1.1) || (k === 'T' && t < 2.4) || (k === '=' && t < 1) || (k === 'H' && t < 2.5) || (k === 'D' && t > 2.2 && t < 2.5) || ('HDi'.includes(k) && t > 2.5 && t < 2.7);
 }
@@ -153,7 +158,7 @@ const LAMPS = []; // [x, y, z, colour, how bright, how far, along x or z]
 function lamps(r) {
   const open = (l, c, q) => '.bRt'.includes(at(l, c, q)), roofed = (l, c, q) => !holes.includes(at(l + 1, c, q));
   for (let l = 0; l < 3; l++) { const got = []; for (const gap of [4.6, 3.4]) for (let q = 2; q < N; q++) for (let c = 2; c < N; c++) { // the middle of four open squares, in the middle of the lane
-    if (![[c - 1, q - 1], [c, q - 1], [c - 1, q], [c, q]].every(([a, b]) => '.bt'.includes(at(l, a, b)) && roofed(l, a, b))) continue; const x = c - H, z = q - H; let near = 0; for (const g of got) { const d = Math.hypot(g[0] - x, g[1] - z); if (d < gap * 0.72) { near = 9; break; } if (d < gap) { let blocked = false; for (let i = 1; i < 12; i++) if (dense(x + (g[0] - x) * i / 12, l * F + 1.6, z + (g[1] - z) * i / 12)) { blocked = true; break; } if (!blocked) { near = 9; break; } } } if (near) continue;
+    if (![[c - 1, q - 1], [c, q - 1], [c - 1, q], [c, q]].every(([a, b]) => '.bt'.includes(at(l, a, b)) && roofed(l, a, b))) continue; const x = c - H, z = q - H; if ([1.4, 2.4, 2.8].some((h) => [-0.5, 0, 0.5].some((d) => solidAt(x + d, l * F + h, z) || solidAt(x, l * F + h, z + d)))) continue; let near = 0; for (const g of got) { const d = Math.hypot(g[0] - x, g[1] - z); if (d < gap * 0.72) { near = 9; break; } if (d < gap) { let blocked = false; for (let i = 1; i < 12; i++) if (dense(x + (g[0] - x) * i / 12, l * F + 1.6, z + (g[1] - z) * i / 12)) { blocked = true; break; } if (!blocked) { near = 9; break; } } } if (near) continue;
     const run = (dx, dz) => { let n = 0; while (n < 6 && open(l, c + dx * n, q + dz * n) && open(l, c - 1 - dx * n + (dx ? 0 : 1), q - 1 - dz * n + (dz ? 0 : 1))) n++; return n; }, ax = run(1, 0) >= run(0, 1); got.push([x, z]); LAMPS.push([x, l * F + 2.8, z, zone(l, x, z)[0], 0.9 + r() * 0.35, 5.2 + r() * 0.9, ax ? 0 : 1]);
   } }
   // the shrine, the roof, the huts
@@ -297,7 +302,7 @@ function dress(o) {
     // pipes along the top, one of them comes down
     const n = len > 2 ? 1 + Math.floor(r() * 3) : 1; for (let i = 0; i < n; i++) { const h = 2.86 - i * 0.13, t = 0.05 + r() * 0.05; put((a + b + 1) / 2, 0.01 + (i % 2) * 0.04, h, len, t, t, PIPE[Math.floor(r() * 5)]); }
     if (r() > 0.45) { const u = r() > 0.5 ? a + 0.12 : b + 0.88, t = 0.09 + r() * 0.05; put(u, 0.01, CEIL / 2, t, CEIL, t, PIPE[Math.floor(r() * 5)], '#4a5054'); for (const h of [0.5, 1.5, 2.4]) put(u, 0.005, h, t + 0.05, 0.05, t + 0.03, '#3a3e44'); }
-    if (len < 2) continue;
+    if (len < 2 || inRoom(l, ...P((a + b + 1) / 2, 0.5))) continue;
     for (let u = a + 0.3; u < b + 0.7;) {
       const left = b + 0.7 - u, i = Math.floor(u - a), hole = cell[Math.min(cell.length - 1, i)] === 'h' || cell[Math.min(cell.length - 1, i + 1)] === 'h', t = r();
       if (left > 1.9 && t < 0.34 && !hole) { const w = 1.42, m = u + 0.95, [x, z] = P(m, 0.1); put(m, 0, 1.94, w + 0.12, 1.08, 0.085, '#2a2a34'); sign('pic', r() < 0.66 ? trade : SIDE[Math.floor(r() * SIDE.length)], x, y + 1.94, z, ry, w, 0.98, 0); put(m, 0, 2.54, w + 0.3, 0.07, 0.3, '#a89c88', '#8a7e6c'); u += 2.3; if (r() > 0.5) { const [X, Z] = P(m, 0.24); tube(X, y + 2.49, Z, alongX ? 1.2 : 0.05, 0.05, alongX ? 0.05 : 1.2, hex, 2); } }
@@ -349,9 +354,11 @@ function dress(o) {
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) face(-17 + i * 6.8, s * 21.7, 6.7, 6, [3.4, 2.2, 5, 1.6, 4.2, 2.8][(i + (s > 0 ? 3 : 0)) % 6], i + 2);
   for (const s of [-1, 1]) for (const [z, k, h] of [[-9, 'fish', 3.2], [4.5, 'teeth', 3.4], [12, 'tiles', 3]]) sign('tall', k, s * 17.86, T + 4.6, z * s, -s * Math.PI / 2, h / 2, h, 0.2);
 
+  rooms({ box, geo, bin, K, glow, tube, sign, steam, drip, r, KEYS, letter: (l, x, z) => at(l, x + H, z + H), trade: (l, x, z) => zone(l, x, z)[1] });
+
   // ---- build it all
   for (const b of parts.values()) { const m = b.build(paint); m.receiveShadow = true; m.name = 'walled'; group.add(m); }
-  { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), glow.length), q = new THREE.Color(); glow.forEach(([x, y, z, w, h, d, c, k], i) => { im.setMatrixAt(i, place(x, y, z, 0, 0, 0, w, h, d)); im.setColorAt(i, q.set(c).lerp(K('#ffffff'), 0.25).multiplyScalar(k)); }); im.name = 'tubes'; group.add(im); }
+  { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), glow.length), q = new THREE.Color(); glow.forEach(([x, y, z, w, h, d, c, k, ry = 0], i) => { im.setMatrixAt(i, place(x, y, z, 0, ry, 0, w, h, d)); im.setColorAt(i, q.set(c).lerp(K('#ffffff'), 0.25).multiplyScalar(k)); }); im.name = 'tubes'; group.add(im); }
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2)); g.setIndex(si); g.computeBoundingSphere(); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: sheet(r), color: C('#ffffff').multiplyScalar(0.92) })); m.name = 'signs'; group.add(m); }
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#07080e' })); m.frustumCulled = false; group.add(m); }
 

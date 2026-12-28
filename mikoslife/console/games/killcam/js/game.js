@@ -1176,6 +1176,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       p.pos[axis] -= delta; p.vel[axis] = 0; const up = p.pos.clone(); up.y = b.max.y + 0.001; if (rise < 1.7 && !overlaps(up)) { p.pos.y = up.y; p.vel.y = Math.max(0, p.vel.y); } return;
     }
     p.pos[axis] = out;
+    if (b.bend) { const o = axis === 'x' ? 'z' : 'x', lo = p.pos[o] + PR - b.min[o], hi = b.max[o] - p.pos[o] + PR, m = Math.min(lo, hi), way = lo < hi ? -1 : 1; if (m < 0.3 && (p.vel[o] * way > 0 || Math.abs(p.vel[axis]) > Math.abs(p.vel[o]) * 0.7)) { const was = p.pos[o]; p.pos[o] += way * Math.min(m + 0.002, Math.abs(delta) * 0.9); if (!overlaps(p.pos)) { const at = p.pos[axis]; p.pos[axis] = at + delta * 0.8; if (overlaps(p.pos)) p.pos[axis] = at; if (p.vel[o] * way < 0) p.vel[o] = 0; p.vel[axis] *= 0.96; return; } p.pos[o] = was; } } // the small boxes behind a round wall: slip along instead of catching on each one
     p.vel[axis] = 0;
     if (!wasGround) {
       p.wallN.set(0, 0, 0);

@@ -8,6 +8,7 @@ const io = (t) => t * t * (3 - 2 * t);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createDirector({ camera, fx, scene, audio, settings, getWorld, avatar, targets, boss, sync, losHit }) {
+  const fire = (p) => { if (p.length > 1) { const d = p[1].clone().sub(p[0]).normalize(); fx.flame(p[0].clone().addScaledVector(d, 1.25).add(new V3(0, -0.12, 0)), d); } };
   let c = null, rt = 0, fi = 0, si = 0, ki = 0, phase = 'follow', pt = 0, look = null, pos = null, bulletU = 0, path = null, run = 0, seed = 0, wantCard = null;
   const bullet = new THREE.Group();
   const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.11, 6, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#f0b45a', metalness: 1, roughness: 0.18, emissive: '#7a3a10', emissiveIntensity: 0.6 }));
@@ -40,7 +41,7 @@ export function createDirector({ camera, fx, scene, audio, settings, getWorld, a
     D.t += dt; const end = Math.min(c.frames[c.frames.length - 1].t, c.killT + 0.34); rt = Math.min(end, rt + dt); const S = sample(rt), f = S.a, W = getWorld();
     while (ki < c.kills.length && c.kills[ki].t <= rt + 1e-4) { const k = c.kills[ki++], kpos = k.pos.isVector3 ? k.pos : new V3(...k.pos), dd = k.dir.isVector3 ? k.dir : new V3(...k.dir), tw = targets()[k.i]; if (tw) { dropBot(tw, dd, kpos.y - tw.mesh.position.y > 1.45); tw.down.x = tw.mesh.position.x; tw.down.y = tw.mesh.position.y; tw.down.z = tw.mesh.position.z; fx.ink(kpos, dd, new THREE.Color(tw.col), W.boxes, 1); } }
     targets().forEach((w, i) => { const o = i * 6, wt = f.wt, w2 = S.b.wt; if (!wt || o >= wt.length) return; const gone = c.kills.some((k) => k.i === i && k.t <= rt), alive = wt[o + 4] > 0.5 && !gone; w.open = wt[o + 5]; const m = (k) => wt[o + k] + (w2[o + 4] > 0.5 ? (w2[o + k] - wt[o + k]) * S.k : 0); sync(w, new V3(m(0), m(1), m(2)), wt[o + 3], alive, dt); });
-    while (si < c.shots.length && c.shots[si].t <= rt) { const s = c.shots[si++], mine = (s.bot ?? -1) === c.by, p = s.path.map((q) => (q.isVector3 ? q : new V3(...q))); for (let i = 1; i < p.length; i++) fx.tracer(p[i - 1].clone(), p[i], new THREE.Color(mine ? '#ffe2b0' : '#bcd0ff'), 0.4); if (mine) { audio.play('sniper'); zoom = Math.min(zoom, 0.55); fired = true; } }
+    while (si < c.shots.length && c.shots[si].t <= rt) { const s = c.shots[si++], mine = (s.bot ?? -1) === c.by, p = s.path.map((q) => (q.isVector3 ? q : new V3(...q))); for (let i = 1; i < p.length; i++) fx.tracer(p[i - 1].clone(), p[i], new THREE.Color(mine ? '#ffe2b0' : '#bcd0ff'), 0.4); fire(p); if (mine) { audio.play('sniper'); zoom = Math.min(zoom, 0.55); fired = true; } }
     // the hand that aims is a bot's, so the picture is smoothed a little
     const e = eyeP ? 1 - Math.exp(-22 * dt) : 1; if (!eyeP) { eyeP = S.p.clone(); eyeY = S.yaw; eyeX = S.pitch; } eyeP.lerp(S.p, e); eyeY += ang(eyeY, S.yaw) * e; eyeX += (S.pitch - eyeX) * e;
     const you2 = targets()[c.by], far = you2 ? Math.hypot(you2.mesh.position.x - S.p.x, you2.mesh.position.z - S.p.z) : 20, want = far > 9 && rt > c.shotT - 0.75 && rt < c.killT + 0.2 ? 1 : 0; zoom += (want - zoom) * (1 - Math.exp(-(want ? 11 : 16) * dt));
@@ -95,7 +96,7 @@ export function createDirector({ camera, fx, scene, audio, settings, getWorld, a
       const B = boss(); if (B && f.boss) B.pose(f.boss, dt);
       f.pr.forEach((q, i) => { if (!props[i]) { props[i] = new THREE.Mesh(pGeo, pMat[0]); scene.add(props[i]); } props[i].visible = true; props[i].material = pMat[q[3]]; props[i].scale.set(q[3] === 2 ? 3 : 1, q[3] === 2 ? 0.25 : 1, q[3] === 2 ? 3 : 1); props[i].position.set(q[0], q[1], q[2]); });
       for (let i = f.pr.length; i < props.length; i++) props[i].visible = false;
-      while (si < c.shots.length && c.shots[si].t <= rt) { const s = c.shots[si++]; if (Math.abs(s.t - c.shotT) < 0.01 && path && (s.bot ?? -1) === (c.by ?? -1)) continue; const p = s.path.map((q) => (q.isVector3 ? q : new V3(...q))); for (let i = 1; i < p.length; i++) fx.tracer(p[i - 1].clone().add(new V3(0, i === 1 ? -0.12 : 0, 0)), p[i], new THREE.Color('#bcd0ff'), 0.5); audio.play('sniper'); }
+      while (si < c.shots.length && c.shots[si].t <= rt) { const s = c.shots[si++]; if (Math.abs(s.t - c.shotT) < 0.01 && path && (s.bot ?? -1) === (c.by ?? -1)) continue; const p = s.path.map((q) => (q.isVector3 ? q : new V3(...q))); for (let i = 1; i < p.length; i++) fx.tracer(p[i - 1].clone().add(new V3(0, i === 1 ? -0.12 : 0, 0)), p[i], new THREE.Color('#bcd0ff'), 0.5); fire(p); audio.play('sniper'); }
       D.fxDt = dt * (phase === 'card' ? 0.3 : phase === 'impact' ? (pt < 0.9 ? 0.2 : 0.6) : speed || 0.12);
 
       // you

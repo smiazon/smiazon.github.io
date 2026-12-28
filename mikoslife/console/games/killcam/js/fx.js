@@ -1,5 +1,6 @@
 // Paint, sparks, tracers and brass. Everything is pooled and instanced; the yard keeps the paint you spill on it.
 import * as THREE from 'three';
+import { yardFlash } from './muzzle.js';
 import { splatSheet } from './art.js';
 import { plates, fig } from './comic.js';
 import { rayFace, rayRamp } from './solid.js';
@@ -55,6 +56,9 @@ export function createFx(scene) {
     t.d = d; t.a.material.color.copy(col).lerp(_c.set('#fff'), 0.6).multiplyScalar(2.4); t.b.material.color.copy(col);
   }
 
+  // ---- fire from a barrel, drawn
+  const fires = yardFlash(g);
+
   // ---- rings of light
   const rings = []; const rg = new THREE.RingGeometry(0.86, 1, 40);
   for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(rg, glowM.clone()); m.material.side = THREE.DoubleSide; m.visible = false; g.add(m); rings.push({ m, life: 0 }); }
@@ -65,7 +69,7 @@ export function createFx(scene) {
   const cast = (o, d, boxes) => { let best = null, bt = 7; for (const b of boxes) { if (b.bound || b.soft) continue; const t = b.ramp ? rayRamp(o, d, b, bt) : rayFace(o, d, b); if (t && t.t < bt) { bt = t.t; best = t; best.box = b.ramp ? null : b; } } return best; };
 
   return {
-    group: g, splat, tracer, ring, bit,
+    group: g, splat, tracer, ring, bit, eye: null, flame: (p, d, k) => fires.fire(p, d, k), fires,
     // a target bursts: shell pieces, wet paint, and the paint ends up on the walls behind it
     burst(pos, dir, col, col2, boxes, big = 1) {
       const white = _c.set('#f4efe4').clone();
@@ -87,7 +91,7 @@ export function createFx(scene) {
     prop(mesh, v, w, life) { g.add(mesh); props.push({ mesh, v, w, life }); },
     clearPaint() { for (let i = 0; i < ND; i++) decals.setMatrixAt(i, _m.makeScale(0, 0, 0)); decals.instanceMatrix.needsUpdate = true; },
     clear() { for (const k in pools) { pools[k].live = []; for (let i = 0; i < pools[k][1]; i++) pools[k][0].setMatrixAt(i, _m.makeScale(0, 0, 0)); pools[k][0].instanceMatrix.needsUpdate = true; } tr.forEach((t) => { t.life = 0; t.a.visible = t.b.visible = false; }); rings.forEach((r) => { r.life = 0; r.m.visible = false; }); props.splice(0).forEach((p) => g.remove(p.mesh)); },
-    update(dt, groundAt) {
+    update(dt, groundAt) { if (this.eye) fires.step(dt, this.eye());
       for (const k in pools) {
         const P = pools[k]; if (!P.live) continue; let dirty = false;
         for (let i = 0; i < P[1]; i++) {

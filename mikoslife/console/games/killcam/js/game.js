@@ -9,6 +9,7 @@ import { isBone, BONE } from './bones.js';
 import { LAYOUTS, ARENA } from './layouts.js';
 import { createPost } from './post.js';
 import { createFx } from './fx.js';
+import { handFlash } from './muzzle.js';
 import { rayFace, rayRamp, onRamp, rampUnder, floorAt, nearRail, surf } from './solid.js';
 import { createSnipers, buildBot, poseBot, toyed, KINDS } from './snipers.js';
 import { poseBird } from './flock.js';
@@ -97,7 +98,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
 
   // ---- state ---------------------------------------------------------------
   let world = null, boxes = [], ramps = [], map = null, match = null, ext = null;
-  const fx = createFx(scene);
+  const fx = createFx(scene); fx.eye = () => camera.position;
   const projGroup = new THREE.Group(); scene.add(projGroup);
   const tapesG = new THREE.Group(); scene.add(tapesG);
 
@@ -134,10 +135,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   let vmModels = [];
   let spare = null, body = null, trick = null, lastTrick = -1, wantShot = false; // the knife hand when no gun brings it, your own legs, a swap called back
   let vmBoard = null, avatar = null, ghostAv = null;
-  const flashM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#ffd9a0') }, r: { value: 0 }, a: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 vUv; uniform vec3 c; uniform float r, a; void main(){ float d = length(vUv) * 2.; float q = atan(vUv.y, vUv.x) + r; float s = pow(abs(cos(q * 2.5)), 5.) * .75 + .25; float v = smoothstep(s, 0., d); gl_FragColor = vec4(c * (v * v * 3. + smoothstep(.3, 0., d) * 5.) * a, 1.); }' }));
-  flashM.visible = false; vmScene.add(flashM);
+  const fire1 = handFlash(vmScene), flashM = fire1.mesh; // the flame at your own barrel, drawn (muzzle.js)
 
   let mode = 'off'; // off | attract | play | paused | killcam | over
   let gt = 0, timeLeft = SESSION, score = 0, kills = 0, slow = 0;
@@ -501,8 +499,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   }
   const miss = (shot) => { if (run && !shot.n) { run.misses++; } };
   function muzzleWorld(eye, dir) { const r = new V3(Math.cos(player.yaw), 0, -Math.sin(player.yaw)); return scoped || adsV > 0.6 ? eye.clone().add(new V3(0, -0.1, 0)).addScaledVector(dir, 0.6) : eye.clone().addScaledVector(dir, 1).addScaledVector(r, 0.2).add(new V3(0, -0.16, 0)); }
-  let flashT = 0;
-  function muzzleFlash(k = 1) { flashT = 0.06; flashM.scale.setScalar(0.34 * k + Math.random() * 0.1); flashM.material.uniforms.r.value = Math.random() * 6; }
+  const muzzleFlash = (k = 1) => fire1.fire(k);
 
   function startReload() {
     const s = S();
@@ -1756,8 +1753,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
       if (up && inT < 0 && !tricky) m.visible = false; if (tricky && !trick.own && inT < 0) m.visible = false;
       if (rg.pins) { const k = s.reloadT > 0 && s.reloadT < s.def.reload * 0.45 ? s.def.mag : s.ammo; rg.pins.forEach((q, i) => (q.visible = i < k)); if (rg.pin) rg.pin.visible = s.ammo > 0 || s.reloadT > 0 && s.reloadT < s.def.reload * 0.3; rg.click = damp(rg.click || 0, (s.def.mag - s.ammo) * Math.PI / 3, 14, dt); }
       if (s.def.sniper && aim > 0.86) m.visible = false;
-      flashT = Math.max(0, flashT - dt); flashM.visible = flashT > 0 && m.visible;
-      if (flashM.visible) { rg.gun.updateMatrixWorld(true); flashM.position.set(...m.userData.muzzle).applyMatrix4(rg.gun.matrixWorld); flashM.material.uniforms.a.value = flashT / 0.06; }
+      if (fire1.step(dt, m.visible)) { rg.gun.updateMatrixWorld(true); flashM.position.set(...m.userData.muzzle).applyMatrix4(rg.gun.matrixWorld); }
       arms(m, dt); hush(); boardView(forced, dt); return;
     }
     let x = base[0] + Math.sin(bobPhase) * 0.014 * bob + swayX;
@@ -1816,9 +1812,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     vmRoot.position.set(x, y, z);
     vmRoot.rotation.set(rx, ry, rz);
 
-    flashT = Math.max(0, flashT - dt);
-    flashM.visible = flashT > 0 && m.visible && !!m.userData.muzzle;
-    if (flashM.visible) { const q = m.userData.muzzle; vmRoot.updateMatrixWorld(); flashM.position.set(...q).applyMatrix4(vmRoot.matrixWorld); flashM.material.uniforms.a.value = flashT / 0.06; }
+    if (fire1.step(dt, m.visible && !!m.userData.muzzle)) { const q = m.userData.muzzle; vmRoot.updateMatrixWorld(); flashM.position.set(...q).applyMatrix4(vmRoot.matrixWorld); }
 
     vmRoot.updateMatrixWorld(true); arms(m, dt); hush(); boardView(forced, dt);
   }

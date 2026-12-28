@@ -155,7 +155,7 @@ export function createSnipers(g) {
     for (const b of bots) if (b !== w && b.alive && foes(w, b) && g.now() > b.safe) for (const p of b.parts) { const q = sphere(o, d, p.pos, p.r); if (q < t) { t = q; hit = b; part = p.part; } }
     for (const b of M.decoys) if (b.alive && foes(w, b)) for (const p of b.parts) { const q = sphere(o, d, p.pos, p.r); if (q < t) { t = q; hit = b; part = p.part; } }
     const end = o.clone().addScaledVector(d, t), right = new V3(Math.cos(w.yaw), 0, -Math.sin(w.yaw)), from = o.clone().addScaledVector(right, 0.12).addScaledVector(d, 0.9).add(new V3(0, -0.22, 0)); w.shotAt = g.now(); w.mag--; w.cd = L.cd * rnd(0.9, 1.35); w.errT = 0; if (w.mag <= 0) { w.mag = 5; w.cd = 2.1; }
-    fx.tracer(from, end, new THREE.Color(team ? TEAM[w.team] : w.col), 0.45, 1); const ev = { t: g.now(), path: [from, end.clone()], w: 'mural', bot: w.i }; g.shots.push(ev);
+    fx.tracer(from, end, new THREE.Color(team ? TEAM[w.team] : w.col), 0.45, 1); fx.flame(from.clone().addScaledVector(d, 0.35), d); const ev = { t: g.now(), path: [from, end.clone()], w: 'mural', bot: w.i }; g.shots.push(ev);
     const dy = o.distanceTo(player.pos), ax = o.x - player.pos.x, az = o.z - player.pos.z, pan = clamp((ax * Math.cos(player.yaw) - az * Math.sin(player.yaw)) / Math.max(4, dy), -1, 1); audio.play('shot_far', { v: clamp(1.15 - dy / 70, 0.12, 1), pan, d: dy });
     if (!hit && stop) fx.chips(end, stop[2].n, world.pal[0], 5);
     if (foes(w, you) && hit !== you && !player.dead) { const e = g.eyeOf().sub(o), al = e.dot(d); if (al > 2 && al < t + 2) { const miss = e.addScaledVector(d, -al).length(); if (miss < 1.7) { audio.play('whiz', { pan }); if (miss < 0.7) g.shake(0.35); } } }

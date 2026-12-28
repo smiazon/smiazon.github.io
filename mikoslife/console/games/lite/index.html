@@ -1,71 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head><script src="../../mirror.js"></script>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Miko's Life Lite</title>
-<script type="importmap">{"imports":{"three":"../../lib/three.module.js","three/addons/":"../../lib/addons/"}}</script>
-<style>
-:root{--ink:#17346b;--blue:#1f86e6;--green:#43b02a;--f:"Arial Rounded MT Bold","Nunito","Trebuchet MS",Verdana,sans-serif;--u:min(1vw,1.7vh)}*{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#3aa0ec;overflow:hidden;font:400 20px/1.2 var(--f);color:#fff;-webkit-user-select:none;user-select:none}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block}body.px #c{image-rendering:pixelated}
-.sh{text-shadow:0 2px 0 rgba(15,48,110,.55),0 0 10px rgba(15,60,130,.35)}
-.gel{border-radius:999px;border:2px solid rgba(255,255,255,.95);background:linear-gradient(#7fd0ff 0,#3aa4f4 46%,#1b7fe0 54%,#2f9bf2 100%);box-shadow:0 5px 14px rgba(10,50,110,.32),inset 0 -6px 10px rgba(130,220,255,.55);position:relative}
-.gel:before{content:"";position:absolute;left:4%;right:4%;top:3px;height:42%;border-radius:999px;background:linear-gradient(rgba(255,255,255,.85),rgba(255,255,255,.12));pointer-events:none}
-/* the menu */
-#menu{position:fixed;left:clamp(28px,5.5vw,96px);top:50%;transform:translateY(-50%);display:none}.menu #menu{display:block}
-#logo{display:block;width:clamp(330px,min(40vw,70vh),640px);height:auto;margin:0 0 2.6vh -8px;filter:drop-shadow(0 6px 10px rgba(12,50,110,.35))}#menu.small #logo{width:clamp(220px,min(23vw,40vh),340px)}
-#list{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(9px,1.7vh,16px)}
-#list button{all:unset;box-sizing:border-box;cursor:pointer;width:clamp(290px,min(29vw,52vh),420px);height:clamp(48px,7.4vh,66px);display:flex;align-items:center;gap:14px;padding:0 24px 0 7px;font:400 clamp(20px,3.1vh,27px)/1 var(--f);color:#fff;text-shadow:0 2px 2px rgba(8,50,120,.6);transition:transform .14s;border-radius:999px;border:2px solid rgba(255,255,255,.95);background:linear-gradient(#7fd0ff 0,#3aa4f4 46%,#1b7fe0 54%,#2f9bf2 100%);box-shadow:0 5px 14px rgba(10,50,110,.32),inset 0 -6px 10px rgba(130,220,255,.55);position:relative}
-#list button:before{content:"";position:absolute;left:3%;right:3%;top:3px;height:42%;border-radius:999px;background:linear-gradient(rgba(255,255,255,.8),rgba(255,255,255,.1));pointer-events:none}
-#list button.on{background:linear-gradient(#b9f07c 0,#6fd03a 46%,#3fae1c 54%,#66cc36 100%);box-shadow:0 7px 18px rgba(10,60,50,.38),inset 0 -6px 10px rgba(215,255,150,.6),0 0 0 5px rgba(255,255,255,.35);transform:translateX(10px);text-shadow:0 2px 2px rgba(20,80,10,.6)}
-#list button i{flex:none;width:clamp(36px,5.6vh,50px);height:clamp(36px,5.6vh,50px);border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:inset 0 -3px 5px rgba(20,90,170,.22);position:relative}#list button i svg{width:70%;height:70%}#list button span{flex:1;position:relative}#list button small{font-size:.8em;position:relative;opacity:.95;white-space:nowrap}
-#menu p{margin:0 0 2vh;font-size:22px;max-width:420px}
-/* the page of bones */
-#page{position:fixed;inset:0;display:none;place-items:center;background:rgba(18,84,160,.30)}#page.on{display:grid}#page>div{width:min(980px,92vw);max-height:92vh;border-radius:30px;background:#f3fbff;border:3px solid #fff;box-shadow:0 18px 50px rgba(8,40,100,.45);color:var(--ink);padding:0 0 18px;overflow:hidden}
-#page h2{margin:0;padding:16px 28px 15px;font:400 27px/1 var(--f);color:#fff;text-shadow:0 2px 2px rgba(8,50,120,.55);background:linear-gradient(#8fd8ff 0,#46abf5 48%,#2388e6 54%,#3a9ff2 100%);display:flex;justify-content:space-between;align-items:center}
-#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:18px 22px 10px}#grid div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:clamp(66px,11.5vh,88px);border-radius:18px;background:#dcefff;font-size:15.5px;text-align:center;cursor:default;border:2px solid transparent;padding:0 8px;color:#5d7fae}#grid svg{width:40px;height:24px;opacity:.32;filter:grayscale(1)}#grid .got{background:#dff5cf;color:#24600f}#grid .got svg{opacity:1;filter:none}#grid .at{border-color:var(--blue);background:#fff}
-#hint{text-align:center;height:26px;font-size:18px;padding:2px 20px}
-/* playing */
-#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}.play #hud{opacity:1}
-#count{position:absolute;left:24px;top:20px;display:flex;gap:12px}#count div{height:46px;padding:0 20px 0 12px;display:flex;align-items:center;gap:10px;font-size:25px;text-shadow:0 2px 2px rgba(8,50,120,.6)}#count svg{position:relative;height:28px;width:auto}#count b{font-weight:400;position:relative}#count .pop{animation:pop .3s}@keyframes pop{40%{transform:scale(1.16)}}
-#time{position:absolute;right:28px;top:18px;font-size:36px;text-align:right;font-variant-numeric:tabular-nums}#time small{display:block;font-size:17px}
-#bar{position:absolute;left:50%;top:20px;width:min(480px,40vw);height:46px;transform:translateX(-50%);overflow:hidden;display:none}#bar.on{display:block}#bar i{position:absolute;top:11px;font-style:normal;font-size:19px;transform:translateX(-50%);text-shadow:0 2px 2px rgba(8,50,120,.6);text-align:center}#bar i svg{width:30px;height:18px;display:block;margin:-6px auto 0}#bar i small{display:block;font-size:11px;line-height:1}
-#place{position:absolute;left:28px;bottom:26px;font-size:32px;transform:translateX(-20px);opacity:0;transition:.3s}#place.on{opacity:1;transform:none}
-#say{position:absolute;left:50%;top:25%;transform:translate(-50%,-50%) scale(.8);opacity:0;font-size:clamp(34px,4.4vw,54px);white-space:nowrap;transition:.2s cubic-bezier(.3,1.6,.6,1);text-align:center;-webkit-text-stroke:0}#say.on{opacity:1;transform:translate(-50%,-50%)}#say small{display:block;font-size:.45em;margin-top:8px}
-#leap,#air{position:absolute;left:50%;width:230px;height:24px;margin-left:-115px;border-radius:99px;background:rgba(255,255,255,.4);border:3px solid #fff;opacity:0;transition:opacity .15s;overflow:hidden}#leap{bottom:44px}#air{bottom:96px}#leap b,#air b{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(#c5f58c,#4cb824)}#air b{background:linear-gradient(#c9f3ff,#2f9bf2)}.on#leap,.on#air{opacity:1}#air span{position:absolute;inset:0;text-align:center;font-size:14px;line-height:18px;color:var(--ink)}
-#tip{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);display:flex;gap:24px;font-size:19px;opacity:0;white-space:nowrap}#tip.on{opacity:1;transition:opacity .3s}
-kbd{display:inline-block;font:400 15px/1 var(--f);background:#fff;color:var(--ink);padding:6px 9px;text-shadow:none;margin-right:8px;border-radius:8px;box-shadow:0 3px 0 rgba(20,60,130,.55)}
-#act{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);font-size:21px;opacity:0;transition:opacity .15s;white-space:nowrap}#act.on{opacity:1}
-#bub{position:absolute;left:50%;bottom:84px;transform:translate(-50%,12px);width:min(680px,80vw);background:#fff;color:var(--ink);border-radius:26px;padding:24px 32px 22px;font-size:23px;line-height:1.35;opacity:0;transition:.16s;box-shadow:0 8px 26px rgba(10,50,110,.35)}#bub.on{opacity:1;transform:translate(-50%,0)}#bub b{position:absolute;left:26px;top:-17px;font-weight:400;font-size:18px;color:#fff;padding:7px 18px;border-radius:99px;background:linear-gradient(#a8e86a,#46b023);border:2px solid #fff;text-shadow:0 1px 2px rgba(20,80,10,.6)}
-#wipe{position:fixed;inset:0;background:#3aa0ec;pointer-events:none;transition:opacity .5s;display:grid;place-items:center;font-size:28px}#wipe.off{opacity:0}#wipe div{width:220px;height:20px;border-radius:99px;background:rgba(255,255,255,.35);overflow:hidden}#wipe b{display:block;height:100%;width:8%;border-radius:99px;background:#fff;transition:width .2s}
-#src{position:fixed;right:16px;bottom:12px;font-size:12px;opacity:0;color:#fff}.map #src{opacity:.9}
-</style>
+<style>html,body{margin:0;background:#f4f1f8}</style>
+<script type="importmap">{"imports":{"three":"../../lib/three.module.js"}}</script>
 </head>
-<body class="menu">
-<canvas id="c"></canvas>
-<div id="hud" class="sh"><div id="count"></div><div id="bar" class="gel"></div><div id="time"></div><div id="place"></div><div id="leap"><b></b></div><div id="air"><b></b><span>Air</span></div><div id="say"></div><div id="tip"></div><div id="act"></div><div id="bub" style="text-shadow:none"></div></div>
-<div id="menu">
-<svg id="logo" viewBox="0 0 640 268" role="img" aria-label="Miko's Life Lite">
-<defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe05a"/><stop offset=".5" stop-color="#55bd2b"/><stop offset=".54" stop-color="#3a9f18"/><stop offset="1" stop-color="#7fd640"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ccbff"/><stop offset=".5" stop-color="#2c94ee"/><stop offset=".54" stop-color="#1673d4"/><stop offset="1" stop-color="#4fb2fa"/></linearGradient></defs>
-<g font-family="'Arial Rounded MT Bold','Nunito','Trebuchet MS',sans-serif" stroke-linejoin="round">
-<g font-size="118"><text x="14" y="118" textLength="352" lengthAdjust="spacingAndGlyphs" stroke="#fff" stroke-width="20" fill="#fff">Miko's</text><text x="14" y="118" textLength="352" lengthAdjust="spacingAndGlyphs" fill="url(#g2)">Miko's</text></g>
-<g font-size="118"><text x="14" y="232" textLength="232" lengthAdjust="spacingAndGlyphs" stroke="#fff" stroke-width="20" fill="#fff">Life</text><text x="14" y="232" textLength="232" lengthAdjust="spacingAndGlyphs" fill="url(#g1)">Life</text></g>
-<g transform="rotate(-5 340 206)"><rect x="272" y="166" width="150" height="74" rx="37" fill="#ff9d2e" stroke="#fff" stroke-width="7"/><path d="M290 186q0-12 14-12h86q14 0 14 12-56 12-114 0z" fill="#fff" opacity=".45"/><text x="347" y="219" text-anchor="middle" font-size="46" fill="#fff">Lite</text></g></g>
-<!-- Miko, looking round the corner of her own name -->
-<g transform="translate(410 2)" stroke-linejoin="round">
-<path d="M66 196c2-30 6-46 24-62l-4-44h64l-4 44c18 16 26 34 28 62z" fill="#e08a48" stroke="#fff" stroke-width="16" paint-order="stroke"/>
-<path d="M80 40C58 22 34 22 22 34c-4 16 12 34 34 40l26 2zM156 40c22-18 46-18 58-6 4 16-12 34-34 40l-26 2z" fill="#8f4a28" stroke="#fff" stroke-width="16" paint-order="stroke"/>
-<path d="M118 14c32 0 50 20 50 46 0 24-12 36-20 56-5 20-14 32-30 32s-25-12-30-32c-8-20-20-32-20-56 0-26 18-46 50-46z" fill="#e8904e" stroke="#fff" stroke-width="16" paint-order="stroke"/>
-<path d="M80 40C58 22 34 22 22 34c-4 16 12 34 34 40 4-18 12-26 24-34zM156 40c22-18 46-18 58-6 4 16-12 34-34 40-4-18-12-26-24-34z" fill="#8f4a28"/>
-<path d="M118 14c32 0 50 20 50 46 0 24-12 36-20 56-5 20-14 32-30 32s-25-12-30-32c-8-20-20-32-20-56 0-26 18-46 50-46z" fill="#e8904e"/>
-<path d="M118 84c14 0 21 14 23 30 0 18-10 28-23 28s-23-10-23-28c2-16 9-30 23-30z" fill="#f3b07a"/>
-<ellipse cx="89" cy="68" rx="11" ry="14" fill="#1a1116"/><ellipse cx="147" cy="68" rx="11" ry="14" fill="#1a1116"/><circle cx="93" cy="62" r="4.4" fill="#fff"/><circle cx="151" cy="62" r="4.4" fill="#fff"/>
-<ellipse cx="118" cy="112" rx="12" ry="8.5" fill="#1a1116"/><path d="M118 120v6m-13 0q6.500 7 13 0 6.500 7 13 0" fill="none" stroke="#1a1116" stroke-width="3.400" stroke-linecap="round"/>
-<path d="M84 156c20 9 48 9 68 0l5 17c-24 11-54 11-78 0z" fill="#18b7a6"/><path d="M104 180c-3 6-5 11-5 16h38c0-5-2-10-5-16-9 2-19 2-28 0z" fill="#fff1dc"/><circle cx="118" cy="181" r="9.500" fill="#ffd23c" stroke="#e09a10" stroke-width="2"/></g>
-</svg><div id="list"></div></div>
-<div id="page"><div><h2><span>Bones</span><span id="pn"></span></h2><div id="grid"></div><div id="hint"></div></div></div>
-<div id="src">Map © OpenStreetMap contributors, Ville de Montréal</div>
-<div id="wipe"><div><b></b></div></div>
-<script type="module" src="main.js"></script>
+<body>
+<canvas id="gl" tabindex="0"></canvas>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

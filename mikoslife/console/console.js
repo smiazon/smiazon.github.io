@@ -21,7 +21,7 @@ const GAMES = [
   { id: 'mabel', title: 'MABEL', kind: 'A love story', path: 'games/mabel/' },
   { id: 'marrow', title: 'MARROW SPRING', kind: 'Pogo climbing', path: 'games/marrow/' },
   { id: 'silo5', title: 'SILO 5', kind: 'Ten floors of horror', path: 'games/silo5-descent/' },
-  { id: 'lite', title: "MIKO'S LIFE LITE", kind: 'Roads and blocks', path: 'games/lite/' },
+  { id: 'lite', title: "MIKO'S LIFE LITE", kind: 'A door in the white', path: 'games/lite/' },
   { id: 'quickglass', title: 'QUICKGLASS', kind: 'Marble running', path: 'games/quickglass/' },
 ];
 GAMES.push(FOLDER); const ALL = [...GAMES, ...RETRO], ALLIDS = ALL.map((g) => g.id), HOST = window.__miko || null; let shelf = false; // the Retro folder, open

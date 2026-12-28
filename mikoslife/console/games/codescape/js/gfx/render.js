@@ -18,7 +18,7 @@ export class Render {
   /** a ring over the ground. k: 0.2 a step, 1 a landing, 3 an explosion */
   ring(x, z, k = 1) { const v = U.uRip.value[this.rip = (this.rip + 1) % NRIP]; v.set(x, z, U.uTime.value, k); }
   /** lights: {x, y, z, r, c: Color, k} the nearest ones count */
-  setLights(L, cx, cz) { const A = this.la || (this.la = []); A.length = 0; for (const l of L) { if (l.k <= 0.01) continue; const d = Math.hypot(l.x - cx, l.z - cz) - l.r; if (d > 42) continue; l.d = d - (l.p || 0); A.push(l); } if (A.length > NL) { A.sort((p, q) => p.d - q.d); A.length = NL; } U.uLN.value = A.length; A.forEach((l, i) => { U.uLP.value[i].set(l.x, l.y, l.z, l.r); U.uLC.value[i].set(l.c.r * l.k, l.c.g * l.k, l.c.b * l.k, 0); }); }
+  setLights(L, cx, cz) { const A = this.la || (this.la = []); A.length = 0; for (const l of L) { if (l.k <= 0.01) continue; const d = Math.hypot(l.x - cx, l.z - cz) - l.r; if (d > 42) continue; l.d = d - (l.p || 0); A.push(l); } let last = 0; if (A.length > NL) { A.sort((p, q) => p.d - q.d); last = A[NL].d + 1e-3; A.length = NL; } U.uLN.value = A.length; A.forEach((l, i) => { U.uLP.value[i].set(l.x, l.y, l.z, l.r); const k = l.k * Math.min(1, Math.max(0, (42 - l.d - (l.p || 0)) / 12)) * (last ? Math.min(1, Math.max(0, (last - l.d) / 4)) : 1); U.uLC.value[i].set(l.c.r * k, l.c.g * k, l.c.b * k, 0); }); }
   blit(m, to, a, b, k) { m.uniforms.a.value = a; m.uniforms.b.value = b || null; if (k !== undefined) m.uniforms.k.value = k; const i = a.image; m.uniforms.px.value.set(1 / i.width, 1 / i.height); this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.qs, this.qc); }
   draw(cx, cy, cz) {
     const r = this.r, s = this.sun, S = U.uSun.value; r.info.reset();

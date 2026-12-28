@@ -5,7 +5,7 @@ export const EXTRA = '≈·°†‡§¤×÷¬±«»¶•─│┌┐└┘├┤
 const CODE = new Map(); for (let i = 32; i < 127; i++) CODE.set(String.fromCharCode(i), i); [...EXTRA].forEach((c, i) => CODE.set(c, 128 + i));
 export const code = (c) => CODE.get(c) ?? 63;
 // eight steps each, dark to bright
-export const RAMP_LIST = { PATH: ' _-~;+<>', GRASS: '.,\'"/|YV', WATER: '  .-~~≈=', SAND: ' ..,:·;°', ROAD: ' ..,-:;=', BRICK: ',-:=]HN#', ROOF: '.-_=~≈^M', WOOD: '.:-|!IHW', CLOTH: '.;=szSZ#', SKIN: '.:coaeG@', HAIR: '\'/|\\zZX%', METAL: '.-/tT+X#', LEAF: '.,:o*&%@', WIN: '.oO0G0O8', BARK: '.:;|!1lI', ROCK: '.,:c?7%#', NULL: ' .:01{}#', PLASTER: ' .\'-:+=H', TILE: '.·:-+=□■', GLASS: ' .\'/:/%H', FUR: '.,;:vwMW', FLOOR: '.-:=+≡#H', COBBLE: '.-:~+=co', DIRT: ' .,~:;"%', BONE: '.-:ixXH#', CAR: '.-:=xXB@', CLOUD: ' ..::~~=', GEM: '.:<>◊◆#@', LINE: '==≡≡≡##H', WALK: ' ..:-==+', KERB: '--===≡≡≡' };
+export const RAMP_LIST = { PATH: ' _-~;+<>', GRASS: '.,\'"/|YV', WATER: '  .-~~≈=', SAND: ' ..,:·;°', ROAD: ' ..,-:;=', BRICK: ',-:=]HN#', ROOF: '.-_=~≈^M', WOOD: '.:-|!IHW', CLOTH: '.;=szSZ#', SKIN: '.:coaeG@', HAIR: '\'/|\\zZX%', METAL: '.-/tT+X#', LEAF: '.,:o*&%@', WIN: '.oO0G0O8', BARK: '.:;|!1lI', ROCK: '.,:c?7%#', NULL: ' .:01{}#', PLASTER: ' .\'-:+=H', TILE: '.·:-+=□■', GLASS: ' .\'/:/%H', FUR: '.,;:vwMW', FLOOR: '.-:=+≡#H', COBBLE: '.-:~+=co', DIRT: ' .,~:;"%', BONE: '.-:ixXH#', CAR: '.-:=xXB@', CLOUD: ' ..::~~=', GEM: '.:<>◊◆#@', LINE: '==≡≡≡##H', WALK: ' ..:-==+', KERB: '--===≡≡≡', PAPER: '  ..---=', SNOW: ' .·:*=≈#', DRIFT: '·:-=+*#%' };
 export const RAMP = Object.fromEntries(Object.keys(RAMP_LIST).map((k, i) => [k, i]));
 const NR = Object.keys(RAMP_LIST).length;
 
@@ -36,7 +36,7 @@ ${GONE}
 uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 float h1(uint v) { return float(pcg(v) & 0xffffffu) / 16777215.0; }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); uvec2 u = uvec2(ivec2(i) + 40000); uint a = u.x + u.y * 65537u; return mix(mix(h1(a), h1(a + 1u), f.x), mix(h1(a + 65537u), h1(a + 65538u), f.x), f.y); }
-float shade(vec3 P, vec3 N) { if (uShadowOn < 0.5) return 1.0; vec4 q = uShadowM * vec4(P + N * 0.09, 1.0); vec3 s = q.xyz * 0.5 + 0.5; if (any(lessThan(s.xy, vec2(0.002))) || any(greaterThan(s.xy, vec2(0.998)))) return 1.0; vec2 e = 0.75 / vec2(textureSize(uShadow, 0)); float a = 0.0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1) * 2.0 - 1.0; a += step(s.z - 0.0012, textureLod(uShadow, s.xy + o * e, 0.0).r); } return a * 0.25; }
+float shade(vec3 P, vec3 N) { if (uShadowOn < 0.5) return 1.0; vec4 q = uShadowM * vec4(P + N * 0.09, 1.0); vec3 s = q.xyz * 0.5 + 0.5; vec2 sb = min(s.xy, 1.0 - s.xy); float rim = smoothstep(0.004, 0.09, min(sb.x, sb.y)); if (rim <= 0.0) return 1.0; vec2 e = 0.75 / vec2(textureSize(uShadow, 0)); float a = 0.0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i & 1, i >> 1) * 2.0 - 1.0; a += step(s.z - 0.0012, textureLod(uShadow, s.xy + o * e, 0.0).r); } return mix(1.0, a * 0.25, rim); }
 vec3 light(vec3 P, vec3 N) {
   float d = clamp(dot(N, uSun) * 0.8 + 0.2, 0.0, 1.0), s = shade(P, N); vec3 L = uAmb * (0.72 + 0.28 * N.y) + uSunC * d * s;
   for (int i = 0; i < uLN; i++) { vec3 v = uLP[i].xyz - P; float q = dot(v, v), r = uLP[i].w; float a = clamp(1.0 - q / (r * r), 0.0, 1.0); if (a <= 0.0) continue; a *= a; L += uLC[i].rgb * a * (0.45 + 0.55 * clamp(dot(N, v) / sqrt(q + 0.01) + 0.25, 0.0, 1.0)); }
@@ -66,11 +66,11 @@ export function glyphMat(vs, uniforms = {}) { const m = new THREE.ShaderMaterial
 export const OCC_FRAG = /* glsl */`precision highp float; uniform vec3 uBg; uniform vec4 uSlice, uHole; uniform float uHoleD, uPass, uNear; uniform vec2 uRes, uFog; in vec3 vP; in float vW; out vec4 o;
 ${GONE}
 #ifdef CUT
-uniform vec4 uCut, uCutS; uniform vec3 uCutY; uniform vec2 uCutR; uniform vec4 uWho; bool cutaway(vec3 w) { if (uCutY.y <= 0.0 || w.y < uCutY.x + mix(4.5, 0.9, uCutY.y)) return false; vec2 p = vec2(w.x * uCutR.x - w.z * uCutR.y, w.x * uCutR.y + w.z * uCutR.x); if (p.x < uCut.x - 1.4 || p.y < uCut.y - 1.4 || p.x > uCut.z + 1.4 || p.y > uCut.w + 1.4) return false; if (uCutY.z > 0.5) { vec2 e = cameraPosition.xz - uWho.xy; if (dot(w.xz - uWho.xy, e) > -0.5 * length(e)) return true; } return (uCutS.x > 0.5 && p.x < uCut.x + 0.4) || (uCutS.y > 0.5 && p.y < uCut.y + 0.4) || (uCutS.z > 0.5 && p.x > uCut.z - 0.4) || (uCutS.w > 0.5 && p.y > uCut.w - 0.4); }
+flat in vec2 vO; uniform vec4 uCut, uCutS; uniform vec3 uCutY; uniform vec2 uCutR; uniform vec4 uWho; bool cutaway(vec3 w) { if (uCutY.y <= 0.0 || w.y < uCutY.x + mix(4.5, 0.9, uCutY.y)) return false; vec2 p = vec2(w.x * uCutR.x - w.z * uCutR.y, w.x * uCutR.y + w.z * uCutR.x); if (p.x < uCut.x - 1.4 || p.y < uCut.y - 1.4 || p.x > uCut.z + 1.4 || p.y > uCut.w + 1.4) return false; if (uCutY.z > 0.5) { vec2 e = cameraPosition.xz - uWho.xy; if (dot(w.xz - uWho.xy, e) > -0.5 * length(e)) return true; } return (uCutS.x > 0.5 && p.x < uCut.x + 0.4) || (uCutS.y > 0.5 && p.y < uCut.y + 0.4) || (uCutS.z > 0.5 && p.x > uCut.z - 0.4) || (uCutS.w > 0.5 && p.y > uCut.w - 0.4); }
 #endif
 void main() { if (gone(vP.xz)) discard;
 #ifdef CUT
-if (uPass < 0.5 && cutaway(vP)) discard;
+if (uPass < 0.5 && (vP.y > vO.x || vO.y < 0.98 || cutaway(vP))) discard;
 #endif
  if (uPass < 0.5 && (vW < uNear * 0.95 || vP.y > uSlice.w && dot(vP.xz, uSlice.xy) > uSlice.z)) discard; if (uPass < 0.5 && uHole.w > 0.0 && vP.y > uHole.z && vW < uHoleD) { vec2 s = (gl_FragCoord.xy / uRes * 2.0 - 1.0) * vec2(uRes.x / uRes.y, 1.0) - uHole.xy; if (dot(s, s) < uHole.w * uHole.w) discard; } o = vec4(uBg, 1.0); }`;
 U.uPass = { value: 0 };

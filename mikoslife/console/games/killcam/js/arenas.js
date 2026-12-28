@@ -16,11 +16,13 @@ export function kit(half, start) {
     room: (x, z, w, d, h, y, kind, c, open, t = 0.3, roof = 0.3) => { const l = room(x, z, w, d, h, y, kind, c, open, t, roof); if (roof) l[l.length - 1][8] = 2; s.push(...l); },
     // a floor whose top is at y, with a hole [x0, x1, z0, z1] for the stairs
     slab: (x0, x1, z0, z1, y, kind = W, c = 4, hole = null, th = 0.3) => { const b = y - th; if (!hole) { k.span(x0, x1, z0, z1, b, y, kind, c, 2); return; } const [a, e, f, g] = hole; k.span(x0, x1, z0, f, b, y, kind, c, 2); k.span(x0, x1, g, z1, b, y, kind, c, 2); k.span(x0, a, f, g, b, y, kind, c, 2); k.span(e, x1, f, g, b, y, kind, c, 2); },
+    // a car: a low block and a cabin, hidden. dressparts.js draws it
+    car: (x, z, y = 0, alongX = false) => { for (const [o, l, w, h] of [[0, 4.4, 1.9, 0.92], [-0.35, 2.5, 1.56, 1.42]]) s.push([x + (alongX ? o : 0), z + (alongX ? 0 : o), alongX ? l : w, alongX ? w : l, h + 0.3, y - 0.3, M, 2, 1]); k.cars.push([x, z, y, alongX]); }, cars: [],
     // something round: five boxes that nobody sees inside a drum that towns.js draws
     drum: (x, z, rad, h, y = 0, kind = M, c = 0) => { for (let i = 1; i < 6; i++) { const a = i * Math.PI / 12; s.push([x, z, 2 * rad * Math.cos(a), 2 * rad * Math.sin(a), h, y, kind, c, 1]); } k.drums.push([x, z, rad, h, y, c]); }, drums: [],
     // somewhere to stand and wait. The name is what the check calls it
     post: (name, x, y, z) => { posts.push([x, y, z]); parts.push([name, x, y, z]); }, part: (name, x, y, z) => { parts.push([name, x, y, z]); },
-    done: (o = {}) => ({ half, start, solids: s, ramps: r, posts, parts, drums: k.drums, tapes: [], couriers: [], far: [], open: true, ...o }),
+    done: (o = {}) => ({ half, start, autos: k.cars, solids: s, ramps: r, posts, parts, drums: k.drums, tapes: [], couriers: [], far: [], open: true, ...o }),
   };
   return k;
 }
@@ -122,7 +124,7 @@ function jacques() {
   // the west side, uphill to downhill
   house(-44, -17.5, -44, -28, 17, 0); house(-30, -17.5, -28, -22.9, 13.6, 1); house(-30, -17.5, -20.1, -15, 13.6, 1); house(-30, -17.5, -22.9, -20.1, 13.6 , 1, g(-21.5) + 3);
   const F3 = 7.6; span(-30, -17.5, -15, 6.5, 0, F3, S, 0); k.room(-23.75, -4.25, 12.5, 21.5, 3, F3, S, 0, [[0, -7.6, 2, 0.8, 2.2], [0, -3.6, 2, 0.8, 2.2], [0, 0.4, 2, 0, 2.3], [0, 4.4, 2, 0.8, 2.2], [0, 8.2, 2, 0.8, 2.2], [2, -2, 2, 0, 2.3], [2, 5, 2.4, 0.9, 2.2]], 0.35, 0.3); span(-30, -17.5, -15, 6.5, F3 + 3.3, g(-4) + 13.8, S, 0);
-  slab(-17.9, -15.6, -7, -0.6, F3, S, 0, null, 0.25); k.box(-15.7, -3.8, 0.14, 6.4, 1, F3, B, 4); k.box(-24, 0.8, 0.25, 11, 3, F3, P, 1); k.box(-20.6, 3.4, 1.4, 3, 0.8, F3, W, 4); k.box(-20.6, -11, 3, 1.4, 0.8, F3, W, 4); k.box(-27.4, 3, 2.4, 3, 0.6, F3, P, 2);
+  slab(-17.9, -15.6, -7, -0.6, F3, S, 0, null, 0.25); k.box(-15.7, -3.8, 0.14, 6.4, 1, F3, B, 4); k.box(-24, 0.8, 0.25, 11, 3, F3, P, 1); k.box(-20.6, 3.4, 1.4, 3, 0.8, F3, W, 4); k.box(-20.6, -11, 3, 1.4, 0.8, F3, W, 4); k.box(-28.8, 4.9, 2, 2.4, 0.6, F3, P, 2);
   ramp(-31.2, -1, 2.4, 8, F3 - 3, 3, 3, W, 4, 0.25); slab(-32.4, -30, -8.2, -5, F3, W, 4, null, 0.25);
   house(-39, -30, 3, 6.5, 9, 1); house(-44, -42, 3, 6.5, 9, 1); // the court behind them, and its way into the lane
   // Saint-Amable, five metres wide. Then the corner house: a restaurant, its stairs, its rooms
@@ -145,9 +147,9 @@ function jacques() {
   on(0, -24, 3, 8, 0.8, S, 0); on(0, -8, 3, 7, 0.8, S, 0); on(0, 21.6, 3, 7, 0.8, S, 0); on(0, 5, 5, 4, 0.7, W, 4); on(12.4, -22.4, 3.2, 3.4, 2.8, P, 2);
   for (const [x, z0, z1] of [[-12.6, 13.6, 26.6], [-12.6, -14, -8.6], [12.6, 15.4, 26.4], [12.6, -16.6, -4.6]]) { const n = Math.round((z1 - z0) / 5.4); for (let i = 0; i < n; i++) { const z = z0 + (i + 0.5) * (z1 - z0) / n; on(x + (x > 0 ? -2.4 : 2.4), z, 0.12, (z1 - z0) / n - 1.7, 1, B, 4); } on(x, z0, 4.6, 0.12, 1, B, 4); on(x, z1, 4.6, 0.12, 1, B, 4); }
   k.tables = [[-13.6, 16], [-13.6, 20], [-13.6, 24], [-13.6, -11.4], [13.6, 18], [13.6, 22.6], [13.6, -13.6], [13.6, -9.4]]; for (const [x, z] of k.tables) on(x, z, 1.1, 1.1, 0.78, W, 4);
-  on(9, 33, 5.2, 2.2, 2.3, M, 1); on(-26, 34.6, 4.4, 1.9, 1.4, M, 2); on(32, 31.4, 4.4, 1.9, 1.4, M, 3); on(-6, 33.4, 1.6, 1.6, 1.3, W, 4); on(-36, 32, 1.6, 1.6, 1.3, W, 4); on(38, 34.8, 3, 1, 1.1, S, 0); on(0, 40, 6, 0.8, 1.1, S, 0); on(-12, 41, 3, 0.8, 1.1, S, 0); on(12, 41, 3, 0.8, 1.1, S, 0);
-  on(-24, 8, 0.14, 1.9, 2, B, 4); on(-31, 10.4, 0.14, 1.9, 2, B, 4); on(-38, 9.3, 1.6, 1.4, 1.3, W, 4); on(-35, -14, 2.2, 4.4, 1.5, M, 1); on(-40, -22, 1.6, 1.6, 1.3, W, 4); on(-41, -4, 2, 2, 1.4, W, 4); on(-37, -24.4, 3, 1, 1.2, S, 0);
-  on(37, -14, 4.4, 1.9, 1.4, M, 2); on(39, -26, 1.6, 1.6, 1.3, W, 4); on(35, -6, 2, 2, 1.3, W, 4); on(34, 8, 2, 4, 1.3, W, 4); on(40, 15, 3, 3, 0.8, S, 0); on(29.6, 16.6, 1.6, 1.6, 1.3, W, 4); on(28, -40, 4.6, 1.9, 1.4, M, 3); on(38, -38.6, 1.6, 1.6, 1.3, W, 4); on(10, -40.6, 3, 0.9, 1.1, S, 0); on(-8, -39.6, 3, 0.9, 1.1, S, 0);
+  on(9, 33, 5.2, 2.2, 2.3, M, 1); k.car(-26, 34.6, g(34.6), true); k.car(32, 31.4, g(31.4), true); on(-6, 33.4, 1.6, 1.6, 1.3, W, 4); on(-36, 32, 1.6, 1.6, 1.3, W, 4); on(38, 34.8, 3, 1, 1.1, S, 0); on(0, 40, 6, 0.8, 1.1, S, 0); on(-12, 41, 3, 0.8, 1.1, S, 0); on(12, 41, 3, 0.8, 1.1, S, 0);
+  on(-24, 8, 0.14, 1.9, 2, B, 4); on(-31, 10.4, 0.14, 1.9, 2, B, 4); on(-38, 9.3, 1.6, 1.4, 1.3, W, 4); k.car(-35, -14, g(-14)); on(-40, -22, 1.6, 1.6, 1.3, W, 4); on(-41, -4, 2, 2, 1.4, W, 4); on(-37, -24.4, 3, 1, 1.2, S, 0);
+  k.car(37, -14, g(-14), true); on(39, -26, 1.6, 1.6, 1.3, W, 4); on(35, -6, 2, 2, 1.3, W, 4); on(34, 8, 2, 4, 1.3, W, 4); on(40, 15, 3, 3, 0.8, S, 0); on(29.6, 16.6, 1.6, 1.6, 1.3, W, 4); k.car(28, -40, g(-40), true); on(38, -38.6, 1.6, 1.6, 1.3, W, 4); on(10, -40.6, 3, 0.9, 1.1, S, 0); on(-8, -39.6, 3, 0.9, 1.1, S, 0);
   // the works that close every street, as they always do
   k.span(-17.5, 44, -44.2, -43.8, 4, g(-44) + 2.6, B, 4); k.span(-17.5, 17.5, 43.8, 44.2, 0, g(44) + 2.4, B, 4); for (const x of [-44, 44]) k.span(x - 0.2, x + 0.2, 28.5, 37.5, 0, g(33) + 2.8, B, 4); k.span(-44.2, -43.8, -28, 3, 0, g(-28) + 3, K, 1); k.span(-44.2, -43.8, 6.5, 12, 0, g(8) + 3, B, 4); k.span(43.8, 44.2, -44, 21, 0, g(-44) + 3, K, 1);
   post('Hotel, upstairs', 19.4, H1, -27.5); post('House over the square', -19.4, F3, -8); post('Restaurant, upstairs', -19.4, 5.3, 21); post('Scaffold', -16.2, 8.8, -38.4); post('Balcony', -16.5, F3, -4); post('Stage', 0, 3.8, 5); post('Terrace, west', -11.6, 2.2, 22); post('Terrace, east', 11.6, 4.2, -11.6); post('Saint-Paul, east', 27, 1.2, 34);
@@ -173,7 +175,7 @@ function clock() {
   // two boxes with a bar in them and a deck on top
   k.room(-34, -21, 3, 10, 2.5, 0, M, 1, [[0, -2.4, 4, 1, 2.1], [1, 0, 2, 0, 2.2], [3, 0, 2, 0, 2.2]], 0.16, 0.2); box(-30, -17, 5, 2.7, 2.7, 0, M, 2); ramp(-29.5, -12.7, 2.2, 6, 2.7, 3, 0, W, 4, 0.25); box(-32.5, -22.4, 0.1, 6.4, 0.95, 2.7, B, 4);
   // the car park: two buses, cars, a van with its doors open
-  box(-32, 12, 2.7, 12, 3.2, 0, M, 0); box(-21.6, 20, 2.7, 12, 3.2, 0, M, 1); for (const [x, z, c] of [[-38, 26, 2], [-34, 33, 3], [-26, 36, 1], [-14, 8, 3], [-14, 28, 2]]) box(x, z, 1.9, 4.4, 1.4, 0, M, c); box(-24, 17, 2, 2, 1.2, 0, W, 4); box(-24, 19, 2, 2, 2.2, 0, W, 4); box(-40, 4, 2, 4, 1.3, 0, S, 0); box(-10, 18, 0.9, 6, 1.1, 0, S, 0); box(-18, 41, 5, 0.9, 1.1, 0, S, 0);
+  box(-32, 12, 2.7, 12, 3.2, 0, M, 0); box(-21.6, 20, 2.7, 12, 3.2, 0, M, 1); for (const [x, z] of [[-38, 26], [-34, 33], [-26, 36], [-14, 8], [-14, 28]]) k.car(x, z); box(-24, 17, 2, 2, 1.2, 0, W, 4); box(-24, 19, 2, 2, 2.2, 0, W, 4); box(-40, 4, 2, 4, 1.3, 0, S, 0); box(-10, 18, 0.9, 6, 1.1, 0, S, 0); box(-18, 41, 5, 0.9, 1.1, 0, S, 0);
   // a boat on its cradle, a stage, a kiosk, hedges, two rows of trees
   box(16, 4, 11, 3.6, 1.5, 0.9, M, 1); box(14.6, 4, 4.4, 2.2, 1.8, 2.4, P, 0); for (const x of [12, 20]) box(x, 4, 0.5, 3, 0.9, 0, W, 4); ramp(24, 4, 5, 2, 2.4, 2, 0, W, 4, 0.25);
   box(15, 32, 11, 7, 1.1, 0, W, 3); ramp(7.8, 32, 3.4, 2.4, 1.1, 0, 0, W, 4); ramp(22.2, 32, 3.4, 2.4, 1.1, 2, 0, W, 4); box(11, 34, 1.6, 1.6, 1.6, 1.1, M, 3); box(19, 34, 1.6, 1.6, 1.6, 1.1, M, 3); box(15, 35.3, 11, 0.3, 4, 1.1, B, 4); box(27.5, 18, 4, 4, 2.8, 0, P, 2); box(26, 15, 2, 2, 1.3, 0, W, 4);

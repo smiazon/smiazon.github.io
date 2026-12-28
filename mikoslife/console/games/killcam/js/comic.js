@@ -45,6 +45,9 @@ const BODY = /* glsl */`
     outgoingLight = mix(sh, fl, lit) + sp * .45 * mix(vec3(1.), alb, metalnessFactor * .5) + totalEmissiveRadiance;
   #else
     vec3 wn = inverseTransformDirection(normal, viewMatrix); vec3 fl = kcPress(alb, wn.y); vec3 sh = mix(uInk, mix(uMid, fl, .35), .015 + .03 * clamp(wn.y, 0., 1.));
+    float pv = pow(kcLum(alb), .45), pe = clamp(fwidth(pv) * 9. - .22, 0., 1.) * (1. - smoothstep(10., 34., length(vViewPosition))); // the boards, joints and tiles go on in the dark, as thin light lines
+    sh = mix(sh, mix(uMid, fl, .4), pe * .34);
+    sh = mix(sh, mix(uMid, fl, .3), .2 * smoothstep(.34, .8, kcLum(alb))); // what is pale stays readable in the shade
     outgoingLight = mix(sh, fl, lit) + sp * .3 * uPap + totalEmissiveRadiance;
   #endif
 }

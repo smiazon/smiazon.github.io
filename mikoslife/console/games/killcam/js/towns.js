@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { KIND } from './surf.js';
 import { PRESS } from './comic.js';
 import { JAC } from './arenas.js';
+import { dressJacques, dressClock } from './dressings.js';
 import { flatPress, flatLook, flatSky, flatFloor, flatDress } from './flat650.js';
 import { LOOKS, SKIES, FLOORS, DRESS, band, line, tree, fir, hills, town, cyl, gable, pane } from './places.js';
 const TAU = Math.PI * 2, C = (c) => new THREE.Color(c), LEAF = KIND.leaf;
@@ -166,10 +167,10 @@ Object.assign(DRESS, {
       for (const [x, z, n] of [[0, -24, 26], [0, -8, 22], [0, 21.6, 22]]) for (let i = 0; i < n; i++) { const q = new THREE.IcosahedronGeometry(0.34, 0); o.near.geo(q, o.place(x + (o.r() - 0.5) * 2.5, g(z) + 0.95, z + (o.r() - 0.5) * 6.4, 0, o.r() * 3, 0), [1, 1, 1], C(['#e0402e', '#ffe6b0', '#5a7a5a', '#5a7a5a'][i % 4]), C('#2f4a4a'), LEAF, 1); q.dispose(); }
       const L = [[-8.7, -34], [8.7, -34], [-8.7, -20], [8.7, -20], [-8.7, -5], [8.7, -5], [-8.7, 10], [8.7, 10], [-8.7, 28], [8.7, 28], [-28, 36.6], [30, 29.2], [36, -30]]; for (const [x, z] of L) lamp(o, x, g(z), z, 3.5); for (const [x, z] of [[-8.7, -20], [8.7, -5], [-8.7, 10], [8.7, 28]]) o.lampAt(x, g(z) + 3.4, z, '#ffc878', 40, 17);
       for (const [z0, z1] of [[-40, -30], [-24, -30], [-24, -12], [2, -12], [2, 14], [26, 14]]) o.string([-17.2, g(z0) + 7.4, z0], [17.2, g(z1) + 7.4, z1], 1.9, 15);
-      for (const [x, z] of [[-26, 34.6], [32, 31.4], [37, -14], [28, -40]]) car(o, x, z, g(z), true); wheels(o, 9, 33, g(33), 5.2, 2.2, false, 2, 0.4); for (const s of [-1, 1]) { box(o, 11.61, g(33) + 1.6, 33, 0.03, 0.8, 1.8, '#1a2236'); box(o, 10.6, g(33) + 1.6, 33 + s * 1.11, 1.4, 0.7, 0.03, '#1a2236'); } wheels(o, -35, -14, g(-14), 2.2, 4.4, true, 2, 0.36);
+      wheels(o, 9, 33, g(33), 5.2, 2.2, false, 2, 0.4); 
       // the works, the bikes, what is written up
-      for (let x = -14; x < 42; x += 7) { box(o, x, g(-44) + 1.4, -44.4, 0.2, 3, 0.2, '#3a3440'); } for (const [x, y, z] of [[24.5, 8.2, -25], [24.5, 11.5, -26], [-24, 10.3, -4], [-26, 4.6, 20]]) { o.lampAt(x, y, z, '#ffca86', 30, 14); o.bulbs.push([x, y + 0.2, z]); }
-      o.word('LE HAUT DE LA CÔTE', 5.6, 17.46, 9.45, -26.6, -Math.PI / 2, '#ffe6b0'); o.word('CHEZ LÉONIE', 4.6, -17.46, 5.0 + 0.32, 20.6, Math.PI / 2, '#ffe6b0'); o.word('RUE SAINT-PAUL', 2.6, -17.46, 4.2, 27.1, Math.PI / 2, '#ffe6b0', '#2f4a7a'); o.word('RUE BARRÉE', 6, 0, 1.7, 43.76, Math.PI, '#e0402e'); o.word('PLACE JACQUES-CARTIER', 5, 17.46, g(-18.2) + 3.5, -19, -Math.PI / 2, '#ffe6b0', '#2f4a7a'); o.word('FLEURS', 1.9, 10.77, g(-22.4) + 2.4, -22.4, -Math.PI / 2, '#ffe6b0');
+      for (let x = -14; x < 42; x += 7) { box(o, x, g(-44) + 1.4, -44.4, 0.2, 3, 0.2, '#3a3440'); } for (const [x, y, z] of [[24.5, 8.2, -25], [24.5, 11.5, -26], [-24, 10.3, -4], [-26, 4.2, 20], [-24, 7.6, 21.6], [20.4, 5, 12]]) { o.lampAt(x, y, z, '#ffca86', 52, 15); o.bulbs.push([x, y + 0.2, z]); }
+      o.word('LE HAUT DE LA CÔTE', 5.6, 17.46, 9.45, -26.6, -Math.PI / 2, '#ffe6b0'); o.word('CHEZ LÉONIE', 4.6, -17.46, 5.0 + 0.32, 20.6, Math.PI / 2, '#ffe6b0'); o.word('RUE SAINT-PAUL', 2.6, -17.46, 4.2, 27.1, Math.PI / 2, '#ffe6b0', '#2f4a7a'); o.word('RUE BARRÉE', 6, 0, 1.7, 43.76, Math.PI, '#e0402e'); o.word('PLACE JACQUES-CARTIER', 5, 17.46, g(-18.2) + 3.5, -19, -Math.PI / 2, '#ffe6b0', '#2f4a7a'); o.word('FLEURS', 1.9, 10.72, g(-22.4) + 2.5, -22.4, -Math.PI / 2, '#ffe6b0'); dressJacques(o);
     },
   },
   clock: {
@@ -191,12 +192,11 @@ Object.assign(DRESS, {
       for (const [i, [x, z]] of o.L.chairs.entries()) { brolly(o, x + 1.3, 0, z, 1.5, i % 2 ? '#e2453a' : '#f6f3e2', i % 2 ? '#a82820' : '#4f9aa8', 2.4); box(o, x, 0.62, z - 0.8, 0.8, 0.6, 0.1, '#e8e0c8'); } for (const [x, z] of [[-22.5, -34.86], [40.9, -14], [40.9, 14]]) { const g = new THREE.TorusGeometry(0.34, 0.1, 8, 20); o.near.geo(g, o.place(x, 1.7, z, 0, x > 0 ? Math.PI / 2 : 0, 0), [1, 1, 1], C('#e2453a'), C('#f6f3e2'), LEAF, 1); g.dispose(); if (x > 0) box(o, x + 0.1, 0.9, z, 0.08, 1.8, 0.08, '#5c7078'); }
       // buses and cars
       for (const [x, z] of [[-32, 12], [-21.6, 20]]) { wheels(o, x, z, 0, 2.7, 12, true, 3, 0.48); for (const s of [-1, 1]) for (let i = 0; i < 7; i++) box(o, x + s * 1.37, 2.15, z - 4.8 + i * 1.6, 0.05, 1.1, 1.36, '#22343c', '#0c1418'); for (const s of [-1, 1]) box(o, x, 2.1, z + s * 6.01, 2.3, 1.4, 0.05, '#22343c', '#0c1418'); }
-      for (const [x, z] of [[-38, 26], [-34, 33], [-26, 36], [-14, 8], [-14, 28]]) { wheels(o, x, z, 0, 1.9, 4.4, true, 2, 0.34); for (const s of [-1, 1]) box(o, x + s * 0.96, 1.02, z + 0.2, 0.04, 0.42, 2.4, '#22343c', '#0c1418'); for (const s of [-1, 1]) for (const q of [-0.6, 0.6]) box(o, x + q, 0.62, z + s * 2.21, 0.34, 0.16, 0.05, s > 0 ? '#fff4d0' : '#e2453a'); }
       // the boat: a mast, a stripe, portholes
       cyl(o, o.near, 17, 6.4, 4, 0.06, 0.1, 8, '#b08a62', '#846440', 8); for (const s of [-1, 1]) { box(o, 16, 2.1, 4 + s * 1.83, 11, 0.24, 0.06, '#e2453a'); for (let i = 0; i < 3; i++) box(o, 13.4 + i * 1.2, 3.4, 4 + s * 1.12, 0.6, 0.6, 0.05, '#22343c', '#0c1418'); }
       for (const [x, z] of o.L.trees) { tree(o, o.near, x, z, 5, 1.4, '#8aa88a', '#5c7c74', '#4a5c5c'); } for (const [x, z] of [[37, -30], [37, -14], [37, 2], [37, 18], [37, 34], [3, -5], [3, 12], [3, 34], [-9, -5], [-20, 34], [-37, 4]]) { cyl(o, o.near, x, 2.3, z, 0.05, 0.08, 4.6, '#3e5058', '#22343c', 8); const g = new THREE.SphereGeometry(0.24, 10, 8); o.near.geo(g, o.place(x, 4.75, z), [1, 1, 1], C('#fff4d0'), C('#f6e2a8'), LEAF, 1); g.dispose(); o.bulbs.push([x, 4.75, z]); }
       for (const [z, s] of [[-43.6, 1], [0, 0]]) void z, void s; for (let i = -40; i <= 40; i += 8) { cyl(o, o.near, 42.8, 0.3, i, 0.2, 0.26, 0.6, '#3e5058', '#22343c', 10); } o.lampAt(31, 4, -21, '#ffe0a8', 18, 11); o.lampAt(-15, 2.6, -12, '#ffe0a8', 16, 10); o.lampAt(-34, 2.2, -21, '#ffe0a8', 12, 8); o.lampAt(7.5, 3.4, -22, '#ffe0a8', 12, 8); for (const x of [-20, -17.5, -15, -12.5, -10]) o.bulbs.push([x, 3.05, -9.05]);
-      o.word('CASSE-CROÛTE', 5.4, -17.8, 2.66, -9.16, 0, '#e2453a'); o.word('BAIGNADE', 3.6, -0.36, 2.35, -12, Math.PI / 2, '#4f7480'); o.word('QUAI DE L\'HORLOGE', 7.6, 9, 1.5, 43.76, Math.PI, '#4f7480'); o.word('SCÈNE', 4, 15, 4.1, 35.12, Math.PI, '#e2453a'); o.word('GLACES', 2.4, 27.5, 2.4, 15.96, Math.PI, '#e2453a');
+      o.word('CASSE-CROÛTE', 5.4, -17.8, 2.66, -9.16, 0, '#e2453a'); o.word('BAIGNADE', 3.6, -0.36, 2.35, -12, Math.PI / 2, '#4f7480'); o.word('QUAI DE L\'HORLOGE', 7.6, 9, 1.5, 43.76, Math.PI, '#4f7480'); o.word('SCÈNE', 4, 15, 4.1, 35.12, Math.PI, '#e2453a'); o.word('GLACES', 2.2, 27.5, 2.5, 15.9, Math.PI, '#e2453a'); dressClock(o);
     },
   },
   silo: {

@@ -5,8 +5,8 @@ import { buildBird } from './flock.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { canvas, rand, painting } from './art.js';
 import { fig } from './comic.js';
-import { buildPerson, gunHand, poser, fall, rise, YOU, LOOKBOOK } from './people.js';
-import { boned, dressBones, LOOKS as BONES } from './bones.js';
+import { buildPerson, gunHand, poser, fall, rise, YOU, LOOKBOOK, JOINTS } from './people.js';
+import { boned, dressBones, wreck, LOOKS as BONES } from './bones.js';
 import { skin } from './bake.js';
 import { buildRifle, buildNeedle } from './arms.js';
 import { CAMOS, METAL, camoCanvas, colours } from './camos.js';
@@ -200,13 +200,17 @@ export function buildTarget(kind, col, col2) {
 // Everyone is a real body in cut cloth (people.js). The colour given is the colour they are known by.
 export function buildAvatar(accent, { ghost = null, wrap = 'plain', gun = 'mural', look = YOU, bake = false, toy = false } = {}) {
   const bone = toy === 'bone' && !ghost, L = bone ? dressBones(BONES[(look.n ?? LOOKBOOK.indexOf(look) + BONES.length) % BONES.length], accent) : look;
-  const g = new THREE.Group(), P = buildPerson(L, bone ? {} : { top: accent }, ghost, !ghost && (bone || !toy)); if (bone) boned(P, L.body, accent); g.add(P.root); const J = P.J;
+  const g = new THREE.Group(), P = buildPerson(L, bone ? {} : { top: accent }, ghost, !ghost && (bone || !toy)); let W = null; if (bone) { const nc = P.mesh.geometry.attributes.position.count; boned(P, L.body, accent); W = wreck(P, L.body, nc); } g.add(P.root); const J = P.J;
   const gunRoot = new THREE.Group(), G = { scale: 0.92, one: false, board: null }; P.root.add(gunRoot); let weapon = null;
   const setGun = (id, wr = wrap) => { if (weapon) gunRoot.remove(weapon); weapon = buildWeapon(id, accent, wr); if (bake) weapon = paintOne(weapon); G.one = id === 'vinyl' || id === 'rose'; G.scale = G.one ? 1.4 : 0.92; weapon.scale.setScalar(G.scale); weapon.traverse((o) => { if (o.isMesh) { if (ghost) o.material = ghost; else o.castShadow = true; } }); gunRoot.add(weapon); g.userData.gunId = id; };
   setGun(gun);
   const board = ghost ? new THREE.Group() : buildBoardVM(accent, wrap); if (ghost) add(board, rbox(0.28, 0.03, 0.94, 0.01), ghost); board.position.y = 0.1; g.add(board); if (!ghost) board.traverse((o) => { if (o.isMesh) o.castShadow = true; }); G.board = board;
   const limb = (a, b) => ({ j: J[a], k: J[b] });
   g.userData = { board, setGun, gunRoot, P, head: J.head, hips: J.hips, spine: J.spine, chest: J.chest, arms: [limb('uaR', 'faR'), limb('uaL', 'faL')], legs: [limb('thR', 'shR'), limb('thL', 'shL')], pose: poser(P, gunRoot, G), fall: (t, dx, dz, head, seed) => fall(P, gunRoot, t, dx, dz, head, seed), rise: () => rise(P) };
+  if (W) { // a skeleton comes apart instead: its pieces lie in the world, and stay there after it is back on its feet
+    const u = g.userData, hands = [P.handR, P.handL], whole = (on) => { P.mesh.visible = on; for (const h of hands) if (h) h.visible = on; }; let last = 9; u.wreck = W;
+    u.fall = (t, dx, dz, head, seed) => { if (!W.ready() || t < last) { if (P.fell) { JOINTS.forEach((n, i) => P.J[n].quaternion.copy(P.fell[i])); P.J.hips.position.copy(P.fell0); gunRoot.position.copy(P.gun0); gunRoot.quaternion.copy(P.gunQ); } W.start(dx, dz, head, seed); } last = t; whole(false); const r = W.root; if (r.parent !== g.parent && g.parent) g.parent.add(r); if (t < 2.2) { r.position.copy(g.position); r.rotation.y = g.rotation.y; } r.visible = true; W.at(t); fall(P, gunRoot, t, dx, dz, head, seed); };
+    u.rise = () => { rise(P); whole(true); last = 9; }; u.clear = () => W.clear(); }
   return g;
 }
 /** many small painted parts become one mesh */

@@ -211,7 +211,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
   const RADIUS = { watcher: 0.9, shutter: 0.92, twin: 0.76, courier: 0.72, far: 1.5, director: 0, bot: 0.5 };
   const COOL2 = new THREE.Color('#fff0c8');
   function setTargets(kinds) {
-    targets.forEach((w) => { scene.remove(w.mesh); w.mesh.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); });
+    targets.forEach((w) => { if (w.mesh.userData.wreck) w.mesh.userData.wreck.dispose(); scene.remove(w.mesh); w.mesh.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); });
     let tw = null;
     targets = kinds.map((k, i) => {
       const kind = typeof k === 'string' ? k : k.kind, col = k.col ? new THREE.Color(k.col) : colFor(kind), mesh = kind === 'bot' ? buildBot(k.col || '#e2683f', isBone(world) ? 'bone' : !!world && world.id === 'flat') : buildTarget(kind, col, palette.color(0, 0.8, 0.6));
@@ -1688,7 +1688,7 @@ export function createGame({ canvas, profile, tutorial, toast, onEnd, onPause, o
     if (clip.col && !clip.quick) { mine = avatar; avatar = buildAvatar(clip.col, { gun: 'mural', toy: isBone(world) ? 'bone' : world.id === 'flat' }); if (world.id === 'flat') toyed(avatar, clip.col); scene.add(avatar); }
     if (clip.kinds) targets.forEach((w) => { if (w.kind === 'bot') { w.mesh.userData.glint.visible = false; } }); if (wantPic === clip) wantPic = null;
     mode = 'killcam';
-    fx.clear();
+    fx.clear(); targets.forEach((w) => { if (w.mesh.userData.clear) w.mesh.userData.clear(); }); // (no bones on the floor before the shot that made them)
     projGroup.visible = tapesG.visible = false; thread.visible = bead.visible = false; if (ghostAv) ghostAv.visible = false; links.forEach((l) => (l.visible = false)); xray.forEach((l) => (l.visible = false));
     const el = $('#killcam'); el.classList.add('active'); el.classList.toggle('quick', !!clip.quick);
     hud.root.classList.remove('active');

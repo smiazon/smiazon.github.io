@@ -105,7 +105,7 @@ const contract = (c) => go({ contract: c, tape: profile.mixtape }, c.map, c.name
 const session = (map) => go({ map, tape: profile.mixtape }, map, mapOf(map).name, 'Session');
 const match = (o) => go({ match: o, tape: profile.mixtape }, o.map, mapOf(o.map).name, KINDS[o.kind].name);
 // free skate, in one of ours or one of yours
-const KEYS = [['[W]', 'Push'], ['[Space]', 'Ollie, hold for more'], ['[J] [K]', 'Flip, grab'], ['[L]', 'Grind'], ['[Shift]', 'Manual'], ['[E]', 'Revert']], PADS = [['[A]', 'Ollie, hold for more'], ['[X] [B]', 'Flip, grab'], ['[Y]', 'Grind'], ['[LT]', 'Manual'], ['[RB]', 'Revert']];
+const KEYS = [['[W]', 'Push'], ['[Space]', 'Ollie, hold for more'], ['[J] [K]', 'Flip, grab'], ['[Shift]', 'Manual'], ['[E]', 'Revert']], PADS = [['[A]', 'Ollie, hold for more'], ['[X] [B]', 'Flip, grab'], ['[LT]', 'Manual'], ['[RB]', 'Revert']];
 function ride(opts, id, park, label) {
   kind = 'skate'; const n = profile.rides = (profile.rides || 0) + 1; profile.save(); $('#s-keys').innerHTML = n < 5 ? (pad.active ? PADS : KEYS).map(([k, t]) => `<span>${keys(k)} ${t}</span>`).join('') : '';
   load(park ? park.theme : id, label, opts.timed ? 'Two minute run' : 'Free skate', () => { menu.hide(); show(null); skate.use(opts); game.enter(skate, id, park); });

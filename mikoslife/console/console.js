@@ -100,8 +100,8 @@ function toShelf(i) {
   shelfReady ||= (async () => { for (const id of [...row].sort((a, b) => Math.abs(row.indexOf(a) - i) - Math.abs(row.indexOf(b) - i))) { art[id] = paintCase(gameOf(id)); world.addCase(id, art[id]); if (shelf) world.setRow(row, sel, true); await wait(46); } })();
 }
 function leaveShelf() { shelf = false; row = IDS; sel = IDS.indexOf('retro'); $('#home').classList.remove('saves'); atHome(); world.setRow(row, sel, true); paintHome(); }
-/** In Miko's flat, home has a way back to the room. */
-function atHome() { if (HOST) back('Flat'); else show('#back', false); }
+/** Home has no way back: in Miko's flat the way out is Esc held. */
+function atHome() { show('#back', false); }
 
 const PLACES = [() => toTrophies(), () => toSettings()];
 $$('.places button').forEach((b, i) => {
@@ -117,8 +117,9 @@ function toHome() {
 }
 
 // ------------------------------------------------------------------ power, waking
+let boots = 0;
 function power() {
-  if (state !== 'power') return;
+  if (state !== 'power') return; const mine = ++boots;
   audio(); lastInput = performance.now(); show('#power', false);
   const now = new Date(), late = now.getHours() % 12 === 3 && now.getMinutes() === 33; // at exactly 3:33 it wakes differently
   $('#o-line').textContent = `${profile.name}, belonging to ${settings.tag}`;
@@ -126,7 +127,7 @@ function power() {
   state = 'boot'; show('#boot'); world.boot(late); sfx.boot(late);
   if (late) world.setTheme(THEMES.find((t) => t.id === 'nocturne').sky);
   earn('first-light'); if (late) earn('three-thirty-three');
-  const k = late ? 1.38 : 1, at = (ms, f) => setTimeout(() => state === 'boot' && f(), ms * k);
+  const k = late ? 1.38 : 1, at = (ms, f) => setTimeout(() => state === 'boot' && mine === boots && f(), ms * k);
   const [on, off, end] = calm.matches ? [1900, 4300, 4600] : [4300, 6500, 7000]; // with reduced motion there is less to watch
   at(on, () => $('#boot').classList.add('owner')); at(off, () => $('#boot').classList.remove('owner')); at(end, wakeUp);
 }
@@ -267,8 +268,8 @@ function hookFrame() {
     const w = frameEl.contentWindow; if (w.__limitless) return; w.__limitless = true; held.length = 0; keysDown.clear(); gameSound = hookSound(w);
     const stop = (e) => { if (state === 'guide') { e.preventDefault(); e.stopImmediatePropagation(); return true; } return false; };
     w.addEventListener('keydown', (e) => {
-      if (e.key === 'F1' || e.key === 'Home') { e.preventDefault(); e.stopImmediatePropagation(); return state === 'guide' ? guideDo('resume') : openGuide(); }
-      if (stop(e)) { const d = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (d) nav(d); } else keysDown.set(e.code, e.key);
+      if (menuKey(e)) { e.preventDefault(); e.stopImmediatePropagation(); return state === 'guide' ? guideDo('resume') : openGuide(); }
+      if (stop(e)) { if (HOST && e.key === 'Escape') return; const d = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (d) nav(d); } else keysDown.set(e.code, e.key);
     }, true);
     w.addEventListener('keyup', (e) => { if (!stop(e)) keysDown.delete(e.code); }, true);
     ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'click', 'wheel', 'mousemove', 'pointermove'].forEach((ev) => w.addEventListener(ev, stop, { capture: true, passive: false }));
@@ -369,7 +370,7 @@ function wake(press) {
 }
 function nav(dir) {
   if (state === 'power') return power();
-  if (state === 'boot') { if (bootSkippable) wakeUp(); return; }
+  if (state === 'boot') { if (bootSkippable || (HOST && boots > 1)) wakeUp(); return; }
   if (state === 'name') return nameNav(dir);
   if (state === 'trophies') { if (dir === 'back') leaveTrophies(); return; }
   if (state === 'launch') { if (dir === 'back' && current) leaveGame(); return; }
@@ -386,7 +387,7 @@ function nav(dir) {
     }
     if (dir === 'left') select(sel - 1); if (dir === 'right') select(sel + 1);
     if (dir === 'down' && state === 'home' && !shelf) { zone = 'places'; sfx.move(); paintHome(); }
-    if (dir === 'ok') rowOk(); if (dir === 'back' && state === 'saves') { sfx.back(); leaveSaves(); } else if (dir === 'back' && shelf) { sfx.back(); leaveShelf(); } else if (dir === 'back' && HOST) { sfx.back(); HOST.off(); } return;
+    if (dir === 'ok') rowOk(); if (dir === 'back' && state === 'saves') { sfx.back(); leaveSaves(); } else if (dir === 'back' && shelf) { sfx.back(); leaveShelf(); } return;
   }
   if (state === 'settings') {
     if (dir === 'up' || dir === 'down') { setI = (setI + (dir === 'up' ? -1 : 1) + SETTINGS.length) % SETTINGS.length; sfx.move(); paintSettings(); }
@@ -394,13 +395,17 @@ function nav(dir) {
     if (dir === 'ok') settingOk(); if (dir === 'back') { sfx.back(); zone = 'places'; place = 1; toHome(); }
   }
 }
-const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', Enter: 'ok', ' ': 'ok', Escape: 'back', Backspace: 'back', ...(HOST ? { c: 'back' } : {}) };
+const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', Enter: 'ok', ' ': 'ok', Escape: 'back', Backspace: 'back' };
+let escAt = 0; // in Miko's flat: a tap of Esc goes back a screen as it is let go. Held, it turns the console off (js/limitless.js)
+const menuKey = (e) => e.key === 'F1' || e.key === 'Home' || (!!HOST && e.code === 'KeyO' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target?.matches?.('input, textarea, [contenteditable]')); // the side menu over a game
+addEventListener('keyup', (e) => { if (!HOST || e.key !== 'Escape' || !escAt) return; const held = performance.now() - escAt; escAt = 0; if (held < 450 && !['power', 'game', 'guide'].includes(state)) { if (state === 'name') nameKey(e); else nav('back'); } });
 addEventListener('keydown', (e) => {
   if (['Meta', 'Control', 'Alt', 'Shift'].includes(e.key) || e.metaKey || e.ctrlKey) return;
-  if (state === 'power') { e.preventDefault(); if (HOST && KEYS[e.key.toLowerCase?.()] === 'back') return HOST.off(); return power(); }
+  if (state === 'power') { e.preventDefault(); if (HOST?.idle) return; return power(); }
   if (state !== 'game' && wake(true)) { e.preventDefault(); return; }
-  if (e.key === 'F1' || e.key === 'Home') { e.preventDefault(); if (state === 'game') openGuide(); else if (state === 'guide') guideDo('resume'); return; }
+  if ((state === 'game' || state === 'guide' || e.code !== 'KeyO') && menuKey(e)) { e.preventDefault(); if (state === 'game') openGuide(); else if (state === 'guide') guideDo('resume'); return; }
   if (state === 'game') return focusGame(); // a key that landed here by mistake: the next one goes to the game
+  if (HOST && e.key === 'Escape') { e.preventDefault(); if (!e.repeat) escAt = performance.now(); return; }
   if (state === 'name') return nameKey(e);
   if (state === 'trophies' && e.key !== 'Escape' && e.key !== 'Backspace') return; // the room reads its own keys
   const onBack = document.activeElement === $('#back') && (e.key === 'Enter' || e.key === ' ');
@@ -497,6 +502,7 @@ function frame(t) {
 function resize() { world.resize(innerWidth, innerHeight); room?.resize(innerWidth, innerHeight); saver?.resize(innerWidth, innerHeight); document.documentElement.style.setProperty('--capx', `${world.captionX().toFixed(1)}px`); }
 addEventListener('resize', resize); resize();
 requestAnimationFrame(frame);
+if (HOST) { show('#power', false); world.setView('lamp'); } // the TV itself says how to turn it on, over the dark water and the band's thin light
 
 // box art is painted while the power screen waits: the case you are about to see first, then its neighbours
 const art = {};
@@ -507,4 +513,4 @@ const art = {};
 })();
 
 // for checking the console's own features without waiting: LIMITLESS.idle(minutes), LIMITLESS.glow('silo5'), LIMITLESS.earn(id)
-window.LIMITLESS = { power, pause: () => openGuide(), reset: () => { if (state === 'power') return; if (state === 'boot') wakeUp(); if (state === 'saver') stopSaver(); ask(false, true); if (state === 'trophies') room.exit(); if (state === 'game' || state === 'guide' || state === 'launch') leaveGame(); homeSel = null; zone = 'row'; sel = 0; toHome(); }, nav, get shelf() { return shelf; }, get row() { return row; }, get game() { return state === 'game' || state === 'guide' ? frameEl : null; }, idle: (min) => { lastInput -= min * 60e3; idleCheck(performance.now()); }, glow: (id) => { glow = { id, t: 0 }; }, earn, profile, world, get room() { return room; }, get saver() { return saver; }, audio: audioState, get state() { return state; }, get at() { return { state, zone, place, sel, game: row[sel], setting: setI, key: KEYS_ON[keyI], guide: guideI, asking }; } };
+window.LIMITLESS = { power, pause: () => openGuide(), reset: () => { if (state === 'power') return; if (state === 'boot') wakeUp(); if (state === 'saver') stopSaver(); ask(false, true); if (state === 'trophies') room.exit(); if (state === 'game' || state === 'guide' || state === 'launch') leaveGame(); homeSel = null; zone = 'row'; sel = 0; toHome(); }, off: () => { escAt = 0; if (state === 'power') return; window.LIMITLESS.reset(); ambient(false); ['#home', '#back'].forEach((s) => show(s, false)); state = 'power'; drawing = 'world'; world.setView('lamp'); }, menu: () => { if (state === 'guide') guideDo('resume'); else openGuide(); }, nav, get shelf() { return shelf; }, get row() { return row; }, get game() { return state === 'game' || state === 'guide' ? frameEl : null; }, idle: (min) => { lastInput -= min * 60e3; idleCheck(performance.now()); }, glow: (id) => { glow = { id, t: 0 }; }, earn, profile, world, get room() { return room; }, get saver() { return saver; }, audio: audioState, get state() { return state; }, get at() { return { state, zone, place, sel, game: row[sel], setting: setI, key: KEYS_ON[keyI], guide: guideI, asking }; } };

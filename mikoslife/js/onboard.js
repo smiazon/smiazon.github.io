@@ -30,10 +30,14 @@ import { sfx } from './audio.js';
 import { pickLineObj } from './pickline.js';
 import { updateDoor } from './flatdoor.js';
 import { EVENTS } from './events.js';
+import { leaving, homecoming, afterHome, dogOn, filmOn, filmStep } from './homecoming.js';
+import { todo, done as todoDone, clear as todoClear, todoNow } from './todo.js';
 
 const KEY = 'miko.intro', PAIR = pairIx('Nuit claire'), T = !!Q.touch;
 const OB = { on: false, s: '', t: 0, st: 0, start: null, capKey: '', near: '', g: null, gone: 0, r: null, rgone: 0, rWarn: false, holdT: 0, lineId: '', lineT: null, saved: '' };
-const ORDER = ['wake', 'note', 'door', 'find', 'case', 'choose', 'ack', 'rfind', 'bag', 'pocket', 'radio', 'out'], at = s => ORDER.indexOf(s);
+/* (2026-12-29, the owner: OPENING_dec29.md: they leave (f1, human vision), she wakes (dog vision), no keys till she is down her ramp; the note; they come home, the film; then the TV, the
+   glasses, half a minute of her own, the radio, out. What to do is one line in deep orange with a ring round the thing: todo.js) */
+const ORDER = ['film', 'wake', 'note', 'door', 'home', 'tv', 'find', 'case', 'choose', 'ack', 'look', 'rfind', 'bag', 'pocket', 'radio', 'out'], at = s => ORDER.indexOf(s);
 /* (2026-12-14, the owner: "after getting the radio ... you need to move the radio to your active inventory Q OR E, also before you leave")
    rfind, then 'bag' (J opens it), 'pocket' (Q or E there; the bag closes by itself), then 'radio' (G turns it on). The door holds till it's
    pocketed; the flat's other things (firstplay.js 'things') wait for the opening's lines to be done */
@@ -138,25 +142,43 @@ function radioWorld() { const p = new THREE.Vector3(); OB.r.getWorldPosition(p);
 
 // ---------------------------------------------------------------- the stages
 function store(s) { if (OB.saved === s) return; OB.saved = s; try { localStorage.setItem(KEY, s); } catch (e) {} }
-const coarse = s => s === 'wake' ? 'note' : at(s) >= at('case') && at(s) <= at('ack') ? 'case' : s === 'pocket' ? 'bag' : s;/* (a reload mid-waking: the note; mid-case: the case) */
+const coarse = s => s === 'film' || s === 'wake' ? 'note' : s === 'home' ? 'tv' : s === 'look' ? 'rfind' : at(s) >= at('case') && at(s) <= at('ack') ? 'case' : s === 'pocket' ? 'bag' : s;/* (a reload mid-waking: the note; mid-case: the case) */
 const B = document.body.classList;
+/* what the step asks, in one line, with the ring round it (again: said once more, quietly, when the door holds her) */
+const w3 = (u, y, v) => () => { const p = L3(u, y, v); return [p.x, p.y, p.z]; };
+const TASK = {
+  note: () => todo('note', 'Read the note on the fridge', { at: w3(4.42, 1.08, 2.36), r: 0.2 }),
+  tv: () => todo('tv', 'Watch TV', { at: w3(3.84, 1.02, 8.0), r: 0.62 }),
+  find: () => todo('find', 'Put on your glasses', { at: () => { if (!OB.g) return null; const p = specsWorld(); return [p.x, p.y, p.z]; }, r: 0.16 }),
+  case: () => todo('case', T ? 'Put them on' : 'Put them on [glasses]', {}),
+  rfind: () => todo('rfind', 'Get your radio', { at: () => { if (!OB.r) return null; const p = radioWorld(); return [p.x, p.y + 0.07, p.z]; }, r: 0.22 }),
+  bag: () => todo('bag', T ? 'Open your bag' : 'Open your bag [bag]', {}),
+  pocket: () => todo('pocket', 'Put your radio in a pocket', {}),
+  radio: () => todo('radio', T ? 'Turn on your radio' : 'Turn on your radio [tool1]', {}),
+  out: () => todo('out', 'Exit the house to explore', { at: w3(2.92, 1.05, 0.1), r: 0.55 }),
+};
+const task = s => { if (TASK[s]) TASK[s](); };
 function go(s) {
+  { const k = todoNow(); if (k && TASK[k] && k !== s) todoDone(k); }
   OB.s = s; OB.st = 0; store(coarse(s)); S.introOut = OB.on;/* (main.js: the first way out dips slower, into the street's shot) */
   B.toggle('ob-glass', s === 'case'); B.remove('ob-radio');/* (G now, not the dial's chip) */ B.toggle('ob-noradio', at(s) < at('bag'));
   if (at(s) >= at('door')) { B.remove('intro', 'intro1'); uncap(); }
   if (at(s) >= at('bag')) try { window.__mikoFP.said('fp-x'); window.__mikoFP.said('fp-things'); } catch (e) {}/* (2026-12-14, the owner: "interact with things right after we pick up the radio": X on the flat's things from here, no line of its own) */
   switch (s) {
-    case 'note': OB.start = { x: dog.pos.x, z: dog.pos.z }; NV.setObjective({ u: NOTE.st[0], v: NOTE.st[1] }); say('note'); break;/* (the fridge: fridgenote.js) */
+    case 'note': OB.start = { x: dog.pos.x, z: dog.pos.z }; OB.foc = 0; NV.setObjective({ u: NOTE.st[0], v: NOTE.st[1] }); task('note'); break;/* (the fridge: fridgenote.js) */
+    case 'home': NV.clearObjective(); hush(); uncap(); homeFilm(); break;
+    case 'tv': NV.setObjective({ u: 4.7, v: 8.0 }); OB.tvT = setTimeout(() => { if (OB.on && OB.s === 'tv') task('tv'); }, OB.fromFilm ? 4200 : 600); OB.fromFilm = false; break;
     case 'door': NV.setObjective('door'); say('door', 8000); break;/* (then the map's marker carries it, and the slot is free for the flat's own prompts) */
-    case 'find': NV.setObjective('coffeeTable'); say('find'); break;
-    case 'case': NV.clearObjective(); if (OB.pal0 === undefined) OB.pal0 = S.pal; say('case'); break;
-    case 'choose': selectPair(PAIR); say('choose'); break;
+    case 'find': NV.setObjective('coffeeTable'); setTimeout(() => { if (OB.on && OB.s === 'find') task('find'); }, 700); break;
+    case 'case': NV.clearObjective(); if (OB.pal0 === undefined) OB.pal0 = S.pal; task('case'); break;
+    case 'choose': NV.clearObjective(); break;
     case 'ack': if (!RVL.on) say('ack', 3200); break;/* (the reveal says it in its own time) */
-    case 'rfind': NV.setObjective({ u: RU + 0.45, v: RV }); say('rfind'); break;
-    case 'bag': NV.clearObjective(); pockets(true); say('bag'); break;
-    case 'pocket': OB.pk = 0; pockets(); say('pocket'); break;
-    case 'radio': NV.clearObjective(); inHand(); say('radio'); break;
-    case 'out': NV.setObjective('door'); say('out', 9000); try { window.__mikoFP.said('fp-sniff'); } catch (e) {} break;/* (2026-12-13, the owner: the first play: the scent said, firstplay.js never says it again) */
+    case 'look': NV.clearObjective(); break;/* (half a minute of her own: nothing asked) */
+    case 'rfind': NV.setObjective({ u: RU + 0.45, v: RV }); task('rfind'); break;
+    case 'bag': NV.clearObjective(); pockets(true); task('bag'); break;
+    case 'pocket': OB.pk = 0; pockets(); task('pocket'); break;
+    case 'radio': NV.clearObjective(); inHand(); setTimeout(() => { if (OB.on && OB.s === 'radio') task('radio'); }, 700); break;
+    case 'out': NV.setObjective('door'); setTimeout(() => { if (OB.on && OB.s === 'out') task('out'); }, 1600); try { window.__mikoFP.said('fp-sniff'); } catch (e) {} break;/* (2026-12-13, the owner: the first play: the scent said, firstplay.js never says it again) */
   }
 }
 /* the bag (inventory.js, through window.__mikoInv): 'bag' empties the pockets so the radio goes in by her own key; 'pocket' points the bag
@@ -175,6 +197,11 @@ function begin(s) {
   if (at(s) >= at('case')) grantGlasses('Nuit claire');/* (a save from mid-opening: the pair is hers already) */
   go(s);
 }
+/* the note read: keys in the door. The film (homecoming.js), then she is on the chaise by herself, the keys hers, and slowly her own eyes again */
+function homeFilm() {
+  OB.hold = true; OB.start = { x: dog.pos.x, z: dog.pos.z };
+  const next = () => { OB.hold = false; afterHome(); OB.fromFilm = true; go('tv'); setTimeout(() => { if (!filmOn()) dogOn(); }, 650); };
+  if (!homecoming(next)) next(); }
 export const introOn = () => OB.on;
 /* the door stays shut on her while the opening still has something for her first (flatdoor.js): open once the radio is in a pocket */
 export const introHeld = () => OB.on && at(OB.s) < at('radio');/* (2026-12-14: pocketed, she may go) */
@@ -185,12 +212,14 @@ const BEDU = 1.5, BEDV = 7.0;/* (the middle of the duvet) */
 const L3 = (u, y, v) => APT.group.localToWorld(new THREE.Vector3(u, (APT.fy || 0) + y, v));
 function yawTo(u, v, du, dv) { const a = L3(u, 0, v), b = L3(u + du, 0, v + dv); return Math.atan2(b.x - a.x, b.z - a.z); }
 export function startIntro() {
-  if (!APT || !APT.toLocal || !APT.group) return; if (WK.on) endWake(); begin('wake'); OB.freed = false;
-  furnish(); bedNap(true); tvSet(1, false); tvSet(2, true, 2);/* (the bed to curl on; the bedroom set on, channel 3, the living room's off) */
+  if (!APT || !APT.toLocal || !APT.group) return; if (WK.on) endWake(); begin('film'); OB.freed = false; OB.hold = true;
+  furnish(); bedNap(true); tvSet(1, false); tvSet(2, false);/* (the bed to curl on; 2026-12-29, the owner: the TV is off in all of this) */
+  setClock(START_HOUR - 1.5);
   const p = L3(BEDU, 0.56, BEDV); dog.pos.copy(p); dog.vy = 0; dog.speed = 0; dog.mv = null; dog.curl = 1; dog.lie = 0; dog.idleT = 2; dog.yaw = yawTo(BEDU, BEDV, 1, 0.55);/* (curled; when she uncurls she lies facing the foot of the bed, the window at her shoulder) */
   OB.start = { x: p.x, z: p.z };
   const n = nearestUnfound(p.x, p.z); if (n) setWallMapTarget(n.id);/* (the wall map still rings the nearest place) */
-  waking(); TH.start();/* (the theme, under the rain) */
+  /* f1: the two of them on their way out, over her asleep; then the dark, and her own eyes open on the same bed */
+  if (!leaving(() => { OB.s = 'wake'; OB.st = 0; dog.curl = 1; dog.lie = 0; dog.pos.copy(p); dog.ry = p.y; dog.yaw = yawTo(BEDU, BEDV, 1, 0.55); bedNap(true); waking(); TH.start(); })) { OB.s = 'wake'; waking(); TH.start(); }/* (the theme, under the rain) */
 }
 window.__mikoWake = startIntro;/* (tests: the waking from the console, in the flat) */
 /* THE WAKING (2026-12-01, the owner's second take: "simpler, more cinematic, raining in the background only, make it seem like Miko is waking
@@ -335,7 +364,7 @@ function endWake(ease, skipped) {
 const AP_UV = [[1.3, 6.42], [1.24, 6.04], [2.5, 6.0], [2.95, 5.96]];
 const AP = { on: false, pts: null, i: 0, t: 0 };
 const AP_W = () => AP_UV.map(([u, v]) => toWorld(u, v));
-function autoStart() { AP.on = true; AP.pts = AP_W(); AP.i = 0; AP.t = 0; S.auto = autoStep; }
+function autoStart() { S.noKeys = true;/* (2026-12-29, the owner: no control whatsoever until she is down her ramp and still) */ AP.on = true; AP.pts = AP_W(); AP.i = 0; AP.t = 0; S.auto = autoStep; }
 function autoStep(dt) {
   if (!AP.on || !S.indoor) return autoEnd(); AP.t += dt; const p = dog.pos, n = AP.pts.length;
   let [x, z] = AP.pts[AP.i], d = Math.hypot(x - p.x, z - p.z);
@@ -347,7 +376,7 @@ function autoStep(dt) {
   const l = Math.hypot(tx - p.x, tz - p.z) || 1;
   return { dx: (tx - p.x) / l, dz: (tz - p.z) / l, mag: last ? 0.72 * Math.max(0.3, Math.min(1, d / 0.5)) : 0.72 };
 }
-function autoEnd() { S.camAimY = null; if (S.camAimP != null) { S.camAimP = 0.85; const x0 = dog.pos.x, z0 = dog.pos.z, t0 = performance.now(), iv = setInterval(() => { if (S.camAimP !== 0.85) return clearInterval(iv); if (Math.hypot(dog.pos.x - x0, dog.pos.z - z0) < 0.9 && performance.now() - t0 < 30000) return; clearInterval(iv); S.camAimP = 0.55; setTimeout(() => { if (S.camAimP === 0.55) S.camAimP = null; }, 2500); }, 200); }/* (down on the floor: the camera settles back to its usual height behind her) *//* (2026-12-05: once she has stepped off the ramp's foot: lowered there, its line back met the bed's edge behind her and camcol pulled it 85 cm in at once, a jump; held over the edge until then: at 0.72 it already met it, 0.8 held) */ if (AP.on) { AP.on = false; if (S.auto === autoStep) S.auto = null; try { window.__miko.camFree(); } catch (e) {} } return null; }
+function autoEnd() { if (!filmOn()) S.noKeys = false; S.camAimY = null; if (S.camAimP != null) { S.camAimP = 0.85; const x0 = dog.pos.x, z0 = dog.pos.z, t0 = performance.now(), iv = setInterval(() => { if (S.camAimP !== 0.85) return clearInterval(iv); if (Math.hypot(dog.pos.x - x0, dog.pos.z - z0) < 0.9 && performance.now() - t0 < 30000) return; clearInterval(iv); S.camAimP = 0.55; setTimeout(() => { if (S.camAimP === 0.55) S.camAimP = null; }, 2500); }, 200); }/* (down on the floor: the camera settles back to its usual height behind her) *//* (2026-12-05: once she has stepped off the ramp's foot: lowered there, its line back met the bed's edge behind her and camcol pulled it 85 cm in at once, a jump; held over the edge until then: at 0.72 it already met it, 0.8 held) */ if (AP.on) { AP.on = false; if (S.auto === autoStep) S.auto = null; try { window.__miko.camFree(); } catch (e) {} } return null; }
 /* Continue: an opening left half way picks up where it was (at home); a save from before the opening existed never sees it */
 export function resumeIntro(sv) {
   let s = null; try { s = localStorage.getItem(KEY); } catch (e) {}
@@ -357,7 +386,7 @@ export function resumeIntro(sv) {
 }
 export function endIntro() { finish(false); }
 function finish(outside) {
-  if (!OB.on) return; OB.on = false; store('done'); uncap(); hush(); dropSpecs(); dropRadio(); NV.clearObjective(); promptEl.classList.remove('on');
+  if (!OB.on) return; OB.on = false; store('done'); uncap(); hush(); todoClear(); dropSpecs(); dropRadio(); NV.clearObjective(); promptEl.classList.remove('on');
   B.remove('intro', 'intro1', 'ob-glass', 'ob-radio', 'ob-noradio', 'ob-near');
   if (RVL.on) endReveal();
   S.introOut = false;
@@ -372,26 +401,28 @@ export function introDoor(key) {
   if (!OB.on || at(OB.s) >= at('radio')) return false;/* (the radio pocketed: out she goes) */
   if (!key) { const [u] = APT.toLocal(dog.pos.x, dog.pos.z), a = NV.flatXZ(u, 0.56); dog.pos.x = a.x; dog.pos.z = a.z; }/* (2026-12-10, the owner: no bounce: the shut door is a wall, she stops against it where she is, still facing it, and can walk off along it) */
   if (performance.now() - OB.holdT < 600) return true; OB.holdT = performance.now();
-  if (OB.s === 'door') go('find'); else if (OB.s === 'bag' || OB.s === 'pocket') { const s0 = OB.s; say('rdoor'); clearTimeout(OB.dT); OB.dT = setTimeout(() => { if (OB.on && OB.lineId === 'rdoor' && OB.s === s0) say(s0); }, 2600); }/* (one plain line, then the step's own again) */
-  else say(OB.s);/* (the note first, then the glasses, the radio: whatever's next, said again) */
+  if (OB.s === 'door') go('find'); else if (OB.s === 'look') go('rfind'); else if (OB.s === 'bag' || OB.s === 'pocket') { const s0 = OB.s; task(s0); }/* (one plain line, then the step's own again) */
+  else if (TASK[OB.s]) task(OB.s); else say(OB.s);/* (the note first, then the glasses, the radio: whatever's next, said again) */
   return true;
 }
 function pickup() {
   if (OB.near === 'r') { if (!OB.r) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near'); OB.rgone = 0.0001; dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {} go('radio'); return; }/* (2026-12-26, the owner: "press j then q then r? For radio? It's too much": it goes in her first pocket by itself, and one key turns it on) */
   if (!OB.g) return; OB.near = ''; promptEl.classList.remove('on'); B.remove('ob-near');
   OB.gone = 0.0001;/* (a little lift and gone, in updateIntro) */ dog.happyT = 2.5; try { sfx('jingle'); } catch (e) {}
-  grantGlasses('Nuit claire'); go('case');
+  OB.pal0 = START; go('choose'); setTimeout(() => { if (OB.on && OB.s === 'choose') grantGlasses('Nuit claire', { wear: true }); }, 420);/* (2026-12-29, the owner: "put on your glasses": one key, and they are on) */
 }
 
 export function updateIntro(dt) {
+  S.light = OB.on && S.indoor;/* (the opening at home is light: main.js rests the town, core.js leaves its small things out) */
   updateFlatLife(dt); updateNote(dt); updateDoor(dt, introHeld());/* (every game: the flat's small life, the note on the fridge, the front door) */
   if (AP.on && S.auto !== autoStep) autoEnd();/* (her walk down from the bed: a key of yours took over) */
+  filmStep(dt);
   TH.update(dt, { speech: lineEl.classList.contains('on') && performance.now() - (OB.lineAt || 0) < 3500, radio: radioOn() });/* (a line just said: the tune steps back while it's read) */
   if (TT.on) stepTitle(dt);
   if (RVL.on) { if (!B.contains('pausemenu') && !B.contains('menuon')) stepReveal(dt); }
   if (WK.pts && !WK.on) { const U = WK.pts.material.uniforms; WK.fade = Math.max(0, WK.fade - dt / 3); U.uT.value += dt; U.uRain.value = 0.85 * WK.fade; if (WK.fade <= 0) dropRain(); }/* (the window's rain, letting up after it) */
   if (WK.on) { if (!B.contains('pausemenu') && !B.contains('menuon')) stepWake(dt); return; }/* (the waking: the scene holds while a menu is open) */
-  if (!OB.on || OB.hold) return; const paused = B.contains('pausemenu') || B.contains('menuon'); if (paused) return;
+  if (!OB.on || OB.hold || filmOn()) return; const paused = B.contains('pausemenu') || B.contains('menuon'); if (paused) return;
   OB.t += dt; OB.st += dt;
   // the pair on the table: a slow glint (bright once she's looking for it); picked up, it lifts and is gone
   if (OB.g) { const u = OB.g.userData, g = u.glint;
@@ -403,8 +434,8 @@ export function updateIntro(dt) {
     else { const tw = Math.pow(Math.max(0, Math.sin(OB.t * 2.1 + 1)), 8), hunt = OB.s === 'rfind'; g.material.opacity = hunt ? 0.25 + 0.65 * tw : 0; g.scale.setScalar(hunt ? 0.16 + 0.1 * tw : 0.1); } }
   // X by the table, only once the door has held her (the glasses), and by the subwoofer once she has them (the radio)
   const free = S.indoor && !specsOpen() && !radioOpen() && !B.contains('intro1');
-  const near = free && OB.g && !OB.gone && OB.s === 'find' && specsWorld().distanceTo(dog.pos) < 1.05 ? 'g' : free && OB.r && !OB.rgone && OB.s === 'rfind' && radioWorld().distanceTo(dog.pos) < 1.05 ? 'r' : '';
-  if (near !== OB.near) { OB.near = near; promptEl.innerHTML = '<b>X</b> pick up';/* (X, as every other thing in the flat; on touch the action button takes the words) */ promptEl.classList.toggle('on', near); B.toggle('ob-near', near); if (near) hush(); else if (OB.s === 'find' || OB.s === 'rfind') say(OB.s); }/* (the prompt says it now: one thing on screen) */
+  const near = free && OB.g && !OB.gone && (OB.s === 'find' || OB.s === 'tv') && specsWorld().distanceTo(dog.pos) < (OB.s === 'tv' ? 0.62 : 1.05)/* (the TV's own spot is half a metre from them: watching it comes first) */ ? 'g' : free && OB.r && !OB.rgone && (OB.s === 'rfind' || OB.s === 'look') && radioWorld().distanceTo(dog.pos) < 1.05 ? 'r' : '';
+  if (near !== OB.near) { OB.near = near; promptEl.innerHTML = near === 'g' ? '<b>X</b> put on' : '<b>X</b> pick up';/* (X, as every other thing in the flat; on touch the action button takes the words) */ promptEl.classList.toggle('on', near); B.toggle('ob-near', near); if (near) hush(); }/* (the prompt says it now: one thing on screen) */
   pickLineObj(near === 'g' ? OB.g : near === 'r' ? OB.r : null);/* (2026-12-05, the owner: the hand-drawn line round them too, pickline.js) */
   // (the line rides over an open case or radio: js/hud.js lifts the whole message slot)
   const worn = S.pal === PAIR || (S.pal !== START && S.pal !== OB.pal0);/* (Nuit claire, or any pair she picks over what she had on) */
@@ -413,10 +444,12 @@ export function updateIntro(dt) {
     case 'note': { /* the note on the fridge: the walking keys if she hasn't moved (read: 'miko-note', below) */
       const moved = Math.hypot(dog.pos.x - OB.start.x, dog.pos.z - OB.start.z) > 1.5;
       if (moved && !OB.freed) { OB.freed = true; uncap(); B.remove('intro1'); try { window.__miko.camFree(); } catch (e) {} } else if (!moved && !OB.freed && OB.st > 4) cap('WASD', '');
+      if (!OB.foc && OB.freed && OB.st > 9 && !noteOpen() && !OB.near && !S.tvFocus && !S.homeUI) { OB.foc = 1; todo('note', T ? 'Hold Sniff to focus' : 'Hold [sniff] to focus', { at: w3(4.42, 1.08, 2.36), r: 0.2 }); }/* (once: her nose shows the way: focusmode.js) */
       if (OB.near || noteOpen()) uncap(); break; }
     case 'case': if (worn) startReveal(); else if (specsOpen()) go('choose'); break;
-    case 'choose': if (worn) startReveal(); else if (!specsOpen()) go('case'); break;
-    case 'ack': if (RVL.on) break; if (OB.st > 1.5 && specsOpen()) toggleSpecs(false); if (OB.st > 3.4) go('rfind'); break;/* (a save from mid-case: the case closes, the city seen) */
+    case 'choose': if (worn) startReveal(); else if (OB.st > 3 && !specsOpen()) go('case'); break;
+    case 'ack': if (RVL.on) break; if (OB.st > 1.5 && specsOpen()) toggleSpecs(false); if (OB.st > 3.4) go('look'); break;/* (a save from mid-case: the case closes, the city seen) */
+    case 'look': if (OB.st > 30 && !S.homeUI && !S.tvFocus) go('rfind'); break;
     case 'bag': { const I = IV(); if (I && I.INV.open) go('pocket'); break; }/* (J: the bag open on the radio) */
     case 'pocket': { const I = IV(); if (!I) break; if (pocketed()) { if (!OB.pk) OB.pk = OB.st; if (OB.st - OB.pk > 0.7) { OB.pk = 0; if (I.INV.open) I.open(false); go('radio'); } }/* (in a pocket: a beat to see it, the bag closes, G next) */
       else if (!I.INV.open) go('bag'); break; }/* (closed without it: J again) */
@@ -431,7 +464,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyG' && (OB.s === 'bag' || OB.s === 'pocket') && !(window.__mikoInv && window.__mikoInv.INV.open)) { e.preventDefault(); e.stopImmediatePropagation(); return; }/* (2026-12-14: not yet: no grain, no other line) */
   if ((e.code === 'KeyX' || e.code === 'Enter' || e.code === 'NumpadEnter') && OB.near && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); pickup(); }
 }, true);
-addEventListener('miko-note', () => { if (OB.on && OB.s === 'note') go('find'); });/* (read: then the glasses) */
+addEventListener('miko-note', () => { if (OB.on && OB.s === 'note') go('home'); });/* (read: and there they are) */
+addEventListener('miko-tv', e => { const k = e.detail && e.detail.k; if (!OB.on || OB.s !== 'tv') return; if (k === 'on' || k === 'focus') { OB.tvSeen = 1; if (k === 'focus') todoDone('tv'); } if (k === 'leave') go('find'); });/* (watched, and left: the glasses) */
 
 /* ---------------------------------------------------------------- the scenes' frame: nothing on screen but the picture (and the line, the
    overlays, the title); letterbox bars for the street */
@@ -501,45 +535,50 @@ function endReveal() {
   if (!RVL.on) return; RVL.on = false; rvCv.style.display = rvRing.style.display = 'none'; if (RVL.bt < 0) setStyle(PAIR);/* (never left on the old eyes) */
   S.waking = false; S.keyGate = null; OB.hold = false; B.remove('obscene');
   if (S.camOverride === revealCam) { S.camOverride = null; try { window.__miko.setCam(dog.yaw + Math.PI, 0.3, 1.8); window.__miko.camFree(); } catch (e) {} S.camEase = 1.6; }
-  if (OB.on && OB.s === 'ack') go('rfind');
+  if (OB.on && OB.s === 'ack') go('look');
 }
 
-/* THE STREET (2026-12-05; 2026-12-12, the owner: "a more dramatic intro when leaving the apartment for the first time"): the first time
-   the door lets her out. Out of the long dip to black (main.js dipTo, out 2) the camera is high and wide over the street at her door, the old
-   town in the light of the hour; it glides down in one long slow move, round and in, to her on the sidewalk turned along it toward the
-   nearest place, and ends where the follow camera will be (so the hand-over is no move at all). The tune's last chord as the picture comes
-   up (the street's own sounds rising under it as she's outdoors), the title and the street's name in and out, the bars easing away as the
-   keys come back. About 9 s. Any key after 1.5 s cuts it short */
-const TT_END = 9.0, TT = { on: false, t: 0, p: new THREE.Vector3(), a: new THREE.Vector3(), o: new THREE.Vector3(), cur: new THREE.Vector3(), title: 0, res: 0 };
+/* THE STREET (2026-12-29, the owner: "it zooms out, and it sorta says mikos life, then it zooms out even more, and you see sorta the city
+   skyline"): the first time the door lets her out. Up out of the long dip to black (main.js dipTo, out 2) close behind her on the sidewalk; the
+   lens draws back down the street with the title over it, then climbs straight up between the houses, tips up from the roofs and slides away
+   toward the river till all of downtown stands under the mountain. A short dark, and she's hers to run. The tune's last chord as the picture
+   comes up. About 11 s. Any key after 1.5 s cuts it short */
+const TT_END = 11.2, TT = { on: false, t: 0, p: new THREE.Vector3(), a: new THREE.Vector3(), o: new THREE.Vector3(), cur: new THREE.Vector3(), title: 0, res: 0 };
 function startTitle(n) {
   if (TT.on || S.indoor) return; const dy = APT.doorYaw || 0; TT.o.set(Math.sin(dy), 0, Math.cos(dy)); TT.a.set(Math.cos(dy), 0, -Math.sin(dy));/* (out of the door; along the sidewalk, as leaveHome turns her) */
   if (n && (n.x - dog.pos.x) * TT.a.x + (n.z - dog.pos.z) * TT.a.z < 0) TT.a.negate();/* (the way that leads toward the nearest place) */
-  dog.yaw = Math.atan2(TT.a.x, TT.a.z); dog.speed = 0; TT.p.copy(dog.pos); TT.on = true; TT.t = 0; TT.title = 0; TT.res = 0;
+  dog.yaw = Math.atan2(TT.a.x, TT.a.z); dog.speed = 0; TT.p.copy(dog.pos); TT.on = true; TT.t = 0; TT.title = 0; TT.res = 0; TT.dark = false;
   { let sn = ''; try { sn = streetAt(dog.pos.x, dog.pos.z) || ''; } catch (e) {} titleEl.querySelector('p').textContent = sn; }/* (under the title, where she is) */
   S.waking = true; S.camOut = titleCam; S.camOutTgt = TT.cur; B.add('obscene', 'waking');
-  S.keyGate = e => { if (e.code === 'Escape' || S.menuOpen || B.contains('menuon') || B.contains('pausemenu')) return false; if (TT.t > 1.5 && !e.repeat) TT.t = Math.max(TT.t, TT_END - 0.05); return true; };
+  S.keyGate = e => { if (e.code === 'Escape' || S.menuOpen || B.contains('menuon') || B.contains('pausemenu')) return false; if (TT.t > 1.5 && !e.repeat) TT.t = Math.max(TT.t, TT_END - 0.45); return true; };
 }
-addEventListener('pointerdown', e => { if (TT.on && TT.t > 1.5 && e.target === renderer.domElement) TT.t = Math.max(TT.t, TT_END - 0.05); });
+addEventListener('pointerdown', e => { if (TT.on && TT.t > 1.5 && e.target === renderer.domElement) TT.t = Math.max(TT.t, TT_END - 0.45); });
 const ttAt = (out, back, side, up) => out.copy(TT.p).addScaledVector(TT.a, back).addScaledVector(TT.o, side).setY(TT.p.y + up);
 const smoother = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * t * (t * (t * 6 - 15) + 10); };
-/* the move: (back along the sidewalk, out over the road, up) for the lens and its aim, from high and wide to the follow camera's own place.
-   The height comes down a little ahead of the swing in, so it reads as one glide down and round, not a slide */
-const TT_C0 = [-15, 4.5, 15], TT_C1 = [-2.3, 0.55, 1.05], TT_A0 = [7, 0.5, 0.2], TT_A1 = [5, 0, 0.55];
+/* the move: (back along the sidewalk, out over the road, up) from the follow camera's own place to a wide one down the street; then up by
+   TT_UP and out by TT_OUT, away from downtown (Place Ville Marie, the Mont-Royal behind it). The height runs well ahead of the slide, so the
+   lens is over the roofs before it leaves the street. Its aim turns from her to the far towers in one slow tilt */
+const TT_C1 = [-2.4, 0.62, 0.9], TT_C2 = [-13, 5.2, 4.6], TT_UP = 165, TT_OUT = 470, TT_D = new THREE.Vector3(-967, 0, 356), TT_M = new THREE.Matrix4(), TT_QA = new THREE.Quaternion(), TT_QB = new THREE.Quaternion(), TT_V = new THREE.Vector3(), TT_U = new THREE.Vector3(0, 1, 0);
 function titleCam(cam, dt) {
-  const e = smoother(0.3, TT_END, TT.t), ey = smoother(0.1, TT_END - 0.8, TT.t), L = (a, b, k) => a + (b - a) * k;
-  ttAt(cam.position, L(TT_C0[0], TT_C1[0], e), L(TT_C0[1], TT_C1[1], e), L(TT_C0[2], TT_C1[2], ey));
-  ttAt(TT.cur, L(TT_A0[0], TT_A1[0], e), L(TT_A0[1], TT_A1[1], e), L(TT_A0[2], TT_A1[2], e)); cam.lookAt(TT.cur); cam.fov = 44 + 12 * e; cam.updateProjectionMatrix();
+  const t = TT.t, e = smoother(0.4, 5.6, t), up = Math.pow(smoother(3.8, 9.4, t), 1.7), out = Math.pow(smoother(4.6, 11.4, t), 2.3), tilt = smoother(5.0, 9.9, t), L = (a, b, k) => a + (b - a) * k, c = cam.position;
+  ttAt(c, L(TT_C1[0], TT_C2[0], e), L(TT_C1[1], TT_C2[1], e), L(TT_C1[2], TT_C2[2], e));
+  const dx = TT_D.x - TT.p.x, dz = TT_D.z - TT.p.z, d = Math.hypot(dx, dz); c.x -= dx / d * TT_OUT * out; c.z -= dz / d * TT_OUT * out; c.y += TT_UP * up;
+  ttAt(TT.cur, L(1.2, 2.2, e), L(0.05, 0.3, e), L(0, 0.2, e)); TT_QA.setFromRotationMatrix(TT_M.lookAt(c, TT.cur, TT_U));
+  TT_V.set(TT_D.x, TT.p.y + 95, TT_D.z); TT_QB.setFromRotationMatrix(TT_M.lookAt(c, TT_V, TT_U)); cam.quaternion.copy(TT_QA).slerp(TT_QB, tilt);
+  cam.fov = 54 - 8 * tilt; cam.updateProjectionMatrix();
 }
+const ttDark = (v, s) => { blkEl.style.transition = `opacity ${s}s ease`; blkEl.style.opacity = v ? '1' : '0'; if (!v) setTimeout(() => { if (blkEl.style.opacity === '0') { blkEl.style.transition = ''; blkEl.style.opacity = ''; } }, s * 1000 + 60); };
 function stepTitle(dt) {
   if (B.contains('pausemenu') || B.contains('menuon')) return; TT.t += dt; dog.idleT = 0;
   if (!TT.res && TT.t > 2.2) { TT.res = 1; TH.resolve(); }/* (the picture coming up out of the black: the tune's last open chord) */
-  if (!TT.title && TT.t > 3.4) { TT.title = 1; titleEl.classList.add('on'); }
-  if (TT.title === 1 && TT.t > 6.9) { TT.title = 2; titleEl.classList.remove('on'); }
+  if (!TT.title && TT.t > 1.9) { TT.title = 1; titleEl.classList.add('on'); }
+  if (TT.title === 1 && TT.t > 5.1) { TT.title = 2; titleEl.classList.remove('on'); }
+  if (!TT.dark && TT.t > TT_END - 0.45) { TT.dark = true; ttDark(1, 0.4); titleEl.classList.remove('on'); }
   if (TT.t >= TT_END || S.indoor) endTitle();
 }
 function endTitle() {
   if (!TT.on) return; TT.on = false; titleEl.classList.remove('on'); if (!TT.res) { TT.res = 1; TH.resolve(); } S.waking = false; S.keyGate = null; B.remove('obscene', 'waking');
-  if (S.camOut === titleCam) { S.camOut = null; S.camOutTgt = null; try { window.__miko.setCam(dog.yaw + Math.PI, 0.28, 2.8); window.__miko.camFree(); } catch (e) {} S.camEase = 1.8; }/* (eased from the shot's last frame, main.js camEase: it used to cut to the follow camera, looking from 5 m down the street back to her) */
+  if (S.camOut === titleCam) { S.camOut = null; S.camOutTgt = null; try { window.__miko.setCam(dog.yaw + Math.PI, 0.28, 2.8); window.__miko.camFree(); } catch (e) {} S.camEase = 0; ttDark(0, 0.7); }/* (a cut in the dark: from over the river to right behind her) */
 }
 
 /* tests: the opening from any step, in the flat (after __miko.start(); closeMenu()), never touching a save by itself beyond miko.intro:
@@ -551,4 +590,4 @@ window.__mikoOpening = (s = 'wake') => {
   if (s === 'title') { if (!OB.on) begin('out'); if (!S.indoor) finish(true); return S.indoor ? 'now __miko.dbg.leaveHome()' : 'title'; }
   if (ORDER.includes(s)) { begin(s); return s; } return 'steps: ' + ORDER.join(' ') + ' reveal title';
 };
-window.__mikoTheme = TH;
+window.__mikoTheme = TH; window.__mikoOB = OB;

@@ -2,7 +2,7 @@
 //  MIKO — actors: Miko herself, the city's creatures, traffic, planes, effects
 // ============================================================================
 import {Q} from './quality.js';
-import {ev as tipEv,learn as tipLearn} from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
+import {FEEL} from './feel.js';import {ev as tipEv,learn as tipLearn} from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 import {barkTex,THREE,PI,TAU,R,RI,pick,chance,clamp,lerp,damp,smooth,angDiff,mat,V3,_c,S,scene,camera,viewWedge,inWedge,wedgeMoved,VIEW,
   SPH,SPH0,CYL,CYL6,BOX,CONE,geoFrom,Batch,matProps,matGlow,rimify,uTime,glowTex,petalTex,heartTex,blobTex,PSys,
   moveCircle,pushOut,groundAt,solidAt,addObb,queryCols,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat,NATU,WET_U} from './core.js';
@@ -308,13 +308,13 @@ export function updateDog(dt,t,inp){
   if(dog.mv&&(fl||dog.ride||dog.mv.indoor!==!!S.indoor))dog.mv=null;/* (out the door, aboard, up in the air: let go) */
   if(!dog.mv&&S.indoor&&!fl&&!dog.ride&&dog.grounded&&mag>0.05&&dog.speed>0.2&&Math.abs(angDiff(dog.yaw,Math.atan2(dx,dz)))<0.6)climbProbe();/* (the flat: up onto the sofa, off the bed, as she walks) */
   if(dog.mv){mvStep(dt);dog.jumpHeld=jump;}else{
-  let target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95)*(1-0.14*(dog.softK||0))*(1-0.5*clamp((Math.abs(dog.slope||0)-0.12)/0.2,0,1)):(run?9.2:sneak?1.05:3.4))*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
-  if(mag>0.05)dog.sitReq=false;
+  let target=fl?(mag>0.05?(run?26:12)*mag:0):mag>0.05?(S.indoor?(run?2.1:sneak?0.45:0.95)*(1-0.14*(dog.softK||0))*(1-0.5*clamp((Math.abs(dog.slope||0)-0.12)/0.2,0,1)):(run?9.2:sneak?1.05:3.4)*FEEL.pace)*mag:0;/* indoors: a slow amble round the flat (2026-11-28: slower again, about 70% of what it was) */
+  if(mag>0.05)dog.sitReq=false;const hv=FEEL.home();/* (2026-12-29, the owner: "heavy but steady" at home: a slower start, a longer stop, wide turns; feel.js) */
   if(sniff&&!fl)target=Math.min(target,(S.indoor?0.4:1.05)*mag);/* (2026-12-14, the owner: the sniff "jittery and buggy": nose down she walks on at a slow steady pace; it was a second damp to 0 fighting the walk's every frame, a pace that hung on the frame rate) */
-  dog.speed=damp(dog.speed,target*(dog.spdK||1),target>dog.speed?(run?3.2:5):dog.skate?1.1:7,dt);/* (2026-12-14, the owner: tools: on the board she glides to a stop) *//* (2026-12-13, the owner: inventory: dog.spdK, the skateboard's roll, tools/skateboard.js) */
+  dog.speed=damp(dog.speed,target*(dog.spdK||1),target>dog.speed?(hv?(run?1.7:2.3):run?3.2:5):dog.skate?1.1:hv?4.2:7,dt);/* (2026-12-14, the owner: tools: on the board she glides to a stop) *//* (2026-12-13, the owner: inventory: dog.spdK, the skateboard's roll, tools/skateboard.js) */
   /* turning (2026-12-05): a turn rate that builds up and settles (damped, at most 9 rad/s), never the whole angle's tenth in the first frame:
      a key pressed sideways no longer flicks her round */
-  {const tr=dog.speed>5?5:10,want=mag>0.05?clamp(angDiff(dog.yaw,Math.atan2(dx,dz))*tr,-9,9):0;dog.yawV=damp(dog.yawV||0,want,mag>0.05?22:40,dt);dog.yaw+=dog.yawV*dt;}
+  {const tr=hv?5.2:dog.speed>5?5:10,tm=hv?4.2:9,want=mag>0.05?clamp(angDiff(dog.yaw,Math.atan2(dx,dz))*tr,-tm,tm):0;dog.yawV=damp(dog.yawV||0,want,hv?(mag>0.05?9:14):mag>0.05?22:40,dt);dog.yaw+=dog.yawV*dt;}
   if(dog.sit>0.3)dog.speed=damp(dog.speed,0,10,dt);
   const vx=Math.sin(dog.yaw)*dog.speed*dt,vz=Math.cos(dog.yaw)*dog.speed*dt;const ox=dog.pos.x,oz=dog.pos.z;moveCircle(dog.pos,vx,vz,0.13,dog.pos.y);
   /* people are heavy and Miko light (2026-11-30): run into someone and she's pushed off round them and loses her pace, a hard knock bouncing

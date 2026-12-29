@@ -3,7 +3,7 @@
 //  table, make miko able to view it ... make it look like if a real little kid did it"): an open school cahier lying off to one end of the
 //  table, away from the candle, the drawing on its right page (kiddrawart.js paints it, in a worker), a worn pencil beside it and a few
 //  eraser crumbs. The pages keep their real colours through every pair, like the posters (core.js noFilt). X from near the table, a chair
-//  or the table top: the camera goes up over the book and looks down at the drawing (flatact.js startLook, its f[2] the height); C leaves.
+//  or the table top: the camera goes up over the book and looks down at the drawing (flatact.js startLook, its f[2] the height); X leaves.
 // ============================================================================
 import { THREE, noFilt } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

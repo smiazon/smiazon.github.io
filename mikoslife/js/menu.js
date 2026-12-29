@@ -18,7 +18,7 @@ import { loreText } from './discovery.js';/* (a found place's story, the same li
 import { glassesTitle, wear } from './glasses.js';
 import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
 import { STORY_VIEW } from './story.js';/* (2026-12-12: the Story page, chapters and what done means) */
-import { CTL_SETTINGS, bindHTML, bindInit, bindSide, shownKey, flyCaps, padOn, padLabel } from './controls.js';/* (2026-12-12: look speed, invert, run, subtitles, motion, contrast; the keys and the pad's buttons) */
+import { FPS_SETTING, LOOK_SETTING } from './feel.js'; import { CTL_SETTINGS, bindHTML, bindInit, bindSide, shownKey, flyCaps, padOn, padLabel } from './controls.js';/* (2026-12-12: look speed, invert, run, subtitles, motion, contrast; the keys and the pad's buttons) */
 import { GFX_SETTING } from './graphics.js';
 import { ALIVE_SETTING } from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Put invented additions on a separate "Alive" layer I can switch off.") */import { tipsOn, setTipsOn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* (2026-12-12: High, Balanced, Light) */
 
@@ -71,22 +71,28 @@ export const SETTINGS = [
   ...SND_SETTINGS,/* (2026-12-12: Master, Music and radio, Effects, Ambience: audio.js, kept in miko.mix) */
   GFX_SETTING,/* (2026-12-22: in three groups, Sound, Picture and Play; each h heads the rows after it) */
   { id: 'picture', name: 'Sharpness', key: '', vals: ['quality', 'balanced', 'fps'], lab: v => v === 'quality' ? 'Full' : v === 'fps' ? 'Low, smoother' : 'Medium'/* (never the Graphics row's Balanced) */, get: () => RES.key, set: v => { setRes(v); LS('miko.picture', v); } },
+  FPS_SETTING,/* (2026-12-29, the owner: "start at 30fps but have a switch to 60fps in settings": feel.js) */
   { id: 'grain', name: 'Film grain', key: 'G', vals: [false, true], lab: v => v ? 'On' : 'Off', get: () => { wxReady(); return !!S.grain; }, set: v => { wxReady(); S.grain = v; compMat.uniforms.grain.value = v ? 1 : 0; LS('miko.grain', v ? '1' : '0'); } },
   PEOPLE_SETTING,/* (2026-12-28, the owner: "can we have two versions? one with the current character npc, another one with more 16-32 and 64 bit looking bit character style": chars2d.js, pixel2d.js) */
   { id: 'fpv', name: 'Camera', key: 'U', vals: [false, true], lab: v => v ? "Miko's eyes" : 'Behind Miko', get: () => !!S.fpv, set: v => { S.fpv = v; LS('miko.fpv', v ? '1' : '0'); } },
   { id: 'hud', name: 'HUD', key: 'H', vals: ['auto', 'all', 'off'], lab: v => ({ auto: 'When needed', all: 'Always', off: 'Hidden' })[v], get: () => S.hud === false ? 'off' : S.hudAll ? 'all' : 'auto', set: v => { S.hud = v !== 'off'; if (S.hud) { S.hudAll = v === 'all'; LS('miko.hudAll', S.hudAll ? '1' : '0'); } document.body.classList.toggle('nohud', !S.hud); } },/* (2026-12-22: the mini map, the street's name and the quest's note come when they matter and rest while she walks: hud.js) */
   { id: 'tips', name: 'Tips', key: '', vals: [true, false], lab: v => v ? 'On' : 'Off', get: tipsOn, set: setTipsOn },/* (2026-12-13, the owner: learn-by-doing tips) a setting: kept by New game */
   ALIVE_SETTING,/* (Step 4 signals: the Alive layer, on or off, kept in miko.alive: a setting) */
-  ...CTL_SETTINGS,
+  ...CTL_SETTINGS.map(s => s.id === 'look' ? LOOK_SETTING : s),/* (2026-12-29, the owner: "have sensitivity bar control": feel.js) */
 ];
 const HEADS = { sound: 'Sound', graphics: 'Picture', fpv: 'Play' };
 export function stepSetting(id, d = 1) { const s = SETTINGS.find(q => q.id === id); if (!s) return; const n = s.vals.length, i = Math.max(0, s.vals.indexOf(s.get())); s.set(s.vals[s.stop ? Math.max(0, Math.min(n - 1, i + d)) : (i + d + n) % n]); }/* (stop: a level stops at its ends, no wrap from loud to silent) */
+/* (2026-12-29, the owner: "have sensitivity bar control") a bar can be taken by the mouse or a finger and slid: the levels and the sensitivity (their line: mainmenu.js inkSlide) */
+function slideBars(body) { if (body._slides) return; body._slides = true; let cur = null;
+  const to = e => { const r = cur.el.getBoundingClientRect(), V = cur.s.vals, k = Math.max(0, Math.min(1, ((e.clientX - r.left) / Math.max(1, r.width) - 0.04) / 0.92)), v = V[Math.round(k * (V.length - 1))]; if (v !== cur.s.get()) { cur.s.set(v); uiSnd('move'); paintSettings(body); } };
+  body.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('.islide'), row = el && el.closest('.set'), s = row && SETTINGS.find(q => q.id === row.dataset.set); if (!s) return; e.preventDefault(); cur = { el, s }; to(e); });
+  addEventListener('pointermove', e => { if (cur) to(e); }); for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => { cur = null; }); }
 function paintSettings(body) { body.querySelectorAll('.set').forEach(b => { const s = SETTINGS.find(q => q.id === b.dataset.set), v = s.get();
   b.querySelector('.val b').textContent = s.lab(v); const sw = b.querySelector('.sw'); if (sw) sw.classList.toggle('on', !!v); b.setAttribute('aria-label', `${s.name}: ${s.lab(v)}`); }); }
 
 // ---------------------------------------------------------------- the views (each one: a title, a line under it, a body)
 /* Controls: every key as it is, by where it works (2026-11-28 audit). One key, one meaning where it can: X does the thing in front
-   of Miko, Enter confirms in a list, C leaves a moment (the TV, a ride, a painting, the piano...), Esc is the menu and backs out of a page */
+   of Miko and, in the flat, leaves it again (C is its main action there: the TV on and off), Enter confirms in a list, C leaves a moment out in town (a ride, the telescope), Esc is the menu and backs out of a page */
 /* (2026-12-22: the rows above it already list walk, run, use, bark, the bag... each with its key; this list only holds what they don't) */
 /* (under a thumb: the gestures first, no button names it already shows) */
 const TOUCH_KEYS = `<div class="keys tk">${[['Left side', 'walk, push further to run'], ['Right side', 'look around'], ['Pinch', 'camera nearer, further'], ['Mini map', 'open the map'], ['More', 'glasses, radio, home, tool in hand']].map(([k, v]) => `<b>${k}</b><span>${v}</span>`).join('')}</div>`;
@@ -94,7 +100,7 @@ const KEYS = [
   ['Also', [['↑ ↓ ← →', 'walk'], ['+ · −', 'camera nearer · further'], ['L', 'telescope'], ['N', 'sound'], ['G', 'film grain, hands empty'], ['H', 'hide HUD'], ['.', 'drawn or pixel characters'], ['ESC', 'menu · back'], ['SIT', 'hold to fly', () => S.canFly || S.dev]]],
   ['Tools', [['SPACE + A … K', 'recorder'], ['A … K', 'pocket synth']]],/* (2026-12-13, the owner: inventory.js) */
   ['Glasses and radio', [['← → · ENTER', 'choose a pair'], ['P', 'next pair'], ['SHIFT + P', 'flip a look'], ['R', 'radio'], ['1 · 2 · 3', 'stations'], ['0', 'radio off'], ['+ · −', 'radio volume']]],
-  ['At home', [['C', 'watch TV · leave'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['X', 'full screen'], ['F', 'full screen, glass'], ['ENTER', 'play, on Limitless'], ['F1', 'a game\'s menu'], ['ESC', 'back']]],
+  ['At home', [['X', 'watch TV · leave'], ['C', 'TV on · off'], ['← →', 'channel'], ['↑ ↓', 'TV volume'], ['F', 'full screen'], ['ENTER', 'turn on Limitless'], ['O', 'menu, in its games'], ['ESC', 'hold to turn it off']]],
   ['Map', [['ENTER', 'waypoint'], ['+ · −', 'zoom'], ['0', 'Miko'], ['B', 'sound map']]],
 ];
 const chips = k => k.split(' · ').map(x => `<span>${x.split(' + ').map(y => `<kbd data-k="${y}">${shownKey(y)}</kbd>`).join('')}</span>`).join('');/* (a key you changed shows as yours) *//* (' · ' between choices, ' + ' held together) */
@@ -123,7 +129,7 @@ export const VIEWS = {
     init: body => { body.querySelectorAll('figure').forEach(f => f.onclick = () => openPhoto(+f.dataset.i, () => refill(body))); } },
   settings: { title: 'Settings', sub: () => '',
     html: () => `<div class="sets">${SETTINGS.filter(s => !s.when || s.when()).map(s => `${HEADS[s.id] ? `<h3>${HEADS[s.id]}</h3>` : ''}<button class="set" data-nav data-set="${s.id}"><span class="nm">${s.name}</span><span class="val">${s.vals.length === 2 ? '<span class="sw"></span>' : '<i class="ar">‹</i>'}<b></b>${s.vals.length === 2 ? '' : '<i class="ar">›</i>'}</span></button>`).join('')}</div>`,
-    init: body => { body.querySelectorAll('.set').forEach(b => b.onclick = e => { const ar = e && e.target.closest && e.target.closest('.ar'); stepSetting(b.dataset.set, ar && ar.textContent === '‹' ? -1 : 1); paintSettings(body); });/* (the ‹ arrow by mouse: one step down) */ paintSettings(body); },
+    init: body => { body.querySelectorAll('.set').forEach(b => b.onclick = e => { if (e && e.target.closest && e.target.closest('.islide')) return; const ar = e && e.target.closest && e.target.closest('.ar'); stepSetting(b.dataset.set, ar && ar.textContent === '‹' ? -1 : 1); paintSettings(body); });/* (the ‹ arrow by mouse: one step down) */ paintSettings(body); slideBars(body); },
     side: (body, item, d) => { if (item && item.dataset.set) { stepSetting(item.dataset.set, d); paintSettings(body); return true; } return false; } },
   keys: { title: 'Controls', sub: () => '',/* (first the actions, each with its key and its pad button: Enter or a click to change one, left and right for which) */
     init: bindInit, side: bindSide,
@@ -352,7 +358,7 @@ function turnTab(d) { const i = CARNET.findIndex(q => q[0] === M.view); if (i < 
 function back() { M.view = null; el.classList.remove('insub'); paintRoot(); uiSnd('back'); }
 function act(t) {
   if (t === 'resume') return toggleMenu(false);
-  if (t === 'title') { toggleMenu(false); if (window.__mikoMenu) window.__mikoMenu(); return; }
+  if (t === 'title') { if (!titleTwice()) return; toggleMenu(false); if (window.__mikoMenu) window.__mikoMenu(); return; }
   if (t === 'stuck') { toggleMenu(false); if (window.__mikoUnstick) window.__mikoUnstick(); return; }/* (main.js: to the street she's on, or just inside the flat's door) */
   if (t === 'credits') { toggleMenu(false); return playCredits(); }
   if (t === 'map') { toggleMenu(false);/* main.js owns the map: hand it the M key (and its release, so no key stays "held") */
@@ -361,6 +367,15 @@ function act(t) {
   if (VIEWS[t]) openView(t);
 }
 el.querySelectorAll('nav .mk-item').forEach(b => b.onclick = () => { RN.i = RN.items().indexOf(b); act(b.dataset.t); });
+/* (2026-12-29, the owner: "in the main menu i want double click for important buttons like new game or resume game, and main menu") Main menu takes two
+   presses: the first and she sets a paw down beside the word, the second and she is off. Left alone, or on another line, she takes it back
+   (mainmenu.js arm does the same there; the look: index.html <style id="twopaws">) */
+export const PAWS = `<i class="paws" aria-hidden="true">${[1, 2].map(k => `<i class="p${k}"><svg viewBox="0 0 40 40"><path d="M20.4 18.6C25.6 18.3 30.6 23.4 31 28.6C31.3 32.9 27.2 34.3 23.6 32.9C21.2 32 19.2 31.9 16.8 32.8C13.1 34.2 9.3 32.6 9.6 28.4C10 23 15.1 18.9 20.4 18.6ZM6.6 14.2C9.2 13.1 11.9 15.4 12.6 18.4C13.2 21.1 12.1 23.5 9.8 23.7C7.2 23.9 5 21.4 4.7 18.6C4.5 16.5 5.1 14.8 6.6 14.2ZM14.6 5.6C17.3 5.1 19.3 7.9 19.5 11.3C19.6 14.4 18.4 16.9 16 17C13.3 17.1 11.5 14.3 11.4 11.1C11.4 8.2 12.6 6 14.6 5.6ZM25.3 5.4C27.6 5.6 28.9 8 28.7 11C28.5 14.2 26.8 16.9 24.3 16.7C21.9 16.5 20.9 14 21.1 11C21.4 7.8 23 5.2 25.3 5.4ZM34 14.4C35.7 15 36 17 35.5 19.2C34.8 22 32.8 24.1 30.4 23.7C28.2 23.3 27.5 21 28.2 18.4C29 15.5 31.5 13.5 34 14.4Z"/></svg></i>`).join('')}</i>`;
+const TT = { b: el.querySelector('nav .mk-item[data-t=title]'), on: 0 }; TT.b.querySelector('span').insertAdjacentHTML('beforeend', PAWS);
+function titleOff() { clearTimeout(TT.on); TT.on = 0; TT.b.classList.remove('armed', 'gone'); }
+function titleTwice() { if (TT.on) { clearTimeout(TT.on); TT.on = 0; TT.b.classList.add('gone'); setTimeout(titleOff, 500); return true; } uiSnd('move'); TT.b.classList.remove('gone'); TT.b.classList.add('armed'); TT.on = setTimeout(titleOff, 2600); return false; }
+{ const p0 = RN.paint; RN.paint = s => { p0(s); if (TT.on && RN.cur() !== TT.b) titleOff(); }; }
+addEventListener('keydown', e => { if (M.open && !M.view && e.repeat && (e.code === 'Enter' || e.code === 'Space') && RN.cur() === TT.b) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);/* (a key held down is one press) */
 $('.back').onclick = back;
 $('.scrim').onclick = () => toggleMenu(false);
 

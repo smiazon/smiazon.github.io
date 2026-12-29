@@ -331,7 +331,7 @@ function cafe(dt){const C=AUDIT.CUPS;if(!WOW.cafe||!C||!C.length){if(CAFE.im)CAF
   const puff=(x,y,z)=>A.spawn({type:'steam',x:x+R(-0.01,0.01),y,z:z+R(-0.01,0.01),vx:R(-0.03,0.03),vy:R(0.12,0.22),vz:R(-0.03,0.03),life:R(1.2,2),t:0,s:R(0.05,0.08)});
   for(const c of C){if(Math.abs(c[0]-cx)>18||Math.abs(c[1]-cz)>18)continue;if(Math.random()<0.5)puff(c[0],c[3]+0.08,c[1]);}
   for(const c of AUDIT.CUPS2||[]){if(Math.abs(c[0]-cx)>18||Math.abs(c[1]-cz)>18)continue;if(Math.random()<0.4)puff(c[0],c[2]+0.02,c[1]);}}/* (and the cups the event terraces set out themselves, events.js) */
-const BOWL={list:null,pr:null,dr:null};
+const BOWL={list:null,pr:null,dr:null};window.__mikoBowls=BOWL;
 function bowlsBuild(){BOWL.list=[];const L=AUDIT.FACADES;if(!L)return;const used=new Set();
   for(const [px,pz] of [[243,-150],[226,-372]]){let best=null,bd=60;for(const F of L){if(!F.biz||used.has(F))continue;const d=Math.hypot(F.mx-px,F.mz-pz);if(d>=bd)continue;for(const bz of F.biz){if(bz.cat!=='cafe'&&bz.cat!=='shop')continue;const s=bizS(bz),w=bizW(bz),u=s+w/2-0.45;if(u>F.len-0.4)continue;
       const x=F.ax+F.tx*u+F.nx*0.75,z=F.az+F.tz*u+F.nz*0.75;if(maskAt(x,z)!==M.WALK)continue;best={F,x,z};bd=d;break;}}/* (clear of the shopfront, which stands up to ~0.6 m out from the mapped wall) */

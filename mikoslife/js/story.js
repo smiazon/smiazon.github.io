@@ -106,7 +106,7 @@ function put(b, clip, dt, rate, x, y, z, yaw, k = 1, pitch = 0, roll = 0) {
   if (!b || !b.ready) return; b.play(clip, dt, rate); b.vcap = VCAP; if (b.fl) b.fl.flags = k >= 1 ? 0 : 8 + 16 * clamp(Math.round(k * 15), 1, 15);
   if (k <= 0.02) { b.hide(); return; } b.show(x, y, z, yaw, camera.position.distanceTo(_cp.set(x, y, z)), pitch, roll); if (b.fl) b.fl.flags = k >= 1 ? 0 : 8 + 16 * clamp(Math.round(k * 15), 1, 15); }
 const _cp = new THREE.Vector3();
-const hideBoth = () => { for (const k in P) if (P[k]) { P[k].hide(); if (P[k].fl) P[k].fl.flags = 0; P[k].pull = 0; P[k].lookAt = null; P[k].mood = undefined; } blanket(false); };/* (the ending's staging off them: a memory sees them plain) */
+const hideBoth = () => { for (const k in P) if (P[k]) { P[k].hide(); P[k].noLegs = false; if (P[k].fl) P[k].fl.flags = 0; P[k].pull = 0; P[k].lookAt = null; P[k].mood = undefined; } blanket(false); };/* (the ending's staging off them: a memory sees them plain) */
 const STRIDE = { walk: 1.3, run: 2.6 };
 
 // ---------------------------------------------------------------- a memory at a find
@@ -280,9 +280,9 @@ function endStep(dt) {
    head up on the far arm (80 degrees over), under the blanket */
 const headAt = w => w === 'Mark' ? W(SP.mark[0], 1.25, SP.mark[1]) : W(SP.emily[0] - 0.05, SP.emily[2] + 0.2, SP.emily[1] + 1.05);
 function seat(dt, clip) { VCAP = 1; const a = SP.mark, b = SP.emily, pa = W(a[0], 0, a[1]), pb = W(b[0], b[2], b[1]), y = yawL(a[0], a[1], -1, 0);
-  P.Mark.pull = 0.36; put(P.Mark, clip('Mark'), dt, 1, pa.x, pa.y, pa.z, y + 0.08);
+  P.Mark.pull = 0.9;/* (0.36 left his far leg inside the sofa) */ put(P.Mark, clip('Mark'), dt, 1, pa.x, pa.y, pa.z, y + 0.08);
   const o = W(b[0], 0, b[1]), hv = W(b[0], 0, b[1] + 1); const lx = Math.cos(y), lz = -Math.sin(y), r = -(lx * (hv.x - o.x) + lz * (hv.z - o.z)) > 0 ? 1.47 : -1.47;
-  P.Emily.pull = 0.2; put(P.Emily, clip('Emily'), dt, 1, pb.x, pb.y, pb.z, y, 1, 0, r); blanket(true); VCAP = undefined; P.Mark.vcap = P.Emily.vcap = undefined; }
+  P.Emily.noLegs = true;/* (2026-12-29) */ P.Emily.pull = 0.2; put(P.Emily, clip('Emily'), dt, 1, pb.x, pb.y, pb.z, y, 1, 0, r); blanket(true); VCAP = undefined; P.Mark.vcap = P.Emily.vcap = undefined; }
 /* the blanket over her: a soft knit, flat-shaded, draped from the back cushion over her to the seat's front edge and a little down it; one mesh, kept */
 let BLK = null;
 function blanket(on) { if (!on) { if (BLK) BLK.visible = false; return; } if (!APT.group) return;
@@ -321,7 +321,7 @@ function endFinish() { hallBack();
   if (!END.on) return; END.on = false; if (THM.themeOn()) THM.resolve(); hush(); holdUp(); S.doorWant = undefined; if (S.camOverride === endCam) S.camOverride = null; S.keyGate = null; S.cine = false;
   B.remove('storyend'); endEl.classList.remove('in'); const cr = endEl.querySelector('.cr'); cr.classList.remove('on'); delete cr.dataset.k; veil(0); setTimeout(() => { if (!END.on) endEl.classList.remove('on'); }, 900);
   if (!END.climbed || !END.crept) { const s = SP.mikoSeat; placeMiko(s[0], s[2], s[0] - 1, s[2], s[1]); END.climbed = END.crept = true; }/* (skipped: she's up there anyway) */
-  dog.crawl = 0; for (const k in P) if (P[k]) { P[k].pull = 0; P[k].lookAt = null; P[k].mood = undefined; } blanket(false);/* (home life, homelife.js, may take them on from here: the couch's staging off them; the dozing below puts it back) */
+  dog.crawl = 0; for (const k in P) if (P[k]) { P[k].noLegs = false; P[k].pull = 0; P[k].lookAt = null; P[k].mood = undefined; } blanket(false);/* (home life, homelife.js, may take them on from here: the couch's staging off them; the dozing below puts it back) */
   END.after = true; END.afterAt = dog.pos.clone(); dog.curlWant = true;
   try { window.__miko.setCam(dog.yaw, 0.5, 2.6); window.__miko.camFree(); } catch (e) {} S.camEase = 1.6;/* (out in the room, a little above them, looking back at the couch: the three of them together. Behind her the wall is a hand away and the lens sat between their heads) */
   if (!END.replay) { const s = story(); s.end = Date.now(); s.ch = 5; saveProgress(); }
@@ -360,4 +360,6 @@ export const STORY_VIEW = { title: 'Story', sub: () => '',
       + (seen ? `<h3>The end</h3><div class="sets"><button class="set" data-nav data-replay><span class="nm">Watch the ending</span></button></div>` : ''); },
   init: (body, close) => { const b = body.querySelector('[data-replay]'); if (b) b.onclick = () => { if (close) close(); setTimeout(replayEnding, 350); }; const k = body.querySelector('[data-book]'); if (k) k.onclick = () => { if (close) close(); setTimeout(() => openBook(), 350); }; } };
 
+/* for the opening's film (homecoming.js, 2026-12-29): the couch as the ending has it, the blanket, a place for Miko, the ring that fills while a key is held to skip */
+export const COUCH = { seat, blanket, headAt, placeMiko, SP, W, yawL, holdDown, holdUp, holdStep, person, ready: peopleReady };
 window.__mikoStory = { MEM, END, P, story, playMemory, startEnding, replayEnding, chapterNow, chapterCard, MEMORIES, ENDING, SP };/* (tests) */

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#04050a"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22%23e8b664%22/%3E%3C/svg%3E">
+<script>/* ?mute: a page that never makes a sound (tests). Everything runs as usual into a gain of nothing; the saved sound setting is not touched */if(/[?&]mute(&|$)/.test(location.search))try{const D=Object.getOwnPropertyDescriptor(BaseAudioContext.prototype,'destination'),W=new WeakMap(),C=AudioNode.prototype.connect;Object.defineProperty(BaseAudioContext.prototype,'destination',{configurable:true,get(){const r=D.get.call(this);if(!(this instanceof AudioContext))return r;let g=W.get(this);if(!g){g=this.createGain();g.gain.value=0;C.call(g,r);W.set(this,g);}return g;}});const P=HTMLMediaElement.prototype,M=Object.getOwnPropertyDescriptor(P,'muted'),pl=P.play;Object.defineProperty(P,'muted',{configurable:true,get(){return M.get.call(this);},set(){M.set.call(this,true);}});P.play=function(){M.set.call(this,true);return pl.call(this);};}catch(e){}</script>
 <script>/* touch-first device: the touch layout from the first frame (js/quality.js decides the same way; ?touch=1|0 overrides) */try{const t=new URLSearchParams(location.search).get('touch');if(t==='1'||(t!=='0'&&matchMedia('(pointer: coarse)').matches))document.documentElement.classList.add('touch');}catch(e){}</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Miko's Life</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -517,12 +518,6 @@ body.titledone #loading::before{background:linear-gradient(90deg,rgba(4,6,14,.9)
 #mainmenu nav button{padding-left:48px!important;grid-template-columns:auto auto 1fr!important;justify-items:start}
 #mainmenu nav button::before{display:none!important}
 #mainmenu nav button small{grid-column:1/-1!important;justify-self:stretch}
-#mainmenu nav .miko{position:absolute;left:0;top:0;width:38px;height:21px;fill:none;stroke:var(--mk-gold);stroke-width:4.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible;pointer-events:none;opacity:0;transition:transform .42s cubic-bezier(.3,.8,.3,1),opacity .4s;filter:drop-shadow(0 0 5px rgba(232,182,100,.45))}
-#mainmenu.miko-in nav .miko{opacity:1}
-#mainmenu nav .miko path{transform-origin:50% 60%}
-#mainmenu nav .miko.trot path{animation:mkTrot .26s ease-in-out 2}
-#mainmenu.chosen nav .miko path{animation:mkTrot .3s ease-in-out infinite}
-@keyframes mkTrot{0%,100%{transform:none}50%{transform:translate(4px,-7px) rotate(-4deg)}}
 #mainmenu nav button em{display:inline-block!important;grid-column:2;align-self:center;margin-left:14px;opacity:0;transform:translateX(-4px);transition:opacity .2s,transform .25s var(--mk-ease)}
 #mainmenu nav button em::before{content:'↵';display:inline-block;min-width:1.9em;box-sizing:border-box;padding:.3em .45em .16em;font:600 10px/1.3 var(--mk-caps);text-align:center;color:var(--mk-gold);border:1px solid rgba(232,182,100,.5);border-radius:2px;background:rgba(243,234,216,.06)}
 #mainmenu nav button.sel em{opacity:1;transform:none}
@@ -1209,7 +1204,6 @@ body.playing #minimap.on{opacity:1!important}
 #mainmenu nav button.sel,#mainmenu nav button:focus-visible{color:var(--ek-ink)!important;font-style:italic!important;background:transparent!important}
 #mainmenu nav button small{font:italic 400 14px/1.3 var(--ek-serif)!important;color:var(--ek-ink-3)!important}
 #mainmenu nav button.sel small{color:var(--ek-ink-2)!important}
-#mainmenu nav .miko{stroke:var(--ek-acc)!important;filter:none!important}
 #mainmenu .confirm{font:italic 400 16px/1.4 var(--ek-serif)!important;color:var(--ek-acc)!important}
 #mainmenu .snd,#mainmenu .foot{font:italic 400 14px var(--ek-serif)!important;color:var(--ek-ink-3)!important;letter-spacing:0!important;text-transform:none!important}
 #mainmenu .foot{right:auto!important;width:min(calc(100vw - 40px),calc(400px))}
@@ -1609,12 +1603,14 @@ html:root body.areaon #area::after{animation:uiDrawC .6s .3s var(--ui-out) forwa
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="mkwob" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence id="mkwobT" type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter><filter id="mkink" x="-4%" y="-15%" width="108%" height="130%"><feTurbulence id="mkinkT" type="fractalNoise" baseFrequency="0.022" numOctaves="1" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.5"/></filter></svg>
 <script>/* the prompts' pencil line boils a little (8 a second, like the focus line), and their words are cut to the few that matter: "X - read note" */
-(()=>{const T=document.getElementById('mkwobT'),I=document.getElementById('mkinkT'),H=document.documentElement,RM=matchMedia('(prefers-reduced-motion: reduce)');let k=1;setInterval(()=>{if(document.hidden||RM.matches)return;k=k%6+1;T&&T.setAttribute('seed',k);I&&I.setAttribute('seed',(k*5)%7+1);turn(k%3);},125);
+(()=>{const T=document.getElementById('mkwobT'),I=document.getElementById('mkinkT'),H=document.documentElement,RM=matchMedia('(prefers-reduced-motion: reduce)');let k=1;setInterval(()=>{if(document.hidden||RM.matches)return;const b=document.body.classList;if(b.contains('menuon')&&!b.contains('mkloaded'))return;/* (2026-12-29: the menu's lines lie still while the town is being built, so the pointer and the keys have the time) */k=k%6+1;T&&T.setAttribute('seed',k);I&&I.setAttribute('seed',(k*5)%7+1);turn(k%3);},125);
 /* (2026-12-27) in the street only what is up is redrawn, each with the hand on its own box: turning the whole page's hand made the browser work out every
    element's look again, 4 ms and more, eight times a second. The menus (the game rests under them) still turn all at once */
 const HUD=['hudstack','minimap','street','area','qtrack','qcall','qtalk','qcard','qgift','qprompt','achtoast','petcard','mapzbtn'],OPEN=['specs','radio','invbag','map','metro','mkphoto','smiphone','credits'],on=new Set();
-function turn(n){const c='mkb'+n,b=document.body.classList;if(!b.contains('playing')||b.contains('pausemenu')||b.contains('menuon')||b.contains('celebrating')){for(const e of on)e.classList.remove('mkb0','mkb1','mkb2');on.clear();H.classList.remove('mkb0','mkb1','mkb2');H.classList.add(c);return;}
-  const put=e=>{if(e.classList.contains(c))return;e.classList.remove('mkb0','mkb1','mkb2');e.classList.add(c);on.add(e);};
+function turn(n){const c='mkb'+n,b=document.body.classList;const put=e=>{if(e.classList.contains(c))return;e.classList.remove('mkb0','mkb1','mkb2');e.classList.add(c);on.add(e);};
+  /* (2026-12-29) the start screen and the main menu cover the page: only they turn, 0.6 ms where the whole page took 9 */
+  if(b.contains('menuon')||!b.contains('playing')){for(const e of on)if(e.id!=='mainmenu'&&e.id!=='mkphoto'&&e.id!=='loading'){e.classList.remove('mkb0','mkb1','mkb2');on.delete(e);}H.classList.remove('mkb0','mkb1','mkb2');for(const id of b.contains('menuon')?['mainmenu','mkphoto']:['loading']){const e=document.getElementById(id);if(e)put(e);}return;}
+  if(b.contains('pausemenu')||b.contains('celebrating')){for(const e of on)e.classList.remove('mkb0','mkb1','mkb2');on.clear();H.classList.remove('mkb0','mkb1','mkb2');H.classList.add(c);return;}
   for(const id of HUD){const e=document.getElementById(id);if(e)put(e);}
   for(const id of OPEN){const e=document.getElementById(id);if(e&&(e.classList.contains('open')||e.classList.contains('on')||id==='smiphone'||id==='mkphoto'))put(e);}
   for(const e of document.querySelectorAll('.qframe,.qmeter'))put(e);}/* (the words boil too: #mkink; reduced motion keeps both still) */
@@ -1636,7 +1632,7 @@ html:root body #mainmenu.bw,html:root body #mainmenu.bw .mk-brand{color:var(--pi
 html:root body #mainmenu.bw::before{display:none!important}
 html:root body #mainmenu.bw .shade{inset:0!important;width:auto!important;right:0!important;box-shadow:none!important;background:transparent!important}
 html:root body #mainmenu.bw .shade::before,html:root body #mainmenu.bw .shade::after,html:root body #mainmenu.bw .vig{display:none!important}
-html:root body #mainmenu.bw .mk-brand{position:absolute!important;inset:0 auto 0 0!important;top:0!important;bottom:0!important;width:100vw!important;max-width:none!important;box-sizing:border-box;padding:max(6vh,24px) 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;filter:none!important;transition:width .55s cubic-bezier(.3,.7,.2,1),opacity .6s ease!important}
+html:root body #mainmenu.bw .mk-brand{position:absolute!important;inset:0 auto 0 0!important;top:0!important;bottom:0!important;width:100vw!important;max-width:none!important;box-sizing:border-box;padding:max(6vh,24px) 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;filter:none!important;transition:transform .55s cubic-bezier(.3,.7,.2,1),opacity .6s ease!important}/* (2026-12-29: everything that moves here moves by transform or opacity) */
 html:root body #mainmenu.bw .uline,html:root body #mainmenu.bw .carnet{display:none!important}
 /* the title, pressed */
 html:root body #mainmenu.bw .bwt{position:relative;display:inline-block;padding:0 .1em;animation:uiRise .7s var(--ui-out) backwards}
@@ -1653,16 +1649,16 @@ html:root body #mainmenu.bw nav button.lead{font-size:21px!important;padding:7px
 html:root body #mainmenu.bw nav button.sel{color:var(--pp)!important;text-shadow:none!important;font-style:normal!important}
 html:root body #mainmenu.bw nav button:focus-visible{outline:1px solid rgba(29,27,24,.4)!important;outline-offset:2px}
 html:root body #mainmenu.bw nav button small{display:block;position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-46%);margin:0!important;max-width:34vw;/* (2026-12-26, the owner: the place "on the right of continue") */font:italic 400 15px/1.2 var(--bw-caps)!important;letter-spacing:.03em!important;text-transform:none!important;color:var(--pi2)!important;text-shadow:0 1px 0 rgba(255,255,255,.6)}
-html:root body #mainmenu.bw nav button em,html:root body #mainmenu.bw nav .miko,html:root body #mainmenu.bw nav .mkmark{display:none!important}
+html:root body #mainmenu.bw nav button em{display:none!important}
 html:root body #mainmenu.bw nav .sep{height:8px!important}html:root body #mainmenu.bw nav .sep::after{display:none!important}
 /* the chosen word's blot of ink */
-html:root body #mainmenu.bw .bwsel{position:absolute;left:0;top:0;z-index:0;pointer-events:none;opacity:0;transform-origin:50% 50%;transition:transform .38s cubic-bezier(.3,.8,.3,1),width .38s cubic-bezier(.3,.8,.3,1),height .38s,opacity .3s}
+html:root body #mainmenu.bw .bwsel{position:absolute;left:0;top:0;width:264px;height:48px;z-index:0;pointer-events:none;opacity:0;transform-origin:50% 50%;will-change:transform;transition:transform .38s cubic-bezier(.3,.8,.3,1),opacity .3s}
 html:root body #mainmenu.bw .bwsel.on{opacity:1}
 html:root body #mainmenu.bw .bwsel svg{display:block;width:100%;height:100%;overflow:visible}
 html:root body #mainmenu.bw .bwsel path{fill:var(--pi)}
-html:root body #mainmenu.bw .confirm{margin:16px auto 0!important;width:auto!important;text-align:center;font:italic 400 18px/1.3 var(--bw-caps)!important;color:var(--pi)!important;text-shadow:none!important}
+html:root body #mainmenu.bw .confirm{margin:16px auto 0!important;min-height:24px;width:auto!important;text-align:center;font:italic 400 18px/1.3 var(--bw-caps)!important;color:var(--pi)!important;text-shadow:none!important}
 html:root body #mainmenu.bw .wake{margin:14px auto 0!important;width:120px}
-html:root body #mainmenu.bw .wake b{height:1px;background:rgba(29,27,24,.45)!important}
+html:root body #mainmenu.bw .wake b{width:100%;height:1px;transform:scaleX(0);transform-origin:0 50%;transition:transform .5s;background:rgba(29,27,24,.45)!important}
 /* the corners: the sound switch, the studio, the version */
 html:root body #mainmenu.bw .foot{left:var(--sa-l)!important;right:auto!important;bottom:var(--sa-b)!important;width:auto!important;filter:none!important;transition:opacity .5s}
 html:root body #mainmenu.bw .snd{font:500 13px/1 var(--bw-caps)!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:var(--pi2)!important;text-shadow:none!important;border:0!important;padding:6px 0!important}
@@ -1674,9 +1670,10 @@ html:root body #mainmenu.bw.incard .ver{opacity:0}
 /* chosen: the menu lifts off the page, the loading line takes it (js/menustage.js) */
 html:root body #mainmenu.bw.chosen .mk-brand,html:root body #mainmenu.bw.chosen .foot,html:root body #mainmenu.bw.chosen .sig,html:root body #mainmenu.bw.chosen .ver{opacity:0!important;pointer-events:none}
 /* a page (Carnet, Settings...) on its own sheet, the menu stepping left */
-html:root body #mainmenu.bw .card{background:var(--ek-grain),#f7f3eb!important;box-shadow:0 1px 2px rgba(29,27,24,.14),0 14px 36px rgba(80,62,34,.12)!important}
+html:root body #mainmenu.bw .card{background:var(--ek-grain),#f7f3eb!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 1px 2px rgba(29,27,24,.14),0 14px 36px rgba(80,62,34,.12)!important}
+html:root body #mainmenu.bw:not(.incard) .card{visibility:hidden;transition:opacity var(--ui-q) var(--ui-out),visibility 0s var(--ui-q)!important}
 html:root body #mainmenu.bw .bwt h1{transition:transform .55s cubic-bezier(.3,.7,.2,1)}
-@media (min-width:981px){html:root body #mainmenu.bw.incard .mk-brand{width:50vw!important}html:root body #mainmenu.bw.incard .bwt h1{transform:scale(.8)}
+@media (min-width:981px){html:root body #mainmenu.bw.incard .mk-brand{transform:translateX(-25vw)}html:root body #mainmenu.bw.incard .bwt h1{transform:scale(.8)}
   html:root body #mainmenu.bw .card{left:52vw!important;right:var(--sa-r)!important;top:max(8vh,40px)!important;bottom:max(8vh,48px)!important}
   html:root body #mainmenu.bw[data-card=settings] .card,html:root body #mainmenu.bw[data-card=keys] .card{bottom:auto!important;max-height:calc(100vh - 2 * max(8vh,44px))}}
 /* a tall or narrow window: the menu a little higher */
@@ -1727,6 +1724,24 @@ html:root body #loading #loadbar{background:rgba(246,240,227,.6)!important;opaci
 /* the cut (2026-12-14, the owner: "the intro video and audio should stop instantly when we change to the main menu"): at the first key
    the film's title and words go at once, under the page that is already there */
 html:root body.mstageon #loading :is(.ttl,.ldhint,.place,.ld){opacity:0!important;transition:none!important;animation:none!important}
+</style>
+<style id="twopaws">
+/* the lines that ask twice (2026-12-29, the owner: "double click for important buttons ... make it like small, then larger or something tiny and clever and cute and
+   pretty but not loud"): the word gives a little, then stands a touch taller, and a paw print comes down beside it, walking toward it; the second press
+   puts the next paw down (js/mainmenu.js arm, js/menu.js Main menu). Transforms and opacity only */
+html:root body #mainmenu.bw nav button{touch-action:manipulation}
+html:root body #mainmenu.bw nav button .w{display:inline-block}
+html:root body #mainmenu.bw nav button .w,html:root body #mainmenu.bw .bwsel svg,html:root body #menu nav .mk-item[data-t=title] span{transition:transform .24s cubic-bezier(.3,.7,.2,1)}
+html:root body #mainmenu.bw nav.armed button.sel .w,html:root body #mainmenu.bw nav.armed .bwsel svg,html:root body #menu nav .mk-item.armed[data-t=title] span{transform:scale(1.055);transition:none;animation:pawGive .38s cubic-bezier(.3,.7,.3,1)}
+@keyframes pawGive{0%{transform:scale(1)}34%{transform:scale(.95)}}
+.paws{position:absolute;left:0;top:0;width:44px;height:26px;pointer-events:none;z-index:1}
+.paws>i{position:absolute;left:0;top:9px;width:18px;height:18px;opacity:0;transform:scale(1.3);transition:opacity .3s,transform .3s}
+.paws>.p2{left:22px;top:0}
+.paws svg{display:block;width:100%;height:100%;transform:rotate(79deg);fill:#1d1b18}.paws>.p2 svg{transform:rotate(97deg)}
+:is(nav,.mk-item).armed .paws>.p1,:is(nav,.mk-item).gone .paws>i{opacity:.86;transform:none;transition:opacity .12s .07s,transform .2s .07s cubic-bezier(.2,.8,.3,1)}
+:is(nav,.mk-item).gone .paws>i{transition-delay:0s}
+html:root body #menu nav .mk-item[data-t=title]{touch-action:manipulation}#menu .paws{left:auto;right:calc(100% + 18px);top:-2px}
+@media (prefers-reduced-motion:reduce){html:root body #mainmenu.bw nav.armed button.sel .w,html:root body #mainmenu.bw nav.armed .bwsel svg,html:root body #menu nav .mk-item.armed[data-t=title] span{transform:none!important;animation:none!important}.paws>i{transform:none!important;transition:none!important}}
 </style>
 <style id="carnetink">
 /* =====================================================================================================================
@@ -1846,7 +1861,7 @@ html:root body .mkv[data-view=settings] .set.tick .sw{display:block!important;or
 html:root body .mkv[data-view=settings] .set .sw::after{display:none!important}
 html:root body .mkv[data-view=settings] .set .sw.on{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2.6 8.4C3.9 9.3 5 10.6 6 12.4C8 8.2 10.6 4.6 14.6 1.2' fill='none' stroke='%231d1b18' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>") 1px -2px/17px 17px no-repeat!important;border-color:rgba(29,27,24,.78)!important}
 /* the sound levels: an ink line, a drawn knob where the level is (mainmenu.js inkSlide) */
-html:root body .mkv[data-view=settings] .set .islide{display:block;width:110px;height:18px;flex:0 0 auto;order:0}
+html:root body .mkv[data-view=settings] .set .islide{display:block;width:110px;height:18px;flex:0 0 auto;order:0;cursor:pointer;touch-action:none;padding:6px 0;margin:-6px 0;box-sizing:content-box}
 html:root body .mkv[data-view=settings] .set .islide svg{display:block;width:100%;height:100%;overflow:visible;filter:url(#mkwob)}
 html:root body .mkv[data-view=settings] .set .islide .ln0{fill:none;stroke:rgba(29,27,24,.3);stroke-width:1.1;stroke-linecap:round}
 html:root body .mkv[data-view=settings] .set .islide .ln1{fill:none;stroke:var(--ci);stroke-width:2;stroke-linecap:round}

@@ -1,7 +1,7 @@
 // ============================================================================
 //  Home, the balcony: X at the little table sits Miko on the folding chair by the door, a joint lit at the corner of her mouth, and the
-//  camera turns out over the glass rail to Rue King. X again takes a puff (the tip glows, a slow breath in, then the smoke comes out of
-//  her mouth and drifts up and out over the rail); between puffs a thin wisp curls off the tip. C or walking off (W A S D, the arrows)
+//  camera turns out over the glass rail to Rue King. C takes a puff (the tip glows, a slow breath in, then the smoke comes out of
+//  her mouth and drifts up and out over the rail); between puffs a thin wisp curls off the tip. X or walking off (W A S D)
 //  ends it: the joint goes, she gets down, the camera comes back. Nothing is saved: a Continue finds her on the chair, as anywhere.
 //  The smoke is the town's own soft points (actors.js softFx: no new draw), the sounds the game's noise, filtered, into the sfx bus.
 // ============================================================================
@@ -13,7 +13,6 @@ import { AU, recPlay, occAt } from './audio.js';
 import { FURN } from './homefurn.js';
 
 export const VB = { on: false, t: 0, ph: 'idle', pt: 0, glow: 0, wisp: 0, puffs: 0, shot: 0, st: 0, fade: 0, hold: 0, out: 0, recent: [], seen: new Set(), last: 0 };
-export const VB_PROMPT = { k: 'puff', label: 'X puff' };
 const P = [];/* the smoke: { x y z vx vy vz s0 s1 a life t } */
 const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _o = new THREE.Vector3(), _look = new THREE.Vector3(), _w = new THREE.Vector3();
 let J = null, tipM = null, from = null;
@@ -150,9 +149,9 @@ export const vibeShots = () => SH.map((s, i) => ({ i, n: s.n, k: s.k, d: s.d, ok
 
 // ---------------------------------------------------------------- keys (home.js calls this first while VB.on; true: the key was ours)
 export function vibeKey(e) { const c = e.code; if (e.ctrlKey || e.metaKey || e.altKey) return false;
-  if (c === 'KeyC') { if (!e.repeat) stopVibe(true); return true; }
-  if (c === 'KeyX' || c === 'Space' || c === 'Enter') { if (!e.repeat) puff(); return true; }
-  if (c === 'KeyR') { if (!e.repeat) radio(0); return true; }/* the radio on the table: on and off */
+  if (c === 'KeyX') { if (!e.repeat) stopVibe(true); return true; }
+  if (c === 'KeyC' || c === 'Space' || c === 'Enter') { if (!e.repeat) puff(); return true; }
+  if (c === 'KeyR' || c === 'KeyQ') { if (!e.repeat) radio(0); return true; }/* the radio on the table: on and off */
   if (c === 'ArrowLeft' || c === 'ArrowRight') { if (!e.repeat) radio(c === 'ArrowRight' ? 1 : -1); return true; }/* and its stations (it comes on with one) */
   return false; }/* (W A S D, ↑ ↓ walk her off: the game's own) */
 // ---------------------------------------------------------------- the radio on the table: the game's own radio (radio.js: its stations, its chip, the sound off in the
@@ -164,7 +163,7 @@ function radio(d) { VB.tuning = true; VB.radioAt = true; try { radio0(d); } fina
 function radio0(d) { const on = radioOn(), n0 = radioStation(); if (!VB.last) VB.last = n0 || 2;
   if (!d) { if (on) { VB.last = n0; tune(0); } else tune(stationUnlocked(VB.last) ? VB.last : 1); return; }
   let n = on ? n0 : VB.last; for (let i = 0; i < 4; i++) { n = ((n - 1 + d + 4) % 4) + 1; if (stationUnlocked(n)) break; } VB.last = n; tune(n); }
-export const vibeHint = () => radioOn() && [1, 2, 3, 4].filter(stationUnlocked).length > 1 ? '← → station · r radio · c leave' : 'r radio · c leave';
+export const vibeHint = () => radioOn() && [1, 2, 3, 4].filter(stationUnlocked).length > 1 ? 'c puff · ← → station · r radio · x leave' : 'c puff · r radio · x leave';
 
 // ---------------------------------------------------------------- every frame (home.js)
 const smoke = (x, y, z, vx, vy, vz, s0, s1, a, life) => { if (P.length < 140) P.push({ x, y, z, vx, vy, vz, s0, s1, a, life, t: 0 }); };

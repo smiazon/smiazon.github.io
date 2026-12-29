@@ -811,7 +811,7 @@ export const compMat=new THREE.ShaderMaterial({uniforms:{sharp:{value:0},grain:{
         dc+=vec3(0.016,0.018,0.024)*(1.0-smoothstep(0.0,0.3,l));dc=pow(max(dc,0.0),vec3(0.93));/* the dark lifted a little: more rods */
         if(fg>0.5){float fl=dot(dc,vec3(0.299,0.587,0.114));dc=mix(vec3(fl),dc,1.3);dc=mix(dc,pow(max(dc-0.03,0.0),vec3(0.86))*1.3*(0.75+0.5*smoothstep(0.1,0.6,fl)),1.0-lk.x);}/* (2026-12-22: lifted by a gain now, not by adding light: dark clothes had gone a milky grey and everyone near the lens looked see-through) *//* (a dog sees people first: their colours fuller, by night out of the dark) */
         else{vec2 o2=2.0*px;if(texture2D(tM,du+vec2(o2.x,0.0)).r+texture2D(tM,du-vec2(o2.x,0.0)).r+texture2D(tM,du+vec2(0.0,o2.y)).r+texture2D(tM,du-vec2(0.0,o2.y)).r>0.01){
-          float fo=max(max(fig4(du+vec2(o2.x,0.0)),fig4(du-vec2(o2.x,0.0))),max(fig4(du+vec2(0.0,o2.y)),fig4(du-vec2(0.0,o2.y))));dc=mix(dc,vec3(0.035,0.035,0.05),fo*0.85);}}/* (one pixel of ink round them) */
+          float fo=max(max(fig4(du+vec2(o2.x,0.0)),fig4(du-vec2(o2.x,0.0))),max(fig4(du+vec2(0.0,o2.y)),fig4(du-vec2(0.0,o2.y))));dc=mix(dc,vec3(0.2,0.165,0.145),fo*0.74);}}/* (one pixel of ink round them; 2026-12-29, the owner: "make it not black but rather another color": a soft dark brown) */
         col=pxQ(dc*mix(1.0,vig,0.45));}/* (round 5: in pixels, Pixel's steps; the rods' moving grain went: no dither, nothing crawls) */
       else if(mode<36.5){ // MINUIT (2026-11-30, was the sepia postcard): a vintage print laid in a running colour gradient, indigo through magenta and rose to peach by
         /* night, teal through coral to cream by day; (round 4) printed in grain like the owner's risograph reference, no static. Its people
@@ -1926,6 +1926,7 @@ function portalRestore(){for(const o of PT.hid)o.visible=true;PT.hid.length=0;}
 /* true: a sphere wholly outside the flat and out of the pyramid */
 function ptOut(x,y,z,r){const A=APTP,dx=x-A.ox,dz=z-A.oz,u=dx*A.cR-dz*A.sR,v=dx*A.sR+dz*A.cR;
   const qu=Math.max(-0.4-u,0,u-11.1),qv=Math.max(-2.7-v,0,v-10.4),qy=Math.max(A.fy-0.6-y,0,y-A.fy-3.3);if(qu*qu+qv*qv+qy*qy<=r*r)return false;
+  if(S.light&&r<(S.lightR??8))return true;/* (2026-12-29, the opening at home, onboard.js: the town's small things, four floors down, are left out) */
   const P=PT.pl;for(let i=0;i<5;i++){const n=P[i].normal;if(n.x*x+n.y*y+n.z*z+P[i].constant<-r)return true;}return false;}
 function ptObj(o){const s=PT.s;if(o.isSprite){s.center.setFromMatrixPosition(o.matrixWorld);s.radius=0.7072*o.matrixWorld.getMaxScaleOnAxis();}else{const g=o.geometry,bs=o.boundingSphere||(g&&g.boundingSphere);if(!bs)return false;s.copy(bs).applyMatrix4(o.matrixWorld);}
   if(!ptOut(s.center.x,s.center.y,s.center.z,s.radius))return false;for(let p=o.parent;p;p=p.parent)if(p===APTP.g)return false;PT.n++;return true;}
@@ -2041,9 +2042,11 @@ export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-la
     if(on){const u=rayMat.uniforms;u.tS.value=src.texture;u.tD.value=sceneRT.depthTexture;u.sunUV.value.copy(compMat.uniforms.sunUV.value);u.asp.value=view.W/view.H;u.cnear.value=camera.near;u.cfar.value=camera.far;postQuad.material=rayMat;renderer.setRenderTarget(blB);renderer.render(postScene,postCam);N.tRay.value=blB.texture;NATL.rayRT=blB;}}
   postQuad.material=compVar(compMat.uniforms.mode.value>299.5?TENM.m||TENM.make():compMat.uniforms.mode.value>199.5?ogMat:compMat.uniforms.mode.value>119.5?labMat2:compMat.uniforms.mode.value>99.5?labMat:compMat);/* (a Lab look: its own compositor) */compMat.uniforms.tS.value=src.texture;compMat.uniforms.tB.value=blA.texture;compMat.uniforms.tD.value=sceneRT.depthTexture;compMat.uniforms.tM.value=maskRT.texture;compMat.uniforms.tMD.value=maskRT.depthTexture;compMat.uniforms.px.value.set(1/sceneRT.width,1/sceneRT.height);compMat.uniforms.cnear.value=camera.near;compMat.uniforms.cfar.value=camera.far;
   const cfx=S.carnFx?S.carnFx.rt():null;/* (2026-12-24, the carnival, the owner: "a sorta vibrant saturation boost effect with all the colors": inside the fair the finished picture goes to carnfx.js's target, and its one pass brings it to the screen; null everywhere else) */
-  const px=view.oW!==view.pW,aa=!px&&!S.noAA&&AAM[compMat.uniforms.mode.value]&&!Q.low;if(aa&&(aaRT.width!==view.oW||aaRT.height!==view.oH))aaRT.setSize(view.oW,view.oH);renderer.setRenderTarget(px?pxRT:aa?aaRT:cfx);renderer.render(postScene,postCam);
-  if(aa){aaMat.uniforms.px.value.set(1/view.oW,1/view.oH);postQuad.material=aaMat;renderer.setRenderTarget(cfx);renderer.render(postScene,postCam);}
-  if(px){postQuad.material=pxMat;renderer.setRenderTarget(cfx);renderer.render(postScene,postCam);}/* (a pixel look, enlarged square) */
+  const mfx=S.motionFx?S.motionFx.rt():null,out=mfx||cfx;/* (2026-12-29, the owner: "a small amount of motion blur": motionblur.js; null while the camera rests) */
+  const px=view.oW!==view.pW,aa=!px&&!S.noAA&&AAM[compMat.uniforms.mode.value]&&!Q.low;if(aa&&(aaRT.width!==view.oW||aaRT.height!==view.oH))aaRT.setSize(view.oW,view.oH);renderer.setRenderTarget(px?pxRT:aa?aaRT:out);renderer.render(postScene,postCam);
+  if(aa){aaMat.uniforms.px.value.set(1/view.oW,1/view.oH);postQuad.material=aaMat;renderer.setRenderTarget(out);renderer.render(postScene,postCam);}
+  if(px){postQuad.material=pxMat;renderer.setRenderTarget(out);renderer.render(postScene,postCam);}/* (a pixel look, enlarged square) */
+  if(mfx)S.motionFx.draw(cfx);
   if(cfx)S.carnFx.draw();
   if(nC)nfPass();
   ovlPass();/* (the way crystals, over it all: nav.js) */
@@ -2316,6 +2319,10 @@ export function cellCut(mesh,size=24,E0=null,k=1){const g=mesh.geometry;if(!CELL
     c.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:Math.hypot(x1-x0,y1-y0,z1-z0)/2,t0:q,t1:q1});q=q1;}
   g.setDrawRange(0,L*3);const N=c.length,C={c,e,first:new Int32Array(N),off:new Int32Array(N),cnt:new Int32Array(N),d:new Float64Array(N),o:new Int32Array(N),f2:new Int32Array(N),c2:new Int32Array(N),n:0,live:L*3,ix:J?J.BYTES_PER_ELEMENT:0,k:1/k,me:mesh};
   mesh.userData.cells=C;const ob=mesh.onBeforeRender;mesh.onBeforeRender=function(r,s,cam,...a){ob.call(this,r,s,cam,...a);cellSet(C,cam);if(C.ix)for(let i=0;i<C.n;i++)C.off[i]=C.first[i]*C.ix;CELLS.cur=C;};const oa=mesh.onAfterRender;mesh.onAfterRender=function(...a){oa.apply(this,a);CELLS.cur=null;};CELLS.cut=(CELLS.cut||0)+1;return C;}
+/* THE FLAT IN CELLS (2026-12-29, the owner: the opening "is painfully laggy"): its furniture is eighteen meshes that each run through every room, so all of the flat was drawn whichever way she
+   looked. Cut into 2 m cells once, as the game begins (about 0.2 s, under the paper; before homelife.js notes which triangles are the guitar's or the book's) */
+export function cutFlat(root){if(!root||S.noFlatCut||root.userData.cut)return 0;root.userData.cut=true;const L=[];root.updateMatrixWorld(true);root.traverse(o=>{const g=o.geometry;if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.userData.cells||o.userData.noCut||Array.isArray(o.material)||!g||!g.attributes.position||g.userData.freed||g.drawRange.start||g.drawRange.count<Infinity)return;
+  if(!g.boundingSphere)g.computeBoundingSphere();const n=(g.index?g.index.count:g.attributes.position.count)/3;if(n>=4000&&g.boundingSphere.radius>=1.6)L.push(o);});let k=0;for(const o of L)try{if(cellCut(o,2,null,2))k++;}catch(e){console.warn('[cells]',e);}return k;}
 /* the still meshes of the town that are big and wide and not in cells yet: found on freezeStatic's walk, cut one at a time so none of it is felt */
 const CUTQ={L:[],seen:new WeakSet(),t:0};
 function cutFind(o){if(CUTQ.seen.has(o)||!CELLS.ok)return;CUTQ.seen.add(o);const u=o.userData,g=o.geometry;if(u.cells||u.pool||u.freeAll||u.noCut||!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.material.transparent||!g||!g.attributes.position||g.userData.freed||g.userData.lods||g.morphAttributes.position)return;

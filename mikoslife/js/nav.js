@@ -271,7 +271,7 @@ function marker(col) {
   OVL.add(grp); let tgt = null; const gu = glow.material.uniforms, su = solid.material.uniforms;
   let popT = -1;
   return { grp, show(t) { tgt = t; popT = -1; }, hide() { tgt = null; grp.visible = false; }, pop() { if (tgt) popT = -2; },/* (arrived: it swells and fades away, half a second) */
-    tick(T, ph) { if (!tgt) return; if (popT === -2) popT = T; const pk = popT >= 0 ? clamp((T - popT) / 0.5, 0, 1) : 0; if (pk >= 1) { tgt = null; grp.visible = false; popT = -1; return; } const on = !S.cine && !!tgt.indoor === !!S.indoor; grp.visible = on; if (!on) return;
+    tick(T, ph) { if (!tgt) return; if (popT === -2) popT = T; const pk = popT >= 0 ? clamp((T - popT) / 0.5, 0, 1) : 0; if (pk >= 1) { tgt = null; grp.visible = false; popT = -1; return; } const on = !S.cine && !!tgt.indoor === !!S.indoor && !(tgt.indoor && (S.ringHere || S.tvFocus || S.homeUI));/* (at home the to-do's own circle marks the place: todo.js. One sign for one thing) */ grp.visible = on; if (!on) return;
       const y0 = tgt.y ?? (tgt.indoor ? APT.fy : heightAt(tgt.x, tgt.z)), d = Math.hypot(camera.position.x - tgt.x, camera.position.y - y0, camera.position.z - tgt.z);
       const s = clamp(d * (tgt.indoor ? 0.032 : 0.062), tgt.indoor ? 0.16 : 0.4, 48), lift = tgt.indoor ? 0.95 : 1.6 + s * 0.9;/* (the same size on screen out to ~770 m) */
       grp.position.set(tgt.x, y0 + lift + Math.sin(T * 2.1 + ph) * 0.12 * s + pk * s * 0.8, tgt.z); grp.scale.setScalar(s * (1 + pk * 0.9)); { const q = Math.floor(T * 9) / 9; solid.rotation.set(0, Math.atan2(camera.position.x - tgt.x, camera.position.z - tgt.z) + Math.sin(q * 1.15 + ph) * 0.62, Math.sin(q * 1.9 + ph) * 0.11); }/* (it faces who looks for it, swinging on its string, nine drawings a second) */

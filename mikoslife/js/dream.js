@@ -25,6 +25,8 @@ const HOLD = 1.3, OUTLINE = 4.5, REVEAL = 2.4, DREAM = 60, LEASH = 300, FLY = 5,
 const Z = { st: 'idle', t: 0, fill: 0, holding: false, press: 0, stage: 0, lid: 0, dim: 0, odd: 0, black: 0, line: 0, dream: 0, reveal: 0, white: 0,
   home: null, back: null, pal: 0, fly: 0, glide: false, air: 0, runT: 0, biped: 0, flyWas: false, pad: null, dustT: 0, leash: 0, wakeWhy: '' };
 const P = [];/* magic dust: { x y z vx vy vz life t s c } */
+/* her eyes shut by a film (2026-12-29, homecoming.js): the same lids, black and white lines, without the sleep and its keys */
+export const DOZE = { on: false, lid: 0, dim: 0, black: 0, line: 0, blur: 0 };
 /* (2026-12-13, the owner: empty and void-like) the town's people and its cars out of the dream: every camera layer off, put back on waking */
 const HID = new Map();
 function crowd(hide) { if (!hide) { for (const [o, m] of HID) o.layers.mask = m; HID.clear(); return; }
@@ -361,9 +363,10 @@ S.dreamTick = (rdt, dt) => {
   Z.dream = st === 'reveal' ? sm(0, REVEAL * 0.7, t) : st === 'dream' ? 1 : st === 'wake' ? 1 : damp(Z.dream, 0, 3, rdt);
   Z.white = st === 'wake' ? sm(0, 1.4, t) : st === 'stretch' ? 1 - sm(0, 1.2, t) : st === 'dream' ? Z.leash * 0.85 : 0;
   U.uLid.value = Z.lid; U.uDim.value = Z.dim; U.uOdd.value = Z.odd; U.uB.value = Z.black; U.uL.value = Z.line; U.uR.value = Z.reveal; U.uD.value = Z.dream; U.uW.value = Z.white;
+  if (DOZE.on) { U.uLid.value = Math.max(Z.lid, DOZE.lid); U.uDim.value = Math.max(Z.dim, DOZE.dim); U.uB.value = Math.max(Z.black, DOZE.black); U.uL.value = Math.max(Z.line, DOZE.line); }
   /* the picture itself: soft and slow in the drowsy stages, saturated and a little pink-shifted in the dream */
-  const blur = st === 's1' ? 0.8 : st === 's2' ? 1.8 : st === 'close' ? 2.4 : 0;
-  canvasFilter(Z.dream > 0.02 ? '' : blur ? `blur(${blur}px) saturate(${st === 's2' || st === 'close' ? 0.7 : 0.85}) hue-rotate(${(Z.odd * 18 * Math.sin(now * 0.5)).toFixed(0)}deg)` : '');
+  const blur = DOZE.on ? DOZE.blur : st === 's1' ? 0.8 : st === 's2' ? 1.8 : st === 'close' ? 2.4 : 0;
+  canvasFilter(Z.dream > 0.02 ? '' : blur ? `blur(${blur.toFixed(2)}px) saturate(${st === 's2' || st === 'close' ? 0.7 : 0.85}) hue-rotate(${(Z.odd * 18 * Math.sin(now * 0.5)).toFixed(0)}deg)` : '');
   // the prompt
   if (prompt) { if (prT.innerHTML !== prompt) prT.innerHTML = prompt; pr.classList.add('on'); stack(); } else { pr.classList.remove('on'); if (pr.style.bottom) pr.style.bottom = ''; }
   prBar.style.transform = `scaleX(${Math.min(1, fill).toFixed(3)})`; prBar.style.opacity = fill > 0 ? 0.85 : 0;

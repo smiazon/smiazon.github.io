@@ -1272,7 +1272,7 @@ void main(){vec2 p=vU*vec2(${W.toFixed(3)},${D.toFixed(3)});float t=uT;
       PIL(LN, FL.velvet, 0.16, 0.42, 0.44, { pipe: 0.005 }, 6.62, 0.72, va + 0.32, 0x50b0aa, 0, -0.2, CREAM);/* teal velvet, cream piping (light enough to stay teal under the warm night lamps) */
       PIL(LN, FL.linen, 0.12, 0.3, 0.34, {}, 6.47, 0.675, va + 0.52, 0x80aa4c, 0.3, -0.32);/* olive linen, leaning on it (its green above its red: olive, not brown, at night) */
       PIL(KN, FL.chunky, 0.15, 0.38, 0.4, {}, 6.6, 0.71, 8.28, 0xd6a03e, 0.12, -0.18);/* mustard chunky knit */
-      PIL(LN, FL.print, 0.15, 0.34, 0.38, { pipe: 0.005 }, 6.5, 0.68, 9.07, CREAM, -0.1, -0.25, 0xa8462a);/* the diamond print, rust piping */
+      PIL(LN, FL.print, 0.15, 0.34, 0.38, { pipe: 0.005 }, 6.61, 0.69, 9.07, CREAM, -0.1, -0.25, 0xa8462a);/* the diamond print, rust piping (2026-12-29: back against the cushion, as the others: at 6.5 it came through Emily's cheek, lying) */
       /* the striped throw (cream, rust and olive) over the doorway arm: up its outside, over the roll, down inside to the seat, fringed */
       {const P = [[v0 - 0.002, 0.3], [v0 - 0.002, 0.52]]; for (let i = 0; i <= 14; i++) { const t = PI - i / 14 * PI; P.push([(v0 + va) / 2 + 0.126 * Math.cos(t), 0.612 + 0.072 * Math.sin(t)]); } P.push([va + 0.006, 0.55]);
         BC.push({ g: sheetOver(P, 6.3, 6.78, { th: 0.008, fold: 0.01, fringe: 0.03, top: 0.375 }), m: new THREE.Matrix4().makeTranslation(0, FY, 0), c: CREAM, w: FL.stripe }); }

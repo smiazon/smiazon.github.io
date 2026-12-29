@@ -110,19 +110,19 @@ const css = document.createElement('style'); css.textContent = `
 #wallmap{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 45%,rgba(40,30,22,.82),rgba(8,6,5,.94));display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .45s}
 #wallmap.on{opacity:1}#wallmap canvas{width:min(94vw,141vh);height:auto;box-shadow:0 30px 80px rgba(0,0,0,.6);border:14px solid #5a3e26;border-radius:4px;cursor:crosshair}
 #wallmap .tip{position:fixed;pointer-events:none;background:#fbf8f0;color:#1e1e22;font:20px ${HAND};padding:8px 14px 9px;border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.35);opacity:0;transition:opacity .15s;max-width:280px}
-#wallmap .tip b{display:block;font-size:24px}#wallmap .close{position:fixed;right:max(16px,3vw);bottom:3vh;font:600 11px var(--mk-sans);letter-spacing:.2em;color:#efe6d2;opacity:.7}`;
+#wallmap .tip b{display:block;font-size:24px}#wallmap .close{position:fixed;right:max(16px,3vw);bottom:3vh;font:600 11px var(--mk-sans);letter-spacing:.2em;color:#efe6d2;opacity:.7;cursor:pointer}#wallmap .close{position:fixed!important}html:root:root body #wallmap .close,html:root:root body #wallmap .close b{color:#1f1d1a!important;text-shadow:none!important}html:root:root body #wallmap .close::before{border-color:#1f1d1a!important}html.touch #wallmap .close b{display:none}`;/* (fixed whatever the page's own ink rule says: beside the map in the row it pushed the map aside) */
 document.head.appendChild(css);
 export function openWallMap() { if (W.open || !W.cv) return; if (W.target && !W.ringDone) W.ringT = 0; redraw(); W.open = true; setTimeout(ringIn, 450);
   const ov = W.ov = document.createElement('div'); ov.id = 'wallmap'; ov.appendChild(W.cv); const tip = W.tip = document.createElement('div'); tip.className = 'tip'; ov.appendChild(tip);
-  const cl = document.createElement('div'); cl.className = 'close'; cl.innerHTML = '<b>C</b> leave'; ov.appendChild(cl);
+  const cl = document.createElement('div'); cl.className = 'close'; cl.innerHTML = '<b>X</b> leave'; ov.appendChild(cl);
   W.hov = false; setTimeout(() => { if (W.open && W.ov === ov && !W.hov && exploreProgress().found < exploreProgress().total) tipInto('wallmap-notes', cl, 'Hover a question mark for a hint', { touch: 'Touch a question mark for a hint', ms: 5000 }); }, 5000);/* (2026-12-13, the owner: learn-by-doing tips) the rumours only show on hover */ document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
   W.cv.onmousemove = e => { const rc = W.cv.getBoundingClientRect(), x = (e.clientX - rc.left) / rc.width * CW, y = (e.clientY - rc.top) / rc.height * CH; let best = null, bd = 1e9;
     for (const p of W.pins) { const d = Math.hypot(p.x - x, p.y - y); if (d < p.r && d < bd) { bd = d; best = p; } }
     if (best) { if (!best.found) { W.hov = true; learn('wallmap-notes'); }/* (2026-12-13, the owner: learn-by-doing tips) */ tip.innerHTML = `<b>${best.t}</b>${best.d}`; tip.style.left = (e.clientX + 18) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.style.opacity = 1; } else tip.style.opacity = 0; };
-  ov.onclick = e => { if (e.target === ov) closeWallMap(); };
+  ov.onclick = e => { if (e.target === ov || e.target.closest('.close')) closeWallMap(); };
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} }
 export function closeWallMap() { if (!W.open) return; W.open = false; dispatchEvent(new Event('miko-wallmap-closed')); const ov = W.ov; ov.classList.remove('on'); setTimeout(() => ov.remove(), 450); if (window.__mikoLock) window.__mikoLock(); }/* (2026-12-13, the owner: learn-by-doing tips) the mouse back to looking round, main.js */
-addEventListener('keydown', e => { if (!W.open || S.menuOpen) return; if (['KeyX', 'KeyC', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyM'].includes(e.code)) { closeWallMap(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+addEventListener('keydown', e => { if (!W.open || S.menuOpen) return; if (e.code === 'KeyC') { e.preventDefault(); e.stopImmediatePropagation(); return; } if (['KeyX', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyM'].includes(e.code)) { closeWallMap(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
 // ---------------------------------------------------------------- each frame at home: redraw when there's news, and on a fresh start point Miko at it once
 export function updateWallMap(dt, indoor) {

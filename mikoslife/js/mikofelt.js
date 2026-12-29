@@ -24,22 +24,26 @@ float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(
 `+FELT_INK+FAIRGL.pars+RMGL.pars+`vec4 mk(vec2 g){g+=${N/2}.;return g.x<0.||g.y<0.||g.x>=${N}.||g.y>=${N}.?vec4(0.):texelFetch(tM,ivec2(g),0);}
 vec3 pen(vec3 c,out int k){vec3 l=sqrt(max(c,0.)),b;float d=1e9,e;k=0;
 ${PENS.map((h,i)=>`{vec3 q=sqrt(${lin(h)})-l;e=dot(q*q,vec3(1.,1.3,0.9));if(e<d){d=e;k=${i};b=${lin(h)};}}`).join('\n')}
-return b;}
+/* the dark pen only for what is truly dark (her eyes, her nose): a shaded fold of the coat goes to the darker fawn */if(k==3&&max(l.r,max(l.g,l.b))>0.21){k=1;b=${lin(PENS[1])};}return b;}
+#define INKO ${lin(0x5a3527)}
+#define FOLD ${lin(0x8f5f3e)}
+#define FOLDW ${lin(0xc9b49a)}
 `+sh.fragmentShader.replace('#include <color_fragment>',`float fw=max(length(vec2(dFdx(vP.y),dFdy(vP.y))),1e-5),nr=smoothstep(0.42,0.2,fw/uG),tk=floor(uT*4.),wo=vn(vP*30.)-0.5,ink=0.,eye=0.;vec2 vQ=vP;if(nr>0.)vQ+=(vec2(vn(vP*52.+tk*3.7),vn(vP*52.+31.+tk*5.1))-0.5)*uG*0.75*nr;
-vec2 ip=floor(vQ/uG+1e-3);vec4 c=mk(ip),n;float far=c.a;bool on=c.a>0.,ln=false;vec3 fcol=vec3(0.);int k=0,k2;
+vec2 ip=floor(vQ/uG+1e-3);vec4 c=mk(ip),n;float far=c.a;bool on=c.a>0.,ln=false,fold=false;vec3 fcol=vec3(0.),ic=INKO;int k=0,k2;
 if(!on){for(int i=0;i<4;i++){n=mk(ip+(i==0?vec2(1.,0.):i==1?vec2(-1.,0.):i==2?vec2(0.,1.):vec2(0.,-1.)));if(n.a>0.){ln=true;far=far>0.?min(far,n.a):n.a;}}}
-else{pen(c.rgb,k);/* a leg before the body: a line where the one behind begins (none on her face, where it boxed the muzzle in) */float jp=0.045;for(int i=0;i<2;i++)if(uE[i].z>0.&&length(vP-uE[i].xy)<0.1)jp=0.2;for(int i=0;i<4;i++){n=mk(ip+(i==0?vec2(1.,0.):i==1?vec2(-1.,0.):i==2?vec2(0.,1.):vec2(0.,-1.)));if(n.a>0.&&c.a-n.a>jp&&k!=3)ln=true;}}
+else{pen(c.rgb,k);/* a leg before the body: a line where the one behind begins (none on her face, where it boxed the muzzle in). (2026-12-29, the owner: "it has alot of black dots in her body and head from some angles": her own back, seen along it, falls away as fast as a leg stands before a belly. So only a step counts, not a slope: the pixel on the other side has to be level with this one, and a lone pixel is no line. In a darker fawn, never ink) */float jp=0.05;for(int i=0;i<2;i++)if(uE[i].z>0.&&length(vP-uE[i].xy)<0.13)jp=0.3;if(k!=3)for(int i=0;i<4;i++){vec2 d=i==0?vec2(1.,0.):i==1?vec2(-1.,0.):i==2?vec2(0.,1.):vec2(0.,-1.);n=mk(ip+d);if(n.a<=0.||c.a-n.a<jp)continue;vec4 o=mk(ip-d);if(o.a<=0.||abs(o.a-c.a)>(c.a-n.a)*0.35)continue;vec4 s1=mk(ip+d.yx),s2=mk(ip-d.yx),t1=mk(ip+d+d.yx),t2=mk(ip+d-d.yx);if(s1.a>0.&&t1.a>0.&&s1.a-t1.a>jp*0.8||s2.a>0.&&t2.a>0.&&s2.a-t2.a>jp*0.8)fold=true;}}
 if(!on&&!ln){c=mk(floor((vP+(vec2(-0.45,0.3)+vec2(wo*1.9,-wo*1.3))*uG*1.7)/uG));if(c.a<=0.||nr<0.3)discard;vec3 q=pen(c.rgb,k);if(k==3)discard;far=c.a;fcol=felt(q,vP*1.7,fw*1.7,0.3,0.);}
-else if(ln){fcol=vec3(0.022,0.014,0.022);ink=1.;}
-else{vec3 q=pen(c.rgb,k);if(k!=3&&nr>0.){n=mk(floor((vP+(vec2(-0.45,0.3)+vec2(wo*1.9,-wo*1.3))*uG*0.8)/uG));if(n.a>0.){vec3 q2=pen(n.rgb,k2);if(k2!=3)q=q2;}else q=PAPER;}
-  if(k==3){fcol=vec3(0.022,0.014,0.022);ink=1.;}else fcol=felt(q,vP*1.7,fw*1.7,0.3,0.);if(c.r>0.97&&c.g>0.97&&c.b>0.97){fcol=vec3(0.9);eye=1.;ink=0.;}}
+else if(ln){fcol=INKO;ink=1.;}
+else{vec3 q=pen(c.rgb,k);if(fold)q=k==2?FOLDW:FOLD;if(k!=3&&nr>0.){n=mk(floor((vP+(vec2(-0.45,0.3)+vec2(wo*1.9,-wo*1.3))*uG*0.8)/uG));if(n.a>0.){vec3 q2=pen(n.rgb,k2);if(k2!=3&&!fold)q=q2;}else if(!fold)q=PAPER;}
+  if(k==3){fcol=vec3(0.022,0.014,0.022);ic=fcol;ink=1.;}else fcol=felt(q,vP*1.7,fw*1.7,0.3,0.);if(c.r>0.97&&c.g>0.97&&c.b>0.97){fcol=vec3(0.9);eye=1.;ink=0.;}}
 /* her eyes, as everybody's: two dark pixels by three with a light in each, a line when shut */
 if(on)for(int i=0;i<2;i++){vec4 E=uE[i];if(E.w<0.||mk(floor(E.xy/uG)).a<E.z-0.022)continue;bool sm=uG<0.012;vec2 z=sm?vec2(2.,3.):vec2(1.),q=ip-floor(E.xy/uG-0.5*(z-1.)+1e-3);if(uG>0.034)continue;if(sm&&!ln&&k!=3&&ink<0.5&&eye<0.5&&q.x>-1.5&&q.y>-1.5&&q.x<z.x+0.5&&q.y<z.y+0.5)fcol=mix(${lin(PENS[0])},PAPER,0.35);/* (a plain ring of coat round it, no strokes: the eye stands out) */if(q.x<-0.5||q.y<-0.5||q.x>z.x-0.5||q.y>z.y-0.5)continue;
-  if(E.w<0.4&&sm&&abs(q.y-1.)>0.5)continue;if(sm&&E.w>=0.4&&q.y>1.5&&q.x<0.5){fcol=vec3(0.9);eye=1.;ink=0.;}else{fcol=vec3(0.022,0.014,0.022);ink=1.;}}
+  if(E.w<0.4&&sm&&abs(q.y-1.)>0.5)continue;if(sm&&E.w>=0.4&&q.y>1.5&&q.x<0.5){fcol=vec3(0.9);eye=1.;ink=0.;}else{fcol=vec3(0.022,0.014,0.022);ic=fcol;ink=1.;}}
+/* (2026-12-29, the black dots) how deep a pixel is: as deep as the deepest of hers beside it. The looks ask whether her true, smooth surface is what is seen here (core.js fig); a step of eight millimetres standing a hair before it said no, and dog vision inked a black dot there. At her edge, by the ground, nothing changes */if(on){float dp=0.;for(int i=0;i<8;i++){vec2 d=i<4?(i==0?vec2(1.,0.):i==1?vec2(-1.,0.):i==2?vec2(0.,1.):vec2(0.,-1.)):(i==4?vec2(1.,1.):i==5?vec2(-1.,1.):i==6?vec2(1.,-1.):vec2(-1.,-1.));dp=max(dp,mk(ip+d).a-c.a);}far=c.a+clamp(dp*1.25,0.,0.09)+0.004;}
 gl_FragDepth=clamp((uFz.x*-far+uFz.y)/far*0.5+0.5,0.,1.);diffuseColor.rgb=min(fcol,vec3(0.8));`)
       .replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing','true')).replace('#include <emissivemap_fragment>',FAIRGL.add).replace('#include <emissivemap_fragment>',RMGL.flat)
       .replace('#include <opaque_fragment>',`outgoingLight=mix(diffuseColor.rgb*0.85,outgoingLight,uMode.y);outgoingLight=max(outgoingLight,diffuseColor.rgb*mix(0.3,0.72,eye));
-if(ink>0.5)outgoingLight=vec3(0.022,0.014,0.022)*(0.35+0.65*clamp(dot(outgoingLight,vec3(0.33))/0.02,0.,1.5));
+if(ink>0.5)outgoingLight=ic*(0.35+0.65*clamp(dot(outgoingLight,vec3(0.33))/0.02,0.,1.5));
 {float bc=mix(0.58,0.95,uBloom),k0=bc*0.7,m=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));if(m>k0)outgoingLight*=(k0+(bc-k0)*(1.-exp(-(m-k0)/(bc-k0))))/m;}
 #include <opaque_fragment>`).replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.a=uRmOn>0.5?1.:-18.4;')/* (the mark of core.js bldL, as the water writes it: most of the shade laid on by depth is given back, so she is one flat colour, not dented at every fold; a house's shade still dims her a little) */;};
   m.customProgramCacheKey=()=>'mikoFelt'+import.meta.url;card=new THREE.Mesh(new THREE.PlaneGeometry(2,2),m);card.name='miko-felt';card.frustumCulled=false;card.matrixAutoUpdate=false;card.castShadow=card.receiveShadow=false;card.userData.noTiny=card.userData.noFig=card.userData.portalKeep=true;card.onBeforeRender=draw;scene.add(card);}

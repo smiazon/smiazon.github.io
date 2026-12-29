@@ -6,7 +6,7 @@
 //  New game resets in place. The pages (achievements, settings…) are the ESC menu's own views (js/menu.js), in a wider card.
 // ============================================================================
 import { readSave, hasProgress, fmtPlay, fmtAgo } from './save.js';
-import { VIEWS, fillView, viewSide, makeNav, photoOpen, photoKey, closePhoto, SETTINGS, stepSetting, uiSnd } from './menu.js';
+import { VIEWS, fillView, viewSide, makeNav, photoOpen, photoKey, closePhoto, SETTINGS, stepSetting, uiSnd, PAWS } from './menu.js';
 import { exploreProgress } from './explore.js';
 import { ACH, achieved } from './progress.js';
 import { showStage, hideStage, stageBoot, stageLoad, stageLoadGame, stageLayout } from './menustage.js';/* (2026-12-14, the owner: the menu its own page: paper and ink) */
@@ -62,14 +62,14 @@ const css = document.createElement('style'); css.textContent = `
 body.mkloaded #loading .ld,body.mkloaded #loading .ldhint,body.mkloaded #loading .mk-brand{opacity:0;transition:opacity .5s}`;
 document.head.appendChild(css);
 
-const MM = { el: null, armed: false, done: false, loadP: 0, loaded: false, pending: false, mode: 'boot', resolve: null, onNew: null, onCont: null, card: null, tab: null, focus: 'nav' };
+const MM = { el: null, armed: '', armT: 0, keyAt: 0, done: false, loadP: 0, loaded: false, pending: false, mode: 'boot', resolve: null, onNew: null, onCont: null, card: null, tab: null, focus: 'nav' };
 const $q = s => MM.el && MM.el.querySelector(s);
-const NAV = makeNav(() => $q('nav'), { mark: true }), CN = makeNav(() => $q('.card .body'));
+const NAV = makeNav(() => $q('nav')), CN = makeNav(() => $q('.card .body'));
 const PAGES = { ach: { k: '', tabs: [['places', 'Places'], ['ach', 'Achievements'], ['album', 'Album']] }, settings: { k: '' }, keys: { k: '' }, credits: { k: '' } };
 
 // open: mode 'boot' (page start: the menu waits for setLoaded, then resolves with the choice) or 'game' (from the ESC menu: onCont / onNew)
 export function openMenu(o = {}) {
-  if (MM.el) MM.el.remove(); MM.el = null; MM.mode = o.mode || 'boot'; MM.done = false; MM.armed = false; MM.onNew = o.onNew; MM.onCont = o.onCont;
+  if (MM.el) MM.el.remove(); MM.el = null; MM.mode = o.mode || 'boot'; MM.done = false; disarm(); MM.onNew = o.onNew; MM.onCont = o.onCont;
   const p = MM.mode === 'boot' ? new Promise(r => { MM.resolve = r; }) : null;
   if (MM.mode === 'boot' && !window.__titleDone) { MM.pending = true; addEventListener('miko-title-done', () => { if (MM.pending) build(); }, { once: true }); }/* the title screen first (index.html); the menu comes up the moment it's dismissed — the city keeps building behind it */
   else build();
@@ -84,33 +84,28 @@ function build() {
     <div class="vig" aria-hidden="true"></div>
     <div class="mk-brand"><div class="bwt"><h1>Miko's Life</h1></div><svg class="uline" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 9.5C40 6.2 92 5.1 150 5.6C200 6 246 4.9 297 3.6"/></svg>
     <i class="bwr" aria-hidden="true">${RULE}</i><nav aria-label="Main menu"><i class="bwsel" aria-hidden="true">${SELB}</i>
-      <button data-nav data-a="cont" class="${lead === 'cont' ? 'lead' : ''}" ${any || game ? '' : 'hidden'}>Continue<em></em>${!game && sv ? `<small>${where}</small>` : ''}</button>
-      <button data-nav data-a="new" class="${lead === 'new' ? 'lead' : ''}">${lead === 'new' ? 'Wake Miko' : 'New game'}<em></em></button>
+      <button data-nav data-a="cont" class="${lead === 'cont' ? 'lead' : ''}" ${any || game ? '' : 'hidden'}><span class="w">Continue</span><em></em>${!game && sv ? `<small>${where}</small>` : ''}</button>
+      <button data-nav data-a="new" class="${lead === 'new' ? 'lead' : ''}"><span class="w">${lead === 'new' ? 'Wake Miko' : 'New game'}</span><em></em></button>
       <i class="sep"></i>
       <button data-nav data-a="ach">Carnet<em></em></button>
       <button data-nav data-a="settings">Settings<em></em></button>
       <button data-nav data-a="keys">Controls<em></em></button>
-      <button data-nav data-a="credits">Credits<em></em></button><svg class="miko" viewBox="0 0 150 84" aria-hidden="true"><path d="${HOUND}"/></svg></nav><i class="bwr b" aria-hidden="true">${RULE}</i>
+      <button data-nav data-a="credits">Credits<em></em></button>${PAWS}</nav><i class="bwr b" aria-hidden="true">${RULE}</i>
     <div class="confirm" role="status"></div><div class="wake"><b></b></div></div>
     <section class="card" aria-live="polite"><header><div><div class="k"></div><h2></h2></div><button class="x" aria-label="close">×</button></header><div class="tabs" role="tablist"></div><div class="ssub"></div><div class="body"></div>
       <footer><span class="tabkeys"><b class="lr"></b></span></footer></section>
     <div class="foot"><div class="keys"></div><button class="snd"></button></div><div class="sig" aria-hidden="true">Limitless Gaming</div><div class="ver" aria-hidden="true">${VERSION}</div>${ROUGH}`;
-  document.body.appendChild(el); document.body.classList.add('menuon'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
-  NAV.i = 0; NAV.paint(); NAV.hover($q('nav')); CN.hover($q('.card .body')); inkWatch($q('.card .body')); requestAnimationFrame(() => el.classList.add('miko-in'));
-  el.querySelectorAll('nav button').forEach(b => b.onclick = () => { NAV.i = NAV.items().indexOf(b); NAV.paint(); act(b.dataset.a); });
+  document.body.appendChild(el); document.body.classList.add('menuon'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); setTimeout(() => el.classList.add('on'), 200);/* (the build can hold the frames back: the words come up all the same) */
+  NAV.i = 0; NAV.paint(); NAV.hover($q('nav')); CN.hover($q('.card .body')); inkWatch($q('.card .body'));
+  el.querySelectorAll('nav button').forEach(b => b.onclick = e => { if (!e.detail && performance.now() - MM.keyAt < 400) return;/* (the same key again, as the browser's own click) */ if (e.detail) b.blur();/* (2026-12-29: the first press stays on the page: no box round the word) */ NAV.i = NAV.items().indexOf(b); NAV.paint(); act(b.dataset.a); });
   $q('.card .x').onclick = closeCard; $q('.shade').onclick = () => { if (MM.card) closeCard(); };
   $q('.snd').onclick = () => { stepSetting('sound', 1); paintSound(); }; $q('.card .body').addEventListener('click', () => paintSnd());/* (Settings → Sound by mouse) */
   paintSound(); paintWake(); setTimeout(() => { if (MM.el === el) { placeBlob(true); stageLayout(); } }, 760);/* (once the lines have risen in) */ showStage(MM.mode);/* (the menu's own page, full screen: over the film at the start, over the town held still from the game) */
 }
-/* Miko is the cursor: the little gilt greyhound of the title trots to whichever line is picked (and runs on the spot while the city finishes) */
+/* the little greyhound of the title (the credits' doodles, below) */
 const HOUND = 'M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18';
-const paint0 = NAV.paint; NAV.paint = s => { paint0(s); placeMiko(); placeBlob(); };
-const replace = () => { placeMiko(true); placeBlob(true); if (MM.el) { NAV.paint(); stageLayout(); } }; addEventListener('resize', replace); if (document.fonts) document.fonts.ready.then(replace);/* (the lines change height with the window and once Fraunces arrives) */
-function placeMiko(still) {
-  const m = $q('nav .miko'), b = NAV.cur(); if (!m || !b) return; if (still) m._y = undefined; const sm = b.querySelector('small'), y = b.offsetTop + (sm ? sm.offsetTop / 2 + 2 : b.offsetHeight / 2) - m.getBoundingClientRect().height / 2;/* (beside the name, not the line under it) */
-  if (m._y !== undefined && Math.abs(m._y - y) > 1) { m.classList.remove('trot'); void m.getBoundingClientRect(); m.classList.add('trot'); clearTimeout(m._t); m._t = setTimeout(() => m.classList.remove('trot'), 520); }
-  m._y = y; m.style.transform = `translateY(${Math.round(y)}px)`;
-}
+const paint0 = NAV.paint; NAV.paint = s => { paint0(s); if (MM.armed && (NAV.cur() || {}).dataset?.a !== MM.armed) disarm(); placeBlob(); };
+const replace = () => { disarm(); placeBlob(true); if (MM.el) { NAV.paint(); stageLayout(); } }; addEventListener('resize', replace); if (document.fonts) document.fonts.ready.then(replace);/* (the lines change height with the window and once Fraunces arrives) */
 /* (2026-12-14, the owner: the menu full screen, "inspired by the bigwalk"; then "white paper or ink pressed vibe instead") the title
    pressed in black ink on the page, the list in serif capitals between two thin rules, the chosen word on a blot of ink of its own
    that slides to the next; the look: index.html <style id="bigwalk">, the page and its moving ink: js/menustage.js. The blot: a loose
@@ -128,19 +123,24 @@ function blobPath(cx, cy, rx, ry, seed, n = 9) {
 const SELB = `<svg viewBox="0 0 200 64" preserveAspectRatio="none"><path filter="url(#mminkS)" d="${blobPath(100, 32, 92, 26, 5, 10)}"/></svg>`;
 const RULE = `<svg viewBox="0 0 300 6" preserveAspectRatio="none"><path d="M2 3.4C60 2.6 120 3.8 170 3.1C220 2.5 262 3.6 298 3.0"/></svg>`;
 const ROUGH = '';/* (the ink filters #mminkT and #mminkS live in index.html: the intro's title needs them before the menu exists) */
+/* (2026-12-29: one size, moved, turned and stretched by its transform alone, so the page is never laid out again for it; where each word lies is measured once) */
+const BW = 264, BH = 48; let WH = new WeakMap();
+function wordAt(b, nav) {
+  let q = WH.get(b); if (q) return q;
+  const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !n.parentElement.closest('small,em,kbd') ? 1 : 3 }), t = w.nextNode(); if (!t) return null;
+  const rg = document.createRange(); rg.selectNodeContents(t); const g = rg.getBoundingClientRect(); if (!g.width || b.offsetParent !== nav) return null;
+  /* (laid out from the line's own box, not the screen: the lines rise in with a transform, the word sits centred in its line; the blot's ends taper: room for the first and last letters) */
+  q = { x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + parseFloat(getComputedStyle(b).paddingTop) + g.height / 2, w: g.width + 64, h: g.height + 22 }; WH.set(b, q); return q;
+}
 function placeBlob(still) {
-  const nav = $q('nav'), m = $q('nav .bwsel'), b = NAV.cur(); if (!nav || !m || !b) return;
-  const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !n.parentElement.closest('small,em,kbd') ? 1 : 3 }), t = w.nextNode(); if (!t) return;
-  const rg = document.createRange(); rg.selectNodeContents(t); const q = rg.getBoundingClientRect(); if (!q.width || b.offsetParent !== nav) return;
-  /* (laid out from the line's own box, not the screen: the lines rise in with a transform, the word sits centred in its line) */
-  const k = NAV.i, pad = 32, cs = getComputedStyle(b), x = b.offsetLeft + (b.offsetWidth - q.width) / 2 - pad, y = b.offsetTop + parseFloat(cs.paddingTop) - 11, bw = q.width + pad * 2, bh = q.height + 22;/* (the blot's ends taper: room for the first and last letters) */
-  if (still) m.style.transition = 'none'; m.style.width = bw + 'px'; m.style.height = bh + 'px'; m.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${[-1.6, 1.2, -0.8, 1.8, -1.2, 0.9][k % 6]}deg)`;
-  m.classList.add('on'); if (still) { void m.offsetWidth; m.style.transition = ''; }
+  const nav = $q('nav'), m = $q('nav .bwsel'), b = NAV.cur(); if (!nav || !m || !b) return; if (still) WH = new WeakMap(); const q = wordAt(b, nav); if (!q) return;
+  if (still) m.style.transition = 'none'; m.style.transform = `translate(${(q.x - BW / 2).toFixed(1)}px,${(q.y - BH / 2).toFixed(1)}px) rotate(${[-1.6, 1.2, -0.8, 1.8, -1.2, 0.9][NAV.i % 6]}deg) scale(${(q.w / BW).toFixed(3)},${(q.h / BH).toFixed(3)})`;
+  if (!m.classList.contains('on')) m.classList.add('on'); if (still) { void m.offsetWidth; m.style.transition = ''; }
 }
 /* the page's ink follows the title and the words while they move (a page opening slides the menu aside) */
 function layoutSoon() { let n = 0; const iv = setInterval(() => { stageLayout(); if (++n > 9) clearInterval(iv); }, 70); }
 /* the city still building behind the menu: a quiet line under it, or (once you've chosen) the only thing on the page */
-function paintWake() { const w = $q('.wake'); if (!w) return; w.classList.toggle('on', !MM.loaded); w.querySelector('b').style.width = Math.round(MM.loadP * 100) + '%'; }
+function paintWake() { const w = $q('.wake'); if (!w) return; w.classList.toggle('on', !MM.loaded); w.querySelector('b').style.transform = `scaleX(${MM.loadP.toFixed(3)})`; }
 /* the corner sound switch (the same as N, and as Settings → Sound) */
 function paintSnd() { const b = $q('.snd'); if (!b) return; const on = SETTINGS[0].get(); b.classList.toggle('on', on); b.innerHTML = `<kbd>N</kbd> ${on ? 'sound on' : 'sound off'}`; }
 function paintSound() { paintSnd(); if (MM.card === 'settings') fillKeepSel($q('.card .body'), 'settings'); }/* (and the Settings page, if it's the one showing) */
@@ -149,13 +149,21 @@ function fillKeepSel(body, name) { const i = CN.i, top = body.scrollTop; fillVie
 function act(a) {
   if (MM.done) return; const cf = $q('.confirm'), any = hasProgress();
   if (PAGES[a]) return openCard(a);
-  if (a === 'new' && any && !MM.armed) { MM.armed = true; cf.textContent = 'Press again to erase your save'; cf.classList.add('on'); return; }
-  MM.done = true; cf.classList.remove('on'); uiSnd('ok');
+  if (MM.armed !== a) { arm(a); if (a === 'new' && any) { cf.textContent = 'Press again to erase your save'; cf.classList.add('on'); } return; }
+  MM.done = true; clearTimeout(MM.armT); cf.classList.remove('on'); $q('nav').classList.add('gone'); uiSnd('ok');
   if (MM.mode === 'game') { close(true); stageLoadGame(); if (a === 'new' && MM.onNew) MM.onNew(); else if (MM.onCont) MM.onCont(); return; }/* (the paper stays: the loading line, then the game) */
   MM.el.classList.add('chosen'); cf.textContent = ''; stageLayout(); stageLoad();/* (the menu lifts off the page, the loading line begins: js/menustage.js) */
   MM.resolve && MM.resolve(a);
 }
-function disarm() { if (!MM.armed) return; MM.armed = false; const cf = $q('.confirm'); if (cf) cf.classList.remove('on'); }
+/* (2026-12-29, the owner: "in the main menu i want double click for important buttons like new game or resume game ... make it like small, then larger or
+   something tiny and clever and cute and pretty but not loud") the first press: the word gives a little under it and stands a touch taller, and Miko sets one
+   paw down beside it. The second press puts the other paw down and she is off. Left alone she takes the paw back (index.html <style id="twopaws">) */
+function arm(a) {
+  disarm(); const n = $q('nav'), b = NAV.cur(), q = b && wordAt(b, n); MM.armed = a; uiSnd('move');
+  if (q) n.querySelector('.paws').style.transform = `translate(${(q.x - q.w / 2 - 37).toFixed(1)}px,${(q.y - 13).toFixed(1)}px)`;
+  n.classList.add('armed'); MM.armT = setTimeout(disarm, 2600);
+}
+function disarm() { if (!MM.armed) return; MM.armed = ''; clearTimeout(MM.armT); const n = $q('nav'), cf = $q('.confirm'); if (n) n.classList.remove('armed'); if (cf) cf.classList.remove('on'); }
 
 // ---------------------------------------------------------------- the card
 function openCard(name) {
@@ -176,7 +184,7 @@ function stepTab(d) { const P = PAGES[MM.card]; if (!P || !P.tabs) return false;
 function closeCard() { if (!MM.el) return; if (MM.card) uiSnd('back'); closePhoto(); MM.card = null; MM.focus = 'nav'; MM.el.classList.remove('incard'); delete MM.el.dataset.card; NAV.paint(); layoutSoon(); }
 
 export function closeMenu() { close(); }
-function close(keep) { const el = MM.el; if (!el) return; closePhoto(); if (MM.mode === 'game' && !keep) hideStage(); el.classList.add('out'); MM.el = null; setTimeout(() => { el.remove(); if (!MM.el) document.body.classList.remove('menuon'); }, 650); }
+function close(keep) { const el = MM.el; if (!el) return; closePhoto(); if (MM.mode === 'game' && !keep) hideStage(); el.classList.add('out'); MM.el = null; clearTimeout(MM.armT); MM.armed = ''; setTimeout(() => { el.remove(); if (!MM.el) document.body.classList.remove('menuon'); }, 650); }
 export const menuOpen = () => !!MM.el;
 
 // the loading screen's numbers (main.js writes the bar and the stage message itself; the percentage is ours)
@@ -204,7 +212,7 @@ function kd(e) {
   }
   if (c === 'ArrowDown' || c === 'KeyS') { NAV.move(1); disarm(); }
   else if (c === 'ArrowUp' || c === 'KeyW') { NAV.move(-1); disarm(); }
-  else if (c === 'Enter' || c === 'Space' || c === 'ArrowRight' || c === 'KeyD') { const b = NAV.cur(); if (b && (c === 'Enter' || c === 'Space' || PAGES[b.dataset.a])) act(b.dataset.a); }
+  else if (c === 'Enter' || c === 'Space' || c === 'ArrowRight' || c === 'KeyD') { MM.keyAt = performance.now(); const b = NAV.cur(); if (b && !e.repeat && (c === 'Enter' || c === 'Space' || PAGES[b.dataset.a])) act(b.dataset.a); }/* (a key held down is one press) */
   else if (c === 'Escape') { if (MM.armed) disarm(); else if (MM.mode === 'game') { MM.done = true; close(); MM.onCont && MM.onCont(); } }
   else return;
   e.preventDefault();
@@ -220,7 +228,7 @@ function inkPaint(body) {
   if (v === 'album') body.querySelectorAll('.album figure').forEach(f => { const r = f.querySelector(':scope>.ink-ring'), on = f.classList.contains('sel');
     if (on && !r) f.insertAdjacentHTML('beforeend', ringSvg(ringD()));
     else if (!on && r) r.remove(); });
-  else if (v === 'settings') { body.querySelectorAll('.set[data-set^="mix_"]').forEach(inkSlide);
+  else if (v === 'settings') { body.querySelectorAll('.set[data-set^="mix_"],.set[data-set="look"]').forEach(inkSlide);
     body.querySelectorAll('.set').forEach(r => { const b = r.querySelector('.val b'), t = !!(b && r.querySelector('.sw') && /^(On|Off)$/.test(b.textContent)); if (r.classList.contains('tick') !== t) r.classList.toggle('tick', t); }); }/* (an On / Off row: the inked box and its tick say it) */
   else if (v === 'credits') inkCred(body.querySelector('.cred'), 'h3');
   else if (v === 'ach') body.querySelectorAll('.ach.on').forEach((a, i) => { if (!a.querySelector(':scope>.ink-ring')) a.insertAdjacentHTML('afterbegin', ringSvg(ringD(31 + i * 7), true)); });

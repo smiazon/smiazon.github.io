@@ -197,6 +197,10 @@ function tick() {
   $('.bar b').style.width = s ? (t / ((R.audio && R.audio.duration) || LOOP_S) * 100).toFixed(2) + '%' : '0';
 }
 setInterval(tick, 250);
+/* (2026-12-29, the owner: "have the ui clean") she walks off with it: a second and a half later the dial folds away by itself and the music stays, unless the mouse is busy on it */
+let walkT = 0, handAt = -1e9; el.addEventListener('pointermove', () => { handAt = performance.now(); }); el.addEventListener('wheel', () => { handAt = performance.now(); }, { passive: true });
+setInterval(() => { if (!R.open) { walkT = 0; return; } const d = window.__miko && window.__miko.A && window.__miko.A.dog; if (!d || document.body.classList.contains('pausemenu')) return;
+  walkT = d.speed > 0.35 ? walkT + 0.25 : Math.max(0, walkT - 0.1); if (walkT >= 1.5 && performance.now() - handAt > 1500) { walkT = 0; toggleRadio(false); } }, 250);
 
 // ---------------------------------------------------------------- input: Q opens, 1/2/3 tune, 0 off, scroll = volume
 /* not over the loading screen, the main menu or the ESC menu (Q used to slip through and start a station behind them) */

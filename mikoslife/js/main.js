@@ -1,12 +1,12 @@
 // ============================================================================
 //  MIKO — main: boot, loop, camera, fly-cam, HUD, customization, dev tools, map, métro
 // ============================================================================
-import {PEOPLE_SETTING} from './chars2d.js';
+import {PEOPLE_SETTING} from './chars2d.js';import {holdPeople} from './peoplelook.js';
 import {updateRipplesOf} from './ripples.js';
 import {boxOf,floatAt} from './boxof.js';
 import {CTL,padMove,runOf,padOn} from './controls.js';/* (first: its key listener runs before every other; rebinding, the pad, the access settings) */
 import {en,VIBE,SKY_U,SUN_U,THREE,PI,TAU,R,clamp,lerp,damp,angDiff,V3,_c,S,scene,camera,renderer,canvas,resize,renderFrame,ERAS,compMat,fogD,uTime,
-  updateFlicker,updateCull,updateSmallCull,updateLightPool,forHalosNear,HALOS,PSys,glowTex,extraLight,solidAt,groundAt,CULLED,colliders,LIGHTS,flickArr,FIG,setStyle,STYLES,APTU,RAIN_U} from './core.js';
+  updateFlicker,updateCull,updateSmallCull,updateLightPool,forHalosNear,HALOS,PSys,glowTex,extraLight,solidAt,groundAt,CULLED,colliders,LIGHTS,flickArr,FIG,setStyle,STYLES,APTU,RAIN_U,cutFlat} from './core.js';
 import * as Wm from './world.js';
 import {nearestSeg}from './world.js';import {updateHorizon} from './horizon.js';import {startIntro,updateIntro,introDoor,resumeIntro} from './onboard.js';import {freeSceneCopies,uploadAllStatic,atlasSigns,world as coreWorld,freeFarCopies,freeFacadeData,ALT,RES,resDpr,curStylePix} from './core.js';
 import {buildWorld,heightAt,maskAt,M,zoneAt,terrainRaw,ZONE_NAMES,LANDMARKS,STATIONS,ANIM,TRAFFIC,SPOTS,WATER,MAP_LABELS,CHURCHES,SKY_CENTER,nearMain} from './world.js';
@@ -39,12 +39,12 @@ import {tickStats,countBark} from './progress.js';
 import {updateHome,doorSound} from './home.js';import './dream.js';/* (2026-12-13, the owner: sleep and the dream) */
 import './quests.js';import './gossip.js';import './wildtalk.js';/* (2026-12-13, the owner: quests) ten animal friends, ten quests: questnpc.js, questdata.js */import {domoStep,domoOut} from './domoentrance.js';/* (DOMO's street door on Wellington: walk in and she's home) */
 import {updateRides} from './rides.js';
-import {initShot,devShot} from './devshot.js';import {scentTrail} from './scenttrail.js';import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock,fogNight,FOGGY} from './daytime.js';import {applyTOD,TODS,LAMP,FOG_COL} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
+import './motionblur.js';import {focusTick} from './focusmode.js';import {todoTick} from './todo.js';import {FEEL,capped,lookIn,lookOut,lookStop,stick} from './feel.js';import {initShot,devShot} from './devshot.js';import {scentTrail} from './scenttrail.js';import {readSave,writeSave,wipeProgress} from './save.js';import {CLK,TOD,clockStep,setClock,START_HOUR,OLD_HOUR,dow,fmtClock,fogNight,FOGGY} from './daytime.js';import {applyTOD,TODS,LAMP,FOG_COL} from './core.js';import {setBizHour} from './bizsigns.js';import {advanceSeason} from './glasses.js';
 import {openMenu,setLoad,setLoaded,closeMenu,menuOpen as mainMenuOpen} from './mainmenu.js';
 import {resetProgress} from './progress.js';import {resetGlasses} from './glasses.js';import {resetRadio} from './radio.js';import {resetPet} from './events.js';import {resetExplore} from './explore.js';
 import {ghostRoots} from './mikoghost.js';
 FIG.roots=()=>A.actorRoots().concat(faunaRoots(),ghostRoots());
-try{S.pal=migrateStyle(localStorage.getItem('miko.style'));}catch(err){S.pal=START_GLASSES;}setStyle(S.pal);/* (an old save's retired pair: its heir, or Miko's own eyes) */
+try{S.pal=migrateStyle(localStorage.getItem('miko.style'));}catch(err){S.pal=START_GLASSES;}setStyle(S.pal);/* (an old save's retired pair: its heir, or Miko's own eyes) */try{holdPeople(null);}catch(e){}/* (the people as these glasses see them: peoplelook.js) */
 import {zoomieTick} from './zoomie.js';import {heatTick} from './heat.js';import {buildAerial,aerialTick} from './aerial.js';import {buildWarm,warmTick} from './warmspots.js';import {AU,initAudio,sfx,updateAudioMix,setListener,muffle,releaseAudio} from './audio.js';
 import {Q,freeUploadedImages} from './quality.js';import * as NV from './nav.js';import * as MA from './mapart.js';import {readTouch} from './touch.js';
 import * as TIP from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */import './firstplay.js';/* (2026-12-13, the owner: the first play, one thing at a time) */
@@ -475,7 +475,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(e.code==='KeyN'){const im0=$('introMusic');if(im0&&im0.muted&&AU.on&&!im0.paused){/* sound is on but the intro was muted: N just brings the intro back */im0.muted=false;try{localStorage.setItem('miko.introSound','1');}catch(_){}showMode('Sound on');return;}
     AU.on=!AU.on;if(AU.master)AU.master.gain.value=AU.on?0.9:0;setRadioMute(!AU.on);{const im=$('introMusic');if(im)im.muted=!AU.on;try{localStorage.setItem('miko.introSound',AU.on?'1':'0');}catch(_){}}/* the intro music follows, and remembers */try{localStorage.setItem('miko.sound',AU.on?'1':'0');}catch(_){}showMode(AU.on?'Sound on':'Sound off');}
   if(e.code==='KeyY'&&S.dev){if(S.fly)copySpot(fly.pos.x,fly.pos.z,fly.yaw);else copySpot(A.dog.pos.x,A.dog.pos.z,A.dog.yaw);}
-  if(e.code==='Period'&&!e.repeat){const L=PEOPLE_SETTING.vals,v=L[(L.indexOf(PEOPLE_SETTING.get())+1)%L.length];PEOPLE_SETTING.set(v);showMode(PEOPLE_SETTING.lab(v)+' characters');}/* (2026-12-28: the sets of characters, one after the other) */
+  if(e.code==='Period'&&!e.repeat){const L=PEOPLE_SETTING.vals,v=L[(L.indexOf(PEOPLE_SETTING.get())+1)%L.length];PEOPLE_SETTING.set(v);showMode(v==='auto'?'Characters by the glasses':PEOPLE_SETTING.lab(v)+' characters');}/* (2026-12-28: the sets of characters, one after the other) */
   if(e.code==='KeyU'&&!S.fly)setFpv(!S.fpv);
   if(e.code==='KeyH'){S.hud=!S.hud;document.body.classList.toggle('nohud',!S.hud);showMode(S.hud?'HUD on':'HUD hidden · H');}/* (2026-12-13, the owner: learn-by-doing tips) H said nothing and every prompt went with it */
   if(e.code==='KeyE'&&A.dog.barkT<=0&&!S.fly){A.doBark();countBark();}
@@ -489,7 +489,7 @@ function vFly(){if((S.canFly||S.mikoFly)&&!S.indoor){if(S.mikoFly&&!coreWorld.ca
 canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas){lockPointer();if(performance.now()-LK.closeAt<10000)TIP.ev('relocked');/* (2026-12-13, the owner: learn-by-doing tips) */}});
 addEventListener('mouseup',()=>dragging=false);
 S.camYP=(y,p)=>{if(y!=null)camYaw=y;if(p!=null)camPitch=p;};/* (instantcam.js: level for the lens, the old pitch back after) */
-function lookBy(mx,my){if(S.waking)return;mx*=CTL.look;my*=CTL.look*(CTL.inv?-1:1);if(S.lookTap&&S.lookTap(mx,my)){lastMouse=performance.now();return;}/* (2026-12-24, the carnival, the owner: "you can move your head around but thats it": on a ride or at a game the mouse and the finger turn her head there, carnplay.js) *//* (Settings: look speed, invert) *//* (the new game's waking: the camera is the scene's) */if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else{camYaw-=mx*0.0028;camPitch=clamp(camPitch+my*0.0022,-0.3,1.3);}lastMouse=performance.now();}
+function lookBy(mx,my){if(S.waking)return;mx*=CTL.look;my*=CTL.look*(CTL.inv?-1:1);if(S.lookTap&&S.lookTap(mx,my)){lastMouse=performance.now();return;}/* (2026-12-24, the carnival, the owner: "you can move your head around but thats it": on a ride or at a game the mouse and the finger turn her head there, carnplay.js) *//* (Settings: look speed, invert) *//* (the new game's waking: the camera is the scene's) */if(S.fly){fly.yaw-=mx*0.0025;fly.pitch=clamp(fly.pitch-my*0.0022,-1.5,1.5);}else if(S.scope||S.camPOV||S.fpv){const k=(S.scope?S.scopeFov:S.camPOV?S.camFov:62)/62;camYaw-=mx*0.0028*k;camPitch=clamp(camPitch+my*0.0022*k,-1.45,1.2);}/* the telescope: finer as it zooms, and it can look up at the sky */else lookIn(mx,my);/* (2026-12-29: taken up over the next frames, heavy at home, quick in the street: feel.js) */lastMouse=performance.now();}
 addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===canvas||(dragging&&!anyUI()))lookBy(e.movementX,e.movementY);
   else if(!dragging&&LK.want&&!Q.touch&&relockFree()){const a=performance.now()-LK.closeAt;if(a>250&&a<2500)TIP.tip('look-click','Click anywhere to look around',{keys:true,ttl:4,ok:()=>document.pointerLockElement!==canvas});}});/* (2026-12-13, the owner: learn-by-doing tips) a page closed and the mouse is still free (an Esc close, or the browser said no): say so */
 /* touch (touch.js): a finger's drag turns the camera as the mouse does; what's on screen, for which buttons show */
@@ -523,7 +523,7 @@ const title=$('title');
 $('startBtn').addEventListener('click',()=>start());
 
 function start(){if(started)return;started=true;title.style.opacity=0;setTimeout(()=>title.style.display='none',1600);initAudio();lockPointer();document.body.classList.add('playing');
-  lastZone='';/* (no key list over the first seconds any more: Controls has them, the opening teaches them) */updateCount();goHome();
+  lastZone='';/* (no key list over the first seconds any more: Controls has them, the opening teaches them) */updateCount();goHome();if(Wm.APT)cutFlat(Wm.APT.group);/* (the flat drawn by what is in view: core.js) */
   setTimeout(()=>import('./core.js').then(C=>{C.warmLab();if(S.dev)C.warmOG();}),6000);/* (Cut-outs and Ligne claire are drawn by the Lab's compositors) *//* the Lab and OG looks' compositors, compiled in the background a few seconds in: P switches glasses without the case, and their first use stalled up to 0.6 s */}
 let modeT=null;function showMode(t){if(!String(t).trim())return;const m=$('mode');m.textContent=t;m.style.opacity=1;clearTimeout(modeT);modeT=setTimeout(()=>m.style.opacity=0,1800);}
 // ---------------------------------------------------------------- spot picker: copy a place to paste to Claude ("put something here")
@@ -949,7 +949,7 @@ function updateCamera0(dt,t){
      moves through the frame, not as if she had jumped there at its start: a plain ease left her v/k + v·dt/2 behind, so every frame a little
      longer or shorter than the last moved her on screen (26 m/s in flight: centimetres a frame); this one holds her exactly v/k behind
      whatever the frame's length. S.noCamLin: the old ease */
-  {const kk=camK*1.5;if(S.noCamLin){camTgt.x=damp(camTgt.x,tgt.x,kk,dt);camTgt.y=damp(camTgt.y,tgt.y,kk,dt);camTgt.z=damp(camTgt.z,tgt.z,kk,dt);}
+  {const kk=camK*(IN&&!S.noHeavy?0.85:1.5);/* (2026-12-29: at home the camera has some weight too) */if(S.noCamLin){camTgt.x=damp(camTgt.x,tgt.x,kk,dt);camTgt.y=damp(camTgt.y,tgt.y,kk,dt);camTgt.z=damp(camTgt.z,tgt.z,kk,dt);}
     else{const kd=kk*dt,a=Math.exp(-kd),b=kd>1e-6?(1-a)/kd:1;for(const c of ['x','y','z'])camTgt[c]=tgt[c]+(camTgt[c]-camTP[c])*a-(tgt[c]-camTP[c])*b;}camTP.copy(tgt);}
   /* the camera has a body: how far back it can sit along this exact direction before it would touch anything — the ground, the map's walls,
      or anything drawn (a ring of rays the size of the lens, so no corner of the view ever pokes through) */
@@ -996,7 +996,7 @@ let resCool=6,hz=60,lowN=0,highN=0,resCeil=9,resCeilT=0,cpuAcc=0,cpuN=0,missN=0,
 function autoRes(f){const g=GT.n?GT.sum/GT.n:0;GT.avg=g;GT.sum=0;GT.n=0;const cpu=cpuN?cpuAcc/cpuN:0;cpuAcc=0;cpuN=0;GT.cpu=cpu;if(f<12)return;// a minimised / background window is throttled to ~1 fps: not a real slowdown
   hz=Math.max(hz*0.995,Math.min(f,240));if(!started||document.hidden)return;resCool-=0.5;resCeilT-=0.5;if(resCeilT<=0)resCeil=9;
   if(S.forceW)return;
-  if(!S.legacyRes&&!curStylePix()){const tgt=Math.min(RES.tgt,hz*0.97),budget=1000/tgt;GT.tgt=tgt;
+  if(!S.legacyRes&&!curStylePix()){const tgt=Math.min(RES.tgt,hz*0.97,FEEL.cap*0.97),budget=1000/tgt;GT.tgt=tgt;
     /* (2026-12-25, the owner: "minimum 60fps with max graphics") 60 comes first, the sharpness takes what is left: it is given up only when the GPU's
        own time is near the game code's or over it. Measured in Nuit claire at the fair: 17 ms a frame at full sharpness, 14 at the floor. ("No
        glasses" keeps one small size of its own, so it says nothing about this) */
@@ -1008,7 +1008,7 @@ function autoRes(f){const g=GT.n?GT.sum/GT.n:0;GT.avg=g;GT.sum=0;GT.n=0;const cp
     const ms=missN/Math.max(1,frN);missN=0;frN=0;GT.miss=ms;dprCool-=0.5;dprCeilT-=0.5;if(dprCeilT<=0)dprCeil=9;
     const dyn=!S.noDynDpr&&RES.dprMin<RES.dpr,dn=resDpr();
     /* (2026-12-25: up again too when the average is safely over the goal and the GPU has room: "none missed for 4 s" never came where the game code is late now and then, so the picture stayed at its softest at 77 frames a second) */
-    if(dyn){if(ms>0.05&&RES.scale<=RES.min+1e-3&&(cpu<13||g>cpu*1.5)&&gpuLate&&f<tgt*0.98)dprBad++;else dprBad=0;if(ms<0.01||(g>0&&g<11&&f>=tgt*1.04))dprGood++;else dprGood=0;
+    if(dyn){if(ms>0.05&&RES.scale<=RES.min+1e-3&&(cpu<13||g>cpu*1.5)&&gpuLate&&f<tgt*0.98)dprBad++;else dprBad=0;if(ms<0.01||(g>0&&g<(FEEL.cap<50?20:11)&&f>=tgt*(FEEL.cap<50?1:1.04))/* (held at 30: 4% over never comes, a frame has 33 ms) */)dprGood++;else dprGood=0;
       if(dprCool<=0&&dprBad>=2&&dn>RES.dprMin){dprCeil=dn;dprCeilT=20;const far=f<tgt*0.8;/* (2026-12-27: two steps at once and no long wait when far under: a full-size window took 18 s to come up to 60 at Place Jacques-Cartier) */RES.dprNow=Math.max(RES.dprMin,+(dn-(far?0.25:0.125)).toFixed(3));resize();dprCool=far?0.5:1.5;dprBad=0;dprGood=0;return;}
       if(dprCool<=0&&dprGood>=8&&dn<RES.dpr&&dn+0.125<dprCeil-0.001){RES.dprNow=Math.min(RES.dpr,+(dn+0.125).toFixed(3));resize();dprCool=2;dprGood=0;return;}}
     if(f<tgt*0.93){lowN++;highN=0;}else if(f>=tgt*0.985){highN++;lowN=0;}else{lowN=0;highN=0;}if(resCool>0)return;
@@ -1030,21 +1030,22 @@ const PF=window.__mikoPF={on:false,acc:new Float64Array(12),n:0,names:['pre','do
    advanced: her stride and the camera shook at speed). S.noRafDt: the old clock */
 const RAFT={ts:-1};function stepDt(ts){const g=clock.getDelta();let d=g;if(!S.noRafDt&&typeof ts==='number'&&RAFT.ts>=0&&ts>RAFT.ts)d=(ts-RAFT.ts)/1000;RAFT.ts=typeof ts==='number'?ts:-1;return Math.min(d,0.05);}
 function tick(ts){
-  requestAnimationFrame(tick);if(window.__mstageIdle&&window.__mstageIdle(started))return;/* (2026-12-14, the owner: the menu its own scene) nothing updated or drawn while the menu's stage hides the town (js/menustage.js) */pm(-1);const tk0=performance.now();
+  requestAnimationFrame(tick);if(capped(ts))return;/* (2026-12-29, the owner: "start at 30fps but have a switch to 60fps in settings": feel.js) */if(window.__mstageIdle&&window.__mstageIdle(started))return;/* (2026-12-14, the owner: the menu its own scene) nothing updated or drawn while the menu's stage hides the town (js/menustage.js) */pm(-1);const tk0=performance.now();
   if(ui.map&&started){const r=stepDt(ts);frame++;if(!radioOpen())navCursorTick(r);mapTick(r);return;}/* the map is open: the town holds still (no updates, no new frame), only the map keeps drawing; the last frame stays blurred behind it */
-  const rdt0=stepDt(ts),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale*(S.slowMo||1);/* (S.slowMo: a find's moment, discovery.js) */S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
+  const rdt0=stepDt(ts),rdt=S.fixedDt||rdt0;const dt=rdt*timeScale*(S.slowMo||1);/* (S.slowMo: a find's moment, discovery.js) */S.time+=dt;const T=S.time;if(S.preFrame)S.preFrame(dt);frame++;if(!VIBE.freeze)FT=T;uTime.value=FT;/* (FROZEN TIME: every shader's clock stops — water, flags, clouds, rain) */fpsAcc+=rdt;fpsN++;frN++;if(rdt0*1000>(FEEL.cap<50?1350/FEEL.cap:hz>90?17.5:Math.max(17.5,1500/hz)))missN++;/* (a frame that missed 60: on a 120 Hz screen anything past one 60 fps slot, on a 60 Hz one a whole frame dropped) */if(fpsAcc>0.5){fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;autoRes(fps);}
   updateFlicker(T);A.shadowsBegin();fxBegin();pm(0);
   // --- input -> Miko
-  let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!S.dreamLock&&!S.camHold&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
+  let ix=0,iy=0;const k=(started&&!S.montage&&!S.waking&&!S.noKeys&&!S.dreamLock&&!S.camHold&&!anyUI()&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen())?keys:{};
   if(k.KeyW||k.ArrowUp)iy+=1;if(k.KeyS||k.ArrowDown)iy-=1;if(k.KeyA||k.ArrowLeft)ix-=1;if(k.KeyD||k.ArrowRight)ix+=1;
   let run=runOf(!!(k.ShiftLeft||k.ShiftRight),A.dog.speed,rdt),sneak=k.KeyC||k.ControlLeft,jump=k.Space,sniff=k.KeyF;
-  const tp=started&&!anyUI()&&!S.waking&&!S.dreamLock&&!S.camHold&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
-  const gp=started&&!anyUI()&&!S.waking?readPad():null;if(gp){ix+=gp.x;iy-=gp.y;camYaw-=gp.cx*rdt*2.4;camPitch=clamp(camPitch+gp.cy*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();}
+  const tp=started&&!anyUI()&&!S.waking&&!S.noKeys&&!S.dreamLock&&!S.camHold&&!S.fly&&!S.scope&&!S.tvFocus&&!S.homeUI&&!mainMenuOpen()?readTouch():null;if(tp){ix+=tp.x;iy+=tp.y;run=run||tp.run;}/* the touch stick (touch.js): analog, a full push runs */
+  const gp=started&&!anyUI()&&!S.waking?readPad():null;if(gp){if(!S.noKeys){ix+=gp.x;iy-=gp.y;}const c=stick(gp.cx,gp.cy,rdt);camYaw-=c.x*rdt*2.4;camPitch=clamp(camPitch+c.y*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();}
+  if(S.waking||S.fly)lookStop();else{const l=lookOut(rdt);if(l.x||l.y){camYaw-=l.x*0.0028;camPitch=clamp(camPitch+l.y*0.0022,-0.3,1.3);lastMouse=performance.now();}}
   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);let dx=fx*iy+(-fz)*ix,dz=fz*iy+fx*ix;const il=Math.hypot(dx,dz);if(il>1){dx/=il;dz/=il;}
-  let mg=Math.min(1,il);if(S.auto){if(il>0.05||jump)S.auto=null;else if(started&&!anyUI()&&!S.waking){const a=S.auto(dt);if(a){dx=a.dx;dz=a.dz;mg=a.mag;}else S.auto=null;}}/* (onboard.js: her own way down from the bed after the waking; a key of yours and she's yours) */
+  let mg=Math.min(1,il);if(S.auto){if((il>0.05||jump)&&!S.noKeys)S.auto=null;else if(started&&!anyUI()&&!S.waking){const a=S.auto(dt);if(a){dx=a.dx;dz=a.dz;mg=a.mag;}else S.auto=null;}}/* (onboard.js: her own way down from the bed after the waking; a key of yours and she's yours) */
   /* (2026-12-29) a pad has no Sit: jump held half a second takes off where flying is hers, down held on the ground lands */
   if(padOn()&&!S.cine){PFLY.t=jump&&!S.mikoFly&&S.canFly&&!S.indoor&&!S.fly?PFLY.t+rdt:0;if(PFLY.t>0.5){PFLY.t=0;vFly();}PFLY.d=S.mikoFly&&sneak&&!jump&&A.dog.vy>=0?PFLY.d+rdt:0;if(PFLY.d>0.5){PFLY.d=-1.5;vFly();}}
-  A.updateDog(dt,T,{dx,dz,mag:mg,run,sneak,jump,sniff});pm(1);
+  A.updateDog(dt,T,{dx,dz,mag:mg,run,sneak,jump,sniff});focusTick(rdt,!!sniff,started&&!anyUI()&&!S.waking);if(started)todoTick();/* (2026-12-29: focusmode.js, todo.js) */pm(1);
   if(started&&!S.indoor&&!S.fly&&!S.mikoFly&&!S.cine){const p=A.dog.pos;if(p.y<heightAt(p.x,p.z)+2&&Wm.mikoTrapped(p.x,p.z,p.y)){const o=Wm.holeOut(p.x,p.z);if(o){p.set(o[0],heightAt(o[0],o[1])+0.05,o[1]);A.dog.vy=0;console.info('[holes] Miko set down out of a closed place at',o.map(v=>+v.toFixed(1)));}}}/* (an old save, a teleport, a landing: never left in a closed hole) */
   if(started){updateHome(rdt);updateRides(rdt);}if(started&&S.dreamTick)S.dreamTick(rdt,dt);if(started&&S.questTick)S.questTick(rdt,dt);if(started&&S.gossipTick)S.gossipTick(rdt);/* (2026-12-13, the owner: quests) the ten friends and their quests, quests.js *//* (2026-12-13, the owner: sleep and the dream, dream.js) */
   if(started&&!S.cine&&!S.dreamOn)updateExplore(dt,A.dog.pos);/* (2026-12-13, the owner: sleep and the dream: no finds in a dream) *//* (it keeps to itself indoors, but the first night's note can show at home) */
@@ -1057,16 +1058,19 @@ function tick(ts){
   if(A.dog.sniff>0.6&&!(A.dog.eatT>0)){A.dog.sniffT=(A.dog.sniffT||0)-dt;/* (not while she drinks: wow.js's water bowl) */if(A.dog.sniffT<0){A.dog.sniffT=0.07;const tgt=S.indoor?null:nearestUnfound(A.dog.pos.x,A.dog.pos.z);
     if(tgt){const ddx=tgt.x-A.dog.pos.x,ddz=tgt.z-A.dog.pos.z,dl=Math.hypot(ddx,ddz)||1;A.spawn({type:'scent',x:A.dog.pos.x+Math.sin(A.dog.yaw)*0.35,y:A.dog.pos.y+0.15,z:A.dog.pos.z+Math.cos(A.dog.yaw)*0.35,vx:ddx/dl*2.4,vy:0.05,vz:ddz/dl*2.4,life:1.8,t:0,ph:Math.random()*10});}}}
   if(A.dog.snBurst){if(A.dog.sniff>0.6)sfx('sniff',undefined,undefined,A.dog.snBurst);A.dog.snBurst=null;}/* (2026-12-14: her sniffs in bursts, as her nose dips: actors.js) */
-  scentTrail(dt,T);
+  scentTrail(rdt,T);/* (in real time while the nose slows the world) */
   $('scent').style.opacity=0;
   // --- NPCs
   A.dog.radioWant=radioOpen();A.dog.invWant=specsOpen();
-  const wdt=VIBE.freeze?0:dt;/* (the world's own clock: stopped in FROZEN TIME, Miko's keeps going) */updateFireworks(wdt);updateDrones(wdt);updatePortTrain(wdt);updateXing(wdt);updateTrains(wdt);updatePlane(wdt);updateShipFX(wdt);updateSailing(wdt);updateDetails(wdt);updateFestival(wdt);if(started)updateEvents(dt,T);Wm.updateBridge(FT);updateVibeFX(dt,T);if(started)updateWow(dt,T);
+  const wdt=VIBE.freeze?0:dt;/* (the world's own clock: stopped in FROZEN TIME, Miko's keeps going) */
+  /* (2026-12-29, the owner: the opening "has to be light weight... cause its painfully laggy") S.light, onboard.js: the opening at home. The town past the glass stands still, four floors down: nothing in it moves but every sixth frame */
+  const rest=S.light&&S.indoor,town=!rest||frame%6===0,wd6=rest?wdt*6:wdt;if(town){updateFireworks(wd6);updateDrones(wd6);updatePortTrain(wd6);updateXing(wd6);updateTrains(wd6);updatePlane(wd6);updateShipFX(wd6);updateSailing(wd6);updateDetails(wd6);updateFestival(wd6);}if(started)updateEvents(dt,T);if(town)Wm.updateBridge(FT);updateVibeFX(dt,T);if(started)updateWow(dt,T);
   if(frame%15===0){const cap=document.getElementById('gravcap');const on=started&&compMat.uniforms.mode.value>5.5&&compMat.uniforms.mode.value<6.5;cap.style.display=on?'block':'none';document.body.classList.toggle('grav',on);
     if(on){const sn=Wm.streetAt(A.dog.pos.x,A.dog.pos.z);const zn=Wm.ZONE_NAMES[Wm.zoneAt(A.dog.pos.x,A.dog.pos.z)];const t=S.indoor?'Home':(sn||(zn?zn[0]:'Montréal'));if(cap.textContent!==t)cap.textContent=t;}}
   if(frame%15===0&&started){document.body.classList.toggle('moving',A.dog.speed>0.6);hudStill=A.dog.speed<0.3?hudStill+0.25:0;if(A.dog.speed>7)galT+=0.25;else if(A.dog.speed<0.6&&galT>5&&!S.indoor){A.audioQ.push(['pant',A.dog.pos.x,A.dog.pos.z]);galT=0;}else if(A.dog.speed<2)galT=Math.max(0,galT-0.1);/* (after a long gallop, a stop: Miko catches his breath) */document.body.classList.toggle('idlehud',hudStill>3);/* (the corner chips fade back while Miko is on the move; the quieter ones only come out once he's stood still a moment) */const sn=S.indoor?'Home':Wm.streetAt(A.dog.pos.x,A.dog.pos.z);const el=document.getElementById('street');if(sn&&sn!==el.dataset.n){el.dataset.n=sn;el.querySelector('b').textContent=sn;const zn=Wm.ZONE_NAMES[Wm.zoneAt(A.dog.pos.x,A.dog.pos.z)];el.querySelector('span').textContent='';void zn;}el.classList.toggle('on',!!sn&&S.hud!==false);}
   /* BLOSSOM's stop-motion: the town's people, animals, carriages and cars move only so many times a second while the camera (and Miko) stay smooth */
   pm(2);let ndt=dt;if(VIBE.freeze)ndt=0;else if(VIBE.stopMo){stopAcc+=dt;if(stopAcc<1/VIBE.stopMo)ndt=0;else{ndt=stopAcc;stopAcc=0;}}
+  if(rest)ndt=frame%6===3?ndt*6:0;
   if(ndt>0){if(S.npcs){for(const c of A.critters)c.update(ndt,T);for(const b of A.birds)b.update(ndt,T);for(const c of A.cats)c.update(ndt,T);for(const p of A.people)p.update(ndt,T);for(const d of A.drones)d.update(ndt,T,startScan);for(const c of A.caleches)c.update(ndt,T);}
   A.updateCars(ndt,T);for(const p of A.planes)p.update(ndt,T);A.ferry.update(ndt,T);
   updateFauna(ndt,T);}

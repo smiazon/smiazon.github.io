@@ -1,8 +1,8 @@
 // ============================================================================
 //  The flip book by Miko's bed (2026-12-28, a surprise for the owner): a small stack of drawn pages with a red back, lying on the floor by her
 //  pink bed. X and it comes up close, held by her own paw, and the pages run by themselves, ten a second: Miko after the little sun of the note
-//  on the fridge (flipart.js draws them, nothing is a picture file). A held goes back, D runs on faster, a drag leafs; X once more at the end,
-//  C leaves. Nothing runs and nothing is painted while it is shut but its front, once.
+//  on the fridge (flipart.js draws them, nothing is a picture file). ← held goes back, → runs on faster, a drag leafs; C once more at the end,
+//  X leaves. Nothing runs and nothing is painted while it is shut but its front, once.
 // ============================================================================
 import { THREE, S, noFilt } from './core.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -41,7 +41,7 @@ html.touch #flipb .k b{display:none}
 html.touch #flipb .k{font-size:13px;gap:20px;bottom:max(1vh,2px)}html.touch #flipb .k span{padding:15px 14px}html.touch body.flipon #tc *{visibility:hidden!important}`;/* (2026-12-29: a thumb's size, and nothing of the walk behind the book) */
 document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'flipb'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Flip book');
-el.innerHTML = '<canvas></canvas><div class="k"><span class="again"><b>X</b>again</span><span class="leave"><b>C</b>leave</span></div>'; document.body.appendChild(el);
+el.innerHTML = '<canvas></canvas><div class="k"><span class="again"><b>C</b>again</span><span class="leave"><b>X</b>leave</span></div>'; document.body.appendChild(el);
 const cv = el.querySelector('canvas'); let G = null, held = 0, drag = null, prev = 0;
 /* a page let go: the first moment of a real page turning, very short and quiet */
 const tick = () => { const b = recBuf('page'); if (!b || !AU.on || !AU.ctx || AU.ctx.state !== 'running') return; const c = AU.ctx, t = c.currentTime; let at = b.__at; if (at === undefined) { const d = b.getChannelData(0); let m = 0, k = 0; for (let i = 0; i < d.length; i += 8) { const v = Math.abs(d[i]); if (v > m) { m = v; k = i; } } at = b.__at = Math.max(0, k / b.sampleRate - 0.02); }
@@ -56,9 +56,9 @@ function loop(now) {
 export function openFlip() { if (FB.open) return; Object.assign(FB, { open: true, n: 0, at: 0, t: 0, last: -1 }); held = 0; drag = null; S.homeUI = true; el.classList.add('on'); el.classList.remove('end'); document.body.classList.add('tvfocus', 'noteon', 'flipon'); dog.sitReq = true; recPlay('page', { vol: 0.12, vary: 0.05 });
   try { document.fonts.load('700 46px Caveat').catch(() => {}); if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* no matter */ } prev = performance.now(); requestAnimationFrame(loop); }
 export function closeFlip() { if (!FB.open) return; FB.open = false; setTimeout(() => { if (!FB.open && G) { cv.width = cv.height = 1; G = null; } }, 700); S.homeUI = false; el.classList.remove('on'); document.body.classList.remove('tvfocus', 'noteon', 'flipon'); dog.sitReq = false; recPlay('page', { vol: 0.1, vary: 0.05 }); if (window.__mikoLock) window.__mikoLock(); }
-addEventListener('keydown', e => { if (!FB.open || S.menuOpen) return; const k = e.code; if (k === 'Escape' || e.metaKey || e.ctrlKey) return; e.preventDefault(); e.stopImmediatePropagation(); if (k === 'KeyA' || k === 'ArrowLeft') held = -1; else if (k === 'KeyD' || k === 'ArrowRight') held = 1;
-  else if (!e.repeat && FB.t > 0.3) { if ((k === 'KeyX' || k === 'Enter') && FB.n >= PAGES - 1) { FB.at = 0; FB.last = -1; } else if (k === 'KeyC' || k === 'KeyX' || k === 'Enter') closeFlip(); } }, true);
-addEventListener('keyup', e => { if (!FB.open) return; const k = e.code; if (k === 'KeyA' || k === 'ArrowLeft' || k === 'KeyD' || k === 'ArrowRight') held = 0; }, true);
+addEventListener('keydown', e => { if (!FB.open || S.menuOpen) return; const k = e.code; if (k === 'Escape' || e.metaKey || e.ctrlKey) return; if (/^Key[WASD]$/.test(k)) { if (!e.repeat && FB.t > 0.3) closeFlip(); return; }/* (walks off) */ e.preventDefault(); e.stopImmediatePropagation(); if (k === 'ArrowLeft') held = -1; else if (k === 'ArrowRight') held = 1;
+  else if (!e.repeat && FB.t > 0.3) { if ((k === 'KeyC' || k === 'Enter') && FB.n >= PAGES - 1) { FB.at = 0; FB.last = -1; } else if (k === 'KeyX') closeFlip(); } }, true);
+addEventListener('keyup', e => { if (!FB.open) return; const k = e.code; if (k === 'ArrowLeft' || k === 'ArrowRight') held = 0; }, true);
 el.addEventListener('pointerdown', e => { if (FB.open && FB.t > 0.3) drag = { x: e.clientX, at: FB.at, m: 0, again: !!e.target.closest('.again') && el.classList.contains('end') }; });
 addEventListener('pointermove', e => { if (!FB.open || !drag) return; const d = e.clientX - drag.x; if (Math.abs(d) > 8) drag.m = 1; if (drag.m) FB.at = drag.at - d / innerWidth * PAGES * 0.6;/* (bound on the left: pulled left, the next page) */ });
 addEventListener('pointerup', () => { if (!FB.open || !drag) return; const d = drag; drag = null; if (d.m) return; if (d.again) { FB.at = 0; FB.last = -1; } else closeFlip(); });

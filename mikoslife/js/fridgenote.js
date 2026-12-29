@@ -61,7 +61,7 @@ const css = document.createElement('style'); css.textContent = `
 html.touch #fnote .leave b{display:none}`;
 document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'fnote'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Note');
-el.innerHTML = `<div class="sheet"><div class="pin"></div><p class="h">${LINES.map(t => `<span>${t}</span>`).join('')}</p><p class="sig">${SIG}<svg viewBox="-30 -30 60 60"><path d="M0 26C-34 3-22-21-1-6 20-22 35 2 2 27" fill="none" stroke="#23263a" stroke-width="5" stroke-linecap="round"/></svg></p></div><div class="leave"><b>C</b>leave</div>`;
+el.innerHTML = `<div class="sheet"><div class="pin"></div><p class="h">${LINES.map(t => `<span>${t}</span>`).join('')}</p><p class="sig">${SIG}<svg viewBox="-30 -30 60 60"><path d="M0 26C-34 3-22-21-1-6 20-22 35 2 2 27" fill="none" stroke="#23263a" stroke-width="5" stroke-linecap="round"/></svg></p></div><div class="leave"><b>X</b>leave</div>`;
 document.body.appendChild(el);
 function rustle() { const c = AU.ctx; if (!c || !AU.on || !AU.noise || c.state !== 'running') return; if (recPlay('paper', { vol: 0.09, vary: 0.05 })) return;/* (2026-12-21: real paper first, BigSoundBank CC0) */ const t = c.currentTime, n = c.createBufferSource(); n.buffer = AU.noise; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.9;
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.07, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28); n.connect(f); f.connect(g); g.connect(AU.sfx || AU.master); n.start(t, Math.random() * 2); n.stop(t + 0.3); }
@@ -74,8 +74,8 @@ export function closeNote() {
   dispatchEvent(new Event('miko-note')); if (window.__mikoLock) window.__mikoLock();/* (2026-12-13, the owner: learn-by-doing tips) */
 }
 export const noteOpen = () => NOTE.open;
-addEventListener('keydown', e => { if (!NOTE.open || S.menuOpen) return; const k = e.code; if (k === 'Escape' || e.metaKey || e.ctrlKey) return;
-  e.preventDefault(); e.stopImmediatePropagation(); if ((k === 'KeyC' || k === 'KeyX' || k === 'Enter') && !e.repeat && NOTE.t > 0.3) closeNote(); }, true);
+addEventListener('keydown', e => { if (!NOTE.open || S.menuOpen) return; const k = e.code; if (k === 'Escape' || e.metaKey || e.ctrlKey) return; if (/^Key[WASD]$/.test(k)) { if (!e.repeat && NOTE.t > 0.3) closeNote(); return; }/* (walks off) */
+  e.preventDefault(); e.stopImmediatePropagation(); if ((k === 'KeyX' || k === 'Enter') && !e.repeat && NOTE.t > 0.3) closeNote(); }, true);
 el.addEventListener('pointerdown', () => { if (NOTE.open && NOTE.t > 0.3) closeNote(); });
 /* in the flat's choice of things: from the floor in front of the fridge */
 addInteraction({ k: 'fnote', label: 'X read the note', r: 0.85, p: () => [NOTE.u, NOTE.y, NOTE.v], size: 0.22, hi: false,

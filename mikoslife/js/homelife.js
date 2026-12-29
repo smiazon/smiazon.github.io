@@ -200,7 +200,7 @@ function buildProps() {
   { const k = add(new THREE.CylinderGeometry(0.075, 0.09, 0.2, 14), LM(0xd8dce0), 6.34, 0.93 + 0.1, 1.98); add(new THREE.BoxGeometry(0.03, 0.14, 0.12), LM(0x1a1a1c), 6.34 + 0.09, 1.06, 1.98);
     PR.kLed = add(new THREE.SphereGeometry(0.008, 6, 4), new THREE.MeshBasicMaterial({ color: 0x401010 }), 6.34 - 0.06, 0.96, 2.06); PR.kettle = k; }
   /* the oven's window glowing while the cookies bake */
-  PR.ovenGlow = add(new THREE.PlaneGeometry(0.44, 0.27), new THREE.MeshBasicMaterial({ color: 0xff8a30, transparent: true, opacity: 0.75, toneMapped: false }), 6.2, 0.44, 2.255); PR.ovenGlow.visible = false;
+  PR.ovenGlow = add(new THREE.PlaneGeometry(0.46, 0.34), new THREE.MeshBasicMaterial({ color: 0xff8a30, transparent: true, opacity: 0.55, toneMapped: false }), 6.04, 0.44, 2.248); PR.ovenGlow.visible = false;
   /* mugs, wine glasses, plates, the cookie tray: little things, shown where they sit (in a hand they're the figure's own drawn cup or tray) */
   const prof = [[0, 0], [0.036, 0], [0.04, 0.005], [0.041, 0.092], [0.037, 0.094], [0.036, 0.012], [0, 0.012]].map(p => new THREE.Vector2(p[0], p[1])), mugG = new THREE.LatheGeometry(prof, 16);
   PR.mug = [LM(0xc8604a), LM(0xe8e2d4)].map(m => { const x = new THREE.Mesh(mugG, m); x.material.side = THREE.DoubleSide; x.visible = false; grp.add(x); return x; });
@@ -602,7 +602,15 @@ function homeAgain() { const ey = APT.entryYaw || 0, ex = APT.entry ? APT.entry[
   for (const [p, [u, v]] of [[PPL.Emily, at(1.7, -0.45)], [PPL.Mark, at(2.1, 0.5)]]) { p.co = null; p.seat = null; p.carry = null; p.react = 0; p.u = u; p.v = v; p.y = 0; p.a = ang; p.look = 0; p.clip = 'idle'; p.reset = true; p.next.length = 0; p.last = ''; p.vis = false; }
   LIVE.shared = null; chatStop(); LIVE.sh = rnd(80, 140); LIVE.init = true; LIVE.leash = false; LIVE.prep = null; log('both', 'home from the walk'); }
 const dreaming = () => { const z = window.__mikoDream; return !!(z && z.st && z.st !== 'idle'); };
+/* the two of them lent to a film (2026-12-29, homecoming.js: the opening's): STAGE.on, and STAGE.tick is given every frame, the bodies in PPL. Their walking,
+   sitting and the kitchen's things are the ones of their daily life (KIT) */
+export const STAGE = { on: false, tick: null, was: false, wait: 0 };
+export const KIT = { PPL, SEAT, SPOT, PR, SND, LIVE, W, angD, turn, hold, face, until, go, sitDown, standUp, putAt, loopSnd, propsStep, tableClear, floorAt: (u, v) => floorAt(u, v), abortAll: () => abortAll(), hideAll: () => hideAll() };
+function stageStep(dt, END, person) {
+  const M = person('Mark'), E = person('Emily'); if (!M || !E || !M.ready || !E.ready) { STAGE.wait += dt; if (STAGE.wait > 12) STAGE.tick(dt, false); return true; }
+  STAGE.wait = 0; PPL.Mark.b = M; PPL.Emily.b = E; if (!G.built) buildGrid(); buildProps(); LIVE.on = false; LIVE.shown = false; END.after = true; STAGE.was = true; STAGE.tick(dt, true); if (STAGE.on) propsStep(dt); return true; }
 export function step(dt, END, person) {
+  if (STAGE.on) return stageStep(dt, END, person); if (STAGE.was) { STAGE.was = false; hideAll(); if (LIVE.init) LIVE.init = false; END.after = false; return false; }
   if (!APT.group || !APT.toLocal) return false; const st = window.__mikoStory, s = st && st.story && st.story(); if (!s || !s.end) return false;
   if (BK.on && (!S.indoor || WALKF && WALKF.on())) barkStep(dt, false);
   if (WALKF && WALKF.on()) { const M = person('Mark'), E = person('Emily'); if (!M || !E || !M.ready || !E.ready) return false; END.after = true; LIVE.on = true; LIVE.shown = true; WALKF.step(dt, M, E); return true; }/* (out on the walk: homewalk.js has them) */

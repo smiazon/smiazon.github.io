@@ -1767,7 +1767,8 @@ class FlatSet{
       const sm=this.shd=new THREE.Mesh(sg,shMat(T));sm.frustumCulled=false;sm.visible=false;sm.renderOrder=-1;sm.name='flat-shadows';this.grp.add(sm);}
     this.maskMat=flatMat(T,true);const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(9),3));pg.setDrawRange(0,0);
     this.proxy=new THREE.Mesh(pg,new THREE.MeshBasicMaterial());this.proxy.frustumCulled=false;const me=this.mesh;
-    this.proxy.onBeforeRender=(r,s,cam)=>{if(PIX.on){PXM.mask(r,s,cam);return;}if(!s.overrideMaterial||!this.n||!me.visible)return;this.maskMat=maskFresh(r,this.maskMat);me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,this.maskMat,me,null);};
+    /* (2026-12-29: only what the picture itself has just drawn. In the flat, with no window in view, the town's people are left out of it, and what the card held of them was the last ones seen: Mark's and Emily's outlines stayed on the couch after they had gone) */me.onBeforeRender=()=>{this.seen=true;};
+    this.proxy.onBeforeRender=(r,s,cam)=>{if(PIX.on){PXM.mask(r,s,cam);return;}if(!s.overrideMaterial||!this.n||!me.visible||!this.seen)return;this.seen=false;this.maskMat=maskFresh(r,this.maskMat);me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,this.maskMat,me,null);};
     this.proxy.layers.set(1);this.grp.add(this.proxy);}
   alloc(o){if(this.n>=CAP)return -1;const i=this.n++;this.own[i]=o;this.count();return i;}
   count(){this.g.instanceCount=this.n;this.mesh.visible=this.n>0;const d=this.shd;if(d){d.geometry.instanceCount=this.n;d.visible=this.n>0&&SHU.value.y>0.01;}}
@@ -1795,8 +1796,13 @@ function pixSwap(on){const to=on?PXM.set():F_OWN,from=FSET;if(to===from)return;c
 const SETS={drawn:'Drawn',pixel:'Pixel',felt:'Felt pen'},setOf=v=>Object.hasOwn(SETS,v)?v:'drawn';/* (a set that is no more, kept from before: the drawn one) */
 export async function setPeople(id){id=PIX.want=setOf(id);if(id!=='drawn'){try{await pixLoad();}catch(e){return false;}if(PIX.want!==id)return false;/* (another was asked for meanwhile) */PXM.look(id==='felt'?1:0);if(id==='felt'&&!MKF)MKF=await import('./mikofelt.js').catch(e=>{console.error('[mikofelt]',e);return null;});if(PIX.want!==id)return false;}if(PIX.on!==(id!=='drawn'))pixSwap(id!=='drawn');PIX.is=id;return true;}
 /* the setting (Settings, Picture, Characters; the . key goes to the next one): kept in miko.people, on this device */
-export const PEOPLE_SETTING={id:'people',name:'Characters',key:'.',vals:Object.keys(SETS),lab:v=>SETS[setOf(v)],get:()=>PIX.want,set:v=>{setPeople(v);try{localStorage.setItem('miko.people',setOf(v));}catch(_){}}};
-if(!PXI)try{PIX.want=setOf((/[?&]people=(\w+)/.exec(location.search)||[])[1]||localStorage.getItem('miko.people'));}catch(_){}
+/* (2026-12-29, the owner: "human vision ... the characters in the main one", "dog filter ... the characters felt pen") auto: they go with what is on her nose: the felt pen with her own eyes, the drawn ones through any glasses (peoplelook.js says which, PMODE.bare). hold: a film's own set while it runs. One picked in Settings or with the . key stays */
+export const PMODE={v:'auto',bare:false,hold:null};const modeOf=v=>v!=='auto'&&Object.hasOwn(SETS,v)?v:'auto';
+export const peopleFor=()=>PMODE.hold||(PMODE.v==='auto'?(PMODE.bare?'felt':'drawn'):PMODE.v);
+export const peopleNow=()=>{const w=peopleFor();return w===PIX.want&&(w===PIX.is||PIX.busy&&!PIX.ready)?Promise.resolve(true):setPeople(w);};
+export const pixReady=()=>pixLoad().then(()=>MKF||import('./mikofelt.js')).catch(()=>0);/* (the felt pen made ready before it is wanted: the opening) */
+export const PEOPLE_SETTING={id:'people',name:'Characters',key:'.',vals:['auto',...Object.keys(SETS)],lab:v=>v==='auto'?'Auto':SETS[setOf(v)],get:()=>PMODE.v,set:v=>{PMODE.v=modeOf(v);peopleNow();try{localStorage.setItem('miko.people',PMODE.v);}catch(_){}}};
+if(!PXI)try{PMODE.v=modeOf((/[?&]people=(\w+)/.exec(location.search)||[])[1]||localStorage.getItem('miko.people'));PIX.want=peopleFor();}catch(_){}
 
 // ---------------------------------------------------------------- per body: its look (body, head, palette), placing it each frame
 const hh=v=>{let x=(v|0)^0x9e3779b9;x=Math.imul(x^(x>>>16),0x85ebca6b);x=Math.imul(x^(x>>>13),0xc2b2ae35);return ((x^(x>>>16))>>>0)/4294967296;};
@@ -1972,7 +1978,7 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){if(PIX.on)return PXM.put(b,x,y,z
   if(mir&&b.inst&&ONEWAY.has(b.inst)){if(v<=1){v=0;mir=false;}else if(v>=3){v=4;mir=false;}}
   let C,Bc=null;
   if(E){/* the top and the bottom they wear (the plain ones until the second pass is in) */let ta=E.T[fl.top],ba=E.B[fl.bot];const k=fr*5+v;
-    if(!ta||!drawn(ta[k]))ta=E.T.tee;if(!ba||!drawn(ba[k]))ba=E.B.slim;C=CELLS[ta[k]];Bc=CELLS[ba[k]];if(!drawn(ta[k])||!drawn(ba[k]))return;}
+    if(!ta||!drawn(ta[k]))ta=E.T.tee;if(!ba||!drawn(ba[k]))ba=E.B.slim;C=CELLS[ta[k]];Bc=CELLS[ba[k]];if(!drawn(ta[k])||!drawn(ba[k]))return;if(b.noLegs)Bc=null;/* (2026-12-29, the owner: Emily under the blanket: "remove her legs, so it give the ilusion its inside the blanket") */}
   else{C=CELLS[cells.cells[fr*5+v]];if(C&&C.ph&&!F2.pass2)return;/* (drawn in the second pass: primates.js) */}if(!C)return;
   /* the lean: the body's own up (pitch and roll, YXZ as people.js's), seen from here */
   if(nw&&!nw.po&&nw.hu>0.02)pitch=(pitch||0)+Math.min(0.03,nw.hu*0.3);/* (2026-12-24: the old a little bent) */

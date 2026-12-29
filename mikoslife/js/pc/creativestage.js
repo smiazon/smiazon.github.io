@@ -669,7 +669,7 @@ function fxTray(c, cx) { const w = 392, h = 74, x = cx - w / 2, y = VY + VH - 68
 const DOCK = [['show', 'Show', 'show'], ['fx', 'Effects', 'star'], ['set', 'Settings', 'gear'], ['build', 'Build', 'build']];
 function dock(c, cx) { const w = 392, h = 44, x = cx - w / 2, y = VY + VH - 14 - h, bw = (w - 8) / 4; pane(c, x, y, w, h, 22, 0.5); DOCK.forEach(([id, n, g], i) => { const bx = x + 4 + i * bw, on = CS.panel === id, e = ez('h' + id, G.live && G.hot === id ? 1 : 0);
     if (on || e > 0.01) { c.save(); c.globalAlpha *= on ? 1 : e; c.fillStyle = on ? 'rgba(255,255,255,.94)' : 'rgba(255,255,255,.18)'; rr(c, bx, y + 4, bw, h - 8, 18); c.fill(); c.restore(); } const tc = on ? '#14171d' : '#fff', tw = wid(c, n, 13, 600) + 22, tx = bx + (bw - tw) / 2; glyph(c, g, tx + 7, y + h / 2, 15, tc); say(c, n, tx + 22, y + h / 2, 13, 600, tc); hit(id, bx, y, bw, h); }); }
-// focus: the first click or key shows a thin exit line, a second within a few seconds leaves (C leaves at once)
+// focus: the first click or key shows a thin exit line, a second within a few seconds leaves (X leaves at once)
 function focusInput() { if (CS.exitT > 0) setFocus(false); else CS.exitT = 4; }
 function slideTo(x) { const s = CS.slide, [tx, tw] = SL[s.id], v = clamp((x - tx) / tw, 0, 1); if (s.id === 'spd') CS.spd = v; else CS.gm = v; s.live = true; }
 // picking: a node colour sets the lit slot (the bands sweep to it from the back of the floor); Rainbow gives every band its own; a combo sets both
@@ -719,6 +719,6 @@ export const STAGE_APP = {
   move(x, y) { if (CS.slide) { slideTo(x); return; } const d = CS.drag; if (!d) return; CS.yaw -= (x - d.x) * 0.01; CS.pitch = clamp(CS.pitch + (y - d.y) * 0.008, 0.04, 1.35); d.x = x; d.y = y; },
   up() { CS.drag = null; CS.slide = null; },
   wheel(dy) { if (!CS.focus) CS.dist = clamp(CS.dist * Math.exp(dy * 0.0012), 14, 150); },
-  hint: () => CS.focus ? '' : 'drag turn · scroll zoom · tab show · f focus · c close' };
+  hint: () => CS.focus ? '' : 'drag turn · scroll zoom · tab show · f focus · x close' };
 export { NODE, COMBOS, KINDS, GRID, UNIFY, GROUP, FXI };/* (the phone's Creative Stage reads its names and colours: js/phone/app_stage.js. 2026-12-13, the owner: smiphone) */
 try { window.__mikoStage = { CS, STAGE_APP, groundAt, TIERS, setShape, setFocus, setBuild, act, fireFx, pickPre, pickNode, pickCombo }; } catch (e) {}/* (for tests) */

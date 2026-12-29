@@ -189,7 +189,7 @@ class PixSet{
     const ia=n=>new THREE.InstancedBufferAttribute(new Float32Array(CAP*n),n).setUsage(THREE.DynamicDrawUsage);this.cap=CAP;
     this.A={iP:ia(4),iX:ia(4),iB:ia(4),iBb:ia(4),iBq:ia(4),iL:ia(4),iH:ia(4),iHq:ia(4),iHa:ia(4),iC0:ia(4),iC1:ia(4),iC2:ia(4),iC3:ia(4)};for(const k in this.A)g.setAttribute(k,this.A[k]);
     g.instanceCount=0;g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e9);this.g=g;this.n=0;this.own=[];this.dirty=false;this.T=T;this.TS=TS;
-    this.mesh=new THREE.Mesh(g,pixMat(T,TS,false));this.mesh.frustumCulled=false;this.mesh.visible=false;this.mesh.name='pixel-people';this.grp=grp||new THREE.Group();this.grp.userData.noTiny=true;this.grp.add(this.mesh);if(!grp)scene.add(this.grp);
+    this.mesh=new THREE.Mesh(g,pixMat(T,TS,false));this.mesh.frustumCulled=false;this.mesh.visible=false;this.mesh.name='pixel-people';this.mesh.onBeforeRender=()=>{this.seen=true;};this.grp=grp||new THREE.Group();this.grp.userData.noTiny=true;this.grp.add(this.mesh);if(!grp)scene.add(this.grp);
     const sg=new THREE.InstancedBufferGeometry();sg.setIndex(g.index);sg.setAttribute('position',g.attributes.position);for(const k of ['iP','iX','iB','iBb','iBq','iL','iH','iHq','iHa'])sg.setAttribute(k,this.A[k]);sg.instanceCount=0;sg.boundingSphere=g.boundingSphere;
     const sm=this.shd=new THREE.Mesh(sg,shMat(T,TS));sm.frustumCulled=false;sm.visible=false;sm.renderOrder=-1;sm.name='pixel-shadows';this.grp.add(sm);
     this.maskMat=pixMat(T,TS,true);}
@@ -214,7 +214,7 @@ export function put(b,x,y,z,yaw,pitch,roll){const SE=SET,i=b.slot,K=kitOf(b),fl=
   const nn=E?E.n:cells.n;let fr=Math.floor(f*nn/q.n);if(K.flapN&&b.fa!==undefined)fr=cl(Math.round((b.fa+1)/2*(nn-1)),0,nn-1);
   const av=Math.abs(phi)/(PI/4);let v=Math.min(4,Math.round(av)),mir=phi<0;if(b._v!==undefined&&Math.abs(av-b._v)<0.62)v=b._v;if(v>b.vcap)v=b.vcap;b._v=v;if((v===0||v===4)&&b._m!==undefined)mir=b._m;b._m=mir;
   if(mir&&b.inst&&X.ONEWAY.has(b.inst)){if(v<=1){v=0;mir=false;}else if(v>=3){v=4;mir=false;}}
-  let C,Bc=null;if(E){const ta=E.T[fl.top]||E.T.tee,ba=E.B[fl.bot]||E.B.slim,k=fr*5+v;C=C_[ta[k]];Bc=C_[ba[k]];}else C=C_[cells.cells[fr*5+v]];if(!C||!C.w)return;
+  let C,Bc=null;if(E){const ta=E.T[fl.top]||E.T.tee,ba=E.B[fl.bot]||E.B.slim,k=fr*5+v;C=C_[ta[k]];Bc=b.noLegs?null:C_[ba[k]];/* (under a blanket: chars2d.js) */}else C=C_[cells.cells[fr*5+v]];if(!C||!C.w)return;
   let tilt=0;if(pitch||roll){const sr=sn(roll),cr=cs(roll),sp=sn(pitch),cpp=cs(pitch),ux=-sr*cy+cr*sp*sy,uy=cr*cpp,uz=sr*sy+cr*sp*cy,dl=Math.hypot(dx,dz)||1;tilt=Math.atan2((ux*dz-uz*dx)/dl,uy);}tilt=q8(tilt);
   const lt=performance.now()/1000,P=A.iP.array,Xa=A.iX.array,Bq=A.iBq.array,Bu=A.iB.array,Bb=A.iBb.array,Lq=A.iL.array,o=i*4;P[o]=x;P[o+1]=y;P[o+2]=z;P[o+3]=s;if(b._es===undefined)b._es=X.hh((b.slot+1)*977+Math.round(x*13))*0.999;
   const pk=nw&&(fl.px&&b._pd?fl.px:pack(b,fl)),ws=nw?(nw.po?1:nw.ws):1;Xa[o]=tilt;Xa[o+1]=ws;Xa[o+2]=pk?pk.pat:0;Xa[o+3]=(fl.flags||0)+(mir?4:0);
@@ -234,7 +234,7 @@ export function put(b,x,y,z,yaw,pitch,roll){const SE=SET,i=b.slot,K=kitOf(b),fl=
 const _sz=new THREE.Vector2();
 export function flush(dog){if(!SET)return;X.setDog(dog||null);SET.flush();SET.count();renderer.getDrawingBufferSize(_sz);VH.value=_sz.y/2;}
 /* the figure mask (the outlined, flat-white looks), drawn from the current set's stand-in, which is always in the scene */
-export function mask(r,s,cam){const SE=SET,me=SE.mesh;if(!s.overrideMaterial||!SE.n||!me.visible)return;SE.maskMat=SE.fresh?SE.fresh(r,SE.maskMat):SE.maskMat;me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,SE.maskMat,me,null);}
+export function mask(r,s,cam){const SE=SET,me=SE.mesh;if(!s.overrideMaterial||!SE.n||!me.visible||!SE.seen)return;SE.seen=false;/* (only what was just drawn: chars2d.js) */SE.maskMat=SE.fresh?SE.fresh(r,SE.maskMat):SE.maskMat;me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,SE.maskMat,me,null);}
 export {kitOf};
 /* the look: 0 the pixels, 1 the felt pen. The same draw, sheet and shadow */
 export function look(st){const E=SET,L=E.lk||(E.lk=[{m:E.mesh.material,k:E.maskMat}]);if((E.st||0)===st)return;L[E.st||0].k=E.maskMat;const n=L[st]||(L[st]={m:pixMat(E.T,E.TS,false,st),k:pixMat(E.T,E.TS,true,st)});E.mesh.material=n.m;E.maskMat=n.k;E.st=st;}

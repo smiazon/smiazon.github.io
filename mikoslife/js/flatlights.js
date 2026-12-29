@@ -352,12 +352,12 @@ const roomLvl = r => { const A = roomFx(r).filter(F => F.on); return A.length ? 
 const tg = (on, act, id, lab) => `<button class="tg" aria-pressed="${on}" data-a="${act}" data-id="${id}" aria-label="${esc(lab)}"></button>`;
 function render(ref = true) { const fo = document.activeElement && PG.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   if (LT.view === 'room' && LT.room) { const r = LT.room, nm = ROOMS.find(q => q[0] === r)[1], on = anyOn(r);
-    PG.innerHTML = `<div class="hd"><h2>${esc(nm)}</h2><button class="lv" data-a="back" data-key="back"><kbd>C</kbd> back</button></div>
+    PG.innerHTML = `<div class="hd"><h2>${esc(nm)}</h2><button class="lv" data-a="back" data-key="back"><kbd>X</kbd> back</button></div>
       <div class="rm"><div class="hd2">${tg(on, 'room', r, nm).replace('<button', '<button data-key="rt"')}<input type="range" min="5" max="100" value="${Math.round(roomLvl(r) * 100)}" data-a="rlvl" data-id="${r}" data-key="rl" aria-label="${esc(nm)}" ${on ? '' : 'disabled'}></div>
       ${roomFx(r).map(F => `<div class="li"><span class="nm">${esc(F.name)}</span>${tg(F.on, 'fx', F.id, F.name).replace('<button', `<button data-key="t${F.id}"`)}
         <div class="row"><input type="range" min="5" max="100" value="${Math.round(F.lvl * 100)}" data-a="lvl" data-id="${F.id}" data-key="l${F.id}" aria-label="${esc(F.name)}" ${F.on ? '' : 'disabled'}>
         <div class="sw">${[-1, ...PAL.keys()].map(i => `<button class="${i < 0 ? 'own' : ''}" style="${i < 0 ? '' : `background:#${PC[i].getHexString()}`}" aria-pressed="${F.col === i}" aria-label="${i < 0 ? 'own' : PAL[i][0]}" data-a="col" data-id="${F.id}" data-c="${i}" data-key="c${F.id}${i}"></button>`).join('')}</div></div></div>`).join('')}</div>`; }
-  else { PG.innerHTML = `<div class="hd"><h2>Lights</h2><button class="lv" data-a="leave" data-key="leave"><kbd>C</kbd> leave</button></div>
+  else { PG.innerHTML = `<div class="hd"><h2>Lights</h2><button class="lv" data-a="leave" data-key="leave"><kbd>X</kbd> leave</button></div>
       <div class="k">SCENES</div><div class="sc">${SCENES.map(([id, nm]) => `<button class="mk-btn${LT.sc === id ? ' on' : ''}" data-a="scene" data-id="${id}" data-key="s${id}" aria-pressed="${LT.sc === id}">${nm}</button>`).join('')}</div>
       <div class="k">ROOMS</div><div class="rooms">${ROOMS.map(([r, nm]) => { const on = anyOn(r), n = roomFx(r).filter(F => F.on).length;
         return `<div class="card${on ? '' : ' off'}"><div class="rt"><span class="dot" data-dot="${r}"></span><button class="rn" data-a="open" data-id="${r}" data-key="o${r}">${esc(nm)}<small>${on ? `${n} on` : 'Off'}</small></button>${tg(on, 'room', r, nm).replace('<button', `<button data-key="t${r}"`)}</div>
@@ -383,13 +383,13 @@ function hideApp() { if (LT.sc === 'party' && !LT.music) tip('party-music', 'Par
   LT.open = false; APP.classList.remove('in'); if (document.activeElement && APP.contains(document.activeElement)) document.activeElement.blur(); setTimeout(() => { if (!LT.open) APP.classList.remove('on'); }, 320); }
 export function closeApp() { if (ACT.on === 'lights') stopAct(); else hideApp(); }
 function back() { if (LT.view === 'room') { const r = LT.room; LT.view = 'home'; render(); const f = PG.querySelector(`[data-key="o${r}"]`); if (f) f.focus({ preventScroll: true }); } else closeApp(); }
-// keys while it's open (capture, before home.js and the game): C back a page (then away), X away; Tab, the arrows, Enter and Space are the page's
+// keys while it's open (capture, before home.js and the game): X back a page (then away), a step away too; Tab, the arrows, Enter and Space are the page's
 const focusables = () => [...PG.querySelectorAll('button,input')].filter(e => !e.disabled);
 addEventListener('keydown', e => { if (!LT.open || ACT.on !== 'lights' || S.menuOpen) return; const k = e.code;
   if (k === 'Escape' || e.metaKey || e.ctrlKey) return;/* (ESC: the menu's) */
   const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); }, cur = document.activeElement, inP = cur && PG.contains(cur);
-  if (k === 'KeyC' || k === 'Backspace') { if (!e.repeat) back(); eat(); return; }
-  if (k === 'KeyX') { if (!e.repeat) closeApp(); eat(); return; }
+  if (/^Key[WASD]$/.test(k)) { if (!e.repeat) closeApp(); return; }
+  if (k === 'KeyX' || k === 'Backspace') { if (!e.repeat) back(); eat(); return; }
   if (k === 'Tab' || k === 'Enter' || k === 'Space' || k === 'NumpadEnter') { if (!inP) { const f = focusables()[0]; if (f) f.focus({ preventScroll: true }); eat(); return; } e.stopImmediatePropagation(); return; }/* (the page's own) */
   if (/^Arrow/.test(k)) { if (inP && cur.type === 'range' && (k === 'ArrowLeft' || k === 'ArrowRight')) { e.stopImmediatePropagation(); return; }
     const L = focusables(); let i = inP ? L.indexOf(cur) : -1; i = k === 'ArrowDown' || k === 'ArrowRight' ? Math.min(L.length - 1, i + 1) : Math.max(0, i - 1); if (L[i]) { L[i].focus({ preventScroll: true }); L[i].scrollIntoView({ block: 'nearest' }); } eat(); return; }

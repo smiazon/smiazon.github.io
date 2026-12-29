@@ -60,7 +60,7 @@ function watch(now) {
   const dt = now - W.last; W.last = now;
   if (!live || dt > 250 || dt <= 0) return;
   W.t += dt; W.n++;
-  if (W.t >= 20000) { W.done = true; const avg = W.t / W.n; console.info('[graphics] first 20 s of play:', avg.toFixed(1), 'ms a frame'); if (avg > 22) offer(); }
+  if (W.t >= 20000) { W.done = true; const avg = W.t / W.n; console.info('[graphics] first 20 s of play:', avg.toFixed(1), 'ms a frame'); if (avg > ((window.__mikoFeel || {}).cap === 30 ? 36 : 22)) offer(); }/* (2026-12-29: at 30 a second a frame has 33 ms: only one slower than that is slow) */
 }
 requestAnimationFrame(watch);
 try { window.__mikoGfx = { set: setGfx, W, offer, el }; } catch (e) { }

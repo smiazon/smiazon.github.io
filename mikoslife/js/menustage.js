@@ -19,11 +19,11 @@ const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const css = document.createElement('style'); css.textContent = `
 #mstage{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block}
 #mstagewrap{position:fixed;inset:0;z-index:59;background:#f1ece1;opacity:0;transition:opacity .6s ease;pointer-events:none}
-#mstagewrap.on{opacity:1}#mstagewrap.out{opacity:0;transition:opacity 1.2s ease}
+#mstagewrap.on{opacity:1}#mstagewrap.out{opacity:0;transition:opacity .45s ease}
 #mstagewrap.boot{position:absolute;z-index:3;opacity:1;transition:none}/* (over the film and its bars, there at once: 2026-12-14, the owner: the film and the song stop the moment the menu comes) */
 /* the word under the spiral: "Loading", then one dot, two, three, then none again (0.4 s a step, CSS so it steps while the city builds) */
 #mstagewrap .mword{position:absolute;left:0;right:0;top:calc(46% + min(40vw, 18vh, 140px) + 30px);text-align:center;font:italic 400 19px/1 'IM Fell English','Cormorant Garamond',Georgia,serif;letter-spacing:.02em;color:#1d1b18;opacity:0;transition:opacity .6s ease;pointer-events:none;z-index:1}
-#mstagewrap.ld .mword{opacity:.8;transition-delay:.45s}
+#mstagewrap.go .mword{opacity:.8;transition-delay:.45s}
 #mstagewrap .mword span{display:inline-block;width:22px;text-align:left;margin-left:1px}
 #mstagewrap .mword i{display:inline-block;width:3.4px;height:3.2px;margin-right:3.6px;border-radius:50% 46% 52% 48%;background:#1d1b18;opacity:0;animation:mwd1 1.6s step-end infinite}
 #mstagewrap .mword i:nth-child(2){animation-name:mwd2;border-radius:46% 52% 48% 50%}#mstagewrap .mword i:nth-child(3){animation-name:mwd3}
@@ -38,7 +38,12 @@ const css = document.createElement('style'); css.textContent = `
 @media (max-height:560px){#mstagewrap .mtip{display:none}}
 @media (prefers-reduced-motion:reduce){#mstagewrap .mtip path{stroke-dashoffset:0;animation:none!important}}
 body.mstageon #achtoast,body.mstageon #toast{visibility:hidden!important}
-body.mstageon #loading .ld,body.mstageon #loading .place,body.mstageon #loading .ldhint{opacity:0!important}`;
+body.mstageon #loading .ld,body.mstageon #loading .place,body.mstageon #loading .ldhint{opacity:0!important}
+/* (2026-12-29, the owner: "it goes into purple just when you hit resume game or new game why?" the sheet took the class ld when the choice was made, and ld
+   is the old progress line, hidden while the page is up: the paper went out and the start screen's own dark ink showed. The sheet says go now, what lies
+   under it is paper too, and the start screen's grain stops while nobody can see it) */
+html:root body.mstageon #loading{background:#f1ece1}
+html:root body.mstageon #loading::before,html:root body.mstageon #loading::after{display:none!important;animation:none!important}`;
 document.head.appendChild(css);
 
 const ST = { cv: null, wrap: null, mode: '', idle: false, musicOut: false, send: null, wk: null, iv: 0, onDrawn: null, path: null };
@@ -144,15 +149,15 @@ function inkMain(post) {
     P.hx = undefined; flush(true);
     g.fillStyle = P.pat;
     if (P.f < 1 && P.hx !== undefined) { g.beginPath(); g.arc(P.hx, P.hy, base * 0.5 * (P.rm ? 1 : 1 + 0.22 * Math.sin(t * 5)), 0, 7); g.fill(); }
-    if (P.f >= 1) { if (P.fin < 0) P.fin = t; if (!P.sent && t - P.fin > 0.5) { P.sent = true; post({ k: 'drawn' }); } }
+    if (P.f >= 1) { if (P.fin < 0) P.fin = t; if (!P.sent && t - P.fin > 0.12) { P.sent = true; post({ k: 'drawn' }); } }
     g.globalAlpha = 1;
   }
   /* the shown progress: the measured value, a slow creep inside the step under way (never still), eased, never backwards */
   function progress(dt) {
     const ts = performance.now() / 1000, ct = P.lo + (P.hi - P.lo) * 0.9 * (1 - Math.exp(-(ts - P.tP) / Math.max(0.05, P.tau)));
     P.tgt = Math.max(P.tgt, P.lo, ct); const span = Math.max(1e-3, 1 - P.G0), done = P.lo >= 1;
-    let st = (P.tgt - P.dG) * (1 - Math.exp(-dt * 3));
-    if (P.mode === 'load') { st = Math.min(st, (done ? 1.6 : 0.8) * span * dt); if (done) st = Math.max(st, Math.min(P.tgt - P.dG, 0.3 * span * dt)); }
+    let st = (P.tgt - P.dG) * (1 - Math.exp(-dt * (done ? 7 : 3)));/* (2026-12-29: once the game is there the ring closes quickly) */
+    if (P.mode === 'load') { st = Math.min(st, (done ? 3.2 : 0.8) * span * dt); if (done) st = Math.max(st, Math.min(P.tgt - P.dG, 0.9 * span * dt)); }
     P.dG += Math.max(0, st); P.f = clamp((P.dG - P.G0) / span, 0, 1); if (done && P.f > 0.996) P.f = 1;
   }
   function frame(now) {
@@ -221,7 +226,7 @@ window.__ldStep = (k, u = 0) => {
 /* main.js enterGame waits on this before it fades the page: the spiral finishes, the nib lifts */
 window.__inkDone = () => { window.__ldStep('done'); if (!ST.send || ST.mode !== 'boot') return Promise.resolve(); return new Promise(r => { const to = setTimeout(() => { ST.onDrawn = null; r(); }, 2500); ST.onDrawn = () => { clearTimeout(to); ST.onDrawn = null; r(); }; }); };
 /* the choice made (boot): the menu's ink lifts and the loading line begins from nothing */
-export function stageLoad() { if (ST.send) ST.send({ k: 'load' }); if (ST.wrap) ST.wrap.classList.add('ld'); tipsGo(); }
+export function stageLoad() { if (ST.send) ST.send({ k: 'load' }); if (ST.wrap) ST.wrap.classList.add('go'); tipsGo(); }
 /* the tips: short, true whatever the keys are bound to, never the same twice in a row */
 const TIPS = ['Lost? Sniff and follow your nose.', 'Sit still. Shy ones come closer.', 'Find places, earn new glasses.', 'Long way? Take the Métro.', 'Stuck? Esc, then Get unstuck.', 'Photos go in the album.'];
 function tipsGo() {
@@ -233,13 +238,17 @@ function tipsGo() {
 }
 /* (from the game: New game or Continue) the same line, over the real work left: the reset, then the town drawn again till it runs smooth */
 export async function stageLoadGame() {
-  if (!ST.wrap || ST.mode !== 'game' || !ST.send) return; Object.assign(PR, { rank: 0, lo: 0, hi: 0, tau: 1, log: [] }); ST.send({ k: 'load', reset: true }); ST.wrap.classList.add('ld'); tipsGo(); prog(1, 0.05, 0.5, 0.4);
+  if (!ST.wrap || ST.mode !== 'game' || !ST.send) return; Object.assign(PR, { rank: 0, lo: 0, hi: 0, tau: 1, log: [] }); ST.send({ k: 'load', reset: true }); ST.wrap.classList.add('go'); hold(ST.wrap); tipsGo(); prog(1, 0.05, 0.5, 0.4);
   ST.idle = false; const t0 = performance.now(); let ok = 0, tp = t0;
   await new Promise(r => setTimeout(r, 60));
   for (let i = 0; i < 120 && ok < 3 && performance.now() - t0 < 3000; i++) { await new Promise(r => requestAnimationFrame(() => r())); const tn = performance.now(); ok = tn - tp < 45 ? ok + 1 : 0; tp = tn; prog(2, 0.5 + 0.5 * ok / 3, 1, 0.3); }
   prog(9, 1, 1, 0.1); await new Promise(r => { const to = setTimeout(r, 2500); ST.onDrawn = () => { clearTimeout(to); ST.onDrawn = null; r(); }; });
   hideStage();
 }
+/* (2026-12-29) the sheet stays whole until the game says it is ready, then goes in under half a second: the opening's own slow fade (body.tlapse) would
+   thin it while the town is still not drawn. Whoever sets opacity 0 on it by hand lets it go */
+const FADE = 'opacity .45s ease';
+function hold(e) { e.style.setProperty('opacity', '1', 'important'); e.style.setProperty('transition', FADE, 'important'); }
 /* where the title and the words are (mainmenu.js calls this when they move): the wandering line slips under the words */
 export function stageLayout() {
   if (!ST.send) return; const m = document.getElementById('mainmenu'); if (!m) return;
@@ -273,15 +282,15 @@ function dispose() {
 }
 /* (from inside the game: ESC menu → Main menu) its own layer over the town, the game held still under it */
 export function showStage(mode = 'game') {
-  if (OFF) return; if (mode === 'boot') return bootStage(); if (ST.wrap && ST.mode === 'boot') return; if (ST.wrap) { ST.wrap.classList.remove('out'); ST.wrap.classList.add('on'); ST.idle = true; startMenuMusic(); return; }
+  if (OFF) return; if (mode === 'boot') return bootStage(); if (ST.wrap && ST.mode === 'boot') return; if (ST.wrap) { ST.wrap.classList.remove('out'); ST.wrap.style.opacity = ''; ST.wrap.style.transition = ''; ST.wrap.classList.add('on'); ST.idle = true; startMenuMusic(); return; }
   if (ST.mode) return;
   const w = ST.wrap = document.createElement('div'); w.id = 'mstagewrap'; document.body.appendChild(w); begin(w, 'game');
   requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('on'))); setTimeout(() => { if (ST.wrap === w && !w.classList.contains('out') && ST.send) ST.idle = true; }, 650);
   startMenuMusic(); duckGame(true);
 }
 export function hideStage() {
-  const w = ST.wrap; if (!w || ST.mode === 'boot' || w.classList.contains('out')) return; ST.idle = false;/* (the start's page goes with #loading) */ w.classList.add('out'); stopMenuMusic(1.2); duckGame(false);
-  setTimeout(() => { if (ST.wrap === w && w.classList.contains('out')) dispose(); }, 1300);
+  const w = ST.wrap; if (!w || ST.mode === 'boot' || w.classList.contains('out')) return; ST.idle = false;/* (the start's page goes with #loading) */ w.classList.add('out'); if (w.style.opacity) w.style.setProperty('opacity', '0', 'important'); stopMenuMusic(1.2); duckGame(false);
+  setTimeout(() => { if (ST.wrap === w && w.classList.contains('out')) dispose(); }, 550);
 }
 /* the game's own sound steps back under the menu's song, and comes back after */
 function duckGame(on) { import('./audio.js').then(({ AU }) => { const c = AU.ctx, g = AU.gate; if (!c || !g || AU.held) return; const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(on ? 0 : 1, t + (on ? 0.6 : 1.2)); }).catch(() => {}); }
@@ -296,9 +305,9 @@ window.__mstage = { stageUp, showStage, hideStage, stageLoad, stageLayout, send:
 function bootStage() {
   const ld = document.getElementById('loading'); if (ST.mode || !ld || ld.style.display === 'none' || document.body.classList.contains('playing')) return;
   const w = ST.wrap = document.createElement('div'); w.id = 'mstagewrap'; w.className = 'boot'; ld.appendChild(w); begin(w, 'boot');
-  w.classList.add('on');
+  w.classList.add('on'); hold(ld);
   filmOut();/* (2026-12-14, the owner: "the intro video and audio should stop instantly when we change to the main menu, so they don't blend over each other") */
-  ST.iv = setInterval(() => { if (document.body.classList.contains('playing') && !ST.musicOut) { ST.musicOut = true; stopMenuMusic(2.4); } if (!ld.isConnected || ld.style.display === 'none') dispose(); }, 250);/* (the guitar bows out as the game starts; all of it let go once #loading is gone) */
+  ST.iv = setInterval(() => { if (document.body.classList.contains('playing') && !ST.musicOut) { ST.musicOut = true; stopMenuMusic(2.4); } if (ld.style.opacity === '0' && !ST.bye) { ST.bye = setTimeout(() => { ld.style.visibility = 'hidden'; dispose(); }, 550); ld.style.pointerEvents = 'none'; } if (!ld.isConnected || ld.style.display === 'none') dispose(); }, 100);/* (the guitar bows out as the game starts; all of it let go once #loading is gone) */
   songOut(() => startMenuMusic());/* (2026-12-14, the owner: "when you click any key, the music should fade, instead of cutting": the song fades, then the guitar) */
 }
 /* the cut: the owner's song and the film stop at once, their sources let go (nothing of them can start again under the menu) */

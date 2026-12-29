@@ -1,9 +1,10 @@
 // ============================================================================
 //  Home, interactive: X to use things in the flat (the TV, Miko's water and food, the record shelf). Either TV (the living room's, or
-//  the bedroom's: each its own, on or off, on its own channel, its sound from its own speakers through the flat's walls) is watched up close with C: then the arrows flip the channels (static between) and
-//  turn the sound up and down, F fills the whole window with the picture (F back to the room), and C or walking off
-//  (W A S D) leaves. One channel is the Limitless Console (limitless.js): Enter starts it, and inside it the keys are its own, C
-//  stepping out one level at a time. The record shelf is looked at the same way (X, the arrows, X or walking off). The LED glow
+//  the bedroom's: each its own, on or off, on its own channel, its sound from its own speakers through the flat's walls) is watched up close with X, on or off:
+//  then C turns it on and off, the arrows flip the channels (static between) and turn the sound up and down, F fills the whole window with the
+//  picture (F back to the room), and X or walking off (W A S D, the stick) leaves, the set as it is. One channel is the Limitless Console
+//  (limitless.js): Enter turns it on, inside it the keys are its own, Esc held turns it off. (2026-12-29, the owner: one shape for every thing in the
+//  flat, "like gta 6": X goes in, the line at the foot says its keys, C is its one main action, X or walking away goes out.) The LED glow
 //  behind the TV follows the picture, and Miko curls up on the chaise when he keeps still there. The keyboard and the drum kit are played
 //  (homeplay.js: X sits her at them), and the tub's water rings round her when she's in it.
 //  The episodes in assets/tv and the posters in assets/home are the user's own, for personal/local use only.
@@ -13,18 +14,20 @@ import { S, THREE, camera, renderer, addLight, TERR, clamp, damp, NOFILT, ground
 import { APT } from './world.js';
 import { dog, spawn, moveToPose } from './actors.js';
 import { AU, recPlay, flatRooms, occIn, updateOcc } from './audio.js';
+import { padMove } from './controls.js';
 import { createLimitless } from './limitless.js';
 import { setHint } from './hintcaps.js';
 import { buildWallMap, updateWallMap, openWallMap, wallMapOpen, wallMapSpot } from './wallmap.js';
 import { furnish, FURN, onBed, inDogBed, inBedroom } from './homefurn.js';/* the bedroom and the studio, built the first time Miko is home */
-import { PLAY, PLAY_HINT, startPlay, playKey, updatePlay } from './homeplay.js';/* the keyboard and the drum kit, played */
-import { VB, VB_PROMPT, startVibe, vibeKey, updateVibe, vibeHint, tableRadio } from './homevibe.js';import { radioOn } from './radio.js';import { tip, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* the balcony table: sit, smoke, look out */
+import { PLAY, PLAY_HINT, startPlay, stopPlay, playKey, updatePlay } from './homeplay.js';/* the keyboard and the drum kit, played */
+import { VB, startVibe, vibeKey, updateVibe, vibeHint, tableRadio } from './homevibe.js';import { radioOn } from './radio.js';import { tip, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* the balcony table: sit, smoke, look out */
 import { choose, nextPick, PICK, actCands, showPick, updateActs, actBusy, ACT, goTo } from './flatact.js';/* choosing what X does; the small things to do (taps, toilets, laundry, bath bomb, paintings, lava lamp, book) */
 import { updateLights } from './flatlights.js';/* the flat's lights: the tablet, the switches, the ceiling lights, scenes */
-import { updatePC } from './flatpc.js';/* the two computers on the desks: Emily's (Sheets, Zoomies, Makko Snacks), Mark's (Beats, Makko Snacks) */
+import { updatePC, PC } from './flatpc.js';/* the two computers on the desks: Emily's (Sheets, Zoomies, Makko Snacks), Mark's (Beats, Makko Snacks) */
 import './flatplants.js';/* the plants: watered with X, growing over the days, drooping when forgotten */
 import './kiddrawing.js';/* the kid's pencil drawing in a cahier on the dining table: X looks down at it */
 import './flipbook.js';/* the flip book on the floor by her pink bed: X and the pages run (2026-12-28) */
+import { toon, toonCanvas, TOON_NAMES } from './tvtoons.js';
 import './chess.js';/* the chess board on the coffee table: X plays the house (chessai.js) */
 
 const CH = [
@@ -35,7 +38,8 @@ const CH = [
   { con: true, name: 'LIMITLESS' },/* the owner's own console (2026-12-25), its seven games and Miko's old ones in its Retro folder */
   { src: 'assets/tv/ch5.mp4', name: 'WORLD CUP 2026 · COLOMBIA vs PORTUGAL' },/* (the user's own recording, personal use only) */
 ];
-for (let i = CH.length - 1; i >= 0; i--) if (CH[i].src && !hasMedia(CH[i].src)) CH.splice(i, 1);/* (a clip not on this copy: its channel isn't there) */
+{ const bare = /[?&]toons\b/.test(location.search); for (let i = CH.length - 1; i >= 0; i--) if (CH[i].src && (bare || !hasMedia(CH[i].src))) CH.splice(i, 1);/* (a clip not on this copy: its channel isn't there) */
+  if (!CH.some(c => c.src)) { CH.unshift(...TOON_NAMES.map((name, i) => ({ draw: i, name }))); S.tvToons = true; } }/* (2026-12-29: no clip at all: three small cartoons of our own instead, tvtoons.js. ?toons shows them here) */
 const H = { ready: false, on: false, ch: 0, staticT: 0, focus: 0, flow: false, zones: null, frame: 0, tv: 1, d2: 1.42, vol: 1, full: false, hd: false, fullEl: null, fullKey: '', hintT: 0 };const _c = new THREE.Color();
 S.tvFocus = false; S.homeUI = false; S.recFocus = false;
 /* the two sets (2026-12-01): each its own power, channel, static and wait; H.on / H.ch / H.staticT / H.waitT are the one at hand (H.tv: the one
@@ -54,13 +58,14 @@ const css = document.createElement('style'); css.textContent = `
 #homeprompt.on{opacity:.95}#homeprompt b{color:var(--mk-gold);font-weight:600}
 #tvhint{position:fixed;left:0;right:0;bottom:64px;text-align:center;font:300 13px 'Helvetica Neue',Arial,sans-serif;color:rgba(255,255,255,.75);letter-spacing:.18em;text-transform:lowercase;z-index:6;pointer-events:none;opacity:0;transition:opacity .3s;text-shadow:0 0 4px #000}
 #tvhint.on{opacity:1}
-body.tvfocus #hud,body.tvfocus #street,body.tvfocus #itemchips,body.tvfocus #specschip,body.tvfocus #homeprompt{visibility:hidden}
+body.tvfocus #hud,body.tvfocus #street,body.tvfocus #itemchips,body.tvfocus #specschip,body.tvfocus #homeprompt,body.closeup :is(#homeprompt,#keycap,#tipline){visibility:hidden}
 #tvfull{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;background:#000}
 #tvfull.on{display:flex}
 #tvfull .pic{position:relative;overflow:hidden;border-radius:5px;background:#000;box-shadow:0 0 90px rgba(120,150,255,.07)}
 #tvfull .pic>canvas,#tvfull .pic>video{display:block;width:100%;height:100%;object-fit:fill}
 #tvfull .pic>canvas.px{image-rendering:pixelated}
 #tvfull .glass{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 64%,rgba(0,0,0,.26) 100%),repeating-linear-gradient(0deg,rgba(0,0,0,.045) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 70px rgba(0,0,0,.3)}
+body.tvset canvas,body.tvset #tvfull{cursor:none}
 body.tvfull #tvhint,body.tvfull #mode{z-index:9}body.tvfull #tc{z-index:9}
 body.tvfull #tvhint.on.rest{opacity:0}
 body.tvhd #tvfull .pic{border-radius:0;box-shadow:none}body.tvhd #tvfull .glass{display:none}
@@ -127,7 +132,7 @@ function build() {
   offM = new THREE.MeshBasicMaterial({ color: 0x07080b });
   stC = document.createElement('canvas'); stC.width = 160; stC.height = 90; stX = stC.getContext('2d'); stT = new THREE.CanvasTexture(stC); stT.colorSpace = THREE.SRGBColorSpace;
   gameC = document.createElement('canvas'); gameC.width = 768; gameC.height = 432; gameT = new THREE.CanvasTexture(gameC); gameT.colorSpace = THREE.SRGBColorSpace; gameT.generateMipmaps = false; gameT.minFilter = THREE.LinearFilter; gameT.onUpdate = t => { t.userData.up = [t.image.width, t.image.height]; };/* the console's picture: 384×216, twice over */
-  con = createLimitless(gameC, { rect: tvRect, left: () => setFocus(false) });
+  con = createLimitless(gameC, { rect: tvRect, left: () => { H.hintT = 6; } });/* (2026-12-29: turned off, she is still in front of the set) */
   scrM = new THREE.MeshBasicMaterial({ map: stT, toneMapped: false });
   screen = new THREE.Mesh(new THREE.PlaneGeometry(tv.w, tv.h), offM); screen.position.set(tv.u, FY + tv.y, tv.v); screen.rotation.y = PI2; g.add(screen);
   hudPlane = new THREE.Mesh(new THREE.PlaneGeometry(tv.w, tv.h), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false })); hudPlane.position.set(tv.u + 0.002, FY + tv.y, tv.v); hudPlane.rotation.y = PI2; hudPlane.visible = false; g.add(hudPlane); NOFILT.add(screen); NOFILT.add(hudPlane);/* (never through the glasses: core.js) *//* the mini game's sharp menu text, over its pixel picture */
@@ -143,7 +148,7 @@ function build() {
   TVS[0].stC = stC; TVS[0].stX = stX; TVS[0].stT = stT; TVS[0].mat = scrM;
   { const c2 = document.createElement('canvas'); c2.width = 160; c2.height = 90; const t2 = new THREE.CanvasTexture(c2); t2.colorSpace = THREE.SRGBColorSpace; Object.assign(TVS[1], { stC: c2, stX: c2.getContext('2d'), stT: t2, mat: new THREE.MeshBasicMaterial({ map: t2, toneMapped: false }) }); }/* (the bedroom set's own picture) */
   flatRooms(ROOMS_SND, LINKS_SND, APT.toLocal);/* the walls the flat's sounds go through */
-  window.__mikoTV = { H, CH, con, canvas: gameC, TVS };/* (for tests) */
+  window.__mikoTV = { H, CH, con, canvas: gameC, TVS, focus: setFocus };/* (for tests) */
   H.ready = true; }
 const PI2 = Math.PI / 2;
 /* where the set in use stands on the screen, in pixels (the console's picture grows out of it) */
@@ -158,11 +163,13 @@ function vid(i) {
   return vids[i] = o; }
 // the set's sound comes out of its own speakers: the soundbar's left and right ends (the picture's left is +v), the bass from the
 // subwoofer on the floor; each a panner at its real place in the room, so it moves as Miko and the camera do
-let spk = null;
+let spk = null, toonT = null, wetG = null;
+/* the TV through a drowsy dog's ears (homecoming.js): its words go soft and far, more and more of the room in them. k 0 to 1 */
+S.tvWet = k => { const c = AU.ctx; if (!c || !spk || !spk.wet) return; const t = c.currentTime; spk.wet.frequency.setTargetAtTime(k <= 0 ? 20000 : 20000 * Math.pow(0.024, k), t, 0.12); if (wetG) wetG.gain.setTargetAtTime(k * 0.8, t, 0.12); };
 function tvOut() { const c = AU.ctx; if (!c || !APT.group || !APT.soundbar) return null; if (spk) return spk; const occ = occIn(APT.tv.u, APT.tv.v, AU.master);
   const input = c.createGain(); input.gain.value = H.vol; input.channelCount = 2; input.channelCountMode = 'explicit'; input.channelInterpretation = 'speakers';
   const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 120; lp.Q.value = 0.8;
-  const split = c.createChannelSplitter(2); input.connect(hp); hp.connect(split); input.connect(lp);
+  const split = c.createChannelSplitter(2), wet = c.createBiquadFilter(); wet.type = 'lowpass'; wet.frequency.value = 20000; input.wet = wet; wet.connect(hp); wet.connect(lp); input.connect(wet); if (AU.rev) { wetG = c.createGain(); wetG.gain.value = 0; wet.connect(wetG); wetG.connect(AU.rev); } hp.connect(split);
   const mk = (u, y, v, ref) => { const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1; const w = APT.group.localToWorld(new THREE.Vector3(u, APT.fy + y, v)); p.positionX.value = w.x; p.positionY.value = w.y; p.positionZ.value = w.z; p.connect(occ); return p; };/* (through the living room's walls: audio.js) */
   const sb = APT.soundbar, L = mk(sb.u + 0.05, sb.y, sb.v + 0.36, 1.6), R = mk(sb.u + 0.05, sb.y, sb.v - 0.36, 1.6); split.connect(L, 0); split.connect(R, 1);
   const sub = mk(APT.sub[0] + 0.17, 0.2, APT.sub[1], 2.5), sg = c.createGain(); sg.gain.value = 1.7; lp.connect(sg); sg.connect(sub);
@@ -178,12 +185,14 @@ function stopAll() { for (const o of vids) if (o && !o.el.paused) o.el.pause(); 
 // the channel on screen and its two neighbours keep playing (silently) while the set is on, so flipping either way is instant —
 // seeking into the long 1080p episodes takes seconds; the others pause where they are and pick up from there
 function warm() { const live = new Set(); for (const T of TVS) if (T.on) for (const d of [0, 1, CH.length - 1]) live.add((T.ch + d) % CH.length);/* (each set's channel and its neighbours) */
-  for (let i = 0; i < CH.length; i++) { if (CH[i].con) continue; if (live.has(i) && (S.indoor || S.dreamOn)) { const o = vid(i); route(o); if (o.el.paused) o.el.play().catch(() => {}); } else if (vids[i] && !vids[i].el.paused) vids[i].el.pause(); } }
+  for (let i = 0; i < CH.length; i++) { if (!CH[i].src) continue; if (live.has(i) && (S.indoor || S.dreamOn)) { const o = vid(i); route(o); if (o.el.paused) o.el.play().catch(() => {}); } else if (vids[i] && !vids[i].el.paused) vids[i].el.pause(); } }
 function tune(i, quiet) {
   H.ch = (i + CH.length) % CH.length; H.staticT = 0.55; H.waitT = 0; if (!quiet) staticSound(); warm();
   const c = CH[H.ch]; toast(`${H.ch + 1} · ${c.name}`); }
 function volume(d) { const v = clamp(Math.round(H.vol * 10 + d), 0, 10); H.vol = v / 10; if (spk) spk.gain.value = H.vol; if (spk2) spk2.gain.value = H.vol; toast(`Volume ${v}`); blip(1200, 0.03, 0.03 * H.vol); }
-function power(v, quiet) { H.on = v; if (v) { tune(H.ch, quiet); } else { warm(); if (H.tv === 2) { if (FURN.screen2) FURN.screen2.material = FURN.off; } else screen.material = offM; if (!quiet) blip(180, 0.12, 0.08); if (S.tvFocus) setFocus(false); if (con && !TVS.some(T => T.on && CH[T.ch].con)) con.sleep(); } }
+/* the opening listens (onboard.js): she sat down in front of it, turned it on, off, left it */
+const tell = k => window.dispatchEvent(new CustomEvent('miko-tv', { detail: { k, tv: H.tv } }));
+function power(v, quiet) { H.on = v; if (v) { tune(H.ch, quiet); } else { warm(); if (H.tv === 2) { if (FURN.screen2) FURN.screen2.material = FURN.off; } else screen.material = offM; if (!quiet) blip(180, 0.12, 0.08); if (S.tvFocus && !quiet) setFull(false); if (con && !TVS.some(T => T.on && CH[T.ch].con)) con.sleep(); } H.hintT = 6; if (!quiet) tell(v ? 'on' : 'off'); }/* (2026-12-29: turned off, she stays in front of it: C turns it back on, X leaves) */
 /* a set on or off from outside (the new game's waking, onboard.js): k 1 the living room's, 2 the bedroom's; ch its channel (0-based) */
 export function tvSet(k, on, ch) { if (!H.ready && APT.group && APT.tv) build(); if (!H.ready) return; const was = H.tv; H.tv = k; if (ch !== undefined) TVS[k - 1].ch = clamp(ch, 0, CH.length - 1); if (H.on !== on) power(on, true); H.tv = was; }
 export const tvOn = k => TVS[k - 1].on;
@@ -191,16 +200,19 @@ export const tvOn = k => TVS[k - 1].on;
 export function bedNap(v) { H.bedNap = v; if (v) H.nap = false; else H.woke = true; }
 
 // ---------------------------------------------------------------- focus: the camera goes to the TV, close
-function setFocus(v, which) { if (v && which) H.tv = which === 2 && FURN.screen2 ? 2 : 1; S.tvFocus = v; document.body.classList.toggle('tvfocus', v); S.camOverride = v ? focusCam : null; if (!v) setFull(false);
+function setFocus(v, which) { v = !!v; const was = S.tvFocus; if (v && which) H.tv = which === 2 && FURN.screen2 ? 2 : 1; if (!v && !was) return;/* (not in front of it) */ S.tvFocus = v; document.body.classList.toggle('tvfocus', v); document.body.classList.toggle('tvset', v); S.camOverride = v ? focusCam : null; if (!v) setFull(false); H.hintT = 6;
+  if (v !== was) tell(v ? 'focus' : 'leave'); if (v && document.pointerLockElement) document.exitPointerLock();/* (the mouse has nothing to do here, and Esc is the menu at the first press) */ if (!v && window.__mikoLock) window.__mikoLock();/* (back to looking round) */
   if (v && H.tv === 2) { const L = local(), camU = 3.4 - 1.42 * 0.955; H.d2 = L && onBed(L) && L.u > camU - 0.45 ? clamp((3.4 - L.u - 0.4) / 0.955, 0.95, 1.42) : 1.42; } }/* (the bedroom set: the camera sits over the bed, and comes in past Miko if she is at its foot) */
+/* from outside (the opening): in front of a set, or away from it */
+export function tvFocus(on, which = H.tv) { if (!H.ready && APT.group && APT.tv) build(); if (H.ready) setFocus(on, which); }
 const _p = new THREE.Vector3(), _t = new THREE.Vector3();
 function focusCam(cam, dt) { const tv = APT.tv, FY = APT.fy;
   if (H.tv === 2 && FURN.screen2) { const sc = FURN.screen2; sc.updateWorldMatrix(true, false); sc.localToWorld(_p.set(0, 0, H.d2)); sc.localToWorld(_t.set(0, 0, 0)); }
   else { APT.group.localToWorld(_p.set(tv.u + 1.55, FY + tv.y + 0.03, tv.v)); APT.group.localToWorld(_t.set(tv.u, FY + tv.y, tv.v)); }
   const k = 1 - Math.exp(-dt * 5); cam.position.lerp(_p, k); cam.lookAt(_t); cam.fov = damp(cam.fov, 44, 5, dt); cam.updateProjectionMatrix(); }
 
-// ---------------------------------------------------------------- full screen (F while watching): the picture itself fills the window, letterboxed, under a faint glass;
-// HD (X, on any channel): the same, at the window's full device resolution, with no glass, scanlines or vignette at all
+// ---------------------------------------------------------------- full screen (F while watching): the picture itself fills the window, letterboxed, at the window's full
+// device resolution, with no glass, scanlines or vignette at all (2026-12-29: the one full screen; the one under glass had a key of its own)
 // the console's canvas is redrawn at the window's own size (sharp, its 3D games rendered at that size too), a channel is its own <video>,
 // static its small canvas
 const pic = full.firstChild;
@@ -214,7 +226,7 @@ function fullFrame(el, aspect, px) { if (el !== H.fullEl) { if (H.fullEl) H.full
   if (key !== H.fullKey) { H.fullKey = key; pic.style.width = Math.round(w) + 'px'; pic.style.height = Math.round(h) + 'px'; if (el === gameC) con.resize(H.hd ? Math.max(2, Math.min(14, Math.round(w * dpr) / 384)) : Math.min(6, Math.max(2, w * dpr / 384))); } }
 
 // ---------------------------------------------------------------- the aquarium, up close: the camera at the glass, a little above the water line
-function setTank(v) { H.tank = v; S.homeUI = v; document.body.classList.toggle('tvfocus', v); S.camOverride = v ? tankCam : null; hint.classList.toggle('on', v); if (v) { setHint(hint, 'c leave'); blip(900, 0.05, 0.03); } }
+function setTank(v) { H.tank = v; S.homeUI = v; document.body.classList.toggle('tvfocus', v); S.camOverride = v ? tankCam : null; hint.classList.toggle('on', v); if (v) { setHint(hint, 'x leave'); blip(900, 0.05, 0.03); } else if (window.__mikoLock) window.__mikoLock(); }
 function tankCam(cam, dt) { const t = FURN.tank, FY = APT.fy, k = 1 - Math.exp(-dt * 4); APT.group.localToWorld(_p.set(t[0] + Math.sin(performance.now() / 6000) * 0.03, FY + t[2] + 0.02, t[1] + 0.42)); APT.group.localToWorld(_t.set(t[0], FY + t[2] - 0.01, t[1]));
   cam.position.lerp(_p, k); cam.lookAt(_t); cam.fov = damp(cam.fov, 38, 4, dt); cam.updateProjectionMatrix(); }
 // the tub: rings on the water round Miko while she's in it (APT.tub: its inside, its floor, the water line), a soft splash getting in
@@ -244,7 +256,7 @@ function hot(L, dt = 0) {
   tryH('water', d(...APT.water), 0.95, 'X drink water', [APT.water[0], 0.1, APT.water[1]], 0.3); tryH('food', d(...APT.food), 0.95, 'X eat', [APT.food[0], 0.06, APT.food[1]], 0.28);
   tryH('records', d(APT.records[0], APT.records[1] - 0.45), 0.85, 'X pick a record', [APT.records[0] + 0.02, 1.06, APT.records[1]], 0.45, false, [APT.records[0] + 0.02, APT.records[1], 0.205, 0.175, 0.975, 1.17]);/* (its line round the turntable, the white box on top: world.js) */
   { const sp = wallMapSpot(); if (sp) tryH('map', d(sp[0], sp[1]), 1.05, 'X look at the map', [sp[0] + 0.5, 1.3, sp[1]], 1.0, false); }/* (big and right there: never needs looking up to) */
-  const tvd = Math.hypot(L.u - (APT.tv.u + 0.75), (L.v - APT.tv.v) * 0.6), TVL = n => TVS[n].on ? 'X turn off the TV' : 'X turn on the TV'; tryH('tv', onCouch(L) ? 0.5 : tvd, 1.25, TVL(0), [APT.tv.u, APT.tv.y, APT.tv.v], 0.8);
+  const tvd = Math.hypot(L.u - (APT.tv.u + 0.75), (L.v - APT.tv.v) * 0.6), TVL = () => 'X watch TV';/* (true on or off: C is its switch, once in front of it) */ tryH('tv', onCouch(L) ? 0.5 : tvd, 1.25, TVL(0), [APT.tv.u, APT.tv.y, APT.tv.v], 0.8);
   if (FURN.built) { if (inBedroom(L)) tryH('tv2', onBed(L) ? 0.4 : d(...FURN.tv2), 1.1, TVL(1), [FURN.tv2[0] + 0.03, 1.61, FURN.tv2[1]], 0.8, false, [FURN.tv2[0] + 0.07, FURN.tv2[1], 0.1, 0.54, 1.28, 1.95]);/* the bedroom set: from the bed, or up close */
     if (!inDogBed(L) && L.y < 0.3) tryH('dogbed', d(FURN.dog[0], FURN.dog[1]) * 0.5, 0.375, 'X curl up in your bed', [FURN.dog[0], 0.1, FURN.dog[1]], 0.6);/* (same 0.75 m reach, but it wins over the wall map right beside it) */
     if (H.woke && !onBed(L)) H.woke = false;/* (just up from the waking: the bed again once she's been off it) */
@@ -258,7 +270,7 @@ function hot(L, dt = 0) {
     if (FURN.drums) { const s = FURN.drums.seat; tryH('drums', d(s[0] - 0.25, s[1] - 0.3), 0.75, 'X play drums', [s[0], 0.42, s[1]], 0.45, false, [s[0], s[1], 0.21, 0, 0.56]); }/* (its line round the throne) */
     if (FURN.vibe && L.v > 8.5) { const V = FURN.vibe; tryH('vibe', Math.min(d(V.seat[0], V.seat[1]), d(V.table[0], V.table[1]) + 0.15), 0.95, 'X vibe', [V.seat[0], 0.5, V.seat[1]], 0.6, false, [V.seat[0], V.seat[1], 0.23, 0.23, 0, 0.95]);
       const R = FURN.radio; if (R) { const on = radioOn(); tryH('balradio', d(R.u, R.v) - (on ? 0.25 : -0.1), 0.95, on ? 'X turn off the radio' : 'X turn on the radio', [R.u, R.y, R.v], 0.2, false); } }/* the table radio, standing beside it (2026-12-06, the owner: "turn off the radio from the balcony without sitting on the chair"); while it plays it comes first */ }/* (its line round the whole chair) *//* (out on the balcony only: never through the bedroom window) */
-  actCands(L, C); if (window.__mikoHome) window.__mikoHome.lockOut(C);/* (2026-12-13, the owner: home life: what Mark or Emily is using isn't offered, js/homelife.js) */ return choose(C, dt); }
+  actCands(L, C); const sets = C.filter(c => c.k === 'tv' || c.k === 'tv2'); if (window.__mikoHome) window.__mikoHome.lockOut(C); for (const c of sets) if (!C.includes(c)) C.push(c);/* (a set Mark or Emily has on: she can watch along) *//* (2026-12-13, the owner: home life: what Mark or Emily is using isn't offered, js/homelife.js) */ return choose(C, dt); }
 /* into place (2026-12-01): every thing here has Miko walk, turn, step up into its spot in 0.3-0.6 s (flatact.js goTo, actors.js moveToPose),
    never a jump and a snap; the thing works from the moment X is pressed. lie: lying or curled on the sofa or a bed, she only turns her head */
 const lying = () => dog.lie > 0.3 || dog.curl > 0.3;
@@ -266,7 +278,7 @@ function settle(u, y, v, fu, fv) { const p = APT.group.localToWorld(new THREE.Ve
   const gy = groundAt(p.x, p.z, p.y + 0.02, 0.07); moveToPose(p.x, Math.abs(gy - p.y) < 0.15 ? gy : p.y, p.z, Math.atan2(q.x - p.x, q.z - p.z)); }
 function use(h) {
   if (h.use) { h.use(); return; }/* (flatact.js's things and registered ones carry their own) */
-  if (h.k === 'tv' || h.k === 'tv2') { const w = h.k === 'tv2' ? 2 : 1; H.tv = w; if (!lying()) { if (w === 1) goTo(null, [APT.tv.u, APT.tv.v]); else if (!onBed(local())) goTo(null, FURN.tv2); } power(!H.on); return; }/* (each set its own) */
+  if (h.k === 'tv' || h.k === 'tv2') { const w = h.k === 'tv2' ? 2 : 1; H.tv = w; if (!lying()) { if (w === 1) goTo(null, [APT.tv.u, APT.tv.v]); else if (!onBed(local())) goTo(null, FURN.tv2); } setFocus(true, w); return; }/* (in front of it, on or off) */
   if (h.k === 'water') { toBowl(APT.water); dog.eatT = 3.9; dog.eatKind = 'water'; lap(); toast(' '); return; }
   if (h.k === 'food') { toBowl(APT.food); dog.eatT = 4.1; dog.eatKind = 'food'; crunch(); toast(' '); return; }
   if (h.k === 'tank') { goTo(null, [FURN.tank[0], FURN.tank[1]]); setTank(true); return; }
@@ -286,6 +298,17 @@ export function busy() { return busyCore() || !!(S.indoor && (H.nap || H.bedNap 
 /* (2026-12-13, the owner: learn-by-doing tips) the same without the naps: curled up in a bed, Q (the radio), M (the map) and I (the glasses)
    still work, with nothing to break (music in bed is what a player wants). The other keys still wait */
 export function busyCore() { if (!S.indoor) return false; return !!(S.tvFocus || H.flow || H.tank || PLAY.on || VB.on || (rip && rip.in) || dog.eatT > 0 || wallMapOpen() || actBusy()); }
+/* (2026-12-29) the thing she is at, up close: '' for none. The pad's buttons (controls.js), the touch buttons (touch.js) and the stick below read it */
+export function closeLook() { if (!S.indoor) return ''; const B = document.body.classList; return S.tvFocus ? 'tv' : H.flow ? 'records' : H.tank ? 'tank' : PLAY.on ? 'play' : VB.on ? 'chair' : ACT.on || (wallMapOpen() ? 'map' : B.contains('flipon') ? 'flip' : B.contains('noteon') ? 'note' : ''); }
+window.__mikoClose = closeLook;
+/* the stick walks away from it, as W A S D does: it has to have been let go since she sat down to it, or be held on a good while */
+const ST = { at: '', arm: false, t: 0 };
+function stickOff(dt) { const l = closeLook(); if (l !== ST.at) { ST.at = l; ST.arm = false; ST.t = 0; } if (!l || l === 'flip' || l === 'chair' || (l === 'pc' && PC.cur && PC.cur.win) || S.menuOpen || con.level) return;/* (the flip book's stick turns its pages; off the chair she walks by herself; an app on a computer has the letters) */
+  const m = padMove(), d = m ? Math.hypot(m.x, m.y) : 0; if (d < 0.3) { ST.arm = true; ST.t = 0; return; } if (d < 0.6 || (ST.t += dt) < (ST.arm ? 0.12 : 0.8)) return; ST.t = 0;
+  if (l === 'tv') setFocus(false); else if (l === 'records') openFlow(false); else if (l === 'tank') setTank(false); else if (l === 'play') stopPlay(); else for (const t of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyW', key: 'w', bubbles: true, cancelable: true })); }
+/* the same line as the touch buttons say it (touch.js): [key, word] for what works now; null where the page has its own way out */
+window.__mikoCloseKeys = () => { const l = closeLook(), ch = [['ArrowLeft', 'Prev'], ['ArrowRight', 'Next']], out = ['KeyX', 'Leave']; if (l === 'tv') return con.level ? null : !H.on ? [['KeyC', 'Turn on'], out] : CH[H.ch].con ? [['Enter', 'Start'], ...ch, ['KeyC', 'TV off'], out] : [...ch, ['KeyC', 'Turn off'], ['KeyF', H.full ? 'Small' : 'Full'], out];
+  if (l === 'records') return [...ch, out]; if (l === 'pc') return [['KeyX', PC.cur && PC.cur.win ? 'Close' : 'Leave']]; if (l === 'chair') return [['KeyC', 'Puff'], ['KeyR', 'Radio'], out]; if (l === 'look' && ACT.hint.startsWith('c again')) return [['KeyC', 'Again'], out]; return ['tank', 'play', 'look', 'lava'].includes(l) ? [out] : null; };
 S.busy = busy; window.__mikoBusy = busy; S.busyCore = busyCore; window.__mikoBusyCore = busyCore;
 /* (2026-12-13, the owner: sleep and the dream, dream.js) woken from a dream: out of the nap, so she doesn't curl straight back up */
 export function napEnd() { H.nap = H.bedNap = H.chaiseNap = false; H.woke = true; }
@@ -293,33 +316,32 @@ export function napEnd() { H.nap = H.bedNap = H.chaiseNap = false; H.woke = true
 addEventListener('keydown', e => {
   if (!S.indoor || !document.body.classList.contains('playing') || S.menuOpen || (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) return;/* (the ESC menu over a moment: its keys are the menu's) */
   const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-  if (H.tank) { if (e.code === 'KeyX' || e.code === 'KeyC') { if (!e.repeat) setTank(false); eat(); } return; }/* (the rest of the keys still walk nothing: she's watching) */
+  if (H.tank) { if (/^Key[WASD]$/.test(e.code)) { if (!e.repeat) setTank(false); return; } if (e.code === 'KeyX') { if (!e.repeat) setTank(false); eat(); } else if (e.code === 'KeyC') eat(); return; }/* (X, or walking off) */
   if (PLAY.on) { if (playKey(e, true)) eat(); return; }/* at the keyboard or the kit: the keys are the instrument */
-  if (VB.on) { if (vibeKey(e)) eat(); return; }/* on the balcony chair: X puffs, C gets up, walking off walks */
-  const k = e.code, MOVE = /^Key[WASD]$/.test(k), ARROW = /^Arrow/.test(k), GO = k === 'Space' || k === 'Enter';
-  if (H.flow) {/* at the records: the arrows turn the sleeves; X, C or walking off (the key still walks her) leaves */
-    if (MOVE) { openFlow(false); return; }
-    if (k === 'ArrowRight' || k === 'ArrowLeft') flip(k === 'ArrowRight' ? 1 : -1); else if (k === 'KeyX' || k === 'KeyC') { if (!e.repeat) openFlow(false); } else if (!ARROW && !GO) return;
+  if (VB.on) { if (vibeKey(e)) eat(); return; }/* on the balcony chair: C puffs, X gets up, walking off walks */
+  const k = e.code, MOVE = /^Key[WASD]$/.test(k), ARROW = /^Arrow/.test(k), GO = k === 'Space' || k === 'Enter'; if (S.tvFocus || H.flow) H.hintT = 6;
+  if (H.flow) {/* at the records: the arrows turn the sleeves; X or walking off (the key still walks her) leaves */
+    if (MOVE) { if (!e.repeat) { openFlow(false); if (window.__mikoLock) window.__mikoLock(); } return; }
+    if (k === 'ArrowRight' || k === 'ArrowLeft') flip(k === 'ArrowRight' ? 1 : -1); else if (k === 'KeyX') { if (!e.repeat) { openFlow(false); if (window.__mikoLock) window.__mikoLock(); } } else if (k !== 'KeyC' && !ARROW && !GO) return;
     eat(); return; }
   if (!H.ready) return;
-  if (S.tvFocus) { const c = CH[H.ch], live = H.staticT <= 0, OUT = k === 'KeyC';/* (C in, C out: ESC is only ever the menu) */
-    if (c.con && live && (k === 'KeyF' || k === 'KeyX')) { if (!e.repeat) { if (H.full) setFull(false); con.key('Enter', true); } eat(); return; }/* (2026-12-26, the owner: "leaving the console from when youre full screen is complicated and buggy, make it simple and seamless": the console has one full screen, its own) */
-    if (k === 'KeyF') { if (!e.repeat) setFull(!(H.full && !H.hd)); eat(); return; }
-    if (k === 'KeyX') { if (!e.repeat) setFull(!(H.full && H.hd), true); eat(); return; }/* whatever's on, full and sharp, no filters: a channel, the static, the console */
-    if (c.con && live) {/* the console: inside it the keys are its own (Backspace its back), C stepping out a level at a time, then off the set */
-      if (OUT) { if (!e.repeat && !con.back()) setFocus(false); eat(); return; }
-      if (con.key(k, true)) { eat(); return; }
-      if (con.level > 0) return; }
-    else if (OUT) { if (!e.repeat) setFocus(false); eat(); return; }
+  /* (2026-12-29, the owner: "x to focus on the tv, then c to turn it on and off", "or simply walk away too") in front of a set: the same few keys whatever it shows */
+  if (S.tvFocus) { const c = CH[H.ch], lim = H.on && !!c.con; if (con.level) { if (con.key(k, true)) eat(); return; }/* (the console is on: its keys are its own) */
+    if (k === 'KeyX') { if (!e.repeat) setFocus(false); eat(); return; }
+    if (k === 'KeyC') { if (!e.repeat) power(!H.on); eat(); return; }
+    if (MOVE) { if (!e.repeat) setFocus(false); return; }/* she walks away: the same key walks her off */
+    if (GO || k === 'NumpadEnter') { if (!e.repeat) { if (lim) { if (H.full) setFull(false); H.staticT = 0; con.key('Enter', true); } else if (!H.on) power(true); } eat(); return; }/* (Enter turns the console on; on a dark set, the set) */
+    if (!H.on) { if (ARROW || k === 'KeyF') eat(); return; }
+    if (k === 'KeyF') { if (!e.repeat && (H.full || !lim)) setFull(!H.full, true); eat(); return; }/* whatever's on, full and sharp (the console has the whole window once it is on) */
     if (k === 'ArrowLeft' || k === 'ArrowRight') { if (!e.repeat) tune(H.ch + (k === 'ArrowRight' ? 1 : -1)); eat(); return; }
-    if (k === 'ArrowUp' || k === 'ArrowDown') { volume(k === 'ArrowUp' ? 1 : -1); eat(); return; }
-    if (MOVE) { setFocus(false); return; }/* she gets up: the same key walks her off */
-    if (GO) eat(); return; }
-  if (k === 'KeyC' && !e.repeat) { const L = local(), w = inLiving(L) ? 1 : FURN.built && inBedroom(L) ? 2 : 0; if (w && TVS[w - 1].on) { if (!lying()) goTo(null, w === 2 ? FURN.tv2 : [APT.tv.u, APT.tv.v]); setFocus(true, w); eat(); return; } }
+    if (k === 'ArrowUp' || k === 'ArrowDown') { volume(k === 'ArrowUp' ? 1 : -1); eat(); }
+    return; }
+  if ((k === 'Tab' || k === 'KeyX') && closeLook()) return;/* (something is open already, the note, the map, the flip book, a painting: the key is that one's, X there means leave) */
   if (k === 'Tab' && !e.repeat && PICK.cur && PICK.list.length > 1 && prompt.classList.contains('on')) { nextPick(); eat(); return; }/* Tab: the next thing in reach */
   if (k === 'KeyX' && !e.repeat && !document.body.classList.contains('ob-near')) { const h = PICK.cur && prompt.classList.contains('on') ? PICK.cur : hot(local()); if (h) { use(h); eat(); } }/* (by the opening's glasses, X is theirs) *//* (X does what the prompt says: the chosen one) */
 }, true);
 addEventListener('keyup', e => { if (PLAY.on) playKey(e, false); if (!H.ready) return; con.key(e.code, false); }, true);
+addEventListener('mousemove', e => { if ((S.tvFocus || H.flow) && (e.movementX || e.movementY)) H.hintT = Math.max(H.hintT, 3); }, true);/* (the line at the foot comes back with a move of the mouse) */
 
 // ---------------------------------------------------------------- every frame
 let THINGS = null; import('./homethings.js').then(m => { THINGS = m; }).catch(e => console.warn('[flat] things', e));/* what Miko has earned, each in its place */
@@ -333,10 +355,10 @@ export function updateHome(dt) {
   if (indoor) { furnish(); for (const f of FURN.anim) f(dt); if (TOYS) TOYS.updateToys(dt); if (THINGS) THINGS.updateThings(); }/* the fish, the plants, the bubbles, the plasma ball */
   if (H.nap && !dog.mv && (dog.speed > 0.15 || !inDogBed(L))) H.nap = false;/* (not while she's still getting in) */
   if (H.bedNap && !dog.mv && (dog.speed > 0.15 || !onBed(L))) H.bedNap = false;
-  H.bedT = H.bedNap && dog.curl > 0.3 ? (H.bedT || 0) + dt : 0; if (H.bedT > 2 && !TVS[1].on && !S.tvFocus) tip('tv-from-bed', 'From bed, {use} turns on the TV', { ttl: 8, ok: () => H.bedNap && !TVS[1].on });/* (2026-12-13, the owner: learn-by-doing tips) */
+  H.bedT = H.bedNap && dog.curl > 0.3 ? (H.bedT || 0) + dt : 0; if (H.bedT > 2 && !TVS[1].on && !S.tvFocus) tip('tv-from-bed', 'From bed, {use} watches the TV', { ttl: 8, ok: () => H.bedNap && !TVS[1].on });/* (2026-12-13, the owner: learn-by-doing tips) */
   if (H.bedNap && S.tvFocus) learn('tv-from-bed');
   if (H.chaiseNap && !dog.mv && (dog.speed > 0.15 || !onChaise(L))) H.chaiseNap = false;
-  updatePlay(dt, L, indoor); updateVibe(dt, L, indoor); tubRipples(dt, L);
+  updatePlay(dt, L, indoor); updateVibe(dt, L, indoor); tubRipples(dt, L); if (indoor) stickOff(dt);
   if (H.tank && (!indoor || (L && Math.hypot(L.u - FURN.tank[0], L.v - FURN.tank[1]) > 1.8))) setTank(false);/* she wandered off */
   // lying flat (lieWant) on the sofa, the chaise or on top of the bed once she's been still a moment; curled up (curlWant, which wins) in
   // her pink bed or once she's got into bed (X); miko.js reads both
@@ -360,19 +382,20 @@ export function updateHome(dt) {
   updateActs(dt, L, indoor);
   try { updateLights(dt, L, indoor, TVS[0].on || TVS[1].on); } catch (e) { if (!H.lErr) { H.lErr = true; console.error(e); } }/* (the lights never stop the game) */
   try { updatePC(dt, L, indoor); } catch (e) { if (!H.pErr) { H.pErr = true; console.error(e); } }/* (nor the computers) */
-  const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !ACT.on && !wallMapOpen() ? (VB.on ? (VB.ph === 'rest' ? VB_PROMPT : null) : hot(L, dt)) : (hot(null, dt), null); prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^X/, '<b>X</b>'); }
-  { const alt = h && h !== VB_PROMPT && PICK.list.length > 1 ? 'Tab next' : ''; if ((prompt.dataset.alt || '') !== alt) { if (alt) prompt.dataset.alt = alt; else delete prompt.dataset.alt; } }/* (two or more in reach: Tab steps to the next) */
-  showPick(h && h !== VB_PROMPT ? h : null, !!h && window.__hudPrompt === prompt && !(dog.eatT > 0), dt);/* the paper corners round it, while its prompt holds the slot */
-  const c = CH[H.ch], near = S.tvFocus || inLiving(L) || (FURN.built && inBedroom(L)), showHint = indoor && !H.tank && !PLAY.on && !VB.on && !ACT.on && (H.flow || (H.on && near));
+  const h = indoor && !S.tvFocus && !H.flow && !H.tank && !PLAY.on && !VB.on && !ACT.on && !wallMapOpen() ? hot(L, dt) : (hot(null, dt), null); prompt.classList.toggle('on', !!h); if (h && prompt.dataset.t !== h.label) { prompt.dataset.t = h.label; prompt.innerHTML = h.label.replace(/^[XC](?= )/, '<b>$&</b>'); }
+  { const alt = h && PICK.list.length > 1 ? 'Tab next' : ''; if ((prompt.dataset.alt || '') !== alt) { if (alt) prompt.dataset.alt = alt; else delete prompt.dataset.alt; } }/* (two or more in reach: Tab steps to the next) */
+  showPick(h, !!h && window.__hudPrompt === prompt && !(dog.eatT > 0), dt);/* the paper corners round it, while its prompt holds the slot */
+  const c = CH[H.ch], near = S.tvFocus || inLiving(L) || (FURN.built && inBedroom(L)), showHint = indoor && !H.tank && !PLAY.on && !VB.on && !ACT.on && (H.flow || (S.tvFocus && !con.level));
+  document.body.classList.toggle('closeup', !!(PLAY.on || VB.on) && indoor);/* (an instrument, the balcony chair: the hud stays, but the line at the foot is theirs) */
   if (PLAY.on) { hint.classList.add('on'); setHint(hint, PLAY_HINT[PLAY.on]); }
-  else if (VB.on && indoor) { const t = vibeHint(); hint.classList.add('on'); hint.classList.remove('rest'); setHint(hint, t); }/* on the balcony chair: the radio and the way out */
+  else if (VB.on && indoor) { const t = vibeHint(); hint.classList.add('on'); hint.classList.remove('rest'); setHint(hint, t); }/* on the balcony chair: the puff, the radio and the way out */
   else if (ACT.on && indoor) { hint.classList.toggle('on', !!ACT.hint); hint.classList.remove('rest'); if (ACT.hint) setHint(hint, ACT.hint); }/* (a close look: its way out) */
   else if (!H.tank) hint.classList.toggle('on', showHint);
-  if (showHint) { const lv = c.con && H.staticT <= 0 ? (con.ext ? 2 : con.level) : -1;
-    const t = H.flow ? '← → turn the records · c leave' : !S.tvFocus ? (c.con ? 'c play' : 'c watch') : H.full ? `← → channel · ${H.hd ? 'x' : 'f'} small screen · c leave`
-      : lv < 0 ? `← → channel · x full screen · c leave` : `enter play · ← → channel · c leave`;/* (C backs out of every moment, a level at a time; ESC is the menu) *//* (f, full under glass, and ↑ ↓, volume, still work: Controls has them) */
-    if (setHint(hint, t)) H.hintT = 4; }
-  hint.classList.toggle('rest', (H.full || S.tvFocus || H.flow) && (H.hintT -= dt) < 0);/* watching (and at the records): the hint steps aside after a moment, and comes back when it changes */
+  /* (2026-12-29) the line names what works now, nothing else (↑ ↓, the volume, still work: Controls has them) */
+  if (showHint) { const f = H.full ? 'f small screen · ' : 'f full screen · ';
+    const t = H.flow ? '← → turn the records · x leave' : !H.on ? 'c turn on · x leave' : c.con ? `enter turn on · ← → channel · c turn off TV · ${H.full ? f : ''}x leave` : `← → channel · c turn off · ${f}x leave`;
+    if (setHint(hint, t)) H.hintT = 6; }
+  hint.classList.toggle('rest', showHint && (H.flow || (H.on && !c.con)) && (H.hintT -= dt) < 0);/* a picture playing (and at the records): the line steps aside after a moment; any key or the mouse brings it back */
   if (!indoor && (S.tvFocus || H.flow)) { setFocus(false); openFlow(false); } if (!indoor || !TVS.some(T => T.on && CH[T.ch].con)) con.sleep(); else con.vol = AU.on ? H.vol * (con.level ? 1 : S.tvFocus ? 0.7 : near ? 0.3 : 0.06) : 0;/* (off its channel, or out of the flat, the console is let go) */
   // the sets: each its own picture and its own sound; the LED strip behind the living room's follows its picture
   hudPlane.visible = false; if (hud2) hud2.visible = false;
@@ -381,16 +404,17 @@ export function updateHome(dt) {
   if (!tvIn) { if (H.warmIn) { stopAll(); H.warmIn = false; } } else if (!H.warmIn || (H.wk = (H.wk || 0) + 1) % 60 === 0) { warm(); H.warmIn = true; }
   const fr = H.frame++, R = [null, null]; let conDone = false;
   for (let k = 0; k < 2; k++) { const T = TVS[k], mesh = k ? FURN.screen2 : screen; if (!mesh) continue; if (!T.on) { mesh.material = k ? FURN.off : offM; continue; }
-    const c = CH[T.ch], ov = !c.con ? vids[T.ch] : null, loading = !!ov && (ov.el.readyState < 3 || ov.el.seeking) && (T.waitT = (T.waitT || 0) + dt) < 12;/* static until the picture is really there */
+    const c = CH[T.ch], ov = c.src ? vids[T.ch] : null, loading = !!ov && (ov.el.readyState < 3 || ov.el.seeking) && (T.waitT = (T.waitT || 0) + dt) < 12;/* static until the picture is really there */
     let col = null, fEl = null, fAsp = 16 / 9;
     if (T.staticT > 0 || loading) { T.staticT -= dt; const im = T.stX.createImageData(160, 90), d = im.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } T.stX.putImageData(im, 0, 0);
       T.stX.fillStyle = '#3aff6a'; T.stX.font = 'bold 14px monospace'; T.stX.fillText(`CH ${T.ch + 1}`, 118, 18); T.stT.needsUpdate = true; T.mat.map = T.stT; mesh.material = T.mat; col = ZONES.map(() => [0.25, 0.25, 0.27]); fEl = T.stC; }
     else if (c.con) { if (!conDone) { conDone = true; if ((con.update(dt, S.tvFocus) || H.reup) && !H.full) { H.reup = false; fitTex(gameT, gameC); gameT.needsUpdate = true; } } T.mat.map = gameT; mesh.material = T.mat; if ((fr & 31) === 0) col = avg(gameC)/* (the console's picture read back four times less often: each read waits on the GPU) */; fEl = gameC; }/* (one console: both sets on it show the same game) */
+    else if (c.draw !== undefined) { const cv = toonCanvas(); if (!toonT) { toonT = new THREE.CanvasTexture(cv); toonT.colorSpace = THREE.SRGBColorSpace; toonT.generateMipmaps = false; toonT.minFilter = THREE.LinearFilter; } if (toon(c.draw)) toonT.needsUpdate = true; T.mat.map = toonT; mesh.material = T.mat; if (!k && (fr & 15) === 0) col = avg(cv); fEl = cv; }
     else { const o = vids[T.ch]; if (o && o.el.readyState >= 2) { T.mat.map = o.tex; mesh.material = T.mat; if (S.noTvHalf ? (fr & 5) === 0 : !k && (fr & 7) === 0) col = avg(o.el);/* (the LED strip's colours: the living room's set only, the bedroom's were read for nothing; each read pulls a whole video frame back off the GPU. S.noTvHalf: as before) */ fEl = o.el; if (o.el.videoWidth) fAsp = o.el.videoWidth / o.el.videoHeight; } }
     R[k] = { col, fEl, fAsp, px: fEl === T.stC }; }
   { const F = R[H.tv === 2 ? 1 : 0]; if (H.full && F && F.fEl) fullFrame(F.fEl, F.fAsp, F.px); }
   // the picture's sound: from each set showing it, through the flat's walls (audio.js), silent outside it
-  for (let i = 0; i < vids.length; i++) { const o = vids[i]; if (!o) continue; const w = T => tvIn && AU.on && T.on && i === T.ch && T.staticT <= 0 && !CH[i].con ? 0.85 : 0, w0 = w(TVS[0]), w1 = w(TVS[1]);
+  for (let i = 0; i < vids.length; i++) { const o = vids[i]; if (!o) continue; const w = T => tvIn && AU.on && T.on && i === T.ch && T.staticT <= 0 && CH[i].src ? 0.85 : 0, w0 = w(TVS[0]), w1 = w(TVS[1]);
     if (o.gain) o.gain.gain.value = damp(o.gain.gain.value, w0, 6, dt); if (o.gain2) o.gain2.gain.value = damp(o.gain2.gain.value, w1, 6, dt); if (!o.gain) o.el.volume = clamp(Math.max(w0, w1) * H.vol, 0, 1); }
   // LED glow follows the living room's picture (dark with it off)
   const col = TVS[0].on ? R[0] && R[0].col : ZONES.map(() => [0, 0, 0]);

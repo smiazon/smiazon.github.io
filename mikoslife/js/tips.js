@@ -49,6 +49,7 @@ const isOpen = (id, c = 'open') => { const e = $(id); return !!(e && e.classList
 /* op: a first-play line (firstplay.js) may come in the opening too, the opening's own line stepping aside for it while it's up */
 export function free(op) { const c = B(); if (!c.contains('playing')) return false;
   for (const k of [op ? 'intro1' : 'intro', 'intro1', 'menuon', 'pausemenu', 'discovering', 'storyend', 'dfilm', 'tlapse', 'waking', 'incredits', 'tvfocus', 'nohud', 'tvfull', 'respect']) if (c.contains(k)) return false;
+  if (window.__mikoClose && window.__mikoClose()) return false;/* (2026-12-29: up close to a thing in the flat the line at the foot is that thing's keys) */
   if (S.cine || S.waking || (!op && introOpen()) || isOpen('map') || isOpen('metro') || $('wallmap')) return false;
   const st = window.__mikoStory; if (st && st.MEM && st.MEM.on) return false;
   const ob = $('obline'), gx = $('gfxhint'); if (!op && ob && ob.classList.contains('on') || gx && gx.classList.contains('on')) return false;

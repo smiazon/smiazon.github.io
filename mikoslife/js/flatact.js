@@ -73,6 +73,7 @@ export function nextPick() { const C = PICK.list; if (C.length < 2) return false
   PICK.man = n.k; PICK.manAt.copy(dog.pos); PICK.cur = n; PICK.k = n.k; blip(1400, 0.03, 0.025); return true; }
 // the registry: other modules' things, offered beside home.js's own. def: { k, label (string or fn), near(L) → d or null, r, p ([u, y, v] or fn(L)), size, hi, use() }
 const REG = [];
+export const allThings = () => REG;/* (focusmode.js: what there is to touch in the flat) */
 export function addInteraction(def) { const i = REG.findIndex(d => d.k === def.k); if (i >= 0) REG[i] = def; else REG.push(def); return def; }
 export function removeInteraction(k) { const i = REG.findIndex(d => d.k === k); if (i >= 0) REG.splice(i, 1); }
 function regCands(L, C) { for (const d of REG) { if (d.ok && !d.ok(L)) continue; const dd = d.near(L); if (dd === null || dd === undefined || dd >= d.r) continue;
@@ -264,20 +265,20 @@ function updBomb(dt) { if (!BM || !BM.visible || !APT.tub) return; const T = APT
   if (b.t > 0.2 && b.t < 9 && Math.random() < dt * 6) softFx.push(_w.x, _w.y + 0.03, _w.z, 0.08, 1, 0.92, 0.95, 0.12);
   if (k >= 1) BM.visible = false; }
 
-// ---------------------------------------------------------------- close looks: the paintings, the lava lamp (the camera; C leaves, X too; walking off ends the paintings)
+// ---------------------------------------------------------------- close looks: the paintings, the lava lamp (the camera; X or walking off leaves)
 /* (f[2], when there is one, lifts the camera: a thing lying flat looked down on, the kid's drawing on the dining table: kiddrawing.js) */
 const cap = document.createElement('div'); cap.id = 'flatcap'; document.body.appendChild(cap);
 function lookCam(cam, dt) { if (GT.on && floorCam(GT.el_, _p, _t)) { const k = 1 - Math.exp(-dt * 3.2); cam.position.lerp(_p, k); _w.lerp(_t, k); cam.lookAt(_w); cam.fov = damp(cam.fov, 48, 3, dt); cam.updateProjectionMatrix(); return; }
   const o = ACT.look || LOOKS[0], [u, y0, v] = o.p, k = 1 - Math.exp(-dt * 3.2), gd = GT.on ? o.D * 1.34 : o.D, y = GT.on ? y0 - 0.3 : y0;/* (played: a step back, the guitar over its sheet) */ W(u + o.f[0] * gd, y - 0.02 + (o.f[2] || 0) * gd, v + o.f[1] * gd, _p); W(u, y, v, _t); cam.position.lerp(_p, k); _w.lerp(_t, k); cam.lookAt(_w); cam.fov = damp(cam.fov, 48, 3, dt); cam.updateProjectionMatrix(); }
-export function startLook(o = LOOKS[0]) { if (ACT.on) return; ACT.on = 'look'; ACT.look = o; ACT.t = 0; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lookCam; ACT.hint = 'c leave';
+export function startLook(o = LOOKS[0]) { if (ACT.on) return; ACT.on = 'look'; ACT.look = o; ACT.t = 0; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lookCam; ACT.hint = o.g ? 'c again · x leave' : 'x leave';
   cap.innerHTML = `<div class="n">${o.n}</div><div class="k">${o.s}</div>`; dog.sitReq = true; muffle(true); blip(900, 0.05, 0.03); }
-// the lava lamp: the camera comes in slowly till the wax fills the view; a low calm hum; any key and it eases back
+// the lava lamp: the camera comes in slowly till the wax fills the view; a low calm hum; X or a step away and it eases back
 const LV0 = { from: new THREE.Vector3() };
 function lavaCam(cam, dt) { const L = FURN.lava; if (!L) return; const e = clamp(ACT.t / 9, 0, 1), s = e * e * (3 - 2 * e), d = 0.55 - 0.38 * s, sw = Math.sin(ACT.t * 0.21) * 0.3 * (1 - s * 0.5);
   ACT.ly = ACT.ly === undefined ? L.y : damp(ACT.ly, L.base + clamp(L.track, 0.07, 0.23), 0.6 * s, dt); const ly = L.y + (ACT.ly - L.y) * s;/* (closer in, it drifts with the big blob, up and down) */
   W(L.u + Math.cos(sw) * d, ly + 0.05 * (1 - s), L.v + Math.sin(sw) * d, _p); W(L.u, ly, L.v, _t);
   const k = ACT.t < 1.5 ? 1 - Math.exp(-dt * 2.5) : 1; cam.position.lerp(_p, k); _w.lerp(_t, ACT.t < 1.5 ? 1 - Math.exp(-dt * 3) : 1); cam.lookAt(_w); cam.near = 0.01; cam.fov = damp(cam.fov, 42 - 8 * s, 2, dt); cam.updateProjectionMatrix(); }
-function startLava() { if (ACT.on || !FURN.lava) return; ACT.on = 'lava'; ACT.t = 0; ACT.ly = undefined; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lavaCam; ACT.hint = 'c leave';/* (any key leaves; the convention's word) */
+function startLava() { if (ACT.on || !FURN.lava) return; ACT.on = 'lava'; ACT.t = 0; ACT.ly = undefined; S.homeUI = true; document.body.classList.add('tvfocus'); camera.getWorldDirection(_w).multiplyScalar(2).add(camera.position); S.camOverride = lavaCam; ACT.hint = 'x leave';
   dog.sitReq = true; RUN.calm = loopSnd('calm', [FURN.lava.u, FURN.lava.v]); W(FURN.lava.u, FURN.lava.y, FURN.lava.v, _t); dog.hearT = 99; dog.hearX = _t.x; dog.hearZ = _t.z; }
 export function stopAct() { const a = ACT.on; if (!a) return; ACT.on = null; stopGuitar(); S.homeUI = false; document.body.classList.remove('tvfocus'); dog.sitReq = false;
   if (S.camOverride === lookCam || S.camOverride === lavaCam) S.camOverride = null; S.camSnap = true; camera.near = 0.05; camera.updateProjectionMatrix(); cap.style.opacity = 0;
@@ -349,7 +350,7 @@ const bcss = document.createElement('style'); bcss.textContent = `
 #bookv input[type=number]::-webkit-inner-spin-button,#bookv input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 `; document.head.appendChild(bcss);
 const BV = document.createElement('div'); BV.id = 'bookv'; BV.className = 'bkroot'; BV.lang = 'en';
-BV.innerHTML = `<div class="hd"><div class="ch" data-ln="u"><svg class="ln"><path/><path/></svg><span class="dw"></span></div><div class="x" data-ln="b"><svg class="ln"><path/><path/></svg><span class="dw"><b>C</b>close</span></div></div>
+BV.innerHTML = `<div class="hd"><div class="ch" data-ln="u"><svg class="ln"><path/><path/></svg><span class="dw"></span></div><div class="x" data-ln="b"><svg class="ln"><path/><path/></svg><span class="dw"><b>X</b>leave</span></div></div>
 <div class="sw"><div class="stage"><div class="bk"><div class="pg l st s0"></div><div class="pg r st s1"></div><div class="uc"><div class="sh us"></div></div><div class="pg lf fr"></div><div class="bw"><div class="pg lf bb"></div></div></div></div></div>
 <div class="ft"><span class="rg" data-ln="r"><svg class="ln"><path/><path/></svg><input type="range" min="0" max="0" value="0"></span><span class="pn"><span class="nu" data-ln="u"><svg class="ln"><path/><path/></svg><input class="dw" type="number" min="1" value="1"></span> <span class="of dw"></span></span><span class="k dw"><b>← →</b>turn</span></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="bkwob" x="-4%" y="-30%" width="108%" height="160%"><feTurbulence id="bkwobT" type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="2.8"/></filter></svg>`;
@@ -519,10 +520,12 @@ addEventListener('keydown', e => { if (!ACT.on || !S.indoor || S.menuOpen) retur
   if (ACT.on === 'book' && e.target && /INPUT/.test(e.target.tagName) && e.target.closest('#bookv')) { e.stopImmediatePropagation(); return; }/* (typing a page number: only the field's) */
   if (k === 'Escape' || e.metaKey || e.ctrlKey) return;/* (ESC: the menu's) */
   const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-  if (ACT.on === 'lava') { if (!/^(Shift|Alt|Meta|Control)/.test(k) && !e.repeat && ACT.t > 0.6) stopAct(); eat(); return; }/* any key, and back */
+  /* (2026-12-29, the owner: one shape for every thing here) X leaves, and so does walking off: the same key walks her away */
+  const WALK = /^Key[WASD]$/.test(k);
+  if (ACT.on === 'lava') { if (WALK) { if (!e.repeat) stopAct(); return; } if (k === 'KeyX' && !e.repeat) stopAct(); eat(); return; }
   if (ACT.on === 'look' && GT.on && guitarKey(e)) { eat(); return; }
-  if (ACT.on === 'look') { if (k === 'KeyC' || k === 'KeyX') { if (!e.repeat) stopAct(); eat(); return; } if (/^(Key[WASD]|Arrow)/.test(k)) { stopAct(); return; } eat(); return; }
-  if (ACT.on === 'book') { if (k === 'KeyC' || k === 'KeyX') { if (!e.repeat) stopAct(); } else if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'Space' || k === 'KeyD') turn(1); else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'KeyA') turn(-1);
+  if (ACT.on === 'look') { if (WALK) { if (!e.repeat) stopAct(); return; } if (k === 'KeyX' && !e.repeat) stopAct(); eat(); return; }
+  if (ACT.on === 'book') { if (WALK) { if (!e.repeat) stopAct(); return; } if (k === 'KeyX') { if (!e.repeat) stopAct(); } else if (k === 'ArrowRight' || k === 'ArrowDown' || k === 'Space') turn(1); else if (k === 'ArrowLeft' || k === 'ArrowUp') turn(-1);
     else if (k === 'Home') jump(0); else if (k === 'End') jump(spreads() - 1); eat(); } }, true);
 
 // ---------------------------------------------------------------- every frame (home.js)

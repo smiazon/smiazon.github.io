@@ -41,7 +41,7 @@ const STEPS = [
   { id: 'fp-bark', line: '{bark} to bark', touch: 'Tap Bark to bark', when: () => !S.indoor && outT() > 90 && FP.sinceFp > 40000 },
   { id: 'fp-bag', line: '{bag} opens your bag', touch: 'Tap Bag to open it', when: () => inv() > 0 && introLets() },
   { id: 'fp-tools', cls: 'fp-tools', line: '{tool1} and {tool2} hold your things', touch: 'Your things wait at the bottom', when: () => inv() > 0 && seen('fp-bag') && FP.sinceFp > 20000 && introLets() },
-  { id: 'fp-sleep', cls: 'fp-sleep', when: () => { const p = $('sleepprompt'); return !!(p && p.classList.contains('on')); } },/* (its prompt says G sleep: no line) */
+  { id: 'fp-sleep', cls: 'fp-sleep', when: () => { const p = $('sleepprompt'); return introLets() && !!(p && p.classList.contains('on')); } },/* (its prompt says G sleep: no line) */
 ];
 /* the code's key (after controls.js) that shows a thing is known */
 const KNOW = { KeyM: 'fp-map', KeyF: 'fp-sniff', KeyE: 'fp-bark', F15: 'fp-bag', F13: 'fp-tools', F14: 'fp-tools', KeyG: 'fp-sleep' };
@@ -87,7 +87,7 @@ setInterval(step, 250);
 
 // ---------------------------------------------------------------- the flat's choice asks (flatact.js): what may be offered yet
 export const fpGate = () => isOn() && !known('fp-things');
-export function fpAllow(C) { if (!fpGate()) return C; const o = C.filter(c => c.k === 'fnote' && !known('fp-x')); FP.noteOk = o.length > 0; if (C.length > o.length) FP.want = performance.now(); return o; }
+export function fpAllow(C) { if (!fpGate()) return C; const OB = window.__mikoOB, tv = OB && OB.on && /^(tv|find|case|choose|ack|look|rfind|bag|pocket|radio)$/.test(OB.s)/* (2026-12-29: "watch tv" is asked, so the TV answers) */, o = C.filter(c => (c.k === 'fnote' && !known('fp-x')) || (tv && c.k === 'tv')); FP.noteOk = o.length > 0; if (C.length > o.length) FP.want = performance.now(); return o; }
 /* the opening said it itself (onboard.js: the way out names the scent) */
 export const fpSaid = id => { if (FP.on && !known(id)) { mark(id); FP.lastEnd = performance.now(); } };
 window.__mikoFP = { FP, STEPS, gate: fpGate, allow: fpAllow, said: fpSaid, reveal, decide, known, force: v => { FP.on = !!v; FP.decided = true; reveal(); } };/* (tests: force(true) a first play in memory) */

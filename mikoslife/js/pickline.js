@@ -89,7 +89,7 @@ export function dropPickLines() { for (const g of PL.cache.values()) g.dispose()
 
 S.postDraw = () => { const now = performance.now(), dt = Math.min(0.1, (now - (PL.last || now)) / 1000); PL.last = now;
   if (PL.obj && !PL.obj.parent) PL.obj = null;/* (picked up and gone) */
-  const B = document.body.classList, hide = !S.indoor || B.contains('tvfocus') || B.contains('menuon') || B.contains('pausemenu');
+  const B = document.body.classList, hide = !S.indoor || B.contains('tvfocus') || B.contains('menuon') || B.contains('pausemenu') || B.contains('homecine');
   const c = hide ? null : PL.obj ? (PL.objC && PL.objC.obj === PL.obj ? PL.objC : (PL.objC = { k: 'obj:' + PL.obj.uuid, obj: PL.obj })) : PL.c; if (c) { if (c.k !== PL.k) { PL.k = c.k; PL.a = 0; } PL.hold = c; }
   PL.a += ((c ? 1 : 0) - PL.a) * (1 - Math.exp(-dt * (c ? 9 : 14))); if (PL.a < 0.02 || !PL.hold) return;
   const geo = geoFor(PL.hold); if (!geo.attributes.position.count) return;

@@ -14,7 +14,7 @@ const KEY = 'miko.controls', H = document.documentElement, B = () => document.bo
 /* id, name, its key in the code, its pad button (-1 none; the walk is the stick) */
 export const ACTIONS = [
   ['up', 'Forward', 'KeyW', -1], ['down', 'Back', 'KeyS', -1], ['left', 'Left', 'KeyA', -1], ['right', 'Right', 'KeyD', -1],
-  ['run', 'Run', 'ShiftLeft', 7], ['sneak', 'Sneak · leave', 'KeyC', 6], ['jump', 'Jump', 'Space', 2], ['use', 'Use', 'KeyX', 0], ['sit', 'Sit', 'F17', -1],/* (2026-12-14, the owner: "another button for sit, instead of x": V, held it flies where flying is hers, main.js) */
+  ['run', 'Run', 'ShiftLeft', 7], ['sneak', 'Sneak', 'KeyC', 6], ['jump', 'Jump', 'Space', 2], ['use', 'Use · leave', 'KeyX', 0], ['sit', 'Sit', 'F17', -1],/* (2026-12-14, the owner: "another button for sit, instead of x": V, held it flies where flying is hers, main.js) */
   ['bark', 'Bark', 'KeyE', 1], ['sniff', 'Sniff', 'KeyF', 3], ['glasses', 'Glasses', 'KeyI', 4], ['radio', 'Radio', 'KeyQ', 10],
   ['metro', 'Métro · photo', 'KeyT', 5], ['eyes', "Miko's eyes", 'KeyU', 11], ['camera', 'Camera', 'KeyO', -1], ['map', 'Map', 'KeyM', 8], ['book', 'Sketchbook', 'KeyK', -1], ['home', 'Home', 'KeyB', -1], ['sleep', 'Sleep', 'KeyG', -1],/* (2026-12-13, the owner: sleep and the dream, dream.js: held, lying in a bed) */
   ['tool1', 'Tool one', 'F13', 14], ['tool2', 'Tool two', 'F14', 15], ['tooluse', 'Use tool', 'F16', 12], ['bag', 'Bag', 'F15', 13],/* (2026-12-13, the owner: "e tool shouldnt action with e, it should be g": Q and E take a tool out, Use tool (G, shared with Sleep) acts) *//* (the pad: the d-pad's left, right and down) *//* (2026-12-13, the owner: inventory, inventory.js listens to these codes) */
@@ -82,7 +82,7 @@ export function runOf(held, speed, dt) { if (!C.runT) { rL = false; rP = held; r
   if (speed < 0.3) { rS += dt; if (rS > 0.8) rL = false; } else rS = 0; return rL; }
 
 // ---------------------------------------------------------------- the gamepad
-const P = { on: false, prev: [], held: {}, dir: '', dirT: 0, rep: {}, mv: null, t: 0, sx: 0, sy: 0 };
+const P = { on: false, prev: [], held: {}, dir: '', dirT: 0, rep: {}, mv: null, t: 0, sx: 0, sy: 0, at: '' };
 const curve = (x, y, dz, pw) => { const m = Math.hypot(x, y); if (m < dz) return [0, 0]; const k = Math.pow(Math.min(1, (m - dz) / (1 - dz)), pw) / m; return [x * k, y * k]; };
 function pad() { const L0 = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of L0 || []) if (g && g.connected !== false && g.buttons && g.buttons.length) return g; return null; }
 /* (2026-12-28, played with a pad: a story's answers, the flip book: the stick and the d-pad choose there too) */
@@ -95,12 +95,16 @@ function where() { const c = B(); if (c.contains('conson') && !c.contains('pause
   const S = SS(); if (S.tvFocus || S.homeUI || S.scope || S.camPOV || c.contains('tvfocus') || open('wallmap', 'on') || (S.busy && S.busy())) return 'moment';
   const p = window.__hudPrompt; if (p && [...p.querySelectorAll('b')].some(b => (b._k0 || b.textContent).trim() === 'C')) return 'moment';/* (a painting: "C leave") */
   return 'walk'; }
+/* (2026-12-29, the owner: one shape for every thing in the flat) up close to one of its things (home.js closeLook): X leaves and C is its one main action there, so the
+   pad's B is X, its X is C, A is Enter (the same main action, and what turns the console on), Y is F, and the d-pad the arrows */
+const look = () => { const f = window.__mikoClose; return f ? f() : ''; };
 function codeFor(i, w) {
   if (i === 9) return 'Escape'; const ARR = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
   if (w === 'radio' && i >= 12 && i <= 15) { if (i < 14) return i === 12 ? 'Equal' : 'Minus';/* (up / down: louder, softer; left / right: the stations, off among them) */
     const on = document.querySelector('#radio .st.on'), n = [0, ...[...document.querySelectorAll('#radio .st:not(.locked)')].map(b => +b.dataset.s).filter(s => s)], j = Math.max(0, n.indexOf(on ? +on.dataset.s : 0));
     return 'Digit' + n[(j + (i === 15 ? 1 : -1) + n.length) % n.length]; }
   if (ARR[i] && arrowed()) return ARR[i];
+  if (w === 'moment') { const l = look(); if (l) { if (i < 4) return ['Enter', 'KeyX', 'KeyC', l === 'chess' ? 'KeyN' : l === 'chair' ? 'KeyR' : 'KeyF'][i]; if (ARR[i]) return ARR[i]; } }
   if (i >= 12 && (w === 'walk' || w === 'moment')) { const a = ACTIONS.find(a => padOf(a[0]) === i); if (a) return a[2]; }/* (2026-12-13, the owner: inventory) the d-pad: the two pockets and the bag */
   if (w === 'menu' && B().contains('bagon') && !ARR[i]) { if (i === 0) return 'F13'; if (i === 2 || i === 3) return 'F14'; if (i === 1) return 'Escape'; }/* (in the bag: A pockets in the first, X or Y in the second) */
   if (ARR[i]) return ARR[i];
@@ -114,8 +118,9 @@ function padMode(on) { if (P.on === on) return; P.on = on; H.classList.toggle('p
 function poll(t) {
   const g = pad(), dt = Math.min(0.1, Math.max(0, (t - (P.t || t)) / 1000)); P.t = t; P.last = performance.now();
   if (!g) { for (const i of Object.keys(P.held)) up(+i); P.prev = []; P.mv = null; return; }
-  const w = where(), bs = g.buttons, n = Math.min(bs.length, 17);
-  for (let i = 0; i < n; i++) { const b = bs[i], on = !!(b && (b.pressed || b.value > 0.5)); if (on && !P.prev[i]) down(i, w); else if (!on && P.prev[i]) up(i); else if (on && P.held[i] && i >= 12 && i <= 15 && w === 'menu') repeat(i, t); P.prev[i] = on; }
+  const w = where(), at = w === 'moment' ? look() : '', bs = g.buttons; if (at !== P.at) { P.at = at; if (P.on) relabelAll(); }/* (its caps change as she comes up to a thing, and as she leaves it) */
+  const n = Math.min(bs.length, 17);
+  for (let i = 0; i < n; i++) { const b = bs[i], on = !!(b && (b.pressed || b.value > 0.5)); if (on && !P.prev[i]) down(i, w); else if (!on && P.prev[i]) up(i); else if (on && P.held[i] && i >= 12 && i <= 15 && (w === 'menu' || at)) repeat(i, t); P.prev[i] = on; }
   const ax = g.axes || [], [mx, my] = curve(ax[0] || 0, ax[1] || 0, 0.18, 1), [cx0, cy0] = curve(ax[2] || 0, ax[3] || 0, 0.15, 1.7);
   if (mx || my || cx0 || cy0) padMode(true);
   /* in a menu the stick is the arrows (held, and stepping again while held) */
@@ -149,13 +154,13 @@ function capLabel(o) {
   if (u === 'WASD') return P.on ? 'L stick' : ['up', 'left', 'down', 'right'].map(id => keyLabel(keyOf(id))).join('');
   if (P.on && /^[1-9]$/.test(t)) return padLabel(padOf('glasses')) || '→';/* (the glasses case: its button again puts on the next pair) */
   const code = CAP[u]; if (!code) return o; const a = ACTIONS.find(a => a[2] === code);
-  if (P.on) { if (code === 'Enter') return 'A'; if (code === 'Escape') return 'Menu'; if (code === 'KeyC') return 'B'; if (code === 'Tab' || code === 'KeyN') return 'Y'; const p = a ? padOf(a[0]) : -1; return p >= 0 ? padLabel(p) : o; }
+  if (P.on) { if (code === 'Enter') return 'A'; if (code === 'Escape') return 'Menu'; if (P.at) { if (code === 'KeyX') return 'B'; if (code === 'KeyC') return 'X'; if (code === (P.at === 'chess' ? 'KeyN' : P.at === 'chair' ? CAP.R : 'KeyF')) return 'Y'; } if (code === 'KeyC') return 'B'; if (code === 'Tab' || code === 'KeyN') return 'Y'; const p = a ? padOf(a[0]) : -1; return p >= 0 ? padLabel(p) : o; }
   return a ? (keyOf(a[0]) === code ? o : keyLabel(keyOf(a[0]))) : o;
 }
 /* the reference list on the Controls page: the same, for the keys only */
 export const shownKey = t => { if (t === 'W A S D') return ['up', 'left', 'down', 'right'].map(id => keyLabel(keyOf(id))).join(' '); const code = CAP[t.toUpperCase()], a = code && ACTIONS.find(a => a[2] === code); return a && keyOf(a[0]) !== code ? keyLabel(keyOf(a[0])).toUpperCase() : t; };
-const SEL = '.mk-prompt,#prompt,#homeprompt,#sleepprompt,#rideprompt,#obprompt,#keycap,#obline,#tipline,#pcview .ph,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav,#flipb .k';/* (the menus' footers and their row keys too, never a page's own list) */
-function relabel(el) { for (const n of el.querySelectorAll('b,kbd')) { if (n.children.length) continue; const cur = n.textContent; if (n._k0 === undefined || cur !== n._k1) n._k0 = cur; const l = capLabel(n._k0); n._k1 = l; if (l !== cur) n.textContent = l; } }
+const SEL = '.mk-prompt,#prompt,#homeprompt,#sleepprompt,#rideprompt,#obprompt,#keycap,#obline,#tipline,#pcview .ph,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav,#flipb .k,#tvhint,#fnote .leave,#wallmap .close,#lightsapp .hd,#bookv .hd,#chessv .x,#chessv .ft,#guitar .tp';/* (the menus' footers and their row keys too, never a page's own list) */
+function relabel(el) { for (const n of el.querySelectorAll('b,kbd')) { if (n.children.length || n.dataset.own) continue;/* (a thing's own letter: hintcaps.js) */ const cur = n.textContent; if (n._k0 === undefined || cur !== n._k1) n._k0 = cur; const l = capLabel(n._k0); n._k1 = l; if (l !== cur) n.textContent = l; } }
 const seen = new WeakSet();
 function watch(el) { if (seen.has(el)) return; seen.add(el); relabel(el); new MutationObserver(() => relabel(el)).observe(el, { subtree: true, childList: true, characterData: true }); }
 function relabelAll() { document.querySelectorAll(SEL).forEach(e => { watch(e); relabel(e); }); mapHelp(); }

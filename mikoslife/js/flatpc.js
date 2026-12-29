@@ -7,7 +7,7 @@
 //  own room at that hour, surprised, and talks to the dog; B barks) and Makko Snacks (the Fanal game, js/tv/g_makko.js, run here
 //  in its own console, inside a window). Mark's (the RIGHT one: the rustic desk's monitor on its arm; its idle screen shows his beat grid): Beats, a 16-step drum machine in the
 //  spirit of the DAW on its screen (synthesized, through the game's sound). No Makko Snacks on his (the owner). A beat left playing keeps going, quietly,
-//  till it's stopped. C closes a window, then leaves; ESC stays the menu's. Sheets lives for the session (in memory).
+//  till it's stopped. X closes a window, then leaves; ESC stays the menu's. Sheets lives for the session (in memory).
 //  Round 2 (2026-12-01): Nadia is a person on a webcam now (painted head and shoulders, her room soft behind her, the screen's light on her
 //  face, grain; she breathes, blinks, glances, talks, laughs), white with a black line in the looks that make people so (FLATU), and she
 //  hangs up on her own after her lines; the self view is a live webcam on Miko (a small render of the room from the top of the monitor).
@@ -71,8 +71,8 @@ const css = document.createElement('style'); css.textContent = `
 `; document.head.appendChild(css);
 const VIEW = document.createElement('div'); VIEW.id = 'pcview'; VIEW.innerHTML = '<div class="scr"><canvas width="960" height="540"></canvas></div><div class="ph"></div>'; document.body.appendChild(VIEW);
 const CV = VIEW.querySelector('canvas'), CX = CV.getContext('2d'), PH = VIEW.querySelector('.ph');
-/* the hint as key caps, a word after each ('c leave' → [C] leave), so controls.js turns them into the pad's buttons while the pad is in hand */
-const capsHint = s => s.split(' · ').map(p => { const i = p.indexOf(' '), k = i < 0 ? p : p.slice(0, i), w = i < 0 ? '' : p.slice(i + 1); return `<span><b>${k === 'arrows' ? '↑ ↓ ← →' : k.toUpperCase()}</b>${w}</span>`; }).join('');
+/* the hint as key caps, a word after each ('x leave' → [X] leave), so controls.js turns them into the pad's buttons while the pad is in hand (an app's own letters stay: data-own) */
+const capsHint = s => s.split(' · ').map(p => { const i = p.indexOf(' '), k = i < 0 ? p : p.slice(0, i), w = i < 0 ? '' : p.slice(i + 1); return `<span><b${/^(x|c|f|enter|esc)$/.test(k) ? '' : ' data-own="1"'}>${k === 'arrows' ? '↑ ↓ ← →' : k.toUpperCase()}</b>${w}</span>`; }).join('');
 function sizeView() { const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(Math.max(280, Math.min(innerWidth - 50, (innerHeight - 110) * 16 / 9, 1400))), h = Math.round(w * 9 / 16);
   CV.style.width = w + 'px'; CV.style.height = h + 'px'; const bw = Math.round(w * dpr), bh = Math.round(h * dpr); if (CV.width !== bw || CV.height !== bh) { CV.width = bw; CV.height = bh; } PC.k = bw / LW; PC.dirty = true; }
 addEventListener('resize', () => { if (PC.open) sizeView(); });
@@ -161,7 +161,7 @@ function goApp(P, id) { if (P.win === id) return; if (P.win) closeWin(P, true); 
 function smKey(e, P) { const k = e.code, L = smItems(P), n = L.length;
   if (k === 'ArrowDown') SM.sel = (SM.sel + 1) % n; else if (k === 'ArrowUp') SM.sel = (SM.sel + n - 1) % n;
   else if (k === 'ArrowRight' || k === 'ArrowLeft') SM.sel = SM.sel === n - 2 ? n - 1 : n - 2;
-  else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) { smAct(P, L[SM.sel]); return; } else return; click(); }
+  else if ((k === 'Enter' || k === 'Space' || k === 'KeyC' || k === 'NumpadEnter') && !e.repeat) { smAct(P, L[SM.sel]); return; } else return; click(); }
 function emilyPic(c, x, y, s) { c.save(); ball(c, x + s / 2, y + s / 2, s / 2); c.clip(); c.fillStyle = grad(c, 0, y, 0, y + s, [[0, '#f6d7a8'], [1, '#e8a870']]); c.fillRect(x, y, s, s);
   c.fillStyle = '#5a3a26'; ell(c, x + s * 0.5, y + s * 0.52, s * 0.3, s * 0.34); c.fill(); c.fillStyle = '#3d7a8a'; ell(c, x + s * 0.5, y + s * 1.06, s * 0.4, s * 0.3); c.fill();
   c.fillStyle = '#e8b994'; ell(c, x + s * 0.5, y + s * 0.54, s * 0.2, s * 0.23); c.fill(); c.fillStyle = '#5a3a26'; c.beginPath(); c.ellipse(x + s * 0.5, y + s * 0.44, s * 0.23, s * 0.16, 0, PI, PI * 2); c.fill();
@@ -241,7 +241,7 @@ APPS.beats = {
     button(c, 'bclear', WX + WW - 24 - 88, ty - 18, 88, 36, 'Clear', { tip: 'Empty the grid  5' }); },
   key(e) { const k = e.code, [r, j] = BT.cur;
     if (k === 'ArrowUp') BT.cur[0] = (r + 7) % 8; else if (k === 'ArrowDown') BT.cur[0] = (r + 1) % 8; else if (k === 'ArrowLeft') BT.cur[1] = (j + 15) % 16; else if (k === 'ArrowRight') BT.cur[1] = (j + 1) % 16;
-    else if (k === 'KeyX' || k === 'Enter') { if (!e.repeat) this.tog(r, j); }
+    else if (k === 'KeyC' || k === 'Enter') { if (!e.repeat) this.tog(r, j); }
     else if (k === 'Space') { if (!e.repeat) btPlay(!BT.play); }
     else if (k === 'Minus' || k === 'NumpadSubtract') this.tempo(-2); else if (k === 'Equal' || k === 'NumpadAdd') this.tempo(2);
     else if (/^Digit[1-5]$/.test(k)) { if (!e.repeat) preset(+k[5] - 1); } else return; PC.dirty = true; },
@@ -249,7 +249,7 @@ APPS.beats = {
   tempo(d) { BT.bpm = clamp(BT.bpm + d, 60, 170); PC.dirty = true; },
   click(x, y, P, id) { if (id === 'bplay') btPlay(!BT.play); else if (id === 'bt-') this.tempo(-2); else if (id === 'bt+') this.tempo(2); else if (id === 'bclear') preset(4); else if (id && /^bp\d/.test(id)) preset(+id[2]);
     else if (id === 'grid') { const r = Math.floor((y - BTL.top) / BTL.rh); let j = 15; while (j > 0 && x < bx(j)) j--; if (r >= 0 && r < 8) { BT.cur = [r, j]; this.tog(r, j); } } },
-  hint: () => 'arrows move · x pad · space play · - = tempo · 1-5 presets · c close' };
+  hint: () => 'arrows move · c pad · space play · - = tempo · 1-5 presets · x close' };
 
 // ---------------------------------------------------------------- Sheets (Emily's): A-H, typing, formulas
 const COLS = 'ABCDEFGH', NROW = 30;
@@ -313,7 +313,7 @@ APPS.sheets = {
     let j = -1; for (let q = 0; q < 8; q++) if (x >= cxs(q) && x < cxs(q) + CW[q]) j = q; const i = Math.floor((y - SHL.gy - SHL.rh) / SHL.rh); if (j < 0 || i < 0 || i >= SHROWS) return; const r = SH.top + i, now = performance.now();
     if (r === SH.r && j === SH.c && SH.edit === null && now - SH.lastClick < 450) SH.edit = SH.books[SH.si].cells[ref(r, j)] || ''; else { shCommit(); SH.r = r; SH.c = j; } SH.lastClick = now; },
   wheel(dy) { SH.top = clamp(SH.top + Math.sign(dy) * 2, 0, NROW - SHROWS); },
-  hint: () => SH.edit !== null ? 'type · enter done · arrows next cell' : 'arrows move · type to fill · = for a sum · page up page down sheet · c close' };
+  hint: () => SH.edit !== null ? 'type · enter done · arrows next cell' : 'arrows move · type to fill · = for a sum · page up page down sheet · x close' };
 
 // ---------------------------------------------------------------- Zoomies (Emily's): opening it, the paw slips onto Nadia, and she picks up
 const LINES = {/* the hour's lines (she's surprised, sees the dog, jokes about the random invite); {t}: the time said out loud */
@@ -578,11 +578,11 @@ APPS.zoomies = {
     const sw = 176, sh = 99, sx = WX + WW - sw - 14, sy = WY + WH - sh - 14, by = WY + WH - 62; c.save(); rr(c, sx, sy, sw, sh, 14); c.clip(); selfTile(c, sx, sy, sw, sh, ZM.callT); if (ZM.barkT > 0) barkFx(c, sx, sy, sw, sh, ZM.barkT); c.restore(); edge(c, sx, sy, sw, sh, 14, 1);
     if (ZM.line) { const s = ZM.line.slice(0, Math.floor(ZM.typed)); c.font = `600 16px ${SANS}`; const L = wrap(c, ZM.line, 330), bw = Math.max(...L.map(l => c.measureText(l).width)) + 40, bh = L.length * 23 + 20, y = by - 14 - bh; pane(c, cx - bw / 2, y, bw, bh, 20, 0.62);
       let n = s.length; L.forEach((l, i) => { const part = l.slice(0, Math.max(0, n)); n -= l.length + 1; say(c, part, cx - bw / 2 + 20, y + 21.5 + i * 23, 16, 600, '#fff'); }); }/* (what she says, under her) */
-    button(c, 'bark', cx - 118, by, 112, 44, 'Bark', { icon: 'paw', main: true, gs: 18, px: 14, tip: 'E' }); button(c, 'leave', cx + 6, by, 112, 44, 'Leave', { icon: 'hang', danger: true, gs: 17, px: 14, tip: 'C' }); },
-  key(e, P) { const k = e.code; if ((k === 'KeyE' || k === 'KeyB') && !e.repeat) zmBark(); else if ((k === 'Enter' || k === 'Space') && ZM.ph === 'list' && !ZM.slip && !e.repeat) { zmStart(); } },
-  back() { if (ZM.ph === 'call' || ZM.ph === 'ring') { zmHang(true); return true; } return false; },/* (C: hang up first, then close) */
+    button(c, 'bark', cx - 118, by, 112, 44, 'Bark', { icon: 'paw', main: true, gs: 18, px: 14, tip: 'E' }); button(c, 'leave', cx + 6, by, 112, 44, 'Leave', { icon: 'hang', danger: true, gs: 17, px: 14, tip: 'X' }); },
+  key(e, P) { const k = e.code; if ((k === 'KeyE' || k === 'KeyB') && !e.repeat) zmBark(); else if ((k === 'KeyC' || k === 'Enter' || k === 'Space') && ZM.ph === 'list' && !ZM.slip && !e.repeat) { zmStart(); } },
+  back() { if (ZM.ph === 'call' || ZM.ph === 'ring') { zmHang(true); return true; } return false; },/* (X: hang up first, then close) */
   click(x, y, P, id) { if (!id) return; if (id.startsWith('call')) { if (ZM.ph === 'list' && !ZM.slip) zmStart(); } else if (id === 'cancel' || id === 'leave') zmHang(true); else if (id === 'bark') zmBark(); },
-  hint: () => ZM.ph === 'call' ? 'e bark · c hang up' : ZM.ph === 'ring' ? 'c cancel' : ZM.slip || ZM.ph === 'ended' ? 'c close' : 'enter call · c close' };
+  hint: () => ZM.ph === 'call' ? 'e bark · x hang up' : ZM.ph === 'ring' ? 'x cancel' : ZM.slip || ZM.ph === 'ended' ? 'x close' : 'c call · x close' };
 
 // ---------------------------------------------------------------- Keys (Mark's): a little synth on the keyboard, and a piano roll that plays on Beats' clock
 const KSND = ['Pluck', 'Pad', 'Bass', 'Bell'], NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -614,15 +614,15 @@ APPS.keys = {
     kWhite().forEach((r, i) => { const x = kx0 + i * kw, d = KY.lit[r] > 0.5 ? 2 : 0; c.fillStyle = grad(c, 0, kb, 0, kb + kh, [[0, '#dfe0ea'], [0.12, '#ffffff'], [0.86, '#f3f2f8'], [1, '#d8d8e4']]); rr(c, x + 1.5, kb + d, kw - 3, kh - 4, [5, 5, 12, 12]); c.fill(); if (KY.lit[r] > 0.05) { c.fillStyle = fade(G.acc, 0.75 * KY.lit[r]); c.fill(); } say(c, KLAB[r], x + kw / 2, kb + kh - 24 + d, 14, 600, '#3a3850', 'center'); });
     for (const r of [1, 3, 6, 8, 10]) { const i = kWhite().indexOf(r - 1), x = kx0 + (i + 1) * kw - 16, d = KY.lit[r] > 0.5 ? 2 : 0; c.fillStyle = grad(c, 0, kb, 0, kb + bh, [[0, '#15141e'], [0.8, '#34313f'], [1, '#1a1922']]); rr(c, x, kb + d, 32, bh - 2, [3, 3, 9, 9]); c.fill(); if (KY.lit[r] > 0.05) { c.fillStyle = fade(G.acc, 0.85 * KY.lit[r]); c.fill(); } edge(c, x, kb + d, 32, bh - 2, 9, 0.35); say(c, KLAB[r], x + 16, kb + bh - 20 + d, 13, 600, '#fff', 'center'); }
     const lx = WX + 95, rx = WX + WW - 95, my = kb + 56; round(c, 'kplay', lx - 28, my, 25, BT.play ? 'stop' : 'play', { main: true, gs: 20, tip: BT.play ? 'Stop' : 'Play' }); round(c, 'krec', lx + 30, my, 20, 'rec', { danger: KY.rec, ink: '#ff6a62', tip: KY.rec ? 'Recording  R' : 'Record  R' });
-    say(c, BT.bpm + ' BPM', lx, my + 46, 12.5, 600, G.T.ink2, 'center'); stepper(c, 'ko', rx - 70, my - 18, 140, 36, 'Octave ' + KY.oct, ['Lower  Z', 'Higher  X']); },
+    say(c, BT.bpm + ' BPM', lx, my + 46, 12.5, 600, G.T.ink2, 'center'); stepper(c, 'ko', rx - 70, my - 18, 140, 36, 'Octave ' + KY.oct, ['Lower  Z', 'Higher  C']); },
   key(e) { const k = e.code; if (e.repeat) return; if (k in KMAP) { kPlay(KMAP[k]); return; }
-    if (k === 'KeyZ') KY.oct = Math.max(2, KY.oct - 1); else if (k === 'KeyX') KY.oct = Math.min(6, KY.oct + 1); else if (/^Digit[1-4]$/.test(k)) { KY.snd = +k[5] - 1; kPlay(0); }
+    if (k === 'KeyZ') KY.oct = Math.max(2, KY.oct - 1); else if (k === 'KeyC') KY.oct = Math.min(6, KY.oct + 1); else if (/^Digit[1-4]$/.test(k)) { KY.snd = +k[5] - 1; kPlay(0); }
     else if (k === 'Space') btPlay(!BT.play); else if (k === 'KeyR') KY.rec = !KY.rec;
     else if (k === 'ArrowUp') KY.cur[0] = (KY.cur[0] + 1) % 13; else if (k === 'ArrowDown') KY.cur[0] = (KY.cur[0] + 12) % 13; else if (k === 'ArrowLeft') KY.cur[1] = (KY.cur[1] + 15) % 16; else if (k === 'ArrowRight') KY.cur[1] = (KY.cur[1] + 1) % 16;
     else if (k === 'Enter') { const [r, j] = KY.cur; KY.roll[r][j] ^= 1; if (KY.roll[r][j]) kPlay(r); } PC.dirty = true; },
   click(x, y, P, id) { if (!id) return; const r = 12 - Math.floor((y - KL.top) / KL.rh); if (/^ks\d/.test(id)) { KY.snd = +id[2]; kPlay(0); } else if (id === 'ko-') KY.oct = Math.max(2, KY.oct - 1); else if (id === 'ko+') KY.oct = Math.min(6, KY.oct + 1); else if (id === 'kplay') btPlay(!BT.play); else if (id === 'krec') KY.rec = !KY.rec;
     else if (id === 'roll' && r >= 0 && r <= 12) { let j = 15; while (j > 0 && x < kcx(j)) j--; KY.cur = [r, j]; KY.roll[r][j] ^= 1; if (KY.roll[r][j]) kPlay(r); } else if (id === 'lane' && r >= 0 && r <= 12) kPlay(r); else if (id === 'piano') { const q = kKeyAt(x, y); if (q >= 0) kPlay(q); } },
-  hint: () => 'a to k play · z x octave · 1-4 sound · space play · r record · arrows enter roll · c close' };
+  hint: () => 'a to k play · z c octave · 1-4 sound · space play · r record · arrows enter roll · x close' };
 
 // ---------------------------------------------------------------- Pixels (Mark's): a 32 × 18 pixel painter; W puts the picture on his desktop
 const PXC = ['#14121c', '#f4efe6', '#d8343c', '#f07a5a', '#f2c628', '#7ac860', '#2fc4b2', '#7ac0f0', '#4a5ad8', '#b08af0', '#f0a0b8', '#c8703a'], PXK = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
@@ -643,12 +643,12 @@ APPS.pixels = {
     PXC.forEach((col, i) => swatch(c, 'pxc' + i, pxs(i), sy, 14, col, PX.col === i, PXK[i].replace('Digit', '').replace('Minus', '-').replace('Equal', '='))); },
   key(e) { const k = e.code, [x, y] = PX.cur, i = PXK.indexOf(k);
     if (k.startsWith('Arrow')) { PX.cur = [clamp(x + (k === 'ArrowRight') - (k === 'ArrowLeft'), 0, 31), clamp(y + (k === 'ArrowDown') - (k === 'ArrowUp'), 0, 17)]; if (PX.pen) pxSet(PX.cur[0], PX.cur[1], PX.col); }
-    else if (k === 'KeyX' || k === 'Space') { PX.pen = true; pxSet(x, y, PX.col); } else if (k === 'Backspace' || k === 'Delete') pxSet(x, y, 0); else if (i >= 0) PX.col = i;
+    else if (k === 'KeyC' || k === 'Space') { PX.pen = true; pxSet(x, y, PX.col); } else if (k === 'Backspace' || k === 'Delete') pxSet(x, y, 0); else if (i >= 0) PX.col = i;
     else if (!e.repeat && k === 'KeyF') pxDo('fill'); else if (!e.repeat && k === 'KeyN') pxDo('clear'); else if (!e.repeat && k === 'KeyW') pxDo('wall'); PC.dirty = true; },
-  up(e) { if (!e || e.code === 'KeyX' || e.code === 'Space') PX.pen = false; PX.down = false; },
+  up(e) { if (!e || e.code === 'KeyC' || e.code === 'Space') PX.pen = false; PX.down = false; },
   click(x, y, P, id) { if (id === 'pic') { PX.down = true; this.move(x, y); } else if (id && /^pxc\d/.test(id)) PX.col = +id.slice(3); else if (id && /^px(fill|clear|wall)$/.test(id)) pxDo(id.slice(2)); },
   move(x, y) { if (!PX.down) return; const { gx, gy, cs } = PXL, i = Math.floor((x - gx) / cs), j = Math.floor((y - gy) / cs); if (i >= 0 && i < 32 && j >= 0 && j < 18) { PX.cur = [i, j]; pxSet(i, j, PX.col); } },
-  hint: () => 'arrows move · x paint · backspace erase · 1-9 0 - = colour · f fill · n clear · w wallpaper · c close' };
+  hint: () => 'arrows move · c paint · backspace erase · 1-9 0 - = colour · f fill · n clear · w wallpaper · x close' };
 
 // ---------------------------------------------------------------- Terminal (Mark's): a few commands (help lists them); C on an empty line closes it
 const PROMPT = 'mark@studio ~ %', FORT = ['A stick in the paw is worth two in the park.', 'Today you will smell something incredible.', 'The mail carrier fears you. As they should.', 'Nap first. Questions later.',
@@ -679,7 +679,7 @@ APPS.term = {
     else if (k === 'ArrowUp' && TM.hist.length) { TM.hi = Math.max(0, TM.hi - 1); TM.line = TM.hist[TM.hi] || ''; } else if (k === 'ArrowDown' && TM.hist.length) { TM.hi = Math.min(TM.hist.length, TM.hi + 1); TM.line = TM.hist[TM.hi] || ''; }
     else if (k === 'Tab') { const m = CMDS.filter(q => q.startsWith(TM.line.toLowerCase())); if (TM.line && m.length === 1) TM.line = m[0] + ' '; else if (m.length > 1 && TM.line) tmOut(m.join('   '), 1); }
     else if (e.key && e.key.length === 1 && TM.line.length < 60) TM.line += e.key; PC.dirty = true; },
-  hint: () => TM.line ? 'enter run · tab complete' : 'type help · c close' };
+  hint: () => TM.line ? 'enter run · tab complete' : 'type help · x close' };
 
 // ---------------------------------------------------------------- Miko's Life (dev) (Mark's): the console's Mini (js/tvworld.js) running in an editor, in its own console;
 // the tools act on that copy alone (its dev hooks), never on the town or the TV's copy
@@ -830,7 +830,7 @@ APPS.dev = {
     if (/^pl\d/.test(id)) { DV.mi = +id[2]; const [n, px, pz] = devPlaces()[DV.mi]; devGo(n, px, pz); } },
   move(x) { if (!DV.drag || !DV.D) return; const h = Math.round(clamp((x - SLD.x) / SLD.w, 0, 1) * 24 * 4) / 4; if (h !== DV.hour) { DV.hour = h % 24; DV.D.setHour(DV.hour); } },
   up() { if (DV.drag) { DV.drag = false; dlog(`setHour(${DV.hour})  ${clockStr(DV.hour)}`, 1); } },
-  hint: () => DV.map ? 'up down choose · enter go · c close map' : 'arrows walk · shift run · space jump · 1-0 tools · q e r drop · l log · c close' };
+  hint: () => DV.map ? 'up down choose · enter go · x close map' : 'arrows walk · shift run · space jump · 1-0 tools · q e r drop · l log · x close' };
 
 // ---------------------------------------------------------------- Makko Snacks: the Fanal game, run here in its own console, inside a window
 const MK = { con: null, cv: null, err: '' };
@@ -840,7 +840,7 @@ function makkoOpen() { if (!MK.con) { MK.cv = document.createElement('canvas'); 
 APPS.makko = {
   draw(c, P, k) { const h = CHI, w = h * 16 / 9, x = WX + (WW - w) / 2; c.save(); rr(c, x, BY, w, h, 14); c.clip(); c.fillStyle = '#000'; c.fillRect(x, BY, w, h); if (MK.err || !MK.cv) say(c, MK.err || '', WX + WW / 2, BY + h / 2, 16, 600, '#fff', 'center'); else { c.imageSmoothingEnabled = true; c.drawImage(MK.cv, x, BY, w, h); } c.restore(); edge(c, x, BY, w, h, 14, 0.6); },
   key(e) { if (MK.con) MK.con.key(e.code, true); },
-  hint: () => 'arrows choose · space act · enter pause · c close' };
+  hint: () => 'arrows choose · space act · enter pause · x close' };
 
 // ---------------------------------------------------------------- Background (both, 2026-12-05, the owner): each desk its own wallpapers, all drawn here, no pictures; the choice is
 //  saved (miko.desks: progress, a new game is the first of each) and shows on the monitor in the room. Mark's last one is his own Pixels picture (W in Pixels picks it too)
@@ -947,9 +947,9 @@ APPS.bg = {
       if (on) { c.strokeStyle = G.acc; c.lineWidth = 3; rr(c, x - 4, y - 4, TW + 8, TH + 8, 18); c.stroke(); c.lineWidth = 1; gelS(c, x + TW - 30, y + TH - 30, 22, 22, 11, G.acc); glyph(c, 'check', x + TW - 19, y + TH - 19, 12, '#fff'); } else if (sel) ring(c, x - 4, y - 4, TW + 8, TH + 8, 18, G.T.ink);
       say(c, n, x + TW / 2, y + TH + 22, 13.5, 600, on || sel ? G.T.ink : G.T.ink2, 'center'); hit(q, x, y, TW, TH + 34); }); },
   key(e, P) { const k = e.code, n = WPS[P.id].length; if (k === 'ArrowRight') WP.sel = (WP.sel + 1) % n; else if (k === 'ArrowLeft') WP.sel = (WP.sel + n - 1) % n; else if (k === 'ArrowDown' || k === 'ArrowUp') WP.sel = (WP.sel + (k === 'ArrowDown' ? NC : n - NC)) % n;
-    else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) { if (WP[P.id] !== WP.sel) wpSet(P.id, WP.sel); } else return; click(); },
+    else if ((k === 'Enter' || k === 'Space' || k === 'KeyC' || k === 'NumpadEnter') && !e.repeat) { if (WP[P.id] !== WP.sel) wpSet(P.id, WP.sel); } else return; click(); },
   click(x, y, P, id) { if (!id || !id.startsWith('wp')) return; const i = +id.slice(2); WP.sel = i; if (WP[P.id] !== i) wpSet(P.id, i); click(); },
-  hint: () => 'arrows choose · enter set · c close' };
+  hint: () => 'arrows choose · c set · x close' };
 
 // ---------------------------------------------------------------- in and out
 function pcCam(cam, dt) { const P = PC.cur; if (!P) return; const [u, y, v] = P.mon; W(u + 0.72, y + 0.01, v, _p); W(u, y, v, _t); const k = 1 - Math.exp(-dt * 4.5); cam.position.lerp(_p, k); _l.lerp(_t, k); cam.lookAt(_l); cam.fov = damp(cam.fov, 40, 4, dt); cam.near = 0.02; cam.updateProjectionMatrix(); }
@@ -972,15 +972,16 @@ function closeWin(P, quiet) { const w = P.win; if (!w) return; if (!quiet) ghost
 
 // ---------------------------------------------------------------- keys and the pointer while it's open (capture: before home.js and the game)
 addEventListener('keydown', e => { if (!PC.open || ACT.on !== 'pc' || S.menuOpen || APPS.a4.owns(e)) return; const k = e.code; if (k === 'Escape' || e.metaKey || e.ctrlKey) return;/* (ESC: the menu's) */
+  if (!PC.cur.win && !SM.open && /^Key[WASD]$/.test(k)) { if (!e.repeat) stopAct(); return; }/* (2026-12-29: from the desktop a step walks her away; in an app the letters are the app's, X closes it first) */
   e.preventDefault(); e.stopImmediatePropagation(); const P = PC.cur, mac = isMac(P); PC.dirty = true; G.kb = true;
-  if (SM.open && !mac) { if ((k === 'KeyC' || k === 'KeyS') && !e.repeat) { SM.open = false; click(); } else smKey(e, P); return; }/* (her menu, over everything) */
-  if (P.win === 'sheets' && SH.edit !== null) { APPS.sheets.key(e); return; }/* (typing: C is a letter) */
-  if (P.win === 'term' && !(k === 'KeyC' && TM.line === '')) { APPS.term.key(e); return; }/* (the terminal: C closes it on an empty line) */
-  if (k === 'KeyC' || (k === 'Backspace' && P.win === 'makko')) { if (!e.repeat) { if (P.win) { if (!(APPS[P.win].back && APPS[P.win].back())) closeWin(P); } else stopAct(); } return; }
+  if (SM.open && !mac) { if ((k === 'KeyX' || k === 'Tab') && !e.repeat) { SM.open = false; click(); } else smKey(e, P); return; }/* (her menu, over everything) */
+  if (P.win === 'sheets' && SH.edit !== null) { APPS.sheets.key(e); return; }/* (typing: X is a letter) */
+  if (P.win === 'term' && !(k === 'KeyX' && TM.line === '')) { APPS.term.key(e); return; }/* (the terminal: X closes it on an empty line) */
+  if (k === 'KeyX' || (k === 'Backspace' && P.win === 'makko')) { if (!e.repeat) { if (P.win) { if (!(APPS[P.win].back && APPS[P.win].back())) closeWin(P); } else stopAct(); } return; }
   if (P.win) { APPS[P.win].key(e, P); return; }
-  const n = P.icons.length; if (!mac && k === 'KeyS' && !e.repeat) { smShow(); return; }
+  const n = P.icons.length; if (!mac && k === 'Tab' && !e.repeat) { smShow(); return; }
   if (/^Arrow/.test(k)) { if (DK.bi >= 0) return; P.sel = (P.sel + (k === 'ArrowDown' || k === 'ArrowRight' ? 1 : n - 1)) % n; click(); DK.kb = true; DK.mx = null; }
-  else if ((k === 'Enter' || k === 'Space' || k === 'KeyX' || k === 'NumpadEnter') && !e.repeat) { if (mac) dockLaunch(P, P.sel); else openWin(P, P.icons[P.sel]); } }, true);
+  else if ((k === 'Enter' || k === 'Space' || k === 'KeyC' || k === 'NumpadEnter') && !e.repeat) { if (mac) dockLaunch(P, P.sel); else openWin(P, P.icons[P.sel]); } }, true);
 addEventListener('keyup', e => { if (!PC.open || ACT.on !== 'pc') return; const w = PC.cur && PC.cur.win; if (w === 'makko' && MK.con) MK.con.key(e.code, false); else if (w && APPS[w].keyup) APPS[w].keyup(e); else if (w === 'pixels') APPS.pixels.up(e); }, true);
 function at(e) { const r = CV.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * LW, (e.clientY - r.top) / r.height * LH]; }
 function setHot(id) { if (id === G.hot) return; G.hot = id; G.hotT = 0; PC.dirty = true; }
@@ -1021,7 +1022,7 @@ export function updatePC(dt, L, indoor) { if (!PC.built) { build(); if (!PC.buil
     if (P.win === 'dev') { devUpdate(dt); PC.dirty = true; } if (P.win === 'stage') { STAGE_APP.update(dt, PC.k); PC.dirty = true; } if (P.win === 'term' || (P.win === 'keys' && (BT.play || KY.lit.some(v => v > 0)))) PC.dirty = true;
     if (P.win === 'makko' && MK.con && !MK.err) { const s = clamp(CHI * 16 / 9 * PC.k / 384, 2, 8); if (Math.abs(MK.con.kit.SC - s) > 0.01) MK.con.resize(s); if (MK.con.update(dt, true)) PC.dirty = true; }
     if (P.win === 'beats' && BT.play) PC.dirty = true;
-    const mac = isMac(P), ph = SM.open && !mac ? 'arrows choose · enter open · c close' : P.win ? APPS[P.win].hint() : mac ? 'arrows choose · enter open · c leave' : 'arrows choose · enter open · s start · c leave'; if (PH.dataset.raw !== ph) { PH.dataset.raw = ph; PH.innerHTML = capsHint(ph); }
+    const mac = isMac(P), ph = SM.open && !mac ? 'arrows choose · c open · x close' : P.win ? APPS[P.win].hint() : mac ? 'arrows choose · c open · x leave' : 'arrows choose · c open · tab start · x leave'; if (PH.dataset.raw !== ph) { PH.dataset.raw = ph; PH.innerHTML = capsHint(ph); }
     if (mac) dockTick(P, dt); const cs = clk(); if (cs !== PC.cs) { PC.cs = cs; PC.dirty = true; }/* (the clock in the bar ticks) */
     if (PC.dirty) { PC.dirty = false; DK.dirty = false; drawPC(P, CX, PC.k, true); if (G.busy) PC.dirty = true; }/* (something still easing: another frame) */ else if (DK.dirty) { DK.dirty = false; if (P.win) drawPC(P, CX, PC.k, true); else drawDockOnly(P); }/* (only the dock while it moves) */
     if ((P.mir.t -= dt) < 0) { P.mir.t = 0.1; drawMirror(P); } }

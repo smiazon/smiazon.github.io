@@ -95,9 +95,9 @@ const css = document.createElement('style'); css.textContent = `
 html.touch #chessv .k,html.touch #chessv b{display:none}
 `; document.head.appendChild(css);
 const CV = document.createElement('div'); CV.id = 'chessv'; CV.lang = 'en';
-CV.innerHTML = `<div class="hd"><div class="ti" data-ln="u"><svg class="ln"><path/><path/></svg><span class="dw">Chess</span></div><span class="st dw"></span><div class="x" data-ln="b"><svg class="ln"><path/><path/></svg><span class="dw"><b>C</b>close</span></div></div>
+CV.innerHTML = `<div class="hd"><div class="ti" data-ln="u"><svg class="ln"><path/><path/></svg><span class="dw">Chess</span></div><span class="st dw"></span><div class="x" data-ln="b"><svg class="ln"><path/><path/></svg><span class="dw"><b>X</b>leave</span></div></div>
 <canvas></canvas>
-<div class="ft"><span class="k dw"><b>↑ ↓ ← →</b>choose</span><span class="k dw"><b>X</b>move</span><div class="nw" data-ln="b"><svg class="ln"><path/><path/></svg><span class="dw"><b>N</b>new game</span></div></div>
+<div class="ft"><span class="k dw"><b>↑ ↓ ← →</b>choose</span><span class="k dw"><b>C</b>move</span><div class="nw" data-ln="b"><svg class="ln"><path/><path/></svg><span class="dw"><b>N</b>new game</span></div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="chwob" x="-4%" y="-30%" width="108%" height="160%"><feTurbulence id="chwobT" type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter></svg>`;
 document.body.appendChild(CV);
 const cv = CV.querySelector('canvas'), q = cv.getContext('2d'), stEl = CV.querySelector('.st'), wobT = CV.querySelector('#chwobT');
@@ -194,12 +194,12 @@ cv.addEventListener('pointerdown', e => { if (!CH.open || e.button) return; cons
   if (x < 0 || y < 0 || x >= LY.s * 8 || y >= LY.s * 8) return; const f = Math.floor(x / LY.s), rk = 7 - Math.floor(y / LY.s); CH.kbd = false; CH.cur = rk * 8 + f; pick(CH.cur); });
 CV.querySelector('.x').addEventListener('click', () => { if (CH.open && ACT.on === 'chess') stopAct(); });
 CV.querySelector('.nw').addEventListener('click', () => { if (CH.open) newGame(); });
-/* keys while it's open (capture: before home.js and the game); Esc leaves too (a page of its own, like the menu's) */
-addEventListener('keydown', e => { if (!CH.open || ACT.on !== 'chess' || S.menuOpen || e.metaKey || e.ctrlKey) return; const k = e.code; e.preventDefault(); e.stopImmediatePropagation();
-  if (k === 'KeyC' || k === 'Escape') { if (!e.repeat) stopAct(); return; }
-  const dir = { ArrowUp: 8, KeyW: 8, ArrowDown: -8, KeyS: -8, ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 }[k];
+/* keys while it's open (capture: before home.js and the game): the arrows choose, C moves, X or walking off leaves; Esc is the menu's */
+addEventListener('keydown', e => { if (!CH.open || ACT.on !== 'chess' || S.menuOpen || e.metaKey || e.ctrlKey) return; const k = e.code; if (k === 'Escape') return; if (/^Key[WASD]$/.test(k)) { if (!e.repeat) stopAct(); return; } e.preventDefault(); e.stopImmediatePropagation();
+  if (k === 'KeyX') { if (!e.repeat) stopAct(); return; }
+  const dir = { ArrowUp: 8, ArrowDown: -8, ArrowLeft: -1, ArrowRight: 1 }[k];
   if (dir) { const f = (CH.cur & 7) + (dir === 1 ? 1 : dir === -1 ? -1 : 0), r = (CH.cur >> 3) + (dir === 8 ? 1 : dir === -8 ? -1 : 0); if (CH.kbd && f >= 0 && f < 8 && r >= 0 && r < 8) CH.cur = r * 8 + f; CH.kbd = true; draw(); return; }/* (the first press shows where it is) */
-  if ((k === 'KeyX' || k === 'Enter' || k === 'Space' || k === 'NumpadEnter') && !e.repeat) { if (!CH.kbd) { CH.kbd = true; draw(); return; } pick(CH.cur); return; }
+  if ((k === 'KeyC' || k === 'Enter' || k === 'Space' || k === 'NumpadEnter') && !e.repeat) { if (!CH.kbd) { CH.kbd = true; draw(); return; } pick(CH.cur); return; }
   if (k === 'KeyN' && !e.repeat) newGame(); }, true);
 setInterval(() => { if (CH.open && ACT.on !== 'chess') closeChess(); }, 250);/* (left some other way: out of the flat, the menu's Home) */
 try { window.__mikoChess = { CH, openChess, newGame, setPos, pick, draw }; } catch (e) {}/* (for tests) */

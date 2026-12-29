@@ -146,10 +146,11 @@ export function a4App(kit) { K = kit; return {
   open() { A4.url = ''; A4.hist = ['']; A4.hi = 0; A4.art = takeArt(); A4.seen = []; },/* (a new tab: the next painting) */
   close() { hide(); A4.url = ''; A4.hist = []; A4.hi = -1; A4.img = A4.pic = A4.old = null; A4.seen = []; },/* (the last painting goes too) *//* (shut: nothing kept) */
   leave() { hide(); },/* (Miko gets up: the monitor keeps the still (and its one painting), the frame goes) */
+  back() { if (A4.focus) { setFocus(false); return true; } return false; },/* (X: out of focus first, then the window) */
   owns: e => A4.shown && !!e.target && !!e.target.closest && !!e.target.closest('#a4'),
   key(e) { const k = e.code; if (!A4.url && A4.root) { if (A4.focus) { if (k === 'ArrowLeft') artPrev(); else if (k === 'ArrowRight') artNext(); else if (k === 'KeyF') setFocus(false); return; }
-      if (A4.sel >= 0 && (k === 'Enter' || k === 'NumpadEnter' || k === 'Space' || k === 'KeyX')) { if (!e.repeat) nav(SHORT[A4.sel][1]); return; } if (k === 'KeyF' && !e.repeat) { setFocus(true); return; } if (ntKey(e)) return; }
-    if ((k === 'Enter' || k === 'KeyX' || k === 'KeyL' || k === 'Slash' || k === 'NumpadEnter') && !e.repeat && A4.root) (A4.url ? A4.ad : A4.sq).focus(); },
-  hint: () => A4.focus ? 'arrows paintings · esc back' : A4.url || !ART.length ? 'enter go · esc close' : 'arrows paintings · enter go · esc close' }; }
+      if (A4.sel >= 0 && (k === 'Enter' || k === 'NumpadEnter' || k === 'Space' || k === 'KeyC')) { if (!e.repeat) nav(SHORT[A4.sel][1]); return; } if (k === 'KeyF' && !e.repeat) { setFocus(true); return; } if (ntKey(e)) return; }
+    if ((k === 'Enter' || k === 'KeyC' || k === 'KeyL' || k === 'Slash' || k === 'NumpadEnter') && !e.repeat && A4.root) (A4.url ? A4.ad : A4.sq).focus(); },
+  hint: () => A4.focus ? 'arrows paintings · x back' : document.activeElement && document.activeElement.closest && document.activeElement.closest('#a4') ? 'enter go · esc close' /* (typing: X is a letter) */ : A4.url || !ART.length ? 'enter go · x close' : 'arrows paintings · enter go · x close' }; }
 export { toUrl, refuses, host, SHORT, ART as A4_ART, SEARCH };/* (the phone's A4 shares these: js/phone/app_a4.js. 2026-12-13, the owner: smiphone) */
 try { window.__mikoA4 = { A4, toUrl, refuses, nav, ART, artNext, artPrev, setFocus }; } catch (e) {}/* (for tests) */

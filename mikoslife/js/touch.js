@@ -50,8 +50,12 @@ body.tc-play #tc{display:block}
 #tc .side .mo{display:none}#tc .side.more .mo,#tc .side.hand .mo[data-k=F16],body.ob-glass #tc .side .mo[data-k=KeyI],body.ob-radio #tc .side .mo[data-k=KeyQ]{display:flex}
 #tc .tvrow button{min-width:50px}
 #tc .tvrow{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 18px);display:none;gap:10px;pointer-events:none}
-body.tc-tv #tc .tvrow{display:flex}
-body.tc-tv #tc .b-bark,body.tc-tv #tc .b-sniff,body.tc-tv #tc .b-run,body.tc-tv #tc .b-act,body.tc-tv #tc .side{display:none}
+body.tc-look #tc .tvrow{display:flex}
+/* over a computer or the full screen picture: only its buttons, the taps under them are the page's own; over a guitar's sheet: at the top */
+body.tc-over #tc{z-index:9}body.tc-over #tc .zone{pointer-events:none}
+body.tc-top #tc .tvrow{bottom:auto;top:calc(env(safe-area-inset-top) + 14px)}
+html.touch #pcview .ph{visibility:hidden}
+body.tc-look #tc .b,body.tc-look #tc .side{display:none}
 #tc .back{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:auto;height:44px;border-radius:22px;padding:0 18px;z-index:2;display:none}
 body.tc-panel #tc,body.tc-item #tc{display:block}body.tc-panel #tc .zone,body.tc-panel #tc .b,body.tc-panel #tc .side,body.tc-panel #tc .stick,body.tc-panel #tc .ghost,body.tc-panel #tc .tvrow{display:none}
 body.tc-item #tc .b,body.tc-item #tc .side,body.tc-item #tc .ghost,body.tc-item #tc .tvrow,body.tc-item #tc .zl{display:none}body.tc-item #tc .zr{width:100%}
@@ -80,7 +84,7 @@ html.touch #menu .sh .back{min-width:44px;min-height:44px}
 <button class="b big b-jump" data-k="Space" data-hold="1">Jump</button><button class="b act b-bark" data-k="KeyE">Bark</button><button class="b mid b-sniff" data-k="KeyF" data-hold="1">Sniff</button>
 <button class="b mid b-run" data-run="1">Run</button><button class="b b-act" data-act="1">Sit</button>
 <div class="side"><button data-k="Escape">Menu</button><button data-k="KeyM">Map</button><button data-k="F15">Bag</button><button data-more="1" aria-expanded="false">More</button><button class="mo" data-k="KeyI">Glasses</button><button class="mo" data-k="KeyQ">Radio</button><button class="mo" data-k="KeyB">Home</button><button class="mo" data-k="F16">Use</button></div>
-<div class="tvrow"><button data-k="ArrowLeft">Prev</button><button data-k="ArrowRight">Next</button><button data-k="Enter">OK</button><button data-k="KeyX">Full</button><button data-k="KeyC">Back</button></div>
+<div class="tvrow">${'<button data-k="KeyX">Leave</button>'.repeat(5)}</div>
 <button class="back" data-k="Escape">Back</button>`;
   document.body.appendChild(el);
   /* portrait on a phone: a word to turn it (the game still plays upright if the player taps on) */
@@ -144,6 +148,8 @@ html.touch #menu .sh .back{min-width:44px;min-height:44px}
   const mm = document.getElementById('minimap'); if (mm) { mm.addEventListener('click', () => { if (document.body.classList.contains('tc-play')) tapKey('KeyM'); }); }
 
   /* what's on screen decides which controls show, and what the action button says */
+  /* (2026-12-29) up close to a thing in the flat: its few keys as buttons, the way out last, as the line at the foot has them (home.js __mikoCloseKeys) */
+  const rowB = [...el.querySelectorAll('.tvrow button')]; let rowT = '';
   const actB = el.querySelector('.b-act'), camB = el.querySelector('[data-k="KeyO"]');
   function promptKey() {
     const q = window.__qTouch && window.__qTouch(); if (q) return q;/* (2026-12-28: a mission's step wants its key: snap, look, join two stars, hold a note) */
@@ -151,12 +157,12 @@ html.touch #menu .sh .back{min-width:44px;min-height:44px}
     if (list[0] && list[0].id === 'qtalk') return ['KeyX', 'Next'];/* (a talk's card: the button turns its page) */
     for (const n of list) { const b = n.querySelector('b,kbd'); if (!b) continue; const k = b.textContent.trim().toUpperCase(); if (!/^[A-Z]$/.test(k) && k !== 'ENTER') continue;
       const word = n.textContent.replace(b.textContent, '').trim(); return [k === 'ENTER' ? 'Enter' : 'Key' + k, word]; }
-    const tv = document.getElementById('tvhint'); if (tv && tv.classList.contains('on') && /\bc (play|watch)/i.test(tv.textContent)) return ['KeyC', /play/i.test(tv.textContent) ? 'Play' : 'Watch'];
     return null; }
   setInterval(() => {
     const s = window.__mikoTouch ? window.__mikoTouch() : null, B = document.body;
     const live = !!(s && s.started && !s.cine && !s.mainMenu), panel = live && !!s.panel, item = live && !panel && !!s.item, play = live && !panel && !item;
     B.classList.toggle('tc-play', play);B.classList.toggle('tc-own', panel && !!s.ownClose); B.classList.toggle('tc-panel', panel); B.classList.toggle('tc-item', item); B.classList.toggle('tc-tv', !!(s && s.tv && play));
+    const row = play && window.__mikoCloseKeys ? window.__mikoCloseKeys() : null, rt = JSON.stringify(row); B.classList.toggle('tc-look', !!row); B.classList.toggle('tc-over', !!row && (B.classList.contains('tvfull') || window.__mikoClose() === 'pc')); B.classList.toggle('tc-top', !!row && row[0][1] === 'Again'); if (rt !== rowT) { rowT = rt; rowB.forEach((b, i) => { const k = row && row[i]; b.hidden = !k; if (k) { b.dataset.k = k[0]; b.textContent = k[1]; } }); }
     TOUCH.on = play; if (!TOUCH.on && st.id !== null) stickEnd(); if (!play && !item && P.size) { P.clear(); pinch = 0; }
     const fly = !!(s && s.fly), pk = !play ? null : fly ? (window.__qTouch && window.__qTouch()) || ['F17', 'Land'] : promptKey();
     if (el.dataset.fly !== String(fly)) { el.dataset.fly = fly; el.querySelector('.b-jump').textContent = fly ? 'Up' : 'Jump'; const d = el.querySelector('.b-sniff'); d.textContent = fly ? 'Down' : 'Sniff'; d.dataset.k = fly ? 'KeyC' : 'KeyF'; }/* (2026-12-29: in the air the same thumbs go up, down and land) */

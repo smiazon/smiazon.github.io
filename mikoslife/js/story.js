@@ -101,8 +101,9 @@ function person(who) {
   const F = L.face; fl.face = (fl.face & ((3 << 6) | (15 << 11))) | F[0] | (F[1] << 3) | (F[2] << 6) | (F[3] << 8) | (1 << 16) | (L.beard << 20);/* (no glasses, earrings, freckles or mole; Mark dotted stubble) */
   b._pd = 0; b.dressed = true; return b; }
 /* drawn this frame: k 0..1 how present (1 solid; under it, a memory: chars2d.js flag 8, its strength in the bits above) */
+let VCAP;/* (2026-12-28: on the couch their faces stay toward us: Emily, lying on the line between two sides of her drawing, was sometimes seen from behind) */
 function put(b, clip, dt, rate, x, y, z, yaw, k = 1, pitch = 0, roll = 0) {
-  if (!b || !b.ready) return; b.play(clip, dt, rate); if (b.fl) b.fl.flags = k >= 1 ? 0 : 8 + 16 * clamp(Math.round(k * 15), 1, 15);
+  if (!b || !b.ready) return; b.play(clip, dt, rate); b.vcap = VCAP; if (b.fl) b.fl.flags = k >= 1 ? 0 : 8 + 16 * clamp(Math.round(k * 15), 1, 15);
   if (k <= 0.02) { b.hide(); return; } b.show(x, y, z, yaw, camera.position.distanceTo(_cp.set(x, y, z)), pitch, roll); if (b.fl) b.fl.flags = k >= 1 ? 0 : 8 + 16 * clamp(Math.round(k * 15), 1, 15); }
 const _cp = new THREE.Vector3();
 const hideBoth = () => { for (const k in P) if (P[k]) { P[k].hide(); if (P[k].fl) P[k].fl.flags = 0; P[k].pull = 0; P[k].lookAt = null; P[k].mood = undefined; } blanket(false); };/* (the ending's staging off them: a memory sees them plain) */
@@ -278,10 +279,10 @@ function endStep(dt) {
    pull) so his shins are in front of the seat's face, not inside it. Emily: her sitting-curled picture laid on its side along the seat, feet toward him,
    head up on the far arm (80 degrees over), under the blanket */
 const headAt = w => w === 'Mark' ? W(SP.mark[0], 1.25, SP.mark[1]) : W(SP.emily[0] - 0.05, SP.emily[2] + 0.2, SP.emily[1] + 1.05);
-function seat(dt, clip) { const a = SP.mark, b = SP.emily, pa = W(a[0], 0, a[1]), pb = W(b[0], b[2], b[1]), y = yawL(a[0], a[1], -1, 0);
+function seat(dt, clip) { VCAP = 1; const a = SP.mark, b = SP.emily, pa = W(a[0], 0, a[1]), pb = W(b[0], b[2], b[1]), y = yawL(a[0], a[1], -1, 0);
   P.Mark.pull = 0.36; put(P.Mark, clip('Mark'), dt, 1, pa.x, pa.y, pa.z, y + 0.08);
   const o = W(b[0], 0, b[1]), hv = W(b[0], 0, b[1] + 1); const lx = Math.cos(y), lz = -Math.sin(y), r = -(lx * (hv.x - o.x) + lz * (hv.z - o.z)) > 0 ? 1.47 : -1.47;
-  P.Emily.pull = 0.2; put(P.Emily, clip('Emily'), dt, 1, pb.x, pb.y, pb.z, y, 1, 0, r); blanket(true); }
+  P.Emily.pull = 0.2; put(P.Emily, clip('Emily'), dt, 1, pb.x, pb.y, pb.z, y, 1, 0, r); blanket(true); VCAP = undefined; P.Mark.vcap = P.Emily.vcap = undefined; }
 /* the blanket over her: a soft knit, flat-shaded, draped from the back cushion over her to the seat's front edge and a little down it; one mesh, kept */
 let BLK = null;
 function blanket(on) { if (!on) { if (BLK) BLK.visible = false; return; } if (!APT.group) return;

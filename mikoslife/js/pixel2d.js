@@ -212,7 +212,7 @@ export function put(b,x,y,z,yaw,pitch,roll){const SE=SET,i=b.slot,K=kitOf(b),fl=
   const nw=K.human?fl.nw||(fl.nw=X.personOf(b,fl,K)):null,cp=camera.position,dx=cp.x-x,dz=cp.z-z,cy=cs(yaw),sy=sn(yaw),phi=Math.atan2(dx*cy-dz*sy,dx*sy+dz*cy),[q,f,src]=X.frameOf(K,b.c,b.t);let E=null,cells=null,hy=0,hr=0;
   if(K.human){E=X.humanCells(fl,src);if(!E)return;hy=X.HHY[q.s+f]+(b.hyo||0);hr=X.HHR[q.s+f];}else{cells=K.cells[src]||K.cells.idle||K.cells.still;if(!cells)return;}
   const nn=E?E.n:cells.n;let fr=Math.floor(f*nn/q.n);if(K.flapN&&b.fa!==undefined)fr=cl(Math.round((b.fa+1)/2*(nn-1)),0,nn-1);
-  const av=Math.abs(phi)/(PI/4);let v=Math.min(4,Math.round(av)),mir=phi<0;if(b._v!==undefined&&Math.abs(av-b._v)<0.62)v=b._v;b._v=v;if((v===0||v===4)&&b._m!==undefined)mir=b._m;b._m=mir;
+  const av=Math.abs(phi)/(PI/4);let v=Math.min(4,Math.round(av)),mir=phi<0;if(b._v!==undefined&&Math.abs(av-b._v)<0.62)v=b._v;if(v>b.vcap)v=b.vcap;b._v=v;if((v===0||v===4)&&b._m!==undefined)mir=b._m;b._m=mir;
   if(mir&&b.inst&&X.ONEWAY.has(b.inst)){if(v<=1){v=0;mir=false;}else if(v>=3){v=4;mir=false;}}
   let C,Bc=null;if(E){const ta=E.T[fl.top]||E.T.tee,ba=E.B[fl.bot]||E.B.slim,k=fr*5+v;C=C_[ta[k]];Bc=C_[ba[k]];}else C=C_[cells.cells[fr*5+v]];if(!C||!C.w)return;
   let tilt=0;if(pitch||roll){const sr=sn(roll),cr=cs(roll),sp=sn(pitch),cpp=cs(pitch),ux=-sr*cy+cr*sp*sy,uy=cr*cpp,uz=sr*sy+cr*sp*cy,dl=Math.hypot(dx,dz)||1;tilt=Math.atan2((ux*dz-uz*dx)/dl,uy);}tilt=q8(tilt);
@@ -221,7 +221,7 @@ export function put(b,x,y,z,yaw,pitch,roll){const SE=SET,i=b.slot,K=kitOf(b),fl=
   Bu[o]=C.u0;Bu[o+1]=C.v0;Bu[o+2]=C.du;Bu[o+3]=C.dv;Bq[o]=C.x0;Bq[o+1]=C.y0;Bq[o+2]=C.w;Bq[o+3]=C.h;
   if(Bc&&Bc.w){Bb[o]=Bc.u0;Bb[o+1]=Bc.v0;Bb[o+2]=Bc.du;Bb[o+3]=Bc.dv;Lq[o]=Bc.x0;Lq[o+1]=Bc.y0;Lq[o+2]=Bc.w;Lq[o+3]=Bc.h;}else for(let k=0;k<4;k++)Bb[o+k]=Lq[o+k]=0;
   const Hu=A.iH.array,Hq=A.iHq.array,Ha=A.iHa.array,sh=1600*X.shadeOf(b,x,y,z,lt);let vh=0,mh=false;
-  if(K.human&&fl.head>=0){const ph=phi-hy,ah=Math.abs(ph)/(PI/4);vh=Math.min(4,Math.round(ah));mh=ph<0;if(b._vh!==undefined&&Math.abs(ah-b._vh)<0.62)vh=b._vh;b._vh=vh;if((vh===0||vh===4)&&b._mh!==undefined)mh=b._mh;b._mh=mh;
+  if(K.human&&fl.head>=0){const ph=phi-hy,ah=Math.abs(ph)/(PI/4);vh=Math.min(4,Math.round(ah));mh=ph<0;if(b._vh!==undefined&&Math.abs(ah-b._vh)<0.62)vh=b._vh;if(vh>b.vcap)vh=b.vcap;b._vh=vh;if((vh===0||vh===4)&&b._mh!==undefined)mh=b._mh;b._mh=mh;
     const HC=C_[X.HK.heads[pk.h][vh]],kid=nw.kid,hs=X.HS*(kid?nw.hs:1),hx=hs;if(mh){Hu[o]=HC.u0+HC.du;Hu[o+2]=-HC.du;Hq[o]=-(HC.x0+HC.w)*hx;}else{Hu[o]=HC.u0;Hu[o+2]=HC.du;Hq[o]=HC.x0*hx;}Hu[o+1]=HC.v0;Hu[o+3]=HC.dv;Hq[o+1]=HC.y0*hs;Hq[o+2]=HC.w*hx;Hq[o+3]=HC.h*hs;
     const ax=(mir?-C.nx:C.nx)*ws,ay=C.ny,ct=cs(tilt),st=sn(tilt),hu=nw.po?0:nw.hu;Ha[o]=gr(ax*ct+ay*st-hu*0.3*sn(phi));Ha[o+1]=gr(-ax*st+ay*ct-hu*0.22);Ha[o+2]=tilt+q8((mir?-hr:hr)+(b.lu?b.lu*sn(phi):0));Ha[o+3]=vh+5*v+800+sh+(X.HFR[q.s+f]>>v&1?25600:0);}
   else{Hq[o]=Hq[o+1]=Hq[o+2]=Hq[o+3]=0;Ha[o]=Ha[o+1]=Ha[o+2]=0;Ha[o+3]=5*v+800+sh;const e=C.eyes;if(e&&e.length){Hu[o]=e[0];Hu[o+1]=e[1];Hu[o+2]=e.length>3?e[3]:e[0];Hu[o+3]=e.length>3?e[4]:e[1];}else for(let k=0;k<4;k++)Hu[o+k]=0;}

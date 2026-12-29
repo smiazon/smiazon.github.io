@@ -1967,7 +1967,7 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){if(PIX.on)return PXM.put(b,x,y,z
   const nn=E?E.n:cells.n;let fr=Math.floor(f*nn/q.n);if(K.flapN&&b.fa!==undefined)fr=cl(Math.round((b.fa+1)/2*(nn-1)),0,nn-1);
   /* the side drawn, with a little hysteresis (2026-11-30): a figure turning near the line between two sides, or facing almost straight
      at the camera (where the mirror flips), no longer flickers between them */
-  const av=Math.abs(phi)/(PI/4);let v=Math.min(4,Math.round(av)),mir=phi<0;if(b._v!==undefined&&Math.abs(av-b._v)<0.62)v=b._v;b._v=v;if((v===0||v===4)&&b._m!==undefined)mir=b._m;b._m=mir;
+  const av=Math.abs(phi)/(PI/4);let v=Math.min(4,Math.round(av)),mir=phi<0;if(b._v!==undefined&&Math.abs(av-b._v)<0.62)v=b._v;if(v>b.vcap)v=b.vcap;b._v=v;/* (b.vcap, 2026-12-28: never turned further from us than this side, for a staged scene: story.js) */if((v===0||v===4)&&b._m!==undefined)mir=b._m;b._m=mir;
   /* (2026-12-25, the owner: "make the insturments facing the right way": a guitar is never shown in a mirror: from the far side the player keeps the straight front or back picture) */
   if(mir&&b.inst&&ONEWAY.has(b.inst)){if(v<=1){v=0;mir=false;}else if(v>=3){v=4;mir=false;}}
   let C,Bc=null;
@@ -1986,7 +1986,7 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){if(PIX.on)return PXM.put(b,x,y,z
   else{Bq[o]=C.x0;Bq[o+1]=C.y0;Bq[o+2]=C.w;Bq[o+3]=C.h;Bb[o]=Bb[o+1]=Bb[o+2]=Bb[o+3]=0;Lq[o]=C.y0;Lq[o+1]=-1e9;Lq[o+2]=0;Lq[o+3]=1;}
   const Hu=A.iH.array,Hq=A.iHq.array,Ha=A.iHa.array;
   const hd=nw?nw.hd:fl.head;let ex=null;if(nw)ex=EYE?b._ex:express(b,performance.now()/1000,warmTo(b,x,z,nw));
-  if(K.human&&fl.head>=0){const ph=phi-hy,ah=Math.abs(ph)/(PI/4);let vh=Math.min(4,Math.round(ah)),mh=ph<0;if(b._vh!==undefined&&Math.abs(ah-b._vh)<0.62)vh=b._vh;b._vh=vh;if((vh===0||vh===4)&&b._mh!==undefined)mh=b._mh;b._mh=mh;
+  if(K.human&&fl.head>=0){const ph=phi-hy,ah=Math.abs(ph)/(PI/4);let vh=Math.min(4,Math.round(ah)),mh=ph<0;if(b._vh!==undefined&&Math.abs(ah-b._vh)<0.62)vh=b._vh;if(vh>b.vcap)vh=b.vcap;b._vh=vh;if((vh===0||vh===4)&&b._mh!==undefined)mh=b._mh;b._mh=mh;
     let hc=HK.heads[hd][vh];if(!drawn(hc))hc=HK.heads[headBase(hd)][vh];const HC=CELLS[hc];
     const hs=HS*(nw?(nw.po?0.97:nw.hs):fl.hs||1),hx=nw?hs:hs*(fl.fw||1);if(mh){Hu[o]=HC.u0+HC.du;Hu[o+2]=-HC.du;Hq[o]=-(HC.x0+HC.w)*hx;}else{Hu[o]=HC.u0;Hu[o+2]=HC.du;Hq[o]=HC.x0*hx;}Hu[o+1]=HC.v0;Hu[o+3]=HC.dv;Hq[o+1]=HC.y0*hs;Hq[o+2]=HC.w*hx;Hq[o+3]=HC.h*hs;
     const ax=(mir?-C.nx:C.nx)*wsN,ay=C.ny,ct=cs(tilt),st=sn(tilt);Ha[o]=ax*ct+ay*st;Ha[o+1]=-ax*st+ay*ct;Ha[o+2]=tilt+(mir?-hr:hr)+hdr+(b.lu?b.lu*sn(phi):0);

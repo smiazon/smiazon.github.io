@@ -1584,7 +1584,17 @@ if(vY.w>0.5)headAdd(vG.xy,vG.z,max(max(pfw.x,pfw.y),0.0008),ta,tb);
 #endif
 float cT=dot(ta,vec4(1.))+tb.x+tb.y+tb.z,cB=ba.x+ba.z+ba.w+bb.x+bb.y+bb.z,vT=tb.w/max(cT,1e-3),fT=smoothstep(0.42,0.52,vT)*(1.-vY.w);
 float aT=min(cT,1.),aB=min(cB,1.),kT=mix(1.,1.-aB,fT),kB=mix(1.-aT,1.,fT),cov=kT*cT+kB*cB;if(cov<0.5)discard;
-bool mem=mod(floor(vM.x/8.0+0.01),2.0)>0.5;/* (2026-12-12, story.js: a memory, Mark and Emily faded over the street: see-through by an ordered dither, its strength in the flags' bits from 16 up) */
+/* (2026-12-29) someone between the lens and Miko (atLens, from 512 up): in the white looks only their outline is left, a hollow drawing she shows through */
+vec4 fwU=fwidth(vUv2);bool hol=vM.x>511.9&&uMode.z>0.25&&mod(floor(vM.x/16.0+0.01),16.0)<7.5;
+if(hol){
+#ifdef F2_MASK
+bool inn=true;for(int i=0;i<4;i++){vec4 o=vec4(i==0?1.:i==1?-1.:0.,i==2?1.:i==3?-1.:0.,0.,0.);o.zw=o.xy*fwU.zw*2.6;o.xy*=fwU.xy*2.6;vec4 a0=textureLod(tA0,uT+o.xy,0.),a1=textureLod(tA1,uT+o.xy,0.),b0=textureLod(tA0,uB+o.zw,0.),b1=textureLod(tA1,uB+o.zw,0.);
+if(max((dot(a0,vec4(1.))+a1.x+a1.y+a1.z)*okT,vY.w>0.5?0.:(b0.x+b0.z+b0.w+b1.x+b1.y+b1.z)*okB)<0.5)inn=false;}if(inn)discard;
+#else
+discard;
+#endif
+}
+bool mem=!hol&&mod(floor(vM.x/8.0+0.01),2.0)>0.5;/* (2026-12-12, story.js: a memory, Mark and Emily faded over the street: see-through by an ordered dither, its strength in the flags' bits from 16 up) */
 if(mem){vec2 q=mod(floor(gl_FragCoord.xy),4.0),q2=mod(q,2.0),q4=floor(q/2.0);float by=(4.0*(2.0*q2.x+3.0*q2.y-4.0*q2.x*q2.y)+(2.0*q4.x+3.0*q4.y-4.0*q4.x*q4.y)+0.5)/16.0;if(by>mod(floor(vM.x/16.0+0.01),16.0)/15.0*(vY.w>0.5?1.7:1.0)&&!(uMode.y>0.99&&uMode.y<0.9995))/* (2026-12-27: the face stays nearly whole, or nobody knows them; in Ligne claire's day, uMode.y 0.995, no holes at all: each was inked round, a black shape) */
 #ifdef F2_MASK
 if(uMode.z<0.75)
@@ -1610,7 +1620,7 @@ if(uMode.z>0.5&&uNcF>0.5){float mI=smoothstep(0.3,0.7,W2.z/qs),sm=W0.x/qs,hw=fwi
     mI=max(mI,(1.-smoothstep(0.6,1.6,abs(sm-0.5)/max(hw,1e-3)))*step(0.02,hw)*(fN+fS)*0.85);}/* (the hair's edge on the face, a pen line) */
 #endif
 ${FS_GREY}  diffuseColor.rgb=vec3(1.,0.,mI);}
-if(mem&&uMode.z>0.5)diffuseColor.rgb=vec3(1.,0.06+0.3*mod(floor(vM.x/16.0+0.01),16.0)/15.0,uNcF>0.5?diffuseColor.b:0.);/* (2026-12-12: a memory's strength in the green, 0.06..0.36, under the 3D white's) */
+if(mem&&uMode.z>0.5)diffuseColor.rgb=vec3(1.,0.06+0.3*mod(floor(vM.x/16.0+0.01),16.0)/15.0,uNcF>0.5?diffuseColor.b:0.);if(hol)diffuseColor.rgb=vec3(1.,0.,0.);/* (2026-12-12: a memory's strength in the green, 0.06..0.36, under the 3D white's) */
 #else
 ${FS_RIM}float ms=vM.y<0.?-1.:1.,lLs=dot(rimR-rimL,vec3(0.3,0.55,0.15))/(dot(rimR+rimL,vec3(0.3,0.55,0.15))+0.1);/* (which side of the picture the light is on: 1 the right, -1 the left) */
 vec3 P0=unpk(vC0.x),P1,P2,P3,P4,P5=unpk(vC1.z),P6=unpk(vC3.x),P7=unpk(vC3.y),P8=unpk(vC3.z),P9=unpk(vC3.w);float dkS=smoothstep(0.16,0.05,dot(P0,vec3(0.2126,0.7152,0.0722))),eGl=0.,fInk=0.;
@@ -1986,7 +1996,7 @@ export function flatPut(b,x,y,z,yaw,pitch,roll){if(PIX.on)return PXM.put(b,x,y,z
   /* (2026-12-13, the owner: "more human") never quite still: a seated body sways with its breath, every head drifts a little, each on its own time */
   const lt0=performance.now()/1000,lt=lt0+(b._es||hh(i*131))*60,seat=K.human&&HSEAT&&HSEAT[q.s+f];if(seat)tilt+=0.011*sn(lt*1.3);else if(K.human)tilt+=0.0045*sn(lt*1.05);/* (2026-12-21: standing too, a breath's sway) */if(nw&&q.walk){const p=(b.t*q.fps/q.n)*TAU;tilt+=nw.sw*sn(p);}/* (each their own walk: some roll with it, most hardly) */const hdr=K.human?(seat?0.03:0.02)*sn(lt*0.55)+0.012*sn(lt*1.7):0;
   const P=A.iP.array,X=A.iX.array,Bq=A.iBq.array,Bu=A.iB.array,Bb=A.iBb.array,Lq=A.iL.array,o=i*4;P[o]=x;P[o+1]=y;P[o+2]=z;P[o+3]=s;
-  X[o]=tilt;if(nw&&(!nw.I||!b._pd&&!EYE))packN(b,fl);const wsN=nw?(nw.po?1:nw.ws):fl.ws||1;X[o+1]=wsN;X[o+2]=nw?nw.pat:fl.pat||0;X[o+3]=(fl.flags||0)+(mir?4:0);
+  X[o]=tilt;if(nw&&(!nw.I||!b._pd&&!EYE))packN(b,fl);const wsN=nw?(nw.po?1:nw.ws):fl.ws||1;X[o+1]=wsN;X[o+2]=nw?nw.pat:fl.pat||0;X[o+3]=(b._lk<15&&!EYE?lensFlags(b,fl.flags):fl.flags||0)+(mir?4:0);
   Bu[o]=C.u0;Bu[o+1]=C.v0;Bu[o+2]=C.du;Bu[o+3]=C.dv;
   if(Bc){Bq[o]=C.x0;Bq[o+1]=Bc.y0;Bq[o+2]=C.w;Bq[o+3]=C.y0+C.h-Bc.y0;Bb[o]=Bc.u0;Bb[o+1]=Bc.v0;Bb[o+2]=Bc.du;Bb[o+3]=Bc.dv;Lq[o]=C.y0;Lq[o+1]=Bc.y0+Bc.h;Lq[o+2]=Bc.x0;Lq[o+3]=Bc.w;}
   else{Bq[o]=C.x0;Bq[o+1]=C.y0;Bq[o+2]=C.w;Bq[o+3]=C.h;Bb[o]=Bb[o+1]=Bb[o+2]=Bb[o+3]=0;Lq[o]=C.y0;Lq[o+1]=-1e9;Lq[o+2]=0;Lq[o+3]=1;}
@@ -2024,6 +2034,15 @@ function gazeN2(b,x,y,z,cy,sy,th,mr){let T=b.lookAt,tg=0,al=0,up=0;if(!T&&DOGP&&
 /* Miko near and in front of them: how they take her (nw.dog: most warm to her, some melt, some are curious, a few are wary of dogs) */
 const WARM=[['happy',0.75],['love',0.85],['curious',0.8],['worried',0.6]];
 function warmTo(b,x,z,nw){b._wm=0;if(!DOGP)return null;const dx=DOGP.x-x,dz=DOGP.z-z,d2=dx*dx+dz*dz;if(d2>20||d2<0.04)return null;const lz=dx*sn(b.yaw||0)+dz*cs(b.yaw||0);if(lz<-0.2*Math.sqrt(d2))return null;b._wm=1;return d2<11?WARM[nw.po?1:nw.dog]:null;}
+/* (2026-12-29) someone on the street between the lens and Miko: they hid her whole. Whoever covers her goes see-through (the doorways' own fade, flatDoor), whoever is right in the lens goes altogether, a quarter of
+   a second each way. b._lk: how much of them is left, 0 to 15. Never indoors, in a conversation's or a film's own camera, nor a memory (story.js). False: nothing of them to draw */
+export function atLens(b,x,y,z){const c=camera.position,dx=x-c.x,dz=z-c.z,d2=dx*dx+dz*dz;let g=15;const k0=b._lk===undefined?15:b._lk;
+  if(d2<30&&DOGP&&!S.indoor&&!S.cine&&!S.camOut&&!S.camHold&&!S.fly&&!S.noLensOut){const ex=DOGP.x-c.x,ez=DOGP.z-c.z,e=Math.hypot(ex,ez)||1e-3,t=(dx*ex+dz*ez)/e,h=c.y-y,H=1.8*(b.s||1);
+    if(e<9&&t>0&&t<e-0.12&&h>-0.3&&!(t>e-0.9&&/^(pat|kneel|sitFeed)$|Hug$/.test(b.c))/* (whoever is stroking her stays) */){const w=Math.abs(dx*ez-dz*ex)/e,hu=b.h&&b.h.kit&&b.h.kit.human;
+      if(h<H+0.9&&d2<(k0<8?1.2:0.8))g=0;else if(hu&&h+(DOGP.y+0.3-c.y)*t/e<H&&w<0.3+0.22*t/e+(k0<15?0.14:0))g=4;}}
+  if(g===15&&k0===15)return true;const n=performance.now(),dt=Math.min(0.1,(n-(b._lt||n-16))/1000);b._lt=n;const v=k0<g?Math.min(g,k0+dt*60):Math.max(g,k0-dt*60);b._lk=v>14.9?15:v;return v>0.5;}
+/* the flags as drawn: a door's fade or this one, whichever leaves less */
+export function lensFlags(b,f){f=f||0;const k=b._lk;if(k===undefined||k>=15||(f&8)&&f<256)return f;const n=Math.max(1,Math.round(k));return (f&3)|(776+16*(f>=256?Math.min(n,f>>4&15):n));}
 export function flatAlloc(b){if(!FSET)return -1;const K=FKITS[b.kit];if(!K)return -1;if(!b.fl)b.fl=K.human?humanLook(b,K):K.look(b);if(b.set)b.fl.flags=(b.fl.flags||0)|2;
   if(K.human){if(!b.fl.nw)b.fl.nw=personOf(b,b.fl,K);sizeOf(b);}
   const i=FSET.alloc(b);b._pd=0;return i;}
@@ -2093,5 +2112,5 @@ export {ANI,CELLS,HCELL,HK};
 
 /* (2026-12-28) for pixel2d.js, from the ?pix copy: the tables made, nothing drawn; and what its own flatPut and its baking page work with */
 export function pixTables(arm,ikt,fall){ARM=arm;IKT=ikt;FALL=fall;buildHumans();const NH=CELLS.length;for(const k in HUMANH)FKITS[k]=humanKit(k);registerAnimals();F2.pass2=true;
-  return {PXI,NH,CELLS,JOBS,HCELL,HK,HEADS,FKITS,LN,HS,VIEWS,HTRK,HHY,HHR,HSEAT,HFR,HWR,humanCells,frameOf,personOf,jobOf,headBase,HI,LONGH,sizeOf,humanLook,eyeState,warmTo,shadeOf,hh,ONEWAY,SHU,FS_PARS,FS_RIM,NCF,ET,CAP,
+  return {PXI,NH,CELLS,JOBS,HCELL,HK,HEADS,FKITS,LN,HS,VIEWS,HTRK,HHY,HHR,HSEAT,HFR,HWR,humanCells,frameOf,personOf,jobOf,headBase,HI,LONGH,sizeOf,humanLook,eyeState,warmTo,shadeOf,lensFlags,hh,ONEWAY,SHU,FS_PARS,FS_RIM,NCF,ET,CAP,
     setPen:p=>{PXP=p;},setCell:d=>{D=d;},setDog:p=>{DOGP=p;}};}

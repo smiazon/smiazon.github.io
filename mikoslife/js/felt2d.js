@@ -35,7 +35,13 @@ export const FS_FCOL=`float gs=fA.w/fA.z,ms=fR.z<0.?-1.:1.,mInk=0.,eGl=0.,skW=0.
 float nr=smoothstep(0.42,0.2,fw/gs),tk=floor(uET*4.+fE.y*8.);vec2 vQ=vP;if(nr>0.)vQ+=(vec2(vn(vP*21.+tk*3.7),vn(vP*21.+31.+tk*5.1))-0.5)*gs*0.75*nr;/* (the grid itself is drawn by hand) */
 vec2 ip=floor(vQ/gs+1e-3),ps=(ip+0.25)*gs;bool on=px(ps),ln=false;int r0=gR,c0=gC;bool b0=gB;vec2 q0=gQ;bool nR=true,nL=true;vec2 pp=hdQ||!man?vec2(9.):vec2(vQ.x*fR.x-vQ.y*fR.y,vQ.x*fR.y+vQ.y*fR.x)-fA.xy;
 if(pp.y>0.05&&pp.y<0.15&&abs(pp.x)<0.078&&(!on||r0==1))discard;/* (a neck, never up over the chin) */bool seam=false;
-bool mem=mod(floor(fM.x/8.0+0.01),2.0)>0.5;
+bool hol=fM.x>511.9&&uMode.z>0.25&&mod(floor(fM.x/16.0+0.01),16.0)<7.5;/* (chars2d.js: only the outline left of whoever covers Miko) */
+#ifdef F2_MASK
+if(hol&&on)discard;
+#else
+if(hol)discard;
+#endif
+bool mem=!hol&&mod(floor(fM.x/8.0+0.01),2.0)>0.5;
 if(mem){vec2 q=mod(floor(gl_FragCoord.xy),4.0),q2=mod(q,2.0),q4=floor(q/2.0);float by=(4.0*(2.0*q2.x+3.0*q2.y-4.0*q2.x*q2.y)+(2.0*q4.x+3.0*q4.y-4.0*q4.x*q4.y)+0.5)/16.0;if(by>mod(floor(fM.x/16.0+0.01),16.0)/15.0*(hdQ?1.7:1.0)&&!(uMode.y>0.99&&uMode.y<0.9995))
 #ifdef F2_MASK
 if(uMode.z<0.75)
@@ -72,7 +78,7 @@ if(fE.z!=0.&&!hdQ&&on){float R=abs(fE.z),bk=bitf(fE.x,0.,3.)>5.5?1.:blinkK(uET,f
 #ifdef F2_MASK
 if(uMode.z<0.5&&mod(floor(fM.x/2.0),2.0)>0.5)discard;
 if(uMode.z>0.5&&uNcF>0.5)diffuseColor.rgb=vec3(1.,0.,ln||mInk>0.5?1.:0.);
-if(mem&&uMode.z>0.5)diffuseColor.rgb=vec3(1.,0.06+0.3*mod(floor(fM.x/16.0+0.01),16.0)/15.0,uNcF>0.5?diffuseColor.b:0.);
+if(mem&&uMode.z>0.5)diffuseColor.rgb=vec3(1.,0.06+0.3*mod(floor(fM.x/16.0+0.01),16.0)/15.0,uNcF>0.5?diffuseColor.b:0.);if(hol)diffuseColor.rgb=vec3(1.,0.,0.);
 #else
 RIM_
 float lLs=0.;vec3 P5=unpk(fC1.z),lnC=PEN;bool ownInk=distance(uInk,vec3(0.1098,0.0784,0.0941))>0.02;fcol=min(fcol,vec3(0.8));if(!wt)nR=nL=true;/* (no light along the edge: it is paper) */

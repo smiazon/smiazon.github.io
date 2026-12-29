@@ -12,7 +12,7 @@ export const LOOKS = { 'Nuit claire': 2, 'Starry night': 13, Minuit: 78, 'Ligne 
 export const WHITE = 0.3, COLOUR = 0.04, BLACK = 0.06;
 export const OUT = { rows: [], bad: [], pics: [], seen: new Set(), skipped: [] };
 let CC, P, H, W, A, T;
-async function lib() { if (CC) return; CC = window.CC || await import('/js/core.js'); P = await import('/js/people.js'); H = await import('/js/chars2d.js'); W = await import('/js/world.js'); A = window.__miko.A || await import('/js/actors.js'); T = CC.THREE; }
+async function lib() { if (CC) return; CC = window.CC || await import('/js/core.js'); P = await import('/js/people.js'); H = await import('/js/chars2d.js'); W = await import('/js/world.js'); A = window.__miko.A || await import('/js/actors.js'); T = CC.THREE; CC.S.noLensOut = 1;/* (nobody see-through while they are looked at: chars2d.js atLens) */ }
 const cv = document.createElement('canvas'), N = 200; cv.width = cv.height = N; const cx = cv.getContext('2d', { willReadFrequently: true });
 /* a square of the picture round a point, r metres high and wide */
 function crop(p, r) { const c = CC.camera, e = CC.renderer.domElement, v = new T.Vector3(...p).project(c); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return null; const d = c.position.distanceTo(new T.Vector3(...p)), px = r / (2 * d * Math.tan(c.fov * Math.PI / 360)) * e.height * 1.15; return [(v.x * 0.5 + 0.5) * e.width - px / 2, (0.5 - v.y * 0.5) * e.height - px / 2, px]; }

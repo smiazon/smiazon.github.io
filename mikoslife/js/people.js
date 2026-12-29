@@ -9,7 +9,7 @@
 import {FAIRLIT,FAIRGL} from './carnlights.js';
 import {THREE,scene,S,heapGate,FLATU} from './core.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {buildFlat,FKITS,F2,flatAlloc,flatPut,flatFree,flatTrack,flatFlush,flatRoots,LIFE_FALL,maskFresh} from './chars2d.js';
+import {buildFlat,FKITS,F2,flatAlloc,flatPut,flatFree,flatTrack,flatFlush,flatRoots,LIFE_FALL,maskFresh,atLens} from './chars2d.js';
 /* (2026-11-30: everyone is drawn flat, chars2d.js; ?people3d brings back the baked 3D bodies below) */
 export const FLAT=!/[?&]people3d/.test(location.search);
 
@@ -519,7 +519,10 @@ export class Body{
     this.rate=rate;this.t+=dt*rate;if(this.w>0){this.pt+=dt*(this.prate||1);this.w=Math.max(0,this.w-dt/0.35);}}
   /* drawn this frame at x,y,z facing yaw; cd = distance to the camera (picks the near or far mesh); false if it can't be yet */
   show(x,y,z,yaw,cd=0,pitch=0,roll=0){if(this.yo)yaw+=this.yo;/* (turned to Miko a moment: npclife.js) */if(FLAT){if(this.slot<0){const K=PEOPLE.kits[this.kit];if(!K||!K.flat)return false;const i=flatAlloc(this);if(i<0)return false;this.slot=i;this.h=K.hh;SHOWN.add(this);}
-      this.yaw=yaw;this.cd=cd;this.px=x;this.py=y;this.pz=z;this.pp=pitch;this.pr=roll;flatPut(this,x,y,z,yaw,pitch,roll);return true;}
+      this.yaw=yaw;this.cd=cd;this.px=x;this.py=y;this.pz=z;this.pp=pitch;this.pr=roll;
+      /* (2026-12-29, at 60: past 24 m a step is drawn thirty times a second, each keeps the last one in between) */
+      {const n=performance.now();if(cd>24&&!S.noTurns&&this._pd&&this._c2===this.c&&n-this._t2<21)return true;this._t2=n;this._c2=this.c;}
+      if(!atLens(this,x,y,z))this.py=y-=400;/* (they and whatever they carry, far below the street) */flatPut(this,x,y,z,yaw,pitch,roll);return true;}
     const far=!this.lod?false:cd>(this.far===2?FAR2:FAR2B)?2:cd>(this.far?NEAR:NEAR2)?1:false;if(this.slot>=0&&far!==this.far)this.hide();this.far=far;
     if(this.slot<0){const h=herdFor(this.kit,far,this.set);if(!h)return false;const i=h.alloc(this);if(i<0)return false;this.h=h;this.slot=i;h.dress(i,this.look);SHOWN.add(this);}
     this.yaw=yaw;this.cd=cd;this.px=x;this.py=y;this.pz=z;this.h.place(this.slot,x,y,z,yaw,this.s,pitch,roll);if(this.h.kit.spec.flap)this.h.flap(this.slot,this.fa||0);else this.h.anim(this.slot,this.c,this.t,this.pc,this.pt,this.w);return true;}

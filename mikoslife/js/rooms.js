@@ -8,7 +8,7 @@
 //  windows of before. The low tier keeps those.
 // ============================================================================
 import * as THREE from 'three';
-import {S,scene,camera,renderer,view,gfDim} from './core.js';
+import {S,scene,camera,renderer,view,gfDim,LPT} from './core.js';
 import {DISPPANES,DISPINFO,OLDPANES,heightAt,maskAt,M} from './world.js';
 import {goodsOf} from './shopwindow.js';
 import {glassHook} from './facadepbr.js';
@@ -156,7 +156,10 @@ let CLK=null;import('./daytime.js').then(m=>{CLK=m.CLK||null;}).catch(()=>{});co
 let uT=0;const _b=new THREE.Box3(),_v=new THREE.Vector3(),LIST=[],_cc=new THREE.Color(),_fr=new THREE.Frustum(),_pm=new THREE.Matrix4();
 function rect(){/* the piece of the screen the panes cover */let x0=1,y0=1,x1=0,y1=0,any=false;_pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);for(const o of ROOMS.live){if(!o||!o.mesh)continue;const f=o.f;let bx0=9,by0=9,bx1=-9,by1=-9,back=0,nn=0;for(const q of f.cor?faces(f):[f])for(const a of [-1,1])for(const y of [o.dh?Math.min(q.y0,o.dy-0.05):q.y0,q.y1]){nn++;_v.set(q.x+q.nz*a*q.w/2,y,q.z-q.nx*a*q.w/2);const e=_pm.elements,w=e[3]*_v.x+e[7]*_v.y+e[11]*_v.z+e[15];if(w<0.05){back++;continue;}_v.applyMatrix4(_pm);bx0=Math.min(bx0,_v.x);bx1=Math.max(bx1,_v.x);by0=Math.min(by0,_v.y);by1=Math.max(by1,_v.y);}
     if(back===nn){o.mesh.visible=false;continue;}if(back){bx0=by0=-1;bx1=by1=1;}bx0=Math.max(-1,bx0);by0=Math.max(-1,by0);bx1=Math.min(1,bx1);by1=Math.min(1,by1);o.mesh.visible=bx1>bx0&&by1>by0&&facing(f,camera.position.x,camera.position.z)>0;if(!o.mesh.visible)continue;any=true;x0=Math.min(x0,bx0*0.5+0.5);x1=Math.max(x1,bx1*0.5+0.5);y0=Math.min(y0,by0*0.5+0.5);y1=Math.max(y1,by1*0.5+0.5);}return any?[x0,y0,x1,y1]:null;}
-function draw(){const rk=LITE?0.7:0.85,W=Math.max(64,Math.round(view.W*rk)),H=Math.max(64,Math.round(view.H*rk));if(!ROOMS.rt){ROOMS.rt=new THREE.WebGLRenderTarget(W,H,{type:THREE.HalfFloatType,samples:LITE?2:4,stencilBuffer:true,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});PU.uRmT.value=ROOMS.rt.texture;}else if(ROOMS.rt.width!==W||ROOMS.rt.height!==H)ROOMS.rt.setSize(W,H);
+/* (2026-12-29, 60 fps on Rue Saint-Paul) at 60 the rooms are drawn every second frame, the one the lamps' map rests (core.js LPT): the panes read them through the view they were drawn from (uRmVP). Every frame at 30, and while the view turns fast */
+const DU={t:-1e9,l:-1e9,p:new THREE.Vector3(),q:new THREE.Quaternion(),n:0};
+function due(){const n=performance.now(),gap=n-DU.l,since=n-DU.t;DU.l=n;if(!S.noTurns&&gap<25&&(since<20||LPT.drew&&since<40)&&DU.n===PM.userData.n&&DU.p.distanceToSquared(camera.position)<0.04&&DU.q.angleTo(camera.quaternion)<0.012)return false;DU.t=n;DU.n=PM.userData.n;DU.p.copy(camera.position);DU.q.copy(camera.quaternion);return true;}
+function draw(){const rk=Math.min(LITE?0.7:0.85,1100/view.W)/* (2026-12-29: seen through glass, 1100 wide is plenty: at the sharpest settings they took 12 ms of the frame by night) */,W=Math.max(64,Math.round(view.W*rk)),H=Math.max(64,Math.round(view.H*rk));if(!ROOMS.rt){ROOMS.rt=new THREE.WebGLRenderTarget(W,H,{type:THREE.HalfFloatType,samples:LITE?2:4,stencilBuffer:true,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});PU.uRmT.value=ROOMS.rt.texture;}else if(ROOMS.rt.width!==W||ROOMS.rt.height!==H)ROOMS.rt.setSize(W,H);
   camera.updateMatrixWorld();const r=rect();ROOMS.seen=r?1:0;if(!r)return;PU.uRmVP.value.copy(_pm);LIST.length=0;LIST.push(grp);for(const o of scene.children)if(o.isLight&&o.visible)LIST.push(o);for(const o of ROOMS.live)if(o&&o.mesh){o.hole.visible=o.mesh.visible;o.hole.renderOrder=-1000-o.f.dist;if(o.dh){o.dh.visible=o.mesh.visible;o.dh.renderOrder=o.hole.renderOrder;}}const fm=CH&&ROOMS.people?CH.flatMesh():null;let fs=null;if(fm){LIST.push(fm);const m=fm.material;fs=[m.stencilWrite,m.stencilRef,m.stencilFunc];m.stencilWrite=true;m.stencilRef=0;m.stencilFunc=THREE.NotEqualStencilFunc;}
   const ch=scene.children,ob=scene.onBeforeRender,mw=scene.matrixWorldAutoUpdate,sm=renderer.shadowMap.autoUpdate,prev=renderer.getRenderTarget(),pf=renderer.getActiveCubeFace(),pl=renderer.getActiveMipmapLevel(),ca=renderer.getClearAlpha(),ac=renderer.autoClear,bg=scene.background,rt=ROOMS.rt;renderer.getClearColor(_cc);
   rt.scissorTest=true;rt.scissor.set(Math.floor(r[0]*W)-2,Math.floor(r[1]*H)-2,Math.ceil((r[2]-r[0])*W)+4,Math.ceil((r[3]-r[1])*H)+4);rt.scissor.x=Math.max(0,rt.scissor.x);rt.scissor.y=Math.max(0,rt.scissor.y);
@@ -185,6 +188,6 @@ function tick(dt){if(ROOMS.on&&!S.noRooms&&S.indoor&&DISPPANES.size){if(!planned
   const day=TOD.dayK??1;U.uDay.value.setRGB(0.5,0.53,0.56).multiplyScalar(0.02+0.62*day);
   ROOMS.live.forEach((o,i)=>{if(!o||!o.mesh)return;if(o.season!==undefined&&o.season!==winter()){drop(i);return;}if(o.mv){o.mv.mesh.visible=!S.noAlive;if(!S.noAlive)o.mv.step(dt,__h());}const w=lit(o);o.on=o.on<0?w:o.on+(w-o.on)*(1-Math.exp(-dt*2));U.uL.value[i]=o.on*(1-0.25*day);if(o.art)for(const a of o.art)a.material.color.setScalar(0.12+0.8*o.on);const c=RMU.uRmC.value[i];c.set(o.lc[0]*o.on+0.06*day,o.lc[1]*o.on+0.06*day,o.lc[2]*o.on+0.065*day,o.f.S.w/2);o.k=Math.min(1,o.k+dt*1.8);PU.uRmF.value[i]=o.k*1.001;});
   try{people(dt);}catch(e){ROOMS.err=String(e&&e.stack||e);}
-  if(PM)PM.visible=PM.userData.n>0;if(PM&&PM.visible)draw();ROOMS.ms=ROOMS.ms*0.95+(performance.now()-t0)*0.05;}
+  if(PM)PM.visible=PM.userData.n>0;if(PM&&PM.visible&&due())draw();ROOMS.ms=ROOMS.ms*0.95+(performance.now()-t0)*0.05;}
 if(!OFF)onFrame(tick);
 if(typeof window!=='undefined')window.__rooms={ROOMS,check,pick,U};

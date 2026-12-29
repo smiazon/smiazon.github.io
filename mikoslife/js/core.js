@@ -2528,7 +2528,7 @@ function smallOK(o){if(!o.isMesh||o.isInstancedMesh||!o.frustumCulled||!o.geomet
   const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();return g.boundingSphere.radius*o.matrixWorld.getMaxScaleOnAxis()<8;}
 export function updateSmallCull(){const now=performance.now();
   if(now>SMC.t){SMC.t=now+4000;const old=SMC.list;SMC.list=[];const walk=o=>{if(o.name==='miko')return;if(smallOK(o))SMC.list.push(o);else if(o.isInstancedMesh&&(o.userData.smI||(o.layers.mask&1)))ins.push(o);for(const c of o.children)walk(c);};const ins=[];walk(scene);SMC.ins=ins;const keep=new Set(SMC.list);for(const o of old)if(!keep.has(o))o.layers.enable(0);}/* (rescanned every 4 s: things load and come and go; one that left the list is given back its layer) */
-  const p=camera.position,off=!!VIBE.curve,L=SMC.list,N=L.length,step=3,ph=SMC.ph=((SMC.ph||0)+1)%step;/* (a third of them each frame: a thing 80 m off can't cross its line in three frames) */
+  const p=camera.position,off=!!VIBE.curve,L=SMC.list,N=L.length,step=!S.noTurns&&now-(SMC.l||0)<21?6:3/* (at 60 a sixth: the same tenth of a second) */,ph=SMC.ph=((SMC.ph||0)+1)%step;SMC.l=now;/* (a third of them each frame: a thing 80 m off can't cross its line in three frames) */
   for(let i=ph;i<N;i+=step){const o=L[i];const s=o.geometry&&o.geometry.boundingSphere;if(!s){o.layers.enable(0);continue;}/* (a swapped or freed geometry: left drawn) */_sv.copy(s.center).applyMatrix4(o.matrixWorld);const r=s.radius*o.matrixWorld.getMaxScaleOnAxis(),d=_sv.distanceTo(p);
     if(off||d<Math.max(80,r*(o.material.transparent&&o.material.isMeshBasicMaterial?600:300)))o.layers.enable(0);else o.layers.disable(0);}
   /* pools of moving things (2026-12-25): one with nobody in it, or a handful all so far off that each is a speck, is not drawn */
@@ -3364,12 +3364,14 @@ function lpBuild(fx,fz,gi){const ind=S.indoor&&!S.vibeOut&&APTU.aptOn.value>0,lw
     lpT[o]=T?T[0]:0;lpT[o+1]=T?T[1]:0;lpT[o+2]=T?T[2]:0;lpT[o+3]=T?T[3]:1;lpW[o]=pw;lpW[o+1]=ar?ar.hw:0;lpW[o+2]=ar?ar.hh:0;lpW[o+3]=ar?ar.a:0;n++;}}}
   LP.n=n;lpGeo.instanceCount=n;for(const at of [lpAA,lpCA,lpHA,lpTA,lpWA]){at.clearUpdateRanges();at.addUpdateRange(0,Math.max(1,n*at.itemSize));at.needsUpdate=true;}
   lpMat.uniforms.box.value.set(cx,cz,1/lw,0);LP.box.set(cx,cz,1/lw,1/LPS);}
-const _lpCC=new THREE.Color();
+const _lpCC=new THREE.Color();export const LPT={t:-1e9,v:-1,drew:true};
 function lpRender(){const on=LP.on&&!S.legacyLP;const k1=on&&!(VIBE.blackout||VIBE.echo)?1:0,wet=Math.round(WET_U.value*20)/20;
   const ind=S.indoor&&!S.vibeOut&&APTU.aptOn.value>0,gi=!!(k1&&ind&&LPX.ready&&!S.noFlatGI&&LPX.w===APTL.lpw&&Math.abs(LPX.cx-APTU.aptC.value.x)<0.01&&Math.abs(LPX.cz-APTU.aptC.value.z)<0.01);LPX.gi=gi;
   if(LP.k.x!==k1||LP.k.y!==LP.bounce||LP.k.w!==wet){LP.k.set(k1,LP.bounce,0,wet);LP.ver++;}
   if(gi?!LP.g.equals(LPX.g)||!LP.c.equals(LPX.c):LP.g.y!==0){if(gi){LP.g.copy(LPX.g);LP.c.copy(LPX.c);}else LP.g.set(0,0,0,0);LP.ver++;}if(!k1)return;
-  lpBuild(LP.fx,LP.fz,gi);const prt=renderer.getRenderTarget(),cc=renderer.getClearColor(_lpCC),ca=renderer.getClearAlpha(),ac=renderer.autoClear;renderer.setClearColor(0x000000,0);renderer.autoClear=false;
+  /* (2026-12-29, 60 fps on Rue Saint-Paul: 2 ms of the graphics' 14) outdoors only the flicker changes from one frame to the next: at 60 the map is laid every second frame, at 30 every one. rooms.js takes the frames between */
+  {const tn=performance.now();LPT.drew=false;if(!gi&&!S.noTurns&&LPT.v===LP.ver&&tn-LPT.t<20&&Math.round(LP.fx/8)*8===LP.cx&&Math.round(LP.fz/8)*8===LP.cz)return;LPT.t=tn;LPT.drew=true;}
+  lpBuild(LP.fx,LP.fz,gi);LPT.v=LP.ver;const prt=renderer.getRenderTarget(),cc=renderer.getClearColor(_lpCC),ca=renderer.getClearAlpha(),ac=renderer.autoClear;renderer.setClearColor(0x000000,0);renderer.autoClear=false;
   const u=lpMat.uniforms;u.fg.value.set(gi?1:0,APTU.aptC.value.y-1.4,0,0);u.occ.value=gi?LPX.occ:null;u.atl.value=gi?LPX.atl:null;
   lpRT1.viewport.set(0,0,LPS*2,LPS*2);renderer.setRenderTarget(lpRT1);if(gi&&LPX.pre)LPX.pre(renderer,lpRT1);else renderer.clear(true,false,false);
   u.pass.value=0;lpRT1.viewport.set(0,0,LPS,LPS);renderer.setRenderTarget(lpRT1);if(LP.n)renderer.render(lpScene,lpCam);

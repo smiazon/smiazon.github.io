@@ -13,7 +13,10 @@ const KINDS={
   c:{seed:47,n:760,len:0.145,wid:0.084,lobes:[[0,0.34,0,0.58,0.46],[0.34,0.28,-0.12,0.38,0.36],[-0.32,0.29,-0.14,0.38,0.38],[0.02,0.30,0.35,0.40,0.38]],top:0x5f8c40,mid:0x2c5828,low:0x112612,out:0.04,heads:11},
   /* the rows along the railway (2026-12-28, trackbushes.js): seen by the hundred, so fewer and bigger leaves, some 400 triangles each. d: clipped and round, e: looser and taller */
   d:{seed:61,n:165,len:0.25,wid:0.15,det:0,lobes:[[0,0.36,0,0.56,0.50],[0.27,0.31,0.13,0.42,0.38],[-0.27,0.32,-0.12,0.42,0.39]],top:0x5f8c38,mid:0x335f28,low:0x142a10,out:0.02,heads:0},
-  e:{seed:83,n:150,len:0.31,wid:0.13,det:0,lobes:[[0,0.44,0,0.48,0.58],[0.29,0.35,0.06,0.38,0.44],[-0.22,0.40,0.20,0.38,0.46]],top:0x739b42,mid:0x3d6a2d,low:0x172e13,out:0.12,heads:0}};
+  e:{seed:83,n:150,len:0.31,wid:0.13,det:0,lobes:[[0,0.44,0,0.48,0.58],[0.29,0.35,0.06,0.38,0.44],[-0.22,0.40,0.20,0.38,0.46]],top:0x739b42,mid:0x3d6a2d,low:0x172e13,out:0.12,heads:0},
+  /* f, g: the same two bushes near by (2026-12-29: up close the big leaves read as paper cards), the same outline in small leaves, some 2,000 triangles (models.js: within 18 m) */
+  f:{seed:61,n:1060,len:0.118,wid:0.07,lobes:[[0,0.36,0,0.56,0.50],[0.27,0.31,0.13,0.42,0.38],[-0.27,0.32,-0.12,0.42,0.39]],top:0x5f8c38,mid:0x335f28,low:0x142a10,out:0.05,heads:0},
+  g:{seed:83,n:960,len:0.152,wid:0.068,lobes:[[0,0.44,0,0.48,0.58],[0.29,0.35,0.06,0.38,0.44],[-0.22,0.40,0.20,0.38,0.46]],top:0x739b42,mid:0x3d6a2d,low:0x172e13,out:0.14,heads:0}};
 
 export function bushGeo(k){const q=KINDS[k];if(!q)return null;const R=rng(q.seed*7919),P=[],N=[],C=[],top=new THREE.Color(q.top),mid=new THREE.Color(q.mid),low=new THREE.Color(q.low),c=new THREE.Color();
   const shade=(h,o)=>{const t=Math.min(1,Math.max(0,h/0.85));c.copy(low).lerp(mid,Math.min(1,t*1.9)).lerp(top,Math.max(0,t*1.5-0.6));return c.multiplyScalar(o);};

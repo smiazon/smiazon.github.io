@@ -103,7 +103,13 @@ const FS_COL=`float gs=fA.w/fA.z,ms=fR.z<0.?-1.:1.,mInk=0.,eGl=0.,skW=0.,m5=0.,t
 bool on=px(ps),ln=false;int r0=gR,c0=gC;bool b0=gB;vec2 n0=gN,q0=gQ;bool nR=true,nL=true,nU=true,nD=true;
 if(!on){if(fA.w>(HPP_<80.?2.5:4.5)&&!hdQ&&!man)discard;/* (a small animal far off: no line, it would be all line) */float bst=-1.;int rr=0;bool rb=false;if(px(ps+vec2(0.,gs))){bst=1.;rr=gR;rb=gB;}else if(px(ps-vec2(gs,0.))){bst=1.;rr=gR;rb=gB;}else if(px(ps+vec2(gs,0.))){bst=1.;rr=gR;rb=gB;}else if(px(ps-vec2(0.,gs))){bst=1.;rr=gR;rb=gB;}if(bst<0.)discard;ln=true;r0=rr;b0=rb;c0=0;n0=vec2(0.);}
 else{nR=px(ps+vec2(gs,0.));nL=px(ps-vec2(gs,0.));nU=px(ps+vec2(0.,gs));}
-bool mem=mod(floor(fM.x/8.0+0.01),2.0)>0.5;
+bool hol=fM.x>511.9&&uMode.z>0.25&&mod(floor(fM.x/16.0+0.01),16.0)<7.5;/* (chars2d.js: only the outline left of whoever covers Miko) */
+#ifdef F2_MASK
+if(hol&&!ln)discard;
+#else
+if(hol)discard;
+#endif
+bool mem=!hol&&mod(floor(fM.x/8.0+0.01),2.0)>0.5;
 if(mem){vec2 q=mod(floor(fA.w<1.5&&uMode.z<0.5?gl_FragCoord.xy:gl_FragCoord.xy),4.0),q2=mod(q,2.0),q4=floor(q/2.0);float by=(4.0*(2.0*q2.x+3.0*q2.y-4.0*q2.x*q2.y)+(2.0*q4.x+3.0*q4.y-4.0*q4.x*q4.y)+0.5)/16.0;if(by>mod(floor(fM.x/16.0+0.01),16.0)/15.0*(hdQ?1.7:1.0)&&!(uMode.y>0.99&&uMode.y<0.9995))
 #ifdef F2_MASK
 if(uMode.z<0.75)
@@ -121,7 +127,7 @@ if(fE.z!=0.&&!hdQ&&!ln){float R=abs(fE.z),bk=bitf(fE.x,0.,3.)>5.5?1.:blinkK(uET,
 #ifdef F2_MASK
 if(uMode.z<0.5&&mod(floor(fM.x/2.0),2.0)>0.5)discard;
 if(uMode.z>0.5&&uNcF>0.5)diffuseColor.rgb=vec3(1.,0.,ln||mInk>0.5?1.:c0>1&&fA.w<1.5?0.9:0.);
-if(mem&&uMode.z>0.5)diffuseColor.rgb=vec3(1.,0.06+0.3*mod(floor(fM.x/16.0+0.01),16.0)/15.0,uNcF>0.5?diffuseColor.b:0.);
+if(mem&&uMode.z>0.5)diffuseColor.rgb=vec3(1.,0.06+0.3*mod(floor(fM.x/16.0+0.01),16.0)/15.0,uNcF>0.5?diffuseColor.b:0.);if(hol)diffuseColor.rgb=vec3(1.,0.,0.);
 #else
 RIM_
 float lLs=dot(rimR-rimL,vec3(0.3,0.55,0.15))/(dot(rimR+rimL,vec3(0.3,0.55,0.15))+0.1);
@@ -217,7 +223,7 @@ export function put(b,x,y,z,yaw,pitch,roll){const SE=SET,i=b.slot,K=kitOf(b),fl=
   let C,Bc=null;if(E){const ta=E.T[fl.top]||E.T.tee,ba=E.B[fl.bot]||E.B.slim,k=fr*5+v;C=C_[ta[k]];Bc=b.noLegs?null:C_[ba[k]];/* (under a blanket: chars2d.js) */}else C=C_[cells.cells[fr*5+v]];if(!C||!C.w)return;
   let tilt=0;if(pitch||roll){const sr=sn(roll),cr=cs(roll),sp=sn(pitch),cpp=cs(pitch),ux=-sr*cy+cr*sp*sy,uy=cr*cpp,uz=sr*sy+cr*sp*cy,dl=Math.hypot(dx,dz)||1;tilt=Math.atan2((ux*dz-uz*dx)/dl,uy);}tilt=q8(tilt);
   const lt=performance.now()/1000,P=A.iP.array,Xa=A.iX.array,Bq=A.iBq.array,Bu=A.iB.array,Bb=A.iBb.array,Lq=A.iL.array,o=i*4;P[o]=x;P[o+1]=y;P[o+2]=z;P[o+3]=s;if(b._es===undefined)b._es=X.hh((b.slot+1)*977+Math.round(x*13))*0.999;
-  const pk=nw&&(fl.px&&b._pd?fl.px:pack(b,fl)),ws=nw?(nw.po?1:nw.ws):1;Xa[o]=tilt;Xa[o+1]=ws;Xa[o+2]=pk?pk.pat:0;Xa[o+3]=(fl.flags||0)+(mir?4:0);
+  const pk=nw&&(fl.px&&b._pd?fl.px:pack(b,fl)),ws=nw?(nw.po?1:nw.ws):1;Xa[o]=tilt;Xa[o+1]=ws;Xa[o+2]=pk?pk.pat:0;Xa[o+3]=(b._lk<15&&X.lensFlags?X.lensFlags(b,fl.flags):fl.flags||0)+(mir?4:0);
   Bu[o]=C.u0;Bu[o+1]=C.v0;Bu[o+2]=C.du;Bu[o+3]=C.dv;Bq[o]=C.x0;Bq[o+1]=C.y0;Bq[o+2]=C.w;Bq[o+3]=C.h;
   if(Bc&&Bc.w){Bb[o]=Bc.u0;Bb[o+1]=Bc.v0;Bb[o+2]=Bc.du;Bb[o+3]=Bc.dv;Lq[o]=Bc.x0;Lq[o+1]=Bc.y0;Lq[o+2]=Bc.w;Lq[o+3]=Bc.h;}else for(let k=0;k<4;k++)Bb[o+k]=Lq[o+k]=0;
   const Hu=A.iH.array,Hq=A.iHq.array,Ha=A.iHa.array,sh=1600*X.shadeOf(b,x,y,z,lt);let vh=0,mh=false;

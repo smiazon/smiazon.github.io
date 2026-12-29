@@ -11,6 +11,7 @@ import * as Wm from './world.js';
 import {nearestSeg}from './world.js';import {updateHorizon} from './horizon.js';import {startIntro,updateIntro,introDoor,resumeIntro} from './onboard.js';import {freeSceneCopies,uploadAllStatic,atlasSigns,world as coreWorld,freeFarCopies,freeFacadeData,ALT,RES,resDpr,curStylePix} from './core.js';
 import {buildWorld,heightAt,maskAt,M,zoneAt,terrainRaw,ZONE_NAMES,LANDMARKS,STATIONS,ANIM,TRAFFIC,SPOTS,WATER,MAP_LABELS,CHURCHES,SKY_CENTER,nearMain} from './world.js';
 import * as A from './actors.js';
+import {gate,churchNear} from './streetsound.js';import {starsTick,clearSky,wishOn,wishLook} from './wishstar.js';import './cracks.js';
 import {radioOpen,setRadioMute,radioRefresh,toggleRadio,setRadioDuck} from './radio.js';import './hud.js';/* the HUD's corners and its one message slot */
 setRadioMute(!AU.on);
 import {updateFireworks} from './fireworks.js';
@@ -422,9 +423,9 @@ function updateLanterns(dt){if(VIBE.lanterns&&!S.indoor&&dt>0){const cx=camera.p
     if(L.mw!==undefined&&((k+frame)&31)===0)L.mw=undefined;}
   lanternSys.end();}
 /* (2026-12-06, the owner: "if it says make a wish, show the button to make a wish") while the golden star crosses, X (or a tap on the prompt) makes the wish: she keeps looking up, eyes on it, a soft rising chime, then a quiet word */
-let wishEl=null,wishUntil=0;
+let wishEl=null,wishUntil=0,wishStar=null;
 function wishPrompt(on){if(!wishEl){wishEl=document.createElement('div');wishEl.id='wishprompt';wishEl.className='mk-prompt';wishEl.innerHTML='<b>X</b>make a wish';wishEl.style.cssText='position:fixed;left:50%;bottom:36vh;transform:translateX(-50%);z-index:46;opacity:0;transition:opacity .4s;pointer-events:none;cursor:pointer;white-space:nowrap';wishEl.addEventListener('click',e=>{e.stopPropagation();makeWish();});document.body.appendChild(wishEl);}wishEl.style.opacity=on?1:0;wishEl.style.pointerEvents=on?'auto':'none';}
-function makeWish(){if(!wishUntil||performance.now()>wishUntil)return false;wishUntil=0;wishPrompt(false);A.dog.wishT=Math.max(A.dog.wishT||0,4);sfx('wish');showMode('Wish made');return true;}
+function makeWish(){if(!wishUntil||performance.now()>wishUntil)return false;wishUntil=0;wishPrompt(false);A.dog.wishT=Math.max(A.dog.wishT||0,5);if(wishOn(wishStar))setTimeout(()=>showMode('Wish made'),900);else showMode('Wish made');sfx('wish');return true;}/* (2026-12-28, the owner: "make it ovbious you did": the view lifts to it, it stops and smiles) */
 addEventListener('keydown',e=>{if(e.code==='KeyX'&&!e.repeat&&wishUntil&&!S.indoor&&!S.cine&&makeWish()){e.preventDefault();e.stopImmediatePropagation();}},true);
 function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors||1);/* (COSMOS: a meteor shower) */if(meteorT<=0){meteorT=R(1.5,5.5);const n=Math.random()<0.15?3:1;
     const ecl=SKY_U.value===14;let fa=0;if(ecl){camera.getWorldDirection(_d);fa=Math.atan2(_d.x,_d.z);}/* (TOTAL ECLIPSE: low, across the way the view looks, where they're seen) */
@@ -432,17 +433,13 @@ function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors|
       const t=new V3(R(-1,1),R(-0.12,0.05),R(-1,1)).projectOnPlane(p).normalize();meteors.push({p,t,sp:R(0.35,0.7),age:-i*0.25,life:R(0.7,1.4),w:R(0.8,1.4)});}}
   sat.t+=dt;if(sat.t>sat.dur+R(15,40)){sat.t=0;const az=R(0,TAU);sat.p=new V3(Math.cos(az)*0.95,0.3,Math.sin(az)*0.95).normalize();sat.a=new V3(R(-1,1),R(0.6,1),R(-1,1)).cross(sat.p).normalize();sat.dur=R(25,40);}
   // a rare, slow, golden "wish" star — Miko stops to look up at it
-  wishT-=dt;if(wishT<=0){wishT=R(150,300);if(skyClear.value>0.8&&!S.indoor){/* (only outside, where the sky is; silent: the owner found a chime out of nowhere odd) */const fw=new V3();camera.getWorldDirection(fw);const az=Math.atan2(fw.x,fw.z)+R(-0.4,0.4),el=R(0.45,0.75);
-      const p=new V3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));const t=new V3(Math.cos(az),-0.35,-Math.sin(az)).multiplyScalar(Math.random()<0.5?1:-1).projectOnPlane(p).normalize();
-      meteors.push({p,t,sp:0.13,age:0,life:5,w:2.4,tl:0.34,wish:true});A.dog.wishT=5;wishUntil=performance.now()+6000;wishPrompt(true);}}
+  wishT-=dt;if(wishT<=0){wishT=R(150,300);if(skyClear.value>0.8&&!S.indoor&&maskAt(A.dog.pos.x,A.dog.pos.z)!==M.BLD){/* (nor in a lobby) *//* (only outside, where the sky is; silent: the owner found a chime out of nowhere odd) */const fw=new V3();camera.getWorldDirection(fw);const cs=clearSky(Math.atan2(fw.x,fw.z));if(!cs){wishT=12;}else{const [az,el]=cs;/* (where no roof hides it; none, and it waits) */
+      const p=new V3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));const t=new V3(Math.cos(az),-0.12,-Math.sin(az)).multiplyScalar(Math.random()<0.5?1:-1).projectOnPlane(p).normalize();
+      p.addScaledVector(t,-0.3).normalize();t.projectOnPlane(p).normalize();const st={p,t,sp:0.1,age:0,life:6,w:2.4,wish:true};meteors.push(st);wishStar=st;A.dog.wishT=6;wishUntil=performance.now()+6000;wishPrompt(true);}}}
   if(wishUntil&&performance.now()>wishUntil){wishUntil=0;wishPrompt(false);}
   meteorSys.begin();
   if(sat.p&&sat.t<sat.dur){const ang=sat.t*0.075;const d=_d.copy(sat.p).applyAxisAngle(sat.a,ang);if(d.y>0.05){const bl=((sat.t*1.3)%2)<0.1?1.6:0.9;meteorSys.push(camera.position.x+d.x*900,camera.position.y+d.y*900,camera.position.z+d.z*900,9,1,0.95,0.85,bl*skyClear.value*Math.min(1,sat.t,sat.dur-sat.t));}}
-  for(let k=meteors.length-1;k>=0;k--){const m=meteors[k];m.age+=dt;if(m.age>m.life){meteors.splice(k,1);continue;}if(m.age<0)continue;
-    const fade=Math.sin(Math.PI*m.age/m.life),a0=m.age*m.sp,tl=Math.min(a0,m.tl||0.2);
-    for(let j=0;j<40;j++){const f=j/39,ang=a0-tl*f;const d=_d.copy(m.p).multiplyScalar(Math.cos(ang)).addScaledVector(m.t,Math.sin(ang));
-      const x=camera.position.x+d.x*900,y=camera.position.y+d.y*900,z=camera.position.z+d.z*900;const q=Math.pow(1-f,1.4);
-      meteorSys.push(x,y,z,(j===0?44:20*(1-f*0.5))*m.w,m.wish?1.0:0.85+0.15*(1-f),m.wish?0.82-f*0.2:0.92,m.wish?0.5+f*0.4:1.0,(j===0?2.2:1.5*q)*fade*skyClear.value);}}
+  starsTick(meteors,dt,skyClear.value);/* (2026-12-28, the owner: "make the shooting star look 2d and hand drwan with a low fps": wishstar.js draws them) */
   meteorSys.end();}
 const flyCars=[];for(let l=0;l<0;l++){const r=R(180,620),h=R(90,230),sp=R(18,34)*(l%2?1:-1)/r,n=6+Math.floor(Math.random()*6);for(let i=0;i<n;i++)flyCars.push({r:r+R(-5,5),h:h+R(-3,3),sp,a:Math.random()*TAU,col:sp>0?[1,0.95,0.85]:[1,0.2,0.25]});}
 const motes=[];for(let i=0;i<320;i++)motes.push({ox:R(-40,40),oy:R(0.3,6),oz:R(-40,40),ph:Math.random()*TAU,sp:R(0.2,0.6),c:[[0.85,0.88,0.95],[1,0.9,0.7],[0.8,0.85,0.95],[0.9,0.92,1]][i%4]});
@@ -478,7 +475,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
   if(e.code==='KeyN'){const im0=$('introMusic');if(im0&&im0.muted&&AU.on&&!im0.paused){/* sound is on but the intro was muted: N just brings the intro back */im0.muted=false;try{localStorage.setItem('miko.introSound','1');}catch(_){}showMode('Sound on');return;}
     AU.on=!AU.on;if(AU.master)AU.master.gain.value=AU.on?0.9:0;setRadioMute(!AU.on);{const im=$('introMusic');if(im)im.muted=!AU.on;try{localStorage.setItem('miko.introSound',AU.on?'1':'0');}catch(_){}}/* the intro music follows, and remembers */try{localStorage.setItem('miko.sound',AU.on?'1':'0');}catch(_){}showMode(AU.on?'Sound on':'Sound off');}
   if(e.code==='KeyY'&&S.dev){if(S.fly)copySpot(fly.pos.x,fly.pos.z,fly.yaw);else copySpot(A.dog.pos.x,A.dog.pos.z,A.dog.yaw);}
-  if(e.code==='Period'&&!e.repeat){const v=PEOPLE_SETTING.get()==='pixel'?'drawn':'pixel';PEOPLE_SETTING.set(v);showMode(v==='pixel'?'Pixel characters':'Drawn characters');}/* (2026-12-28: the two sets of characters) */
+  if(e.code==='Period'&&!e.repeat){const L=PEOPLE_SETTING.vals,v=L[(L.indexOf(PEOPLE_SETTING.get())+1)%L.length];PEOPLE_SETTING.set(v);showMode(PEOPLE_SETTING.lab(v)+' characters');}/* (2026-12-28: the sets of characters, one after the other) */
   if(e.code==='KeyU'&&!S.fly)setFpv(!S.fpv);
   if(e.code==='KeyH'){S.hud=!S.hud;document.body.classList.toggle('nohud',!S.hud);showMode(S.hud?'HUD on':'HUD hidden · H');}/* (2026-12-13, the owner: learn-by-doing tips) H said nothing and every prompt went with it */
   if(e.code==='KeyE'&&A.dog.barkT<=0&&!S.fly){A.doBark();countBark();}
@@ -857,7 +854,7 @@ function updateTalk(dt){const L=A.talk;while(talkEls.length<L.length){const d=do
   talkEls.forEach((d,i)=>{const it=L[i];if(!it||S.cine||S.indoor||wait){d.style.opacity=0;return;}if(d.dataset.txt!==it.txt){d.innerHTML='<b class="who"></b><span class="say"></span>';d.firstChild.textContent=who(it.p);d.lastChild.textContent=it.txt;d.dataset.txt=it.txt;d.classList.toggle('beast',!!it.p.beast);d.classList.toggle('half',!!it.half);}
     const p=it.p.pos;_tv.set(p.x,p.y+1.95*(it.p.h||1)+0.35,p.z);const far=_tv.distanceTo(camera.position);_tv.project(camera);
     if(_tv.z>1||far>45){d.style.opacity=0;return;}const x=(_tv.x*0.5+0.5)*innerWidth,y=(-_tv.y*0.5+0.5)*innerHeight;
-    const bx=boxOf(d,300,60),hw=bx.w/2+12;const mmr=y-bx.h<320&&!document.body.classList.contains('rest-mm')&&!document.body.classList.contains('nohud')&&$('minimap')?boxOf($('minimap'),180,180).w+40:0;/* (nor over the mini map while it is up) */floatAt(d,Math.max(hw,Math.min(innerWidth-hw-mmr,x)),Math.max(Q.touch?130:80,y+talkPool*34)/* (clear of the touch buttons) */);const left=it.life-it.t,go=left<(it.fast?0.75:1.5);d.classList.toggle('gone',go);const gt=it.fast?'.7s':'1.4s',pl=(Math.round(talkPool*8)/8).toString();if(d._gt!==gt)d.style.setProperty('--gt',d._gt=gt);if(d._pl!==pl)d.style.setProperty('--pl',d._pl=pl);/* (in eighths: every step sets the letters again, the page's own ease runs between them) */d.style.opacity=Math.min(1,it.t/0.3);});}
+    const bx=boxOf(d,300,60),hw=bx.w/2+12;const mmr=y-bx.h<320&&!document.body.classList.contains('rest-mm')&&!document.body.classList.contains('nohud')&&$('minimap')?boxOf($('minimap'),180,180).w+40:0;/* (nor over the mini map while it is up) */const tx=Math.max(hw,Math.min(innerWidth-hw-mmr,x)),swl=$('dhint'),top=swl&&swl.classList.contains('on')&&Math.abs(tx-innerWidth/2)<hw+48?innerHeight*0.07+boxOf(swl,96,96).h+14:12;floatAt(d,tx,Math.max(Q.touch?130:80,bx.h+top,y+talkPool*34)/* (clear of the touch buttons, whole on the screen, and under the swirl while it is up) */);const left=it.life-it.t,go=left<(it.fast?0.75:1.5);d.classList.toggle('gone',go);const gt=it.fast?'.7s':'1.4s',pl=(Math.round(talkPool*8)/8).toString();if(d._gt!==gt)d.style.setProperty('--gt',d._gt=gt);if(d._pl!==pl)d.style.setProperty('--pl',d._pl=pl);/* (in eighths: every step sets the letters again, the page's own ease runs between them) */d.style.opacity=Math.min(1,it.t/0.3);});}
 function toggleFly(){S.fly=!S.fly;window.__mikoFly=S.fly;if(S.fly){fly.pos.copy(camera.position);fly.yaw=camYaw+PI;fly.pitch=-0.25;showMode('Flying');}else showMode('Walking');}
 function dropMiko(){const x=fly.pos.x,z=fly.pos.z;teleport(x,z);}
 let timeScale=1;
@@ -969,6 +966,7 @@ function updateCamera0(dt,t){
   const cd=Math.max(0.3,CAMH.d);camPos.set(camTgt.x+dir.x*cd,camTgt.y+dir.y*cd,camTgt.z+dir.z*cd);camPos.y=Math.max(camPos.y,camFloor(camPos.x,camPos.z,camPos.y)+0.12);
   camera.position.copy(camPos);if(CAMH.lift>0.01){const f=Math.min(1,CAMH.lift/0.8)*1.6,hl=Math.hypot(dir.x,dir.z)||1;camera.lookAt(_dl.set(camTgt.x-dir.x/hl*f,camTgt.y+0.2*f,camTgt.z-dir.z/hl*f));}else camera.lookAt(camTgt);
   if(ACTL.w>0.01&&!IN){camera.getWorldDirection(_dl).multiplyScalar(3).add(camera.position).lerp(ACTL.p,0.22*ACTL.w);/* (2026-12-13: softer) */camera.lookAt(_dl);}/* (by a show a while: the gaze lifts toward it, the Beatles' roof in view) */
+  if(!IN)wishLook(dt);
   S.camPitch=camPitch;if(IN&&S.aimW>0.01&&S.aim){_dl.copy(camTgt).lerp(S.aim,S.aimW*0.6);camera.lookAt(_dl);}/* (flatact.js: looking up at something high, the paintings over the bowls, the dryer: the gaze rises to it; the camera stays put) *//* (risen over her: it looks a little ahead of her, the way she faces out from the wall) */
   camera.fov=damp(camera.fov,62+VIBE.fov-(CTL.calm?0:S.fovPush||0)/* (a find's push in: discovery.js celebrate) */+(S.fovAdd||0)/* (2026-12-24, the carnival, the owner: "if you step in, you have an effect that your fov is larger": carnfx.js, 0 outside the fair) */+(CTL.calm?0:clamp((A.dog.speed-5)/4,0,1)*8+(S.zoomK||0)*6)/* (reduce motion: no push, no widening at a gallop) */,4,dt);camera.updateProjectionMatrix();
 }
@@ -1167,9 +1165,9 @@ function tick(ts){
     const JZ={down:0.95,old:0.9,china:0.6,village:0.3,plat:0.85,multi:0.8,canal:0.7,res:0.55,east:0.55,ind:0.35,air:0.2,mount:0.3};AU.jazzZone=(JZ[z]??0.6)*(nm?1.1:0.45);
     const st=ANIM.stage;AU.jazzBoost=st?clamp(1-Math.hypot(st.cx-A.dog.pos.x,st.cz-A.dog.pos.z)/90,0,1)*0.9:0;
     AU.club=z==='village'?clamp(0.6-Math.abs(A.dog.pos.z-120)/80,0,0.6):0;const tt=ANIM.tamtams;AU.drums=tt?clamp(1-Math.hypot(tt.x-A.dog.pos.x,tt.z+14-A.dog.pos.z)/70,0,1):0;
-    AU.nearChurch=CHURCHES.find(c=>Math.hypot(A.dog.pos.x-c.x,A.dog.pos.z-c.z)<200)||null;
+    AU.nearChurch=churchNear(A.dog.pos.x,A.dog.pos.z);
     updateAudioMix(rdt);
-    for(const a of A.audioQ)sfx(a[0],a[1],a[2],a[3]);}
+    for(const a of A.audioQ)if(gate(a[0],a[1]))sfx(a[0],a[1],a[2],a[3]);}/* (2026-12-28: the scene's own sounds spaced out too, streetsound.js) */
   A.audioQ.length=0;
   pm(8);updateScan(rdt);updateZone(rdt);
   updateCull();updateSmallCull();pm(9);

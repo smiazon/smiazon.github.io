@@ -25,7 +25,7 @@ import {dog,people,sayP,talk,pedW,caleches} from './actors.js';
 import {Body,PEOPLE,seeded,FLAT,LIFE,PropSet,bake,M4,SHOWN,SPECS,STROLLER,STROLLC} from './people.js';
 import {flatLook,flatHas,FKITS,HK,flatDoor} from './chars2d.js';import {boardDesign,drawBoard} from './chalk.js';
 import {heightAt,maskAt,M,PED_ROADS,roadAt,roadRoom,zoneAt,inPlay,npcBody,npcWall,AUDIT,BIZSIGNS,STATIONS,CHURCHES} from './world.js';
-import {CLK,dow} from './daytime.js';import {paintHall} from './shopwindow.js';
+import {CLK,dow} from './daytime.js';import {heard,note} from './talk/memory.js';import {paintHall} from './shopwindow.js';
 import {Q} from './quality.js';
 import {emit as sigEmit} from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") the crowd round Miko, street by street, and the buskers at work */
 
@@ -653,8 +653,8 @@ function crewTalk(dt){chatT-=dt;
   if(chatT>0||talk.length)return;chatT=18+Math.random()*20;
   const L=D.lines;const pairs=[];for(const o of AW.values()){if(o.d>16||o.st!==WORK)continue;const i=o.i,r=D.roles[P_ROLE[i]];const RL=L[r.lk]||L[r.id]||{};const bt=RL.between;if(!Array.isArray(bt)||!bt.length)continue;
     let mate=null;for(const q of AW.values())if(q!==o&&q.st===WORK&&P_ROLE[q.i]===P_ROLE[i]&&hyp(q.x-o.x,q.z-o.z)<6){mate=q;break;}
-    if(!mate){for(const q of AW.values())if(q!==o&&q.st===WORK&&hyp(q.x-o.x,q.z-o.z)<5&&(r.inter.includes(D.roles[P_ROLE[q.i]].id))){mate=q;break;}}if(mate)pairs.push([o,mate,bt]);}
-  if(!pairs.length)return;const [a,m,bt]=pairs[Math.floor(Math.random()*pairs.length)];const ex=bt[Math.floor(Math.random()*bt.length)];if(!Array.isArray(ex))return;
+    if(!mate){for(const q of AW.values())if(q!==o&&q.st===WORK&&hyp(q.x-o.x,q.z-o.z)<5&&(r.inter.includes(D.roles[P_ROLE[q.i]].id))){mate=q;break;}}if(mate)pairs.push([o,mate,bt,bt.filter(e=>Array.isArray(e)&&!heard(e.join(' ')))]);}
+  if(!pairs.length)return;const fr=pairs.filter(p=>p[3].length);if(!fr.length&&Math.random()<0.7)return;const [a,m,bt,nw]=(fr.length?fr:pairs)[Math.floor(Math.random()*(fr.length||pairs.length))];const L2=nw.length?nw:bt,ex=L2[Math.floor(Math.random()*L2.length)];if(!Array.isArray(ex))return;note(ex.join(' '));/* (2026-12-28, the owner: "i want it to basically never repeat what someone is saying": the exchanges she hasn't heard first, kept across visits by talk/memory.js) */
   ex.slice(0,5).forEach((txt,k)=>{if(typeof txt==='string')CHAT.push({o:k%2?m:a,to:k%2?a:m,txt,t:k?0:0.1});});}
 
 // ---------------------------------------------------------------- the dev overlay (S.dev): counts, the rings, labels

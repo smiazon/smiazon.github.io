@@ -144,7 +144,7 @@ export function updateXing(dt) {
     C.stop.down = C.road && C.on && C.arm < 0.97;/* (cars stop from the moment the arm leaves the top) */
     const solid = C.road && C.arm < 0.35; if (solid !== C.down) { C.down = solid; for (const g of C.gates) if (g.col) { g.col.top = solid ? g.ct : -1e9; g.col.bottom = solid ? g.cb : -1e9 - 1; } }
     const cd = Math.hypot(C.x - cp.x, C.z - cp.z); if (cd < 420) near = true;
-    if (C.on && cd < 140) { C.bellT -= dt; if (C.bellT <= 0) { C.bellT = 0.52; sfx('xbell', C.x, C.z); } }
+    if (C.on && cd < 50 && C.lt < 8) { C.bellT -= dt; if (C.bellT <= 0) { C.bellT = 0.62; sfx('xbell', C.x, C.z); } }/* (2026-12-28, the owner: bells everywhere: it rings while the arms come down, for whoever stands near it, then the lamps do the rest) */
     const th = ARM_UP * ease(C.arm), ph = (tt * 1.05) % 1, lit = C.on;
     for (const g of C.gates) {
       /* the arm: pivot, turned across the road, lifted by th about the facing axis, stretched to the road */

@@ -61,7 +61,7 @@ export function natMask(wkTex,c){try{const t0=performance.now();const {GW,GH,MAS
 
 /* desire lines: where two paths meet at a corner, people cut it across the lawn; a worn strip from one arm to the other, bowed toward the
    corner, wherever it runs over grass */
-function desireLines(c,wk){const {GW,GH,X0,Z0,MASK,M,COB,SF}=c;const roads=(c.roads||[]).filter(r=>r.p&&r.p.length>=2&&/^(footway|path|pedestrian|cycleway|track|steps)$/.test(r.k));
+function desireLines(c,wk){const {GW,GH,X0,Z0,MASK,M,COB,SF}=c;const roads=(c.roads||[]).filter(r=>!(r.sk&&window.__paths&&window.__paths.on)&&/* (the poured paths wear no dirt line: paths.js) */r.p&&r.p.length>=2&&/^(footway|path|pedestrian|cycleway|track|steps)$/.test(r.k));
   const cellK=(x,z)=>{const i=Math.floor(x-X0),j=Math.floor(z-Z0);return i<0||j<0||i>=GW||j>=GH?-1:j*GW+i;};
   const grass=(x,z)=>{const k=cellK(x,z);return k>=0&&COB[k]===SF.GRASS&&MASK[k]!==M.ROAD&&MASK[k]!==M.BLD&&MASK[k]!==M.WATER;};
   /* the arms out of each junction: every vertex where two or more paths meet (within 1.2 m) */

@@ -4,7 +4,8 @@
 //  Every pair has the same frame shape; its colour, finish and lens pattern show
 //  the way the world looks through it (each pair = one art filter).
 // ============================================================================
-import { STYLES, setStyle, S, ALT, warmLab, warmOG, compMat, TODS } from './core.js';
+import { STYLES, setStyle, S, ALT, warmLab, warmOG, warmTen, compMat, TODS } from './core.js';
+import { TEN_LOOK } from './looks10.js';/* (2026-12-28: the New tab, the developer's) */
 import { setGlasses, dog } from './actors.js';
 import { toggleRadio } from './radio.js';
 import { TOD } from './daytime.js';
@@ -95,13 +96,14 @@ const OG_LOOK = {
   'FIVE ROSES':  { frame: 0xd0202a, lens: '#2a0608', pat: 'neon', ink: '#ff4a3a', glow: true, title: 'Five Roses' },
   'SOURCE':      { frame: 0xc8ccd4, lens: '#e8ecf4', pat: 'letters', ink: '#3a4a6a', title: 'Source' },
 };
-const lookOf = st => st.og ? (OG_LOOK[st.name.split(' ·')[0]] || LOOK.CLASSIC) : st.lab ? (LAB_LOOK[st.name.split(' ·')[0]] || LOOK.CLASSIC) : LOOK[st.name.split(' ·')[0]] || LOOK[st.name.split(' ')[0]] || LOOK.CLASSIC;
+const lookOf = st => st.ten ? (TEN_LOOK[keyOf(st)] || LOOK.CLASSIC) : st.og ? (OG_LOOK[st.name.split(' ·')[0]] || LOOK.CLASSIC) : st.lab ? (LAB_LOOK[st.name.split(' ·')[0]] || LOOK.CLASSIC) : LOOK[st.name.split(' ·')[0]] || LOOK[st.name.split(' ')[0]] || LOOK.CLASSIC;
 
 // ---------------------------------------------------------------- lens patterns (used for the 3D lenses and the menu icons)
 function paintLens(g, w, h, L, t = 0) {
   g.save(); g.fillStyle = L.lens; g.fillRect(0, 0, w, h); g.strokeStyle = L.ink; g.fillStyle = L.ink;
   const p = L.pat;
-  if (p === 'hatch') { g.lineWidth = Math.max(1, w / 40); for (let i = -h; i < w; i += w / 9) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); } for (let i = 0; i < w + h; i += w / 7) { g.globalAlpha = 0.6; g.beginPath(); g.moveTo(i, 0); g.lineTo(i - h * 0.6, h); g.stroke(); } }
+  if (L.paint) L.paint(g, w, h);/* (the New tab's paint their own) */
+  else if (p === 'hatch') { g.lineWidth = Math.max(1, w / 40); for (let i = -h; i < w; i += w / 9) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); } for (let i = 0; i < w + h; i += w / 7) { g.globalAlpha = 0.6; g.beginPath(); g.moveTo(i, 0); g.lineTo(i - h * 0.6, h); g.stroke(); } }
   else if (p === 'brush') { for (let i = 0; i < 9; i++) { g.globalAlpha = 0.35; g.lineWidth = h / 6; g.lineCap = 'round'; g.beginPath(); const y = h * (i / 8); g.moveTo(-5, y + Math.sin(i) * 4); g.quadraticCurveTo(w / 2, y - 6, w + 5, y + 5); g.stroke(); } }
   else if (p === 'stripes') { g.lineWidth = w / 10; for (let i = -h; i < w + h; i += w / 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i - h, h); g.stroke(); } g.fillStyle = '#ff4a9a'; g.globalAlpha = 0.5; g.beginPath(); g.arc(w * 0.7, h * 0.3, h * 0.2, 0, 7); g.fill(); }
   else if (p === 'scratch') { g.lineWidth = Math.max(1, w / 50); for (let i = 0; i < 14; i++) { const x = (i * 37 % 100) / 100 * w, y = (i * 53 % 100) / 100 * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w / 10, y - h / 9); g.stroke(); } }
@@ -243,12 +245,14 @@ const ATELIER = pairIx('ATELIER');
 function withFirst() { if (ATELIER < 0 || UNLOCK.has(ATELIER)) return false; for (const i of UNLOCK) if (i !== START_GLASSES && i !== ATELIER) { UNLOCK.add(ATELIER); return true; } return false; }
 if (withFirst()) MIGRATED = true;
 if (MIGRATED) saveUnlock();/* (carried over once; the old keys are left as they were) */
-const G = { open: false, sel: S.pal || 0, worn: S.pal || 0, t: 0, fresh: false, f: 0, last: [0, 0, 0] };/* f: the folder on show (0 glasses, 1 Lab, 2 OG) */
+const G = { open: false, sel: S.pal || 0, worn: S.pal || 0, t: 0, fresh: false, f: 0, last: [0, 0, 0, 0] };/* f: the folder on show (0 glasses, 1 Lab, 2 OG, 3 New) */
 const has = i => !!STYLES[i] && !STYLES[i].off && (!!STYLES[i].lab || !!STYLES[i].og || UNLOCK.has(i) || !!(window.__mikoDev && window.__mikoDev.glasses));/* (retired pairs are gone for good) */
 const VIS = ORDER_KEYS.map(pairIx).filter(i => i >= 0);/* the pairs you find, in the case's order */
-const LABS = STYLES.map((_, i) => i).filter(i => !!STYLES[i].lab);/* the Lab's experiments */
+const LABS = STYLES.map((_, i) => i).filter(i => !!STYLES[i].lab && !STYLES[i].ten);/* the Lab's experiments */
 const OGS = STYLES.map((_, i) => i).filter(i => !!STYLES[i].og);/* the first glasses, as they were */
-const FOLD = [VIS, LABS, OGS], fo = i => STYLES[i] ? (STYLES[i].og ? 2 : STYLES[i].lab ? 1 : 0) : 0;
+const TENS = STYLES.map((_, i) => i).filter(i => !!STYLES[i].ten);/* (2026-12-28: the ten new looks) */
+const FOLD = [VIS, LABS, OGS, TENS], fo = i => STYLES[i] ? (STYLES[i].ten ? 3 : STYLES[i].og ? 2 : STYLES[i].lab ? 1 : 0) : 0;
+const warmFold = f => { if (f === 1) warmLab(); if (f === 2) warmOG(); if (f === 3) warmTen(); };
 const isLab = i => fo(i) === 1, folder = i => FOLD[fo(i)];
 const saveAlt = () => { try { localStorage.setItem('miko.glassalt.v6', JSON.stringify(ALT)); } catch (e) {} };
 try { const r = migrateAltsAll(k => localStorage.getItem(k)); Object.assign(ALT, r.alt); OLDPIX = r.pix; if (r.fresh) saveAlt();/* (once: the old keys are left as they were) */ } catch (e) {}
@@ -256,7 +260,7 @@ if (!has(G.worn)) { G.worn = G.sel = START_GLASSES; }
 // the case, the radio's way (2026-11-28): one small panel, the pairs she has in a row, each with its number. A key or a tap puts one on at
 // once; the one she wears again flips its look. Nothing else stops: Miko walks (WASD, Space), the camera keeps following her
 const el = document.createElement('div'); el.id = 'specs'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Glasses');
-el.innerHTML = `<div class="gh"><div class="tabs" role="tablist"><button class="tb" data-f="0" role="tab">Glasses</button><button class="tb dv" data-f="1" role="tab">Lab</button><button class="tb dv" data-f="2" role="tab">OG</button></div><button class="x" title="close (I)" aria-label="close glasses">×</button></div>
+el.innerHTML = `<div class="gh"><div class="tabs" role="tablist"><button class="tb" data-f="0" role="tab">Glasses</button><button class="tb dv" data-f="1" role="tab">Lab</button><button class="tb dv" data-f="2" role="tab">OG</button><button class="tb dv" data-f="3" role="tab">New</button></div><button class="x" title="close (I)" aria-label="close glasses">×</button></div>
 <div class="row"></div>
 <div class="hint"></div>`;
 document.body.appendChild(el);
@@ -318,8 +322,8 @@ row.addEventListener('wheel', e => { if (G.f && Math.abs(e.deltaY) > Math.abs(e.
 const shown = () => FOLD[G.f].filter(has);
 function reveal(i) { if (!G.f || !G.open) return; const t = tiles[i]; if (!t) return; const l = t.offsetLeft - row.offsetLeft, r = l + t.offsetWidth, pad = 16;
   if (l - pad < row.scrollLeft) row.scrollLeft = l - pad; else if (r + pad > row.scrollLeft + row.clientWidth) row.scrollLeft = r + pad - row.clientWidth; }
-const fo2 = f => (+f % 3 + 3) % 3;
-function showFolder(f) { G.f = fo2(f); if (G.f === 1) warmLab(); if (G.f === 2) warmOG(); row.scrollLeft = 0; paint(); }
+const fo2 = f => (+f % 4 + 4) % 4;
+function showFolder(f) { G.f = fo2(f); warmFold(G.f); row.scrollLeft = 0; paint(); }
 const altName = i => { const L = looks[i], a = L.alts; return a && STYLES[i].alts ? a[ALT[i] || 0] : L.phase ? L.phase() : ''; };/* (a pair the clock turns: the look it is in now) */
 function paint() {
   el.classList.toggle('lab', G.f > 0); el.classList.toggle('dev', !!S.dev);
@@ -332,7 +336,7 @@ function paint() {
     b.querySelector('.k').textContent = k <= 9 ? String(k) : ''; b.classList.toggle('worn', i === G.worn); b.classList.toggle('sel', i === G.sel && i !== G.worn);
     const sm = b.querySelector('small'), a = i === G.worn ? altName(i) : ''; if (sm.textContent !== a) sm.textContent = a; });
   const n = Math.min(list.length - 1, 3), flips = list.some(i => STYLES[i].alts);
-  $('.hint').innerHTML = (n > 0 ? [...Array(n + 1).keys()].slice(1).map(d => `<kbd>${d}</kbd>`).join('') + ' wear' : '') + (flips ? ' <kbd>⇧</kbd><kbd>P</kbd> look' : '') + ' <kbd>I</kbd> close' + (S.dev ? ` <kbd>Tab</kbd> ${['lab', 'og', 'glasses'][G.f]}` : '')
+  $('.hint').innerHTML = (n > 0 ? [...Array(n + 1).keys()].slice(1).map(d => `<kbd>${d}</kbd>`).join('') + ' wear' : '') + (flips ? ' <kbd>⇧</kbd><kbd>P</kbd> look' : '') + ' <kbd>I</kbd> close' + (S.dev ? ` <kbd>Tab</kbd> ${['lab', 'og', 'new', 'glasses'][G.f]}` : '')
 ;/* (round 5: flying is no pair's now: the menu's keys say it) */
   if (G.open) reveal(G.worn);
   const W = looks[G.worn]; const wt = W.none ? (G.fresh ? 'New glasses' : '') : (W.title || '');/* (bare eyes: only a new pair waiting shows it) */ chip.innerHTML = wt; chip.classList.toggle('on', !G.open && !!(wt || G.fresh));/* (bare eyes: no chip at all) */ chip.classList.toggle('new', G.fresh);
@@ -341,6 +345,7 @@ function paint() {
 export function wear(i, quiet) {
   const n = STYLES.length; i = ((i % n) + n) % n; if (!has(i)) { if (!quiet) return null; i = START_GLASSES; }
   if (i === G.worn && !quiet && STYLES[i].alts) return flipGlasses();/* the same pair again: its other look */
+  if (STYLES[i].chance && i !== G.worn) ALT[i] = Math.floor(Math.random() * STYLES[i].alts);/* (One colour: whichever comes) */
   G.worn = i; G.sel = i; S.pal = i;/* (round 5: flying is its own reward, every place found: explore.js sets S.canFly, not the pair worn) */
   document.documentElement.dataset.skin = skinOf(i); dispatchEvent(new Event('miko-skin'));
   const name = setStyle(i); try { localStorage.setItem('miko.style', i); } catch (e) {}
@@ -359,7 +364,7 @@ export function advanceSeason() { const i = STYLES.findIndex(s => s.vibe === 'sn
 /* open or close: no pointer release, no camera move (the owner: pressing I never moves the camera) */
 export function toggleSpecs(v) {
   const was = G.open; G.open = v === undefined ? !G.open : v; el.classList.toggle('open', G.open);
-  if (G.open) { toggleRadio(false); G.fresh = false; if (!was) G.ring = -1;/* (opened: the pen circles the pair worn again) */ G.f = fo(G.worn); if (G.f === 1) warmLab(); if (G.f === 2) warmOG(); G.sel = G.worn; if (!was) G.w0 = G.worn; }
+  if (G.open) { toggleRadio(false); G.fresh = false; if (!was) G.ring = -1;/* (opened: the pen circles the pair worn again) */ G.f = fo(G.worn); warmFold(G.f); G.sel = G.worn; if (!was) G.w0 = G.worn; }
   else if (was && G.w0 !== undefined && G.w0 !== G.worn) ev('case-swap', { owned: UNLOCK.size });/* (2026-12-13, the owner: learn-by-doing tips) the third swap through the case: P does it on the go (tips.js) */
   paint(); return G.open;
 }
@@ -403,7 +408,7 @@ addEventListener('keydown', e => {
   if (!G.open) return;
   const eat = () => { e.preventDefault(); e.stopImmediatePropagation(); }, dg = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
   if (e.code === 'Escape') { toggleSpecs(false); eat(); }
-  else if (e.code === 'Tab') { if (S.dev) showFolder(G.f + (e.shiftKey ? 2 : 1)); eat(); }/* (glasses, Lab, OG, round again) */
+  else if (e.code === 'Tab') { if (S.dev) showFolder(G.f + (e.shiftKey ? -1 : 1)); eat(); }/* (glasses, Lab, OG, New, round again) */
   else if (dg) { const i = shown()[+dg[1]]; if (i !== undefined && !e.repeat) wear(i); eat(); }
   else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { const d = e.code === 'ArrowLeft' ? -1 : 1; wear(fo(G.worn) === G.f ? nextGlasses(d) : shown()[0]); eat(); }/* (from another folder, the first step puts on the first of this one) */
   else if (e.code === 'Enter' || e.code === 'NumpadEnter') { if (!e.repeat) wear(G.worn); eat(); }

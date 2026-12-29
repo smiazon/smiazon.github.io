@@ -21,6 +21,7 @@
 //    head (joints, drawBody2, headPrimsN), faces.js for the faces; the light turns round them (FS_LIT) and each has a soft shadow of its own shape lying behind it (FlatSet, SHD).
 // ============================================================================
 import {THREE,scene,camera,FLATU,renderer,S,VIBE,SUNM,world} from './core.js';
+import {FS_GREY,RM_GREY} from './whiteshade.js';
 import {Q} from './quality.js';
 import {FAIRLIT,FAIRGL} from './carnlights.js';
 import {RMU,RMGL} from './roomclip.js';
@@ -1608,8 +1609,7 @@ if(uMode.z>0.5&&uNcF>0.5){float mI=smoothstep(0.3,0.7,W2.z/qs),sm=W0.x/qs,hw=fwi
     if(fS>0.01&&k>0.01)mI=max(mI,faceS(pp,th,vM.w,px,vE)*fS*k);
     mI=max(mI,(1.-smoothstep(0.6,1.6,abs(sm-0.5)/max(hw,1e-3)))*step(0.02,hw)*(fN+fS)*0.85);}/* (the hair's edge on the face, a pen line) */
 #endif
-
-  diffuseColor.rgb=vec3(1.,0.,mI);}
+${FS_GREY}  diffuseColor.rgb=vec3(1.,0.,mI);}
 if(mem&&uMode.z>0.5)diffuseColor.rgb=vec3(1.,0.06+0.3*mod(floor(vM.x/16.0+0.01),16.0)/15.0,uNcF>0.5?diffuseColor.b:0.);/* (2026-12-12: a memory's strength in the green, 0.06..0.36, under the 3D white's) */
 #else
 ${FS_RIM}float ms=vM.y<0.?-1.:1.,lLs=dot(rimR-rimL,vec3(0.3,0.55,0.15))/(dot(rimR+rimL,vec3(0.3,0.55,0.15))+0.1);/* (which side of the picture the light is on: 1 the right, -1 the left) */
@@ -1730,7 +1730,7 @@ function flatMat(T,mask,old=OLD){const m=mask?new THREE.MeshBasicMaterial({color
     let fs=sh.fragmentShader.replace('#include <color_fragment>',FS_COL);
     if(!mask){sh.uniforms.uFF=SUNM.ff;fs='uniform float uFF;\n'+fs.replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing','(gl_FrontFacing||uFF>0.5)'))/* (2026-12-24, Step 2 realism, the owner: "keep the upgraded progress but make it even better") a body drawn mirrored, facing the other way, is wound the other way round: the card took it for the back of the picture, turned its normal about and lit it from behind. Every side is the front now (uFF: 1 in Human vision, reallight.js; S.noSunMap: 0, as it was) */.replace('#include <opaque_fragment>',FS_OUT+'#include <opaque_fragment>');
       /* (2026-12-24, the carnival) they stand in the light of the fair's bulbs (carnlights.js) */Object.assign(sh.uniforms,FAIRLIT,RMU);sh.vertexShader='varying vec3 vFair;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvFair=(modelMatrix*vec4(transformed,1.0)).xyz;');fs=FAIRGL.pars+RMGL.pars+fs.replace('#include <emissivemap_fragment>',FAIRGL.add).replace('#include <emissivemap_fragment>',RMGL.flat);/* (and in the shops' rooms: rooms.js) */}
-    if(!mask){/* (in a shop's room they mark themselves in the picture's spare alpha: 1 a figure, down to a half its ink, by the same rule as the mask's) */const a=FS_COL.indexOf('if(uMode.z>0.5&&uNcF>0.5){'),b=FS_COL.indexOf('if(mem&&uMode.z>0.5)');fs=fs.replace(FS_COL,()=>FS_COL+'\nfloat rmA=1.;\n'+FS_COL.slice(a,b).replace('if(uMode.z>0.5&&','if(uRmOn>0.5&&uMode.z>0.5&&').replace('diffuseColor.rgb=vec3(1.,0.,mI);','rmA=1.-0.5*mI;')+'\n').replace('#include <dithering_fragment>','#include <dithering_fragment>\nif(uRmOn>0.5)gl_FragColor.a=rmA;');}
+    if(!mask){/* (in a shop's room they mark themselves in the picture's spare alpha: 1 a figure, down to a half its ink, by the same rule as the mask's) */const a=FS_COL.indexOf('if(uMode.z>0.5&&uNcF>0.5){'),b=FS_COL.indexOf('if(mem&&uMode.z>0.5)');fs=fs.replace(FS_COL,()=>FS_COL+'\nfloat rmA=1.;\n'+FS_COL.slice(a,b).replace('if(uMode.z>0.5&&','if(uRmOn>0.5&&uMode.z>0.5&&').replace('diffuseColor.rgb=vec3(1.,0.,mI);',RM_GREY)+'\n').replace('#include <dithering_fragment>','#include <dithering_fragment>\nif(uRmOn>0.5)gl_FragColor.a=rmA;');}
     sh.fragmentShader=FS_PARS+'\n'+fs;};
   m.customProgramCacheKey=()=>'flat2i'+FVH+(mask?'m':'')+(old?'o':'');return m;}
 /* ---- the shadows (2026-12-27, the owner: "clever little details that are huge ... like shadows being the same as the character but clearly behind and if i spin my camera it will match my camera and stay behind the
@@ -1784,18 +1784,19 @@ export function maskFresh(r,m){const p=r.properties.get(m);if(p)p.uniformsList=n
     const c=m.clone();c.defines={...m.defines};c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;if(u._mo)u._mo.dispose();c.userData={_mf:md,_mt:now+4000,_mf0:1,_mo:m};u._mo=null;return c;}
   return m;}/* (2026-12-21, the owner: "make the people and animals white in the nuit claire filter": should the stale state above come back (people and animals not white, Miko white), the material is also flagged every 4 s, so it heals itself within seconds; the program is cached, so this is only a lookup) */
 export let FSET=null;
-/* ---- the two sets of characters (2026-12-28, pixel2d.js): FSET is whichever is on show. PIX.on: the pixel one; PIX.want: asked for (it comes once the town's own pictures are done and its sheet is in); setPixel(on) switches while playing:
+/* ---- the three sets of characters (2026-12-28, pixel2d.js, felt2d.js): FSET is whichever is on show. PIX.on: the pixel one or the felt pen, which share it; PIX.want: the one asked for (it comes once the town's own pictures are done and the sheet is in); PIX.is: the one on show; setPeople(id) switches while playing:
    everybody drawn at that moment is moved over where they stand, the same body, clip, clothes and look */
-export const PIX={on:false,want:false,ready:false,busy:null,err:null,ms:0};let F_OWN=null,PXM=null;
+export const PIX={on:false,want:'drawn',is:'drawn',ready:false,busy:null,err:null,ms:0};let F_OWN=null,PXM=null,MKF=null;/* (MKF: Miko in the felt pen set, mikofelt.js) */
 const pixLoad=()=>PIX.busy||(PIX.busy=(async()=>{while(!F2.pass2)await new Promise(r=>setTimeout(r,250));const t0=performance.now();
   const M=await import('./pixel2d.js'),[V,b]=await Promise.all([import('./chars2d.js?pix'),M.load('assets/pixel/p'+(Q.low||renderer.capabilities.maxTextureSize<8192?64:128)+'.bin')]);
   const X=V.pixTables(ARM,IKT,FALL);X.JOBS.length=0;Object.assign(X,{SHU,ET,NCF});await M.make(X,b,b.table,maskFresh,F_OWN.grp);PXM=M;PIX.ready=true;PIX.ms=performance.now()-t0;console.info('[pixel2d] the pixel characters are in,',Math.round(PIX.ms),'ms');})().catch(e=>{PIX.err=String(e&&e.stack||e);PIX.busy=null;console.error('[pixel2d]',e);throw e;}));
 function pixSwap(on){const to=on?PXM.set():F_OWN,from=FSET;if(to===from)return;const L=from.own.slice(0,from.n);from.n=0;from.own.length=0;from.count();FSET=to;PIX.on=on;
   for(const b of L){b.slot=to.alloc(b);b._pd=0;b._q=b._f=b._v=b._m=b._vh=b._mh=undefined;if(b.slot>=0&&b.px!==undefined)flatPut(b,b.px,b.py,b.pz,b.yaw||0,b.pp||0,b.pr||0);}to.dirty=true;to.count();}
-export async function setPixel(on){PIX.want=!!on;if(!PIX.want){if(PIX.on)pixSwap(false);return true;}try{await pixLoad();}catch(e){return false;}if(PIX.want&&!PIX.on)pixSwap(true);return PIX.on;}
-/* the setting (Settings, Picture, Characters; the . key): kept in miko.people, on this device */
-export const PEOPLE_SETTING={id:'people',name:'Characters',key:'.',vals:['drawn','pixel'],lab:v=>v==='pixel'?'Pixel':'Drawn',get:()=>PIX.want?'pixel':'drawn',set:v=>{setPixel(v==='pixel');try{localStorage.setItem('miko.people',v);}catch(_){}}};
-if(!PXI)try{PIX.want=localStorage.getItem('miko.people')==='pixel'||/[?&]people=pixel/.test(location.search);}catch(_){}
+const SETS={drawn:'Drawn',pixel:'Pixel',felt:'Felt pen'},setOf=v=>Object.hasOwn(SETS,v)?v:'drawn';/* (a set that is no more, kept from before: the drawn one) */
+export async function setPeople(id){id=PIX.want=setOf(id);if(id!=='drawn'){try{await pixLoad();}catch(e){return false;}if(PIX.want!==id)return false;/* (another was asked for meanwhile) */PXM.look(id==='felt'?1:0);if(id==='felt'&&!MKF)MKF=await import('./mikofelt.js').catch(e=>{console.error('[mikofelt]',e);return null;});if(PIX.want!==id)return false;}if(PIX.on!==(id!=='drawn'))pixSwap(id!=='drawn');PIX.is=id;return true;}
+/* the setting (Settings, Picture, Characters; the . key goes to the next one): kept in miko.people, on this device */
+export const PEOPLE_SETTING={id:'people',name:'Characters',key:'.',vals:Object.keys(SETS),lab:v=>SETS[setOf(v)],get:()=>PIX.want,set:v=>{setPeople(v);try{localStorage.setItem('miko.people',setOf(v));}catch(_){}}};
+if(!PXI)try{PIX.want=setOf((/[?&]people=(\w+)/.exec(location.search)||[])[1]||localStorage.getItem('miko.people'));}catch(_){}
 
 // ---------------------------------------------------------------- per body: its look (body, head, palette), placing it each frame
 const hh=v=>{let x=(v|0)^0x9e3779b9;x=Math.imul(x^(x>>>16),0x85ebca6b);x=Math.imul(x^(x>>>13),0xc2b2ae35);return ((x^(x>>>16))>>>0)/4294967296;};
@@ -2054,7 +2055,7 @@ const HWR_=()=>HWR;
 export function flatWrist(b,k,out,o){const K=b.h.kit,i=b.slot,PX=PIX.on,HWR=PX?PXM.ctx().HWR:HWR_();if(!FSET||!K.human||!HWR||i===undefined||i<0||b._v===undefined)return false;const q=b._q||frameOf(K,b.c,b.t)[0],w=(q.s+(b._f||0))*12+k*3,A=FSET.A,X=A.iX.array,s=A.iP.array[i*4+3],mir=X[i*4+3]>=4&&Math.floor(X[i*4+3]/4+0.01)%2?-1:1,ws=X[i*4+1]*mir,ca=cs(b._v*PI/4),sa=sn(b._v*PI/4);
   const px=(HWR[w]*0.9+HWR[w+6]*0.1),py=(HWR[w+1]*0.9+HWR[w+7]*0.1),pz=(HWR[w+2]*0.9+HWR[w+8]*0.1),c=cs(X[i*4]),t=sn(X[i*4]);const u=(px*ca-pz*sa)*ws,ue=(HWR[w+6]*ca-HWR[w+8]*sa)*ws,x=u*c+py*t,y=-u*t+py*c,ex=ue*c+HWR[w+7]*t,ey=-ue*t+HWR[w+7]*c;
   const cp=EYE||camera.position,dx=cp.x-b.px,dz=cp.z-b.pz,l=Math.hypot(dx,dz)||1;out.set(b.px+dz/l*x*s,b.py+y*s,b.pz-dx/l*x*s);o.ang=Math.atan2(y-ey,x-ex);const zz=px*sa+pz*ca;o.vis=(OLD||PX?(zz<-0.03&&Math.abs(u)<0.17&&py>0.7&&py<1.5)||(zz<0.06&&Math.abs(u)<0.21&&py>=1.45&&py<1.98):(zz<-0.03&&Math.abs(u)<0.13&&py>0.66&&py<1.12)||(zz<0.06&&Math.abs(u)<0.28&&py>=1.16&&py<1.76))?0:1;/* (behind the body, behind the head) */return true;}
-export function flatFlush(){if(FSET){FSET.flush();if(!OLD){const w=FLATU.uMode.value.x,d=S.dayK??1;SHU.value.x=S.indoor?0.42:0.6;SHU.value.y=S.noShade?0:(S.indoor?0.42:0.46+0.32*d)*(w>1.5?0:w>0.5?0.6:1);FSET.count();}if(PIX.on)PXM.flush(DOGP);}/* (weaker at night, short and faint indoors, fainter still under the white looks; S.noShade: none) */ET.value=(performance.now()/1000)%3600;const A=window.__miko&&window.__miko.A;DOGP=A&&A.dog?A.dog.pos:null;}
+export function flatFlush(){if(FSET){FSET.flush();if(!OLD){const w=FLATU.uMode.value.x,d=S.dayK??1;SHU.value.x=S.indoor?0.42:0.6;SHU.value.y=S.noShade?0:(S.indoor?0.42:0.46+0.32*d)*(w>1.5?0:w>0.5?0.6:1);FSET.count();}if(PIX.on)PXM.flush(DOGP);}if(MKF)MKF.tick(PIX.is==='felt');/* (weaker at night, short and faint indoors, fainter still under the white looks; S.noShade: none) */ET.value=(performance.now()/1000)%3600;const A=window.__miko&&window.__miko.A;DOGP=A&&A.dog?A.dog.pos:null;}
 
 // ---------------------------------------------------------------- build: once, after the world is up
 let BUILD=null;
@@ -2076,7 +2077,7 @@ export function buildFlat(arm,ikt,fall){if(BUILD)return BUILD;ARM=arm;IKT=ikt;FA
     F2.ms=performance.now()-t0;console.info('[chars2d]',J0.length,'cells now,',J1.length,'after,',Object.keys(FKITS).length,'kits, fit',fit.toFixed(2),Math.round(F2.ms),'ms');
     /* the second pass, a slice at a time between frames */
     setTimeout(async()=>{try{const t1=performance.now();await new Promise(r=>setTimeout(r,1500));const ts=performance.now(),y1=await drawAll(J1,T0,T1,y0,fit);
-      const a=upRows(tex[0],T0,y0,y1),b=upRows(tex[1],T1,y0,y1);JOBS.length=0;F2.pass2=true;for(const o of FSET.own)if(o)o._pd=0;if(PIX.want)setPixel(true);F2.ms2=performance.now()-ts;F2.rows=[y0,y1];
+      const a=upRows(tex[0],T0,y0,y1),b=upRows(tex[1],T1,y0,y1);JOBS.length=0;F2.pass2=true;for(const o of FSET.own)if(o)o._pd=0;if(PIX.want!=='drawn')setPeople(PIX.want);F2.ms2=performance.now()-ts;F2.rows=[y0,y1];
       if(!dbg){if(a&&b)for(const t of tex)t.image.data=null;else for(const t of tex)t.onUpdate=()=>{t.image.data=null;};}
       console.info('[chars2d] second pass',J1.length,'cells',Math.round(F2.ms2),'ms, rows',y0,y1,'of',AH);}catch(e){console.error('[chars2d] second pass failed',e);}},0);}
     catch(e){F2.err=String(e&&e.stack||e);console.error('[chars2d] build failed',e);}return F2.ready;})();}

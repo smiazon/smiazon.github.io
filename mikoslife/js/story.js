@@ -20,12 +20,15 @@ import { STATS, saveProgress } from './progress.js';
 import { exploreProgress } from './explore.js';
 import { UNLOCK, START, pairForFind } from './glasses.js';
 import { setObjective, clearObjective, NAV } from './nav.js';
+import { couchArt, hasMitten } from './questend.js';/* (2026-12-28: the blue mitten, the ninth drawing, the sketchbook on the Story page) */
+import { open as openBook } from './questbook.js';
 import { MEMORIES, TOGETHER, ENDING, CHAPTERS } from './memories.js';
 import { ghost, ghostAt, ghostOff } from './mikoghost.js'; import { takePolaroid } from './polaroids.js'; import * as THM from './theme.js';/* (2026-12-26: the three of them, the polaroid, the theme at the door) */
 import { tip, learn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) */
 import { cineStart, cineHold, cineFlash } from './memcine.js';/* (2026-12-13, the owner: the memory as a film, flowing into the tour) */
 import { LORE } from './discovery.js'; import { camClear, camColAt } from './camcol.js';
 import { walkHome, HW } from './walkhome.js';/* (2026-12-25: the city signals her back, the ribbon, the door) */
+import { hallLight } from './flatlights.js';
 import { step as homeStep } from './homelife.js';/* (2026-12-13, the owner: home life after the ending) */
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
@@ -46,7 +49,8 @@ body.storyend #stline{bottom:calc(13vh + 10px)}
 #stch .n{font:italic 400 min(8vw,44px)/1.1 var(--mk-serif,Georgia,serif);margin:10px 0 8px;filter:url(#mkwob)}
 #stch .g{font:600 10px/1.5 var(--mk-caps,'Josefin Sans',sans-serif);letter-spacing:.2em;text-transform:uppercase;color:rgba(247,244,236,.8)}
 body.discovering #stch,body.pausemenu #stch,body.storyend #stch,body.dfilm #stch,body.incredits #stch{opacity:0!important}
-body.storyend>*:not(#c):not(#storyend):not(#stline):not(svg):not(script):not(style){opacity:0!important;pointer-events:none!important;transition:opacity .4s}
+body.storyend>*:not(#c):not(#storyend):not(#stline):not(svg):not(script):not(style):not(#qart){opacity:0!important;pointer-events:none!important;transition:opacity .4s}
+body.storyend #qart{z-index:46}
 #storyend{position:fixed;inset:0;z-index:45;pointer-events:none;display:none}#storyend.on{display:block}
 #storyend .lb{position:absolute;left:0;right:0;height:13vh;background:#000;transition:transform .8s cubic-bezier(.3,.8,.3,1)}#storyend .lb.t{top:0;transform:translateY(-100%)}#storyend .lb.b{bottom:0;transform:translateY(100%)}
 #storyend.in .lb{transform:none}
@@ -206,9 +210,12 @@ const yawL = (u, v, du, dv) => { const a = W(u, 0, v), b = W(u + du, 0, v + dv);
 /* (2026-12-13, the owner: "they both are sorta choppy and like are overlapping") one after the other through the door, side by side in the hall, never in
    line from the lens. On the couch Mark sits at the doorway end; Emily lies along it under a blanket, feet toward him, head up on the far arm; Miko's
    place between them (emily: her feet [u, v, height of her middle there]; mikoIn: where she creeps up from) */
-const SP = { mikoHall: [3.12, 1.55], emIn: [[2.7, -1.5], [2.62, 1.12]], mkIn: [[3.02, -1.9], [3.36, 0.42]], mark: [6.4, 7.5], emily: [6.42, 8.2, 0.6], mikoFloor: [5.92, 8.05], mikoIn: [6.18, 7.74], mikoSeat: [6.34, 0.52, 7.86],
-  camA: [2.75, 1.1, 3.7, 2.92, 0.9, 0.0], camB: [4.0, 1.5, 8.45, 6.5, 0.64, 8.45] };
+const SP = { mikoHall: [3.12, 1.55], emIn: [[2.7, -1.5], [2.62, 1.12]], mkIn: [[3.02, -1.9], [3.36, 0.42]], mark: [6.4, 7.5], emily: [6.42, 8.2, 0.6], mikoFloor: [5.92, 8.05], mikoIn: [6.18, 7.74], mikoSeat: [6.27, 0.52, 7.93],
+  camA: [2.75, 1.1, 3.7, 2.92, 0.9, 0.0], camB: [4.0, 1.95, 8.25, 6.4, 0.68, 8.17] };/* (2026-12-28: higher and nearer. From 1.5 m the teddy on the table hid Miko on the floor) */
 const T_DOOR = 7.4, T_LINE = 8.6, DL = 2.7;
+/* (2026-12-28) with the mitten found: what is left of it is seen, once Miko is on her way up between them */
+const MIT_LINES = [['Emily', 'Is that my mitten?'], ['Mark', 'It was']];
+const couchLines = () => { const L = ENDING.couch; return hasMitten() ? [...L.slice(0, -1), ...MIT_LINES, L[L.length - 1]] : L; };
 export function startEnding(o = {}) {
   if (END.on || !APT.group || !APT.toLocal || !S.indoor || !peopleReady() || !person('Mark') || !person('Emily')) return false;
   Object.assign(END, { on: true, t: -0.7, replay: !!o.replay, after: false, skip: -1, climbed: false, crept: false, crawlK: 0, sideK: 0, ph: 'black', said: -1, cr: -1 }); for (const k in P) if (P[k]) { P[k]._yw = undefined; P[k].pull = 0; P[k].mood = undefined; P[k].lookAt = null; }
@@ -219,8 +226,8 @@ export function startEnding(o = {}) {
 function endCam(cam) { const c = END.cam; if (!c) return; const k = END.ph === 'couch' ? ease(clamp((END.t - T_DOOR) / 26, 0, 1)) : ease(clamp(END.t / T_DOOR, 0, 1));
   const p = W(c[0] + (END.ph === 'couch' ? 0.35 * k : 0.12 * k), c[1] - (END.ph === 'couch' ? 0.08 * k : 0), c[2]), l = W(c[3], c[4], c[5]);
   if (END.ph === 'couch') { const want = END.climbed && !END.crept ? 1 : 0; END.sideK = (END.sideK || 0) + (want - (END.sideK || 0)) * 0.035; const k2 = END.sideK * END.sideK * (3 - 2 * END.sideK);
-    if (k2 > 0.001) { p.lerp(W(5.3, 1.1, 8.9), k2); l.lerp(W(6.35, 0.56, 7.86), k2); } }/* (2026-12-13, the owner: her slow creep seen from the side, then back to all three) */
-  cam.position.copy(p); cam.lookAt(l); cam.fov = innerWidth < innerHeight ? 64 : 50; if (END.ph === 'couch') { const hw = 1.55 - 0.85 * (END.sideK || 0), dd = Math.hypot(p.x - l.x, p.z - l.z) || 2; cam.fov = Math.min(84, Math.max(cam.fov, 2 * Math.atan(hw / dd / Math.max(0.3, innerWidth / innerHeight)) * 180 / Math.PI)); }/* (all three in: Mark, Miko, Emily's head on the arm) *//* (a tall window: wider, so both of them stay in) */ cam.near = 0.05; cam.updateProjectionMatrix(); }
+    if (k2 > 0.001) { p.lerp(W(5.3, 1.1, 8.9), k2); l.lerp(W(6.35, 0.72, 7.86), k2); } }/* (2026-12-13, the owner: her slow creep seen from the side, then back to all three) */
+  cam.position.copy(p); cam.lookAt(l); cam.fov = innerWidth < innerHeight ? 64 : 50; if (END.ph === 'couch') { const hw = 1.85 - 0.45 * (END.sideK || 0), dd = Math.hypot(p.x - l.x, p.z - l.z) || 2; cam.fov = Math.min(84, Math.max(cam.fov, 2 * Math.atan(hw / dd / Math.max(0.3, innerWidth / innerHeight)) * 180 / Math.PI)); }/* (all three in: Mark, Miko, Emily's head on the arm) *//* (a tall window: wider, so both of them stay in) */ cam.near = 0.05; cam.updateProjectionMatrix(); }
 function placeMiko(u, v, fu, fv, y = 0) { const p = W(u, y, v); dog.mv = null; dog.pos.set(p.x, p.y + 0.02, p.z); dog.vy = 0; dog.speed = 0; dog.yaw = yawL(u, v, fu - u, fv - v); }
 function veil(a) { endEl.querySelector('.veil').style.opacity = a.toFixed(3); }
 function endStep(dt) {
@@ -238,11 +245,13 @@ function endStep(dt) {
       const want = t < t0 || f < 0.97 ? yawL(u, v, z[0] - a[0], z[1] - a[1]) : yawL(u, v, SP.mikoHall[0] - u, SP.mikoHall[1] - v); b._yw = b._yw === undefined || t < t0 ? want : b._yw + Math.atan2(Math.sin(want - b._yw), Math.cos(want - b._yw)) * Math.min(1, dt * 5);
       b.lookAt = f > 0.5 ? dog.pos : null; put(b, moving ? 'walk' : t < t0 ? 'idle' : endClip, dt, moving ? vel / st : 1, p.x, p.y, p.z, b._yw); };
     walk(P.Emily, SP.emIn, 1.1, 0.95, t > 4.4 && t < 6.2 ? 'wave' : 'idle'); walk(P.Mark, SP.mkIn, 2.3, 0.9, t > 5.6 ? 'stretch' : 'idle');
+    if (crossed(2.9)) END.hall = hallLight(true);/* (2026-12-28: Emily finds the switch by the door as she comes in: the hall was near black at night) */
     if (crossed(4.3)) say(ENDING.door, ENDING.door2 ? 1650 : 2600); if (ENDING.door2 && crossed(6.0)) say(ENDING.door2, 1500);/* (2026-12-13, the owner: both greet her) */
-    if (t >= T_DOOR) {/* the couch: they're sitting, Miko on the floor in front, looking up at them */END.ph = 'couch'; END.cam = SP.camB; S.doorWant = false; hush(); THM.soft();/* (under their voices) */ placeMiko(SP.mikoFloor[0], SP.mikoFloor[1], 6.5, 8.15); }
+    if (t >= T_DOOR) {/* the couch: they're sitting, Miko on the floor in front, looking up at them */END.ph = 'couch'; END.cam = SP.camB; S.doorWant = false; hallBack(); hush(); THM.soft();/* (under their voices) */ placeMiko(SP.mikoFloor[0], SP.mikoFloor[1], 6.5, 8.15); }
     return; }
   if (END.ph === 'couch') {
-    const L = ENDING.couch, i = Math.floor((t - T_LINE) / DL), cl = ENDING.climb ?? 5, tEnd = T_LINE + L.length * DL + 1.2;
+    const L = couchLines(), i = Math.floor((t - T_LINE) / DL), cl = ENDING.climb ?? 5, tArt = T_LINE + L.length * DL + 0.6, art = hasMitten() ? 9.4 : 0, tEnd = T_LINE + L.length * DL + 1.2 + art;
+    if (art && crossed(tArt)) couchArt();/* (the drawing over the three of them, then the cards) */
     if (t < T_DOOR + 0.8) veil(1 - (t - T_DOOR) / 0.8); else if (END.cr < 0) veil(0);
     if (i >= 0 && i < L.length && i !== END.said) { END.said = i; say(L[i], DL * 1000 - 250); }
     /* Miko: (2026-12-13, the owner: "miko should SLOWLY crawl in the middle") from the line before the climb line, belly low: a slow creep to the seat, a
@@ -280,7 +289,7 @@ function blanket(on) { if (!on) { if (BLK) BLK.visible = false; return; } if (!A
     /* (2026-12-13, the owner: "make the blanket softer") a puffy knit over her: across the seat a rounded edge, the front spilling over the seat's
        edge in soft folds, puffed over her legs and hips, the ends rounded down onto the cushion, the near corner flopped toward Miko; smooth
        normals, knit ribs in the vertex colour, a light fuzzy rim in the shader */
-    const e = SP.emily, v0 = e[1] - 0.24, v1 = e[1] + 0.72, NV = 46, NU = 22, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const e = SP.emily, v0 = e[1] - 0.08/* (2026-12-28: was 0.24; the room between them is Miko's, the blanket is drawn 32 cm nearer and hid her asleep) */, v1 = e[1] + 0.72, NV = 46, NU = 22, sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const pos = [], col = [], idx = [], c0 = new THREE.Color(0x56769f), c1 = new THREE.Color(0x46628a), c2 = new THREE.Color(0xf0e4cc);
     for (let i = 0; i <= NV; i++) { const a = i / NV, v = v0 + (v1 - v0) * a, tp = sm(0, 0.22, a) * sm(0, 0.14, 1 - a), flop = 1 - sm(0, 0.2, a),
         bump = (0.11 + 0.09 * sm(0.3, 0.95, a) + 0.03 * Math.exp(-(((a - 0.3) / 0.08) ** 2))) * tp;
@@ -305,7 +314,9 @@ function creep() { const f = SP.mikoFloor, n = SP.mikoIn, s = SP.mikoSeat, at = 
     moveToPose(p2.x, p2.y, p2.z, Y(n[0], n[1], 1, 0.75), { d: 1.2, done: () => { if (!END.on) return; END.crawlK = 1;
       moveToPose(p3.x, p3.y, p3.z, Y(n[0], n[1], s[0] - n[0], s[2] - n[1]), { d: 3.8, noArc: true, done: () => { if (!END.on) return; END.crawlK = 0.4;
         moveToPose(p3.x, p3.y, p3.z, Y(s[0], s[2], -1, 0.35), { d: 1.3, noArc: true, done: () => { END.crept = true; dog.crawl = 0; } }); } }); } }); } }); }
-function endFinish() {
+/* the hall as it was */
+function hallBack() { if (END.hall === false) hallLight(false); END.hall = null; }
+function endFinish() { hallBack();
   if (!END.on) return; END.on = false; if (THM.themeOn()) THM.resolve(); hush(); holdUp(); S.doorWant = undefined; if (S.camOverride === endCam) S.camOverride = null; S.keyGate = null; S.cine = false;
   B.remove('storyend'); endEl.classList.remove('in'); const cr = endEl.querySelector('.cr'); cr.classList.remove('on'); delete cr.dataset.k; veil(0); setTimeout(() => { if (!END.on) endEl.classList.remove('on'); }, 900);
   if (!END.climbed || !END.crept) { const s = SP.mikoSeat; placeMiko(s[0], s[2], s[0] - 1, s[2], s[1]); END.climbed = END.crept = true; }/* (skipped: she's up there anyway) */
@@ -344,7 +355,8 @@ export const STORY_VIEW = { title: 'Story', sub: () => '',
   html: () => { const pr = exploreProgress(), n = chapterNow(), seen = !!story().end, gl = [...UNLOCK].filter(i => i !== START).length;
     return `<div class="stats"><div><b>${pr.found}<small>/${pr.total}</small></b><span>places</span></div><div><b>${gl}<small>/${pairTotal()}</small></b><span>glasses</span></div><div><b>${seen ? 'Seen' : 'Not yet'}</b><span>ending</span></div></div>`
       + `<h3>Chapters</h3><div class="plist">${CHAPTERS.map(c => { const done = n > c.n, now = n === c.n; return `<div class="pl ${done || now ? 'f' : ''}"><div class="no">${c.n}</div><div><div class="nm">${esc(c.name)}</div><div class="ds">${esc(c.goal)}</div><div class="gl">${done ? 'Done' : now ? 'Now' : ''}</div></div></div>`; }).join('')}</div>`
+      + `<h3>Sketchbook</h3><div class="sets"><button class="set" data-nav data-book><span class="nm">Open the sketchbook</span></button></div>`
       + (seen ? `<h3>The end</h3><div class="sets"><button class="set" data-nav data-replay><span class="nm">Watch the ending</span></button></div>` : ''); },
-  init: (body, close) => { const b = body.querySelector('[data-replay]'); if (b) b.onclick = () => { if (close) close(); setTimeout(replayEnding, 350); }; } };
+  init: (body, close) => { const b = body.querySelector('[data-replay]'); if (b) b.onclick = () => { if (close) close(); setTimeout(replayEnding, 350); }; const k = body.querySelector('[data-book]'); if (k) k.onclick = () => { if (close) close(); setTimeout(() => openBook(), 350); }; } };
 
 window.__mikoStory = { MEM, END, P, story, playMemory, startEnding, replayEnding, chapterNow, chapterCard, MEMORIES, ENDING, SP };/* (tests) */

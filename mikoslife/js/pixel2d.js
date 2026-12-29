@@ -6,12 +6,13 @@
 //  How: chars2d.js is loaded a second time (?pix) for its tables on longer bones; the pictures are one sheet baked ahead (data/pixel/bake.html → assets/pixel: a role, a mark and the way the surface faces
 //  for every pixel), and the shader below puts the colours, the light in steps, the face and the line on, pixel by pixel, on one grid a figure. 128 pixels tall close by; as they get farther the grid doubles: 64, 32, 16, and two
 //  pixels are always their eyes.
-//  chars2d.js's setPixel(true / false) switches while playing; PIX.on tells. Kept in miko.people (a setting: menu.js, Settings, Characters; the K key).
+//  chars2d.js's setPeople(id) switches while playing; PIX.on tells. Kept in miko.people (a setting: menu.js, Settings, Characters; the . key). Two looks of the one sheet: the pixels, and the felt pen (felt2d.js).
 // ============================================================================
 import {THREE,scene,camera,FLATU,renderer,S,SUNM} from './core.js';
 import {Q} from './quality.js';
 import {FAIRLIT,FAIRGL} from './carnlights.js';
 import {RMU,RMGL} from './roomclip.js';
+import {FS_FELT,FS_FCOL,feltFace} from './felt2d.js';
 let PPM=40;/* pixels a metre of the sheet in use: 80 (128 tall), 40 (64 tall, phones) */const PI=Math.PI,cs=Math.cos,sn=Math.sin,cl=(v,a,b)=>v<a?a:v>b?b:v;
 const VH={value:540};/* half the picture's height, in its own pixels */
 let X=null,SET=null;
@@ -161,18 +162,18 @@ if(uMode.x<0.5){float bc=mix(0.58,0.95,uBloom),k0=bc*0.7,m=max(outgoingLight.r,m
 if(mem&&fM.x<255.9&&uMode.y>0.99&&uMode.y<0.9995)outgoingLight=mix(outgoingLight,vec3(0.62,0.52,0.4),0.36);
 if(mem&&fM.x<255.9&&!(uMode.y>0.99&&uMode.y<0.9995)){float l=dot(outgoingLight,vec3(0.299,0.587,0.114));outgoingLight=mix(vec3(l),outgoingLight,0.3);outgoingLight=mix(outgoingLight,vec3(1.0,0.93,0.82),0.5)+vec3(0.1,0.09,0.07);}
 `;
-const HP=()=>(PPM*1.45).toFixed(1);const hsh=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h;};
-function pixMat(T,TS,mask){const m=mask?new THREE.MeshBasicMaterial({color:0xffffff,fog:false,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({side:THREE.DoubleSide}),col=FS_COL.replace('RIM_',()=>X.FS_RIM);
+const HP=()=>(PPM*1.45).toFixed(1);/* the felt pen's grid starts at 64 tall, and its line and strokes go a little further out */const FVS=(v,st)=>st?v.replace('mm=sp>1.?1.:','mm=sp>1.&&HPP_<80.?1.:').replace('mg=1.6*mm/ppm','mg=2.3*mm/ppm'):v;const hsh=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h;};
+function pixMat(T,TS,mask,st=0){const m=mask?new THREE.MeshBasicMaterial({color:0xffffff,fog:false,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({side:THREE.DoubleSide}),PR=st?FS_P+feltFace(FACE)+FS_FELT:FS_P+FACE,col=(st?FS_FCOL:FS_COL).replace('RIM_',()=>X.FS_RIM);
   m.defines={};if(mask)m.defines.F2_MASK='';
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,FLATU,{tPX:{value:T},uTS:{value:TS},uVH:VH,uNcF:X.NCF,uET:X.ET,tA0:{value:T},tA1:{value:T},uPm:{value:new THREE.Vector4()}});
     let vs=sh.vertexShader.replace('#include <begin_vertex>',VS_POS).replace('#include <project_vertex>','#include <project_vertex>\nif(abs(flNr-1.)>1e-4){vec4 nr=projectionMatrix*viewMatrix*vec4(cameraPosition+(transformed-cameraPosition)*flNr,1.);if(nr.w>0.06)gl_Position.z=nr.z/nr.w*gl_Position.w;}');
-    if(!mask)vs=vs.replace('#include <beginnormal_vertex>','vec3 objectNormal;{vec2 h2=normalize(cameraPosition.xz-iP.xz+vec2(1e-5));objectNormal=normalize(vec3(h2.x*0.62,0.6,h2.y*0.62));}');sh.vertexShader=VS+vs.replace(/HPP_/g,HP());
+    if(!mask)vs=vs.replace('#include <beginnormal_vertex>','vec3 objectNormal;{vec2 h2=normalize(cameraPosition.xz-iP.xz+vec2(1e-5));objectNormal=normalize(vec3(h2.x*0.62,0.6,h2.y*0.62));}');sh.vertexShader=VS+FVS(vs,st).replace(/HPP_/g,HP());
     let fs=sh.fragmentShader.replace('#include <color_fragment>',()=>col.replace(/HPP_/g,HP()));
     if(!mask){sh.uniforms.uFF=SUNM.ff;fs='uniform float uFF;\n'+fs.replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing','true')).replace('#include <opaque_fragment>',()=>FS_OUT+'#include <opaque_fragment>');
       Object.assign(sh.uniforms,FAIRLIT,RMU);sh.vertexShader='varying vec3 vFair;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvFair=(modelMatrix*vec4(transformed,1.0)).xyz;');
       fs=FAIRGL.pars+RMGL.pars+fs.replace('#include <emissivemap_fragment>',FAIRGL.add).replace('#include <emissivemap_fragment>',RMGL.flat).replace('#include <dithering_fragment>','#include <dithering_fragment>\nif(uRmOn>0.5)gl_FragColor.a=uMode.z>0.5&&uNcF>0.5&&mInk>0.5?0.5:1.;');}
-    sh.fragmentShader=FS_P0+'vec4 vEp=vec4(0.),vG=vec4(0.),vY=vec4(0.);float vBx=0.;\n'+X.FS_PARS.replace(/varying [^;]+;/g,'').replace(/\bv(M|C[0-3]|E)\b/g,'f$1')+'\n'+FS_P+FACE+fs;};
-  const k='pix'+PPM+hsh(VS+VS_POS+FS_P+FACE+FS_COL+FS_OUT)+(mask?'m':'');m.customProgramCacheKey=()=>k;return m;}
+    sh.fragmentShader=FS_P0+'vec4 vEp=vec4(0.),vG=vec4(0.),vY=vec4(0.);float vBx=0.;\n'+X.FS_PARS.replace(/varying [^;]+;/g,'').replace(/\bv(M|C[0-3]|E)\b/g,'f$1')+'\n'+PR+fs;};
+  const k='pix'+PPM+hsh(VS+VS_POS+PR+col+FS_OUT)+(st?'f':'')+(mask?'m':'');m.customProgramCacheKey=()=>k;return m;}
 /* the shadow, as the current ones': the figure once more, laid on the ground behind it; here in its own pixels, two at a time */
 const shMat=(T,TS)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,uniforms:{tPX:{value:T},uTS:{value:TS},uVH:VH,uSh:X.SHU},
   vertexShader:VS.replace(',iC2,iC3,iC0,iC1','')+`uniform vec4 uSh;varying vec2 vS;
@@ -187,7 +188,7 @@ class PixSet{
   constructor(T,TS,grp){const CAP=X.CAP,g=new THREE.InstancedBufferGeometry(),P=[0,0,0,1,0,0,1,1,0,0,1,0,0,0,1,1,0,1,1,1,1,0,1,1];g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
     const ia=n=>new THREE.InstancedBufferAttribute(new Float32Array(CAP*n),n).setUsage(THREE.DynamicDrawUsage);this.cap=CAP;
     this.A={iP:ia(4),iX:ia(4),iB:ia(4),iBb:ia(4),iBq:ia(4),iL:ia(4),iH:ia(4),iHq:ia(4),iHa:ia(4),iC0:ia(4),iC1:ia(4),iC2:ia(4),iC3:ia(4)};for(const k in this.A)g.setAttribute(k,this.A[k]);
-    g.instanceCount=0;g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e9);this.g=g;this.n=0;this.own=[];this.dirty=false;this.T=T;
+    g.instanceCount=0;g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e9);this.g=g;this.n=0;this.own=[];this.dirty=false;this.T=T;this.TS=TS;
     this.mesh=new THREE.Mesh(g,pixMat(T,TS,false));this.mesh.frustumCulled=false;this.mesh.visible=false;this.mesh.name='pixel-people';this.grp=grp||new THREE.Group();this.grp.userData.noTiny=true;this.grp.add(this.mesh);if(!grp)scene.add(this.grp);
     const sg=new THREE.InstancedBufferGeometry();sg.setIndex(g.index);sg.setAttribute('position',g.attributes.position);for(const k of ['iP','iX','iB','iBb','iBq','iL','iH','iHq','iHa'])sg.setAttribute(k,this.A[k]);sg.instanceCount=0;sg.boundingSphere=g.boundingSphere;
     const sm=this.shd=new THREE.Mesh(sg,shMat(T,TS));sm.frustumCulled=false;sm.visible=false;sm.renderOrder=-1;sm.name='pixel-shadows';this.grp.add(sm);
@@ -235,6 +236,8 @@ export function flush(dog){if(!SET)return;X.setDog(dog||null);SET.flush();SET.co
 /* the figure mask (the outlined, flat-white looks), drawn from the current set's stand-in, which is always in the scene */
 export function mask(r,s,cam){const SE=SET,me=SE.mesh;if(!s.overrideMaterial||!SE.n||!me.visible)return;SE.maskMat=SE.fresh?SE.fresh(r,SE.maskMat):SE.maskMat;me.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,me.matrixWorld);me.normalMatrix.getNormalMatrix(me.modelViewMatrix);r.renderBufferDirect(cam,s,me.geometry,SE.maskMat,me,null);}
 export {kitOf};
+/* the look: 0 the pixels, 1 the felt pen. The same draw, sheet and shadow */
+export function look(st){const E=SET,L=E.lk||(E.lk=[{m:E.mesh.material,k:E.maskMat}]);if((E.st||0)===st)return;L[E.st||0].k=E.maskMat;const n=L[st]||(L[st]={m:pixMat(E.T,E.TS,false,st),k:pixMat(E.T,E.TS,true,st)});E.mesh.material=n.m;E.maskMat=n.k;E.st=st;}
 export const set=()=>SET,ctx=()=>X,VHset=v=>{VH.value=v;};
 
 /* ---- the sheet's table (a line a cell: its box in pixels, its pixels a metre, its place, the eyes) */

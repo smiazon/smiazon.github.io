@@ -10,14 +10,17 @@ const rng=s=>()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
 const KINDS={
   a:{seed:11,n:1150,len:0.105,wid:0.058,lobes:[[0,0.36,0,0.56,0.52],[0.26,0.34,0.14,0.42,0.42],[-0.27,0.32,-0.10,0.42,0.40],[0.05,0.38,-0.30,0.38,0.42],[-0.10,0.33,0.30,0.38,0.40]],top:0x5c8a34,mid:0x2f5a24,low:0x12260e,out:0.02,heads:0},
   b:{seed:29,n:820,len:0.155,wid:0.066,lobes:[[0,0.42,0,0.50,0.58],[0.32,0.34,0.05,0.38,0.42],[-0.26,0.40,0.20,0.38,0.46],[-0.10,0.34,-0.32,0.38,0.42]],top:0x6f9a3c,mid:0x3a682a,low:0x152c12,out:0.10,heads:0},
-  c:{seed:47,n:760,len:0.145,wid:0.084,lobes:[[0,0.34,0,0.58,0.46],[0.34,0.28,-0.12,0.38,0.36],[-0.32,0.29,-0.14,0.38,0.38],[0.02,0.30,0.35,0.40,0.38]],top:0x5f8c40,mid:0x2c5828,low:0x112612,out:0.04,heads:11}};
+  c:{seed:47,n:760,len:0.145,wid:0.084,lobes:[[0,0.34,0,0.58,0.46],[0.34,0.28,-0.12,0.38,0.36],[-0.32,0.29,-0.14,0.38,0.38],[0.02,0.30,0.35,0.40,0.38]],top:0x5f8c40,mid:0x2c5828,low:0x112612,out:0.04,heads:11},
+  /* the rows along the railway (2026-12-28, trackbushes.js): seen by the hundred, so fewer and bigger leaves, some 400 triangles each. d: clipped and round, e: looser and taller */
+  d:{seed:61,n:165,len:0.25,wid:0.15,det:0,lobes:[[0,0.36,0,0.56,0.50],[0.27,0.31,0.13,0.42,0.38],[-0.27,0.32,-0.12,0.42,0.39]],top:0x5f8c38,mid:0x335f28,low:0x142a10,out:0.02,heads:0},
+  e:{seed:83,n:150,len:0.31,wid:0.13,det:0,lobes:[[0,0.44,0,0.48,0.58],[0.29,0.35,0.06,0.38,0.44],[-0.22,0.40,0.20,0.38,0.46]],top:0x739b42,mid:0x3d6a2d,low:0x172e13,out:0.12,heads:0}};
 
 export function bushGeo(k){const q=KINDS[k];if(!q)return null;const R=rng(q.seed*7919),P=[],N=[],C=[],top=new THREE.Color(q.top),mid=new THREE.Color(q.mid),low=new THREE.Color(q.low),c=new THREE.Color();
   const shade=(h,o)=>{const t=Math.min(1,Math.max(0,h/0.85));c.copy(low).lerp(mid,Math.min(1,t*1.9)).lerp(top,Math.max(0,t*1.5-0.6));return c.multiplyScalar(o);};
   const V=(p,n,o)=>{P.push(p.x,p.y,p.z);N.push(n.x,n.y,n.z);C.push(o.r,o.g,o.b);};
   const inside=(p,skip)=>{for(let i=0;i<q.lobes.length;i++){if(i===skip)continue;const [x,y,z,r,h]=q.lobes[i];if(((p.x-x)/r)**2+((p.y-y)/h)**2+((p.z-z)/r)**2<0.72)return true;}return false;};
   /* the heart: one low ball a lobe, dark green, never seen as such behind the leaves */
-  for(const [x,y,z,r,h] of q.lobes){const g=new THREE.IcosahedronGeometry(1,1),a=g.attributes.position;for(let i=0;i<a.count;i++){const n=new THREE.Vector3(a.getX(i),a.getY(i),a.getZ(i)),p=new THREE.Vector3(x+n.x*r*0.84,Math.max(-0.03,y+n.y*h*0.84),z+n.z*r*0.84);V(p,n,shade(p.y*0.5,0.5));}}
+  for(const [x,y,z,r,h] of q.lobes){const g=new THREE.IcosahedronGeometry(1,q.det??1),a=g.attributes.position;for(let i=0;i<a.count;i++){const n=new THREE.Vector3(a.getX(i),a.getY(i),a.getZ(i)),p=new THREE.Vector3(x+n.x*r*0.84,Math.max(-0.03,y+n.y*h*0.84),z+n.z*r*0.84);V(p,n,shade(p.y*0.5,0.5));}}
   /* the leaves, spread evenly over the lobes (a golden spiral), none hidden inside a neighbour */
   const total=q.lobes.reduce((s,l)=>s+l[3]*l[4],0),up=new THREE.Vector3(0,1,0);
   q.lobes.forEach(([x,y,z,r,h],li)=>{const m=Math.round(q.n*r*h/total*1.5);for(let i=0;i<m;i++){const yy=1-2*(i+0.5)/m,rr=Math.sqrt(1-yy*yy),a=i*2.39996+R()*0.5,n=new THREE.Vector3(Math.cos(a)*rr,yy,Math.sin(a)*rr),k2=0.86+R()*0.20+(R()<q.out?0.16:0);

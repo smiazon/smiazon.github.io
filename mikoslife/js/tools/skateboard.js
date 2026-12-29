@@ -17,13 +17,13 @@ import { register } from '../inventory.js';
 import { S, THREE, scene, groundAt } from '../core.js';
 import { AU, recPlay, recBuf } from '../audio.js';
 import { dog, D } from '../actors.js';
-import { maskAt, surfaceAt, M } from '../world.js';
+import { maskAt, surfaceAt, onPathDeck, M } from '../world.js';
 import { kit, MAT, PAL, onFrame } from './held.js';
 import { makeRoll } from './skatesound.js';
 
 const DECK_H = 0.055, WR = 0.027, AX = 0.2;/* deck bottom over the ground, wheel radius, the axles from the middle */
 const K = { on: false, k: 0, g: null, wheels: [], snd: null, y: 0, last: 0, push: 0, pushT: 9, pv: 0, lean: 0, d: 0, seamAt: 1.5, sT: 0, hop: 0, drop: 0, tm: 0 };
-const rolls = () => { if (S.indoor) return false; const c = maskAt(dog.pos.x, dog.pos.z); return c === M.ROAD || c === M.WALK || c === M.BRIDGE || c === M.FREE || c === M.TRENCH; };
+const rolls = () => { if (S.indoor) return false; const c = maskAt(dog.pos.x, dog.pos.z); return c === M.ROAD || c === M.WALK || c === M.BRIDGE || c === M.FREE || c === M.TRENCH || onPathDeck(dog.pos.x, dog.pos.z, dog.pos.y); };/* (2026-12-28: and the footbridges' decks, whatever lies under them) */
 
 // ---------------------------------------------------------------- the board
 let DECK = null, WHEEL = null;
@@ -92,7 +92,7 @@ onFrame((dt, t, add) => { if (!K.on && K.k <= 0) return; const now = performance
   if (sk.push > 0) { const was = sk.push; sk.push = Math.min(1, sk.push + dt / 0.6); if (was < 0.35 && sk.push >= 0.35) { const v = voice(); v && v.push(); } if (sk.push >= 1) sk.push = 0; }
   else if (dog.grounded && K.k >= 1 && ((dv > 0.6 && K.pushT > 0.9 && dog.speed < 5.5) || (dog.speed > 1.2 && dv > -0.05 && K.pushT > 4.5))) { sk.push = 0.001; K.pushT = 0; }
   // the sound: the roll, ten times a second; a tick at each joint
-  const v = voice(); if (v) { const surf = dog.grounded ? surfaceAt(dog.pos.x, dog.pos.z) : 'air'; K.sT -= dt; if (K.sT <= 0) { K.sT = 0.1; v.set(dog.grounded ? dog.speed : 0, surf); }
+  const v = voice(); if (v) { const surf = dog.grounded ? surfaceAt(dog.pos.x, dog.pos.z, dog.pos.y) : 'air'; K.sT -= dt; if (K.sT <= 0) { K.sT = 0.1; v.set(dog.grounded ? dog.speed : 0, surf); }
     K.d += dog.speed * dt; if (K.d >= K.seamAt && dog.grounded) { const step = surf === 'wood' ? 0.6 : surf === 'stone' ? 7 : surf === 'soft' ? 99 : 1.5; K.d = 0; K.seamAt = step * (0.85 + Math.random() * 0.3); v.seam(); } } });
 /* (no frame chain of its own: tools/held.js runs it inside the dog's frame, actors.js) */
 register({ id: 'skateboard', name: 'Skateboard', takes: ['paws', 'feet'],

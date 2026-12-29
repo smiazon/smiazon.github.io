@@ -135,8 +135,8 @@ html.touch #menu .sh .back{min-width:44px;min-height:44px}
     const press = e => { tapT = performance.now(); e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) { } b.classList.add('down');
       if (b.dataset.run) { TOUCH.run = true; return; }
       if (b.dataset.more) return more(!side.classList.contains('more')); if (b.classList.contains('mo')) more(false);
-      const k = b.dataset.act ? actKey : b.dataset.k; b.dataset.sent = k; if (b.dataset.hold) sendKey(k, true); else tapKey(k); if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) { } };
-    const release = e => { if (!b.classList.contains('down')) return; tapT = performance.now(); b.classList.remove('down'); if (b.dataset.more) return; if (b.dataset.run) { TOUCH.run = false; return; } if (b.dataset.hold) sendKey(b.dataset.sent || b.dataset.k, false); };
+      const k = b.dataset.act ? actKey : b.dataset.k; b.dataset.sent = k; b._hold = !!b.dataset.hold || !!(b.dataset.act && window.__qTouch && window.__qTouch()); if (b._hold) sendKey(k, true); else tapKey(k); if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) { } };
+    const release = e => { if (!b.classList.contains('down')) return; tapT = performance.now(); b.classList.remove('down'); if (b.dataset.more) return; if (b.dataset.run) { TOUCH.run = false; return; } if (b._hold) sendKey(b.dataset.sent || b.dataset.k, false); };
     b.addEventListener('pointerdown', press); b.addEventListener('pointerup', release); b.addEventListener('pointercancel', release); b.addEventListener('lostpointercapture', release);
     b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
   });
@@ -146,6 +146,7 @@ html.touch #menu .sh .back{min-width:44px;min-height:44px}
   /* what's on screen decides which controls show, and what the action button says */
   const actB = el.querySelector('.b-act'), camB = el.querySelector('[data-k="KeyO"]');
   function promptKey() {
+    const q = window.__qTouch && window.__qTouch(); if (q) return q;/* (2026-12-28: a mission's step wants its key: snap, look, join two stars, hold a note) */
     const list = window.__hudPrompt ? [window.__hudPrompt] : [];/* (js/hud.js picks the one prompt that holds the slot; on touch it isn't drawn, this button is it) */
     if (list[0] && list[0].id === 'qtalk') return ['KeyX', 'Next'];/* (a talk's card: the button turns its page) */
     for (const n of list) { const b = n.querySelector('b,kbd'); if (!b) continue; const k = b.textContent.trim().toUpperCase(); if (!/^[A-Z]$/.test(k) && k !== 'ENTER') continue;

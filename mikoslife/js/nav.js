@@ -64,7 +64,7 @@ const CS = 2; const G = { w: 0, h: 0, x0: 0, z0: 0, cost: null, row: 0, ready: f
 function costAt(x, z) { const m = maskAt(x, z); if (m === M.WATER || m === M.BLD || m === M.TRENCH) return 0; if (!coreWorld.walkable(x, z)) return 0;
   return m === M.WALK || m === M.BRIDGE ? 10 : m === M.PARK ? 12 : m === M.ROAD ? 26 : 14; }
 function gridStep(rows) {
-  if (G.ready) return; if (!G.cost) { G.x0 = Wm.X0; G.z0 = Wm.Z0; G.w = Math.ceil(Wm.MW / CS); G.h = Math.ceil(Wm.MH / CS); G.cost = new Uint8Array(G.w * G.h); G.q = new Uint8Array(G.w * G.h); }/* q: which quarters of a cell are open (bits, SUB order) */
+  if (G.ready) return; if (!G.cost) { G.x0 = Wm.X0; G.z0 = Wm.Z0; G.w = Math.ceil(Wm.MW / CS); G.h = Math.ceil(Wm.MH / CS); G.cost = new Uint8Array(G.w * G.h); G.q = new Uint8Array(G.w * G.h); G.e = new Uint8Array(G.w * G.h); }/* q: which quarters of a cell are open (bits, SUB order) */
   const end = Math.min(G.h, G.row + rows), t0 = performance.now();
   for (let j = G.row; j < end; j++) { if (j > G.row && performance.now() - t0 > GB.ms) { G.row = j; return; }/* (2026-12-12: rows by the clock too, not by the count: dense rows ran 30 ms a frame under the opening's waking) */ for (let i = 0; i < G.w; i++) { const x = G.x0 + i * CS, z = G.z0 + j * CS; let best = 0;
     let qb = 0; SUB.forEach(([ox, oz], b) => { const c = costAt(x + ox, z + oz); if (c) qb |= 1 << b; if (c && (!best || c < best)) best = c; });/* (a cell any quarter of which she can walk) */
@@ -79,7 +79,7 @@ export const GB = { ms: 4 };/* the grid's own time a frame (ms): onboard.js's wa
 function solidStep(budget) {
   const d = dog(); if (!d) return; if (!BQ) { const bw = Math.ceil(G.w / BK), bh = Math.ceil(G.h / BK), ci = (d.pos.x - G.x0) / CS / BK, cj = (d.pos.z - G.z0) / CS / BK; BQ = [];
     for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) BQ.push([i, j, (i + 0.5 - ci) ** 2 + (j + 0.5 - cj) ** 2]); BQ.sort((a, b) => b[2] - a[2]); }
-  if (!S.indoor && BD.length) BQ.push(...BD.splice(0));
+  if (!S.indoor && BD.length) { BQ.push(...BD.splice(0)); TF.i = 0; }
   const t0 = performance.now(); let n = 0;
   budget = Math.min(budget, GB.ms);
   while ((BQ.length || BC.bk) && performance.now() - t0 < budget) { const bk = BC.bk || BQ.pop(), [bi, bj] = bk; if (!BC.bk) { n++; BC.j = bj * BK; }
@@ -89,12 +89,28 @@ function solidStep(budget) {
       let qb = 0; SUB.forEach(([ox, oz], b) => { const qx = x + ox, qz = z + oz; if (costAt(qx, qz) && !solidAt(qx, qz, heightAt(qx, qz) + 0.45, 0.25)) { open++; qb |= 1 << b; } }); G.q[k] = qb;
       if (!open) G.cost[k] = 0; else if (open < 3) G.cost[k] = Math.min(60, G.cost[k] + 6);/* (half shut: squeeze by, but rather not) */ } }
     if (BC.j >= Math.min(G.h, bj * BK + BK)) BC.bk = null; }
+  if (!BQ.length && !BC.bk && TF.i < colliders.length) { thinStep(t0 + budget); return; }
   if (!BQ.length && !BD.length && !BC.bk) { G.solid = true; NAV.rKey = ''; }/* all read: the route found again on the full grid */
   else if (n) G.solidN = (G.solidN || 0) + n;
 }
 
+/* (2026-12-28) fences are thinner than the grid: a panel of 16 cm passed between two quarters and the route went straight through it. So last,
+   every thin thing at her height marks the steps from cell to cell that would cross it. G.e: a bit for each way on from a cell, east, south,
+   south east, south west (the other four are the neighbour's). A step over a fence is as dear as a long way round (OVER), never shut: a place
+   that is fenced all the way in still gets its route */
+const TF = { i: 0 }, OVER = 900, WAYS = [[1, 0], [0, 1], [1, 1], [-1, 1]];
+const crossing = (ax, az, bx, bz, cx, cz, dx, dz) => { const o = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px); return o(ax, az, bx, bz, cx, cz) * o(ax, az, bx, bz, dx, dz) <= 0 && o(cx, cz, dx, dz, ax, az) * o(cx, cz, dx, dz, bx, bz) <= 0; };
+function thinStep(until) { do { for (let n = 32; n-- && TF.i < colliders.length;) thinOne(colliders[TF.i++]); } while (TF.i < colliders.length && performance.now() < until); }
+function thinOne(c) { if (c.poly || c.aptHole) return; const W = G.w, b = Math.max(c.hx, c.hz); if (Math.min(c.hx, c.hz) > 0.3 || b < 0.4) return; const y = heightAt(c.cx, c.cz) + 0.45; if (y >= c.top || y < c.bottom) return;
+  const L = b + 0.12, ux = c.hx >= c.hz ? c.co : c.si, uz = c.hx >= c.hz ? -c.si : c.co, x0 = c.cx - ux * L, z0 = c.cz - uz * L, x1 = c.cx + ux * L, z1 = c.cz + uz * L, cell = (v, o) => Math.floor((v - o) / CS);
+  const i0 = Math.max(1, cell(Math.min(x0, x1), G.x0) - 1), i1 = Math.min(W - 2, cell(Math.max(x0, x1), G.x0) + 1), j0 = Math.max(0, cell(Math.min(z0, z1), G.z0) - 1), j1 = Math.min(G.h - 2, cell(Math.max(z0, z1), G.z0) + 1);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * W + i; if (!G.cost[k] || G.e[k] === 15) continue; let P = null;
+    WAYS.forEach(([dx, dz], w) => { const n = k + dz * W + dx; if (G.e[k] >> w & 1 || !G.cost[n]) return; P = P || cellPt(k); const Q = cellPt(n); if (crossing(P[0], P[1], Q[0], Q[1], x0, z0, x1, z1)) G.e[k] |= 1 << w; }); } }
+/* does the step from cell c to its neighbour q (dx, dz away) go over a fence */
+const fenced = (e, c, q, dx, dz) => dz > 0 ? e[c] >> (dx ? dx > 0 ? 2 : 3 : 1) & 1 : dz < 0 ? e[q] >> (dx ? dx < 0 ? 2 : 3 : 1) & 1 : dx > 0 ? e[c] & 1 : e[q] & 1;
+
 // ---------------------------------------------------------------- A* on a cost grid (8 neighbours, octile, a little greedy: weight 1.25)
-function astar(cost, W, H, s, t, cmin, maxN, edge = 0) {
+function astar(cost, W, H, s, t, cmin, maxN, edge = 0, E = null) {
   const N = W * H; if (!astar.g || astar.g.length < N) { astar.g = new Float32Array(N); astar.p = new Int32Array(N); astar.st = new Uint32Array(N); astar.cl = new Uint32Array(N); astar.stamp = 0; }
   const g = astar.g, par = astar.p, st = astar.st, cl = astar.cl, sp = ++astar.stamp;
   let hk = new Float32Array(4096), hv = new Int32Array(4096), hn = 0;
@@ -108,7 +124,7 @@ function astar(cost, W, H, s, t, cmin, maxN, edge = 0) {
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const nx = cx + dx, nz = cz + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
       const q = nz * W + nx, cq = cost[q]; if (!cq || cl[q] === sp) continue; if (dx && dz && (!cost[cz * W + nx] || !cost[nz * W + cx])) continue;/* (no cutting a corner) */
       let ce = cq; if (edge && (!cost[q - 1] || !cost[q + 1] || !cost[q - W] || !cost[q + W])) ce += edge;/* (hugging a wall: dearer, so the line keeps to the middle of the walk) */
-      const ng = gc + (dx && dz ? 1.4142 : 1) * (ce + cost[c]) * 0.5; if (st[q] === sp && g[q] <= ng) continue; st[q] = sp; g[q] = ng; par[q] = c; push(ng + h(q), q); } }
+      const ng = gc + (dx && dz ? 1.4142 : 1) * (ce + cost[c]) * 0.5 + (E && fenced(E, c, q, dx, dz) ? OVER : 0); if (st[q] === sp && g[q] <= ng) continue; st[q] = sp; g[q] = ng; par[q] = c; push(ng + h(q), q); } }
   if (cl[t] !== sp) return null; const out = []; for (let c = t; c >= 0; c = par[c]) out.push(c); return out.reverse();
 }
 /* the nearest open cell (a waypoint dropped on a roof, Miko on a bench) */
@@ -116,10 +132,11 @@ function snap(cost, W, H, i, j, R) { i = clamp(i, 0, W - 1); j = clamp(j, 0, H -
   for (let r = 1; r <= R; r++) for (let a = -r; a <= r; a++) for (const [x, z] of [[i + a, j - r], [i + a, j + r], [i - r, j + a], [i + r, j + a]]) if (x >= 0 && z >= 0 && x < W && z < H && cost[z * W + x]) return z * W + x; return -1; }
 /* string-pulling: from each kept cell, straight on to the farthest cell ahead it can see over ground no dearer than what the path itself
    crossed between them (so a line never cuts across a roadway the path didn't, nor through a wall) */
-function pull(cost, W, p, look, Qb) { if (p.length < 3) return p; const out = [p[0]]; let i = 0;
+function pull(cost, W, p, look, Qb, E = null) { if (p.length < 3) return p; const out = [p[0]]; let i = 0;
   const los = (a, b, cmax, road) => { const ax = a % W + 0.5, az = ((a / W) | 0) + 0.5, bx = b % W + 0.5, bz = ((b / W) | 0) + 0.5, n = Math.ceil(Math.hypot(bx - ax, bz - az) * 4); let rd = 0, lastK = -1;
     for (let k = 1; k < n; k++) { const fx = ax + (bx - ax) * k / n, fz = az + (bz - az) * k / n, ix = fx | 0, iz = fz | 0, ck = iz * W + ix, c = cost[ck]; if (!c || c > cmax) return false;
       if (Qb && !(Qb[ck] >> (((fx - ix) >= 0.5 ? 1 : 0) + ((fz - iz) >= 0.5 ? 2 : 0)) & 1)) return false;/* (a shut quarter of the cell) */
+      if (E && lastK >= 0 && ck !== lastK && fenced(E, lastK, ck, ix - lastK % W, iz - ((lastK / W) | 0))) return false;
       if (ck !== lastK) { lastK = ck; if (c > 14 && ++rd > road + 1) return false; } } return true; };
   while (i < p.length - 1) { let best = i + 1, cmax = cost[p[i]], road = 0; for (let j = i + 1; j < Math.min(p.length, i + look); j++) { const cj = cost[p[j]]; cmax = Math.max(cmax, cj); if (cj > 14) road++; if (los(p[i], p[j], cmax, road)) best = j; } out.push(p[best]); i = best; }
   return out; }
@@ -132,12 +149,18 @@ function simplify(P, eps) { if (P.length < 3) return P; const keep = new Uint8Ar
   return P.filter((_, i) => keep[i]); }
 function chaikin(P) { if (P.length < 3) return P; const o = [P[0]]; for (let i = 0; i + 1 < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1]; if (i) o.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25]); if (i + 2 < P.length) o.push([ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]); } o.push(P[P.length - 1]); return o; }
 
+/* (2026-12-28) a leg from where she really stands, or between two cells' open sides, could still clip a slanted corner or a parked bike: each leg is
+   walked once against the solid things, and one that touches goes by the path's own cells instead */
+function legOpen(a, b) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 0.45); for (let k = 1; k < n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; if (k * L / n < 0.5) continue; if (solidAt(x, z, heightAt(x, z) + 0.45, 0.2)) return false; } return true; }
+function clearLegs(p, K, sx, sz) { const P = [[sx, sz]]; let i = -1, m = 0; for (let k = 1; k < K.length; k++) { let e = m; while (e < p.length - 1 && p[e] !== K[k]) e++; m = e; let cur = P[P.length - 1]; const end = cellPt(K[k]);
+    if (legOpen(cur, end)) { P.push(end); i = e; continue; }
+    while (i < e) { let j = e; while (j > i + 1 && !legOpen(cur, cellPt(p[j]))) j = i + Math.max(1, Math.floor((j - i) * 0.7)); i = j; cur = cellPt(p[j]); if (Math.hypot(cur[0] - P[P.length - 1][0], cur[1] - P[P.length - 1][1]) > 0.3) P.push(cur); } } return P; }
 function townRoute(sx, sz, tx, tz) {
   if (!G.ready) return [[sx, sz], [tx, tz]];/* (the grid still being read: a straight line meanwhile) */
   const W = G.w, H = G.h, s = snap(G.cost, W, H, Math.floor((sx - G.x0) / CS), Math.floor((sz - G.z0) / CS), 8), t = snap(G.cost, W, H, Math.floor((tx - G.x0) / CS), Math.floor((tz - G.z0) / CS), 25);
-  if (s < 0 || t < 0) return [[sx, sz], [tx, tz]]; const p = astar(G.cost, W, H, s, t, 10, 600000, 8); if (!p) return [[sx, sz], [tx, tz]];
+  if (s < 0 || t < 0) return [[sx, sz], [tx, tz]]; const p = astar(G.cost, W, H, s, t, 10, 600000, 8, G.e); if (!p) return [[sx, sz], [tx, tz]];
   NAV.end = cellPt(t);/* (2026-12-13, the owner: waypoint goes on arriving) the reachable spot nearest the pin: a pin on a roof snaps up to 50 m away */
-  const P = pull(G.cost, W, p, 80, G.q).map(cellPt); P[0] = [sx, sz]; P.push([tx, tz]); return P;/* (no corner rounding: a rounded corner would cut into the building it goes round) */
+  const P = clearLegs(p, pull(G.cost, W, p, 80, G.q, G.e), sx, sz); P.push([tx, tz]); return P;/* (no corner rounding: a rounded corner would cut into the building it goes round) */
 }
 
 // ---------------------------------------------------------------- the flat: its plan and its floor grid, from its colliders

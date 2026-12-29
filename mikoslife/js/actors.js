@@ -6,15 +6,15 @@ import {ev as tipEv,learn as tipLearn} from './tips.js';/* (2026-12-13, the owne
 import {barkTex,THREE,PI,TAU,R,RI,pick,chance,clamp,lerp,damp,smooth,angDiff,mat,V3,_c,S,scene,camera,viewWedge,inWedge,wedgeMoved,VIEW,
   SPH,SPH0,CYL,CYL6,BOX,CONE,geoFrom,Batch,matProps,matGlow,rimify,uTime,glowTex,petalTex,heartTex,blobTex,PSys,
   moveCircle,pushOut,groundAt,solidAt,addObb,queryCols,mkCanvas,toTex,JPF,NEON,compMat,world,uWind,figFlat,NATU,WET_U} from './core.js';
-import './naturelight.js';import './sunshade.js';/* (2026-12-22: the buildings' shade, the sky seen from the street, contact shadows) *//* (2026-12-21, the owner: "perfect the nature vibe": the trees' shade map, the shafts' sun, the lawn's bounce) */
+import './naturelight.js';import {unwedge} from './unwedge.js';import './sunshade.js';/* (2026-12-22: the buildings' shade, the sky seen from the street, contact shadows) *//* (2026-12-21, the owner: "perfect the nature vibe": the trees' shade map, the shafts' sun, the lawn's bounce) */
 import {shuttleKit} from './boats.js';import {CLK} from './daytime.js';
 import {loadRealTrees,REAL_MID} from './realtrees.js';
 import {fractalTree,leafAtlas,ATLAS_AVG} from './fractaltrees.js';import {folPatch} from './foliage.js';/* (2026-12-21, the owner: "perfect the nature vibe") */
-import {lineAt} from './lines.js';import {poem} from './poems.js';import {factLine} from './wildfacts.js';
+import {lineAt} from './lines.js';import {poem} from './poems.js';import {factLine} from './wildfacts.js';import {human as townTalk} from './talk/memory.js';/* (2026-12-28) */
 import {loadModels,MODEL_LIST} from './models.js';
 import {loadCarModels,pickType} from './cars3d.js';
 import {spawnAnimal} from './animals3d.js';
-import {Body,PEOPLE,loadKits,updateBodies,herdRoots,seeded,SPECS,SHOWN} from './people.js';
+import {Body,PEOPLE,loadKits,updateBodies,herdRoots,seeded,SPECS,SHOWN,LIFE} from './people.js';
 import {makeParkLife} from './parklife.js';
 import {buildMiko,poseMiko,mikoZ} from './miko.js';import {phonePose} from './phone/phonepose.js';/* (2026-12-14, the owner: Miko using the smiphone) */
 import {Caleche,caleches,standSpots,CAL} from './caleche.js';
@@ -48,7 +48,7 @@ shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);shadows.frustumCulled=fa
 /* the paw step for the ground under Miko: snow crunches, a wet street splashes now and then, the flat's floor is wood, and outside the
    map's own surface picks it (on a bench, a step or a roof she stands above the ground: a hard tap) */
 function pawSound(dog){if(S.indoor)return 'step_wood';if(S.rainAmt>0.5&&S.weather==='snow')return 'crunch';
-  const s=dog.pos.y-heightAt(dog.pos.x,dog.pos.z,dog.pos.y)>0.3?'hard':surfaceAt(dog.pos.x,dog.pos.z);
+  const s=dog.pos.y-heightAt(dog.pos.x,dog.pos.z,dog.pos.y)>0.3?'hard':surfaceAt(dog.pos.x,dog.pos.z,dog.pos.y);
   if((S.rainOnly||0)>0.5&&(s==='hard'||s==='stone')&&Math.random()<0.5)return 'splash';
   return s==='hard'?'step':'step_'+s;}
 export function shadowAt(x,y,z,sx,sz,ry=0,h=0,sq=0){if(shN>=SH_N)return;const hh=h>0?Math.min(h,8):0,g=1+hh*0.2;_m4.compose(_v1.set(x,y+0.015,z),_q.setFromAxisAngle(_v2.set(0,1,0),ry),_v3.set(sx*g,1,sz*g));shA.setXY(shN,Math.min(1,hh/2.5),sq);shadows.setMatrixAt(shN++,_m4);}
@@ -324,6 +324,7 @@ export function updateDog(dt,t,inp){
     if(hit){const l=Math.hypot(px,pz),nx=px/l,nz=pz/l,into=-(Math.sin(dog.yaw)*nx+Math.cos(dog.yaw)*nz);moveCircle(dog.pos,px*0.85,pz*0.85,0.13,dog.pos.y);
       if(into>0.2){if(!dog.bumpOn&&dog.speed>1.5){dog.kx=nx*dog.speed*0.12;dog.kz=nz*dog.speed*0.12;hit.bk=0.45;hit.bx=-nx;hit.bz=-nz;}dog.speed=Math.min(dog.speed,damp(dog.speed,2,6,dt),lerp(9,3.5,clamp((into-0.2)/0.6,0,1)));/* (2026-11-30, the owner: softer bumps: a light nudge back, a small sway, most of her pace kept) */}dog.bumpOn=true;}else dog.bumpOn=false;/* (pressed into someone she can't run on the spot) */
     if(dog.kx||dog.kz){moveCircle(dog.pos,dog.kx*dt,dog.kz*dt,0.13,dog.pos.y);dog.kx=damp(dog.kx,0,7,dt);dog.kz=damp(dog.kz,0,7,dt);if(Math.abs(dog.kx)+Math.abs(dog.kz)<0.02)dog.kx=dog.kz=0;}}/* (the bounce) */
+    unwedge(dt,dog,mag,fl||dog.ride);/* (never stuck: unwedge.js) */
   /* her nose is half a metre ahead of her chest: a wall, a sill or a planter there eases her back off it, at her own pace and a step more, along
      the wall's face so she still slides past (camcol.js noseHit the drawn town, pushOut the solids) */
   if(!fl&&!dog.ride&&!S.indoor&&!(dog.sit>0.4)&&dog.grounded){const p=dog.pos,fx=Math.sin(dog.yaw),fz=Math.cos(dog.yaw),y=Math.max(p.y,groundAt(p.x+fx*0.45,p.z+fz*0.45,Math.max(p.y,groundAt(p.x+fx*0.22,p.z+fz*0.22,p.y,0.05)),0.05)),/* (up a flight of steps: from the step her nose is over, each one she could climb; a planter is not one) */q=world.noseHit?world.noseHit(p.x,y,p.z,fx,fz,NOSE):null;let nx=q?q[0]:0,nz=q?q[1]:0;
@@ -638,7 +639,7 @@ export const bubbles=[];for(let i=0;i<6;i++){const s=new THREE.Sprite(new THREE.
 export const talk=[];
 /* what a walker says when Miko runs into them */
 const BUMPW=["Oh! Hello there, little one.","Whoa, sorry, didn't see you down there!","Oops! You okay, pup?","Easy there, speedy.","Hey! Watch the shoes. Cute, though.","Oh, hi! Where are you off to in such a hurry?","Sorry, my fault. I was on my phone.","Ha! You nearly knocked me over.","Look who it is. Hi, sweetie.","Whoa there. Slow down, little one."];
-export function sayP(p,txt){if(talk.length&&talk[0].p!==p)return false;/* one conversation at a time */talk.length=0;talk.push({p,txt,t:0,life:Math.min(11,Math.max(5,3+txt.length*0.06))});p.lookT=4;return true;}
+export function sayP(p,txt){if(talk.length&&talk[0].p!==p)return false;/* one conversation at a time */talk.length=0;talk.push({p,txt,t:0,life:Math.min(17,Math.max(5,3+txt.length*0.06))});/* (2026-12-28: up to 17 s, the long lines of js/talk need the time) */p.lookT=4;return true;}
 export function say(x,y,z,txt){const b=bubbles.find(b=>b.t>2.6)||bubbles[0];b.s.material.map=speechTex(txt);b.s.material.needsUpdate=true;b.s.position.set(x,y,z);b.base=y;b.t=0;b.s.visible=true;}
 // timeless clothes: wool and camel overcoats, trench beige, navy, burgundy, forest, charcoal, taupe
 const TIMELESS=[0x2a2c30,0x3a3228,0xa0805a,0x1e2a40,0x5a1e24,0x2e3a2c,0x6a6258,0x8a8478,0xc8b89a,0x4a3a30,0x26282e,0x7a2a2a];
@@ -751,14 +752,14 @@ class Person{
       this.place(Math.min(1,dt*6));this.loveT=Math.max(0,(this.loveT||0)-dt);
       if(dd<0.95&&this.loveT<=0&&(dog.speed>0.6||dd<0.7)){this.loveT=4;/* a bump: a little puff of hearts and a soft, bubbly thup */
         for(let k=0,n=12+Math.floor(Math.random()*4);k<n;k++)spawn({type:'heart',x:this.pos.x+(Math.random()-0.5)*0.35,y:this.pos.y+1.45+Math.random()*0.25,z:this.pos.z+(Math.random()-0.5)*0.35,vx:(Math.random()-0.5)*0.25,vy:0.35+Math.random()*0.35,vz:(Math.random()-0.5)*0.25,life:2.2+Math.random()*1.0,t:0,s:0.14+Math.random()*0.1,ph:Math.random()*6,d:k*0.05});
-        /* (no sound for bumping into people: the user didn't like it; the hearts stay) */dog.happyT=Math.max(dog.happyT||0,1.6);if(this.talker||Math.random()<0.7||(window.__mikoDev&&window.__mikoDev.talk)){this.bmp=((this.bmp||0)+1+Math.floor(Math.random()*3))%BUMPW.length;sayP(this,S.plainTalk?(Math.random()<0.55?BUMPW[this.bmp]:lineAt(this.pos.x,this.pos.z)):poem(this,{bump:1,x:this.pos.x,z:this.pos.z}));}this.sayT=R(18,28);}/* (2026-12-01, the owner: "make people bump into you and talk to you again": most say something now, not only the one in five who stop to talk; they turn to her while they do: lookT) */
+        /* (no sound for bumping into people: the user didn't like it; the hearts stay) */dog.happyT=Math.max(dog.happyT||0,1.6);if(this.talker||Math.random()<0.7||(window.__mikoDev&&window.__mikoDev.talk)){this.bmp=((this.bmp||0)+1+Math.floor(Math.random()*3))%BUMPW.length;sayP(this,S.plainTalk?(Math.random()<0.55?BUMPW[this.bmp]:lineAt(this.pos.x,this.pos.z)):townTalk({x:this.pos.x,z:this.pos.z,bump:1})||poem(this,{bump:1,x:this.pos.x,z:this.pos.z}));}this.sayT=R(18,28);}/* (2026-12-01, the owner: "make people bump into you and talk to you again": most say something now, not only the one in five who stop to talk; they turn to her while they do: lookT) */
       if(dd<1.2&&dd>1e-3){const ax=this.pos.x-dog.pos.x,az=this.pos.z-dog.pos.z,qx=this.pos.x+ax/dd*(1.2-dd)*0.012,qz=this.pos.z+az/dd*(1.2-dd)*0.012;if(!npcBody(qx,qz)){this.pos.x=qx;this.pos.z=qz;}}/* (the smallest step aside for Miko, not into a wall: they're the heavy ones, updateDog) */
       {const da=angDiff(this.yaw,this.lookT>0?Math.atan2(dog.pos.x-this.pos.x,dog.pos.z-this.pos.z):this.tyaw);this.yaw+=clamp(da*Math.min(1,dt*2.6),-dt*2.2,dt*2.2);}/* they look at Miko while they talk; turns are gentle */this.ph+=dt*sp*5.2;this.legs[0].rotation.x=Math.sin(this.ph)*0.45;this.legs[1].rotation.x=-Math.sin(this.ph)*0.45;this.body.position.y=Math.abs(Math.cos(this.ph))*0.025;
       this.g.visible=dd<80;
     }
     if(this.umb)this.umb.rotation.z=Math.sin(t*1.3+this.ph)*0.05-0.08;
     this.g.position.copy(this.pos);this.g.rotation.y=this.yaw;if(!this.bd.ready&&Math.hypot(this.pos.x-camera.position.x,this.pos.z-camera.position.z)<1.3)this.g.visible=false;/* (only the old 3D stand-in steps out of a close camera: 2026-12-01, the owner: "if i hit x or simply walk to people they disapear". The camera comes within 1.3 m of whoever Miko walks up to or talks with (it pulls in, it swings round to frame them); the drawn body now stays, and only steps out with the camera truly inside it: realize) */
-    this.sayT-=dt;if(dd<3.2&&this.sayT<0){this.sayT=R(16,26);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk))&&!talk.length&&Math.random()<0.6)sayP(this,Math.random()<0.4&&factLine(this.pos.x,this.pos.z,Math.random()<0.25)||(S.plainTalk?lineAt(this.pos.x,this.pos.z):poem(this,{x:this.pos.x,z:this.pos.z})));}/* (2026-12-27: some tell what a guide would say of the place) */
+    this.sayT-=dt;if(dd<3.2&&this.sayT<0){this.sayT=R(16,26);if((this.talker||(window.__mikoDev&&window.__mikoDev.talk))&&!talk.length&&Math.random()<0.6)sayP(this,townTalk({x:this.pos.x,z:this.pos.z,sea:LIFE.sea?LIFE.sea():'',old:()=>Math.random()<0.5?poem(this,{x:this.pos.x,z:this.pos.z}):factLine(this.pos.x,this.pos.z,Math.random()<0.25)})/* (2026-12-28, js/talk: never the same thing twice) */||Math.random()<0.4&&factLine(this.pos.x,this.pos.z,Math.random()<0.25)||(S.plainTalk?lineAt(this.pos.x,this.pos.z):poem(this,{x:this.pos.x,z:this.pos.z})));}/* (2026-12-27: some tell what a guide would say of the place) */
     if(this.cam&&Math.random()<dt*0.08&&dd<30){spawn({type:'flash',x:this.pos.x,y:this.pos.y+1.3,z:this.pos.z,life:0.12,t:0});audioQ.push(['shutter',this.pos.x,this.pos.z]);}
     if(this.g.visible&&dd<45)shadowAt(this.pos.x,this.pos.y,this.pos.z,this.umb?0.9:0.55,this.umb?0.9:0.45,this.yaw);
     this.realize(dt,t,dd);

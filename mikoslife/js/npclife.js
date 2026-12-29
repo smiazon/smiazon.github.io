@@ -17,7 +17,7 @@ import {heightAt,maskAt,M,npcBody,zoneAt,waterYAt,onTrack} from './world.js';
 import {camRay,camColReady} from './camcol.js';
 import {MODEL_LIST} from './models.js';
 import {CLK} from './daytime.js';
-import {lineAt} from './lines.js';import {poem} from './poems.js';import {factLine} from './wildfacts.js';
+import {lineAt} from './lines.js';import {poem} from './poems.js';import {factLine} from './wildfacts.js';import {human} from './talk/memory.js';/* (2026-12-28) */
 import {Q} from './quality.js';
 import {seatAt} from './performers.js';
 import {behindFace} from './society.js';
@@ -320,7 +320,9 @@ const leastSaid=(pool,b)=>{let best=null,bt=1e9;for(const t of pool){if(t===b._s
 function festLine(b,bump){if(b._fk===undefined)b._fk=FESTK[hsh((b.sid||++SID)*31+7)%FESTK.length];
   const pool=bump?BUMPL.concat(FESTL[b._fk]):dog.speed<0.3&&Math.random()<0.15?FESTL.dog:FESTL[b._fk].concat(FESTL.all);return leastSaid(pool,b);}/* (a fan never repeats their own last line; the crowd's least lately heard comes next) */
 /* (2026-12-25, the owner: "the most beautiful postive poetic inspiring thing", by their trade, what they do and the street: poems.js. S.plainTalk = true gives the plain talk back) */
-function lineFor(b,bump){if(!bump&&Math.random()<0.38){const f=factLine(b.px,b.pz,Math.random()<0.25);if(f&&f!==b._said){b._said=f;return f;}}/* (2026-12-27, the owner: "make animals and humans talk about fun facts ... of that specific place") */if(!S.plainTalk){const r=b.soc&&LIFE.who?LIFE.who(b):null,t=poem(b,{bump,act:actOf(b),group:r&&r.group,x:b.px,z:b.pz,h:CLK.h,sea:LIFE.sea?LIFE.sea():''});if(t)return t;}if(b.soc&&LIFE.line){const t=LIFE.line(b,bump);if(t)return t;}/* (a resident of the town's society, society.js: their own role's lines, by what they're doing, the hour, the weather, the place) */const k=actOf(b);if(k==='festival')return festLine(b,bump);if(k==='crowd')return leastSaid(bump?BUMPL:LINES.crowd.a.concat(FESTL.all,FESTL.critic),b);/* (any show's audience: the concert's common lines too) */if(bump&&Math.random()<0.6)return leastSaid(BUMPL,b);const L=LINES[k];if(!L||k==='walker'||Math.random()<0.22)return lineAt(b.px,b.pz);
+/* (2026-12-28, the owner: "i want it to basically never repeat what someone is saying ... each street being a unique data set": js/talk. The older talk, the poems, the guide's facts and the job lines, is mixed in) */
+function oldLine(b){const r=Math.random();if(r<0.3)return factLine(b.px,b.pz,Math.random()<0.25);if(r<0.55&&b.soc&&LIFE.line)return LIFE.line(b);const w=b.soc&&LIFE.who?LIFE.who(b):null;return poem(b,{act:actOf(b),group:w&&w.group,x:b.px,z:b.pz,h:CLK.h,sea:LIFE.sea?LIFE.sea():''});}
+function lineFor(b,bump){if(b.line){const q=b.line(bump);if(q){b._said=q;return q;}}/* (2026-12-28: somebody of a street's scene, scenes.js) */const nt=human({x:b.px,z:b.pz,bump,kid:b.s<0.72,sea:LIFE.sea?LIFE.sea():'',old:()=>oldLine(b)});if(nt){b._said=nt;return nt;}if(!bump&&Math.random()<0.38){const f=factLine(b.px,b.pz,Math.random()<0.25);if(f&&f!==b._said){b._said=f;return f;}}/* (2026-12-27, the owner: "make animals and humans talk about fun facts ... of that specific place") */if(!S.plainTalk){const r=b.soc&&LIFE.who?LIFE.who(b):null,t=poem(b,{bump,act:actOf(b),group:r&&r.group,x:b.px,z:b.pz,h:CLK.h,sea:LIFE.sea?LIFE.sea():''});if(t)return t;}if(b.soc&&LIFE.line){const t=LIFE.line(b,bump);if(t)return t;}/* (a resident of the town's society, society.js: their own role's lines, by what they're doing, the hour, the weather, the place) */const k=actOf(b);if(k==='festival')return festLine(b,bump);if(k==='crowd')return leastSaid(bump?BUMPL:LINES.crowd.a.concat(FESTL.all,FESTL.critic),b);/* (any show's audience: the concert's common lines too) */if(bump&&Math.random()<0.6)return leastSaid(BUMPL,b);const L=LINES[k];if(!L||k==='walker'||Math.random()<0.22)return lineAt(b.px,b.pz);
   const pool=[...(L[hourKey()]||[]),...(L[hourKey()]||[]),...(L.a||[])];if(!pool.length)return lineAt(b.px,b.pz);
   let best=null,bt=1e9;for(const t of pool){const w=SAID.get(t)??-99;if(w<bt){bt=w;best=[t];}else if(w===bt)best.push(t);}const t=pick(best);SAID.set(t,++SN);return t;}
 /* the gesture instead of a line: by what they're doing */
@@ -536,7 +538,7 @@ function scanTalk(dt){coolT-=dt;scanT-=dt;if(scanT>0)return;scanT=0.1;cand=null;
 const _tp=b=>{if(!b._tp)b._tp={pos:new V3(),h:b.s||1,lookT:0,body:b};b.isBody2=true;b._tp.pos.set(b.px,b.py,b.pz);return b._tp;};
 function say(b,txt){const P=personOf(b);talk.length=0;if(P){sayP(P,txt);}else sayP(_tp(b),txt);NL.said++;}
 function respond(b){coolT=0.6;const P=personOf(b),busy=b.inst&&b.inst!=='juggle';dog.happyT=Math.max(dog.happyT||0,1.2);
-  const g=gestureFor(b),nv=b.phones||Math.random()<(ACTS.find(a=>a.L===b.act)||{nv:0.35}).nv;
+  const g=gestureFor(b),nv=b.phones||!b.line&&Math.random()<(ACTS.find(a=>a.L===b.act)||{nv:0.35}).nv;
   if(P&&!P.opts.idle){P.lookT=Math.max(P.lookT||0,3.5);}
   if(nv&&g!==undefined){if(g){b.rk=g;b.rT=g==='pat'?2.4:1.9;if(g==='pat')dog.happyT=2.2;}else{b.rk=null;}/* (headphones, asleep: nothing) */if(busy)b.rT=0;return;}
   say(b,lineFor(b));if(!busy){b.rk='talk';b.rT=b.set==='fest'?4:2.2;}if(b.set==='fest')FT.add(b);}
@@ -569,3 +571,4 @@ NL.force=(k,x,z,yaw=0,n)=>{const a=ACTS.find(q=>q.k===k);if(!a)return null;const
 NL.find=(pl,x,z,r=60)=>{for(let k=0;k<400;k++){const t=Math.random()*TAU,d=Math.random()*r,px=x+Math.sin(t)*d,pz=z+Math.cos(t)*d,c=classify(px,pz);if(c&&c.p===pl&&!SITS.some(s=>hyp(s.x-(c.x??px),s.z-(c.z??pz))<8))return [c.x??px,c.z??pz,c.yaw];}return null;};
 NL.clear=()=>{for(const s of SITS.slice())endSit(s);};NL.hold=v=>{NL.held=v;};
 export {SITS,ACTS,LINES};
+import('./talk/overheard.js').catch(e=>console.warn('[talk]',e.message));/* (2026-12-28, the owner: "make hundreads of more convo styles": two who stand together talk to each other when she's near) */

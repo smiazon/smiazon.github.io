@@ -16,7 +16,7 @@ export const ACTIONS = [
   ['up', 'Forward', 'KeyW', -1], ['down', 'Back', 'KeyS', -1], ['left', 'Left', 'KeyA', -1], ['right', 'Right', 'KeyD', -1],
   ['run', 'Run', 'ShiftLeft', 7], ['sneak', 'Sneak · leave', 'KeyC', 6], ['jump', 'Jump', 'Space', 2], ['use', 'Use', 'KeyX', 0], ['sit', 'Sit', 'F17', -1],/* (2026-12-14, the owner: "another button for sit, instead of x": V, held it flies where flying is hers, main.js) */
   ['bark', 'Bark', 'KeyE', 1], ['sniff', 'Sniff', 'KeyF', 3], ['glasses', 'Glasses', 'KeyI', 4], ['radio', 'Radio', 'KeyQ', 10],
-  ['metro', 'Métro · photo', 'KeyT', 5], ['eyes', "Miko's eyes", 'KeyU', 11], ['camera', 'Camera', 'KeyO', -1], ['map', 'Map', 'KeyM', 8], ['home', 'Home', 'KeyB', -1], ['sleep', 'Sleep', 'KeyG', -1],/* (2026-12-13, the owner: sleep and the dream, dream.js: held, lying in a bed) */
+  ['metro', 'Métro · photo', 'KeyT', 5], ['eyes', "Miko's eyes", 'KeyU', 11], ['camera', 'Camera', 'KeyO', -1], ['map', 'Map', 'KeyM', 8], ['book', 'Sketchbook', 'KeyK', -1], ['home', 'Home', 'KeyB', -1], ['sleep', 'Sleep', 'KeyG', -1],/* (2026-12-13, the owner: sleep and the dream, dream.js: held, lying in a bed) */
   ['tool1', 'Tool one', 'F13', 14], ['tool2', 'Tool two', 'F14', 15], ['tooluse', 'Use tool', 'F16', 12], ['bag', 'Bag', 'F15', 13],/* (2026-12-13, the owner: "e tool shouldnt action with e, it should be g": Q and E take a tool out, Use tool (G, shared with Sleep) acts) *//* (the pad: the d-pad's left, right and down) *//* (2026-12-13, the owner: inventory, inventory.js listens to these codes) */
 ];
 /* (2026-12-13, the owner: inventory) the two tools take Q and E, so Radio and Bark move: keys chosen by default, rebindable like any other.

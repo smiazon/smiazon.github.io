@@ -8,10 +8,12 @@
 // ============================================================================
 import { S } from './core.js';
 import { talk, events, dog, birds, cats, critters } from './actors.js';
+import { caleches } from './caleche.js';/* (2026-12-28: the horses have a word too) */
 import { FAUNA } from './fauna.js';
 import { CLK } from './daytime.js';
 import { streetAt, SPOTS } from './world.js';
 import { factLine } from './wildfacts.js';
+import { beast } from './talk/memory.js';/* (2026-12-28) */
 
 const KEY = 'miko.gossip.v1', G = { legend: 0, grow: {}, told: {}, drops: {}, barks: 0 };
 try { Object.assign(G, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
@@ -80,9 +82,9 @@ const d2 = (x, z) => Math.hypot(x - dog.pos.x, z - dog.pos.z);
 
 /* every animal close by, as somebody who can speak */
 function around(R) { const L = [], add = (kind, pos, o, h) => { if (pos.x > 9e4) return; const d = d2(pos.x, pos.z); if (d < R && Math.abs(pos.y - dog.pos.y) < 3) L.push({ kind, o, d, p: SPK(o, pos, h) }); };
-  for (const b of birds) if (b.state === 'ground' || b.kind === 'gull' && b.state !== 'fly') add(b.kind, b.pos, b, 0.12); for (const c of cats) add('cat', c.g.position, c, 0.16); for (const c of critters) add(c.kind, c.pos, c, 0.14); for (const f of FAUNA.dogs || []) if (f !== dog) add('dog', f.pos, f, 0.3); return L.sort((a, b) => a.d - b.d); }
+  for (const b of birds) if (b.state === 'ground' || b.kind === 'gull' && b.state !== 'fly') add(b.kind, b.pos, b, 0.12); for (const c of cats) add('cat', c.g.position, c, 0.16); for (const c of critters) add(c.kind, c.pos, c, 0.14); for (const f of FAUNA.dogs || []) if (f !== dog) add('dog', f.pos, f, 0.3); for (const c of caleches) { const H = c.horse; if (H && H.px !== undefined) add('horse', { x: H.px, y: H.py, z: H.pz }, c, 0.9); } return L.sort((a, b) => a.d - b.d); }
 const SPKS = new WeakMap(); function SPK(o, pos, h) { let s = SPKS.get(o); if (!s) SPKS.set(o, s = { pos, h, beast: 1 }); s.pos = pos; return s; }
-function speak(p, txt, o = {}) { talk.length = 0; const it = { p, txt, t: 0, life: Math.min(10, 2.6 + txt.length * 0.062), ...o }; talk.push(it); return it; }
+function speak(p, txt, o = {}) { talk.length = 0; const it = { p, txt, t: 0, life: Math.min(16, 2.6 + txt.length * 0.062), ...o }; talk.push(it); return it; }
 
 /* the line for this animal, now */
 function lineFor(a) { const x = a.p.pos.x, z = a.p.pos.z, P = [];
@@ -91,6 +93,7 @@ function lineFor(a) { const x = a.p.pos.x, z = a.p.pos.z, P = [];
   const R = []; for (const id in DEEDS) { const e = doneOf(id); if (!e) continue; const D = DEEDS[id], L = D[e] || D.any || D.stage, far = Math.hypot(x - D.at[0], z - D.at[1]); let k = Math.floor(far / 190) + (G.grow[id] || 0); if (G.told[id] === 'own') k = Math.min(k, 1);/* (he owned it: it stops growing) */ k = Math.max(0, Math.min(3, k)); R.push({ txt: L[k], id, k }); }
   if (R.length && Math.random() < 0.5) { const r = R[Math.random() * R.length | 0]; if ((N - (HEARD.get(r.txt) ?? -99)) > 9) { HEARD.set(r.txt, ++N); return r; } }
   const q = Q(); if (q && Math.random() < 0.3) for (const id in ALIBI) if (q.QS.offered && q.QS.offered[id] && !doneOf(id) && !(q.RUN() && q.RUN().q && q.RUN().q.id === id) && (N - (HEARD.get(ALIBI[id]) ?? -99)) > 14) { HEARD.set(ALIBI[id], ++N); return { txt: ALIBI[id] }; }
+  if (Math.random() < 0.82) { const t = beast(a.kind, { x, z, h: CLK.h, old: () => least(TURF[a.kind] || TURF.dog) }); if (t) return { txt: t }; }/* (2026-12-28: js/talk, real talk by kind and place, never the same thing twice) */
   let st = ''; try { st = streetAt(x, z) || ''; } catch (e) {} const H = HISTORY.find(h => h[0].test(st)); { const f = Math.random() < 0.35 && factLine(x, z, false); if (f) return { txt: f }; }/* (2026-12-27: what a guide would say of the place) */ if (H && Math.random() < 0.3) P.push(...H[1]); if (Math.random() < 0.1) P.push(...HOT); if (!P.length) P.push(...(TURF[a.kind] || TURF.dog)); return { txt: least(P) }; }
 
 const ST = { cd: 12, last: null, ask: null, askT: 0, duo: null, still: 0, dropT: 0, spots: null };

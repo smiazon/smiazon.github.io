@@ -15,6 +15,8 @@ import { CLK } from './daytime.js';
 import { Q as QU } from './quality.js';
 import { STORIES, REGULAR, SHUSH } from './wildstories.js';
 import { factMeet, factLine } from './wildfacts.js';
+import { beast } from './talk/memory.js';/* (2026-12-28, the owner: "for the animals i want thousands of unique phrases but they talk to you how a regular human in real life would") */
+import { readStories } from './talk/hash.js'; import { TALES } from './talk/index.js';
 
 const hyp = Math.hypot, sn = Math.sin, cs = Math.cos, TAU = Math.PI * 2, pick = a => a[Math.random() * a.length | 0];
 const HEAR = 5, LOSE = 6.6;/* metres: where she begins to hear them, where she no longer does */
@@ -70,8 +72,11 @@ function meet(p, s) { const kinds = s.cast.map(c => pick(c.filter(k => PEOPLE.ki
     const w = { k, K, m, i, pos: new THREE.Vector3(x, heightAt(x, z), z), yaw: Math.atan2(p.x - x, p.z - z), home: 0, sp: 0, ph: Math.random() * 9, clip: 'idle', act: 0, sit: !K.bird && !K.hop && Math.random() < 0.4, tm: R(2, 7), st: 'on', bd: bodyOf(K, r) };
     w.home = w.yaw; w.p = { pos: w.pos, h: K.h, beast: 1 }; m.who.push(w); }); WILD.meets.push(m); return m; }
 
+/* (2026-12-28, the owner: "make hundreads of more convo styles like that") the conversations of js/talk come in a file at a time once the game is running, so the start stays as it was */
+let taleN = 0; const more = () => { if (taleN >= TALES.length) return; if (!document.body.classList.contains('playing') || S.noAlive) { setTimeout(more, 4000); return; } import(`./talk/${TALES[taleN++]}.js`).then(m => { STORIES.push(...readStories(m.default)); }).catch(e => console.warn('[talk]', e.message)).then(() => setTimeout(more, 5000)); }; setTimeout(more, 9000);
+
 // ---------------------------------------------------------------- the words
-function say(w, txt, o = {}) { talk.length = 0; const it = { p: w.p, txt, t: 0, life: Math.min(11, 2.4 + txt.length * 0.06), range: LOSE + 0.8, ...o }; talk.push(it); w.act = it.life * 0.62; w.line = it; WILD.said++; return it; }
+function say(w, txt, o = {}) { talk.length = 0; const it = { p: w.p, txt, t: 0, life: Math.min(16, 2.4 + txt.length * 0.06), range: LOSE + 0.8, ...o }; talk.push(it); w.act = it.life * 0.62; w.line = it; WILD.said++; return it; }
 const mine = m => talk.length && m.who.some(w => w.p === talk[0].p);
 /* one meeting's talk: the story runs from the moment she first comes near, whether she stays or not */
 function tell(m, dt, d) { const L = m.lines, left = L.length - m.i;
@@ -81,7 +86,7 @@ function tell(m, dt, d) { const L = m.lines, left = L.length - m.i;
     if ((m.gap -= dt) > 0) return;
     if (m.i >= L.length) { m.ph = 'quiet'; m.gap = R(2.6, 4); if (m.heard) { HAD.h[m.st0.id] = (HAD.h[m.st0.id] || 0) + 1; save(); } return; }
     const [v, txt] = L[m.i], w = m.who[v], in_ = d < LOSE; if (in_ && talk.length && !mine(m)) { m.gap = 0.4; return; }/* (somebody is speaking to her: they wait) */
-    const life = Math.min(11, 2.4 + txt.length * 0.06); if (in_) { say(w, txt, left <= 2 ? { half: 1 } : {}); if (m.i >= L.length * 0.6) m.heard = true; } else w.act = life * 0.62;
+    const life = Math.min(16, 2.4 + txt.length * 0.06); if (in_) { say(w, txt, left <= 2 ? { half: 1 } : {}); if (m.i >= L.length * 0.6) m.heard = true; } else w.act = life * 0.62;
     m.sp = v; m.i++; m.gap = life - 0.5 + (left <= 4 ? (5 - left) * 0.55 : 0);/* (the end of it comes slower, then fainter) */ return; }
   if (m.ph === 'quiet' && (m.gap -= dt) <= 0) { m.ph = 'go'; go(m); } }
 /* the end: side by side one way, or each their own */
@@ -122,7 +127,8 @@ function drop(m) { for (const w of m.who) off(w); const i = WILD.meets.indexOf(m
 // ---------------------------------------------------------------- X: ordinary talk with whoever is walking off
 const pr = document.createElement('div'); pr.className = 'mk-prompt'; pr.style.opacity = 0; pr.innerHTML = '<b>X</b> talk'; document.body.appendChild(pr);
 const LAST = new Map(); let nSaid = 0; const least = P => { let b = P[0], bt = 1e9; for (const t of P) { const n = (LAST.get(t) ?? -1) + Math.random() * 0.5; if (n < bt) { bt = n; b = t; } } LAST.set(b, ++nSaid); return b; };
-function regular(w) { if (Math.random() < (w.K.dog || w.k === 'cat' ? 0.5 : 0.3)) { const f = factLine(w.pos.x, w.pos.z, Math.random() < 0.35); if (f) return f; } const h = CLK.hold ?? CLK.h, P = [...REGULAR[w.k], ...REGULAR.any]; if (h >= 20 || h < 5) P.push(...REGULAR.night); if (S.weather === 'rain') P.push(...REGULAR.rain); if (S.weather === 'snow') P.push(...REGULAR.snow); return w.m.heard && !w.told ? (w.told = 1, least(REGULAR.near)) : least(P); }
+function regular(w) { { const near = w.m.heard && !w.told, h0 = CLK.hold ?? CLK.h, t = beast(w.k, { x: w.pos.x, z: w.pos.z, h: h0, near, old: () => Math.random() < 0.3 ? factLine(w.pos.x, w.pos.z, true) : pick([...REGULAR[w.k], ...REGULAR.any]) }); if (t) { w.told = 1; return t; } }
+  if (Math.random() < (w.K.dog || w.k === 'cat' ? 0.5 : 0.3)) { const f = factLine(w.pos.x, w.pos.z, Math.random() < 0.35); if (f) return f; } const h = CLK.hold ?? CLK.h, P = [...REGULAR[w.k], ...REGULAR.any]; if (h >= 20 || h < 5) P.push(...REGULAR.night); if (S.weather === 'rain') P.push(...REGULAR.rain); if (S.weather === 'snow') P.push(...REGULAR.snow); return w.m.heard && !w.told ? (w.told = 1, least(REGULAR.near)) : least(P); }
 function scan() { cand = null; let bs = 1e9; for (const m of WILD.meets) for (const w of m.who) { if (w.st === 'off' || w.fly || m.ph === 'stand') continue; const dx = w.pos.x - dog.pos.x, dz = w.pos.z - dog.pos.z, d = hyp(dx, dz); if (d > 2.3 || Math.abs(w.pos.y - dog.pos.y) > 1.2) continue; const f = (dx * sn(dog.yaw) + dz * cs(dog.yaw)) / Math.max(d, 1e-3); if (f < -0.3 && d > 1) continue; if (w.st !== 'go' && f < 0.2) continue; if (d - f * 0.6 < bs) { bs = d - f * 0.6; cand = w; S.wildNear = d; } } if (!cand) S.wildNear = 0; }
 addEventListener('keydown', e => { if (e.code !== 'KeyX' || e.repeat || !cand || coolT > 0 || S.menuOpen || S.indoor || !document.body.classList.contains('playing')) return; if (window.__hudPrompt && window.__hudPrompt !== pr) return;
   coolT = 0.8; const mid = cand.st === 'on'; if (mid) { cand.m.hush = 3.4; cand.m.look = 3; if (cand.m.i > 0) cand.m.i--; cand.m.gap = 0; }/* (in the middle of a story: a word for her, then they pick it up again) */ const it = say(cand, mid ? pick(SHUSH) : regular(cand), { range: 9 }); for (const w of cand.m.who) if (w === cand || w.lead === cand || cand.lead === w) w.chat = it.life * 0.8; dog.happyT = Math.max(dog.happyT || 0, 1.2); e.preventDefault(); e.stopImmediatePropagation(); }, true);
@@ -132,7 +138,7 @@ function tick(dt) { if (!WILD.on || S.noWild || S.noAlive) { if (WILD.meets.leng
   if (S.indoor || S.cine || S.fly && !WILD.hold) { for (const m of WILD.meets) for (const w of m.who) { w.bd.hide(); if (w.bf) w.bf.hide(); } pr.style.opacity = 0; cand = null; S.wildNear = 0; S.wildTalk = false; S.wildAt = null; return; }
   dt = Math.min(dt, 0.1); T += dt; coolT -= dt; _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
   const q = window.__mikoQuests, busy = !!(q && q.TK && q.TK.on) || !!dog.ride;
-  if ((spawnT -= dt) < 0) { spawnT = 1.4; if (!busy && !WILD.hold && WILD.meets.filter(m => m.ph !== 'go').length < (QU.low ? 1 : 2) && T > (WILD.next || 6)) { const p = place(), s = p && ((Math.random() < 0.55 && factAt(p)) || choose(p)); if (s) { meet(p, s); WILD.next = T + R(10, 26); } } }
+  if ((spawnT -= dt) < 0) { spawnT = 1.4; if (!busy && !WILD.hold && WILD.meets.filter(m => m.ph !== 'go').length < (QU.low ? 1 : 2) && T > (WILD.next || 6)) { const p = place(), s = p && ((Math.random() < 0.28 && factAt(p)) || choose(p))/* (2026-12-28: 0.55 before there were hundreds of stories) */; if (s) { meet(p, s); WILD.next = T + R(10, 26); } } }
   if ((WILD.loT = (WILD.loT ?? 3) - dt) < 0) { WILD.loT = R(2.5, 5); if (!busy && !WILD.hold && WILD.meets.filter(m => m.loose).length < (QU.low ? 2 : 4)) { const p = place(); if (p) wander(p); } }
   let loud = false;
   for (let i = WILD.meets.length - 1; i >= 0; i--) { const m = WILD.meets[i], d = Math.min(...m.who.filter(w => w.st !== 'off').map(w => hyp(w.pos.x - dog.pos.x, w.pos.z - dog.pos.z)), 1e9); m.t += dt; if (m.look > 0) m.look -= dt;

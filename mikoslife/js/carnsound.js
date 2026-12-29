@@ -74,7 +74,7 @@ function build(){const St=CARNI.stage,Vi=CARNI.vip,ride=id=>CARNI.rides.find(r=>
 
 // ---------------------------------------------------------------- recordings, cut and kept small
 /* key: [file, from (s), length (s), {loop, hp: a high-pass in Hz, folded in once}]; all takes of one file are cut from one decoding */
-const FAIR='audio/free/ambience/fair.m4a',RID='audio/free/ambience/riders.m4a',KN='audio/library/kenney/impact-sounds/';
+const FAIR='audio/free/takes/fair.m4a'/* (2026-12-28: the first recording, only for its screams and calls. The bed is a new one) */,RID='audio/free/ambience/riders.m4a',KN='audio/library/kenney/impact-sounds/';
 const CUT={
   wind:['audio/tv/shared/wind.m4a',0,5.5,{loop:0.4}],motor:['audio/free/sfx/washer_1.m4a',0,9.2,{loop:0.4}],wheels:['audio/free/sfx/skateroll_1.m4a',0,7.4,{loop:0.4}],chain:['audio/tv/bigo/chain.m4a',0,2.1,{loop:0.25}],sizzle:['audio/tv/makko/sizzle.m4a',0,8,{loop:0.4}],
   crowdA:['audio/free/ambience/plaza.m4a',9,10,{loop:0.8}],crowdB:['audio/free/ambience/plaza.m4a',24,10,{loop:0.8}],cafe:['audio/free/ambience/cafe.m4a',12,10,{loop:0.8}],
@@ -142,35 +142,40 @@ export function shot(key,x,y,z,want=-24,o={}){const c=AU.dreamEar||camera.positi
   s.start(t);if(o.len)s.stop(t+o.len+0.02);nShot++;s.onended=()=>{nShot--;try{gg.disconnect();p.disconnect();lp.disconnect();}catch(e){}};return true;}
 const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
 /* people on a ride cry out: a real take, now and then two at once, and on the big drops the concert crowd's roar behind them, short */
-function scream(r,y,k,big){const x=r.x+rnd(-3,3),z=r.z+rnd(-3,3),w=-25+6*Math.log2(0.35+k);shot(pick(big?['big1','big2','big3','big4']:['scream1','scream2','scream3','scream4','scream5','scream6','scream7','scream8']),x,y,z,w,{rate:rnd(0.94,1.12),near:7,reach:85,send:0.2});if(big||Math.random()<0.4)shot(pick(['cheer1','cheer2','cheer3']),r.x,y,r.z,w-3,{rate:rnd(1.0,1.12),near:7,reach:70,len:2.6,at:rnd(0,0.2)});
-  if(big)shot('roar',r.x,y,r.z,w-2,{rate:rnd(1.05,1.2),near:7,reach:90,len:2.2});}
+/* (2026-12-28, the owner: "near the circus i hear the same sounds over and over ... i need to space it out") the whole fair on one clock: a kind of sound at least `gap` seconds after its
+   last, wherever it came from, and a list of takes gone through once before any comes back */
+const LASTK={},HAND={};SHOW.few=LASTK;
+function few(k,gap){const t=AU.simT??performance.now()/1000;if(t-(LASTK[k]??-1e9)<gap)return false;LASTK[k]=t;return true;}
+function deal(L){const id=L.join();let h=HAND[id];if(!h||!h.length){h=HAND[id]=L.slice().sort(()=>Math.random()-0.5);if(h.length>2&&h[h.length-1]===HAND[id+'!'])h.unshift(h.pop());}return HAND[id+'!']=h.pop();}
+function scream(r,y,k,big){if(!few('scream',big?9:15))return;const x=r.x+rnd(-3,3),z=r.z+rnd(-3,3),w=-25+6*Math.log2(0.35+k);shot(deal(big?['big1','big2','big3','big4']:['scream1','scream2','scream3','scream4','scream5','scream6','scream7','scream8']),x,y,z,w,{rate:rnd(0.94,1.12),near:7,reach:85,send:0.2});if((big||Math.random()<0.3)&&few('cheer',40))shot(deal(['cheer1','cheer2','cheer3']),r.x,y,r.z,w-3,{rate:rnd(1.0,1.12),near:7,reach:70,len:2.6,at:rnd(0,0.2)});
+  if(big&&few('roar',45))shot('roar',r.x,y,r.z,w-2,{rate:rnd(1.05,1.2),near:7,reach:90,len:2.2});}
 
 // ---------------------------------------------------------------- the rides
 const RS={};
 function rides(dt,full){for(const r of CARNI.rides){const d=Math.hypot(r.x-camera.position.x,r.z-camera.position.z);if(d>95)continue;const q=RS[r.id]||(RS[r.id]={st:'',an:0,va:0,cool:3,hh:0,cr:0,dr:0}),y=r.y+3,w=r.w;q.cool-=dt;q.cr-=dt;
-    if(r.state!==q.st){if(r.state==='run'&&q.st)for(let i=0;i<2;i++)shot('bell',r.door[0],r.y+2.4,r.door[1],-29,{at:i*0.28,near:4,reach:40,rate:1.05,vary:0});/* two dings: off we go */if(r.state==='stop'&&q.st)shot('hiss',r.x,r.y+1,r.z,-31,{near:5,reach:40,rate:0.85});q.st=r.state;}
+    if(r.state!==q.st){if(r.state==='stop'&&q.st)few('hiss',28)&&shot('hiss',r.x,r.y+1,r.z,-31,{near:5,reach:40,rate:0.85});q.st=r.state;}
     if(r.id==='ship'){const an=r.an||0,v=(an-q.an)/Math.max(dt,1e-3),amp=Math.abs(an);
-      if(v*q.va<0&&amp>0.3&&q.cr<0){q.cr=1;shot('creak',r.x,r.y+8.5,r.z,-31+5*w,{near:5,reach:45,rate:rnd(0.6,0.8)});if(amp>0.75&&q.cool<0&&Math.random()<0.75*full){q.cool=rnd(3,7);scream(r,r.y+6,w*full,amp>0.95&&Math.random()<0.4);}}/* at the top of each swing the boat hangs: the pivots groan, the back row cries out */
-      if(an*q.an<0&&Math.abs(v)>0.6)shot('whoosh',r.x,r.y+1.6,r.z,-31+7*w,{near:5,reach:40,rate:rnd(0.6,0.75)});q.an=an;q.va=v;}
+      if(v*q.va<0&&amp>0.3&&q.cr<0){q.cr=1;if(amp>0.75&&q.cool<0&&Math.random()<0.75*full){q.cool=rnd(14,30);scream(r,r.y+6,w*full,amp>0.95&&Math.random()<0.4);}}/* at the top of a swing the back row cries out, now and then (2026-12-28: the pivots' groan is gone: it was a door's hinge, every two seconds) */
+      if(an*q.an<0&&Math.abs(v)>0.6&&few('whoosh',7))shot('whoosh',r.x,r.y+1.6,r.z,-31+7*w,{near:5,reach:40,rate:rnd(0.6,0.75)});q.an=an;q.va=v;}
     else if(r.id==='tower'){const hh=r.hh||0,vy=(hh-q.hh)/Math.max(dt,1e-3);
-      if(vy>0.15){q.dr+=vy*dt;if(q.dr>1.1){q.dr=0;shot('ratchet',r.x,r.y+hh,r.z,-33,{near:5,reach:50,rate:rnd(0.95,1.05),len:0.7});}}
+      if(vy>0.15){q.dr+=vy*dt;if(q.dr>3.4){q.dr=0;shot('ratchet',r.x,r.y+hh,r.z,-33,{near:5,reach:50,rate:rnd(0.95,1.05),len:0.7});}}
       if(vy<-4&&q.vy>=-4&&hh>6&&q.cool<0){q.cool=2.5;shot('whoosh',r.x,r.y+hh*0.6,r.z,-24,{near:6,reach:60,rate:0.55});if(full>0.05)scream(r,r.y+hh*0.7,full,true);}/* the fall */
       if(vy>-0.5&&q.vy<-3)shot('hiss',r.x,r.y+2,r.z,-27,{near:5,reach:50,rate:0.7});q.hh=hh;q.vy=vy;}
     else if(r.id==='carousel'){/* the organ says enough */}
-    else if(w>0.62&&q.cool<0){q.cool=(r.id==='roundup'?rnd(5,9):r.id==='octopus'?rnd(5,10):rnd(7,14))/Math.max(0.35,full);if(full>0.05)scream(r,y+2,w*full*(r.id==='swings'?0.6:0.85),false);}}}
+    else if(w>0.62&&q.cool<0){q.cool=rnd(18,42)/Math.max(0.35,full);if(full>0.05)scream(r,y+2,w*full*(r.id==='swings'?0.6:0.85),false);}}}
 
 // ---------------------------------------------------------------- the stalls
 /* what each one sounds like when somebody plays or buys; Miko's own game makes its own sounds (carnplay.js), so a stall she plays at is left alone (s.act) */
 const STALL={cans:s=>{const n=2+Math.floor(Math.random()*3);shot('thud',s.x,s.y+1.2,s.z,-33,{near:3,reach:24});for(let i=0;i<n;i++)shot(pick(['tin1','tin2','tin3']),s.x+rnd(-1,1),s.y+1,s.z,-31,{at:0.05+i*rnd(0.05,0.11),near:3,reach:26});},
-  water:s=>{if(Math.random()<0.4)for(let i=0;i<4;i++)shot('bell',s.x+rnd(-3,3),s.y+2,s.z,-31,{at:i*0.14,near:3,reach:30,rate:1.25,vary:0});else shot('splash',s.x+rnd(-3,3),s.y+1,s.z,-35,{near:3,reach:20,rate:1.2});},
+  water:s=>{shot('splash',s.x+rnd(-3,3),s.y+1,s.z,-35,{near:3,reach:20,rate:1.2});},
   darts:s=>shot('pop',s.x+rnd(-1.5,1.5),s.y+1.6,s.z,-28,{near:3,reach:26,rate:rnd(0.55,0.8)}),popcorn:s=>{const n=4+Math.floor(Math.random()*6);for(let i=0;i<n;i++)shot('pop',s.x,s.y+1.6,s.z,-37,{at:rnd(0,1.1),near:2,reach:14,rate:rnd(1.1,1.7)});},
   basket:s=>{shot('bounce',s.x+rnd(-1.5,1.5),s.y+0.6,s.z,-29,{near:3,reach:26,rate:0.8});shot('bounce',s.x,s.y+0.6,s.z,-34,{at:0.42,near:3,reach:22,rate:0.85});},mole:s=>{const n=1+Math.floor(Math.random()*3);for(let i=0;i<n;i++)shot('thud',s.x+rnd(-1,1),s.y+1,s.z,-31,{at:i*rnd(0.3,0.5),near:3,reach:22,rate:rnd(1.2,1.5)});},
   churros:s=>shot('stir',s.x,s.y+1.1,s.z,-36,{near:2,reach:14}),lemonade:s=>{shot('ice',s.x,s.y+1.1,s.z,-32,{near:2,reach:16});shot('pour',s.x,s.y+1.1,s.z,-34,{at:0.6,near:2,reach:14});},
-  striker:s=>{shot('thud',s.x,s.y+0.4,s.z,-26,{near:4,reach:34,rate:0.7});if(Math.random()<0.45)shot(pick(['gong','gong2']),s.x,s.y+5.4,s.z,-25,{at:0.55,near:4,reach:50,rate:1.1});},/* the hammer, and sometimes the bell at the top */
+  striker:s=>{shot('thud',s.x,s.y+0.4,s.z,-26,{near:4,reach:34,rate:0.7});if(Math.random()<0.45&&few('gong',60))shot(deal(['gong','gong2']),s.x,s.y+5.4,s.z,-25,{at:0.55,near:4,reach:50,rate:1.1});},/* the hammer, and sometimes the bell at the top */
   duck:s=>shot('splash',s.x+rnd(-1.5,1.5),s.y+0.7,s.z+rnd(-1.5,1.5),-34,{near:2.5,reach:18,rate:rnd(1.1,1.4)}),rings:s=>shot('clink',s.x+rnd(-1.2,1.2),s.y+0.9,s.z,-32,{near:2.5,reach:20,rate:rnd(0.9,1.15)})};
 let stT=0;
-function stalls(dt,full){stT-=dt;if(stT>0||full<=0.05)return;stT=rnd(0.5,1.5)/(0.45+0.55*full);/* one stall at a time, the near ones mostly */let best=null,w=0;for(const s of CARNI.stalls){if(s.act||s.busy)continue;const d=Math.hypot(s.x-camera.position.x,s.z-camera.position.z);if(d>45)continue;const k=1/(4+d);w+=k;if(Math.random()*w<k)best=s;}
-  if(!best)return;const f=STALL[best.sid];if(f&&Math.random()<0.8)f(best);else shot(pick(['call1','call2']),best.x,best.y+1.6,best.z,-31,{near:3,reach:26,rate:rnd(0.95,1.05)});}/* (a voice calling over the noise, from the fair's own recording) */
+function stalls(dt,full){stT-=dt;if(stT>0||full<=0.05)return;stT=rnd(5,12)/(0.45+0.55*full);/* one stall at a time, the near ones mostly (2026-12-28: every five to twelve seconds, it was every one) */let best=null,w=0;for(const s of CARNI.stalls){if(s.act||s.busy)continue;const d=Math.hypot(s.x-camera.position.x,s.z-camera.position.z);if(d>45)continue;const k=1/(4+d);w+=k;if(Math.random()*w<k)best=s;}
+  if(!best)return;const f=STALL[best.sid];if(f&&few('st-'+best.sid,26))f(best);else if(few('call',50))shot(deal(['call1','call2']),best.x,best.y+1.6,best.z,-31,{near:3,reach:26,rate:rnd(0.95,1.05)});}/* (a voice calling over the noise, from the fair's own recording) */
 
 // ---------------------------------------------------------------- the levels, ten times a second
 const db=v=>v>1e-5?+(20*Math.log10(v)).toFixed(1):-99;

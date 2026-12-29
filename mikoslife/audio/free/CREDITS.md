@@ -17,7 +17,7 @@ with loopStart 0.06 and loopEnd at the duration minus 0.06. A few are Kenney's C
 sigh (1.2x), and second takes of a few at 0.9-1.15x. The originals stay in data/raw/sfx_src (git-ignored).
 
 **Not CC0 (credit needed, also in the game's Credits):**
-- CC BY-SA 4.0: `sfx/mr73_1` (Calvin411), `sfx/squeak_*` (grey squirrel, British Library recording), `ambience/fair` (DrTrumpet), `sfx/xbell_*` (VincentLR, a level crossing's bell). Edited
+- CC BY-SA 4.0: `sfx/mr73_1` (Calvin411), `sfx/squeak_*` (grey squirrel, British Library recording), `takes/fair` (DrTrumpet), `sfx/xbell_*` (VincentLR, a level crossing's bell). Edited
   cuts of CC BY-SA files stay under CC BY-SA 4.0.
 - CC BY 3.0: `sfx/chitter_*` (jnargus), `sfx/oink_1` (erdie). CC BY 4.0: `sfx/boat_*` (Work With Sounds / Werstas).
 - Public domain: `sfx/siren_1` (lezer), `sfx/flush_1` (gradha), `sfx/taprun_1` and `sfx/tapoff_1` (stephan), `sfx/sigh_*` (soerena, pdsounds.org).
@@ -128,7 +128,7 @@ sigh (1.2x), and second takes of a few at 0.9-1.15x. The originals stay in data/
 | sfx/jet_1.m4a | a jet passing overhead | [Jet airliner overhead.ogg](https://commons.wikimedia.org/wiki/File:Jet_airliner_overhead.ogg) | Jud McCranie | Jet_airliner_overhead.ogg | CC BY-SA 4.0 (this cut stays CC BY-SA 4.0) |
 | ambience/cafe.m4a | café terraces bed | [Small Restaurant Conversations (#3542)](https://bigsoundbank.com/small-restaurant-conversations-s3542.html) | Joseph Sardin (BigSoundBank) | 3542.ogg | CC0 |
 | ambience/city.m4a | city night hum, everywhere | [Paris by Night (#0680)](https://bigsoundbank.com/paris-by-night-s0680.html) | Joseph Sardin (BigSoundBank) | 0680.ogg | CC0 |
-| ambience/fair.m4a | Old Port fair bed | [Wurstelprater Wien 2024 Sombrero Karusell.ogg](https://commons.wikimedia.org/wiki/File:Wurstelprater_Wien_2024_Sombrero_Karusell.ogg) | DrTrumpet | Wurstelprater_Wien_2024_Sombrero_Karusell.ogg | CC BY-SA 4.0 (this cut stays CC BY-SA 4.0) |
+| takes/fair.m4a | screams and calls at the carnival, cut from it (carnsound.js) | [Wurstelprater Wien 2024 Sombrero Karusell.ogg](https://commons.wikimedia.org/wiki/File:Wurstelprater_Wien_2024_Sombrero_Karusell.ogg) | DrTrumpet | Wurstelprater_Wien_2024_Sombrero_Karusell.ogg | CC BY-SA 4.0 (this cut stays CC BY-SA 4.0) |
 | ambience/highway.m4a | highway bed | [Highway (#0122)](https://bigsoundbank.com/highway-s0122.html) | Joseph Sardin (BigSoundBank) | 0122.ogg | CC0 |
 | ambience/marina.m4a | marina bed | [Pontoon, marina (#1444)](https://bigsoundbank.com/pontoon-marina-s1444.html) | Joseph Sardin (BigSoundBank) | 1444.ogg | CC0 |
 | ambience/park.m4a | parks bed (crickets) | [Campaign at Night #4 (#1880)](https://bigsoundbank.com/campaign-at-night-4-s1880.html) | Joseph Sardin (BigSoundBank) | 1880.ogg | CC0 |
@@ -290,3 +290,23 @@ sigh (1.2x), and second takes of a few at 0.9-1.15x. The originals stay in data/
 | guitar/el_*.m4a | the Telecaster's and the Stratocaster's strings (guitar.js) | [FSBS Electric Guitar Clean #1](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) | FreePats | EGuitarFSBS-clean-bridge-small-SFZ+FLAC-20260807 | CC0 |
 | guitar/ba_*.m4a | the bass's strings (guitar.js) | [Bass Guitar YR, finger](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) | Andrea Biasior, FreePats | FingerBassYR-SFZ+FLAC-20190930 | CC0 |
 | station3.m4a | Station 3 (radio.js) | the free notes listed above (guitar, bass, upright piano) and harbour sounds | played by data/radio/havre_tunes.py | three original tunes written for this game | CC0 notes, own music |
+
+Added on 2026-12-28 (the street's sounds, more of them and further apart: js/streetsound.js), downloaded without any login from BigSoundBank.com and cut by
+data/cut_street_sounds.py. Each number is the recording's own on bigsoundbank.com.
+
+| File | Where it plays | Recording | Author | Licence |
+|---|---|---|---|---|
+| sfx/bellsmall_1 | the chapel, on the hour | #0135 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/bellbig_1, _2 | the basilica, on the hour | #0830 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/gull_1 to _5 | gulls over the quays | #2573 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/heels_1 to _6 | people walking by | #2627, #2628, #0166, #2629, #2630 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/suitcase_1 to _3 | a suitcase on the cobbles | #0801, #0802 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/bikepass_1 to _3 | a bicycle going by | #0140, #1283 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/broom_1 to _4 | a shopkeeper sweeping | #0163, #0024 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/dock_1, _2 | a pontoon at the water | #1845 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/talk_1 to _8 | talk down the street | #3094, #2969, #3096 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/laugh_1 to _3 | a laugh at a terrace | #0490, #0475 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/rollup_1, rolldown_1 | a shop shutter, morning and night | #2471, #2474 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/wings_1 to _4 | pigeons taking off | #0840, #0476 | Joseph Sardin (BigSoundBank) | CC0 |
+| ambience/fair.m4a | the fair, a three minute loop: people outdoors, with the riders' cries (ambience/riders) far off | #2968, #1462, #1453 | Joseph Sardin (BigSoundBank) | CC0 |
+| sfx/plates_1 to _5, glass_1 to _5 | plates and glasses at the terraces | [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) impactPlate_light, impactGlass_light | Kenney (kenney.nl) | CC0 |

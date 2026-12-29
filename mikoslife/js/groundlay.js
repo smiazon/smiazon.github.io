@@ -160,3 +160,50 @@ export function deckPicture(S,grey=false){const c=document.createElement('canvas
       g.fillStyle='rgba(25,18,14,0.55)';const J=[];for(let u=0;u<W;u+=W/8)J.push(u+W/16);J.push(x0+2.5*px,x1-2.5*px);for(const u of J)for(const t of [0.27,0.73]){g.beginPath();g.arc(u,y0+t*bh,0.42*px,0,TAU);g.fill();}
       g.restore();}}
   return c;}
+
+/* ---------------------------------------------------------------- the borders of the one metre grid as whole lines (2026-12-28, the owner: "make it look perfectly
+   clean and elegant"). Where two surfaces meet, the cells' staircase smoothed by itself still ran like a wave along every border that is not square to the grid.
+   Here each border between the same two codes is walked from end to end, cut where it really turns, and every stretch of six metres and more gets the one straight
+   line that fits its cells; small turns between two such stretches are eased into a curve. Short bits (a round bed, a tree's square) are left as they were.
+   code: a code per cell, 255 = no part in it; ok(c, d, k, q): may this pair of cells be a border; snap(x, z): a point an open end has to meet; 1: it may end where its line ends (a wall, the water); null: it eases out.
+   Each line: P its points [x, z], G which of its pieces are fitted, D how far each point is from where the fitting stops, lo and hi the two codes (lo lies on the side
+   (-tz, tx) of its direction), box. */
+export function gridLines({GW,GH,X0,Z0,code,ok,snap=()=>null,eps=0.8,off=0.62,long=6}){
+  const V=GW+1,NX=new Map(),IN=new Map(),add=(a,b,p)=>{const k=a*65536+p,o=NX.get(k);if(o===undefined)NX.set(k,b);else if(typeof o==='number')NX.set(k,[o,b]);else o.push(b);const e=b*65536+p;IN.set(e,(IN.get(e)||0)+1);};
+  for(let j=1;j<GH-1;j++){const r=j*GW;for(let i=1;i<GW-1;i++){const k=r+i,c=code[k];if(c===255)continue;let d=code[k+1];if(d!==c&&d!==255&&ok(c,d,k,k+1)){const a=j*V+i+1,b=a+V;if(c<d)add(a,b,c*256+d);else add(b,a,d*256+c);}
+    d=code[k+GW];if(d!==c&&d!==255&&ok(c,d,k,k+GW)){const a=(j+1)*V+i,b=a+1;if(d<c)add(a,b,d*256+c);else add(b,a,c*256+d);}}}
+  const vx=v=>X0+v%V,vz=v=>Z0+Math.floor(v/V);
+  const take=(v,p,from)=>{const k=v*65536+p,o=NX.get(k);if(o===undefined)return -1;if(typeof o==='number'){NX.delete(k);return o;}/* (two cells meeting at a corner: keep to the same side) */let bi=0;if(from>=0){const dx=vx(v)-vx(from),dz=vz(v)-vz(from);for(let i=0;i<o.length;i++)if(dx*(vz(o[i])-dz-vz(v)+dz)-dz*(vx(o[i])-vx(v))>0){bi=i;break;}}const b=o.splice(bi,1)[0];if(!o.length)NX.delete(k);return b;};
+  const out=[];const walk=(v0,p)=>{const L=[v0];let v=v0,f=-1;for(;;){const b=take(v,p,f);if(b<0)break;L.push(b);f=v;v=b;if(v===v0)break;}if(L.length>=5)out.push(fit(L,p));};
+  const PS=x=>x;/* prefix sums for the line through any stretch */
+  const fit=(L,p)=>{let closed=L[0]===L[L.length-1]&&L.length>8;let M=[];for(let i=0;i+1<L.length;i++)M.push([(vx(L[i])+vx(L[i+1]))/2,(vz(L[i])+vz(L[i+1]))/2]);
+    if(closed){let cx=0,cz=0;for(const q of M){cx+=q[0]/M.length;cz+=q[1]/M.length;}let b=0,bd=-1;M.forEach((q,i)=>{const d=Math.hypot(q[0]-cx,q[1]-cz);if(d>bd){bd=d;b=i;}});M=M.slice(b).concat(M.slice(0,b));M.push(M[0]);}
+    const n=M.length,S=new Float64Array((n+1)*5);for(let i=0;i<n;i++){const x=M[i][0]-M[0][0],z=M[i][1]-M[0][1],o=i*5;S[o+5]=S[o]+x;S[o+6]=S[o+1]+z;S[o+7]=S[o+2]+x*x;S[o+8]=S[o+3]+z*z;S[o+9]=S[o+4]+x*z;}
+    const line=(a,b)=>{if(b-a>8){a++;b--;}const m=b-a+1,A=a*5,B=(b+1)*5,sx=(S[B]-S[A])/m,sz=(S[B+1]-S[A+1])/m,xx=(S[B+2]-S[A+2])/m-sx*sx,zz=(S[B+3]-S[A+3])/m-sz*sz,xz=(S[B+4]-S[A+4])/m-sx*sz,t=0.5*Math.atan2(2*xz,xx-zz);let tx=Math.cos(t),tz=Math.sin(t);if((M[b][0]-M[a][0])*tx+(M[b][1]-M[a][1])*tz<0){tx=-tx;tz=-tz;}return [sx+M[0][0],sz+M[0][1],tx,tz];};
+    const most=(l,a,b)=>{let m=0;for(let i=a;i<=b;i++){const d=Math.abs(-(M[i][0]-l[0])*l[3]+(M[i][1]-l[1])*l[2]);if(d>m)m=d;}return m;};
+    let B=[0];{const st=[[0,n-1]];const K=new Uint8Array(n);K[0]=K[n-1]=1;if(closed){K[n>>1]=1;st[0]=[0,n>>1];st.push([n>>1,n-1]);}while(st.length){const [a,b]=st.pop();if(b-a<2)continue;const ax=M[a][0],az=M[a][1],dx=M[b][0]-ax,dz=M[b][1]-az,l=Math.hypot(dx,dz)||1e-6;let md=0,m=-1;for(let i=a+1;i<b;i++){const d=Math.abs((M[i][0]-ax)*dz-(M[i][1]-az)*dx)/l;if(d>md){md=d;m=i;}}if(md>eps){K[m]=1;st.push([a,m],[m,b]);}}B=[];for(let i=0;i<n;i++)if(K[i])B.push(i);}
+    /* (joined again as far as one line serves: a gentle slant comes as runs of ten metres and a step, and any two of them alone fit no line) */
+    {const O=[0];let i=0;while(i<B.length-1){let b=i+1,miss=0;for(let j=i+2;j<B.length&&miss<9;j++){if(most(line(B[i],B[j]),B[i],B[j])<=(B[j]-B[i]>14?off+0.16:off)){b=j;miss=0;}else miss++;}i=b;O.push(B[i]);}B=O;}
+    for(let i=1;i<B.length-1;){if(most(line(B[i-1],B[i+1]),B[i-1],B[i+1])<=off){B.splice(i,1);i=Math.max(1,i-1);}else i++;}
+    /* (each cut moved to where the two lines beside it fit best) */
+    for(let t=0;t<2;t++)for(let i=1;i<B.length-1;i++){const a=B[i-1],c=B[i+1];let b=B[i],be=1e9;for(let q=Math.max(a+2,B[i]-4);q<=Math.min(c-2,B[i]+4);q++){const e=most(line(a,q),a,q)+most(line(q,c),q,c);if(e<be-1e-6){be=e;b=q;}}B[i]=b;}
+    const LN=[],GD=[];for(let i=0;i+1<B.length;i++){const l=line(B[i],B[i+1]);LN.push(l);GD.push(most(l,B[i],B[i+1])<=0.85&&B[i+1]-B[i]>2);}
+    const on=(l,q)=>{const u=(q[0]-l[0])*l[2]+(q[1]-l[1])*l[3];return [l[0]+l[2]*u,l[1]+l[3]*u];},E=[];
+    const e0=closed?M[0]:[vx(L[0]),vz(L[0])],e1=closed?M[0]:[vx(L[L.length-1]),vz(L[L.length-1])],s0=closed?null:snap(...e0),s1=closed?null:snap(...e1);E.push(Array.isArray(s0)?s0:on(LN[0],e0));
+    for(let i=1;i+1<B.length;i++){const a=LN[i-1],b=LN[i],c=a[2]*b[3]-a[3]*b[2],q=M[B[i]];let v=null;if(Math.abs(c)>0.1){const t=((b[0]-a[0])*b[3]-(b[1]-a[1])*b[2])/c;v=[a[0]+a[2]*t,a[1]+a[3]*t];if(Math.hypot(v[0]-q[0],v[1]-q[1])>1.7)v=null;}if(!v){const g=on(a,q),h=on(b,q);v=[(g[0]+h[0])/2,(g[1]+h[1])/2];}E.push(v);}
+    E.push(Array.isArray(s1)?s1:on(LN[LN.length-1],e1));if(closed){const a=LN[LN.length-1],b=LN[0],c=a[2]*b[3]-a[3]*b[2];if(Math.abs(c)>0.1){const t=((b[0]-a[0])*b[3]-(b[1]-a[1])*b[2])/c,v=[a[0]+a[2]*t,a[1]+a[3]*t];if(Math.hypot(v[0]-M[0][0],v[1]-M[0][1])<1.7){E[0]=v;E[E.length-1]=v;}}}
+    const m=LN.length,len=i=>Math.hypot(E[i+1][0]-E[i][0],E[i+1][1]-E[i][1]),dir=i=>{const l=len(i)||1e-6;return [(E[i+1][0]-E[i][0])/l,(E[i+1][1]-E[i][1])/l];},bend=i=>{const a=dir(i-1),b=dir(i);return Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1])));};
+    const ln=[];for(let i=0;i<m;i++)ln.push(len(i));const G0=GD.map((g,i)=>g&&ln[i]>=long),G1=G0.map((g,i)=>g||GD[i]&&ln[i]>=3.2&&(i>0&&G0[i-1]&&bend(i)<0.7||i+1<m&&G0[i+1]&&bend(i+1)<0.7));
+    /* the turns eased */
+    const P=[E[0]],G=[];for(let i=0;i<m;i++){const nx=i+1<m,t=nx?bend(i+1):9;if(nx&&G1[i]&&G1[i+1]&&t<1.05&&t>0.025){const a=dir(i),b=dir(i+1),q=E[i+1],d=Math.min(ln[i]*0.48,ln[i+1]*0.48,t<0.2?5:3.5),A=[q[0]-a[0]*d,q[1]-a[1]*d],C=[q[0]+b[0]*d,q[1]+b[1]*d];P.push(A);G.push(1);for(let k=1;k<=5;k++){const u=k/5,w=1-u;P.push([w*w*A[0]+2*w*u*q[0]+u*u*C[0],w*w*A[1]+2*w*u*q[1]+u*u*C[1]]);G.push(1);}}else{P.push(E[i+1]);G.push(G1[i]?1:0);}}
+    /* how far each point is from where the fitting stops */
+    const N=P.length,D=new Float32Array(N).fill(1e9);if(!closed){if(!s0)D[0]=0;if(!s1)D[N-1]=0;}for(let i=0;i<N-1;i++)if(!G[i]){D[i]=0;D[i+1]=0;}for(let t=0;t<2;t++){for(let i=1;i<N;i++)D[i]=Math.min(D[i],D[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));for(let i=N-2;i>=0;i--)D[i]=Math.min(D[i],D[i+1]+Math.hypot(P[i][0]-P[i+1][0],P[i][1]-P[i+1][1]));}
+    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of P){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1]);}return {P,G,D,closed,lo:Math.floor(p/256),hi:p%256,box:[x0,z0,x1,z1],any:G.some(Boolean)};};
+  /* open lines from their first point, then the rings */
+  const ST=[];for(const [k,o] of NX){const n=typeof o==='number'?1:o.length,i=IN.get(k)||0;for(let q=i;q<n;q++)ST.push(k);}for(const k of ST)if(NX.has(k))walk(Math.floor(k/65536),k%65536);for(const k of [...NX.keys()])while(NX.has(k))walk(Math.floor(k/65536),k%65536);
+  return out.filter(l=>l.any);}
+/* the nearest place on such a line: [distance, + on the lo side; the point there; the normal toward the lo side; is that piece fitted; how much of the fitting holds
+   there (0 where it stops .. 1)] or null further off than r */
+export function onLine(L,x,z,r=3,i0=0,i1=1e9){const b=L.box;if(x<b[0]-r||x>b[2]+r||z<b[1]-r||z>b[3]+r)return null;const P=L.P,n=P.length;let bd=r,bi=-1,bu=0;for(let i=Math.max(0,i0);i+1<n&&i<i1;i++){const ax=P[i][0],az=P[i][1],dx=P[i+1][0]-ax,dz=P[i+1][1]-az,l2=dx*dx+dz*dz;if(l2<1e-8)continue;let u=((x-ax)*dx+(z-az)*dz)/l2;u=u<0?0:u>1?1:u;const d=Math.hypot(x-ax-dx*u,z-az-dz*u);if(d<bd){bd=d;bi=i;bu=u;}}
+  if(bi<0)return null;const N=i=>{const l=Math.hypot(P[i+1][0]-P[i][0],P[i+1][1]-P[i][1])||1e-6;return [-(P[i+1][1]-P[i][1])/l,(P[i+1][0]-P[i][0])/l];};let [nx,nz]=N(bi);const end=bu<=0?bi-1:bu>=1?bi+1:-9;if(end!==-9){let e=end;if(L.closed)e=(e+n-1)%(n-1);if(e>=0&&e<n-1){const q=N(e);nx+=q[0];nz+=q[1];const l=Math.hypot(nx,nz)||1e-6;nx/=l;nz/=l;}else{/* (past an open end) */if(bd>0.3)return null;}}
+  const px=P[bi][0]+(P[bi+1][0]-P[bi][0])*bu,pz=P[bi][1]+(P[bi+1][1]-P[bi][1])*bu,s=(x-px)*nx+(z-pz)*nz,l=Math.hypot(P[bi+1][0]-P[bi][0],P[bi+1][1]-P[bi][1]),D=Math.min(L.D[bi]+l*bu,L.D[bi+1]+l*(1-bu)),w=Math.max(0,Math.min(1,D/2));return [s<0?-bd:bd,px,pz,nx,nz,!!L.G[bi],w*w*(3-2*w)];}

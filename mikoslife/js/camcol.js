@@ -25,7 +25,7 @@ function solidMesh(o) { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh ||
 function startJob(cx, cz, cy) { const meshes = []; const v = new THREE.Vector3();
   for (const o of scene.children) { if (!solidMesh(o)) continue; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); v.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); const r = g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis();
     if (Math.abs(v.x - cx) > HALF + r || Math.abs(v.z - cz) > HALF + r || v.y - r > cy + 40 || v.y + r < cy - 15) continue; meshes.push(o); }
-  B = newGrid(cx, cz, cy); job = { meshes, mi: 0, t: 0, nch: scene.children.length }; }
+  B = newGrid(cx, cz, cy); B.dbl = Uint8Array.from(meshes, o => o.material.side === THREE.DoubleSide ? 1 : 0); job = { meshes, mi: 0, t: 0, nch: scene.children.length }; }
 const _m = new THREE.Matrix4();
 function step(budget) { const BUDGET = budget; const G = B, J = job, t0 = performance.now(), x0 = G.cx - HALF, x1 = G.cx + HALF, z0 = G.cz - HALF, z1 = G.cz + HALF, y0 = G.cy - 15, y1 = G.cy + 40;
   while (J.mi < J.meshes.length) { const o = J.meshes[J.mi], g = o.geometry, P = g.attributes.position.array, ix = g.index ? g.index.array : null, T = ix ? ix.length : g.attributes.position.count, id = o.matrixWorld.equals(_m), e = o.matrixWorld.elements;
@@ -47,7 +47,7 @@ export function updateCamCol(x, y, z) {
   if (job) { step(!A || Math.abs(x - A.cx) > HALF - 8 || Math.abs(z - A.cz) > HALF - 8 ? 22 : 3); return; }/* (3 ms a frame; much more when Miko is already past the edge of the grid in use: a metro ride, a teleport) */
   if (!A || Math.hypot(x - A.cx, z - A.cz) > MOVE || Math.abs(y - A.cy) > 12 || scene.children.length > A.nch + 2) startJob(x, z, y);/* (a few transient sparks don't count) */
 }
-export const camColReady = () => !!A;
+export const camColReady = () => !!A, camColGrid = () => A;/* (the grid itself: data/check_cracks.js) */
 /* the grid round a spot, built at once (the discovery film, behind its black veil: the place it films, not where Miko happens to stand) */
 export function camColAt(x, y, z) { if (A && Math.hypot(x - A.cx, z - A.cz) < 6 && Math.abs(y - A.cy) < 6) return; startJob(x, z, y); while (job) step(1e9); }
 /* how far along unit d from o the camera may go (up to len). Something thin that the ray goes into and straight back out of (a lamp post,
@@ -80,13 +80,16 @@ export function camRay(ox, oy, oz, dx, dy, dz, len, all) {
    so she could slip into the front of a wall and see inside it. A step that would carry her shoulders or head into the front face of
    any wall the camera can't pass either is refused (a face she is already behind lets her back out). r = her body radius */
 const BH=[];
+/* (2026-12-28) what stops her: a face's front, and either side of a big sheet drawn on both (a façade's photo panel whose front looks into the
+   house let her walk a metre into the wall, and there she stuck). Small two-sided things are leaves and flags: from behind they let her by, as before */
+function stops(q){if(q.s>0)return true;if(!A.dbl[q.m])return false;const o=q.q*9,T=A.tri,ux=T[o+3]-T[o],uy=T[o+4]-T[o+1],uz=T[o+5]-T[o+2],vx=T[o+6]-T[o],vy=T[o+7]-T[o+1],vz=T[o+8]-T[o+2];return Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)>0.6;}
 export function bodyBlocked(ox,oy,oz,dx,dz,r){const L=Math.hypot(dx,dz);if(L<1e-6||!A)return false;const ux=dx/L,uz=dz/L,len=L+r;
-  for(const h of [0.3,0.5]){BH.length=0;/* (shoulder and head: kerbs and steps stay climbable) */camRay(ox,oy+h,oz,ux,0,uz,len,BH);for(const q of BH)if(q.s>0&&q.t<len)return true;}return false;}
+  for(const h of [0.3,0.5]){BH.length=0;/* (shoulder and head: kerbs and steps stay climbable) */camRay(ox,oy+h,oz,ux,0,uz,len,BH);for(const q of BH)if(q.t<len&&stops(q))return true;}return false;}
 /* her nose (2026-12-22): it is half a metre ahead of the point she walks by, so with her chest stopped at a wall her face was through it. How far, and
    which way, the drawn town asks her to give so a nose len ahead along (fx,fz) stays out of it: square off the face, so she still slides along it */
 const NZ=[0,0];
 export function noseHit(ox,oy,oz,fx,fz,len){if(!A)return null;let best=0.002;const T=A.tri;
-  for(const h of [0.3,0.5]){BH.length=0;camRay(ox,oy+h,oz,fx,0,fz,len,BH);let b=null;for(const q of BH)if(q.s>0&&(!b||q.t<b.t))b=q;if(!b)continue;
+  for(const h of [0.3,0.5]){BH.length=0;camRay(ox,oy+h,oz,fx,0,fz,len,BH);let b=null;for(const q of BH)if((!b||q.t<b.t)&&stops(q))b=q;if(!b)continue;
     const o=b.q*9,ux=T[o+3]-T[o],uy=T[o+4]-T[o+1],uz=T[o+5]-T[o+2],vx=T[o+6]-T[o],vy=T[o+7]-T[o+1],vz=T[o+8]-T[o+2];let nx=uy*vz-uz*vy,nz=ux*vy-uy*vx;const l=Math.hypot(nx,nz);if(l<1e-8)continue;nx/=l;nz/=l;let c=nx*fx+nz*fz;if(c>0){nx=-nx;nz=-nz;}else c=-c;
     const d=(len-b.t)*c;if(d>best){best=d;NZ[0]=nx*d;NZ[1]=nz*d;}}
   return best>0.002?NZ:null;}

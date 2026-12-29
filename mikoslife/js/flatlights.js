@@ -147,31 +147,33 @@ function buildModels() { const g = APT.group, FY = APT.fy, HC = FY + 2.75, body 
       wash.push({ g: DISC, m: M4(u, HC - 0.004, v, r * (F.id === 'kitC' ? 4 : 5), 1, r * (F.id === 'kitC' ? 4 : 5)), c: F.id === 'kitC' ? 0x5a4a38 : 0x7a644c, fx: F.idx }); } }/* (2026-12-06, the owner: the kitchen's spots were a haze: a tight bright ring round each now, the light on the counter doing the rest) *//* (and its light on the ceiling round it: the ceiling is lit from below by nothing else) */
   // switch plates (one rocker each, drawn instanced so it can flip) and the tablet
   const plate = (at, w, h, d, c) => { const [u, y, v, f] = at, ry = FACE[f], nx = Math.sin(ry), nz = Math.cos(ry); body.push({ g: BX, m: M4(u + nx * d / 2, FY + y, v + nz * d / 2, w, h, d, ry), c }); };
-  for (const s of SW) { plate(s.at, 0.135, 0.195, 0.005, 0x6a645a); plate(s.at, 0.105, 0.16, 0.012, 0xf6f4ee); }/* (2026-12-05, the owner: the switches more prominent: a bigger plate on a dark frame, seen across the room) */
+  /* (2026-12-28, the owner: "make the light switches look normal in the apartment") an ordinary wall switch at its real size: a white plate of 7 by 11.5 cm
+     with soft corners, its two screws, the rocker in a thin shadow line. The big dark frame and the glow round it are gone */
+  { const W = 0.0352, H = 0.0575, R = 0.006, sh = new THREE.Shape(); sh.moveTo(-W + R, -H); sh.lineTo(W - R, -H); sh.quadraticCurveTo(W, -H, W, -H + R); sh.lineTo(W, H - R); sh.quadraticCurveTo(W, H, W - R, H); sh.lineTo(-W + R, H); sh.quadraticCurveTo(-W, H, -W, H - R); sh.lineTo(-W, -H + R); sh.quadraticCurveTo(-W, -H, -W + R, -H);
+    const PL = new THREE.ExtrudeGeometry(sh, { depth: 0.0028, bevelEnabled: true, bevelThickness: 0.0024, bevelSize: 0.0018, bevelSegments: 3, curveSegments: 5 }), SC = new THREE.CylinderGeometry(0.0032, 0.0032, 0.0012, 12).rotateX(PI / 2);
+    for (const s of SW) { const [u, y, v, f] = s.at, ry = FACE[f], nx = Math.sin(ry), nz = Math.cos(ry), at = (g, dy, d, c, sx = 1, sy = 1, sz = 1) => body.push({ g, m: M4(u + nx * d, FY + y + dy, v + nz * d, sx, sy, sz, ry), c });
+      at(PL, 0, 0.0002, 0xf4f2ec); at(BX, 0, 0.0052, 0x8f8b82, 0.0352, 0.0692, 0.0012);/* (the shadow line round the rocker) */
+      for (const k of [-1, 1]) { at(SC, k * 0.0484, 0.0056, 0xdedbd2); at(BX, k * 0.0484, 0.0062, 0x9a968c, 0.0046, 0.0008, 0.0006); } } }/* (a screw above and below, its slot level) */
   plate(TAB.at, TAB.w + 0.016, TAB.h + 0.016, 0.011, 0x2a2a2c);/* the tablet: a slim dark slab, its screen on top */
   { const [u, y, v, f] = TAB.at, ry = FACE[f]; plate([u, y - TAB.h / 2 - 0.035, v, f], 0.05, 0.012, 0.02, 0x2a2a2c); }/* (its little wall cradle) */
-  const bm = new THREE.Mesh(bake(body), new THREE.MeshLambertMaterial({ vertexColors: true })); g.add(bm);
+  const pm = new THREE.MeshLambertMaterial({ vertexColors: true });/* (the walls have their light baked, these small things only the lamps': a fifth of their own colour, or a white switch is a black hole at night) */
+  pm.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * 0.17;'); }; pm.customProgramCacheKey = () => 'flatplate';
+  const bm = new THREE.Mesh(bake(body), pm); g.add(bm);
   const gm = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); patch(gm, 0.22); MOD.glow = new THREE.Mesh(bake(glow, true), gm); g.add(MOD.glow);
   { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), gr = q.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [t, a] of [[0, 1], [0.15, 0.7], [0.45, 0.22], [0.75, 0.05], [1, 0]]) gr.addColorStop(t, `rgba(255,255,255,${a})`); q.fillStyle = gr; q.fillRect(0, 0, 128, 128);
     const tx = new THREE.CanvasTexture(c), wm = new THREE.MeshBasicMaterial({ map: tx, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const geo = bake(wash, true); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2)); { const uv = geo.attributes.uv.array, du = DISC.toNonIndexed().attributes.uv.array; for (let i = 0; i < wash.length; i++) uv.set(du, i * du.length); }
     patch(wm, 0); MOD.wash = new THREE.Mesh(geo, wm); MOD.wash.renderOrder = 2; g.add(MOD.wash); }
-  const rk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.042, 0.082, 0.014), new THREE.MeshLambertMaterial({ color: 0xfbfaf6 }), SW.length); rk.frustumCulled = false; MOD.rock = rk; g.add(rk);
+  /* the rocker: a thin slab, a hair domed, that tips a little to the side that is pressed */
+  const rk = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0326, 0.0666, 0.005), new THREE.MeshLambertMaterial({ color: 0xfbfaf5, emissive: 0xfbfaf5, emissiveIntensity: 0.21 }), SW.length); rk.frustumCulled = false; MOD.rock = rk; g.add(rk);
   SW.forEach((s, i) => { s.i = i; s.flip = 0; s.want = 0; setRock(s); });
-  /* each switch's locator light (a small amber pilot, lit while its room is dark, as real ones are) and a soft glow round the plate in the dark */
-  { const ld = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.008, 0.004), new THREE.MeshBasicMaterial({ toneMapped: false }), SW.length), c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); q.filter = 'blur(7px)'; q.fillStyle = '#fff'; q.fillRect(18, 14, 28, 36);
-    const gt = new THREE.CanvasTexture(c), hl = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 0.42), new THREE.MeshBasicMaterial({ map: gt, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), SW.length);
-    ld.frustumCulled = hl.frustumCulled = false; ld.userData.noFx = hl.userData.noFx = true; hl.renderOrder = 2;
-    SW.forEach((s, i) => { const [u, y, v, f] = s.at, ry = FACE[f], nx = Math.sin(ry), nz = Math.cos(ry); _q.setFromEuler(_e.set(0, ry, 0, 'YXZ'));
-      ld.setMatrixAt(i, _m.compose(_p.set(u + nx * 0.0135, FY + y + 0.064, v + nz * 0.0135), _q, _s)); hl.setMatrixAt(i, _m.compose(_p.set(u + nx * 0.003, FY + y, v + nz * 0.003), _q, _s)); ld.setColorAt(i, _c.set(0)); hl.setColorAt(i, _c.set(0)); });
-    g.add(ld, hl); MOD.led = ld; MOD.halo = hl; }
   // the screen: a canvas, glowing softly (its picture follows the lights, scr())
   const cv = document.createElement('canvas'); cv.width = 200; cv.height = 280; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
   const sm = new THREE.Mesh(new THREE.PlaneGeometry(TAB.w - 0.012, TAB.h - 0.012), new THREE.MeshBasicMaterial({ map: tx, color: 0xb8b4ac, toneMapped: false }));
   { const [u, y, v, f] = TAB.at, ry = FACE[f]; sm.position.set(u + Math.sin(ry) * 0.0115, FY + y, v + Math.cos(ry) * 0.0115); sm.rotation.y = ry; }
   g.add(sm); MOD.screen = { m: sm, cv, tx, t: 0 }; }
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
-function setRock(s) { const [u, y, v, f] = s.at, ry = FACE[f]; _p.set(u + Math.sin(ry) * 0.016, APT.fy + y, v + Math.cos(ry) * 0.016); _q.setFromEuler(_e.set((s.flip - 0.5) * 0.5, ry, 0, 'YXZ'));
+function setRock(s) { const [u, y, v, f] = s.at, ry = FACE[f]; _p.set(u + Math.sin(ry) * 0.0066, APT.fy + y, v + Math.cos(ry) * 0.0066); _q.setFromEuler(_e.set((s.flip - 0.5) * 0.15, ry, 0, 'YXZ'));
   MOD.rock.setMatrixAt(s.i, _m.compose(_p, _q, _s)); MOD.rock.instanceMatrix.needsUpdate = true; }
 
 // ---------------------------------------------------------------- the lava lamp and the aquarium, more drama (2026-12-05, the owner: "with the lava lamp and fish tank
@@ -253,6 +255,8 @@ const click = (on, w) => { const c = AU.ctx; if (!c || !AU.on || !AU.sfx) return
   const o = c.createOscillator(), gn = c.createGain(), t = c.currentTime; o.type = 'triangle'; o.frequency.value = on ? 1900 : 1500; gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(0.04, t + 0.003); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); o.connect(gn); gn.connect(AU.sfx); o.start(t); o.stop(t + 0.06); };
 const ceilOf = room => LT.fx.filter(F => F.ceil && F.room === room);
 export function toggleCeiling(room) { const C = ceilOf(room), on = !C.some(F => F.on); for (const F of C) { F.on = on; if (on && F.lvl < 0.05) F.lvl = 1; } touch(); LT.dirty = true; save(); const s = SW.find(q => q.room === room); click(on); return on; }
+/* the entrance's ceiling light for a scene (the ending: Emily flips it on her way in), nothing saved; says how it was */
+export function hallLight(on) { const C = ceilOf('ent'); if (!LT.built || !C.length) return null; const was = C.some(F => F.on); if (was !== on) { for (const F of C) { F.on = on; if (on && F.lvl < 0.05) F.lvl = 1; } LT.dirty = true; click(on); } return was; }
 function regInteractions() {
   for (const s of SW) { const [u, y, v] = s.at, name = ROOMS.find(r => r[0] === s.room)[1];
     addInteraction({ k: 'lsw_' + s.room, label: () => ceilOf(s.room).some(F => F.on) ? 'X turn off the light' : 'X turn on the light', r: 0.95, p: [u, y, v], size: 0.26, hi: false,
@@ -284,9 +288,6 @@ export function updateLights(dt, L, indoor, tvOn) { if (!LT.built) { if (APT.gro
   updDrama(dt, indoor); updDay(dt, indoor); updAcc(dt, indoor); fgFrame(dt, indoor, LT, DAY);/* (2026-12-21, the owner: "cove lighting in the aparmtnet / ... global illumination inside the aparmtnet": the coves take their fixture's colour, flatgi.js) */
   // the rockers ease to their room's state
   for (const s of SW) { const w = ceilOf(s.room).some(F => F.on) ? 1 : 0; if (s.flip !== w) { s.flip = clamp(s.flip + Math.sign(w - s.flip) * dt * 14, 0, 1); setRock(s); } }
-  if (MOD.led && indoor) { const dk = clamp(1 - (S.dayK || 0) * 1.6, 0, 1);/* (the pilot amber while the room's dark, a faint white once it's lit; the glow round the plate only in the dark) */
-    for (const s of SW) { const on = s.flip > 0.5; MOD.led.setColorAt(s.i, _c.setRGB(1, 0.62, 0.22).lerp(_c2.setRGB(0.9, 0.95, 1), on ? 1 : 0).multiplyScalar((on ? 0.35 : 0.65 + 0.35 * dk) * (0.92 + 0.08 * Math.sin(t * 2.2 + s.i)))); MOD.halo.setColorAt(s.i, _c.setRGB(1, 0.8, 0.55).multiplyScalar((on ? 0.08 : 0.5) * dk)); }
-    MOD.led.instanceColor.needsUpdate = MOD.halo.instanceColor.needsUpdate = true; }
   // outside at night: the flat's panes give what its rooms do (the living room's on the left of the King front, the studio's on the right)
   if (WIN.on) { const night = clamp(1 - (S.dayK || 0) * 2.2, 0, 1), show = !indoor && night > 0.02, W = APTWIN; W.aptWS.value.w = show ? 1 : 0;
     if (show) for (const [room, u] of [['liv', W.aptWL.value], ['stu', W.aptWS.value]]) { let r = 0, gg = 0, b = 0; for (const F of LT.fx) if (F.room === room) for (const l of F.lights) { const k = l.L.i * (l.L.k ?? 1) * 0.16; r += l.L.color.r * k; gg += l.L.color.g * k; b += l.L.color.b * k; }

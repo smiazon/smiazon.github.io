@@ -14,6 +14,7 @@ import { updateAmable } from './amable.js'; import { updateGabriel } from './gab
 import { updateMcgill } from './mcgill.js'; import { updateHelene } from './helene.js';
 import { updateFortif } from './fortif.js'; import { updateYouville } from './youville.js'; import { updateWaterfront } from './waterfront.js'; import { updatePortlife } from './portlife.js';
 import { updateGrandQuai } from './grandquai.js';
+/* (2026-12-28, one living scene for every street: scenes.js) */let updateScenes = () => {}; import('./scenes.js').then(m => { updateScenes = m.updateScenes; }).catch(e => console.error('[scenes]', e));
 import { updatePlayground } from './playground.js';
 import { updateStation } from './station.js';
 import { S, THREE, damp, smooth, clamp, lerp, solidAt, camera } from './core.js';
@@ -92,5 +93,5 @@ addEventListener('keydown', e => {
 export function updateRides(dt) {
   if (R.on) { R.t += dt; if (R.t > R.turn || S.indoor) leave(); }
   if (R.on) prompt('<b>C</b> get off', R.t > 6 ? 0.5 : 0.92); else if (near()) prompt('<b>X</b> ride the Grande Roue');
-  updateCarnplay(dt); updateGolf(dt); updateCrane(dt); updateGrandQuai(dt); updatePlayground(dt); updateStation(dt); updateInfo(dt); updateStPaul(dt); updateAmable(dt); updatePjcLife(dt); updateGabriel(dt); updateMakers(dt); updateMoney(dt); updateMcgill(dt); updateHelene(dt); updateFortif(dt); updateYouville(dt); updateWaterfront(dt); updatePortlife(dt); promptRest();
+  updateCarnplay(dt); updateGolf(dt); updateCrane(dt); updateGrandQuai(dt); updatePlayground(dt); updateStation(dt); updateInfo(dt); updateStPaul(dt); updateAmable(dt); updatePjcLife(dt); updateGabriel(dt); updateMakers(dt); updateMoney(dt); updateMcgill(dt); updateHelene(dt); updateFortif(dt); updateYouville(dt); updateWaterfront(dt); updatePortlife(dt); updateScenes(dt); promptRest();
 }

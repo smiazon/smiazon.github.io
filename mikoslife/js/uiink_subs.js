@@ -26,12 +26,14 @@ ${T} .say{display:block;font:inherit;text-wrap:balance}
 ${HC} .talk{color:#fff!important;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 8px #000!important}${HC} .talk::after{inset:0;border-radius:6px;background:rgba(8,8,12,.86)}
 /* the town's own voices (poems.js): no box, no name, no pen stroke. The words hang in the air like pollen in warm light, each with its own slow drift.
    They blow off when they end, or when Miko runs by, and settle lower and glow a little while Miko sits still (main.js updateTalk: .gone, --gt, --pl) */
-${T}.town{font-size:18px!important;line-height:1.5!important;max-width:min(400px,76vw)!important;letter-spacing:calc(.01em + var(--pl,0) * .03em)!important;transition:letter-spacing 1.2s ease!important}
-${T}.town .who,${T}.town::before{display:none!important}${T}.town::after{opacity:calc(.62 - .2 * var(--pl,0));filter:blur(6px)}
+${T}.town{word-spacing:.07em!important;font-size:18px!important;line-height:1.5!important;max-width:min(400px,76vw)!important;letter-spacing:calc(.01em + var(--pl,0) * .03em)!important;transition:letter-spacing 1.2s ease!important}
+${T}.town .who,${T}.town::before{display:none!important}${T}.town::after{inset:-16px -40px -14px;opacity:calc(.84 - .06 * var(--pl,0));filter:blur(6px)}/* (2026-12-28: was .62, .42 when she sat still to read; the long lines of js/talk were hard to read over the two-ink looks) */
 ${T}.town .inkw{display:inline-block;animation:inkW .7s cubic-bezier(.3,.55,.25,1) forwards,pollen var(--dt,6s) ease-in-out infinite alternate;animation-delay:var(--d,0s),var(--dd,0s);text-shadow:${SHADE},0 0 calc(4px + 14px * var(--pl,0)) rgba(255,206,130,calc((.35 + .4 * var(--pl,0)) * (1 - var(--sk))))}
 ${T}.town.gone .inkw{animation:blown var(--gt,1.4s) cubic-bezier(.3,.1,.5,1) forwards;animation-delay:calc(var(--d,0s) * .35)}${T}.town.gone::after{opacity:0;transition:opacity var(--gt,1.4s)}
 /* the animals: closer to the ground, a little smaller, in the slanted hand; what is only half heard is fainter (gossip.js) */
 ${T}.town.beast{font-size:17px!important;font-style:italic!important}${T}.town.half .say{opacity:.74}${T}.town.half{font-size:15.5px!important}
+/* (2026-12-28) a phone on its side has no height for the long lines of js/talk: wider and a little smaller there, so the top line stays on the screen */
+@media (max-height:480px){${T}.town{font-size:15.5px!important;line-height:1.42!important;max-width:min(560px,62vw)!important}${T}.town.beast{font-size:15px!important}}
 @keyframes pollen{from{transform:translate(0,0)}to{transform:translate(var(--dx,2px),var(--dy,-3px)) rotate(var(--dr,0deg))}}
 @keyframes blown{from{opacity:1;transform:none;filter:none}to{opacity:0;transform:translate(var(--gx,30px),var(--gy,-30px)) rotate(calc(var(--dr,0deg) * 9));filter:blur(3px)}}
 /* the story's and the memories' lines, bottom centre */
@@ -55,7 +57,7 @@ const LINE = '.talk .say,#stline .t,#dfilm .sub';
 function ink(el) { const t = el.textContent; if (!t.trim() || (el._ink === t && el.querySelector('.inkw'))) { el._ink = t; return; }/* (the same words said again come in again) */
   const parts = t.split(/(\s+)/), n = parts.filter(s => s && !/^\s+$/.test(s)).length, step = Math.min(0.06, 0.9 / Math.max(1, n));/* (a long line comes in in under a second) */
   const f = document.createDocumentFragment(); let i = 0;
-  for (const s of parts) { if (!s) continue; if (/^\s+$/.test(s)) { f.appendChild(document.createTextNode(s)); continue; } const w = document.createElement('span'); w.className = 'inkw'; { const r = (a, b) => (a + Math.random() * (b - a)).toFixed(1); w.style.cssText = `--dx:${r(-3, 3)}px;--dy:${r(-5, 2)}px;--dr:${r(-1.6, 1.6)}deg;--dt:${r(4, 8)}s;--dd:-${r(0, 5)}s;--gx:${r(-20, 90)}px;--gy:${r(-95, -20)}px`; }/* (each word's own drift, and where it blows to) */ w.style.setProperty('--d', (i++ * step).toFixed(3) + 's'); w.textContent = s; f.appendChild(w); }
+  for (const s of parts) { if (!s) continue; if (/^\s+$/.test(s)) { f.appendChild(document.createTextNode(s)); continue; } const w = document.createElement('span'); w.className = 'inkw'; { const r = (a, b) => (a + Math.random() * (b - a)).toFixed(1); w.style.cssText = `--dx:${r(-1, 1)}px;--dy:${r(-5, 2)}px;--dr:${r(-1.6, 1.6)}deg;--dt:${r(4, 8)}s;--dd:-${r(0, 5)}s;--gx:${r(-20, 90)}px;--gy:${r(-95, -20)}px`; }/* (each word's own drift, and where it blows to) */ w.style.setProperty('--d', (i++ * step).toFixed(3) + 's'); w.textContent = s; f.appendChild(w); }
   el._ink = t; el.textContent = ''; el.appendChild(f); }
 function who(box) { const w = box.querySelector('.who,.w'); const n = (w && w.textContent || '').trim().toLowerCase(); const k = n === 'mark' ? 'mark' : n === 'emily' ? 'emily' : n ? 'other' : ''; if (box.dataset.spk !== k) box.dataset.spk = k; }
 function look(box) { who(box); for (const el of box.querySelectorAll(LINE)) ink(el); if (box.matches(LINE)) ink(box); }

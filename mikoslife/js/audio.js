@@ -13,6 +13,8 @@ const midi=n=>440*Math.pow(2,(n-69)/12);
    title song has faded out (main.js enterGame → releaseAudio), then comes up. One flag, AU.held; nothing else touches the gate (the sound
    setting stays on AU.master). ?nointrohold: the old way, the song fading under the game. */
 AU.held=!/[?&]nointrohold\b/.test(location.search);
+/* (2026-12-28) start a long recording somewhere in the middle. A browser says no until somebody has clicked: ask again now and then, not every frame (each ask fetched the file again) */
+export function wakeEl(el){const t=performance.now();if(t<(el._ask||0))return;el._ask=t+1500;el.play().then(()=>{if(isFinite(el.duration)&&el.duration>30)el.currentTime=Math.random()*(el.duration-20);}).catch(()=>{});}
 export function releaseAudio(sec=1.5){AU.held=false;AU.heldEnd=performance.now();const c=AU.ctx,g=AU.gate;if(!c||!g)return;const t=c.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+sec);}
 export function initAudio(){
   if(AU.ctx)return;const ctx=new (window.AudioContext||window.webkitAudioContext)();AU.ctx=ctx;
@@ -143,7 +145,7 @@ export async function loadSfxFiles(){if(!AU.ctx)return;if(sfxLists++)await refre
   const nm=f=>f.replace(SFX_EXT,'').toLowerCase().replace(/[_-]\d+$/,''),own={};
   for(const f of files){const name=nm(f);const name2=name==='ship_horn'?'shiphorn':KIDS.test(f)?'kids':name;(SFX_FILES[name2]=SFX_FILES[name2]||[]).push('audio/oneshots/'+encodeURIComponent(f));if(!MADE.test(f))own[name2]=1;}
   const free={};for(const f of listMedia(FREE).filter(f=>SFX_EXT.test(f)))(free[nm(f)]=free[nm(f)]||[]).push(FREE+encodeURIComponent(f));
-  for(const k in free)if(!own[k])SFX_FILES[k]=free[k];
+  for(const k in free)if(!own[k])SFX_FILES[k]=free[k];else if(k==='gull')SFX_FILES[k]=SFX_FILES[k].concat(free[k]);/* (2026-12-28: more gulls, so none comes round often) */
   if(!own.discover)delete SFX_FILES.discover;/* (2026-12-12: a place found plays our own fanfare, not the free glockenspiel take: the two fought) */
   for(const f of listMedia('audio/tv/shared'))if(/^kit_\w+\.m4a$/.test(f)&&!SFX_FILES[nm(f)])SFX_FILES[nm(f)]=['audio/tv/shared/'+f];/* (the flat's drum kit: the Fanal's kit samples, Virtuosity Drums, CC0) */
   if(!own.crunch&&!free.crunch&&hasMedia('audio/tv/shared/snow_1.m4a'))SFX_FILES.crunch=[1,2,3,4].map(i=>'audio/tv/shared/snow_'+i+'.m4a').filter(hasMedia);/* (a paw in the snow: the Fanal's snow steps, Corsica_S, CC0) */
@@ -178,16 +180,16 @@ let playerPos={x:0,z:0};
 export function setListener(p){playerPos=p;AU.listener=p;}
 /* the real recordings (audio/oneshots, cut from field recordings) arrive normalised: each one's level in the mix, how much its pitch wanders
    from take to take (so a bark is never the same bark twice), and how much of it goes to the reverb (far things are wetter) */
-const FILE_GAIN={bark:0.32,sniff:0.13,pant:0.14,gull:0.14,flap:0.13/* (2026-12-13, the owner: the flock's wings a little loud: half) */,coo:0.14,bell:0.28,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.15,meow:0.15,fwboom:0.7,trainhorn:0.25,shiphorn:0.3,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22,
+const FILE_GAIN={/* (2026-12-28, the street's new takes, all cut to one loudness: data/cut_street_sounds.py) */heels:0.2,suitcase:0.17,bikepass:0.3,broom:0.2,dock:0.3,talk:0.24,laugh:0.17,rollup:0.2,rolldown:0.2,wings:0.32,plates:0.3,glass:0.34,bellsmall:0.42,bellbig:0.5,stir:0.12,pour:0.14,latch:0.05,keys:0.2,bark:0.32,sniff:0.13,pant:0.14,gull:0.14,flap:0.13/* (2026-12-13, the owner: the flock's wings a little loud: half) */,coo:0.14,bell:0.28,clop:0.28,horn:0.13,bikebell:0.2,hiss:0.15,meow:0.15,fwboom:0.7,trainhorn:0.25,shiphorn:0.3,shutter:0.16,creak:0.12,accordion:0.16,owl:0.16,bird:0.1,murmur:0.13,chatter:0.12,kids:0.11,lap:0.22,cheer:0.3,carpass:0.22,
   /* the free ones (audio/free/sfx), near the synth's own level */splash:0.7,step_soil:4.2,step_stone:3.4,step_wood:4,step_grass:2,step_soft:3.4,jet:0.35,crunch:0.8,discover:0.16,unlock:0.2,stamp:0.35,arrive:0.1,clink:0.08,wish:0.18,mr73:0.3,scan:0.3,squeak:0.1,chitter:0.12,siren:0.06,crackle:0.12,chimes:0.08,rustle:0.08,buzz:0.035,boat:0.12,clack:0.45,thunder:0.45,
   /* (2026-12-12, the mix: measured, SOUND_MIX.md) the loud ones at the source down to the world's ceiling (~-18 LUFS: the trains, the ship, the clack, the bell, the
      drone's scan), Miko's bark a little down (-22) and her sniff, hiss, pant and jump (a hot take, peak -5 dB) under it, the earned ones (unlock,
      wish) up a little, the lights' chime (a take at full level, peak -5 dB, over the rewards) down to sit with them. Her paws: the ground's takes came in 15 to 20 dB under her own step,
      lost under the street; now every paw sits at about -42 LUFS (her own step 2 dB up, still soft) with the street's beds 6 dB down under them (AMB_TRIM) */jump:0.5,step:1.2,chime:0.6,
-  /* (2026-12-21: the last made-in-code ones swapped for real takes, BigSoundBank CC0 and Commons: set by their RMS against the synth they replace) */xbell:0.2,clapper:0.5,crewchat:0.07,sigh:0.035,shimmer:0.35,exit:0.12};
+  /* (2026-12-21: the last made-in-code ones swapped for real takes, BigSoundBank CC0 and Commons: set by their RMS against the synth they replace) */xbell:0.1,clapper:0.5,crewchat:0.07,sigh:0.035,shimmer:0.35,exit:0.12};
 /* (2026-12-06, the owner: Miko's bark a little higher, an Italian greyhound's) */const FILE_PITCH={bark:1.22};/* (hers only: the town's dogs bark from a place, x given) */
-const FILE_RATE={xbell:0.01,clapper:0.04,crewchat:0.05,sigh:0.05,shimmer:0,exit:0.02,chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01,splash:0.08,step_soil:0.06,step_stone:0.06,step_wood:0.06,step_grass:0.06,step_soft:0.06,jet:0.04,crunch:0.06,clink:0.08,squeak:0.06,chitter:0.06,crackle:0.05,rustle:0.06,boat:0.04,clack:0.05,thunder:0.1,drip:0.1,discover:0,unlock:0,arrive:0,wish:0,mr73:0};
-const FILE_WET={shimmer:0.3,exit:0.3,xbell:0.25,sigh:0.1,chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12,discover:0.3,unlock:0.3,arrive:0.3,wish:0.35,clink:0.2,chimes:0.3,siren:0.3,boat:0.2,thunder:0.3,mr73:0.1,jet:0.2};
+const FILE_RATE={heels:0.05,suitcase:0.05,bikepass:0.06,broom:0.05,dock:0.07,talk:0.02,laugh:0.04,rollup:0.03,rolldown:0.03,wings:0.08,plates:0.09,glass:0.1,bellsmall:0.004,bellbig:0.004,latch:0.06,keys:0.05,xbell:0.01,clapper:0.04,crewchat:0.05,sigh:0.05,shimmer:0,exit:0.02,chatter:0.07,murmur:0.06,kids:0.04,bark:0.07,sniff:0.08,gull:0.06,coo:0.05,clop:0.06,horn:0.03,bird:0.08,lap:0.06,shutter:0.03,meow:0.05,fwboom:0.08,accordion:0,trainhorn:0,shiphorn:0,bell:0.01,splash:0.08,step_soil:0.06,step_stone:0.06,step_wood:0.06,step_grass:0.06,step_soft:0.06,jet:0.04,crunch:0.06,clink:0.08,squeak:0.06,chitter:0.06,crackle:0.05,rustle:0.06,boat:0.04,clack:0.05,thunder:0.1,drip:0.1,discover:0,unlock:0,arrive:0,wish:0,mr73:0};
+const FILE_WET={talk:0.14,laugh:0.16,heels:0.12,suitcase:0.1,rollup:0.18,rolldown:0.18,bellsmall:0.5,bellbig:0.6,glass:0.15,plates:0.12,latch:0.14,shimmer:0.3,exit:0.3,xbell:0.25,sigh:0.1,chatter:0.12,murmur:0.15,kids:0.12,bell:0.5,gull:0.25,horn:0.2,trainhorn:0.35,shiphorn:0.45,fwboom:0.5,owl:0.3,accordion:0.25,bark:0.12,discover:0.3,unlock:0.3,arrive:0.3,wish:0.35,clink:0.2,chimes:0.3,siren:0.3,boat:0.2,thunder:0.3,mr73:0.1,jet:0.2};
 /* some sounds are rare by nature: a tourist's shutter at most every ~15 s however many cameras are about, a car horn every ~8 s */
 const COOL={kids:75,shutter:15,horn:8,carpass:5,meow:20,owl:12},NEXT={};
 /* takes come out of a shuffled bag: every recording plays once before any plays again, and never the same one twice running */
@@ -196,11 +198,11 @@ const ONE_AT_A_TIME=new Set(['crewchat','accordion','trainhorn','shiphorn','carp
 // quieted at the user's request: Miko's paw steps (and their snow / puddle versions) and the rain
 const SOFT={love:0.3,step:0.05,splash:0.07,crunch:0.07,drip:0.3,step_stone:0.05,step_wood:0.05,step_grass:0.05,step_soil:0.05,step_soft:0.05};
 /* how far each placed sound carries (m, to silence): most die out within a street (26); the big ones carry, the small ones only close */
-const RANGE={terrmusic:38,xbell:110,trainhorn:240,clack:120,jet:700,gull:80,horn:60,bell:260,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18,clapper:34,bullhorn:48,crewchat:22};
+const RANGE={terrmusic:38,xbell:46,trainhorn:240,clack:120,jet:700,gull:80,wings:26,dock:24,rollup:32,rolldown:32,broom:24,horn:60,bell:130,siren:380,boat:140,shiphorn:500,owl:70,accordion:40,bikebell:36,carpass:45,bird:34,chimes:30,coo:22,rustle:20,crackle:18,clapper:34,bullhorn:48,crewchat:22};
 /* the rewards the rest steps back for: [down to, for seconds] (the find's fanfare the deepest and longest) */
 const DUCK={discover:[0.6,1.8],/* (2026-12-13, the owner: the find a soft chime now, the street only steps back a little) */win:[0.45,3.4],wish:[0.6,2.6],unlock:[0.6,2.2],jingle:[0.7,1.8],chime:[0.75,1.4]};
 const DREAM_MUTE=new Set(['bird','gull','coo','flap','owl']);/* (the town's birds: not in the dream, dream.js S.dreamOn) */
-const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&extra.range)||RANGE[type]||26;
+const rangeOf=(type,extra)=>(extra&&typeof extra==='object'&&(extra.range||extra.reach))||RANGE[type]||26;/* (reach: how far it carries, dying away evenly; range: the far ones', much softer far off) */
 /* Miko's sniff (2026-12-14, the owner: "when smelling the sound is not good"): the recordings were 0.75 s of hiss each, fired at random
    about twice a second and piling up. Now a little burst of 2 or 3 short nasal sniffs, a breath a sniff (actors.js times them with her
    nose's dips): noise through a nasal band, a smooth rise and a quick fall (a curve, so no clicks), each burst a touch different */
@@ -223,15 +225,16 @@ export function sniffVoice(ctx,dest,t0,o={}){let nb=SNZ.get(ctx);if(!nb){nb=ctx.
   if(Math.random()<0.5)one(end+0.05,rnd(0.09,0.12),v*0.32,1500*p,1.3);/* (now and then the soft puff out after) */
   return end;}
 export function sfx(type,x,z,extra){
-  const ctx=AU.ctx;if(!ctx||!AU.on)return;
+  const ctx=AU.ctx;if(AU.dry){if(AU.log&&x!==undefined)AU.log.push([type,+x.toFixed(1),+z.toFixed(1),+Math.hypot(x-playerPos.x,z-playerPos.z).toFixed(1),rangeOf(type,extra),AU.simT??performance.now()/1000]);return;}/* (tests: nothing heard, only written down) */
+  if(!ctx||!AU.on)return;
   if(S.dreamOn&&DREAM_MUTE.has(type))return;/* (2026-12-13, the owner: no birds in the dream, so none heard) */
   if(x===undefined&&DUCK[type])duck(...DUCK[type]);/* (a reward: the street, the music and the radio dip under it: the mix) */
   if(AU.log&&x!==undefined)AU.log.push([type,+x.toFixed(1),+z.toFixed(1),+Math.hypot(x-playerPos.x,z-playerPos.z).toFixed(1),rangeOf(type,extra)]);/* (tests: what played where) */
   if(SFX_FILES[type]&&!SFX_BUF[type]&&!AU.synthOnly&&type!=='sniff'){const t1=performance.now();sfxLoad(type).then(n=>{if(n&&(type==='thunder'||performance.now()-t1<600))sfx(type,x,z,extra);});return;}/* (first time: fetched and decoded, then played if that took under 0.6 s; thunder may come late) */
   if(AU.indoor&&x!==undefined&&Math.hypot(x-playerPos.x,z-playerPos.z)>4)return;/* in the flat: nothing from outside (Miko's own sounds still play) */
   const t0=ctx.currentTime;let vol=1,pan=0;
-  if(x!==undefined){const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);const range=rangeOf(type,extra);vol=clamp(1-d/range,0,1);if(extra&&extra.range)vol=Math.min(1,Math.pow(vol,1.7)*1.4);/* (the hour from the basilica: heard far, much softer far off) */if(vol<=0)return;const fwd=new V3();camera.getWorldDirection(fwd);pan=clamp((dx*-fwd.z+dz*fwd.x)/(d+0.1),-1,1)*0.8;}
-  if(extra&&typeof extra==='object'&&extra.vol)vol*=extra.vol;/* (the street's loudness: ambientOneShots) */
+  if(x!==undefined){const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);const range=rangeOf(type,extra);vol=clamp(1-d/range,0,1);if(extra&&extra.range)vol=Math.min(1,Math.pow(vol,1.7)*1.4);/* (the hour from the basilica: heard far, much softer far off) */if(extra&&extra.to)vol=1;if(vol<=0)return;const fwd=new V3();camera.getWorldDirection(fwd);pan=clamp((dx*-fwd.z+dz*fwd.x)/(d+0.1),-1,1)*0.8;}
+  if(extra&&typeof extra==='object'&&extra.vol&&!extra.to)vol*=extra.vol;/* (the street's loudness: ambientOneShots) */
   const out=ctx.createGain();out.gain.value=vol*AU.vol.sfx*(SOFT[type]||1);const p=ctx.createStereoPanner();p.pan.value=pan;out.connect(p);p.connect(AU.indoor&&x!==undefined?occW(x,z):AU.sfx);/* (in the flat: through its walls) */
   const osc=(type,f0,f1,dur,v,delay=0,dest=out)=>{const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t0+delay);o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t0+delay+dur);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+delay);g.gain.exponentialRampToValueAtTime(v,t0+delay+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);o.connect(g);g.connect(dest);o.start(t0+delay);o.stop(t0+delay+dur+0.05);};
   const nz=(dur,ft,f,v,q=1,delay=0)=>{const s=ctx.createBufferSource();s.buffer=AU.noise;const fl=ctx.createBiquadFilter();fl.type=ft;fl.frequency.value=f;fl.Q.value=q;const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t0+delay);g.gain.exponentialRampToValueAtTime(v,t0+delay+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+delay+dur);s.connect(fl);fl.connect(g);g.connect(out);s.start(t0+delay,Math.random()*2);s.stop(t0+delay+dur+0.05);};
@@ -240,7 +243,9 @@ export function sfx(type,x,z,extra){
   if(type==='thunder'&&!(SFX_BUF.thunder&&!AU.synthOnly)){const k=extra||1;nz(2.6,'lowpass',150,0.8*k,0.7,0);nz(1.4,'lowpass',380,0.35*k,0.8,0.04);nz(3.6,'lowpass',85,0.65*k,0.5,0.35);nz(2.2,'lowpass',120,0.4*k,0.6,1.2);return;}/* a storm's thunder: low rolls of noise, a crack in front */
   if(SFX_BUF[type]&&!AU.synthOnly&&type!=='sniff'){if(BUSY[type]>t0)return;if(COOL[type]){if((NEXT[type]||0)>t0)return;NEXT[type]=t0+COOL[type]*(0.7+Math.random()*0.6);}const s=ctx.createBufferSource();s.buffer=bag(type);const r=FILE_RATE[type]||0.02;s.playbackRate.value=(x==null?FILE_PITCH[type]||1:1)*(extra&&extra.pitch||1)/* (2026-12-14, the owner: Pique's dog barks back lower) */*(1+(Math.random()*2-1)*r);
     out.gain.value*=FILE_GAIN[type]??1;if(type==='fwboom')out.gain.value*=clamp(1.3-(extra||1500)/3200,0.25,1);if(type==='thunder')out.gain.value*=extra||1;/* (a far bolt: softer, as the synth) */if(FILE_WET[type]){const w=ctx.createGain();w.gain.value=FILE_WET[type];out.connect(w);w.connect(AU.rev);}
-    if(ONE_AT_A_TIME.has(type))BUSY[type]=t0+s.buffer.duration/s.playbackRate.value;s.connect(out);s.start();return;}
+    if(ONE_AT_A_TIME.has(type))BUSY[type]=t0+s.buffer.duration/s.playbackRate.value;
+    if(extra&&extra.to){/* (streetsound.js: somebody goes by) the place moves along with the take, heard from where the camera is now */const D=s.buffer.duration/s.playbackRate.value,rg=rangeOf(type,extra),k0=out.gain.value/vol,fw=new V3();camera.getWorldDirection(fw);for(let i=0;i<=10;i++){const u=i/10,dx=x+(extra.to[0]-x)*u-camera.position.x,dz=z+(extra.to[1]-z)*u-camera.position.z,d=Math.hypot(dx,dz),v=Math.pow(clamp(1-d/rg,0,1),1.4)*(extra.vol||1)*k0,q=clamp((dx*-fw.z+dz*fw.x)/(d+0.1),-1,1)*0.85;if(i){out.gain.linearRampToValueAtTime(v,t0+D*u);p.pan.linearRampToValueAtTime(q,t0+D*u);}else{out.gain.setValueAtTime(v,t0);p.pan.setValueAtTime(q,t0);}}}
+    s.connect(out);s.start();return;}
   switch(type){
     case 'terrmusic':{out.connect(AU.rev);const root=pick([57,60,62,55]),ch=pick([[0,4,7,11],[0,3,7,10],[0,4,7,9]]);for(let i=0;i<8;i++){const f=midi(root+ch[i%4]+(i>=4?12:0)),dl=i*0.22+rnd(0,0.03);osc('triangle',f,f*0.998,1.1,0.05,dl);osc('sine',f*2,f*2,0.5,0.015,dl);}break;}/* a guitar's arpeggio from a terrace on Place Jacques-Cartier, soft and far */
     case 'bark':{out.connect(AU.rev);const n=Math.random()<0.5?2:1;for(let i=0;i<n;i++){const dl=i*0.17,f=rnd(990,1180);osc('sawtooth',f,f*0.55,0.13,0.18,dl);osc('triangle',f*1.5,f*0.8,0.1,0.12,dl);nz(0.06,'bandpass',1800,0.25,2,dl);}break;}
@@ -346,49 +351,13 @@ export function sfx(type,x,z,extra){
 // a house front for a fire, a café's terrace, a square, the street for cars, the arterials for horns and sirens, a shop door in Chinatown
 // for the chimes, the church for its bells. Their level follows the street survey (AU.loud, ambience.js): small sounds go under where
 // the traffic is loud, the street's own sounds swell with it
-let nextBell=0;
-function ambientOneShots(){if(!AU.ctx||!AU.on||AU.indoor)return;const z=AU.zone,P=playerPos;
-  const N=AU.near||{},SP=AU.spots||{},ld=AU.loud??0.3,night=!!AU.night,snow=AU.snowAmt||0;
-  const jit=(p,d)=>[p[0]+rnd(-d,d),p[1]+rnd(-d,d)];const ring=(r0,r1)=>{const a=Math.random()*6.283,r=rnd(r0,r1);return [P.x+Math.cos(a)*r,P.z+Math.sin(a)*r];};
-  const along=(g,sp)=>{const u=clamp(g.u+rnd(-sp,sp),0,g.l);return [g.ax+g.tx*u,g.az+g.tz*u];};/* (somewhere up or down that street) */
-  const small={vol:clamp(1.15-0.65*ld,0.5,1)},street={vol:0.55+0.6*ld};
-  // the water: lapping and a creaking hull at the edge, gulls over it, now and then an engine out on it; the cruise ship's horn is ambience.js's
-  if(SP.water){const wd=SP.wd;if(wd<20){if(Math.random()<0.55*(1-wd/20))sfx('lap',...jit(SP.water,4));if(Math.random()<0.12)sfx('creak',...jit(SP.water,6));}
-    if(wd<90&&snow<0.8&&Math.random()<0.32*(1-wd/90))sfx('gull',...jit(SP.water,18));
-    if(wd<70&&Math.random()<0.035)sfx('boat',...SP.far);}
-  // the cafés: cups and talk from their terraces
-  if(SP.cafes&&SP.cafes.length){const k=Math.min(1,N.cafe||0.5),c=pick(SP.cafes);if(Math.random()<0.35*k)sfx('clink',...jit(c,2.5),small);if(Math.random()<0.3*k)sfx('murmur',...jit(c,4),street);}
-  // Place Jacques-Cartier (world.js pjcAlive): its terraces, cups and glasses, talk, and now and then a guitar from one of them
-  if(SP.pjc&&SP.pjc.length){const c=pick(SP.pjc),q=[c.x,c.z];if(Math.random()<0.5)sfx('clink',...jit(q,2.5),small);if(Math.random()<0.35)sfx('murmur',...jit(q,3),street);if(Math.random()<0.2)sfx('chatter',...jit(q,3),street);if(Math.random()<0.06){const m=jit(q,1);sfx('terrmusic',...m,small);sigEmit('music',{x:m[0],z:m[1],loud:0.5,range:40,kind:'terrace',src:'terrace'});}}
-  /* voices by how busy the street is (AU.busy, from the walkers' street weights): the busiest have people passing all the time, groups
-     talking; middling streets someone passing now and then; the quiet ones only a far-off murmur once in a while,
-     no children's voices anywhere. Always somewhere round Miko, never on top of him */
-  {const b=AU.busy??0.3;
-    if(b>0.6){if(Math.random()<0.25+0.4*b)sfx('chatter',...ring(8,20));if(Math.random()<0.3*b)sfx('murmur',...ring(10,24));}
-    else if(b>0.25){if(Math.random()<0.1+0.35*b)sfx(Math.random()<0.6?'chatter':'murmur',...ring(10,24));}
-    else if(Math.random()<0.05)sfx('murmur',...ring(18,26));}
-  // a square: the busker keeps one spot in it, pigeons about its middle
-  if(SP.square){const q=[SP.square.x,SP.square.z];if((/^Place /.test(SP.square.n)||(AU.busy??0)>0.5)&&Math.random()<0.18){/* (the busker: in a real square or a busy walk, not a quiet lane) */const bp=AU.busker;if(!bp||Math.hypot(bp[0]-P.x,bp[1]-P.z)>45)AU.busker=jit(q,8);sfx('accordion',...AU.busker);sigEmit('music',{x:AU.busker[0],z:AU.busker[1],loud:0.6,range:45,kind:'accordion',src:'square busker'});}if(Math.random()<0.12)sfx('coo',...jit(q,6));}
-  // the trees (the real ones, world.js TREES): birds in them (fewer at night), leaves in the wind; on the mountain at night, an owl
-  {const T=SP.trees||[];if(T.length&&snow<0.5){const k=Math.min(1,T.length/4)*(night?0.5:1);if(Math.random()<0.25*k){const t=pick(T);sfx('bird',t[0],t[1],small);}if(T[0][2]<16&&Math.random()<0.2*k)sfx('rustle',T[0][0],T[0][1],{vol:small.vol*(0.6+0.6*Math.min(1,AU.wind||0))});}
-    if(z==='mount'&&night&&Math.random()<0.15){const t=T.length?pick(T):N.park?ring(15,40):null;if(t)sfx('owl',t[0],t[1]);}}
-  // houses: a fire crackling behind a front on a cold evening, a cat on a step
-  if(N.homes&&SP.front){if(AU.cold&&night&&Math.random()<0.1)sfx('crackle',...SP.front,small);if(Math.random()<0.015)sfx('meow',...SP.front,small);}
-  // the street: cars pass along the nearest road as often as the survey says (constant by McGill and Saint-Antoine, rare in the little
-  // streets); horns and sirens only on the arterials (AU.art, ambience.js), sirens rarer at night
-  if(SP.road&&Math.random()<0.01+0.14*ld*ld)sfx('carpass',...along(SP.road,25),street);
-  {const A=AU.art;if(A&&A.d<35){/* (on the arterial itself, not a lane off it) */if(Math.random()<0.03+0.1*(ld-0.6)/0.4)sfx('horn',...along(A,40));if(Math.random()<(night?0.008:0.02))sfx('siren',...along(A,150));}}
-  if((z==='plat'||z==='east')&&SP.road&&Math.random()<0.18)sfx('bikebell',...along(SP.road,20));
-  // Chinatown: wind chimes from its shop doors
-  if(SP.doors&&SP.doors.length&&Math.random()<0.25){const d=pick(SP.doors);sfx('chimes',d[0],d[1]);}
-  if((AU.rainAmt||0)>0.3)for(let i=0;i<RI(1,4);i++)if(Math.random()<AU.rainAmt)setTimeout(()=>sfx('drip',P.x+rnd(-6,6),P.z+rnd(-6,6)),Math.random()*1400);/* (off the eaves round her) */
-  if(AU.nearChurch&&performance.now()>nextBell&&!(AU.tollUntil>performance.now())){nextBell=performance.now()+rnd(20000,40000);const nc=AU.nearChurch;for(let i=0;i<4;i++)setTimeout(()=>sfx('bell',nc.x,nc.z),i*1400);sigEmit('bell',{x:nc.x,z:nc.z,loud:0.7,range:260,src:nc.name||'church',count:4});}
-}
+/* (2026-12-28, the owner: "i need to space it out") which of them plays, where and how often is js/streetsound.js's now: one at a time, with rests */
+function ambientOneShots(){if((!AU.ctx&&!AU.dry)||!AU.on&&!AU.dry||AU.indoor)return;if(AU.street)AU.street();}
 AU.tick=ambientOneShots;/* (tests: a tick by hand) */
 export function updateAudioMix(dt){
   if(!AU.ctx)return;duckTick();const L=AU.L,k=Math.min(1,dt*1.5),set=(g,v)=>{if(g._tv===v&&g._sk>0){g._sk--;return;}const c=g.gain.value;g.gain.value=c+(v-c)*k;g._tv=v;g._sk=Math.abs(v-c)<1e-4?30:0;};/* (2026-12-25: a level that has arrived rests until its goal moves; looked at again twice a second) */
   const a=AU.vol.amb,RR=AU.rainRec,rec=RR&&RR.ok;set(L.rain,rec?0:0.05*AU.rainAmt*a);
-  if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){RR.el.play().then(()=>{if(isFinite(RR.el.duration))RR.el.currentTime=Math.random()*(RR.el.duration-20);}).catch(()=>{});}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}const WR=AU.windRec,wrec=WR&&WR.ok;if(wrec){const v=AU.on?Math.min(2.4,(AU.wind||0)*(1-(AU.heat||0)*0.75)/* (by something warm: heat.js) */+(AU.hwind||0)*1.4+(AU.zoom||0)*0.9/* (a zoomie: zoomie.js) */)*0.55*a:0;set(WR.g,v);if(v>0.005){WR.quiet=0;if(WR.el.paused){WR.el.play().then(()=>{if(isFinite(WR.el.duration))WR.el.currentTime=Math.random()*Math.max(0,WR.el.duration-10);}).catch(()=>{});}}else if((WR.quiet+=dt)>6&&!WR.el.paused)WR.el.pause();}
+  if(rec){const v=AU.on?0.7*(AU.rainAmt||0)*a:0;set(RR.g,v);if(v>0.005){RR.quiet=0;if(RR.el.paused){wakeEl(RR.el);}}else if((RR.quiet+=dt)>6&&!RR.el.paused)RR.el.pause();}const WR=AU.windRec,wrec=WR&&WR.ok;if(wrec){const v=AU.on?Math.min(2.4,(AU.wind||0)*(1-(AU.heat||0)*0.75)/* (by something warm: heat.js) */+(AU.hwind||0)*1.4+(AU.zoom||0)*0.9/* (a zoomie: zoomie.js) */)*0.55*a:0;set(WR.g,v);if(v>0.005){WR.quiet=0;if(WR.el.paused){wakeEl(WR.el);}}else if((WR.quiet+=dt)>6&&!WR.el.paused)WR.el.pause();}
   set(L.hum,AU.bedRec&&AU.bedRec.city?0:0.22*a);/* (the hum gives way to a recorded city bed) */set(L.water,AU.water*0.6*a);set(L.traffic,AU.traffic*0.5*a);set(L.wind,wrec?0:(AU.wind*(1-(AU.heat||0)*0.75)+(AU.hwind||0)*1.4+(AU.zoom||0)*0.9)*0.12*a);set(L.crickets,AU.crickets*0.5*a);set(L.crowd,AU.crowd*0.18*a);set(L.highway,AU.highway*0.25*a);
   const mus=AU.vol.music,ok=AU.indoor?0:1;set(AU.outside,AU.indoor?Math.max(AU.balcony||0,OCC.outG):1);/* (in the flat: the street through the glass, or the open balcony door: occlusion) *//* (out on the balcony chair, homevibe.js: the city comes up through the rail) */set(AU.music,mus);set(AU.jz,(AU.jazzZone+AU.jazzBoost)*0.8*ok);set(AU.clubG,AU.club*ok);set(AU.drumG,AU.drums*0.8*ok);
 }

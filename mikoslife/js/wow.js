@@ -15,7 +15,7 @@ import * as A from './actors.js';
 import {mikoWet} from './miko.js';
 import {AU} from './audio.js';
 import {camRay,camColReady} from './camcol.js';
-import {CLK,TOD} from './daytime.js';import {emit as sigEmit} from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") the bells, the gusts, the basilica's show */
+import {CLK,TOD} from './daytime.js';import {strokes,BELL_REACH} from './streetsound.js';import {emit as sigEmit} from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") the bells, the gusts, the basilica's show */
 
 export const WOW={on:1,sky:1,bells:1,lamps:1,breath:1,wet:1,idle:1,hear:1,refl:1,nose:1,cats:1,peek:1,snow:1,wind:1,leaves:1,metro:1,dusk:1,buzz:1,cafe:1,bowl:1,cal:1,show:1,ms:0,n:0};window.__mikoWOW=WOW;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -85,13 +85,15 @@ export function skyTick(nightSky,clear){const pxH=view.H;if(!MOON)return true;SK
 // ---------------------------------------------------------------- the hour, rung
 /* at the turn of each real hour the basilica tolls the count (1 to 12) and the Bon-Secours chapel answers a beat behind; heard far (to ~1.1 km),
    much softer with distance. The random church bells hold off while it rings (audio.js AU.tollUntil) */
-const ND=geo(45.50452,-73.55613),BS=geo(45.50922,-73.55105),BELL={h:-1,q:[]};
+const ND=geo(45.50452,-73.55613),BS=geo(45.50922,-73.55105),BELL={h:-1};
 const lm=(n,f)=>{const l=LANDMARKS.find(o=>o.name===n);if(l){f[0]=l.x;f[1]=l.z;}return f;};
-export function ringHour(n){lm('Notre-Dame Basilica',ND);lm('Notre-Dame-de-Bon-Secours Chapel',BS);for(let i=0;i<n;i++){BELL.q.push({t:i*2.8,x:ND[0],z:ND[1],src:'basilica',n});BELL.q.push({t:1.1+i*2.8,x:BS[0],z:BS[1],src:'chapel',n});}AU.tollUntil=performance.now()+(n*2.8+20)*1000;}
+/* (2026-12-28, the owner: "bells should only sound near churches", "the amount of times i hear bells ... is ridiculous") three strokes at noon and at six, each church its own bell, heard no
+   farther than its own streets (streetsound.js strokes); before, up to twelve strokes from both towers across the whole port, three times a day */
+export function ringHour(n){lm('Notre-Dame Basilica',ND);lm('Notre-Dame-de-Bon-Secours Chapel',BS);const P=A.dog.pos,near=q=>Math.hypot(q[0]-P.x,q[1]-P.z)<BELL_REACH;AU.tollUntil=performance.now()+180000;/* (and none of the day's others for three minutes after) */
+  for(const [q,name] of [[ND,'Notre-Dame Basilica'],[BS,'Notre-Dame-de-Bon-Secours Chapel']]){if(near(q)){strokes({x:q[0],z:q[1],name},Math.min(3,n));hearAt(q[0],q[1],BELL_REACH);}else sigEmit('bell',{x:q[0],z:q[1],loud:0.7,range:BELL_REACH,src:name,count:3});}}
 WOW.ring=ringHour;
 /* (2026-12-26: by the game's hour, as every clock in town. An hour is a minute long, so only noon, six and nine are rung) */
-function bells(dt){const h=Math.floor(TOD.h);if(BELL.h<0)BELL.h=h;else if(h!==BELL.h){const on=h===(BELL.h+1)%24;BELL.h=h;if(on&&(h===12||h===18||h===21))ringHour(h%12||12);}
-  for(let i=BELL.q.length-1;i>=0;i--){const b=BELL.q[i];b.t-=dt;if(b.t<=0){A.audioQ.push(['bell',b.x,b.z,{range:1100}]);hearAt(b.x,b.z,1100);sigEmit('bell',{x:b.x,z:b.z,loud:1,range:1100,src:b.src,count:b.n});/* (Step 4 signals) */BELL.q.splice(i,1);}}}
+function bells(dt){const h=Math.floor(TOD.h);if(BELL.h<0)BELL.h=h;else if(h!==BELL.h){const on=h===(BELL.h+1)%24;BELL.h=h;if(on&&(h===12||h===18))ringHour(h%12||12);}}
 
 // ---------------------------------------------------------------- ears to a sound
 const HEARD={bark:35,meow:20,accordion:40,horn:45,coo:12,gull:30,bikebell:25,clop:25,cheer:60,trainhorn:200,shiphorn:300};

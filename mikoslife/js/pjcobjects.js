@@ -249,7 +249,7 @@ const FLY=30;
 function birdTick(dt,h){const b=PJO.bird,e=PJO.obj.bird,c=PL.column;if(!b||!e)return;e.on=!S.noAlive;if(!e.on)return;
   const near=Math.hypot(camera.position.x-c.x,camera.position.z-c.z)<130;
   if(b.h0!==undefined&&b.h0<12&&h>=12&&h<12.2&&b.t<0&&!b.heard){/* noon, and no bell has rung yet: the basilica strikes for it */
-    b.t=0;emit('bell',{x:-9,z:-3,loud:1,range:1100,src:'basilica',count:12,alive:true});if(AC&&near)for(let i=0;i<4;i++)setTimeout(()=>AC.audioQ.push(['bell',-9,-3,{range:1100}]),i*2800);}
+b.t=0;}/* (2026-12-28: at noon it flies; the bell is only the church's own now, wow.js) */
   if(h<11||h>13)b.heard=false;b.h0=h;
   if(b.t>=0){b.t+=dt;if(b.t>FLY)b.t=-1;}
   if(!near&&b.t<0&&b.set)return;b.set=true;const t=b.t<0?0:b.t,k=b.t<0?0:ss(0,2.6,t)*(1-ss(FLY-4.2,FLY-0.3,t));const at=(t,k,o)=>{const a=0.6+t*0.62,R=8.5+2*Math.sin(t*0.5);return o.set(b.p[0]+Math.cos(a)*R*k,b.p[1]-0.012+k*(1.6+1.3*Math.sin(t*0.7)),b.p[2]+Math.sin(a)*R*k);};

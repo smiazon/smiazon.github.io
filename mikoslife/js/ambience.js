@@ -5,7 +5,7 @@
 //  Beds without a file fall back to the built-in synthesized layers.
 // ============================================================================
 import { list as listMedia } from './media.js';
-import { AU, sfx } from './audio.js';
+import { AU, sfx, wakeEl } from './audio.js';
 import { S } from './core.js';
 import { soundProbe, SOUND_BEDS, nearestSeg, WATER, zoneAt } from './world.js';
 import { emit as sigEmit } from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Everything listens to the same shared signals, so one event ripples through the whole district.") */
@@ -43,7 +43,7 @@ export const BED_INFO = {
   open:      { label: 'Open river & wind',         col: '#8ad2ff', gain: 0.70 },
   canal:     { label: 'Lachine Canal & locks',     col: '#22c2b0', gain: 0.75 },
   marina:    { label: 'Marina: rigging & hulls',   col: '#a07aff', gain: 0.75 },
-  port:      { label: 'Cruise terminal',           col: '#f4f4f4', gain: 0.70 },
+  port:      { label: 'Cruise terminal',           col: '#f4f4f4', gain: 0.42 },
   fair:      { label: 'Old Port fair & Ferris wheel', col: '#ff3cf0', gain: 0.65 },
   underpass: { label: 'Under the overpass',        col: '#9a9a9a', gain: 0.80 },
 };
@@ -53,12 +53,12 @@ const EXT = /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i;
    and the map do the rest. A new file not listed here plays as it is */
 const BED_LUFS = { 'audio/ambience/canal.mp3': -25.4, 'audio/ambience/city.mp3': -20.2, 'audio/ambience/cobble.mp3': -24.7, 'audio/ambience/open.mp3': -14.0, 'audio/ambience/park.mp3': -15.4,
   'audio/ambience/plaza.mp3': -27.7, 'audio/ambience/port.mp3': -23.1, 'audio/ambience/water.mp3': -25.4, 'audio/free/ambience/cafe.m4a': -22.1, 'audio/free/ambience/city.m4a': -21.1,
-  'audio/free/ambience/fair.m4a': -22.1, 'audio/free/ambience/highway.m4a': -21.1, 'audio/free/ambience/marina.m4a': -22.5, 'audio/free/ambience/park.m4a': -24.0,
+  'audio/free/ambience/fair.m4a': -28.3, 'audio/free/ambience/highway.m4a': -21.1, 'audio/free/ambience/marina.m4a': -22.5, 'audio/free/ambience/park.m4a': -24.0,
   'audio/free/ambience/traffic.m4a': -21.1, 'audio/free/ambience/underpass.m4a': -21.1, 'audio/free/ambience/plaza.m4a': -18.9 };
 const bedTrim = path => { const L = BED_LUFS[path]; return L === undefined ? 1 : Math.max(0.3, Math.min(1.26, Math.pow(10, (-22 - L) / 20))); };
 const beds = {};            // id -> { el, g, quiet }
 const shots = {};           // one-shot id -> url
-let found = false, probeT = 0, W = null, hornT = 40, LOUD = 0.3;
+let found = false, probeT = 0, W = null, hornT = 90, LOUD = 0.3;
 /* the owner's squares recording (plaza) has children's voices in it: it plays on 1 visit in 20, otherwise a real crowd stands in (2026-12-21: audio/free/ambience/plaza,
    a crowd of 50-60 people, BigSoundBank CC0; the synth crowd only if neither is there) */
 const RARE = { plaza: 0.05 };
@@ -113,14 +113,14 @@ export function updateAmbience(dt, x, z, y) {
     const lb = LOUD_BED[id], b = beds[id]; let target = AU.on ? W[id] * BED_INFO[id].gain * b.trim * norm * (lb ? lb[0] + (lb[1] - lb[0]) * LOUD : 1) * todBed(id) : 0;
     if (id === 'park' && S.dreamOn) target = 0;/* (2026-12-13, the owner: the park's birds not in the dream: dream.js) */
     if (RARE[id] && b.el.src.includes('audio/ambience/')) { if (target > 0.004) { if (b.off === undefined) { b.off = Math.random() >= RARE[id]; probeT = 0; } b.away = 0; } else if ((b.away = (b.away || 0) + dt) > 20) b.off = undefined;/* (a new visit, a new roll) */
-      const A = b.alt; if (A) { const at = b.off ? target * A.trim / b.trim : 0; A.g.gain.setTargetAtTime(at, t, 0.8); if (at > 0.004) { A.quiet = 0; if (A.el.paused) { if (isFinite(A.el.duration) && A.el.duration > 30) A.el.currentTime = Math.random() * (A.el.duration - 20); A.el.play().catch(() => {}); } } else if ((A.quiet += dt) > 8 && !A.el.paused) A.el.pause(); }
+      const A = b.alt; if (A) { const at = b.off ? target * A.trim / b.trim : 0; A.g.gain.setTargetAtTime(at, t, 0.8); if (at > 0.004) { A.quiet = 0; if (A.el.paused) wakeEl(A.el); } else if ((A.quiet += dt) > 8 && !A.el.paused) A.el.pause(); }
       if (b.off) target = 0; }
     b.g.gain.setTargetAtTime(target, t, 0.8);
-    if (target > 0.004) { b.quiet = 0; if (b.el.paused) { if (isFinite(b.el.duration) && b.el.duration > 30) b.el.currentTime = Math.random() * (b.el.duration - 20); b.el.play().catch(() => {}); } }
+    if (target > 0.004) { b.quiet = 0; if (b.el.paused) wakeEl(b.el); }
     else if ((b.quiet += dt) > 8 && !b.el.paused) b.el.pause();      // silent for a while: stop streaming it
   } }
   // the cruise ship sounds its horn now and then when you're near the terminal
-  hornT -= dt; if (W.port > 0.25 && hornT <= 0 && !AU.indoor) { hornT = 70 + Math.random() * 80; let sh = null, sd = 1e9; for (const q of WATER.ships || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < sd) { sd = d; sh = q; } }
+  hornT -= dt; if (W.port > 0.25 && hornT <= 0 && !AU.indoor) { hornT = 260 + Math.random() * 280;/* (2026-12-28: one blast, one take: seldom) */ let sh = null, sd = 1e9; for (const q of WATER.ships || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < sd) { sd = d; sh = q; } }
     if (sh) { sfx('shiphorn', sh[0], sh[1], { range: 600 }); sigEmit('ship_horn', { x: sh[0], z: sh[1], loud: 1, src: 'cruise ship' }); } else oneShot('ship_horn', 'shiphorn', x, z, 0.9 * W.port + 0.1); }/* (Step 4 signals: the horn says so on the bus, from the ship) *//* (from the ship itself, heard across the basin) */
 }
 

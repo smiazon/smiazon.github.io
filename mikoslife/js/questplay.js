@@ -19,24 +19,41 @@
 //  Every [dx,dz] is from the quest's own start (q.start), moved onto open ground if it falls on a wall.
 // ============================================================================
 import { boxOf } from './boxof.js';
-import { S, THREE, scene, camera, clamp, damp, SPH, BOX, CYL, CONE, world as coreWorld } from './core.js';
+import { S, THREE, scene, camera, clamp, damp, SPH, BOX, CYL, CONE, world as coreWorld, solidAt, addLight } from './core.js';
 import { heightAt, maskAt, M } from './world.js';
-import { dog, events, say as bubble } from './actors.js';
+import { dog, events, people, say as bubble } from './actors.js';
 import { FAUNA } from './fauna.js';/* (2026-12-14, the owner: Pique's last note: one of the town's own dogs) */
 import { sfx } from './audio.js';
 import { keyOf, keyLabel } from './controls.js';
+import { Body } from './people.js';
+
+/* (2026-12-28) a shot is kept clear: townspeople who would stand between the camera and who it looks at (or right on them) stay out of the picture till
+   the shot is over. A shot calls clearView every frame, so nothing has to be switched off again. One of the quest's own people: body.qown = true */
+const VW = { n: 0, t: -1e9, id: 0, ax: 0, az: 0, ux: 0, uz: 1, D: 1, w: 1, deep: 1.7, soft: false, bx: 0, bz: 0 };
+/* soft: only while they are in the way, for her own walks (quests.js until) */
+export function clearView(c, x, z, w = 1, deep = 3.5, soft = false) { VW.soft = soft; const t = performance.now(), px = c.position.x, pz = c.position.z; if (t - VW.t > 350 || Math.hypot(px - VW.ax, pz - VW.az) > 2.5) VW.id++; VW.t = t; VW.ax = px; VW.az = pz; const dx = x - px, dz = z - pz, D = Math.hypot(dx, dz) || 1; VW.D = D; VW.ux = dx / D; VW.uz = dz / D; VW.w = w; VW.deep = deep; VW.bx = x; VW.bz = z; if (t > VW.n && !soft) { VW.n = t + 400; for (const p of people) if (p.bd && p.bd.qhid === VW.id && p.road && !p.opts.idle && !p.opts.lead) away(p); } }
+/* who is out of the picture walks on somewhere else in town, so nobody's shadow or shoulder stays behind (the walkers' own way of starting afresh) */
+const away = p => { try { p.respawn(); } catch (e) {} };
+/* a place she must reach is not walled in by a knot of strangers: those behind the camera's back move on. Cheap, twice a second */
+let stT = 0; export function clearStage(x, z, r = 4.5) { const t = performance.now(); if (t < stT) return; stT = t + 500; const e = camera.matrixWorldInverse.elements; for (const p of people) { if (!p.road || !p.opts || p.opts.idle || p.opts.lead || !p.pos || Math.hypot(p.pos.x - x, p.pos.z - z) > r) continue; const cx = e[0] * p.pos.x + e[4] * (p.pos.y + 1) + e[8] * p.pos.z + e[12], cz = -(e[2] * p.pos.x + e[6] * (p.pos.y + 1) + e[10] * p.pos.z + e[14]); if (cz < 0.6 || Math.abs(cx) > cz * 1.7) away(p); } }
+const inView = (x, z, g = 0) => { const dx = x - VW.ax, dz = z - VW.az, d = dx * VW.ux + dz * VW.uz; if (d < -0.8 || d > VW.D + VW.deep) return Math.hypot(x - VW.bx, z - VW.bz) < VW.w * 0.8; return Math.abs(dx * VW.uz - dz * VW.ux) < 0.6 + g + (VW.w + 0.4) * Math.max(0, d) / VW.D; };
+/* who is about: the townspeople drawn just now, wherever they come from (society.js, npclife.js, actors.js). Asked for by a game that needs a passer-by */
+const SEEN = { t: -1e9, m: new Set() };
+export function passers() { const t = performance.now(); if (t - SEEN.t > 600) SEEN.m.clear(); SEEN.t = t; for (const b of SEEN.m) if (t - b.qt > 400) SEEN.m.delete(b); return SEEN.m; }
+if (!Body.prototype.qshow) { const sh = Body.prototype.qshow = Body.prototype.show; Body.prototype.show = function (x, y, z, yaw, cd, pitch, roll) { if (performance.now() - SEEN.t < 500) { this.qx = x; this.qy = y; this.qz = z; this.qyaw = yaw; this.qt = performance.now(); SEEN.m.add(this); } const was = this.qhid === VW.id; if (!this.qown && performance.now() - VW.t < 350 && (was ? !VW.soft || inView(x, z, 0.7) : inView(x, z))) { this.qhid = VW.id; return sh.call(this, x, y - 150, z, yaw, cd, pitch, roll); }/* (far under the street and not gone: who carries something for them still finds a hand) */ if (was) this.qhid = 0; return sh.call(this, x, y, z, yaw, cd, pitch, roll); }; }
 
 const kUse = () => { try { return keyOf('use') || 'KeyX'; } catch (e) { return 'KeyX'; } };
 const lUse = () => { try { return keyLabel(kUse()); } catch (e) { return 'X'; } };
 const lBark = () => { try { return keyLabel(keyOf('bark')); } catch (e) { return 'Z'; } };
 
 // ---------------------------------------------------------------- open ground
-export const open = (x, z) => { const m = maskAt(x, z); return m !== M.BLD && m !== M.WATER && m !== M.TRENCH && coreWorld.walkable(x, z); };
+export const open = (x, z) => { const m = maskAt(x, z); return m !== M.BLD && m !== M.WATER && m !== M.TRENCH && coreWorld.walkable(x, z) && !solidAt(x, z, heightAt(x, z) + 0.35, 0.2); };/* (2026-12-28: nor inside a tent, a fence, a monitor) */
 export function snap(x, z, R = 12) { if (open(x, z)) return [x, z]; for (let r = 0.6; r <= R; r += 0.6) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r; if (open(px, pz)) return [px, pz]; } return [x, z]; }
 
 // ---------------------------------------------------------------- props (a handful of shapes each, gone when the activity ends)
 const MC = new Map(); const lam = c => { if (!MC.has(c)) MC.set(c, new THREE.MeshLambertMaterial({ color: c })); return MC.get(c); };
 const BC = new Map(); const bas = (c, o = 1) => { const k = c + ':' + o; if (!BC.has(k)) BC.set(k, new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o >= 1 })); return BC.get(k); };
+function ratBody(d) { P(d, SPH, 0x6f655e, 0, 0.12, 0, 0.13, 0.11, 0.2); P(d, SPH, 0x7d736b, 0, 0.17, 0.2, 0.085, 0.08, 0.1); P(d, SPH, 0xc98078, 0, 0.155, 0.3, 0.018, 0.018, 0.018); for (const e of [-1, 1]) { P(d, SPH, 0xb07a72, e * 0.065, 0.25, 0.17, 0.035, 0.04, 0.014); P(d, BOX, 0x1d1a18, e * 0.036, 0.185, 0.277, 0.026, 0.007, 0.006); P(d, BOX, 0xe8e2da, e * 0.07, 0.15, 0.29, 0.07, 0.003, 0.003, 0, 0, e * 0.15); } }
 function P(g, geo, m, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(geo, typeof m === 'number' ? lam(m) : m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(rx, ry, rz); g.add(o); return o; }
 const RING = new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2), BEAM = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).translate(0, 0.5, 0);
 const TOR = new THREE.TorusGeometry(1, 0.28, 6, 14).rotateX(Math.PI / 2), WEDGE = new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, 0, Math.PI / 3);
@@ -62,15 +79,17 @@ const LOOK = {
   plug(g, c) { P(g, BOX, c, 0, 0.18, 0, 0.32, 0.32, 0.46); P(g, BOX, 0xc0c0c4, 0, 0.18, 0.28, 0.07, 0.07, 0.14); P(g, SPH, bas(c), 0, 0.42, 0, 0.1, 0.1, 0.1); },
   none() {},
   /* the monster in Sol's wall: an old rat in a stone hollow, one half of a blue blanket over him, the other half laid flat for somebody */
-  rat(g) { for (const [x, y, z, a, b, c] of [[-0.62, 0.22, 0, 0.3, 0.46, 0.7], [0.62, 0.2, 0.05, 0.32, 0.42, 0.66], [0, 0.55, -0.12, 1.5, 0.22, 0.6]]) P(g, BOX, 0x8f8b84, x, y, z, a, b, c); const d = new THREE.Group(); d.position.set(-0.2, 0, 0.12); g.add(d);
-    P(d, SPH, 0x8c8078, 0, 0.12, 0, 0.13, 0.11, 0.2); P(d, SPH, 0x9a8e86, 0, 0.17, 0.2, 0.085, 0.08, 0.1); P(d, SPH, 0xd9a8a0, 0, 0.155, 0.3, 0.018, 0.018, 0.018); for (const e of [-1, 1]) { P(d, SPH, 0xc79a92, e * 0.065, 0.25, 0.17, 0.035, 0.04, 0.014); P(d, BOX, 0x3a342f, e * 0.036, 0.185, 0.275, 0.024, 0.005, 0.006); P(d, BOX, 0xe8e2da, e * 0.07, 0.15, 0.29, 0.07, 0.003, 0.003, 0, 0, e * 0.15); }
-    P(d, SPH, 0x4f74a8, 0, 0.13, -0.07, 0.165, 0.13, 0.2); P(g, BOX, 0x4f74a8, 0.22, 0.025, 0.08, 0.34, 0.03, 0.44); for (let i = 0; i < 4; i++) P(g, BOX, 0xe9e2cf, 0.22, 0.043, -0.08 + i * 0.11, 0.34, 0.004, 0.018); P(g, SPH, 0xf1ecdf, 0.22, 0.06, -0.16, 0.12, 0.04, 0.07); },
+  /* the old rat under his blanket, the other half of it kept free. The blue at the edge is what Miko adds. rat2 is Marguerite, straight from work: a baker's cap, flour */
+  rat(g) { const d = new THREE.Group(); d.position.set(-0.2, 0, 0.1); g.add(d); ratBody(d); P(d, SPH, 0x7d3a24, 0, 0.13, -0.07, 0.17, 0.135, 0.21);
+    P(g, BOX, 0x7d3a24, 0.3, 0.02, 0.05, 0.5, 0.03, 0.46); for (let i = 0; i < 4; i++) P(g, BOX, 0xc9a870, 0.3, 0.038, -0.11 + i * 0.11, 0.5, 0.004, 0.018); P(g, SPH, 0xd8d0bd, 0.3, 0.06, -0.16, 0.13, 0.045, 0.08); P(g, SPH, 0xd8d0bd, -0.2, 0.05, -0.2, 0.13, 0.045, 0.07);
+    const m = new THREE.Group(); m.visible = false; g.add(m); g.userData.more = m; P(m, BOX, 0x1d4590, 0.02, 0.024, 0.35, 1.06, 0.034, 0.16); P(m, BOX, 0xe9dcc0, 0.02, 0.043, 0.35, 1.06, 0.004, 0.03); },
+  rat2(g) { const d = new THREE.Group(); g.add(d); ratBody(d); P(d, SPH, 0xd9d2c4, 0, 0.1, 0.06, 0.12, 0.085, 0.15); P(d, CYL, 0xf0ebdf, 0, 0.27, 0.17, 0.05, 0.05, 0.05); P(d, SPH, 0xf0ebdf, 0, 0.315, 0.165, 0.075, 0.045, 0.07); },
   branch(g) { P(g, CYL, 0x5a4030, 0, 1.1, 0, 0.09, 2.2, 0.09); const a = new THREE.Group(); a.position.set(0, 2.0, 0); g.add(a); P(a, CYL, 0x5a4030, 0.7, 0, 0, 0.04, 1.5, 0.04, 0, 0, Math.PI / 2 - 0.25); P(a, CYL, 0x5a4030, 1.2, 0.2, 0.1, 0.02, 0.6, 0.02, 0.3, 0, 0.6);
     for (let i = 0; i < 6; i++) P(a, SPH, [0x3f7a3c, 0x4a8a44, 0x36703a][i % 3], 0.4 + i * 0.22, 0.12 + Math.sin(i * 2.1) * 0.12, Math.cos(i * 1.7) * 0.15, 0.2, 0.15, 0.2); P(g, SPH, 0x3f7a3c, 0, 2.25, 0, 0.5, 0.4, 0.5); g.userData.arm = a; },
   /* Colette's nest up on the roof: twigs, a grey chick with his eyes shut, three photos stood up in front of him */
   nest(g) { for (let i = 0; i < 46; i++) { const a = i * 2.399, r = 0.2 + (i % 4) * 0.022, c = P(g, CYL, [0x7a5c3e, 0x8f6f4c, 0x6a4e35, 0xa08660][i % 4], Math.cos(a) * r, 0.03 + (i % 5) * 0.026, Math.sin(a) * r, 0.007, 0.2 + (i % 3) * 0.05, 0.007); c.rotation.set(Math.PI / 2 - 0.12 + (i % 3) * 0.1, 0, a + 0.35, 'XYZ'); c.quaternion.setFromEuler(new THREE.Euler(0, -a + 0.3 * ((i % 3) - 1), Math.PI / 2 - 0.15 * ((i % 4) - 1))); c.rotateY(1.57); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-Math.sin(a) + 0.25 * ((i % 3) - 1), 0.12 * ((i % 5) - 2), Math.cos(a)).normalize()); }
-    P(g, CYL, 0x5f4a36, 0, 0.035, 0, 0.2, 0.05, 0.2); const k = new THREE.Group(); k.position.set(0, 0.07, 0); g.add(k); g.userData.chick = k;
-    P(k, SPH, 0xa9adb8, 0, 0.07, 0, 0.085, 0.08, 0.09); P(k, SPH, 0xb6bac4, 0, 0.165, 0.035, 0.058, 0.055, 0.056); const bk = P(k, SPH, 0xd9a78c, 0, 0.155, 0.098, 0.014, 0.012, 0.026); bk.rotation.x = 0.2; for (const e of [-1, 1]) { P(k, SPH, 0x9a9eaa, e * 0.075, 0.075, -0.005, 0.02, 0.05, 0.06); const l = P(k, BOX, 0x4a4650, e * 0.047, 0.172, 0.062, 0.006, 0.004, 0.024); l.rotation.y = -e * 0.5; }
+    P(g, CYL, 0x5f4a36, 0, 0.035, 0, 0.2, 0.05, 0.2); const k = new THREE.Group(); k.position.set(0, 0.07, 0); k.rotation.y = Math.PI;/* (the pictures are behind him) */ g.add(k); g.userData.chick = k;
+    P(k, SPH, 0x747987, 0, 0.07, 0, 0.085, 0.08, 0.09); P(k, SPH, 0x848996, 0, 0.165, 0.035, 0.058, 0.055, 0.056); const bk = P(k, SPH, 0xc9713c, 0, 0.155, 0.1, 0.018, 0.015, 0.032); bk.rotation.x = 0.2; for (const e of [-1, 1]) { P(k, SPH, 0x646977, e * 0.075, 0.075, -0.005, 0.02, 0.05, 0.06); const l = P(k, BOX, 0x1d1a20, e * 0.047, 0.172, 0.064, 0.008, 0.006, 0.028); l.rotation.y = -e * 0.5; }
     for (let i = 0; i < 9; i++) P(k, SPH, 0xf0dfa8, Math.sin(i * 2.4) * 0.05, 0.2 + (i % 3) * 0.008, 0.02 + Math.cos(i * 2.4) * 0.03, 0.004, 0.016, 0.004);/* (the last of his down) */
     [[-0.27, 0.36, 0xe58ab0, 0.35], [0, 0.42, 0xd63a2e, 0], [0.27, 0.36, 0xe8862c, -0.35]].forEach(([x, z, c, ry], i) => { const f = new THREE.Group(); f.position.set(x, 0.092, z); f.rotation.set(-0.28, ry + Math.PI, 0, 'YXZ'); g.add(f); P(f, BOX, 0xf6f2e8, 0, 0, 0, 0.15, 0.18, 0.006); P(f, BOX, [0x8fb87e, 0x9cc4dc, 0x8a8f98][i], 0, 0.014, 0.004, 0.125, 0.125, 0.004); if (i === 2) { P(f, SPH, c, 0, 0, 0.007, 0.034, 0.03, 0.003); for (const e of [-1, 1]) P(f, SPH, c, e * 0.02, 0.03, 0.007, 0.011, 0.018, 0.003); } else P(f, SPH, c, 0, 0.022, 0.007, 0.036, i ? 0.044 : 0.036, 0.003); }); },
   spool(g) { P(g, CYL, 0x2a2a2e, 0, 0.45, 0, 0.45, 0.9, 0.45); P(g, CYL, 0x1a1a1c, 0, 0.92, 0, 0.5, 0.04, 0.5); },
@@ -79,14 +98,19 @@ const LOOK = {
 function beacon(g, col, r = 1.1) { const own = o => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(col), transparent: true, opacity: o, depthWrite: false }); m.userData.own = true; return m; };
   const ring = P(g, RING, own(0.75), 0, 0.05, 0, r, 1, r); const bm = P(g, BEAM, own(0.14), 0, 0, 0, r * 0.8, 3.2, r * 0.8); ring.renderOrder = bm.renderOrder = 2; return { ring, bm }; }
 
+/* a lamp of the story's own: one of the town's lights (the same few the street lamps share, so nothing new to draw), on whatever the hour, out when the kit goes */
+const LAMPS = [];
+function lampAt(x, y, z, col, i, r) { let q = LAMPS.find(o => !o.on && Math.abs(o.rx - x) < 30 && Math.abs(o.rz - z) < 30); if (!q) { const L = addLight(x, y, z, col, 0, r); L.p = 2; L.th = -1; LAMPS.push(q = { L, rx: x, rz: z }); }
+  q.on = true; q.L.color.set(col); q.L.r = r; q.L.i = i; q.L.x = x; q.L.y = y; q.L.z = z; q.put = (a, b, c) => { q.L.x = a; q.L.y = b; q.L.z = c; }; q.off = () => { q.on = false; q.L.i = 0; }; return q; }
 class Kit {/* what one activity put in the world, cleared at its end */
-  constructor(ctx) { this.ctx = ctx; this.root = new THREE.Group(); this.root.name = 'questplay'; scene.add(this.root); this.geos = []; this.els = []; }
+  constructor(ctx) { this.ctx = ctx; this.root = new THREE.Group(); this.root.name = 'questplay'; scene.add(this.root); this.geos = []; this.els = []; this.lamps = []; }
+  lamp(x, y, z, col = 0xffd9a0, i = 4, r = 12) { const q = lampAt(x, y, z, col, i, r); this.lamps.push(q); return q; }
   at(p) { const q = this.ctx.q.start; return snap(q[0] + p[0], q[1] + p[1]); }
   prop(look, x, z, arg) { const g = new THREE.Group(); (LOOK[look] || LOOK.crate)(g, arg); g.position.set(x, heightAt(x, z), z); this.root.add(g); return g; }
   line(n = 12, col = 0x1f1f22) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const l = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: col })); l.frustumCulled = false; this.root.add(l); this.geos.push(geo, l.material); return l; }
   el(cls, html) { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; document.body.appendChild(d); this.els.push(d); return d; }
   ui() { for (const d of this.els) d.remove(); this.els = []; PL.want = null; PL.x = false; prompt(null); }
-  done() { this.ui(); if (!this.root) return; scene.remove(this.root); this.root.traverse(o => { if (o.material && o.material.userData.own) o.material.dispose(); }); for (const g of this.geos) g.dispose(); this.root = null; }
+  done() { this.ui(); for (const q of this.lamps) q.off(); this.lamps = []; if (!this.root) return; scene.remove(this.root); this.root.traverse(o => { if (o.material && o.material.userData.own) o.material.dispose(); }); for (const g of this.geos) g.dispose(); this.root = null; }
 }
 /* the thing in her mouth: just over her nose */
 function carryAt(g, dt) { const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw); g.position.x = damp(g.position.x, dog.pos.x + fx * 0.42, 18, dt); g.position.z = damp(g.position.z, dog.pos.z + fz * 0.42, 18, dt); g.position.y = damp(g.position.y, dog.pos.y + 0.32, 18, dt); g.rotation.y = dog.yaw; }
@@ -118,6 +142,10 @@ const css = document.createElement('style'); css.textContent = `
 .qframe.ok .k{opacity:1}.qframe .k b{display:inline-block;min-width:16px;padding:2px 4px;margin-right:7px;border:1.5px solid #1f1d1a;border-radius:3px;text-align:center}
 .qflash{position:fixed;inset:0;z-index:8;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s}
 body.qcine #qprompt,body.qcine .qmeter,body.qcine .qframe{opacity:0!important}
+html.touch :is(#qprompt,.qmeter .pad,.qframe .k)>b{display:none!important}html.touch #qprompt{padding-left:10px}
+body.qplay #dhint{opacity:0!important}
+/* joining stars on a phone: the sky takes the taps, only Join (or Done) and Menu stay up over it */
+html.touch body:has(.qsky.draw) #tc{z-index:5}html.touch body:has(.qsky.draw) #tc *{visibility:hidden;pointer-events:none!important}html.touch body:has(.qsky.draw) #tc :is(.b-act,[data-k=Escape]:not(.back)){visibility:visible;pointer-events:auto!important}
 `; document.head.appendChild(css);
 const promptEl = document.createElement('div'); promptEl.id = 'qprompt'; document.body.appendChild(promptEl);
 const _v = new THREE.Vector3();
@@ -128,13 +156,17 @@ function prompt(o) { if (!o) { promptEl.style.opacity = 0; return; } _v.set(o.x,
 function bump(el, ok) { el.classList.remove('hit', 'miss'); void el.offsetWidth; el.classList.add(ok ? 'hit' : 'miss'); }
 
 // ---------------------------------------------------------------- keys: X while an activity wants it (before the game's own)
-export const PL = { want: null, x: false, on: false };
-addEventListener('keydown', e => { if (!PL.want || e.repeat || S.menuOpen) return; if (e.code === kUse() || (PL.want === 'any' && (e.code === 'Space' || e.code === 'Enter'))) { PL.x = true; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+export const PL = { want: null, x: false, on: false, held: false };
+addEventListener('keydown', e => { if (!PL.want || e.repeat || S.menuOpen) return; if (e.code === kUse() || (PL.want === 'any' && (e.code === 'Space' || e.code === 'Enter'))) { PL.x = true; PL.held = true; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+addEventListener('keyup', e => { if (e.code === kUse() || e.code === 'Space' || e.code === 'Enter') PL.held = false; }, true); addEventListener('blur', () => { PL.held = false; });
 const pressed = () => { const k = PL.x; PL.x = false; return k; };
+/* on a phone the action button is that key, in the step's own word (touch.js) */
+window.__qTouch = () => { if (!PL.on || !PL.want || PL.want === 'bark') return null; const up = +promptEl.style.opacity > 0 && promptEl.querySelector('b'), at = [...document.querySelectorAll('#qprompt2,.qmeter .pad,.qframe .k')].pop() || (up && up.textContent !== lBark() ? promptEl : null);
+  const w = at ? [...at.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : ''; return [kUse(), w || 'Wait']; };/* (no label up: not yet) */
 
 // ---------------------------------------------------------------- the runner
 export async function play(s, ctx) { const K = new Kit(ctx); PL.on = true; ctx.col = ctx.col || '#ffb547';
-  try { await (KINDS[s.kind] || KINDS.bark)(s, ctx, K); await ctx.sleep(0.9);/* (the full count stays a moment) */ }
+  try { await (KINDS[s.kind] || KINDS.bark)(s, ctx, K); await ctx.sleep(s.after0 ?? 0.6);/* (the full count stays a moment) */ }
   finally { if (s.keep && ctx.kept) { K.ui(); ctx.kept.push(K); } else K.done(); PL.on = false; ctx.goal('', 0, 0); clearObjQuiet(ctx); } }/* (keep: the stack stays up till the quest ends) */
 /* the objective follows the next thing (only set again when it changes: a new one means a new route) */
 function objTo(ctx, x, z, label) { const k = x.toFixed(1) + ',' + z.toFixed(1) + label; if (ctx._ok === k) return; ctx._ok = k; ctx.obj(x, z, label); }
@@ -321,3 +353,5 @@ function holdDog(x, z) { const free = FAUNA.dogs.filter(o => !o.held && !o.lead 
 const angD = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 function clearObjQuiet(ctx) { ctx._ok = null; ctx.clearObj(); }
 window.__mikoPlay = { PL, KINDS, snap, open };
+/* (2026-12-28) what the story quests' own games use (questgames.js) */
+export { KINDS, Kit, LOOK, prompt, pressed, beacon, P, bas, lam, dist, objTo, dtNow, lUse, lBark, carryAt, angD };

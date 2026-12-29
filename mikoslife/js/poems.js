@@ -33,7 +33,7 @@ const JOB = {
   latefood: ['At two in the morning everybody is somebody\'s hungry child. Here, it is warm.', 'I keep one small light and a hot pan on for the ones still out there.'],
   foodtrucks: ['My kitchen has wheels. It goes wherever people forget to be happy.', 'Listen, the onions are telling the whole block to come outside.'],
   streetfood: ['I sell something warm to hold. The eating part is extra.', 'Chestnuts open when they are ready. So do people.'],
-  flowers: ['I wrap up a small piece of June, and somebody carries it to a sorry.', 'Flowers do not last. That is why they arrive with everything they have.', 'Take the bent one. It was leaning toward somebody.'],
+  flowers: ['I wrap up a small piece of June, and somebody carries it to a sorry.', 'A man bought one tulip this morning, and he asked me to wrap it as if there were twenty.', 'Take the bent one. It was leaning toward somebody.'],
   souvenirs: ['They come for a magnet, and go home with the whole river in a pocket.', 'Every postcard says the same thing. I wish you were standing here.'],
   icecream: ['The best things in life drip on your wrist.', 'One scoop, and a grown man turned seven again in front of me.'],
   markets: ['This tomato spent the whole summer practising red.', 'I grew these where you can hear nothing but bees and one far bell.', 'Hold it to your nose. That is what patience smells like.'],
@@ -158,7 +158,7 @@ const STREET = [
   [/saint-paul/i, ['Four hundred winters have walked this street, and it still smells of bread.', 'May your paws always find the warmest stone.', 'Every window on Saint-Paul is a small theatre, and tonight they are all playing.', 'The stones here are round from other people\'s hurry. Take your time on them.']],
   [/jacques-cartier/i, ['The whole square leans gently down to the river, like somebody listening.', 'Flowers have been sold on this slope longer than anyone has been sad on it.', 'A square is just a room where the ceiling is the evening.']],
   [/commune/i, ['On this side of the road, the city. On that side, everywhere else.', 'The river goes by like an old friend who never needs to talk.', 'Trains, gulls, bells. The Commune hums all of it under its breath.']],
-  [/notre-dame/i, ['Inside there, the ceiling is blue with gold stars. Somebody painted a night you can keep.', 'The two towers have names. Perseverance and Temperance. I am a bit of both today.', 'The bells are not telling the time. They are telling you that you still have some.']],
+  [/notre-dame/i, ['Inside there, the ceiling is blue with gold stars. Somebody painted a night you can keep.', 'The two towers have names. Perseverance and Temperance. I am a bit of both today.', 'Noon, and the big bell goes. My soup shakes in the spoon. I love this street.']],
   [/place d.armes/i, ['The bank has its pillars and the church has its towers, and the pigeons own them both.', 'Three hundred years look at each other across this square, and get along.']],
   [/saint-fran.ois-xavier/i, ['Behind this door they are practising a goodbye, and every night it goes better.']],
   [/saint-amable/i, ['It is so narrow here that everybody has to be a little kind.', 'The painters hang the whole city on one small wall.']],
@@ -168,7 +168,7 @@ const STREET = [
   [/mcgill/i, ['Every building on McGill once waited for a ship. They still stand very straight.']],
   [/saint-pierre|normand/i, ['Behind that wall, long ago, there was always a bed for whoever knocked.']],
   [/youville/i, ['They still call these the stables. On warm evenings I could swear they smell of hay.', 'A small river used to run here. They put a square on top of it, and it hums.', 'This square keeps its voice down, and you can hear yourself turning gentle.']],
-  [/saint-jacques/i, ['They built these halls for money. The echo is still the best thing in them.']],
+  [/saint-jacques/i, ['I sang one note in that hall when it was empty. The guard took his cap off.']],
   [/duke|nazareth|queen|prince|william|wellington|ottawa/i, ['There were factories here. Now there is somebody on the third floor learning the cello.', 'Brick holds the sun long after everybody else has let go of it.']],
   [/mill|quai|pier|bassin|canal|peel/i, ['The old silos are empty, and the pigeons have made a cathedral of them.', 'The water is carrying the whole skyline, and it is not even tired.']],
   [/saint-antoine|viger/i, ['The trains used to come in right here, full of people about to begin.']],
@@ -192,11 +192,11 @@ const SEASON = {
 /* politeness as armour: what just happened to them, and then the blessing they hold up in front of it */
 const ARMOR = ['That was my coffee. All of it. Well. The cobblestones were cold too.', 'I missed the last train. So the whole moon is mine, then.', 'Forty hours this week. I am so tired I can hear colours. They are kind ones.', 'My heel broke on the third step. I have been a bit taller than this, and it was not better.',
   'They gave the job to somebody else. May she love that window as much as I did.', 'It is raining in my shoe. Only the left one. The right one says it is a lovely evening.', 'I dropped the whole tray. For a second it sounded like bells.', 'I have not slept, no. But I saw the sun arrive, and it waved.',
-  'He is not coming. It is all right. The table is lovely, and I ordered the good dessert.', 'I am fine. I am fine. Look, even the puddle has a sky in it.', 'My hands are shaking a little. They have been holding a lot up. They do it well.', 'I cried in the lift, and then a stranger held the door like it was made of gold.'];
+  'He is not coming. It is all right. The table is lovely, and I ordered the good dessert.', 'I am fine. I am fine. Look, even the puddle has a sky in it.', 'My hands are shaking a little. They have been holding a lot up. They do it well.', 'I cried in the elevator, and then a stranger held the door like it was made of gold.'];
 /* bumped into */
 const BUMP = ['Oh. A little warm wind with ears.', 'Go on, small arrow. Somebody is waiting for you.', 'Oh! For a moment I was seven.', 'May everything you run at be glad to see you.', 'Excuse me, little comet.'];
 /* and anywhere */
-const ANY = ['May the road go down just when your legs are tired.', 'May somebody leave the light on for you tonight.', 'You can be new again at any corner. This one, for example.', 'I kept one good minute from today. Here it is. You are in it.', 'There is always one more kindness in the pocket. Check the other pocket.', 'Go gently. Everybody here is carrying something you cannot see.', 'Whatever you are looking for, may it be looking for you too.'];
+const ANY = ['May the road go down just when your legs are tired.', 'May somebody leave the light on for you tonight.', 'You can be new again at any corner. This one, for example.', 'I kept one good minute from today. Here it is. You are in it.', 'There is always one more kindness in the pocket. Check the other pocket.', 'Go gently. Everybody here is carrying something you cannot see.', 'I lost an earring on this street in June. I still look. I have found four that are not mine, and I have made two friends.'];
 
 const HEARD = new Map(); let N = 0; const lastOf = new WeakMap();
 function least(pool, b) { let best = [], bt = 1e9; const prev = b && lastOf.get(b); for (const t of pool) { if (t === prev && pool.length > 1) continue; const w = HEARD.get(t) ?? -999; if (w < bt) { bt = w; best = [t]; } else if (w === bt) best.push(t); }

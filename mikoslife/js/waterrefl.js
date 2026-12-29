@@ -215,10 +215,10 @@ function placeCam(h){const vc=MR.cam,c=camera;c.updateMatrixWorld();_p.setFromMa
   _pl.setFromNormalAndCoplanarPoint(_n,pw).applyMatrix4(vc.matrixWorldInverse);_cp.set(_pl.normal.x,_pl.normal.y,_pl.normal.z,_pl.constant);
   const e=vc.projectionMatrix.elements;_q.set((Math.sign(_cp.x)+e[8])/e[0],(Math.sign(_cp.y)+e[9])/e[5],-1,(1+e[10])/e[14]);_cp.multiplyScalar(2/_cp.dot(_q));
   e[2]=_cp.x;e[6]=_cp.y;e[10]=_cp.z+1-0.003;e[14]=_cp.w;vc.projectionMatrixInverse.copy(vc.projectionMatrix).invert();return true;}
-function mirror(){const u=WU.uRefl.value;
+function mirror(){const u=WU.uRefl.value;S.mirOn=false;
   if(S.noRefl||Q.low||VIBE.curve||S.indoor||!W.maskAt){u.x=0;return;}
   const now=performance.now(),cp=camera.position,jump=Math.abs(cp.x-MR.px)+Math.abs(cp.z-MR.pz)>3;if(now>MR.pickT||jump){MR.pickT=now+180;MR.px=cp.x;MR.pz=cp.z;pickPlane();}/* (a cut or a teleport picks the plane again at once) */
-  if(!(MR.plane===MR.plane)||camera.position.y<MR.plane+0.3){u.x=0;return;}
+  if(!(MR.plane===MR.plane)||camera.position.y<MR.plane+0.3){u.x=0;return;}S.mirOn=true;/* (core.js: what the mirror may show is not left out for being behind a house) */
   MR.frame++;if(u.x>0&&Math.abs(u.y-MR.plane)<0.01&&(MR.frame&1)&&Math.abs(cp.x-MR.rx)+Math.abs(cp.z-MR.rz)<2)return;/* (every other frame: the last image holds, read with the matrices it was drawn with) */
   ensureRT();scanList();if(!placeCam(MR.plane)){u.x=0;return;}
   renderer.getClearColor(_cc);const t0=performance.now(),ca=renderer.getClearAlpha(),prev=renderer.getRenderTarget(),sm=renderer.shadowMap.autoUpdate,mw=scene.matrixWorldAutoUpdate,ch=scene.children,ac=renderer.autoClear,ob=scene.onBeforeRender;

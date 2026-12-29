@@ -94,7 +94,7 @@ export function angDiff(a,b){let d=(b-a)%TAU;if(d>PI)d-=TAU;if(d<-PI)d+=TAU;retu
 export const V3=THREE.Vector3;
 const _e=new THREE.Euler(),_q=new THREE.Quaternion(),_mp=new THREE.Vector3(),_ms=new THREE.Vector3();export const _c=new THREE.Color();
 export function mat(x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){_e.set(rx,ry,rz,'YXZ');_q.setFromEuler(_e);return new THREE.Matrix4().compose(_mp.set(x,y,z),_q,_ms.set(sx,sy,sz));}/* (compose only reads the two vectors: shared ones, no garbage per call) */
-export const S = { publicNames:!MEDIA_.local||/[?&]public\b/.test(typeof location==='undefined'?'':location.search),/* (invented names on any copy that isn't the owner's own; ?public to see them here) */ time:0, dt:0, fogBase:0, raining:true, rainAmt:1, era:1, dev:false, fly:false, npcs:true, hud:true, paused:false, uiOpen:false, viewMul:Q.viewMul, resMul:1, occOn:false, impOn:false };/* (viewMul 4 on desktop; shorter on low, quality.js. occOn / impOn: both draw right (checked 2026-11-28 on walks, turns and flights against a plain render) but cost more than they save on this Mac: occlusion's depth read-back +5-8 ms GPU and +0.7 ms CPU for ~40 fewer draws, the impostors +3.5 ms GPU from high up for ~12. Off) */
+export const S = { publicNames:!MEDIA_.local||/[?&]public\b/.test(typeof location==='undefined'?'':location.search),/* (invented names on any copy that isn't the owner's own; ?public to see them here) */ time:0, dt:0, fogBase:0, raining:true, rainAmt:1, era:1, dev:false, fly:false, npcs:true, hud:true, paused:false, uiOpen:false, viewMul:Q.viewMul, resMul:1, occOn:!Q.low, occEvery:40, impOn:false };/* (viewMul 4 on desktop; shorter on low, quality.js. occOn: what stands behind the houses is not drawn, on but for the low tier since 2026-12-29 (occBox below: a night street from 3.5-4 M triangles to about 1 M, the same picture). impOn: the far impostors, +3.5 ms GPU from high up for ~12 fewer draws. Off) */
 /* STEP 2 REALISM (2026-12-23, Step 2 realism, the owner: "Light: HDR environment map, one sun with soft shadows, filmic tone mapping, correct colour space")
    S.noReal: everything of Step 2 off at once (every helper reads it each frame, so it switches without a reload); ?real=0 sets it.
    The light's own switches (reallight.js): S.noTone the filmic curve, S.noEnv the sky's light, S.noSunShadow the small things' sun shadows, S.noHaze the air */
@@ -1833,14 +1833,14 @@ function tinyInfo(o){const u=o.userData;let bad=false,free=false;o.traverse(q=>{
 /* things with nothing to draw this frame (an instanced set down to 0, a particle set or line buffer at a 0 draw range) still cost a whole
    draw call each in three.js: ~35 a frame. They sit out the frame's render and are put back right after (whoever owns .visible keeps it). */
 const EMPTY={list:[],t:0,hid:[]};
-function emptyCull(){const now=performance.now();if(now>EMPTY.t){EMPTY.t=now+3000;EMPTY.list.length=0;scene.traverse(o=>{{const mt=o.material;if(mt&&!Array.isArray(mt)&&mt.transparent&&mt.side===THREE.DoubleSide&&!mt.forceSinglePass)mt.forceSinglePass=true;}/* (a see-through two-sided material drew each object twice and flagged itself changed twice a draw: three.js re-derived its program every time, ~2.4 GB of churn and CPU a minute) */if(o.isInstancedMesh||o.isPoints||o.isLine||(o.isMesh&&o.geometry&&o.geometry.drawRange.count!==Infinity))EMPTY.list.push(o);});}
+function emptyCull(){const now=performance.now();if(now>EMPTY.t){EMPTY.t=now+3000;EMPTY.list.length=0;OCM.L.length=0;scene.traverse(o=>{if(o.isMesh){occNested(o);if(o.parent!==scene)cutFind(o,true);}{const mt=o.material;if(mt&&!Array.isArray(mt)&&mt.transparent&&mt.side===THREE.DoubleSide&&!mt.forceSinglePass)mt.forceSinglePass=true;}/* (a see-through two-sided material drew each object twice and flagged itself changed twice a draw: three.js re-derived its program every time, ~2.4 GB of churn and CPU a minute) */if(o.isInstancedMesh||o.isPoints||o.isLine||(o.isMesh&&o.geometry&&o.geometry.drawRange.count!==Infinity))EMPTY.list.push(o);});}
   const H=EMPTY.hid;H.length=0;for(const o of EMPTY.list){if(!o.visible||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender)continue;/* (a stand-in that draws something else in its hook stays) */const g=o.geometry;if((o.isInstancedMesh&&o.count===0)||(g&&g.drawRange.count===0)){o.visible=false;H.push(o);}}}
 function emptyRestore(){for(const o of EMPTY.hid)o.visible=true;EMPTY.hid.length=0;}
 function tinyCull(){TINY.hid.length=0;if(VIBE.curve||S.noTiny)return;const f=view.H/(2*Math.tan(camera.fov*Math.PI/360)),cp=camera.position,L=TINY.list;let bud=12;
   if(TINY.scanN++%60===0){L.length=0;for(const o of scene.children){if(o.isLight||o.isPoints||o.isLine||o.isInstancedMesh||o.isSprite||o.userData.cull!==undefined||o.userData.noTiny)continue;if(o.isMesh||o.isGroup||o.type==='Object3D')L.push(o);}}
   for(let i=0;i<L.length;i++){const o=L[i];if(!o.visible||o.parent!==scene)continue;const u=o.userData;if((u._tr===undefined||(u._tr>0&&TINY.scanN-u._tt>600))&&bud-->0)tinyInfo(o);const r=u._tr;/* (measured a few a frame, re-measured every ~10 s: no hitch) */if(!(r>0)||r>150)continue;
     const dx=o.position.x-cp.x,dy=o.position.y-cp.y,dz=o.position.z-cp.z,d2=dx*dx+dy*dy+dz*dz;if(r<=40&&d2>=1e4&&2*r*f<1.25*Math.sqrt(d2)){o.visible=false;TINY.hid.push(o);continue;}
-    if(OC.ok&&!u.noOcc&&!u._occFree&&occHidden(o.position.x,o.position.y,o.position.z,r)){o.visible=false;TINY.hid.push(o);OC.n++;}}}/* (and a set behind the buildings: last frame's depth, below) */
+    if(OB.live&&!u.noOcc&&!u._occFree&&!(S.mirOn&&o.layers.mask>>11&1)&&occObj(o,o.position.x-r,o.position.y-r,o.position.z-r,o.position.x+r,o.position.y+r,o.position.z+r)){o.visible=false;TINY.hid.push(o);OC.n++;}}}/* (and a set behind the buildings: last frame's depth, below) */
 function tinyRestore(){for(const o of TINY.hid)o.visible=true;TINY.hid.length=0;}
 /* the view test for the town's fixed pieces, done here in a few multiply-adds per mesh: three's own test rebuilds every world sphere from the
    geometry each frame (~3 000 visible meshes, four in five of them behind or beside the lens: ~1.5 ms of the frame). A top-level static mesh
@@ -1850,7 +1850,7 @@ const SC={list:[],hid:[],pass:[],n:0,fr:new THREE.Frustum(),m:new THREE.Matrix4(
 /* hiding what's behind the buildings: last frame's depth, brought down to a 16th (each texel the farthest surface over 16×16 pixels, so no slit
    between two roofs is lost) and read back without a stall (a pixel buffer and a fence, a frame or two late). A static mesh whose whole sphere
    lies behind every texel it covers, as seen from where that depth was taken, is left out. While the camera moves the test grows the sphere by
-   how far it went and turns harder; a jump or a fast turn sits it out until fresh depth comes. S.occOn (off: it draws right, but its read-back costs more than the draws it saves). */
+   how far it went and turns harder; a jump or a fast turn sits it out until fresh depth comes. S.occOn (off on the low tier; on since 2026-12-29, when the boxes below made it save far more than the read-back costs). */
 const OC={ok:false,n:0,w:0,h:0,rtA:null,rtB:null,buf:null,sync:null,data:null,D:null,vp:new THREE.Matrix4(),cam:new THREE.Vector3(),dir:new THREE.Vector3(),pend:null,frame:0,
   mvp:new THREE.Matrix4(),slack:0,tanH:1,asp:1,v:new THREE.Vector3(),cd:new THREE.Vector3()};
 export const OCC=OC;
@@ -1863,7 +1863,7 @@ const ocMatB=new THREE.ShaderMaterial({uniforms:{t:{value:null},px:{value:new TH
   void main(){vec2 b=(floor(vUv/px/4.0)*4.0+0.5)*px;float m=0.0;for(int j=0;j<4;j++)for(int i=0;i<4;i++)m=max(m,texture2D(t,b+vec2(float(i),float(j))*px).r);gl_FragColor=vec4(m,0.0,0.0,1.0);}`});
 /* after the town is drawn: bring its depth down and ask for it back */
 function occCapture(){if(!S.occOn||VIBE.curve||!renderer.capabilities.isWebGL2)return;const gl=renderer.getContext();if(OC.pend)return;/* (one read in flight at a time) */
-  if(S.occEvery&&OC.fresh){const now=performance.now();camera.getWorldDirection(OC.cd);if(now-(OC.tCap||0)<S.occEvery&&camera.position.distanceTo(OC.cam)<0.6&&OC.cd.dot(OC.dir)>0.99996)return;}OC.tCap=performance.now();/* (2026-12-25: S.occEvery ms: the read-back is what costs, so a view that stays put is read a few times a second) */
+  if(S.occEvery&&OC.fresh){const el=performance.now()-(OC.tCap||0),far=camera.position.distanceTo(OC.cam);camera.getWorldDirection(OC.cd);if(el<S.occEvery&&far<0.6&&OC.cd.dot(OC.dir)>0.99996)return;/* (2026-12-29: asking is about 1 ms on a free chip and 10 or more on one that is shared. So never more than a sixteenth of the time goes on asking, 120 ms apart at the most) */if(el<Math.min(120,(OC.cost||0)*16)&&far<0.9)return;}OC.tCap=performance.now();/* (2026-12-25: S.occEvery ms: the read-back is what costs, so a view that stays put is read a few times a second) */
   const W=sceneRT.width,H=sceneRT.height,aw=Math.ceil(W/4),ah=Math.ceil(H/4),bw=Math.ceil(aw/4),bh=Math.ceil(ah/4);
   if(!OC.rtA||OC.rtA.width!==aw||OC.rtA.height!==ah){if(OC.rtA){OC.rtA.dispose();OC.rtB.dispose();}const o={type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,generateMipmaps:false};
     OC.rtA=new THREE.WebGLRenderTarget(aw,ah,o);OC.rtB=new THREE.WebGLRenderTarget(bw,bh,o);OC.w=bw;OC.h=bh;OC.data=new Float32Array(bw*bh*4);OC.D=new Float32Array(bw*bh);OC.ok=false;
@@ -1871,14 +1871,14 @@ function occCapture(){if(!S.occOn||VIBE.curve||!renderer.capabilities.isWebGL2)r
   ocMatA.uniforms.t.value=sceneRT.depthTexture;ocMatA.uniforms.px.value.set(1/W,1/H);ocMatA.uniforms.cn.value=camera.near;ocMatA.uniforms.cf.value=camera.far;postQuad.material=ocMatA;renderer.setRenderTarget(OC.rtA);renderer.render(postScene,postCam);
   ocMatB.uniforms.t.value=OC.rtA.texture;ocMatB.uniforms.px.value.set(1/aw,1/ah);postQuad.material=ocMatB;renderer.setRenderTarget(OC.rtB);renderer.render(postScene,postCam);
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER,OC.buf);gl.readPixels(0,0,OC.w,OC.h,gl.RGBA,gl.FLOAT,0);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
-  OC.pend={sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),vp:new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),cam:camera.position.clone(),dir:camera.getWorldDirection(new THREE.Vector3()),tanH:Math.tan(camera.fov*Math.PI/360),asp:camera.aspect,w:OC.w,h:OC.h};gl.flush();}
+  OC.pend={t:OC.tCap,sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),vp:new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),cam:camera.position.clone(),dir:camera.getWorldDirection(new THREE.Vector3()),tanH:Math.tan(camera.fov*Math.PI/360),asp:camera.aspect,w:OC.w,h:OC.h};gl.flush();}
 /* before the frame's culling: take the depth in if it has come, and decide whether it can be trusted from here */
 function occPoll(){OC.n=0;const gl=renderer.getContext();if(!S.occOn||VIBE.curve){OC.ok=false;return;}const P=OC.pend;
-  if(P&&P.w===OC.w&&gl.getSyncParameter(P.sync,gl.SYNC_STATUS)===gl.SIGNALED){gl.deleteSync(P.sync);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,OC.buf);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,OC.data);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
-    let dm=0;for(let i=0,n=OC.w*OC.h;i<n;i++){OC.D[i]=OC.data[i*4];if(OC.D[i]>dm)dm=OC.D[i];}if(!(dm>0.1)){OC.pend=null;OC.fresh=false;OC.ok=false;return;}/* (a browser that can't read a float target back gives zeros: that would hide the whole town) */OC.vp.copy(P.vp);OC.cam.copy(P.cam);OC.dir.copy(P.dir);OC.tanH=P.tanH;OC.asp=P.asp;OC.pend=null;OC.fresh=true;hizBuild();}
-  else if(P&&P.w!==OC.w){gl.deleteSync(P.sync);OC.pend=null;}
+  if(P&&P.w===OC.w&&P.h===OC.h&&gl.getSyncParameter(P.sync,gl.SYNC_STATUS)===gl.SIGNALED){gl.deleteSync(P.sync);const c0=performance.now();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,OC.buf);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,OC.data);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);OC.cost=(OC.cost||0)*0.8+(performance.now()-c0)*0.2;OC.tD=P.t;
+    let dm=0;for(let i=0,n=OC.w*OC.h;i<n;i++){OC.D[i]=OC.data[i*4];if(OC.D[i]>dm)dm=OC.D[i];}if(!(dm>0.1)){OC.pend=null;OC.fresh=false;OC.ok=false;return;}/* (a browser that can't read a float target back gives zeros: that would hide the whole town) */OC.vp.copy(P.vp);OC.cam.copy(P.cam);OC.dir.copy(P.dir);OC.tanH=P.tanH;OC.asp=P.asp;OC.pend=null;OC.fresh=true;OB.gen++;if(S.impOn)hizBuild();}
+  else if(P&&(P.w!==OC.w||P.h!==OC.h)){gl.deleteSync(P.sync);OC.pend=null;OC.fresh=false;}
   if(!OC.fresh){OC.ok=false;return;}const mv=camera.position.distanceTo(OC.cam);camera.getWorldDirection(OC.cd);const turn=OC.cd.dot(OC.dir);
-  OC.ok=mv<4&&turn>0.9985&&Math.abs(Math.tan(camera.fov*Math.PI/360)-OC.tanH)<0.01;OC.slack=0.6+mv*2.5;OC.mv=mv;/* (more than ~3° of turn since that depth: the edges of the view can't be judged) */}
+  OC.ok=mv<1.6&&turn>0.5;OC.slack=0.6+mv*2.5;OC.mv=mv;/* (more than ~3° of turn since that depth: the edges of the view can't be judged) */}
 /* the same depth as a max-pyramid texture, for the GPU's own test (the far city's impostors, world.js): padded to a power of two with 0 (never
    hidden past the edge), each level the farthest of four below it */
 export const HIZU={uHiZ:{value:null},uHiZVP:{value:new THREE.Matrix4()},uHiZI:{value:new THREE.Vector4()},uInvVP:{value:new THREE.Matrix4()}};
@@ -1891,6 +1891,35 @@ function occHidden(x,y,z,r){const e=OC.vp.elements,w=e[3]*x+e[7]*y+e[11]*z+e[15]
   const W=OC.w,H=OC.h,x0=Math.floor((nx-rx)*0.5*W+0.5*W),x1=Math.floor((nx+rx)*0.5*W+0.5*W),y0=Math.floor((ny-ry)*0.5*H+0.5*H),y1=Math.floor((ny+ry)*0.5*H+0.5*H);
   if(x0<0||y0<0||x1>=W||y1>=H)return false;if((x1-x0+1)*(y1-y0+1)>600)return false;/* (a big one: not worth the look) */const near=w-r,D=OC.D;
   for(let j=y0;j<=y1;j++){const o=j*W;for(let i=x0;i<=x1;i++)if(D[o+i]>=near)return false;}return true;}
+/* (2026-12-29, the owner: "minimum 60 fps with max graphics without removing anything") HIDDEN BEHIND THE HOUSES, round 2. The test above took whole spheres of whole meshes and stopped at the first
+   turn of the head; the pools, the ground, the far city and the cut meshes (nearly all of a street's triangles) never went through it. Now a box is tested, tightly, and only its place counts: what
+   stands behind a wall stays behind it whichever way the lens turns, so the last depth is asked for the part of it the lens sees now (OB: the view's edges as that depth saw them). A box
+   goes only when two depths in a row say so, and is back in the very frame one of them doesn't. S.occOn=false: off. */
+const OB={live:false,gen:0,x0:-1,x1:1,y0:-1,y1:1,gx:0,gy:0,hx:0,hy:0,pd:0,go:0,n:0,t:0,ax:1,ay:1,v:new THREE.Vector3()};
+function occAim(){OB.live=false;OB.n=OB.t=0;if(!OC.ok||S.indoor||S.fly||S.vibeOut){OC.ok=false;return;}const e=OC.vp.elements,v=OB.v;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(let i=0;i<4;i++){v.set(i&1?1:-1,i&2?1:-1,1).applyMatrix4(camera.projectionMatrixInverse).transformDirection(camera.matrixWorld);const w=e[3]*v.x+e[7]*v.y+e[11]*v.z;if(w<0.15){OC.ok=false;return;}
+    const x=(e[0]*v.x+e[4]*v.y+e[8]*v.z)/w,y=(e[1]*v.x+e[5]*v.y+e[9]*v.z)/w;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  OB.x0=x0;OB.x1=x1;OB.y0=y0;OB.y1=y1;const mv=OC.mv,ax=1/(OC.tanH*OC.asp),ay=1/OC.tanH;OB.gx=2/OC.w+0.12*mv*ax;OB.gy=2/OC.h+0.12*mv*ay;OB.ax=ax;OB.ay=ay;/* (a texel more all round) */OB.go=1.6*mv+0.004*Math.min(400,Math.max(0,performance.now()-OC.tD));/* (what stands in front may have gone aside too, a carriage or a train: four metres a second since that depth) */OB.hx=(0.15+mv)*ax;OB.hy=(0.15+mv)*ay;OB.pd=0.3+mv;OB.live=true;}
+export function occBox(x0,y0,z0,x1,y1,z1){OB.t++;const e=OC.vp.elements;let w0=1e9,a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;
+  for(let i=0;i<8;i++){const x=i&1?x1:x0,y=i&2?y1:y0,z=i&4?z1:z0,w=e[3]*x+e[7]*y+e[11]*z+e[15];if(w<1)return false;const a=(e[0]*x+e[4]*y+e[8]*z+e[12])/w,b=(e[1]*x+e[5]*y+e[9]*z+e[13])/w;if(w<w0)w0=w;if(a<a0)a0=a;if(a>a1)a1=a;if(b<b0)b0=b;if(b>b1)b1=b;}
+  const gx=OB.gx+OB.hx/w0,gy=OB.gy+OB.hy/w0;a0=Math.max(a0-gx,OB.x0);a1=Math.min(a1+gx,OB.x1);b0=Math.max(b0-gy,OB.y0);b1=Math.min(b1+gy,OB.y1);if(a0>=a1||b0>=b1||a0<-1.03||a1>1.03||b0<-1.05||b1>1.05)return false;/* (what that depth never saw is never judged) */
+  const W=OC.w,H=OC.h,i0=Math.max(0,Math.floor((a0+1)*0.5*W)),i1=Math.min(W-1,Math.floor((a1+1)*0.5*W)),j0=Math.max(0,Math.floor((b0+1)*0.5*H)),j1=Math.min(H-1,Math.floor((b1+1)*0.5*H)),near=w0-OB.pd,D=OC.D;let dm=1e9;
+  for(let j=j0;j<=j1;j++){const o=j*W;for(let i=i0;i<=i1;i++){const d=D[o+i];if(d>=near)return false;if(d<dm)dm=d;}}
+  /* a step aside uncovers more the nearer the thing in front is: a post at arm's length moves half the picture. So round the place too, as far as the nearest thing before it can have moved */
+  const th=OB.go/Math.max(0.3,dm);if(th*OB.ax<0.02)return true;a0-=th*OB.ax;a1+=th*OB.ax;b0-=th*OB.ay;b1+=th*OB.ay;if(a0<-1.03||a1>1.03||b0<-1.05||b1>1.05)return false;
+  const I0=Math.max(0,Math.floor((a0+1)*0.5*W)),I1=Math.min(W-1,Math.floor((a1+1)*0.5*W)),J0=Math.max(0,Math.floor((b0+1)*0.5*H)),J1=Math.min(H-1,Math.floor((b1+1)*0.5*H));
+  for(let j=J0;j<=J1;j++){const o=j*W;for(let i=I0;i<=I1;i++)if(D[o+i]>=near)return false;}return true;}
+/* two in a row: n[i] how many depths said so, g[i] the last that did */
+function occTwice(h,n,g,i){if(!h){n[i]=0;return false;}const G=OB.gen&0xffff;if(g[i]!==G||!n[i]){n[i]=n[i]&&((G-g[i])&0xffff)<=2?Math.min(3,n[i]+1):1;g[i]=G;}if(n[i]<2)return false;OB.n++;return true;}
+function occObj(o,x0,y0,z0,x1,y1,z1){const u=o.userData,q=u._oh||(u._oh={n:[0],g:[0]});return occTwice(occBox(x0,y0,z0,x1,y1,z1),q.n,q.g,0);}
+/* the meshes inside sets (a ship's, a mill's, a market's: three walks to them by itself), found on emptyCull's walk */
+const OCM={L:[],h:[],b:new THREE.Box3(),s:new THREE.Sphere()};/* (left out by their layer, never by .visible: some sets switch their own parts on and off while the scene is drawn) */
+function occNested(o){if(!o.isMesh||o.isSkinnedMesh||!o.frustumCulled||o.children.length||o.userData.noOcc||o.userData.pool||o.userData.cells||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||!(o.layers.mask&1))return;const g=o.geometry;if(!g||!g.attributes.position||(o.parent===scene&&!o.isInstancedMesh))return;
+  const n=Math.min(g.drawRange.count,g.index?g.index.count:g.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);if(n>700)OCM.L.push(o);}
+function occNests(){OCM.h.length=0;if(!OB.live)return;for(const o of OCM.L){if(!o.visible||!o.parent||(S.mirOn&&o.layers.mask>>11&1))continue;let p=o.parent;while(p&&p.visible)p=p.parent;if(p)continue;const s=OCM.s;
+    if(o.isInstancedMesh){if(!o.boundingSphere)continue;s.copy(o.boundingSphere);}else{const g=o.geometry;if(!g.boundingBox&&g.attributes.position.array&&g.attributes.position.array.length)g.computeBoundingBox();
+      if(g.boundingBox&&!g.boundingBox.isEmpty()){const b=OCM.b.copy(g.boundingBox).applyMatrix4(o.matrixWorld);if(occObj(o,b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z)){OCM.h.push(o,o.layers.mask);o.layers.mask=0;}continue;}if(!g.boundingSphere)continue;s.copy(g.boundingSphere);}
+    s.applyMatrix4(o.matrixWorld);const c=s.center,r=s.radius;if(r<400&&occObj(o,c.x-r,c.y-r,c.z-r,c.x+r,c.y+r,c.z+r)){OCM.h.push(o,o.layers.mask);o.layers.mask=0;}}}
 function staticCull(){SC.hid.length=0;SC.pass.length=0;if(VIBE.curve||S.noStaticCull)return;
   if(SC.n++%60===0){SC.list.length=0;for(const o of scene.children){if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||o.matrixAutoUpdate||o.children.length)continue;SC.list.push(o);}}
   camera.updateMatrixWorld();SC.m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);SC.fr.setFromProjectionMatrix(SC.m);const P=SC.fr.planes;
@@ -1901,9 +1930,10 @@ function staticCull(){SC.hid.length=0;SC.pass.length=0;if(VIBE.curve||S.noStatic
       c=o.userData._sc={bs,r0:bs.radius,x0:bs.center.x,y0:bs.center.y,e0:e[0],e5:e[5],e12:e[12],e13:e[13],e14:e[14],x:SC.v.x,y:SC.v.y,z:SC.v.z,r:bs.radius*o.matrixWorld.getMaxScaleOnAxis()};}
     const x=c.x,y=c.y,z=c.z,r=-c.r;
     if(p0.x*x+p0.y*y+p0.z*z+c0<r||p1.x*x+p1.y*y+p1.z*z+c1<r||p2.x*x+p2.y*y+p2.z*z+c2<r||p3.x*x+p3.y*y+p3.z*z+c3<r||p4.x*x+p4.y*y+p4.z*z+c4<r||p5.x*x+p5.y*y+p5.z*z+c5<r){o.visible=false;SC.hid.push(o);}
-    else if(OC.ok&&!o.userData.noOcc&&occHidden(x,y,z,-r)){o.visible=false;SC.hid.push(o);OC.n++;}
+    else if(OB.live&&!o.userData.noOcc&&!(S.mirOn&&o.layers.mask>>11&1)/* (11: the water's mirror may show it all the same) */&&occStat(o,x,y,z,-r)){o.visible=false;SC.hid.push(o);OC.n++;}
     else if(PT.on&&ptOut(x,y,z,-r)){o.visible=false;SC.hid.push(o);PT.n++;}/* (the flat: not seen through its glazing) */
     else{o.frustumCulled=false;SC.pass.push(o);}}}
+function occStat(o,x,y,z,r){if(o.userData.pool)return false;/* (piece by piece: poolSet) */const b=o.geometry.boundingBox,e=o.matrixWorld.elements;if(b&&b.max.x>=b.min.x&&e[0]===1&&e[5]===1&&e[10]===1){const a=b.min,c=b.max;return occObj(o,a.x+e[12],a.y+e[13],a.z+e[14],c.x+e[12],c.y+e[13],c.z+e[14]);}return r<400&&occObj(o,x-r,y-r,z-r,x+r,y+r,z+r);}
 /* the flat (S.indoor): its only openings are on the King side (the tall glazing and the recessed balcony), so the town outside is drawn only
    where it can show through that wall: what lies in the pyramid from the lens through the façade's rectangle. The flat itself (anything
    touching its box, the landing, Miko, the furniture) always draws. world.js buildApartment fills APTP. S.noPortal turns it off */
@@ -2012,9 +2042,9 @@ function instSplit(){const T=ISP.tw;if(S.noInstSplit){if(T.size){scene.traverse(
   scene.traverse(o=>{const m=o.material;if(!o.isMesh||!m||Array.isArray(m)||o.isSkinnedMesh)return;signNote(o,m);if(o.isInstancedMesh)inst.push(o);else plain.add(m);});
   for(const o of inst){const m=o.material;if(!plain.has(m)||m.isShaderMaterial||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile)continue;/* (a material with a compile hook of its own may keep its shader: left alone) */let c=T.get(m);if(!c){try{c=m.clone();}catch(e){continue;}c.onBeforeCompile=m.onBeforeCompile;if(Object.prototype.hasOwnProperty.call(m,'customProgramCacheKey'))c.customProgramCacheKey=m.customProgramCacheKey;c._v=m.version;T.set(m,c);}
     o.userData._isp=m;o.material=c;}}
-function staticRestore(){for(const o of SC.hid)o.visible=true;for(const o of SC.pass)o.frustumCulled=true;SC.hid.length=0;SC.pass.length=0;}
+function staticRestore(){const H=OCM.h;for(let i=0;i<H.length;i+=2)H[i].layers.mask=H[i+1];H.length=0;for(const o of SC.hid)o.visible=true;for(const o of SC.pass)o.frustumCulled=true;SC.hid.length=0;SC.pass.length=0;}
 export function renderFrame(){if(VIBE.fps){const now=performance.now();if(now-lastRF<1000/VIBE.fps-2)return;lastRF=now;}/* (SILENT FILM: the picture itself holds each frame) */if(NATL.pre)NATL.pre();/* (2026-12-21: the trees' shade map, naturelight.js) */lpRender();syncCurve();lpBind();updateCurveFit();occPoll();HIZU.uHiZI.value.x=OC.ok&&HIZU.uHiZ.value?1:0;HIZU.uHiZI.value.w=OC.slack+(OC.mv||0)*30;camera.updateMatrixWorld();HIZU.uInvVP.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert();
-  freezeStatic();instSplit();tinyCull();portalSet();staticCull();emptyCull();renderer.setRenderTarget(sceneRT);PT.live=PT.on;renderer.render(scene,camera);PT.live=false;portalRestore();occCapture();
+  freezeStatic();instSplit();occAim();tinyCull();portalSet();staticCull();emptyCull();occNests();renderer.setRenderTarget(sceneRT);PT.live=PT.on;renderer.render(scene,camera);PT.live=false;OB.live=false;OC.box=OB.n;portalRestore();occCapture();
   // figure mask: characters only, flat white, with their own depth to test against the scene. Only the styles that outline
   // figures read it; the scene's matrices were just brought up to date by the main pass, so this pass skips that walk
   {const u=compMat.uniforms;u.tanH.value=Math.tan(camera.fov*Math.PI/360);u.camRot.value.setFromMatrix4(camera.matrixWorld);u.camPos.value.copy(camera.position);
@@ -2194,7 +2224,7 @@ export function fastNormals(g){const P=g.attributes.position,I=g.index;let N=g.a
 /* BufferGeometry.computeBoundingSphere, the same arithmetic in one tight pass over the array (box centre, then the farthest vertex) */
 export function fastSphere(g){const a=g.attributes.position.array;let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;const L=g.attributes.position.count*3;
   for(let i=0;i<L;i+=3){const x=a[i],y=a[i+1],z=a[i+2];x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z);x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z);}
-  let cx=0,cy=0,cz=0;if(!(x1<x0||y1<y0||z1<z0)){cx=(x0+x1)*0.5;cy=(y0+y1)*0.5;cz=(z0+z1)*0.5;}let r2=0;
+  let cx=0,cy=0,cz=0;if(!(x1<x0||y1<y0||z1<z0)){cx=(x0+x1)*0.5;cy=(y0+y1)*0.5;cz=(z0+z1)*0.5;if(g.boundingBox===null){g.boundingBox=new THREE.Box3();g.boundingBox.min.set(x0,y0,z0);g.boundingBox.max.set(x1,y1,z1);}}let r2=0;
   for(let i=0;i<L;i+=3){const dx=cx-a[i],dy=cy-a[i+1],dz=cz-a[i+2];r2=Math.max(r2,dx*dx+dy*dy+dz*dz);}
   if(g.boundingSphere===null)g.boundingSphere=new THREE.Sphere();g.boundingSphere.center.set(cx,cy,cz);g.boundingSphere.radius=Math.sqrt(r2);return g;}
 const _nm=new THREE.Matrix3();
@@ -2217,9 +2247,16 @@ function poolNew(B,material,order,name){if(!POOL.ok||!_early||B.o.single||!mater
   for(const k of keys){buf[k]=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf[k]);gl.bufferData(gl.ARRAY_BUFFER,NV*PW[k]*4,gl.STATIC_DRAW);}
   const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,NI*4,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);renderer.resetState();
   return {mat:material,order,name,keys,buf,ib,NV,NI,v:0,i:0,m:[],r:[],n:0,px:null};}
+/* (2026-12-29) a chunk is 96 m across: with the lens in the middle of one, all of it was drawn, what lay behind and beside too. Its triangles sorted into 24 m squares (each keeps its order), so
+   poolSet asks for each square by itself. c: off, count, middle x y z, half x y z of each. S.noSub: whole chunks */
+function chunkCells(P,I,size=24){const T=I.length/3|0;if(T<1200)return null;const cell=new Map(),K=new Uint16Array(T),n=[];
+  for(let t=0;t<T;t++){const a=I[t*3]*3,b=I[t*3+1]*3,c=I[t*3+2]*3,k=(Math.floor((P[a]+P[b]+P[c])/3/size)+2048)*4096+Math.floor((P[a+2]+P[b+2]+P[c+2])/3/size)+2048;let i=cell.get(k);if(i===undefined){cell.set(k,i=cell.size);n.push(0);if(i>600)return null;}K[t]=i;n[i]++;}
+  const N=n.length;if(N<2)return null;const at=new Int32Array(N),c=new Float32Array(N*8),x0=new Float32Array(N*6);let o=0;for(let i=0;i<N;i++){at[i]=o;c[i*8]=o*3;c[i*8+1]=n[i]*3;o+=n[i];for(let k=0;k<3;k++){x0[i*6+k]=1e9;x0[i*6+3+k]=-1e9;}}
+  const J=new Uint32Array(I.length);for(let t=0;t<T;t++){const i=K[t],q=at[i]++*3;for(let v=0;v<3;v++){const a=I[t*3+v];J[q+v]=a;for(let k=0;k<3;k++){const p=P[a*3+k];if(p<x0[i*6+k])x0[i*6+k]=p;if(p>x0[i*6+3+k])x0[i*6+3+k]=p;}}}
+  for(let i=0;i<N;i++)for(let k=0;k<3;k++){c[i*8+2+k]=(x0[i*6+k]+x0[i*6+3+k])/2;c[i*8+5+k]=(x0[i*6+3+k]-x0[i*6+k])/2+0.01;}return {I:J,c};}
 function poolPut(P,A,mesh,freeAll){const n=A.pos.length/3,I=A.idx;if(!I||P.v+n>P.NV||P.i+I.length>P.NI)return false;for(const k of P.keys){const a=A[PA[k]];if(!a||a.constructor!==Float32Array||a.length!==n*PW[k])return false;}
   const gl=renderer.getContext();gl.bindVertexArray(null);for(const k of P.keys){gl.bindBuffer(gl.ARRAY_BUFFER,P.buf[k]);gl.bufferSubData(gl.ARRAY_BUFFER,P.v*PW[k]*4,A[PA[k]]);}
-  const R=new Uint32Array(I.length);for(let j=0;j<I.length;j++)R[j]=I[j]+P.v;gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,P.ib);gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,P.i*4,R);gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);renderer.resetState();
+  const R=new Uint32Array(I.length),sb=chunkCells(A.pos,I);(P.sb||(P.sb=[])).push(sb&&sb.c);const IS=sb?sb.I:I;for(let j=0;j<I.length;j++)R[j]=IS[j]+P.v;gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,P.ib);gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,P.i*4,R);gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,null);renderer.resetState();
   mesh.userData.pool=P;P.m.push(mesh);P.r.push(P.i*4,I.length);(P.vr||(P.vr=[])).push(P.v,n);/* (where its vertices lie: sunmap.js reads them back for the sun's shadows) */P.v+=n;P.i+=I.length;
   const g=mesh.geometry;g.userData.freed=true;g.userData.pooled=true;for(const k in g.attributes)if(freeAll||!_keepCPU.has(k))_freeArr.call(g.attributes[k]);if(freeAll){if(g.index)_freeArr.call(g.index);mesh.raycast=()=>{};}
   return true;}
@@ -2227,7 +2264,7 @@ function poolDone(P){if(!P.m.length){const gl=renderer.getContext();for(const k 
   for(const k of P.keys)g.setAttribute(k,new THREE.GLBufferAttribute(P.buf[k],gl.FLOAT,PW[k],4,P.NV));g.setIndex(new THREE.GLBufferAttribute(P.ib,gl.UNSIGNED_INT,1,4,P.NI));
   g.boundingSphere=new THREE.Sphere(new V3(),1e7);g.userData.freed=true;const px=new THREE.Mesh(g,P.mat);px.name=(P.name||'')+':pool';px.frustumCulled=false;px.matrixAutoUpdate=false;px.visible=false;if(P.order!==undefined)px.renderOrder=P.order;
   Object.assign(px.userData,{noTiny:true,freeAll:true,noOcc:true,pool:P});px.raycast=()=>{};px.onBeforeRender=()=>{POOL.cur=P;};px.onAfterRender=()=>{POOL.cur=null;};
-  scene.add(px);P.px=px;const N=P.pt?P.pt.li.length:P.m.length;P.cnt=new Int32Array(N);P.off=new Int32Array(N);P.d=new Float64Array(N);P.o=[];if(P.pt)P.ord=new Int32Array(N);POOL.list.push(P);}
+  scene.add(px);P.px=px;const N=P.pt?P.pt.li.length:P.m.length+(P.sb?P.sb.reduce((a,c)=>a+(c?c.length/8:0),0):0);P.cnt=new Int32Array(N);P.off=new Int32Array(N);P.d=new Float64Array(N);P.o=[];if(P.pt)P.ord=new Int32Array(N);POOL.list.push(P);}
 /* each pass over the scene: the chunks that would draw sit out, their stand-in draws them (whoever owns .visible keeps it) */
 const _psF=new THREE.Frustum(),_psM=new THREE.Matrix4();
 function poolSet(cam){const L=cam.layers.mask,cp=cam.position;/* (60 fps round 4: each chunk tested against the view too, as three did before the pools: ~55% of the chunks drawn at the Place Jacques-Cartier were behind or beside the camera; S.poolAll: every chunk in range, as before) */
@@ -2238,7 +2275,12 @@ function poolSet(cam){const L=cam.layers.mask,cp=cam.position;/* (60 fps round 4
       const dx=c.x-cp.x,dy=c.y-cp.y,dz=c.z-cp.z;P.d[j]=dx*dx+dy*dy+dz*dz;o.push(j);}
     if(o.length>1)o.sort((a,b)=>P.d[a]-P.d[b]);/* (nearest first: the GPU's early depth test, as three's own order gave) */
     if(P.pt){gpSet(P,o,cam);continue;}
-    for(let q=0;q<o.length;q++){const j=o[q];P.off[q]=P.r[j*2];P.cnt[q]=P.r[j*2+1];}P.n=o.length;P.px.visible=P.n>0;}}
+    const main=cam===camera&&OB.live,ON=main?P.on||(P.on=new Uint8Array(P.cnt.length)):null,OG=main?P.og||(P.og=new Uint16Array(P.cnt.length)):null;if(!P.s0){P.s0=new Int32Array(P.m.length);let a=P.m.length;P.m.forEach((m,j)=>{P.s0[j]=a;a+=P.sb&&P.sb[j]?P.sb[j].length/8:0;});}
+    let n=0,end=-1;const cut=fv&&!S.noSub;for(let q=0;q<o.length;q++){const j=o[q],r0=P.r[j*2],C=P.sb&&P.sb[j];if(main){const b=P.m[j].geometry.boundingBox;if(b&&occTwice(occBox(b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z),ON,OG,j))continue;}
+      if(!C||!cut){P.off[n]=r0;P.cnt[n++]=P.r[j*2+1];end=-1;continue;}const s0=P.s0[j];
+      for(let i=0,L=C.length/8;i<L;i++){const a=i*8,x=C[a+2],y=C[a+3],z=C[a+4],hx=C[a+5],hy=C[a+6],hz=C[a+7];let out=false;for(let k=0;k<5;k++){const pn=pl[k].normal;if(pn.x*x+pn.y*y+pn.z*z+pl[k].constant<-(Math.abs(pn.x)*hx+Math.abs(pn.y)*hy+Math.abs(pn.z)*hz)){out=true;break;}}if(out)continue;
+        if(main&&occTwice(occBox(x-hx,y-hy,z-hz,x+hx,y+hy,z+hz),ON,OG,s0+i))continue;const of=r0+C[a]*4;if(of===end)P.cnt[n-1]+=C[a+1];else{P.off[n]=of;P.cnt[n++]=C[a+1];}end=of+C[a+1]*4;}}/* (neighbours that both show go as one) */
+    P.n=n;P.px.visible=n>0;}}
 /* THE GROUND POOLED (60 fps round 3, 2026-11-30): the ground (world.js buildGround: ~100 meshes of one Phong material, 128 m tiles merged
    2x2 or 4x4 to save draws, 50-70 drawn at the Place Jacques-Cartier, ~600k triangles: the frame's biggest single cost in vertices) drawn as
    one multi-draw, as the batches are. With draws free, each 128 m tile is its own range again: tested against the view on its own (a merged
@@ -2248,10 +2290,11 @@ function poolSet(cam){const L=cam.layers.mask,cp=cam.position;/* (60 fps round 4
    A: per mesh {pos,nor,uv,lodD,parts:[{c:[x,y,z],r,base,lods:[full,lod2|null,lod4|null]}]}, the arrays in hand as the ground is built.
    ?nopool / ?nogpool: off */
 const _gpF=new THREE.Frustum(),_gpM=new THREE.Matrix4();
-function gpSet(P,o,cam){const cp=cam.position,F=_gpF,cv=!!VIBE.curve,old=!!S.gpOld;/* (S.gpOld: each merged mesh whole at its own LOD, as before: for same-view comparisons) */F.setFromProjectionMatrix(_gpM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const pl=F.planes,T=P.pt;let n=0;
+function gpSet(P,o,cam){const cp=cam.position,F=_gpF,cv=!!VIBE.curve,old=!!S.gpOld;/* (S.gpOld: each merged mesh whole at its own LOD, as before: for same-view comparisons) */F.setFromProjectionMatrix(_gpM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));const pl=F.planes,T=P.pt,oc=OB.live&&cam===camera;let n=0;
   for(let q=0;q<o.length;q++){const j=o[q],ol=P.m[j].userData.lodI|0;for(let t=P.p0[j],t1=P.p0[j+1];t<t1;t++){const x=T.c[t*4],y=T.c[t*4+1],z=T.c[t*4+2],r=T.c[t*4+3];
       if(old){const k=T.cnt[t*3+ol]>=0?ol:0;if(!T.cnt[t*3+k])continue;P.d[n]=(x-cp.x)**2+(y-cp.y)**2+(z-cp.z)**2;P.ord[n]=n;P.off[n]=T.off[t*3+k];P.cnt[n]=T.cnt[t*3+k];n++;continue;}
       if(!cv){let out=false;for(let k=0;k<6;k++){const pn=pl[k].normal;if(pn.x*x+pn.y*y+pn.z*z+pl[k].constant<-r){out=true;break;}}if(out)continue;}
+      if(oc){const B=T.b,b=t*6;if(B[b]<=B[b+3]&&occTwice(occBox(B[b],B[b+1],B[b+2],B[b+3],B[b+4],B[b+5]),T.on,T.og,t))continue;}
       const dx=x-cp.x,dy=y-cp.y,dz=z-cp.z,d2=dx*dx+dy*dy+dz*dz,d=Math.sqrt(d2)-T.lr[t],L0=T.d[t*2],L1=T.d[t*2+1],li=T.li[t];/* (the same distances and 40 m of hysteresis as core.js's LODs) */
       let k=0;if(P.lodI)k=ol;else if(!cv){if(d>L0+(li>0?-40:40))k=1;if(k===1&&d>L1+(li>1?-40:40))k=2;}while(k>0&&T.cnt[t*3+k]<0)k--;T.li[t]=k;if(!T.cnt[t*3+k])continue;
       P.d[n]=d2;P.ord[n]=n;P.off[n]=T.off[t*3+k];P.cnt[n]=T.cnt[t*3+k];n++;}}
@@ -2263,10 +2306,10 @@ export function poolLod(meshes,A,material,name,keys=['position','normal','uv'],l
   const gl=renderer.getContext(),buf={};gl.bindVertexArray(null);
   for(const k of keys){buf[k]=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf[k]);gl.bufferData(gl.ARRAY_BUFFER,NV*PW[k]*4,gl.STATIC_DRAW);}
   const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,NI*4,gl.STATIC_DRAW);
-  const T={c:new Float32Array(NT*4),d:new Float32Array(NT*2),lr:new Float32Array(NT),off:new Int32Array(NT*3),cnt:new Int32Array(NT*3),li:new Int8Array(NT)};
+  const T={c:new Float32Array(NT*4),d:new Float32Array(NT*2),lr:new Float32Array(NT),off:new Int32Array(NT*3),cnt:new Int32Array(NT*3),li:new Int8Array(NT),b:new Float32Array(NT*6),on:new Uint8Array(NT),og:new Uint16Array(NT)};
   const P={mat:material,name,keys,buf,ib,NV,NI,v:0,i:0,m:[],r:[],pt:T,lodI,p0:new Int32Array(meshes.length+1),n:0,px:null};const src={position:'pos',normal:'nor',uv:'uv'};let t=0;
   for(let j=0;j<meshes.length;j++){const a=A[j],n=a.pos.length/3;for(const k of keys){gl.bindBuffer(gl.ARRAY_BUFFER,buf[k]);gl.bufferSubData(gl.ARRAY_BUFFER,P.v*PW[k]*4,(a.attrs&&a.attrs[k])||a[src[k]]);}
-    P.p0[j]=t;for(const pt of a.parts){T.c.set([pt.c[0],pt.c[1],pt.c[2],pt.r],t*4);T.lr[t]=pt.lr??pt.r*0.5;T.d[t*2]=a.lodD?a.lodD[0]:1e9;T.d[t*2+1]=a.lodD?a.lodD[1]:1e9;
+    P.p0[j]=t;for(const pt of a.parts){T.c.set([pt.c[0],pt.c[1],pt.c[2],pt.r],t*4);{const L=pt.lods[0],p=a.pos,b=pt.base*3;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;for(let q=0;q<L.length;q++){const v=L[q]*3+b,x=p[v],y=p[v+1],z=p[v+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}T.b.set([x0,y0,z0,x1,y1,z1],t*6);}T.lr[t]=pt.lr??pt.r*0.5;T.d[t*2]=a.lodD?a.lodD[0]:1e9;T.d[t*2+1]=a.lodD?a.lodD[1]:1e9;
       for(let k=0;k<3;k++){const L=pt.lods[k];if(!L){T.cnt[t*3+k]=-1;continue;}/* (-1: no such LOD, the finer one stands in; an empty list draws nothing) */const R=new Uint32Array(L.length),b=P.v+pt.base;for(let q=0;q<L.length;q++)R[q]=L[q]+b;gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,P.i*4,R);T.off[t*3+k]=P.i*4;T.cnt[t*3+k]=L.length;P.i+=L.length;}t++;}
     P.m.push(meshes[j]);meshes[j].userData.pool=P;P.v+=n;
     const g=meshes[j].geometry;g.userData.freed=true;g.userData.pooled=true;for(const k in g.attributes)if(!_keepCPU.has(k))_freeArr.call(g.attributes[k]);/* (as freeAfterUpload would once it went up: positions and the full index stay for the camera and the rays) */
@@ -2293,7 +2336,7 @@ export function cellSplit(mesh,size=128){const g=mesh.geometry;if(!CELLS.ok||g.i
   for(const k in g.attributes){const A=g.attributes[k],s=A.itemSize*3,src=A.array,dst=new src.constructor(src.length);for(let q=0;q<T;q++)dst.set(src.subarray(ord[q]*s,ord[q]*s+s),q*s);g.setAttribute(k,new THREE.BufferAttribute(dst,A.itemSize,A.normalized));}
   const c=[],e=new Float32Array(T-dead),p=g.attributes.position.array;let q=0;
   while(q<T-dead){const k=key[ord[q]];let q1=q;let x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;while(q1<T-dead&&key[ord[q1]]===k){e[q1]=E[ord[q1]];for(let v=0;v<9;v+=3){const x=p[q1*9+v],y=p[q1*9+v+1],z=p[q1*9+v+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}q1++;}
-    c.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:Math.hypot(x1-x0,y1-y0,z1-z0)/2,t0:q,t1:q1});q=q1;}
+    c.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:Math.hypot(x1-x0,y1-y0,z1-z0)/2,hx:(x1-x0)/2,hy:(y1-y0)/2,hz:(z1-z0)/2,t0:q,t1:q1});q=q1;}
   g.setDrawRange(0,(T-dead)*3);{const pa=g.attributes.position;const b=new THREE.Box3();const v=new V3();for(let i=0;i<(T-dead)*3;i++){v.fromBufferAttribute(pa,i);b.expandByPoint(v);}g.boundingBox=b;g.boundingSphere=b.getBoundingSphere(new THREE.Sphere());}
   const N=c.length,C={c,e,first:new Int32Array(N),cnt:new Int32Array(N),d:new Float64Array(N),o:new Int32Array(N),f2:new Int32Array(N),c2:new Int32Array(N),n:0,live:(T-dead)*3};
   mesh.userData.cells=C;mesh.onBeforeRender=(r,s,cam)=>{cellSet(C,cam);CELLS.cur=C;};mesh.onAfterRender=()=>{CELLS.cur=null;};return C;}
@@ -2313,10 +2356,11 @@ export function cellCut(mesh,size=24,E0=null,k=1){const g=mesh.geometry;if(!CELL
     K[t]=(i*65536+Math.max(0,Math.min(65535,40000-Math.round(Math.log2(Math.max(e,1e-4))*2800))))*33554432+t;}
   if(cell.size>4000)return null;K.sort();const L=T-dead,ord=new Int32Array(T);for(let q=0;q<T;q++)ord[q]=q<L?K[q]%33554432:0;
   if(I){const J=new I.constructor(L*3);for(let q=0;q<L;q++){const o=ord[q]*3;J[q*3]=I[o];J[q*3+1]=I[o+1];J[q*3+2]=I[o+2];}g.setIndex(new THREE.BufferAttribute(J,1));}
+  else if(g.userData.freed){const J=new Uint32Array(L*3);for(let q=0;q<L;q++){const o=ord[q]*3;J[q*3]=o;J[q*3+1]=o+1;J[q*3+2]=o+2;}g.setIndex(new THREE.BufferAttribute(J,1));}/* (2026-12-29: its arrays are gone to the GPU, all but the positions: a list of its corners in the new order does the same) */
   else for(const n in g.attributes){const A=g.attributes[n],s=A.itemSize*3,src=A.array,dst=new src.constructor(L*s);for(let q=0;q<L;q++){const o=ord[q]*s,w=q*s;for(let v=0;v<s;v++)dst[w+v]=src[o+v];}const B=new THREE.BufferAttribute(dst,A.itemSize,A.normalized);B.gpuType=A.gpuType;g.setAttribute(n,B);}
   const p=g.attributes.position.array,J=g.index&&g.index.array,c=[],e=new Float32Array(L);let q=0;
   while(q<L){const w=Math.floor(K[q]/2199023255552);let q1=q,x0=1e9,y0=1e9,z0=1e9,x1=-1e9,y1=-1e9,z1=-1e9;while(q1<L&&Math.floor(K[q1]/2199023255552)===w){e[q1]=E[ord[q1]];for(let v=0;v<3;v++){const o=(J?J[q1*3+v]:q1*3+v)*3,x=p[o],y=p[o+1],z=p[o+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}q1++;}
-    c.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:Math.hypot(x1-x0,y1-y0,z1-z0)/2,t0:q,t1:q1});q=q1;}
+    c.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:Math.hypot(x1-x0,y1-y0,z1-z0)/2,hx:(x1-x0)/2,hy:(y1-y0)/2,hz:(z1-z0)/2,t0:q,t1:q1});q=q1;}
   g.setDrawRange(0,L*3);const N=c.length,C={c,e,first:new Int32Array(N),off:new Int32Array(N),cnt:new Int32Array(N),d:new Float64Array(N),o:new Int32Array(N),f2:new Int32Array(N),c2:new Int32Array(N),n:0,live:L*3,ix:J?J.BYTES_PER_ELEMENT:0,k:1/k,me:mesh};
   mesh.userData.cells=C;const ob=mesh.onBeforeRender;mesh.onBeforeRender=function(r,s,cam,...a){ob.call(this,r,s,cam,...a);cellSet(C,cam);if(C.ix)for(let i=0;i<C.n;i++)C.off[i]=C.first[i]*C.ix;CELLS.cur=C;};const oa=mesh.onAfterRender;mesh.onAfterRender=function(...a){oa.apply(this,a);CELLS.cur=null;};CELLS.cut=(CELLS.cut||0)+1;return C;}
 /* THE FLAT IN CELLS (2026-12-29, the owner: the opening "is painfully laggy"): its furniture is eighteen meshes that each run through every room, so all of the flat was drawn whichever way she
@@ -2325,15 +2369,17 @@ export function cutFlat(root){if(!root||S.noFlatCut||root.userData.cut)return 0;
   if(!g.boundingSphere)g.computeBoundingSphere();const n=(g.index?g.index.count:g.attributes.position.count)/3;if(n>=4000&&g.boundingSphere.radius>=1.6)L.push(o);});let k=0;for(const o of L)try{if(cellCut(o,2,null,2))k++;}catch(e){console.warn('[cells]',e);}return k;}
 /* the still meshes of the town that are big and wide and not in cells yet: found on freezeStatic's walk, cut one at a time so none of it is felt */
 const CUTQ={L:[],seen:new WeakSet(),t:0};
-function cutFind(o){if(CUTQ.seen.has(o)||!CELLS.ok)return;CUTQ.seen.add(o);const u=o.userData,g=o.geometry;if(u.cells||u.pool||u.freeAll||u.noCut||!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.material.transparent||!g||!g.attributes.position||g.userData.freed||g.userData.lods||g.morphAttributes.position)return;
-  if(o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||!g.boundingSphere||g.boundingSphere.radius<45)return;const n=g.index?g.index.count:g.attributes.position.count;if(n<27000||g.drawRange.start||g.drawRange.count<n)return;CUTQ.L.push(o);}
-function cutStep(){const now=performance.now();if(!CUTQ.L.length||now<CUTQ.t)return;CUTQ.t=now+700;const o=CUTQ.L.shift();if(o.parent&&o.geometry.attributes.position.array&&o.geometry.attributes.position.array.length)try{cellCut(o,o.geometry.boundingSphere.radius>600?160:32,null,2);}catch(e){console.warn('[cells]',e);}}
+function cutFind(o,nest){if(CUTQ.seen.has(o)||!CELLS.ok)return;CUTQ.seen.add(o);const u=o.userData,g=o.geometry;if(u.cells||u.pool||u.freeAll||u.noCut||!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.material.transparent||!g||!g.attributes.position||(g.userData.freed&&(g.index||!g.attributes.position.array.length))||g.userData.lods||g.morphAttributes.position||u.lods)return;
+  if(o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||!g.boundingSphere||g.boundingSphere.radius<45)return;const n=g.index?g.index.count:g.attributes.position.count;if(n<(nest?45000:27000)||g.drawRange.start||g.drawRange.count<n)return;CUTQ.L.push(o);}
+function cutStep(){const now=performance.now();if(!CUTQ.L.length||now<CUTQ.t)return;CUTQ.t=now+700;const o=CUTQ.L.shift();if(o.parent&&o.geometry.attributes.position.array&&o.geometry.attributes.position.array.length)try{cellCut(o,o.geometry.boundingSphere.radius>600?160:32,null,2);}catch(e){console.warn('[cells]',e);}OC.cutMs=Math.max(OC.cutMs||0,performance.now()-now);}
 const _cI=new THREE.Matrix4(),_cP=new THREE.Vector3();
 function cellSet(C,cam){let cp=cam.position,own=false;const cs=C.c,N=cs.length;let n=0;if(C.me){const m=C.me.matrixWorld.elements;own=!(m[0]===1&&m[5]===1&&m[10]===1&&m[12]===0&&m[13]===0&&m[14]===0);_cP.setFromMatrixPosition(cam.matrixWorld);if(own)_cP.applyMatrix4(_cI.copy(C.me.matrixWorld).invert());cp=_cP;}
   if(VIBE.curve||S.noCells){C.first[0]=0;C.cnt[0]=C.live;C.n=1;return;}/* (the curved world moves vertices in the shader: everything, as before) */
-  const F=CELLS.F;CELLS.M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);if(own)CELLS.M.multiply(C.me.matrixWorld);F.setFromProjectionMatrix(CELLS.M);const pl=F.planes;
+  const oc=OB.live&&cam===camera,oN=oc?C.on||(C.on=new Uint8Array(N)):null,oG=oc?C.og||(C.og=new Uint16Array(N)):null,mw=own?C.me.matrixWorld.elements:null;const F=CELLS.F;CELLS.M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);if(own)CELLS.M.multiply(C.me.matrixWorld);F.setFromProjectionMatrix(CELLS.M);const pl=F.planes;
   const rt=renderer.getRenderTarget(),hp=rt?rt.height:renderer.getContext().drawingBufferHeight,px=(S.cellPx??0.5)*2*Math.tan((cam.fov||50)*Math.PI/360)/Math.max(1,hp)/(cam.zoom||1)*(C.k||1);
   for(let i=0;i<N;i++){const c=cs[i];let out=false;for(let k=0;k<6;k++){const pn=pl[k].normal;if(pn.x*c.x+pn.y*c.y+pn.z*c.z+pl[k].constant<-c.r){out=true;break;}}if(out)continue;
+    if(oc){let x=c.x,y=c.y,z=c.z,hx=c.hx,hy=c.hy,hz=c.hz;if(own){const a=mw;x=a[0]*c.x+a[4]*c.y+a[8]*c.z+a[12];y=a[1]*c.x+a[5]*c.y+a[9]*c.z+a[13];z=a[2]*c.x+a[6]*c.y+a[10]*c.z+a[14];hx=Math.abs(a[0])*c.hx+Math.abs(a[4])*c.hy+Math.abs(a[8])*c.hz;hy=Math.abs(a[1])*c.hx+Math.abs(a[5])*c.hy+Math.abs(a[9])*c.hz;hz=Math.abs(a[2])*c.hx+Math.abs(a[6])*c.hy+Math.abs(a[10])*c.hz;}
+      if(occTwice(occBox(x-hx,y-hy,z-hz,x+hx,y+hy,z+hz),oN,oG,i))continue;}/* (behind the houses) */
     const d=Math.hypot(c.x-cp.x,c.y-cp.y,c.z-cp.z),dn=d-c.r;let t1=c.t1;
     if(dn>0&&px>0){const th=dn*px,e=C.e;if(e[t1-1]<th){let lo=c.t0,hi=t1-1;while(lo<hi){const m=(lo+hi)>>1;if(e[m]>=th)lo=m+1;else hi=m;}t1=Math.max(lo,c.t0+1);}}/* (biggest first: the triangles still a pixel or more) */
     C.d[n]=d;C.o[n]=n;C.f2[n]=c.t0*3;C.c2[n]=(t1-c.t0)*3;n++;}

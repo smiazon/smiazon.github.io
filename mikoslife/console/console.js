@@ -437,6 +437,7 @@ addEventListener('focus', () => { if (state === 'game') focusGame(); });
 const padsWere = {};
 function pollPads() {
   const list = navigator.getGamepads ? navigator.getGamepads() : [], now = performance.now();
+  if (HOST?.idle) { for (const p of list) if (p) padsWere[p.index] = { b: p.buttons.map((x) => x.pressed), dir: null, next: now + 380, any: true }; return; } // a picture on the TV: the pad walks Miko about, and the press that opened the console is not its first
   for (const p of list) {
     if (!p || !p.connected) continue;
     const was = (padsWere[p.index] ||= { b: [], dir: null, next: 0, any: false }), b = p.buttons.map((x) => x.pressed), hit = (i) => b[i] && !was.b[i];

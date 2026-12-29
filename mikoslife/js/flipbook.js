@@ -37,7 +37,8 @@ const css = document.createElement('style'); css.textContent = `
 #flipb .k{position:absolute;left:50%;bottom:max(4vh,26px);transform:translateX(-50%);display:flex;gap:26px;font:500 11px/1 var(--ek-sans,Inter,sans-serif);letter-spacing:.1em;color:#efebe2;text-shadow:0 1px 6px rgba(0,0,0,.6);white-space:nowrap}
 #flipb .k b{display:inline-block;min-width:20px;padding:3px 6px;margin-right:8px;border:1px solid rgba(239,235,226,.7);border-radius:2px;font-weight:600;text-align:center}
 #flipb .k .again{opacity:0;transition:opacity .5s}#flipb.end .k .again{opacity:1}
-html.touch #flipb .k b{display:none}`;
+html.touch #flipb .k b{display:none}
+html.touch #flipb .k{font-size:13px;gap:20px;bottom:max(1vh,2px)}html.touch #flipb .k span{padding:15px 14px}html.touch body.flipon #tc *{visibility:hidden!important}`;/* (2026-12-29: a thumb's size, and nothing of the walk behind the book) */
 document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'flipb'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Flip book');
 el.innerHTML = '<canvas></canvas><div class="k"><span class="again"><b>X</b>again</span><span class="leave"><b>C</b>leave</span></div>'; document.body.appendChild(el);
@@ -52,14 +53,14 @@ function loop(now) {
   if (!drag && FB.t > 0.7) FB.at += dt * FPS * (held < 0 ? -2.2 : held > 0 ? 2.4 : 1); FB.at = Math.max(0, Math.min(PAGES - 1, FB.at)); const n = Math.floor(FB.at); if (cv.width && Math.abs(cv.width / cv.height - innerWidth / innerHeight) > 0.02) FB.last = -1; el.classList.toggle('end', n >= PAGES - 1);
   if (n !== FB.n || FB.last < 0) { FB.n = n; FB.last = 1; paint(n < PAGES - 1); if (n % 2 === 0 && n < PAGES - 1) tick(); } else if (n >= PAGES - 1 && FB.last !== 2) { FB.last = 2; paint(false); }
 }
-export function openFlip() { if (FB.open) return; Object.assign(FB, { open: true, n: 0, at: 0, t: 0, last: -1 }); held = 0; drag = null; S.homeUI = true; el.classList.add('on'); el.classList.remove('end'); document.body.classList.add('tvfocus', 'noteon'); dog.sitReq = true; recPlay('page', { vol: 0.12, vary: 0.05 });
+export function openFlip() { if (FB.open) return; Object.assign(FB, { open: true, n: 0, at: 0, t: 0, last: -1 }); held = 0; drag = null; S.homeUI = true; el.classList.add('on'); el.classList.remove('end'); document.body.classList.add('tvfocus', 'noteon', 'flipon'); dog.sitReq = true; recPlay('page', { vol: 0.12, vary: 0.05 });
   try { document.fonts.load('700 46px Caveat').catch(() => {}); if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* no matter */ } prev = performance.now(); requestAnimationFrame(loop); }
-export function closeFlip() { if (!FB.open) return; FB.open = false; setTimeout(() => { if (!FB.open && G) { cv.width = cv.height = 1; G = null; } }, 700); S.homeUI = false; el.classList.remove('on'); document.body.classList.remove('tvfocus', 'noteon'); dog.sitReq = false; recPlay('page', { vol: 0.1, vary: 0.05 }); if (window.__mikoLock) window.__mikoLock(); }
+export function closeFlip() { if (!FB.open) return; FB.open = false; setTimeout(() => { if (!FB.open && G) { cv.width = cv.height = 1; G = null; } }, 700); S.homeUI = false; el.classList.remove('on'); document.body.classList.remove('tvfocus', 'noteon', 'flipon'); dog.sitReq = false; recPlay('page', { vol: 0.1, vary: 0.05 }); if (window.__mikoLock) window.__mikoLock(); }
 addEventListener('keydown', e => { if (!FB.open || S.menuOpen) return; const k = e.code; if (k === 'Escape' || e.metaKey || e.ctrlKey) return; e.preventDefault(); e.stopImmediatePropagation(); if (k === 'KeyA' || k === 'ArrowLeft') held = -1; else if (k === 'KeyD' || k === 'ArrowRight') held = 1;
   else if (!e.repeat && FB.t > 0.3) { if ((k === 'KeyX' || k === 'Enter') && FB.n >= PAGES - 1) { FB.at = 0; FB.last = -1; } else if (k === 'KeyC' || k === 'KeyX' || k === 'Enter') closeFlip(); } }, true);
 addEventListener('keyup', e => { if (!FB.open) return; const k = e.code; if (k === 'KeyA' || k === 'ArrowLeft' || k === 'KeyD' || k === 'ArrowRight') held = 0; }, true);
 el.addEventListener('pointerdown', e => { if (FB.open && FB.t > 0.3) drag = { x: e.clientX, at: FB.at, m: 0, again: !!e.target.closest('.again') && el.classList.contains('end') }; });
-addEventListener('pointermove', e => { if (!FB.open || !drag) return; const d = e.clientX - drag.x; if (Math.abs(d) > 8) drag.m = 1; if (drag.m) FB.at = drag.at + d / innerWidth * PAGES * 0.6; });
+addEventListener('pointermove', e => { if (!FB.open || !drag) return; const d = e.clientX - drag.x; if (Math.abs(d) > 8) drag.m = 1; if (drag.m) FB.at = drag.at - d / innerWidth * PAGES * 0.6;/* (bound on the left: pulled left, the next page) */ });
 addEventListener('pointerup', () => { if (!FB.open || !drag) return; const d = drag; drag = null; if (d.m) return; if (d.again) { FB.at = 0; FB.last = -1; } else closeFlip(); });
 addEventListener('pointercancel', () => { drag = null; });
 addInteraction({ k: 'flipbook', label: 'X flip the pages', r: 0.8, size: 0.22, hi: false, p: () => [FB.u, 0.05, FB.v], ok: L => !!FB.g && L.y < 0.35, near: L => Math.hypot(L.u - FB.u, L.v - FB.v) * 0.6,/* (before the guitar and the drums round it) */ use: () => { goTo(null, [FB.u, FB.v]); openFlip(); } });

@@ -4,7 +4,7 @@
 import {PEOPLE_SETTING} from './chars2d.js';
 import {updateRipplesOf} from './ripples.js';
 import {boxOf,floatAt} from './boxof.js';
-import {CTL,padMove,runOf} from './controls.js';/* (first: its key listener runs before every other; rebinding, the pad, the access settings) */
+import {CTL,padMove,runOf,padOn} from './controls.js';/* (first: its key listener runs before every other; rebinding, the pad, the access settings) */
 import {en,VIBE,SKY_U,SUN_U,THREE,PI,TAU,R,clamp,lerp,damp,angDiff,V3,_c,S,scene,camera,renderer,canvas,resize,renderFrame,ERAS,compMat,fogD,uTime,
   updateFlicker,updateCull,updateSmallCull,updateLightPool,forHalosNear,HALOS,PSys,glowTex,extraLight,solidAt,groundAt,CULLED,colliders,LIGHTS,flickArr,FIG,setStyle,STYLES,APTU,RAIN_U} from './core.js';
 import * as Wm from './world.js';
@@ -424,7 +424,7 @@ function updateLanterns(dt){if(VIBE.lanterns&&!S.indoor&&dt>0){const cx=camera.p
   lanternSys.end();}
 /* (2026-12-06, the owner: "if it says make a wish, show the button to make a wish") while the golden star crosses, X (or a tap on the prompt) makes the wish: she keeps looking up, eyes on it, a soft rising chime, then a quiet word */
 let wishEl=null,wishUntil=0,wishStar=null;
-function wishPrompt(on){if(!wishEl){wishEl=document.createElement('div');wishEl.id='wishprompt';wishEl.className='mk-prompt';wishEl.innerHTML='<b>X</b>make a wish';wishEl.style.cssText='position:fixed;left:50%;bottom:36vh;transform:translateX(-50%);z-index:46;opacity:0;transition:opacity .4s;pointer-events:none;cursor:pointer;white-space:nowrap';wishEl.addEventListener('click',e=>{e.stopPropagation();makeWish();});document.body.appendChild(wishEl);}wishEl.style.opacity=on?1:0;wishEl.style.pointerEvents=on?'auto':'none';}
+function wishPrompt(on){if(!wishEl){wishEl=document.createElement('div');wishEl.id='wishprompt';wishEl.className='mk-prompt';wishEl.innerHTML='<b>X</b>wish';/* (one word: the prompts drop their little words, and it read "make wish") */wishEl.style.cssText='position:fixed;left:50%;bottom:36vh;transform:translateX(-50%);z-index:46;opacity:0;transition:opacity .4s;pointer-events:none;cursor:pointer;white-space:nowrap';wishEl.addEventListener('click',e=>{e.stopPropagation();makeWish();});document.body.appendChild(wishEl);}wishEl.style.opacity=on?1:0;wishEl.style.pointerEvents=on?'auto':'none';}
 function makeWish(){if(!wishUntil||performance.now()>wishUntil)return false;wishUntil=0;wishPrompt(false);A.dog.wishT=Math.max(A.dog.wishT||0,5);if(wishOn(wishStar))setTimeout(()=>showMode('Wish made'),900);else showMode('Wish made');sfx('wish');return true;}/* (2026-12-28, the owner: "make it ovbious you did": the view lifts to it, it stops and smiles) */
 addEventListener('keydown',e=>{if(e.code==='KeyX'&&!e.repeat&&wishUntil&&!S.indoor&&!S.cine&&makeWish()){e.preventDefault();e.stopImmediatePropagation();}},true);
 function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors||1);/* (COSMOS: a meteor shower) */if(meteorT<=0){meteorT=R(1.5,5.5);const n=Math.random()<0.15?3:1;
@@ -435,7 +435,7 @@ function updateMeteors(dt){meteorT-=dt*(skyClear.value>0.8?1:0.3)*(VIBE.meteors|
   // a rare, slow, golden "wish" star — Miko stops to look up at it
   wishT-=dt;if(wishT<=0){wishT=R(150,300);if(skyClear.value>0.8&&!S.indoor&&maskAt(A.dog.pos.x,A.dog.pos.z)!==M.BLD){/* (nor in a lobby) *//* (only outside, where the sky is; silent: the owner found a chime out of nowhere odd) */const fw=new V3();camera.getWorldDirection(fw);const cs=clearSky(Math.atan2(fw.x,fw.z));if(!cs){wishT=12;}else{const [az,el]=cs;/* (where no roof hides it; none, and it waits) */
       const p=new V3(Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az));const t=new V3(Math.cos(az),-0.12,-Math.sin(az)).multiplyScalar(Math.random()<0.5?1:-1).projectOnPlane(p).normalize();
-      p.addScaledVector(t,-0.3).normalize();t.projectOnPlane(p).normalize();const st={p,t,sp:0.1,age:0,life:6,w:2.4,wish:true};meteors.push(st);wishStar=st;A.dog.wishT=6;wishUntil=performance.now()+6000;wishPrompt(true);}}}
+      p.addScaledVector(t,-0.2).normalize();t.projectOnPlane(p).normalize();const st={p,t,sp:0.067,age:0,life:6,w:2.4,wish:true};meteors.push(st);wishStar=st;A.dog.wishT=6;wishUntil=performance.now()+6000;wishPrompt(true);}}}
   if(wishUntil&&performance.now()>wishUntil){wishUntil=0;wishPrompt(false);}
   meteorSys.begin();
   if(sat.p&&sat.t<sat.dur){const ang=sat.t*0.075;const d=_d.copy(sat.p).applyAxisAngle(sat.a,ang);if(d.y>0.05){const bl=((sat.t*1.3)%2)<0.1?1.6:0.9;meteorSys.push(camera.position.x+d.x*900,camera.position.y+d.y*900,camera.position.z+d.z*900,9,1,0.95,0.85,bl*skyClear.value*Math.min(1,sat.t,sat.dur-sat.t));}}
@@ -484,7 +484,7 @@ window.__keysReady=true;/* the title's own N switch steps aside */addEventListen
 });
 addEventListener('keyup',e=>{keys[e.code]=false;
   if(e.code==='F17'&&SIT.tm){clearTimeout(SIT.tm);SIT.tm=0;if(!started)return;if(S.doorAsk)S.doorWag=true;/* (2026-12-27: at the door and at the lit window it is the wag that is asked for: in the air it used to land her in the street) */else if(S.mikoFly||S.fly)vFly();else if(!anyUI()&&!(S.busy&&S.busy()))A.dog.sitReq=!A.dog.sitReq;}});/* (a tap of Sit: down or up; flying, it lands) */
-const SIT={tm:0};
+const SIT={tm:0},PFLY={t:0,d:0};
 function vFly(){if((S.canFly||S.mikoFly)&&!S.indoor){if(S.mikoFly&&!coreWorld.canLand(A.dog.pos.x,A.dog.pos.z))showMode('No landing here');/* (over the river, or out past the edge of town) */else{S.mikoFly=!S.mikoFly;A.dog.vy=S.mikoFly?3:0;showMode(S.mikoFly?'Flying':'Walking');}}else if(S.dev)toggleFly();}/* (nothing until flying is hers) */
 canvas.addEventListener('mousedown',()=>{dragging=true;if(started&&!anyUI()&&!S.waking&&document.pointerLockElement!==canvas){lockPointer();if(performance.now()-LK.closeAt<10000)TIP.ev('relocked');/* (2026-12-13, the owner: learn-by-doing tips) */}});
 addEventListener('mouseup',()=>dragging=false);
@@ -494,7 +494,7 @@ addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockEleme
   else if(!dragging&&LK.want&&!Q.touch&&relockFree()){const a=performance.now()-LK.closeAt;if(a>250&&a<2500)TIP.tip('look-click','Click anywhere to look around',{keys:true,ttl:4,ok:()=>document.pointerLockElement!==canvas});}});/* (2026-12-13, the owner: learn-by-doing tips) a page closed and the mouse is still free (an Esc close, or the browser said no): say so */
 /* touch (touch.js): a finger's drag turns the camera as the mouse does; what's on screen, for which buttons show */
 window.__mikoLook=(mx,my)=>{if(started&&!anyUI())lookBy(mx,my);};
-window.__mikoTouch=()=>({started,cine:!!S.cine,mainMenu:mainMenuOpen(),panel:anyUI()||radioOpen(),ownClose:radioOpen()||document.body.classList.contains('pausemenu'),/* (the menu has its arrow and Resume) *//* (the glasses case is not a panel: the stick and buttons stay, she walks on with it open) */item:S.camPOV?'cam':S.scope?'scope':'',tv:!!(S.tvFocus||S.recFocus),indoor:!!S.indoor,sitting:A.dog.sitReq});
+window.__mikoTouch=()=>({started,cine:!!S.cine,mainMenu:mainMenuOpen(),panel:anyUI()||radioOpen(),ownClose:radioOpen()||document.body.classList.contains('pausemenu'),/* (the menu has its arrow and Resume) *//* (the glasses case is not a panel: the stick and buttons stay, she walks on with it open) */item:S.camPOV?'cam':S.scope?'scope':'',tv:!!(S.tvFocus||S.recFocus),indoor:!!S.indoor,sitting:A.dog.sitReq,fly:!!S.mikoFly});
 /* zoom: the wheel, a trackpad pinch, or - and = while playing. Out from Miko's eyes steps back behind her; pushing in past the closest
    view steps into her eyes. Outside it reaches 24 m back, in the flat 5 m */
 let zIn=0;
@@ -854,7 +854,7 @@ function updateTalk(dt){const L=A.talk;while(talkEls.length<L.length){const d=do
   talkEls.forEach((d,i)=>{const it=L[i];if(!it||S.cine||S.indoor||wait){d.style.opacity=0;return;}if(d.dataset.txt!==it.txt){d.innerHTML='<b class="who"></b><span class="say"></span>';d.firstChild.textContent=who(it.p);d.lastChild.textContent=it.txt;d.dataset.txt=it.txt;d.classList.toggle('beast',!!it.p.beast);d.classList.toggle('half',!!it.half);}
     const p=it.p.pos;_tv.set(p.x,p.y+1.95*(it.p.h||1)+0.35,p.z);const far=_tv.distanceTo(camera.position);_tv.project(camera);
     if(_tv.z>1||far>45){d.style.opacity=0;return;}const x=(_tv.x*0.5+0.5)*innerWidth,y=(-_tv.y*0.5+0.5)*innerHeight;
-    const bx=boxOf(d,300,60),hw=bx.w/2+12;const mmr=y-bx.h<320&&!document.body.classList.contains('rest-mm')&&!document.body.classList.contains('nohud')&&$('minimap')?boxOf($('minimap'),180,180).w+40:0;/* (nor over the mini map while it is up) */const tx=Math.max(hw,Math.min(innerWidth-hw-mmr,x)),swl=$('dhint'),top=swl&&swl.classList.contains('on')&&Math.abs(tx-innerWidth/2)<hw+48?innerHeight*0.07+boxOf(swl,96,96).h+14:12;floatAt(d,tx,Math.max(Q.touch?130:80,bx.h+top,y+talkPool*34)/* (clear of the touch buttons, whole on the screen, and under the swirl while it is up) */);const left=it.life-it.t,go=left<(it.fast?0.75:1.5);d.classList.toggle('gone',go);const gt=it.fast?'.7s':'1.4s',pl=(Math.round(talkPool*8)/8).toString();if(d._gt!==gt)d.style.setProperty('--gt',d._gt=gt);if(d._pl!==pl)d.style.setProperty('--pl',d._pl=pl);/* (in eighths: every step sets the letters again, the page's own ease runs between them) */d.style.opacity=Math.min(1,it.t/0.3);});}
+    const bx=boxOf(d,300,60),hw=bx.w/2+12;const mmr=y-bx.h<320&&!document.body.classList.contains('rest-mm')&&!document.body.classList.contains('nohud')&&$('minimap')?boxOf($('minimap'),180,180).w+40:0;/* (nor over the mini map while it is up) */const tx=Math.max(hw,Math.min(innerWidth-hw-mmr,x)),swl=$('dhint'),top=swl&&swl.classList.contains('on')&&Math.abs(tx-innerWidth/2)<hw+48?innerHeight*0.07+boxOf(swl,96,96).h+14:12;const low=Q.touch&&(tx+hw>innerWidth-245||tx-hw<150)?innerHeight-166:1e4;/* (2026-12-28: nor over a phone's stick and round buttons) */floatAt(d,tx,Math.max(Q.touch?130:80,bx.h+top,Math.min(low,y+talkPool*34))/* (clear of the touch buttons, whole on the screen, and under the swirl while it is up) */);const left=it.life-it.t,go=left<(it.fast?0.75:1.5);d.classList.toggle('gone',go);const gt=it.fast?'.7s':'1.4s',pl=(Math.round(talkPool*8)/8).toString();if(d._gt!==gt)d.style.setProperty('--gt',d._gt=gt);if(d._pl!==pl)d.style.setProperty('--pl',d._pl=pl);/* (in eighths: every step sets the letters again, the page's own ease runs between them) */d.style.opacity=Math.min(1,it.t/0.3);});}
 function toggleFly(){S.fly=!S.fly;window.__mikoFly=S.fly;if(S.fly){fly.pos.copy(camera.position);fly.yaw=camYaw+PI;fly.pitch=-0.25;showMode('Flying');}else showMode('Walking');}
 function dropMiko(){const x=fly.pos.x,z=fly.pos.z;teleport(x,z);}
 let timeScale=1;
@@ -1042,6 +1042,8 @@ function tick(ts){
   const gp=started&&!anyUI()&&!S.waking?readPad():null;if(gp){ix+=gp.x;iy-=gp.y;camYaw-=gp.cx*rdt*2.4;camPitch=clamp(camPitch+gp.cy*rdt*1.6,-0.3,1.3);if(gp.cx||gp.cy)lastMouse=performance.now();}
   const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);let dx=fx*iy+(-fz)*ix,dz=fz*iy+fx*ix;const il=Math.hypot(dx,dz);if(il>1){dx/=il;dz/=il;}
   let mg=Math.min(1,il);if(S.auto){if(il>0.05||jump)S.auto=null;else if(started&&!anyUI()&&!S.waking){const a=S.auto(dt);if(a){dx=a.dx;dz=a.dz;mg=a.mag;}else S.auto=null;}}/* (onboard.js: her own way down from the bed after the waking; a key of yours and she's yours) */
+  /* (2026-12-29) a pad has no Sit: jump held half a second takes off where flying is hers, down held on the ground lands */
+  if(padOn()&&!S.cine){PFLY.t=jump&&!S.mikoFly&&S.canFly&&!S.indoor&&!S.fly?PFLY.t+rdt:0;if(PFLY.t>0.5){PFLY.t=0;vFly();}PFLY.d=S.mikoFly&&sneak&&!jump&&A.dog.vy>=0?PFLY.d+rdt:0;if(PFLY.d>0.5){PFLY.d=-1.5;vFly();}}
   A.updateDog(dt,T,{dx,dz,mag:mg,run,sneak,jump,sniff});pm(1);
   if(started&&!S.indoor&&!S.fly&&!S.mikoFly&&!S.cine){const p=A.dog.pos;if(p.y<heightAt(p.x,p.z)+2&&Wm.mikoTrapped(p.x,p.z,p.y)){const o=Wm.holeOut(p.x,p.z);if(o){p.set(o[0],heightAt(o[0],o[1])+0.05,o[1]);A.dog.vy=0;console.info('[holes] Miko set down out of a closed place at',o.map(v=>+v.toFixed(1)));}}}/* (an old save, a teleport, a landing: never left in a closed hole) */
   if(started){updateHome(rdt);updateRides(rdt);}if(started&&S.dreamTick)S.dreamTick(rdt,dt);if(started&&S.questTick)S.questTick(rdt,dt);if(started&&S.gossipTick)S.gossipTick(rdt);/* (2026-12-13, the owner: quests) the ten friends and their quests, quests.js *//* (2026-12-13, the owner: sleep and the dream, dream.js) */

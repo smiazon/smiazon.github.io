@@ -9,7 +9,7 @@ import { PEOPLE_SETTING } from './chars2d.js';
 import { has as hasMedia, list as listMedia } from './media.js';
 import { startMenuMusic, stopMenuMusic } from './menumusic.js';/* (2026-12-14, the owner: the ending's guitar, the menu's own) */
 import { S, setStyle, compMat, STYLES, RES, setRes, renderFrame } from './core.js';
-import { AU, SND_SETTINGS, sfx } from './audio.js';
+import { AU, SND_SETTINGS, sfx, tight } from './audio.js';
 import { setRadioMute } from './radio.js';
 import { heightAt } from './world.js';
 import { PLACES, exploreProgress, isFound } from './explore.js';
@@ -18,7 +18,7 @@ import { loreText } from './discovery.js';/* (a found place's story, the same li
 import { glassesTitle, wear } from './glasses.js';
 import { STATS, ACH, achieved, drawBadge, COLLECTIBLES, collected, ALBUM, deletePhoto } from './progress.js';
 import { STORY_VIEW } from './story.js';/* (2026-12-12: the Story page, chapters and what done means) */
-import { CTL_SETTINGS, bindHTML, bindInit, bindSide, shownKey } from './controls.js';/* (2026-12-12: look speed, invert, run, subtitles, motion, contrast; the keys and the pad's buttons) */
+import { CTL_SETTINGS, bindHTML, bindInit, bindSide, shownKey, flyCaps, padOn, padLabel } from './controls.js';/* (2026-12-12: look speed, invert, run, subtitles, motion, contrast; the keys and the pad's buttons) */
 import { GFX_SETTING } from './graphics.js';
 import { ALIVE_SETTING } from './signals.js';/* (2026-12-23, Step 4 signals, the owner: "Put invented additions on a separate "Alive" layer I can switch off.") */import { tipsOn, setTipsOn } from './tips.js';/* (2026-12-13, the owner: learn-by-doing tips) *//* (2026-12-12: High, Balanced, Light) */
 
@@ -33,7 +33,7 @@ export const CREDITS_MESSAGE = [
   'Montréal is a lot of stone and light.',
   'I will mostly remember who was walking next to me.',
   '',
-  "Wherever you go next, I'll be right beside you, tail going.",
+  "Wherever you go next, I’ll be right beside you, tail going.",
   '',
   'Love,',
   'Miko',
@@ -170,7 +170,7 @@ let UA = null, UN = null;
    menus' own context, so they work before the game's sound starts; the made strokes below while they load, or if they aren't here) */
 const UI_REC = { move: ['flick', 0.06], ok: ['pencil', 0.1], back: ['paper', 0.05], open: ['page', 0.06] }, UB = {};
 function uiBuf(n) { if (UB[n]) return UB[n].b; UB[n] = { b: null }; const L = listMedia('audio/free/sfx').filter(f => f.replace(/\.\w+$/, '').replace(/[_-]\d+$/, '') === n); if (!L.length) return null;
-  Promise.all(L.map(f => fetch('audio/free/sfx/' + encodeURIComponent(f)).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && UA.decodeAudioData(a)).catch(() => null))).then(B => { B = B.filter(Boolean); if (B.length) UB[n].b = B; }); return null; }
+  Promise.all(L.map(f => fetch('audio/free/sfx/' + encodeURIComponent(f)).then(r => r.ok ? r.arrayBuffer() : null).then(a => a && UA.decodeAudioData(a)).then(b => b && tight(b, UA)).catch(() => null))).then(B => { B = B.filter(Boolean); if (B.length) UB[n].b = B; }); return null; }
 export function uiSnd(k) {
   try { if (!soundOn()) return; if (!UA) { UA = new (window.AudioContext || window.webkitAudioContext)(); const n = UA.sampleRate * 0.4 | 0, b = UA.createBuffer(1, n, UA.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; UN = b; }
     if (UA.state === 'suspended') UA.resume(); const t = UA.currentTime + 0.005;
@@ -411,7 +411,8 @@ body.incredits>*:not(#c):not(#credits):not(#achtoast):not(audio):not(script){opa
 #credits .end{position:absolute;left:0;right:0;bottom:13vh;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;opacity:0;transition:opacity 1.2s;pointer-events:none;padding:0 16px}
 #credits .end.on{opacity:1;pointer-events:auto}#credits .end button{background:var(--mk-ink);backdrop-filter:var(--mk-blur);-webkit-backdrop-filter:var(--mk-blur);padding:13px 22px}
 #credits .end button.more{color:var(--mk-acc-ink);background:var(--mk-gold);border-color:var(--mk-gold)}#credits .end button.more:hover,#credits .end button.more:focus-visible{background:#ffe0a0;color:var(--mk-acc-ink)}
-#credits .skip{position:absolute;right:max(16px,3vw);bottom:3vh;font:500 11px var(--mk-sans);color:var(--mk-cream);opacity:.6;letter-spacing:.06em;z-index:1}
+#credits .skip{position:absolute;right:calc(max(16px,3vw) - 12px);bottom:calc(3vh - 10px);padding:10px 12px;border:0;background:none;cursor:pointer;pointer-events:auto;font:500 11px var(--mk-sans);color:var(--mk-cream);opacity:.6;letter-spacing:.06em;z-index:1}
+html.touch #credits .skip{min-width:64px;min-height:44px;font-size:13px;opacity:.8}
 `; document.head.appendChild(css2);
 
 export function initMenu({ fly }) { M.fly = fly; addEventListener('miko-win', () => playCredits()); }
@@ -454,9 +455,12 @@ export async function playCredits(o = {}) {
   if (C.on || !M.fly) return; C.on = true; C.skip = false; const keepPal = S.pal;
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   S.cine = true; S.fly = true; window.__mikoFly = true; document.body.classList.add('incredits'); startMenuMusic(); gameDip(true);/* (the pre-credits: the menu's guitar) */
-  cr.innerHTML = `<div class="veil"></div><div class="pre"><svg viewBox="0 0 150 84" aria-hidden="true"><path pathLength="1" d="M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18"/></svg><h2>Miko's Life</h2><p>one night in Old Montréal</p></div><div class="photos"></div><div class="stats"></div><div class="roll"></div><div class="msg"></div><div class="cap"><div class="k"></div><div class="n"></div><div class="s"></div><div class="g"></div></div><div class="lb t"></div><div class="lb b"></div><div class="end"><button class="more mk-btn">Keep walking</button><button class="exit mk-btn">Exit to menu</button></div><div class="skip"><kbd>ESC</kbd> skip</div>`;
+  cr.innerHTML = `<div class="veil"></div><div class="pre"><svg viewBox="0 0 150 84" aria-hidden="true"><path pathLength="1" d="M10 40 C20 44 26 40 34 34 C50 26 74 26 90 30 C98 28 104 22 108 16 L114 14 C118 14 126 16 140 20 L138 23 C128 24 120 24 114 26 C110 32 106 38 102 44 C108 52 116 60 126 70 L124 73 C112 64 104 56 96 48 C88 52 76 52 64 46 C58 52 48 58 34 64 L33 61 C44 54 52 48 56 42 M110 16 L104 12 L108 18"/></svg><h2>Miko's Life</h2><p>one night in Old Montréal</p></div><div class="photos"></div><div class="stats"></div><div class="roll"></div><div class="msg"></div><div class="cap"><div class="k"></div><div class="n"></div><div class="s"></div><div class="g"></div></div><div class="lb t"></div><div class="lb b"></div><div class="end"><button class="more mk-btn">Keep walking</button><button class="exit mk-btn">Exit to menu</button></div><button type="button" class="skip" tabindex="-1">${padOn() ? `<kbd>${padLabel(1)}</kbd> skip` : document.documentElement.classList.contains('touch') ? 'Skip' : '<kbd>ESC</kbd> skip'}</button>`;
   cr.classList.add('on'); const $ = s => cr.querySelector(s), veil = $('.veil');
-  const onKey = e => { if (e.code === 'Escape') { C.skip = true; e.stopImmediatePropagation(); } else if (!$('.end').classList.contains('on')) e.stopImmediatePropagation(); };
+  /* (2026-12-29: a thumb taps Skip; at the end the arrows go between the two buttons, a pad's A presses the one lit, B or Esc keeps walking) */
+  $('.skip').onclick = () => { C.skip = true; };
+  const onKey = e => { const end = $('.end').classList.contains('on'); if (!end) { if (e.code === 'Escape') C.skip = true; e.stopImmediatePropagation(); return; }
+    const a = $('.more'), b = $('.exit'), at = document.activeElement === b ? b : a; if (e.code === 'Escape') { e.stopImmediatePropagation(); if (!e.repeat) a.click(); } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.stopImmediatePropagation(); (at === a ? b : a).focus({ preventScroll: true }); } else if (e.code === 'Enter' && !e.isTrusted) { e.stopImmediatePropagation(); at.click(); } };
   addEventListener('keydown', onKey, true);
   let shot = null, shotT = 0; S.preFrame = dt => { shotT += dt; if (shot) shot(shotT); };
   const setShot = (f) => { shot = f; shotT = 0; };
@@ -504,8 +508,8 @@ export async function playCredits(o = {}) {
   else if (S.canFly || o.sim) flyNotice();/* back in the game after beating it: the reward, flight (round 5: its own, no pair needed) */
 }
 /* "you can fly now", centred over the town for a few seconds once you resume */
-function flyNotice() { const n = document.createElement('div');
+function flyNotice() { const n = document.createElement('div'), F = flyCaps();
   n.style.cssText = "position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:47;width:max-content;max-width:calc(100vw - 32px);text-align:center;pointer-events:none;color:var(--mk-cream);font-family:var(--mk-sans);text-shadow:0 2px 24px rgba(0,0,0,.85);opacity:0;transition:opacity 1.4s";
-  n.innerHTML = `<div style="font:600 10px var(--mk-caps);letter-spacing:.32em;text-transform:uppercase;color:var(--mk-gold)">Every place found</div><div style="font:italic 300 min(9vw,68px)/1 var(--mk-serif);margin-top:14px">You can fly now</div><div style="font:600 10px var(--mk-caps);letter-spacing:.2em;text-transform:uppercase;margin-top:18px"><kbd>V</kbd> fly · <kbd>SPACE</kbd> up · <kbd>C</kbd> down</div>`;
+  n.innerHTML = `<div style="font:600 10px var(--mk-caps);letter-spacing:.32em;text-transform:uppercase;color:var(--mk-gold)">Every place found</div><div style="font:italic 300 min(9vw,68px)/1 var(--mk-serif);margin-top:14px">You can fly now</div><div style="font:600 10px var(--mk-caps);letter-spacing:.2em;text-transform:uppercase;margin-top:18px">Hold <kbd>${F[0]}</kbd> fly${F[0] === 'Sit' ? '' : ` · <kbd>${F[1]}</kbd> up · <kbd>${F[2]}</kbd> down`}</div>`;
   document.body.appendChild(n); setTimeout(() => n.style.opacity = 1, 400); setTimeout(() => n.style.opacity = 0, 6400); setTimeout(() => n.remove(), 8000); }
 const lerp = (a, b, t) => a + (b - a) * t;

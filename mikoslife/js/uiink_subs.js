@@ -62,8 +62,8 @@ function ink(el) { const t = el.textContent; if (!t.trim() || (el._ink === t && 
 function who(box) { const w = box.querySelector('.who,.w'); const n = (w && w.textContent || '').trim().toLowerCase(); const k = n === 'mark' ? 'mark' : n === 'emily' ? 'emily' : n ? 'other' : ''; if (box.dataset.spk !== k) box.dataset.spk = k; }
 function look(box) { who(box); for (const el of box.querySelectorAll(LINE)) ink(el); if (box.matches(LINE)) ink(box); }
 const MO = new MutationObserver(recs => { const s = new Set(); for (const r of recs) { const b = (r.target.nodeType === 1 ? r.target : r.target.parentElement); const box = b && b.closest('.talk,#stline,#dfilm'); if (box) s.add(box); } for (const b of s) look(b); });
-const WATCHED = new WeakSet();
-function scan() { for (const box of document.querySelectorAll('.talk,#stline,#dfilm')) { if (WATCHED.has(box)) continue; WATCHED.add(box); MO.observe(box, { childList: true, characterData: true, subtree: true }); look(box); } }
+const WATCHED = new WeakSet(); let BOXES = [];/* (the lines there are, for inkTick: asked of the page only when something is added) */
+function scan() { const all = document.querySelectorAll('.talk,#stline,#dfilm'); BOXES = [...all].filter(b => b.matches('.talk,#stline')); for (const box of all) { if (WATCHED.has(box)) continue; WATCHED.add(box); MO.observe(box, { childList: true, characterData: true, subtree: true }); look(box); } }
 scan(); new MutationObserver(scan).observe(document.body, { childList: true });/* (new bubbles are made as people speak) */ setInterval(scan, 2000);
 
 /* the ink: the brightness behind each shown line (uiink_prompt.js), else the day switch; dark ink once it's clearly light behind, white
@@ -72,9 +72,12 @@ try { CSS.registerProperty({ name: '--sk', syntax: '<number>', inherits: true, i
 const DAYQ = ':is(.skday,[data-skin=pixel],[data-skin=eclipse])', SK = new WeakMap(); let lastK = performance.now();
 function inkTick() { const now = performance.now(), k = 1 - Math.exp(-Math.min(0.2, (now - lastK) / 1000) / 0.11); lastK = now;
   const day = document.documentElement.matches(DAYQ) ? 1 : 0, dark = document.body.classList.contains('storyend');/* (the ending's frame is dark: white ink) */
-  for (const box of document.querySelectorAll('.talk,#stline')) { let s = SK.get(box); if (!s) SK.set(box, s = { t: day, v: day, set: -1 });
+  for (const box of BOXES) { let s = SK.get(box); if (!s) SK.set(box, s = { t: day, v: day, set: -1, at: 0, on: false });
+    /* (2026-12-28: where the words are and what lies behind them is asked five times a second, not twenty: each time the browser laid the whole page out, about a millisecond a frame on a busy street) */
+    if (box.textContent === '') { s.on = false; s.t = dark ? 0 : s.t; s.v = s.t; s.at = 0; } else if (now - s.at > 200) { s.at = now;
     const on = box.textContent !== '' && +(box.style.opacity || getComputedStyle(box).opacity) > 0.02,/* (an empty line is not asked how it looks: that made the browser lay the page out, 20 times a second) */ tgt = box.id === 'stline' ? box.querySelector('.t') : box;
     if (on && tgt) { let l = null; try { if (window.__inkLum) l = window.__inkLum(tgt); } catch (e) {} if (l === null || !isFinite(l)) s.t = day; else if (l > 0.56) s.t = 1; else if (l < 0.42) s.t = 0;
-      if (dark) s.t = 0; s.v += (s.t - s.v) * k; } else { s.t = dark ? 0 : s.t; s.v = s.t; }
+      if (dark) s.t = 0; } else { s.t = dark ? 0 : s.t; s.v = s.t; } s.on = !!(on && tgt); }
+    if (s.on) { s.v += (s.t - s.v) * k; if (Math.abs(s.t - s.v) < 0.004) s.v = s.t; }
     const v = Math.round(s.v * 200) / 200; if (v !== s.set) { s.set = v; box.style.setProperty('--sk', v); } } }
 setInterval(inkTick, 50);

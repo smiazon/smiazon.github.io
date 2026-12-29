@@ -153,8 +153,12 @@ export async function loadSfxFiles(){if(!AU.ctx)return;if(sfxLists++)await refre
   if(files.length)console.info('[sfx] your recordings:',Object.keys(SFX_FILES).join(', '));
   for(const k of SFX_WARM)if(SFX_FILES[k])sfxLoad(k);setTimeout(()=>{for(const k of SFX_LATER)if(SFX_FILES[k])sfxLoad(k);},4000);return SFX_FILES;}
 function toMono(b){if(b.numberOfChannels<2)return b;const m=AU.ctx.createBuffer(1,b.length,b.sampleRate),o=m.getChannelData(0),n=b.numberOfChannels;for(let c=0;c<n;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)o[i]+=d[i]/n;}return m;}
+/* (2026-12-28: every sound measured: 64 recordings opened with up to half a second of near silence, so a step or a note came late) a short one starts where it can be heard, with a soft 5 ms */
+export function tight(b,c=AU.ctx){if(!b||b.duration>8)return b;const n=b.numberOfChannels,D=[];let pk=0,at=0;for(let q=0;q<n;q++){const d=b.getChannelData(q);D.push(d);for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);if(v>pk)pk=v;}}
+  const th=pk*0.02,L=b.length;for(;at<L;at++){let v=0;for(let q=0;q<n;q++)v=Math.max(v,Math.abs(D[q][at]));if(v>th)break;}
+  const R=b.sampleRate,k=Math.floor(0.005*R),s=at-k;if(s<0.035*R||s>L*0.7)return b;const o=c.createBuffer(n,L-s,R);for(let q=0;q<n;q++){const d=o.getChannelData(q);d.set(D[q].subarray(s));for(let i=0;i<k;i++)d[i]*=i/k;}return o;}
 function sfxLoad(type){if(SFX_PEND[type])return SFX_PEND[type];const L=SFX_FILES[type]||[];
-  return SFX_PEND[type]=Promise.all(L.map(async f=>{try{const r=await fetch(f);if(!r.ok)return null;let b=await AU.ctx.decodeAudioData(await r.arrayBuffer());if(Q.lowDev)b=toMono(b);return b;}catch(e){console.info('[sfx] could not decode',f);return null;}}))
+  return SFX_PEND[type]=Promise.all(L.map(async f=>{try{const r=await fetch(f);if(!r.ok)return null;let b=await AU.ctx.decodeAudioData(await r.arrayBuffer());if(Q.lowDev)b=toMono(b);return tight(b);}catch(e){console.info('[sfx] could not decode',f);return null;}}))
     .then(B=>{B=B.filter(Boolean);if(B.length)SFX_BUF[type]=B;else delete SFX_FILES[type];return B.length;});}
 /* for the modules with sounds of their own (the flat, the radio, the pig, the festival...): a take of a recording, decoded, or null (and it starts
    loading, so the next time it's there); the caller makes its synth sound instead when null */

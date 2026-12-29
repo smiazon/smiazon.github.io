@@ -2,6 +2,7 @@
 // 5 places earn the portable telescope, 7 the second radio station, all 15 the third station, flight — and the end credits.
 // The map starts under fog and opens up where Miko has walked (soft-edged, remembered between visits).
 import {S} from './core.js';
+import {flyCaps} from './controls.js';
 import {inPlay,maskAt,M,X0,Z0,MW,MH} from './world.js';
 import {glassesTitle,wear,grantForFinds,pairForFind} from './glasses.js';
 import {unlockStation,stationName} from './radio.js';
@@ -107,7 +108,7 @@ function discover(p){ST.found.push(p.id);const n=ST.found.length;punch(p.x,p.z,1
   if(n===1)ach.push('first');
   {let nx=null,nd=1e9;for(const q of PLACES)if(!ST.found.includes(q.id)){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<nd){nd=d;nx=q;}}void nx;}/* (no "Next ..." line on the find card any more: 2026-12-06, the owner) */
   if(n>=PLACES.length&&!ST.won){ST.won=true;if(unlockStation(3))lines.push(`Radio <b>${stationName(3)}</b>`);ach.push('heart');}
-  if(n>=PLACES.length){S.canFly=true;lines.push('You can fly now <kbd>V</kbd>');}/* the last reward: every place found (round 5: its own, no pair needed) */
+  if(n>=PLACES.length){S.canFly=true;lines.push(`Hold <kbd>${flyCaps()[0]}</kbd> to fly`);}/* the last reward: every place found (round 5: its own, no pair needed) */
   save();dispatchEvent(new Event('miko-found'));tipEv('found');/* (2026-12-13, the owner: learn-by-doing tips) */document.body.classList.add('discovering');setTimeout(()=>ach.forEach(a=>achieve(a)),50);/* (the banner waits for the find's moments: body.discovering) */
   /* (2026-12-12) first the moment itself (discovery.js celebrate: the burst, the ribbon, the count, the fanfare), then, chained, the postcard
      when the find gave something (its stamp carries the number), the film's prompt, and last the first pair going on / the end credits */

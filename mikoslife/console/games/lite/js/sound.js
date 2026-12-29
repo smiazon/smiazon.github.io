@@ -4,6 +4,8 @@ const E = { sound: 1, music: 1 };
 let ac = null, out, mus, musLp, musPan, sfx, wet, bufs = {}, loading = null;
 const N = 'step_soft_1 step_soft_2 step_soft_3 step_soft_4 nose_1 nose_2 nose_3 nose_4 latch_1 latch_2 unlock_1 keys_1 keys_2 bounce_1 bounce_2 bounce_3 cloth_1 cloth_2 kettle_1 sigh_1 chimes_1 dreamchime_1 shimmer_1 wish_1 mbox_c mbox_ds mbox_f mbox_g mbox_gs mbox_as piano_c3 piano_g3 piano_c4 piano_g4 piano_c5 piano_g5'.split(' ');
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12), pick = (a) => a[Math.floor(Math.random() * a.length)];
+// a recording that opens with near silence starts where it can be heard (2026-12-28, every file measured), with a soft 5 ms
+const tight = (b, c) => { if (b.duration > 8) return b; const n = b.numberOfChannels, D = [], L = b.length, R = b.sampleRate; let pk = 0, at = 0; for (let q = 0; q < n; q++) { const d = b.getChannelData(q); D.push(d); for (let i = 0; i < L; i++) pk = Math.max(pk, Math.abs(d[i])); } while (at < L && !D.some((d) => Math.abs(d[at]) > pk * 0.02)) at++; const k = 0.005 * R | 0, s = at - k; if (s < 0.035 * R || s > L * 0.7) return b; const o = c.createBuffer(n, L - s, R); for (let q = 0; q < n; q++) { const d = o.getChannelData(q); d.set(D[q].subarray(s)); for (let i = 0; i < k; i++) d[i] *= i / k; } return o; };
 export const snd = {
   layers: new Set(), far: 0, pan: 0, night: 0, hush: 0, duck: 1, bar: 0, solo: null, ready: false,
   async start() {
@@ -11,7 +13,7 @@ export const snd = {
     sfx = ac.createGain(); sfx.connect(out); mus = ac.createGain(); musLp = ac.createBiquadFilter(); musLp.type = 'lowpass'; musLp.frequency.value = 9000; musPan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); mus.connect(musLp); musLp.connect(musPan); musPan.connect(out);
     // a big soft room
     const L = ac.sampleRate * 2.8, ir = ac.createBuffer(2, L, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < L; i++) { const t = i / L; lp += ((Math.random() * 2 - 1) - lp) * (.55 - .45 * t); d[i] = lp * Math.pow(1 - t, 2.6) * (i < 900 ? i / 900 : 1); } } wet = ac.createConvolver(); wet.buffer = ir; const wg = ac.createGain(); wg.gain.value = .55; wet.connect(wg); wg.connect(out); this.wetM = ac.createGain(); this.wetM.gain.value = .42; musPan.connect(this.wetM); this.wetM.connect(wet);
-    this.next = ac.currentTime + .2; this.beat = 0; this.apply(); loading = Promise.all(N.map(async (n) => { try { const r = await fetch(`sfx/${n}.m4a`); bufs[n] = await ac.decodeAudioData(await r.arrayBuffer()); } catch { /* one sound less */ } })).then(() => { this.ready = true; });
+    this.next = ac.currentTime + .2; this.beat = 0; this.apply(); loading = Promise.all(N.map(async (n) => { try { const r = await fetch(`sfx/${n}.m4a`); bufs[n] = tight(await ac.decodeAudioData(await r.arrayBuffer()), ac); } catch { /* one sound less */ } })).then(() => { this.ready = true; });
   },
   apply(o) { if (o) Object.assign(E, o); if (!ac) return; sfx.gain.setTargetAtTime(E.sound, ac.currentTime, .05); },
   /** One recorded sound. pan -1..1, vol, rate. */

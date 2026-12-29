@@ -10,7 +10,7 @@
 //  Switch: ?pierwalk=0 brings the old walk back and leaves the basin empty.
 // ============================================================================
 import {THREE,PI,TAU,clamp,S,scene,camera,addObb,addLight,addStreak,uTime,TERR,solidAt,queryCols,cellCut} from './core.js';
-import {TREES,M,MASK,mi,maskAt,heightAt,waterYAt,WATER_Y,LOW,GROUND_SNOW,onTrack} from './world.js';
+import {TREES,M,MASK,mi,maskAt,heightAt,terrainAt,waterYAt,WATER_Y,LOW,GROUND_SNOW,onTrack} from './world.js';
 import {MODEL_LIST} from './models.js';
 import {Q} from './quality.js';
 import {TOD} from './daytime.js';
@@ -38,7 +38,9 @@ function sections(QUAYS,quayTop){const raw=[];for(let z=-15;z<588;z+=STEP){let b
 /* where a point lies on the walk: o metres inland from the quay line, null when off it */
 /* (2026-12-26, the owner: "the path across the river walk isnt flat, it makes running on it weird": the section was picked by z alone, so where the walk slants every other strip
    found none and the floor fell 26 cm there. Now it steps along the walk to the section abreast of the point, and the height runs smoothly from one to the next) */
-function walkAt(x,z,m=0){for(const r of PW.runs){let i=clamp(Math.round((z-r[0].z)/STEP),0,r.length-1);if(hyp(r[i].x-x,r[i].z-z)>22)continue;let q=r[i],u=0,bu=1e9,bi=i;for(let k=0;k<7;k++){q=r[i];u=(x-q.x)*q.tx+(z-q.z)*q.tz;if(Math.abs(u)<bu){bu=Math.abs(u);bi=i;}const n=clamp(i+Math.round(u/STEP),0,r.length-1);if(n===i)break;i=n;}i=bi;q=r[i];u=(x-q.x)*q.tx+(z-q.z)*q.tz;const end=i===0?u<0:i===r.length-1?u>0:false;if(Math.abs(u)>(end?1.1:2.2)+m)continue;const o=-((x-q.x)*q.nx+(z-q.z)*q.nz);if(o>-0.9-m&&o<q.w+m){const n=r[clamp(i+(u>0?1:-1),0,r.length-1)],h=q.y+(n.y-q.y)*Math.min(1,Math.abs(u)/STEP)-(end?0.16*Math.min(1,Math.abs(u)/1.1):0);return {o,q,r,y:h};}}return null;}
+function walkAt(x,z,m=0){for(const r of PW.runs){let i=clamp(Math.round((z-r[0].z)/STEP),0,r.length-1);if(hyp(r[i].x-x,r[i].z-z)>22)continue;let q=r[i],u=0,bu=1e9,bi=i;for(let k=0;k<7;k++){q=r[i];u=(x-q.x)*q.tx+(z-q.z)*q.tz;if(Math.abs(u)<bu){bu=Math.abs(u);bi=i;}const n=clamp(i+Math.round(u/STEP),0,r.length-1);if(n===i)break;i=n;}/* (at a bend it could hop over the one between two for ever: a slot of 6 cm in the floor) */for(const n of [bi-1,bi+1])if(r[n]){const v=Math.abs((x-r[n].x)*r[n].tx+(z-r[n].z)*r[n].tz);if(v<bu){bu=v;bi=n;}}i=bi;q=r[i];u=(x-q.x)*q.tx+(z-q.z)*q.tz;const end=i===0?u<0:i===r.length-1?u>0:false;if(Math.abs(u)>(end?APRON:2.2)+m)continue;const o=-((x-q.x)*q.nx+(z-q.z)*q.nz);if(o>-0.9-m&&o<q.w+m){const n=r[clamp(i+(u>0?1:-1),0,r.length-1)],h=end?q.y+(apronY(q,o,Math.sign(u))-q.y)*Math.min(1,Math.abs(u)/APRON):q.y+(n.y-q.y)*Math.min(1,Math.abs(u)/STEP);return {o,q,r,y:h};}}return null;}
+/* (2026-12-28: each end runs down to the ground it meets in a metre and a half, board or paw; it ended in a hard edge of 7 to 15 cm) the ground at its foot, never more than 45 cm down */
+const APRON=1.5;function apronY(q,o,d){const [x,z]=at(q,o,d*(APRON+0.05));return clamp(terrainAt(x,z)-0.02,q.y-0.45,q.y);}
 const at=(q,o,u=0)=>[q.x-q.nx*o+q.tx*u,q.z-q.nz*o+q.tz*u];
 function secAt(r,s){let lo=0,hi=r.length-1;while(hi-lo>1){const m=lo+hi>>1;if(r[m].s<=s)lo=m;else hi=m;}const a=r[lo],b=r[hi],f=clamp((s-a.s)/((b.s-a.s)||1),0,1),m={};for(const k of ['x','z','nx','nz','tx','tz','top','y','w','s'])m[k]=a[k]+(b[k]-a[k])*f;return m;}
 
@@ -58,12 +60,12 @@ const KIND={SLOOP:[11.4,3.7,1.18],SLOOPS:[8.6,2.9,.98],CRUISER:[14.6,4.3,1.35],R
 const TINTS=[0xf4f3ee,0xf4f3ee,0xf4f3ee,0xf1ede2,0x1f3552,0x22364a,0x2b5d78,0x8fb4b8,0x7e2a2c,0x31443c,0xd8d3c6,0x3c4650];
 function plan({QUAYS,quayTop,QGAPS,boatFree,KIND:KD,COB,ELEV,EX0,EZ0,EW,EH}){const runs=PW.runs=sections(QUAYS,quayTop);PW.stat.walk=runs.map(r=>[Math.round(r[0].z),Math.round(r[r.length-1].z),r[0].w]);
   /* the ground under the walk: paved right to the straight edge, and pressed just under the slab so nothing of the old one comes through */
-  PW.cut=first=>{for(const r of runs)for(let i=0;i<r.length;i++)for(let d=0;d<2;d++){const q=r[i];for(let o=-0.4;o<=q.w+2.2;o+=0.5){const x=q.x-q.nx*o+q.tx*d*0.62,z=q.z-q.nz*o+q.tz*d*0.62;
+  PW.cut=(first,edge)=>{for(const r of runs)for(let i=edge?2:0;i<r.length-(edge?3:0);i++)for(let d=0;d<2;d++){const q=r[i];for(let o=-0.4;o<=q.w+2.2;o+=0.5){const x=q.x-q.nx*o+q.tx*d*0.62,z=q.z-q.nz*o+q.tz*d*0.62;
       if(first&&o<=q.w+0.2){const k=mi(x,z),m=MASK[k];if(k>=0&&m!==M.WATER&&m!==M.BLD&&m!==M.BRIDGE&&m!==M.WALK){MASK[k]=M.WALK;const k0=mi(q.x-q.nx*3,q.z-q.nz*3);KD[k]=KD[k0];COB[k]=COB[k0];}}
       const a=Math.round(x-EX0),b=Math.round(z-EZ0);if(a<0||b<0||a>=EW||b>=EH||maskAt(x,z)===M.WATER)continue;const nd=b*EW+a,o1=-((a+EX0-q.x)*q.nx+(b+EZ0-q.z)*q.nz);
-      if(o1<0.7)ELEV[nd]=Math.min(ELEV[nd],Math.floor((q.y-0.04)*10));else ELEV[nd]=Math.floor((q.y-(o1<q.w-0.6?0.16:0.03))*10);}}};PW.cut(true);
+      if(edge&&o1<q.w-0.6)continue;if(o1<0.7)ELEV[nd]=Math.min(ELEV[nd],(q.y-0.04)*10);else ELEV[nd]=(q.y-(o1<q.w-0.6?0.16:0.02))*10;/* (not rounded down to the next ten centimetres: that left a kerb of 8 all along the land side) */}}};PW.cut(true);
   if(runs.length){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const r of runs)for(const q of r){x0=Math.min(x0,q.x-15);x1=Math.max(x1,q.x+2);z0=Math.min(z0,q.z-2);z1=Math.max(z1,q.z+2);}
-    LOW.push({x0,x1,z0,z1,f:(x,z,y,d)=>{if(maskAt(x,z)===M.WATER)return NaN;const a=walkAt(x,z,0);if(!(a&&a.o>-0.75))return NaN;if(d===d&&y!==undefined&&a.y>d+1.6&&y<a.y-1.3)return NaN;/* (2026-12-28: on the floating dock below, she walks under the gangway instead of jumping up onto it) */return a.y+0.03;}});}
+    LOW.push({x0,x1,z0,z1,f:(x,z,y,d)=>{const a=walkAt(x,z,0);if(!(a&&a.o>(maskAt(x,z)===M.WATER?-0.1:-0.75)))return NaN;if(d===d&&y!==undefined&&a.y>d+1.6&&y<a.y-1.3)return NaN;/* (2026-12-28: on the floating dock below, she walks under the gangway instead of jumping up onto it) */return a.y+0.03;}});}
   PW.marinas=[];for(const st of SITES)harbour(st,QGAPS,boatFree);PW.marina=PW.marinas[0]||null;PW.boats.forEach((b,i)=>b.id=i);PW.stat.boats=PW.marinas.map(m=>m.boats.length);}
 function harbour({n:name,a:A,U:u_,HU,L:LM,rows:RW,ways:WS,mix,min=20,wide=17},QGAPS,boatFree){const l=hyp(...u_),U=[u_[0]/l,u_[1]/l],V=[-U[1],U[0]],XZ=(u,v)=>[A[0]+U[0]*u+V[0]*v,A[1]+U[1]*u+V[1]*v],UV=(x,z)=>[(x-A[0])*U[0]+(z-A[1])*U[1],(x-A[0])*V[0]+(z-A[1])*V[1]];
   const wy=waterYAt(...XZ(HU+20,RW[1])),wet=(u,v)=>maskAt(...XZ(u,v))===M.WATER,u0=HU+MW/2,rows=RW.map(v=>{let L=0;for(let u=u0;u<u0+LM;u+=2){let ok=true;for(const d of [-wide,-wide*0.6,0,wide*0.6,wide])if(!wet(u+3,v+d))ok=false;if(!ok)break;L=u+2-u0;}return {v,L:Math.floor(L/BAY)*BAY+2};}).filter(q=>q.L>min);
@@ -104,7 +106,7 @@ function furnish(){const T0=TERR.anchor;TERR.anchor=0;for(let i=TREES.length-1;i
   TERR.anchor=T0;PW.stat.furn=n;return n;}
 /* the town's own benches and bins that stand on the new walk go (furniture and all, their solids too) */
 function tidy(){let n=0;for(let i=MODEL_LIST.length-1;i>=0;i--){const m=MODEL_LIST[i];if(!/bench|trash/.test(m.k)||!walkAt(m.x,m.z,0.2))continue;for(const c of queryCols(m.x,m.z,0.6))if(c.hx<=1.1&&c.hz<=1.1&&hyp(c.cx-m.x,c.cz-m.z)<0.5&&c.top<m.y+3){c.top=-1e9;c.bottom=-1e9-1;}MODEL_LIST.splice(i,1);n++;}PW.stat.tidied=n;}
-const ASK={plan,pier:oldDock,cut:()=>{if(PW.cut)PW.cut(false);return true;},own:([x,z])=>!!walkAt(x,z,0.6),rail:p=>{if(!PW.runs.length)return false;const a=walkAt(p.x,p.z,0.4);return !!(a&&a.o<1.2);},posts:sp=>{(PW.rails||(PW.rails=[])).push(sp.map(p=>[p.x,p.top,p.z,p.nx,p.nz]));return true;},furnish,load:()=>{tidy();load();return true;}};/* (load: once the quays have given up their railing's line) */
+const ASK={plan,pier:oldDock,cut:()=>{if(PW.cut)PW.cut(false);return true;},edge:()=>{if(PW.cut)PW.cut(false,true);return true;}/* (the ground along the land side only) */,own:([x,z])=>!!walkAt(x,z,0.6),floor:([x,z])=>{if(!PW.runs.length||x<262||x>356||z<-16||z>589)return false;const a=walkAt(x,z,0);return !!(a&&a.o>-0.1);}/* (2026-12-28: the corner of a metre of water that the slanting quay cuts through is floor on this side of the line: along the railing she was held at every one) */,rail:p=>{if(!PW.runs.length)return false;const a=walkAt(p.x,p.z,0.4);return !!(a&&a.o<1.2);},posts:sp=>{(PW.rails||(PW.rails=[])).push(sp.map(p=>[p.x,p.top,p.z,p.nx,p.nz]));return true;},furnish,load:()=>{tidy();load();return true;}};/* (load: once the quays have given up their railing's line) */
 
 // ---------------------------------------------------------------- materials
 const NIGHT={value:new THREE.Vector4(0,0,1,0)},SNOW={value:0},BTEX={value:null},BWY={value:0};/* x windows, y lamps, z alive, w day */
@@ -173,7 +175,8 @@ function paving(){const q=new Quads(),E=[],lamps=PW.furn.filter(f=>f[0]==='LAMP'
       const hex=k===0?NOSE:k===2?TEAKC:k===3||last?BRONZE:cross?STONE2:STONE,lay=k===2?1:k===3||last?0:3;q.q(p,lp,hex,lay,0,last?0.8:1,n,k===2?165:k===3?110:150);}
     {/* the land side's curb face, the nose's underside and the two ends: a slab, not a sheet */const f4=(v,hex,two)=>{const p=v.map(([s,o,d])=>{const [x,z]=at(s,o);return [x,s.y+0.03-d,z];}),lp=v.map(([s,o,d])=>[s.s+d,o]),n=[0.1,0.1,0.1,0.1];q.q(p,lp,hex,3,0,0.85,n,150);if(two)q.q(p.slice().reverse(),lp.slice().reverse(),hex,3,0,0.85,n,150);};
       f4([[b,W-0.05,0],[b,W-0.05,0.6],[a,W-0.05,0.6],[a,W-0.05,0]],BRONZE,true);f4([[b,-0.74,0.24],[b,0.5,0.24],[a,0.5,0.24],[a,-0.74,0.24]],NOSE,true);
-      for(const e of [i===0?a:null,i+2===r.length?b:null])if(e){f4([[e,-0.74,0],[e,-0.74,0.24],[e,0.3,0.24],[e,0.3,0]],NOSE,true);f4([[e,0.3,0],[e,0.3,0.6],[e,W-0.05,0.6],[e,W-0.05,0]],STONE2,true);}}
+      for(const e of [i===0?a:null,i+2===r.length?b:null])if(e){f4([[e,-0.74,0],[e,-0.74,0.24],[e,0.3,0.24],[e,0.3,0]],NOSE,true);f4([[e,0.3,0],[e,0.3,0.6],[e,W-0.05,0.6],[e,W-0.05,0]],STONE2,true);
+        const d=e===a?-1:1,n=Math.max(2,Math.round((W-0.4)/1.25));for(let k=0;k<n;k++){const o0=0.35+(W-0.4)*k/n,o1=0.35+(W-0.4)*(k+1)/n,v=[[o0,0],[o1,0],[o1,1],[o0,1]].map(([o,t])=>{const [x,z]=at(e,o,d*t*APRON);return [x,(t?apronY(e,o,d):e.y)+0.027,z];}),lp=[[e.s,o0],[e.s,o1],[e.s+d*APRON,o1],[e.s+d*APRON,o0]];if(maskAt(v[2][0],v[2][2])===M.WATER||maskAt(v[3][0],v[3][2])===M.WATER)continue;q.q(v,lp,STONE,3,0,1,v.map((p,j)=>nt(p[0],p[2],lp[j][1])),150);}}}
     {/* the nose's outer face */const p=[[a,0],[a,1],[b,1],[b,0]].map(([s,d])=>{const [x,z]=at(s,-0.74);return [x,(s===a?Y[0][0]:Y[1][0])+0.034-0.24*d,z];});q.q(p,[[a.s,0],[a.s,0.24],[b.s,0.24],[b.s,0]],NOSE,3,0,0.92,[0.35,0.35,0.35,0.35],150);}}
   return [q.g(),E];}
 

@@ -35,7 +35,8 @@ export function stepUI(dt) {
 }
 const pick = (i) => { sel = i; Snd.play('tap', .16, 1.3); };
 const level = (k, v) => { SAVE[k] = clamp(Math.round(v * 5) / 5); Snd.vol = SAVE.mus; Snd.sfxVol = SAVE.sfx; Snd.levels(); save(); if (k === 'sfx') Snd.play('clink', .4); };
-function cap(x, y, k, verb) { const w = measure(k, 19) + 20; box(x, y - 21, w, 30, '#fbf6ea', K.pencil, 1.7, 6); text(k, x + 10, y - 1, 19); text(verb, x + w + 10, y, 21, { col: K.pencil }); return x + w + 10 + measure(verb, 21) + 28; }
+const PADK = { enter: 'a', esc: 'b', space: 'a', arrows: 'stick' };
+function cap(x, y, k, verb) { if (I.gp) k = PADK[k] || k; const w = measure(k, 19) + 20; box(x, y - 21, w, 30, '#fbf6ea', K.pencil, 1.7, 6); text(k, x + 10, y - 1, 19); text(verb, x + w + 10, y, 21, { col: K.pencil }); return x + w + 10 + measure(verb, 21) + 28; }
 export function drawUI() {
   if (!L.length || (G.playing && !G.paused)) return; const g = B.g; B.sat = 1; seed(60);
   if (G.paused) { g.save(); g.fillStyle = 'rgba(236,230,217,.86)'; g.fillRect(-3000, -3000, 7600, 6900); g.restore(); }

@@ -6,6 +6,7 @@
 //  Nothing runs while it is shut. open() is also on the Story page of the menu (js/story.js), for a phone or a pad.
 // ============================================================================
 import { S } from './core.js';
+import { capOf, padOn } from './controls.js';
 import { sfx } from './audio.js';
 import { questById, npcById } from './questdata.js';
 import { PAGES, DRAW, paint, stop as artStop } from './questart.js';
@@ -25,12 +26,13 @@ const css = document.createElement('style'); css.textContent = `
 #qbook .tx .ln{font-style:italic;font-size:calc(var(--bw)*.024);line-height:1.3;margin-top:1em;opacity:.86}
 #qbook .tx .st{font-size:calc(var(--bw)*.0185);line-height:1.42;margin-top:.9em;opacity:.74}
 #qbook button{all:unset;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#qbook .bt{margin-top:auto;align-self:flex-start;font-size:calc(var(--bw)*.022);padding:.3em 0;border-bottom:1.5px solid #2a241c}#qbook .bt:hover,#qbook .bt:focus-visible{color:#4f74a8;border-color:#4f74a8}#qbook .bt b,#qbook .ft b{font:500 calc(var(--bw)*.0125)/1 var(--ek-sans,sans-serif);margin-right:.6em;opacity:.7}
+#qbook .bt{margin-top:auto;align-self:flex-start;font-size:calc(var(--bw)*.022);padding:.3em 0;border-bottom:1.5px solid #2a241c}#qbook .bt:hover,#qbook .bt:focus-visible{color:#4f74a8;border-color:#4f74a8}html.touch #qbook .bt b{display:none}html.touch #qbook .ft{opacity:.85;z-index:3;align-items:flex-end}html.touch #qbook .ft .c{padding:16px 14px 10px 30px;margin:-16px -14px -10px 0;cursor:pointer}html.touch body.qbookon #tc *{visibility:hidden;pointer-events:none!important}
+#qbook .bt b,#qbook .ft b{font:500 calc(var(--bw)*.0125)/1 var(--ek-sans,sans-serif);margin-right:.6em;opacity:.7}
 #qbook .ar{position:absolute;top:0;bottom:16%;width:15%;z-index:2}#qbook .ar.a{left:0}#qbook .ar.d{right:0;width:9%}
 #qbook .ft{position:absolute;left:14%;right:11%;bottom:3.6%;display:flex;justify-content:space-between;font-size:calc(var(--bw)*.0155);opacity:.6}
 #qbook .bk.tn .pg.r{animation:qleaf .42s ease-out}#qbook .bk.tp .pg.l{animation:qleaf .42s ease-out}
 @keyframes qleaf{0%{filter:brightness(.72);transform:scaleX(.12)}100%{filter:none;transform:none}}#qbook .pg.r{transform-origin:left}#qbook .pg.l{transform-origin:right}
-body.qbookon :is(#qtrack,#qthink,#qcall,#hudstack,#minimap,#street,#area,#mapzbtn,#invhot,#touch,#tipline,.mk-prompt,.mk-toast){opacity:0!important;pointer-events:none!important}
+html:root body.qbookon :is(#qtrack,#qthink,#qcall,#hudstack,#minimap,#street,#area,#mapzbtn,#invhot,#touch,#tipline,.mk-prompt,.mk-toast){opacity:0!important;pointer-events:none!important}
 @media (max-height:480px){#qbook{--bw:min(92vw,146vh)}#qbook .tx .st{display:none}#qbook .tx .ln{font-size:calc(var(--bw)*.028)}#qbook .bt{font-size:calc(var(--bw)*.029)}#qbook .tx .wh,#qbook .ft{font-size:calc(var(--bw)*.021)}}
 `; document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'qbook'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Sketchbook');
@@ -46,9 +48,9 @@ const NOTE = { q_home: 'The thread went back on the needles. She is knitting it 
 const rowsAt = i => { const id = PAGES[i]; if (id === 'q_home') return done(id) ? 7 : Q().rowsLeft(); const a = Q().QS.art[id]; return a && a.n ? a.n : id === 'q_mitten' ? 7 : Q().rowsLeft(); };
 
 function fill() { const id = PAGES[B.i], q = questById(id), d = done(id), n = q && npcById(q.npc), who = n ? n.name : q && q.who || '', tx = $('.tx'), end = Q().QS.done[id]; let h = '';
-  if (d) h = `<div class="wh">${esc(who)}</div><div class="ti">${esc(DRAW[id].t)}</div><div class="ln">${esc(id === 'q_home' ? 'It was never cold.' : lineOf(q, end))}</div><div class="st">${esc(NOTE[id] || (n ? n.story : q && q.story) || '')}</div>` + (q && !Q().RUN() ? `<button class="bt" data-a="again"><b>X</b>Again</button>` : '');
-  else { const first = !done('q_mitten') && id !== 'q_mitten', lead = first ? '' : id === 'q_home' ? (Q().homeNow() ? 'Everybody home. Then the last page.' : 'The rest of the city, then home. Then the last page.') : id === 'q_mitten' ? 'Go outside. Something blue is about.' : id === 'q_pose' && Q().given() < 3 ? 'Somebody on a square, later.' : q.lead || ''; h = `<div class="wh"></div><div class="ln">${esc(lead)}</div>` + (lead && q && q.start && (id !== 'q_pose' || Q().given() >= 3) ? `<button class="bt" data-a="show"><b>X</b>Show me</button>` : ''); }
-  tx.innerHTML = h; $('.ft .n').textContent = `${B.i + 1} of ${PAGES.length}`; $('.ft .c').innerHTML = document.documentElement.classList.contains('touch') ? '' : '<b>K</b>Close'; const b = $('.bt'); if (b) b.onclick = e => { e.stopPropagation(); act(b.dataset.a); }; B.t = 0; B.f = -1; draw(); }
+  if (d) h = `<div class="wh">${esc(who)}</div><div class="ti">${esc(DRAW[id].t)}</div><div class="ln">${esc(id === 'q_home' ? 'It was never cold.' : lineOf(q, end))}</div><div class="st">${esc(NOTE[id] || (n ? n.story : q && q.story) || '')}</div>` + (q && !Q().RUN() ? `<button class="bt" data-a="again"><b>${padOn() ? 'A' : capOf('use')}</b>Again</button>` : '');
+  else { const first = !done('q_mitten') && id !== 'q_mitten', lead = first ? '' : id === 'q_home' ? (Q().homeNow() ? 'Everybody home. Then the last page.' : 'The rest of the city, then home. Then the last page.') : id === 'q_mitten' ? 'Go outside. Something blue is about.' : id === 'q_pose' && Q().given() < 3 ? 'Somebody on a square, later.' : q.lead || ''; h = `<div class="wh"></div><div class="ln">${esc(lead)}</div>` + (lead && q && q.start && (id !== 'q_pose' || Q().given() >= 3) ? `<button class="bt" data-a="show"><b>${padOn() ? 'A' : capOf('use')}</b>Show me</button>` : ''); }
+  tx.innerHTML = h; $('.ft .n').textContent = `${B.i + 1} of ${PAGES.length}`; $('.ft .c').innerHTML = document.documentElement.classList.contains('touch') ? 'Close' : `<b>${padOn() ? 'B' : capOf('book')}</b>Close`; const b = $('.bt'); if (b) b.onclick = e => { e.stopPropagation(); act(b.dataset.a); }; B.t = 0; B.f = -1; draw(); }
 
 /* the thread under both pages, and the mitten hanging off the end of it; the drawing over it */
 function thread(p, x0, x1, y, ph) { const L = []; for (let i = 0; i <= 12; i++) { const u = i / 12, x = x0 + (x1 - x0) * u; L.push(x, y + Math.sin(x * 0.011 + ph) * 15 + Math.sin(x * 0.029 + ph * 2) * 5); } p.l(L, 4.2, { c: WOOL, j: 1 }); }
@@ -69,6 +71,7 @@ export function close() { if (!B.on) return; B.on = false; cancelAnimationFrame(
 export const isOpen = () => B.on;
 /* the page a story just gave: the book opens there next time */
 addEventListener('miko-quest', e => { B.new = e.detail; });
+$('.ft').addEventListener('click', e => { if (e.target.closest('.c')) { e.stopPropagation(); close(); } });/* (a phone has no key for it) */
 $('.ar.a').onclick = e => { e.stopPropagation(); leaf(-1); }; $('.ar.d').onclick = e => { e.stopPropagation(); leaf(1); };
 el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('click', e => { if (e.target === el) close(); });
 let sx = null; el.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true }); el.addEventListener('touchend', e => { if (sx === null) return; const d = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(d) > 46) leaf(d < 0 ? 1 : -1); }, { passive: true });

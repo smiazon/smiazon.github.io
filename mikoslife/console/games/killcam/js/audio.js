@@ -34,11 +34,13 @@ function init() {
   sfxBus.gain.value = sfxLevel();
   sfxBus.connect(master);
 
-  for (const n of ['m_move', 'm_ok', 'm_back', 'm_no', 'm_slide', 'm_count', 'm_go', 'm_strip', 'm_rank', 'skateroll_1', 'cloth_3', 'step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4', 'bones_1', 'bones_2', 'bones_3']) load(`sfx/${n}.m4a`).then((b) => { real[n] = b; }).catch(() => {});
+  for (const n of ['m_move', 'm_ok', 'm_back', 'm_no', 'm_slide', 'm_count', 'm_go', 'm_strip', 'm_rank', 'skateroll_1', 'cloth_3', 'step_stone_1', 'step_stone_2', 'step_stone_3', 'step_stone_4', 'bones_1', 'bones_2', 'bones_3']) load(`sfx/${n}.m4a`).then((b) => { real[n] = tight(b, ctx); }).catch(() => {});
   unpack(); load('sfx/own/rifle.m4a').then((b) => { real.rifle = b; }).catch(() => {}); // only on your own machine
   ownFind();
 }
 
+// a recording that opens with near silence starts where it can be heard (2026-12-28, every file measured), with a soft 5 ms
+const tight = (b, c) => { if (b.duration > 8) return b; const n = b.numberOfChannels, D = [], L = b.length, R = b.sampleRate; let pk = 0, at = 0; for (let q = 0; q < n; q++) { const d = b.getChannelData(q); D.push(d); for (let i = 0; i < L; i++) pk = Math.max(pk, Math.abs(d[i])); } while (at < L && !D.some((d) => Math.abs(d[at]) > pk * 0.02)) at++; const k = 0.005 * R | 0, s = at - k; if (s < 0.035 * R || s > L * 0.7) return b; const o = c.createBuffer(n, L - s, R); for (let q = 0; q < n; q++) { const d = o.getChannelData(q); d.set(D[q].subarray(s)); for (let i = 0; i < k; i++) d[i] *= i / k; } return o; };
 async function unpack() {
   try {
     const b = await (await fetch('sfx/real.bin')).arrayBuffer(), n = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let at = 4 + n;

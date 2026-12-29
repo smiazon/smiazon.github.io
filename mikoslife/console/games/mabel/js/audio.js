@@ -5,13 +5,15 @@ const NOTE = { box: ['n_box', 77], kal: ['n_kal', 68.65], harp: ['n_harp', 64], 
 const alt = {}; for (const f of list) { const k = f.replace(/_\d$/, ''); (alt[k] = alt[k] || []).push(f); }
 let ac = null, sfx, mus, bedG, wet, master, noiseB; const beds = {}; let cur = null, own = [], lastTake = {};
 const MUTE = /[?&]mute/.test(location.search); let out;
+// a recording that opens with near silence starts where it can be heard (2026-12-28, every file measured), with a soft 5 ms
+const tight = (b, c) => { if (b.duration > 8) return b; const n = b.numberOfChannels, D = [], L = b.length, R = b.sampleRate; let pk = 0, at = 0; for (let q = 0; q < n; q++) { const d = b.getChannelData(q); D.push(d); for (let i = 0; i < L; i++) pk = Math.max(pk, Math.abs(d[i])); } while (at < L && !D.some((d) => Math.abs(d[at]) > pk * 0.02)) at++; const k = 0.005 * R | 0, s = at - k; if (s < 0.035 * R || s > L * 0.7) return b; const o = c.createBuffer(n, L - s, R); for (let q = 0; q < n; q++) { const d = o.getChannelData(q); d.set(D[q].subarray(s)); for (let i = 0; i < k; i++) d[i] *= i / k; } return o; };
 export const Snd = {
   vol: 1, sfxVol: 1, ready: false, log: [],
   start() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createDynamicsCompressor(); master.threshold.value = -10; master.ratio.value = 3; out = ac.createGain(); out.gain.value = MUTE ? 0 : 1; master.connect(out).connect(ac.destination);
     sfx = ac.createGain(); mus = ac.createGain(); bedG = ac.createGain(); sfx.connect(master); mus.connect(master); bedG.connect(master); wet = ac.createConvolver(); const L = ac.sampleRate * 1.7 | 0, ir = ac.createBuffer(2, L, ac.sampleRate); for (let q = 0; q < 2; q++) { const d = ir.getChannelData(q); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / L * 6) * (1 - i / L); } wet.buffer = ir; const wg = ac.createGain(); wg.gain.value = .28; wet.connect(wg).connect(master);
     noiseB = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate); { const d = noiseB.getChannelData(0); let b0 = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; b0 = b0 * .93 + w * .07; d[i] = b0 * 2.4 + w * .25; } }
-    for (const f of list) fetch('sfx/' + f + '.m4a').then((r) => r.ok ? r.arrayBuffer() : Promise.reject(f)).then((b) => ac.decodeAudioData(b)).then((b) => { BUF[f] = b; }).catch((e) => console.warn('no sound', f)); this.levels(); this.ready = true; if (this.want) { const w = this.want; this.want = null; this.music(w[0], w[1]); }
+    for (const f of list) fetch('sfx/' + f + '.m4a').then((r) => r.ok ? r.arrayBuffer() : Promise.reject(f)).then((b) => ac.decodeAudioData(b)).then((b) => { BUF[f] = tight(b, ac); }).catch((e) => console.warn('no sound', f)); this.levels(); this.ready = true; if (this.want) { const w = this.want; this.want = null; this.music(w[0], w[1]); }
     fetch('music/own/list.json').then((r) => r.ok ? r.json() : []).then((l) => { own = l; }).catch(() => {});
   },
   hushed: 0, hush(v) { this.hushed = v; this.levels(); },

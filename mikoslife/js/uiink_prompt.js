@@ -29,7 +29,7 @@ ${D} :is(${L}) :is(b,kbd)::after{content:none!important}
 ${D} :is(${L}) :is(b,kbd):not(:first-child){margin-left:5px!important}
 ${D} #keycap{display:flex!important;gap:0!important;align-items:center!important}
 ${D} #barkpr .o{font:inherit!important}
-${D} #tvhint .hk{display:inline-block!important;white-space:nowrap}${D} #tvhint .hk+.hk{margin-left:20px!important}/* (whole keys, hintcaps.js) */
+${D} #tvhint#tvhint .hk{display:inline-block!important;white-space:nowrap}${D} #tvhint#tvhint .hk+.hk{margin-left:20px!important}/* (whole keys, hintcaps.js) */
 ${D} #sleepprompt i{left:8px!important;right:8px!important;bottom:4px!important;width:auto!important;height:1.5px!important;background:currentColor!important}
 ${D} #homeprompt[data-alt]::after{color:inherit!important;border-left-color:currentColor!important;text-shadow:none!important}
 ${D} #mode{text-align:right!important}

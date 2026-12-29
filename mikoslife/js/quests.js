@@ -21,7 +21,7 @@ import * as MA from './mapart.js';
 import { TYPE_COL, ITEMS, NPCS, QUESTS, questById, npcById } from './questdata.js';
 import { initFriends, tickFriends, friend, setMode, place, behind, onScreen, distMiko, hop, headY, FRIENDS } from './questnpc.js';
 import { give as invGive, has as invHas } from './inventory.js';
-import { keyOf, keyLabel } from './controls.js';
+import { capOf, padOn, onPad } from './controls.js';
 import { play as playStep, snap, open as walkFree, Kit, PL, clearView } from './questplay.js';
 import { G, mittenGeo, SHOTFX } from './questgames.js';/* (2026-12-28) each mission its own game */
 import * as ART from './questart.js';/* (the drawings, and what she thinks) */
@@ -47,7 +47,7 @@ export const rowsLeft = () => Math.max(1, 7 - given());
 function save() { try { localStorage.setItem(KEY, JSON.stringify(QS)); } catch (e) {} }
 import('./save.js').then(m => m.onWipe && m.onWipe.push(() => { abort(); QS.done = {}; QS.failed = {}; QS.active = null; QS.flags = {}; QS.met = {}; QS.offered = {}; QS.art = {}; wearAll(); for (const f of FRIENDS.values()) { setMode(f.n.id, 'home'); place(f.n.id, f.n.home[0], f.n.home[1]); } })).catch(() => {});
 
-const useKey = () => { try { return keyLabel(keyOf('use')); } catch (e) { return 'X'; } };
+const useKey = () => { try { return capOf('use'); } catch (e) { return 'X'; } };
 const nameOf = who => who === 'miko' ? 'Miko' : who === 'p' ? '' : who === 'painter' ? 'The painter' : (npcById(who) || {}).name || '';
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
@@ -90,7 +90,7 @@ const css = document.createElement('style'); css.textContent = `
 #qtrack .n{font-size:24px;font-style:italic;margin-top:2px;letter-spacing:.02em}#qtrack .n:empty{display:none}
 body.cinematic #qtrack,body.mcine #qtrack,body.qcine #qtrack,body.dreaming #qtrack{opacity:0!important}
 body.qplay #qbars{z-index:10}body.qplay #tipline,body.qtalking #tipline,body.qcine .say,body.qhold .say,body.qtalking .say,body.qtalking #area,body.qtalking #street,body.qhold #area,body.qhold #street,body.qhold #qtrack,body.qcine #invhot,body.qcine #invtoast,body.qcine #tipline,body.qcine #area,body.qcine #street{opacity:0!important;transition:opacity .4s}
-body.qhush :is(#qtrack,#minimap,#hudstack,#street,#area,#mapzbtn,#qsub,#tipline){opacity:0!important;transition:opacity .9s!important}
+html:root body.qhush :is(#qtrack,#minimap,#hudstack,#street,#area,#mapzbtn,#qsub,#tipline){opacity:0!important;transition:opacity .9s!important}
 #qfade{position:fixed;inset:0;z-index:40;background:#0b0a0e;opacity:0;pointer-events:none;transition:opacity .28s}#qfade.on{opacity:1}
 #qtrack canvas{display:none;width:150px;height:46px;margin:5px 0 0 -6px}#qtrack.pic canvas{display:block}
 #qskip{position:fixed;right:22px;bottom:2.6vh;z-index:9;font:italic 400 14px/1 var(--ek-serif,serif);color:#f6eedd;opacity:0;transition:opacity .4s;pointer-events:none}#qskip b{font:500 11px/1 var(--ek-sans,sans-serif);border-bottom:1.3px solid currentColor;padding:0 1px 2px;margin-right:7px}#qbars.on~#qskip.on{opacity:.75}
@@ -326,7 +326,7 @@ async function runQuest(q, again) { if (RUN) return; const act = again ? { id: q
   try { if (q.start && q.npc && !q.auto && !act.i && Math.hypot(dog.pos.x - q.start[0], dog.pos.z - q.start[1]) > 25) await go({ p: [0, 0], r: 9, mode: 'lead', label: q.goal }, q);/* (begun far from its start: the friend takes her there first) */
     await steps(q.beats, q, true); if (!again) { QS.done[q.id] = RUN.ending || 'one'; QS.art[q.id] = { ...(QS.art[q.id] || {}), n: rowsLeft() }; delete QS.offered[q.id]; QS.active = null; } save(); wearAll(); clearObj(); RUN.q = null; paintTrack(); dispatchEvent(new CustomEvent('miko-quest', { detail: q.id }));
     /* the end: its own small drawing over the street, a line said under it (questart.js). She can walk on at once */
-    ART.think(''); sfx('stamp'); { const shown = ART.show(q.id, RUN.card || q.title, drawO(q.id)); await until(() => { clearView(camera, dog.pos.x, dog.pos.z, 1.5); return !ART.showing(); }); await shown; }/* (nobody walks between her and the drawing) */ if (!QS.flags.book && !again) { QS.flags.book = 1; save(); toastLine(document.body.classList.contains('touch') ? 'Kept in the sketchbook, on the Story page' : ''); if (!document.body.classList.contains('touch')) { const sb = barsEl.querySelector('#qsub'); sb.innerHTML = '<b>K</b>The sketchbook'; } } await afterQuest(q, again);
+    ART.think(''); sfx('stamp'); { const shown = ART.show(q.id, RUN.card || q.title, drawO(q.id)); await until(() => { clearView(camera, dog.pos.x, dog.pos.z, 1.5); return !ART.showing(); }); await shown; }/* (nobody walks between her and the drawing) */ if (!QS.flags.book && !again) { QS.flags.book = 1; save(); toastLine(document.body.classList.contains('touch') ? 'Kept in the sketchbook, on the Story page' : ''); if (!document.body.classList.contains('touch')) { const sb = barsEl.querySelector('#qsub'); sb.innerHTML = padOn() && !onPad('book') ? '<b>Menu</b>Story, the sketchbook' : `<b>${capOf('book')}</b>The sketchbook`; } } await afterQuest(q, again);
   } catch (e) { if (e instanceof Fail) { QS.failed[q.id] = true; QS.active = null; save(); clearObj(); RUN.q = null; paintTrack(); await card(q.title, 'Not this time', '#8a8a94', 3.2).catch(() => {}); }
     else if (!(e instanceof Abort)) console.error('[quests]', e); }
   finally { for (const K of RUN.kept || []) K.done(); if (q.npc && friend(q.npc)) setMode(q.npc, 'home'); RUN = null; hush(false); document.body.classList.remove('qhold', 'qplay', 'qtalking'); S.slowMo = 0; if (S.camOut && S.camOut !== cineCam && S._qcam) { S.camOut = null; } talkLock = 0; S.camHold = !!S.camPOV; ART.think(''); G.now = null; paintTrack(); } }

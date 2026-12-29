@@ -85,10 +85,12 @@ export function runOf(held, speed, dt) { if (!C.runT) { rL = false; rP = held; r
 const P = { on: false, prev: [], held: {}, dir: '', dirT: 0, rep: {}, mv: null, t: 0, sx: 0, sy: 0 };
 const curve = (x, y, dz, pw) => { const m = Math.hypot(x, y); if (m < dz) return [0, 0]; const k = Math.pow(Math.min(1, (m - dz) / (1 - dz)), pw) / m; return [x * k, y * k]; };
 function pad() { const L0 = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of L0 || []) if (g && g.connected !== false && g.buttons && g.buttons.length) return g; return null; }
+/* (2026-12-28, played with a pad: a story's answers, the flip book: the stick and the d-pad choose there too) */
+const arrowed = () => { const c = B(); return c.contains('flipon') || c.contains('qtalking') && !!document.querySelector('#qtalk .c button') || c.contains('qplay') && !!document.querySelector('.qsky.draw'); };
 const open = (id, c = 'open') => { const e = document.getElementById(id); return !!(e && e.classList.contains(c)); };
 const SS = () => (window.__miko && window.__miko.S) || {};
 /* where the pad is: a menu (the stick steps), the radio, the glasses case, a moment (B leaves), or out walking */
-function where() { const c = B(); if (!c.contains('playing') || c.contains('menuon') || c.contains('pausemenu') || c.contains('incredits') || open('map') || open('metro') || c.contains('bagon')) return 'menu';/* (the bag: inventory.js) */
+function where() { const c = B(); if (c.contains('conson') && !c.contains('pausemenu')) return 'off';/* (2026-12-28: the console on the flat's TV reads the pad itself: B in a game there was "leave" here) */ if (c.contains('qbookon') && !c.contains('pausemenu')) return 'menu';/* (the sketchbook: the stick turns its pages, B closes it) */ if (!c.contains('playing') || c.contains('menuon') || c.contains('pausemenu') || c.contains('incredits') || open('map') || open('metro') || c.contains('bagon')) return 'menu';/* (the bag: inventory.js) */
   if (open('radio')) return 'radio'; if (open('specs')) return 'specs';
   const S = SS(); if (S.tvFocus || S.homeUI || S.scope || S.camPOV || c.contains('tvfocus') || open('wallmap', 'on') || (S.busy && S.busy())) return 'moment';
   const p = window.__hudPrompt; if (p && [...p.querySelectorAll('b')].some(b => (b._k0 || b.textContent).trim() === 'C')) return 'moment';/* (a painting: "C leave") */
@@ -98,6 +100,7 @@ function codeFor(i, w) {
   if (w === 'radio' && i >= 12 && i <= 15) { if (i < 14) return i === 12 ? 'Equal' : 'Minus';/* (up / down: louder, softer; left / right: the stations, off among them) */
     const on = document.querySelector('#radio .st.on'), n = [0, ...[...document.querySelectorAll('#radio .st:not(.locked)')].map(b => +b.dataset.s).filter(s => s)], j = Math.max(0, n.indexOf(on ? +on.dataset.s : 0));
     return 'Digit' + n[(j + (i === 15 ? 1 : -1) + n.length) % n.length]; }
+  if (ARR[i] && arrowed()) return ARR[i];
   if (i >= 12 && (w === 'walk' || w === 'moment')) { const a = ACTIONS.find(a => padOf(a[0]) === i); if (a) return a[2]; }/* (2026-12-13, the owner: inventory) the d-pad: the two pockets and the bag */
   if (w === 'menu' && B().contains('bagon') && !ARR[i]) { if (i === 0) return 'F13'; if (i === 2 || i === 3) return 'F14'; if (i === 1) return 'Escape'; }/* (in the bag: A pockets in the first, X or Y in the second) */
   if (ARR[i]) return ARR[i];
@@ -116,14 +119,14 @@ function poll(t) {
   const ax = g.axes || [], [mx, my] = curve(ax[0] || 0, ax[1] || 0, 0.18, 1), [cx0, cy0] = curve(ax[2] || 0, ax[3] || 0, 0.15, 1.7);
   if (mx || my || cx0 || cy0) padMode(true);
   /* in a menu the stick is the arrows (held, and stepping again while held) */
-  const dir = w === 'menu' && Math.hypot(ax[0] || 0, ax[1] || 0) > 0.5 ? (Math.abs(ax[0]) > Math.abs(ax[1]) ? (ax[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : (ax[1] > 0 ? 'ArrowDown' : 'ArrowUp')) : '';
+  const dir = (w === 'menu' || arrowed()) && Math.hypot(ax[0] || 0, ax[1] || 0) > 0.5 ? (Math.abs(ax[0]) > Math.abs(ax[1]) ? (ax[0] > 0 ? 'ArrowRight' : 'ArrowLeft') : (ax[1] > 0 ? 'ArrowDown' : 'ArrowUp')) : '';
   if (dir !== P.dir) { if (P.dir) fire('keyup', P.dir); P.dir = dir; P.dirT = t; P.dirN = 0; if (dir) fire('keydown', dir); }
   else if (dir && t - P.dirT > 380 + P.dirN * 120) { P.dirN++; fire('keydown', dir, { repeat: true }); }
   /* the look eases toward the stick (a short smoothing, so a flick never jerks the camera) */
   const s = C.stick, k = Math.min(1, dt * 14); P.sx += (cx0 * s - P.sx) * k; P.sy += (cy0 * s * (C.inv ? -1 : 1) - P.sy) * k; if (Math.abs(P.sx) < 1e-3 && !cx0) P.sx = 0; if (Math.abs(P.sy) < 1e-3 && !cy0) P.sy = 0;
-  P.mv = w === 'menu' ? null : { x: mx, y: my, cx: P.sx, cy: P.sy };
+  P.mv = w === 'menu' || w === 'off' ? null : { x: mx, y: my, cx: P.sx, cy: P.sy };
 }
-function down(i, w) { padMode(true);
+function down(i, w) { padMode(true); if (w === 'off') { P.held[i] = null; return; }
   if (L.id) { if (L.col === 'p' && i !== 9 && i < 12) setPad(L.id, i); else if (i === 9 || i === 1 && L.col === 'k') stopListen(); P.held[i] = null; return; }
   const c = codeFor(i, w); P.held[i] = c; P.rep[i] = performance.now(); if (c) fire('keydown', c); }
 function up(i) { const c = P.held[i]; delete P.held[i]; if (c) fire('keyup', c); }
@@ -136,6 +139,10 @@ sched(); setInterval(() => { if (!document.hidden && performance.now() - (P.last
 addEventListener('mousedown', () => padMode(false), true); addEventListener('wheel', () => padMode(false), { capture: true, passive: true });
 
 // ---------------------------------------------------------------- key caps on the prompts: your key, or the pad's button
+/* what an action's cap says now: your key, or the pad's button while the pad was touched last */
+export const capOf = id => { const p = P.on ? padOf(id) : -1; return p >= 0 ? padLabel(p) : keyLabel(keyOf(id)); }; export const padOn = () => P.on, onPad = id => P.on && padOf(id) >= 0;
+/* what to hold to take off, then to go up and down, as the player's hands know them (menu.js, explore.js): the pad has no Sit, so there its jump is held (main.js) */
+export const flyCaps = () => P.on ? [capOf('jump'), capOf('jump'), capOf('sneak')] : H.classList.contains('touch') ? ['Sit', 'Up', 'Down'] : [capOf('sit'), capOf('jump'), capOf('sneak')];
 const CAP = { Z: 'KeyE', R: 'KeyQ', J: 'F15', TOOL1: 'F13', TOOL2: 'F14', USE: 'F16', SIT: 'F17',/* (2026-12-13, the owner: inventory: the keys as pressed now, bark Z, radio R, the bag J, the pockets) */ G: 'KeyG', V: 'KeyV', X: 'KeyX', C: 'KeyC', E: 'KeyE', F: 'KeyF', T: 'KeyT', I: 'KeyI', Q: 'KeyQ', M: 'KeyM', B: 'KeyB', O: 'KeyO', U: 'KeyU', SPACE: 'Space', SHIFT: 'ShiftLeft', ENTER: 'Enter', ESC: 'Escape', TAB: 'Tab', N: 'KeyN' };
 function capLabel(o) {
   const t = o.trim(), u = t.toUpperCase();
@@ -147,7 +154,7 @@ function capLabel(o) {
 }
 /* the reference list on the Controls page: the same, for the keys only */
 export const shownKey = t => { if (t === 'W A S D') return ['up', 'left', 'down', 'right'].map(id => keyLabel(keyOf(id))).join(' '); const code = CAP[t.toUpperCase()], a = code && ACTIONS.find(a => a[2] === code); return a && keyOf(a[0]) !== code ? keyLabel(keyOf(a[0])).toUpperCase() : t; };
-const SEL = '.mk-prompt,#prompt,#homeprompt,#sleepprompt,#rideprompt,#obprompt,#keycap,#obline,#tipline,#pcview .ph,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav';/* (the menus' footers and their row keys too, never a page's own list) */
+const SEL = '.mk-prompt,#prompt,#homeprompt,#sleepprompt,#rideprompt,#obprompt,#keycap,#obline,#tipline,#pcview .ph,#mainmenu .foot,#mainmenu .card footer,#menu .foot,#menu nav,#flipb .k';/* (the menus' footers and their row keys too, never a page's own list) */
 function relabel(el) { for (const n of el.querySelectorAll('b,kbd')) { if (n.children.length) continue; const cur = n.textContent; if (n._k0 === undefined || cur !== n._k1) n._k0 = cur; const l = capLabel(n._k0); n._k1 = l; if (l !== cur) n.textContent = l; } }
 const seen = new WeakSet();
 function watch(el) { if (seen.has(el)) return; seen.add(el); relabel(el); new MutationObserver(() => relabel(el)).observe(el, { subtree: true, childList: true, characterData: true }); }

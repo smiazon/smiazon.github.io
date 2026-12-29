@@ -135,7 +135,7 @@ html.touch #menu .sh .back{min-width:44px;min-height:44px}
     const press = e => { tapT = performance.now(); e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) { } b.classList.add('down');
       if (b.dataset.run) { TOUCH.run = true; return; }
       if (b.dataset.more) return more(!side.classList.contains('more')); if (b.classList.contains('mo')) more(false);
-      const k = b.dataset.act ? actKey : b.dataset.k; b.dataset.sent = k; b._hold = !!b.dataset.hold || !!(b.dataset.act && window.__qTouch && window.__qTouch()); if (b._hold) sendKey(k, true); else tapKey(k); if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) { } };
+      const k = b.dataset.act ? actKey : b.dataset.k; b.dataset.sent = k; b._hold = !!b.dataset.hold || k === 'F17' || !!(b.dataset.act && window.__qTouch && window.__qTouch());/* (2026-12-29: Sit is held to fly) */ if (b._hold) sendKey(k, true); else tapKey(k); if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) { } };
     const release = e => { if (!b.classList.contains('down')) return; tapT = performance.now(); b.classList.remove('down'); if (b.dataset.more) return; if (b.dataset.run) { TOUCH.run = false; return; } if (b._hold) sendKey(b.dataset.sent || b.dataset.k, false); };
     b.addEventListener('pointerdown', press); b.addEventListener('pointerup', release); b.addEventListener('pointercancel', release); b.addEventListener('lostpointercapture', release);
     b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
@@ -158,8 +158,9 @@ html.touch #menu .sh .back{min-width:44px;min-height:44px}
     const live = !!(s && s.started && !s.cine && !s.mainMenu), panel = live && !!s.panel, item = live && !panel && !!s.item, play = live && !panel && !item;
     B.classList.toggle('tc-play', play);B.classList.toggle('tc-own', panel && !!s.ownClose); B.classList.toggle('tc-panel', panel); B.classList.toggle('tc-item', item); B.classList.toggle('tc-tv', !!(s && s.tv && play));
     TOUCH.on = play; if (!TOUCH.on && st.id !== null) stickEnd(); if (!play && !item && P.size) { P.clear(); pinch = 0; }
-    const pk = play ? promptKey() : null;
-    actKey = pk ? pk[0] : 'F17'; const word = pk ? (pk[1] || 'Go') : (s && s.sitting ? 'Stand' : 'Sit');
+    const fly = !!(s && s.fly), pk = !play ? null : fly ? (window.__qTouch && window.__qTouch()) || ['F17', 'Land'] : promptKey();
+    if (el.dataset.fly !== String(fly)) { el.dataset.fly = fly; el.querySelector('.b-jump').textContent = fly ? 'Up' : 'Jump'; const d = el.querySelector('.b-sniff'); d.textContent = fly ? 'Down' : 'Sniff'; d.dataset.k = fly ? 'KeyC' : 'KeyF'; }/* (2026-12-29: in the air the same thumbs go up, down and land) */
+    actKey = pk ? pk[0] : 'F17'; const w0 = pk ? (pk[1] || 'Go') : (s && s.sitting ? 'Stand' : 'Sit'), word = w0[0].toUpperCase() + w0.slice(1);
     if (actB.textContent !== word) actB.textContent = word;
     const inv = window.__mikoInv; side.classList.toggle('hand', !!(inv && inv.inHand && inv.inHand()));/* (something in hand: Use stays up) */
     if (camB) camB.hidden = !(window.__mikoCam && window.__mikoCam.owned());/* (the instant camera: once it's taken from the desk, indoors too, instantcam.js) */

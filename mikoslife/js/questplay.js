@@ -24,7 +24,7 @@ import { heightAt, maskAt, M } from './world.js';
 import { dog, events, people, say as bubble } from './actors.js';
 import { FAUNA } from './fauna.js';/* (2026-12-14, the owner: Pique's last note: one of the town's own dogs) */
 import { sfx } from './audio.js';
-import { keyOf, keyLabel } from './controls.js';
+import { capOf } from './controls.js';
 import { Body } from './people.js';
 
 /* (2026-12-28) a shot is kept clear: townspeople who would stand between the camera and who it looks at (or right on them) stay out of the picture till
@@ -42,9 +42,9 @@ const SEEN = { t: -1e9, m: new Set() };
 export function passers() { const t = performance.now(); if (t - SEEN.t > 600) SEEN.m.clear(); SEEN.t = t; for (const b of SEEN.m) if (t - b.qt > 400) SEEN.m.delete(b); return SEEN.m; }
 if (!Body.prototype.qshow) { const sh = Body.prototype.qshow = Body.prototype.show; Body.prototype.show = function (x, y, z, yaw, cd, pitch, roll) { if (performance.now() - SEEN.t < 500) { this.qx = x; this.qy = y; this.qz = z; this.qyaw = yaw; this.qt = performance.now(); SEEN.m.add(this); } const was = this.qhid === VW.id; if (!this.qown && performance.now() - VW.t < 350 && (was ? !VW.soft || inView(x, z, 0.7) : inView(x, z))) { this.qhid = VW.id; return sh.call(this, x, y - 150, z, yaw, cd, pitch, roll); }/* (far under the street and not gone: who carries something for them still finds a hand) */ if (was) this.qhid = 0; return sh.call(this, x, y, z, yaw, cd, pitch, roll); }; }
 
-const kUse = () => { try { return keyOf('use') || 'KeyX'; } catch (e) { return 'KeyX'; } };
-const lUse = () => { try { return keyLabel(kUse()); } catch (e) { return 'X'; } };
-const lBark = () => { try { return keyLabel(keyOf('bark')); } catch (e) { return 'Z'; } };
+const kUse = () => 'KeyX';/* (2026-12-28: controls.js hands every key and pad button on as the action's own code: with Use on another key, the missions did not hear it) */
+const lUse = () => { try { return capOf('use'); } catch (e) { return 'X'; } };
+const lBark = () => { try { return capOf('bark'); } catch (e) { return 'Z'; } };
 
 // ---------------------------------------------------------------- open ground
 export const open = (x, z) => { const m = maskAt(x, z); return m !== M.BLD && m !== M.WATER && m !== M.TRENCH && coreWorld.walkable(x, z) && !solidAt(x, z, heightAt(x, z) + 0.35, 0.2); };/* (2026-12-28: nor inside a tent, a fence, a monitor) */

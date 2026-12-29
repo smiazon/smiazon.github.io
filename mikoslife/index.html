@@ -1945,6 +1945,10 @@ html:root body #credits .stats{text-shadow:0 2px 3px rgba(0,0,0,.4),0 0 30px rgb
 html:root body #credits .msg{inset:auto!important;left:50%!important;top:45%!important;transform:translate(-50%,-50%) rotate(-.8deg);width:min(560px,90vw);max-height:74vh;box-sizing:border-box;padding:28px clamp(18px,5vw,44px)!important;
   font:italic 400 clamp(15px,4vw,20px)/1.5 var(--cic)!important;color:#1d1b18!important;text-shadow:none!important;background:var(--ek-grain,none),#f3ede2;box-shadow:0 0 0 1px rgba(29,27,24,.25),0 20px 60px rgba(0,0,0,.5)}
 html:root body #credits .msg:empty{display:none}
+/* (2026-12-29: on a short screen the whole letter fits between the bars, its first line and its name too) */
+@media (max-height:640px){html:root body #credits .msg{top:50%!important;max-height:80vh;padding:2.4vh clamp(18px,5vw,44px)!important;font-size:min(20px,max(4vw,14px),3.75vh)!important}}
+/* over the paper title card the word is ink */
+html:root body #credits .pre.on~.skip{color:#2a2620!important}
 html:root body #credits .end{bottom:max(5vh,20px)!important}
 /* ---- the choice after it, and Esc */
 html:root body #credits .end button{font:500 15px/1 var(--cic)!important;letter-spacing:.2em!important;text-transform:uppercase!important;color:#1d1b18!important;background:#f3ede2!important;border:0!important;border-radius:2px!important;box-shadow:0 0 0 1px rgba(29,27,24,.4),0 8px 22px rgba(0,0,0,.4)!important}

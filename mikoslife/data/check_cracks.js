@@ -3,7 +3,7 @@
    solids, the drawn walls at her shoulder), then what of that is narrower than she needs. In the game's page:
    K=await import('/data/check_cracks.js'); K.run(); ... window.__ck */
 import { S, world, queryCols, STEP } from '/js/core.js'; import * as Wm from '/js/world.js'; import { camColAt, camColGrid } from '/js/camcol.js';
-const Q = 0.1, T = 40, PAD = 3, N = Math.round((T + PAD * 2) / Q), BODY = 0.13, DR = 0.2, sl = ms => new Promise(r => setTimeout(r, ms));
+const Q = 0.1, T = 40, PAD = 3, N = Math.round((T + PAD * 2) / Q), BODY = 0.13, DR = 0.2, sl = ms => new Promise(r => { if (ms) return setTimeout(r, ms); const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });/* (0: a message, since a tab out of sight gives timers one turn a minute) */
 export const NAMES = ['free', 'map', 'water', 'building', 'solid', 'drawn', 'closed', 'edge'];
 /* what stops her in one tile: 0 free, else which kind */
 export function tile(x0, z0, o = {}) { const ox = x0 - PAD, oz = z0 - PAD, B = new Uint8Array(N * N), H = new Float32Array(N * N); let any = 0;

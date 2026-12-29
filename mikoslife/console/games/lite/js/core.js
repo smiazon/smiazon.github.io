@@ -1,6 +1,6 @@
 // Light, colour and the picture itself. Grown out of the owner's Limitless HQ (core.js), turned from night to white.
 import * as THREE from 'three';
-export const time = { value: 0 };
+export const time = { value: 0 }, NEAR = 11, FAR = 24; // how far one sees in the white
 export const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const ease = (rate, dt) => 1 - Math.exp(-rate * dt), smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 export const col = (h) => new THREE.Color(h), V = (x, y, z) => new THREE.Vector3(x, y, z), V2 = (x, y) => new THREE.Vector2(x, y);
@@ -12,7 +12,7 @@ export const env = {
   top: { value: col('#eeedf8') }, hor: { value: col('#fbf8fb').multiplyScalar(1.05) }, flo: { value: col('#f3f1f8') }, // the void: overhead, far away, underfoot
   shade: { value: col('#b9b0d8') },   // what a shadow is made of
   night: { value: 0 },                // 0 white day, 1 indigo night
-  near: { value: 13 }, far: { value: 30 }, // where things begin to fade into the white, and where they are gone
+  near: { value: 11 }, far: { value: 24 }, // where things begin to fade into the white, and where they are gone
   time
 };
 export const FOG = /* glsl */`uniform vec3 top,hor,flo,shade;uniform float night,near,far;
